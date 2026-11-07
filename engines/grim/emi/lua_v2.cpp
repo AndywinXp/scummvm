@@ -41,16 +41,7 @@ namespace Grim {
 
 void Lua_V2::UndimAll() {
 	g_driver->setDimLevel(0);
-	g_emi->clearDimRegions();
-}
-
-void Lua_V2::DimRegion() {
-	float x = lua_getnumber(lua_getparam(1));
-	float y = lua_getnumber(lua_getparam(2));
-	float w = lua_getnumber(lua_getparam(3));
-	float h = lua_getnumber(lua_getparam(4));
-	float level = lua_getnumber(lua_getparam(5));
-	lua_pushnumber(g_emi->addDimRegion(x, y, w, h, level));
+	warning("Lua_V2::UndimAll: stub");
 }
 
 void Lua_V2::UndimRegion() {
@@ -58,8 +49,8 @@ void Lua_V2::UndimRegion() {
 
 	if (lua_isnumber(regionObj)) {
 		int region = (int)lua_getnumber(regionObj);
-		if (!g_emi->removeDimRegion(region))
-			warning("Lua_V2::UndimRegion: no region %d", region);
+		// FIXME func(region);
+		warning("Lua_V2::UndimRegion: region: %d", region);
 	} else {
 		lua_pushnil();
 		// HACK: The demo uses this to undim the intro-screen.
@@ -247,7 +238,7 @@ void Lua_V2::GetFontDimensions() {
 void Lua_V2::GetTextCharPosition() {
 	lua_Object textObj = lua_getparam(1);
 	lua_Object posObj = lua_getparam(2);
-	if (lua_isuserdata(textObj) && lua_tag(textObj) == MKTAG('T', 'E', 'X', 'T')) {
+	if (lua_isuserdata(textObj) && lua_tag(textObj) == MKTAG('T', 'X', 'E', 'T')) {
 		TextObject *textObject = gettextobject(textObj);
 		int pos = (int)lua_getnumber(posObj);
 		float textPos = textObject->getTextCharPosition(pos);
@@ -273,7 +264,7 @@ void Lua_V2::SetOffscreenTextPos() {
 void Lua_V2::GetTextObjectDimensions() {
 	lua_Object textObj = lua_getparam(1);
 
-	if (lua_isuserdata(textObj) && lua_tag(textObj) == MKTAG('T', 'E', 'X', 'T')) {
+	if (lua_isuserdata(textObj) && lua_tag(textObj) == MKTAG('T', 'X', 'E', 'T')) {
 		TextObject *textObject = gettextobject(textObj);
 		lua_pushnumber(textObject->getBitmapWidth() / 320.f);
 		lua_pushnumber(textObject->getBitmapHeight() / 240.f);
@@ -535,22 +526,6 @@ void Lua_V2::ThumbnailFromFile() {
 	delete savedState;
 
 	pushbool(true);
-}
-
-void Lua_V2::JustLoaded() {
-	if (g_grim->getGamePlatform() != Common::kPlatformPS2) {
-		Lua_V1::JustLoaded();
-		return;
-	}
-	if (g_grim->getJustSaveLoaded()) {
-		Common::String name = g_grim->getSavegameFileName();
-		if (name.hasSuffix(".ps2"))
-			name.erase(name.size() - 4);
-		lua_pushstring(name.c_str());
-	} else {
-		lua_pushnil();
-	}
-	g_grim->setJustSaveLoaded(false);
 }
 
 void Lua_V2::GetMemoryCardId() {
