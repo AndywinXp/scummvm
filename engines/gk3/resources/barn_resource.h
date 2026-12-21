@@ -76,6 +76,7 @@ public:
 	void close();
 
 	uint16 getViewId() const { return _viewId; }
+	BarnResource *getResource() const { return _resource; }
 	FileView *getFileView() { return &_fileView; }
 
 private:
@@ -112,6 +113,8 @@ public:
 	int getEncoding() const { return _encoding; }
 	int getSize() const { return _fileView.getSize(); }
 	int getSourceOffset() const { return _sourceOffset; }
+	int getReadPosition() const { return _readPos; }
+	int getRefCount() const { return _refCount; }
 	const Common::String &getName() const { return _name; }
 	const Common::String &getPath() const { return _path; }
 	const Common::Array<RefPtr<BarnResourceView> > &getViews() const { return _views; }

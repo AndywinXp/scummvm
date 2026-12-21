@@ -6,12 +6,21 @@ MODULE_OBJS = \
 	metaengine.o \
 	reg_exp.o \
 	resources/barn_file.o \
+	resources/barn_file_mgr.o \
 	resources/barn_resource.o \
 	resources/barn_section.o \
 	resources/barn_section_set.o \
 	resources/data_source.o \
+	resources/file_mgr.o \
 	resources/file_view.o \
-	resources/memory_span.o
+	resources/file_view_holder.o \
+	resources/g_file_mgr.o \
+	resources/g_output_stream.o \
+	resources/g_simple_file_mgr.o \
+	resources/g_stream.o \
+	resources/g_writer.o \
+	resources/memory_span.o \
+	resources/path_file_mgr.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_GK3), DYNAMIC_PLUGIN)

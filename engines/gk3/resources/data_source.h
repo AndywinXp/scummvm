@@ -50,6 +50,8 @@ public:
 	virtual void registerView(Releasable *view);
 	virtual int unregisterView(Releasable *view);
 
+	int getRefCount() const { return _refCount; }
+
 	bool ensureConnected();
 	bool disconnectIfConnected();
 	void releaseViewsAndMapping();

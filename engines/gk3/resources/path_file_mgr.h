@@ -1,0 +1,88 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef GK3_RESOURCES_PATH_FILE_MGR_H
+#define GK3_RESOURCES_PATH_FILE_MGR_H
+
+#include "common/list.h"
+#include "common/scummsys.h"
+#include "common/stablemap.h"
+#include "common/str.h"
+
+#include "gk3/resources/g_simple_file_mgr.h"
+
+namespace Gk3 {
+
+class PathFileMgr : public GSimpleFileMgr {
+public:
+	struct DirEntry {
+		Common::String path;
+		int recurse;
+		int kind;
+
+		DirEntry() : recurse(0), kind(0) {}
+	};
+
+	PathFileMgr();
+	~PathFileMgr() override;
+
+	int *open(int *handle, const char *name, int mode) override;
+	int close(int handle) override;
+	int read(int handle, void *buffer, int size, int count) override;
+	int write(int handle, const void *buffer, int size, int count) override;
+	int readLine(int handle, char *buffer, int maxCount) override;
+	int *createView(int *viewHandle, int fileHandle, int offset, int size) override;
+	int closeView(int viewHandle) override;
+	void *getViewPointer(int viewHandle, int *size) override;
+	bool findResourcePath(const char *name, char *buffer, int size) override;
+
+	Common::String addDefaultPaths(const Common::String &paths);
+	Common::String addCustomPaths(const Common::String &paths);
+	Common::String prependCustomPaths(const Common::String &paths);
+	Common::String addPaths(Common::List<DirEntry> *directories, const Common::String &paths, bool prepend);
+	bool addDirectory(Common::List<DirEntry> *directories, const Common::String &path, int recurse, int kind, bool prepend);
+	void reset();
+	void clear();
+	void indexAll();
+	bool findFile(const char *name, int mode, int *handle, char *path, int pathSize);
+	bool tryPath(const Common::String &path, int *handle, char *outPath, int outPathSize);
+	void indexNextDirectory();
+	Common::String getFrontPath();
+
+	static bool pooledStringEquals(const Common::String &pooledString, const Common::String &text);
+
+private:
+	typedef Common::StableMap<Common::String, bool> PathSet;
+
+	static bool isFilePresent(const Common::String &path);
+
+	Common::List<DirEntry> _defaultDirectories;
+	Common::List<DirEntry> _customDirectories;
+	Common::List<DirEntry> _pendingDirectories;
+	PathSet _overridePaths;
+	PathSet _directPaths;
+	PathSet _indexedPaths;
+	Common::StableMap<Common::String, Common::String> _fileIndex;
+};
+
+} // End of namespace Gk3
+
+#endif // GK3_RESOURCES_PATH_FILE_MGR_H

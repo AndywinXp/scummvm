@@ -31,6 +31,11 @@ class Console : public GUI::Debugger {
 public:
 	Console();
 	~Console() override;
+
+private:
+	bool cmdListResources(int argc, const char **argv);
+
+	static bool lessIgnoreCase(const Common::String &first, const Common::String &second);
 };
 
 } // End of namespace Gk3

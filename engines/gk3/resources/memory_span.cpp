@@ -29,8 +29,10 @@ int MemorySpan::readLine(char *dst, int maxCount) {
 	int count = maxCount;
 	int limit = _remaining + 1;
 	_remaining = limit;
+
 	if (count > limit)
 		count = limit;
+
 	if (count <= 0)
 		return 0;
 
@@ -48,6 +50,7 @@ int MemorySpan::readLine(char *dst, int maxCount) {
 			break;
 		}
 	}
+
 	dst[length] = 0;
 	return length;
 }

@@ -49,6 +49,7 @@ void FileView::setWritable() {
 
 void FileView::connect(DataSource *dataSource, int offset, int size) {
 	disconnect();
+
 	if (!dataSource) {
 		warning("FileView::connect(): no data source");
 		return;
@@ -58,8 +59,10 @@ void FileView::connect(DataSource *dataSource, int offset, int size) {
 	_alignedStart = offset;
 	_offsetInWindow = 0;
 	int viewSize = size;
+
 	if (size == -1 || size == 0)
 		viewSize = dataSource->getSize() - offset;
+
 	_size = viewSize;
 	_dataSource = dataSource;
 	dataSource->registerView(this);
@@ -75,6 +78,7 @@ void FileView::connectRangeOrWhole(DataSource *dataSource, int offset, int size)
 
 void FileView::connectWhole(DataSource *dataSource) {
 	disconnect();
+
 	if (!dataSource) {
 		warning("FileView::connectWhole(): no data source");
 		return;
@@ -90,6 +94,7 @@ void FileView::connectWhole(DataSource *dataSource) {
 
 void FileView::attachSource(DataSource *dataSource) {
 	disconnect();
+
 	if (!dataSource) {
 		warning("FileView::attachSource(): no data source");
 		return;
@@ -102,6 +107,7 @@ void FileView::attachSource(DataSource *dataSource) {
 
 void FileView::connectCopy(const FileView *other) {
 	disconnect();
+
 	if (!other || !other->_dataSource) {
 		warning("FileView::connectCopy(): no data source");
 		return;
@@ -118,7 +124,9 @@ void FileView::connectCopy(const FileView *other) {
 void FileView::disconnect() {
 	if (_useCount > 0)
 		_useCount = 0;
+
 	unmap();
+
 	if (_dataSource) {
 		_dataSource->unregisterView(this);
 		_dataSource = nullptr;
@@ -140,11 +148,13 @@ bool FileView::map() {
 		if (mode == 2) {
 			byte *pointer = _dataSource->getDirectPointer();
 			_directPointer = pointer;
+
 			if (pointer) {
 				mapped = true;
 				_directPointer = pointer + _alignedStart;
 			}
 		}
+
 		return mapped;
 	}
 
@@ -166,18 +176,21 @@ bool FileView::unmap() {
 		_view = nullptr;
 		_directPointer = nullptr;
 	}
+
 	return true;
 }
 
 bool FileView::isMappedOrEmpty() const {
 	if (!_size || _view || _directPointer)
 		return true;
+
 	return false;
 }
 
 bool FileView::releaseAll() {
 	if (_useCount > 0)
 		_useCount = 0;
+
 	return unmap();
 }
 
@@ -191,8 +204,10 @@ byte *FileView::getPointer() {
 		byte *pointer = _directPointer;
 		if (!pointer)
 			pointer = _view;
+
 		return pointer + _offsetInWindow;
 	}
+
 	return nullptr;
 }
 

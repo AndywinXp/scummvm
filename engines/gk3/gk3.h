@@ -25,15 +25,29 @@
 #include "common/scummsys.h"
 #include "common/system.h"
 #include "common/error.h"
+#include "common/str.h"
 #include "engines/engine.h"
 
 #include "gk3/detection.h"
 
 namespace Gk3 {
 
+class BarnFileMgr;
+class FileMgr;
+class PathFileMgr;
+
 class Gk3Engine : public Engine {
 private:
 	const ADGameDescription *_gameDescription;
+
+	FileMgr *_fileMgr;
+	PathFileMgr *_customPathMgr;
+	BarnFileMgr *_barnFileMgr;
+	PathFileMgr *_defaultPathMgr;
+
+	void initResourceManagers();
+	bool showInvalidPathsError(const Common::String &paths);
+	void errorBox(const Common::String &text);
 protected:
 	// Engine APIs
 	Common::Error run() override;
@@ -49,6 +63,16 @@ public:
 	bool hasFeature(EngineFeature f) const override {
 		return f == kSupportsReturnToLauncher;
 	}
+
+	FileMgr *getFileMgr() const { return _fileMgr; }
+	BarnFileMgr *getBarnFileMgr() const { return _barnFileMgr; }
+
+	static void appendToSemicolonList(Common::String *list, const Common::String &item);
+	static void prependToSemicolonList(Common::String *list, const Common::String &item);
+	static Common::String prependCharToString(char character, const Common::String &text);
+	static bool copyStringTruncating(char *destination, const char *source, int size, uint length);
+	static bool copyStringToBuffer(char *destination, const Common::String &text, int size);
+	static bool stringToFourCC(const char *text, uint32 *value, bool exactLength);
 };
 
 extern Gk3Engine *g_engine;

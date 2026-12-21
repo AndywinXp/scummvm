@@ -63,30 +63,36 @@ byte *DataSource::getDirectPointer() {
 
 bool DataSource::ensureConnected() {
 	bool result = true;
+
 	if (!isConnected()) {
 		if (isPinned()) {
 			result = false;
 			releaseViewsAndMapping();
 			return result;
 		}
+
 		result = connect(&_size);
 		if (!result)
 			releaseViewsAndMapping();
 	}
+
 	return result;
 }
 
 bool DataSource::disconnectIfConnected() {
 	bool result = true;
+
 	if (isConnected()) {
 		releaseViewsAndMapping();
 		return disconnect();
 	}
+
 	return result;
 }
 
 int DataSource::getMapMode(int offset, int size) {
 	int result = 0;
+
 	if (ensureConnected()) {
 		if (size) {
 			if (offset >= 0) {
@@ -96,6 +102,7 @@ int DataSource::getMapMode(int offset, int size) {
 			}
 		}
 	}
+
 	return result;
 }
 
@@ -122,6 +129,7 @@ void DataSource::releaseViewsAndMapping() {
 		_views[i]->releaseAll();
 
 	_size = 0;
+
 	if (_connected)
 		closeMapping();
 }
@@ -180,6 +188,7 @@ bool FileDataSource::readMappedWindow(int start, int length, byte *dst) {
 
 	if (!_file.seek(start))
 		return false;
+
 	return _file.read(dst, length) == (uint32)length;
 }
 

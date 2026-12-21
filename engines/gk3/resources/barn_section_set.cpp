@@ -44,6 +44,7 @@ BarnSectionSet::BarnSectionSet(const RefPtr<BarnFile> &indexBarn, const RefPtr<N
 	uint length = 0;
 	while (length < 40 && text[length])
 		length++;
+
 	_barnName = Common::String(text, length);
 
 	_discNumber = _srtASection->getDiscNumber();
@@ -54,9 +55,11 @@ BarnSectionSet::BarnSectionSet(const RefPtr<BarnFile> &indexBarn, const RefPtr<N
 	length = 0;
 	while (length < 32 && text[length])
 		length++;
+
 	_dataBarnName = Common::String(text, length);
 
 	_hasKind1Entries = false;
+
 	if (_srtASection.get()) {
 		if (_pathSection.get())
 			_hasKind1Entries = _srtASection->linkedDirHasEntryWithKind1();
@@ -75,6 +78,7 @@ BarnSectionSet::BarnSectionSet(const RefPtr<BarnFile> &indexBarn, const RefPtr<N
 BarnSectionSet::~BarnSectionSet() {
 	if (_indexBarn.get())
 		_indexBarn->unregisterView(this);
+
 	if (_dataBarn.get())
 		_dataBarn->unregisterView(this);
 }
@@ -105,14 +109,17 @@ bool BarnSectionSet::resolveSrtASection() {
 
 	if (_indexBarn.get() && _indexBarn->ensureConnected())
 		_srtASection = _indexBarn->findSrtASection(_barnId);
+
 	return _srtASection.get() != nullptr;
 }
 
 bool BarnSectionSet::resolveDataSection() {
 	if (!_dataBarn.get())
 		return false;
+
 	if (_hasKind1Entries)
 		return true;
+
 	if (_dataSection.get())
 		return true;
 
@@ -120,10 +127,12 @@ bool BarnSectionSet::resolveDataSection() {
 		_dataSection = _dataBarn->findDataSection(_dataSectionId);
 
 	bool result = true;
+
 	if (!_hasKind1Entries) {
 		if (!_dataSection.get())
 			return false;
 	}
+
 	return result;
 }
 
@@ -142,6 +151,7 @@ BarnEntry BarnSectionSet::findEntry(const Common::String &name, Common::String *
 	}
 
 	BarnEntry entry(dirSection->getData() + offset);
+
 	if (path) {
 		if (entry.getKind() == 1) {
 			if (!_pathSection.get() || !_pathSection->getData()) {
@@ -156,6 +166,7 @@ BarnEntry BarnSectionSet::findEntry(const Common::String &name, Common::String *
 			path->clear();
 		}
 	}
+
 	return entry;
 }
 
@@ -169,6 +180,7 @@ RefPtr<BarnFile> BarnSectionSet::getDirSection(int *offset) {
 		*offset += (int)READ_LE_UINT32(_dataSection->getHeader() + 20);
 		return _dataBarn;
 	}
+
 	return RefPtr<BarnFile>();
 }
 
@@ -188,12 +200,14 @@ bool BarnSectionSet::compareBarnPreference(const RefPtr<BarnFile> &first, const 
 		// Neither barn is ever on a disc drive, so the first one wins a tie
 		result = true;
 	}
+
 	return result;
 }
 
 bool BarnSectionSet::isPreferredOver(const BarnSectionSet *other) const {
 	if (_dataBarn.get() && other->_dataBarn.get())
 		return compareBarnPreference(_dataBarn, other->_dataBarn);
+
 	return compareBarnPreference(_indexBarn, other->_indexBarn);
 }
 
@@ -202,8 +216,10 @@ bool BarnSectionSet::isAvailable(Common::String *path) {
 		return true;
 
 	bool available = true;
+
 	if (!resolveDataSection()) {
 		available = false;
+
 		if (path) {
 			if (_dataBarn.get())
 				*path = _dataBarn->getFullPath();
@@ -211,6 +227,7 @@ bool BarnSectionSet::isAvailable(Common::String *path) {
 				warning("BarnSectionSet::isAvailable(): no data barn");
 		}
 	}
+
 	return available;
 }
 

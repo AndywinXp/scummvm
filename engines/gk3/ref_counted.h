@@ -39,8 +39,10 @@ public:
 	int addRef() {
 		int previous = _refCount;
 		_refCount = previous + 1;
+
 		if (previous == 0)
 			onFirstRef();
+
 		onAddRef();
 		return _refCount;
 	}
@@ -48,8 +50,10 @@ public:
 	int release() {
 		int previous = _refCount;
 		_refCount = previous - 1;
+
 		if (previous == 1)
 			onLastRelease();
+
 		onRelease();
 		return _refCount;
 	}

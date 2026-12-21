@@ -106,6 +106,7 @@ int NamedBarnSection::getPriority() {
 	const byte *discInfo = _linkedDirSection->getDiscInfo();
 	if (discInfo)
 		return READ_LE_UINT32(discInfo + 4);
+
 	return 0;
 }
 
@@ -118,6 +119,7 @@ int NamedBarnSection::getDiscNumber() {
 	const byte *discInfo = _linkedDirSection->getDiscInfo();
 	if (discInfo)
 		return READ_LE_UINT32(discInfo);
+
 	return 0;
 }
 
@@ -133,6 +135,7 @@ bool NamedBarnSection::hasBarnId(int barnId) {
 bool NamedBarnSection::linkedDirHasEntryWithKind1() {
 	if (_linkedDirSection)
 		return _linkedDirSection->hasEntryWithKind1();
+
 	return false;
 }
 
@@ -195,6 +198,7 @@ int BarnSrtASection::lookupByName(const Common::String &name) {
 			int result = bsearchCompareName(_data, key, tableValue);
 			if (result == 0)
 				return (int)READ_LE_UINT32(_data + tableValue);
+
 			if (result < 0) {
 				high = middle - 1;
 				remaining = (remaining & 1) ? half : half - 1;
@@ -213,9 +217,11 @@ int BarnSrtASection::lookupByName(const Common::String &name) {
 				if (bsearchCompareName(_data, key, tableValue) == 0)
 					return (int)READ_LE_UINT32(_data + tableValue);
 			}
+
 			break;
 		}
 	}
+
 	return -1;
 }
 
@@ -243,6 +249,7 @@ BarnDirSection::~BarnDirSection() {
 void BarnDirSection::attach(const byte *header, const byte *data, const byte * /*dataEnd*/) {
 	_header = header;
 	_data = data;
+
 	if (READ_LE_UINT16(header + 4) > 1)
 		_discInfo = data + 4 * READ_LE_UINT32(data + 80) + 84;
 }
@@ -296,6 +303,7 @@ int BarnDirSection::lookupByName(const Common::String &name) {
 			int result = bsearchCompareName(_data, key, tableValue);
 			if (result == 0)
 				return (int)tableValue;
+
 			if (result < 0) {
 				high = middle - 1;
 				remaining = (remaining & 1) ? half : half - 1;
@@ -314,9 +322,11 @@ int BarnDirSection::lookupByName(const Common::String &name) {
 				if (bsearchCompareName(_data, key, tableValue) == 0)
 					return (int)tableValue;
 			}
+
 			break;
 		}
 	}
+
 	return -1;
 }
 
@@ -345,6 +355,7 @@ bool BarnDirSection::hasEntryWithKind1() {
 				return true;
 		}
 	}
+
 	return false;
 }
 

@@ -42,11 +42,14 @@ RawDecoder::RawDecoder(FileView *destination, FileView *source) : _destination(d
 int RawDecoder::decodeUpTo(int target) {
 	int decodedBytes = _decodedBytes;
 	int remaining = _source->getSize() - decodedBytes;
+
 	if (decodedBytes < target) {
 		do {
 			int chunk = 51200;
+
 			if (remaining <= 51200)
 				chunk = remaining;
+
 			if (chunk <= 0) {
 				warning("RawDecoder::decodeUpTo(): source is shorter than the requested size");
 				break;
@@ -59,6 +62,7 @@ int RawDecoder::decodeUpTo(int target) {
 			remaining -= chunk;
 		} while (_decodedBytes < target);
 	}
+
 	return _decodedBytes;
 }
 
@@ -89,11 +93,13 @@ int ZlibDecoder::decodeUpTo(int target) {
 
 		_bytesProduced = (int)outputSize;
 		_bytesConsumed = inputSize;
+
 		if (_bytesProduced < target) {
 			warning("Read error: ZLib data corrupted");
 			return -1;
 		}
 	}
+
 	return _bytesProduced;
 }
 
@@ -119,6 +125,7 @@ void BarnResourceView::detach() {
 void BarnResourceView::close() {
 	if (_resource)
 		_resource->removeView(this);
+
 	detach();
 }
 
@@ -143,8 +150,10 @@ BarnResource::BarnResource(const RefPtr<DataSource> &source, const Common::Strin
 
 BarnResource::~BarnResource() {
 	Releasable *releasable = static_cast<Releasable *>(this);
+
 	if (_sourceRef.get())
 		_sourceRef->unregisterView(releasable);
+
 	if (_encodedSourceRef.get())
 		_encodedSourceRef->unregisterView(releasable);
 
@@ -169,18 +178,18 @@ RefPtr<DataSource> BarnResource::getSourceRef() const {
 bool BarnResource::startDecoding(int encoding, bool decodeNow, bool usePagefile) {
 	Releasable *releasable = static_cast<Releasable *>(this);
 	_encoding = encoding;
+
 	if (_fileView.getSize() > 0) {
 		_encodedSourceRef = _sourceRef;
 		_encodedView.connectCopy(&_fileView);
 		_sourceOffset = 0;
 		byte *encodedPointer = _encodedView.getPointer();
-		if (!encodedPointer) {
-			warning("An error occurred while trying to read from a critical data resource (%s).", _name.c_str());
-			return false;
-		}
+		if (!encodedPointer)
+			error("An error occurred while trying to read from a critical data resource (%s).", _name.c_str());
 
 		int size = _encodedView.getSize();
 		int dstCapacity = size;
+
 		if (encoding == 1) {
 			if (size < 8) {
 				warning("BarnResource::startDecoding(): resource '%s' is too small for a zlib header", _name.c_str());
@@ -189,12 +198,14 @@ bool BarnResource::startDecoding(int encoding, bool decodeNow, bool usePagefile)
 
 			int compressedSize = (int)READ_LE_UINT32(encodedPointer + 4);
 			int uncompressedSize = (int)READ_LE_UINT32(encodedPointer);
+
 			if (compressedSize + 8 != dstCapacity) {
 				warning("ZLib decode error for file '%s' - header reports sizes as %d compressed, %d uncompressed, actual size is %d compressed",
 					_name.c_str(), compressedSize, uncompressedSize, dstCapacity);
 				warning("Read error: ZLib data corrupted");
 				return false;
 			}
+
 			if (uncompressedSize < 0) {
 				warning("BarnResource::startDecoding(): resource '%s' has an invalid uncompressed size", _name.c_str());
 				return false;
@@ -204,6 +215,7 @@ bool BarnResource::startDecoding(int encoding, bool decodeNow, bool usePagefile)
 				_sourceRef.reset(new PagefileDataSource(uncompressedSize));
 			else
 				_sourceRef.reset(new HeapDataSource(uncompressedSize));
+
 			_sourceRef->registerView(releasable);
 			_fileView.connectRangeOrWhole(_sourceRef.get(), 0, uncompressedSize);
 			_fileView.setWritable();
@@ -217,12 +229,14 @@ bool BarnResource::startDecoding(int encoding, bool decodeNow, bool usePagefile)
 
 			int compressedSize = (int)READ_LE_UINT32(encodedPointer + 4);
 			int uncompressedSize = (int)READ_LE_UINT32(encodedPointer);
+
 			if (compressedSize + 8 != dstCapacity) {
 				warning("LZO decode error for file '%s' - header reports sizes as %d compressed, %d uncompressed, actual size is %d compressed",
 					_name.c_str(), compressedSize, uncompressedSize, dstCapacity);
 				warning("Read error: LZO data corrupted");
 				return false;
 			}
+
 			if (uncompressedSize < 0) {
 				warning("BarnResource::startDecoding(): resource '%s' has an invalid uncompressed size", _name.c_str());
 				return false;
@@ -230,10 +244,12 @@ bool BarnResource::startDecoding(int encoding, bool decodeNow, bool usePagefile)
 
 			dstCapacity = uncompressedSize;
 			int bufferSize = (dstCapacity + 3) & ~3;
+
 			if (usePagefile)
 				_sourceRef.reset(new PagefileDataSource(bufferSize));
 			else
 				_sourceRef.reset(new HeapDataSource(bufferSize));
+
 			_sourceRef->registerView(releasable);
 			_fileView.connectRangeOrWhole(_sourceRef.get(), 0, dstCapacity);
 			_fileView.setWritable();
@@ -252,6 +268,7 @@ bool BarnResource::startDecoding(int encoding, bool decodeNow, bool usePagefile)
 				_sourceRef.reset(new PagefileDataSource(size));
 			else
 				_sourceRef.reset(new HeapDataSource(size));
+
 			_sourceRef->registerView(releasable);
 			_fileView.connectRangeOrWhole(_sourceRef.get(), 0, size);
 			_fileView.setWritable();
@@ -265,13 +282,16 @@ bool BarnResource::startDecoding(int encoding, bool decodeNow, bool usePagefile)
 
 	if (decodeNow)
 		return ensureDecoded(0, _fileView.getSize());
+
 	return true;
 }
 
 int BarnResource::read(void *dst, int size) {
 	int count = size;
+
 	if (_fileView.getSize() - _readPos < size)
 		count = _fileView.getSize() - _readPos;
+
 	if (count <= 0)
 		return 0;
 
@@ -293,6 +313,7 @@ byte *BarnResource::getReadPointer() {
 	byte *pointer = _fileView.getPointer();
 	if (!pointer)
 		return nullptr;
+
 	return pointer + _readPos;
 }
 
@@ -310,12 +331,14 @@ int BarnResource::readLine(char *dst, int maxCount) {
 
 int BarnResource::seek(int offset, int whence) {
 	int position;
+
 	if (whence) {
 		if (whence == 1) {
 			position = _readPos + offset;
 		} else {
 			if (whence != 2)
 				return -1;
+
 			position = _fileView.getSize() - offset;
 		}
 	} else {
@@ -326,6 +349,7 @@ int BarnResource::seek(int offset, int whence) {
 		_readPos = position;
 		return 0;
 	}
+
 	return -1;
 }
 
@@ -335,12 +359,14 @@ RefPtr<BarnResourceView> BarnResource::createView(int offset, int size) {
 	if (offset >= 0 && offset <= resourceSize) {
 		int viewSize = size;
 		bool valid = false;
+
 		if (size == -1) {
 			viewSize = resourceSize - offset;
 			valid = true;
 		} else if (offset + size >= 0 && offset + size <= resourceSize) {
 			if (!size)
 				viewSize = resourceSize - offset;
+
 			valid = true;
 		}
 
@@ -354,6 +380,7 @@ RefPtr<BarnResourceView> BarnResource::createView(int offset, int size) {
 			result = view;
 		}
 	}
+
 	return result;
 }
 
@@ -397,6 +424,7 @@ bool BarnResource::ensureDecoded(int offset, int count) {
 			}
 		}
 	}
+
 	return true;
 }
 
@@ -412,16 +440,20 @@ int BarnResource::lzoDecompress(void *dst, int dstCapacity, const void *src, int
 	uint32 outLength = (uint32)dstCapacity;
 	if (lzo1xDecompress((const byte *)src, (uint32)srcLen, (byte *)dst, &outLength))
 		return -1;
+
 	return (int)outLength;
 }
 
 bool BarnResource::lzoReadCount(const byte *in, uint32 inLen, uint32 *ip, uint32 *count) {
 	uint32 value = 0;
+
 	while (true) {
 		if (*ip >= inLen)
 			return false;
+
 		if (in[*ip] != 0)
 			break;
+
 		value += 255;
 		(*ip)++;
 	}
@@ -438,6 +470,7 @@ bool BarnResource::lzoCopyLiteral(const byte *in, uint32 inLen, uint32 *ip, byte
 
 	for (uint32 i = 0; i < count; i++)
 		out[*op + i] = in[*ip + i];
+
 	*ip += count;
 	*op += count;
 	return true;
@@ -449,6 +482,7 @@ bool BarnResource::lzoCopyMatch(byte *out, uint32 capacity, uint32 *op, uint32 d
 
 	for (uint32 i = 0; i < count; i++)
 		out[*op + i] = out[*op + i - distance];
+
 	*op += count;
 	return true;
 }
@@ -462,6 +496,7 @@ int BarnResource::lzo1xDecompress(const byte *in, uint32 inLen, byte *out, uint3
 	uint32 extra;
 
 	*outLen = 0;
+
 	if (inLen == 0)
 		goto inputOverrun;
 
@@ -469,14 +504,17 @@ int BarnResource::lzo1xDecompress(const byte *in, uint32 inLen, byte *out, uint3
 		t = in[ip++] - 17;
 		if (t < 4)
 			goto matchNext;
+
 		if (!lzoCopyLiteral(in, inLen, &ip, out, capacity, &op, t))
 			goto overrun;
+
 		goto firstLiteralRun;
 	}
 
 	for (;;) {
 		if (ip >= inLen)
 			goto inputOverrun;
+
 		t = in[ip++];
 		if (t >= 16)
 			goto match;
@@ -484,23 +522,28 @@ int BarnResource::lzo1xDecompress(const byte *in, uint32 inLen, byte *out, uint3
 		if (t == 0) {
 			if (!lzoReadCount(in, inLen, &ip, &extra))
 				goto inputOverrun;
+
 			t = 15 + extra;
 		}
+
 		if (!lzoCopyLiteral(in, inLen, &ip, out, capacity, &op, t + 3))
 			goto overrun;
 
 firstLiteralRun:
 		if (ip >= inLen)
 			goto inputOverrun;
+
 		t = in[ip++];
 		if (t >= 16)
 			goto match;
 
 		if (ip >= inLen)
 			goto inputOverrun;
+
 		distance = 0x0801 + (t >> 2) + ((uint32)in[ip++] << 2);
 		if (!lzoCopyMatch(out, capacity, &op, distance, 3))
 			goto overrun;
+
 		goto matchDone;
 
 		for (;;) {
@@ -508,6 +551,7 @@ match:
 			if (t >= 64) {
 				if (ip >= inLen)
 					goto inputOverrun;
+
 				distance = 1 + ((t >> 2) & 7) + ((uint32)in[ip++] << 3);
 				t = (t >> 5) - 1;
 				goto copyMatch;
@@ -516,10 +560,13 @@ match:
 				if (t == 0) {
 					if (!lzoReadCount(in, inLen, &ip, &extra))
 						goto inputOverrun;
+
 					t = 31 + extra;
 				}
+
 				if (inLen - ip < 2)
 					goto inputOverrun;
+
 				distance = 1 + (in[ip] >> 2) + ((uint32)in[ip + 1] << 6);
 				ip += 2;
 			} else if (t >= 16) {
@@ -528,21 +575,28 @@ match:
 				if (t == 0) {
 					if (!lzoReadCount(in, inLen, &ip, &extra))
 						goto inputOverrun;
+
 					t = 7 + extra;
 				}
+
 				if (inLen - ip < 2)
 					goto inputOverrun;
+
 				distance = base + (in[ip] >> 2) + ((uint32)in[ip + 1] << 6);
 				ip += 2;
+
 				if (distance == 0)
 					goto endOfStream;
+
 				distance += 0x4000;
 			} else {
 				if (ip >= inLen)
 					goto inputOverrun;
+
 				distance = 1 + (t >> 2) + ((uint32)in[ip++] << 2);
 				if (!lzoCopyMatch(out, capacity, &op, distance, 2))
 					goto overrun;
+
 				goto matchDone;
 			}
 
@@ -553,6 +607,7 @@ copyMatch:
 matchDone:
 			if (ip < 2)
 				goto inputOverrun;
+
 			t = in[ip - 2] & 3;
 			if (t == 0)
 				break;
@@ -560,18 +615,22 @@ matchDone:
 matchNext:
 			if (!lzoCopyLiteral(in, inLen, &ip, out, capacity, &op, t))
 				goto overrun;
+
 			if (ip >= inLen)
 				goto inputOverrun;
+
 			t = in[ip++];
 		}
 	}
 
 endOfStream:
 	*outLen = op;
+
 	if (ip != inLen) {
 		warning("BarnResource::lzoDecompress(): input not consumed");
 		return 1;
 	}
+
 	return 0;
 
 inputOverrun:

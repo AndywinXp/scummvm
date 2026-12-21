@@ -51,6 +51,9 @@ public:
 	byte *getPointer();
 	const byte *getPointer() const;
 
+	int getUseCount() const { return _useCount; }
+	int addUseCount() { return ++_useCount; }
+	int releaseUseCount() { return --_useCount; }
 	int getSize() const { return _size; }
 	int getOffsetInWindow() const { return _offsetInWindow; }
 	int getAlignedStart() const { return _alignedStart; }

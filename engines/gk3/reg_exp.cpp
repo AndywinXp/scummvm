@@ -53,6 +53,7 @@ RegExp::RegExp(int nsubexp) {
 	_matchedText = nullptr;
 	_startp = new const char *[_nsubexp];
 	_endp = new const char *[_nsubexp];
+
 	for (int i = 0; i < _nsubexp; ++i) {
 		_startp[i] = nullptr;
 		_endp[i] = nullptr;
@@ -81,12 +82,14 @@ RegExp *RegExp::compile(const char *pattern) {
 	_emitPass = 0;
 	_regnpar = 1;
 	_regsize = 0;
+
 	if (reg(0, &flags) == nullptr)
 		return nullptr;
 
 	delete[] _program;
 	_program = new char[_regsize];
 	memset(_program, 0, _regsize * sizeof(char));
+
 	if (_program == nullptr)
 		return nullptr;
 
@@ -94,6 +97,7 @@ RegExp *RegExp::compile(const char *pattern) {
 	_regparse = pattern;
 	_emitPass = 1;
 	_regnpar = 1;
+
 	if (reg(0, &flags) == nullptr)
 		return nullptr;
 
@@ -120,13 +124,16 @@ RegExp *RegExp::compile(const char *pattern) {
 		if ((flags & kSpStart) != 0) {
 			char *longest = nullptr;
 			size_t length = 0;
+
 			while (scan != nullptr) {
 				if (*scan == kExactly && strlen(scan + 3) >= length) {
 					longest = scan + 3;
 					length = strlen(scan + 3);
 				}
+
 				scan = regnext(scan);
 			}
+
 			_regmust = longest;
 			_regmlen = (int)length;
 		}
@@ -150,6 +157,7 @@ char *RegExp::reg(int paren, int *flagp) {
 			warning("RegExp::reg(): Too many (). NSUBEXP is set to %d", _nsubexp);
 			return nullptr;
 		}
+
 		parno = _regnpar;
 		_regnpar++;
 		ret = regnode((char)(parno + kOpen));
@@ -167,6 +175,7 @@ char *RegExp::reg(int paren, int *flagp) {
 	for (;;) {
 		if ((flags & kHasWidth) == 0)
 			*flagp &= ~kHasWidth;
+
 		*flagp |= flags & kSpStart;
 
 		if (*_regparse != '|')
@@ -176,17 +185,20 @@ char *RegExp::reg(int paren, int *flagp) {
 		branch = regbranch(&flags);
 		if (branch == nullptr)
 			return nullptr;
+
 		regtail(ret, branch);
 	}
 
 	ender = regnode((char)(paren == 0 ? kEnd : parno + kClose));
 	regtail(ret, ender);
+
 	for (scan = ret; scan != nullptr; scan = regnext(scan))
 		regoptail(scan, ender);
 
 	if (paren) {
 		char closing = *_regparse;
 		_regparse++;
+
 		if (closing != ')') {
 			warning("RegExp::reg(): unterminated ()");
 			return nullptr;
@@ -196,6 +208,7 @@ char *RegExp::reg(int paren, int *flagp) {
 			warning("RegExp::reg(): unmatched ()");
 		else
 			warning("RegExp::reg(): internal error: junk on end");
+
 		return nullptr;
 	}
 
@@ -223,16 +236,19 @@ char *RegExp::regbranch(int *flagp) {
 	*flagp = kWorst;
 
 	ret = regnode(kBranch);
+
 	while (*_regparse != '\0' && *_regparse != '|' && *_regparse != ')') {
 		latest = regpiece(&flags);
 		if (latest == nullptr)
 			return nullptr;
 
 		*flagp |= flags & kHasWidth;
+
 		if (chain != nullptr)
 			regtail(chain, latest);
 		else
 			*flagp |= flags & kSpStart;
+
 		chain = latest;
 	}
 
@@ -355,13 +371,16 @@ char *RegExp::regatom(int *flagp) {
 				*_regcode++ = (char)first;
 			else
 				++_regsize;
+
 			_regparse++;
 		}
 
 		int current;
+
 		for (;;) {
 			current = (int8)*_regparse;
 			_regparse++;
+
 			if (current == '\0' || current == ']')
 				break;
 
@@ -380,6 +399,7 @@ char *RegExp::regatom(int *flagp) {
 						else
 							++_regsize;
 					}
+
 					_regparse++;
 				} else {
 					if (_emitPass)
@@ -413,6 +433,7 @@ char *RegExp::regatom(int *flagp) {
 		ret = reg(1, &flags);
 		if (ret == nullptr)
 			return nullptr;
+
 		*flagp |= flags & (kHasWidth | kSpStart);
 		return ret;
 
@@ -437,6 +458,7 @@ char *RegExp::regatom(int *flagp) {
 		ret = regnode(kExactly);
 		char escaped = *_regparse;
 		_regparse++;
+
 		if (_emitPass)
 			*_regcode++ = escaped;
 		else
@@ -466,13 +488,16 @@ char *RegExp::regatom(int *flagp) {
 			--length;
 
 		*flagp |= kHasWidth;
+
 		if (length == 1)
 			*flagp |= kSimple;
 
 		ret = regnode(kExactly);
+
 		for (; length > 0; --length) {
 			char literal = *_regparse;
 			_regparse++;
+
 			if (_emitPass)
 				*_regcode++ = literal;
 			else
@@ -509,6 +534,7 @@ void RegExp::regtail(char *p, char *val) {
 			scan = temp;
 
 		int offset;
+
 		if (*scan == kBack)
 			offset = (int)(scan - val);
 		else
@@ -549,12 +575,14 @@ int RegExp::exec(const char *text) {
 
 	if (_reganch == 0) {
 		const char *scan = text;
+
 		if (_regstart != 0) {
 			while (!regtry(scan)) {
 				if (*scan == '\0') {
 					warning("RegExp::exec(): no match in an empty text");
 					return -1;
 				}
+
 				scan = strchr(scan + 1, _regstart);
 				if (scan == nullptr)
 					return -1;
@@ -638,16 +666,19 @@ int RegExp::regmatch(char *prog) {
 		case kBol:
 			if (_reginput != _regbol)
 				return 0;
+
 			break;
 
 		case kEol:
 			if (*_reginput != '\0')
 				return 0;
+
 			break;
 
 		case kAny:
 			if (*_reginput == '\0')
 				return 0;
+
 			++_reginput;
 			break;
 
@@ -655,6 +686,7 @@ int RegExp::regmatch(char *prog) {
 			char current = *_reginput;
 			if (current == '\0' || strchr(prog + 3, current) == nullptr)
 				return 0;
+
 			++_reginput;
 			break;
 		}
@@ -663,6 +695,7 @@ int RegExp::regmatch(char *prog) {
 			char current = *_reginput;
 			if (current == '\0' || strchr(prog + 3, current) != nullptr)
 				return 0;
+
 			++_reginput;
 			break;
 		}
@@ -683,12 +716,14 @@ int RegExp::regmatch(char *prog) {
 			while (prog != nullptr && *prog == kBranch) {
 				if (regmatch(prog + 3))
 					return 1;
+
 				_reginput = save;
 				prog = regnext(prog);
 			}
 
 			if (prog == nullptr)
 				warning("RegExp::regmatch(): corrupted pointers");
+
 			return 0;
 		}
 
@@ -706,6 +741,7 @@ int RegExp::regmatch(char *prog) {
 				if (strncmp(operand, _reginput, length) != 0)
 					return 0;
 			}
+
 			_reginput += length;
 			break;
 		}
@@ -731,6 +767,7 @@ int RegExp::regmatch(char *prog) {
 				if ((nextChar == 0 || *_reginput == nextChar) && regmatch(next))
 					return 1;
 			}
+
 			return 0;
 		}
 
@@ -738,20 +775,26 @@ int RegExp::regmatch(char *prog) {
 			if (op >= kOpen + 1 && op <= kOpen + 9) {
 				const char *save = _reginput;
 				int index = op - kOpen;
+
 				if (!regmatch(next))
 					return 0;
+
 				if (_startp[index] == nullptr)
 					_startp[index] = save;
+
 				return 1;
 			}
 
 			if (op >= kClose + 1 && op <= kClose + 9) {
 				const char *save = _reginput;
 				int index = op - kClose;
+
 				if (!regmatch(next))
 					return 0;
+
 				if (_endp[index] == nullptr)
 					_endp[index] = save;
+
 				return 1;
 			}
 
@@ -780,10 +823,12 @@ unsigned int RegExp::regrepeat(char *node) {
 	case kExactly:
 		scan = _reginput;
 		count = 0;
+
 		while (*scan == node[3]) {
 			++count;
 			++scan;
 		}
+
 		return count;
 
 	default:

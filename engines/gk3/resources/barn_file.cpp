@@ -43,10 +43,12 @@ BarnFile::BarnFile(const Common::FSNode &node) : FileDataSource(node) {
 BarnFile::~BarnFile() {
 	if (_barnId) {
 		detachSections();
+
 		for (uint i = 0; i < _sectionRecords.size(); i++) {
 			if (_sectionRecords[i].fileView.get())
 				_sectionRecords[i].fileView->disconnect();
 		}
+
 		_fileView.disconnect();
 	}
 }
@@ -64,40 +66,56 @@ bool BarnFile::checkBarnMagic(const byte *header, uint32 available, int *headerS
 
 		if (headerSize)
 			*headerSize = (int)(28 * READ_LE_UINT32(header + tableOffset) + tableOffset + 4);
+
 		if (fileSize)
 			*fileSize = (int)READ_LE_UINT32(header + 16);
+
 		return true;
 	}
+
 	return false;
 }
 
 bool BarnFile::buildTimeGreaterOrEqual(const BuildTime &first, const BuildTime &second) {
 	if (first.year > second.year)
 		return true;
+
 	if (first.year < second.year)
 		return false;
+
 	if (first.month > second.month)
 		return true;
+
 	if (first.month < second.month)
 		return false;
+
 	if (first.day > second.day)
 		return true;
+
 	if (first.day < second.day)
 		return false;
+
 	if (first.hour > second.hour)
 		return true;
+
 	if (first.hour < second.hour)
 		return false;
+
 	if (first.minute > second.minute)
 		return true;
+
 	if (first.minute < second.minute)
 		return false;
+
 	if (first.second > second.second)
 		return true;
+
 	if (first.second < second.second)
 		return false;
+
 	if (first.milliseconds > second.milliseconds)
 		return true;
+
 	return first.milliseconds >= second.milliseconds;
 }
 
@@ -105,12 +123,14 @@ void BarnFile::removeSection(const RefPtr<NamedBarnSection> &section) {
 	uint index = 0;
 	while (index < _srtASections.size() && _srtASections[index].get() != section.get())
 		index++;
+
 	if (index != _srtASections.size())
 		_srtASections.remove_at(index);
 
 	index = 0;
 	while (index < _sectionRecords.size() && _sectionRecords[index].section.get() != static_cast<BarnSection *>(section.get()))
 		index++;
+
 	if (index != _sectionRecords.size())
 		_sectionRecords.remove_at(index);
 }
@@ -125,19 +145,23 @@ Common::String BarnFile::getBarnName(char key) {
 		warning("BarnFile::getBarnName(): no barn name for key %d", (int)key);
 		return Common::String();
 	}
+
 	return it->second;
 }
 
 bool BarnFile::isNewerThan(const BarnFile *other) const {
 	if (_revision > other->_revision)
 		return true;
+
 	if (_revision >= other->_revision)
 		return buildTimeGreaterOrEqual(_buildTime, other->_buildTime);
+
 	return false;
 }
 
 RefPtr<NamedBarnSection> BarnFile::findSrtASection(int barnId) {
 	RefPtr<NamedBarnSection> result;
+
 	if (ensureConnected()) {
 		for (uint i = 0; i < _srtASections.size(); i++) {
 			if (_srtASections[i]->hasBarnId(barnId)) {
@@ -146,20 +170,24 @@ RefPtr<NamedBarnSection> BarnFile::findSrtASection(int barnId) {
 			}
 		}
 	}
+
 	return result;
 }
 
 RefPtr<BarnPathSection> BarnFile::getFirstPathSection() {
 	RefPtr<BarnPathSection> result;
+
 	if (ensureConnected()) {
 		if (!_pathSections.empty())
 			result = _pathSections[0];
 	}
+
 	return result;
 }
 
 RefPtr<BarnDataSection> BarnFile::findDataSection(int sectionId) {
 	RefPtr<BarnDataSection> result;
+
 	if (ensureConnected()) {
 		for (uint i = 0; i < _dataSections.size(); i++) {
 			const byte *header = _dataSections[i]->getHeader();
@@ -174,6 +202,7 @@ RefPtr<BarnDataSection> BarnFile::findDataSection(int sectionId) {
 			}
 		}
 	}
+
 	return result;
 }
 
@@ -185,6 +214,7 @@ bool BarnFile::connect(int *size) {
 	}
 
 	debug(1, "Successfully connected to barn file '%s'", getFullPath().c_str());
+
 	if (_barnId || parseHeader()) {
 		if (!attachSections()) {
 			detachSections();
@@ -198,21 +228,26 @@ bool BarnFile::connect(int *size) {
 			detachSections();
 			return false;
 		}
+
 		return result;
 	}
 
 	if (_connected)
 		closeMapping();
+
 	if (_file.isOpen())
 		_file.close();
+
 	return false;
 }
 
 bool BarnFile::disconnect() {
 	debug(1, "Disconnecting from barn file '%s'", getFullPath().c_str());
 	detachSections();
+
 	if (_file.isOpen())
 		_file.close();
+
 	return true;
 }
 
@@ -257,6 +292,7 @@ bool BarnFile::parseHeader() {
 	const byte *sectionTable = _headerRef.sectionTable;
 	uint32 count = READ_LE_UINT32(sectionTable);
 	const byte *records = sectionTable + 4;
+
 	for (uint32 i = 0; i < count; i++) {
 		const byte *record = records + 28 * i;
 		BarnSectionRecord sectionRecord;
@@ -279,12 +315,14 @@ bool BarnFile::parseHeader() {
 		sectionRecord.tableIndex = (int)i;
 		const byte *viewPointer = nullptr;
 		const byte *firstEntry = nullptr;
+
 		if (sectionRecord.fileView.get()) {
 			viewPointer = sectionRecord.fileView->getPointer();
 			if (!viewPointer) {
 				warning("BarnFile::parseHeader(): failed to map a section of barn file '%s'", getFullPath().c_str());
 				return false;
 			}
+
 			firstEntry = viewPointer + (int)(READ_LE_UINT32(record + 0x18) - viewOffset);
 		}
 
@@ -316,6 +354,7 @@ bool BarnFile::parseHeader() {
 
 	for (uint i = 0; i < _srtASections.size(); i++) {
 		int sectionCount = _srtASections[i]->getCount();
+
 		for (uint j = 0; j < _dirSections.size(); j++) {
 			if (sectionCount == (int)READ_LE_UINT32(_dirSections[j]->getHeader() + 8)) {
 				_srtASections[i]->setLinkedDirSection(_dirSections[j].get());
@@ -325,12 +364,14 @@ bool BarnFile::parseHeader() {
 	}
 
 	_barnNames.clear();
+
 	for (uint i = 0; i < _dirSections.size(); i++) {
 		const byte *data = _dirSections[i]->getData();
 		const char *text = (const char *)(data + 36);
 		uint length = 0;
 		while (length < 40 && text[length])
 			length++;
+
 		Common::String name(text, length);
 		char key = (char)READ_LE_UINT32(data + 32);
 		_barnNames.insert(Common::StableMap<char, Common::String>::value_type(key, name));
@@ -342,13 +383,16 @@ bool BarnFile::parseHeader() {
 void BarnFile::insertSrtASection(const RefPtr<NamedBarnSection> &section) {
 	int sectionCount = section->getCount();
 	int sectionFlag = section->getFlag();
+
 	for (uint i = 0; i < _srtASections.size(); i++) {
 		if (_srtASections[i]->getCount() == sectionCount) {
 			if (_srtASections[i]->getFlag() < sectionFlag)
 				_srtASections[i] = section;
+
 			return;
 		}
 	}
+
 	_srtASections.push_back(section);
 }
 
@@ -360,9 +404,11 @@ bool BarnFile::attachSections() {
 
 	_headerRef.attach(pointer);
 	const byte *records = _headerRef.sectionTable + 4;
+
 	for (uint i = 0; i < _sectionRecords.size(); i++) {
 		BarnSectionRecord &sectionRecord = _sectionRecords[i];
 		const byte *record = records + 28 * sectionRecord.tableIndex;
+
 		if (sectionRecord.fileView.get()) {
 			if (!sectionRecord.fileView->map())
 				return false;
@@ -373,11 +419,13 @@ bool BarnFile::attachSections() {
 			sectionRecord.section->attach(record, nullptr, nullptr);
 		}
 	}
+
 	return result;
 }
 
 void BarnFile::detachSections() {
 	_headerRef.detach();
+
 	for (uint i = 0; i < _sectionRecords.size(); i++)
 		_sectionRecords[i].section->detach();
 }

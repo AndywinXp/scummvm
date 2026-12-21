@@ -70,6 +70,7 @@ public:
 	int getBarnId() const { return _barnId; }
 	uint32 getRevision() const { return _revision; }
 	const BuildTime &getBuildTime() const { return _buildTime; }
+	const Common::Array<RefPtr<NamedBarnSection> > &getSrtASections() const { return _srtASections; }
 
 private:
 	FileView _fileView;

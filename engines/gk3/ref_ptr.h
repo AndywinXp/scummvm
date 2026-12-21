@@ -90,9 +90,11 @@ public:
 			RefCountedBlock<T>::release(_block);
 			_block = other._block;
 			_ptr = other._ptr;
+
 			if (_block)
 				++_block->_refCount;
 		}
+
 		return *this;
 	}
 
@@ -102,9 +104,11 @@ public:
 			RefCountedBlock<T>::release(_block);
 			_block = other._block;
 			_ptr = other._ptr;
+
 			if (_block)
 				++_block->_refCount;
 		}
+
 		return *this;
 	}
 
@@ -121,6 +125,7 @@ public:
 			RefCountedBlock<T>::release(_block);
 			_block = nullptr;
 			_ptr = nullptr;
+
 			if (raw) {
 				_block = new RefCountedBlock<T>(raw);
 				_ptr = raw;
