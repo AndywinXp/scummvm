@@ -47,7 +47,7 @@ public:
 	bool resolveSrtASection();
 	bool resolveDataSection();
 	BarnEntry findEntry(const Common::String &name, Common::String *path);
-	RefPtr<BarnFile> getDirSection(int *offset);
+	RefPtr<BarnFile> getDirSection(int32 *offset);
 	void collectNames(Common::Array<Common::String> *names, RegExp *regExp);
 	bool isPreferredOver(const BarnSectionSet *other) const;
 	bool isAvailable(Common::String *path);

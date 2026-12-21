@@ -39,13 +39,13 @@ RawDecoder::RawDecoder(FileView *destination, FileView *source) : _destination(d
 		warning("RawDecoder::RawDecoder(): destination is empty");
 }
 
-int RawDecoder::decodeUpTo(int target) {
-	int decodedBytes = _decodedBytes;
-	int remaining = _source->getSize() - decodedBytes;
+int32 RawDecoder::decodeUpTo(int32 target) {
+	int32 decodedBytes = _decodedBytes;
+	int32 remaining = _source->getSize() - decodedBytes;
 
 	if (decodedBytes < target) {
 		do {
-			int chunk = 51200;
+			int32 chunk = 51200;
 
 			if (remaining <= 51200)
 				chunk = remaining;
@@ -75,10 +75,10 @@ ZlibDecoder::ZlibDecoder(FileView *outputView, FileView *inputView) : _outputVie
 		warning("ZlibDecoder::ZlibDecoder(): output is empty");
 }
 
-int ZlibDecoder::decodeUpTo(int target) {
+int32 ZlibDecoder::decodeUpTo(int32 target) {
 	if (_bytesProduced < target) {
 		const byte *input = _inputView->getPointer();
-		int inputSize = _inputView->getSize() - _bytesConsumed;
+		int32 inputSize = _inputView->getSize() - _bytesConsumed;
 		byte *output = _outputView->getPointer();
 		if (_bytesConsumed != 0 || !input || !output || inputSize < 8) {
 			warning("Read error: ZLib data corrupted");
@@ -91,7 +91,7 @@ int ZlibDecoder::decodeUpTo(int target) {
 			return -1;
 		}
 
-		_bytesProduced = (int)outputSize;
+		_bytesProduced = (int32)outputSize;
 		_bytesConsumed = inputSize;
 
 		if (_bytesProduced < target) {
@@ -103,7 +103,7 @@ int ZlibDecoder::decodeUpTo(int target) {
 	return _bytesProduced;
 }
 
-BarnResourceView::BarnResourceView(BarnResource *resource, int offset, int size) {
+BarnResourceView::BarnResourceView(BarnResource *resource, int32 offset, int32 size) {
 	_viewId = _nextViewId++;
 	if (!_nextViewId)
 		_nextViewId = 1;
@@ -129,7 +129,7 @@ void BarnResourceView::close() {
 	detach();
 }
 
-BarnResource::BarnResource(const RefPtr<DataSource> &source, const Common::String &name, const Common::String &path, int offset, int size)
+BarnResource::BarnResource(const RefPtr<DataSource> &source, const Common::String &name, const Common::String &path, int32 offset, int32 size)
 	: _encoding(0), _sourceRef(source), _name(name), _path(path), _sourceOffset(0), _readPos(0), _decodedBytes(0), _decoder(nullptr) {
 	_resourceId = _nextResourceId++;
 	if (!_nextResourceId)
@@ -187,8 +187,8 @@ bool BarnResource::startDecoding(int encoding, bool decodeNow, bool usePagefile)
 		if (!encodedPointer)
 			error("An error occurred while trying to read from a critical data resource (%s).", _name.c_str());
 
-		int size = _encodedView.getSize();
-		int dstCapacity = size;
+		int32 size = _encodedView.getSize();
+		int32 dstCapacity = size;
 
 		if (encoding == 1) {
 			if (size < 8) {
@@ -243,7 +243,7 @@ bool BarnResource::startDecoding(int encoding, bool decodeNow, bool usePagefile)
 			}
 
 			dstCapacity = uncompressedSize;
-			int bufferSize = (dstCapacity + 3) & ~3;
+			int32 bufferSize = (dstCapacity + 3) & ~3;
 
 			if (usePagefile)
 				_sourceRef.reset(new PagefileDataSource(bufferSize));
@@ -286,8 +286,8 @@ bool BarnResource::startDecoding(int encoding, bool decodeNow, bool usePagefile)
 	return true;
 }
 
-int BarnResource::read(void *dst, int size) {
-	int count = size;
+int32 BarnResource::read(void *dst, int32 size) {
+	int32 count = size;
 
 	if (_fileView.getSize() - _readPos < size)
 		count = _fileView.getSize() - _readPos;
@@ -321,16 +321,16 @@ int BarnResource::write(int, int) {
 	return 0;
 }
 
-int BarnResource::readLine(char *dst, int maxCount) {
-	int remaining = _fileView.getSize() - _readPos;
+int32 BarnResource::readLine(char *dst, int32 maxCount) {
+	int32 remaining = _fileView.getSize() - _readPos;
 	MemorySpan span((const char *)getReadPointer(), remaining);
-	int result = span.readLine(dst, maxCount);
+	int32 result = span.readLine(dst, maxCount);
 	_readPos += result;
 	return result;
 }
 
-int BarnResource::seek(int offset, int whence) {
-	int position;
+int BarnResource::seek(int32 offset, int whence) {
+	int32 position;
 
 	if (whence) {
 		if (whence == 1) {
@@ -353,11 +353,11 @@ int BarnResource::seek(int offset, int whence) {
 	return -1;
 }
 
-RefPtr<BarnResourceView> BarnResource::createView(int offset, int size) {
+RefPtr<BarnResourceView> BarnResource::createView(int32 offset, int32 size) {
 	RefPtr<BarnResourceView> result;
-	int resourceSize = _fileView.getSize();
+	int32 resourceSize = _fileView.getSize();
 	if (offset >= 0 && offset <= resourceSize) {
-		int viewSize = size;
+		int32 viewSize = size;
 		bool valid = false;
 
 		if (size == -1) {
@@ -401,7 +401,7 @@ bool BarnResource::hasNoViews() const {
 	return _views.empty();
 }
 
-bool BarnResource::ensureDecoded(int offset, int count) {
+bool BarnResource::ensureDecoded(int32 offset, int32 count) {
 	if (_encodedSourceRef.get()) {
 		if (offset + count > _decodedBytes) {
 			if (!_decoder) {
@@ -409,7 +409,7 @@ bool BarnResource::ensureDecoded(int offset, int count) {
 				return false;
 			}
 
-			int decodedBytes = _decoder->decodeUpTo(offset + count);
+			int32 decodedBytes = _decoder->decodeUpTo(offset + count);
 			if (decodedBytes < 0)
 				return false;
 
@@ -428,7 +428,7 @@ bool BarnResource::ensureDecoded(int offset, int count) {
 	return true;
 }
 
-int BarnResource::lzoDecompress(void *dst, int dstCapacity, const void *src, int srcLen) {
+int32 BarnResource::lzoDecompress(void *dst, int32 dstCapacity, const void *src, int32 srcLen) {
 	if (!srcLen)
 		return 0;
 

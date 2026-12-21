@@ -41,11 +41,11 @@ public:
 
 	virtual bool isPinned();
 	virtual bool isConnected();
-	virtual int getSize();
-	virtual int getMapMode(int offset, int size);
-	virtual bool readMappedWindow(int start, int length, byte *dst);
+	virtual int32 getSize();
+	virtual int getMapMode(int32 offset, int32 size);
+	virtual bool readMappedWindow(int32 start, int32 length, byte *dst);
 	virtual byte *getDirectPointer();
-	virtual bool connect(int *size) = 0;
+	virtual bool connect(int32 *size) = 0;
 	virtual bool disconnect() = 0;
 	virtual void registerView(Releasable *view);
 	virtual int unregisterView(Releasable *view);
@@ -61,7 +61,7 @@ protected:
 	virtual void closeMapping();
 
 	int _pinCount;
-	int _size;
+	int32 _size;
 	bool _connected;
 	Common::Array<Releasable *> _views;
 };
@@ -71,9 +71,9 @@ public:
 	explicit FileDataSource(const Common::FSNode &node);
 	~FileDataSource() override;
 
-	bool connect(int *size) override;
+	bool connect(int32 *size) override;
 	bool disconnect() override;
-	bool readMappedWindow(int start, int length, byte *dst) override;
+	bool readMappedWindow(int32 start, int32 length, byte *dst) override;
 
 	Common::String getFullPath() const;
 	const Common::String &getDirectory() const { return _directory; }
@@ -89,34 +89,34 @@ protected:
 
 class PagefileDataSource : public DataSource {
 public:
-	explicit PagefileDataSource(int pagefileSize);
+	explicit PagefileDataSource(int32 pagefileSize);
 	~PagefileDataSource() override;
 
-	int getMapMode(int offset, int size) override;
+	int getMapMode(int32 offset, int32 size) override;
 	byte *getDirectPointer() override;
-	bool connect(int *size) override;
+	bool connect(int32 *size) override;
 	bool disconnect() override;
 
 protected:
 	void closeMapping() override;
 
-	int _pagefileSize;
+	int32 _pagefileSize;
 	byte *_buffer;
 };
 
 class HeapDataSource : public DataSource {
 public:
-	explicit HeapDataSource(int heapSize);
+	explicit HeapDataSource(int32 heapSize);
 	~HeapDataSource() override;
 
 	bool isConnected() override;
-	int getMapMode(int offset, int size) override;
+	int getMapMode(int32 offset, int32 size) override;
 	byte *getDirectPointer() override;
-	bool connect(int *size) override;
+	bool connect(int32 *size) override;
 	bool disconnect() override;
 
 protected:
-	int _heapSize;
+	int32 _heapSize;
 	byte *_heapBuffer;
 };
 

@@ -26,7 +26,7 @@
 
 namespace Gk3 {
 
-RegExp::RegExp(int nsubexp) {
+RegExp::RegExp(int32 nsubexp) {
 	_emitPass = 0;
 	_regstart = 0;
 	_reganch = 0;
@@ -135,7 +135,7 @@ RegExp *RegExp::compile(const char *pattern) {
 			}
 
 			_regmust = longest;
-			_regmlen = (int)length;
+			_regmlen = (int32)length;
 		}
 	}
 
@@ -533,12 +533,12 @@ void RegExp::regtail(char *p, char *val) {
 		for (temp = regnext(p); temp != nullptr; temp = regnext(temp))
 			scan = temp;
 
-		int offset;
+		int32 offset;
 
 		if (*scan == kBack)
-			offset = (int)(scan - val);
+			offset = (int32)(scan - val);
 		else
-			offset = (int)(val - scan);
+			offset = (int32)(val - scan);
 
 		if (offset != (int16)offset)
 			warning("RegExp::regtail(): jump offset %d does not fit in 16 bits", offset);
@@ -554,7 +554,7 @@ void RegExp::regoptail(char *p, char *val) {
 	}
 }
 
-int RegExp::exec(const char *text) {
+int32 RegExp::exec(const char *text) {
 	delete[] _matchedText;
 	_matchedText = nullptr;
 
@@ -595,24 +595,24 @@ int RegExp::exec(const char *text) {
 			}
 		}
 
-		int length = matchLength();
+		int32 length = matchLength();
 		_matchedText = new char[length + 1];
 		_matchedText[matchLength()] = 0;
 		strncpy(_matchedText, scan, matchLength());
-		return (int)(scan - text);
+		return (int32)(scan - text);
 	}
 
 	if (!regtry(text))
 		return -1;
 
-	int length = matchLength();
+	int32 length = matchLength();
 	_matchedText = new char[length + 1];
 	_matchedText[matchLength()] = 0;
 	strncpy(_matchedText, text, matchLength());
 	return 0;
 }
 
-int RegExp::matchLength() {
+int32 RegExp::matchLength() {
 	if (_nsubexp < 1) {
 		warning("RegExp::matchLength(): no subexpression slots");
 		return 0;
@@ -620,7 +620,7 @@ int RegExp::matchLength() {
 
 	const char *start = *_startp;
 	if (start != nullptr && *_endp != nullptr)
-		return (int)(*_endp - start);
+		return (int32)(*_endp - start);
 
 	return 0;
 }
@@ -761,8 +761,8 @@ int RegExp::regmatch(char *prog) {
 				nextChar = 0;
 
 			const char *save = _reginput;
-			unsigned int minCount = (op != kStar) ? 1 : 0;
-			for (unsigned int i = regrepeat(prog + 3) + 1; i > minCount; --i) {
+			uint32 minCount = (op != kStar) ? 1 : 0;
+			for (uint32 i = regrepeat(prog + 3) + 1; i > minCount; --i) {
 				_reginput = save + (i - 1);
 				if ((nextChar == 0 || *_reginput == nextChar) && regmatch(next))
 					return 1;
@@ -806,8 +806,8 @@ int RegExp::regmatch(char *prog) {
 	}
 }
 
-unsigned int RegExp::regrepeat(char *node) {
-	unsigned int count;
+uint32 RegExp::regrepeat(char *node) {
+	uint32 count;
 	const char *scan;
 
 	switch (*node) {

@@ -38,8 +38,8 @@ public:
 	bool releaseAll() override;
 
 	void setWritable();
-	void connect(DataSource *dataSource, int offset, int size);
-	void connectRangeOrWhole(DataSource *dataSource, int offset, int size);
+	void connect(DataSource *dataSource, int32 offset, int32 size);
+	void connectRangeOrWhole(DataSource *dataSource, int32 offset, int32 size);
 	void connectWhole(DataSource *dataSource);
 	void attachSource(DataSource *dataSource);
 	void connectCopy(const FileView *other);
@@ -47,16 +47,16 @@ public:
 	bool map();
 	bool unmap();
 	bool isMappedOrEmpty() const;
-	void touchPages(int offset, int count);
+	void touchPages(int32 offset, int32 count);
 	byte *getPointer();
 	const byte *getPointer() const;
 
 	int getUseCount() const { return _useCount; }
 	int addUseCount() { return ++_useCount; }
 	int releaseUseCount() { return --_useCount; }
-	int getSize() const { return _size; }
-	int getOffsetInWindow() const { return _offsetInWindow; }
-	int getAlignedStart() const { return _alignedStart; }
+	int32 getSize() const { return _size; }
+	int32 getOffsetInWindow() const { return _offsetInWindow; }
+	int32 getAlignedStart() const { return _alignedStart; }
 	DataSource *getDataSource() const { return _dataSource; }
 
 private:
@@ -64,9 +64,9 @@ private:
 	FileView &operator=(const FileView &other);
 
 	int _useCount;
-	int _offsetInWindow;
-	int _alignedStart;
-	int _size;
+	int32 _offsetInWindow;
+	int32 _alignedStart;
+	int32 _size;
 	DataSource *_dataSource;
 	byte *_view;
 	byte *_directPointer;

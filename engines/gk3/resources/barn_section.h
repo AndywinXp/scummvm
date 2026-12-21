@@ -49,7 +49,7 @@ public:
 	byte getEncoding() const;
 	byte getNameLength() const;
 	const char *getName() const;
-	int getPathRefOffset() const;
+	int32 getPathRefOffset() const;
 
 private:
 	const byte *_data;
@@ -96,8 +96,8 @@ public:
 	NamedBarnSection(uint32 tag, uint32 version, int flag);
 	~NamedBarnSection() override;
 
-	virtual int lookupByName(const Common::String &name) = 0;
-	virtual int getCount() = 0;
+	virtual int32 lookupByName(const Common::String &name) = 0;
+	virtual int32 getCount() = 0;
 	virtual void collectNames(Common::Array<Common::String> *names, RegExp *regExp) = 0;
 
 	int getPriority();
@@ -123,8 +123,8 @@ public:
 
 	void attach(const byte *header, const byte *data, const byte *dataEnd) override;
 	void detach() override;
-	int lookupByName(const Common::String &name) override;
-	int getCount() override;
+	int32 lookupByName(const Common::String &name) override;
+	int32 getCount() override;
 	void collectNames(Common::Array<Common::String> *names, RegExp *regExp) override;
 
 	static int bsearchCompareName(const byte *base, const char *key, uint32 tableValue);
@@ -137,8 +137,8 @@ public:
 
 	void attach(const byte *header, const byte *data, const byte *dataEnd) override;
 	void detach() override;
-	int lookupByName(const Common::String &name) override;
-	int getCount() override;
+	int32 lookupByName(const Common::String &name) override;
+	int32 getCount() override;
 	void collectNames(Common::Array<Common::String> *names, RegExp *regExp) override;
 
 	bool hasEntryWithKind1();

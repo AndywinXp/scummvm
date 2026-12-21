@@ -291,7 +291,7 @@ int BarnFileMgr::close(int handle) {
 	return 0;
 }
 
-int BarnFileMgr::read(int handle, void *buffer, int size, int count) {
+int32 BarnFileMgr::read(int handle, void *buffer, int32 size, int32 count) {
 	BarnResource *resource = getOpenResource(handle, "read");
 	if (!resource)
 		return 0;
@@ -304,7 +304,7 @@ int BarnFileMgr::read(int handle, void *buffer, int size, int count) {
 	return resource->read(buffer, count * size) / size;
 }
 
-int BarnFileMgr::write(int handle, const void *buffer, int size, int count) {
+int32 BarnFileMgr::write(int handle, const void *buffer, int32 size, int32 count) {
 	(void)handle;
 	(void)buffer;
 
@@ -316,7 +316,7 @@ int BarnFileMgr::write(int handle, const void *buffer, int size, int count) {
 	return BarnResource::write(0, count * size) / size;
 }
 
-int BarnFileMgr::readLine(int handle, char *buffer, int maxCount) {
+int32 BarnFileMgr::readLine(int handle, char *buffer, int32 maxCount) {
 	BarnResource *resource = getOpenResource(handle, "readLine");
 	if (!resource)
 		return 0;
@@ -324,7 +324,7 @@ int BarnFileMgr::readLine(int handle, char *buffer, int maxCount) {
 	return resource->readLine(buffer, maxCount);
 }
 
-int BarnFileMgr::seek(int handle, int offset, int whence) {
+int BarnFileMgr::seek(int handle, int32 offset, int whence) {
 	BarnResource *resource = getOpenResource(handle, "seek");
 	if (!resource)
 		return -1;
@@ -332,7 +332,7 @@ int BarnFileMgr::seek(int handle, int offset, int whence) {
 	return resource->seek(offset, whence);
 }
 
-int BarnFileMgr::tell(int handle) {
+int32 BarnFileMgr::tell(int handle) {
 	BarnResource *resource = getOpenResource(handle, "tell");
 	if (!resource)
 		return -1;
@@ -340,7 +340,7 @@ int BarnFileMgr::tell(int handle) {
 	return resource->getReadPosition();
 }
 
-int BarnFileMgr::getFileSize(int handle) {
+int32 BarnFileMgr::getFileSize(int handle) {
 	BarnResource *resource = getOpenResource(handle, "getFileSize");
 	if (!resource)
 		return -1;
@@ -348,7 +348,7 @@ int BarnFileMgr::getFileSize(int handle) {
 	return resource->getSize();
 }
 
-int *BarnFileMgr::createView(int *viewHandle, int fileHandle, int offset, int size) {
+int *BarnFileMgr::createView(int *viewHandle, int fileHandle, int32 offset, int32 size) {
 	BarnResource *resource = getOpenResource(fileHandle, "createView");
 	if (!resource) {
 		*viewHandle = 0;
@@ -409,7 +409,7 @@ int BarnFileMgr::closeView(int viewHandle) {
 	return 0;
 }
 
-int BarnFileMgr::getViewSize(int viewHandle) {
+int32 BarnFileMgr::getViewSize(int viewHandle) {
 	BarnResourceView *view = getOpenView(viewHandle, "getViewSize");
 	if (!view)
 		return -1;
@@ -417,7 +417,7 @@ int BarnFileMgr::getViewSize(int viewHandle) {
 	return view->getFileView()->getSize();
 }
 
-void *BarnFileMgr::getViewPointer(int viewHandle, int *size) {
+void *BarnFileMgr::getViewPointer(int viewHandle, int32 *size) {
 	BarnResourceView *view = getOpenView(viewHandle, "getViewPointer");
 	if (!view)
 		return nullptr;
@@ -434,7 +434,7 @@ void *BarnFileMgr::getViewPointer(int viewHandle, int *size) {
 	return pointer;
 }
 
-int BarnFileMgr::touchViewPages(int viewHandle, int offset, int size) {
+int BarnFileMgr::touchViewPages(int viewHandle, int32 offset, int32 size) {
 	BarnResourceView *view = getOpenView(viewHandle, "touchViewPages");
 	if (!view)
 		return 0;
@@ -467,7 +467,7 @@ int BarnFileMgr::getViewRefCount(int viewHandle) {
 	return view->getFileView()->getUseCount();
 }
 
-bool BarnFileMgr::findResourcePath(const char *name, char *buffer, int size) {
+bool BarnFileMgr::findResourcePath(const char *name, char *buffer, int32 size) {
 	return locateResource(name, 1, nullptr, buffer, size, false);
 }
 
@@ -505,7 +505,7 @@ RefPtr<BarnSectionSet> BarnFileMgr::findSectionSet(int id) {
 	return result;
 }
 
-bool BarnFileMgr::locateResource(const char *name, int mode, int *handle, char *path, int pathSize, bool quick) {
+bool BarnFileMgr::locateResource(const char *name, int mode, int *handle, char *path, int32 pathSize, bool quick) {
 	if (mode != 1)
 		return false;
 

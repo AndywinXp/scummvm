@@ -64,7 +64,7 @@ bool GSimpleFileMgr::loadFile(const char *name, Common::Array<byte> *data) const
 			if (length < 0 || length > 0x7FFFFFFF)
 				return false;
 
-			data->resize((uint)length);
+			data->resize((uint32)length);
 			if (length > 0 && file.read(&(*data)[0], (uint32)length) != (uint32)length)
 				return false;
 
@@ -80,7 +80,7 @@ bool GSimpleFileMgr::loadFile(const char *name, Common::Array<byte> *data) const
 	bool result = true;
 
 	if (length > 0) {
-		data->resize((uint)length);
+		data->resize((uint32)length);
 		result = saveFile->read(&(*data)[0], (uint32)length) == (uint32)length;
 	}
 
@@ -95,7 +95,7 @@ bool GSimpleFileMgr::flushFile(const FileRecord &record) const {
 		return false;
 	}
 
-	uint length = record.data->size();
+	uint32 length = record.data->size();
 	if (length > 0)
 		saveFile->write(&(*record.data)[0], length);
 
@@ -132,7 +132,7 @@ int *GSimpleFileMgr::open(int *handle, const char *name, int mode) {
 		if (loadFile(name, data.get())) {
 			opened = true;
 			record.data = data;
-			record.size = (int)data->size();
+			record.size = (int32)data->size();
 			record.readable = true;
 			record.inMemory = record.size > 0;
 		}
@@ -145,7 +145,7 @@ int *GSimpleFileMgr::open(int *handle, const char *name, int mode) {
 		loadFile(name, data.get());
 		opened = true;
 		record.data = data;
-		record.size = (int)data->size();
+		record.size = (int32)data->size();
 		record.readable = true;
 		record.writable = true;
 	}
@@ -180,7 +180,7 @@ int GSimpleFileMgr::close(int handle) {
 	return result ? 0 : -1;
 }
 
-int GSimpleFileMgr::read(int handle, void *buffer, int size, int count) {
+int32 GSimpleFileMgr::read(int handle, void *buffer, int32 size, int32 count) {
 	if (!isFileHandleValid(handle))
 		return 0;
 
@@ -193,8 +193,8 @@ int GSimpleFileMgr::read(int handle, void *buffer, int size, int count) {
 		return 0;
 	}
 
-	int total = count * size;
-	int available = (int)record.data->size() - record.position;
+	int32 total = count * size;
+	int32 available = (int32)record.data->size() - record.position;
 
 	if (record.inMemory)
 		available = record.size - record.position;
@@ -210,7 +210,7 @@ int GSimpleFileMgr::read(int handle, void *buffer, int size, int count) {
 	return total / size;
 }
 
-int GSimpleFileMgr::write(int handle, const void *buffer, int size, int count) {
+int32 GSimpleFileMgr::write(int handle, const void *buffer, int32 size, int32 count) {
 	if (!isFileHandleValid(handle))
 		return 0;
 
@@ -224,14 +224,14 @@ int GSimpleFileMgr::write(int handle, const void *buffer, int size, int count) {
 	if (!record.writable)
 		return 0;
 
-	int total = count * size;
+	int32 total = count * size;
 	if (total < 0) {
 		warning("GSimpleFileMgr::write(): invalid size");
 		return 0;
 	}
 
 	if (total > 0) {
-		uint end = (uint)record.position + (uint)total;
+		uint32 end = (uint32)record.position + (uint32)total;
 		if (end > record.data->size())
 			record.data->resize(end);
 		memcpy(&(*record.data)[record.position], buffer, total);
@@ -242,7 +242,7 @@ int GSimpleFileMgr::write(int handle, const void *buffer, int size, int count) {
 	return total / size;
 }
 
-int GSimpleFileMgr::readLine(int handle, char *buffer, int maxCount) {
+int32 GSimpleFileMgr::readLine(int handle, char *buffer, int32 maxCount) {
 	if (!isFileHandleValid(handle))
 		return 0;
 
@@ -252,7 +252,7 @@ int GSimpleFileMgr::readLine(int handle, char *buffer, int maxCount) {
 
 	const char emptyData = 0;
 	const char *data = &emptyData;
-	int remaining = (int)record.data->size() - record.position;
+	int32 remaining = (int32)record.data->size() - record.position;
 
 	if (record.inMemory)
 		remaining = record.size - record.position;
@@ -263,18 +263,18 @@ int GSimpleFileMgr::readLine(int handle, char *buffer, int maxCount) {
 		remaining = 0;
 
 	MemorySpan span(data, remaining);
-	int length = span.readLine(buffer, maxCount);
+	int32 length = span.readLine(buffer, maxCount);
 	record.position += length;
 	return length;
 }
 
-int GSimpleFileMgr::seek(int handle, int offset, int whence) {
+int GSimpleFileMgr::seek(int handle, int32 offset, int whence) {
 	if (!isFileHandleValid(handle))
 		return -1;
 
 	FileRecord &record = _files[(uint16)handle];
 	if (record.inMemory) {
-		int target;
+		int32 target;
 
 		if (whence == 0) {
 			target = offset;
@@ -310,25 +310,25 @@ int GSimpleFileMgr::seek(int handle, int offset, int whence) {
 	if (target < 0 || target > 0x7FFFFFFF)
 		return -1;
 
-	record.position = (int)target;
+	record.position = (int32)target;
 	return 0;
 }
 
-int GSimpleFileMgr::tell(int handle) {
+int32 GSimpleFileMgr::tell(int handle) {
 	if (!isFileHandleValid(handle))
 		return -1;
 
 	return _files[(uint16)handle].position;
 }
 
-int GSimpleFileMgr::getFileSize(int handle) {
+int32 GSimpleFileMgr::getFileSize(int handle) {
 	if (!isFileHandleValid(handle))
 		return -1;
 
 	return _files[(uint16)handle].size;
 }
 
-int *GSimpleFileMgr::createView(int *viewHandle, int fileHandle, int offset, int size) {
+int *GSimpleFileMgr::createView(int *viewHandle, int fileHandle, int32 offset, int32 size) {
 	if (!isFileHandleValid(fileHandle)) {
 		*viewHandle = 0;
 		return viewHandle;
@@ -347,7 +347,7 @@ int *GSimpleFileMgr::createView(int *viewHandle, int fileHandle, int offset, int
 		return viewHandle;
 	}
 
-	int viewSize = size;
+	int32 viewSize = size;
 
 	if (size == -1 || size == 0) {
 		viewSize = record.size - offset;
@@ -387,14 +387,14 @@ int GSimpleFileMgr::closeView(int viewHandle) {
 	return 0;
 }
 
-int GSimpleFileMgr::getViewSize(int viewHandle) {
+int32 GSimpleFileMgr::getViewSize(int viewHandle) {
 	if (!isViewHandleValid(viewHandle))
 		return -1;
 
 	return _views[(uint16)viewHandle].size;
 }
 
-void *GSimpleFileMgr::getViewPointer(int viewHandle, int *size) {
+void *GSimpleFileMgr::getViewPointer(int viewHandle, int32 *size) {
 	if (!isViewHandleValid(viewHandle))
 		return nullptr;
 
@@ -406,7 +406,7 @@ void *GSimpleFileMgr::getViewPointer(int viewHandle, int *size) {
 	return const_cast<byte *>(view.data);
 }
 
-int GSimpleFileMgr::touchViewPages(int viewHandle, int /*offset*/, int /*size*/) {
+int GSimpleFileMgr::touchViewPages(int viewHandle, int32 /*offset*/, int32 /*size*/) {
 	if (!isViewHandleValid(viewHandle))
 		return -1;
 
@@ -434,7 +434,7 @@ int GSimpleFileMgr::getViewRefCount(int viewHandle) {
 	return _views[(uint16)viewHandle].refCount;
 }
 
-bool GSimpleFileMgr::findResourcePath(const char *name, char *buffer, int size) {
+bool GSimpleFileMgr::findResourcePath(const char *name, char *buffer, int32 size) {
 	const Common::Path path((Common::String(name)));
 	Common::FSNode node(path);
 	if (!node.exists())

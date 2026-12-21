@@ -82,7 +82,7 @@ bool FileMgr::isFileHandleValid(uint handle) const {
 	return handle < _fileSlots.size() && _fileSlots[handle].managerIndex != -1;
 }
 
-int FileMgr::read(int handle, void *buffer, int size, int count) {
+int32 FileMgr::read(int handle, void *buffer, int32 size, int32 count) {
 	if (isFileHandleValid(handle)) {
 		const Slot &slot = _fileSlots[handle];
 		return _managers[slot.managerIndex]->read(slot.managerHandle, buffer, size, count);
@@ -91,7 +91,7 @@ int FileMgr::read(int handle, void *buffer, int size, int count) {
 	return 0;
 }
 
-int FileMgr::write(int handle, const void *buffer, int size, int count) {
+int32 FileMgr::write(int handle, const void *buffer, int32 size, int32 count) {
 	if (isFileHandleValid(handle)) {
 		const Slot &slot = _fileSlots[handle];
 		return _managers[slot.managerIndex]->write(slot.managerHandle, buffer, size, count);
@@ -100,7 +100,7 @@ int FileMgr::write(int handle, const void *buffer, int size, int count) {
 	return 0;
 }
 
-int FileMgr::readLine(int handle, char *buffer, int maxCount) {
+int32 FileMgr::readLine(int handle, char *buffer, int32 maxCount) {
 	if (isFileHandleValid(handle)) {
 		const Slot &slot = _fileSlots[handle];
 		return _managers[slot.managerIndex]->readLine(slot.managerHandle, buffer, maxCount);
@@ -109,7 +109,7 @@ int FileMgr::readLine(int handle, char *buffer, int maxCount) {
 	return 0;
 }
 
-int FileMgr::seek(int handle, int offset, int whence) {
+int FileMgr::seek(int handle, int32 offset, int whence) {
 	if (!isFileHandleValid(handle))
 		return -1;
 
@@ -117,7 +117,7 @@ int FileMgr::seek(int handle, int offset, int whence) {
 	return _managers[slot.managerIndex]->seek(slot.managerHandle, offset, whence);
 }
 
-int FileMgr::tell(int handle) {
+int32 FileMgr::tell(int handle) {
 	if (!isFileHandleValid(handle))
 		return -1;
 
@@ -125,7 +125,7 @@ int FileMgr::tell(int handle) {
 	return _managers[slot.managerIndex]->tell(slot.managerHandle);
 }
 
-int FileMgr::getFileSize(int handle) {
+int32 FileMgr::getFileSize(int handle) {
 	if (!isFileHandleValid(handle))
 		return -1;
 
@@ -133,7 +133,7 @@ int FileMgr::getFileSize(int handle) {
 	return _managers[slot.managerIndex]->getFileSize(slot.managerHandle);
 }
 
-int *FileMgr::createView(int *viewHandle, int fileHandle, int offset, int size) {
+int *FileMgr::createView(int *viewHandle, int fileHandle, int32 offset, int32 size) {
 	if (isFileHandleValid(fileHandle)) {
 		int managerIndex = _fileSlots[fileHandle].managerIndex;
 		int managerHandle = _fileSlots[fileHandle].managerHandle;
@@ -176,7 +176,7 @@ bool FileMgr::isViewHandleValid(uint handle) const {
 	return handle < _viewSlots.size() && _viewSlots[handle].managerIndex != -1;
 }
 
-int FileMgr::getViewSize(int viewHandle) {
+int32 FileMgr::getViewSize(int viewHandle) {
 	if (!isViewHandleValid(viewHandle))
 		return -1;
 
@@ -184,7 +184,7 @@ int FileMgr::getViewSize(int viewHandle) {
 	return _managers[slot.managerIndex]->getViewSize(slot.managerHandle);
 }
 
-void *FileMgr::getViewPointer(int viewHandle, int *size) {
+void *FileMgr::getViewPointer(int viewHandle, int32 *size) {
 	if (isViewHandleValid(viewHandle)) {
 		const Slot &slot = _viewSlots[viewHandle];
 		return _managers[slot.managerIndex]->getViewPointer(slot.managerHandle, size);
@@ -193,7 +193,7 @@ void *FileMgr::getViewPointer(int viewHandle, int *size) {
 	return nullptr;
 }
 
-int FileMgr::touchViewPages(int viewHandle, int offset, int size) {
+int FileMgr::touchViewPages(int viewHandle, int32 offset, int32 size) {
 	if (isViewHandleValid(viewHandle)) {
 		const Slot &slot = _viewSlots[viewHandle];
 		return _managers[slot.managerIndex]->touchViewPages(slot.managerHandle, offset, size);
@@ -229,7 +229,7 @@ int FileMgr::getViewRefCount(int viewHandle) {
 	return 0;
 }
 
-bool FileMgr::findResourcePath(const char *name, char *buffer, int size) {
+bool FileMgr::findResourcePath(const char *name, char *buffer, int32 size) {
 	for (uint i = 0; i < _managers.size(); i++) {
 		if (_managers[i]->findResourcePath(name, buffer, size))
 			return true;

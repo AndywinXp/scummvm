@@ -28,12 +28,12 @@ namespace Gk3 {
 
 class RegExp {
 public:
-	explicit RegExp(int nsubexp);
+	explicit RegExp(int32 nsubexp);
 	~RegExp();
 
 	RegExp *compile(const char *pattern);
-	int exec(const char *text);
-	int matchLength();
+	int32 exec(const char *text);
+	int32 matchLength();
 
 private:
 	enum Opcode {
@@ -73,25 +73,25 @@ private:
 	void regoptail(char *p, char *val);
 	int regtry(const char *text);
 	int regmatch(char *prog);
-	unsigned int regrepeat(char *node);
+	uint32 regrepeat(char *node);
 	char *regnext(char *p);
 
 	int _emitPass;
 	int _compiled;
 	char *_matchedText;
-	int _nsubexp;
+	int32 _nsubexp;
 	const char **_startp;
 	const char **_endp;
 	char _regstart;
 	char _reganch;
 	char *_regmust;
-	int _regmlen;
+	int32 _regmlen;
 	char *_program;
 	const char *_regparse;
 	int _regnpar;
 	char *_regcode;
 	char _regdummy[3];
-	int _regsize;
+	int32 _regsize;
 	const char *_reginput;
 	const char *_regbol;
 };

@@ -47,7 +47,7 @@ void FileView::setWritable() {
 	_writable = true;
 }
 
-void FileView::connect(DataSource *dataSource, int offset, int size) {
+void FileView::connect(DataSource *dataSource, int32 offset, int32 size) {
 	disconnect();
 
 	if (!dataSource) {
@@ -58,7 +58,7 @@ void FileView::connect(DataSource *dataSource, int offset, int size) {
 	// The window is not aligned to a mapping granularity: owned buffers need none
 	_alignedStart = offset;
 	_offsetInWindow = 0;
-	int viewSize = size;
+	int32 viewSize = size;
 
 	if (size == -1 || size == 0)
 		viewSize = dataSource->getSize() - offset;
@@ -69,7 +69,7 @@ void FileView::connect(DataSource *dataSource, int offset, int size) {
 	++_useCount;
 }
 
-void FileView::connectRangeOrWhole(DataSource *dataSource, int offset, int size) {
+void FileView::connectRangeOrWhole(DataSource *dataSource, int32 offset, int32 size) {
 	if (size <= 0)
 		connectWhole(dataSource);
 	else
@@ -158,7 +158,7 @@ bool FileView::map() {
 		return mapped;
 	}
 
-	int length = _offsetInWindow + _size;
+	int32 length = _offsetInWindow + _size;
 	byte *buffer = new byte[length];
 	if (_dataSource->readMappedWindow(_alignedStart, length, buffer)) {
 		_view = buffer;
@@ -194,7 +194,7 @@ bool FileView::releaseAll() {
 	return unmap();
 }
 
-void FileView::touchPages(int /*offset*/, int /*count*/) {
+void FileView::touchPages(int32 /*offset*/, int32 /*count*/) {
 	// Resident buffers need no page touching, only the mapping
 	getPointer();
 }

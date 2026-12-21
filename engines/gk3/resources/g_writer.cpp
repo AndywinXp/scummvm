@@ -33,8 +33,8 @@ GWriter::~GWriter() {
 GStringWriter::GStringWriter(Common::String *target) : _target(target) {
 }
 
-int GStringWriter::write(const void *buffer, int size, int count) {
-	int length = count * size;
+int32 GStringWriter::write(const void *buffer, int32 size, int32 count) {
+	int32 length = count * size;
 	if (length < 0) {
 		warning("GStringWriter::write(): invalid size");
 		return count;
@@ -50,7 +50,7 @@ int GStringWriter::write(const void *buffer, int size, int count) {
 GFileWriter::GFileWriter(int fileHandle) : _fileHandle(fileHandle) {
 }
 
-int GFileWriter::write(const void *buffer, int size, int count) {
+int32 GFileWriter::write(const void *buffer, int32 size, int32 count) {
 	return g_engine->getFileMgr()->write(_fileHandle, buffer, size, count);
 }
 

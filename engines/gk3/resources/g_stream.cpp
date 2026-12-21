@@ -33,22 +33,22 @@ int GStream::rewind() {
 	return seek(0, 0);
 }
 
-int GStream::getRemaining() {
-	int position = getPosition();
+int32 GStream::getRemaining() {
+	int32 position = getPosition();
 	return getSize() - position;
 }
 
-GMemoryStream::GMemoryStream(const char *data, int size) : _data(data), _size(size), _position(0) {
+GMemoryStream::GMemoryStream(const char *data, int32 size) : _data(data), _size(size), _position(0) {
 }
 
 GMemoryStream::~GMemoryStream() {
 }
 
-int GMemoryStream::getSize() {
+int32 GMemoryStream::getSize() {
 	return _size;
 }
 
-int GMemoryStream::getPosition() {
+int32 GMemoryStream::getPosition() {
 	return _position;
 }
 
@@ -57,8 +57,8 @@ int GMemoryStream::rewind() {
 	return 0;
 }
 
-int GMemoryStream::read(void *buffer, int size, int count) {
-	int length = count * size;
+int32 GMemoryStream::read(void *buffer, int32 size, int32 count) {
+	int32 length = count * size;
 	if (length < 0 || _position + length > _size)
 		return -1;
 
@@ -67,15 +67,15 @@ int GMemoryStream::read(void *buffer, int size, int count) {
 	return count;
 }
 
-int GMemoryStream::readLine(char *buffer, int maxCount) {
+int32 GMemoryStream::readLine(char *buffer, int32 maxCount) {
 	MemorySpan span(&_data[_position], _size - _position);
-	int length = span.readLine(buffer, maxCount);
+	int32 length = span.readLine(buffer, maxCount);
 	_position += length;
 	return length;
 }
 
-int GMemoryStream::seek(int offset, int whence) {
-	int target;
+int GMemoryStream::seek(int32 offset, int whence) {
+	int32 target;
 
 	if (whence == 0) {
 		target = offset;
@@ -98,23 +98,23 @@ int GMemoryStream::seek(int offset, int whence) {
 GFileStream::GFileStream(int fileHandle) : _fileHandle(fileHandle) {
 }
 
-int GFileStream::read(void *buffer, int size, int count) {
+int32 GFileStream::read(void *buffer, int32 size, int32 count) {
 	return g_engine->getFileMgr()->read(_fileHandle, buffer, size, count);
 }
 
-int GFileStream::readLine(char *buffer, int maxCount) {
+int32 GFileStream::readLine(char *buffer, int32 maxCount) {
 	return g_engine->getFileMgr()->readLine(_fileHandle, buffer, maxCount);
 }
 
-int GFileStream::seek(int offset, int whence) {
+int GFileStream::seek(int32 offset, int whence) {
 	return g_engine->getFileMgr()->seek(_fileHandle, offset, whence);
 }
 
-int GFileStream::getSize() {
+int32 GFileStream::getSize() {
 	return g_engine->getFileMgr()->getFileSize(_fileHandle);
 }
 
-int GFileStream::getPosition() {
+int32 GFileStream::getPosition() {
 	return g_engine->getFileMgr()->tell(_fileHandle);
 }
 

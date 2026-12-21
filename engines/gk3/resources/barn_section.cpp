@@ -56,7 +56,7 @@ const char *BarnEntry::getName() const {
 	return (const char *)(_data + 15);
 }
 
-int BarnEntry::getPathRefOffset() const {
+int32 BarnEntry::getPathRefOffset() const {
 	return getNameLength() + 16;
 }
 
@@ -155,7 +155,7 @@ void BarnSrtASection::detach() {
 	_data = nullptr;
 }
 
-int BarnSrtASection::getCount() {
+int32 BarnSrtASection::getCount() {
 	if (!_data) {
 		warning("BarnSrtASection::getCount(): section is not attached");
 		return 0;
@@ -168,7 +168,7 @@ int BarnSrtASection::bsearchCompareName(const byte *base, const char *key, uint3
 	return strcmp(key, (const char *)(base + tableValue + 5));
 }
 
-int BarnSrtASection::lookupByName(const Common::String &name) {
+int32 BarnSrtASection::lookupByName(const Common::String &name) {
 	if (!_data || !_header) {
 		warning("BarnSrtASection::lookupByName(): section is not attached");
 		return -1;
@@ -182,7 +182,7 @@ int BarnSrtASection::lookupByName(const Common::String &name) {
 	}
 
 	const char *key = name.c_str();
-	int remaining = count;
+	int32 remaining = count;
 	int low = 0;
 	int high = remaining - 1;
 	while (low <= high) {
@@ -260,7 +260,7 @@ void BarnDirSection::detach() {
 	_discInfo = nullptr;
 }
 
-int BarnDirSection::getCount() {
+int32 BarnDirSection::getCount() {
 	if (!_header) {
 		warning("BarnDirSection::getCount(): section is not attached");
 		return 0;
@@ -273,7 +273,7 @@ int BarnDirSection::bsearchCompareName(const byte *base, const char *key, uint32
 	return strcmp(key, (const char *)(base + tableValue + 15));
 }
 
-int BarnDirSection::lookupByName(const Common::String &name) {
+int32 BarnDirSection::lookupByName(const Common::String &name) {
 	if (!_data || !_header) {
 		warning("BarnDirSection::lookupByName(): section is not attached");
 		return -1;
@@ -287,7 +287,7 @@ int BarnDirSection::lookupByName(const Common::String &name) {
 	}
 
 	const char *key = name.c_str();
-	int remaining = count;
+	int32 remaining = count;
 	int low = 0;
 	int high = remaining - 1;
 	while (low <= high) {

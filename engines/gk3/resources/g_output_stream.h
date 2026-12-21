@@ -30,25 +30,25 @@ class GOutputStream {
 public:
 	virtual ~GOutputStream();
 
-	virtual int write(const void *buffer, int size, int count) = 0;
-	virtual int seek(int offset, int whence) = 0;
-	virtual int getPosition() = 0;
+	virtual int32 write(const void *buffer, int32 size, int32 count) = 0;
+	virtual int seek(int32 offset, int whence) = 0;
+	virtual int32 getPosition() = 0;
 	virtual int rewind();
 };
 
 class SaveMemoryStream : public GOutputStream {
 public:
-	SaveMemoryStream(byte *buffer, int size);
+	SaveMemoryStream(byte *buffer, int32 size);
 
-	int write(const void *buffer, int size, int count) override;
-	int seek(int offset, int whence) override;
-	int getPosition() override;
+	int32 write(const void *buffer, int32 size, int32 count) override;
+	int seek(int32 offset, int whence) override;
+	int32 getPosition() override;
 	int rewind() override;
 
 private:
 	byte *_buffer;
-	int _size;
-	int _position;
+	int32 _size;
+	int32 _position;
 };
 
 class SaveFileStream : public GOutputStream {
@@ -56,9 +56,9 @@ public:
 	explicit SaveFileStream(int fileHandle);
 	~SaveFileStream() override;
 
-	int write(const void *buffer, int size, int count) override;
-	int seek(int offset, int whence) override;
-	int getPosition() override;
+	int32 write(const void *buffer, int32 size, int32 count) override;
+	int seek(int32 offset, int whence) override;
+	int32 getPosition() override;
 
 private:
 	int _fileHandle;

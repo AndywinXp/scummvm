@@ -53,7 +53,7 @@ BarnFile::~BarnFile() {
 	}
 }
 
-bool BarnFile::checkBarnMagic(const byte *header, uint32 available, int *headerSize, int *fileSize) {
+bool BarnFile::checkBarnMagic(const byte *header, uint32 available, int32 *headerSize, int32 *fileSize) {
 	if (available < 24)
 		return false;
 
@@ -65,7 +65,7 @@ bool BarnFile::checkBarnMagic(const byte *header, uint32 available, int *headerS
 		}
 
 		if (headerSize)
-			*headerSize = (int)(28 * READ_LE_UINT32(header + tableOffset) + tableOffset + 4);
+			*headerSize = (int32)(28 * READ_LE_UINT32(header + tableOffset) + tableOffset + 4);
 
 		if (fileSize)
 			*fileSize = READ_LE_INT32(header + 16);
@@ -206,7 +206,7 @@ RefPtr<BarnDataSection> BarnFile::findDataSection(int sectionId) {
 	return result;
 }
 
-bool BarnFile::connect(int *size) {
+bool BarnFile::connect(int32 *size) {
 	bool result = FileDataSource::connect(size);
 	if (!result) {
 		debug(1, "Unable to connect to barn file '%s'", getFullPath().c_str());
@@ -261,8 +261,8 @@ bool BarnFile::parseHeader() {
 		return false;
 	}
 
-	int headerSize;
-	int fileSize;
+	int32 headerSize;
+	int32 fileSize;
 	if (!checkBarnMagic(firstBytes, 0x110, &headerSize, &fileSize)) {
 		warning("BarnFile::parseHeader(): scan failed: file '%s' is not a barn", getFullPath().c_str());
 		return false;
@@ -353,7 +353,7 @@ bool BarnFile::parseHeader() {
 	}
 
 	for (uint i = 0; i < _srtASections.size(); i++) {
-		int sectionCount = _srtASections[i]->getCount();
+		int32 sectionCount = _srtASections[i]->getCount();
 
 		for (uint j = 0; j < _dirSections.size(); j++) {
 			if (sectionCount == READ_LE_INT32(_dirSections[j]->getHeader() + 8)) {
@@ -368,7 +368,7 @@ bool BarnFile::parseHeader() {
 	for (uint i = 0; i < _dirSections.size(); i++) {
 		const byte *data = _dirSections[i]->getData();
 		const char *text = (const char *)(data + 36);
-		uint length = 0;
+		uint32 length = 0;
 		while (length < 40 && text[length])
 			length++;
 
@@ -381,7 +381,7 @@ bool BarnFile::parseHeader() {
 }
 
 void BarnFile::insertSrtASection(const RefPtr<NamedBarnSection> &section) {
-	int sectionCount = section->getCount();
+	int32 sectionCount = section->getCount();
 	int sectionFlag = section->getFlag();
 
 	for (uint i = 0; i < _srtASections.size(); i++) {

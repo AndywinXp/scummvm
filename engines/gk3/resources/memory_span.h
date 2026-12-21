@@ -28,13 +28,13 @@ namespace Gk3 {
 
 class MemorySpan {
 public:
-	MemorySpan(const char *data, int remaining) : _data(data), _remaining(remaining) {}
+	MemorySpan(const char *data, int32 remaining) : _data(data), _remaining(remaining) {}
 
-	int readLine(char *dst, int maxCount);
+	int32 readLine(char *dst, int32 maxCount);
 
 private:
 	const char *_data;
-	int _remaining;
+	int32 _remaining;
 };
 
 } // End of namespace Gk3

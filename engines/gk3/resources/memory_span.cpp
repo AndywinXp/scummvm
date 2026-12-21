@@ -25,9 +25,9 @@
 
 namespace Gk3 {
 
-int MemorySpan::readLine(char *dst, int maxCount) {
-	int count = maxCount;
-	int limit = _remaining + 1;
+int32 MemorySpan::readLine(char *dst, int32 maxCount) {
+	int32 count = maxCount;
+	int32 limit = _remaining + 1;
 	_remaining = limit;
 
 	if (count > limit)
@@ -42,7 +42,7 @@ int MemorySpan::readLine(char *dst, int maxCount) {
 		return 0;
 	}
 
-	int length = count - 1;
+	int32 length = count - 1;
 	for (int i = 0; i < length; i++) {
 		dst[i] = _data[i];
 		if (dst[i] == 10) {

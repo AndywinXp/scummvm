@@ -41,7 +41,7 @@ BarnSectionSet::BarnSectionSet(const RefPtr<BarnFile> &indexBarn, const RefPtr<N
 	_barnId = READ_LE_INT32(data + 32);
 
 	const char *text = (const char *)(data + 36);
-	uint length = 0;
+	uint32 length = 0;
 	while (length < 40 && text[length])
 		length++;
 
@@ -140,7 +140,7 @@ BarnEntry BarnSectionSet::findEntry(const Common::String &name, Common::String *
 	if (!resolveSrtASection())
 		return BarnEntry();
 
-	int offset = _srtASection->lookupByName(name);
+	int32 offset = _srtASection->lookupByName(name);
 	if (offset == -1)
 		return BarnEntry();
 
@@ -170,7 +170,7 @@ BarnEntry BarnSectionSet::findEntry(const Common::String &name, Common::String *
 	return entry;
 }
 
-RefPtr<BarnFile> BarnSectionSet::getDirSection(int *offset) {
+RefPtr<BarnFile> BarnSectionSet::getDirSection(int32 *offset) {
 	if (_hasKind1Entries || _dataSection.get()) {
 		if (!_dataSection.get() || !_dataSection->getHeader()) {
 			warning("BarnSectionSet::getDirSection(): no data section");

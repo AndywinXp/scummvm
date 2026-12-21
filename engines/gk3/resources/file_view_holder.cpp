@@ -36,7 +36,7 @@ int FileViewHolder::release() {
 	return result;
 }
 
-FileViewHolder FileViewHolder::createView(int fileHandle, int offset, int length) {
+FileViewHolder FileViewHolder::createView(int fileHandle, int32 offset, int32 length) {
 	int viewHandle = 0;
 	g_engine->getFileMgr()->createView(&viewHandle, fileHandle, offset, length);
 	_viewHandle = viewHandle;

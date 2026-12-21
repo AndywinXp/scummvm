@@ -46,13 +46,13 @@ public:
 
 	int *open(int *handle, const char *name, int mode) override;
 	int close(int handle) override;
-	int read(int handle, void *buffer, int size, int count) override;
-	int write(int handle, const void *buffer, int size, int count) override;
-	int readLine(int handle, char *buffer, int maxCount) override;
-	int *createView(int *viewHandle, int fileHandle, int offset, int size) override;
+	int32 read(int handle, void *buffer, int32 size, int32 count) override;
+	int32 write(int handle, const void *buffer, int32 size, int32 count) override;
+	int32 readLine(int handle, char *buffer, int32 maxCount) override;
+	int *createView(int *viewHandle, int fileHandle, int32 offset, int32 size) override;
 	int closeView(int viewHandle) override;
-	void *getViewPointer(int viewHandle, int *size) override;
-	bool findResourcePath(const char *name, char *buffer, int size) override;
+	void *getViewPointer(int viewHandle, int32 *size) override;
+	bool findResourcePath(const char *name, char *buffer, int32 size) override;
 
 	Common::String addDefaultPaths(const Common::String &paths);
 	Common::String addCustomPaths(const Common::String &paths);
@@ -62,8 +62,8 @@ public:
 	void reset();
 	void clear();
 	void indexAll();
-	bool findFile(const char *name, int mode, int *handle, char *path, int pathSize);
-	bool tryPath(const Common::String &path, int *handle, char *outPath, int outPathSize);
+	bool findFile(const char *name, int mode, int *handle, char *path, int32 pathSize);
+	bool tryPath(const Common::String &path, int *handle, char *outPath, int32 outPathSize);
 	void indexNextDirectory();
 	Common::String getFrontPath();
 

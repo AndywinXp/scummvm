@@ -105,7 +105,7 @@ bool Gk3Engine::copyStringToBuffer(char *destination, const Common::String &text
 }
 
 bool Gk3Engine::stringToFourCC(const char *text, uint32 *value, bool exactLength) {
-	uint length = (uint)strlen(text);
+	uint32 length = (uint32)strlen(text);
 	if (length == 0 || length > 4 || (exactLength && length != 4))
 		return false;
 

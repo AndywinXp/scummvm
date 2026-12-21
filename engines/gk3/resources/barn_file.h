@@ -49,10 +49,10 @@ public:
 	explicit BarnFile(const Common::FSNode &node);
 	~BarnFile() override;
 
-	bool connect(int *size) override;
+	bool connect(int32 *size) override;
 	bool disconnect() override;
 
-	static bool checkBarnMagic(const byte *header, uint32 available, int *headerSize, int *fileSize);
+	static bool checkBarnMagic(const byte *header, uint32 available, int32 *headerSize, int32 *fileSize);
 	static bool buildTimeGreaterOrEqual(const BuildTime &first, const BuildTime &second);
 
 	void removeSection(const RefPtr<NamedBarnSection> &section);

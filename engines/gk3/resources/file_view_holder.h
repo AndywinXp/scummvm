@@ -31,7 +31,7 @@ public:
 	FileViewHolder() : _viewHandle(0) {}
 
 	int release();
-	FileViewHolder createView(int fileHandle, int offset, int length);
+	FileViewHolder createView(int fileHandle, int32 offset, int32 length);
 	int releaseUnchecked();
 
 	int getViewHandle() const { return _viewHandle; }

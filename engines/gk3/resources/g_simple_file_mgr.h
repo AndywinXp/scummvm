@@ -39,20 +39,20 @@ public:
 	int *open(int *handle, const char *name, int mode) override;
 	int closeView(int viewHandle) override;
 	int close(int handle) override;
-	int read(int handle, void *buffer, int size, int count) override;
-	int write(int handle, const void *buffer, int size, int count) override;
-	int readLine(int handle, char *buffer, int maxCount) override;
-	int seek(int handle, int offset, int whence) override;
-	int tell(int handle) override;
-	int getViewSize(int viewHandle) override;
-	int getFileSize(int handle) override;
-	int *createView(int *viewHandle, int fileHandle, int offset, int size) override;
-	void *getViewPointer(int viewHandle, int *size) override;
-	int touchViewPages(int viewHandle, int offset, int size) override;
+	int32 read(int handle, void *buffer, int32 size, int32 count) override;
+	int32 write(int handle, const void *buffer, int32 size, int32 count) override;
+	int32 readLine(int handle, char *buffer, int32 maxCount) override;
+	int seek(int handle, int32 offset, int whence) override;
+	int32 tell(int handle) override;
+	int32 getViewSize(int viewHandle) override;
+	int32 getFileSize(int handle) override;
+	int *createView(int *viewHandle, int fileHandle, int32 offset, int32 size) override;
+	void *getViewPointer(int viewHandle, int32 *size) override;
+	int touchViewPages(int viewHandle, int32 offset, int32 size) override;
 	int addViewRef(int viewHandle) override;
 	int releaseViewRef(int viewHandle) override;
 	int getViewRefCount(int viewHandle) override;
-	bool findResourcePath(const char *name, char *buffer, int size) override;
+	bool findResourcePath(const char *name, char *buffer, int32 size) override;
 
 private:
 	typedef Common::SharedPtr<Common::Array<byte> > FileData;
@@ -65,8 +65,8 @@ private:
 		bool dirty;
 		FileData data;
 		Common::String name;
-		int size;
-		int position;
+		int32 size;
+		int32 position;
 
 		FileRecord() : serial(0), readable(false), writable(false), inMemory(false), dirty(false), size(0), position(0) {}
 	};
@@ -74,7 +74,7 @@ private:
 	struct ViewRecord {
 		uint16 serial;
 		const byte *data;
-		int size;
+		int32 size;
 		int refCount;
 		int fileHandle;
 		FileData keepAlive;

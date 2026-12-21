@@ -39,37 +39,37 @@ class Decoder {
 public:
 	virtual ~Decoder() {}
 
-	virtual int decodeUpTo(int target) = 0;
+	virtual int32 decodeUpTo(int32 target) = 0;
 };
 
 class RawDecoder : public Decoder {
 public:
 	RawDecoder(FileView *destination, FileView *source);
 
-	int decodeUpTo(int target) override;
+	int32 decodeUpTo(int32 target) override;
 
 private:
 	FileView *_destination;
 	FileView *_source;
-	int _decodedBytes;
+	int32 _decodedBytes;
 };
 
 class ZlibDecoder : public Decoder {
 public:
 	ZlibDecoder(FileView *outputView, FileView *inputView);
 
-	int decodeUpTo(int target) override;
+	int32 decodeUpTo(int32 target) override;
 
 private:
 	FileView *_outputView;
 	FileView *_inputView;
-	int _bytesProduced;
-	int _bytesConsumed;
+	int32 _bytesProduced;
+	int32 _bytesConsumed;
 };
 
 class BarnResourceView {
 public:
-	BarnResourceView(BarnResource *resource, int offset, int size);
+	BarnResourceView(BarnResource *resource, int32 offset, int32 size);
 	~BarnResourceView();
 
 	void detach();
@@ -92,28 +92,28 @@ private:
 
 class BarnResource : public RefCounted, public Releasable {
 public:
-	BarnResource(const RefPtr<DataSource> &source, const Common::String &name, const Common::String &path, int offset, int size);
+	BarnResource(const RefPtr<DataSource> &source, const Common::String &name, const Common::String &path, int32 offset, int32 size);
 	~BarnResource() override;
 
 	bool releaseAll() override;
 
 	RefPtr<DataSource> getSourceRef() const;
 	bool startDecoding(int encoding, bool decodeNow, bool usePagefile = false);
-	int read(void *dst, int size);
+	int32 read(void *dst, int32 size);
 	byte *getReadPointer();
 	static int write(int, int);
-	int readLine(char *dst, int maxCount);
-	int seek(int offset, int whence);
-	RefPtr<BarnResourceView> createView(int offset, int size);
+	int32 readLine(char *dst, int32 maxCount);
+	int seek(int32 offset, int whence);
+	RefPtr<BarnResourceView> createView(int32 offset, int32 size);
 	void removeView(BarnResourceView *view);
 	bool hasNoViews() const;
-	bool ensureDecoded(int offset, int count);
+	bool ensureDecoded(int32 offset, int32 count);
 
 	uint16 getResourceId() const { return _resourceId; }
 	int getEncoding() const { return _encoding; }
-	int getSize() const { return _fileView.getSize(); }
-	int getSourceOffset() const { return _sourceOffset; }
-	int getReadPosition() const { return _readPos; }
+	int32 getSize() const { return _fileView.getSize(); }
+	int32 getSourceOffset() const { return _sourceOffset; }
+	int32 getReadPosition() const { return _readPos; }
 	int getRefCount() const { return _refCount; }
 	const Common::String &getName() const { return _name; }
 	const Common::String &getPath() const { return _path; }
@@ -123,7 +123,7 @@ private:
 	BarnResource(const BarnResource &other);
 	BarnResource &operator=(const BarnResource &other);
 
-	static int lzoDecompress(void *dst, int dstCapacity, const void *src, int srcLen);
+	static int32 lzoDecompress(void *dst, int32 dstCapacity, const void *src, int32 srcLen);
 	static int lzo1xDecompress(const byte *in, uint32 inLen, byte *out, uint32 *outLen);
 	static bool lzoReadCount(const byte *in, uint32 inLen, uint32 *ip, uint32 *count);
 	static bool lzoCopyLiteral(const byte *in, uint32 inLen, uint32 *ip, byte *out, uint32 capacity, uint32 *op, uint32 count);
@@ -138,11 +138,11 @@ private:
 	FileView _fileView;
 	Common::String _name;
 	Common::String _path;
-	int _sourceOffset;
-	int _readPos;
+	int32 _sourceOffset;
+	int32 _readPos;
 	RefPtr<DataSource> _encodedSourceRef;
 	FileView _encodedView;
-	int _decodedBytes;
+	int32 _decodedBytes;
 	Decoder *_decoder;
 };
 

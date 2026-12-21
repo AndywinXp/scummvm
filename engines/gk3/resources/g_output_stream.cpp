@@ -32,10 +32,10 @@ int GOutputStream::rewind() {
 	return seek(0, 0);
 }
 
-SaveMemoryStream::SaveMemoryStream(byte *buffer, int size) : _buffer(buffer), _size(size), _position(0) {
+SaveMemoryStream::SaveMemoryStream(byte *buffer, int32 size) : _buffer(buffer), _size(size), _position(0) {
 }
 
-int SaveMemoryStream::getPosition() {
+int32 SaveMemoryStream::getPosition() {
 	return _position;
 }
 
@@ -44,8 +44,8 @@ int SaveMemoryStream::rewind() {
 	return 0;
 }
 
-int SaveMemoryStream::write(const void *buffer, int size, int count) {
-	int length = count * size;
+int32 SaveMemoryStream::write(const void *buffer, int32 size, int32 count) {
+	int32 length = count * size;
 	if (length < 0 || _position + length > _size)
 		return -1;
 
@@ -54,8 +54,8 @@ int SaveMemoryStream::write(const void *buffer, int size, int count) {
 	return count;
 }
 
-int SaveMemoryStream::seek(int offset, int whence) {
-	int target;
+int SaveMemoryStream::seek(int32 offset, int whence) {
+	int32 target;
 
 	if (whence == 0) {
 		target = offset;
@@ -81,15 +81,15 @@ SaveFileStream::SaveFileStream(int fileHandle) : _fileHandle(fileHandle) {
 SaveFileStream::~SaveFileStream() {
 }
 
-int SaveFileStream::write(const void *buffer, int size, int count) {
+int32 SaveFileStream::write(const void *buffer, int32 size, int32 count) {
 	return g_engine->getFileMgr()->write(_fileHandle, buffer, size, count);
 }
 
-int SaveFileStream::seek(int offset, int whence) {
+int SaveFileStream::seek(int32 offset, int whence) {
 	return g_engine->getFileMgr()->seek(_fileHandle, offset, whence);
 }
 
-int SaveFileStream::getPosition() {
+int32 SaveFileStream::getPosition() {
 	return g_engine->getFileMgr()->tell(_fileHandle);
 }
 

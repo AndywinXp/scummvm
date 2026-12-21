@@ -30,42 +30,42 @@ class GStream {
 public:
 	virtual ~GStream();
 
-	virtual int read(void *buffer, int size, int count) = 0;
-	virtual int readLine(char *buffer, int maxCount) = 0;
-	virtual int seek(int offset, int whence) = 0;
-	virtual int getSize() = 0;
-	virtual int getPosition() = 0;
+	virtual int32 read(void *buffer, int32 size, int32 count) = 0;
+	virtual int32 readLine(char *buffer, int32 maxCount) = 0;
+	virtual int seek(int32 offset, int whence) = 0;
+	virtual int32 getSize() = 0;
+	virtual int32 getPosition() = 0;
 	virtual int rewind();
-	virtual int getRemaining();
+	virtual int32 getRemaining();
 };
 
 class GMemoryStream : public GStream {
 public:
-	GMemoryStream(const char *data, int size);
+	GMemoryStream(const char *data, int32 size);
 	~GMemoryStream() override;
 
-	int read(void *buffer, int size, int count) override;
-	int readLine(char *buffer, int maxCount) override;
-	int seek(int offset, int whence) override;
-	int getSize() override;
-	int getPosition() override;
+	int32 read(void *buffer, int32 size, int32 count) override;
+	int32 readLine(char *buffer, int32 maxCount) override;
+	int seek(int32 offset, int whence) override;
+	int32 getSize() override;
+	int32 getPosition() override;
 	int rewind() override;
 
 private:
 	const char *_data;
-	int _size;
-	int _position;
+	int32 _size;
+	int32 _position;
 };
 
 class GFileStream : public GStream {
 public:
 	explicit GFileStream(int fileHandle);
 
-	int read(void *buffer, int size, int count) override;
-	int readLine(char *buffer, int maxCount) override;
-	int seek(int offset, int whence) override;
-	int getSize() override;
-	int getPosition() override;
+	int32 read(void *buffer, int32 size, int32 count) override;
+	int32 readLine(char *buffer, int32 maxCount) override;
+	int seek(int32 offset, int whence) override;
+	int32 getSize() override;
+	int32 getPosition() override;
 
 private:
 	int _fileHandle;

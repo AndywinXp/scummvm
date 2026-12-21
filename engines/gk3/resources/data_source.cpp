@@ -47,12 +47,12 @@ bool DataSource::isConnected() {
 	return _connected;
 }
 
-int DataSource::getSize() {
+int32 DataSource::getSize() {
 	ensureConnected();
 	return _size;
 }
 
-bool DataSource::readMappedWindow(int /*start*/, int /*length*/, byte * /*dst*/) {
+bool DataSource::readMappedWindow(int32 /*start*/, int32 /*length*/, byte * /*dst*/) {
 	ensureConnected();
 	return false;
 }
@@ -90,13 +90,13 @@ bool DataSource::disconnectIfConnected() {
 	return result;
 }
 
-int DataSource::getMapMode(int offset, int size) {
+int DataSource::getMapMode(int32 offset, int32 size) {
 	int result = 0;
 
 	if (ensureConnected()) {
 		if (size) {
 			if (offset >= 0) {
-				int dataSize = _size;
+				int32 dataSize = _size;
 				if (offset <= dataSize && size + offset >= 0 && size + offset <= dataSize)
 					return 1;
 			}
@@ -157,7 +157,7 @@ bool FileDataSource::disconnect() {
 	return true;
 }
 
-bool FileDataSource::connect(int *size) {
+bool FileDataSource::connect(int32 *size) {
 	if (!_pathResolved) {
 		_pathResolved = true;
 		_directory.toUppercase();
@@ -172,12 +172,12 @@ bool FileDataSource::connect(int *size) {
 		return false;
 	}
 
-	*size = (int)_file.size();
+	*size = (int32)_file.size();
 	_connected = true;
 	return true;
 }
 
-bool FileDataSource::readMappedWindow(int start, int length, byte *dst) {
+bool FileDataSource::readMappedWindow(int32 start, int32 length, byte *dst) {
 	if (!ensureConnected() || !_file.isOpen())
 		return false;
 
@@ -196,7 +196,7 @@ Common::String FileDataSource::getFullPath() const {
 	return _directory + "/" + _fileName;
 }
 
-PagefileDataSource::PagefileDataSource(int pagefileSize) : _pagefileSize(pagefileSize), _buffer(nullptr) {
+PagefileDataSource::PagefileDataSource(int32 pagefileSize) : _pagefileSize(pagefileSize), _buffer(nullptr) {
 }
 
 PagefileDataSource::~PagefileDataSource() {
@@ -208,14 +208,14 @@ bool PagefileDataSource::disconnect() {
 	return true;
 }
 
-bool PagefileDataSource::connect(int *size) {
+bool PagefileDataSource::connect(int32 *size) {
 	*size = _pagefileSize;
 	_buffer = new byte[_pagefileSize]();
 	_connected = true;
 	return true;
 }
 
-int PagefileDataSource::getMapMode(int offset, int size) {
+int PagefileDataSource::getMapMode(int32 offset, int32 size) {
 	return DataSource::getMapMode(offset, size) ? 2 : 0;
 }
 
@@ -230,7 +230,7 @@ void PagefileDataSource::closeMapping() {
 	_connected = false;
 }
 
-HeapDataSource::HeapDataSource(int heapSize) : _heapSize(heapSize), _heapBuffer(nullptr) {
+HeapDataSource::HeapDataSource(int32 heapSize) : _heapSize(heapSize), _heapBuffer(nullptr) {
 }
 
 HeapDataSource::~HeapDataSource() {
@@ -247,11 +247,11 @@ byte *HeapDataSource::getDirectPointer() {
 	return _heapBuffer;
 }
 
-int HeapDataSource::getMapMode(int offset, int size) {
+int HeapDataSource::getMapMode(int32 offset, int32 size) {
 	return DataSource::getMapMode(offset, size) ? 2 : 0;
 }
 
-bool HeapDataSource::connect(int *size) {
+bool HeapDataSource::connect(int32 *size) {
 	_heapBuffer = new byte[_heapSize];
 	*size = _heapSize;
 	return true;

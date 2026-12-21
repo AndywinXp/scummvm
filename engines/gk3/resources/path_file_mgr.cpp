@@ -61,19 +61,19 @@ int PathFileMgr::close(int handle) {
 	return GSimpleFileMgr::close(handle);
 }
 
-int PathFileMgr::read(int handle, void *buffer, int size, int count) {
+int32 PathFileMgr::read(int handle, void *buffer, int32 size, int32 count) {
 	return GSimpleFileMgr::read(handle, buffer, size, count);
 }
 
-int PathFileMgr::write(int handle, const void *buffer, int size, int count) {
+int32 PathFileMgr::write(int handle, const void *buffer, int32 size, int32 count) {
 	return GSimpleFileMgr::write(handle, buffer, size, count);
 }
 
-int PathFileMgr::readLine(int handle, char *buffer, int maxCount) {
+int32 PathFileMgr::readLine(int handle, char *buffer, int32 maxCount) {
 	return GSimpleFileMgr::readLine(handle, buffer, maxCount);
 }
 
-int *PathFileMgr::createView(int *viewHandle, int fileHandle, int offset, int size) {
+int *PathFileMgr::createView(int *viewHandle, int fileHandle, int32 offset, int32 size) {
 	int created = 0;
 	GSimpleFileMgr::createView(&created, fileHandle, offset, size);
 	*viewHandle = created;
@@ -84,11 +84,11 @@ int PathFileMgr::closeView(int viewHandle) {
 	return GSimpleFileMgr::closeView(viewHandle);
 }
 
-void *PathFileMgr::getViewPointer(int viewHandle, int *size) {
+void *PathFileMgr::getViewPointer(int viewHandle, int32 *size) {
 	return GSimpleFileMgr::getViewPointer(viewHandle, size);
 }
 
-bool PathFileMgr::findResourcePath(const char *name, char *buffer, int size) {
+bool PathFileMgr::findResourcePath(const char *name, char *buffer, int32 size) {
 	return findFile(name, 0, nullptr, buffer, size);
 }
 
@@ -111,7 +111,7 @@ Common::String PathFileMgr::addPaths(Common::List<DirEntry> *directories, const 
 	while (!tokenizer.empty()) {
 		Common::String token = tokenizer.nextToken();
 		token.trim();
-		int length = token.size();
+		int32 length = token.size();
 		if (!length)
 			continue;
 
@@ -250,7 +250,7 @@ void PathFileMgr::indexAll() {
 		indexNextDirectory();
 }
 
-bool PathFileMgr::findFile(const char *name, int mode, int *handle, char *path, int pathSize) {
+bool PathFileMgr::findFile(const char *name, int mode, int *handle, char *path, int32 pathSize) {
 	bool hasSeparator = false;
 
 	for (const char *p = name; *p; p++) {
@@ -317,7 +317,7 @@ bool PathFileMgr::findFile(const char *name, int mode, int *handle, char *path, 
 	return found;
 }
 
-bool PathFileMgr::tryPath(const Common::String &path, int *handle, char *outPath, int outPathSize) {
+bool PathFileMgr::tryPath(const Common::String &path, int *handle, char *outPath, int32 outPathSize) {
 	if (handle) {
 		GSimpleFileMgr::open(handle, path.c_str(), 1);
 		return *handle != 0;

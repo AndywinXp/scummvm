@@ -31,14 +31,14 @@ class GWriter {
 public:
 	virtual ~GWriter();
 
-	virtual int write(const void *buffer, int size, int count) = 0;
+	virtual int32 write(const void *buffer, int32 size, int32 count) = 0;
 };
 
 class GStringWriter : public GWriter {
 public:
 	explicit GStringWriter(Common::String *target);
 
-	int write(const void *buffer, int size, int count) override;
+	int32 write(const void *buffer, int32 size, int32 count) override;
 
 private:
 	Common::String *_target;
@@ -48,7 +48,7 @@ class GFileWriter : public GWriter {
 public:
 	explicit GFileWriter(int fileHandle);
 
-	int write(const void *buffer, int size, int count) override;
+	int32 write(const void *buffer, int32 size, int32 count) override;
 
 private:
 	int _fileHandle;
