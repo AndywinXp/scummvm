@@ -5,6 +5,19 @@ MODULE_OBJS = \
 	console.o \
 	metaengine.o \
 	reg_exp.o \
+	base/byte_lerp.o \
+	base/color_lerp.o \
+	base/matrix3x2.o \
+	base/matrix4x3.o \
+	base/ptr_array.o \
+	base/quaternion.o \
+	base/rect.o \
+	base/rect_list.o \
+	base/string_tokenizer.o \
+	base/vec2.o \
+	base/vec3.o \
+	base/vec4.o \
+	base/vector3.o \
 	resources/barn_file.o \
 	resources/barn_file_mgr.o \
 	resources/barn_resource.o \
