@@ -111,7 +111,7 @@ Common::String PathFileMgr::addPaths(Common::List<DirEntry> *directories, const 
 	while (!tokenizer.empty()) {
 		Common::String token = tokenizer.nextToken();
 		token.trim();
-		int length = (int)token.size();
+		int length = token.size();
 		if (!length)
 			continue;
 

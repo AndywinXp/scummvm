@@ -43,7 +43,7 @@ int GStringWriter::write(const void *buffer, int size, int count) {
 	if (length == 0)
 		return count;
 
-	*_target += Common::String((const char *)buffer, (uint32)length);
+	*_target += Common::String((const char *)buffer, length);
 	return count;
 }
 

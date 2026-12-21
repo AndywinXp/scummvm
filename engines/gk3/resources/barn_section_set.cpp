@@ -38,7 +38,7 @@ BarnSectionSet::BarnSectionSet(const RefPtr<BarnFile> &indexBarn, const RefPtr<N
 	_pathSection = _indexBarn->getFirstPathSection();
 
 	const byte *data = _srtASection->getLinkedDirSection()->getData();
-	_barnId = (int)READ_LE_UINT32(data + 32);
+	_barnId = READ_LE_INT32(data + 32);
 
 	const char *text = (const char *)(data + 36);
 	uint length = 0;
@@ -49,7 +49,7 @@ BarnSectionSet::BarnSectionSet(const RefPtr<BarnFile> &indexBarn, const RefPtr<N
 
 	_discNumber = _srtASection->getDiscNumber();
 	_priority = _srtASection->getPriority();
-	_dataSectionId = (int)READ_LE_UINT32(data + 76);
+	_dataSectionId = READ_LE_INT32(data + 76);
 
 	text = (const char *)data;
 	length = 0;
@@ -177,7 +177,7 @@ RefPtr<BarnFile> BarnSectionSet::getDirSection(int *offset) {
 			return RefPtr<BarnFile>();
 		}
 
-		*offset += (int)READ_LE_UINT32(_dataSection->getHeader() + 20);
+		*offset += READ_LE_INT32(_dataSection->getHeader() + 20);
 		return _dataBarn;
 	}
 

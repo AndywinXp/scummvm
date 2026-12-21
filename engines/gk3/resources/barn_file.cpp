@@ -68,7 +68,7 @@ bool BarnFile::checkBarnMagic(const byte *header, uint32 available, int *headerS
 			*headerSize = (int)(28 * READ_LE_UINT32(header + tableOffset) + tableOffset + 4);
 
 		if (fileSize)
-			*fileSize = (int)READ_LE_UINT32(header + 16);
+			*fileSize = READ_LE_INT32(header + 16);
 
 		return true;
 	}
@@ -142,7 +142,7 @@ bool BarnFile::hasBarnName(char key) {
 Common::String BarnFile::getBarnName(char key) {
 	Common::StableMap<char, Common::String>::iterator it = _barnNames.find(key);
 	if (it == _barnNames.end()) {
-		warning("BarnFile::getBarnName(): no barn name for key %d", (int)key);
+		warning("BarnFile::getBarnName(): no barn name for key %d", key);
 		return Common::String();
 	}
 
@@ -196,7 +196,7 @@ RefPtr<BarnDataSection> BarnFile::findDataSection(int sectionId) {
 				continue;
 			}
 
-			if ((int)READ_LE_UINT32(header + 8) == sectionId) {
+			if (READ_LE_INT32(header + 8) == sectionId) {
 				result = _dataSections[i];
 				break;
 			}
@@ -224,7 +224,7 @@ bool BarnFile::connect(int *size) {
 		if (!_headerRef.header)
 			return false;
 
-		if ((int)READ_LE_UINT32(_headerRef.header + 32) != _barnId) {
+		if (READ_LE_INT32(_headerRef.header + 32) != _barnId) {
 			detachSections();
 			return false;
 		}
@@ -252,7 +252,7 @@ bool BarnFile::disconnect() {
 }
 
 bool BarnFile::parseHeader() {
-	if ((uint32)getSize() < 0x110)
+	if (getSize() < 0x110)
 		return false;
 
 	byte firstBytes[0x110];
@@ -278,7 +278,7 @@ bool BarnFile::parseHeader() {
 
 	_headerRef.attach(pointer);
 	const byte *header = _headerRef.header;
-	_barnId = (int)READ_LE_UINT32(header + 32);
+	_barnId = READ_LE_INT32(header + 32);
 	_revision = READ_LE_UINT32(header + 28);
 	_buildTime.year = READ_LE_UINT16(header + 36);
 	_buildTime.month = READ_LE_UINT16(header + 38);
@@ -297,22 +297,22 @@ bool BarnFile::parseHeader() {
 		const byte *record = records + 28 * i;
 		BarnSectionRecord sectionRecord;
 		uint32 tag = READ_LE_UINT32(record);
-		uint32 viewOffset = READ_LE_UINT32(record + 0x14);
+		int32 viewOffset = READ_LE_INT32(record + 0x14);
 
 		if (tag == BarnSection::kTagDir || tag == BarnSection::kTagPath || tag == BarnSection::kTagSrtA) {
 			sectionRecord.fileView.reset(new FileView());
-			sectionRecord.fileView->connect(this, (int)viewOffset, (int)READ_LE_UINT32(record + 0x10));
+			sectionRecord.fileView->connect(this, viewOffset, READ_LE_INT32(record + 0x10));
 		} else if (tag == BarnSection::kTagData) {
-			int prefixSize = (int)(READ_LE_UINT32(record + 0x18) - viewOffset);
+			int32 prefixSize = READ_LE_INT32(record + 0x18) - viewOffset;
 			if (prefixSize) {
 				sectionRecord.fileView.reset(new FileView());
-				sectionRecord.fileView->connect(this, (int)viewOffset, prefixSize);
+				sectionRecord.fileView->connect(this, viewOffset, prefixSize);
 			}
 		} else {
 			continue;
 		}
 
-		sectionRecord.tableIndex = (int)i;
+		sectionRecord.tableIndex = i;
 		const byte *viewPointer = nullptr;
 		const byte *firstEntry = nullptr;
 
@@ -323,7 +323,7 @@ bool BarnFile::parseHeader() {
 				return false;
 			}
 
-			firstEntry = viewPointer + (int)(READ_LE_UINT32(record + 0x18) - viewOffset);
+			firstEntry = viewPointer + READ_LE_INT32(record + 0x18) - viewOffset;
 		}
 
 		if (tag == BarnSection::kTagDir) {
@@ -356,7 +356,7 @@ bool BarnFile::parseHeader() {
 		int sectionCount = _srtASections[i]->getCount();
 
 		for (uint j = 0; j < _dirSections.size(); j++) {
-			if (sectionCount == (int)READ_LE_UINT32(_dirSections[j]->getHeader() + 8)) {
+			if (sectionCount == READ_LE_INT32(_dirSections[j]->getHeader() + 8)) {
 				_srtASections[i]->setLinkedDirSection(_dirSections[j].get());
 				break;
 			}

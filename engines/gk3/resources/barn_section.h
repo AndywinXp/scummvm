@@ -42,8 +42,8 @@ public:
 	bool isValid() const { return _data != nullptr; }
 	const byte *getData() const { return _data; }
 
-	uint32 getSize() const;
-	uint32 getOffset() const;
+	int32 getSize() const;
+	int32 getOffset() const;
 	uint32 getCrc32() const;
 	byte getKind() const;
 	byte getEncoding() const;

@@ -521,7 +521,7 @@ bool BarnFileMgr::locateResource(const char *name, int mode, int *handle, char *
 
 	for (uint i = 0; i < _openResources.size(); i++) {
 		if (!_openResources[i].get() && slot == -1)
-			slot = (int)i;
+			slot = i;
 	}
 
 	DiscPromptContext context(handle, path, pathSize, slot);
@@ -659,12 +659,12 @@ int BarnFileMgr::openFromSectionSet(RefPtr<BarnSectionSet> *sectionSet, const Co
 			return 1;
 		}
 
-		int offset = (int)entry.getOffset();
+		int32 offset = entry.getOffset();
 		RefPtr<BarnFile> dataBarn = set->getDirSection(&offset);
 		if (!dataBarn.get()) {
 			warning("BarnFileMgr::openFromSectionSet(): no data barn for resource '%s'", name.c_str());
 		} else {
-			resource = RefPtr<BarnResource>(new BarnResource(RefPtr<DataSource>(dataBarn), entryName, fullPath, offset, (int)entry.getSize()));
+			resource = RefPtr<BarnResource>(new BarnResource(RefPtr<DataSource>(dataBarn), entryName, fullPath, offset, entry.getSize()));
 			result = 2;
 		}
 	}
@@ -759,7 +759,7 @@ void BarnFileMgr::nukeSectionSet(const RefPtr<BarnSectionSet> &sectionSet) {
 		return;
 	}
 
-	debug(1, "Barn '%s' has unused index '%s': nuked!", indexBarn->getFullPath().c_str(), fourCCToString((uint32)sectionSet->getBarnId()).c_str());
+	debug(1, "Barn '%s' has unused index '%s': nuked!", indexBarn->getFullPath().c_str(), fourCCToString(sectionSet->getBarnId()).c_str());
 	indexBarn->removeSection(sectionSet->getSrtASectionRef());
 }
 
@@ -837,7 +837,7 @@ bool BarnFileMgr::addSectionSet(const RefPtr<BarnSectionSet> &sectionSet, int pr
 			RefPtr<BarnSectionSet> replaced = _defaultSectionSets[index].sectionSet;
 			nukeSectionSet(replaced);
 			debug(1, "Overriding barn index '%s' of '%s' with '%s' (higher priority)...",
-				fourCCToString((uint32)replaced->getBarnId()).c_str(),
+				fourCCToString(replaced->getBarnId()).c_str(),
 				replaced->getIndexBarn()->getFileName().c_str(),
 				sectionSet->getIndexBarn()->getFileName().c_str());
 			_defaultSectionSets.remove_at(index);
@@ -867,7 +867,7 @@ bool BarnFileMgr::insertSectionSet(Common::Array<SectionSetEntry> *sets, const R
 	while (true) {
 		if (index == sets->size()) {
 			sets->push_back(newEntry);
-			debug(1, "Adding/overriding barn index '%s'...", fourCCToString((uint32)barnId).c_str());
+			debug(1, "Adding/overriding barn index '%s'...", fourCCToString(barnId).c_str());
 			return true;
 		}
 
@@ -878,7 +878,7 @@ bool BarnFileMgr::insertSectionSet(Common::Array<SectionSetEntry> *sets, const R
 					RefPtr<BarnSectionSet> replaced = (*sets)[i].sectionSet;
 					nukeSectionSet(replaced);
 					debug(1, "Overriding barn index '%s' of '%s' with '%s' (higher priority)...",
-						fourCCToString((uint32)replaced->getBarnId()).c_str(),
+						fourCCToString(replaced->getBarnId()).c_str(),
 						replaced->getIndexBarn()->getFileName().c_str(),
 						sectionSet->getIndexBarn()->getFileName().c_str());
 					sets->remove_at(i);
@@ -886,7 +886,7 @@ bool BarnFileMgr::insertSectionSet(Common::Array<SectionSetEntry> *sets, const R
 				}
 			}
 
-			debug(1, "Adding/overriding barn index '%s'...", fourCCToString((uint32)barnId).c_str());
+			debug(1, "Adding/overriding barn index '%s'...", fourCCToString(barnId).c_str());
 			return true;
 		}
 
@@ -900,15 +900,15 @@ bool BarnFileMgr::insertSectionSet(Common::Array<SectionSetEntry> *sets, const R
 		RefPtr<BarnSectionSet> replaced = (*sets)[index].sectionSet;
 		nukeSectionSet(replaced);
 		debug(1, "Overriding barn index '%s' of '%s' with '%s' (newer build/timestamp)...",
-			fourCCToString((uint32)replaced->getBarnId()).c_str(),
+			fourCCToString(replaced->getBarnId()).c_str(),
 			replaced->getIndexBarn()->getFileName().c_str(),
 			sectionSet->getIndexBarn()->getFileName().c_str());
 		(*sets)[index].sectionSet = sectionSet;
-		debug(1, "Adding/overriding barn index '%s'...", fourCCToString((uint32)barnId).c_str());
+		debug(1, "Adding/overriding barn index '%s'...", fourCCToString(barnId).c_str());
 		return true;
 	}
 
-	debug(1, "Ignoring barn index '%s'...", fourCCToString((uint32)barnId).c_str());
+	debug(1, "Ignoring barn index '%s'...", fourCCToString(barnId).c_str());
 	return false;
 }
 

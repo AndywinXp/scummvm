@@ -70,8 +70,8 @@ public:
 	static void appendToSemicolonList(Common::String *list, const Common::String &item);
 	static void prependToSemicolonList(Common::String *list, const Common::String &item);
 	static Common::String prependCharToString(char character, const Common::String &text);
-	static bool copyStringTruncating(char *destination, const char *source, int size, uint length);
-	static bool copyStringToBuffer(char *destination, const Common::String &text, int size);
+	static bool copyStringTruncating(char *destination, const char *source, int32 size, int32 length);
+	static bool copyStringToBuffer(char *destination, const Common::String &text, int32 size);
 	static bool stringToFourCC(const char *text, uint32 *value, bool exactLength);
 };
 

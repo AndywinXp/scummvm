@@ -196,8 +196,8 @@ bool BarnResource::startDecoding(int encoding, bool decodeNow, bool usePagefile)
 				return false;
 			}
 
-			int compressedSize = (int)READ_LE_UINT32(encodedPointer + 4);
-			int uncompressedSize = (int)READ_LE_UINT32(encodedPointer);
+			int32 compressedSize = READ_LE_INT32(encodedPointer + 4);
+			int32 uncompressedSize = READ_LE_INT32(encodedPointer);
 
 			if (compressedSize + 8 != dstCapacity) {
 				warning("ZLib decode error for file '%s' - header reports sizes as %d compressed, %d uncompressed, actual size is %d compressed",
@@ -227,8 +227,8 @@ bool BarnResource::startDecoding(int encoding, bool decodeNow, bool usePagefile)
 				return false;
 			}
 
-			int compressedSize = (int)READ_LE_UINT32(encodedPointer + 4);
-			int uncompressedSize = (int)READ_LE_UINT32(encodedPointer);
+			int32 compressedSize = READ_LE_INT32(encodedPointer + 4);
+			int32 uncompressedSize = READ_LE_INT32(encodedPointer);
 
 			if (compressedSize + 8 != dstCapacity) {
 				warning("LZO decode error for file '%s' - header reports sizes as %d compressed, %d uncompressed, actual size is %d compressed",
@@ -437,11 +437,11 @@ int BarnResource::lzoDecompress(void *dst, int dstCapacity, const void *src, int
 		return -1;
 	}
 
-	uint32 outLength = (uint32)dstCapacity;
-	if (lzo1xDecompress((const byte *)src, (uint32)srcLen, (byte *)dst, &outLength))
+	uint32 outLength = dstCapacity;
+	if (lzo1xDecompress((const byte *)src, srcLen, (byte *)dst, &outLength))
 		return -1;
 
-	return (int)outLength;
+	return outLength;
 }
 
 bool BarnResource::lzoReadCount(const byte *in, uint32 inLen, uint32 *ip, uint32 *count) {
@@ -540,7 +540,7 @@ firstLiteralRun:
 		if (ip >= inLen)
 			goto inputOverrun;
 
-		distance = 0x0801 + (t >> 2) + ((uint32)in[ip++] << 2);
+		distance = 0x0801 + (t >> 2) + (in[ip++] << 2);
 		if (!lzoCopyMatch(out, capacity, &op, distance, 3))
 			goto overrun;
 
@@ -552,7 +552,7 @@ match:
 				if (ip >= inLen)
 					goto inputOverrun;
 
-				distance = 1 + ((t >> 2) & 7) + ((uint32)in[ip++] << 3);
+				distance = 1 + ((t >> 2) & 7) + (in[ip++] << 3);
 				t = (t >> 5) - 1;
 				goto copyMatch;
 			} else if (t >= 32) {
@@ -567,7 +567,7 @@ match:
 				if (inLen - ip < 2)
 					goto inputOverrun;
 
-				distance = 1 + (in[ip] >> 2) + ((uint32)in[ip + 1] << 6);
+				distance = 1 + (in[ip] >> 2) + (in[ip + 1] << 6);
 				ip += 2;
 			} else if (t >= 16) {
 				uint32 base = (t & 8) << 11;
@@ -582,7 +582,7 @@ match:
 				if (inLen - ip < 2)
 					goto inputOverrun;
 
-				distance = base + (in[ip] >> 2) + ((uint32)in[ip + 1] << 6);
+				distance = base + (in[ip] >> 2) + (in[ip + 1] << 6);
 				ip += 2;
 
 				if (distance == 0)
@@ -593,7 +593,7 @@ match:
 				if (ip >= inLen)
 					goto inputOverrun;
 
-				distance = 1 + (t >> 2) + ((uint32)in[ip++] << 2);
+				distance = 1 + (t >> 2) + (in[ip++] << 2);
 				if (!lzoCopyMatch(out, capacity, &op, distance, 2))
 					goto overrun;
 

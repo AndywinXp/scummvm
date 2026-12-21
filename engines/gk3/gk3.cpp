@@ -81,16 +81,16 @@ Common::String Gk3Engine::prependCharToString(char character, const Common::Stri
 	return result;
 }
 
-bool Gk3Engine::copyStringTruncating(char *destination, const char *source, int size, uint length) {
+bool Gk3Engine::copyStringTruncating(char *destination, const char *source, int32 size, int32 length) {
 	if (size <= 0) {
 		warning("Gk3Engine::copyStringTruncating(): invalid buffer size %d", size);
 		return false;
 	}
 
-	if (length == (uint)-1)
-		length = (uint)strlen(source);
+	if (length == -1)
+		length = (int32)strlen(source);
 
-	if ((int)length + 1 <= size) {
+	if (length + 1 <= size) {
 		memcpy(destination, source, length + 1);
 		return true;
 	}
@@ -100,7 +100,7 @@ bool Gk3Engine::copyStringTruncating(char *destination, const char *source, int 
 	return false;
 }
 
-bool Gk3Engine::copyStringToBuffer(char *destination, const Common::String &text, int size) {
+bool Gk3Engine::copyStringToBuffer(char *destination, const Common::String &text, int32 size) {
 	return copyStringTruncating(destination, text.c_str(), size, text.size());
 }
 
@@ -179,7 +179,7 @@ void Gk3Engine::initResourceManagers() {
 	uint32 coreId = 0;
 	stringToFourCC("CORE", &coreId, false);
 	bool allowNetPath = !_barnFileMgr->hasBarnFiles();
-	if (!_barnFileMgr->isSectionSetUsable((int)coreId) && !allowNetPath && !barnError)
+	if (!_barnFileMgr->isSectionSetUsable(coreId) && !allowNetPath && !barnError)
 		errorBox("Some resource files could not be found, which prevents Gabriel Knight 3 from running.\n\n(Cannot connect to CORE barn)");
 
 	Common::String defaultPaths = gameDirectoryPath;

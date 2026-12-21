@@ -28,12 +28,12 @@
 
 namespace Gk3 {
 
-uint32 BarnEntry::getSize() const {
-	return READ_LE_UINT32(_data);
+int32 BarnEntry::getSize() const {
+	return READ_LE_INT32(_data);
 }
 
-uint32 BarnEntry::getOffset() const {
-	return READ_LE_UINT32(_data + 4);
+int32 BarnEntry::getOffset() const {
+	return READ_LE_INT32(_data + 4);
 }
 
 uint32 BarnEntry::getCrc32() const {
@@ -129,7 +129,7 @@ bool NamedBarnSection::hasBarnId(int barnId) {
 		return false;
 	}
 
-	return (int)READ_LE_UINT32(_linkedDirSection->getData() + 32) == barnId;
+	return READ_LE_INT32(_linkedDirSection->getData() + 32) == barnId;
 }
 
 bool NamedBarnSection::linkedDirHasEntryWithKind1() {
@@ -161,7 +161,7 @@ int BarnSrtASection::getCount() {
 		return 0;
 	}
 
-	return (int)READ_LE_UINT32(_data);
+	return READ_LE_INT32(_data);
 }
 
 int BarnSrtASection::bsearchCompareName(const byte *base, const char *key, uint32 tableValue) {
@@ -182,7 +182,7 @@ int BarnSrtASection::lookupByName(const Common::String &name) {
 	}
 
 	const char *key = name.c_str();
-	int remaining = (int)count;
+	int remaining = count;
 	int low = 0;
 	int high = remaining - 1;
 	while (low <= high) {
@@ -197,7 +197,7 @@ int BarnSrtASection::lookupByName(const Common::String &name) {
 
 			int result = bsearchCompareName(_data, key, tableValue);
 			if (result == 0)
-				return (int)READ_LE_UINT32(_data + tableValue);
+				return READ_LE_INT32(_data + tableValue);
 
 			if (result < 0) {
 				high = middle - 1;
@@ -215,7 +215,7 @@ int BarnSrtASection::lookupByName(const Common::String &name) {
 				}
 
 				if (bsearchCompareName(_data, key, tableValue) == 0)
-					return (int)READ_LE_UINT32(_data + tableValue);
+					return READ_LE_INT32(_data + tableValue);
 			}
 
 			break;
@@ -266,7 +266,7 @@ int BarnDirSection::getCount() {
 		return 0;
 	}
 
-	return (int)READ_LE_UINT32(_header + 8);
+	return READ_LE_INT32(_header + 8);
 }
 
 int BarnDirSection::bsearchCompareName(const byte *base, const char *key, uint32 tableValue) {
@@ -287,7 +287,7 @@ int BarnDirSection::lookupByName(const Common::String &name) {
 	}
 
 	const char *key = name.c_str();
-	int remaining = (int)count;
+	int remaining = count;
 	int low = 0;
 	int high = remaining - 1;
 	while (low <= high) {
@@ -302,7 +302,7 @@ int BarnDirSection::lookupByName(const Common::String &name) {
 
 			int result = bsearchCompareName(_data, key, tableValue);
 			if (result == 0)
-				return (int)tableValue;
+				return tableValue;
 
 			if (result < 0) {
 				high = middle - 1;
@@ -320,7 +320,7 @@ int BarnDirSection::lookupByName(const Common::String &name) {
 				}
 
 				if (bsearchCompareName(_data, key, tableValue) == 0)
-					return (int)tableValue;
+					return tableValue;
 			}
 
 			break;
