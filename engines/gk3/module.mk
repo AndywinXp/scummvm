@@ -5,15 +5,25 @@ MODULE_OBJS = \
 	console.o \
 	metaengine.o \
 	reg_exp.o \
+	base/broadcast_target_list.o \
 	base/byte_lerp.o \
+	base/callback.o \
 	base/color_lerp.o \
+	base/event_handler_list.o \
+	base/g_notify_target.o \
+	base/g_notify_target_list.o \
 	base/matrix3x2.o \
 	base/matrix4x3.o \
+	base/multilink.o \
+	base/notify.o \
+	base/observer.o \
 	base/ptr_array.o \
 	base/quaternion.o \
 	base/rect.o \
 	base/rect_list.o \
+	base/safe_ptr_list.o \
 	base/string_tokenizer.o \
+	base/subject.o \
 	base/vec2.o \
 	base/vec3.o \
 	base/vec4.o \
