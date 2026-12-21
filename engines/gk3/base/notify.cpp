@@ -19,6 +19,7 @@
  *
  */
 
+#include "gk3/gk3.h"
 #include "gk3/base/g_notify_target.h"
 #include "gk3/base/g_notify_target_list.h"
 #include "gk3/base/notify.h"
@@ -82,6 +83,27 @@ bool Notify::isValid(const Notify *notify) {
 
 void Notify::deliver() const {
 	GNotifyTargetList::getInstance()->deliver(_target, _code);
+}
+
+void Notify::postAndClear() {
+	if (isValid())
+		g_engine->postNotify(this);
+
+	_target = 0;
+	_code = 0;
+}
+
+void Notify::postAndAssign(const Notify *source) {
+	if (isValid())
+		g_engine->postNotify(this);
+
+	if (source) {
+		_target = source->_target;
+		_code = source->_code;
+	} else {
+		_target = 0;
+		_code = 0;
+	}
 }
 
 Notify *Notify::moveTo(Notify *destination) {

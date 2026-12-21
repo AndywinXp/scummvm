@@ -1,0 +1,98 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef GK3_INTERFACE_PARENT_CONTROL_H
+#define GK3_INTERFACE_PARENT_CONTROL_H
+
+#include "gk3/base/broadcast_target_list.h"
+#include "gk3/base/event_handler_list.h"
+#include "gk3/interface/control_list.h"
+#include "gk3/interface/sprite_control.h"
+
+namespace Gk3 {
+
+class ParentControl : public SpriteControl {
+public:
+	ParentControl();
+	explicit ParentControl(const Rect *rect);
+	ParentControl(const Point *position, int sprite);
+	ParentControl(const ParentControl &other);
+	explicit ParentControl(int dynamicCtor);
+	~ParentControl() override;
+
+	void dispatchEvent(const RefPtr<ActionEvent> &event) override;
+	int onLeftDown(const Point *point) override;
+	int onMiddleDown(const Point *point) override;
+	int onRightDown(const Point *point) override;
+	int onMouseMove(const Point *point) override;
+	int onLeftUp(const Point *point) override;
+	int onMiddleUp(const Point *point) override;
+	int onRightUp(const Point *point) override;
+	int pollKeys() override;
+	int onKeyDown(int key, int modifiers) override;
+	int onKeyUp(int key, int modifiers) override;
+	int onChar(int key, int modifiers) override;
+	int onLeftClick(const Point *point, int buttons) override;
+	int onRightClick(const Point *point, int buttons) override;
+	int onMouseMoveWithButtons(const Point *point, const Point *delta, int buttons) override;
+	int onDragBegin(const Point *point, const Point *delta, int buttons) override;
+	int onDrag(const Point *point, const Point *delta, int buttons) override;
+	int onDragEnd(const Point *point, int buttons) override;
+	void acquireResources() override;
+	void releaseResources() override;
+	Control *getControlAt(const Point *point) override;
+	bool containsPoint(const Point *point) override;
+	void invalidate() override;
+	void draw(int surface, const RectList *clip) override;
+	void moveTo(const Point *position) override;
+	CursorSpec *getCursorAt(const Point *point) override;
+	ToolTipSpec *getToolTipAt(const Point *point) override;
+
+	virtual void moveChildrenBy(int32 deltaX, int32 deltaY);
+	virtual void moveChildrenTo(const Point *position);
+
+	void addChildFirst(Control *child, bool syncState);
+	void addChildLast(Control *child, bool syncState);
+	void addChildAfter(Control *reference, Control *child, bool syncState);
+	void addChildBefore(Control *reference, Control *child, bool syncState);
+	void removeChild(Control *child);
+	void addEventHandlerFirst(EventHandler *handler, bool syncState);
+	void addBroadcastTargetFirst(BroadcastTarget *target, bool syncState);
+	void addBroadcastTargetLast(BroadcastTarget *target, bool syncState);
+	void removeBroadcastTarget(BroadcastTarget *target);
+	void fitToChildren(bool visibleOnly);
+	void syncEnabledState(BroadcastTarget *target);
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(ParentControl *object, Persist *persist, int version);
+	static ParentControl *createInstance();
+	static ClassInfo *initClassInfo();
+
+protected:
+	ControlList _childControls;
+	EventHandlerList _eventHandlers;
+	BroadcastTargetList _broadcastTargets;
+	bool _sparseRects;
+};
+
+} // End of namespace Gk3
+
+#endif // GK3_INTERFACE_PARENT_CONTROL_H

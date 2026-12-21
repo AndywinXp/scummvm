@@ -37,6 +37,8 @@ public:
 	bool getInt(int32 *value, bool *ok);
 	bool getFloat(float *value, bool *ok);
 
+	const char *getText() const { return _text; }
+
 private:
 	const char *_delimiters;
 	const char *_text;

@@ -53,6 +53,75 @@ const char *Gk3Engine::toString(bool value) {
 	return value ? "true" : "false";
 }
 
+Common::String Gk3Engine::toString(char value) {
+	return Common::String(&value, 1);
+}
+
+Common::String Gk3Engine::toString(uint8 value) {
+	return toString((unsigned long)value);
+}
+
+Common::String Gk3Engine::toString(int16 value) {
+	return toString((int32)value);
+}
+
+Common::String Gk3Engine::toString(uint16 value) {
+	return toString((unsigned long)value);
+}
+
+Common::String Gk3Engine::toString(int32 value) {
+	return Common::String::format("%d", value);
+}
+
+Common::String Gk3Engine::toString(unsigned long value) {
+	return Common::String::format("%u", (uint32)value);
+}
+
+Common::String Gk3Engine::toString(uint32 value) {
+	return Common::String::format("%u", value);
+}
+
+Common::String Gk3Engine::toString(float value) {
+	return Common::String::format("%f", value);
+}
+
+Common::String Gk3Engine::toString(double value) {
+	return Common::String::format("%f", value);
+}
+
+Common::String Gk3Engine::toString(const Vec3 *value) {
+	return Common::String::format("%f,%f,%f", value->x, value->y, value->z);
+}
+
+Common::String Gk3Engine::toString(const Vec2 *value) {
+	return Common::String::format("%f,%f", value->x, value->y);
+}
+
+Common::String Gk3Engine::toString(const Rect *value) {
+	return Common::String::format("%d,%d,%d,%d", value->left, value->top, value->right, value->bottom);
+}
+
+Common::String Gk3Engine::toString(const Vec4 *value) {
+	return Common::String::format("%f,%f,%f,%f", value->minX, value->minY, value->maxX, value->maxY);
+}
+
+Common::String Gk3Engine::toString(const Point *value) {
+	return Common::String::format("%d,%d", value->x, value->y);
+}
+
+Common::String Gk3Engine::handleToString(uint32 handle) {
+	Common::String result;
+
+	if (handle) {
+		Common::String high = toString((uint16)(handle >> 16));
+		Common::String low = toString((uint16)handle);
+
+		result = low + ":" + high;
+	}
+
+	return result;
+}
+
 bool Gk3Engine::fromString(const char *text, bool *value) {
 	if (text == nullptr || *text == '\0')
 		return false;

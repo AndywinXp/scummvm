@@ -21,6 +21,8 @@
 
 #include "gk3/gk3.h"
 #include "gk3/console.h"
+#include "gk3/base/notify.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/resources/barn_file_mgr.h"
 #include "gk3/resources/file_mgr.h"
 #include "gk3/resources/path_file_mgr.h"
@@ -40,12 +42,17 @@ namespace Gk3 {
 Gk3Engine *g_engine;
 
 Gk3Engine::Gk3Engine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(syst),
-	_gameDescription(gameDesc), _customPathMgr(nullptr), _barnFileMgr(nullptr), _defaultPathMgr(nullptr) {
+	_gameDescription(gameDesc), _customPathMgr(nullptr), _barnFileMgr(nullptr), _defaultPathMgr(nullptr),
+	_firstClassInfo(nullptr), _lastClassInfo(nullptr), _classInfoCount(0), _nextClassInfoSerial(1),
+	_inFatalError(0), _pauseCount(0), _win32TimeOffset(syst->getMillis()), _lastLocalUpdateTime(0),
+	_timeOffset(43200000), _timeFreezeTime(0), _baseSystemTime(0), _timeMultiplier(1.0),
+	_screenRect(0, 0, 640, 480), _persistSessionSerialCounter(0xFFFFFFFF) {
 	g_engine = this;
 	_fileMgr = new FileMgr();
 }
 
 Gk3Engine::~Gk3Engine() {
+	ClassInfo::destroyAll();
 	delete _defaultPathMgr;
 	delete _barnFileMgr;
 	delete _customPathMgr;
@@ -54,6 +61,178 @@ Gk3Engine::~Gk3Engine() {
 
 Common::String Gk3Engine::getGameId() const {
 	return _gameDescription->gameId;
+}
+
+int Gk3Engine::getExecutableMode() {
+	if (ConfMan.hasKey("gk3_developer_mode") && ConfMan.getBool("gk3_developer_mode"))
+		return kExecutableModeRelease;
+
+	return kExecutableModeProduction;
+}
+
+const char *Gk3Engine::executableModeToString(int mode) {
+	static const char *const kExecutableModeNames[4] = {
+		"PersistHeaderDelimiter", "Production", "Debug", "Release"
+	};
+
+	if (mode < 0 || mode > kExecutableModeRelease) {
+		warning("Gk3Engine::executableModeToString(): mode %d out of range", mode);
+		return "";
+	}
+
+	return kExecutableModeNames[mode];
+}
+
+bool Gk3Engine::parseExecutableMode(const char *name, int *mode) {
+	*mode = kExecutableModeProduction;
+
+	for (int candidate = kExecutableModeProduction; candidate <= kExecutableModeRelease; candidate++) {
+		if (scumm_stricmp(name, executableModeToString(candidate)) == 0) {
+			*mode = candidate;
+			return true;
+		}
+	}
+
+	return false;
+}
+
+int32 Gk3Engine::getExecutableBuildNumber() {
+	if (getExecutableMode() == kExecutableModeProduction)
+		return 143;
+
+	return 142;
+}
+
+const char *Gk3Engine::getPersistHeaderDelimiterName() {
+	return executableModeToString(0);
+}
+
+uint32 Gk3Engine::nextPersistSessionSerial() {
+	return ++_persistSessionSerialCounter;
+}
+
+uint32 Gk3Engine::getSystemTime() const {
+	return 43200000 - _win32TimeOffset + g_system->getMillis();
+}
+
+int32 Gk3Engine::getEngineTime() const {
+	if (_pauseCount <= 0)
+		return getSystemTime() - _timeOffset;
+
+	return _timeFreezeTime;
+}
+
+int32 Gk3Engine::getTime() const {
+	int32 engineTime = getEngineTime();
+
+	if (_pauseCount <= 0 && (_timeMultiplier < 1.0 || _timeMultiplier > 1.0)) {
+		double scaled = (double)(engineTime - _baseSystemTime) * _timeMultiplier;
+		int64 scaledTime = 0;
+
+		if (scaled > -9.2e18 && scaled < 9.2e18)
+			scaledTime = (int64)scaled;
+		else
+			warning("Gk3Engine::getTime(): scaled time %f out of range", scaled);
+
+		return _baseSystemTime + (int32)scaledTime;
+	}
+
+	return engineTime;
+}
+
+void Gk3Engine::advanceTime(int32 milliseconds) {
+	uint32 reference = _pauseCount > 0 ? _timeFreezeTime : _timeOffset;
+	if (reference - milliseconds > (uint32)_timeOffset) {
+		_win32TimeOffset -= milliseconds;
+	} else {
+		_timeOffset -= milliseconds;
+		_timeFreezeTime -= milliseconds;
+	}
+}
+
+void Gk3Engine::setLastUpdateTime(uint32 updateTime) {
+	_lastLocalUpdateTime = updateTime;
+}
+
+void Gk3Engine::pauseTime() {
+	if (!_pauseCount)
+		_timeFreezeTime = getEngineTime();
+
+	_pauseCount++;
+	if (_pauseCount == 1 && !_inFatalError)
+		onTimePaused();
+}
+
+void Gk3Engine::resumeTime() {
+	_pauseCount--;
+	if (!_pauseCount) {
+		uint32 elapsed = (uint32)getEngineTime() - _timeFreezeTime;
+
+		_timeOffset = _timeOffset + elapsed;
+
+		if (!_inFatalError)
+			onTimeResumed();
+	}
+}
+
+void Gk3Engine::onTimePaused() {
+}
+
+void Gk3Engine::onTimeResumed() {
+}
+
+double Gk3Engine::getTimeMultiplier() const {
+	return _timeMultiplier;
+}
+
+void Gk3Engine::setTimeMultiplier(double multiplier) {
+	_baseSystemTime = getTime();
+	advanceTime(_baseSystemTime - getEngineTime());
+	_timeMultiplier = multiplier;
+}
+
+void Gk3Engine::postNotify(const Notify *notify) {
+	if (Notify::isValid(notify))
+		_notifyQueue.push_back(Common::Pair<int, int>(notify->getTarget(), notify->getCode()));
+}
+
+void Gk3Engine::dispatchNotifications() {
+	for (int32 pass = 0; !_notifyQueue.empty() && pass < 200; pass++) {
+		uint32 count = _notifyQueue.size();
+		for (uint32 i = 0; i < count; i++) {
+			if (i >= _notifyQueue.size()) {
+				warning("Gk3Engine::dispatchNotifications(): the queue shrank during delivery");
+				count = _notifyQueue.size();
+				break;
+			}
+
+			Notify notify(_notifyQueue[i].first, _notifyQueue[i].second);
+			if (notify.isValid())
+				notify.deliver();
+		}
+
+		if (count > _notifyQueue.size()) {
+			warning("Gk3Engine::dispatchNotifications(): the queue shrank during delivery");
+			count = _notifyQueue.size();
+		}
+
+		_notifyQueue.erase(_notifyQueue.begin(), _notifyQueue.begin() + count);
+	}
+}
+
+void Gk3Engine::cancelNotify(const Notify *notify) {
+	if (Notify::isValid(notify)) {
+		for (uint32 i = 0; i < _notifyQueue.size(); i++) {
+			if (_notifyQueue[i].first == notify->getTarget() && _notifyQueue[i].second == notify->getCode()) {
+				_notifyQueue[i].first = 0;
+				_notifyQueue[i].second = 0;
+			}
+		}
+	}
+}
+
+void Gk3Engine::freeNotifyQueue() {
+	_notifyQueue.clear();
 }
 
 void Gk3Engine::appendToSemicolonList(Common::String *list, const Common::String &item) {

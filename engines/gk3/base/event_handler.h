@@ -26,29 +26,31 @@
 
 namespace Gk3 {
 
+class Point;
+
 class EventHandler : public BroadcastTarget {
 public:
 	EventHandler();
 	explicit EventHandler(int dynamicCtor);
 	~EventHandler() override;
 
-	virtual int onLeftDown(const int *point);
-	virtual int onMiddleDown(const int *point);
-	virtual int onRightDown(const int *point);
-	virtual int onMouseMove(const int *point);
-	virtual int onLeftUp(const int *point);
-	virtual int onMiddleUp(const int *point);
-	virtual int onRightUp(const int *point);
+	virtual int onLeftDown(const Point *point);
+	virtual int onMiddleDown(const Point *point);
+	virtual int onRightDown(const Point *point);
+	virtual int onMouseMove(const Point *point);
+	virtual int onLeftUp(const Point *point);
+	virtual int onMiddleUp(const Point *point);
+	virtual int onRightUp(const Point *point);
 	virtual int pollKeys();
 	virtual int onKeyDown(int key, int modifiers);
 	virtual int onKeyUp(int key, int modifiers);
 	virtual int onChar(int key, int modifiers);
-	virtual int onLeftClick(const int *point, int buttons);
-	virtual int onRightClick(const int *point, int buttons);
-	virtual int onMouseMoveWithButtons(const int *point, const int *delta, int buttons);
-	virtual int onDragBegin(const int *point, const int *delta, int buttons);
-	virtual int onDrag(const int *point, const int *delta, int buttons);
-	virtual int onDragEnd(const int *point, int buttons);
+	virtual int onLeftClick(const Point *point, int buttons);
+	virtual int onRightClick(const Point *point, int buttons);
+	virtual int onMouseMoveWithButtons(const Point *point, const Point *delta, int buttons);
+	virtual int onDragBegin(const Point *point, const Point *delta, int buttons);
+	virtual int onDrag(const Point *point, const Point *delta, int buttons);
+	virtual int onDragEnd(const Point *point, int buttons);
 
 	void unregisterRtti();
 	static ClassInfo *initClassInfo();

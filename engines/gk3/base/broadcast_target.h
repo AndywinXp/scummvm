@@ -32,6 +32,8 @@ class ActionEvent;
 class ClassInfo;
 class Layer;
 class Persist;
+class Point;
+class Rect;
 
 class BroadcastTarget {
 public:
@@ -54,7 +56,7 @@ public:
 	virtual void onLayerDeactivated(Layer *layer, Layer *other);
 	virtual void onLayerClosed(Layer *layer, Layer *other);
 	virtual void onGameEvent(int value);
-	virtual void onScreenSizeChanged(const int *first, const int *second, const int *third);
+	virtual void onScreenSizeChanged(const Point *size, const Rect *designRect, const Rect *screenRect);
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(BroadcastTarget *object, Persist *persist, int version);

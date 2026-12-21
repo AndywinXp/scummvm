@@ -49,6 +49,8 @@ public:
 	void setOwnsItems(bool ownsItems) { _ownsItems = ownsItems; }
 
 private:
+	friend class Persist;
+
 	void grow(int32 amount);
 
 	void **_items;
