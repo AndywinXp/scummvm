@@ -22,12 +22,19 @@ MODULE_OBJS = \
 	base/rect.o \
 	base/rect_list.o \
 	base/safe_ptr_list.o \
+	base/string_convert.o \
 	base/string_tokenizer.o \
 	base/subject.o \
 	base/vec2.o \
 	base/vec3.o \
 	base/vec4.o \
 	base/vector3.o \
+	config/config_file.o \
+	config/config_parser.o \
+	config/config_scanner.o \
+	config/g_config_file.o \
+	config/g_field_parser.o \
+	config/static_config.o \
 	resources/barn_file.o \
 	resources/barn_file_mgr.o \
 	resources/barn_resource.o \

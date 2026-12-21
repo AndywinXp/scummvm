@@ -35,9 +35,17 @@ namespace Gk3 {
 class BarnFileMgr;
 class FileMgr;
 class PathFileMgr;
+class Point;
+class Rect;
+class Vec2;
+class Vec3;
+class Vec4;
 
 class Gk3Engine : public Engine {
 private:
+	static uint32 parseInteger(const char *text, uint32 base, bool isUnsigned);
+	static double parseDouble(const char *text);
+
 	const ADGameDescription *_gameDescription;
 
 	FileMgr *_fileMgr;
@@ -73,6 +81,25 @@ public:
 	static bool copyStringTruncating(char *destination, const char *source, int32 size, int32 length);
 	static bool copyStringToBuffer(char *destination, const Common::String &text, int32 size);
 	static bool stringToFourCC(const char *text, uint32 *value, bool exactLength);
+
+	static bool skipPastChar(const char **text, char delimiter);
+	static const char *toString(bool value);
+
+	static bool fromString(const char *text, bool *value);
+	static bool fromString(const char *text, char *value);
+	static bool fromString(const char *text, uint8 *value);
+	static bool fromString(const char *text, int16 *value);
+	static bool fromString(const char *text, uint16 *value);
+	static bool fromString(const char *text, int32 *value);
+	static bool fromString(const char *text, unsigned long *value);
+	static bool fromString(const char *text, uint32 *value);
+	static bool fromString(const char *text, float *value);
+	static bool fromString(const char *text, double *value);
+	static bool fromString(const char *text, Vec3 *value);
+	static bool fromString(const char *text, Vec2 *value);
+	static bool fromString(const char *text, Rect *value);
+	static bool fromString(const char *text, Vec4 *value);
+	static bool fromString(const char *text, Point *value);
 };
 
 extern Gk3Engine *g_engine;
