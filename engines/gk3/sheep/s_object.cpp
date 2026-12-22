@@ -31,13 +31,13 @@
 
 namespace Gk3 {
 
-uint16 SObject::_nextMagic = 0xFFFF;
-
 SObject::SObject() : _used(false), _lastUsedMs(0), _refCount(0), _data(nullptr), _noCache(false) {
-	_magic = _nextMagic++;
+	uint16 &nextMagic = g_engine->getSheepObjectMagicCounter();
 
-	if (!_nextMagic)
-		_nextMagic = 1;
+	_magic = nextMagic++;
+
+	if (!nextMagic)
+		nextMagic = 1;
 
 	touch();
 }
@@ -45,7 +45,7 @@ SObject::SObject() : _used(false), _lastUsedMs(0), _refCount(0), _data(nullptr),
 SObject::~SObject() {
 	delete _data;
 	_data = nullptr;
-	_nextMagic = 0;
+	g_engine->getSheepObjectMagicCounter() = 0;
 }
 
 void SObject::setUsed(bool used) {

@@ -203,6 +203,34 @@ bool Persist::persistAnimHandle(const char *name, int *value, const int *default
 	return result;
 }
 
+bool Persist::persistAnimHandleVector(const char *name, Common::Array<int> *vector, int32 kind) {
+	PersistScope scope(this, name, kind);
+	const int defaultAnimRef = 0;
+	int32 count = (int32)vector->size();
+	Common::String countKey = scope.getName() + "-count";
+	bool result = persistInt(this, countKey.c_str(), &count, &count);
+	if (count < 0) {
+		warning("Persist::persistAnimHandleVector(): negative count %d", count);
+		count = 0;
+	}
+
+	vector->resize(count, 0);
+
+	bool elementsResult = true;
+
+	for (int32 index = 0; index < count; index++) {
+		Common::String key = scope.getName() + Gk3Engine::toString(index);
+
+		if (!persistAnimHandle(key.c_str(), &(*vector)[index], &defaultAnimRef))
+			elementsResult = false;
+	}
+
+	if (!elementsResult)
+		result = false;
+
+	return result;
+}
+
 bool Persist::persistSpriteHandle(const char *name, int *value, const int *defaultValue) {
 	bool result = true;
 

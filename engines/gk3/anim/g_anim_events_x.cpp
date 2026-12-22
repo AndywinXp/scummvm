@@ -19,13 +19,12 @@
  *
  */
 
+#include "gk3/gk3.h"
 #include "gk3/anim/g_anim_events_x.h"
 
 namespace Gk3 {
 
-uint32 GAnimEventsX::_nextSequence = 0;
-
-GAnimEventsX::GAnimEventsX(int32 frame, int32 category, uint32 flags) : _frame(frame), _category(category), _flags(flags), _sequence(_nextSequence++) {
+GAnimEventsX::GAnimEventsX(int32 frame, int32 category, uint32 flags) : _frame(frame), _category(category), _flags(flags), _sequence(g_engine->getAnimEventSequence()++) {
 }
 
 GAnimEventsX::~GAnimEventsX() {

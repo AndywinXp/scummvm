@@ -55,12 +55,17 @@ static const DebugGlyph kDebugFontGlyphs[11] = {
 
 static const float kSideTolerance = -0.001f;
 
-GSceneSWCacheLevel GSceneSW::_cacheListHead = { &GSceneSW::_cacheListHead, &GSceneSW::_cacheListHead, nullptr, 0, 0 };
-uint32 GSceneSW::_surfaceCacheBytes = 0;
-uint32 GSceneSW::_surfaceCacheLimit = 0x800000;
-int32 GSceneSW::_bspStackCapacity = 400;
-uint32 GSceneSW::_polygonSequence = 0;
-DeferredPolygonList *GSceneSW::_deferredPolygons = nullptr;
+GSceneSWState::GSceneSWState() : surfaceCacheBytes(0), surfaceCacheLimit(0x800000), bspStackCapacity(400), polygonSequence(0), deferredPolygons(nullptr) {
+	cacheListHead.next = &cacheListHead;
+	cacheListHead.prev = &cacheListHead;
+	cacheListHead.pixels = nullptr;
+	cacheListHead.width = 0;
+	cacheListHead.height = 0;
+}
+
+GSceneSWState::~GSceneSWState() {
+	delete deferredPolygons;
+}
 
 GSceneSW::GSceneSW(const char *name, const char *lightMapName) : GScene(name, lightMapName) {
 	GSceneSW::resetFields();
@@ -75,14 +80,15 @@ GSceneSW::~GSceneSW() {
 }
 
 uint32 GSceneSW::setSurfaceCacheLimit(uint32 limit) {
-	uint32 result = _surfaceCacheLimit;
+	GSceneSWState *state = g_engine->getSceneSWState();
+	uint32 result = state->surfaceCacheLimit;
 
-	if (_surfaceCacheLimit != limit) {
-		_surfaceCacheLimit = limit;
+	if (state->surfaceCacheLimit != limit) {
+		state->surfaceCacheLimit = limit;
 
-		if (_cacheListHead.prev != &_cacheListHead) {
+		if (state->cacheListHead.prev != &state->cacheListHead) {
 			evictOldestUntil(limit);
-			result = _surfaceCacheBytes;
+			result = state->surfaceCacheBytes;
 		}
 	}
 
@@ -90,37 +96,43 @@ uint32 GSceneSW::setSurfaceCacheLimit(uint32 limit) {
 }
 
 void GSceneSW::allocateBuffers() {
+	GSceneSWState *state = g_engine->getSceneSWState();
+
 	Gk3Engine::reserveScanBuffers(2500, 1500, 2000, 1000);
 
-	if (!_deferredPolygons)
-		_deferredPolygons = new DeferredPolygonList();
+	if (!state->deferredPolygons)
+		state->deferredPolygons = new DeferredPolygonList();
 
-	_deferredPolygons->reserve(500);
+	state->deferredPolygons->reserve(500);
 }
 
 void GSceneSW::shrinkBuffers() {
+	GSceneSWState *state = g_engine->getSceneSWState();
+
 	Gk3Engine::resizeScanBuffers(2500, 1500, 2000, 1000);
 
-	if (!_deferredPolygons || _deferredPolygons->getCapacity() != 500) {
+	if (!state->deferredPolygons || state->deferredPolygons->getCapacity() != 500) {
 		DeferredPolygonList *rebuilt = new DeferredPolygonList();
 
 		rebuilt->reserve(500);
 
-		if (_deferredPolygons) {
-			for (uint32 i = 0; i < _deferredPolygons->size(); i++)
-				rebuilt->push_back((*_deferredPolygons)[i]);
+		if (state->deferredPolygons) {
+			for (uint32 i = 0; i < state->deferredPolygons->size(); i++)
+				rebuilt->push_back((*state->deferredPolygons)[i]);
 
-			delete _deferredPolygons;
+			delete state->deferredPolygons;
 		}
 
-		_deferredPolygons = rebuilt;
+		state->deferredPolygons = rebuilt;
 	}
 }
 
 void GSceneSW::freeBuffers() {
+	GSceneSWState *state = g_engine->getSceneSWState();
+
 	Gk3Engine::freeScanBuffers();
-	delete _deferredPolygons;
-	_deferredPolygons = nullptr;
+	delete state->deferredPolygons;
+	state->deferredPolygons = nullptr;
 }
 
 void GSceneSW::resetFields() {
@@ -148,6 +160,7 @@ void GSceneSW::allocateArrays() {
 
 void GSceneSW::render(int argument) {
 	SoftRasterState *rasterState = g_engine->getRasterState();
+	GSceneSWState *state = g_engine->getSceneSWState();
 
 	touch();
 
@@ -158,11 +171,11 @@ void GSceneSW::render(int argument) {
 	drawState->modelLightColor.z = 1.0f;
 	rasterState->statSurfacesBuilt = 0;
 
-	if (!_deferredPolygons)
-		_deferredPolygons = new DeferredPolygonList();
+	if (!state->deferredPolygons)
+		state->deferredPolygons = new DeferredPolygonList();
 
-	_deferredPolygons->resize(0);
-	_polygonSequence = 0;
+	state->deferredPolygons->resize(0);
+	state->polygonSequence = 0;
 	Gk3Engine::beginScanFrame();
 
 	if (!rasterState->curSceneShadeMode) {
@@ -188,7 +201,7 @@ void GSceneSW::render(int argument) {
 
 	Common::Array<BspWalkEntry> stack;
 
-	stack.resize(_bspStackCapacity);
+	stack.resize(state->bspStackCapacity);
 
 	if (_rootNode != 0xFFFF) {
 		stack[0] = BspWalkEntry(0, (uint16)_rootNode, 0x3F);
@@ -230,12 +243,12 @@ void GSceneSW::render(int argument) {
 							break;
 					}
 
-					if (depth + 2 >= _bspStackCapacity) {
-						int32 oldCapacity = _bspStackCapacity;
+					if (depth + 2 >= state->bspStackCapacity) {
+						int32 oldCapacity = state->bspStackCapacity;
 
-						_bspStackCapacity = oldCapacity / 2 + oldCapacity;
-						debug(1, "Reallocating BSP walk stack from %d to %d.", oldCapacity, _bspStackCapacity);
-						stack.resize(_bspStackCapacity);
+						state->bspStackCapacity = oldCapacity / 2 + oldCapacity;
+						debug(1, "Reallocating BSP walk stack from %d to %d.", oldCapacity, state->bspStackCapacity);
+						stack.resize(state->bspStackCapacity);
 					}
 
 					if (side <= 0) {
@@ -287,6 +300,7 @@ void GSceneSW::render(int argument) {
 
 void GSceneSW::submitPolygons(const BspPolygon *polygons, uint32 count) {
 	SoftRasterState *rasterState = g_engine->getRasterState();
+	GSceneSWState *state = g_engine->getSceneSWState();
 	const BspPolygon *end = polygons + count;
 	for (const BspPolygon *polygon = polygons; polygon < end; polygon++) {
 		GSceneSurface *surface = &_surfaces[polygon->surface];
@@ -295,7 +309,7 @@ void GSceneSW::submitPolygons(const BspPolygon *polygons, uint32 count) {
 
 		GSurface *textureSurface = surface->texture->getSurface(0);
 		if (((textureSurface->getFlags() & GSurface::kFlagTransparent) != 0 || (surface->flags & 0x40) != 0) && (g_engine->getEngineFlags() & 0x1D00000) == 0) {
-			_deferredPolygons->push_back((uint16)(polygon - _polygons));
+			state->deferredPolygons->push_back((uint16)(polygon - _polygons));
 			continue;
 		}
 
@@ -345,13 +359,14 @@ void GSceneSW::submitPolygons(const BspPolygon *polygons, uint32 count) {
 		if (depth < record->minDepth)
 			record->minDepth = depth;
 
-		Gk3Engine::addScanPolygon(vertexCount, record, _polygonSequence);
-		_polygonSequence++;
+		Gk3Engine::addScanPolygon(vertexCount, record, state->polygonSequence);
+		state->polygonSequence++;
 	}
 }
 
 void GSceneSW::drawSkyboxFace(int face, GVertex *vertices, int32 count) {
 	SoftRasterState *rasterState = g_engine->getRasterState();
+	GSceneSWState *state = g_engine->getSceneSWState();
 	int32 clippedCount = count;
 	int outcodeOr = 0;
 	int outcodeAnd = 255;
@@ -407,8 +422,8 @@ void GSceneSW::drawSkyboxFace(int face, GVertex *vertices, int32 count) {
 		scanVertices[i].z = 65535.0f;
 	}
 
-	Gk3Engine::addScanPolygon(clippedCount, &_skyboxRecords[face], _polygonSequence);
-	_polygonSequence++;
+	Gk3Engine::addScanPolygon(clippedCount, &_skyboxRecords[face], state->polygonSequence);
+	state->polygonSequence++;
 }
 
 int GSceneSW::getSurfaceDetailLevel(const GSceneSurface *surface, uint32 minDepth) {
@@ -450,24 +465,26 @@ int GSceneSW::getSurfaceDetailLevel(const GSceneSurface *surface, uint32 minDept
 void GSceneSW::releaseCacheLevel(GSceneSWCacheLevel *level) {
 	delete[] level->pixels;
 	level->pixels = nullptr;
-	_surfaceCacheBytes -= 2 * level->width * level->height;
+	g_engine->getSceneSWState()->surfaceCacheBytes -= 2 * level->width * level->height;
 	level->next->prev = level->prev;
 	level->prev->next = level->next;
 }
 
 void GSceneSW::evictOldestUntil(uint32 limit) {
-	GSceneSWCacheLevel *oldest = _cacheListHead.prev;
-	while (oldest != &_cacheListHead) {
-		if (_surfaceCacheBytes <= limit)
+	GSceneSWState *state = g_engine->getSceneSWState();
+	GSceneSWCacheLevel *oldest = state->cacheListHead.prev;
+	while (oldest != &state->cacheListHead) {
+		if (state->surfaceCacheBytes <= limit)
 			break;
 
 		releaseCacheLevel(oldest);
-		oldest = _cacheListHead.prev;
+		oldest = state->cacheListHead.prev;
 	}
 }
 
 void GSceneSW::acquireSurfaceCache(uint32 surfaceIndex) {
 	SoftRasterState *rasterState = g_engine->getRasterState();
+	GSceneSWState *state = g_engine->getSceneSWState();
 	GSceneSurface *surface = &_surfaces[surfaceIndex];
 	int level = getSurfaceDetailLevel(surface, _surfaceRecords[surfaceIndex].minDepth);
 	uint32 area = surface->lightMapWidth * surface->lightMapHeight;
@@ -516,31 +533,31 @@ void GSceneSW::acquireSurfaceCache(uint32 surfaceIndex) {
 		if (found) {
 			entry->next->prev = entry->prev;
 			entry->prev->next = entry->next;
-			entry->next = _cacheListHead.next;
-			entry->prev = &_cacheListHead;
-			_cacheListHead.next->prev = entry;
-			_cacheListHead.next = entry;
+			entry->next = state->cacheListHead.next;
+			entry->prev = &state->cacheListHead;
+			state->cacheListHead.next->prev = entry;
+			state->cacheListHead.next = entry;
 		} else {
 			if (needsInsert)
 				buildSurfaceCache(entry, surfaceIndex, level);
 
-			_surfaceCacheBytes += 2 * entry->width * entry->height;
-			if (_surfaceCacheBytes > _surfaceCacheLimit)
-				evictOldestUntil(_surfaceCacheLimit);
+			state->surfaceCacheBytes += 2 * entry->width * entry->height;
+			if (state->surfaceCacheBytes > state->surfaceCacheLimit)
+				evictOldestUntil(state->surfaceCacheLimit);
 
-			entry->prev = &_cacheListHead;
-			entry->next = _cacheListHead.next;
-			_cacheListHead.next->prev = entry;
-			_cacheListHead.next = entry;
+			entry->prev = &state->cacheListHead;
+			entry->next = state->cacheListHead.next;
+			state->cacheListHead.next->prev = entry;
+			state->cacheListHead.next = entry;
 			rasterState->statSurfacesBuilt++;
 		}
 	} else {
 		entry->next->prev = entry->prev;
 		entry->prev->next = entry->next;
-		entry->next = _cacheListHead.next;
-		entry->prev = &_cacheListHead;
-		_cacheListHead.next->prev = entry;
-		_cacheListHead.next = entry;
+		entry->next = state->cacheListHead.next;
+		entry->prev = &state->cacheListHead;
+		state->cacheListHead.next->prev = entry;
+		state->cacheListHead.next = entry;
 	}
 
 	rasterState->softTextureBits = entry->pixels;
@@ -684,12 +701,13 @@ void GSceneSW::drawSkyboxLists() {
 void GSceneSW::drawDeferredPolygons() {
 	SoftRasterState *rasterState = g_engine->getRasterState();
 	ModelDrawState *drawState = g_engine->getModelDrawState();
+	GSceneSWState *state = g_engine->getSceneSWState();
 
-	if (!_deferredPolygons)
+	if (!state->deferredPolygons)
 		return;
 
-	for (uint32 i = 0; i < _deferredPolygons->size(); i++) {
-		const BspPolygon *polygon = &_polygons[(*_deferredPolygons)[i]];
+	for (uint32 i = 0; i < state->deferredPolygons->size(); i++) {
+		const BspPolygon *polygon = &_polygons[(*state->deferredPolygons)[i]];
 		int32 first = polygon->firstIndex;
 		const GSceneSurface *surface = &_surfaces[polygon->surface];
 		GSurface *lightMap = nullptr;

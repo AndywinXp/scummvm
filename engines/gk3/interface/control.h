@@ -78,6 +78,8 @@ public:
 	static Control *createInstance();
 	static ClassInfo *initClassInfo();
 
+	static const Rect defaultHotSpotRect;
+
 protected:
 	CursorSpec *_cursor;
 	ToolTipSpec *_toolTip;

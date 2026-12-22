@@ -59,10 +59,13 @@ public:
 	int onKeyDown(int key, int modifiers) override;
 	void onNotifyTarget(int code) override {}
 
+	void initMainManagers();
+
 	InterfaceMgr *getInterfaceMgr() const { return _interfaceMgr; }
 	ActionMgr *getActionMgr() const { return _actionMgr; }
 	Animator *getAnimator() const { return _animator; }
 	Camera *getCamera() const { return _camera; }
+	CallbackMgr *getCallbackMgr() const { return _callbackMgr; }
 	CameraAngleMgr *getCameraAngleMgr() const { return _cameraAngleMgr; }
 	CursorMgr *getCursorMgr() const { return _cursorMgr; }
 	DevControl *getDevControl() const { return _devControl; }
@@ -73,6 +76,9 @@ public:
 	SheepEngine *getSheepEngine() const { return _sheepEngine; }
 	SoundTrackMgr *getSoundTrackMgr() const { return _soundTrackMgr; }
 	StageMgr *getStageMgr() const { return _stageMgr; }
+	ScoreMgr *getScoreMgr() const { return _scoreMgr; }
+	DialogueMgr *getDialogueMgr() const { return _dialogueMgr; }
+	Generics *getGenerics() const { return _generics; }
 
 protected:
 	bool _isClosing;

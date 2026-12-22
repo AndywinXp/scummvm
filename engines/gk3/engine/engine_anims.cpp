@@ -102,6 +102,16 @@ void Gk3Engine::updateResources(uint32 elapsed) {
 	}
 }
 
+void Gk3Engine::resumeAnim(uint16 handle) {
+	GAnim *anim = getAnim(handle);
+	if (!anim) {
+		warning("Gk3Engine::resumeAnim(): the animation %u does not exist", handle);
+		return;
+	}
+
+	anim->resume();
+}
+
 void Gk3Engine::onIllegalAnimNotify(int anim, int32 frame, const char *text) {
 	for (uint32 i = 0; i < _reportedAnimNotifyIds.size(); i++) {
 		if (_reportedAnimNotifyIds[i] == anim)

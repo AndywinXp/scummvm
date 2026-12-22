@@ -31,6 +31,13 @@ namespace Gk3 {
 
 class ParentControl : public SpriteControl {
 public:
+	typedef void (BroadcastTarget::*DispatchEventFunction)(const RefPtr<ActionEvent> &event);
+	typedef int (EventHandler::*PointEventFunction)(const Point *point);
+	typedef int (EventHandler::*PointButtonsEventFunction)(const Point *point, int buttons);
+	typedef int (EventHandler::*PointDeltaButtonsEventFunction)(const Point *point, const Point *delta, int buttons);
+	typedef int (EventHandler::*PollKeysFunction)();
+	typedef int (EventHandler::*KeyEventFunction)(int key, int modifiers);
+
 	ParentControl();
 	explicit ParentControl(const Rect *rect);
 	ParentControl(const Point *position, int sprite);
@@ -80,6 +87,12 @@ public:
 	void removeBroadcastTarget(BroadcastTarget *target);
 	void fitToChildren(bool visibleOnly);
 	void syncEnabledState(BroadcastTarget *target);
+	void forwardToAll(const RefPtr<ActionEvent> &event, DispatchEventFunction function);
+	int forwardPointEvent(const Point *point, PointEventFunction function);
+	int forwardPointButtonsEvent(const Point *point, int buttons, PointButtonsEventFunction function);
+	int forwardPointDeltaButtonsEvent(const Point *point, const Point *delta, int buttons, PointDeltaButtonsEventFunction function);
+	int forwardPollKeys(PollKeysFunction function);
+	int forwardKeyEvent(int key, int modifiers, KeyEventFunction function);
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(ParentControl *object, Persist *persist, int version);

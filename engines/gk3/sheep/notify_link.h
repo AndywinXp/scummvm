@@ -48,11 +48,9 @@ public:
 	int getSignalIndex() const { return _signalIndex; }
 	void setSignalIndex(int signalIndex) { _signalIndex = signalIndex; }
 
-	static uint16 takeNextMagic() { return _nextMagic++; }
+	static uint16 takeNextMagic();
 
 private:
-	static uint16 _nextMagic;
-
 	uint16 _magic;
 	bool _isUsed;
 	XSheepMachine *_machine;

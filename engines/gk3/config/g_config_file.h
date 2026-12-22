@@ -91,6 +91,8 @@ public:
 	static ClassInfo *initClassInfo();
 
 private:
+	friend class SoundTrackPauseCookie;
+
 	GConfigFile(const GConfigFile &other);
 	GConfigFile &operator=(const GConfigFile &other);
 

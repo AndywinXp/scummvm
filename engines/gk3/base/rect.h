@@ -34,6 +34,8 @@ public:
 	Rect(const Point *origin, const Point *size);
 	Rect(int32 leftValue, int32 topValue, int32 rightValue, int32 bottomValue);
 
+	bool operator!=(const Rect &other) const;
+
 	void offset(int32 deltaX, int32 deltaY);
 	Rect &offset(const Point *delta);
 	Rect *offsetBy(Rect *out, const Point *delta) const;

@@ -54,6 +54,7 @@ class Layer;
 class LinkWindow;
 class Matrix4x3;
 class ModelGroup;
+class NVMapKey;
 class PersistLoadDb;
 class PersistSaveDb;
 class PersistScope;
@@ -250,6 +251,8 @@ public:
 	bool persistModelHandleArray(const char *name, PtrArray *array, int32 kind);
 	bool persistMapStringModelGroup(const char *name, Common::StableMap<Common::String, ModelGroup, StringLessNoCase> *map, int32 kind);
 	bool persistMapStringPosition(const char *name, Common::StableMap<Common::String, Position *, StringLessNoCase> *map, int32 kind);
+	bool persistMapStringCameraAngle(const char *name, Common::StableMap<Common::String, CameraAngle *, StringLessNoCase> *map, int32 kind);
+	bool persistNounVerbMap(const char *name, Common::StableMap<NVMapKey, uint8> *map, int32 kind);
 
 	bool persistNotifyQueueCount(Common::Array<Common::Pair<int, int> > *queue, const PersistScope *scope);
 	bool persistNotifyQueueElements(Common::Pair<int, int> *first, Common::Pair<int, int> *last, const PersistScope *scope);
@@ -266,6 +269,7 @@ public:
 	bool persistModelRefText(const char *name, void **value, void *const *defaultValue);
 	bool persistAnimRefText(const char *name, void **value, void *const *defaultValue);
 	bool persistAnimHandle(const char *name, int *value, const int *defaultValue);
+	bool persistAnimHandleVector(const char *name, Common::Array<int> *vector, int32 kind);
 	bool persistSpriteHandle(const char *name, int *value, const int *defaultValue);
 	bool persistSceneHandle(const char *name, uint32 *value, const uint32 *defaultValue);
 	bool persistModelHandle(const char *name, int *value, const int *defaultValue);

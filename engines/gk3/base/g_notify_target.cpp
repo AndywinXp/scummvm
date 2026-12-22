@@ -19,25 +19,28 @@
  *
  */
 
+#include "gk3/gk3.h"
 #include "gk3/base/g_notify_target.h"
 #include "gk3/base/g_notify_target_list.h"
 
 namespace Gk3 {
 
-uint16 GNotifyTarget::_instanceSerialCounter = 1;
-
 GNotifyTarget::GNotifyTarget() {
-	_serial = _instanceSerialCounter++;
-	if (!_instanceSerialCounter)
-		_instanceSerialCounter = 1;
+	uint16 &counter = g_engine->getNotifyTargetSerialCounter();
+
+	_serial = counter++;
+	if (!counter)
+		counter = 1;
 
 	_handle = GNotifyTargetList::getInstance()->registerTarget(this);
 }
 
 GNotifyTarget::GNotifyTarget(int dynamicCtor) {
-	_serial = _instanceSerialCounter++;
-	if (!_instanceSerialCounter)
-		_instanceSerialCounter = 1;
+	uint16 &counter = g_engine->getNotifyTargetSerialCounter();
+
+	_serial = counter++;
+	if (!counter)
+		counter = 1;
 
 	_handle = 0;
 }

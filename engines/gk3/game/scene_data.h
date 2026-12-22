@@ -112,6 +112,7 @@ public:
 	Common::StableMap<Common::String, Position *, StringLessNoCase> &getPositions() { return _positions; }
 
 private:
+	friend class Camera;
 	friend class Scene;
 	friend class Viewport;
 

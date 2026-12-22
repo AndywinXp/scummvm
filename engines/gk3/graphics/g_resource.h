@@ -72,9 +72,6 @@ protected:
 	uint8 _nameLength;
 	int _lockCount;
 	uint32 _lastUseFrame;
-
-private:
-	static uint16 _nextSerial;
 };
 
 class ResourceArray : public PtrArray {

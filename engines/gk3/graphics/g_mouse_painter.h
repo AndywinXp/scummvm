@@ -51,7 +51,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 
-	static GMousePainter *getPainter() { return _painter; }
+	static GMousePainter *getPainter();
 	static GMousePainter *createDefaultPainter();
 	static void destroyDefaultPainter();
 	static void serializeStatics(Persist *persist);
@@ -65,10 +65,6 @@ protected:
 	BlitFx _blitFx;
 	Point _hotSpot;
 	GMousePainter *_oldPainter;
-
-private:
-	static GMousePainter *_painter;
-	static GMousePainter *_defaultPainter;
 };
 
 } // End of namespace Gk3

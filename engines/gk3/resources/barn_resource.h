@@ -83,8 +83,6 @@ private:
 	BarnResourceView(const BarnResourceView &other);
 	BarnResourceView &operator=(const BarnResourceView &other);
 
-	static uint16 _nextViewId;
-
 	uint16 _viewId;
 	BarnResource *_resource;
 	FileView _fileView;
@@ -128,8 +126,6 @@ private:
 	static bool lzoReadCount(const byte *in, uint32 inLen, uint32 *ip, uint32 *count);
 	static bool lzoCopyLiteral(const byte *in, uint32 inLen, uint32 *ip, byte *out, uint32 capacity, uint32 *op, uint32 count);
 	static bool lzoCopyMatch(byte *out, uint32 capacity, uint32 *op, uint32 distance, uint32 count);
-
-	static uint16 _nextResourceId;
 
 	uint16 _resourceId;
 	int _encoding;

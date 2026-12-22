@@ -45,6 +45,7 @@ class BarnFileMgr;
 class BlitFx;
 class ClassInfo;
 class FileMgr;
+class Font;
 class GAnim;
 class GBitmap8;
 class GModel;
@@ -60,14 +61,17 @@ class GStream;
 class GSurface;
 class GTexture;
 class InterfaceMgr;
+class InventoryLayer;
 class Notify;
 class PathFileMgr;
 class Persist;
+class PtrArray;
 class PersistProgress;
 class Point;
 class Rect;
 class Registry;
 class Scene;
+class Stage;
 class SoftLightTables;
 class SoftMultiplyTables;
 class Vec2;
@@ -81,6 +85,10 @@ class Matrix4x3;
 class ModelTypeRegistry;
 class RectList;
 struct GSceneSWCacheLevel;
+struct GSceneSWState;
+class GMousePainter;
+class GPauseCookie;
+class GNotifyTargetList;
 struct GSceneSWSurfaceRecord;
 struct SoftPolygon;
 struct SoftEdge;
@@ -103,6 +111,8 @@ public:
 		kLineTokenCount = 20,
 		kLineTokenSize = 1000
 	};
+
+	static const uint32 kNoStringLimit = 0xFFFFFFFF;
 
 private:
 	static uint32 parseInteger(const char *text, uint32 base, bool isUnsigned);
@@ -230,6 +240,31 @@ private:
 	bool _incrementalRendering = false;
 	int32 _redrawFramesLeft = 0;
 	bool _sheepDebugFlagStandInWarned = false;
+	int _nounGroupIterKey = 0;
+	int _nounGroupIterIndex = 0;
+	int _nounGroupMemberIterKey = 0;
+	int _nounGroupMemberIterIndex = 0;
+	uint16 _stageTimerNextSerial = 0;
+	Stage *_stageInstance = nullptr;
+	bool _animInterpolationEnabled = true;
+	const char *_animDefaultExtension = ".anm";
+	uint32 _animEventSequence = 0;
+	uint16 _notifyTargetSerialCounter = 1;
+	int _autoBitmap8Counter = 0;
+	int _autoSpriteCounter = 0;
+	int _autoTextureCounter = 0;
+	uint16 _resourceSerialCounter = 1;
+	uint16 _barnViewIdCounter = 1;
+	uint16 _barnResourceIdCounter = 1;
+	uint16 _fileHandleSerialCounter = 0;
+	uint16 _notifyLinkMagicCounter = 0;
+	uint16 _sheepObjectMagicCounter = 0;
+	uint16 _sheepMachineMagicCounter = 0;
+	int _sheepCommandCounter = 0;
+	GMousePainter *_mousePainter = nullptr;
+	GMousePainter *_defaultMousePainter = nullptr;
+	GNotifyTargetList *_notifyTargetList = nullptr;
+	GSceneSWState *_sceneSWState = nullptr;
 
 	int32 getEngineTime() const;
 
@@ -351,6 +386,8 @@ public:
 
 	// String table search and handle/name converters (engine/engine_names_search.cpp, engine_names_handles.cpp, engine_names_refs.cpp)
 	static bool stringsEqualIgnoreCase(const char *first, const char *second);
+	static bool stringsEqual(const char *first, const char *second, uint32 maxCount);
+	static bool stringsDiffer(const char *first, const char *second, uint32 maxCount);
 	static int searchStringTable(const char *const *table, int32 count, const char *key, bool caseSensitive);
 	static int searchSortedStringTable(const char *const *table, int32 count, const char *key, bool caseSensitive);
 
@@ -504,6 +541,30 @@ public:
 	int getNotifyHandle() const;
 	GSoundMgr *getSoundMgr() const;
 	int nextSoundId() { return ++_lastSoundId; }
+	bool getAnimInterpolationEnabled() const { return _animInterpolationEnabled; }
+	void setAnimInterpolationEnabled(bool enabled) { _animInterpolationEnabled = enabled; }
+	const char *getAnimDefaultExtension() const { return _animDefaultExtension; }
+	void setAnimDefaultExtension(const char *extension) { _animDefaultExtension = extension; }
+	uint32 &getAnimEventSequence() { return _animEventSequence; }
+	uint16 &getNotifyTargetSerialCounter() { return _notifyTargetSerialCounter; }
+	int &getAutoBitmap8Counter() { return _autoBitmap8Counter; }
+	int &getAutoSpriteCounter() { return _autoSpriteCounter; }
+	int &getAutoTextureCounter() { return _autoTextureCounter; }
+	uint16 &getResourceSerialCounter() { return _resourceSerialCounter; }
+	uint16 &getBarnViewIdCounter() { return _barnViewIdCounter; }
+	uint16 &getBarnResourceIdCounter() { return _barnResourceIdCounter; }
+	uint16 &getFileHandleSerialCounter() { return _fileHandleSerialCounter; }
+	uint16 &getNotifyLinkMagicCounter() { return _notifyLinkMagicCounter; }
+	uint16 &getSheepObjectMagicCounter() { return _sheepObjectMagicCounter; }
+	uint16 &getSheepMachineMagicCounter() { return _sheepMachineMagicCounter; }
+	int &getSheepCommandCounter() { return _sheepCommandCounter; }
+	GMousePainter *getMousePainter() const { return _mousePainter; }
+	GMousePainter **getMousePainterSlot() { return &_mousePainter; }
+	void setMousePainter(GMousePainter *painter) { _mousePainter = painter; }
+	GMousePainter *getDefaultMousePainter() const { return _defaultMousePainter; }
+	void setDefaultMousePainter(GMousePainter *painter) { _defaultMousePainter = painter; }
+	GNotifyTargetList *getNotifyTargetList() const { return _notifyTargetList; }
+	GSceneSWState *getSceneSWState() const { return _sceneSWState; }
 	Common::List<SoundResource *> *getSoundResourceCache() const { return _soundResourceCache; }
 	void setSoundResourceCache(Common::List<SoundResource *> *cache) { _soundResourceCache = cache; }
 	float getDecodeSizeSafetyFactor() const { return _decodeSizeSafetyFactor; }
@@ -753,6 +814,16 @@ public:
 	void initAnimModel(int anim, int model);
 	void unloadAnimIfUnlocked(int anim);
 	GameLayer *getSceneLayer() const;
+	GameLayer *getInsetLayer() const;
+	InventoryLayer *getInventoryLayer() const;
+
+	// Hooks used by the camera classes; defined by the input, sound, graphics and conversation packages
+	bool isKeyDown(int keyCode) const;
+	int getCameraKeyFlags();
+	int getAsyncModifierFlags();
+	bool hasCurrentConversation();
+	void setListener(const Vec3 *position, float yaw, float pitch);
+	static void constrainToBoundaries(float *position, const float *target, float radius, PtrArray *meshes, PtrArray *models);
 
 	// Resource tables and handles (engine/engine_resources.cpp)
 	GResourceTable *getSpriteTable() const;
@@ -973,6 +1044,65 @@ public:
 
 	static int32 base64Encode(const byte *data, int32 size, char *out);
 	static int32 base64Decode(const char *text, byte *out, int32 maxBytes);
+
+	// Game tables and services of the flag, stage and action classes (engine/engine_game_tables.cpp)
+	static bool isValidNoun(int noun);
+	static bool isValidFlag(int flag);
+	static bool isValidIntVar(int var);
+	static bool isValidActorIndex(int actor);
+	static bool isValidInvItem(int item);
+	static bool isValidLocation(int location);
+	static bool isValidScoreIndex(int index);
+	static int getInvItemInitialStatus(int item);
+	static int getCasePriority(int caseId);
+	static int getScorePoints(int index);
+	static bool isSectionLine(char *text);
+	bool parseBracedToken(char *destination);
+	int nextNounGroup(int noun);
+	int nextNounGroupMember(int group);
+	static bool hasGameState();
+	static bool hasFlagMgr();
+	static bool hasStageMgr();
+	static bool hasScoreMgr();
+	Stage *getStageInstance() const { return _stageInstance; }
+	void setStageInstance(Stage *stage) { _stageInstance = stage; }
+	uint16 takeStageTimerSerial() { return _stageTimerNextSerial++; }
+	uint16 getStageTimerSerial() const { return _stageTimerNextSerial; }
+	void setStageTimerSerial(uint16 serial) { _stageTimerNextSerial = serial; }
+
+	// Game engine hooks used by the game state and stage classes; defined by the game engine package
+	void setCurrentDisc(int disc, int unused);
+	int getCurrentDisc() const;
+	void redrawWithWaitCursor(int first, int second);
+	void setSkipFrames(int frames);
+	void flushInputMessages();
+	void doFrame(int first, int second, int third);
+	void invalidateScreen();
+	const Point *getWindowOrigin() const { return &_windowOrigin; }
+	void advanceGameTime(int32 milliseconds);
+	void unloadUnlockedAnims();
+
+	// Hooks and state of the interface classes (interface/, engine/engine_interface.cpp); the hooks are defined by the game engine and font packages
+	void resetMouseState();
+	int getButtonAndModifierState(int async);
+	int onMouseMove(const Point *position);
+	void pauseAnimsAndSounds(GPauseCookie *cookie);
+	void resumeAnimsAndSounds(GPauseCookie *cookie);
+	static bool collectPausedSound(int soundHandle, int userData);
+	void resumeAnim(uint16 handle);
+	Common::String getMappedString(const char *section, const char *key, bool reportMissing);
+	static bool persistFont(Persist *persist, const char *name, Font **font);
+	uint32 *getCursorSpecAllowFadingCookie() { return &_cursorSpecAllowFadingCookie; }
+	int getHideCursorCount() const { return _hideCursorCount; }
+	void setHideCursorCount(int count) { _hideCursorCount = count; }
+	bool getHideCursorOldFading() const { return _hideCursorOldFading; }
+	void setHideCursorOldFading(bool fading) { _hideCursorOldFading = fading; }
+
+private:
+	uint32 _cursorSpecAllowFadingCookie = 0;
+	GPauseCookie *_pausingCookie = nullptr;
+	int _hideCursorCount = 0;
+	bool _hideCursorOldFading = false;
 };
 
 extern Gk3Engine *g_engine;

@@ -40,19 +40,19 @@
 
 namespace Gk3 {
 
-uint16 XSheepMachine::_nextMagic = 0xFFFF;
-
 XSheepMachine::XSheepMachine() : BroadcastTarget(), _engine(nullptr), _owner(nullptr), _sheep(nullptr), _stack(20), _preloadOnly(false), _blocking(false), _waitBlockOpen(false), _state(kStateInactive), _notifyTarget(0), _notifyCode(0), _executing(false) {
-	_magic = _nextMagic++;
+	uint16 &nextMagic = g_engine->getSheepMachineMagicCounter();
 
-	if (!_nextMagic)
-		_nextMagic = 1;
+	_magic = nextMagic++;
+
+	if (!nextMagic)
+		nextMagic = 1;
 
 	_cursor.setMachine(this);
 }
 
 XSheepMachine::~XSheepMachine() {
-	_nextMagic = 0;
+	g_engine->getSheepMachineMagicCounter() = 0;
 }
 
 void XSheepMachine::update(uint32 now) {

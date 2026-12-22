@@ -62,8 +62,6 @@ public:
 	int32 getVariableCount() const { return (int32)_variables.size(); }
 
 private:
-	static uint16 _nextMagic;
-
 	bool _used;
 	int32 _lastUsedMs;
 	int _refCount;

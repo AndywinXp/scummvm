@@ -37,8 +37,6 @@ public:
 
 private:
 	int _bitmapHandle;
-
-	static int _counter;
 };
 
 } // End of namespace Gk3

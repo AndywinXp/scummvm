@@ -24,14 +24,14 @@
 
 #include "common/scummsys.h"
 
+#include "gk3/interface/pause_cookie.h"
 #include "gk3/ref_ptr.h"
+#include "gk3/sound/sound_track_pause_cookie.h"
 
 namespace Gk3 {
 
 class Layer;
-class PauseCookie;
 class Persist;
-class SoundTrackPauseCookie;
 
 class LayerStackEntry {
 public:

@@ -23,13 +23,11 @@
 #include "common/endian.h"
 #include "common/textconsole.h"
 
+#include "gk3/gk3.h"
 #include "gk3/resources/barn_resource.h"
 #include "gk3/resources/memory_span.h"
 
 namespace Gk3 {
-
-uint16 BarnResourceView::_nextViewId = 1;
-uint16 BarnResource::_nextResourceId = 1;
 
 RawDecoder::RawDecoder(FileView *destination, FileView *source) : _destination(destination), _source(source), _decodedBytes(0) {
 	byte *pointer = _destination->getPointer();
@@ -104,9 +102,11 @@ int32 ZlibDecoder::decodeUpTo(int32 target) {
 }
 
 BarnResourceView::BarnResourceView(BarnResource *resource, int32 offset, int32 size) {
-	_viewId = _nextViewId++;
-	if (!_nextViewId)
-		_nextViewId = 1;
+	uint16 &nextViewId = g_engine->getBarnViewIdCounter();
+
+	_viewId = nextViewId++;
+	if (!nextViewId)
+		nextViewId = 1;
 
 	_resource = resource;
 	RefPtr<DataSource> source = resource->getSourceRef();
@@ -131,9 +131,11 @@ void BarnResourceView::close() {
 
 BarnResource::BarnResource(const RefPtr<DataSource> &source, const Common::String &name, const Common::String &path, int32 offset, int32 size)
 	: _encoding(0), _sourceRef(source), _name(name), _path(path), _sourceOffset(0), _readPos(0), _decodedBytes(0), _decoder(nullptr) {
-	_resourceId = _nextResourceId++;
-	if (!_nextResourceId)
-		_nextResourceId = 1;
+	uint16 &nextResourceId = g_engine->getBarnResourceIdCounter();
+
+	_resourceId = nextResourceId++;
+	if (!nextResourceId)
+		nextResourceId = 1;
 
 	if (!_sourceRef.get()) {
 		warning("BarnResource::BarnResource(): no data source for resource '%s'", name.c_str());

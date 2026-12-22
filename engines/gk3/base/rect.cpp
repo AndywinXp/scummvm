@@ -41,6 +41,10 @@ Rect::Rect(int32 leftValue, int32 topValue, int32 rightValue, int32 bottomValue)
 	bottom = bottomValue;
 }
 
+bool Rect::operator!=(const Rect &other) const {
+	return !(left == other.left && top == other.top && right == other.right && bottom == other.bottom);
+}
+
 void Rect::offset(int32 deltaX, int32 deltaY) {
 	left += deltaX;
 	top += deltaY;

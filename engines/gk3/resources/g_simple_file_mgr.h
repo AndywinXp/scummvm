@@ -89,8 +89,6 @@ private:
 	void growFileTable();
 	void growViewTable();
 
-	static uint16 _nextHandleSerial;
-
 	Common::Array<FileRecord> _files;
 	Common::Array<ViewRecord> _views;
 };

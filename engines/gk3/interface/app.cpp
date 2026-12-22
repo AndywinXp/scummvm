@@ -47,7 +47,6 @@ bool Gk3Engine::hasInterfaceMgr() {
 int32 Gk3Engine::getLayerTime() {
 	int32 currentTime = getTime();
 	InterfaceMgr *interfaceMgr = getInterfaceMgr();
-
 	if (!interfaceMgr) {
 		warning("Gk3Engine::getLayerTime(): there is no interface manager");
 		return currentTime;

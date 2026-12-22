@@ -74,9 +74,6 @@ protected:
 	int32 _category;
 	uint32 _flags;
 	uint32 _sequence;
-
-private:
-	static uint32 _nextSequence;
 };
 
 } // End of namespace Gk3

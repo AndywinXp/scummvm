@@ -31,22 +31,24 @@ namespace Gk3 {
 static const uint32 kEngineFlagResources = 0x40000;
 static const uint32 kEngineFlagTrackLocks = 0x4000000;
 
-uint16 GResource::_nextSerial = 1;
-
 GResource::GResource(const char *name) : _loaded(0), _lockCount(0), _lastUseFrame(0) {
-	_serial = _nextSerial++;
+	uint16 &nextSerial = g_engine->getResourceSerialCounter();
 
-	if (!_nextSerial)
-		_nextSerial = 1;
+	_serial = nextSerial++;
+
+	if (!nextSerial)
+		nextSerial = 1;
 
 	init(name);
 }
 
 GResource::GResource(GResource *source, const char *name) : _loaded(0), _lockCount(0), _lastUseFrame(0) {
-	_serial = _nextSerial++;
+	uint16 &nextSerial = g_engine->getResourceSerialCounter();
 
-	if (!_nextSerial)
-		_nextSerial = 1;
+	_serial = nextSerial++;
+
+	if (!nextSerial)
+		nextSerial = 1;
 
 	if (!name)
 		name = source->_name;
@@ -58,10 +60,12 @@ GResource::GResource(GResource *source, const char *name) : _loaded(0), _lockCou
 }
 
 GResource::GResource(void *unused, const char *name) : _loaded(0), _lockCount(0), _lastUseFrame(0) {
-	_serial = _nextSerial++;
+	uint16 &nextSerial = g_engine->getResourceSerialCounter();
 
-	if (!_nextSerial)
-		_nextSerial = 1;
+	_serial = nextSerial++;
+
+	if (!nextSerial)
+		nextSerial = 1;
 
 	init(name);
 }

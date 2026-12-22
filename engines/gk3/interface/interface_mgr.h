@@ -25,6 +25,8 @@
 #include "common/array.h"
 #include "common/scummsys.h"
 
+#include "gk3/base/event_handler.h"
+#include "gk3/game/std_deque.h"
 #include "gk3/ref_ptr.h"
 #include "gk3/interface/layer_stack_entry.h"
 
@@ -40,12 +42,18 @@ class Layer;
 class Persist;
 class Point;
 class RectList;
+class ReportScope;
 class ToolTip;
 class ToolTipSpec;
 class UITranslator;
 
 class InterfaceMgr {
 public:
+	typedef int (EventHandler::*PointEventFunction)(const Point *point);
+	typedef int (EventHandler::*PointButtonsEventFunction)(const Point *point, int buttons);
+	typedef int (EventHandler::*PointDeltaButtonsEventFunction)(const Point *point, const Point *delta, int buttons);
+	typedef int (EventHandler::*KeyEventFunction)(int key, int modifiers);
+
 	InterfaceMgr();
 	explicit InterfaceMgr(int dynamicCtor);
 	virtual ~InterfaceMgr();
@@ -60,8 +68,8 @@ public:
 	void releaseKeyCaptureIf(Control *control);
 	bool isLayerOnStack(Layer *layer);
 	void removeLayerFromStack(Layer *layer);
-	void dumpLayerInfo(void *parent);
-	void dumpInputState(void *parent);
+	void dumpLayerInfo(const ReportScope *parent);
+	void dumpInputState(const ReportScope *parent);
 	void restartCursorFade();
 	void updateCursorAtMouse(bool force);
 	void updateToolTipAtMouse();
@@ -80,8 +88,15 @@ public:
 	int onMiddleDown(const Point *point);
 	int onRightDown(const Point *point);
 	int onChar(int key, int modifiers);
+	int dispatchMouseEvent(const Point *point, PointEventFunction function);
+	int dispatchMouseButtonEvent(const Point *point, int buttons, PointButtonsEventFunction function);
+	int dispatchDragStart(const Point *point, const Point *delta, int buttons, PointDeltaButtonsEventFunction function);
+	int dispatchMouseMoveWithButtons(const Point *point, const Point *delta, int buttons, PointDeltaButtonsEventFunction function);
+	int dispatchKeyEvent(int key, int modifiers, KeyEventFunction function);
 
 	static Layer *getTopOrPendingLayer();
+
+	UITranslator *getUITranslator() const { return _uiTranslator; }
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(InterfaceMgr *object, Persist *persist, int version);
@@ -90,8 +105,16 @@ public:
 
 private:
 	friend class Control;
+	friend class Cursor;
+	friend class HideCursor;
+	friend class HookControl;
+	friend class LayerMgr;
+	friend class LayerPop;
+	friend class LayerPush;
 	friend class ParentControl;
 	friend class Scene;
+	friend class StageMgr;
+	friend class WaitCursor;
 
 	CursorSpec *_lastCursor;
 	Cursor *_cursor;
@@ -102,7 +125,7 @@ private:
 	Layer *_globalLayer;
 	Layer *_pausingGlobalLayer;
 	Layer *_privateBottomLayer;
-	Common::Array<LayerStackEntry> _layerStack;
+	StdDeque<LayerStackEntry> _layerStack;
 	Layer *_pendingLayer;
 	bool _activatePairPending;
 	Control *_mouseCaptured;

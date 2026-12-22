@@ -43,9 +43,6 @@ namespace Gk3 {
 static const int32 kNameBufferSize = 260;
 static const float kSoundDistanceUnset = 1.0e9f;
 
-bool GAnim::_interpolationEnabled = true;
-const char *GAnim::_defaultExtension = ".anm";
-
 GAnim::GAnim(const char *name, int factoryId) : GResource(name), _events(8), _actions(4), _morphs(4) {
 	initMembers();
 	_factoryId = factoryId;
@@ -98,19 +95,27 @@ GAnim::~GAnim() {
 }
 
 const char *GAnim::initDefaultExtension() {
-	_defaultExtension = ".anm";
-	return _defaultExtension;
+	g_engine->setAnimDefaultExtension(".anm");
+	return g_engine->getAnimDefaultExtension();
+}
+
+bool GAnim::getDefaultInterpolation() {
+	return g_engine->getAnimInterpolationEnabled();
+}
+
+void GAnim::setDefaultInterpolation(bool enabled) {
+	g_engine->setAnimInterpolationEnabled(enabled);
 }
 
 void GAnim::initMembers() {
 	_factoryId = -1;
-	_flags = (_interpolationEnabled ? kAnimFlagInterpolate : 0) | kAnimFlagEventsOffWhileParsing;
+	_flags = (g_engine->getAnimInterpolationEnabled() ? kAnimFlagInterpolate : 0) | kAnimFlagEventsOffWhileParsing;
 	_curFrame = 0;
 	_interp = 0.0f;
 	_numFrames = 0;
 	_frameRate = 0;
 	_elapsedTime = 0;
-	_extension = _defaultExtension;
+	_extension = g_engine->getAnimDefaultExtension();
 	_events.setOwnsItems(true);
 	_actions.setOwnsItems(true);
 }
@@ -667,7 +672,7 @@ void GAnim::parse(GStream *stream, const char *fileName) {
 	int result = 0;
 	bool reported = false;
 
-	setInterpolationEnabled(_interpolationEnabled);
+	setInterpolationEnabled(g_engine->getAnimInterpolationEnabled());
 
 	while (result != 2 && result != 3 && Gk3Engine::readConfigLine(stream, line, 600, &lineNumber)) {
 		Gk3Engine::getNextToken(token, 80, line);
@@ -890,7 +895,7 @@ int GAnim::openFile(int *fileHandle, char *nameBuffer) {
 		g_engine->reportMissingResource(getTypeName(), nameBuffer);
 
 		Common::strlcpy(nameBuffer, "default", kNameBufferSize);
-		Common::strlcat(nameBuffer, _defaultExtension, kNameBufferSize);
+		Common::strlcat(nameBuffer, g_engine->getAnimDefaultExtension(), kNameBufferSize);
 
 		*fileHandle = *fileMgr->open(&handleStorage, nameBuffer, 1);
 	}

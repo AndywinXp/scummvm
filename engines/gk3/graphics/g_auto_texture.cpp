@@ -29,8 +29,6 @@
 
 namespace Gk3 {
 
-int GAutoTexture::_counter = 0;
-
 int GAutoTexture::assign(int handle) {
 	release();
 	_textureHandle = handle;
@@ -54,9 +52,10 @@ void GAutoTexture::create(int32 width, int32 height) {
 		release();
 
 		if (oldSize.x > 0 && oldSize.y > 0) {
-			Common::String name = Common::String::format("#%d#", _counter);
+			int &counter = g_engine->getAutoTextureCounter();
+			Common::String name = Common::String::format("#%d#", counter);
 
-			_counter++;
+			counter++;
 			_textureHandle = g_engine->createTexture(name.c_str(), size.x, size.y, 1);
 		}
 	}

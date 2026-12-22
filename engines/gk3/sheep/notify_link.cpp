@@ -19,13 +19,16 @@
  *
  */
 
+#include "gk3/gk3.h"
 #include "gk3/persist/persist.h"
 #include "gk3/sheep/notify_link.h"
 #include "gk3/sheep/x_sheep_machine.h"
 
 namespace Gk3 {
 
-uint16 NotifyLink::_nextMagic = 0xFFFF;
+uint16 NotifyLink::takeNextMagic() {
+	return g_engine->getNotifyLinkMagicCounter()++;
+}
 
 NotifyLink::NotifyLink() : _magic(0), _isUsed(false), _machine(nullptr), _signalIndex(-1) {
 }
@@ -67,8 +70,10 @@ bool NotifyLink::persist(Persist *archive, const char *name) {
 		_machine = nullptr;
 		_signalIndex = -1;
 
-		if (_nextMagic <= _magic)
-			_nextMagic = (uint16)(_magic + 1);
+		uint16 &nextMagic = g_engine->getNotifyLinkMagicCounter();
+
+		if (nextMagic <= _magic)
+			nextMagic = (uint16)(_magic + 1);
 	}
 
 	return result;

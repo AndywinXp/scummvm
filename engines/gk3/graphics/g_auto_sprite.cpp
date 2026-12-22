@@ -30,8 +30,6 @@
 
 namespace Gk3 {
 
-int GAutoSprite::_counter = 0;
-
 GAutoSprite::GAutoSprite() : _spriteHandle(0) {
 }
 
@@ -61,9 +59,10 @@ void GAutoSprite::create(const char *name, int32 width, int32 height, int flags)
 		release();
 
 		if (width > 0 && height > 0) {
-			Common::String uniqueName = Common::String::format("#%d#%s", _counter, name);
+			int &counter = g_engine->getAutoSpriteCounter();
+			Common::String uniqueName = Common::String::format("#%d#%s", counter, name);
 
-			_counter++;
+			counter++;
 			_spriteHandle = g_engine->createSprite(uniqueName.c_str(), width, height, flags);
 		}
 	}
@@ -98,13 +97,14 @@ bool GAutoSprite::persist(Persist *archive, const char *name) {
 
 void GAutoSprite::serializeStatics(Persist *archive) {
 	const int32 defaultZeroInt = 0;
-	int32 value = _counter;
+	int &counter = g_engine->getAutoSpriteCounter();
+	int32 value = counter;
 
 	Persist::persistValue(archive, "counter", &value, &defaultZeroInt);
 
 	if (!archive->isSaving()) {
-		if (_counter < value)
-			_counter = value;
+		if (counter < value)
+			counter = value;
 	}
 }
 

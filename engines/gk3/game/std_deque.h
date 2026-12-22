@@ -46,6 +46,20 @@ struct StdDequeCompare<Common::String> {
 };
 
 template<class T>
+struct StdDequeDescribe {
+	static Common::String describe(const T &value) {
+		return Common::String();
+	}
+};
+
+template<>
+struct StdDequeDescribe<Common::String> {
+	static Common::String describe(const Common::String &value) {
+		return value;
+	}
+};
+
+template<class T>
 class StdDeque : public Common::Array<T> {
 public:
 	bool appendReportingDuplicate(const T &value, bool logDuplicate) {
@@ -54,7 +68,7 @@ public:
 		for (uint32 i = 0; i < this->size(); i++) {
 			if (StdDequeCompare<T>::same((*this)[i], value)) {
 				if (logDuplicate && Gk3Engine::isDeveloperMode())
-					warning("StdDeque::appendReportingDuplicate(): attempted to insert a duplicate entry into the deque");
+					warning("StdDeque::appendReportingDuplicate(): attempted to insert duplicate entry '%s' into deque", StdDequeDescribe<T>::describe(value).c_str());
 
 				result = false;
 				break;

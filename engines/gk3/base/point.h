@@ -28,6 +28,8 @@ namespace Gk3 {
 
 class Point {
 public:
+	static const int32 kInvalidCoordinate = 0xFFFF;
+
 	Point() {}
 	Point(int32 pointX, int32 pointY) : x(pointX), y(pointY) {}
 

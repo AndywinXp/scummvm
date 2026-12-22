@@ -93,8 +93,8 @@ public:
 	virtual int parseSectionLine(int32 frame, const char *sectionName, const char *rest);
 
 	static const char *initDefaultExtension();
-	static bool getDefaultInterpolation() { return _interpolationEnabled; }
-	static void setDefaultInterpolation(bool enabled) { _interpolationEnabled = enabled; }
+	static bool getDefaultInterpolation();
+	static void setDefaultInterpolation(bool enabled);
 
 	int32 getFrameRate();
 	void setInterpolationEnabled(bool enabled);
@@ -163,9 +163,6 @@ protected:
 
 private:
 	void initMembers();
-
-	static bool _interpolationEnabled;
-	static const char *_defaultExtension;
 };
 
 } // End of namespace Gk3

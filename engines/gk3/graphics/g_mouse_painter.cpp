@@ -28,29 +28,30 @@ namespace Gk3 {
 
 static const uint32 kEngineFlagMouseTicks = 0x4000;
 
-GMousePainter *GMousePainter::_painter = nullptr;
-GMousePainter *GMousePainter::_defaultPainter = nullptr;
-
 GMousePainter::GMousePainter() : _sprite(0), _size(0, 0), _hotSpot(0, 0) {
-	_oldPainter = _painter;
-	_painter = this;
+	_oldPainter = g_engine->getMousePainter();
+	g_engine->setMousePainter(this);
 }
 
 GMousePainter::GMousePainter(int dynamicCtor) : _sprite(0), _size(0, 0), _hotSpot(0, 0), _oldPainter(nullptr) {
 }
 
 GMousePainter::~GMousePainter() {
-	_painter = _oldPainter;
+	g_engine->setMousePainter(_oldPainter);
+}
+
+GMousePainter *GMousePainter::getPainter() {
+	return g_engine->getMousePainter();
 }
 
 GMousePainter *GMousePainter::createDefaultPainter() {
-	_defaultPainter = new GMousePainter();
-	return _defaultPainter;
+	g_engine->setDefaultMousePainter(new GMousePainter());
+	return g_engine->getDefaultMousePainter();
 }
 
 void GMousePainter::destroyDefaultPainter() {
-	delete _defaultPainter;
-	_defaultPainter = nullptr;
+	delete g_engine->getDefaultMousePainter();
+	g_engine->setDefaultMousePainter(nullptr);
 }
 
 void GMousePainter::invalidateInterface(int visible) {
@@ -113,7 +114,7 @@ void GMousePainter::serializeFields(Persist *persist, int version) {
 }
 
 void GMousePainter::serializeStatics(Persist *persist) {
-	persist->persistInstanceReference("painter", (void **)&_painter, ClassInfo::findByName("GMousePainter"));
+	persist->persistInstanceReference("painter", (void **)g_engine->getMousePainterSlot(), ClassInfo::findByName("GMousePainter"));
 }
 
 } // End of namespace Gk3

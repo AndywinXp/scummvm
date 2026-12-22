@@ -21,6 +21,7 @@
 
 #include "common/textconsole.h"
 
+#include "gk3/gk3.h"
 #include "gk3/base/g_notify_target.h"
 #include "gk3/base/g_notify_target_list.h"
 
@@ -35,8 +36,7 @@ GNotifyTargetList::~GNotifyTargetList() {
 }
 
 GNotifyTargetList *GNotifyTargetList::getInstance() {
-	static GNotifyTargetList list;
-	return &list;
+	return g_engine->getNotifyTargetList();
 }
 
 int GNotifyTargetList::registerTarget(GNotifyTarget *target) {

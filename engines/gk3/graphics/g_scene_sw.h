@@ -52,6 +52,18 @@ public:
 	}
 };
 
+struct GSceneSWState {
+	GSceneSWCacheLevel cacheListHead;
+	uint32 surfaceCacheBytes;
+	uint32 surfaceCacheLimit;
+	int32 bspStackCapacity;
+	uint32 polygonSequence;
+	DeferredPolygonList *deferredPolygons;
+
+	GSceneSWState();
+	~GSceneSWState();
+};
+
 class GSceneSW : public GScene {
 public:
 	GSceneSW(const char *name, const char *lightMapName);
@@ -90,13 +102,6 @@ private:
 	GSceneSWSurfaceRecord *_surfaceRecords;
 	GSceneSWCacheLevel *_surfaceCache;
 	GSceneSWSurfaceRecord _skyboxRecords[24];
-
-	static GSceneSWCacheLevel _cacheListHead;
-	static uint32 _surfaceCacheBytes;
-	static uint32 _surfaceCacheLimit;
-	static int32 _bspStackCapacity;
-	static uint32 _polygonSequence;
-	static DeferredPolygonList *_deferredPolygons;
 };
 
 } // End of namespace Gk3

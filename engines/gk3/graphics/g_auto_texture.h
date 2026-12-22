@@ -38,8 +38,6 @@ public:
 
 private:
 	int _textureHandle;
-
-	static int _counter;
 };
 
 } // End of namespace Gk3

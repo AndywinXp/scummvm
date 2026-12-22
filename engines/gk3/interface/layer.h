@@ -54,6 +54,7 @@ public:
 
 	int32 getTime();
 	const Common::String &getLayerName() const { return _layerName; }
+	void setLayerName(const char *name) { _layerName = name; }
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(Layer *object, Persist *persist, int version);

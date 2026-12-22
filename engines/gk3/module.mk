@@ -67,8 +67,10 @@ MODULE_OBJS = \
 	engine/engine_display.o \
 	engine/engine_display_options.o \
 	engine/engine_errors.o \
+	engine/engine_game_tables.o \
 	engine/engine_geometry.o \
 	engine/engine_graphics_init.o \
+	engine/engine_interface.o \
 	engine/engine_line_tokens.o \
 	engine/engine_memory.o \
 	engine/engine_memory_limits.o \
@@ -81,6 +83,7 @@ MODULE_OBJS = \
 	engine/engine_names_refs.o \
 	engine/engine_names_search.o \
 	engine/engine_names_verbs.o \
+	engine/engine_pause.o \
 	engine/engine_pending_hooks.o \
 	engine/engine_presentation.o \
 	engine/engine_raster_affine.o \
@@ -100,6 +103,8 @@ MODULE_OBJS = \
 	engine/engine_system_info.o \
 	engine/engine_text.o \
 	engine/engine_textures.o \
+	engine/g_cache_cookie.o \
+	engine/g_pause_cookie.o \
 	engine/g_render_options.o \
 	engine/g_render_options_apply.o \
 	events/action_event.o \
@@ -110,21 +115,26 @@ MODULE_OBJS = \
 	events/layer_event.o \
 	events/screen_size_changed_data.o \
 	events/screen_size_changed_event.o \
+	game/action_data.o \
 	game/camera_bounds.o \
 	game/camera_spec.o \
+	game/case_node.o \
 	game/conversation_notify_code.o \
 	game/dialogue_cam_spec.o \
 	game/dialogue_map.o \
 	game/inspect_cam_spec.o \
 	game/listener_spec.o \
+	game/nv_map_key.o \
 	game/position_spec.o \
 	game/region_coll.o \
 	game/region_spec.o \
 	game/scene_load.o \
 	game/snapshot.o \
 	game/stage_callback_data.o \
+	game/stage_timer.o \
 	game/transition_spec.o \
 	game/trigger_spec.o \
+	game/verb_entry.o \
 	graphics/blinker.o \
 	graphics/bmp24_reader.o \
 	graphics/bmp24_writer.o \
@@ -190,12 +200,15 @@ MODULE_OBJS = \
 	interface/app.o \
 	interface/control_list.o \
 	interface/interface_mgr.o \
+	interface/interface_mgr_capture.o \
+	interface/layer_stack_entry.o \
 	interface/parent_control.o \
 	persist/class_info.o \
 	persist/g_persist_header.o \
 	persist/persist.o \
 	persist/persist_binary_reader.o \
 	persist/persist_binary_writer.o \
+	persist/persist_camera_containers.o \
 	persist/persist_containers.o \
 	persist/persist_enums.o \
 	persist/persist_load_db.o \
@@ -272,6 +285,7 @@ MODULE_OBJS = \
 	sound/sound_source.o \
 	sound/sound_spec.o \
 	sound/sound_thread.o \
+	sound/sound_track_pause_cookie.o \
 	sound/x_audio_decompresser.o
 
 # This module can be built as a plugin

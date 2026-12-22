@@ -47,8 +47,6 @@ public:
 private:
 	uint16 _serial;
 	int _handle;
-
-	static uint16 _instanceSerialCounter;
 };
 
 } // End of namespace Gk3

@@ -104,8 +104,6 @@ private:
 
 	XSheepEngine *_engine;
 	Common::Array<BackgroundSheep> _backgroundSheep;
-
-	static int _commandCounter;
 };
 
 } // End of namespace Gk3

@@ -32,8 +32,6 @@
 
 namespace Gk3 {
 
-uint16 GSimpleFileMgr::_nextHandleSerial = 0;
-
 GSimpleFileMgr::GSimpleFileMgr() {
 }
 
@@ -155,11 +153,13 @@ int *GSimpleFileMgr::open(int *handle, const char *name, int mode) {
 		return handle;
 	}
 
-	_nextHandleSerial++;
-	if (!_nextHandleSerial)
-		_nextHandleSerial = 1;
+	uint16 &nextHandleSerial = g_engine->getFileHandleSerialCounter();
 
-	record.serial = _nextHandleSerial;
+	nextHandleSerial++;
+	if (!nextHandleSerial)
+		nextHandleSerial = 1;
+
+	record.serial = nextHandleSerial;
 	_files[index] = record;
 	*handle = (int)(((uint32)record.serial << 16) | index);
 	return handle;
@@ -368,11 +368,13 @@ int *GSimpleFileMgr::createView(int *viewHandle, int fileHandle, int32 offset, i
 	view.refCount = 0;
 	view.fileHandle = fileHandle;
 	view.keepAlive = record.data;
-	_nextHandleSerial++;
-	if (!_nextHandleSerial)
-		_nextHandleSerial = 1;
+	uint16 &nextHandleSerial = g_engine->getFileHandleSerialCounter();
 
-	view.serial = _nextHandleSerial;
+	nextHandleSerial++;
+	if (!nextHandleSerial)
+		nextHandleSerial = 1;
+
+	view.serial = nextHandleSerial;
 	*viewHandle = (int)(((uint32)view.serial << 16) | index);
 	return viewHandle;
 }

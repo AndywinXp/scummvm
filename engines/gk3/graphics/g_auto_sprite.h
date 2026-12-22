@@ -51,8 +51,6 @@ public:
 
 private:
 	int _spriteHandle;
-
-	static int _counter;
 };
 
 } // End of namespace Gk3

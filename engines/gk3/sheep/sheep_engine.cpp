@@ -35,8 +35,6 @@
 
 namespace Gk3 {
 
-int SheepEngine::_commandCounter = -1;
-
 SheepEngine::SheepEngine() {
 	int compileMode = 2;
 
@@ -64,13 +62,14 @@ void SheepEngine::serializeFieldsCallback(SheepEngine *object, Persist *archive,
 
 void SheepEngine::serializeStatics(Persist *archive) {
 	const int32 defaultZeroInt = 0;
-	int32 counter = _commandCounter;
+	int &commandCounter = g_engine->getSheepCommandCounter();
+	int32 counter = commandCounter;
 
 	Persist::persistValue(archive, "counter", &counter, &defaultZeroInt);
 
 	if (!archive->isSaving()) {
-		if (_commandCounter < counter)
-			_commandCounter = counter;
+		if (commandCounter < counter)
+			commandCounter = counter;
 	}
 }
 
@@ -270,7 +269,7 @@ int SheepEngine::compileCommand(const char *name, const char *command) {
 	if (!commandName || !*commandName)
 		commandName = "Unknown";
 
-	int counter = _commandCounter++;
+	int counter = g_engine->getSheepCommandCounter()++;
 	Common::String buffer = Common::String::format("`%s`:%d", commandName, counter);
 	Common::String source = wrapCommandAsSheep(command);
 	return compileSheep(buffer.c_str(), source.c_str(), (int32)source.size());

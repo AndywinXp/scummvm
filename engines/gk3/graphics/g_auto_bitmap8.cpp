@@ -28,8 +28,6 @@
 
 namespace Gk3 {
 
-int GAutoBitmap8::_counter = 0;
-
 void GAutoBitmap8::create(int32 width, int32 height) {
 	Point currentSize(0, 0);
 
@@ -39,9 +37,10 @@ void GAutoBitmap8::create(int32 width, int32 height) {
 	if (!_bitmapHandle || currentSize.x != width || currentSize.y != height) {
 		release();
 
-		Common::String name = Common::String::format("TempBitmap8:%d", _counter);
+		int &counter = g_engine->getAutoBitmap8Counter();
+		Common::String name = Common::String::format("TempBitmap8:%d", counter);
 
-		_counter++;
+		counter++;
 		_bitmapHandle = g_engine->createBitmap8(name.c_str(), width, height);
 	}
 }

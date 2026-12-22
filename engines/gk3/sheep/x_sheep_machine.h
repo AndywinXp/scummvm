@@ -122,8 +122,6 @@ private:
 	int _notifyCode;
 	bool _executing;
 	uint16 _magic;
-
-	static uint16 _nextMagic;
 };
 
 } // End of namespace Gk3

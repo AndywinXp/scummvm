@@ -34,7 +34,6 @@ int32 InterfaceMgr::getTopLayerTime(int32 currentTime) {
 	}
 
 	Layer *layer = _layerStack.back().layer;
-
 	if (!layer->_isActive)
 		currentTime = layer->_savedTime;
 

@@ -22,10 +22,12 @@
 #include "gk3/gk3.h"
 #include "gk3/console.h"
 #include "gk3/anim/anim_type_registry.h"
+#include "gk3/base/g_notify_target_list.h"
 #include "gk3/base/notify.h"
 #include "gk3/engine/g_render_options.h"
 #include "gk3/graphics/g_camera.h"
 #include "gk3/graphics/g_mouse_painter.h"
+#include "gk3/graphics/g_scene_sw.h"
 #include "gk3/graphics/model_draw_state.h"
 #include "gk3/graphics/model_type_registry.h"
 #include "gk3/host/g_mouse.h"
@@ -57,6 +59,8 @@ Gk3Engine::Gk3Engine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(
 	_timeOffset(43200000), _timeFreezeTime(0), _baseSystemTime(0), _timeMultiplier(1.0),
 	_screenRect(0, 0, 640, 480), _persistSessionSerialCounter(0xFFFFFFFF), _randomSource("gk3") {
 	g_engine = this;
+	_notifyTargetList = new GNotifyTargetList();
+	_sceneSWState = new GSceneSWState();
 	_fileMgr = new FileMgr();
 	createResourceTables();
 	_modelDrawState = new ModelDrawState();
@@ -81,6 +85,8 @@ Gk3Engine::~Gk3Engine() {
 	delete _barnFileMgr;
 	delete _customPathMgr;
 	delete _fileMgr;
+	delete _sceneSWState;
+	delete _notifyTargetList;
 }
 
 Common::String Gk3Engine::getGameId() const {
