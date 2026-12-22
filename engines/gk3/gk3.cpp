@@ -64,7 +64,7 @@ Common::String Gk3Engine::getGameId() const {
 }
 
 int Gk3Engine::getExecutableMode() {
-	if (ConfMan.hasKey("gk3_developer_mode") && ConfMan.getBool("gk3_developer_mode"))
+	if (ConfMan.hasKey("developer_mode") && ConfMan.getBool("developer_mode"))
 		return kExecutableModeRelease;
 
 	return kExecutableModeProduction;
