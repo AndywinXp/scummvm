@@ -241,6 +241,8 @@ bool PersistLoadDb::readMaps(Persist *persist) {
 		if (object && containedCount > 0)
 			collectLiveContained(info, object, &liveContained);
 
+		Common::Array<bool> liveUsed(liveContained.size(), false);
+
 		for (uint32 j = 0; j < containedCount; j++) {
 			Common::String prefix = Gk3Engine::toString((int32)j);
 			uint32 containedClass = 0;
@@ -278,13 +280,24 @@ bool PersistLoadDb::readMaps(Persist *persist) {
 			} else {
 				ClassInfo *containedInfo = containedIterator->second;
 
-				if (j < liveContained.size() && liveContained[j].record->classInfo == containedInfo) {
+				// The saved offset is a 32 bit one and means nothing for our objects:
+				// the n-th saved contained instance of a class is bound to the n-th
+				// live contained instance of the same class inside this container.
+				int32 liveIndex = -1;
+
+				for (uint32 k = 0; k < liveContained.size() && liveIndex < 0; k++) {
+					if (!liveUsed[k] && liveContained[k].record->classInfo == containedInfo)
+						liveIndex = k;
+				}
+
+				if (liveIndex >= 0) {
 					LoadedInstanceKey containedKey;
 					LoadedInstance containedLoaded;
 
+					liveUsed[liveIndex] = true;
 					containedKey.classSerial = containedClass;
 					containedKey.instanceSerial = containedInstance;
-					containedLoaded.object = liveContained[j].address;
+					containedLoaded.object = liveContained[liveIndex].address;
 					containedLoaded.classInfo = containedInfo;
 					containedLoaded.references = 0;
 					_loadInstanceMap[containedKey] = containedLoaded;

@@ -327,6 +327,11 @@ GConfigEntry *GConfigFile::findEntry(const char *key) {
 }
 
 void GConfigFile::setEntry(const char *key, const char *value) {
+	if (!key || !value) {
+		warning("GConfigFile::setEntry(): null key or value");
+		return;
+	}
+
 	GConfigEntry *entry = findEntry(key);
 
 	if (!entry) {

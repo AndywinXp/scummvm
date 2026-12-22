@@ -37,8 +37,14 @@ namespace Gk3 {
 
 class App;
 class BarnFileMgr;
+class BlitFx;
 class ClassInfo;
 class FileMgr;
+class GBitmap8;
+class GResourceTable;
+class GSprite;
+class GSurface;
+class GTexture;
 class InterfaceMgr;
 class Notify;
 class PathFileMgr;
@@ -49,6 +55,7 @@ class Rect;
 class Vec2;
 class Vec3;
 class Vec4;
+struct PixelFormatInfo;
 
 enum ExecutableMode {
 	kExecutableModeProduction = 1,
@@ -88,6 +95,7 @@ private:
 	Common::Array<Common::Pair<int, int> > _notifyQueue;
 	Rect _screenRect;
 	uint32 _persistSessionSerialCounter;
+	int32 _surfaceMemoryUsed = 0;
 
 	int32 getEngineTime() const;
 
@@ -153,6 +161,42 @@ public:
 	FileMgr *getFileMgr() const { return _fileMgr; }
 	BarnFileMgr *getBarnFileMgr() const { return _barnFileMgr; }
 
+	static double truncateToFloatPrecision(double value);
+
+	// Pixel helpers of the 2D graphics classes (graphics/pixel_utils.cpp)
+	static const PixelFormatInfo *getPixelFormat(int format);
+	static int32 halveImage16(uint16 *destination, const Point *destinationSize, int32 destinationPitch, const uint16 *source, const Point *sourceSize, int32 sourcePitch, int format);
+	static void copySurfaceRect16(GSurface *destination, GSurface *source, const Rect *destinationRect, const Point *sourceOrigin);
+	static void fillWords16(void *destination, uint32 value, uint32 count);
+	static void copyWords16(void *destination, const void *source, uint32 count);
+
+	int32 getSurfaceMemoryUsed() const { return _surfaceMemoryUsed; }
+	void addSurfaceMemoryUsed(int32 bytes) { _surfaceMemoryUsed += bytes; }
+
+	// Engine services used by the 2D graphics classes; declared only, defined by the engine piece
+	uint32 getFrameCounter() const;
+	uint32 getEngineFlags() const;
+	uint32 getRenderOptionFlags() const;
+	bool isSoftwareRenderer() const;
+	bool isHardwareRenderer() const;
+	int32 getRandomValue();
+	void reportMissingResource(const char *kind, const char *name);
+	GResourceTable *getSpriteTable() const;
+	GResourceTable *getTextureTable() const;
+	GResourceTable *getBitmap8Table() const;
+	GSprite *getSpriteObject(int handle);
+	GTexture *getTexture(int handle);
+	GBitmap8 *getBitmap8Object(int handle);
+	int createSprite(const char *name, int32 width, int32 height, int flags);
+	void releaseSpriteRef(int handle);
+	void blitSprite(int destination, int source, const Point *position, const Rect *sourceRect, const BlitFx *fx);
+	int createTexture(const char *name, int32 width, int32 height, int flags);
+	void unlockTexture(int handle);
+	Point getTextureSize(int handle);
+	int createBitmap8(const char *name, int32 width, int32 height);
+	void unlockBitmap8Pixels(int handle);
+	Point getBitmap8Size(int handle);
+
 	static void appendToSemicolonList(Common::String *list, const Common::String &item);
 	static void prependToSemicolonList(Common::String *list, const Common::String &item);
 	static Common::String prependCharToString(char character, const Common::String &text);
@@ -193,6 +237,9 @@ public:
 	static bool fromString(const char *text, Rect *value);
 	static bool fromString(const char *text, Vec4 *value);
 	static bool fromString(const char *text, Point *value);
+
+	static int32 base64Encode(const byte *data, int32 size, char *out);
+	static int32 base64Decode(const char *text, byte *out, int32 maxBytes);
 };
 
 extern Gk3Engine *g_engine;

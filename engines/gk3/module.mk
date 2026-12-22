@@ -5,6 +5,7 @@ MODULE_OBJS = \
 	console.o \
 	metaengine.o \
 	reg_exp.o \
+	base/base64.o \
 	base/broadcast_target.o \
 	base/broadcast_target_list.o \
 	base/byte_lerp.o \
@@ -41,7 +42,9 @@ MODULE_OBJS = \
 	config/config_scanner.o \
 	config/g_config_file.o \
 	config/g_field_parser.o \
+	config/persist_config_file.o \
 	config/static_config.o \
+	dev/executable_journal.o \
 	events/action_event.o \
 	events/cursor_time_event.o \
 	events/event1029.o \
@@ -50,6 +53,21 @@ MODULE_OBJS = \
 	events/layer_event.o \
 	events/screen_size_changed_data.o \
 	events/screen_size_changed_event.o \
+	graphics/blinker.o \
+	graphics/bmp24_reader.o \
+	graphics/bmp8_reader.o \
+	graphics/display_config.o \
+	graphics/image_reader.o \
+	graphics/image_reader_proxy.o \
+	graphics/image_writer.o \
+	graphics/image_writer_proxy.o \
+	graphics/mn16_reader.o \
+	graphics/mn24_reader.o \
+	graphics/pixel_utils.o \
+	graphics/png_reader.o \
+	graphics/png_writer.o \
+	graphics/soft_multiply_tables.o \
+	host/registry.o \
 	interface/app.o \
 	interface/control_list.o \
 	interface/interface_mgr.o \
@@ -64,6 +82,8 @@ MODULE_OBJS = \
 	persist/persist_references.o \
 	persist/persist_save_db.o \
 	persist/persist_scope.o \
+	persist/persist_text_reader.o \
+	persist/persist_text_writer.o \
 	persist/persist_writer.o \
 	persist/save_load_reporter.o \
 	resources/barn_file.o \

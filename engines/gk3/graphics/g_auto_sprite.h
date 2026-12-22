@@ -24,13 +24,35 @@
 
 #include "common/scummsys.h"
 
+#include "gk3/base/point.h"
+#include "gk3/base/rect.h"
+
 namespace Gk3 {
+
+class ClassInfo;
+class Persist;
 
 class GAutoSprite {
 public:
-	GAutoSprite() : spriteHandle(0) {}
+	GAutoSprite();
 
-	uint32 spriteHandle;
+	static ClassInfo *initClassInfo();
+	static void serializeStatics(Persist *archive);
+
+	int assign(int handle);
+	void create(const char *name, const Point *size, int flags);
+	void create(const char *name, int32 width, int32 height, int flags);
+	void release();
+	void blitFrom(int sourceHandle, const Point *position, const Rect *sourceRect);
+	const Point *getSize();
+	bool persist(Persist *archive, const char *name);
+
+	int getHandle() const { return _spriteHandle; }
+
+private:
+	int _spriteHandle;
+
+	static int _counter;
 };
 
 } // End of namespace Gk3

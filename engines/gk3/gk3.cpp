@@ -122,11 +122,23 @@ int32 Gk3Engine::getEngineTime() const {
 	return _timeFreezeTime;
 }
 
+// The original runs its x87 unit with a 24 bit mantissa and rounding toward zero.
+// A double keeps 52 bits after the leading one, so clearing the lowest 29 of them
+// leaves the 23 that a float has, which is the same as rounding toward zero.
+double Gk3Engine::truncateToFloatPrecision(double value) {
+	uint64 bits;
+
+	memcpy(&bits, &value, sizeof(bits));
+	bits &= ~(uint64)0x1FFFFFFF;
+	memcpy(&value, &bits, sizeof(value));
+	return value;
+}
+
 int32 Gk3Engine::getTime() const {
 	int32 engineTime = getEngineTime();
 
 	if (_pauseCount <= 0 && (_timeMultiplier < 1.0 || _timeMultiplier > 1.0)) {
-		double scaled = (double)(engineTime - _baseSystemTime) * _timeMultiplier;
+		double scaled = truncateToFloatPrecision((double)(engineTime - _baseSystemTime) * _timeMultiplier);
 		int64 scaledTime = 0;
 
 		if (scaled > -9.2e18 && scaled < 9.2e18)
