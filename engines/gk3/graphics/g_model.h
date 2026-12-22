@@ -96,6 +96,7 @@ public:
 	void drawShadow(Rect *outRect);
 
 	uint32 getFlags() const { return _flags; }
+	uint32 getDirtyFlags() const { return _dirtyFlags; }
 	int getType() const { return _type; }
 	int32 getMeshCount() const { return _meshCount; }
 	GMesh *getMesh(int32 index) const { return _meshes[index]; }
@@ -107,10 +108,12 @@ public:
 	float getSwAmbientRange() const { return _swAmbientRange; }
 
 protected:
+	friend class GAnim;
 	friend class GMesh;
 	friend class GModelAction;
 	friend class GModelX;
 	friend class GMorph;
+	friend class Gk3Engine;
 
 	void initMembers();
 

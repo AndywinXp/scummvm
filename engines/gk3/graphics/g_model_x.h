@@ -24,6 +24,7 @@
 
 #include "common/scummsys.h"
 
+#include "gk3/base/rect.h"
 #include "gk3/base/vec2.h"
 #include "gk3/base/vec3.h"
 #include "gk3/graphics/g_model.h"
@@ -46,16 +47,23 @@ public:
 	virtual void addLightColorSample(const Vec3 *color);
 
 	static void registerFactory();
-	static GModelX *createModel(const char *name, int unused, bool persistConstructor);
+	static GModel *createModel(const char *name, int unused, bool persistConstructor);
 	static bool sampleFloorLight(Vec3 *position, Vec3 *color);
 
 	void setFixedLighting();
 	Vec3 *getCenterPosition(Vec3 *out);
 	void updateLightFromFloor();
 
+	Rect *getDirtyRect(int page) { return &_dirtyRects[page]; }
+	uint32 getDirtyUntilFrame() const { return _dirtyUntilFrame; }
+	void setDirtyUntilFrame(uint32 frame) { _dirtyUntilFrame = frame; }
+	int32 getMoveCountdown() const { return _moveCountdown; }
+
 private:
 	void initMembers();
 
+	Rect _dirtyRects[3];
+	uint32 _dirtyUntilFrame;
 	bool _fixedLighting;
 	bool _fixedShadow;
 	Vec2 _lastPos;

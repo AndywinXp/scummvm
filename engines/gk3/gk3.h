@@ -33,10 +33,12 @@
 
 #include "gk3/detection.h"
 #include "gk3/base/rect.h"
+#include "gk3/base/vec3.h"
 #include "gk3/graphics/display_config.h"
 
 namespace Gk3 {
 
+class AnimTypeRegistry;
 class App;
 class BarnFileMgr;
 class BlitFx;
@@ -50,7 +52,9 @@ class GRenderOptions;
 class GResource;
 class GResourceTable;
 class GScene;
+class GSoundMgr;
 class GSprite;
+class GStream;
 class GSurface;
 class GTexture;
 class InterfaceMgr;
@@ -66,9 +70,20 @@ class Vec2;
 class Vec3;
 class Vec4;
 class BoundingBox;
+class BoundaryMesh;
+class GCamera;
+class Matrix4x3;
+class ModelTypeRegistry;
+class RectList;
+struct GSceneSWCacheLevel;
+struct GSceneSWSurfaceRecord;
+struct SoftPolygon;
+struct SoftEdge;
+struct SoftSpan;
 struct GVertex;
 struct ModelDrawState;
 struct Plane;
+struct SoftRasterState;
 struct PixelFormatInfo;
 
 enum ExecutableMode {
@@ -158,6 +173,21 @@ private:
 	GMouse *_mouse = nullptr;
 	GRenderOptions *_renderOptions = nullptr;
 	ModelDrawState *_modelDrawState = nullptr;
+	SoftRasterState *_rasterState = nullptr;
+	GCamera *_camera = nullptr;
+	ModelTypeRegistry *_modelTypeRegistry = nullptr;
+	AnimTypeRegistry *_animTypeRegistry = nullptr;
+	GSoundMgr *_soundMgr = nullptr;
+	Common::Array<int> _reportedAnimNotifyIds;
+	Vec3 _lightPosition = { 10.0f, 10.0f, 10.0f };
+	Vec3 _shadowLightPosition = { 10.0f, 10.0f, 10.0f };
+	int _shadowType = 0;
+	int _shadowTexture = 0;
+	bool _shadowsEnabled = true;
+	byte *_savedViewportColor = nullptr;
+	byte *_savedViewportDepth = nullptr;
+	int32 _savedViewportWidth = 0;
+	int32 _savedViewportHeight = 0;
 	DisplayConfig _displayConfig;
 	byte *_backBufferPixels = nullptr;
 	byte *_zBufferPixels = nullptr;
@@ -185,6 +215,7 @@ private:
 	void *getHandleObject(GResourceTable *table, int handle, const char *function);
 	GResource *findLeastRecentlyUsed(GResourceTable **tables, int32 count);
 	GResource *findOldestUnlocked(GResourceTable *sprites, GResourceTable *textures);
+	static void copyViewportRect(byte *destination, int32 destinationPitch, int32 destinationX, int32 destinationY, const byte *source, int32 sourcePitch, int32 sourceX, int32 sourceY, int32 width, int32 height);
 
 	void initResourceManagers();
 	bool showInvalidPathsError(const Common::String &paths);
@@ -426,13 +457,30 @@ public:
 	GAnim *getAnim(int handle);
 	GScene *getScene(int handle);
 	int findOrCreateModelHandle(const char *name, int type, int loadNow);
-	int loadAnimHandle(const char *name, int factoryId, int lock);
-	int loadSceneHandle(const char *name, int lock);
+	int loadAnimHandle(const char *name, int factoryId, int loadNow);
+	AnimTypeRegistry *getAnimTypeRegistry();
+	int loadSceneHandle(const char *name, int loadNow);
+
+	// Hooks used by the animation classes; defined by the graphics, game engine and audio packages
+	void setModelVisible(int model, bool visible);
+	void setMeshVisible(int model, int mesh, bool visible);
+	void setMeshGroupVisible(int model, int mesh, int group, bool visible);
+	void setModelGroupTexture(int model, int mesh, int group, int texture);
+	int32 getModelMeshCount(int model);
+	int32 getModelMeshGroupCount(int model, int mesh);
+	BoundingBox *getModelBoundingBox(int model);
+	void setSceneModelTexture(int scene, const char *modelName, int texture);
+	void setSceneModelVisible(int scene, const char *modelName, int visible);
+	void startMorph(int anim, int32 targetFrame, int32 frameCount, const Notify *notify);
+	void onIllegalAnimNotify(int anim, int32 frame, const char *text);
+	int getNotifyHandle() const;
+	GSoundMgr *getSoundMgr() const;
+	bool isInFatalError() const;
 
 	// Hooks used by the 3D model classes; defined by the engine, camera, scene and renderer packages
 	ModelDrawState *getModelDrawState() const { return _modelDrawState; }
 	int32 getFrameRate() const;
-	float getCameraHorizontalAngle() const;
+	float getCameraHeading() const;
 	const Vec3 *getLightPosition() const;
 	const Vec3 *getCameraPosition();
 	void setGlobalLight(const Vec3 *position);
@@ -449,15 +497,215 @@ public:
 	static Vec3 *triangleNormal(Vec3 *out, const Vec3 *first, const Vec3 *second, const Vec3 *third);
 	static bool segmentPolygonIntersect(const Vec3 *start, const Vec3 *end, const Vec3 *vertices, int32 vertexCount, const Plane *plane, Vec3 *hit, const Vec2 *uvs, Vec2 *hitUv);
 	static bool segmentBoxIntersect(const Vec3 *start, const Vec3 *end, const BoundingBox *box, Vec3 *hit);
-	static bool pointInTriangle(const Vec3 *point, const Vec3 *triangle, const Plane *plane, int first, int second);
+	static bool pointInTriangle(const Vec3 *point, const Vec3 *triangle, const Plane *plane, const Vec2 *uvs, Vec2 *hitUv);
 	static bool pushSphereOutOfTriangleFace(Vec3 *center, float radius, const Plane *plane, const Vec3 *triangle);
 	static bool pushSphereOutOfTriangleEdges(Vec3 *center, float radius, const Plane *plane, const Vec3 *triangle);
-	static int32 getClipFlags(const Vec3 *points, int32 count);
+	static int32 getClipFlags(const float *points, int32 count, int32 stride);
 	static void drawWireBox(const Vec3 *corners, uint32 color);
 	static void drawPerspectiveTriangles(GVertex *vertices, int32 vertexCount, const uint16 *faces, int32 faceCount, uint32 clipFlags, const uint32 *faceColors, bool translucent);
 	static void drawAffineTriangles(GVertex *vertices, int32 vertexCount, const uint16 *faces, int32 faceCount, uint32 clipFlags, const uint32 *faceColors);
 	static void drawFlatTriangles(GVertex *vertices, int32 vertexCount, const uint16 *faces, int32 faceCount, uint32 clipFlags, const uint32 *faceColors);
 	static void drawFacesHardware(GVertex *vertices, int32 vertexCount, const uint16 *faces, int32 faceCount, uint32 clipFlags, const uint32 *faceColors, bool shadowPass);
+
+	// Renderer state and engine hooks of the geometry, clipping and software rasterizer functions; the hooks are defined by the camera, scene and engine packages
+	SoftRasterState *getRasterState();
+	void releaseRasterState();
+	GCamera *getCamera() const;
+	float getCameraAspectScale() const;
+	float getCameraFovScale() const;
+	void getCameraViewToWorld(Matrix4x3 *out);
+	const Vec3 *getShadowLightPosition() const;
+	bool getShadowsEnabled() const;
+	int getDefaultShadowTexture() const;
+	static void beginSceneHardware();
+	static void endSceneHardware();
+	static void drawWireLineHardware(GVertex *vertices, int32 count);
+	void setupView();
+	int32 beginScene();
+	void endScene();
+
+	// Geometry helpers (engine/engine_geometry.cpp)
+	static float angleDifference(float first, float second);
+	static bool isAngleWithin(float first, float second, float tolerance);
+	static float wrapAngleTwoPi(float angle);
+	static Vec2 *pixelToWorld(Vec2 *out, const Point *size, const Vec2 *worldSize, const Point *pixel);
+	static bool segmentPlaneIntersect(const Vec3 *start, const Vec3 *end, const Plane *plane, Vec3 *hit);
+	static bool pointInPolygon2D(const Vec2 *point, const Vec2 *polygon, int32 vertexCount);
+	static bool pointInTriangle2D(const Vec2 *point, const Vec2 *first, const Vec2 *second, const Vec2 *third);
+	static Vec3 *projectPointOnPlane(Vec3 *out, const Vec3 *point, const Plane *plane);
+	static Vec3 *closestPointOnSegment(Vec3 *out, const Vec3 *point, const Vec3 *first, const Vec3 *second);
+	static bool segmentIntersectsSphere(const Vec3 *start, const Vec3 *end, const Vec3 *center, float radiusSquared);
+	static void unprojectScreenPoint(const Point *screenPoint, Vec3 *outNear, Vec3 *outFar);
+	static void projectVertices(GVertex *vertices, int32 count);
+
+	// Clipping and drawn extents (engine/engine_clip.cpp)
+	static int32 clipPolygon(GVertex *vertices, int32 count, uint32 clipFlags, int32 interpolate);
+	static int32 clipPolygonToPlane(GVertex *destination, const GVertex *source, int32 count, const Plane *plane, int32 interpolate);
+	static int32 getClipFlagsIndexed(const Vec3 *points, const uint16 *indices, int32 count);
+	static bool isSphereInFrustum(const Vec3 *center, float radius);
+	static uint32 getSphereClipFlags(const Vec3 *center, float radius, uint32 clipFlags);
+	static void drawWireLine(const Vec3 *first, const Vec3 *second, uint32 color);
+	static bool getDefaultIncrementalRendering();
+
+	// Software rasterizer: flat triangles, lines, blend masks (engine/engine_raster_flat.cpp)
+	static int32 floatToInt32(double value);
+	static int32 floatBitsToInt(float value);
+	static float intBitsToFloat(int32 value);
+	static void drawFlatRows(int32 yStart, int32 yEnd);
+	static void projectFlatVertices(GVertex *vertices, int32 count);
+	static void drawFlatTriangle(GVertex *first, GVertex *second, GVertex *third);
+	static void drawLines(GVertex *vertices, int32 count);
+	static uint32 packRgbPixel(uint32 red, uint32 green, uint32 blue);
+	static void initBlendMasks();
+	static void endSceneSoftware();
+
+	// Software rasterizer: perspective correct textured triangles (engine/engine_raster_textured.cpp)
+	static void projectPerspectiveVertices(GVertex *vertices, int32 count);
+	static void premultiplyTexCoords(GVertex *vertices, int32 count);
+	static void selectTriangleMipLevel(const GVertex *first, const GVertex *second, const GVertex *third);
+	static void drawTexturedTriangle(GVertex *first, GVertex *second, GVertex *third);
+	static void drawScanlines(int32 yStart, int32 yEnd);
+	static void drawTexturedRows(int32 yStart, int32 yEnd);
+	static void drawBlendedRows(int32 yStart, int32 yEnd);
+	static void drawSpanPixels(int32 count);
+	static void buildSpanLoopLit(uint32 color);
+	static void buildSpanLoopLitColorKey(uint32 color);
+	static void buildSpanLoopOpaque();
+	static void buildSpanLoopColorKey();
+	static void buildSpanLoopShadow();
+
+	// Software rasterizer: affine textured triangles (engine/engine_raster_affine.cpp)
+	static void projectAffineVertices(GVertex *vertices, int32 count);
+	static void setupAffineTexelAddressing();
+	static void selectAffineTriangleMipLevel(const GVertex *first, const GVertex *second, const GVertex *third);
+	static void scaleTexCoordsToTexels(GVertex *vertices, int32 count);
+	static void drawAffineTriangle(GVertex *first, GVertex *second, GVertex *third);
+	static void drawAffineRows(int32 yStart, int32 yEnd);
+	static void prepareAffineRowsOpaque(uint32 color);
+	static void prepareAffineRowsColorKey(uint32 color);
+	static void drawAffineRowsOpaque(int32 yStart, int32 yEnd);
+	static void drawAffineRowsColorKey(int32 yStart, int32 yEnd);
+
+	// Software scene rasterizer: scan buffers and span sorter (engine/engine_raster_scan.cpp), span drawing (engine/engine_raster_span.cpp), surface cache baking (engine/engine_raster_bake.cpp)
+	static void reserveScanBuffers(int32 maxSpans, int32 maxEdges, int32 maxVertices, int32 maxPolygons);
+	static void resizeScanBuffers(int32 maxSpans, int32 maxEdges, int32 maxVertices, int32 maxPolygons);
+	static void freeScanBuffers();
+	static void beginScanFrame();
+	static void resolveVisibleSpans();
+	static GVertex *allocScanVertices(int32 count);
+	static void addScanPolygon(int32 vertexCount, GSceneSWSurfaceRecord *record, uint32 sortKey);
+	static void drawSurfacePolygons(SoftPolygon *polygon);
+	static void bakeCacheLevelLightmapped(GSceneSWCacheLevel *entry, GSurface *lightMap, GTexture *texture, int level, const Vec2 *uvOrigin);
+	static void bakeCacheLevelSolidLight(GSceneSWCacheLevel *entry, GTexture *texture, int level, const Vec2 *uvOrigin, uint32 color);
+	static void bakeCacheLevelUnlit(GSceneSWCacheLevel *entry, GTexture *texture, int level, const Vec2 *uvOrigin);
+	static void resampleTextureMipUnlit(GSceneSWCacheLevel *entry, GTexture *texture, int level);
+	static void resampleSurfaceUnlit(GSceneSWCacheLevel *entry, GSurface *surface);
+	static void activateEdgesAtScanline();
+	static void emitSpan(SoftPolygon *polygon, int32 xStart, int32 xEnd);
+	static void drawPolygonSpans(SoftPolygon *polygon);
+	static void setupPolygonGradients(SoftPolygon *polygon);
+	static void drawEdgeSpans(SoftEdge *edge);
+	static void drawSpanPerspective(const SoftSpan *span);
+	static void modulateTextureByLightmap(GSceneSWCacheLevel *dest, const uint16 *textureBits, const uint16 *lightBits, const Vec2 *uvOrigin);
+	static void bakeLightmapCell(uint16 *destRow, int32 u, int32 v);
+	static void bakeFlatLightRow(uint16 *destRow, int32 count);
+	static void bakeGradientLightRow(uint16 *destRow);
+	static void modulateTextureByLightmapBilinear(GSceneSWCacheLevel *dest, const uint16 *textureBits, const uint16 *lightBits, const Vec2 *uvOrigin);
+	static void modulateTextureBySolidLight(GSceneSWCacheLevel *dest, const uint16 *textureBits, const Vec2 *uvOrigin, uint32 color);
+	static void convertTextureUnlit(GSceneSWCacheLevel *dest, const uint16 *textureBits, const Vec2 *uvOrigin);
+	static void resampleBitsUnlit(GSceneSWCacheLevel *dest, const uint16 *sourceBits);
+
+	// Shadow helpers (engine/engine_shadow.cpp)
+	static void drawShadowQuad(const Vec3 *corner0, const Vec3 *corner1);
+	static void fillShadowTriangle(GVertex *first, GVertex *second, GVertex *third);
+	static void fillShadowRows(int32 firstRow, int32 endRow);
+	static Vec2 *minPoint2(Vec2 *out, const Vec2 *first, const Vec2 *second);
+	static Vec2 *maxPoint2(Vec2 *out, const Vec2 *first, const Vec2 *second);
+
+	// Models (engine/engine_models.cpp)
+	typedef int (*ModelCallback)(GModel *model, void *argument);
+	typedef int (*ModelHandleCallback)(int handle, void *argument);
+
+	ModelTypeRegistry *getModelTypeRegistry();
+	int findOrCreateModel(const char *name, int type, int loadNow);
+	int cloneModel(int sourceHandle, const char *newName);
+	int lockModel(int model);
+	int unlockModel(int model);
+	int unloadModel(int model);
+	int isMeshVisible(int model, int mesh);
+	int isMeshGroupVisible(int model, int mesh, int group);
+	int isModelVisible(int model);
+	void setModelTransform(int model, const Matrix4x3 *matrix, int mesh);
+	void getModelTransform(int model, Matrix4x3 *destination, int mesh);
+	void getModelMeshGroupVertices(int model, int mesh, int group, Vec3 *destination, int32 first, int32 count, bool transform);
+	void getModelName(int model, char *destination, int32 size);
+	BoundaryMesh *createBoundaryMesh(int model, int buildFlag);
+	int pickModel(const int *models, int32 count, const Point *screenPoint, Vec3 *hit);
+	int pickModelBySegment(const int *models, int32 count, const Vec3 *start, const Vec3 *end, Vec3 *hit);
+	void setModelLodDistance(int model, float distance);
+	float getModelLodDistance(int model);
+	void buildModelLodKeys(int model, float distance, int32 count);
+	int hasModelLodKeys(int model);
+	void saveModel(int model, int useName);
+	void setModelSWAmbientRange(int model, float range);
+	void setModelShadowEnabled(int model, bool enabled);
+	void setModelShadowTexture(int model, int texture);
+	void unloadUnlockedModels();
+	void refreshModelTexture(int model, int texture);
+	int isModelBillboard(int model);
+	void setModelAutoSmoothing(int model, bool enabled);
+	int forEachModelHandle(ModelHandleCallback callback, void *argument);
+	int forEachModel(ModelCallback callback, void *argument);
+	void drawModels(const int *handles, int32 count, Rect *outRects, int unused);
+
+	// Scenes (engine/engine_scenes.cpp)
+	int loadScene(const char *name, const char *lightMapName, int loadNow);
+	bool hasSceneModel(int scene, const char *name);
+	int isSceneModelVisible(int scene, const char *name);
+	int lockScene(int scene);
+	int unlockScene(int scene);
+	void unloadSceneIfUnlocked(int scene);
+	void getSceneName(int scene, char *buffer, int32 size);
+	int pickSceneScreenPoint(int scene, const Point *point, char *outModelName, char *outTextureName, int32 nameSize, Vec3 *outPoint);
+	int traceSceneRay(int scene, const Vec3 *start, const Vec3 *end, char *outModelName, int32 nameSize, Vec3 *outPoint, const char *modelName, uint32 *outTexel, int32 *outLightColor, char *outTextureName);
+	void setSceneLightMapName(int scene, const char *name);
+	void reloadScene(int scene);
+	void renderScene(int scene, int argument);
+	void unloadUnlockedScenes();
+	BoundingBox *getSceneModelBounds(BoundingBox *out, int scene, const char *name);
+	void setAllSceneModelsVisible(int scene, int visible);
+	void invalidateSceneTexture(int scene, int texture);
+	void rebuildSceneSurfaces(int scene);
+	void uploadSceneLightmaps(int scene);
+
+	// Camera, viewport and shadow settings (engine/engine_camera.cpp)
+	void setCameraHeading(float heading, int update);
+	void setCameraPitch(float pitch, int update);
+	void setCameraTarget(const Vec3 *target, int update);
+	void setCameraFromPosition(const Vec3 *eye);
+	void setCameraDistance(float distance, int update);
+	float getCameraPitch() const;
+	const Vec3 *getCameraTarget();
+	static Vec3 *getCameraDirection(Vec3 *outDirection);
+	float getCameraDistance() const;
+	void updateCamera();
+	void setShadowType(int type, int shadowSprite);
+	void getViewport(Rect *out, float *nearDistance, float *farDistance, float *fov);
+	void setViewport(const Rect *rect, float nearDistance, float farDistance, float fov, int rebuild);
+	void clearViewport(uint32 color, int clearColor, int clearDepth);
+	void saveViewport();
+	void restoreViewportColor(const RectList *clipRects);
+	void restoreViewportDepth(const RectList *clipRects);
+	void recreateViewportSurfaces();
+
+	// Game engine members used by the viewport classes; defined by the game engine package
+	int getCurrentBuffer() const;
+	int getPreviousBuffer() const;
+	void addDirtyRect(const Rect *rect);
+	void blitSpriteClipped(int destination, int sprite, const Point *position, const Rect *sourceRect, const RectList *clip, const BlitFx *fx);
+	bool getIncrementalRendering() const;
+	void updateAllModelLights();
+	bool swapIgnoreSceneChanged(bool ignore);
 
 	// Resource tables and handles (engine/engine_resources.cpp)
 	GResourceTable *getSpriteTable() const;
@@ -572,6 +820,10 @@ public:
 	void releaseDisplaySprites();
 	void setMouse(GMouse *mouse) { _mouse = mouse; }
 
+	// Graphics start-up and shutdown (engine/engine_graphics_init.cpp)
+	void initGraphics();
+	void releaseGraphics();
+
 	// Display surfaces, gamma and presentation (engine/engine_presentation.cpp)
 	void setupDisplay();
 	void releaseDisplay();
@@ -603,6 +855,15 @@ public:
 	static bool copyStringTruncating(char *destination, const char *source, int32 size, int32 length);
 	static bool copyStringToBuffer(char *destination, const Common::String &text, int32 size);
 	static bool stringToFourCC(const char *text, uint32 *value, bool exactLength);
+
+	// Text file parsing helpers of the animation and data file readers; defined by the text parsing package
+	static bool readConfigLine(GStream *stream, char *destination, int32 size, int32 *lineNumber, bool stripComments = true);
+	static char *getNextToken(char *destination, int32 size, char *source);
+	static char *parseNextInt(int32 *value, char *source);
+	static char *parseNextFloat(float *value, char *source);
+	static char *parseNextVec3(Vec3 *value, char *source);
+	static bool readInt(GStream *stream, int32 *value, int32 *lineNumber);
+	static char *skipWhitespace(char *text);
 
 	static bool skipPastChar(const char **text, char delimiter);
 	static const char *toString(bool value);

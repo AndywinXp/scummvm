@@ -35,7 +35,7 @@ class Boundary {
 public:
 	Boundary();
 
-	bool persist(Persist *persist, const char *name);
+	bool persist(Persist *persist, const char *objectName);
 
 	Common::String name;
 	Vec2 size;

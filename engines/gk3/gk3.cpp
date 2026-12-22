@@ -21,13 +21,19 @@
 
 #include "gk3/gk3.h"
 #include "gk3/console.h"
+#include "gk3/anim/anim_type_registry.h"
 #include "gk3/base/notify.h"
 #include "gk3/engine/g_render_options.h"
+#include "gk3/graphics/g_camera.h"
+#include "gk3/graphics/g_mouse_painter.h"
+#include "gk3/graphics/model_draw_state.h"
+#include "gk3/graphics/model_type_registry.h"
 #include "gk3/host/g_mouse.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/resources/barn_file_mgr.h"
 #include "gk3/resources/file_mgr.h"
 #include "gk3/resources/path_file_mgr.h"
+#include "gk3/sound/g_sound_mgr.h"
 #include "common/archive.h"
 #include "common/config-manager.h"
 #include "common/events.h"
@@ -52,10 +58,20 @@ Gk3Engine::Gk3Engine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(
 	g_engine = this;
 	_fileMgr = new FileMgr();
 	createResourceTables();
+	_modelDrawState = new ModelDrawState();
+	_soundMgr = new GSoundMgr();
+	GMousePainter::createDefaultPainter();
 }
 
 Gk3Engine::~Gk3Engine() {
+	releaseGraphics();
 	freeResourceTables();
+	delete _soundMgr;
+	delete _animTypeRegistry;
+	delete _modelDrawState;
+	delete _modelTypeRegistry;
+	delete[] _savedViewportColor;
+	delete[] _savedViewportDepth;
 	releaseDisplay();
 	delete _mouse;
 	delete _renderOptions;
@@ -398,7 +414,7 @@ void Gk3Engine::initResourceManagers() {
 }
 
 Common::Error Gk3Engine::run() {
-	setupDisplay();
+	initGraphics();
 	initResourceManagers();
 
 	setDebugger(new Console());

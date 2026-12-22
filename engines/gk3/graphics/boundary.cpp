@@ -29,10 +29,10 @@ Boundary::Boundary() {
 	offset = Vec2::invalid;
 }
 
-bool Boundary::persist(Persist *persist, const char *name) {
-	persist->beginObject(name);
+bool Boundary::persist(Persist *persist, const char *objectName) {
+	persist->beginObject(objectName);
 
-	bool result = Persist::persistString(persist, "name", &this->name);
+	bool result = Persist::persistString(persist, "name", &name);
 
 	if (!Persist::persistVec2(persist, "size", &size, &Vec2::zero))
 		result = false;

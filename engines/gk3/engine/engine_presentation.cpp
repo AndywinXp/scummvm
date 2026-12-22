@@ -159,7 +159,7 @@ void Gk3Engine::setupDisplay() {
 	_backBufferPixels = new byte[size];
 	memset(_backBufferPixels, 0, size);
 	_zBufferPixels = new byte[size];
-	fillWords16(_zBufferPixels, 0xFFFF, size / 2);
+	fillWords16(_zBufferPixels, 0xFFFFFFFF, size / 2);
 	_presentBuffer = new byte[size];
 	memset(_presentBuffer, 0, size);
 

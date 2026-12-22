@@ -63,6 +63,7 @@ public:
 	GConfigSection *findSection(const char *section);
 	GConfigEntry *findEntry(const char *key);
 	void setEntry(const char *key, const char *value);
+	const char *getFileName() const { return _fileName; }
 	const char *getSectionName() const;
 	bool setSection(const char *section);
 	void setString(const char *key, const char *value);

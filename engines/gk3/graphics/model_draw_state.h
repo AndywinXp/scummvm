@@ -34,7 +34,7 @@ namespace Gk3 {
 class GTexture;
 
 struct ModelDrawState {
-	ModelDrawState() : curModelShadeMode(0), meshLightingMode(0), modelAmbientRange(0.0f), lighting2x(false), wireframeColor(0), lodDistance(0.0f), lodLevel(0.0f), softMipLevel(0), currentTexture(nullptr), nearClipZ(0.0f) {}
+	ModelDrawState() : curModelShadeMode(0), meshLightingMode(0), modelLightColor(), modelAmbientRange(0.0f), meshBaseColor(), lightRayDirection(), lighting2x(false), wireframeColor(0), lodDistance(0.0f), lodLevel(0.0f), softMipLevel(0), currentTexture(nullptr), viewMatrix(), nearClipZ(0.0f) {}
 
 	int32 curModelShadeMode;
 	int32 meshLightingMode;

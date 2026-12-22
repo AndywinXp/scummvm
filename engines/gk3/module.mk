@@ -5,6 +5,19 @@ MODULE_OBJS = \
 	console.o \
 	metaengine.o \
 	reg_exp.o \
+	anim/anim_type_registry.o \
+	anim/g_anim.o \
+	anim/g_anim_action.o \
+	anim/g_anim_action_list.o \
+	anim/g_anim_event_list.o \
+	anim/g_anim_events_x.o \
+	anim/g_anim_model_texture_event.o \
+	anim/g_anim_model_visibility_event.o \
+	anim/g_anim_morph_event.o \
+	anim/g_anim_notify_event.o \
+	anim/g_anim_scene_texture_event.o \
+	anim/g_anim_scene_visibility_event.o \
+	anim/g_anim_sound_event.o \
 	base/base64.o \
 	base/broadcast_target.o \
 	base/broadcast_target_list.o \
@@ -46,22 +59,48 @@ MODULE_OBJS = \
 	config/persist_config_file.o \
 	config/static_config.o \
 	dev/executable_journal.o \
+	engine/engine_anims.o \
 	engine/engine_bitmaps.o \
+	engine/engine_camera.o \
+	engine/engine_clip.o \
+	engine/engine_clip_view.o \
+	engine/engine_display.o \
 	engine/engine_display_options.o \
 	engine/engine_errors.o \
+	engine/engine_geometry.o \
+	engine/engine_graphics_init.o \
 	engine/engine_memory.o \
+	engine/engine_memory_limits.o \
+	engine/engine_models.o \
 	engine/engine_names_cases.o \
 	engine/engine_names_enums.o \
 	engine/engine_names_game.o \
+	engine/engine_names_handles.o \
 	engine/engine_names_nouns.o \
+	engine/engine_names_refs.o \
 	engine/engine_names_search.o \
 	engine/engine_names_verbs.o \
+	engine/engine_pending_hooks.o \
 	engine/engine_presentation.o \
+	engine/engine_raster_affine.o \
+	engine/engine_raster_bake.o \
+	engine/engine_raster_flat.o \
+	engine/engine_raster_scan.o \
+	engine/engine_raster_scene.o \
+	engine/engine_raster_span.o \
+	engine/engine_raster_state.o \
+	engine/engine_raster_textured.o \
 	engine/engine_resources.o \
+	engine/engine_scenes.o \
 	engine/engine_screen.o \
+	engine/engine_shadow.o \
+	engine/engine_sprites.o \
 	engine/engine_strings.o \
 	engine/engine_system_info.o \
+	engine/engine_text.o \
+	engine/engine_textures.o \
 	engine/g_render_options.o \
+	engine/g_render_options_apply.o \
 	events/action_event.o \
 	events/cursor_time_event.o \
 	events/event1029.o \
@@ -76,20 +115,47 @@ MODULE_OBJS = \
 	graphics/bmp8_reader.o \
 	graphics/boundary.o \
 	graphics/bounding_box.o \
+	graphics/boundary_mesh.o \
+	graphics/bsp_trace_entry.o \
+	graphics/bsp_walk_entry.o \
+	graphics/decomposed_transform.o \
 	graphics/display_config.o \
 	graphics/g_auto_bitmap8.o \
+	graphics/g_auto_sprite.o \
+	graphics/g_auto_texture.o \
 	graphics/g_bitmap8.o \
+	graphics/g_camera.o \
+	graphics/g_lod_builder.o \
 	graphics/g_lod_key.o \
+	graphics/g_mesh.o \
+	graphics/g_mesh_group.o \
+	graphics/g_mesh_group_lod_keys.o \
+	graphics/g_model.o \
+	graphics/g_model_action.o \
+	graphics/g_model_draw.o \
+	graphics/g_model_lod_keys.o \
+	graphics/g_model_shadow.o \
+	graphics/g_morph.o \
+	graphics/g_mouse_painter.o \
 	graphics/g_resource.o \
+	graphics/g_scene.o \
+	graphics/g_scene_sw.o \
+	graphics/g_scene_trace.o \
+	graphics/g_sprite.o \
 	graphics/g_surface.o \
+	graphics/g_texture.o \
+	graphics/global_light.o \
 	graphics/image_reader.o \
 	graphics/image_reader_proxy.o \
 	graphics/image_writer.o \
 	graphics/image_writer_proxy.o \
+	graphics/mesh_diffs.o \
 	graphics/mn16_reader.o \
 	graphics/mn16_writer.o \
 	graphics/mn24_reader.o \
 	graphics/mn24_writer.o \
+	graphics/model_diffs.o \
+	graphics/model_type_registry.o \
 	graphics/mul_reader_v1.o \
 	graphics/mul_reader_v2.o \
 	graphics/pixel_utils.o \
@@ -100,17 +166,24 @@ MODULE_OBJS = \
 	graphics/surface_blend_processor.o \
 	graphics/surface_rect_processor.o \
 	graphics/surface_tint_processor.o \
+	graphics/viewport_state_guard.o \
+	host/g_mouse.o \
 	host/registry.o \
+	host/registry_graphics.o \
 	interface/app.o \
 	interface/control_list.o \
 	interface/interface_mgr.o \
 	interface/parent_control.o \
 	persist/class_info.o \
+	persist/g_persist_header.o \
 	persist/persist.o \
 	persist/persist_binary_reader.o \
 	persist/persist_binary_writer.o \
+	persist/persist_containers.o \
+	persist/persist_enums.o \
 	persist/persist_load_db.o \
 	persist/persist_matrix.o \
+	persist/persist_plane.o \
 	persist/persist_progress.o \
 	persist/persist_reader.o \
 	persist/persist_references.o \
@@ -157,7 +230,8 @@ MODULE_OBJS = \
 	sheep/s_symbol.o \
 	sheep/s_token.o \
 	sheep/sys_exports.o \
-	sheep/z_reporter.o
+	sheep/z_reporter.o \
+	sound/g_sound_mgr.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_GK3), DYNAMIC_PLUGIN)

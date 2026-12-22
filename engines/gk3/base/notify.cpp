@@ -23,6 +23,7 @@
 #include "gk3/base/g_notify_target.h"
 #include "gk3/base/g_notify_target_list.h"
 #include "gk3/base/notify.h"
+#include "gk3/persist/persist.h"
 
 namespace Gk3 {
 
@@ -134,6 +135,58 @@ void Notify::send(const Notify *notify) {
 		if (notify->_target)
 			notify->deliver();
 	}
+}
+
+bool Notify::persistWithoutAutoSend(Persist *persist, const char *name) {
+	persist->beginObject(name);
+
+	bool result = persistTargetAndCode(persist);
+
+	persist->endObject();
+	return result;
+}
+
+bool Notify::persistTargetAndCode(Persist *persist) {
+	const int defaultZeroHandle = 0;
+	const int32 defaultZeroInt = 0;
+	bool targetResult = persist->persistHandleText("m_Target", &_target, &defaultZeroHandle);
+	bool codeResult;
+
+	if (persist->isTextFormat()) {
+		codeResult = persist->persistTextValue("m_Code", &_code, &defaultZeroInt);
+	} else {
+		codeResult = persist->persistBinary("m_Code", &_code, 4);
+
+		if (!codeResult)
+			_code = defaultZeroInt;
+	}
+
+	if (!codeResult)
+		return false;
+
+	return targetResult;
+}
+
+bool Notify::persist(Persist *persist, const char *name) {
+	const bool defaultBoolFalse = false;
+	bool codeResult = true;
+
+	persist->beginObject(name);
+
+	bool result = persistTargetAndCode(persist);
+
+	if (persist->isTextFormat()) {
+		codeResult = persist->persistBoolText("mAutoSend", &_autoSend, &defaultBoolFalse);
+	} else if (!persist->persistBinary("mAutoSend", &_autoSend, 1)) {
+		codeResult = false;
+		_autoSend = defaultBoolFalse;
+	}
+
+	if (!codeResult)
+		result = false;
+
+	persist->endObject();
+	return result;
 }
 
 } // End of namespace Gk3

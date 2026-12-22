@@ -94,6 +94,8 @@ public:
 	float getBlendFactor() const { return _blendFactor; }
 
 private:
+	friend class GAnimAction;
+
 	static void applyVertexSet(GMesh *mesh, const byte *payload);
 	static bool addVertexDeltas(GMesh *mesh, const byte *payload);
 	static bool subtractVertexDeltas(GMesh *mesh, const byte *payload);

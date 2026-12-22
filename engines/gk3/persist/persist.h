@@ -74,6 +74,7 @@ class Vec2;
 class Vec3;
 class Vec4;
 struct AvoidEntry;
+struct Plane;
 struct LaserData;
 struct SearchDialogEntry;
 struct SearchScoreEntry;
@@ -160,6 +161,7 @@ public:
 	static bool persistVec4(Persist *persist, const char *name, Vec4 *value, const Vec4 *defaultValue);
 	static bool persistVec4Default(Persist *persist, const char *name, Vec4 *value);
 	static bool persistMatrix4x3(Persist *persist, const char *name, Matrix4x3 *matrix);
+	static bool persistPlane(Persist *persist, const char *name, Plane *plane);
 	static bool persistTransientPtr(Persist *persist, const char *name, void **value);
 	static bool persistPointWithDefault(Persist *persist, const char *name, int32 *point);
 	static bool serializeRect(Persist *persist, const char *name, int32 *rect, const int32 *defaultRect);
@@ -199,6 +201,7 @@ public:
 	bool persistBinaryVec3(const char *name, float *value, const float *defaultValue);
 	bool persistBinaryVec2(const char *name, float *value, const float *defaultValue);
 
+	bool persistPlaneArray(const char *name, Plane *begin, Plane *end, int32 fixedCount);
 	bool persistVec2Range(const char *name, Vec2 *first, Vec2 *last, int32 kind);
 	bool persistVec2Range(Vec2 *first, Vec2 *last, const PersistScope *scope);
 	bool persistVec3Range(Vec3 *first, Vec3 *last, const PersistScope *scope);
@@ -236,6 +239,11 @@ public:
 
 	bool persistNotifyQueueCount(Common::Array<Common::Pair<int, int> > *queue, const PersistScope *scope);
 	bool persistNotifyQueueElements(Common::Pair<int, int> *first, Common::Pair<int, int> *last, const PersistScope *scope);
+
+	bool persistVectorCount(Common::Array<Common::Pair<Common::String, bool> > *vector, const PersistScope *scope);
+	bool persistPairStringBoolRange(Common::Pair<Common::String, bool> *first, Common::Pair<Common::String, bool> *last, const PersistScope *scope);
+	bool persistDequeCount(Common::Array<Common::Pair<Common::String, Common::String> > *deque, const PersistScope *scope);
+	bool persistDequeElements(Common::Pair<Common::String, Common::String> *first, Common::Pair<Common::String, Common::String> *last, const PersistScope *scope);
 
 	bool persistApproachText(const char *name, int *value, const int *defaultValue);
 	bool persistCaseText(const char *name, int *value, const int *defaultValue);

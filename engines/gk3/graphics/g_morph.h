@@ -53,6 +53,9 @@ public:
 	void updateVertices();
 
 private:
+	friend class GAnim;
+	friend class Gk3Engine;
+
 	GAnim *_anim;
 	int32 _targetFrame;
 	Matrix4x3 _transform;
