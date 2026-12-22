@@ -61,6 +61,9 @@ public:
 	explicit GSurface(bool systemMemory);
 	virtual ~GSurface();
 
+	static void *operator new(size_t size);
+	static void operator delete(void *block);
+
 	static uint32 adjustTextureSize(Point *size);
 	static const char *getFormatName(uint32 format);
 	static int32 addUsedMemory(int32 pixels);

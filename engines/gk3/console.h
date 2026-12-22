@@ -34,6 +34,7 @@ public:
 
 private:
 	bool cmdListResources(int argc, const char **argv);
+	bool cmdShowImage(int argc, const char **argv);
 
 	static bool lessIgnoreCase(const Common::String &first, const Common::String &second);
 };

@@ -160,12 +160,12 @@ bool GBitmap8::tryLoad() {
 }
 
 int GBitmap8::unload() {
-	delete[] _pixels;
+	Gk3Engine::freeCounted(_pixels);
 	_pixels = nullptr;
 	_width = 0;
 	_height = 0;
 	_pitch = 0;
-	delete[] _palette;
+	Gk3Engine::freeCounted(_palette);
 	_palette = nullptr;
 	_paletteCount = 0;
 	return GResource::unload();
@@ -175,7 +175,7 @@ byte *GBitmap8::allocatePixels(int32 width, int32 height) {
 	_width = width;
 	_height = height;
 	_pitch = (width + 3) & ~3;
-	_pixels = new byte[height * _pitch];
+	_pixels = (byte *)Gk3Engine::allocateCounted(height * _pitch);
 	return _pixels;
 }
 
@@ -193,7 +193,7 @@ void GBitmap8::readImage(int fileHandle, const char *name) {
 		Bmp8Reader reader(data, size, name);
 
 		_paletteCount = reader.getPaletteCount();
-		_palette = new uint32[_paletteCount];
+		_palette = (uint32 *)Gk3Engine::allocateCounted(_paletteCount * sizeof(uint32));
 		reader.getPalette(_palette);
 
 		int32 height = reader.getHeight();
@@ -236,7 +236,7 @@ void GBitmap8::fillRandomBitmap(int fileHandle, const char *name) {
 		ImageReaderProxy reader(data, size, name);
 
 		_paletteCount = 256;
-		_palette = new uint32[_paletteCount];
+		_palette = (uint32 *)Gk3Engine::allocateCounted(_paletteCount * sizeof(uint32));
 
 		for (int32 i = 0; i < _paletteCount; i++) {
 			uint32 high = (uint16)g_engine->getRandomValue();

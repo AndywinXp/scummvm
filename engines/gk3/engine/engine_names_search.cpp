@@ -20,10 +20,20 @@
  */
 
 #include "common/str.h"
+#include "common/textconsole.h"
 
 #include "gk3/gk3.h"
 
 namespace Gk3 {
+
+const char *Gk3Engine::lookupName(const char *const *table, int32 count, int index, const char *function) {
+	if (index < 0 || index >= count) {
+		warning("Gk3Engine::%s(): index %d out of range", function, index);
+		return "";
+	}
+
+	return table[index];
+}
 
 bool Gk3Engine::stringsEqualIgnoreCase(const char *first, const char *second) {
 	return scumm_stricmp(first, second) == 0;
@@ -43,13 +53,11 @@ int Gk3Engine::searchSortedStringTable(const char *const *table, int32 count, co
 	int32 remaining = count;
 	int32 low = 0;
 	int32 high = count - 1;
-
 	if (high < 0)
 		return -1;
 
 	while (true) {
 		int32 half = remaining / 2;
-
 		if (half == 0)
 			break;
 

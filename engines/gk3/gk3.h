@@ -33,6 +33,7 @@
 
 #include "gk3/detection.h"
 #include "gk3/base/rect.h"
+#include "gk3/graphics/display_config.h"
 
 namespace Gk3 {
 
@@ -59,6 +60,8 @@ class Persist;
 class PersistProgress;
 class Point;
 class Rect;
+class SoftLightTables;
+class SoftMultiplyTables;
 class Vec2;
 class Vec3;
 class Vec4;
@@ -155,6 +158,24 @@ private:
 	GMouse *_mouse = nullptr;
 	GRenderOptions *_renderOptions = nullptr;
 	ModelDrawState *_modelDrawState = nullptr;
+	DisplayConfig _displayConfig;
+	byte *_backBufferPixels = nullptr;
+	byte *_zBufferPixels = nullptr;
+	byte *_presentBuffer = nullptr;
+	int32 _displayPitch = 0;
+	int32 *_softRowOffsets = nullptr;
+	GSurface *_backBufferSurface = nullptr;
+	Point _viewportOrigin = Point(0, 0);
+	uint32 _displayFallbackFlags = 0;
+	bool _frameLoopStarted = false;
+	bool _gammaRampActive = false;
+	uint16 _gammaRed[32];
+	uint16 _gammaGreen[64];
+	uint16 _gammaBlue[32];
+	int32 _frameRate = 67;
+	int _paintIndicatorPhase = 1;
+	SoftLightTables *_softLightTables = nullptr;
+	SoftMultiplyTables *_softMultiplyTables = nullptr;
 
 	int32 getEngineTime() const;
 
@@ -183,6 +204,7 @@ public:
 	static InterfaceMgr *getInterfaceMgr();
 	static bool hasInterfaceMgr();
 	int32 getLayerTime();
+	int32 getBaseLayerTime();
 
 	bool hasFeature(EngineFeature f) const override {
 		return f == kSupportsReturnToLauncher;
@@ -300,6 +322,105 @@ public:
 	static const char *sceneHandleToName(int handle);
 	static bool sceneHandleFromName(const char *name, uint32 *handle);
 
+	// Names of enum values for the text saves (engine/engine_names_*.cpp); the index helpers return the table position of a value
+	static const char *lookupName(const char *const *table, int32 count, int index, const char *function);
+	static int highestSetBit(uint32 value);
+	static int bitFlag(int index) { return 1 << index; }
+	static int approachTypeToIndex(int value) { return value; }
+	static int caseToIndex(int value) { return value; }
+	static int nounToIndex(int value) { return value; }
+	static int specTypeToIndex(int value) { return value; }
+	static int verbToIndex(int value) { return value; }
+	static int cameraAngleTypeToIndex(int value) { return value + 1; }
+	static int swingTypeToIndex(int value) { return value; }
+	static int gabeCircleStateToIndex(int value) { return value; }
+	static int invItemToTableIndex(int value) { return value; }
+	static int centerMethodToIndex(int value) { return value; }
+	static int cycleModeToInt(int value) { return value; }
+	static int debugFlagToIndex(int value) { return value + 1; }
+	static int timeblockToIndex(int value) { return value; }
+	static int inventoryStatusToIndex(int value) { return value + 1; }
+	static int intVarToTableIndex(int value) { return value + 1; }
+	static int actorToTableIndex(int value) { return value; }
+	static int gameStateTypeToIndex(int value) { return value; }
+	static int layerTypeToIndex(int value) { return value; }
+	static int insetTypeToIndex(int value) { return value; }
+	static int modelObjectTypeToIndex(int value) { return value; }
+	static int uIKeyTypeToIndex(int value) { return value; }
+	static int reportActionToIndex(int value) { return value; }
+	static int sceneTypeToIndex(int value) { return value; }
+	static int locationToIndex(int value) { return value; }
+	static int flagToTableIndex(int value) { return value + 1; }
+	static int compileModeToIndex(int value) { return value; }
+	static int functionSetToIndex(int value) { return value; }
+
+	static const char *approachTypeToString(int value);
+	static bool stringToApproachType(const char *text, int *value);
+	static const char *getCaseName(int value);
+	static bool parseCaseName(const char *text, int *value);
+	static Common::String nounToString(int noun);
+	static bool stringToNoun(const char *text, int *noun);
+	static const char *verbToString(int value);
+	static bool stringToVerb(const char *text, int *value);
+	static const char *cameraAngleTypeToString(int value);
+	static bool stringToCameraAngleType(const char *text, int *value);
+	static const char *swingTypeToString(int value);
+	static bool stringToSwingType(const char *text, int *value);
+	static const char *gabeCircleStateToString(int value);
+	static bool stringToGabeCircleState(const char *text, int *value);
+	static Common::String getInvItemName(int item);
+	static bool findInvItemByName(const char *text, int *item);
+	static bool findInvItemByNoun(int noun, int *item);
+	static const char *centerMethodToString(int value);
+	static bool stringToCenterMethod(const char *text, int *value);
+	static const char *cycleModeToString(int value);
+	static bool parseCycleMode(const char *text, int *value);
+	static const char *debugFlagToString(int value);
+	static bool parseDebugFlag(const char *text, int *value);
+	static const char *timeblockToCode(int value);
+	static bool parseTimeblockCode(const char *text, int *value);
+	static const char *inventoryStatusToString(int value);
+	static bool stringToInventoryStatus(const char *text, int *value);
+	static const char *getIntVarName(int value);
+	static bool findIntVarByName(const char *text, int *value);
+	static Common::String getActorName(int actor);
+	static bool findActorByName(const char *text, int *actor);
+	static bool findActorByNoun(int noun, int *actor);
+	static Common::String channelDisableFlagsToString(uint32 flags);
+	static bool stringToChannelDisableFlags(const char *text, uint32 *flags);
+	static const char *gameStateTypeToString(int value);
+	static bool stringToGameStateType(const char *text, int *value);
+	static const char *layerTypeToString(int value);
+	static bool stringToLayerType(const char *text, int *value);
+	static const char *boolToString(int value);
+	static bool stringToBool(const char *text, int *value);
+	static const char *insetTypeToString(int value);
+	static bool stringToInsetType(const char *text, int *value);
+	static const char *modelObjectTypeToString(int value);
+	static bool stringToModelObjectType(const char *text, int *value);
+	static const char *getSpecTypeName(int value);
+	static bool findSpecTypeByName(const char *text, int *value);
+	static const char *uIKeyTypeToString(int value);
+	static bool stringToUIKeyType(const char *text, int *value);
+	static const char *reportActionToString(int value);
+	static bool parseReportAction(const char *text, int *value);
+	static Common::String reportOutputToString(uint32 output);
+	static bool parseReportOutput(const char *text, uint32 *output);
+	static Common::String reportContentToString(uint32 content);
+	static bool parseReportContent(const char *text, uint32 *content);
+	static const char *getScoreName(int value);
+	static bool lookupScoreName(const char *text, int *value);
+	static const char *sceneTypeToString(int value);
+	static bool stringToSceneType(const char *text, int *value);
+	static const char *locationToCode(int value);
+	static bool parseLocationCode(const char *text, int *value);
+	static const char *getFlagName(int value);
+	static bool findFlagByName(const char *text, int *value);
+	static const char *getCompileModeName(int value);
+	static bool parseCompileMode(const char *text, int *value);
+	static const char *getFunctionSetName(int value);
+	static bool parseFunctionSet(const char *text, int *value);
+
 	// Lookups of the model, animation and scene tables; defined by the graphics packages that own those classes
 	GModel *getModel(int handle);
 	GAnim *getAnim(int handle);
@@ -412,6 +533,13 @@ public:
 	void addAllocatedBytes(int32 bytes);
 	void removeAllocatedBytes(int32 bytes);
 	uint32 getAllocatedBytes() const { return _allocatedBytes; }
+	static void *allocateCounted(size_t size);
+	static void freeCounted(void *block);
+
+	// Physical memory and machine names (engine/engine_system_info.cpp)
+	static uint32 getTotalPhysicalMemory();
+	static const char *getComputerName();
+	static const char *getUserName();
 
 	// Screen metrics, display surfaces and mouse position (engine/engine_screen.cpp, engine_display.cpp)
 	void initScreenMetrics();
@@ -439,6 +567,35 @@ public:
 	void flip();
 	void lockSoftwareBuffers();
 	void unlockSoftwareBuffers();
+	bool drawPaintIndicator(bool second, int red, int green, int blue);
+	void createDisplaySprites();
+	void releaseDisplaySprites();
+	void setMouse(GMouse *mouse) { _mouse = mouse; }
+
+	// Display surfaces, gamma and presentation (engine/engine_presentation.cpp)
+	void setupDisplay();
+	void releaseDisplay();
+	void presentBackBuffer(const Rect *clientRect);
+	void applyGammaRamp(float gamma);
+	static Point resolveStartupResolution(bool hasWidth, int32 width, bool hasHeight, int32 height);
+	static bool parseRasterizerName(const char *name, int *type);
+	static Common::String getRasterizerTypeName(int type);
+	const DisplayConfig &getDisplayConfig() const { return _displayConfig; }
+	GSurface *getBackBufferSurface() const { return _backBufferSurface; }
+	const int32 *getSoftRowOffsets() const { return _softRowOffsets; }
+	bool hasGammaControl() const { return _backBufferPixels != nullptr; }
+	SoftLightTables *getSoftLightTables() const { return _softLightTables; }
+	SoftMultiplyTables *getSoftMultiplyTables() const { return _softMultiplyTables; }
+	uint32 getDisplayFlags() const { return _displayFlags; }
+	uint32 getDisplayFallbackFlags() const { return _displayFallbackFlags; }
+	const Point *getViewportOrigin() const { return &_viewportOrigin; }
+
+	// Frame loop (engine/engine_loop.cpp); renderFullFrame, updateResources and onSceneChanged are defined by the game engine members
+	bool pumpMessages();
+	void runFrame();
+	void renderFullFrame(int32 time);
+	void updateResources(uint32 elapsed);
+	void onSceneChanged(int redraw);
 
 	static void appendToSemicolonList(Common::String *list, const Common::String &item);
 	static void prependToSemicolonList(Common::String *list, const Common::String &item);

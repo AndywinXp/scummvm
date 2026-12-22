@@ -27,13 +27,16 @@
 
 #include "gk3/console.h"
 #include "gk3/gk3.h"
+#include "gk3/graphics/g_surface.h"
 #include "gk3/reg_exp.h"
 #include "gk3/resources/barn_file_mgr.h"
+#include "gk3/resources/file_mgr.h"
 
 namespace Gk3 {
 
 Console::Console() : GUI::Debugger() {
 	registerCmd("listresources", WRAP_METHOD(Console, cmdListResources));
+	registerCmd("showimage", WRAP_METHOD(Console, cmdShowImage));
 }
 
 Console::~Console() {
@@ -82,6 +85,37 @@ bool Console::cmdListResources(int argc, const char **argv) {
 		debugPrintf("Wrote %u resource names to '%s'\n", names.size(), fileName.c_str());
 
 	return true;
+}
+
+bool Console::cmdShowImage(int argc, const char **argv) {
+	if (argc < 2) {
+		debugPrintf("Usage: showimage <resource name>\n");
+		return true;
+	}
+
+	GSurface *screen = g_engine->getBackBufferSurface();
+	if (!screen) {
+		debugPrintf("The display is not set up\n");
+		return true;
+	}
+
+	Common::String name = argv[1];
+	if (name.hasSuffixIgnoreCase(".bmp"))
+		name = name.substr(0, name.size() - 4);
+
+	Common::String fileName = name + ".bmp";
+	if (!g_engine->getFileMgr()->fileExists(fileName.c_str())) {
+		debugPrintf("Resource '%s' not found\n", fileName.c_str());
+		return true;
+	}
+
+	GSurface image(false);
+
+	image.loadBitmap(name.c_str(), 0, 0, 2);
+	screen->fillRect(0, nullptr, nullptr);
+	screen->blit(&image, 0, 0, nullptr, nullptr);
+	debugPrintf("Showing '%s' (%dx%d)\n", fileName.c_str(), image.getWidth(), image.getHeight());
+	return false;
 }
 
 } // End of namespace Gk3

@@ -47,12 +47,20 @@ MODULE_OBJS = \
 	config/static_config.o \
 	dev/executable_journal.o \
 	engine/engine_bitmaps.o \
+	engine/engine_display_options.o \
 	engine/engine_errors.o \
 	engine/engine_memory.o \
+	engine/engine_names_cases.o \
+	engine/engine_names_enums.o \
+	engine/engine_names_game.o \
+	engine/engine_names_nouns.o \
 	engine/engine_names_search.o \
+	engine/engine_names_verbs.o \
+	engine/engine_presentation.o \
 	engine/engine_resources.o \
 	engine/engine_screen.o \
 	engine/engine_strings.o \
+	engine/engine_system_info.o \
 	engine/g_render_options.o \
 	events/action_event.o \
 	events/cursor_time_event.o \
@@ -64,6 +72,7 @@ MODULE_OBJS = \
 	events/screen_size_changed_event.o \
 	graphics/blinker.o \
 	graphics/bmp24_reader.o \
+	graphics/bmp24_writer.o \
 	graphics/bmp8_reader.o \
 	graphics/boundary.o \
 	graphics/bounding_box.o \
@@ -78,7 +87,9 @@ MODULE_OBJS = \
 	graphics/image_writer.o \
 	graphics/image_writer_proxy.o \
 	graphics/mn16_reader.o \
+	graphics/mn16_writer.o \
 	graphics/mn24_reader.o \
+	graphics/mn24_writer.o \
 	graphics/mul_reader_v1.o \
 	graphics/mul_reader_v2.o \
 	graphics/pixel_utils.o \

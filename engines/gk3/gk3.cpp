@@ -23,6 +23,7 @@
 #include "gk3/console.h"
 #include "gk3/base/notify.h"
 #include "gk3/engine/g_render_options.h"
+#include "gk3/host/g_mouse.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/resources/barn_file_mgr.h"
 #include "gk3/resources/file_mgr.h"
@@ -55,6 +56,8 @@ Gk3Engine::Gk3Engine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(
 
 Gk3Engine::~Gk3Engine() {
 	freeResourceTables();
+	releaseDisplay();
+	delete _mouse;
 	delete _renderOptions;
 	ClassInfo::destroyAll();
 	delete _defaultPathMgr;
@@ -395,23 +398,24 @@ void Gk3Engine::initResourceManagers() {
 }
 
 Common::Error Gk3Engine::run() {
-	Graphics::PixelFormat format(2, 5, 6, 5, 0, 11, 5, 0, 0);
-	initGraphics(640, 480, &format);
-
+	setupDisplay();
 	initResourceManagers();
 
 	setDebugger(new Console());
 
 	Common::Event e;
 	Graphics::FrameLimiter limiter(g_system, 60);
+	Rect clientRect = _clipRect;
 
 	while (!shouldQuit()) {
+		limiter.startFrame();
+
 		while (g_system->getEventManager()->pollEvent(e)) {
 		}
 
+		presentBackBuffer(&clientRect);
+		advanceFrameCounter();
 		limiter.delayBeforeSwap();
-		g_system->updateScreen();
-		limiter.startFrame();
 	}
 
 	return Common::kNoError;

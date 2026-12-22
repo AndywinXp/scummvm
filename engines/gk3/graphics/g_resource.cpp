@@ -70,6 +70,14 @@ GResource::~GResource() {
 	_serial = 0;
 }
 
+void *GResource::operator new(size_t size) {
+	return Gk3Engine::allocateCounted(size);
+}
+
+void GResource::operator delete(void *block) {
+	Gk3Engine::freeCounted(block);
+}
+
 char *GResource::init(const char *name) {
 	_lockCount = 0;
 	_loaded = 0;

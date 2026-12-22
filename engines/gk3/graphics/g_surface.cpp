@@ -49,6 +49,14 @@ GSurface::~GSurface() {
 	release();
 }
 
+void *GSurface::operator new(size_t size) {
+	return Gk3Engine::allocateCounted(size);
+}
+
+void GSurface::operator delete(void *block) {
+	Gk3Engine::freeCounted(block);
+}
+
 uint32 GSurface::adjustTextureSize(Point *size) {
 	int32 width = size->x;
 	uint32 result;

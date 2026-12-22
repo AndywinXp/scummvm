@@ -19,6 +19,7 @@
  *
  */
 
+#include "common/endian.h"
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
@@ -27,12 +28,44 @@
 
 namespace Gk3 {
 
+static const size_t kCountedHeaderSize = 8;
+
 void Gk3Engine::addAllocatedBytes(int32 bytes) {
 	_allocatedBytes += bytes;
 }
 
 void Gk3Engine::removeAllocatedBytes(int32 bytes) {
 	_allocatedBytes -= bytes;
+}
+
+void *Gk3Engine::allocateCounted(size_t size) {
+	byte *block = (byte *)malloc(size + kCountedHeaderSize);
+
+	while (!block) {
+		if (!g_engine || !g_engine->reclaimMemory(1000000))
+			error("Out of memory (requested %u bytes).", (uint)size);
+
+		block = (byte *)malloc(size + kCountedHeaderSize);
+	}
+
+	WRITE_UINT32(block, (uint32)size);
+
+	if (g_engine)
+		g_engine->addAllocatedBytes((int32)size);
+
+	return block + kCountedHeaderSize;
+}
+
+void Gk3Engine::freeCounted(void *block) {
+	if (!block)
+		return;
+
+	byte *start = (byte *)block - kCountedHeaderSize;
+
+	if (g_engine)
+		g_engine->removeAllocatedBytes((int32)READ_UINT32(start));
+
+	free(start);
 }
 
 void Gk3Engine::setCacheMemoryLimit(uint32 limit) {

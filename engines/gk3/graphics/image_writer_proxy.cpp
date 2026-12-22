@@ -21,7 +21,10 @@
 
 #include "common/textconsole.h"
 
+#include "gk3/graphics/bmp24_writer.h"
 #include "gk3/graphics/image_writer_proxy.h"
+#include "gk3/graphics/mn16_writer.h"
+#include "gk3/graphics/mn24_writer.h"
 #include "gk3/graphics/png_writer.h"
 
 namespace Gk3 {
@@ -32,9 +35,13 @@ ImageWriterProxy::ImageWriterProxy(int32 width, int32 height, int format, bool w
 		_writer = new PngWriter(width, height, 24);
 		break;
 	case 2:
+		_writer = new Bmp24Writer(width, height);
+		break;
 	case 4:
+		_writer = new Mn24Writer(width, height, writeMagic);
+		break;
 	case 5:
-		warning("ImageWriterProxy::ImageWriterProxy(): the writer for format %d is not available", format);
+		_writer = new Mn16Writer(width, height, writeMagic);
 		break;
 	default:
 		break;

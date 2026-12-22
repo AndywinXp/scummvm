@@ -38,6 +38,9 @@ public:
 	GResource(void *unused, const char *name);
 	virtual ~GResource();
 
+	static void *operator new(size_t size);
+	static void operator delete(void *block);
+
 	virtual int load();
 	virtual int unload();
 	virtual int lock();

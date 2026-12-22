@@ -33,8 +33,8 @@ class GMouse {
 public:
 	static GMouse &instance();
 
-	GMouse();
-	~GMouse();
+	GMouse() : _started(false), _underSurface(0), _workSurface(0), _lastRect(Rect::zero), _savedRect(Rect::zero), _nextTick(0), _showCount(0), _period(0) {}
+	~GMouse() {}
 
 	void init(const Point *size, int period);
 	void shutdown();

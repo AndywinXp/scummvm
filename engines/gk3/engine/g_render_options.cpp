@@ -36,4 +36,11 @@ GRenderOptions::GRenderOptions() {
 	_flags |= 2;
 }
 
+float GRenderOptions::getDefaultGamma() {
+	if (_defaultGamma < 0.0f)
+		_defaultGamma = 1.0f;
+
+	return _defaultGamma;
+}
+
 } // End of namespace Gk3
