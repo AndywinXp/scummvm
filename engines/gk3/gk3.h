@@ -27,6 +27,7 @@
 #include "common/util.h"
 #include "common/system.h"
 #include "common/error.h"
+#include "common/random.h"
 #include "common/str.h"
 #include "engines/engine.h"
 
@@ -41,6 +42,9 @@ class BlitFx;
 class ClassInfo;
 class FileMgr;
 class GBitmap8;
+class GMouse;
+class GRenderOptions;
+class GResource;
 class GResourceTable;
 class GSprite;
 class GSurface;
@@ -97,7 +101,61 @@ private:
 	uint32 _persistSessionSerialCounter;
 	int32 _surfaceMemoryUsed = 0;
 
+	Common::RandomSource _randomSource;
+	uint32 _engineFlags = 0x40004;
+	uint32 _frameCounter = 1;
+	uint32 _lastIdleFrameCounter = 0xFFFFFFFF;
+	bool _softwareRenderer = true;
+	bool _hardwareRenderer = false;
+	bool _usedDefaultRes = false;
+	uint32 _allocatedBytes = 0;
+	uint32 _cacheMemoryLimit = 0;
+	uint32 _surfaceMemoryLimit = 0;
+
+	GResourceTable *_spriteTable = nullptr;
+	GResourceTable *_textureTable = nullptr;
+	GResourceTable *_bitmap8Table = nullptr;
+	GResourceTable *_modelTable = nullptr;
+	GResourceTable *_animTable = nullptr;
+	GResourceTable *_effectTable = nullptr;
+	GResourceTable *_sceneTable = nullptr;
+
+	int _primarySprite = 0;
+	int _screen2Sprite = 0;
+	int _secondarySprite = 0;
+	int _zBufferSprite = 0;
+	Rect _clipRect = Rect(0, 0, 640, 480);
+	Point _windowOrigin = Point(0, 0);
+	int _suspended = 0;
+	bool _initialized = false;
+	bool _usePageFlip = false;
+	int _flipBackBufferCount = 0;
+	uint32 _displayFlags = 0;
+	int32 _startupWidth = 640;
+	int32 _startupHeight = 480;
+	Point _screenSize = Point(640, 480);
+	Point _screenCenter = Point(320, 240);
+	float _screenAspect = 640.0f / 480.0f;
+	float _screenInvAspect = 480.0f / 640.0f;
+	Rect _screenRectCopy = Rect(0, 0, 640, 480);
+	Rect _screenRectCopy2 = Rect(0, 0, 640, 480);
+	Rect _screenRectCopy3 = Rect(0, 0, 640, 480);
+	Rect _screenRectCopy4 = Rect(0, 0, 640, 480);
+	Rect _bottomBandRect = Rect(0, 0, 0, 0);
+	int32 _softwareBufferLockDepth = 0;
+	uint16 *_softBackBufferBits = nullptr;
+	uint16 *_softDepthBufferBits = nullptr;
+	GMouse *_mouse = nullptr;
+	GRenderOptions *_renderOptions = nullptr;
+
 	int32 getEngineTime() const;
+
+	void createResourceTables();
+	void freeResourceTables();
+	static int makeResourceHandle(const GResource *resource, int32 index);
+	void *getHandleObject(GResourceTable *table, int handle, const char *function);
+	GResource *findLeastRecentlyUsed(GResourceTable **tables, int32 count);
+	GResource *findOldestUnlocked(GResourceTable *sprites, GResourceTable *textures);
 
 	void initResourceManagers();
 	bool showInvalidPathsError(const Common::String &paths);
@@ -173,29 +231,136 @@ public:
 	int32 getSurfaceMemoryUsed() const { return _surfaceMemoryUsed; }
 	void addSurfaceMemoryUsed(int32 bytes) { _surfaceMemoryUsed += bytes; }
 
-	// Engine services used by the 2D graphics classes; declared only, defined by the engine piece
+	// Engine services: frame counter, flags, renderer kind, errors (engine/engine_resources.cpp, engine_errors.cpp)
 	uint32 getFrameCounter() const;
+	void advanceFrameCounter();
 	uint32 getEngineFlags() const;
+	void setEngineFlags(uint32 flags);
 	uint32 getRenderOptionFlags() const;
+	GRenderOptions *getRenderOptions() const { return _renderOptions; }
 	bool isSoftwareRenderer() const;
 	bool isHardwareRenderer() const;
+	void setRendererKind(bool software, bool hardware);
 	int32 getRandomValue();
 	void reportMissingResource(const char *kind, const char *name);
+	void fatalReadError(const char *name);
+	void onOutOfMemory();
+
+	// Names of the graphics option values (engine/engine_strings.cpp)
+	static const char *blitFunctionToString(int value);
+	static bool parseBlitFunction(const char *text, int *value);
+	static const char *noneOldToString(int value);
+	static bool parseNoneOld(const char *text, int *value);
+	static const char *shadowTypeToString(int value);
+	static bool parseShadowType(const char *text, int *value);
+	static const char *sceneShadeModeToString(int value);
+	static bool parseSceneShadeMode(const char *text, int *value);
+	static const char *modelShadeModeToString(int value);
+	static bool parseModelShadeMode(const char *text, int *value);
+	static const char *surfaceQualityToString(int value);
+	static bool parseSurfaceQuality(const char *text, int *value);
+
+	// Resource tables and handles (engine/engine_resources.cpp)
 	GResourceTable *getSpriteTable() const;
 	GResourceTable *getTextureTable() const;
 	GResourceTable *getBitmap8Table() const;
 	GSprite *getSpriteObject(int handle);
 	GTexture *getTexture(int handle);
 	GBitmap8 *getBitmap8Object(int handle);
+
+	// Sprites (engine/engine_sprites.cpp)
+	int getSprite(const char *name, int loadNow, int flags);
+	int loadSprite(const char *name, int flags);
 	int createSprite(const char *name, int32 width, int32 height, int flags);
-	void releaseSpriteRef(int handle);
 	void blitSprite(int destination, int source, const Point *position, const Rect *sourceRect, const BlitFx *fx);
-	int createTexture(const char *name, int32 width, int32 height, int flags);
-	void unlockTexture(int handle);
+	void blitTextureToSprite(int spriteHandle, int textureHandle, const Point *position, const Rect *clipRect, const BlitFx *fx);
+	void addSpriteRef(int handle);
+	void releaseSpriteRef(int handle);
+	void reloadSpriteByName(const char *name);
+	const Point *getSpriteSize(int handle);
+	void setSpriteTransparent(int handle, uint8 transparent);
+	void setSpritePixelHitTest(int handle, bool enabled);
+	void unloadSpriteIfUnused(int handle);
+	bool isSpritePixelOpaque(int handle, const Point *point);
+	void *lockSpritePixels(int handle, int32 *pitch);
+	bool saveSprite(int handle, const char *name, int unused);
+	void resizeSprite(int handle, const Point *size, bool force);
+	void unlockSpritePixels(int handle);
+	bool copySpriteName(int handle, char *destination, int32 size);
+	uint32 getSpritePixel(int handle, int32 x, int32 y);
+	void unloadUnreferencedSprites();
+	void reloadSprites();
+	void fillSpriteRectFactor(int handle, uint32 color, const Rect *rect, float factor);
+	void fillSpriteRect(int handle, uint32 color, const Rect *rect, const BlitFx *fx);
+	int getSpriteHandle(const char *name, int loadNow, int flags);
+
+	// Textures (engine/engine_textures.cpp)
+	int loadTexture(const char *name, int loadNow, int format, int quality);
+	int createTexture(const char *name, int32 width, int32 height, int format);
+	void unloadTexture(int handle);
+	int lockTexture(int handle);
+	int unlockTexture(int handle);
 	Point getTextureSize(int handle);
+	void unloadAllTextures();
+	void reloadTextures();
+	void copyTexture(int destination, int source, const Point *position, const Rect *clipRect, const BlitFx *fx);
+	int loadTextureHandle(const char *name, int loadNow, int format);
+
+	// 8 bit bitmaps (engine/engine_bitmaps.cpp)
+	int getBitmap8(const char *name, int loadNow);
+	int loadBitmap8(const char *name);
 	int createBitmap8(const char *name, int32 width, int32 height);
+	byte *lockBitmap8Pixels(int handle, int32 *pitch);
 	void unlockBitmap8Pixels(int handle);
 	Point getBitmap8Size(int handle);
+	void unloadBitmap8IfUnused(int handle);
+	bool getBitmap8Name(int handle, char *destination, int32 size);
+	byte getBitmap8Pixel(int handle, int32 x, int32 y);
+	void unloadUnusedBitmap8s();
+	int getBitmap8Handle(const char *name, int loadNow);
+
+	// Memory limits and resource eviction (engine/engine_memory.cpp, engine_memory_limits.cpp)
+	void setMemoryLimits(uint32 totalBytes, int percentSurface, int percentSceneCache);
+	void setCacheMemoryLimit(uint32 limit);
+	bool enforceMemoryLimit();
+	void unloadResourcesByAge(uint32 firstStamp, uint32 lastStamp);
+	bool reclaimMemory(int32 bytes);
+	bool evictResourcesUntil(uint32 targetBytes);
+	bool setSurfaceMemoryLimit(uint32 limit);
+	bool enforceSurfaceMemoryLimit();
+	void unloadObjectsUsedBetween(uint32 firstStamp, uint32 lastStamp);
+	bool unloadOldestUntil(uint32 targetBytes);
+	void dumpLoadedObjects();
+	void addAllocatedBytes(int32 bytes);
+	void removeAllocatedBytes(int32 bytes);
+	uint32 getAllocatedBytes() const { return _allocatedBytes; }
+
+	// Screen metrics, display surfaces and mouse position (engine/engine_screen.cpp, engine_display.cpp)
+	void initScreenMetrics();
+	int32 getScreenWidth() const { return _startupWidth; }
+	int32 getScreenHeight() const { return _startupHeight; }
+	const Point *getScreenSize() const { return &_screenSize; }
+	const Point *getScreenCenter() const { return &_screenCenter; }
+	float getScreenAspect() const { return _screenAspect; }
+	float getScreenInvAspect() const { return _screenInvAspect; }
+	const Rect *getScreenRectCopy() const { return &_screenRectCopy; }
+	const Rect *getScreenRectCopy2() const { return &_screenRectCopy2; }
+	const Rect *getScreenRectCopy3() const { return &_screenRectCopy3; }
+	const Rect *getScreenRectCopy4() const { return &_screenRectCopy4; }
+	const Rect *getBottomBandRect() const { return &_bottomBandRect; }
+	int getPrimarySprite() const { return _primarySprite; }
+	int getScreen2Sprite() const { return _screen2Sprite; }
+	int getSecondarySprite() const { return _secondarySprite; }
+	int getZBufferSprite() const { return _zBufferSprite; }
+	GMouse *getMouse() const { return _mouse; }
+	int getBufferCount() const;
+	Rect clientToScreenRect(const Rect *clientRect) const;
+	Point *getMousePosition(Point *position);
+	void setMousePosition(const Point *position);
+	void fillRects(uint32 color, const Rect *rects, int32 count);
+	void flip();
+	void lockSoftwareBuffers();
+	void unlockSoftwareBuffers();
 
 	static void appendToSemicolonList(Common::String *list, const Common::String &item);
 	static void prependToSemicolonList(Common::String *list, const Common::String &item);

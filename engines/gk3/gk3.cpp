@@ -22,6 +22,7 @@
 #include "gk3/gk3.h"
 #include "gk3/console.h"
 #include "gk3/base/notify.h"
+#include "gk3/engine/g_render_options.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/resources/barn_file_mgr.h"
 #include "gk3/resources/file_mgr.h"
@@ -46,12 +47,15 @@ Gk3Engine::Gk3Engine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(
 	_firstClassInfo(nullptr), _lastClassInfo(nullptr), _classInfoCount(0), _nextClassInfoSerial(1),
 	_inFatalError(0), _pauseCount(0), _win32TimeOffset(syst->getMillis()), _lastLocalUpdateTime(0),
 	_timeOffset(43200000), _timeFreezeTime(0), _baseSystemTime(0), _timeMultiplier(1.0),
-	_screenRect(0, 0, 640, 480), _persistSessionSerialCounter(0xFFFFFFFF) {
+	_screenRect(0, 0, 640, 480), _persistSessionSerialCounter(0xFFFFFFFF), _randomSource("gk3") {
 	g_engine = this;
 	_fileMgr = new FileMgr();
+	createResourceTables();
 }
 
 Gk3Engine::~Gk3Engine() {
+	freeResourceTables();
+	delete _renderOptions;
 	ClassInfo::destroyAll();
 	delete _defaultPathMgr;
 	delete _barnFileMgr;

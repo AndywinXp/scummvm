@@ -67,6 +67,8 @@ public:
 	int32 computeMipLevels();
 	void buildMipLevel(int level);
 
+	uint32 getFlags() const { return _flags; }
+
 private:
 	GSurface **_surfaces;
 	uint32 _flags;

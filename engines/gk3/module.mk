@@ -45,6 +45,13 @@ MODULE_OBJS = \
 	config/persist_config_file.o \
 	config/static_config.o \
 	dev/executable_journal.o \
+	engine/engine_bitmaps.o \
+	engine/engine_errors.o \
+	engine/engine_memory.o \
+	engine/engine_resources.o \
+	engine/engine_screen.o \
+	engine/engine_strings.o \
+	engine/g_render_options.o \
 	events/action_event.o \
 	events/cursor_time_event.o \
 	events/event1029.o \
@@ -57,16 +64,26 @@ MODULE_OBJS = \
 	graphics/bmp24_reader.o \
 	graphics/bmp8_reader.o \
 	graphics/display_config.o \
+	graphics/g_auto_bitmap8.o \
+	graphics/g_bitmap8.o \
+	graphics/g_resource.o \
+	graphics/g_surface.o \
 	graphics/image_reader.o \
 	graphics/image_reader_proxy.o \
 	graphics/image_writer.o \
 	graphics/image_writer_proxy.o \
 	graphics/mn16_reader.o \
 	graphics/mn24_reader.o \
+	graphics/mul_reader_v1.o \
+	graphics/mul_reader_v2.o \
 	graphics/pixel_utils.o \
 	graphics/png_reader.o \
 	graphics/png_writer.o \
+	graphics/soft_light_tables.o \
 	graphics/soft_multiply_tables.o \
+	graphics/surface_blend_processor.o \
+	graphics/surface_rect_processor.o \
+	graphics/surface_tint_processor.o \
 	host/registry.o \
 	interface/app.o \
 	interface/control_list.o \

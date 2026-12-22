@@ -68,6 +68,8 @@ public:
 	void unlockBits();
 	GSurface *getSurface();
 
+	uint32 getFlags() const { return _flags; }
+
 private:
 	void initMembers();
 
