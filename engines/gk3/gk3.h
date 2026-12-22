@@ -41,11 +41,14 @@ class BarnFileMgr;
 class BlitFx;
 class ClassInfo;
 class FileMgr;
+class GAnim;
 class GBitmap8;
+class GModel;
 class GMouse;
 class GRenderOptions;
 class GResource;
 class GResourceTable;
+class GScene;
 class GSprite;
 class GSurface;
 class GTexture;
@@ -59,6 +62,10 @@ class Rect;
 class Vec2;
 class Vec3;
 class Vec4;
+class BoundingBox;
+struct GVertex;
+struct ModelDrawState;
+struct Plane;
 struct PixelFormatInfo;
 
 enum ExecutableMode {
@@ -147,6 +154,7 @@ private:
 	uint16 *_softDepthBufferBits = nullptr;
 	GMouse *_mouse = nullptr;
 	GRenderOptions *_renderOptions = nullptr;
+	ModelDrawState *_modelDrawState = nullptr;
 
 	int32 getEngineTime() const;
 
@@ -259,6 +267,76 @@ public:
 	static bool parseModelShadeMode(const char *text, int *value);
 	static const char *surfaceQualityToString(int value);
 	static bool parseSurfaceQuality(const char *text, int *value);
+
+	// String table search and handle/name converters (engine/engine_names_search.cpp, engine_names_handles.cpp, engine_names_refs.cpp)
+	static bool stringsEqualIgnoreCase(const char *first, const char *second);
+	static int searchStringTable(const char *const *table, int32 count, const char *key, bool caseSensitive);
+	static int searchSortedStringTable(const char *const *table, int32 count, const char *key, bool caseSensitive);
+
+	static const char *objectNameOrEmpty(const GResource *object);
+	static const char *textureToName(void *texture);
+	static bool textureFromName(const char *name, void **texture);
+	static const char *spriteHandleToName(int handle);
+	static bool spriteHandleFromName(const char *name, int *handle);
+	static const char *textureHandleToName(int handle);
+	static bool textureHandleFromName(const char *name, int *handle);
+	static const char *bitmap8HandleToName(int handle);
+	static bool bitmap8HandleFromName(const char *name, int *handle);
+
+	static Common::String formatModelRef(const GModel *model);
+	static Common::String formatAnimRef(const GAnim *anim);
+	static Common::String modelHandleToStringVia(int handle);
+	static Common::String animHandleToStringVia(int handle);
+	static bool parseModelRef(const char *text, int *handle);
+	static bool parseAnimRef(const char *text, int *handle);
+	static Common::String modelToString(void *model);
+	static bool modelFromString(const char *text, void **model);
+	static Common::String animToString(void *anim);
+	static bool animFromString(const char *text, void **anim);
+	static Common::String modelHandleToString(int handle);
+	static bool modelHandleFromString(const char *text, int *handle);
+	static Common::String animHandleToString(int handle);
+	static bool animHandleFromString(const char *text, int *handle);
+	static const char *sceneHandleToName(int handle);
+	static bool sceneHandleFromName(const char *name, uint32 *handle);
+
+	// Lookups of the model, animation and scene tables; defined by the graphics packages that own those classes
+	GModel *getModel(int handle);
+	GAnim *getAnim(int handle);
+	GScene *getScene(int handle);
+	int findOrCreateModelHandle(const char *name, int type, int loadNow);
+	int loadAnimHandle(const char *name, int factoryId, int lock);
+	int loadSceneHandle(const char *name, int lock);
+
+	// Hooks used by the 3D model classes; defined by the engine, camera, scene and renderer packages
+	ModelDrawState *getModelDrawState() const { return _modelDrawState; }
+	int32 getFrameRate() const;
+	float getCameraHorizontalAngle() const;
+	const Vec3 *getLightPosition() const;
+	const Vec3 *getCameraPosition();
+	void setGlobalLight(const Vec3 *position);
+	int getShadowType() const;
+	bool getDebugManagerFlag(int flag) const;
+	bool snapPointToFloor(Vec3 *point, uint32 *colorBytes);
+	void preloadGenericsFile(const char *name, const char *context);
+	void resetDrawnExtents();
+	void zeroSoftExtents();
+	Rect getDrawnExtents();
+	GTexture *getTexMgrDebugTexture(int32 width, int32 height);
+	static uint32 packColor(const Vec3 *rgb);
+	static Plane *planeFromTriangle(Plane *out, const Vec3 *first, const Vec3 *second, const Vec3 *third);
+	static Vec3 *triangleNormal(Vec3 *out, const Vec3 *first, const Vec3 *second, const Vec3 *third);
+	static bool segmentPolygonIntersect(const Vec3 *start, const Vec3 *end, const Vec3 *vertices, int32 vertexCount, const Plane *plane, Vec3 *hit, const Vec2 *uvs, Vec2 *hitUv);
+	static bool segmentBoxIntersect(const Vec3 *start, const Vec3 *end, const BoundingBox *box, Vec3 *hit);
+	static bool pointInTriangle(const Vec3 *point, const Vec3 *triangle, const Plane *plane, int first, int second);
+	static bool pushSphereOutOfTriangleFace(Vec3 *center, float radius, const Plane *plane, const Vec3 *triangle);
+	static bool pushSphereOutOfTriangleEdges(Vec3 *center, float radius, const Plane *plane, const Vec3 *triangle);
+	static int32 getClipFlags(const Vec3 *points, int32 count);
+	static void drawWireBox(const Vec3 *corners, uint32 color);
+	static void drawPerspectiveTriangles(GVertex *vertices, int32 vertexCount, const uint16 *faces, int32 faceCount, uint32 clipFlags, const uint32 *faceColors, bool translucent);
+	static void drawAffineTriangles(GVertex *vertices, int32 vertexCount, const uint16 *faces, int32 faceCount, uint32 clipFlags, const uint32 *faceColors);
+	static void drawFlatTriangles(GVertex *vertices, int32 vertexCount, const uint16 *faces, int32 faceCount, uint32 clipFlags, const uint32 *faceColors);
+	static void drawFacesHardware(GVertex *vertices, int32 vertexCount, const uint16 *faces, int32 faceCount, uint32 clipFlags, const uint32 *faceColors, bool shadowPass);
 
 	// Resource tables and handles (engine/engine_resources.cpp)
 	GResourceTable *getSpriteTable() const;
@@ -386,6 +464,7 @@ public:
 	static Common::String toString(const Vec4 *value);
 	static Common::String toString(const Point *value);
 	static Common::String handleToString(uint32 handle);
+	static bool handleFromString(const char *text, int *handle);
 
 	static bool fromString(const char *text, bool *value);
 	static bool fromString(const char *text, char *value);

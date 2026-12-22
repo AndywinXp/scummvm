@@ -122,6 +122,22 @@ Common::String Gk3Engine::handleToString(uint32 handle) {
 	return result;
 }
 
+bool Gk3Engine::handleFromString(const char *text, int *handle) {
+	if (*text == '\0') {
+		*handle = 0;
+		return true;
+	}
+
+	int32 low;
+	int32 high;
+
+	if (!fromString(text, &low) || !skipPastChar(&text, ':') || !fromString(text, &high))
+		return false;
+
+	*handle = ((uint32)high << 16) | ((uint32)low & 0xFFFF);
+	return true;
+}
+
 bool Gk3Engine::fromString(const char *text, bool *value) {
 	if (text == nullptr || *text == '\0')
 		return false;

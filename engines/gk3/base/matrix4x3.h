@@ -26,6 +26,8 @@
 
 namespace Gk3 {
 
+class Quaternion;
+
 class Matrix4x3 {
 public:
 	void translateBy(const float *translation);
@@ -58,6 +60,34 @@ public:
 	float translateZ;
 
 	static const Matrix4x3 identity;
+
+private:
+	static float vectorDot(const float *a, const float *b);
+	static void vectorCross(const float *a, const float *b, float *cross);
+	static void matrixMultiply(const float *a, const float *b, float *product);
+	static void adjointTranspose(const float *matrix, float *adjointTransposed);
+	static Quaternion makeQuaternion(float x, float y, float z, float w);
+	static Quaternion quaternionConjugate(const Quaternion &quaternion);
+	static Quaternion quaternionMultiply(const Quaternion &left, const Quaternion &right);
+	static Quaternion quaternionScale(const Quaternion &quaternion, float scale);
+	static Quaternion quaternionFromMatrix(const float *matrix);
+	static float matrixNorm(const float *matrix, int transposed);
+	static float normInf(const float *matrix);
+	static float normOne(const float *matrix);
+	static int findMaxCol(const float *matrix);
+	static void makeReflector(const float *v, float *u);
+	static void reflectCols(float *matrix, const float *u);
+	static void reflectRows(float *matrix, const float *u);
+	static void doRank1(float *matrix, float *rotation);
+	static void doRank2(float *matrix, const float *adjointTransposed, float *rotation);
+	static float polarDecomp(const float *matrix, float *rotation, float *symmetric);
+	static void spectDecomp(float *eigenvalues, const float *symmetric, float *eigenvectors);
+	static Quaternion snuggle(Quaternion quaternion, float *eigenvalues);
+	static void decompAffine(const float *affine, float *parts);
+	static double determinant2x2(double a0, double a1, double a2, double b0, double b1, double b2);
+	static double determinant3x3(double a1, double a2, double a3, double a4, double a5, double a6, double a7, double a8, double a9);
+	static double determinant(const double *m);
+	static void adjugate(double *m);
 };
 
 } // End of namespace Gk3

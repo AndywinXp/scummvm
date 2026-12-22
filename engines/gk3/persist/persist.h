@@ -52,6 +52,7 @@ class GConfigFile;
 class GenericTimerArray;
 class Layer;
 class LinkWindow;
+class Matrix4x3;
 class PersistLoadDb;
 class PersistSaveDb;
 class PersistScope;
@@ -158,6 +159,7 @@ public:
 	static bool persistVec3(Persist *persist, const char *name, Vec3 *value, const Vec3 *defaultValue);
 	static bool persistVec4(Persist *persist, const char *name, Vec4 *value, const Vec4 *defaultValue);
 	static bool persistVec4Default(Persist *persist, const char *name, Vec4 *value);
+	static bool persistMatrix4x3(Persist *persist, const char *name, Matrix4x3 *matrix);
 	static bool persistTransientPtr(Persist *persist, const char *name, void **value);
 	static bool persistPointWithDefault(Persist *persist, const char *name, int32 *point);
 	static bool serializeRect(Persist *persist, const char *name, int32 *rect, const int32 *defaultRect);

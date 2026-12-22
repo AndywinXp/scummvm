@@ -21,6 +21,7 @@ MODULE_OBJS = \
 	base/local_timer.o \
 	base/matrix3x2.o \
 	base/matrix4x3.o \
+	base/matrix4x3_decompose.o \
 	base/multilink.o \
 	base/notify.o \
 	base/observer.o \
@@ -48,6 +49,7 @@ MODULE_OBJS = \
 	engine/engine_bitmaps.o \
 	engine/engine_errors.o \
 	engine/engine_memory.o \
+	engine/engine_names_search.o \
 	engine/engine_resources.o \
 	engine/engine_screen.o \
 	engine/engine_strings.o \
@@ -63,9 +65,12 @@ MODULE_OBJS = \
 	graphics/blinker.o \
 	graphics/bmp24_reader.o \
 	graphics/bmp8_reader.o \
+	graphics/boundary.o \
+	graphics/bounding_box.o \
 	graphics/display_config.o \
 	graphics/g_auto_bitmap8.o \
 	graphics/g_bitmap8.o \
+	graphics/g_lod_key.o \
 	graphics/g_resource.o \
 	graphics/g_surface.o \
 	graphics/image_reader.o \
@@ -94,6 +99,7 @@ MODULE_OBJS = \
 	persist/persist_binary_reader.o \
 	persist/persist_binary_writer.o \
 	persist/persist_load_db.o \
+	persist/persist_matrix.o \
 	persist/persist_progress.o \
 	persist/persist_reader.o \
 	persist/persist_references.o \
@@ -121,7 +127,26 @@ MODULE_OBJS = \
 	resources/g_writer.o \
 	resources/memory_span.o \
 	resources/path_file_mgr.o \
-	resources/save_game_stream.o
+	resources/save_game_stream.o \
+	sheep/s_code_gen.o \
+	sheep/s_compile_context.o \
+	sheep/s_compiler.o \
+	sheep/s_component.o \
+	sheep/s_entry.o \
+	sheep/s_lexer.o \
+	sheep/s_lexer_tables.o \
+	sheep/s_loader.o \
+	sheep/s_message.o \
+	sheep/s_object.o \
+	sheep/s_object_data.o \
+	sheep/s_object_header.o \
+	sheep/s_parser.o \
+	sheep/s_parser_tables.o \
+	sheep/s_section.o \
+	sheep/s_symbol.o \
+	sheep/s_token.o \
+	sheep/sys_exports.o \
+	sheep/z_reporter.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_GK3), DYNAMIC_PLUGIN)
