@@ -37,8 +37,7 @@ SCompiler::SCompiler(int mode, int functionSet, SysExports *sysExports) : _mode(
 	_codeGen = new SCodeGen(_mode);
 
 	if (!sysExports) {
-		warning("SCompiler::SCompiler(): no export table given, using an empty one");
-		_ownedSysExports = new SysExports(0, nullptr);
+		_ownedSysExports = new SysExports();
 		sysExports = _ownedSysExports;
 	}
 

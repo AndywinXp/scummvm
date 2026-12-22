@@ -20,11 +20,13 @@
  */
 
 #include "common/system.h"
+#include "common/textconsole.h"
 
 #include "gk3/gk3.h"
 #include "gk3/graphics/g_mouse_painter.h"
 #include "gk3/graphics/g_sprite.h"
 #include "gk3/host/g_mouse.h"
+#include "gk3/persist/class_info.h"
 
 namespace Gk3 {
 
@@ -32,8 +34,15 @@ GMouse &GMouse::instance() {
 	if (!GMousePainter::getPainter())
 		GMousePainter::createDefaultPainter();
 
-	if (!g_engine->getMouse())
+	if (!g_engine->getMouse()) {
+		ClassInfo *painterClass = ClassInfo::findByName("GMousePainter");
+		if (painterClass)
+			painterClass->registerHeapInstance(GMousePainter::getPainter(), kInstanceKindCore);
+		else
+			warning("GMouse::instance(): class GMousePainter is not registered");
+
 		g_engine->setMouse(new GMouse());
+	}
 
 	return *g_engine->getMouse();
 }

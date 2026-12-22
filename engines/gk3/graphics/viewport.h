@@ -22,6 +22,7 @@
 #ifndef GK3_GRAPHICS_VIEWPORT_H
 #define GK3_GRAPHICS_VIEWPORT_H
 
+#include "common/array.h"
 #include "common/scummsys.h"
 #include "common/str.h"
 
@@ -32,6 +33,7 @@ namespace Gk3 {
 class ClassInfo;
 class GModel;
 class ModelDirtyCollector;
+class ModelObject;
 class ModelRectRecorder;
 class Persist;
 class Point;
@@ -66,7 +68,10 @@ public:
 	static int updateModelLightFromFloor(GModel *model, void *argument);
 
 private:
+	friend class Scene;
+
 	static int collectTextureFlag(const Common::String *name, int visible, void *entries);
+	static void collectPickedHandle(ModelObject *object, const Point *point, Common::Array<int> *handles);
 
 	int _sceneHandle;
 	SceneData *_sceneData;

@@ -24,6 +24,7 @@
 
 #include "common/scummsys.h"
 #include "common/array.h"
+#include "common/list.h"
 #include "common/util.h"
 #include "common/system.h"
 #include "common/error.h"
@@ -53,6 +54,7 @@ class GResource;
 class GResourceTable;
 class GScene;
 class GSoundMgr;
+class SoundResource;
 class GSprite;
 class GStream;
 class GSurface;
@@ -64,6 +66,8 @@ class Persist;
 class PersistProgress;
 class Point;
 class Rect;
+class Registry;
+class Scene;
 class SoftLightTables;
 class SoftMultiplyTables;
 class Vec2;
@@ -72,6 +76,7 @@ class Vec4;
 class BoundingBox;
 class BoundaryMesh;
 class GCamera;
+class GameLayer;
 class Matrix4x3;
 class ModelTypeRegistry;
 class RectList;
@@ -93,6 +98,12 @@ enum ExecutableMode {
 };
 
 class Gk3Engine : public Engine {
+public:
+	enum {
+		kLineTokenCount = 20,
+		kLineTokenSize = 1000
+	};
+
 private:
 	static uint32 parseInteger(const char *text, uint32 base, bool isUnsigned);
 	static double parseDouble(const char *text);
@@ -178,6 +189,9 @@ private:
 	ModelTypeRegistry *_modelTypeRegistry = nullptr;
 	AnimTypeRegistry *_animTypeRegistry = nullptr;
 	GSoundMgr *_soundMgr = nullptr;
+	int _lastSoundId = 0;
+	Common::List<SoundResource *> *_soundResourceCache = nullptr;
+	float _decodeSizeSafetyFactor = 1.0f;
 	Common::Array<int> _reportedAnimNotifyIds;
 	Vec3 _lightPosition = { 10.0f, 10.0f, 10.0f };
 	Vec3 _shadowLightPosition = { 10.0f, 10.0f, 10.0f };
@@ -206,6 +220,16 @@ private:
 	int _paintIndicatorPhase = 1;
 	SoftLightTables *_softLightTables = nullptr;
 	SoftMultiplyTables *_softMultiplyTables = nullptr;
+	char _lineTokens[kLineTokenCount][kLineTokenSize];
+	char *_commaTokenCursor = nullptr;
+	char *_splitCursor = nullptr;
+	Common::String _lineFileName;
+	int32 _lineNumber = 0;
+	Scene *_currentScene = nullptr;
+	bool _ignoreSceneChanged = false;
+	bool _incrementalRendering = false;
+	int32 _redrawFramesLeft = 0;
+	bool _sheepDebugFlagStandInWarned = false;
 
 	int32 getEngineTime() const;
 
@@ -232,6 +256,9 @@ public:
 	Common::String getGameId() const;
 
 	static bool hasApp();
+	App *getApp() const { return _app; }
+	Scene *getCurrentScene() const { return _currentScene; }
+	void setCurrentScene(Scene *scene) { _currentScene = scene; }
 	static InterfaceMgr *getInterfaceMgr();
 	static bool hasInterfaceMgr();
 	int32 getLayerTime();
@@ -268,6 +295,7 @@ public:
 	void errorBox(const Common::String &text);
 
 	static int getExecutableMode();
+	static bool isDeveloperMode() { return getExecutableMode() == kExecutableModeRelease; }
 	static const char *executableModeToString(int mode);
 	static bool parseExecutableMode(const char *name, int *mode);
 	static int32 getExecutableBuildNumber();
@@ -475,6 +503,11 @@ public:
 	void onIllegalAnimNotify(int anim, int32 frame, const char *text);
 	int getNotifyHandle() const;
 	GSoundMgr *getSoundMgr() const;
+	int nextSoundId() { return ++_lastSoundId; }
+	Common::List<SoundResource *> *getSoundResourceCache() const { return _soundResourceCache; }
+	void setSoundResourceCache(Common::List<SoundResource *> *cache) { _soundResourceCache = cache; }
+	float getDecodeSizeSafetyFactor() const { return _decodeSizeSafetyFactor; }
+	void setDecodeSizeSafetyFactor(float factor) { _decodeSizeSafetyFactor = factor; }
 	bool isInFatalError() const;
 
 	// Hooks used by the 3D model classes; defined by the engine, camera, scene and renderer packages
@@ -486,6 +519,11 @@ public:
 	void setGlobalLight(const Vec3 *position);
 	int getShadowType() const;
 	bool getDebugManagerFlag(int flag) const;
+	bool takeSheepDebugFlagStandInWarning() {
+		bool first = !_sheepDebugFlagStandInWarned;
+		_sheepDebugFlagStandInWarned = true;
+		return first;
+	}
 	bool snapPointToFloor(Vec3 *point, uint32 *colorBytes);
 	void preloadGenericsFile(const char *name, const char *context);
 	void resetDrawnExtents();
@@ -704,8 +742,17 @@ public:
 	void addDirtyRect(const Rect *rect);
 	void blitSpriteClipped(int destination, int sprite, const Point *position, const Rect *sourceRect, const RectList *clip, const BlitFx *fx);
 	bool getIncrementalRendering() const;
+	void setIncrementalRendering(bool enable, bool saveToIni);
 	void updateAllModelLights();
 	bool swapIgnoreSceneChanged(bool ignore);
+	void setRedrawFrames(int32 frames);
+
+	// Hooks used by the scene classes; defined by the game engine and animation packages
+	Registry *getRegistry() const;
+	void addDirectoryIfNetPathAllowed(const char *netPath);
+	void initAnimModel(int anim, int model);
+	void unloadAnimIfUnlocked(int anim);
+	GameLayer *getSceneLayer() const;
 
 	// Resource tables and handles (engine/engine_resources.cpp)
 	GResourceTable *getSpriteTable() const;
@@ -864,6 +911,30 @@ public:
 	static char *parseNextVec3(Vec3 *value, char *source);
 	static bool readInt(GStream *stream, int32 *value, int32 *lineNumber);
 	static char *skipWhitespace(char *text);
+
+	// Line tokenizer and value parsers of the SIF and NVC readers (engine/engine_line_tokens.cpp)
+	static bool isBlankLine(const char *text);
+	static bool isCommentLine(const char *text);
+	static int parseNoun(const char *name);
+	static bool isValidTimeblock(int timeblock);
+	static bool isDay1Timeblock(int timeblock);
+	static bool isDay2Timeblock(int timeblock);
+	static bool isDay3Timeblock(int timeblock);
+	char *splitTokens(char *text, const char *delimiters);
+	char *nextCommaToken(char *line);
+	char *getLineToken(int32 index) { return _lineTokens[index]; }
+	void setLineSource(const char *fileName, int32 lineNumber);
+	void setLineNumber(int32 lineNumber) { _lineNumber = lineNumber; }
+	const char *getLineFileName() const { return _lineFileName.c_str(); }
+	int32 getLineNumber() const { return _lineNumber; }
+	bool parseFirstToken(char *token, char *destination);
+	bool parseNextToken(char *destination);
+	bool parseFloat(float *value);
+	bool parseAngle(float *value);
+	bool parseVec2(Vec2 *value);
+	bool parseAngle2(Vec2 *value);
+	bool parseVec3(Vec3 *value);
+	bool parseRect4(Vec4 *value);
 
 	static bool skipPastChar(const char **text, char delimiter);
 	static const char *toString(bool value);

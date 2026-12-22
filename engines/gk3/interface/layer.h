@@ -53,6 +53,7 @@ public:
 	virtual void drawBorders(int surface, const RectList *clip);
 
 	int32 getTime();
+	const Common::String &getLayerName() const { return _layerName; }
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(Layer *object, Persist *persist, int version);

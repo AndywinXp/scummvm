@@ -34,6 +34,7 @@
 #include "gk3/resources/file_mgr.h"
 #include "gk3/resources/path_file_mgr.h"
 #include "gk3/sound/g_sound_mgr.h"
+#include "gk3/sound/gd_sound_mgr.h"
 #include "common/archive.h"
 #include "common/config-manager.h"
 #include "common/events.h"
@@ -59,7 +60,7 @@ Gk3Engine::Gk3Engine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(
 	_fileMgr = new FileMgr();
 	createResourceTables();
 	_modelDrawState = new ModelDrawState();
-	_soundMgr = new GSoundMgr();
+	_soundMgr = new GDSoundMgr();
 	GMousePainter::createDefaultPainter();
 }
 

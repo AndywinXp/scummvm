@@ -60,6 +60,19 @@ public:
 	void onNotifyTarget(int code) override {}
 
 	InterfaceMgr *getInterfaceMgr() const { return _interfaceMgr; }
+	ActionMgr *getActionMgr() const { return _actionMgr; }
+	Animator *getAnimator() const { return _animator; }
+	Camera *getCamera() const { return _camera; }
+	CameraAngleMgr *getCameraAngleMgr() const { return _cameraAngleMgr; }
+	CursorMgr *getCursorMgr() const { return _cursorMgr; }
+	DevControl *getDevControl() const { return _devControl; }
+	FlagMgr *getFlagMgr() const { return _flagMgr; }
+	GameState *getGameState() const { return _gameState; }
+	LayerMgr *getLayerMgr() const { return _layerMgr; }
+	StaticConfig *getStaticConfig() const { return _staticConfig; }
+	SheepEngine *getSheepEngine() const { return _sheepEngine; }
+	SoundTrackMgr *getSoundTrackMgr() const { return _soundTrackMgr; }
+	StageMgr *getStageMgr() const { return _stageMgr; }
 
 protected:
 	bool _isClosing;

@@ -28,8 +28,12 @@
 
 namespace Gk3 {
 
+class Persist;
+
 class ModelGroup {
 public:
+	bool persist(Persist *persist, const char *objectName);
+
 	Common::String name;
 	Common::Array<Common::String> modelNames;
 };

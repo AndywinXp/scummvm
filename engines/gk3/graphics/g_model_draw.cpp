@@ -377,11 +377,10 @@ void GMeshGroup::draw(const Matrix4x3 *modelView, int32 clipFlags) {
 			for (int32 i = 0; i < vertexCount; i++) {
 				int32 source = vertexMap ? vertexMap[i] : i;
 				float dot = -(state->lightRayDirection.z * _normals[source].z + state->lightRayDirection.y * _normals[source].y + state->lightRayDirection.x * _normals[source].x);
-
 				if (dot < 0.0f)
 					dot = 0.0f;
 
-				float scale = (dot + dot - 1.0) * state->modelAmbientRange;
+				float scale = (dot + dot - 1.0f) * state->modelAmbientRange;
 				Vec3 rgb;
 
 				rgb.x = state->meshBaseColor.x * (state->modelLightColor.x + scale);
@@ -462,17 +461,16 @@ void GMeshGroup::draw(const Matrix4x3 *modelView, int32 clipFlags) {
 			else
 				Gk3Engine::triangleNormal(&normal, &_transformedVertices[face[0]], &_transformedVertices[face[1]], &_transformedVertices[face[2]]);
 
-			double dot = -(normal.z * state->lightRayDirection.z + normal.y * state->lightRayDirection.y + normal.x * state->lightRayDirection.x);
+			float dot = -(normal.z * state->lightRayDirection.z + normal.y * state->lightRayDirection.y + normal.x * state->lightRayDirection.x);
+			if (dot < 0.0f)
+				dot = 0.0f;
 
-			if (dot < 0.0)
-				dot = 0.0;
-
-			double scale = (dot + dot - 1.0) * state->modelAmbientRange;
+			float scale = (dot + dot - 1.0f) * state->modelAmbientRange;
 			Vec3 rgb;
 
-			rgb.x = state->meshBaseColor.x * (float)(scale + state->modelLightColor.x);
-			rgb.y = state->meshBaseColor.y * (float)(scale + state->modelLightColor.y);
-			rgb.z = state->meshBaseColor.z * (float)(scale + state->modelLightColor.z);
+			rgb.x = state->meshBaseColor.x * (scale + state->modelLightColor.x);
+			rgb.y = state->meshBaseColor.y * (scale + state->modelLightColor.y);
+			rgb.z = state->meshBaseColor.z * (scale + state->modelLightColor.z);
 
 			if (rgb.x < 0.0f)
 				rgb.x = 0.0f;

@@ -53,6 +53,7 @@ class GenericTimerArray;
 class Layer;
 class LinkWindow;
 class Matrix4x3;
+class ModelGroup;
 class PersistLoadDb;
 class PersistSaveDb;
 class PersistScope;
@@ -73,6 +74,8 @@ class Thumbnail;
 class Vec2;
 class Vec3;
 class Vec4;
+template<class T> class StdDeque;
+
 struct AvoidEntry;
 struct Plane;
 struct LaserData;
@@ -236,6 +239,17 @@ public:
 	bool serializeMapStringToString(const char *name, Common::StableMap<Common::String, Common::String, StringLessNoCase> *map, int32 kind);
 	bool persistMapStringVec4(const char *name, Common::StableMap<Common::String, Vec4, StringLessNoCase> *map, int32 kind);
 	bool persistIntIntMap(const char *name, Common::StableMap<int32, int32> *map, int32 kind);
+
+	// Scene data containers (persist/persist_scene_containers.cpp, persist/persist_deque.h)
+	template<class T>
+	bool persistDeque(const char *name, StdDeque<T> *deque, int32 kind);
+	template<class T>
+	bool persistPointerDeque(const char *name, StdDeque<T *> *deque, bool asObject, const char *className);
+	bool persistIntDeque(const char *name, Common::Array<int32> *deque, int32 kind);
+	bool persistBoolDeque(const char *name, Common::Array<bool> *deque, int32 kind);
+	bool persistModelHandleArray(const char *name, PtrArray *array, int32 kind);
+	bool persistMapStringModelGroup(const char *name, Common::StableMap<Common::String, ModelGroup, StringLessNoCase> *map, int32 kind);
+	bool persistMapStringPosition(const char *name, Common::StableMap<Common::String, Position *, StringLessNoCase> *map, int32 kind);
 
 	bool persistNotifyQueueCount(Common::Array<Common::Pair<int, int> > *queue, const PersistScope *scope);
 	bool persistNotifyQueueElements(Common::Pair<int, int> *first, Common::Pair<int, int> *last, const PersistScope *scope);

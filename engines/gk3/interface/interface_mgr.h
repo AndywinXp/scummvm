@@ -91,6 +91,7 @@ public:
 private:
 	friend class Control;
 	friend class ParentControl;
+	friend class Scene;
 
 	CursorSpec *_lastCursor;
 	Cursor *_cursor;

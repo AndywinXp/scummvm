@@ -48,6 +48,8 @@ public:
 	int getWarnings() const { return _warnings; }
 	int getErrors() const { return _errors; }
 	int getFatals() const { return _fatals; }
+	bool getPrintInfos() const { return _printInfos; }
+	void setPrintInfos(bool printInfos) { _printInfos = printInfos; }
 
 protected:
 	int _infos;

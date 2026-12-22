@@ -69,6 +69,7 @@ MODULE_OBJS = \
 	engine/engine_errors.o \
 	engine/engine_geometry.o \
 	engine/engine_graphics_init.o \
+	engine/engine_line_tokens.o \
 	engine/engine_memory.o \
 	engine/engine_memory_limits.o \
 	engine/engine_models.o \
@@ -109,6 +110,21 @@ MODULE_OBJS = \
 	events/layer_event.o \
 	events/screen_size_changed_data.o \
 	events/screen_size_changed_event.o \
+	game/camera_bounds.o \
+	game/camera_spec.o \
+	game/conversation_notify_code.o \
+	game/dialogue_cam_spec.o \
+	game/dialogue_map.o \
+	game/inspect_cam_spec.o \
+	game/listener_spec.o \
+	game/position_spec.o \
+	game/region_coll.o \
+	game/region_spec.o \
+	game/scene_load.o \
+	game/snapshot.o \
+	game/stage_callback_data.o \
+	game/transition_spec.o \
+	game/trigger_spec.o \
 	graphics/blinker.o \
 	graphics/bmp24_reader.o \
 	graphics/bmp24_writer.o \
@@ -155,6 +171,7 @@ MODULE_OBJS = \
 	graphics/mn24_reader.o \
 	graphics/mn24_writer.o \
 	graphics/model_diffs.o \
+	graphics/model_group.o \
 	graphics/model_type_registry.o \
 	graphics/mul_reader_v1.o \
 	graphics/mul_reader_v2.o \
@@ -188,6 +205,7 @@ MODULE_OBJS = \
 	persist/persist_reader.o \
 	persist/persist_references.o \
 	persist/persist_save_db.o \
+	persist/persist_scene_containers.o \
 	persist/persist_scope.o \
 	persist/persist_text_reader.o \
 	persist/persist_text_writer.o \
@@ -212,6 +230,8 @@ MODULE_OBJS = \
 	resources/memory_span.o \
 	resources/path_file_mgr.o \
 	resources/save_game_stream.o \
+	sheep/background_sheep.o \
+	sheep/notify_link.o \
 	sheep/s_code_gen.o \
 	sheep/s_compile_context.o \
 	sheep/s_compiler.o \
@@ -229,9 +249,30 @@ MODULE_OBJS = \
 	sheep/s_section.o \
 	sheep/s_symbol.o \
 	sheep/s_token.o \
+	sheep/sheep_code_cursor.o \
+	sheep/sheep_engine.o \
+	sheep/sheep_stack.o \
 	sheep/sys_exports.o \
+	sheep/sys_exports_commands.o \
+	sheep/sys_exports_table1.o \
+	sheep/sys_exports_table2.o \
+	sheep/sys_exports_table3.o \
+	sheep/sys_exports_table4.o \
+	sheep/x_sheep_engine.o \
+	sheep/x_sheep_machine.o \
 	sheep/z_reporter.o \
-	sound/g_sound_mgr.o
+	sound/g_sound.o \
+	sound/g_sound_mgr.o \
+	sound/gd_sound.o \
+	sound/gd_sound_buffer.o \
+	sound/gd_sound_mgr.o \
+	sound/sound_list.o \
+	sound/sound_resource.o \
+	sound/sound_resource_wav.o \
+	sound/sound_source.o \
+	sound/sound_spec.o \
+	sound/sound_thread.o \
+	sound/x_audio_decompresser.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_GK3), DYNAMIC_PLUGIN)

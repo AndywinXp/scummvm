@@ -48,6 +48,7 @@ public:
 	int32 getTriangleCount() const { return _numTriangles; }
 	const BoundingBox *getBox() const { return &_box; }
 	int32 getUserValue() const { return _userValue; }
+	void setUserValue(int32 value) { _userValue = value; }
 
 private:
 	int32 _numTriangles;

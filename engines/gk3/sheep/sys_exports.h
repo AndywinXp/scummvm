@@ -25,9 +25,16 @@
 #include "common/array.h"
 #include "common/scummsys.h"
 
+#include "gk3/sheep/sheep_call.h"
+
 namespace Gk3 {
 
 class ReportScope;
+
+enum {
+	kSysExportRowCount = 468,
+	kSysExportMaxParams = 7
+};
 
 struct SysExport {
 	bool matchesSignature(const byte *pattern) const;
@@ -37,11 +44,12 @@ struct SysExport {
 	const char *name;
 	const char *signatureText;
 	const char *help;
+	SheepCommandFunction wrapper;
 	uint32 flags;
 	int32 level;
 	int32 returnType;
 	int32 paramCount;
-	const int32 *paramTypes;
+	int32 paramTypes[kSysExportMaxParams];
 };
 
 class SysExports {
@@ -51,6 +59,12 @@ public:
 	~SysExports();
 
 	const SysExport *findExport(const char *name, uint32 length) const;
+
+	static int callPending(SheepCall *call);
+	static int callDisableCurrentSheepCaching(SheepCall *call);
+	static int callGetCurrentSheepFunction(SheepCall *call);
+	static int callGetCurrentSheepName(SheepCall *call);
+	static int callSetTopSheep(SheepCall *call);
 
 	void dumpNamesContaining(const char *text, const ReportScope *parent) const;
 	void dumpHelpContaining(const char *text, const ReportScope *parent) const;
@@ -63,6 +77,11 @@ private:
 	void assignSorted(const SysExport *const *source);
 	int32 setRecords(const SysExport *const *source, int32 count);
 	static int compareExportNames(const SysExport *first, const SysExport *second);
+
+	static const SysExport kCommandRows1[117];
+	static const SysExport kCommandRows2[117];
+	static const SysExport kCommandRows3[117];
+	static const SysExport kCommandRows4[117];
 
 	Common::Array<const SysExport *> _records;
 };

@@ -37,6 +37,7 @@ public:
 
 	bool persist(Persist *persist, const char *name);
 	bool preload();
+	bool operator==(const ModelSpec &other) const;
 
 	Common::String model;
 	int noun;
