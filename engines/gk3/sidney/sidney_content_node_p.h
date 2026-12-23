@@ -46,6 +46,7 @@ public:
 	static void serializeFieldsCallback(SidneyContentNodeP *object, Persist *persist, int version);
 	static SidneyContentNodeP *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	int32 _height;

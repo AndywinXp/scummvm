@@ -58,6 +58,7 @@ public:
 	static void serializeFieldsCallback(SidneyMessageBox *object, Persist *persist, int version);
 	static SidneyMessageBox *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	SidneyButton _button;

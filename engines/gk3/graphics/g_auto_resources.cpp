@@ -33,6 +33,7 @@
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/g_texture.h"
 #include "gk3/graphics/image_reader_proxy.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/resources/file_mgr.h"
 
@@ -301,6 +302,10 @@ void GAutoBitmap8::release() {
 }
 
 GAutoSprite::GAutoSprite() : _spriteHandle(0) {
+}
+
+ClassInfo *GAutoSprite::initClassInfo() {
+	return new ClassInfo("GAutoSprite", 1, 4, 50, nullptr, nullptr, reinterpret_cast<PersistStaticsFunction>(&GAutoSprite::serializeStatics), 0, nullptr);
 }
 
 int GAutoSprite::assign(int handle) {

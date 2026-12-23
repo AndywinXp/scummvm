@@ -422,12 +422,24 @@ uint32 Primitive::nextPowerOfTwo(uint32 value) {
 }
 
 PrimitiveOwner::PrimitiveOwner() {
+	ClassInfo::registerObject("PrimitiveOwner", this);
 }
 
 PrimitiveOwner::PrimitiveOwner(int dynamicCtor) {
+	ClassInfo::registerObject("PrimitiveOwner", this);
+}
+
+PrimitiveOwner::~PrimitiveOwner() {
+	ClassInfo::unregisterObject("PrimitiveOwner", this);
+}
+
+ClassInfo *PrimitiveOwner::initClassInfo() {
+	return new ClassInfo("PrimitiveOwner", 1, 4, 500, nullptr, nullptr, nullptr, 0, nullptr);
 }
 
 PrimitiveMgr::PrimitiveMgr() : ParentControl(g_engine->getScreenRectCopy3()), GNotifyTarget(), _hovered(nullptr), _dragTarget(nullptr), _contextMenu(nullptr), _lastHit(nullptr) {
+	ClassInfo::registerObject("PrimitiveMgr", this);
+
 	_dragOffset.x = 0.0f;
 	_dragOffset.y = 0.0f;
 	_dragOffset.z = 0.0f;
@@ -435,16 +447,30 @@ PrimitiveMgr::PrimitiveMgr() : ParentControl(g_engine->getScreenRectCopy3()), GN
 }
 
 PrimitiveMgr::PrimitiveMgr(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _hovered(nullptr), _dragTarget(nullptr), _contextMenu(nullptr), _lastHit(nullptr) {
+	ClassInfo::registerObject("PrimitiveMgr", this);
+
 	_dragOffset.x = 0.0f;
 	_dragOffset.y = 0.0f;
 	_dragOffset.z = 0.0f;
 }
 
 PrimitiveMgr::~PrimitiveMgr() {
+	ClassInfo::unregisterObject("PrimitiveMgr", this);
+
 	for (PrimitiveList::iterator it = _primitives.begin(); it != _primitives.end(); ++it) {
 		if (it->second && it->first)
 			delete it->first;
 	}
+}
+
+ClassInfo *PrimitiveMgr::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("PrimitiveMgr", 1, 268, 500, reinterpret_cast<CreateInstanceFunction>(&PrimitiveMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&PrimitiveMgr::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *PrimitiveMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "PrimitiveMgr", kInstanceKindHeap);
 }
 
 PrimitiveMgr *PrimitiveMgr::createInstance() {

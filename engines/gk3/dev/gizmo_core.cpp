@@ -71,18 +71,30 @@ static const int kCameraAngleGizmoSecondaryColors[5] = {
 };
 
 GizmoBase::GizmoBase() : Observer(), Subject(), PrimitiveOwner() {
+	ClassInfo::registerObject("GizmoBase", this);
 }
 
 GizmoBase::GizmoBase(bool dynamicCtor) : Observer(dynamicCtor), Subject(dynamicCtor), PrimitiveOwner(dynamicCtor) {
+	ClassInfo::registerObject("GizmoBase", this);
 }
 
 GizmoBase::~GizmoBase() {
+	ClassInfo::unregisterObject("GizmoBase", this);
+}
+
+ClassInfo *GizmoBase::initClassInfo() {
+	static const char *const parents[] = {"Observer", "Subject", "PrimitiveOwner"};
+
+	return new ClassInfo("GizmoBase", 1, 72, 500, nullptr, nullptr, nullptr, 3, parents);
 }
 
 Gizmo::Gizmo(const char *name, int kind) : GizmoBase(), BroadcastTarget(), _name(name), _type(kind), _dataSubject(nullptr) {
+	ClassInfo::registerObject("Gizmo", this);
 }
 
 Gizmo::Gizmo(int kind) : GizmoBase(), BroadcastTarget(), _type(kind), _dataSubject(nullptr) {
+	ClassInfo::registerObject("Gizmo", this);
+
 	if (kind < 0 || kind >= kKindCount) {
 		warning("Gizmo::Gizmo(): kind %d is outside the 4 gizmo kinds", kind);
 		kind = 0;
@@ -97,10 +109,23 @@ Gizmo::Gizmo(int kind) : GizmoBase(), BroadcastTarget(), _type(kind), _dataSubje
 }
 
 Gizmo::Gizmo(bool dynamicCtor) : GizmoBase(dynamicCtor), BroadcastTarget(dynamicCtor), _type(0), _dataSubject(nullptr) {
+	ClassInfo::registerObject("Gizmo", this);
 }
 
 Gizmo::~Gizmo() {
 	deleteAllPrimitives();
+
+	ClassInfo::unregisterObject("Gizmo", this);
+}
+
+ClassInfo *Gizmo::initClassInfo() {
+	static const char *const parents[] = {"GizmoBase", "BroadcastTarget"};
+
+	return new ClassInfo("Gizmo", 1, 128, 500, reinterpret_cast<CreateInstanceFunction>(&Gizmo::createInstance), reinterpret_cast<PersistCallbackFunction>(&Gizmo::serializeFieldsCallback), reinterpret_cast<PersistStaticsFunction>(&Gizmo::serializeStatics), 2, parents);
+}
+
+void *Gizmo::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Gizmo", kInstanceKindHeap);
 }
 
 Gizmo *Gizmo::createInstance() {
@@ -228,12 +253,25 @@ void Gizmo::deletePrimitive(Primitive *primitive) {
 }
 
 KillGizmo::KillGizmo(bool dynamicCtor) : Callback(), _gizmo(nullptr) {
+	ClassInfo::registerObject("KillGizmo", this);
 }
 
 KillGizmo::KillGizmo(Gizmo *gizmo) : Callback(), _gizmo(gizmo) {
+	ClassInfo::registerObject("KillGizmo", this);
 }
 
 KillGizmo::~KillGizmo() {
+	ClassInfo::unregisterObject("KillGizmo", this);
+}
+
+ClassInfo *KillGizmo::initClassInfo() {
+	static const char *const parents[] = {"Callback"};
+
+	return new ClassInfo("KillGizmo", 1, 12, 500, reinterpret_cast<CreateInstanceFunction>(&KillGizmo::createInstance), reinterpret_cast<PersistCallbackFunction>(&KillGizmo::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *KillGizmo::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "KillGizmo", kInstanceKindHeap);
 }
 
 KillGizmo *KillGizmo::createInstance() {
@@ -253,17 +291,33 @@ void KillGizmo::execute() {
 }
 
 PositionGizmo::PositionGizmo() : Gizmo(0), GNotifyTarget(), _primitive(nullptr), _position(nullptr), _isIllegal(false), _flash(false) {
+	ClassInfo::registerObject("PositionGizmo", this);
+
 	initFromMainCamera();
 }
 
 PositionGizmo::PositionGizmo(const char *positionName) : Gizmo(positionName, 0), GNotifyTarget(), _primitive(nullptr), _position(nullptr), _isIllegal(false), _flash(false) {
+	ClassInfo::registerObject("PositionGizmo", this);
+
 	init(positionName);
 }
 
 PositionGizmo::PositionGizmo(bool dynamicCtor) : Gizmo(dynamicCtor), GNotifyTarget(dynamicCtor), _primitive(nullptr), _position(nullptr), _isIllegal(false), _flash(false) {
+	ClassInfo::registerObject("PositionGizmo", this);
 }
 
 PositionGizmo::~PositionGizmo() {
+	ClassInfo::unregisterObject("PositionGizmo", this);
+}
+
+ClassInfo *PositionGizmo::initClassInfo() {
+	static const char *const parents[] = {"Gizmo", "GNotifyTarget"};
+
+	return new ClassInfo("PositionGizmo", 1, 204, 500, reinterpret_cast<CreateInstanceFunction>(&PositionGizmo::createInstance), reinterpret_cast<PersistCallbackFunction>(&PositionGizmo::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *PositionGizmo::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "PositionGizmo", kInstanceKindHeap);
 }
 
 PositionGizmo *PositionGizmo::createInstance() {
@@ -517,17 +571,33 @@ void PositionGizmo::updateBoundsAndColor(bool updateBounds) {
 }
 
 CameraAngleGizmo::CameraAngleGizmo(const char *angleName) : Gizmo(angleName, 1), GNotifyTarget(), _primitive(nullptr), _cameraAngle(nullptr), _bounds(0), _flash(false) {
+	ClassInfo::registerObject("CameraAngleGizmo", this);
+
 	init(angleName);
 }
 
 CameraAngleGizmo::CameraAngleGizmo(int cameraAngleType) : Gizmo(1), GNotifyTarget(), _primitive(nullptr), _cameraAngle(nullptr), _bounds(0), _flash(false) {
+	ClassInfo::registerObject("CameraAngleGizmo", this);
+
 	initFromMainCamera(cameraAngleType);
 }
 
 CameraAngleGizmo::CameraAngleGizmo(bool dynamicCtor) : Gizmo(dynamicCtor), GNotifyTarget(dynamicCtor), _primitive(nullptr), _cameraAngle(nullptr), _bounds(0), _flash(false) {
+	ClassInfo::registerObject("CameraAngleGizmo", this);
 }
 
 CameraAngleGizmo::~CameraAngleGizmo() {
+	ClassInfo::unregisterObject("CameraAngleGizmo", this);
+}
+
+ClassInfo *CameraAngleGizmo::initClassInfo() {
+	static const char *const parents[] = {"Gizmo", "GNotifyTarget"};
+
+	return new ClassInfo("CameraAngleGizmo", 3, 208, 500, reinterpret_cast<CreateInstanceFunction>(&CameraAngleGizmo::createInstance), reinterpret_cast<PersistCallbackFunction>(&CameraAngleGizmo::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *CameraAngleGizmo::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "CameraAngleGizmo", kInstanceKindHeap);
 }
 
 CameraAngleGizmo *CameraAngleGizmo::createInstance() {
@@ -790,13 +860,27 @@ void CameraAngleGizmo::updateBoundsStatus(bool updateBounds) {
 }
 
 GlobalLightGizmo::GlobalLightGizmo() : Gizmo(getDefaultName(), 3), GNotifyTarget(), _primitive(nullptr) {
+	ClassInfo::registerObject("GlobalLightGizmo", this);
+
 	init(getDefaultName());
 }
 
 GlobalLightGizmo::GlobalLightGizmo(int dynamicCtor) : Gizmo(false), GNotifyTarget(dynamicCtor), _primitive(nullptr) {
+	ClassInfo::registerObject("GlobalLightGizmo", this);
 }
 
 GlobalLightGizmo::~GlobalLightGizmo() {
+	ClassInfo::unregisterObject("GlobalLightGizmo", this);
+}
+
+ClassInfo *GlobalLightGizmo::initClassInfo() {
+	static const char *const parents[] = {"Gizmo", "GNotifyTarget"};
+
+	return new ClassInfo("GlobalLightGizmo", 1, 144, 500, reinterpret_cast<CreateInstanceFunction>(&GlobalLightGizmo::createInstance), reinterpret_cast<PersistCallbackFunction>(&GlobalLightGizmo::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *GlobalLightGizmo::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GlobalLightGizmo", kInstanceKindHeap);
 }
 
 GlobalLightGizmo *GlobalLightGizmo::createInstance() {
@@ -901,21 +985,41 @@ void GlobalLightGizmo::updatePrimitiveFromLight() {
 }
 
 Constrainer::Constrainer() {
+	ClassInfo::registerObject("Constrainer", this);
 }
 
 Constrainer::Constrainer(int dynamicCtor) {
+	ClassInfo::registerObject("Constrainer", this);
 }
 
 Constrainer::~Constrainer() {
+	ClassInfo::unregisterObject("Constrainer", this);
+}
+
+ClassInfo *Constrainer::initClassInfo() {
+	return new ClassInfo("Constrainer", 1, 4, 500, nullptr, nullptr, nullptr, 0, nullptr);
 }
 
 BasicConstrainer::BasicConstrainer() : _maxTries(1), _model(0) {
+	ClassInfo::registerObject("BasicConstrainer", this);
 }
 
 BasicConstrainer::BasicConstrainer(int dynamicCtor) : Constrainer(dynamicCtor), _maxTries(0), _model(0) {
+	ClassInfo::registerObject("BasicConstrainer", this);
 }
 
 BasicConstrainer::~BasicConstrainer() {
+	ClassInfo::unregisterObject("BasicConstrainer", this);
+}
+
+ClassInfo *BasicConstrainer::initClassInfo() {
+	static const char *const parents[] = {"Constrainer"};
+
+	return new ClassInfo("BasicConstrainer", 1, 48, 500, reinterpret_cast<CreateInstanceFunction>(&BasicConstrainer::createInstance), reinterpret_cast<PersistCallbackFunction>(&BasicConstrainer::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *BasicConstrainer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "BasicConstrainer", kInstanceKindHeap);
 }
 
 BasicConstrainer *BasicConstrainer::createInstance() {

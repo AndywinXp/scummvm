@@ -32,6 +32,7 @@
 #include "gk3/graphics/bounding_box.h"
 #include "gk3/graphics/g_mesh.h"
 #include "gk3/graphics/g_model.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/resources/file_mgr.h"
 
 namespace Gk3 {
@@ -46,6 +47,7 @@ static const int kHeadTurnCodeLookAt = 3;
 static const int kHeadTurnCodeTurn = 4;
 
 HeadTurn::HeadTurn() : _animHorizNeg(nullptr), _animHorizPos(nullptr), _animVertNeg(nullptr), _animVertPos(nullptr), _curAnimHoriz(nullptr), _curAnimVert(nullptr), _angleHoriz(0.0f), _angleVert(0.0f), _dirty(true), _disabled(false), _framesPerRadHorizNeg(0.0f), _framesPerRadVertNeg(0.0f), _framesPerRadHorizPos(0.0f), _framesPerRadVertPos(0.0f), _mode(0), _scale(0.0f), _heading(kHeadTurnUnsetPosition), _model(nullptr), _vertexMesh(-1), _flag4Group(-1), _flag4VertexCount(-1), _forwardGroup(-1), _forwardVertex(-1), _pendingNotify(0, 0) {
+	ClassInfo::registerObject("HeadTurn", this);
 	_turnLimits = Vec4::zero;
 	_lookLimits = Vec4::zero;
 	_targetPos.x = 0.0f;
@@ -58,7 +60,16 @@ HeadTurn::HeadTurn() : _animHorizNeg(nullptr), _animHorizPos(nullptr), _animVert
 }
 
 HeadTurn::~HeadTurn() {
+	ClassInfo::unregisterObject("HeadTurn", this);
 	clear();
+}
+
+ClassInfo *HeadTurn::initClassInfo() {
+	return new ClassInfo("HeadTurn", 1, 236, 500, nullptr, nullptr, nullptr, 0, nullptr);
+}
+
+void *HeadTurn::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "HeadTurn", kInstanceKindTransient);
 }
 
 void HeadTurn::clear() {

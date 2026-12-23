@@ -68,6 +68,8 @@ const DevControl::MenuCommandRange DevControl::kMenuCommandRanges[8] = {
 };
 
 DevControl::DevControl() : ParentControl(g_engine->getScreenRectCopy3()), _savedHook(nullptr), _isHooked(false), _menu(nullptr), _positionShowSpecific(nullptr), _positionHideSpecific(nullptr), _cameraAngleShowSpecific(nullptr), _cameraAngleHideSpecific(nullptr) {
+	ClassInfo::registerObject("DevControl", this);
+
 	_horiz = g_engine->getSprite("hctor", 0, 0);
 	_vert = g_engine->getSprite("vctor", 0, 0);
 	_horizFlip = g_engine->getSprite("hctorf", 0, 0);
@@ -79,15 +81,28 @@ DevControl::DevControl() : ParentControl(g_engine->getScreenRectCopy3()), _saved
 }
 
 DevControl::DevControl(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _horiz(0), _vert(0), _horizFlip(0), _vertFlip(0), _savedHook(nullptr), _isHooked(false), _size(0, 0), _menu(nullptr), _positionShowSpecific(nullptr), _positionHideSpecific(nullptr), _cameraAngleShowSpecific(nullptr), _cameraAngleHideSpecific(nullptr) {
+	ClassInfo::registerObject("DevControl", this);
 }
 
 DevControl::~DevControl() {
+	ClassInfo::unregisterObject("DevControl", this);
+
 	removeAllGizmos();
 	removeAllIndicators();
 	delete _menu;
 	_menu = nullptr;
 	_cameraAngles.clear();
 	_positions.clear();
+}
+
+ClassInfo *DevControl::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("DevControl", 2, 436, 200, reinterpret_cast<CreateInstanceFunction>(&DevControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&DevControl::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *DevControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "DevControl", kInstanceKindHeap);
 }
 
 DevControl *DevControl::createInstance() {
@@ -982,19 +997,36 @@ void DevControl::rebuildCameraAngleMenus() {
 }
 
 DevIndicator::DevIndicator(int modes, int options) : _moveResizeUtil(0xFFFF, 0xFFFF) {
+	ClassInfo::registerObject("DevIndicator", this);
+
 	initMoveResize(modes, options);
 }
 
 DevIndicator::DevIndicator(const Point &size, int modes, int options) : _moveResizeUtil(0xFFFF, 0xFFFF) {
+	ClassInfo::registerObject("DevIndicator", this);
+
 	_rect = Rect(0, 0, size.x, size.y);
 	initMoveResize(modes, options);
 }
 
 DevIndicator::DevIndicator(int dynamicCtor) : ParentControl(dynamicCtor), Observer(dynamicCtor), GNotifyTarget(dynamicCtor), _moveResizeUtil(dynamicCtor), _contextMenu(nullptr) {
+	ClassInfo::registerObject("DevIndicator", this);
 }
 
 DevIndicator::~DevIndicator() {
+	ClassInfo::unregisterObject("DevIndicator", this);
+
 	destroyContextMenu();
+}
+
+ClassInfo *DevIndicator::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "Observer", "GNotifyTarget"};
+
+	return new ClassInfo("DevIndicator", 1, 356, 500, reinterpret_cast<CreateInstanceFunction>(&DevIndicator::createInstance), reinterpret_cast<PersistCallbackFunction>(&DevIndicator::serializeFieldsCallback), nullptr, 3, parents);
+}
+
+void *DevIndicator::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "DevIndicator", kInstanceKindHeap);
 }
 
 DevIndicator *DevIndicator::createInstance() {
@@ -1155,9 +1187,25 @@ void DevIndicator::destroyContextMenu() {
 }
 
 KillIndicator::KillIndicator(DevIndicator *indicator) : _indicator(indicator) {
+	ClassInfo::registerObject("KillIndicator", this);
 }
 
 KillIndicator::KillIndicator(int dynamicCtor) : _indicator(nullptr) {
+	ClassInfo::registerObject("KillIndicator", this);
+}
+
+KillIndicator::~KillIndicator() {
+	ClassInfo::unregisterObject("KillIndicator", this);
+}
+
+ClassInfo *KillIndicator::initClassInfo() {
+	static const char *const parents[] = {"Callback"};
+
+	return new ClassInfo("KillIndicator", 1, 12, 500, reinterpret_cast<CreateInstanceFunction>(&KillIndicator::createInstance), reinterpret_cast<PersistCallbackFunction>(&KillIndicator::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *KillIndicator::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "KillIndicator", kInstanceKindHeap);
 }
 
 KillIndicator *KillIndicator::createInstance() {

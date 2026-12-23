@@ -48,6 +48,7 @@ public:
 	static void serializeStatics(Persist *persist);
 	static StageTimer *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	uint16 _serial;

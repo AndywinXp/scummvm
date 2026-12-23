@@ -52,6 +52,7 @@ public:
 	static void serializeFieldsCallback(PathNode *object, Persist *persist, int version);
 	static PathNode *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Common::String _locationName;

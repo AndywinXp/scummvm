@@ -215,18 +215,33 @@ void SndTrackWait::save(GConfigFile *file) {
 }
 
 SndTrack::SndTrack(const char *name) : CScript(0, nullptr, g_engine->getApp()->getInterfaceMgr()->_pausingGlobalLayer), _trackName(name), _soundType(kSoundTypeMusic), _stopping(false), _currentSound(nullptr) {
+	ClassInfo::registerObject("SndTrack", this);
+
 	_doneNotify.setAutoSend(false);
 }
 
 SndTrack::SndTrack(int dynamicCtor) : CScript(dynamicCtor), _soundType(kSoundTypeMusic), _stopping(false), _currentSound(nullptr) {
+	ClassInfo::registerObject("SndTrack", this);
 }
 
 SndTrack::~SndTrack() {
+	ClassInfo::unregisterObject("SndTrack", this);
+
 	for (NodeList::iterator it = _nodeList.begin(); it != _nodeList.end(); ++it)
 		delete *it;
 
 	_nodeList.clear();
 	_doneNotify.postAndAssign(nullptr);
+}
+
+void *SndTrack::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SndTrack", kInstanceKindHeap);
+}
+
+ClassInfo *SndTrack::initClassInfo() {
+	static const char *const parents[] = {"CScript"};
+
+	return new ClassInfo("SndTrack", 3, 120, 500, reinterpret_cast<CreateInstanceFunction>(&SndTrack::createInstance), nullptr, nullptr, 1, parents);
 }
 
 SndTrack *SndTrack::createInstance() {
@@ -713,16 +728,30 @@ bool SndTrack::hasCurrentNode() const {
 }
 
 SoundTrackMgr::SoundTrackMgr() : BroadcastTarget(), _persistCookie(nullptr) {
+	ClassInfo::registerObject("SoundTrackMgr", this);
 }
 
 SoundTrackMgr::SoundTrackMgr(int dynamicCtor) : BroadcastTarget(dynamicCtor), _persistCookie(nullptr) {
+	ClassInfo::registerObject("SoundTrackMgr", this);
 }
 
 SoundTrackMgr::~SoundTrackMgr() {
+	ClassInfo::unregisterObject("SoundTrackMgr", this);
+
 	destroyAllTracks();
 
 	for (Common::List<SndTrack *>::iterator it = _preloadedTracks.begin(); it != _preloadedTracks.end(); ++it)
 		delete *it;
+}
+
+void *SoundTrackMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SoundTrackMgr", kInstanceKindHeap);
+}
+
+ClassInfo *SoundTrackMgr::initClassInfo() {
+	static const char *const parents[] = {"BroadcastTarget"};
+
+	return new ClassInfo("SoundTrackMgr", 3, 40, 200, reinterpret_cast<CreateInstanceFunction>(&SoundTrackMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&SoundTrackMgr::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 SoundTrackMgr *SoundTrackMgr::createInstance() {

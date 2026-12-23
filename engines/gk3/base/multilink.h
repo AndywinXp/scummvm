@@ -47,6 +47,7 @@ public:
 	static void serializeFieldsCallback(void *object, Persist *persist, int version);
 	static Multilink *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 protected:
 	Common::List<Multilink *> _links;

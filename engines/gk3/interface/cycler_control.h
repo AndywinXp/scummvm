@@ -59,6 +59,7 @@ public:
 	static void serializeFieldsCallback(CyclerControl *object, Persist *persist, int version);
 	static CyclerControl *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 protected:
 	AnimSequence *_sequence;

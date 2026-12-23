@@ -77,6 +77,7 @@ public:
 	static void serializeFieldsCallback(App *object, Persist *persist, int version);
 	static App *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	InterfaceMgr *getInterfaceMgr() const { return _interfaceMgr; }
 	ActionMgr *getActionMgr() const { return _actionMgr; }

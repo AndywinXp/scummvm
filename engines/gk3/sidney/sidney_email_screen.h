@@ -62,6 +62,7 @@ public:
 	static void serializeFieldsCallback(SidneyEMailScreen *object, Persist *persist, int version);
 	static SidneyEMailScreen *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	SidneyEMailFile *getEMailFile(int32 index);

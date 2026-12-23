@@ -26,6 +26,7 @@
 
 namespace Gk3 {
 
+class ClassInfo;
 class SaveGameLayer;
 
 class SaveGameEditControl : public SingleLineEditBox {
@@ -43,6 +44,7 @@ public:
 	static void serializeFieldsCallback(SaveGameEditControl *object, Persist *persist, int version);
 	static SaveGameEditControl *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	SaveGameLayer *_parent;

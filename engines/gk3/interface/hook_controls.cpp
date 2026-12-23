@@ -33,12 +33,25 @@
 namespace Gk3 {
 
 HookControl::HookControl(const Rect *rect) : SpriteControl(rect), _hook(nullptr) {
+	ClassInfo::registerObject("HookControl", this);
 }
 
 HookControl::HookControl(int dynamicCtor) : SpriteControl(dynamicCtor), _hook(nullptr) {
+	ClassInfo::registerObject("HookControl", this);
 }
 
 HookControl::~HookControl() {
+	ClassInfo::unregisterObject("HookControl", this);
+}
+
+ClassInfo *HookControl::initClassInfo() {
+	static const char *const parents[] = {"SpriteControl"};
+
+	return new ClassInfo("HookControl", 1, 76, 500, reinterpret_cast<CreateInstanceFunction>(&HookControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&HookControl::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *HookControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "HookControl", kInstanceKindHeap);
 }
 
 HookControl *HookControl::createInstance() {
@@ -302,6 +315,8 @@ void HookControl::clearHook() {
 }
 
 HandsOffControl::HandsOffControl() : HookControl(g_engine->getScreenRect()) {
+	ClassInfo::registerObject("HandsOffControl", this);
+
 	setVisible(true);
 	enable();
 	setRect(g_engine->getScreenRect());
@@ -313,13 +328,26 @@ HandsOffControl::HandsOffControl() : HookControl(g_engine->getScreenRect()) {
 }
 
 HandsOffControl::HandsOffControl(int dynamicCtor) : HookControl(dynamicCtor), _owner(nullptr) {
+	ClassInfo::registerObject("HandsOffControl", this);
 }
 
 HandsOffControl::~HandsOffControl() {
+	ClassInfo::unregisterObject("HandsOffControl", this);
+
 	if (_owner)
 		_owner->removeChild(this);
 	else
 		warning("HandsOffControl::~HandsOffControl(): no owner layer");
+}
+
+ClassInfo *HandsOffControl::initClassInfo() {
+	static const char *const parents[] = {"HookControl"};
+
+	return new ClassInfo("HandsOffControl", 1, 84, 500, reinterpret_cast<CreateInstanceFunction>(&HandsOffControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&HandsOffControl::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *HandsOffControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "HandsOffControl", kInstanceKindHeap);
 }
 
 HandsOffControl *HandsOffControl::createInstance() {

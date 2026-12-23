@@ -45,6 +45,7 @@ public:
 	static void serializeFieldsCallback(GenericActionFSM *object, Persist *persist, int version);
 	static GenericActionFSM *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	bool persistActions(Persist *persist, const char *name, int32 kind);

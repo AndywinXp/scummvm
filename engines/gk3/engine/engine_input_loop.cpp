@@ -226,12 +226,6 @@ void Gk3Engine::translateEvent(const Common::Event &event) {
 		entry.point = Point(event.mouse.x, event.mouse.y);
 		_messageQueue.push_back(entry);
 		break;
-	case Common::EVENT_FOCUS_GAINED:
-		postMessage(kMessageActivateApp, 1, 0);
-		break;
-	case Common::EVENT_FOCUS_LOST:
-		postMessage(kMessageActivateApp, 0, 0);
-		break;
 	case Common::EVENT_QUIT:
 		postMessage(kMessageClose, 0, 0);
 		break;
@@ -326,16 +320,6 @@ void Gk3Engine::dispatchMessage(const EngineMessage &message) {
 		break;
 	case kMessageMiddleUp:
 		onMiddleButtonUp(&point);
-		break;
-	case kMessageActivateApp:
-		if ((_engineFlags & 1) != 0)
-			break;
-
-		if (message.wParam)
-			activate();
-		else
-			deactivate(true);
-
 		break;
 	default:
 		break;

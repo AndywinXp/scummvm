@@ -61,6 +61,7 @@ public:
 	static void serializeFieldsCallback(SidneySquare *object, Persist *persist, int version);
 	static SidneySquare *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Point _center;

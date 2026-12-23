@@ -49,12 +49,16 @@
 namespace Gk3 {
 
 InterfaceMgr::InterfaceMgr() : _lastCursor(nullptr), _cursor(nullptr), _cursorDirty(true), _lastToolTip(nullptr), _toolTip(nullptr), _toolTipDirty(true), _globalLayer(nullptr), _pausingGlobalLayer(nullptr), _privateBottomLayer(nullptr), _pendingLayer(nullptr), _activatePairPending(false), _mouseCaptured(nullptr), _keyCaptured(nullptr), _updateOnLayerChange(true), _uiTranslator(nullptr), _mouseX(Point::kInvalidCoordinate), _mouseY(Point::kInvalidCoordinate) {
+	ClassInfo::registerObject("InterfaceMgr", this);
 }
 
 InterfaceMgr::InterfaceMgr(int dynamicCtor) : _lastCursor(nullptr), _cursor(nullptr), _cursorDirty(false), _lastToolTip(nullptr), _toolTip(nullptr), _toolTipDirty(false), _globalLayer(nullptr), _pausingGlobalLayer(nullptr), _privateBottomLayer(nullptr), _pendingLayer(nullptr), _activatePairPending(false), _mouseCaptured(nullptr), _keyCaptured(nullptr), _updateOnLayerChange(false), _uiTranslator(nullptr), _mouseX(Point::kInvalidCoordinate), _mouseY(Point::kInvalidCoordinate) {
+	ClassInfo::registerObject("InterfaceMgr", this);
 }
 
 InterfaceMgr::~InterfaceMgr() {
+	ClassInfo::unregisterObject("InterfaceMgr", this);
+
 	delete _cursor;
 	_cursor = nullptr;
 	delete _toolTip;
@@ -68,6 +72,14 @@ InterfaceMgr::~InterfaceMgr() {
 	delete _uiTranslator;
 	_uiTranslator = nullptr;
 	_layerStack.clear();
+}
+
+ClassInfo *InterfaceMgr::initClassInfo() {
+	return new ClassInfo("InterfaceMgr", 3, 120, 200, reinterpret_cast<CreateInstanceFunction>(&InterfaceMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&InterfaceMgr::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *InterfaceMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "InterfaceMgr", kInstanceKindHeap);
 }
 
 InterfaceMgr *InterfaceMgr::createInstance() {

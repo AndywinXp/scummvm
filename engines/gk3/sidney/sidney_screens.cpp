@@ -58,6 +58,7 @@ static const int kEMailListHeight = 150;
 static const int kEgoGrace = 529;
 
 SidneyMainScreen::SidneyMainScreen() : ParentControl(&kMainScreenRect), GNotifyTarget(), _fileList(nullptr), _timer(nullptr), _scanning(false) {
+	ClassInfo::registerObject("SidneyMainScreen", this);
 	_sidneyMgr = static_cast<SidneyMgr *>(*g_engine->getApp()->getLayerMgr()->getLayerSlot(16, true));
 	_sidneyText = _sidneyMgr->getSidneyText();
 	_sidneyText->setSection("Main Screen");
@@ -149,11 +150,23 @@ SidneyMainScreen::SidneyMainScreen() : ParentControl(&kMainScreenRect), GNotifyT
 }
 
 SidneyMainScreen::SidneyMainScreen(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _background(dynamicCtor), _fileList(nullptr), _addDataButton(dynamicCtor), _analyzeButton(dynamicCtor), _emailButton(dynamicCtor), _makeIdButton(dynamicCtor), _searchButton(dynamicCtor), _suspectsButton(dynamicCtor), _translateButton(dynamicCtor), _filesButton(dynamicCtor), _exitButton(dynamicCtor), _statusMessage(dynamicCtor), _addDataDialog(dynamicCtor), _timer(nullptr), _scanning(false), _sidneyMgr(nullptr), _sidneyText(nullptr) {
+	ClassInfo::registerObject("SidneyMainScreen", this);
 }
 
 SidneyMainScreen::~SidneyMainScreen() {
+	ClassInfo::unregisterObject("SidneyMainScreen", this);
 	delete _timer;
 	delete _fileList;
+}
+
+ClassInfo *SidneyMainScreen::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("SidneyMainScreen", 2, 3072, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyMainScreen::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyMainScreen::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *SidneyMainScreen::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyMainScreen", kInstanceKindHeap);
 }
 
 SidneyMainScreen *SidneyMainScreen::createInstance() {
@@ -576,6 +589,7 @@ void SidneyMainScreen::draw(int surface, const RectList *clip) {
 }
 
 SidneyMakeIDScreen::SidneyMakeIDScreen() : ParentControl(&kMakeIDScreenRect), GNotifyTarget(), _sidneyText(nullptr) {
+	ClassInfo::registerObject("SidneyMakeIDScreen", this);
 	_sidneyMgr = static_cast<SidneyMgr *>(*g_engine->getApp()->getLayerMgr()->getLayerSlot(16, true));
 
 	Common::String name = _sidneyMgr->getLocalizeFile();
@@ -720,12 +734,24 @@ SidneyMakeIDScreen::SidneyMakeIDScreen() : ParentControl(&kMakeIDScreenRect), GN
 }
 
 SidneyMakeIDScreen::SidneyMakeIDScreen(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _idMaker(dynamicCtor), _menu1(dynamicCtor), _menuName1(dynamicCtor), _menu2(dynamicCtor), _menuName2(dynamicCtor), _menu3(dynamicCtor), _menuName3(dynamicCtor), _menu4(dynamicCtor), _menuName4(dynamicCtor), _menu5(dynamicCtor), _menuName5(dynamicCtor), _menuBar(dynamicCtor), _background(dynamicCtor), _titleText(dynamicCtor), _topAngle(dynamicCtor), _topStrip(dynamicCtor), _sidneyMgr(nullptr), _sidneyText(nullptr) {
+	ClassInfo::registerObject("SidneyMakeIDScreen", this);
 }
 
 SidneyMakeIDScreen::~SidneyMakeIDScreen() {
+	ClassInfo::unregisterObject("SidneyMakeIDScreen", this);
 	delete _sidneyText;
 	_topMenuBarSprite.release();
 	_menuBarSprite.release();
+}
+
+ClassInfo *SidneyMakeIDScreen::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("SidneyMakeIDScreen", 1, 4876, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyMakeIDScreen::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyMakeIDScreen::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *SidneyMakeIDScreen::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyMakeIDScreen", kInstanceKindHeap);
 }
 
 SidneyMakeIDScreen *SidneyMakeIDScreen::createInstance() {
@@ -797,6 +823,7 @@ void SidneyMakeIDScreen::onNotifyTarget(int code) {
 }
 
 SidneyEMailScreen::SidneyEMailScreen() : ParentControl(g_engine->getSidneyScreenRect()), GNotifyTarget(), _menuBar(), _background(), _titleText(), _topAngle(), _topStrip(), _form(), _timer(), _emailFiles(nullptr), _fileList(nullptr), _sidneyText(nullptr), _emailText(nullptr), _sidneyMgr(nullptr), _currentEMail(kFirstEMail) {
+	ClassInfo::registerObject("SidneyEMailScreen", this);
 	_sidneyMgr = static_cast<SidneyMgr *>(*g_engine->getApp()->getLayerMgr()->getLayerSlot(16, true));
 	_sidneyText = _sidneyMgr->getSidneyText();
 	_sidneyText->setSection("EMail Screen");
@@ -832,13 +859,25 @@ SidneyEMailScreen::SidneyEMailScreen() : ParentControl(g_engine->getSidneyScreen
 }
 
 SidneyEMailScreen::SidneyEMailScreen(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _menuBar(dynamicCtor), _background(dynamicCtor), _titleText(dynamicCtor), _topAngle(dynamicCtor), _topStrip(dynamicCtor), _form(dynamicCtor), _timer(dynamicCtor), _emailFiles(nullptr), _fileList(nullptr), _sidneyText(nullptr), _emailText(nullptr), _sidneyMgr(nullptr), _currentEMail(kFirstEMail) {
+	ClassInfo::registerObject("SidneyEMailScreen", this);
 }
 
 SidneyEMailScreen::~SidneyEMailScreen() {
+	ClassInfo::unregisterObject("SidneyEMailScreen", this);
 	delete _fileList;
 	delete _emailText;
 	_topMenuBarSprite.release();
 	_menuBarSprite.release();
+}
+
+ClassInfo *SidneyEMailScreen::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("SidneyEMailScreen", 2, 3920, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyEMailScreen::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyEMailScreen::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *SidneyEMailScreen::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyEMailScreen", kInstanceKindHeap);
 }
 
 SidneyEMailScreen *SidneyEMailScreen::createInstance() {

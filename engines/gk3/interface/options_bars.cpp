@@ -52,6 +52,8 @@ static const int32 kResolutionMemorySoftware[3] = { 2, 2, 4 };
 static const int32 kResolutionMemoryHardware[3] = { 2, 4, 8 };
 
 GameOptionsBar::GameOptionsBar(RefPtr<RCBarData> spec) : ParentControl(), GNotifyTarget(), _spec(spec), _glide(nullptr), _captions(nullptr) {
+	ClassInfo::registerObject("GameOptionsBar", this);
+
 	Point origin(0, g_engine->getScreenHeight());
 
 	setSprite(&origin, _spec->gameOptBackSprite);
@@ -95,9 +97,21 @@ GameOptionsBar::GameOptionsBar(RefPtr<RCBarData> spec) : ParentControl(), GNotif
 }
 
 GameOptionsBar::GameOptionsBar(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _spec(), _glide(nullptr), _captions(nullptr) {
+	ClassInfo::registerObject("GameOptionsBar", this);
 }
 
 GameOptionsBar::~GameOptionsBar() {
+	ClassInfo::unregisterObject("GameOptionsBar", this);
+}
+
+ClassInfo *GameOptionsBar::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("GameOptionsBar", 2, 244, 500, reinterpret_cast<CreateInstanceFunction>(&GameOptionsBar::createInstance), reinterpret_cast<PersistCallbackFunction>(&GameOptionsBar::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *GameOptionsBar::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GameOptionsBar", kInstanceKindHeap);
 }
 
 GameOptionsBar *GameOptionsBar::createInstance() {
@@ -166,6 +180,8 @@ void GameOptionsBar::openControlsLayer() {
 }
 
 GraphicsOptionsBar::GraphicsOptionsBar(RefPtr<RCBarData> spec) : ParentControl(), GNotifyTarget(), _advancedGraphics(spec), _spec(spec), _selectionBox(nullptr), _slider(nullptr), _gammaText(nullptr), _incremental(nullptr) {
+	ClassInfo::registerObject("GraphicsOptionsBar", this);
+
 	Point origin(0, g_engine->getScreenHeight());
 
 	setSprite(&origin, _spec->graphicsOptBackSprite);
@@ -251,9 +267,12 @@ GraphicsOptionsBar::GraphicsOptionsBar(RefPtr<RCBarData> spec) : ParentControl()
 }
 
 GraphicsOptionsBar::GraphicsOptionsBar(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _advancedGraphics(dynamicCtor), _spec(), _incrementalText(dynamicCtor), _sliderDrag(dynamicCtor), _driverText(dynamicCtor), _resolutionText(dynamicCtor), _selectionBox(nullptr), _slider(nullptr), _gammaText(nullptr), _incremental(nullptr) {
+	ClassInfo::registerObject("GraphicsOptionsBar", this);
 }
 
 GraphicsOptionsBar::~GraphicsOptionsBar() {
+	ClassInfo::unregisterObject("GraphicsOptionsBar", this);
+
 	removeChild(&_incrementalText);
 
 	if (_slider) {
@@ -276,6 +295,16 @@ GraphicsOptionsBar::~GraphicsOptionsBar() {
 		InterfaceMgr::getTopOrPendingLayer()->removeChild(_selectionBox);
 		delete _selectionBox;
 	}
+}
+
+ClassInfo *GraphicsOptionsBar::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("GraphicsOptionsBar", 5, 1088, 500, reinterpret_cast<CreateInstanceFunction>(&GraphicsOptionsBar::createInstance), reinterpret_cast<PersistCallbackFunction>(&GraphicsOptionsBar::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *GraphicsOptionsBar::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GraphicsOptionsBar", kInstanceKindHeap);
 }
 
 GraphicsOptionsBar *GraphicsOptionsBar::createInstance() {

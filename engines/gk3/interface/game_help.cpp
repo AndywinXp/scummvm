@@ -44,12 +44,25 @@
 namespace Gk3 {
 
 GameHelpText::GameHelpText() : _font(nullptr), _pos(0, 0), _numLines(0), _width(0) {
+	ClassInfo::registerObject("GameHelpText", this);
 }
 
 GameHelpText::GameHelpText(int dynamicCtor) : Control(dynamicCtor), _font(nullptr), _pos(0, 0), _numLines(0), _width(0) {
+	ClassInfo::registerObject("GameHelpText", this);
 }
 
 GameHelpText::~GameHelpText() {
+	ClassInfo::unregisterObject("GameHelpText", this);
+}
+
+ClassInfo *GameHelpText::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("GameHelpText", 2, 96, 500, reinterpret_cast<CreateInstanceFunction>(&GameHelpText::createInstance), reinterpret_cast<PersistCallbackFunction>(&GameHelpText::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *GameHelpText::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GameHelpText", kInstanceKindHeap);
 }
 
 GameHelpText *GameHelpText::createInstance() {
@@ -126,6 +139,8 @@ void GameHelpText::draw(int surface, const RectList *clip) {
 }
 
 GameHelpLayer::GameHelpLayer() : _appearance(nullptr), _helpScreenConfig(nullptr), _keyboardConfig(nullptr), _numPages(0), _currentPage(0), _forceShowCursor(nullptr) {
+	ClassInfo::registerObject("GameHelpLayer", this);
+
 	_helpScreenConfig = new ConfigFile("HelpScreen.txt", "HelpScreen");
 	if (!_helpScreenConfig->load(true)) {
 		if (Gk3Engine::isDeveloperMode())
@@ -208,9 +223,12 @@ GameHelpLayer::GameHelpLayer() : _appearance(nullptr), _helpScreenConfig(nullptr
 }
 
 GameHelpLayer::GameHelpLayer(int dynamicCtor) : Layer(dynamicCtor), GNotifyTarget(dynamicCtor), _appearance(nullptr), _title(dynamicCtor), _helpScreenConfig(nullptr), _keyboardConfig(nullptr), _numPages(0), _currentPage(0), _nextButton(dynamicCtor), _prevButton(dynamicCtor), _exitButton(dynamicCtor), _forceShowCursor(nullptr) {
+	ClassInfo::registerObject("GameHelpLayer", this);
 }
 
 GameHelpLayer::~GameHelpLayer() {
+	ClassInfo::unregisterObject("GameHelpLayer", this);
+
 	delete _appearance;
 	removeChild(&_title);
 	removeChild(&_nextButton);
@@ -233,6 +251,16 @@ GameHelpLayer::~GameHelpLayer() {
 	delete _forceShowCursor;
 	delete _keyboardConfig;
 	delete _helpScreenConfig;
+}
+
+ClassInfo *GameHelpLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer", "GNotifyTarget"};
+
+	return new ClassInfo("GameHelpLayer", 7, 1008, 500, reinterpret_cast<CreateInstanceFunction>(&GameHelpLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&GameHelpLayer::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *GameHelpLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GameHelpLayer", kInstanceKindHeap);
 }
 
 GameHelpLayer *GameHelpLayer::createInstance() {

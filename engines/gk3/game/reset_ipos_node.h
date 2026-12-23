@@ -39,6 +39,7 @@ public:
 	static void serializeFieldsCallback(ResetIPOSNode *object, Persist *persist, int version);
 	static ResetIPOSNode *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 protected:
 	friend class AutoScript;

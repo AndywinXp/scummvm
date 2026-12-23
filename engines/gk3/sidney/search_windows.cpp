@@ -128,6 +128,7 @@ bool SearchScoreEntry::persist(Persist *persist, const char *name) {
 }
 
 SearchWindow::SearchWindow() : ParentControl(), GNotifyTarget(), _statusText(), _titleControl(), _contentWindow(), _frameControl(), _editControl(), _forwardButton(), _backButton(), _searchButton(), _resetButton(), _parent(nullptr), _sidneyFile(nullptr), _current(0), _historySet(false) {
+	ClassInfo::registerObject("SearchWindow", this);
 	addChildFirst(&_titleControl, true);
 	addChildFirst(&_editControl, true);
 	addChildFirst(&_frameControl, true);
@@ -142,9 +143,21 @@ SearchWindow::SearchWindow() : ParentControl(), GNotifyTarget(), _statusText(), 
 }
 
 SearchWindow::SearchWindow(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _statusText(dynamicCtor), _titleControl(dynamicCtor), _contentWindow(dynamicCtor), _frameControl(dynamicCtor), _editControl(dynamicCtor), _forwardButton(dynamicCtor), _backButton(dynamicCtor), _searchButton(dynamicCtor), _resetButton(dynamicCtor), _parent(nullptr), _sidneyFile(nullptr), _current(0), _historySet(false) {
+	ClassInfo::registerObject("SearchWindow", this);
 }
 
 SearchWindow::~SearchWindow() {
+	ClassInfo::unregisterObject("SearchWindow", this);
+}
+
+ClassInfo *SearchWindow::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("SearchWindow", 3, 2120, 500, reinterpret_cast<CreateInstanceFunction>(&SearchWindow::createInstance), reinterpret_cast<PersistCallbackFunction>(&SearchWindow::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *SearchWindow::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SearchWindow", kInstanceKindHeap);
 }
 
 SearchWindow *SearchWindow::createInstance() {

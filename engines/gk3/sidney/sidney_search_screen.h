@@ -60,6 +60,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneySearchScreen *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static SidneySearchScreen *createInstance();
 	static ClassInfo *initClassInfo();
 

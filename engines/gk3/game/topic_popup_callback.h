@@ -44,6 +44,7 @@ public:
 	static void serializeFieldsCallback(TopicPopupCallback *object, Persist *persist, int version);
 	static TopicPopupCallback *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	NounObject *_object;

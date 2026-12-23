@@ -61,6 +61,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(TranslateWindow *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static TranslateWindow *createInstance();
 	static ClassInfo *initClassInfo();
 

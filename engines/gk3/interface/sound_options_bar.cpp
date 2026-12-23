@@ -38,6 +38,8 @@
 namespace Gk3 {
 
 SoundOptionsBar::SoundOptionsBar(RefPtr<RCBarData> spec) : ParentControl(), GNotifyTarget(), _spec(spec), _lockedDragUtil(), _selected(5) {
+	ClassInfo::registerObject("SoundOptionsBar", this);
+
 	Point origin(0, g_engine->getScreenHeight());
 
 	for (int i = 0; i < 4; i++)
@@ -100,17 +102,31 @@ SoundOptionsBar::SoundOptionsBar(RefPtr<RCBarData> spec) : ParentControl(), GNot
 }
 
 SoundOptionsBar::SoundOptionsBar(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _spec(), _lockedDragUtil(dynamicCtor), _selected(0) {
+	ClassInfo::registerObject("SoundOptionsBar", this);
+
 	for (int i = 0; i < 4; i++)
 		_soundButtons[i] = nullptr;
 }
 
 SoundOptionsBar::~SoundOptionsBar() {
+	ClassInfo::unregisterObject("SoundOptionsBar", this);
+
 	for (uint32 i = 0; i < _sliders.size(); i++) {
 		removeChild(_sliders[i]);
 		delete _sliders[i];
 	}
 
 	_sliders.clear();
+}
+
+ClassInfo *SoundOptionsBar::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("SoundOptionsBar", 2, 324, 500, reinterpret_cast<CreateInstanceFunction>(&SoundOptionsBar::createInstance), reinterpret_cast<PersistCallbackFunction>(&SoundOptionsBar::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *SoundOptionsBar::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SoundOptionsBar", kInstanceKindHeap);
 }
 
 SoundOptionsBar *SoundOptionsBar::createInstance() {

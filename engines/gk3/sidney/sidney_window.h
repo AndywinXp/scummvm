@@ -67,6 +67,7 @@ public:
 	static void serializeFieldsCallback(SidneyWindow *object, Persist *persist, int version);
 	static SidneyWindow *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 protected:
 	Common::String _title;

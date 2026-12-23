@@ -51,6 +51,7 @@ public:
 	static void serializeFieldsCallback(SaveGameLayer *object, Persist *persist, int version);
 	static SaveGameLayer *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	SaveGameEditControl _editControl;

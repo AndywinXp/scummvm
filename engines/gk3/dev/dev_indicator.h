@@ -70,6 +70,7 @@ public:
 	static void serializeFieldsCallback(DevIndicator *object, Persist *persist, int version);
 	static DevIndicator *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 protected:
 	MoveResizeUtil _moveResizeUtil;

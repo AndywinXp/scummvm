@@ -39,15 +39,28 @@
 namespace Gk3 {
 
 EMailInfo::EMailInfo() : ParentControl(), _sidneyFile(nullptr) {
+	ClassInfo::registerObject("EMailInfo", this);
 	_appearance.setControl(this);
 	_appearance.setBorderSprites("s_box_corner_tl", "s_box_corner_br", "s_box_corner_bl", "s_box_corner_tr", "s_box_side", "s_box_top");
 	_appearance.setBackground(0, 0.5f);
 }
 
 EMailInfo::EMailInfo(int dynamicCtor) : ParentControl(dynamicCtor), _logoControl(dynamicCtor), _fromLabel(dynamicCtor), _toLabel(dynamicCtor), _ccLabel(dynamicCtor), _subjectLabel(dynamicCtor), _fromText(dynamicCtor), _toText(dynamicCtor), _ccText(dynamicCtor), _subjectText(dynamicCtor), _dateText(dynamicCtor), _sidneyFile(nullptr), _appearance(dynamicCtor) {
+	ClassInfo::registerObject("EMailInfo", this);
 }
 
 EMailInfo::~EMailInfo() {
+	ClassInfo::unregisterObject("EMailInfo", this);
+}
+
+ClassInfo *EMailInfo::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("EMailInfo", 1, 1416, 500, reinterpret_cast<CreateInstanceFunction>(&EMailInfo::createInstance), reinterpret_cast<PersistCallbackFunction>(&EMailInfo::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *EMailInfo::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "EMailInfo", kInstanceKindHeap);
 }
 
 EMailInfo *EMailInfo::createInstance() {
@@ -185,15 +198,28 @@ void EMailInfo::draw(int surface, const RectList *clip) {
 }
 
 EMailButtons::EMailButtons() : ParentControl(), _notifyee(nullptr), _sidneyFile(nullptr) {
+	ClassInfo::registerObject("EMailButtons", this);
 	_appearance.setControl(this);
 	_appearance.setBorderSprites("s_box_corner_tl", "s_box_corner_br", "s_box_corner_bl", "s_box_corner_tr", "s_box_side", "s_box_top");
 	_appearance.setBackground(0, 0.5f);
 }
 
 EMailButtons::EMailButtons(int dynamicCtor) : ParentControl(dynamicCtor), _nextButton(dynamicCtor), _previousButton(dynamicCtor), _replyButton(dynamicCtor), _composeButton(dynamicCtor), _printButton(dynamicCtor), _exitButton(dynamicCtor), _notifyee(nullptr), _sidneyFile(nullptr), _appearance(dynamicCtor) {
+	ClassInfo::registerObject("EMailButtons", this);
 }
 
 EMailButtons::~EMailButtons() {
+	ClassInfo::unregisterObject("EMailButtons", this);
+}
+
+ClassInfo *EMailButtons::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("EMailButtons", 1, 1624, 500, reinterpret_cast<CreateInstanceFunction>(&EMailButtons::createInstance), reinterpret_cast<PersistCallbackFunction>(&EMailButtons::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *EMailButtons::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "EMailButtons", kInstanceKindHeap);
 }
 
 EMailButtons *EMailButtons::createInstance() {
@@ -293,12 +319,25 @@ void EMailButtons::draw(int surface, const RectList *clip) {
 }
 
 EMailText::EMailText(const Rect *rect) : SidneyListBox(rect) {
+	ClassInfo::registerObject("EMailText", this);
 }
 
 EMailText::EMailText(int dynamicCtor) : SidneyListBox(dynamicCtor) {
+	ClassInfo::registerObject("EMailText", this);
 }
 
 EMailText::~EMailText() {
+	ClassInfo::unregisterObject("EMailText", this);
+}
+
+ClassInfo *EMailText::initClassInfo() {
+	static const char *const parents[] = {"SidneyListBox"};
+
+	return new ClassInfo("EMailText", 1, 804, 500, reinterpret_cast<CreateInstanceFunction>(&EMailText::createInstance), reinterpret_cast<PersistCallbackFunction>(&EMailText::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *EMailText::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "EMailText", kInstanceKindHeap);
 }
 
 EMailText *EMailText::createInstance() {
@@ -343,6 +382,7 @@ void EMailText::showBody(ConfigFile *emailText) {
 }
 
 HermeticalSymbols::HermeticalSymbols() : ParentControl(), _sidneyFile(nullptr) {
+	ClassInfo::registerObject("HermeticalSymbols", this);
 	addChildLast(&_file1Text, true);
 	addChildLast(&_file2Text, true);
 	addChildLast(&_symbol1Sprite, true);
@@ -359,9 +399,21 @@ HermeticalSymbols::HermeticalSymbols() : ParentControl(), _sidneyFile(nullptr) {
 }
 
 HermeticalSymbols::HermeticalSymbols(int dynamicCtor) : ParentControl(dynamicCtor), _file1Text(dynamicCtor), _file2Text(dynamicCtor), _symbol1Sprite(dynamicCtor), _symbol2Sprite(dynamicCtor), _symbol3Sprite(dynamicCtor), _symbol4Sprite(dynamicCtor), _file3Text(dynamicCtor), _file4Text(dynamicCtor), _file5Text(dynamicCtor), _file6Text(dynamicCtor), _file7Text(dynamicCtor), _file8Text(dynamicCtor), _file9Text(dynamicCtor), _sidneyFile(nullptr) {
+	ClassInfo::registerObject("HermeticalSymbols", this);
 }
 
 HermeticalSymbols::~HermeticalSymbols() {
+	ClassInfo::unregisterObject("HermeticalSymbols", this);
+}
+
+ClassInfo *HermeticalSymbols::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("HermeticalSymbols", 1, 1284, 500, reinterpret_cast<CreateInstanceFunction>(&HermeticalSymbols::createInstance), reinterpret_cast<PersistCallbackFunction>(&HermeticalSymbols::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *HermeticalSymbols::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "HermeticalSymbols", kInstanceKindHeap);
 }
 
 HermeticalSymbols *HermeticalSymbols::createInstance() {
@@ -486,15 +538,28 @@ void HermeticalSymbols::setup() {
 }
 
 EMailForm::EMailForm() : ParentControl(), _emailText(nullptr), _parent(nullptr), _sidneyFile(nullptr) {
+	ClassInfo::registerObject("EMailForm", this);
 	addChildLast(&_info, true);
 	addChildLast(&_buttons, true);
 }
 
 EMailForm::EMailForm(int dynamicCtor) : ParentControl(dynamicCtor), _info(dynamicCtor), _emailText(nullptr), _buttons(dynamicCtor), _parent(nullptr), _sidneyFile(nullptr) {
+	ClassInfo::registerObject("EMailForm", this);
 }
 
 EMailForm::~EMailForm() {
+	ClassInfo::unregisterObject("EMailForm", this);
 	delete _emailText;
+}
+
+ClassInfo *EMailForm::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("EMailForm", 1, 3252, 500, reinterpret_cast<CreateInstanceFunction>(&EMailForm::createInstance), reinterpret_cast<PersistCallbackFunction>(&EMailForm::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *EMailForm::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "EMailForm", kInstanceKindHeap);
 }
 
 EMailForm *EMailForm::createInstance() {

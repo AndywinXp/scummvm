@@ -75,6 +75,7 @@ public:
 	static bool stringToSoundType(const char *text, int *soundType);
 
 	static SndTrack *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 private:

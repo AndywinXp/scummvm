@@ -112,6 +112,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyMgr *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static SidneyMgr *createInstance();
 	static ClassInfo *initClassInfo();
 

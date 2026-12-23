@@ -34,6 +34,7 @@
 #include "gk3/interface/layer.h"
 #include "gk3/interface/tool_tip.h"
 #include "gk3/interface/tool_tip_spec.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 
 namespace Gk3 {
@@ -43,15 +44,27 @@ static const int32 kScreenMargin = 5;
 static const Rect kInitialRect(0, 0, 10, 10);
 
 ToolTipSpec::ToolTipSpec() : _font(nullptr), _debugFont(nullptr) {
+	ClassInfo::registerObject("ToolTipSpec", this);
 }
 
 ToolTipSpec::ToolTipSpec(const ToolTipSpec &other) : _font(other._font), _text(other._text), _debugFont(other._debugFont), _extraText(other._extraText) {
+	ClassInfo::registerObject("ToolTipSpec", this);
 }
 
 ToolTipSpec::ToolTipSpec(int dynamicCtor) : _font(nullptr), _debugFont(nullptr) {
+	ClassInfo::registerObject("ToolTipSpec", this);
 }
 
 ToolTipSpec::~ToolTipSpec() {
+	ClassInfo::unregisterObject("ToolTipSpec", this);
+}
+
+ClassInfo *ToolTipSpec::initClassInfo() {
+	return new ClassInfo("ToolTipSpec", 2, 40, 500, reinterpret_cast<CreateInstanceFunction>(&ToolTipSpec::createInstance), reinterpret_cast<PersistCallbackFunction>(&ToolTipSpec::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *ToolTipSpec::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ToolTipSpec", kInstanceKindHeap);
 }
 
 ToolTipSpec &ToolTipSpec::operator=(const ToolTipSpec &other) {
@@ -102,14 +115,28 @@ bool ToolTipSpec::hasText() const {
 }
 
 ToolTip::ToolTip() : BackgroundControl(&kInitialRect), GNotifyTarget(), _font(nullptr), _borderColor(0), _textBorder(0, 0, 0, 0), _enabled(true), _lastMouse(0, 0), _appliedSpec(nullptr), _quick(false), _debugFont(nullptr) {
+	ClassInfo::registerObject("ToolTip", this);
+
 	initTimerNotifies();
 	loadDefaultSpec(false);
 }
 
 ToolTip::ToolTip(int dynamicCtor) : BackgroundControl(dynamicCtor), GNotifyTarget(dynamicCtor), _quickShowTimer(dynamicCtor), _showTimer(dynamicCtor), _hideTimer(dynamicCtor), _font(nullptr), _borderColor(0), _textBorder(0, 0, 0, 0), _enabled(false), _spec(dynamicCtor), _lastMouse(0, 0), _appliedSpec(nullptr), _quick(false), _debugFont(nullptr) {
+	ClassInfo::registerObject("ToolTip", this);
 }
 
 ToolTip::~ToolTip() {
+	ClassInfo::unregisterObject("ToolTip", this);
+}
+
+ClassInfo *ToolTip::initClassInfo() {
+	static const char *const parents[] = {"BackgroundControl", "GNotifyTarget"};
+
+	return new ClassInfo("ToolTip", 4, 456, 501, reinterpret_cast<CreateInstanceFunction>(&ToolTip::createInstance), reinterpret_cast<PersistCallbackFunction>(&ToolTip::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *ToolTip::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ToolTip", kInstanceKindHeap);
 }
 
 ToolTip *ToolTip::createInstance() {

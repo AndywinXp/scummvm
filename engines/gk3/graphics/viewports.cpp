@@ -84,6 +84,7 @@ void ViewportStateGuard::capture() {
 }
 
 Viewport::Viewport(SceneData *sceneData, const Rect *rect) : Control(), _sceneHandle(0), _sceneData(sceneData), _incrementalRenderState(0) {
+	ClassInfo::registerObject("Viewport", this);
 	setSceneHandle(_sceneData->_curScene, false, true);
 	setIncrementalRendering(g_engine->getIncrementalRendering());
 	g_engine->setGlobalLight(&_sceneData->_gblLightPos);
@@ -92,9 +93,21 @@ Viewport::Viewport(SceneData *sceneData, const Rect *rect) : Control(), _sceneHa
 }
 
 Viewport::Viewport(int dynamicCtor) : Control(dynamicCtor), _sceneHandle(0), _sceneData(nullptr), _incrementalRenderState(0) {
+	ClassInfo::registerObject("Viewport", this);
 }
 
 Viewport::~Viewport() {
+	ClassInfo::unregisterObject("Viewport", this);
+}
+
+ClassInfo *Viewport::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("Viewport", 2, 56, 500, reinterpret_cast<CreateInstanceFunction>(&Viewport::createInstance), reinterpret_cast<PersistCallbackFunction>(&Viewport::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *Viewport::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Viewport", kInstanceKindHeap);
 }
 
 void Viewport::addExtraModels(ModelDirtyCollector *collector) {
@@ -410,14 +423,27 @@ int Viewport::pickObject(const Point *point, Common::String *outName1, Common::S
 }
 
 SpriteViewport::SpriteViewport(const Rect *rect) : Control(rect), _mode(0), _antialiasScale(1, 1), _userOptions(0), _renderOptions(0xFFFF), _needsRender(true) {
+	ClassInfo::registerObject("SpriteViewport", this);
 }
 
 SpriteViewport::SpriteViewport(int dynamicCtor) : Control(dynamicCtor), _mode(0), _antialiasScale(1, 1), _userOptions(0), _renderOptions(0), _cameraAngle(dynamicCtor), _needsRender(false) {
+	ClassInfo::registerObject("SpriteViewport", this);
 }
 
 SpriteViewport::~SpriteViewport() {
+	ClassInfo::unregisterObject("SpriteViewport", this);
 	_backingStore.release();
 	_viewport.release();
+}
+
+ClassInfo *SpriteViewport::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("SpriteViewport", 1, 132, 500, reinterpret_cast<CreateInstanceFunction>(&SpriteViewport::createInstance), reinterpret_cast<PersistCallbackFunction>(&SpriteViewport::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SpriteViewport::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SpriteViewport", kInstanceKindHeap);
 }
 
 SpriteViewport *SpriteViewport::createInstance() {

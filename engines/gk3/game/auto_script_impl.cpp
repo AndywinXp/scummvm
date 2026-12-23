@@ -78,6 +78,7 @@ namespace Gk3 {
 static const char *const kDelimiters = " ,\t";
 
 AutoScript::AutoScript(AnimProp *owner) : CScript(0, nullptr, nullptr), _parent(owner), _actorParent(nullptr) {
+	ClassInfo::registerObject("AutoScript", this);
 	_curAnim = 0;
 	_cleanupScript = nullptr;
 	_prevAnim = 0;
@@ -86,6 +87,7 @@ AutoScript::AutoScript(AnimProp *owner) : CScript(0, nullptr, nullptr), _parent(
 }
 
 AutoScript::AutoScript(Actor *actor) : CScript(0, nullptr, nullptr), _parent(actor), _actorParent(actor) {
+	ClassInfo::registerObject("AutoScript", this);
 	_curAnim = 0;
 	_cleanupScript = nullptr;
 	_prevAnim = 0;
@@ -94,11 +96,15 @@ AutoScript::AutoScript(Actor *actor) : CScript(0, nullptr, nullptr), _parent(act
 }
 
 AutoScript::AutoScript(int dynamicCtor) : CScript(dynamicCtor), _parent(nullptr), _actorParent(nullptr), _hdr(nullptr), _labelList(nullptr), _current(nullptr), _prevNodeToAffectModel(nullptr), _readError(false), _curAnim(0), _stopRequested(false), _finishing(false), _running(0), _cleanupStateId(0), _isComplex(false), _puppetCleanup(false), _altCleanupExists(false), _cleanupScript(nullptr), _doCleanup(false), _prevAnim(0), _nextAnim(0), _nearTarget(nullptr), _checkNear(false), _nearNounTwo(0), _notNearTarget(nullptr), _checkNotNear(false), _notNearNounTwo(0), _viewTarget(nullptr), _checkView(false), _viewDistance(0.0f) {
+	ClassInfo::registerObject("AutoScript", this);
+
 	for (int i = 0; i < kRegisterCount; i++)
 		_registers[i] = 0;
 }
 
 AutoScript::~AutoScript() {
+	ClassInfo::unregisterObject("AutoScript", this);
+
 	if (_hdr) {
 		ScrNode *node = _hdr->_next;
 		ScrNode *current = node;
@@ -136,6 +142,16 @@ AutoScript::~AutoScript() {
 	delete _cleanupScript;
 	_cleanupNotify.postAndAssign(nullptr);
 	_extNotify.postAndAssign(nullptr);
+}
+
+ClassInfo *AutoScript::initClassInfo() {
+	static const char *const parents[] = {"CScript"};
+
+	return new ClassInfo("AutoScript", 3, 468, 500, reinterpret_cast<CreateInstanceFunction>(&AutoScript::createInstance), reinterpret_cast<PersistCallbackFunction>(&AutoScript::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *AutoScript::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "AutoScript", kInstanceKindHeap);
 }
 
 AutoScript *AutoScript::createInstance() {

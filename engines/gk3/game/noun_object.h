@@ -66,6 +66,7 @@ public:
 	static void serializeFieldsCallback(NounObject *object, Persist *persist, int version);
 	static NounObject *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	NounNode *_myScript;

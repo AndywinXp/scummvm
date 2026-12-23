@@ -58,13 +58,25 @@ ConversationNotifyCode::ConversationNotifyCode(int rawCode) {
 }
 
 ConversationData::ConversationData(const Common::String &label) {
+	ClassInfo::registerObject("ConversationData", this);
+
 	_label = label;
 }
 
 ConversationData::ConversationData(int dynamicCtor) {
+	ClassInfo::registerObject("ConversationData", this);
 }
 
 ConversationData::~ConversationData() {
+	ClassInfo::unregisterObject("ConversationData", this);
+}
+
+void *ConversationData::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ConversationData", kInstanceKindHeap);
+}
+
+ClassInfo *ConversationData::initClassInfo() {
+	return new ClassInfo("ConversationData", 2, 144, 500, reinterpret_cast<CreateInstanceFunction>(&ConversationData::createInstance), reinterpret_cast<PersistCallbackFunction>(&ConversationData::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 ConversationData *ConversationData::createInstance() {
@@ -119,6 +131,8 @@ void ConversationData::addListener(const ListenerSpec &spec) {
 }
 
 Conversation::Conversation(ConversationData *data) {
+	ClassInfo::registerObject("Conversation", this);
+
 	_data = data;
 	_notifyCount = 0;
 	_entering = false;
@@ -128,6 +142,8 @@ Conversation::Conversation(ConversationData *data) {
 }
 
 Conversation::Conversation(int dynamicCtor) : GNotifyTarget(dynamicCtor) {
+	ClassInfo::registerObject("Conversation", this);
+
 	_data = nullptr;
 	_notifyCount = 0;
 	_entering = false;
@@ -135,8 +151,20 @@ Conversation::Conversation(int dynamicCtor) : GNotifyTarget(dynamicCtor) {
 }
 
 Conversation::~Conversation() {
+	ClassInfo::unregisterObject("Conversation", this);
+
 	_endNotify.postAndAssign(nullptr);
 	_beginNotify.postAndAssign(nullptr);
+}
+
+void *Conversation::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Conversation", kInstanceKindHeap);
+}
+
+ClassInfo *Conversation::initClassInfo() {
+	static const char *const parents[] = {"GNotifyTarget"};
+
+	return new ClassInfo("Conversation", 2, 48, 500, reinterpret_cast<CreateInstanceFunction>(&Conversation::createInstance), reinterpret_cast<PersistCallbackFunction>(&Conversation::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 Conversation *Conversation::createInstance() {
@@ -330,14 +358,20 @@ void Conversation::onNotifyTarget(int code) {
 }
 
 ConversationMgr::ConversationMgr() {
+	ClassInfo::registerObject("ConversationMgr", this);
+
 	_currentConversation = nullptr;
 }
 
 ConversationMgr::ConversationMgr(int dynamicCtor) {
+	ClassInfo::registerObject("ConversationMgr", this);
+
 	_currentConversation = nullptr;
 }
 
 ConversationMgr::~ConversationMgr() {
+	ClassInfo::unregisterObject("ConversationMgr", this);
+
 	for (ConversationDataMap::iterator it = _conversations.begin(); it != _conversations.end(); ++it)
 		delete it->second;
 
@@ -345,6 +379,14 @@ ConversationMgr::~ConversationMgr() {
 	_dialogueCameras.clear();
 	delete _currentConversation;
 	_currentConversation = nullptr;
+}
+
+void *ConversationMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ConversationMgr", kInstanceKindHeap);
+}
+
+ClassInfo *ConversationMgr::initClassInfo() {
+	return new ClassInfo("ConversationMgr", 3, 68, 500, reinterpret_cast<CreateInstanceFunction>(&ConversationMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&ConversationMgr::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 ConversationMgr *ConversationMgr::createInstance() {

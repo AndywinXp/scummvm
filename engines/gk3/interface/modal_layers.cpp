@@ -51,6 +51,8 @@ namespace Gk3 {
 static const Point kPauseLayerOrigin(0, 0);
 
 ModalMessageLayer::ModalMessageLayer() : Layer(g_engine->getScreenRect()), _showCursor(nullptr), _text(nullptr), _target(nullptr), _type(0) {
+	ClassInfo::registerObject("ModalMessageLayer", this);
+
 	if (Gk3Engine::isDeveloperMode())
 		setLayerName("ModalMessageLayer");
 
@@ -59,9 +61,12 @@ ModalMessageLayer::ModalMessageLayer() : Layer(g_engine->getScreenRect()), _show
 }
 
 ModalMessageLayer::ModalMessageLayer(int dynamicCtor) : Layer(dynamicCtor), GNotifyTarget(dynamicCtor), _showCursor(nullptr), _appearance(dynamicCtor), _text(nullptr), _target(nullptr), _type(0) {
+	ClassInfo::registerObject("ModalMessageLayer", this);
 }
 
 ModalMessageLayer::~ModalMessageLayer() {
+	ClassInfo::unregisterObject("ModalMessageLayer", this);
+
 	for (uint32 i = 0; i < _buttons.size(); i++) {
 		removeChild(_buttons[i]);
 		delete _buttons[i];
@@ -77,6 +82,16 @@ ModalMessageLayer::~ModalMessageLayer() {
 
 	delete _showCursor;
 	_showCursor = nullptr;
+}
+
+void *ModalMessageLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ModalMessageLayer", kInstanceKindHeap);
+}
+
+ClassInfo *ModalMessageLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer", "GNotifyTarget"};
+
+	return new ClassInfo("ModalMessageLayer", 1, 428, 500, reinterpret_cast<CreateInstanceFunction>(&ModalMessageLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&ModalMessageLayer::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 ModalMessageLayer *ModalMessageLayer::createInstance() {
@@ -288,6 +303,7 @@ void ModalMessageLayer::buildLayout() {
 }
 
 MouseTrap::MouseTrap(GNotifyTarget *target, const Point *position, const Point *size, Control *ignore, int trapKeys) {
+	ClassInfo::registerObject("MouseTrap", this);
 	_rect = Rect(position, size);
 	_ignore = ignore;
 	_target = target;
@@ -296,10 +312,22 @@ MouseTrap::MouseTrap(GNotifyTarget *target, const Point *position, const Point *
 }
 
 MouseTrap::MouseTrap(int dynamicCtor) : Control(dynamicCtor), _ignore(nullptr), _target(nullptr), _trapKeys(0) {
+	ClassInfo::registerObject("MouseTrap", this);
 }
 
 MouseTrap::~MouseTrap() {
+	ClassInfo::unregisterObject("MouseTrap", this);
 	Control::setVisible(false);
+}
+
+void *MouseTrap::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "MouseTrap", kInstanceKindHeap);
+}
+
+ClassInfo *MouseTrap::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("MouseTrap", 2, 56, 500, reinterpret_cast<CreateInstanceFunction>(&MouseTrap::createInstance), reinterpret_cast<PersistCallbackFunction>(&MouseTrap::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 MouseTrap *MouseTrap::createInstance() {
@@ -417,6 +445,8 @@ bool MouseTrap::isInIgnoredControl(const Point *point) {
 }
 
 PauseLayer::PauseLayer() : Layer(&kPauseLayerOrigin, g_engine->getSprite("paused", 0, 0)), _hideCursor(nullptr) {
+	ClassInfo::registerObject("PauseLayer", this);
+
 	if (Gk3Engine::isDeveloperMode())
 		setLayerName("PauseLayer");
 
@@ -425,11 +455,23 @@ PauseLayer::PauseLayer() : Layer(&kPauseLayerOrigin, g_engine->getSprite("paused
 }
 
 PauseLayer::PauseLayer(int dynamicCtor) : Layer(dynamicCtor), _hideCursor(nullptr) {
+	ClassInfo::registerObject("PauseLayer", this);
 }
 
 PauseLayer::~PauseLayer() {
+	ClassInfo::unregisterObject("PauseLayer", this);
 	delete _hideCursor;
 	_hideCursor = nullptr;
+}
+
+void *PauseLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "PauseLayer", kInstanceKindHeap);
+}
+
+ClassInfo *PauseLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer"};
+
+	return new ClassInfo("PauseLayer", 1, 328, 500, reinterpret_cast<CreateInstanceFunction>(&PauseLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&PauseLayer::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 PauseLayer *PauseLayer::createInstance() {
@@ -460,12 +502,25 @@ void PauseLayer::onDisable(int time) {
 }
 
 PauseCookie::PauseCookie() : GPauseCookie(false) {
+	ClassInfo::registerObject("PauseCookie", this);
 }
 
 PauseCookie::PauseCookie(int dynamicCtor) : GPauseCookie(dynamicCtor) {
+	ClassInfo::registerObject("PauseCookie", this);
 }
 
 PauseCookie::~PauseCookie() {
+	ClassInfo::unregisterObject("PauseCookie", this);
+}
+
+void *PauseCookie::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "PauseCookie", kInstanceKindHeap);
+}
+
+ClassInfo *PauseCookie::initClassInfo() {
+	static const char *const parents[] = {"GPauseCookie"};
+
+	return new ClassInfo("PauseCookie", 1, 44, 500, reinterpret_cast<CreateInstanceFunction>(&PauseCookie::createInstance), nullptr, nullptr, 1, parents);
 }
 
 PauseCookie *PauseCookie::createInstance() {
@@ -497,6 +552,8 @@ bool PauseCookie::shouldPause(int soundHandle) {
 }
 
 PrivateBottomLayer::PrivateBottomLayer() : Layer(g_engine->getScreenRect()) {
+	ClassInfo::registerObject("PrivateBottomLayer", this);
+
 	if (Gk3Engine::isDeveloperMode())
 		setLayerName("PrivateBottomLayer");
 
@@ -505,9 +562,21 @@ PrivateBottomLayer::PrivateBottomLayer() : Layer(g_engine->getScreenRect()) {
 }
 
 PrivateBottomLayer::PrivateBottomLayer(int dynamicCtor) : Layer(dynamicCtor) {
+	ClassInfo::registerObject("PrivateBottomLayer", this);
 }
 
 PrivateBottomLayer::~PrivateBottomLayer() {
+	ClassInfo::unregisterObject("PrivateBottomLayer", this);
+}
+
+void *PrivateBottomLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "PrivateBottomLayer", kInstanceKindHeap);
+}
+
+ClassInfo *PrivateBottomLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer"};
+
+	return new ClassInfo("PrivateBottomLayer", 1, 324, 500, reinterpret_cast<CreateInstanceFunction>(&PrivateBottomLayer::createInstance), nullptr, nullptr, 1, parents);
 }
 
 PrivateBottomLayer *PrivateBottomLayer::createInstance() {

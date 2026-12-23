@@ -27,18 +27,31 @@
 namespace Gk3 {
 
 FinderNode::FinderNode() : f(0), h(0), g(0), x(0), y(0), myNode(nullptr), parent(nullptr), nextNode(nullptr) {
+	ClassInfo::registerObject("FinderNode", this);
+
 	child[0] = nullptr;
 	child[1] = nullptr;
 	child[2] = nullptr;
 }
 
 FinderNode::FinderNode(int dynamicCtor) : f(0), h(0), g(0), x(0), y(0), myNode(nullptr), parent(nullptr), nextNode(nullptr) {
+	ClassInfo::registerObject("FinderNode", this);
+
 	child[0] = nullptr;
 	child[1] = nullptr;
 	child[2] = nullptr;
 }
 
 FinderNode::~FinderNode() {
+	ClassInfo::unregisterObject("FinderNode", this);
+}
+
+void *FinderNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "FinderNode", kInstanceKindHeap);
+}
+
+ClassInfo *FinderNode::initClassInfo() {
+	return new ClassInfo("FinderNode", 2, 44, 500, reinterpret_cast<CreateInstanceFunction>(&FinderNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&FinderNode::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 FinderNode *FinderNode::createInstance() {
@@ -64,12 +77,23 @@ void FinderNode::serializeFields(Persist *persist, int version) {
 }
 
 FinderStack::FinderStack() : nodePtr(nullptr), nextStackPtr(nullptr) {
+	ClassInfo::registerObject("FinderStack", this);
 }
 
 FinderStack::FinderStack(int dynamicCtor) : nodePtr(nullptr), nextStackPtr(nullptr) {
+	ClassInfo::registerObject("FinderStack", this);
 }
 
 FinderStack::~FinderStack() {
+	ClassInfo::unregisterObject("FinderStack", this);
+}
+
+void *FinderStack::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "FinderStack", kInstanceKindHeap);
+}
+
+ClassInfo *FinderStack::initClassInfo() {
+	return new ClassInfo("FinderStack", 1, 8, 500, reinterpret_cast<CreateInstanceFunction>(&FinderStack::createInstance), reinterpret_cast<PersistCallbackFunction>(&FinderStack::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 FinderStack *FinderStack::createInstance() {

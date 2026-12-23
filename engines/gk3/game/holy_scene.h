@@ -47,6 +47,7 @@ public:
 	void onNotifyTarget(int code) override;
 
 	static HolyScene *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 };
 

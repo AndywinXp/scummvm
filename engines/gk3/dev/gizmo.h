@@ -81,6 +81,7 @@ public:
 	static void serializeFieldsCallback(Gizmo *object, Persist *persist, int version);
 	static Gizmo *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 protected:
 	Common::String _name;

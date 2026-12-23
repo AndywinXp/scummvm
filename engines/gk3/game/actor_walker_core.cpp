@@ -192,6 +192,8 @@ void ActorWalker::initFields() {
 }
 
 ActorWalker::ActorWalker(Actor *actor, const RefPtr<CharacterData> &characterData) : GNotifyTarget() {
+	ClassInfo::registerObject("ActorWalker", this);
+
 	_notify.setAutoSend(true);
 	initFields();
 	_parent = actor;
@@ -200,11 +202,15 @@ ActorWalker::ActorWalker(Actor *actor, const RefPtr<CharacterData> &characterDat
 }
 
 ActorWalker::ActorWalker(int dynamicCtor) : GNotifyTarget(dynamicCtor), _notify(dynamicCtor) {
+	ClassInfo::registerObject("ActorWalker", this);
+
 	_notify.setAutoSend(true);
 	initFields();
 }
 
 ActorWalker::~ActorWalker() {
+	ClassInfo::unregisterObject("ActorWalker", this);
+
 	if (_clownShoes)
 		setClownShoes(false);
 
@@ -223,6 +229,20 @@ ActorWalker::~ActorWalker() {
 	}
 
 	_notify.postAndAssign(nullptr);
+}
+
+void *ActorWalker::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ActorWalker", kInstanceKindHeap);
+}
+
+ClassInfo *ActorWalker::initClassInfo() {
+	static const char *const parents[] = {"GNotifyTarget"};
+
+	return new ClassInfo("ActorWalker", 12, 988, 502, reinterpret_cast<CreateInstanceFunction>(&ActorWalker::createInstance), reinterpret_cast<PersistCallbackFunction>(&ActorWalker::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+ActorWalker *ActorWalker::createInstance() {
+	return new ActorWalker(0);
 }
 
 void ActorWalker::serializeFieldsCallback(ActorWalker *object, Persist *persist, int version) {

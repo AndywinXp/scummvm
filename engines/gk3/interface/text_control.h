@@ -55,6 +55,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(TextControl *object, Persist *persist, int version);
 	static TextControl *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 protected:

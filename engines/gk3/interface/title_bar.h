@@ -48,6 +48,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(TitleBar *object, Persist *persist, int version);
 	static TitleBar *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 protected:

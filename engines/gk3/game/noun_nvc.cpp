@@ -44,14 +44,26 @@
 namespace Gk3 {
 
 NounList::NounList() : _current(0), _lastNoun(0) {
+	ClassInfo::registerObject("NounList", this);
 }
 
 NounList::NounList(int dynamicCtor) : _current(0), _lastNoun(0) {
+	ClassInfo::registerObject("NounList", this);
 }
 
 NounList::~NounList() {
+	ClassInfo::unregisterObject("NounList", this);
+
 	for (uint32 i = 0; i < _nounList.size(); i++)
 		delete _nounList[i];
+}
+
+ClassInfo *NounList::initClassInfo() {
+	return new ClassInfo("NounList", 1, 56, 500, reinterpret_cast<CreateInstanceFunction>(&NounList::createInstance), reinterpret_cast<PersistCallbackFunction>(&NounList::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *NounList::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "NounList", kInstanceKindHeap);
 }
 
 NounList *NounList::createInstance() {
@@ -187,18 +199,29 @@ void NounList::verifyScripts(CountedProgressScreen *progress, ScriptRecordMap *s
 }
 
 NounObject::NounObject(int nounId, const Common::String &nounName, int defaultVerb) : _name(nounName) {
+	ClassInfo::registerObject("NounObject", this);
 	_myScript = nullptr;
 	_noun = nounId;
 	_defaultVerb = defaultVerb;
 }
 
 NounObject::NounObject(int dynamicCtor) {
+	ClassInfo::registerObject("NounObject", this);
 	_myScript = nullptr;
 	_noun = 0;
 	_defaultVerb = 0;
 }
 
 NounObject::~NounObject() {
+	ClassInfo::unregisterObject("NounObject", this);
+}
+
+ClassInfo *NounObject::initClassInfo() {
+	return new ClassInfo("NounObject", 1, 28, 500, reinterpret_cast<CreateInstanceFunction>(&NounObject::createInstance), reinterpret_cast<PersistCallbackFunction>(&NounObject::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *NounObject::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "NounObject", kInstanceKindHeap);
 }
 
 NounObject *NounObject::createInstance() {
@@ -360,6 +383,7 @@ void NounObject::verifyScripts(CountedProgressScreen *progress, ScriptRecordMap 
 }
 
 NounNode::NounNode(int keyNoun, int sourceNoun, int verbId, int caseNumber, const ActionParams *actionParams) {
+	ClassInfo::registerObject("NounNode", this);
 	noun = keyNoun;
 	verbList = new VerbNode(sourceNoun, verbId, caseNumber, actionParams);
 	next = nullptr;
@@ -367,6 +391,7 @@ NounNode::NounNode(int keyNoun, int sourceNoun, int verbId, int caseNumber, cons
 }
 
 NounNode::NounNode(int dynamicCtor) {
+	ClassInfo::registerObject("NounNode", this);
 	noun = 0;
 	verbList = nullptr;
 	next = nullptr;
@@ -374,12 +399,22 @@ NounNode::NounNode(int dynamicCtor) {
 }
 
 NounNode::~NounNode() {
+	ClassInfo::unregisterObject("NounNode", this);
+
 	while (verbList) {
 		VerbNode *node = verbList;
 
 		verbList = node->next;
 		delete node;
 	}
+}
+
+ClassInfo *NounNode::initClassInfo() {
+	return new ClassInfo("NounNode", 1, 16, 500, reinterpret_cast<CreateInstanceFunction>(&NounNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&NounNode::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *NounNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "NounNode", kInstanceKindHeap);
 }
 
 NounNode *NounNode::createInstance() {
@@ -622,16 +657,27 @@ void NounNode::verifyScripts(CountedProgressScreen *progress, ScriptRecordMap *s
 }
 
 NVCIndex::NVCIndex(ActionData *actions) {
+	ClassInfo::registerObject("NVCIndex", this);
 	initMembers();
 	build(actions);
 }
 
 NVCIndex::NVCIndex(int dynamicCtor) {
+	ClassInfo::registerObject("NVCIndex", this);
 	initMembers();
 }
 
 NVCIndex::~NVCIndex() {
+	ClassInfo::unregisterObject("NVCIndex", this);
 	clear();
+}
+
+ClassInfo *NVCIndex::initClassInfo() {
+	return new ClassInfo("NVCIndex", 1, 4, 500, reinterpret_cast<CreateInstanceFunction>(&NVCIndex::createInstance), reinterpret_cast<PersistCallbackFunction>(&NVCIndex::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *NVCIndex::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "NVCIndex", kInstanceKindHeap);
 }
 
 void NVCIndex::initMembers() {

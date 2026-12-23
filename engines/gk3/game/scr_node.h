@@ -67,6 +67,7 @@ public:
 	static void serializeFieldsCallback(ScrNode *object, Persist *persist, int version);
 	static ScrNode *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	int getNodeType() const { return _nodeType; }
 	ScrNode *getNext() const { return _next; }

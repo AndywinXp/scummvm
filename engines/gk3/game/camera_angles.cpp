@@ -34,6 +34,7 @@
 #include "gk3/game/scene.h"
 #include "gk3/game/scene_data.h"
 #include "gk3/interface/app.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 
 namespace Gk3 {
@@ -45,18 +46,34 @@ static const float kRadiansToDegrees = 57.295776f;
 typedef Common::StableMap<Common::String, CameraAngle *, StringLessNoCase> CameraAngleMap;
 
 CameraAngle::CameraAngle() : Subject(), spec() {
+	ClassInfo::registerObject("CameraAngle", this);
 }
 
 CameraAngle::CameraAngle(const CameraAngleSpec &angleSpec) : Subject(), spec(angleSpec) {
+	ClassInfo::registerObject("CameraAngleSpec", &spec);
+	ClassInfo::registerObject("CameraAngle", this);
 }
 
 CameraAngle::CameraAngle(float horiz, float vert, const float *targetPosition, float cameraDistance, float cameraFov, int angleType) : Subject(), spec(horiz, vert, targetPosition, cameraDistance, cameraFov, angleType) {
+	ClassInfo::registerObject("CameraAngle", this);
 }
 
 CameraAngle::CameraAngle(int dynamicCtor) : Subject(dynamicCtor), spec(dynamicCtor) {
+	ClassInfo::registerObject("CameraAngle", this);
 }
 
 CameraAngle::~CameraAngle() {
+	ClassInfo::unregisterObject("CameraAngle", this);
+}
+
+void *CameraAngle::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "CameraAngle", kInstanceKindHeap);
+}
+
+ClassInfo *CameraAngle::initClassInfo() {
+	static const char *const parents[] = {"CameraAngleSpec", "Subject"};
+
+	return new ClassInfo("CameraAngle", 1, 56, 500, reinterpret_cast<CreateInstanceFunction>(&CameraAngle::createInstance), nullptr, nullptr, 2, parents);
 }
 
 CameraAngle *CameraAngle::createInstance() {
@@ -98,6 +115,8 @@ CameraAngle *CameraAngle::copySpecFrom(const CameraAngle *other) {
 }
 
 CameraAngleSpec::CameraAngleSpec() {
+	ClassInfo::registerObject("CameraAngleSpec", this);
+
 	horizAngle = 0.0f;
 	vertAngle = 0.0f;
 	target.x = 0.0f;
@@ -109,6 +128,8 @@ CameraAngleSpec::CameraAngleSpec() {
 }
 
 CameraAngleSpec::CameraAngleSpec(float horiz, float vert, const float *targetPosition, float cameraDistance, float cameraFov, int angleType) {
+	ClassInfo::registerObject("CameraAngleSpec", this);
+
 	horizAngle = horiz;
 	vertAngle = vert;
 	target.x = targetPosition[0];
@@ -120,6 +141,8 @@ CameraAngleSpec::CameraAngleSpec(float horiz, float vert, const float *targetPos
 }
 
 CameraAngleSpec::CameraAngleSpec(int dynamicCtor) {
+	ClassInfo::registerObject("CameraAngleSpec", this);
+
 	horizAngle = 0.0f;
 	vertAngle = 0.0f;
 	target.x = 0.0f;
@@ -131,6 +154,15 @@ CameraAngleSpec::CameraAngleSpec(int dynamicCtor) {
 }
 
 CameraAngleSpec::~CameraAngleSpec() {
+	ClassInfo::unregisterObject("CameraAngleSpec", this);
+}
+
+void *CameraAngleSpec::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "CameraAngleSpec", kInstanceKindHeap);
+}
+
+ClassInfo *CameraAngleSpec::initClassInfo() {
+	return new ClassInfo("CameraAngleSpec", 1, 32, 500, reinterpret_cast<CreateInstanceFunction>(&CameraAngleSpec::createInstance), reinterpret_cast<PersistCallbackFunction>(&CameraAngleSpec::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 CameraAngleSpec *CameraAngleSpec::createInstance() {
@@ -283,13 +315,25 @@ void CameraAngleLookTarget::onSubjectChanged(Subject *subject) {
 }
 
 CameraAngleMgr::CameraAngleMgr() {
+	ClassInfo::registerObject("CameraAngleMgr", this);
 }
 
 CameraAngleMgr::CameraAngleMgr(int dynamicCtor) {
+	ClassInfo::registerObject("CameraAngleMgr", this);
 }
 
 CameraAngleMgr::~CameraAngleMgr() {
+	ClassInfo::unregisterObject("CameraAngleMgr", this);
+
 	clear();
+}
+
+void *CameraAngleMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "CameraAngleMgr", kInstanceKindHeap);
+}
+
+ClassInfo *CameraAngleMgr::initClassInfo() {
+	return new ClassInfo("CameraAngleMgr", 1, 20, 200, reinterpret_cast<CreateInstanceFunction>(&CameraAngleMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&CameraAngleMgr::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 CameraAngleMgr *CameraAngleMgr::createInstance() {

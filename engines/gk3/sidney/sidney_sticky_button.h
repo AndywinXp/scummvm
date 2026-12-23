@@ -46,6 +46,7 @@ public:
 	static void serializeFieldsCallback(SidneyStickyButton *object, Persist *persist, int version);
 	static SidneyStickyButton *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	bool _active;

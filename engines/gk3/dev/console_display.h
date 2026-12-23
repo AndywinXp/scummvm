@@ -71,6 +71,7 @@ public:
 	static void serializeFieldsCallback(ConsoleDisplay *object, Persist *persist, int version);
 	static ConsoleDisplay *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Font *_font;

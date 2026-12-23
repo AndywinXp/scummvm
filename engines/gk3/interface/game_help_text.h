@@ -47,6 +47,7 @@ public:
 	static void serializeFieldsCallback(GameHelpText *object, Persist *persist, int version);
 	static GameHelpText *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	void layoutText();

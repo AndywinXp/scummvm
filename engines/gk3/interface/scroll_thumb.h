@@ -48,6 +48,7 @@ public:
 	static void serializeFieldsCallback(ScrollThumb *object, Persist *persist, int version);
 	static ScrollThumb *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	friend class ScrollBar;

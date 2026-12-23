@@ -234,7 +234,9 @@ void Gk3Engine::applyMemorySettings() {
 
 void Gk3Engine::initGraphicsResources() {
 	applySceneSettings();
-	_registry->loadDebugFlags();
+
+	if (isDeveloperMode())
+		_registry->loadDebugFlags();
 
 	int shadowTexture = loadTexture("shadow", 0, 1, 2);
 

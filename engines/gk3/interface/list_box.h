@@ -76,6 +76,7 @@ public:
 	static void serializeFieldsCallback(ListBox *object, Persist *persist, int version);
 	static ListBox *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 protected:
 	GNotifyTarget *_target;

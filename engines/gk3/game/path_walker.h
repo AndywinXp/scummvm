@@ -43,6 +43,7 @@ public:
 	static void serializeFieldsCallback(PathWalker *object, Persist *persist, int version);
 	static PathWalker *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	void resetToStart();
 	void setPath(const Common::Array<Vec2> &path);

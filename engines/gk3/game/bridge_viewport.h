@@ -51,6 +51,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(BridgeViewport *object, Persist *persist, int version);
 	static BridgeViewport *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 private:

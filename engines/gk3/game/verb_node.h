@@ -47,6 +47,7 @@ public:
 	static void serializeFieldsCallback(VerbNode *object, Persist *persist, int version);
 	static VerbNode *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	int noun;
 	int verb;

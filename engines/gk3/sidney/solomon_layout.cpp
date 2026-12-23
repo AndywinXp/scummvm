@@ -33,6 +33,7 @@
 namespace Gk3 {
 
 SolomonLayout::SolomonLayout() : ParentControl(), _sidneyFile(nullptr) {
+	ClassInfo::registerObject("SolomonLayout", this);
 	addChildLast(&_solomonText1, true);
 	addChildLast(&_solomonText2, true);
 	addChildLast(&_solomonText3, true);
@@ -49,9 +50,21 @@ SolomonLayout::SolomonLayout() : ParentControl(), _sidneyFile(nullptr) {
 }
 
 SolomonLayout::SolomonLayout(int dynamicCtor) : ParentControl(dynamicCtor), _solomonText1(dynamicCtor), _solomonText2(dynamicCtor), _solomonText3(dynamicCtor), _row1Body(dynamicCtor), _solomonText5(dynamicCtor), _solomonText6(dynamicCtor), _row2Body(dynamicCtor), _solomonText8(dynamicCtor), _solomonText9(dynamicCtor), _row3Body(dynamicCtor), _rowFrame1(dynamicCtor), _rowFrame2(dynamicCtor), _rowFrame3(dynamicCtor), _sidneyFile(nullptr) {
+	ClassInfo::registerObject("SolomonLayout", this);
 }
 
 SolomonLayout::~SolomonLayout() {
+	ClassInfo::unregisterObject("SolomonLayout", this);
+}
+
+ClassInfo *SolomonLayout::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("SolomonLayout", 1, 1612, 500, reinterpret_cast<CreateInstanceFunction>(&SolomonLayout::createInstance), reinterpret_cast<PersistCallbackFunction>(&SolomonLayout::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SolomonLayout::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SolomonLayout", kInstanceKindHeap);
 }
 
 SolomonLayout *SolomonLayout::createInstance() {

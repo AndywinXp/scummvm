@@ -69,6 +69,7 @@ const SifData::SectionEntry SifData::kSections[16] = {
 };
 
 SifData::SifData(int location, int timeblock, NounList *nouns, ActionData *actions) {
+	ClassInfo::registerObject("SifData", this);
 	_nouns = nouns;
 	_actions = actions;
 	_frontClip = 0.0f;
@@ -157,6 +158,7 @@ SifData::SifData(int location, int timeblock, NounList *nouns, ActionData *actio
 }
 
 SifData::SifData(bool dynamicCtor) {
+	ClassInfo::registerObject("SifData", this);
 	_nouns = nullptr;
 	_actions = nullptr;
 	_frontClip = 0.0f;
@@ -168,6 +170,15 @@ SifData::SifData(bool dynamicCtor) {
 }
 
 SifData::~SifData() {
+	ClassInfo::unregisterObject("SifData", this);
+}
+
+ClassInfo *SifData::initClassInfo() {
+	return new ClassInfo("SifData", 5, 1208, 500, reinterpret_cast<CreateInstanceFunction>(&SifData::createInstance), reinterpret_cast<PersistCallbackFunction>(&SifData::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *SifData::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SifData", kInstanceKindHeap);
 }
 
 SifData *SifData::createInstance() {

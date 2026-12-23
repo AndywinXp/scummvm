@@ -57,6 +57,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(LSRLayer *object, Persist *persist, int version);
 	static LSRLayer *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 private:

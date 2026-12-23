@@ -30,6 +30,7 @@ class ClassInfo;
 
 class GenericAction {
 public:
+	GenericAction();
 	virtual ~GenericAction();
 
 	virtual void execute(int code) = 0;

@@ -53,6 +53,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(CoordinateDeviceScene *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static CoordinateDeviceScene *createInstance();
 	static ClassInfo *initClassInfo();
 

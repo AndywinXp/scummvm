@@ -102,6 +102,7 @@ public:
 	void setPreloadOnly(bool preloadOnly) { _preloadOnly = preloadOnly; }
 
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	bool fetchOperand(int32 *operand);

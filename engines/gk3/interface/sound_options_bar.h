@@ -63,6 +63,7 @@ public:
 	static void serializeFieldsCallback(SoundOptionsBar *object, Persist *persist, int version);
 	static SoundOptionsBar *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	RefPtr<RCBarData> _spec;

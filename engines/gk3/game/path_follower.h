@@ -76,6 +76,7 @@ public:
 	static void serializeFieldsCallback(PathFollower *object, Persist *persist, int version);
 	static PathFollower *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	FinderNode *_currentPathList;

@@ -30,6 +30,8 @@
 
 namespace Gk3 {
 
+class ClassInfo;
+
 class Layer : public ParentControl {
 public:
 	Layer();
@@ -60,6 +62,7 @@ public:
 	static void serializeFieldsCallback(Layer *object, Persist *persist, int version);
 	static Layer *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 protected:
 	int32 _timeDelay;

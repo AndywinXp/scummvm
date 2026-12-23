@@ -59,6 +59,7 @@ public:
 	static void serializeFieldsCallback(GameHelpLayer *object, Persist *persist, int version);
 	static GameHelpLayer *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	StdDeque<GameHelpText *> _helpTexts;

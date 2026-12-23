@@ -52,6 +52,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(Conversation *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static Conversation *createInstance();
 	static ClassInfo *initClassInfo();
 

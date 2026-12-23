@@ -40,21 +40,41 @@ static const uint32 kScrollBarDefaultThumbColor = 0x0F4C7F;
 static const uint32 kScrollBarButtonShortcutKey = 0x28;
 
 ScrollTarget::ScrollTarget() {
+	ClassInfo::registerObject("ScrollTarget", this);
 }
 
 ScrollTarget::ScrollTarget(int dynamicCtor) {
+	ClassInfo::registerObject("ScrollTarget", this);
 }
 
 ScrollTarget::~ScrollTarget() {
+	ClassInfo::unregisterObject("ScrollTarget", this);
+}
+
+ClassInfo *ScrollTarget::initClassInfo() {
+	return new ClassInfo("ScrollTarget", 1, 4, 500, nullptr, nullptr, nullptr, 0, nullptr);
 }
 
 ScrollThumb::ScrollThumb(int32 minimumY, int32 maximumY) : SpriteControl(), GNotifyTarget(), _scrollBar(nullptr), _minY(minimumY), _maxY(maximumY), _slideRange(maximumY - minimumY), _offset(0, 0) {
+	ClassInfo::registerObject("ScrollThumb", this);
 }
 
 ScrollThumb::ScrollThumb(int dynamicCtor) : SpriteControl(dynamicCtor), GNotifyTarget(dynamicCtor), _scrollBar(nullptr), _minY(0), _maxY(0), _slideRange(0), _offset(0, 0) {
+	ClassInfo::registerObject("ScrollThumb", this);
 }
 
 ScrollThumb::~ScrollThumb() {
+	ClassInfo::unregisterObject("ScrollThumb", this);
+}
+
+ClassInfo *ScrollThumb::initClassInfo() {
+	static const char *const parents[] = {"SpriteControl", "GNotifyTarget"};
+
+	return new ClassInfo("ScrollThumb", 1, 108, 499, reinterpret_cast<CreateInstanceFunction>(&ScrollThumb::createInstance), reinterpret_cast<PersistCallbackFunction>(&ScrollThumb::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *ScrollThumb::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ScrollThumb", kInstanceKindHeap);
 }
 
 ScrollThumb *ScrollThumb::createInstance() {
@@ -121,6 +141,8 @@ int ScrollThumb::onDragEnd(const Point *point, int buttons) {
 }
 
 ScrollBar::ScrollBar(const ScrollBarSkin *skin, ScrollTarget *parent) : ParentControl(), GNotifyTarget(), _parent(parent), _thumb(nullptr), _maxPosition(0), _thumbPosition(0), _viewArea(0), _sliderOrigin(0, 0), _sliderRange(0), _arrowScrollByValue(0), _buttonSize(0, 0), _back(nullptr), _upButton(), _downButton(), _thumbColor(0) {
+	ClassInfo::registerObject("ScrollBar", this);
+
 	_maxPosition = skin->maxPosition;
 	_viewArea = skin->viewArea;
 	if (!_viewArea)
@@ -196,12 +218,25 @@ ScrollBar::ScrollBar(const ScrollBarSkin *skin, ScrollTarget *parent) : ParentCo
 }
 
 ScrollBar::ScrollBar(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _parent(nullptr), _thumb(nullptr), _maxPosition(0), _thumbPosition(0), _viewArea(0), _sliderOrigin(0, 0), _sliderRange(0), _arrowScrollByValue(0), _buttonSize(0, 0), _back(nullptr), _upButton(dynamicCtor), _downButton(dynamicCtor), _thumbColor(0) {
+	ClassInfo::registerObject("ScrollBar", this);
 }
 
 ScrollBar::~ScrollBar() {
+	ClassInfo::unregisterObject("ScrollBar", this);
+
 	delete _back;
 	_thumbSprite.release();
 	delete _thumb;
+}
+
+ClassInfo *ScrollBar::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("ScrollBar", 4, 608, 500, reinterpret_cast<CreateInstanceFunction>(&ScrollBar::createInstance), reinterpret_cast<PersistCallbackFunction>(&ScrollBar::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *ScrollBar::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ScrollBar", kInstanceKindHeap);
 }
 
 ScrollBar *ScrollBar::createInstance() {

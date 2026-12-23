@@ -47,6 +47,7 @@ public:
 	~HeadTurn() override;
 
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 	static void assignAnimBlend(AnimBlend **slot, AnimBlend *blend);
 
 	bool init(GModel *model, const RefPtr<CharacterData> &character, const Vec3 *headOffset, float scale);

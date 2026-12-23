@@ -39,6 +39,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(FinderNode *object, Persist *persist, int version);
 	static FinderNode *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 	int f;

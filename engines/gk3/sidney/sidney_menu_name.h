@@ -55,6 +55,7 @@ public:
 	static void serializeFieldsCallback(SidneyMenuName *object, Persist *persist, int version);
 	static SidneyMenuName *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	int _mode;

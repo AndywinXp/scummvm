@@ -45,6 +45,7 @@
 #include "gk3/events/game_event.h"
 #include "gk3/events/layer_event.h"
 #include "gk3/events/screen_size_changed_event.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 
 namespace Gk3 {
@@ -212,6 +213,8 @@ bool Notify::persist(Persist *persist, const char *name) {
 }
 
 GNotifyTarget::GNotifyTarget() {
+	ClassInfo::registerObject("GNotifyTarget", this);
+
 	uint16 &counter = g_engine->getNotifyTargetSerialCounter();
 
 	_serial = counter++;
@@ -222,6 +225,8 @@ GNotifyTarget::GNotifyTarget() {
 }
 
 GNotifyTarget::GNotifyTarget(int dynamicCtor) {
+	ClassInfo::registerObject("GNotifyTarget", this);
+
 	uint16 &counter = g_engine->getNotifyTargetSerialCounter();
 
 	_serial = counter++;
@@ -233,7 +238,12 @@ GNotifyTarget::GNotifyTarget(int dynamicCtor) {
 
 GNotifyTarget::~GNotifyTarget() {
 	GNotifyTargetList::getInstance()->unregisterTarget(this);
+	ClassInfo::unregisterObject("GNotifyTarget", this);
 	_serial = 0;
+}
+
+ClassInfo *GNotifyTarget::initClassInfo() {
+	return new ClassInfo("GNotifyTarget", 1, 12, 500, nullptr, reinterpret_cast<PersistCallbackFunction>(&GNotifyTarget::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 void GNotifyTarget::serializeFieldsCallback(void *object, Persist *persist, int version) {
@@ -269,6 +279,18 @@ void GNotifyTargetList::serializeFields(Persist *persist, int version) {
 GNotifyTargetList::~GNotifyTargetList() {
 	_freeSlots.clear();
 	_slots.clear();
+}
+
+ClassInfo *GNotifyTargetList::initClassInfo() {
+	return new ClassInfo("GNotifyTargetList", 2, 68, 10, nullptr, reinterpret_cast<PersistCallbackFunction>(&GNotifyTargetList::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void GNotifyTargetList::registerGlobalInstance() {
+	ClassInfo::findByName("GNotifyTargetList")->registerHeapInstance(g_engine->getNotifyTargetList(), kInstanceKindCore);
+}
+
+void GNotifyTargetList::unregisterGlobalInstance() {
+	ClassInfo::unregisterObject("GNotifyTargetList", g_engine->getNotifyTargetList());
 }
 
 GNotifyTargetList *GNotifyTargetList::getInstance() {
@@ -325,9 +347,19 @@ void GNotifyTargetList::deliver(int handle, int code) {
 }
 
 Callback::Callback() {
+	ClassInfo::registerObject("Callback", this);
 }
 
 Callback::~Callback() {
+	ClassInfo::unregisterObject("Callback", this);
+}
+
+ClassInfo *Callback::initClassInfo() {
+	return new ClassInfo("Callback", 2, 4, 500, nullptr, reinterpret_cast<PersistCallbackFunction>(&Callback::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *Callback::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Callback", kInstanceKindHeap);
 }
 
 bool Callback::isReady() {
@@ -342,10 +374,14 @@ void Callback::serializeFields(Persist *persist, int version) {
 }
 
 CallbackMgr::CallbackMgr() : GNotifyTarget() {
+	ClassInfo::registerObject("CallbackMgr", this);
+
 	_nextCode = 1;
 }
 
 CallbackMgr::CallbackMgr(int dynamicCtor) : GNotifyTarget(dynamicCtor) {
+	ClassInfo::registerObject("CallbackMgr", this);
+
 	_nextCode = 1;
 }
 
@@ -368,6 +404,22 @@ CallbackMgr::~CallbackMgr() {
 
 	for (Common::HashMap<int, Callback *>::iterator it = _callbacks.begin(); it != _callbacks.end(); ++it)
 		delete it->_value;
+
+	ClassInfo::unregisterObject("CallbackMgr", this);
+}
+
+void *CallbackMgr::createInstance() {
+	return new CallbackMgr(0);
+}
+
+ClassInfo *CallbackMgr::initClassInfo() {
+	static const char *const parents[] = {"GNotifyTarget"};
+
+	return new ClassInfo("CallbackMgr", 1, 12, 200, reinterpret_cast<CreateInstanceFunction>(&CallbackMgr::createInstance), nullptr, nullptr, 1, parents);
+}
+
+void *CallbackMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "CallbackMgr", kInstanceKindHeap);
 }
 
 int CallbackMgr::addCallback(Callback *callback) {
@@ -397,14 +449,23 @@ void CallbackMgr::onNotifyTarget(int code) {
 }
 
 BroadcastTarget::BroadcastTarget() {
+	ClassInfo::registerObject("BroadcastTarget", this);
+
 	_isActive = false;
 }
 
 BroadcastTarget::BroadcastTarget(int dynamicCtor) {
+	ClassInfo::registerObject("BroadcastTarget", this);
+
 	_isActive = false;
 }
 
 BroadcastTarget::~BroadcastTarget() {
+	ClassInfo::unregisterObject("BroadcastTarget", this);
+}
+
+ClassInfo *BroadcastTarget::initClassInfo() {
+	return new ClassInfo("BroadcastTarget", 1, 8, 500, nullptr, reinterpret_cast<PersistCallbackFunction>(&BroadcastTarget::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 void BroadcastTarget::serializeFieldsCallback(BroadcastTarget *object, Persist *persist, int version) {
@@ -557,12 +618,21 @@ BroadcastTargetList::~BroadcastTargetList() {
 }
 
 EventHandler::EventHandler() : BroadcastTarget() {
+	ClassInfo::registerObject("EventHandler", this);
 }
 
 EventHandler::EventHandler(int dynamicCtor) : BroadcastTarget(dynamicCtor) {
+	ClassInfo::registerObject("EventHandler", this);
 }
 
 EventHandler::~EventHandler() {
+	ClassInfo::unregisterObject("EventHandler", this);
+}
+
+ClassInfo *EventHandler::initClassInfo() {
+	static const char *const parents[] = {"BroadcastTarget"};
+
+	return new ClassInfo("EventHandler", 1, 12, 500, nullptr, nullptr, nullptr, 1, parents);
 }
 
 int EventHandler::onLeftDown(const Point *point) {
@@ -637,12 +707,15 @@ EventHandlerList::~EventHandlerList() {
 }
 
 Multilink::Multilink() {
+	ClassInfo::registerObject("Multilink", this);
 }
 
 Multilink::Multilink(int dynamicCtor) {
+	ClassInfo::registerObject("Multilink", this);
 }
 
 Multilink::Multilink(const Multilink &other) : _links(other._links) {
+	ClassInfo::registerObject("Multilink", this);
 }
 
 Multilink::~Multilink() {
@@ -650,6 +723,20 @@ Multilink::~Multilink() {
 		(*it)->onPeerDestroyed(this);
 
 	_links.clear();
+
+	ClassInfo::unregisterObject("Multilink", this);
+}
+
+Multilink *Multilink::createInstance() {
+	return new Multilink(0);
+}
+
+ClassInfo *Multilink::initClassInfo() {
+	return new ClassInfo("Multilink", 1, 16, 500, reinterpret_cast<CreateInstanceFunction>(&Multilink::createInstance), reinterpret_cast<PersistCallbackFunction>(&Multilink::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *Multilink::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Multilink", kInstanceKindHeap);
 }
 
 void Multilink::serializeFieldsCallback(void *object, Persist *persist, int version) {
@@ -686,12 +773,25 @@ void Multilink::removeLink(Multilink *other) {
 }
 
 Observer::Observer() : Multilink() {
+	ClassInfo::registerObject("Observer", this);
 }
 
 Observer::Observer(int dynamicCtor) : Multilink(dynamicCtor) {
+	ClassInfo::registerObject("Observer", this);
 }
 
 Observer::~Observer() {
+	ClassInfo::unregisterObject("Observer", this);
+}
+
+ClassInfo *Observer::initClassInfo() {
+	static const char *const parents[] = {"Multilink"};
+
+	return new ClassInfo("Observer", 1, 36, 500, nullptr, reinterpret_cast<PersistCallbackFunction>(&Observer::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *Observer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Observer", kInstanceKindHeap);
 }
 
 void Observer::serializeFieldsCallback(void *object, Persist *persist, int version) {
@@ -729,15 +829,33 @@ void Observer::onPeerDestroyed(Multilink *other) {
 }
 
 Subject::Subject() : Multilink() {
+	ClassInfo::registerObject("Subject", this);
 }
 
 Subject::Subject(int dynamicCtor) : Multilink(dynamicCtor) {
+	ClassInfo::registerObject("Subject", this);
 }
 
 Subject::Subject(const Subject &other) : Multilink(other) {
+	ClassInfo::registerObject("Subject", this);
 }
 
 Subject::~Subject() {
+	ClassInfo::unregisterObject("Subject", this);
+}
+
+Subject *Subject::createInstance() {
+	return new Subject(0);
+}
+
+ClassInfo *Subject::initClassInfo() {
+	static const char *const parents[] = {"Multilink"};
+
+	return new ClassInfo("Subject", 1, 20, 500, reinterpret_cast<CreateInstanceFunction>(&Subject::createInstance), nullptr, nullptr, 1, parents);
+}
+
+void *Subject::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Subject", kInstanceKindHeap);
 }
 
 void Subject::addObserver(Observer *other) {

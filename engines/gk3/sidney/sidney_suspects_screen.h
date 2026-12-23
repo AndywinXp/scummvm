@@ -77,6 +77,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneySuspectsScreen *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static SidneySuspectsScreen *createInstance();
 	static ClassInfo *initClassInfo();
 

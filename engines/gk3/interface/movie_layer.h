@@ -30,6 +30,7 @@
 
 namespace Gk3 {
 
+class ClassInfo;
 class ColorControl;
 class GMovie;
 class HideCursor;
@@ -66,6 +67,7 @@ public:
 	static void serializeFieldsCallback(MovieLayer *object, Persist *persist, int version);
 	static MovieLayer *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	GMovie *_movie;

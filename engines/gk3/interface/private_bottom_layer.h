@@ -40,6 +40,7 @@ public:
 	virtual void onSlot61(int value);
 
 	static PrivateBottomLayer *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 };
 

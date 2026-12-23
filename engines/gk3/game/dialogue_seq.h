@@ -51,6 +51,7 @@ public:
 	static void serializeFieldsCallback(DialogueSeq *object, Persist *persist, int version);
 	static DialogueSeq *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Common::String _line;

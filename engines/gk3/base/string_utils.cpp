@@ -179,7 +179,7 @@ bool StringTokenizer::getToken(Common::String *token, bool trim) {
 		if (end < _text) {
 			warning("StringTokenizer::getToken(): token made only of white space");
 		} else {
-			token->assign(_text, end - _text + 1);
+			*token = Common::String(_text, (uint32)(end - _text + 1));
 			_text = end + 1;
 		}
 	}

@@ -54,12 +54,23 @@ static const float kWalkToInfoDefaultPosAccuracy = 4.0f;
 static const float kWalkToInfoUnsetHeading = 2147483648.0f;
 
 ScrNode::ScrNode(int nodeType) : _nodeType(nodeType), _next(nullptr), _prev(nullptr) {
+	ClassInfo::registerObject("ScrNode", this);
 }
 
 ScrNode::ScrNode(uint32 dynamicCtor) : _nodeType(0), _next(nullptr), _prev(nullptr) {
+	ClassInfo::registerObject("ScrNode", this);
 }
 
 ScrNode::~ScrNode() {
+	ClassInfo::unregisterObject("ScrNode", this);
+}
+
+ClassInfo *ScrNode::initClassInfo() {
+	return new ClassInfo("ScrNode", 1, 16, 500, reinterpret_cast<CreateInstanceFunction>(&ScrNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&ScrNode::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *ScrNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ScrNode", kInstanceKindHeap);
 }
 
 ScrNode *ScrNode::createInstance() {
@@ -79,12 +90,25 @@ void ScrNode::serializeFields(Persist *persist, int version) {
 }
 
 OneOfNode::OneOfNode() : ScrNode(kScrNodeOneOf), _numNodes(0), _nodeList(nullptr) {
+	ClassInfo::registerObject("OneOfNode", this);
 }
 
 OneOfNode::OneOfNode(uint32 dynamicCtor) : ScrNode(dynamicCtor), _numNodes(0), _nodeList(nullptr) {
+	ClassInfo::registerObject("OneOfNode", this);
 }
 
 OneOfNode::~OneOfNode() {
+	ClassInfo::unregisterObject("OneOfNode", this);
+}
+
+ClassInfo *OneOfNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("OneOfNode", 1, 28, 500, reinterpret_cast<CreateInstanceFunction>(&OneOfNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&OneOfNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *OneOfNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "OneOfNode", kInstanceKindHeap);
 }
 
 OneOfNode *OneOfNode::createInstance() {
@@ -103,12 +127,25 @@ void OneOfNode::serializeFields(Persist *persist, int version) {
 }
 
 ResetIPOSNode::ResetIPOSNode(const char *position) : ScrNode(kScrNodeResetIPos), _position(position) {
+	ClassInfo::registerObject("ResetIPOSNode", this);
 }
 
 ResetIPOSNode::ResetIPOSNode(uint32 dynamicCtor) : ScrNode(dynamicCtor) {
+	ClassInfo::registerObject("ResetIPOSNode", this);
 }
 
 ResetIPOSNode::~ResetIPOSNode() {
+	ClassInfo::unregisterObject("ResetIPOSNode", this);
+}
+
+ClassInfo *ResetIPOSNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("ResetIPOSNode", 1, 36, 500, reinterpret_cast<CreateInstanceFunction>(&ResetIPOSNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&ResetIPOSNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *ResetIPOSNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ResetIPOSNode", kInstanceKindHeap);
 }
 
 ResetIPOSNode *ResetIPOSNode::createInstance() {
@@ -124,12 +161,25 @@ void ResetIPOSNode::serializeFields(Persist *persist, int version) {
 }
 
 SetMoodNode::SetMoodNode(const char *mood) : ScrNode(kScrNodeSetMood), _mood(mood) {
+	ClassInfo::registerObject("SetMoodNode", this);
 }
 
 SetMoodNode::SetMoodNode(uint32 dynamicCtor) : ScrNode(dynamicCtor) {
+	ClassInfo::registerObject("SetMoodNode", this);
 }
 
 SetMoodNode::~SetMoodNode() {
+	ClassInfo::unregisterObject("SetMoodNode", this);
+}
+
+ClassInfo *SetMoodNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("SetMoodNode", 1, 36, 500, reinterpret_cast<CreateInstanceFunction>(&SetMoodNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&SetMoodNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SetMoodNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SetMoodNode", kInstanceKindHeap);
 }
 
 SetMoodNode *SetMoodNode::createInstance() {
@@ -145,12 +195,25 @@ void SetMoodNode::serializeFields(Persist *persist, int version) {
 }
 
 StopLookAtNode::StopLookAtNode() : ScrNode(kScrNodeStopLookAt) {
+	ClassInfo::registerObject("StopLookAtNode", this);
 }
 
 StopLookAtNode::StopLookAtNode(uint32 dynamicCtor) : ScrNode(dynamicCtor) {
+	ClassInfo::registerObject("StopLookAtNode", this);
 }
 
 StopLookAtNode::~StopLookAtNode() {
+	ClassInfo::unregisterObject("StopLookAtNode", this);
+}
+
+ClassInfo *StopLookAtNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("StopLookAtNode", 1, 20, 500, reinterpret_cast<CreateInstanceFunction>(&StopLookAtNode::createInstance), nullptr, nullptr, 1, parents);
+}
+
+void *StopLookAtNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "StopLookAtNode", kInstanceKindHeap);
 }
 
 StopLookAtNode *StopLookAtNode::createInstance() {
@@ -158,12 +221,25 @@ StopLookAtNode *StopLookAtNode::createInstance() {
 }
 
 TurnHeadNode::TurnHeadNode(int x, int y, int durationMs) : ScrNode(kScrNodeTurnHead), _x(x), _y(y), _durationMs(durationMs) {
+	ClassInfo::registerObject("TurnHeadNode", this);
 }
 
 TurnHeadNode::TurnHeadNode(uint32 dynamicCtor) : ScrNode(dynamicCtor), _x(0), _y(0), _durationMs(0) {
+	ClassInfo::registerObject("TurnHeadNode", this);
 }
 
 TurnHeadNode::~TurnHeadNode() {
+	ClassInfo::unregisterObject("TurnHeadNode", this);
+}
+
+ClassInfo *TurnHeadNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("TurnHeadNode", 1, 32, 500, reinterpret_cast<CreateInstanceFunction>(&TurnHeadNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&TurnHeadNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *TurnHeadNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "TurnHeadNode", kInstanceKindHeap);
 }
 
 TurnHeadNode *TurnHeadNode::createInstance() {
@@ -183,12 +259,25 @@ void TurnHeadNode::serializeFields(Persist *persist, int version) {
 }
 
 WaitNode::WaitNode(int timerMin, int timerMax, int randFreq, bool safe) : ScrNode(kScrNodeWait), _timerMin(timerMin), _timerMax(timerMax), _randFreq(randFreq), _safe(safe) {
+	ClassInfo::registerObject("WaitNode", this);
 }
 
 WaitNode::WaitNode(uint32 dynamicCtor) : ScrNode(dynamicCtor), _timerMin(0), _timerMax(0), _randFreq(0), _safe(false) {
+	ClassInfo::registerObject("WaitNode", this);
 }
 
 WaitNode::~WaitNode() {
+	ClassInfo::unregisterObject("WaitNode", this);
+}
+
+ClassInfo *WaitNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("WaitNode", 1, 36, 500, reinterpret_cast<CreateInstanceFunction>(&WaitNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&WaitNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *WaitNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "WaitNode", kInstanceKindHeap);
 }
 
 WaitNode *WaitNode::createInstance() {
@@ -286,18 +375,33 @@ bool WalkToInfo::persist(Persist *persist, const char *name) {
 }
 
 WalkToNode::WalkToNode(const char *position) : ScrNode(kScrNodeWalkTo), _position(position), _point(Vec3::zero) {
+	ClassInfo::registerObject("WalkToNode", this);
 }
 
 WalkToNode::WalkToNode(float x, float y, float z) : ScrNode(kScrNodeWalkTo) {
+	ClassInfo::registerObject("WalkToNode", this);
+
 	_point.x = x;
 	_point.y = y;
 	_point.z = z;
 }
 
 WalkToNode::WalkToNode(uint32 dynamicCtor) : ScrNode(dynamicCtor), _point(Vec3::zero) {
+	ClassInfo::registerObject("WalkToNode", this);
 }
 
 WalkToNode::~WalkToNode() {
+	ClassInfo::unregisterObject("WalkToNode", this);
+}
+
+ClassInfo *WalkToNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("WalkToNode", 1, 48, 500, reinterpret_cast<CreateInstanceFunction>(&WalkToNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&WalkToNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *WalkToNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "WalkToNode", kInstanceKindHeap);
 }
 
 WalkToNode *WalkToNode::createInstance() {
@@ -316,12 +420,25 @@ void WalkToNode::serializeFields(Persist *persist, int version) {
 }
 
 LabelNode::LabelNode(const char *label) : ScrNode(kScrNodeLabel), _label(label) {
+	ClassInfo::registerObject("LabelNode", this);
 }
 
 LabelNode::LabelNode(uint32 dynamicCtor) : ScrNode(dynamicCtor) {
+	ClassInfo::registerObject("LabelNode", this);
 }
 
 LabelNode::~LabelNode() {
+	ClassInfo::unregisterObject("LabelNode", this);
+}
+
+ClassInfo *LabelNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("LabelNode", 1, 36, 500, reinterpret_cast<CreateInstanceFunction>(&LabelNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&LabelNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *LabelNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "LabelNode", kInstanceKindHeap);
 }
 
 LabelNode *LabelNode::createInstance() {
@@ -337,12 +454,25 @@ void LabelNode::serializeFields(Persist *persist, int version) {
 }
 
 GotoNode::GotoNode(const char *label) : ScrNode(kScrNodeGoto), _label(label), _target(nullptr) {
+	ClassInfo::registerObject("GotoNode", this);
 }
 
 GotoNode::GotoNode(uint32 dynamicCtor) : ScrNode(dynamicCtor), _target(nullptr) {
+	ClassInfo::registerObject("GotoNode", this);
 }
 
 GotoNode::~GotoNode() {
+	ClassInfo::unregisterObject("GotoNode", this);
+}
+
+ClassInfo *GotoNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("GotoNode", 1, 40, 500, reinterpret_cast<CreateInstanceFunction>(&GotoNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&GotoNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *GotoNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GotoNode", kInstanceKindHeap);
 }
 
 GotoNode *GotoNode::createInstance() {
@@ -359,12 +489,25 @@ void GotoNode::serializeFields(Persist *persist, int version) {
 }
 
 IfNode::IfNode(int reg, int comparison, int value, const char *label) : ScrNode(kScrNodeIf), _label(label), _reg(reg), _comparison(comparison), _value(value), _target(nullptr) {
+	ClassInfo::registerObject("IfNode", this);
 }
 
 IfNode::IfNode(uint32 dynamicCtor) : ScrNode(dynamicCtor), _reg(0), _comparison(0), _value(0), _target(nullptr) {
+	ClassInfo::registerObject("IfNode", this);
 }
 
 IfNode::~IfNode() {
+	ClassInfo::unregisterObject("IfNode", this);
+}
+
+ClassInfo *IfNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("IfNode", 1, 52, 500, reinterpret_cast<CreateInstanceFunction>(&IfNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&IfNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *IfNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "IfNode", kInstanceKindHeap);
 }
 
 IfNode *IfNode::createInstance() {
@@ -387,12 +530,25 @@ void IfNode::serializeFields(Persist *persist, int version) {
 }
 
 LoopNode::LoopNode() : ScrNode(kScrNodeLoop) {
+	ClassInfo::registerObject("LoopNode", this);
 }
 
 LoopNode::LoopNode(uint32 dynamicCtor) : ScrNode(dynamicCtor) {
+	ClassInfo::registerObject("LoopNode", this);
 }
 
 LoopNode::~LoopNode() {
+	ClassInfo::unregisterObject("LoopNode", this);
+}
+
+ClassInfo *LoopNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("LoopNode", 1, 20, 500, reinterpret_cast<CreateInstanceFunction>(&LoopNode::createInstance), nullptr, nullptr, 1, parents);
+}
+
+void *LoopNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "LoopNode", kInstanceKindHeap);
 }
 
 LoopNode *LoopNode::createInstance() {
@@ -400,12 +556,25 @@ LoopNode *LoopNode::createInstance() {
 }
 
 MathNode::MathNode(int reg, int nodeType, int value) : ScrNode(nodeType), _reg(reg), _value(value) {
+	ClassInfo::registerObject("MathNode", this);
 }
 
 MathNode::MathNode(uint32 dynamicCtor) : ScrNode(dynamicCtor), _reg(0), _value(0) {
+	ClassInfo::registerObject("MathNode", this);
 }
 
 MathNode::~MathNode() {
+	ClassInfo::unregisterObject("MathNode", this);
+}
+
+ClassInfo *MathNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("MathNode", 1, 28, 500, reinterpret_cast<CreateInstanceFunction>(&MathNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&MathNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *MathNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "MathNode", kInstanceKindHeap);
 }
 
 MathNode *MathNode::createInstance() {
@@ -424,12 +593,25 @@ void MathNode::serializeFields(Persist *persist, int version) {
 }
 
 ListNode::ListNode(ScrNode *node) : ScrNode(kScrNodeList), _node(node) {
+	ClassInfo::registerObject("ListNode", this);
 }
 
 ListNode::ListNode(uint32 dynamicCtor) : ScrNode(dynamicCtor), _node(nullptr) {
+	ClassInfo::registerObject("ListNode", this);
 }
 
 ListNode::~ListNode() {
+	ClassInfo::unregisterObject("ListNode", this);
+}
+
+ClassInfo *ListNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("ListNode", 1, 24, 500, reinterpret_cast<CreateInstanceFunction>(&ListNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&ListNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *ListNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ListNode", kInstanceKindHeap);
 }
 
 ListNode *ListNode::createInstance() {
@@ -445,12 +627,25 @@ void ListNode::serializeFields(Persist *persist, int version) {
 }
 
 HdrNode::HdrNode() : ScrNode(kScrNodeHdr) {
+	ClassInfo::registerObject("HdrNode", this);
 }
 
 HdrNode::HdrNode(uint32 dynamicCtor) : ScrNode(dynamicCtor) {
+	ClassInfo::registerObject("HdrNode", this);
 }
 
 HdrNode::~HdrNode() {
+	ClassInfo::unregisterObject("HdrNode", this);
+}
+
+ClassInfo *HdrNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("HdrNode", 1, 20, 500, reinterpret_cast<CreateInstanceFunction>(&HdrNode::createInstance), nullptr, nullptr, 1, parents);
+}
+
+void *HdrNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "HdrNode", kInstanceKindHeap);
 }
 
 HdrNode *HdrNode::createInstance() {
@@ -458,12 +653,25 @@ HdrNode *HdrNode::createInstance() {
 }
 
 LocationNode::LocationNode(int location) : ScrNode(kScrNodeLocation), _location(location) {
+	ClassInfo::registerObject("LocationNode", this);
 }
 
 LocationNode::LocationNode(uint32 dynamicCtor) : ScrNode(dynamicCtor), _location(0) {
+	ClassInfo::registerObject("LocationNode", this);
 }
 
 LocationNode::~LocationNode() {
+	ClassInfo::unregisterObject("LocationNode", this);
+}
+
+ClassInfo *LocationNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("LocationNode", 1, 24, 500, reinterpret_cast<CreateInstanceFunction>(&LocationNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&LocationNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *LocationNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "LocationNode", kInstanceKindHeap);
 }
 
 LocationNode *LocationNode::createInstance() {
@@ -481,14 +689,28 @@ void LocationNode::serializeFields(Persist *persist, int version) {
 }
 
 NewIdleNode::NewIdleNode(const char *script) : ScrNode(kScrNodeNewIdle) {
+	ClassInfo::registerObject("NewIdleNode", this);
+
 	if (script)
 		_script = script;
 }
 
 NewIdleNode::NewIdleNode(uint32 dynamicCtor) : ScrNode(dynamicCtor) {
+	ClassInfo::registerObject("NewIdleNode", this);
 }
 
 NewIdleNode::~NewIdleNode() {
+	ClassInfo::unregisterObject("NewIdleNode", this);
+}
+
+ClassInfo *NewIdleNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("NewIdleNode", 1, 36, 500, reinterpret_cast<CreateInstanceFunction>(&NewIdleNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&NewIdleNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *NewIdleNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "NewIdleNode", kInstanceKindHeap);
 }
 
 NewIdleNode *NewIdleNode::createInstance() {
@@ -504,17 +726,32 @@ void NewIdleNode::serializeFields(Persist *persist, int version) {
 }
 
 GlanceNode::GlanceNode(int x, int y, int duration) : ScrNode(kScrNodeGlance), _x(x), _y(y), _duration(duration), _left(0, 0), _right(0, 0) {
+	ClassInfo::registerObject("GlanceNode", this);
+
 	_left.x = -99999;
 	_right.x = -99999;
 }
 
 GlanceNode::GlanceNode(const Point *left, const Point *right, int duration) : ScrNode(kScrNodeGlance), _x(-99999), _y(-99999), _duration(duration), _left(*left), _right(*right) {
+	ClassInfo::registerObject("GlanceNode", this);
 }
 
 GlanceNode::GlanceNode(uint32 dynamicCtor) : ScrNode(dynamicCtor), _x(0), _y(0), _duration(0), _left(0, 0), _right(0, 0) {
+	ClassInfo::registerObject("GlanceNode", this);
 }
 
 GlanceNode::~GlanceNode() {
+	ClassInfo::unregisterObject("GlanceNode", this);
+}
+
+ClassInfo *GlanceNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("GlanceNode", 1, 48, 500, reinterpret_cast<CreateInstanceFunction>(&GlanceNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&GlanceNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *GlanceNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GlanceNode", kInstanceKindHeap);
 }
 
 GlanceNode *GlanceNode::createInstance() {
@@ -536,12 +773,25 @@ void GlanceNode::serializeFields(Persist *persist, int version) {
 }
 
 LookAtNode::LookAtNode(const char *noun, const char *lookSpec, float duration) : ScrNode(kScrNodeLookAt), _lookSpec(lookSpec), _noun(noun), _duration(duration) {
+	ClassInfo::registerObject("LookAtNode", this);
 }
 
 LookAtNode::LookAtNode(uint32 dynamicCtor) : ScrNode(dynamicCtor), _duration(0.0f) {
+	ClassInfo::registerObject("LookAtNode", this);
 }
 
 LookAtNode::~LookAtNode() {
+	ClassInfo::unregisterObject("LookAtNode", this);
+}
+
+ClassInfo *LookAtNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("LookAtNode", 1, 56, 500, reinterpret_cast<CreateInstanceFunction>(&LookAtNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&LookAtNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *LookAtNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "LookAtNode", kInstanceKindHeap);
 }
 
 LookAtNode *LookAtNode::createInstance() {
@@ -561,12 +811,25 @@ void LookAtNode::serializeFields(Persist *persist, int version) {
 }
 
 ChooseWalkNode::ChooseWalkNode(const Common::Array<Common::String> &positions) : ScrNode(kScrNodeChooseWalk), _positions(positions), _lastIndex(-1) {
+	ClassInfo::registerObject("ChooseWalkNode", this);
 }
 
 ChooseWalkNode::ChooseWalkNode(uint32 dynamicCtor) : ScrNode(dynamicCtor), _lastIndex(0) {
+	ClassInfo::registerObject("ChooseWalkNode", this);
 }
 
 ChooseWalkNode::~ChooseWalkNode() {
+	ClassInfo::unregisterObject("ChooseWalkNode", this);
+}
+
+ClassInfo *ChooseWalkNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("ChooseWalkNode", 1, 40, 500, reinterpret_cast<CreateInstanceFunction>(&ChooseWalkNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&ChooseWalkNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *ChooseWalkNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ChooseWalkNode", kInstanceKindHeap);
 }
 
 ChooseWalkNode *ChooseWalkNode::createInstance() {
@@ -626,6 +889,8 @@ const Common::String *ChooseWalkNode::pickPosition() {
 }
 
 CaseNode::CaseNode(int nounId, int verbId, int caseNumber, const ActionParams *actionParams) {
+	ClassInfo::registerObject("CaseNode", this);
+
 	noun = nounId;
 	verb = verbId;
 	caseId = caseNumber;
@@ -635,6 +900,8 @@ CaseNode::CaseNode(int nounId, int verbId, int caseNumber, const ActionParams *a
 }
 
 CaseNode::CaseNode(int dynamicCtor) {
+	ClassInfo::registerObject("CaseNode", this);
+
 	noun = 0;
 	verb = 0;
 	caseId = 0;
@@ -643,6 +910,15 @@ CaseNode::CaseNode(int dynamicCtor) {
 }
 
 CaseNode::~CaseNode() {
+	ClassInfo::unregisterObject("CaseNode", this);
+}
+
+ClassInfo *CaseNode::initClassInfo() {
+	return new ClassInfo("CaseNode", 1, 64, 500, reinterpret_cast<CreateInstanceFunction>(&CaseNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&CaseNode::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *CaseNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "CaseNode", kInstanceKindHeap);
 }
 
 CaseNode *CaseNode::createInstance() {
@@ -668,12 +944,25 @@ void CaseNode::serializeFields(Persist *persist, int version) {
 }
 
 ExpressionNode::ExpressionNode(const char *expression) : ScrNode(kScrNodeExpression), _expression(expression) {
+	ClassInfo::registerObject("ExpressionNode", this);
 }
 
 ExpressionNode::ExpressionNode(uint32 dynamicCtor) : ScrNode(dynamicCtor) {
+	ClassInfo::registerObject("ExpressionNode", this);
 }
 
 ExpressionNode::~ExpressionNode() {
+	ClassInfo::unregisterObject("ExpressionNode", this);
+}
+
+ClassInfo *ExpressionNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("ExpressionNode", 1, 36, 500, reinterpret_cast<CreateInstanceFunction>(&ExpressionNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&ExpressionNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *ExpressionNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ExpressionNode", kInstanceKindHeap);
 }
 
 ExpressionNode *ExpressionNode::createInstance() {

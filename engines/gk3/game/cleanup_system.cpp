@@ -29,12 +29,25 @@
 namespace Gk3 {
 
 CleanupScript::CleanupScript(AutoScript *script, bool isNormal) : CScript(0, &script->_cleanupNotify, nullptr), _script(script), _isNormal(isNormal) {
+	ClassInfo::registerObject("CleanupScript", this);
 }
 
 CleanupScript::CleanupScript(int dynamicCtor) : CScript(dynamicCtor), _script(nullptr), _isNormal(false) {
+	ClassInfo::registerObject("CleanupScript", this);
 }
 
 CleanupScript::~CleanupScript() {
+	ClassInfo::unregisterObject("CleanupScript", this);
+}
+
+void *CleanupScript::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "CleanupScript", kInstanceKindHeap);
+}
+
+ClassInfo *CleanupScript::initClassInfo() {
+	static const char *const parents[] = {"CScript"};
+
+	return new ClassInfo("CleanupScript", 1, 72, 500, reinterpret_cast<CreateInstanceFunction>(&CleanupScript::createInstance), reinterpret_cast<PersistCallbackFunction>(&CleanupScript::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 CleanupScript *CleanupScript::createInstance() {
@@ -102,12 +115,25 @@ bool CleanupState::persist(Persist *persist, const char *name) {
 }
 
 ClearMoodNode::ClearMoodNode() : ScrNode(kScrNodeClearMood) {
+	ClassInfo::registerObject("ClearMoodNode", this);
 }
 
 ClearMoodNode::ClearMoodNode(uint32 dynamicCtor) : ScrNode(dynamicCtor) {
+	ClassInfo::registerObject("ClearMoodNode", this);
 }
 
 ClearMoodNode::~ClearMoodNode() {
+	ClassInfo::unregisterObject("ClearMoodNode", this);
+}
+
+void *ClearMoodNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ClearMoodNode", kInstanceKindHeap);
+}
+
+ClassInfo *ClearMoodNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("ClearMoodNode", 1, 20, 500, reinterpret_cast<CreateInstanceFunction>(&ClearMoodNode::createInstance), nullptr, nullptr, 1, parents);
 }
 
 ClearMoodNode *ClearMoodNode::createInstance() {

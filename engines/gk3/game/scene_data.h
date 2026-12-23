@@ -76,6 +76,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SceneData *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static SceneData *createInstance();
 	static ClassInfo *initClassInfo();
 

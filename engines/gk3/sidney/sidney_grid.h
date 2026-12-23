@@ -57,6 +57,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyGrid *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static SidneyGrid *createInstance();
 	static ClassInfo *initClassInfo();
 

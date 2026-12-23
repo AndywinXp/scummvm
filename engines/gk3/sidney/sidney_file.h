@@ -54,6 +54,7 @@ public:
 	static void serializeFieldsCallback(SidneyFile *object, Persist *persist, int version);
 	static SidneyFile *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 protected:
 	int _fileType;

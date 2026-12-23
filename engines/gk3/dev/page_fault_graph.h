@@ -48,6 +48,7 @@ public:
 	static void serializeFieldsCallback(PageFaultGraph *object, Persist *persist, int version);
 	static PageFaultGraph *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	int32 _maxDelta;

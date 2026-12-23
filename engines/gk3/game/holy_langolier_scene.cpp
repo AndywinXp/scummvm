@@ -41,12 +41,25 @@
 namespace Gk3 {
 
 HolyScene::HolyScene() : Scene(), GNotifyTarget() {
+	ClassInfo::registerObject("HolyScene", this);
 }
 
 HolyScene::HolyScene(int dynamicCtor) : Scene(dynamicCtor), GNotifyTarget(dynamicCtor) {
+	ClassInfo::registerObject("HolyScene", this);
 }
 
 HolyScene::~HolyScene() {
+	ClassInfo::unregisterObject("HolyScene", this);
+}
+
+void *HolyScene::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "HolyScene", kInstanceKindHeap);
+}
+
+ClassInfo *HolyScene::initClassInfo() {
+	static const char *const parents[] = {"Scene", "GNotifyTarget"};
+
+	return new ClassInfo("HolyScene", 1, 348, 500, reinterpret_cast<CreateInstanceFunction>(&HolyScene::createInstance), nullptr, nullptr, 2, parents);
 }
 
 HolyScene *HolyScene::createInstance() {
@@ -100,12 +113,25 @@ void HolyScene::onNotifyTarget(int code) {
 }
 
 LangolierScene::LangolierScene() : Scene() {
+	ClassInfo::registerObject("LangolierScene", this);
 }
 
 LangolierScene::LangolierScene(int dynamicCtor) : Scene(dynamicCtor) {
+	ClassInfo::registerObject("LangolierScene", this);
 }
 
 LangolierScene::~LangolierScene() {
+	ClassInfo::unregisterObject("LangolierScene", this);
+}
+
+void *LangolierScene::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "LangolierScene", kInstanceKindHeap);
+}
+
+ClassInfo *LangolierScene::initClassInfo() {
+	static const char *const parents[] = {"Scene"};
+
+	return new ClassInfo("LangolierScene", 1, 336, 500, reinterpret_cast<CreateInstanceFunction>(&LangolierScene::createInstance), nullptr, nullptr, 1, parents);
 }
 
 LangolierScene *LangolierScene::createInstance() {

@@ -35,6 +35,7 @@
 #include "gk3/game/scene_data.h"
 #include "gk3/graphics/bounding_box.h"
 #include "gk3/interface/app.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/resources/file_mgr.h"
 
@@ -45,6 +46,7 @@ static const float kWalkerBoundLimitMax = 10000000.0f;
 static const float kRegionStepScale = 2.0f;
 
 Collision::Collision() : Subject(), _boundMap(nullptr), _localBoundMap(nullptr), _numPaletteEntries(0) {
+	ClassInfo::registerObject("Collision", this);
 	_mapSize.x = 0;
 	_mapSize.y = 0;
 	_worldSize.x = 0.0f;
@@ -61,6 +63,7 @@ Collision::Collision() : Subject(), _boundMap(nullptr), _localBoundMap(nullptr),
 }
 
 Collision::Collision(int dynamicCtor) : Subject(dynamicCtor), _boundMap(nullptr), _localBoundMap(nullptr), _numPaletteEntries(0) {
+	ClassInfo::registerObject("Collision", this);
 	_mapSize.x = 0;
 	_mapSize.y = 0;
 	_worldSize.x = 0.0f;
@@ -77,8 +80,19 @@ Collision::Collision(int dynamicCtor) : Subject(dynamicCtor), _boundMap(nullptr)
 }
 
 Collision::~Collision() {
+	ClassInfo::unregisterObject("Collision", this);
 	delete[] _localBoundMap;
 	delete[] _boundMap;
+}
+
+ClassInfo *Collision::initClassInfo() {
+	static const char *const parents[] = {"Subject"};
+
+	return new ClassInfo("Collision", 4, 1164, 500, reinterpret_cast<CreateInstanceFunction>(&Collision::createInstance), reinterpret_cast<PersistCallbackFunction>(&Collision::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *Collision::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Collision", kInstanceKindHeap);
 }
 
 Collision *Collision::createInstance() {

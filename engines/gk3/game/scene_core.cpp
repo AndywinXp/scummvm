@@ -83,6 +83,8 @@ static const int kUninspectVerb = 109;
 static const int kWalkDone = 5;
 
 Scene::Scene() : HookControl(g_engine->getScreenRectCopy3()), _viewport(nullptr), _sceneData(nullptr), _ego(nullptr), _hotSpotInvalid(true), _lastHotSpotUpdate(0), _lastCursorUpdate(0, 0), _boundaryBoxInvalid(true), _selectNoun(0), _firstSelectCursor(false), _lockedDrag(), _moveResize(0xFFFF, 0xFFFF), _isDragMode(false) {
+	ClassInfo::registerObject("Scene", this);
+
 	_leftBorder = Rect::zero;
 	_topBorder = Rect::zero;
 	_rightBorder = Rect::zero;
@@ -98,6 +100,8 @@ Scene::Scene() : HookControl(g_engine->getScreenRectCopy3()), _viewport(nullptr)
 }
 
 Scene::Scene(int dynamicCtor) : HookControl(dynamicCtor), _viewport(nullptr), _sceneData(nullptr), _ego(nullptr), _hotSpotInvalid(false), _lastHotSpotUpdate(0), _lastCursorUpdate(0, 0), _boundaryBoxInvalid(false), _selectNoun(0), _firstSelectCursor(false), _lockedDrag(dynamicCtor), _moveResize(dynamicCtor), _isDragMode(false) {
+	ClassInfo::registerObject("Scene", this);
+
 	_leftBorder = Rect::zero;
 	_topBorder = Rect::zero;
 	_rightBorder = Rect::zero;
@@ -105,6 +109,8 @@ Scene::Scene(int dynamicCtor) : HookControl(dynamicCtor), _viewport(nullptr), _s
 }
 
 Scene::~Scene() {
+	ClassInfo::unregisterObject("Scene", this);
+
 	App *app = g_engine->getApp();
 
 	app->getCamera()->clearExtraBoundaryModels();
@@ -119,6 +125,16 @@ Scene::~Scene() {
 		GSceneSW::shrinkBuffers();
 
 	g_engine->setCurrentScene(nullptr);
+}
+
+void *Scene::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Scene", kInstanceKindHeap);
+}
+
+ClassInfo *Scene::initClassInfo() {
+	static const char *const parents[] = {"HookControl"};
+
+	return new ClassInfo("Scene", 1, 336, 200, reinterpret_cast<CreateInstanceFunction>(&Scene::createInstance), reinterpret_cast<PersistCallbackFunction>(&Scene::serializeFieldsCallback), reinterpret_cast<PersistStaticsFunction>(&Scene::serializeStatics), 1, parents);
 }
 
 Scene *Scene::createInstance() {
@@ -861,18 +877,31 @@ void SceneFlagScope::set(const char *name, int visible, int force) {
 }
 
 SceneLoad::SceneLoad() {
+	ClassInfo::registerObject("SceneLoad", this);
+
 	location = 0;
 	firstFrame = 0;
 	lastFrame = 0;
 }
 
 SceneLoad::SceneLoad(int dynamicCtor) {
+	ClassInfo::registerObject("SceneLoad", this);
+
 	location = 0;
 	firstFrame = 0;
 	lastFrame = 0;
 }
 
 SceneLoad::~SceneLoad() {
+	ClassInfo::unregisterObject("SceneLoad", this);
+}
+
+void *SceneLoad::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SceneLoad", kInstanceKindHeap);
+}
+
+ClassInfo *SceneLoad::initClassInfo() {
+	return new ClassInfo("SceneLoad", 1, 12, 500, reinterpret_cast<CreateInstanceFunction>(&SceneLoad::createInstance), reinterpret_cast<PersistCallbackFunction>(&SceneLoad::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 SceneLoad *SceneLoad::createInstance() {
@@ -924,6 +953,8 @@ void SceneData::BoundaryMeshArray::deleteItem(void *item) {
 }
 
 SceneData::SceneData(const SifData *sif) {
+	ClassInfo::registerObject("SceneData", this);
+
 	_curScene = 0;
 	_defaultFov = 0.0f;
 	_collision = nullptr;
@@ -958,6 +989,8 @@ SceneData::SceneData(const SifData *sif) {
 }
 
 SceneData::SceneData(int dynamicCtor) {
+	ClassInfo::registerObject("SceneData", this);
+
 	_curScene = 0;
 	_defaultFov = 0.0f;
 	_collision = nullptr;
@@ -968,6 +1001,8 @@ SceneData::SceneData(int dynamicCtor) {
 }
 
 SceneData::~SceneData() {
+	ClassInfo::unregisterObject("SceneData", this);
+
 	for (uint32 i = 0; i < _modelObjects.size(); i++)
 		delete _modelObjects[i];
 
@@ -993,6 +1028,14 @@ SceneData::~SceneData() {
 		_cameraBoundOwned.deleteAll();
 
 	delete _collision;
+}
+
+void *SceneData::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SceneData", kInstanceKindHeap);
+}
+
+ClassInfo *SceneData::initClassInfo() {
+	return new ClassInfo("SceneData", 5, 520, 501, reinterpret_cast<CreateInstanceFunction>(&SceneData::createInstance), reinterpret_cast<PersistCallbackFunction>(&SceneData::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 SceneData *SceneData::createInstance() {

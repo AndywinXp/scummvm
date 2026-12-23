@@ -34,6 +34,8 @@
 namespace Gk3 {
 
 HideCursor::HideCursor(bool saveOldPos) : _saveOldPos(saveOldPos) {
+	ClassInfo::registerObject("HideCursor", this);
+
 	if (!g_engine->getHideCursorCount()) {
 		Cursor *cursor = g_engine->getApp()->getInterfaceMgr()->_cursor;
 
@@ -47,9 +49,12 @@ HideCursor::HideCursor(bool saveOldPos) : _saveOldPos(saveOldPos) {
 }
 
 HideCursor::HideCursor(int dynamicCtor) : _saveOldPos(false), _pos(0, 0) {
+	ClassInfo::registerObject("HideCursor", this);
 }
 
 HideCursor::~HideCursor() {
+	ClassInfo::unregisterObject("HideCursor", this);
+
 	if (_saveOldPos) {
 		g_engine->setMousePosition(&_pos);
 	} else {
@@ -66,6 +71,14 @@ HideCursor::~HideCursor() {
 		if (Gk3Engine::hasInterfaceMgr())
 			g_engine->getApp()->getInterfaceMgr()->_cursor->setFadingEnabled(g_engine->getHideCursorOldFading());
 	}
+}
+
+void *HideCursor::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "HideCursor", kInstanceKindHeap);
+}
+
+ClassInfo *HideCursor::initClassInfo() {
+	return new ClassInfo("HideCursor", 1, 12, 500, reinterpret_cast<CreateInstanceFunction>(&HideCursor::createInstance), reinterpret_cast<PersistCallbackFunction>(&HideCursor::serializeFieldsCallback), reinterpret_cast<PersistStaticsFunction>(&HideCursor::serializeStatics), 0, nullptr);
 }
 
 HideCursor *HideCursor::createInstance() {
@@ -96,14 +109,25 @@ void HideCursor::serializeStatics(Persist *persist) {
 }
 
 LockedDragUtil::LockedDragUtil() : _control(nullptr), _useMouseSmoothing(true), _hideCursor(nullptr), _oldMouseSmoothing(false) {
+	ClassInfo::registerObject("LockedDragUtil", this);
 }
 
 LockedDragUtil::LockedDragUtil(int dynamicCtor) : _control(nullptr), _useMouseSmoothing(false), _hideCursor(nullptr), _oldMouseSmoothing(false) {
+	ClassInfo::registerObject("LockedDragUtil", this);
 }
 
 LockedDragUtil::~LockedDragUtil() {
+	ClassInfo::unregisterObject("LockedDragUtil", this);
 	delete _hideCursor;
 	_hideCursor = nullptr;
+}
+
+void *LockedDragUtil::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "LockedDragUtil", kInstanceKindHeap);
+}
+
+ClassInfo *LockedDragUtil::initClassInfo() {
+	return new ClassInfo("LockedDragUtil", 1, 20, 500, reinterpret_cast<CreateInstanceFunction>(&LockedDragUtil::createInstance), reinterpret_cast<PersistCallbackFunction>(&LockedDragUtil::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 LockedDragUtil *LockedDragUtil::createInstance() {
@@ -158,12 +182,25 @@ void LockedDragUtil::stop(bool force) {
 }
 
 HoldButton::HoldButton() : Button(), _lastUpdate(0), _initDelay(500), _delay(0), _running(false) {
+	ClassInfo::registerObject("HoldButton", this);
 }
 
 HoldButton::HoldButton(int dynamicCtor) : Button(dynamicCtor), _lastUpdate(0), _initDelay(0), _delay(0), _running(false) {
+	ClassInfo::registerObject("HoldButton", this);
 }
 
 HoldButton::~HoldButton() {
+	ClassInfo::unregisterObject("HoldButton", this);
+}
+
+void *HoldButton::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "HoldButton", kInstanceKindHeap);
+}
+
+ClassInfo *HoldButton::initClassInfo() {
+	static const char *const parents[] = {"Button"};
+
+	return new ClassInfo("HoldButton", 1, 172, 500, reinterpret_cast<CreateInstanceFunction>(&HoldButton::createInstance), reinterpret_cast<PersistCallbackFunction>(&HoldButton::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 HoldButton *HoldButton::createInstance() {

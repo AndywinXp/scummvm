@@ -26,6 +26,7 @@
 #include "gk3/base/notify.h"
 #include "gk3/engine/engine_notify_target.h"
 #include "gk3/engine/g_render_options.h"
+#include "gk3/game/actor_face.h"
 #include "gk3/graphics/g_camera.h"
 #include "gk3/graphics/g_mouse_painter.h"
 #include "gk3/graphics/g_scene_sw.h"
@@ -62,8 +63,14 @@ Gk3Engine::Gk3Engine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(
 	_timeOffset(43200000), _timeFreezeTime(0), _baseSystemTime(0), _timeMultiplier(1.0),
 	_screenRect(0, 0, 640, 480), _persistSessionSerialCounter(0xFFFFFFFF), _randomSource("gk3") {
 	g_engine = this;
+	registerClasses();
+	ActorFace::registerFacesInit();
+	ActorFace::registerFacesFree();
+	ClassInfo::findByName("GEngine")->registerInstance(this);
+	ClassInfo::findByName("GameEngine")->registerHeapInstance(this, kInstanceKindCore);
 	syst->getTimeAndDate(_startTime);
 	_notifyTargetList = new GNotifyTargetList();
+	GNotifyTargetList::registerGlobalInstance();
 	_sceneSWState = new GSceneSWState();
 	_fileMgr = new FileMgr();
 	createResourceTables();
@@ -72,6 +79,9 @@ Gk3Engine::Gk3Engine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(
 }
 
 Gk3Engine::~Gk3Engine() {
+	ClassInfo::findByName("GameEngine")->unregisterInstance(this);
+	ClassInfo::findByName("GEngine")->unregisterInstance(this);
+
 	for (int i = 0; i < 4; i++)
 		delete _blinkyLights[i];
 
@@ -91,14 +101,15 @@ Gk3Engine::~Gk3Engine() {
 	releaseDisplay();
 	delete _mouse;
 	delete _renderOptions;
-	ClassInfo::destroyAll();
 	delete _defaultPathMgr;
 	delete _barnFileMgr;
 	delete _customPathMgr;
 	delete _fileMgr;
 	delete _sceneSWState;
 	delete _notifyTarget;
+	GNotifyTargetList::unregisterGlobalInstance();
 	delete _notifyTargetList;
+	ClassInfo::destroyAll();
 }
 
 Common::String Gk3Engine::getGameId() const {

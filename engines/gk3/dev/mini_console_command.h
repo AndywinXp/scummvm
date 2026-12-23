@@ -59,6 +59,7 @@ public:
 	static void serializeFieldsCallback(MiniConsoleCommand *object, Persist *persist, int version);
 	static MiniConsoleCommand *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	bool persistHistory(Persist *persist, const char *name, int32 kind);

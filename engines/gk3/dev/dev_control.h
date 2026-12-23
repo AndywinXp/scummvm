@@ -120,6 +120,7 @@ public:
 	static void serializeFieldsCallback(DevControl *object, Persist *persist, int version);
 	static DevControl *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	typedef void (DevControl::*MenuCommandFunction)(int cmd, int arg);

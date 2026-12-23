@@ -45,6 +45,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(Position *object, Persist *persist, int version);
 	static Position *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 	void dump(const ReportScope *parent) const;

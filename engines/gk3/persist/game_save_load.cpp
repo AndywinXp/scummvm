@@ -199,7 +199,7 @@ void GameSaver::writeBody(SaveLoadReporter *reporter, Persist *persist, PersistS
 
 	bool compress = binary && header->isCompressedData();
 
-	if (Gk3Engine::hasApp() && g_engine->getApp()->getDebugMgr()->getFlag(7))
+	if (g_engine->getDebugManagerFlag(7))
 		compress = false;
 
 	if (compress && !stream->beginCompression()) {

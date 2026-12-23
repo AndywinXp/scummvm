@@ -36,6 +36,7 @@ public:
 
 	static LoopNode *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 };
 
 } // End of namespace Gk3

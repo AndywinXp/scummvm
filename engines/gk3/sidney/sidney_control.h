@@ -38,6 +38,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyControl *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static SidneyControl *createInstance();
 	static ClassInfo *initClassInfo();
 

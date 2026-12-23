@@ -121,6 +121,8 @@ static const uint32 kMapColorLadyHoward = 0x8B3827;
 static const uint32 kMapColorMosely = 0xA11EB0;
 
 DrivingLayer::DrivingLayer() : Layer(g_engine->getScreenRect()), GNotifyTarget(), _egoFollower(nullptr), _colorControl(0, 1.0f) {
+	ClassInfo::registerObject("DrivingLayer", this);
+
 	if (Gk3Engine::isDeveloperMode())
 		setLayerName("DrivingLayer");
 
@@ -195,11 +197,15 @@ DrivingLayer::DrivingLayer() : Layer(g_engine->getScreenRect()), GNotifyTarget()
 }
 
 DrivingLayer::DrivingLayer(int dynamicCtor) : Layer(dynamicCtor), GNotifyTarget(dynamicCtor), _egoFollower(nullptr), _colorControl(dynamicCtor), _spriteControl(dynamicCtor), _followModeToBe(0), _followMode(0), _followClock(0), _startFollowClock(0), _lastDestination(0), _noGo(false), _commentedOnSedan(false), _lastTime(0), _hintUnBlink(0), _timeblockChangeCheckInMap(false), _timeblockChangeCheckBeforeMap(false), _textControl(dynamicCtor), _placeToGoToAfterDialogue(0) {
+	ClassInfo::registerObject("DrivingLayer", this);
+
 	for (int i = 0; i < 16; i++)
 		_destinations[i] = nullptr;
 }
 
 DrivingLayer::~DrivingLayer() {
+	ClassInfo::unregisterObject("DrivingLayer", this);
+
 	for (int i = 0; i < 16; i++) {
 		Common::String suffixedName = _destinations[i]->getSuffixedSpriteName();
 
@@ -224,6 +230,16 @@ DrivingLayer::~DrivingLayer() {
 		delete _nodeList[i];
 
 	_nodeList.clear();
+}
+
+void *DrivingLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "DrivingLayer", kInstanceKindHeap);
+}
+
+ClassInfo *DrivingLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer", "GNotifyTarget"};
+
+	return new ClassInfo("DrivingLayer", 10, 796, 500, reinterpret_cast<CreateInstanceFunction>(&DrivingLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&DrivingLayer::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 DrivingLayer *DrivingLayer::createInstance() {
@@ -1427,6 +1443,8 @@ void DrivingFollowOpener::execute(const Notify *notify) {
 }
 
 DrivingHotspot::DrivingHotspot(int32 x, int32 y, const Common::String &spriteName, const Common::String &nodeName, int locationId, int visible) : _x(x), _y(y), _selectedName(spriteName), _locationName(nodeName) {
+	ClassInfo::registerObject("DrivingHotspot", this);
+
 	_tooltipName = g_engine->getStringDefaultSection(spriteName.c_str(), true);
 	_locationTag = locationId;
 	_visible = visible;
@@ -1436,10 +1454,21 @@ DrivingHotspot::DrivingHotspot(int32 x, int32 y, const Common::String &spriteNam
 }
 
 DrivingHotspot::DrivingHotspot(int dynamicCtor) : _mySprite(nullptr), _locationTag(0), _visible(0), _highlighted(0), _blinking(0), _x(0), _y(0) {
+	ClassInfo::registerObject("DrivingHotspot", this);
 }
 
 DrivingHotspot::~DrivingHotspot() {
+	ClassInfo::unregisterObject("DrivingHotspot", this);
+
 	delete _mySprite;
+}
+
+void *DrivingHotspot::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "DrivingHotspot", kInstanceKindHeap);
+}
+
+ClassInfo *DrivingHotspot::initClassInfo() {
+	return new ClassInfo("DrivingHotspot", 4, 76, 500, reinterpret_cast<CreateInstanceFunction>(&DrivingHotspot::createInstance), reinterpret_cast<PersistCallbackFunction>(&DrivingHotspot::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 DrivingHotspot *DrivingHotspot::createInstance() {

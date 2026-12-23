@@ -42,6 +42,7 @@ public:
 	static void serializeFieldsCallback(ColorControl *object, Persist *persist, int version);
 	static ColorControl *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 protected:
 	uint32 _color;

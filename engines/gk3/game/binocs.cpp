@@ -112,17 +112,32 @@ bool BinocsZoomLoc::persist(Persist *persist, const char *name) {
 }
 
 BinocsLayer::BinocsLayer() : Layer(g_engine->getScreenRect()), _binocsController(nullptr) {
+	ClassInfo::registerObject("BinocsLayer", this);
+
 	addBroadcastTargetFirst(g_engine->getApp()->getAnimator(), false);
 }
 
 BinocsLayer::BinocsLayer(int dynamicCtor) : Layer(dynamicCtor), _savedCameraAngle(dynamicCtor), _binocsController(nullptr), _waiter(dynamicCtor) {
+	ClassInfo::registerObject("BinocsLayer", this);
 }
 
 BinocsLayer::~BinocsLayer() {
+	ClassInfo::unregisterObject("BinocsLayer", this);
+
 	if (_binocsController) {
 		delete _binocsController;
 		_binocsController = nullptr;
 	}
+}
+
+void *BinocsLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "BinocsLayer", kInstanceKindHeap);
+}
+
+ClassInfo *BinocsLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer"};
+
+	return new ClassInfo("BinocsLayer", 2, 460, 500, reinterpret_cast<CreateInstanceFunction>(&BinocsLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&BinocsLayer::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 BinocsLayer *BinocsLayer::createInstance() {
@@ -272,6 +287,8 @@ void BinocsLayer::onScreenSizeChanged(const Point *size, const Rect *designRect,
 }
 
 BinocsController::BinocsController(BinocsLayer *layer) : CameraController(getClassName()), GNotifyTarget(), _currentViewCenter(0, 0), _trap(nullptr), _zoomed(false), _notify(0, 0), _actionLock(nullptr), _curCamVert(0.0f), _curCamHoriz(0.0f), _initZoomCamVert(0.0f), _initZoomCamHoriz(0.0f), _binocsLayer(layer), _origScene(0) {
+	ClassInfo::registerObject("BinocsController", this);
+
 	for (int i = 0; i < 2; i++) {
 		_moveHistory[i].x = 0.0f;
 		_moveHistory[i].y = 0.0f;
@@ -357,6 +374,8 @@ BinocsController::BinocsController(BinocsLayer *layer) : CameraController(getCla
 }
 
 BinocsController::BinocsController(int dynamicCtor) : CameraController(dynamicCtor), GNotifyTarget(dynamicCtor), _maskSprite(dynamicCtor), _buttonAreaSprite(dynamicCtor), _buttons{ Button(dynamicCtor), Button(dynamicCtor), Button(dynamicCtor), Button(dynamicCtor), Button(dynamicCtor), Button(dynamicCtor), Button(dynamicCtor) }, _currentViewCenter(0, 0), _trap(nullptr), _zoomed(false), _notify(0, 0), _actionLock(nullptr), _curAngle(dynamicCtor), _savedAngle(dynamicCtor), _curCamVert(0.0f), _curCamHoriz(0.0f), _initZoomCamVert(0.0f), _initZoomCamHoriz(0.0f), _binocsLayer(nullptr), _origScene(0) {
+	ClassInfo::registerObject("BinocsController", this);
+
 	for (int i = 0; i < 2; i++) {
 		_moveHistory[i].x = 0.0f;
 		_moveHistory[i].y = 0.0f;
@@ -364,6 +383,8 @@ BinocsController::BinocsController(int dynamicCtor) : CameraController(dynamicCt
 }
 
 BinocsController::~BinocsController() {
+	ClassInfo::unregisterObject("BinocsController", this);
+
 	Scene *scene = g_engine->getCurrentScene();
 
 	if (scene)
@@ -388,6 +409,16 @@ BinocsController::~BinocsController() {
 
 	delete _actionLock;
 	_actionLock = nullptr;
+}
+
+void *BinocsController::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "BinocsController", kInstanceKindHeap);
+}
+
+ClassInfo *BinocsController::initClassInfo() {
+	static const char *const parents[] = {"CameraController", "GNotifyTarget"};
+
+	return new ClassInfo("BinocsController", 4, 1728, 500, reinterpret_cast<CreateInstanceFunction>(&BinocsController::createInstance), reinterpret_cast<PersistCallbackFunction>(&BinocsController::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 BinocsController *BinocsController::createInstance() {

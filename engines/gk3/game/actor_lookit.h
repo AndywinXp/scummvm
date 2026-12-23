@@ -38,6 +38,7 @@ public:
 	ActorLookit();
 	~ActorLookit() override;
 
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 	void onNotifyTarget(int code) override;

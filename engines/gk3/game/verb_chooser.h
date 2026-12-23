@@ -65,6 +65,7 @@ public:
 	static void serializeFieldsCallback(VerbChooser *object, Persist *persist, int version);
 	static VerbChooser *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	class ButtonArray : public PtrArray {

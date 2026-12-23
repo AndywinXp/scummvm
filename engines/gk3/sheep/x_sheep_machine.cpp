@@ -28,6 +28,7 @@
 #include "gk3/interface/interface_mgr.h"
 #include "gk3/interface/layer.h"
 #include "gk3/interface/parent_control.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/sheep/s_component.h"
 #include "gk3/sheep/s_object.h"
 #include "gk3/sheep/s_object_data.h"
@@ -41,6 +42,8 @@
 namespace Gk3 {
 
 XSheepMachine::XSheepMachine() : BroadcastTarget(), _engine(nullptr), _owner(nullptr), _sheep(nullptr), _stack(20), _preloadOnly(false), _blocking(false), _waitBlockOpen(false), _state(kStateInactive), _notifyTarget(0), _notifyCode(0), _executing(false) {
+	ClassInfo::registerObject("XSheepMachine", this);
+
 	uint16 &nextMagic = g_engine->getSheepMachineMagicCounter();
 
 	_magic = nextMagic++;
@@ -52,7 +55,19 @@ XSheepMachine::XSheepMachine() : BroadcastTarget(), _engine(nullptr), _owner(nul
 }
 
 XSheepMachine::~XSheepMachine() {
+	ClassInfo::unregisterObject("XSheepMachine", this);
+
 	g_engine->getSheepMachineMagicCounter() = 0;
+}
+
+ClassInfo *XSheepMachine::initClassInfo() {
+	static const char *const parents[] = {"BroadcastTarget"};
+
+	return new ClassInfo("XSheepMachine", 1, 108, 500, nullptr, nullptr, nullptr, 1, parents);
+}
+
+void *XSheepMachine::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "XSheepMachine", kInstanceKindTransient);
 }
 
 void XSheepMachine::update(uint32 now) {

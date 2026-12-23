@@ -43,6 +43,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(RegionColl *object, Persist *persist, int version);
 	static RegionColl *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 	void setRegion(const char *name, const Vec4 *rect);

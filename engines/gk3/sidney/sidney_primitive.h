@@ -85,6 +85,7 @@ public:
 	static void serializeFieldsCallback(SidneyPrimitive *object, Persist *persist, int version);
 	static SidneyPrimitive *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	// Replacement of the GDI pens, MoveToEx/LineTo and Ellipse calls of the original on a 16 bit surface
 	static uint32 colorRefToPixel(GSurface *surface, uint32 colorRef);

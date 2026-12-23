@@ -51,6 +51,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(AngelScene *object, Persist *persist, int version);
 	static AngelScene *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 private:

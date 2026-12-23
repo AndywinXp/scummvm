@@ -105,6 +105,7 @@ public:
 	static void serializeFieldsCallback(InterfaceMgr *object, Persist *persist, int version);
 	static InterfaceMgr *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	friend class Button;

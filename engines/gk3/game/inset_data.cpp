@@ -45,15 +45,27 @@ namespace Gk3 {
 static const int32 kInsetLineBufferSize = 512;
 
 InsetData::InsetData(const char *name, NounList *nouns, ActionData *actions) : _type(0), _nouns(nouns), _actions(actions) {
+	ClassInfo::registerObject("InsetData", this);
+
 	Common::String fileName = Common::String(name) + ".ins";
 
 	load(fileName.c_str());
 }
 
 InsetData::InsetData(int dynamicCtor) : _type(0), _nouns(nullptr), _actions(nullptr) {
+	ClassInfo::registerObject("InsetData", this);
 }
 
 InsetData::~InsetData() {
+	ClassInfo::unregisterObject("InsetData", this);
+}
+
+void *InsetData::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "InsetData", kInstanceKindHeap);
+}
+
+ClassInfo *InsetData::initClassInfo() {
+	return new ClassInfo("InsetData", 1, 124, 500, reinterpret_cast<CreateInstanceFunction>(&InsetData::createInstance), reinterpret_cast<PersistCallbackFunction>(&InsetData::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 InsetData *InsetData::createInstance() {
@@ -484,6 +496,8 @@ bool InsetData::parseHotSpots(char *line) {
 }
 
 Inset::Inset(InsetData *data) : ParentControl(g_engine->getScreenRectCopy4()), _background(nullptr), _data(data) {
+	ClassInfo::registerObject("Inset", this);
+
 	WaitCursor waitCursor;
 
 	g_engine->setCurrentInset(this);
@@ -491,11 +505,24 @@ Inset::Inset(InsetData *data) : ParentControl(g_engine->getScreenRectCopy4()), _
 }
 
 Inset::Inset(int dynamicCtor) : ParentControl(dynamicCtor), _background(nullptr), _data(nullptr) {
+	ClassInfo::registerObject("Inset", this);
 }
 
 Inset::~Inset() {
+	ClassInfo::unregisterObject("Inset", this);
+
 	g_engine->getInsetLayer()->setCenter(nullptr);
 	g_engine->setCurrentInset(nullptr);
+}
+
+void *Inset::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Inset", kInstanceKindHeap);
+}
+
+ClassInfo *Inset::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("Inset", 1, 256, 200, reinterpret_cast<CreateInstanceFunction>(&Inset::createInstance), reinterpret_cast<PersistCallbackFunction>(&Inset::serializeFieldsCallback), reinterpret_cast<PersistStaticsFunction>(&Inset::serializeStatics), 1, parents);
 }
 
 Inset *Inset::createInstance() {

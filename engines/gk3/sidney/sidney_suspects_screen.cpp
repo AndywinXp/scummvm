@@ -43,6 +43,8 @@
 namespace Gk3 {
 
 SidneySuspectsScreen::SidneySuspectsScreen() : ParentControl(g_engine->getSidneyScreenRect()), GNotifyTarget(), _curProfile(0), _curFile(nullptr), _match(false), _matchProfile(0), _matchProfileIndex(0), _lsrPrint(false), _sidneyMgr(nullptr), _sidneyText(nullptr), _fileList(nullptr) {
+	ClassInfo::registerObject("SidneySuspectsScreen", this);
+
 	for (int32 i = 0; i < kProfileCount; i++)
 		_profiles[i] = nullptr;
 
@@ -201,6 +203,8 @@ SidneySuspectsScreen::SidneySuspectsScreen() : ParentControl(g_engine->getSidney
 }
 
 SidneySuspectsScreen::SidneySuspectsScreen(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _fileViewWindow(dynamicCtor), _matchWindow(dynamicCtor), _matchTimer(dynamicCtor), _menu1(dynamicCtor), _menuName1(dynamicCtor), _menu2(dynamicCtor), _menuName2(dynamicCtor), _menu3(dynamicCtor), _menuName3(dynamicCtor), _menuBarControl(dynamicCtor), _backgroundControl(dynamicCtor), _screenNameText(dynamicCtor), _topAngleControl(dynamicCtor), _topStripControl(dynamicCtor), _curProfile(0), _curFile(nullptr), _match(false), _matchProfile(0), _matchProfileIndex(0), _lsrPrint(false), _sidneyMgr(nullptr), _sidneyText(nullptr), _fileList(nullptr) {
+	ClassInfo::registerObject("SidneySuspectsScreen", this);
+
 	for (int32 i = 0; i < kProfileCount; i++)
 		_profiles[i] = nullptr;
 
@@ -209,6 +213,8 @@ SidneySuspectsScreen::SidneySuspectsScreen(int dynamicCtor) : ParentControl(dyna
 }
 
 SidneySuspectsScreen::~SidneySuspectsScreen() {
+	ClassInfo::unregisterObject("SidneySuspectsScreen", this);
+
 	if (_fileList)
 		delete _fileList;
 
@@ -224,6 +230,16 @@ SidneySuspectsScreen::~SidneySuspectsScreen() {
 	delete _sidneyText;
 	_topMenuBarSprite.release();
 	_menuBarSprite.release();
+}
+
+ClassInfo *SidneySuspectsScreen::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("SidneySuspectsScreen", 2, 5096, 500, reinterpret_cast<CreateInstanceFunction>(&SidneySuspectsScreen::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneySuspectsScreen::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *SidneySuspectsScreen::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneySuspectsScreen", kInstanceKindHeap);
 }
 
 SidneySuspectsScreen *SidneySuspectsScreen::createInstance() {

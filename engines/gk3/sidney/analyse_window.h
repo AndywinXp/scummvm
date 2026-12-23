@@ -66,6 +66,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(AnalyseWindow *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static AnalyseWindow *createInstance();
 	static ClassInfo *initClassInfo();
 

@@ -35,20 +35,30 @@
 namespace Gk3 {
 
 AnimSequence::AnimSequence(ConfigFile *config) : _locked(false) {
+	ClassInfo::registerObject("AnimSequence", this);
+
 	_frameRate = config->getInt("Frame Rate", 15);
 	config->getBlitFx(&_blitFx, "");
 }
 
 AnimSequence::AnimSequence(int frameRate) : _frameRate(frameRate), _locked(false) {
+	ClassInfo::registerObject("AnimSequence", this);
 }
 
 AnimSequence::AnimSequence(uint32 dynamicCtor) : _frameRate(0), _locked(false) {
+	ClassInfo::registerObject("AnimSequence", this);
 }
 
 AnimSequence::AnimSequence(const AnimSequence &other) : _frameRate(other._frameRate), _blitFx(other._blitFx), _locked(false) {
+	ClassInfo::registerObject("AnimSequence", this);
 }
 
 AnimSequence::~AnimSequence() {
+	ClassInfo::unregisterObject("AnimSequence", this);
+}
+
+ClassInfo *AnimSequence::initClassInfo() {
+	return new ClassInfo("AnimSequence", 1, 32, 500, nullptr, reinterpret_cast<PersistCallbackFunction>(&AnimSequence::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 void AnimSequence::serializeFieldsCallback(AnimSequence *object, Persist *persist, int version) {
@@ -99,11 +109,15 @@ AnimSequence *AnimSequence::createFromData(ConfigFile *config) {
 }
 
 SeriesSequence::SeriesSequence(const SeriesSequence &other) : AnimSequence(other), _sprites(other._sprites) {
+	ClassInfo::registerObject("SeriesSequence", this);
+
 	if (other._locked)
 		lock();
 }
 
 SeriesSequence::SeriesSequence(ConfigFile *config) : AnimSequence(config) {
+	ClassInfo::registerObject("SeriesSequence", this);
+
 	Common::String list = config->getString("Sprite List", "");
 	if (list.empty())
 		list = config->getBasename();
@@ -116,11 +130,24 @@ SeriesSequence::SeriesSequence(ConfigFile *config) : AnimSequence(config) {
 }
 
 SeriesSequence::SeriesSequence(uint32 dynamicCtor) : AnimSequence(dynamicCtor) {
+	ClassInfo::registerObject("SeriesSequence", this);
 }
 
 SeriesSequence::~SeriesSequence() {
 	if (_locked)
 		unlock();
+
+	ClassInfo::unregisterObject("SeriesSequence", this);
+}
+
+ClassInfo *SeriesSequence::initClassInfo() {
+	static const char *const parents[] = {"AnimSequence"};
+
+	return new ClassInfo("SeriesSequence", 1, 48, 500, reinterpret_cast<CreateInstanceFunction>(&SeriesSequence::createInstance), reinterpret_cast<PersistCallbackFunction>(&SeriesSequence::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SeriesSequence::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SeriesSequence", kInstanceKindHeap);
 }
 
 SeriesSequence *SeriesSequence::createInstance() {
@@ -195,15 +222,21 @@ bool SeriesSequence::hitTest(const Point *point, int32 frame) {
 }
 
 StripSequence::StripSequence(const char *name, int32 frameCount, int32 frameRate) : AnimSequence((int)frameRate), _strip(0), _celSize(0, 0), _frameCount(frameCount), _horizontal(false) {
+	ClassInfo::registerObject("StripSequence", this);
+
 	setSpriteByName(name, true);
 }
 
 StripSequence::StripSequence(const StripSequence &other) : AnimSequence(other), _strip(other._strip), _celSize(other._celSize), _frameCount(other._frameCount), _horizontal(other._horizontal) {
+	ClassInfo::registerObject("StripSequence", this);
+
 	if (other._locked)
 		lock();
 }
 
 StripSequence::StripSequence(ConfigFile *config) : AnimSequence(config), _strip(0), _celSize(0, 0), _horizontal(false) {
+	ClassInfo::registerObject("StripSequence", this);
+
 	_frameCount = config->getInt("Frame Count", 1);
 
 	Common::String spriteName = config->getString("Sprite Name", "");
@@ -223,11 +256,24 @@ StripSequence::StripSequence(ConfigFile *config) : AnimSequence(config), _strip(
 }
 
 StripSequence::StripSequence(uint32 dynamicCtor) : AnimSequence(dynamicCtor), _strip(0), _celSize(0, 0), _frameCount(0), _horizontal(false) {
+	ClassInfo::registerObject("StripSequence", this);
 }
 
 StripSequence::~StripSequence() {
 	if (_locked)
 		unlock();
+
+	ClassInfo::unregisterObject("StripSequence", this);
+}
+
+ClassInfo *StripSequence::initClassInfo() {
+	static const char *const parents[] = {"AnimSequence"};
+
+	return new ClassInfo("StripSequence", 1, 52, 500, reinterpret_cast<CreateInstanceFunction>(&StripSequence::createInstance), reinterpret_cast<PersistCallbackFunction>(&StripSequence::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *StripSequence::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "StripSequence", kInstanceKindHeap);
 }
 
 StripSequence *StripSequence::createInstance() {
@@ -333,13 +379,23 @@ Point *StripSequence::getCelOffset(Point *out, int32 frame) {
 }
 
 AnimSequencer::AnimSequencer() : BroadcastTarget(), _sequence(nullptr), _currentFrame(0), _nextUpdate(0) {
+	ClassInfo::registerObject("AnimSequencer", this);
 }
 
 AnimSequencer::AnimSequencer(int dynamicCtor) : BroadcastTarget(dynamicCtor), _sequence(nullptr), _currentFrame(0), _nextUpdate(0) {
+	ClassInfo::registerObject("AnimSequencer", this);
 }
 
 AnimSequencer::~AnimSequencer() {
 	delete _sequence;
+
+	ClassInfo::unregisterObject("AnimSequencer", this);
+}
+
+ClassInfo *AnimSequencer::initClassInfo() {
+	static const char *const parents[] = {"BroadcastTarget"};
+
+	return new ClassInfo("AnimSequencer", 1, 24, 500, nullptr, reinterpret_cast<PersistCallbackFunction>(&AnimSequencer::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 void AnimSequencer::serializeFieldsCallback(AnimSequencer *object, Persist *persist, int version) {

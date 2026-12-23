@@ -65,6 +65,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SoundTrackMgr *object, Persist *persist, int version);
 	static SoundTrackMgr *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 private:

@@ -62,6 +62,8 @@ static const char *const kFontMemberNames[CaptionMgr::kFontColorCount] = {
 };
 
 Caption::Caption(const Point *lowerLeft, int width, const char *text, Font *font) : Control(), GNotifyTarget(), _handle(0), _font(font), _numLines(0), _yOffset(0), _width(width), _lowerLeft(*lowerLeft), _timer(nullptr) {
+	ClassInfo::registerObject("Caption", this);
+
 	memset(_breakOffsets, 0, sizeof(_breakOffsets));
 	memset(_xOffsets, 0, sizeof(_xOffsets));
 	_handle = g_engine->getCaptionNextHandle()++;
@@ -74,13 +76,27 @@ Caption::Caption(const Point *lowerLeft, int width, const char *text, Font *font
 }
 
 Caption::Caption(int dynamicCtor) : Control(dynamicCtor), GNotifyTarget(dynamicCtor), _handle(0), _font(nullptr), _numLines(0), _yOffset(0), _width(0), _lowerLeft(0, 0), _timer(nullptr) {
+	ClassInfo::registerObject("Caption", this);
+
 	memset(_breakOffsets, 0, sizeof(_breakOffsets));
 	memset(_xOffsets, 0, sizeof(_xOffsets));
 }
 
 Caption::~Caption() {
+	ClassInfo::unregisterObject("Caption", this);
+
 	if (_timer)
 		_timer->destroy();
+}
+
+ClassInfo *Caption::initClassInfo() {
+	static const char *const parents[] = {"Control", "GNotifyTarget"};
+
+	return new ClassInfo("Caption", 3, 264, 500, reinterpret_cast<CreateInstanceFunction>(&Caption::createInstance), reinterpret_cast<PersistCallbackFunction>(&Caption::serializeFieldsCallback), reinterpret_cast<PersistStaticsFunction>(&Caption::serializeStatics), 2, parents);
+}
+
+void *Caption::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Caption", kInstanceKindHeap);
 }
 
 Caption *Caption::createInstance() {
@@ -216,6 +232,8 @@ void Caption::onNotifyTarget(int code) {
 }
 
 CaptionMgr::CaptionMgr() : ParentControl(), _background(0, 1.0f), _useBackground(false), _captionsEnabled(false), _cachedSoundOk(false), _config(nullptr) {
+	ClassInfo::registerObject("CaptionMgr", this);
+
 	for (int i = 0; i < kFontColorCount; i++)
 		_colorFonts[i] = nullptr;
 
@@ -250,6 +268,8 @@ CaptionMgr::CaptionMgr() : ParentControl(), _background(0, 1.0f), _useBackground
 }
 
 CaptionMgr::CaptionMgr(int dynamicCtor) : ParentControl(dynamicCtor), _background(dynamicCtor), _useBackground(false), _captionsEnabled(false), _cachedSoundOk(false), _config(nullptr) {
+	ClassInfo::registerObject("CaptionMgr", this);
+
 	for (int i = 0; i < kFontColorCount; i++)
 		_colorFonts[i] = nullptr;
 
@@ -257,8 +277,20 @@ CaptionMgr::CaptionMgr(int dynamicCtor) : ParentControl(dynamicCtor), _backgroun
 }
 
 CaptionMgr::~CaptionMgr() {
+	ClassInfo::unregisterObject("CaptionMgr", this);
+
 	delete _config;
 	_captions.clear();
+}
+
+ClassInfo *CaptionMgr::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("CaptionMgr", 7, 484, 200, reinterpret_cast<CreateInstanceFunction>(&CaptionMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&CaptionMgr::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *CaptionMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "CaptionMgr", kInstanceKindHeap);
 }
 
 CaptionMgr *CaptionMgr::createInstance() {

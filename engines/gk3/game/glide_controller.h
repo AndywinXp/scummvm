@@ -42,6 +42,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(GlideController *object, Persist *persist, int version);
 	static GlideController *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 	void invalidate() override;

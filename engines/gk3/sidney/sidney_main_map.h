@@ -78,6 +78,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyMainMap *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static SidneyMainMap *createInstance();
 	static ClassInfo *initClassInfo();
 

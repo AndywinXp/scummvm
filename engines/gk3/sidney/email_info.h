@@ -51,6 +51,7 @@ public:
 	static void serializeFieldsCallback(EMailInfo *object, Persist *persist, int version);
 	static EMailInfo *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	SpriteControl _logoControl;

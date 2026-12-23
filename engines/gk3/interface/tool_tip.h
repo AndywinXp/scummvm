@@ -32,6 +32,7 @@
 
 namespace Gk3 {
 
+class ClassInfo;
 class Font;
 
 class ToolTip : public BackgroundControl, public GNotifyTarget {
@@ -57,6 +58,7 @@ public:
 	static void serializeFieldsCallback(ToolTip *object, Persist *persist, int version);
 	static ToolTip *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	enum {

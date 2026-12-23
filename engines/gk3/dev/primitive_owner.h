@@ -44,7 +44,7 @@ public:
 	static ClassInfo *initClassInfo();
 
 protected:
-	~PrimitiveOwner() {}
+	~PrimitiveOwner();
 };
 
 } // End of namespace Gk3

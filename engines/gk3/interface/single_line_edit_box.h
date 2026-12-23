@@ -86,6 +86,7 @@ public:
 	static void serializeFieldsCallback(SingleLineEditBox *object, Persist *persist, int version);
 	static SingleLineEditBox *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 protected:
 	Font *_font;

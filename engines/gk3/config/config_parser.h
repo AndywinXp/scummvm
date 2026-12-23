@@ -48,6 +48,7 @@ public:
 	static void serializeFieldsCallback(ConfigParser *object, Persist *persist, int version);
 	static ConfigParser *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 protected:
 	Common::String _filename;

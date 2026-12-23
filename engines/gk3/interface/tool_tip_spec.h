@@ -48,6 +48,7 @@ public:
 	static void serializeFieldsCallback(ToolTipSpec *object, Persist *persist, int version);
 	static ToolTipSpec *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	Font *_font;
 	Common::String _text;

@@ -40,6 +40,7 @@ public:
 	static void serializeFieldsCallback(SidneyFingerprintFile *object, Persist *persist, int version);
 	static SidneyFingerprintFile *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	int32 _known;

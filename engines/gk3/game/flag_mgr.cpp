@@ -33,6 +33,7 @@
 #include "gk3/interface/app.h"
 #include "gk3/interface/inventory_layer.h"
 #include "gk3/interface/layer_mgr.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_scope.h"
 #include "gk3/sheep/s_object.h"
@@ -47,15 +48,26 @@ static const int kDebugLocationMax = 84;
 static const int kFirstShiftedLocation = 73;
 
 FlagMgr::FlagMgr() {
+	ClassInfo::registerObject("FlagMgr", this);
 	initStorage();
 	reset();
 }
 
 FlagMgr::FlagMgr(int dynamicCtor) {
+	ClassInfo::registerObject("FlagMgr", this);
 	initStorage();
 }
 
 FlagMgr::~FlagMgr() {
+	ClassInfo::unregisterObject("FlagMgr", this);
+}
+
+ClassInfo *FlagMgr::initClassInfo() {
+	return new ClassInfo("FlagMgr", 5, 7232, 201, reinterpret_cast<CreateInstanceFunction>(&FlagMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&FlagMgr::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *FlagMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "FlagMgr", kInstanceKindHeap);
 }
 
 FlagMgr *FlagMgr::createInstance() {

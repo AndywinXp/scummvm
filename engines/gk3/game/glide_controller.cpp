@@ -50,6 +50,8 @@ static const double kStuckDistance = 6.0;
 static const int kSkipGlideKey = 13;
 
 GlideController::GlideController(const CameraAngle *angle, const Notify *notify, float steps) : CameraController("GlideController"), _notify(notify), _done(false), _steps(steps), _maxDistanceError(0.0f) {
+	ClassInfo::registerObject("GlideController", this);
+
 	Camera *camera = g_engine->getApp()->getCamera();
 
 	_canAbort = true;
@@ -85,9 +87,21 @@ GlideController::GlideController(const CameraAngle *angle, const Notify *notify,
 }
 
 GlideController::GlideController(int dynamicCtor) : CameraController(dynamicCtor), _startAngle(dynamicCtor), _targetAngle(dynamicCtor), _currentAngle(dynamicCtor), _rateAngle(dynamicCtor), _previousAngle(dynamicCtor), _done(false), _steps(0.0f), _maxDistanceError(0.0f) {
+	ClassInfo::registerObject("GlideController", this);
 }
 
 GlideController::~GlideController() {
+	ClassInfo::unregisterObject("GlideController", this);
+}
+
+void *GlideController::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GlideController", kInstanceKindHeap);
+}
+
+ClassInfo *GlideController::initClassInfo() {
+	static const char *const parents[] = {"CameraController"};
+
+	return new ClassInfo("GlideController", 2, 524, 500, reinterpret_cast<CreateInstanceFunction>(&GlideController::createInstance), reinterpret_cast<PersistCallbackFunction>(&GlideController::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 GlideController *GlideController::createInstance() {
@@ -369,12 +383,25 @@ void GlideController::finish() {
 }
 
 InspectGlideController::InspectGlideController(const CameraAngle *angle, ModelObject *object, const Notify *notify) : GlideController(angle, notify, 0.0f), _target(object) {
+	ClassInfo::registerObject("InspectGlideController", this);
 }
 
 InspectGlideController::InspectGlideController(int dynamicCtor) : GlideController(dynamicCtor), _target(nullptr) {
+	ClassInfo::registerObject("InspectGlideController", this);
 }
 
 InspectGlideController::~InspectGlideController() {
+	ClassInfo::unregisterObject("InspectGlideController", this);
+}
+
+void *InspectGlideController::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "InspectGlideController", kInstanceKindHeap);
+}
+
+ClassInfo *InspectGlideController::initClassInfo() {
+	static const char *const parents[] = {"GlideController"};
+
+	return new ClassInfo("InspectGlideController", 1, 528, 500, reinterpret_cast<CreateInstanceFunction>(&InspectGlideController::createInstance), reinterpret_cast<PersistCallbackFunction>(&InspectGlideController::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 InspectGlideController *InspectGlideController::createInstance() {

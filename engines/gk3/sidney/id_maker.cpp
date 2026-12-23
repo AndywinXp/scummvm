@@ -46,6 +46,7 @@ static const char *const kJobTextKeys[16] = {
 };
 
 IDMaker::IDMaker() : ParentControl(), _name(1), _parent(nullptr), _sidneyFile(nullptr), _sidneyMgr(nullptr), _curJob(0) {
+	ClassInfo::registerObject("IDMaker", this);
 	addChildFirst(&_jobText, true);
 	addChildFirst(&_backgroundPanel, true);
 	addChildFirst(&_selectText, true);
@@ -59,9 +60,21 @@ IDMaker::IDMaker() : ParentControl(), _name(1), _parent(nullptr), _sidneyFile(nu
 }
 
 IDMaker::IDMaker(int dynamicCtor) : ParentControl(dynamicCtor), _name(0), _jobText(dynamicCtor), _selectText(dynamicCtor), _backgroundPanel(dynamicCtor), _leftPanel(dynamicCtor), _rightPanel(dynamicCtor), _printButton(dynamicCtor), _gabrielButton(dynamicCtor), _graceButton(dynamicCtor), _portraitSprite(dynamicCtor), _bracketSprite(dynamicCtor), _parent(nullptr), _sidneyFile(nullptr), _sidneyMgr(nullptr), _curJob(0) {
+	ClassInfo::registerObject("IDMaker", this);
 }
 
 IDMaker::~IDMaker() {
+	ClassInfo::unregisterObject("IDMaker", this);
+}
+
+ClassInfo *IDMaker::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("IDMaker", 2, 1476, 500, reinterpret_cast<CreateInstanceFunction>(&IDMaker::createInstance), reinterpret_cast<PersistCallbackFunction>(&IDMaker::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *IDMaker::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "IDMaker", kInstanceKindHeap);
 }
 
 IDMaker *IDMaker::createInstance() {

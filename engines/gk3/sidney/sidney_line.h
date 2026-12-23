@@ -50,6 +50,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyLine *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static SidneyLine *createInstance();
 	static ClassInfo *initClassInfo();
 

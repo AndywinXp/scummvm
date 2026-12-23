@@ -94,6 +94,7 @@ public:
 	static void serializeFieldsCallback(RCBar *object, Persist *persist, int version);
 	static RCBar *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	void postPopperClose();

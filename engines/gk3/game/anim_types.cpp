@@ -118,6 +118,10 @@ AnimBase::AnimBase(AnimBase *source, const char *name, int typeMask) : GAnim(sou
 AnimBase::~AnimBase() {
 }
 
+ClassInfo *AnimBase::initClassInfo() {
+	return new ClassInfo("AnimBase", 1, 168, 500, nullptr, nullptr, reinterpret_cast<PersistStaticsFunction>(&AnimBase::serializeStatics), 0, nullptr);
+}
+
 void AnimBase::serializeStatics(Persist *persist) {
 	void *value = nullptr;
 

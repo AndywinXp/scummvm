@@ -63,6 +63,7 @@ public:
 	ActorFace();
 	~ActorFace() override;
 
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 	static void registerFacesInit();
 	static void registerFacesFree();

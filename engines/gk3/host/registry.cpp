@@ -32,6 +32,7 @@
 #include "gk3/graphics/display_config.h"
 #include "gk3/host/registry.h"
 #include "gk3/interface/app.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/resources/barn_file_mgr.h"
 
 namespace Gk3 {
@@ -82,9 +83,19 @@ const int32 Registry::kWindowCoordinateCenter = 0x40000000;
 const int32 Registry::kWindowCoordinateDefault = (int32)0x80000000;
 
 Registry::Registry() {
+	ClassInfo::registerObject("Registry", this);
 }
 
 Registry::~Registry() {
+	ClassInfo::unregisterObject("Registry", this);
+}
+
+ClassInfo *Registry::initClassInfo() {
+	return new ClassInfo("Registry", 1, 16, 500, nullptr, nullptr, nullptr, 0, nullptr);
+}
+
+void *Registry::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Registry", kInstanceKindTransient);
 }
 
 Common::String Registry::makeKeyName(const char *section, const char *valueName) {

@@ -40,6 +40,8 @@
 namespace Gk3 {
 
 TimeBlockLayer::TimeBlockLayer() : Layer(g_engine->getScreenRect()), _colorLeft(0, 1.0f), _colorRight(0, 1.0f), _colorTop(0, 1.0f), _colorBottom(0, 1.0f), _callback(nullptr), _showTimeblock(false), _buttons(false), _enterTime(0), _exitTime(0), _timeBlockSound(0) {
+	ClassInfo::registerObject("TimeBlockLayer", this);
+
 	if (Gk3Engine::isDeveloperMode())
 		setLayerName("TimeBlockLayer");
 
@@ -61,11 +63,24 @@ TimeBlockLayer::TimeBlockLayer() : Layer(g_engine->getScreenRect()), _colorLeft(
 }
 
 TimeBlockLayer::TimeBlockLayer(int dynamicCtor) : Layer(dynamicCtor), GNotifyTarget(dynamicCtor), _buttonSave(dynamicCtor), _buttonContinue(dynamicCtor), _timer(dynamicCtor), _cycler(dynamicCtor), _colorLeft(dynamicCtor), _colorRight(dynamicCtor), _colorTop(dynamicCtor), _colorBottom(dynamicCtor), _callback(nullptr), _showTimeblock(false), _buttons(false), _enterTime(0), _exitTime(0), _timeBlockSound(dynamicCtor) {
+	ClassInfo::registerObject("TimeBlockLayer", this);
 }
 
 TimeBlockLayer::~TimeBlockLayer() {
+	ClassInfo::unregisterObject("TimeBlockLayer", this);
+
 	delete _callback;
 	_callback = nullptr;
+}
+
+ClassInfo *TimeBlockLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer", "GNotifyTarget"};
+
+	return new ClassInfo("TimeBlockLayer", 9, 996, 500, reinterpret_cast<CreateInstanceFunction>(&TimeBlockLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&TimeBlockLayer::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *TimeBlockLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "TimeBlockLayer", kInstanceKindHeap);
 }
 
 TimeBlockLayer *TimeBlockLayer::createInstance() {

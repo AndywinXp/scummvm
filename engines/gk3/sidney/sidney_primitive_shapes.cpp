@@ -31,13 +31,26 @@
 namespace Gk3 {
 
 SidneyGrid::SidneyGrid() : _gridType(0), _size(32), _divisions(2), _center(0, 0), _rotation(0) {
+	ClassInfo::registerObject("SidneyGrid", this);
 	_primitiveType = kTypeGrid;
 }
 
 SidneyGrid::SidneyGrid(int dynamicCtor) : SidneyPrimitive(dynamicCtor), _gridType(0), _size(0), _divisions(0), _center(0, 0), _rotation(0) {
+	ClassInfo::registerObject("SidneyGrid", this);
 }
 
 SidneyGrid::~SidneyGrid() {
+	ClassInfo::unregisterObject("SidneyGrid", this);
+}
+
+ClassInfo *SidneyGrid::initClassInfo() {
+	static const char *const parents[] = {"SidneyPrimitive"};
+
+	return new ClassInfo("SidneyGrid", 1, 76, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyGrid::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyGrid::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyGrid::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyGrid", kInstanceKindHeap);
 }
 
 SidneyGrid *SidneyGrid::createInstance() {
@@ -187,13 +200,26 @@ void SidneyGrid::draw(GSurface *surface, int collisionPass, int selected) {
 }
 
 SidneyHexagram::SidneyHexagram() : SidneyPrimitive(), _centerX(0), _centerY(0), _size(10), _rotationValue(0) {
+	ClassInfo::registerObject("SidneyHexagram", this);
 	_primitiveType = kTypeHexagram;
 }
 
 SidneyHexagram::SidneyHexagram(int dynamicCtor) : SidneyPrimitive(dynamicCtor), _centerX(0), _centerY(0), _size(0), _rotationValue(0) {
+	ClassInfo::registerObject("SidneyHexagram", this);
 }
 
 SidneyHexagram::~SidneyHexagram() {
+	ClassInfo::unregisterObject("SidneyHexagram", this);
+}
+
+ClassInfo *SidneyHexagram::initClassInfo() {
+	static const char *const parents[] = {"SidneyPrimitive"};
+
+	return new ClassInfo("SidneyHexagram", 1, 68, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyHexagram::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyHexagram::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyHexagram::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyHexagram", kInstanceKindHeap);
 }
 
 SidneyHexagram *SidneyHexagram::createInstance() {
@@ -359,13 +385,26 @@ void SidneyHexagram::setRotation(int32 rotation) {
 }
 
 SidneyLine::SidneyLine() : SidneyPrimitive(), _startX(0), _startY(0), _endX(0), _endY(0) {
+	ClassInfo::registerObject("SidneyLine", this);
 	_primitiveType = kTypeLine;
 }
 
 SidneyLine::SidneyLine(int dynamicCtor) : SidneyPrimitive(dynamicCtor), _startX(0), _startY(0), _endX(0), _endY(0) {
+	ClassInfo::registerObject("SidneyLine", this);
 }
 
 SidneyLine::~SidneyLine() {
+	ClassInfo::unregisterObject("SidneyLine", this);
+}
+
+ClassInfo *SidneyLine::initClassInfo() {
+	static const char *const parents[] = {"SidneyPrimitive"};
+
+	return new ClassInfo("SidneyLine", 1, 68, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyLine::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyLine::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyLine::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyLine", kInstanceKindHeap);
 }
 
 SidneyLine *SidneyLine::createInstance() {

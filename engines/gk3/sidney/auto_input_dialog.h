@@ -57,6 +57,7 @@ public:
 	static void serializeFieldsCallback(AutoInputDialog *object, Persist *persist, int version);
 	static AutoInputDialog *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	SidneyMgr *_sidneyMgr;

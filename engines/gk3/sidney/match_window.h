@@ -59,6 +59,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(MatchWindow *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static MatchWindow *createInstance();
 	static ClassInfo *initClassInfo();
 

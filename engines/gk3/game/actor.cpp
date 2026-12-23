@@ -55,15 +55,20 @@ namespace Gk3 {
 const float Actor::kCameraAngleDegrees = 90.0f;
 
 Actor::Actor(const ActorSpec *spec) : AnimProp(&static_cast<const ModelSpec &>(spec->toModelSpec()), 0, true), _fidgetMgr(nullptr), _walkerMgr(nullptr), _state(0), _nextState(0), _lastUpdateTime(0), _head(nullptr), _face(nullptr), _lookit(nullptr) {
+	ClassInfo::registerObject("Actor", this);
+
 	_initIdleFidget = spec->idleAnim;
 	_initTalkFidget = spec->talkAnim;
 	_initListenFidget = spec->listenAnim;
 }
 
 Actor::Actor(int dynamicCtor) : AnimProp(dynamicCtor), _fidgetMgr(nullptr), _walkerMgr(nullptr), _state(0), _nextState(0), _lastUpdateTime(0), _head(nullptr), _face(nullptr), _lookit(nullptr) {
+	ClassInfo::registerObject("Actor", this);
 }
 
 Actor::~Actor() {
+	ClassInfo::unregisterObject("Actor", this);
+
 	stopAllActivity();
 
 	delete _head;
@@ -76,6 +81,20 @@ Actor::~Actor() {
 	_walkerMgr = nullptr;
 	delete _fidgetMgr;
 	_fidgetMgr = nullptr;
+}
+
+void *Actor::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Actor", kInstanceKindHeap);
+}
+
+ClassInfo *Actor::initClassInfo() {
+	static const char *const parents[] = {"AnimProp"};
+
+	return new ClassInfo("Actor", 4, 216, 501, reinterpret_cast<CreateInstanceFunction>(&Actor::createInstance), reinterpret_cast<PersistCallbackFunction>(&Actor::serializeFieldsCallback), reinterpret_cast<PersistStaticsFunction>(&Actor::serializeStatics), 1, parents);
+}
+
+Actor *Actor::createInstance() {
+	return new Actor(0);
 }
 
 void Actor::serializeStatics(Persist *persist) {
@@ -988,15 +1007,29 @@ Common::String ActorSpec::describe() const {
 }
 
 ActorSchedule::ActorSchedule(ActorWalker *walker, int period) : Timer(), _walker(walker) {
+	ClassInfo::registerObject("ActorSchedule", this);
+
 	_period = period;
 	setParentToDefaultTimeSource();
 	start();
 }
 
 ActorSchedule::ActorSchedule(int dynamicCtor) : Timer(dynamicCtor), _walker(nullptr) {
+	ClassInfo::registerObject("ActorSchedule", this);
 }
 
 ActorSchedule::~ActorSchedule() {
+	ClassInfo::unregisterObject("ActorSchedule", this);
+}
+
+void *ActorSchedule::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ActorSchedule", kInstanceKindHeap);
+}
+
+ClassInfo *ActorSchedule::initClassInfo() {
+	static const char *const parents[] = {"Timer"};
+
+	return new ClassInfo("ActorSchedule", 1, 56, 500, reinterpret_cast<CreateInstanceFunction>(&ActorSchedule::createInstance), reinterpret_cast<PersistCallbackFunction>(&ActorSchedule::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 ActorSchedule *ActorSchedule::createInstance() {

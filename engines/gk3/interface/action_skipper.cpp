@@ -36,6 +36,8 @@
 namespace Gk3 {
 
 ActionSkipper::ActionSkipper() : HookControl(g_engine->getScreenRect()) {
+	ClassInfo::registerObject("ActionSkipper", this);
+
 	setVisible(true);
 	enable();
 	setRect(g_engine->getScreenRect());
@@ -51,15 +53,28 @@ ActionSkipper::ActionSkipper() : HookControl(g_engine->getScreenRect()) {
 }
 
 ActionSkipper::ActionSkipper(int dynamicCtor) : HookControl(dynamicCtor), _owner(nullptr) {
+	ClassInfo::registerObject("ActionSkipper", this);
 }
 
 ActionSkipper::~ActionSkipper() {
+	ClassInfo::unregisterObject("ActionSkipper", this);
+
 	Control::setVisible(false);
 
 	if (_owner)
 		_owner->removeChild(this);
 	else
 		warning("ActionSkipper::~ActionSkipper(): no owner layer");
+}
+
+ClassInfo *ActionSkipper::initClassInfo() {
+	static const char *const parents[] = {"HookControl"};
+
+	return new ClassInfo("ActionSkipper", 1, 84, 500, reinterpret_cast<CreateInstanceFunction>(&ActionSkipper::createInstance), reinterpret_cast<PersistCallbackFunction>(&ActionSkipper::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *ActionSkipper::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ActionSkipper", kInstanceKindHeap);
 }
 
 ActionSkipper *ActionSkipper::createInstance() {

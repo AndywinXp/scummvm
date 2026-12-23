@@ -66,15 +66,19 @@ const Point SidneyMainMap::kSerpentBodyPoints[5] = {
 };
 
 SidneyMainMap::SidneyMainMap() : SpriteControl(), GNotifyTarget(), _selectedPrimitive(nullptr), _primitiveIdStart(0), _scrollMap(nullptr), _mapScreen(nullptr), _mouseState(0), _moveOffset(0, 0), _collisionColorsDirty(false) {
+	ClassInfo::registerObject("SidneyMainMap", this);
 	createSprites();
 	_collisionColorsDirty = false;
 	_sidneyMgr = static_cast<SidneyMgr *>(*g_engine->getApp()->getLayerMgr()->getLayerSlot(16, true));
 }
 
 SidneyMainMap::SidneyMainMap(int dynamicCtor) : SpriteControl(dynamicCtor), GNotifyTarget(dynamicCtor), _selectedPrimitive(nullptr), _primitiveIdStart(0), _sidneyMgr(nullptr), _scrollMap(nullptr), _mapScreen(nullptr), _mouseState(0), _moveOffset(0, 0), _collisionColorsDirty(false) {
+	ClassInfo::registerObject("SidneyMainMap", this);
 }
 
 SidneyMainMap::~SidneyMainMap() {
+	ClassInfo::unregisterObject("SidneyMainMap", this);
+
 	for (uint32 index = 0; index < _primitives.size(); index++)
 		delete _primitives[index];
 
@@ -82,6 +86,16 @@ SidneyMainMap::~SidneyMainMap() {
 	_spriteColorTest.release();
 	_spriteCollision.release();
 	_spritePrimitives.release();
+}
+
+ClassInfo *SidneyMainMap::initClassInfo() {
+	static const char *const parents[] = {"SpriteControl", "GNotifyTarget"};
+
+	return new ClassInfo("SidneyMainMap", 3, 180, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyMainMap::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyMainMap::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *SidneyMainMap::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyMainMap", kInstanceKindHeap);
 }
 
 SidneyMainMap *SidneyMainMap::createInstance() {

@@ -1942,6 +1942,24 @@ GMousePainter::~GMousePainter() {
 	g_engine->setMousePainter(_oldPainter);
 }
 
+ClassInfo *GMousePainter::initClassInfo() {
+	return new ClassInfo("GMousePainter", 1, 76, 50, reinterpret_cast<CreateInstanceFunction>(&GMousePainter::createInstance), reinterpret_cast<PersistCallbackFunction>(&GMousePainter::serializeFieldsCallback), reinterpret_cast<PersistStaticsFunction>(&GMousePainter::serializeStatics), 0, nullptr);
+}
+
+GMousePainter *GMousePainter::createInstance() {
+	GMousePainter *painter = new GMousePainter(0);
+	ClassInfo *info = ClassInfo::findByName("GMousePainter");
+
+	if (info)
+		info->registerHeapInstance(painter, kInstanceKindCore);
+
+	return painter;
+}
+
+void GMousePainter::serializeFieldsCallback(GMousePainter *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
+}
+
 GMousePainter *GMousePainter::getPainter() {
 	return g_engine->getMousePainter();
 }

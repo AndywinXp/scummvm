@@ -106,6 +106,8 @@ bool PlateSpec::persistFields(Persist *persist) {
 }
 
 Plate::Plate(const PlateSpec &spec) : CyclerControl(), _noun(0), _defVerb(0), _type(0) {
+	ClassInfo::registerObject("Plate", this);
+
 	int alphaBitmap = 0;
 
 	if (!spec.alpha.empty()) {
@@ -144,6 +146,8 @@ Plate::Plate(const PlateSpec &spec) : CyclerControl(), _noun(0), _defVerb(0), _t
 }
 
 Plate::Plate(const HotSpotSpec &spec) : CyclerControl(), _noun(0), _defVerb(0), _type(0) {
+	ClassInfo::registerObject("Plate", this);
+
 	setRect(&spec.rect);
 
 	if (!spec.disabled)
@@ -153,9 +157,21 @@ Plate::Plate(const HotSpotSpec &spec) : CyclerControl(), _noun(0), _defVerb(0), 
 }
 
 Plate::Plate(int dynamicCtor) : CyclerControl(dynamicCtor), _noun(0), _defVerb(0), _type(0) {
+	ClassInfo::registerObject("Plate", this);
 }
 
 Plate::~Plate() {
+	ClassInfo::unregisterObject("Plate", this);
+}
+
+ClassInfo *Plate::initClassInfo() {
+	static const char *const parents[] = {"CyclerControl"};
+
+	return new ClassInfo("Plate", 3, 100, 500, reinterpret_cast<CreateInstanceFunction>(&Plate::createInstance), reinterpret_cast<PersistCallbackFunction>(&Plate::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *Plate::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Plate", kInstanceKindHeap);
 }
 
 Plate *Plate::createInstance() {

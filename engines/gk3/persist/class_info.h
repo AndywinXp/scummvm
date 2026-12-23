@@ -59,13 +59,16 @@ typedef Common::StableMap<void *, InstanceRecord> InstanceMap;
 
 class ClassInfo {
 public:
-	ClassInfo(const char *name, int32 version, int32 instanceSize, int32 saveOrder, CreateInstanceFunction createInstance, PersistCallbackFunction persistCallback, PersistStaticsFunction persistStatics, int32 parentCount, ClassInfo **parents);
+	ClassInfo(const char *name, int32 version, int32 instanceSize, int32 saveOrder, CreateInstanceFunction createInstance, PersistCallbackFunction persistCallback, PersistStaticsFunction persistStatics, int32 parentCount, const char *const *parentNames);
 	~ClassInfo();
 
 	void destroyInstanceMap();
 	static void destroyAllInstanceMaps();
 	static void destroyAll();
 	static ClassInfo *findByName(const char *name);
+	static void registerObject(const char *className, void *instance);
+	static void unregisterObject(const char *className, void *instance);
+	static void *allocateObject(size_t size, const char *className, int32 kind);
 	bool isDerivedFrom(ClassInfo *other);
 	int32 getHierarchyCount();
 	InstanceRecord *registerInstance(void *instance);
@@ -86,7 +89,7 @@ public:
 	int32 getSaveOrder() const { return _saveOrder; }
 	int32 getSerial() const { return _serial; }
 	ClassInfo *getNext() const { return _next; }
-	ClassInfo *getParent(int32 index) const { return _parents[index]; }
+	ClassInfo *getParent(int32 index);
 	InstanceMap *getInstanceMap() const { return _instanceMap; }
 	CreateInstanceFunction getCreateInstance() const { return _createInstance; }
 	PersistCallbackFunction getPersistCallback() const { return _persistCallback; }
@@ -96,9 +99,13 @@ public:
 	static int32 getClassCount();
 
 private:
+	void resolveParents();
+
 	const char *_name;
 	int32 _version;
+	const char *_parentNames[3];
 	ClassInfo *_parents[3];
+	bool _parentsResolved;
 	int32 _hierarchyCount;
 	int32 _instanceSize;
 	int32 _nativeSize;

@@ -65,6 +65,7 @@ public:
 	static void serializeStatics(Persist *persist);
 	static Stage *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	NounList *_nouns;

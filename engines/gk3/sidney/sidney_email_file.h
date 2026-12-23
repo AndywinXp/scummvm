@@ -40,6 +40,7 @@ public:
 	static void serializeFieldsCallback(SidneyEMailFile *object, Persist *persist, int version);
 	static SidneyEMailFile *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	bool _read;

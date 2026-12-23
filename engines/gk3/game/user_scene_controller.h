@@ -41,6 +41,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(UserSceneController *object, Persist *persist, int version);
 	static UserSceneController *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 	void invalidate() override;

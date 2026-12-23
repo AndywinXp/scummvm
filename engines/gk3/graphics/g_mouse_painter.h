@@ -57,6 +57,7 @@ public:
 	static void destroyDefaultPainter();
 	static void serializeStatics(Persist *persist);
 
+	static void serializeFieldsCallback(GMousePainter *object, Persist *persist, int version);
 	static GMousePainter *createInstance();
 	static ClassInfo *initClassInfo();
 

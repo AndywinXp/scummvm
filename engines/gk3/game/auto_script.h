@@ -56,6 +56,7 @@ public:
 	static void serializeFieldsCallback(AutoScript *object, Persist *persist, int version);
 	static AutoScript *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	using CScript::stop;
 

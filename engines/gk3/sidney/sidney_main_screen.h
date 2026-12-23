@@ -62,6 +62,7 @@ public:
 	static void serializeFieldsCallback(SidneyMainScreen *object, Persist *persist, int version);
 	static SidneyMainScreen *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	SpriteControl _background;

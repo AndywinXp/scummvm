@@ -43,6 +43,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(Thumbnail *object, Persist *persist, int version);
 	static Thumbnail *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 private:

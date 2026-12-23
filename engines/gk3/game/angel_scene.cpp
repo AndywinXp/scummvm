@@ -38,12 +38,25 @@
 namespace Gk3 {
 
 AngelScene::AngelScene() : Scene(), GNotifyTarget(), _tempTimer(nullptr), _angelLineFlags(0), _lastAngelNum(0), _spokeMessLine(false), _veryFirstTime(false), _hasBeenCompleted(false) {
+	ClassInfo::registerObject("AngelScene", this);
 }
 
 AngelScene::AngelScene(int dynamicCtor) : Scene(dynamicCtor), GNotifyTarget(dynamicCtor), _tempTimer(nullptr), _angelLineFlags(0), _lastAngelNum(0), _spokeMessLine(false), _veryFirstTime(false), _hasBeenCompleted(false) {
+	ClassInfo::registerObject("AngelScene", this);
 }
 
 AngelScene::~AngelScene() {
+	ClassInfo::unregisterObject("AngelScene", this);
+}
+
+void *AngelScene::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "AngelScene", kInstanceKindHeap);
+}
+
+ClassInfo *AngelScene::initClassInfo() {
+	static const char *const parents[] = {"Scene", "GNotifyTarget"};
+
+	return new ClassInfo("AngelScene", 4, 372, 500, reinterpret_cast<CreateInstanceFunction>(&AngelScene::createInstance), reinterpret_cast<PersistCallbackFunction>(&AngelScene::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 AngelScene *AngelScene::createInstance() {

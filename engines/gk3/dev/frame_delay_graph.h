@@ -48,6 +48,7 @@ public:
 	static void serializeFieldsCallback(FrameDelayGraph *object, Persist *persist, int version);
 	static FrameDelayGraph *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	static int64 nowMicros();

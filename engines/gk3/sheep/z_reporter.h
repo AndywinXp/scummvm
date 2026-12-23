@@ -43,6 +43,7 @@ public:
 	static void serializeFieldsCallback(ZReporter *object, Persist *persist, int version);
 	static ZReporter *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	int getInfos() const { return _infos; }
 	int getWarnings() const { return _warnings; }
@@ -70,6 +71,7 @@ public:
 
 	static ZBasicReporter *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 };
 
 } // End of namespace Gk3

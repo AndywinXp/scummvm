@@ -379,6 +379,8 @@ bool MenuItem::persist(Persist *persist, const char *name) {
 }
 
 Menu::Menu(const Point *position, const MenuSpec *spec, Menu *popupParent, bool isPopup) : ParentControl(pointerTo(Rect(position->x, position->y, position->x, position->y))), _spec(spec), _background(pointerTo(Rect(position->x, position->y, position->x, position->y))), _selection(-1), _needsRecalc(false), _lastMouseMove(-1, -1), _popupParent(popupParent), _isPopup(isPopup || popupParent != nullptr), _refCount(0) {
+	ClassInfo::registerObject("Menu", this);
+
 	Point backgroundOffset(_spec.backgroundBorders.left, _spec.backgroundBorders.top);
 
 	_background.setBackground(spec->backgroundSprite, &backgroundOffset, spec->backgroundColor, 0x7FFFFFFF, 0x7FFFFFFF);
@@ -394,6 +396,8 @@ Menu::Menu(const Point *position, const MenuSpec *spec, Menu *popupParent, bool 
 }
 
 Menu::Menu(const Menu &other, Menu *popupParent) : ParentControl(other), _spec(other._spec), _background(other._background), _items(other._items), _selection(-1), _needsRecalc(true), _lastMouseMove(-1, -1), _popupParent(popupParent), _isPopup(other._isPopup), _refCount(0) {
+	ClassInfo::registerObject("Menu", this);
+
 	for (uint32 i = 0; i < _items.size(); i++) {
 		MenuItemData &itemData = _items[i].data;
 
@@ -408,10 +412,23 @@ Menu::Menu(const Menu &other, Menu *popupParent) : ParentControl(other), _spec(o
 }
 
 Menu::Menu(int dynamicCtor) : ParentControl(dynamicCtor), _background(dynamicCtor), _selection(0), _needsRecalc(false), _lastMouseMove(0, 0), _popupParent(nullptr), _isPopup(false), _refCount(0) {
+	ClassInfo::registerObject("Menu", this);
 }
 
 Menu::~Menu() {
+	ClassInfo::unregisterObject("Menu", this);
+
 	_items.clear();
+}
+
+ClassInfo *Menu::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("Menu", 1, 616, 500, reinterpret_cast<CreateInstanceFunction>(&Menu::createInstance), reinterpret_cast<PersistCallbackFunction>(&Menu::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *Menu::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Menu", kInstanceKindHeap);
 }
 
 Menu *Menu::createInstance() {

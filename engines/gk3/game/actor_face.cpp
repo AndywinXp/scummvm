@@ -39,10 +39,13 @@
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/g_texture.h"
 #include "gk3/interface/app.h"
+#include "gk3/persist/class_info.h"
 
 namespace Gk3 {
 
 ActorFace::ActorFace() : ActorFaceComponent(1, 2), _faceMeshIndex(-1), _faceGroupIndex(-1), _baseTexture(0), _eyes(2, 1), _forehead(0, 0), _eyelids(0, 1), _mouth(0, 0), _faceSurface(nullptr), _currentTexture(0), _wantedTexture(0) {
+	ClassInfo::registerObject("ActorFace", this);
+
 	addChild(&_eyelids);
 	_eyelids.addChild(&_forehead);
 	_forehead.addChild(&_eyes);
@@ -50,9 +53,19 @@ ActorFace::ActorFace() : ActorFaceComponent(1, 2), _faceMeshIndex(-1), _faceGrou
 }
 
 ActorFace::~ActorFace() {
+	ClassInfo::unregisterObject("ActorFace", this);
+
 	detach();
 	_faceTexture.release();
 	_faceSprite.release();
+}
+
+void *ActorFace::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ActorFace", kInstanceKindTransient);
+}
+
+ClassInfo *ActorFace::initClassInfo() {
+	return new ClassInfo("ActorFace", 1, 1212, 500, nullptr, nullptr, nullptr, 0, nullptr);
 }
 
 void ActorFace::registerFacesInit() {

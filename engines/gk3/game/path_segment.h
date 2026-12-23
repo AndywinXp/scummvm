@@ -49,6 +49,7 @@ public:
 	static void serializeFieldsCallback(PathSegment *object, Persist *persist, int version);
 	static PathSegment *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Common::String _segmentName;

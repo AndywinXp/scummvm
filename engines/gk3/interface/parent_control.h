@@ -98,6 +98,7 @@ public:
 	static void serializeFieldsCallback(ParentControl *object, Persist *persist, int version);
 	static ParentControl *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 protected:
 	ControlList _childControls;

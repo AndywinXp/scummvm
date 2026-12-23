@@ -52,6 +52,7 @@ public:
 	static void serializeFieldsCallback(Collision *object, Persist *persist, int version);
 	static Collision *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	bool loadBoundMap(const char *name, const float *worldSize, const float *offset);
 	static uint8 *readBoundMapBmp(int file, const char *name, Point *size, uint32 *palette, int32 *numColors);

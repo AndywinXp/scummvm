@@ -102,6 +102,8 @@ App::App() : _isClosing(false), _fastQuit(false), _mainReady(false), _actionMgr(
 	_flagMgr(nullptr), _gameState(nullptr), _generics(nullptr), _interfaceMgr(nullptr), _layerMgr(nullptr),
 	_miniConsole(nullptr), _reportMgr(nullptr), _scoreMgr(nullptr), _sheepEngine(nullptr), _soundTrackMgr(nullptr),
 	_stageMgr(nullptr), _staticConfig(nullptr), _debugMgr(nullptr), _devControl(nullptr), _primitiveMgr(nullptr) {
+	ClassInfo::registerObject("App", this);
+
 	_staticConfig = new StaticConfig();
 	_callbackMgr = new CallbackMgr();
 	_reportMgr = new ReportMgr();
@@ -126,9 +128,12 @@ App::App(int dynamicCtor) : EventHandler(dynamicCtor), GNotifyTarget(dynamicCtor
 	_interfaceMgr(nullptr), _layerMgr(nullptr), _miniConsole(nullptr), _reportMgr(nullptr), _scoreMgr(nullptr),
 	_sheepEngine(nullptr), _soundTrackMgr(nullptr), _stageMgr(nullptr), _staticConfig(nullptr), _debugMgr(nullptr),
 	_devControl(nullptr), _primitiveMgr(nullptr) {
+	ClassInfo::registerObject("App", this);
 }
 
 App::~App() {
+	ClassInfo::unregisterObject("App", this);
+
 	fireCallbacks(5);
 
 	delete _scoreMgr;
@@ -175,6 +180,16 @@ App::~App() {
 	_callbackMgr = nullptr;
 	delete _staticConfig;
 	_staticConfig = nullptr;
+}
+
+ClassInfo *App::initClassInfo() {
+	static const char *const parents[] = {"EventHandler", "GNotifyTarget"};
+
+	return new ClassInfo("App", 7, 116, 90, reinterpret_cast<CreateInstanceFunction>(&App::createInstance), reinterpret_cast<PersistCallbackFunction>(&App::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *App::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "App", kInstanceKindHeap);
 }
 
 void App::initialize() {

@@ -46,20 +46,26 @@ namespace Gk3 {
 const Rect Control::defaultHotSpotRect(0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF);
 
 Control::Control() : _cursor(nullptr), _toolTip(nullptr), _visible(false), _autoInvalidate(true), _rect(defaultHotSpotRect) {
+	ClassInfo::registerObject("Control", this);
 }
 
 Control::Control(const Rect *rect) : _cursor(nullptr), _toolTip(nullptr), _visible(false), _autoInvalidate(true), _rect(*rect) {
+	ClassInfo::registerObject("Control", this);
 }
 
 Control::Control(const Control &other) : EventHandler(), _cursor(other._cursor), _toolTip(nullptr), _visible(other._visible), _autoInvalidate(other._autoInvalidate), _rect(other._rect) {
+	ClassInfo::registerObject("Control", this);
+
 	if (other._toolTip)
 		_toolTip = new ToolTipSpec(*other._toolTip);
 }
 
 Control::Control(int dynamicCtor) : EventHandler(dynamicCtor), _cursor(nullptr), _toolTip(nullptr), _visible(false), _autoInvalidate(true), _rect(defaultHotSpotRect) {
+	ClassInfo::registerObject("Control", this);
 }
 
 Control::~Control() {
+	ClassInfo::unregisterObject("Control", this);
 	delete _toolTip;
 
 	if (Gk3Engine::hasInterfaceMgr()) {
@@ -71,6 +77,16 @@ Control::~Control() {
 
 	if (_autoInvalidate)
 		invalidate();
+}
+
+ClassInfo *Control::initClassInfo() {
+	static const char *const parents[] = {"EventHandler"};
+
+	return new ClassInfo("Control", 2, 44, 500, reinterpret_cast<CreateInstanceFunction>(&Control::createInstance), reinterpret_cast<PersistCallbackFunction>(&Control::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *Control::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Control", kInstanceKindHeap);
 }
 
 Control *Control::createInstance() {
@@ -298,6 +314,8 @@ ControlList::~ControlList() {
 }
 
 FakeControl::FakeControl() : Control() {
+	ClassInfo::registerObject("FakeControl", this);
+
 	Rect rect(0, 0, 1, 1);
 
 	Control::setRect(&rect);
@@ -310,9 +328,21 @@ FakeControl::FakeControl() : Control() {
 }
 
 FakeControl::FakeControl(int dynamicCtor) : Control(dynamicCtor) {
+	ClassInfo::registerObject("FakeControl", this);
 }
 
 FakeControl::~FakeControl() {
+	ClassInfo::unregisterObject("FakeControl", this);
+}
+
+ClassInfo *FakeControl::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("FakeControl", 1, 44, 500, reinterpret_cast<CreateInstanceFunction>(&FakeControl::createInstance), nullptr, nullptr, 1, parents);
+}
+
+void *FakeControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "FakeControl", kInstanceKindHeap);
 }
 
 FakeControl *FakeControl::createInstance() {
@@ -328,15 +358,29 @@ void FakeControl::invalidate() {
 }
 
 ColorControl::ColorControl(uint32 color, float darkness) : Control(), _color(color), _darkness(darkness) {
+	ClassInfo::registerObject("ColorControl", this);
 }
 
 ColorControl::ColorControl(const Rect *rect, uint32 color, float darkness) : Control(rect), _color(color), _darkness(darkness) {
+	ClassInfo::registerObject("ColorControl", this);
 }
 
 ColorControl::ColorControl(int dynamicCtor) : Control(dynamicCtor), _color(0), _darkness(0.0f) {
+	ClassInfo::registerObject("ColorControl", this);
 }
 
 ColorControl::~ColorControl() {
+	ClassInfo::unregisterObject("ColorControl", this);
+}
+
+ClassInfo *ColorControl::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("ColorControl", 2, 52, 500, reinterpret_cast<CreateInstanceFunction>(&ColorControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&ColorControl::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *ColorControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ColorControl", kInstanceKindHeap);
 }
 
 ColorControl *ColorControl::createInstance() {
@@ -376,10 +420,22 @@ float ColorControl::getDarkness() {
 }
 
 AnimatedControl::AnimatedControl(int dynamicCtor) : Control(dynamicCtor), _sequence(nullptr), _useBlitFx(false), _currentFrame(0), _nextUpdate(0) {
+	ClassInfo::registerObject("AnimatedControl", this);
 }
 
 AnimatedControl::~AnimatedControl() {
+	ClassInfo::unregisterObject("AnimatedControl", this);
 	delete _sequence;
+}
+
+ClassInfo *AnimatedControl::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("AnimatedControl", 1, 80, 500, reinterpret_cast<CreateInstanceFunction>(&AnimatedControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&AnimatedControl::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *AnimatedControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "AnimatedControl", kInstanceKindHeap);
 }
 
 AnimatedControl *AnimatedControl::createInstance() {
@@ -478,23 +534,37 @@ void AnimatedControl::applyFrameSize() {
 }
 
 CyclerControl::CyclerControl() : Control(), _sequence(nullptr), _notify(), _currentFrame(0), _nextUpdate(0), _cycle(0), _cycling(false), _looping(false), _forwardCycle(true) {
+	ClassInfo::registerObject("CyclerControl", this);
 	_notify.setTarget(0);
 	_notify.setCode(0);
 }
 
 CyclerControl::CyclerControl(const Point *position, AnimSequence *sequence, int mode) : Control(), _sequence(nullptr), _notify(), _currentFrame(0), _nextUpdate(0), _cycle(0), _cycling(false), _looping(false), _forwardCycle(true) {
+	ClassInfo::registerObject("CyclerControl", this);
 	_notify.setTarget(0);
 	_notify.setCode(0);
 	setup(position, sequence, mode);
 }
 
 CyclerControl::CyclerControl(int dynamicCtor) : Control(dynamicCtor), _sequence(nullptr), _notify(), _currentFrame(0), _nextUpdate(0), _cycle(0), _cycling(false), _looping(false), _forwardCycle(false) {
+	ClassInfo::registerObject("CyclerControl", this);
 	_notify.setTarget(0);
 	_notify.setCode(0);
 }
 
 CyclerControl::~CyclerControl() {
+	ClassInfo::unregisterObject("CyclerControl", this);
 	delete _sequence;
+}
+
+ClassInfo *CyclerControl::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("CyclerControl", 1, 72, 500, reinterpret_cast<CreateInstanceFunction>(&CyclerControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&CyclerControl::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *CyclerControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "CyclerControl", kInstanceKindHeap);
 }
 
 CyclerControl *CyclerControl::createInstance() {
@@ -736,12 +806,25 @@ void CyclerControl::updateSize() {
 }
 
 FadingTextControl::FadingTextControl() : TextControl(), _fadeTime(0), _timeLeft(0), _lastUpdate(0), _backColor(0), _backOpacity(0.0f) {
+	ClassInfo::registerObject("FadingTextControl", this);
 }
 
 FadingTextControl::FadingTextControl(int dynamicCtor) : TextControl(dynamicCtor), _fadeTime(0), _timeLeft(0), _lastUpdate(0), _backColor(0), _backOpacity(0.0f) {
+	ClassInfo::registerObject("FadingTextControl", this);
 }
 
 FadingTextControl::~FadingTextControl() {
+	ClassInfo::unregisterObject("FadingTextControl", this);
+}
+
+ClassInfo *FadingTextControl::initClassInfo() {
+	static const char *const parents[] = {"TextControl"};
+
+	return new ClassInfo("FadingTextControl", 1, 140, 500, reinterpret_cast<CreateInstanceFunction>(&FadingTextControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&FadingTextControl::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *FadingTextControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "FadingTextControl", kInstanceKindHeap);
 }
 
 FadingTextControl *FadingTextControl::createInstance() {
@@ -857,16 +940,30 @@ void FadingTextControl::draw(int surface, const RectList *clip) {
 }
 
 BackgroundControl::BackgroundControl(const Rect *rect) : Control(rect), _image(0), _offset(0, 0), _borderColor(0), _tileX(0), _tileY(0), _extraRight(0), _extraBottom(0), _calcImage(0), _calcOffset(0, 0), _calcTileX(0), _calcTileY(0), _tiledRect(0, 0, 0, 0), _tileSize(0, 0), _leftBorder(0, 0, 0, 0), _topBorder(0, 0, 0, 0), _rightBorder(0, 0, 0, 0), _bottomBorder(0, 0, 0, 0) {
+	ClassInfo::registerObject("BackgroundControl", this);
 	recalcTiling();
 }
 
 BackgroundControl::BackgroundControl(const BackgroundControl &other) : Control(other), _image(other._image), _offset(other._offset), _borderColor(other._borderColor), _tileX(other._tileX), _tileY(other._tileY), _extraRight(other._extraRight), _extraBottom(other._extraBottom), _calcImage(other._calcImage), _calcOffset(other._calcOffset), _calcTileX(other._calcTileX), _calcTileY(other._calcTileY), _tiledRect(other._tiledRect), _tileSize(other._tileSize), _leftBorder(other._leftBorder), _topBorder(other._topBorder), _rightBorder(other._rightBorder), _bottomBorder(other._bottomBorder) {
+	ClassInfo::registerObject("BackgroundControl", this);
 }
 
 BackgroundControl::BackgroundControl(int dynamicCtor) : Control(dynamicCtor), _image(0), _offset(0, 0), _borderColor(0), _tileX(0), _tileY(0), _extraRight(0), _extraBottom(0), _calcImage(0), _calcOffset(0, 0), _calcTileX(0), _calcTileY(0), _tiledRect(0, 0, 0, 0), _tileSize(0, 0), _leftBorder(0, 0, 0, 0), _topBorder(0, 0, 0, 0), _rightBorder(0, 0, 0, 0), _bottomBorder(0, 0, 0, 0) {
+	ClassInfo::registerObject("BackgroundControl", this);
 }
 
 BackgroundControl::~BackgroundControl() {
+	ClassInfo::unregisterObject("BackgroundControl", this);
+}
+
+ClassInfo *BackgroundControl::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("BackgroundControl", 1, 184, 500, reinterpret_cast<CreateInstanceFunction>(&BackgroundControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&BackgroundControl::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *BackgroundControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "BackgroundControl", kInstanceKindHeap);
 }
 
 BackgroundControl *BackgroundControl::createInstance() {

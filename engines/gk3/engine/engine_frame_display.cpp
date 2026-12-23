@@ -475,6 +475,9 @@ void Gk3Engine::initGraphics() {
 
 	setupDisplay();
 
+	if (!_hardwareRenderer)
+		GSceneSW::allocateBuffers();
+
 	_camera = new GCamera();
 
 	recreateViewportSurfaces();

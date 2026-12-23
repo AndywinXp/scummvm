@@ -44,6 +44,7 @@ public:
 	static void serializeFieldsCallback(KillGizmo *object, Persist *persist, int version);
 	static KillGizmo *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Gizmo *_gizmo;

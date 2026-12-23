@@ -40,6 +40,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(CameraControllerPopper *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static CameraControllerPopper *createInstance();
 	static ClassInfo *initClassInfo();
 

@@ -59,6 +59,7 @@ public:
 	static void serializeFieldsCallback(LaserScene *object, Persist *persist, int version);
 	static LaserScene *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	LaserData _heads[5];

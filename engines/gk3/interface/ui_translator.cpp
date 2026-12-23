@@ -46,15 +46,30 @@
 namespace Gk3 {
 
 UITranslator::UITranslator() : ParentControl() {
+	ClassInfo::registerObject("UITranslator", this);
+
 	loadKeyBindings();
 }
 
 UITranslator::UITranslator(int dynamicCtor) : ParentControl(dynamicCtor) {
+	ClassInfo::registerObject("UITranslator", this);
+
 	for (int i = 0; i < kKeyBindingCount; i++)
 		_keys[i] = 0;
 }
 
 UITranslator::~UITranslator() {
+	ClassInfo::unregisterObject("UITranslator", this);
+}
+
+ClassInfo *UITranslator::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("UITranslator", 1, 328, 500, reinterpret_cast<CreateInstanceFunction>(&UITranslator::createInstance), reinterpret_cast<PersistCallbackFunction>(&UITranslator::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *UITranslator::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "UITranslator", kInstanceKindHeap);
 }
 
 UITranslator *UITranslator::createInstance() {

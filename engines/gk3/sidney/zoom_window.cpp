@@ -33,6 +33,7 @@
 namespace Gk3 {
 
 ZoomWindow::ZoomWindow() : ParentControl(), GNotifyTarget(), _useOkButton(false), _hMargin(10), _vMargin(10), _width(0), _sidneyFile(nullptr), _trap(nullptr), _owner(nullptr) {
+	ClassInfo::registerObject("ZoomWindow", this);
 	_appearance.setControl(this);
 	_appearance.setBorderSprites("s_box_corner_tl", "s_box_corner_br", "s_box_corner_bl", "s_box_corner_tr", "s_box_side", "s_box_top");
 	_appearance.setBackground(0, 1.0f);
@@ -45,14 +46,27 @@ ZoomWindow::ZoomWindow() : ParentControl(), GNotifyTarget(), _useOkButton(false)
 }
 
 ZoomWindow::ZoomWindow(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _sprite(dynamicCtor), _textBox(dynamicCtor), _yesButton(dynamicCtor), _noButton(dynamicCtor), _okButton(dynamicCtor), _appearance(dynamicCtor), _useOkButton(false), _hMargin(0), _vMargin(0), _width(0), _sidneyFile(nullptr), _trap(nullptr), _owner(nullptr) {
+	ClassInfo::registerObject("ZoomWindow", this);
 }
 
 ZoomWindow::~ZoomWindow() {
+	ClassInfo::unregisterObject("ZoomWindow", this);
+
 	if (_trap) {
 		_owner->removeChild(_trap);
 		delete _trap;
 		_trap = nullptr;
 	}
+}
+
+ClassInfo *ZoomWindow::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("ZoomWindow", 2, 1212, 500, reinterpret_cast<CreateInstanceFunction>(&ZoomWindow::createInstance), reinterpret_cast<PersistCallbackFunction>(&ZoomWindow::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *ZoomWindow::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ZoomWindow", kInstanceKindHeap);
 }
 
 ZoomWindow *ZoomWindow::createInstance() {

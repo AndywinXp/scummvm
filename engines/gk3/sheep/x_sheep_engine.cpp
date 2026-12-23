@@ -62,15 +62,21 @@ void XSheepMachineArray::deleteItem(void *item) {
 }
 
 XSheepEngine::XSheepEngine(int compileMode, int functionSet) : GNotifyTarget(), _compileMode(compileMode), _functionSet(functionSet), _userReporter(nullptr), _reporter(nullptr), _sysExports(nullptr), _blinker(nullptr), _disableCaching(true) {
+	ClassInfo::registerObject("XSheepEngine", this);
+
 	initMembers();
 	_reporter = &_basicReporter;
 }
 
 XSheepEngine::XSheepEngine(int dynamicCtor) : GNotifyTarget(dynamicCtor), _compileMode(1), _functionSet(2), _userReporter(nullptr), _reporter(&_basicReporter), _sysExports(nullptr), _blinker(nullptr), _disableCaching(false) {
+	ClassInfo::registerObject("XSheepEngine", this);
+
 	initMembers();
 }
 
 XSheepEngine::~XSheepEngine() {
+	ClassInfo::unregisterObject("XSheepEngine", this);
+
 	delete _sysExports;
 	_sysExports = nullptr;
 	delete _blinker;
@@ -84,6 +90,16 @@ XSheepEngine::~XSheepEngine() {
 
 	if (_objectCode.getOwnsItems())
 		_objectCode.deleteAll();
+}
+
+ClassInfo *XSheepEngine::initClassInfo() {
+	static const char *const parents[] = {"GNotifyTarget"};
+
+	return new ClassInfo("XSheepEngine", 3, 232, 200, reinterpret_cast<CreateInstanceFunction>(&XSheepEngine::createInstance), reinterpret_cast<PersistCallbackFunction>(&XSheepEngine::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *XSheepEngine::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "XSheepEngine", kInstanceKindHeap);
 }
 
 void XSheepEngine::initMembers() {

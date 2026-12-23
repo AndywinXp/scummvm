@@ -108,15 +108,26 @@ const char *const RCBarData::advancedGraphicsOptionsBarButtonNames[5] = {
 };
 
 RCBarData::RCBarData() {
+	ClassInfo::registerObject("RCBarData", this);
 	initMembers();
 	loadLayout();
 }
 
 RCBarData::RCBarData(int dynamicCtor) {
+	ClassInfo::registerObject("RCBarData", this);
 	initMembers();
 }
 
 RCBarData::~RCBarData() {
+	ClassInfo::unregisterObject("RCBarData", this);
+}
+
+ClassInfo *RCBarData::initClassInfo() {
+	return new ClassInfo("RCBarData", 2, 2008, 500, reinterpret_cast<CreateInstanceFunction>(&RCBarData::createInstance), reinterpret_cast<PersistCallbackFunction>(&RCBarData::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *RCBarData::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "RCBarData", kInstanceKindHeap);
 }
 
 RCBarData *RCBarData::createInstance() {
@@ -353,6 +364,8 @@ void ButtonPtrArray::deleteItem(void *item) {
 }
 
 RCBar::RCBar(RefPtr<RCBarData> spec, const Point *point) : _options(spec), _spec(spec), _cameraBar(spec), _moveResize(0xFFFF, 0xFFFF) {
+	ClassInfo::registerObject("RCBar", this);
+
 	Point barPosition(0, g_engine->getScreenHeight());
 
 	setSprite(&barPosition, _spec->backSprite);
@@ -402,9 +415,12 @@ RCBar::RCBar(RefPtr<RCBarData> spec, const Point *point) : _options(spec), _spec
 }
 
 RCBar::RCBar(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _options(dynamicCtor), _owningLayer(nullptr), _topLayer(0), _scoreText(dynamicCtor), _dayText(dynamicCtor), _timeText(dynamicCtor), _cameraButton(nullptr), _cinematicButton(nullptr), _gameHelpButton(nullptr), _inventoryButton(nullptr), _radioButton(nullptr), _hintButton(nullptr), _optionsButton(nullptr), _cameraBarBack(dynamicCtor), _cameraBar(dynamicCtor), _cameraBarDirty(false), _trap(nullptr), _moveResize(dynamicCtor) {
+	ClassInfo::registerObject("RCBar", this);
 }
 
 RCBar::~RCBar() {
+	ClassInfo::unregisterObject("RCBar", this);
+
 	if (_visible)
 		hide();
 
@@ -422,6 +438,16 @@ RCBar::~RCBar() {
 
 	delete _trap;
 	_trap = nullptr;
+}
+
+ClassInfo *RCBar::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("RCBar", 5, 3388, 500, reinterpret_cast<CreateInstanceFunction>(&RCBar::createInstance), reinterpret_cast<PersistCallbackFunction>(&RCBar::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *RCBar::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "RCBar", kInstanceKindHeap);
 }
 
 RCBar *RCBar::createInstance() {
@@ -1161,6 +1187,8 @@ void RCBar::useCurrentItem() {
 }
 
 OptionsBar::OptionsBar(RefPtr<RCBarData> spec) : ParentControl(), GNotifyTarget(), _advanced(spec), _spec(spec), _restore(nullptr) {
+	ClassInfo::registerObject("OptionsBar", this);
+
 	Point origin(0, g_engine->getScreenHeight());
 
 	setSprite(&origin, _spec->optBackSprite);
@@ -1206,9 +1234,21 @@ OptionsBar::OptionsBar(RefPtr<RCBarData> spec) : ParentControl(), GNotifyTarget(
 }
 
 OptionsBar::OptionsBar(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _advanced(dynamicCtor), _spec(), _volumeSlider(dynamicCtor), _sliderDrag(dynamicCtor), _restore(nullptr) {
+	ClassInfo::registerObject("OptionsBar", this);
 }
 
 OptionsBar::~OptionsBar() {
+	ClassInfo::unregisterObject("OptionsBar", this);
+}
+
+ClassInfo *OptionsBar::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("OptionsBar", 2, 2224, 500, reinterpret_cast<CreateInstanceFunction>(&OptionsBar::createInstance), reinterpret_cast<PersistCallbackFunction>(&OptionsBar::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *OptionsBar::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "OptionsBar", kInstanceKindHeap);
 }
 
 OptionsBar *OptionsBar::createInstance() {
@@ -1401,6 +1441,7 @@ bool OptionsBar::requestQuit() {
 }
 
 RCBarPopper::RCBarPopper() : _statusState(0), _rcBar(nullptr), _status(nullptr), _timer(nullptr), _statusLayer(nullptr) {
+	ClassInfo::registerObject("RCBarPopper", this);
 	g_engine->setRCBarPopper(this);
 	_timer = new Timer();
 	_timer->getNotify()->setTarget(getHandle());
@@ -1409,9 +1450,11 @@ RCBarPopper::RCBarPopper() : _statusState(0), _rcBar(nullptr), _status(nullptr),
 }
 
 RCBarPopper::RCBarPopper(int dynamicCtor) : EventHandler(dynamicCtor), GNotifyTarget(dynamicCtor), _statusState(0), _rcBar(nullptr), _status(nullptr), _timer(nullptr), _statusLayer(nullptr) {
+	ClassInfo::registerObject("RCBarPopper", this);
 }
 
 RCBarPopper::~RCBarPopper() {
+	ClassInfo::unregisterObject("RCBarPopper", this);
 	g_engine->setRCBarPopper(nullptr);
 
 	Timer *timer = _timer;
@@ -1423,6 +1466,16 @@ RCBarPopper::~RCBarPopper() {
 
 	delete _status;
 	delete _rcBar;
+}
+
+ClassInfo *RCBarPopper::initClassInfo() {
+	static const char *const parents[] = {"EventHandler", "GNotifyTarget"};
+
+	return new ClassInfo("RCBarPopper", 2, 48, 200, reinterpret_cast<CreateInstanceFunction>(&RCBarPopper::createInstance), reinterpret_cast<PersistCallbackFunction>(&RCBarPopper::serializeFieldsCallback), reinterpret_cast<PersistStaticsFunction>(&RCBarPopper::serializeStatics), 2, parents);
+}
+
+void *RCBarPopper::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "RCBarPopper", kInstanceKindHeap);
 }
 
 RCBarPopper *RCBarPopper::createInstance() {
@@ -1639,6 +1692,8 @@ ModalMessageLayer *Gk3Engine::getModalMessageLayer() const {
 }
 
 AdvancedOptionsBar::AdvancedOptionsBar(RefPtr<RCBarData> spec) : ParentControl(), GNotifyTarget(), _sound(spec), _graphics(spec), _game(spec), _spec(spec) {
+	ClassInfo::registerObject("AdvancedOptionsBar", this);
+
 	Point origin(0, g_engine->getScreenHeight());
 
 	setSprite(&origin, _spec->advOptBackSprite);
@@ -1672,9 +1727,21 @@ AdvancedOptionsBar::AdvancedOptionsBar(RefPtr<RCBarData> spec) : ParentControl()
 }
 
 AdvancedOptionsBar::AdvancedOptionsBar(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _sound(dynamicCtor), _graphics(dynamicCtor), _game(dynamicCtor), _spec() {
+	ClassInfo::registerObject("AdvancedOptionsBar", this);
 }
 
 AdvancedOptionsBar::~AdvancedOptionsBar() {
+	ClassInfo::unregisterObject("AdvancedOptionsBar", this);
+}
+
+ClassInfo *AdvancedOptionsBar::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("AdvancedOptionsBar", 1, 1892, 500, reinterpret_cast<CreateInstanceFunction>(&AdvancedOptionsBar::createInstance), reinterpret_cast<PersistCallbackFunction>(&AdvancedOptionsBar::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *AdvancedOptionsBar::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "AdvancedOptionsBar", kInstanceKindHeap);
 }
 
 AdvancedOptionsBar *AdvancedOptionsBar::createInstance() {
@@ -1801,6 +1868,8 @@ void AdvancedOptionsBar::toggleGamePanel() {
 }
 
 AdvancedGraphicsOptionsBar::AdvancedGraphicsOptionsBar(RefPtr<RCBarData> spec) : ParentControl(), GNotifyTarget(), _spec(spec), _mipMap(nullptr), _interpolation(nullptr), _triLinear(nullptr), _selectionBox(nullptr) {
+	ClassInfo::registerObject("AdvancedGraphicsOptionsBar", this);
+
 	Point origin(0, g_engine->getScreenHeight());
 
 	setSprite(&origin, _spec->advGraphOptBackSprite);
@@ -1920,9 +1989,11 @@ AdvancedGraphicsOptionsBar::AdvancedGraphicsOptionsBar(RefPtr<RCBarData> spec) :
 }
 
 AdvancedGraphicsOptionsBar::AdvancedGraphicsOptionsBar(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _spec(), _lodSliderKnob(dynamicCtor), _lockedDragUtil(dynamicCtor), _qualityText(dynamicCtor), _lightingText(dynamicCtor), _mipMap(nullptr), _interpolation(nullptr), _triLinear(nullptr), _selectionBox(nullptr) {
+	ClassInfo::registerObject("AdvancedGraphicsOptionsBar", this);
 }
 
 AdvancedGraphicsOptionsBar::~AdvancedGraphicsOptionsBar() {
+	ClassInfo::unregisterObject("AdvancedGraphicsOptionsBar", this);
 	removeChild(&_qualityText);
 	removeChild(&_lodSliderKnob);
 	removeChild(&_lightingText);
@@ -1936,6 +2007,16 @@ AdvancedGraphicsOptionsBar::~AdvancedGraphicsOptionsBar() {
 		delete _textSprites[i];
 
 	_textSprites.clear();
+}
+
+ClassInfo *AdvancedGraphicsOptionsBar::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("AdvancedGraphicsOptionsBar", 3, 568, 500, reinterpret_cast<CreateInstanceFunction>(&AdvancedGraphicsOptionsBar::createInstance), reinterpret_cast<PersistCallbackFunction>(&AdvancedGraphicsOptionsBar::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *AdvancedGraphicsOptionsBar::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "AdvancedGraphicsOptionsBar", kInstanceKindHeap);
 }
 
 AdvancedGraphicsOptionsBar *AdvancedGraphicsOptionsBar::createInstance() {
@@ -2262,6 +2343,8 @@ void AdvancedGraphicsOptionsBar::onFilteringToggled() {
 }
 
 CameraBar::CameraBar(RefPtr<RCBarData> spec) : ParentControl(), GNotifyTarget(), _spec(spec), _numCameras(0) {
+	ClassInfo::registerObject("CameraBar", this);
+
 	Point origin(0, g_engine->getScreenHeight());
 
 	setSprite(&origin, _spec->camBackSprite);
@@ -2284,13 +2367,27 @@ CameraBar::CameraBar(RefPtr<RCBarData> spec) : ParentControl(), GNotifyTarget(),
 }
 
 CameraBar::CameraBar(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _spec(), _numCameras(0) {
+	ClassInfo::registerObject("CameraBar", this);
+
 	for (int i = 0; i < kCameraBarThumbnailCount; i++)
 		_thumbs[i] = nullptr;
 }
 
 CameraBar::~CameraBar() {
+	ClassInfo::unregisterObject("CameraBar", this);
+
 	for (int i = 0; i < kCameraBarThumbnailCount; i++)
 		delete _thumbs[i];
+}
+
+ClassInfo *CameraBar::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("CameraBar", 2, 288, 500, reinterpret_cast<CreateInstanceFunction>(&CameraBar::createInstance), reinterpret_cast<PersistCallbackFunction>(&CameraBar::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *CameraBar::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "CameraBar", kInstanceKindHeap);
 }
 
 CameraBar *CameraBar::createInstance() {

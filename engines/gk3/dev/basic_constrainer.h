@@ -50,6 +50,7 @@ public:
 	static void serializeFieldsCallback(BasicConstrainer *object, Persist *persist, int version);
 	static BasicConstrainer *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	static bool snapPointToFloor(float *point);

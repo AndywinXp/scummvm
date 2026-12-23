@@ -83,6 +83,7 @@ public:
 	static void serializeFieldsCallback(PrimitiveMgr *object, Persist *persist, int version);
 	static PrimitiveMgr *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	typedef Common::List<Common::Pair<Primitive *, bool> > PrimitiveList;

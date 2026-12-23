@@ -68,6 +68,8 @@ void Camera::BoundaryMeshArray::deleteItem(void *item) {
 }
 
 Camera::Camera() : StackedHookControl(g_engine->getScreenRectCopy()), _smoothMotion(true), _useBoundaries(true), _defaultDialogueAngle(nullptr), _front(0.0f), _back(0.0f), _viewRect(Rect::zero), _cinematicsEnabled(g_engine->getRegistry()->getCinematics()), _forceCameraCuts(false), _lastInspectCut(false), _cinematicsController(nullptr), _lastObject(nullptr), _cameraOnlyController(nullptr) {
+	ClassInfo::registerObject("Camera", this);
+
 	_boundaryModels.setOwnsItems(true);
 
 	pushController(new UserSceneController(), true);
@@ -75,14 +77,28 @@ Camera::Camera() : StackedHookControl(g_engine->getScreenRectCopy()), _smoothMot
 }
 
 Camera::Camera(int dynamicCtor) : StackedHookControl(dynamicCtor), _smoothMotion(false), _useBoundaries(false), _currentAngle(dynamicCtor), _targetAngle(dynamicCtor), _sceneAngle(dynamicCtor), _dialogueAngle(dynamicCtor), _defaultDialogueAngle(nullptr), _front(0.0f), _back(0.0f), _viewRect(Rect::zero), _cinematicsEnabled(false), _forceCameraCuts(false), _lastInspectCut(false), _cinematicsController(nullptr), _lastObject(nullptr), _preInspectAngle(dynamicCtor), _cameraOnlyController(nullptr) {
+	ClassInfo::registerObject("Camera", this);
+
 	_boundaryModels.setOwnsItems(true);
 }
 
 Camera::~Camera() {
+	ClassInfo::unregisterObject("Camera", this);
+
 	delete _cinematicsController;
 
 	if (_boundaryModels.getOwnsItems())
 		_boundaryModels.deleteAll();
+}
+
+void *Camera::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Camera", kInstanceKindHeap);
+}
+
+ClassInfo *Camera::initClassInfo() {
+	static const char *const parents[] = {"StackedHookControl"};
+
+	return new ClassInfo("Camera", 6, 652, 500, reinterpret_cast<CreateInstanceFunction>(&Camera::createInstance), reinterpret_cast<PersistCallbackFunction>(&Camera::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 Camera *Camera::createInstance() {
@@ -381,12 +397,21 @@ void Camera::setForceCameraCuts(bool force) {
 }
 
 CameraController::CameraController(const char *name) : ParentControl(), _name(name), _canAbort(false) {
+	ClassInfo::registerObject("CameraController", this);
 }
 
 CameraController::CameraController(int dynamicCtor) : ParentControl(dynamicCtor), _canAbort(false) {
+	ClassInfo::registerObject("CameraController", this);
 }
 
 CameraController::~CameraController() {
+	ClassInfo::unregisterObject("CameraController", this);
+}
+
+ClassInfo *CameraController::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("CameraController", 1, 220, 200, nullptr, reinterpret_cast<PersistCallbackFunction>(&CameraController::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 void CameraController::serializeFieldsCallback(CameraController *object, Persist *persist, int version) {
@@ -416,12 +441,25 @@ void CameraController::onAborted() {
 }
 
 CameraControllerPopper::CameraControllerPopper(CameraController *controller) : Callback(), _controller(controller) {
+	ClassInfo::registerObject("CameraControllerPopper", this);
 }
 
 CameraControllerPopper::CameraControllerPopper(int dynamicCtor) : Callback(), _controller(nullptr) {
+	ClassInfo::registerObject("CameraControllerPopper", this);
 }
 
 CameraControllerPopper::~CameraControllerPopper() {
+	ClassInfo::unregisterObject("CameraControllerPopper", this);
+}
+
+void *CameraControllerPopper::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "CameraControllerPopper", kInstanceKindHeap);
+}
+
+ClassInfo *CameraControllerPopper::initClassInfo() {
+	static const char *const parents[] = {"Callback"};
+
+	return new ClassInfo("CameraControllerPopper", 1, 12, 500, reinterpret_cast<CreateInstanceFunction>(&CameraControllerPopper::createInstance), reinterpret_cast<PersistCallbackFunction>(&CameraControllerPopper::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 CameraControllerPopper *CameraControllerPopper::createInstance() {

@@ -31,6 +31,7 @@
 
 #include "gk3/gk3.h"
 #include "gk3/dev/report_scope.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/resources/file_mgr.h"
 #include "gk3/resources/g_file_mgr.h"
 #include "gk3/resources/g_simple_file_mgr.h"
@@ -39,7 +40,16 @@
 
 namespace Gk3 {
 
+GFileMgr::GFileMgr() {
+	ClassInfo::registerObject("GFileMgr", this);
+}
+
 GFileMgr::~GFileMgr() {
+	ClassInfo::unregisterObject("GFileMgr", this);
+}
+
+ClassInfo *GFileMgr::initClassInfo() {
+	return new ClassInfo("GFileMgr", 1, 4, 10, nullptr, nullptr, nullptr, 0, nullptr);
 }
 
 int GFileMgr::rewind(int handle) {
@@ -68,6 +78,8 @@ int32 GFileMgr::getFileSize(int handle) {
 }
 
 FileMgr::FileMgr() {
+	ClassInfo::registerObject("FileMgr", this);
+
 	Slot dummy;
 	dummy.managerIndex = -1;
 	dummy.managerHandle = 0;
@@ -76,6 +88,17 @@ FileMgr::FileMgr() {
 }
 
 FileMgr::~FileMgr() {
+	ClassInfo::unregisterObject("FileMgr", this);
+}
+
+ClassInfo *FileMgr::initClassInfo() {
+	static const char *const parents[] = {"GFileMgr"};
+
+	return new ClassInfo("FileMgr", 1, 56, 500, nullptr, nullptr, nullptr, 1, parents);
+}
+
+void *FileMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "FileMgr", kInstanceKindCore);
 }
 
 int *FileMgr::open(int *handle, const char *name, int mode) {
@@ -338,13 +361,41 @@ const char *FileMgr::getClassName() const {
 }
 
 GSimpleFileMgr::GSimpleFileMgr() : _copyToMemory(true) {
+	ClassInfo::registerObject("GSimpleFileMgr", this);
+}
+
+GSimpleFileMgr::GSimpleFileMgr(int dynamicCtor) : _copyToMemory(true) {
+	ClassInfo::registerObject("GSimpleFileMgr", this);
 }
 
 GSimpleFileMgr::~GSimpleFileMgr() {
+	ClassInfo::unregisterObject("GSimpleFileMgr", this);
+
 	for (uint i = 0; i < _files.size(); i++) {
 		if (_files[i].serial)
 			close((int)(((uint32)_files[i].serial << 16) | i));
 	}
+}
+
+ClassInfo *GSimpleFileMgr::initClassInfo() {
+	static const char *const parents[] = {"GFileMgr"};
+
+	return new ClassInfo("GSimpleFileMgr", 1, 56, 10, reinterpret_cast<CreateInstanceFunction>(&GSimpleFileMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&GSimpleFileMgr::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *GSimpleFileMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GSimpleFileMgr", kInstanceKindHeap);
+}
+
+GSimpleFileMgr *GSimpleFileMgr::createInstance() {
+	return new GSimpleFileMgr(0);
+}
+
+void GSimpleFileMgr::serializeFieldsCallback(GSimpleFileMgr *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
+}
+
+void GSimpleFileMgr::serializeFields(Persist *persist, int version) {
 }
 
 bool GSimpleFileMgr::isFileHandleValid(int handle) const {
@@ -802,10 +853,23 @@ const char *GSimpleFileMgr::getClassName() const {
 }
 
 PathFileMgr::PathFileMgr() {
+	ClassInfo::registerObject("PathFileMgr", this);
 }
 
 PathFileMgr::~PathFileMgr() {
+	ClassInfo::unregisterObject("PathFileMgr", this);
+
 	clear();
+}
+
+ClassInfo *PathFileMgr::initClassInfo() {
+	static const char *const parents[] = {"GSimpleFileMgr"};
+
+	return new ClassInfo("PathFileMgr", 1, 184, 500, nullptr, nullptr, nullptr, 1, parents);
+}
+
+void *PathFileMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "PathFileMgr", kInstanceKindCore);
 }
 
 bool PathFileMgr::pooledStringEquals(const Common::String &pooledString, const Common::String &text) {

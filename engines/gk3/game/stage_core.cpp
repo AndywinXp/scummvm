@@ -82,6 +82,7 @@ namespace Gk3 {
 static const int kEgoGraceTimeblocks[7] = { 6, 8, 10, 12, 14, 16, 0 };
 
 Stage::Stage(int location, int timeblock) {
+	ClassInfo::registerObject("Stage", this);
 	_nouns = nullptr;
 	_actions = nullptr;
 	_conversations = nullptr;
@@ -170,6 +171,7 @@ Stage::Stage(int location, int timeblock) {
 }
 
 Stage::Stage(int dynamicCtor) {
+	ClassInfo::registerObject("Stage", this);
 	_nouns = nullptr;
 	_actions = nullptr;
 	_conversations = nullptr;
@@ -180,6 +182,7 @@ Stage::Stage(int dynamicCtor) {
 }
 
 Stage::~Stage() {
+	ClassInfo::unregisterObject("Stage", this);
 	g_engine->getApp()->getActionMgr()->popNounList(_nouns);
 
 	if (_scene) {
@@ -201,6 +204,14 @@ Stage::~Stage() {
 	g_engine->setStageInstance(nullptr);
 	delete _actions;
 	delete _nouns;
+}
+
+ClassInfo *Stage::initClassInfo() {
+	return new ClassInfo("Stage", 2, 76, 200, reinterpret_cast<CreateInstanceFunction>(&Stage::createInstance), reinterpret_cast<PersistCallbackFunction>(&Stage::serializeFieldsCallback), reinterpret_cast<PersistStaticsFunction>(&Stage::serializeStatics), 0, nullptr);
+}
+
+void *Stage::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Stage", kInstanceKindHeap);
 }
 
 Stage *Stage::createInstance() {
@@ -323,14 +334,27 @@ void StageCallbackBase::execute() {
 }
 
 StageCallback::StageCallback(StageMgr *target, const StageCallbackData *data) : StageCallbackBase(0) {
+	ClassInfo::registerObject("StageCallback", this);
 	_target = target;
 	_data = *data;
 }
 
 StageCallback::StageCallback(int dynamicCtor) : StageCallbackBase(dynamicCtor) {
+	ClassInfo::registerObject("StageCallback", this);
 }
 
 StageCallback::~StageCallback() {
+	ClassInfo::unregisterObject("StageCallback", this);
+}
+
+ClassInfo *StageCallback::initClassInfo() {
+	static const char *const parents[] = {"Callback"};
+
+	return new ClassInfo("StageCallback", 1, 28, 500, reinterpret_cast<CreateInstanceFunction>(&StageCallback::createInstance), reinterpret_cast<PersistCallbackFunction>(&StageCallback::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *StageCallback::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "StageCallback", kInstanceKindHeap);
 }
 
 StageCallback *StageCallback::createInstance() {
@@ -376,6 +400,7 @@ bool StageCallbackData::persist(Persist *persist, const char *name) {
 }
 
 StageTimer::StageTimer(int noun, int verb, int period) : Timer() {
+	ClassInfo::registerObject("StageTimer", this);
 	_serial = g_engine->takeStageTimerSerial();
 	_noun = noun;
 	_verb = verb;
@@ -384,9 +409,21 @@ StageTimer::StageTimer(int noun, int verb, int period) : Timer() {
 }
 
 StageTimer::StageTimer(int dynamicCtor) : Timer(dynamicCtor), _serial(0), _noun(0), _verb(0) {
+	ClassInfo::registerObject("StageTimer", this);
 }
 
 StageTimer::~StageTimer() {
+	ClassInfo::unregisterObject("StageTimer", this);
+}
+
+ClassInfo *StageTimer::initClassInfo() {
+	static const char *const parents[] = {"Timer"};
+
+	return new ClassInfo("StageTimer", 1, 64, 500, reinterpret_cast<CreateInstanceFunction>(&StageTimer::createInstance), reinterpret_cast<PersistCallbackFunction>(&StageTimer::serializeFieldsCallback), reinterpret_cast<PersistStaticsFunction>(&StageTimer::serializeStatics), 1, parents);
+}
+
+void *StageTimer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "StageTimer", kInstanceKindHeap);
 }
 
 StageTimer *StageTimer::createInstance() {
@@ -433,11 +470,13 @@ StageMgr::OwnedStage::~OwnedStage() {
 }
 
 StageMgr::StageMgr() : GNotifyTarget() {
+	ClassInfo::registerObject("StageMgr", this);
 	resetState();
 	loadStaticData();
 }
 
 StageMgr::StageMgr(int dynamicCtor) : GNotifyTarget(dynamicCtor) {
+	ClassInfo::registerObject("StageMgr", this);
 	_currentLocation = 0;
 	_currentTime = 0;
 	_lastLocation = 0;
@@ -450,10 +489,21 @@ StageMgr::StageMgr(int dynamicCtor) : GNotifyTarget(dynamicCtor) {
 }
 
 StageMgr::~StageMgr() {
+	ClassInfo::unregisterObject("StageMgr", this);
 	deleteAllStageTimers();
 
 	for (uint32 i = 0; i < _sceneDataLoadTimes.size(); i++)
 		delete _sceneDataLoadTimes[i];
+}
+
+ClassInfo *StageMgr::initClassInfo() {
+	static const char *const parents[] = {"GNotifyTarget"};
+
+	return new ClassInfo("StageMgr", 7, 240, 200, reinterpret_cast<CreateInstanceFunction>(&StageMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&StageMgr::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *StageMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "StageMgr", kInstanceKindHeap);
 }
 
 StageMgr *StageMgr::createInstance() {

@@ -106,6 +106,7 @@ public:
 	static void serializeFieldsCallback(XSheepEngine *object, Persist *persist, int version);
 	static XSheepEngine *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	static bool isValidCompileMode(int mode);
 	static bool isValidFunctionSet(int functionSet);

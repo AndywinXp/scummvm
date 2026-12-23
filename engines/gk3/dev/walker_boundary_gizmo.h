@@ -54,6 +54,7 @@ public:
 	static void serializeFieldsCallback(WalkerBoundaryGizmo *object, Persist *persist, int version);
 	static WalkerBoundaryGizmo *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	static void constrainPrimitiveToFloorMap(Primitive *primitive, const Collision *floorMap);

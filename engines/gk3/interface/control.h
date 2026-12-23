@@ -77,6 +77,7 @@ public:
 	static void serializeFieldsCallback(Control *object, Persist *persist, int version);
 	static Control *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	static const Rect defaultHotSpotRect;
 

@@ -76,6 +76,7 @@ public:
 	static void serializeFieldsCallback(Button *object, Persist *persist, int version);
 	static Button *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	static const char *const defaultClickSound;
 

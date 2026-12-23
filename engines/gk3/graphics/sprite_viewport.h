@@ -64,6 +64,7 @@ public:
 	static void serializeFieldsCallback(SpriteViewport *object, Persist *persist, int version);
 	static SpriteViewport *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	uint32 _mode;

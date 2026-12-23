@@ -78,6 +78,7 @@ public:
 	static void serializeFieldsCallback(ConsoleCommand *object, Persist *persist, int version);
 	static ConsoleCommand *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	bool persistAliases(Persist *persist, const char *name, int32 kind);

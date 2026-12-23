@@ -45,6 +45,7 @@ public:
 	static void serializeFieldsCallback(HermeticalSymbols *object, Persist *persist, int version);
 	static HermeticalSymbols *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	TextControl _file1Text;

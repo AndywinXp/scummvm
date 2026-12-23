@@ -83,6 +83,8 @@ const int32 ChessScene::kInitialBoard[ChessScene::kBoardSize] = {
 };
 
 ChessScene::ChessScene() : Scene(), GNotifyTarget(), _tempTimer(nullptr), _animCount(0) {
+	ClassInfo::registerObject("ChessScene", this);
+
 	for (int i = 0; i < kSwordAnimCount; i++)
 		_swordAnims[i] = 0;
 
@@ -91,6 +93,8 @@ ChessScene::ChessScene() : Scene(), GNotifyTarget(), _tempTimer(nullptr), _animC
 }
 
 ChessScene::ChessScene(int dynamicCtor) : Scene(dynamicCtor), GNotifyTarget(dynamicCtor), _tempTimer(nullptr), _animCount(0) {
+	ClassInfo::registerObject("ChessScene", this);
+
 	for (int i = 0; i < kSwordAnimCount; i++)
 		_swordAnims[i] = 0;
 
@@ -99,6 +103,17 @@ ChessScene::ChessScene(int dynamicCtor) : Scene(dynamicCtor), GNotifyTarget(dyna
 }
 
 ChessScene::~ChessScene() {
+	ClassInfo::unregisterObject("ChessScene", this);
+}
+
+void *ChessScene::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ChessScene", kInstanceKindHeap);
+}
+
+ClassInfo *ChessScene::initClassInfo() {
+	static const char *const parents[] = {"Scene", "GNotifyTarget"};
+
+	return new ClassInfo("ChessScene", 3, 764, 500, reinterpret_cast<CreateInstanceFunction>(&ChessScene::createInstance), reinterpret_cast<PersistCallbackFunction>(&ChessScene::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 ChessScene *ChessScene::createInstance() {
@@ -472,13 +487,27 @@ static const float kSecondsPerMillisecond = 0.001f;
 static const float kSixty = 60.0f;
 
 CoordinateDeviceScene::CoordinateDeviceScene() : Scene(), GNotifyTarget(), _turnOnOffTimer(0), _turnOnOffState(0), _playSheep(false), _cornerHeight(0), _cornerWidth(0), _mapWidth(0), _targetWidth(0), _textStartWidth(0), _latHeight(0), _lngHeight(0), _sigLatDeg(0), _sigLngDeg(0), _sigLatMin(0), _sigLngMin(0), _mapOriginXPct(0.0f), _mapOriginYPct(0.0f), _sigLatSec(0.0f), _sigLngSec(0.0f), _angXtoN(0.0f), _worldWidth(0.0f), _sigX(0.0f), _sigZ(0.0f), _lastUpdate(0), _trap(nullptr) {
+	ClassInfo::registerObject("CoordinateDeviceScene", this);
 }
 
 CoordinateDeviceScene::CoordinateDeviceScene(int dynamicCtor) : Scene(dynamicCtor), GNotifyTarget(dynamicCtor), _mapControl(dynamicCtor), _vLineControl(dynamicCtor), _hLineControl(dynamicCtor), _targetControl(dynamicCtor), _powerButton(dynamicCtor), _turnOnOffTimer(0), _turnOnOffState(0), _playSheep(false), _latitudeText(dynamicCtor), _longitudeText(dynamicCtor), _cornerHeight(0), _cornerWidth(0), _mapWidth(0), _targetWidth(0), _textStartWidth(0), _latHeight(0), _lngHeight(0), _sigLatDeg(0), _sigLngDeg(0), _sigLatMin(0), _sigLngMin(0), _mapOriginXPct(0.0f), _mapOriginYPct(0.0f), _sigLatSec(0.0f), _sigLngSec(0.0f), _angXtoN(0.0f), _worldWidth(0.0f), _sigX(0.0f), _sigZ(0.0f), _lastUpdate(0), _trap(nullptr) {
+	ClassInfo::registerObject("CoordinateDeviceScene", this);
 }
 
 CoordinateDeviceScene::~CoordinateDeviceScene() {
+	ClassInfo::unregisterObject("CoordinateDeviceScene", this);
+
 	delete _trap;
+}
+
+void *CoordinateDeviceScene::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "CoordinateDeviceScene", kInstanceKindHeap);
+}
+
+ClassInfo *CoordinateDeviceScene::initClassInfo() {
+	static const char *const parents[] = {"Scene", "GNotifyTarget"};
+
+	return new ClassInfo("CoordinateDeviceScene", 4, 1072, 500, reinterpret_cast<CreateInstanceFunction>(&CoordinateDeviceScene::createInstance), reinterpret_cast<PersistCallbackFunction>(&CoordinateDeviceScene::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 CoordinateDeviceScene *CoordinateDeviceScene::createInstance() {
@@ -922,17 +951,33 @@ static const float kWeightMedium = 0.8f;
 static const float kWeightLarge = 1.12f;
 
 CircleScene::CircleScene() : Scene(), GNotifyTarget(), _gabeState(0), _lastState(0), _currState(0), _predState(0), _tempTimer(nullptr), _onPendAnim(nullptr), _offPendAnim(nullptr), _actionLock(nullptr), _pendulum(0), _gabe(0), _gabePend(0), _normPend(0), _lastUpdate(0), _startCycle(0), _lastTime(0), _currTarget(0), _predTarget(0), _tgtBlock(0), _timeDelta(0), _gabeBlock(0), _angRamp(0), _frame(0), _pendOn(false), _gabeWillHit(false), _gabeWillGrab(false), _gabeWasHit(false), _high(false), _canFall(false), _timeLeft(0), _startTime(0), _startJumpRingTime(0), _nextUpdate(0), _pendAngle(0.0f), _pendSpd(0.0f), _pendHeight(0.0f), _floorRot(0.0f), _floorDelta(0.0f), _pendMult(0.0f), _pendInit(0.0f), _pendSwing(0.0f), _gabeHt(0.0f), _predRot(0.0f), _predAng(0.0f), _highDSStart(0.0f), _highDSEnd(0.0f), _lowUSStart(0.0f), _lowUSEnd(0.0f), _lowDSStart(0.0f), _lowDSEnd(0.0f), _highUSStart(0.0f), _highUSEnd(0.0f), _startSafe(0.0f), _endSafe(0.0f), _landDist(0.0f), _pendDecel(0.0f), _gabeAngV(0.0f), _totAng(0.0f) {
+	ClassInfo::registerObject("CircleScene", this);
+
 	for (int i = 0; i < kBlockCount; i++)
 		_blocks[i] = 0;
 }
 
 CircleScene::CircleScene(int dynamicCtor) : Scene(dynamicCtor), GNotifyTarget(dynamicCtor), _gabeState(0), _lastState(0), _currState(0), _predState(0), _tempTimer(nullptr), _onPendAnim(nullptr), _offPendAnim(nullptr), _actionLock(nullptr), _pendulum(0), _gabe(0), _gabePend(0), _normPend(0), _lastUpdate(0), _startCycle(0), _lastTime(0), _currTarget(0), _predTarget(0), _tgtBlock(0), _timeDelta(0), _gabeBlock(0), _angRamp(0), _frame(0), _pendOn(false), _gabeWillHit(false), _gabeWillGrab(false), _gabeWasHit(false), _high(false), _canFall(false), _timeLeft(0), _startTime(0), _startJumpRingTime(0), _nextUpdate(0), _pendAngle(0.0f), _pendSpd(0.0f), _pendHeight(0.0f), _floorRot(0.0f), _floorDelta(0.0f), _pendMult(0.0f), _pendInit(0.0f), _pendSwing(0.0f), _gabeHt(0.0f), _predRot(0.0f), _predAng(0.0f), _highDSStart(0.0f), _highDSEnd(0.0f), _lowUSStart(0.0f), _lowUSEnd(0.0f), _lowDSStart(0.0f), _lowDSEnd(0.0f), _highUSStart(0.0f), _highUSEnd(0.0f), _startSafe(0.0f), _endSafe(0.0f), _landDist(0.0f), _pendDecel(0.0f), _gabeAngV(0.0f), _totAng(0.0f) {
+	ClassInfo::registerObject("CircleScene", this);
+
 	for (int i = 0; i < kBlockCount; i++)
 		_blocks[i] = 0;
 }
 
 CircleScene::~CircleScene() {
+	ClassInfo::unregisterObject("CircleScene", this);
+
 	delete _actionLock;
+}
+
+void *CircleScene::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "CircleScene", kInstanceKindHeap);
+}
+
+ClassInfo *CircleScene::initClassInfo() {
+	static const char *const parents[] = {"Scene", "GNotifyTarget"};
+
+	return new ClassInfo("CircleScene", 6, 656, 500, reinterpret_cast<CreateInstanceFunction>(&CircleScene::createInstance), reinterpret_cast<PersistCallbackFunction>(&CircleScene::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 CircleScene *CircleScene::createInstance() {

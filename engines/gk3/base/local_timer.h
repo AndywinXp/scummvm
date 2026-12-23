@@ -40,6 +40,7 @@ public:
 	static void serializeFieldsCallback(LocalTimer *object, Persist *persist, int version);
 	static LocalTimer *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Notify _localNotify;

@@ -46,6 +46,8 @@ static const float kTwoPi = 6.2831855f;
 static const float kLookitTurnThresholdRadians = 0.10471976f;
 
 ActorFidget::ActorFidget(const char *idleName, const char *talkName, const char *listenName, Actor *actor) : GNotifyTarget(), _idleScript(nullptr), _talkScript(nullptr), _listenScript(nullptr), _extNotify((const Notify *)nullptr) {
+	ClassInfo::registerObject("ActorFidget", this);
+
 	_extNotify.setAutoSend(true);
 	_parent = actor;
 	_nextFidgetState = kFidgetNone;
@@ -97,14 +99,28 @@ ActorFidget::ActorFidget(const char *idleName, const char *talkName, const char 
 }
 
 ActorFidget::ActorFidget(int dynamicCtor) : GNotifyTarget(dynamicCtor), _fidgetState(0), _nextFidgetState(0), _idleScript(nullptr), _talkScript(nullptr), _listenScript(nullptr), _parent(nullptr), _extNotify(dynamicCtor), _attSentCount(0) {
+	ClassInfo::registerObject("ActorFidget", this);
+
 	_extNotify.setAutoSend(true);
 }
 
 ActorFidget::~ActorFidget() {
+	ClassInfo::unregisterObject("ActorFidget", this);
+
 	_extNotify.postAndAssign(nullptr);
 	delete _listenScript;
 	delete _talkScript;
 	delete _idleScript;
+}
+
+void *ActorFidget::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ActorFidget", kInstanceKindHeap);
+}
+
+ClassInfo *ActorFidget::initClassInfo() {
+	static const char *const parents[] = {"GNotifyTarget"};
+
+	return new ClassInfo("ActorFidget", 3, 68, 500, reinterpret_cast<CreateInstanceFunction>(&ActorFidget::createInstance), reinterpret_cast<PersistCallbackFunction>(&ActorFidget::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 ActorFidget *ActorFidget::createInstance() {
@@ -631,9 +647,19 @@ void ActorFidget::onNotifyTarget(int code) {
 }
 
 ActorLookit::ActorLookit() : EventQueue(), _actor(nullptr), _timeoutActive(false), _timeoutDuration(0), _timeoutDeadline(0) {
+	ClassInfo::registerObject("ActorLookit", this);
 }
 
 ActorLookit::~ActorLookit() {
+	ClassInfo::unregisterObject("ActorLookit", this);
+}
+
+void *ActorLookit::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ActorLookit", kInstanceKindTransient);
+}
+
+ClassInfo *ActorLookit::initClassInfo() {
+	return new ClassInfo("ActorLookit", 1, 68, 500, nullptr, nullptr, nullptr, 0, nullptr);
 }
 
 void ActorLookit::setActor(Actor *actor) {

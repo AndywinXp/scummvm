@@ -45,6 +45,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(CameraAngleMgr *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static CameraAngleMgr *createInstance();
 	static ClassInfo *initClassInfo();
 

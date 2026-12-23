@@ -87,6 +87,7 @@ public:
 	static void serializeFieldsCallback(ReportMgr *object, Persist *persist, int version);
 	static ReportMgr *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	bool persistStreams(Persist *persist, const char *name, int32 kind);

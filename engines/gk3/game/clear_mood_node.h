@@ -34,6 +34,7 @@ public:
 	explicit ClearMoodNode(uint32 dynamicCtor);
 	~ClearMoodNode() override;
 
+	static void *operator new(size_t size);
 	static ClearMoodNode *createInstance();
 	static ClassInfo *initClassInfo();
 };

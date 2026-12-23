@@ -46,9 +46,23 @@ static const int32 kListBoxScrollBarButtonHeight = 6;
 static const uint32 kListBoxScrollBarThumbColor = 0x808080;
 
 ListItemData::ListItemData() {
+	ClassInfo::registerObject("ListItemData", this);
 }
 
 ListItemData::ListItemData(int dynamicCtor) {
+	ClassInfo::registerObject("ListItemData", this);
+}
+
+ListItemData::~ListItemData() {
+	ClassInfo::unregisterObject("ListItemData", this);
+}
+
+ClassInfo *ListItemData::initClassInfo() {
+	return new ClassInfo("ListItemData", 1, 1, 500, reinterpret_cast<CreateInstanceFunction>(&ListItemData::createInstance), reinterpret_cast<PersistCallbackFunction>(&ListItemData::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *ListItemData::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ListItemData", kInstanceKindHeap);
 }
 
 ListItemData *ListItemData::createInstance() {
@@ -63,13 +77,25 @@ void ListItemData::serializeFields(Persist *persist, int version) {
 }
 
 ListItem::ListItem() : _control(nullptr), _extraData(nullptr), _id(0) {
+	ClassInfo::registerObject("ListItem", this);
 }
 
 ListItem::ListItem(int dynamicCtor) : _control(nullptr), _extraData(nullptr), _id(0) {
+	ClassInfo::registerObject("ListItem", this);
 }
 
 ListItem::~ListItem() {
+	ClassInfo::unregisterObject("ListItem", this);
+
 	delete _control;
+}
+
+ClassInfo *ListItem::initClassInfo() {
+	return new ClassInfo("ListItem", 1, 12, 500, reinterpret_cast<CreateInstanceFunction>(&ListItem::createInstance), reinterpret_cast<PersistCallbackFunction>(&ListItem::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *ListItem::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ListItem", kInstanceKindHeap);
 }
 
 ListItem *ListItem::createInstance() {
@@ -89,6 +115,8 @@ void ListItem::serializeFields(Persist *persist, int version) {
 }
 
 ListBox::ListBox(const Rect *rect) : ParentControl(), GNotifyTarget(), ScrollTarget(), _target(nullptr), _scrollBar(nullptr), _titleName("List Box"), _hasTitleBar(false), _titleBar(nullptr), _titleFont("sid_text_18"), _selectedItem(nullptr), _font("sid_text_14"), _boldFont("sid_text_14_grn"), _disabledFont("sid_text_14_ul"), _thumbPosition(0), _listBoxId(0), _leftMargin(kListBoxDefaultLeftMargin), _topMargin(kListBoxDefaultTopMargin), _border(0), _selectionEnabled(true) {
+	ClassInfo::registerObject("ListBox", this);
+
 	setRect(rect);
 
 	ScrollBarSkin skin;
@@ -113,9 +141,12 @@ ListBox::ListBox(const Rect *rect) : ParentControl(), GNotifyTarget(), ScrollTar
 }
 
 ListBox::ListBox(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), ScrollTarget(dynamicCtor), _target(nullptr), _scrollBar(nullptr), _hasTitleBar(false), _titleBar(nullptr), _background(dynamicCtor), _selectedItem(nullptr), _thumbPosition(0), _listBoxId(0), _leftMargin(0), _topMargin(0), _border(0), _selectionEnabled(false) {
+	ClassInfo::registerObject("ListBox", this);
 }
 
 ListBox::~ListBox() {
+	ClassInfo::unregisterObject("ListBox", this);
+
 	for (uint32 i = 0; i < _itemList.size(); i++)
 		delete _itemList[i];
 
@@ -126,6 +157,16 @@ ListBox::~ListBox() {
 		removeChild(_titleBar);
 		delete _titleBar;
 	}
+}
+
+ClassInfo *ListBox::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget", "ScrollTarget"};
+
+	return new ClassInfo("ListBox", 1, 460, 500, reinterpret_cast<CreateInstanceFunction>(&ListBox::createInstance), reinterpret_cast<PersistCallbackFunction>(&ListBox::serializeFieldsCallback), nullptr, 3, parents);
+}
+
+void *ListBox::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ListBox", kInstanceKindHeap);
 }
 
 ListBox *ListBox::createInstance() {

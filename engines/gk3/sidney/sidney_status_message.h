@@ -51,6 +51,7 @@ public:
 	static void serializeFieldsCallback(SidneyStatusMessage *object, Persist *persist, int version);
 	static SidneyStatusMessage *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Common::String _text;

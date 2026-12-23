@@ -39,6 +39,7 @@ public:
 	static void serializeFieldsCallback(LabelNode *object, Persist *persist, int version);
 	static LabelNode *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	const Common::String &getLabel() const { return _label; }
 

@@ -24,6 +24,7 @@
 #include "gk3/gk3.h"
 #include "gk3/base/vector3.h"
 #include "gk3/graphics/g_camera.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 
 namespace Gk3 {
@@ -36,6 +37,7 @@ static const float kHalfPi = 1.5707964f;
 static const float kDefaultFovDegrees = 60.0f;
 
 GCamera::GCamera() {
+	ClassInfo::registerObject("GCamera", this);
 	_transform = Matrix4x3::identity;
 	_transform.m00 = 2147483600.0f;
 	_targetPos = Vec3::zero;
@@ -80,6 +82,7 @@ GCamera::GCamera() {
 }
 
 GCamera::GCamera(int dynamicCtor) {
+	ClassInfo::registerObject("GCamera", this);
 	_transform = Matrix4x3::identity;
 	_transform.m00 = 2147483600.0f;
 	_targetPos = Vec3::zero;
@@ -101,6 +104,25 @@ GCamera::GCamera(int dynamicCtor) {
 }
 
 GCamera::~GCamera() {
+	ClassInfo::unregisterObject("GCamera", this);
+}
+
+ClassInfo *GCamera::initClassInfo() {
+	return new ClassInfo("GCamera", 3, 208, 50, reinterpret_cast<CreateInstanceFunction>(&GCamera::createInstance), reinterpret_cast<PersistCallbackFunction>(&GCamera::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+GCamera *GCamera::createInstance() {
+	GCamera *camera = new GCamera(0);
+	ClassInfo *info = ClassInfo::findByName("GCamera");
+
+	if (info)
+		info->registerHeapInstance(camera, kInstanceKindHeap);
+
+	return camera;
+}
+
+void GCamera::serializeFieldsCallback(GCamera *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
 }
 
 void GCamera::serializeFields(Persist *persist, int version) {

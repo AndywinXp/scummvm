@@ -62,6 +62,7 @@ public:
 	static void serializeFieldsCallback(SidneyMenu *object, Persist *persist, int version);
 	static SidneyMenu *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	static void tileSprite(GAutoSprite *destination, int sprite, int32 width);

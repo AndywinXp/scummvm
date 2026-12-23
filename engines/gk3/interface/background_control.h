@@ -50,6 +50,7 @@ public:
 	static void serializeFieldsCallback(BackgroundControl *object, Persist *persist, int version);
 	static BackgroundControl *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	friend class Menu;
 	friend class MiniConsole;

@@ -52,6 +52,7 @@ public:
 	static void serializeFieldsCallback(EMailForm *object, Persist *persist, int version);
 	static EMailForm *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	EMailInfo _info;

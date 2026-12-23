@@ -59,6 +59,7 @@ public:
 	static void serializeFieldsCallback(HandsOffControl *object, Persist *persist, int version);
 	static HandsOffControl *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Layer *_owner;

@@ -117,6 +117,8 @@ static const int kFlagFountPrint2 = 181;
 static const int kEgoGabriel = 507;
 
 FingerprintLayer::FingerprintLayer() : Layer(g_engine->getScreenRect()), GNotifyTarget(), _cursorLocation(0, 0), _origin(0, 0), _borders{ ColorControl(0, 1.0f), ColorControl(0, 1.0f), ColorControl(0, 1.0f), ColorControl(0, 1.0f) }, _printState(0), _printItem(0), _printUncovered(false), _alreadyWarned(false), _numPrints(0), _whichPrint(0), _noPrintCounter(0), _hideCursor(nullptr) {
+	ClassInfo::registerObject("FingerprintLayer", this);
+
 	const Point *screenSize = g_engine->getScreenSize();
 
 	if (screenSize->x > 640) {
@@ -218,11 +220,23 @@ FingerprintLayer::FingerprintLayer() : Layer(g_engine->getScreenRect()), GNotify
 }
 
 FingerprintLayer::FingerprintLayer(int dynamicCtor) : Layer(dynamicCtor), GNotifyTarget(dynamicCtor), _cursorLocation(0, 0), _origin(0, 0), _cursorSprite(dynamicCtor), _baseSprite(dynamicCtor), _restingBrushSprite(dynamicCtor), _printSprites{ SpriteControl(dynamicCtor), SpriteControl(dynamicCtor), SpriteControl(dynamicCtor), SpriteControl(dynamicCtor), SpriteControl(dynamicCtor), SpriteControl(dynamicCtor), SpriteControl(dynamicCtor) }, _itemSprite(dynamicCtor), _exitButton(dynamicCtor), _borders{ ColorControl(dynamicCtor), ColorControl(dynamicCtor), ColorControl(dynamicCtor), ColorControl(dynamicCtor) }, _printState(0), _printItem(0), _printUncovered(false), _alreadyWarned(false), _numPrints(0), _whichPrint(0), _noPrintCounter(0), _brushRect(0, 0, 0, 0), _tapeRect(0, 0, 0, 0), _powderRect(0, 0, 0, 0), _cardRect(0, 0, 0, 0), _interfaceRect(0, 0, 0, 0), _hideCursor(nullptr) {
+	ClassInfo::registerObject("FingerprintLayer", this);
 }
 
 FingerprintLayer::~FingerprintLayer() {
+	ClassInfo::unregisterObject("FingerprintLayer", this);
 	delete _hideCursor;
 	_hideCursor = nullptr;
+}
+
+ClassInfo *FingerprintLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer", "GNotifyTarget"};
+
+	return new ClassInfo("FingerprintLayer", 4, 1752, 500, reinterpret_cast<CreateInstanceFunction>(&FingerprintLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&FingerprintLayer::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *FingerprintLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "FingerprintLayer", kInstanceKindHeap);
 }
 
 FingerprintLayer *FingerprintLayer::createInstance() {

@@ -29,19 +29,32 @@
 namespace Gk3 {
 
 SidneyFile::SidneyFile() : _fileType(0) {
+	ClassInfo::registerObject("SidneyFile", this);
 }
 
 SidneyFile::SidneyFile(int type) : _fileType(type) {
+	ClassInfo::registerObject("SidneyFile", this);
 }
 
 SidneyFile::SidneyFile(void *dynamicCtor) : _fileType(0) {
+	ClassInfo::registerObject("SidneyFile", this);
 }
 
 SidneyFile::~SidneyFile() {
+	ClassInfo::unregisterObject("SidneyFile", this);
+
 	for (uint32 i = 0; i < _childList.size(); i++)
 		delete _childList[i];
 
 	_childList.clear();
+}
+
+ClassInfo *SidneyFile::initClassInfo() {
+	return new ClassInfo("SidneyFile", 1, 72, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyFile::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyFile::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *SidneyFile::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyFile", kInstanceKindHeap);
 }
 
 SidneyFile *SidneyFile::createInstance() {
@@ -109,12 +122,25 @@ void SidneyFile::addChild(SidneyFile *child) {
 }
 
 SidneyEMailFile::SidneyEMailFile(int type) : SidneyFile(type), _read(false), _available(false) {
+	ClassInfo::registerObject("SidneyEMailFile", this);
 }
 
 SidneyEMailFile::SidneyEMailFile(void *dynamicCtor) : SidneyFile(dynamicCtor), _read(false), _available(false) {
+	ClassInfo::registerObject("SidneyEMailFile", this);
 }
 
 SidneyEMailFile::~SidneyEMailFile() {
+	ClassInfo::unregisterObject("SidneyEMailFile", this);
+}
+
+ClassInfo *SidneyEMailFile::initClassInfo() {
+	static const char *const parents[] = {"SidneyFile"};
+
+	return new ClassInfo("SidneyEMailFile", 1, 76, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyEMailFile::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyEMailFile::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyEMailFile::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyEMailFile", kInstanceKindHeap);
 }
 
 SidneyEMailFile *SidneyEMailFile::createInstance() {
@@ -129,15 +155,29 @@ void SidneyEMailFile::serializeFieldsCallback(SidneyEMailFile *object, Persist *
 }
 
 SidneyFingerprintFile::SidneyFingerprintFile() : SidneyFile(), _known(0) {
+	ClassInfo::registerObject("SidneyFingerprintFile", this);
 }
 
 SidneyFingerprintFile::SidneyFingerprintFile(int type) : SidneyFile(type), _known(0) {
+	ClassInfo::registerObject("SidneyFingerprintFile", this);
 }
 
 SidneyFingerprintFile::SidneyFingerprintFile(void *dynamicCtor) : SidneyFile(dynamicCtor), _known(0) {
+	ClassInfo::registerObject("SidneyFingerprintFile", this);
 }
 
 SidneyFingerprintFile::~SidneyFingerprintFile() {
+	ClassInfo::unregisterObject("SidneyFingerprintFile", this);
+}
+
+ClassInfo *SidneyFingerprintFile::initClassInfo() {
+	static const char *const parents[] = {"SidneyFile"};
+
+	return new ClassInfo("SidneyFingerprintFile", 2, 80, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyFingerprintFile::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyFingerprintFile::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyFingerprintFile::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyFingerprintFile", kInstanceKindHeap);
 }
 
 SidneyFingerprintFile *SidneyFingerprintFile::createInstance() {

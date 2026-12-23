@@ -42,6 +42,8 @@
 namespace Gk3 {
 
 TitleLayer::TitleLayer() : Layer(g_engine->getScreenRect()), _mode(0), _hider(nullptr) {
+	ClassInfo::registerObject("TitleLayer", this);
+
 	if (Gk3Engine::isDeveloperMode())
 		setLayerName("TitleLayer");
 
@@ -74,9 +76,12 @@ TitleLayer::TitleLayer() : Layer(g_engine->getScreenRect()), _mode(0), _hider(nu
 }
 
 TitleLayer::TitleLayer(int dynamicCtor) : Layer(dynamicCtor), GNotifyTarget(dynamicCtor), _mode(0), _hider(nullptr) {
+	ClassInfo::registerObject("TitleLayer", this);
 }
 
 TitleLayer::~TitleLayer() {
+	ClassInfo::unregisterObject("TitleLayer", this);
+
 	for (uint32 i = 0; i < _buttons.size(); i++) {
 		removeChild(_buttons[i]);
 		delete _buttons[i];
@@ -86,6 +91,16 @@ TitleLayer::~TitleLayer() {
 	g_engine->reloadSpriteByName("title");
 	delete _hider;
 	_hider = nullptr;
+}
+
+ClassInfo *TitleLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer", "GNotifyTarget"};
+
+	return new ClassInfo("TitleLayer", 3, 388, 500, reinterpret_cast<CreateInstanceFunction>(&TitleLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&TitleLayer::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *TitleLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "TitleLayer", kInstanceKindHeap);
 }
 
 TitleLayer *TitleLayer::createInstance() {

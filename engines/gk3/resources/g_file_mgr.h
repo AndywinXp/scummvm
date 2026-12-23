@@ -26,9 +26,14 @@
 
 namespace Gk3 {
 
+class ClassInfo;
+
 class GFileMgr {
 public:
+	GFileMgr();
 	virtual ~GFileMgr();
+
+	static ClassInfo *initClassInfo();
 
 	virtual int *open(int *handle, const char *name, int mode) = 0;
 	virtual int closeView(int viewHandle) = 0;

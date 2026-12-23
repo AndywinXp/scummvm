@@ -105,6 +105,7 @@ public:
 	static void serializeFieldsCallback(ReportStream *object, Persist *persist, int version);
 	static ReportStream *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	ReportFile *acquireFile(const Common::String &path) const;

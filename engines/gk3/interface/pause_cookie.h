@@ -37,6 +37,7 @@ public:
 	bool shouldPause(int soundHandle) override;
 
 	static PauseCookie *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 };
 

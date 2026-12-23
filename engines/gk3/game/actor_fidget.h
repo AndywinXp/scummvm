@@ -53,6 +53,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(ActorFidget *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static ActorFidget *createInstance();
 	static ClassInfo *initClassInfo();
 

@@ -54,6 +54,7 @@ public:
 	static void serializeFieldsCallback(AlphaFader *object, Persist *persist, int version);
 	static AlphaFader *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Control *_control;

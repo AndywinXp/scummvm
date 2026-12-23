@@ -62,6 +62,7 @@ public:
 	static void serializeFieldsCallback(Generics *object, Persist *persist, int version);
 	static Generics *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	void removeFSM(GenericFSM *fsm);
 

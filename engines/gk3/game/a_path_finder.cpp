@@ -34,17 +34,28 @@
 namespace Gk3 {
 
 APathFinder::APathFinder() : _drivingLayer(nullptr), _openList(nullptr), _closedList(nullptr), _pathList(nullptr), _minimumSteps(0), _currentSteps(0) {
+	ClassInfo::registerObject("APathFinder", this);
 	_stack = new FinderStack();
 }
 
 APathFinder::APathFinder(int dynamicCtor) : _drivingLayer(nullptr), _openList(nullptr), _closedList(nullptr), _pathList(nullptr), _stack(nullptr), _minimumSteps(0), _currentSteps(0) {
+	ClassInfo::registerObject("APathFinder", this);
 }
 
 APathFinder::~APathFinder() {
+	ClassInfo::unregisterObject("APathFinder", this);
 	clearLists();
 	delete _openList;
 	delete _closedList;
 	delete _stack;
+}
+
+ClassInfo *APathFinder::initClassInfo() {
+	return new ClassInfo("APathFinder", 1, 28, 500, reinterpret_cast<CreateInstanceFunction>(&APathFinder::createInstance), reinterpret_cast<PersistCallbackFunction>(&APathFinder::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *APathFinder::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "APathFinder", kInstanceKindHeap);
 }
 
 APathFinder *APathFinder::createInstance() {

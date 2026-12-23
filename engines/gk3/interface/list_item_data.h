@@ -31,11 +31,13 @@ class ListItemData {
 public:
 	ListItemData();
 	explicit ListItemData(int dynamicCtor);
+	~ListItemData();
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(ListItemData *object, Persist *persist, int version);
 	static ListItemData *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 };
 
 } // End of namespace Gk3

@@ -27,21 +27,33 @@
 #include "gk3/game/score_mgr.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/rc_bar_popper.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_scope.h"
 
 namespace Gk3 {
 
 ScoreMgr::ScoreMgr() : _maxGameScore(0), _gameScore(0) {
+	ClassInfo::registerObject("ScoreMgr", this);
 	resizeScoreFlags();
 	reset(false);
 }
 
 ScoreMgr::ScoreMgr(int dynamicCtor) : _maxGameScore(0), _gameScore(0) {
+	ClassInfo::registerObject("ScoreMgr", this);
 	resizeScoreFlags();
 }
 
 ScoreMgr::~ScoreMgr() {
+	ClassInfo::unregisterObject("ScoreMgr", this);
+}
+
+ClassInfo *ScoreMgr::initClassInfo() {
+	return new ClassInfo("ScoreMgr", 2, 24, 200, reinterpret_cast<CreateInstanceFunction>(&ScoreMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&ScoreMgr::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *ScoreMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ScoreMgr", kInstanceKindHeap);
 }
 
 ScoreMgr *ScoreMgr::createInstance() {

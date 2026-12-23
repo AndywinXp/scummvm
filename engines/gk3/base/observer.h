@@ -49,6 +49,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(void *object, Persist *persist, int version);
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Common::Array<Subject *> _ignoreChanges;

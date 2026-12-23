@@ -47,6 +47,8 @@ static const uint32 kBorderColors[9] = {
 };
 
 TextIndicator::TextIndicator(Gizmo *gizmo) : DevIndicator(Point(10, 10), 256, kDefaultMoveResizeOptions), _showMode(kShowNormal), _gizmo(gizmo) {
+	ClassInfo::registerObject("TextIndicator", this);
+
 	_font = Gk3Engine::getIndicatorFont(1);
 	_gizmo->addObserver(this);
 	updateText();
@@ -55,9 +57,21 @@ TextIndicator::TextIndicator(Gizmo *gizmo) : DevIndicator(Point(10, 10), 256, kD
 }
 
 TextIndicator::TextIndicator(int dynamicCtor) : DevIndicator(dynamicCtor), _showMode(0), _gizmo(nullptr), _font(nullptr) {
+	ClassInfo::registerObject("TextIndicator", this);
 }
 
 TextIndicator::~TextIndicator() {
+	ClassInfo::unregisterObject("TextIndicator", this);
+}
+
+ClassInfo *TextIndicator::initClassInfo() {
+	static const char *const parents[] = {"DevIndicator"};
+
+	return new ClassInfo("TextIndicator", 2, 384, 500, reinterpret_cast<CreateInstanceFunction>(&TextIndicator::createInstance), reinterpret_cast<PersistCallbackFunction>(&TextIndicator::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *TextIndicator::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "TextIndicator", kInstanceKindHeap);
 }
 
 TextIndicator *TextIndicator::createInstance() {
@@ -185,6 +199,8 @@ void TextIndicator::updateText() {
 }
 
 ViewportIndicator::ViewportIndicator(CameraAngleGizmo *gizmo) : DevIndicator(Point(150, (int32)(g_engine->getScreenInvAspect() * 150.0f)), 0xFFFF, kDefaultMoveResizeOptions), _spriteViewport(&kInitialViewportRect), _gizmo(gizmo), _reverseAngle(false), _updateRate(20), _lastFrame(0), _lastTime(0), _borderColor(0) {
+	ClassInfo::registerObject("ViewportIndicator", this);
+
 	_spriteViewport.setMode(1);
 	_spriteViewport.setUserOptions(2);
 	_gizmo->addObserver(this);
@@ -196,9 +212,21 @@ ViewportIndicator::ViewportIndicator(CameraAngleGizmo *gizmo) : DevIndicator(Poi
 }
 
 ViewportIndicator::ViewportIndicator(int dynamicCtor) : DevIndicator(dynamicCtor), _spriteViewport(dynamicCtor), _gizmo(nullptr), _reverseAngle(false), _updateRate(0), _lastFrame(0), _lastTime(0), _borderColor(0) {
+	ClassInfo::registerObject("ViewportIndicator", this);
 }
 
 ViewportIndicator::~ViewportIndicator() {
+	ClassInfo::unregisterObject("ViewportIndicator", this);
+}
+
+ClassInfo *ViewportIndicator::initClassInfo() {
+	static const char *const parents[] = {"DevIndicator"};
+
+	return new ClassInfo("ViewportIndicator", 1, 512, 500, reinterpret_cast<CreateInstanceFunction>(&ViewportIndicator::createInstance), reinterpret_cast<PersistCallbackFunction>(&ViewportIndicator::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *ViewportIndicator::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ViewportIndicator", kInstanceKindHeap);
 }
 
 ViewportIndicator *ViewportIndicator::createInstance() {

@@ -31,6 +31,7 @@
 #include "gk3/gk3.h"
 #include "gk3/dev/report_scope.h"
 #include "gk3/interface/counted_progress_screen.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/reg_exp.h"
 #include "gk3/resources/barn_file_mgr.h"
 
@@ -38,6 +39,8 @@ namespace Gk3 {
 
 BarnFileMgr::BarnFileMgr(bool fastSpinDown) : _forceNativeLocal(false), _eagerDecode(false), _touchPagesOnCreateView(false),
 	_discPromptEnabled(true), _resourceOnOtherDisc(false) {
+	ClassInfo::registerObject("BarnFileMgr", this);
+
 	if (fastSpinDown) {
 		_eagerDecode = true;
 		_touchPagesOnCreateView = true;
@@ -45,8 +48,20 @@ BarnFileMgr::BarnFileMgr(bool fastSpinDown) : _forceNativeLocal(false), _eagerDe
 }
 
 BarnFileMgr::~BarnFileMgr() {
+	ClassInfo::unregisterObject("BarnFileMgr", this);
+
 	for (Common::List<BarnPriority>::iterator it = _barnsByPriority.begin(); it != _barnsByPriority.end(); ++it)
 		it->barn->release();
+}
+
+ClassInfo *BarnFileMgr::initClassInfo() {
+	static const char *const parents[] = {"GFileMgr"};
+
+	return new ClassInfo("BarnFileMgr", 1, 184, 500, nullptr, nullptr, nullptr, 1, parents);
+}
+
+void *BarnFileMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "BarnFileMgr", kInstanceKindCore);
 }
 
 Common::String BarnFileMgr::fourCCToString(uint32 value) {

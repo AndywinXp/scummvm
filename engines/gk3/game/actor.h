@@ -56,6 +56,7 @@ public:
 	explicit Actor(int dynamicCtor);
 	~Actor() override;
 
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 	static Actor *createInstance();
 	static void serializeStatics(Persist *persist);

@@ -44,22 +44,38 @@ static const int32 kTitleBarTextOffsetY = 1;
 static const int32 kTitleBarCloseButtonOffsetX = 2;
 
 SpriteControl::SpriteControl() : Control(), _sprite(0), _useBlitFx(false) {
+	ClassInfo::registerObject("SpriteControl", this);
 }
 
 SpriteControl::SpriteControl(const Rect *rect) : Control(rect), _sprite(0), _useBlitFx(false) {
+	ClassInfo::registerObject("SpriteControl", this);
 }
 
 SpriteControl::SpriteControl(const Point *position, int sprite) : Control(), _sprite(0), _useBlitFx(false) {
+	ClassInfo::registerObject("SpriteControl", this);
 	setSprite(position, sprite);
 }
 
 SpriteControl::SpriteControl(const SpriteControl &other) : Control(other), _sprite(other._sprite), _blitFx(other._blitFx), _useBlitFx(other._useBlitFx) {
+	ClassInfo::registerObject("SpriteControl", this);
 }
 
 SpriteControl::SpriteControl(int dynamicCtor) : Control(dynamicCtor), _sprite(0), _useBlitFx(false) {
+	ClassInfo::registerObject("SpriteControl", this);
 }
 
 SpriteControl::~SpriteControl() {
+	ClassInfo::unregisterObject("SpriteControl", this);
+}
+
+void *SpriteControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SpriteControl", kInstanceKindHeap);
+}
+
+ClassInfo *SpriteControl::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("SpriteControl", 1, 72, 500, reinterpret_cast<CreateInstanceFunction>(&SpriteControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&SpriteControl::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 SpriteControl *SpriteControl::createInstance() {
@@ -142,6 +158,7 @@ bool SpriteControl::isSpritePixelOpaque(const Point *point, int sprite) {
 }
 
 Thumbnail::Thumbnail(const Rect *rect, const Notify *notify) : SpriteViewport(rect) {
+	ClassInfo::registerObject("Thumbnail", this);
 	_notify.setTarget(0);
 	_notify.setCode(0);
 
@@ -152,11 +169,23 @@ Thumbnail::Thumbnail(const Rect *rect, const Notify *notify) : SpriteViewport(re
 }
 
 Thumbnail::Thumbnail(int dynamicCtor) : SpriteViewport(dynamicCtor) {
+	ClassInfo::registerObject("Thumbnail", this);
 	_notify.setTarget(0);
 	_notify.setCode(0);
 }
 
 Thumbnail::~Thumbnail() {
+	ClassInfo::unregisterObject("Thumbnail", this);
+}
+
+void *Thumbnail::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Thumbnail", kInstanceKindHeap);
+}
+
+ClassInfo *Thumbnail::initClassInfo() {
+	static const char *const parents[] = {"SpriteViewport"};
+
+	return new ClassInfo("Thumbnail", 1, 140, 500, reinterpret_cast<CreateInstanceFunction>(&Thumbnail::createInstance), reinterpret_cast<PersistCallbackFunction>(&Thumbnail::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 Thumbnail *Thumbnail::createInstance() {
@@ -187,14 +216,28 @@ int Thumbnail::onLeftClick(const Point *point, int buttons) {
 }
 
 ToggleButton::ToggleButton(bool startToggled) : Button(), _down(true) {
+	ClassInfo::registerObject("ToggleButton", this);
+
 	if (startToggled)
 		toggle();
 }
 
 ToggleButton::ToggleButton(int dynamicCtor) : Button(dynamicCtor), _down(false) {
+	ClassInfo::registerObject("ToggleButton", this);
 }
 
 ToggleButton::~ToggleButton() {
+	ClassInfo::unregisterObject("ToggleButton", this);
+}
+
+void *ToggleButton::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ToggleButton", kInstanceKindHeap);
+}
+
+ClassInfo *ToggleButton::initClassInfo() {
+	static const char *const parents[] = {"Button"};
+
+	return new ClassInfo("ToggleButton", 1, 160, 500, reinterpret_cast<CreateInstanceFunction>(&ToggleButton::createInstance), reinterpret_cast<PersistCallbackFunction>(&ToggleButton::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 ToggleButton *ToggleButton::createInstance() {
@@ -228,12 +271,25 @@ void ToggleButton::toggle() {
 }
 
 StackedHookControl::StackedHookControl(const Rect *rect) : HookControl(rect) {
+	ClassInfo::registerObject("StackedHookControl", this);
 }
 
 StackedHookControl::StackedHookControl(int dynamicCtor) : HookControl(dynamicCtor) {
+	ClassInfo::registerObject("StackedHookControl", this);
 }
 
 StackedHookControl::~StackedHookControl() {
+	ClassInfo::unregisterObject("StackedHookControl", this);
+}
+
+void *StackedHookControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "StackedHookControl", kInstanceKindHeap);
+}
+
+ClassInfo *StackedHookControl::initClassInfo() {
+	static const char *const parents[] = {"HookControl"};
+
+	return new ClassInfo("StackedHookControl", 1, 128, 500, reinterpret_cast<CreateInstanceFunction>(&StackedHookControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&StackedHookControl::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 StackedHookControl *StackedHookControl::createInstance() {
@@ -306,12 +362,25 @@ void StackedHookControl::disableTop() {
 }
 
 TitleBar::TitleBar() : ParentControl(), GNotifyTarget(), _parentControl(nullptr), _target(nullptr), _background(0, 1.0f) {
+	ClassInfo::registerObject("TitleBar", this);
 }
 
 TitleBar::TitleBar(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _parentControl(nullptr), _target(nullptr), _background(dynamicCtor), _closeButton(dynamicCtor), _caption(dynamicCtor) {
+	ClassInfo::registerObject("TitleBar", this);
 }
 
 TitleBar::~TitleBar() {
+	ClassInfo::unregisterObject("TitleBar", this);
+}
+
+void *TitleBar::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "TitleBar", kInstanceKindHeap);
+}
+
+ClassInfo *TitleBar::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("TitleBar", 1, 596, 500, reinterpret_cast<CreateInstanceFunction>(&TitleBar::createInstance), reinterpret_cast<PersistCallbackFunction>(&TitleBar::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 TitleBar *TitleBar::createInstance() {

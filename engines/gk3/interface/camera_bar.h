@@ -52,6 +52,7 @@ public:
 	static void serializeFieldsCallback(CameraBar *object, Persist *persist, int version);
 	static CameraBar *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	RefPtr<RCBarData> _spec;

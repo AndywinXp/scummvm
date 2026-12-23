@@ -52,6 +52,7 @@ const char *const MatchWindow::kPrintSpriteNames[30] = {
 static const Point kOriginPoint(0, 0);
 
 MatchWindow::MatchWindow() : SidneyWindow(), _matchMovie(&kOriginPoint), _parent(nullptr), _sidneyFile(nullptr) {
+	ClassInfo::registerObject("MatchWindow", this);
 	addChildFirst(&_statusText, true);
 	addChildFirst(&_textBox, true);
 	addChildFirst(&_titleText, true);
@@ -64,9 +65,21 @@ MatchWindow::MatchWindow() : SidneyWindow(), _matchMovie(&kOriginPoint), _parent
 }
 
 MatchWindow::MatchWindow(int dynamicCtor) : SidneyWindow(dynamicCtor), _statusText(dynamicCtor), _textBox(dynamicCtor), _titleText(dynamicCtor), _printFrame(dynamicCtor), _printSprite(dynamicCtor), _compareSprite(dynamicCtor), _matchMovie(dynamicCtor), _linkButton(dynamicCtor), _closeButton(dynamicCtor), _parent(nullptr), _sidneyFile(nullptr) {
+	ClassInfo::registerObject("MatchWindow", this);
 }
 
 MatchWindow::~MatchWindow() {
+	ClassInfo::unregisterObject("MatchWindow", this);
+}
+
+ClassInfo *MatchWindow::initClassInfo() {
+	static const char *const parents[] = {"SidneyWindow"};
+
+	return new ClassInfo("MatchWindow", 3, 1932, 500, reinterpret_cast<CreateInstanceFunction>(&MatchWindow::createInstance), reinterpret_cast<PersistCallbackFunction>(&MatchWindow::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *MatchWindow::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "MatchWindow", kInstanceKindHeap);
 }
 
 MatchWindow *MatchWindow::createInstance() {
@@ -307,6 +320,8 @@ const char *const LinkWindow::kFileTypeNames[38] = {
 };
 
 LinkWindow::LinkWindow() : ParentControl(), GNotifyTarget(), _profile(0), _curFile(-1), _lastFile(-1), _curFileType(0), _sidneyMgr(nullptr), _parent(nullptr), _sidneyFile(nullptr) {
+	ClassInfo::registerObject("LinkWindow", this);
+
 	for (int i = 0; i < 6; i++)
 		_files[i] = nullptr;
 
@@ -327,17 +342,31 @@ LinkWindow::LinkWindow() : ParentControl(), GNotifyTarget(), _profile(0), _curFi
 }
 
 LinkWindow::LinkWindow(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _profile(0), _curFile(0), _lastFile(0), _curFileType(0), _printSprite(dynamicCtor), _headerPanel(dynamicCtor), _bodyPanel(dynamicCtor), _footerPanel(dynamicCtor), _printPanel(dynamicCtor), _nameLabel(dynamicCtor), _nationalityLabel(dynamicCtor), _vehicleLabel(dynamicCtor), _nameText(dynamicCtor), _nationalityText(dynamicCtor), _vehicleText(dynamicCtor), _vehicleIdText(dynamicCtor), _notesLabel(dynamicCtor), _notesEditBox(dynamicCtor), _sidneyMgr(nullptr), _parent(nullptr), _sidneyFile(nullptr) {
+	ClassInfo::registerObject("LinkWindow", this);
+
 	for (int i = 0; i < 6; i++)
 		_files[i] = nullptr;
 }
 
 LinkWindow::~LinkWindow() {
+	ClassInfo::unregisterObject("LinkWindow", this);
+
 	for (int i = 0; i < 6; i++) {
 		if (_files[i]) {
 			removeChild(_files[i]);
 			delete _files[i];
 		}
 	}
+}
+
+ClassInfo *LinkWindow::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("LinkWindow", 2, 1824, 500, reinterpret_cast<CreateInstanceFunction>(&LinkWindow::createInstance), reinterpret_cast<PersistCallbackFunction>(&LinkWindow::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *LinkWindow::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "LinkWindow", kInstanceKindHeap);
 }
 
 LinkWindow *LinkWindow::createInstance() {

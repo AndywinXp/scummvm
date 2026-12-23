@@ -75,6 +75,10 @@ void SRepRttiBase::setDestroyPointee(DestroyPointeeFunction destroyPointee) {
 		_destroyPointee = destroyPointee;
 }
 
+ClassInfo *SRepRttiBase::initClassInfo() {
+	return new ClassInfo("SRepRttiBase", 1, 12, 500, reinterpret_cast<CreateInstanceFunction>(&SRepRttiBase::createInstance), reinterpret_cast<PersistCallbackFunction>(&SRepRttiBase::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
 SRepRttiBase *SRepRttiBase::createInstance() {
 	SRepRttiBase *block = new SRepRttiBase();
 	block->registerBlock();

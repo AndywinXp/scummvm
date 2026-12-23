@@ -51,6 +51,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyCircle *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static SidneyCircle *createInstance();
 	static ClassInfo *initClassInfo();
 

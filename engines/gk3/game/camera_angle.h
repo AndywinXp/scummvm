@@ -39,6 +39,7 @@ public:
 	explicit CameraAngle(int dynamicCtor);
 	~CameraAngle() override;
 
+	static void *operator new(size_t size);
 	static CameraAngle *createInstance();
 	static ClassInfo *initClassInfo();
 

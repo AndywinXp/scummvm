@@ -46,6 +46,7 @@ public:
 	static void serializeFieldsCallback(AnimatedControl *object, Persist *persist, int version);
 	static AnimatedControl *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	void applyFrameSize();

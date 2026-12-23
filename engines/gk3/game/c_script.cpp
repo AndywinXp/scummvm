@@ -30,6 +30,8 @@
 namespace Gk3 {
 
 CScript::CScript(int initState, const Notify *extNotify, Layer *timeSource) {
+	ClassInfo::registerObject("CScript", this);
+
 	if (!timeSource)
 		timeSource = InterfaceMgr::getTopOrPendingLayer();
 
@@ -46,6 +48,7 @@ CScript::CScript(int initState, const Notify *extNotify, Layer *timeSource) {
 }
 
 CScript::CScript(int dynamicCtor) : GNotifyTarget(dynamicCtor), BroadcastTarget(dynamicCtor) {
+	ClassInfo::registerObject("CScript", this);
 	_initState = 0;
 	_timeSource = nullptr;
 	_targetTime = 0;
@@ -56,12 +59,20 @@ CScript::CScript(int dynamicCtor) : GNotifyTarget(dynamicCtor), BroadcastTarget(
 }
 
 CScript::~CScript() {
+	ClassInfo::unregisterObject("CScript", this);
+
 	if (_timeSource)
 		_timeSource->removeBroadcastTarget(this);
 	else
 		warning("CScript::~CScript(): no time source layer");
 
 	_extNotify.postAndAssign(nullptr);
+}
+
+ClassInfo *CScript::initClassInfo() {
+	static const char *const parents[] = {"GNotifyTarget", "BroadcastTarget"};
+
+	return new ClassInfo("CScript", 2, 64, 500, nullptr, reinterpret_cast<PersistCallbackFunction>(&CScript::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 void CScript::serializeFieldsCallback(CScript *object, Persist *persist, int version) {

@@ -61,6 +61,8 @@ namespace Gk3 {
 static const int kZodiacFlagTable[13] = { 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104 };
 
 SidneyMgr::SidneyMgr() : Layer(g_engine->getScreenRect()), _currentScreen(0), _origin(0, 0), _sidneyLock(nullptr), _fileList(nullptr), _imageDir(nullptr), _audioDir(nullptr), _textDir(nullptr), _printDir(nullptr), _licenseDir(nullptr), _shapeDir(nullptr), _emailFiles(nullptr), _sidneyText(nullptr) {
+	ClassInfo::registerObject("SidneyMgr", this);
+
 	for (int32 i = 0; i < kScreenCount; i++)
 		_screens[i] = nullptr;
 
@@ -277,11 +279,15 @@ SidneyMgr::SidneyMgr() : Layer(g_engine->getScreenRect()), _currentScreen(0), _o
 }
 
 SidneyMgr::SidneyMgr(int dynamicCtor) : Layer(dynamicCtor), GNotifyTarget(dynamicCtor), _currentScreen(0), _origin(0, 0), _sidneyLock(nullptr), _homeButton(dynamicCtor), _backgroundTop(dynamicCtor), _backgroundBottom(dynamicCtor), _backgroundLeft(dynamicCtor), _backgroundRight(dynamicCtor), _backgroundLama(dynamicCtor), _fileList(nullptr), _imageDir(nullptr), _audioDir(nullptr), _textDir(nullptr), _printDir(nullptr), _licenseDir(nullptr), _shapeDir(nullptr), _emailFiles(nullptr), _newEMailText(dynamicCtor), _sidneyText(nullptr), _messageBox(dynamicCtor) {
+	ClassInfo::registerObject("SidneyMgr", this);
+
 	for (int32 i = 0; i < kScreenCount; i++)
 		_screens[i] = nullptr;
 }
 
 SidneyMgr::~SidneyMgr() {
+	ClassInfo::unregisterObject("SidneyMgr", this);
+
 	for (int32 i = 0; i < kScreenCount; i++) {
 		if (_screens[i]) {
 			if (_currentScreen == i)
@@ -296,6 +302,16 @@ SidneyMgr::~SidneyMgr() {
 	_msgs.clear();
 	delete _sidneyLock;
 	delete _sidneyText;
+}
+
+ClassInfo *SidneyMgr::initClassInfo() {
+	static const char *const parents[] = {"Layer", "GNotifyTarget"};
+
+	return new ClassInfo("SidneyMgr", 6, 1848, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyMgr::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *SidneyMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyMgr", kInstanceKindHeap);
 }
 
 SidneyMgr *SidneyMgr::createInstance() {

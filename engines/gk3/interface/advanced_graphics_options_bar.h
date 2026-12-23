@@ -72,6 +72,7 @@ public:
 	static void serializeFieldsCallback(AdvancedGraphicsOptionsBar *object, Persist *persist, int version);
 	static AdvancedGraphicsOptionsBar *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	void closeSelectionBox();

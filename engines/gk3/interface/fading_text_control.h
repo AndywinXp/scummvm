@@ -44,6 +44,7 @@ public:
 	static void serializeFieldsCallback(FadingTextControl *object, Persist *persist, int version);
 	static FadingTextControl *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	BlitFx _blitFx;

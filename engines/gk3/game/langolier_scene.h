@@ -40,6 +40,7 @@ public:
 	bool onModelClick(const Point *point, int buttons, const Common::String *modelName, const Vec3 *hitPosition) override;
 
 	static LangolierScene *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 };
 

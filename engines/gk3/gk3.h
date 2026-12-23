@@ -24,6 +24,8 @@
 
 #include "common/scummsys.h"
 #include "common/array.h"
+#include "common/hash-str.h"
+#include "common/hashmap.h"
 #include "common/list.h"
 #include "common/util.h"
 #include "common/system.h"
@@ -178,6 +180,13 @@ private:
 	ClassInfo *_lastClassInfo;
 	int32 _classInfoCount;
 	int32 _nextClassInfoSerial;
+	Common::HashMap<Common::String, ClassInfo *, Common::IgnoreCase_Hash, Common::IgnoreCase_EqualTo> _classInfoIndex;
+
+	void registerClasses();
+	static ClassInfo *initGameEngineClassInfo();
+	static ClassInfo *initGEngineClassInfo();
+	static void serializeGameEngineFieldsCallback(void *object, Persist *persist, int version);
+	static void serializeGEngineFieldsCallback(void *object, Persist *persist, int version);
 
 	friend class ClassInfo;
 
@@ -298,7 +307,7 @@ private:
 	Stage *_stageInstance = nullptr;
 	VerbTable *_verbTable = nullptr;
 	VerbChooser *_currentVerbChooser = nullptr;
-	Point _verbChooserLastPos = Point(0, 0);
+	Point _verbChooserLastPos = Point(-1, -1);
 	bool _animInterpolationEnabled = true;
 	const char *_animDefaultExtension = ".anm";
 	uint32 _animEventSequence = 0;
@@ -1238,7 +1247,7 @@ public:
 	const DisplayConfig &getDisplayConfig() const { return _displayConfig; }
 	GSurface *getBackBufferSurface() const { return _backBufferSurface; }
 	const int32 *getSoftRowOffsets() const { return _softRowOffsets; }
-	bool hasGammaControl() const { return _backBufferPixels != nullptr; }
+	bool hasGammaControl() const { return false; }
 	SoftLightTables *getSoftLightTables() const { return _softLightTables; }
 	SoftMultiplyTables *getSoftMultiplyTables() const { return _softMultiplyTables; }
 	uint32 getDisplayFlags() const { return _displayFlags; }

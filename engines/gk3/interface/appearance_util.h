@@ -47,6 +47,7 @@ public:
 	static void serializeFieldsCallback(AppearanceUtil *object, Persist *persist, int version);
 	static AppearanceUtil *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Control *_control;

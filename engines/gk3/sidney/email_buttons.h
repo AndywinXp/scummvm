@@ -51,6 +51,7 @@ public:
 	static void serializeFieldsCallback(EMailButtons *object, Persist *persist, int version);
 	static EMailButtons *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	SidneyButton _nextButton;

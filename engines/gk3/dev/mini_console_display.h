@@ -47,6 +47,7 @@ public:
 	static void serializeFieldsCallback(MiniConsoleDisplay *object, Persist *persist, int version);
 	static MiniConsoleDisplay *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	int32 _originalWidth;

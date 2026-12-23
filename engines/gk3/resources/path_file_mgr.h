@@ -46,6 +46,9 @@ public:
 	PathFileMgr();
 	~PathFileMgr() override;
 
+	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
+
 	int *open(int *handle, const char *name, int mode) override;
 	int close(int handle) override;
 	int32 read(int handle, void *buffer, int32 size, int32 count) override;

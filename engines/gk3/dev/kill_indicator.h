@@ -36,6 +36,7 @@ class KillIndicator : public Callback {
 public:
 	explicit KillIndicator(DevIndicator *indicator);
 	explicit KillIndicator(int dynamicCtor);
+	~KillIndicator() override;
 
 	void execute() override;
 
@@ -43,6 +44,7 @@ public:
 	static void serializeFieldsCallback(KillIndicator *object, Persist *persist, int version);
 	static KillIndicator *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	DevIndicator *_indicator;

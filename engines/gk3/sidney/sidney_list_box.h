@@ -56,6 +56,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyListBox *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static SidneyListBox *createInstance();
 	static ClassInfo *initClassInfo();
 

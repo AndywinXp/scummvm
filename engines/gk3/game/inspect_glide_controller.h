@@ -41,6 +41,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(InspectGlideController *object, Persist *persist, int version);
 	static InspectGlideController *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 	void finish() override;

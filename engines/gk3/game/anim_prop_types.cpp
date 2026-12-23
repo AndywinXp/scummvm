@@ -32,12 +32,21 @@
 namespace Gk3 {
 
 AnimProp::AnimProp(const ModelSpec *spec, int scene, bool isActor) : ModelObject(spec, scene, isActor) {
+	ClassInfo::registerObject("AnimProp", this);
 }
 
 AnimProp::AnimProp(int dynamicCtor) : ModelObject(dynamicCtor) {
+	ClassInfo::registerObject("AnimProp", this);
 }
 
 AnimProp::~AnimProp() {
+	ClassInfo::unregisterObject("AnimProp", this);
+}
+
+ClassInfo *AnimProp::initClassInfo() {
+	static const char *const parents[] = {"ModelObject"};
+
+	return new ClassInfo("AnimProp", 1, 92, 500, nullptr, nullptr, nullptr, 1, parents);
 }
 
 void AnimProp::play() {
@@ -62,6 +71,8 @@ float *AnimProp::returnZeroVector3(float *out) {
 }
 
 AnimGasProp::AnimGasProp(const ModelSpec *spec, int scene) : AnimProp(spec, scene, false), GNotifyTarget(), _propScript(nullptr), _notifyCount(0) {
+	ClassInfo::registerObject("AnimGasProp", this);
+
 	_extNotify.setAutoSend(false);
 
 	if (!spec->gasFile.empty()) {
@@ -75,11 +86,24 @@ AnimGasProp::AnimGasProp(const ModelSpec *spec, int scene) : AnimProp(spec, scen
 }
 
 AnimGasProp::AnimGasProp(int dynamicCtor) : AnimProp(dynamicCtor), GNotifyTarget(dynamicCtor), _propScript(nullptr), _extNotify(dynamicCtor), _notifyCount(0) {
+	ClassInfo::registerObject("AnimGasProp", this);
 }
 
 AnimGasProp::~AnimGasProp() {
+	ClassInfo::unregisterObject("AnimGasProp", this);
+
 	_extNotify.postAndAssign(nullptr);
 	delete _propScript;
+}
+
+void *AnimGasProp::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "AnimGasProp", kInstanceKindHeap);
+}
+
+ClassInfo *AnimGasProp::initClassInfo() {
+	static const char *const parents[] = {"AnimProp", "GNotifyTarget"};
+
+	return new ClassInfo("AnimGasProp", 2, 140, 500, reinterpret_cast<CreateInstanceFunction>(&AnimGasProp::createInstance), reinterpret_cast<PersistCallbackFunction>(&AnimGasProp::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 AnimGasProp *AnimGasProp::createInstance() {

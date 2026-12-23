@@ -58,6 +58,7 @@ namespace Gk3 {
 static const Rect kSidneyScreenRect(0, 0, SidneyMgr::kAreaWidth, SidneyMgr::kAreaHeight);
 
 SidneyMapScreen::SidneyMapScreen() : ParentControl(&kSidneyScreenRect), GNotifyTarget(), _curFile(nullptr), _anagramParser(nullptr), _sidneyText(nullptr), _fileList(nullptr), _shapeList(nullptr), _gridDialog(nullptr), _gridSize(nullptr), _newGrid(nullptr), _selectModeOn(false), _mapState(0), _inputDialog(nullptr), _textTimer(nullptr) {
+	ClassInfo::registerObject("SidneyMapScreen", this);
 	initMapGrid();
 	_sidneyMgr = static_cast<SidneyMgr *>(*g_engine->getApp()->getLayerMgr()->getLayerSlot(16, true));
 	_sidneyText = _sidneyMgr->getSidneyText();
@@ -256,9 +257,12 @@ SidneyMapScreen::SidneyMapScreen() : ParentControl(&kSidneyScreenRect), GNotifyT
 }
 
 SidneyMapScreen::SidneyMapScreen(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _curFile(nullptr), _previewWindow(dynamicCtor), _markerWindow(dynamicCtor), _anagramParser(nullptr), _analyseWindow(dynamicCtor), _languageChooser(dynamicCtor), _menu1(dynamicCtor), _menuName1(dynamicCtor), _menu2(dynamicCtor), _menuName2(dynamicCtor), _menuName3(dynamicCtor), _menu4(dynamicCtor), _menuName4(dynamicCtor), _analyzeButton(dynamicCtor), _menuBar(dynamicCtor), _background(dynamicCtor), _titleText(dynamicCtor), _topAngle(dynamicCtor), _topStrip(dynamicCtor), _sidneyMgr(nullptr), _sidneyText(nullptr), _timer(dynamicCtor), _mainMap(dynamicCtor), _scrollMap(dynamicCtor), _fileList(nullptr), _shapeList(nullptr), _gridDialog(nullptr), _gridSize(nullptr), _newGrid(nullptr), _selectModeOn(false), _mapState(0), _inputDialog(nullptr), _mapText(dynamicCtor), _textTimer(nullptr), _menu3(dynamicCtor) {
+	ClassInfo::registerObject("SidneyMapScreen", this);
 }
 
 SidneyMapScreen::~SidneyMapScreen() {
+	ClassInfo::unregisterObject("SidneyMapScreen", this);
+
 	delete _fileList;
 	delete _shapeList;
 	delete _gridDialog;
@@ -270,6 +274,16 @@ SidneyMapScreen::~SidneyMapScreen() {
 
 	_topMenuBarSprite.release();
 	_menuBarSprite.release();
+}
+
+ClassInfo *SidneyMapScreen::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("SidneyMapScreen", 3, 7884, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyMapScreen::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyMapScreen::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *SidneyMapScreen::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyMapScreen", kInstanceKindHeap);
 }
 
 SidneyMapScreen *SidneyMapScreen::createInstance() {

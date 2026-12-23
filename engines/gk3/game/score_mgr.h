@@ -52,6 +52,7 @@ public:
 	static void serializeFieldsCallback(ScoreMgr *object, Persist *persist, int version);
 	static ScoreMgr *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	void resizeScoreFlags();

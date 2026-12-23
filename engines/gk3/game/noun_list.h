@@ -61,6 +61,7 @@ public:
 	static void serializeFieldsCallback(NounList *object, Persist *persist, int version);
 	static NounList *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	int _current;

@@ -50,6 +50,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(DeathLayer *object, Persist *persist, int version);
 	static DeathLayer *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 private:

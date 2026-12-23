@@ -48,17 +48,28 @@ const GameState::TransitionFunction GameState::kTransitions[25] = {
 };
 
 GameState::GameState() : _actionSkipper(nullptr), _handsOff(nullptr) {
+	ClassInfo::registerObject("GameState", this);
 	_stateStack.push_back(0);
 }
 
 GameState::GameState(int dynamicCtor) : _actionSkipper(nullptr), _handsOff(nullptr) {
+	ClassInfo::registerObject("GameState", this);
 }
 
 GameState::~GameState() {
+	ClassInfo::unregisterObject("GameState", this);
 	delete _actionSkipper;
 	_actionSkipper = nullptr;
 	delete _handsOff;
 	_handsOff = nullptr;
+}
+
+ClassInfo *GameState::initClassInfo() {
+	return new ClassInfo("GameState", 1, 56, 200, reinterpret_cast<CreateInstanceFunction>(&GameState::createInstance), reinterpret_cast<PersistCallbackFunction>(&GameState::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *GameState::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GameState", kInstanceKindHeap);
 }
 
 GameState *GameState::createInstance() {

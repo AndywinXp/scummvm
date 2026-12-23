@@ -39,17 +39,33 @@ namespace Gk3 {
 static const int32 kCaretBlinkTime = 530;
 
 SingleLineEditBox::SingleLineEditBox(const Rect *rect) : Control(rect), _font(nullptr), _autoScroll(false), _limits(0), _maxChars(0), _caretSize(0, 0), _borderWidth(0), _caretColor(0), _caretDelay(0), _scrollPos(0), _caretPos(0), _caretX(0), _caretVisible(false), _caretNextTime(0), _modified(false) {
+	ClassInfo::registerObject("SingleLineEditBox", this);
+
 	init();
 }
 
 SingleLineEditBox::SingleLineEditBox() : Control(), _font(nullptr), _autoScroll(false), _limits(0), _maxChars(0), _caretSize(0, 0), _borderWidth(0), _caretColor(0), _caretDelay(0), _scrollPos(0), _caretPos(0), _caretX(0), _caretVisible(false), _caretNextTime(0), _modified(false) {
+	ClassInfo::registerObject("SingleLineEditBox", this);
+
 	init();
 }
 
 SingleLineEditBox::SingleLineEditBox(int dynamicCtor) : Control(dynamicCtor), _font(nullptr), _autoScroll(false), _limits(0), _maxChars(0), _caretSize(0, 0), _borderWidth(0), _caretColor(0), _caretDelay(0), _scrollPos(0), _caretPos(0), _caretX(0), _caretVisible(false), _caretNextTime(0), _modified(false) {
+	ClassInfo::registerObject("SingleLineEditBox", this);
 }
 
 SingleLineEditBox::~SingleLineEditBox() {
+	ClassInfo::unregisterObject("SingleLineEditBox", this);
+}
+
+ClassInfo *SingleLineEditBox::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("SingleLineEditBox", 2, 120, 500, reinterpret_cast<CreateInstanceFunction>(&SingleLineEditBox::createInstance), reinterpret_cast<PersistCallbackFunction>(&SingleLineEditBox::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SingleLineEditBox::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SingleLineEditBox", kInstanceKindHeap);
 }
 
 SingleLineEditBox *SingleLineEditBox::createInstance() {

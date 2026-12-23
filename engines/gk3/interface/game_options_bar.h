@@ -53,6 +53,7 @@ public:
 	static void serializeFieldsCallback(GameOptionsBar *object, Persist *persist, int version);
 	static GameOptionsBar *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	RefPtr<RCBarData> _spec;

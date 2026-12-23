@@ -50,6 +50,7 @@ public:
 	static void serializeFieldsCallback(TitleLayer *object, Persist *persist, int version);
 	static TitleLayer *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	void setupBackground();

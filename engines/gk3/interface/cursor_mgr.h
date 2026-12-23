@@ -53,6 +53,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(CursorMgr *object, Persist *persist, int version);
 	static CursorMgr *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 private:

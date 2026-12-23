@@ -32,13 +32,27 @@
 namespace Gk3 {
 
 MultiLineEditBox::MultiLineEditBox() : SingleLineEditBox(), _caretY(0), _wordWrapDirty(true), _numLines(1) {
+	ClassInfo::registerObject("MultiLineEditBox", this);
+
 	setAutoScroll(false);
 }
 
 MultiLineEditBox::MultiLineEditBox(int dynamicCtor) : SingleLineEditBox(dynamicCtor), _caretY(0), _wordWrapDirty(false), _numLines(0) {
+	ClassInfo::registerObject("MultiLineEditBox", this);
 }
 
 MultiLineEditBox::~MultiLineEditBox() {
+	ClassInfo::unregisterObject("MultiLineEditBox", this);
+}
+
+ClassInfo *MultiLineEditBox::initClassInfo() {
+	static const char *const parents[] = {"SingleLineEditBox"};
+
+	return new ClassInfo("MultiLineEditBox", 4, 180, 500, reinterpret_cast<CreateInstanceFunction>(&MultiLineEditBox::createInstance), reinterpret_cast<PersistCallbackFunction>(&MultiLineEditBox::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *MultiLineEditBox::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "MultiLineEditBox", kInstanceKindHeap);
 }
 
 MultiLineEditBox *MultiLineEditBox::createInstance() {

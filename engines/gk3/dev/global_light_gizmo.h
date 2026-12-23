@@ -58,6 +58,7 @@ public:
 	static void serializeFieldsCallback(GlobalLightGizmo *object, Persist *persist, int version);
 	static GlobalLightGizmo *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Primitive *_primitive;

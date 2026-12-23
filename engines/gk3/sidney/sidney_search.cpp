@@ -39,6 +39,7 @@
 namespace Gk3 {
 
 SidneySearchScreen::SidneySearchScreen() : ParentControl(g_engine->getSidneyScreenRect()), _sidneyMgr(nullptr), _sidneyText(nullptr) {
+	ClassInfo::registerObject("SidneySearchScreen", this);
 	_sidneyMgr = static_cast<SidneyMgr *>(*g_engine->getApp()->getLayerMgr()->getLayerSlot(16, true));
 
 	Common::String basename = _sidneyMgr->getLocalizeFile();
@@ -87,10 +88,22 @@ SidneySearchScreen::SidneySearchScreen() : ParentControl(g_engine->getSidneyScre
 }
 
 SidneySearchScreen::SidneySearchScreen(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _searchWindow(dynamicCtor), _stretchControl(dynamicCtor), _background(dynamicCtor), _titleText(dynamicCtor), _topAngleControl(dynamicCtor), _topStripControl(dynamicCtor), _sidneyMgr(nullptr), _sidneyText(nullptr), _historyMenu(dynamicCtor), _historyMenuName(dynamicCtor) {
+	ClassInfo::registerObject("SidneySearchScreen", this);
 }
 
 SidneySearchScreen::~SidneySearchScreen() {
+	ClassInfo::unregisterObject("SidneySearchScreen", this);
 	delete _sidneyText;
+}
+
+ClassInfo *SidneySearchScreen::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("SidneySearchScreen", 2, 3456, 500, reinterpret_cast<CreateInstanceFunction>(&SidneySearchScreen::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneySearchScreen::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *SidneySearchScreen::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneySearchScreen", kInstanceKindHeap);
 }
 
 SidneySearchScreen *SidneySearchScreen::createInstance() {
@@ -163,6 +176,7 @@ void SidneySearchScreen::loadSubject(const Common::String &subject) {
 }
 
 SidneySearchEditControl::SidneySearchEditControl() : _windowParent(nullptr), _screenParent(nullptr) {
+	ClassInfo::registerObject("SidneySearchEditControl", this);
 	_appearance.setControl(this);
 	_appearance.setBorderSprites("s_box_corner_tl", "s_box_corner_br", "s_box_corner_bl", "s_box_corner_tr", "s_box_side", "s_box_top");
 	_appearance.setBackground(0, 1.0f);
@@ -170,9 +184,21 @@ SidneySearchEditControl::SidneySearchEditControl() : _windowParent(nullptr), _sc
 }
 
 SidneySearchEditControl::SidneySearchEditControl(int dynamicCtor) : SingleLineEditBox(dynamicCtor), GNotifyTarget(dynamicCtor), _appearance(dynamicCtor), _windowParent(nullptr), _screenParent(nullptr) {
+	ClassInfo::registerObject("SidneySearchEditControl", this);
 }
 
 SidneySearchEditControl::~SidneySearchEditControl() {
+	ClassInfo::unregisterObject("SidneySearchEditControl", this);
+}
+
+ClassInfo *SidneySearchEditControl::initClassInfo() {
+	static const char *const parents[] = {"SingleLineEditBox", "GNotifyTarget"};
+
+	return new ClassInfo("SidneySearchEditControl", 3, 204, 500, reinterpret_cast<CreateInstanceFunction>(&SidneySearchEditControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneySearchEditControl::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *SidneySearchEditControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneySearchEditControl", kInstanceKindHeap);
 }
 
 SidneySearchEditControl *SidneySearchEditControl::createInstance() {

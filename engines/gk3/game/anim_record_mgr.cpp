@@ -44,6 +44,8 @@
 namespace Gk3 {
 
 AnimRecord::AnimRecord(int handle, bool moveAllowed, bool loop, bool fromAutoscript, const Notify *notify) : _handle(0) {
+	ClassInfo::registerObject("AnimRecord", this);
+
 	init(handle, notify);
 	_moveAllowed = moveAllowed;
 	_loop = loop;
@@ -52,6 +54,8 @@ AnimRecord::AnimRecord(int handle, bool moveAllowed, bool loop, bool fromAutoscr
 }
 
 AnimRecord::AnimRecord(int handle, int animStartFrame, int morphFrames, const Notify *notify) : _handle(0) {
+	ClassInfo::registerObject("AnimRecord", this);
+
 	init(handle, notify);
 	_animStartFrame = animStartFrame;
 	_isMorph = true;
@@ -59,13 +63,24 @@ AnimRecord::AnimRecord(int handle, int animStartFrame, int morphFrames, const No
 }
 
 AnimRecord::AnimRecord(int dynamicCtor) : _id(0), _handle(0), _waitState(0), _waitFidgets(0), _isMorph(false), _moveAllowed(false), _loop(false), _fromAutoscript(false), _animStartFrame(0), _morphFrames(0) {
+	ClassInfo::registerObject("AnimRecord", this);
 }
 
 AnimRecord::~AnimRecord() {
+	ClassInfo::unregisterObject("AnimRecord", this);
+
 	_extNotify.postAndAssign(nullptr);
 
 	if (_modelNames.getOwnsItems())
 		_modelNames.deleteAll();
+}
+
+void *AnimRecord::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "AnimRecord", kInstanceKindHeap);
+}
+
+ClassInfo *AnimRecord::initClassInfo() {
+	return new ClassInfo("AnimRecord", 2, 140, 200, reinterpret_cast<CreateInstanceFunction>(&AnimRecord::createInstance), reinterpret_cast<PersistCallbackFunction>(&AnimRecord::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 AnimRecord *AnimRecord::createInstance() {
@@ -450,13 +465,27 @@ int AnimRecordArray::indexOfModelName(const char *modelName) {
 }
 
 Animator::Animator() : GNotifyTarget(), BroadcastTarget() {
+	ClassInfo::registerObject("Animator", this);
 }
 
 Animator::Animator(int dynamicCtor) : GNotifyTarget(dynamicCtor), BroadcastTarget(dynamicCtor) {
+	ClassInfo::registerObject("Animator", this);
 }
 
 Animator::~Animator() {
+	ClassInfo::unregisterObject("Animator", this);
+
 	_actors.clear();
+}
+
+void *Animator::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Animator", kInstanceKindHeap);
+}
+
+ClassInfo *Animator::initClassInfo() {
+	static const char *const parents[] = {"GNotifyTarget", "BroadcastTarget"};
+
+	return new ClassInfo("Animator", 1, 96, 500, reinterpret_cast<CreateInstanceFunction>(&Animator::createInstance), reinterpret_cast<PersistCallbackFunction>(&Animator::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 Animator *Animator::createInstance() {
@@ -815,6 +844,8 @@ void Animator::stopAnimOrMorph(bool isMorph, int handle, int skipMask, bool fire
 }
 
 AnimNode::AnimNode(const char *animName, int randFreq, bool allowMove, int reg) : ScrNode(kScrNodeAnim), _anim(0) {
+	ClassInfo::registerObject("AnimNode", this);
+
 	_anim = g_engine->loadAnimHandle(animName, -1, 1);
 	_randFreq = randFreq;
 	_allowMove = allowMove;
@@ -822,9 +853,21 @@ AnimNode::AnimNode(const char *animName, int randFreq, bool allowMove, int reg) 
 }
 
 AnimNode::AnimNode(uint32 dynamicCtor) : ScrNode(dynamicCtor), _anim(0), _randFreq(0), _allowMove(false), _reg(0) {
+	ClassInfo::registerObject("AnimNode", this);
 }
 
 AnimNode::~AnimNode() {
+	ClassInfo::unregisterObject("AnimNode", this);
+}
+
+void *AnimNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "AnimNode", kInstanceKindHeap);
+}
+
+ClassInfo *AnimNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("AnimNode", 1, 36, 500, reinterpret_cast<CreateInstanceFunction>(&AnimNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&AnimNode::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 AnimNode *AnimNode::createInstance() {

@@ -44,6 +44,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(AnimRecord *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static AnimRecord *createInstance();
 	static ClassInfo *initClassInfo();
 

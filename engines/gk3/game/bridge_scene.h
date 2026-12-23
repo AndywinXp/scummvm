@@ -65,6 +65,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(BridgeScene *object, Persist *persist, int version);
 	static BridgeScene *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 private:

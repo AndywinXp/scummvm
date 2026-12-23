@@ -42,6 +42,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(TriggerColl *object, Persist *persist, int version);
 	static TriggerColl *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 	Trigger *findByNoun(int noun);

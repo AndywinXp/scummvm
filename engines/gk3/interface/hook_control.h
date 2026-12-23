@@ -26,6 +26,8 @@
 
 namespace Gk3 {
 
+class ClassInfo;
+
 class HookControl : public SpriteControl {
 public:
 	explicit HookControl(const Rect *rect);
@@ -67,6 +69,7 @@ public:
 	static void serializeFieldsCallback(HookControl *object, Persist *persist, int version);
 	static HookControl *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 protected:
 	Control *_hook;

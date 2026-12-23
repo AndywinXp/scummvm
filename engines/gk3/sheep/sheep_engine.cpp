@@ -53,6 +53,8 @@
 namespace Gk3 {
 
 SheepEngine::SheepEngine() {
+	ClassInfo::registerObject("SheepEngine", this);
+
 	int compileMode = 2;
 
 	if (Gk3Engine::getExecutableMode() == kExecutableModeRelease)
@@ -62,11 +64,22 @@ SheepEngine::SheepEngine() {
 }
 
 SheepEngine::SheepEngine(int dynamicCtor) : _engine(nullptr) {
+	ClassInfo::registerObject("SheepEngine", this);
 }
 
 SheepEngine::~SheepEngine() {
+	ClassInfo::unregisterObject("SheepEngine", this);
+
 	delete _engine;
 	_engine = nullptr;
+}
+
+ClassInfo *SheepEngine::initClassInfo() {
+	return new ClassInfo("SheepEngine", 2, 24, 200, reinterpret_cast<CreateInstanceFunction>(&SheepEngine::createInstance), reinterpret_cast<PersistCallbackFunction>(&SheepEngine::serializeFieldsCallback), reinterpret_cast<PersistStaticsFunction>(&SheepEngine::serializeStatics), 0, nullptr);
+}
+
+void *SheepEngine::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SheepEngine", kInstanceKindHeap);
 }
 
 SheepEngine *SheepEngine::createInstance() {

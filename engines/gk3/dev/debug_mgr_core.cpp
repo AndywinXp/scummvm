@@ -46,15 +46,31 @@
 namespace Gk3 {
 
 DebugMgr::DebugMgr() : _console(nullptr), _creatingConsole(false), _keyWaiting(false), _keyUsed(false) {
+	ClassInfo::registerObject("DebugMgr", this);
+
 	memset(_flags, 0, sizeof(_flags));
 }
 
 DebugMgr::DebugMgr(int dynamicCtor) : Control(dynamicCtor), GNotifyTarget(dynamicCtor), _console(nullptr), _creatingConsole(false), _cain(dynamicCtor), _keyWaiting(false), _keyUsed(false) {
+	ClassInfo::registerObject("DebugMgr", this);
+
 	memset(_flags, 0, sizeof(_flags));
 }
 
 DebugMgr::~DebugMgr() {
+	ClassInfo::unregisterObject("DebugMgr", this);
+
 	delete _console;
+}
+
+ClassInfo *DebugMgr::initClassInfo() {
+	static const char *const parents[] = {"Control", "GNotifyTarget"};
+
+	return new ClassInfo("DebugMgr", 3, 192, 99, reinterpret_cast<CreateInstanceFunction>(&DebugMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&DebugMgr::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *DebugMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "DebugMgr", kInstanceKindHeap);
 }
 
 DebugMgr *DebugMgr::createInstance() {
@@ -432,13 +448,27 @@ Common::String ExecutableJournal::formatTimestamp(const uint16 *timestamp) {
 }
 
 FrameDelayGraph::FrameDelayGraph(const Rect *rect, int32 maxDelayMs) : ReportGraph(rect, 0x1E1E1E, 0xF000, 0xFF), _maxDelayMs(0), _clockRunning(true), _clockStartMicros(nowMicros()) {
+	ClassInfo::registerObject("FrameDelayGraph", this);
+
 	setMaxDelay(maxDelayMs);
 }
 
 FrameDelayGraph::FrameDelayGraph(int dynamicCtor) : ReportGraph(dynamicCtor), _maxDelayMs(0), _clockRunning(true), _clockStartMicros(nowMicros()) {
+	ClassInfo::registerObject("FrameDelayGraph", this);
 }
 
 FrameDelayGraph::~FrameDelayGraph() {
+	ClassInfo::unregisterObject("FrameDelayGraph", this);
+}
+
+ClassInfo *FrameDelayGraph::initClassInfo() {
+	static const char *const parents[] = {"ReportGraph"};
+
+	return new ClassInfo("FrameDelayGraph", 1, 288, 500, reinterpret_cast<CreateInstanceFunction>(&FrameDelayGraph::createInstance), reinterpret_cast<PersistCallbackFunction>(&FrameDelayGraph::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *FrameDelayGraph::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "FrameDelayGraph", kInstanceKindHeap);
 }
 
 FrameDelayGraph *FrameDelayGraph::createInstance() {
@@ -504,13 +534,27 @@ void FrameDelayGraph::updateScale() {
 }
 
 PageFaultGraph::PageFaultGraph(const Rect *rect, int32 maxFaults) : ReportGraph(rect, 0x1E1E1E, 0xF0, 0xFF), _maxDelta(0), _lastPageFaultCount(0) {
+	ClassInfo::registerObject("PageFaultGraph", this);
+
 	setMaxFaults(maxFaults);
 }
 
 PageFaultGraph::PageFaultGraph(int dynamicCtor) : ReportGraph(dynamicCtor), _maxDelta(0), _lastPageFaultCount(0) {
+	ClassInfo::registerObject("PageFaultGraph", this);
 }
 
 PageFaultGraph::~PageFaultGraph() {
+	ClassInfo::unregisterObject("PageFaultGraph", this);
+}
+
+ClassInfo *PageFaultGraph::initClassInfo() {
+	static const char *const parents[] = {"ReportGraph"};
+
+	return new ClassInfo("PageFaultGraph", 1, 260, 500, reinterpret_cast<CreateInstanceFunction>(&PageFaultGraph::createInstance), reinterpret_cast<PersistCallbackFunction>(&PageFaultGraph::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *PageFaultGraph::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "PageFaultGraph", kInstanceKindHeap);
 }
 
 PageFaultGraph *PageFaultGraph::createInstance() {

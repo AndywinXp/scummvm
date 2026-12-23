@@ -236,13 +236,25 @@ void ConsoleSelection::normalize() {
 }
 
 ConsoleBuffer::ConsoleBuffer() : _cells(nullptr), _columnCount(0), _ringSize(0), _head(0), _tail(0) {
+	ClassInfo::registerObject("ConsoleBuffer", this);
 }
 
 ConsoleBuffer::ConsoleBuffer(int dynamicCtor) : _cells(nullptr), _columnCount(0), _ringSize(0), _head(0), _tail(0) {
+	ClassInfo::registerObject("ConsoleBuffer", this);
 }
 
 ConsoleBuffer::~ConsoleBuffer() {
+	ClassInfo::unregisterObject("ConsoleBuffer", this);
+
 	delete[] _cells;
+}
+
+ClassInfo *ConsoleBuffer::initClassInfo() {
+	return new ClassInfo("ConsoleBuffer", 1, 24, 500, reinterpret_cast<CreateInstanceFunction>(&ConsoleBuffer::createInstance), reinterpret_cast<PersistCallbackFunction>(&ConsoleBuffer::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *ConsoleBuffer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ConsoleBuffer", kInstanceKindHeap);
 }
 
 ConsoleBuffer *ConsoleBuffer::createInstance() {
@@ -523,13 +535,27 @@ char *ConsoleBuffer::markLastLine() {
 }
 
 ConsoleDisplay::ConsoleDisplay(const Rect *rect) : Control(rect), _font(nullptr), _editCursor(nullptr), _selectionCursor(nullptr), _borderWidth(0), _selColor(0), _selOpacity(0.0f), _boundColor(0), _screenLine(0), _leftMargin(0), _lineHeight(0) {
+	ClassInfo::registerObject("ConsoleDisplay", this);
+
 	init(rect);
 }
 
 ConsoleDisplay::ConsoleDisplay(int dynamicCtor) : Control(dynamicCtor), _font(nullptr), _editCursor(nullptr), _selectionCursor(nullptr), _borderWidth(0), _selColor(0), _selOpacity(0.0f), _buffer(dynamicCtor), _boundColor(0), _screenLine(0), _leftMargin(0), _lineHeight(0) {
+	ClassInfo::registerObject("ConsoleDisplay", this);
 }
 
 ConsoleDisplay::~ConsoleDisplay() {
+	ClassInfo::unregisterObject("ConsoleDisplay", this);
+}
+
+ClassInfo *ConsoleDisplay::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("ConsoleDisplay", 2, 124, 500, reinterpret_cast<CreateInstanceFunction>(&ConsoleDisplay::createInstance), reinterpret_cast<PersistCallbackFunction>(&ConsoleDisplay::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *ConsoleDisplay::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ConsoleDisplay", kInstanceKindHeap);
 }
 
 ConsoleDisplay *ConsoleDisplay::createInstance() {
@@ -1029,13 +1055,27 @@ void ConsoleDisplay::onRectChanged(const Rect *oldRect, const Rect *newRect) {
 }
 
 ConsoleCommand::ConsoleCommand(int32 x, int32 width) : SingleLineEditBox(), _commandBorderWidth(0), _maxHistory(0), _historyIndex(0) {
+	ClassInfo::registerObject("ConsoleCommand", this);
+
 	init(x, width);
 }
 
 ConsoleCommand::ConsoleCommand(int dynamicCtor) : SingleLineEditBox(dynamicCtor), _commandBorderWidth(0), _maxHistory(0), _historyIndex(0) {
+	ClassInfo::registerObject("ConsoleCommand", this);
 }
 
 ConsoleCommand::~ConsoleCommand() {
+	ClassInfo::unregisterObject("ConsoleCommand", this);
+}
+
+ClassInfo *ConsoleCommand::initClassInfo() {
+	static const char *const parents[] = {"SingleLineEditBox"};
+
+	return new ClassInfo("ConsoleCommand", 2, 212, 501, reinterpret_cast<CreateInstanceFunction>(&ConsoleCommand::createInstance), reinterpret_cast<PersistCallbackFunction>(&ConsoleCommand::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *ConsoleCommand::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ConsoleCommand", kInstanceKindHeap);
 }
 
 ConsoleCommand *ConsoleCommand::createInstance() {
@@ -1611,17 +1651,32 @@ bool ConsoleCommand::expandWord() {
 }
 
 Console::Console() : ParentControl(), _visibleLines(0), _maxVisibleLines(0), _animationSpeed(0), _display(nullptr), _command(nullptr), _backgroundSprite(0), _background(nullptr) {
+	ClassInfo::registerObject("Console", this);
+
 	rebuild();
 }
 
 Console::Console(int dynamicCtor) : ParentControl(dynamicCtor), _visibleLines(0), _maxVisibleLines(0), _animationSpeed(0), _display(nullptr), _command(nullptr), _backgroundSprite(0), _background(nullptr) {
+	ClassInfo::registerObject("Console", this);
 }
 
 Console::~Console() {
+	ClassInfo::unregisterObject("Console", this);
+
 	g_engine->releaseSpriteRef(_backgroundSprite);
 	delete _display;
 	delete _command;
 	delete _background;
+}
+
+ClassInfo *Console::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("Console", 2, 228, 500, reinterpret_cast<CreateInstanceFunction>(&Console::createInstance), reinterpret_cast<PersistCallbackFunction>(&Console::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *Console::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Console", kInstanceKindHeap);
 }
 
 Console *Console::createInstance() {

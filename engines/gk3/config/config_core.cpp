@@ -34,12 +34,16 @@
 #include "gk3/config/string_less_no_case.h"
 #include "gk3/dev/report_scope.h"
 #include "gk3/graphics/blit_fx.h"
+#include "gk3/persist/class_info.h"
+#include "gk3/persist/persist.h"
 #include "gk3/resources/file_mgr.h"
 #include "gk3/resources/file_view_holder.h"
 
 namespace Gk3 {
 
 ConfigParser::ConfigParser(const char *filename, const char *basename) : _filename(filename) {
+	ClassInfo::registerObject("ConfigParser", this);
+
 	if (!basename) {
 		uint32 position = (uint32)_filename.rfind('.');
 
@@ -53,9 +57,32 @@ ConfigParser::ConfigParser(const char *filename, const char *basename) : _filena
 }
 
 ConfigParser::ConfigParser(int dynamicCtor) {
+	ClassInfo::registerObject("ConfigParser", this);
 }
 
 ConfigParser::~ConfigParser() {
+	ClassInfo::unregisterObject("ConfigParser", this);
+}
+
+ConfigParser *ConfigParser::createInstance() {
+	return new ConfigParser(0);
+}
+
+void ConfigParser::serializeFieldsCallback(ConfigParser *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
+}
+
+void ConfigParser::serializeFields(Persist *persist, int version) {
+	Persist::persistString(persist, "mFilename", &_filename);
+	Persist::persistString(persist, "mBasename", &_basename);
+}
+
+ClassInfo *ConfigParser::initClassInfo() {
+	return new ClassInfo("ConfigParser", 1, 36, 100, reinterpret_cast<CreateInstanceFunction>(&ConfigParser::createInstance), reinterpret_cast<PersistCallbackFunction>(&ConfigParser::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *ConfigParser::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ConfigParser", kInstanceKindHeap);
 }
 
 bool ConfigParser::load(bool reset) {
@@ -432,14 +459,51 @@ void ConfigScanner::parse() {
 }
 
 ConfigFile::ConfigFile(const char *filename, const char *basename) : ConfigParser(filename, basename) {
+	ClassInfo::registerObject("ConfigFile", this);
+
 	clearSections();
 }
 
 ConfigFile::ConfigFile(int dynamicCtor) : ConfigParser(dynamicCtor) {
+	ClassInfo::registerObject("ConfigFile", this);
+
 	clearSections();
 }
 
 ConfigFile::~ConfigFile() {
+	ClassInfo::unregisterObject("ConfigFile", this);
+}
+
+ConfigFile *ConfigFile::createInstance() {
+	return new ConfigFile(0);
+}
+
+void ConfigFile::serializeFieldsCallback(ConfigFile *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
+}
+
+void ConfigFile::serializeFields(Persist *persist, int version) {
+	Common::String sectionName;
+
+	if (_currentSection != _sections.end())
+		sectionName = _currentSection->first;
+
+	Persist::persistString(persist, "sectionName", &sectionName);
+
+	if (!persist->isSaving()) {
+		load(true);
+		setSection(sectionName.c_str());
+	}
+}
+
+ClassInfo *ConfigFile::initClassInfo() {
+	static const char *const parents[] = {"ConfigParser"};
+
+	return new ClassInfo("ConfigFile", 2, 60, 101, reinterpret_cast<CreateInstanceFunction>(&ConfigFile::createInstance), reinterpret_cast<PersistCallbackFunction>(&ConfigFile::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *ConfigFile::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ConfigFile", kInstanceKindHeap);
 }
 
 bool ConfigFile::load(bool reset) {
@@ -906,16 +970,50 @@ bool ConfigDupCheck::reportDuplicateKeys() {
 }
 
 StaticConfig::StaticConfig() : ConfigFile("game.cfg", "game") {
+	ClassInfo::registerObject("StaticConfig", this);
+
 	_currentMagic = 1;
 	ConfigFile::load(true);
 	mergeLocalConfig();
 }
 
 StaticConfig::StaticConfig(int dynamicCtor) : ConfigFile(dynamicCtor) {
+	ClassInfo::registerObject("StaticConfig", this);
+
 	_currentMagic = 0;
 }
 
 StaticConfig::~StaticConfig() {
+	ClassInfo::unregisterObject("StaticConfig", this);
+}
+
+StaticConfig *StaticConfig::createInstance() {
+	return new StaticConfig(0);
+}
+
+void StaticConfig::serializeFieldsCallback(StaticConfig *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
+}
+
+void StaticConfig::serializeFields(Persist *persist, int version) {
+	const uint16 defaultZero = 0;
+
+	Persist::persistValue(persist, "mCurrentMagic", &_currentMagic, &defaultZero);
+
+	if (!persist->isSaving()) {
+		clear();
+		mergeLocalConfig();
+	}
+}
+
+ClassInfo *StaticConfig::initClassInfo() {
+	static const char *const parents[] = {"ConfigFile"};
+
+	return new ClassInfo("StaticConfig", 1, 260, 200, reinterpret_cast<CreateInstanceFunction>(&StaticConfig::createInstance), reinterpret_cast<PersistCallbackFunction>(&StaticConfig::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *StaticConfig::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "StaticConfig", kInstanceKindHeap);
 }
 
 void StaticConfig::mergeLocalConfig() {

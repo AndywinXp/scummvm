@@ -30,6 +30,7 @@
 
 namespace Gk3 {
 
+class ClassInfo;
 class GMovie;
 
 class MovieControl : public Control, public GNotifyTarget {
@@ -65,6 +66,7 @@ public:
 	static void serializeFieldsCallback(MovieControl *object, Persist *persist, int version);
 	static MovieControl *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	static const Rect *pointerTo(const Rect &rect) { return &rect; }

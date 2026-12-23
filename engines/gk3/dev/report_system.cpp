@@ -96,6 +96,8 @@ void ReportScope::writeRaw(const char *text, int32 length) {
 }
 
 ReportStream::ReportStream(const char *name) : _name(name), _action(kActionLog), _output(kOutputDebugger | kOutputSharedMemory | kOutputConsole), _content(0x32F), _file(nullptr), _fileTruncate(false), _blockLevel(0), _enabled(true), _reporting(false) {
+	ClassInfo::registerObject("ReportStream", this);
+
 	if (!Gk3Engine::isDeveloperMode()) {
 		_action = kActionFatal;
 		_output = kOutputFile;
@@ -105,10 +107,21 @@ ReportStream::ReportStream(const char *name) : _name(name), _action(kActionLog),
 }
 
 ReportStream::ReportStream(int dynamicCtor) : _action(0), _output(0), _content(0), _file(nullptr), _fileTruncate(false), _blockLevel(0), _enabled(false), _reporting(false) {
+	ClassInfo::registerObject("ReportStream", this);
 }
 
 ReportStream::~ReportStream() {
+	ClassInfo::unregisterObject("ReportStream", this);
+
 	releaseFile();
+}
+
+ClassInfo *ReportStream::initClassInfo() {
+	return new ClassInfo("ReportStream", 1, 84, 500, reinterpret_cast<CreateInstanceFunction>(&ReportStream::createInstance), reinterpret_cast<PersistCallbackFunction>(&ReportStream::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *ReportStream::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ReportStream", kInstanceKindHeap);
 }
 
 ReportStream *ReportStream::createInstance() {
@@ -586,6 +599,8 @@ void ReportStream::disableFileOutput(const char *operation) {
 }
 
 ReportMgr::ReportMgr() : _warnings(nullptr), _errors(nullptr) {
+	ClassInfo::registerObject("ReportMgr", this);
+
 	bool developer = Gk3Engine::isDeveloperMode();
 	int32 count = developer ? kDeveloperStreamCount : kProductionStreamCount;
 
@@ -667,9 +682,21 @@ ReportMgr::ReportMgr() : _warnings(nullptr), _errors(nullptr) {
 }
 
 ReportMgr::ReportMgr(int dynamicCtor) : ParentControl(dynamicCtor), _warnings(nullptr), _errors(nullptr) {
+	ClassInfo::registerObject("ReportMgr", this);
 }
 
 ReportMgr::~ReportMgr() {
+	ClassInfo::unregisterObject("ReportMgr", this);
+}
+
+ClassInfo *ReportMgr::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("ReportMgr", 2, 240, 200, reinterpret_cast<CreateInstanceFunction>(&ReportMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&ReportMgr::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *ReportMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ReportMgr", kInstanceKindHeap);
 }
 
 ReportMgr *ReportMgr::createInstance() {
@@ -1002,6 +1029,8 @@ int ReportMgr::callPrintStringX(SheepCall *call) {
 }
 
 ReportIndicator::ReportIndicator(const char *fontName1, const char *fontName2, int top) : Control(), _nextTime(0), _currentCount(0), _totalCount(0) {
+	ClassInfo::registerObject("ReportIndicator", this);
+
 	_font1 = g_engine->getFontMgr()->getFont(fontName1);
 	_font2 = g_engine->getFontMgr()->getFont(fontName2);
 	_currentFont = _font1;
@@ -1009,9 +1038,21 @@ ReportIndicator::ReportIndicator(const char *fontName1, const char *fontName2, i
 }
 
 ReportIndicator::ReportIndicator(int dynamicCtor) : Control(dynamicCtor), _font1(nullptr), _font2(nullptr), _currentFont(nullptr), _nextTime(0), _currentCount(0), _totalCount(0) {
+	ClassInfo::registerObject("ReportIndicator", this);
 }
 
 ReportIndicator::~ReportIndicator() {
+	ClassInfo::unregisterObject("ReportIndicator", this);
+}
+
+ClassInfo *ReportIndicator::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("ReportIndicator", 2, 68, 500, reinterpret_cast<CreateInstanceFunction>(&ReportIndicator::createInstance), reinterpret_cast<PersistCallbackFunction>(&ReportIndicator::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *ReportIndicator::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ReportIndicator", kInstanceKindHeap);
 }
 
 ReportIndicator *ReportIndicator::createInstance() {
@@ -1141,6 +1182,8 @@ void ReportIndicator::draw(int surface, const RectList *clip) {
 }
 
 ReportGraph::ReportGraph(const Rect *rect, uint32 backgroundColor, uint32 foregroundColor, uint32 peakColor) : SpriteControl(rect), _moveResizeUtil(0xFFFF, 0xFFFF) {
+	ClassInfo::registerObject("ReportGraph", this);
+
 	_moveResizeUtil.setControl(this);
 	_moveResizeUtil.setConstrainRect(g_engine->getScreenRect());
 	_background = backgroundColor;
@@ -1152,10 +1195,23 @@ ReportGraph::ReportGraph(const Rect *rect, uint32 backgroundColor, uint32 foregr
 }
 
 ReportGraph::ReportGraph(int dynamicCtor) : SpriteControl(dynamicCtor), _moveResizeUtil(dynamicCtor), _backInvalid(false), _background(0), _foreground(0), _peak(0), _scale(0.0f) {
+	ClassInfo::registerObject("ReportGraph", this);
 }
 
 ReportGraph::~ReportGraph() {
+	ClassInfo::unregisterObject("ReportGraph", this);
+
 	_backBuffer.release();
+}
+
+ClassInfo *ReportGraph::initClassInfo() {
+	static const char *const parents[] = {"SpriteControl"};
+
+	return new ClassInfo("ReportGraph", 2, 248, 500, reinterpret_cast<CreateInstanceFunction>(&ReportGraph::createInstance), reinterpret_cast<PersistCallbackFunction>(&ReportGraph::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *ReportGraph::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ReportGraph", kInstanceKindHeap);
 }
 
 ReportGraph *ReportGraph::createInstance() {

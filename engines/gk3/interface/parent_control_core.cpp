@@ -32,21 +32,37 @@
 namespace Gk3 {
 
 ParentControl::ParentControl() : SpriteControl(), _childControls(5), _eventHandlers(5), _broadcastTargets(5), _sparseRects(false) {
+	ClassInfo::registerObject("ParentControl", this);
 }
 
 ParentControl::ParentControl(const Rect *rect) : SpriteControl(rect), _childControls(5), _eventHandlers(5), _broadcastTargets(5), _sparseRects(false) {
+	ClassInfo::registerObject("ParentControl", this);
 }
 
 ParentControl::ParentControl(const Point *position, int sprite) : SpriteControl(position, sprite), _childControls(5), _eventHandlers(5), _broadcastTargets(5), _sparseRects(false) {
+	ClassInfo::registerObject("ParentControl", this);
 }
 
 ParentControl::ParentControl(const ParentControl &other) : SpriteControl(other), _childControls(5), _eventHandlers(5), _broadcastTargets(5), _sparseRects(other._sparseRects) {
+	ClassInfo::registerObject("ParentControl", this);
 }
 
 ParentControl::ParentControl(int dynamicCtor) : SpriteControl(dynamicCtor), _childControls(5), _eventHandlers(5), _broadcastTargets(5), _sparseRects(false) {
+	ClassInfo::registerObject("ParentControl", this);
 }
 
 ParentControl::~ParentControl() {
+	ClassInfo::unregisterObject("ParentControl", this);
+}
+
+ClassInfo *ParentControl::initClassInfo() {
+	static const char *const parents[] = {"SpriteControl"};
+
+	return new ClassInfo("ParentControl", 1, 196, 500, reinterpret_cast<CreateInstanceFunction>(&ParentControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&ParentControl::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *ParentControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ParentControl", kInstanceKindHeap);
 }
 
 ParentControl *ParentControl::createInstance() {

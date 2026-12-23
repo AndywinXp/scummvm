@@ -87,6 +87,7 @@ public:
 	static void serializeFieldsCallback(StageMgr *object, Persist *persist, int version);
 	static StageMgr *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	friend class App;

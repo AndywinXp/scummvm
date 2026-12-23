@@ -55,6 +55,7 @@ public:
 	static void serializeFieldsCallback(GameState *object, Persist *persist, int version);
 	static GameState *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	friend class UITranslator;

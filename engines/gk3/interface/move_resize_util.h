@@ -65,6 +65,7 @@ public:
 	static void serializeFieldsCallback(MoveResizeUtil *object, Persist *persist, int version);
 	static MoveResizeUtil *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Control *_control;

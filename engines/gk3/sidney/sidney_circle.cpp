@@ -28,13 +28,26 @@
 namespace Gk3 {
 
 SidneyCircle::SidneyCircle() : _center(0, 0), _radius(0) {
+	ClassInfo::registerObject("SidneyCircle", this);
 	_primitiveType = kTypeCircle;
 }
 
 SidneyCircle::SidneyCircle(int dynamicCtor) : SidneyPrimitive(dynamicCtor), _center(0, 0), _radius(0) {
+	ClassInfo::registerObject("SidneyCircle", this);
 }
 
 SidneyCircle::~SidneyCircle() {
+	ClassInfo::unregisterObject("SidneyCircle", this);
+}
+
+ClassInfo *SidneyCircle::initClassInfo() {
+	static const char *const parents[] = {"SidneyPrimitive"};
+
+	return new ClassInfo("SidneyCircle", 1, 64, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyCircle::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyCircle::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyCircle::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyCircle", kInstanceKindHeap);
 }
 
 SidneyCircle *SidneyCircle::createInstance() {

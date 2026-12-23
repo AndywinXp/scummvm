@@ -24,6 +24,7 @@
 #include "gk3/game/position_spec.h"
 #include "gk3/game/region_coll.h"
 #include "gk3/game/region_spec.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 
 namespace Gk3 {
@@ -31,12 +32,16 @@ namespace Gk3 {
 static const float kRadiansToDegrees = 57.295776f;
 
 Position::Position() : Subject(), _heading(2147483648.0f) {
+	ClassInfo::registerObject("Position", this);
+
 	_position.x = 2147483648.0f;
 	_position.y = 0.0f;
 	_position.z = 0.0f;
 }
 
 Position::Position(const PositionSpec &spec) : Subject() {
+	ClassInfo::registerObject("Position", this);
+
 	_position.x = spec.position.x;
 	_position.y = spec.position.y;
 	_position.z = spec.position.z;
@@ -45,12 +50,25 @@ Position::Position(const PositionSpec &spec) : Subject() {
 }
 
 Position::Position(int dynamicCtor) : Subject(dynamicCtor), _heading(0.0f) {
+	ClassInfo::registerObject("Position", this);
+
 	_position.x = 0.0f;
 	_position.y = 0.0f;
 	_position.z = 0.0f;
 }
 
 Position::~Position() {
+	ClassInfo::unregisterObject("Position", this);
+}
+
+void *Position::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Position", kInstanceKindHeap);
+}
+
+ClassInfo *Position::initClassInfo() {
+	static const char *const parents[] = {"Subject"};
+
+	return new ClassInfo("Position", 1, 56, 500, reinterpret_cast<CreateInstanceFunction>(&Position::createInstance), reinterpret_cast<PersistCallbackFunction>(&Position::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 Position *Position::createInstance() {
@@ -122,12 +140,23 @@ bool PositionSpec::operator==(const PositionSpec &other) const {
 }
 
 RegionColl::RegionColl() {
+	ClassInfo::registerObject("RegionColl", this);
 }
 
 RegionColl::RegionColl(int dynamicCtor) {
+	ClassInfo::registerObject("RegionColl", this);
 }
 
 RegionColl::~RegionColl() {
+	ClassInfo::unregisterObject("RegionColl", this);
+}
+
+void *RegionColl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "RegionColl", kInstanceKindHeap);
+}
+
+ClassInfo *RegionColl::initClassInfo() {
+	return new ClassInfo("RegionColl", 1, 16, 500, reinterpret_cast<CreateInstanceFunction>(&RegionColl::createInstance), reinterpret_cast<PersistCallbackFunction>(&RegionColl::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 RegionColl *RegionColl::createInstance() {

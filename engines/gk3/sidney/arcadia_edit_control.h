@@ -42,6 +42,7 @@ public:
 	static void serializeFieldsCallback(ArcadiaEditControl *object, Persist *persist, int version);
 	static ArcadiaEditControl *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	SidneyTranslateScreen *_parent;

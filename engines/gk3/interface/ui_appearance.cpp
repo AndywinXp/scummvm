@@ -34,12 +34,23 @@
 namespace Gk3 {
 
 AlphaFader::AlphaFader() : _control(nullptr), _useSystemTime(false), _maxOpacity(1.0f), _minOpacity(0.0f), _hideTime(1000), _showTime(500), _state(3), _startTime(0) {
+	ClassInfo::registerObject("AlphaFader", this);
 }
 
 AlphaFader::AlphaFader(int dynamicCtor) : _control(nullptr), _useSystemTime(false), _maxOpacity(1.0f), _minOpacity(0.0f), _hideTime(0), _showTime(0), _state(0), _startTime(0) {
+	ClassInfo::registerObject("AlphaFader", this);
 }
 
 AlphaFader::~AlphaFader() {
+	ClassInfo::unregisterObject("AlphaFader", this);
+}
+
+ClassInfo *AlphaFader::initClassInfo() {
+	return new ClassInfo("AlphaFader", 1, 56, 500, reinterpret_cast<CreateInstanceFunction>(&AlphaFader::createInstance), reinterpret_cast<PersistCallbackFunction>(&AlphaFader::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *AlphaFader::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "AlphaFader", kInstanceKindHeap);
 }
 
 AlphaFader *AlphaFader::createInstance() {
@@ -192,6 +203,8 @@ void AlphaFader::setOpacity(float opacity) {
 }
 
 AppearanceUtil::AppearanceUtil() : _control(nullptr), _tileBackground(0), _colorBackground(0), _opacity(1.0f) {
+	ClassInfo::registerObject("AppearanceUtil", this);
+
 	_upperLeftCorner = g_engine->getSprite("s_box_corner_tl", 0, 0);
 	_lowerRightCorner = g_engine->getSprite("s_box_corner_br", 0, 0);
 	_lowerLeftCorner = g_engine->getSprite("s_box_corner_bl", 0, 0);
@@ -201,10 +214,21 @@ AppearanceUtil::AppearanceUtil() : _control(nullptr), _tileBackground(0), _color
 }
 
 AppearanceUtil::AppearanceUtil(int dynamicCtor) : _control(nullptr), _upperLeftCorner(0), _lowerRightCorner(0), _lowerLeftCorner(0), _upperRightCorner(0), _verticalBorder(0), _horizontalBorder(0), _tileBackground(0), _colorBackground(0), _opacity(0.0f) {
+	ClassInfo::registerObject("AppearanceUtil", this);
 }
 
 AppearanceUtil::~AppearanceUtil() {
+	ClassInfo::unregisterObject("AppearanceUtil", this);
+
 	_cachedSurface.release();
+}
+
+ClassInfo *AppearanceUtil::initClassInfo() {
+	return new ClassInfo("AppearanceUtil", 3, 48, 500, reinterpret_cast<CreateInstanceFunction>(&AppearanceUtil::createInstance), reinterpret_cast<PersistCallbackFunction>(&AppearanceUtil::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *AppearanceUtil::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "AppearanceUtil", kInstanceKindHeap);
 }
 
 AppearanceUtil *AppearanceUtil::createInstance() {

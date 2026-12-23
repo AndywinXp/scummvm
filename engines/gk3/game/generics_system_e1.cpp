@@ -494,7 +494,7 @@ int Generics::screenShotX(int frontBuffer, const char *fileName) {
 		sprite.blitFrom(g_engine->getPrimarySprite(), &zero, nullptr);
 	}
 
-	if (!g_engine->getApp()->getDebugMgr()->getFlag(10)) {
+	if (!g_engine->getDebugManagerFlag(10)) {
 		Font *font = g_engine->getFontMgr()->getFont("f_dodgenburn16");
 		if (font) {
 			TimeDate now;

@@ -64,17 +64,33 @@ const Vec3 BridgeScene::kBlockOffsets[9] = {
 };
 
 BridgeScene::BridgeScene() : Scene(), GNotifyTarget(), _cameraController(nullptr), _gabeAnimating(false), _blockAnimating(false), _glimmerOn(false), _glimmerStart(false), _approachedPuzzle(false), _startTime(0), _beginTime(0), _checkTime(0), _timeBetweenTiles(0), _oldCurTile(0), _stillGlowing(0), _curBlockPos(0) {
+	ClassInfo::registerObject("BridgeScene", this);
+
 	for (int i = 0; i < 9; i++)
 		_showTile[i] = 0;
 }
 
 BridgeScene::BridgeScene(int dynamicCtor) : Scene(dynamicCtor), GNotifyTarget(dynamicCtor), _cameraController(nullptr), _cameraAngle(dynamicCtor), _gabeAnimating(false), _blockAnimating(false), _glimmerOn(false), _glimmerStart(false), _approachedPuzzle(false), _startTime(0), _beginTime(0), _checkTime(0), _timeBetweenTiles(0), _oldCurTile(0), _stillGlowing(0), _curBlockPos(0) {
+	ClassInfo::registerObject("BridgeScene", this);
+
 	for (int i = 0; i < 9; i++)
 		_showTile[i] = 0;
 }
 
 BridgeScene::~BridgeScene() {
+	ClassInfo::unregisterObject("BridgeScene", this);
+
 	delete _cameraController;
+}
+
+void *BridgeScene::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "BridgeScene", kInstanceKindHeap);
+}
+
+ClassInfo *BridgeScene::initClassInfo() {
+	static const char *const parents[] = {"Scene", "GNotifyTarget"};
+
+	return new ClassInfo("BridgeScene", 3, 504, 500, reinterpret_cast<CreateInstanceFunction>(&BridgeScene::createInstance), reinterpret_cast<PersistCallbackFunction>(&BridgeScene::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 BridgeScene *BridgeScene::createInstance() {
@@ -675,12 +691,25 @@ bool BridgeScene::onModelHover(const Point *point, const Common::String *modelNa
 }
 
 BridgeViewport::BridgeViewport(SceneData *sceneData, const Rect *rect) : Viewport(sceneData, rect), _scene(nullptr) {
+	ClassInfo::registerObject("BridgeViewport", this);
 }
 
 BridgeViewport::BridgeViewport(int dynamicCtor) : Viewport(dynamicCtor), _scene(nullptr) {
+	ClassInfo::registerObject("BridgeViewport", this);
 }
 
 BridgeViewport::~BridgeViewport() {
+	ClassInfo::unregisterObject("BridgeViewport", this);
+}
+
+void *BridgeViewport::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "BridgeViewport", kInstanceKindHeap);
+}
+
+ClassInfo *BridgeViewport::initClassInfo() {
+	static const char *const parents[] = {"Viewport"};
+
+	return new ClassInfo("BridgeViewport", 1, 60, 500, reinterpret_cast<CreateInstanceFunction>(&BridgeViewport::createInstance), reinterpret_cast<PersistCallbackFunction>(&BridgeViewport::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 BridgeViewport *BridgeViewport::createInstance() {

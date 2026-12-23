@@ -63,6 +63,7 @@ public:
 	static void serializeFieldsCallback(SidneyScrollMap *object, Persist *persist, int version);
 	static SidneyScrollMap *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	SidneyMainMap *_mainMap;

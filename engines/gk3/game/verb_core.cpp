@@ -401,6 +401,7 @@ bool VerbTable::isCoded(int verb) {
 }
 
 VerbNode::VerbNode(int nounId, int verbId, int caseNumber, const ActionParams *actionParams) {
+	ClassInfo::registerObject("VerbNode", this);
 	noun = nounId;
 	verb = verbId;
 	caseList = new CaseNode(nounId, verbId, caseNumber, actionParams);
@@ -408,6 +409,7 @@ VerbNode::VerbNode(int nounId, int verbId, int caseNumber, const ActionParams *a
 }
 
 VerbNode::VerbNode(int dynamicCtor) {
+	ClassInfo::registerObject("VerbNode", this);
 	noun = 0;
 	verb = 0;
 	caseList = nullptr;
@@ -415,12 +417,22 @@ VerbNode::VerbNode(int dynamicCtor) {
 }
 
 VerbNode::~VerbNode() {
+	ClassInfo::unregisterObject("VerbNode", this);
+
 	while (caseList) {
 		CaseNode *node = caseList;
 
 		caseList = node->next;
 		delete node;
 	}
+}
+
+ClassInfo *VerbNode::initClassInfo() {
+	return new ClassInfo("VerbNode", 1, 16, 500, reinterpret_cast<CreateInstanceFunction>(&VerbNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&VerbNode::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *VerbNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "VerbNode", kInstanceKindHeap);
 }
 
 VerbNode *VerbNode::createInstance() {
@@ -547,6 +559,7 @@ void VerbChooser::ButtonArray::deleteItem(void *item) {
 }
 
 VerbChooser::VerbChooser(NounObject *object, const Point *position, bool topics) {
+	ClassInfo::registerObject("VerbChooser", this);
 	_trap = nullptr;
 	_inspectButton = nullptr;
 	_unInspectButton = nullptr;
@@ -562,6 +575,7 @@ VerbChooser::VerbChooser(NounObject *object, const Point *position, bool topics)
 }
 
 VerbChooser::VerbChooser(NounObject *object, bool topics) {
+	ClassInfo::registerObject("VerbChooser", this);
 	_trap = nullptr;
 	_inspectButton = nullptr;
 	_unInspectButton = nullptr;
@@ -581,6 +595,7 @@ VerbChooser::VerbChooser(NounObject *object, bool topics) {
 }
 
 VerbChooser::VerbChooser(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor) {
+	ClassInfo::registerObject("VerbChooser", this);
 	_object = nullptr;
 	_trap = nullptr;
 	_position = Point(0, 0);
@@ -593,6 +608,7 @@ VerbChooser::VerbChooser(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyT
 }
 
 VerbChooser::~VerbChooser() {
+	ClassInfo::unregisterObject("VerbChooser", this);
 	g_engine->setCurrentVerbChooser(nullptr);
 	callEndConversation(true);
 	_owningLayer->removeChild(this);
@@ -606,6 +622,16 @@ VerbChooser::~VerbChooser() {
 
 	_buttons.deleteAll();
 	delete _trap;
+}
+
+ClassInfo *VerbChooser::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("VerbChooser", 1, 296, 500, reinterpret_cast<CreateInstanceFunction>(&VerbChooser::createInstance), reinterpret_cast<PersistCallbackFunction>(&VerbChooser::serializeFieldsCallback), reinterpret_cast<PersistStaticsFunction>(&VerbChooser::serializeStatics), 2, parents);
+}
+
+void *VerbChooser::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "VerbChooser", kInstanceKindHeap);
 }
 
 VerbChooser *VerbChooser::createInstance() {
@@ -1103,14 +1129,27 @@ VerbChooser *VerbChooser::create(NounObject *object, bool topics) {
 }
 
 TopicPopupCallback::TopicPopupCallback(NounObject *object) {
+	ClassInfo::registerObject("TopicPopupCallback", this);
 	_object = object;
 }
 
 TopicPopupCallback::TopicPopupCallback(int dynamicCtor) {
+	ClassInfo::registerObject("TopicPopupCallback", this);
 	_object = nullptr;
 }
 
 TopicPopupCallback::~TopicPopupCallback() {
+	ClassInfo::unregisterObject("TopicPopupCallback", this);
+}
+
+ClassInfo *TopicPopupCallback::initClassInfo() {
+	static const char *const parents[] = {"Callback"};
+
+	return new ClassInfo("TopicPopupCallback", 1, 12, 500, reinterpret_cast<CreateInstanceFunction>(&TopicPopupCallback::createInstance), reinterpret_cast<PersistCallbackFunction>(&TopicPopupCallback::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *TopicPopupCallback::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "TopicPopupCallback", kInstanceKindHeap);
 }
 
 void TopicPopupCallback::execute() {

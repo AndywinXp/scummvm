@@ -63,6 +63,7 @@ public:
 	static void serializeFieldsCallback(RCBarPopper *object, Persist *persist, int version);
 	static RCBarPopper *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	RefPtr<RCBarData> _spec;

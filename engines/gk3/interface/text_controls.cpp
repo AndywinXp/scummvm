@@ -41,12 +41,25 @@ namespace Gk3 {
 static const int32 kTextBoxMaxLines = 20;
 
 TextControl::TextControl() : Control(), _borderWidth(0), _font(nullptr), _center(false), _centerMethod(1), _blink(false), _blinkOn(false), _blinkStartTime(0), _blinkRate(0) {
+	ClassInfo::registerObject("TextControl", this);
 }
 
 TextControl::TextControl(int dynamicCtor) : Control(dynamicCtor), _borderWidth(0), _font(nullptr), _center(false), _centerMethod(0), _blink(false), _blinkOn(false), _blinkStartTime(0), _blinkRate(0) {
+	ClassInfo::registerObject("TextControl", this);
 }
 
 TextControl::~TextControl() {
+	ClassInfo::unregisterObject("TextControl", this);
+}
+
+void *TextControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "TextControl", kInstanceKindHeap);
+}
+
+ClassInfo *TextControl::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("TextControl", 2, 88, 500, reinterpret_cast<CreateInstanceFunction>(&TextControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&TextControl::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 TextControl *TextControl::createInstance() {
@@ -194,12 +207,25 @@ void TextControl::draw(int surface, const RectList *clip) {
 }
 
 TextBox::TextBox() : Control(), _font(nullptr), _center(true), _numLines(0), _yOffset(0) {
+	ClassInfo::registerObject("TextBox", this);
 }
 
 TextBox::TextBox(int dynamicCtor) : Control(dynamicCtor), _font(nullptr), _center(false), _numLines(0), _yOffset(0) {
+	ClassInfo::registerObject("TextBox", this);
 }
 
 TextBox::~TextBox() {
+	ClassInfo::unregisterObject("TextBox", this);
+}
+
+void *TextBox::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "TextBox", kInstanceKindHeap);
+}
+
+ClassInfo *TextBox::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("TextBox", 4, 172, 500, reinterpret_cast<CreateInstanceFunction>(&TextBox::createInstance), reinterpret_cast<PersistCallbackFunction>(&TextBox::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 TextBox *TextBox::createInstance() {
@@ -315,6 +341,7 @@ bool TextNotifyEntry::persist(Persist *persist, const char *label) {
 }
 
 SelectionDisplayBox::SelectionDisplayBox(int32 x, int32 y, int32 width, int32 height, const Notify *abortNotify) : ParentControl(), GNotifyTarget(), _selectionBar(0xFFFFFF, 0.5f), _trap(nullptr), _font(nullptr) {
+	ClassInfo::registerObject("SelectionDisplayBox", this);
 	_abortNotify.setTarget(0);
 	_abortNotify.setCode(0);
 
@@ -343,11 +370,13 @@ SelectionDisplayBox::SelectionDisplayBox(int32 x, int32 y, int32 width, int32 he
 }
 
 SelectionDisplayBox::SelectionDisplayBox(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _selectionBar(dynamicCtor), _appearance(dynamicCtor), _trap(nullptr), _font(nullptr) {
+	ClassInfo::registerObject("SelectionDisplayBox", this);
 	_abortNotify.setTarget(0);
 	_abortNotify.setCode(0);
 }
 
 SelectionDisplayBox::~SelectionDisplayBox() {
+	ClassInfo::unregisterObject("SelectionDisplayBox", this);
 	InterfaceMgr::getTopOrPendingLayer()->removeChild(_trap);
 	delete _trap;
 
@@ -355,6 +384,16 @@ SelectionDisplayBox::~SelectionDisplayBox() {
 		delete _text[i];
 
 	_text.clear();
+}
+
+void *SelectionDisplayBox::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SelectionDisplayBox", kInstanceKindHeap);
+}
+
+ClassInfo *SelectionDisplayBox::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("SelectionDisplayBox", 2, 420, 500, reinterpret_cast<CreateInstanceFunction>(&SelectionDisplayBox::createInstance), reinterpret_cast<PersistCallbackFunction>(&SelectionDisplayBox::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 SelectionDisplayBox *SelectionDisplayBox::createInstance() {

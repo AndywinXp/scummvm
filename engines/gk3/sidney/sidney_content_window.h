@@ -60,6 +60,7 @@ public:
 	static void serializeFieldsCallback(SidneyContentWindow *object, Persist *persist, int version);
 	static SidneyContentWindow *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Cow *_parser;

@@ -64,6 +64,7 @@ public:
 	static void serializeFieldsCallback(Viewport *object, Persist *persist, int version);
 	static Viewport *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	static int updateModelLightFromFloor(GModel *model, void *argument);
 

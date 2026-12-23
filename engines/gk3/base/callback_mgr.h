@@ -42,6 +42,7 @@ public:
 
 	static void *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Common::HashMap<int, Callback *> _callbacks;

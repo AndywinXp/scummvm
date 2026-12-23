@@ -51,12 +51,21 @@ static const int32 kContentScrollBarWidth = 9;
 static const int32 kContentScrollBarArrowStep = 15;
 
 SidneyContentNode::SidneyContentNode() : Control(), _x(0), _y(0) {
+	ClassInfo::registerObject("SidneyContentNode", this);
 }
 
 SidneyContentNode::SidneyContentNode(int dynamicCtor) : Control(dynamicCtor), _x(0), _y(0) {
+	ClassInfo::registerObject("SidneyContentNode", this);
 }
 
 SidneyContentNode::~SidneyContentNode() {
+	ClassInfo::unregisterObject("SidneyContentNode", this);
+}
+
+ClassInfo *SidneyContentNode::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("SidneyContentNode", 1, 52, 500, nullptr, reinterpret_cast<PersistCallbackFunction>(&SidneyContentNode::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 void SidneyContentNode::serializeFieldsCallback(SidneyContentNode *object, Persist *persist, int version) {
@@ -77,12 +86,25 @@ void SidneyContentNode::getXY(int32 *x, int32 *y) {
 }
 
 SidneyContentNodeImage::SidneyContentNodeImage() : SidneyContentNode(), _dirty(false), _width(0), _sprite(0) {
+	ClassInfo::registerObject("SidneyContentNodeImage", this);
 }
 
 SidneyContentNodeImage::SidneyContentNodeImage(int dynamicCtor) : SidneyContentNode(dynamicCtor), _dirty(false), _width(0), _sprite(0) {
+	ClassInfo::registerObject("SidneyContentNodeImage", this);
 }
 
 SidneyContentNodeImage::~SidneyContentNodeImage() {
+	ClassInfo::unregisterObject("SidneyContentNodeImage", this);
+}
+
+ClassInfo *SidneyContentNodeImage::initClassInfo() {
+	static const char *const parents[] = {"SidneyContentNode"};
+
+	return new ClassInfo("SidneyContentNodeImage", 1, 64, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyContentNodeImage::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyContentNodeImage::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyContentNodeImage::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyContentNodeImage", kInstanceKindHeap);
 }
 
 SidneyContentNodeImage *SidneyContentNodeImage::createInstance() {
@@ -232,14 +254,27 @@ bool SidneyContentNodeText::LinkArea::persist(Persist *persist, const char *name
 }
 
 SidneyContentNodeText::SidneyContentNodeText() : SidneyContentNode(), _width(480), _height(0), _firstLineIndent(0), _dirty(true), _numLines(0) {
+	ClassInfo::registerObject("SidneyContentNodeText", this);
 	_textSprite.create("sidneycontentnodetext", 1, 1, 0);
 }
 
 SidneyContentNodeText::SidneyContentNodeText(int dynamicCtor) : SidneyContentNode(dynamicCtor), _width(0), _height(0), _firstLineIndent(0), _dirty(false), _numLines(0) {
+	ClassInfo::registerObject("SidneyContentNodeText", this);
 }
 
 SidneyContentNodeText::~SidneyContentNodeText() {
+	ClassInfo::unregisterObject("SidneyContentNodeText", this);
 	_textSprite.release();
+}
+
+ClassInfo *SidneyContentNodeText::initClassInfo() {
+	static const char *const parents[] = {"SidneyContentNode"};
+
+	return new ClassInfo("SidneyContentNodeText", 3, 224, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyContentNodeText::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyContentNodeText::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyContentNodeText::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyContentNodeText", kInstanceKindHeap);
 }
 
 SidneyContentNodeText *SidneyContentNodeText::createInstance() {
@@ -699,14 +734,27 @@ void SidneyContentNodeText::draw(int surface, const RectList *clip) {
 }
 
 SidneyContentNodeList::SidneyContentNodeList() : SidneyContentNodeText(), _sprite(0) {
+	ClassInfo::registerObject("SidneyContentNodeList", this);
 	_sprite = g_engine->getSprite("sidneybullet", 0, 0);
 	_firstLineIndent = g_engine->getSpriteSize(_sprite)->x + kContentBulletGap;
 }
 
 SidneyContentNodeList::SidneyContentNodeList(int dynamicCtor) : SidneyContentNodeText(dynamicCtor), _sprite(0) {
+	ClassInfo::registerObject("SidneyContentNodeList", this);
 }
 
 SidneyContentNodeList::~SidneyContentNodeList() {
+	ClassInfo::unregisterObject("SidneyContentNodeList", this);
+}
+
+ClassInfo *SidneyContentNodeList::initClassInfo() {
+	static const char *const parents[] = {"SidneyContentNodeText"};
+
+	return new ClassInfo("SidneyContentNodeList", 1, 232, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyContentNodeList::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyContentNodeList::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyContentNodeList::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyContentNodeList", kInstanceKindHeap);
 }
 
 SidneyContentNodeList *SidneyContentNodeList::createInstance() {
@@ -762,12 +810,25 @@ void SidneyContentNodeList::draw(int surface, const RectList *clip) {
 }
 
 SidneyContentNodeP::SidneyContentNodeP() : SidneyContentNode(), _height(0), _width(0) {
+	ClassInfo::registerObject("SidneyContentNodeP", this);
 }
 
 SidneyContentNodeP::SidneyContentNodeP(int dynamicCtor) : SidneyContentNode(dynamicCtor), _height(0), _width(0) {
+	ClassInfo::registerObject("SidneyContentNodeP", this);
 }
 
 SidneyContentNodeP::~SidneyContentNodeP() {
+	ClassInfo::unregisterObject("SidneyContentNodeP", this);
+}
+
+ClassInfo *SidneyContentNodeP::initClassInfo() {
+	static const char *const parents[] = {"SidneyContentNode"};
+
+	return new ClassInfo("SidneyContentNodeP", 1, 64, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyContentNodeP::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyContentNodeP::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyContentNodeP::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyContentNodeP", kInstanceKindHeap);
 }
 
 SidneyContentNodeP *SidneyContentNodeP::createInstance() {
@@ -812,13 +873,16 @@ bool SidneyContentNodeP::getLinkAt(int32 x, int32 y, Common::String &link) {
 }
 
 SidneyContentWindow::SidneyContentWindow() : ParentControl(), ScrollTarget(), _parser(nullptr), _scrollBar(nullptr), _pos(0), _drawWidth(0), _parent(nullptr), _textControl(), _backdrop(0, 1.0f) {
+	ClassInfo::registerObject("SidneyContentWindow", this);
 	createParser();
 }
 
 SidneyContentWindow::SidneyContentWindow(int dynamicCtor) : ParentControl(dynamicCtor), ScrollTarget(dynamicCtor), _parser(nullptr), _scrollBar(nullptr), _pos(0), _drawWidth(0), _parent(nullptr), _textControl(dynamicCtor), _backdrop(dynamicCtor) {
+	ClassInfo::registerObject("SidneyContentWindow", this);
 }
 
 SidneyContentWindow::~SidneyContentWindow() {
+	ClassInfo::unregisterObject("SidneyContentWindow", this);
 	delete _scrollBar;
 	delete _parser;
 	g_engine->setSidneyContentParser(nullptr);
@@ -829,6 +893,16 @@ SidneyContentWindow::~SidneyContentWindow() {
 	}
 
 	removeChild(&_backdrop);
+}
+
+ClassInfo *SidneyContentWindow::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "ScrollTarget"};
+
+	return new ClassInfo("SidneyContentWindow", 3, 416, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyContentWindow::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyContentWindow::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *SidneyContentWindow::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyContentWindow", kInstanceKindHeap);
 }
 
 SidneyContentWindow *SidneyContentWindow::createInstance() {

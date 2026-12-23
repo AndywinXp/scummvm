@@ -62,6 +62,7 @@
 #include "gk3/interface/layer_mgr.h"
 #include "gk3/interface/ui_translator.h"
 #include "gk3/interface/wait_cursor.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/game_loader.h"
 #include "gk3/persist/game_saver.h"
 #include "gk3/resources/barn_file_mgr.h"
@@ -91,6 +92,7 @@ Common::Error Gk3Engine::run() {
 
 	initialize();
 	_soundMgr = new GDSoundMgr();
+	ClassInfo::findByName("GSoundMgr")->registerHeapInstance(_soundMgr, kInstanceKindCore);
 	initDisplayState();
 	initGraphics();
 	onStartup();
@@ -459,17 +461,6 @@ int Gk3Engine::onWindowMessage(uint32 message, uint16 wParamLow, int32 lParam) {
 	g_system->getTimeAndDate(_startTime);
 
 	switch (message) {
-	case kMessageActivate:
-	case kMessageActivateApp:
-		setRedrawFrames(2);
-		_buttonState = getButtonAndModifierState(1) & 0xF8;
-
-		if (_dragging) {
-			_dragging = false;
-			_app->getInterfaceMgr()->dispatchMouseButtonEvent(&_mousePos, _buttonState, &EventHandler::onDragEnd);
-		}
-
-		return 0;
 	case kMessageClose:
 		return _app->handleCloseInput();
 	case kMessageCommand:

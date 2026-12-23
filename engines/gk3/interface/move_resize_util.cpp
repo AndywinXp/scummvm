@@ -38,6 +38,8 @@
 namespace Gk3 {
 
 MoveResizeUtil::MoveResizeUtil(uint32 modes, uint32 options) : _control(nullptr), _modes(modes), _options(options), _constrainRect(0, 0, 0, 0), _borderRect(8, 8, 8, 8), _minSize(10, 10), _maxSize(0, 0), _statsBackground(0), _dragOffset(0, 0), _currentDrag(0) {
+	ClassInfo::registerObject("MoveResizeUtil", this);
+
 	CursorMgr *cursorMgr = g_engine->getApp()->getCursorMgr();
 
 	_verticalResizeCursor = cursorMgr->getSpec("c_dragresizev", 0);
@@ -49,9 +51,19 @@ MoveResizeUtil::MoveResizeUtil(uint32 modes, uint32 options) : _control(nullptr)
 }
 
 MoveResizeUtil::MoveResizeUtil(int dynamicCtor) : _control(nullptr), _modes(0), _options(0), _constrainRect(0, 0, 0, 0), _borderRect(0, 0, 0, 0), _minSize(0, 0), _maxSize(0, 0), _verticalResizeCursor(nullptr), _horizontalResizeCursor(nullptr), _diagonal1ResizeCursor(nullptr), _diagonal2ResizeCursor(nullptr), _moveCursor(nullptr), _statsFont(nullptr), _statsBackground(0), _dragOffset(0, 0), _currentDrag(0) {
+	ClassInfo::registerObject("MoveResizeUtil", this);
 }
 
 MoveResizeUtil::~MoveResizeUtil() {
+	ClassInfo::unregisterObject("MoveResizeUtil", this);
+}
+
+ClassInfo *MoveResizeUtil::initClassInfo() {
+	return new ClassInfo("MoveResizeUtil", 1, 104, 500, reinterpret_cast<CreateInstanceFunction>(&MoveResizeUtil::createInstance), reinterpret_cast<PersistCallbackFunction>(&MoveResizeUtil::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *MoveResizeUtil::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "MoveResizeUtil", kInstanceKindHeap);
 }
 
 MoveResizeUtil *MoveResizeUtil::createInstance() {

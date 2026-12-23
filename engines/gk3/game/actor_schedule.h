@@ -42,6 +42,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(ActorSchedule *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static ActorSchedule *createInstance();
 	static ClassInfo *initClassInfo();
 

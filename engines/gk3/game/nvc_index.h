@@ -48,6 +48,7 @@ public:
 	static void serializeFieldsCallback(NVCIndex *object, Persist *persist, int version);
 	static NVCIndex *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	void initMembers();

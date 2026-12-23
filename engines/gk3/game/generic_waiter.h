@@ -48,6 +48,7 @@ public:
 	static void serializeFieldsCallback(GenericWaiter *object, Persist *persist, int version);
 	static GenericWaiter *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	bool tryExecute();

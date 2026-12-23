@@ -66,6 +66,7 @@ public:
 	static void serializeFieldsCallback(CameraAngleGizmo *object, Persist *persist, int version);
 	static CameraAngleGizmo *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Primitive *_primitive;

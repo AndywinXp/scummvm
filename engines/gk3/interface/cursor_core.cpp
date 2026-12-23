@@ -40,6 +40,9 @@
 namespace Gk3 {
 
 Cursor::Cursor() : GMousePainter(), GNotifyTarget(), _maxSize(0, 0), _interval(0), _autoWaitDelay(0), _autoWaiting(false), _waitCount(0), _fadeCursorDelay(0), _showCursorDelay(0), _hideCursorDelay(0), _enableFading(false), _lastPosition(Point::kInvalidCoordinate, Point::kInvalidCoordinate) {
+	ClassInfo::registerObject("GMousePainter", this);
+	ClassInfo::registerObject("Cursor", this);
+
 	StaticConfig *config = g_engine->getApp()->getStaticConfig();
 
 	config->setSection("Cursor");
@@ -87,10 +90,24 @@ Cursor::Cursor() : GMousePainter(), GNotifyTarget(), _maxSize(0, 0), _interval(0
 }
 
 Cursor::Cursor(int dynamicCtor) : GMousePainter(dynamicCtor), GNotifyTarget(dynamicCtor), _maxSize(0, 0), _interval(0), _sequencer(dynamicCtor), _normalSpec(dynamicCtor), _waitSpec(dynamicCtor), _autoWaitDelay(0), _autoWaiting(false), _autoWaitTimer(dynamicCtor), _waitCount(0), _fadeCursorDelay(0), _showCursorDelay(0), _hideCursorDelay(0), _enableFading(false), _fadeTimer(dynamicCtor), _fader(dynamicCtor), _fakeControl(dynamicCtor), _lastPosition(Point::kInvalidCoordinate, Point::kInvalidCoordinate) {
+	ClassInfo::registerObject("GMousePainter", this);
+	ClassInfo::registerObject("Cursor", this);
 }
 
 Cursor::~Cursor() {
+	ClassInfo::unregisterObject("Cursor", this);
+	ClassInfo::unregisterObject("GMousePainter", this);
 	GMouse::instance().shutdown();
+}
+
+void *Cursor::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Cursor", kInstanceKindHeap);
+}
+
+ClassInfo *Cursor::initClassInfo() {
+	static const char *const parents[] = {"GMousePainter", "GNotifyTarget"};
+
+	return new ClassInfo("Cursor", 1, 444, 1000, reinterpret_cast<CreateInstanceFunction>(&Cursor::createInstance), reinterpret_cast<PersistCallbackFunction>(&Cursor::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 Cursor *Cursor::createInstance() {
@@ -321,16 +338,28 @@ void CursorSpecArray::deleteItem(void *item) {
 }
 
 CursorMgr::CursorMgr() {
+	ClassInfo::registerObject("CursorMgr", this);
 	setAutoDeleteSpecs();
 }
 
 CursorMgr::CursorMgr(int dynamicCtor) {
+	ClassInfo::registerObject("CursorMgr", this);
 	setAutoDeleteSpecs();
 }
 
 CursorMgr::~CursorMgr() {
+	ClassInfo::unregisterObject("CursorMgr", this);
+
 	if (_cursorSpecs.getOwnsItems())
 		_cursorSpecs.deleteAll();
+}
+
+void *CursorMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "CursorMgr", kInstanceKindHeap);
+}
+
+ClassInfo *CursorMgr::initClassInfo() {
+	return new ClassInfo("CursorMgr", 1, 28, 200, reinterpret_cast<CreateInstanceFunction>(&CursorMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&CursorMgr::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 CursorMgr *CursorMgr::createInstance() {
@@ -375,9 +404,12 @@ CursorSpec *CursorMgr::getSpec(const char *name, int addRef) {
 }
 
 CursorSpec::CursorSpec() : _sequence(nullptr), _hotSpot(0, 0), _allowFading(false) {
+	ClassInfo::registerObject("CursorSpec", this);
 }
 
 CursorSpec::CursorSpec(const char *name) : _name(name), _sequence(nullptr), _hotSpot(0, 0), _allowFading(false) {
+	ClassInfo::registerObject("CursorSpec", this);
+
 	Common::String fileName = _name + ".cur";
 	ConfigFile config(fileName.c_str(), _name.c_str());
 	if (config.load(true)) {
@@ -419,10 +451,20 @@ CursorSpec::CursorSpec(const char *name) : _name(name), _sequence(nullptr), _hot
 }
 
 CursorSpec::CursorSpec(int dynamicCtor) : _sequence(nullptr), _hotSpot(0, 0), _allowFading(false) {
+	ClassInfo::registerObject("CursorSpec", this);
 }
 
 CursorSpec::~CursorSpec() {
+	ClassInfo::unregisterObject("CursorSpec", this);
 	delete _sequence;
+}
+
+void *CursorSpec::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "CursorSpec", kInstanceKindHeap);
+}
+
+ClassInfo *CursorSpec::initClassInfo() {
+	return new ClassInfo("CursorSpec", 1, 32, 500, reinterpret_cast<CreateInstanceFunction>(&CursorSpec::createInstance), reinterpret_cast<PersistCallbackFunction>(&CursorSpec::serializeFieldsCallback), reinterpret_cast<PersistStaticsFunction>(&CursorSpec::serializeStatics), 0, nullptr);
 }
 
 CursorSpec &CursorSpec::operator=(const CursorSpec &other) {
@@ -469,15 +511,26 @@ void CursorSpec::serializeFields(Persist *persist, int version) {
 }
 
 ForceShowCursor::ForceShowCursor() {
+	ClassInfo::registerObject("ForceShowCursor", this);
 	_oldShowCount = GMouse::instance().getShowCount();
 	GMouse::instance().setCursorVisible(true);
 }
 
 ForceShowCursor::ForceShowCursor(int dynamicCtor) : _oldShowCount(0) {
+	ClassInfo::registerObject("ForceShowCursor", this);
 }
 
 ForceShowCursor::~ForceShowCursor() {
+	ClassInfo::unregisterObject("ForceShowCursor", this);
 	GMouse::instance().setShowCount(_oldShowCount);
+}
+
+void *ForceShowCursor::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ForceShowCursor", kInstanceKindHeap);
+}
+
+ClassInfo *ForceShowCursor::initClassInfo() {
+	return new ClassInfo("ForceShowCursor", 1, 4, 500, reinterpret_cast<CreateInstanceFunction>(&ForceShowCursor::createInstance), reinterpret_cast<PersistCallbackFunction>(&ForceShowCursor::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 ForceShowCursor *ForceShowCursor::createInstance() {

@@ -27,6 +27,7 @@
 #include "gk3/interface/app.h"
 #include "gk3/interface/interface_mgr.h"
 #include "gk3/interface/ui_translator.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 
 namespace Gk3 {
@@ -41,16 +42,31 @@ static const int kFastCameraModKey = 31;
 static const int kLevelCameraKey = 25;
 
 UserCameraController::UserCameraController(const char *name) : CameraController(name), _keyMotion(false), _mouseMotion(false) {
+	ClassInfo::registerObject("UserCameraController", this);
+
 	_keyHistory[0] = Point(0, 0);
 	_keyHistory[1] = Point(0, 0);
 }
 
 UserCameraController::UserCameraController(int dynamicCtor) : CameraController(dynamicCtor), _keyMotion(false), _mouseMotion(false) {
+	ClassInfo::registerObject("UserCameraController", this);
+
 	_keyHistory[0] = Point(0, 0);
 	_keyHistory[1] = Point(0, 0);
 }
 
 UserCameraController::~UserCameraController() {
+	ClassInfo::unregisterObject("UserCameraController", this);
+}
+
+void *UserCameraController::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "UserCameraController", kInstanceKindHeap);
+}
+
+ClassInfo *UserCameraController::initClassInfo() {
+	static const char *const parents[] = {"CameraController"};
+
+	return new ClassInfo("UserCameraController", 1, 240, 500, reinterpret_cast<CreateInstanceFunction>(&UserCameraController::createInstance), reinterpret_cast<PersistCallbackFunction>(&UserCameraController::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 UserCameraController *UserCameraController::createInstance() {
@@ -226,13 +242,27 @@ void UserCameraController::applyInputMotion(int32 dx, int32 dy, int flags) {
 }
 
 UserSceneController::UserSceneController() : UserCameraController("UserSceneController"), _lockedDrag() {
+	ClassInfo::registerObject("UserSceneController", this);
+
 	_lockedDrag.setControl(this);
 }
 
 UserSceneController::UserSceneController(int dynamicCtor) : UserCameraController(dynamicCtor), _lockedDrag(dynamicCtor) {
+	ClassInfo::registerObject("UserSceneController", this);
 }
 
 UserSceneController::~UserSceneController() {
+	ClassInfo::unregisterObject("UserSceneController", this);
+}
+
+void *UserSceneController::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "UserSceneController", kInstanceKindHeap);
+}
+
+ClassInfo *UserSceneController::initClassInfo() {
+	static const char *const parents[] = {"UserCameraController"};
+
+	return new ClassInfo("UserSceneController", 1, 260, 500, reinterpret_cast<CreateInstanceFunction>(&UserSceneController::createInstance), reinterpret_cast<PersistCallbackFunction>(&UserSceneController::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 UserSceneController *UserSceneController::createInstance() {

@@ -59,6 +59,7 @@ public:
 	static void serializeStatics(Persist *persist);
 	static void serializeFieldsCallback(Inset *object, Persist *persist, int version);
 	static Inset *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 private:

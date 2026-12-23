@@ -53,6 +53,7 @@ public:
 	static void serializeFieldsCallback(SidneyTheSite *object, Persist *persist, int version);
 	static SidneyTheSite *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Point _position;

@@ -73,15 +73,28 @@ static const int32 kLsrPageFirstSecondPlate[6][2] = { { 0, 1 }, { 2, 3 }, { 4, 6
 static const char *const kLsrZodiacAbbrevs[13] = { "Aqu", "Pis", "Ari", "Tau", "Gem", "Can", "Leo", "Vir", "Lib", "Sco", "Oph", "Sag", "Cap" };
 
 GameLayer::GameLayer() : Layer(g_engine->getScreenRect()), _center(nullptr) {
+	ClassInfo::registerObject("GameLayer", this);
 	setVisible(true);
 	addChildFirst(g_engine->getApp()->getLayerMgr()->getCaptionMgr(), false);
 	addEventHandlerFirst(RCBarPopper::getInstance(), false);
 }
 
 GameLayer::GameLayer(int dynamicCtor) : Layer(dynamicCtor), _center(nullptr) {
+	ClassInfo::registerObject("GameLayer", this);
 }
 
 GameLayer::~GameLayer() {
+	ClassInfo::unregisterObject("GameLayer", this);
+}
+
+void *GameLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GameLayer", kInstanceKindHeap);
+}
+
+ClassInfo *GameLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer"};
+
+	return new ClassInfo("GameLayer", 1, 328, 200, reinterpret_cast<CreateInstanceFunction>(&GameLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&GameLayer::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 GameLayer *GameLayer::createInstance() {
@@ -126,6 +139,8 @@ void GameLayer::setCenter(Control *center) {
 }
 
 InventoryLayer::InventoryLayer() : Layer(g_engine->getScreenRect()), _currentPlate(nullptr), _screenShotColor(0), _screenShotOpacity(0.3f), _scrollBar(nullptr), _highlight(nullptr), _sprites(nullptr), _currentRow(0) {
+	ClassInfo::registerObject("InventoryLayer", this);
+
 	if (Gk3Engine::isDeveloperMode())
 		setLayerName("InventoryLayer");
 
@@ -180,14 +195,26 @@ InventoryLayer::InventoryLayer() : Layer(g_engine->getScreenRect()), _currentPla
 }
 
 InventoryLayer::InventoryLayer(int dynamicCtor) : Layer(dynamicCtor), ScrollTarget(dynamicCtor), GNotifyTarget(), _currentPlate(nullptr), _screenShotSprite(dynamicCtor), _screenShotColor(0), _screenShotOpacity(0.0f), _scrollBar(nullptr), _highlight(nullptr), _sprites(nullptr), _exitButton(dynamicCtor), _currentRow(0) {
+	ClassInfo::registerObject("InventoryLayer", this);
 }
 
 InventoryLayer::~InventoryLayer() {
+	ClassInfo::unregisterObject("InventoryLayer", this);
 	clearPlates();
 	delete _sprites;
 	delete _highlight;
 	delete _scrollBar;
 	_screenShot.release();
+}
+
+void *InventoryLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "InventoryLayer", kInstanceKindHeap);
+}
+
+ClassInfo *InventoryLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer", "ScrollTarget", "GNotifyTarget"};
+
+	return new ClassInfo("InventoryLayer", 7, 648, 200, reinterpret_cast<CreateInstanceFunction>(&InventoryLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&InventoryLayer::serializeFieldsCallback), nullptr, 3, parents);
 }
 
 InventoryLayer *InventoryLayer::createInstance() {
@@ -616,6 +643,8 @@ bool HotSpotSpec::persistFields(Persist *persist) {
 }
 
 LSRLayer::LSRLayer() : Layer(g_engine->getScreenRect()), _origin(0, 0), _background(0, 1.0f), _currentPage(0) {
+	ClassInfo::registerObject("LSRLayer", this);
+
 	if (Gk3Engine::isDeveloperMode())
 		setLayerName("LSRLayer");
 
@@ -643,13 +672,26 @@ LSRLayer::LSRLayer() : Layer(g_engine->getScreenRect()), _origin(0, 0), _backgro
 }
 
 LSRLayer::LSRLayer(int dynamicCtor) : Layer(dynamicCtor), GNotifyTarget(dynamicCtor), _origin(0, 0), _background(dynamicCtor), _pageSprite(dynamicCtor), _exitButton(dynamicCtor), _currentPage(0) {
+	ClassInfo::registerObject("LSRLayer", this);
 }
 
 LSRLayer::~LSRLayer() {
+	ClassInfo::unregisterObject("LSRLayer", this);
+
 	for (uint32 i = 0; i < _lsr.size(); i++)
 		delete _lsr[i];
 
 	_lsr.clear();
+}
+
+void *LSRLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "LSRLayer", kInstanceKindHeap);
+}
+
+ClassInfo *LSRLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer", "GNotifyTarget"};
+
+	return new ClassInfo("LSRLayer", 2, 672, 500, reinterpret_cast<CreateInstanceFunction>(&LSRLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&LSRLayer::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 LSRLayer *LSRLayer::createInstance() {

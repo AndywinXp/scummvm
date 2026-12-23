@@ -47,6 +47,7 @@ public:
 	static void serializeFieldsCallback(RCBarData *object, Persist *persist, int version);
 	static RCBarData *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	static const char *const rcBarButtonNames[11];
 	static const char *const optionsBarButtonNames[4];

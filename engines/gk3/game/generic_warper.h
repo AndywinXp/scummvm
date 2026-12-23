@@ -46,6 +46,7 @@ public:
 	static void serializeFieldsCallback(GenericWarper *object, Persist *persist, int version);
 	static GenericWarper *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	int _location;

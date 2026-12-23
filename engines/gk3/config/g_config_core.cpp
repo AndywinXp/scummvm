@@ -29,6 +29,8 @@
 #include "gk3/config/g_config_file.h"
 #include "gk3/config/g_field_parser.h"
 #include "gk3/config/persist_config_file.h"
+#include "gk3/persist/class_info.h"
+#include "gk3/persist/persist.h"
 #include "gk3/persist/persist_text_reader.h"
 #include "gk3/resources/file_mgr.h"
 #include "gk3/resources/g_stream.h"
@@ -37,16 +39,55 @@
 namespace Gk3 {
 
 GConfigFile::GConfigFile(const char *name) {
+	ClassInfo::registerObject("GConfigFile", this);
+
 	initLists();
 	Common::strcpy_s(_fileName, name);
 }
 
 GConfigFile::GConfigFile(int dynamicCtor) {
+	ClassInfo::registerObject("GConfigFile", this);
+
 	initLists();
 }
 
 GConfigFile::~GConfigFile() {
 	removeAllSections();
+
+	ClassInfo::unregisterObject("GConfigFile", this);
+}
+
+GConfigFile *GConfigFile::createInstance() {
+	return new GConfigFile(0);
+}
+
+void GConfigFile::serializeFieldsCallback(GConfigFile *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
+}
+
+void GConfigFile::serializeFields(Persist *persist, int version) {
+	Common::String text;
+
+	if (persist->isSaving()) {
+		GStringWriter writer(&text);
+
+		write(&writer);
+		persist->persistString("data", &text, true);
+	} else {
+		persist->persistString("data", &text, true);
+
+		GMemoryStream stream(text.c_str(), (int32)text.size() + 1);
+
+		parse(&stream);
+	}
+}
+
+ClassInfo *GConfigFile::initClassInfo() {
+	return new ClassInfo("GConfigFile", 1, 300, 500, reinterpret_cast<CreateInstanceFunction>(&GConfigFile::createInstance), reinterpret_cast<PersistCallbackFunction>(&GConfigFile::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *GConfigFile::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GConfigFile", kInstanceKindHeap);
 }
 
 bool GConfigFile::onSectionAdded(GConfigSection *section) {

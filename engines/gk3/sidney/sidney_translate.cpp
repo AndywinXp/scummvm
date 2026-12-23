@@ -54,6 +54,7 @@ static const char *const kTranslateTextNameSumUpdate = "ArcSUMText";
 static const char *const kSingleSpace = " ";
 
 SidneyTranslateScreen::SidneyTranslateScreen() : ParentControl(g_engine->getSidneyScreenRect()), GNotifyTarget(), _curFileType(0), _sidneyMgr(nullptr), _sidneyText(nullptr), _fileList(nullptr) {
+	ClassInfo::registerObject("SidneyTranslateScreen", this);
 	_sidneyMgr = static_cast<SidneyMgr *>(*g_engine->getApp()->getLayerMgr()->getLayerSlot(16, true));
 
 	Common::String basename = _sidneyMgr->getLocalizeFile();
@@ -120,15 +121,28 @@ SidneyTranslateScreen::SidneyTranslateScreen() : ParentControl(g_engine->getSidn
 }
 
 SidneyTranslateScreen::SidneyTranslateScreen(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _translateWindow(dynamicCtor), _yesNoBox(dynamicCtor), _inputBox(dynamicCtor), _menu1(dynamicCtor), _menuName1(dynamicCtor), _menuBarControl(dynamicCtor), _backgroundControl(dynamicCtor), _screenNameText(dynamicCtor), _topAngleControl(dynamicCtor), _topStripControl(dynamicCtor), _curFileType(0), _sidneyMgr(nullptr), _sidneyText(nullptr), _fileList(nullptr) {
+	ClassInfo::registerObject("SidneyTranslateScreen", this);
 }
 
 SidneyTranslateScreen::~SidneyTranslateScreen() {
+	ClassInfo::unregisterObject("SidneyTranslateScreen", this);
+
 	if (_fileList)
 		delete _fileList;
 
 	delete _sidneyText;
 	_topMenuBarSprite.release();
 	_menuBarSprite.release();
+}
+
+ClassInfo *SidneyTranslateScreen::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("SidneyTranslateScreen", 1, 6008, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyTranslateScreen::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyTranslateScreen::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *SidneyTranslateScreen::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyTranslateScreen", kInstanceKindHeap);
 }
 
 SidneyTranslateScreen *SidneyTranslateScreen::createInstance() {
@@ -315,6 +329,7 @@ void SidneyTranslateScreen::draw(int surface, const RectList *clip) {
 }
 
 TranslateWindow::TranslateWindow() : SidneyWindow(), _didTranslation(false), _fromLanguage(0), _toLanguage(0), _translateArea(nullptr), _textHeight(0), _sidneyMgr(nullptr), _file(nullptr), _parent(nullptr), _sidneyFile(nullptr) {
+	ClassInfo::registerObject("TranslateWindow", this);
 	_sidneyMgr = static_cast<SidneyMgr *>(*g_engine->getApp()->getLayerMgr()->getLayerSlot(16, true));
 	_fontStr = "sid_text_14";
 	addChildFirst(&_selectionPanel, true);
@@ -333,11 +348,24 @@ TranslateWindow::TranslateWindow() : SidneyWindow(), _didTranslation(false), _fr
 }
 
 TranslateWindow::TranslateWindow(int dynamicCtor) : SidneyWindow(dynamicCtor), _selectionPanel(dynamicCtor), _fromLabel(dynamicCtor), _toLabel(dynamicCtor), _translateButton(dynamicCtor), _languageButtons{SidneyStickyButton(dynamicCtor), SidneyStickyButton(dynamicCtor), SidneyStickyButton(dynamicCtor), SidneyStickyButton(dynamicCtor), SidneyStickyButton(dynamicCtor), SidneyStickyButton(dynamicCtor), SidneyStickyButton(dynamicCtor), SidneyStickyButton(dynamicCtor)}, _arrows(dynamicCtor), _didTranslation(false), _messageTimer(dynamicCtor), _fromLanguage(0), _toLanguage(0), _translateArea(nullptr), _textHeight(0), _sidneyMgr(nullptr), _file(nullptr), _parent(nullptr), _sidneyFile(nullptr) {
+	ClassInfo::registerObject("TranslateWindow", this);
 }
 
 TranslateWindow::~TranslateWindow() {
+	ClassInfo::unregisterObject("TranslateWindow", this);
+
 	if (_translateArea)
 		delete _translateArea;
+}
+
+ClassInfo *TranslateWindow::initClassInfo() {
+	static const char *const parents[] = {"SidneyWindow"};
+
+	return new ClassInfo("TranslateWindow", 1, 3252, 500, reinterpret_cast<CreateInstanceFunction>(&TranslateWindow::createInstance), reinterpret_cast<PersistCallbackFunction>(&TranslateWindow::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *TranslateWindow::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "TranslateWindow", kInstanceKindHeap);
 }
 
 TranslateWindow *TranslateWindow::createInstance() {

@@ -67,6 +67,7 @@ public:
 	static void serializeFieldsCallback(OptionsBar *object, Persist *persist, int version);
 	static OptionsBar *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	AdvancedOptionsBar _advanced;

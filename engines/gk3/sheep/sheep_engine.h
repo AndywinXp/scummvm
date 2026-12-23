@@ -94,6 +94,7 @@ public:
 	static void serializeStatics(Persist *archive);
 	static SheepEngine *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	static Common::String wrapCommandAsSheep(const char *command);
 

@@ -47,6 +47,7 @@ public:
 	static void serializeFieldsCallback(PathLink *object, Persist *persist, int version);
 	static PathLink *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Common::String _destinationSegment;

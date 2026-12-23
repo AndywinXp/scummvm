@@ -130,21 +130,39 @@ bool LayerStackEntry::persist(Persist *persist, const char *name) {
 }
 
 Layer::Layer() : ParentControl(), _timeDelay(0) {
+	ClassInfo::registerObject("Layer", this);
+
 	_savedTime = g_engine->getTime();
 }
 
 Layer::Layer(const Rect *rect) : ParentControl(rect), _timeDelay(0) {
+	ClassInfo::registerObject("Layer", this);
+
 	_savedTime = g_engine->getTime();
 }
 
 Layer::Layer(const Point *position, int sprite) : ParentControl(position, sprite), _timeDelay(0) {
+	ClassInfo::registerObject("Layer", this);
+
 	_savedTime = g_engine->getTime();
 }
 
 Layer::Layer(int dynamicCtor) : ParentControl(dynamicCtor), _timeDelay(0), _savedTime(0) {
+	ClassInfo::registerObject("Layer", this);
 }
 
 Layer::~Layer() {
+	ClassInfo::unregisterObject("Layer", this);
+}
+
+ClassInfo *Layer::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("Layer", 2, 320, 500, reinterpret_cast<CreateInstanceFunction>(&Layer::createInstance), reinterpret_cast<PersistCallbackFunction>(&Layer::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *Layer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Layer", kInstanceKindHeap);
 }
 
 Layer *Layer::createInstance() {
@@ -506,6 +524,8 @@ void LayerPop::finishPop() {
 }
 
 LayerMgr::LayerMgr() : _captionMgr(nullptr), _invalidSlot(nullptr) {
+	ClassInfo::registerObject("LayerMgr", this);
+
 	for (int i = 0; i < kLayerCount; i++)
 		_layers[i] = nullptr;
 
@@ -513,11 +533,15 @@ LayerMgr::LayerMgr() : _captionMgr(nullptr), _invalidSlot(nullptr) {
 }
 
 LayerMgr::LayerMgr(int dynamicCtor) : _captionMgr(nullptr), _invalidSlot(nullptr) {
+	ClassInfo::registerObject("LayerMgr", this);
+
 	for (int i = 0; i < kLayerCount; i++)
 		_layers[i] = nullptr;
 }
 
 LayerMgr::~LayerMgr() {
+	ClassInfo::unregisterObject("LayerMgr", this);
+
 	if (RCBarPopper::hasInstance())
 		RCBarPopper::destroyInstance();
 
@@ -528,6 +552,14 @@ LayerMgr::~LayerMgr() {
 		delete _layers[i];
 		_layers[i] = nullptr;
 	}
+}
+
+ClassInfo *LayerMgr::initClassInfo() {
+	return new ClassInfo("LayerMgr", 1, 92, 200, reinterpret_cast<CreateInstanceFunction>(&LayerMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&LayerMgr::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *LayerMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "LayerMgr", kInstanceKindHeap);
 }
 
 LayerMgr *LayerMgr::createInstance() {

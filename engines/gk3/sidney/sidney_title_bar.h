@@ -43,6 +43,7 @@ public:
 	static void serializeFieldsCallback(SidneyTitleBar *object, Persist *persist, int version);
 	static SidneyTitleBar *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	AppearanceUtil _appearance;

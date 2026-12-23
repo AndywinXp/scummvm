@@ -58,6 +58,7 @@ public:
 	static void serializeFieldsCallback(Timer *object, Persist *persist, int version);
 	static Timer *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 protected:
 	bool _running;

@@ -58,12 +58,23 @@ static const int32 kSmallSiteOffsetX = -12;
 static const int32 kSmallSiteOffsetY = 4;
 
 SidneyPrimitive::SidneyPrimitive() : _scale(1), _color(65280), _collisionColor(0), _origin(0, 0), _locked(0), _primitiveType(0) {
+	ClassInfo::registerObject("SidneyPrimitive", this);
 }
 
 SidneyPrimitive::SidneyPrimitive(int dynamicCtor) : _scale(0), _color(0), _collisionColor(0), _origin(0, 0), _locked(0), _primitiveType(0) {
+	ClassInfo::registerObject("SidneyPrimitive", this);
 }
 
 SidneyPrimitive::~SidneyPrimitive() {
+	ClassInfo::unregisterObject("SidneyPrimitive", this);
+}
+
+ClassInfo *SidneyPrimitive::initClassInfo() {
+	return new ClassInfo("SidneyPrimitive", 3, 48, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyPrimitive::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyPrimitive::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *SidneyPrimitive::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyPrimitive", kInstanceKindHeap);
 }
 
 SidneyPrimitive *SidneyPrimitive::createInstance() {
@@ -345,13 +356,26 @@ bool SidneyPrimitive::isPointStrictlyInsideRect(const Point *point, const Rect *
 }
 
 SidneyPoint::SidneyPoint() : _point(0, 0) {
+	ClassInfo::registerObject("SidneyPoint", this);
 	_primitiveType = kTypePoint;
 }
 
 SidneyPoint::SidneyPoint(int dynamicCtor) : SidneyPrimitive(dynamicCtor), _point(0, 0) {
+	ClassInfo::registerObject("SidneyPoint", this);
 }
 
 SidneyPoint::~SidneyPoint() {
+	ClassInfo::unregisterObject("SidneyPoint", this);
+}
+
+ClassInfo *SidneyPoint::initClassInfo() {
+	static const char *const parents[] = {"SidneyPrimitive"};
+
+	return new ClassInfo("SidneyPoint", 1, 60, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyPoint::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyPoint::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyPoint::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyPoint", kInstanceKindHeap);
 }
 
 SidneyPoint *SidneyPoint::createInstance() {
@@ -451,13 +475,26 @@ void SidneyPoint::draw(GSurface *surface, int collisionPass, int selected) {
 }
 
 SidneySquare::SidneySquare() : _center(0, 0), _width(0), _height(0), _rotation(0), _sizeLocked(0), _positionLocked(0) {
+	ClassInfo::registerObject("SidneySquare", this);
 	_primitiveType = kTypeSquare;
 }
 
 SidneySquare::SidneySquare(int dynamicCtor) : SidneyPrimitive(dynamicCtor), _center(0, 0), _width(0), _height(0), _rotation(0), _sizeLocked(0), _positionLocked(0) {
+	ClassInfo::registerObject("SidneySquare", this);
 }
 
 SidneySquare::~SidneySquare() {
+	ClassInfo::unregisterObject("SidneySquare", this);
+}
+
+ClassInfo *SidneySquare::initClassInfo() {
+	static const char *const parents[] = {"SidneyPrimitive"};
+
+	return new ClassInfo("SidneySquare", 1, 80, 500, reinterpret_cast<CreateInstanceFunction>(&SidneySquare::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneySquare::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneySquare::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneySquare", kInstanceKindHeap);
 }
 
 SidneySquare *SidneySquare::createInstance() {
@@ -608,15 +645,28 @@ void SidneySquare::setRotation(int rotation) {
 }
 
 SidneySerpent::SidneySerpent() : _position(0, 0), _largeSerpent(0), _smallSerpent(0) {
+	ClassInfo::registerObject("SidneySerpent", this);
 	_primitiveType = kTypeSerpent;
 	_largeSerpent = g_engine->getSprite("serpent", 0, 0);
 	_smallSerpent = g_engine->getSprite("serplitmap", 0, 0);
 }
 
 SidneySerpent::SidneySerpent(int dynamicCtor) : SidneyPrimitive(dynamicCtor), _position(0, 0), _largeSerpent(0), _smallSerpent(0) {
+	ClassInfo::registerObject("SidneySerpent", this);
 }
 
 SidneySerpent::~SidneySerpent() {
+	ClassInfo::unregisterObject("SidneySerpent", this);
+}
+
+ClassInfo *SidneySerpent::initClassInfo() {
+	static const char *const parents[] = {"SidneyPrimitive"};
+
+	return new ClassInfo("SidneySerpent", 2, 68, 500, reinterpret_cast<CreateInstanceFunction>(&SidneySerpent::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneySerpent::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneySerpent::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneySerpent", kInstanceKindHeap);
 }
 
 SidneySerpent *SidneySerpent::createInstance() {
@@ -699,6 +749,7 @@ void SidneySerpent::moveBy(int32 deltaX, int32 deltaY) {
 }
 
 SidneyTheSite::SidneyTheSite() : _position(0, 0), _largeThe(0), _largeSite(0), _smallThe(0), _smallSite(0) {
+	ClassInfo::registerObject("SidneyTheSite", this);
 	_primitiveType = kTypeTheSite;
 	_largeThe = g_engine->getSprite("maplg_the", 0, 0);
 	_largeSite = g_engine->getSprite("maplg_site", 0, 0);
@@ -707,9 +758,21 @@ SidneyTheSite::SidneyTheSite() : _position(0, 0), _largeThe(0), _largeSite(0), _
 }
 
 SidneyTheSite::SidneyTheSite(int dynamicCtor) : SidneyPrimitive(dynamicCtor), _position(0, 0), _largeThe(0), _largeSite(0), _smallThe(0), _smallSite(0) {
+	ClassInfo::registerObject("SidneyTheSite", this);
 }
 
 SidneyTheSite::~SidneyTheSite() {
+	ClassInfo::unregisterObject("SidneyTheSite", this);
+}
+
+ClassInfo *SidneyTheSite::initClassInfo() {
+	static const char *const parents[] = {"SidneyPrimitive"};
+
+	return new ClassInfo("SidneyTheSite", 1, 76, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyTheSite::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyTheSite::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyTheSite::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyTheSite", kInstanceKindHeap);
 }
 
 SidneyTheSite *SidneyTheSite::createInstance() {
@@ -801,16 +864,29 @@ void SidneyTheSite::moveBy(int32 deltaX, int32 deltaY) {
 }
 
 SidneyScrollMap::SidneyScrollMap() : _mainMap(nullptr), _mapScreen(nullptr), _sidneyMgr(nullptr), _scrollX(0), _scrollY(64), _width(271), _height(324) {
+	ClassInfo::registerObject("SidneyScrollMap", this);
 	createSprites();
 	_sidneyMgr = static_cast<SidneyMgr *>(*g_engine->getApp()->getLayerMgr()->getLayerSlot(16, true));
 }
 
 SidneyScrollMap::SidneyScrollMap(int dynamicCtor) : SpriteControl(dynamicCtor), GNotifyTarget(dynamicCtor), _mainMap(nullptr), _mapScreen(nullptr), _sidneyMgr(nullptr), _scrollX(0), _scrollY(0), _width(0), _height(0) {
+	ClassInfo::registerObject("SidneyScrollMap", this);
 }
 
 SidneyScrollMap::~SidneyScrollMap() {
+	ClassInfo::unregisterObject("SidneyScrollMap", this);
 	_collisionSprite.release();
 	_scrollSprite.release();
+}
+
+ClassInfo *SidneyScrollMap::initClassInfo() {
+	static const char *const parents[] = {"SpriteControl", "GNotifyTarget"};
+
+	return new ClassInfo("SidneyScrollMap", 2, 120, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyScrollMap::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyScrollMap::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *SidneyScrollMap::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyScrollMap", kInstanceKindHeap);
 }
 
 SidneyScrollMap *SidneyScrollMap::createInstance() {

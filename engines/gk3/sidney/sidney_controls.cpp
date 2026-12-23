@@ -50,6 +50,8 @@
 namespace Gk3 {
 
 SidneyMenu::SidneyMenu() : ParentControl(g_engine->getScreenRect()), _totalNumButtons(0), _numButtons(0), _menuWidth(0), _buttonHeight(0), _target(nullptr), _smallSpacer(0), _largeSpacer(0), _menuName(nullptr) {
+	ClassInfo::registerObject("SidneyMenu", this);
+
 	for (int index = 0; index < kSpacerCount; index++)
 		_spacers.push_back(new SpriteControl());
 
@@ -58,9 +60,12 @@ SidneyMenu::SidneyMenu() : ParentControl(g_engine->getScreenRect()), _totalNumBu
 }
 
 SidneyMenu::SidneyMenu(int dynamicCtor) : ParentControl(dynamicCtor), _totalNumButtons(0), _numButtons(0), _menuWidth(0), _buttonHeight(0), _target(nullptr), _smallSpacer(0), _largeSpacer(0), _menuName(nullptr) {
+	ClassInfo::registerObject("SidneyMenu", this);
 }
 
 SidneyMenu::~SidneyMenu() {
+	ClassInfo::unregisterObject("SidneyMenu", this);
+
 	for (uint32 index = 0; index < _buttons.size(); index++)
 		delete _buttons[index];
 
@@ -69,6 +74,16 @@ SidneyMenu::~SidneyMenu() {
 
 	for (int index = 0; index < kSpacerCount; index++)
 		_spacerSprites[index].release();
+}
+
+ClassInfo *SidneyMenu::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("SidneyMenu", 1, 456, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyMenu::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyMenu::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyMenu::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyMenu", kInstanceKindHeap);
 }
 
 SidneyMenu *SidneyMenu::createInstance() {
@@ -328,17 +343,32 @@ void SidneyMenu::tileSprite(GAutoSprite *destination, int sprite, int32 width) {
 }
 
 SidneyMenuName::SidneyMenuName() : SpriteControl(), _mode(1), _menu(nullptr) {
+	ClassInfo::registerObject("SidneyMenuName", this);
 }
 
 SidneyMenuName::SidneyMenuName(const Rect *rect, int mode) : SpriteControl(rect), _mode(mode), _menu(nullptr) {
+	ClassInfo::registerObject("SidneyMenuName", this);
 }
 
 SidneyMenuName::SidneyMenuName(int dynamicCtor) : SpriteControl(dynamicCtor), _mode(0), _menu(nullptr) {
+	ClassInfo::registerObject("SidneyMenuName", this);
 }
 
 SidneyMenuName::~SidneyMenuName() {
+	ClassInfo::unregisterObject("SidneyMenuName", this);
+
 	_disabledSprite.release();
 	_enabledSprite.release();
+}
+
+ClassInfo *SidneyMenuName::initClassInfo() {
+	static const char *const parents[] = {"SpriteControl"};
+
+	return new ClassInfo("SidneyMenuName", 2, 104, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyMenuName::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyMenuName::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyMenuName::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyMenuName", kInstanceKindHeap);
 }
 
 SidneyMenuName *SidneyMenuName::createInstance() {
@@ -488,12 +518,25 @@ int SidneyMenuName::onMouseMove(const Point *point) {
 }
 
 SidneyStickyButton::SidneyStickyButton() : SidneyButton(), _active(false) {
+	ClassInfo::registerObject("SidneyStickyButton", this);
 }
 
 SidneyStickyButton::SidneyStickyButton(int dynamicCtor) : SidneyButton(dynamicCtor), _active(false) {
+	ClassInfo::registerObject("SidneyStickyButton", this);
 }
 
 SidneyStickyButton::~SidneyStickyButton() {
+	ClassInfo::unregisterObject("SidneyStickyButton", this);
+}
+
+ClassInfo *SidneyStickyButton::initClassInfo() {
+	static const char *const parents[] = {"SidneyButton"};
+
+	return new ClassInfo("SidneyStickyButton", 1, 232, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyStickyButton::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyStickyButton::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyStickyButton::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyStickyButton", kInstanceKindHeap);
 }
 
 SidneyStickyButton *SidneyStickyButton::createInstance() {
@@ -620,15 +663,29 @@ void SidneyStickyButton::invalidate() {
 }
 
 SidneyTitleBar::SidneyTitleBar() : TitleBar() {
+	ClassInfo::registerObject("SidneyTitleBar", this);
+
 	_appearance.setControl(this);
 	_appearance.setBorderSprites("s_box_corner_tl", "s_box_corner_br", "s_box_corner_bl", "s_box_corner_tr", "s_box_side", "s_box_top");
 	_appearance.setBackground(0, 1.0f);
 }
 
 SidneyTitleBar::SidneyTitleBar(int dynamicCtor) : TitleBar(dynamicCtor), _appearance(dynamicCtor) {
+	ClassInfo::registerObject("SidneyTitleBar", this);
 }
 
 SidneyTitleBar::~SidneyTitleBar() {
+	ClassInfo::unregisterObject("SidneyTitleBar", this);
+}
+
+ClassInfo *SidneyTitleBar::initClassInfo() {
+	static const char *const parents[] = {"TitleBar"};
+
+	return new ClassInfo("SidneyTitleBar", 1, 648, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyTitleBar::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyTitleBar::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyTitleBar::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyTitleBar", kInstanceKindHeap);
 }
 
 SidneyTitleBar *SidneyTitleBar::createInstance() {
@@ -658,15 +715,29 @@ void SidneyTitleBar::onRectChanged(const Rect *oldRect, const Rect *newRect) {
 }
 
 SidneyTextControl::SidneyTextControl() : TextControl(), _hCenter(false), _vCenter(false), _rightJustify(false), _yAdjust(0) {
+	ClassInfo::registerObject("SidneyTextControl", this);
+
 	_appearance.setControl(this);
 	_appearance.setBorderSprites("s_box_corner_tl", "s_box_corner_br", "s_box_corner_bl", "s_box_corner_tr", "s_box_side", "s_box_top");
 	_appearance.setBackground(0, 0.5f);
 }
 
 SidneyTextControl::SidneyTextControl(int dynamicCtor) : TextControl(dynamicCtor), _appearance(dynamicCtor), _hCenter(false), _vCenter(false), _rightJustify(false), _yAdjust(0) {
+	ClassInfo::registerObject("SidneyTextControl", this);
 }
 
 SidneyTextControl::~SidneyTextControl() {
+	ClassInfo::unregisterObject("SidneyTextControl", this);
+}
+
+ClassInfo *SidneyTextControl::initClassInfo() {
+	static const char *const parents[] = {"TextControl"};
+
+	return new ClassInfo("SidneyTextControl", 1, 148, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyTextControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyTextControl::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyTextControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyTextControl", kInstanceKindHeap);
 }
 
 SidneyTextControl *SidneyTextControl::createInstance() {
@@ -811,6 +882,8 @@ void SidneyTextControl::onRectChanged(const Rect *oldRect, const Rect *newRect) 
 }
 
 SidneyStatusMessage::SidneyStatusMessage() : _flash(false), _startTime(0), _flashRate(0), _flashFont(false) {
+	ClassInfo::registerObject("SidneyStatusMessage", this);
+
 	_startTime = g_engine->getTime();
 	_appearance.setControl(this);
 	_appearance.setBorderSprites("s_box_corner_tl", "s_box_corner_br", "s_box_corner_bl", "s_box_corner_tr", "s_box_side", "s_box_top");
@@ -825,9 +898,21 @@ SidneyStatusMessage::SidneyStatusMessage() : _flash(false), _startTime(0), _flas
 }
 
 SidneyStatusMessage::SidneyStatusMessage(int dynamicCtor) : ParentControl(dynamicCtor), _textControl(dynamicCtor), _flash(false), _startTime(0), _flashRate(0), _flashFont(false), _appearance(dynamicCtor) {
+	ClassInfo::registerObject("SidneyStatusMessage", this);
 }
 
 SidneyStatusMessage::~SidneyStatusMessage() {
+	ClassInfo::unregisterObject("SidneyStatusMessage", this);
+}
+
+ClassInfo *SidneyStatusMessage::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("SidneyStatusMessage", 1, 428, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyStatusMessage::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyStatusMessage::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyStatusMessage::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyStatusMessage", kInstanceKindHeap);
 }
 
 SidneyStatusMessage *SidneyStatusMessage::createInstance() {
@@ -924,6 +1009,8 @@ void SidneyStatusMessage::draw(int surface, const RectList *clip) {
 }
 
 SidneyMessageBox::SidneyMessageBox() : ParentControl(), GNotifyTarget(), _hMargin(10), _vMargin(8), _width(250), _trap(nullptr), _owner(nullptr) {
+	ClassInfo::registerObject("SidneyMessageBox", this);
+
 	_appearance.setControl(this);
 	_appearance.setBorderSprites("s_box_corner_tl", "s_box_corner_br", "s_box_corner_bl", "s_box_corner_tr", "s_box_side", "s_box_top");
 	_appearance.setBackground(0, 1.0f);
@@ -937,9 +1024,12 @@ SidneyMessageBox::SidneyMessageBox() : ParentControl(), GNotifyTarget(), _hMargi
 }
 
 SidneyMessageBox::SidneyMessageBox(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _button(dynamicCtor), _textBox(dynamicCtor), _hMargin(0), _vMargin(0), _width(0), _appearance(dynamicCtor), _trap(nullptr), _owner(nullptr) {
+	ClassInfo::registerObject("SidneyMessageBox", this);
 }
 
 SidneyMessageBox::~SidneyMessageBox() {
+	ClassInfo::unregisterObject("SidneyMessageBox", this);
+
 	removeChild(&_textBox);
 	removeChild(&_button);
 
@@ -948,6 +1038,16 @@ SidneyMessageBox::~SidneyMessageBox() {
 		delete _trap;
 		_trap = nullptr;
 	}
+}
+
+ClassInfo *SidneyMessageBox::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("SidneyMessageBox", 2, 692, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyMessageBox::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyMessageBox::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *SidneyMessageBox::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyMessageBox", kInstanceKindHeap);
 }
 
 SidneyMessageBox *SidneyMessageBox::createInstance() {
@@ -1074,6 +1174,8 @@ void SidneyMessageBox::hide() {
 }
 
 SidneyWindow::SidneyWindow() : ParentControl(), _bitmap(0), _control(nullptr), _commandId(0), _notify(0, 0), _highlightable(false), _highlighted(false), _selected(false) {
+	ClassInfo::registerObject("SidneyWindow", this);
+
 	_titleText.setFontByName("sid_text_14");
 	_titleText.setBorderWidth(8);
 	_titleText.setCentering(true, false, true, 2);
@@ -1085,9 +1187,21 @@ SidneyWindow::SidneyWindow() : ParentControl(), _bitmap(0), _control(nullptr), _
 }
 
 SidneyWindow::SidneyWindow(int dynamicCtor) : ParentControl(dynamicCtor), _bitmap(0), _bodyText(dynamicCtor), _titleText(dynamicCtor), _frame(dynamicCtor), _bitmapSprite(dynamicCtor), _control(nullptr), _commandId(0), _notify(0, 0), _highlightable(false), _highlighted(false), _selected(false) {
+	ClassInfo::registerObject("SidneyWindow", this);
 }
 
 SidneyWindow::~SidneyWindow() {
+	ClassInfo::unregisterObject("SidneyWindow", this);
+}
+
+ClassInfo *SidneyWindow::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("SidneyWindow", 1, 724, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyWindow::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyWindow::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyWindow::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyWindow", kInstanceKindHeap);
 }
 
 SidneyWindow *SidneyWindow::createInstance() {

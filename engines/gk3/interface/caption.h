@@ -31,6 +31,7 @@
 
 namespace Gk3 {
 
+class ClassInfo;
 class Font;
 class Timer;
 
@@ -58,6 +59,7 @@ public:
 	static void serializeStatics(Persist *persist);
 	static Caption *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	uint32 _handle;

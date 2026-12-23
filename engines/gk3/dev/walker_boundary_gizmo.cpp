@@ -41,14 +41,29 @@
 namespace Gk3 {
 
 WalkerBoundaryGizmo::WalkerBoundaryGizmo() : Gizmo(getDefaultName(), 2), GNotifyTarget(), _primitive(nullptr), _walkerBoundary(nullptr), _useOriginalBoundary(false) {
+	ClassInfo::registerObject("WalkerBoundaryGizmo", this);
+
 	init(getDefaultName());
 }
 
 WalkerBoundaryGizmo::WalkerBoundaryGizmo(int dynamicCtor) : Gizmo(false), GNotifyTarget(dynamicCtor), _primitive(nullptr), _walkerBoundary(nullptr), _useOriginalBoundary(false) {
+	ClassInfo::registerObject("WalkerBoundaryGizmo", this);
 }
 
 WalkerBoundaryGizmo::~WalkerBoundaryGizmo() {
+	ClassInfo::unregisterObject("WalkerBoundaryGizmo", this);
+
 	_sprite.release();
+}
+
+ClassInfo *WalkerBoundaryGizmo::initClassInfo() {
+	static const char *const parents[] = {"Gizmo", "GNotifyTarget"};
+
+	return new ClassInfo("WalkerBoundaryGizmo", 1, 156, 500, reinterpret_cast<CreateInstanceFunction>(&WalkerBoundaryGizmo::createInstance), reinterpret_cast<PersistCallbackFunction>(&WalkerBoundaryGizmo::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *WalkerBoundaryGizmo::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "WalkerBoundaryGizmo", kInstanceKindHeap);
 }
 
 WalkerBoundaryGizmo *WalkerBoundaryGizmo::createInstance() {

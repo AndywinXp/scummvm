@@ -85,6 +85,7 @@ public:
 	static void serializeFieldsCallback(ConfigFile *object, Persist *persist, int version);
 	static ConfigFile *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	ConfigFile(const ConfigFile &other);

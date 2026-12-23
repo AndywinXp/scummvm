@@ -31,10 +31,19 @@
 
 namespace Gk3 {
 
+class Persist;
+
 class GSimpleFileMgr : public GFileMgr {
 public:
 	GSimpleFileMgr();
+	explicit GSimpleFileMgr(int dynamicCtor);
 	~GSimpleFileMgr() override;
+
+	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
+	static GSimpleFileMgr *createInstance();
+	static void serializeFieldsCallback(GSimpleFileMgr *object, Persist *persist, int version);
+	void serializeFields(Persist *persist, int version);
 
 	int *open(int *handle, const char *name, int mode) override;
 	int closeView(int viewHandle) override;

@@ -46,6 +46,7 @@ public:
 	static void serializeFieldsCallback(CursorSpec *object, Persist *persist, int version);
 	static void serializeStatics(Persist *persist);
 	static CursorSpec *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 	Common::String _name;

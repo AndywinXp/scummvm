@@ -38,6 +38,8 @@ public:
 	explicit SoundTrackPauseCookie(int dynamicCtor);
 	virtual ~SoundTrackPauseCookie();
 
+	static void *operator new(size_t size);
+
 	void addTrack(GConfigFile *track);
 	const Common::Array<GConfigFile *> &getTracks() const { return _pausedSndTracks; }
 

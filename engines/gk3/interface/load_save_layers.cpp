@@ -55,6 +55,8 @@ static const Point kLoadSaveOrigin(0, 0);
 static const int32 kLoadSaveEntryLimit = 9999;
 
 LoadSaveLayer::LoadSaveLayer(int mode) : Layer(&kLoadSaveOrigin, g_engine->getSprite("loadsave", 0, 0)), ScrollTarget(), GNotifyTarget(), _mode(mode), _exitButton(), _actionButton(), _scrollBar(nullptr), _entryCount(0), _lineExtra(0), _thumbnail(), _selectedNum(-1), _firstVisible(0), _lastVisible(0), _keyboardMovement(true) {
+	ClassInfo::registerObject("LoadSaveLayer", this);
+
 	_backgrounds[0] = nullptr;
 	_backgrounds[1] = nullptr;
 	_backgrounds[2] = nullptr;
@@ -119,12 +121,16 @@ LoadSaveLayer::LoadSaveLayer(int mode) : Layer(&kLoadSaveOrigin, g_engine->getSp
 }
 
 LoadSaveLayer::LoadSaveLayer(int dynamicCtor, bool persistTag) : Layer(dynamicCtor), ScrollTarget(dynamicCtor), GNotifyTarget(dynamicCtor), _mode(0), _exitButton(dynamicCtor), _actionButton(dynamicCtor), _scrollBar(nullptr), _entryCount(0), _lineExtra(0), _thumbnail(dynamicCtor), _selectedNum(0), _firstVisible(0), _lastVisible(0), _keyboardMovement(false) {
+	ClassInfo::registerObject("LoadSaveLayer", this);
+
 	_backgrounds[0] = nullptr;
 	_backgrounds[1] = nullptr;
 	_backgrounds[2] = nullptr;
 }
 
 LoadSaveLayer::~LoadSaveLayer() {
+	ClassInfo::unregisterObject("LoadSaveLayer", this);
+
 	for (uint32 i = 0; i < _borders.size(); i++) {
 		removeChild(_borders[i]);
 		delete _borders[i];
@@ -150,6 +156,12 @@ LoadSaveLayer::~LoadSaveLayer() {
 		removeChild(_backgrounds[i]);
 		delete _backgrounds[i];
 	}
+}
+
+ClassInfo *LoadSaveLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer", "ScrollTarget", "GNotifyTarget"};
+
+	return new ClassInfo("LoadSaveLayer", 4, 848, 500, nullptr, reinterpret_cast<PersistCallbackFunction>(&LoadSaveLayer::serializeFieldsCallback), nullptr, 3, parents);
 }
 
 void LoadSaveLayer::serializeFieldsCallback(LoadSaveLayer *object, Persist *persist, int version) {
@@ -664,14 +676,28 @@ void LoadSaveLayer::showSaveLoadError(int errorCode, bool saving) {
 }
 
 LoadGameLayer::LoadGameLayer() : LoadSaveLayer(0) {
+	ClassInfo::registerObject("LoadGameLayer", this);
+
 	if (Gk3Engine::isDeveloperMode())
 		setLayerName("LoadLayer");
 }
 
 LoadGameLayer::LoadGameLayer(int dynamicCtor) : LoadSaveLayer(dynamicCtor, true) {
+	ClassInfo::registerObject("LoadGameLayer", this);
 }
 
 LoadGameLayer::~LoadGameLayer() {
+	ClassInfo::unregisterObject("LoadGameLayer", this);
+}
+
+ClassInfo *LoadGameLayer::initClassInfo() {
+	static const char *const parents[] = {"LoadSaveLayer"};
+
+	return new ClassInfo("LoadGameLayer", 1, 852, 500, reinterpret_cast<CreateInstanceFunction>(&LoadGameLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&LoadGameLayer::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *LoadGameLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "LoadGameLayer", kInstanceKindHeap);
 }
 
 LoadGameLayer *LoadGameLayer::createInstance() {

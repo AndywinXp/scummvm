@@ -74,6 +74,8 @@ static const int kAllCase = 83;
 static const uint32 kEngineFlagLogActions = 0x10000000;
 
 ActionMgr::ActionMgr() {
+	ClassInfo::registerObject("ActionMgr", this);
+
 	_actionId = 0;
 	_currentState = 0;
 	_currentObject = nullptr;
@@ -88,6 +90,8 @@ ActionMgr::ActionMgr() {
 }
 
 ActionMgr::ActionMgr(int dynamicCtor) : GNotifyTarget(dynamicCtor) {
+	ClassInfo::registerObject("ActionMgr", this);
+
 	_actionId = 0;
 	_currentState = 0;
 	_currentObject = nullptr;
@@ -99,8 +103,20 @@ ActionMgr::ActionMgr(int dynamicCtor) : GNotifyTarget(dynamicCtor) {
 }
 
 ActionMgr::~ActionMgr() {
+	ClassInfo::unregisterObject("ActionMgr", this);
+
 	releaseOwned();
 	_extNotify.postAndAssign(nullptr);
+}
+
+void *ActionMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ActionMgr", kInstanceKindHeap);
+}
+
+ClassInfo *ActionMgr::initClassInfo() {
+	static const char *const parents[] = {"GNotifyTarget"};
+
+	return new ClassInfo("ActionMgr", 5, 304, 200, reinterpret_cast<CreateInstanceFunction>(&ActionMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&ActionMgr::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 ActionMgr *ActionMgr::createInstance() {

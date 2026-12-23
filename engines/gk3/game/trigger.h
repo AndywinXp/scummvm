@@ -45,6 +45,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(Trigger *object, Persist *persist, int version);
 	static Trigger *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 	bool isActiveAt(const Vec2 *posXZ);

@@ -42,6 +42,7 @@ public:
 	static void serializeFieldsCallback(StageCallback *object, Persist *persist, int version);
 	static StageCallback *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 };
 
 } // End of namespace Gk3

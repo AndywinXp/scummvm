@@ -50,6 +50,8 @@ static const float kInspectCameraEyeHeightAboveFloor = 70.0f;
 static const float kInspectCameraStepDegrees = 90.0f;
 
 ModelObject::ModelObject(const ModelSpec *spec, int scene, bool isActor) : _inspectCamera(), _handle(0) {
+	ClassInfo::registerObject("ModelObject", this);
+
 	Vec3 invalid = Vec3::huge;
 
 	_inspectCamera.setTargetFromPosition(&invalid.x);
@@ -129,11 +131,22 @@ ModelObject::ModelObject(const ModelSpec *spec, int scene, bool isActor) : _insp
 }
 
 ModelObject::ModelObject(int dynamicCtor) : _type(0), _noun(0), _initHidden(false), _inspectCamera(dynamicCtor), _handle(0), _hitTest(false), _defVerb(0) {
+	ClassInfo::registerObject("ModelObject", this);
 }
 
 ModelObject::~ModelObject() {
+	ClassInfo::unregisterObject("ModelObject", this);
+
 	if (_handle)
 		g_engine->unlockModel(_handle);
+}
+
+ClassInfo *ModelObject::initClassInfo() {
+	return new ClassInfo("ModelObject", 3, 92, 500, reinterpret_cast<CreateInstanceFunction>(&ModelObject::createInstance), reinterpret_cast<PersistCallbackFunction>(&ModelObject::serializeFieldsCallback), reinterpret_cast<PersistStaticsFunction>(&ModelObject::serializeStatics), 0, nullptr);
+}
+
+void *ModelObject::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ModelObject", kInstanceKindHeap);
 }
 
 ModelObject *ModelObject::createInstance() {

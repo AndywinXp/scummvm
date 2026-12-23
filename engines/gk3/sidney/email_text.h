@@ -44,6 +44,7 @@ public:
 	static void serializeFieldsCallback(EMailText *object, Persist *persist, int version);
 	static EMailText *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 };
 
 } // End of namespace Gk3

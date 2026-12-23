@@ -30,6 +30,7 @@
 #include "gk3/game/trigger_coll.h"
 #include "gk3/game/trigger_spec.h"
 #include "gk3/interface/app.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_deque.h"
 #include "gk3/persist/persist_scope.h"
@@ -39,15 +40,29 @@ namespace Gk3 {
 static const int kWalkVerb = 333;
 
 Trigger::Trigger(int noun, const Vec4 &rect, bool enable) : GNotifyTarget() {
+	ClassInfo::registerObject("Trigger", this);
+
 	_noun = noun;
 	_rects.push_back(rect);
 	_enable = enable;
 }
 
 Trigger::Trigger(int dynamicCtor) : GNotifyTarget(dynamicCtor), _noun(0), _enable(false) {
+	ClassInfo::registerObject("Trigger", this);
 }
 
 Trigger::~Trigger() {
+	ClassInfo::unregisterObject("Trigger", this);
+}
+
+void *Trigger::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Trigger", kInstanceKindHeap);
+}
+
+ClassInfo *Trigger::initClassInfo() {
+	static const char *const parents[] = {"GNotifyTarget"};
+
+	return new ClassInfo("Trigger", 1, 36, 500, reinterpret_cast<CreateInstanceFunction>(&Trigger::createInstance), reinterpret_cast<PersistCallbackFunction>(&Trigger::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 Trigger *Trigger::createInstance() {
@@ -110,12 +125,23 @@ bool Trigger::hasSameNoun(const Trigger *other) const {
 }
 
 TriggerColl::TriggerColl() {
+	ClassInfo::registerObject("TriggerColl", this);
 }
 
 TriggerColl::TriggerColl(int dynamicCtor) {
+	ClassInfo::registerObject("TriggerColl", this);
 }
 
 TriggerColl::~TriggerColl() {
+	ClassInfo::unregisterObject("TriggerColl", this);
+}
+
+void *TriggerColl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "TriggerColl", kInstanceKindHeap);
+}
+
+ClassInfo *TriggerColl::initClassInfo() {
+	return new ClassInfo("TriggerColl", 1, 52, 500, reinterpret_cast<CreateInstanceFunction>(&TriggerColl::createInstance), reinterpret_cast<PersistCallbackFunction>(&TriggerColl::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 TriggerColl *TriggerColl::createInstance() {

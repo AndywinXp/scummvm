@@ -98,15 +98,28 @@ bool SidneyButtonSpec::persist(Persist *persist, const char *name) {
 }
 
 SidneyButton::SidneyButton() : Button(), _sideSprite(0), _middleSprite(0), _sideSpriteOn(0), _middleSpriteOn(0), _menu(nullptr), _width(0), _height(0), _textWidth(0), _center(false), _font(nullptr), _fontOn(nullptr) {
+	ClassInfo::registerObject("SidneyButton", this);
 }
 
 SidneyButton::SidneyButton(int dynamicCtor) : Button(dynamicCtor), _sideSprite(0), _middleSprite(0), _sideSpriteOn(0), _middleSpriteOn(0), _menu(nullptr), _width(0), _height(0), _textWidth(0), _center(false), _font(nullptr), _fontOn(nullptr) {
+	ClassInfo::registerObject("SidneyButton", this);
 }
 
 SidneyButton::~SidneyButton() {
+	ClassInfo::unregisterObject("SidneyButton", this);
 	_localSpriteDisabled.release();
 	_localSpriteOff.release();
 	_localSpriteOn.release();
+}
+
+ClassInfo *SidneyButton::initClassInfo() {
+	static const char *const parents[] = {"Button"};
+
+	return new ClassInfo("SidneyButton", 2, 228, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyButton::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyButton::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyButton::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyButton", kInstanceKindHeap);
 }
 
 SidneyButton *SidneyButton::createInstance() {

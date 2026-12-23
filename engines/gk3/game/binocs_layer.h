@@ -53,6 +53,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(BinocsLayer *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static BinocsLayer *createInstance();
 	static ClassInfo *initClassInfo();
 

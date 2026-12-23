@@ -45,15 +45,30 @@
 namespace Gk3 {
 
 MovieControl::MovieControl(const Point *position) : Control(pointerTo(Rect(position->x, position->y, position->x, position->y))), GNotifyTarget(), _movie(nullptr), _sizeToMovie(true), _hasTransparency(false), _transparentColor(0xF800F8), _deleteMovieOnStop(true) {
+	ClassInfo::registerObject("MovieControl", this);
+
 	_extNotify.setAutoSend(false);
 }
 
 MovieControl::MovieControl(int dynamicCtor) : Control(dynamicCtor), GNotifyTarget(dynamicCtor), _movie(nullptr), _sizeToMovie(false), _hasTransparency(false), _transparentColor(0), _deleteMovieOnStop(false) {
+	ClassInfo::registerObject("MovieControl", this);
 }
 
 MovieControl::~MovieControl() {
+	ClassInfo::unregisterObject("MovieControl", this);
+
 	releaseMovie();
 	_extNotify.postAndAssign(nullptr);
+}
+
+ClassInfo *MovieControl::initClassInfo() {
+	static const char *const parents[] = {"Control", "GNotifyTarget"};
+
+	return new ClassInfo("MovieControl", 2, 100, 500, reinterpret_cast<CreateInstanceFunction>(&MovieControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&MovieControl::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *MovieControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "MovieControl", kInstanceKindHeap);
 }
 
 MovieControl *MovieControl::createInstance() {
@@ -239,6 +254,8 @@ void MovieControl::releaseMovie() {
 }
 
 MovieLayer::MovieLayer() : Layer(g_engine->getScreenRect()), GNotifyTarget(), _movie(nullptr), _fullScreen(false), _movieLock(nullptr), _hideCursor(nullptr), _closeWhenDone(true), _addedControls(false), _subtitles(0) {
+	ClassInfo::registerObject("MovieLayer", this);
+
 	if (Gk3Engine::isDeveloperMode())
 		setLayerName("MovieLayer");
 
@@ -246,12 +263,25 @@ MovieLayer::MovieLayer() : Layer(g_engine->getScreenRect()), GNotifyTarget(), _m
 }
 
 MovieLayer::MovieLayer(int dynamicCtor) : Layer(dynamicCtor), GNotifyTarget(dynamicCtor), _movie(nullptr), _fullScreen(false), _movieLock(nullptr), _hideCursor(nullptr), _closeWhenDone(false), _addedControls(false), _subtitles(0) {
+	ClassInfo::registerObject("MovieLayer", this);
 }
 
 MovieLayer::~MovieLayer() {
+	ClassInfo::unregisterObject("MovieLayer", this);
+
 	closeMovie();
 	delete _hideCursor;
 	delete _movieLock;
+}
+
+ClassInfo *MovieLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer", "GNotifyTarget"};
+
+	return new ClassInfo("MovieLayer", 3, 380, 500, reinterpret_cast<CreateInstanceFunction>(&MovieLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&MovieLayer::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *MovieLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "MovieLayer", kInstanceKindHeap);
 }
 
 MovieLayer *MovieLayer::createInstance() {

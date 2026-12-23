@@ -28,6 +28,7 @@
 #include "gk3/game/stage_mgr.h"
 #include "gk3/game/verb_table.h"
 #include "gk3/interface/app.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_deque.h"
 #include "gk3/persist/persist_scope.h"
@@ -162,12 +163,23 @@ bool CaseSpec::persist(Persist *persist, const char *name) {
 }
 
 ActionData::ActionData() : _current(0) {
+	ClassInfo::registerObject("ActionData", this);
 }
 
 ActionData::ActionData(int dynamicCtor) : _current(0) {
+	ClassInfo::registerObject("ActionData", this);
 }
 
 ActionData::~ActionData() {
+	ClassInfo::unregisterObject("ActionData", this);
+}
+
+void *ActionData::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ActionData", kInstanceKindHeap);
+}
+
+ClassInfo *ActionData::initClassInfo() {
+	return new ClassInfo("ActionData", 1, 116, 500, reinterpret_cast<CreateInstanceFunction>(&ActionData::createInstance), reinterpret_cast<PersistCallbackFunction>(&ActionData::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 ActionData *ActionData::createInstance() {

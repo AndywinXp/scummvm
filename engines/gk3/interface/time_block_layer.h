@@ -61,6 +61,7 @@ public:
 	static void serializeFieldsCallback(TimeBlockLayer *object, Persist *persist, int version);
 	static TimeBlockLayer *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Button _buttonSave;

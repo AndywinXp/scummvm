@@ -30,6 +30,7 @@
 #include "gk3/interface/cursor_mgr.h"
 #include "gk3/interface/interface_mgr.h"
 #include "gk3/interface/ui_translator.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/sound/g_sound_mgr.h"
 
@@ -38,14 +39,29 @@ namespace Gk3 {
 const char *const Button::defaultClickSound = nullptr;
 
 Button::Button() : SpriteControl(), GNotifyTarget(), _upSprite(0), _downSprite(0), _hoverSprite(0), _disabledSprite(0), _shortcutKey(0), _notify(), _default(false), _cancel(false), _waitForSound(false), _waitMode(0), _mode(0) {
+	ClassInfo::registerObject("Button", this);
+
 	memset(_clickSound, 0, sizeof(_clickSound));
 }
 
 Button::Button(int dynamicCtor) : SpriteControl(dynamicCtor), GNotifyTarget(dynamicCtor), _upSprite(0), _downSprite(0), _hoverSprite(0), _disabledSprite(0), _shortcutKey(0), _notify(), _default(false), _cancel(false), _waitForSound(false), _waitMode(0), _mode(0) {
+	ClassInfo::registerObject("Button", this);
+
 	memset(_clickSound, 0, sizeof(_clickSound));
 }
 
 Button::~Button() {
+	ClassInfo::unregisterObject("Button", this);
+}
+
+ClassInfo *Button::initClassInfo() {
+	static const char *const parents[] = {"SpriteControl", "GNotifyTarget"};
+
+	return new ClassInfo("Button", 3, 156, 500, reinterpret_cast<CreateInstanceFunction>(&Button::createInstance), reinterpret_cast<PersistCallbackFunction>(&Button::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *Button::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Button", kInstanceKindHeap);
 }
 
 Button *Button::createInstance() {

@@ -30,13 +30,22 @@
 namespace Gk3 {
 
 GCacheCookie::GCacheCookie(int dynamicCtor) {
+	ClassInfo::registerObject("GPauseCookie", this);
 }
 
 GCacheCookie::~GCacheCookie() {
+	ClassInfo::unregisterObject("GPauseCookie", this);
+}
+
+ClassInfo *GCacheCookie::initClassInfo() {
+	return new ClassInfo("GCacheCookie", 1, 4, 500, reinterpret_cast<CreateInstanceFunction>(&GCacheCookie::createInstance), reinterpret_cast<PersistCallbackFunction>(&GCacheCookie::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 GCacheCookie *GCacheCookie::createInstance() {
-	return new GCacheCookie(0);
+	GCacheCookie *cookie = new GCacheCookie(0);
+
+	ClassInfo::findByName("GPauseCookie")->registerHeapInstance(cookie, kInstanceKindHeap);
+	return cookie;
 }
 
 void GCacheCookie::serializeFieldsCallback(GCacheCookie *object, Persist *persist, int version) {
@@ -47,12 +56,19 @@ void GCacheCookie::serializeFields(Persist *persist, int version) {
 }
 
 GPauseCookie::GPauseCookie(bool stopInstead) : _stopInstead(stopInstead) {
+	ClassInfo::registerObject("GPauseCookie", this);
 }
 
 GPauseCookie::GPauseCookie(int dynamicCtor) : _stopInstead(false) {
+	ClassInfo::registerObject("GPauseCookie", this);
 }
 
 GPauseCookie::~GPauseCookie() {
+	ClassInfo::unregisterObject("GPauseCookie", this);
+}
+
+ClassInfo *GPauseCookie::initClassInfo() {
+	return new ClassInfo("GPauseCookie", 1, 40, 500, reinterpret_cast<CreateInstanceFunction>(&GPauseCookie::createInstance), reinterpret_cast<PersistCallbackFunction>(&GPauseCookie::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 bool GPauseCookie::shouldPauseAnim(int animHandle) {
@@ -82,7 +98,10 @@ void GPauseCookie::unregisterPersist() {
 }
 
 GPauseCookie *GPauseCookie::createInstance() {
-	return new GPauseCookie(0);
+	GPauseCookie *cookie = new GPauseCookie(0);
+
+	ClassInfo::findByName("GPauseCookie")->registerHeapInstance(cookie, kInstanceKindHeap);
+	return cookie;
 }
 
 void GPauseCookie::serializeFieldsCallback(GPauseCookie *object, Persist *persist, int version) {

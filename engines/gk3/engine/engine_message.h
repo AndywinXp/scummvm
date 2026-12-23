@@ -29,9 +29,7 @@
 namespace Gk3 {
 
 enum EngineMessageId {
-	kMessageActivate = 0x06,
 	kMessageClose = 0x10,
-	kMessageActivateApp = 0x1C,
 	kMessageKeyDown = 0x100,
 	kMessageKeyUp = 0x101,
 	kMessageChar = 0x102,

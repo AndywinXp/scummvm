@@ -70,6 +70,8 @@ static const Point kConfigControlsDefaultSize(320, 240);
 static const Point kZeroPoint(0, 0);
 
 CloseUpLayer::CloseUpLayer() : Layer(g_engine->getScreenRect()), _item(0), _closeUp(nullptr), _control(0, 1.0f) {
+	ClassInfo::registerObject("CloseUpLayer", this);
+
 	if (Gk3Engine::isDeveloperMode())
 		setLayerName("CloseUpLayer");
 
@@ -95,13 +97,26 @@ CloseUpLayer::CloseUpLayer() : Layer(g_engine->getScreenRect()), _item(0), _clos
 }
 
 CloseUpLayer::CloseUpLayer(int dynamicCtor) : Layer(dynamicCtor), GNotifyTarget(dynamicCtor), _item(0), _closeUp(nullptr), _control(dynamicCtor), _closeButton(dynamicCtor) {
+	ClassInfo::registerObject("CloseUpLayer", this);
+
 	for (int i = 0; i < 4; i++)
 		_pages[i] = nullptr;
 }
 
 CloseUpLayer::~CloseUpLayer() {
+	ClassInfo::unregisterObject("CloseUpLayer", this);
 	delete _closeUp;
 	_closeUp = nullptr;
+}
+
+void *CloseUpLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "CloseUpLayer", kInstanceKindHeap);
+}
+
+ClassInfo *CloseUpLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer", "GNotifyTarget"};
+
+	return new ClassInfo("CloseUpLayer", 2, 564, 500, reinterpret_cast<CreateInstanceFunction>(&CloseUpLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&CloseUpLayer::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 CloseUpLayer *CloseUpLayer::createInstance() {
@@ -219,6 +234,8 @@ InventoryLayer *Gk3Engine::getInventoryLayer() const {
 }
 
 ConfirmQuitLayer::ConfirmQuitLayer() : Layer(&kConfirmQuitOrigin, g_engine->getSprite("quitgame", 0, 0)), _showCursor(nullptr) {
+	ClassInfo::registerObject("ConfirmQuitLayer", this);
+
 	if (Gk3Engine::isDeveloperMode())
 		setLayerName("ConfirmQuitLayer");
 
@@ -238,11 +255,23 @@ ConfirmQuitLayer::ConfirmQuitLayer() : Layer(&kConfirmQuitOrigin, g_engine->getS
 }
 
 ConfirmQuitLayer::ConfirmQuitLayer(int dynamicCtor) : Layer(dynamicCtor), GNotifyTarget(dynamicCtor), _showCursor(nullptr), _buttonYes(dynamicCtor), _buttonNo(dynamicCtor), _buttonUnused(dynamicCtor) {
+	ClassInfo::registerObject("ConfirmQuitLayer", this);
 }
 
 ConfirmQuitLayer::~ConfirmQuitLayer() {
+	ClassInfo::unregisterObject("ConfirmQuitLayer", this);
 	delete _showCursor;
 	_showCursor = nullptr;
+}
+
+void *ConfirmQuitLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ConfirmQuitLayer", kInstanceKindHeap);
+}
+
+ClassInfo *ConfirmQuitLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer", "GNotifyTarget"};
+
+	return new ClassInfo("ConfirmQuitLayer", 3, 804, 500, reinterpret_cast<CreateInstanceFunction>(&ConfirmQuitLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&ConfirmQuitLayer::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 ConfirmQuitLayer *ConfirmQuitLayer::createInstance() {
@@ -289,6 +318,8 @@ void ConfirmQuitLayer::onDisable(int time) {
 }
 
 DeathLayer::DeathLayer() : Layer(g_engine->getScreenRect()) {
+	ClassInfo::registerObject("DeathLayer", this);
+
 	if (Gk3Engine::isDeveloperMode())
 		setLayerName("DeathLayer");
 
@@ -310,9 +341,21 @@ DeathLayer::DeathLayer() : Layer(g_engine->getScreenRect()) {
 }
 
 DeathLayer::DeathLayer(int dynamicCtor) : Layer(dynamicCtor), GNotifyTarget(dynamicCtor), _buttonRetry(dynamicCtor), _buttonRestore(dynamicCtor), _buttonQuit(dynamicCtor) {
+	ClassInfo::registerObject("DeathLayer", this);
 }
 
 DeathLayer::~DeathLayer() {
+	ClassInfo::unregisterObject("DeathLayer", this);
+}
+
+void *DeathLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "DeathLayer", kInstanceKindHeap);
+}
+
+ClassInfo *DeathLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer", "GNotifyTarget"};
+
+	return new ClassInfo("DeathLayer", 1, 800, 500, reinterpret_cast<CreateInstanceFunction>(&DeathLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&DeathLayer::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 DeathLayer *DeathLayer::createInstance() {
@@ -437,6 +480,8 @@ void DeathLayer::updateRestoreButton() {
 }
 
 FinishedLayer::FinishedLayer() : Layer(g_engine->getScreenRect()) {
+	ClassInfo::registerObject("FinishedLayer", this);
+
 	if (Gk3Engine::isDeveloperMode())
 		setLayerName("FinishedLayer");
 
@@ -445,9 +490,21 @@ FinishedLayer::FinishedLayer() : Layer(g_engine->getScreenRect()) {
 }
 
 FinishedLayer::FinishedLayer(int dynamicCtor) : Layer(dynamicCtor) {
+	ClassInfo::registerObject("FinishedLayer", this);
 }
 
 FinishedLayer::~FinishedLayer() {
+	ClassInfo::unregisterObject("FinishedLayer", this);
+}
+
+void *FinishedLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "FinishedLayer", kInstanceKindHeap);
+}
+
+ClassInfo *FinishedLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer"};
+
+	return new ClassInfo("FinishedLayer", 1, 324, 500, reinterpret_cast<CreateInstanceFunction>(&FinishedLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&FinishedLayer::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 FinishedLayer *FinishedLayer::createInstance() {
@@ -534,6 +591,8 @@ void CountedProgressScreen::advance(int32 steps) {
 }
 
 ConfigControlsLayer::ConfigControlsLayer() : Layer(), _appearance(nullptr), _keyFont(nullptr), _descFont(nullptr), _selected(0), _keyTextConfig(nullptr), _hideCursor(nullptr), _controlsConfig(nullptr), _showCursor(nullptr) {
+	ClassInfo::registerObject("ConfigControlsLayer", this);
+
 	_controlsConfig = new ConfigFile("ConfigScreen.txt", "ConfigScreen");
 	if (!_controlsConfig->load(true)) {
 		if (Gk3Engine::isDeveloperMode())
@@ -593,9 +652,11 @@ ConfigControlsLayer::ConfigControlsLayer() : Layer(), _appearance(nullptr), _key
 }
 
 ConfigControlsLayer::ConfigControlsLayer(int dynamicCtor) : Layer(dynamicCtor), _appearance(nullptr), _title(dynamicCtor), _keyFont(nullptr), _descFont(nullptr), _selected(0), _keyTextConfig(nullptr), _hideCursor(nullptr), _controlsConfig(nullptr), _showCursor(nullptr) {
+	ClassInfo::registerObject("ConfigControlsLayer", this);
 }
 
 ConfigControlsLayer::~ConfigControlsLayer() {
+	ClassInfo::unregisterObject("ConfigControlsLayer", this);
 	delete _appearance;
 
 	for (uint32 i = 0; i < _textControls.size(); i++) {
@@ -621,6 +682,16 @@ ConfigControlsLayer::~ConfigControlsLayer() {
 	delete _keyTextConfig;
 	delete _showCursor;
 	delete _controlsConfig;
+}
+
+void *ConfigControlsLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ConfigControlsLayer", kInstanceKindHeap);
+}
+
+ClassInfo *ConfigControlsLayer::initClassInfo() {
+	static const char *const parents[] = {"Layer", "GNotifyTarget"};
+
+	return new ClassInfo("ConfigControlsLayer", 6, 616, 500, reinterpret_cast<CreateInstanceFunction>(&ConfigControlsLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&ConfigControlsLayer::serializeFieldsCallback), nullptr, 2, parents);
 }
 
 ConfigControlsLayer *ConfigControlsLayer::createInstance() {

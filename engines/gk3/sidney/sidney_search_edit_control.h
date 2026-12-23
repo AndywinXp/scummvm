@@ -54,6 +54,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneySearchEditControl *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static SidneySearchEditControl *createInstance();
 	static ClassInfo *initClassInfo();
 

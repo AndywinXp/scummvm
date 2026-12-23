@@ -44,11 +44,19 @@
 namespace Gk3 {
 
 GenericFSM::GenericFSM(int dynamicCtor) : GNotifyTarget(dynamicCtor) {
+	ClassInfo::registerObject("GenericFSM", this);
 	_extNotify.setTarget(0);
 	_extNotify.setCode(0);
 }
 
 GenericFSM::~GenericFSM() {
+	ClassInfo::unregisterObject("GenericFSM", this);
+}
+
+ClassInfo *GenericFSM::initClassInfo() {
+	static const char *const parents[] = {"GNotifyTarget"};
+
+	return new ClassInfo("GenericFSM", 1, 28, 500, nullptr, reinterpret_cast<PersistCallbackFunction>(&GenericFSM::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 void GenericFSM::serializeFieldsCallback(GenericFSM *object, Persist *persist, int version) {
@@ -75,9 +83,21 @@ void GenericFSM::onNotifyTarget(int code) {
 }
 
 GenericActionFSM::GenericActionFSM(int dynamicCtor) : GenericFSM(dynamicCtor) {
+	ClassInfo::registerObject("GenericActionFSM", this);
 }
 
 GenericActionFSM::~GenericActionFSM() {
+	ClassInfo::unregisterObject("GenericActionFSM", this);
+}
+
+ClassInfo *GenericActionFSM::initClassInfo() {
+	static const char *const parents[] = {"GenericFSM"};
+
+	return new ClassInfo("GenericActionFSM", 1, 76, 500, reinterpret_cast<CreateInstanceFunction>(&GenericActionFSM::createInstance), reinterpret_cast<PersistCallbackFunction>(&GenericActionFSM::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *GenericActionFSM::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GenericActionFSM", kInstanceKindHeap);
 }
 
 GenericActionFSM *GenericActionFSM::createInstance() {
@@ -127,7 +147,16 @@ void GenericActionFSM::executeState(int state, int code) {
 	_actions[state]->execute(code);
 }
 
+GenericAction::GenericAction() {
+	ClassInfo::registerObject("GenericAction", this);
+}
+
 GenericAction::~GenericAction() {
+	ClassInfo::unregisterObject("GenericAction", this);
+}
+
+ClassInfo *GenericAction::initClassInfo() {
+	return new ClassInfo("GenericAction", 1, 4, 500, nullptr, nullptr, nullptr, 0, nullptr);
 }
 
 void GenericAction::executeDefault() {
@@ -135,25 +164,43 @@ void GenericAction::executeDefault() {
 }
 
 GenericWaiterAction::GenericWaiterAction() {
+	ClassInfo::registerObject("GenericWaiterAction", this);
 }
 
 GenericWaiterAction::GenericWaiterAction(int dynamicCtor) {
+	ClassInfo::registerObject("GenericWaiterAction", this);
 }
 
 GenericWaiterAction::~GenericWaiterAction() {
+	ClassInfo::unregisterObject("GenericWaiterAction", this);
+}
+
+ClassInfo *GenericWaiterAction::initClassInfo() {
+	return new ClassInfo("GenericWaiterAction", 1, 4, 500, nullptr, nullptr, nullptr, 0, nullptr);
 }
 
 GenericWaiter::GenericWaiter() : BroadcastTarget(), GNotifyTarget() {
+	ClassInfo::registerObject("GenericWaiter", this);
 	_action = nullptr;
 	_state = 0;
 }
 
 GenericWaiter::GenericWaiter(int dynamicCtor) : BroadcastTarget(dynamicCtor), GNotifyTarget(dynamicCtor) {
+	ClassInfo::registerObject("GenericWaiter", this);
 	_action = nullptr;
 }
 
 GenericWaiter::~GenericWaiter() {
+	ClassInfo::unregisterObject("GenericWaiter", this);
 	delete _action;
+}
+
+ClassInfo *GenericWaiter::initClassInfo() {
+	return new ClassInfo("GenericWaiter", 1, 28, 500, reinterpret_cast<CreateInstanceFunction>(&GenericWaiter::createInstance), reinterpret_cast<PersistCallbackFunction>(&GenericWaiter::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *GenericWaiter::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GenericWaiter", kInstanceKindHeap);
 }
 
 GenericWaiter *GenericWaiter::createInstance() {
@@ -211,6 +258,7 @@ void GenericWaiter::onNotifyTarget(int code) {
 }
 
 GenericActionWaiter::GenericActionWaiter(int dynamicCtor) : GenericWaiterAction(dynamicCtor), GNotifyTarget(dynamicCtor) {
+	ClassInfo::registerObject("GenericActionWaiter", this);
 	_notify.setTarget(0);
 	_notify.setCode(0);
 	_waitNotify.setTarget(0);
@@ -218,6 +266,17 @@ GenericActionWaiter::GenericActionWaiter(int dynamicCtor) : GenericWaiterAction(
 }
 
 GenericActionWaiter::~GenericActionWaiter() {
+	ClassInfo::unregisterObject("GenericActionWaiter", this);
+}
+
+ClassInfo *GenericActionWaiter::initClassInfo() {
+	static const char *const parents[] = {"GenericWaiterAction", "GNotifyTarget"};
+
+	return new ClassInfo("GenericActionWaiter", 1, 48, 500, reinterpret_cast<CreateInstanceFunction>(&GenericActionWaiter::createInstance), reinterpret_cast<PersistCallbackFunction>(&GenericActionWaiter::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *GenericActionWaiter::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GenericActionWaiter", kInstanceKindHeap);
 }
 
 GenericActionWaiter *GenericActionWaiter::createInstance() {
@@ -253,6 +312,7 @@ void GenericActionWaiter::onNotifyTarget(int code) {
 }
 
 GenericWarper::GenericWarper(int location, int timeBlock, bool force, const Notify *notify) : GenericWaiterAction(), GNotifyTarget() {
+	ClassInfo::registerObject("GenericWarper", this);
 	_notify.setTarget(0);
 	_notify.setCode(0);
 	_waitNotify.setTarget(0);
@@ -274,6 +334,7 @@ GenericWarper::GenericWarper(int location, int timeBlock, bool force, const Noti
 }
 
 GenericWarper::GenericWarper(int dynamicCtor) : GenericWaiterAction(dynamicCtor), GNotifyTarget(dynamicCtor) {
+	ClassInfo::registerObject("GenericWarper", this);
 	_notify.setTarget(0);
 	_notify.setCode(0);
 	_waitNotify.setTarget(0);
@@ -281,6 +342,17 @@ GenericWarper::GenericWarper(int dynamicCtor) : GenericWaiterAction(dynamicCtor)
 }
 
 GenericWarper::~GenericWarper() {
+	ClassInfo::unregisterObject("GenericWarper", this);
+}
+
+ClassInfo *GenericWarper::initClassInfo() {
+	static const char *const parents[] = {"GenericWaiterAction", "GNotifyTarget"};
+
+	return new ClassInfo("GenericWarper", 1, 44, 500, reinterpret_cast<CreateInstanceFunction>(&GenericWarper::createInstance), reinterpret_cast<PersistCallbackFunction>(&GenericWarper::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *GenericWarper::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GenericWarper", kInstanceKindHeap);
 }
 
 GenericWarper *GenericWarper::createInstance() {
@@ -331,12 +403,23 @@ void GenericWarper::onNotifyTarget(int code) {
 }
 
 Generics::Generics() : _timers(20) {
+	ClassInfo::registerObject("Generics", this);
 }
 
 Generics::Generics(int dynamicCtor) : _timers(20), _waiter(dynamicCtor) {
+	ClassInfo::registerObject("Generics", this);
 }
 
 Generics::~Generics() {
+	ClassInfo::unregisterObject("Generics", this);
+}
+
+ClassInfo *Generics::initClassInfo() {
+	return new ClassInfo("Generics", 2, 120, 200, reinterpret_cast<CreateInstanceFunction>(&Generics::createInstance), reinterpret_cast<PersistCallbackFunction>(&Generics::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *Generics::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Generics", kInstanceKindHeap);
 }
 
 Generics *Generics::createInstance() {

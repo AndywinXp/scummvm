@@ -34,12 +34,14 @@ class SidneyListBoxData : public ListItemData {
 public:
 	SidneyListBoxData();
 	explicit SidneyListBoxData(int dynamicCtor);
+	~SidneyListBoxData();
 
 	SidneyFile *getFile() const { return _file; }
 	void setFile(SidneyFile *file) { _file = file; }
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyListBoxData *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static SidneyListBoxData *createInstance();
 	static ClassInfo *initClassInfo();
 

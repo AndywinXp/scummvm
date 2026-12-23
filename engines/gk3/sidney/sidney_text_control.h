@@ -49,6 +49,7 @@ public:
 	static void serializeFieldsCallback(SidneyTextControl *object, Persist *persist, int version);
 	static SidneyTextControl *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	AppearanceUtil _appearance;

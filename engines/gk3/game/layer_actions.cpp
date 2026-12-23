@@ -31,14 +31,28 @@
 namespace Gk3 {
 
 LayerOpener::LayerOpener(int layerId, int mode) : GenericWaiterAction() {
+	ClassInfo::registerObject("LayerOpener", this);
+
 	_layer = layerId;
 	_saveAmbient = mode;
 }
 
 LayerOpener::LayerOpener(int dynamicCtor) : GenericWaiterAction(dynamicCtor) {
+	ClassInfo::registerObject("LayerOpener", this);
 }
 
 LayerOpener::~LayerOpener() {
+	ClassInfo::unregisterObject("LayerOpener", this);
+}
+
+void *LayerOpener::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "LayerOpener", kInstanceKindHeap);
+}
+
+ClassInfo *LayerOpener::initClassInfo() {
+	static const char *const parents[] = {"GenericWaiterAction"};
+
+	return new ClassInfo("LayerOpener", 1, 16, 500, reinterpret_cast<CreateInstanceFunction>(&LayerOpener::createInstance), reinterpret_cast<PersistCallbackFunction>(&LayerOpener::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 LayerOpener *LayerOpener::createInstance() {
@@ -65,13 +79,27 @@ void LayerOpener::execute(const Notify *notify) {
 }
 
 LayerCloser::LayerCloser(int layerId) : GenericWaiterAction() {
+	ClassInfo::registerObject("LayerCloser", this);
+
 	_layer = layerId;
 }
 
 LayerCloser::LayerCloser(uint32 dynamicCtor) : GenericWaiterAction((int)dynamicCtor) {
+	ClassInfo::registerObject("LayerCloser", this);
 }
 
 LayerCloser::~LayerCloser() {
+	ClassInfo::unregisterObject("LayerCloser", this);
+}
+
+void *LayerCloser::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "LayerCloser", kInstanceKindHeap);
+}
+
+ClassInfo *LayerCloser::initClassInfo() {
+	static const char *const parents[] = {"GenericWaiterAction"};
+
+	return new ClassInfo("LayerCloser", 1, 12, 500, reinterpret_cast<CreateInstanceFunction>(&LayerCloser::createInstance), reinterpret_cast<PersistCallbackFunction>(&LayerCloser::serializeFieldsCallback), nullptr, 1, parents);
 }
 
 LayerCloser *LayerCloser::createInstance() {

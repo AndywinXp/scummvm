@@ -50,6 +50,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(InsetData *object, Persist *persist, int version);
 	static InsetData *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 private:

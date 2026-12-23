@@ -43,15 +43,28 @@
 namespace Gk3 {
 
 SidneyControl::SidneyControl() : Control(), _appearance() {
+	ClassInfo::registerObject("SidneyControl", this);
 	_appearance.setControl(this);
 	_appearance.setBorderSprites("s_box_corner_tl", "s_box_corner_br", "s_box_corner_bl", "s_box_corner_tr", "s_box_side", "s_box_top");
 	_appearance.setBackground(0, 0.5f);
 }
 
 SidneyControl::SidneyControl(int dynamicCtor) : Control(dynamicCtor), _appearance(dynamicCtor) {
+	ClassInfo::registerObject("SidneyControl", this);
 }
 
 SidneyControl::~SidneyControl() {
+	ClassInfo::unregisterObject("SidneyControl", this);
+}
+
+ClassInfo *SidneyControl::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("SidneyControl", 1, 92, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyControl::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyControl", kInstanceKindHeap);
 }
 
 SidneyControl *SidneyControl::createInstance() {
@@ -77,9 +90,25 @@ void SidneyControl::onRectChanged(const Rect *oldRect, const Rect *newRect) {
 }
 
 SidneyListBoxData::SidneyListBoxData() : ListItemData(), _file(nullptr) {
+	ClassInfo::registerObject("SidneyListBoxData", this);
 }
 
 SidneyListBoxData::SidneyListBoxData(int dynamicCtor) : ListItemData(dynamicCtor), _file(nullptr) {
+	ClassInfo::registerObject("SidneyListBoxData", this);
+}
+
+SidneyListBoxData::~SidneyListBoxData() {
+	ClassInfo::unregisterObject("SidneyListBoxData", this);
+}
+
+ClassInfo *SidneyListBoxData::initClassInfo() {
+	static const char *const parents[] = {"ListItemData"};
+
+	return new ClassInfo("SidneyListBoxData", 1, 8, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyListBoxData::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyListBoxData::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyListBoxData::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyListBoxData", kInstanceKindHeap);
 }
 
 SidneyListBoxData *SidneyListBoxData::createInstance() {
@@ -95,6 +124,7 @@ void SidneyListBoxData::serializeFields(Persist *persist, int version) {
 }
 
 SidneyListBox::SidneyListBox(const Rect *rect) : ListBox(rect), _canClose(false), _sidneyText(nullptr), _trap(nullptr), _owner(nullptr) {
+	ClassInfo::registerObject("SidneyListBox", this);
 	setLeftMargin(10);
 	setBorder(1);
 	_scrollBar->setArrowScrollByValue(18);
@@ -116,9 +146,12 @@ SidneyListBox::SidneyListBox(const Rect *rect) : ListBox(rect), _canClose(false)
 }
 
 SidneyListBox::SidneyListBox(int dynamicCtor) : ListBox(dynamicCtor), _canClose(false), _closeButton(dynamicCtor), _sidneyMgr(nullptr), _sidneyText(nullptr), _trap(nullptr), _owner(nullptr), _appearance(dynamicCtor) {
+	ClassInfo::registerObject("SidneyListBox", this);
 }
 
 SidneyListBox::~SidneyListBox() {
+	ClassInfo::unregisterObject("SidneyListBox", this);
+
 	for (uint32 index = 0; index < _sidneyFileData.size(); index++)
 		delete _sidneyFileData[index];
 
@@ -131,6 +164,16 @@ SidneyListBox::~SidneyListBox() {
 	}
 
 	delete _sidneyText;
+}
+
+ClassInfo *SidneyListBox::initClassInfo() {
+	static const char *const parents[] = {"ListBox"};
+
+	return new ClassInfo("SidneyListBox", 2, 804, 500, reinterpret_cast<CreateInstanceFunction>(&SidneyListBox::createInstance), reinterpret_cast<PersistCallbackFunction>(&SidneyListBox::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SidneyListBox::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SidneyListBox", kInstanceKindHeap);
 }
 
 SidneyListBox *SidneyListBox::createInstance() {

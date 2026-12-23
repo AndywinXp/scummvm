@@ -81,6 +81,7 @@ public:
 	static void serializeFieldsCallback(DialogueMgr *object, Persist *persist, int version);
 	static DialogueMgr *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	static bool persistLinesPlayed(Persist *persist, const char *name, LinesPlayedMap *map, int32 kind);

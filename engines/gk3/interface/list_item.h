@@ -46,6 +46,7 @@ public:
 	static void serializeFieldsCallback(ListItem *object, Persist *persist, int version);
 	static ListItem *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Control *_control;

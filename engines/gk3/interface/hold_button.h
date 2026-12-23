@@ -42,6 +42,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(HoldButton *object, Persist *persist, int version);
 	static HoldButton *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 private:

@@ -33,6 +33,7 @@
 
 namespace Gk3 {
 
+class ClassInfo;
 class ConfigFile;
 class Font;
 
@@ -65,6 +66,7 @@ public:
 	static void serializeFieldsCallback(CaptionMgr *object, Persist *persist, int version);
 	static CaptionMgr *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	static char colorNameChar(const char *colorName, int index);

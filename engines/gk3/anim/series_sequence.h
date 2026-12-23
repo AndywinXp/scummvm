@@ -48,6 +48,7 @@ public:
 	static void serializeFieldsCallback(SeriesSequence *object, Persist *persist, int version);
 	static SeriesSequence *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	Common::Array<int> _sprites;

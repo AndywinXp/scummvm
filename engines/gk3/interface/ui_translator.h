@@ -53,6 +53,7 @@ public:
 	static void serializeFieldsCallback(UITranslator *object, Persist *persist, int version);
 	static UITranslator *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	int _keys[kKeyBindingCount];

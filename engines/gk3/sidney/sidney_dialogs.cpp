@@ -43,12 +43,25 @@
 namespace Gk3 {
 
 ArcadiaEditControl::ArcadiaEditControl() : SingleLineEditBox(), _parent(nullptr) {
+	ClassInfo::registerObject("ArcadiaEditControl", this);
 }
 
 ArcadiaEditControl::ArcadiaEditControl(int dynamicCtor) : SingleLineEditBox(dynamicCtor), _parent(nullptr) {
+	ClassInfo::registerObject("ArcadiaEditControl", this);
 }
 
 ArcadiaEditControl::~ArcadiaEditControl() {
+	ClassInfo::unregisterObject("ArcadiaEditControl", this);
+}
+
+ClassInfo *ArcadiaEditControl::initClassInfo() {
+	static const char *const parents[] = {"SingleLineEditBox"};
+
+	return new ClassInfo("ArcadiaEditControl", 1, 124, 500, reinterpret_cast<CreateInstanceFunction>(&ArcadiaEditControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&ArcadiaEditControl::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *ArcadiaEditControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ArcadiaEditControl", kInstanceKindHeap);
 }
 
 ArcadiaEditControl *ArcadiaEditControl::createInstance() {
@@ -77,6 +90,7 @@ void ArcadiaEditControl::setParent(SidneyTranslateScreen *parent) {
 }
 
 ArcadiaInputBox::ArcadiaInputBox() : ParentControl(), GNotifyTarget(), _parent(nullptr), _sidneyFile(nullptr), _trap(nullptr) {
+	ClassInfo::registerObject("ArcadiaInputBox", this);
 	_fontStr = "sid_text_14";
 	addChildFirst(&_background, true);
 	addChildFirst(&_prompt, true);
@@ -84,14 +98,27 @@ ArcadiaInputBox::ArcadiaInputBox() : ParentControl(), GNotifyTarget(), _parent(n
 }
 
 ArcadiaInputBox::ArcadiaInputBox(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _background(dynamicCtor), _prompt(dynamicCtor), _edit(dynamicCtor), _parent(nullptr), _sidneyFile(nullptr), _trap(nullptr) {
+	ClassInfo::registerObject("ArcadiaInputBox", this);
 }
 
 ArcadiaInputBox::~ArcadiaInputBox() {
+	ClassInfo::unregisterObject("ArcadiaInputBox", this);
+
 	if (_trap) {
 		_parent->removeChild(_trap);
 		delete _trap;
 		_trap = nullptr;
 	}
+}
+
+ClassInfo *ArcadiaInputBox::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("ArcadiaInputBox", 2, 540, 500, reinterpret_cast<CreateInstanceFunction>(&ArcadiaInputBox::createInstance), reinterpret_cast<PersistCallbackFunction>(&ArcadiaInputBox::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *ArcadiaInputBox::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ArcadiaInputBox", kInstanceKindHeap);
 }
 
 ArcadiaInputBox *ArcadiaInputBox::createInstance() {
@@ -193,6 +220,7 @@ void ArcadiaInputBox::hide() {
 }
 
 ArcadiaYesNoBox::ArcadiaYesNoBox() : ParentControl(), GNotifyTarget(), _file(nullptr), _parent(nullptr), _sidneyFile(nullptr), _trap(nullptr) {
+	ClassInfo::registerObject("ArcadiaYesNoBox", this);
 	_fontStr = "sid_text_14";
 	addChildFirst(&_background, true);
 	addChildFirst(&_subjectText, true);
@@ -202,14 +230,27 @@ ArcadiaYesNoBox::ArcadiaYesNoBox() : ParentControl(), GNotifyTarget(), _file(nul
 }
 
 ArcadiaYesNoBox::ArcadiaYesNoBox(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _background(dynamicCtor), _subjectText(dynamicCtor), _questionText(dynamicCtor), _yesButton(dynamicCtor), _noButton(dynamicCtor), _file(nullptr), _parent(nullptr), _sidneyFile(nullptr), _trap(nullptr) {
+	ClassInfo::registerObject("ArcadiaYesNoBox", this);
 }
 
 ArcadiaYesNoBox::~ArcadiaYesNoBox() {
+	ClassInfo::unregisterObject("ArcadiaYesNoBox", this);
+
 	if (_trap) {
 		_parent->removeChild(_trap);
 		delete _trap;
 		_trap = nullptr;
 	}
+}
+
+ClassInfo *ArcadiaYesNoBox::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("ArcadiaYesNoBox", 2, 1048, 500, reinterpret_cast<CreateInstanceFunction>(&ArcadiaYesNoBox::createInstance), reinterpret_cast<PersistCallbackFunction>(&ArcadiaYesNoBox::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *ArcadiaYesNoBox::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ArcadiaYesNoBox", kInstanceKindHeap);
 }
 
 ArcadiaYesNoBox *ArcadiaYesNoBox::createInstance() {
@@ -337,6 +378,7 @@ void ArcadiaYesNoBox::hide() {
 }
 
 LanguageChooser::LanguageChooser() : ParentControl(), GNotifyTarget(), _sidneyFile(nullptr), _hMargin(10), _vMargin(8), _width(250), _trap(nullptr), _owner(nullptr) {
+	ClassInfo::registerObject("LanguageChooser", this);
 	_appearance.setControl(this);
 	_appearance.setBorderSprites("s_box_corner_tl", "s_box_corner_br", "s_box_corner_bl", "s_box_corner_tr", "s_box_side", "s_box_top");
 	_appearance.setBackground(0, 1.0f);
@@ -344,14 +386,27 @@ LanguageChooser::LanguageChooser() : ParentControl(), GNotifyTarget(), _sidneyFi
 }
 
 LanguageChooser::LanguageChooser(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _frenchButton(dynamicCtor), _englishButton(dynamicCtor), _latinButton(dynamicCtor), _textBox(dynamicCtor), _appearance(dynamicCtor), _sidneyFile(nullptr), _hMargin(0), _vMargin(0), _width(0), _trap(nullptr), _owner(nullptr) {
+	ClassInfo::registerObject("LanguageChooser", this);
 }
 
 LanguageChooser::~LanguageChooser() {
+	ClassInfo::unregisterObject("LanguageChooser", this);
+
 	if (_trap) {
 		_owner->removeChild(_trap);
 		delete _trap;
 		_trap = nullptr;
 	}
+}
+
+ClassInfo *LanguageChooser::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("LanguageChooser", 2, 1152, 500, reinterpret_cast<CreateInstanceFunction>(&LanguageChooser::createInstance), reinterpret_cast<PersistCallbackFunction>(&LanguageChooser::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *LanguageChooser::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "LanguageChooser", kInstanceKindHeap);
 }
 
 LanguageChooser *LanguageChooser::createInstance() {
@@ -494,6 +549,7 @@ void LanguageChooser::hide() {
 }
 
 AutoInputDialog::AutoInputDialog() : ParentControl(), _sidneyMgr(nullptr), _inputIndex(0), _autoType(false), _autoTypeState(0), _startTime(0), _nextKeyTime(0) {
+	ClassInfo::registerObject("AutoInputDialog", this);
 	_font = "sid_text_14";
 	_appearance.setControl(this);
 	_appearance.setBorderSprites("s_box_corner_tl", "s_box_corner_br", "s_box_corner_bl", "s_box_corner_tr", "s_box_side", "s_box_top");
@@ -505,9 +561,21 @@ AutoInputDialog::AutoInputDialog() : ParentControl(), _sidneyMgr(nullptr), _inpu
 }
 
 AutoInputDialog::AutoInputDialog(int dynamicCtor) : ParentControl(dynamicCtor), _sidneyMgr(nullptr), _title(dynamicCtor), _prompt(dynamicCtor), _input(dynamicCtor), _button(dynamicCtor), _inputIndex(0), _autoType(false), _autoTypeState(0), _startTime(0), _nextKeyTime(0), _appearance(dynamicCtor) {
+	ClassInfo::registerObject("AutoInputDialog", this);
 }
 
 AutoInputDialog::~AutoInputDialog() {
+	ClassInfo::unregisterObject("AutoInputDialog", this);
+}
+
+ClassInfo *AutoInputDialog::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("AutoInputDialog", 2, 868, 500, reinterpret_cast<CreateInstanceFunction>(&AutoInputDialog::createInstance), reinterpret_cast<PersistCallbackFunction>(&AutoInputDialog::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *AutoInputDialog::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "AutoInputDialog", kInstanceKindHeap);
 }
 
 AutoInputDialog *AutoInputDialog::createInstance() {

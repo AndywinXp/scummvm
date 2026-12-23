@@ -42,6 +42,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(StackedHookControl *object, Persist *persist, int version);
 	static StackedHookControl *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 private:

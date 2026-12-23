@@ -60,6 +60,7 @@ public:
 	static void serializeFieldsCallback(ReportGraph *object, Persist *persist, int version);
 	static ReportGraph *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 protected:
 	MoveResizeUtil _moveResizeUtil;

@@ -54,6 +54,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(CircleScene *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static CircleScene *createInstance();
 	static ClassInfo *initClassInfo();
 

@@ -34,6 +34,8 @@
 namespace Gk3 {
 
 Timer::Timer() : BroadcastTarget() {
+	ClassInfo::registerObject("Timer", this);
+
 	_running = false;
 	_useTime = 0;
 	_autoRestart = false;
@@ -46,6 +48,8 @@ Timer::Timer() : BroadcastTarget() {
 }
 
 Timer::Timer(int dynamicCtor) : BroadcastTarget(dynamicCtor) {
+	ClassInfo::registerObject("Timer", this);
+
 	_running = false;
 	_useTime = 0;
 	_autoRestart = false;
@@ -59,6 +63,22 @@ Timer::Timer(int dynamicCtor) : BroadcastTarget(dynamicCtor) {
 
 Timer::~Timer() {
 	setParent(nullptr);
+
+	ClassInfo::unregisterObject("Timer", this);
+}
+
+Timer *Timer::createInstance() {
+	return new Timer(0);
+}
+
+ClassInfo *Timer::initClassInfo() {
+	static const char *const parents[] = {"BroadcastTarget"};
+
+	return new ClassInfo("Timer", 2, 52, 500, reinterpret_cast<CreateInstanceFunction>(&Timer::createInstance), reinterpret_cast<PersistCallbackFunction>(&Timer::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *Timer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "Timer", kInstanceKindHeap);
 }
 
 void Timer::destroy() {
@@ -232,14 +252,33 @@ void Timer::serializeFields(Persist *persist, int version) {
 }
 
 GenericTimer::GenericTimer(bool fromBackgroundSheep) : Timer() {
+	ClassInfo::registerObject("GenericTimer", this);
+
 	_fromBackgroundSheep = fromBackgroundSheep;
 }
 
 GenericTimer::GenericTimer(int dynamicCtor) : Timer(dynamicCtor) {
+	ClassInfo::registerObject("GenericTimer", this);
+
 	_fromBackgroundSheep = false;
 }
 
 GenericTimer::~GenericTimer() {
+	ClassInfo::unregisterObject("GenericTimer", this);
+}
+
+GenericTimer *GenericTimer::createInstance() {
+	return new GenericTimer(0);
+}
+
+ClassInfo *GenericTimer::initClassInfo() {
+	static const char *const parents[] = {"Timer"};
+
+	return new ClassInfo("GenericTimer", 1, 56, 500, reinterpret_cast<CreateInstanceFunction>(&GenericTimer::createInstance), reinterpret_cast<PersistCallbackFunction>(&GenericTimer::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *GenericTimer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "GenericTimer", kInstanceKindHeap);
 }
 
 void GenericTimer::serializeFieldsCallback(GenericTimer *object, Persist *persist, int version) {
@@ -271,12 +310,29 @@ void GenericTimerArray::deleteItem(void *item) {
 }
 
 LocalTimer::LocalTimer() : Timer() {
+	ClassInfo::registerObject("LocalTimer", this);
 }
 
 LocalTimer::LocalTimer(int dynamicCtor) : Timer(dynamicCtor) {
+	ClassInfo::registerObject("LocalTimer", this);
 }
 
 LocalTimer::~LocalTimer() {
+	ClassInfo::unregisterObject("LocalTimer", this);
+}
+
+LocalTimer *LocalTimer::createInstance() {
+	return new LocalTimer(0);
+}
+
+ClassInfo *LocalTimer::initClassInfo() {
+	static const char *const parents[] = {"Timer"};
+
+	return new ClassInfo("LocalTimer", 2, 60, 500, reinterpret_cast<CreateInstanceFunction>(&LocalTimer::createInstance), reinterpret_cast<PersistCallbackFunction>(&LocalTimer::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *LocalTimer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "LocalTimer", kInstanceKindHeap);
 }
 
 void LocalTimer::serializeFieldsCallback(LocalTimer *object, Persist *persist, int version) {

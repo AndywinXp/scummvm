@@ -121,6 +121,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(ActionData *object, Persist *persist, int version);
 	static ActionData *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 private:

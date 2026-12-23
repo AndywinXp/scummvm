@@ -58,6 +58,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(ZoomWindow *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static ZoomWindow *createInstance();
 	static ClassInfo *initClassInfo();
 

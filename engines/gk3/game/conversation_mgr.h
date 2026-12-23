@@ -60,6 +60,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(ConversationMgr *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static ConversationMgr *createInstance();
 	static ClassInfo *initClassInfo();
 

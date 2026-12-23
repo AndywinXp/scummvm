@@ -46,13 +46,27 @@
 namespace Gk3 {
 
 MiniConsoleDisplay::MiniConsoleDisplay(int32 width) : TextControl(), _originalWidth(0), _displayBorderWidth(0) {
+	ClassInfo::registerObject("MiniConsoleDisplay", this);
+
 	init(width);
 }
 
 MiniConsoleDisplay::MiniConsoleDisplay(uint32 dynamicCtor) : TextControl((int)dynamicCtor), _originalWidth(0), _displayBorderWidth(0) {
+	ClassInfo::registerObject("MiniConsoleDisplay", this);
 }
 
 MiniConsoleDisplay::~MiniConsoleDisplay() {
+	ClassInfo::unregisterObject("MiniConsoleDisplay", this);
+}
+
+ClassInfo *MiniConsoleDisplay::initClassInfo() {
+	static const char *const parents[] = {"TextControl"};
+
+	return new ClassInfo("MiniConsoleDisplay", 1, 100, 500, reinterpret_cast<CreateInstanceFunction>(&MiniConsoleDisplay::createInstance), reinterpret_cast<PersistCallbackFunction>(&MiniConsoleDisplay::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *MiniConsoleDisplay::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "MiniConsoleDisplay", kInstanceKindHeap);
 }
 
 MiniConsoleDisplay *MiniConsoleDisplay::createInstance() {
@@ -125,13 +139,27 @@ void MiniConsoleDisplay::showVersionString() {
 }
 
 MiniConsoleCommand::MiniConsoleCommand(MiniConsoleDisplay *display, int32 width) : SingleLineEditBox(), _display(display), _commandBorderWidth(0), _maxHistory(0), _historyIndex(0) {
+	ClassInfo::registerObject("MiniConsoleCommand", this);
+
 	init(width);
 }
 
 MiniConsoleCommand::MiniConsoleCommand(int dynamicCtor) : SingleLineEditBox(dynamicCtor), _display(nullptr), _commandBorderWidth(0), _maxHistory(0), _historyIndex(0) {
+	ClassInfo::registerObject("MiniConsoleCommand", this);
 }
 
 MiniConsoleCommand::~MiniConsoleCommand() {
+	ClassInfo::unregisterObject("MiniConsoleCommand", this);
+}
+
+ClassInfo *MiniConsoleCommand::initClassInfo() {
+	static const char *const parents[] = {"SingleLineEditBox"};
+
+	return new ClassInfo("MiniConsoleCommand", 1, 184, 500, reinterpret_cast<CreateInstanceFunction>(&MiniConsoleCommand::createInstance), reinterpret_cast<PersistCallbackFunction>(&MiniConsoleCommand::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *MiniConsoleCommand::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "MiniConsoleCommand", kInstanceKindHeap);
 }
 
 MiniConsoleCommand *MiniConsoleCommand::createInstance() {
@@ -459,16 +487,31 @@ bool MiniConsoleCommand::expandWord() {
 }
 
 MiniConsole::MiniConsole() : ParentControl(), _offset(0, 0), _display(nullptr), _command(nullptr), _background(nullptr) {
+	ClassInfo::registerObject("MiniConsole", this);
+
 	rebuild();
 }
 
 MiniConsole::MiniConsole(int dynamicCtor) : ParentControl(dynamicCtor), _offset(0, 0), _display(nullptr), _command(nullptr), _background(nullptr) {
+	ClassInfo::registerObject("MiniConsole", this);
 }
 
 MiniConsole::~MiniConsole() {
+	ClassInfo::unregisterObject("MiniConsole", this);
+
 	delete _display;
 	delete _command;
 	delete _background;
+}
+
+ClassInfo *MiniConsole::initClassInfo() {
+	static const char *const parents[] = {"ParentControl"};
+
+	return new ClassInfo("MiniConsole", 1, 220, 500, reinterpret_cast<CreateInstanceFunction>(&MiniConsole::createInstance), reinterpret_cast<PersistCallbackFunction>(&MiniConsole::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *MiniConsole::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "MiniConsole", kInstanceKindHeap);
 }
 
 MiniConsole *MiniConsole::createInstance() {

@@ -28,6 +28,7 @@
 #include "gk3/base/vector3.h"
 #include "gk3/config/g_config_file.h"
 #include "gk3/graphics/bounding_box.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_scope.h"
 #include "gk3/sound/g_sound.h"
@@ -339,6 +340,10 @@ GSoundMgr::GSoundMgr() : _initialized(false), _initAttempts(0), _sampleRate(4410
 
 GSoundMgr::~GSoundMgr() {
 	delete _soundList;
+}
+
+ClassInfo *GSoundMgr::initClassInfo() {
+	return new ClassInfo("GSoundMgr", 1, 76, 50, nullptr, reinterpret_cast<PersistCallbackFunction>(&GSoundMgr::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 void GSoundMgr::serializeFields(Persist *persist, int version) {
@@ -1196,14 +1201,26 @@ void SoundSpec::getPosition(Vec3 *out) {
 }
 
 SoundTrackPauseCookie::SoundTrackPauseCookie() {
+	ClassInfo::registerObject("SoundTrackPauseCookie", this);
 }
 
 SoundTrackPauseCookie::SoundTrackPauseCookie(int dynamicCtor) {
+	ClassInfo::registerObject("SoundTrackPauseCookie", this);
+}
+
+void *SoundTrackPauseCookie::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SoundTrackPauseCookie", kInstanceKindHeap);
 }
 
 SoundTrackPauseCookie::~SoundTrackPauseCookie() {
+	ClassInfo::unregisterObject("SoundTrackPauseCookie", this);
+
 	for (uint32 i = 0; i < _pausedSndTracks.size(); i++)
 		delete _pausedSndTracks[i];
+}
+
+ClassInfo *SoundTrackPauseCookie::initClassInfo() {
+	return new ClassInfo("SoundTrackPauseCookie", 3, 36, 500, reinterpret_cast<CreateInstanceFunction>(&SoundTrackPauseCookie::createInstance), reinterpret_cast<PersistCallbackFunction>(&SoundTrackPauseCookie::serializeFieldsCallback), nullptr, 0, nullptr);
 }
 
 void SoundTrackPauseCookie::addTrack(GConfigFile *track) {

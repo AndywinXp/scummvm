@@ -80,6 +80,7 @@ public:
 	static void serializeFieldsCallback(ScrollBar *object, Persist *persist, int version);
 	static ScrollBar *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	friend class InventoryLayer;

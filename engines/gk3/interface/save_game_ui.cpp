@@ -42,12 +42,25 @@
 namespace Gk3 {
 
 SaveGameEditControl::SaveGameEditControl() : SingleLineEditBox(), _parent(nullptr) {
+	ClassInfo::registerObject("SaveGameEditControl", this);
 }
 
 SaveGameEditControl::SaveGameEditControl(int dynamicCtor) : SingleLineEditBox(dynamicCtor), _parent(nullptr) {
+	ClassInfo::registerObject("SaveGameEditControl", this);
 }
 
 SaveGameEditControl::~SaveGameEditControl() {
+	ClassInfo::unregisterObject("SaveGameEditControl", this);
+}
+
+ClassInfo *SaveGameEditControl::initClassInfo() {
+	static const char *const parents[] = {"SingleLineEditBox"};
+
+	return new ClassInfo("SaveGameEditControl", 1, 124, 500, reinterpret_cast<CreateInstanceFunction>(&SaveGameEditControl::createInstance), reinterpret_cast<PersistCallbackFunction>(&SaveGameEditControl::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SaveGameEditControl::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SaveGameEditControl", kInstanceKindHeap);
 }
 
 SaveGameEditControl *SaveGameEditControl::createInstance() {
@@ -89,6 +102,8 @@ void SaveGameEditControl::setParent(SaveGameLayer *parent) {
 }
 
 SaveGameLayer::SaveGameLayer() : LoadSaveLayer(1), _editControl(), _savePending(false) {
+	ClassInfo::registerObject("SaveGameLayer", this);
+
 	if (Gk3Engine::isDeveloperMode())
 		setLayerName("SaveLayer");
 
@@ -98,9 +113,21 @@ SaveGameLayer::SaveGameLayer() : LoadSaveLayer(1), _editControl(), _savePending(
 }
 
 SaveGameLayer::SaveGameLayer(int dynamicCtor) : LoadSaveLayer(dynamicCtor, true), _editControl(dynamicCtor), _savePending(false) {
+	ClassInfo::registerObject("SaveGameLayer", this);
 }
 
 SaveGameLayer::~SaveGameLayer() {
+	ClassInfo::unregisterObject("SaveGameLayer", this);
+}
+
+ClassInfo *SaveGameLayer::initClassInfo() {
+	static const char *const parents[] = {"LoadSaveLayer"};
+
+	return new ClassInfo("SaveGameLayer", 3, 1012, 500, reinterpret_cast<CreateInstanceFunction>(&SaveGameLayer::createInstance), reinterpret_cast<PersistCallbackFunction>(&SaveGameLayer::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *SaveGameLayer::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "SaveGameLayer", kInstanceKindHeap);
 }
 
 SaveGameLayer *SaveGameLayer::createInstance() {

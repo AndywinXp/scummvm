@@ -58,12 +58,23 @@ static const float kHugeFloatPositive = 2147483648.0f;
 static const float kApproxEqualTolerance = 0.000001f;
 
 PathLink::PathLink() : _forward(0) {
+	ClassInfo::registerObject("PathLink", this);
 }
 
 PathLink::PathLink(int dynamicCtor) : _forward(0) {
+	ClassInfo::registerObject("PathLink", this);
 }
 
 PathLink::~PathLink() {
+	ClassInfo::unregisterObject("PathLink", this);
+}
+
+ClassInfo *PathLink::initClassInfo() {
+	return new ClassInfo("PathLink", 1, 36, 500, reinterpret_cast<CreateInstanceFunction>(&PathLink::createInstance), reinterpret_cast<PersistCallbackFunction>(&PathLink::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *PathLink::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "PathLink", kInstanceKindHeap);
 }
 
 PathLink *PathLink::createInstance() {
@@ -83,16 +94,28 @@ void PathLink::serializeFields(Persist *persist, int version) {
 }
 
 PathNode::PathNode() : _location(0, 0) {
+	ClassInfo::registerObject("PathNode", this);
 }
 
 PathNode::PathNode(int dynamicCtor) : _location(0, 0) {
+	ClassInfo::registerObject("PathNode", this);
 }
 
 PathNode::~PathNode() {
+	ClassInfo::unregisterObject("PathNode", this);
+
 	for (uint32 i = 0; i < _linkList.size(); i++)
 		delete _linkList[i];
 
 	_linkList.clear();
+}
+
+ClassInfo *PathNode::initClassInfo() {
+	return new ClassInfo("PathNode", 1, 72, 500, reinterpret_cast<CreateInstanceFunction>(&PathNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&PathNode::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *PathNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "PathNode", kInstanceKindHeap);
 }
 
 PathNode *PathNode::createInstance() {
@@ -126,12 +149,23 @@ PathLink *PathNode::findLink(const Common::String &name) const {
 }
 
 PathSegment::PathSegment() {
+	ClassInfo::registerObject("PathSegment", this);
 }
 
 PathSegment::PathSegment(int dynamicCtor) {
+	ClassInfo::registerObject("PathSegment", this);
 }
 
 PathSegment::~PathSegment() {
+	ClassInfo::unregisterObject("PathSegment", this);
+}
+
+ClassInfo *PathSegment::initClassInfo() {
+	return new ClassInfo("PathSegment", 1, 64, 500, reinterpret_cast<CreateInstanceFunction>(&PathSegment::createInstance), reinterpret_cast<PersistCallbackFunction>(&PathSegment::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *PathSegment::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "PathSegment", kInstanceKindHeap);
 }
 
 PathSegment *PathSegment::createInstance() {
@@ -161,6 +195,7 @@ Point PathSegment::getPoint(int index) const {
 }
 
 PathFollower::PathFollower() : Control(), _currentPathList(nullptr), _staticPath(nullptr), _dynamicPath(nullptr), _mySegment(nullptr), _myNode(nullptr), _pathFinder(nullptr), _drivingLayer(nullptr), _color(0xFFFFFF), _destination(48), _isStatic(0), _isLooping(0), _isCircling(0), _isVisible(1), _direction(1), _isMoving(0), _isEgo(0), _hasNewLocation(0), _newLocation(-1), _segmentIndex(0), _loopCount(0), _blinkCount(0) {
+	ClassInfo::registerObject("PathFollower", this);
 	_actorName[0] = '\0';
 
 	const Rect markerRect(0, 0, 6, 6);
@@ -172,12 +207,24 @@ PathFollower::PathFollower() : Control(), _currentPathList(nullptr), _staticPath
 }
 
 PathFollower::PathFollower(int dynamicCtor) : Control(), _currentPathList(nullptr), _staticPath(nullptr), _dynamicPath(nullptr), _mySegment(nullptr), _myNode(nullptr), _pathFinder(nullptr), _drivingLayer(nullptr), _color(0), _destination(0), _isStatic(0), _isLooping(0), _isCircling(0), _isVisible(0), _direction(0), _isMoving(0), _isEgo(0), _hasNewLocation(0), _newLocation(0), _segmentIndex(0), _loopCount(0), _blinkCount(0) {
+	ClassInfo::registerObject("PathFollower", this);
 	_actorName[0] = '\0';
 }
 
 PathFollower::~PathFollower() {
+	ClassInfo::unregisterObject("PathFollower", this);
 	freeStaticPath();
 	delete _pathFinder;
+}
+
+ClassInfo *PathFollower::initClassInfo() {
+	static const char *const parents[] = {"Control"};
+
+	return new ClassInfo("PathFollower", 2, 392, 500, reinterpret_cast<CreateInstanceFunction>(&PathFollower::createInstance), reinterpret_cast<PersistCallbackFunction>(&PathFollower::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *PathFollower::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "PathFollower", kInstanceKindHeap);
 }
 
 PathFollower *PathFollower::createInstance() {
@@ -502,6 +549,7 @@ void PathFollower::startMoving() {
 }
 
 PathWalker::PathWalker() : _closeEnoughToPoint(18.0f) {
+	ClassInfo::registerObject("PathWalker", this);
 	_currPos.x = 0.0f;
 	_currHeading = 0.0f;
 	_currPos.y = 0.0f;
@@ -515,6 +563,7 @@ PathWalker::PathWalker() : _closeEnoughToPoint(18.0f) {
 }
 
 PathWalker::PathWalker(int dynamicCtor) : _currHeading(0.0f), _currPathPoint(0), _currPathHeading(0.0f), _desiredHeading(0.0f), _closeEnoughToPoint(0.0f) {
+	ClassInfo::registerObject("PathWalker", this);
 	_currPos.x = 0.0f;
 	_currPos.y = 0.0f;
 	_currPosOnPath.x = 0.0f;
@@ -522,6 +571,15 @@ PathWalker::PathWalker(int dynamicCtor) : _currHeading(0.0f), _currPathPoint(0),
 }
 
 PathWalker::~PathWalker() {
+	ClassInfo::unregisterObject("PathWalker", this);
+}
+
+ClassInfo *PathWalker::initClassInfo() {
+	return new ClassInfo("PathWalker", 1, 52, 500, reinterpret_cast<CreateInstanceFunction>(&PathWalker::createInstance), reinterpret_cast<PersistCallbackFunction>(&PathWalker::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *PathWalker::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "PathWalker", kInstanceKindHeap);
 }
 
 PathWalker *PathWalker::createInstance() {

@@ -194,6 +194,7 @@ int DialogueMap::addLine(const char *lineId) {
 }
 
 DialogueLine::DialogueLine(const Common::String &lineId, const Notify *externalNotify, bool doFidgets) {
+	ClassInfo::registerObject("DialogueLine", this);
 	_line = lineId;
 	_doFidgets = doFidgets;
 	_actor = nullptr;
@@ -204,6 +205,7 @@ DialogueLine::DialogueLine(const Common::String &lineId, const Notify *externalN
 }
 
 DialogueLine::DialogueLine(int dynamicCtor) : GNotifyTarget(dynamicCtor) {
+	ClassInfo::registerObject("DialogueLine", this);
 	_actor = nullptr;
 	_noun = 0;
 	_doFidgets = false;
@@ -211,6 +213,8 @@ DialogueLine::DialogueLine(int dynamicCtor) : GNotifyTarget(dynamicCtor) {
 }
 
 DialogueLine::~DialogueLine() {
+	ClassInfo::unregisterObject("DialogueLine", this);
+
 	if (_actor && _doFidgets)
 		_actor->queueFidget(1);
 
@@ -218,6 +222,16 @@ DialogueLine::~DialogueLine() {
 		g_engine->getApp()->getLayerMgr()->getCaptionMgr()->startCaptionTimer(_captionHandle, 1000, true);
 
 	_externalNotify.postAndAssign(nullptr);
+}
+
+ClassInfo *DialogueLine::initClassInfo() {
+	static const char *const parents[] = {"GNotifyTarget"};
+
+	return new ClassInfo("DialogueLine", 2, 56, 500, reinterpret_cast<CreateInstanceFunction>(&DialogueLine::createInstance), reinterpret_cast<PersistCallbackFunction>(&DialogueLine::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *DialogueLine::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "DialogueLine", kInstanceKindHeap);
 }
 
 DialogueLine *DialogueLine::createInstance() {
@@ -291,6 +305,7 @@ bool DialogueLine::isSameLine(const DialogueLine *other) const {
 }
 
 DialogueSeq::DialogueSeq(const Common::String &lineId, const Notify *externalNotify, int linesLeft, bool doFidgets) {
+	ClassInfo::registerObject("DialogueSeq", this);
 	_line = lineId;
 	_linesLeft = linesLeft;
 	_doFidgets = doFidgets;
@@ -299,12 +314,24 @@ DialogueSeq::DialogueSeq(const Common::String &lineId, const Notify *externalNot
 }
 
 DialogueSeq::DialogueSeq(int dynamicCtor) : GNotifyTarget(dynamicCtor) {
+	ClassInfo::registerObject("DialogueSeq", this);
 	_linesLeft = 0;
 	_doFidgets = false;
 }
 
 DialogueSeq::~DialogueSeq() {
+	ClassInfo::unregisterObject("DialogueSeq", this);
 	_externalNotify.postAndAssign(nullptr);
+}
+
+ClassInfo *DialogueSeq::initClassInfo() {
+	static const char *const parents[] = {"GNotifyTarget"};
+
+	return new ClassInfo("DialogueSeq", 2, 48, 500, reinterpret_cast<CreateInstanceFunction>(&DialogueSeq::createInstance), reinterpret_cast<PersistCallbackFunction>(&DialogueSeq::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *DialogueSeq::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "DialogueSeq", kInstanceKindHeap);
 }
 
 DialogueSeq *DialogueSeq::createInstance() {
@@ -376,17 +403,20 @@ bool DialogueSeq::isSameSequence(const DialogueSeq *other) const {
 }
 
 DialogueMgr::DialogueMgr(char language) {
+	ClassInfo::registerObject("DialogueMgr", this);
 	_language = language;
 	_sequencePlaying = false;
 	g_engine->getApp()->getInterfaceMgr()->_globalLayer->addBroadcastTargetLast(this, true);
 }
 
 DialogueMgr::DialogueMgr(int dynamicCtor) : BroadcastTarget(dynamicCtor) {
+	ClassInfo::registerObject("DialogueMgr", this);
 	_language = 0;
 	_sequencePlaying = false;
 }
 
 DialogueMgr::~DialogueMgr() {
+	ClassInfo::unregisterObject("DialogueMgr", this);
 	g_engine->getApp()->getInterfaceMgr()->_globalLayer->removeBroadcastTarget(this);
 
 	for (uint32 i = 0; i < _seqs.size(); i++)
@@ -397,6 +427,16 @@ DialogueMgr::~DialogueMgr() {
 
 	_lines.clear();
 	_seqs.clear();
+}
+
+ClassInfo *DialogueMgr::initClassInfo() {
+	static const char *const parents[] = {"BroadcastTarget"};
+
+	return new ClassInfo("DialogueMgr", 2, 276, 200, reinterpret_cast<CreateInstanceFunction>(&DialogueMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&DialogueMgr::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *DialogueMgr::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "DialogueMgr", kInstanceKindHeap);
 }
 
 DialogueMgr *DialogueMgr::createInstance() {
@@ -725,12 +765,25 @@ void DialogueMgr::onGameEvent(int value) {
 }
 
 DlgNode::DlgNode(const char *dialogue) : ScrNode(kScrNodeDlg), _dialogue(dialogue) {
+	ClassInfo::registerObject("DlgNode", this);
 }
 
 DlgNode::DlgNode(uint32 dynamicCtor) : ScrNode(dynamicCtor) {
+	ClassInfo::registerObject("DlgNode", this);
 }
 
 DlgNode::~DlgNode() {
+	ClassInfo::unregisterObject("DlgNode", this);
+}
+
+ClassInfo *DlgNode::initClassInfo() {
+	static const char *const parents[] = {"ScrNode"};
+
+	return new ClassInfo("DlgNode", 1, 36, 500, reinterpret_cast<CreateInstanceFunction>(&DlgNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&DlgNode::serializeFieldsCallback), nullptr, 1, parents);
+}
+
+void *DlgNode::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "DlgNode", kInstanceKindHeap);
 }
 
 DlgNode *DlgNode::createInstance() {

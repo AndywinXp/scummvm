@@ -49,6 +49,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(LockedDragUtil *object, Persist *persist, int version);
 	static LockedDragUtil *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 private:

@@ -111,6 +111,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyMapScreen *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static SidneyMapScreen *createInstance();
 	static ClassInfo *initClassInfo();
 

@@ -49,6 +49,7 @@ namespace Gk3 {
 static const Point kOriginPoint(0, 0);
 
 AnalyseWindow::AnalyseWindow() : ParentControl(), GNotifyTarget(), _mapScreen(nullptr), _movie(&kOriginPoint), _analysisType(0) {
+	ClassInfo::registerObject("AnalyseWindow", this);
 	_sidneyMgr = static_cast<SidneyMgr *>(*g_engine->getApp()->getLayerMgr()->getLayerSlot(16, true));
 	_sidneyFile = nullptr;
 	addChildFirst(&_subjectSprite, true);
@@ -63,9 +64,21 @@ AnalyseWindow::AnalyseWindow() : ParentControl(), GNotifyTarget(), _mapScreen(nu
 }
 
 AnalyseWindow::AnalyseWindow(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _mapScreen(nullptr), _sidneyMgr(nullptr), _sidneyFile(nullptr), _subjectSprite(dynamicCtor), _movie(dynamicCtor), _overlaySprite(dynamicCtor), _zoomWindow(dynamicCtor), _timer(dynamicCtor), _analysisType(0) {
+	ClassInfo::registerObject("AnalyseWindow", this);
 }
 
 AnalyseWindow::~AnalyseWindow() {
+	ClassInfo::unregisterObject("AnalyseWindow", this);
+}
+
+ClassInfo *AnalyseWindow::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("AnalyseWindow", 1, 1732, 500, reinterpret_cast<CreateInstanceFunction>(&AnalyseWindow::createInstance), reinterpret_cast<PersistCallbackFunction>(&AnalyseWindow::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *AnalyseWindow::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "AnalyseWindow", kInstanceKindHeap);
 }
 
 AnalyseWindow *AnalyseWindow::createInstance() {
@@ -553,6 +566,8 @@ void AnalyseWindow::hideIfVisible() {
 }
 
 AnagramWindow::AnagramWindow() : ParentControl(), GNotifyTarget(), _numCharacters(0), _totalNumCharacters(0), _curAddWord(1), _scramble(false), _curSelectWord(-1), _curFinalChar(0), _solutionInProgress(false), _withSUM(false), _numSelect(0), _selectArea(nullptr), _anagramCode(0), _file(nullptr), _parent(nullptr), _sidneyMgr(nullptr), _sidneyFile(nullptr) {
+	ClassInfo::registerObject("AnagramWindow", this);
+
 	for (int i = 0; i < 161; i++)
 		_selectWordsStatus[i] = false;
 
@@ -593,6 +608,8 @@ AnagramWindow::AnagramWindow() : ParentControl(), GNotifyTarget(), _numCharacter
 }
 
 AnagramWindow::AnagramWindow(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _numCharacters(0), _totalNumCharacters(0), _curAddWord(0), _scramble(false), _curSelectWord(0), _curFinalChar(0), _solutionInProgress(false), _withSUM(false), _numSelect(0), _titleBar(dynamicCtor), _selectArea(nullptr), _selectPanel(dynamicCtor), _phrasePanel(dynamicCtor), _bottomPanel(dynamicCtor), _selectLabel(dynamicCtor), _phraseLabel(dynamicCtor), _eraseButton(dynamicCtor), _exitButton(dynamicCtor), _titleText(dynamicCtor), _parsingText(dynamicCtor), _builtStringText(dynamicCtor), _anagramCode(0), _timer(dynamicCtor), _file(nullptr), _parent(nullptr), _sidneyMgr(nullptr), _sidneyFile(nullptr) {
+	ClassInfo::registerObject("AnagramWindow", this);
+
 	for (int i = 0; i < 161; i++)
 		_selectWordsStatus[i] = false;
 
@@ -606,6 +623,8 @@ AnagramWindow::AnagramWindow(int dynamicCtor) : ParentControl(dynamicCtor), GNot
 }
 
 AnagramWindow::~AnagramWindow() {
+	ClassInfo::unregisterObject("AnagramWindow", this);
+
 	for (uint32 i = 0; i < _characters.size(); i++)
 		delete _characters[i];
 
@@ -631,6 +650,16 @@ AnagramWindow::~AnagramWindow() {
 
 	_charTimer.clear();
 	delete _selectArea;
+}
+
+ClassInfo *AnagramWindow::initClassInfo() {
+	static const char *const parents[] = {"ParentControl", "GNotifyTarget"};
+
+	return new ClassInfo("AnagramWindow", 1, 5076, 500, reinterpret_cast<CreateInstanceFunction>(&AnagramWindow::createInstance), reinterpret_cast<PersistCallbackFunction>(&AnagramWindow::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *AnagramWindow::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "AnagramWindow", kInstanceKindHeap);
 }
 
 AnagramWindow *AnagramWindow::createInstance() {

@@ -48,6 +48,7 @@ public:
 	static void serializeStatics(Persist *persist);
 	static ModelObject *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 	bool hasSameName(const ModelObject *other) const;
 	Common::String describe() const;

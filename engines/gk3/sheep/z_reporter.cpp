@@ -24,6 +24,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/sheep/s_message.h"
 #include "gk3/sheep/z_reporter.h"
@@ -31,12 +32,27 @@
 namespace Gk3 {
 
 ZReporter::ZReporter() : _infos(0), _warnings(0), _errors(0), _fatals(0), _printInfos(true) {
+	ClassInfo::registerObject("ZReporter", this);
 }
 
 ZReporter::ZReporter(int dynamicCtor) {
+	ClassInfo::registerObject("ZReporter", this);
 }
 
 ZReporter::~ZReporter() {
+	ClassInfo::unregisterObject("ZReporter", this);
+}
+
+ClassInfo *ZReporter::initClassInfo() {
+	return new ClassInfo("ZReporter", 1, 24, 100, reinterpret_cast<CreateInstanceFunction>(&ZReporter::createInstance), reinterpret_cast<PersistCallbackFunction>(&ZReporter::serializeFieldsCallback), nullptr, 0, nullptr);
+}
+
+void *ZReporter::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ZReporter", kInstanceKindHeap);
+}
+
+ZReporter *ZReporter::createInstance() {
+	return new ZReporter(0);
 }
 
 int ZReporter::reset() {
@@ -86,12 +102,29 @@ int ZReporter::report(SMessage *message) {
 }
 
 ZBasicReporter::ZBasicReporter() {
+	ClassInfo::registerObject("ZBasicReporter", this);
 }
 
 ZBasicReporter::ZBasicReporter(int dynamicCtor) : ZReporter() {
+	ClassInfo::registerObject("ZBasicReporter", this);
 }
 
 ZBasicReporter::~ZBasicReporter() {
+	ClassInfo::unregisterObject("ZBasicReporter", this);
+}
+
+ClassInfo *ZBasicReporter::initClassInfo() {
+	static const char *const parents[] = {"ZReporter"};
+
+	return new ClassInfo("ZBasicReporter", 1, 28, 100, reinterpret_cast<CreateInstanceFunction>(&ZBasicReporter::createInstance), nullptr, nullptr, 1, parents);
+}
+
+void *ZBasicReporter::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "ZBasicReporter", kInstanceKindHeap);
+}
+
+ZBasicReporter *ZBasicReporter::createInstance() {
+	return new ZBasicReporter(0);
 }
 
 int ZBasicReporter::report(SMessage *message) {

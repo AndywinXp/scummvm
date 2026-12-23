@@ -39,6 +39,7 @@ public:
 	static void serializeFieldsCallback(HideCursor *object, Persist *persist, int version);
 	static void serializeStatics(Persist *persist);
 	static HideCursor *createInstance();
+	static void *operator new(size_t size);
 	static ClassInfo *initClassInfo();
 
 private:

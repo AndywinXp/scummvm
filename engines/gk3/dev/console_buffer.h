@@ -58,6 +58,7 @@ public:
 	static void serializeFieldsCallback(ConsoleBuffer *object, Persist *persist, int version);
 	static ConsoleBuffer *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	char *_cells;

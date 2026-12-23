@@ -39,6 +39,7 @@ public:
 	static void serializeFieldsCallback(GenericTimer *object, Persist *persist, int version);
 	static GenericTimer *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	bool _fromBackgroundSheep;

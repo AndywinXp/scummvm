@@ -34,6 +34,9 @@ public:
 	FileMgr();
 	~FileMgr() override;
 
+	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
+
 	int *open(int *handle, const char *name, int mode) override;
 	int closeView(int viewHandle) override;
 	int close(int handle) override;

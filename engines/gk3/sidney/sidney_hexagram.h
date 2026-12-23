@@ -54,6 +54,7 @@ public:
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyHexagram *object, Persist *persist, int version);
+	static void *operator new(size_t size);
 	static SidneyHexagram *createInstance();
 	static ClassInfo *initClassInfo();
 

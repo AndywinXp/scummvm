@@ -59,16 +59,31 @@ static const Vec3 kHeadPositions[5] = {
 };
 
 LaserScene::LaserScene() : Scene(), GNotifyTarget(), _externalNotify(), _localTimer(nullptr), _grace(0), _turnLeft(true), _animFinished(true), _lasersOn(true), _turnHead(0), _currHead(0), _lastUpdate(0), _turnRate(0.0f), _currHeading(0.0f), _tgtHeading(0.0f) {
+	ClassInfo::registerObject("LaserScene", this);
+
 	for (int i = 0; i < 6; i++)
 		_hitModels[i] = 0;
 }
 
 LaserScene::LaserScene(int dynamicCtor) : Scene(dynamicCtor), GNotifyTarget(dynamicCtor), _externalNotify(), _localTimer(nullptr), _grace(0), _turnLeft(false), _animFinished(false), _lasersOn(false), _turnHead(0), _currHead(0), _lastUpdate(0), _turnRate(0.0f), _currHeading(0.0f), _tgtHeading(0.0f) {
+	ClassInfo::registerObject("LaserScene", this);
+
 	for (int i = 0; i < 6; i++)
 		_hitModels[i] = 0;
 }
 
 LaserScene::~LaserScene() {
+	ClassInfo::unregisterObject("LaserScene", this);
+}
+
+ClassInfo *LaserScene::initClassInfo() {
+	static const char *const parents[] = {"Scene", "GNotifyTarget"};
+
+	return new ClassInfo("LaserScene", 1, 696, 500, reinterpret_cast<CreateInstanceFunction>(&LaserScene::createInstance), reinterpret_cast<PersistCallbackFunction>(&LaserScene::serializeFieldsCallback), nullptr, 2, parents);
+}
+
+void *LaserScene::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "LaserScene", kInstanceKindHeap);
 }
 
 LaserScene *LaserScene::createInstance() {

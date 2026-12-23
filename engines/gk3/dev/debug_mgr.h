@@ -96,6 +96,7 @@ public:
 	static void serializeFieldsCallback(DebugMgr *object, Persist *persist, int version);
 	static DebugMgr *createInstance();
 	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
 
 private:
 	typedef bool (*FlagGetter)(int flag);
