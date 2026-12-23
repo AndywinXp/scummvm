@@ -34,6 +34,8 @@
 #include "gk3/graphics/model_draw_state.h"
 #include "gk3/graphics/plane.h"
 #include "gk3/graphics/soft_raster_state.h"
+#include "gk3/graphics/hw_renderer/hw_device.h"
+#include "gk3/graphics/hw_renderer/hw_device_info.h"
 
 namespace Gk3 {
 
@@ -1010,6 +1012,19 @@ int32 Gk3Engine::getClipFlagsIndexed(const Vec3 *points, const uint16 *indices, 
 void Gk3Engine::resetDrawnExtents() {
 	SoftRasterState *raster = g_engine->getRasterState();
 
+	if (g_engine->isHardwareRenderer()) {
+		HwExtents extents;
+
+		extents.minX = 1000.0f;
+		extents.maxX = -1000.0f;
+		extents.minY = 1000.0f;
+		extents.maxY = -1000.0f;
+		extents.minZ = 1000.0f;
+		extents.maxZ = -1000.0f;
+		HwDeviceInfo::checkResult(g_engine->getHwDeviceInfo()->device->setClipExtents(&extents), false);
+		return;
+	}
+
 	raster->softExtentsLeft = 0x7FFF;
 	raster->softExtentsTop = 0x7FFF;
 	raster->softExtentsRight = -32767;
@@ -1027,12 +1042,25 @@ void Gk3Engine::zeroSoftExtents() {
 
 Rect Gk3Engine::getDrawnExtents() {
 	SoftRasterState *raster = g_engine->getRasterState();
+
+	if (g_engine->isHardwareRenderer()) {
+		HwExtents extents;
+
+		HwDeviceInfo::checkResult(g_engine->getHwDeviceInfo()->device->getClipExtents(&extents), false);
+		return Rect((int32)extents.minX, (int32)extents.minY, (int32)extents.maxX + 1, (int32)extents.maxY + 1);
+	}
+
 	return Rect(raster->softExtentsLeft, raster->softExtentsTop, raster->softExtentsRight, raster->softExtentsBottom);
 }
 
 bool Gk3Engine::getDefaultIncrementalRendering() {
-	if (g_engine->isSoftwareRenderer())
+	HwDeviceInfo *info = g_engine->getHwDeviceInfo();
+
+	if (g_engine->isSoftwareRenderer() || !info)
 		return true;
+
+	if (!info->caps.defaultIncRendering)
+		return false;
 
 	return (g_engine->getDisplayFlags() & 1) != 0;
 }

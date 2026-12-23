@@ -71,6 +71,9 @@ class GMorph;
 class GModel;
 class GMouse;
 class GRenderOptions;
+class HwDevice;
+class HwDeviceInfo;
+struct HwRenderState;
 class GResource;
 class GResourceTable;
 class GScene;
@@ -175,6 +178,7 @@ private:
 	int32 _fpsSampleTime = 0;
 	int32 _fpsSampleFrames = 0;
 	float _smoothedFps = 0.0f;
+	bool _smoothCameraControls = false;
 
 	ClassInfo *_firstClassInfo;
 	ClassInfo *_lastClassInfo;
@@ -273,11 +277,21 @@ private:
 	byte *_backBufferPixels = nullptr;
 	byte *_zBufferPixels = nullptr;
 	byte *_presentBuffer = nullptr;
+	byte *_frontShadowPixels = nullptr;
+	bool _openGLRendering = false;
 	int32 _displayPitch = 0;
 	int32 *_softRowOffsets = nullptr;
 	GSurface *_backBufferSurface = nullptr;
 	Point _viewportOrigin = Point(0, 0);
 	uint32 _displayFallbackFlags = 0;
+	HwDevice *_hwDevice = nullptr;
+	HwDeviceInfo *_hwDeviceInfo = nullptr;
+	HwRenderState *_hwRenderState = nullptr;
+	int32 _hardwareKind = 0;
+	bool _hardwareStretchBlitVideo = false;
+	bool _hardwareStretchBlitSystem = false;
+	int32 _frameBufferMBsHardware = 16;
+	int32 _rasterizerChoiceIndex = 0;
 	bool _frameLoopStarted = false;
 	bool _gammaRampActive = false;
 	uint16 _gammaRed[32];
@@ -1109,6 +1123,7 @@ public:
 	// Hooks used by the camera classes; defined by the input, sound, graphics and conversation packages
 	bool isKeyDown(int keyCode) const;
 	int getCameraKeyFlags();
+	bool getSmoothCameraControls() const { return _smoothCameraControls; }
 	int getAsyncModifierFlags();
 	bool hasCurrentConversation();
 	void setListener(const Vec3 *position, float yaw, float pitch);
@@ -1247,7 +1262,23 @@ public:
 	const DisplayConfig &getDisplayConfig() const { return _displayConfig; }
 	GSurface *getBackBufferSurface() const { return _backBufferSurface; }
 	const int32 *getSoftRowOffsets() const { return _softRowOffsets; }
-	bool hasGammaControl() const { return false; }
+	bool hasGammaControl() const { return _hardwareRenderer; }
+	HwDevice *getHwDevice() const { return _hwDevice; }
+	HwDeviceInfo *getHwDeviceInfo() const { return _hwDeviceInfo; }
+	HwRenderState *getHwRenderState();
+	void releaseHwRenderState();
+	bool getHardwareStretchBlitVideo() const { return _hardwareStretchBlitVideo; }
+	bool getHardwareStretchBlitSystem() const { return _hardwareStretchBlitSystem; }
+	static int32 getHardwareRendererKind();
+	static const char *getHardwareRendererName(int32 kind);
+	bool setupHardwareDisplay();
+	void releaseHardwareDisplay();
+	bool openHardwareMode(int32 kind, int32 width, int32 height);
+	void closeHardwareMode();
+	void leaveOpenGLRendering();
+	void fallBackToSoftwareRenderer();
+	void flushHardwareScene();
+	void refreshHardwareScene();
 	SoftLightTables *getSoftLightTables() const { return _softLightTables; }
 	SoftMultiplyTables *getSoftMultiplyTables() const { return _softMultiplyTables; }
 	uint32 getDisplayFlags() const { return _displayFlags; }
@@ -1583,6 +1614,7 @@ private:
 	Point _dragThreshold = Point(4, 4);
 	Common::List<EngineMessage> _messageQueue;
 	byte _keysDown[Common::KEYCODE_LAST] = {};
+	uint64 _notifyTargetStorage[4] = {};
 	EngineNotifyTarget *_notifyTarget = nullptr;
 	bool _closeRequested = false;
 	ExecutableJournal _executableJournal;

@@ -34,6 +34,7 @@
 #include "gk3/graphics/g_scene_sw.h"
 #include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_texture.h"
+#include "gk3/graphics/hw_renderer/g_scene_hw.h"
 #include "gk3/graphics/model_type_registry.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
@@ -543,8 +544,7 @@ int32 Gk3Engine::persistAnimTable(Persist *persist, GResourceTable *table, AnimT
 }
 
 int32 Gk3Engine::persistSceneTableHardware(Persist *persist, GResourceTable *table, PersistProgress *progress, bool countOnly, bool tick) {
-	warning("Gk3Engine::persistSceneTableHardware(): the hardware scene class is not available");
-	return 0;
+	return persistResourceTable(persist, table, kResourceTableSceneHardware, nullptr, nullptr, progress, countOnly, tick);
 }
 
 int32 Gk3Engine::persistSceneTableSoftware(Persist *persist, GResourceTable *table, PersistProgress *progress, bool countOnly, bool tick) {
@@ -593,6 +593,9 @@ int32 Gk3Engine::persistResourceTable(Persist *persist, GResourceTable *table, i
 					break;
 				case kResourceTableAnim:
 					item = animRegistry->create(name.c_str(), type, 1);
+					break;
+				case kResourceTableSceneHardware:
+					item = new GSceneHW((void *)nullptr, name.c_str());
 					break;
 				default:
 					item = new GSceneSW((void *)nullptr, name.c_str());

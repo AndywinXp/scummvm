@@ -27,6 +27,7 @@
 #include "common/util.h"
 
 #include "gk3/gk3.h"
+#include "gk3/engine/g_render_options.h"
 #include "gk3/graphics/blit_fx.h"
 #include "gk3/graphics/font.h"
 #include "gk3/graphics/g_mouse_painter.h"
@@ -35,6 +36,9 @@
 #include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/g_texture.h"
+#include "gk3/graphics/hw_renderer/hw_device.h"
+#include "gk3/graphics/hw_renderer/hw_device_info.h"
+#include "gk3/graphics/hw_renderer/hw_texture.h"
 #include "gk3/graphics/image_reader.h"
 #include "gk3/graphics/image_reader_proxy.h"
 #include "gk3/graphics/image_writer_proxy.h"
@@ -58,7 +62,9 @@ static const uint32 kEngineFlagMouseTicks = 0x4000;
 
 static const char *const kSurfaceFormatNames[8] = { "SCREEN", "TEXTURE", "ATEXTURE", "565", "1555", "4444", "SHADOW", "LMAP" };
 
-GSurface::GSurface(bool systemMemory) : _flags(0), _format(0), _colorKeyPixel(0), _solidPixel(0xFFFF), _pixels(nullptr), _ownsPixels(false), _lockedBits(nullptr), _lockCount(0), _size(0, 0), _requestedSize(0, 0), _pitch(0), _mipMapCount(1) {
+static const int32 kMaxTextureSizeTable[9] = { 64, 64, 128, 64, 128, 256, 0, 0, 0 };
+
+GSurface::GSurface(bool systemMemory) : _flags(0), _format(0), _colorKeyPixel(0), _solidPixel(0xFFFF), _pixels(nullptr), _ownsPixels(false), _lockedBits(nullptr), _lockCount(0), _size(0, 0), _requestedSize(0, 0), _pitch(0), _mipMapCount(1), _mipPixels(nullptr), _modified(false), _writeLocked(false) {
 	if (systemMemory)
 		_flags = 0x30;
 }
@@ -76,6 +82,32 @@ void GSurface::operator delete(void *block) {
 }
 
 uint32 GSurface::adjustTextureSize(Point *size) {
+	if (g_engine->isHardwareRenderer()) {
+		const HwDeviceInfo *deviceInfo = g_engine->getHwDeviceInfo();
+		if (deviceInfo->caps.squareTexturesOnly) {
+			int32 side = 1;
+			int32 area = size->x * size->y;
+
+			for (int32 squared = 1; squared < area; side *= 2)
+				squared *= 4;
+
+			size->x = side;
+			size->y = side;
+		}
+
+		if (size->x < deviceInfo->caps.minTextureWidth)
+			size->x = deviceInfo->caps.minTextureWidth;
+
+		if (size->y < deviceInfo->caps.minTextureHeight)
+			size->y = deviceInfo->caps.minTextureHeight;
+
+		if (deviceInfo->caps.maxTextureWidth > 0 && size->x > deviceInfo->caps.maxTextureWidth)
+			size->x = deviceInfo->caps.maxTextureWidth;
+
+		if (deviceInfo->caps.maxTextureHeight > 0 && size->y > deviceInfo->caps.maxTextureHeight)
+			size->y = deviceInfo->caps.maxTextureHeight;
+	}
+
 	int32 width = size->x;
 	uint32 result;
 
@@ -146,6 +178,10 @@ void GSurface::release() {
 		_pixels = nullptr;
 		_ownsPixels = false;
 	}
+
+	delete[] _mipPixels;
+	_mipPixels = nullptr;
+	_mipMapCount = 0;
 }
 
 int32 GSurface::create(int32 width, int32 height, int format, int flags, int mode) {
@@ -157,10 +193,29 @@ int32 GSurface::create(int32 width, int32 height, int format, int flags, int mod
 
 	switch (format) {
 	case kFormatScreen:
+		if ((g_engine->getDisplayFlags() & 0x10) != 0)
+			_format = kFormat565;
+
+		break;
 	case kFormatTexture:
+		if (!g_engine->isHardwareRenderer() || (g_engine->getDisplayFlags() & 0x20) != 0 || g_engine->isSoftwareRenderer())
+			_format = kFormat565;
+
+		break;
 	case kFormatShadow:
 	case kFormatLightMap:
-		_format = kFormat565;
+		if (g_engine->isHardwareRenderer()) {
+			_format = kFormatTexture;
+
+			if ((g_engine->getDisplayFlags() & 0x20) != 0)
+				_format = kFormat565;
+
+			if (g_engine->getHwDeviceInfo()->caps.mustBlendAlpha && width > 1 && height > 1)
+				_format = kFormat4444;
+		} else {
+			_format = kFormat565;
+		}
+
 		break;
 	default:
 		break;
@@ -180,6 +235,21 @@ int32 GSurface::create(int32 width, int32 height, int format, int flags, int mod
 		adjustTextureSize(&textureSize);
 		width = textureSize.x;
 		height = textureSize.y;
+
+		if (g_engine->isHardwareRenderer()) {
+			int32 tableIndex = 3 * g_engine->getRenderOptions()->getSurfaceQuality() + mode;
+			if (tableIndex < 0 || tableIndex >= 9) {
+				warning("GSurface::create(): texture size table index %d is out of range", tableIndex);
+			} else if (kMaxTextureSizeTable[tableIndex]) {
+				int32 maxSize = kMaxTextureSizeTable[tableIndex];
+
+				if (width > maxSize)
+					width = maxSize;
+
+				if (height > maxSize)
+					height = maxSize;
+			}
+		}
 	}
 
 	if (width <= 0 || height <= 0) {
@@ -187,14 +257,84 @@ int32 GSurface::create(int32 width, int32 height, int format, int flags, int mod
 		return 0;
 	}
 
+	bool hardwareTexture = g_engine->isHardwareRenderer() && (flags & 1) != 0;
+	bool mipChain = hardwareTexture && g_engine->getHwDeviceInfo()->caps.mipMappingSupported && (flags & 2) != 0;
+	int32 rowCount = height;
+
+	if (mipChain)
+		rowCount++;
+
 	_size.x = width;
 	_size.y = height;
 	_pitch = (2 * width + 3) & ~3;
-	_pixels = new byte[_pitch * height];
+	_pixels = new byte[_pitch * rowCount];
 	_ownsPixels = true;
-	memset(_pixels, 0, _pitch * height);
+	memset(_pixels, 0, _pitch * rowCount);
 	_mipMapCount = 0;
+	_modified = true;
+
+	if (hardwareTexture)
+		_flags |= kFlagTexture;
+
+	if (mipChain)
+		allocMipChain();
+
 	return addUsedMemory(_size.x * _size.y);
+}
+
+void GSurface::allocMipChain() {
+	int32 levelCount = 1;
+	int32 levelWidth = _size.x;
+	int32 levelHeight = _size.y;
+	int32 totalSize = 0;
+
+	while (levelWidth > 1 || levelHeight > 1) {
+		levelWidth = MAX<int32>(levelWidth >> 1, 1);
+		levelHeight = MAX<int32>(levelHeight >> 1, 1);
+		totalSize += ((2 * levelWidth + 3) & ~3) * (levelHeight + 1);
+		levelCount++;
+	}
+
+	_mipPixels = new byte[totalSize];
+	memset(_mipPixels, 0, totalSize);
+	_mipMapCount = levelCount;
+}
+
+byte *GSurface::getMipBits(int32 level, Point *size, int32 *pitch) {
+	if (level == 0) {
+		*size = _size;
+		*pitch = _pitch;
+		return _pixels;
+	}
+
+	if (level < 0 || level >= _mipMapCount || !_mipPixels) {
+		warning("GSurface::getMipBits(): the surface has no mip level %d", level);
+		return nullptr;
+	}
+
+	int32 offset = 0;
+	int32 levelWidth = _size.x;
+	int32 levelHeight = _size.y;
+	int32 levelPitch = 0;
+
+	for (int32 current = 1; current <= level; current++) {
+		offset += levelPitch * (levelHeight + 1);
+		levelWidth = MAX<int32>(levelWidth >> 1, 1);
+		levelHeight = MAX<int32>(levelHeight >> 1, 1);
+		levelPitch = (2 * levelWidth + 3) & ~3;
+	}
+
+	size->x = levelWidth;
+	size->y = levelHeight;
+	*pitch = levelPitch;
+	return _mipPixels + offset;
+}
+
+bool GSurface::takeModified() {
+	bool modified = _modified;
+
+	_modified = false;
+	return modified;
 }
 
 int32 GSurface::attach(byte *pixels, int32 width, int32 height, int32 pitch) {
@@ -287,10 +427,29 @@ void GSurface::loadFromReader(ImageReader *reader, const char *name, int format,
 
 	_flags &= ~kFlagTransparent;
 
-	if (isKeyColor(row))
+	if (isKeyColor(row)) {
 		_flags |= kFlagTransparent | kFlagColorKey;
 
-	create(width, height, format, flags, mode);
+		if (g_engine->isHardwareRenderer() && textureFlag && width > 1) {
+			if (isKeyColor(row + 3))
+				color = 0;
+			else
+				color = (uint32)row[5] | ((uint32)row[4] << 8) | ((uint32)row[3] << 16);
+		}
+	}
+
+	int createFormat = format;
+
+	if ((_flags & kFlagTransparent) != 0 && format == kFormatTexture && g_engine->isHardwareRenderer() && textureFlag) {
+		if (!g_engine->getHwDeviceInfo()->caps.forceColorKey) {
+			createFormat = kFormat1555;
+			_flags &= ~kFlagColorKey;
+		}
+
+		flags &= ~2;
+	}
+
+	create(width, height, createFormat, flags, mode);
 
 	if (!_pixels && (_flags & kFlagSolid) == 0) {
 		delete[] rowBuffer;
@@ -345,8 +504,77 @@ void GSurface::loadFromReader(ImageReader *reader, const char *name, int format,
 				out++;
 			}
 		}
+	} else if (_format == kFormatScreen || _format == kFormatTexture) {
+		const PixelFormatInfo *info = Gk3Engine::getPixelFormat(_format);
+		uint32 keyPixel = ((color & 0xFF) >> info->red.loss << info->red.shift) | ((color & 0xFF00) >> (info->green.loss + 8) << info->green.shift) | ((color & 0xFF0000) >> (info->blue.loss + 16) << info->blue.shift);
+
+		for (int32 y = 0; y < height; y++) {
+			if (y > 0)
+				row = reader->readRow(rowBuffer);
+
+			uint16 *out = (uint16 *)(destination + y * destinationPitch);
+
+			for (int32 x = 0; x < width; x++) {
+				const byte *pixel = row + 3 * x;
+
+				if (isKeyColor(pixel))
+					*out = (uint16)keyPixel;
+				else
+					*out = (uint16)((pixel[2] >> info->red.loss << info->red.shift) | (pixel[1] >> info->green.loss << info->green.shift) | (pixel[0] >> info->blue.loss << info->blue.shift));
+
+				out++;
+			}
+		}
+	} else if (_format == kFormat1555) {
+		uint32 keyPixel = ((color & 0xF8) << 7) | ((color >> 16) & 0x8000) | ((color >> 19) & 0x1F) | ((color >> 6) & 0x3E0);
+
+		for (int32 y = 0; y < height; y++) {
+			if (y > 0)
+				row = reader->readRow(rowBuffer);
+
+			uint16 *out = (uint16 *)(destination + y * destinationPitch);
+
+			for (int32 x = 0; x < width; x++) {
+				const byte *pixel = row + 3 * x;
+
+				if (isKeyColor(pixel)) {
+					*out = (uint16)keyPixel;
+				} else {
+					uint32 red = pixel[2];
+					uint32 green = pixel[1];
+					uint32 blue = pixel[0];
+
+					if (red < 0xF8)
+						red += 4;
+
+					if (green < 0xF8)
+						green += 4;
+
+					if (blue < 0xF8)
+						blue += 4;
+
+					*out = (uint16)(0x8000 | ((red & 0xF8) << 7) | ((green & 0xF8) << 2) | (blue >> 3));
+				}
+
+				out++;
+			}
+		}
+	} else if (_format == kFormat4444) {
+		for (int32 y = 0; y < height; y++) {
+			if (y > 0)
+				row = reader->readRow(rowBuffer);
+
+			uint16 *out = (uint16 *)(destination + y * destinationPitch);
+
+			for (int32 x = 0; x < width; x++) {
+				const byte *pixel = row + 3 * x;
+
+				*out = convertRgb444ToArgb4444((pixel[0] >> 4) | (((pixel[1] >> 4) | ((pixel[2] >> 4) << 4)) << 4));
+				out++;
+			}
+		}
 	} else {
-		warning("GSurface::loadFromReader(): format %s is not supported by the software renderer", getFormatName(_format));
+		warning("GSurface::loadFromReader(): format %s is not supported", getFormatName(_format));
 	}
 
 	if ((_flags & kFlagTransparent) != 0 && (flags & 1) != 0 && (_flags & kFlagSolid) == 0)
@@ -408,6 +636,11 @@ void *GSurface::lock(int mode) {
 	if (!_lockedBits)
 		warning("GSurface::lock(): the surface has no pixels");
 
+	if (mode != 1) {
+		_modified = true;
+		_writeLocked = true;
+	}
+
 	return _lockedBits;
 }
 
@@ -419,8 +652,13 @@ void GSurface::unlock() {
 
 	_lockCount--;
 
-	if (_lockCount == 0)
+	if (_lockCount == 0) {
+		if (_writeLocked)
+			_modified = true;
+
+		_writeLocked = false;
 		_lockedBits = nullptr;
+	}
 }
 
 bool GSurface::canLock(int mode) {
@@ -519,6 +757,8 @@ bool GSurface::copyPixels(const Rect *destinationRect, GSurface *source, const R
 		warning("GSurface::copyPixels(): the source surface has no color key");
 		useColorKey = false;
 	}
+
+	_modified = true;
 
 	uint16 key = source->_colorKeyPixel;
 	bool overlapping = _pixels == source->_pixels;
@@ -695,6 +935,8 @@ void GSurface::fillRect(uint32 color, const Rect *rect, const BlitFx *fx) {
 		_solidPixel = pixel;
 		return;
 	}
+
+	_modified = true;
 
 	for (int32 y = clipped.top; y < clipped.bottom; y++) {
 		uint16 *out = (uint16 *)(_pixels + y * _pitch);
@@ -1050,6 +1292,7 @@ GTexture::GTexture(void *unused, const char *name) : GResource(unused, name) {
 
 void GTexture::init() {
 	_surfaces = nullptr;
+	_deviceTextures = nullptr;
 	_surfaceCount = 0;
 	_quality = 2;
 	_flags = (g_engine->isSoftwareRenderer() ? 1 : 0) | 4;
@@ -1150,13 +1393,20 @@ int GTexture::unload() {
 	}
 
 	for (int i = 0; i < _surfaceCount; i++) {
+		if (_deviceTextures && _deviceTextures[i]) {
+			delete _deviceTextures[i];
+			_deviceTextures[i] = nullptr;
+		}
+
 		if (_surfaces && _surfaces[i]) {
 			delete _surfaces[i];
 			_surfaces[i] = nullptr;
 		}
 	}
 
+	delete[] _deviceTextures;
 	delete[] _surfaces;
+	_deviceTextures = nullptr;
 	_surfaces = nullptr;
 	_surfaceCount = 0;
 	_mipBits[0] = nullptr;
@@ -1264,6 +1514,11 @@ void GTexture::markDirty() {
 	if (_loaded) {
 		_dirtyMipMask = 0xFFFFFFFE;
 		_lastUseFrame = g_engine->getFrameCounter();
+
+		for (int i = 0; i < _surfaceCount; i++) {
+			if (_deviceTextures && _deviceTextures[i])
+				_deviceTextures[i]->markDirty();
+		}
 	}
 }
 
@@ -1304,10 +1559,86 @@ GSurface *GTexture::getSurface(int index) {
 	return _surfaces[index];
 }
 
+HwTexture *GTexture::getDeviceTexture(int index) {
+	GSurface *surface = getSurface(index);
+	if (!surface)
+		return nullptr;
+
+	if ((surface->getFlags() & GSurface::kFlagSolid) != 0)
+		return nullptr;
+
+	if (_surfaceCount <= 1 && _dirtyMipMask)
+		buildMipChain();
+
+	if (!_deviceTextures) {
+		warning("GTexture::getDeviceTexture(): the texture '%s' has no device texture slots", _name);
+		return nullptr;
+	}
+
+	bool modified = surface->takeModified();
+
+	if (_deviceTextures[index]) {
+		if (modified)
+			_deviceTextures[index]->markDirty();
+
+		return _deviceTextures[index];
+	}
+
+	HwDevice *device = g_engine->getHwDevice();
+	if (!device) {
+		warning("GTexture::getDeviceTexture(): there is no hardware device");
+		return nullptr;
+	}
+
+	HwTextureImage levels[16];
+	int32 levelCount = surface->getMipMapCount();
+	if (levelCount < 1)
+		levelCount = 1;
+
+	if (levelCount > 16)
+		levelCount = 16;
+
+	for (int32 level = 0; level < levelCount; level++) {
+		Point levelSize(0, 0);
+		int32 levelPitch = 0;
+
+		levels[level].pixels = surface->getMipBits(level, &levelSize, &levelPitch);
+		levels[level].width = levelSize.x;
+		levels[level].height = levelSize.y;
+		levels[level].pitch = levelPitch;
+	}
+
+	_deviceTextures[index] = device->createTexture(levels, levelCount, surface->getFormat(), false);
+	return _deviceTextures[index];
+}
+
+void GTexture::buildMipChain() {
+	GSurface *surface = _surfaces[0];
+
+	for (int32 level = 1; level < surface->getMipMapCount(); level++) {
+		Point sourceSize;
+		Point destinationSize;
+		int32 sourcePitch;
+		int32 destinationPitch;
+		byte *source = surface->getMipBits(level - 1, &sourceSize, &sourcePitch);
+		byte *destination = surface->getMipBits(level, &destinationSize, &destinationPitch);
+
+		Gk3Engine::halveImage16((uint16 *)destination, &destinationSize, destinationPitch, (const uint16 *)source, &sourceSize, sourcePitch, surface->getFormat());
+		surface->markModified();
+	}
+
+	_dirtyMipMask = 0;
+}
+
 void GTexture::allocSurfaces(int count) {
 	_surfaceCount = count;
 	_surfaces = new GSurface *[count];
 	memset(_surfaces, 0, count * sizeof(GSurface *));
+
+	if (g_engine->isHardwareRenderer()) {
+		_deviceTextures = new HwTexture *[count];
+		memset(_deviceTextures, 0, count * sizeof(HwTexture *));
+	}
 }
 
 void GTexture::loadBitmap(int file, const char *name) {

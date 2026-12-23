@@ -48,18 +48,8 @@ static const uint32 kStartupNoMusic = 4;
 static const uint32 kStartupNoSfx = 8;
 static const uint32 kStartupNoDialogue = 0x10;
 
-struct RasterizerChoiceEntry {
-	const char *name;
-	int rendererType;
-};
-
-static const RasterizerChoiceEntry kRasterizerChoices[] = {
-	{ "ScummVM", 1 }
-};
-
 static const int32 kResolutionWidths[3] = { 640, 800, 1024 };
 static const int32 kResolutionHeights[3] = { 480, 600, 768 };
-static const int32 kFrameBufferMegabytes = 16;
 
 void Gk3Engine::setChannelEnabled(uint32 channelMask, bool enabled) {
 	for (uint32 channel = 1; channel != 0; channel <<= 1) {
@@ -256,6 +246,8 @@ void Gk3Engine::initGraphicsResources() {
 }
 
 void Gk3Engine::applyCommandLine() {
+	_smoothCameraControls = !ConfMan.hasKey("smooth_camera") || ConfMan.getBool("smooth_camera");
+
 	if (ConfMan.hasKey("gk3_nosound") && ConfMan.getBool("gk3_nosound"))
 		_startupFlags |= kStartupNoGlobal;
 
@@ -305,7 +297,10 @@ void Gk3Engine::serializeGameEngineFields(Persist *persist, int version) {
 }
 
 int32 Gk3Engine::getRasterizerChoiceCount() const {
-	return (int32)ARRAYSIZE(kRasterizerChoices);
+	if (getHardwareRendererKind() != 0)
+		return 2;
+
+	return 1;
 }
 
 Common::String Gk3Engine::getRasterizerChoiceName(int32 index) const {
@@ -314,11 +309,14 @@ Common::String Gk3Engine::getRasterizerChoiceName(int32 index) const {
 		return Common::String();
 	}
 
-	return kRasterizerChoices[index].name;
+	if (index == 0)
+		return "Software (original rasteriser)";
+
+	return Common::String("Hardware (") + getHardwareRendererName(getHardwareRendererKind()) + ")";
 }
 
 int32 Gk3Engine::getRasterizerChoiceIndex() const {
-	return 0;
+	return _rasterizerChoiceIndex;
 }
 
 void Gk3Engine::selectRasterizerChoice(int32 index) {
@@ -337,7 +335,7 @@ void Gk3Engine::selectRasterizerChoice(int32 index) {
 		}
 	}
 
-	getRegistry()->setDisplayConfig(kRasterizerChoices[index].rendererType, size.x, size.y, config.fullScreen);
+	getRegistry()->setDisplayConfig(index == 0 ? 1 : 2, size.x, size.y, config.fullScreen);
 	postRestartMessage();
 }
 
@@ -362,7 +360,7 @@ void Gk3Engine::selectResolution(int32 width, int32 height) {
 }
 
 int32 Gk3Engine::getFrameBufferMegabytes() const {
-	return kFrameBufferMegabytes;
+	return _frameBufferMBsHardware;
 }
 
 } // End of namespace Gk3

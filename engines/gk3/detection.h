@@ -24,6 +24,8 @@
 
 #include "engines/advancedDetector.h"
 
+#define GAMEOPTION_SMOOTH_CAMERA GUIO_GAMEOPTIONS1
+
 namespace Gk3 {
 
 enum Gk3DebugChannels {

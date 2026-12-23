@@ -34,6 +34,7 @@
 #include "gk3/graphics/g_model_action.h"
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/g_texture.h"
+#include "gk3/graphics/hw_renderer/hw_device_info.h"
 #include "gk3/graphics/mesh_diffs.h"
 #include "gk3/graphics/model_diffs.h"
 #include "gk3/graphics/model_draw_state.h"
@@ -888,7 +889,7 @@ void GModel::draw(Rect *outRect) {
 	if (g_engine->isSoftwareRenderer() && state->modelAmbientRange > _swAmbientRange)
 		state->modelAmbientRange = _swAmbientRange;
 
-	bool lighting2xSupported = g_engine->isSoftwareRenderer();
+	bool lighting2xSupported = g_engine->isSoftwareRenderer() || g_engine->getHwDeviceInfo()->caps.shaders[kShaderTexMod2xDiffuse].supported;
 
 	state->lighting2x = (renderOptions->getFlags() & 2) != 0 && lighting2xSupported;
 

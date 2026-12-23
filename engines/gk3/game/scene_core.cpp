@@ -63,6 +63,7 @@
 #include "gk3/graphics/g_model_x.h"
 #include "gk3/graphics/g_scene.h"
 #include "gk3/graphics/g_scene_sw.h"
+#include "gk3/graphics/hw_renderer/g_scene_hw.h"
 #include "gk3/graphics/viewport.h"
 #include "gk3/host/registry.h"
 #include "gk3/interface/app.h"
@@ -85,6 +86,11 @@ static const int kWalkDone = 5;
 Scene::Scene() : HookControl(g_engine->getScreenRectCopy3()), _viewport(nullptr), _sceneData(nullptr), _ego(nullptr), _hotSpotInvalid(true), _lastHotSpotUpdate(0), _lastCursorUpdate(0, 0), _boundaryBoxInvalid(true), _selectNoun(0), _firstSelectCursor(false), _lockedDrag(), _moveResize(0xFFFF, 0xFFFF), _isDragMode(false) {
 	ClassInfo::registerObject("Scene", this);
 
+	if (!Gk3Engine::isDeveloperMode()) {
+		ClassInfo::unregisterRange(&_lockedDrag, sizeof(LockedDragUtil));
+		ClassInfo::unregisterRange(&_moveResize, sizeof(MoveResizeUtil));
+	}
+
 	_leftBorder = Rect::zero;
 	_topBorder = Rect::zero;
 	_rightBorder = Rect::zero;
@@ -101,6 +107,11 @@ Scene::Scene() : HookControl(g_engine->getScreenRectCopy3()), _viewport(nullptr)
 
 Scene::Scene(int dynamicCtor) : HookControl(dynamicCtor), _viewport(nullptr), _sceneData(nullptr), _ego(nullptr), _hotSpotInvalid(false), _lastHotSpotUpdate(0), _lastCursorUpdate(0, 0), _boundaryBoxInvalid(false), _selectNoun(0), _firstSelectCursor(false), _lockedDrag(dynamicCtor), _moveResize(dynamicCtor), _isDragMode(false) {
 	ClassInfo::registerObject("Scene", this);
+
+	if (!Gk3Engine::isDeveloperMode()) {
+		ClassInfo::unregisterRange(&_lockedDrag, sizeof(LockedDragUtil));
+		ClassInfo::unregisterRange(&_moveResize, sizeof(MoveResizeUtil));
+	}
 
 	_leftBorder = Rect::zero;
 	_topBorder = Rect::zero;
@@ -121,7 +132,9 @@ Scene::~Scene() {
 	delete _viewport;
 	_viewport = nullptr;
 
-	if (!g_engine->isHardwareRenderer())
+	if (g_engine->isHardwareRenderer())
+		GSceneHW::shrinkBuffers();
+	else
 		GSceneSW::shrinkBuffers();
 
 	g_engine->setCurrentScene(nullptr);

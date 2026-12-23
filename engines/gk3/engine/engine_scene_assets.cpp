@@ -41,6 +41,9 @@
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/g_texture.h"
 #include "gk3/graphics/g_vertex.h"
+#include "gk3/graphics/hw_renderer/g_scene_hw.h"
+#include "gk3/graphics/hw_renderer/hw_device.h"
+#include "gk3/graphics/hw_renderer/hw_device_info.h"
 #include "gk3/graphics/model_draw_state.h"
 #include "gk3/graphics/soft_raster_state.h"
 
@@ -64,9 +67,9 @@ int Gk3Engine::loadScene(const char *name, const char *lightMapName, int loadNow
 		scene->setLightMapName(lightMapName);
 	} else {
 		if (_hardwareRenderer)
-			warning("Gk3Engine::loadScene(): the hardware scene renderer is not implemented");
-
-		scene = new GSceneSW(name, lightMapName);
+			scene = new GSceneHW(name, lightMapName);
+		else
+			scene = new GSceneSW(name, lightMapName);
 
 		if (index == -1)
 			index = _sceneTable->add(scene);
@@ -685,6 +688,11 @@ void Gk3Engine::drawShadowQuad(const Vec3 *corner0, const Vec3 *corner1) {
 	faces[2] = 2;
 	faces[3] = 0;
 
+	HwDeviceInfo *info = g_engine->getHwDeviceInfo();
+
+	if (g_engine->isHardwareRenderer())
+		GSceneHW::setBlendStates(info, false);
+
 	for (int32 i = 0; i < 2; i++) {
 		GVertex triangle[3];
 
@@ -696,6 +704,11 @@ void Gk3Engine::drawShadowQuad(const Vec3 *corner0, const Vec3 *corner1) {
 			drawFacesHardware(triangle, 3, faces, 1, 0x3F, &faceColor, true);
 		else
 			drawPerspectiveTriangles(triangle, 3, faces, 1, 0x3F, &faceColor, true);
+	}
+
+	if (g_engine->isHardwareRenderer()) {
+		GSceneHW::applyRenderState(info, kHwStateAlphaBlendEnable, 0);
+		GSceneHW::applyRenderState(info, kHwStateZWriteEnable, 1);
 	}
 }
 

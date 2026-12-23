@@ -65,6 +65,7 @@ public:
 	static void operator delete(void *block);
 
 	static uint32 adjustTextureSize(Point *size);
+	static uint16 convertRgb444ToArgb4444(uint32 index);
 	static const char *getFormatName(uint32 format);
 	static int32 addUsedMemory(int32 pixels);
 	static int32 removeUsedMemory(int32 pixels);
@@ -110,10 +111,16 @@ public:
 	int32 getPitch() const { return _pitch; }
 	uint16 getColorKeyPixel() const { return _colorKeyPixel; }
 	void *getLockedBits() const { return _lockedBits; }
+	int32 getMipMapCount() const { return _mipMapCount; }
+	byte *getMipBits(int32 level, Point *size, int32 *pitch);
+	void markModified() { _modified = true; }
+	bool takeModified();
 
 private:
 	static bool isKeyColor(const byte *pixel);
 	static uint32 unpackPixel(const PixelFormatInfo *format, uint32 pixel);
+
+	void allocMipChain();
 
 	uint32 _flags;
 	int _format;
@@ -127,6 +134,9 @@ private:
 	Point _requestedSize;
 	int32 _pitch;
 	int _mipMapCount;
+	byte *_mipPixels;
+	bool _modified;
+	bool _writeLocked;
 };
 
 } // End of namespace Gk3

@@ -67,8 +67,10 @@ public:
 	static void destroyAll();
 	static ClassInfo *findByName(const char *name);
 	static void registerObject(const char *className, void *instance);
+	static void registerDevObject(const char *className, void *instance);
 	static void unregisterObject(const char *className, void *instance);
 	static void *allocateObject(size_t size, const char *className, int32 kind);
+	static void *allocateDevObject(size_t size, const char *className, int32 kind);
 	bool isDerivedFrom(ClassInfo *other);
 	int32 getHierarchyCount();
 	InstanceRecord *registerInstance(void *instance);
@@ -80,6 +82,11 @@ public:
 	void setNativeSize(int32 nativeSize) { _nativeSize = nativeSize; }
 	int32 getNativeSize() const { return _nativeSize; }
 	void setContainedRecords(const ContainedRecord *records, int32 count);
+	void setInstanceSize(int32 instanceSize) { _instanceSize = instanceSize; }
+	static void registerNativeSizes();
+	static void registerProductionSizes();
+	static void registerContainedRecords(bool developerMode);
+	static void unregisterRange(void *start, size_t size);
 	const ContainedRecord *getContainedRecords() const { return _containedRecords; }
 	int32 getContainedRecordCount() const { return _containedRecordCount; }
 

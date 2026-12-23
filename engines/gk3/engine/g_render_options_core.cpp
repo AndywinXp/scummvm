@@ -25,6 +25,8 @@
 #include "gk3/engine/g_render_options.h"
 #include "gk3/graphics/g_scene_sw.h"
 #include "gk3/graphics/soft_light_tables.h"
+#include "gk3/graphics/hw_renderer/hw_device.h"
+#include "gk3/graphics/hw_renderer/hw_device_info.h"
 
 namespace Gk3 {
 
@@ -42,8 +44,26 @@ GRenderOptions::GRenderOptions() {
 }
 
 float GRenderOptions::getDefaultGamma() {
-	if (_defaultGamma < 0.0f)
-		_defaultGamma = 1.0f;
+	if (_defaultGamma < 0.0f) {
+		HwDeviceInfo *deviceInfo = g_engine->getHwDeviceInfo();
+
+		if (deviceInfo) {
+			_defaultGamma = deviceInfo->caps.defaultGamma;
+			return _defaultGamma;
+		}
+
+		HwDeviceCaps caps;
+
+		if (!g_engine->hasGammaControl()) {
+			_defaultGamma = 1.0f;
+		} else {
+			HwDeviceInfo::applyHardwareOverrides(&caps, false);
+			_defaultGamma = caps.defaultGamma;
+
+			if (ABS(caps.defaultGamma) < 0.000001f)
+				_defaultGamma = 1.0f;
+		}
+	}
 
 	return _defaultGamma;
 }
@@ -71,6 +91,9 @@ void GRenderOptions::setSurfaceQuality(int quality) {
 	_surfaceQuality = quality;
 
 	if (g_engine->isHardwareRenderer()) {
+		if (g_engine->getHwDevice())
+			g_engine->getHwDevice()->evictTextures();
+
 		g_engine->onSceneChanged(0);
 		g_engine->reloadTextures();
 	} else {

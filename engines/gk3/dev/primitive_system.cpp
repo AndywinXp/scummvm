@@ -44,6 +44,7 @@
 #include "gk3/graphics/model_draw_state.h"
 #include "gk3/graphics/model_rect_recorder.h"
 #include "gk3/graphics/plane.h"
+#include "gk3/graphics/hw_renderer/hw_device_info.h"
 #include "gk3/host/g_mouse.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/menu.h"
@@ -102,7 +103,7 @@ Primitive::Primitive(int type) : Subject(), _colorNormal(0), _colorSelected(0), 
 		model->_dirtyFlags |= 2;
 	}
 
-	if ((g_engine->getRenderOptionFlags() & 2) != 0 && g_engine->isSoftwareRenderer()) {
+	if ((g_engine->getRenderOptionFlags() & 2) != 0 && (g_engine->isSoftwareRenderer() || g_engine->getHwDeviceInfo()->caps.shaders[kShaderTexMod2xDiffuse].supported)) {
 		model->setLightColor(&Vec3::one);
 	} else {
 		Vec3 halfLight;

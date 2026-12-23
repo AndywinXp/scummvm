@@ -33,6 +33,7 @@ namespace Gk3 {
 class BlitFx;
 class GSprite;
 class GSurface;
+class HwTexture;
 class MulReader;
 
 class GTexture : public GResource {
@@ -58,6 +59,8 @@ public:
 	void *lockMipBits(int level);
 	void unlockMipBits(int level);
 	GSurface *getSurface(int index);
+	HwTexture *getDeviceTexture(int index);
+	void buildMipChain();
 	void allocSurfaces(int count);
 	void loadBitmap(int file, const char *name);
 	void loadMul(int handle, const char *name);
@@ -74,6 +77,7 @@ public:
 
 private:
 	GSurface **_surfaces;
+	HwTexture **_deviceTextures;
 	uint32 _flags;
 	int _surfaceCount;
 	int _format;

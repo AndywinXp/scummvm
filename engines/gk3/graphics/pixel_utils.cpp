@@ -24,13 +24,14 @@
 
 #include "gk3/gk3.h"
 #include "gk3/base/point.h"
+#include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/pixel_format.h"
 
 namespace Gk3 {
 
 static const PixelFormatInfo kPixelFormatTable[6] = {
 	{ { 0, 8, 0x0000, 0 }, { 11, 3, 0xF800, 0x1F }, { 5, 2, 0x07E0, 0x3F }, { 0, 3, 0x001F, 0x1F } },
-	{ { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } },
+	{ { 0, 8, 0x0000, 0 }, { 11, 3, 0xF800, 0x1F }, { 5, 2, 0x07E0, 0x3F }, { 0, 3, 0x001F, 0x1F } },
 	{ { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } },
 	{ { 0, 8, 0x0000, 0 }, { 11, 3, 0xF800, 0x1F }, { 5, 2, 0x07E0, 0x3F }, { 0, 3, 0x001F, 0x1F } },
 	{ { 15, 7, 0x8000, 1 }, { 10, 3, 0x7C00, 0x1F }, { 5, 3, 0x03E0, 0x1F }, { 0, 3, 0x001F, 0x1F } },
@@ -44,6 +45,16 @@ const PixelFormatInfo *Gk3Engine::getPixelFormat(int format) {
 	}
 
 	return &kPixelFormatTable[format];
+}
+
+uint16 GSurface::convertRgb444ToArgb4444(uint32 index) {
+	uint32 red = (index >> 8) & 0xF;
+	uint32 green = (index >> 4) & 0xF;
+	uint32 blue = index & 0xF;
+	uint32 average = (16 * (red + green + blue)) / 3 + 1;
+	uint32 alpha = (255 * average << 8) & 0xF000;
+
+	return (uint16)((red << 8) | (green << 4) | blue | alpha);
 }
 
 int32 Gk3Engine::halveImage16(uint16 *destination, const Point *destinationSize, int32 destinationPitch, const uint16 *source, const Point *sourceSize, int32 sourcePitch, int format) {

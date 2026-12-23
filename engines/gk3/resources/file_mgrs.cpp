@@ -426,6 +426,9 @@ bool GSimpleFileMgr::loadFile(const char *name, Common::Array<byte> *data) const
 		}
 	}
 
+	if (name[0] == '/' || (name[0] != '\0' && name[1] == ':'))
+		return false;
+
 	Common::InSaveFile *saveFile = g_system->getSavefileManager()->openForLoading(name);
 	if (!saveFile)
 		return false;

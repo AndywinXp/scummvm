@@ -43,6 +43,9 @@
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/g_texture.h"
 #include "gk3/graphics/soft_raster_state.h"
+#include "gk3/graphics/hw_renderer/g_scene_hw.h"
+#include "gk3/graphics/hw_renderer/hw_device.h"
+#include "gk3/graphics/hw_renderer/hw_device_info.h"
 #include "gk3/host/g_mouse.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/cursor.h"
@@ -319,8 +322,17 @@ void Gk3Engine::createDisplaySprites() {
 	GSprite *primarySprite = new GSprite("(PrimarySprite)");
 	Graphics::Surface *screen = g_system->lockScreen();
 
-	primarySprite->attachSurface((byte *)screen->getPixels(), _startupWidth, _startupHeight, screen->pitch);
-	g_system->unlockScreen();
+	if (screen) {
+		primarySprite->attachSurface((byte *)screen->getPixels(), _startupWidth, _startupHeight, screen->pitch);
+		g_system->unlockScreen();
+	} else {
+		int32 size = _displayPitch * _startupHeight;
+
+		delete[] _frontShadowPixels;
+		_frontShadowPixels = new byte[size];
+		memset(_frontShadowPixels, 0, size);
+		primarySprite->attachSurface(_frontShadowPixels, _startupWidth, _startupHeight, _displayPitch);
+	}
 
 	int32 index = _spriteTable->add(primarySprite);
 
@@ -475,7 +487,9 @@ void Gk3Engine::initGraphics() {
 
 	setupDisplay();
 
-	if (!_hardwareRenderer)
+	if (_hardwareRenderer)
+		GSceneHW::allocateBuffers();
+	else
 		GSceneSW::allocateBuffers();
 
 	_camera = new GCamera();
@@ -484,10 +498,24 @@ void Gk3Engine::initGraphics() {
 	createDisplaySprites();
 	clearViewport(0, 1, 1);
 
-	if (_hardwareRenderer)
+	if (_hardwareRenderer) {
 		_displayFlags &= 0xFFFFFFF8;
-	else
+
+		if (_hwDeviceInfo->caps.allowZAccess) {
+			HwDeviceDesc desc;
+
+			memset((void *)&desc, 0, sizeof(HwDeviceDesc));
+			_hwDevice->getDeviceDesc(&desc);
+
+			if (desc.canLockDepth)
+				_displayFlags |= 5;
+
+			if (desc.canBlitDepth)
+				_displayFlags |= 3;
+		}
+	} else {
 		_displayFlags |= 7;
+	}
 
 	GMouse::instance();
 }
@@ -509,7 +537,9 @@ void Gk3Engine::releaseGraphics() {
 	delete _camera;
 	_camera = nullptr;
 
-	if (!_hardwareRenderer)
+	if (_hardwareRenderer)
+		GSceneHW::freeBuffers();
+	else
 		GSceneSW::freeBuffers();
 
 	releaseRasterState();
@@ -706,10 +736,14 @@ void Gk3Engine::clearViewport(uint32 color, int clearColor, int clearDepth) {
 
 	getViewport(&viewport, nullptr, nullptr, nullptr);
 
-	if (clearColor && backBuffer)
+	if (clearColor && backBuffer) {
 		backBuffer->getSurface()->fillRect(color, &viewport, nullptr);
+		refreshHardwareScene();
+	}
 
-	if (clearDepth && _zBufferPixels) {
+	if (clearDepth && _hwDevice) {
+		_hwDevice->clearDepth(&viewport);
+	} else if (clearDepth && _zBufferPixels) {
 		int32 width = viewport.right - viewport.left;
 
 		for (int32 y = viewport.top; y < viewport.bottom; y++)
@@ -741,6 +775,7 @@ void Gk3Engine::saveViewport() {
 		return;
 	}
 
+	flushHardwareScene();
 	copyViewportRect(_savedViewportColor, 2 * _savedViewportWidth, 0, 0, _backBufferPixels, _displayPitch, viewport.left, viewport.top, width, height);
 
 	if ((_displayFlags & 2) != 0 || (_displayFlags & 4) != 0)
@@ -762,6 +797,8 @@ void Gk3Engine::restoreViewportColor(const RectList *clipRects) {
 		return;
 	}
 
+	flushHardwareScene();
+
 	for (uint32 i = 0; i < clipRects->getCount(); i++) {
 		const Rect &clip = clipRects->getRect(i);
 		Rect area;
@@ -775,6 +812,8 @@ void Gk3Engine::restoreViewportColor(const RectList *clipRects) {
 
 		copyViewportRect(_backBufferPixels, _displayPitch, area.left, area.top, _savedViewportColor, 2 * _savedViewportWidth, area.left - _viewportOrigin.x, area.top - _viewportOrigin.y, area.right - area.left, area.bottom - area.top);
 	}
+
+	refreshHardwareScene();
 }
 
 void Gk3Engine::restoreViewportDepth(const RectList *clipRects) {

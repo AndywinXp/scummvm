@@ -158,7 +158,7 @@ void LockedDragUtil::onCaptureLost(int id) {
 
 void LockedDragUtil::recenterMouse(int unused) {
 	if (hasCapture())
-		g_engine->setMousePosition(g_engine->getScreenCenter());
+		g_engine->setMousePositionTracked(g_engine->getScreenCenter());
 }
 
 void LockedDragUtil::start() {

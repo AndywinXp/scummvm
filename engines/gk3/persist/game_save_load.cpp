@@ -356,14 +356,16 @@ bool GameLoader::loadGame(ExecutableJournal *journal, const char *fileName) {
 		journal->warningsEncountered = progress->getWarningCount();
 		Gk3Engine::sendEventToInterface(ActionEvent::create(1128));
 
-		ReportStream *dumpStream = g_engine->getApp()->getReportMgr()->getStream(7);
-		uint32 savedContent = dumpStream->getContent();
+		if (Gk3Engine::isDeveloperMode()) {
+			ReportStream *dumpStream = g_engine->getApp()->getReportMgr()->getStream(7);
+			uint32 savedContent = dumpStream->getContent();
 
-		dumpStream->setContent(2);
-		g_engine->getApp()->getGenerics()->dumpBuildInfo();
-		g_engine->getApp()->getGenerics()->dumpDriverInfo();
-		dumpStream->setContent(savedContent);
-		g_system->delayMillis(250);
+			dumpStream->setContent(2);
+			g_engine->getApp()->getGenerics()->dumpBuildInfo();
+			g_engine->getApp()->getGenerics()->dumpDriverInfo();
+			dumpStream->setContent(savedContent);
+			g_system->delayMillis(250);
+		}
 	} while (false);
 
 	if (!success) {

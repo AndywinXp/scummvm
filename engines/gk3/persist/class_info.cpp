@@ -464,6 +464,11 @@ void ClassInfo::registerObject(const char *className, void *instance) {
 	info->registerInstance(instance);
 }
 
+void ClassInfo::registerDevObject(const char *className, void *instance) {
+	if (Gk3Engine::isDeveloperMode())
+		registerObject(className, instance);
+}
+
 void ClassInfo::unregisterObject(const char *className, void *instance) {
 	ClassInfo *info = findByName(className);
 
@@ -482,6 +487,13 @@ void *ClassInfo::allocateObject(size_t size, const char *className, int32 kind) 
 
 	info->registerHeapInstance(instance, kind);
 	return instance;
+}
+
+void *ClassInfo::allocateDevObject(size_t size, const char *className, int32 kind) {
+	if (!Gk3Engine::isDeveloperMode())
+		return ::operator new(size);
+
+	return allocateObject(size, className, kind);
 }
 
 void ClassInfo::resolveParents() {
@@ -611,6 +623,375 @@ void *ClassInfo::findInstanceBySerial(int32 serial) {
 void ClassInfo::setContainedRecords(const ContainedRecord *records, int32 count) {
 	_containedRecords = records;
 	_containedRecordCount = count;
+}
+
+void ClassInfo::unregisterRange(void *start, size_t size) {
+	uintptr first = (uintptr)start;
+	uintptr limit = first + size;
+
+	for (ClassInfo *info = g_engine->_firstClassInfo; info; info = info->_next) {
+		if (!info->_instanceMap)
+			continue;
+
+		InstanceMap::iterator it = info->_instanceMap->lower_bound((void *)first);
+
+		while (it != info->_instanceMap->end() && (uintptr)it->first < limit)
+			it = info->_instanceMap->erase(it);
+	}
+}
+
+void ClassInfo::registerNativeSizes() {
+	struct NativeSize {
+		const char *className;
+		int32 size;
+	};
+
+	static const NativeSize sizes[] = {
+		{"ActionData", sizeof(ActionData)},
+		{"TopicPopupCallback", sizeof(TopicPopupCallback)},
+		{"ActionMgr", sizeof(ActionMgr)},
+		{"Actor", sizeof(Actor)},
+		{"ActorFace", sizeof(ActorFace)},
+		{"ActorFidget", sizeof(ActorFidget)},
+		{"ActorLookit", sizeof(ActorLookit)},
+		{"ActorSchedule", sizeof(ActorSchedule)},
+		{"ActorWalker", sizeof(ActorWalker)},
+		{"AngelScene", sizeof(AngelScene)},
+		{"AnimatedControl", sizeof(AnimatedControl)},
+		{"AnimRecord", sizeof(AnimRecord)},
+		{"Animator", sizeof(Animator)},
+		{"AnimGasProp", sizeof(AnimGasProp)},
+		{"AnimProp", sizeof(AnimProp)},
+		{"AnimSequence", sizeof(AnimSequence)},
+		{"StripSequence", sizeof(StripSequence)},
+		{"SeriesSequence", sizeof(SeriesSequence)},
+		{"AnimSequencer", sizeof(AnimSequencer)},
+		{"App", sizeof(App)},
+		{"SRepRttiBase", sizeof(SRepRttiBase)},
+		{"ScrNode", sizeof(ScrNode)},
+		{"AnimNode", sizeof(AnimNode)},
+		{"ChooseWalkNode", sizeof(ChooseWalkNode)},
+		{"ClearMoodNode", sizeof(ClearMoodNode)},
+		{"DlgNode", sizeof(DlgNode)},
+		{"ExpressionNode", sizeof(ExpressionNode)},
+		{"GlanceNode", sizeof(GlanceNode)},
+		{"GotoNode", sizeof(GotoNode)},
+		{"HdrNode", sizeof(HdrNode)},
+		{"IfNode", sizeof(IfNode)},
+		{"LabelNode", sizeof(LabelNode)},
+		{"ListNode", sizeof(ListNode)},
+		{"LocationNode", sizeof(LocationNode)},
+		{"LookAtNode", sizeof(LookAtNode)},
+		{"LoopNode", sizeof(LoopNode)},
+		{"MathNode", sizeof(MathNode)},
+		{"NewIdleNode", sizeof(NewIdleNode)},
+		{"OneOfNode", sizeof(OneOfNode)},
+		{"ResetIPOSNode", sizeof(ResetIPOSNode)},
+		{"SetMoodNode", sizeof(SetMoodNode)},
+		{"StopLookAtNode", sizeof(StopLookAtNode)},
+		{"TurnHeadNode", sizeof(TurnHeadNode)},
+		{"WaitNode", sizeof(WaitNode)},
+		{"WalkToNode", sizeof(WalkToNode)},
+		{"CleanupScript", sizeof(CleanupScript)},
+		{"AutoScript", sizeof(AutoScript)},
+		{"BackgroundControl", sizeof(BackgroundControl)},
+		{"BarnFileMgr", sizeof(BarnFileMgr)},
+		{"BinocsController", sizeof(BinocsController)},
+		{"BinocsLayer", sizeof(BinocsLayer)},
+		{"BridgeViewport", sizeof(BridgeViewport)},
+		{"BridgeScene", sizeof(BridgeScene)},
+		{"Button", sizeof(Button)},
+		{"ToggleButton", sizeof(ToggleButton)},
+		{"HoldButton", sizeof(HoldButton)},
+		{"Callback", sizeof(Callback)},
+		{"CallbackMgr", sizeof(CallbackMgr)},
+		{"CameraController", sizeof(CameraController)},
+		{"CameraControllerPopper", sizeof(CameraControllerPopper)},
+		{"GlideController", sizeof(GlideController)},
+		{"InspectGlideController", sizeof(InspectGlideController)},
+		{"UserCameraController", sizeof(UserCameraController)},
+		{"UserSceneController", sizeof(UserSceneController)},
+		{"Camera", sizeof(Camera)},
+		{"CameraAngleSpec", sizeof(CameraAngleSpec)},
+		{"CameraAngle", sizeof(CameraAngle)},
+		{"CameraAngleMgr", sizeof(CameraAngleMgr)},
+		{"Caption", sizeof(Caption)},
+		{"CaptionMgr", sizeof(CaptionMgr)},
+		{"ChessScene", sizeof(ChessScene)},
+		{"CircleScene", sizeof(CircleScene)},
+		{"CloseUpLayer", sizeof(CloseUpLayer)},
+		{"Collision", sizeof(Collision)},
+		{"StaticConfig", sizeof(StaticConfig)},
+		{"ConfigParser", sizeof(ConfigParser)},
+		{"ConfigFile", sizeof(ConfigFile)},
+		{"ConsoleBuffer", sizeof(ConsoleBuffer)},
+		{"ConsoleDisplay", sizeof(ConsoleDisplay)},
+		{"ConsoleCommand", sizeof(ConsoleCommand)},
+		{"Console", sizeof(Console)},
+		{"MiniConsoleDisplay", sizeof(MiniConsoleDisplay)},
+		{"MiniConsoleCommand", sizeof(MiniConsoleCommand)},
+		{"MiniConsole", sizeof(MiniConsole)},
+		{"Constrainer", sizeof(Constrainer)},
+		{"BasicConstrainer", sizeof(BasicConstrainer)},
+		{"Control", sizeof(Control)},
+		{"ColorControl", sizeof(ColorControl)},
+		{"SpriteControl", sizeof(SpriteControl)},
+		{"TextControl", sizeof(TextControl)},
+		{"FadingTextControl", sizeof(FadingTextControl)},
+		{"MoveResizeUtil", sizeof(MoveResizeUtil)},
+		{"LockedDragUtil", sizeof(LockedDragUtil)},
+		{"AppearanceUtil", sizeof(AppearanceUtil)},
+		{"MouseTrap", sizeof(MouseTrap)},
+		{"AlphaFader", sizeof(AlphaFader)},
+		{"ConversationData", sizeof(ConversationData)},
+		{"Conversation", sizeof(Conversation)},
+		{"ConversationMgr", sizeof(ConversationMgr)},
+		{"CoordinateDeviceScene", sizeof(CoordinateDeviceScene)},
+		{"CScript", sizeof(CScript)},
+		{"Cursor", sizeof(Cursor)},
+		{"FakeControl", sizeof(FakeControl)},
+		{"LocalTimer", sizeof(LocalTimer)},
+		{"CursorMgr", sizeof(CursorMgr)},
+		{"CursorSpec", sizeof(CursorSpec)},
+		{"HideCursor", sizeof(HideCursor)},
+		{"ForceShowCursor", sizeof(ForceShowCursor)},
+		{"CyclerControl", sizeof(CyclerControl)},
+		{"DebugMgr", sizeof(DebugMgr)},
+		{"DevControl", sizeof(DevControl)},
+		{"KillIndicator", sizeof(KillIndicator)},
+		{"DevIndicator", sizeof(DevIndicator)},
+		{"ViewportIndicator", sizeof(ViewportIndicator)},
+		{"TextIndicator", sizeof(TextIndicator)},
+		{"DialogueLine", sizeof(DialogueLine)},
+		{"DialogueSeq", sizeof(DialogueSeq)},
+		{"DialogueMgr", sizeof(DialogueMgr)},
+		{"PathLink", sizeof(PathLink)},
+		{"PathSegment", sizeof(PathSegment)},
+		{"PathNode", sizeof(PathNode)},
+		{"PathFollower", sizeof(PathFollower)},
+		{"APathFinder", sizeof(APathFinder)},
+		{"FinderStack", sizeof(FinderStack)},
+		{"FinderNode", sizeof(FinderNode)},
+		{"DrivingLayer", sizeof(DrivingLayer)},
+		{"DrivingHotspot", sizeof(DrivingHotspot)},
+		{"SingleLineEditBox", sizeof(SingleLineEditBox)},
+		{"MultiLineEditBox", sizeof(MultiLineEditBox)},
+		{"BroadcastTarget", sizeof(BroadcastTarget)},
+		{"EventHandler", sizeof(EventHandler)},
+		{"FileMgr", sizeof(FileMgr)},
+		{"FingerprintLayer", sizeof(FingerprintLayer)},
+		{"FlagMgr", sizeof(FlagMgr)},
+		{"GameEngine", sizeof(Gk3Engine)},
+		{"GameLayer", sizeof(GameLayer)},
+		{"ActionSkipper", sizeof(ActionSkipper)},
+		{"HandsOffControl", sizeof(HandsOffControl)},
+		{"GameState", sizeof(GameState)},
+		{"AnimBase", sizeof(AnimBase)},
+		{"GenericWaiterAction", sizeof(GenericWaiterAction)},
+		{"GenericWaiter", sizeof(GenericWaiter)},
+		{"GenericWarper", sizeof(GenericWarper)},
+		{"GenericActionWaiter", sizeof(GenericActionWaiter)},
+		{"LayerOpener", sizeof(LayerOpener)},
+		{"LayerCloser", sizeof(LayerCloser)},
+		{"GenericFSM", sizeof(GenericFSM)},
+		{"GenericAction", sizeof(GenericAction)},
+		{"GenericActionFSM", sizeof(GenericActionFSM)},
+		{"GenericTimer", sizeof(GenericTimer)},
+		{"Generics", sizeof(Generics)},
+		{"GizmoBase", sizeof(GizmoBase)},
+		{"KillGizmo", sizeof(KillGizmo)},
+		{"Gizmo", sizeof(Gizmo)},
+		{"PositionGizmo", sizeof(PositionGizmo)},
+		{"CameraAngleGizmo", sizeof(CameraAngleGizmo)},
+		{"WalkerBoundaryGizmo", sizeof(WalkerBoundaryGizmo)},
+		{"GlobalLightGizmo", sizeof(GlobalLightGizmo)},
+		{"HeadTurn", sizeof(HeadTurn)},
+		{"HolyScene", sizeof(HolyScene)},
+		{"HookControl", sizeof(HookControl)},
+		{"StackedHookControl", sizeof(StackedHookControl)},
+		{"Inset", sizeof(Inset)},
+		{"InsetData", sizeof(InsetData)},
+		{"PrivateBottomLayer", sizeof(PrivateBottomLayer)},
+		{"PauseCookie", sizeof(PauseCookie)},
+		{"UITranslator", sizeof(UITranslator)},
+		{"InterfaceMgr", sizeof(InterfaceMgr)},
+		{"InventoryLayer", sizeof(InventoryLayer)},
+		{"LangolierScene", sizeof(LangolierScene)},
+		{"LaserScene", sizeof(LaserScene)},
+		{"Layer", sizeof(Layer)},
+		{"LayerMgr", sizeof(LayerMgr)},
+		{"ListBox", sizeof(ListBox)},
+		{"ListItemData", sizeof(ListItemData)},
+		{"ListItem", sizeof(ListItem)},
+		{"TextBox", sizeof(TextBox)},
+		{"TitleBar", sizeof(TitleBar)},
+		{"LoadSaveLayer", sizeof(LoadSaveLayer)},
+		{"LoadGameLayer", sizeof(LoadGameLayer)},
+		{"SaveGameLayer", sizeof(SaveGameLayer)},
+		{"SaveGameEditControl", sizeof(SaveGameEditControl)},
+		{"LSRLayer", sizeof(LSRLayer)},
+		{"Menu", sizeof(Menu)},
+		{"PauseLayer", sizeof(PauseLayer)},
+		{"ConfirmQuitLayer", sizeof(ConfirmQuitLayer)},
+		{"ModalMessageLayer", sizeof(ModalMessageLayer)},
+		{"TimeBlockLayer", sizeof(TimeBlockLayer)},
+		{"DeathLayer", sizeof(DeathLayer)},
+		{"FinishedLayer", sizeof(FinishedLayer)},
+		{"ModelObject", sizeof(ModelObject)},
+		{"MovieControl", sizeof(MovieControl)},
+		{"MovieLayer", sizeof(MovieLayer)},
+		{"NounList", sizeof(NounList)},
+		{"NounObject", sizeof(NounObject)},
+		{"NVCIndex", sizeof(NVCIndex)},
+		{"NounNode", sizeof(NounNode)},
+		{"VerbNode", sizeof(VerbNode)},
+		{"CaseNode", sizeof(CaseNode)},
+		{"Multilink", sizeof(Multilink)},
+		{"Observer", sizeof(Observer)},
+		{"Subject", sizeof(Subject)},
+		{"ParentControl", sizeof(ParentControl)},
+		{"PathFileMgr", sizeof(PathFileMgr)},
+		{"PathWalker", sizeof(PathWalker)},
+		{"Plate", sizeof(Plate)},
+		{"Position", sizeof(Position)},
+		{"PrimitiveOwner", sizeof(PrimitiveOwner)},
+		{"PrimitiveMgr", sizeof(PrimitiveMgr)},
+		{"Thumbnail", sizeof(Thumbnail)},
+		{"CameraBar", sizeof(CameraBar)},
+		{"SelectionDisplayBox", sizeof(SelectionDisplayBox)},
+		{"SoundOptionsBar", sizeof(SoundOptionsBar)},
+		{"AdvancedGraphicsOptionsBar", sizeof(AdvancedGraphicsOptionsBar)},
+		{"GraphicsOptionsBar", sizeof(GraphicsOptionsBar)},
+		{"GameOptionsBar", sizeof(GameOptionsBar)},
+		{"AdvancedOptionsBar", sizeof(AdvancedOptionsBar)},
+		{"OptionsBar", sizeof(OptionsBar)},
+		{"RCBarData", sizeof(RCBarData)},
+		{"RCBar", sizeof(RCBar)},
+		{"GameHelpText", sizeof(GameHelpText)},
+		{"GameHelpLayer", sizeof(GameHelpLayer)},
+		{"ConfigControlsLayer", sizeof(ConfigControlsLayer)},
+		{"RCBarPopper", sizeof(RCBarPopper)},
+		{"RegionColl", sizeof(RegionColl)},
+		{"Registry", sizeof(Registry)},
+		{"ReportStream", sizeof(ReportStream)},
+		{"ReportIndicator", sizeof(ReportIndicator)},
+		{"ReportGraph", sizeof(ReportGraph)},
+		{"FrameDelayGraph", sizeof(FrameDelayGraph)},
+		{"PageFaultGraph", sizeof(PageFaultGraph)},
+		{"ReportMgr", sizeof(ReportMgr)},
+		{"Scene", sizeof(Scene)},
+		{"SceneData", sizeof(SceneData)},
+		{"ScoreMgr", sizeof(ScoreMgr)},
+		{"ScrollTarget", sizeof(ScrollTarget)},
+		{"ScrollThumb", sizeof(ScrollThumb)},
+		{"ScrollBar", sizeof(ScrollBar)},
+		{"SheepEngine", sizeof(SheepEngine)},
+		{"AutoInputDialog", sizeof(AutoInputDialog)},
+		{"ZoomWindow", sizeof(ZoomWindow)},
+		{"LanguageChooser", sizeof(LanguageChooser)},
+		{"AnalyseWindow", sizeof(AnalyseWindow)},
+		{"AnagramWindow", sizeof(AnagramWindow)},
+		{"SidneyContentNodeImage", sizeof(SidneyContentNodeImage)},
+		{"SidneyContentNodeList", sizeof(SidneyContentNodeList)},
+		{"SidneyContentNodeText", sizeof(SidneyContentNodeText)},
+		{"SidneyContentNode", sizeof(SidneyContentNode)},
+		{"SidneyContentNodeP", sizeof(SidneyContentNodeP)},
+		{"SidneyEMailFile", sizeof(SidneyEMailFile)},
+		{"SidneyContentWindow", sizeof(SidneyContentWindow)},
+		{"SidneyEMailScreen", sizeof(SidneyEMailScreen)},
+		{"EMailForm", sizeof(EMailForm)},
+		{"EMailInfo", sizeof(EMailInfo)},
+		{"EMailText", sizeof(EMailText)},
+		{"EMailButtons", sizeof(EMailButtons)},
+		{"SolomonLayout", sizeof(SolomonLayout)},
+		{"HermeticalSymbols", sizeof(HermeticalSymbols)},
+		{"SidneyMainScreen", sizeof(SidneyMainScreen)},
+		{"SidneyMakeIDScreen", sizeof(SidneyMakeIDScreen)},
+		{"IDMaker", sizeof(IDMaker)},
+		{"SidneyMapScreen", sizeof(SidneyMapScreen)},
+		{"SidneyMainMap", sizeof(SidneyMainMap)},
+		{"SidneyScrollMap", sizeof(SidneyScrollMap)},
+		{"SidneyPrimitive", sizeof(SidneyPrimitive)},
+		{"SidneyLine", sizeof(SidneyLine)},
+		{"SidneyPoint", sizeof(SidneyPoint)},
+		{"SidneyCircle", sizeof(SidneyCircle)},
+		{"SidneyGrid", sizeof(SidneyGrid)},
+		{"SidneySquare", sizeof(SidneySquare)},
+		{"SidneyHexagram", sizeof(SidneyHexagram)},
+		{"SidneySerpent", sizeof(SidneySerpent)},
+		{"SidneyTheSite", sizeof(SidneyTheSite)},
+		{"SidneyButton", sizeof(SidneyButton)},
+		{"SidneyStickyButton", sizeof(SidneyStickyButton)},
+		{"SidneyMenu", sizeof(SidneyMenu)},
+		{"SidneyMenuName", sizeof(SidneyMenuName)},
+		{"SidneyMessageBox", sizeof(SidneyMessageBox)},
+		{"SidneyListBoxData", sizeof(SidneyListBoxData)},
+		{"SidneyListBox", sizeof(SidneyListBox)},
+		{"SidneyTitleBar", sizeof(SidneyTitleBar)},
+		{"SidneyControl", sizeof(SidneyControl)},
+		{"SidneyTextControl", sizeof(SidneyTextControl)},
+		{"SidneyStatusMessage", sizeof(SidneyStatusMessage)},
+		{"SidneyWindow", sizeof(SidneyWindow)},
+		{"SidneyMgr", sizeof(SidneyMgr)},
+		{"SidneyFile", sizeof(SidneyFile)},
+		{"SidneyFingerprintFile", sizeof(SidneyFingerprintFile)},
+		{"SidneySearchScreen", sizeof(SidneySearchScreen)},
+		{"SidneySearchEditControl", sizeof(SidneySearchEditControl)},
+		{"SearchWindow", sizeof(SearchWindow)},
+		{"SidneySuspectsScreen", sizeof(SidneySuspectsScreen)},
+		{"LinkWindow", sizeof(LinkWindow)},
+		{"MatchWindow", sizeof(MatchWindow)},
+		{"SidneyTranslateScreen", sizeof(SidneyTranslateScreen)},
+		{"TranslateWindow", sizeof(TranslateWindow)},
+		{"ArcadiaYesNoBox", sizeof(ArcadiaYesNoBox)},
+		{"ArcadiaInputBox", sizeof(ArcadiaInputBox)},
+		{"ArcadiaEditControl", sizeof(ArcadiaEditControl)},
+		{"SifData", sizeof(SifData)},
+		{"SndTrack", sizeof(SndTrack)},
+		{"SoundTrackPauseCookie", sizeof(SoundTrackPauseCookie)},
+		{"SoundTrackMgr", sizeof(SoundTrackMgr)},
+		{"Stage", sizeof(Stage)},
+		{"StageCallback", sizeof(StageCallback)},
+		{"StageTimer", sizeof(StageTimer)},
+		{"StageMgr", sizeof(StageMgr)},
+		{"SceneLoad", sizeof(SceneLoad)},
+		{"Timer", sizeof(Timer)},
+		{"TitleLayer", sizeof(TitleLayer)},
+		{"ToolTipSpec", sizeof(ToolTipSpec)},
+		{"ToolTip", sizeof(ToolTip)},
+		{"Trigger", sizeof(Trigger)},
+		{"TriggerColl", sizeof(TriggerColl)},
+		{"VerbChooser", sizeof(VerbChooser)},
+		{"Viewport", sizeof(Viewport)},
+		{"SpriteViewport", sizeof(SpriteViewport)},
+		{"GAutoSprite", sizeof(GAutoSprite)},
+		{"GEngine", sizeof(Gk3Engine)},
+		{"GNotifyTarget", sizeof(GNotifyTarget)},
+		{"GNotifyTargetList", sizeof(GNotifyTargetList)},
+		{"GFileMgr", sizeof(GFileMgr)},
+		{"GSimpleFileMgr", sizeof(GSimpleFileMgr)},
+		{"GCacheCookie", sizeof(GCacheCookie)},
+		{"GPauseCookie", sizeof(GPauseCookie)},
+		{"GMousePainter", sizeof(GMousePainter)},
+		{"GConfigFile", sizeof(GConfigFile)},
+		{"GCamera", sizeof(GCamera)},
+		{"XSheepEngine", sizeof(XSheepEngine)},
+		{"XSheepMachine", sizeof(XSheepMachine)},
+		{"ZReporter", sizeof(ZReporter)},
+		{"ZBasicReporter", sizeof(ZBasicReporter)},
+		{"GSoundMgr", sizeof(GSoundMgr)}
+	};
+
+	for (int32 i = 0; i < (int32)ARRAYSIZE(sizes); i++) {
+		ClassInfo *info = findByName(sizes[i].className);
+
+		if (!info) {
+			warning("ClassInfo::registerNativeSizes(): class '%s' is not registered", sizes[i].className);
+			continue;
+		}
+
+		info->setNativeSize(sizes[i].size);
+	}
 }
 
 void Gk3Engine::serializeGameEngineFieldsCallback(void *object, Persist *persist, int version) {
@@ -967,6 +1348,13 @@ void Gk3Engine::registerClasses() {
 	ZReporter::initClassInfo();
 	ZBasicReporter::initClassInfo();
 	GSoundMgr::initClassInfo();
+
+	ClassInfo::registerNativeSizes();
+
+	if (!isDeveloperMode())
+		ClassInfo::registerProductionSizes();
+
+	ClassInfo::registerContainedRecords(isDeveloperMode());
 }
 
 } // End of namespace Gk3

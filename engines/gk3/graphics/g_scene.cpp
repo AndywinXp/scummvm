@@ -33,6 +33,7 @@
 #include "gk3/graphics/g_scene.h"
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/g_texture.h"
+#include "gk3/graphics/hw_renderer/hw_device_info.h"
 #include "gk3/graphics/model_draw_state.h"
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_scope.h"
@@ -478,8 +479,16 @@ void GScene::reload() {
 }
 
 bool GScene::needsSplitSkybox() {
-	if (g_engine->isHardwareRenderer())
-		warning("GScene::needsSplitSkybox(): the hardware renderer is not implemented");
+	if (g_engine->isHardwareRenderer()) {
+		Point size(512, 512);
+
+		GSurface::adjustTextureSize(&size);
+
+		HwDeviceInfo *info = g_engine->getHwDeviceInfo();
+
+		if (info->caps.maxTextureWidth < size.x || info->caps.maxTextureHeight < size.y)
+			return true;
+	}
 
 	return false;
 }

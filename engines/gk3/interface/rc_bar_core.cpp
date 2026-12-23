@@ -75,6 +75,7 @@
 #include "gk3/interface/toggle_button.h"
 #include "gk3/interface/tool_tip_spec.h"
 #include "gk3/interface/wait_cursor.h"
+#include "gk3/graphics/hw_renderer/hw_device_info.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_deque.h"
@@ -1919,18 +1920,37 @@ AdvancedGraphicsOptionsBar::AdvancedGraphicsOptionsBar(RefPtr<RCBarData> spec) :
 		addChildLast(button, true);
 	}
 
+	HwDeviceInfo *deviceInfo = g_engine->getHwDeviceInfo();
 	Point mipPosition(barPosition.x + _spec->advGraphOptMipMapTextPos.x, barPosition.y + _spec->advGraphOptMipMapTextPos.y);
-	SpriteControl *mipText = new SpriteControl(&mipPosition, _spec->advGraphOptMipMapDisabled);
+	SpriteControl *mipText;
 
-	_mipMap->setActive(false);
+	if (deviceInfo && deviceInfo->caps.mipMappingSupported) {
+		mipText = new SpriteControl(&mipPosition, _spec->advGraphOptMipMapEnabled);
+
+		if (g_engine->getRegistry()->getMipMapping())
+			_mipMap->toggle();
+	} else {
+		mipText = new SpriteControl(&mipPosition, _spec->advGraphOptMipMapDisabled);
+		_mipMap->setActive(false);
+	}
+
 	_textSprites.push_back(mipText);
 	mipText->setVisible(true);
 	addChildLast(mipText, true);
 
 	Point filteringPosition(barPosition.x + _spec->advGraphOptFilteringTextPos.x, barPosition.y + _spec->advGraphOptFilteringTextPos.y);
-	SpriteControl *filteringText = new SpriteControl(&filteringPosition, _spec->advGraphOptFilteringDisabled);
+	SpriteControl *filteringText;
 
-	_triLinear->setActive(false);
+	if (deviceInfo && deviceInfo->caps.trilinearFilteringSupported) {
+		filteringText = new SpriteControl(&filteringPosition, _spec->advGraphOptFilteringEnabled);
+
+		if (g_engine->getRegistry()->getTrilinearFiltering())
+			_triLinear->toggle();
+	} else {
+		filteringText = new SpriteControl(&filteringPosition, _spec->advGraphOptFilteringDisabled);
+		_triLinear->setActive(false);
+	}
+
 	_textSprites.push_back(filteringText);
 	filteringText->setVisible(true);
 	addChildLast(filteringText, true);

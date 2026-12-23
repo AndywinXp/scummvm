@@ -19,9 +19,31 @@
  *
  */
 
+#include "common/translation.h"
+
 #include "gk3/metaengine.h"
 #include "gk3/detection.h"
 #include "gk3/gk3.h"
+
+static const ADExtraGuiOptionsMap optionsList[] = {
+	{
+		GAMEOPTION_SMOOTH_CAMERA,
+		{
+			_s("Smoother camera controls"),
+			_s("Scale the keyboard camera movement by the elapsed time so that it is slower and smoother than the per-frame steps of the original."),
+			"smooth_camera",
+			true,
+			0,
+			0
+		}
+	},
+
+	AD_EXTRA_GUI_OPTIONS_TERMINATOR
+};
+
+const ADExtraGuiOptionsMap *Gk3MetaEngine::getAdvancedExtraGuiOptions() const {
+	return optionsList;
+}
 
 const char *Gk3MetaEngine::getName() const {
 	return "gk3";

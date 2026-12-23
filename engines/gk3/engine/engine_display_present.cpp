@@ -29,6 +29,9 @@
 #include "gk3/engine/g_render_options.h"
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/g_vertex.h"
+#include "gk3/graphics/hw_renderer/hw_device.h"
+#include "gk3/graphics/hw_renderer/hw_device_info.h"
+#include "gk3/graphics/hw_renderer/hw_render_state.h"
 #include "gk3/graphics/soft_light_tables.h"
 #include "gk3/graphics/soft_multiply_tables.h"
 #include "gk3/sound/g_sound_mgr.h"
@@ -141,17 +144,22 @@ static const uint16 kBaseGammaRampBlue[256] = {
 };
 
 void Gk3Engine::setupDisplay() {
-	Graphics::PixelFormat format(2, 5, 6, 5, 0, 11, 5, 0, 0);
-
-	::initGraphics(_startupWidth, _startupHeight, &format);
-
-	if (g_system->getScreenFormat() != format)
-		error("Sorry, this program requires support for 16-bit color mode.");
-
 	_renderOptions = new GRenderOptions();
 
-	setRendererKind(true, false);
-	setRendererName("Software Rasterizer");
+	if (!setupHardwareDisplay()) {
+		leaveOpenGLRendering();
+
+		Graphics::PixelFormat format(2, 5, 6, 5, 0, 11, 5, 0, 0);
+
+		::initGraphics(_startupWidth, _startupHeight, &format);
+
+		if (g_system->getScreenFormat() != format)
+			error("Sorry, this program requires support for 16-bit color mode.");
+
+		setRendererKind(true, false);
+		setRendererName("Software Rasterizer");
+	}
+
 	_usePageFlip = false;
 	_flipBackBufferCount = 0;
 	_displayFlags |= 0x10;
@@ -183,7 +191,9 @@ void Gk3Engine::setupDisplay() {
 	_backBufferSurface = new GSurface(true);
 	_backBufferSurface->attach(_backBufferPixels, _startupWidth, _startupHeight, _displayPitch);
 
-	_displayFlags |= 0x20;
+	if (!_hardwareRenderer)
+		_displayFlags |= 0x20;
+
 	_viewportOrigin = Point(0, 0);
 
 	_softLightTables = new SoftLightTables();
@@ -193,6 +203,7 @@ void Gk3Engine::setupDisplay() {
 }
 
 void Gk3Engine::releaseDisplay() {
+	releaseHardwareDisplay();
 	delete _softMultiplyTables;
 	_softMultiplyTables = nullptr;
 	delete _softLightTables;
@@ -203,6 +214,8 @@ void Gk3Engine::releaseDisplay() {
 	_softRowOffsets = nullptr;
 	delete[] _presentBuffer;
 	_presentBuffer = nullptr;
+	delete[] _frontShadowPixels;
+	_frontShadowPixels = nullptr;
 	delete[] _zBufferPixels;
 	_zBufferPixels = nullptr;
 	delete[] _backBufferPixels;
@@ -223,9 +236,11 @@ void Gk3Engine::applyGammaRamp(float gamma) {
 	double scale = 65535.0 / pow(65535.0, (double)exponent);
 
 	for (int32 i = 0; i < 256; i++) {
-		ramp[0][i] = (uint16)(int)(float)(pow((double)kBaseGammaRampRed[i], (double)exponent) * scale);
-		ramp[1][i] = (uint16)(int)(float)(pow((double)kBaseGammaRampGreen[i], (double)exponent) * scale);
-		ramp[2][i] = (uint16)(int)(float)(pow((double)kBaseGammaRampBlue[i], (double)exponent) * scale);
+		double linearBase = (double)(i * 257);
+
+		ramp[0][i] = (uint16)(int)(float)(pow(linearBase, (double)exponent) * scale);
+		ramp[1][i] = (uint16)(int)(float)(pow(linearBase, (double)exponent) * scale);
+		ramp[2][i] = (uint16)(int)(float)(pow(linearBase, (double)exponent) * scale);
 	}
 
 	for (int32 i = 0; i < 32; i++) {
@@ -277,7 +292,20 @@ void Gk3Engine::presentBackBuffer(const Rect *clientRect) {
 		source = target;
 	}
 
-	g_system->copyRectToScreen(source, _displayPitch, clientRect->left, clientRect->top, width, height);
+	bool presentsComposite = false;
+
+	if (_hardwareRenderer) {
+		getHwDeviceInfo()->device->present(source, _displayPitch);
+		presentsComposite = getHwRenderState()->presentsComposite;
+	}
+
+	if (!presentsComposite)
+		g_system->copyRectToScreen(source, _displayPitch, clientRect->left, clientRect->top, width, height);
+	else if (_frontShadowPixels) {
+		for (int32 y = 0; y < height; y++)
+			memcpy(_frontShadowPixels + offset + y * _displayPitch, source + y * _displayPitch, 2 * width);
+	}
+
 	g_system->updateScreen();
 }
 
@@ -303,22 +331,6 @@ void Gk3Engine::drawRectOutline(int surface, uint32 color, const Rect *rect) {
 
 GSoundMgr *Gk3Engine::getSoundMgr() const {
 	return _soundMgr;
-}
-
-void Gk3Engine::beginSceneHardware() {
-	warning("Gk3Engine::beginSceneHardware(): the hardware renderer is not available");
-}
-
-void Gk3Engine::endSceneHardware() {
-	warning("Gk3Engine::endSceneHardware(): the hardware renderer is not available");
-}
-
-void Gk3Engine::drawFacesHardware(GVertex *vertices, int32 vertexCount, const uint16 *faces, int32 faceCount, uint32 clipFlags, const uint32 *faceColors, bool shadowPass) {
-	warning("Gk3Engine::drawFacesHardware(): the hardware renderer is not available");
-}
-
-void Gk3Engine::drawWireLineHardware(GVertex *vertices, int32 count) {
-	warning("Gk3Engine::drawWireLineHardware(): the hardware renderer is not available");
 }
 
 } // End of namespace Gk3

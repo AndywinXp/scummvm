@@ -129,6 +129,10 @@ bool SearchScoreEntry::persist(Persist *persist, const char *name) {
 
 SearchWindow::SearchWindow() : ParentControl(), GNotifyTarget(), _statusText(), _titleControl(), _contentWindow(), _frameControl(), _editControl(), _forwardButton(), _backButton(), _searchButton(), _resetButton(), _parent(nullptr), _sidneyFile(nullptr), _current(0), _historySet(false) {
 	ClassInfo::registerObject("SearchWindow", this);
+
+	if (!Gk3Engine::isDeveloperMode())
+		ClassInfo::unregisterRange(&_statusText, sizeof(TextControl));
+
 	addChildFirst(&_titleControl, true);
 	addChildFirst(&_editControl, true);
 	addChildFirst(&_frameControl, true);
@@ -144,6 +148,9 @@ SearchWindow::SearchWindow() : ParentControl(), GNotifyTarget(), _statusText(), 
 
 SearchWindow::SearchWindow(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyTarget(dynamicCtor), _statusText(dynamicCtor), _titleControl(dynamicCtor), _contentWindow(dynamicCtor), _frameControl(dynamicCtor), _editControl(dynamicCtor), _forwardButton(dynamicCtor), _backButton(dynamicCtor), _searchButton(dynamicCtor), _resetButton(dynamicCtor), _parent(nullptr), _sidneyFile(nullptr), _current(0), _historySet(false) {
 	ClassInfo::registerObject("SearchWindow", this);
+
+	if (!Gk3Engine::isDeveloperMode())
+		ClassInfo::unregisterRange(&_statusText, sizeof(TextControl));
 }
 
 SearchWindow::~SearchWindow() {

@@ -172,11 +172,16 @@ public:
 	}
 
 	int64 size() const override {
-		return -1;
+		return 0x7FFFFFFF;
 	}
 
 	bool seek(int64 offset, int whence = SEEK_SET) override {
-		if (whence != SEEK_SET || offset < 0 || offset > _length)
+		if (whence == SEEK_CUR)
+			offset += _position;
+		else if (whence != SEEK_SET)
+			return false;
+
+		if (offset < 0 || offset > _length)
 			return false;
 
 		_position = (int32)offset;
@@ -216,17 +221,23 @@ int32 GInflateStream::read(void *buffer, int32 size, int32 count) {
 		GInflateChunkReader *input = new GInflateChunkReader(_source);
 		byte header[2];
 
+		bool wrapped = false;
+
 		if (input->read(header, 2) == 2 && input->seek(0)) {
 			uint16 value = (uint16)((header[0] << 8) | header[1]);
-			if ((value & 0x0F00) == 0x0800 && value % 31 == 0)
+			if ((value & 0x0F00) == 0x0800 && value % 31 == 0) {
+				wrapped = true;
 				_inflater = Common::wrapCompressedReadStream(input, DisposeAfterUse::YES);
+			}
 		}
 
 		if (_inflater == input)
 			_inflater = nullptr;
 
 		if (!_inflater) {
-			delete input;
+			if (!wrapped)
+				delete input;
+
 			_inflateFailed = true;
 		}
 	}

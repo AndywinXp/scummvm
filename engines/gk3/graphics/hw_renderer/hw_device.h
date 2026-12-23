@@ -1,0 +1,166 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef GK3_GRAPHICS_HW_DEVICE_H
+#define GK3_GRAPHICS_HW_DEVICE_H
+
+#include "common/scummsys.h"
+
+#include "gk3/base/rect.h"
+#include "gk3/graphics/g_vertex.h"
+#include "gk3/graphics/hw_renderer/hw_texture.h"
+
+namespace Gk3 {
+
+enum HwRenderStateType {
+	kHwStateTexturePerspective = 4,
+	kHwStateZEnable = 7,
+	kHwStateShadeMode = 9,
+	kHwStateZWriteEnable = 14,
+	kHwStateAlphaTestEnable = 15,
+	kHwStateSrcBlend = 19,
+	kHwStateDestBlend = 20,
+	kHwStateTextureMapBlend = 21,
+	kHwStateCullMode = 22,
+	kHwStateZFunc = 23,
+	kHwStateAlphaRef = 24,
+	kHwStateAlphaFunc = 25,
+	kHwStateDitherEnable = 26,
+	kHwStateAlphaBlendEnable = 27,
+	kHwStateSpecularEnable = 29,
+	kHwStateColorKeyEnable = 41,
+	kHwStateZBias = 47,
+	kHwStateWrap0 = 128,
+	kHwStateWrap1 = 129,
+	kHwStateWrap2 = 130
+};
+
+enum HwStageStateType {
+	kHwStageColorOp = 1,
+	kHwStageColorArg1 = 2,
+	kHwStageColorArg2 = 3,
+	kHwStageAlphaOp = 4,
+	kHwStageAlphaArg1 = 5,
+	kHwStageAlphaArg2 = 6,
+	kHwStageTexCoordIndex = 11,
+	kHwStageAddress = 12,
+	kHwStageMagFilter = 16,
+	kHwStageMinFilter = 17,
+	kHwStageMipFilter = 18,
+	kHwStageMipMapLodBias = 19,
+	kHwStageMaxMipLevel = 20,
+	kHwStageMaxAnisotropy = 21
+};
+
+enum HwPrimitiveType {
+	kHwLineStrip = 3,
+	kHwTriangleList = 4,
+	kHwTriangleFan = 6
+};
+
+enum HwDrawFlags {
+	kHwDoNotClip = 4,
+	kHwDoNotUpdateExtents = 8
+};
+
+static const uint32 kHwVertexFormat = 0x244;
+
+struct HwPixelFormat {
+	uint32 flags;
+	uint32 bitCount;
+	uint32 redMask;
+	uint32 greenMask;
+	uint32 blueMask;
+	uint32 alphaMask;
+};
+
+struct HwDeviceDesc {
+	bool hardwareDesc;
+	uint32 devCaps;
+	uint32 srcBlendCaps;
+	uint32 destBlendCaps;
+	uint32 textureCaps;
+	uint32 textureFilterCaps;
+	uint32 rasterCaps;
+	uint32 fvfCaps;
+	uint32 maxVertexCount;
+	uint32 maxTextureRepeat;
+	uint32 maxTextureAspectRatio;
+	uint32 maxAnisotropy;
+	int32 minTextureWidth;
+	int32 minTextureHeight;
+	int32 maxTextureWidth;
+	int32 maxTextureHeight;
+	float extentsAdjust;
+	uint32 maxTextureBlendStages;
+	uint32 maxSimultaneousTextures;
+	uint32 videoMemoryBytes;
+	bool canLockDepth;
+	bool canBlitDepth;
+};
+
+struct HwExtents {
+	float minX;
+	float maxX;
+	float minY;
+	float maxY;
+	float minZ;
+	float maxZ;
+};
+
+class HwDevice {
+public:
+	virtual ~HwDevice() {}
+
+	virtual void getDeviceDesc(HwDeviceDesc *desc) = 0;
+	virtual void getTextureFormats(HwPixelFormat *opaque, HwPixelFormat *maxAlpha, HwPixelFormat *minAlpha) = 0;
+
+	virtual int32 beginScene() = 0;
+	virtual int32 endScene() = 0;
+
+	virtual int32 setRenderState(uint32 state, uint32 value) = 0;
+	virtual int32 setTextureStageState(int32 stage, int32 type, uint32 value) = 0;
+	virtual int32 setTexture(int32 stage, HwTexture *texture) = 0;
+	virtual int32 validateDevice() = 0;
+
+	virtual int32 drawPrimitive(int32 primitiveType, uint32 vertexFormat, const GVertex *vertices, int32 vertexCount, uint32 flags) = 0;
+	virtual int32 drawIndexedPrimitive(int32 primitiveType, uint32 vertexFormat, const GVertex *vertices, int32 vertexCount, const uint16 *indices, int32 indexCount, uint32 flags) = 0;
+
+	virtual int32 setClipExtents(const HwExtents *extents) = 0;
+	virtual int32 getClipExtents(HwExtents *extents) = 0;
+
+	virtual int32 setViewport(int32 width, int32 height) = 0;
+	virtual int32 clearDepth(const Rect *rect) = 0;
+
+	virtual HwTexture *createTexture(const HwTextureImage *levels, int32 levelCount, int32 format, bool filtered) = 0;
+	virtual void evictTextures() = 0;
+
+	virtual void importViewport(const byte *pixels, int32 pitch, const Rect *rect) = 0;
+	virtual void exportViewport(byte *pixels, int32 pitch, const Rect *rect) = 0;
+	virtual void flushToBackBuffer(byte *pixels, int32 pitch, const Rect *rect) {}
+	virtual void present(const byte *pixels, int32 pitch) {}
+};
+
+HwDevice *createHwDevice(int32 kind);
+
+} // End of namespace Gk3
+
+#endif // GK3_GRAPHICS_HW_DEVICE_H

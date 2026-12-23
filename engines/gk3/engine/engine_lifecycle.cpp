@@ -120,7 +120,9 @@ Common::Error Gk3Engine::run() {
 }
 
 void Gk3Engine::initialize() {
-	_notifyTarget = new EngineNotifyTarget();
+	static_assert(sizeof(EngineNotifyTarget) <= sizeof(_notifyTargetStorage), "The notify target storage is too small");
+
+	_notifyTarget = ::new ((void *)_notifyTargetStorage) EngineNotifyTarget();
 	initMembers();
 	initResources();
 	applyCommandLine();
@@ -484,6 +486,7 @@ int Gk3Engine::onWindowMessage(uint32 message, uint16 wParamLow, int32 lParam) {
 void Gk3Engine::initScreenMetrics() {
 	_screenSize = Point(_startupWidth, _startupHeight);
 	_screenRect = Rect(0, 0, _startupWidth, _startupHeight);
+	_clipRect = _screenRect;
 	_screenCenter = Point(_startupWidth / 2, _startupHeight / 2);
 	_screenAspect = (float)((double)_startupWidth / (double)_startupHeight);
 	_screenInvAspect = (float)((double)_startupHeight / (double)_startupWidth);

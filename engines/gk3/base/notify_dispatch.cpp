@@ -707,15 +707,15 @@ EventHandlerList::~EventHandlerList() {
 }
 
 Multilink::Multilink() {
-	ClassInfo::registerObject("Multilink", this);
+	ClassInfo::registerDevObject("Multilink", this);
 }
 
 Multilink::Multilink(int dynamicCtor) {
-	ClassInfo::registerObject("Multilink", this);
+	ClassInfo::registerDevObject("Multilink", this);
 }
 
 Multilink::Multilink(const Multilink &other) : _links(other._links) {
-	ClassInfo::registerObject("Multilink", this);
+	ClassInfo::registerDevObject("Multilink", this);
 }
 
 Multilink::~Multilink() {
@@ -736,7 +736,7 @@ ClassInfo *Multilink::initClassInfo() {
 }
 
 void *Multilink::operator new(size_t size) {
-	return ClassInfo::allocateObject(size, "Multilink", kInstanceKindHeap);
+	return ClassInfo::allocateDevObject(size, "Multilink", kInstanceKindHeap);
 }
 
 void Multilink::serializeFieldsCallback(void *object, Persist *persist, int version) {
@@ -773,11 +773,11 @@ void Multilink::removeLink(Multilink *other) {
 }
 
 Observer::Observer() : Multilink() {
-	ClassInfo::registerObject("Observer", this);
+	ClassInfo::registerDevObject("Observer", this);
 }
 
 Observer::Observer(int dynamicCtor) : Multilink(dynamicCtor) {
-	ClassInfo::registerObject("Observer", this);
+	ClassInfo::registerDevObject("Observer", this);
 }
 
 Observer::~Observer() {
@@ -791,7 +791,7 @@ ClassInfo *Observer::initClassInfo() {
 }
 
 void *Observer::operator new(size_t size) {
-	return ClassInfo::allocateObject(size, "Observer", kInstanceKindHeap);
+	return ClassInfo::allocateDevObject(size, "Observer", kInstanceKindHeap);
 }
 
 void Observer::serializeFieldsCallback(void *object, Persist *persist, int version) {
@@ -829,15 +829,15 @@ void Observer::onPeerDestroyed(Multilink *other) {
 }
 
 Subject::Subject() : Multilink() {
-	ClassInfo::registerObject("Subject", this);
+	ClassInfo::registerDevObject("Subject", this);
 }
 
 Subject::Subject(int dynamicCtor) : Multilink(dynamicCtor) {
-	ClassInfo::registerObject("Subject", this);
+	ClassInfo::registerDevObject("Subject", this);
 }
 
 Subject::Subject(const Subject &other) : Multilink(other) {
-	ClassInfo::registerObject("Subject", this);
+	ClassInfo::registerDevObject("Subject", this);
 }
 
 Subject::~Subject() {
@@ -855,7 +855,7 @@ ClassInfo *Subject::initClassInfo() {
 }
 
 void *Subject::operator new(size_t size) {
-	return ClassInfo::allocateObject(size, "Subject", kInstanceKindHeap);
+	return ClassInfo::allocateDevObject(size, "Subject", kInstanceKindHeap);
 }
 
 void Subject::addObserver(Observer *other) {

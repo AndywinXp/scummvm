@@ -133,6 +133,10 @@ MODULE_OBJS = \
 	graphics/g_scene.o \
 	graphics/g_scene_sw.o \
 	graphics/g_surface.o \
+	graphics/hw_renderer/g_scene_hw.o \
+	graphics/hw_renderer/hw_device.o \
+	graphics/hw_renderer/hw_device_opengl.o \
+	graphics/hw_renderer/hw_device_tinygl.o \
 	graphics/image_readers.o \
 	graphics/image_writers.o \
 	graphics/model_dirty_tracking.o \
@@ -184,6 +188,7 @@ MODULE_OBJS = \
 	interface/ui_appearance.o \
 	interface/ui_translator.o \
 	persist/class_info.o \
+	persist/contained_records.o \
 	persist/game_save_load.o \
 	persist/persist.o \
 	persist/persist_core_base.o \

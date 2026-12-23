@@ -19,6 +19,8 @@
  *
  */
 
+#include "common/system.h"
+
 #include "gk3/gk3.h"
 #include "gk3/game/camera.h"
 #include "gk3/game/scene.h"
@@ -36,19 +38,23 @@ static const double kApproxEqualTolerance = 0.0000009999999974752427;
 static const float kHalfTurn = 3.1415927f;
 static const float kBoostFactor = 2.0f;
 static const int kKeyMotionSpeed = 12;
+static const uint32 kSmoothReferenceStepMs = 33;
+static const uint32 kSmoothMaxStepMs = 100;
+static const float kSmoothRotateFactor = 1.25f;
+static const float kSmoothTranslateFactor = 0.75f;
 static const int kPitchCameraModKey = 29;
 static const int kLevelCameraModKey = 30;
 static const int kFastCameraModKey = 31;
 static const int kLevelCameraKey = 25;
 
-UserCameraController::UserCameraController(const char *name) : CameraController(name), _keyMotion(false), _mouseMotion(false) {
+UserCameraController::UserCameraController(const char *name) : CameraController(name), _keyMotion(false), _mouseMotion(false), _motionScale(1.0f), _rotateFactor(1.0f), _translateFactor(1.0f), _lastKeyPoll(0) {
 	ClassInfo::registerObject("UserCameraController", this);
 
 	_keyHistory[0] = Point(0, 0);
 	_keyHistory[1] = Point(0, 0);
 }
 
-UserCameraController::UserCameraController(int dynamicCtor) : CameraController(dynamicCtor), _keyMotion(false), _mouseMotion(false) {
+UserCameraController::UserCameraController(int dynamicCtor) : CameraController(dynamicCtor), _keyMotion(false), _mouseMotion(false), _motionScale(1.0f), _rotateFactor(1.0f), _translateFactor(1.0f), _lastKeyPoll(0) {
 	ClassInfo::registerObject("UserCameraController", this);
 
 	_keyHistory[0] = Point(0, 0);
@@ -127,9 +133,23 @@ int UserCameraController::pollKeys() {
 		x = (x + _keyHistory[0].x + _keyHistory[1].x) / 3;
 		y = (y + _keyHistory[0].y + _keyHistory[1].y) / 3;
 		if (x != 0 || y != 0) {
+			if (g_engine->getSmoothCameraControls()) {
+				uint32 now = g_system->getMillis();
+				uint32 elapsed = _lastKeyPoll ? now - _lastKeyPoll : kSmoothReferenceStepMs;
+
+				_motionScale = (float)MIN<uint32>(elapsed, kSmoothMaxStepMs) / (float)kSmoothReferenceStepMs;
+				_rotateFactor = kSmoothRotateFactor;
+				_translateFactor = kSmoothTranslateFactor;
+				_lastKeyPoll = now;
+			}
+
 			beginKeyMotion();
 			applyInputMotion(x, y, g_engine->getAsyncModifierFlags());
+			_motionScale = 1.0f;
+			_rotateFactor = 1.0f;
+			_translateFactor = 1.0f;
 		} else {
+			_lastKeyPoll = 0;
 			endKeyMotion();
 		}
 	}
@@ -193,8 +213,8 @@ void UserCameraController::applyInputMotion(int32 dx, int32 dy, int flags) {
 			mode = 1;
 	}
 
-	float horizontal = (float)dx;
-	float vertical = (float)dy;
+	float horizontal = (float)dx * _motionScale;
+	float vertical = (float)dy * _motionScale;
 
 	if (g_engine->isKeyDown(translator->getKeyBinding(kFastCameraModKey))) {
 		horizontal = kBoostFactor * horizontal;
@@ -207,11 +227,11 @@ void UserCameraController::applyInputMotion(int32 dx, int32 dy, int flags) {
 		moved = true;
 
 		if (mode <= 2) {
-			float turn = (float)(kHalfTurn * horizontal / (double)g_engine->getScreenWidth());
+			float turn = (float)(kHalfTurn * horizontal * _rotateFactor / (double)g_engine->getScreenWidth());
 
 			camera->rotateView(4, turn, false);
 		} else {
-			camera->translate(4, horizontal, false);
+			camera->translate(4, horizontal * _translateFactor, false);
 		}
 	}
 
@@ -220,10 +240,10 @@ void UserCameraController::applyInputMotion(int32 dx, int32 dy, int flags) {
 
 		switch (mode) {
 		case 0:
-			camera->translate(3, vertical, false);
+			camera->translate(3, vertical * _translateFactor, false);
 			break;
 		case 1:
-			camera->translateTowardTarget(3, vertical, false);
+			camera->translateTowardTarget(3, vertical * _translateFactor, false);
 			break;
 		case 2: {
 			float pitch = (float)-(kHalfTurn * vertical / (double)g_engine->getScreenHeight());
@@ -232,7 +252,7 @@ void UserCameraController::applyInputMotion(int32 dx, int32 dy, int flags) {
 			break;
 		}
 		default:
-			camera->translate(0x30, vertical, false);
+			camera->translate(0x30, vertical * _translateFactor, false);
 			break;
 		}
 	}

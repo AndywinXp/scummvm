@@ -301,7 +301,7 @@ void StackedHookControl::serializeFieldsCallback(StackedHookControl *object, Per
 }
 
 void StackedHookControl::serializeFields(Persist *persist, int version) {
-	persist->persistPointerDeque("mHookStack", &_hookStack, false, "HookControl");
+	persist->persistPointerDeque("mHookStack", &_hookStack, false, "Control");
 }
 
 void StackedHookControl::pushHook(Control *hook) {

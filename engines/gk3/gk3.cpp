@@ -90,6 +90,7 @@ Gk3Engine::~Gk3Engine() {
 
 	delete _fileSystemTracker;
 	releaseGraphics();
+	releaseHwRenderState();
 	GMousePainter::destroyDefaultPainter();
 	freeResourceTables();
 	delete _soundMgr;
@@ -106,7 +107,9 @@ Gk3Engine::~Gk3Engine() {
 	delete _customPathMgr;
 	delete _fileMgr;
 	delete _sceneSWState;
-	delete _notifyTarget;
+	if (_notifyTarget)
+		_notifyTarget->~EngineNotifyTarget();
+
 	GNotifyTargetList::unregisterGlobalInstance();
 	delete _notifyTargetList;
 	ClassInfo::destroyAll();

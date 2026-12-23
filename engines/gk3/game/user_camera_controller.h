@@ -59,6 +59,10 @@ private:
 	bool _keyMotion;
 	bool _mouseMotion;
 	Point _keyHistory[2];
+	float _motionScale;
+	float _rotateFactor;
+	float _translateFactor;
+	uint32 _lastKeyPoll;
 };
 
 } // End of namespace Gk3

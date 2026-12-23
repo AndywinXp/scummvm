@@ -56,6 +56,7 @@
 #include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/g_texture.h"
+#include "gk3/graphics/hw_renderer/hw_device_info.h"
 #include "gk3/host/registry.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/counted_progress_screen.h"
@@ -674,8 +675,12 @@ int Generics::setLight2xMax(float max) {
 }
 
 int Generics::setMipMapLodBias(float bias) {
-	if (g_engine->isHardwareRenderer())
-		warning("Generics::setMipMapLodBias(): the hardware renderer is not available yet");
+	HwDeviceInfo *deviceInfo = g_engine->getHwDeviceInfo();
+
+	if (deviceInfo) {
+		deviceInfo->setDefaultTextureStageState(0, kHwStageMipMapLodBias, HwDeviceInfo::floatToDword(bias));
+		refreshScreen();
+	}
 
 	return 0;
 }
