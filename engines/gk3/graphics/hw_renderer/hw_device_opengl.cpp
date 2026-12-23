@@ -99,6 +99,7 @@ public:
 
 	int32 setViewport(int32 width, int32 height) override;
 	void setWindowSize(int32 width, int32 height) override;
+	bool setGamma(float gamma) override;
 	int32 clearDepth(const Rect *rect) override;
 
 	HwTexture *createTexture(const HwTextureImage *levels, int32 levelCount, int32 format, bool filtered) override;
@@ -131,7 +132,8 @@ private:
 	void convertVertices(const GVertex *vertices, int32 vertexCount);
 	void addExtents(const GVertex *vertex);
 	void submit(GLenum mode, int32 vertexCount, const uint16 *indices, int32 indexCount);
-	void drawBackBuffer(const byte *pixels, int32 pitch, const Rect *rect);
+	void drawBackBuffer(const byte *pixels, int32 pitch, const Rect *rect, bool applyGamma = false);
+	bool ensureGammaProgram();
 	bool clampRect(const Rect *rect, Rect *clamped) const;
 
 	static float bitsToFloat(uint32 bits);
@@ -158,6 +160,10 @@ private:
 	int32 _windowHeight;
 	int32 _originX;
 	int32 _originY;
+	float _gamma;
+	GLuint _gammaProgram;
+	GLint _gammaExponentLocation;
+	bool _gammaFailed;
 	Common::Array<byte> _readback;
 	uint16 _toRed[256];
 	uint16 _toGreen[256];
@@ -232,6 +238,10 @@ HwDeviceOpenGL::HwDeviceOpenGL() {
 	_windowHeight = 0;
 	_originX = 0;
 	_originY = 0;
+	_gamma = 1.0f;
+	_gammaProgram = 0;
+	_gammaExponentLocation = -1;
+	_gammaFailed = false;
 	memset(_toRed, 0, sizeof(_toRed));
 	memset(_toGreen, 0, sizeof(_toGreen));
 	memset(_toBlue, 0, sizeof(_toBlue));
@@ -297,6 +307,82 @@ HwDeviceOpenGL::~HwDeviceOpenGL() {
 
 	if (_importTexture != 0)
 		glDeleteTextures(1, &_importTexture);
+
+	if (_gammaProgram != 0)
+		glDeleteProgram(_gammaProgram);
+}
+
+bool HwDeviceOpenGL::setGamma(float gamma) {
+	_gamma = gamma;
+	return OpenGLContext.enginesShadersSupported && !_gammaFailed;
+}
+
+bool HwDeviceOpenGL::ensureGammaProgram() {
+	if (_gammaProgram != 0)
+		return true;
+
+	if (_gammaFailed || !OpenGLContext.enginesShadersSupported)
+		return false;
+
+	static const char *const vertexSource =
+		"#version 110\n"
+		"void main() {\n"
+		"	gl_Position = ftransform();\n"
+		"	gl_TexCoord[0] = gl_MultiTexCoord0;\n"
+		"}\n";
+
+	static const char *const fragmentSource =
+		"#version 110\n"
+		"uniform sampler2D image;\n"
+		"uniform float exponent;\n"
+		"void main() {\n"
+		"	vec4 color = texture2D(image, gl_TexCoord[0].xy);\n"
+		"	gl_FragColor = vec4(pow(color.rgb, vec3(exponent)), 1.0);\n"
+		"}\n";
+
+	GLuint vertex = glCreateShader(GL_VERTEX_SHADER);
+	GLuint fragment = glCreateShader(GL_FRAGMENT_SHADER);
+	GLint status = 0;
+
+	glShaderSource(vertex, 1, &vertexSource, nullptr);
+	glCompileShader(vertex);
+	glGetShaderiv(vertex, GL_COMPILE_STATUS, &status);
+
+	if (status == GL_TRUE) {
+		glShaderSource(fragment, 1, &fragmentSource, nullptr);
+		glCompileShader(fragment);
+		glGetShaderiv(fragment, GL_COMPILE_STATUS, &status);
+	}
+
+	if (status == GL_TRUE) {
+		GLuint program = glCreateProgram();
+
+		glAttachShader(program, vertex);
+		glAttachShader(program, fragment);
+		glLinkProgram(program);
+		glGetProgramiv(program, GL_LINK_STATUS, &status);
+
+		if (status == GL_TRUE) {
+			_gammaProgram = program;
+			_gammaExponentLocation = glGetUniformLocation(program, "exponent");
+			glUseProgram(program);
+			glUniform1i(glGetUniformLocation(program, "image"), 0);
+			glUseProgram(0);
+		} else {
+			glDeleteProgram(program);
+		}
+	}
+
+	glDeleteShader(vertex);
+	glDeleteShader(fragment);
+
+	if (_gammaProgram == 0) {
+		warning("HwDeviceOpenGL::ensureGammaProgram(): the gamma shader could not be built");
+		_gammaFailed = true;
+		return false;
+	}
+
+	return true;
 }
 
 float HwDeviceOpenGL::bitsToFloat(uint32 bits) {
@@ -1214,7 +1300,7 @@ void HwDeviceOpenGL::evictTextures() {
 		_textures[index]->evict();
 }
 
-void HwDeviceOpenGL::drawBackBuffer(const byte *pixels, int32 pitch, const Rect *rect) {
+void HwDeviceOpenGL::drawBackBuffer(const byte *pixels, int32 pitch, const Rect *rect, bool applyGamma) {
 	Rect area;
 
 	if (pixels == nullptr || !clampRect(rect, &area))
@@ -1270,6 +1356,12 @@ void HwDeviceOpenGL::drawBackBuffer(const byte *pixels, int32 pitch, const Rect 
 	float bottom = 1.0f - (float)area.bottom * 2.0f / (float)_height;
 	float maxS = (float)areaWidth / (float)_importWidth;
 	float maxT = (float)areaHeight / (float)_importHeight;
+	bool useGamma = applyGamma && _gamma > 0.0f && _gamma != 1.0f && ensureGammaProgram();
+
+	if (useGamma) {
+		glUseProgram(_gammaProgram);
+		glUniform1f(_gammaExponentLocation, 1.0f / _gamma);
+	}
 
 	glBegin(GL_TRIANGLE_STRIP);
 	glTexCoord2f(0.0f, 0.0f);
@@ -1281,6 +1373,9 @@ void HwDeviceOpenGL::drawBackBuffer(const byte *pixels, int32 pitch, const Rect 
 	glTexCoord2f(maxS, maxT);
 	glVertex2f(right, bottom);
 	glEnd();
+
+	if (useGamma)
+		glUseProgram(0);
 
 	neutralizeState();
 }
@@ -1339,7 +1434,7 @@ void HwDeviceOpenGL::present(const byte *pixels, int32 pitch) {
 		_frameDirty = true;
 	}
 
-	drawBackBuffer(pixels, pitch, &full);
+	drawBackBuffer(pixels, pitch, &full, true);
 }
 
 HwTextureOpenGL::HwTextureOpenGL(HwDeviceOpenGL *device, const HwTextureImage *levels, int32 levelCount, int32 format, bool filtered) {

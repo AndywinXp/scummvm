@@ -149,6 +149,7 @@ public:
 
 	virtual int32 setViewport(int32 width, int32 height) = 0;
 	virtual void setWindowSize(int32 width, int32 height) {}
+	virtual bool setGamma(float gamma) { return false; }
 	virtual int32 clearDepth(const Rect *rect) = 0;
 
 	virtual HwTexture *createTexture(const HwTextureImage *levels, int32 levelCount, int32 format, bool filtered) = 0;

@@ -231,6 +231,11 @@ void Gk3Engine::applyGammaRamp(float gamma) {
 		return;
 	}
 
+	if (_hwDevice && getHwRenderState()->presentsComposite && _hwDevice->setGamma(gamma)) {
+		_gammaRampActive = false;
+		return;
+	}
+
 	uint16 ramp[3][256];
 	float exponent = 1.0f / gamma;
 	double scale = 65535.0 / pow(65535.0, (double)exponent);
