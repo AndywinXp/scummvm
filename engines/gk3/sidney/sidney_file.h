@@ -43,6 +43,7 @@ public:
 	SidneyFile *findFileById(int id);
 	void addChild(SidneyFile *child);
 	void setFileName(const Common::String &name);
+	void setFileType(int type);
 
 	int getFileType() const { return _fileType; }
 	Common::String getFileName() const { return _fileName; }

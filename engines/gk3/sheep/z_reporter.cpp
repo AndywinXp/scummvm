@@ -24,6 +24,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
+#include "gk3/persist/persist.h"
 #include "gk3/sheep/s_message.h"
 #include "gk3/sheep/z_reporter.h"
 
@@ -42,19 +43,46 @@ int ZReporter::reset() {
 	return 0;
 }
 
-int ZReporter::report(SMessage *message) {
-	int severity = message->getSeverity();
+void ZReporter::serializeFieldsCallback(ZReporter *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
+}
 
-	if (severity == SMessage::kSeverityInfo)
+void ZReporter::serializeFields(Persist *persist, int version) {
+	const int32 defaultZeroInt = 0;
+	const bool defaultFalse = false;
+
+	Persist::persistValue(persist, "mInfos", &_infos, &defaultZeroInt);
+	Persist::persistValue(persist, "mWarnings", &_warnings, &defaultZeroInt);
+	Persist::persistValue(persist, "mErrors", &_errors, &defaultZeroInt);
+	Persist::persistValue(persist, "mFatals", &_fatals, &defaultZeroInt);
+	Persist::persistBool(persist, "mPrintInfos", &_printInfos, &defaultFalse);
+}
+
+int ZReporter::report(SMessage *message) {
+	int result = message->getSeverity();
+
+	if (result == 0) {
 		_infos++;
-	else if (severity == SMessage::kSeverityWarning)
+		return result;
+	}
+
+	result--;
+	if (result == 0) {
 		_warnings++;
-	else if (severity == SMessage::kSeverityError)
+		return result;
+	}
+
+	result--;
+	if (result == 0) {
 		_errors++;
-	else if (severity == SMessage::kSeverityFatal)
+		return result;
+	}
+
+	result--;
+	if (result == 0)
 		_fatals++;
 
-	return severity;
+	return result;
 }
 
 ZBasicReporter::ZBasicReporter() {

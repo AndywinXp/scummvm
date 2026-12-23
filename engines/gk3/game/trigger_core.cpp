@@ -189,6 +189,10 @@ bool TriggerSpec::operator==(const TriggerSpec &other) const {
 	return noun == other.noun;
 }
 
+Common::String TriggerSpec::describe() const {
+	return Common::String("TriggerSpec ") + Gk3Engine::nounToString(noun);
+}
+
 bool TransitionSpec::persist(Persist *persist, const char *name) {
 	persist->beginObject(name);
 

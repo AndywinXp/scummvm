@@ -28,6 +28,8 @@
 #include "gk3/base/timer.h"
 #include "gk3/interface/interface_mgr.h"
 #include "gk3/interface/layer.h"
+#include "gk3/persist/class_info.h"
+#include "gk3/persist/persist.h"
 
 namespace Gk3 {
 
@@ -208,6 +210,27 @@ void Timer::releaseLock() {
 		destroy();
 }
 
+void Timer::serializeFieldsCallback(Timer *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
+}
+
+void Timer::serializeFields(Persist *persist, int version) {
+	const bool defaultFalse = false;
+	const uint32 defaultZeroUnsigned = 0;
+	const int32 defaultZeroInt = 0;
+
+	Persist::persistBool(persist, "mRunning", &_running);
+	Persist::persistValue(persist, "mUseTime", &_useTime);
+	Persist::persistBool(persist, "mAutoRestart", &_autoRestart, &defaultFalse);
+	Persist::persistValue(persist, "mPeriod", &_period, &defaultZeroUnsigned);
+	Persist::persistValue(persist, "mNextUpdate", &_nextUpdate, &defaultZeroUnsigned);
+	_notify.persistWithoutAutoSend(persist, "mNotify");
+	Persist::persistValue(persist, "mLockCount", &_lockCount, &defaultZeroInt);
+	Persist::persistBool(persist, "mDeleteRequested", &_deleteRequested, &defaultFalse);
+	persist->persistInstanceReference("mParent", (void **)&_parent, ClassInfo::findByName("ParentControl"));
+	Persist::persistBool(persist, "mRegistered", &_registered, &defaultFalse);
+}
+
 GenericTimer::GenericTimer(bool fromBackgroundSheep) : Timer() {
 	_fromBackgroundSheep = fromBackgroundSheep;
 }
@@ -217,6 +240,16 @@ GenericTimer::GenericTimer(int dynamicCtor) : Timer(dynamicCtor) {
 }
 
 GenericTimer::~GenericTimer() {
+}
+
+void GenericTimer::serializeFieldsCallback(GenericTimer *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
+}
+
+void GenericTimer::serializeFields(Persist *persist, int version) {
+	const bool defaultFalse = false;
+
+	Persist::persistBool(persist, "mFromBackgroundSheep", &_fromBackgroundSheep, &defaultFalse);
 }
 
 void GenericTimer::setNextUpdateIfFromBackgroundSheep(uint32 nextUpdate) {
@@ -244,6 +277,14 @@ LocalTimer::LocalTimer(int dynamicCtor) : Timer(dynamicCtor) {
 }
 
 LocalTimer::~LocalTimer() {
+}
+
+void LocalTimer::serializeFieldsCallback(LocalTimer *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
+}
+
+void LocalTimer::serializeFields(Persist *persist, int version) {
+	_localNotify.persistWithoutAutoSend(persist, "mLocalNotify");
 }
 
 void LocalTimer::onExpired(uint32 nextUpdate, uint32 now) {

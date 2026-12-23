@@ -33,6 +33,7 @@
 #include "gk3/dev/report_scope.h"
 #include "gk3/graphics/rect_blinker.h"
 #include "gk3/host/file_system_tracker.h"
+#include "gk3/host/registry.h"
 #include "gk3/interface/app.h"
 #include "gk3/resources/file_mgr.h"
 #include "gk3/resources/path_file_mgr.h"
@@ -347,7 +348,9 @@ Common::String Gk3Engine::makeUniqueFilePath(const char *prefix, const char *suf
 
 Common::String Gk3Engine::makeScreenShotPath() {
 	Common::String prefix = g_engine->getStringDefaultSection("ScreenShotBase", true) + "_";
-	return makeUniqueFilePath(prefix.c_str(), ".png", nullptr, 1000);
+	Common::String directory = g_engine->getRegistry()->getScreenShotPath();
+
+	return makeUniqueFilePath(prefix.c_str(), ".png", directory.c_str(), 1000);
 }
 
 Common::String Gk3Engine::makeSaveGamePath() {

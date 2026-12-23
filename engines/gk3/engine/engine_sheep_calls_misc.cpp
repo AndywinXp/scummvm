@@ -19,6 +19,8 @@
  *
  */
 
+#include "common/fs.h"
+#include "common/path.h"
 #include "common/system.h"
 #include "common/textconsole.h"
 
@@ -132,7 +134,11 @@ int Gk3Engine::sheepCallTestConfig(SheepCall *call) {
 }
 
 int Gk3Engine::sheepCallOpenFile(SheepCall *call) {
-	// The original opens the file exclusively and never closes the handle
+	Common::SeekableReadStream *stream = Common::FSNode(Common::Path(call->args[0].stringValue)).createReadStream();
+
+	if (stream)
+		g_engine->_openedFiles.push_back(stream);
+
 	return 0;
 }
 

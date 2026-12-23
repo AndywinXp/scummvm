@@ -707,16 +707,16 @@ Actor *Animator::getNextActor(Actor *actor) {
 }
 
 Actor *Animator::getPrevActor(Actor *actor) {
+	if (_actors.empty()) {
+		warning("Animator::getPrevActor(): the actor list is empty");
+		return nullptr;
+	}
+
 	uint32 index = 0;
 	while (index < _actors.size() && _actors[index] != actor)
 		index++;
 
-	if (index >= _actors.size()) {
-		warning("Animator::getPrevActor(): the actor is not in the list");
-		return _actors.empty() ? nullptr : _actors[0];
-	}
-
-	if (index == 0)
+	if (index == 0 || index >= _actors.size())
 		index = _actors.size();
 
 	return _actors[index - 1];
@@ -764,7 +764,7 @@ void Animator::dump(const ReportScope *parent) {
 		if (record) {
 			scope.print("%d:\n", i);
 			scope.indent();
-			record->dump(&scope);
+			record->dump(parent);
 			scope.unindent();
 		}
 	}

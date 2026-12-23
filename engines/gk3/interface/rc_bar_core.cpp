@@ -434,8 +434,11 @@ void RCBar::serializeFieldsCallback(RCBar *object, Persist *persist, int version
 
 void RCBar::serializeFields(Persist *persist, int version) {
 	const bool defaultFalse = false;
-	const int defaultLayerType = 0;
+	const int defaultLayerType = -1;
 
+	SRepRttiBase *specBlock = _spec.getBlock();
+	persist->persistInstanceReference("mSpec", (void **)&specBlock, ClassInfo::findByName("SRepRttiBase"));
+	_spec.setBlock(specBlock);
 	persist->persistInstanceReference("mOwningLayer", (void **)&_owningLayer, ClassInfo::findByName("Layer"));
 	persist->persistLayerTypeText("mTopLayer", &_topLayer, &defaultLayerType);
 	persist->comment("member: type=%s, owner type=%s", "TextControl", "RCBar");
@@ -1217,7 +1220,10 @@ void OptionsBar::serializeFieldsCallback(OptionsBar *object, Persist *persist, i
 }
 
 void OptionsBar::serializeFields(Persist *persist, int version) {
-	persist->persistPtrArray("mButtons", &_buttons, 0);
+	SRepRttiBase *specBlock = _spec.getBlock();
+	persist->persistInstanceReference("mSpec", (void **)&specBlock, ClassInfo::findByName("SRepRttiBase"));
+	_spec.setBlock(specBlock);
+	persist->persistButtonPtrArray("mButtons", &_buttons, false);
 	persist->persistInstanceReference("mpRestore", (void **)&_restore, ClassInfo::findByName("Button"));
 
 	if (Gk3Engine::isDeveloperMode()) {
@@ -1430,6 +1436,9 @@ void RCBarPopper::serializeFieldsCallback(RCBarPopper *object, Persist *persist,
 void RCBarPopper::serializeFields(Persist *persist, int version) {
 	const uint32 defaultZero = 0;
 
+	SRepRttiBase *specBlock = _spec.getBlock();
+	persist->persistInstanceReference("mSpec", (void **)&specBlock, ClassInfo::findByName("SRepRttiBase"));
+	_spec.setBlock(specBlock);
 	Persist::persistValue(persist, "mStatusState", &_statusState, &defaultZero);
 	persist->persistInstanceReference("mpRCBar", (void **)&_rcBar, ClassInfo::findByName("RCBar"));
 	persist->persistInstanceReference("mpStatus", (void **)&_status, ClassInfo::findByName("FadingTextControl"));
@@ -1677,7 +1686,10 @@ void AdvancedOptionsBar::serializeFieldsCallback(AdvancedOptionsBar *object, Per
 }
 
 void AdvancedOptionsBar::serializeFields(Persist *persist, int version) {
-	persist->persistPtrArray("mButtons", &_buttons, 0);
+	SRepRttiBase *specBlock = _spec.getBlock();
+	persist->persistInstanceReference("mSpec", (void **)&specBlock, ClassInfo::findByName("SRepRttiBase"));
+	_spec.setBlock(specBlock);
+	persist->persistButtonPtrArray("mButtons", &_buttons, false);
 
 	if (Gk3Engine::isDeveloperMode()) {
 		persist->comment("member: type=%s, owner type=%s", "SoundOptionsBar", "AdvancedOptionsBar");
@@ -1935,7 +1947,10 @@ void AdvancedGraphicsOptionsBar::serializeFieldsCallback(AdvancedGraphicsOptions
 }
 
 void AdvancedGraphicsOptionsBar::serializeFields(Persist *persist, int version) {
-	persist->persistPtrArray("mButtons", &_buttons, 0);
+	SRepRttiBase *specBlock = _spec.getBlock();
+	persist->persistInstanceReference("mSpec", (void **)&specBlock, ClassInfo::findByName("SRepRttiBase"));
+	_spec.setBlock(specBlock);
+	persist->persistButtonPtrArray("mButtons", &_buttons, false);
 	persist->persistInstanceReference("mpMipMap", (void **)&_mipMap, ClassInfo::findByName("ToggleButton"));
 	persist->persistInstanceReference("mpInterpolation", (void **)&_interpolation, ClassInfo::findByName("ToggleButton"));
 	persist->persistInstanceReference("mpTriLinear", (void **)&_triLinear, ClassInfo::findByName("ToggleButton"));
@@ -2289,6 +2304,9 @@ void CameraBar::serializeFieldsCallback(CameraBar *object, Persist *persist, int
 void CameraBar::serializeFields(Persist *persist, int version) {
 	const int32 defaultZero = 0;
 
+	SRepRttiBase *specBlock = _spec.getBlock();
+	persist->persistInstanceReference("mSpec", (void **)&specBlock, ClassInfo::findByName("SRepRttiBase"));
+	_spec.setBlock(specBlock);
 	persist->persistPtrArray("mThumbs", _thumbs, _thumbs + kCameraBarThumbnailCount, 0);
 	persist->serializeStringVector("mCameraAngles", &_cameraAngles, 1);
 	Persist::persistValue(persist, "mNumCameras", &_numCameras, &defaultZero);

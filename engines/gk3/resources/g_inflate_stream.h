@@ -47,7 +47,7 @@ public:
 private:
 	GStream *_source;
 	bool _decompressing;
-	Common::Array<byte> _compressed;
+	bool _inflateFailed;
 	Common::SeekableReadStream *_inflater;
 };
 

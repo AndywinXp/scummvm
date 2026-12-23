@@ -23,6 +23,7 @@
 #include "common/str.h"
 #include "common/textconsole.h"
 
+#include "gk3/gk3.h"
 #include "gk3/dev/report_scope.h"
 #include "gk3/interface/interface_mgr.h"
 #include "gk3/interface/layer.h"
@@ -218,7 +219,7 @@ void SysExports::dumpAll(const ReportScope *parent) const {
 void SysExports::dumpHelp(const char *name, const ReportScope *parent) const {
 	const SysExport *record = findExport(name, 0xFFFFFFFF);
 	if (!record) {
-		warning("SysExports::dumpHelp(): '%s' is not a valid sheep command. Call DumpCommands() to see valid commands", name);
+		Gk3Engine::report(__FILE__, __LINE__, 6, 0, "Error: '%s' is not a valid sheep command. Call DumpCommands() to see valid commands.\n", name);
 		return;
 	}
 

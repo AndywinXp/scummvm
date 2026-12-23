@@ -95,7 +95,7 @@ void ReportScope::writeRaw(const char *text, int32 length) {
 	Gk3Engine::reportRaw(_file, _line, _reportType, _indent, text, length);
 }
 
-ReportStream::ReportStream(const char *name) : _name(name), _action(kActionLog), _output(kOutputDebugger | kOutputSharedMemory | kOutputConsole), _content(0x32F), _fileTruncate(false), _blockLevel(0), _enabled(true), _reporting(false) {
+ReportStream::ReportStream(const char *name) : _name(name), _action(kActionLog), _output(kOutputDebugger | kOutputSharedMemory | kOutputConsole), _content(0x32F), _file(nullptr), _fileTruncate(false), _blockLevel(0), _enabled(true), _reporting(false) {
 	if (!Gk3Engine::isDeveloperMode()) {
 		_action = kActionFatal;
 		_output = kOutputFile;
@@ -104,12 +104,11 @@ ReportStream::ReportStream(const char *name) : _name(name), _action(kActionLog),
 	}
 }
 
-ReportStream::ReportStream(int dynamicCtor) : _action(0), _output(0), _content(0), _fileTruncate(false), _blockLevel(0), _enabled(false), _reporting(false) {
+ReportStream::ReportStream(int dynamicCtor) : _action(0), _output(0), _content(0), _file(nullptr), _fileTruncate(false), _blockLevel(0), _enabled(false), _reporting(false) {
 }
 
 ReportStream::~ReportStream() {
-	if (_file.isOpen())
-		_file.close();
+	releaseFile();
 }
 
 ReportStream *ReportStream::createInstance() {
@@ -145,8 +144,8 @@ bool ReportStream::isValidAction(int action) {
 
 void ReportStream::setOutput(uint32 output) {
 	if (_output != output) {
-		if ((_output & kOutputFile) && !(output & kOutputFile) && _file.isOpen())
-			_file.close();
+		if ((_output & kOutputFile) && !(output & kOutputFile))
+			releaseFile();
 
 		_output = output;
 	}
@@ -154,9 +153,7 @@ void ReportStream::setOutput(uint32 output) {
 
 void ReportStream::setFilename(const char *filename) {
 	if (_filename.compareToIgnoreCase(filename) != 0) {
-		if (_file.isOpen())
-			_file.close();
-
+		releaseFile();
 		_filename = filename;
 	}
 }
@@ -294,7 +291,7 @@ void ReportStream::reportV(const char *file, int32 line, int indent, const char 
 		Common::String text = Common::String::vformat(format, args);
 		int32 length = (int32)text.size();
 
-		if (length >= kReportBufferLength) {
+		if (length > kReportBufferLength) {
 			g_system->logMessage(LogMessageType::kDebug, "Warning: report truncated due to length via _vsnprintf > buffer size. Consider using ReportRaw() instead.\n");
 			length = kReportBufferLength;
 		}
@@ -414,12 +411,12 @@ void ReportStream::writeChunk(const char *text, int32 length) {
 
 			if (count > 0) {
 				g_engine->pulseBlinkyLight(0, count);
-				success = _file.write(current, count) == (uint32)count;
+				success = _file->file.write(current, count) == (uint32)count;
 			}
 
 			if (success) {
 				g_engine->pulseBlinkyLight(0, 2);
-				success = _file.write("\r\n", 2) == 2;
+				success = _file->file.write("\r\n", 2) == 2;
 			}
 
 			current = newline + 1;
@@ -436,12 +433,14 @@ void ReportStream::writeChunk(const char *text, int32 length) {
 		if (!failed) {
 			g_engine->pulseBlinkyLight(0, length);
 
-			if (length > 0 && _file.write(current, length) != (uint32)length)
+			if (length > 0 && _file->file.write(current, length) != (uint32)length)
 				failed = true;
 		}
 
 		if (failed)
 			disableFileOutput("write stream to file");
+		else
+			_file->file.flush();
 	}
 
 	if (_output & kOutputDialog)
@@ -474,7 +473,32 @@ Common::String ReportStream::makeAbsoluteReportPath(const Common::String &path) 
 	return Gk3Engine::findWritableDirectory(true) + result;
 }
 
-bool ReportStream::openFileAt(const Common::String &path) {
+ReportFile *ReportStream::acquireFile(const Common::String &path) const {
+	Common::Array<ReportFile *> &files = g_engine->getReportFiles();
+	ReportFile *entry = nullptr;
+
+	for (uint32 i = 0; i < files.size(); i++) {
+		if (files[i]->path.compareToIgnoreCase(path) == 0) {
+			entry = files[i];
+			break;
+		}
+	}
+
+	if (entry) {
+		if (_fileTruncate) {
+			entry->file.close();
+
+			if (!entry->file.open(Common::Path(path)))
+				return nullptr;
+		}
+
+		if (!entry->file.isOpen())
+			return nullptr;
+
+		entry->users++;
+		return entry;
+	}
+
 	Common::Array<byte> previous;
 	Common::FSNode node = Common::FSNode(Common::Path(path));
 
@@ -491,28 +515,60 @@ bool ReportStream::openFileAt(const Common::String &path) {
 		}
 	}
 
-	if (!_file.open(Common::Path(path)))
-		return false;
+	entry = new ReportFile();
+
+	if (!entry->file.open(Common::Path(path))) {
+		delete entry;
+		return nullptr;
+	}
 
 	if (!previous.empty())
-		_file.write(previous.data(), previous.size());
+		entry->file.write(previous.data(), previous.size());
 
-	return true;
+	entry->path = path;
+	entry->users = 1;
+	files.push_back(entry);
+	return entry;
+}
+
+void ReportStream::releaseFile() {
+	if (!_file)
+		return;
+
+	Common::Array<ReportFile *> &files = g_engine->getReportFiles();
+
+	_file->users--;
+
+	if (_file->users <= 0) {
+		for (uint32 i = 0; i < files.size(); i++) {
+			if (files[i] == _file) {
+				files.remove_at(i);
+				break;
+			}
+		}
+
+		if (_file->file.isOpen())
+			_file->file.close();
+
+		delete _file;
+	}
+
+	_file = nullptr;
 }
 
 bool ReportStream::openFile() {
-	if (!_file.isOpen()) {
+	if (!_file) {
 		if (_filename.empty())
 			_filename = _name + ".log";
 
 		_filename = makeAbsoluteReportPath(_filename);
-
-		if (!openFileAt(_filename)) {
+		_file = acquireFile(_filename);
+		if (!_file) {
 			Common::String fileName = Common::Path(_filename).baseName();
 
 			_filename = Gk3Engine::findWritableDirectory(true) + fileName;
-
-			if (!openFileAt(_filename)) {
+			_file = acquireFile(_filename);
+			if (!_file) {
 				disableFileOutput("create or open file");
 				return false;
 			}
@@ -525,9 +581,7 @@ bool ReportStream::openFile() {
 void ReportStream::disableFileOutput(const char *operation) {
 	g_engine->errorBox(Common::String::format("Unable to %s '%s' for reporting. Shutting off file reporting for category '%s'.", operation, _filename.c_str(), _name.c_str()));
 
-	if (_file.isOpen())
-		_file.close();
-
+	releaseFile();
 	_output &= ~(uint32)kOutputFile;
 }
 
@@ -680,6 +734,13 @@ bool ReportMgr::isValidGraph(int graph) {
 
 int ReportMgr::graphToIndex(int graph) {
 	return graph;
+}
+
+bool ReportMgr::parseGraphName(const char *name, int *graph) {
+	int index = Gk3Engine::searchStringTable(kGraphNames, 2, name, false);
+
+	*graph = index == -1 ? -1 : index;
+	return index != -1;
 }
 
 const char *ReportMgr::graphToString(int graph) {

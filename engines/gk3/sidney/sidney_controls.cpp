@@ -330,6 +330,9 @@ void SidneyMenu::tileSprite(GAutoSprite *destination, int sprite, int32 width) {
 SidneyMenuName::SidneyMenuName() : SpriteControl(), _mode(1), _menu(nullptr) {
 }
 
+SidneyMenuName::SidneyMenuName(const Rect *rect, int mode) : SpriteControl(rect), _mode(mode), _menu(nullptr) {
+}
+
 SidneyMenuName::SidneyMenuName(int dynamicCtor) : SpriteControl(dynamicCtor), _mode(0), _menu(nullptr) {
 }
 
@@ -967,6 +970,11 @@ void SidneyMessageBox::serializeFields(Persist *persist, int version) {
 	persist->comment("member: type=%s, owner type=%s", "AppearanceUtil", "SidneyMessageBox");
 	persist->persistInstanceReference("mpTrap", (void **)&_trap, ClassInfo::findByName("MouseTrap"));
 	persist->persistInstanceReference("mpOwner", (void **)&_owner, ClassInfo::findByName("ParentControl"));
+}
+
+void SidneyMessageBox::setMargins(int32 hMargin, int32 vMargin) {
+	_hMargin = hMargin;
+	_vMargin = vMargin;
 }
 
 void SidneyMessageBox::setOwner(ParentControl *owner) {

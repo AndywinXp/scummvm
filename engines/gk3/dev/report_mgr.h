@@ -70,6 +70,7 @@ public:
 
 	static void getIndicatorFonts(Font **warningFont, Font **errorFont);
 	static bool isValidGraph(int graph);
+	static bool parseGraphName(const char *name, int *graph);
 	static int graphToIndex(int graph);
 	static const char *graphToString(int graph);
 

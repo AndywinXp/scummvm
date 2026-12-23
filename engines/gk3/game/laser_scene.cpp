@@ -90,7 +90,7 @@ void LaserScene::serializeFields(Persist *persist, int version) {
 	_externalNotify.persistWithoutAutoSend(persist, "mExternalNotify");
 	persist->persistInstanceReference("mpLocalTimer", (void **)&_localTimer, ClassInfo::findByName("Timer"));
 	persist->persistModelHandle("grace", &_grace, &defaultModelRef);
-	persist->persistIntArray("hitmodels", _hitModels, _hitModels + 6, 1);
+	persist->persistModelHandleRange("hitmodels", _hitModels, _hitModels + 6, 1);
 	Persist::persistBool(persist, "turnLeft", &_turnLeft);
 	Persist::persistBool(persist, "animFinished", &_animFinished);
 	Persist::persistBool(persist, "lasersOn", &_lasersOn, &defaultFalse);

@@ -48,6 +48,7 @@ public:
 	void setVisible(bool visible) override;
 	void hide() override;
 
+	void setMargins(int32 hMargin, int32 vMargin);
 	void setOwner(ParentControl *owner);
 	void setMessage(const Common::String &message);
 	void setCentered(bool centered);

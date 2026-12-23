@@ -458,6 +458,15 @@ int DrivingLayer::onMouseMoveWithButtons(const Point *point, const Point *delta,
 	return 0;
 }
 
+void DrivingLayer::setHotspotHint(int location, bool hint) {
+	for (int i = 0; i < 16; i++) {
+		if (_destinations[i]->_locationTag == location) {
+			_destinations[i]->_blinking = hint;
+			return;
+		}
+	}
+}
+
 void DrivingLayer::showHints() {
 	App *app = g_engine->getApp();
 	FlagMgr *flagMgr = app->getFlagMgr();

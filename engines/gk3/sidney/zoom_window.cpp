@@ -88,6 +88,11 @@ void ZoomWindow::serializeFields(Persist *persist, int version) {
 void ZoomWindow::onNotifyTarget(int code) {
 }
 
+void ZoomWindow::setMargins(int32 hMargin, int32 vMargin) {
+	_hMargin = hMargin;
+	_vMargin = vMargin;
+}
+
 void ZoomWindow::setSidneyFile(ConfigFile *sidneyFile) {
 	_sidneyFile = sidneyFile;
 }

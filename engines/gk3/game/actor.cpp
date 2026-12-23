@@ -126,6 +126,13 @@ void Actor::serializeFields(Persist *persist, int version) {
 	}
 }
 
+void Actor::setShoeType(const Common::String &shoeType) {
+	if (shoeType.equalsIgnoreCase("Default"))
+		_shoeType = _characterData->shoeType;
+	else
+		_shoeType = shoeType;
+}
+
 void Actor::init() {
 	loadCharacterData(getName());
 	_state = 3;
@@ -974,6 +981,10 @@ bool ActorSpec::preload() {
 
 bool ActorSpec::operator==(const ActorSpec &other) const {
 	return model.compareToIgnoreCase(other.model) == 0;
+}
+
+Common::String ActorSpec::describe() const {
+	return Common::String::format("ActorSpec %s (%s)", model.c_str(), Gk3Engine::nounToString(noun).c_str());
 }
 
 ActorSchedule::ActorSchedule(ActorWalker *walker, int period) : Timer(), _walker(walker) {

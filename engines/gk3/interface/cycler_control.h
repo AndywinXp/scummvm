@@ -34,6 +34,7 @@ class Persist;
 class CyclerControl : public Control {
 public:
 	CyclerControl();
+	CyclerControl(const Point *position, AnimSequence *sequence, int mode);
 	explicit CyclerControl(int dynamicCtor);
 	~CyclerControl() override;
 
@@ -50,6 +51,8 @@ public:
 	void setup(const Point *position, AnimSequence *sequence, int mode);
 	void start(const Notify *notify);
 	void loop();
+	void stop(bool keepNotify);
+	void setFrame(int32 frame);
 	void updateSize();
 
 	void serializeFields(Persist *persist, int version);

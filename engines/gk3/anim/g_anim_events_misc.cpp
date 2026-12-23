@@ -392,7 +392,7 @@ void GAnimMouthEvents::addMouthEvent(const GAnimEventsXLipSynch *lipSynch) {
 }
 
 bool GAnimMouthEvents::collectItem(GAnimEventsX *event, void *list) {
-	static_cast<Common::Array<GAnimSoundEvent *> *>(list)->push_back(static_cast<GAnimSoundEvent *>(event));
+	static_cast<Common::Array<GAnimSoundEvent *> *>(list)->insert_at(0, static_cast<GAnimSoundEvent *>(event));
 	return true;
 }
 

@@ -684,6 +684,7 @@ int BarnFileMgr::openFromSectionSet(RefPtr<BarnSectionSet> *sectionSet, const Co
 	}
 
 	RefPtr<BarnResource> resource;
+	Common::String barnName("<Unknown>");
 	int result = 0;
 	int kind = entry.getKind();
 	if (kind == 1) {
@@ -713,11 +714,17 @@ int BarnFileMgr::openFromSectionSet(RefPtr<BarnSectionSet> *sectionSet, const Co
 		} else {
 			resource = RefPtr<BarnResource>(new BarnResource(RefPtr<DataSource>(dataBarn), entryName, fullPath, offset, entry.getSize()));
 			result = 2;
+
+			if (g_engine->getEngineFlags() & 0x10000000)
+				barnName = dataBarn->getFileName();
 		}
 	}
 
 	if (!resource.get())
 		return result;
+
+	if (g_engine->getEngineFlags() & 0x10000000)
+		Gk3Engine::report(__FILE__, __LINE__, 2, 0, "Load %-40s  Barn %-40s\n", entryName.c_str(), barnName.c_str());
 
 	int encoding = entry.getEncoding();
 	bool decode = true;

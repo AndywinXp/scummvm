@@ -30,6 +30,7 @@
 #include "common/error.h"
 #include "common/random.h"
 #include "common/str.h"
+#include "common/stream.h"
 #include "common/events.h"
 #include "common/keyboard.h"
 #include "engines/engine.h"
@@ -137,6 +138,7 @@ class Plate;
 class Position;
 class ReportScope;
 class ReportStream;
+struct ReportFile;
 class FileSystemTracker;
 class RectBlinker;
 
@@ -357,6 +359,8 @@ public:
 	void setCurrentScene(Scene *scene) { _currentScene = scene; }
 	static InterfaceMgr *getInterfaceMgr();
 	static bool hasInterfaceMgr();
+	static bool hasLayerMgr();
+	static bool hasCaptionMgr();
 	static bool hasDebugMgr();
 	static bool hasDevControl();
 	static bool isValidDebugFlag(int flag);
@@ -406,6 +410,8 @@ public:
 
 	FileMgr *getFileMgr() const { return _fileMgr; }
 	BarnFileMgr *getBarnFileMgr() const { return _barnFileMgr; }
+	PathFileMgr *getCustomPathMgr() const { return _customPathMgr; }
+	PathFileMgr *getDefaultPathMgr() const { return _defaultPathMgr; }
 
 	static double truncateToFloatPrecision(double value);
 	static Vec4 *degreesToRadians4(Vec4 *out, const Vec4 *in);
@@ -649,7 +655,6 @@ public:
 	static bool classifyDebugMgrFlag(int index, bool *flag);
 	static bool parseDebugFlag(const char *name, int *debugMgrFlag, uint32 *engineFlag, int *crtFlag, bool *flushCache, bool *refresh);
 	static Font *getIndicatorFont(uint32 size);
-	static bool parseReportGraphName(const char *name, int *graph);
 	static int getReportGraphByName(const char *name);
 	static ClassInfo *getClassInfoByName(const char *name);
 	static void *getInstanceBySerial(ClassInfo *classInfo, int serial);
@@ -686,6 +691,7 @@ public:
 	FileSystemTracker *getFileSystemTracker() const { return _fileSystemTracker; }
 	void setFileSystemTracker(FileSystemTracker *tracker) { _fileSystemTracker = tracker; }
 	void pulseBlinkyLight(int lightIndex, int amount);
+	Common::Array<ReportFile *> &getReportFiles() { return _reportFiles; }
 	const Common::String &getRendererName() const { return _rendererName; }
 	void setRendererName(const char *name) { _rendererName = name; }
 	static void reportExecutableJournal(const ReportScope *parent);
@@ -1259,6 +1265,7 @@ public:
 	static Common::String prependCharToString(char character, const Common::String &text);
 	static bool copyStringTruncating(char *destination, const char *source, int32 size, int32 length);
 	static bool copyStringToBuffer(char *destination, const Common::String &text, int32 size);
+	static bool copyTokenChecked(const char *fileName, int32 lineNumber, char *destination, const char *token, int32 size, int32 length);
 	static bool stringToFourCC(const char *text, uint32 *value, bool exactLength);
 
 	// Text file parsing helpers of the animation and data file readers; defined by the text parsing package
@@ -1572,7 +1579,9 @@ private:
 	ExecutableJournal _executableJournal;
 	ExecutableJournal _lastLoadJournal;
 	FileSystemTracker *_fileSystemTracker = nullptr;
+	Common::Array<Common::SeekableReadStream *> _openedFiles;
 	RectBlinker *_blinkyLights[4] = {};
+	Common::Array<ReportFile *> _reportFiles;
 	Common::String _rendererName;
 	uint32 _frameTraceLastFrameNumber = 0;
 	int32 _frameTraceFrameIndex = 0;

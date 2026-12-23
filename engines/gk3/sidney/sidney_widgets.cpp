@@ -31,6 +31,7 @@
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_deque.h"
+#include "gk3/sidney/sidney_button_spec.h"
 #include "gk3/sidney/sidney_control.h"
 #include "gk3/sidney/sidney_email_file.h"
 #include "gk3/sidney/sidney_file.h"
@@ -228,6 +229,29 @@ void SidneyListBox::addFileItems(SidneyFile *folder, int depth) {
 			}
 		}
 	}
+}
+
+void SidneyListBox::addCloseButton(int commandId) {
+	if (_canClose)
+		return;
+
+	_canClose = true;
+	_sidneyText->setSection("Main Screen");
+
+	SidneyButtonSpec spec;
+
+	spec.text = _sidneyText->getString("CloseButton", "");
+	spec.commandId = commandId;
+	spec.width = 50;
+	spec.center = true;
+	_closeButton.init(&spec, _target);
+
+	int32 buttonWidth = _closeButton.getRect().right - _closeButton.getRect().left;
+	int32 buttonHeight = _closeButton.getRect().bottom - _closeButton.getRect().top;
+	Point position(_rect.right - (_scrollBar->getRect().right - _scrollBar->getRect().left) - buttonWidth, _rect.bottom - buttonHeight - 1);
+
+	_closeButton.moveTo(&position);
+	addChildFirst(&_closeButton, true);
 }
 
 void SidneyListBox::onRectChanged(const Rect *oldRect, const Rect *newRect) {

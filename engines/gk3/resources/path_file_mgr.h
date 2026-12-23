@@ -74,6 +74,7 @@ public:
 	void dumpIndexNonEmpty(const ReportScope *parent);
 
 	static bool pooledStringEquals(const Common::String &pooledString, const Common::String &text);
+	static const char *getPathKindName(int kind);
 
 private:
 	typedef Common::StableMap<Common::String, bool> PathSet;

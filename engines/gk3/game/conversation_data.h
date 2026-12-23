@@ -42,6 +42,7 @@ public:
 
 	void addCamera(const DialogueCamSpec &spec);
 	void addListener(const ListenerSpec &spec);
+	uint32 getCameraNames(StdDeque<Common::String> *names);
 
 	const Common::String &getLabel() const { return _label; }
 	const Common::String &getFinalCam() const { return _finalCam; }

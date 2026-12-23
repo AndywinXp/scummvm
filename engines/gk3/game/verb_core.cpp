@@ -207,7 +207,7 @@ VerbEntry *VerbTable::getEntry(int verb) {
 bool VerbTable::parseLine(char *line) {
 	char text[Gk3Engine::kLineTokenSize];
 	int32 tokenCount = 0;
-	bool failed = false;
+	bool failed = true;
 	char *token = g_engine->nextCommaToken(line);
 	while (token) {
 		if (tokenCount >= Gk3Engine::kLineTokenCount) {

@@ -76,6 +76,7 @@ public:
 	int getCdSpinDownTime() const;
 	bool getAllowNetPath() const;
 	bool getFastSpinDown() const;
+	Common::String getScreenShotPath() const;
 
 	DisplayConfig getDisplayConfig() const;
 	void setDisplayConfig(int type, int width, int height, bool fullScreen);

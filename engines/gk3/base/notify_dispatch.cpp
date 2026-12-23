@@ -236,7 +236,34 @@ GNotifyTarget::~GNotifyTarget() {
 	_serial = 0;
 }
 
+void GNotifyTarget::serializeFieldsCallback(void *object, Persist *persist, int version) {
+	static_cast<GNotifyTarget *>(object)->serializeFields(persist, version);
+}
+
+void GNotifyTarget::serializeFields(Persist *persist, int version) {
+	const int defaultZeroHandle = 0;
+
+	persist->persistHandleText("m_Handle", &_handle, &defaultZeroHandle);
+}
+
 GNotifyTargetList::GNotifyTargetList() {
+}
+
+void GNotifyTargetList::serializeFieldsCallback(void *object, Persist *persist, int version) {
+	static_cast<GNotifyTargetList *>(object)->serializeFields(persist, version);
+}
+
+void GNotifyTargetList::serializeFields(Persist *persist, int version) {
+	persist->persistVector("list", &_slots, false);
+
+	if (!persist->isSaving()) {
+		_freeSlots.clear();
+
+		for (uint32 i = 0; i < _slots.size(); i++) {
+			if (!_slots[i])
+				_freeSlots.push_back(i);
+		}
+	}
 }
 
 GNotifyTargetList::~GNotifyTargetList() {
@@ -307,6 +334,13 @@ bool Callback::isReady() {
 	return true;
 }
 
+void Callback::serializeFieldsCallback(Callback *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
+}
+
+void Callback::serializeFields(Persist *persist, int version) {
+}
+
 CallbackMgr::CallbackMgr() : GNotifyTarget() {
 	_nextCode = 1;
 }
@@ -371,6 +405,16 @@ BroadcastTarget::BroadcastTarget(int dynamicCtor) {
 }
 
 BroadcastTarget::~BroadcastTarget() {
+}
+
+void BroadcastTarget::serializeFieldsCallback(BroadcastTarget *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
+}
+
+void BroadcastTarget::serializeFields(Persist *persist, int version) {
+	const bool defaultFalse = false;
+
+	Persist::persistBool(persist, "mIsActive", &_isActive, &defaultFalse);
 }
 
 void BroadcastTarget::enable() {
@@ -608,6 +652,14 @@ Multilink::~Multilink() {
 	_links.clear();
 }
 
+void Multilink::serializeFieldsCallback(void *object, Persist *persist, int version) {
+	static_cast<Multilink *>(object)->serializeFields(persist, version);
+}
+
+void Multilink::serializeFields(Persist *persist, int version) {
+	persist->persistList("mLinks", &_links, 1);
+}
+
 void Multilink::link(Multilink *other) {
 	_links.push_back(other);
 	other->_links.push_back(this);
@@ -640,6 +692,14 @@ Observer::Observer(int dynamicCtor) : Multilink(dynamicCtor) {
 }
 
 Observer::~Observer() {
+}
+
+void Observer::serializeFieldsCallback(void *object, Persist *persist, int version) {
+	static_cast<Observer *>(object)->serializeFields(persist, version);
+}
+
+void Observer::serializeFields(Persist *persist, int version) {
+	persist->persistVector("mIgnoreChanges", &_ignoreChanges, false);
 }
 
 void Observer::addSubject(Subject *other) {

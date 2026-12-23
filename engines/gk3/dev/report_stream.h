@@ -31,6 +31,14 @@ namespace Gk3 {
 class ClassInfo;
 class Persist;
 
+struct ReportFile {
+	Common::String path;
+	Common::DumpFile file;
+	int users;
+
+	ReportFile() : users(0) {}
+};
+
 class ReportStream {
 public:
 	enum {
@@ -99,7 +107,8 @@ public:
 	static ClassInfo *initClassInfo();
 
 private:
-	bool openFileAt(const Common::String &path);
+	ReportFile *acquireFile(const Common::String &path) const;
+	void releaseFile();
 	static Common::String makeAbsoluteReportPath(const Common::String &path);
 
 	Common::String _name;
@@ -107,7 +116,7 @@ private:
 	uint32 _output;
 	uint32 _content;
 	Common::String _filename;
-	Common::DumpFile _file;
+	ReportFile *_file;
 	bool _fileTruncate;
 	Common::String _buffer;
 	int _blockLevel;

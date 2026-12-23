@@ -70,6 +70,14 @@ char *Gk3Engine::getNextToken(char *destination, int32 size, char *source) {
 	return current;
 }
 
+bool Gk3Engine::copyTokenChecked(const char *fileName, int32 lineNumber, char *destination, const char *token, int32 size, int32 length) {
+	bool result = copyStringTruncating(destination, token, size, length);
+	if (!result && isDeveloperMode())
+		warning("Token too long in '%s' line %d (cannot be longer than %d chars). Token is '%20s'...", fileName, lineNumber, size, token);
+
+	return result;
+}
+
 char *Gk3Engine::parseNextInt(int32 *value, char *source) {
 	char token[kTokenBufferSize];
 

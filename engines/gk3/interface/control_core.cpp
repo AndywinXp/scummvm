@@ -482,6 +482,12 @@ CyclerControl::CyclerControl() : Control(), _sequence(nullptr), _notify(), _curr
 	_notify.setCode(0);
 }
 
+CyclerControl::CyclerControl(const Point *position, AnimSequence *sequence, int mode) : Control(), _sequence(nullptr), _notify(), _currentFrame(0), _nextUpdate(0), _cycle(0), _cycling(false), _looping(false), _forwardCycle(true) {
+	_notify.setTarget(0);
+	_notify.setCode(0);
+	setup(position, sequence, mode);
+}
+
 CyclerControl::CyclerControl(int dynamicCtor) : Control(dynamicCtor), _sequence(nullptr), _notify(), _currentFrame(0), _nextUpdate(0), _cycle(0), _cycling(false), _looping(false), _forwardCycle(false) {
 	_notify.setTarget(0);
 	_notify.setCode(0);
@@ -581,6 +587,39 @@ void CyclerControl::loop() {
 		}
 	} else if (Gk3Engine::isDeveloperMode()) {
 		warning("CyclerControl::loop(): No sequence specified to Loop().");
+	}
+}
+
+void CyclerControl::stop(bool keepNotify) {
+	if (_cycling) {
+		updateSize();
+		_cycling = false;
+		_looping = false;
+
+		if (!keepNotify) {
+			_notify.setTarget(0);
+			_notify.setCode(0);
+		}
+
+		g_engine->postNotify(&_notify);
+	} else if (Gk3Engine::isDeveloperMode()) {
+		warning("CyclerControl::stop(): No sequence specified to Stop().");
+	}
+}
+
+void CyclerControl::setFrame(int32 frame) {
+	if (_sequence) {
+		int32 lastFrame = _sequence->getFrameCount() - 1;
+
+		if (frame < 0 || frame > lastFrame) {
+			if (Gk3Engine::isDeveloperMode())
+				warning("CyclerControl::setFrame(): Frame %d out out of bounds (0-%d).", frame, lastFrame);
+		} else {
+			_currentFrame = frame;
+			updateSize();
+		}
+	} else if (Gk3Engine::isDeveloperMode()) {
+		warning("CyclerControl::setFrame(): No sequence specified to SetFrame().");
 	}
 }
 

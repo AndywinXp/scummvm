@@ -158,7 +158,7 @@ bool Generics::extractResource(const char *resourceName, const char *outputDir) 
 	if (fileText.size() > 4 && fileText.hasSuffixIgnoreCase(".bmp")) {
 		Common::String spriteName = resourceName;
 		spriteName.erase(spriteName.size() - 4);
-		int sprite = g_engine->getSpriteHandle(spriteName.c_str(), 0, 0);
+		int sprite = g_engine->loadSprite(spriteName.c_str(), 0);
 		if (sprite) {
 			result = g_engine->saveSpriteToFile(sprite, fileText.c_str(), 0) != 0;
 		} else if (Gk3Engine::isDeveloperMode()) {

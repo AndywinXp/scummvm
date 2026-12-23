@@ -28,6 +28,7 @@ namespace Gk3 {
 
 class SidneyFingerprintFile : public SidneyFile {
 public:
+	SidneyFingerprintFile();
 	explicit SidneyFingerprintFile(int type);
 	explicit SidneyFingerprintFile(void *dynamicCtor);
 	~SidneyFingerprintFile() override;

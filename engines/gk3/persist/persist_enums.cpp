@@ -1334,7 +1334,7 @@ bool Persist::persistModelHandleRange(int *first, int *last, const PersistScope 
 	return result;
 }
 
-bool Persist::persistIntArray(const char *name, int *first, int *last, int32 kind) {
+bool Persist::persistModelHandleRange(const char *name, int *first, int *last, int32 kind) {
 	PersistScope scope(this, name, kind);
 	bool result = persistModelHandleRange(first, last, &scope);
 	return result;

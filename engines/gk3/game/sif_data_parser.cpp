@@ -230,7 +230,7 @@ int32 SifData::splitLineTokens(char *line, bool *overflow) {
 			break;
 		}
 
-		Common::strlcpy(g_engine->getLineToken(count), token, Gk3Engine::kLineTokenSize);
+		Gk3Engine::copyTokenChecked(g_engine->getLineFileName(), g_engine->getLineNumber(), g_engine->getLineToken(count), token, Gk3Engine::kLineTokenSize, -1);
 		count++;
 		token = g_engine->nextCommaToken(nullptr);
 	}
@@ -270,7 +270,7 @@ bool SifData::loadFile(const char *fileName, bool reportMissing) {
 		char line[kLineBufferSize];
 
 		g_engine->setLineNumber(lines[i].first);
-		Common::strlcpy(line, lines[i].second.c_str(), kLineBufferSize);
+		Gk3Engine::copyTokenChecked(fileName, lines[i].first, line, lines[i].second.c_str(), kLineBufferSize, -1);
 
 		if (line[0] == '[') {
 			char *body = line + 1;

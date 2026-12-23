@@ -26,6 +26,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
+#include "gk3/resources/bit_stream.h"
 #include "gk3/resources/file_mgr.h"
 #include "gk3/resources/g_deflate_stream.h"
 #include "gk3/resources/g_inflate_stream.h"
@@ -33,6 +34,7 @@
 #include "gk3/resources/g_stream.h"
 #include "gk3/resources/g_writer.h"
 #include "gk3/resources/memory_span.h"
+#include "gk3/resources/memory_stream.h"
 #include "gk3/resources/save_game_stream.h"
 
 namespace Gk3 {
@@ -129,7 +131,70 @@ int32 GFileStream::getPosition() {
 	return g_engine->getFileMgr()->tell(_fileHandle);
 }
 
-GInflateStream::GInflateStream(GStream *source) : _source(source), _decompressing(false), _inflater(nullptr) {
+class GInflateChunkReader : public Common::SeekableReadStream {
+public:
+	explicit GInflateChunkReader(GStream *source) : _source(source), _length(0), _position(0) {
+	}
+
+	bool eos() const override {
+		return _position >= _length && _source->getRemaining() <= 0;
+	}
+
+	uint32 read(void *dataPtr, uint32 dataSize) override {
+		if (_position >= _length) {
+			int32 count = _source->getRemaining();
+			if (count > kChunkSize)
+				count = kChunkSize;
+
+			if (count <= 0)
+				return 0;
+
+			if (_source->read(_chunk, count, 1) != 1) {
+				_length = 0;
+				_position = 0;
+				return 0;
+			}
+
+			_length = count;
+			_position = 0;
+		}
+
+		uint32 available = (uint32)(_length - _position);
+		uint32 length = dataSize < available ? dataSize : available;
+
+		memcpy(dataPtr, _chunk + _position, length);
+		_position += (int32)length;
+		return length;
+	}
+
+	int64 pos() const override {
+		return _position;
+	}
+
+	int64 size() const override {
+		return -1;
+	}
+
+	bool seek(int64 offset, int whence = SEEK_SET) override {
+		if (whence != SEEK_SET || offset < 0 || offset > _length)
+			return false;
+
+		_position = (int32)offset;
+		return true;
+	}
+
+private:
+	enum {
+		kChunkSize = 1024
+	};
+
+	GStream *_source;
+	byte _chunk[kChunkSize];
+	int32 _length;
+	int32 _position;
+};
+
+GInflateStream::GInflateStream(GStream *source) : _source(source), _decompressing(false), _inflateFailed(false), _inflater(nullptr) {
 }
 
 GInflateStream::~GInflateStream() {
@@ -141,12 +206,33 @@ int32 GInflateStream::read(void *buffer, int32 size, int32 count) {
 		return _source->read(buffer, size, count);
 
 	int32 length = size * count;
-
-	if (length < 0 || !_inflater)
+	if (length < 0)
 		return 0;
 
 	if (length == 0)
 		return count;
+
+	if (!_inflater && !_inflateFailed) {
+		GInflateChunkReader *input = new GInflateChunkReader(_source);
+		byte header[2];
+
+		if (input->read(header, 2) == 2 && input->seek(0)) {
+			uint16 value = (uint16)((header[0] << 8) | header[1]);
+			if ((value & 0x0F00) == 0x0800 && value % 31 == 0)
+				_inflater = Common::wrapCompressedReadStream(input, DisposeAfterUse::YES);
+		}
+
+		if (_inflater == input)
+			_inflater = nullptr;
+
+		if (!_inflater) {
+			delete input;
+			_inflateFailed = true;
+		}
+	}
+
+	if (!_inflater)
+		return 0;
 
 	if (_inflater->read(buffer, length) != (uint32)length)
 		return 0;
@@ -175,37 +261,16 @@ bool GInflateStream::beginDecompression() {
 		return true;
 
 	_decompressing = true;
-
-	int32 remaining = _source->getRemaining();
-
-	if (remaining <= 0)
-		return true;
-
-	_compressed.resize(remaining);
-
-	if (_source->read(_compressed.data(), remaining, 1) != 1) {
-		_compressed.clear();
-		return true;
-	}
-
-	Common::MemoryReadStream *memory = new Common::MemoryReadStream(_compressed.data(), _compressed.size(), DisposeAfterUse::NO);
-
-	_inflater = Common::wrapCompressedReadStream(memory, DisposeAfterUse::YES);
-
-	if (_inflater == memory) {
-		delete memory;
-		_inflater = nullptr;
-	}
-
+	_inflateFailed = false;
 	return true;
 }
 
 bool GInflateStream::endDecompression() {
 	if (_decompressing) {
 		_decompressing = false;
+		_inflateFailed = false;
 		delete _inflater;
 		_inflater = nullptr;
-		_compressed.clear();
 	}
 
 	return true;
@@ -464,6 +529,180 @@ bool SaveGameStream::commit(const Common::String &fileName) {
 	delete file;
 
 	return result;
+}
+
+int BitStream::setMode(int mode) {
+	_mode = mode;
+	return 1;
+}
+
+void BitStream::close() {
+	if (_mode) {
+		flushBits();
+		_mode = 0;
+	}
+}
+
+void BitStream::flushBits() {
+	if (_bitCount && (_mode == 2 || _mode == 3))
+		static_cast<MemoryStream *>(this)->writeBits(0, 32 - _bitCount);
+
+	_bitBuffer = 0;
+	_bitCount = 0;
+}
+
+MemoryStream::MemoryStream() : _data(nullptr), _size(0), _position(0), _ownsData(0) {
+}
+
+MemoryStream::~MemoryStream() {
+	MemoryStream::close();
+}
+
+int MemoryStream::openMemory(void *data, int32 size, int ownsData, int mode) {
+	if (_data)
+		close();
+
+	_size = size;
+	_ownsData = ownsData;
+	_data = (byte *)data;
+	_position = 0;
+
+	if (!data) {
+		_data = new byte[size];
+		_ownsData = 1;
+	}
+
+	_mode = mode;
+	return 1;
+}
+
+int MemoryStream::openFromFile(int fileHandle, int32 size) {
+	if (_data)
+		close();
+
+	_size = size;
+	_ownsData = 1;
+	_data = new byte[size];
+	_position = 0;
+
+	if (g_engine->getFileMgr()->read(fileHandle, _data, size, 1) != 1)
+		return 0;
+
+	_mode = 1;
+	return 1;
+}
+
+int MemoryStream::openFromStream(BitStream *stream, int32 size) {
+	if (_data)
+		close();
+
+	_size = size;
+	_ownsData = 1;
+	_data = new byte[size];
+	_position = 0;
+
+	if (stream->read(_data, size) != (uint32)size)
+		return 0;
+
+	_mode = 1;
+	return 1;
+}
+
+void MemoryStream::close() {
+	if (_ownsData)
+		delete[] _data;
+
+	int mode = _mode;
+
+	_data = nullptr;
+
+	if (mode) {
+		if (_bitCount && (mode == 2 || mode == 3))
+			writeBits(0, 32 - _bitCount);
+
+		_bitBuffer = 0;
+		_bitCount = 0;
+		_mode = 0;
+	}
+}
+
+uint32 MemoryStream::read(void *buffer, uint32 size) {
+	if (!_data)
+		return 0;
+
+	uint32 result = size;
+
+	if (_position + size > _size)
+		result = _size - _position;
+
+	memcpy(buffer, _data + _position, result);
+	_position += result;
+	return result;
+}
+
+uint32 MemoryStream::write(const void *buffer, uint32 size) {
+	if (!_data)
+		return 0;
+
+	uint32 result = size;
+
+	if (_position + size > _size)
+		result = _size - _position;
+
+	memcpy(_data + _position, buffer, result);
+	_position += result;
+	return result;
+}
+
+uint32 MemoryStream::tell() {
+	if (_data)
+		return _position;
+
+	return 0;
+}
+
+int MemoryStream::seek(uint32 position) {
+	if (!_data)
+		return 0;
+
+	if (position >= _size)
+		return 0;
+
+	_position = position;
+	return 1;
+}
+
+int MemoryStream::writeBits(uint32 value, uint32 count) {
+	int room = 32 - _bitCount;
+
+	if (count < (uint32)room) {
+		_bitBuffer = (_bitBuffer >> (count & 31)) | (value << ((32 - count) & 31));
+		_bitCount = _bitCount + count;
+		return 1;
+	}
+
+	if (count == (uint32)room) {
+		_bitBuffer = (_bitBuffer >> (count & 31)) | (value << ((32 - count) & 31));
+
+		if (!write(&_bitBuffer, 4))
+			return 0;
+
+		_bitBuffer = 0;
+		_bitCount = 0;
+		return 1;
+	}
+
+	int rest = count - room;
+	uint32 high = value >> (rest & 31);
+
+	_bitBuffer = (_bitBuffer >> (room & 31)) | (high << ((32 - room) & 31));
+
+	if (!write(&_bitBuffer, 4))
+		return 0;
+
+	_bitCount = rest;
+	_bitBuffer = (value - (high << (rest & 31))) << ((32 - rest) & 31);
+	return 1;
 }
 
 } // End of namespace Gk3

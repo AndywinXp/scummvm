@@ -36,6 +36,7 @@ class SidneyMenu;
 class SidneyMenuName : public SpriteControl {
 public:
 	SidneyMenuName();
+	SidneyMenuName(const Rect *rect, int mode);
 	explicit SidneyMenuName(int dynamicCtor);
 	~SidneyMenuName() override;
 

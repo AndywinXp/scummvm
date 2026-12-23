@@ -299,12 +299,11 @@ bool CaptionMgr::persistCaptions(Persist *persist, const char *name, int32 kind)
 
 	for (int32 index = 0; index < count; index++) {
 		Common::String key = scope.getName() + Gk3Engine::toString(index);
-		Caption *caption = _captions[index].get();
-		if (!persist->persistInstanceReference(key.c_str(), (void **)&caption, ClassInfo::findByName("SRepRttiBase")))
+		SRepRttiBase *block = _captions[index].getBlock();
+		if (!persist->persistInstanceReference(key.c_str(), (void **)&block, ClassInfo::findByName("SRepRttiBase")))
 			result = false;
 
-		if (caption != _captions[index].get())
-			_captions[index].reset(caption);
+		_captions[index].setBlock(block);
 	}
 
 	return result;

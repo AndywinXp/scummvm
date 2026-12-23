@@ -103,6 +103,14 @@ bool SidneyGrid::containsPoint(const Point *point) {
 	return Gk3Engine::pointInPolygon2D(&testPoint, polygon, 4);
 }
 
+void SidneyGrid::setGrid(int32 centerX, int32 centerY, int32 size, int32 divisions, int gridType) {
+	_center.x = centerX;
+	_center.y = centerY;
+	_size = size;
+	_divisions = divisions;
+	_gridType = gridType;
+}
+
 void SidneyGrid::setRotation(int rotation) {
 	_rotation = rotation;
 }

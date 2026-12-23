@@ -51,6 +51,7 @@ public:
 	void onRectChanged(const Rect *oldRect, const Rect *newRect) override;
 
 	void setup(GNotifyTarget *target, ParentControl *owner);
+	void setMargins(int32 hMargin, int32 vMargin);
 	void setUseOkButton(bool useOkButton);
 	void setContent(int sprite, const Common::String &text);
 	void setSidneyFile(ConfigFile *sidneyFile);

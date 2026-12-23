@@ -29,6 +29,7 @@
 #include "gk3/base/g_notify_target.h"
 #include "gk3/base/notify.h"
 #include "gk3/base/point.h"
+#include "gk3/base/vec2.h"
 #include "gk3/config/string_less_no_case.h"
 #include "gk3/game/binocs_vo_loc.h"
 #include "gk3/game/binocs_zoom_loc.h"
@@ -80,7 +81,7 @@ private:
 	Point _currentViewCenter;
 	MouseTrap *_trap;
 	bool _zoomed;
-	float _moveHistory[4];
+	Vec2 _moveHistory[2];
 	Notify _notify;
 	StateLock *_actionLock;
 	CameraAngle _curAngle;

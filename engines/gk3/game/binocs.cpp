@@ -272,8 +272,10 @@ void BinocsLayer::onScreenSizeChanged(const Point *size, const Rect *designRect,
 }
 
 BinocsController::BinocsController(BinocsLayer *layer) : CameraController(getClassName()), GNotifyTarget(), _currentViewCenter(0, 0), _trap(nullptr), _zoomed(false), _notify(0, 0), _actionLock(nullptr), _curCamVert(0.0f), _curCamHoriz(0.0f), _initZoomCamVert(0.0f), _initZoomCamHoriz(0.0f), _binocsLayer(layer), _origScene(0) {
-	for (int i = 0; i < 4; i++)
-		_moveHistory[i] = 0.0f;
+	for (int i = 0; i < 2; i++) {
+		_moveHistory[i].x = 0.0f;
+		_moveHistory[i].y = 0.0f;
+	}
 
 	int maskHandle = g_engine->getSprite("BinocMask", 0, 0);
 
@@ -355,8 +357,10 @@ BinocsController::BinocsController(BinocsLayer *layer) : CameraController(getCla
 }
 
 BinocsController::BinocsController(int dynamicCtor) : CameraController(dynamicCtor), GNotifyTarget(dynamicCtor), _maskSprite(dynamicCtor), _buttonAreaSprite(dynamicCtor), _buttons{ Button(dynamicCtor), Button(dynamicCtor), Button(dynamicCtor), Button(dynamicCtor), Button(dynamicCtor), Button(dynamicCtor), Button(dynamicCtor) }, _currentViewCenter(0, 0), _trap(nullptr), _zoomed(false), _notify(0, 0), _actionLock(nullptr), _curAngle(dynamicCtor), _savedAngle(dynamicCtor), _curCamVert(0.0f), _curCamHoriz(0.0f), _initZoomCamVert(0.0f), _initZoomCamHoriz(0.0f), _binocsLayer(nullptr), _origScene(0) {
-	for (int i = 0; i < 4; i++)
-		_moveHistory[i] = 0.0f;
+	for (int i = 0; i < 2; i++) {
+		_moveHistory[i].x = 0.0f;
+		_moveHistory[i].y = 0.0f;
+	}
 }
 
 BinocsController::~BinocsController() {
@@ -412,7 +416,7 @@ void BinocsController::serializeFields(Persist *persist, int version) {
 	Persist::persistPointWithDefault(persist, "mCurrentViewCenter", &_currentViewCenter.x);
 	persist->persistInstanceReference("mTrap", (void **)&_trap, ClassInfo::findByName("MouseTrap"));
 	Persist::persistBool(persist, "mbZoomed", &_zoomed, &defaultFalse);
-	persist->persistFloatRange("mMoveHistory", &_moveHistory[0], &_moveHistory[4], 1);
+	persist->persistVec2Range("mMoveHistory", &_moveHistory[0], &_moveHistory[2], 1);
 	_notify.persistWithoutAutoSend(persist, "mNotify");
 	Persist::persistOwnedPtr(persist, "mpActionLock", &_actionLock);
 	persist->comment("member: type=%s, owner type=%s", "CameraAngle", "BinocsController");
@@ -683,11 +687,11 @@ void BinocsController::updateCamera() {
 	if (mode == 2 || mode == 3)
 		vertStep = vertStep + kTurnStepVert;
 
-	float horizSum = horizStep + _moveHistory[0];
+	float horizSum = horizStep + _moveHistory[0].x;
 
-	horizSum = horizSum + _moveHistory[2];
+	horizSum = horizSum + _moveHistory[1].x;
 
-	float vertSum = vertStep + _moveHistory[1] + _moveHistory[3];
+	float vertSum = vertStep + _moveHistory[0].y + _moveHistory[1].y;
 	float horizMove = horizSum * 0.33333334f;
 
 	vertSum = vertSum * 0.33333334f;
@@ -768,10 +772,10 @@ void BinocsController::updateCamera() {
 		updateCurrentLoc();
 	}
 
-	_moveHistory[0] = _moveHistory[2];
-	_moveHistory[1] = _moveHistory[3];
-	_moveHistory[2] = horizMove;
-	_moveHistory[3] = vertMove;
+	_moveHistory[0].x = _moveHistory[1].x;
+	_moveHistory[0].y = _moveHistory[1].y;
+	_moveHistory[1].x = horizMove;
+	_moveHistory[1].y = vertMove;
 }
 
 void BinocsController::onNotifyTarget(int code) {

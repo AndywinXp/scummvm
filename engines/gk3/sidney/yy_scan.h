@@ -30,6 +30,7 @@ namespace Gk3 {
 class YyScan {
 public:
 	explicit YyScan(int32 size);
+	YyScan(int32 size, char *text, int unused, int32 *states);
 	virtual ~YyScan();
 
 	virtual int yyInput();

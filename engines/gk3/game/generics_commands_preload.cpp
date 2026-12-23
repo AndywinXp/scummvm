@@ -440,11 +440,13 @@ int Generics::callLookitModelQuick(SheepCall *call) {
 }
 
 int Generics::callLookitModelX(SheepCall *call) {
-	return g_engine->getApp()->getGenerics()->lookitModelX(call->args[0].stringValue, call->args[1].stringValue, call->args[2].intValue, call->args[3].stringValue, call->args[4].floatValue, call->args[5].floatValue, call->args[6].floatValue, call->args[7].stringValue, call->args[8].floatValue, 0);
+	warning("Generics::callLookitModelX(): the command table passes %d arguments but the function reads 9; componentsSpec and durationSec are taken as the original's stack leftovers (wrapper code bytes and a pointer)", call->argCount);
+	return g_engine->getApp()->getGenerics()->lookitModelX(call->args[0].stringValue, call->args[1].stringValue, call->args[2].intValue, call->args[3].stringValue, call->args[4].floatValue, call->args[5].floatValue, call->args[6].floatValue, "U", 0.0f, 0);
 }
 
 int Generics::callLookitModelQuickX(SheepCall *call) {
-	return g_engine->getApp()->getGenerics()->lookitModelX(call->args[0].stringValue, call->args[1].stringValue, call->args[2].intValue, call->args[3].stringValue, call->args[4].floatValue, call->args[5].floatValue, call->args[6].floatValue, call->args[7].stringValue, call->args[8].floatValue, 1);
+	warning("Generics::callLookitModelQuickX(): the command table passes %d arguments but the function reads 9; componentsSpec and durationSec are taken as the original's stack leftovers (wrapper code bytes and a pointer)", call->argCount);
+	return g_engine->getApp()->getGenerics()->lookitModelX(call->args[0].stringValue, call->args[1].stringValue, call->args[2].intValue, call->args[3].stringValue, call->args[4].floatValue, call->args[5].floatValue, call->args[6].floatValue, "U", 0.0f, 1);
 }
 
 int Generics::callLookitMouse(SheepCall *call) {

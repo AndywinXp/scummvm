@@ -22,6 +22,7 @@
 #include "common/str.h"
 #include "common/system.h"
 #include "common/textconsole.h"
+#include "graphics/surface.h"
 
 #include "gk3/gk3.h"
 #include "gk3/anim/anim_sequence.h"
@@ -82,12 +83,12 @@ void Gk3Engine::doFrame(int32 frameTime, bool gameFrame, bool presentFrame) {
 		if (_frameTraceLastFrameNumber != _frameCounter) {
 			_frameTraceFrameIndex = 0;
 			_frameTraceLastDiffMs = 0;
-			_frameTraceStartTimeMs = getTime();
+			_frameTraceStartTimeMs = getSystemTime();
 		}
 
 		_frameTraceLastFrameNumber = _frameCounter + 1;
 
-		int32 elapsed = getTime() - _frameTraceStartTimeMs;
+		int32 elapsed = getSystemTime() - _frameTraceStartTimeMs;
 		int32 index = _frameTraceFrameIndex++;
 
 		warning("Frame %05d, Time %08d msec, Diff %08d msec", index, elapsed, elapsed - _frameTraceLastDiffMs);
@@ -98,8 +99,10 @@ void Gk3Engine::doFrame(int32 frameTime, bool gameFrame, bool presentFrame) {
 
 	interfaceMgr->getCursor()->restartAutoWait();
 
-	if (gameFrame)
+	if (gameFrame) {
+		g_system->getTimeAndDate(_startTime);
 		interfaceMgr->dispatchEvent(CursorTimeEvent::create(1028, frameTime));
+	}
 
 	if (_app->getGameState()->isStateTwo())
 		return;
@@ -313,12 +316,20 @@ void Gk3Engine::flip() {
 }
 
 void Gk3Engine::createDisplaySprites() {
+	GSprite *primarySprite = new GSprite("(PrimarySprite)");
+	Graphics::Surface *screen = g_system->lockScreen();
+
+	primarySprite->attachSurface((byte *)screen->getPixels(), _startupWidth, _startupHeight, screen->pitch);
+	g_system->unlockScreen();
+
+	int32 index = _spriteTable->add(primarySprite);
+
+	_secondarySprite = makeResourceHandle(primarySprite, index);
+
 	GSprite *screenSprite = new GSprite("(ScreenSprite)");
 
 	screenSprite->attachSurface(_backBufferPixels, _startupWidth, _startupHeight, _displayPitch);
-
-	int32 index = _spriteTable->add(screenSprite);
-
+	index = _spriteTable->add(screenSprite);
 	_primarySprite = makeResourceHandle(screenSprite, index);
 
 	GSprite *depthSprite = new GSprite("(ZBufferSprite)");
@@ -329,6 +340,11 @@ void Gk3Engine::createDisplaySprites() {
 }
 
 void Gk3Engine::releaseDisplaySprites() {
+	if (_secondarySprite) {
+		getSpriteObject(_secondarySprite)->unlock();
+		_secondarySprite = 0;
+	}
+
 	if (_primarySprite) {
 		getSpriteObject(_primarySprite)->unlock();
 		_primarySprite = 0;
@@ -483,7 +499,6 @@ void Gk3Engine::releaseGraphics() {
 		_mouse->shutdown();
 
 	releaseDisplaySprites();
-	GMousePainter::destroyDefaultPainter();
 	stopAllMorphs(0);
 	stopAllAnims(0xFFFF, 0);
 	_inFatalError = 1;

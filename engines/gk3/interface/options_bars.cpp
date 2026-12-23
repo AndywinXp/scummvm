@@ -109,7 +109,10 @@ void GameOptionsBar::serializeFieldsCallback(GameOptionsBar *object, Persist *pe
 }
 
 void GameOptionsBar::serializeFields(Persist *persist, int version) {
-	persist->persistPtrArray("mButtons", &_buttons, 0);
+	SRepRttiBase *specBlock = _spec.getBlock();
+	persist->persistInstanceReference("mSpec", (void **)&specBlock, ClassInfo::findByName("SRepRttiBase"));
+	_spec.setBlock(specBlock);
+	persist->persistButtonPtrArray("mButtons", &_buttons, false);
 	persist->persistInstanceReference("mpGlide", (void **)&_glide, ClassInfo::findByName("ToggleButton"));
 	persist->persistInstanceReference("mpCaptions", (void **)&_captions, ClassInfo::findByName("ToggleButton"));
 }
@@ -284,7 +287,10 @@ void GraphicsOptionsBar::serializeFieldsCallback(GraphicsOptionsBar *object, Per
 }
 
 void GraphicsOptionsBar::serializeFields(Persist *persist, int version) {
-	persist->persistPtrArray("mButtons", &_buttons, 0);
+	SRepRttiBase *specBlock = _spec.getBlock();
+	persist->persistInstanceReference("mSpec", (void **)&specBlock, ClassInfo::findByName("SRepRttiBase"));
+	_spec.setBlock(specBlock);
+	persist->persistButtonPtrArray("mButtons", &_buttons, false);
 	persist->persistInstanceReference("mpIncremental", (void **)&_incremental, ClassInfo::findByName("ToggleButton"));
 	persist->persistInstanceReference("mpSelectionBox", (void **)&_selectionBox, ClassInfo::findByName("SelectionDisplayBox"));
 

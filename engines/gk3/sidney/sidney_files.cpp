@@ -100,6 +100,10 @@ void SidneyFile::setFileName(const Common::String &name) {
 	_fileName = name;
 }
 
+void SidneyFile::setFileType(int type) {
+	_fileType = type;
+}
+
 void SidneyFile::addChild(SidneyFile *child) {
 	_childList.push_back(child);
 }
@@ -122,6 +126,9 @@ void SidneyEMailFile::serializeFieldsCallback(SidneyEMailFile *object, Persist *
 
 	Persist::persistBool(persist, "mRead", &object->_read, &defaultFalse);
 	Persist::persistBool(persist, "mAvailable", &object->_available, &defaultFalse);
+}
+
+SidneyFingerprintFile::SidneyFingerprintFile() : SidneyFile(), _known(0) {
 }
 
 SidneyFingerprintFile::SidneyFingerprintFile(int type) : SidneyFile(type), _known(0) {

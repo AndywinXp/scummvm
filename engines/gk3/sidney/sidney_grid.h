@@ -41,6 +41,7 @@ public:
 	bool containsPoint(const Point *point) override;
 	void draw(GSurface *surface, int collisionPass, int selected) override;
 
+	void setGrid(int32 centerX, int32 centerY, int32 size, int32 divisions, int gridType);
 	void setRotation(int rotation);
 
 	int32 getSize() const { return _size; }

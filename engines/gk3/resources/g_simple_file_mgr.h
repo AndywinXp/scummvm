@@ -56,6 +56,8 @@ public:
 	void dump() override;
 	const char *getClassName() const override;
 
+	void setCopyToMemory(bool copyToMemory) { _copyToMemory = copyToMemory; }
+
 private:
 	typedef Common::SharedPtr<Common::Array<byte> > FileData;
 
@@ -91,6 +93,7 @@ private:
 	void growFileTable();
 	void growViewTable();
 
+	bool _copyToMemory;
 	Common::Array<FileRecord> _files;
 	Common::Array<ViewRecord> _views;
 };

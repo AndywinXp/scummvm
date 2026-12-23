@@ -50,6 +50,7 @@ public:
 
 	void init(GNotifyTarget *target, bool hasTitleBar, const char *title, int titleNotifyId, ParentControl *owner);
 	void addFileItems(SidneyFile *folder, int depth);
+	void addCloseButton(int commandId);
 
 	void setListBoxId(int32 id) { _listBoxId = id; }
 

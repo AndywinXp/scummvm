@@ -68,6 +68,7 @@ public:
 	void limitToChars(int maxChars);
 	void limitToWidth();
 	void setCaretColor(uint32 color);
+	void setCaretDelay(uint32 delay);
 	void cut();
 	void copy();
 	void paste();

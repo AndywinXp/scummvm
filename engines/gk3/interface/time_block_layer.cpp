@@ -119,7 +119,7 @@ void TimeBlockLayer::startTransition(Callback *callback, int enterTime, int exit
 	}
 
 	loadTimeBlockSprites();
-	enable();
+	push(2);
 	playTimeBlockMovie(0);
 }
 

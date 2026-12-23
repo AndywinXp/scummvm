@@ -58,6 +58,99 @@ bool Persist::persistVectorCount(Common::Array<Primitive *> *vector, const char 
 	return result;
 }
 
+bool Persist::persistVector(const char *name, Common::Array<Subject *> *vector, bool asObject) {
+	PersistScope scope(this, name, asObject ? kScopeObject : kScopeMember);
+	bool result = persistVectorCount(vector, &scope);
+
+	if (!persistVectorElements(vector->begin(), vector->end()))
+		result = false;
+
+	return result;
+}
+
+bool Persist::persistVectorCount(Common::Array<Subject *> *vector, const PersistScope *scope) {
+	int32 count = vector->size();
+	Common::String key = scope->getName() + "-count";
+	bool result = persistInt(this, key.c_str(), &count, &count);
+	Subject *none = nullptr;
+
+	if (count < 0) {
+		warning("Persist::persistVectorCount(): negative count %d for key '%s'", count, key.c_str());
+		count = 0;
+	}
+
+	vector->resize(count, none);
+	return result;
+}
+
+bool Persist::persistVector(const char *name, Common::Array<GNotifyTarget *> *vector, bool asObject) {
+	PersistScope scope(this, name, asObject ? kScopeObject : kScopeMember);
+	int32 count = vector->size();
+	Common::String countKey = scope.getName() + "-count";
+	bool result = persistInt(this, countKey.c_str(), &count, &count);
+	GNotifyTarget *none = nullptr;
+
+	if (count < 0) {
+		warning("Persist::persistVector(): negative count %d for key '%s'", count, countKey.c_str());
+		count = 0;
+	}
+
+	vector->resize(count, none);
+
+	for (int32 i = 0; i < count; i++) {
+		Common::String key = Gk3Engine::toString(i);
+
+		if (!persistInstanceReference(key.c_str(), (void **)&(*vector)[i], ClassInfo::findByName("GNotifyTarget")))
+			result = false;
+	}
+
+	return result;
+}
+
+bool Persist::persistList(const char *name, Common::List<Multilink *> *list, int32 kind) {
+	PersistScope scope(this, name, kind);
+	bool result = true;
+
+	if (_isSaving) {
+		int32 count = list->size();
+		const int32 defaultCurrentIndex = 0;
+		Common::String countKey = scope.getName() + "-count";
+		int32 index = 0;
+
+		if (!persistInt(this, countKey.c_str(), &count, &defaultCurrentIndex))
+			result = false;
+
+		for (Common::List<Multilink *>::iterator it = list->begin(); it != list->end(); ++it) {
+			Common::String key = scope.getName() + Gk3Engine::toString(index);
+
+			if (!persistInstanceReference(key.c_str(), (void **)&(*it), ClassInfo::findByName("Multilink")))
+				result = false;
+
+			index++;
+		}
+	} else {
+		int32 count = 0;
+		Common::String countKey = scope.getName() + "-count";
+
+		if (!persistCurrentIndex(this, countKey.c_str(), &count))
+			result = false;
+
+		list->clear();
+
+		for (int32 i = 0; i < count; i++) {
+			Common::String key = scope.getName() + Gk3Engine::toString(i);
+			Multilink *link = nullptr;
+
+			if (!persistInstanceReference(key.c_str(), (void **)&link, ClassInfo::findByName("Multilink")))
+				result = false;
+
+			list->push_back(link);
+		}
+	}
+
+	return result;
+}
+
 bool Persist::persistVector(const char *name, Common::Array<uint32> *vector, int32 kind) {
 	PersistScope scope(this, name, kind);
 	bool result = persistVectorCount(vector, &scope);

@@ -78,6 +78,14 @@ bool Gk3Engine::hasInterfaceMgr() {
 	return hasApp() && g_engine->_app->getInterfaceMgr();
 }
 
+bool Gk3Engine::hasLayerMgr() {
+	return hasApp() && g_engine->_app->getLayerMgr();
+}
+
+bool Gk3Engine::hasCaptionMgr() {
+	return hasLayerMgr() && g_engine->_app->getLayerMgr()->hasCaptionMgr();
+}
+
 int32 Gk3Engine::getLayerTime() {
 	int32 currentTime = getTime();
 	InterfaceMgr *interfaceMgr = getInterfaceMgr();

@@ -57,6 +57,7 @@ public:
 
 	void scaleToScreen();
 	void showHints();
+	void setHotspotHint(int location, bool hint);
 	void setupMap();
 	void syncHotspotControls();
 	void startFollowMode(int mode);

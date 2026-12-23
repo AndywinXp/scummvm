@@ -51,6 +51,7 @@ public:
 	void endConversation(const Notify *notify);
 	void clearCurrentConversation(Conversation *conversation);
 	uint32 getDialogueCameraCount();
+	uint32 getDialogueCameraNames(StdDeque<Common::String> *names);
 	void addDialogueCamera(const Common::String &name);
 	void clearDialogueCameras();
 	bool hasPendingNotifies();

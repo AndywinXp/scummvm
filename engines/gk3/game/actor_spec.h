@@ -26,6 +26,7 @@
 #include "common/str.h"
 
 #include "gk3/base/vec3.h"
+#include "gk3/game/std_deque.h"
 #include "gk3/graphics/model_spec.h"
 
 namespace Gk3 {
@@ -40,6 +41,7 @@ public:
 	ModelSpec toModelSpec() const;
 	bool preload();
 	bool operator==(const ActorSpec &other) const;
+	Common::String describe() const;
 
 	Common::String model;
 	int noun;
@@ -56,6 +58,13 @@ public:
 	bool shadow;
 	Common::String shadowTexture;
 	Common::String initAnim;
+};
+
+template<>
+struct StdDequeDescribe<ActorSpec> {
+	static Common::String describe(const ActorSpec &value) {
+		return value.describe();
+	}
 };
 
 } // End of namespace Gk3

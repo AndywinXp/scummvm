@@ -204,6 +204,13 @@ YyScan::YyScan(int32 size) : _inputHandle(0), _bufferSize(size), _yytext(nullptr
 	_stateStack = new int32[size + 1];
 }
 
+YyScan::YyScan(int32 size, char *text, int unused, int32 *states) : _inputHandle(0), _bufferSize(size), _yytext(text), _stateStack(states), _pushbackCount(0), _startCondition(0), _ownsBuffers(false), _lineNumber(1), _previousChar(10), _tokenPos(0), _savedChar(0), _lval(0) {
+	if (size < 20 || !text || !states) {
+		yyError("Bad space for scanner!");
+		error("YyScan::YyScan(): Bad space for scanner!");
+	}
+}
+
 YyScan::~YyScan() {
 	if (_ownsBuffers) {
 		delete[] _yytext;

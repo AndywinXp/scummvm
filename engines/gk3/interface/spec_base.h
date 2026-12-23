@@ -35,6 +35,7 @@ public:
 
 	bool nameEquals(const SpecBase *other) const;
 	Common::String toString(const char *prefix) const;
+	bool persist(Persist *persist, const char *label);
 	bool persistFields(Persist *persist);
 
 	Common::String name;

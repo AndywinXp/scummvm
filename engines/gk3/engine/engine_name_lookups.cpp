@@ -70,10 +70,6 @@ static const char *const kIndicatorFontNames[3] = {
 	"f_indicator0", "f_indicator1", "f_indicator2"
 };
 
-static const char *const kReportGraphNames[2] = {
-	"FrameDelay", "PageFaultDelta"
-};
-
 static const char *const kTimeblockNames[18] = {
 	"No_Time", "Day1_10a", "Day1_12p", "Day1_2p", "Day1_4p", "Day1_6p", "Day2_7a", "Day2_10a", "Day2_12p",
 	"Day2_2p", "Day2_5p", "Day2_2a", "Day3_7a", "Day3_10a", "Day3_12p", "Day3_3p", "Day3_6p", "Day3_9p"
@@ -655,17 +651,10 @@ Font *Gk3Engine::getIndicatorFont(uint32 size) {
 	return nullptr;
 }
 
-bool Gk3Engine::parseReportGraphName(const char *name, int *graph) {
-	int index = searchStringTable(kReportGraphNames, 2, name, false);
-
-	*graph = index == -1 ? -1 : index;
-	return index != -1;
-}
-
 int Gk3Engine::getReportGraphByName(const char *name) {
 	int graph;
 
-	parseReportGraphName(name, &graph);
+	ReportMgr::parseGraphName(name, &graph);
 	if (graph == -1 && isDeveloperMode())
 		warning("Error: '%s' is not a valid graph type.", name);
 

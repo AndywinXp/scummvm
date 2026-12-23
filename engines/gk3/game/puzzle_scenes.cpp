@@ -951,7 +951,7 @@ void CircleScene::serializeFields(Persist *persist, int version) {
 	const int defaultGabeState = 0;
 	const int defaultSwingState = 0;
 	void *const defaultAnimRefNone = nullptr;
-	const int defaultModelRef = -1;
+	const int defaultModelRef = 0;
 
 	Persist::persistValue(persist, "gabeBlock", &_gabeBlock, &defaultZeroInt);
 	persist->persistGabeStateText("gabeState", &_gabeState, &defaultGabeState);
@@ -961,7 +961,7 @@ void CircleScene::serializeFields(Persist *persist, int version) {
 	persist->persistInstanceReference("mpTempTimer", (void **)&_tempTimer, ClassInfo::findByName("Timer"));
 	persist->persistAnimRefText("onPendAnim", (void **)&_onPendAnim, &defaultAnimRefNone);
 	persist->persistAnimRefText("offPendAnim", (void **)&_offPendAnim, &defaultAnimRefNone);
-	persist->persistIntArray("mBlocks", _blocks, _blocks + kBlockCount, 1);
+	persist->persistModelHandleRange("mBlocks", _blocks, _blocks + kBlockCount, 1);
 	persist->persistModelHandle("mPendulum", &_pendulum, &defaultModelRef);
 	persist->persistModelHandle("mGabe", &_gabe, &defaultModelRef);
 	persist->persistModelHandle("mGabePend", &_gabePend, &defaultModelRef);

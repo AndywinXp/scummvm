@@ -83,6 +83,17 @@ void ConversationData::serializeFields(Persist *persist, int version) {
 	persist->persistDeque("mListeners", &_listeners, 1);
 }
 
+uint32 ConversationData::getCameraNames(StdDeque<Common::String> *names) {
+	uint32 count = 0;
+
+	for (uint32 i = 0; i < _cameras.size(); i++) {
+		names->push_back(_cameras[i].spec.label);
+		count++;
+	}
+
+	return count;
+}
+
 void ConversationData::addCamera(const DialogueCamSpec &spec) {
 	if (_cameras.size() >= kMaxConversationCameras) {
 		if (Gk3Engine::isDeveloperMode())
@@ -479,6 +490,20 @@ uint32 ConversationMgr::getDialogueCameraCount() {
 		return _currentConversation->getData()->getCameras()->size();
 
 	return _dialogueCameras.size();
+}
+
+uint32 ConversationMgr::getDialogueCameraNames(StdDeque<Common::String> *names) {
+	uint32 count = 0;
+
+	if (_currentConversation)
+		return _currentConversation->getData()->getCameraNames(names);
+
+	for (uint32 i = 0; i < _dialogueCameras.size(); i++) {
+		names->push_back(_dialogueCameras[i]);
+		count++;
+	}
+
+	return count;
 }
 
 void ConversationMgr::addDialogueCamera(const Common::String &name) {

@@ -432,6 +432,7 @@ void DeathLayer::layoutButtons() {
 }
 
 void DeathLayer::updateRestoreButton() {
+	g_engine->getLoadGameLayer();
 	_buttonRestore.setActive(LoadSaveLayer::anySaveGameExists());
 }
 

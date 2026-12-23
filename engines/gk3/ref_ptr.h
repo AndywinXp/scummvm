@@ -28,7 +28,9 @@
 
 namespace Gk3 {
 
+class Caption;
 class PauseCookie;
+class RCBarData;
 class SoundTrackPauseCookie;
 
 template<class T>
@@ -37,8 +39,18 @@ struct SRepClassName {
 };
 
 template<>
+struct SRepClassName<Caption> {
+	static const char *get() { return "Caption"; }
+};
+
+template<>
 struct SRepClassName<PauseCookie> {
 	static const char *get() { return "PauseCookie"; }
+};
+
+template<>
+struct SRepClassName<RCBarData> {
+	static const char *get() { return "RCBarData"; }
 };
 
 template<>

@@ -124,13 +124,16 @@ void SoundOptionsBar::serializeFieldsCallback(SoundOptionsBar *object, Persist *
 void SoundOptionsBar::serializeFields(Persist *persist, int version) {
 	const int32 defaultZero = 0;
 
+	SRepRttiBase *specBlock = _spec.getBlock();
+	persist->persistInstanceReference("mSpec", (void **)&specBlock, ClassInfo::findByName("SRepRttiBase"));
+	_spec.setBlock(specBlock);
 	Persist::persistValue(persist, "mSelected", &_selected, &defaultZero);
 	persist->persistPointerDeque("mSliders", &_sliders, false, "SpriteControl");
 
 	if (Gk3Engine::isDeveloperMode())
 		persist->comment("member: type=%s, owner type=%s", "LockedDragUtil", "SoundOptionsBar");
 
-	persist->persistPtrArray("mButtons", &_buttons, 0);
+	persist->persistButtonPtrArray("mButtons", &_buttons, false);
 }
 
 void SoundOptionsBar::show() {

@@ -69,6 +69,7 @@
 #include "gk3/resources/path_file_mgr.h"
 #include "gk3/sheep/sheep_engine.h"
 #include "gk3/sound/g_sound_mgr.h"
+#include "gk3/sound/gd_sound_mgr.h"
 
 namespace Gk3 {
 
@@ -89,6 +90,7 @@ Common::Error Gk3Engine::run() {
 	setDebugger(new Gk3Debugger());
 
 	initialize();
+	_soundMgr = new GDSoundMgr();
 	initDisplayState();
 	initGraphics();
 	onStartup();
@@ -346,6 +348,8 @@ void Gk3Engine::shutdown() {
 }
 
 void Gk3Engine::shutdownBase() {
+	_fpsSampleTime = 0;
+	_fpsSampleFrames = 0;
 	delete _pauseCookie;
 	_pauseCookie = nullptr;
 	delete _camera;
@@ -451,6 +455,8 @@ bool Gk3Engine::hasReportMgr() {
 int Gk3Engine::onWindowMessage(uint32 message, uint16 wParamLow, int32 lParam) {
 	if ((!_startupComplete || !hasInterfaceMgr() || _pauseCount > 0) && message >= 0x100 && (message <= kMessageKeyLast || (message > 0x1FF && message <= kMessageMouseLast)))
 		return 1;
+
+	g_system->getTimeAndDate(_startTime);
 
 	switch (message) {
 	case kMessageActivate:
@@ -575,29 +581,29 @@ void Gk3Engine::createResourceTables() {
 }
 
 void Gk3Engine::freeResourceTables() {
+	_sceneTable->deleteAll();
 	_effectTable->deleteAll();
 	_animTable->deleteAll();
 	_modelTable->deleteAll();
-	_sceneTable->deleteAll();
-	_spriteTable->deleteAll();
 	_bitmap8Table->deleteAll();
 	_textureTable->deleteAll();
+	_spriteTable->deleteAll();
 
+	delete _sceneTable;
 	delete _effectTable;
 	delete _animTable;
 	delete _modelTable;
-	delete _sceneTable;
-	delete _spriteTable;
 	delete _bitmap8Table;
 	delete _textureTable;
+	delete _spriteTable;
 
+	_sceneTable = nullptr;
 	_effectTable = nullptr;
 	_animTable = nullptr;
 	_modelTable = nullptr;
-	_sceneTable = nullptr;
-	_spriteTable = nullptr;
 	_bitmap8Table = nullptr;
 	_textureTable = nullptr;
+	_spriteTable = nullptr;
 }
 
 uint32 Gk3Engine::getFrameCounter() const {

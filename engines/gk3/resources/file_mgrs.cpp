@@ -337,7 +337,7 @@ const char *FileMgr::getClassName() const {
 	return "FileMgr";
 }
 
-GSimpleFileMgr::GSimpleFileMgr() {
+GSimpleFileMgr::GSimpleFileMgr() : _copyToMemory(true) {
 }
 
 GSimpleFileMgr::~GSimpleFileMgr() {
@@ -812,6 +812,17 @@ bool PathFileMgr::pooledStringEquals(const Common::String &pooledString, const C
 	return pooledString == text;
 }
 
+const char *PathFileMgr::getPathKindName(int kind) {
+	static const char *const kPathKindNames[3] = { "indexed", "unindexed", "override" };
+
+	if (kind < 0 || kind > 2) {
+		warning("PathFileMgr::getPathKindName(): path kind %d is out of range", kind);
+		return "";
+	}
+
+	return kPathKindNames[kind];
+}
+
 bool PathFileMgr::isFilePresent(const Common::String &path) {
 	const Common::Path nodePath(path);
 	Common::FSNode node(nodePath);
@@ -820,7 +831,10 @@ bool PathFileMgr::isFilePresent(const Common::String &path) {
 
 int *PathFileMgr::open(int *handle, const char *name, int mode) {
 	int opened = 0;
-	if (!findFile(name, mode, &opened, nullptr, -1))
+
+	if (findFile(name, mode, &opened, nullptr, -1))
+		g_engine->pulseBlinkyLight(1, 1);
+	else
 		opened = 0;
 
 	*handle = opened;
@@ -828,33 +842,44 @@ int *PathFileMgr::open(int *handle, const char *name, int mode) {
 }
 
 int PathFileMgr::close(int handle) {
+	g_engine->pulseBlinkyLight(1, 1);
 	return GSimpleFileMgr::close(handle);
 }
 
 int32 PathFileMgr::read(int handle, void *buffer, int32 size, int32 count) {
+	g_engine->pulseBlinkyLight(0, count * size);
 	return GSimpleFileMgr::read(handle, buffer, size, count);
 }
 
 int32 PathFileMgr::write(int handle, const void *buffer, int32 size, int32 count) {
+	g_engine->pulseBlinkyLight(0, count * size);
 	return GSimpleFileMgr::write(handle, buffer, size, count);
 }
 
 int32 PathFileMgr::readLine(int handle, char *buffer, int32 maxCount) {
-	return GSimpleFileMgr::readLine(handle, buffer, maxCount);
+	int32 result = GSimpleFileMgr::readLine(handle, buffer, maxCount);
+	if (result > 0)
+		g_engine->pulseBlinkyLight(0, result);
+
+	return result;
 }
 
 int *PathFileMgr::createView(int *viewHandle, int fileHandle, int32 offset, int32 size) {
 	int created = 0;
+
+	g_engine->pulseBlinkyLight(2, 1);
 	GSimpleFileMgr::createView(&created, fileHandle, offset, size);
 	*viewHandle = created;
 	return viewHandle;
 }
 
 int PathFileMgr::closeView(int viewHandle) {
+	g_engine->pulseBlinkyLight(2, 1);
 	return GSimpleFileMgr::closeView(viewHandle);
 }
 
 void *PathFileMgr::getViewPointer(int viewHandle, int32 *size) {
+	g_engine->pulseBlinkyLight(2, 1);
 	return GSimpleFileMgr::getViewPointer(viewHandle, size);
 }
 
@@ -1154,7 +1179,7 @@ void PathFileMgr::indexNextDirectory() {
 				subdirectory.recurse = childRecurse;
 				subdirectory.kind = entry.kind;
 				_pendingDirectories.insert(where, subdirectory);
-				debug(1, "add subdirectory '%s'", subdirectory.path.c_str());
+				debug(1, "add subdirectory '%s' (%s)", subdirectory.path.c_str(), getPathKindName(subdirectory.kind));
 			}
 		} else if (entry.kind == 0) {
 			if (_fileIndex.find(lowerName) == _fileIndex.end())

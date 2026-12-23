@@ -68,7 +68,6 @@ Gk3Engine::Gk3Engine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(
 	_fileMgr = new FileMgr();
 	createResourceTables();
 	_modelDrawState = new ModelDrawState();
-	_soundMgr = new GDSoundMgr();
 	GMousePainter::createDefaultPainter();
 }
 
@@ -76,8 +75,12 @@ Gk3Engine::~Gk3Engine() {
 	for (int i = 0; i < 4; i++)
 		delete _blinkyLights[i];
 
+	for (uint32 i = 0; i < _openedFiles.size(); i++)
+		delete _openedFiles[i];
+
 	delete _fileSystemTracker;
 	releaseGraphics();
+	GMousePainter::destroyDefaultPainter();
 	freeResourceTables();
 	delete _soundMgr;
 	delete _animTypeRegistry;

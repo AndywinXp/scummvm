@@ -23,8 +23,10 @@
 #define GK3_GAME_TRIGGER_SPEC_H
 
 #include "common/scummsys.h"
+#include "common/str.h"
 
 #include "gk3/base/vec4.h"
+#include "gk3/game/std_deque.h"
 
 namespace Gk3 {
 
@@ -36,9 +38,17 @@ public:
 
 	bool persist(Persist *persist, const char *name);
 	bool operator==(const TriggerSpec &other) const;
+	Common::String describe() const;
 
 	int noun;
 	Vec4 rect;
+};
+
+template<>
+struct StdDequeDescribe<TriggerSpec> {
+	static Common::String describe(const TriggerSpec &value) {
+		return value.describe();
+	}
 };
 
 } // End of namespace Gk3

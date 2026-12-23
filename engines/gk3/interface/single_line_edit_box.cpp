@@ -148,6 +148,10 @@ void SingleLineEditBox::limitToWidth() {
 	}
 }
 
+void SingleLineEditBox::setCaretDelay(uint32 delay) {
+	_caretDelay = (int32)delay;
+}
+
 void SingleLineEditBox::setCaretColor(uint32 color) {
 	if (_caretColor != color) {
 		_caretColor = color;

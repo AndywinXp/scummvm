@@ -69,6 +69,7 @@
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist_dump_writer.h"
 #include "gk3/resources/barn_file_mgr.h"
+#include "gk3/resources/path_file_mgr.h"
 #include "gk3/resources/file_mgr.h"
 #include "gk3/sheep/s_object.h"
 #include "gk3/sheep/s_object_data.h"
@@ -772,7 +773,10 @@ int Generics::setForceNativeLocal(int set) {
 
 int Generics::setFullReadOnOpen(int mgr, int set) {
 	if (mgr == 0 || mgr == 2) {
-		warning("Generics::setFullReadOnOpen(): the path file managers always read whole files into memory");
+		PathFileMgr *pathMgr = mgr == 0 ? g_engine->getCustomPathMgr() : g_engine->getDefaultPathMgr();
+		if (pathMgr)
+			pathMgr->setCopyToMemory(set != 0);
+
 		return 0;
 	}
 

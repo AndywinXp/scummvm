@@ -36,6 +36,15 @@ Common::String SpecBase::toString(const char *prefix) const {
 	return Common::String::format("%s %s (%s)", prefix, name.c_str(), Gk3Engine::nounToString(noun).c_str());
 }
 
+bool SpecBase::persist(Persist *persist, const char *label) {
+	persist->beginObject(label);
+
+	bool result = persistFields(persist);
+
+	persist->endObject();
+	return result;
+}
+
 bool SpecBase::persistFields(Persist *persist) {
 	const int defaultNoun = 0;
 	const int defaultVerb = 0;

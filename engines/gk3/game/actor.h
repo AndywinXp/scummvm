@@ -132,7 +132,7 @@ public:
 	const Common::String &getInitListenFidget() const { return _initListenFidget; }
 	const RefPtr<CharacterData> &getCharacterData() const { return _characterData; }
 	const Common::String &getShoeType() const { return _shoeType; }
-	void setShoeType(const Common::String &shoeType) { _shoeType = shoeType; }
+	void setShoeType(const Common::String &shoeType);
 
 private:
 	static const float kCameraAngleDegrees;

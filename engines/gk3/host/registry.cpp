@@ -378,6 +378,18 @@ bool Registry::getFastSpinDown() const {
 	return getBool(kSectionResources, "Fast Spin Down", false);
 }
 
+Common::String Registry::getScreenShotPath() const {
+	Common::String path = getString(kSectionApp, "Screen Shot Path", "");
+
+	if (path.empty())
+		path = Gk3Engine::findWritableDirectory(true);
+
+	if (!path.empty() && path.lastChar() != ':' && path.lastChar() != '\\' && path.lastChar() != '/')
+		path += '/';
+
+	return path;
+}
+
 Point Registry::getStartPosition() const {
 	Common::String text = getString(kSectionEngine, "Start X", "");
 	int32 x = parseWindowCoordinate(text.c_str());
