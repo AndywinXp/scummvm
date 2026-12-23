@@ -21,9 +21,18 @@
 
 #include "common/config-manager.h"
 #include "common/textconsole.h"
+#include "common/translation.h"
 #include "common/util.h"
 
+#include "graphics/font.h"
+
+#include "gui/gui-manager.h"
+#include "gui/ThemeEval.h"
+#include "gui/widget.h"
+#include "gui/widgets/popup.h"
+
 #include "gk3/gk3.h"
+#include "gk3/metaengine.h"
 #include "gk3/config/config_file.h"
 #include "gk3/config/static_config.h"
 #include "gk3/engine/g_render_options.h"
@@ -339,11 +348,11 @@ void Gk3Engine::selectRasterizerChoice(int32 index) {
 	postRestartMessage();
 }
 
-int32 Gk3Engine::getResolutionCount() const {
+int32 Gk3Engine::getResolutionCount() {
 	return (int32)ARRAYSIZE(kResolutionWidths);
 }
 
-Point Gk3Engine::getResolution(int32 index) const {
+Point Gk3Engine::getResolution(int32 index) {
 	if (index < 0 || index >= getResolutionCount()) {
 		warning("Gk3Engine::getResolution(): index %d out of range", index);
 		return Point(0, 0);
@@ -361,6 +370,395 @@ void Gk3Engine::selectResolution(int32 width, int32 height) {
 
 int32 Gk3Engine::getFrameBufferMegabytes() const {
 	return _frameBufferMBsHardware;
+}
+
+enum {
+	kGammaChangedCmd = 'GK01',
+	kLodChangedCmd = 'GK02'
+};
+
+enum {
+	kRenderingSoftware = 0,
+	kRenderingTinyGL = 1,
+	kRenderingOpenGL = 2
+};
+
+enum {
+	kGammaSliderMin = 50,
+	kGammaSliderMax = 258,
+	kLodSliderMax = 100
+};
+
+static int getIntOption(const char *key, const Common::String &domain, int defaultValue) {
+	if (!ConfMan.hasKey(key, domain))
+		return defaultValue;
+
+	return ConfMan.getInt(key, domain);
+}
+
+static bool getBoolOption(const char *key, const Common::String &domain, bool defaultValue) {
+	if (!ConfMan.hasKey(key, domain))
+		return defaultValue;
+
+	return ConfMan.getBool(key, domain);
+}
+
+static Common::String getStringOption(const char *key, const Common::String &domain) {
+	if (!ConfMan.hasKey(key, domain))
+		return Common::String();
+
+	return ConfMan.get(key, domain);
+}
+
+static int getHardwareRenderingChoice(const Common::String &renderer) {
+#if defined(USE_OPENGL_GAME) && defined(USE_TINYGL)
+	return renderer.equalsIgnoreCase("tinygl") ? kRenderingTinyGL : kRenderingOpenGL;
+#elif defined(USE_OPENGL_GAME)
+	(void)renderer;
+	return kRenderingOpenGL;
+#elif defined(USE_TINYGL)
+	(void)renderer;
+	return kRenderingTinyGL;
+#else
+	(void)renderer;
+	return kRenderingSoftware;
+#endif
+}
+
+class LauncherOptionsWidget : public GUI::OptionsContainerWidget {
+public:
+	LauncherOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &domain);
+
+	void load() override;
+	bool save() override;
+	void handleCommand(GUI::CommandSender *sender, uint32 cmd, uint32 data) override;
+
+private:
+	void defineLayout(GUI::ThemeEval &layouts, const Common::String &layoutName, const Common::String &overlayedLayout) const override;
+
+	void updateGammaLabel();
+	void updateLodLabel();
+
+	GUI::PopUpWidget *_renderingPopUp;
+	GUI::PopUpWidget *_resolutionPopUp;
+	GUI::SliderWidget *_gammaSlider;
+	GUI::StaticTextWidget *_gammaValue;
+	GUI::CheckboxWidget *_mipMapping;
+	GUI::CheckboxWidget *_trilinearFiltering;
+	GUI::CheckboxWidget *_interpolation;
+	GUI::PopUpWidget *_qualityPopUp;
+	GUI::PopUpWidget *_lightingPopUp;
+	GUI::SliderWidget *_lodSlider;
+	GUI::StaticTextWidget *_lodValue;
+	GUI::CheckboxWidget *_smoothCamera;
+	GUI::CheckboxWidget *_developerMode;
+};
+
+LauncherOptionsWidget::LauncherOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &domain) : OptionsContainerWidget(boss, name, "Gk3GameOptionsDialog", domain) {
+	GUI::StaticTextWidget *text = new GUI::StaticTextWidget(widgetsBoss(), "Gk3GameOptionsDialog.GraphicsLabel", _("Graphics:"));
+
+	text->setAlign(Graphics::kTextAlignStart);
+
+	text = new GUI::StaticTextWidget(widgetsBoss(), "Gk3GameOptionsDialog.RenderingLabel", _("Rasterizer:"), _("Software uses the original software rasterizer. Hardware uses the 3D renderer selected here."));
+	text->setAlign(Graphics::kTextAlignStart);
+
+	_renderingPopUp = new GUI::PopUpWidget(widgetsBoss(), "Gk3GameOptionsDialog.Rendering", _("Software uses the original software rasterizer. Hardware uses the 3D renderer selected here."));
+	_renderingPopUp->appendEntry(_("Software"), kRenderingSoftware);
+#if defined(USE_TINYGL)
+	_renderingPopUp->appendEntry(_("Hardware (TinyGL)"), kRenderingTinyGL);
+#endif
+#if defined(USE_OPENGL_GAME)
+	_renderingPopUp->appendEntry(_("Hardware (OpenGL)"), kRenderingOpenGL);
+#endif
+
+	text = new GUI::StaticTextWidget(widgetsBoss(), "Gk3GameOptionsDialog.ResolutionLabel", _("Resolution:"));
+	text->setAlign(Graphics::kTextAlignStart);
+
+	_resolutionPopUp = new GUI::PopUpWidget(widgetsBoss(), "Gk3GameOptionsDialog.Resolution");
+
+	for (int32 i = 0; i < Gk3Engine::getResolutionCount(); i++) {
+		Point size = Gk3Engine::getResolution(i);
+
+		_resolutionPopUp->appendEntry(Common::String::format("%d x %d", size.x, size.y), i);
+	}
+
+	text = new GUI::StaticTextWidget(widgetsBoss(), "Gk3GameOptionsDialog.GammaLabel", _("Gamma:"), _("Brightness of the picture. 1.00 leaves the colors unchanged."));
+	text->setAlign(Graphics::kTextAlignStart);
+
+	_gammaSlider = new GUI::SliderWidget(widgetsBoss(), "Gk3GameOptionsDialog.Gamma", _("Brightness of the picture. 1.00 leaves the colors unchanged."), kGammaChangedCmd);
+	_gammaSlider->setMinValue(kGammaSliderMin);
+	_gammaSlider->setMaxValue(kGammaSliderMax);
+	_gammaValue = new GUI::StaticTextWidget(widgetsBoss(), "Gk3GameOptionsDialog.GammaValue", Common::String("1.00"));
+	_gammaValue->setAlign(Graphics::kTextAlignStart);
+
+	text = new GUI::StaticTextWidget(widgetsBoss(), "Gk3GameOptionsDialog.AdvancedLabel", _("Advanced graphics:"));
+	text->setAlign(Graphics::kTextAlignStart);
+
+	_mipMapping = new GUI::CheckboxWidget(widgetsBoss(), "Gk3GameOptionsDialog.MipMapping", _("Mipmapping"), _("Use smaller versions of the textures for distant surfaces."));
+	_trilinearFiltering = new GUI::CheckboxWidget(widgetsBoss(), "Gk3GameOptionsDialog.Filtering", _("Trilinear filtering"), _("Blend between the mipmap levels of a texture."));
+	_interpolation = new GUI::CheckboxWidget(widgetsBoss(), "Gk3GameOptionsDialog.Interpolation", _("Animation interpolation"), _("Interpolate between the frames of the animations."));
+
+	text = new GUI::StaticTextWidget(widgetsBoss(), "Gk3GameOptionsDialog.QualityLabel", _("Texture quality:"));
+	text->setAlign(Graphics::kTextAlignStart);
+
+	_qualityPopUp = new GUI::PopUpWidget(widgetsBoss(), "Gk3GameOptionsDialog.Quality");
+	_qualityPopUp->appendEntry(_("Low"), 0);
+	_qualityPopUp->appendEntry(_("Medium"), 1);
+	_qualityPopUp->appendEntry(_("High"), 2);
+
+	text = new GUI::StaticTextWidget(widgetsBoss(), "Gk3GameOptionsDialog.LightingLabel", _("Lighting quality:"));
+	text->setAlign(Graphics::kTextAlignStart);
+
+	_lightingPopUp = new GUI::PopUpWidget(widgetsBoss(), "Gk3GameOptionsDialog.Lighting", _("Low: no lighting. Medium: lightmaps on the scenery. High: lightmaps and lighting on the models."));
+	_lightingPopUp->appendEntry(_("Low"), 0);
+	_lightingPopUp->appendEntry(_("Medium"), 1);
+	_lightingPopUp->appendEntry(_("High"), 2);
+
+	text = new GUI::StaticTextWidget(widgetsBoss(), "Gk3GameOptionsDialog.LodLabel", _("Model detail:"), _("Distance at which the models switch to simpler versions."));
+	text->setAlign(Graphics::kTextAlignStart);
+
+	_lodSlider = new GUI::SliderWidget(widgetsBoss(), "Gk3GameOptionsDialog.Lod", _("Distance at which the models switch to simpler versions."), kLodChangedCmd);
+	_lodSlider->setMinValue(0);
+	_lodSlider->setMaxValue(kLodSliderMax);
+	_lodValue = new GUI::StaticTextWidget(widgetsBoss(), "Gk3GameOptionsDialog.LodValue", Common::String("100%"));
+	_lodValue->setAlign(Graphics::kTextAlignStart);
+
+	text = new GUI::StaticTextWidget(widgetsBoss(), "Gk3GameOptionsDialog.ControlsLabel", _("Controls:"));
+	text->setAlign(Graphics::kTextAlignStart);
+
+	_smoothCamera = new GUI::CheckboxWidget(widgetsBoss(), "Gk3GameOptionsDialog.SmoothCamera", _("Smoother camera controls"), _("Scale the keyboard camera movement by the elapsed time so that it is slower and smoother than the per-frame steps of the original."));
+
+	text = new GUI::StaticTextWidget(widgetsBoss(), "Gk3GameOptionsDialog.DeveloperLabel", _("Developer:"));
+	text->setAlign(Graphics::kTextAlignStart);
+
+	_developerMode = new GUI::CheckboxWidget(widgetsBoss(), "Gk3GameOptionsDialog.DeveloperMode", _("Developer mode"), _("Enable the developer tools of the debug build: console, Construction Mode and debug keys. Saved games are written in the debug format and may not be compatible with the original game. A warning is shown at every start."));
+}
+
+void LauncherOptionsWidget::defineLayout(GUI::ThemeEval &layouts, const Common::String &layoutName, const Common::String &overlayedLayout) const {
+	int baseScale = g_gui.xmlEval()->getVar("Globals.Line.Height", 16);
+
+	layouts.addDialog(layoutName, overlayedLayout);
+	layouts.addLayout(GUI::ThemeLayout::kLayoutVertical).addPadding(0, 0, 0, 0);
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutHorizontal).addPadding(0, 0, 4, 2)
+		.addWidget("GraphicsLabel", "OptionsLabel", baseScale * 12, baseScale)
+		.closeLayout();
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutVertical).addPadding(baseScale, 0, 0, 0);
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutHorizontal).addPadding(0, 0, 0, 0)
+		.addWidget("RenderingLabel", "OptionsLabel")
+		.addWidget("Rendering", "PopUp", baseScale * 10)
+		.closeLayout();
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutHorizontal).addPadding(0, 0, 0, 0)
+		.addWidget("ResolutionLabel", "OptionsLabel")
+		.addWidget("Resolution", "PopUp", baseScale * 10)
+		.closeLayout();
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutHorizontal).addPadding(0, 0, 0, 0)
+		.addWidget("GammaLabel", "OptionsLabel")
+		.addWidget("Gamma", "SliderWidget", baseScale * 10)
+		.addWidget("GammaValue", "StaticTextWidget", baseScale * 3)
+		.closeLayout();
+
+	layouts.closeLayout();
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutHorizontal).addPadding(0, 0, 12, 2)
+		.addWidget("AdvancedLabel", "OptionsLabel", baseScale * 12, baseScale)
+		.closeLayout();
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutVertical).addPadding(baseScale, 0, 0, 0);
+
+	layouts.addWidget("MipMapping", "Checkbox");
+	layouts.addWidget("Filtering", "Checkbox");
+	layouts.addWidget("Interpolation", "Checkbox");
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutHorizontal).addPadding(0, 0, 0, 0)
+		.addWidget("QualityLabel", "OptionsLabel")
+		.addWidget("Quality", "PopUp", baseScale * 10)
+		.closeLayout();
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutHorizontal).addPadding(0, 0, 0, 0)
+		.addWidget("LightingLabel", "OptionsLabel")
+		.addWidget("Lighting", "PopUp", baseScale * 10)
+		.closeLayout();
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutHorizontal).addPadding(0, 0, 0, 0)
+		.addWidget("LodLabel", "OptionsLabel")
+		.addWidget("Lod", "SliderWidget", baseScale * 10)
+		.addWidget("LodValue", "StaticTextWidget", baseScale * 3)
+		.closeLayout();
+
+	layouts.closeLayout();
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutHorizontal).addPadding(0, 0, 12, 2)
+		.addWidget("ControlsLabel", "OptionsLabel", baseScale * 12, baseScale)
+		.closeLayout();
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutVertical).addPadding(baseScale, 0, 0, 0)
+		.addWidget("SmoothCamera", "Checkbox")
+		.closeLayout();
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutHorizontal).addPadding(0, 0, 12, 2)
+		.addWidget("DeveloperLabel", "OptionsLabel", baseScale * 12, baseScale)
+		.closeLayout();
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutVertical).addPadding(baseScale, 0, 0, 0)
+		.addWidget("DeveloperMode", "Checkbox")
+		.closeLayout();
+
+	layouts.closeLayout().closeDialog();
+}
+
+void LauncherOptionsWidget::updateGammaLabel() {
+	int value = _gammaSlider->getValue();
+
+	_gammaValue->setLabel(Common::String::format("%d.%02d", value / 100, value % 100));
+}
+
+void LauncherOptionsWidget::updateLodLabel() {
+	_lodValue->setLabel(Common::String::format("%d%%", _lodSlider->getValue()));
+}
+
+void LauncherOptionsWidget::handleCommand(GUI::CommandSender *sender, uint32 cmd, uint32 data) {
+	switch (cmd) {
+	case kGammaChangedCmd:
+		updateGammaLabel();
+		break;
+	case kLodChangedCmd:
+		updateLodLabel();
+		break;
+	default:
+		OptionsContainerWidget::handleCommand(sender, cmd, data);
+		break;
+	}
+}
+
+void LauncherOptionsWidget::load() {
+	int rendering = kRenderingSoftware;
+
+	if (getStringOption("rasterizer", _domain).equalsIgnoreCase("hardware"))
+		rendering = getHardwareRenderingChoice(getStringOption("renderer", _domain));
+
+	_renderingPopUp->setSelectedTag(rendering);
+
+	int resolution = 0;
+	int width = getIntOption("screen_width", _domain, 0);
+
+	for (int32 i = 0; i < Gk3Engine::getResolutionCount(); i++) {
+		if (Gk3Engine::getResolution(i).x == width)
+			resolution = i;
+	}
+
+	_resolutionPopUp->setSelectedTag(resolution);
+
+	float gamma = 1.0f;
+	Common::String gammaText = getStringOption("gamma", _domain);
+
+	if (!gammaText.empty())
+		Gk3Engine::fromString(gammaText.c_str(), &gamma);
+
+	int gammaValue = (int)(gamma * 100.0f + 0.5f);
+
+	if (gammaValue < kGammaSliderMin)
+		gammaValue = kGammaSliderMin;
+
+	if (gammaValue > kGammaSliderMax)
+		gammaValue = kGammaSliderMax;
+
+	_gammaSlider->setValue(gammaValue);
+	updateGammaLabel();
+
+	_mipMapping->setState(getBoolOption("mip_mapping", _domain, true));
+	_trilinearFiltering->setState(getBoolOption("trilinear_filtering", _domain, true));
+	_interpolation->setState(getBoolOption("interpolation", _domain, true));
+
+	int quality = 2;
+	Common::String qualityText = getStringOption("surface_quality", _domain);
+
+	if (qualityText.equalsIgnoreCase("Low"))
+		quality = 0;
+	else if (qualityText.equalsIgnoreCase("Medium"))
+		quality = 1;
+
+	_qualityPopUp->setSelectedTag(quality);
+
+	int sceneMode = 4;
+	int modelMode = 5;
+
+	Gk3Engine::parseSceneShadeMode(getStringOption("scene_shade_mode", _domain).c_str(), &sceneMode);
+	Gk3Engine::parseModelShadeMode(getStringOption("model_shade_mode", _domain).c_str(), &modelMode);
+
+	int lighting = 2;
+
+	if (sceneMode == 3 && modelMode == 3)
+		lighting = 0;
+	else if (sceneMode == 4 && modelMode == 3)
+		lighting = 1;
+
+	_lightingPopUp->setSelectedTag(lighting);
+
+	int lod = getIntOption("lod", _domain, kLodSliderMax);
+
+	if (lod < 0)
+		lod = 0;
+
+	if (lod > kLodSliderMax)
+		lod = kLodSliderMax;
+
+	_lodSlider->setValue(lod);
+	updateLodLabel();
+
+	_smoothCamera->setState(getBoolOption("smooth_camera", _domain, true));
+	_developerMode->setState(getBoolOption("developer_mode", _domain, false));
+}
+
+bool LauncherOptionsWidget::save() {
+	uint32 rendering = _renderingPopUp->getSelectedTag();
+
+	if (rendering == kRenderingSoftware) {
+		ConfMan.set("rasterizer", "software", _domain);
+	} else {
+		ConfMan.set("rasterizer", "hardware", _domain);
+		ConfMan.set("renderer", rendering == kRenderingOpenGL ? "opengl" : "tinygl", _domain);
+	}
+
+	Point size = Gk3Engine::getResolution((int32)_resolutionPopUp->getSelectedTag());
+
+	ConfMan.setInt("screen_width", size.x, _domain);
+	ConfMan.setInt("screen_height", size.y, _domain);
+
+	ConfMan.set("gamma", Gk3Engine::toString((float)_gammaSlider->getValue() / 100.0f), _domain);
+
+	ConfMan.setBool("mip_mapping", _mipMapping->getState(), _domain);
+	ConfMan.setBool("trilinear_filtering", _trilinearFiltering->getState(), _domain);
+	ConfMan.setBool("interpolation", _interpolation->getState(), _domain);
+
+	static const char *const qualityNames[3] = { "Low", "Medium", "High" };
+
+	ConfMan.set("surface_quality", qualityNames[_qualityPopUp->getSelectedTag()], _domain);
+
+	int sceneMode = 4;
+	int modelMode = 5;
+
+	if (_lightingPopUp->getSelectedTag() == 0) {
+		sceneMode = 3;
+		modelMode = 3;
+	} else if (_lightingPopUp->getSelectedTag() == 1) {
+		modelMode = 3;
+	}
+
+	ConfMan.set("scene_shade_mode", Gk3Engine::sceneShadeModeToString(sceneMode), _domain);
+	ConfMan.set("model_shade_mode", Gk3Engine::modelShadeModeToString(modelMode), _domain);
+	ConfMan.setInt("lod", _lodSlider->getValue(), _domain);
+	ConfMan.setBool("smooth_camera", _smoothCamera->getState(), _domain);
+	ConfMan.setBool("developer_mode", _developerMode->getState(), _domain);
+	return true;
+}
+
+GUI::OptionsContainerWidget *createLauncherOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &domain) {
+	return new LauncherOptionsWidget(boss, name, domain);
 }
 
 } // End of namespace Gk3

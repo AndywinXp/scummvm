@@ -90,6 +90,12 @@ static const uint32 kMaximumDetailMemory = 512 * 1024 * 1024;
 Common::Error Gk3Engine::run() {
 	setDebugger(new Gk3Debugger());
 
+	if (isDeveloperMode()) {
+		GUI::MessageDialog dialog(Common::U32String("Developer mode is active.\n\nSaved games are written in the debug format and may not be compatible with the original game executable.\n\nThe developer tools are enabled: the console (tilde key), Construction Mode (Tab) and the debug keys."));
+
+		dialog.runModal();
+	}
+
 	initialize();
 	_soundMgr = new GDSoundMgr();
 	ClassInfo::findByName("GSoundMgr")->registerHeapInstance(_soundMgr, kInstanceKindCore);
@@ -113,6 +119,11 @@ Common::Error Gk3Engine::run() {
 			getDebugger()->onFrame();
 
 		limiter.delayBeforeSwap();
+	}
+
+	Common::Event pendingEvent;
+
+	while (g_system->getEventManager()->pollEvent(pendingEvent)) {
 	}
 
 	destroy();

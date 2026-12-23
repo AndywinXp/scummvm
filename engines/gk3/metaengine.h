@@ -24,11 +24,17 @@
 
 #include "engines/advancedDetector.h"
 
+namespace Gk3 {
+
+GUI::OptionsContainerWidget *createLauncherOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &domain);
+
+} // End of namespace Gk3
+
 class Gk3MetaEngine : public AdvancedMetaEngine<ADGameDescription> {
 public:
 	const char *getName() const override;
 
-	const ADExtraGuiOptionsMap *getAdvancedExtraGuiOptions() const override;
+	GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &target) const override;
 
 	Common::Error createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const override;
 };

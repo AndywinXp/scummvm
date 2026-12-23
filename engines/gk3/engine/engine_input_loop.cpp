@@ -234,9 +234,6 @@ void Gk3Engine::translateEvent(const Common::Event &event) {
 			postMessage(kMessageCommand, kCommandRequestClose, 0);
 
 		break;
-	case Common::EVENT_MAINMENU:
-		openMainMenuDialog();
-		break;
 	case Common::EVENT_DEBUGGER:
 		if (getDebugger())
 			getDebugger()->attach();

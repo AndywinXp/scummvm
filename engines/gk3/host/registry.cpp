@@ -45,10 +45,11 @@ static const char *const kSectionBindings = "Bindings";
 static const char *const kSectionDebug = "Debug";
 
 static const int32 kMinMemoryLimitBytes = 16 * 1024 * 1024;
-static const uint32 kSurfaceQualityMediumMemory = 0x3000000;
 static const int kRendererTypeGuid = 6;
 
 static const char *const kReservedKeys[] = { "language", "aspect_ratio", "music_volume", "sfx_volume" };
+
+static const char *const kSharedGraphicsValues[] = { "Gamma", "Mip Mapping", "Interpolation", "Trilinear Filtering", "Lod", "Surface Quality", "Scene Shade Mode", "Model Shade Mode" };
 
 static const int kKeyBindingCount = 32;
 static const int kKeyBindingNameIdBase = 24000;
@@ -105,9 +106,16 @@ Common::String Registry::makeKeyName(const char *section, const char *valueName)
 	if (sectionName == kSectionBindings)
 		return makeBindingKeyName(valueName);
 
-	if (sectionName.hasSuffix("\\Software"))
+	bool shared = false;
+
+	for (uint32 i = 0; i < ARRAYSIZE(kSharedGraphicsValues); i++) {
+		if (scumm_stricmp(valueName, kSharedGraphicsValues[i]) == 0)
+			shared = true;
+	}
+
+	if (!shared && sectionName.hasSuffix("\\Software"))
 		key = "sw_";
-	else if (sectionName.hasSuffix("\\Hardware"))
+	else if (!shared && sectionName.hasSuffix("\\Hardware"))
 		key = "hw_";
 
 	Common::String name(valueName);
@@ -562,7 +570,7 @@ void Registry::setInterpolation(bool value) {
 }
 
 bool Registry::getTrilinearFiltering() const {
-	return getBool(getRendererSection(kSectionEngine).c_str(), "Trilinear Filtering", (g_engine->getRenderOptions()->getFlags() & 1) != 0);
+	return getBool(getRendererSection(kSectionEngine).c_str(), "Trilinear Filtering", true);
 }
 
 void Registry::setTrilinearFiltering(bool value) {
@@ -587,7 +595,7 @@ void Registry::setGamma(float value) {
 }
 
 int Registry::getLod() const {
-	return getInt(getRendererSection(kSectionEngine).c_str(), "Lod", 50);
+	return getInt(getRendererSection(kSectionEngine).c_str(), "Lod", 100);
 }
 
 void Registry::setLod(int value) {
@@ -595,7 +603,7 @@ void Registry::setLod(int value) {
 }
 
 int Registry::getSurfaceQuality() const {
-	int quality = Gk3Engine::getTotalPhysicalMemory() >= kSurfaceQualityMediumMemory ? 1 : 0;
+	int quality = 2;
 	Common::String text = getString(getRendererSection(kSectionEngine).c_str(), "Surface Quality", "");
 	if (text.equalsIgnoreCase("Low"))
 		quality = 0;

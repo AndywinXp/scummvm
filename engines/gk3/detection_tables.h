@@ -36,7 +36,7 @@ const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE,
-		GUIO1(GAMEOPTION_SMOOTH_CAMERA)
+		GUIO0()
 	},
 
 	// English (executable of 3,227,699 bytes)
@@ -48,7 +48,7 @@ const ADGameDescription gameDescriptions[] = {
 		Common::EN_ANY,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE,
-		GUIO1(GAMEOPTION_SMOOTH_CAMERA)
+		GUIO0()
 	},
 
 	// French
@@ -60,7 +60,7 @@ const ADGameDescription gameDescriptions[] = {
 		Common::FR_FRA,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE,
-		GUIO1(GAMEOPTION_SMOOTH_CAMERA)
+		GUIO0()
 	},
 
 	// German
@@ -72,7 +72,7 @@ const ADGameDescription gameDescriptions[] = {
 		Common::DE_DEU,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE,
-		GUIO1(GAMEOPTION_SMOOTH_CAMERA)
+		GUIO0()
 	},
 
 	// Italian
@@ -84,7 +84,7 @@ const ADGameDescription gameDescriptions[] = {
 		Common::IT_ITA,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE,
-		GUIO1(GAMEOPTION_SMOOTH_CAMERA)
+		GUIO0()
 	},
 
 	// Spanish
@@ -96,7 +96,7 @@ const ADGameDescription gameDescriptions[] = {
 		Common::ES_ESP,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE,
-		GUIO1(GAMEOPTION_SMOOTH_CAMERA)
+		GUIO0()
 	},
 
 	// Brazilian Portuguese
@@ -108,7 +108,7 @@ const ADGameDescription gameDescriptions[] = {
 		Common::PT_BRA,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE,
-		GUIO1(GAMEOPTION_SMOOTH_CAMERA)
+		GUIO0()
 	},
 
 	// Polish
@@ -120,7 +120,7 @@ const ADGameDescription gameDescriptions[] = {
 		Common::PL_POL,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE,
-		GUIO1(GAMEOPTION_SMOOTH_CAMERA)
+		GUIO0()
 	},
 
 	// Simplified Chinese
@@ -132,7 +132,7 @@ const ADGameDescription gameDescriptions[] = {
 		Common::ZH_CHN,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE,
-		GUIO1(GAMEOPTION_SMOOTH_CAMERA)
+		GUIO0()
 	},
 
 	// Korean
@@ -144,7 +144,7 @@ const ADGameDescription gameDescriptions[] = {
 		Common::KO_KOR,
 		Common::kPlatformWindows,
 		ADGF_UNSTABLE,
-		GUIO1(GAMEOPTION_SMOOTH_CAMERA)
+		GUIO0()
 	},
 
 	AD_TABLE_END_MARKER

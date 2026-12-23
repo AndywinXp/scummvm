@@ -1286,8 +1286,8 @@ public:
 	Common::String getRasterizerChoiceName(int32 index) const;
 	int32 getRasterizerChoiceIndex() const;
 	void selectRasterizerChoice(int32 index);
-	int32 getResolutionCount() const;
-	Point getResolution(int32 index) const;
+	static int32 getResolutionCount();
+	static Point getResolution(int32 index);
 	void selectResolution(int32 width, int32 height);
 	int32 getFrameBufferMegabytes() const;
 	uint32 getDisplayFallbackFlags() const { return _displayFallbackFlags; }
