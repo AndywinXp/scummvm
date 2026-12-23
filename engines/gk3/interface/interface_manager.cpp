@@ -100,7 +100,7 @@ void InterfaceMgr::serializeFields(Persist *persist, int version) {
 	persist->persistInstanceReference("mGlobalLayer", (void **)&_globalLayer, ClassInfo::findByName("Layer"));
 	persist->persistInstanceReference("mPausingGlobalLayer", (void **)&_pausingGlobalLayer, ClassInfo::findByName("Layer"));
 	persist->persistInstanceReference("mPrivateBottomLayer", (void **)&_privateBottomLayer, ClassInfo::findByName("Layer"));
-	persist->persistDeque("mLayerStack", &_layerStack, kScopeObject);
+	persist->persistDeque("mLayerStack", &_layerStack, kScopeMember);
 	persist->persistInstanceReference("mPendingLayer", (void **)&_pendingLayer, ClassInfo::findByName("Layer"));
 	Persist::persistBool(persist, "mActivatePairPending", &_activatePairPending);
 	persist->persistInstanceReference("mMouseCaptured", (void **)&_mouseCaptured, ClassInfo::findByName("Control"));
