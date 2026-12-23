@@ -159,6 +159,28 @@ public:
 	virtual void exportViewport(byte *pixels, int32 pitch, const Rect *rect) = 0;
 	virtual void flushToBackBuffer(byte *pixels, int32 pitch, const Rect *rect) {}
 	virtual void present(const byte *pixels, int32 pitch) {}
+
+	virtual bool supportsComposition() { return false; }
+	virtual bool createComposition(int32 logicalWidth, int32 logicalHeight, int32 rasterWidth, int32 rasterHeight) { return false; }
+	virtual void clearSceneColor(const Rect *rect, byte red, byte green, byte blue) {}
+	virtual void uploadUi(const byte *pixels, int32 pitch, const byte *alpha, int32 alphaPitch, const Rect *rect) {}
+	virtual void presentComposite() {}
+	virtual bool resizeComposition(int32 rasterWidth, int32 rasterHeight) { return false; }
+	virtual int32 getMaxCompositionSize() { return 0; }
+	virtual bool isContextLost() const { return false; }
+	virtual bool recoverContext() { return false; }
+	virtual bool readComposite(byte *destination, int32 pitch, const Rect *rect, bool withCursor) { return false; }
+	virtual bool readCompositeRaster(byte *destination, int32 pitch, const Rect *rect, bool withCursor) { return false; }
+	virtual void bakeUiIntoScene(const Rect *rect) {}
+	virtual void uploadCursor(const byte *pixels, int32 pitch, const byte *alpha, int32 alphaPitch, int32 width, int32 height) {}
+	virtual void setCursorPosition(float left, float top) {}
+	virtual void hideCursor() {}
+	virtual bool beginOffscreenScene(int32 width, int32 height) { return false; }
+	virtual bool endOffscreenScene(byte *destination, int32 pitch, const Rect *rect) { return false; }
+	virtual void getPresentOrigin(int32 *left, int32 *top) const {
+		*left = 0;
+		*top = 0;
+	}
 };
 
 HwDevice *createHwDevice(int32 kind);

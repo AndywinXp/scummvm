@@ -49,6 +49,7 @@ public:
 
 	void create(int32 width, int32 height);
 	void attachSurface(byte *pixels, int32 width, int32 height, int32 pitch);
+	void attachSurface(byte *pixels, int32 width, int32 height, int32 pitch, byte *alphaPlane, int32 alphaPitch);
 	void setTransparent(uint8 transparent);
 	void setPixelHitTest(bool enabled);
 	void setPersistPixels(bool enabled);

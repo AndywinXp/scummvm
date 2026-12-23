@@ -24,7 +24,10 @@
 
 #include "gk3/gk3.h"
 #include "gk3/graphics/g_mouse_painter.h"
+#include "gk3/graphics/g_resource.h"
 #include "gk3/graphics/g_sprite.h"
+#include "gk3/graphics/g_surface.h"
+#include "gk3/graphics/hw_renderer/hw_device.h"
 #include "gk3/host/g_mouse.h"
 #include "gk3/persist/class_info.h"
 
@@ -65,6 +68,9 @@ void GMouse::shutdown() {
 
 	_started = false;
 
+	if (g_engine->isUiComposite() && g_engine->getHwDevice())
+		g_engine->getHwDevice()->hideCursor();
+
 	if (_underSurface)
 		g_engine->releaseSpriteRef(_underSurface);
 
@@ -73,6 +79,92 @@ void GMouse::shutdown() {
 
 	_underSurface = 0;
 	_workSurface = 0;
+	releaseOverlay();
+	_overlayWidth = 0;
+	_overlayHeight = 0;
+}
+
+bool GMouse::ensureOverlay(int32 width, int32 height) {
+	if (_overlaySurface && width <= _overlayWidth && height <= _overlayHeight)
+		return true;
+
+	releaseOverlay();
+
+	_overlayWidth = MAX<int32>(width, _overlayWidth);
+	_overlayHeight = MAX<int32>(height, _overlayHeight);
+	_overlaySurface = g_engine->createSprite("(MouseOverlay)", _overlayWidth, _overlayHeight, 0);
+	_overlayAlpha.resize((uint32)(_overlayWidth * _overlayHeight));
+
+	GSprite *sprite = g_engine->getSpriteObject(_overlaySurface);
+
+	if (!sprite) {
+		warning("GMouse::ensureOverlay(): the cursor overlay could not be created");
+		return false;
+	}
+
+	sprite->getSurface()->setAlphaPlane(&_overlayAlpha[0], _overlayWidth);
+	return true;
+}
+
+void GMouse::releaseOverlay() {
+	if (_overlaySurface) {
+		g_engine->releaseSpriteRef(_overlaySurface);
+		g_engine->getSpriteTable()->destroy(g_engine->getSpriteObject(_overlaySurface));
+	}
+
+	_overlaySurface = 0;
+}
+
+void GMouse::updateOverlay() {
+	HwDevice *device = g_engine->getHwDevice();
+
+	if (getShowCount() <= 0) {
+		device->hideCursor();
+		return;
+	}
+
+	GMousePainter::getPainter()->paintHook4();
+
+	Point position;
+
+	g_engine->getMousePosition(&position);
+
+	Rect rect = getPaintRect(&position);
+	int32 width = rect.right - rect.left;
+	int32 height = rect.bottom - rect.top;
+
+	if (width <= 0 || height <= 0 || !ensureOverlay(width, height)) {
+		device->hideCursor();
+		return;
+	}
+
+	int32 pitch = 0;
+	byte *bits = (byte *)g_engine->lockSpritePixels(_overlaySurface, &pitch);
+
+	if (!bits) {
+		device->hideCursor();
+		return;
+	}
+
+	for (int32 y = 0; y < _overlayHeight; y++)
+		memset(bits + y * pitch, 0, 2 * _overlayWidth);
+
+	memset(&_overlayAlpha[0], 0, _overlayAlpha.size());
+	g_engine->unlockSpritePixels(_overlaySurface);
+
+	Point hotSpot(GMousePainter::getPainter()->getHotSpot()->x, GMousePainter::getPainter()->getHotSpot()->y);
+
+	drawCursor(_overlaySurface, &hotSpot);
+
+	bits = (byte *)g_engine->lockSpritePixels(_overlaySurface, &pitch);
+	device->uploadCursor(bits, pitch, &_overlayAlpha[0], _overlayWidth, width, height);
+	g_engine->unlockSpritePixels(_overlaySurface);
+
+	float fractionX;
+	float fractionY;
+
+	g_engine->getMouseSubPixel(&fractionX, &fractionY);
+	device->setCursorPosition((float)rect.left + fractionX, (float)rect.top + fractionY);
 }
 
 void GMouse::setShowCount(int count) {
@@ -111,6 +203,13 @@ void GMouse::drawCursor(int surface, const Point *position) {
 void GMouse::onBeforeFlip() {
 	if (!_started)
 		return;
+
+	if (g_engine->isUiComposite()) {
+		_savedRect = Rect::zero;
+		_lastRect = Rect::zero;
+		updateOverlay();
+		return;
+	}
 
 	Point origin(0, 0);
 	bool multipleBuffers = g_engine->getBufferCount() > 1;

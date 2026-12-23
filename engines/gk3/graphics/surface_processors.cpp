@@ -47,6 +47,14 @@ void SurfaceRectProcessor::process() {
 	_surface->unlock();
 }
 
+byte *SurfaceRectProcessor::getAlphaTile(const void *pixels, int32 pitch) {
+	int32 offset = (int32)((const byte *)pixels - (const byte *)_surface->getLockedBits());
+	int32 row = offset / pitch;
+	int32 column = (offset - row * pitch) / 2;
+
+	return _surface->getAlphaPlane() + row * _surface->getAlphaPitch() + column;
+}
+
 SurfaceBlendProcessor::SurfaceBlendProcessor(GSurface *destination, GSurface *source, const Rect *rect, const Point *sourceOrigin, const BlitFx *blitFx) : SurfaceRectProcessor(destination, rect) {
 	_srcOpacityFixed = (int32)(blitFx->srcOpacity * 65536.0f);
 	_dstOpacityFixed = (int32)(blitFx->dstOpacity * 65536.0f);
@@ -84,6 +92,11 @@ SurfaceBlendProcessor::~SurfaceBlendProcessor() {
 }
 
 void SurfaceBlendProcessor::processTile(void *pixels, int32 pitch, const Point *size, const Point *origin) {
+	if (_surface->hasAlphaPlane()) {
+		processTileWithAlpha(pixels, pitch, size, origin);
+		return;
+	}
+
 	int32 destinationStride = pitch / 2;
 	int32 sourceStride = _sourcePitch / 2;
 	const uint16 *sourceRow = &_sourcePixels[origin->x + sourceStride * origin->y];
@@ -142,9 +155,106 @@ void SurfaceBlendProcessor::processTile(void *pixels, int32 pitch, const Point *
 	}
 }
 
+void SurfaceBlendProcessor::processTileWithAlpha(void *pixels, int32 pitch, const Point *size, const Point *origin) {
+	int32 destinationStride = pitch / 2;
+	int32 sourceStride = _sourcePitch / 2;
+	const uint16 *sourceRow = &_sourcePixels[origin->x + sourceStride * origin->y];
+	const byte *maskRow = _alphaPixels;
+	const PixelFormatInfo *format = Gk3Engine::getPixelFormat(_sourceSurface->getFormat());
+	uint16 *destinationRow = (uint16 *)pixels;
+	byte *planeRow = getAlphaTile(pixels, pitch);
+	int32 planeStride = _surface->getAlphaPitch();
+	int32 sourceFixed = _srcOpacityFixed;
+	int32 destinationFixed = _dstOpacityFixed;
+	bool clamped = false;
+
+	if (maskRow)
+		maskRow += origin->x + origin->y * _alphaPitch;
+
+	if (sourceFixed < 0) {
+		sourceFixed = 0;
+		clamped = true;
+	} else if (sourceFixed > 0x400000) {
+		sourceFixed = 0x400000;
+		clamped = true;
+	}
+
+	if (destinationFixed < 0) {
+		destinationFixed = 0;
+		clamped = true;
+	} else if (destinationFixed > 0x10000) {
+		destinationFixed = 0x10000;
+		clamped = true;
+	}
+
+	for (int32 y = 0; y < size->y; y++) {
+		for (int32 x = 0; x < size->x; x++) {
+			uint32 sourcePixel = sourceRow[x];
+
+			if ((int32)sourcePixel == _sourceColorKey)
+				continue;
+
+			uint32 destinationPixel = destinationRow[x];
+			uint32 sourceColor = _sourceSurface->pixelToColorRef(sourcePixel);
+			uint32 destinationColor = _sourceSurface->pixelToColorRef(destinationPixel);
+			int32 sourceOpacity = sourceFixed;
+			int32 destinationOpacity = destinationFixed;
+
+			if (maskRow) {
+				sourceOpacity = (sourceFixed * maskRow[x]) >> 8;
+				destinationOpacity = 0x10000 - sourceOpacity;
+
+				if (destinationOpacity < 0) {
+					destinationOpacity = 0;
+					clamped = true;
+				}
+			}
+
+			int32 red = (sourceOpacity * (int32)(sourceColor & 0xFF) + destinationOpacity * (int32)(destinationColor & 0xFF)) >> 16;
+			int32 green = (sourceOpacity * (int32)((sourceColor >> 8) & 0xFF) + destinationOpacity * (int32)((destinationColor >> 8) & 0xFF)) >> 16;
+			int32 blue = (sourceOpacity * (int32)((sourceColor >> 16) & 0xFF) + destinationOpacity * (int32)((destinationColor >> 16) & 0xFF)) >> 16;
+
+			if (red > 255)
+				red = 255;
+
+			if (green > 255)
+				green = 255;
+
+			if (blue > 255)
+				blue = 255;
+
+			destinationRow[x] = (uint16)((green >> format->green.loss << format->green.shift) | (blue >> format->blue.loss << format->blue.shift) | (red >> format->red.loss << format->red.shift));
+
+			uint32 transmittance = 255 - planeRow[x];
+
+			transmittance = ((uint32)destinationOpacity * transmittance + 0x8000) >> 16;
+			planeRow[x] = (byte)(255 - transmittance);
+		}
+
+		destinationRow += destinationStride;
+		sourceRow += sourceStride;
+		planeRow += planeStride;
+
+		if (maskRow)
+			maskRow += _alphaPitch;
+	}
+
+	if (clamped)
+		_surface->warnAlphaClamp("blend opacity is outside the range 0 to 1");
+}
+
 SurfaceTintProcessor::SurfaceTintProcessor(GSurface *surface, const Rect *rect, uint32 color, const BlitFx *blitFx) : SurfaceRectProcessor(surface, rect), _format(surface->getFormat()) {
 	int32 amount = (int32)(int64)(blitFx->srcOpacity * 256.0);
 	int32 inverse = 256 - amount;
+
+	if (surface->hasAlphaPlane() && (amount < 0 || amount > 256)) {
+		surface->warnAlphaClamp("tint opacity is outside the range 0 to 1");
+		amount = amount < 0 ? 0 : 256;
+		inverse = 256 - amount;
+	}
+
+	_inverse = inverse;
+
 	const PixelFormatInfo *format = Gk3Engine::getPixelFormat(_format);
 	uint32 redTerm = amount * (color & 0xFF);
 	uint32 blueTerm = amount * ((color >> 16) & 0xFF);
@@ -162,7 +272,35 @@ SurfaceTintProcessor::SurfaceTintProcessor(GSurface *surface, const Rect *rect, 
 SurfaceTintProcessor::~SurfaceTintProcessor() {
 }
 
+void SurfaceTintProcessor::processTileWithAlpha(void *pixels, int32 pitch, const Point *size) {
+	const PixelFormatInfo *format = Gk3Engine::getPixelFormat(_format);
+	int32 stride = pitch / 2;
+	uint16 *row = (uint16 *)pixels;
+	byte *planeRow = getAlphaTile(pixels, pitch);
+	int32 planeStride = _surface->getAlphaPitch();
+
+	for (int32 y = 0; y < size->y; y++) {
+		for (int32 x = 0; x < size->x; x++) {
+			uint32 pixel = row[x];
+
+			row[x] = _blueTable[(byte)(pixel >> format->blue.shift << format->blue.loss)] | _redTable[(byte)(pixel >> format->red.shift << format->red.loss)] | _greenTable[(byte)(pixel >> format->green.shift << format->green.loss)];
+
+			int32 transmittance = ((255 - planeRow[x]) * _inverse + 128) >> 8;
+
+			planeRow[x] = (byte)(255 - transmittance);
+		}
+
+		row += stride;
+		planeRow += planeStride;
+	}
+}
+
 void SurfaceTintProcessor::processTile(void *pixels, int32 pitch, const Point *size, const Point *origin) {
+	if (_surface->hasAlphaPlane()) {
+		processTileWithAlpha(pixels, pitch, size);
+		return;
+	}
+
 	const PixelFormatInfo *format = Gk3Engine::getPixelFormat(_format);
 	int32 stride = pitch / 2;
 	uint16 *row = (uint16 *)pixels;

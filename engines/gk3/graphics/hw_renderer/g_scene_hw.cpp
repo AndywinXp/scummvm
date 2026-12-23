@@ -934,6 +934,9 @@ void Gk3Engine::beginSceneHardware() {
 
 	HwDeviceInfo::checkResult(info->device->beginScene(), false);
 
+	if (g_engine->_uiComposite)
+		return;
+
 	Rect rect(raster->viewportLeft, raster->viewportTop, raster->viewportRight, raster->viewportBottom);
 
 	info->device->importViewport(g_engine->_backBufferPixels, g_engine->_displayPitch, &rect);
@@ -944,7 +947,9 @@ void Gk3Engine::endSceneHardware() {
 	SoftRasterState *raster = g_engine->getRasterState();
 	Rect rect(raster->viewportLeft, raster->viewportTop, raster->viewportRight, raster->viewportBottom);
 
-	info->device->exportViewport(g_engine->_backBufferPixels, g_engine->_displayPitch, &rect);
+	if (!g_engine->_uiComposite)
+		info->device->exportViewport(g_engine->_backBufferPixels, g_engine->_displayPitch, &rect);
+
 	HwDeviceInfo::checkResult(info->device->endScene(), false);
 }
 

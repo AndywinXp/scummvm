@@ -791,10 +791,12 @@ void StageMgr::snapshotScreenForTransition() {
 	g_engine->doFrame(0, 0, 0);
 
 	GAutoSprite sprite;
+	GAutoSprite capture;
 	Point zero(0, 0);
 
 	sprite.create("SceneTransitioner", g_engine->getScreenWidth(), g_engine->getScreenHeight(), 0);
-	g_engine->blitSprite(sprite.getHandle(), g_engine->getPrimarySprite(), &zero, nullptr, nullptr);
+	g_engine->blitSprite(sprite.getHandle(), g_engine->acquireScreenCapture(&capture, false), &zero, nullptr, nullptr);
+	capture.release();
 	g_engine->fillSpriteRectFactor(sprite.getHandle(), 0x1E000A, nullptr, 0.3f);
 
 	Point position(zero.x + g_engine->getWindowOrigin()->x, zero.y + g_engine->getWindowOrigin()->y);

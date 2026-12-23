@@ -40,6 +40,8 @@ public:
 	virtual void processTile(void *pixels, int32 pitch, const Point *size, const Point *origin) = 0;
 
 protected:
+	byte *getAlphaTile(const void *pixels, int32 pitch);
+
 	GSurface *_surface;
 	Rect _rect;
 };

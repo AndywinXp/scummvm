@@ -187,47 +187,59 @@ void Gk3Engine::translateEvent(const Common::Event &event) {
 	}
 	case Common::EVENT_MOUSEMOVE:
 		entry.message = kMessageMouseMove;
-		entry.point = Point(event.mouse.x, event.mouse.y);
+		entry.point = windowToScreen(event.mouse.x, event.mouse.y);
 		_messageQueue.push_back(entry);
 		break;
 	case Common::EVENT_LBUTTONDOWN:
 		_heldButtons |= kButtonLeft;
 		entry.message = kMessageLeftDown;
-		entry.point = Point(event.mouse.x, event.mouse.y);
+		entry.point = windowToScreen(event.mouse.x, event.mouse.y);
 		_messageQueue.push_back(entry);
 		break;
 	case Common::EVENT_LBUTTONUP:
 		_heldButtons &= ~kButtonLeft;
 		entry.message = kMessageLeftUp;
-		entry.point = Point(event.mouse.x, event.mouse.y);
+		entry.point = windowToScreen(event.mouse.x, event.mouse.y);
 		_messageQueue.push_back(entry);
 		break;
 	case Common::EVENT_RBUTTONDOWN:
 		_heldButtons |= kButtonRight;
 		entry.message = kMessageRightDown;
-		entry.point = Point(event.mouse.x, event.mouse.y);
+		entry.point = windowToScreen(event.mouse.x, event.mouse.y);
 		_messageQueue.push_back(entry);
 		break;
 	case Common::EVENT_RBUTTONUP:
 		_heldButtons &= ~kButtonRight;
 		entry.message = kMessageRightUp;
-		entry.point = Point(event.mouse.x, event.mouse.y);
+		entry.point = windowToScreen(event.mouse.x, event.mouse.y);
 		_messageQueue.push_back(entry);
 		break;
 	case Common::EVENT_MBUTTONDOWN:
 		_heldButtons |= kButtonMiddle;
 		entry.message = kMessageMiddleDown;
-		entry.point = Point(event.mouse.x, event.mouse.y);
+		entry.point = windowToScreen(event.mouse.x, event.mouse.y);
 		_messageQueue.push_back(entry);
 		break;
 	case Common::EVENT_MBUTTONUP:
 		_heldButtons &= ~kButtonMiddle;
 		entry.message = kMessageMiddleUp;
-		entry.point = Point(event.mouse.x, event.mouse.y);
+		entry.point = windowToScreen(event.mouse.x, event.mouse.y);
 		_messageQueue.push_back(entry);
 		break;
 	case Common::EVENT_QUIT:
+		if (!_closeRequested && isCloseHandledByGame())
+			g_system->getEventManager()->resetQuit();
+
+		_returnToLauncherRequested = false;
 		postMessage(kMessageClose, 0, 0);
+		break;
+	case Common::EVENT_RETURN_TO_LAUNCHER:
+		if (!_closeRequested && isCloseHandledByGame()) {
+			g_system->getEventManager()->resetReturnToLauncher();
+			_returnToLauncherRequested = true;
+			postMessage(kMessageClose, 0, 0);
+		}
+
 		break;
 	case Common::EVENT_CUSTOM_ENGINE_ACTION_START:
 		if (event.customType == kCommandRequestClose)
@@ -245,6 +257,10 @@ void Gk3Engine::translateEvent(const Common::Event &event) {
 	default:
 		break;
 	}
+}
+
+bool Gk3Engine::isCloseHandledByGame() const {
+	return _closeRequested || (_initialized && _app && _app->handlesClose());
 }
 
 void Gk3Engine::dispatchMessage(const EngineMessage &message) {
@@ -265,8 +281,28 @@ void Gk3Engine::dispatchMessage(const EngineMessage &message) {
 
 	switch (message.message) {
 	case kMessageClose:
+		if (!_app || !_app->handlesClose()) {
+			if (!shouldQuit()) {
+				Common::Event quitEvent;
+
+				quitEvent.type = Common::EVENT_QUIT;
+				g_system->getEventManager()->pushEvent(quitEvent);
+			}
+
+			break;
+		}
+
 		_closeRequested = true;
-		quitGame();
+
+		if (_returnToLauncherRequested) {
+			Common::Event returnEvent;
+
+			returnEvent.type = Common::EVENT_RETURN_TO_LAUNCHER;
+			g_system->getEventManager()->pushEvent(returnEvent);
+		} else {
+			quitGame();
+		}
+
 		break;
 	case kMessageKeyDown:
 		onKeyDown(message.wParam, message.lParam);

@@ -482,9 +482,11 @@ int Generics::screenShotX(int frontBuffer, const char *fileName) {
 		debug("Saving screen shot to %s...", fileName);
 
 	GAutoSprite sprite;
-	sprite.create("ScreenShotX", g_engine->getScreenWidth(), g_engine->getScreenHeight(), 0);
+	sprite.create("ScreenShotX", g_engine->getRasterWidth(), g_engine->getRasterHeight(), 0);
 
-	if ((uint8)frontBuffer) {
+	GAutoSprite capture;
+
+	if ((uint8)frontBuffer && !g_engine->isUiComposite()) {
 		Rect source = *g_engine->getScreenRect();
 		Rect shifted;
 		source.offsetBy(&shifted, g_engine->getWindowOrigin());
@@ -492,7 +494,8 @@ int Generics::screenShotX(int frontBuffer, const char *fileName) {
 		sprite.blitFrom(g_engine->getSecondarySprite(), &zero, &shifted);
 	} else {
 		Point zero(0, 0);
-		sprite.blitFrom(g_engine->getPrimarySprite(), &zero, nullptr);
+		sprite.blitFrom(g_engine->acquireRasterCapture(&capture, (uint8)frontBuffer != 0), &zero, nullptr);
+		capture.release();
 	}
 
 	if (!g_engine->getDebugManagerFlag(10)) {
@@ -506,7 +509,7 @@ int Generics::screenShotX(int frontBuffer, const char *fileName) {
 			Point size;
 			font->measureString(&size, text.c_str(), -1);
 
-			Point position(2, g_engine->getScreenHeight() - size.y - 2);
+			Point position(2, g_engine->getRasterHeight() - size.y - 2);
 			BlitFx fx;
 			fx.function = 1;
 			fx.srcOpacity = 1.0f;

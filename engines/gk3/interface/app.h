@@ -67,6 +67,7 @@ public:
 	void shutdown();
 	void requestClose(bool closing, bool fastQuit);
 	int handleCloseInput();
+	bool handlesClose();
 	int onCommand(int commandId);
 
 	static void addCallback(int event, AppCallbackFunction function, bool oneShot);

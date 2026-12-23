@@ -22,6 +22,7 @@
 #ifndef GK3_GRAPHICS_G_SCREEN_BOX_H
 #define GK3_GRAPHICS_G_SCREEN_BOX_H
 
+#include "common/array.h"
 #include "common/scummsys.h"
 #include "common/str.h"
 
@@ -58,6 +59,7 @@ protected:
 	GAutoSprite _composedSprite;
 	GAutoSprite _savedSecondary;
 	GAutoSprite _savedPrimary;
+	Common::Array<byte> _savedPrimaryAlpha;
 	HideCursor *_hideCursor;
 };
 

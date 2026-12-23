@@ -38,7 +38,10 @@ public:
 	void processTile(void *pixels, int32 pitch, const Point *size, const Point *origin) override;
 
 private:
+	void processTileWithAlpha(void *pixels, int32 pitch, const Point *size);
+
 	int _format;
+	int32 _inverse;
 	uint16 _redTable[256];
 	uint16 _greenTable[256];
 	uint16 _blueTable[256];

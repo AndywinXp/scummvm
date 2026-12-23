@@ -687,6 +687,9 @@ const char *Gk3Engine::getHardwareRendererName(int32 kind) {
 	return "";
 }
 
+static const int32 kNativeLogicalWidth = 1024;
+static const int32 kNativeLogicalHeight = 768;
+
 bool Gk3Engine::openHardwareMode(int32 kind, int32 width, int32 height) {
 	if (kind == kHwBackendOpenGL) {
 #if defined(USE_OPENGL_GAME)
@@ -719,10 +722,58 @@ bool Gk3Engine::openHardwareMode(int32 kind, int32 width, int32 height) {
 	if (_nativeResolution)
 		_hwDevice->setWindowSize(_nativeWindowWidth, _nativeWindowHeight);
 
+	int32 rasterWidth = width;
+	int32 rasterHeight = height;
+
+	if (_nativeResolution && _hwDevice->supportsComposition())
+		limitRasterSize(&rasterWidth, &rasterHeight);
+
+	if (_nativeResolution && height > kNativeLogicalHeight && _hwDevice->supportsComposition()) {
+		width = kNativeLogicalWidth;
+		height = kNativeLogicalHeight;
+		_startupWidth = width;
+		_startupHeight = height;
+		_displayConfig.width = width;
+		_displayConfig.height = height;
+	}
+
 	if (_hwDevice->setViewport(width, height) < 0) {
 		closeHardwareMode();
 		return false;
 	}
+
+	if (_nativeResolution)
+		_uiComposite = openComposition(width, height, rasterWidth, rasterHeight);
+
+	if (_nativeResolution && !_uiComposite && (width != rasterWidth || height != rasterHeight)) {
+		_startupWidth = rasterWidth;
+		_startupHeight = rasterHeight;
+		_displayConfig.width = rasterWidth;
+		_displayConfig.height = rasterHeight;
+
+		if (_hwDevice->setViewport(rasterWidth, rasterHeight) < 0) {
+			closeHardwareMode();
+			return false;
+		}
+	}
+
+	return true;
+}
+
+bool Gk3Engine::openComposition(int32 width, int32 height, int32 rasterWidth, int32 rasterHeight) {
+	if (!_hwDevice->supportsComposition())
+		return false;
+
+	if (!_hwDevice->createComposition(width, height, rasterWidth, rasterHeight)) {
+		warning("Gk3Engine::openComposition(): the off-screen scene target could not be created, using the direct presentation");
+		return false;
+	}
+
+	_rasterWidth = rasterWidth;
+	_rasterHeight = rasterHeight;
+
+	if (ConfMan.hasKey("antialiasing") && ConfMan.getInt("antialiasing") != 0)
+		warning("Gk3Engine::openComposition(): the antialiasing setting is ignored, the off-screen scene target is not multisampled");
 
 	return true;
 }
@@ -793,6 +844,9 @@ void Gk3Engine::onNativeWindowResized() {
 	int32 windowWidth = g_system->getWidth();
 	int32 windowHeight = g_system->getHeight();
 
+	if (windowWidth <= 0 || windowHeight <= 0)
+		return;
+
 	if (windowWidth == _nativeWindowWidth && windowHeight == _nativeWindowHeight)
 		return;
 
@@ -807,21 +861,74 @@ void Gk3Engine::onNativeWindowResized() {
 void Gk3Engine::applyNativeResize() {
 	_nativeResizePending = false;
 
-	int32 width;
-	int32 height;
+	int32 rasterWidth;
+	int32 rasterHeight;
 
-	computeNativeFit(_nativeWindowWidth, _nativeWindowHeight, &width, &height);
+	computeNativeFit(_nativeWindowWidth, _nativeWindowHeight, &rasterWidth, &rasterHeight);
 
-	if (width == _startupWidth && height == _startupHeight)
-		return;
+	if (_uiComposite)
+		limitRasterSize(&rasterWidth, &rasterHeight);
+
+	int32 width = rasterWidth;
+	int32 height = rasterHeight;
+
+	if (_uiComposite && height > kNativeLogicalHeight) {
+		width = kNativeLogicalWidth;
+		height = kNativeLogicalHeight;
+	}
+
+	if (width == _startupWidth && height == _startupHeight) {
+		if (_uiComposite && (rasterWidth != _rasterWidth || rasterHeight != _rasterHeight)) {
+			if (rasterWidth != _compositionFailedWidth) {
+				if (_hwDevice->resizeComposition(rasterWidth, rasterHeight)) {
+					_rasterWidth = rasterWidth;
+					_rasterHeight = rasterHeight;
+					invalidateScreen();
+					restoreSceneTarget();
+					return;
+				}
+
+				_compositionFailedWidth = rasterWidth;
+				warning("Gk3Engine::applyNativeResize(): the scene target could not be resized, restarting");
+			}
+		} else {
+			return;
+		}
+	}
 
 	_registry->setDisplayConfig(_displayConfig.rendererType, width, height, g_system->getFeatureState(OSystem::kFeatureFullscreenMode));
+	postRestartMessage();
+}
+
+void Gk3Engine::limitRasterSize(int32 *width, int32 *height) const {
+	int32 maximum = _hwDevice->getMaxCompositionSize();
+
+	if (maximum <= 0 || (*width <= maximum && *height <= maximum))
+		return;
+
+	*width = maximum & ~3;
+	*height = *width * 3 / 4;
+}
+
+void Gk3Engine::recoverFromContextLoss() {
+	warning("Gk3Engine::recoverFromContextLoss(): the graphics context was lost, rebuilding the device objects");
+
+	if (_hwDevice->recoverContext()) {
+		invalidateScreen();
+		restoreSceneTarget();
+		return;
+	}
+
+	warning("Gk3Engine::recoverFromContextLoss(): the device objects could not be rebuilt, restarting");
 	postRestartMessage();
 }
 
 void Gk3Engine::closeHardwareMode() {
 	delete _hwDevice;
 	_hwDevice = nullptr;
+	_uiComposite = false;
+	_rasterWidth = 0;
+	_rasterHeight = 0;
 }
 
 void Gk3Engine::fallBackToSoftwareRenderer() {
@@ -837,6 +944,8 @@ bool Gk3Engine::setupHardwareDisplay() {
 	_displayFlags = 0;
 	_nativeResolution = false;
 	_nativeResizePending = false;
+	_uiComposite = false;
+	_compositionFailedWidth = 0;
 	_startupWidth = _displayConfig.width;
 	_startupHeight = _displayConfig.height;
 	_rasterizerChoiceIndex = 0;
@@ -1001,7 +1110,7 @@ void Gk3Engine::releaseHardwareDisplay() {
 }
 
 void Gk3Engine::flushHardwareScene() {
-	if (!_hwDevice || getRasterState()->sceneDepth <= 0)
+	if (!_hwDevice || _uiComposite || getRasterState()->sceneDepth <= 0)
 		return;
 
 	Rect viewport;
@@ -1011,7 +1120,7 @@ void Gk3Engine::flushHardwareScene() {
 }
 
 void Gk3Engine::refreshHardwareScene() {
-	if (!_hwDevice || getRasterState()->sceneDepth <= 0)
+	if (!_hwDevice || _uiComposite || getRasterState()->sceneDepth <= 0)
 		return;
 
 	Rect viewport;

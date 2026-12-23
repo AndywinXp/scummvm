@@ -175,6 +175,11 @@ void Gk3Engine::setupDisplay() {
 	_presentBuffer = new byte[size];
 	memset(_presentBuffer, 0, size);
 
+	if (_uiComposite) {
+		_uiAlphaPixels = new byte[_startupWidth * _startupHeight];
+		memset(_uiAlphaPixels, 0, (size_t)(_startupWidth * _startupHeight));
+	}
+
 	_softRowOffsets = (int32 *)allocateCounted(sizeof(int32) * (_startupHeight + 1));
 
 	int32 row = 0;
@@ -190,6 +195,9 @@ void Gk3Engine::setupDisplay() {
 
 	_backBufferSurface = new GSurface(true);
 	_backBufferSurface->attach(_backBufferPixels, _startupWidth, _startupHeight, _displayPitch);
+
+	if (_uiComposite)
+		_backBufferSurface->setAlphaPlane(_uiAlphaPixels, _startupWidth);
 
 	if (!_hardwareRenderer)
 		_displayFlags |= 0x20;
@@ -220,6 +228,8 @@ void Gk3Engine::releaseDisplay() {
 	_zBufferPixels = nullptr;
 	delete[] _backBufferPixels;
 	_backBufferPixels = nullptr;
+	delete[] _uiAlphaPixels;
+	_uiAlphaPixels = nullptr;
 	delete _renderOptions;
 	_renderOptions = nullptr;
 	_gammaRampActive = false;
@@ -284,6 +294,21 @@ void Gk3Engine::presentBackBuffer(const Rect *clientRect) {
 
 	if (clientRect->left < 0 || clientRect->top < 0 || clientRect->right > _startupWidth || clientRect->bottom > _startupHeight) {
 		warning("Gk3Engine::presentBackBuffer(): the client rectangle is outside the back buffer");
+		return;
+	}
+
+	if (_uiComposite) {
+		Rect full(0, 0, _startupWidth, _startupHeight);
+
+		_hwDevice->uploadUi(_backBufferPixels, _displayPitch, _uiAlphaPixels, _startupWidth, &full);
+		_hwDevice->presentComposite();
+
+		if (_hwDevice->isContextLost()) {
+			recoverFromContextLoss();
+			return;
+		}
+
+		g_system->updateScreen();
 		return;
 	}
 

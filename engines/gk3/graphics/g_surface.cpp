@@ -64,7 +64,7 @@ static const char *const kSurfaceFormatNames[8] = { "SCREEN", "TEXTURE", "ATEXTU
 
 static const int32 kMaxTextureSizeTable[9] = { 64, 64, 128, 64, 128, 256, 0, 0, 0 };
 
-GSurface::GSurface(bool systemMemory) : _flags(0), _format(0), _colorKeyPixel(0), _solidPixel(0xFFFF), _pixels(nullptr), _ownsPixels(false), _lockedBits(nullptr), _lockCount(0), _size(0, 0), _requestedSize(0, 0), _pitch(0), _mipMapCount(1), _mipPixels(nullptr), _modified(false), _writeLocked(false) {
+GSurface::GSurface(bool systemMemory) : _flags(0), _format(0), _colorKeyPixel(0), _solidPixel(0xFFFF), _pixels(nullptr), _ownsPixels(false), _lockedBits(nullptr), _lockCount(0), _size(0, 0), _requestedSize(0, 0), _pitch(0), _mipMapCount(1), _mipPixels(nullptr), _modified(false), _writeLocked(false), _alphaPlane(nullptr), _alphaPitch(0), _alphaClampWarned(false) {
 	if (systemMemory)
 		_flags = 0x30;
 }
@@ -182,6 +182,22 @@ void GSurface::release() {
 	delete[] _mipPixels;
 	_mipPixels = nullptr;
 	_mipMapCount = 0;
+	_alphaPlane = nullptr;
+	_alphaPitch = 0;
+}
+
+void GSurface::setAlphaPlane(byte *plane, int32 pitch) {
+	_alphaPlane = plane;
+	_alphaPitch = plane ? pitch : 0;
+	_alphaClampWarned = false;
+}
+
+void GSurface::warnAlphaClamp(const char *reason) {
+	if (_alphaClampWarned)
+		return;
+
+	_alphaClampWarned = true;
+	warning("GSurface::warnAlphaClamp(): %s, the alpha plane path clamps it", reason);
 }
 
 int32 GSurface::create(int32 width, int32 height, int format, int flags, int mode) {
@@ -724,6 +740,10 @@ bool GSurface::blitRects(GSurface *source, const Rect *destinationRect, const Re
 		source->unlock();
 		((uint16 *)lock(2))[destinationRect->left + destinationRect->top * (_pitch >> 1)] = pixel;
 		unlock();
+
+		if (_alphaPlane && (_flags & kFlagSolid) == 0)
+			_alphaPlane[destinationRect->left + destinationRect->top * _alphaPitch] = 255;
+
 		return true;
 	}
 
@@ -759,6 +779,9 @@ bool GSurface::copyPixels(const Rect *destinationRect, GSurface *source, const R
 	}
 
 	_modified = true;
+
+	if (_alphaPlane)
+		return copyPixelsWithAlpha(destinationRect, source, sourceRect, useColorKey);
 
 	uint16 key = source->_colorKeyPixel;
 	bool overlapping = _pixels == source->_pixels;
@@ -824,6 +847,122 @@ bool GSurface::copyPixels(const Rect *destinationRect, GSurface *source, const R
 
 			if (!useColorKey || pixel != key)
 				out[x] = pixel;
+
+			sourceX += stepX;
+		}
+
+		sourceY += stepY;
+	}
+
+	return true;
+}
+
+bool GSurface::copyPixelsWithAlpha(const Rect *destinationRect, GSurface *source, const Rect *sourceRect, bool useColorKey) {
+	int32 destinationWidth = destinationRect->right - destinationRect->left;
+	int32 destinationHeight = destinationRect->bottom - destinationRect->top;
+	int32 sourceWidth = sourceRect->right - sourceRect->left;
+	int32 sourceHeight = sourceRect->bottom - sourceRect->top;
+	uint16 key = source->_colorKeyPixel;
+	bool overlapping = _pixels == source->_pixels;
+	bool sourceHasAlpha = source->_alphaPlane != nullptr && (source->_flags & kFlagSolid) == 0;
+
+	if (destinationWidth == sourceWidth && destinationHeight == sourceHeight) {
+		int32 firstRow = 0;
+		int32 endRow = destinationHeight;
+		int32 rowStep = 1;
+
+		if (overlapping && destinationRect->top > sourceRect->top) {
+			firstRow = destinationHeight - 1;
+			endRow = -1;
+			rowStep = -1;
+		}
+
+		for (int32 y = firstRow; y != endRow; y += rowStep) {
+			const uint16 *in = (const uint16 *)(source->_pixels + (sourceRect->top + y) * source->_pitch) + sourceRect->left;
+			uint16 *out = (uint16 *)(_pixels + (destinationRect->top + y) * _pitch) + destinationRect->left;
+			const byte *alphaIn = nullptr;
+			byte *alphaOut = _alphaPlane + (destinationRect->top + y) * _alphaPitch + destinationRect->left;
+
+			if (sourceHasAlpha)
+				alphaIn = source->_alphaPlane + (sourceRect->top + y) * source->_alphaPitch + sourceRect->left;
+
+			if (!useColorKey) {
+				memmove(out, in, 2 * destinationWidth);
+
+				if (alphaIn)
+					memmove(alphaOut, alphaIn, destinationWidth);
+				else
+					memset(alphaOut, 255, destinationWidth);
+			} else if (overlapping && out > in) {
+				for (int32 x = destinationWidth - 1; x >= 0; x--) {
+					if (in[x] != key) {
+						out[x] = in[x];
+						alphaOut[x] = alphaIn ? alphaIn[x] : 255;
+					}
+				}
+			} else {
+				for (int32 x = 0; x < destinationWidth; x++) {
+					if (in[x] != key) {
+						out[x] = in[x];
+						alphaOut[x] = alphaIn ? alphaIn[x] : 255;
+					}
+				}
+			}
+		}
+
+		return true;
+	}
+
+	Common::Array<byte> copy;
+	Common::Array<byte> alphaCopy;
+	const byte *sourceBase = source->_pixels + sourceRect->top * source->_pitch + 2 * sourceRect->left;
+	int32 sourcePitch = source->_pitch;
+	const byte *alphaBase = nullptr;
+	int32 alphaPitch = 0;
+
+	if (sourceHasAlpha) {
+		alphaBase = source->_alphaPlane + sourceRect->top * source->_alphaPitch + sourceRect->left;
+		alphaPitch = source->_alphaPitch;
+	}
+
+	if (overlapping) {
+		copy.resize(2 * sourceWidth * sourceHeight);
+
+		for (int32 y = 0; y < sourceHeight; y++)
+			memcpy(&copy[2 * sourceWidth * y], sourceBase + y * sourcePitch, 2 * sourceWidth);
+
+		sourceBase = &copy[0];
+		sourcePitch = 2 * sourceWidth;
+
+		if (alphaBase) {
+			alphaCopy.resize(sourceWidth * sourceHeight);
+
+			for (int32 y = 0; y < sourceHeight; y++)
+				memcpy(&alphaCopy[sourceWidth * y], alphaBase + y * alphaPitch, sourceWidth);
+
+			alphaBase = &alphaCopy[0];
+			alphaPitch = sourceWidth;
+		}
+	}
+
+	int32 stepX = (int32)(((int64)sourceWidth << 16) / destinationWidth);
+	int32 stepY = (int32)(((int64)sourceHeight << 16) / destinationHeight);
+	int32 sourceY = 0;
+
+	for (int32 y = 0; y < destinationHeight; y++) {
+		const uint16 *in = (const uint16 *)(sourceBase + (sourceY >> 16) * sourcePitch);
+		uint16 *out = (uint16 *)(_pixels + (destinationRect->top + y) * _pitch) + destinationRect->left;
+		byte *alphaOut = _alphaPlane + (destinationRect->top + y) * _alphaPitch + destinationRect->left;
+		const byte *alphaIn = alphaBase ? alphaBase + (sourceY >> 16) * alphaPitch : nullptr;
+		int32 sourceX = 0;
+
+		for (int32 x = 0; x < destinationWidth; x++) {
+			uint16 pixel = in[sourceX >> 16];
+
+			if (!useColorKey || pixel != key) {
+				out[x] = pixel;
+				alphaOut[x] = alphaIn ? alphaIn[sourceX >> 16] : 255;
+			}
 
 			sourceX += stepX;
 		}
@@ -937,6 +1076,19 @@ void GSurface::fillRect(uint32 color, const Rect *rect, const BlitFx *fx) {
 	}
 
 	_modified = true;
+
+	if (_alphaPlane) {
+		for (int32 y = clipped.top; y < clipped.bottom; y++) {
+			uint16 *out = (uint16 *)(_pixels + y * _pitch);
+
+			for (int32 x = clipped.left; x < clipped.right; x++)
+				out[x] = pixel;
+
+			memset(_alphaPlane + y * _alphaPitch + clipped.left, 255, clipped.right - clipped.left);
+		}
+
+		return;
+	}
 
 	for (int32 y = clipped.top; y < clipped.bottom; y++) {
 		uint16 *out = (uint16 *)(_pixels + y * _pitch);
@@ -1853,6 +2005,11 @@ void GSprite::attachSurface(byte *pixels, int32 width, int32 height, int32 pitch
 	_flags = (_flags & ~6) | 2;
 }
 
+void GSprite::attachSurface(byte *pixels, int32 width, int32 height, int32 pitch, byte *alphaPlane, int32 alphaPitch) {
+	attachSurface(pixels, width, height, pitch);
+	_surface->setAlphaPlane(alphaPlane, alphaPitch);
+}
+
 void GSprite::setTransparent(uint8 transparent) {
 	touch();
 	_surface->setTransparent(transparent);
@@ -2191,6 +2348,12 @@ void GScreenBox::show() {
 
 	_savedPrimary.release();
 	_savedPrimary.create("Gk3ScreenGrabber", width, height, 0);
+
+	if (g_engine->isUiComposite()) {
+		_savedPrimaryAlpha.resize((uint32)(width * height));
+		g_engine->getSpriteObject(_savedPrimary.getHandle())->getSurface()->setAlphaPlane(&_savedPrimaryAlpha[0], width);
+	}
+
 	_savedPrimary.blitFrom(g_engine->getPrimarySprite(), &origin, &_boxRect);
 	g_engine->getSpriteObject(_savedPrimary.getHandle())->setVisible(false);
 
@@ -2212,6 +2375,7 @@ void GScreenBox::show() {
 
 	g_engine->blitSprite(g_engine->getSecondarySprite(), _composedSprite.getHandle(), &secondaryPosition, nullptr, nullptr);
 	g_engine->blitSprite(g_engine->getPrimarySprite(), _composedSprite.getHandle(), &primaryPosition, nullptr, nullptr);
+	g_engine->presentUiNow();
 }
 
 void GScreenBox::hide() {
@@ -2247,6 +2411,7 @@ void GScreenBox::setScreenState(bool state) {
 
 			g_engine->blitSprite(g_engine->getSecondarySprite(), _composedSprite.getHandle(), &secondaryPosition, nullptr, nullptr);
 			g_engine->blitSprite(g_engine->getPrimarySprite(), _composedSprite.getHandle(), &primaryPosition, nullptr, nullptr);
+			g_engine->presentUiNow();
 		}
 	} else if (_savedSecondary.getHandle()) {
 		Rect shifted;
@@ -2258,6 +2423,7 @@ void GScreenBox::setScreenState(bool state) {
 
 		g_engine->blitSprite(g_engine->getSecondarySprite(), _savedSecondary.getHandle(), &secondaryPosition, nullptr, nullptr);
 		g_engine->blitSprite(g_engine->getPrimarySprite(), _savedPrimary.getHandle(), &primaryPosition, nullptr, nullptr);
+		g_engine->presentUiNow();
 	}
 }
 

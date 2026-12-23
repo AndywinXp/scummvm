@@ -110,6 +110,25 @@ public:
 	void flushToBackBuffer(byte *pixels, int32 pitch, const Rect *rect) override;
 	void present(const byte *pixels, int32 pitch) override;
 
+	bool supportsComposition() override;
+	bool createComposition(int32 logicalWidth, int32 logicalHeight, int32 rasterWidth, int32 rasterHeight) override;
+	void clearSceneColor(const Rect *rect, byte red, byte green, byte blue) override;
+	void uploadUi(const byte *pixels, int32 pitch, const byte *alpha, int32 alphaPitch, const Rect *rect) override;
+	void presentComposite() override;
+	bool resizeComposition(int32 rasterWidth, int32 rasterHeight) override;
+	int32 getMaxCompositionSize() override;
+	bool isContextLost() const override { return _contextLost; }
+	bool recoverContext() override;
+	bool readComposite(byte *destination, int32 pitch, const Rect *rect, bool withCursor) override;
+	bool readCompositeRaster(byte *destination, int32 pitch, const Rect *rect, bool withCursor) override;
+	void bakeUiIntoScene(const Rect *rect) override;
+	void uploadCursor(const byte *pixels, int32 pitch, const byte *alpha, int32 alphaPitch, int32 width, int32 height) override;
+	void setCursorPosition(float left, float top) override;
+	void hideCursor() override;
+	bool beginOffscreenScene(int32 width, int32 height) override;
+	bool endOffscreenScene(byte *destination, int32 pitch, const Rect *rect) override;
+	void getPresentOrigin(int32 *left, int32 *top) const override;
+
 	void removeTexture(HwTextureOpenGL *texture);
 	bool hasAnisotropy() const { return _anisotropy; }
 	float getMaxAnisotropy() const { return _maxAnisotropy; }
@@ -135,6 +154,21 @@ private:
 	void drawBackBuffer(const byte *pixels, int32 pitch, const Rect *rect, bool applyGamma = false);
 	bool ensureGammaProgram();
 	bool clampRect(const Rect *rect, Rect *clamped) const;
+	bool ensureCompositeProgram();
+	bool ensureReadTarget();
+	void enterScene();
+	void leaveScene();
+	void destroyComposition();
+	void getSceneScissor(const Rect &area, int32 *x, int32 *y, int32 *width, int32 *height) const;
+	void getRasterArea(const Rect &area, Rect *raster) const;
+	bool createSceneTarget(int32 width, int32 height, GLuint *framebuffer, GLuint *color, GLuint *depth);
+	void destroyReadTarget();
+	bool isContextAlive() const;
+	bool readCompositeArea(byte *destination, int32 pitch, const Rect *rect, bool withCursor, bool atRasterSize);
+	void drawCompositeQuad(bool applyGamma, bool withCursor, float uiScale, bool downscaleScene);
+	bool ensureOffscreenTarget(int32 width, int32 height);
+	void destroyOffscreenTarget();
+	void ensureColorTables();
 
 	static float bitsToFloat(uint32 bits);
 	static GLenum mapCompare(uint32 value);
@@ -173,6 +207,46 @@ private:
 	GLuint _importTexture;
 	float _depthUnit;
 
+	bool _compositionReady;
+	int32 _rasterWidth;
+	int32 _rasterHeight;
+	GLuint _sceneFramebuffer;
+	GLuint _sceneColor;
+	GLuint _sceneDepthBuffer;
+	GLuint _uiColorTexture;
+	GLuint _uiAlphaTexture;
+	GLuint _compositeProgram;
+	GLint _compositeExponentLocation;
+	GLint _compositeGammaLocation;
+	GLint _compositeCursorOnLocation;
+	GLint _compositeCursorRectLocation;
+	GLint _compositeLogicalSizeLocation;
+	GLint _compositeUiScaleLocation;
+	GLint _compositeSceneStepLocation;
+	bool _compositeFailed;
+	bool _contextLost;
+	uint32 _probeCount;
+	GLuint _cursorTexture;
+	int32 _cursorWidth;
+	int32 _cursorHeight;
+	bool _cursorVisible;
+	float _cursorLeft;
+	float _cursorTop;
+	Common::Array<byte> _cursorImage;
+	GLuint _offscreenFramebuffer;
+	GLuint _offscreenColor;
+	GLuint _offscreenDepthBuffer;
+	int32 _offscreenWidth;
+	int32 _offscreenHeight;
+	int32 _offscreenLogicalWidth;
+	int32 _offscreenLogicalHeight;
+	bool _offscreenActive;
+	GLuint _readFramebuffer;
+	GLuint _readColor;
+	GLint _hostFramebuffer;
+	int32 _sceneBindCount;
+	bool _sceneBound;
+
 	uint32 _renderState[kRenderStateCount];
 	uint32 _appliedRenderState[kRenderStateCount];
 	uint32 _stageState[kStageCount][kStageStateCount];
@@ -199,6 +273,7 @@ public:
 	void applySampler(uint32 address, uint32 magFilter, uint32 minFilter, uint32 mipFilter, uint32 maxMipLevel, uint32 maxAnisotropy);
 	void evict();
 	void detach();
+	void abandon();
 
 private:
 	void upload();
@@ -249,6 +324,45 @@ HwDeviceOpenGL::HwDeviceOpenGL() {
 	_importHeight = 0;
 	_importTexture = 0;
 	_depthUnit = 1.0f;
+
+	_compositionReady = false;
+	_rasterWidth = 0;
+	_rasterHeight = 0;
+	_sceneFramebuffer = 0;
+	_sceneColor = 0;
+	_sceneDepthBuffer = 0;
+	_uiColorTexture = 0;
+	_uiAlphaTexture = 0;
+	_compositeProgram = 0;
+	_compositeExponentLocation = -1;
+	_compositeGammaLocation = -1;
+	_compositeCursorOnLocation = -1;
+	_compositeCursorRectLocation = -1;
+	_compositeLogicalSizeLocation = -1;
+	_compositeUiScaleLocation = -1;
+	_compositeSceneStepLocation = -1;
+	_compositeFailed = false;
+	_contextLost = false;
+	_probeCount = 0;
+	_cursorTexture = 0;
+	_cursorWidth = 0;
+	_cursorHeight = 0;
+	_cursorVisible = false;
+	_cursorLeft = 0.0f;
+	_cursorTop = 0.0f;
+	_offscreenFramebuffer = 0;
+	_offscreenColor = 0;
+	_offscreenDepthBuffer = 0;
+	_offscreenWidth = 0;
+	_offscreenHeight = 0;
+	_offscreenLogicalWidth = 0;
+	_offscreenLogicalHeight = 0;
+	_offscreenActive = false;
+	_readFramebuffer = 0;
+	_readColor = 0;
+	_hostFramebuffer = 0;
+	_sceneBindCount = 0;
+	_sceneBound = false;
 
 	for (int32 state = 0; state < kRenderStateCount; state++) {
 		_renderState[state] = 0;
@@ -310,10 +424,16 @@ HwDeviceOpenGL::~HwDeviceOpenGL() {
 
 	if (_gammaProgram != 0)
 		glDeleteProgram(_gammaProgram);
+
+	destroyComposition();
 }
 
 bool HwDeviceOpenGL::setGamma(float gamma) {
 	_gamma = gamma;
+
+	if (_compositionReady)
+		return true;
+
 	return OpenGLContext.enginesShadersSupported && !_gammaFailed;
 }
 
@@ -580,6 +700,9 @@ void HwDeviceOpenGL::getTextureFormats(HwPixelFormat *opaque, HwPixelFormat *max
 }
 
 int32 HwDeviceOpenGL::beginScene() {
+	if (_compositionReady)
+		enterScene();
+
 	_frameDirty = true;
 	invalidateState();
 	return 0;
@@ -587,6 +710,10 @@ int32 HwDeviceOpenGL::beginScene() {
 
 int32 HwDeviceOpenGL::endScene() {
 	neutralizeState();
+
+	if (_compositionReady)
+		leaveScene();
+
 	return 0;
 }
 
@@ -738,6 +865,12 @@ int32 HwDeviceOpenGL::setViewport(int32 width, int32 height) {
 
 	_width = width;
 	_height = height;
+
+	if (!_compositionReady) {
+		_rasterWidth = width;
+		_rasterHeight = height;
+	}
+
 	setWindowSize(_windowWidth, _windowHeight);
 
 	if (_multitexture)
@@ -789,13 +922,23 @@ int32 HwDeviceOpenGL::setViewport(int32 width, int32 height) {
 void HwDeviceOpenGL::setWindowSize(int32 width, int32 height) {
 	_windowWidth = width;
 	_windowHeight = height;
-	_originX = width > _width ? (width - _width) / 2 : 0;
-	_originY = height > _height ? (height - _height) / 2 : 0;
+	_originX = width > _rasterWidth ? (width - _rasterWidth) / 2 : 0;
+	_originY = height > _rasterHeight ? (height - _rasterHeight) / 2 : 0;
 	_frameDirty = true;
 }
 
+void HwDeviceOpenGL::getPresentOrigin(int32 *left, int32 *top) const {
+	*left = _originX;
+	*top = _windowHeight > 0 ? _windowHeight - _rasterHeight - _originY : 0;
+}
+
 void HwDeviceOpenGL::setupFrame() {
-	glViewport(_originX, _originY, _width, _height);
+	if (_sceneBound && _offscreenActive)
+		glViewport(0, _offscreenHeight - _rasterHeight, _rasterWidth, _rasterHeight);
+	else if (_sceneBound)
+		glViewport(0, 0, _rasterWidth, _rasterHeight);
+	else
+		glViewport(_originX, _originY, _rasterWidth, _rasterHeight);
 
 	glDisable(GL_SCISSOR_TEST);
 	glDisable(GL_STENCIL_TEST);
@@ -807,7 +950,7 @@ void HwDeviceOpenGL::setupFrame() {
 	glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 	glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_NICEST);
 	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-	glLineWidth(1.0f);
+	glLineWidth(_sceneBound && _rasterHeight > _height ? (float)_rasterHeight / (float)_height : 1.0f);
 
 	int32 unitCount = _multitexture ? kStageCount : 1;
 
@@ -1243,18 +1386,54 @@ int32 HwDeviceOpenGL::clearDepth(const Rect *rect) {
 	if (!clampRect(rect, &area))
 		return kHwFailure;
 
+	if (_compositionReady)
+		enterScene();
+
 	if (_frameDirty)
 		setupFrame();
 
+	int32 scissorX;
+	int32 scissorY;
+	int32 scissorWidth;
+	int32 scissorHeight;
+
+	getSceneScissor(area, &scissorX, &scissorY, &scissorWidth, &scissorHeight);
 	glEnable(GL_SCISSOR_TEST);
-	glScissor(_originX + area.left, _originY + _height - area.bottom, area.right - area.left, area.bottom - area.top);
+	glScissor(scissorX, scissorY, scissorWidth, scissorHeight);
 	glDepthMask(GL_TRUE);
 	glClearDepth(1.0);
 	glClear(GL_DEPTH_BUFFER_BIT);
 	glDisable(GL_SCISSOR_TEST);
 
 	_appliedRenderState[kHwStateZWriteEnable] = kInvalidState;
+
+	if (_compositionReady)
+		leaveScene();
+
 	return 0;
+}
+
+void HwDeviceOpenGL::getRasterArea(const Rect &area, Rect *raster) const {
+	raster->left = area.left * _rasterWidth / _width;
+	raster->right = (area.right * _rasterWidth + _width - 1) / _width;
+	raster->top = area.top * _rasterHeight / _height;
+	raster->bottom = (area.bottom * _rasterHeight + _height - 1) / _height;
+}
+
+void HwDeviceOpenGL::getSceneScissor(const Rect &area, int32 *x, int32 *y, int32 *width, int32 *height) const {
+	int32 originX = _sceneBound ? 0 : _originX;
+	int32 originY = _sceneBound ? 0 : _originY;
+	Rect raster;
+
+	if (_sceneBound && _offscreenActive)
+		originY = _offscreenHeight - _rasterHeight;
+
+	getRasterArea(area, &raster);
+
+	*x = originX + raster.left;
+	*y = originY + _rasterHeight - raster.bottom;
+	*width = raster.right - raster.left;
+	*height = raster.bottom - raster.top;
 }
 
 HwTexture *HwDeviceOpenGL::createTexture(const HwTextureImage *levels, int32 levelCount, int32 format, bool filtered) {
@@ -1402,13 +1581,7 @@ void HwDeviceOpenGL::exportViewport(byte *pixels, int32 pitch, const Rect *rect)
 	glPixelStorei(GL_PACK_ALIGNMENT, 4);
 	glReadPixels(_originX + area.left, _originY + _height - area.bottom, areaWidth, areaHeight, GL_RGBA, GL_UNSIGNED_BYTE, &_readback[0]);
 
-	if (_toRed[255] == 0) {
-		for (int32 i = 0; i < 256; i++) {
-			_toRed[i] = (uint16)(((i * 31 * 2 + 255) / 510) << 11);
-			_toGreen[i] = (uint16)(((i * 63 * 2 + 255) / 510) << 5);
-			_toBlue[i] = (uint16)((i * 31 * 2 + 255) / 510);
-		}
-	}
+	ensureColorTables();
 
 	for (int32 row = 0; row < areaHeight; row++) {
 		uint16 *out = (uint16 *)(pixels + (area.top + row) * pitch + area.left * 2);
@@ -1416,6 +1589,17 @@ void HwDeviceOpenGL::exportViewport(byte *pixels, int32 pitch, const Rect *rect)
 
 		for (int32 x = 0; x < areaWidth; x++, in += 4)
 			out[x] = _toRed[in[0]] | _toGreen[in[1]] | _toBlue[in[2]];
+	}
+}
+
+void HwDeviceOpenGL::ensureColorTables() {
+	if (_toRed[255] != 0)
+		return;
+
+	for (int32 i = 0; i < 256; i++) {
+		_toRed[i] = (uint16)(((i * 31 * 2 + 255) / 510) << 11);
+		_toGreen[i] = (uint16)(((i * 63 * 2 + 255) / 510) << 5);
+		_toBlue[i] = (uint16)((i * 31 * 2 + 255) / 510);
 	}
 }
 
@@ -1435,6 +1619,1002 @@ void HwDeviceOpenGL::present(const byte *pixels, int32 pitch) {
 	}
 
 	drawBackBuffer(pixels, pitch, &full, true);
+}
+
+bool HwDeviceOpenGL::supportsComposition() {
+	queryCapabilities();
+
+	if (!_usable || !_combine || !_multitexture || _compositeFailed)
+		return false;
+
+	if (!OpenGLContext.framebufferObjectSupported || !OpenGLContext.enginesShadersSupported)
+		return false;
+
+	if (!OpenGLContext.packedPixelsSupported || !OpenGLContext.NPOTSupported || !OpenGLContext.unpackSubImageSupported)
+		return false;
+
+	GLint units = 0;
+
+	glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &units);
+	return units >= 4;
+}
+
+bool HwDeviceOpenGL::ensureCompositeProgram() {
+	if (_compositeProgram != 0)
+		return true;
+
+	if (_compositeFailed)
+		return false;
+
+	static const char *const vertexSource =
+		"#version 110\n"
+		"void main() {\n"
+		"	gl_Position = ftransform();\n"
+		"	gl_TexCoord[0] = gl_MultiTexCoord0;\n"
+		"}\n";
+
+	static const char *const fragmentSource =
+		"#version 110\n"
+		"uniform sampler2D scene;\n"
+		"uniform sampler2D uiColor;\n"
+		"uniform sampler2D uiAlpha;\n"
+		"uniform sampler2D cursorImage;\n"
+		"uniform float exponent;\n"
+		"uniform float gammaOn;\n"
+		"uniform float cursorOn;\n"
+		"uniform float uiScale;\n"
+		"uniform vec4 cursorRect;\n"
+		"uniform vec2 logicalSize;\n"
+		"uniform vec2 sceneStep;\n"
+		"vec4 fetchUi(vec2 uv) {\n"
+		"	return vec4(texture2D(uiColor, uv).rgb, texture2D(uiAlpha, uv).r);\n"
+		"}\n"
+		"vec4 sampleUi(vec2 uiUv) {\n"
+		"	if (uiScale <= 1.0)\n"
+		"		return fetchUi(uiUv);\n"
+		"	vec2 position = uiUv * logicalSize - 0.5;\n"
+		"	vec2 base = floor(position);\n"
+		"	vec2 weight = clamp((position - base - 0.5) * uiScale + 0.5, 0.0, 1.0);\n"
+		"	vec2 inverseSize = 1.0 / logicalSize;\n"
+		"	vec2 uv00 = (base + 0.5) * inverseSize;\n"
+		"	vec2 uv11 = (base + 1.5) * inverseSize;\n"
+		"	vec4 top = mix(fetchUi(uv00), fetchUi(vec2(uv11.x, uv00.y)), weight.x);\n"
+		"	vec4 bottom = mix(fetchUi(vec2(uv00.x, uv11.y)), fetchUi(uv11), weight.x);\n"
+		"	return mix(top, bottom, weight.y);\n"
+		"}\n"
+		"vec4 sampleCursor(vec2 texel) {\n"
+		"	if (uiScale <= 1.0)\n"
+		"		return texture2D(cursorImage, texel / cursorRect.zw);\n"
+		"	vec2 position = texel - 0.5;\n"
+		"	vec2 base = floor(position);\n"
+		"	vec2 weight = clamp((position - base - 0.5) * uiScale + 0.5, 0.0, 1.0);\n"
+		"	vec2 inverseSize = 1.0 / cursorRect.zw;\n"
+		"	vec2 uv00 = (base + 0.5) * inverseSize;\n"
+		"	vec2 uv11 = (base + 1.5) * inverseSize;\n"
+		"	vec4 top = mix(texture2D(cursorImage, uv00), texture2D(cursorImage, vec2(uv11.x, uv00.y)), weight.x);\n"
+		"	vec4 bottom = mix(texture2D(cursorImage, vec2(uv00.x, uv11.y)), texture2D(cursorImage, uv11), weight.x);\n"
+		"	return mix(top, bottom, weight.y);\n"
+		"}\n"
+		"void main() {\n"
+		"	vec2 uv = gl_TexCoord[0].xy;\n"
+		"	vec2 uiUv = vec2(uv.x, 1.0 - uv.y);\n"
+		"	vec3 sceneColor;\n"
+		"	if (sceneStep.x > 0.0) {\n"
+		"		sceneColor = vec3(0.0);\n"
+		"		for (int row = 0; row < 4; row++) {\n"
+		"			for (int column = 0; column < 4; column++) {\n"
+		"				vec2 offset = (vec2(float(column), float(row)) + 0.5) / 4.0 - 0.5;\n"
+		"				sceneColor += texture2D(scene, uv + offset * sceneStep).rgb;\n"
+		"			}\n"
+		"		}\n"
+		"		sceneColor /= 16.0;\n"
+		"	} else {\n"
+		"		sceneColor = texture2D(scene, uv).rgb;\n"
+		"	}\n"
+		"	vec4 ui = sampleUi(uiUv);\n"
+		"	vec3 color = clamp(ui.rgb + sceneColor * (1.0 - ui.a), 0.0, 1.0);\n"
+		"	vec2 cursorTexel = uiUv * logicalSize - cursorRect.xy;\n"
+		"	if (cursorOn > 0.5) {\n"
+		"		vec4 cursorColor = sampleCursor(cursorTexel);\n"
+		"		if (cursorTexel.x >= 0.0 && cursorTexel.x < cursorRect.z && cursorTexel.y >= 0.0 && cursorTexel.y < cursorRect.w)\n"
+		"			color = clamp(cursorColor.rgb + color * (1.0 - cursorColor.a), 0.0, 1.0);\n"
+		"	}\n"
+		"	if (gammaOn > 0.5)\n"
+		"		color = pow(color, vec3(exponent));\n"
+		"	gl_FragColor = vec4(color, 1.0);\n"
+		"}\n";
+
+	GLuint vertex = glCreateShader(GL_VERTEX_SHADER);
+	GLuint fragment = glCreateShader(GL_FRAGMENT_SHADER);
+	GLint status = 0;
+
+	glShaderSource(vertex, 1, &vertexSource, nullptr);
+	glCompileShader(vertex);
+	glGetShaderiv(vertex, GL_COMPILE_STATUS, &status);
+
+	if (status == GL_TRUE) {
+		glShaderSource(fragment, 1, &fragmentSource, nullptr);
+		glCompileShader(fragment);
+		glGetShaderiv(fragment, GL_COMPILE_STATUS, &status);
+
+		if (status != GL_TRUE) {
+			char log[1024];
+			GLsizei length = 0;
+
+			glGetShaderInfoLog(fragment, (GLsizei)sizeof(log) - 1, &length, log);
+			log[length] = 0;
+			warning("HwDeviceOpenGL::ensureCompositeProgram(): %s", log);
+		}
+	}
+
+	if (status == GL_TRUE) {
+		GLuint program = glCreateProgram();
+
+		glAttachShader(program, vertex);
+		glAttachShader(program, fragment);
+		glLinkProgram(program);
+		glGetProgramiv(program, GL_LINK_STATUS, &status);
+
+		if (status == GL_TRUE) {
+			_compositeProgram = program;
+			_compositeExponentLocation = glGetUniformLocation(program, "exponent");
+			_compositeGammaLocation = glGetUniformLocation(program, "gammaOn");
+			_compositeCursorOnLocation = glGetUniformLocation(program, "cursorOn");
+			_compositeCursorRectLocation = glGetUniformLocation(program, "cursorRect");
+			_compositeLogicalSizeLocation = glGetUniformLocation(program, "logicalSize");
+			_compositeUiScaleLocation = glGetUniformLocation(program, "uiScale");
+			_compositeSceneStepLocation = glGetUniformLocation(program, "sceneStep");
+			glUseProgram(program);
+			glUniform1i(glGetUniformLocation(program, "scene"), 0);
+			glUniform1i(glGetUniformLocation(program, "uiColor"), 1);
+			glUniform1i(glGetUniformLocation(program, "uiAlpha"), 2);
+			glUniform1i(glGetUniformLocation(program, "cursorImage"), 3);
+			glUseProgram(0);
+		} else {
+			glDeleteProgram(program);
+		}
+	}
+
+	glDeleteShader(vertex);
+	glDeleteShader(fragment);
+
+	if (_compositeProgram == 0) {
+		warning("HwDeviceOpenGL::ensureCompositeProgram(): the composition shader could not be built");
+		_compositeFailed = true;
+		return false;
+	}
+
+	return true;
+}
+
+bool HwDeviceOpenGL::createComposition(int32 logicalWidth, int32 logicalHeight, int32 rasterWidth, int32 rasterHeight) {
+	if (!supportsComposition())
+		return false;
+
+	if (!_viewportReady || logicalWidth != _width || logicalHeight != _height) {
+		warning("HwDeviceOpenGL::createComposition(): the logical size %dx%d does not match the viewport", logicalWidth, logicalHeight);
+		return false;
+	}
+
+	int32 maximum = getMaxCompositionSize();
+
+	if (rasterWidth <= 0 || rasterHeight <= 0 || rasterWidth > maximum || rasterHeight > maximum || logicalWidth > maximum || logicalHeight > maximum) {
+		warning("HwDeviceOpenGL::createComposition(): the raster size %dx%d is not supported", rasterWidth, rasterHeight);
+		return false;
+	}
+
+	destroyComposition();
+
+	for (int32 flush = 0; flush < 16 && glGetError() != GL_NO_ERROR; flush++) {
+	}
+
+	glActiveTexture(GL_TEXTURE0);
+	glDisable(GL_SCISSOR_TEST);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+
+	bool complete = createSceneTarget(rasterWidth, rasterHeight, &_sceneFramebuffer, &_sceneColor, &_sceneDepthBuffer);
+	Common::Array<byte> zeros((uint32)(logicalWidth * logicalHeight * 2));
+
+	memset(&zeros[0], 0, zeros.size());
+
+	glGenTextures(1, &_uiColorTexture);
+	glBindTexture(GL_TEXTURE_2D, _uiColorTexture);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, logicalWidth, logicalHeight, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, &zeros[0]);
+
+	glGenTextures(1, &_uiAlphaTexture);
+	glBindTexture(GL_TEXTURE_2D, _uiAlphaTexture);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE, logicalWidth, logicalHeight, 0, GL_LUMINANCE, GL_UNSIGNED_BYTE, &zeros[0]);
+
+	glGenTextures(1, &_cursorTexture);
+	glBindTexture(GL_TEXTURE_2D, _cursorTexture);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &zeros[0]);
+	_cursorWidth = 1;
+	_cursorHeight = 1;
+	_cursorVisible = false;
+
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+	glBindTexture(GL_TEXTURE_2D, _importTexture);
+
+	bool failed = !complete || glGetError() != GL_NO_ERROR || !ensureCompositeProgram();
+
+	if (failed) {
+		destroyComposition();
+		return false;
+	}
+
+	_rasterWidth = rasterWidth;
+	_rasterHeight = rasterHeight;
+	_depthUnit = 256.0f;
+	_compositionReady = true;
+	setWindowSize(_windowWidth, _windowHeight);
+	invalidateState();
+	return true;
+}
+
+bool HwDeviceOpenGL::createSceneTarget(int32 width, int32 height, GLuint *framebuffer, GLuint *color, GLuint *depth) {
+	GLint hostFramebuffer = 0;
+
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &hostFramebuffer);
+	glGenTextures(1, color);
+	glBindTexture(GL_TEXTURE_2D, *color);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+	glGenRenderbuffers(1, depth);
+	glBindRenderbuffer(GL_RENDERBUFFER, *depth);
+	glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
+	glBindRenderbuffer(GL_RENDERBUFFER, 0);
+
+	glGenFramebuffers(1, framebuffer);
+	glBindFramebuffer(GL_FRAMEBUFFER, *framebuffer);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, *color, 0);
+	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, *depth);
+
+	bool complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+
+	if (complete) {
+		glViewport(0, 0, width, height);
+		glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+		glDepthMask(GL_TRUE);
+		glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+		glClearDepth(1.0);
+		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	}
+
+	glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)hostFramebuffer);
+	return complete;
+}
+
+void HwDeviceOpenGL::destroyReadTarget() {
+	if (_readFramebuffer != 0)
+		glDeleteFramebuffers(1, &_readFramebuffer);
+
+	if (_readColor != 0)
+		glDeleteTextures(1, &_readColor);
+
+	_readFramebuffer = 0;
+	_readColor = 0;
+}
+
+bool HwDeviceOpenGL::resizeComposition(int32 rasterWidth, int32 rasterHeight) {
+	if (!_compositionReady || _sceneBindCount > 0 || _offscreenActive)
+		return false;
+
+	int32 maximum = getMaxCompositionSize();
+
+	if (rasterWidth < _width || rasterHeight < _height || rasterWidth > maximum || rasterHeight > maximum) {
+		warning("HwDeviceOpenGL::resizeComposition(): the raster size %dx%d is not supported", rasterWidth, rasterHeight);
+		return false;
+	}
+
+	for (int32 flush = 0; flush < 16 && glGetError() != GL_NO_ERROR; flush++) {
+	}
+
+	GLuint framebuffer = 0;
+	GLuint color = 0;
+	GLuint depth = 0;
+
+	glActiveTexture(GL_TEXTURE0);
+	glDisable(GL_SCISSOR_TEST);
+
+	bool created = createSceneTarget(rasterWidth, rasterHeight, &framebuffer, &color, &depth) && glGetError() == GL_NO_ERROR;
+
+	glBindTexture(GL_TEXTURE_2D, _importTexture);
+
+	if (!created) {
+		glDeleteFramebuffers(1, &framebuffer);
+		glDeleteRenderbuffers(1, &depth);
+		glDeleteTextures(1, &color);
+		return false;
+	}
+
+	glDeleteFramebuffers(1, &_sceneFramebuffer);
+	glDeleteRenderbuffers(1, &_sceneDepthBuffer);
+	glDeleteTextures(1, &_sceneColor);
+	_sceneFramebuffer = framebuffer;
+	_sceneDepthBuffer = depth;
+	_sceneColor = color;
+	destroyReadTarget();
+	destroyOffscreenTarget();
+	_rasterWidth = rasterWidth;
+	_rasterHeight = rasterHeight;
+	setWindowSize(_windowWidth, _windowHeight);
+	invalidateState();
+	return true;
+}
+
+int32 HwDeviceOpenGL::getMaxCompositionSize() {
+	queryCapabilities();
+
+	GLint renderbuffer = 0;
+	GLint viewport[2] = { 0, 0 };
+
+	glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &renderbuffer);
+	glGetIntegerv(GL_MAX_VIEWPORT_DIMS, viewport);
+	return MIN<int32>(MIN<int32>(_maxTextureSize, renderbuffer), MIN<int32>(viewport[0], viewport[1]));
+}
+
+bool HwDeviceOpenGL::isContextAlive() const {
+	if (!glIsTexture(_uiAlphaTexture))
+		return false;
+
+	GLint width = 0;
+	GLint height = 0;
+
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, _uiAlphaTexture);
+	glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
+	glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &height);
+	glBindTexture(GL_TEXTURE_2D, _importTexture);
+	return width == _width && height == _height;
+}
+
+bool HwDeviceOpenGL::recoverContext() {
+	int32 logicalWidth = _width;
+	int32 logicalHeight = _height;
+	int32 rasterWidth = _rasterWidth;
+	int32 rasterHeight = _rasterHeight;
+
+	for (uint32 index = 0; index < _textures.size(); index++)
+		_textures[index]->abandon();
+
+	_contextLost = false;
+	_compositionReady = false;
+	_queried = false;
+	_importTexture = 0;
+	_gammaProgram = 0;
+	_sceneFramebuffer = 0;
+	_sceneColor = 0;
+	_sceneDepthBuffer = 0;
+	_uiColorTexture = 0;
+	_uiAlphaTexture = 0;
+	_cursorTexture = 0;
+	_compositeProgram = 0;
+	_readFramebuffer = 0;
+	_readColor = 0;
+	_offscreenFramebuffer = 0;
+	_offscreenColor = 0;
+	_offscreenDepthBuffer = 0;
+	_offscreenWidth = 0;
+	_offscreenHeight = 0;
+	_offscreenActive = false;
+	_sceneBindCount = 0;
+	_sceneBound = false;
+	_cursorVisible = false;
+	queryCapabilities();
+
+	if (!_usable || setViewport(logicalWidth, logicalHeight) < 0)
+		return false;
+
+	return createComposition(logicalWidth, logicalHeight, rasterWidth, rasterHeight);
+}
+
+void HwDeviceOpenGL::destroyComposition() {
+	if (_sceneFramebuffer != 0)
+		glDeleteFramebuffers(1, &_sceneFramebuffer);
+
+	if (_sceneDepthBuffer != 0)
+		glDeleteRenderbuffers(1, &_sceneDepthBuffer);
+
+	if (_sceneColor != 0)
+		glDeleteTextures(1, &_sceneColor);
+
+	if (_uiColorTexture != 0)
+		glDeleteTextures(1, &_uiColorTexture);
+
+	if (_uiAlphaTexture != 0)
+		glDeleteTextures(1, &_uiAlphaTexture);
+
+	if (_cursorTexture != 0)
+		glDeleteTextures(1, &_cursorTexture);
+
+	destroyOffscreenTarget();
+
+	if (_readFramebuffer != 0)
+		glDeleteFramebuffers(1, &_readFramebuffer);
+
+	if (_readColor != 0)
+		glDeleteTextures(1, &_readColor);
+
+	if (_compositeProgram != 0)
+		glDeleteProgram(_compositeProgram);
+
+	_sceneFramebuffer = 0;
+	_sceneDepthBuffer = 0;
+	_sceneColor = 0;
+	_uiColorTexture = 0;
+	_uiAlphaTexture = 0;
+	_cursorTexture = 0;
+	_cursorWidth = 0;
+	_cursorHeight = 0;
+	_cursorVisible = false;
+	_readFramebuffer = 0;
+	_readColor = 0;
+	_compositeProgram = 0;
+	_sceneBindCount = 0;
+	_sceneBound = false;
+
+	if (_compositionReady) {
+		_compositionReady = false;
+		_rasterWidth = _width;
+		_rasterHeight = _height;
+	}
+}
+
+void HwDeviceOpenGL::enterScene() {
+	if (_sceneBindCount++ != 0)
+		return;
+
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &_hostFramebuffer);
+	glBindFramebuffer(GL_FRAMEBUFFER, _offscreenActive ? _offscreenFramebuffer : _sceneFramebuffer);
+	_sceneBound = true;
+	_frameDirty = true;
+}
+
+void HwDeviceOpenGL::leaveScene() {
+	if (_sceneBindCount <= 0)
+		return;
+
+	if (--_sceneBindCount != 0)
+		return;
+
+	glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)_hostFramebuffer);
+	_sceneBound = false;
+	_frameDirty = true;
+}
+
+void HwDeviceOpenGL::clearSceneColor(const Rect *rect, byte red, byte green, byte blue) {
+	Rect area;
+
+	if (!_compositionReady || !clampRect(rect, &area))
+		return;
+
+	enterScene();
+
+	if (_frameDirty)
+		setupFrame();
+
+	int32 scissorX;
+	int32 scissorY;
+	int32 scissorWidth;
+	int32 scissorHeight;
+
+	getSceneScissor(area, &scissorX, &scissorY, &scissorWidth, &scissorHeight);
+	glEnable(GL_SCISSOR_TEST);
+	glScissor(scissorX, scissorY, scissorWidth, scissorHeight);
+	glClearColor((float)red / 255.0f, (float)green / 255.0f, (float)blue / 255.0f, 1.0f);
+	glClear(GL_COLOR_BUFFER_BIT);
+	glDisable(GL_SCISSOR_TEST);
+	leaveScene();
+}
+
+void HwDeviceOpenGL::uploadUi(const byte *pixels, int32 pitch, const byte *alpha, int32 alphaPitch, const Rect *rect) {
+	Rect area;
+
+	if (!_compositionReady || pixels == nullptr || alpha == nullptr || !clampRect(rect, &area))
+		return;
+
+	int32 areaWidth = area.right - area.left;
+	int32 areaHeight = area.bottom - area.top;
+
+	glActiveTexture(GL_TEXTURE0);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	glBindTexture(GL_TEXTURE_2D, _uiColorTexture);
+	glPixelStorei(GL_UNPACK_ROW_LENGTH, pitch / 2);
+	glTexSubImage2D(GL_TEXTURE_2D, 0, area.left, area.top, areaWidth, areaHeight, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, pixels + area.top * pitch + area.left * 2);
+	glBindTexture(GL_TEXTURE_2D, _uiAlphaTexture);
+	glPixelStorei(GL_UNPACK_ROW_LENGTH, alphaPitch);
+	glTexSubImage2D(GL_TEXTURE_2D, 0, area.left, area.top, areaWidth, areaHeight, GL_LUMINANCE, GL_UNSIGNED_BYTE, alpha + area.top * alphaPitch + area.left);
+	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+	glBindTexture(GL_TEXTURE_2D, _importTexture);
+}
+
+void HwDeviceOpenGL::drawCompositeQuad(bool applyGamma, bool withCursor, float uiScale, bool downscaleScene) {
+	bool useGamma = applyGamma && _gamma > 0.0f && _gamma != 1.0f;
+	bool useCursor = withCursor && _cursorVisible && _cursorWidth > 0 && _cursorHeight > 0;
+
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, _sceneColor);
+	glActiveTexture(GL_TEXTURE1);
+	glBindTexture(GL_TEXTURE_2D, _uiColorTexture);
+	glActiveTexture(GL_TEXTURE2);
+	glBindTexture(GL_TEXTURE_2D, _uiAlphaTexture);
+	glActiveTexture(GL_TEXTURE3);
+	glBindTexture(GL_TEXTURE_2D, _cursorTexture);
+	glActiveTexture(GL_TEXTURE0);
+
+	glDisable(GL_BLEND);
+	glDisable(GL_ALPHA_TEST);
+	glDisable(GL_DEPTH_TEST);
+	glDisable(GL_CULL_FACE);
+	glDisable(GL_POLYGON_OFFSET_FILL);
+	glDisable(GL_DITHER);
+	glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+
+	glUseProgram(_compositeProgram);
+	glUniform1f(_compositeGammaLocation, useGamma ? 1.0f : 0.0f);
+	glUniform1f(_compositeExponentLocation, useGamma ? 1.0f / _gamma : 1.0f);
+	glUniform1f(_compositeCursorOnLocation, useCursor ? 1.0f : 0.0f);
+	glUniform2f(_compositeLogicalSizeLocation, (float)_width, (float)_height);
+	glUniform1f(_compositeUiScaleLocation, uiScale);
+	glUniform2f(_compositeSceneStepLocation, downscaleScene ? 1.0f / (float)_width : 0.0f, downscaleScene ? 1.0f / (float)_height : 0.0f);
+
+	if (useCursor)
+		glUniform4f(_compositeCursorRectLocation, _cursorLeft - 1.0f, _cursorTop - 1.0f, (float)_cursorWidth, (float)_cursorHeight);
+	else
+		glUniform4f(_compositeCursorRectLocation, 0.0f, 0.0f, 1.0f, 1.0f);
+
+	glBegin(GL_TRIANGLE_STRIP);
+	glTexCoord2f(0.0f, 1.0f);
+	glVertex2f(-1.0f, 1.0f);
+	glTexCoord2f(0.0f, 0.0f);
+	glVertex2f(-1.0f, -1.0f);
+	glTexCoord2f(1.0f, 1.0f);
+	glVertex2f(1.0f, 1.0f);
+	glTexCoord2f(1.0f, 0.0f);
+	glVertex2f(1.0f, -1.0f);
+	glEnd();
+
+	glUseProgram(0);
+	glActiveTexture(GL_TEXTURE3);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	glActiveTexture(GL_TEXTURE2);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	glActiveTexture(GL_TEXTURE1);
+	glBindTexture(GL_TEXTURE_2D, 0);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, _importTexture);
+}
+
+void HwDeviceOpenGL::presentComposite() {
+	if (!_compositionReady)
+		return;
+
+	if ((++_probeCount & 7) == 0 && !isContextAlive()) {
+		_contextLost = true;
+		return;
+	}
+
+	glDisable(GL_SCISSOR_TEST);
+
+	if (_windowWidth > 0 && _windowHeight > 0 && (_windowWidth != _rasterWidth || _windowHeight != _rasterHeight)) {
+		glViewport(0, 0, _windowWidth, _windowHeight);
+		glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+		glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+		glClear(GL_COLOR_BUFFER_BIT);
+	}
+
+	_frameDirty = true;
+	setupFrame();
+	drawCompositeQuad(true, true, (float)_rasterHeight / (float)_height, false);
+	neutralizeState();
+}
+
+bool HwDeviceOpenGL::ensureReadTarget() {
+	if (_readFramebuffer != 0)
+		return true;
+
+	GLint hostFramebuffer = 0;
+
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &hostFramebuffer);
+	glActiveTexture(GL_TEXTURE0);
+	glGenTextures(1, &_readColor);
+	glBindTexture(GL_TEXTURE_2D, _readColor);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, _rasterWidth, _rasterHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+	glGenFramebuffers(1, &_readFramebuffer);
+	glBindFramebuffer(GL_FRAMEBUFFER, _readFramebuffer);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, _readColor, 0);
+
+	bool complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+
+	glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)hostFramebuffer);
+	glBindTexture(GL_TEXTURE_2D, _importTexture);
+
+	if (!complete) {
+		warning("HwDeviceOpenGL::ensureReadTarget(): the read-back target could not be created");
+		glDeleteFramebuffers(1, &_readFramebuffer);
+		glDeleteTextures(1, &_readColor);
+		_readFramebuffer = 0;
+		_readColor = 0;
+		return false;
+	}
+
+	return true;
+}
+
+bool HwDeviceOpenGL::readComposite(byte *destination, int32 pitch, const Rect *rect, bool withCursor) {
+	return readCompositeArea(destination, pitch, rect, withCursor, false);
+}
+
+bool HwDeviceOpenGL::readCompositeRaster(byte *destination, int32 pitch, const Rect *rect, bool withCursor) {
+	return readCompositeArea(destination, pitch, rect, withCursor, true);
+}
+
+bool HwDeviceOpenGL::readCompositeArea(byte *destination, int32 pitch, const Rect *rect, bool withCursor, bool atRasterSize) {
+	Rect area;
+	int32 targetWidth = atRasterSize ? _rasterWidth : _width;
+	int32 targetHeight = atRasterSize ? _rasterHeight : _height;
+
+	if (!_compositionReady || _sceneBindCount > 0 || destination == nullptr || rect == nullptr || !_viewportReady || !ensureReadTarget())
+		return false;
+
+	area.left = MAX<int32>(rect->left, 0);
+	area.top = MAX<int32>(rect->top, 0);
+	area.right = MIN<int32>(rect->right, targetWidth);
+	area.bottom = MIN<int32>(rect->bottom, targetHeight);
+	if (area.left >= area.right || area.top >= area.bottom)
+		return false;
+
+	int32 areaWidth = area.right - area.left;
+	int32 areaHeight = area.bottom - area.top;
+	uint32 needed = (uint32)(areaWidth * areaHeight * 4);
+	GLint hostFramebuffer = 0;
+
+	if (_readback.size() < needed)
+		_readback.resize(needed);
+
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &hostFramebuffer);
+	glBindFramebuffer(GL_FRAMEBUFFER, _readFramebuffer);
+	glDisable(GL_SCISSOR_TEST);
+	_frameDirty = true;
+	_sceneBound = false;
+	setupFrame();
+	glViewport(0, 0, targetWidth, targetHeight);
+
+	bool downscale = !atRasterSize && (_rasterWidth != _width || _rasterHeight != _height);
+	float uiScale = atRasterSize ? (float)_rasterHeight / (float)_height : 1.0f;
+
+	if (downscale) {
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, _sceneColor);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	}
+
+	drawCompositeQuad(false, withCursor, uiScale, downscale);
+
+	if (downscale) {
+		glActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, _sceneColor);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		glBindTexture(GL_TEXTURE_2D, _importTexture);
+	}
+
+	glPixelStorei(GL_PACK_ALIGNMENT, 4);
+	glReadPixels(area.left, targetHeight - area.bottom, areaWidth, areaHeight, GL_RGBA, GL_UNSIGNED_BYTE, &_readback[0]);
+	glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)hostFramebuffer);
+	neutralizeState();
+	_frameDirty = true;
+	ensureColorTables();
+
+	for (int32 row = 0; row < areaHeight; row++) {
+		uint16 *out = (uint16 *)(destination + (area.top - rect->top + row) * pitch + (area.left - rect->left) * 2);
+		const byte *in = &_readback[(uint32)((areaHeight - 1 - row) * areaWidth * 4)];
+
+		for (int32 x = 0; x < areaWidth; x++, in += 4)
+			out[x] = _toRed[in[0]] | _toGreen[in[1]] | _toBlue[in[2]];
+	}
+
+	return true;
+}
+
+void HwDeviceOpenGL::bakeUiIntoScene(const Rect *rect) {
+	Rect area;
+
+	if (!_compositionReady || _offscreenActive || !clampRect(rect, &area) || !ensureReadTarget())
+		return;
+
+	GLint hostFramebuffer = 0;
+	Rect raster;
+
+	getRasterArea(area, &raster);
+
+	int32 areaWidth = raster.right - raster.left;
+	int32 areaHeight = raster.bottom - raster.top;
+	int32 bottomUp = _rasterHeight - raster.bottom;
+
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &hostFramebuffer);
+	glBindFramebuffer(GL_FRAMEBUFFER, _readFramebuffer);
+	setupFrame();
+	glViewport(0, 0, _rasterWidth, _rasterHeight);
+	glEnable(GL_SCISSOR_TEST);
+	glScissor(raster.left, bottomUp, areaWidth, areaHeight);
+	drawCompositeQuad(false, false, (float)_rasterHeight / (float)_height, false);
+	glDisable(GL_SCISSOR_TEST);
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, _sceneColor);
+	glCopyTexSubImage2D(GL_TEXTURE_2D, 0, raster.left, bottomUp, raster.left, bottomUp, areaWidth, areaHeight);
+	glBindTexture(GL_TEXTURE_2D, _importTexture);
+	glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)hostFramebuffer);
+	neutralizeState();
+	_frameDirty = true;
+}
+
+void HwDeviceOpenGL::uploadCursor(const byte *pixels, int32 pitch, const byte *alpha, int32 alphaPitch, int32 width, int32 height) {
+	if (!_compositionReady || pixels == nullptr || alpha == nullptr || width <= 0 || height <= 0 || width + 2 > _maxTextureSize || height + 2 > _maxTextureSize) {
+		_cursorVisible = false;
+		return;
+	}
+
+	int32 paddedWidth = width + 2;
+	int32 paddedHeight = height + 2;
+	uint32 needed = (uint32)(paddedWidth * paddedHeight * 4);
+
+	if (_cursorImage.size() < needed)
+		_cursorImage.resize(needed);
+
+	memset(&_cursorImage[0], 0, needed);
+
+	for (int32 y = 0; y < height; y++) {
+		const uint16 *in = (const uint16 *)(pixels + y * pitch);
+		const byte *alphaIn = alpha + y * alphaPitch;
+		byte *out = &_cursorImage[(uint32)(((y + 1) * paddedWidth + 1) * 4)];
+
+		for (int32 x = 0; x < width; x++, out += 4) {
+			uint32 pixel = in[x];
+			uint32 red = (pixel >> 11) & 0x1F;
+			uint32 green = (pixel >> 5) & 0x3F;
+			uint32 blue = pixel & 0x1F;
+
+			out[0] = (byte)((red << 3) | (red >> 2));
+			out[1] = (byte)((green << 2) | (green >> 4));
+			out[2] = (byte)((blue << 3) | (blue >> 2));
+			out[3] = alphaIn[x];
+		}
+	}
+
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, _cursorTexture);
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+
+	if (paddedWidth != _cursorWidth || paddedHeight != _cursorHeight) {
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, paddedWidth, paddedHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, &_cursorImage[0]);
+		_cursorWidth = paddedWidth;
+		_cursorHeight = paddedHeight;
+	} else {
+		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, paddedWidth, paddedHeight, GL_RGBA, GL_UNSIGNED_BYTE, &_cursorImage[0]);
+	}
+
+	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+	glBindTexture(GL_TEXTURE_2D, _importTexture);
+	_cursorVisible = true;
+}
+
+void HwDeviceOpenGL::setCursorPosition(float left, float top) {
+	_cursorLeft = left;
+	_cursorTop = top;
+}
+
+void HwDeviceOpenGL::hideCursor() {
+	_cursorVisible = false;
+}
+
+bool HwDeviceOpenGL::ensureOffscreenTarget(int32 width, int32 height) {
+	if (_offscreenFramebuffer != 0 && _offscreenWidth == width && _offscreenHeight == height)
+		return true;
+
+	destroyOffscreenTarget();
+
+	GLint hostFramebuffer = 0;
+
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &hostFramebuffer);
+	glActiveTexture(GL_TEXTURE0);
+	glDisable(GL_SCISSOR_TEST);
+
+	for (int32 flush = 0; flush < 16 && glGetError() != GL_NO_ERROR; flush++) {
+	}
+
+	glGenTextures(1, &_offscreenColor);
+	glBindTexture(GL_TEXTURE_2D, _offscreenColor);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+	glGenRenderbuffers(1, &_offscreenDepthBuffer);
+	glBindRenderbuffer(GL_RENDERBUFFER, _offscreenDepthBuffer);
+	glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
+	glBindRenderbuffer(GL_RENDERBUFFER, 0);
+
+	glGenFramebuffers(1, &_offscreenFramebuffer);
+	glBindFramebuffer(GL_FRAMEBUFFER, _offscreenFramebuffer);
+	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, _offscreenColor, 0);
+	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, _offscreenDepthBuffer);
+
+	bool complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+
+	glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)hostFramebuffer);
+	glBindTexture(GL_TEXTURE_2D, _importTexture);
+
+	if (!complete || glGetError() != GL_NO_ERROR) {
+		warning("HwDeviceOpenGL::ensureOffscreenTarget(): the %dx%d off-screen scene target could not be created", width, height);
+		destroyOffscreenTarget();
+		return false;
+	}
+
+	_offscreenWidth = width;
+	_offscreenHeight = height;
+	return true;
+}
+
+void HwDeviceOpenGL::destroyOffscreenTarget() {
+	if (_offscreenFramebuffer != 0)
+		glDeleteFramebuffers(1, &_offscreenFramebuffer);
+
+	if (_offscreenDepthBuffer != 0)
+		glDeleteRenderbuffers(1, &_offscreenDepthBuffer);
+
+	if (_offscreenColor != 0)
+		glDeleteTextures(1, &_offscreenColor);
+
+	_offscreenFramebuffer = 0;
+	_offscreenDepthBuffer = 0;
+	_offscreenColor = 0;
+	_offscreenWidth = 0;
+	_offscreenHeight = 0;
+	_offscreenActive = false;
+}
+
+bool HwDeviceOpenGL::beginOffscreenScene(int32 width, int32 height) {
+	if (!_compositionReady || _offscreenActive || _sceneBindCount > 0)
+		return false;
+
+	if (width <= 0 || height <= 0 || width > _width || height > _height) {
+		warning("HwDeviceOpenGL::beginOffscreenScene(): the size %dx%d is outside the %dx%d logical area", width, height, _width, _height);
+		return false;
+	}
+
+	Rect raster;
+
+	getRasterArea(Rect(0, 0, width, height), &raster);
+
+	if (!ensureOffscreenTarget(raster.right, raster.bottom))
+		return false;
+
+	_offscreenLogicalWidth = width;
+	_offscreenLogicalHeight = height;
+	_offscreenActive = true;
+	enterScene();
+	return true;
+}
+
+bool HwDeviceOpenGL::endOffscreenScene(byte *destination, int32 pitch, const Rect *rect) {
+	if (!_offscreenActive)
+		return false;
+
+	Rect area;
+	bool done = false;
+
+	if (_sceneBindCount == 1 && destination != nullptr && clampRect(rect, &area)) {
+		area.right = MIN<int32>(area.right, _offscreenLogicalWidth);
+		area.bottom = MIN<int32>(area.bottom, _offscreenLogicalHeight);
+
+		if (area.left < area.right && area.top < area.bottom) {
+			int32 areaWidth = area.right - area.left;
+			int32 areaHeight = area.bottom - area.top;
+			Rect raster;
+
+			getRasterArea(area, &raster);
+
+			int32 sourceWidth = raster.right - raster.left;
+			int32 sourceHeight = raster.bottom - raster.top;
+			uint32 needed = (uint32)(sourceWidth * sourceHeight * 4);
+
+			if (_readback.size() < needed)
+				_readback.resize(needed);
+
+			glPixelStorei(GL_PACK_ALIGNMENT, 4);
+			glReadPixels(raster.left, _offscreenHeight - raster.bottom, sourceWidth, sourceHeight, GL_RGBA, GL_UNSIGNED_BYTE, &_readback[0]);
+			ensureColorTables();
+
+			if (_rasterWidth == _width && _rasterHeight == _height) {
+				for (int32 row = 0; row < areaHeight; row++) {
+					uint16 *out = (uint16 *)(destination + (area.top - rect->top + row) * pitch + (area.left - rect->left) * 2);
+					const byte *in = &_readback[(uint32)((areaHeight - 1 - row) * areaWidth * 4)];
+
+					for (int32 x = 0; x < areaWidth; x++, in += 4)
+						out[x] = _toRed[in[0]] | _toGreen[in[1]] | _toBlue[in[2]];
+				}
+			} else {
+				double stepX = (double)_rasterWidth / (double)_width;
+				double stepY = (double)_rasterHeight / (double)_height;
+
+				for (int32 row = 0; row < areaHeight; row++) {
+					uint16 *out = (uint16 *)(destination + (area.top - rect->top + row) * pitch + (area.left - rect->left) * 2);
+					double sourceTop = (double)(area.top + row) * stepY;
+					double sourceBottom = sourceTop + stepY;
+					int32 firstRow = (int32)sourceTop;
+					int32 lastRow = MIN<int32>((int32)ceil(sourceBottom), raster.bottom);
+
+					for (int32 x = 0; x < areaWidth; x++) {
+						double sourceLeft = (double)(area.left + x) * stepX;
+						double sourceRight = sourceLeft + stepX;
+						int32 firstColumn = (int32)sourceLeft;
+						int32 lastColumn = MIN<int32>((int32)ceil(sourceRight), raster.right);
+						double red = 0.0;
+						double green = 0.0;
+						double blue = 0.0;
+						double total = 0.0;
+
+						for (int32 sourceY = firstRow; sourceY < lastRow; sourceY++) {
+							double weightY = MIN<double>((double)(sourceY + 1), sourceBottom) - MAX<double>((double)sourceY, sourceTop);
+							const byte *line = &_readback[(uint32)((raster.bottom - 1 - sourceY) * sourceWidth * 4)];
+
+							for (int32 sourceX = firstColumn; sourceX < lastColumn; sourceX++) {
+								double weight = weightY * (MIN<double>((double)(sourceX + 1), sourceRight) - MAX<double>((double)sourceX, sourceLeft));
+								const byte *in = line + (sourceX - raster.left) * 4;
+
+								red += weight * in[0];
+								green += weight * in[1];
+								blue += weight * in[2];
+								total += weight;
+							}
+						}
+
+						uint32 r8 = (uint32)(red / total + 0.5);
+						uint32 g8 = (uint32)(green / total + 0.5);
+						uint32 b8 = (uint32)(blue / total + 0.5);
+
+						out[x] = _toRed[MIN<uint32>(r8, 255)] | _toGreen[MIN<uint32>(g8, 255)] | _toBlue[MIN<uint32>(b8, 255)];
+					}
+				}
+			}
+
+			done = true;
+		}
+	} else {
+		warning("HwDeviceOpenGL::endOffscreenScene(): the off-screen scene cannot be read (bind count %d)", _sceneBindCount);
+	}
+
+	while (_sceneBindCount > 0)
+		leaveScene();
+
+	_offscreenActive = false;
+	return done;
 }
 
 HwTextureOpenGL::HwTextureOpenGL(HwDeviceOpenGL *device, const HwTextureImage *levels, int32 levelCount, int32 format, bool filtered) {
@@ -1484,6 +2664,11 @@ void HwTextureOpenGL::detach() {
 
 	_glName = 0;
 	_device = nullptr;
+}
+
+void HwTextureOpenGL::abandon() {
+	_glName = 0;
+	_dirty = true;
 }
 
 void HwTextureOpenGL::evict() {

@@ -35,6 +35,7 @@
 #include "gk3/game/game_state.h"
 #include "gk3/game/generics.h"
 #include "gk3/game/scene.h"
+#include "gk3/graphics/g_auto_sprite.h"
 #include "gk3/graphics/g_camera.h"
 #include "gk3/graphics/g_mouse_painter.h"
 #include "gk3/graphics/g_resource.h"
@@ -42,6 +43,7 @@
 #include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/g_texture.h"
+#include "gk3/graphics/viewport.h"
 #include "gk3/graphics/soft_raster_state.h"
 #include "gk3/graphics/hw_renderer/g_scene_hw.h"
 #include "gk3/graphics/hw_renderer/hw_device.h"
@@ -340,7 +342,11 @@ void Gk3Engine::createDisplaySprites() {
 
 	GSprite *screenSprite = new GSprite("(ScreenSprite)");
 
-	screenSprite->attachSurface(_backBufferPixels, _startupWidth, _startupHeight, _displayPitch);
+	if (_uiComposite)
+		screenSprite->attachSurface(_backBufferPixels, _startupWidth, _startupHeight, _displayPitch, _uiAlphaPixels, _startupWidth);
+	else
+		screenSprite->attachSurface(_backBufferPixels, _startupWidth, _startupHeight, _displayPitch);
+
 	index = _spriteTable->add(screenSprite);
 	_primarySprite = makeResourceHandle(screenSprite, index);
 
@@ -736,7 +742,9 @@ void Gk3Engine::clearViewport(uint32 color, int clearColor, int clearDepth) {
 
 	getViewport(&viewport, nullptr, nullptr, nullptr);
 
-	if (clearColor && backBuffer) {
+	if (_uiComposite && backBuffer) {
+		clearViewportComposite(color, clearColor);
+	} else if (clearColor && backBuffer) {
 		backBuffer->getSurface()->fillRect(color, &viewport, nullptr);
 		refreshHardwareScene();
 	}
@@ -749,6 +757,171 @@ void Gk3Engine::clearViewport(uint32 color, int clearColor, int clearDepth) {
 		for (int32 y = viewport.top; y < viewport.bottom; y++)
 			fillWords16(_zBufferPixels + y * _displayPitch + 2 * viewport.left, 0xFFFFFFFF, width);
 	}
+}
+
+void Gk3Engine::clearUiRect(const Rect *rect) {
+	Rect area;
+
+	if (!_uiAlphaPixels || !_backBufferPixels || !area.intersect(&_clipRect, rect))
+		return;
+
+	int32 width = area.right - area.left;
+
+	for (int32 y = area.top; y < area.bottom; y++) {
+		memset(_backBufferPixels + y * _displayPitch + area.left * 2, 0, (size_t)(width * 2));
+		memset(_uiAlphaPixels + y * _startupWidth + area.left, 0, (size_t)width);
+	}
+}
+
+bool Gk3Engine::isUiRectOpaque(const Rect *rect) const {
+	Rect area;
+
+	if (!_uiAlphaPixels || !area.intersect(&_clipRect, rect))
+		return false;
+
+	for (int32 y = area.top; y < area.bottom; y++) {
+		const byte *row = _uiAlphaPixels + y * _startupWidth;
+
+		for (int32 x = area.left; x < area.right; x++) {
+			if (row[x] != 255)
+				return false;
+		}
+	}
+
+	return true;
+}
+
+void Gk3Engine::clearViewportComposite(uint32 color, int clearColor) {
+	GSprite *backBuffer = getSpriteObject(_primarySprite);
+	Rect viewport;
+
+	getViewport(&viewport, nullptr, nullptr, nullptr);
+
+	if (!_offscreenSceneActive && !_sceneRestoreActive) {
+		if (!clearColor && isUiRectOpaque(&viewport)) {
+			_hwDevice->uploadUi(_backBufferPixels, _displayPitch, _uiAlphaPixels, _startupWidth, &viewport);
+			_hwDevice->bakeUiIntoScene(&viewport);
+		}
+
+		clearUiRect(&viewport);
+	}
+
+	if (!clearColor)
+		return;
+
+	uint32 packed = backBuffer->getSurface()->packColor(color);
+	uint32 red = (packed >> 11) & 0x1F;
+	uint32 green = (packed >> 5) & 0x3F;
+	uint32 blue = packed & 0x1F;
+
+	_hwDevice->clearSceneColor(&viewport, (byte)((red * 255 + 15) / 31), (byte)((green * 255 + 31) / 63), (byte)((blue * 255 + 15) / 31));
+}
+
+void Gk3Engine::restoreSceneTarget() {
+	if (!_uiComposite || !_hwDevice || _offscreenSceneActive || !_currentScene)
+		return;
+
+	Viewport *viewport = _currentScene->getViewport();
+
+	if (!viewport)
+		return;
+
+	RectList clip;
+
+	clip.add(&_screenRect);
+	_sceneRestoreActive = true;
+	viewport->draw(_primarySprite, &clip);
+	_sceneRestoreActive = false;
+}
+
+bool Gk3Engine::captureComposite(byte *destination, int32 pitch, const Rect *rect, bool withCursor) {
+	if (!_uiComposite || !_hwDevice)
+		return false;
+
+	Rect full(0, 0, _startupWidth, _startupHeight);
+
+	_hwDevice->uploadUi(_backBufferPixels, _displayPitch, _uiAlphaPixels, _startupWidth, &full);
+	return _hwDevice->readComposite(destination, pitch, rect, withCursor);
+}
+
+int Gk3Engine::acquireScreenCapture(GAutoSprite *holder, bool withCursor) {
+	if (!_uiComposite)
+		return _primarySprite;
+
+	holder->create("ScreenCapture", _startupWidth, _startupHeight, 0);
+
+	int handle = holder->getHandle();
+	int32 pitch = 0;
+	byte *bits = (byte *)lockSpritePixels(handle, &pitch);
+	bool captured = false;
+
+	if (bits) {
+		Rect full(0, 0, _startupWidth, _startupHeight);
+
+		captured = captureComposite(bits, pitch, &full, withCursor);
+		unlockSpritePixels(handle);
+	}
+
+	if (!captured) {
+		warning("Gk3Engine::acquireScreenCapture(): the screen could not be captured");
+		holder->release();
+		return _primarySprite;
+	}
+
+	return handle;
+}
+
+int Gk3Engine::acquireRasterCapture(GAutoSprite *holder, bool withCursor) {
+	if (!_uiComposite)
+		return _primarySprite;
+
+	holder->create("ScreenCapture", _rasterWidth, _rasterHeight, 0);
+
+	int handle = holder->getHandle();
+	int32 pitch = 0;
+	byte *bits = (byte *)lockSpritePixels(handle, &pitch);
+	bool captured = false;
+
+	if (bits) {
+		Rect full(0, 0, _startupWidth, _startupHeight);
+		Rect raster(0, 0, _rasterWidth, _rasterHeight);
+
+		_hwDevice->uploadUi(_backBufferPixels, _displayPitch, _uiAlphaPixels, _startupWidth, &full);
+		captured = _hwDevice->readCompositeRaster(bits, pitch, &raster, withCursor);
+		unlockSpritePixels(handle);
+	}
+
+	if (!captured) {
+		warning("Gk3Engine::acquireRasterCapture(): the screen could not be captured");
+		holder->release();
+		return _primarySprite;
+	}
+
+	return handle;
+}
+
+bool Gk3Engine::beginOffscreenScene(int32 width, int32 height) {
+	if (!_uiComposite || !_hwDevice || _offscreenSceneActive)
+		return false;
+
+	if (!_hwDevice->beginOffscreenScene(width, height))
+		return false;
+
+	_offscreenSceneActive = true;
+	return true;
+}
+
+bool Gk3Engine::endOffscreenScene(byte *destination, int32 pitch, const Rect *rect) {
+	if (!_offscreenSceneActive)
+		return false;
+
+	_offscreenSceneActive = false;
+	return _hwDevice->endOffscreenScene(destination, pitch, rect);
+}
+
+void Gk3Engine::presentUiNow() {
+	if (_uiComposite)
+		flip();
 }
 
 void Gk3Engine::copyViewportRect(byte *destination, int32 destinationPitch, int32 destinationX, int32 destinationY, const byte *source, int32 sourcePitch, int32 sourceX, int32 sourceY, int32 width, int32 height) {

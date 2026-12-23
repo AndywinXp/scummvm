@@ -66,6 +66,7 @@ class Font;
 class FontMgr;
 class GAnim;
 class GAnimEventsX;
+class GAutoSprite;
 class GBitmap8;
 class GMorph;
 class GModel;
@@ -281,6 +282,15 @@ private:
 	bool _openGLRendering = false;
 	bool _nativeResolution = false;
 	bool _nativeResizePending = false;
+	bool _uiComposite = false;
+	int32 _rasterWidth = 0;
+	int32 _rasterHeight = 0;
+	byte *_uiAlphaPixels = nullptr;
+	bool _offscreenSceneActive = false;
+	bool _sceneRestoreActive = false;
+	bool _restartRetryPending = false;
+	uint32 _restartRetryTime = 0;
+	int32 _compositionFailedWidth = 0;
 	int32 _nativeWindowWidth = 0;
 	int32 _nativeWindowHeight = 0;
 	uint32 _nativeResizeTime = 0;
@@ -396,8 +406,10 @@ public:
 	int32 getBaseLayerTime();
 
 	bool hasFeature(EngineFeature f) const override {
-		return f == kSupportsReturnToLauncher || (f == kSupportsArbitraryResolutions && _nativeResolution);
+		return f == kSupportsReturnToLauncher || (f == kSupportsArbitraryResolutions && _nativeResolution) || (f == kSupportsQuitDialogOverride && isCloseHandledByGame());
 	}
+
+	bool isCloseHandledByGame() const;
 
 	int32 getTime() const;
 	uint32 getSystemTime() const;
@@ -1282,6 +1294,26 @@ public:
 	void closeHardwareMode();
 	void leaveOpenGLRendering();
 	bool isNativeResolution() const { return _nativeResolution; }
+	bool isUiComposite() const { return _uiComposite; }
+	bool openComposition(int32 width, int32 height, int32 rasterWidth, int32 rasterHeight);
+	int32 getRasterWidth() const { return _uiComposite ? _rasterWidth : _startupWidth; }
+	int32 getRasterHeight() const { return _uiComposite ? _rasterHeight : _startupHeight; }
+	void getMouseSubPixel(float *fractionX, float *fractionY) const;
+	void clearUiRect(const Rect *rect);
+	bool isUiRectOpaque(const Rect *rect) const;
+	void clearViewportComposite(uint32 color, int clearColor);
+	void restoreSceneTarget();
+	void limitRasterSize(int32 *width, int32 *height) const;
+	void recoverFromContextLoss();
+	bool captureComposite(byte *destination, int32 pitch, const Rect *rect, bool withCursor);
+	int acquireScreenCapture(GAutoSprite *holder, bool withCursor);
+	int acquireRasterCapture(GAutoSprite *holder, bool withCursor);
+	bool beginOffscreenScene(int32 width, int32 height);
+	bool endOffscreenScene(byte *destination, int32 pitch, const Rect *rect);
+	bool isOffscreenSceneActive() const { return _offscreenSceneActive; }
+	void presentUiNow();
+	Point windowToScreen(int32 x, int32 y) const;
+	Point screenToWindow(int32 x, int32 y) const;
 	bool isNativeResolutionAvailable() const;
 	void selectNativeResolution();
 	void fitNativeResolution(int32 *width, int32 *height);
@@ -1628,6 +1660,7 @@ private:
 	uint64 _notifyTargetStorage[4] = {};
 	EngineNotifyTarget *_notifyTarget = nullptr;
 	bool _closeRequested = false;
+	bool _returnToLauncherRequested = false;
 	ExecutableJournal _executableJournal;
 	ExecutableJournal _lastLoadJournal;
 	FileSystemTracker *_fileSystemTracker = nullptr;

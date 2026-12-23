@@ -368,6 +368,10 @@ int App::handleCloseInput() {
 	return result;
 }
 
+bool App::handlesClose() {
+	return _layerMgr && (_layerMgr->isTop(kMovieLayer) || _layerMgr->isOpen(kSceneLayer));
+}
+
 int App::onKeyDown(int key, int modifiers) {
 	int result = 0;
 

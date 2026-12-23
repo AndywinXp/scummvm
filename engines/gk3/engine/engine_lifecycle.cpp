@@ -25,6 +25,7 @@
 #include "common/str.h"
 #include "common/system.h"
 #include "common/textconsole.h"
+#include "common/util.h"
 #include "graphics/cursorman.h"
 #include "graphics/framelimiter.h"
 
@@ -52,6 +53,7 @@
 #include "gk3/graphics/g_resource.h"
 #include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_texture.h"
+#include "gk3/graphics/hw_renderer/hw_device.h"
 #include "gk3/graphics/viewport.h"
 #include "gk3/host/g_mouse.h"
 #include "gk3/host/registry.h"
@@ -119,6 +121,11 @@ Common::Error Gk3Engine::run() {
 
 		if (_nativeResizePending && g_system->getMillis() - _nativeResizeTime >= 400)
 			applyNativeResize();
+
+		if (_restartRetryPending && g_system->getMillis() - _restartRetryTime >= 400) {
+			_restartRetryPending = false;
+			postRestartMessage();
+		}
 
 		if (getDebugger())
 			getDebugger()->onFrame();
@@ -313,8 +320,15 @@ void Gk3Engine::restart() {
 		if (isDeveloperMode())
 			warning("Cannot restart GK3 from here!");
 
+		if (_nativeResolution) {
+			_restartRetryPending = true;
+			_restartRetryTime = g_system->getMillis();
+		}
+
 		return;
 	}
+
+	_restartRetryPending = false;
 
 	Common::String temporaryName = "restart-temp";
 
@@ -527,16 +541,82 @@ Rect Gk3Engine::clientToScreenRect(const Rect *clientRect) const {
 	return result;
 }
 
+Point Gk3Engine::windowToScreen(int32 x, int32 y) const {
+	if (!_nativeResolution || !_hwDevice)
+		return Point(x, y);
+
+	int32 left;
+	int32 top;
+
+	_hwDevice->getPresentOrigin(&left, &top);
+
+	int32 rasterWidth = getRasterWidth();
+	int32 rasterHeight = getRasterHeight();
+	int32 offsetX = CLIP<int32>(x - left, 0, rasterWidth - 1);
+	int32 offsetY = CLIP<int32>(y - top, 0, rasterHeight - 1);
+
+	return Point(CLIP<int32>(offsetX * _startupWidth / rasterWidth, 0, _startupWidth - 1), CLIP<int32>(offsetY * _startupHeight / rasterHeight, 0, _startupHeight - 1));
+}
+
+void Gk3Engine::getMouseSubPixel(float *fractionX, float *fractionY) const {
+	*fractionX = 0.0f;
+	*fractionY = 0.0f;
+
+	if (!_uiComposite || !_hwDevice || _rasterWidth <= 0 || _rasterHeight <= 0)
+		return;
+
+	int32 left;
+	int32 top;
+
+	_hwDevice->getPresentOrigin(&left, &top);
+
+	Common::Point mouse = g_system->getEventManager()->getMousePos();
+	int32 offsetX = mouse.x - left;
+	int32 offsetY = mouse.y - top;
+
+	if (offsetX < 0 || offsetY < 0 || offsetX >= _rasterWidth || offsetY >= _rasterHeight)
+		return;
+
+	*fractionX = (float)((offsetX * _startupWidth) % _rasterWidth) / (float)_rasterWidth;
+	*fractionY = (float)((offsetY * _startupHeight) % _rasterHeight) / (float)_rasterHeight;
+}
+
+Point Gk3Engine::screenToWindow(int32 x, int32 y) const {
+	if (!_nativeResolution || !_hwDevice)
+		return Point(x, y);
+
+	int32 left;
+	int32 top;
+
+	_hwDevice->getPresentOrigin(&left, &top);
+
+	int32 rasterWidth = getRasterWidth();
+	int32 rasterHeight = getRasterHeight();
+	int32 windowX = x;
+	int32 windowY = y;
+
+	if (rasterWidth != _startupWidth)
+		windowX = x < 0 ? x * rasterWidth / _startupWidth : (x * rasterWidth + _startupWidth - 1) / _startupWidth;
+
+	if (rasterHeight != _startupHeight)
+		windowY = y < 0 ? y * rasterHeight / _startupHeight : (y * rasterHeight + _startupHeight - 1) / _startupHeight;
+
+	return Point(windowX + left, windowY + top);
+}
+
 Point *Gk3Engine::getMousePosition(Point *position) {
 	Common::Point mouse = g_system->getEventManager()->getMousePos();
+	Point screen = windowToScreen(mouse.x, mouse.y);
 
-	position->x = mouse.x - _windowOrigin.x;
-	position->y = mouse.y - _windowOrigin.y;
+	position->x = screen.x - _windowOrigin.x;
+	position->y = screen.y - _windowOrigin.y;
 	return position;
 }
 
 void Gk3Engine::setMousePosition(const Point *position) {
-	g_system->warpMouse(position->x + _windowOrigin.x, position->y + _windowOrigin.y);
+	Point window = screenToWindow(position->x + _windowOrigin.x, position->y + _windowOrigin.y);
+
+	g_system->warpMouse(window.x, window.y);
 }
 
 void Gk3Engine::onSceneChanged(int redraw) {

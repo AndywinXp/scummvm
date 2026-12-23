@@ -69,6 +69,7 @@ public:
 	static const char *getFormatName(uint32 format);
 	static int32 addUsedMemory(int32 pixels);
 	static int32 removeUsedMemory(int32 pixels);
+	static void composeOverScene(uint16 *destination, int32 destinationPitch, const uint16 *ui, int32 uiPitch, const byte *alpha, int32 alphaPitch, const uint16 *scene, int32 scenePitch, int32 width, int32 height);
 
 	void release();
 	int32 create(int32 width, int32 height, int format, int flags, int mode);
@@ -116,11 +117,18 @@ public:
 	void markModified() { _modified = true; }
 	bool takeModified();
 
+	void setAlphaPlane(byte *plane, int32 pitch);
+	byte *getAlphaPlane() const { return _alphaPlane; }
+	int32 getAlphaPitch() const { return _alphaPitch; }
+	bool hasAlphaPlane() const { return _alphaPlane != nullptr; }
+	void warnAlphaClamp(const char *reason);
+
 private:
 	static bool isKeyColor(const byte *pixel);
 	static uint32 unpackPixel(const PixelFormatInfo *format, uint32 pixel);
 
 	void allocMipChain();
+	bool copyPixelsWithAlpha(const Rect *destinationRect, GSurface *source, const Rect *sourceRect, bool useColorKey);
 
 	uint32 _flags;
 	int _format;
@@ -137,6 +145,9 @@ private:
 	byte *_mipPixels;
 	bool _modified;
 	bool _writeLocked;
+	byte *_alphaPlane;
+	int32 _alphaPitch;
+	bool _alphaClampWarned;
 };
 
 } // End of namespace Gk3

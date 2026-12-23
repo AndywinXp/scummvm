@@ -22,6 +22,7 @@
 #ifndef GK3_HOST_G_MOUSE_H
 #define GK3_HOST_G_MOUSE_H
 
+#include "common/array.h"
 #include "common/scummsys.h"
 
 #include "gk3/base/point.h"
@@ -33,7 +34,7 @@ class GMouse {
 public:
 	static GMouse &instance();
 
-	GMouse() : _started(false), _underSurface(0), _workSurface(0), _lastRect(Rect::zero), _savedRect(Rect::zero), _nextTick(0), _showCount(0), _period(0) {}
+	GMouse() : _started(false), _underSurface(0), _workSurface(0), _overlaySurface(0), _overlayWidth(0), _overlayHeight(0), _lastRect(Rect::zero), _savedRect(Rect::zero), _nextTick(0), _showCount(0), _period(0) {}
 	~GMouse() {}
 
 	void init(const Point *size, int period);
@@ -51,9 +52,17 @@ public:
 	void onAfterFlip();
 
 private:
+	bool ensureOverlay(int32 width, int32 height);
+	void releaseOverlay();
+	void updateOverlay();
+
 	bool _started;
 	int _underSurface;
 	int _workSurface;
+	int _overlaySurface;
+	int32 _overlayWidth;
+	int32 _overlayHeight;
+	Common::Array<byte> _overlayAlpha;
 	Rect _lastRect;
 	Rect _savedRect;
 	uint32 _nextTick;

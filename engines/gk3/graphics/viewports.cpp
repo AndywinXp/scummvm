@@ -470,7 +470,7 @@ void SpriteViewport::serializeFields(Persist *persist, int version) {
 		_needsRender = true;
 }
 
-int SpriteViewport::renderScene(Rect *outRect) {
+void SpriteViewport::getRenderRect(Rect *outRect) {
 	if ((int)_mode < 2 || (int)_mode > 3) {
 		*outRect = _rect;
 	} else {
@@ -479,6 +479,80 @@ int SpriteViewport::renderScene(Rect *outRect) {
 		getAlignedSize(&alignedSize);
 		*outRect = Rect(0, 0, alignedSize.x, alignedSize.y);
 	}
+}
+
+void SpriteViewport::renderOffscreenThumbnail() {
+	Point origin(0, 0);
+	Rect rendered;
+
+	getRenderRect(&rendered);
+
+	int32 width = rendered.right - rendered.left;
+	int32 height = rendered.bottom - rendered.top;
+	GAutoSprite capture;
+
+	capture.create("SpriteViewport", width, height, 0);
+
+	if (!capture.getHandle() || !g_engine->beginOffscreenScene(rendered.right, rendered.bottom)) {
+		warning("SpriteViewport::renderOffscreenThumbnail(): the %dx%d thumbnail cannot be rendered", width, height);
+		capture.release();
+		return;
+	}
+
+	Rect scratch;
+
+	renderScene(&scratch);
+
+	int32 pitch = 0;
+	byte *bits = (byte *)g_engine->lockSpritePixels(capture.getHandle(), &pitch);
+	bool done = g_engine->endOffscreenScene(bits, pitch, &rendered);
+
+	g_engine->unlockSpritePixels(capture.getHandle());
+
+	if (!done) {
+		warning("SpriteViewport::renderOffscreenThumbnail(): the rendered thumbnail cannot be read back");
+		capture.release();
+		return;
+	}
+
+	if (_mode == 3) {
+		Point scale;
+		Rect source = rendered;
+
+		getEffectiveScale(&scale);
+
+		if (scale.x > 1) {
+			Point size(width, height);
+			uint16 *pixels = (uint16 *)g_engine->lockSpritePixels(capture.getHandle(), &pitch);
+			Point halfSize(size.x / 2, size.y / 2);
+
+			Gk3Engine::halveImage16(pixels, &halfSize, pitch, pixels, &size, pitch, 0);
+
+			if (scale.x >= 4) {
+				size.x /= 2;
+				size.y /= 2;
+				halfSize.x = size.x / 2;
+				halfSize.y = size.y / 2;
+				Gk3Engine::halveImage16(pixels, &halfSize, pitch, pixels, &size, pitch, 0);
+			}
+
+			g_engine->unlockSpritePixels(capture.getHandle());
+
+			const Point *viewportSize = _viewport.getSize();
+
+			source = Rect(origin.x, origin.y, origin.x + viewportSize->x, origin.y + viewportSize->y);
+		}
+
+		_viewport.blitFrom(capture.getHandle(), &origin, &source);
+	} else {
+		_viewport.blitFrom(capture.getHandle(), &origin, nullptr);
+	}
+
+	capture.release();
+}
+
+int SpriteViewport::renderScene(Rect *outRect) {
+	getRenderRect(outRect);
 
 	ViewportStateGuard guard(outRect, _cameraAngle.spec.getEffectiveFov(), false);
 	Scene *scene = g_engine->getCurrentScene();
@@ -540,7 +614,17 @@ void SpriteViewport::draw(int surface, const RectList *clip) {
 	RectList *clipRects = const_cast<RectList *>(clip);
 	Point origin(0, 0);
 
-	if (_needsRender || _mode == 0) {
+	if (g_engine->isUiComposite()) {
+		if (_mode == 0) {
+			_needsRender = false;
+			return;
+		}
+
+		if (_needsRender) {
+			_needsRender = false;
+			renderOffscreenThumbnail();
+		}
+	} else if (_needsRender || _mode == 0) {
 		GAutoSprite offscreen;
 		GAutoSprite *backing = nullptr;
 		bool useOffscreen = false;

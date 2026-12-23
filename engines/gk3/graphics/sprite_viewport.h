@@ -51,6 +51,8 @@ public:
 	Point *getAlignedSize(Point *out);
 	bool needsOffscreenRender();
 	int renderScene(Rect *outRect);
+	void getRenderRect(Rect *outRect);
+	void renderOffscreenThumbnail();
 	void updateSprites(bool force);
 
 	CameraAngle *getCameraAngle() { return &_cameraAngle; }

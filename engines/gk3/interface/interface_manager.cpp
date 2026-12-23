@@ -31,6 +31,7 @@
 #include "gk3/events/game_event.h"
 #include "gk3/events/layer_event.h"
 #include "gk3/game/generics.h"
+#include "gk3/graphics/g_auto_sprite.h"
 #include "gk3/host/g_mouse.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/control.h"
@@ -505,8 +506,11 @@ void InterfaceMgr::beginLayerChange(Layer *newLayer, Layer *oldLayer) {
 		Rect rect = newLayer->getRect();
 		const Rect *screenRect = g_engine->getScreenRect();
 		if (rect.left != screenRect->left || rect.top != screenRect->top || rect.right != screenRect->right || rect.bottom != screenRect->bottom) {
+			GAutoSprite capture;
+
 			g_engine->doFrame(0, 0, 0);
-			oldLayer->captureBorders(g_engine->getPrimarySprite(), &rect);
+			oldLayer->captureBorders(g_engine->acquireScreenCapture(&capture, false), &rect);
+			capture.release();
 		}
 	}
 }

@@ -36,6 +36,7 @@
 #include "gk3/game/scene.h"
 #include "gk3/game/scene_data.h"
 #include "gk3/game/stage_mgr.h"
+#include "gk3/graphics/g_auto_sprite.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/caption_mgr.h"
 #include "gk3/interface/game_layer.h"
@@ -363,8 +364,10 @@ void InventoryLayer::onEvent(int id) {
 		_screenShot.create("InventoryLayer", g_engine->getScreenSize()->x, g_engine->getScreenSize()->y, 0);
 
 		Point origin(0, 0);
+		GAutoSprite capture;
 
-		_screenShot.blitFrom(g_engine->getPrimarySprite(), &origin, nullptr);
+		_screenShot.blitFrom(g_engine->acquireScreenCapture(&capture, false), &origin, nullptr);
+		capture.release();
 		g_engine->fillSpriteRectFactor(_screenShot.getHandle(), _screenShotColor, nullptr, _screenShotOpacity);
 
 		Point position(_screenShotSprite.getRect().left, _screenShotSprite.getRect().top);

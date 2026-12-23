@@ -650,6 +650,7 @@ void ProgressScreen::setProgress(float progress) {
 
 		g_engine->blitSprite(g_engine->getSecondarySprite(), _composedSprite.getHandle(), &secondaryPosition, nullptr, nullptr);
 		g_engine->blitSprite(g_engine->getPrimarySprite(), _composedSprite.getHandle(), &primaryPosition, nullptr, nullptr);
+		g_engine->presentUiNow();
 	}
 }
 

@@ -57,6 +57,37 @@ uint16 GSurface::convertRgb444ToArgb4444(uint32 index) {
 	return (uint16)((red << 8) | (green << 4) | blue | alpha);
 }
 
+void GSurface::composeOverScene(uint16 *destination, int32 destinationPitch, const uint16 *ui, int32 uiPitch, const byte *alpha, int32 alphaPitch, const uint16 *scene, int32 scenePitch, int32 width, int32 height) {
+	const PixelFormatInfo *format = Gk3Engine::getPixelFormat(kFormat565);
+
+	for (int32 y = 0; y < height; y++) {
+		uint16 *out = (uint16 *)((byte *)destination + y * destinationPitch);
+		const uint16 *uiRow = (const uint16 *)((const byte *)ui + y * uiPitch);
+		const byte *alphaRow = alpha + y * alphaPitch;
+		const uint16 *sceneRow = (const uint16 *)((const byte *)scene + y * scenePitch);
+
+		for (int32 x = 0; x < width; x++) {
+			uint32 uiPixel = uiRow[x];
+			uint32 scenePixel = sceneRow[x];
+			uint32 transmittance = 255 - alphaRow[x];
+			uint32 red = (byte)(uiPixel >> format->red.shift << format->red.loss) + ((byte)(scenePixel >> format->red.shift << format->red.loss) * transmittance + 127) / 255;
+			uint32 green = (byte)(uiPixel >> format->green.shift << format->green.loss) + ((byte)(scenePixel >> format->green.shift << format->green.loss) * transmittance + 127) / 255;
+			uint32 blue = (byte)(uiPixel >> format->blue.shift << format->blue.loss) + ((byte)(scenePixel >> format->blue.shift << format->blue.loss) * transmittance + 127) / 255;
+
+			if (red > 255)
+				red = 255;
+
+			if (green > 255)
+				green = 255;
+
+			if (blue > 255)
+				blue = 255;
+
+			out[x] = (uint16)((green >> format->green.loss << format->green.shift) | (blue >> format->blue.loss << format->blue.shift) | (red >> format->red.loss << format->red.shift));
+		}
+	}
+}
+
 int32 Gk3Engine::halveImage16(uint16 *destination, const Point *destinationSize, int32 destinationPitch, const uint16 *source, const Point *sourceSize, int32 sourcePitch, int format) {
 	int32 dither = 0;
 	const PixelFormatInfo *info = getPixelFormat(format);

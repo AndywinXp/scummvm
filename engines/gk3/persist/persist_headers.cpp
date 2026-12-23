@@ -30,6 +30,7 @@
 #include "gk3/gk3.h"
 #include "gk3/game/score_mgr.h"
 #include "gk3/game/stage_mgr.h"
+#include "gk3/graphics/g_auto_sprite.h"
 #include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_surface.h"
 #include "gk3/interface/app.h"
@@ -253,9 +254,11 @@ void PersistHeader::captureGameState() {
 	}
 
 	GSprite composition("CompositionBuffer");
+	GAutoSprite capture;
 
 	composition.create(640, 480);
-	composition.stretchBlit(g_engine->getSpriteObject(g_engine->getPrimarySprite()), nullptr, nullptr);
+	composition.stretchBlit(g_engine->getSpriteObject(g_engine->acquireScreenCapture(&capture, false)), nullptr, nullptr);
+	capture.release();
 
 	uint16 *thumbnailBits = (uint16 *)_thumbnail->lockBits();
 	uint16 *compositionBits = (uint16 *)composition.lockBits();

@@ -39,6 +39,8 @@ public:
 	void processTile(void *pixels, int32 pitch, const Point *size, const Point *origin) override;
 
 private:
+	void processTileWithAlpha(void *pixels, int32 pitch, const Point *size, const Point *origin);
+
 	GSurface *_sourceSurface;
 	uint16 *_sourcePixels;
 	int32 _sourcePitch;
