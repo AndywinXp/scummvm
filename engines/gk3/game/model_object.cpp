@@ -30,6 +30,8 @@
 #include "gk3/game/camera.h"
 #include "gk3/game/camera_angle.h"
 #include "gk3/game/model_object.h"
+#include "gk3/game/model_transform_list.h"
+#include "gk3/game/model_visibility_scope.h"
 #include "gk3/game/scene.h"
 #include "gk3/game/scene_data.h"
 #include "gk3/graphics/bounding_box.h"
@@ -381,6 +383,42 @@ void ModelObject::fillInspectCameraAngle(CameraAngle *angle) {
 			if (previous >= 4)
 				return;
 		}
+	}
+}
+
+void ModelTransformList::capture(GModel *model) {
+	model->touch();
+
+	int32 meshCount = model->getMeshCount();
+	Matrix4x3 filler = Matrix4x3::identity;
+
+	filler.m00 = 2147483648.0f;
+
+	while (_transforms.size() > (uint)meshCount)
+		_transforms.pop_back();
+
+	while (_transforms.size() < (uint)meshCount)
+		_transforms.push_back(filler);
+
+	for (int32 i = 0; i < meshCount; i++)
+		_transforms.push_back(*model->getTransformPtr(i));
+}
+
+ModelVisibilityScope::ModelVisibilityScope() {
+}
+
+ModelVisibilityScope::~ModelVisibilityScope() {
+	for (uint32 i = 0; i < _saved.size(); i++)
+		g_engine->setModelVisible(_saved[i].first, _saved[i].second != 0);
+
+	_saved.clear();
+}
+
+void ModelVisibilityScope::set(int model, bool visible, bool force) {
+	int wasVisible = g_engine->isModelVisible(model);
+	if (force || wasVisible != (int)visible) {
+		g_engine->setModelVisible(model, visible);
+		_saved.push_back(Common::Pair<int, int>(model, wasVisible));
 	}
 }
 

@@ -789,4 +789,28 @@ void HeadTurn::enable() {
 	}
 }
 
+HeadTurnLookAngleEvent::HeadTurnLookAngleEvent(HeadTurn *headTurn) : ActorFaceEvent(kHeadTurnEventLookAngle), horizAngle(0.0f), vertAngle(0.0f), owner(headTurn) {
+}
+
+HeadTurnLookAngleEvent::~HeadTurnLookAngleEvent() {
+}
+
+HeadTurnLookAtEvent::HeadTurnLookAtEvent(HeadTurn *headTurn) : ActorFaceEyesEvent(kHeadTurnEventLookAt), owner(headTurn) {
+}
+
+HeadTurnLookAtEvent::~HeadTurnLookAtEvent() {
+}
+
+void HeadTurnLookAtEvent::assignFrom(const HeadTurnLookAtEvent *other) {
+	ActorFaceEyesEvent::assignFrom(other);
+	target = other->target;
+	owner = other->owner;
+}
+
+HeadTurnTurnEvent::HeadTurnTurnEvent(HeadTurn *headTurn) : ActorFaceEyesEvent(kHeadTurnEventTurn), turnHoriz(0.0f), turnVert(0.0f), owner(headTurn) {
+}
+
+HeadTurnTurnEvent::~HeadTurnTurnEvent() {
+}
+
 } // End of namespace Gk3

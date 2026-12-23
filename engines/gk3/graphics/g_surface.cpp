@@ -20,23 +20,41 @@
  */
 
 #include "common/array.h"
+#include "common/debug.h"
+#include "common/endian.h"
 #include "common/str.h"
 #include "common/textconsole.h"
 #include "common/util.h"
 
 #include "gk3/gk3.h"
 #include "gk3/graphics/blit_fx.h"
+#include "gk3/graphics/font.h"
+#include "gk3/graphics/g_mouse_painter.h"
+#include "gk3/graphics/g_resource.h"
+#include "gk3/graphics/g_screen_box.h"
+#include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_surface.h"
+#include "gk3/graphics/g_texture.h"
 #include "gk3/graphics/image_reader.h"
 #include "gk3/graphics/image_reader_proxy.h"
 #include "gk3/graphics/image_writer_proxy.h"
+#include "gk3/graphics/mul_reader.h"
+#include "gk3/graphics/mul_reader_v1.h"
+#include "gk3/graphics/mul_reader_v2.h"
 #include "gk3/graphics/pixel_format.h"
 #include "gk3/graphics/surface_blend_processor.h"
 #include "gk3/graphics/surface_tint_processor.h"
+#include "gk3/interface/hide_cursor.h"
+#include "gk3/persist/class_info.h"
+#include "gk3/persist/persist.h"
 #include "gk3/resources/file_mgr.h"
 #include "gk3/resources/g_output_stream.h"
 
 namespace Gk3 {
+
+static const uint32 kEngineFlagResources = 0x40000;
+static const uint32 kEngineFlagTrackLocks = 0x4000000;
+static const uint32 kEngineFlagMouseTicks = 0x4000;
 
 static const char *const kSurfaceFormatNames[8] = { "SCREEN", "TEXTURE", "ATEXTURE", "565", "1555", "4444", "SHADOW", "LMAP" };
 
@@ -758,6 +776,1247 @@ bool GSurface::writeRows(ImageWriterProxy *writer, SaveFileStream *stream) {
 	unlock();
 	delete[] row;
 	return result;
+}
+
+GResource::GResource(const char *name) : _loaded(0), _lockCount(0), _lastUseFrame(0) {
+	uint16 &nextSerial = g_engine->getResourceSerialCounter();
+
+	_serial = nextSerial++;
+
+	if (!nextSerial)
+		nextSerial = 1;
+
+	init(name);
+}
+
+GResource::GResource(GResource *source, const char *name) : _loaded(0), _lockCount(0), _lastUseFrame(0) {
+	uint16 &nextSerial = g_engine->getResourceSerialCounter();
+
+	_serial = nextSerial++;
+
+	if (!nextSerial)
+		nextSerial = 1;
+
+	if (!name)
+		name = source->_name;
+
+	init(name);
+	source->lock();
+	_loaded = 1;
+	source->unlock();
+}
+
+GResource::GResource(void *unused, const char *name) : _loaded(0), _lockCount(0), _lastUseFrame(0) {
+	uint16 &nextSerial = g_engine->getResourceSerialCounter();
+
+	_serial = nextSerial++;
+
+	if (!nextSerial)
+		nextSerial = 1;
+
+	init(name);
+}
+
+GResource::~GResource() {
+	_serial = 0;
+}
+
+void *GResource::operator new(size_t size) {
+	return Gk3Engine::allocateCounted(size);
+}
+
+void GResource::operator delete(void *block) {
+	Gk3Engine::freeCounted(block);
+}
+
+char *GResource::init(const char *name) {
+	_lockCount = 0;
+	_loaded = 0;
+	_lastUseFrame = g_engine->getFrameCounter();
+	copyResourceName(_name, &_nameLength, name);
+	return _name;
+}
+
+void GResource::copyResourceName(char *destination, uint8 *length, const char *name) {
+	int32 nameLength = strlen(name);
+
+	if (nameLength >= 31) {
+		warning("GResource::copyResourceName(): Name %s is too long (%d chars) - must be %d chars or less", name, nameLength, 30);
+		nameLength = 30;
+	}
+
+	*length = (uint8)nameLength;
+
+	for (int32 i = 0; i < nameLength; i++) {
+		char letter = name[i];
+
+		if (letter >= 'a' && letter <= 'z')
+			letter -= 'a' - 'A';
+
+		destination[i] = letter;
+	}
+
+	destination[nameLength] = 0;
+	destination[30] = 0;
+}
+
+void GResource::touch() {
+	if (!_loaded)
+		load();
+
+	_lastUseFrame = g_engine->getFrameCounter();
+}
+
+int GResource::load() {
+	_loaded = 1;
+	_lastUseFrame = g_engine->getFrameCounter();
+
+	if ((g_engine->getEngineFlags() & kEngineFlagResources) != 0)
+		debug("GEngine: Loading %s '%s'", getTypeName(), _name);
+
+	return 0;
+}
+
+int GResource::unload() {
+	if (!_lockCount && _loaded) {
+		_loaded = 0;
+
+		if ((g_engine->getEngineFlags() & kEngineFlagResources) != 0)
+			debug("GEngine: Unloading %s '%s'", getTypeName(), _name);
+	}
+
+	return _lockCount;
+}
+
+int GResource::lock() {
+	if (!_loaded)
+		load();
+
+	_lastUseFrame = g_engine->getFrameCounter();
+
+	if ((g_engine->getEngineFlags() & kEngineFlagTrackLocks) != 0)
+		debug("GEngine: Locking %s '%s' (now %d)", getTypeName(), _name, _lockCount + 1);
+
+	_lockCount++;
+	return _lockCount;
+}
+
+int GResource::unlock() {
+	if ((g_engine->getEngineFlags() & kEngineFlagTrackLocks) != 0)
+		debug("GEngine: Unlocking %s '%s' (now %d)", getTypeName(), _name, _lockCount - 1);
+
+	if (_lockCount <= 0)
+		return 0;
+
+	_lockCount--;
+	return _lockCount;
+}
+
+int GResource::unlockAll() {
+	while (_lockCount > 0)
+		unlock();
+
+	return _lockCount;
+}
+
+bool GResource::isLocked() {
+	return _lockCount > 0;
+}
+
+void GResource::serializeFields(Persist *persist) {
+	const int32 defaultZeroInt = 0;
+	const uint32 defaultZeroUnsigned = 0;
+
+	if (persist->isSaving()) {
+		Persist::persistValue(persist, "m_LockCount", &_lockCount, &defaultZeroInt);
+	} else {
+		int32 lockCount;
+
+		Persist::persistValue(persist, "m_LockCount", &lockCount, &defaultZeroInt);
+
+		if (lockCount > 0)
+			load();
+
+		_lockCount = lockCount;
+	}
+
+	Persist::persistValue(persist, "m_LastUseFrame", &_lastUseFrame, &defaultZeroUnsigned);
+}
+
+void GResource::postLoad(Persist *persist) {
+}
+
+Common::String GResource::describe() {
+	return Common::String::format("%-20s: %s", getTypeName(), _name);
+}
+
+void GResource::transferLocks(GResource *from, GResource *to) {
+	if (from == to)
+		return;
+
+	int count = _lockCount;
+
+	if (from && count) {
+		for (int i = 0; i < count; i++)
+			from->unlock();
+	}
+
+	if (to && count) {
+		for (int i = 0; i < count; i++)
+			to->lock();
+	}
+}
+
+ResourceArray::ResourceArray(int32 growStep) : PtrArray(growStep) {
+}
+
+ResourceArray::~ResourceArray() {
+	if (getOwnsItems())
+		deleteAll();
+}
+
+void ResourceArray::deleteItem(void *item) {
+	if (item)
+		delete (GResource *)item;
+}
+
+GResourceTable::GResourceTable(int32 growStep) : ResourceArray(growStep) {
+}
+
+GResource *GResourceTable::findByName(const char *name, int32 *index) {
+	if (index)
+		*index = -1;
+
+	if (!name)
+		return nullptr;
+
+	char buffer[31];
+	uint8 length;
+
+	GResource::copyResourceName(buffer, &length, name);
+
+	int32 count = getCount();
+
+	for (int32 i = 0; i < count; i++) {
+		GResource *resource = (GResource *)*elementAt(i);
+
+		if (!resource) {
+			if (index && *index == -1)
+				*index = i;
+
+			continue;
+		}
+
+		if (resource->getNameLength() == length && !memcmp(resource->getName(), buffer, length)) {
+			if (index)
+				*index = i;
+
+			return resource;
+		}
+	}
+
+	return nullptr;
+}
+
+void GResourceTable::destroy(GResource *resource) {
+	int32 index = indexOf(resource);
+
+	if (index < 0) {
+		warning("GResourceTable::destroy(): the resource is not in the table");
+		return;
+	}
+
+	GResource *stored = (GResource *)*elementAt(index);
+
+	if (stored)
+		delete stored;
+
+	setAtGrow(index, nullptr);
+}
+
+GTexture::GTexture(const char *name) : GResource(name) {
+	init();
+}
+
+GTexture::GTexture(const char *name, int format, int quality) : GResource(name) {
+	init();
+	_format = format;
+	_quality = quality;
+}
+
+GTexture::GTexture(void *unused, const char *name) : GResource(unused, name) {
+	init();
+}
+
+void GTexture::init() {
+	_surfaces = nullptr;
+	_surfaceCount = 0;
+	_quality = 2;
+	_flags = (g_engine->isSoftwareRenderer() ? 1 : 0) | 4;
+	_format = 1;
+	_dirtyMipMask = 0;
+	_mipLevelCount = 1;
+	_mipBuffer = nullptr;
+	_mipBits[0] = nullptr;
+	_mipBits[1] = nullptr;
+	_mipBits[2] = nullptr;
+	_mipBits[3] = nullptr;
+}
+
+GTexture::~GTexture() {
+	unlockAll();
+	unload();
+}
+
+const char *GTexture::getTypeName() {
+	return "texture";
+}
+
+void GTexture::create(const Point *size, bool canMip) {
+	unload();
+	GResource::load();
+	lock();
+	allocSurfaces(1);
+
+	_surfaces[0] = new GSurface(false);
+
+	int surfaceFlags = 1;
+
+	if (canMip) {
+		surfaceFlags = 3;
+		_flags |= 2;
+	}
+
+	_surfaces[0]->create(size->x, size->y, _format, surfaceFlags, 2);
+	_surfaceCount = 1;
+
+	if ((_flags & 1) != 0)
+		allocMipBuffers();
+
+	unlock();
+	_flags &= ~4;
+	_dirtyMipMask = 0xFFFFFFFE;
+}
+
+int GTexture::load() {
+	if (_loaded)
+		return 0;
+
+	FileMgr *fileMgr = g_engine->getFileMgr();
+
+	GResource::load();
+	syncDeviceFlag();
+
+	Common::String bitmapName = Common::String(_name) + ".bmp";
+	int handleStorage = 0;
+	int file = *fileMgr->open(&handleStorage, bitmapName.c_str(), 1);
+
+	if (!file) {
+		Common::String multiName = Common::String(_name) + ".mul";
+
+		file = *fileMgr->open(&handleStorage, multiName.c_str(), 1);
+
+		if (file) {
+			loadMul(file, multiName.c_str());
+		} else {
+			g_engine->reportMissingResource(getTypeName(), bitmapName.c_str());
+			bitmapName = "default.bmp";
+			file = *fileMgr->open(&handleStorage, bitmapName.c_str(), 1);
+
+			if (!file)
+				error("Error opening %s", bitmapName.c_str());
+
+			loadBitmap(file, bitmapName.c_str());
+		}
+	} else {
+		loadBitmap(file, bitmapName.c_str());
+	}
+
+	_dirtyMipMask = 0xFFFFFFFE;
+
+	if (file)
+		fileMgr->close(file);
+
+	return 0;
+}
+
+int GTexture::unload() {
+	if (_mipBuffer) {
+		int32 count = computeMipLevels();
+
+		GSurface::removeUsedMemory(count);
+		delete[] _mipBuffer;
+		_mipBuffer = nullptr;
+	}
+
+	for (int i = 0; i < _surfaceCount; i++) {
+		if (_surfaces && _surfaces[i]) {
+			delete _surfaces[i];
+			_surfaces[i] = nullptr;
+		}
+	}
+
+	delete[] _surfaces;
+	_surfaces = nullptr;
+	_surfaceCount = 0;
+	_mipBits[0] = nullptr;
+	_mipBits[1] = nullptr;
+	_mipBits[2] = nullptr;
+	_mipBits[3] = nullptr;
+	return GResource::unload();
+}
+
+bool GTexture::isLocked() {
+	return GResource::isLocked() && (_flags & 8) == 0;
+}
+
+void GTexture::serializeFields(Persist *persist) {
+	const uint32 defaultZeroUnsigned = 0;
+	const int defaultQuality = 1;
+	const bool defaultFalse = false;
+
+	Persist::persistHexValue(persist, "m_Flags", &_flags, &defaultZeroUnsigned);
+	Persist::persistValue(persist, "m_Format", &_format);
+	persist->persistQuality("m_Quality", &_quality, &defaultQuality);
+
+	if (!persist->isSaving()) {
+		syncDeviceFlag();
+
+		if (g_engine->isHardwareRenderer()) {
+			if ((_flags & 0x10) != 0)
+				_format = 1;
+		} else if ((_flags & 0x10) != 0) {
+			_format = 0;
+		}
+	}
+
+	if ((_flags & 4) == 0) {
+		Point size(0, 0);
+		bool canMip = false;
+
+		if (persist->isSaving()) {
+			GSurface *surface = getSurface(0);
+
+			size.x = surface->getWidth();
+			size.y = surface->getHeight();
+			canMip = (_flags & 2) != 0;
+		}
+
+		Persist::persistPointWithDefault(persist, "size", &size.x);
+		Persist::persistBool(persist, "canMip", &canMip, &defaultFalse);
+
+		if (!persist->isSaving()) {
+			unlockAll();
+			create(&size, canMip);
+		}
+	}
+
+	GResource::serializeFields(persist);
+
+	bool transparent = (getSurface(0)->getFlags() & GSurface::kFlagTransparent) != 0;
+
+	Persist::persistBool(persist, "transparent", &transparent, &defaultFalse);
+
+	if (!persist->isSaving())
+		getSurface(0)->setTransparent(transparent);
+}
+
+Point *GTexture::getMipSize(Point *size, int level) {
+	touch();
+
+	if (level > _mipLevelCount - 1)
+		level = _mipLevelCount - 1;
+
+	GSurface *surface = getSurface(0);
+
+	size->x = surface->getWidth() >> level;
+	size->y = surface->getHeight() >> level;
+	return size;
+}
+
+int32 GTexture::getMipPitch(int level) {
+	touch();
+
+	if (level > _mipLevelCount - 1)
+		level = _mipLevelCount - 1;
+
+	if (level)
+		return getSurface(0)->getWidth() >> (level - 1);
+
+	return getSurface(0)->getPitch();
+}
+
+void GTexture::copyFrom(GTexture *source, const Point *destinationPoint, const Rect *clipRect, const BlitFx *fx) {
+	GSurface *sourceSurface = source->getSurface(0);
+
+	getSurface(0)->blit(sourceSurface, destinationPoint->x, destinationPoint->y, clipRect, fx);
+	markDirty();
+}
+
+void GTexture::copyFromSprite(GSprite *source, const Point *destinationPoint, const Rect *clipRect, const BlitFx *fx) {
+	GSurface *sourceSurface = source->getSurface();
+
+	getSurface(0)->blit(sourceSurface, destinationPoint->x, destinationPoint->y, clipRect, fx);
+	markDirty();
+}
+
+void GTexture::markDirty() {
+	if (_loaded) {
+		_dirtyMipMask = 0xFFFFFFFE;
+		_lastUseFrame = g_engine->getFrameCounter();
+	}
+}
+
+void *GTexture::lockMipBits(int level) {
+	touch();
+
+	if (level > _mipLevelCount - 1)
+		level = _mipLevelCount - 1;
+
+	if (level) {
+		if ((_dirtyMipMask & (1 << level)) != 0)
+			buildMipLevel(level);
+
+		return _mipBits[level];
+	}
+
+	return getSurface(0)->lock(0xFFFF);
+}
+
+void GTexture::unlockMipBits(int level) {
+	touch();
+
+	if (level > _mipLevelCount - 1)
+		level = _mipLevelCount - 1;
+
+	if (!level)
+		getSurface(0)->unlock();
+}
+
+GSurface *GTexture::getSurface(int index) {
+	touch();
+
+	if (!_surfaces || index < 0 || index >= _surfaceCount) {
+		warning("GTexture::getSurface(): surface %d is outside the %d surfaces of '%s'", index, _surfaceCount, _name);
+		return nullptr;
+	}
+
+	return _surfaces[index];
+}
+
+void GTexture::allocSurfaces(int count) {
+	_surfaceCount = count;
+	_surfaces = new GSurface *[count];
+	memset(_surfaces, 0, count * sizeof(GSurface *));
+}
+
+void GTexture::loadBitmap(int file, const char *name) {
+	lock();
+	allocSurfaces(1);
+
+	_surfaces[0] = new GSurface(false);
+	_surfaces[0]->loadBitmapFromHandle(file, name, _format, 7, _quality);
+
+	if ((_flags & 1) != 0)
+		allocMipBuffers();
+
+	unlock();
+}
+
+void GTexture::loadMul(int handle, const char *name) {
+	FileMgr *fileMgr = g_engine->getFileMgr();
+	int viewStorage = 0;
+	int view = *fileMgr->createView(&viewStorage, handle, 0, -1);
+	const byte *data = (const byte *)fileMgr->getViewPointer(view, nullptr);
+	uint32 size = fileMgr->getViewSize(view);
+
+	if (size >= 8 && READ_LE_UINT32(data) == 0x4D554C54) {
+		MulReaderV1 reader(data, size);
+
+		loadMulImages(&reader, name);
+	} else if (size >= 0x10 && READ_LE_UINT32(data) == 0x4D554C32) {
+		MulReaderV2 reader(data, size);
+
+		loadMulImages(&reader, name);
+	} else {
+		error("%s is not a recognized multi image (MUL) file type", name);
+	}
+
+	if (view)
+		fileMgr->closeView(view);
+}
+
+void GTexture::loadMulImages(MulReader *reader, const char *name) {
+	int32 count = reader->getImageCount();
+
+	if (count < 1)
+		error("%s is not a valid multi image (MUL) file", name);
+
+	lock();
+	allocSurfaces(count);
+
+	for (int i = 0; i < _surfaceCount; i++) {
+		_surfaces[i] = new GSurface(false);
+		reader->readImage(_surfaces[i], name, _format, 5);
+	}
+
+	unlock();
+}
+
+void GTexture::syncDeviceFlag() {
+	if (g_engine->isHardwareRenderer())
+		_flags &= ~1;
+	else
+		_flags |= 1;
+}
+
+void GTexture::allocMipBuffers() {
+	int32 count = computeMipLevels();
+
+	_mipBuffer = new uint16[count];
+	GSurface::addUsedMemory(count);
+
+	GSurface *surface = getSurface(0);
+	int32 size = surface->getWidth() * surface->getHeight();
+	uint16 *cursor = _mipBuffer;
+
+	for (int level = 1; level < _mipLevelCount; level++) {
+		_mipBits[level] = cursor;
+		size >>= 2;
+		cursor += size;
+	}
+}
+
+int32 GTexture::computeMipLevels() {
+	int32 total = 0;
+	GSurface *surface = getSurface(0);
+	int32 width = surface->getWidth();
+	int32 height = surface->getHeight();
+	int32 pixels = width * height;
+
+	_mipLevelCount = 1;
+
+	do {
+		if (width <= 1)
+			break;
+
+		if (height <= 1)
+			break;
+
+		pixels >>= 2;
+		total += pixels;
+		width >>= 1;
+		height >>= 1;
+		_mipLevelCount++;
+	} while (_mipLevelCount < 4);
+
+	return total;
+}
+
+void GTexture::buildMipLevel(int level) {
+	if (((1 << level) & _dirtyMipMask) == 0)
+		return;
+
+	for (int current = 1; current <= level; current++) {
+		if (((1 << current) & _dirtyMipMask) == 0)
+			continue;
+
+		uint16 *source;
+
+		if (current == 1)
+			source = (uint16 *)getSurface(0)->lock(0xFFFF);
+		else
+			source = _mipBits[current - 1];
+
+		Point sourceSize;
+		Point destinationSize;
+
+		getMipSize(&sourceSize, current - 1);
+
+		int32 sourcePitch = getMipPitch(current - 1);
+		uint16 *destination = _mipBits[current];
+
+		getMipSize(&destinationSize, current);
+
+		int32 destinationPitch = getMipPitch(current);
+
+		if ((getSurface(0)->getFlags() & GSurface::kFlagTransparent) != 0) {
+			uint16 *destinationRow = destination;
+			const uint16 *sourceRow = source;
+
+			for (int32 y = 0; y < destinationSize.y; y++) {
+				const uint16 *in = sourceRow;
+				uint16 *out = destinationRow;
+
+				for (int32 x = 0; x < destinationSize.x; x++) {
+					*out = *in;
+					out++;
+					in += 2;
+				}
+
+				destinationRow = (uint16 *)((byte *)destinationRow + destinationPitch);
+				sourceRow = (const uint16 *)((const byte *)sourceRow + 2 * sourcePitch);
+			}
+		} else {
+			int format = _format;
+
+			if (format)
+				format = 3;
+
+			Gk3Engine::halveImage16(destination, &destinationSize, destinationPitch, source, &sourceSize, sourcePitch, format);
+		}
+
+		if (current == 1)
+			getSurface(0)->unlock();
+	}
+
+	_dirtyMipMask &= 0xFFFFFFFFu << (level + 1);
+}
+
+GSprite::GSprite(const char *name) : GResource(name) {
+	initMembers();
+}
+
+GSprite::GSprite(const char *name, int format) : GResource(name) {
+	initMembers();
+	_format = format;
+}
+
+GSprite::GSprite(int dynamicCtor, const char *name) : GResource((void *)nullptr, name) {
+	initMembers();
+}
+
+void GSprite::initMembers() {
+	_flags = 5;
+	_surface = nullptr;
+	_format = 0;
+}
+
+GSprite::~GSprite() {
+	unlockAll();
+	unload();
+}
+
+const char *GSprite::getTypeName() {
+	return "sprite";
+}
+
+void GSprite::create(int32 width, int32 height) {
+	unload();
+	GResource::load();
+
+	_surface = new GSurface(false);
+	_surface->create(width, height, _format, 0, 2);
+	_surface->setColorKey(0xF800F8);
+	_flags &= ~4;
+}
+
+void GSprite::attachSurface(byte *pixels, int32 width, int32 height, int32 pitch) {
+	unlockAll();
+	unload();
+	GResource::load();
+	lock();
+
+	_surface = new GSurface(false);
+	_surface->attach(pixels, width, height, pitch);
+	_flags = (_flags & ~6) | 2;
+}
+
+void GSprite::setTransparent(uint8 transparent) {
+	touch();
+	_surface->setTransparent(transparent);
+}
+
+void GSprite::setPixelHitTest(bool enabled) {
+	touch();
+
+	if (enabled)
+		_flags |= 1;
+	else
+		_flags &= ~1;
+}
+
+void GSprite::setPersistPixels(bool enabled) {
+	if (enabled)
+		_flags |= 8;
+	else
+		_flags &= ~8;
+}
+
+void GSprite::setVisible(bool visible) {
+	if (visible)
+		_flags &= ~0x10;
+	else
+		_flags |= 0x10;
+}
+
+int GSprite::load() {
+	if (!_loaded) {
+		GResource::load();
+
+		_surface = new GSurface(false);
+		_surface->loadBitmap(_name, _format, 0, 2);
+		_surface->setColorKey(0xF800F8);
+	}
+
+	return 0;
+}
+
+bool GSprite::loadIfExists() {
+	if (_loaded)
+		return true;
+
+	_surface = new GSurface(false);
+
+	if (_surface->loadBitmapIfExists(_name, _format, 0, 2)) {
+		GResource::load();
+		_surface->setColorKey(0xF800F8);
+		return true;
+	}
+
+	unload();
+	return false;
+}
+
+int GSprite::unload() {
+	delete _surface;
+	_surface = nullptr;
+	return GResource::unload();
+}
+
+bool GSprite::isLocked() {
+	if (GResource::isLocked()) {
+		if ((_flags & 2) == 0 && (_flags & 0x10) == 0)
+			return true;
+	}
+
+	return false;
+}
+
+void GSprite::serializeFields(Persist *persist) {
+	const uint32 defaultZeroUnsigned = 0;
+	const bool defaultFalse = false;
+	Point createdSize(0, 0);
+
+	Persist::persistHexValue(persist, "m_Flags", &_flags, &defaultZeroUnsigned);
+	Persist::persistValue(persist, "m_Format", &_format);
+
+	if ((_flags & 4) == 0) {
+		if (persist->isSaving()) {
+			touch();
+			createdSize.x = _surface->getWidth();
+			createdSize.y = _surface->getHeight();
+		}
+
+		Persist::persistPointWithDefault(persist, "createdSize", &createdSize.x);
+
+		if (!persist->isSaving()) {
+			unlockAll();
+			create(createdSize.x, createdSize.y);
+		}
+
+		if ((_flags & 8) != 0) {
+			void *bits = lockBits();
+
+			touch();
+			persist->persistBinary("m_Surface", bits, createdSize.y * _surface->getPitch());
+			unlockBits();
+		}
+	}
+
+	GResource::serializeFields(persist);
+
+	if ((_flags & 0x20) != 0) {
+		Point liveResolution;
+
+		g_engine->getScreenRect()->getSize(&liveResolution);
+
+		Point savedResolution = liveResolution;
+
+		touch();
+
+		Point currentSize(_surface->getWidth(), _surface->getHeight());
+
+		Persist::persistPointWithDefault(persist, "currentRes", &savedResolution.x);
+		Persist::persistPointWithDefault(persist, "currentSize", &currentSize.x);
+
+		if (!persist->isSaving() && savedResolution.x == liveResolution.x && savedResolution.y == liveResolution.y)
+			resize(&currentSize, false);
+	}
+
+	bool transparent = isTransparent() != 0;
+
+	Persist::persistBool(persist, "transparent", &transparent, &defaultFalse);
+
+	uint32 color = getSurface()->getColorKey();
+
+	Persist::persistHexValue(persist, "colorKey", &color, &defaultZeroUnsigned);
+
+	if (!persist->isSaving()) {
+		setTransparent(transparent);
+		getSurface()->setColorKey(color);
+	}
+}
+
+int GSprite::isTransparent() {
+	touch();
+	return _surface->getFlags() & GSurface::kFlagTransparent;
+}
+
+bool GSprite::hitTest(const Point *point) {
+	touch();
+
+	if (point->x < 0 || point->y < 0)
+		return false;
+
+	if (point->x >= _surface->getWidth())
+		return false;
+
+	if (point->y >= _surface->getHeight())
+		return false;
+
+	if ((_flags & 1) != 0)
+		return _surface->isTransparentAt(point->x, point->y) == 0;
+
+	return true;
+}
+
+uint32 GSprite::getPixel(int32 x, int32 y) {
+	touch();
+	return _surface->getPixel(x, y);
+}
+
+void GSprite::blit(GSprite *source, const Point *destinationPoint, const Rect *clipRect, const BlitFx *fx) {
+	GSurface *sourceSurface = source->getSurface();
+
+	_surface->blit(sourceSurface, destinationPoint->x, destinationPoint->y, clipRect, fx);
+}
+
+void GSprite::blitTexture(GTexture *source, const Point *destinationPoint, const Rect *clipRect, const BlitFx *fx) {
+	GSurface *sourceSurface = source->getSurface(0);
+
+	_surface->blit(sourceSurface, destinationPoint->x, destinationPoint->y, clipRect, fx);
+}
+
+void GSprite::stretchBlit(GSprite *source, const Rect *destinationRect, const Rect *sourceRect) {
+	Point origin(0, 0);
+	Rect defaultDestination;
+	Rect defaultSource;
+
+	if (!destinationRect) {
+		touch();
+
+		Point size(_surface->getWidth(), _surface->getHeight());
+
+		defaultDestination = Rect(&origin, &size);
+		destinationRect = &defaultDestination;
+	}
+
+	if (!sourceRect) {
+		source->touch();
+
+		Point size(source->_surface->getWidth(), source->_surface->getHeight());
+
+		defaultSource = Rect(&origin, &size);
+		sourceRect = &defaultSource;
+	}
+
+	_surface->stretchBlit(source->getSurface(), destinationRect, sourceRect);
+}
+
+void GSprite::fillRect(uint32 color, const Rect *rect, const BlitFx *fx) {
+	touch();
+	_surface->fillRect(color, rect, fx);
+}
+
+void GSprite::resize(const Point *size, bool force) {
+	touch();
+	_flags |= 0x20;
+
+	if (force || size->x != _surface->getWidth() || size->y != _surface->getHeight()) {
+		GSurface *newSurface = new GSurface(false);
+
+		newSurface->create(size->x, size->y, _format, 0, 2);
+
+		Rect destinationRect(0, 0, newSurface->getWidth(), newSurface->getHeight());
+		Rect sourceRect(0, 0, _surface->getWidth(), _surface->getHeight());
+
+		newSurface->copyPixels(&destinationRect, _surface, &sourceRect, false);
+		delete _surface;
+		_surface = newSurface;
+		_surface->setColorKey(0xF800F8);
+	}
+}
+
+void *GSprite::lockBits() {
+	lock();
+	return _surface->lock(0xFFFF);
+}
+
+void *GSprite::getLockedBits() {
+	touch();
+	return _surface->getLockedBits();
+}
+
+bool GSprite::hasLockedBits() {
+	return _loaded && _surface->getLockedBits() != nullptr;
+}
+
+void GSprite::unlockBits() {
+	_surface->unlock();
+	unlock();
+}
+
+GSurface *GSprite::getSurface() {
+	touch();
+	return _surface;
+}
+
+GScreenBox::GScreenBox() : _font(nullptr), _textPos(0, 0), _backgroundSprite(0), _overlaySprite(0), _boxRect(0, 0, 0, 0), _overlayRect(0, 0, 0, 0), _hideCursor(nullptr) {
+}
+
+GScreenBox::~GScreenBox() {
+	if (_backgroundSprite)
+		g_engine->releaseSpriteRef(_backgroundSprite);
+
+	if (_overlaySprite)
+		g_engine->releaseSpriteRef(_overlaySprite);
+
+	delete _hideCursor;
+	_savedPrimary.release();
+	_savedSecondary.release();
+	_composedSprite.release();
+}
+
+void GScreenBox::setFont(Font *font) {
+	_font = font;
+}
+
+void GScreenBox::setBackground(int sprite) {
+	if (_backgroundSprite != sprite) {
+		if (_backgroundSprite)
+			g_engine->releaseSpriteRef(_backgroundSprite);
+
+		_backgroundSprite = sprite;
+
+		if (sprite) {
+			g_engine->addSpriteRef(sprite);
+
+			const Point *size = g_engine->getSpriteSize(_backgroundSprite);
+			int32 width = size->x;
+			int32 left = g_engine->getScreenCenter()->x - size->x / 2;
+			int32 top = g_engine->getScreenCenter()->y - size->y / 2;
+			int32 height = size->y;
+
+			_boxRect = Rect(left, top, left + width, top + height);
+		}
+	}
+}
+
+void GScreenBox::setOverlay(int sprite, const Point *position) {
+	if (_overlaySprite != sprite) {
+		if (_overlaySprite)
+			g_engine->releaseSpriteRef(_overlaySprite);
+
+		_overlaySprite = sprite;
+
+		if (sprite) {
+			g_engine->addSpriteRef(sprite);
+
+			const Point *size = g_engine->getSpriteSize(_overlaySprite);
+
+			_overlayRect = Rect(position->x, position->y, size->x + position->x, size->y + position->y);
+		}
+	}
+}
+
+void GScreenBox::show() {
+	HideCursor *newHideCursor = new HideCursor(true);
+
+	delete _hideCursor;
+	_hideCursor = newHideCursor;
+
+	int32 height = _boxRect.bottom - _boxRect.top;
+	int32 width = _boxRect.right - _boxRect.left;
+	if (width <= 0 || height <= 0) {
+		warning("GScreenBox::show(): the box has no size");
+		return;
+	}
+
+	Point origin(0, 0);
+
+	_composedSprite.release();
+	_composedSprite.create("Gk3ScreenGrabber", width, height, 0);
+	_composedSprite.blitFrom(_backgroundSprite, &origin, nullptr);
+	g_engine->getSpriteObject(_composedSprite.getHandle())->setVisible(false);
+
+	_savedSecondary.release();
+	_savedSecondary.create("Gk3ScreenGrabber", width, height, 0);
+
+	Rect screenRect = g_engine->clientToScreenRect(&_boxRect);
+
+	_savedSecondary.blitFrom(g_engine->getSecondarySprite(), &origin, &screenRect);
+	g_engine->getSpriteObject(_savedSecondary.getHandle())->setVisible(false);
+
+	_savedPrimary.release();
+	_savedPrimary.create("Gk3ScreenGrabber", width, height, 0);
+	_savedPrimary.blitFrom(g_engine->getPrimarySprite(), &origin, &_boxRect);
+	g_engine->getSpriteObject(_savedPrimary.getHandle())->setVisible(false);
+
+	if (_overlaySprite) {
+		Point overlayPosition(_overlayRect.left, _overlayRect.top);
+
+		_composedSprite.blitFrom(_overlaySprite, &overlayPosition, nullptr);
+	}
+
+	if (_text.size())
+		_font->drawText(_composedSprite.getHandle(), &_textPos, 2, 27, _text.c_str(), (int32)_text.size(), nullptr, nullptr);
+
+	Rect shifted;
+
+	_boxRect.offsetBy(&shifted, g_engine->getWindowOrigin());
+
+	Point secondaryPosition(shifted.left, shifted.top);
+	Point primaryPosition(_boxRect.left, _boxRect.top);
+
+	g_engine->blitSprite(g_engine->getSecondarySprite(), _composedSprite.getHandle(), &secondaryPosition, nullptr, nullptr);
+	g_engine->blitSprite(g_engine->getPrimarySprite(), _composedSprite.getHandle(), &primaryPosition, nullptr, nullptr);
+}
+
+void GScreenBox::hide() {
+	if (_savedSecondary.getHandle() && _savedPrimary.getHandle()) {
+		Rect shifted;
+
+		_boxRect.offsetBy(&shifted, g_engine->getWindowOrigin());
+
+		Point secondaryPosition(shifted.left, shifted.top);
+		Point primaryPosition(_boxRect.left, _boxRect.top);
+
+		g_engine->blitSprite(g_engine->getSecondarySprite(), _savedSecondary.getHandle(), &secondaryPosition, nullptr, nullptr);
+		g_engine->blitSprite(g_engine->getPrimarySprite(), _savedPrimary.getHandle(), &primaryPosition, nullptr, nullptr);
+	} else {
+		warning("GScreenBox::hide(): the box is not shown");
+	}
+
+	g_engine->setRedrawFrames(3);
+	g_engine->flushInputMessages();
+	_composedSprite.release();
+	_savedSecondary.release();
+	_savedPrimary.release();
+	delete _hideCursor;
+	_hideCursor = nullptr;
+}
+
+void GScreenBox::setScreenState(bool state) {
+	if (state) {
+		if (_composedSprite.getHandle()) {
+			Rect screenRect = g_engine->clientToScreenRect(&_boxRect);
+			Point secondaryPosition(screenRect.left, screenRect.top);
+			Point primaryPosition(_boxRect.left, _boxRect.top);
+
+			g_engine->blitSprite(g_engine->getSecondarySprite(), _composedSprite.getHandle(), &secondaryPosition, nullptr, nullptr);
+			g_engine->blitSprite(g_engine->getPrimarySprite(), _composedSprite.getHandle(), &primaryPosition, nullptr, nullptr);
+		}
+	} else if (_savedSecondary.getHandle()) {
+		Rect shifted;
+
+		_boxRect.offsetBy(&shifted, g_engine->getWindowOrigin());
+
+		Point secondaryPosition(shifted.left, shifted.top);
+		Point primaryPosition(_boxRect.left, _boxRect.top);
+
+		g_engine->blitSprite(g_engine->getSecondarySprite(), _savedSecondary.getHandle(), &secondaryPosition, nullptr, nullptr);
+		g_engine->blitSprite(g_engine->getPrimarySprite(), _savedPrimary.getHandle(), &primaryPosition, nullptr, nullptr);
+	}
+}
+
+GMousePainter::GMousePainter() : _sprite(0), _size(0, 0), _hotSpot(0, 0) {
+	_oldPainter = g_engine->getMousePainter();
+	g_engine->setMousePainter(this);
+}
+
+GMousePainter::GMousePainter(int dynamicCtor) : _sprite(0), _size(0, 0), _hotSpot(0, 0), _oldPainter(nullptr) {
+}
+
+GMousePainter::~GMousePainter() {
+	g_engine->setMousePainter(_oldPainter);
+}
+
+GMousePainter *GMousePainter::getPainter() {
+	return g_engine->getMousePainter();
+}
+
+GMousePainter *GMousePainter::createDefaultPainter() {
+	g_engine->setDefaultMousePainter(new GMousePainter());
+	return g_engine->getDefaultMousePainter();
+}
+
+void GMousePainter::destroyDefaultPainter() {
+	delete g_engine->getDefaultMousePainter();
+	g_engine->setDefaultMousePainter(nullptr);
+}
+
+void GMousePainter::invalidateInterface(int visible) {
+}
+
+void GMousePainter::setSprite(int spriteHandle) {
+	_sprite = spriteHandle;
+
+	const Point *size = g_engine->getSpriteSize(spriteHandle);
+
+	_size.x = size->x;
+	_size.y = size->y;
+}
+
+void GMousePainter::setBlitFx(const BlitFx *blitFx) {
+	if (blitFx)
+		_blitFx = *blitFx;
+	else
+		_blitFx.function = 0;
+}
+
+void GMousePainter::setHotSpot(const Point *hotSpot) {
+	_hotSpot.x = hotSpot->x;
+	_hotSpot.y = hotSpot->y;
+}
+
+Rect GMousePainter::getRect(const Point *position) {
+	int32 left = position->x - _hotSpot.x;
+	int32 top = position->y - _hotSpot.y;
+	return Rect(left, top, left + _size.x, top + _size.y);
+}
+
+void GMousePainter::draw(int surface, const Point *position) {
+	Rect rect = getRect(position);
+	Point origin(rect.left, rect.top);
+
+	if (_sprite)
+		g_engine->blitSprite(surface, _sprite, &origin, nullptr, &_blitFx);
+}
+
+void GMousePainter::paintHook4() {
+	if ((g_engine->getEngineFlags() & kEngineFlagMouseTicks) != 0)
+		g_engine->drawPaintIndicator(false, 0, 255, 0);
+}
+
+void GMousePainter::paintHook5() {
+	if ((g_engine->getEngineFlags() & kEngineFlagMouseTicks) != 0)
+		g_engine->drawPaintIndicator(true, 255, 0, 0);
+}
+
+void GMousePainter::serializeFields(Persist *persist, int version) {
+	const int defaultSpriteHandle = 0;
+	const BlitFx defaultBlitFx;
+
+	persist->persistInstanceReference("oldPainter", (void **)&_oldPainter, ClassInfo::findByName("GMousePainter"));
+	persist->persistSpriteHandle("mSprite", &_sprite, &defaultSpriteHandle);
+	Persist::persistPointWithDefault(persist, "mSize", &_size.x);
+	Persist::persistBlitFx(persist, "mBlitFx", &_blitFx, &defaultBlitFx);
+	Persist::persistPointWithDefault(persist, "mHotSpot", &_hotSpot.x);
+}
+
+void GMousePainter::serializeStatics(Persist *persist) {
+	persist->persistInstanceReference("painter", (void **)g_engine->getMousePainterSlot(), ClassInfo::findByName("GMousePainter"));
 }
 
 } // End of namespace Gk3

@@ -19,16 +19,33 @@
  *
  */
 
+#include "common/array.h"
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
+#include "gk3/base/matrix4x3.h"
 #include "gk3/base/vector3.h"
 #include "gk3/graphics/g_lod_builder.h"
+#include "gk3/graphics/g_lod_key.h"
+#include "gk3/graphics/g_mesh.h"
+#include "gk3/graphics/g_mesh_group.h"
+#include "gk3/graphics/g_model.h"
+#include "gk3/graphics/g_vertex.h"
+#include "gk3/resources/g_output_stream.h"
+#include "gk3/resources/g_stream.h"
 
 namespace Gk3 {
 
 static const float kEdgeConstraintWeight = 1000.0f;
 static const float kBoundaryCost = 1.0000000200408773e+20f;
+static const uint32 kLodKeyMagic = 0x4C4F444B;
+
+struct LodKeyHeader {
+	uint32 magic;
+	int32 faceCount;
+	int32 morphPairCount;
+	int32 vertexCount;
+};
 
 GQuadric::GQuadric() : weight(0.0f) {
 	for (int32 i = 0; i < 10; i++)
@@ -448,6 +465,285 @@ void GLodBuilder::collapseEdgesBelow(float maxCost, Common::Array<uint32> *morph
 			node = node->next;
 		}
 	}
+}
+
+GLodKey::GLodKey() {
+	_faces = nullptr;
+	_faceCount = 0;
+	_vertexMap = nullptr;
+	_vertexCount = 0;
+	_morphPairs = nullptr;
+	_morphPairCount = 0;
+}
+
+GLodKey::GLodKey(const GLodKey &source) {
+	_faces = nullptr;
+	_faceCount = 0;
+	_vertexMap = nullptr;
+	_vertexCount = 0;
+	_morphPairs = nullptr;
+	_morphPairCount = 0;
+
+	_faceCount = source._faceCount;
+	_vertexCount = source._vertexCount;
+	_morphPairCount = source._morphPairCount;
+
+	if (source._faces) {
+		_faces = new uint16[4 * _faceCount];
+		memcpy(_faces, source._faces, 8 * _faceCount);
+	}
+
+	if (source._vertexMap) {
+		_vertexMap = new uint16[_vertexCount];
+		memcpy(_vertexMap, source._vertexMap, 2 * _vertexCount);
+	}
+
+	if (source._morphPairs) {
+		_morphPairs = new uint16[2 * _morphPairCount];
+		memcpy(_morphPairs, source._morphPairs, 4 * _morphPairCount);
+	}
+}
+
+GLodKey::~GLodKey() {
+	delete[] _faces;
+	delete[] _vertexMap;
+	delete[] _morphPairs;
+}
+
+bool GLodKey::read(GStream *stream) {
+	LodKeyHeader header;
+
+	if (stream->read(&header, 16, 1) != 1 || header.magic != kLodKeyMagic)
+		return false;
+
+	_faceCount = header.faceCount;
+	_vertexCount = header.vertexCount;
+	_morphPairCount = header.morphPairCount;
+
+	if (header.faceCount) {
+		_faces = new uint16[4 * _faceCount];
+
+		if (stream->read(_faces, 8, _faceCount) != _faceCount)
+			return false;
+	} else {
+		_faces = nullptr;
+	}
+
+	if (header.vertexCount) {
+		_vertexMap = new uint16[_vertexCount];
+
+		if (stream->read(_vertexMap, 2, _vertexCount) != _vertexCount)
+			return false;
+	} else {
+		_vertexMap = nullptr;
+	}
+
+	if (_morphPairCount) {
+		_morphPairs = new uint16[2 * _morphPairCount];
+
+		if (stream->read(_morphPairs, 4, _morphPairCount) != _morphPairCount)
+			return false;
+	} else {
+		_morphPairs = nullptr;
+	}
+
+	return true;
+}
+
+bool GLodKey::write(GOutputStream *stream) {
+	LodKeyHeader header;
+
+	header.magic = kLodKeyMagic;
+	header.faceCount = _faceCount;
+	header.morphPairCount = _morphPairCount;
+	header.vertexCount = _vertexCount;
+
+	if (stream->write(&header, 16, 1) != 1)
+		return false;
+
+	if (_faces) {
+		if (stream->write(_faces, 8, _faceCount) != _faceCount)
+			return false;
+	}
+
+	if (_vertexMap) {
+		if (stream->write(_vertexMap, 2, _vertexCount) != _vertexCount)
+			return false;
+	}
+
+	return !_morphPairCount || stream->write(_morphPairs, 4, _morphPairCount) == _morphPairCount;
+}
+
+void GLodKey::morphVertices(GLodKey *lodKey, GVertex *vertices, float t, int flags) {
+	const uint16 *morphPairs = lodKey->_morphPairs;
+
+	if (!morphPairs || lodKey->_morphPairCount <= 0)
+		return;
+
+	bool morphUv = (flags & 1) != 0;
+	bool morphColor = (flags & 2) != 0;
+
+	for (int32 i = 0; i < lodKey->_morphPairCount; i++) {
+		GVertex *destination = &vertices[morphPairs[0]];
+		const GVertex *source = &vertices[morphPairs[1]];
+
+		destination->x = (source->x - destination->x) * t + destination->x;
+		destination->y = (source->y - destination->y) * t + destination->y;
+		destination->z = (source->z - destination->z) * t + destination->z;
+
+		if (morphUv) {
+			destination->u = (source->u - destination->u) * t + destination->u;
+			destination->v = (source->v - destination->v) * t + destination->v;
+		}
+
+		if (morphColor) {
+			uint32 destinationColor = destination->color;
+			uint32 sourceColor = source->color;
+			uint32 red = (uint8)(int64)((double)((int)((sourceColor >> 16) & 0xFF) - (int)((destinationColor >> 16) & 0xFF)) * t + (double)((destinationColor >> 16) & 0xFF));
+			uint32 green = (uint8)(int64)((double)((int)((sourceColor >> 8) & 0xFF) - (int)((destinationColor >> 8) & 0xFF)) * t + (double)((destinationColor >> 8) & 0xFF));
+			uint32 blue = (uint8)(int64)((double)((int)(sourceColor & 0xFF) - (int)(destinationColor & 0xFF)) * t + (double)(destinationColor & 0xFF));
+			uint32 alpha = (uint8)(int64)((double)((int)(sourceColor >> 24) - (int)(destinationColor >> 24)) * t + (double)(destinationColor >> 24));
+
+			destination->color = (alpha << 24) | (red << 16) | (green << 8) | blue;
+		}
+
+		morphPairs += 2;
+	}
+}
+
+void GMeshGroup::buildLodKeys(float error, int32 levels, const Matrix4x3 *worldMatrix) {
+	for (int32 i = 0; i < _lodKeyCount; i++)
+		delete _lodKeys[i];
+
+	delete[] _lodKeys;
+	_lodKeys = nullptr;
+	_lodKeyCount = 0;
+
+	if (levels == 0)
+		return;
+
+	Common::Array<Vec3> positions;
+
+	positions.resize(_vertexCount);
+
+	for (int32 i = 0; i < _vertexCount; i++)
+		positions[i] = _vertices[i];
+
+	Vec3 *positionData = positions.data();
+	if (positionData)
+		worldMatrix->transformPoints(&positionData->x, &positionData->x, _vertexCount, 12);
+
+	GLodBuilder builder(positionData, _vertexCount, _faces, _faceCount);
+
+	builder.initQuadrics();
+	builder.buildEdges();
+
+	_lodKeyCount = levels + 1;
+	_lodKeys = new GLodKey *[_lodKeyCount];
+	memset(_lodKeys, 0, sizeof(GLodKey *) * _lodKeyCount);
+	_lodKeys[0] = new GLodKey();
+
+	int32 level = 1;
+	while (level <= levels) {
+		Common::Array<uint32> morphPairs;
+
+		builder.collapseEdgesBelow(error, &morphPairs);
+
+		int32 faceCount = builder.getFaceCount();
+		if (!faceCount) {
+			_lodKeyCount = level;
+			break;
+		}
+
+		GLodKey *key = new GLodKey();
+		GLodKey *previous = _lodKeys[level - 1];
+
+		_lodKeys[level] = key;
+		key->_faces = new uint16[4 * faceCount];
+
+		int32 faceIndex = 0;
+
+		for (const GLodFace *face = builder.getFaceHead()->next; face != builder.getFaceHead(); face = face->next) {
+			key->_faces[4 * faceIndex] = builder.getVertexIndex(face->v[0]);
+			key->_faces[4 * faceIndex + 1] = builder.getVertexIndex(face->v[1]);
+			key->_faces[4 * faceIndex + 2] = builder.getVertexIndex(face->v[2]);
+			faceIndex++;
+		}
+
+		key->_faceCount = faceCount;
+
+		int32 pairCount = 0;
+
+		if (morphPairs.size() != 0) {
+			pairCount = morphPairs.size();
+			previous->_morphPairs = new uint16[2 * pairCount];
+
+			for (int32 i = 0; i < pairCount; i++) {
+				previous->_morphPairs[2 * i] = morphPairs[i] & 0xFFFF;
+				previous->_morphPairs[2 * i + 1] = morphPairs[i] >> 16;
+			}
+		}
+
+		previous->_morphPairCount = pairCount;
+		error = error * 4.0f;
+		level++;
+	}
+
+	for (int32 index = 1; index < _lodKeyCount; index++) {
+		GLodKey *key = _lodKeys[index];
+		Common::Array<uint16> remap;
+
+		key->_vertexCount = 0;
+		remap.resize(_vertexCount);
+
+		for (int32 i = 0; i < _vertexCount; i++)
+			remap[i] = 0xFFFF;
+
+		for (int32 face = 0; face < key->_faceCount; face++) {
+			for (int32 corner = 0; corner < 3; corner++) {
+				uint16 vertex = key->_faces[4 * face + corner];
+				if (remap[vertex] == 0xFFFF) {
+					remap[vertex] = key->_vertexCount;
+					key->_vertexCount++;
+				}
+			}
+		}
+
+		key->_vertexMap = new uint16[key->_vertexCount];
+
+		for (int32 i = 0; i < _vertexCount; i++) {
+			if (remap[i] != 0xFFFF)
+				key->_vertexMap[remap[i]] = i;
+		}
+
+		for (int32 face = 0; face < key->_faceCount; face++) {
+			key->_faces[4 * face] = remap[key->_faces[4 * face]];
+			key->_faces[4 * face + 1] = remap[key->_faces[4 * face + 1]];
+			key->_faces[4 * face + 2] = remap[key->_faces[4 * face + 2]];
+		}
+
+		key->_morphPairCount = 0;
+	}
+}
+
+void GMesh::buildLodKeys(float error, int32 levels) {
+	Matrix4x3 modelTransform;
+
+	_owner->getTransform(&modelTransform, -1);
+
+	Matrix4x3 combined = _matrix;
+
+	combined.multiply(&modelTransform);
+
+	for (int32 i = 0; i < _groupCount; i++)
+		_groups[i]->buildLodKeys(error, levels, &combined);
+}
+
+void GModel::buildLodKeys(float distance, int32 count) {
+	touch();
+
+	for (int32 i = 0; i < _meshCount; i++)
+		_meshes[i]->buildLodKeys(distance, count);
 }
 
 } // End of namespace Gk3

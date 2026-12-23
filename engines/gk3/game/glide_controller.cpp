@@ -27,10 +27,13 @@
 #include "gk3/game/camera.h"
 #include "gk3/game/camera_controller_popper.h"
 #include "gk3/game/glide_controller.h"
+#include "gk3/game/inspect_cam_spec.h"
+#include "gk3/game/inspect_glide_controller.h"
 #include "gk3/game/scene.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/interface_mgr.h"
 #include "gk3/interface/ui_translator.h"
+#include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 
 namespace Gk3 {
@@ -363,6 +366,57 @@ void GlideController::finish() {
 
 		g_engine->postNotify(&notify);
 	}
+}
+
+InspectGlideController::InspectGlideController(const CameraAngle *angle, ModelObject *object, const Notify *notify) : GlideController(angle, notify, 0.0f), _target(object) {
+}
+
+InspectGlideController::InspectGlideController(int dynamicCtor) : GlideController(dynamicCtor), _target(nullptr) {
+}
+
+InspectGlideController::~InspectGlideController() {
+}
+
+InspectGlideController *InspectGlideController::createInstance() {
+	return new InspectGlideController(0);
+}
+
+void InspectGlideController::serializeFieldsCallback(InspectGlideController *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
+}
+
+void InspectGlideController::serializeFields(Persist *persist, int version) {
+	persist->persistInstanceReference("mTarget", (void **)&_target, ClassInfo::findByName("ModelObject"));
+}
+
+void InspectGlideController::finish() {
+	if (!_done) {
+		GlideController::finish();
+		g_engine->getApp()->getCamera()->_lastObject = _target;
+	}
+}
+
+InspectCamSpec::InspectCamSpec() {
+	noun = 0;
+}
+
+bool InspectCamSpec::persist(Persist *persist, const char *name) {
+	const int defaultNoun = 0;
+
+	persist->beginObject(name);
+	spec.persistFields(persist);
+
+	bool result = persist->persistNounText("noun", &noun, &defaultNoun);
+
+	if (!Persist::persistString(persist, "model", &model))
+		result = false;
+
+	persist->endObject();
+	return result;
+}
+
+bool InspectCamSpec::operator==(const InspectCamSpec &other) const {
+	return spec == other.spec;
 }
 
 } // End of namespace Gk3

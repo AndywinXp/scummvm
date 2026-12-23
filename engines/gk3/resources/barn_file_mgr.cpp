@@ -20,14 +20,18 @@
  */
 
 #include "common/algorithm.h"
+#include "common/array.h"
 #include "common/debug.h"
 #include "common/hash-ptr.h"
 #include "common/hashmap.h"
+#include "common/str.h"
 #include "common/textconsole.h"
 #include "common/tokenizer.h"
 
 #include "gk3/gk3.h"
 #include "gk3/dev/report_scope.h"
+#include "gk3/interface/counted_progress_screen.h"
+#include "gk3/reg_exp.h"
 #include "gk3/resources/barn_file_mgr.h"
 
 namespace Gk3 {
@@ -983,6 +987,66 @@ RefPtr<BarnFile> BarnFileMgr::findBarnByName(const Common::String &name) {
 	}
 
 	return RefPtr<BarnFile>();
+}
+
+bool BarnFileMgr::verifyAllResources() {
+	CountedProgressScreen progress;
+	Common::Array<Common::String> names;
+	RegExp regExp(10);
+
+	regExp.compile(".*");
+	collectResourceNames(&names, &regExp);
+
+	int32 size = (int32)names.size();
+	int32 errors = 0;
+	int32 nextReport = 0;
+
+	for (int32 index = 0; index < size; index++) {
+		if (index >= nextReport) {
+			int32 percent = 100 * index / size;
+
+			Gk3Engine::report(__FILE__, __LINE__, 3, 0, "%d%% (%d of %d files scanned)\n", percent, index, size);
+			nextReport += size / 20;
+			progress.setProgress((float)((double)percent * 0.0099999998));
+		}
+
+		int fileSlot = 0;
+		int viewSlot = 0;
+		int fileHandle = *open(&fileSlot, names[index].c_str(), 1);
+		int viewHandle = 0;
+
+		if (fileHandle) {
+			if (getFileSize(fileHandle) <= 0) {
+				Gk3Engine::report(__FILE__, __LINE__, 6, 0, "Inconceivable! A zero-length file '%s' found its way into the barn!\n", names[index].c_str());
+				errors++;
+			} else {
+				viewHandle = *createView(&viewSlot, fileHandle, 0, -1);
+
+				if (viewHandle) {
+					touchViewPages(viewHandle, 0, 1);
+				} else {
+					Gk3Engine::report(__FILE__, __LINE__, 6, 0, "An error occurred while trying to map resource '%s'\n", names[index].c_str());
+					errors++;
+				}
+			}
+		} else {
+			Gk3Engine::report(__FILE__, __LINE__, 6, 0, "An error occurred while trying to open resource '%s'\n", names[index].c_str());
+			errors++;
+		}
+
+		if (viewHandle)
+			closeView(viewHandle);
+
+		if (fileHandle)
+			close(fileHandle);
+	}
+
+	if (errors <= 0)
+		Gk3Engine::reportRaw(__FILE__, __LINE__, 3, 0, "---\nNo errors found!\n", -1);
+	else
+		Gk3Engine::report(__FILE__, __LINE__, 6, 0, "---\nTotal errors found: %d\n", errors);
+
+	return errors == 0;
 }
 
 } // End of namespace Gk3

@@ -51,6 +51,7 @@
 #include "gk3/sidney/sidney_make_id_screen.h"
 #include "gk3/sidney/sidney_map_screen.h"
 #include "gk3/sidney/sidney_mgr.h"
+#include "gk3/sidney/sidney_msg.h"
 #include "gk3/sidney/sidney_search_screen.h"
 #include "gk3/sidney/sidney_suspects_screen.h"
 #include "gk3/sidney/sidney_translate_screen.h"
@@ -1184,6 +1185,54 @@ void SidneyMgr::showHint() {
 	default:
 		return;
 	}
+}
+
+SidneyMsg::SidneyMsg() : lines(0), fidget(false), allowEasySkip(false) {
+	notify.setTarget(0);
+	notify.setCode(0);
+}
+
+SidneyMsg::SidneyMsg(const SidneyMsg &other) {
+	me = other.me;
+	notify.setTarget(other.notify.getTarget());
+	notify.setCode(other.notify.getCode());
+	lines = other.lines;
+	fidget = other.fidget;
+	allowEasySkip = other.allowEasySkip;
+}
+
+SidneyMsg &SidneyMsg::operator=(const SidneyMsg &other) {
+	me = other.me;
+	notify.setTarget(other.notify.getTarget());
+	notify.setCode(other.notify.getCode());
+	lines = other.lines;
+	fidget = other.fidget;
+	allowEasySkip = other.allowEasySkip;
+	return *this;
+}
+
+bool SidneyMsg::persist(Persist *persist, const char *name) {
+	const int32 defaultZeroInt = 0;
+	const bool defaultBoolFalse = false;
+
+	persist->beginObject(name);
+
+	bool result = Persist::persistString(persist, "me", &me);
+
+	if (!notify.persistWithoutAutoSend(persist, "notify"))
+		result = false;
+
+	if (!Persist::persistValue(persist, "lines", &lines, &defaultZeroInt))
+		result = false;
+
+	if (!Persist::persistBool(persist, "fidget", &fidget, &defaultBoolFalse))
+		result = false;
+
+	if (!Persist::persistBool(persist, "allowEasySkip", &allowEasySkip, &defaultBoolFalse))
+		result = false;
+
+	persist->endObject();
+	return result;
 }
 
 } // End of namespace Gk3

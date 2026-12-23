@@ -23,9 +23,12 @@
 
 #include "gk3/sheep/s_code_gen.h"
 #include "gk3/sheep/s_compile_context.h"
+#include "gk3/sheep/s_component.h"
 #include "gk3/sheep/s_compiler.h"
 #include "gk3/sheep/s_lexer.h"
+#include "gk3/sheep/s_object_data.h"
 #include "gk3/sheep/s_parser.h"
+#include "gk3/sheep/s_symbol.h"
 #include "gk3/sheep/sys_exports.h"
 #include "gk3/sheep/z_reporter.h"
 
@@ -401,6 +404,282 @@ void SCompiler::applyLabelFixups() {
 
 	_labelFixups.clear();
 	_labelSlots.clear();
+}
+
+SCompilerBase::SCompilerBase() : _context(nullptr) {
+}
+
+SCompilerBase::~SCompilerBase() {
+}
+
+void SCompilerBase::setContext(SCompileContext *context) {
+	_context = context;
+}
+
+void SCompilerBase::attach(SCompileContext *context) {
+	setContext(context);
+}
+
+bool SCompilerBase::isAttached() {
+	return _context && _context->hasAllComponents();
+}
+
+SCompileMessage::SCompileMessage() {
+}
+
+SCompileMessage::~SCompileMessage() {
+}
+
+void SCompileMessage::beginMessage() {
+	reset();
+	_origin = kOriginCompiler;
+
+	int32 line = _context->_lexer->getLine();
+	int32 column = _context->_lexer->getColumn();
+
+	applyManipulator(kManipulatorLocation);
+	appendText("'");
+	appendText(_context->_name);
+	appendText("' (line ");
+	appendInt(line);
+	appendText(", col ");
+	appendInt(column);
+	appendText(") <");
+	appendText(_context->_contextText);
+	appendText(">");
+	applyManipulator(kManipulatorText);
+}
+
+SCompileContext::SCompileContext() : _name(nullptr), _source(nullptr), _lexer(nullptr), _parser(nullptr), _codeGen(nullptr), _sysExports(nullptr), _compiler(nullptr), _reporter(nullptr) {
+	memset(_contextText, 0, sizeof(_contextText));
+}
+
+SCompileContext::~SCompileContext() {
+	if (_lexer)
+		_lexer->setContext(nullptr);
+
+	if (_parser)
+		_parser->setContext(nullptr);
+
+	if (_codeGen)
+		_codeGen->setContext(nullptr);
+
+	if (_compiler)
+		_compiler->setContext(nullptr);
+}
+
+void SCompileContext::bindComponents() {
+	_message.setContext(this);
+	_lexer->attach(this);
+	_parser->attach(this);
+	_codeGen->attach(this);
+	_compiler->attach(this);
+}
+
+bool SCompileContext::hasAllComponents() {
+	return _name && *_name && _source && _lexer && _parser && _codeGen && _sysExports && _compiler && _reporter;
+}
+
+SCodeGen::SCodeGen(int mode) : _mode(mode), _lineStarted(false), _currentLine(1), _activeCount(0) {
+	SComponent::setName(_tag, SObjectData::getComponentName(0));
+
+	_sectionPtrs[0] = &_sysImports;
+	_sectionPtrs[1] = &_sheepImports;
+	_sectionPtrs[2] = &_exports;
+	_sectionPtrs[3] = &_strings;
+	_sectionPtrs[4] = &_variables;
+	_sectionPtrs[5] = &_functions;
+	_sectionPtrs[6] = &_code;
+
+	if (mode)
+		_sectionPtrs[7] = nullptr;
+	else
+		_sectionPtrs[7] = &_debug;
+
+	memset(_activeSections, 0, sizeof(_activeSections));
+
+	SStringEntry record("");
+	int32 outOffset;
+	int32 outIndex;
+
+	_strings.addRecord(record, &outOffset, &outIndex);
+}
+
+SCodeGen::~SCodeGen() {
+}
+
+void SCodeGen::write(Common::WriteStream *stream) {
+	updateActiveSections();
+	SSection::write(stream);
+}
+
+int32 SCodeGen::getSize() {
+	updateActiveSections();
+	return SSection::getSize();
+}
+
+int32 SCodeGen::getHeaderSize() {
+	if (_mode == 2)
+		return 0;
+
+	return _header.getSize();
+}
+
+void SCodeGen::writeHeader(Common::WriteStream *stream) {
+	if (_mode != 2)
+		_header.write(stream);
+}
+
+void SCodeGen::emitOpcode(byte opcode) {
+	if (!_lineStarted) {
+		_debug.addLineEntry(getCodeSize(), _currentLine + 1);
+		_lineStarted = true;
+	}
+
+	_code.appendByte(opcode);
+}
+
+int32 SCodeGen::getCodeSize() const {
+	return _code.getCodeSize();
+}
+
+int32 SCodeGen::getEntryCount() {
+	return _activeCount;
+}
+
+int32 SCodeGen::getEntriesSize() {
+	int32 size = 0;
+
+	for (int32 i = 0; i < _activeCount; i++)
+		size += _activeSections[i]->getSize();
+
+	return size;
+}
+
+int32 SCodeGen::getEntrySize(int32 index) {
+	return _activeSections[index]->getSize();
+}
+
+void SCodeGen::writeEntries(Common::WriteStream *stream) {
+	for (int32 i = 0; i < _activeCount; i++)
+		_activeSections[i]->write(stream);
+}
+
+void SCodeGen::updateActiveSections() {
+	_activeCount = 0;
+
+	for (int32 i = 0; i < 8; i++) {
+		if (_sectionPtrs[i] && _sectionPtrs[i]->getSize())
+			_activeSections[_activeCount++] = _sectionPtrs[i];
+	}
+}
+
+int32 SCodeGen::addStringConstant(const char *text) {
+	SStringEntry record(text);
+	int32 outOffset;
+	int32 outIndex;
+
+	_strings.addRecord(record, &outOffset, &outIndex);
+	return outOffset;
+}
+
+SSymbol::SSymbol() : kind(0), occurrences(0), references(0), value(0), pendingFixup(0), line(0), column(0) {
+}
+
+SSymbol::SSymbol(int32 symbolKind, const char *symbolText, int32 symbolLine, int32 symbolColumn) : text(symbolText), kind(symbolKind), occurrences(1), references(0), value(-1), pendingFixup(-1), line(symbolLine), column(symbolColumn) {
+}
+
+SSymbol &SSymbol::operator=(const SSymbol &other) {
+	if (this != &other) {
+		text = other.text;
+		kind = other.kind;
+		occurrences = other.occurrences;
+		references = other.references;
+		value = other.value;
+		pendingFixup = other.pendingFixup;
+		line = other.line;
+		column = other.column;
+	}
+
+	return *this;
+}
+
+bool SSymbol::matches(const SSymbol *other) const {
+	if (strcmp(text.c_str(), other->text.c_str()) != 0)
+		return false;
+
+	if (kind == 0)
+		return true;
+
+	if (other->kind == 0 || kind == other->kind)
+		return true;
+
+	return false;
+}
+
+const char *SSymbol::getSymbolKindName(int32 kind) {
+	static const char *const kSymbolKindNames[8] = {
+		"<any>", "user identifier", "system identifier", "string constant", "label", "function", "variable", "system import"
+	};
+
+	if (kind < 0 || kind > 7) {
+		warning("SSymbol::getSymbolKindName(): kind %d out of range", kind);
+		return "";
+	}
+
+	return kSymbolKindNames[kind];
+}
+
+SSymbolTable::SSymbolTable() {
+	SSymbol empty;
+
+	empty.value = 0;
+	empty.pendingFixup = -1;
+	empty.line = -1;
+	empty.column = -1;
+	empty.kind = kSymbolKindString;
+	empty.occurrences = 1;
+	empty.references = 1;
+	_symbols.push_back(empty);
+}
+
+SSymbolTable::~SSymbolTable() {
+}
+
+int32 SSymbolTable::addSymbol(int32 kind, const char *text, int32 line, int32 column) {
+	SSymbol symbol(0, text, line, column);
+	uint32 index = 0;
+
+	if (kind == kSymbolKindSystemId || kind == kSymbolKindUserId) {
+		while (index < _symbols.size()) {
+			if (scumm_stricmp(_symbols[index].text.c_str(), symbol.text.c_str()) == 0)
+				break;
+
+			index++;
+		}
+	} else {
+		while (index < _symbols.size() && !_symbols[index].matches(&symbol))
+			index++;
+	}
+
+	symbol.kind = kind;
+
+	if (index == _symbols.size()) {
+		_symbols.push_back(symbol);
+		return (int32)index;
+	}
+
+	_symbols[index].occurrences++;
+	return (int32)index;
+}
+
+SSymbol &SSymbolTable::getSymbol(int32 index) {
+	if (index < 0 || (uint32)index >= _symbols.size()) {
+		warning("SSymbolTable::getSymbol(): index %d out of range", index);
+		return _symbols[0];
+	}
+
+	return _symbols[index];
 }
 
 } // End of namespace Gk3

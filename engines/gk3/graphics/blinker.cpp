@@ -21,7 +21,9 @@
 
 #include "common/textconsole.h"
 
+#include "gk3/gk3.h"
 #include "gk3/graphics/blinker.h"
+#include "gk3/graphics/rect_blinker.h"
 
 namespace Gk3 {
 
@@ -58,6 +60,26 @@ void Blinker::fireDraw() {
 	_drawing = true;
 	draw(_state);
 	_drawing = false;
+}
+
+RectBlinker::RectBlinker(uint32 color, const Rect *rect, int32 period) : Blinker(period), _colorOn(color), _rect(*rect) {
+	_colorOff = ((color & 0xFF) >> 1) | ((((color >> 8) & 0xFE) | ((((color >> 16) & 0xFE)) << 8)) << 7);
+}
+
+RectBlinker::~RectBlinker() {
+}
+
+void RectBlinker::draw(bool state) {
+	if (!g_engine || g_engine->isInFatalError() || !g_engine->isStartupComplete())
+		return;
+
+	Rect rect = _rect;
+	Rect shifted;
+
+	g_engine->addDirtyRect(&rect);
+	rect.offsetBy(&shifted, g_engine->getWindowOrigin());
+	rect = shifted;
+	g_engine->fillSpriteRectFactor(g_engine->getSecondarySprite(), state ? _colorOn : _colorOff, &rect, 1.0f);
 }
 
 } // End of namespace Gk3

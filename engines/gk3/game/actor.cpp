@@ -27,6 +27,7 @@
 #include "gk3/game/actor_face.h"
 #include "gk3/game/actor_fidget.h"
 #include "gk3/game/actor_lookit.h"
+#include "gk3/game/actor_schedule.h"
 #include "gk3/game/actor_spec.h"
 #include "gk3/game/actor_walker.h"
 #include "gk3/game/animator.h"
@@ -862,6 +863,145 @@ void Actor::fillInspectCameraAngle(CameraAngle *angle) {
 
 bool StdDequeCompare<Actor *>::same(Actor *const &first, Actor *const &second) {
 	return first->hasSameName(second);
+}
+
+ActorSpec::ActorSpec() {
+	noun = 0;
+	hidden = false;
+	ego = false;
+	fixedLight = false;
+	fullLight = Vec3::huge;
+	ambientRange = -1.0f;
+	swAmbientRange = -1.0f;
+	shadow = true;
+}
+
+bool ActorSpec::persist(Persist *persist, const char *name) {
+	const int defaultNoun = 0;
+	const bool defaultFalse = false;
+	const float defaultZeroFloat = 0.0f;
+
+	persist->beginObject(name);
+
+	bool result = Persist::persistString(persist, "model", &model);
+
+	if (!persist->persistNounText("noun", &noun, &defaultNoun))
+		result = false;
+
+	if (!Persist::persistString(persist, "posLabel", &posLabel))
+		result = false;
+
+	if (!Persist::persistString(persist, "idle", &idleAnim))
+		result = false;
+
+	if (!Persist::persistString(persist, "talk", &talkAnim))
+		result = false;
+
+	if (!Persist::persistString(persist, "listen", &listenAnim))
+		result = false;
+
+	if (!Persist::persistBool(persist, "hidden", &hidden))
+		result = false;
+
+	if (!Persist::persistBool(persist, "ego", &ego, &defaultFalse))
+		result = false;
+
+	if (!Persist::persistBool(persist, "fixedLight", &fixedLight, &defaultFalse))
+		result = false;
+
+	if (!Persist::persistVec3(persist, "fullLight", &fullLight, &Vec3::zero))
+		result = false;
+
+	if (!Persist::persistValue(persist, "ambientRange", &ambientRange, &defaultZeroFloat))
+		result = false;
+
+	if (!Persist::persistValue(persist, "swAmbientRange", &swAmbientRange, &defaultZeroFloat))
+		result = false;
+
+	if (!Persist::persistBool(persist, "shadow", &shadow, &defaultFalse))
+		result = false;
+
+	if (!Persist::persistString(persist, "shadowTexture", &shadowTexture))
+		result = false;
+
+	if (!Persist::persistString(persist, "initAnim", &initAnim))
+		result = false;
+
+	persist->endObject();
+	return result;
+}
+
+ModelSpec ActorSpec::toModelSpec() const {
+	ModelSpec result;
+
+	result.model = model;
+	result.noun = noun;
+	result.verb = 345;
+	result.type = !ego;
+	result.hidden = hidden;
+	result.fixedLight = fixedLight;
+	result.fullLight = fullLight;
+	result.ambientRange = ambientRange;
+	result.swAmbientRange = swAmbientRange;
+	result.shadow = shadow;
+	result.shadowTexture = shadowTexture;
+	result.initAnim = initAnim;
+	result.gasFile.clear();
+	return result;
+}
+
+bool ActorSpec::preload() {
+	if (!model.empty())
+		g_engine->findOrCreateModelHandle(model.c_str(), -1, 1);
+
+	if (!idleAnim.empty())
+		g_engine->preloadGenericsFile(idleAnim.c_str(), "");
+
+	if (!talkAnim.empty())
+		g_engine->preloadGenericsFile(talkAnim.c_str(), "");
+
+	if (!listenAnim.empty())
+		g_engine->preloadGenericsFile(listenAnim.c_str(), "");
+
+	if (!shadowTexture.empty())
+		g_engine->loadTexture(shadowTexture.c_str(), 1, 1, 2);
+
+	if (!initAnim.empty())
+		g_engine->loadAnimHandle(initAnim.c_str(), -1, 1);
+
+	return true;
+}
+
+bool ActorSpec::operator==(const ActorSpec &other) const {
+	return model.compareToIgnoreCase(other.model) == 0;
+}
+
+ActorSchedule::ActorSchedule(ActorWalker *walker, int period) : Timer(), _walker(walker) {
+	_period = period;
+	setParentToDefaultTimeSource();
+	start();
+}
+
+ActorSchedule::ActorSchedule(int dynamicCtor) : Timer(dynamicCtor), _walker(nullptr) {
+}
+
+ActorSchedule::~ActorSchedule() {
+}
+
+ActorSchedule *ActorSchedule::createInstance() {
+	return new ActorSchedule(0);
+}
+
+void ActorSchedule::serializeFieldsCallback(ActorSchedule *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
+}
+
+void ActorSchedule::serializeFields(Persist *persist, int version) {
+	persist->persistInstanceReference("mWalker", (void **)&_walker, ClassInfo::findByName("ActorWalker"));
+}
+
+void ActorSchedule::onExpired(uint32 nextUpdate, uint32 now) {
+	_walker->resumeAfterCollisionWait();
 }
 
 } // End of namespace Gk3

@@ -19,17 +19,24 @@
  *
  */
 
+#include "common/debug.h"
+#include "common/endian.h"
 #include "common/str.h"
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
 #include "gk3/base/vector3.h"
+#include "gk3/engine/g_render_options.h"
+#include "gk3/graphics/g_lod_key.h"
 #include "gk3/graphics/g_mesh.h"
 #include "gk3/graphics/g_mesh_group.h"
 #include "gk3/graphics/g_model.h"
+#include "gk3/graphics/g_model_action.h"
+#include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/g_texture.h"
 #include "gk3/graphics/mesh_diffs.h"
 #include "gk3/graphics/model_diffs.h"
+#include "gk3/graphics/model_draw_state.h"
 #include "gk3/persist/persist.h"
 #include "gk3/resources/file_mgr.h"
 #include "gk3/resources/g_output_stream.h"
@@ -42,6 +49,13 @@ static const uint32 kModelSmoothingMagic = 0x4D4F4458;
 static const uint32 kModelVersion = 265;
 static const float kLightColorTolerance = 1e-6f;
 static const float kVertexSearchInitialBest = -99999.0f;
+static const uint32 kEngineFlagShowBoundBoxes = 0x80000;
+static const uint32 kEngineFlagShowTexSizes = 0x1000000;
+static const uint32 kWireframeColor = 0xFFB400B4;
+static const float kByteToUnit = 0.0039215689f;
+static const uint32 kActionMagic = 0x41435448;
+static const uint32 kActionVersion = 258;
+static const uint32 kEngineFlagDisableVerifyAction = 0x200;
 
 struct ModelHeader {
 	uint32 magic;
@@ -852,6 +866,1326 @@ void GModel::applyCameraYawAboutCenter() {
 		_dirtyFlags = 0xFFFFFFFF;
 		_transform = matrix;
 	}
+}
+
+uint32 Gk3Engine::packColor(const Vec3 *rgb) {
+	uint32 red = (uint8)(int64)(rgb->x * 255.0);
+	uint32 green = (uint8)(int64)(rgb->y * 255.0);
+	uint32 blue = (uint8)(int64)(rgb->z * 255.0);
+	return 0xFF000000 | (red << 16) | (green << 8) | blue;
+}
+
+void GModel::draw(Rect *outRect) {
+	ModelDrawState *state = g_engine->getModelDrawState();
+	GRenderOptions *renderOptions = g_engine->getRenderOptions();
+
+	touch();
+	state->lodDistance = renderOptions->getLodScale() * _lodDistance;
+	state->modelLightColor = _lightColor;
+	state->wireframeColor = kWireframeColor;
+	state->modelAmbientRange = _ambientRange;
+
+	if (g_engine->isSoftwareRenderer() && state->modelAmbientRange > _swAmbientRange)
+		state->modelAmbientRange = _swAmbientRange;
+
+	bool lighting2xSupported = g_engine->isSoftwareRenderer();
+
+	state->lighting2x = (renderOptions->getFlags() & 2) != 0 && lighting2xSupported;
+
+	if ((renderOptions->getFlags() & 2) != 0) {
+		if (lighting2xSupported) {
+			state->lighting2x = true;
+			state->modelAmbientRange = state->modelAmbientRange * 0.5;
+
+			if (state->modelLightColor.x > renderOptions->getMaxLighting2x())
+				state->modelLightColor.x = renderOptions->getMaxLighting2x();
+
+			if (state->modelLightColor.y > renderOptions->getMaxLighting2x())
+				state->modelLightColor.y = renderOptions->getMaxLighting2x();
+
+			if (state->modelLightColor.z > renderOptions->getMaxLighting2x())
+				state->modelLightColor.z = renderOptions->getMaxLighting2x();
+		} else {
+			state->modelLightColor.x = state->modelLightColor.x + state->modelLightColor.x;
+			state->modelLightColor.y = state->modelLightColor.y + state->modelLightColor.y;
+			state->modelLightColor.z = state->modelLightColor.z + state->modelLightColor.z;
+		}
+	}
+
+	g_engine->resetDrawnExtents();
+	_dirtyFlags &= ~2;
+
+	switch (state->curModelShadeMode) {
+	case 0:
+		return;
+	case 1:
+	case 2:
+	case 3:
+		state->meshLightingMode = 0;
+		break;
+	case 4:
+		state->meshLightingMode = 2;
+		break;
+	case 5:
+		if (g_engine->isHardwareRenderer()) {
+			touch();
+			state->meshLightingMode = (~_flags & 2) | 1;
+		} else {
+			state->meshLightingMode = 2;
+		}
+
+		break;
+	default:
+		break;
+	}
+
+	touch();
+
+	if ((_flags & 2) != 0)
+		applyCameraYawAboutCenter();
+
+	Matrix4x3 modelView;
+	Matrix4x3 *modelMatrix;
+
+	if (memcmp(&_transform, &Matrix4x3::identity, sizeof(Matrix4x3)) == 0) {
+		modelView = state->viewMatrix;
+		modelMatrix = nullptr;
+	} else {
+		modelView = _transform;
+		modelView.multiply(&state->viewMatrix);
+		modelMatrix = &_transform;
+	}
+
+	BoundingBox *bounds = getBounds();
+	Vec3 minimum = bounds->min;
+	Vec3 maximum = bounds->max;
+	Vec3 corners[8];
+
+	corners[0].x = minimum.x;
+	corners[0].y = minimum.y;
+	corners[0].z = minimum.z;
+	corners[1].x = minimum.x;
+	corners[1].y = minimum.y;
+	corners[1].z = maximum.z;
+	corners[2].x = maximum.x;
+	corners[2].y = minimum.y;
+	corners[2].z = maximum.z;
+	corners[3].x = maximum.x;
+	corners[3].y = minimum.y;
+	corners[3].z = minimum.z;
+	corners[4].x = minimum.x;
+	corners[4].y = maximum.y;
+	corners[4].z = minimum.z;
+	corners[5].x = minimum.x;
+	corners[5].y = maximum.y;
+	corners[5].z = maximum.z;
+	corners[6] = maximum;
+	corners[7].x = maximum.x;
+	corners[7].y = maximum.y;
+	corners[7].z = minimum.z;
+	state->viewMatrix.transformPoints(&corners[0].x, &corners[0].x, 8, 12);
+
+	if (Gk3Engine::getClipFlags(&corners[0].x, 8, 12) == 255) {
+		g_engine->zeroSoftExtents();
+
+		if (outRect) {
+			outRect->bottom = 0;
+			outRect->right = 0;
+			outRect->top = 0;
+			outRect->left = 0;
+		}
+
+		return;
+	}
+
+	if ((g_engine->getEngineFlags() & kEngineFlagShowBoundBoxes) != 0)
+		Gk3Engine::drawWireBox(corners, 0xFFFFFFFF);
+
+	Vec3 sum;
+
+	sum.x = maximum.x + minimum.x;
+	sum.y = maximum.y + minimum.y;
+	sum.z = maximum.z + minimum.z;
+
+	Vec3 center;
+
+	center.x = sum.x * 0.5f;
+	center.y = sum.y * 0.5f;
+	center.z = sum.z * 0.5f;
+
+	const Vec3 *lightPosition = g_engine->getLightPosition();
+	float rayZ = center.z - lightPosition->z;
+	float rayY = center.y - lightPosition->y;
+	float rayX = center.x - lightPosition->x;
+	Vector3 ray(rayX, rayY, rayZ);
+
+	ray.normalize();
+	state->lightRayDirection.x = ray.x;
+	state->lightRayDirection.y = ray.y;
+	state->lightRayDirection.z = ray.z;
+
+	float nearestZ = 2147483648.0f;
+
+	for (int32 i = 0; i < 8; i++) {
+		if (nearestZ > corners[i].z)
+			nearestZ = corners[i].z;
+	}
+
+	if (nearestZ < state->nearClipZ)
+		nearestZ = state->nearClipZ;
+
+	state->softMipLevel = 0;
+
+	if (state->lodDistance <= 0.0f) {
+		state->lodLevel = 0.0f;
+	} else {
+		double level = log((double)(nearestZ / state->lodDistance)) / log(2.0) + 1.0;
+
+		state->lodLevel = level;
+
+		if (level < 0.0)
+			state->lodLevel = 0.0f;
+	}
+
+	for (int32 i = 0; i < _meshCount; i++) {
+		GMesh *mesh = _meshes[i];
+
+		if (mesh->isVisible(-1)) {
+			mesh->updateTransformedVertices();
+
+			if ((_flags & 8) != 0 && state->curModelShadeMode >= 4)
+				mesh->computeFaceNormals();
+
+			mesh->draw(modelMatrix, &modelView);
+		}
+	}
+
+	if (outRect)
+		*outRect = g_engine->getDrawnExtents();
+
+	if ((_flags & 0x10) != 0 && g_engine->getShadowType()) {
+		Rect shadowRect;
+
+		drawShadow(&shadowRect);
+
+		if (!outRect)
+			return;
+
+		if (shadowRect.left < shadowRect.right && shadowRect.top < shadowRect.bottom)
+			outRect->unite(&shadowRect);
+	}
+
+	if (outRect) {
+		outRect->left = outRect->left - 1;
+		outRect->top = outRect->top - 1;
+		outRect->right = outRect->right + 2;
+		outRect->bottom = outRect->bottom + 2;
+	}
+}
+
+void GMesh::draw(const Matrix4x3 *modelMatrix, const Matrix4x3 *modelView) {
+	ModelDrawState *state = g_engine->getModelDrawState();
+	Matrix4x3 meshView = _matrix;
+
+	meshView.multiply(modelView);
+
+	BoundingBox *box = getBoundingBox();
+	Vec3 corners[8];
+
+	corners[0].x = box->min.x;
+	corners[0].y = box->min.y;
+	corners[0].z = box->min.z;
+	corners[1].x = box->min.x;
+	corners[1].y = box->min.y;
+	corners[1].z = box->max.z;
+	corners[2].x = box->max.x;
+	corners[2].y = box->min.y;
+	corners[2].z = box->max.z;
+	corners[3].x = box->max.x;
+	corners[3].y = box->min.y;
+	corners[3].z = box->min.z;
+	corners[4].x = box->min.x;
+	corners[4].y = box->max.y;
+	corners[4].z = box->min.z;
+	corners[5].x = box->min.x;
+	corners[5].y = box->max.y;
+	corners[5].z = box->max.z;
+	corners[6] = box->max;
+	corners[7].x = box->max.x;
+	corners[7].y = box->max.y;
+	corners[7].z = box->min.z;
+	meshView.transformPoints(&corners[0].x, &corners[0].x, 8, 12);
+
+	if ((g_engine->getEngineFlags() & kEngineFlagShowBoundBoxes) != 0)
+		Gk3Engine::drawWireBox(corners, 0xFFFFFF80);
+
+	int32 clipFlags = Gk3Engine::getClipFlags(&corners[0].x, 8, 12);
+
+	if (clipFlags == 255)
+		return;
+
+	if (state->meshLightingMode == 3) {
+		if ((_owner->_flags & 8) != 0) {
+			computeSmoothedNormals();
+		} else {
+			Matrix4x3 inverse = _matrix;
+
+			if (modelMatrix)
+				inverse.multiply(modelMatrix);
+
+			inverse.invert();
+
+			Matrix4x3 rotation = inverse;
+
+			rotation.translateX = 0.0f;
+			rotation.translateY = 0.0f;
+			rotation.translateZ = 0.0f;
+			rotation.transformPoints(&state->lightRayDirection.x, &state->lightRayDirection.x, 1, 12);
+		}
+	}
+
+	for (int32 i = 0; i < _groupCount; i++) {
+		GMeshGroup *group = _groups[i];
+
+		if ((group->_flags & 8) != 0)
+			group->draw(&meshView, clipFlags);
+	}
+}
+
+void GMeshGroup::draw(const Matrix4x3 *modelView, int32 clipFlags) {
+	ModelDrawState *state = g_engine->getModelDrawState();
+	const uint16 *faces = _faces;
+	int32 faceCount = _faceCount;
+	const uint16 *vertexMap = nullptr;
+	int32 vertexCount = _vertexCount;
+
+	if ((_flags & 4) != 0)
+		vertexCount = _vertexCount - 4;
+
+	state->scratchVertices.resize(_vertexCount);
+	state->scratchColors.resize(_faceCount);
+
+	if (_lodKeyCount) {
+		int32 index = (int32)(int64)state->lodLevel;
+
+		if (_lodKeyCount - 1 < index)
+			index = _lodKeyCount - 1;
+
+		GLodKey *lodKey = _lodKeys[index];
+
+		if (lodKey) {
+			vertexMap = lodKey->_vertexMap;
+
+			if (vertexMap)
+				vertexCount = lodKey->_vertexCount;
+
+			if (lodKey->_faces) {
+				faces = lodKey->_faces;
+				faceCount = lodKey->_faceCount;
+			}
+		}
+	}
+
+	GVertex *vertices = state->scratchVertices.data();
+	uint32 *colors = state->scratchColors.data();
+
+	for (int32 i = 0; i < vertexCount; i++) {
+		int32 source = vertexMap ? vertexMap[i] : i;
+
+		modelView->transformPoints(&vertices[i].x, &_vertices[source].x, 1, 12);
+		vertices[i].u = _uvs[source].x;
+		vertices[i].v = _uvs[source].y;
+	}
+
+	state->meshBaseColor.x = (double)(_color & 0xFF) * kByteToUnit;
+	state->meshBaseColor.y = (double)((_color >> 8) & 0xFF) * kByteToUnit;
+	state->meshBaseColor.z = (double)((_color >> 16) & 0xFF) * kByteToUnit;
+
+	int32 lightingMode = state->meshLightingMode;
+
+	if (lightingMode == 3) {
+		if ((_flags & 1) != 0) {
+			for (int32 i = 0; i < vertexCount; i++) {
+				int32 source = vertexMap ? vertexMap[i] : i;
+				float dot = -(state->lightRayDirection.z * _normals[source].z + state->lightRayDirection.y * _normals[source].y + state->lightRayDirection.x * _normals[source].x);
+				if (dot < 0.0f)
+					dot = 0.0f;
+
+				float scale = (dot + dot - 1.0f) * state->modelAmbientRange;
+				Vec3 rgb;
+
+				rgb.x = state->meshBaseColor.x * (state->modelLightColor.x + scale);
+				rgb.y = state->meshBaseColor.y * (state->modelLightColor.y + scale);
+				rgb.z = state->meshBaseColor.z * (state->modelLightColor.z + scale);
+
+				if (rgb.x < 0.0f)
+					rgb.x = 0.0f;
+
+				if (rgb.y < 0.0f)
+					rgb.y = 0.0f;
+
+				if (rgb.z < 0.0f)
+					rgb.z = 0.0f;
+
+				if (rgb.x > 1.0f)
+					rgb.x = 1.0f;
+
+				if (rgb.y > 1.0f)
+					rgb.y = 1.0f;
+
+				if (rgb.z > 1.0f)
+					rgb.z = 1.0f;
+
+				vertices[i].color = Gk3Engine::packColor(&rgb);
+			}
+		} else {
+			lightingMode = 2;
+		}
+	}
+
+	if (lightingMode == 0 || lightingMode == 1) {
+		Vec3 rgb;
+
+		if (lightingMode == 0) {
+			rgb = state->meshBaseColor;
+		} else {
+			rgb.x = state->modelLightColor.x * state->meshBaseColor.x;
+			rgb.y = state->meshBaseColor.y * state->modelLightColor.y;
+			rgb.z = state->meshBaseColor.z * state->modelLightColor.z;
+		}
+
+		if (state->lighting2x) {
+			rgb.x = rgb.x * 0.5;
+			rgb.y = rgb.y * 0.5;
+			rgb.z = rgb.z * 0.5;
+		}
+
+		if (rgb.x < 0.0f)
+			rgb.x = 0.0f;
+
+		if (rgb.y < 0.0f)
+			rgb.y = 0.0f;
+
+		if (rgb.z < 0.0f)
+			rgb.z = 0.0f;
+
+		if (rgb.x > 1.0f)
+			rgb.x = 1.0f;
+
+		if (rgb.y > 1.0f)
+			rgb.y = 1.0f;
+
+		if (rgb.z > 1.0f)
+			rgb.z = 1.0f;
+
+		uint32 color = 0xFF000000 | ((uint32)(uint8)(int64)(rgb.x * 255.0) << 16) | ((uint32)(uint8)(int64)(rgb.y * 255.0) << 8) | (uint32)(uint8)(int64)(rgb.z * 255.0);
+
+		for (int32 i = 0; i < faceCount; i++)
+			colors[i] = color;
+	} else if (lightingMode == 2) {
+		for (int32 i = 0; i < faceCount; i++) {
+			const uint16 *face = &faces[4 * i];
+			Vec3 normal;
+
+			if (vertexMap)
+				Gk3Engine::triangleNormal(&normal, &_transformedVertices[vertexMap[face[0]]], &_transformedVertices[vertexMap[face[1]]], &_transformedVertices[vertexMap[face[2]]]);
+			else
+				Gk3Engine::triangleNormal(&normal, &_transformedVertices[face[0]], &_transformedVertices[face[1]], &_transformedVertices[face[2]]);
+
+			float dot = -(normal.z * state->lightRayDirection.z + normal.y * state->lightRayDirection.y + normal.x * state->lightRayDirection.x);
+			if (dot < 0.0f)
+				dot = 0.0f;
+
+			float scale = (dot + dot - 1.0f) * state->modelAmbientRange;
+			Vec3 rgb;
+
+			rgb.x = state->meshBaseColor.x * (scale + state->modelLightColor.x);
+			rgb.y = state->meshBaseColor.y * (scale + state->modelLightColor.y);
+			rgb.z = state->meshBaseColor.z * (scale + state->modelLightColor.z);
+
+			if (rgb.x < 0.0f)
+				rgb.x = 0.0f;
+
+			if (rgb.y < 0.0f)
+				rgb.y = 0.0f;
+
+			if (rgb.z < 0.0f)
+				rgb.z = 0.0f;
+
+			if (rgb.x > 1.0f)
+				rgb.x = 1.0f;
+
+			if (rgb.y > 1.0f)
+				rgb.y = 1.0f;
+
+			if (rgb.z > 1.0f)
+				rgb.z = 1.0f;
+
+			colors[i] = Gk3Engine::packColor(&rgb);
+		}
+	}
+
+	GTexture *texture = _texture;
+
+	state->currentTexture = _texture;
+
+	if (_texture && (g_engine->getEngineFlags() & kEngineFlagShowTexSizes) != 0) {
+		GSurface *surface = _texture->getSurface(0);
+
+		texture = g_engine->getTexMgrDebugTexture(surface->getWidth(), surface->getHeight());
+		state->currentTexture = texture;
+	}
+
+	if (g_engine->isHardwareRenderer()) {
+		if (lightingMode == 3)
+			Gk3Engine::drawFacesHardware(vertices, vertexCount, faces, faceCount, clipFlags, nullptr, false);
+		else
+			Gk3Engine::drawFacesHardware(vertices, vertexCount, faces, faceCount, clipFlags, colors, false);
+	} else if (texture) {
+		if ((_flags & 2) != 0)
+			Gk3Engine::drawPerspectiveTriangles(vertices, vertexCount, faces, faceCount, clipFlags, colors, false);
+		else
+			Gk3Engine::drawAffineTriangles(vertices, vertexCount, faces, faceCount, clipFlags, colors);
+	} else {
+		Gk3Engine::drawFlatTriangles(vertices, vertexCount, faces, faceCount, clipFlags, colors);
+	}
+}
+
+ActionTransformSlot::ActionTransformSlot() : frame(-1) {
+}
+
+ActionTransformSlot::~ActionTransformSlot() {
+}
+
+void ActionTransformSlot::resetTransform() {
+	transform = DecomposedTransform();
+	frame = -1;
+}
+
+ActionMeshPose::ActionMeshPose() {
+	scale.x = 1.0f;
+	scale.y = 1.0f;
+	scale.z = 1.0f;
+}
+
+GModelAction::GModelAction() {
+	initMembers();
+	reset();
+}
+
+GModelAction::GModelAction(const char *name) {
+	initMembers();
+	reset();
+	Gk3Engine::copyStringTruncating(_name, name, 32, -1);
+	load();
+}
+
+GModelAction::GModelAction(const GModelAction &source) {
+	initMembers();
+	reset();
+	Common::strlcpy(_name, source._name, 32);
+	_currentFrame = source._currentFrame;
+	_blendFactor = source._blendFactor;
+	_meshPoses = source._meshPoses;
+	_meshBounds = source._meshBounds;
+
+	Common::String actionName(_name);
+
+	readHeader(&actionName);
+}
+
+GModelAction::GModelAction(const GModelAction &source, const char *name) {
+	initMembers();
+	reset();
+	Common::strlcpy(_name, name ? name : source._name, 32);
+	_currentFrame = source._currentFrame;
+	_blendFactor = source._blendFactor;
+	_meshPoses = source._meshPoses;
+	_meshBounds = source._meshBounds;
+
+	Common::String actionName(source._name);
+
+	readHeader(&actionName);
+}
+
+GModelAction::~GModelAction() {
+	FileMgr *fileMgr = g_engine->getFileMgr();
+
+	if (_frameTableView) {
+		fileMgr->closeView(_frameTableView);
+		_frameTableView = 0;
+	}
+
+	if (_frameMemHandle) {
+		fileMgr->closeView(_frameMemHandle);
+		_frameMemHandle = 0;
+	}
+
+	if (_fileHandle) {
+		fileMgr->close(_fileHandle);
+		_fileHandle = 0;
+	}
+}
+
+GModelAction *GModelAction::clone(const char *name) {
+	return new GModelAction(*this, name);
+}
+
+void GModelAction::initMembers() {
+	_fileHandle = 0;
+	_frameTableView = 0;
+	_frameMemHandle = 0;
+}
+
+void GModelAction::reset() {
+	_name[0] = 0;
+	_frameOffsets = nullptr;
+	_frameCount = 0;
+	_meshCount = 0;
+	_model = nullptr;
+	_lastMappedFrame = -1;
+	_currentFrame = -1;
+	_blendFactor = 0.0f;
+	_meshPoses.clear();
+	_meshBounds.clear();
+}
+
+void GModelAction::resetPose() {
+	_currentFrame = -1;
+
+	for (int32 i = 0; i < _meshCount; i++) {
+		ActionMeshPose *pose = &_meshPoses[i];
+
+		pose->scale.x = 1.0f;
+		pose->scale.y = 1.0f;
+		pose->scale.z = 1.0f;
+		pose->from.resetTransform();
+		pose->to.resetTransform();
+		_meshBounds[i] = BoundingBox();
+	}
+}
+
+void GModelAction::setModel(GModel *model) {
+	if (_model) {
+		_model->touch();
+		model->touch();
+	}
+
+	_model = model;
+}
+
+const byte *GModelAction::getMeshChunk(const byte *frameData, int32 mesh) {
+	if (mesh < 0 || mesh >= _meshCount)
+		return nullptr;
+
+	const byte *result;
+	int32 remaining = mesh + 1;
+
+	do {
+		result = frameData;
+		remaining--;
+		frameData += READ_LE_UINT32(frameData + 2) + 6;
+	} while (remaining);
+
+	return result;
+}
+
+bool GModelAction::isMeshAnimated(int32 mesh) {
+	Matrix4x3 firstTransform;
+
+	getMeshTransform(&firstTransform, 0, mesh);
+
+	for (int32 frame = 1; frame < _frameCount; frame++) {
+		const byte *chunk = getMeshChunk(getFrameData(frame), mesh);
+
+		if (chunk) {
+			const byte *end = chunk + READ_LE_UINT32(chunk + 2);
+			const byte *entry = chunk + 6;
+
+			if (entry < end) {
+				while (true) {
+					byte type = *entry;
+
+					if (type == 0 || type == 1)
+						return true;
+
+					if (type == 2) {
+						if (memcmp(entry + 5, &firstTransform, 48) != 0)
+							return true;
+					}
+
+					entry += 5 + READ_LE_UINT32(entry + 1);
+
+					if (entry >= end)
+						break;
+				}
+			}
+		}
+	}
+
+	return false;
+}
+
+bool GModelAction::applyFrame(int32 frame) {
+	if (frame >= _frameCount)
+		return false;
+
+	_blendFactor = 0.0f;
+
+	if (!frame)
+		resetPose();
+
+	GModelAction *applied = _model->_appliedAction;
+
+	if (applied && frame && applied != this)
+		g_engine->errorBox(Common::String::format("WARNING: Attempt to apply multiple actions.  Model=%s, prev action=%s, current action=%s", _model->getName(), applied->_name, _name));
+
+	const byte *chunk = getFrameData(frame);
+
+	for (int32 i = 0; i < _meshCount; i++) {
+		const byte *end = chunk + READ_LE_UINT32(chunk + 2) + 6;
+
+		applyMeshChunks(i, chunk + 6, end);
+		chunk = end;
+	}
+
+	_currentFrame = frame;
+	_model->_appliedAction = this;
+	return true;
+}
+
+void GModelAction::applyMeshChunks(int32 mesh, const byte *start, const byte *end) {
+	_model->touch();
+
+	GMesh *meshPointer = _model->_meshes[mesh];
+	int32 poseFrame = _currentFrame + 1;
+	uint8 resultFlags = 0;
+
+	if (start < end) {
+		const byte *entry = start;
+
+		while (true) {
+			const byte *payload = entry + 5;
+
+			switch (*entry) {
+			case 0:
+				applyVertexSet(meshPointer, payload);
+				resultFlags |= 4;
+				break;
+			case 1:
+				if (addVertexDeltas(meshPointer, payload))
+					resultFlags |= 1;
+
+				break;
+			case 2: {
+				Matrix4x3 matrix;
+
+				memcpy(&matrix, payload, 48);
+				_meshPoses[mesh].from.frame = poseFrame;
+				_meshPoses[mesh].from.transform.fromMatrix(&matrix);
+				meshPointer->_matrix = matrix;
+				resultFlags |= 2;
+				break;
+			}
+			case 3: {
+				BoundingBox bounds;
+
+				memcpy(&bounds, payload, 24);
+				_meshBounds[mesh] = bounds;
+
+				BoundingBox ordered;
+
+				ordered.min = Vec3::minimum(bounds.min, bounds.max);
+				ordered.max = Vec3::maximum(bounds.min, bounds.max);
+				meshPointer->_box = ordered;
+				break;
+			}
+			default:
+				break;
+			}
+
+			entry = payload + READ_LE_UINT32(entry + 1);
+
+			if (entry >= end)
+				break;
+		}
+	}
+
+	meshPointer->_flags |= resultFlags;
+	meshPointer->_totalFlags |= resultFlags;
+	_model->_dirtyFlags = 0xFFFFFFFF;
+}
+
+void GModelAction::applyDeltas(int32 frame, int32 mesh, bool subtract) {
+	const byte *chunk = getMeshChunk(getFrameData(frame), mesh);
+
+	if (!chunk)
+		return;
+
+	_model->touch();
+
+	GMesh *meshPointer = _model->_meshes[mesh];
+	const byte *end = chunk + READ_LE_UINT32(chunk + 2);
+	const byte *entry = chunk + 6;
+
+	if (entry < end) {
+		while (true) {
+			if (*entry == 1) {
+				if (subtract)
+					subtractVertexDeltas(meshPointer, entry + 5);
+				else
+					addVertexDeltas(meshPointer, entry + 5);
+			}
+
+			entry += 5 + READ_LE_UINT32(entry + 1);
+
+			if (entry >= end)
+				break;
+		}
+	}
+}
+
+void GModelAction::blendFrame(float t) {
+	int32 frame = _currentFrame + 1;
+
+	if (frame < _frameCount) {
+		GModelAction *applied = _model->_appliedAction;
+
+		if (applied && frame && applied != this)
+			g_engine->errorBox(Common::String::format("WARNING: Attempt to apply multiple actions.  Model=%s, prev action=%s, current action=%s", _model->getName(), applied->_name, _name));
+
+		const byte *chunk = getFrameData(frame);
+
+		for (int32 i = 0; i < _meshCount; i++) {
+			const byte *end = chunk + READ_LE_UINT32(chunk + 2) + 6;
+
+			blendMeshChunks(t, i, chunk + 6, end);
+			chunk = end;
+		}
+
+		_model->_appliedAction = this;
+
+		if (t < 1.0f) {
+			_blendFactor = t;
+		} else {
+			_blendFactor = 0.0f;
+			_currentFrame = _currentFrame + 1;
+		}
+	}
+}
+
+void GModelAction::blendMeshChunks(float t, int32 mesh, const byte *start, const byte *end) {
+	_model->touch();
+
+	GMesh *meshPointer = _model->_meshes[mesh];
+	int32 poseFrame = _currentFrame + 1;
+	bool complete = t >= 1.0f;
+	uint8 resultFlags = 0;
+
+	if (start < end) {
+		const byte *entry = start;
+
+		while (true) {
+			const byte *payload = entry + 5;
+
+			switch (*entry) {
+			case 0:
+				blendVertexSet(t, meshPointer, payload);
+				resultFlags |= 4;
+				break;
+			case 1:
+				if (blendVertexDeltas(t, meshPointer, payload))
+					resultFlags |= 1;
+
+				break;
+			case 2:
+				if (complete) {
+					Matrix4x3 matrix;
+
+					memcpy(&matrix, payload, 48);
+					meshPointer->_matrix = matrix;
+					_meshPoses[mesh].from.frame = poseFrame;
+					_meshPoses[mesh].from.transform.fromMatrix(&matrix);
+					resultFlags |= 2;
+				} else {
+					ActionMeshPose *pose = &_meshPoses[mesh];
+
+					if (pose->to.frame != poseFrame) {
+						Matrix4x3 matrix;
+
+						pose->to.frame = poseFrame;
+						memcpy(&matrix, payload, 48);
+						pose->to.transform.fromMatrix(&matrix);
+					}
+
+					Matrix4x3 blended;
+
+					pose->from.transform.interpolateToMatrix(t, &pose->to.transform, &blended);
+					meshPointer->_matrix = blended;
+					resultFlags |= 2;
+				}
+
+				break;
+			case 3: {
+				BoundingBox bounds;
+
+				memcpy(&bounds, payload, 24);
+
+				BoundingBox ordered;
+
+				ordered.min = Vec3::minimum(bounds.min, bounds.max);
+				ordered.max = Vec3::maximum(bounds.min, bounds.max);
+
+				if (complete) {
+					_meshBounds[mesh] = bounds;
+				} else {
+					BoundingBox previous = _meshBounds[mesh];
+					BoundingBox previousOrdered;
+
+					previousOrdered.min = Vec3::minimum(previous.min, previous.max);
+					previousOrdered.max = Vec3::maximum(previous.min, previous.max);
+					ordered.min = Vec3::minimum(ordered.min, previousOrdered.min);
+					ordered.max = Vec3::maximum(ordered.max, previousOrdered.max);
+				}
+
+				meshPointer->_box = ordered;
+				break;
+			}
+			default:
+				break;
+			}
+
+			entry = payload + READ_LE_UINT32(entry + 1);
+
+			if (entry >= end)
+				break;
+		}
+	}
+
+	meshPointer->_flags |= resultFlags;
+	meshPointer->_totalFlags |= resultFlags;
+	_model->_dirtyFlags = 0xFFFFFFFF;
+}
+
+void GModelAction::blendVertexSet(float t, GMesh *mesh, const byte *payload) {
+	float factor = t - _blendFactor;
+	int32 count = READ_LE_UINT16(payload + 2);
+	int32 group = READ_LE_UINT16(payload);
+	Vec3 *vertices = mesh->getGroupVertexArray(group);
+	const byte *source = payload + 4;
+
+	if (count + 1 > mesh->getGroupVertexCount(group))
+		debug(1, "GModelAction::blendVertexSet(): the original blends one vertex past the group; limited to %d", (int)count);
+
+	for (int32 i = 0; i < count; i++) {
+		float deltaX = READ_LE_FLOAT32(source);
+		float deltaY = READ_LE_FLOAT32(source + 4);
+		float deltaZ = READ_LE_FLOAT32(source + 8);
+
+		vertices[i].x = factor * deltaX + vertices[i].x;
+		vertices[i].y = factor * deltaY + vertices[i].y;
+		vertices[i].z = factor * deltaZ + vertices[i].z;
+		source += 12;
+	}
+}
+
+bool GModelAction::blendVertexDeltas(float t, GMesh *mesh, const byte *payload) {
+	Vec3 *vertices = mesh->getGroupVertexArray(READ_LE_UINT16(payload));
+	float factor = t - _blendFactor;
+	int32 count = READ_LE_UINT16(payload + 2);
+	const byte *data = payload + (count >> 2) + 5;
+	bool result = false;
+
+	for (int32 i = 0; i < count; i++) {
+		uint32 code = (payload[4 + (i >> 2)] >> (2 * (i & 3))) & 3;
+
+		if (code == 1) {
+			float deltaZ = getVertexDelta(data[2]);
+			float deltaY = getVertexDelta(data[1]);
+			float deltaX = getVertexDelta(data[0]);
+
+			data += 3;
+			vertices[i].x = deltaX * factor + vertices[i].x;
+			vertices[i].y = deltaY * factor + vertices[i].y;
+			vertices[i].z = deltaZ * factor + vertices[i].z;
+			result = true;
+		} else if (code == 2) {
+			float deltaZ = readPackedDelta(data + 4);
+			float deltaY = readPackedDelta(data + 2);
+			float deltaX = readPackedDelta(data);
+
+			data += 6;
+			result = true;
+			vertices[i].x = deltaX * factor + vertices[i].x;
+			vertices[i].y = deltaY * factor + vertices[i].y;
+			vertices[i].z = deltaZ * factor + vertices[i].z;
+		} else if (code == 3) {
+			float deltaX = READ_LE_FLOAT32(data);
+			float deltaY = READ_LE_FLOAT32(data + 4);
+			float deltaZ = READ_LE_FLOAT32(data + 8);
+
+			data += 12;
+			vertices[i].x = deltaX * factor + vertices[i].x;
+			vertices[i].y = deltaY * factor + vertices[i].y;
+			vertices[i].z = deltaZ * factor + vertices[i].z;
+			result = true;
+		}
+	}
+
+	return result;
+}
+
+void GModelAction::getMeshTransform(Matrix4x3 *out, int32 frame, int32 mesh) {
+	if (frame >= _frameCount)
+		frame = _frameCount - 1;
+
+	while (true) {
+		const byte *chunk = getFrameData(frame);
+		const byte *entry = nullptr;
+		const byte *end = nullptr;
+
+		for (int32 i = 0; i < _meshCount; i++) {
+			const byte *start = chunk + 6;
+
+			end = start + READ_LE_UINT32(chunk + 2);
+
+			if (i == mesh) {
+				entry = start;
+				break;
+			}
+
+			chunk = end;
+		}
+
+		if (entry && entry < end) {
+			bool found = false;
+
+			while (true) {
+				if (*entry == 2) {
+					memcpy(out, entry + 5, 48);
+					found = true;
+					break;
+				}
+
+				entry += 5 + READ_LE_UINT32(entry + 1);
+
+				if (entry >= end)
+					break;
+			}
+
+			if (found)
+				return;
+		}
+
+		frame--;
+
+		if (frame < 0)
+			error("Mesh %d not found in action %s", mesh, _name);
+	}
+}
+
+const byte *GModelAction::getFrameData(int32 frame) {
+	FileMgr *fileMgr = g_engine->getFileMgr();
+
+	if (frame > _lastMappedFrame) {
+		int32 size = -1;
+
+		_lastMappedFrame = frame;
+
+		if (frame < _frameCount - 1)
+			size = READ_LE_INT32(_frameOffsets + 4 * (frame + 1));
+
+		if (_frameMemHandle) {
+			fileMgr->closeView(_frameMemHandle);
+			_frameMemHandle = 0;
+		}
+
+		int viewStorage = 0;
+
+		_frameMemHandle = *fileMgr->createView(&viewStorage, _fileHandle, 0, size);
+	}
+
+	if (!_frameMemHandle)
+		error("GModelAction::GetFrameData(%d) '%s' has a NULL m_FrameMemHandle\nLast Mapped Frame(%d)", frame, _name, _lastMappedFrame);
+
+	return static_cast<const byte *>(fileMgr->getViewPointer(_frameMemHandle, nullptr)) + READ_LE_INT32(_frameOffsets + 4 * frame);
+}
+
+int GModelAction::openFile(Common::String *name) {
+	FileMgr *fileMgr = g_engine->getFileMgr();
+	int handleStorage = 0;
+
+	*name += ".act";
+	_fileHandle = *fileMgr->open(&handleStorage, name->c_str(), 1);
+
+	if (!_fileHandle) {
+		g_engine->reportMissingResource("Model action", name->c_str());
+		*name = "default";
+		*name += ".act";
+		_fileHandle = *fileMgr->open(&handleStorage, name->c_str(), 1);
+	}
+
+	return _fileHandle;
+}
+
+void GModelAction::readHeader(Common::String *name) {
+	FileMgr *fileMgr = g_engine->getFileMgr();
+
+	if (!openFile(name))
+		error("Error opening %s", name->c_str());
+
+	int viewStorage = 0;
+	int headerView = *fileMgr->createView(&viewStorage, _fileHandle, 0, 52);
+	const byte *header = static_cast<const byte *>(fileMgr->getViewPointer(headerView, nullptr));
+
+	if (READ_LE_UINT32(header) != kActionMagic)
+		g_engine->fatalReadError(name->c_str());
+
+	uint32 version = READ_LE_UINT32(header + 4);
+
+	if (version != kActionVersion)
+		error("Action %s uses an unrecognized file version %d.%02d.  Expected: %d.%02d", _name, (int)(version >> 8), (int)(uint8)version, 1, 2);
+
+	_frameCount = READ_LE_INT32(header + 8);
+	_meshCount = READ_LE_INT32(header + 12);
+
+	int modelHandle = g_engine->findOrCreateModelHandle(reinterpret_cast<const char *>(header + 20), -1, 0);
+
+	_model = g_engine->getModel(modelHandle);
+	_frameTableView = *fileMgr->createView(&viewStorage, _fileHandle, 52, 4 * _frameCount);
+	_frameOffsets = static_cast<const byte *>(fileMgr->getViewPointer(_frameTableView, nullptr));
+
+	if (headerView)
+		fileMgr->closeView(headerView);
+}
+
+void GModelAction::load() {
+	Common::String actionName(_name);
+
+	readHeader(&actionName);
+	_meshPoses.resize(_meshCount);
+	_meshBounds.resize(_meshCount);
+	resetPose();
+
+	if ((g_engine->getEngineFlags() & kEngineFlagDisableVerifyAction) == 0 && !validate())
+		error("Action %s does not match model (or is corrupt).  Please see error log for more info.", actionName.c_str());
+}
+
+bool GModelAction::validate() {
+	bool result = true;
+
+	_model->touch();
+
+	if (_model->_meshCount != _meshCount) {
+		_model->touch();
+		warning("Action %s: expected %d meshes, model has %d meshes", _name, _meshCount, _model->_meshCount);
+		return false;
+	}
+
+	FileMgr *fileMgr = g_engine->getFileMgr();
+	int viewStorage = 0;
+	int view = *fileMgr->createView(&viewStorage, _fileHandle, 0, -1);
+	const byte *base = static_cast<const byte *>(fileMgr->getViewPointer(view, nullptr));
+	const byte *cursor = base + 4 * _frameCount + 52;
+
+	for (int32 frame = 0; frame < _frameCount; frame++) {
+		if (READ_LE_INT32(_frameOffsets + 4 * frame) != cursor - base) {
+			warning("Action %s: invalid frame offset", _name);
+			result = false;
+			break;
+		}
+
+		int32 mesh = 0;
+
+		if (_meshCount > 0) {
+			bool mismatch = false;
+
+			while (true) {
+				if (mesh != READ_LE_UINT16(cursor)) {
+					mismatch = true;
+					break;
+				}
+
+				if (!validateMeshFrame(cursor, frame)) {
+					result = false;
+					break;
+				}
+
+				mesh++;
+				cursor += READ_LE_UINT32(cursor + 2) + 6;
+
+				if (mesh >= _meshCount)
+					break;
+			}
+
+			if (mismatch) {
+				if (view)
+					fileMgr->closeView(view);
+
+				return false;
+			}
+		}
+	}
+
+	if (view)
+		fileMgr->closeView(view);
+
+	return result;
+}
+
+bool GModelAction::validateMeshFrame(const byte *chunk, int32 frame) {
+	_model->touch();
+
+	int32 meshIndex = READ_LE_UINT16(chunk);
+	GMesh *mesh = _model->_meshes[meshIndex];
+	const byte *entry = chunk + 6;
+	const byte *end = chunk + READ_LE_UINT32(chunk + 2) + 6;
+	int32 groupChunkCount = 0;
+	bool hasTrailingGroup = false;
+
+	if (!frame) {
+		for (int32 i = 0; i < mesh->getGroupCount(); i++) {
+			if ((mesh->getGroup(i)->getFlags() & 4) != 0) {
+				hasTrailingGroup = true;
+				break;
+			}
+		}
+	}
+
+	if (entry < end) {
+		while (true) {
+			byte type = *entry;
+			const byte *payload = entry + 5;
+
+			if (type == 0 || type == 1) {
+				uint16 group = READ_LE_UINT16(payload);
+
+				if (group >= mesh->getGroupCount()) {
+					warning("Action %s: invalid group index in mesh %d", _name, meshIndex);
+					return false;
+				}
+
+				if (READ_LE_UINT16(payload + 2) != mesh->getGroupVertexCount(group)) {
+					warning("Action %s: expected %d verts in mesh/group %d/%d, model has %d verts", _name, (int)READ_LE_UINT16(payload + 2), meshIndex, (int)group, (int)mesh->getGroupVertexCount(group));
+					return false;
+				}
+
+				if (type == 0)
+					groupChunkCount++;
+			} else if (type != 2 && type != 3) {
+				return false;
+			}
+
+			entry = payload + READ_LE_UINT32(entry + 1);
+
+			if (entry >= end)
+				break;
+		}
+	}
+
+	if (frame)
+		return entry == end;
+
+	if (!hasTrailingGroup)
+		return entry == end;
+
+	if (groupChunkCount == mesh->getGroupCount())
+		return entry == end;
+
+	warning("Action %s: frame 0 group chunks mismatch in mesh %d. Found %d, expecting %d", _name, meshIndex, groupChunkCount, mesh->getGroupCount());
+	return false;
+}
+
+void GModelAction::applyVertexSet(GMesh *mesh, const byte *payload) {
+	int32 group = READ_LE_UINT16(payload);
+	int32 count = READ_LE_UINT16(payload + 2);
+
+	memcpy(mesh->getGroupVertexArray(group), payload + 4, 12 * count);
+}
+
+bool GModelAction::addVertexDeltas(GMesh *mesh, const byte *payload) {
+	Vec3 *vertices = mesh->getGroupVertexArray(READ_LE_UINT16(payload));
+	int32 count = READ_LE_UINT16(payload + 2);
+	const byte *data = payload + (count >> 2) + 5;
+	bool result = false;
+
+	for (int32 i = 0; i < count; i++) {
+		uint32 code = (payload[4 + (i >> 2)] >> (2 * (i & 3))) & 3;
+
+		if (code == 1) {
+			vertices[i].x = getVertexDelta(data[0]) + vertices[i].x;
+			vertices[i].y = getVertexDelta(data[1]) + vertices[i].y;
+			vertices[i].z = getVertexDelta(data[2]) + vertices[i].z;
+			data += 3;
+			result = true;
+		} else if (code == 2) {
+			vertices[i].x = readPackedDelta(data) + vertices[i].x;
+			vertices[i].y = readPackedDelta(data + 2) + vertices[i].y;
+			vertices[i].z = readPackedDelta(data + 4) + vertices[i].z;
+			data += 6;
+			result = true;
+		} else if (code == 3) {
+			vertices[i].x = READ_LE_FLOAT32(data) + vertices[i].x;
+			vertices[i].y = READ_LE_FLOAT32(data + 4) + vertices[i].y;
+			vertices[i].z = READ_LE_FLOAT32(data + 8) + vertices[i].z;
+			data += 12;
+			result = true;
+		}
+	}
+
+	return result;
+}
+
+bool GModelAction::subtractVertexDeltas(GMesh *mesh, const byte *payload) {
+	Vec3 *vertices = mesh->getGroupVertexArray(READ_LE_UINT16(payload));
+	int32 count = READ_LE_UINT16(payload + 2);
+	const byte *data = payload + (count >> 2) + 5;
+	bool result = false;
+
+	for (int32 i = 0; i < count; i++) {
+		uint32 code = (payload[4 + (i >> 2)] >> (2 * (i & 3))) & 3;
+
+		if (code == 1) {
+			vertices[i].x = vertices[i].x - getVertexDelta(data[0]);
+			vertices[i].y = vertices[i].y - getVertexDelta(data[1]);
+			vertices[i].z = vertices[i].z - getVertexDelta(data[2]);
+			data += 3;
+			result = true;
+		} else if (code == 2) {
+			vertices[i].x = vertices[i].x - readPackedDelta(data);
+			vertices[i].y = vertices[i].y - readPackedDelta(data + 2);
+			vertices[i].z = vertices[i].z - readPackedDelta(data + 4);
+			data += 6;
+			result = true;
+		} else if (code == 3) {
+			vertices[i].x = vertices[i].x - READ_LE_FLOAT32(data);
+			vertices[i].y = vertices[i].y - READ_LE_FLOAT32(data + 4);
+			vertices[i].z = vertices[i].z - READ_LE_FLOAT32(data + 8);
+			data += 12;
+			result = true;
+		}
+	}
+
+	return result;
+}
+
+float GModelAction::getVertexDelta(byte code) {
+	double value = (double)(code & 0x1F) * 0.03125 + (double)((code >> 5) & 3);
+
+	if ((code & 0x80) != 0)
+		value = -value;
+
+	return value;
+}
+
+float GModelAction::readPackedDelta(const byte *data) {
+	uint16 packed = READ_LE_UINT16(data);
+	double value = (double)(uint8)packed * 0.00390625 + (double)((packed >> 8) & 0x7F);
+
+	if ((packed & 0x8000) != 0)
+		value = -value;
+
+	return value;
 }
 
 } // End of namespace Gk3

@@ -31,6 +31,7 @@
 #include "gk3/game/animator.h"
 #include "gk3/game/camera.h"
 #include "gk3/game/flag_mgr.h"
+#include "gk3/game/laser_data.h"
 #include "gk3/game/laser_scene.h"
 #include "gk3/game/scene_data.h"
 #include "gk3/interface/app.h"
@@ -482,6 +483,40 @@ void LaserScene::updateBeam(int index) {
 	beam.translateBy(&head->beamStart.x);
 	beam.translateBy(&direction.x);
 	g_engine->setModelTransform(head->beam, &beam, -1);
+}
+
+LaserData::LaserData() : beam(0), model(0), beamStart(Vec3::huge), headPos(Vec3::zero), turn(0) {
+	for (int i = 0; i < 5; i++)
+		heading[i] = 0.0f;
+}
+
+bool LaserData::persist(Persist *persist, const char *name) {
+	const int defaultModelRef = 0;
+	const int defaultZeroInt = 0;
+	bool result = true;
+
+	persist->beginObject(name);
+
+	if (!persist->persistModelHandle("beam", &beam, &defaultModelRef))
+		result = false;
+
+	if (!persist->persistModelHandle("model", &model, &defaultModelRef))
+		result = false;
+
+	if (!Persist::persistVec3(persist, "beamStart", &beamStart, &Vec3::zero))
+		result = false;
+
+	if (!Persist::persistVec3(persist, "headPos", &headPos, &Vec3::zero))
+		result = false;
+
+	if (!persist->persistFloatRange("heading", heading, heading + 5, 0))
+		result = false;
+
+	if (!Persist::persistValue(persist, "turn", &turn, &defaultZeroInt))
+		result = false;
+
+	persist->endObject();
+	return result;
 }
 
 } // End of namespace Gk3

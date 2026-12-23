@@ -24,7 +24,12 @@
 #include "common/util.h"
 
 #include "gk3/gk3.h"
+#include "gk3/anim/anim_type_registry.h"
 #include "gk3/anim/g_anim.h"
+#include "gk3/anim/g_anim_action.h"
+#include "gk3/anim/g_anim_action_list.h"
+#include "gk3/anim/g_anim_event_list.h"
+#include "gk3/anim/g_anim_events_x.h"
 #include "gk3/anim/g_anim_model_texture_event.h"
 #include "gk3/anim/g_anim_model_visibility_event.h"
 #include "gk3/anim/g_anim_morph_event.h"
@@ -1403,6 +1408,57 @@ GAnimAction *GAnim::getAction(int32 index) {
 
 GAnimEventsX *GAnim::getEvent(int32 index) {
 	return static_cast<GAnimEventsX *>(*_events.elementAt(index));
+}
+
+GAnimActionList::GAnimActionList(int32 growStep) : PtrArray(growStep) {
+}
+
+GAnimActionList::~GAnimActionList() {
+	if (getOwnsItems())
+		deleteAll();
+}
+
+void GAnimActionList::deleteItem(void *item) {
+	delete static_cast<GAnimAction *>(item);
+}
+
+GAnimEventList::GAnimEventList(int32 growStep) : PtrArray(growStep) {
+}
+
+GAnimEventList::~GAnimEventList() {
+	if (getOwnsItems())
+		deleteAll();
+}
+
+void GAnimEventList::deleteItem(void *item) {
+	delete static_cast<GAnimEventsX *>(item);
+}
+
+AnimTypeRegistry::AnimTypeRegistry() : hasDefaultType(false), defaultType(-1) {
+}
+
+GAnim *AnimTypeRegistry::create(const char *name, int type, int persistConstructor) {
+	int wantedType = type;
+
+	if (type == -1) {
+		if (!hasDefaultType)
+			return new GAnim(name, -1);
+
+		wantedType = defaultType;
+	}
+
+	for (uint32 i = 0; i < creators.size(); i++) {
+		if (creators[i].type == wantedType) {
+			GAnim *anim = creators[i].create(name, wantedType, persistConstructor != 0, creators[i].extra);
+
+			if (anim)
+				return anim;
+
+			break;
+		}
+	}
+
+	return new GAnim(name, -1);
 }
 
 } // End of namespace Gk3

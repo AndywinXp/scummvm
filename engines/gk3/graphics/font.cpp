@@ -27,15 +27,18 @@
 #include "gk3/base/color_lerp.h"
 #include "gk3/config/config_file.h"
 #include "gk3/graphics/font.h"
+#include "gk3/graphics/font_mgr.h"
 #include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/text_run.h"
+#include "gk3/persist/persist.h"
 
 namespace Gk3 {
 
 static const uint32 kEngineFlagResources = 0x40000;
 static const uint32 kFontKeyColor = 0xF800F8;
 static const char *const kDefaultBreakChars = " \t-/";
+static const char *const kDefaultFontName = "f_arial_t12";
 
 Font::Font(const char *name) : _spriteHandle(0), _defaultChar(0), _bitmapWidth(0), _lineHeight(0), _maxGlyphWidth(0), _baseline(0), _charExtra(0), _lineExtra(0), _lineCount(0), _glyphLine(nullptr), _lineStartX(nullptr), _lineTopY(nullptr) {
 	memset(_glyphLeft, 0, sizeof(_glyphLeft));
@@ -595,6 +598,51 @@ int32 Font::wordWrap(int32 *lineEnds, int32 *lineWidths, int32 maxLines, const c
 	}
 
 	return lineCount;
+}
+
+FontMgr::FontMgr() {
+}
+
+FontMgr::~FontMgr() {
+	for (uint32 i = 0; i < _fonts.size(); i++)
+		delete _fonts[i];
+}
+
+Font *FontMgr::getFont(const char *name) {
+	if (!name || !*name)
+		name = kDefaultFontName;
+
+	for (uint32 i = 0; i < _fonts.size(); i++) {
+		if (Gk3Engine::stringsEqualIgnoreCase(_fonts[i]->getName().c_str(), name))
+			return _fonts[i];
+	}
+
+	Font *font = new Font(name);
+
+	_fonts.push_back(font);
+	return font;
+}
+
+bool Gk3Engine::persistFont(Persist *persist, const char *name, Font **font) {
+	Common::String fontName;
+
+	if (persist->isSaving()) {
+		const Common::String defaultName;
+
+		if (*font)
+			fontName = (*font)->getName();
+
+		return Persist::persistString(persist, name, &fontName, &defaultName);
+	}
+
+	bool result = Persist::persistString(persist, name, &fontName);
+
+	if (!fontName.empty())
+		*font = g_engine->getFontMgr()->getFont(fontName.c_str());
+	else
+		*font = nullptr;
+
+	return result;
 }
 
 } // End of namespace Gk3

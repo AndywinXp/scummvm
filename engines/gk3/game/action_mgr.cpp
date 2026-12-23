@@ -26,6 +26,7 @@
 #include "gk3/gk3.h"
 #include "gk3/base/callback_mgr.h"
 #include "gk3/base/vec3.h"
+#include "gk3/dev/report_scope.h"
 #include "gk3/events/action_event.h"
 #include "gk3/game/action_mgr.h"
 #include "gk3/game/actor.h"
@@ -40,22 +41,26 @@
 #include "gk3/game/noun_object.h"
 #include "gk3/game/scene.h"
 #include "gk3/game/scene_data.h"
+#include "gk3/game/script_record.h"
 #include "gk3/game/stage_mgr.h"
 #include "gk3/game/state_lock.h"
 #include "gk3/game/topic_popup_callback.h"
 #include "gk3/game/verb_table.h"
 #include "gk3/interface/app.h"
 #include "gk3/game/fingerprint_layer.h"
+#include "gk3/interface/counted_progress_screen.h"
 #include "gk3/interface/layer_mgr.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_deque.h"
 #include "gk3/persist/persist_scope.h"
+#include "gk3/resources/barn_file_mgr.h"
 #include "gk3/resources/file_mgr.h"
 #include "gk3/sheep/sheep_engine.h"
 
 namespace Gk3 {
 
+static const int32 kTriggerLineBufferSize = 256;
 static const int kSheepCommandNoun = 1065;
 static const int kTalkVerb = 303;
 static const int kChatVerb = 344;
@@ -827,6 +832,149 @@ void ActionMgr::acquireSkipLock() {
 
 void ActionMgr::releaseSkipLock() {
 	resetLock(&_skipLock, nullptr);
+}
+
+void ActionMgr::setTriggerLogPath() {
+	_triggerLogPath = Common::String("nvc-") + Gk3Engine::getComputerName() + ".log";
+}
+
+bool ActionMgr::loadTriggerLists(const char *nounFile, const char *verbFile) {
+	FileMgr *fileMgr = g_engine->getFileMgr();
+	int nounStorage = 0;
+	int verbStorage = 0;
+	int nounHandle = *fileMgr->open(&nounStorage, nounFile, 1);
+	int verbHandle = *fileMgr->open(&verbStorage, verbFile, 1);
+	char line[kTriggerLineBufferSize];
+
+	if (nounHandle && verbHandle) {
+		while (fileMgr->readLine(nounHandle, line, kTriggerLineBufferSize - 1)) {
+			char *token = g_engine->splitTokens(line, " \t\r\n");
+			int noun = Gk3Engine::parseNoun(token ? token : "");
+			if (noun)
+				_triggerNouns.push_back(noun);
+			else if (Gk3Engine::isDeveloperMode())
+				warning("ActionMgr::loadTriggerLists(): invalid noun %s in nounfile %s", line, nounFile);
+		}
+
+		while (fileMgr->readLine(verbHandle, line, kTriggerLineBufferSize - 1)) {
+			char *token = g_engine->splitTokens(line, " \t\r\n");
+			int verb = 0;
+
+			Gk3Engine::stringToVerb(token ? token : "", &verb);
+
+			if (verb)
+				_triggerVerbs.push_back(verb);
+			else if (Gk3Engine::isDeveloperMode())
+				warning("ActionMgr::loadTriggerLists(): invalid verb %s in verbfile %s", line, verbFile);
+		}
+
+		_triggerNounIndex = 0;
+		_triggerVerbIndex = 0;
+
+		if (canPlayAction())
+			runTriggers();
+	}
+
+	fileMgr->close(nounHandle);
+	fileMgr->close(verbHandle);
+	return false;
+}
+
+void ActionMgr::advanceTriggers() {
+	_triggerVerbIndex++;
+
+	if (_triggerVerbIndex == _triggerVerbs.size()) {
+		_triggerNounIndex++;
+
+		if (_triggerNounIndex == _triggerNouns.size()) {
+			_triggerNouns.clear();
+			_triggerNounIndex = 0;
+			_triggerVerbs.clear();
+		}
+
+		_triggerVerbIndex = 0;
+	}
+}
+
+void ActionMgr::runTriggers() {
+	if (_triggerNouns.size() != 0 && _triggerVerbs.size() != 0) {
+		g_engine->getApp()->getDialogueMgr()->deleteAllLines();
+
+		while (!playAction(_triggerNouns[_triggerNounIndex], _triggerVerbs[_triggerVerbIndex], nullptr, false, false)) {
+			advanceTriggers();
+
+			if (_triggerNouns.size() == 0)
+				return;
+		}
+
+		advanceTriggers();
+	}
+}
+
+void ActionMgr::dumpState(const ReportScope *parent) {
+	ReportScope scope(__FILE__, __LINE__, 7, parent);
+	const char *stateName = "<unknown>";
+
+	scope.print("Current Action ID: %d\n", (int)_actionId);
+
+	switch (_currentState) {
+	case 0:
+		stateName = "kActionNone";
+		break;
+
+	case 2:
+		stateName = "kActionApproach";
+		break;
+
+	case 3:
+		stateName = "kActionPlay";
+		break;
+
+	case 4:
+		stateName = "kActionCleanup";
+		break;
+
+	default:
+		break;
+	}
+
+	scope.print("current state is %s\n", stateName);
+
+	if (_currentAction.hasNoNoun())
+		scope.print("no current action\n");
+	else
+		scope.print("Action is - Noun: %s, Verb: %s, Case: %s\n", Gk3Engine::nounToString(_currentAction.noun).c_str(), Gk3Engine::verbToString(_currentAction.verb), Gk3Engine::getCaseName(_currentAction.caseId));
+
+	if (g_engine->getApp()->getCamera()->getTargetAngle().spec.getEffectiveFov() != _snapshot.cameraFov)
+		scope.print("saved snapshot angle: %f\n", _snapshot.cameraFov);
+
+	if (_actionLock)
+		scope.print("action currently playing (action lock enabled)\n");
+
+	if (_skipLock)
+		scope.print("action currently skipping (skip lock enabled)\n");
+
+	if (_currentObject)
+		scope.print("current noun object: %s\n", _currentObject->getName());
+}
+
+void ActionMgr::verifyActions() {
+	g_engine->getBarnFileMgr()->setDiscPromptEnabled(false);
+
+	CountedProgressScreen progress;
+	ScriptRecordMap scripts;
+	int32 total = 0;
+
+	for (uint32 i = 0; i < _currentNouns.size(); i++)
+		total += _currentNouns[i]->collectScripts(&scripts);
+
+	scripts.clear();
+	progress.setTotal(total);
+
+	for (uint32 i = 0; i < _currentNouns.size(); i++)
+		_currentNouns[i]->verifyScripts(&progress, &scripts);
+
+	g_engine->getBarnFileMgr()->setDiscPromptEnabled(true);
 }
 
 } // End of namespace Gk3

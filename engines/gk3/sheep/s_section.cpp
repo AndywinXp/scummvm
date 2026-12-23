@@ -20,11 +20,17 @@
  */
 
 #include "common/endian.h"
+#include "common/str.h"
 #include "common/textconsole.h"
 
 #include "gk3/sheep/s_component.h"
+#include "gk3/sheep/s_entry.h"
+#include "gk3/sheep/s_loader.h"
+#include "gk3/sheep/s_message.h"
 #include "gk3/sheep/s_object_data.h"
 #include "gk3/sheep/s_section.h"
+#include "gk3/sheep/s_symbol.h"
+#include "gk3/sheep/z_reporter.h"
 
 namespace Gk3 {
 
@@ -403,6 +409,525 @@ void SDebugSection::addLineEntry(int32 codeOffset, int32 line) {
 
 	_lineEntries.push_back(SDebugEntry(codeOffset, line));
 	_blockPairs.push_back(Common::Pair<int32, int32>(0, index));
+}
+
+SEntry::~SEntry() {
+}
+
+int32 SEntry::getNameSize() const {
+	return 0;
+}
+
+int32 SEntry::getSize() const {
+	return 0;
+}
+
+void SEntry::writeName(Common::WriteStream *stream) const {
+}
+
+void SEntry::write(Common::WriteStream *stream) const {
+}
+
+SNamedEntry::SNamedEntry() {
+}
+
+SNamedEntry::SNamedEntry(const SNamedEntry &other) : SEntry(), _name(other._name) {
+}
+
+SNamedEntry::~SNamedEntry() {
+}
+
+int32 SNamedEntry::getNameSize() const {
+	if (_name.size() != 0)
+		return (int32)_name.size() + 1 + 2;
+
+	return 2;
+}
+
+void SNamedEntry::writeName(Common::WriteStream *stream) const {
+	uint32 length = _name.size();
+
+	if ((uint16)length != 0) {
+		stream->writeUint16LE((uint16)length);
+
+		if ((int16)length != -1)
+			stream->write(_name.c_str(), (uint16)length + 1);
+	} else {
+		stream->writeUint32LE(0);
+	}
+}
+
+SImportEntry::SImportEntry() : _returnType(0) {
+}
+
+SImportEntry::SImportEntry(const SImportEntry &other) : SNamedEntry(other), _returnType(other._returnType), _paramTypes(other._paramTypes) {
+}
+
+SImportEntry::~SImportEntry() {
+}
+
+SImportEntry &SImportEntry::operator=(const SImportEntry &other) {
+	if (this != &other) {
+		_name = other._name;
+		_returnType = other._returnType;
+		_paramTypes = other._paramTypes;
+	}
+
+	return *this;
+}
+
+int32 SImportEntry::getSize() const {
+	return (int32)_paramTypes.size() + 2;
+}
+
+void SImportEntry::write(Common::WriteStream *stream) const {
+	stream->writeByte((byte)_returnType);
+	stream->writeByte((byte)_paramTypes.size());
+
+	for (uint32 i = 0; i < _paramTypes.size(); i++)
+		stream->writeByte((byte)_paramTypes[i]);
+}
+
+const int32 *SImportEntry::getParamTypes() const {
+	if (_paramTypes.empty())
+		return nullptr;
+
+	return &_paramTypes[0];
+}
+
+SFunctionEntry::SFunctionEntry() : _codeOffset(0) {
+}
+
+SFunctionEntry::~SFunctionEntry() {
+}
+
+int32 SFunctionEntry::getSize() const {
+	return SImportEntry::getSize() + 4;
+}
+
+void SFunctionEntry::write(Common::WriteStream *stream) const {
+	SImportEntry::write(stream);
+	stream->writeSint32LE(_codeOffset);
+}
+
+SVariableEntry::SVariableEntry() : _type(0), _value(0) {
+}
+
+SVariableEntry::~SVariableEntry() {
+}
+
+SVariableEntry &SVariableEntry::operator=(const SVariableEntry &other) {
+	if (this != &other)
+		_name = other._name;
+
+	return *this;
+}
+
+int32 SVariableEntry::getSize() const {
+	return 8;
+}
+
+void SVariableEntry::write(Common::WriteStream *stream) const {
+	stream->writeSint32LE(_type);
+	stream->writeSint32LE(_value);
+}
+
+SStringEntryBase::SStringEntryBase() {
+}
+
+SStringEntryBase::SStringEntryBase(const SStringEntryBase &other) : SEntry(), _text(other._text) {
+}
+
+SStringEntryBase::~SStringEntryBase() {
+}
+
+int32 SStringEntryBase::getSize() const {
+	return 16;
+}
+
+void SStringEntryBase::write(Common::WriteStream *stream) const {
+	byte raw[16];
+	uint32 length = _text.size();
+
+	memset(raw, 0, sizeof(raw));
+
+	if (length > 15)
+		length = 15;
+
+	memcpy(raw, _text.c_str(), length);
+	stream->write(raw, sizeof(raw));
+}
+
+SStringEntry::SStringEntry(const char *text) {
+	_text = text;
+}
+
+SStringEntry::~SStringEntry() {
+}
+
+SStringEntry &SStringEntry::operator=(const SStringEntry &other) {
+	if (this != &other)
+		_text = other._text;
+
+	return *this;
+}
+
+int32 SStringEntry::getSize() const {
+	return (int32)_text.size() + 1;
+}
+
+void SStringEntry::write(Common::WriteStream *stream) const {
+	int32 size = getSize();
+
+	if (size)
+		stream->write(_text.c_str(), size);
+}
+
+SExportEntry::SExportEntry(int32 functionOffset) : _functionOffset(functionOffset) {
+}
+
+SExportEntry::~SExportEntry() {
+}
+
+int32 SExportEntry::getSize() const {
+	return 4;
+}
+
+void SExportEntry::write(Common::WriteStream *stream) const {
+	stream->writeSint32LE(_functionOffset);
+}
+
+SIntEntry::SIntEntry(int32 value) : _value(value) {
+}
+
+SIntEntry::~SIntEntry() {
+}
+
+SIntEntry &SIntEntry::operator=(const SIntEntry &other) {
+	if (this != &other)
+		_value = other._value;
+
+	return *this;
+}
+
+int32 SIntEntry::getSize() const {
+	return 4;
+}
+
+void SIntEntry::write(Common::WriteStream *stream) const {
+	stream->writeSint32LE(_value);
+}
+
+SDebugEntry::SDebugEntry(int32 codeOffset, int32 line) : _kind(0), _codeOffset(codeOffset), _line(line) {
+}
+
+SDebugEntry::~SDebugEntry() {
+}
+
+int32 SDebugEntry::getSize() const {
+	return 12;
+}
+
+void SDebugEntry::write(Common::WriteStream *stream) const {
+	stream->writeSint32LE(_kind);
+	stream->writeSint32LE(_codeOffset);
+	stream->writeSint32LE(_line);
+}
+
+int32 SComponent::getRecordSize(int32 index) const {
+	int32 end;
+
+	if (index == getDataCount() - 1)
+		end = getDataSize();
+	else
+		end = getEntryOffset(index + 1);
+
+	return end - getEntryOffset(index);
+}
+
+bool SComponent::validate(SLoadContext *context, const char *name) const {
+	if (getExtraOffset() < 0 || getDataOffset() < 0 || getDataSize() < 0 || getDataCount() < 0) {
+		SMessage *message = context->getMessage()->applyManipulator(SMessage::kManipulatorBegin);
+
+		message->setSeverity(SMessage::kSeverityFatal);
+		message->appendText("corrupt/invalid data in header for component '");
+		message->appendText(name);
+		message->appendText("'");
+		context->getReporter()->report(message);
+		return false;
+	}
+
+	return true;
+}
+
+bool SComponent::nameEqualsBinary(const byte *other) const {
+	return memcmp(_data, other, 12) == 0;
+}
+
+bool SComponent::nameEquals(const char *text) const {
+	return strncmp((const char *)_data, text, 12) == 0;
+}
+
+void SComponent::getName(char *buffer) const {
+	memcpy(buffer, _data, 12);
+	buffer[12] = 0;
+}
+
+void SComponent::setName(byte *tag, const char *name) {
+	uint32 length = strlen(name);
+
+	if (length > 12) {
+		warning("SComponent::setName(): name '%s' is longer than 12 characters", name);
+		length = 12;
+	}
+
+	memcpy(tag, name, length);
+
+	if (length < 12)
+		memset(tag + length, 0, 12 - length);
+}
+
+void SComponent::writeName(const byte *tag, Common::WriteStream *stream) {
+	stream->write(tag, 12);
+}
+
+bool SComponent::nameMatches(const byte *record, const char *text, uint32 length) {
+	if (length == 0xFFFFFFFF)
+		length = strlen(text);
+
+	if ((uint32)(int32)(int16)READ_LE_UINT16(record) == length)
+		return scumm_strnicmp((const char *)record + 2, text, length) == 0;
+
+	return false;
+}
+
+int32 SComponent::getFunctionRecordCodeOffset(const byte *record) {
+	int16 nameLength = (int16)READ_LE_UINT16(record);
+	int32 nameBytes = 0;
+
+	if (nameLength != 0)
+		nameBytes = nameLength + 1;
+
+	byte paramCount = record[nameBytes + 3];
+	return READ_LE_INT32(record + nameBytes + 4 + paramCount);
+}
+
+void SComponent::getVariable(int32 index, int32 *type, int32 *value) const {
+	const byte *record = getRecord(index);
+	int16 nameLength = (int16)READ_LE_UINT16(record);
+	int32 nameBytes = 0;
+
+	if (nameLength != 0)
+		nameBytes = nameLength + 1;
+
+	*type = READ_LE_INT32(record + nameBytes + 2);
+	*value = READ_LE_INT32(record + nameBytes + 6);
+}
+
+const char *SComponent::getVariableName(int32 index) const {
+	const byte *record = getRecord(index);
+
+	if (READ_LE_UINT16(record) != 0)
+		return (const char *)(record + 2);
+
+	return nullptr;
+}
+
+int32 SComponent::getFunctionCodeOffset(int32 index) const {
+	return getFunctionRecordCodeOffset(getRecord(index));
+}
+
+int32 SComponent::getFunctionLength(int32 index, int32 codeSize) const {
+	if (index == getDataCount() - 1)
+		return codeSize - getFunctionCodeOffset(index);
+
+	return getFunctionCodeOffset(index + 1) - getFunctionCodeOffset(index);
+}
+
+int32 SComponent::getFunctionLength(int32 index, const SComponent &code) const {
+	return getFunctionLength(index, code.getDataSize());
+}
+
+int32 SComponent::findFunction(const char *name, uint32 length) const {
+	if (length == 0xFFFFFFFF)
+		length = strlen(name);
+
+	int32 count = getDataCount();
+
+	for (int32 i = 0; i < count; i++) {
+		if (nameMatches(getRecord(i), name, length))
+			return i;
+	}
+
+	return -1;
+}
+
+const byte *SComponent::getFunctionAtOffset(int32 codeOffset) const {
+	int32 count = getDataCount();
+	int32 index = 0;
+
+	if (count <= 0) {
+		warning("SComponent::getFunctionAtOffset(): the component has no functions");
+		return nullptr;
+	}
+
+	if (count != 1) {
+		int32 next = 1;
+
+		while (next < count && codeOffset >= getFunctionCodeOffset(next))
+			next++;
+
+		index = next - 1;
+	}
+
+	return getRecord(index);
+}
+
+int32 SComponent::getLineForOffset(int32 codeOffset) const {
+	int32 result = -1;
+	int32 count = getDataCount();
+
+	for (int32 i = 0; i < count; i++) {
+		const byte *record = getRecord(i);
+
+		if (READ_LE_INT32(record) == 0) {
+			if (codeOffset < READ_LE_INT32(record + 4))
+				return result;
+
+			result = READ_LE_INT32(record + 8);
+		}
+	}
+
+	return result;
+}
+
+SMessage::SMessage() : _currentStream(kManipulatorText), _origin(kOriginGeneric), _severity(kSeverityInfo) {
+	reset();
+}
+
+SMessage::~SMessage() {
+}
+
+void SMessage::beginMessage() {
+	reset();
+}
+
+void SMessage::reset() {
+	_origin = kOriginGeneric;
+	_severity = kSeverityInfo;
+	_currentStream = kManipulatorText;
+	_location.clear();
+	_text.clear();
+}
+
+void SMessage::terminateStreams() {
+}
+
+SMessage *SMessage::applyManipulator(int manipulator) {
+	if (manipulator == kManipulatorBegin)
+		beginMessage();
+	else if (manipulator > 1 && manipulator <= 3)
+		_currentStream = manipulator;
+
+	return this;
+}
+
+Common::String SMessage::format() {
+	Common::String result;
+
+	terminateStreams();
+
+	result = Common::String("GK3 ") + getOriginName(_origin) + " " + getSeverityName(_severity);
+
+	if (!_location.empty())
+		result += " at " + _location;
+
+	result += "\n";
+
+	if (!_text.empty())
+		result += _text + "\n";
+
+	return result;
+}
+
+SMessage *SMessage::appendText(const char *text) {
+	if (!text)
+		return this;
+
+	if (_currentStream == kManipulatorLocation)
+		_location += text;
+	else if (_currentStream == kManipulatorText)
+		_text += text;
+
+	return this;
+}
+
+SMessage *SMessage::appendUShort(uint16 value) {
+	if (_currentStream == kManipulatorLocation)
+		_location += Common::String::format("%u", (uint)value);
+	else if (_currentStream == kManipulatorText)
+		_text += Common::String::format("%u", (uint)value);
+
+	return this;
+}
+
+SMessage *SMessage::appendInt(int32 value) {
+	if (_currentStream == kManipulatorLocation)
+		_location += Common::String::format("%d", (int)value);
+	else if (_currentStream == kManipulatorText)
+		_text += Common::String::format("%d", (int)value);
+
+	return this;
+}
+
+SMessage *SMessage::appendSymbol(const SSymbol &symbol) {
+	if (_currentStream == kManipulatorLocation)
+		_location += symbol.text;
+	else if (_currentStream == kManipulatorText)
+		_text += symbol.text;
+
+	return this;
+}
+
+SMessage *SMessage::appendIndirectText(const char *const *text) {
+	return appendText(*text);
+}
+
+SMessage *SMessage::appendPrefix(const char *where) {
+	applyManipulator(kManipulatorText);
+
+	if (where && *where) {
+		appendText(where);
+		appendText(" - ");
+	}
+
+	return this;
+}
+
+const char *SMessage::getSeverityName(int severity) {
+	static const char *const kSeverityNames[4] = {
+		"info", "warning", "error", "fatal"
+	};
+
+	if (severity < 0 || severity > kSeverityFatal) {
+		warning("SMessage::getSeverityName(): severity %d out of range", severity);
+		return "";
+	}
+
+	return kSeverityNames[severity];
+}
+
+const char *SMessage::getOriginName(int origin) {
+	static const char *const kOriginNames[4] = {
+		"<generic>", "compiler", "sheep launcher", "virtual machine"
+	};
+
+	if (origin < 0 || origin > kOriginMachine) {
+		warning("SMessage::getOriginName(): origin %d out of range", origin);
+		return "";
+	}
+
+	return kOriginNames[origin];
 }
 
 } // End of namespace Gk3
