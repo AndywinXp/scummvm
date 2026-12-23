@@ -279,6 +279,11 @@ private:
 	byte *_presentBuffer = nullptr;
 	byte *_frontShadowPixels = nullptr;
 	bool _openGLRendering = false;
+	bool _nativeResolution = false;
+	bool _nativeResizePending = false;
+	int32 _nativeWindowWidth = 0;
+	int32 _nativeWindowHeight = 0;
+	uint32 _nativeResizeTime = 0;
 	int32 _displayPitch = 0;
 	int32 *_softRowOffsets = nullptr;
 	GSurface *_backBufferSurface = nullptr;
@@ -391,7 +396,7 @@ public:
 	int32 getBaseLayerTime();
 
 	bool hasFeature(EngineFeature f) const override {
-		return f == kSupportsReturnToLauncher;
+		return f == kSupportsReturnToLauncher || (f == kSupportsArbitraryResolutions && _nativeResolution);
 	}
 
 	int32 getTime() const;
@@ -1276,6 +1281,12 @@ public:
 	bool openHardwareMode(int32 kind, int32 width, int32 height);
 	void closeHardwareMode();
 	void leaveOpenGLRendering();
+	bool isNativeResolution() const { return _nativeResolution; }
+	bool isNativeResolutionAvailable() const;
+	void selectNativeResolution();
+	void fitNativeResolution(int32 *width, int32 *height);
+	void onNativeWindowResized();
+	void applyNativeResize();
 	void fallBackToSoftwareRenderer();
 	void flushHardwareScene();
 	void refreshHardwareScene();

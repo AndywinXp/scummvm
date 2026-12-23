@@ -234,6 +234,9 @@ void Gk3Engine::translateEvent(const Common::Event &event) {
 			postMessage(kMessageCommand, kCommandRequestClose, 0);
 
 		break;
+	case Common::EVENT_SCREEN_CHANGED:
+		onNativeWindowResized();
+		break;
 	case Common::EVENT_DEBUGGER:
 		if (getDebugger())
 			getDebugger()->attach();

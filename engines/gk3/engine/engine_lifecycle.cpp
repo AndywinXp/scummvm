@@ -115,6 +115,11 @@ Common::Error Gk3Engine::run() {
 		if (pumpMessages())
 			break;
 
+		onNativeWindowResized();
+
+		if (_nativeResizePending && g_system->getMillis() - _nativeResizeTime >= 400)
+			applyNativeResize();
+
 		if (getDebugger())
 			getDebugger()->onFrame();
 

@@ -364,6 +364,7 @@ Point Gk3Engine::getResolution(int32 index) {
 void Gk3Engine::selectResolution(int32 width, int32 height) {
 	DisplayConfig config = getRegistry()->getDisplayConfig();
 
+	ConfMan.setBool("native_resolution", false);
 	getRegistry()->setDisplayConfig(config.rendererType, width, height, config.fullScreen);
 	postRestartMessage();
 }
@@ -474,13 +475,15 @@ LauncherOptionsWidget::LauncherOptionsWidget(GUI::GuiObject *boss, const Common:
 	text = new GUI::StaticTextWidget(widgetsBoss(), "Gk3GameOptionsDialog.ResolutionLabel", _("Resolution:"));
 	text->setAlign(Graphics::kTextAlignStart);
 
-	_resolutionPopUp = new GUI::PopUpWidget(widgetsBoss(), "Gk3GameOptionsDialog.Resolution");
+	_resolutionPopUp = new GUI::PopUpWidget(widgetsBoss(), "Gk3GameOptionsDialog.Resolution", _("Native follows the size of the window, which can be resized freely (4:3). It only works with the Hardware (OpenGL) rasterizer."));
 
 	for (int32 i = 0; i < Gk3Engine::getResolutionCount(); i++) {
 		Point size = Gk3Engine::getResolution(i);
 
 		_resolutionPopUp->appendEntry(Common::String::format("%d x %d", size.x, size.y), i);
 	}
+
+	_resolutionPopUp->appendEntry(_("Native"), Gk3Engine::getResolutionCount());
 
 	text = new GUI::StaticTextWidget(widgetsBoss(), "Gk3GameOptionsDialog.GammaLabel", _("Gamma:"), _("Brightness of the picture. 1.00 leaves the colors unchanged."));
 	text->setAlign(Graphics::kTextAlignStart);
@@ -651,6 +654,9 @@ void LauncherOptionsWidget::load() {
 			resolution = i;
 	}
 
+	if (getBoolOption("native_resolution", _domain, false))
+		resolution = Gk3Engine::getResolutionCount();
+
 	_resolutionPopUp->setSelectedTag(resolution);
 
 	float gamma = 1.0f;
@@ -724,10 +730,17 @@ bool LauncherOptionsWidget::save() {
 		ConfMan.set("renderer", rendering == kRenderingOpenGL ? "opengl" : "tinygl", _domain);
 	}
 
-	Point size = Gk3Engine::getResolution((int32)_resolutionPopUp->getSelectedTag());
+	int32 resolution = (int32)_resolutionPopUp->getSelectedTag();
 
-	ConfMan.setInt("screen_width", size.x, _domain);
-	ConfMan.setInt("screen_height", size.y, _domain);
+	if (resolution == Gk3Engine::getResolutionCount()) {
+		ConfMan.setBool("native_resolution", true, _domain);
+	} else {
+		Point size = Gk3Engine::getResolution(resolution);
+
+		ConfMan.setBool("native_resolution", false, _domain);
+		ConfMan.setInt("screen_width", size.x, _domain);
+		ConfMan.setInt("screen_height", size.y, _domain);
+	}
 
 	ConfMan.set("gamma", Gk3Engine::toString((float)_gammaSlider->getValue() / 100.0f), _domain);
 

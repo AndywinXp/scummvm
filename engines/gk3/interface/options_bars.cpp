@@ -495,10 +495,17 @@ void GraphicsOptionsBar::onNotifyTarget(int code) {
 
 		g_engine->postNotify(&notify);
 
-		Point resolution = g_engine->getResolution(code - 512);
-		if (g_engine->getScreenWidth() != resolution.x) {
-			setResolutionText(resolution.x, resolution.y);
-			g_engine->selectResolution(resolution.x, resolution.y);
+		if (code - 512 == g_engine->getResolutionCount()) {
+			if (!g_engine->isNativeResolution()) {
+				g_engine->selectNativeResolution();
+				setResolutionText(g_engine->getScreenSize()->x, g_engine->getScreenSize()->y);
+			}
+		} else {
+			Point resolution = g_engine->getResolution(code - 512);
+			if (g_engine->getScreenWidth() != resolution.x || g_engine->isNativeResolution()) {
+				g_engine->selectResolution(resolution.x, resolution.y);
+				setResolutionText(resolution.x, resolution.y);
+			}
 		}
 	} else if (code) {
 		switch (code) {
@@ -536,7 +543,10 @@ void GraphicsOptionsBar::setDriverText(int32 choice) {
 }
 
 void GraphicsOptionsBar::setResolutionText(int32 width, int32 height) {
-	_resolutionText.setText(Common::String::format("%d x %d", width, height).c_str());
+	if (g_engine->isNativeResolution())
+		_resolutionText.setText("Native");
+	else
+		_resolutionText.setText(Common::String::format("%d x %d", width, height).c_str());
 
 	int32 margin = _driverText.getFont()->getLineExtra() + g_engine->getSpriteSize(g_engine->getSprite("rc_box_side", 0, 0))->x;
 	Button *button = static_cast<Button *>(*_buttons.elementAt(1));
@@ -587,7 +597,15 @@ void GraphicsOptionsBar::toggleResolutionPopup() {
 
 	Notify abortNotify(static_cast<GNotifyTarget *>(this), 106);
 
-	_selectionBox = new SelectionDisplayBox(_spec->resolutionBoxPos.x + _rect.left, _spec->resolutionBoxPos.y + _rect.top, _spec->resolutionBoxSize.x, _spec->resolutionBoxSize.y, &abortNotify);
+	int32 extraHeight = 0;
+
+	if (g_engine->isNativeResolutionAvailable()) {
+		Font *font = g_engine->getFontMgr()->getFont("f_arial_t8");
+
+		extraHeight = font->getLineHeight() + font->getLineExtra();
+	}
+
+	_selectionBox = new SelectionDisplayBox(_spec->resolutionBoxPos.x + _rect.left, _spec->resolutionBoxPos.y + _rect.top, _spec->resolutionBoxSize.x, _spec->resolutionBoxSize.y + extraHeight, &abortNotify);
 
 	for (int32 i = 0; i < g_engine->getResolutionCount(); i++) {
 		Point resolution = g_engine->getResolution(i);
@@ -598,6 +616,14 @@ void GraphicsOptionsBar::toggleResolutionPopup() {
 			entry.notify = Notify(static_cast<GNotifyTarget *>(this), i + 512);
 			_selectionBox->addItem(entry);
 		}
+	}
+
+	if (extraHeight) {
+		TextNotifyEntry entry;
+
+		entry.text = "Native";
+		entry.notify = Notify(static_cast<GNotifyTarget *>(this), g_engine->getResolutionCount() + 512);
+		_selectionBox->addItem(entry);
 	}
 
 	InterfaceMgr::getTopOrPendingLayer()->addChildFirst(_selectionBox, true);

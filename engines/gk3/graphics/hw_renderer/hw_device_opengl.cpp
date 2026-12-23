@@ -98,6 +98,7 @@ public:
 	int32 getClipExtents(HwExtents *extents) override;
 
 	int32 setViewport(int32 width, int32 height) override;
+	void setWindowSize(int32 width, int32 height) override;
 	int32 clearDepth(const Rect *rect) override;
 
 	HwTexture *createTexture(const HwTextureImage *levels, int32 levelCount, int32 format, bool filtered) override;
@@ -153,6 +154,14 @@ private:
 	bool _frameDirty;
 	int32 _width;
 	int32 _height;
+	int32 _windowWidth;
+	int32 _windowHeight;
+	int32 _originX;
+	int32 _originY;
+	Common::Array<byte> _readback;
+	uint16 _toRed[256];
+	uint16 _toGreen[256];
+	uint16 _toBlue[256];
 	int32 _importWidth;
 	int32 _importHeight;
 	GLuint _importTexture;
@@ -219,6 +228,13 @@ HwDeviceOpenGL::HwDeviceOpenGL() {
 	_frameDirty = true;
 	_width = 0;
 	_height = 0;
+	_windowWidth = 0;
+	_windowHeight = 0;
+	_originX = 0;
+	_originY = 0;
+	memset(_toRed, 0, sizeof(_toRed));
+	memset(_toGreen, 0, sizeof(_toGreen));
+	memset(_toBlue, 0, sizeof(_toBlue));
 	_importWidth = 0;
 	_importHeight = 0;
 	_importTexture = 0;
@@ -636,6 +652,7 @@ int32 HwDeviceOpenGL::setViewport(int32 width, int32 height) {
 
 	_width = width;
 	_height = height;
+	setWindowSize(_windowWidth, _windowHeight);
 
 	if (_multitexture)
 		glActiveTexture(GL_TEXTURE0);
@@ -683,8 +700,16 @@ int32 HwDeviceOpenGL::setViewport(int32 width, int32 height) {
 	return 0;
 }
 
+void HwDeviceOpenGL::setWindowSize(int32 width, int32 height) {
+	_windowWidth = width;
+	_windowHeight = height;
+	_originX = width > _width ? (width - _width) / 2 : 0;
+	_originY = height > _height ? (height - _height) / 2 : 0;
+	_frameDirty = true;
+}
+
 void HwDeviceOpenGL::setupFrame() {
-	glViewport(0, 0, _width, _height);
+	glViewport(_originX, _originY, _width, _height);
 
 	glDisable(GL_SCISSOR_TEST);
 	glDisable(GL_STENCIL_TEST);
@@ -1136,7 +1161,7 @@ int32 HwDeviceOpenGL::clearDepth(const Rect *rect) {
 		setupFrame();
 
 	glEnable(GL_SCISSOR_TEST);
-	glScissor(area.left, _height - area.bottom, area.right - area.left, area.bottom - area.top);
+	glScissor(_originX + area.left, _originY + _height - area.bottom, area.right - area.left, area.bottom - area.top);
 	glDepthMask(GL_TRUE);
 	glClearDepth(1.0);
 	glClear(GL_DEPTH_BUFFER_BIT);
@@ -1272,16 +1297,31 @@ void HwDeviceOpenGL::exportViewport(byte *pixels, int32 pitch, const Rect *rect)
 
 	int32 areaWidth = area.right - area.left;
 	int32 areaHeight = area.bottom - area.top;
-	Common::Array<byte> rows((uint32)(areaWidth * areaHeight * 2));
+	uint32 needed = (uint32)(areaWidth * areaHeight * 4);
+
+	if (_readback.size() < needed)
+		_readback.resize(needed);
 
 	g_system->presentBuffer();
 
-	glPixelStorei(GL_PACK_ALIGNMENT, 1);
-	glReadPixels(area.left, _height - area.bottom, areaWidth, areaHeight, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, &rows[0]);
 	glPixelStorei(GL_PACK_ALIGNMENT, 4);
+	glReadPixels(_originX + area.left, _originY + _height - area.bottom, areaWidth, areaHeight, GL_RGBA, GL_UNSIGNED_BYTE, &_readback[0]);
 
-	for (int32 row = 0; row < areaHeight; row++)
-		memcpy(pixels + (area.top + row) * pitch + area.left * 2, &rows[(uint32)((areaHeight - 1 - row) * areaWidth * 2)], (size_t)(areaWidth * 2));
+	if (_toRed[255] == 0) {
+		for (int32 i = 0; i < 256; i++) {
+			_toRed[i] = (uint16)(((i * 31 * 2 + 255) / 510) << 11);
+			_toGreen[i] = (uint16)(((i * 63 * 2 + 255) / 510) << 5);
+			_toBlue[i] = (uint16)((i * 31 * 2 + 255) / 510);
+		}
+	}
+
+	for (int32 row = 0; row < areaHeight; row++) {
+		uint16 *out = (uint16 *)(pixels + (area.top + row) * pitch + area.left * 2);
+		const byte *in = &_readback[(uint32)((areaHeight - 1 - row) * areaWidth * 4)];
+
+		for (int32 x = 0; x < areaWidth; x++, in += 4)
+			out[x] = _toRed[in[0]] | _toGreen[in[1]] | _toBlue[in[2]];
+	}
 }
 
 void HwDeviceOpenGL::flushToBackBuffer(byte *pixels, int32 pitch, const Rect *rect) {
@@ -1290,6 +1330,14 @@ void HwDeviceOpenGL::flushToBackBuffer(byte *pixels, int32 pitch, const Rect *re
 
 void HwDeviceOpenGL::present(const byte *pixels, int32 pitch) {
 	Rect full(0, 0, _width, _height);
+
+	if (_originX != 0 || _originY != 0) {
+		glDisable(GL_SCISSOR_TEST);
+		glViewport(0, 0, _windowWidth, _windowHeight);
+		glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+		glClear(GL_COLOR_BUFFER_BIT);
+		_frameDirty = true;
+	}
 
 	drawBackBuffer(pixels, pitch, &full);
 }

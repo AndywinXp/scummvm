@@ -36,6 +36,7 @@
 #include "gk3/graphics/hw_renderer/hw_device.h"
 #include "gk3/graphics/hw_renderer/hw_device_info.h"
 #include "gk3/graphics/hw_renderer/hw_render_state.h"
+#include "gk3/host/registry.h"
 
 namespace Gk3 {
 
@@ -691,6 +692,9 @@ bool Gk3Engine::openHardwareMode(int32 kind, int32 width, int32 height) {
 #if defined(USE_OPENGL_GAME)
 		initGraphics3d(width, height);
 		_openGLRendering = true;
+
+		if (_nativeResolution)
+			fitNativeResolution(&width, &height);
 #else
 		return false;
 #endif
@@ -712,6 +716,9 @@ bool Gk3Engine::openHardwareMode(int32 kind, int32 width, int32 height) {
 
 	getHwRenderState()->presentsComposite = (kind == kHwBackendOpenGL);
 
+	if (_nativeResolution)
+		_hwDevice->setWindowSize(_nativeWindowWidth, _nativeWindowHeight);
+
 	if (_hwDevice->setViewport(width, height) < 0) {
 		closeHardwareMode();
 		return false;
@@ -730,6 +737,88 @@ void Gk3Engine::leaveOpenGLRendering() {
 	g_system->endGFXTransaction();
 }
 
+static void computeNativeFit(int32 windowWidth, int32 windowHeight, int32 *width, int32 *height) {
+	int32 fitWidth = windowWidth;
+	int32 fitHeight = fitWidth * 3 / 4;
+
+	if (fitHeight > windowHeight) {
+		fitHeight = windowHeight;
+		fitWidth = fitHeight * 4 / 3;
+	}
+
+	fitWidth &= ~3;
+
+	if (fitWidth < 640)
+		fitWidth = 640;
+
+	*width = fitWidth;
+	*height = fitWidth * 3 / 4;
+}
+
+void Gk3Engine::fitNativeResolution(int32 *width, int32 *height) {
+	int32 windowWidth = g_system->getWidth();
+	int32 windowHeight = g_system->getHeight();
+
+	if (windowWidth <= 0 || windowHeight <= 0)
+		return;
+
+	int32 fitWidth;
+	int32 fitHeight;
+
+	computeNativeFit(windowWidth, windowHeight, &fitWidth, &fitHeight);
+
+	_nativeWindowWidth = windowWidth;
+	_nativeWindowHeight = windowHeight;
+	_startupWidth = fitWidth;
+	_startupHeight = fitHeight;
+	_displayConfig.width = fitWidth;
+	_displayConfig.height = fitHeight;
+	*width = fitWidth;
+	*height = fitHeight;
+}
+
+bool Gk3Engine::isNativeResolutionAvailable() const {
+	return _hardwareRenderer && _hardwareKind == kHwBackendOpenGL;
+}
+
+void Gk3Engine::selectNativeResolution() {
+	ConfMan.setBool("native_resolution", true);
+	postRestartMessage();
+}
+
+void Gk3Engine::onNativeWindowResized() {
+	if (!_nativeResolution || !_hwDevice)
+		return;
+
+	int32 windowWidth = g_system->getWidth();
+	int32 windowHeight = g_system->getHeight();
+
+	if (windowWidth == _nativeWindowWidth && windowHeight == _nativeWindowHeight)
+		return;
+
+	_nativeWindowWidth = windowWidth;
+	_nativeWindowHeight = windowHeight;
+	_hwDevice->setWindowSize(windowWidth, windowHeight);
+	invalidateScreen();
+	_nativeResizeTime = g_system->getMillis();
+	_nativeResizePending = true;
+}
+
+void Gk3Engine::applyNativeResize() {
+	_nativeResizePending = false;
+
+	int32 width;
+	int32 height;
+
+	computeNativeFit(_nativeWindowWidth, _nativeWindowHeight, &width, &height);
+
+	if (width == _startupWidth && height == _startupHeight)
+		return;
+
+	_registry->setDisplayConfig(_displayConfig.rendererType, width, height, g_system->getFeatureState(OSystem::kFeatureFullscreenMode));
+	postRestartMessage();
+}
+
 void Gk3Engine::closeHardwareMode() {
 	delete _hwDevice;
 	_hwDevice = nullptr;
@@ -740,11 +829,14 @@ void Gk3Engine::fallBackToSoftwareRenderer() {
 	_displayFallbackFlags |= 1;
 	setRendererKind(true, false);
 	_hardwareKind = kHwBackendNone;
+	_nativeResolution = false;
 }
 
 bool Gk3Engine::setupHardwareDisplay() {
 	_displayFallbackFlags = 0;
 	_displayFlags = 0;
+	_nativeResolution = false;
+	_nativeResizePending = false;
 	_startupWidth = _displayConfig.width;
 	_startupHeight = _displayConfig.height;
 	_rasterizerChoiceIndex = 0;
@@ -798,6 +890,7 @@ bool Gk3Engine::setupHardwareDisplay() {
 
 	setRendererKind(false, true);
 	_hardwareKind = kind;
+	_nativeResolution = kind == kHwBackendOpenGL && ConfMan.hasKey("native_resolution") && ConfMan.getBool("native_resolution");
 
 	if (!openHardwareMode(kind, _startupWidth, _startupHeight)) {
 		fallBackToSoftwareRenderer();
@@ -846,7 +939,7 @@ bool Gk3Engine::setupHardwareDisplay() {
 		videoMemory = 1000000 * (uint32)caps.frameBufferMBsHardware;
 	}
 
-	if (required >= videoMemory && (_displayConfig.width != 640 || _displayConfig.height != 480)) {
+	if (!_nativeResolution && required >= videoMemory && (_displayConfig.width != 640 || _displayConfig.height != 480)) {
 		errorBox(Common::String::format("Not enough frame buffer memory is available on the card to run at %dx%d, falling back to 640x480.", _displayConfig.width, _displayConfig.height));
 		_displayConfig.width = 640;
 		_displayConfig.height = 480;

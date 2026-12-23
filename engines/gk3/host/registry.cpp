@@ -520,7 +520,7 @@ DisplayConfig Registry::getDisplayConfig() const {
 	Point size = Gk3Engine::resolveStartupResolution(width != 0, width, height != 0, height);
 	config.width = size.x;
 	config.height = size.y;
-	config.fullScreen = ConfMan.getBool("fullscreen");
+	config.fullScreen = g_system->getFeatureState(OSystem::kFeatureFullscreenMode);
 
 	if (config.rendererType == kRendererTypeGuid)
 		config.rendererType = 0;

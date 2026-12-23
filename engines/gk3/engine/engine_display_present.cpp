@@ -256,7 +256,19 @@ void Gk3Engine::applyGammaRamp(float gamma) {
 		_gammaGreen[i] = (uint16)((ramp[1][index] >> 10) << 5);
 	}
 
-	_gammaRampActive = true;
+	bool identity = true;
+
+	for (int32 i = 0; i < 32; i++) {
+		if (_gammaRed[i] != (uint16)(i << 11) || _gammaBlue[i] != i)
+			identity = false;
+	}
+
+	for (int32 i = 0; i < 64; i++) {
+		if (_gammaGreen[i] != (uint16)(i << 5))
+			identity = false;
+	}
+
+	_gammaRampActive = !identity;
 }
 
 void Gk3Engine::presentBackBuffer(const Rect *clientRect) {
