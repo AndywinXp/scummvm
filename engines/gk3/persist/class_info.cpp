@@ -986,7 +986,9 @@ void ClassInfo::registerNativeSizes() {
 		ClassInfo *info = findByName(sizes[i].className);
 
 		if (!info) {
-			warning("ClassInfo::registerNativeSizes(): class '%s' is not registered", sizes[i].className);
+			if (Gk3Engine::isDeveloperMode())
+				warning("ClassInfo::registerNativeSizes(): class '%s' is not registered", sizes[i].className);
+
 			continue;
 		}
 
@@ -1015,6 +1017,8 @@ ClassInfo *Gk3Engine::initGEngineClassInfo() {
 }
 
 void Gk3Engine::registerClasses() {
+	bool developer = isDeveloperMode();
+
 	ActionData::initClassInfo();
 	TopicPopupCallback::initClassInfo();
 	ActionMgr::initClassInfo();
@@ -1092,10 +1096,14 @@ void Gk3Engine::registerClasses() {
 	StaticConfig::initClassInfo();
 	ConfigParser::initClassInfo();
 	ConfigFile::initClassInfo();
-	ConsoleBuffer::initClassInfo();
-	ConsoleDisplay::initClassInfo();
-	ConsoleCommand::initClassInfo();
-	Console::initClassInfo();
+
+	if (developer) {
+		ConsoleBuffer::initClassInfo();
+		ConsoleDisplay::initClassInfo();
+		ConsoleCommand::initClassInfo();
+		Console::initClassInfo();
+	}
+
 	MiniConsoleDisplay::initClassInfo();
 	MiniConsoleCommand::initClassInfo();
 	MiniConsole::initClassInfo();
@@ -1124,12 +1132,16 @@ void Gk3Engine::registerClasses() {
 	HideCursor::initClassInfo();
 	ForceShowCursor::initClassInfo();
 	CyclerControl::initClassInfo();
-	DebugMgr::initClassInfo();
-	DevControl::initClassInfo();
-	KillIndicator::initClassInfo();
-	DevIndicator::initClassInfo();
-	ViewportIndicator::initClassInfo();
-	TextIndicator::initClassInfo();
+
+	if (developer) {
+		DebugMgr::initClassInfo();
+		DevControl::initClassInfo();
+		KillIndicator::initClassInfo();
+		DevIndicator::initClassInfo();
+		ViewportIndicator::initClassInfo();
+		TextIndicator::initClassInfo();
+	}
+
 	DialogueLine::initClassInfo();
 	DialogueSeq::initClassInfo();
 	DialogueMgr::initClassInfo();
@@ -1166,13 +1178,17 @@ void Gk3Engine::registerClasses() {
 	GenericActionFSM::initClassInfo();
 	GenericTimer::initClassInfo();
 	Generics::initClassInfo();
-	GizmoBase::initClassInfo();
-	KillGizmo::initClassInfo();
-	Gizmo::initClassInfo();
-	PositionGizmo::initClassInfo();
-	CameraAngleGizmo::initClassInfo();
-	WalkerBoundaryGizmo::initClassInfo();
-	GlobalLightGizmo::initClassInfo();
+
+	if (developer) {
+		GizmoBase::initClassInfo();
+		KillGizmo::initClassInfo();
+		Gizmo::initClassInfo();
+		PositionGizmo::initClassInfo();
+		CameraAngleGizmo::initClassInfo();
+		WalkerBoundaryGizmo::initClassInfo();
+		GlobalLightGizmo::initClassInfo();
+	}
+
 	HeadTurn::initClassInfo();
 	HolyScene::initClassInfo();
 	HookControl::initClassInfo();
@@ -1216,14 +1232,26 @@ void Gk3Engine::registerClasses() {
 	CaseNode::initClassInfo();
 	Multilink::initClassInfo();
 	Observer::initClassInfo();
+
+	if (!developer)
+		Observer::initDevObserverClassInfo();
+
 	Subject::initClassInfo();
+
+	if (!developer)
+		Subject::initDevSubjectClassInfo();
+
 	ParentControl::initClassInfo();
 	PathFileMgr::initClassInfo();
 	PathWalker::initClassInfo();
 	Plate::initClassInfo();
 	Position::initClassInfo();
-	PrimitiveOwner::initClassInfo();
-	PrimitiveMgr::initClassInfo();
+
+	if (developer) {
+		PrimitiveOwner::initClassInfo();
+		PrimitiveMgr::initClassInfo();
+	}
+
 	Thumbnail::initClassInfo();
 	CameraBar::initClassInfo();
 	SelectionDisplayBox::initClassInfo();
@@ -1242,10 +1270,14 @@ void Gk3Engine::registerClasses() {
 	RegionColl::initClassInfo();
 	Registry::initClassInfo();
 	ReportStream::initClassInfo();
-	ReportIndicator::initClassInfo();
-	ReportGraph::initClassInfo();
-	FrameDelayGraph::initClassInfo();
-	PageFaultGraph::initClassInfo();
+
+	if (developer) {
+		ReportIndicator::initClassInfo();
+		ReportGraph::initClassInfo();
+		FrameDelayGraph::initClassInfo();
+		PageFaultGraph::initClassInfo();
+	}
+
 	ReportMgr::initClassInfo();
 	Scene::initClassInfo();
 	SceneData::initClassInfo();
@@ -1333,9 +1365,16 @@ void Gk3Engine::registerClasses() {
 	Viewport::initClassInfo();
 	SpriteViewport::initClassInfo();
 	GAutoSprite::initClassInfo();
-	initGEngineClassInfo();
+
+	if (developer)
+		initGEngineClassInfo();
+
 	GNotifyTarget::initClassInfo();
 	GNotifyTargetList::initClassInfo();
+
+	if (!developer)
+		initGEngineClassInfo();
+
 	GFileMgr::initClassInfo();
 	GSimpleFileMgr::initClassInfo();
 	GCacheCookie::initClassInfo();

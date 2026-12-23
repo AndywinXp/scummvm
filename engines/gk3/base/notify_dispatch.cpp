@@ -28,6 +28,7 @@
 #include "gk3/base/broadcast_target_list.h"
 #include "gk3/base/callback.h"
 #include "gk3/base/callback_mgr.h"
+#include "gk3/base/dev_observer.h"
 #include "gk3/base/event_handler.h"
 #include "gk3/base/event_handler_list.h"
 #include "gk3/base/g_notify_target.h"
@@ -45,6 +46,7 @@
 #include "gk3/events/game_event.h"
 #include "gk3/events/layer_event.h"
 #include "gk3/events/screen_size_changed_event.h"
+#include "gk3/events/value_tag_event.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 
@@ -506,6 +508,12 @@ void BroadcastTarget::dispatchEvent(const RefPtr<ActionEvent> &event) {
 	case 0:
 		onEvent(action->getId());
 		break;
+	case 1: {
+		ValueTagEvent *valueTagEvent = static_cast<ValueTagEvent *>(action);
+
+		onEventType1(valueTagEvent->getId(), valueTagEvent->getValue(), valueTagEvent->getTag());
+		break;
+	}
 	case 2: {
 		CursorTimeEvent *timeEvent = static_cast<CursorTimeEvent *>(action);
 
@@ -790,6 +798,26 @@ ClassInfo *Observer::initClassInfo() {
 	return new ClassInfo("Observer", 1, 36, 500, nullptr, reinterpret_cast<PersistCallbackFunction>(&Observer::serializeFieldsCallback), nullptr, 1, parents);
 }
 
+DevObserver::DevObserver() {
+	ClassInfo::registerObject("DevObserver", this);
+}
+
+DevObserver::~DevObserver() {
+	ClassInfo::unregisterObject("DevObserver", this);
+}
+
+DevObserver *DevObserver::createInstance() {
+	return new DevObserver();
+}
+
+void *DevObserver::operator new(size_t size) {
+	return ClassInfo::allocateObject(size, "DevObserver", kInstanceKindHeap);
+}
+
+ClassInfo *Observer::initDevObserverClassInfo() {
+	return new ClassInfo("DevObserver", 1, 1, 500, reinterpret_cast<CreateInstanceFunction>(&DevObserver::createInstance), nullptr, nullptr, 0, nullptr);
+}
+
 void *Observer::operator new(size_t size) {
 	return ClassInfo::allocateDevObject(size, "Observer", kInstanceKindHeap);
 }
@@ -829,19 +857,23 @@ void Observer::onPeerDestroyed(Multilink *other) {
 }
 
 Subject::Subject() : Multilink() {
-	ClassInfo::registerDevObject("Subject", this);
+	ClassInfo::registerObject(getRegisteredName(), this);
 }
 
 Subject::Subject(int dynamicCtor) : Multilink(dynamicCtor) {
-	ClassInfo::registerDevObject("Subject", this);
+	ClassInfo::registerObject(getRegisteredName(), this);
 }
 
 Subject::Subject(const Subject &other) : Multilink(other) {
-	ClassInfo::registerDevObject("Subject", this);
+	ClassInfo::registerObject(getRegisteredName(), this);
 }
 
 Subject::~Subject() {
-	ClassInfo::unregisterObject("Subject", this);
+	ClassInfo::unregisterObject(getRegisteredName(), this);
+}
+
+const char *Subject::getRegisteredName() {
+	return Gk3Engine::isDeveloperMode() ? "Subject" : "DevSubject";
 }
 
 Subject *Subject::createInstance() {
@@ -854,8 +886,12 @@ ClassInfo *Subject::initClassInfo() {
 	return new ClassInfo("Subject", 1, 20, 500, reinterpret_cast<CreateInstanceFunction>(&Subject::createInstance), nullptr, nullptr, 1, parents);
 }
 
+ClassInfo *Subject::initDevSubjectClassInfo() {
+	return new ClassInfo("DevSubject", 1, 1, 500, reinterpret_cast<CreateInstanceFunction>(&Subject::createInstance), nullptr, nullptr, 0, nullptr);
+}
+
 void *Subject::operator new(size_t size) {
-	return ClassInfo::allocateDevObject(size, "Subject", kInstanceKindHeap);
+	return ClassInfo::allocateObject(size, getRegisteredName(), kInstanceKindHeap);
 }
 
 void Subject::addObserver(Observer *other) {

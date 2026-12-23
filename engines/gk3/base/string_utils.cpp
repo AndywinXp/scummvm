@@ -218,7 +218,7 @@ bool StringTokenizer::getFloat(float *value, bool *ok) {
 	bool result = getToken(&token, true);
 	if (result) {
 		if (!token.empty())
-			*value = atof(token.c_str());
+			*value = Gk3Engine::parseFloat(token.c_str());
 		else if (ok)
 			*ok = false;
 	}
@@ -469,7 +469,7 @@ bool Gk3Engine::fromString(const char *text, float *value) {
 	if (!fromString(text, &number))
 		return false;
 
-	*value = (float)number;
+	*value = chopToFloat(number);
 	return true;
 }
 
@@ -646,6 +646,10 @@ double Gk3Engine::parseDouble(const char *text) {
 		result = 0.0;
 
 	return result;
+}
+
+float Gk3Engine::parseFloat(const char *text) {
+	return chopToFloat(parseDouble(text));
 }
 
 } // End of namespace Gk3

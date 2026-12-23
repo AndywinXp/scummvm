@@ -52,25 +52,25 @@ static const int32 kClipBits[kClipPlaneCount] = { 1, 2, 4, 8, 0x20, 0x10 };
 static const int32 kClipPlanes[kClipPlaneCount] = { 2, 3, 4, 5, 0, 1 };
 
 float Gk3Engine::angleDifference(float first, float second) {
-	float result = first - second;
+	float result = chopSub(first, second);
 
 	while (result < -kPi)
-		result = result + kTwoPi;
+		result = chopAdd(result, kTwoPi);
 
 	while (result > kPi)
-		result = result - kTwoPi;
+		result = chopSub(result, kTwoPi);
 
 	return result;
 }
 
 bool Gk3Engine::isAngleWithin(float first, float second, float tolerance) {
-	float difference = first - second;
+	float difference = chopSub(first, second);
 
 	while (difference < -kPi)
-		difference = difference + kTwoPi;
+		difference = chopAdd(difference, kTwoPi);
 
 	while (difference > kPi)
-		difference = difference - kTwoPi;
+		difference = chopSub(difference, kTwoPi);
 
 	return tolerance >= fabs(difference);
 }
@@ -79,10 +79,10 @@ float Gk3Engine::wrapAngleTwoPi(float angle) {
 	float result = angle;
 
 	while (result < -kTwoPi)
-		result = result + kTwoPi;
+		result = chopAdd(result, kTwoPi);
 
 	while (result > kTwoPi)
-		result = result - kTwoPi;
+		result = chopSub(result, kTwoPi);
 
 	return result;
 }

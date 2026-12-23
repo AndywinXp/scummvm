@@ -876,14 +876,14 @@ void CoordinateDeviceScene::update(uint32 time) {
 		float egoZ = egoPosition->z;
 		Matrix4x3 matrix = Matrix4x3::identity;
 
-		matrix.translateX = egoX + matrix.translateX;
-		matrix.translateZ = egoZ + matrix.translateZ;
-		matrix.rotateY(_angXtoN * kMinusDegreesToRadians);
+		matrix.translateX = chopAdd(egoX, matrix.translateX);
+		matrix.translateZ = chopAdd(egoZ, matrix.translateZ);
+		matrix.rotateY(chopMul(_angXtoN, kMinusDegreesToRadians));
 
 		float mapWidth = (float)_mapWidth;
-		float scale = (float)((double)_mapWidth / _worldWidth);
-		int32 xOffset = (int32)(mapWidth * _mapOriginXPct) + (int32)(matrix.translateX * scale);
-		int32 yOffset = _mapWidth - (int32)(mapWidth * _mapOriginYPct) - (int32)(matrix.translateZ * scale);
+		float scale = chopDiv(_mapWidth, _worldWidth);
+		int32 xOffset = (int32)chopMul(mapWidth, _mapOriginXPct) + (int32)chopMul(matrix.translateX, scale);
+		int32 yOffset = _mapWidth - (int32)chopMul(mapWidth, _mapOriginYPct) - (int32)chopMul(matrix.translateZ, scale);
 		Point position(_cornerWidth + xOffset, _cornerHeight);
 
 		_vLineControl.moveTo(&position);
@@ -897,30 +897,30 @@ void CoordinateDeviceScene::update(uint32 time) {
 
 		Matrix4x3 offsetMatrix = Matrix4x3::identity;
 
-		offsetMatrix.translateX = (egoX - _sigX) + offsetMatrix.translateX;
-		offsetMatrix.translateZ = ((egoZ - _sigZ) + offsetMatrix.translateZ);
-		offsetMatrix.rotateY(_angXtoN * kMinusDegreesToRadians);
+		offsetMatrix.translateX = chopAdd(chopSub(egoX, _sigX), offsetMatrix.translateX);
+		offsetMatrix.translateZ = chopAdd(chopSub(egoZ, _sigZ), offsetMatrix.translateZ);
+		offsetMatrix.rotateY(chopMul(_angXtoN, kMinusDegreesToRadians));
 
 		int32 longitudeMinutes = _sigLngMin;
-		float latitudeOffset = offsetMatrix.translateZ * kSecondsPerMillisecond;
-		float longitudeSeconds = offsetMatrix.translateX * kSecondsPerMillisecond + _sigLngSec;
+		float latitudeOffset = chopMul(offsetMatrix.translateZ, kSecondsPerMillisecond);
+		float longitudeSeconds = chopAdd(chopMul(offsetMatrix.translateX, kSecondsPerMillisecond), _sigLngSec);
 
 		if (longitudeSeconds < 0.0f) {
-			longitudeSeconds = longitudeSeconds + kSixty;
+			longitudeSeconds = chopAdd(longitudeSeconds, kSixty);
 			longitudeMinutes--;
 		} else if (longitudeSeconds > kSixty) {
-			longitudeSeconds = longitudeSeconds - kSixty;
+			longitudeSeconds = chopSub(longitudeSeconds, kSixty);
 			longitudeMinutes++;
 		}
 
-		float latitudeSeconds = latitudeOffset + _sigLatSec;
+		float latitudeSeconds = chopAdd(latitudeOffset, _sigLatSec);
 		int32 latitudeMinutes = _sigLatMin;
 
 		if (latitudeSeconds < 0.0f) {
-			latitudeSeconds = latitudeSeconds + kSixty;
+			latitudeSeconds = chopAdd(latitudeSeconds, kSixty);
 			latitudeMinutes--;
 		} else if (latitudeSeconds > kSixty) {
-			latitudeSeconds = latitudeSeconds - kSixty;
+			latitudeSeconds = chopSub(latitudeSeconds, kSixty);
 			latitudeMinutes++;
 		}
 
@@ -1177,16 +1177,16 @@ void CircleScene::update(uint32 time) {
 
 		uint32 elapsed = stepEnd - _lastUpdate;
 		Matrix4x3 matrix = Matrix4x3::identity;
-		float stepAngle = (float)((double)elapsed * _floorDelta);
+		float stepAngle = chopMul((double)elapsed, _floorDelta);
 
-		_floorRot = stepAngle + _floorRot;
-		_predRot = stepAngle + _predRot;
+		_floorRot = chopAdd(stepAngle, _floorRot);
+		_predRot = chopAdd(stepAngle, _predRot);
 
 		if (_floorRot > kTwoPi)
-			_floorRot = _floorRot - kTwoPi;
+			_floorRot = chopSub(_floorRot, kTwoPi);
 
 		if (_predRot > kTwoPi)
-			_predRot = _predRot - kTwoPi;
+			_predRot = chopSub(_predRot, kTwoPi);
 
 		for (int i = 0; i < kBlockCount; i++) {
 			g_engine->getModelTransform(_blocks[i], &matrix, -1);
@@ -1221,23 +1221,23 @@ void CircleScene::update(uint32 time) {
 					if (start >= 66)
 						weight = kWeightMedium;
 					else
-						weight = ((float)(66 - start) * kWeightSmall + (float)(end - 66) * kWeightMedium) / (float)(int32)step;
+						weight = chopDiv(chopAdd(chopMul(66 - start, kWeightSmall), chopMul(end - 66, kWeightMedium)), (int32)step);
 				} else if (start > 198) {
 					weight = kWeightLarge;
 				} else if (start >= 66) {
-					weight = ((float)(198 - start) * kWeightMedium + (float)(end - 198) * kWeightLarge) / (float)(int32)step;
+					weight = chopDiv(chopAdd(chopMul(198 - start, kWeightMedium), chopMul(end - 198, kWeightLarge)), (int32)step);
 				} else {
-					weight = ((float)(start - end + step + 132) * kWeightMedium + (float)(66 - start) * kWeightSmall + (float)(end - 198) * kWeightLarge) / (float)(int32)step;
+					weight = chopDiv(chopAdd(chopAdd(chopMul(start - end + step + 132, kWeightMedium), chopMul(66 - start, kWeightSmall)), chopMul(end - 198, kWeightLarge)), (int32)step);
 				}
 
 				_angRamp++;
 
-				float ramped = ((float)step * _gabeAngV) * weight;
+				float ramped = chopMul(chopMul((double)step, _gabeAngV), weight);
 
-				_totAng = ramped + _totAng;
-				matrix.rotateY(ramped + stepAngle);
-				micMatrix.rotateY(ramped + stepAngle);
-				bloodMatrix.rotateY(ramped + stepAngle);
+				_totAng = chopAdd(ramped, _totAng);
+				matrix.rotateY(chopAdd(ramped, stepAngle));
+				micMatrix.rotateY(chopAdd(ramped, stepAngle));
+				bloodMatrix.rotateY(chopAdd(ramped, stepAngle));
 				_timeLeft -= (int32)step;
 
 				if (_timeLeft == 0) {
@@ -1276,17 +1276,17 @@ void CircleScene::updatePendulum(uint32 time) {
 		return;
 
 	uint32 elapsed = time - _startCycle;
-	float phase = (float)((double)elapsed * _pendMult);
+	float phase = chopMul((double)elapsed, _pendMult);
 
 	while (phase < -kTwoPi)
-		phase = phase + kTwoPi;
+		phase = chopAdd(phase, kTwoPi);
 
 	while (phase > kTwoPi)
-		phase = phase - kTwoPi;
+		phase = chopSub(phase, kTwoPi);
 
-	float swung = (float)(cos((double)phase) * _pendSwing);
+	float swung = chopMul(cos((double)phase), _pendSwing);
 
-	_pendSpd = swung - _pendAngle;
+	_pendSpd = chopSub(swung, _pendAngle);
 	_pendAngle = swung;
 
 	if (_gabeState == 5)
@@ -1295,18 +1295,18 @@ void CircleScene::updatePendulum(uint32 time) {
 	Matrix4x3 matrix = Matrix4x3::identity;
 
 	g_engine->getModelTransform(_pendulum, &matrix, -1);
-	matrix.translateY = -_pendHeight + matrix.translateY;
+	matrix.translateY = chopAdd(-_pendHeight, matrix.translateY);
 	matrix.rotateZ(_pendSpd);
-	matrix.translateY = _pendHeight + matrix.translateY;
+	matrix.translateY = chopAdd(_pendHeight, matrix.translateY);
 	g_engine->setModelTransform(_pendulum, &matrix, -1);
 
 	matrix = Matrix4x3::identity;
 
-	float swingX = (float)(sin((double)_pendAngle) * _pendHeight);
-	float swingY = (float)((1.0 - cos((double)_pendAngle)) * _pendHeight);
+	float swingX = chopMul(sin((double)_pendAngle), _pendHeight);
+	float swingY = chopMul(chopSub(1.0, cos((double)_pendAngle)), _pendHeight);
 
-	matrix.translateX = matrix.translateX + swingX;
-	matrix.translateY = matrix.translateY + swingY;
+	matrix.translateX = chopAdd(matrix.translateX, swingX);
+	matrix.translateY = chopAdd(matrix.translateY, swingY);
 	g_engine->setModelTransform(g_engine->findOrCreateModelHandle("sound_bit", -1, 0), &matrix, -1);
 
 	if (_gabeState == 1) {
@@ -1315,7 +1315,7 @@ void CircleScene::updatePendulum(uint32 time) {
 		_lastState = _currState;
 		classifyPendulumPhase(phase, &_currState, &side);
 
-		int ringBlock = (int)(_floorRot * kRingBlocksPerRadian);
+		int ringBlock = (int)chopMul(_floorRot, kRingBlocksPerRadian);
 
 		if (side == 1)
 			_currTarget = (29 - ringBlock) % 24;
@@ -1334,11 +1334,11 @@ void CircleScene::updatePendulum(uint32 time) {
 				checkUpswingHit(_currTarget);
 		}
 
-		float predicted = Gk3Engine::wrapAngleTwoPi(_pendMult * 1000.0f + phase);
+		float predicted = Gk3Engine::wrapAngleTwoPi(chopAdd(chopMul(_pendMult, 1000.0f), phase));
 
 		classifyPendulumPhase(predicted, &_predState, &side);
 
-		int predictedBlock = (int)(_predRot * kRingBlocksPerRadian);
+		int predictedBlock = (int)chopMul(_predRot, kRingBlocksPerRadian);
 
 		if (side == 1)
 			_predTarget = (29 - predictedBlock) % 24;
@@ -1449,7 +1449,7 @@ void CircleScene::grabPendulum() {
 	Matrix4x3 matrix = Matrix4x3::identity;
 
 	g_engine->getModelTransform(_pendulum, &matrix, -1);
-	_pendSwing = _pendSwing - kPendulumGrabSwingStep;
+	_pendSwing = chopSub(_pendSwing, kPendulumGrabSwingStep);
 	g_engine->setModelVisible(_normPend, false);
 	g_engine->setModelVisible(_gabePend, true);
 	g_engine->setModelVisible(_gabe, false);
@@ -1465,11 +1465,11 @@ void CircleScene::grabPendulum() {
 	_pendulum = _gabePend;
 
 	if ((_pendAngle < 0.0f && _high) || (_pendAngle > 0.0f && !_high)) {
-		matrix.translateY = -_pendHeight + matrix.translateY;
+		matrix.translateY = chopAdd(-_pendHeight, matrix.translateY);
 		matrix.rotateZ(-_pendAngle);
 		matrix.rotateY(kPi);
 		matrix.rotateZ(_pendAngle);
-		matrix.translateY = _pendHeight + matrix.translateY;
+		matrix.translateY = chopAdd(_pendHeight, matrix.translateY);
 		_high = !_high;
 	}
 
@@ -1494,7 +1494,7 @@ void CircleScene::finishJumpToAltar() {
 	_pendulum = _normPend;
 	g_engine->setModelTransform(_normPend, &matrix, -1);
 
-	float angleDegrees = _pendAngle * kRadiansToDegrees;
+	float angleDegrees = chopMul(_pendAngle, kRadiansToDegrees);
 	Actor *ego = getEgo();
 	Position *fallReference = Gk3Engine::getPositionByName("gabe_fall_reference");
 
@@ -1643,7 +1643,7 @@ bool CircleScene::clickWhileAtEntry(const char *modelName) {
 }
 
 void CircleScene::landOnRingFromEntry() {
-	int block = 23 - (int)(_floorRot * kRingBlocksPerRadian);
+	int block = 23 - (int)chopMul(_floorRot, kRingBlocksPerRadian);
 	Notify jumpNotify(getHandle(), 7);
 
 	g_engine->getApp()->getAnimator()->startAnimByName("GabTE3JumpFE", false, &jumpNotify, true, false, false);
@@ -1679,12 +1679,12 @@ void CircleScene::landOnRingFromEntry() {
 
 	double heading = atan2((double)center.x, (double)center.z);
 
-	center.x = center.x * kRingLandingRadius;
-	center.y = center.y * kRingLandingRadius;
-	center.z = center.z * kRingLandingRadius;
-	matrix.translateX = center.x + matrix.translateX;
-	matrix.translateY = center.y + matrix.translateY;
-	matrix.translateZ = center.z + matrix.translateZ;
+	center.x = chopMul(center.x, kRingLandingRadius);
+	center.y = chopMul(center.y, kRingLandingRadius);
+	center.z = chopMul(center.z, kRingLandingRadius);
+	matrix.translateX = chopAdd(center.x, matrix.translateX);
+	matrix.translateY = chopAdd(center.y, matrix.translateY);
+	matrix.translateZ = chopAdd(center.z, matrix.translateZ);
 
 	Actor *ego = getEgo();
 
@@ -1699,7 +1699,7 @@ void CircleScene::landOnRingFromEntry() {
 	position.z = matrix.translateZ;
 	_gabeHt = ego->getWalkerMgr()->getCurPos()->y;
 	position.y = _gabeHt;
-	ego->getWalkerMgr()->setPositionAndHeading(position, (float)(heading + kPi));
+	ego->getWalkerMgr()->setPositionAndHeading(position, chopAdd(heading, kPi));
 	g_engine->getApp()->getCameraAngleMgr()->cutTo("JUMP_OUT", false, true);
 }
 
@@ -1716,7 +1716,7 @@ void CircleScene::startMiddleJump(const char *direction) {
 
 	_timeLeft = 800;
 	_startTime = g_engine->getTime();
-	_gabeAngV = (float)((double)_gabeAngV / (double)_timeLeft);
+	_gabeAngV = chopDiv(_gabeAngV, _timeLeft);
 }
 
 bool CircleScene::clickWhileOnRing(const char *modelName) {
@@ -1837,7 +1837,7 @@ bool CircleScene::clickWhileOnRing(const char *modelName) {
 }
 
 bool CircleScene::clickWhileOnPendulum(const char *modelName) {
-	float angleDegrees = _pendAngle * kRadiansToDegrees;
+	float angleDegrees = chopMul(_pendAngle, kRadiansToDegrees);
 
 	if (scumm_stricmp(modelName, "te3_hpaltar") != 0) {
 		if (scumm_stricmp(modelName, "te3_cieling") != 0 && scumm_stricmp(modelName, "te3_innerwalls") != 0 && scumm_stricmp(modelName, "te3_outer_walls") != 0 && scumm_stricmp(modelName, "te3_wallslots") != 0) {
@@ -1898,7 +1898,7 @@ bool CircleScene::hoverOnRing(const char *modelName) {
 
 bool CircleScene::hoverOnPendulum(const char *modelName) {
 	bool handled = false;
-	float angleDegrees = _pendAngle * kRadiansToDegrees + _pendSpd;
+	float angleDegrees = chopAdd(chopMul(_pendAngle, kRadiansToDegrees), _pendSpd);
 
 	if (scumm_stricmp(modelName, "te3_hpaltar") == 0 && _gabeBlock == -3) {
 		if ((angleDegrees > -_startSafe && angleDegrees < -_endSafe && _pendSpd > 0.0f) || (angleDegrees > _endSafe && angleDegrees < _startSafe && _pendSpd < 0.0f)) {
@@ -1936,27 +1936,27 @@ void CircleScene::restart() {
 	int32 circlePeriod = config.getInt("circlePeriod", 0);
 	int32 pendulumCycle = config.getInt("pendulumCycle", 0);
 
-	_pendInit = config.getFloat("pendulumAngle", 0.0f) * kDegreesToRadians;
+	_pendInit = chopMul(config.getFloat("pendulumAngle", 0.0f), kDegreesToRadians);
 	_pendSwing = _pendInit;
 	_timeDelta = (uint32)config.getInt("updateTime", 0);
 	_startSafe = config.getFloat("startSafe", 0.0f);
 	_endSafe = config.getFloat("endSafe", 0.0f);
 	_landDist = config.getFloat("landDist", 0.0f);
-	_pendDecel = _pendSwing * kPendulumDecelFactor;
+	_pendDecel = chopMul(_pendSwing, kPendulumDecelFactor);
 
-	float periodMilliseconds = (float)circlePeriod * 1000.0f;
-	float cycleMilliseconds = ((float)pendulumCycle * periodMilliseconds) * kCycleBlockFraction;
+	float periodMilliseconds = chopMul(circlePeriod, 1000.0f);
+	float cycleMilliseconds = chopMul(chopMul(pendulumCycle, periodMilliseconds), kCycleBlockFraction);
 
-	_floorDelta = kTwoPi / periodMilliseconds;
-	_pendMult = kTwoPi / cycleMilliseconds;
+	_floorDelta = chopDiv(kTwoPi, periodMilliseconds);
+	_pendMult = chopDiv(kTwoPi, cycleMilliseconds);
 	_highDSStart = Gk3Engine::wrapAngleTwoPi(kHighSwingAngle);
-	_highDSEnd = Gk3Engine::wrapAngleTwoPi(_highDSStart + kSwingArcMargin);
+	_highDSEnd = Gk3Engine::wrapAngleTwoPi(chopAdd(_highDSStart, kSwingArcMargin));
 	_lowUSEnd = Gk3Engine::wrapAngleTwoPi(kLowSwingAngle);
-	_lowUSStart = Gk3Engine::wrapAngleTwoPi(_lowUSEnd - kSwingArcMargin);
+	_lowUSStart = Gk3Engine::wrapAngleTwoPi(chopSub(_lowUSEnd, kSwingArcMargin));
 	_lowDSStart = _lowUSEnd;
-	_lowDSEnd = Gk3Engine::wrapAngleTwoPi(_lowUSEnd + kSwingArcMargin);
+	_lowDSEnd = Gk3Engine::wrapAngleTwoPi(chopAdd(_lowUSEnd, kSwingArcMargin));
 	_highUSEnd = _highDSStart;
-	_highUSStart = Gk3Engine::wrapAngleTwoPi((_highDSStart + kTwoPi) - kSwingArcMargin);
+	_highUSStart = Gk3Engine::wrapAngleTwoPi(chopSub(chopAdd(_highDSStart, kTwoPi), kSwingArcMargin));
 	_gabeWillHit = false;
 	_gabeWillGrab = false;
 	_gabeWasHit = false;
@@ -1984,11 +1984,11 @@ void CircleScene::restart() {
 	g_engine->setModelVisible(g_engine->findOrCreateModelHandle("te3_pendulum_center", -1, 0), false);
 	_pendulum = _normPend;
 	g_engine->setModelTransform(_normPend, &matrix, -1);
-	_pendAngle = _pendInit * kDegreesToRadians;
+	_pendAngle = chopMul(_pendInit, kDegreesToRadians);
 	_pendSpd = 0.0f;
 	_floorRot = 0.0f;
 	_gabeState = 0;
-	_predRot = _floorDelta * 1000.0f;
+	_predRot = chopMul(_floorDelta, 1000.0f);
 	_gabe = g_engine->findOrCreateModelHandle("gab", -1, 0);
 	_onPendAnim = nullptr;
 

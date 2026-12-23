@@ -983,8 +983,8 @@ void ActorWalker::update(int elapsed) {
 
 			Vec2 delta;
 
-			delta.x = _curPos.x - lastX;
-			delta.y = _curPos.z - lastZ;
+			delta.x = chopSub(_curPos.x, lastX);
+			delta.y = chopSub(_curPos.z, lastZ);
 
 			float movedDistance = delta.length();
 
@@ -1335,7 +1335,7 @@ void ActorWalker::turnToward(float heading, int elapsed) {
 	float delta = calcHeadingDelta(heading);
 	float step = limitTurnStep(delta, elapsed);
 	if (!isAngleNearZero(step)) {
-		_headingAdjustedSinceAnimStart = step + _headingAdjustedSinceAnimStart;
+		_headingAdjustedSinceAnimStart = chopAdd(step, _headingAdjustedSinceAnimStart);
 		moveBy(&Vec3::zero.x, step, false);
 	}
 }
@@ -1351,34 +1351,34 @@ float ActorWalker::calcHeadingDelta(float heading) {
 		if (_curHeading == _headingAtAnimStart)
 			return 0.0f;
 
-		reference = _headingAtAnimStart + 2.3561945f;
+		reference = chopAdd(_headingAtAnimStart, 2.3561945f);
 	} else {
 		if (_curHeading == _headingAtAnimStart)
 			return 0.0f;
 
-		reference = _headingAtAnimStart + 3.9269907f;
+		reference = chopAdd(_headingAtAnimStart, 3.9269907f);
 	}
 
-	return Gk3Engine::angleDifference(heading, reference + _headingAdjustedSinceAnimStart);
+	return Gk3Engine::angleDifference(heading, chopAdd(reference, _headingAdjustedSinceAnimStart));
 }
 
 float ActorWalker::limitTurnStep(float delta, int elapsed) {
 	if (delta < -kPi) {
 		do {
-			delta = delta + kTwoPi;
+			delta = chopAdd(delta, kTwoPi);
 		} while (delta < -kPi);
 	}
 
 	if (delta > kPi) {
 		do {
-			delta = delta - kTwoPi;
+			delta = chopSub(delta, kTwoPi);
 		} while (delta > kPi);
 	}
 
 	if (fabs(delta) < 0.000001f)
 		return delta;
 
-	float step = (float)((double)elapsed * _turnSpeed);
+	float step = chopMul(elapsed, _turnSpeed);
 	if (step <= kTwoPi) {
 		if (step < -kTwoPi)
 			step = -kTwoPi;

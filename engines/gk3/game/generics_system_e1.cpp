@@ -70,6 +70,7 @@
 #include "gk3/resources/barn_file_mgr.h"
 #include "gk3/resources/file_mgr.h"
 #include "gk3/resources/file_view_holder.h"
+#include "gk3/resources/path_file_mgr.h"
 #include "gk3/sound/g_sound_mgr.h"
 #include "gk3/sound/sound_resource.h"
 
@@ -269,7 +270,7 @@ int Generics::extract(const char *fileSpec, const char *outputPath) {
 		}
 	} else if (spec[0] == '@') {
 		spec.deleteChar(0);
-		Common::FSNode listNode{Common::Path(spec)};
+		Common::FSNode listNode{Common::Path(PathFileMgr::resolveCase(spec, nullptr))};
 		Common::SeekableReadStream *list = listNode.createReadStream();
 		if (list) {
 			Common::Array<Common::String> names;

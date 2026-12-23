@@ -64,12 +64,18 @@ void XSheepMachineArray::deleteItem(void *item) {
 XSheepEngine::XSheepEngine(int compileMode, int functionSet) : GNotifyTarget(), _compileMode(compileMode), _functionSet(functionSet), _userReporter(nullptr), _reporter(nullptr), _sysExports(nullptr), _blinker(nullptr), _disableCaching(true) {
 	ClassInfo::registerObject("XSheepEngine", this);
 
+	if (isDeveloperMode())
+		_blinker = new SheepBlinker();
+
 	initMembers();
 	_reporter = &_basicReporter;
 }
 
 XSheepEngine::XSheepEngine(int dynamicCtor) : GNotifyTarget(dynamicCtor), _compileMode(1), _functionSet(2), _userReporter(nullptr), _reporter(&_basicReporter), _sysExports(nullptr), _blinker(nullptr), _disableCaching(false) {
 	ClassInfo::registerObject("XSheepEngine", this);
+
+	if (isDeveloperMode())
+		_blinker = new SheepBlinker();
 
 	initMembers();
 }
@@ -106,11 +112,6 @@ void XSheepEngine::initMembers() {
 	_objectCode.setOwnsItems(true);
 	_threads.setOwnsItems(true);
 	_sysExports = new SysExports();
-}
-
-void XSheepEngine::setBlinker(SheepBlinker *blinker) {
-	delete _blinker;
-	_blinker = blinker;
 }
 
 bool XSheepEngine::isValidCompileMode(int mode) {

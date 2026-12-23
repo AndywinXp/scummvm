@@ -71,7 +71,7 @@ void *CameraAngle::operator new(size_t size) {
 }
 
 ClassInfo *CameraAngle::initClassInfo() {
-	static const char *const parents[] = {"CameraAngleSpec", "Subject"};
+	const char *const parents[] = {"CameraAngleSpec", Subject::getRegisteredName()};
 
 	return new ClassInfo("CameraAngle", 1, 56, 500, reinterpret_cast<CreateInstanceFunction>(&CameraAngle::createInstance), nullptr, nullptr, 2, parents);
 }

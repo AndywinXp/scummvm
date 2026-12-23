@@ -41,6 +41,7 @@ static const float kHeadTurnPi = 3.1415927f;
 static const float kHeadTurnTwoPi = 6.2831855f;
 static const float kHeadTurnHalfPi = 1.5707964f;
 static const float kHeadTurnAngleThreshold = 0.15000001f;
+static const float kHeadTurnPercentToFraction = 0.0099999998f;
 static const double kHeadTurnEpsilon = 0.0000009999999974752427;
 static const float kHeadTurnUnsetPosition = 2147483648.0f;
 static const int kHeadTurnCodeLookAt = 3;
@@ -205,13 +206,13 @@ bool HeadTurn::init(GModel *model, const RefPtr<CharacterData> &character, const
 	_lookLimits.minY = -_lookLimits.minY;
 
 	_animHorizNeg->touch();
-	_framesPerRadHorizNeg = (float)((double)(_animHorizNeg->getNumFrames() - 1) / left);
+	_framesPerRadHorizNeg = chopDiv(_animHorizNeg->getNumFrames() - 1, left);
 	_animHorizPos->touch();
-	_framesPerRadHorizPos = (float)((double)(_animHorizPos->getNumFrames() - 1) / right);
+	_framesPerRadHorizPos = chopDiv(_animHorizPos->getNumFrames() - 1, right);
 	_animVertNeg->touch();
-	_framesPerRadVertNeg = (float)((double)(_animVertNeg->getNumFrames() - 1) / up);
+	_framesPerRadVertNeg = chopDiv(_animVertNeg->getNumFrames() - 1, up);
 	_animVertPos->touch();
-	_framesPerRadVertPos = (float)((double)(_animVertPos->getNumFrames() - 1) / down);
+	_framesPerRadVertPos = chopDiv(_animVertPos->getNumFrames() - 1, down);
 	_nodeTransforms.capture(_model);
 	return true;
 }
@@ -311,23 +312,23 @@ void HeadTurn::setPendingNotify(const Notify *notify) {
 }
 
 void HeadTurn::turn(int32 horizontalPercent, int32 verticalPercent, int32 duration, int priority, const Notify *notify) {
-	double horizontal;
-	double vertical;
+	float horizontal;
+	float vertical;
 
 	if (horizontalPercent <= 0)
-		horizontal = (double)horizontalPercent * _turnLimits.minX * -0.0099999998;
+		horizontal = chopMul(chopMul(horizontalPercent, _turnLimits.minX), -kHeadTurnPercentToFraction);
 	else
-		horizontal = (double)horizontalPercent * _turnLimits.maxX * 0.0099999998;
+		horizontal = chopMul(chopMul(horizontalPercent, _turnLimits.maxX), kHeadTurnPercentToFraction);
 
 	if (verticalPercent <= 0)
-		vertical = (double)verticalPercent * _turnLimits.maxY * -0.0099999998;
+		vertical = chopMul(chopMul(verticalPercent, _turnLimits.maxY), -kHeadTurnPercentToFraction);
 	else
-		vertical = (double)verticalPercent * _turnLimits.minY * 0.0099999998;
+		vertical = chopMul(chopMul(verticalPercent, _turnLimits.minY), kHeadTurnPercentToFraction);
 
 	RefPtr<HeadTurnTurnEvent> event(new HeadTurnTurnEvent(this));
 
-	event->turnHoriz = (float)horizontal;
-	event->turnVert = (float)vertical;
+	event->turnHoriz = horizontal;
+	event->turnVert = vertical;
 	event->setEndTime(0);
 	event->setDuration(duration);
 
@@ -719,13 +720,13 @@ void HeadTurn::getCurrentTurn(Vec3 *headPosition, float *yaw, float *pitch) {
 	if (_curAnimHoriz) {
 		double rate = _curAnimHoriz == _animHorizNeg ? -_framesPerRadHorizNeg : _framesPerRadHorizPos;
 
-		*yaw = (float)((double)_curAnimHoriz->getCurrentFrame() / rate + *yaw);
+		*yaw = chopAdd(chopDiv(_curAnimHoriz->getCurrentFrame(), rate), *yaw);
 	}
 
 	if (_curAnimVert) {
 		double rate = _curAnimVert == _animVertNeg ? -_framesPerRadVertNeg : _framesPerRadVertPos;
 
-		*pitch = (float)((double)_curAnimVert->getCurrentFrame() / rate + *pitch);
+		*pitch = chopAdd(chopDiv(_curAnimVert->getCurrentFrame(), rate), *pitch);
 	}
 }
 
@@ -761,19 +762,19 @@ void HeadTurn::onNotifyTarget(int code) {
 }
 
 int32 HeadTurn::horizontalFramesNegative(float angle) {
-	return (int32)(angle * _framesPerRadHorizNeg);
+	return (int32)chopMul(angle, _framesPerRadHorizNeg);
 }
 
 int32 HeadTurn::horizontalFramesPositive(float angle) {
-	return (int32)(angle * _framesPerRadHorizPos);
+	return (int32)chopMul(angle, _framesPerRadHorizPos);
 }
 
 int32 HeadTurn::verticalFramesNegative(float angle) {
-	return (int32)(angle * _framesPerRadVertNeg);
+	return (int32)chopMul(angle, _framesPerRadVertNeg);
 }
 
 int32 HeadTurn::verticalFramesPositive(float angle) {
-	return (int32)(angle * _framesPerRadVertPos);
+	return (int32)chopMul(angle, _framesPerRadVertPos);
 }
 
 void HeadTurn::disable() {

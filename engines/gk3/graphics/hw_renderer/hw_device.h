@@ -164,6 +164,7 @@ public:
 	virtual bool createComposition(int32 logicalWidth, int32 logicalHeight, int32 rasterWidth, int32 rasterHeight) { return false; }
 	virtual void clearSceneColor(const Rect *rect, byte red, byte green, byte blue) {}
 	virtual void uploadUi(const byte *pixels, int32 pitch, const byte *alpha, int32 alphaPitch, const Rect *rect) {}
+	virtual void invalidateUiUpload() {}
 	virtual void presentComposite() {}
 	virtual bool resizeComposition(int32 rasterWidth, int32 rasterHeight) { return false; }
 	virtual int32 getMaxCompositionSize() { return 0; }

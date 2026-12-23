@@ -896,6 +896,115 @@ bool PathFileMgr::isFilePresent(const Common::String &path) {
 	return node.exists() && !node.isDirectory();
 }
 
+bool PathFileMgr::isNodePresent(const Common::String &path) {
+	const Common::Path nodePath(path);
+	Common::FSNode node(nodePath);
+	return node.exists();
+}
+
+void PathFileMgr::listDirectory(const Common::String &directory, FoldedNames *names) {
+	Common::String nodeName = directory.empty() ? Common::String(".") : directory;
+
+	if (nodeName.lastChar() == ':')
+		nodeName += "/";
+
+	const Common::Path directoryPath(nodeName);
+	Common::FSNode node(directoryPath);
+	Common::FSList children;
+
+	if (!node.getChildren(children, Common::FSNode::kListAll, true))
+		return;
+
+	for (uint i = 0; i < children.size(); i++) {
+		Common::String realName = children[i].getName();
+		Common::String foldedName(realName);
+
+		foldedName.toLowercase();
+
+		FoldedNames::iterator found = names->find(foldedName);
+
+		if (found == names->end()) {
+			(*names)[foldedName] = realName;
+			continue;
+		}
+
+		if (Gk3Engine::isDeveloperMode())
+			warning("PathFileMgr::listDirectory(): directory '%s' has two names that differ only in case: '%s' and '%s'", directory.c_str(), found->_value.c_str(), realName.c_str());
+
+		if (realName < found->_value)
+			found->_value = realName;
+	}
+}
+
+Common::String PathFileMgr::resolveCase(const Common::String &path, DirectoryListings *listings) {
+	if (path.empty() || isNodePresent(path))
+		return path;
+
+	Common::String normalized(path);
+
+	for (uint i = 0; i < normalized.size(); i++) {
+		if (normalized[i] == '\\')
+			normalized.setChar('/', i);
+	}
+
+	Common::String directory;
+	Common::String leaf(normalized);
+	uint split = normalized.findLastOf('/');
+
+	if (split != Common::String::npos) {
+		directory = split == 0 ? Common::String("/") : Common::String(normalized.c_str(), split);
+		leaf = Common::String(normalized.c_str() + split + 1);
+	}
+
+	if (leaf.empty())
+		return path;
+
+	if (!directory.empty() && directory.lastChar() != ':' && directory != "/" && !isNodePresent(directory)) {
+		Common::String resolvedDirectory = resolveCase(directory, listings);
+
+		if (!isNodePresent(resolvedDirectory))
+			return path;
+
+		directory = resolvedDirectory;
+	}
+
+	FoldedNames localNames;
+	const FoldedNames *names = &localNames;
+
+	if (listings) {
+		DirectoryListings::iterator listing = listings->find(directory);
+
+		if (listing == listings->end()) {
+			FoldedNames built;
+
+			listDirectory(directory, &built);
+			(*listings)[directory] = built;
+			listing = listings->find(directory);
+		}
+
+		names = &listing->_value;
+	} else {
+		listDirectory(directory, &localNames);
+	}
+
+	Common::String foldedLeaf(leaf);
+
+	foldedLeaf.toLowercase();
+
+	FoldedNames::const_iterator found = names->find(foldedLeaf);
+
+	if (found == names->end())
+		return path;
+
+	if (directory.empty())
+		return found->_value;
+
+	if (directory.lastChar() == '/')
+		return directory + found->_value;
+
+	return directory + "/" + found->_value;
+}
+
 int *PathFileMgr::open(int *handle, const char *name, int mode) {
 	int opened = 0;
 
@@ -1099,6 +1208,7 @@ void PathFileMgr::reset() {
 	_overridePaths.clear();
 	_directPaths.clear();
 	_fileIndex.clear();
+	_directoryListings.clear();
 }
 
 void PathFileMgr::clear() {
@@ -1109,6 +1219,7 @@ void PathFileMgr::clear() {
 	_indexedPaths.clear();
 	_overridePaths.clear();
 	_directPaths.clear();
+	_directoryListings.clear();
 }
 
 void PathFileMgr::indexAll() {
@@ -1183,7 +1294,9 @@ bool PathFileMgr::findFile(const char *name, int mode, int *handle, char *path, 
 	return found;
 }
 
-bool PathFileMgr::tryPath(const Common::String &path, int *handle, char *outPath, int32 outPathSize) {
+bool PathFileMgr::tryPath(const Common::String &requestedPath, int *handle, char *outPath, int32 outPathSize) {
+	Common::String path = resolveCase(requestedPath, &_directoryListings);
+
 	if (handle) {
 		GSimpleFileMgr::open(handle, path.c_str(), 1);
 		return *handle != 0;

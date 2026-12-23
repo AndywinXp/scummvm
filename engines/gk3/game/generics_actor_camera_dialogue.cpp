@@ -165,7 +165,8 @@ int Generics::setClownShoes(const char *actorName, int enable) {
 int Generics::setBoundaryMap(const char *boundaryMapName, float worldX, float worldY, float offsetX, float offsetY) {
 	Scene *scene = g_engine->getCurrentScene();
 	if (scene) {
-		setWalkerBoundaryGizmoShown(0);
+		if (Gk3Engine::isDeveloperMode())
+			setWalkerBoundaryGizmoShown(0);
 
 		float offset[2];
 		float worldSize[2];

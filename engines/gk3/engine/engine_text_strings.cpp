@@ -352,7 +352,7 @@ bool Gk3Engine::parseFloat(float *value) {
 	if (!part)
 		return false;
 
-	*value = (float)parseDouble(part);
+	*value = parseFloat(part);
 	return true;
 }
 
@@ -372,7 +372,7 @@ bool Gk3Engine::parseAngle(float *value) {
 	while (angle <= -180.0)
 		angle += 360.0;
 
-	*value = (float)(angle * kDegreesToRadians);
+	*value = chopMul(angle, kDegreesToRadians);
 	return true;
 }
 
@@ -385,12 +385,12 @@ bool Gk3Engine::parseVec2(Vec2 *value) {
 	if (!first)
 		return false;
 
-	float x = (float)parseDouble(first);
+	float x = parseFloat(first);
 	char *second = splitTokens(nullptr, "}");
 	if (!second)
 		return false;
 
-	float y = (float)parseDouble(second);
+	float y = parseFloat(second);
 
 	value->x = x;
 	value->y = y;
@@ -413,7 +413,7 @@ bool Gk3Engine::parseAngle2(Vec2 *value) {
 	while (first <= -180.0)
 		first += 360.0;
 
-	value->x = (float)(first * kDegreesToRadians);
+	value->x = chopMul(first, kDegreesToRadians);
 
 	double second = value->y;
 	if (second >= kMaxAngleDegrees || second <= -kMaxAngleDegrees) {
@@ -427,7 +427,7 @@ bool Gk3Engine::parseAngle2(Vec2 *value) {
 	while (second <= -180.0)
 		second += 360.0;
 
-	value->y = (float)(second * kDegreesToRadians);
+	value->y = chopMul(second, kDegreesToRadians);
 	return true;
 }
 
@@ -440,17 +440,17 @@ bool Gk3Engine::parseVec3(Vec3 *value) {
 	if (!first)
 		return false;
 
-	float x = (float)parseDouble(first);
+	float x = parseFloat(first);
 	char *second = splitTokens(nullptr, ",");
 	if (!second)
 		return false;
 
-	float y = (float)parseDouble(second);
+	float y = parseFloat(second);
 	char *third = splitTokens(nullptr, "}");
 	if (!third)
 		return false;
 
-	float z = (float)parseDouble(third);
+	float z = parseFloat(third);
 
 	value->x = x;
 	value->y = y;
@@ -467,22 +467,22 @@ bool Gk3Engine::parseRect4(Vec4 *value) {
 	if (!first)
 		return false;
 
-	float minX = (float)parseDouble(first);
+	float minX = parseFloat(first);
 	char *second = splitTokens(nullptr, ",");
 	if (!second)
 		return false;
 
-	float minY = (float)parseDouble(second);
+	float minY = parseFloat(second);
 	char *third = splitTokens(nullptr, ",");
 	if (!third)
 		return false;
 
-	float maxX = (float)parseDouble(third);
+	float maxX = parseFloat(third);
 	char *fourth = splitTokens(nullptr, "}");
 	if (!fourth)
 		return false;
 
-	float maxY = (float)parseDouble(fourth);
+	float maxY = parseFloat(fourth);
 
 	value->minX = minX;
 	value->minY = minY;

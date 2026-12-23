@@ -467,7 +467,7 @@ float GConfigFile::getFloat(const char *key, float defaultValue) {
 		return defaultValue;
 	}
 
-	return (float)strtod(entry->value, nullptr);
+	return Gk3Engine::parseFloat(entry->value);
 }
 
 bool GConfigFile::getBool(const char *key, int32 defaultValue) {

@@ -66,7 +66,7 @@ void *Position::operator new(size_t size) {
 }
 
 ClassInfo *Position::initClassInfo() {
-	static const char *const parents[] = {"Subject"};
+	const char *const parents[] = {Subject::getRegisteredName()};
 
 	return new ClassInfo("Position", 1, 56, 500, reinterpret_cast<CreateInstanceFunction>(&Position::createInstance), reinterpret_cast<PersistCallbackFunction>(&Position::serializeFieldsCallback), nullptr, 1, parents);
 }

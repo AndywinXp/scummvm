@@ -619,7 +619,7 @@ bool ConfigFile::getFloat(const char *key, float *value) {
 	Common::String text;
 
 	if (getString(key, &text) && text.size() != 0) {
-		*value = (float)atof(text.c_str());
+		*value = Gk3Engine::parseFloat(text.c_str());
 		return true;
 	}
 

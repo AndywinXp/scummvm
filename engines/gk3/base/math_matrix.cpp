@@ -21,12 +21,17 @@
 
 #include "common/textconsole.h"
 
+#include "gk3/base/chop_float.h"
 #include "gk3/base/matrix3x2.h"
 #include "gk3/base/matrix4x3.h"
 #include "gk3/base/quaternion.h"
 #include "gk3/base/vec2.h"
 
 namespace Gk3 {
+
+static float sumOfThreeProducts(float a, float b, float c, float d, float e, float f) {
+	return chopAdd(chopAdd(chopMul(a, b), chopMul(c, d)), chopMul(e, f));
+}
 
 void Matrix3x2::scale(float scaleX, float scaleY) {
 	m00 = scaleX * m00;
@@ -67,9 +72,9 @@ static const double kEulerGimbalLockEpsilon = 0.0000019073486328125;
 const Matrix4x3 Matrix4x3::identity = { 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f };
 
 void Matrix4x3::translateBy(const float *translation) {
-	translateX = translation[0] + translateX;
-	translateY = translation[1] + translateY;
-	translateZ = translation[2] + translateZ;
+	translateX = chopAdd(translation[0], translateX);
+	translateY = chopAdd(translation[1], translateY);
+	translateZ = chopAdd(translation[2], translateZ);
 }
 
 void Matrix4x3::swapYZ() {
@@ -110,9 +115,9 @@ void Matrix4x3::rotateX(float angle) {
 		double sine = sin((double)angle);
 		Matrix4x3 rotation = identity;
 
-		rotation.m11 = cos((double)angle);
-		rotation.m12 = sine;
-		rotation.m21 = -sine;
+		rotation.m11 = chopToFloat(cos((double)angle));
+		rotation.m12 = chopToFloat(sine);
+		rotation.m21 = chopToFloat(-sine);
 		rotation.m22 = rotation.m11;
 		multiply(&rotation);
 	}
@@ -122,12 +127,12 @@ void Matrix4x3::rotateY(float angle) {
 	if (angle != 0.0f) {
 		double sine = sin((double)angle);
 		Matrix4x3 rotation = identity;
-		float cosine = cos((double)angle);
+		float cosine = chopToFloat(cos((double)angle));
 
 		rotation.m00 = cosine;
-		rotation.m02 = -sine;
+		rotation.m02 = chopToFloat(-sine);
 		rotation.m22 = cosine;
-		rotation.m20 = sine;
+		rotation.m20 = chopToFloat(sine);
 		multiply(&rotation);
 	}
 }
@@ -137,9 +142,9 @@ void Matrix4x3::rotateZ(float angle) {
 		double sine = sin((double)angle);
 		Matrix4x3 rotation = identity;
 
-		rotation.m00 = cos((double)angle);
-		rotation.m01 = sine;
-		rotation.m10 = -sine;
+		rotation.m00 = chopToFloat(cos((double)angle));
+		rotation.m01 = chopToFloat(sine);
+		rotation.m10 = chopToFloat(-sine);
 		rotation.m11 = rotation.m00;
 		multiply(&rotation);
 	}
@@ -148,18 +153,18 @@ void Matrix4x3::rotateZ(float angle) {
 const Matrix4x3 *Matrix4x3::multiply(const Matrix4x3 *other) {
 	const Matrix4x3 previous = *this;
 
-	m00 = previous.m02 * other->m20 + previous.m01 * other->m10 + previous.m00 * other->m00;
-	m01 = previous.m00 * other->m01 + previous.m02 * other->m21 + previous.m01 * other->m11;
-	m02 = previous.m00 * other->m02 + previous.m02 * other->m22 + previous.m01 * other->m12;
-	m10 = previous.m12 * other->m20 + previous.m11 * other->m10 + previous.m10 * other->m00;
-	m11 = previous.m10 * other->m01 + previous.m12 * other->m21 + previous.m11 * other->m11;
-	m12 = previous.m10 * other->m02 + previous.m12 * other->m22 + previous.m11 * other->m12;
-	m20 = previous.m22 * other->m20 + previous.m21 * other->m10 + previous.m20 * other->m00;
-	m21 = previous.m20 * other->m01 + previous.m22 * other->m21 + previous.m21 * other->m11;
-	m22 = previous.m20 * other->m02 + previous.m22 * other->m22 + previous.m21 * other->m12;
-	translateX = previous.translateZ * other->m20 + previous.translateY * other->m10 + previous.translateX * other->m00 + other->translateX;
-	translateY = previous.translateX * other->m01 + previous.translateZ * other->m21 + previous.translateY * other->m11 + other->translateY;
-	translateZ = previous.translateX * other->m02 + previous.translateZ * other->m22 + previous.translateY * other->m12 + other->translateZ;
+	m00 = sumOfThreeProducts(previous.m02, other->m20, previous.m01, other->m10, previous.m00, other->m00);
+	m01 = sumOfThreeProducts(previous.m00, other->m01, previous.m02, other->m21, previous.m01, other->m11);
+	m02 = sumOfThreeProducts(previous.m00, other->m02, previous.m02, other->m22, previous.m01, other->m12);
+	m10 = sumOfThreeProducts(previous.m12, other->m20, previous.m11, other->m10, previous.m10, other->m00);
+	m11 = sumOfThreeProducts(previous.m10, other->m01, previous.m12, other->m21, previous.m11, other->m11);
+	m12 = sumOfThreeProducts(previous.m10, other->m02, previous.m12, other->m22, previous.m11, other->m12);
+	m20 = sumOfThreeProducts(previous.m22, other->m20, previous.m21, other->m10, previous.m20, other->m00);
+	m21 = sumOfThreeProducts(previous.m20, other->m01, previous.m22, other->m21, previous.m21, other->m11);
+	m22 = sumOfThreeProducts(previous.m20, other->m02, previous.m22, other->m22, previous.m21, other->m12);
+	translateX = chopAdd(sumOfThreeProducts(previous.translateZ, other->m20, previous.translateY, other->m10, previous.translateX, other->m00), other->translateX);
+	translateY = chopAdd(sumOfThreeProducts(previous.translateX, other->m01, previous.translateZ, other->m21, previous.translateY, other->m11), other->translateY);
+	translateZ = chopAdd(sumOfThreeProducts(previous.translateX, other->m02, previous.translateZ, other->m22, previous.translateY, other->m12), other->translateZ);
 	return other;
 }
 

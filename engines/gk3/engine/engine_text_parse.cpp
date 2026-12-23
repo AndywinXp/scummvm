@@ -122,7 +122,7 @@ char *Gk3Engine::parseNextFloat(float *value, char *source) {
 	if (!Common::isDigit(*current) && !(*current == '.' && Common::isDigit(current[1])))
 		return nullptr;
 
-	*value = (float)parseDouble(token);
+	*value = parseFloat(token);
 	return next;
 }
 

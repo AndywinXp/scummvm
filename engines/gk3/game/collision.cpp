@@ -86,7 +86,7 @@ Collision::~Collision() {
 }
 
 ClassInfo *Collision::initClassInfo() {
-	static const char *const parents[] = {"Subject"};
+	const char *const parents[] = {Subject::getRegisteredName()};
 
 	return new ClassInfo("Collision", 4, 1164, 500, reinterpret_cast<CreateInstanceFunction>(&Collision::createInstance), reinterpret_cast<PersistCallbackFunction>(&Collision::serializeFieldsCallback), nullptr, 1, parents);
 }

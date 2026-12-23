@@ -45,6 +45,8 @@ public:
 	void registerRttiInstance();
 	static Subject *createInstance();
 	static ClassInfo *initClassInfo();
+	static ClassInfo *initDevSubjectClassInfo();
+	static const char *getRegisteredName();
 	static void *operator new(size_t size);
 };
 

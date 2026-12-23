@@ -828,6 +828,7 @@ void Gk3Engine::restoreSceneTarget() {
 
 	RectList clip;
 
+	_hwDevice->invalidateUiUpload();
 	clip.add(&_screenRect);
 	_sceneRestoreActive = true;
 	viewport->draw(_primarySprite, &clip);

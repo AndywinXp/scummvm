@@ -37,6 +37,9 @@
 
 namespace Gk3 {
 
+static const int32 kUiBandLimit = 4;
+static const int32 kUiBandGap = 8;
+static const int32 kUiBlock = 16;
 static const int32 kHwFailure = -1;
 static const int32 kStageCount = 2;
 static const int32 kStageStateCount = 24;
@@ -114,6 +117,7 @@ public:
 	bool createComposition(int32 logicalWidth, int32 logicalHeight, int32 rasterWidth, int32 rasterHeight) override;
 	void clearSceneColor(const Rect *rect, byte red, byte green, byte blue) override;
 	void uploadUi(const byte *pixels, int32 pitch, const byte *alpha, int32 alphaPitch, const Rect *rect) override;
+	void invalidateUiUpload() override { _uiShadowValid = false; }
 	void presentComposite() override;
 	bool resizeComposition(int32 rasterWidth, int32 rasterHeight) override;
 	int32 getMaxCompositionSize() override;
@@ -155,6 +159,8 @@ private:
 	bool ensureGammaProgram();
 	bool clampRect(const Rect *rect, Rect *clamped) const;
 	bool ensureCompositeProgram();
+	int32 findUiChanges(const byte *pixels, int32 pitch, const byte *alpha, int32 alphaPitch, const Rect &area, Rect *bands) const;
+	void storeUiShadow(const byte *pixels, int32 pitch, const byte *alpha, int32 alphaPitch, const Rect &band);
 	bool ensureReadTarget();
 	void enterScene();
 	void leaveScene();
@@ -215,6 +221,10 @@ private:
 	GLuint _sceneDepthBuffer;
 	GLuint _uiColorTexture;
 	GLuint _uiAlphaTexture;
+	Common::Array<byte> _uiShadowColor;
+	Common::Array<byte> _uiShadowAlpha;
+	bool _uiShadowValid;
+	Common::Array<byte> _cursorUploaded;
 	GLuint _compositeProgram;
 	GLint _compositeExponentLocation;
 	GLint _compositeGammaLocation;
@@ -333,6 +343,7 @@ HwDeviceOpenGL::HwDeviceOpenGL() {
 	_sceneDepthBuffer = 0;
 	_uiColorTexture = 0;
 	_uiAlphaTexture = 0;
+	_uiShadowValid = false;
 	_compositeProgram = 0;
 	_compositeExponentLocation = -1;
 	_compositeGammaLocation = -1;
@@ -1858,6 +1869,7 @@ bool HwDeviceOpenGL::createComposition(int32 logicalWidth, int32 logicalHeight, 
 	_rasterWidth = rasterWidth;
 	_rasterHeight = rasterHeight;
 	_depthUnit = 256.0f;
+	_uiShadowValid = false;
 	_compositionReady = true;
 	setWindowSize(_windowWidth, _windowHeight);
 	invalidateState();
@@ -1954,6 +1966,7 @@ bool HwDeviceOpenGL::resizeComposition(int32 rasterWidth, int32 rasterHeight) {
 	destroyOffscreenTarget();
 	_rasterWidth = rasterWidth;
 	_rasterHeight = rasterHeight;
+	_uiShadowValid = false;
 	setWindowSize(_windowWidth, _windowHeight);
 	invalidateState();
 	return true;
@@ -2017,6 +2030,7 @@ bool HwDeviceOpenGL::recoverContext() {
 	_sceneBindCount = 0;
 	_sceneBound = false;
 	_cursorVisible = false;
+	_uiShadowValid = false;
 	queryCapabilities();
 
 	if (!_usable || setViewport(logicalWidth, logicalHeight) < 0)
@@ -2069,6 +2083,7 @@ void HwDeviceOpenGL::destroyComposition() {
 	_compositeProgram = 0;
 	_sceneBindCount = 0;
 	_sceneBound = false;
+	_uiShadowValid = false;
 
 	if (_compositionReady) {
 		_compositionReady = false;
@@ -2124,26 +2139,130 @@ void HwDeviceOpenGL::clearSceneColor(const Rect *rect, byte red, byte green, byt
 	leaveScene();
 }
 
+int32 HwDeviceOpenGL::findUiChanges(const byte *pixels, int32 pitch, const byte *alpha, int32 alphaPitch, const Rect &area, Rect *bands) const {
+	int32 areaWidth = area.right - area.left;
+	int32 count = 0;
+	int32 gap = 0;
+	bool open = false;
+
+	for (int32 y = area.top; y < area.bottom; y++) {
+		const byte *colorRow = pixels + y * pitch + area.left * 2;
+		const byte *alphaRow = alpha + y * alphaPitch + area.left;
+		const byte *shadowColorRow = &_uiShadowColor[(uint32)((y * _width + area.left) * 2)];
+		const byte *shadowAlphaRow = &_uiShadowAlpha[(uint32)(y * _width + area.left)];
+
+		if (memcmp(colorRow, shadowColorRow, (size_t)(areaWidth * 2)) == 0 && memcmp(alphaRow, shadowAlphaRow, (size_t)areaWidth) == 0) {
+			if (open && ++gap > kUiBandGap)
+				open = false;
+
+			continue;
+		}
+
+		int32 first = 0;
+		int32 last = areaWidth;
+
+		while (first < last) {
+			int32 step = MIN<int32>(kUiBlock, last - first);
+
+			if (memcmp(colorRow + first * 2, shadowColorRow + first * 2, (size_t)(step * 2)) != 0 || memcmp(alphaRow + first, shadowAlphaRow + first, (size_t)step) != 0)
+				break;
+
+			first += step;
+		}
+
+		while (last > first) {
+			int32 step = MIN<int32>(kUiBlock, last - first);
+
+			if (memcmp(colorRow + (last - step) * 2, shadowColorRow + (last - step) * 2, (size_t)(step * 2)) != 0 || memcmp(alphaRow + last - step, shadowAlphaRow + last - step, (size_t)step) != 0)
+				break;
+
+			last -= step;
+		}
+
+		int32 left = area.left + first;
+		int32 right = area.left + last;
+
+		if (!open) {
+			if (count == kUiBandLimit) {
+				for (int32 i = 1; i < count; i++) {
+					bands[0].left = MIN<int32>(bands[0].left, bands[i].left);
+					bands[0].right = MAX<int32>(bands[0].right, bands[i].right);
+					bands[0].bottom = MAX<int32>(bands[0].bottom, bands[i].bottom);
+				}
+
+				count = 1;
+				open = true;
+			} else {
+				bands[count] = Rect(left, y, right, y + 1);
+				count++;
+				open = true;
+				gap = 0;
+				continue;
+			}
+		}
+
+		Rect *band = &bands[count - 1];
+
+		band->left = MIN<int32>(band->left, left);
+		band->right = MAX<int32>(band->right, right);
+		band->bottom = y + 1;
+		gap = 0;
+	}
+
+	return count;
+}
+
+void HwDeviceOpenGL::storeUiShadow(const byte *pixels, int32 pitch, const byte *alpha, int32 alphaPitch, const Rect &band) {
+	int32 bandWidth = band.right - band.left;
+
+	for (int32 y = band.top; y < band.bottom; y++) {
+		memcpy(&_uiShadowColor[(uint32)((y * _width + band.left) * 2)], pixels + y * pitch + band.left * 2, (size_t)(bandWidth * 2));
+		memcpy(&_uiShadowAlpha[(uint32)(y * _width + band.left)], alpha + y * alphaPitch + band.left, (size_t)bandWidth);
+	}
+}
+
 void HwDeviceOpenGL::uploadUi(const byte *pixels, int32 pitch, const byte *alpha, int32 alphaPitch, const Rect *rect) {
 	Rect area;
 
 	if (!_compositionReady || pixels == nullptr || alpha == nullptr || !clampRect(rect, &area))
 		return;
 
-	int32 areaWidth = area.right - area.left;
-	int32 areaHeight = area.bottom - area.top;
+	Rect bands[kUiBandLimit];
+	int32 bandCount = 0;
 
-	glActiveTexture(GL_TEXTURE0);
-	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-	glBindTexture(GL_TEXTURE_2D, _uiColorTexture);
-	glPixelStorei(GL_UNPACK_ROW_LENGTH, pitch / 2);
-	glTexSubImage2D(GL_TEXTURE_2D, 0, area.left, area.top, areaWidth, areaHeight, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, pixels + area.top * pitch + area.left * 2);
-	glBindTexture(GL_TEXTURE_2D, _uiAlphaTexture);
-	glPixelStorei(GL_UNPACK_ROW_LENGTH, alphaPitch);
-	glTexSubImage2D(GL_TEXTURE_2D, 0, area.left, area.top, areaWidth, areaHeight, GL_LUMINANCE, GL_UNSIGNED_BYTE, alpha + area.top * alphaPitch + area.left);
-	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
-	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-	glBindTexture(GL_TEXTURE_2D, _importTexture);
+	if (!_uiShadowValid) {
+		area = Rect(0, 0, _width, _height);
+		_uiShadowColor.resize((uint32)(_width * _height * 2));
+		_uiShadowAlpha.resize((uint32)(_width * _height));
+		bands[0] = area;
+		bandCount = 1;
+		_uiShadowValid = true;
+	} else {
+		bandCount = findUiChanges(pixels, pitch, alpha, alphaPitch, area, bands);
+	}
+
+	if (bandCount > 0) {
+		glActiveTexture(GL_TEXTURE0);
+		glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+
+		for (int32 i = 0; i < bandCount; i++) {
+			const Rect &band = bands[i];
+			int32 bandWidth = band.right - band.left;
+			int32 bandHeight = band.bottom - band.top;
+
+			glBindTexture(GL_TEXTURE_2D, _uiColorTexture);
+			glPixelStorei(GL_UNPACK_ROW_LENGTH, pitch / 2);
+			glTexSubImage2D(GL_TEXTURE_2D, 0, band.left, band.top, bandWidth, bandHeight, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, pixels + band.top * pitch + band.left * 2);
+			glBindTexture(GL_TEXTURE_2D, _uiAlphaTexture);
+			glPixelStorei(GL_UNPACK_ROW_LENGTH, alphaPitch);
+			glTexSubImage2D(GL_TEXTURE_2D, 0, band.left, band.top, bandWidth, bandHeight, GL_LUMINANCE, GL_UNSIGNED_BYTE, alpha + band.top * alphaPitch + band.left);
+			storeUiShadow(pixels, pitch, alpha, alphaPitch, band);
+		}
+
+		glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+		glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+		glBindTexture(GL_TEXTURE_2D, _importTexture);
+	}
 }
 
 void HwDeviceOpenGL::drawCompositeQuad(bool applyGamma, bool withCursor, float uiScale, bool downscaleScene) {
@@ -2414,8 +2533,11 @@ void HwDeviceOpenGL::uploadCursor(const byte *pixels, int32 pitch, const byte *a
 		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, paddedWidth, paddedHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, &_cursorImage[0]);
 		_cursorWidth = paddedWidth;
 		_cursorHeight = paddedHeight;
-	} else {
+		_cursorUploaded.resize(needed);
+		memcpy(&_cursorUploaded[0], &_cursorImage[0], needed);
+	} else if (memcmp(&_cursorUploaded[0], &_cursorImage[0], needed) != 0) {
 		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, paddedWidth, paddedHeight, GL_RGBA, GL_UNSIGNED_BYTE, &_cursorImage[0]);
+		memcpy(&_cursorUploaded[0], &_cursorImage[0], needed);
 	}
 
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);

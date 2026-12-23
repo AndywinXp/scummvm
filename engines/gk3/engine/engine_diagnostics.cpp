@@ -204,7 +204,9 @@ bool Gk3Engine::parseDebugFlag(const char *name, int *debugMgrFlag, uint32 *engi
 	*engineFlag = 0;
 	text.trim();
 	*debugMgrFlag = -1;
-	parseDebugFlag(text.c_str(), debugMgrFlag);
+
+	if (isDeveloperMode())
+		parseDebugFlag(text.c_str(), debugMgrFlag);
 
 	if (*debugMgrFlag != -1) {
 		if (flushCache)

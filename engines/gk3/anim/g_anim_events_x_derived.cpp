@@ -821,8 +821,8 @@ void GAnimEventsXSpeakerCaption::execute(GAnim *anim) {
 
 void GAnimEventsXSpeakerCaption::update(int32 frame) {
 	if (_ownerAnim) {
-		uint32 startMs = (uint32)((float)_frame / (double)(uint32)_ownerAnim->getFrameRate() * 1000.0 + 0.5);
-		int32 playedMs = (int32)((float)frame / (double)(uint32)_ownerAnim->getFrameRate() * 1000.0 + 0.5);
+		uint32 startMs = (uint32)chopAdd(chopMul(chopDiv(chopFromInt(_frame), (uint32)_ownerAnim->getFrameRate()), 1000.0f), 0.5f);
+		int32 playedMs = (int32)chopAdd(chopMul(chopDiv(chopFromInt(frame), (uint32)_ownerAnim->getFrameRate()), 1000.0f), 0.5f);
 		LayerMgr *layerMgr = g_engine->getApp()->getLayerMgr();
 		Layer *movieLayer = *layerMgr->getLayerSlot(12, true);
 		if (movieLayer->isTop()) {

@@ -36,14 +36,28 @@
 
 namespace Gk3 {
 
+int32 SysExport::getParamCount() const {
+	if (Gk3Engine::isDeveloperMode())
+		return paramCount;
+
+	int32 count = 0;
+
+	while (count < kSysExportMaxParams && paramTypes[count])
+		count++;
+
+	return count;
+}
+
 bool SysExport::matchesSignature(const byte *pattern) const {
 	if (returnType != pattern[0])
 		return false;
 
-	if (paramCount != pattern[1])
+	int32 count = getParamCount();
+
+	if (count != pattern[1])
 		return false;
 
-	for (int32 i = 0; i < paramCount; i++) {
+	for (int32 i = 0; i < count; i++) {
 		if (paramTypes[i] != pattern[i + 2])
 			return false;
 	}
@@ -126,11 +140,6 @@ int32 SysExports::setRecords(const SysExport *const *source, int32 count) {
 	}
 
 	return index;
-}
-
-int SysExports::callPending(SheepCall *call) {
-	warning("SysExports::callPending(): the command '%s' is not available yet", call->command->name);
-	return 1;
 }
 
 int SysExports::callDisableCurrentSheepCaching(SheepCall *call) {

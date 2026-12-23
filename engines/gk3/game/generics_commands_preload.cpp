@@ -440,13 +440,31 @@ int Generics::callLookitModelQuick(SheepCall *call) {
 }
 
 int Generics::callLookitModelX(SheepCall *call) {
-	warning("Generics::callLookitModelX(): the command table passes %d arguments but the function reads 9; componentsSpec and durationSec are taken as the original's stack leftovers (wrapper code bytes and a pointer)", call->argCount);
-	return g_engine->getApp()->getGenerics()->lookitModelX(call->args[0].stringValue, call->args[1].stringValue, call->args[2].intValue, call->args[3].stringValue, call->args[4].floatValue, call->args[5].floatValue, call->args[6].floatValue, "U", 0.0f, 0);
+	const char *componentsSpec = "U";
+	float durationSec = 0.0f;
+
+	if (call->argCount > 7) {
+		componentsSpec = call->args[7].stringValue;
+		durationSec = call->args[8].floatValue;
+	} else if (Gk3Engine::isDeveloperMode()) {
+		warning("Generics::callLookitModelX(): the command takes 7 arguments but reads 9; componentsSpec and durationSec are not set by the script");
+	}
+
+	return g_engine->getApp()->getGenerics()->lookitModelX(call->args[0].stringValue, call->args[1].stringValue, call->args[2].intValue, call->args[3].stringValue, call->args[4].floatValue, call->args[5].floatValue, call->args[6].floatValue, componentsSpec, durationSec, 0);
 }
 
 int Generics::callLookitModelQuickX(SheepCall *call) {
-	warning("Generics::callLookitModelQuickX(): the command table passes %d arguments but the function reads 9; componentsSpec and durationSec are taken as the original's stack leftovers (wrapper code bytes and a pointer)", call->argCount);
-	return g_engine->getApp()->getGenerics()->lookitModelX(call->args[0].stringValue, call->args[1].stringValue, call->args[2].intValue, call->args[3].stringValue, call->args[4].floatValue, call->args[5].floatValue, call->args[6].floatValue, "U", 0.0f, 1);
+	const char *componentsSpec = "U";
+	float durationSec = 0.0f;
+
+	if (call->argCount > 7) {
+		componentsSpec = call->args[7].stringValue;
+		durationSec = call->args[8].floatValue;
+	} else if (Gk3Engine::isDeveloperMode()) {
+		warning("Generics::callLookitModelQuickX(): the command takes 7 arguments but reads 9; componentsSpec and durationSec are not set by the script");
+	}
+
+	return g_engine->getApp()->getGenerics()->lookitModelX(call->args[0].stringValue, call->args[1].stringValue, call->args[2].intValue, call->args[3].stringValue, call->args[4].floatValue, call->args[5].floatValue, call->args[6].floatValue, componentsSpec, durationSec, 1);
 }
 
 int Generics::callLookitMouse(SheepCall *call) {

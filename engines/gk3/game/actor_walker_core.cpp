@@ -594,12 +594,12 @@ float ActorWalker::getAnimHiHeading(AnimHi *info) {
 
 	getAnimHiReferencePoint(info, position, &heading);
 
-	float result = kPi - heading;
+	float result = chopSub(kPi, heading);
 	while (result < -kPi)
-		result = result + kTwoPi;
+		result = chopAdd(result, kTwoPi);
 
 	while (result > kPi)
-		result = result - kTwoPi;
+		result = chopSub(result, kTwoPi);
 
 	return result;
 }
@@ -634,16 +634,16 @@ void ActorWalker::getAnimHiPositionAndHeading(AnimHi *info, float *outPosition, 
 
 	float adjust = info->headingModelUsed ? info->headingModelAdjust : info->headingAdjust;
 
-	*outHeading = adjust + *outHeading;
+	*outHeading = chopAdd(adjust, *outHeading);
 	if (*outHeading < 0.0f) {
 		do {
-			*outHeading = *outHeading + kTwoPi;
+			*outHeading = chopAdd(*outHeading, kTwoPi);
 		} while (*outHeading < 0.0f);
 	}
 
 	if (*outHeading > kTwoPi) {
 		do {
-			*outHeading = *outHeading - kTwoPi;
+			*outHeading = chopSub(*outHeading, kTwoPi);
 		} while (*outHeading > kTwoPi);
 	}
 }
@@ -763,9 +763,9 @@ float ActorWalker::getHeadingFromTransform(const Matrix4x3 *transform) {
 	source[1] = 1.0f;
 	source[2] = 0.0f;
 	transform->transformPoints(destination, source, 1, 12);
-	destination[0] = destination[0] - transform->translateX;
-	destination[1] = destination[1] - transform->translateY;
-	destination[2] = destination[2] - transform->translateZ;
+	destination[0] = chopSub(destination[0], transform->translateX);
+	destination[1] = chopSub(destination[1], transform->translateY);
+	destination[2] = chopSub(destination[2], transform->translateZ);
 	return atan2(destination[0], destination[2]);
 }
 
@@ -783,7 +783,7 @@ bool ActorWalker::isPositionWalkable(const float *position) {
 }
 
 bool ActorWalker::isAngleNearZero(float angle) {
-	return fabs(angle) < 0.0099999998f || fabs(angle - kTwoPi) < 0.0099999998f;
+	return fabs(angle) < 0.0099999998f || fabs(chopSub(angle, kTwoPi)) < 0.0099999998f;
 }
 
 float ActorWalker::calcCollisionRadius(GModel *model) {
@@ -819,14 +819,14 @@ void ActorWalker::adjustTurnSpeed(float distance) {
 		if (distance > 3.0f) {
 			if (distance > 6.0f) {
 				if (distance <= 12.0f)
-					_turnSpeed = _defaultTurnSpeed * 3.5f;
+					_turnSpeed = chopMul(_defaultTurnSpeed, 3.5f);
 				else
-					_turnSpeed = _defaultTurnSpeed + _defaultTurnSpeed;
+					_turnSpeed = chopAdd(_defaultTurnSpeed, _defaultTurnSpeed);
 			} else {
-				_turnSpeed = _defaultTurnSpeed * 5.0f;
+				_turnSpeed = chopMul(_defaultTurnSpeed, 5.0f);
 			}
 		} else {
-			_turnSpeed = _defaultTurnSpeed * 6.0f;
+			_turnSpeed = chopMul(_defaultTurnSpeed, 6.0f);
 		}
 	}
 }
@@ -1178,7 +1178,7 @@ void ActorWalker::updatePositionFromAnimHi() {
 	float offset[3];
 
 	getAnimHiPositionAndHeading(&_animHi, &_curPos.x, &_curHeading);
-	previousHeading = previousHeading - _curHeading;
+	previousHeading = chopSub(previousHeading, _curHeading);
 	Vector3::subtract(offset, &previousPosition.x, &_curPos.x);
 	moveBy(offset, previousHeading, true);
 }
@@ -1287,7 +1287,7 @@ float ActorWalker::calcWalkSpeed(GAnim *anim, GModel *model) {
 
 	int32 frames = anim->getNumFrames();
 	int32 duration = frames * anim->getFrameRate();
-	return calcAnimTravel(travel, anim, model, frames - 1)[2] / (double)duration * 1000.0;
+	return chopMul(chopDiv(calcAnimTravel(travel, anim, model, frames - 1)[2], duration), 1000.0f);
 }
 
 float *ActorWalker::calcAnimTravel(float *out, GAnim *anim, GModel *model, int frame) {

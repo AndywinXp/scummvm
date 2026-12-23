@@ -520,7 +520,7 @@ ScrNode *AutoScript::addLocationNode(int location) {
 }
 
 ScrNode *AutoScript::addLookAtNode(const char *noun, const char *lookSpec, const char *duration) {
-	return appendNode(new LookAtNode(noun, lookSpec, (float)atof(duration)));
+	return appendNode(new LookAtNode(noun, lookSpec, Gk3Engine::parseFloat(duration)));
 }
 
 ScrNode *AutoScript::addLoopNode() {
@@ -581,14 +581,14 @@ ScrNode *AutoScript::addWaitNode(int timerMin, int timerMax, int randFreq) {
 
 ScrNode *AutoScript::addWalkToNode(const char *spec, const char *scriptName, int line) {
 	if (!Common::isAlpha(*spec)) {
-		float x = (float)atof(spec);
+		float x = Gk3Engine::parseFloat(spec);
 		char *token = g_engine->splitTokens(nullptr, kDelimiters);
 		if (!token) {
 			reportParseError(6, scriptName, line);
 			return nullptr;
 		}
 
-		float y = (float)atof(token);
+		float y = Gk3Engine::parseFloat(token);
 
 		token = g_engine->splitTokens(nullptr, kDelimiters);
 		if (!token) {
@@ -596,7 +596,7 @@ ScrNode *AutoScript::addWalkToNode(const char *spec, const char *scriptName, int
 			return nullptr;
 		}
 
-		float z = (float)atof(token);
+		float z = Gk3Engine::parseFloat(token);
 		return appendNode(new WalkToNode(x, y, z));
 	}
 
@@ -1303,7 +1303,7 @@ bool AutoScript::loadScript(const char *fileName, bool isProp) {
 			}
 
 			_checkNear = true;
-			distance = (float)atof(range);
+			distance = Gk3Engine::parseFloat(range);
 			label = target;
 			_nearMap[Common::String(noun)] = Common::Pair<float, Common::String>(distance, label);
 
@@ -1332,7 +1332,7 @@ bool AutoScript::loadScript(const char *fileName, bool isProp) {
 			}
 
 			_checkNotNear = true;
-			distance = (float)atof(range);
+			distance = Gk3Engine::parseFloat(range);
 			label = target;
 			_notNearMap[Common::String(noun)] = Common::Pair<float, Common::String>(distance, label);
 
@@ -1361,13 +1361,13 @@ bool AutoScript::loadScript(const char *fileName, bool isProp) {
 			}
 
 			_checkView = true;
-			distance = (float)atof(range);
+			distance = Gk3Engine::parseFloat(range);
 			label = target;
 			_viewMap[Common::String(noun)] = Common::Pair<float, Common::String>(distance, label);
 
 			char *fourth = g_engine->splitTokens(nullptr, kDelimiters);
 			if (fourth)
-				_viewDistance = (float)atof(fourth);
+				_viewDistance = Gk3Engine::parseFloat(fourth);
 		} else if (!scumm_strnicmp(token, "CHOOSEWALK", 10)) {
 			char *open = g_engine->splitTokens(nullptr, kDelimiters);
 			if (!open || *open != '(') {
@@ -1448,7 +1448,7 @@ bool AutoScript::loadScript(const char *fileName, bool isProp) {
 					state->_endAtIPos = true;
 					state->_iPosExists = true;
 				} else {
-					state->_interruptPos.x = (float)atof(position);
+					state->_interruptPos.x = Gk3Engine::parseFloat(position);
 
 					char *second = g_engine->splitTokens(nullptr, kDelimiters);
 					if (!second) {
@@ -1457,7 +1457,7 @@ bool AutoScript::loadScript(const char *fileName, bool isProp) {
 						break;
 					}
 
-					state->_interruptPos.y = (float)atof(second);
+					state->_interruptPos.y = Gk3Engine::parseFloat(second);
 
 					char *third = g_engine->splitTokens(nullptr, kDelimiters);
 					if (!third) {
@@ -1468,7 +1468,7 @@ bool AutoScript::loadScript(const char *fileName, bool isProp) {
 
 					state->_endAtIPos = true;
 					state->_iPosExists = true;
-					state->_interruptPos.z = (float)atof(third);
+					state->_interruptPos.z = Gk3Engine::parseFloat(third);
 				}
 
 				char *endAnim = g_engine->splitTokens(nullptr, kDelimiters);

@@ -23,6 +23,7 @@
 #include "common/util.h"
 
 #include "gk3/base/byte_lerp.h"
+#include "gk3/base/chop_float.h"
 #include "gk3/base/color_lerp.h"
 #include "gk3/base/rect.h"
 #include "gk3/base/rect_list.h"
@@ -45,18 +46,18 @@ bool Vec2::isApproxEqual(const Vec2 *other) const {
 }
 
 bool Vec2::isNear(const Vec2 *other, float distance) const {
-	return distance > fabs(x - other->x) && distance > fabs(y - other->y);
+	return distance > fabs(chopSub(x, other->x)) && distance > fabs(chopSub(y, other->y));
 }
 
 float Vec2::length() const {
-	return sqrtf(x * x + y * y);
+	return (float)sqrt((double)chopAdd(chopMul(x, x), chopMul(y, y)));
 }
 
 float Vec2::headingTo(const Vec2 *other) const {
 	Vec2 direction;
 
-	direction.x = other->x - x;
-	direction.y = other->y - y;
+	direction.x = chopSub(other->x, x);
+	direction.y = chopSub(other->y, y);
 	direction.normalize();
 	return direction.getHeading();
 }
@@ -64,8 +65,8 @@ float Vec2::headingTo(const Vec2 *other) const {
 float Vec2::distanceTo(const Vec2 *other) const {
 	Vec2 delta;
 
-	delta.x = x - other->x;
-	delta.y = y - other->y;
+	delta.x = chopSub(x, other->x);
+	delta.y = chopSub(y, other->y);
 	return delta.length();
 }
 
@@ -254,11 +255,11 @@ float Vector3::headingTo(const float *target) const {
 }
 
 double Vector3::length() const {
-	return sqrtf(x * x + y * y + z * z);
+	return sqrtf(lengthSquared());
 }
 
 float Vector3::lengthSquared() const {
-	return x * x + y * y + z * z;
+	return chopAdd(chopAdd(chopMul(x, x), chopMul(y, y)), chopMul(z, z));
 }
 
 double Vector3::distanceTo(const float *other) const {
@@ -349,9 +350,9 @@ float Vector3::pitchTo(const float *target, float minDistance) const {
 }
 
 float *Vector3::add(float *out, const float *first, const float *second) {
-	float sumX = first[0] + second[0];
-	float sumY = first[1] + second[1];
-	float sumZ = first[2] + second[2];
+	float sumX = chopAdd(first[0], second[0]);
+	float sumY = chopAdd(first[1], second[1]);
+	float sumZ = chopAdd(first[2], second[2]);
 
 	out[0] = sumX;
 	out[1] = sumY;
@@ -360,9 +361,9 @@ float *Vector3::add(float *out, const float *first, const float *second) {
 }
 
 float *Vector3::add(float *out, const float *vector, float value) {
-	float sumX = value + vector[0];
-	float sumY = value + vector[1];
-	float sumZ = value + vector[2];
+	float sumX = chopAdd(value, vector[0]);
+	float sumY = chopAdd(value, vector[1]);
+	float sumZ = chopAdd(value, vector[2]);
 
 	out[0] = sumX;
 	out[1] = sumY;
@@ -371,9 +372,9 @@ float *Vector3::add(float *out, const float *vector, float value) {
 }
 
 float *Vector3::subtract(float *out, const float *first, const float *second) {
-	float differenceX = first[0] - second[0];
-	float differenceY = first[1] - second[1];
-	float differenceZ = first[2] - second[2];
+	float differenceX = chopSub(first[0], second[0]);
+	float differenceY = chopSub(first[1], second[1]);
+	float differenceZ = chopSub(first[2], second[2]);
 
 	out[0] = differenceX;
 	out[1] = differenceY;
@@ -382,9 +383,9 @@ float *Vector3::subtract(float *out, const float *first, const float *second) {
 }
 
 float *Vector3::multiply(float *out, const float *first, const float *second) {
-	float productX = first[0] * second[0];
-	float productY = first[1] * second[1];
-	float productZ = first[2] * second[2];
+	float productX = chopMul(first[0], second[0]);
+	float productY = chopMul(first[1], second[1]);
+	float productZ = chopMul(first[2], second[2]);
 
 	out[0] = productX;
 	out[1] = productY;
@@ -393,9 +394,9 @@ float *Vector3::multiply(float *out, const float *first, const float *second) {
 }
 
 float *Vector3::multiply(float *out, const float *vector, float value) {
-	float productX = value * vector[0];
-	float productY = value * vector[1];
-	float productZ = value * vector[2];
+	float productX = chopMul(value, vector[0]);
+	float productY = chopMul(value, vector[1]);
+	float productZ = chopMul(value, vector[2]);
 
 	out[0] = productX;
 	out[1] = productY;
@@ -407,9 +408,9 @@ float *Vector3::divide(float *out, const float *vector, float value) {
 	if (value == 0.0f)
 		warning("Vector3::divide(): division by zero");
 
-	float quotientX = vector[0] / value;
-	float quotientY = vector[1] / value;
-	float quotientZ = vector[2] / value;
+	float quotientX = chopDiv(vector[0], value);
+	float quotientY = chopDiv(vector[1], value);
+	float quotientZ = chopDiv(vector[2], value);
 
 	out[0] = quotientX;
 	out[1] = quotientY;

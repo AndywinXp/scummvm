@@ -370,7 +370,7 @@ GAnimEventsX *GAnimMouthEvents::clone(GAnim *anim) {
 }
 
 void GAnimMouthEvents::setEndTimeFromFrames(int32 frames) {
-	_endTimeMs = (uint32)((double)frames * 66.666664 + 0.5);
+	_endTimeMs = (uint32)chopAdd(chopMul(frames, 66.666664f), 0.5f);
 }
 
 uint32 GAnimMouthEvents::mouthIndexFromName(const Common::String &name) {
@@ -386,7 +386,7 @@ uint32 GAnimMouthEvents::mouthIndexFromName(const Common::String &name) {
 void GAnimMouthEvents::addMouthEvent(const GAnimEventsXLipSynch *lipSynch) {
 	GAnimMouthEvent mouthEvent;
 
-	mouthEvent.timeMs = (uint32)((double)lipSynch->getFrame() * 66.666664 + 0.5);
+	mouthEvent.timeMs = (uint32)chopAdd(chopMul(lipSynch->getFrame(), 66.666664f), 0.5f);
 	mouthEvent.mouthIndex = mouthIndexFromName(lipSynch->getMouthShapeName());
 	_events.push_back(mouthEvent);
 }

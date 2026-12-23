@@ -33,10 +33,11 @@ class ReportScope;
 
 enum {
 	kSysExportRowCount = 468,
-	kSysExportMaxParams = 7
+	kSysExportMaxParams = 9
 };
 
 struct SysExport {
+	int32 getParamCount() const;
 	bool matchesSignature(const byte *pattern) const;
 	bool matchesNoArgSignature(const byte *pattern) const;
 
@@ -60,7 +61,6 @@ public:
 
 	const SysExport *findExport(const char *name, uint32 length) const;
 
-	static int callPending(SheepCall *call);
 	static int callDisableCurrentSheepCaching(SheepCall *call);
 	static int callGetCurrentSheepFunction(SheepCall *call);
 	static int callGetCurrentSheepName(SheepCall *call);

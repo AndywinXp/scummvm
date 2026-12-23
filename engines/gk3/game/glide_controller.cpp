@@ -215,9 +215,9 @@ void GlideController::advanceComponent(float *current, float target, float *rate
 		float remaining;
 
 		if (reciprocal)
-			remaining = 1.0f / *current - 1.0f / target;
+			remaining = chopSub(chopDiv(1.0f, *current), chopDiv(1.0f, target));
 		else
-			remaining = *current - target;
+			remaining = chopSub(*current, target);
 
 		if (remaining < 0.0f)
 			remaining = -remaining;
@@ -228,9 +228,9 @@ void GlideController::advanceComponent(float *current, float target, float *rate
 
 		if (remaining >= step) {
 			if (reciprocal)
-				*current = 1.0f / (1.0f / *current + *rate);
+				*current = chopDiv(1.0f, chopAdd(chopDiv(1.0f, *current), *rate));
 			else
-				*current = *current + *rate;
+				*current = chopAdd(*current, *rate);
 		} else {
 			*current = target;
 			*rate = 0.0f;
@@ -251,11 +251,11 @@ void GlideController::computeRate(float from, float to, float *out, float steps,
 		}
 
 		if (reciprocal)
-			delta = 1.0f / to - 1.0f / from;
+			delta = chopSub(chopDiv(1.0f, to), chopDiv(1.0f, from));
 		else
-			delta = to - from;
+			delta = chopSub(to, from);
 
-		rate = delta / steps;
+		rate = chopDiv(delta, steps);
 	}
 
 	*out = rate;
@@ -263,7 +263,7 @@ void GlideController::computeRate(float from, float to, float *out, float steps,
 
 double GlideController::stepsNeeded(float from, float to, float maxRate) {
 	if (fabs(maxRate) >= kApproxEqualTolerance)
-		return fabs(to - from) / maxRate;
+		return chopDiv(fabs(chopSub(to, from)), maxRate);
 
 	return 1.0;
 }
@@ -361,7 +361,9 @@ void GlideController::computeRates() {
 	computeRate(_startAngle.spec.target.z, _targetAngle.spec.target.z, &_rateAngle.spec.target.z, _steps, false);
 	computeRate(_startAngle.spec.distance, _targetAngle.spec.distance, &_rateAngle.spec.distance, _steps, false);
 	computeRate(_startAngle.spec.getEffectiveFov(), _targetAngle.spec.getEffectiveFov(), &_rateAngle.spec.fov, _steps, true);
-	_maxDistanceError = (float)(sqrt(_rateAngle.spec.target.x * _rateAngle.spec.target.x + _rateAngle.spec.target.y * _rateAngle.spec.target.y + _rateAngle.spec.target.z * _rateAngle.spec.target.z) * 5.0);
+	float rateSquared = chopAdd(chopAdd(chopMul(_rateAngle.spec.target.x, _rateAngle.spec.target.x), chopMul(_rateAngle.spec.target.y, _rateAngle.spec.target.y)), chopMul(_rateAngle.spec.target.z, _rateAngle.spec.target.z));
+
+	_maxDistanceError = chopMul((float)sqrt((double)rateSquared), 5.0f);
 	_rateAngle.notifyObservers();
 }
 

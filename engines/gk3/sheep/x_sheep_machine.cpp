@@ -466,7 +466,7 @@ int XSheepMachine::interpret() {
 		case kSheepOpAddF:
 			value = _stack.pop();
 			slot = _stack.getTop();
-			slot->floatValue = slot->floatValue + value.floatValue;
+			slot->floatValue = chopAdd(slot->floatValue, value.floatValue);
 			break;
 		case kSheepOpSubtractI:
 			operand = _stack.pop().intValue;
@@ -476,7 +476,7 @@ int XSheepMachine::interpret() {
 		case kSheepOpSubtractF:
 			value = _stack.pop();
 			slot = _stack.getTop();
-			slot->floatValue = slot->floatValue - value.floatValue;
+			slot->floatValue = chopSub(slot->floatValue, value.floatValue);
 			break;
 		case kSheepOpMultiplyI:
 			operand = _stack.pop().intValue;
@@ -486,7 +486,7 @@ int XSheepMachine::interpret() {
 		case kSheepOpMultiplyF:
 			value = _stack.pop();
 			slot = _stack.getTop();
-			slot->floatValue = slot->floatValue * value.floatValue;
+			slot->floatValue = chopMul(slot->floatValue, value.floatValue);
 			break;
 		case kSheepOpDivideI:
 			divisor = _stack.pop().intValue;
@@ -511,7 +511,7 @@ int XSheepMachine::interpret() {
 			}
 
 			slot = _stack.getTop();
-			slot->floatValue = slot->floatValue / value.floatValue;
+			slot->floatValue = chopDiv(slot->floatValue, value.floatValue);
 			break;
 		case kSheepOpNegateI:
 			slot = _stack.getTop();
@@ -586,7 +586,7 @@ int XSheepMachine::interpret() {
 				return finishInterpret(kResultError);
 
 			slot = _stack.getAt(operand);
-			slot->floatValue = (float)slot->intValue;
+			slot->floatValue = chopFromInt(slot->intValue);
 			break;
 		case kSheepOpFToI:
 			if (!fetchOperand(&operand))

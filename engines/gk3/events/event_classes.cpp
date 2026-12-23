@@ -29,6 +29,7 @@
 #include "gk3/events/layer_event.h"
 #include "gk3/events/screen_size_changed_data.h"
 #include "gk3/events/screen_size_changed_event.h"
+#include "gk3/events/value_tag_event.h"
 
 namespace Gk3 {
 
@@ -37,6 +38,9 @@ ActionEvent::~ActionEvent() {
 
 RefPtr<ActionEvent> ActionEvent::create(int id) {
 	return RefPtr<ActionEvent>(new ActionEvent(id, 0));
+}
+
+ValueTagEvent::~ValueTagEvent() {
 }
 
 CursorTimeEvent::~CursorTimeEvent() {

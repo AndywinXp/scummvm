@@ -22,6 +22,7 @@
 #include "common/str.h"
 #include "common/textconsole.h"
 
+#include "gk3/base/chop_float.h"
 #include "gk3/sheep/s_code_gen.h"
 #include "gk3/sheep/s_compile_context.h"
 #include "gk3/sheep/s_compiler.h"
@@ -338,7 +339,7 @@ int SLexer::yylex() {
 		case 32: {
 			int32 startColumn = consumeToken(nullptr);
 			double parsed = strtod(_tokenText, nullptr);
-			float floatValue = (float)parsed;
+			float floatValue = chopToFloat(parsed);
 
 			if (parsed > 1.7976931348623157e308 || parsed < -1.7976931348623157e308) {
 				yyerror(1, "float constant is out of range, using 0.0 instead", nullptr);
@@ -803,7 +804,7 @@ int32 SToken::getConstantAsFloat(float *out) const {
 
 	if (type == 1) {
 		result = 0;
-		*out = (float)(double)value;
+		*out = chopFromInt(value);
 	} else if (type == 2) {
 		float floatValue;
 

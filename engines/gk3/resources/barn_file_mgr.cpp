@@ -34,6 +34,7 @@
 #include "gk3/persist/class_info.h"
 #include "gk3/reg_exp.h"
 #include "gk3/resources/barn_file_mgr.h"
+#include "gk3/resources/path_file_mgr.h"
 
 namespace Gk3 {
 
@@ -703,9 +704,8 @@ int BarnFileMgr::openFromSectionSet(RefPtr<BarnSectionSet> *sectionSet, const Co
 	int result = 0;
 	int kind = entry.getKind();
 	if (kind == 1) {
-		const Common::Path directoryPath(path);
-		Common::FSNode directory(directoryPath);
-		RefPtr<FileDataSource> fileSource(new FileDataSource(directory.getChild(entryName)));
+		const Common::Path filePath(PathFileMgr::resolveCase(path + "/" + entryName, nullptr));
+		RefPtr<FileDataSource> fileSource(new FileDataSource(Common::FSNode(filePath)));
 		if (fileSource->ensureConnected()) {
 			resource = RefPtr<BarnResource>(new BarnResource(RefPtr<DataSource>(fileSource), entryName, fullPath, 0, fileSource->getSize()));
 			result = 2;

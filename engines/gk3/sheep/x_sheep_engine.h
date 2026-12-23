@@ -122,7 +122,6 @@ public:
 	int getCompileMode() const { return _compileMode; }
 	int getFunctionSet() const { return _functionSet; }
 	SheepBlinker *getBlinker() const { return _blinker; }
-	void setBlinker(SheepBlinker *blinker);
 
 private:
 	void initMembers();

@@ -34,6 +34,7 @@
 #include "gk3/interface/layer.h"
 #include "gk3/persist/game_saver.h"
 #include "gk3/persist/persist_header.h"
+#include "gk3/resources/path_file_mgr.h"
 #include "gk3/sheep/sheep_call.h"
 #include "gk3/sheep/sheep_code_cursor.h"
 #include "gk3/sheep/sheep_value.h"
@@ -134,7 +135,7 @@ int Gk3Engine::sheepCallTestConfig(SheepCall *call) {
 }
 
 int Gk3Engine::sheepCallOpenFile(SheepCall *call) {
-	Common::SeekableReadStream *stream = Common::FSNode(Common::Path(call->args[0].stringValue)).createReadStream();
+	Common::SeekableReadStream *stream = Common::FSNode(Common::Path(PathFileMgr::resolveCase(call->args[0].stringValue, nullptr))).createReadStream();
 
 	if (stream)
 		g_engine->_openedFiles.push_back(stream);

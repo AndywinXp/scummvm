@@ -514,7 +514,7 @@ void GAnim::advance(int32 elapsed, int8 skipMask) {
 			return;
 		}
 
-		float frame = (double)_elapsedTime / (double)frameRate;
+		float frame = chopDiv(_elapsedTime, frameRate);
 
 		updateToFrame(frame, skipMask);
 	}
@@ -536,7 +536,7 @@ void GAnim::advanceToFrame(int32 frame, int8 skipMask) {
 			if (!frameRate)
 				frameRate = g_engine->getFrameRate();
 
-			partial = (int32)((1.0 - _interp) * frameRate + 0.5);
+			partial = (int32)chopAdd(chopMul(chopSub(1.0f, _interp), frameRate), 0.5f);
 			target = frame - 1;
 		}
 

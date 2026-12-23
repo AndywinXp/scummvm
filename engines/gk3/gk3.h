@@ -39,6 +39,7 @@
 
 #include "gk3/detection.h"
 #include "gk3/ref_ptr.h"
+#include "gk3/base/chop_float.h"
 #include "gk3/base/rect.h"
 #include "gk3/base/rect_list.h"
 #include "gk3/base/vec3.h"
@@ -1378,6 +1379,7 @@ public:
 	bool parseFirstToken(char *token, char *destination);
 	bool parseNextToken(char *destination);
 	bool parseFloat(float *value);
+	static float parseFloat(const char *text);
 	bool parseAngle(float *value);
 	bool parseVec2(Vec2 *value);
 	bool parseAngle2(Vec2 *value);

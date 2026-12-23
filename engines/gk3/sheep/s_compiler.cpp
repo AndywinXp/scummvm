@@ -334,7 +334,7 @@ bool SCompiler::resolveCall(int32 symbolIndex, int32 argumentCount, int32 *param
 			_context->getReporter()->report(message);
 		}
 
-		paramCount = found->paramCount;
+		paramCount = found->getParamCount();
 		record.setReturnType(found->returnType);
 		record.setName(found->name);
 

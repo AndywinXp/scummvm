@@ -22,6 +22,8 @@
 #ifndef GK3_RESOURCES_PATH_FILE_MGR_H
 #define GK3_RESOURCES_PATH_FILE_MGR_H
 
+#include "common/hash-str.h"
+#include "common/hashmap.h"
 #include "common/list.h"
 #include "common/scummsys.h"
 #include "common/stablemap.h"
@@ -42,6 +44,9 @@ public:
 
 		DirEntry() : recurse(0), kind(0) {}
 	};
+
+	typedef Common::HashMap<Common::String, Common::String> FoldedNames;
+	typedef Common::HashMap<Common::String, FoldedNames> DirectoryListings;
 
 	PathFileMgr();
 	~PathFileMgr() override;
@@ -76,6 +81,7 @@ public:
 	void dumpPaths(const ReportScope *parent);
 	void dumpIndexNonEmpty(const ReportScope *parent);
 
+	static Common::String resolveCase(const Common::String &path, DirectoryListings *listings);
 	static bool pooledStringEquals(const Common::String &pooledString, const Common::String &text);
 	static const char *getPathKindName(int kind);
 
@@ -83,6 +89,8 @@ private:
 	typedef Common::StableMap<Common::String, bool> PathSet;
 
 	static bool isFilePresent(const Common::String &path);
+	static bool isNodePresent(const Common::String &path);
+	static void listDirectory(const Common::String &directory, FoldedNames *names);
 	static void reportPathSet(const PathSet &paths, ReportScope *scope);
 
 	Common::List<DirEntry> _defaultDirectories;
@@ -92,6 +100,7 @@ private:
 	PathSet _directPaths;
 	PathSet _indexedPaths;
 	Common::StableMap<Common::String, Common::String> _fileIndex;
+	DirectoryListings _directoryListings;
 };
 
 } // End of namespace Gk3
