@@ -41,6 +41,8 @@ public:
 	static ClassInfo *initClassInfo();
 
 private:
+	friend class ConfirmQuitLayer;
+
 	int32 _oldShowCount;
 };
 

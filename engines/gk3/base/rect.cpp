@@ -45,6 +45,14 @@ bool Rect::operator!=(const Rect &other) const {
 	return !(left == other.left && top == other.top && right == other.right && bottom == other.bottom);
 }
 
+Rect &Rect::operator-=(const Point &delta) {
+	left -= delta.x;
+	right -= delta.x;
+	top -= delta.y;
+	bottom -= delta.y;
+	return *this;
+}
+
 void Rect::offset(int32 deltaX, int32 deltaY) {
 	left += deltaX;
 	top += deltaY;

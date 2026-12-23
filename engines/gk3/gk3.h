@@ -30,15 +30,29 @@
 #include "common/error.h"
 #include "common/random.h"
 #include "common/str.h"
+#include "common/events.h"
+#include "common/keyboard.h"
 #include "engines/engine.h"
 
 #include "gk3/detection.h"
+#include "gk3/ref_ptr.h"
 #include "gk3/base/rect.h"
+#include "gk3/base/rect_list.h"
 #include "gk3/base/vec3.h"
+#include "gk3/dev/executable_journal.h"
+#include "gk3/engine/engine_message.h"
 #include "gk3/graphics/display_config.h"
+#include "gk3/interface/app_callback.h"
 
 namespace Gk3 {
 
+class ActionEvent;
+class ConfigFile;
+class Cow;
+class EngineNotifyTarget;
+class GConfigFile;
+
+class ActorFaceEyeSpecMap;
 class AnimTypeRegistry;
 class App;
 class BarnFileMgr;
@@ -46,8 +60,11 @@ class BlitFx;
 class ClassInfo;
 class FileMgr;
 class Font;
+class FontMgr;
 class GAnim;
+class GAnimEventsX;
 class GBitmap8;
+class GMorph;
 class GModel;
 class GMouse;
 class GRenderOptions;
@@ -62,6 +79,12 @@ class GSurface;
 class GTexture;
 class InterfaceMgr;
 class InventoryLayer;
+class LoadGameLayer;
+class Control;
+class Inset;
+class ModalMessageLayer;
+class RCBarPopper;
+class MovieLayer;
 class Notify;
 class PathFileMgr;
 class Persist;
@@ -72,6 +95,8 @@ class Rect;
 class Registry;
 class Scene;
 class Stage;
+class VerbChooser;
+class VerbTable;
 class SoftLightTables;
 class SoftMultiplyTables;
 class Vec2;
@@ -98,6 +123,22 @@ struct ModelDrawState;
 struct Plane;
 struct SoftRasterState;
 struct PixelFormatInfo;
+struct SheepCall;
+
+class Actor;
+class ActorFace;
+class AnimGasProp;
+class CameraAngle;
+class CaptionMgr;
+class Collision;
+class HeadTurn;
+class ModelObject;
+class Plate;
+class Position;
+class ReportScope;
+class ReportStream;
+class FileSystemTracker;
+class RectBlinker;
 
 enum ExecutableMode {
 	kExecutableModeProduction = 1,
@@ -126,6 +167,10 @@ private:
 	PathFileMgr *_defaultPathMgr;
 
 	App *_app = nullptr;
+	Common::Array<AppCallback> _appCallbacks;
+	int32 _fpsSampleTime = 0;
+	int32 _fpsSampleFrames = 0;
+	float _smoothedFps = 0.0f;
 
 	ClassInfo *_firstClassInfo;
 	ClassInfo *_lastClassInfo;
@@ -141,6 +186,7 @@ private:
 	int32 _timeOffset;
 	int32 _timeFreezeTime;
 	uint32 _baseSystemTime;
+	TimeDate _startTime = TimeDate();
 	double _timeMultiplier;
 	Common::Array<Common::Pair<int, int> > _notifyQueue;
 	Rect _screenRect;
@@ -239,16 +285,24 @@ private:
 	bool _ignoreSceneChanged = false;
 	bool _incrementalRendering = false;
 	int32 _redrawFramesLeft = 0;
-	bool _sheepDebugFlagStandInWarned = false;
 	int _nounGroupIterKey = 0;
 	int _nounGroupIterIndex = 0;
 	int _nounGroupMemberIterKey = 0;
 	int _nounGroupMemberIterIndex = 0;
 	uint16 _stageTimerNextSerial = 0;
+	int32 _collisionDumpCounter = 0;
+	float _actorFootMinDist = 60.0f;
+	float _actorFootMaxDist = 840.0f;
 	Stage *_stageInstance = nullptr;
+	VerbTable *_verbTable = nullptr;
+	VerbChooser *_currentVerbChooser = nullptr;
+	Point _verbChooserLastPos = Point(0, 0);
 	bool _animInterpolationEnabled = true;
 	const char *_animDefaultExtension = ".anm";
 	uint32 _animEventSequence = 0;
+	int _actorFaceEventNotifyCounter = 0;
+	uint32 _viewportBorderColorCounter = 0;
+	ActorFaceEyeSpecMap *_actorFaceEyeSpecs = nullptr;
 	uint16 _notifyTargetSerialCounter = 1;
 	int _autoBitmap8Counter = 0;
 	int _autoSpriteCounter = 0;
@@ -264,7 +318,12 @@ private:
 	GMousePainter *_mousePainter = nullptr;
 	GMousePainter *_defaultMousePainter = nullptr;
 	GNotifyTargetList *_notifyTargetList = nullptr;
+	Cow *_sidneyContentParser = nullptr;
+	bool _movieLayerWarnedMissing = false;
+	bool _movieControlWarnedMissing = false;
 	GSceneSWState *_sceneSWState = nullptr;
+	int32 _primitiveTypeCounters[8] = {};
+	int32 _gizmoInstanceCounters[4] = {};
 
 	int32 getEngineTime() const;
 
@@ -291,11 +350,16 @@ public:
 	Common::String getGameId() const;
 
 	static bool hasApp();
+	static bool hasAnimator();
 	App *getApp() const { return _app; }
+	Common::Array<AppCallback> &getAppCallbacks() { return _appCallbacks; }
 	Scene *getCurrentScene() const { return _currentScene; }
 	void setCurrentScene(Scene *scene) { _currentScene = scene; }
 	static InterfaceMgr *getInterfaceMgr();
 	static bool hasInterfaceMgr();
+	static bool hasDebugMgr();
+	static bool hasDevControl();
+	static bool isValidDebugFlag(int flag);
 	int32 getLayerTime();
 	int32 getBaseLayerTime();
 
@@ -344,6 +408,8 @@ public:
 	BarnFileMgr *getBarnFileMgr() const { return _barnFileMgr; }
 
 	static double truncateToFloatPrecision(double value);
+	static Vec4 *degreesToRadians4(Vec4 *out, const Vec4 *in);
+	static Vec4 *radiansToDegrees4(Vec4 *out, const Vec4 *in);
 
 	// Pixel helpers of the 2D graphics classes (graphics/pixel_utils.cpp)
 	static const PixelFormatInfo *getPixelFormat(int format);
@@ -482,6 +548,9 @@ public:
 	static Common::String getActorName(int actor);
 	static bool findActorByName(const char *text, int *actor);
 	static bool findActorByNoun(int noun, int *actor);
+	static int getActorGender(int actor, int *gender);
+	static int getInvItemNoun(int item, int *noun);
+	static int getInvItemVerb(int item, int *verb);
 	static Common::String channelDisableFlagsToString(uint32 flags);
 	static bool stringToChannelDisableFlags(const char *text, uint32 *flags);
 	static const char *gameStateTypeToString(int value);
@@ -517,6 +586,128 @@ public:
 	static const char *getFunctionSetName(int value);
 	static bool parseFunctionSet(const char *text, int *value);
 
+	// Name lookups of the Sheep commands (engine/engine_generic_utils.cpp, engine_generic_utils_game.cpp, engine_game_names.cpp)
+	static int getFlagByName(const char *name);
+	static int getNounByName(const char *name);
+	static int getVerbByName(const char *name);
+	static int getCaseByName(const char *name);
+	static int getTopicVerbByName(const char *name);
+	static int getNonTopicVerbByName(const char *name);
+	static int getCharacterIndexByName(const char *name);
+	static int getCharacterNounByName(const char *name);
+	static int getActorNoun(int actor, int *noun);
+	static int getLocationByName(const char *name, bool errorIfMissing);
+	static int getTimeblockByName(const char *name);
+	static char *parseLocationPrefix(char *text, int *location);
+	static char *parseTimeblockPrefix(char *text, int *timeblock);
+	static int getInventoryStatusByName(const char *name);
+	static int getGameVariableByName(const char *name);
+	static int getInventoryItemByName(const char *name);
+	static uint32 getSoundTypeByName(const char *name);
+	static int getAnimationHandleByName(const char *name, int factoryId);
+	static int getModelHandleByName(const char *name);
+	static int getSceneHandleByName(const char *name, int loadNow);
+	static int getSpriteHandleByName(const char *name);
+	static int getTextureHandleByName(const char *name);
+	static int loadSheepFile(const char *name);
+	static const char *locationToName(int location);
+	static const char *timeblockToName(int timeblock);
+	static bool parseVerticalAnchor(const char *text, int *anchor);
+	static const char *boolToTrueFalse(bool value);
+	static const char *boolToYesNo(bool value);
+	static const char *getCreationModeName(int mode);
+	static bool lessStringsNoCase(const Common::String &first, const Common::String &second);
+	static void sortStringsNoCase(Common::Array<Common::String> *names);
+	static bool hasActionMgr();
+	static bool hasCamera();
+	static bool hasCameraAngleMgr();
+	static bool hasValidSceneData();
+	static bool nounHasTopicsLeft(int noun);
+	static Actor *getActorByName(const char *name, bool *isEgo, bool mustBeCharacter);
+	static Collision *getSceneCollisionMap();
+	static Actor *getEgo();
+	static Actor *getEgoQuiet();
+	static ActorFace *getActorFaceByName(const char *name);
+	static ActorFace *getActorFace(Actor *actor);
+	static HeadTurn *getActorHeadByName(const char *name);
+	static AnimGasProp *getGasPropByName(const char *name);
+	static ModelObject *getModelObjectByNoun(const char *name);
+	static ModelObject *getModelObjectByName(const char *name);
+	static CameraAngle *getCameraAngleByName(const char *name);
+	static Position *getPositionByName(const char *name);
+	static Plate *getInsetPlateByName(const char *name);
+	static CaptionMgr *getCaptionMgr();
+	static int getSceneModelHandleByName(const char *name);
+
+	// Debug flag names, file paths and developer name lookups (engine/engine_debug_flags.cpp, engine_generic_utils_dev.cpp, engine_dump_paths.cpp)
+	static Common::String debugFlagsToString(uint32 flags);
+	static bool parseDebugFlags(const char *text, uint32 *flags);
+	static int flagMask(int index);
+	static int getDebugFlagCount();
+	static bool parseCrtDebugFlag(const char *name, int *flag);
+	static bool classifyGEngineDebugFlag(uint32 flags, bool *flag);
+	static bool classifyDebugMgrFlag(int index, bool *flag);
+	static bool parseDebugFlag(const char *name, int *debugMgrFlag, uint32 *engineFlag, int *crtFlag, bool *flushCache, bool *refresh);
+	static Font *getIndicatorFont(uint32 size);
+	static bool parseReportGraphName(const char *name, int *graph);
+	static int getReportGraphByName(const char *name);
+	static ClassInfo *getClassInfoByName(const char *name);
+	static void *getInstanceBySerial(ClassInfo *classInfo, int serial);
+	static ReportStream *getReportStreamByName(const char *name);
+	static int getStreamActionByName(const char *name);
+	static uint32 getStreamContentByName(const char *name);
+	static uint32 getStreamOutputByName(const char *name);
+
+	// Report family (engine/engine_report.cpp)
+	static int reportTypeToIndex(int value);
+	static const char *reportTypeToString(int value);
+	static bool parseReportType(const char *text, int *value);
+	static void reportV(const char *file, int32 line, int reportType, int indent, const char *format, va_list args);
+	static void reportRaw(const char *file, int32 line, int reportType, int indent, const char *text, int32 length);
+	static void report(const char *file, int32 line, int reportType, int indent, const char *format, ...) GCC_PRINTF(5, 6);
+	static void reportRawToStream(const char *file, int32 line, const char *streamName, int indent, const char *text, int32 length);
+	static void reportToStream(const char *file, int32 line, const char *streamName, int indent, const char *format, ...) GCC_PRINTF(5, 6);
+	void reportError(const char *format, va_list args);
+	void reportErrorf(const char *format, ...) GCC_PRINTF(2, 3);
+	void logMessage(const char *format, ...) GCC_PRINTF(2, 3);
+	int showMessageBox(const char *text, const char *caption, uint32 type);
+	const TimeDate &getStartTime() const { return _startTime; }
+	static int getKeyByName(const char *name);
+	static const char *checkAliasName(const char *name);
+	static const char *checkTemplateName(const char *name);
+	static Common::String findWritableDirectory(bool trailingSeparator);
+	static Common::String makeUniqueFilePath(const char *prefix, const char *suffix, const char *directory, int32 maxCount);
+	static Common::String makeScreenShotPath();
+	static Common::String makeSaveGamePath();
+	void dumpPathFiles(const ReportScope *parent);
+	void dumpPaths(const ReportScope *parent);
+	void dumpPathFilesNonEmpty(const ReportScope *parent);
+	static void dumpFileSystemTrackerCommand(const ReportScope *parent);
+	FileSystemTracker *getFileSystemTracker() const { return _fileSystemTracker; }
+	void setFileSystemTracker(FileSystemTracker *tracker) { _fileSystemTracker = tracker; }
+	void pulseBlinkyLight(int lightIndex, int amount);
+	const Common::String &getRendererName() const { return _rendererName; }
+	void setRendererName(const char *name) { _rendererName = name; }
+	static void reportExecutableJournal(const ReportScope *parent);
+
+	// Sheep commands whose code is inside the original wrapper (engine/engine_sheep_commands.cpp)
+	static int sheepCallDebugBreak(SheepCall *call);
+	static int sheepCallThrowException(SheepCall *call);
+	static int sheepCallLockup(SheepCall *call);
+	static int sheepCallDeath(SheepCall *call);
+	static int sheepCallDeath2(SheepCall *call);
+	static int sheepCallHang(SheepCall *call);
+	static int sheepCallSleep(SheepCall *call);
+	static int sheepCallGetTime(SheepCall *call);
+	static int sheepCallGetSystemTime(SheepCall *call);
+	static int sheepCallGetWin32Time(SheepCall *call);
+	static int sheepCallEnableSurfFlags(SheepCall *call);
+	static int sheepCallSetChromeTexture(SheepCall *call);
+	static int sheepCallSetGlobalSheep(SheepCall *call);
+	static int sheepCallTestConfig(SheepCall *call);
+	static int sheepCallOpenFile(SheepCall *call);
+	static int sheepCallBlitThumbnail(SheepCall *call);
+
 	// Lookups of the model, animation and scene tables; defined by the graphics packages that own those classes
 	GModel *getModel(int handle);
 	GAnim *getAnim(int handle);
@@ -546,6 +737,10 @@ public:
 	const char *getAnimDefaultExtension() const { return _animDefaultExtension; }
 	void setAnimDefaultExtension(const char *extension) { _animDefaultExtension = extension; }
 	uint32 &getAnimEventSequence() { return _animEventSequence; }
+	int &getActorFaceEventNotifyCounter() { return _actorFaceEventNotifyCounter; }
+	uint32 &getViewportBorderColorCounter() { return _viewportBorderColorCounter; }
+	ActorFaceEyeSpecMap *getActorFaceEyeSpecs() const { return _actorFaceEyeSpecs; }
+	void setActorFaceEyeSpecs(ActorFaceEyeSpecMap *specs) { _actorFaceEyeSpecs = specs; }
 	uint16 &getNotifyTargetSerialCounter() { return _notifyTargetSerialCounter; }
 	int &getAutoBitmap8Counter() { return _autoBitmap8Counter; }
 	int &getAutoSpriteCounter() { return _autoSpriteCounter; }
@@ -564,6 +759,8 @@ public:
 	GMousePainter *getDefaultMousePainter() const { return _defaultMousePainter; }
 	void setDefaultMousePainter(GMousePainter *painter) { _defaultMousePainter = painter; }
 	GNotifyTargetList *getNotifyTargetList() const { return _notifyTargetList; }
+	Cow *getSidneyContentParser() const { return _sidneyContentParser; }
+	void setSidneyContentParser(Cow *parser) { _sidneyContentParser = parser; }
 	GSceneSWState *getSceneSWState() const { return _sceneSWState; }
 	Common::List<SoundResource *> *getSoundResourceCache() const { return _soundResourceCache; }
 	void setSoundResourceCache(Common::List<SoundResource *> *cache) { _soundResourceCache = cache; }
@@ -580,11 +777,6 @@ public:
 	void setGlobalLight(const Vec3 *position);
 	int getShadowType() const;
 	bool getDebugManagerFlag(int flag) const;
-	bool takeSheepDebugFlagStandInWarning() {
-		bool first = !_sheepDebugFlagStandInWarned;
-		_sheepDebugFlagStandInWarned = true;
-		return first;
-	}
 	bool snapPointToFloor(Vec3 *point, uint32 *colorBytes);
 	void preloadGenericsFile(const char *name, const char *context);
 	void resetDrawnExtents();
@@ -817,6 +1009,88 @@ public:
 	GameLayer *getInsetLayer() const;
 	InventoryLayer *getInventoryLayer() const;
 
+	// Movie hooks (engine/engine_movies.cpp, interface/movie_layer.cpp)
+	static MovieLayer *getMovieLayer();
+	static void splitFileExtension(const char *path, Common::String *baseName, Common::String *extension);
+	bool getMovieLayerWarnedMissing() const { return _movieLayerWarnedMissing; }
+	void setMovieLayerWarnedMissing(bool warned) { _movieLayerWarnedMissing = warned; }
+	bool getMovieControlWarnedMissing() const { return _movieControlWarnedMissing; }
+	void setMovieControlWarnedMissing(bool warned) { _movieControlWarnedMissing = warned; }
+
+	// Animation and morph handle wrappers (engine/engine_anim_wrappers.cpp)
+	typedef bool (*AnimHandleCallback)(int handle, void *argument);
+	typedef bool (*AnimCallback)(GAnim *anim, void *argument);
+
+	int createAnim(const char *name, int factoryId);
+	void getAnimName(int anim, char *buffer, int32 size);
+	int lockAnim(int anim);
+	int unlockAnim(int anim);
+	void playAnim(int anim, int loop, const Notify *notify);
+	void stopAnim(int anim, int skipMask, int keepNotify);
+	void stopAllAnims(int skipMask, int keepNotify);
+	void addAnimNotifyRecord(int anim, int32 frame, const Notify *notify);
+	void addAnimNotify(int anim, int32 frame, const char *text);
+	void getAnimActionTargets(int anim, PtrArray *modelNames, PtrArray *kinds);
+	void getAnimActionTransform(int anim, Matrix4x3 *outTransform, const char *actionName, int32 frame, int mesh);
+	void getAnimModelActionTransform(int anim, Matrix4x3 *outTransform, int model, int32 frame, int mesh);
+	bool isAnimStopped(int anim);
+	bool isAnimPaused(int anim);
+	int32 getAnimFrame(int anim, int32 *outNumFrames);
+	int32 addAnimAction(int anim, int32 frame, const char *actionName, const Matrix4x3 *transform, bool absolute);
+	void addAnimEvent(int anim, GAnimEventsX *event);
+	void addAnimSound(int anim, int32 frame, int channelType, const char *name, int volume);
+	void addAnimSoundOnModel(int anim, int32 frame, int channelType, const char *name, int volume, int model, const Vec3 *offset, float minDistance, float maxDistance);
+	void addAnimSoundAtPoint(int anim, int32 frame, int channelType, const char *name, int volume, const Vec3 *position, float minDistance, float maxDistance);
+	void addAnimModelTexture(int anim, int32 frame, int model, int mesh, int group, int texture);
+	void addAnimModelVisibility(int anim, int32 frame, int model, int mesh, int group, bool visible);
+	void addAnimSceneTexture(int anim, int32 frame, int scene, const char *modelName, int texture);
+	void addAnimSceneVisibility(int anim, int32 frame, int scene, const char *modelName, bool visible);
+	void advanceAnimFrames(int anim, int32 frames, int8 skipMask);
+	void advanceAnimToFrame(int anim, int32 frame, int8 skipMask);
+	void setAnimNumFrames(int anim, int32 numFrames);
+	void unloadStaleAnims(uint32 maxAge);
+	void pauseAnim(int anim);
+	bool forEachAnimHandle(AnimHandleCallback callback, void *argument);
+	bool forEachAnim(AnimCallback callback, void *argument);
+	GMorph *playMorph(int anim, int32 targetFrame, int32 frameCount, const Notify *notify);
+	GMorph *playMorph(int anim, int32 targetFrame, int32 frameCount, const Matrix4x3 *transform, const Notify *notify);
+	GMorph *playMorph(GAnim *anim, int32 targetFrame, int32 frameCount, const Notify *notify);
+	GMorph *playMorph(GAnim *anim, int32 targetFrame, int32 frameCount, const Matrix4x3 *transform, const Notify *notify);
+	void startMorph(int anim, int32 targetFrame, int32 frameCount, const Matrix4x3 *transform, const Notify *notify);
+	void startMorph(GAnim *anim, int32 targetFrame, int32 frameCount, const Notify *notify);
+	void startMorph(GAnim *anim, int32 targetFrame, int32 frameCount, const Matrix4x3 *transform, const Notify *notify);
+	GMorph *findPlayingMorph(int anim);
+	GMorph *findPlayingMorph(GAnim *anim);
+	void stopMorph(int anim, int notify);
+	void stopMorph(GAnim *anim, int notify);
+	void stopAllMorphs(int notify);
+
+	// Statistics overlay (engine/engine_stats_overlay.cpp)
+	Rect drawTextOnSprite(int spriteHandle, const char *text, const Point *position, uint32 color, uint32 backColor);
+	Rect updateFpsDisplay();
+
+	// Resource table persistence (engine/engine_persist.cpp)
+	enum ResourceTableKind {
+		kResourceTableSprite,
+		kResourceTableTexture,
+		kResourceTableBitmap8,
+		kResourceTableModel,
+		kResourceTableAnim,
+		kResourceTableSceneHardware,
+		kResourceTableSceneSoftware
+	};
+
+	int32 serializeResourceTables(Persist *persist, PersistProgress *progress);
+	static void broadcastToTable(PtrArray *table, Persist *persist);
+	int32 persistSpriteTable(Persist *persist, GResourceTable *table, PersistProgress *progress, bool countOnly, bool tick);
+	int32 persistTextureTable(Persist *persist, GResourceTable *table, PersistProgress *progress, bool countOnly, bool tick);
+	int32 persistBitmap8Table(Persist *persist, GResourceTable *table, PersistProgress *progress, bool countOnly, bool tick);
+	int32 persistModelTable(Persist *persist, GResourceTable *table, ModelTypeRegistry *registry, PersistProgress *progress, bool countOnly, bool tick);
+	int32 persistAnimTable(Persist *persist, GResourceTable *table, AnimTypeRegistry *registry, PersistProgress *progress, bool countOnly, bool tick);
+	int32 persistSceneTableHardware(Persist *persist, GResourceTable *table, PersistProgress *progress, bool countOnly, bool tick);
+	int32 persistSceneTableSoftware(Persist *persist, GResourceTable *table, PersistProgress *progress, bool countOnly, bool tick);
+	int32 persistResourceTable(Persist *persist, GResourceTable *table, int kind, ModelTypeRegistry *modelRegistry, AnimTypeRegistry *animRegistry, PersistProgress *progress, bool countOnly, bool tick);
+
 	// Hooks used by the camera classes; defined by the input, sound, graphics and conversation packages
 	bool isKeyDown(int keyCode) const;
 	int getCameraKeyFlags();
@@ -829,6 +1103,10 @@ public:
 	GResourceTable *getSpriteTable() const;
 	GResourceTable *getTextureTable() const;
 	GResourceTable *getBitmap8Table() const;
+	GResourceTable *getModelTable() const { return _modelTable; }
+	int32 *getPrimitiveTypeCounters() { return _primitiveTypeCounters; }
+	int32 *getGizmoInstanceCounters() { return _gizmoInstanceCounters; }
+	GResourceTable *getAnimTable() const { return _animTable; }
 	GSprite *getSpriteObject(int handle);
 	GTexture *getTexture(int handle);
 	GBitmap8 *getBitmap8Object(int handle);
@@ -941,6 +1219,7 @@ public:
 	// Graphics start-up and shutdown (engine/engine_graphics_init.cpp)
 	void initGraphics();
 	void releaseGraphics();
+	void reinitGraphics();
 
 	// Display surfaces, gamma and presentation (engine/engine_presentation.cpp)
 	void setupDisplay();
@@ -957,13 +1236,21 @@ public:
 	SoftLightTables *getSoftLightTables() const { return _softLightTables; }
 	SoftMultiplyTables *getSoftMultiplyTables() const { return _softMultiplyTables; }
 	uint32 getDisplayFlags() const { return _displayFlags; }
+	int32 getRasterizerChoiceCount() const;
+	Common::String getRasterizerChoiceName(int32 index) const;
+	int32 getRasterizerChoiceIndex() const;
+	void selectRasterizerChoice(int32 index);
+	int32 getResolutionCount() const;
+	Point getResolution(int32 index) const;
+	void selectResolution(int32 width, int32 height);
+	int32 getFrameBufferMegabytes() const;
 	uint32 getDisplayFallbackFlags() const { return _displayFallbackFlags; }
 	const Point *getViewportOrigin() const { return &_viewportOrigin; }
 
 	// Frame loop (engine/engine_loop.cpp); renderFullFrame, updateResources and onSceneChanged are defined by the game engine members
 	bool pumpMessages();
 	void runFrame();
-	void renderFullFrame(int32 time);
+	void renderFullFrame(int32 frameTime);
 	void updateResources(uint32 elapsed);
 	void onSceneChanged(int redraw);
 
@@ -1006,8 +1293,14 @@ public:
 	bool parseAngle2(Vec2 *value);
 	bool parseVec3(Vec3 *value);
 	bool parseRect4(Vec4 *value);
+	bool parseInt(int32 *value);
+	bool parseInt2(int32 *values);
+	bool parseRect(Rect *rect);
 
+	static int lookupKeyCode(const char *name);
+	static const char *keyCodeToName(int code);
 	static bool skipPastChar(const char **text, char delimiter);
+	static Common::String unescapeString(const Common::String &text);
 	static const char *toString(bool value);
 	static Common::String toString(char value);
 	static Common::String toString(uint8 value);
@@ -1066,6 +1359,15 @@ public:
 	static bool hasScoreMgr();
 	Stage *getStageInstance() const { return _stageInstance; }
 	void setStageInstance(Stage *stage) { _stageInstance = stage; }
+	VerbTable *getVerbTableInstance() const { return _verbTable; }
+	void setVerbTableInstance(VerbTable *table) { _verbTable = table; }
+	VerbChooser *getCurrentVerbChooser() const { return _currentVerbChooser; }
+	void setCurrentVerbChooser(VerbChooser *chooser) { _currentVerbChooser = chooser; }
+	VerbChooser **getCurrentVerbChooserSlot() { return &_currentVerbChooser; }
+	Point *getVerbChooserLastPos() { return &_verbChooserLastPos; }
+	int32 takeCollisionDumpCounter() { return _collisionDumpCounter++; }
+	float *getActorFootMinDist() { return &_actorFootMinDist; }
+	float *getActorFootMaxDist() { return &_actorFootMaxDist; }
 	uint16 takeStageTimerSerial() { return _stageTimerNextSerial++; }
 	uint16 getStageTimerSerial() const { return _stageTimerNextSerial; }
 	void setStageTimerSerial(uint16 serial) { _stageTimerNextSerial = serial; }
@@ -1073,18 +1375,103 @@ public:
 	// Game engine hooks used by the game state and stage classes; defined by the game engine package
 	void setCurrentDisc(int disc, int unused);
 	int getCurrentDisc() const;
-	void redrawWithWaitCursor(int first, int second);
+	void redrawWithWaitCursor(int color, int drawCursor);
 	void setSkipFrames(int frames);
 	void flushInputMessages();
-	void doFrame(int first, int second, int third);
+	void doFrame(int32 frameTime, bool gameFrame, bool presentFrame);
 	void invalidateScreen();
 	const Point *getWindowOrigin() const { return &_windowOrigin; }
 	void advanceGameTime(int32 milliseconds);
+
+	// Game engine: startup, shutdown and restart (engine/engine_startup.cpp)
+	void initialize();
+	void initMembers();
+	void initResources();
+	void onStartup();
+	void runStartup();
+	void restart();
+	void shutdown();
+	void onDiscChange(int code);
+	void shutdownBase();
+	void onDestroy();
+	void releaseManagers();
+	void initDisplayState();
+	void activate();
+	void deactivate(bool flag);
+	void onPause();
+	void onResume();
+	void postStartupMessage();
+	void postRestartMessage();
+	void postLoadGame(const char *name);
+	bool saveGame(const char *fileName, const char *description, bool binary, int timeBlockOverride);
+	bool loadGame(const char *fileName);
+	int onWindowMessage(uint32 message, uint16 wParamLow, int32 lParam);
+	bool isStartupComplete() const { return _startupComplete; }
+	void setStartupComplete(bool complete) { _startupComplete = complete; }
+	int getSuspendCount() const { return _suspended; }
+	bool isTimePaused() const { return _pauseCount > 0; }
+	static bool hasReportMgr();
+	static void sendEventToInterface(const RefPtr<ActionEvent> &event);
+	void destroy();
+
+	// Game engine: settings, command line, channels and strings (engine/engine_settings.cpp, engine_channels.cpp, engine_game_strings.cpp)
+	void applyRegistrySettings();
+	void setFrameRateLimit(int fps);
+	void initGraphicsResources();
+	void applyGraphicsSettings();
+	void applySceneSettings();
+	void applyMemorySettings();
+	void applyCommandLine();
+	static double logPercentToValue(int percent);
+	bool isChannelEnabled(int channel);
+	void setChannelEnabled(uint32 channelMask, bool enabled);
+	void setChannelVolume(uint32 channelMask, int volume);
+	int getChannelVolume(int channel);
+	void loadStrings();
+	Common::String getStringDefaultSection(const char *key, bool reportMissing);
+	bool hasStringMapping(const char *section, const char *key);
+	static Common::String getExeString(int32 id);
+	Common::String getSpriteName(int handle);
+	Common::String getAnimName(int handle);
+	Common::String getModelName(int model);
+	bool saveSpriteToFile(int handle, const char *path, int mode);
+	void addSearchDirectory(const char *paths, bool custom);
+	void resetPathMgrs();
+	void indexAllPaths();
+	bool verifyDiscFiles(int disc, Common::String *missingName);
+
+	// Game engine: frame, mouse and keyboard state (engine/engine_loop.cpp, engine_frame.cpp, engine_input.cpp)
+	void drawFilledRect(int surface, uint32 penColor, uint32 brushColor, const Rect *rect);
+	void drawRectOutlines(int surface, uint32 color, const RectList *rects);
+	void setMousePositionTracked(const Point *position);
+	void onLeftButtonDown(const Point *position);
+	void onMiddleButtonDown(const Point *position);
+	void onRightButtonDown(const Point *position);
+	void onLeftButtonUp(const Point *position);
+	void onMiddleButtonUp(const Point *position);
+	void onRightButtonUp(const Point *position);
+	void onKeyDown(int key, int flags);
+	void onKeyUp(int key, int flags);
+	void onChar(int key, int flags);
+	bool onSysKeyDown(int key, int flags);
+	bool onSysKeyUp(int key, int flags);
+	bool onSysChar(int key, int flags);
+	void collectEvents();
+	void translateEvent(const Common::Event &event);
+	void dispatchMessage(const EngineMessage &message);
+	void postMessage(uint32 message, int32 wParam, int32 lParam);
+	void drainMessages(uint32 filterMin, uint32 filterMax);
+	void drainMessage(uint32 filter);
+	static bool isShiftKey(int key) { return key == Common::KEYCODE_LSHIFT || key == Common::KEYCODE_RSHIFT; }
+	static bool isCtrlKey(int key) { return key == Common::KEYCODE_LCTRL || key == Common::KEYCODE_RCTRL; }
+	static bool isAltKey(int key) { return key == Common::KEYCODE_LALT || key == Common::KEYCODE_RALT; }
 	void unloadUnlockedAnims();
 
 	// Hooks and state of the interface classes (interface/, engine/engine_interface.cpp); the hooks are defined by the game engine and font packages
 	void resetMouseState();
 	int getButtonAndModifierState(int async);
+	bool getMouseSmoothingEnabled() const { return _mouseSmoothingEnabled; }
+	void setMouseSmoothingEnabled(bool enabled) { _mouseSmoothingEnabled = enabled; }
 	int onMouseMove(const Point *position);
 	void pauseAnimsAndSounds(GPauseCookie *cookie);
 	void resumeAnimsAndSounds(GPauseCookie *cookie);
@@ -1092,17 +1479,105 @@ public:
 	void resumeAnim(uint16 handle);
 	Common::String getMappedString(const char *section, const char *key, bool reportMissing);
 	static bool persistFont(Persist *persist, const char *name, Font **font);
+	void drawRectOutline(int surface, uint32 color, const Rect *rect);
+	uint32 &getCaptionNextHandle() { return _captionNextHandle; }
+	Point &getCaptionNextLowerLeft() { return _captionNextLowerLeft; }
+	FontMgr *getFontMgr() const { return _fontMgr; }
+	void setFontMgr(FontMgr *fontMgr) { _fontMgr = fontMgr; }
 	uint32 *getCursorSpecAllowFadingCookie() { return &_cursorSpecAllowFadingCookie; }
+	uint32 *getModelAmbientRangeCookie() { return &_modelAmbientRangeCookie; }
+	uint32 *getActorAmbientRangeCookie() { return &_actorAmbientRangeCookie; }
+	uint32 *getAnimMinDistCookie() { return &_animMinDistCookie; }
+	uint32 *getAnimMaxDistCookie() { return &_animMaxDistCookie; }
+	int &getAnimRecordIdCounter() { return _animRecordIdCounter; }
+	int &getAutoWaitSuspendCount() { return _autoWaitSuspendCount; }
 	int getHideCursorCount() const { return _hideCursorCount; }
 	void setHideCursorCount(int count) { _hideCursorCount = count; }
 	bool getHideCursorOldFading() const { return _hideCursorOldFading; }
 	void setHideCursorOldFading(bool fading) { _hideCursorOldFading = fading; }
 
+	// Game user interface layers (interface/rc_bar_popper.cpp, game/inset.cpp, interface/interface_scale.cpp)
+	static const int32 kDesignScreenWidth = 640;
+	static const int32 kDesignScreenHeight = 480;
+	RCBarPopper *getRCBarPopper() const { return _rcBarPopper; }
+	void setRCBarPopper(RCBarPopper *popper) { _rcBarPopper = popper; }
+	int getRCBarCinematicToggleCount() const { return _rcBarCinematicToggleCount; }
+	void setRCBarCinematicToggleCount(int count) { _rcBarCinematicToggleCount = count; }
+	Inset *getCurrentInset() const { return _currentInset; }
+	void setCurrentInset(Inset *inset) { _currentInset = inset; }
+	ModalMessageLayer *getModalMessageLayer() const;
+	LoadGameLayer *getLoadGameLayer() const;
+	static void scaleRect(Rect *rect, const Rect *design, const Rect *screen);
+	static void scaleRectToDisplay(Rect *rect);
+	static void scaleControlToDisplay(Control *control);
+
+	// Sidney laptop globals written by SidneyMgr (sidney/sidney_mgr.cpp)
+	const Rect *getSidneyScreenRect() const { return &_sidneyScreenRect; }
+	const Point *getSidneyOrigin() const { return &_sidneyOrigin; }
+	void setSidneyOrigin(int32 x, int32 y) { _sidneyOrigin = Point(x, y); }
+
 private:
+	Rect _sidneyScreenRect = Rect(0, 0, 640, 480);
+	Point _sidneyOrigin = Point(0, 0);
+	FontMgr *_fontMgr = nullptr;
+	uint32 _captionNextHandle = 1;
+	Point _captionNextLowerLeft = Point(0, 0);
 	uint32 _cursorSpecAllowFadingCookie = 0;
+	uint32 _modelAmbientRangeCookie = 0;
+	uint32 _actorAmbientRangeCookie = 0;
+	uint32 _animMinDistCookie = 0;
+	uint32 _animMaxDistCookie = 0;
+	int _animRecordIdCounter = 0;
 	GPauseCookie *_pausingCookie = nullptr;
+	int _autoWaitSuspendCount = 0;
 	int _hideCursorCount = 0;
 	bool _hideCursorOldFading = false;
+	RCBarPopper *_rcBarPopper = nullptr;
+	int _rcBarCinematicToggleCount = 0;
+	Inset *_currentInset = nullptr;
+
+	Registry *_registry = nullptr;
+	ConfigFile *_stringsConfig = nullptr;
+	GConfigFile *_discMapConfig = nullptr;
+	GPauseCookie *_pauseCookie = nullptr;
+	bool _startupComplete = false;
+	uint32 _startupFlags = 0;
+	char _languageLetter = 'E';
+	Common::String _startupSheep;
+	Common::String _startupLoadGame;
+	Common::String _pendingLoadFileName;
+	int _currentDisc = 0;
+	RectList _dirtyRects[3];
+	RectList _debugRects[3];
+	int _currentBuffer = 0;
+	int _previousBuffer = 0;
+	int32 _skipFramesLeft = 0;
+	int32 _lastSkipFrames = 0;
+	int _buttonState = 0;
+	int _heldButtons = 0;
+	Point _previousMousePos = Point(0xFFFF, 0xFFFF);
+	Point _mousePos = Point(0, 0);
+	Point _leftDownPos = Point(0, 0);
+	Point _rightDownPos = Point(0, 0);
+	Point _middleDownPos = Point(0, 0);
+	bool _dragging = false;
+	bool _mouseSmoothingEnabled = false;
+	bool _mouseSmoothingAllowed = false;
+	Point _mouseDeltaHistory[2];
+	Point _dragThreshold = Point(4, 4);
+	Common::List<EngineMessage> _messageQueue;
+	byte _keysDown[Common::KEYCODE_LAST] = {};
+	EngineNotifyTarget *_notifyTarget = nullptr;
+	bool _closeRequested = false;
+	ExecutableJournal _executableJournal;
+	ExecutableJournal _lastLoadJournal;
+	FileSystemTracker *_fileSystemTracker = nullptr;
+	RectBlinker *_blinkyLights[4] = {};
+	Common::String _rendererName;
+	uint32 _frameTraceLastFrameNumber = 0;
+	int32 _frameTraceFrameIndex = 0;
+	int32 _frameTraceLastDiffMs = 0;
+	int32 _frameTraceStartTimeMs = 0;
 };
 
 extern Gk3Engine *g_engine;

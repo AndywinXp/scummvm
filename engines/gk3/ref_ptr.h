@@ -24,38 +24,26 @@
 
 #include "common/scummsys.h"
 
+#include "gk3/game/srep_rtti_base.h"
+
 namespace Gk3 {
 
-class SharedBlock {
-public:
-	SharedBlock() : _refCount(1) {}
-	virtual ~SharedBlock() {}
-
-	virtual void destroyObject() = 0;
-
-	int _refCount;
-};
+class PauseCookie;
+class SoundTrackPauseCookie;
 
 template<class T>
-class RefCountedBlock : public SharedBlock {
-public:
-	explicit RefCountedBlock(T *object) : _object(object) {}
+struct SRepClassName {
+	static const char *get() { return nullptr; }
+};
 
-	void destroyObject() override {
-		delete _object;
-		_object = nullptr;
-	}
+template<>
+struct SRepClassName<PauseCookie> {
+	static const char *get() { return "PauseCookie"; }
+};
 
-	static void release(SharedBlock *block) {
-		if (block) {
-			if (block->_refCount-- == 1) {
-				block->destroyObject();
-				delete block;
-			}
-		}
-	}
-
-	T *_object;
+template<>
+struct SRepClassName<SoundTrackPauseCookie> {
+	static const char *get() { return "SoundTrackPauseCookie"; }
 };
 
 template<class T>
@@ -64,35 +52,36 @@ public:
 	RefPtr() : _block(nullptr), _ptr(nullptr) {}
 
 	explicit RefPtr(T *raw) : _block(nullptr), _ptr(nullptr) {
-		if (raw) {
-			_block = new RefCountedBlock<T>(raw);
-			_ptr = raw;
-		}
+		if (raw)
+			createBlock(raw);
 	}
 
-	RefPtr(const RefPtr &other) : _block(other._block), _ptr(other._ptr) {
+	RefPtr(const RefPtr &other) : _block(other._block), _ptr(other.get()) {
 		if (_block)
-			++_block->_refCount;
+			_block->addRef();
 	}
 
 	template<class U>
-	RefPtr(const RefPtr<U> &other) : _block(other._block), _ptr(other._ptr) {
+	RefPtr(const RefPtr<U> &other) : _block(other._block), _ptr(other.get()) {
 		if (_block)
-			++_block->_refCount;
+			_block->addRef();
 	}
 
 	~RefPtr() {
-		RefCountedBlock<T>::release(_block);
+		if (_block)
+			_block->release();
 	}
 
 	RefPtr &operator=(const RefPtr &other) {
-		if (_ptr != other._ptr) {
-			RefCountedBlock<T>::release(_block);
+		if (get() != other.get()) {
+			if (_block)
+				_block->release();
+
 			_block = other._block;
-			_ptr = other._ptr;
+			_ptr = other.get();
 
 			if (_block)
-				++_block->_refCount;
+				_block->addRef();
 		}
 
 		return *this;
@@ -100,56 +89,88 @@ public:
 
 	template<class U>
 	RefPtr &operator=(const RefPtr<U> &other) {
-		if (_ptr != other._ptr) {
-			RefCountedBlock<T>::release(_block);
+		if (get() != other.get()) {
+			if (_block)
+				_block->release();
+
 			_block = other._block;
-			_ptr = other._ptr;
+			_ptr = other.get();
 
 			if (_block)
-				++_block->_refCount;
+				_block->addRef();
 		}
 
 		return *this;
 	}
 
 	void reset() {
-		if (_ptr) {
-			RefCountedBlock<T>::release(_block);
+		if (_block) {
+			_block->release();
 			_block = nullptr;
 			_ptr = nullptr;
 		}
 	}
 
 	void reset(T *raw) {
-		if (_ptr != raw) {
-			RefCountedBlock<T>::release(_block);
+		if (get() != raw) {
+			if (_block)
+				_block->release();
+
 			_block = nullptr;
 			_ptr = nullptr;
 
-			if (raw) {
-				_block = new RefCountedBlock<T>(raw);
-				_ptr = raw;
-			}
+			if (raw)
+				createBlock(raw);
 		}
 	}
 
 	T *get() const {
+		if (_block && !_ptr)
+			_ptr = static_cast<T *>(_block->getPointee());
+
 		return _ptr;
+	}
+
+	int getRefCount() const {
+		return _block ? _block->getRefCount() : 0;
 	}
 
 	T *operator->() const {
-		return _ptr;
+		return get();
 	}
 
 	bool operator==(const RefPtr &other) const {
-		return _ptr == other._ptr;
+		return get() == other.get();
+	}
+
+	SRepRttiBase *getBlock() const {
+		return _block;
+	}
+
+	void setBlock(SRepRttiBase *block) {
+		if (block != _block) {
+			_block = block;
+			_ptr = nullptr;
+
+			if (_block)
+				_block->setDestroyPointee(&destroyPointee);
+		}
 	}
 
 private:
 	template<class U> friend class RefPtr;
 
-	SharedBlock *_block;
-	T *_ptr;
+	static void destroyPointee(void *pointee) {
+		delete static_cast<T *>(pointee);
+	}
+
+	void createBlock(T *raw) {
+		_block = new SRepRttiBase(raw, &destroyPointee, SRepClassName<T>::get());
+		_ptr = raw;
+	}
+
+	SRepRttiBase *_block;
+	mutable T *_ptr;
 };
 
 } // End of namespace Gk3

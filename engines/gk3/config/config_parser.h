@@ -42,6 +42,7 @@ public:
 	virtual bool addEntry(const Common::String &section, const Common::String &key, const Common::String &value);
 
 	const Common::String &getFilename() const { return _filename; }
+	const Common::String &getBasename() const { return _basename; }
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(ConfigParser *object, Persist *persist, int version);

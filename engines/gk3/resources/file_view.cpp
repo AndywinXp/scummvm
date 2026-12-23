@@ -21,6 +21,8 @@
 
 #include "common/textconsole.h"
 
+#include "gk3/gk3.h"
+#include "gk3/dev/report_scope.h"
 #include "gk3/resources/data_source.h"
 #include "gk3/resources/file_view.h"
 
@@ -213,6 +215,18 @@ byte *FileView::getPointer() {
 
 const byte *FileView::getPointer() const {
 	return const_cast<FileView *>(this)->getPointer();
+}
+
+void FileView::dump(const ReportScope *parent) {
+	if (!Gk3Engine::isDeveloperMode())
+		return;
+
+	ReportScope scope(__FILE__, __LINE__, 7, parent);
+
+	if (isMappedOrEmpty())
+		scope.print("Data: 0x%08X, Size: %d\n", (uint32)(uintptr)getPointer(), _size);
+	else
+		scope.print("Data: <!connect>, Size: %d\n", _size);
 }
 
 } // End of namespace Gk3

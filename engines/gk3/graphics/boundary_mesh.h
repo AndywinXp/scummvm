@@ -46,6 +46,8 @@ public:
 	bool intersectSphere(Vec3 *center, float radius, Plane *outPlane);
 
 	int32 getTriangleCount() const { return _numTriangles; }
+	const Plane *getPlanes() const { return _planes; }
+	const Vec3 *getTriangles() const { return _triangles; }
 	const BoundingBox *getBox() const { return &_box; }
 	int32 getUserValue() const { return _userValue; }
 	void setUserValue(int32 value) { _userValue = value; }

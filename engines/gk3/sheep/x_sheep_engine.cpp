@@ -106,10 +106,7 @@ bool XSheepEngine::isValidFunctionSet(int functionSet) {
 }
 
 bool XSheepEngine::isDebugFlagSet(int flag) {
-	if (g_engine->takeSheepDebugFlagStandInWarning())
-		warning("XSheepEngine::isDebugFlagSet(): stand-in, Gk3Engine::getDebugManagerFlag not available");
-
-	return false;
+	return g_engine->getDebugManagerFlag(flag);
 }
 
 bool XSheepEngine::isDeveloperMode() {

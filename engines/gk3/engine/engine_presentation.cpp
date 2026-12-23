@@ -148,6 +148,7 @@ void Gk3Engine::setupDisplay() {
 	_renderOptions = new GRenderOptions();
 
 	setRendererKind(true, false);
+	setRendererName("Software Rasterizer");
 	_usePageFlip = false;
 	_flipBackBufferCount = 0;
 	_displayFlags |= 0x10;

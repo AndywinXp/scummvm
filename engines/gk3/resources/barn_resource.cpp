@@ -24,6 +24,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
+#include "gk3/dev/report_scope.h"
 #include "gk3/resources/barn_resource.h"
 #include "gk3/resources/memory_span.h"
 
@@ -127,6 +128,15 @@ void BarnResourceView::close() {
 		_resource->removeView(this);
 
 	detach();
+}
+
+void BarnResourceView::dump(const ReportScope *parent) {
+	if (!Gk3Engine::isDeveloperMode())
+		return;
+
+	ReportScope scope(__FILE__, __LINE__, 7, parent);
+
+	_fileView.dump(&scope);
 }
 
 BarnResource::BarnResource(const RefPtr<DataSource> &source, const Common::String &name, const Common::String &path, int32 offset, int32 size)
@@ -401,6 +411,46 @@ void BarnResource::removeView(BarnResourceView *view) {
 
 bool BarnResource::hasNoViews() const {
 	return _views.empty();
+}
+
+void BarnResource::dump(const ReportScope *parent) {
+	if (!Gk3Engine::isDeveloperMode())
+		return;
+
+	ReportScope scope(__FILE__, __LINE__, 7, parent);
+	DataSource *source = _sourceRef.get();
+	if (!source) {
+		warning("BarnResource::dump(): no data source");
+		return;
+	}
+
+	byte *directPointer = source->getDirectPointer();
+	int32 size = _fileView.getSize();
+
+	if (directPointer)
+		scope.print("Map [Other]: 0x%08X, Base Offset: %d, Size: %d", (uint32)(uintptr)directPointer, _sourceOffset, size);
+	else
+		scope.print("Map [Win32]: 0x%08X, Base Offset: %d, Size: %d", (uint32)(uintptr)source, _sourceOffset, size);
+
+	if (_decoder)
+		scope.print(", Decode Ptr: %d", _decodedBytes);
+
+	scope.print(", Name: '%s'\n", _name.c_str());
+	scope.indent();
+
+	if (_fileView.isMappedOrEmpty()) {
+		scope.print("File view:\n");
+		scope.indent();
+		_fileView.dump(&scope);
+		scope.unindent();
+	}
+
+	for (uint i = 0; i < _views.size(); i++) {
+		if (_views[i].get())
+			_views[i]->dump(&scope);
+	}
+
+	scope.unindent();
 }
 
 bool BarnResource::ensureDecoded(int32 offset, int32 count) {

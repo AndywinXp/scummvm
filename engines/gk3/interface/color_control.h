@@ -29,6 +29,7 @@ namespace Gk3 {
 class ColorControl : public Control {
 public:
 	ColorControl(uint32 color, float darkness);
+	ColorControl(const Rect *rect, uint32 color, float darkness);
 	explicit ColorControl(int dynamicCtor);
 	~ColorControl() override;
 
@@ -45,6 +46,10 @@ public:
 protected:
 	uint32 _color;
 	float _darkness;
+
+private:
+	friend class CaptionMgr;
+	friend class SidneyContentWindow;
 };
 
 } // End of namespace Gk3

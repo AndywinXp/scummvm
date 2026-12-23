@@ -21,10 +21,13 @@
 
 #include "common/algorithm.h"
 #include "common/debug.h"
+#include "common/hash-ptr.h"
+#include "common/hashmap.h"
 #include "common/textconsole.h"
 #include "common/tokenizer.h"
 
 #include "gk3/gk3.h"
+#include "gk3/dev/report_scope.h"
 #include "gk3/resources/barn_file_mgr.h"
 
 namespace Gk3 {
@@ -474,6 +477,46 @@ bool BarnFileMgr::findResourcePath(const char *name, char *buffer, int32 size) {
 bool BarnFileMgr::resourceExists(const char *name) {
 	char buffer[1];
 	return locateResource(name, 1, nullptr, buffer, 1, true);
+}
+
+void BarnFileMgr::dump() {
+	dump(nullptr);
+}
+
+void BarnFileMgr::dump(const ReportScope *parent) {
+	if (!Gk3Engine::isDeveloperMode())
+		return;
+
+	ReportScope scope(__FILE__, __LINE__, 7, parent);
+	Common::HashMap<const BarnResourceView *, bool> resourceViews;
+
+	for (uint i = 0; i < _openResources.size(); i++) {
+		BarnResource *resource = _openResources[i].get();
+		if (resource) {
+			resource->dump(&scope);
+
+			const Common::Array<RefPtr<BarnResourceView> > &views = resource->getViews();
+			for (uint j = 0; j < views.size(); j++)
+				resourceViews.setVal(views[j].get(), true);
+		}
+	}
+
+	bool firstLeak = true;
+
+	for (uint i = 0; i < _views.size(); i++) {
+		BarnResourceView *view = _views[i].get();
+		if (view && !resourceViews.contains(view) && firstLeak) {
+			firstLeak = false;
+			scope.print("\nLeaks detected!\n");
+			scope.indent();
+			view->dump(&scope);
+			scope.unindent();
+		}
+	}
+}
+
+const char *BarnFileMgr::getClassName() const {
+	return "BarnFileMgr";
 }
 
 void BarnFileMgr::collectResourceNames(Common::Array<Common::String> *names, RegExp *regExp) {

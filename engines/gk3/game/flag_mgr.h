@@ -33,6 +33,7 @@ namespace Gk3 {
 
 class ClassInfo;
 class Persist;
+class ReportScope;
 
 class FlagMgr {
 public:
@@ -102,6 +103,8 @@ public:
 	void setEgoLocationVisited(int location) { _egoLocationVisited[location] = 1; }
 	int getInvStatus(int item) const { return _invStatus[item]; }
 	int getAdvancedTo() const { return _advancedTo; }
+	int getSheepContext() const { return _sheepContext; }
+	void printCaseLogic(const ReportScope *parent);
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(FlagMgr *object, Persist *persist, int version);

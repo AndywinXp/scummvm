@@ -448,4 +448,52 @@ bool GSimpleFileMgr::findResourcePath(const char *name, char *buffer, int32 size
 	return true;
 }
 
+void GSimpleFileMgr::dump() {
+	if (!Gk3Engine::isDeveloperMode())
+		return;
+
+	for (uint i = 0; i < _files.size(); i++) {
+		const FileRecord &file = _files[i];
+		if (file.serial) {
+			uint32 mapping = 0;
+			uint32 memory = 0;
+
+			if (file.inMemory) {
+				mapping = (uint32)(uintptr)file.data.get();
+				memory = (uint32)(uintptr)&(*file.data)[0];
+			}
+
+			g_engine->logMessage("File: 0x%08X, Map: 0x%08X, View: 0x%08X, Size: %d", ((uint32)file.serial << 16) | i, mapping, memory, file.size);
+			g_engine->logMessage("\n");
+
+			for (uint j = 0; j < _views.size(); j++) {
+				const ViewRecord &view = _views[j];
+				if (view.serial && (uint16)view.fileHandle == i)
+					g_engine->logMessage("  Mem: 0x%08X, Size: %d, Locks: %d\n", (uint32)(uintptr)view.data, view.size, view.refCount);
+			}
+		}
+	}
+
+	bool firstLeak = true;
+
+	for (uint i = 0; i < _views.size(); i++) {
+		const ViewRecord &view = _views[i];
+		if (view.serial) {
+			uint fileIndex = (uint16)view.fileHandle;
+			if (fileIndex >= _files.size() || !_files[fileIndex].serial) {
+				if (firstLeak) {
+					firstLeak = false;
+					g_engine->logMessage("\nLeaks detected!\n");
+				}
+
+				g_engine->logMessage("  Mem: 0x%08X, Size: %d, Locks: %d\n", (uint32)(uintptr)view.data, view.size, view.refCount);
+			}
+		}
+	}
+}
+
+const char *GSimpleFileMgr::getClassName() const {
+	return "GSimpleFileMgr";
+}
+
 } // End of namespace Gk3

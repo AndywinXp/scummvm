@@ -46,11 +46,15 @@ public:
 
 	void clearSprite();
 	bool isSpritePixelOpaque(const Point *point, int sprite);
+	void setBlitFx(const BlitFx &fx) { _blitFx = fx; _useBlitFx = true; }
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SpriteControl *object, Persist *persist, int version);
 	static SpriteControl *createInstance();
 	static ClassInfo *initClassInfo();
+
+private:
+	friend class DebugMgr;
 
 protected:
 	int _sprite;

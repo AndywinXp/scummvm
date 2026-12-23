@@ -24,12 +24,12 @@
 
 #include "common/scummsys.h"
 
+#include "gk3/game/camera_angle.h"
 #include "gk3/graphics/g_auto_sprite.h"
 #include "gk3/interface/control.h"
 
 namespace Gk3 {
 
-class CameraAngle;
 class ClassInfo;
 class Persist;
 
@@ -53,6 +53,13 @@ public:
 	int renderScene(Rect *outRect);
 	void updateSprites(bool force);
 
+	CameraAngle *getCameraAngle() { return &_cameraAngle; }
+	bool getNeedsRender() const { return _needsRender; }
+	void setRenderOptions(uint32 options) { _renderOptions = options; }
+	uint32 getUserOptions() const { return _userOptions; }
+	uint32 getRenderOptions() const { return _renderOptions; }
+	const Point &getAntialiasScale() const { return _antialiasScale; }
+
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SpriteViewport *object, Persist *persist, int version);
 	static SpriteViewport *createInstance();
@@ -63,7 +70,7 @@ private:
 	Point _antialiasScale;
 	uint32 _userOptions;
 	uint32 _renderOptions;
-	CameraAngle *_cameraAngle;
+	CameraAngle _cameraAngle;
 	GAutoSprite _viewport;
 	GAutoSprite _backingStore;
 	bool _needsRender;

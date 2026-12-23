@@ -82,6 +82,8 @@ public:
 
 private:
 	friend class GMesh;
+	friend class ActorWalker;
+	friend class Primitive;
 
 	GMeshGroup &operator=(const GMeshGroup &source);
 

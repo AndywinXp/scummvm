@@ -135,9 +135,11 @@ public:
 	uint32 getFlags() const { return _flags; }
 	void setFlags(uint32 flags) { _flags = flags; }
 	int32 getCurFrame() const { return _curFrame; }
+	float getInterp() const { return _interp; }
 	int32 getNumFrames() const { return _numFrames; }
 	void setNumFrames(int32 numFrames) { _numFrames = numFrames; }
 	uint32 getRawFrameRate() const { return _frameRate; }
+	const Notify *getNotify() const { return &_notify; }
 	void setFrameRate(uint32 frameRate) { _frameRate = frameRate; }
 	int getFactoryId() const { return _factoryId; }
 	const char *getExtension() const { return _extension; }

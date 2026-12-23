@@ -362,6 +362,18 @@ Common::String Gk3Engine::getActorName(int actor) {
 	return nounToString(kActorNouns[index]);
 }
 
+int Gk3Engine::getActorNoun(int actor, int *noun) {
+	int index = actorToTableIndex(actor);
+	if (index < 0 || index >= kActorCount) {
+		warning("Gk3Engine::getActorNoun(): actor %d out of range", actor);
+		*noun = 0;
+		return 0;
+	}
+
+	*noun = kActorNouns[index];
+	return *noun;
+}
+
 bool Gk3Engine::findActorByName(const char *text, int *actor) {
 	int noun;
 

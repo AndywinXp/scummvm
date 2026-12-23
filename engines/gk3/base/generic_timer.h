@@ -33,6 +33,7 @@ public:
 	~GenericTimer() override;
 
 	void setNextUpdateIfFromBackgroundSheep(uint32 nextUpdate);
+	void setFromBackgroundSheep(bool fromBackgroundSheep) { _fromBackgroundSheep = fromBackgroundSheep; }
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(GenericTimer *object, Persist *persist, int version);

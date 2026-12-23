@@ -102,9 +102,11 @@ public:
 
 	uint32 getFlags() const { return _flags; }
 	int getFormat() const { return _format; }
+	void setFormat(int format) { _format = format; }
 	int32 getWidth() const { return _size.x; }
 	int32 getHeight() const { return _size.y; }
 	const Point *getSize() const { return &_size; }
+	const Point *getRequestedSize() const { return &_requestedSize; }
 	int32 getPitch() const { return _pitch; }
 	uint16 getColorKeyPixel() const { return _colorKeyPixel; }
 	void *getLockedBits() const { return _lockedBits; }

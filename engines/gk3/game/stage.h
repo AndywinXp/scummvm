@@ -37,6 +37,7 @@ class InsetData;
 class NounList;
 class NVCIndex;
 class Persist;
+class ReportScope;
 class Scene;
 class SifData;
 
@@ -49,6 +50,7 @@ public:
 	void attachNounNodes();
 	bool showInset(const char *name);
 	bool hideInset();
+	void reportInsets(const ReportScope *parent);
 
 	ConversationMgr *getConversationMgr() const { return _conversations; }
 	Common::String getFloorName() const;

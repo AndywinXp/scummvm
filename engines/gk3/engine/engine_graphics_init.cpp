@@ -20,13 +20,20 @@
  */
 
 #include "gk3/gk3.h"
+#include "gk3/engine/g_pause_cookie.h"
+#include "gk3/engine/g_render_options.h"
 #include "gk3/graphics/g_camera.h"
 #include "gk3/graphics/g_mouse_painter.h"
+#include "gk3/graphics/g_resource.h"
+#include "gk3/graphics/g_scene_sw.h"
+#include "gk3/graphics/g_texture.h"
 #include "gk3/host/g_mouse.h"
 
 namespace Gk3 {
 
 void Gk3Engine::initGraphics() {
+	_pauseCookie = new GPauseCookie(false);
+
 	setupDisplay();
 
 	_camera = new GCamera();
@@ -44,15 +51,60 @@ void Gk3Engine::initGraphics() {
 }
 
 void Gk3Engine::releaseGraphics() {
+	delete _pauseCookie;
+	_pauseCookie = nullptr;
+	delete _renderOptions;
+	_renderOptions = nullptr;
+
 	if (_mouse)
 		_mouse->shutdown();
 
 	releaseDisplaySprites();
 	GMousePainter::destroyDefaultPainter();
-	releaseRasterState();
+	stopAllMorphs(0);
+	stopAllAnims(0xFFFF, 0);
+	_inFatalError = 1;
 
 	delete _camera;
 	_camera = nullptr;
+
+	if (!_hardwareRenderer)
+		GSceneSW::freeBuffers();
+
+	releaseRasterState();
+	_effectTable->deleteAll();
+
+	for (int32 i = 0; i < _animTable->getCount(); i++) {
+		GResource *anim = (GResource *)*_animTable->elementAt(i);
+		while (anim && anim->getLockCount() > 0)
+			anim->unlock();
+	}
+
+	_animTable->deleteAll();
+	_modelTable->deleteAll();
+	_sceneTable->deleteAll();
+	_spriteTable->deleteAll();
+	_bitmap8Table->deleteAll();
+
+	for (int32 i = 0; i < _textureTable->getCount(); i++) {
+		GTexture *texture = (GTexture *)*_textureTable->elementAt(i);
+		if (texture && texture->getSurfaceCount() <= 1) {
+			delete texture;
+			_textureTable->setAtGrow(i, nullptr);
+		}
+	}
+
+	for (int32 i = 0; i < _textureTable->getCount(); i++) {
+		GTexture *texture = (GTexture *)*_textureTable->elementAt(i);
+		if (texture && texture->getSurfaceCount() > 1) {
+			texture->touch();
+			delete texture;
+			_textureTable->setAtGrow(i, nullptr);
+		}
+	}
+
+	_textureTable->removeAll();
+	releaseDisplay();
 }
 
 } // End of namespace Gk3

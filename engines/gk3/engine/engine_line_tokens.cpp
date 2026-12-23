@@ -324,4 +324,67 @@ bool Gk3Engine::parseRect4(Vec4 *value) {
 	return true;
 }
 
+bool Gk3Engine::parseInt(int32 *value) {
+	char *part = splitTokens(nullptr, ",\n");
+	if (!part)
+		return false;
+
+	*value = atoi(part);
+	return true;
+}
+
+bool Gk3Engine::parseInt2(int32 *values) {
+	char *rest = splitTokens(nullptr, "{");
+	if (!rest)
+		return false;
+
+	char *first = splitTokens(rest, ",");
+	if (!first)
+		return false;
+
+	int32 x = atoi(first);
+	char *second = splitTokens(nullptr, "}");
+	if (!second)
+		return false;
+
+	int32 y = atoi(second);
+
+	values[0] = x;
+	values[1] = y;
+	return true;
+}
+
+bool Gk3Engine::parseRect(Rect *rect) {
+	char *rest = splitTokens(nullptr, "{");
+	if (!rest)
+		return false;
+
+	char *first = splitTokens(rest, ",");
+	if (!first)
+		return false;
+
+	int32 left = atoi(first);
+	char *second = splitTokens(nullptr, ",");
+	if (!second)
+		return false;
+
+	int32 top = atoi(second);
+	char *third = splitTokens(nullptr, ",");
+	if (!third)
+		return false;
+
+	int32 right = atoi(third);
+	char *fourth = splitTokens(nullptr, "}");
+	if (!fourth)
+		return false;
+
+	int32 bottom = atoi(fourth);
+
+	rect->left = left;
+	rect->top = top;
+	rect->right = right;
+	rect->bottom = bottom;
+	return true;
+}
+
 } // End of namespace Gk3

@@ -50,6 +50,8 @@ public:
 	virtual bool findResourcePath(const char *name, char *buffer, int32 size) = 0;
 	virtual bool fileExists(const char *name);
 	virtual bool resourceExists(const char *name);
+	virtual void dump() = 0;
+	virtual const char *getClassName() const;
 };
 
 } // End of namespace Gk3

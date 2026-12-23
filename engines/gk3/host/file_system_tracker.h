@@ -69,8 +69,6 @@ public:
 	bool findView(void *address, void **mapping);
 
 private:
-	static FileSystemTracker *_instance;
-
 	TrackedMapping *findMappingInFile(TrackedFile *file, void *mapping);
 	TrackedView *findViewInMapping(TrackedMapping *mapping, void *address);
 

@@ -24,6 +24,7 @@
 
 #include "gk3/base/event_handler.h"
 #include "gk3/base/g_notify_target.h"
+#include "gk3/interface/app_callback.h"
 
 namespace Gk3 {
 
@@ -32,6 +33,7 @@ class Animator;
 class CallbackMgr;
 class Camera;
 class CameraAngleMgr;
+class ClassInfo;
 class CursorMgr;
 class DebugMgr;
 class DevControl;
@@ -42,6 +44,7 @@ class Generics;
 class InterfaceMgr;
 class LayerMgr;
 class MiniConsole;
+class Persist;
 class PrimitiveMgr;
 class ReportMgr;
 class ScoreMgr;
@@ -59,7 +62,21 @@ public:
 	int onKeyDown(int key, int modifiers) override;
 	void onNotifyTarget(int code) override {}
 
+	void initialize();
 	void initMainManagers();
+	void shutdown();
+	void requestClose(bool closing, bool fastQuit);
+	int handleCloseInput();
+	int onCommand(int commandId);
+
+	static void addCallback(int event, AppCallbackFunction function, bool oneShot);
+	static void fireCallbacks(int event);
+	static void destroyCallbackList();
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(App *object, Persist *persist, int version);
+	static App *createInstance();
+	static ClassInfo *initClassInfo();
 
 	InterfaceMgr *getInterfaceMgr() const { return _interfaceMgr; }
 	ActionMgr *getActionMgr() const { return _actionMgr; }
@@ -79,6 +96,17 @@ public:
 	ScoreMgr *getScoreMgr() const { return _scoreMgr; }
 	DialogueMgr *getDialogueMgr() const { return _dialogueMgr; }
 	Generics *getGenerics() const { return _generics; }
+	DebugMgr *getDebugMgr() const { return _debugMgr; }
+	MiniConsole *getMiniConsole() const { return _miniConsole; }
+	PrimitiveMgr *getPrimitiveMgr() const { return _primitiveMgr; }
+	ReportMgr *getReportMgr() const { return _reportMgr; }
+
+private:
+	void initAnimator();
+	void initCamera();
+	void initDevControl();
+	void shutdownAnimator();
+	void shutdownCamera();
 
 protected:
 	bool _isClosing;

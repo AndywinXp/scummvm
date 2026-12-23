@@ -1,0 +1,99 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "common/debug.h"
+
+#include "gk3/gk3.h"
+#include "gk3/base/notify.h"
+#include "gk3/game/action_mgr.h"
+#include "gk3/game/actor.h"
+#include "gk3/game/actor_walker.h"
+#include "gk3/game/animator.h"
+#include "gk3/game/camera.h"
+#include "gk3/game/flag_mgr.h"
+#include "gk3/game/holy_scene.h"
+#include "gk3/game/scene_data.h"
+#include "gk3/interface/app.h"
+#include "gk3/interface/wait_cursor.h"
+#include "gk3/persist/class_info.h"
+
+namespace Gk3 {
+
+HolyScene::HolyScene() : Scene(), GNotifyTarget() {
+}
+
+HolyScene::HolyScene(int dynamicCtor) : Scene(dynamicCtor), GNotifyTarget(dynamicCtor) {
+}
+
+HolyScene::~HolyScene() {
+}
+
+HolyScene *HolyScene::createInstance() {
+	return new HolyScene(0);
+}
+
+void HolyScene::setupCamera() {
+	g_engine->getApp()->getCamera()->setFov(getSceneData()->getDefaultFov());
+}
+
+void HolyScene::init() {
+	WaitCursor waitCursor;
+	Actor *actor = g_engine->getApp()->getAnimator()->findActorById(79);
+	if (actor)
+		actor->getWalker()->setFloorClamp(5);
+}
+
+bool HolyScene::onModelClick(const Point *point, int buttons, const Common::String *modelName, const Vec3 *hitPosition) {
+	if (modelName->equalsIgnoreCase("te6_floor")) {
+		g_engine->getApp()->getFlagMgr()->setFlagTrue(38);
+
+		if (Gk3Engine::isDeveloperMode())
+			debug("Clicked on the floor");
+
+		return true;
+	}
+
+	if (!modelName->equalsIgnoreCase("dem") && !modelName->equalsIgnoreCase("te6_tomblid") && !modelName->equalsIgnoreCase("te6_sarc_walls")) {
+		if (Gk3Engine::isDeveloperMode())
+			debug("-------Clicked on invalid model(%s).", modelName->c_str());
+
+		g_engine->getApp()->getActionMgr()->playSheepScript("StartDialogue(\"1SERM44V51\",1);", false, nullptr);
+		return true;
+	}
+
+	return false;
+}
+
+bool HolyScene::onModelHover(const Point *point, const Common::String *modelName) {
+	return false;
+}
+
+void HolyScene::callSceneFunction(Notify *notify, const char *name) {
+	Scene::callSceneFunction(notify, name);
+
+	if (Notify::isValid(notify))
+		g_engine->postNotify(notify);
+}
+
+void HolyScene::onNotifyTarget(int code) {
+}
+
+} // End of namespace Gk3

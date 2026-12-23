@@ -60,6 +60,10 @@ public:
 	int32 getMoveCountdown() const { return _moveCountdown; }
 
 private:
+	friend class Generics;
+	friend class ModelObject;
+	friend class Primitive;
+
 	void initMembers();
 
 	Rect _dirtyRects[3];

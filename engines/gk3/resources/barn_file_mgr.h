@@ -39,6 +39,7 @@
 namespace Gk3 {
 
 class RegExp;
+class ReportScope;
 
 class BarnFileMgr : public GFileMgr {
 public:
@@ -81,6 +82,9 @@ public:
 	int getViewRefCount(int viewHandle) override;
 	bool findResourcePath(const char *name, char *buffer, int32 size) override;
 	bool resourceExists(const char *name) override;
+	void dump() override;
+	const char *getClassName() const override;
+	void dump(const ReportScope *parent);
 
 	static Common::String mergeDirectoryFiles(Common::List<DirectoryEntry> *directories, const Common::String &paths, int priority);
 	Common::String addDirectoryFiles(const Common::String &paths, int priority);
@@ -88,6 +92,7 @@ public:
 	void addBarnFileByPath(const Common::Path &path, int priority);
 	void insertBarnFile(const RefPtr<BarnFile> &barn, int priority);
 	bool verifyAllBarns(Common::String *path);
+	bool verifyAllResources();
 	bool hasBarnFiles() const;
 	void setForceNativeLocal(bool value);
 	void setEagerDecode(bool eager);

@@ -1,0 +1,113 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "gk3/gk3.h"
+#include "gk3/game/generics.h"
+#include "gk3/graphics/model_spec.h"
+#include "gk3/interface/app.h"
+#include "gk3/persist/persist.h"
+
+namespace Gk3 {
+
+ModelSpec::ModelSpec() {
+	noun = 0;
+	type = 4;
+	verb = 0;
+	hidden = false;
+	fixedLight = false;
+	fullLight = Vec3::huge;
+	ambientRange = -1.0f;
+	swAmbientRange = -1.0f;
+	shadow = false;
+}
+
+bool ModelSpec::persist(Persist *persist, const char *name) {
+	const int defaultNoun = 0;
+	const int defaultType = 4;
+	const int defaultVerb = 0;
+	const bool defaultFalse = false;
+	const float defaultZeroFloat = 0.0f;
+
+	persist->beginObject(name);
+
+	bool result = Persist::persistString(persist, "model", &model);
+
+	if (!persist->persistNounText("noun", &noun, &defaultNoun))
+		result = false;
+
+	if (!persist->persistModelObjectType("type", &type, &defaultType))
+		result = false;
+
+	if (!persist->persistVerbText("verb", &verb, &defaultVerb))
+		result = false;
+
+	if (!Persist::persistBool(persist, "hidden", &hidden))
+		result = false;
+
+	if (!Persist::persistBool(persist, "fixedLight", &fixedLight, &defaultFalse))
+		result = false;
+
+	if (!Persist::persistVec3(persist, "fullLight", &fullLight, &Vec3::zero))
+		result = false;
+
+	if (!Persist::persistValue(persist, "ambientRange", &ambientRange, &defaultZeroFloat))
+		result = false;
+
+	if (!Persist::persistValue(persist, "swAmbientRange", &swAmbientRange, &defaultZeroFloat))
+		result = false;
+
+	if (!Persist::persistBool(persist, "shadow", &shadow, &defaultFalse))
+		result = false;
+
+	if (!Persist::persistString(persist, "shadowTexture", &shadowTexture))
+		result = false;
+
+	if (!Persist::persistString(persist, "initAnim", &initAnim))
+		result = false;
+
+	if (!Persist::persistString(persist, "gasFile", &gasFile))
+		result = false;
+
+	persist->endObject();
+	return result;
+}
+
+bool ModelSpec::preload() {
+	if (!model.empty())
+		g_engine->findOrCreateModelHandle(model.c_str(), -1, 1);
+
+	if (!shadowTexture.empty())
+		g_engine->loadTexture(shadowTexture.c_str(), 1, 1, 2);
+
+	if (!initAnim.empty())
+		g_engine->loadAnimHandle(initAnim.c_str(), -1, 1);
+
+	if (!gasFile.empty())
+		g_engine->getApp()->getGenerics()->preloadFile(gasFile.c_str(), "");
+
+	return true;
+}
+
+bool ModelSpec::operator==(const ModelSpec &other) const {
+	return model.compareToIgnoreCase(other.model) == 0;
+}
+
+} // End of namespace Gk3

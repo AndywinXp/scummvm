@@ -35,6 +35,7 @@ public:
 	Rect(int32 leftValue, int32 topValue, int32 rightValue, int32 bottomValue);
 
 	bool operator!=(const Rect &other) const;
+	Rect &operator-=(const Point &delta);
 
 	void offset(int32 deltaX, int32 deltaY);
 	Rect &offset(const Point *delta);

@@ -26,6 +26,7 @@
 #include "common/str.h"
 #include "common/textconsole.h"
 
+#include "gk3/base/point.h"
 #include "gk3/gk3.h"
 #include "gk3/game/std_deque.h"
 #include "gk3/persist/class_info.h"
@@ -51,6 +52,30 @@ bool Persist::persistDeque(const char *name, StdDeque<T> *deque, int32 kind) {
 	for (int32 index = 0; index < count; index++) {
 		Common::String key = scope.getName() + Gk3Engine::toString(index);
 		if (!(*deque)[index].persist(this, key.c_str()))
+			result = false;
+	}
+
+	return result;
+}
+
+template<>
+inline bool Persist::persistDeque<Point>(const char *name, StdDeque<Point> *deque, int32 kind) {
+	PersistScope scope(this, name, kind);
+	const Point defaultOrigin(0, 0);
+	int32 count = deque->size();
+	Common::String countKey = scope.getName() + "-count";
+	bool result = persistInt(this, countKey.c_str(), &count, &count);
+
+	if (count < 0) {
+		warning("Persist::persistDeque(): negative count %d for '%s'", count, name);
+		count = 0;
+	}
+
+	deque->resize(count);
+
+	for (int32 index = 0; index < count; index++) {
+		Common::String key = scope.getName() + Gk3Engine::toString(index);
+		if (!persistPointOrBytes(this, key.c_str(), &(*deque)[index].x, &defaultOrigin.x))
 			result = false;
 	}
 

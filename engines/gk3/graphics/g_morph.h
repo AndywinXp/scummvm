@@ -52,6 +52,9 @@ public:
 	void advance(int32 delta);
 	void updateVertices();
 
+	int32 getCurrentFrame() const { return _currentFrame; }
+	int32 getFrameCount() const { return _frameCount; }
+
 private:
 	friend class GAnim;
 	friend class Gk3Engine;

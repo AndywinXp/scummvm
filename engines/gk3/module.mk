@@ -5,19 +5,42 @@ MODULE_OBJS = \
 	console.o \
 	metaengine.o \
 	reg_exp.o \
+	anim/anim_sequence.o \
+	anim/anim_sequencer.o \
 	anim/anim_type_registry.o \
 	anim/g_anim.o \
 	anim/g_anim_action.o \
 	anim/g_anim_action_list.o \
 	anim/g_anim_event_list.o \
 	anim/g_anim_events_x.o \
+	anim/g_anim_events_x_actor_cue.o \
+	anim/g_anim_events_x_blink.o \
+	anim/g_anim_events_x_camera.o \
+	anim/g_anim_events_x_caption.o \
+	anim/g_anim_events_x_dialogue.o \
+	anim/g_anim_events_x_dialogue_cue.o \
+	anim/g_anim_events_x_face_texture.o \
+	anim/g_anim_events_x_footstep.o \
+	anim/g_anim_events_x_glance.o \
+	anim/g_anim_events_x_lip_synch.o \
+	anim/g_anim_events_x_mood.o \
+	anim/g_anim_events_x_play_sound_track.o \
+	anim/g_anim_events_x_play_sound_track_tbs.o \
+	anim/g_anim_events_x_sheep.o \
+	anim/g_anim_events_x_speaker.o \
+	anim/g_anim_events_x_speaker_caption.o \
+	anim/g_anim_events_x_stop_all_sound_tracks.o \
+	anim/g_anim_events_x_stop_sound_track.o \
 	anim/g_anim_model_texture_event.o \
 	anim/g_anim_model_visibility_event.o \
 	anim/g_anim_morph_event.o \
+	anim/g_anim_mouth_events.o \
 	anim/g_anim_notify_event.o \
 	anim/g_anim_scene_texture_event.o \
 	anim/g_anim_scene_visibility_event.o \
 	anim/g_anim_sound_event.o \
+	anim/series_sequence.o \
+	anim/strip_sequence.o \
 	base/base64.o \
 	base/broadcast_target.o \
 	base/broadcast_target_list.o \
@@ -51,6 +74,7 @@ MODULE_OBJS = \
 	base/vec3.o \
 	base/vec4.o \
 	base/vector3.o \
+	config/config_dup_check.o \
 	config/config_file.o \
 	config/config_parser.o \
 	config/config_scanner.o \
@@ -58,33 +82,96 @@ MODULE_OBJS = \
 	config/g_field_parser.o \
 	config/persist_config_file.o \
 	config/static_config.o \
+	dev/basic_constrainer.o \
+	dev/camera_angle_gizmo.o \
+	dev/console.o \
+	dev/console_buffer.o \
+	dev/console_command.o \
+	dev/console_display.o \
+	dev/console_position.o \
+	dev/console_selection.o \
+	dev/constrainer.o \
+	dev/debug_mgr.o \
+	dev/dev_control.o \
+	dev/dev_control_menu.o \
+	dev/dev_indicator.o \
 	dev/executable_journal.o \
+	dev/frame_delay_graph.o \
+	dev/gizmo.o \
+	dev/gizmo_base.o \
+	dev/global_light_gizmo.o \
+	dev/kill_gizmo.o \
+	dev/kill_indicator.o \
+	dev/mini_console.o \
+	dev/mini_console_command.o \
+	dev/mini_console_display.o \
+	dev/page_fault_graph.o \
+	dev/position_gizmo.o \
+	dev/primitive.o \
+	dev/primitive_mgr.o \
+	dev/primitive_owner.o \
+	dev/report_graph.o \
+	dev/report_indicator.o \
+	dev/report_mgr.o \
+	dev/report_scope.o \
+	dev/report_stream.o \
+	dev/text_indicator.o \
+	dev/viewport_indicator.o \
+	dev/walker_boundary_gizmo.o \
+	engine/engine_accessors.o \
+	engine/engine_actor_gender.o \
+	engine/engine_anim_wrappers.o \
+	engine/engine_animator_hooks.o \
 	engine/engine_anims.o \
 	engine/engine_bitmaps.o \
+	engine/engine_blinky_lights.o \
+	engine/engine_boundaries.o \
 	engine/engine_camera.o \
+	engine/engine_channels.o \
 	engine/engine_clip.o \
 	engine/engine_clip_view.o \
+	engine/engine_debug_flags.o \
 	engine/engine_display.o \
 	engine/engine_display_options.o \
+	engine/engine_dump_commands.o \
+	engine/engine_dump_paths.o \
 	engine/engine_errors.o \
+	engine/engine_exe_strings.o \
+	engine/engine_frame.o \
+	engine/engine_frame_state.o \
+	engine/engine_game_names.o \
+	engine/engine_game_settings.o \
+	engine/engine_game_strings.o \
 	engine/engine_game_tables.o \
+	engine/engine_generic_utils.o \
+	engine/engine_generic_utils_dev.o \
+	engine/engine_generic_utils_game.o \
 	engine/engine_geometry.o \
+	engine/engine_graphics_choices.o \
 	engine/engine_graphics_init.o \
+	engine/engine_graphics_reinit.o \
+	engine/engine_input.o \
 	engine/engine_interface.o \
+	engine/engine_inv_item_tables.o \
 	engine/engine_line_tokens.o \
+	engine/engine_loop.o \
 	engine/engine_memory.o \
 	engine/engine_memory_limits.o \
 	engine/engine_models.o \
+	engine/engine_movies.o \
 	engine/engine_names_cases.o \
 	engine/engine_names_enums.o \
 	engine/engine_names_game.o \
 	engine/engine_names_handles.o \
+	engine/engine_names_keys.o \
 	engine/engine_names_nouns.o \
 	engine/engine_names_refs.o \
 	engine/engine_names_search.o \
 	engine/engine_names_verbs.o \
+	engine/engine_notify_target.o \
 	engine/engine_pause.o \
 	engine/engine_pending_hooks.o \
+	engine/engine_persist.o \
 	engine/engine_presentation.o \
 	engine/engine_raster_affine.o \
 	engine/engine_raster_bake.o \
@@ -94,15 +181,24 @@ MODULE_OBJS = \
 	engine/engine_raster_span.o \
 	engine/engine_raster_state.o \
 	engine/engine_raster_textured.o \
+	engine/engine_rect_outline.o \
+	engine/engine_report.o \
 	engine/engine_resources.o \
+	engine/engine_run.o \
+	engine/engine_scene_hooks.o \
 	engine/engine_scenes.o \
 	engine/engine_screen.o \
 	engine/engine_shadow.o \
+	engine/engine_sheep_commands.o \
+	engine/engine_sheep_commands_game.o \
+	engine/engine_startup.o \
+	engine/engine_stats_overlay.o \
 	engine/engine_sprites.o \
 	engine/engine_strings.o \
 	engine/engine_system_info.o \
 	engine/engine_text.o \
 	engine/engine_textures.o \
+	engine/engine_unescape_string.o \
 	engine/g_cache_cookie.o \
 	engine/g_pause_cookie.o \
 	engine/g_render_options.o \
@@ -115,26 +211,254 @@ MODULE_OBJS = \
 	events/layer_event.o \
 	events/screen_size_changed_data.o \
 	events/screen_size_changed_event.o \
+	game/a_path_finder.o \
 	game/action_data.o \
+	game/action_data_add.o \
+	game/action_data_nvc.o \
+	game/action_mgr.o \
+	game/action_mgr_dump.o \
+	game/action_mgr_triggers.o \
+	game/actor.o \
+	game/actor_face.o \
+	game/actor_face_anim_event.o \
+	game/actor_face_blink_event.o \
+	game/actor_face_component.o \
+	game/actor_face_event.o \
+	game/actor_face_eyelids.o \
+	game/actor_face_eyes.o \
+	game/actor_face_eyes_event.o \
+	game/actor_face_eyes_glance_event.o \
+	game/actor_face_eyes_look_at_event.o \
+	game/actor_face_eyes_look_at_offset_event.o \
+	game/actor_face_eyes_look_queue.o \
+	game/actor_face_forehead.o \
+	game/actor_face_mouth.o \
+	game/actor_face_mouth_shape_event.o \
+	game/actor_face_pair_event.o \
+	game/actor_face_state_set.o \
+	game/actor_face_timed_event.o \
+	game/actor_fidget.o \
+	game/actor_lookit.o \
+	game/actor_lookit_event.o \
+	game/actor_schedule.o \
+	game/actor_spec.o \
+	game/actor_walker.o \
+	game/actor_walker_anim_hi.o \
+	game/actor_walker_dump.o \
+	game/actor_walker_floor.o \
+	game/actor_walker_path.o \
+	game/actor_walker_request.o \
+	game/actor_walker_update.o \
+	game/angel_scene.o \
+	game/anim_base.o \
+	game/anim_blend.o \
+	game/anim_blend_entry.o \
+	game/anim_gas_prop.o \
+	game/anim_gk3.o \
+	game/anim_hi.o \
+	game/anim_mom.o \
+	game/anim_node.o \
+	game/anim_prop.o \
+	game/anim_record.o \
+	game/anim_record_array.o \
+	game/anim_yak.o \
+	game/animator.o \
+	game/auto_script.o \
+	game/auto_script_check.o \
+	game/auto_script_load.o \
+	game/auto_script_run.o \
+	game/avoid_entry.o \
+	game/avoid_list.o \
+	game/binocs_controller.o \
+	game/binocs_layer.o \
+	game/binocs_vo_loc.o \
+	game/binocs_zoom_loc.o \
+	game/bridge_scene.o \
+	game/bridge_viewport.o \
+	game/c_script.o \
+	game/camera.o \
+	game/camera_angle.o \
+	game/camera_angle_look_target.o \
+	game/camera_angle_mgr.o \
+	game/camera_angle_spec.o \
+	game/camera_boundaries.o \
 	game/camera_bounds.o \
+	game/camera_controller.o \
+	game/camera_controller_popper.o \
+	game/camera_dump.o \
+	game/camera_motion.o \
 	game/camera_spec.o \
 	game/case_node.o \
+	game/character_data.o \
+	game/character_data_mgr.o \
+	game/chess_scene.o \
+	game/choose_walk_node.o \
+	game/circle_scene.o \
+	game/cleanup_script.o \
+	game/cleanup_state.o \
+	game/clear_mood_node.o \
+	game/collision.o \
+	game/conversation.o \
+	game/conversation_data.o \
+	game/conversation_mgr.o \
 	game/conversation_notify_code.o \
+	game/coordinate_device_scene.o \
 	game/dialogue_cam_spec.o \
+	game/dialogue_key.o \
+	game/dialogue_line.o \
 	game/dialogue_map.o \
+	game/dialogue_mgr.o \
+	game/dialogue_seq.o \
+	game/dlg_node.o \
+	game/driving_follow_opener.o \
+	game/driving_hotspot.o \
+	game/driving_layer.o \
+	game/event_queue.o \
+	game/expression_node.o \
+	game/face_data.o \
+	game/face_eyelids_data.o \
+	game/face_eyes_data.o \
+	game/face_forehead_data.o \
+	game/face_loader.o \
+	game/face_mouth_data.o \
+	game/fidget_wait_walk_info.o \
+	game/finder_node.o \
+	game/finder_stack.o \
+	game/fingerprint_layer.o \
+	game/flag_mgr.o \
+	game/flag_mgr_cases.o \
+	game/flag_mgr_dump.o \
+	game/flag_mgr_persist.o \
+	game/floor_map.o \
+	game/footstep_map.o \
+	game/footstep_sounds.o \
+	game/game_state.o \
+	game/generic_action.o \
+	game/generic_action_fsm.o \
+	game/generic_action_waiter.o \
+	game/generic_fsm.o \
+	game/generic_waiter.o \
+	game/generic_waiter_action.o \
+	game/generic_warper.o \
+	game/generics.o \
+	game/generics_actor_e1.o \
+	game/generics_actor_e2.o \
+	game/generics_camera_e1.o \
+	game/generics_camera_e2.o \
+	game/generics_commands_e1.o \
+	game/generics_commands_e2.o \
+	game/generics_dev_e1.o \
+	game/generics_dev_e2.o \
+	game/generics_dialogue_e1.o \
+	game/generics_dialogue_e2.o \
+	game/generics_game_e2.o \
+	game/generics_game_layers_e2.o \
+	game/generics_preload.o \
+	game/generics_scene_e2.o \
+	game/generics_sound_e2.o \
+	game/generics_system_e1.o \
+	game/generics_system_e2.o \
+	game/glance_node.o \
+	game/glide_controller.o \
+	game/goto_node.o \
+	game/grid_path_finder.o \
+	game/hdr_node.o \
+	game/head_turn.o \
+	game/head_turn_look_angle_event.o \
+	game/head_turn_look_at_event.o \
+	game/head_turn_turn_event.o \
+	game/holy_scene.o \
+	game/if_node.o \
+	game/inset.o \
+	game/inset_data.o \
 	game/inspect_cam_spec.o \
+	game/inspect_glide_controller.o \
+	game/label_node.o \
+	game/langolier_scene.o \
+	game/laser_data.o \
+	game/laser_scene.o \
+	game/layer_closer.o \
+	game/layer_opener.o \
+	game/list_node.o \
 	game/listener_spec.o \
+	game/location_node.o \
+	game/look_at_node.o \
+	game/look_target.o \
+	game/loop_node.o \
+	game/math_node.o \
+	game/model_look_target.o \
+	game/model_object.o \
+	game/model_transform_list.o \
+	game/model_visibility_scope.o \
+	game/mouse_look_target.o \
+	game/new_idle_node.o \
+	game/noun_list.o \
+	game/noun_node.o \
+	game/noun_object.o \
 	game/nv_map_key.o \
+	game/nvc_index.o \
+	game/one_of_node.o \
+	game/path_follower.o \
+	game/path_link.o \
+	game/path_node.o \
+	game/path_segment.o \
+	game/path_walker.o \
+	game/player_look_target.o \
+	game/point_look_target.o \
+	game/position.o \
+	game/position_dump.o \
 	game/position_spec.o \
 	game/region_coll.o \
 	game/region_spec.o \
+	game/reset_ipos_node.o \
+	game/scene.o \
+	game/scene_data.o \
+	game/scene_flag_scope.o \
+	game/scene_input.o \
 	game/scene_load.o \
+	game/score_mgr.o \
+	game/scr_node.o \
+	game/set_mood_node.o \
+	game/sif_data.o \
+	game/sif_data_cameras.o \
+	game/sif_data_general.o \
+	game/sif_data_lists.o \
+	game/sif_data_models.o \
 	game/snapshot.o \
+	game/snd_track.o \
+	game/snd_track_node.o \
+	game/snd_track_prs.o \
+	game/snd_track_sound.o \
+	game/snd_track_wait.o \
+	game/sound_track_mgr.o \
+	game/sprite_node.o \
+	game/srep_rtti_base.o \
+	game/stage.o \
+	game/stage_callback.o \
+	game/stage_callback_base.o \
 	game/stage_callback_data.o \
+	game/stage_dump.o \
+	game/stage_mgr.o \
+	game/stage_mgr_location.o \
 	game/stage_timer.o \
+	game/state_lock.o \
+	game/stop_look_at_node.o \
+	game/sub_sprite_sheet.o \
+	game/topic_popup_callback.o \
 	game/transition_spec.o \
+	game/trigger.o \
+	game/trigger_coll.o \
 	game/trigger_spec.o \
+	game/turn_head_node.o \
+	game/user_camera_controller.o \
+	game/user_scene_controller.o \
+	game/verb_chooser.o \
 	game/verb_entry.o \
+	game/verb_node.o \
+	game/verb_table.o \
+	game/wait_node.o \
+	game/walk_to_info.o \
+	game/walk_to_node.o \
 	graphics/blinker.o \
 	graphics/bmp24_reader.o \
 	graphics/bmp24_writer.o \
@@ -149,6 +473,8 @@ MODULE_OBJS = \
 	graphics/g_auto_bitmap8.o \
 	graphics/g_auto_sprite.o \
 	graphics/g_auto_texture.o \
+	graphics/font.o \
+	graphics/font_mgr.o \
 	graphics/g_bitmap8.o \
 	graphics/g_camera.o \
 	graphics/g_lod_builder.o \
@@ -161,12 +487,14 @@ MODULE_OBJS = \
 	graphics/g_model_draw.o \
 	graphics/g_model_lod_keys.o \
 	graphics/g_model_shadow.o \
+	graphics/g_model_x.o \
 	graphics/g_morph.o \
 	graphics/g_mouse_painter.o \
 	graphics/g_resource.o \
 	graphics/g_scene.o \
 	graphics/g_scene_sw.o \
 	graphics/g_scene_trace.o \
+	graphics/g_screen_box.o \
 	graphics/g_sprite.o \
 	graphics/g_surface.o \
 	graphics/g_texture.o \
@@ -181,51 +509,185 @@ MODULE_OBJS = \
 	graphics/mn24_reader.o \
 	graphics/mn24_writer.o \
 	graphics/model_diffs.o \
+	graphics/model_dirty_collector.o \
 	graphics/model_group.o \
+	graphics/model_rect_recorder.o \
+	graphics/model_spec.o \
 	graphics/model_type_registry.o \
 	graphics/mul_reader_v1.o \
 	graphics/mul_reader_v2.o \
 	graphics/pixel_utils.o \
 	graphics/png_reader.o \
 	graphics/png_writer.o \
+	graphics/rect_blinker.o \
 	graphics/soft_light_tables.o \
 	graphics/soft_multiply_tables.o \
+	graphics/sprite_viewport.o \
 	graphics/surface_blend_processor.o \
 	graphics/surface_rect_processor.o \
 	graphics/surface_tint_processor.o \
+	graphics/text_run.o \
+	graphics/viewport.o \
 	graphics/viewport_state_guard.o \
+	host/file_system_tracker.o \
 	host/g_mouse.o \
 	host/registry.o \
+	host/registry_debug.o \
 	host/registry_graphics.o \
+	interface/action_skipper.o \
+	interface/advanced_graphics_options_bar.o \
+	interface/advanced_options_bar.o \
+	interface/alpha_fader.o \
+	interface/animated_control.o \
 	interface/app.o \
+	interface/app_callbacks.o \
+	interface/app_input.o \
+	interface/app_lifecycle.o \
+	interface/app_persist.o \
+	interface/appearance_util.o \
+	interface/auto_wait_suspender.o \
+	interface/background_control.o \
+	interface/button.o \
+	interface/button_array.o \
+	interface/button_spec.o \
+	interface/camera_bar.o \
+	interface/caption.o \
+	interface/caption_mgr.o \
+	interface/close_up_layer.o \
+	interface/color_control.o \
+	interface/config_controls_layer.o \
+	interface/confirm_quit_layer.o \
+	interface/control.o \
 	interface/control_list.o \
+	interface/control_names.o \
+	interface/counted_progress_screen.o \
+	interface/cursor.o \
+	interface/cursor_mgr.o \
+	interface/cursor_spec.o \
+	interface/cycler_control.o \
+	interface/death_layer.o \
+	interface/fading_text_control.o \
+	interface/fake_control.o \
+	interface/finished_layer.o \
+	interface/force_show_cursor.o \
+	interface/game_help_layer.o \
+	interface/game_help_text.o \
+	interface/game_layer.o \
+	interface/game_options_bar.o \
+	interface/graphics_options_bar.o \
+	interface/hands_off_control.o \
+	interface/hide_cursor.o \
+	interface/hold_button.o \
+	interface/hook_control.o \
+	interface/hot_spot_spec.o \
 	interface/interface_mgr.o \
 	interface/interface_mgr_capture.o \
+	interface/interface_mgr_core.o \
+	interface/interface_mgr_dump.o \
+	interface/interface_mgr_input.o \
+	interface/interface_scale.o \
+	interface/inventory_layer.o \
+	interface/layer.o \
+	interface/layer_border.o \
+	interface/layer_mgr.o \
+	interface/layer_mgr_slots.o \
 	interface/layer_stack_entry.o \
+	interface/layer_transition.o \
+	interface/list_box.o \
+	interface/list_item.o \
+	interface/list_item_data.o \
+	interface/load_game_layer.o \
+	interface/load_save_layer.o \
+	interface/locked_drag_util.o \
+	interface/lsr_layer.o \
+	interface/menu.o \
+	interface/menu_input.o \
+	interface/menu_item.o \
+	interface/menu_item_data.o \
+	interface/menu_spec.o \
+	interface/menu_spec_ex.o \
+	interface/modal_message_layer.o \
+	interface/mouse_trap.o \
+	interface/move_resize_util.o \
+	interface/movie_control.o \
+	interface/movie_layer.o \
+	interface/multi_line_edit_box.o \
+	interface/options_bar.o \
 	interface/parent_control.o \
+	interface/parent_control_tree.o \
+	interface/pause_cookie.o \
+	interface/pause_layer.o \
+	interface/plate.o \
+	interface/plate_spec.o \
+	interface/private_bottom_layer.o \
+	interface/progress_screen.o \
+	interface/rc_bar.o \
+	interface/rc_bar_data.o \
+	interface/rc_bar_popper.o \
+	interface/save_game_edit_control.o \
+	interface/save_game_layer.o \
+	interface/scroll_bar.o \
+	interface/scroll_target.o \
+	interface/scroll_thumb.o \
+	interface/selection_display_box.o \
+	interface/single_line_edit_box.o \
+	interface/sound_options_bar.o \
+	interface/spec_base.o \
+	interface/sprite_control.o \
+	interface/stacked_hook_control.o \
+	interface/text_box.o \
+	interface/text_control.o \
+	interface/text_notify_entry.o \
+	interface/thumbnail.o \
+	interface/time_block_layer.o \
+	interface/title_bar.o \
+	interface/title_layer.o \
+	interface/toggle_button.o \
+	interface/tool_tip.o \
+	interface/tool_tip_spec.o \
+	interface/ui_translator.o \
+	interface/wait_cursor.o \
 	persist/class_info.o \
 	persist/g_persist_header.o \
+	persist/game_loader.o \
+	persist/game_saver.o \
 	persist/persist.o \
 	persist/persist_binary_reader.o \
 	persist/persist_binary_writer.o \
+	persist/persist_binocs_maps.o \
+	persist/persist_buttons.o \
 	persist/persist_camera_containers.o \
 	persist/persist_containers.o \
+	persist/persist_dev_containers.o \
+	persist/persist_dump_sink.o \
+	persist/persist_dump_writer.o \
 	persist/persist_enums.o \
+	persist/persist_float_string_map.o \
+	persist/persist_header.o \
+	persist/persist_int_containers.o \
 	persist/persist_load_db.o \
+	persist/persist_load_db_objects.o \
 	persist/persist_matrix.o \
+	persist/persist_movie_layer.o \
+	persist/persist_objects.o \
 	persist/persist_plane.o \
+	persist/persist_primitive_containers.o \
 	persist/persist_progress.o \
 	persist/persist_reader.o \
 	persist/persist_references.o \
 	persist/persist_save_db.o \
+	persist/persist_save_db_write.o \
 	persist/persist_scene_containers.o \
 	persist/persist_scope.o \
+	persist/persist_sprite_handle_vector.o \
 	persist/persist_text_reader.o \
 	persist/persist_text_writer.o \
 	persist/persist_writer.o \
+	persist/save_load_progress.o \
 	persist/save_load_reporter.o \
 	resources/barn_file.o \
 	resources/barn_file_mgr.o \
+	resources/barn_file_mgr_verify.o \
 	resources/barn_resource.o \
 	resources/barn_section.o \
 	resources/barn_section_set.o \
@@ -242,6 +704,7 @@ MODULE_OBJS = \
 	resources/g_writer.o \
 	resources/memory_span.o \
 	resources/path_file_mgr.o \
+	resources/path_file_mgr_dump.o \
 	resources/save_game_stream.o \
 	sheep/background_sheep.o \
 	sheep/notify_link.o \
@@ -256,17 +719,22 @@ MODULE_OBJS = \
 	sheep/s_message.o \
 	sheep/s_object.o \
 	sheep/s_object_data.o \
+	sheep/s_object_dump.o \
 	sheep/s_object_header.o \
 	sheep/s_parser.o \
 	sheep/s_parser_tables.o \
 	sheep/s_section.o \
 	sheep/s_symbol.o \
 	sheep/s_token.o \
+	sheep/sheep_blinker.o \
 	sheep/sheep_code_cursor.o \
+	sheep/sheep_dump.o \
+	sheep/sheep_dump_callback.o \
 	sheep/sheep_engine.o \
 	sheep/sheep_stack.o \
 	sheep/sys_exports.o \
 	sheep/sys_exports_commands.o \
+	sheep/sys_exports_dump.o \
 	sheep/sys_exports_table1.o \
 	sheep/sys_exports_table2.o \
 	sheep/sys_exports_table3.o \
@@ -274,6 +742,77 @@ MODULE_OBJS = \
 	sheep/x_sheep_engine.o \
 	sheep/x_sheep_machine.o \
 	sheep/z_reporter.o \
+	sidney/anagram_window.o \
+	sidney/analyse_window.o \
+	sidney/arcadia_edit_control.o \
+	sidney/arcadia_input_box.o \
+	sidney/arcadia_yes_no_box.o \
+	sidney/auto_input_dialog.o \
+	sidney/cow.o \
+	sidney/email_buttons.o \
+	sidney/email_form.o \
+	sidney/email_info.o \
+	sidney/email_text.o \
+	sidney/hermetical_symbols.o \
+	sidney/id_maker.o \
+	sidney/language_chooser.o \
+	sidney/link_window.o \
+	sidney/match_window.o \
+	sidney/search_dialog_entry.o \
+	sidney/search_score_entry.o \
+	sidney/search_window.o \
+	sidney/sidney_button.o \
+	sidney/sidney_button_spec.o \
+	sidney/sidney_circle.o \
+	sidney/sidney_content_node.o \
+	sidney/sidney_content_node_image.o \
+	sidney/sidney_content_node_list.o \
+	sidney/sidney_content_node_p.o \
+	sidney/sidney_content_node_text.o \
+	sidney/sidney_content_window.o \
+	sidney/sidney_control.o \
+	sidney/sidney_email_file.o \
+	sidney/sidney_email_screen.o \
+	sidney/sidney_file.o \
+	sidney/sidney_fingerprint_file.o \
+	sidney/sidney_grid.o \
+	sidney/sidney_hexagram.o \
+	sidney/sidney_line.o \
+	sidney/sidney_list_box.o \
+	sidney/sidney_list_box_data.o \
+	sidney/sidney_main_map.o \
+	sidney/sidney_main_map_input.o \
+	sidney/sidney_main_screen.o \
+	sidney/sidney_make_id_screen.o \
+	sidney/sidney_map_screen.o \
+	sidney/sidney_map_screen_analyze.o \
+	sidney/sidney_map_screen_files.o \
+	sidney/sidney_map_screen_notify.o \
+	sidney/sidney_menu.o \
+	sidney/sidney_menu_name.o \
+	sidney/sidney_message_box.o \
+	sidney/sidney_mgr.o \
+	sidney/sidney_msg.o \
+	sidney/sidney_point.o \
+	sidney/sidney_primitive.o \
+	sidney/sidney_scroll_map.o \
+	sidney/sidney_search_edit_control.o \
+	sidney/sidney_search_screen.o \
+	sidney/sidney_serpent.o \
+	sidney/sidney_square.o \
+	sidney/sidney_status_message.o \
+	sidney/sidney_sticky_button.o \
+	sidney/sidney_suspects_screen.o \
+	sidney/sidney_text_control.o \
+	sidney/sidney_the_site.o \
+	sidney/sidney_title_bar.o \
+	sidney/sidney_translate_screen.o \
+	sidney/sidney_window.o \
+	sidney/solomon_layout.o \
+	sidney/translate_window.o \
+	sidney/yy_parse.o \
+	sidney/yy_scan.o \
+	sidney/zoom_window.o \
 	sound/g_sound.o \
 	sound/g_sound_mgr.o \
 	sound/gd_sound.o \
@@ -286,7 +825,12 @@ MODULE_OBJS = \
 	sound/sound_spec.o \
 	sound/sound_thread.o \
 	sound/sound_track_pause_cookie.o \
-	sound/x_audio_decompresser.o
+	sound/sound_track_pause_cookie_persist.o \
+	sound/volume_scope.o \
+	sound/x_audio_decompresser.o \
+	video/g_avi_movie.o \
+	video/g_bink_movie.o \
+	video/g_movie.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_GK3), DYNAMIC_PLUGIN)

@@ -53,6 +53,8 @@ public:
 	bool findResourcePath(const char *name, char *buffer, int32 size) override;
 	bool fileExists(const char *name) override;
 	bool resourceExists(const char *name) override;
+	void dump() override;
+	const char *getClassName() const override;
 
 	void insertManager(int index, GFileMgr *manager);
 	void appendManager(GFileMgr *manager);

@@ -115,9 +115,11 @@ public:
 	bool isViewportDragMode();
 	void updateCursorAtPoint(const Point *point);
 	void refreshBoundaryBox();
+	void invalidateHotSpot() { _hotSpotInvalid = true; }
 
 	SceneData *getSceneData() const { return _sceneData; }
 	Viewport *getViewport() const { return _viewport; }
+	const BoundingBox &getLastBoundaryBox() const { return _lastBoundaryBox; }
 
 protected:
 	bool handleModelClick(const Point *point, int buttons, const Common::String *modelName, const Vec3 *hitPosition);

@@ -24,6 +24,7 @@
 #include "gk3/gk3.h"
 #include "gk3/base/string_tokenizer.h"
 #include "gk3/config/config_file.h"
+#include "gk3/graphics/blit_fx.h"
 
 namespace Gk3 {
 
@@ -90,7 +91,6 @@ void ConfigFile::mergeFrom(ConfigFile *other, bool overwrite) {
 bool ConfigFile::addEntry(const Common::String &section, const Common::String &key, const Common::String &value) {
 	bool result = true;
 	ConfigFileKeyMap &keys = _sections[section];
-
 	if (keys.find(key) != keys.end()) {
 		result = false;
 		warning("ConfigFile::addEntry(): Found duplicate element '%s'. Overwriting old one...", key.c_str());
@@ -145,7 +145,6 @@ bool ConfigFile::getInt(const char *key, int32 *value) {
 
 bool ConfigFile::getBool(const char *key, bool *value) {
 	Common::String text;
-
 	return getString(key, &text) && Gk3Engine::fromString(text.c_str(), value);
 }
 
@@ -169,7 +168,6 @@ bool ConfigFile::getColor(const char *key, uint32 *color) {
 		int32 red = 0;
 		int32 green = 0;
 		int32 blue = 0;
-
 		if (tokenizer.getInt(&red, &ok) && ok && tokenizer.getInt(&green, &ok) && ok && tokenizer.getInt(&blue, &ok) && ok)
 			*color = (uint8)red | ((uint8)green << 8) | ((uint8)blue << 16);
 		else
@@ -187,7 +185,6 @@ bool ConfigFile::getPoint(const char *key, int32 *point) {
 		StringTokenizer tokenizer(",", text.c_str(), false);
 		int32 x = 0;
 		int32 y = 0;
-
 		if (tokenizer.getInt(&x, &ok) && ok && tokenizer.getInt(&y, &ok) && ok) {
 			point[0] = x;
 			point[1] = y;
@@ -207,7 +204,6 @@ bool ConfigFile::getSize(const char *key, int32 *size) {
 		StringTokenizer tokenizer(",Xx", text.c_str(), true);
 		int32 width = 0;
 		int32 height = 0;
-
 		if (tokenizer.getInt(&width, &ok) && ok && tokenizer.getInt(&height, &ok) && ok) {
 			size[0] = width;
 			size[1] = height;
@@ -229,7 +225,6 @@ bool ConfigFile::getRect(const char *key, Rect *rect) {
 		int32 top = 0;
 		int32 right = 0;
 		int32 bottom = 0;
-
 		if (tokenizer.getInt(&left, &ok) && ok && tokenizer.getInt(&top, &ok) && ok && tokenizer.getInt(&right, &ok) && ok && tokenizer.getInt(&bottom, &ok) && ok) {
 			rect->left = left;
 			rect->top = top;
@@ -253,7 +248,6 @@ bool ConfigFile::getRectF(const char *key, float *rect) {
 		float top = 0;
 		float right = 0;
 		float bottom = 0;
-
 		if (tokenizer.getFloat(&left, &ok) && ok && tokenizer.getFloat(&top, &ok) && ok && tokenizer.getFloat(&right, &ok) && ok && tokenizer.getFloat(&bottom, &ok) && ok) {
 			rect[0] = left;
 			rect[1] = top;
@@ -275,7 +269,6 @@ bool ConfigFile::getPointF(const char *key, float *point) {
 		StringTokenizer tokenizer(",", text.c_str(), false);
 		float x = 0;
 		float y = 0;
-
 		if (tokenizer.getFloat(&x, &ok) && ok && tokenizer.getFloat(&y, &ok) && ok) {
 			point[0] = x;
 			point[1] = y;
@@ -296,7 +289,6 @@ bool ConfigFile::getVector3(const char *key, float *vector) {
 		float x = 0;
 		float y = 0;
 		float z = 0;
-
 		if (tokenizer.getFloat(&x, &ok) && ok && tokenizer.getFloat(&y, &ok) && ok && tokenizer.getFloat(&z, &ok) && ok) {
 			vector[0] = x;
 			vector[1] = y;
@@ -311,7 +303,6 @@ bool ConfigFile::getVector3(const char *key, float *vector) {
 
 int32 ConfigFile::getInt(const char *key, int32 defaultValue) {
 	int32 value = 0;
-
 	if (getInt(key, &value))
 		return value;
 
@@ -320,7 +311,6 @@ int32 ConfigFile::getInt(const char *key, int32 defaultValue) {
 
 bool ConfigFile::getBool(const char *key, bool defaultValue) {
 	bool value = false;
-
 	if (getBool(key, &value))
 		return value;
 
@@ -329,7 +319,6 @@ bool ConfigFile::getBool(const char *key, bool defaultValue) {
 
 float ConfigFile::getFloat(const char *key, float defaultValue) {
 	float value = 0;
-
 	if (getFloat(key, &value))
 		return value;
 
@@ -338,7 +327,6 @@ float ConfigFile::getFloat(const char *key, float defaultValue) {
 
 uint32 ConfigFile::getColor(const char *key, uint32 defaultValue) {
 	uint32 value = 0;
-
 	if (getColor(key, &value))
 		return value;
 
@@ -426,6 +414,25 @@ float *ConfigFile::getVector3(float *out, const char *key, const float *defaultV
 	out[1] = vector[1];
 	out[2] = vector[2];
 	return out;
+}
+
+void ConfigFile::getBlitFx(void *effect, const char *name) {
+	BlitFx *blitFx = static_cast<BlitFx *>(effect);
+	Common::String prefix(name);
+	Common::String function = getString((prefix + "Function").c_str(), "");
+
+	blitFx->function = Gk3Engine::stringsEqualIgnoreCase(function.c_str(), "Add");
+	blitFx->srcOpacity = getFloat((prefix + "Source Opacity").c_str(), 1.0f);
+	blitFx->dstOpacity = getFloat((prefix + "Destination Opacity").c_str(), 1.0f);
+
+	Common::String alphaChannel = getString((prefix + "Alpha Channel").c_str(), "");
+	if (alphaChannel.size() != 0)
+		blitFx->alphaChannel = g_engine->getBitmap8(alphaChannel.c_str(), 0);
+	else
+		blitFx->alphaChannel = 0;
+
+	if (alphaChannel.size() != 0 && function.size() == 0)
+		blitFx->function = 1;
 }
 
 int32 ConfigFile::getSectionNames(Common::Array<Common::String> *names) {

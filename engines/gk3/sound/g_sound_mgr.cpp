@@ -60,6 +60,10 @@ void GSoundMgr::serializeFields(Persist *persist, int version) {
 		setListener(&_listenerPos, _listenerHeading, _listenerHeadingVertAngle);
 }
 
+void GSoundMgr::serializeFieldsCallback(GSoundMgr *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
+}
+
 void GSoundMgr::appendWavExtension(const char *name, char *out) {
 	if (strlen(name) >= kSoundNameBufferSize)
 		warning("GSoundMgr::appendWavExtension(): the sound name '%s' is too long and is truncated", name);
@@ -92,7 +96,6 @@ void GSoundMgr::setChannelEnabled(int channelType, bool enabled) {
 	ChannelSettings &channel = _channelMap[channelType];
 	if (channel.enabled != enabled) {
 		channel.enabled = enabled;
-
 		if (!enabled)
 			stopChannel(channelType);
 	}

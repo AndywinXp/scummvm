@@ -23,6 +23,7 @@
 #define GK3_GAME_CAMERA_ANGLE_SPEC_H
 
 #include "common/scummsys.h"
+#include "common/str.h"
 
 #include "gk3/base/vec3.h"
 
@@ -44,6 +45,7 @@ public:
 	static CameraAngleSpec *createInstance();
 	static ClassInfo *initClassInfo();
 
+	Common::String toSifString() const;
 	void getPosition(float *out) const;
 	float getEffectiveFov() const;
 	void setTargetFromPosition(const float *position);

@@ -72,6 +72,7 @@ protected:
 
 private:
 	friend class InterfaceMgr;
+	friend class ToolTip;
 };
 
 } // End of namespace Gk3

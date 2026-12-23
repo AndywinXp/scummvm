@@ -125,6 +125,7 @@ public:
 	void setPredecodeCompressedSounds(bool predecode) { _predecodeCompressedSounds = predecode; }
 	void setDumpEveryFrame(bool dump) { _dumpEveryFrame = dump; }
 	SoundList *getSoundList() const { return _soundList; }
+	int getInitAttempts() const { return _initAttempts; }
 
 protected:
 	bool _initialized;

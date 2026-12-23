@@ -84,6 +84,7 @@ public:
 
 	void pushController(CameraController *controller, bool owned);
 	void popControllersThrough(CameraController *controller);
+	void popAllControllers();
 	void popToBaseController();
 	void addControllerPopper(CameraControllerPopper *popper);
 	void detachPoppersOf(CameraController *controller);

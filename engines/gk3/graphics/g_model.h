@@ -97,6 +97,7 @@ public:
 
 	uint32 getFlags() const { return _flags; }
 	uint32 getDirtyFlags() const { return _dirtyFlags; }
+	void setDirtyFlags(uint32 flags) { _dirtyFlags = flags; }
 	int getType() const { return _type; }
 	int32 getMeshCount() const { return _meshCount; }
 	GMesh *getMesh(int32 index) const { return _meshes[index]; }
@@ -113,6 +114,9 @@ protected:
 	friend class GModelAction;
 	friend class GModelX;
 	friend class GMorph;
+	friend class Generics;
+	friend class ModelObject;
+	friend class Primitive;
 	friend class Gk3Engine;
 
 	void initMembers();

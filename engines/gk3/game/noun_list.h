@@ -26,11 +26,13 @@
 #include "common/str.h"
 
 #include "gk3/game/noun_object.h"
+#include "gk3/game/script_record.h"
 #include "gk3/game/std_deque.h"
 
 namespace Gk3 {
 
 class ClassInfo;
+class CountedProgressScreen;
 class NounNode;
 class Persist;
 
@@ -52,6 +54,8 @@ public:
 	int getNounIdByName(const char *name);
 	NounObject *findNounByName(const Common::String &name);
 	NounObject *findNounById(int noun);
+	int32 collectScripts(ScriptRecordMap *scripts);
+	void verifyScripts(CountedProgressScreen *progress, ScriptRecordMap *scripts);
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(NounList *object, Persist *persist, int version);

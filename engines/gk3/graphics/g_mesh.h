@@ -75,11 +75,15 @@ public:
 
 	int32 getGroupCount() const { return _groupCount; }
 	GMeshGroup *getGroup(int32 index) const { return _groups[index]; }
+	const Matrix4x3 *getMatrix() const { return &_matrix; }
 
 private:
+	friend class AnimBlend;
+	friend class AnimBlendEntry;
 	friend class GModel;
 	friend class GModelAction;
 	friend class GMorph;
+	friend class ActorWalker;
 
 	void initMembers(GModel *owner);
 

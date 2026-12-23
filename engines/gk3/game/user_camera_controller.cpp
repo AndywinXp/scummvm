@@ -1,0 +1,226 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "gk3/gk3.h"
+#include "gk3/game/camera.h"
+#include "gk3/game/scene.h"
+#include "gk3/game/user_camera_controller.h"
+#include "gk3/interface/app.h"
+#include "gk3/interface/interface_mgr.h"
+#include "gk3/interface/ui_translator.h"
+#include "gk3/persist/persist.h"
+
+namespace Gk3 {
+
+static const double kApproxEqualTolerance = 0.0000009999999974752427;
+static const float kHalfTurn = 3.1415927f;
+static const float kBoostFactor = 2.0f;
+static const int kKeyMotionSpeed = 12;
+static const int kPitchCameraModKey = 29;
+static const int kLevelCameraModKey = 30;
+static const int kFastCameraModKey = 31;
+
+UserCameraController::UserCameraController(const char *name) : CameraController(name), _keyMotion(false), _mouseMotion(false) {
+	_keyHistory[0] = Point(0, 0);
+	_keyHistory[1] = Point(0, 0);
+}
+
+UserCameraController::UserCameraController(int dynamicCtor) : CameraController(dynamicCtor), _keyMotion(false), _mouseMotion(false) {
+	_keyHistory[0] = Point(0, 0);
+	_keyHistory[1] = Point(0, 0);
+}
+
+UserCameraController::~UserCameraController() {
+}
+
+UserCameraController *UserCameraController::createInstance() {
+	return new UserCameraController(0);
+}
+
+void UserCameraController::serializeFieldsCallback(UserCameraController *object, Persist *persist, int version) {
+	object->serializeFields(persist, version);
+}
+
+void UserCameraController::serializeFields(Persist *persist, int version) {
+	const bool defaultFalse = false;
+
+	Persist::persistBool(persist, "mKeyMotion", &_keyMotion, &defaultFalse);
+	Persist::persistBool(persist, "mMouseMotion", &_mouseMotion, &defaultFalse);
+	persist->persistPointRange("mKeyHistory", &_keyHistory[0].x, &_keyHistory[1].x + 2, 1);
+}
+
+void UserCameraController::invalidate() {
+}
+
+void UserCameraController::onDisable(int value) {
+	_isActive = false;
+	endMouseMotion();
+	endKeyMotion();
+}
+
+void UserCameraController::onGameEvent(int value) {
+	if (value == 12) {
+		endMouseMotion();
+		endKeyMotion();
+	}
+}
+
+int UserCameraController::pollKeys() {
+	int keyFlags = g_engine->getCameraKeyFlags();
+	int32 x = 0;
+	int32 y = 0;
+
+	if (!g_engine->getApp()->getCamera()->_forceCameraCuts) {
+		if ((keyFlags & 4) != 0)
+			x = kKeyMotionSpeed;
+
+		if ((keyFlags & 8) != 0)
+			x -= kKeyMotionSpeed;
+
+		int vertical = keyFlags & 0x30;
+		if (vertical == 0x30)
+			y = kKeyMotionSpeed;
+		else if (vertical == 0x10)
+			y = -kKeyMotionSpeed;
+
+		if (x == 0 && y == 0) {
+			_keyHistory[0].x /= 2;
+			_keyHistory[0].y /= 2;
+		}
+
+		x = (x + _keyHistory[0].x + _keyHistory[1].x) / 3;
+		y = (y + _keyHistory[0].y + _keyHistory[1].y) / 3;
+		if (x != 0 || y != 0) {
+			beginKeyMotion();
+			applyInputMotion(x, y, g_engine->getAsyncModifierFlags());
+		} else {
+			endKeyMotion();
+		}
+	}
+
+	_keyHistory[0].x = _keyHistory[1].x;
+	_keyHistory[0].y = _keyHistory[1].y;
+	_keyHistory[1].x = x;
+	_keyHistory[1].y = y;
+	return 0;
+}
+
+void UserCameraController::beginMouseMotion() {
+	if (!_mouseMotion) {
+		if (g_engine->getCurrentScene())
+			g_engine->getCurrentScene()->onCameraMotionBegin();
+
+		_mouseMotion = true;
+	}
+}
+
+void UserCameraController::endMouseMotion() {
+	if (_mouseMotion) {
+		_mouseMotion = false;
+
+		if (!_keyMotion && g_engine->getCurrentScene())
+			g_engine->getCurrentScene()->onCameraMotionEnd();
+	}
+}
+
+void UserCameraController::beginKeyMotion() {
+	if (!_keyMotion) {
+		if (g_engine->getCurrentScene())
+			g_engine->getCurrentScene()->onCameraMotionBegin();
+
+		_keyMotion = true;
+	}
+}
+
+void UserCameraController::endKeyMotion() {
+	if (_keyMotion) {
+		_keyMotion = false;
+
+		if (!_mouseMotion && g_engine->getCurrentScene())
+			g_engine->getCurrentScene()->onCameraMotionEnd();
+	}
+}
+
+void UserCameraController::applyInputMotion(int32 dx, int32 dy, int flags) {
+	Camera *camera = g_engine->getApp()->getCamera();
+	UITranslator *translator = g_engine->getApp()->getInterfaceMgr()->getUITranslator();
+	int mode = 0;
+
+	if (g_engine->isKeyDown(translator->getKeyBinding(kPitchCameraModKey))) {
+		mode = 2;
+	} else if (g_engine->isKeyDown(translator->getKeyBinding(kLevelCameraModKey))) {
+		mode = 3;
+	} else if ((flags & 7) != 0) {
+		if ((flags & 4) != 0)
+			mode = 3;
+		else if ((flags & 2) != 0)
+			mode = 1;
+	}
+
+	float horizontal = (float)dx;
+	float vertical = (float)dy;
+
+	if (g_engine->isKeyDown(translator->getKeyBinding(kFastCameraModKey))) {
+		horizontal = kBoostFactor * horizontal;
+		vertical = kBoostFactor * vertical;
+	}
+
+	bool moved = false;
+
+	if (fabs(horizontal) >= kApproxEqualTolerance) {
+		moved = true;
+
+		if (mode <= 2) {
+			float turn = (float)(kHalfTurn * horizontal / (double)g_engine->getScreenWidth());
+
+			camera->rotateView(4, turn, false);
+		} else {
+			camera->translate(4, horizontal, false);
+		}
+	}
+
+	if (fabs(vertical) >= kApproxEqualTolerance) {
+		moved = true;
+
+		switch (mode) {
+		case 0:
+			camera->translate(3, vertical, false);
+			break;
+		case 1:
+			camera->translateTowardTarget(3, vertical, false);
+			break;
+		case 2: {
+			float pitch = (float)-(kHalfTurn * vertical / (double)g_engine->getScreenHeight());
+
+			camera->rotateView(0x30, pitch, false);
+			break;
+		}
+		default:
+			camera->translate(0x30, vertical, false);
+			break;
+		}
+	}
+
+	if (moved)
+		camera->applyAngle(false, false);
+}
+
+} // End of namespace Gk3

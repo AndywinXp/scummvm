@@ -57,6 +57,8 @@ public:
 	static ClassInfo *initClassInfo();
 
 private:
+	friend class UITranslator;
+
 	typedef void (GameState::*TransitionFunction)();
 
 	int getTopState();

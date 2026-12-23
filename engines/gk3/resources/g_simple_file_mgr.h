@@ -53,6 +53,8 @@ public:
 	int releaseViewRef(int viewHandle) override;
 	int getViewRefCount(int viewHandle) override;
 	bool findResourcePath(const char *name, char *buffer, int32 size) override;
+	void dump() override;
+	const char *getClassName() const override;
 
 private:
 	typedef Common::SharedPtr<Common::Array<byte> > FileData;

@@ -22,6 +22,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
+#include "gk3/anim/g_anim.h"
 #include "gk3/graphics/boundary_mesh.h"
 #include "gk3/graphics/g_mesh.h"
 #include "gk3/graphics/g_model.h"

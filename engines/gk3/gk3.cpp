@@ -24,12 +24,15 @@
 #include "gk3/anim/anim_type_registry.h"
 #include "gk3/base/g_notify_target_list.h"
 #include "gk3/base/notify.h"
+#include "gk3/engine/engine_notify_target.h"
 #include "gk3/engine/g_render_options.h"
 #include "gk3/graphics/g_camera.h"
 #include "gk3/graphics/g_mouse_painter.h"
 #include "gk3/graphics/g_scene_sw.h"
 #include "gk3/graphics/model_draw_state.h"
 #include "gk3/graphics/model_type_registry.h"
+#include "gk3/graphics/rect_blinker.h"
+#include "gk3/host/file_system_tracker.h"
 #include "gk3/host/g_mouse.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/resources/barn_file_mgr.h"
@@ -59,6 +62,7 @@ Gk3Engine::Gk3Engine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(
 	_timeOffset(43200000), _timeFreezeTime(0), _baseSystemTime(0), _timeMultiplier(1.0),
 	_screenRect(0, 0, 640, 480), _persistSessionSerialCounter(0xFFFFFFFF), _randomSource("gk3") {
 	g_engine = this;
+	syst->getTimeAndDate(_startTime);
 	_notifyTargetList = new GNotifyTargetList();
 	_sceneSWState = new GSceneSWState();
 	_fileMgr = new FileMgr();
@@ -69,6 +73,10 @@ Gk3Engine::Gk3Engine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(
 }
 
 Gk3Engine::~Gk3Engine() {
+	for (int i = 0; i < 4; i++)
+		delete _blinkyLights[i];
+
+	delete _fileSystemTracker;
 	releaseGraphics();
 	freeResourceTables();
 	delete _soundMgr;
@@ -86,6 +94,7 @@ Gk3Engine::~Gk3Engine() {
 	delete _customPathMgr;
 	delete _fileMgr;
 	delete _sceneSWState;
+	delete _notifyTarget;
 	delete _notifyTargetList;
 }
 
@@ -418,30 +427,6 @@ void Gk3Engine::initResourceManagers() {
 		errorBox("Some resource files could not be found, which prevents Gabriel Knight 3 from running.\n\nCannot find startup resources!");
 
 	SearchMan.addSubDirectoryMatching(gameDirectory, "Data");
-}
-
-Common::Error Gk3Engine::run() {
-	initGraphics();
-	initResourceManagers();
-
-	setDebugger(new Console());
-
-	Common::Event e;
-	Graphics::FrameLimiter limiter(g_system, 60);
-	Rect clientRect = _clipRect;
-
-	while (!shouldQuit()) {
-		limiter.startFrame();
-
-		while (g_system->getEventManager()->pollEvent(e)) {
-		}
-
-		presentBackBuffer(&clientRect);
-		advanceFrameCounter();
-		limiter.delayBeforeSwap();
-	}
-
-	return Common::kNoError;
 }
 
 } // End of namespace Gk3

@@ -48,6 +48,7 @@ public:
 	void setSprite(int spriteHandle);
 	void setBlitFx(const BlitFx *blitFx);
 	void setHotSpot(const Point *hotSpot);
+	const Point *getHotSpot() const { return &_hotSpot; }
 
 	void serializeFields(Persist *persist, int version);
 

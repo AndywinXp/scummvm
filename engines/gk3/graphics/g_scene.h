@@ -120,6 +120,8 @@ public:
 	void drawSkybox();
 	int pickSkybox(const Vec3 *direction, char *outName, int32 outNameSize, uint32 *outColor, char *outBitmapName);
 
+	const Common::Array<Common::String> &getModelNames() const { return _modelNames; }
+
 	static bool needsSplitSkybox();
 	static GTexture *findResource(const char *name, const char *extension, int flags);
 

@@ -24,11 +24,14 @@
 
 #include "common/scummsys.h"
 
+#include "gk3/game/script_record.h"
+
 namespace Gk3 {
 
 class ActionEntry;
 class ActionParams;
 class ClassInfo;
+class CountedProgressScreen;
 class Persist;
 class VerbNode;
 
@@ -45,6 +48,8 @@ public:
 	bool getNextAction(ActionEntry *entry);
 	bool findAction(int verbId, ActionEntry *entry);
 	bool findActionByCase(int verbId, int caseNumber, ActionEntry *entry);
+	int32 collectScripts(ScriptRecordMap *scripts);
+	void verifyScripts(CountedProgressScreen *progress, ScriptRecordMap *scripts);
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(NounNode *object, Persist *persist, int version);

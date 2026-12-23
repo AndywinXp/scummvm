@@ -37,6 +37,8 @@ class BackgroundSheep;
 class BlitFx;
 class BroadcastTarget;
 class Button;
+class BinocsVoLoc;
+class BinocsZoomLoc;
 class CameraAngle;
 class CameraController;
 class ClassInfo;
@@ -70,6 +72,7 @@ class SafePtrList;
 class SaveLoadReporter;
 class SidneyWindow;
 class StageTimer;
+class StateLock;
 class Subject;
 class Thumbnail;
 class Vec2;
@@ -221,6 +224,8 @@ public:
 	bool persistIntArray(const char *name, int *first, int *last, int32 kind);
 	bool persistIntArrayCount(PtrArray *array, const PersistScope *scope);
 	bool persistIntArrayElements(int32 *first, int32 *last, const PersistScope *scope);
+	bool persistSpriteHandleVector(const char *name, Common::Array<int> *vector, bool memberScope);
+	bool persistSpriteHandleVectorCount(Common::Array<int> *vector, const PersistScope *scope);
 	bool persistSpriteHandleVectorElements(int *first, int *last, const PersistScope *scope);
 	bool persistModelHandleRange(int *first, int *last, const PersistScope *scope);
 	bool persistVectorElements(int *first, int *last, const PersistScope *scope);
@@ -238,8 +243,13 @@ public:
 	bool serializeIntVectorRange(const char *name, int32 *first, int32 *last, int32 kind);
 	bool persistStringRange(const char *name, Common::String *first, Common::String *last, int32 kind);
 	bool serializeMapStringToString(const char *name, Common::StableMap<Common::String, Common::String, StringLessNoCase> *map, int32 kind);
+	bool serializeMapStringToFloatString(const char *name, Common::StableMap<Common::String, Common::Pair<float, Common::String> > *map, int32 kind);
+	static bool serializePairFloatString(Persist *persist, const char *name, Common::Pair<float, Common::String> *pair);
 	bool persistMapStringVec4(const char *name, Common::StableMap<Common::String, Vec4, StringLessNoCase> *map, int32 kind);
 	bool persistIntIntMap(const char *name, Common::StableMap<int32, int32> *map, int32 kind);
+	bool persistIntStringMap(const char *name, Common::StableMap<int32, Common::String> *map, int32 kind);
+	bool persistIntVector(const char *name, Common::Array<int32> *vector, int32 kind);
+	bool persistIntRectMap(const char *name, Common::StableMap<int32, Rect> *map, int32 kind);
 
 	// Scene data containers (persist/persist_scene_containers.cpp, persist/persist_deque.h)
 	template<class T>
@@ -252,6 +262,8 @@ public:
 	bool persistMapStringModelGroup(const char *name, Common::StableMap<Common::String, ModelGroup, StringLessNoCase> *map, int32 kind);
 	bool persistMapStringPosition(const char *name, Common::StableMap<Common::String, Position *, StringLessNoCase> *map, int32 kind);
 	bool persistMapStringCameraAngle(const char *name, Common::StableMap<Common::String, CameraAngle *, StringLessNoCase> *map, int32 kind);
+	bool persistZoomLocMap(const char *name, Common::StableMap<Common::String, BinocsZoomLoc, StringLessNoCase> *map, int32 kind);
+	bool persistVoLocMap(const char *name, Common::StableMap<Common::String, BinocsVoLoc, StringLessNoCase> *map, int32 kind);
 	bool persistNounVerbMap(const char *name, Common::StableMap<NVMapKey, uint8> *map, int32 kind);
 
 	bool persistNotifyQueueCount(Common::Array<Common::Pair<int, int> > *queue, const PersistScope *scope);
@@ -323,7 +335,16 @@ public:
 	bool persistPointerArrayElements(DrivingHotspot **first, DrivingHotspot **last);
 	bool persistPointerArray(const char *name, ColorControl **first, ColorControl **last, bool asObject);
 	bool persistPointerElements(ColorControl **first, ColorControl **last);
+	bool persistPointerVector(const char *name, Common::Array<ColorControl *> *vector, bool asObject);
+	bool persistVectorCount(Common::Array<ColorControl *> *vector, const char *name);
+	static bool persistOwnedPtr(Persist *persist, const char *name, StateLock **lock);
 	bool persistVectorElements(Primitive **first, Primitive **last);
+	bool persistVector(const char *name, Common::Array<Primitive *> *vector, bool asObject);
+	bool persistVectorCount(Common::Array<Primitive *> *vector, const char *name);
+	bool persistVector(const char *name, Common::Array<uint32> *vector, int32 kind);
+	bool persistVectorCount(Common::Array<uint32> *vector, const PersistScope *scope);
+	bool persistVector(const char *name, Common::Array<float> *vector, int32 kind);
+	bool persistVectorCount(Common::Array<float> *vector, const PersistScope *scope);
 	bool persistVectorElements(Subject **first, Subject **last);
 	bool persistVectorElements(ReportStream **first, ReportStream **last);
 	bool persistVectorElements(ReportGraph **first, ReportGraph **last);
@@ -332,6 +353,8 @@ public:
 	bool persistLayerPtrRange(const char *name, Layer **first, Layer **last, bool asObject);
 	bool persistLayerPtrRangeElements(Layer **first, Layer **last);
 	bool persistButtonRefRange(Button **first, Button **last, const PersistScope *scope);
+	bool persistButtonVector(const char *name, Common::Array<Button *> *vector, bool asObject);
+	bool persistButtonPtrArray(const char *name, PtrArray *array, bool asObject);
 	bool persistPtrArray(const char *name, Thumbnail **first, Thumbnail **last, int32 kind);
 	bool persistPtrArrayElements(Thumbnail **first, Thumbnail **last);
 	bool persistParentControlPtrArray(const char *name, void **first, void **last, bool asObject);

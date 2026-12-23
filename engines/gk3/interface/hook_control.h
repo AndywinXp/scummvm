@@ -61,6 +61,7 @@ public:
 
 	void setHook(Control *hook, bool syncState);
 	void clearHook();
+	Control *getHook() const { return _hook; }
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(HookControl *object, Persist *persist, int version);

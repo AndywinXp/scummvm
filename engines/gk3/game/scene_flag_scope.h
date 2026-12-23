@@ -25,6 +25,7 @@
 #include "common/array.h"
 #include "common/scummsys.h"
 #include "common/str.h"
+#include "common/util.h"
 
 namespace Gk3 {
 

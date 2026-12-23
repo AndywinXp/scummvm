@@ -19,11 +19,42 @@
  *
  */
 
+#include "gk3/game/srep_rtti_base.h"
 #include "gk3/interface/layer_stack_entry.h"
+#include "gk3/persist/class_info.h"
+#include "gk3/persist/persist.h"
 
 namespace Gk3 {
 
 LayerStackEntry::LayerStackEntry() : layer(nullptr), saveAmbientSound(0) {
+}
+
+bool LayerStackEntry::persist(Persist *persist, const char *name) {
+	const int defaultSaveAmbient = 0;
+	bool result = true;
+
+	persist->beginObject(name);
+
+	if (!persist->persistInstanceReference("mLayer", (void **)&layer, ClassInfo::findByName("Layer")))
+		result = false;
+
+	SRepRttiBase *pauseBlock = pauseCookie.getBlock();
+	if (!persist->persistInstanceReference("mPauseCookie", (void **)&pauseBlock, ClassInfo::findByName("SRepRttiBase")))
+		result = false;
+
+	pauseCookie.setBlock(pauseBlock);
+
+	SRepRttiBase *sndPauseBlock = sndPauseCookie.getBlock();
+	if (!persist->persistInstanceReference("mSndPauseCookie", (void **)&sndPauseBlock, ClassInfo::findByName("SRepRttiBase")))
+		result = false;
+
+	sndPauseCookie.setBlock(sndPauseBlock);
+
+	if (!persist->persistBoolTextInt("mSaveAmbientSound", &saveAmbientSound, &defaultSaveAmbient))
+		result = false;
+
+	persist->endObject();
+	return result;
 }
 
 } // End of namespace Gk3

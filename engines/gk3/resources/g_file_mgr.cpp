@@ -39,6 +39,10 @@ bool GFileMgr::resourceExists(const char *name) {
 	return fileExists(name);
 }
 
+const char *GFileMgr::getClassName() const {
+	return "GFileMgr";
+}
+
 int32 GFileMgr::getFileSize(int handle) {
 	int32 position = tell(handle);
 	seek(handle, 0, 2);

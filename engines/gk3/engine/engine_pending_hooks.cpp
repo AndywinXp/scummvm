@@ -27,13 +27,6 @@
 
 namespace Gk3 {
 
-void Gk3Engine::onSceneChanged(int redraw) {
-}
-
-int Gk3Engine::getNotifyHandle() const {
-	return 0;
-}
-
 GSoundMgr *Gk3Engine::getSoundMgr() const {
 	return _soundMgr;
 }

@@ -31,6 +31,8 @@
 
 namespace Gk3 {
 
+class ReportScope;
+
 class PathFileMgr : public GSimpleFileMgr {
 public:
 	struct DirEntry {
@@ -53,6 +55,7 @@ public:
 	int closeView(int viewHandle) override;
 	void *getViewPointer(int viewHandle, int32 *size) override;
 	bool findResourcePath(const char *name, char *buffer, int32 size) override;
+	const char *getClassName() const override;
 
 	Common::String addDefaultPaths(const Common::String &paths);
 	Common::String addCustomPaths(const Common::String &paths);
@@ -66,6 +69,9 @@ public:
 	bool tryPath(const Common::String &path, int *handle, char *outPath, int32 outPathSize);
 	void indexNextDirectory();
 	Common::String getFrontPath();
+	void dumpIndex(const ReportScope *parent);
+	void dumpPaths(const ReportScope *parent);
+	void dumpIndexNonEmpty(const ReportScope *parent);
 
 	static bool pooledStringEquals(const Common::String &pooledString, const Common::String &text);
 
@@ -73,6 +79,7 @@ private:
 	typedef Common::StableMap<Common::String, bool> PathSet;
 
 	static bool isFilePresent(const Common::String &path);
+	static void reportPathSet(const PathSet &paths, ReportScope *scope);
 
 	Common::List<DirEntry> _defaultDirectories;
 	Common::List<DirEntry> _customDirectories;

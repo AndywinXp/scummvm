@@ -27,10 +27,10 @@
 
 namespace Gk3 {
 
-class Console : public GUI::Debugger {
+class Gk3Debugger : public GUI::Debugger {
 public:
-	Console();
-	~Console() override;
+	Gk3Debugger();
+	~Gk3Debugger() override;
 
 private:
 	bool cmdListResources(int argc, const char **argv);

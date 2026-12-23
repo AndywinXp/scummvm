@@ -34,6 +34,7 @@
 namespace Gk3 {
 
 class BarnResource;
+class ReportScope;
 
 class Decoder {
 public:
@@ -74,6 +75,7 @@ public:
 
 	void detach();
 	void close();
+	void dump(const ReportScope *parent);
 
 	uint16 getViewId() const { return _viewId; }
 	BarnResource *getResource() const { return _resource; }
@@ -106,6 +108,7 @@ public:
 	void removeView(BarnResourceView *view);
 	bool hasNoViews() const;
 	bool ensureDecoded(int32 offset, int32 count);
+	void dump(const ReportScope *parent);
 
 	uint16 getResourceId() const { return _resourceId; }
 	int getEncoding() const { return _encoding; }

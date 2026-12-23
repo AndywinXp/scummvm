@@ -89,6 +89,8 @@ public:
 	static ClassInfo *initClassInfo();
 
 private:
+	friend class App;
+
 	class OwnedStage {
 	public:
 		OwnedStage() : stage(nullptr) {}

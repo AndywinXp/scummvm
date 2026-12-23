@@ -88,6 +88,10 @@ void *PathFileMgr::getViewPointer(int viewHandle, int32 *size) {
 	return GSimpleFileMgr::getViewPointer(viewHandle, size);
 }
 
+const char *PathFileMgr::getClassName() const {
+	return "PathFileMgr";
+}
+
 bool PathFileMgr::findResourcePath(const char *name, char *buffer, int32 size) {
 	return findFile(name, 0, nullptr, buffer, size);
 }

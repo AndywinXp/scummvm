@@ -55,33 +55,14 @@ int Gk3Engine::loadAnimHandle(const char *name, int factoryId, int loadNow) {
 }
 
 void Gk3Engine::startMorph(int anim, int32 targetFrame, int32 frameCount, const Notify *notify) {
-	GAnim *animation = getAnim(anim);
-	int32 count = _effectTable->getCount();
-	GMorph *morph = new GMorph(animation, targetFrame, frameCount, nullptr);
-	int32 slot = -1;
-
-	for (int32 i = 0; i < count; i++) {
-		if (!*_effectTable->elementAt(i)) {
-			slot = i;
-			break;
-		}
-	}
-
-	if (slot == -1)
-		_effectTable->add(morph);
-	else
-		_effectTable->setAtGrow(slot, morph);
-
-	morph->start(notify);
+	startMorph(getAnim(anim), targetFrame, frameCount, nullptr, notify);
 }
 
 void Gk3Engine::updateResources(uint32 elapsed) {
 	for (int32 i = 0; i < _animTable->getCount(); i++) {
 		GAnim *anim = (GAnim *)*_animTable->elementAt(i);
-
 		if (anim) {
 			uint32 flags = anim->getFlags();
-
 			if ((flags & kAnimFlagPlaying) != 0 && (flags & (kAnimFlagPaused | kAnimFlagOwnerAdvances)) == 0)
 				anim->advance(elapsed, 0);
 		}
@@ -89,7 +70,6 @@ void Gk3Engine::updateResources(uint32 elapsed) {
 
 	for (int32 i = 0; i < _effectTable->getCount(); i++) {
 		GMorph *morph = (GMorph *)*_effectTable->elementAt(i);
-
 		if (morph) {
 			if (morph->_currentFrame < morph->_frameCount - 1)
 				morph->advance(elapsed);

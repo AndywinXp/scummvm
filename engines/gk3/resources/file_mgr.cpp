@@ -19,6 +19,7 @@
  *
  */
 
+#include "gk3/gk3.h"
 #include "gk3/resources/file_mgr.h"
 
 namespace Gk3 {
@@ -277,6 +278,20 @@ void FileMgr::insertManager(int index, GFileMgr *manager) {
 
 void FileMgr::appendManager(GFileMgr *manager) {
 	insertManager((int)_managers.size(), manager);
+}
+
+void FileMgr::dump() {
+	if (!Gk3Engine::isDeveloperMode())
+		return;
+
+	for (uint i = 0; i < _managers.size(); i++) {
+		g_engine->logMessage("--- FileMgr: Dumping GFileMgr #%d (%s) ---\n\n", (int)i, _managers[i]->getClassName());
+		_managers[i]->dump();
+	}
+}
+
+const char *FileMgr::getClassName() const {
+	return "FileMgr";
 }
 
 } // End of namespace Gk3

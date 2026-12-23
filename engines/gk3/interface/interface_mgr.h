@@ -97,6 +97,9 @@ public:
 	static Layer *getTopOrPendingLayer();
 
 	UITranslator *getUITranslator() const { return _uiTranslator; }
+	Cursor *getCursor() const { return _cursor; }
+	Layer *getGlobalLayer() const { return _globalLayer; }
+	Layer *getPausingGlobalLayer() const { return _pausingGlobalLayer; }
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(InterfaceMgr *object, Persist *persist, int version);
@@ -104,15 +107,27 @@ public:
 	static ClassInfo *initClassInfo();
 
 private:
+	friend class Button;
+	friend class ConsoleDisplay;
 	friend class Control;
 	friend class Cursor;
+	friend class DialogueMgr;
 	friend class HideCursor;
 	friend class HookControl;
 	friend class LayerMgr;
 	friend class LayerPop;
 	friend class LayerPush;
+	friend class LockedDragUtil;
+	friend class MoveResizeUtil;
 	friend class ParentControl;
+	friend class ReportIndicator;
 	friend class Scene;
+	friend class SidneyButton;
+	friend class SidneyMenu;
+	friend class SidneyMenuName;
+	friend class SidneyStickyButton;
+	friend class SingleLineEditBox;
+	friend class SndTrack;
 	friend class StageMgr;
 	friend class WaitCursor;
 

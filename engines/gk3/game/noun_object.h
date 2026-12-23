@@ -25,12 +25,14 @@
 #include "common/scummsys.h"
 #include "common/str.h"
 
+#include "gk3/game/script_record.h"
 #include "gk3/game/std_deque.h"
 
 namespace Gk3 {
 
 class ActionEntry;
 class ClassInfo;
+class CountedProgressScreen;
 class NounNode;
 class Persist;
 
@@ -53,6 +55,8 @@ public:
 	bool findActionByCase(int verb, int caseId, ActionEntry *entry);
 	bool hasAction(int verb);
 	int getDefaultVerb();
+	int32 collectScripts(ScriptRecordMap *scripts);
+	void verifyScripts(CountedProgressScreen *progress, ScriptRecordMap *scripts);
 	Common::String toString() const;
 
 	int getId() const { return _noun; }

@@ -37,6 +37,7 @@ public:
 
 	void pushHook(Control *hook);
 	void popHook();
+	Control *getTopHook() const { return _hookStack.back(); }
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(StackedHookControl *object, Persist *persist, int version);

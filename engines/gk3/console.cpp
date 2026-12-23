@@ -34,19 +34,19 @@
 
 namespace Gk3 {
 
-Console::Console() : GUI::Debugger() {
-	registerCmd("listresources", WRAP_METHOD(Console, cmdListResources));
-	registerCmd("showimage", WRAP_METHOD(Console, cmdShowImage));
+Gk3Debugger::Gk3Debugger() : GUI::Debugger() {
+	registerCmd("listresources", WRAP_METHOD(Gk3Debugger, cmdListResources));
+	registerCmd("showimage", WRAP_METHOD(Gk3Debugger, cmdShowImage));
 }
 
-Console::~Console() {
+Gk3Debugger::~Gk3Debugger() {
 }
 
-bool Console::lessIgnoreCase(const Common::String &first, const Common::String &second) {
+bool Gk3Debugger::lessIgnoreCase(const Common::String &first, const Common::String &second) {
 	return first.compareToIgnoreCase(second) < 0;
 }
 
-bool Console::cmdListResources(int argc, const char **argv) {
+bool Gk3Debugger::cmdListResources(int argc, const char **argv) {
 	BarnFileMgr *barnFileMgr = g_engine->getBarnFileMgr();
 	if (!barnFileMgr) {
 		debugPrintf("The barn file manager is not available\n");
@@ -87,7 +87,7 @@ bool Console::cmdListResources(int argc, const char **argv) {
 	return true;
 }
 
-bool Console::cmdShowImage(int argc, const char **argv) {
+bool Gk3Debugger::cmdShowImage(int argc, const char **argv) {
 	if (argc < 2) {
 		debugPrintf("Usage: showimage <resource name>\n");
 		return true;

@@ -35,7 +35,6 @@ class Viewport;
 class ModelRectRecorder {
 public:
 	ModelRectRecorder(Viewport *viewport, RectList *clipRects, RectList *dirtyRects, bool incremental);
-	~ModelRectRecorder();
 
 	void recordModel(ModelObject *model);
 	void recordHandle(int handle);

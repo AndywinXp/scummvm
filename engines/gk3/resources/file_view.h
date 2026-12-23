@@ -29,6 +29,7 @@
 namespace Gk3 {
 
 class DataSource;
+class ReportScope;
 
 class FileView : public Releasable {
 public:
@@ -50,6 +51,7 @@ public:
 	void touchPages(int32 offset, int32 count);
 	byte *getPointer();
 	const byte *getPointer() const;
+	void dump(const ReportScope *parent);
 
 	int getUseCount() const { return _useCount; }
 	int addUseCount() { return ++_useCount; }

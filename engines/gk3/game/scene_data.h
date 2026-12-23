@@ -31,6 +31,7 @@
 #include "gk3/base/vec2.h"
 #include "gk3/base/vec3.h"
 #include "gk3/config/string_less_no_case.h"
+#include "gk3/game/actor.h"
 #include "gk3/game/std_deque.h"
 #include "gk3/graphics/model_group.h"
 
@@ -60,11 +61,6 @@ struct StdDequeCompare<ModelObject *> {
 template<>
 struct StdDequeCompare<AnimGasProp *> {
 	static bool same(AnimGasProp *const &first, AnimGasProp *const &second);
-};
-
-template<>
-struct StdDequeCompare<Actor *> {
-	static bool same(Actor *const &first, Actor *const &second);
 };
 
 template<>
@@ -99,6 +95,7 @@ public:
 	int getGraphicsScene() const { return _curScene; }
 	void setGraphicsScene(int scene) { _curScene = scene; }
 	const Common::String &getFloorName() const { return _floorName; }
+	void setFloorName(const Common::String &name) { _floorName = name; }
 	const Common::String &getDefaultCam() const { return _defaultCam; }
 	float getDefaultFov() const { return _defaultFov; }
 	Collision *getCollision() const { return _collision; }
@@ -110,6 +107,10 @@ public:
 	const StdDeque<Common::String> &getSoundTracks() const { return _soundTracks; }
 	const Common::StableMap<Common::String, ModelGroup, StringLessNoCase> &getGroups() const { return _groups; }
 	Common::StableMap<Common::String, Position *, StringLessNoCase> &getPositions() { return _positions; }
+	StdDeque<Actor *> &getActors() { return _actors; }
+	const StdDeque<Actor *> &getActors() const { return _actors; }
+	const StdDeque<ModelObject *> &getModelObjects() const { return _modelObjects; }
+	const StdDeque<AnimGasProp *> &getAnimGasProps() const { return _animGasProps; }
 
 private:
 	friend class Camera;
