@@ -79,11 +79,17 @@ SysExports::SysExports() {
 	const SysExport *rows[kSysExportRowCount];
 	int32 count = 0;
 	bool developer = Gk3Engine::isDeveloperMode();
+	bool demo = g_engine->isDemo();
 
 	for (int32 i = 0; i < 117; i++) {
-		rows[count++] = &kCommandRows1[i];
-		rows[count++] = &kCommandRows2[i];
-		rows[count++] = &kCommandRows3[i];
+		if (!demo || i != kSysExportDemoAbsentDoesSidneyFileExist)
+			rows[count++] = &kCommandRows1[i];
+
+		if (!demo || (i != kSysExportDemoAbsentShowBinocs && i != kSysExportDemoAbsentShowDrivingInterface && i != kSysExportDemoAbsentShowSidney))
+			rows[count++] = &kCommandRows2[i];
+
+		if (!demo || (i != kSysExportDemoAbsentFollowOnDrivingMap && i != kSysExportDemoAbsentSidneySearchLoadSubject))
+			rows[count++] = &kCommandRows3[i];
 
 		if (developer || i < kSysExportDeveloperRowFirst || i >= kSysExportDeveloperRowFirst + kSysExportDeveloperRowCount)
 			rows[count++] = &kCommandRows4[i];

@@ -36,6 +36,13 @@ enum {
 	kSysExportProductionRowCount = 455,
 	kSysExportDeveloperRowFirst = 99,
 	kSysExportDeveloperRowCount = 13,
+	kSysExportDemoRowCount = 449,
+	kSysExportDemoAbsentDoesSidneyFileExist = 104,
+	kSysExportDemoAbsentShowBinocs = 13,
+	kSysExportDemoAbsentShowDrivingInterface = 15,
+	kSysExportDemoAbsentShowSidney = 17,
+	kSysExportDemoAbsentFollowOnDrivingMap = 106,
+	kSysExportDemoAbsentSidneySearchLoadSubject = 113,
 	kSysExportMaxParams = 9
 };
 

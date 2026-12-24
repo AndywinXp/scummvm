@@ -772,7 +772,7 @@ void ClassInfo::registerNativeSizes() {
 		ClassInfo *info = findByName(sizes[i].className);
 
 		if (!info) {
-			if (Gk3Engine::isDeveloperMode())
+			if (Gk3Engine::isDeveloperMode() && !g_engine->isDemo())
 				warning("ClassInfo::registerNativeSizes(): class '%s' is not registered", sizes[i].className);
 
 			continue;
@@ -804,6 +804,7 @@ ClassInfo *Gk3Engine::initGEngineClassInfo() {
 
 void Gk3Engine::registerClasses() {
 	bool developer = isDeveloperMode();
+	bool demo = isDemo();
 
 	ActionData::initClassInfo();
 	TopicPopupCallback::initClassInfo();
@@ -814,7 +815,10 @@ void Gk3Engine::registerClasses() {
 	ActorLookit::initClassInfo();
 	ActorSchedule::initClassInfo();
 	ActorWalker::initClassInfo();
-	AngelScene::initClassInfo();
+
+	if (!demo)
+		AngelScene::initClassInfo();
+
 	AnimatedControl::initClassInfo();
 	AnimRecord::initClassInfo();
 	Animator::initClassInfo();
@@ -854,10 +858,14 @@ void Gk3Engine::registerClasses() {
 	AutoScript::initClassInfo();
 	BackgroundControl::initClassInfo();
 	BarnFileMgr::initClassInfo();
-	BinocsController::initClassInfo();
-	BinocsLayer::initClassInfo();
-	BridgeViewport::initClassInfo();
-	BridgeScene::initClassInfo();
+
+	if (!demo) {
+		BinocsController::initClassInfo();
+		BinocsLayer::initClassInfo();
+		BridgeViewport::initClassInfo();
+		BridgeScene::initClassInfo();
+	}
+
 	Button::initClassInfo();
 	ToggleButton::initClassInfo();
 	HoldButton::initClassInfo();
@@ -875,8 +883,12 @@ void Gk3Engine::registerClasses() {
 	CameraAngleMgr::initClassInfo();
 	Caption::initClassInfo();
 	CaptionMgr::initClassInfo();
-	ChessScene::initClassInfo();
-	CircleScene::initClassInfo();
+
+	if (!demo) {
+		ChessScene::initClassInfo();
+		CircleScene::initClassInfo();
+	}
+
 	CloseUpLayer::initClassInfo();
 	Collision::initClassInfo();
 	StaticConfig::initClassInfo();
@@ -908,7 +920,10 @@ void Gk3Engine::registerClasses() {
 	ConversationData::initClassInfo();
 	Conversation::initClassInfo();
 	ConversationMgr::initClassInfo();
-	CoordinateDeviceScene::initClassInfo();
+
+	if (!demo)
+		CoordinateDeviceScene::initClassInfo();
+
 	CScript::initClassInfo();
 	Cursor::initClassInfo();
 	FakeControl::initClassInfo();
@@ -931,15 +946,19 @@ void Gk3Engine::registerClasses() {
 	DialogueLine::initClassInfo();
 	DialogueSeq::initClassInfo();
 	DialogueMgr::initClassInfo();
-	PathLink::initClassInfo();
-	PathSegment::initClassInfo();
-	PathNode::initClassInfo();
-	PathFollower::initClassInfo();
-	APathFinder::initClassInfo();
-	FinderStack::initClassInfo();
-	FinderNode::initClassInfo();
-	DrivingLayer::initClassInfo();
-	DrivingHotspot::initClassInfo();
+
+	if (!demo) {
+		PathLink::initClassInfo();
+		PathSegment::initClassInfo();
+		PathNode::initClassInfo();
+		PathFollower::initClassInfo();
+		APathFinder::initClassInfo();
+		FinderStack::initClassInfo();
+		FinderNode::initClassInfo();
+		DrivingLayer::initClassInfo();
+		DrivingHotspot::initClassInfo();
+	}
+
 	SingleLineEditBox::initClassInfo();
 	MultiLineEditBox::initClassInfo();
 	BroadcastTarget::initClassInfo();
@@ -976,7 +995,10 @@ void Gk3Engine::registerClasses() {
 	}
 
 	HeadTurn::initClassInfo();
-	HolyScene::initClassInfo();
+
+	if (!demo)
+		HolyScene::initClassInfo();
+
 	HookControl::initClassInfo();
 	StackedHookControl::initClassInfo();
 	Inset::initClassInfo();
@@ -995,10 +1017,14 @@ void Gk3Engine::registerClasses() {
 	ListItem::initClassInfo();
 	TextBox::initClassInfo();
 	TitleBar::initClassInfo();
-	LoadSaveLayer::initClassInfo();
-	LoadGameLayer::initClassInfo();
-	SaveGameLayer::initClassInfo();
-	SaveGameEditControl::initClassInfo();
+
+	if (!demo) {
+		LoadSaveLayer::initClassInfo();
+		LoadGameLayer::initClassInfo();
+		SaveGameLayer::initClassInfo();
+		SaveGameEditControl::initClassInfo();
+	}
+
 	LSRLayer::initClassInfo();
 	Menu::initClassInfo();
 	PauseLayer::initClassInfo();
@@ -1072,66 +1098,70 @@ void Gk3Engine::registerClasses() {
 	ScrollThumb::initClassInfo();
 	ScrollBar::initClassInfo();
 	SheepEngine::initClassInfo();
-	AutoInputDialog::initClassInfo();
-	ZoomWindow::initClassInfo();
-	LanguageChooser::initClassInfo();
-	AnalyseWindow::initClassInfo();
-	AnagramWindow::initClassInfo();
-	SidneyContentNodeImage::initClassInfo();
-	SidneyContentNodeList::initClassInfo();
-	SidneyContentNodeText::initClassInfo();
-	SidneyContentNode::initClassInfo();
-	SidneyContentNodeP::initClassInfo();
-	SidneyEMailFile::initClassInfo();
-	SidneyContentWindow::initClassInfo();
-	SidneyEMailScreen::initClassInfo();
-	EMailForm::initClassInfo();
-	EMailInfo::initClassInfo();
-	EMailText::initClassInfo();
-	EMailButtons::initClassInfo();
-	SolomonLayout::initClassInfo();
-	HermeticalSymbols::initClassInfo();
-	SidneyMainScreen::initClassInfo();
-	SidneyMakeIDScreen::initClassInfo();
-	IDMaker::initClassInfo();
-	SidneyMapScreen::initClassInfo();
-	SidneyMainMap::initClassInfo();
-	SidneyScrollMap::initClassInfo();
-	SidneyPrimitive::initClassInfo();
-	SidneyLine::initClassInfo();
-	SidneyPoint::initClassInfo();
-	SidneyCircle::initClassInfo();
-	SidneyGrid::initClassInfo();
-	SidneySquare::initClassInfo();
-	SidneyHexagram::initClassInfo();
-	SidneySerpent::initClassInfo();
-	SidneyTheSite::initClassInfo();
-	SidneyButton::initClassInfo();
-	SidneyStickyButton::initClassInfo();
-	SidneyMenu::initClassInfo();
-	SidneyMenuName::initClassInfo();
-	SidneyMessageBox::initClassInfo();
-	SidneyListBoxData::initClassInfo();
-	SidneyListBox::initClassInfo();
-	SidneyTitleBar::initClassInfo();
-	SidneyControl::initClassInfo();
-	SidneyTextControl::initClassInfo();
-	SidneyStatusMessage::initClassInfo();
-	SidneyWindow::initClassInfo();
-	SidneyMgr::initClassInfo();
-	SidneyFile::initClassInfo();
-	SidneyFingerprintFile::initClassInfo();
-	SidneySearchScreen::initClassInfo();
-	SidneySearchEditControl::initClassInfo();
-	SearchWindow::initClassInfo();
-	SidneySuspectsScreen::initClassInfo();
-	LinkWindow::initClassInfo();
-	MatchWindow::initClassInfo();
-	SidneyTranslateScreen::initClassInfo();
-	TranslateWindow::initClassInfo();
-	ArcadiaYesNoBox::initClassInfo();
-	ArcadiaInputBox::initClassInfo();
-	ArcadiaEditControl::initClassInfo();
+
+	if (!demo) {
+		AutoInputDialog::initClassInfo();
+		ZoomWindow::initClassInfo();
+		LanguageChooser::initClassInfo();
+		AnalyseWindow::initClassInfo();
+		AnagramWindow::initClassInfo();
+		SidneyContentNodeImage::initClassInfo();
+		SidneyContentNodeList::initClassInfo();
+		SidneyContentNodeText::initClassInfo();
+		SidneyContentNode::initClassInfo();
+		SidneyContentNodeP::initClassInfo();
+		SidneyEMailFile::initClassInfo();
+		SidneyContentWindow::initClassInfo();
+		SidneyEMailScreen::initClassInfo();
+		EMailForm::initClassInfo();
+		EMailInfo::initClassInfo();
+		EMailText::initClassInfo();
+		EMailButtons::initClassInfo();
+		SolomonLayout::initClassInfo();
+		HermeticalSymbols::initClassInfo();
+		SidneyMainScreen::initClassInfo();
+		SidneyMakeIDScreen::initClassInfo();
+		IDMaker::initClassInfo();
+		SidneyMapScreen::initClassInfo();
+		SidneyMainMap::initClassInfo();
+		SidneyScrollMap::initClassInfo();
+		SidneyPrimitive::initClassInfo();
+		SidneyLine::initClassInfo();
+		SidneyPoint::initClassInfo();
+		SidneyCircle::initClassInfo();
+		SidneyGrid::initClassInfo();
+		SidneySquare::initClassInfo();
+		SidneyHexagram::initClassInfo();
+		SidneySerpent::initClassInfo();
+		SidneyTheSite::initClassInfo();
+		SidneyButton::initClassInfo();
+		SidneyStickyButton::initClassInfo();
+		SidneyMenu::initClassInfo();
+		SidneyMenuName::initClassInfo();
+		SidneyMessageBox::initClassInfo();
+		SidneyListBoxData::initClassInfo();
+		SidneyListBox::initClassInfo();
+		SidneyTitleBar::initClassInfo();
+		SidneyControl::initClassInfo();
+		SidneyTextControl::initClassInfo();
+		SidneyStatusMessage::initClassInfo();
+		SidneyWindow::initClassInfo();
+		SidneyMgr::initClassInfo();
+		SidneyFile::initClassInfo();
+		SidneyFingerprintFile::initClassInfo();
+		SidneySearchScreen::initClassInfo();
+		SidneySearchEditControl::initClassInfo();
+		SearchWindow::initClassInfo();
+		SidneySuspectsScreen::initClassInfo();
+		LinkWindow::initClassInfo();
+		MatchWindow::initClassInfo();
+		SidneyTranslateScreen::initClassInfo();
+		TranslateWindow::initClassInfo();
+		ArcadiaYesNoBox::initClassInfo();
+		ArcadiaInputBox::initClassInfo();
+		ArcadiaEditControl::initClassInfo();
+	}
+
 	SifData::initClassInfo();
 	SndTrack::initClassInfo();
 	SoundTrackPauseCookie::initClassInfo();
@@ -1178,6 +1208,9 @@ void Gk3Engine::registerClasses() {
 
 	if (!isDeveloperMode())
 		ClassInfo::registerProductionSizes();
+
+	if (demo)
+		ClassInfo::findByName("LayerMgr")->setInstanceSize(72);
 
 	ClassInfo::registerContainedRecords(isDeveloperMode());
 

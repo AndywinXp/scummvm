@@ -163,14 +163,16 @@ void TitleLayer::onNotifyTarget(int message) {
 		g_engine->getMovieLayer()->play("Intro.bik", &notify, true, true, true);
 	} else if (message == 1) {
 		g_engine->doFrame(0, 0, 1);
-		g_engine->setCurrentDisc(1, 0);
+
+		if (!g_engine->isDemo())
+			g_engine->setCurrentDisc(1, 0);
 
 		Notify notify;
 
 		notify.setAutoSend(true);
 		app->getSoundTrackMgr()->stopTrack("TitleTheme", &notify);
 		app->getStageMgr()->startNewGame(nullptr);
-	} else if (message == 2) {
+	} else if (message == 2 && !g_engine->isDemo()) {
 		app->getLayerMgr()->push(9, 1);
 	} else if (message == 3) {
 		app->requestClose(true, false);
@@ -204,7 +206,7 @@ void TitleLayer::onLayerActivated(Layer *layer, Layer *other) {
 			break;
 		}
 
-		if (g_engine->getRegistry()->isFirstRun()) {
+		if (!g_engine->isDemo() && g_engine->getRegistry()->isFirstRun()) {
 			g_engine->setCurrentDisc(1, 0);
 			_mode = 1;
 		} else {
@@ -335,6 +337,9 @@ void TitleLayer::layoutButtons() {
 }
 
 void TitleLayer::updateRestoreButton() {
+	if (g_engine->isDemo())
+		return;
+
 	_buttons[2]->setActive(LoadSaveLayer::anySaveGameExists());
 }
 

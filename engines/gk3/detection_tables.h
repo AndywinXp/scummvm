@@ -147,6 +147,18 @@ const ADGameDescription gameDescriptions[] = {
 		GUIO0()
 	},
 
+	// English demo
+	{
+		"gk3",
+		"Demo",
+		AD_ENTRY2s("Gk3demo.exe", "bea24a8c5133f70e80f6e0d3b79d6e2f", 2719795,
+				   "Gk3demo.brn", "4704579ab651d0916bb1525c949f54a5", 58388256),
+		Common::EN_ANY,
+		Common::kPlatformWindows,
+		ADGF_DEMO | ADGF_UNSTABLE,
+		GUIO0()
+	},
+
 	AD_TABLE_END_MARKER
 };
 

@@ -22,6 +22,7 @@
 #include "common/textconsole.h"
 #include "common/util.h"
 
+#include "gk3/gk3.h"
 #include "gk3/persist/class_info.h"
 
 namespace Gk3 {
@@ -2378,7 +2379,9 @@ void ClassInfo::registerProductionSizes() {
 		ClassInfo *info = findByName(sizes[i].className);
 
 		if (!info) {
-			warning("ClassInfo::registerProductionSizes(): class '%s' is not registered", sizes[i].className);
+			if (!g_engine->isDemo())
+				warning("ClassInfo::registerProductionSizes(): class '%s' is not registered", sizes[i].className);
+
 			continue;
 		}
 
@@ -2422,7 +2425,9 @@ void ClassInfo::registerContainedRecords(bool developerMode) {
 		ClassInfo *info = findByName(tables[i].className);
 
 		if (!info) {
-			warning("ClassInfo::registerContainedRecords(): class '%s' is not registered", tables[i].className);
+			if (!g_engine->isDemo())
+				warning("ClassInfo::registerContainedRecords(): class '%s' is not registered", tables[i].className);
+
 			continue;
 		}
 

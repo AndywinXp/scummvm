@@ -53,7 +53,7 @@ public:
 	int onDrag(const Point *point, const Point *delta, int buttons) override;
 	int onDragEnd(const Point *point, int buttons) override;
 	void invalidate() override;
-	void onEventType3(int kind, void *data) override;
+	void onSettingChangedEvent(int kind, void *data) override;
 
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(ActionSkipper *object, Persist *persist, int version);

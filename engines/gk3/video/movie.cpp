@@ -32,6 +32,7 @@
 
 #include "gk3/gk3.h"
 #include "gk3/graphics/g_surface.h"
+#include "gk3/graphics/hw_renderer/hw_types.h"
 #include "gk3/graphics/sprite.h"
 #include "gk3/persist/persist.h"
 #include "gk3/resources/file_mgrs.h"
@@ -531,9 +532,18 @@ void GBinkMovie::setScaleMode(int mode) {
 }
 
 void GBinkMovie::createStretchSurface() {
+	bool hardwareStretchBlitSystem = g_engine->getHardwareStretchBlitSystem();
+
+	if (g_engine->isSoftwareRenderer()) {
+		HwDeviceCaps caps;
+
+		HwDeviceInfo::applyHardwareOverrides(&caps, false);
+		hardwareStretchBlitSystem = caps.hardwareStretchBlitSystem;
+	}
+
 	_stretchAllowed = true;
 
-	if (_scaleMode != 2) {
+	if (!hardwareStretchBlitSystem && _scaleMode != 2) {
 		_stretchAllowed = false;
 
 		if (_scaleMode != 1 && _decoder) {

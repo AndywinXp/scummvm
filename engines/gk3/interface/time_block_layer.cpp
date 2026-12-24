@@ -236,7 +236,7 @@ void TimeBlockLayer::onNotifyTarget(int message) {
 		StageMgr::setDiscForTimeblock(_exitTime);
 		setShowTimeblock(false);
 		playTimeBlockMovie(1);
-	} else if (message == 3) {
+	} else if (message == 3 && !g_engine->isDemo()) {
 		app->getLayerMgr()->push(14, 1);
 	}
 }

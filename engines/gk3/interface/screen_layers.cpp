@@ -412,7 +412,7 @@ void DeathLayer::onLayerActivated(Layer *layer, Layer *other) {
 	g_engine->getApp()->getSoundTrackMgr()->playTrack("TempleDeathTag.STK", true);
 
 	App *app = g_engine->getApp();
-	if (app->getLayerMgr()->indexOf(layer) != 9) {
+	if (g_engine->isDemo() || app->getLayerMgr()->indexOf(layer) != 9) {
 		int location = app->getStageMgr()->getCurrentLocation();
 
 		if (app->getActionMgr()->canPlayAction())
@@ -435,7 +435,7 @@ void DeathLayer::onNotifyTarget(int message) {
 	if (message == 0) {
 		app->getLayerMgr()->popIfTopMode1(19);
 		app->getActionMgr()->playSheepFunction(Gk3Engine::locationToCode(app->getStageMgr()->getCurrentLocation()), "PostDeath$", false, nullptr);
-	} else if (message == 1) {
+	} else if (message == 1 && !g_engine->isDemo()) {
 		app->getLayerMgr()->push(9, 1);
 	} else if (message == 2) {
 		app->getLayerMgr()->push(3, 0);
@@ -486,6 +486,9 @@ void DeathLayer::layoutButtons() {
 }
 
 void DeathLayer::updateRestoreButton() {
+	if (g_engine->isDemo())
+		return;
+
 	g_engine->getLoadGameLayer();
 	_buttonRestore.setActive(LoadSaveLayer::anySaveGameExists());
 }

@@ -525,13 +525,13 @@ void BroadcastTarget::dispatchEvent(const RefPtr<InterfaceEvent> &event) {
 	case 3: {
 		SettingChangedEvent *typedEvent = static_cast<SettingChangedEvent *>(action);
 
-		onEventType3(typedEvent->getKind(), typedEvent->getValuePointer());
+		onSettingChangedEvent(typedEvent->getKind(), typedEvent->getValuePointer());
 		break;
 	}
 	case 4: {
 		SettingRequestEvent *typedEvent = static_cast<SettingRequestEvent *>(action);
 
-		onEventType4(typedEvent->getKind(), typedEvent->getValuePointer());
+		onSettingRequestEvent(typedEvent->getKind(), typedEvent->getValuePointer());
 		break;
 	}
 	case 5: {
@@ -587,10 +587,10 @@ void BroadcastTarget::onDisable(int value) {
 void BroadcastTarget::update(uint32 now) {
 }
 
-void BroadcastTarget::onEventType3(int kind, void *data) {
+void BroadcastTarget::onSettingChangedEvent(int kind, void *data) {
 }
 
-void BroadcastTarget::onEventType4(int kind, void *data) {
+void BroadcastTarget::onSettingRequestEvent(int kind, void *data) {
 }
 
 void BroadcastTarget::onLayerOpening(Layer *layer, Layer *other) {

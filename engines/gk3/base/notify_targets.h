@@ -53,8 +53,8 @@ public:
 	virtual void onEnable(int value);
 	virtual void onDisable(int value);
 	virtual void update(uint32 now);
-	virtual void onEventType3(int kind, void *data);
-	virtual void onEventType4(int kind, void *data);
+	virtual void onSettingChangedEvent(int kind, void *data);
+	virtual void onSettingRequestEvent(int kind, void *data);
 	virtual void onLayerOpening(Layer *layer, Layer *other);
 	virtual void onLayerActivated(Layer *layer, Layer *other);
 	virtual void onLayerDeactivated(Layer *layer, Layer *other);
@@ -264,7 +264,6 @@ public:
 
 	void onPeerDestroyed(Multilink *other) override;
 
-	void registerRttiInstance();
 	static Subject *createInstance();
 	static ClassInfo *initClassInfo();
 	static ClassInfo *initDevSubjectClassInfo();

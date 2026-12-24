@@ -705,7 +705,7 @@ void RCBar::onGameProgressEvent(int value) {
 		return;
 	case 8:
 	case 10:
-		if (_topLayer == 4) {
+		if (_topLayer == 4 && !g_engine->isDemo()) {
 			if (app->getGameState()->isIdleState() && !app->getDialogueMgr()->isSequencePlaying()) {
 				_inventoryButton->setActive(true);
 				_hintButton->setActive(true);
@@ -837,7 +837,7 @@ void RCBar::createButtons() {
 	if (app->getStageMgr()->getStage())
 		enabledByState = !isBusy();
 
-	switch (_topLayer) {
+	switch (g_engine->isDemo() && _topLayer == 4 ? 0 : _topLayer) {
 	case 4: {
 		if (g_engine->isChineseBuild()) {
 			addButton(2, enabledByState);
@@ -864,7 +864,7 @@ void RCBar::createButtons() {
 	case 8:
 	case 15:
 	default:
-		if (_topLayer == 16) {
+		if (_topLayer == 16 && !g_engine->isDemo()) {
 			addButton(0, enabledByState);
 
 			if (app->getStageMgr()->getEgo() == 507)
@@ -960,7 +960,7 @@ void RCBar::createButtons() {
 void RCBar::createCurrentItemButton() {
 	int egoItem = g_engine->getApp()->getFlagMgr()->getEgoItem();
 	if (egoItem) {
-		if (_topLayer != 4 && _topLayer != 5) {
+		if ((_topLayer != 4 || g_engine->isDemo()) && _topLayer != 5) {
 			addChildLast(&_currentItemButton, true);
 
 			int sprite = g_engine->getSprite(g_engine->getInventoryLayer()->getItemSpriteName3(egoItem).c_str(), 0, 0);
@@ -1183,7 +1183,7 @@ void RCBar::exitLayer() {
 
 	if (_topLayer == 7) {
 		app->getStageMgr()->getStage()->hideInset();
-	} else if (_topLayer == 4) {
+	} else if (_topLayer == 4 && !g_engine->isDemo()) {
 		DrivingLayer *driving = static_cast<DrivingLayer *>(*app->getLayerMgr()->getLayerSlot(4, true));
 		if (!driving->getFollowMode())
 			app->getStageMgr()->setLocation(app->getStageMgr()->getLastLocation(), app->getStageMgr()->getCurrentTime(), false, nullptr);
@@ -1223,14 +1223,17 @@ void RCBar::toggleCinematics() {
 
 void RCBar::showHint() {
 	App *app = g_engine->getApp();
-	if (app->getStageMgr()->getEgo() == 507 || app->getLayerMgr()->getTopLayerIndex() == 4) {
-		DrivingLayer *driving = static_cast<DrivingLayer *>(*app->getLayerMgr()->getLayerSlot(4, true));
 
-		driving->showHints();
-	} else {
-		SidneyMgr *sidney = static_cast<SidneyMgr *>(*app->getLayerMgr()->getLayerSlot(16, true));
+	if (!g_engine->isDemo()) {
+		if (app->getStageMgr()->getEgo() == 507 || app->getLayerMgr()->getTopLayerIndex() == 4) {
+			DrivingLayer *driving = static_cast<DrivingLayer *>(*app->getLayerMgr()->getLayerSlot(4, true));
 
-		sidney->showHint();
+			driving->showHints();
+		} else {
+			SidneyMgr *sidney = static_cast<SidneyMgr *>(*app->getLayerMgr()->getLayerSlot(16, true));
+
+			sidney->showHint();
+		}
 	}
 
 	Notify notify(RCBarPopper::getInstance()->getHandle(), -111);
@@ -1343,6 +1346,9 @@ OptionsBar::OptionsBar(RefPtr<RCBarData> spec) : ParentControl(), GNotifyTarget(
 		if (buttonSpec.notifyCode == 1)
 			_restore = button;
 
+		if (g_engine->isDemo() && (buttonSpec.notifyCode == 0 || buttonSpec.notifyCode == 1))
+			button->setActive(false);
+
 		button->setToolTipFromConfig((Common::String("tb_") + RCBarData::optionsBarButtonNames[i]).c_str());
 
 		if (Gk3Engine::isDeveloperMode()) {
@@ -1415,8 +1421,11 @@ void OptionsBar::hide() {
 }
 
 void OptionsBar::refreshState() {
-	g_engine->getLoadGameLayer();
-	_restore->setActive(LoadSaveLayer::anySaveGameExists());
+	if (!g_engine->isDemo()) {
+		g_engine->getLoadGameLayer();
+		_restore->setActive(LoadSaveLayer::anySaveGameExists());
+	}
+
 	setSliderPercent(g_engine->getChannelVolume(16));
 }
 
@@ -1520,10 +1529,14 @@ void OptionsBar::update(uint32 now) {
 void OptionsBar::onNotifyTarget(int code) {
 	switch (code) {
 	case 0:
-		openSaveGameLayer();
+		if (!g_engine->isDemo())
+			openSaveGameLayer();
+
 		break;
 	case 1:
-		openLoadGameLayer();
+		if (!g_engine->isDemo())
+			openLoadGameLayer();
+
 		break;
 	case 2:
 		toggleAdvancedPanel();
@@ -1672,7 +1685,7 @@ void RCBarPopper::showStatusText() {
 	if (g_engine->isChineseBuild())
 		show = (topLayer == 15 || topLayer == 16) && !_status;
 	else
-		show = topLayer != 4 && topLayer != 12;
+		show = (topLayer != 4 || g_engine->isDemo()) && topLayer != 12;
 
 	if (show) {
 		if (_status)

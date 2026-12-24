@@ -196,7 +196,7 @@ int ActionSkipper::onKeyDown(int key, int modifiers) {
 	return 0;
 }
 
-void ActionSkipper::onEventType3(int kind, void *data) {
+void ActionSkipper::onSettingChangedEvent(int kind, void *data) {
 	if (kind == 1) {
 		if (*(uint8 *)data)
 			clearHook();

@@ -540,12 +540,15 @@ bool FlagMgr::canAdvanceTimeblock(int *location, int unusedLocation, int timeblo
 
 	bool success = false;
 
+	if (g_engine->isDemo() && timeblock != 0 && timeblock != 7 && timeblock != 8 && timeblock != 9)
+		return false;
+
 	switch (timeblock) {
 	case 0:
 		success = true;
 		break;
 	case 1:
-		if (*location != 28 || !getNounVerbCount(276, 174) || !getNounVerbCount(1024, 118) || !getNounVerbCount(978, 187))
+		if (*location != 28|| !getNounVerbCount(276, 174) || !getNounVerbCount(1024, 118) || !getNounVerbCount(978, 187))
 			break;
 
 		if (!getNounVerbCount(920, 180) && !getNounVerbCount(881, 180) && !getNounVerbCount(880, 180))

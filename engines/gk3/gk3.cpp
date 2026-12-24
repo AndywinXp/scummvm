@@ -81,6 +81,9 @@ Gk3Engine::Gk3Engine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(
 		break;
 	}
 
+	if (isDemo())
+		_exeBuild = kExeBuildNov1999;
+
 	registerClasses();
 	ActorFace::registerFacesInit();
 	ActorFace::registerFacesFree();

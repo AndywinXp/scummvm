@@ -297,7 +297,7 @@ bool GameLoader::loadGame(ExecutableJournal *journal, const char *fileName) {
 		for (int32 i = 0; i < 8; i++)
 			journal->timestamp[i] = header.getTimestamp()[i];
 
-		if (!restoreCurrentDisc(header.getLastCd()))
+		if (!g_engine->isDemo() && !restoreCurrentDisc(header.getLastCd()))
 			error("GameLoader::loadGame(): the disc of the saved game could not be restored");
 
 		if (binary && header.isCompressedData() && !stream.beginDecompression()) {

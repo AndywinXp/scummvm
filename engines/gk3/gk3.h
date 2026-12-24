@@ -1500,6 +1500,7 @@ public:
 	static Common::String getExeString(int32 id);
 	static Common::String toUtf8(const Common::String &text);
 	bool isNov1999Build() const { return _exeBuild == kExeBuildNov1999; }
+	bool isDemo() const { return (_gameDescription->flags & ADGF_DEMO) != 0; }
 	bool isKoreanBuild() const { return _exeBuild == kExeBuildKorean; }
 	bool isChineseBuild() const { return _exeBuild == kExeBuildChinese; }
 	bool isPortugueseBuild() const { return _exeBuild == kExeBuildPortuguese; }

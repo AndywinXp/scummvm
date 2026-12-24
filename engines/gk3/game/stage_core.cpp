@@ -117,7 +117,12 @@ Stage::Stage(int location, int timeblock) {
 			app->getFlagMgr()->endCaseLogic();
 	}
 
-	switch (_sifData->_sceneType) {
+	int sceneType = _sifData->_sceneType;
+
+	if (g_engine->isDemo() && sceneType != 7 && sceneType != 10)
+		sceneType = 0;
+
+	switch (sceneType) {
 	case 1:
 		_scene = new BridgeScene();
 		break;
@@ -804,11 +809,16 @@ void StageMgr::snapshotScreenForTransition() {
 }
 
 int StageMgr::startNewGame(const Notify *notify) {
-	g_engine->setCurrentDisc(1, 0);
+	if (!g_engine->isDemo())
+		g_engine->setCurrentDisc(1, 0);
 
 	Notify startNotify(getHandle(), 0x20000);
 
 	g_engine->postNotify(&startNotify);
+
+	if (g_engine->isDemo())
+		return setLocation(14, 8, true, notify);
+
 	return setLocation(30, 1, true, notify);
 }
 

@@ -214,12 +214,12 @@ int UITranslator::onKeyDown(int key, int modifiers) {
 
 		return 0;
 	case 5:
-		if (canQuickSave(topLayerIndex))
+		if (!g_engine->isDemo() && canQuickSave(topLayerIndex))
 			app->getGenerics()->saveGame("fastsave", Gk3Engine::getExeString(0x3F2).c_str());
 
 		return 1;
 	case 6:
-		if (canQuickLoad(topLayerIndex)) {
+		if (!g_engine->isDemo() && canQuickLoad(topLayerIndex)) {
 			if (g_system->getSavefileManager()->exists(GameSaver::makeSaveFilePath("fastsave")))
 				app->getGenerics()->loadGame("fastsave");
 		}
