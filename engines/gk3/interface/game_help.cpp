@@ -64,6 +64,10 @@ void *GameHelpText::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GameHelpText", kInstanceKindHeap);
 }
 
+void GameHelpText::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 GameHelpText *GameHelpText::createInstance() {
 	return new GameHelpText(0);
 }
@@ -260,6 +264,10 @@ ClassInfo *GameHelpLayer::initClassInfo() {
 
 void *GameHelpLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GameHelpLayer", kInstanceKindHeap);
+}
+
+void GameHelpLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 GameHelpLayer *GameHelpLayer::createInstance() {

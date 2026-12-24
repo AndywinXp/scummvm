@@ -51,6 +51,10 @@ void *SidneyGrid::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyGrid", kInstanceKindHeap);
 }
 
+void SidneyGrid::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyGrid *SidneyGrid::createInstance() {
 	return new SidneyGrid(0);
 }
@@ -218,6 +222,10 @@ ClassInfo *SidneyHexagram::initClassInfo() {
 
 void *SidneyHexagram::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyHexagram", kInstanceKindHeap);
+}
+
+void SidneyHexagram::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SidneyHexagram *SidneyHexagram::createInstance() {
@@ -403,6 +411,10 @@ ClassInfo *SidneyLine::initClassInfo() {
 
 void *SidneyLine::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyLine", kInstanceKindHeap);
+}
+
+void SidneyLine::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SidneyLine *SidneyLine::createInstance() {

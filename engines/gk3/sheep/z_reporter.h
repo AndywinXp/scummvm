@@ -44,6 +44,7 @@ public:
 	static ZReporter *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	int getInfos() const { return _infos; }
 	int getWarnings() const { return _warnings; }
@@ -53,11 +54,11 @@ public:
 	void setPrintInfos(bool printInfos) { _printInfos = printInfos; }
 
 protected:
-	int _infos;
-	int _warnings;
-	int _errors;
-	int _fatals;
-	bool _printInfos;
+	int _infos = 0;
+	int _warnings = 0;
+	int _errors = 0;
+	int _fatals = 0;
+	bool _printInfos = false;
 };
 
 class ZBasicReporter : public ZReporter {
@@ -72,6 +73,7 @@ public:
 	static ZBasicReporter *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 };
 
 } // End of namespace Gk3

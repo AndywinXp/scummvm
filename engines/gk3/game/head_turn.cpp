@@ -70,6 +70,10 @@ void *HeadTurn::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "HeadTurn", kInstanceKindTransient);
 }
 
+void HeadTurn::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 void HeadTurn::clear() {
 	delete _animHorizNeg;
 	_animHorizNeg = nullptr;

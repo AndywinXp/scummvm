@@ -65,6 +65,10 @@ void *WalkerBoundaryGizmo::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "WalkerBoundaryGizmo", kInstanceKindHeap);
 }
 
+void WalkerBoundaryGizmo::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 WalkerBoundaryGizmo *WalkerBoundaryGizmo::createInstance() {
 	return new WalkerBoundaryGizmo(0);
 }

@@ -63,6 +63,7 @@ public:
 	static ConfigParser *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	Common::String _filename;
@@ -122,6 +123,7 @@ public:
 	static ConfigFile *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	ConfigFile(const ConfigFile &other);
@@ -150,6 +152,7 @@ public:
 	static StaticConfig *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Common::Array<bool> _boolCache;
@@ -188,17 +191,17 @@ private:
 };
 
 struct GConfigEntry {
-	GConfigEntry *next;
-	GConfigEntry *prev;
-	char *key;
-	char *value;
+	GConfigEntry *next = nullptr;
+	GConfigEntry *prev = nullptr;
+	char *key = nullptr;
+	char *value = nullptr;
 };
 
 struct GConfigSection {
-	GConfigSection *next;
-	GConfigSection *prev;
+	GConfigSection *next = nullptr;
+	GConfigSection *prev = nullptr;
 	GConfigEntry entries;
-	char *name;
+	char *name = nullptr;
 };
 
 class GConfigFile {
@@ -245,6 +248,7 @@ public:
 	static GConfigFile *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	friend class SoundTrackPauseCookie;

@@ -253,7 +253,6 @@ public:
 	bool persistIntVector(const char *name, Common::Array<int32> *vector, int32 kind);
 	bool persistIntRectMap(const char *name, Common::StableMap<int32, Rect> *map, int32 kind);
 
-	// Scene data containers (persist/persist_scene_containers.cpp, persist/persist_deque.h)
 	template<class T>
 	bool persistDeque(const char *name, StdDeque<T> *deque, int32 kind);
 	template<class T>

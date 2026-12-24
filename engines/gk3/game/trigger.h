@@ -51,6 +51,7 @@ public:
 	static void serializeFieldsCallback(Trigger *object, Persist *persist, int version);
 	static Trigger *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 	bool isActiveAt(const Vec2 *posXZ);
@@ -77,6 +78,7 @@ public:
 	static void serializeFieldsCallback(Position *object, Persist *persist, int version);
 	static Position *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 	void dump(const ReportScope *parent) const;
@@ -123,6 +125,7 @@ public:
 	static void serializeFieldsCallback(RegionColl *object, Persist *persist, int version);
 	static RegionColl *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 	void setRegion(const char *name, const Vec4 *rect);
@@ -153,6 +156,7 @@ public:
 	static void serializeFieldsCallback(TriggerColl *object, Persist *persist, int version);
 	static TriggerColl *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 	Trigger *findByNoun(int noun);

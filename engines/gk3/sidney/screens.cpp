@@ -166,6 +166,10 @@ void *SidneyMainScreen::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyMainScreen", kInstanceKindHeap);
 }
 
+void SidneyMainScreen::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyMainScreen *SidneyMainScreen::createInstance() {
 	return new SidneyMainScreen(0);
 }
@@ -751,6 +755,10 @@ void *SidneyMakeIDScreen::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyMakeIDScreen", kInstanceKindHeap);
 }
 
+void SidneyMakeIDScreen::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyMakeIDScreen *SidneyMakeIDScreen::createInstance() {
 	return new SidneyMakeIDScreen(0);
 }
@@ -875,6 +883,10 @@ ClassInfo *SidneyEMailScreen::initClassInfo() {
 
 void *SidneyEMailScreen::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyEMailScreen", kInstanceKindHeap);
+}
+
+void SidneyEMailScreen::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SidneyEMailScreen *SidneyEMailScreen::createInstance() {

@@ -144,6 +144,7 @@ public:
 	static DebugMgr *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	typedef bool (*FlagGetter)(int flag);
@@ -249,6 +250,7 @@ public:
 	static DevControl *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	typedef void (DevControl::*MenuCommandFunction)(int cmd, int arg);

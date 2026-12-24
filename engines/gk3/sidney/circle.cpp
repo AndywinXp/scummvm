@@ -50,6 +50,10 @@ void *SidneyCircle::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyCircle", kInstanceKindHeap);
 }
 
+void SidneyCircle::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyCircle *SidneyCircle::createInstance() {
 	return new SidneyCircle(0);
 }

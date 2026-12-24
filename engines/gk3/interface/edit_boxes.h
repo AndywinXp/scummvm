@@ -88,6 +88,7 @@ public:
 	static SingleLineEditBox *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	Font *_font;
@@ -140,6 +141,7 @@ public:
 	static MultiLineEditBox *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	int32 _caretY;

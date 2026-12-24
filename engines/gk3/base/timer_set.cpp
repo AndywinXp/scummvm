@@ -78,6 +78,10 @@ void *Timer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Timer", kInstanceKindHeap);
 }
 
+void Timer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 void Timer::destroy() {
 	if (_lockCount)
 		_deleteRequested = true;
@@ -278,6 +282,10 @@ void *GenericTimer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GenericTimer", kInstanceKindHeap);
 }
 
+void GenericTimer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 void GenericTimer::serializeFieldsCallback(GenericTimer *object, Persist *persist, int version) {
 	object->serializeFields(persist, version);
 }
@@ -330,6 +338,10 @@ ClassInfo *LocalTimer::initClassInfo() {
 
 void *LocalTimer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "LocalTimer", kInstanceKindHeap);
+}
+
+void LocalTimer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 void LocalTimer::serializeFieldsCallback(LocalTimer *object, Persist *persist, int version) {

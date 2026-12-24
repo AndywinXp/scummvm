@@ -485,7 +485,7 @@ Common::String Gk3Engine::getRasterizerTypeName(int type) {
 	return kRasterizerTypeNames[type];
 }
 
-void Gk3Engine::initGraphics() {
+void Gk3Engine::setupGraphics() {
 	_pauseCookie = new GPauseCookie(false);
 
 	setupDisplay();
@@ -586,7 +586,7 @@ void Gk3Engine::reinitGraphics() {
 	_inFatalError = 0;
 	_initialized = false;
 	initDisplayState();
-	initGraphics();
+	setupGraphics();
 	reloadTextures();
 	reloadSprites();
 	_initialized = true;

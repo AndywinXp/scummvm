@@ -27,9 +27,9 @@ namespace Gk3 {
 typedef void (*AppCallbackFunction)();
 
 struct AppCallback {
-	int event;
-	AppCallbackFunction function;
-	bool oneShot;
+	int event = 0;
+	AppCallbackFunction function = nullptr;
+	bool oneShot = false;
 };
 
 } // End of namespace Gk3

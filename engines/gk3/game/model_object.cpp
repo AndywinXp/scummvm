@@ -145,6 +145,10 @@ void *ModelObject::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ModelObject", kInstanceKindHeap);
 }
 
+void ModelObject::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ModelObject *ModelObject::createInstance() {
 	return new ModelObject(0);
 }

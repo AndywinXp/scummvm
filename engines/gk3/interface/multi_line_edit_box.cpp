@@ -55,6 +55,10 @@ void *MultiLineEditBox::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "MultiLineEditBox", kInstanceKindHeap);
 }
 
+void MultiLineEditBox::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 MultiLineEditBox *MultiLineEditBox::createInstance() {
 	return new MultiLineEditBox(0);
 }

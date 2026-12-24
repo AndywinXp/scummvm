@@ -81,6 +81,10 @@ void *Actor::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Actor", kInstanceKindHeap);
 }
 
+void Actor::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *Actor::initClassInfo() {
 	static const char *const parents[] = {"AnimProp"};
 
@@ -1018,6 +1022,10 @@ ActorSchedule::~ActorSchedule() {
 
 void *ActorSchedule::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ActorSchedule", kInstanceKindHeap);
+}
+
+void ActorSchedule::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *ActorSchedule::initClassInfo() {

@@ -65,6 +65,10 @@ void *BarnFileMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "BarnFileMgr", kInstanceKindCore);
 }
 
+void BarnFileMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 Common::String BarnFileMgr::fourCCToString(uint32 value) {
 	char text[5];
 	text[0] = (char)((value >> 24) & 0xFF);

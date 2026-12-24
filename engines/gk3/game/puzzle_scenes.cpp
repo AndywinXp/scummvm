@@ -104,6 +104,10 @@ void *ChessScene::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ChessScene", kInstanceKindHeap);
 }
 
+void ChessScene::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *ChessScene::initClassInfo() {
 	static const char *const parents[] = {"Scene", "GNotifyTarget"};
 
@@ -496,6 +500,10 @@ CoordinateDeviceScene::~CoordinateDeviceScene() {
 
 void *CoordinateDeviceScene::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "CoordinateDeviceScene", kInstanceKindHeap);
+}
+
+void CoordinateDeviceScene::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *CoordinateDeviceScene::initClassInfo() {
@@ -969,6 +977,10 @@ CircleScene::~CircleScene() {
 
 void *CircleScene::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "CircleScene", kInstanceKindHeap);
+}
+
+void CircleScene::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *CircleScene::initClassInfo() {

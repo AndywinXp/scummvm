@@ -26,11 +26,7 @@
 
 namespace Gk3 {
 
-// Game logic that the original computes in 24 bit precision with rounding toward zero uses these
-// helpers (each result is the exact result truncated to a float); everything else is IEEE nearest.
-// Integer arithmetic only, so the results do not depend on the compiler, the platform or the FPU state:
-// the exact result truncated toward zero, finite overflow clamped to +-FLT_MAX, infinities and NaN as in IEEE,
-// a zero result keeps the sign of the exact result (an exact zero sum is +0).
+// The original computes some game logic in 24 bit precision, rounding toward zero.
 
 enum ChopOperandKind {
 	CHOP_FINITE = 0,
@@ -40,11 +36,11 @@ enum ChopOperandKind {
 };
 
 struct ChopOperand {
-	uint32 kind;
-	uint32 sign;
-	uint64 mant; // 53 bits (bit 52 set) for finite nonzero values
-	int32 exp;   // value = mant * 2^exp
-	uint64 bits;
+	uint32 kind = 0;
+	uint32 sign = 0;
+	uint64 mant = 0; // 53 bits (bit 52 set) for finite nonzero values
+	int32 exp = 0;   // value = mant * 2^exp
+	uint64 bits = 0;
 };
 
 inline int32 chopBitLength64(uint64 value) {
@@ -130,7 +126,7 @@ inline uint32 chopNanBits(uint64 doubleBits) {
 	return 0x7FC00000u | ((uint32)(doubleBits >> 63) << 31) | (uint32)((doubleBits >> 29) & 0x3FFFFF);
 }
 
-// High 64 bits of the 128 bit product: with factors of at least 2^52 it has at least 41 bits, enough for the truncation to 24 bits.
+// Factors of at least 2^52 give at least 41 bits here, enough for the truncation to 24 bits.
 inline uint64 chopMultiplyHigh64(uint64 left, uint64 right) {
 	uint64 left0 = left & 0xFFFFFFFFULL;
 	uint64 left1 = left >> 32;
@@ -145,7 +141,6 @@ inline uint64 chopMultiplyHigh64(uint64 left, uint64 right) {
 	return p11 + (p01 >> 32) + (p10 >> 32) + (middle >> 32);
 }
 
-// Float bits of the magnitude (value * 2^exp) truncated toward zero, with the given sign.
 inline uint32 chopPack(uint32 sign, uint64 value, int32 exp) {
 	uint32 signBit = sign << 31;
 
@@ -234,7 +229,7 @@ inline float chopAdd(double left, double right) {
 	const ChopOperand &small = leftIsLarger ? b : a;
 	int32 distance = big.exp - small.exp;
 
-	// Ten guard bits below the 53 bit mantissas; bits of the smaller operand that fall off the end only matter as a "sticky" borrow.
+	// Bits of the smaller operand that fall off the guard bits only matter as a sticky borrow.
 	uint64 bigValue = big.mant << 10;
 	uint64 smallValue = small.mant << 10;
 	uint64 sticky = 0;
@@ -339,7 +334,7 @@ inline float chopDiv(double left, double right) {
 		return chopBitsToFloat(sign << 31);
 	}
 
-	// The quotient of two mantissas in [2^52, 2^53) is in (0.5, 2): every path below yields at least 30 fractional bits (25 are needed).
+	// Both paths below yield at least 30 fractional bits, 25 are needed.
 	if (((a.mant | b.mant) & 0x1FFFFFFFULL) == 0)
 		return chopBitsToFloat(chopPack(sign, ((a.mant >> 29) << 38) / (b.mant >> 29), a.exp - b.exp - 38));
 

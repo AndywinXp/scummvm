@@ -86,14 +86,13 @@ public:
 	static SidneyPrimitive *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
-	// Replacement of the GDI pens, MoveToEx/LineTo and Ellipse calls of the original on a 16 bit surface
 	static uint32 colorRefToPixel(GSurface *surface, uint32 colorRef);
 	static void drawLine(GSurface *surface, int32 startX, int32 startY, int32 endX, int32 endY, uint32 pixel, int32 penWidth);
 	static void drawEllipse(GSurface *surface, int32 left, int32 top, int32 right, int32 bottom, uint32 pixel, int32 penWidth, bool filled);
 	static void rotatePoints(Vec2 *points, int32 centerX, int32 centerY, int32 degrees, int32 count);
 
-	// Map math helpers of the original free functions (shared by the map classes)
 	static Common::String formatLonLat(const Point *point, const char *format);
 	static int32 pointDistance(const Point *first, const Point *second);
 	static int *wrapAngle360(int *angle);
@@ -139,6 +138,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyCircle *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static SidneyCircle *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -179,6 +179,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyGrid *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static SidneyGrid *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -219,6 +220,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyHexagram *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static SidneyHexagram *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -254,6 +256,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyLine *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static SidneyLine *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -290,6 +293,7 @@ public:
 	static SidneyPoint *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Point _point;
@@ -321,6 +325,7 @@ public:
 	static SidneySerpent *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Point _position;
@@ -364,6 +369,7 @@ public:
 	static SidneySquare *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Point _center;
@@ -400,6 +406,7 @@ public:
 	static SidneyTheSite *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Point _position;

@@ -99,6 +99,10 @@ void *Registry::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Registry", kInstanceKindTransient);
 }
 
+void Registry::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 Common::String Registry::makeKeyName(const char *section, const char *valueName) {
 	Common::String sectionName(section);
 	Common::String key;

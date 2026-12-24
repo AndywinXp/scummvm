@@ -54,6 +54,10 @@ void *TextControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "TextControl", kInstanceKindHeap);
 }
 
+void TextControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *TextControl::initClassInfo() {
 	static const char *const parents[] = {"Control"};
 
@@ -222,6 +226,10 @@ TextBox::~TextBox() {
 
 void *TextBox::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "TextBox", kInstanceKindHeap);
+}
+
+void TextBox::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *TextBox::initClassInfo() {
@@ -394,6 +402,10 @@ SelectionDisplayBox::~SelectionDisplayBox() {
 
 void *SelectionDisplayBox::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SelectionDisplayBox", kInstanceKindHeap);
+}
+
+void SelectionDisplayBox::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *SelectionDisplayBox::initClassInfo() {

@@ -73,6 +73,10 @@ void *SheepEngine::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SheepEngine", kInstanceKindHeap);
 }
 
+void SheepEngine::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SheepEngine *SheepEngine::createInstance() {
 	return new SheepEngine(0);
 }

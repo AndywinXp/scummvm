@@ -57,6 +57,10 @@ void *SidneyFile::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyFile", kInstanceKindHeap);
 }
 
+void SidneyFile::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyFile *SidneyFile::createInstance() {
 	return new SidneyFile((void *)nullptr);
 }
@@ -143,6 +147,10 @@ void *SidneyEMailFile::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyEMailFile", kInstanceKindHeap);
 }
 
+void SidneyEMailFile::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyEMailFile *SidneyEMailFile::createInstance() {
 	return new SidneyEMailFile((void *)nullptr);
 }
@@ -178,6 +186,10 @@ ClassInfo *SidneyFingerprintFile::initClassInfo() {
 
 void *SidneyFingerprintFile::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyFingerprintFile", kInstanceKindHeap);
+}
+
+void SidneyFingerprintFile::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SidneyFingerprintFile *SidneyFingerprintFile::createInstance() {

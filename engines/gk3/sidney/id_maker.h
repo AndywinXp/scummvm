@@ -54,6 +54,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(IDMaker *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static IDMaker *createInstance();
 	static ClassInfo *initClassInfo();
 

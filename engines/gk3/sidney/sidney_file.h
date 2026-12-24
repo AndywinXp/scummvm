@@ -55,6 +55,7 @@ public:
 	static SidneyFile *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	int _fileType;

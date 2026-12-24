@@ -1206,6 +1206,10 @@ void *SoundTrackPauseCookie::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SoundTrackPauseCookie", kInstanceKindHeap);
 }
 
+void SoundTrackPauseCookie::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SoundTrackPauseCookie::~SoundTrackPauseCookie() {
 	ClassInfo::unregisterObject("SoundTrackPauseCookie", this);
 

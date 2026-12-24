@@ -67,6 +67,10 @@ void *MiniConsoleDisplay::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "MiniConsoleDisplay", kInstanceKindHeap);
 }
 
+void MiniConsoleDisplay::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 MiniConsoleDisplay *MiniConsoleDisplay::createInstance() {
 	return new MiniConsoleDisplay(0u);
 }
@@ -158,6 +162,10 @@ ClassInfo *MiniConsoleCommand::initClassInfo() {
 
 void *MiniConsoleCommand::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "MiniConsoleCommand", kInstanceKindHeap);
+}
+
+void MiniConsoleCommand::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 MiniConsoleCommand *MiniConsoleCommand::createInstance() {
@@ -510,6 +518,10 @@ ClassInfo *MiniConsole::initClassInfo() {
 
 void *MiniConsole::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "MiniConsole", kInstanceKindHeap);
+}
+
+void MiniConsole::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 MiniConsole *MiniConsole::createInstance() {

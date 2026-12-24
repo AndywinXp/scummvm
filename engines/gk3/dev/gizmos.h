@@ -71,6 +71,7 @@ public:
 	static BasicConstrainer *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	static bool snapPointToFloor(float *point);
@@ -88,6 +89,7 @@ public:
 	~GizmoBase() override;
 
 	static ClassInfo *initClassInfo();
+	static void operator delete(void *block);
 };
 
 class Gizmo : public GizmoBase, public BroadcastTarget {
@@ -136,6 +138,7 @@ public:
 	static Gizmo *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	Common::String _name;
@@ -192,6 +195,7 @@ public:
 	static CameraAngleGizmo *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Primitive *_primitive;
@@ -226,6 +230,7 @@ public:
 	static GlobalLightGizmo *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Primitive *_primitive;
@@ -244,6 +249,7 @@ public:
 	static KillGizmo *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Gizmo *_gizmo;
@@ -276,6 +282,7 @@ public:
 	static PositionGizmo *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Primitive *_primitive;
@@ -305,6 +312,7 @@ public:
 	static WalkerBoundaryGizmo *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	static void constrainPrimitiveToFloorMap(Primitive *primitive, const Collision *floorMap);

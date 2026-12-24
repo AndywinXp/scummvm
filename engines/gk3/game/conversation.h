@@ -62,6 +62,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(Conversation *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static Conversation *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -93,6 +94,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(ConversationData *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ConversationData *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -127,6 +129,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(ConversationMgr *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ConversationMgr *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -183,6 +186,7 @@ public:
 	static DialogueLine *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Common::String _line;
@@ -245,6 +249,7 @@ public:
 	static DialogueMgr *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	static bool persistLinesPlayed(Persist *persist, const char *name, LinesPlayedMap *map, int32 kind);
@@ -280,6 +285,7 @@ public:
 	static DialogueSeq *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Common::String _line;

@@ -60,6 +60,7 @@ public:
 	static APathFinder *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	FinderNode *search(PathNode *start, PathNode *goal);
@@ -94,6 +95,7 @@ public:
 	static void serializeFieldsCallback(FinderStack *object, Persist *persist, int version);
 	static FinderStack *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 	FinderNode *nodePtr;
@@ -101,10 +103,10 @@ public:
 };
 
 struct PathOpenCell {
-	uint16 x;
-	uint16 y;
-	uint32 priority;
-	uint8 dir;
+	uint16 x = 0;
+	uint16 y = 0;
+	uint32 priority = 0;
+	uint8 dir = 0;
 };
 
 class PathCellGrid {
@@ -204,6 +206,7 @@ public:
 	static PathFollower *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	FinderNode *_currentPathList;
@@ -248,6 +251,7 @@ public:
 	static PathLink *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Common::String _destinationSegment;
@@ -272,6 +276,7 @@ public:
 	static PathSegment *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Common::String _segmentName;
@@ -289,6 +294,7 @@ public:
 	static PathWalker *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	void resetToStart();
 	void setPath(const Common::Array<Vec2> &path);

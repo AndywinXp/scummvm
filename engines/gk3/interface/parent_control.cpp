@@ -65,6 +65,10 @@ void *ParentControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ParentControl", kInstanceKindHeap);
 }
 
+void ParentControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ParentControl *ParentControl::createInstance() {
 	return new ParentControl(0);
 }

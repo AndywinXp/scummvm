@@ -227,6 +227,10 @@ void *DialogueLine::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "DialogueLine", kInstanceKindHeap);
 }
 
+void DialogueLine::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 DialogueLine *DialogueLine::createInstance() {
 	return new DialogueLine(0);
 }
@@ -325,6 +329,10 @@ ClassInfo *DialogueSeq::initClassInfo() {
 
 void *DialogueSeq::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "DialogueSeq", kInstanceKindHeap);
+}
+
+void DialogueSeq::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 DialogueSeq *DialogueSeq::createInstance() {
@@ -430,6 +438,10 @@ ClassInfo *DialogueMgr::initClassInfo() {
 
 void *DialogueMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "DialogueMgr", kInstanceKindHeap);
+}
+
+void DialogueMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 DialogueMgr *DialogueMgr::createInstance() {
@@ -777,6 +789,10 @@ ClassInfo *DlgNode::initClassInfo() {
 
 void *DlgNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "DlgNode", kInstanceKindHeap);
+}
+
+void DlgNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 DlgNode *DlgNode::createInstance() {

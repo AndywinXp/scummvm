@@ -97,6 +97,7 @@ public:
 	static void serializeFieldsCallback(ActionMgr *object, Persist *persist, int version);
 	static ActionMgr *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

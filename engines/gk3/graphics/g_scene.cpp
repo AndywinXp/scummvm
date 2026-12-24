@@ -540,7 +540,7 @@ int GScene::readSurfaces(int file) {
 
 		GSceneSurface *surface = &_surfaces[i];
 
-		memset(surface, 0, sizeof(GSceneSurface));
+		memset((void *)surface, 0, sizeof(GSceneSurface));
 		surface->modelIndex = record.modelIndex;
 		surface->lightMapU0 = record.lightMapU0;
 		surface->lightMapV0 = record.lightMapV0;
@@ -939,7 +939,7 @@ Vec3 GScene::halfSum(const Vec3 &first, const Vec3 &second) {
 }
 
 void GScene::setQuad(GVertex *quad, const Vec3 &first, const Vec3 &second, const Vec3 &third, const Vec3 &fourth) {
-	memset(quad, 0, 4 * sizeof(GVertex));
+	memset((void *)quad, 0, 4 * sizeof(GVertex));
 	quad[0].x = first.x;
 	quad[0].y = first.y;
 	quad[0].z = first.z;

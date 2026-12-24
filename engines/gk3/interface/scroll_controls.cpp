@@ -75,6 +75,10 @@ void *ScrollThumb::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ScrollThumb", kInstanceKindHeap);
 }
 
+void ScrollThumb::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ScrollThumb *ScrollThumb::createInstance() {
 	return new ScrollThumb(0);
 }
@@ -235,6 +239,10 @@ ClassInfo *ScrollBar::initClassInfo() {
 
 void *ScrollBar::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ScrollBar", kInstanceKindHeap);
+}
+
+void ScrollBar::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ScrollBar *ScrollBar::createInstance() {

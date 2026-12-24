@@ -98,6 +98,10 @@ void *FileMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "FileMgr", kInstanceKindCore);
 }
 
+void FileMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 int *FileMgr::open(int *handle, const char *name, int mode) {
 	uint managerIndex = 0;
 	int managerHandle = 0;
@@ -382,6 +386,10 @@ ClassInfo *GSimpleFileMgr::initClassInfo() {
 
 void *GSimpleFileMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GSimpleFileMgr", kInstanceKindHeap);
+}
+
+void GSimpleFileMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 GSimpleFileMgr *GSimpleFileMgr::createInstance() {
@@ -889,6 +897,10 @@ ClassInfo *PathFileMgr::initClassInfo() {
 
 void *PathFileMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "PathFileMgr", kInstanceKindCore);
+}
+
+void PathFileMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 bool PathFileMgr::pooledStringEquals(const Common::String &pooledString, const Common::String &text) {

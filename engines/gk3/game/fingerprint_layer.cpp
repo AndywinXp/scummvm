@@ -238,6 +238,10 @@ void *FingerprintLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "FingerprintLayer", kInstanceKindHeap);
 }
 
+void FingerprintLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 FingerprintLayer *FingerprintLayer::createInstance() {
 	return new FingerprintLayer(0);
 }
@@ -1041,7 +1045,7 @@ void FingerprintLayer::storeLiftedPrint() {
 			closeLayer = true;
 	}
 
-	// The original has no break here: the water bottle code runs for this item as well
+	// fall through - the original has no break here, the water bottle code runs as well
 	case kNounWaterBottleOnMoped: {
 		Actor *ego = g_engine->getCurrentScene()->getEgo();
 

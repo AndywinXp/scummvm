@@ -34,8 +34,8 @@ public:
 	Point() {}
 	Point(int32 pointX, int32 pointY) : x(pointX), y(pointY) {}
 
-	int32 x;
-	int32 y;
+	int32 x = 0;
+	int32 y = 0;
 };
 
 class Rect {
@@ -63,10 +63,10 @@ public:
 	Rect *unite(const Rect *first, const Rect *second);
 	void getBorderRects(const Rect *inner, Rect *leftRect, Rect *topRect, Rect *rightRect, Rect *bottomRect) const;
 
-	int32 left;
-	int32 top;
-	int32 right;
-	int32 bottom;
+	int32 left = 0;
+	int32 top = 0;
+	int32 right = 0;
+	int32 bottom = 0;
 
 	static const Rect zero;
 };

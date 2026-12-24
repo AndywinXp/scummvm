@@ -232,6 +232,10 @@ void *SndTrack::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SndTrack", kInstanceKindHeap);
 }
 
+void SndTrack::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *SndTrack::initClassInfo() {
 	static const char *const parents[] = {"CScript"};
 
@@ -740,6 +744,10 @@ SoundTrackMgr::~SoundTrackMgr() {
 
 void *SoundTrackMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SoundTrackMgr", kInstanceKindHeap);
+}
+
+void SoundTrackMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *SoundTrackMgr::initClassInfo() {

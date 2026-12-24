@@ -40,39 +40,39 @@ struct BspPolygon;
 typedef int (*GSceneModelCallback)(const Common::String *name, int visible, void *argument);
 
 struct GSceneSurface {
-	GTexture *texture;
-	float lightMapU0;
-	float lightMapV0;
-	float lightMapUScale;
-	float lightMapVScale;
-	uint32 detailDistance;
-	uint16 modelIndex;
-	uint16 flags;
-	uint16 lightMapWidth;
-	uint16 lightMapHeight;
+	GTexture *texture = nullptr;
+	float lightMapU0 = 0.0f;
+	float lightMapV0 = 0.0f;
+	float lightMapUScale = 0.0f;
+	float lightMapVScale = 0.0f;
+	uint32 detailDistance = 0;
+	uint16 modelIndex = 0;
+	uint16 flags = 0;
+	uint16 lightMapWidth = 0;
+	uint16 lightMapHeight = 0;
 };
 
 struct BspNode {
-	uint16 frontChild;
-	uint16 backChild;
-	uint16 plane;
-	uint16 frontPolygonStart;
-	uint16 backPolygonStart;
-	uint16 frontPolygonCount;
-	uint16 backPolygonCount;
-	uint16 reserved;
+	uint16 frontChild = 0;
+	uint16 backChild = 0;
+	uint16 plane = 0;
+	uint16 frontPolygonStart = 0;
+	uint16 backPolygonStart = 0;
+	uint16 frontPolygonCount = 0;
+	uint16 backPolygonCount = 0;
+	uint16 reserved = 0;
 };
 
 struct BspPolygon {
-	uint16 firstIndex;
-	uint16 reserved;
-	uint16 vertexCount;
-	uint16 surface;
+	uint16 firstIndex = 0;
+	uint16 reserved = 0;
+	uint16 vertexCount = 0;
+	uint16 surface = 0;
 };
 
 struct BspNodeInfo {
 	Vec3 center;
-	float radius;
+	float radius = 0.0f;
 };
 
 class GScene : public GResource {
@@ -137,34 +137,34 @@ protected:
 	Common::String _lightMapName;
 	Common::Array<byte> _modelVis;
 	Common::Array<Common::String> _modelNames;
-	GTexture *_lightMapSet;
-	GTexture *_chromeTexture;
-	GTexture *_skybox[24];
+	GTexture *_lightMapSet = nullptr;
+	GTexture *_chromeTexture = nullptr;
+	GTexture *_skybox[24] = {};
 	int _skyboxMask[6];
-	float _azimuth;
-	int _skyboxSplit;
-	Vec3 *_vertices;
-	Vec3 *_viewVertices;
-	Vec2 *_uvs;
-	uint16 *_polygonVertexIndices;
-	uint16 *_polygonUvIndices;
-	GSceneSurface *_surfaces;
-	Plane *_planes;
-	BspNode *_nodes;
-	BspPolygon *_polygons;
-	BspNodeInfo *_nodeInfo;
-	int _rootNode;
+	float _azimuth = 0.0f;
+	int _skyboxSplit = 0;
+	Vec3 *_vertices = nullptr;
+	Vec3 *_viewVertices = nullptr;
+	Vec2 *_uvs = nullptr;
+	uint16 *_polygonVertexIndices = nullptr;
+	uint16 *_polygonUvIndices = nullptr;
+	GSceneSurface *_surfaces = nullptr;
+	Plane *_planes = nullptr;
+	BspNode *_nodes = nullptr;
+	BspPolygon *_polygons = nullptr;
+	BspNodeInfo *_nodeInfo = nullptr;
+	int _rootNode = 0;
 	int _fileVersion;
-	GConfigFile *_sceneConfig;
-	int32 _modelCount;
-	int32 _vertexCount;
-	int32 _uvCount;
-	int32 _polygonVertexIndexCount;
-	int32 _polygonUvIndexCount;
-	int32 _surfaceCount;
-	int32 _planeCount;
-	int32 _nodeCount;
-	int32 _polygonCount;
+	GConfigFile *_sceneConfig = nullptr;
+	int32 _modelCount = 0;
+	int32 _vertexCount = 0;
+	int32 _uvCount = 0;
+	int32 _polygonVertexIndexCount = 0;
+	int32 _polygonUvIndexCount = 0;
+	int32 _surfaceCount = 0;
+	int32 _planeCount = 0;
+	int32 _nodeCount = 0;
+	int32 _polygonCount = 0;
 };
 
 } // End of namespace Gk3

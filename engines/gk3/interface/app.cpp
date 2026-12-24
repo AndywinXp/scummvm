@@ -188,6 +188,10 @@ void *App::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "App", kInstanceKindHeap);
 }
 
+void App::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 void App::initialize() {
 	_interfaceMgr->init();
 	_reportMgr->init();

@@ -179,6 +179,10 @@ void *SifData::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SifData", kInstanceKindHeap);
 }
 
+void SifData::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SifData *SifData::createInstance() {
 	return new SifData(false);
 }

@@ -54,6 +54,10 @@ void *HolyScene::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "HolyScene", kInstanceKindHeap);
 }
 
+void HolyScene::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *HolyScene::initClassInfo() {
 	static const char *const parents[] = {"Scene", "GNotifyTarget"};
 
@@ -127,6 +131,10 @@ LangolierScene::~LangolierScene() {
 
 void *LangolierScene::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "LangolierScene", kInstanceKindHeap);
+}
+
+void LangolierScene::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *LangolierScene::initClassInfo() {

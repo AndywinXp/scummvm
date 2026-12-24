@@ -58,6 +58,7 @@ public:
 	static SifData *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	static bool parseActorSpec(char *line, ActorSpec *spec);
 	static bool parseModelSpec(char *line, ModelSpec *spec);

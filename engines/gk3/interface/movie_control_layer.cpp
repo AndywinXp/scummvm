@@ -69,6 +69,10 @@ void *MovieControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "MovieControl", kInstanceKindHeap);
 }
 
+void MovieControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 MovieControl *MovieControl::createInstance() {
 	return new MovieControl(0);
 }
@@ -280,6 +284,10 @@ ClassInfo *MovieLayer::initClassInfo() {
 
 void *MovieLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "MovieLayer", kInstanceKindHeap);
+}
+
+void MovieLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 MovieLayer *MovieLayer::createInstance() {

@@ -44,10 +44,11 @@ public:
 	static void serializeFieldsCallback(LayerCloser *object, Persist *persist, int version);
 	static LayerCloser *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 protected:
-	int _layer;
+	int _layer = 0;
 };
 
 class LayerOpener : public GenericWaiterAction {
@@ -62,11 +63,12 @@ public:
 	static void serializeFieldsCallback(LayerOpener *object, Persist *persist, int version);
 	static LayerOpener *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 protected:
-	int _layer;
-	int _saveAmbient;
+	int _layer = 0;
+	int _saveAmbient = 0;
 };
 
 class DrivingFollowOpener : public LayerOpener {

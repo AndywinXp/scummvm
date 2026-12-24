@@ -227,6 +227,10 @@ void *ActorWalker::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ActorWalker", kInstanceKindHeap);
 }
 
+void ActorWalker::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *ActorWalker::initClassInfo() {
 	static const char *const parents[] = {"GNotifyTarget"};
 

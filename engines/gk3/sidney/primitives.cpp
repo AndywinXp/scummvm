@@ -71,6 +71,10 @@ void *SidneyPrimitive::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyPrimitive", kInstanceKindHeap);
 }
 
+void SidneyPrimitive::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyPrimitive *SidneyPrimitive::createInstance() {
 	return new SidneyPrimitive(0);
 }
@@ -372,6 +376,10 @@ void *SidneyPoint::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyPoint", kInstanceKindHeap);
 }
 
+void SidneyPoint::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyPoint *SidneyPoint::createInstance() {
 	return new SidneyPoint(0);
 }
@@ -489,6 +497,10 @@ ClassInfo *SidneySquare::initClassInfo() {
 
 void *SidneySquare::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneySquare", kInstanceKindHeap);
+}
+
+void SidneySquare::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SidneySquare *SidneySquare::createInstance() {
@@ -663,6 +675,10 @@ void *SidneySerpent::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneySerpent", kInstanceKindHeap);
 }
 
+void SidneySerpent::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneySerpent *SidneySerpent::createInstance() {
 	return new SidneySerpent(0);
 }
@@ -767,6 +783,10 @@ ClassInfo *SidneyTheSite::initClassInfo() {
 
 void *SidneyTheSite::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyTheSite", kInstanceKindHeap);
+}
+
+void SidneyTheSite::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SidneyTheSite *SidneyTheSite::createInstance() {
@@ -881,6 +901,10 @@ ClassInfo *SidneyScrollMap::initClassInfo() {
 
 void *SidneyScrollMap::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyScrollMap", kInstanceKindHeap);
+}
+
+void SidneyScrollMap::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SidneyScrollMap *SidneyScrollMap::createInstance() {

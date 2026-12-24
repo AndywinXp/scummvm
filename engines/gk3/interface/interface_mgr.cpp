@@ -78,6 +78,10 @@ void *InterfaceMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "InterfaceMgr", kInstanceKindHeap);
 }
 
+void InterfaceMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 InterfaceMgr *InterfaceMgr::createInstance() {
 	return new InterfaceMgr(0);
 }

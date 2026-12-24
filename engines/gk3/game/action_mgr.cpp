@@ -110,6 +110,10 @@ void *ActionMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ActionMgr", kInstanceKindHeap);
 }
 
+void ActionMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *ActionMgr::initClassInfo() {
 	static const char *const parents[] = {"GNotifyTarget"};
 

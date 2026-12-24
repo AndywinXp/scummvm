@@ -64,6 +64,7 @@ public:
 	static void serializeFieldsCallback(ConfigControlsLayer *object, Persist *persist, int version);
 	static ConfigControlsLayer *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

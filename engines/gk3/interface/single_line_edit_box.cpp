@@ -74,6 +74,10 @@ void *SingleLineEditBox::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SingleLineEditBox", kInstanceKindHeap);
 }
 
+void SingleLineEditBox::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SingleLineEditBox *SingleLineEditBox::createInstance() {
 	return new SingleLineEditBox(0);
 }

@@ -107,6 +107,7 @@ public:
 	static XSheepEngine *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	static bool isValidCompileMode(int mode);
 	static bool isValidFunctionSet(int functionSet);

@@ -84,6 +84,10 @@ void *Camera::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Camera", kInstanceKindHeap);
 }
 
+void Camera::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *Camera::initClassInfo() {
 	static const char *const parents[] = {"StackedHookControl"};
 
@@ -443,6 +447,10 @@ CameraControllerPopper::~CameraControllerPopper() {
 
 void *CameraControllerPopper::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "CameraControllerPopper", kInstanceKindHeap);
+}
+
+void CameraControllerPopper::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *CameraControllerPopper::initClassInfo() {

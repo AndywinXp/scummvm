@@ -78,6 +78,7 @@ public:
 	static App *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	InterfaceMgr *getInterfaceMgr() const { return _interfaceMgr; }
 	ActionMgr *getActionMgr() const { return _actionMgr; }

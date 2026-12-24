@@ -79,6 +79,10 @@ void *AnalyseWindow::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "AnalyseWindow", kInstanceKindHeap);
 }
 
+void AnalyseWindow::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 AnalyseWindow *AnalyseWindow::createInstance() {
 	return new AnalyseWindow(0);
 }
@@ -658,6 +662,10 @@ ClassInfo *AnagramWindow::initClassInfo() {
 
 void *AnagramWindow::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "AnagramWindow", kInstanceKindHeap);
+}
+
+void AnagramWindow::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 AnagramWindow *AnagramWindow::createInstance() {

@@ -53,6 +53,7 @@ public:
 	static ModelObject *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	bool hasSameName(const ModelObject *other) const;
 	Common::String describe() const;

@@ -77,6 +77,7 @@ public:
 	static DevIndicator *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	MoveResizeUtil _moveResizeUtil;
@@ -96,6 +97,7 @@ public:
 	static KillIndicator *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	DevIndicator *_indicator;
@@ -121,6 +123,7 @@ public:
 	static ReportIndicator *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	friend class ReportMgr;
@@ -160,6 +163,7 @@ public:
 	static TextIndicator *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	int32 _showMode;
@@ -195,6 +199,7 @@ public:
 	static ViewportIndicator *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	SpriteViewport _spriteViewport;

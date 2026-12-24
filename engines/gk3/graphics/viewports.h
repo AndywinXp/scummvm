@@ -78,6 +78,7 @@ public:
 	static SpriteViewport *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	uint32 _mode;
@@ -115,6 +116,7 @@ public:
 	static Viewport *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	static int updateModelLightFromFloor(GModel *model, void *argument);
 

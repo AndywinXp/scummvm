@@ -69,6 +69,10 @@ void *SpriteControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SpriteControl", kInstanceKindHeap);
 }
 
+void SpriteControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *SpriteControl::initClassInfo() {
 	static const char *const parents[] = {"Control"};
 
@@ -179,6 +183,10 @@ void *Thumbnail::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Thumbnail", kInstanceKindHeap);
 }
 
+void Thumbnail::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *Thumbnail::initClassInfo() {
 	static const char *const parents[] = {"SpriteViewport"};
 
@@ -231,6 +239,10 @@ void *ToggleButton::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ToggleButton", kInstanceKindHeap);
 }
 
+void ToggleButton::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *ToggleButton::initClassInfo() {
 	static const char *const parents[] = {"Button"};
 
@@ -281,6 +293,10 @@ StackedHookControl::~StackedHookControl() {
 
 void *StackedHookControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "StackedHookControl", kInstanceKindHeap);
+}
+
+void StackedHookControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *StackedHookControl::initClassInfo() {
@@ -372,6 +388,10 @@ TitleBar::~TitleBar() {
 
 void *TitleBar::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "TitleBar", kInstanceKindHeap);
+}
+
+void TitleBar::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *TitleBar::initClassInfo() {

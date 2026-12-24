@@ -89,6 +89,7 @@ public:
 	static SidneyContentNodeImage *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	bool _dirty;
@@ -117,6 +118,7 @@ public:
 	static SidneyContentNodeP *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	int32 _height;
@@ -173,6 +175,7 @@ public:
 	static SidneyContentNodeText *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	int32 _width;
@@ -207,6 +210,7 @@ public:
 	static SidneyContentNodeList *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	int _sprite;
@@ -283,6 +287,7 @@ public:
 	static SidneyContentWindow *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Cow *_parser;

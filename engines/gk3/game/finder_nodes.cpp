@@ -50,6 +50,10 @@ void *FinderNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "FinderNode", kInstanceKindHeap);
 }
 
+void FinderNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *FinderNode::initClassInfo() {
 	return new ClassInfo("FinderNode", 2, 44, 500, reinterpret_cast<CreateInstanceFunction>(&FinderNode::createInstance), reinterpret_cast<PersistCallbackFunction>(&FinderNode::serializeFieldsCallback), nullptr, 0, nullptr);
 }
@@ -90,6 +94,10 @@ FinderStack::~FinderStack() {
 
 void *FinderStack::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "FinderStack", kInstanceKindHeap);
+}
+
+void FinderStack::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *FinderStack::initClassInfo() {

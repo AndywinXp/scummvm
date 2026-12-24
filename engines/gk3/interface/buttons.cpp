@@ -62,6 +62,10 @@ void *Button::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Button", kInstanceKindHeap);
 }
 
+void Button::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 Button *Button::createInstance() {
 	return new Button(0);
 }

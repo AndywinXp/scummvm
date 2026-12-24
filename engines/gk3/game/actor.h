@@ -58,6 +58,7 @@ public:
 	~Actor() override;
 
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 	static Actor *createInstance();
 	static void serializeStatics(Persist *persist);
@@ -172,6 +173,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(ActorSchedule *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ActorSchedule *createInstance();
 	static ClassInfo *initClassInfo();
 

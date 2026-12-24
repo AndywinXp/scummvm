@@ -234,6 +234,10 @@ void *DrivingLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "DrivingLayer", kInstanceKindHeap);
 }
 
+void DrivingLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *DrivingLayer::initClassInfo() {
 	static const char *const parents[] = {"Layer", "GNotifyTarget"};
 
@@ -1489,6 +1493,10 @@ DrivingHotspot::~DrivingHotspot() {
 
 void *DrivingHotspot::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "DrivingHotspot", kInstanceKindHeap);
+}
+
+void DrivingHotspot::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *DrivingHotspot::initClassInfo() {

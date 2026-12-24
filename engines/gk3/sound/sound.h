@@ -231,8 +231,8 @@ private:
 struct SoundPriority {
 	bool operator<(const SoundPriority &other) const;
 
-	float key;
-	GSound *sound;
+	float key = 0.0f;
+	GSound *sound = nullptr;
 };
 
 class SoundList {
@@ -375,6 +375,7 @@ public:
 	virtual ~SoundTrackPauseCookie();
 
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	void addTrack(GConfigFile *track);
 	const Common::Array<GConfigFile *> &getTracks() const { return _pausedSndTracks; }
@@ -403,8 +404,8 @@ public:
 
 private:
 	struct VolumeEntry {
-		int channelType;
-		bool previousEnabled;
+		int channelType = 0;
+		bool previousEnabled = false;
 	};
 
 	static void restoreVolumeEntry(const VolumeEntry *entry);

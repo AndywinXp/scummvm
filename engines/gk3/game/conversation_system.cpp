@@ -71,6 +71,10 @@ void *ConversationData::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ConversationData", kInstanceKindHeap);
 }
 
+void ConversationData::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *ConversationData::initClassInfo() {
 	return new ClassInfo("ConversationData", 2, 144, 500, reinterpret_cast<CreateInstanceFunction>(&ConversationData::createInstance), reinterpret_cast<PersistCallbackFunction>(&ConversationData::serializeFieldsCallback), nullptr, 0, nullptr);
 }
@@ -155,6 +159,10 @@ Conversation::~Conversation() {
 
 void *Conversation::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Conversation", kInstanceKindHeap);
+}
+
+void Conversation::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *Conversation::initClassInfo() {
@@ -379,6 +387,10 @@ ConversationMgr::~ConversationMgr() {
 
 void *ConversationMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ConversationMgr", kInstanceKindHeap);
+}
+
+void ConversationMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *ConversationMgr::initClassInfo() {

@@ -64,6 +64,10 @@ void *SidneyControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyControl", kInstanceKindHeap);
 }
 
+void SidneyControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyControl *SidneyControl::createInstance() {
 	return new SidneyControl(0);
 }
@@ -106,6 +110,10 @@ ClassInfo *SidneyListBoxData::initClassInfo() {
 
 void *SidneyListBoxData::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyListBoxData", kInstanceKindHeap);
+}
+
+void SidneyListBoxData::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SidneyListBoxData *SidneyListBoxData::createInstance() {
@@ -171,6 +179,10 @@ ClassInfo *SidneyListBox::initClassInfo() {
 
 void *SidneyListBox::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyListBox", kInstanceKindHeap);
+}
+
+void SidneyListBox::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SidneyListBox *SidneyListBox::createInstance() {

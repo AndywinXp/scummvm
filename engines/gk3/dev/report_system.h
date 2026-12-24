@@ -135,6 +135,7 @@ public:
 	static ReportStream *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	ReportFile *acquireFile(const Common::String &path) const;
@@ -181,6 +182,7 @@ public:
 	static ReportGraph *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	MoveResizeUtil _moveResizeUtil;
@@ -211,6 +213,7 @@ public:
 	static FrameDelayGraph *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	static int64 nowMicros();
@@ -238,6 +241,7 @@ public:
 	static PageFaultGraph *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	int32 _maxDelta;
@@ -294,6 +298,7 @@ public:
 	static ReportMgr *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	bool persistStreams(Persist *persist, const char *name, int32 kind);

@@ -180,6 +180,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(AnimGasProp *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static AnimGasProp *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -257,6 +258,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(AnimRecord *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static AnimRecord *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -353,6 +355,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(Animator *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static Animator *createInstance();
 	static ClassInfo *initClassInfo();
 

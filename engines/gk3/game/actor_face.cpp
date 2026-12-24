@@ -61,6 +61,10 @@ void *ActorFace::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ActorFace", kInstanceKindTransient);
 }
 
+void ActorFace::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *ActorFace::initClassInfo() {
 	return new ClassInfo("ActorFace", 1, 1212, 500, nullptr, nullptr, nullptr, 0, nullptr);
 }

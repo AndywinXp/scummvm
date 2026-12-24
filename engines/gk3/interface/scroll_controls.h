@@ -66,6 +66,7 @@ public:
 	static ScrollThumb *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	friend class ScrollBar;
@@ -82,12 +83,12 @@ public:
 	Point position;
 	Point size;
 	Point buttonSize;
-	const char *upButtonSprites[4];
-	const char *downButtonSprites[4];
-	uint32 thumbColor;
-	const char *backgroundSprite;
-	int32 maxPosition;
-	int32 viewArea;
+	const char *upButtonSprites[4] = {};
+	const char *downButtonSprites[4] = {};
+	uint32 thumbColor = 0;
+	const char *backgroundSprite = nullptr;
+	int32 maxPosition = 0;
+	int32 viewArea = 0;
 };
 
 class ScrollBar : public ParentControl, public GNotifyTarget {
@@ -123,6 +124,7 @@ public:
 	static ScrollBar *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	friend class InventoryLayer;

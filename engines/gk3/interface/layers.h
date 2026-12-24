@@ -89,6 +89,7 @@ public:
 	static Layer *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	int32 _timeDelay;
@@ -114,6 +115,7 @@ public:
 
 	static PauseCookie *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 };
 
@@ -203,6 +205,7 @@ public:
 	static LayerMgr *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Layer *_layers[kLayerCount];
@@ -224,6 +227,7 @@ public:
 	static void serializeFieldsCallback(GameLayer *object, Persist *persist, int version);
 	static GameLayer *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:
@@ -244,6 +248,7 @@ public:
 	static void serializeFieldsCallback(PauseLayer *object, Persist *persist, int version);
 	static PauseLayer *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:
@@ -263,6 +268,7 @@ public:
 
 	static PrivateBottomLayer *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 };
 

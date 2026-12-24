@@ -131,6 +131,10 @@ void *Scene::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Scene", kInstanceKindHeap);
 }
 
+void Scene::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *Scene::initClassInfo() {
 	static const char *const parents[] = {"HookControl"};
 
@@ -903,6 +907,10 @@ void *SceneLoad::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SceneLoad", kInstanceKindHeap);
 }
 
+void SceneLoad::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *SceneLoad::initClassInfo() {
 	return new ClassInfo("SceneLoad", 1, 12, 500, reinterpret_cast<CreateInstanceFunction>(&SceneLoad::createInstance), reinterpret_cast<PersistCallbackFunction>(&SceneLoad::serializeFieldsCallback), nullptr, 0, nullptr);
 }
@@ -1035,6 +1043,10 @@ SceneData::~SceneData() {
 
 void *SceneData::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SceneData", kInstanceKindHeap);
+}
+
+void SceneData::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *SceneData::initClassInfo() {

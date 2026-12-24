@@ -73,6 +73,7 @@ public:
 	static ScrNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	int getNodeType() const { return _nodeType; }
 	ScrNode *getNext() const { return _next; }
@@ -97,6 +98,7 @@ public:
 	static CaseNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	int noun;
 	int verb;
@@ -117,6 +119,7 @@ public:
 	static DlgNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	friend class AutoScript;
@@ -135,6 +138,7 @@ public:
 	static ExpressionNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	friend class AutoScript;
@@ -152,6 +156,7 @@ public:
 	static void serializeFieldsCallback(FinderNode *object, Persist *persist, int version);
 	static FinderNode *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 	int f;
@@ -176,6 +181,7 @@ public:
 	static GotoNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	friend class AutoScript;
@@ -193,6 +199,7 @@ public:
 	static HdrNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 };
 
 class IfNode : public ScrNode {
@@ -206,6 +213,7 @@ public:
 	static IfNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	friend class AutoScript;
@@ -228,6 +236,7 @@ public:
 	static LabelNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	const Common::String &getLabel() const { return _label; }
 
@@ -248,6 +257,7 @@ public:
 	static ListNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	friend class AutoScript;
@@ -264,6 +274,7 @@ public:
 	static LoopNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 };
 
 class MathNode : public ScrNode {
@@ -277,6 +288,7 @@ public:
 	static MathNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	friend class AutoScript;
@@ -296,6 +308,7 @@ public:
 	static OneOfNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	friend class AutoScript;
@@ -315,6 +328,7 @@ public:
 	static WaitNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	friend class AutoScript;

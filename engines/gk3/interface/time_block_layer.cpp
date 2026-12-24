@@ -82,6 +82,10 @@ void *TimeBlockLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "TimeBlockLayer", kInstanceKindHeap);
 }
 
+void TimeBlockLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 TimeBlockLayer *TimeBlockLayer::createInstance() {
 	return new TimeBlockLayer(0);
 }

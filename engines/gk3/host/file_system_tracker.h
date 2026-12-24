@@ -31,13 +31,13 @@ namespace Gk3 {
 class ReportScope;
 
 struct TrackedView {
-	uint32 offset;
-	uint32 size;
-	int32 refCount;
+	uint32 offset = 0;
+	uint32 size = 0;
+	int32 refCount = 0;
 };
 
 struct TrackedMapping {
-	uint32 maxSize;
+	uint32 maxSize = 0;
 	Common::StableMap<void *, TrackedView> views;
 };
 

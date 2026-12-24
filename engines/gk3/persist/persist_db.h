@@ -42,8 +42,8 @@ struct LoadedClassRef {
 };
 
 struct LoadedInstanceKey {
-	uint32 classSerial;
-	uint32 instanceSerial;
+	uint32 classSerial = 0;
+	uint32 instanceSerial = 0;
 };
 
 struct LoadedInstanceKeyLess {
@@ -83,15 +83,15 @@ private:
 };
 
 struct InstanceRef {
-	void *address;
-	InstanceRecord *record;
+	void *address = nullptr;
+	InstanceRecord *record = nullptr;
 };
 
 struct InstanceEntry {
-	void *instance;
-	InstanceRecord *record;
-	uint32 sessionSerial;
-	uint32 references;
+	void *instance = nullptr;
+	InstanceRecord *record = nullptr;
+	uint32 sessionSerial = 0;
+	uint32 references = 0;
 };
 
 struct ClassSaveOrderLess {

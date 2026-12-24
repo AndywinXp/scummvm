@@ -108,6 +108,10 @@ void *SidneySearchScreen::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneySearchScreen", kInstanceKindHeap);
 }
 
+void SidneySearchScreen::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneySearchScreen *SidneySearchScreen::createInstance() {
 	return new SidneySearchScreen(0);
 }
@@ -201,6 +205,10 @@ ClassInfo *SidneySearchEditControl::initClassInfo() {
 
 void *SidneySearchEditControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneySearchEditControl", kInstanceKindHeap);
+}
+
+void SidneySearchEditControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SidneySearchEditControl *SidneySearchEditControl::createInstance() {

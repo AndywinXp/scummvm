@@ -53,6 +53,10 @@ void *ScrNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ScrNode", kInstanceKindHeap);
 }
 
+void ScrNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ScrNode *ScrNode::createInstance() {
 	return new ScrNode(0u);
 }
@@ -89,6 +93,10 @@ ClassInfo *OneOfNode::initClassInfo() {
 
 void *OneOfNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "OneOfNode", kInstanceKindHeap);
+}
+
+void OneOfNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 OneOfNode *OneOfNode::createInstance() {
@@ -128,6 +136,10 @@ void *ResetIPOSNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ResetIPOSNode", kInstanceKindHeap);
 }
 
+void ResetIPOSNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ResetIPOSNode *ResetIPOSNode::createInstance() {
 	return new ResetIPOSNode(0u);
 }
@@ -160,6 +172,10 @@ ClassInfo *SetMoodNode::initClassInfo() {
 
 void *SetMoodNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SetMoodNode", kInstanceKindHeap);
+}
+
+void SetMoodNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SetMoodNode *SetMoodNode::createInstance() {
@@ -196,6 +212,10 @@ void *StopLookAtNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "StopLookAtNode", kInstanceKindHeap);
 }
 
+void StopLookAtNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 StopLookAtNode *StopLookAtNode::createInstance() {
 	return new StopLookAtNode(0u);
 }
@@ -220,6 +240,10 @@ ClassInfo *TurnHeadNode::initClassInfo() {
 
 void *TurnHeadNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "TurnHeadNode", kInstanceKindHeap);
+}
+
+void TurnHeadNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 TurnHeadNode *TurnHeadNode::createInstance() {
@@ -258,6 +282,10 @@ ClassInfo *WaitNode::initClassInfo() {
 
 void *WaitNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "WaitNode", kInstanceKindHeap);
+}
+
+void WaitNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 WaitNode *WaitNode::createInstance() {
@@ -384,6 +412,10 @@ void *WalkToNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "WalkToNode", kInstanceKindHeap);
 }
 
+void WalkToNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 WalkToNode *WalkToNode::createInstance() {
 	return new WalkToNode(0u);
 }
@@ -421,6 +453,10 @@ void *LabelNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "LabelNode", kInstanceKindHeap);
 }
 
+void LabelNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 LabelNode *LabelNode::createInstance() {
 	return new LabelNode(0u);
 }
@@ -453,6 +489,10 @@ ClassInfo *GotoNode::initClassInfo() {
 
 void *GotoNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GotoNode", kInstanceKindHeap);
+}
+
+void GotoNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 GotoNode *GotoNode::createInstance() {
@@ -488,6 +528,10 @@ ClassInfo *IfNode::initClassInfo() {
 
 void *IfNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "IfNode", kInstanceKindHeap);
+}
+
+void IfNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 IfNode *IfNode::createInstance() {
@@ -531,6 +575,10 @@ void *LoopNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "LoopNode", kInstanceKindHeap);
 }
 
+void LoopNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 LoopNode *LoopNode::createInstance() {
 	return new LoopNode(0u);
 }
@@ -555,6 +603,10 @@ ClassInfo *MathNode::initClassInfo() {
 
 void *MathNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "MathNode", kInstanceKindHeap);
+}
+
+void MathNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 MathNode *MathNode::createInstance() {
@@ -594,6 +646,10 @@ void *ListNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ListNode", kInstanceKindHeap);
 }
 
+void ListNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ListNode *ListNode::createInstance() {
 	return new ListNode(0u);
 }
@@ -628,6 +684,10 @@ void *HdrNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "HdrNode", kInstanceKindHeap);
 }
 
+void HdrNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 HdrNode *HdrNode::createInstance() {
 	return new HdrNode(0u);
 }
@@ -652,6 +712,10 @@ ClassInfo *LocationNode::initClassInfo() {
 
 void *LocationNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "LocationNode", kInstanceKindHeap);
+}
+
+void LocationNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 LocationNode *LocationNode::createInstance() {
@@ -691,6 +755,10 @@ ClassInfo *NewIdleNode::initClassInfo() {
 
 void *NewIdleNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "NewIdleNode", kInstanceKindHeap);
+}
+
+void NewIdleNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 NewIdleNode *NewIdleNode::createInstance() {
@@ -734,6 +802,10 @@ void *GlanceNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GlanceNode", kInstanceKindHeap);
 }
 
+void GlanceNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 GlanceNode *GlanceNode::createInstance() {
 	return new GlanceNode(0u);
 }
@@ -774,6 +846,10 @@ void *LookAtNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "LookAtNode", kInstanceKindHeap);
 }
 
+void LookAtNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 LookAtNode *LookAtNode::createInstance() {
 	return new LookAtNode(0u);
 }
@@ -810,6 +886,10 @@ ClassInfo *ChooseWalkNode::initClassInfo() {
 
 void *ChooseWalkNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ChooseWalkNode", kInstanceKindHeap);
+}
+
+void ChooseWalkNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ChooseWalkNode *ChooseWalkNode::createInstance() {
@@ -901,6 +981,10 @@ void *CaseNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "CaseNode", kInstanceKindHeap);
 }
 
+void CaseNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 CaseNode *CaseNode::createInstance() {
 	return new CaseNode(0);
 }
@@ -943,6 +1027,10 @@ ClassInfo *ExpressionNode::initClassInfo() {
 
 void *ExpressionNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ExpressionNode", kInstanceKindHeap);
+}
+
+void ExpressionNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ExpressionNode *ExpressionNode::createInstance() {

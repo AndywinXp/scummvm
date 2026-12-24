@@ -720,6 +720,10 @@ void *LoadGameLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "LoadGameLayer", kInstanceKindHeap);
 }
 
+void LoadGameLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 LoadGameLayer *LoadGameLayer::createInstance() {
 	return new LoadGameLayer(0);
 }

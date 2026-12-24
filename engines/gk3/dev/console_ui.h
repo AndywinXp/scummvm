@@ -72,6 +72,7 @@ public:
 	static ConsoleBuffer *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	char *_cells;
@@ -149,6 +150,7 @@ public:
 	static ConsoleDisplay *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Font *_font;
@@ -167,7 +169,7 @@ private:
 
 struct ConsoleTemplate {
 	Common::String text;
-	bool removeName;
+	bool removeName = false;
 };
 
 class ConsoleCommand : public SingleLineEditBox {
@@ -209,6 +211,7 @@ public:
 	static ConsoleCommand *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	bool persistAliases(Persist *persist, const char *name, int32 kind);
@@ -228,6 +231,8 @@ public:
 	Console();
 	explicit Console(int dynamicCtor);
 	~Console() override;
+
+	using ParentControl::hide;
 
 	void rebuild();
 	void show(bool visible, int arg);
@@ -265,6 +270,7 @@ public:
 	static Console *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	int32 _visibleLines;

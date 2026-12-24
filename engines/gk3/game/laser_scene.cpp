@@ -84,6 +84,10 @@ void *LaserScene::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "LaserScene", kInstanceKindHeap);
 }
 
+void LaserScene::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 LaserScene *LaserScene::createInstance() {
 	return new LaserScene(0);
 }

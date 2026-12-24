@@ -43,9 +43,9 @@ enum InstanceKind {
 };
 
 struct InstanceRecord {
-	ClassInfo *classInfo;
-	int32 instanceSerial;
-	int32 kind;
+	ClassInfo *classInfo = nullptr;
+	int32 instanceSerial = 0;
+	int32 kind = 0;
 
 	Common::String toString() const;
 };
@@ -71,6 +71,7 @@ public:
 	static void unregisterObject(const char *className, void *instance);
 	static void *allocateObject(size_t size, const char *className, int32 kind);
 	static void *allocateDevObject(size_t size, const char *className, int32 kind);
+	static void freeObject(void *instance);
 	bool isDerivedFrom(ClassInfo *other);
 	int32 getHierarchyCount();
 	InstanceRecord *registerInstance(void *instance);

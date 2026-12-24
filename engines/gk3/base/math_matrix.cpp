@@ -632,7 +632,7 @@ float Matrix4x3::polarDecomp(const float *matrix, float *rotation, float *symmet
 	float det = vectorDot(current, adjointT);
 
 	for (;;) {
-		// A NaN determinant compares equal to zero on the x87
+		// On the x87 a NaN determinant compares equal to zero.
 		if (!(det < 0.0f || det > 0.0f)) {
 			doRank2(current, adjointT, current);
 			break;

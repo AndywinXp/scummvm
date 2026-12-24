@@ -121,6 +121,10 @@ void *SidneyButton::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyButton", kInstanceKindHeap);
 }
 
+void SidneyButton::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyButton *SidneyButton::createInstance() {
 	return new SidneyButton(0);
 }

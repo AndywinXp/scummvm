@@ -35,12 +35,12 @@ public:
 	const Matrix3x2 *multiply(const Matrix3x2 *other);
 	void transformPoints(float *dst, const float *src, int32 count) const;
 
-	float m00;
-	float m01;
-	float m10;
-	float m11;
-	float translateX;
-	float translateY;
+	float m00 = 0.0f;
+	float m01 = 0.0f;
+	float m10 = 0.0f;
+	float m11 = 0.0f;
+	float translateX = 0.0f;
+	float translateY = 0.0f;
 };
 
 class Matrix4x3 {
@@ -206,9 +206,9 @@ public:
 	static float *normalizeAngles(float *out, float first, float second, float third);
 	static double wrapAngle(float angle);
 
-	float x;
-	float y;
-	float z;
+	float x = 0.0f;
+	float y = 0.0f;
+	float z = 0.0f;
 };
 
 } // End of namespace Gk3

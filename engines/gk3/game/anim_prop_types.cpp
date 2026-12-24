@@ -99,6 +99,10 @@ void *AnimGasProp::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "AnimGasProp", kInstanceKindHeap);
 }
 
+void AnimGasProp::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *AnimGasProp::initClassInfo() {
 	static const char *const parents[] = {"AnimProp", "GNotifyTarget"};
 

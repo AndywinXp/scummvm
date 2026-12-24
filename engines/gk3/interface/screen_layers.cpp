@@ -109,6 +109,10 @@ void *CloseUpLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "CloseUpLayer", kInstanceKindHeap);
 }
 
+void CloseUpLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *CloseUpLayer::initClassInfo() {
 	static const char *const parents[] = {"Layer", "GNotifyTarget"};
 
@@ -264,6 +268,10 @@ void *ConfirmQuitLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ConfirmQuitLayer", kInstanceKindHeap);
 }
 
+void ConfirmQuitLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *ConfirmQuitLayer::initClassInfo() {
 	static const char *const parents[] = {"Layer", "GNotifyTarget"};
 
@@ -346,6 +354,10 @@ DeathLayer::~DeathLayer() {
 
 void *DeathLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "DeathLayer", kInstanceKindHeap);
+}
+
+void DeathLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *DeathLayer::initClassInfo() {
@@ -498,6 +510,10 @@ FinishedLayer::~FinishedLayer() {
 
 void *FinishedLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "FinishedLayer", kInstanceKindHeap);
+}
+
+void FinishedLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *FinishedLayer::initClassInfo() {
@@ -685,6 +701,10 @@ ConfigControlsLayer::~ConfigControlsLayer() {
 
 void *ConfigControlsLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ConfigControlsLayer", kInstanceKindHeap);
+}
+
+void ConfigControlsLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *ConfigControlsLayer::initClassInfo() {

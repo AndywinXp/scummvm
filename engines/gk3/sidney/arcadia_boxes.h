@@ -57,6 +57,7 @@ public:
 	static ArcadiaEditControl *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	SidneyTranslateScreen *_parent;
@@ -81,6 +82,7 @@ public:
 	static ArcadiaInputBox *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Common::String _fontStr;
@@ -113,6 +115,7 @@ public:
 	static ArcadiaYesNoBox *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Common::String _fontStr;
@@ -149,6 +152,7 @@ public:
 	static AutoInputDialog *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	SidneyMgr *_sidneyMgr;

@@ -135,7 +135,7 @@ private:
 	int32 _instanceSerial;
 	Common::String _memberName;
 	GFieldParser _inlineParser;
-	char _unquoteBuffer[kUnquoteBufferSize];
+	char _unquoteBuffer[kUnquoteBufferSize] = {};
 	ReaderInstanceEntry *_currentInstance;
 };
 
@@ -204,7 +204,7 @@ private:
 	int32 _instanceSerial;
 	Common::String _memberName;
 	bool _inlineValueWritten;
-	char _escapeBuffer[kEscapeBufferSize];
+	char _escapeBuffer[kEscapeBufferSize] = {};
 };
 
 class PersistDumpWriter : public PersistTextWriter {

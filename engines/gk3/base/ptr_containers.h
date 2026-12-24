@@ -97,9 +97,9 @@ private:
 	};
 
 	struct Op {
-		int kind;
-		void *item;
-		void *reference;
+		int kind = 0;
+		void *item = nullptr;
+		void *reference = nullptr;
 	};
 
 	void makeGap(int32 position);

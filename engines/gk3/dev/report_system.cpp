@@ -120,6 +120,10 @@ void *ReportStream::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ReportStream", kInstanceKindHeap);
 }
 
+void ReportStream::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ReportStream *ReportStream::createInstance() {
 	return new ReportStream(0);
 }
@@ -695,6 +699,10 @@ void *ReportMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ReportMgr", kInstanceKindHeap);
 }
 
+void ReportMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ReportMgr *ReportMgr::createInstance() {
 	return new ReportMgr(0);
 }
@@ -1051,6 +1059,10 @@ void *ReportIndicator::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ReportIndicator", kInstanceKindHeap);
 }
 
+void ReportIndicator::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ReportIndicator *ReportIndicator::createInstance() {
 	return new ReportIndicator(0);
 }
@@ -1208,6 +1220,10 @@ ClassInfo *ReportGraph::initClassInfo() {
 
 void *ReportGraph::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ReportGraph", kInstanceKindHeap);
+}
+
+void ReportGraph::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ReportGraph *ReportGraph::createInstance() {

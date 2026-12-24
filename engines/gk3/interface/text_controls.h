@@ -67,6 +67,7 @@ public:
 	static Caption *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	uint32 _handle;
@@ -111,6 +112,7 @@ public:
 	static CaptionMgr *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	static char colorNameChar(const char *colorName, int index);
@@ -150,6 +152,7 @@ public:
 	static void serializeFieldsCallback(TextControl *object, Persist *persist, int version);
 	static TextControl *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 protected:
@@ -181,6 +184,7 @@ public:
 	static FadingTextControl *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	BlitFx _blitFx;
@@ -208,6 +212,7 @@ public:
 	static void serializeFieldsCallback(TextBox *object, Persist *persist, int version);
 	static TextBox *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

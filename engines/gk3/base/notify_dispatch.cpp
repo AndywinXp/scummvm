@@ -345,6 +345,10 @@ void *Callback::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Callback", kInstanceKindHeap);
 }
 
+void Callback::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 bool Callback::isReady() {
 	return true;
 }
@@ -403,6 +407,10 @@ ClassInfo *CallbackMgr::initClassInfo() {
 
 void *CallbackMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "CallbackMgr", kInstanceKindHeap);
+}
+
+void CallbackMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 int CallbackMgr::addCallback(Callback *callback) {
@@ -728,6 +736,10 @@ void *Multilink::operator new(size_t size) {
 	return ClassInfo::allocateDevObject(size, "Multilink", kInstanceKindHeap);
 }
 
+void Multilink::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 void Multilink::serializeFieldsCallback(void *object, Persist *persist, int version) {
 	static_cast<Multilink *>(object)->serializeFields(persist, version);
 }
@@ -795,12 +807,20 @@ void *DevObserver::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "DevObserver", kInstanceKindHeap);
 }
 
+void DevObserver::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *Observer::initDevObserverClassInfo() {
 	return new ClassInfo("DevObserver", 1, 1, 500, reinterpret_cast<CreateInstanceFunction>(&DevObserver::createInstance), nullptr, nullptr, 0, nullptr);
 }
 
 void *Observer::operator new(size_t size) {
 	return ClassInfo::allocateDevObject(size, "Observer", kInstanceKindHeap);
+}
+
+void Observer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 void Observer::serializeFieldsCallback(void *object, Persist *persist, int version) {
@@ -873,6 +893,10 @@ ClassInfo *Subject::initDevSubjectClassInfo() {
 
 void *Subject::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, getRegisteredName(), kInstanceKindHeap);
+}
+
+void Subject::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 void Subject::addObserver(Observer *other) {

@@ -130,6 +130,7 @@ public:
 
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	static const int32 kWindowCoordinateCenter;

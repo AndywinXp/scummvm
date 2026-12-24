@@ -212,6 +212,7 @@ public:
 	static SheepEngine *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	static Common::String wrapCommandAsSheep(const char *command);
 
@@ -290,13 +291,13 @@ struct SheepValue {
 };
 
 struct SheepCall {
-	bool preload;
-	const Notify *wait;
-	SheepCodeCursor *thread;
-	SheepValue *result;
-	const SheepValue *args;
-	int32 argCount;
-	const SysExport *command;
+	bool preload = false;
+	const Notify *wait = nullptr;
+	SheepCodeCursor *thread = nullptr;
+	SheepValue *result = nullptr;
+	const SheepValue *args = nullptr;
+	int32 argCount = 0;
+	const SysExport *command = nullptr;
 };
 
 typedef int (*SheepCommandFunction)(SheepCall *call);

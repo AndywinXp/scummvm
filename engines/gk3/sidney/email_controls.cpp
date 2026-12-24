@@ -59,6 +59,10 @@ void *EMailInfo::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "EMailInfo", kInstanceKindHeap);
 }
 
+void EMailInfo::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 EMailInfo *EMailInfo::createInstance() {
 	return new EMailInfo(0);
 }
@@ -218,6 +222,10 @@ void *EMailButtons::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "EMailButtons", kInstanceKindHeap);
 }
 
+void EMailButtons::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 EMailButtons *EMailButtons::createInstance() {
 	return new EMailButtons(0);
 }
@@ -336,6 +344,10 @@ void *EMailText::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "EMailText", kInstanceKindHeap);
 }
 
+void EMailText::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 EMailText *EMailText::createInstance() {
 	return new EMailText(0);
 }
@@ -410,6 +422,10 @@ ClassInfo *HermeticalSymbols::initClassInfo() {
 
 void *HermeticalSymbols::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "HermeticalSymbols", kInstanceKindHeap);
+}
+
+void HermeticalSymbols::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 HermeticalSymbols *HermeticalSymbols::createInstance() {
@@ -556,6 +572,10 @@ ClassInfo *EMailForm::initClassInfo() {
 
 void *EMailForm::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "EMailForm", kInstanceKindHeap);
+}
+
+void EMailForm::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 EMailForm *EMailForm::createInstance() {

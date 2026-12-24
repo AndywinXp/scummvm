@@ -63,6 +63,10 @@ void *CameraAngle::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "CameraAngle", kInstanceKindHeap);
 }
 
+void CameraAngle::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *CameraAngle::initClassInfo() {
 	const char *const parents[] = {"CameraAngleSpec", Subject::getRegisteredName()};
 
@@ -152,6 +156,10 @@ CameraAngleSpec::~CameraAngleSpec() {
 
 void *CameraAngleSpec::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "CameraAngleSpec", kInstanceKindHeap);
+}
+
+void CameraAngleSpec::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *CameraAngleSpec::initClassInfo() {
@@ -323,6 +331,10 @@ CameraAngleMgr::~CameraAngleMgr() {
 
 void *CameraAngleMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "CameraAngleMgr", kInstanceKindHeap);
+}
+
+void CameraAngleMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *CameraAngleMgr::initClassInfo() {

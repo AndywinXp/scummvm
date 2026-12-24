@@ -66,6 +66,7 @@ public:
 	static void serializeFieldsCallback(Inset *object, Persist *persist, int version);
 	static Inset *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:
@@ -90,6 +91,7 @@ public:
 	static void serializeFieldsCallback(InsetData *object, Persist *persist, int version);
 	static InsetData *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

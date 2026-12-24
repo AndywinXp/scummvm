@@ -101,6 +101,10 @@ void *SidneyContentNodeImage::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyContentNodeImage", kInstanceKindHeap);
 }
 
+void SidneyContentNodeImage::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyContentNodeImage *SidneyContentNodeImage::createInstance() {
 	return new SidneyContentNodeImage(0);
 }
@@ -269,6 +273,10 @@ ClassInfo *SidneyContentNodeText::initClassInfo() {
 
 void *SidneyContentNodeText::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyContentNodeText", kInstanceKindHeap);
+}
+
+void SidneyContentNodeText::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SidneyContentNodeText *SidneyContentNodeText::createInstance() {
@@ -751,6 +759,10 @@ void *SidneyContentNodeList::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyContentNodeList", kInstanceKindHeap);
 }
 
+void SidneyContentNodeList::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyContentNodeList *SidneyContentNodeList::createInstance() {
 	return new SidneyContentNodeList(0);
 }
@@ -825,6 +837,10 @@ void *SidneyContentNodeP::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyContentNodeP", kInstanceKindHeap);
 }
 
+void SidneyContentNodeP::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyContentNodeP *SidneyContentNodeP::createInstance() {
 	return new SidneyContentNodeP(0);
 }
@@ -897,6 +913,10 @@ ClassInfo *SidneyContentWindow::initClassInfo() {
 
 void *SidneyContentWindow::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyContentWindow", kInstanceKindHeap);
+}
+
+void SidneyContentWindow::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SidneyContentWindow *SidneyContentWindow::createInstance() {

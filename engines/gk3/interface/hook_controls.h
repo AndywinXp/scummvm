@@ -52,6 +52,7 @@ public:
 	static AnimatedControl *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	void applyFrameSize();
@@ -84,6 +85,7 @@ public:
 	static BackgroundControl *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	friend class Menu;
 	friend class MiniConsole;
@@ -125,6 +127,7 @@ public:
 	static ColorControl *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	uint32 _color;
@@ -147,6 +150,7 @@ public:
 	static FakeControl *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 };
 
 class SpriteControl : public Control {
@@ -174,6 +178,7 @@ public:
 	static void serializeFieldsCallback(SpriteControl *object, Persist *persist, int version);
 	static SpriteControl *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:
@@ -227,6 +232,7 @@ public:
 	static HookControl *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	Control *_hook;
@@ -262,6 +268,7 @@ public:
 	static HandsOffControl *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Layer *_owner;
@@ -283,6 +290,7 @@ public:
 	static void serializeFieldsCallback(StackedHookControl *object, Persist *persist, int version);
 	static StackedHookControl *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

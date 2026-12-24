@@ -77,6 +77,10 @@ void *IDMaker::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "IDMaker", kInstanceKindHeap);
 }
 
+void IDMaker::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 IDMaker *IDMaker::createInstance() {
 	return new IDMaker(0);
 }

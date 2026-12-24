@@ -96,6 +96,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(BinocsController *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static BinocsController *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -144,6 +145,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(BinocsLayer *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static BinocsLayer *createInstance();
 	static ClassInfo *initClassInfo();
 

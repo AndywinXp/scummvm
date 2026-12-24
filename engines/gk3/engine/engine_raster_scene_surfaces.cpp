@@ -413,7 +413,7 @@ void Gk3Engine::resolveVisibleSpans() {
 		while (sorting != sentinel) {
 			SoftPolygon *before = sorting->prevActive;
 
-			// the clamp compares the 16.16 position with the unshifted viewport edge
+			// The clamp compares the 16.16 position with the unshifted viewport edge.
 			if (sorting->leftX < raster->viewportLeft)
 				sorting->leftX = raster->viewportLeft;
 			else if (sorting->leftX > rightLimit)

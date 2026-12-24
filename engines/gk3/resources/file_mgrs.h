@@ -75,6 +75,7 @@ public:
 
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	int *open(int *handle, const char *name, int mode) override;
 	int closeView(int viewHandle) override;
@@ -103,8 +104,8 @@ public:
 
 private:
 	struct Slot {
-		int managerIndex;
-		int managerHandle;
+		int managerIndex = 0;
+		int managerHandle = 0;
 	};
 
 	bool isFileHandleValid(uint handle) const;
@@ -123,6 +124,7 @@ public:
 
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static GSimpleFileMgr *createInstance();
 	static void serializeFieldsCallback(GSimpleFileMgr *object, Persist *persist, int version);
 	void serializeFields(Persist *persist, int version);
@@ -207,6 +209,7 @@ public:
 
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	int *open(int *handle, const char *name, int mode) override;
 	int close(int handle) override;

@@ -438,7 +438,7 @@ void HwDeviceTinyGL::unregisterTexture(HwTextureTinyGL *texture) {
 }
 
 void HwDeviceTinyGL::getDeviceDesc(HwDeviceDesc *desc) {
-	memset(desc, 0, sizeof(HwDeviceDesc));
+	memset((void *)desc, 0, sizeof(HwDeviceDesc));
 
 	desc->hardwareDesc = true;
 	desc->srcBlendCaps = 0x0001 | 0x0002 | 0x0010 | 0x0020 | 0x0040 | 0x0080 | 0x0100 | 0x0200;

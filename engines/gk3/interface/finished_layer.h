@@ -45,6 +45,7 @@ public:
 	static void serializeFieldsCallback(FinishedLayer *object, Persist *persist, int version);
 	static FinishedLayer *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 };
 

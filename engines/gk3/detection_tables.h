@@ -27,7 +27,7 @@ const PlainGameDescriptor gk3Games[] = {
 };
 
 const ADGameDescription gameDescriptions[] = {
-	// English (retail disc and Steam)
+	// English (disc and Steam)
 	{
 		"gk3",
 		nullptr,

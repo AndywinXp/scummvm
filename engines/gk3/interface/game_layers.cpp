@@ -87,6 +87,10 @@ void *GameLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GameLayer", kInstanceKindHeap);
 }
 
+void GameLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *GameLayer::initClassInfo() {
 	static const char *const parents[] = {"Layer"};
 
@@ -205,6 +209,10 @@ InventoryLayer::~InventoryLayer() {
 
 void *InventoryLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "InventoryLayer", kInstanceKindHeap);
+}
+
+void InventoryLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *InventoryLayer::initClassInfo() {
@@ -687,6 +695,10 @@ LSRLayer::~LSRLayer() {
 
 void *LSRLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "LSRLayer", kInstanceKindHeap);
+}
+
+void LSRLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *LSRLayer::initClassInfo() {

@@ -152,6 +152,7 @@ public:
 	static LoadGameLayer *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 };
 
 class LSRLayer : public Layer, public GNotifyTarget {
@@ -177,6 +178,7 @@ public:
 	static void serializeFieldsCallback(LSRLayer *object, Persist *persist, int version);
 	static LSRLayer *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:
@@ -204,6 +206,7 @@ public:
 	static SaveGameEditControl *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	SaveGameLayer *_parent;
@@ -229,6 +232,7 @@ public:
 	static SaveGameLayer *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	SaveGameEditControl _editControl;

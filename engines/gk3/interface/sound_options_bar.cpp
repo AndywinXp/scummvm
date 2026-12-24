@@ -127,6 +127,10 @@ void *SoundOptionsBar::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SoundOptionsBar", kInstanceKindHeap);
 }
 
+void SoundOptionsBar::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SoundOptionsBar *SoundOptionsBar::createInstance() {
 	return new SoundOptionsBar(0);
 }

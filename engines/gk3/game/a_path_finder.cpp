@@ -56,6 +56,10 @@ void *APathFinder::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "APathFinder", kInstanceKindHeap);
 }
 
+void APathFinder::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 APathFinder *APathFinder::createInstance() {
 	return new APathFinder(0);
 }

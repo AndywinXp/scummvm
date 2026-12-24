@@ -147,6 +147,10 @@ void *SeriesSequence::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SeriesSequence", kInstanceKindHeap);
 }
 
+void SeriesSequence::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SeriesSequence *SeriesSequence::createInstance() {
 	return new SeriesSequence(0u);
 }
@@ -271,6 +275,10 @@ ClassInfo *StripSequence::initClassInfo() {
 
 void *StripSequence::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "StripSequence", kInstanceKindHeap);
+}
+
+void StripSequence::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 StripSequence *StripSequence::createInstance() {

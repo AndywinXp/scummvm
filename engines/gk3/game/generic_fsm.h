@@ -49,8 +49,8 @@ public:
 	static ClassInfo *initClassInfo();
 
 protected:
-	int32 _state;
-	int32 _numStates;
+	int32 _state = 0;
+	int32 _numStates = 0;
 	Notify _extNotify;
 };
 
@@ -77,6 +77,7 @@ public:
 	static GenericActionFSM *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	bool persistActions(Persist *persist, const char *name, int32 kind);
@@ -100,11 +101,12 @@ public:
 	static GenericWaiter *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	bool tryExecute();
 
-	uint32 _state;
+	uint32 _state = 0;
 	GenericWaiterAction *_action;
 };
 
@@ -132,6 +134,7 @@ public:
 	static GenericActionWaiter *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Notify _notify;
@@ -153,11 +156,12 @@ public:
 	static GenericWarper *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
-	int _location;
-	int _timeBlock;
-	bool _force;
+	int _location = 0;
+	int _timeBlock = 0;
+	bool _force = false;
 	Notify _notify;
 	Notify _waitNotify;
 };

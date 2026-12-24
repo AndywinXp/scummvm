@@ -53,6 +53,10 @@ void *HookControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "HookControl", kInstanceKindHeap);
 }
 
+void HookControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 HookControl *HookControl::createInstance() {
 	return new HookControl(0);
 }
@@ -347,6 +351,10 @@ ClassInfo *HandsOffControl::initClassInfo() {
 
 void *HandsOffControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "HandsOffControl", kInstanceKindHeap);
+}
+
+void HandsOffControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 HandsOffControl *HandsOffControl::createInstance() {

@@ -82,6 +82,7 @@ public:
 
 	static SndTrack *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:
@@ -197,6 +198,7 @@ public:
 	static void serializeFieldsCallback(SoundTrackMgr *object, Persist *persist, int version);
 	static SoundTrackMgr *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

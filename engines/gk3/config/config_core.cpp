@@ -80,6 +80,10 @@ void *ConfigParser::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ConfigParser", kInstanceKindHeap);
 }
 
+void ConfigParser::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 bool ConfigParser::load(bool reset) {
 	bool result = true;
 
@@ -506,6 +510,10 @@ ClassInfo *ConfigFile::initClassInfo() {
 
 void *ConfigFile::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ConfigFile", kInstanceKindHeap);
+}
+
+void ConfigFile::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 bool ConfigFile::load(bool reset) {
@@ -1018,6 +1026,10 @@ ClassInfo *StaticConfig::initClassInfo() {
 
 void *StaticConfig::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "StaticConfig", kInstanceKindHeap);
+}
+
+void StaticConfig::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 void StaticConfig::mergeLocalConfig() {

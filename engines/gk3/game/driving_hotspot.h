@@ -52,6 +52,7 @@ public:
 	static void serializeFieldsCallback(DrivingHotspot *object, Persist *persist, int version);
 	static DrivingHotspot *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

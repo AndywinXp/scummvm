@@ -63,6 +63,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyButton *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static SidneyButton *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -125,6 +126,7 @@ public:
 	static SidneyStickyButton *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	bool _active;

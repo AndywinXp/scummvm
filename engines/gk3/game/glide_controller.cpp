@@ -94,6 +94,10 @@ void *GlideController::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GlideController", kInstanceKindHeap);
 }
 
+void GlideController::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *GlideController::initClassInfo() {
 	static const char *const parents[] = {"CameraController"};
 
@@ -394,6 +398,10 @@ InspectGlideController::~InspectGlideController() {
 
 void *InspectGlideController::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "InspectGlideController", kInstanceKindHeap);
+}
+
+void InspectGlideController::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *InspectGlideController::initClassInfo() {

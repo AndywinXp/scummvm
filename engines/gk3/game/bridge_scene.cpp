@@ -83,6 +83,10 @@ void *BridgeScene::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "BridgeScene", kInstanceKindHeap);
 }
 
+void BridgeScene::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *BridgeScene::initClassInfo() {
 	static const char *const parents[] = {"Scene", "GNotifyTarget"};
 
@@ -700,6 +704,10 @@ BridgeViewport::~BridgeViewport() {
 
 void *BridgeViewport::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "BridgeViewport", kInstanceKindHeap);
+}
+
+void BridgeViewport::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *BridgeViewport::initClassInfo() {

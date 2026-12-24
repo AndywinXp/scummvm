@@ -336,8 +336,8 @@ struct ActorFaceMoodPair {
 };
 
 struct ActorFaceTextureOverride {
-	int componentId;
-	uint32 mask;
+	int componentId = 0;
+	uint32 mask = 0;
 };
 
 typedef Common::StableMap<Common::String, ActorFaceMoodPair, StringLessNoCase> ActorFaceStatePairMap;
@@ -349,6 +349,7 @@ public:
 	~ActorFace() override;
 
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 	static void registerFacesInit();
 	static void registerFacesFree();

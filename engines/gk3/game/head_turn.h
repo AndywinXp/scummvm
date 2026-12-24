@@ -48,6 +48,7 @@ public:
 
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static void assignAnimBlend(AnimBlend **slot, AnimBlend *blend);
 
 	bool init(GModel *model, const RefPtr<CharacterData> &character, const Vec3 *headOffset, float scale);
@@ -130,6 +131,7 @@ public:
 	~ActorLookit() override;
 
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 	void onNotifyTarget(int code) override;

@@ -52,6 +52,10 @@ void *AlphaFader::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "AlphaFader", kInstanceKindHeap);
 }
 
+void AlphaFader::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 AlphaFader *AlphaFader::createInstance() {
 	return new AlphaFader(0);
 }
@@ -228,6 +232,10 @@ ClassInfo *AppearanceUtil::initClassInfo() {
 
 void *AppearanceUtil::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "AppearanceUtil", kInstanceKindHeap);
+}
+
+void AppearanceUtil::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 AppearanceUtil *AppearanceUtil::createInstance() {

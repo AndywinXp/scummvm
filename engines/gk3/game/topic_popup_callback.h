@@ -45,6 +45,7 @@ public:
 	static TopicPopupCallback *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	NounObject *_object;

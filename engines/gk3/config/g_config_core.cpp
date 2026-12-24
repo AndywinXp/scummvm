@@ -87,6 +87,10 @@ void *GConfigFile::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GConfigFile", kInstanceKindHeap);
 }
 
+void GConfigFile::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 bool GConfigFile::onSectionAdded(GConfigSection *section) {
 	return true;
 }

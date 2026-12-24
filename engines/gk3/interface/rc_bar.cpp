@@ -117,6 +117,10 @@ void *RCBarData::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "RCBarData", kInstanceKindHeap);
 }
 
+void RCBarData::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 RCBarData *RCBarData::createInstance() {
 	return new RCBarData(0);
 }
@@ -435,6 +439,10 @@ ClassInfo *RCBar::initClassInfo() {
 
 void *RCBar::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "RCBar", kInstanceKindHeap);
+}
+
+void RCBar::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 RCBar *RCBar::createInstance() {
@@ -1365,6 +1373,10 @@ void *OptionsBar::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "OptionsBar", kInstanceKindHeap);
 }
 
+void OptionsBar::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 OptionsBar *OptionsBar::createInstance() {
 	return new OptionsBar(0);
 }
@@ -1597,6 +1609,10 @@ ClassInfo *RCBarPopper::initClassInfo() {
 
 void *RCBarPopper::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "RCBarPopper", kInstanceKindHeap);
+}
+
+void RCBarPopper::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 RCBarPopper *RCBarPopper::createInstance() {
@@ -1871,6 +1887,10 @@ ClassInfo *AdvancedOptionsBar::initClassInfo() {
 
 void *AdvancedOptionsBar::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "AdvancedOptionsBar", kInstanceKindHeap);
+}
+
+void AdvancedOptionsBar::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 AdvancedOptionsBar *AdvancedOptionsBar::createInstance() {
@@ -2165,6 +2185,10 @@ ClassInfo *AdvancedGraphicsOptionsBar::initClassInfo() {
 
 void *AdvancedGraphicsOptionsBar::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "AdvancedGraphicsOptionsBar", kInstanceKindHeap);
+}
+
+void AdvancedGraphicsOptionsBar::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 AdvancedGraphicsOptionsBar *AdvancedGraphicsOptionsBar::createInstance() {
@@ -2536,6 +2560,10 @@ ClassInfo *CameraBar::initClassInfo() {
 
 void *CameraBar::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "CameraBar", kInstanceKindHeap);
+}
+
+void CameraBar::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 CameraBar *CameraBar::createInstance() {

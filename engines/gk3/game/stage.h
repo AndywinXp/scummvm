@@ -78,6 +78,7 @@ public:
 	static Stage *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	NounList *_nouns;
@@ -133,6 +134,7 @@ public:
 	static StageCallback *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 };
 
 class StageMgr : public GNotifyTarget {
@@ -179,6 +181,7 @@ public:
 	static StageMgr *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	friend class App;
@@ -242,6 +245,7 @@ public:
 	static StageTimer *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	uint16 _serial;

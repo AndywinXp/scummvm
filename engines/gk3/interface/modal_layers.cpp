@@ -81,6 +81,10 @@ void *ModalMessageLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ModalMessageLayer", kInstanceKindHeap);
 }
 
+void ModalMessageLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *ModalMessageLayer::initClassInfo() {
 	static const char *const parents[] = {"Layer", "GNotifyTarget"};
 
@@ -317,6 +321,10 @@ void *MouseTrap::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "MouseTrap", kInstanceKindHeap);
 }
 
+void MouseTrap::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *MouseTrap::initClassInfo() {
 	static const char *const parents[] = {"Control"};
 
@@ -461,6 +469,10 @@ void *PauseLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "PauseLayer", kInstanceKindHeap);
 }
 
+void PauseLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *PauseLayer::initClassInfo() {
 	static const char *const parents[] = {"Layer"};
 
@@ -508,6 +520,10 @@ PauseCookie::~PauseCookie() {
 
 void *PauseCookie::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "PauseCookie", kInstanceKindHeap);
+}
+
+void PauseCookie::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *PauseCookie::initClassInfo() {
@@ -564,6 +580,10 @@ PrivateBottomLayer::~PrivateBottomLayer() {
 
 void *PrivateBottomLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "PrivateBottomLayer", kInstanceKindHeap);
+}
+
+void PrivateBottomLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *PrivateBottomLayer::initClassInfo() {

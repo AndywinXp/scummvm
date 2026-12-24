@@ -71,6 +71,10 @@ void *TextIndicator::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "TextIndicator", kInstanceKindHeap);
 }
 
+void TextIndicator::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 TextIndicator *TextIndicator::createInstance() {
 	return new TextIndicator(0);
 }
@@ -224,6 +228,10 @@ ClassInfo *ViewportIndicator::initClassInfo() {
 
 void *ViewportIndicator::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ViewportIndicator", kInstanceKindHeap);
+}
+
+void ViewportIndicator::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ViewportIndicator *ViewportIndicator::createInstance() {

@@ -46,6 +46,7 @@ public:
 	static void serializeFieldsCallback(Callback *object, Persist *persist, int version);
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 };
 
 class CallbackMgr : public GNotifyTarget {
@@ -61,6 +62,7 @@ public:
 	static void *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Common::HashMap<int, Callback *> _callbacks;
@@ -105,6 +107,7 @@ public:
 	static Timer *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	bool _running;
@@ -136,6 +139,7 @@ public:
 	static GenericTimer *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	bool _fromBackgroundSheep;
@@ -156,6 +160,7 @@ public:
 	static LocalTimer *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Notify _localNotify;

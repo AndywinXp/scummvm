@@ -94,6 +94,10 @@ void *Collision::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Collision", kInstanceKindHeap);
 }
 
+void Collision::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 Collision *Collision::createInstance() {
 	return new Collision(0);
 }
@@ -650,7 +654,7 @@ bool Collision::isAreaBlocked(const float *pos) {
 		int32 height = _mapSize.y;
 		int32 left = x - 1;
 		int32 above = y - 1;
-		if (left >= 0 && (above >= 0 && left < width && above < height && _localBoundMap[width * above - 1 + x] != 0xFF || left >= 0 && left < width && _localBoundMap[y * width - 1 + x] != 0xFF))
+		if (left >= 0 && ((above >= 0 && left < width && above < height && _localBoundMap[width * above - 1 + x] != 0xFF) || (left >= 0 && left < width && _localBoundMap[y * width - 1 + x] != 0xFF)))
 			return false;
 
 		int32 below = y + 1;
@@ -672,10 +676,10 @@ bool Collision::isAreaBlocked(const float *pos) {
 			return true;
 
 		if (above < 0 || right >= width)
-			return right < 0 || (right >= width || center[1] == 0xFF) && (below < 0 || right >= width || below >= height || _localBoundMap[width * below + 1 + x] == 0xFF);
+			return right < 0 || ((right >= width || center[1] == 0xFF) && (below < 0 || right >= width || below >= height || _localBoundMap[width * below + 1 + x] == 0xFF));
 
 		if (above >= height || _localBoundMap[width * above + 1 + x] == 0xFF)
-			return right < 0 || (right >= width || center[1] == 0xFF) && (below < 0 || right >= width || below >= height || _localBoundMap[width * below + 1 + x] == 0xFF);
+			return right < 0 || ((right >= width || center[1] == 0xFF) && (below < 0 || right >= width || below >= height || _localBoundMap[width * below + 1 + x] == 0xFF));
 
 		return false;
 	}

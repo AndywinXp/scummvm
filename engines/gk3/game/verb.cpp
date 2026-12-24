@@ -428,6 +428,10 @@ void *VerbNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "VerbNode", kInstanceKindHeap);
 }
 
+void VerbNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 VerbNode *VerbNode::createInstance() {
 	return new VerbNode(0);
 }
@@ -634,6 +638,10 @@ ClassInfo *VerbChooser::initClassInfo() {
 
 void *VerbChooser::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "VerbChooser", kInstanceKindHeap);
+}
+
+void VerbChooser::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 VerbChooser *VerbChooser::createInstance() {
@@ -1162,6 +1170,10 @@ ClassInfo *TopicPopupCallback::initClassInfo() {
 
 void *TopicPopupCallback::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "TopicPopupCallback", kInstanceKindHeap);
+}
+
+void TopicPopupCallback::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 void TopicPopupCallback::execute() {

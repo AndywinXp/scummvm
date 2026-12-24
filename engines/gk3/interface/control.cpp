@@ -86,6 +86,10 @@ void *Control::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Control", kInstanceKindHeap);
 }
 
+void Control::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 Control *Control::createInstance() {
 	return new Control(0);
 }
@@ -342,6 +346,10 @@ void *FakeControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "FakeControl", kInstanceKindHeap);
 }
 
+void FakeControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 FakeControl *FakeControl::createInstance() {
 	return new FakeControl(0);
 }
@@ -378,6 +386,10 @@ ClassInfo *ColorControl::initClassInfo() {
 
 void *ColorControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ColorControl", kInstanceKindHeap);
+}
+
+void ColorControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ColorControl *ColorControl::createInstance() {
@@ -433,6 +445,10 @@ ClassInfo *AnimatedControl::initClassInfo() {
 
 void *AnimatedControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "AnimatedControl", kInstanceKindHeap);
+}
+
+void AnimatedControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 AnimatedControl *AnimatedControl::createInstance() {
@@ -562,6 +578,10 @@ ClassInfo *CyclerControl::initClassInfo() {
 
 void *CyclerControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "CyclerControl", kInstanceKindHeap);
+}
+
+void CyclerControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 CyclerControl *CyclerControl::createInstance() {
@@ -840,6 +860,10 @@ void *FadingTextControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "FadingTextControl", kInstanceKindHeap);
 }
 
+void FadingTextControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 FadingTextControl *FadingTextControl::createInstance() {
 	return new FadingTextControl(0);
 }
@@ -983,6 +1007,10 @@ ClassInfo *BackgroundControl::initClassInfo() {
 
 void *BackgroundControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "BackgroundControl", kInstanceKindHeap);
+}
+
+void BackgroundControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 BackgroundControl *BackgroundControl::createInstance() {

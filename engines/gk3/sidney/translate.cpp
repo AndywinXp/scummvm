@@ -143,6 +143,10 @@ void *SidneyTranslateScreen::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyTranslateScreen", kInstanceKindHeap);
 }
 
+void SidneyTranslateScreen::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyTranslateScreen *SidneyTranslateScreen::createInstance() {
 	return new SidneyTranslateScreen(0);
 }
@@ -364,6 +368,10 @@ ClassInfo *TranslateWindow::initClassInfo() {
 
 void *TranslateWindow::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "TranslateWindow", kInstanceKindHeap);
+}
+
+void TranslateWindow::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 TranslateWindow *TranslateWindow::createInstance() {

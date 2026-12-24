@@ -32,17 +32,17 @@ namespace Gk3 {
 struct SoftPolygon;
 
 struct GSceneSWSurfaceRecord {
-	SoftPolygon *firstPolygon;
-	uint32 minDepth;
-	GSceneSurface *surface;
+	SoftPolygon *firstPolygon = nullptr;
+	uint32 minDepth = 0;
+	GSceneSurface *surface = nullptr;
 };
 
 struct GSceneSWCacheLevel {
-	GSceneSWCacheLevel *next;
-	GSceneSWCacheLevel *prev;
-	uint16 *pixels;
-	uint16 width;
-	uint16 height;
+	GSceneSWCacheLevel *next = nullptr;
+	GSceneSWCacheLevel *prev = nullptr;
+	uint16 *pixels = nullptr;
+	uint16 width = 0;
+	uint16 height = 0;
 };
 
 class DeferredPolygonList : public Common::Array<uint16> {

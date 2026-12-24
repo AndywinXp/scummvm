@@ -103,6 +103,7 @@ public:
 	static Button *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	static const char *const defaultClickSound;
 
@@ -146,6 +147,7 @@ public:
 	static void serializeFieldsCallback(HoldButton *object, Persist *persist, int version);
 	static HoldButton *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:
@@ -171,6 +173,7 @@ public:
 	static void serializeFieldsCallback(ToggleButton *object, Persist *persist, int version);
 	static ToggleButton *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

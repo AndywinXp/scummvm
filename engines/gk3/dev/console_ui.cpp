@@ -251,6 +251,10 @@ void *ConsoleBuffer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ConsoleBuffer", kInstanceKindHeap);
 }
 
+void ConsoleBuffer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ConsoleBuffer *ConsoleBuffer::createInstance() {
 	return new ConsoleBuffer(0);
 }
@@ -550,6 +554,10 @@ ClassInfo *ConsoleDisplay::initClassInfo() {
 
 void *ConsoleDisplay::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ConsoleDisplay", kInstanceKindHeap);
+}
+
+void ConsoleDisplay::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ConsoleDisplay *ConsoleDisplay::createInstance() {
@@ -1070,6 +1078,10 @@ ClassInfo *ConsoleCommand::initClassInfo() {
 
 void *ConsoleCommand::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ConsoleCommand", kInstanceKindHeap);
+}
+
+void ConsoleCommand::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ConsoleCommand *ConsoleCommand::createInstance() {
@@ -1671,6 +1683,10 @@ ClassInfo *Console::initClassInfo() {
 
 void *Console::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Console", kInstanceKindHeap);
+}
+
+void Console::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 Console *Console::createInstance() {

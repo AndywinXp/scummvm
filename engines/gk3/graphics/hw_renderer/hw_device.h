@@ -86,46 +86,46 @@ enum HwDrawFlags {
 static const uint32 kHwVertexFormat = 0x244;
 
 struct HwPixelFormat {
-	uint32 flags;
-	uint32 bitCount;
-	uint32 redMask;
-	uint32 greenMask;
-	uint32 blueMask;
-	uint32 alphaMask;
+	uint32 flags = 0;
+	uint32 bitCount = 0;
+	uint32 redMask = 0;
+	uint32 greenMask = 0;
+	uint32 blueMask = 0;
+	uint32 alphaMask = 0;
 };
 
 struct HwDeviceDesc {
-	bool hardwareDesc;
-	uint32 devCaps;
-	uint32 srcBlendCaps;
-	uint32 destBlendCaps;
-	uint32 textureCaps;
-	uint32 textureFilterCaps;
-	uint32 rasterCaps;
-	uint32 fvfCaps;
-	uint32 maxVertexCount;
-	uint32 maxTextureRepeat;
-	uint32 maxTextureAspectRatio;
-	uint32 maxAnisotropy;
-	int32 minTextureWidth;
-	int32 minTextureHeight;
-	int32 maxTextureWidth;
-	int32 maxTextureHeight;
-	float extentsAdjust;
-	uint32 maxTextureBlendStages;
-	uint32 maxSimultaneousTextures;
-	uint32 videoMemoryBytes;
-	bool canLockDepth;
-	bool canBlitDepth;
+	bool hardwareDesc = false;
+	uint32 devCaps = 0;
+	uint32 srcBlendCaps = 0;
+	uint32 destBlendCaps = 0;
+	uint32 textureCaps = 0;
+	uint32 textureFilterCaps = 0;
+	uint32 rasterCaps = 0;
+	uint32 fvfCaps = 0;
+	uint32 maxVertexCount = 0;
+	uint32 maxTextureRepeat = 0;
+	uint32 maxTextureAspectRatio = 0;
+	uint32 maxAnisotropy = 0;
+	int32 minTextureWidth = 0;
+	int32 minTextureHeight = 0;
+	int32 maxTextureWidth = 0;
+	int32 maxTextureHeight = 0;
+	float extentsAdjust = 0.0f;
+	uint32 maxTextureBlendStages = 0;
+	uint32 maxSimultaneousTextures = 0;
+	uint32 videoMemoryBytes = 0;
+	bool canLockDepth = false;
+	bool canBlitDepth = false;
 };
 
 struct HwExtents {
-	float minX;
-	float maxX;
-	float minY;
-	float maxY;
-	float minZ;
-	float maxZ;
+	float minX = 0.0f;
+	float maxX = 0.0f;
+	float minY = 0.0f;
+	float maxY = 0.0f;
+	float minZ = 0.0f;
+	float maxZ = 0.0f;
 };
 
 class HwDevice {

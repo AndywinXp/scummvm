@@ -80,6 +80,10 @@ void *MatchWindow::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "MatchWindow", kInstanceKindHeap);
 }
 
+void MatchWindow::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 MatchWindow *MatchWindow::createInstance() {
 	return new MatchWindow(0);
 }
@@ -365,6 +369,10 @@ ClassInfo *LinkWindow::initClassInfo() {
 
 void *LinkWindow::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "LinkWindow", kInstanceKindHeap);
+}
+
+void LinkWindow::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 LinkWindow *LinkWindow::createInstance() {

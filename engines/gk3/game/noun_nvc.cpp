@@ -62,6 +62,10 @@ void *NounList::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "NounList", kInstanceKindHeap);
 }
 
+void NounList::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 NounList *NounList::createInstance() {
 	return new NounList(0);
 }
@@ -218,6 +222,10 @@ ClassInfo *NounObject::initClassInfo() {
 
 void *NounObject::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "NounObject", kInstanceKindHeap);
+}
+
+void NounObject::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 NounObject *NounObject::createInstance() {
@@ -411,6 +419,10 @@ ClassInfo *NounNode::initClassInfo() {
 
 void *NounNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "NounNode", kInstanceKindHeap);
+}
+
+void NounNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 NounNode *NounNode::createInstance() {
@@ -674,6 +686,10 @@ ClassInfo *NVCIndex::initClassInfo() {
 
 void *NVCIndex::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "NVCIndex", kInstanceKindHeap);
+}
+
+void NVCIndex::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 void NVCIndex::initMembers() {

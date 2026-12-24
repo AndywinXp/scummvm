@@ -63,6 +63,7 @@ public:
 	static EMailButtons *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	SidneyButton _nextButton;
@@ -94,6 +95,7 @@ public:
 	static EMailInfo *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	SpriteControl _logoControl;
@@ -124,6 +126,7 @@ public:
 	static EMailText *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 };
 
 class EMailForm : public ParentControl {
@@ -145,6 +148,7 @@ public:
 	static EMailForm *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	EMailInfo _info;
@@ -169,6 +173,7 @@ public:
 	static SidneyEMailFile *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	bool _read;
@@ -198,6 +203,7 @@ public:
 	static SidneyEMailScreen *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	SidneyEMailFile *getEMailFile(int32 index);

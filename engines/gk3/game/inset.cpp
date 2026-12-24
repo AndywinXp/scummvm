@@ -62,6 +62,10 @@ void *InsetData::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "InsetData", kInstanceKindHeap);
 }
 
+void InsetData::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *InsetData::initClassInfo() {
 	return new ClassInfo("InsetData", 1, 124, 500, reinterpret_cast<CreateInstanceFunction>(&InsetData::createInstance), reinterpret_cast<PersistCallbackFunction>(&InsetData::serializeFieldsCallback), nullptr, 0, nullptr);
 }
@@ -515,6 +519,10 @@ Inset::~Inset() {
 
 void *Inset::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Inset", kInstanceKindHeap);
+}
+
+void Inset::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *Inset::initClassInfo() {

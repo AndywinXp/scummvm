@@ -425,12 +425,7 @@ bool GDeflateStream::endCompression() {
 	const byte *gzip = _deflated->getData();
 	uint32 gzipSize = _deflated->size();
 
-	// ScummVM can only write gzip, while the original game reads zlib streams:
-	// swap the 10 byte gzip header and the 8 byte CRC32 and length trailer
-	// for the zlib header and the Adler-32 of the data...
-	//
-	// Loading is transparent enough though: wrapCompressedReadStream() recognises
-	// both zlib and gzip streams, so savestates will load without doing changes on the run.
+	// ScummVM only writes gzip: swap its header and trailer for the zlib header and Adler-32
 	if (result && gzipSize >= 18 && gzip[0] == 0x1F && gzip[1] == 0x8B && gzip[2] == 8 && gzip[3] == 0) {
 		const byte header[2] = { 0x78, 0x9C };
 		byte trailer[4];

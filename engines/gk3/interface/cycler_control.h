@@ -60,6 +60,7 @@ public:
 	static CyclerControl *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	AnimSequence *_sequence;

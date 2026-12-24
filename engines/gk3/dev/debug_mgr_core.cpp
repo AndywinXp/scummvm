@@ -70,6 +70,10 @@ void *DebugMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "DebugMgr", kInstanceKindHeap);
 }
 
+void DebugMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 DebugMgr *DebugMgr::createInstance() {
 	return new DebugMgr(0);
 }
@@ -468,6 +472,10 @@ void *FrameDelayGraph::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "FrameDelayGraph", kInstanceKindHeap);
 }
 
+void FrameDelayGraph::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 FrameDelayGraph *FrameDelayGraph::createInstance() {
 	return new FrameDelayGraph(0);
 }
@@ -554,6 +562,10 @@ void *PageFaultGraph::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "PageFaultGraph", kInstanceKindHeap);
 }
 
+void PageFaultGraph::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 PageFaultGraph *PageFaultGraph::createInstance() {
 	return new PageFaultGraph(0);
 }
@@ -590,7 +602,7 @@ void PageFaultGraph::setMaxFaults(int32 maxFaults) {
 }
 
 void PageFaultGraph::samplePageFaults() {
-	// The process page fault counter (PSAPI) is not available through ScummVM.
+	// ScummVM has no process page fault counter
 }
 
 void PageFaultGraph::updateScale() {

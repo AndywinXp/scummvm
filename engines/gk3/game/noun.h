@@ -69,6 +69,7 @@ public:
 	static NounObject *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	NounNode *_myScript;
@@ -117,6 +118,7 @@ public:
 	static NounList *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	int _current;
@@ -153,6 +155,7 @@ public:
 	static NVCIndex *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	void initMembers();

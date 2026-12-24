@@ -55,6 +55,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(AnimNode *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static AnimNode *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -78,6 +79,7 @@ public:
 	static ChooseWalkNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	const Common::String *pickPosition();
 
@@ -97,6 +99,7 @@ public:
 	~ClearMoodNode() override;
 
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClearMoodNode *createInstance();
 	static ClassInfo *initClassInfo();
 };
@@ -113,6 +116,7 @@ public:
 	static GlanceNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	friend class AutoScript;
@@ -135,6 +139,7 @@ public:
 	static LocationNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	friend class AutoScript;
@@ -153,6 +158,7 @@ public:
 	static LookAtNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	friend class AutoScript;
@@ -173,6 +179,7 @@ public:
 	static NewIdleNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	friend class AutoScript;
@@ -201,6 +208,7 @@ public:
 	static NounNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	int noun;
 	VerbNode *verbList;
@@ -227,6 +235,7 @@ public:
 	static PathNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Common::String _locationName;
@@ -245,6 +254,7 @@ public:
 	static ResetIPOSNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	friend class AutoScript;
@@ -263,6 +273,7 @@ public:
 	static SetMoodNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	friend class AutoScript;
@@ -345,6 +356,7 @@ public:
 	static StopLookAtNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 };
 
 class TurnHeadNode : public ScrNode {
@@ -358,6 +370,7 @@ public:
 	static TurnHeadNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	friend class AutoScript;
@@ -383,6 +396,7 @@ public:
 	static VerbNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	int noun;
 	int verb;
@@ -402,6 +416,7 @@ public:
 	static WalkToNode *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	friend class AutoScript;

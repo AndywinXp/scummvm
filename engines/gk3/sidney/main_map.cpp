@@ -87,6 +87,10 @@ void *SidneyMainMap::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyMainMap", kInstanceKindHeap);
 }
 
+void SidneyMainMap::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyMainMap *SidneyMainMap::createInstance() {
 	return new SidneyMainMap(0);
 }

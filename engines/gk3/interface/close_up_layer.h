@@ -57,6 +57,7 @@ public:
 	static void serializeFieldsCallback(CloseUpLayer *object, Persist *persist, int version);
 	static CloseUpLayer *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

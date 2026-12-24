@@ -57,6 +57,10 @@ void *Trigger::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Trigger", kInstanceKindHeap);
 }
 
+void Trigger::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *Trigger::initClassInfo() {
 	static const char *const parents[] = {"GNotifyTarget"};
 
@@ -136,6 +140,10 @@ TriggerColl::~TriggerColl() {
 
 void *TriggerColl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "TriggerColl", kInstanceKindHeap);
+}
+
+void TriggerColl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *TriggerColl::initClassInfo() {

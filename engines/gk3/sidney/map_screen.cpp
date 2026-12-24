@@ -277,6 +277,10 @@ void *SidneyMapScreen::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyMapScreen", kInstanceKindHeap);
 }
 
+void SidneyMapScreen::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyMapScreen *SidneyMapScreen::createInstance() {
 	return new SidneyMapScreen(0);
 }

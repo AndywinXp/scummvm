@@ -43,6 +43,10 @@ void *CleanupScript::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "CleanupScript", kInstanceKindHeap);
 }
 
+void CleanupScript::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *CleanupScript::initClassInfo() {
 	static const char *const parents[] = {"CScript"};
 
@@ -127,6 +131,10 @@ ClearMoodNode::~ClearMoodNode() {
 
 void *ClearMoodNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ClearMoodNode", kInstanceKindHeap);
+}
+
+void ClearMoodNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *ClearMoodNode::initClassInfo() {

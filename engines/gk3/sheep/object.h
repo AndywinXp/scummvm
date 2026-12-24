@@ -161,6 +161,7 @@ private:
 class SVariableEntry : public SNamedEntry {
 public:
 	SVariableEntry();
+	SVariableEntry(const SVariableEntry &other) = default;
 	~SVariableEntry() override;
 
 	SVariableEntry &operator=(const SVariableEntry &other);
@@ -193,6 +194,7 @@ protected:
 class SStringEntry : public SStringEntryBase {
 public:
 	explicit SStringEntry(const char *text);
+	SStringEntry(const SStringEntry &other) = default;
 	~SStringEntry() override;
 
 	SStringEntry &operator=(const SStringEntry &other);

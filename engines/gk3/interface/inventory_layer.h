@@ -78,6 +78,7 @@ public:
 	static void serializeFieldsCallback(InventoryLayer *object, Persist *persist, int version);
 	static InventoryLayer *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

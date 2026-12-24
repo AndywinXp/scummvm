@@ -178,6 +178,10 @@ void *ActionData::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ActionData", kInstanceKindHeap);
 }
 
+void ActionData::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *ActionData::initClassInfo() {
 	return new ClassInfo("ActionData", 1, 116, 500, reinterpret_cast<CreateInstanceFunction>(&ActionData::createInstance), reinterpret_cast<PersistCallbackFunction>(&ActionData::serializeFieldsCallback), nullptr, 0, nullptr);
 }

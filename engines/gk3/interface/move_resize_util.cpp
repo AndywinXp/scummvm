@@ -65,6 +65,10 @@ void *MoveResizeUtil::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "MoveResizeUtil", kInstanceKindHeap);
 }
 
+void MoveResizeUtil::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 MoveResizeUtil *MoveResizeUtil::createInstance() {
 	return new MoveResizeUtil(0);
 }

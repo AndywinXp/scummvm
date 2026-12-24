@@ -427,6 +427,10 @@ void *Menu::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Menu", kInstanceKindHeap);
 }
 
+void Menu::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 Menu *Menu::createInstance() {
 	return new Menu(0);
 }

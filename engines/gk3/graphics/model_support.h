@@ -161,9 +161,9 @@ public:
 typedef GModel *(*ModelCreator)(const char *name, int type, bool persistConstructor);
 
 struct ModelTypeEntry {
-	int type;
-	ModelCreator create;
-	void *extra;
+	int type = 0;
+	ModelCreator create = nullptr;
+	void *extra = nullptr;
 };
 
 class ModelTypeRegistry {

@@ -164,6 +164,10 @@ void *SearchWindow::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SearchWindow", kInstanceKindHeap);
 }
 
+void SearchWindow::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SearchWindow *SearchWindow::createInstance() {
 	return new SearchWindow(0);
 }

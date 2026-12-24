@@ -259,7 +259,7 @@ void ClassInfo::unregisterObject(const char *className, void *instance) {
 }
 
 void *ClassInfo::allocateObject(size_t size, const char *className, int32 kind) {
-	void *instance = ::operator new(size);
+	void *instance = operator new(size);
 	ClassInfo *info = findByName(className);
 
 	if (!info) {
@@ -273,9 +273,13 @@ void *ClassInfo::allocateObject(size_t size, const char *className, int32 kind) 
 
 void *ClassInfo::allocateDevObject(size_t size, const char *className, int32 kind) {
 	if (!Gk3Engine::isDeveloperMode())
-		return ::operator new(size);
+		return operator new(size);
 
 	return allocateObject(size, className, kind);
+}
+
+void ClassInfo::freeObject(void *instance) {
+	operator delete(instance);
 }
 
 void ClassInfo::resolveParents() {

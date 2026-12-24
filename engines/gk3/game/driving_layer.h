@@ -84,6 +84,7 @@ public:
 	static void serializeFieldsCallback(DrivingLayer *object, Persist *persist, int version);
 	static DrivingLayer *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

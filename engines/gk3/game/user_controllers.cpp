@@ -67,6 +67,10 @@ void *UserCameraController::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "UserCameraController", kInstanceKindHeap);
 }
 
+void UserCameraController::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *UserCameraController::initClassInfo() {
 	static const char *const parents[] = {"CameraController"};
 
@@ -275,6 +279,10 @@ UserSceneController::~UserSceneController() {
 
 void *UserSceneController::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "UserSceneController", kInstanceKindHeap);
+}
+
+void UserSceneController::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *UserSceneController::initClassInfo() {

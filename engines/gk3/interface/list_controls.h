@@ -54,6 +54,7 @@ public:
 	static ListItemData *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 };
 
 class ListItem {
@@ -74,6 +75,7 @@ public:
 	static ListItem *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Control *_control;
@@ -119,6 +121,7 @@ public:
 	static ListBox *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	GNotifyTarget *_target;
@@ -159,6 +162,7 @@ public:
 	static void serializeFieldsCallback(SelectionDisplayBox *object, Persist *persist, int version);
 	static SelectionDisplayBox *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

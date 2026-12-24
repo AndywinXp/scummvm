@@ -38,8 +38,8 @@ class SObject;
 class XSheepEngine;
 
 struct MachineWait {
-	int handle;
-	bool done;
+	int handle = 0;
+	bool done = false;
 };
 
 class XSheepMachine : public BroadcastTarget {
@@ -102,6 +102,7 @@ public:
 
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	bool fetchOperand(int32 *operand);

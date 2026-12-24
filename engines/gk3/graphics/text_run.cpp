@@ -33,7 +33,7 @@ namespace Gk3 {
 
 static const int kDebugFlagGlyphRects = 19;
 
-// Encoding of the strings below: GB2312 bytes
+// The strings below are GB2312 bytes.
 static const char *const kChinesePrefixSuccess = "\xB3\xC9\xB9\xA6\xC6\xC6\xD2\xEB";
 static const char *const kChineseLow = "\xB5\xCD";
 static const char *const kChineseMiddle = "\xD6\xD0";

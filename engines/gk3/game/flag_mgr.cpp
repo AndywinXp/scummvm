@@ -68,6 +68,10 @@ void *FlagMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "FlagMgr", kInstanceKindHeap);
 }
 
+void FlagMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 FlagMgr *FlagMgr::createInstance() {
 	return new FlagMgr(0);
 }

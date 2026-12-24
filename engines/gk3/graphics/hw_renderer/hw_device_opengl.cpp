@@ -663,7 +663,7 @@ void HwDeviceOpenGL::queryCapabilities() {
 void HwDeviceOpenGL::getDeviceDesc(HwDeviceDesc *desc) {
 	queryCapabilities();
 
-	memset(desc, 0, sizeof(HwDeviceDesc));
+	memset((void *)desc, 0, sizeof(HwDeviceDesc));
 	desc->hardwareDesc = true;
 	desc->srcBlendCaps = 0x1FFF;
 	desc->destBlendCaps = 0x1FFF;

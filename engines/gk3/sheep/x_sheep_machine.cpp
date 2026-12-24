@@ -66,6 +66,10 @@ void *XSheepMachine::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "XSheepMachine", kInstanceKindTransient);
 }
 
+void XSheepMachine::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 void XSheepMachine::update(uint32 now) {
 	run();
 }

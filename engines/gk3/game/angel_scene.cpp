@@ -53,6 +53,10 @@ void *AngelScene::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "AngelScene", kInstanceKindHeap);
 }
 
+void AngelScene::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *AngelScene::initClassInfo() {
 	static const char *const parents[] = {"Scene", "GNotifyTarget"};
 

@@ -75,6 +75,10 @@ void *AnimRecord::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "AnimRecord", kInstanceKindHeap);
 }
 
+void AnimRecord::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *AnimRecord::initClassInfo() {
 	return new ClassInfo("AnimRecord", 2, 140, 200, reinterpret_cast<CreateInstanceFunction>(&AnimRecord::createInstance), reinterpret_cast<PersistCallbackFunction>(&AnimRecord::serializeFieldsCallback), nullptr, 0, nullptr);
 }
@@ -478,6 +482,10 @@ void *Animator::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Animator", kInstanceKindHeap);
 }
 
+void Animator::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *Animator::initClassInfo() {
 	static const char *const parents[] = {"GNotifyTarget", "BroadcastTarget"};
 
@@ -858,6 +866,10 @@ AnimNode::~AnimNode() {
 
 void *AnimNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "AnimNode", kInstanceKindHeap);
+}
+
+void AnimNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *AnimNode::initClassInfo() {

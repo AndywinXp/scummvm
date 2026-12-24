@@ -57,6 +57,7 @@ public:
 	static GameHelpText *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	void layoutText();
@@ -91,6 +92,7 @@ public:
 	static GameHelpLayer *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	StdDeque<GameHelpText *> _helpTexts;

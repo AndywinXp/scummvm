@@ -134,23 +134,23 @@ struct GLodVertex {
 };
 
 struct GLodFace {
-	GLodFace *next;
-	GLodFace *prev;
-	GLodVertex *v[3];
+	GLodFace *next = nullptr;
+	GLodFace *prev = nullptr;
+	GLodVertex *v[3] = {};
 	Plane plane;
 };
 
 struct GLodEdge {
 	void computeCost();
 
-	GLodVertex *v1;
-	GLodVertex *v2;
-	float cost;
+	GLodVertex *v1 = nullptr;
+	GLodVertex *v2 = nullptr;
+	float cost = 0.0f;
 };
 
 struct GLodEdgeNode {
-	GLodEdgeNode *next;
-	GLodEdgeNode *prev;
+	GLodEdgeNode *next = nullptr;
+	GLodEdgeNode *prev = nullptr;
 	GLodEdge edge;
 };
 
@@ -204,9 +204,9 @@ private:
 };
 
 struct GFaceRef {
-	uint8 meshIndex;
-	uint8 groupIndex;
-	uint16 faceIndex;
+	uint8 meshIndex = 0;
+	uint8 groupIndex = 0;
+	uint16 faceIndex = 0;
 };
 
 class GMeshGroup {

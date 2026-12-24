@@ -111,6 +111,7 @@ public:
 	static FlagMgr *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	friend class StageMgr;
@@ -148,14 +149,14 @@ private:
 	int _sheepContext;
 	Common::String _sheepCode;
 	Common::Array<uint8> _chatCounts;
-	uint32 _flags[kFlagWordCount];
-	int _actorLocations[kActorCount];
-	uint8 _actorOnMap[kActorCount];
-	int _egoLocationCounts[kLocationCount][kTimeblockCount];
-	uint8 _egoLocationVisited[kLocationCount];
-	int _globalIntVars[kIntVarCount];
+	uint32 _flags[kFlagWordCount] = {};
+	int _actorLocations[kActorCount] = {};
+	uint8 _actorOnMap[kActorCount] = {};
+	int _egoLocationCounts[kLocationCount][kTimeblockCount] = {};
+	uint8 _egoLocationVisited[kLocationCount] = {};
+	int _globalIntVars[kIntVarCount] = {};
 	Common::StableMap<NVMapKey, uint8> _nvMap;
-	int _invStatus[kInvItemCount];
+	int _invStatus[kInvItemCount] = {};
 	int _gabeItem;
 	int _graceItem;
 	int _advancedTo;

@@ -76,6 +76,10 @@ void *HideCursor::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "HideCursor", kInstanceKindHeap);
 }
 
+void HideCursor::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *HideCursor::initClassInfo() {
 	return new ClassInfo("HideCursor", 1, 12, 500, reinterpret_cast<CreateInstanceFunction>(&HideCursor::createInstance), reinterpret_cast<PersistCallbackFunction>(&HideCursor::serializeFieldsCallback), reinterpret_cast<PersistStaticsFunction>(&HideCursor::serializeStatics), 0, nullptr);
 }
@@ -123,6 +127,10 @@ LockedDragUtil::~LockedDragUtil() {
 
 void *LockedDragUtil::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "LockedDragUtil", kInstanceKindHeap);
+}
+
+void LockedDragUtil::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *LockedDragUtil::initClassInfo() {
@@ -194,6 +202,10 @@ HoldButton::~HoldButton() {
 
 void *HoldButton::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "HoldButton", kInstanceKindHeap);
+}
+
+void HoldButton::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *HoldButton::initClassInfo() {

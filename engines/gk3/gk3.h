@@ -324,9 +324,9 @@ private:
 	int32 _rasterizerChoiceIndex = 0;
 	bool _frameLoopStarted = false;
 	bool _gammaRampActive = false;
-	uint16 _gammaRed[32];
-	uint16 _gammaGreen[64];
-	uint16 _gammaBlue[32];
+	uint16 _gammaRed[32] = {};
+	uint16 _gammaGreen[64] = {};
+	uint16 _gammaBlue[32] = {};
 	int32 _frameRate = 67;
 	int _paintIndicatorPhase = 1;
 	SoftLightTables *_softLightTables = nullptr;
@@ -393,15 +393,11 @@ private:
 	void initResourceManagers();
 	bool showInvalidPathsError(const Common::String &paths);
 protected:
-	// Engine APIs
 	Common::Error run() override;
 public:
 	Gk3Engine(OSystem *syst, const ADGameDescription *gameDesc);
 	~Gk3Engine() override;
 
-	/**
-	 * Returns the game Id
-	 */
 	Common::String getGameId() const;
 
 	static bool hasApp();
@@ -472,7 +468,6 @@ public:
 	static Vec4 *degreesToRadians4(Vec4 *out, const Vec4 *in);
 	static Vec4 *radiansToDegrees4(Vec4 *out, const Vec4 *in);
 
-	// Pixel helpers of the 2D graphics classes (graphics/pixel_utils.cpp)
 	static const PixelFormatInfo *getPixelFormat(int format);
 	static int32 halveImage16(uint16 *destination, const Point *destinationSize, int32 destinationPitch, const uint16 *source, const Point *sourceSize, int32 sourcePitch, int format);
 	static void copySurfaceRect16(GSurface *destination, GSurface *source, const Rect *destinationRect, const Point *sourceOrigin);
@@ -482,7 +477,6 @@ public:
 	int32 getSurfaceMemoryUsed() const { return _surfaceMemoryUsed; }
 	void addSurfaceMemoryUsed(int32 bytes) { _surfaceMemoryUsed += bytes; }
 
-	// Engine services: frame counter, flags, renderer kind, errors (engine/engine_resources.cpp, engine_errors.cpp)
 	uint32 getFrameCounter() const;
 	void advanceFrameCounter();
 	uint32 getEngineFlags() const;
@@ -497,7 +491,6 @@ public:
 	void fatalReadError(const char *name);
 	void onOutOfMemory();
 
-	// Names of the graphics option values (engine/engine_strings.cpp)
 	static const char *blitFunctionToString(int value);
 	static bool parseBlitFunction(const char *text, int *value);
 	static const char *noneOldToString(int value);
@@ -511,7 +504,6 @@ public:
 	static const char *surfaceQualityToString(int value);
 	static bool parseSurfaceQuality(const char *text, int *value);
 
-	// String table search and handle/name converters (engine/engine_names_search.cpp, engine_names_handles.cpp, engine_names_refs.cpp)
 	static bool stringsEqualIgnoreCase(const char *first, const char *second);
 	static bool stringsEqual(const char *first, const char *second, uint32 maxCount);
 	static bool stringsDiffer(const char *first, const char *second, uint32 maxCount);
@@ -545,7 +537,6 @@ public:
 	static const char *sceneHandleToName(int handle);
 	static bool sceneHandleFromName(const char *name, uint32 *handle);
 
-	// Names of enum values for the text saves (engine/engine_names_*.cpp); the index helpers return the table position of a value
 	static const char *lookupName(const char *const *table, int32 count, int index, const char *function);
 	static int highestSetBit(uint32 value);
 	static int bitFlag(int index) { return 1 << index; }
@@ -647,7 +638,6 @@ public:
 	static const char *getFunctionSetName(int value);
 	static bool parseFunctionSet(const char *text, int *value);
 
-	// Name lookups of the Sheep commands (engine/engine_generic_utils.cpp, engine_generic_utils_game.cpp, engine_game_names.cpp)
 	static int getFlagByName(const char *name);
 	static int getNounByName(const char *name);
 	static int getVerbByName(const char *name);
@@ -700,7 +690,6 @@ public:
 	static CaptionMgr *getCaptionMgr();
 	static int getSceneModelHandleByName(const char *name);
 
-	// Debug flag names, file paths and developer name lookups (engine/engine_debug_flags.cpp, engine_generic_utils_dev.cpp, engine_dump_paths.cpp)
 	static Common::String debugFlagsToString(uint32 flags);
 	static bool parseDebugFlags(const char *text, uint32 *flags);
 	static int flagMask(int index);
@@ -718,7 +707,6 @@ public:
 	static uint32 getStreamContentByName(const char *name);
 	static uint32 getStreamOutputByName(const char *name);
 
-	// Report family (engine/engine_report.cpp)
 	static int reportTypeToIndex(int value);
 	static const char *reportTypeToString(int value);
 	static bool parseReportType(const char *text, int *value);
@@ -751,7 +739,6 @@ public:
 	void setRendererName(const char *name) { _rendererName = name; }
 	static void reportExecutableJournal(const ReportScope *parent);
 
-	// Sheep commands whose code is inside the original wrapper (engine/engine_sheep_commands.cpp)
 	static int sheepCallDebugBreak(SheepCall *call);
 	static int sheepCallThrowException(SheepCall *call);
 	static int sheepCallLockup(SheepCall *call);
@@ -769,7 +756,6 @@ public:
 	static int sheepCallOpenFile(SheepCall *call);
 	static int sheepCallBlitThumbnail(SheepCall *call);
 
-	// Lookups of the model, animation and scene tables; defined by the graphics packages that own those classes
 	GModel *getModel(int handle);
 	GAnim *getAnim(int handle);
 	GScene *getScene(int handle);
@@ -778,7 +764,6 @@ public:
 	AnimTypeRegistry *getAnimTypeRegistry();
 	int loadSceneHandle(const char *name, int loadNow);
 
-	// Hooks used by the animation classes; defined by the graphics, game engine and audio packages
 	void setModelVisible(int model, bool visible);
 	void setMeshVisible(int model, int mesh, bool visible);
 	void setMeshGroupVisible(int model, int mesh, int group, bool visible);
@@ -829,7 +814,6 @@ public:
 	void setDecodeSizeSafetyFactor(float factor) { _decodeSizeSafetyFactor = factor; }
 	bool isInFatalError() const;
 
-	// Hooks used by the 3D model classes; defined by the engine, camera, scene and renderer packages
 	ModelDrawState *getModelDrawState() const { return _modelDrawState; }
 	int32 getFrameRate() const;
 	float getCameraHeading() const;
@@ -859,7 +843,6 @@ public:
 	static void drawFlatTriangles(GVertex *vertices, int32 vertexCount, const uint16 *faces, int32 faceCount, uint32 clipFlags, const uint32 *faceColors);
 	static void drawFacesHardware(GVertex *vertices, int32 vertexCount, const uint16 *faces, int32 faceCount, uint32 clipFlags, const uint32 *faceColors, bool shadowPass);
 
-	// Renderer state and engine hooks of the geometry, clipping and software rasterizer functions; the hooks are defined by the camera, scene and engine packages
 	SoftRasterState *getRasterState();
 	void releaseRasterState();
 	GCamera *getCamera() const;
@@ -876,7 +859,6 @@ public:
 	int32 beginScene();
 	void endScene();
 
-	// Geometry helpers (engine/engine_geometry.cpp)
 	static float angleDifference(float first, float second);
 	static bool isAngleWithin(float first, float second, float tolerance);
 	static float wrapAngleTwoPi(float angle);
@@ -890,7 +872,6 @@ public:
 	static void unprojectScreenPoint(const Point *screenPoint, Vec3 *outNear, Vec3 *outFar);
 	static void projectVertices(GVertex *vertices, int32 count);
 
-	// Clipping and drawn extents (engine/engine_clip.cpp)
 	static int32 clipPolygon(GVertex *vertices, int32 count, uint32 clipFlags, int32 interpolate);
 	static int32 clipPolygonToPlane(GVertex *destination, const GVertex *source, int32 count, const Plane *plane, int32 interpolate);
 	static int32 getClipFlagsIndexed(const Vec3 *points, const uint16 *indices, int32 count);
@@ -899,7 +880,6 @@ public:
 	static void drawWireLine(const Vec3 *first, const Vec3 *second, uint32 color);
 	static bool getDefaultIncrementalRendering();
 
-	// Software rasterizer: flat triangles, lines, blend masks (engine/engine_raster_flat.cpp)
 	static int32 floatToInt32(double value);
 	static int32 floatBitsToInt(float value);
 	static float intBitsToFloat(int32 value);
@@ -911,7 +891,6 @@ public:
 	static void initBlendMasks();
 	static void endSceneSoftware();
 
-	// Software rasterizer: perspective correct textured triangles (engine/engine_raster_textured.cpp)
 	static void projectPerspectiveVertices(GVertex *vertices, int32 count);
 	static void premultiplyTexCoords(GVertex *vertices, int32 count);
 	static void selectTriangleMipLevel(const GVertex *first, const GVertex *second, const GVertex *third);
@@ -926,7 +905,6 @@ public:
 	static void buildSpanLoopColorKey();
 	static void buildSpanLoopShadow();
 
-	// Software rasterizer: affine textured triangles (engine/engine_raster_affine.cpp)
 	static void projectAffineVertices(GVertex *vertices, int32 count);
 	static void setupAffineTexelAddressing();
 	static void selectAffineTriangleMipLevel(const GVertex *first, const GVertex *second, const GVertex *third);
@@ -938,7 +916,6 @@ public:
 	static void drawAffineRowsOpaque(int32 yStart, int32 yEnd);
 	static void drawAffineRowsColorKey(int32 yStart, int32 yEnd);
 
-	// Software scene rasterizer: scan buffers and span sorter (engine/engine_raster_scan.cpp), span drawing (engine/engine_raster_span.cpp), surface cache baking (engine/engine_raster_bake.cpp)
 	static void reserveScanBuffers(int32 maxSpans, int32 maxEdges, int32 maxVertices, int32 maxPolygons);
 	static void resizeScanBuffers(int32 maxSpans, int32 maxEdges, int32 maxVertices, int32 maxPolygons);
 	static void freeScanBuffers();
@@ -967,14 +944,12 @@ public:
 	static void convertTextureUnlit(GSceneSWCacheLevel *dest, const uint16 *textureBits, const Vec2 *uvOrigin);
 	static void resampleBitsUnlit(GSceneSWCacheLevel *dest, const uint16 *sourceBits);
 
-	// Shadow helpers (engine/engine_shadow.cpp)
 	static void drawShadowQuad(const Vec3 *corner0, const Vec3 *corner1);
 	static void fillShadowTriangle(GVertex *first, GVertex *second, GVertex *third);
 	static void fillShadowRows(int32 firstRow, int32 endRow);
 	static Vec2 *minPoint2(Vec2 *out, const Vec2 *first, const Vec2 *second);
 	static Vec2 *maxPoint2(Vec2 *out, const Vec2 *first, const Vec2 *second);
 
-	// Models (engine/engine_models.cpp)
 	typedef int (*ModelCallback)(GModel *model, void *argument);
 	typedef int (*ModelHandleCallback)(int handle, void *argument);
 
@@ -1010,7 +985,6 @@ public:
 	int forEachModel(ModelCallback callback, void *argument);
 	void drawModels(const int *handles, int32 count, Rect *outRects, int unused);
 
-	// Scenes (engine/engine_scenes.cpp)
 	int loadScene(const char *name, const char *lightMapName, int loadNow);
 	bool hasSceneModel(int scene, const char *name);
 	int isSceneModelVisible(int scene, const char *name);
@@ -1030,7 +1004,6 @@ public:
 	void rebuildSceneSurfaces(int scene);
 	void uploadSceneLightmaps(int scene);
 
-	// Camera, viewport and shadow settings (engine/engine_camera.cpp)
 	void setCameraHeading(float heading, int update);
 	void setCameraPitch(float pitch, int update);
 	void setCameraTarget(const Vec3 *target, int update);
@@ -1050,7 +1023,6 @@ public:
 	void restoreViewportDepth(const RectList *clipRects);
 	void recreateViewportSurfaces();
 
-	// Game engine members used by the viewport classes; defined by the game engine package
 	int getCurrentBuffer() const;
 	int getPreviousBuffer() const;
 	void addDirtyRect(const Rect *rect);
@@ -1061,7 +1033,6 @@ public:
 	bool swapIgnoreSceneChanged(bool ignore);
 	void setRedrawFrames(int32 frames);
 
-	// Hooks used by the scene classes; defined by the game engine and animation packages
 	Registry *getRegistry() const;
 	void addDirectoryIfNetPathAllowed(const char *netPath);
 	void initAnimModel(int anim, int model);
@@ -1070,7 +1041,6 @@ public:
 	GameLayer *getInsetLayer() const;
 	InventoryLayer *getInventoryLayer() const;
 
-	// Movie hooks (engine/engine_movies.cpp, interface/movie_layer.cpp)
 	static MovieLayer *getMovieLayer();
 	static void splitFileExtension(const char *path, Common::String *baseName, Common::String *extension);
 	bool getMovieLayerWarnedMissing() const { return _movieLayerWarnedMissing; }
@@ -1078,7 +1048,6 @@ public:
 	bool getMovieControlWarnedMissing() const { return _movieControlWarnedMissing; }
 	void setMovieControlWarnedMissing(bool warned) { _movieControlWarnedMissing = warned; }
 
-	// Animation and morph handle wrappers (engine/engine_anim_wrappers.cpp)
 	typedef bool (*AnimHandleCallback)(int handle, void *argument);
 	typedef bool (*AnimCallback)(GAnim *anim, void *argument);
 
@@ -1126,11 +1095,9 @@ public:
 	void stopMorph(GAnim *anim, int notify);
 	void stopAllMorphs(int notify);
 
-	// Statistics overlay (engine/engine_stats_overlay.cpp)
 	Rect drawTextOnSprite(int spriteHandle, const char *text, const Point *position, uint32 color, uint32 backColor);
 	Rect updateFpsDisplay();
 
-	// Resource table persistence (engine/engine_persist.cpp)
 	enum ResourceTableKind {
 		kResourceTableSprite,
 		kResourceTableTexture,
@@ -1152,7 +1119,6 @@ public:
 	int32 persistSceneTableSoftware(Persist *persist, GResourceTable *table, PersistProgress *progress, bool countOnly, bool tick);
 	int32 persistResourceTable(Persist *persist, GResourceTable *table, int kind, ModelTypeRegistry *modelRegistry, AnimTypeRegistry *animRegistry, PersistProgress *progress, bool countOnly, bool tick);
 
-	// Hooks used by the camera classes; defined by the input, sound, graphics and conversation packages
 	bool isKeyDown(int keyCode) const;
 	int getCameraKeyFlags();
 	bool getSmoothCameraControls() const { return _smoothCameraControls; }
@@ -1161,7 +1127,6 @@ public:
 	void setListener(const Vec3 *position, float yaw, float pitch);
 	static void constrainToBoundaries(float *position, const float *target, float radius, PtrArray *meshes, PtrArray *models);
 
-	// Resource tables and handles (engine/engine_resources.cpp)
 	GResourceTable *getSpriteTable() const;
 	GResourceTable *getTextureTable() const;
 	GResourceTable *getBitmap8Table() const;
@@ -1173,7 +1138,6 @@ public:
 	GTexture *getTexture(int handle);
 	GBitmap8 *getBitmap8Object(int handle);
 
-	// Sprites (engine/engine_sprites.cpp)
 	int getSprite(const char *name, int loadNow, int flags);
 	int loadSprite(const char *name, int flags);
 	int createSprite(const char *name, int32 width, int32 height, int flags);
@@ -1199,7 +1163,6 @@ public:
 	void fillSpriteRect(int handle, uint32 color, const Rect *rect, const BlitFx *fx);
 	int getSpriteHandle(const char *name, int loadNow, int flags);
 
-	// Textures (engine/engine_textures.cpp)
 	int loadTexture(const char *name, int loadNow, int format, int quality);
 	int createTexture(const char *name, int32 width, int32 height, int format);
 	void unloadTexture(int handle);
@@ -1211,7 +1174,6 @@ public:
 	void copyTexture(int destination, int source, const Point *position, const Rect *clipRect, const BlitFx *fx);
 	int loadTextureHandle(const char *name, int loadNow, int format);
 
-	// 8 bit bitmaps (engine/engine_bitmaps.cpp)
 	int getBitmap8(const char *name, int loadNow);
 	int loadBitmap8(const char *name);
 	int createBitmap8(const char *name, int32 width, int32 height);
@@ -1224,7 +1186,6 @@ public:
 	void unloadUnusedBitmap8s();
 	int getBitmap8Handle(const char *name, int loadNow);
 
-	// Memory limits and resource eviction (engine/engine_memory.cpp, engine_memory_limits.cpp)
 	void setMemoryLimits(uint32 totalBytes, int percentSurface, int percentSceneCache);
 	void setCacheMemoryLimit(uint32 limit);
 	bool enforceMemoryLimit();
@@ -1242,12 +1203,10 @@ public:
 	static void *allocateCounted(size_t size);
 	static void freeCounted(void *block);
 
-	// Physical memory and machine names (engine/engine_system_info.cpp)
 	static uint32 getTotalPhysicalMemory();
 	static const char *getComputerName();
 	static const char *getUserName();
 
-	// Screen metrics, display surfaces and mouse position (engine/engine_screen.cpp, engine_display.cpp)
 	void initScreenMetrics();
 	int32 getScreenWidth() const { return _startupWidth; }
 	int32 getScreenHeight() const { return _startupHeight; }
@@ -1278,12 +1237,10 @@ public:
 	void releaseDisplaySprites();
 	void setMouse(GMouse *mouse) { _mouse = mouse; }
 
-	// Graphics start-up and shutdown (engine/engine_graphics_init.cpp)
-	void initGraphics();
+	void setupGraphics();
 	void releaseGraphics();
 	void reinitGraphics();
 
-	// Display surfaces, gamma and presentation (engine/engine_presentation.cpp)
 	void setupDisplay();
 	void releaseDisplay();
 	void presentBackBuffer(const Rect *clientRect);
@@ -1351,7 +1308,6 @@ public:
 	uint32 getDisplayFallbackFlags() const { return _displayFallbackFlags; }
 	const Point *getViewportOrigin() const { return &_viewportOrigin; }
 
-	// Frame loop (engine/engine_loop.cpp); renderFullFrame, updateResources and onSceneChanged are defined by the game engine members
 	bool pumpMessages();
 	void runFrame();
 	void renderFullFrame(int32 frameTime);
@@ -1366,7 +1322,6 @@ public:
 	static bool copyTokenChecked(const char *fileName, int32 lineNumber, char *destination, const char *token, int32 size, int32 length);
 	static bool stringToFourCC(const char *text, uint32 *value, bool exactLength);
 
-	// Text file parsing helpers of the animation and data file readers; defined by the text parsing package
 	static bool readConfigLine(GStream *stream, char *destination, int32 size, int32 *lineNumber, bool stripComments = true);
 	static char *getNextToken(char *destination, int32 size, char *source);
 	static char *parseNextInt(int32 *value, char *source);
@@ -1375,7 +1330,6 @@ public:
 	static bool readInt(GStream *stream, int32 *value, int32 *lineNumber);
 	static char *skipWhitespace(char *text);
 
-	// Line tokenizer and value parsers of the SIF and NVC readers (engine/engine_line_tokens.cpp)
 	static bool isBlankLine(const char *text);
 	static bool isCommentLine(const char *text);
 	static int parseNoun(const char *name);
@@ -1444,7 +1398,6 @@ public:
 	static int32 base64Encode(const byte *data, int32 size, char *out);
 	static int32 base64Decode(const char *text, byte *out, int32 maxBytes);
 
-	// Game tables and services of the flag, stage and action classes (engine/engine_game_tables.cpp)
 	static bool isValidNoun(int noun);
 	static bool isValidFlag(int flag);
 	static bool isValidIntVar(int var);
@@ -1478,7 +1431,6 @@ public:
 	uint16 getStageTimerSerial() const { return _stageTimerNextSerial; }
 	void setStageTimerSerial(uint16 serial) { _stageTimerNextSerial = serial; }
 
-	// Game engine hooks used by the game state and stage classes; defined by the game engine package
 	void setCurrentDisc(int disc, int unused);
 	int getCurrentDisc() const;
 	void redrawWithWaitCursor(int color, int drawCursor);
@@ -1489,7 +1441,6 @@ public:
 	const Point *getWindowOrigin() const { return &_windowOrigin; }
 	void advanceGameTime(int32 milliseconds);
 
-	// Game engine: startup, shutdown and restart (engine/engine_startup.cpp)
 	void initialize();
 	void initMembers();
 	void initResources();
@@ -1520,7 +1471,6 @@ public:
 	static void sendEventToInterface(const RefPtr<InterfaceEvent> &event);
 	void destroy();
 
-	// Game engine: settings, command line, channels and strings (engine/engine_settings.cpp, engine_channels.cpp, engine_game_strings.cpp)
 	void applyRegistrySettings();
 	void setFrameRateLimit(int fps);
 	void initGraphicsResources();
@@ -1574,7 +1524,6 @@ public:
 	void indexAllPaths();
 	bool verifyDiscFiles(int disc, Common::String *missingName);
 
-	// Game engine: frame, mouse and keyboard state (engine/engine_loop.cpp, engine_frame.cpp, engine_input.cpp)
 	void drawFilledRect(int surface, uint32 penColor, uint32 brushColor, const Rect *rect);
 	void drawRectOutlines(int surface, uint32 color, const RectList *rects);
 	void setMousePositionTracked(const Point *position);
@@ -1607,7 +1556,6 @@ public:
 	static bool isAltKey(int key) { return key == Common::KEYCODE_LALT || key == Common::KEYCODE_RALT; }
 	void unloadUnlockedAnims();
 
-	// Hooks and state of the interface classes (interface/, engine/engine_interface.cpp); the hooks are defined by the game engine and font packages
 	void resetMouseState();
 	int getButtonAndModifierState(int async);
 	bool getMouseSmoothingEnabled() const { return _mouseSmoothingEnabled; }
@@ -1636,7 +1584,6 @@ public:
 	bool getHideCursorOldFading() const { return _hideCursorOldFading; }
 	void setHideCursorOldFading(bool fading) { _hideCursorOldFading = fading; }
 
-	// Game user interface layers (interface/rc_bar_popper.cpp, game/inset.cpp, interface/interface_scale.cpp)
 	static const int32 kDesignScreenWidth = 640;
 	static const int32 kDesignScreenHeight = 480;
 	RCBarPopper *getRCBarPopper() const { return _rcBarPopper; }
@@ -1651,7 +1598,6 @@ public:
 	static void scaleRectToDisplay(Rect *rect);
 	static void scaleControlToDisplay(Control *control);
 
-	// Sidney laptop globals written by SidneyMgr (sidney/sidney_mgr.cpp)
 	const Rect *getSidneyScreenRect() const { return &_sidneyScreenRect; }
 	const Point *getSidneyOrigin() const { return &_sidneyOrigin; }
 	void setSidneyOrigin(int32 x, int32 y) { _sidneyOrigin = Point(x, y); }
@@ -1750,7 +1696,6 @@ private:
 };
 
 extern Gk3Engine *g_engine;
-#define SHOULD_QUIT ::Gk3::g_engine->shouldQuit()
 
 } // End of namespace Gk3
 

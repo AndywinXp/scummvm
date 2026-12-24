@@ -62,6 +62,7 @@ public:
 	static TimeBlockLayer *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Button _buttonSave;

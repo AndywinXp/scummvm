@@ -154,8 +154,8 @@ void GSceneSW::allocateArrays() {
 	GScene::allocateArrays();
 	_surfaceRecords = new GSceneSWSurfaceRecord[_surfaceCount];
 	_surfaceCache = new GSceneSWCacheLevel[_surfaceCount * 4];
-	memset(_surfaceRecords, 0, _surfaceCount * sizeof(GSceneSWSurfaceRecord));
-	memset(_surfaceCache, 0, _surfaceCount * 4 * sizeof(GSceneSWCacheLevel));
+	memset((void *)_surfaceRecords, 0, _surfaceCount * sizeof(GSceneSWSurfaceRecord));
+	memset((void *)_surfaceCache, 0, _surfaceCount * 4 * sizeof(GSceneSWCacheLevel));
 }
 
 void GSceneSW::render(int argument) {
@@ -732,7 +732,7 @@ void GSceneSW::drawDeferredPolygons() {
 		GVertex vertices[3];
 		const uint16 faces[3] = { 0, 1, 2 };
 
-		memset(vertices, 0, sizeof(vertices));
+		memset((void *)vertices, 0, sizeof(vertices));
 		vertices[0].color = faceColor;
 		vertices[1].color = faceColor;
 		vertices[2].color = faceColor;

@@ -62,6 +62,10 @@ void *Position::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Position", kInstanceKindHeap);
 }
 
+void Position::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *Position::initClassInfo() {
 	const char *const parents[] = {Subject::getRegisteredName()};
 
@@ -150,6 +154,10 @@ RegionColl::~RegionColl() {
 
 void *RegionColl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "RegionColl", kInstanceKindHeap);
+}
+
+void RegionColl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *RegionColl::initClassInfo() {

@@ -160,6 +160,7 @@ public:
 	static PrimitiveMgr *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	typedef Common::List<Common::Pair<Primitive *, bool> > PrimitiveList;

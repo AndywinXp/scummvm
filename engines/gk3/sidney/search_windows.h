@@ -104,6 +104,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneySearchEditControl *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static SidneySearchEditControl *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -142,6 +143,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SearchWindow *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static SearchWindow *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -189,6 +191,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneySearchScreen *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static SidneySearchScreen *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -244,6 +247,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(AnagramWindow *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static AnagramWindow *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -321,6 +325,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(AnalyseWindow *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static AnalyseWindow *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -350,6 +355,7 @@ public:
 	static HermeticalSymbols *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	TextControl _file1Text;
@@ -396,6 +402,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(LinkWindow *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static LinkWindow *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -448,6 +455,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(MatchWindow *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static MatchWindow *createInstance();
 	static ClassInfo *initClassInfo();
 

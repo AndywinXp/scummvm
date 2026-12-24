@@ -60,6 +60,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyControl *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static SidneyControl *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -79,6 +80,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyListBoxData *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static SidneyListBoxData *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -106,6 +108,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyListBox *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static SidneyListBox *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -148,6 +151,7 @@ public:
 	static SidneyMenu *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	static void tileSprite(GAutoSprite *destination, int sprite, int32 width);
@@ -189,6 +193,7 @@ public:
 	static SidneyMenuName *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	int _mode;
@@ -221,6 +226,7 @@ public:
 	static SidneyMessageBox *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	SidneyButton _button;
@@ -270,6 +276,7 @@ public:
 	static SidneyTextControl *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	AppearanceUtil _appearance;
@@ -298,6 +305,7 @@ public:
 	static SidneyStatusMessage *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Common::String _text;
@@ -323,6 +331,7 @@ public:
 	static SidneyTitleBar *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	AppearanceUtil _appearance;

@@ -62,6 +62,7 @@ public:
 	static AlphaFader *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Control *_control;
@@ -92,6 +93,7 @@ public:
 	static AppearanceUtil *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Control *_control;
@@ -126,6 +128,7 @@ public:
 	static void serializeFieldsCallback(LockedDragUtil *object, Persist *persist, int version);
 	static LockedDragUtil *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:
@@ -165,6 +168,7 @@ public:
 	static MoveResizeUtil *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Control *_control;

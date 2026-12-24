@@ -105,6 +105,10 @@ void *XSheepEngine::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "XSheepEngine", kInstanceKindHeap);
 }
 
+void XSheepEngine::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 void XSheepEngine::initMembers() {
 	_objectCode.setOwnsItems(true);
 	_threads.setOwnsItems(true);

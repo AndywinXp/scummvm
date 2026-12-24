@@ -284,9 +284,7 @@ bool PersistLoadDb::readMaps(Persist *persist) {
 			} else {
 				ClassInfo *containedInfo = containedIterator->second;
 
-				// The saved offset is a 32 bit one and means nothing for our objects:
-				// the n-th saved contained instance of a class is bound to the n-th
-				// live contained instance of the same class inside this container.
+				// Saved offsets are 32 bit: the n-th saved contained instance is bound to the n-th live one.
 				int32 liveIndex = -1;
 
 				for (uint32 k = 0; k < liveContained.size() && liveIndex < 0; k++) {

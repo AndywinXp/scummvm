@@ -83,6 +83,7 @@ public:
 	static void serializeFieldsCallback(ActorWalker *object, Persist *persist, int version);
 	static ActorWalker *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 	bool loadWalkAnimations(const char *startAnim, const char *contAnim, const char *startTurnLeftAnim, const char *startTurnRightAnim);

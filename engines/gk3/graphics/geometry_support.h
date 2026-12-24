@@ -92,15 +92,15 @@ public:
 };
 
 struct GVertex {
-	float x;
-	float y;
-	float z;
-	float rhw;
-	uint32 color;
-	float u;
-	float v;
-	float u2;
-	float v2;
+	float x = 0.0f;
+	float y = 0.0f;
+	float z = 0.0f;
+	float rhw = 0.0f;
+	uint32 color = 0;
+	float u = 0.0f;
+	float v = 0.0f;
+	float u2 = 0.0f;
+	float v2 = 0.0f;
 };
 
 class GlobalLight {
@@ -112,7 +112,7 @@ public:
 
 struct Plane {
 	Vec3 normal;
-	float distance;
+	float distance = 0.0f;
 };
 
 class BoundaryMesh {

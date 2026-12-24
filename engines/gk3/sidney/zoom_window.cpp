@@ -69,6 +69,10 @@ void *ZoomWindow::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ZoomWindow", kInstanceKindHeap);
 }
 
+void ZoomWindow::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ZoomWindow *ZoomWindow::createInstance() {
 	return new ZoomWindow(0);
 }

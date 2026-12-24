@@ -62,6 +62,10 @@ void *SaveGameEditControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SaveGameEditControl", kInstanceKindHeap);
 }
 
+void SaveGameEditControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SaveGameEditControl *SaveGameEditControl::createInstance() {
 	return new SaveGameEditControl(0);
 }
@@ -127,6 +131,10 @@ ClassInfo *SaveGameLayer::initClassInfo() {
 
 void *SaveGameLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SaveGameLayer", kInstanceKindHeap);
+}
+
+void SaveGameLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SaveGameLayer *SaveGameLayer::createInstance() {

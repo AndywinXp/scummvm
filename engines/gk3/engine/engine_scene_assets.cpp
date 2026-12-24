@@ -651,7 +651,7 @@ void Gk3Engine::drawShadowQuad(const Vec3 *corner0, const Vec3 *corner1) {
 	ModelDrawState *state = g_engine->getModelDrawState();
 	GVertex quad[4];
 
-	memset(quad, 0, sizeof(quad));
+	memset((void *)quad, 0, sizeof(quad));
 
 	Vec3 corner;
 

@@ -64,6 +64,7 @@ public:
 
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	int *open(int *handle, const char *name, int mode) override;
 	int closeView(int viewHandle) override;

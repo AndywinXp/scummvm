@@ -171,6 +171,10 @@ void *Plate::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Plate", kInstanceKindHeap);
 }
 
+void Plate::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 Plate *Plate::createInstance() {
 	return new Plate(0);
 }

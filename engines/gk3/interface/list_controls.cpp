@@ -62,6 +62,10 @@ void *ListItemData::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ListItemData", kInstanceKindHeap);
 }
 
+void ListItemData::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ListItemData *ListItemData::createInstance() {
 	return new ListItemData(0);
 }
@@ -93,6 +97,10 @@ ClassInfo *ListItem::initClassInfo() {
 
 void *ListItem::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ListItem", kInstanceKindHeap);
+}
+
+void ListItem::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ListItem *ListItem::createInstance() {
@@ -164,6 +172,10 @@ ClassInfo *ListBox::initClassInfo() {
 
 void *ListBox::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ListBox", kInstanceKindHeap);
+}
+
+void ListBox::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ListBox *ListBox::createInstance() {

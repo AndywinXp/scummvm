@@ -94,6 +94,10 @@ void *DevControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "DevControl", kInstanceKindHeap);
 }
 
+void DevControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 DevControl *DevControl::createInstance() {
 	return new DevControl(0);
 }
@@ -1018,6 +1022,10 @@ void *DevIndicator::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "DevIndicator", kInstanceKindHeap);
 }
 
+void DevIndicator::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 DevIndicator *DevIndicator::createInstance() {
 	return new DevIndicator(0);
 }
@@ -1195,6 +1203,10 @@ ClassInfo *KillIndicator::initClassInfo() {
 
 void *KillIndicator::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "KillIndicator", kInstanceKindHeap);
+}
+
+void KillIndicator::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 KillIndicator *KillIndicator::createInstance() {

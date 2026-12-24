@@ -705,7 +705,7 @@ bool Gk3Engine::openHardwareMode(int32 kind, int32 width, int32 height) {
 
 		Graphics::PixelFormat format(2, 5, 6, 5, 0, 11, 5, 0, 0);
 
-		::initGraphics(width, height, &format);
+		initGraphics(width, height, &format);
 
 		if (g_system->getScreenFormat() != format)
 			error("Sorry, this program requires support for 16-bit color mode.");

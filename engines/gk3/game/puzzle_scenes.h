@@ -67,6 +67,7 @@ public:
 	static void serializeFieldsCallback(AngelScene *object, Persist *persist, int version);
 	static AngelScene *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:
@@ -110,6 +111,7 @@ public:
 	static void serializeFieldsCallback(BridgeScene *object, Persist *persist, int version);
 	static BridgeScene *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:
@@ -155,6 +157,7 @@ public:
 	static void serializeFieldsCallback(BridgeViewport *object, Persist *persist, int version);
 	static BridgeViewport *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:
@@ -180,6 +183,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(ChessScene *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ChessScene *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -220,6 +224,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(CircleScene *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static CircleScene *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -321,6 +326,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(CoordinateDeviceScene *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static CoordinateDeviceScene *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -380,6 +386,7 @@ public:
 
 	static HolyScene *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 };
 
@@ -393,6 +400,7 @@ public:
 
 	static LangolierScene *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 };
 
@@ -433,6 +441,7 @@ public:
 	static LaserScene *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	LaserData _heads[5];

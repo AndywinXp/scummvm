@@ -74,6 +74,7 @@ public:
 	static AdvancedGraphicsOptionsBar *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	void closeSelectionBox();
@@ -112,6 +113,7 @@ public:
 	static GameOptionsBar *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	RefPtr<RCBarData> _spec;
@@ -156,6 +158,7 @@ public:
 	static GraphicsOptionsBar *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	void closeSelectionBox();
@@ -201,6 +204,7 @@ public:
 	static SoundOptionsBar *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	RefPtr<RCBarData> _spec;
@@ -231,6 +235,7 @@ public:
 	static AdvancedOptionsBar *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	friend class OptionsBar;
@@ -277,6 +282,7 @@ public:
 	static OptionsBar *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	AdvancedOptionsBar _advanced;

@@ -431,7 +431,7 @@ void GSceneHW::drawWireOverlay(HwDeviceInfo *info, const GSceneSurfaceMesh *mesh
 	for (int32 triangle = 0; triangle < 3 * mesh->triangleCount; triangle += 3) {
 		GVertex polygon[kPolygonCapacity];
 
-		memset(polygon, 0, sizeof(polygon));
+		memset((void *)polygon, 0, sizeof(polygon));
 
 		for (int32 corner = 0; corner < 3; corner++) {
 			uint16 localIndex = mesh->indices[mesh->vertexCount + triangle + corner];
@@ -467,7 +467,7 @@ bool GSceneHW::clipMeshTriangles(const GSceneSurfaceMesh *mesh, uint32 clipFlags
 	for (int32 triangle = 0; triangle < mesh->triangleCount; triangle++) {
 		GVertex polygon[kPolygonCapacity];
 
-		memset(polygon, 0, sizeof(polygon));
+		memset((void *)polygon, 0, sizeof(polygon));
 		polygon[0] = hw->meshVertices[triangles[3 * triangle]];
 		polygon[1] = hw->meshVertices[triangles[3 * triangle + 1]];
 		polygon[2] = hw->meshVertices[triangles[3 * triangle + 2]];
@@ -1001,7 +1001,7 @@ void Gk3Engine::drawFacesHardware(GVertex *vertices, int32 vertexCount, const ui
 			for (int32 face = 0; face < faceCount; face++) {
 				GVertex polygon[kPolygonCapacity];
 
-				memset(polygon, 0, sizeof(polygon));
+				memset((void *)polygon, 0, sizeof(polygon));
 
 				for (int32 corner = 0; corner < 3; corner++) {
 					polygon[corner] = vertices[faces[4 * face + corner]];
@@ -1061,7 +1061,7 @@ void Gk3Engine::drawFacesHardware(GVertex *vertices, int32 vertexCount, const ui
 		for (int32 corner = 0; corner < 3; corner++) {
 			GVertex segment[4];
 
-			memset(segment, 0, sizeof(segment));
+			memset((void *)segment, 0, sizeof(segment));
 			segment[0] = vertices[faceIndices[corner]];
 			segment[0].color = state->wireframeColor;
 

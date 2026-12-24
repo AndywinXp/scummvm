@@ -94,6 +94,10 @@ void *GenericActionFSM::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GenericActionFSM", kInstanceKindHeap);
 }
 
+void GenericActionFSM::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 GenericActionFSM *GenericActionFSM::createInstance() {
 	return new GenericActionFSM(0);
 }
@@ -197,6 +201,10 @@ void *GenericWaiter::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GenericWaiter", kInstanceKindHeap);
 }
 
+void GenericWaiter::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 GenericWaiter *GenericWaiter::createInstance() {
 	return new GenericWaiter(0);
 }
@@ -271,6 +279,10 @@ ClassInfo *GenericActionWaiter::initClassInfo() {
 
 void *GenericActionWaiter::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GenericActionWaiter", kInstanceKindHeap);
+}
+
+void GenericActionWaiter::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 GenericActionWaiter *GenericActionWaiter::createInstance() {
@@ -349,6 +361,10 @@ void *GenericWarper::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GenericWarper", kInstanceKindHeap);
 }
 
+void GenericWarper::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 GenericWarper *GenericWarper::createInstance() {
 	return new GenericWarper(0);
 }
@@ -414,6 +430,10 @@ ClassInfo *Generics::initClassInfo() {
 
 void *Generics::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Generics", kInstanceKindHeap);
+}
+
+void Generics::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 Generics *Generics::createInstance() {

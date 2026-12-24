@@ -114,6 +114,10 @@ void *ActorFidget::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ActorFidget", kInstanceKindHeap);
 }
 
+void ActorFidget::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *ActorFidget::initClassInfo() {
 	static const char *const parents[] = {"GNotifyTarget"};
 
@@ -653,6 +657,10 @@ ActorLookit::~ActorLookit() {
 
 void *ActorLookit::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ActorLookit", kInstanceKindTransient);
+}
+
+void ActorLookit::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *ActorLookit::initClassInfo() {

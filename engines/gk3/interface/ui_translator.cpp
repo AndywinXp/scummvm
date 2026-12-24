@@ -70,6 +70,10 @@ void *UITranslator::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "UITranslator", kInstanceKindHeap);
 }
 
+void UITranslator::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 UITranslator *UITranslator::createInstance() {
 	return new UITranslator(0);
 }

@@ -46,6 +46,7 @@ public:
 	static void serializeFieldsCallback(ConfirmQuitLayer *object, Persist *persist, int version);
 	static ConfirmQuitLayer *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

@@ -111,6 +111,10 @@ void *GameOptionsBar::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GameOptionsBar", kInstanceKindHeap);
 }
 
+void GameOptionsBar::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 GameOptionsBar *GameOptionsBar::createInstance() {
 	return new GameOptionsBar(0);
 }
@@ -312,6 +316,10 @@ ClassInfo *GraphicsOptionsBar::initClassInfo() {
 
 void *GraphicsOptionsBar::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GraphicsOptionsBar", kInstanceKindHeap);
+}
+
+void GraphicsOptionsBar::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 GraphicsOptionsBar *GraphicsOptionsBar::createInstance() {

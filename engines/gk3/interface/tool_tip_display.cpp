@@ -66,6 +66,10 @@ void *ToolTipSpec::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ToolTipSpec", kInstanceKindHeap);
 }
 
+void ToolTipSpec::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ToolTipSpec &ToolTipSpec::operator=(const ToolTipSpec &other) {
 	_font = other._font;
 	_text = other._text;
@@ -136,6 +140,10 @@ ClassInfo *ToolTip::initClassInfo() {
 
 void *ToolTip::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ToolTip", kInstanceKindHeap);
+}
+
+void ToolTip::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ToolTip *ToolTip::createInstance() {

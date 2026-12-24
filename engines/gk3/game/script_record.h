@@ -31,8 +31,8 @@ namespace Gk3 {
 
 class ScriptRecord {
 public:
-	int verb;
-	int caseId;
+	int verb = 0;
+	int caseId = 0;
 	Common::String script;
 };
 

@@ -70,6 +70,10 @@ void *PathLink::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "PathLink", kInstanceKindHeap);
 }
 
+void PathLink::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 PathLink *PathLink::createInstance() {
 	return new PathLink(0);
 }
@@ -109,6 +113,10 @@ ClassInfo *PathNode::initClassInfo() {
 
 void *PathNode::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "PathNode", kInstanceKindHeap);
+}
+
+void PathNode::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 PathNode *PathNode::createInstance() {
@@ -159,6 +167,10 @@ ClassInfo *PathSegment::initClassInfo() {
 
 void *PathSegment::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "PathSegment", kInstanceKindHeap);
+}
+
+void PathSegment::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 PathSegment *PathSegment::createInstance() {
@@ -218,6 +230,10 @@ ClassInfo *PathFollower::initClassInfo() {
 
 void *PathFollower::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "PathFollower", kInstanceKindHeap);
+}
+
+void PathFollower::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 PathFollower *PathFollower::createInstance() {
@@ -573,6 +589,10 @@ ClassInfo *PathWalker::initClassInfo() {
 
 void *PathWalker::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "PathWalker", kInstanceKindHeap);
+}
+
+void PathWalker::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 PathWalker *PathWalker::createInstance() {

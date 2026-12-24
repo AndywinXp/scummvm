@@ -48,6 +48,10 @@ void *LayerOpener::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "LayerOpener", kInstanceKindHeap);
 }
 
+void LayerOpener::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *LayerOpener::initClassInfo() {
 	static const char *const parents[] = {"GenericWaiterAction"};
 
@@ -93,6 +97,10 @@ LayerCloser::~LayerCloser() {
 
 void *LayerCloser::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "LayerCloser", kInstanceKindHeap);
+}
+
+void LayerCloser::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *LayerCloser::initClassInfo() {

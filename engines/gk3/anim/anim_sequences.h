@@ -95,9 +95,9 @@ private:
 typedef GAnim *(*AnimCreator)(const char *name, int type, bool persistConstructor, void *extra);
 
 struct AnimTypeEntry {
-	int type;
-	AnimCreator create;
-	void *extra;
+	int type = 0;
+	AnimCreator create = nullptr;
+	void *extra = nullptr;
 };
 
 class AnimTypeRegistry {
@@ -131,6 +131,7 @@ public:
 	static SeriesSequence *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Common::Array<int> _sprites;
@@ -160,6 +161,7 @@ public:
 	static StripSequence *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	int _strip;

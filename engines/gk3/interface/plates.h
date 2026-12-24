@@ -67,6 +67,7 @@ public:
 	static Plate *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Common::String _name;
@@ -110,6 +111,7 @@ public:
 	static void serializeFieldsCallback(TitleBar *object, Persist *persist, int version);
 	static TitleBar *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 protected:
@@ -138,6 +140,7 @@ public:
 	static ToolTipSpec *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	Font *_font;
 	Common::String _text;
@@ -169,6 +172,7 @@ public:
 	static ToolTip *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	enum {

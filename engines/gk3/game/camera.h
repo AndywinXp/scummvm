@@ -61,6 +61,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(CameraAngleSpec *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static CameraAngleSpec *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -90,6 +91,7 @@ public:
 	~CameraAngle() override;
 
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static CameraAngle *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -110,6 +112,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(Camera *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static Camera *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -242,6 +245,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(CameraAngleMgr *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static CameraAngleMgr *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -298,6 +302,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(CameraControllerPopper *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static CameraControllerPopper *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -346,6 +351,7 @@ public:
 	static void serializeFieldsCallback(GlideController *object, Persist *persist, int version);
 	static GlideController *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 	void invalidate() override;
@@ -402,6 +408,7 @@ public:
 	static void serializeFieldsCallback(InspectGlideController *object, Persist *persist, int version);
 	static InspectGlideController *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 	void finish() override;
@@ -420,6 +427,7 @@ public:
 	static void serializeFieldsCallback(UserCameraController *object, Persist *persist, int version);
 	static UserCameraController *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 	void invalidate() override;
@@ -453,6 +461,7 @@ public:
 	static void serializeFieldsCallback(UserSceneController *object, Persist *persist, int version);
 	static UserSceneController *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 	void invalidate() override;

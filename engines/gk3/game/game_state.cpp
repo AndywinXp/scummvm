@@ -72,6 +72,10 @@ void *GameState::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GameState", kInstanceKindHeap);
 }
 
+void GameState::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 GameState *GameState::createInstance() {
 	return new GameState(0);
 }

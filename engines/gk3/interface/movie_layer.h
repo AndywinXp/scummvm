@@ -67,6 +67,7 @@ public:
 	static MovieLayer *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	GMovie *_movie;

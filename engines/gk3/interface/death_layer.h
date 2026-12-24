@@ -51,6 +51,7 @@ public:
 	static void serializeFieldsCallback(DeathLayer *object, Persist *persist, int version);
 	static DeathLayer *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

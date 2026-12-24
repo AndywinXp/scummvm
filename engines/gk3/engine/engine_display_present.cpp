@@ -149,7 +149,7 @@ void Gk3Engine::setupDisplay() {
 
 		Graphics::PixelFormat format(2, 5, 6, 5, 0, 11, 5, 0, 0);
 
-		::initGraphics(_startupWidth, _startupHeight, &format);
+		initGraphics(_startupWidth, _startupHeight, &format);
 
 		if (g_system->getScreenFormat() != format)
 			error("Sorry, this program requires support for 16-bit color mode.");

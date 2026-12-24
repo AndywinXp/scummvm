@@ -104,6 +104,7 @@ public:
 	static ParentControl *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	ControlList _childControls;

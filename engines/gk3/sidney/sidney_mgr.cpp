@@ -306,6 +306,10 @@ void *SidneyMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyMgr", kInstanceKindHeap);
 }
 
+void SidneyMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyMgr *SidneyMgr::createInstance() {
 	return new SidneyMgr(0);
 }

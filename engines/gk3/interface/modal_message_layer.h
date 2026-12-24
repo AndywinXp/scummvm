@@ -58,6 +58,7 @@ public:
 	static void serializeFieldsCallback(ModalMessageLayer *object, Persist *persist, int version);
 	static ModalMessageLayer *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

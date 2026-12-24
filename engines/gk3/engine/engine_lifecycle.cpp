@@ -99,7 +99,7 @@ Common::Error Gk3Engine::run() {
 	_soundMgr = new GDSoundMgr();
 	ClassInfo::findByName("GSoundMgr")->registerHeapInstance(_soundMgr, kInstanceKindCore);
 	initDisplayState();
-	initGraphics();
+	setupGraphics();
 	onStartup();
 
 	pumpMessages();
@@ -143,7 +143,7 @@ Common::Error Gk3Engine::run() {
 void Gk3Engine::initialize() {
 	static_assert(sizeof(EngineNotifyTarget) <= sizeof(_notifyTargetStorage), "The notify target storage is too small");
 
-	_notifyTarget = ::new ((void *)_notifyTargetStorage) EngineNotifyTarget();
+	_notifyTarget = new ((void *)_notifyTargetStorage) EngineNotifyTarget();
 	if (isChineseBuild())
 		loadHzk13();
 

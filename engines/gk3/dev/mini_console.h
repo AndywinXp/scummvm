@@ -54,6 +54,7 @@ public:
 	static MiniConsoleDisplay *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	int32 _originalWidth;
@@ -86,6 +87,7 @@ public:
 	static MiniConsoleCommand *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	bool persistHistory(Persist *persist, const char *name, int32 kind);
@@ -128,6 +130,7 @@ public:
 	static MiniConsole *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Point _offset;

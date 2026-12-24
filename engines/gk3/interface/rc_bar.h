@@ -62,6 +62,7 @@ public:
 	static RCBarData *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	static const char *const rcBarButtonNames[11];
 	static const char *const optionsBarButtonNames[4];
@@ -171,6 +172,7 @@ public:
 	static CameraBar *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	RefPtr<RCBarData> _spec;
@@ -207,6 +209,7 @@ public:
 	static RCBarPopper *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	RefPtr<RCBarData> _spec;
@@ -272,6 +275,7 @@ public:
 	static RCBar *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	void postPopperClose();

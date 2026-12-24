@@ -78,6 +78,7 @@ public:
 	static Control *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	static const Rect defaultHotSpotRect;
 

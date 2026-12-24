@@ -44,6 +44,7 @@ public:
 	static void serializeFieldsCallback(Thumbnail *object, Persist *persist, int version);
 	static Thumbnail *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

@@ -45,6 +45,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(CleanupScript *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static CleanupScript *createInstance();
 	static ClassInfo *initClassInfo();
 

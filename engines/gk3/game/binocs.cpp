@@ -127,6 +127,10 @@ void *BinocsLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "BinocsLayer", kInstanceKindHeap);
 }
 
+void BinocsLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *BinocsLayer::initClassInfo() {
 	static const char *const parents[] = {"Layer"};
 
@@ -406,6 +410,10 @@ BinocsController::~BinocsController() {
 
 void *BinocsController::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "BinocsController", kInstanceKindHeap);
+}
+
+void BinocsController::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *BinocsController::initClassInfo() {

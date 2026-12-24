@@ -67,6 +67,10 @@ void *SolomonLayout::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SolomonLayout", kInstanceKindHeap);
 }
 
+void SolomonLayout::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SolomonLayout *SolomonLayout::createInstance() {
 	return new SolomonLayout(0);
 }

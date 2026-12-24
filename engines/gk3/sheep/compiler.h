@@ -149,6 +149,7 @@ enum SymbolKind {
 struct SSymbol {
 	SSymbol();
 	SSymbol(int32 symbolKind, const char *symbolText, int32 symbolLine, int32 symbolColumn);
+	SSymbol(const SSymbol &other) = default;
 
 	SSymbol &operator=(const SSymbol &other);
 

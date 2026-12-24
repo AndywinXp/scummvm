@@ -76,6 +76,10 @@ void *ActionSkipper::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ActionSkipper", kInstanceKindHeap);
 }
 
+void ActionSkipper::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ActionSkipper *ActionSkipper::createInstance() {
 	return new ActionSkipper(0);
 }

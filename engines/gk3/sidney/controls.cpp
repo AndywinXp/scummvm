@@ -79,6 +79,10 @@ void *SidneyMenu::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyMenu", kInstanceKindHeap);
 }
 
+void SidneyMenu::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyMenu *SidneyMenu::createInstance() {
 	return new SidneyMenu(0);
 }
@@ -364,6 +368,10 @@ void *SidneyMenuName::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyMenuName", kInstanceKindHeap);
 }
 
+void SidneyMenuName::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyMenuName *SidneyMenuName::createInstance() {
 	return new SidneyMenuName(0);
 }
@@ -547,6 +555,10 @@ void *SidneyStickyButton::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyStickyButton", kInstanceKindHeap);
 }
 
+void SidneyStickyButton::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyStickyButton *SidneyStickyButton::createInstance() {
 	return new SidneyStickyButton(0);
 }
@@ -696,6 +708,10 @@ void *SidneyTitleBar::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyTitleBar", kInstanceKindHeap);
 }
 
+void SidneyTitleBar::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyTitleBar *SidneyTitleBar::createInstance() {
 	return new SidneyTitleBar(0);
 }
@@ -746,6 +762,10 @@ ClassInfo *SidneyTextControl::initClassInfo() {
 
 void *SidneyTextControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyTextControl", kInstanceKindHeap);
+}
+
+void SidneyTextControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SidneyTextControl *SidneyTextControl::createInstance() {
@@ -923,6 +943,10 @@ void *SidneyStatusMessage::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyStatusMessage", kInstanceKindHeap);
 }
 
+void SidneyStatusMessage::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneyStatusMessage *SidneyStatusMessage::createInstance() {
 	return new SidneyStatusMessage(0);
 }
@@ -1056,6 +1080,10 @@ ClassInfo *SidneyMessageBox::initClassInfo() {
 
 void *SidneyMessageBox::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyMessageBox", kInstanceKindHeap);
+}
+
+void SidneyMessageBox::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SidneyMessageBox *SidneyMessageBox::createInstance() {
@@ -1210,6 +1238,10 @@ ClassInfo *SidneyWindow::initClassInfo() {
 
 void *SidneyWindow::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneyWindow", kInstanceKindHeap);
+}
+
+void SidneyWindow::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SidneyWindow *SidneyWindow::createInstance() {

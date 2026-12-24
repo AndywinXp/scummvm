@@ -36,11 +36,11 @@ public:
 private:
 	friend class ColorLerp;
 
-	int32 _index;
-	int32 _steps;
-	uint8 _startValue;
-	uint8 _endValue;
-	float _stepDelta;
+	int32 _index = 0;
+	int32 _steps = 0;
+	uint8 _startValue = 0;
+	uint8 _endValue = 0;
+	float _stepDelta = 0.0f;
 };
 
 class ColorLerp {

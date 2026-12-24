@@ -97,6 +97,10 @@ void *Caption::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Caption", kInstanceKindHeap);
 }
 
+void Caption::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 Caption *Caption::createInstance() {
 	return new Caption(0);
 }
@@ -289,6 +293,10 @@ ClassInfo *CaptionMgr::initClassInfo() {
 
 void *CaptionMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "CaptionMgr", kInstanceKindHeap);
+}
+
+void CaptionMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 CaptionMgr *CaptionMgr::createInstance() {

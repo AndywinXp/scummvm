@@ -186,10 +186,10 @@ struct HwRenderState {
 };
 
 struct HwTextureImage {
-	const byte *pixels;
-	int32 width;
-	int32 height;
-	int32 pitch;
+	const byte *pixels = nullptr;
+	int32 width = 0;
+	int32 height = 0;
+	int32 pitch = 0;
 };
 
 class HwTexture {

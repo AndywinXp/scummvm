@@ -129,6 +129,10 @@ void *AutoScript::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "AutoScript", kInstanceKindHeap);
 }
 
+void AutoScript::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 AutoScript *AutoScript::createInstance() {
 	return new AutoScript(0);
 }

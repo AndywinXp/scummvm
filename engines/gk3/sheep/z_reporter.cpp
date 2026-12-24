@@ -51,6 +51,10 @@ void *ZReporter::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ZReporter", kInstanceKindHeap);
 }
 
+void ZReporter::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ZReporter *ZReporter::createInstance() {
 	return new ZReporter(0);
 }
@@ -121,6 +125,10 @@ ClassInfo *ZBasicReporter::initClassInfo() {
 
 void *ZBasicReporter::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ZBasicReporter", kInstanceKindHeap);
+}
+
+void ZBasicReporter::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ZBasicReporter *ZBasicReporter::createInstance() {

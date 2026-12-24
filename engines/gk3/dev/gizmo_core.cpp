@@ -76,6 +76,10 @@ ClassInfo *GizmoBase::initClassInfo() {
 	return new ClassInfo("GizmoBase", 1, 72, 500, nullptr, nullptr, nullptr, 3, parents);
 }
 
+void GizmoBase::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 Gizmo::Gizmo(const char *name, int kind) : GizmoBase(), BroadcastTarget(), _name(name), _type(kind), _dataSubject(nullptr) {
 	ClassInfo::registerObject("Gizmo", this);
 }
@@ -114,6 +118,10 @@ ClassInfo *Gizmo::initClassInfo() {
 
 void *Gizmo::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Gizmo", kInstanceKindHeap);
+}
+
+void Gizmo::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 Gizmo *Gizmo::createInstance() {
@@ -262,6 +270,10 @@ void *KillGizmo::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "KillGizmo", kInstanceKindHeap);
 }
 
+void KillGizmo::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 KillGizmo *KillGizmo::createInstance() {
 	return new KillGizmo(false);
 }
@@ -306,6 +318,10 @@ ClassInfo *PositionGizmo::initClassInfo() {
 
 void *PositionGizmo::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "PositionGizmo", kInstanceKindHeap);
+}
+
+void PositionGizmo::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 PositionGizmo *PositionGizmo::createInstance() {
@@ -586,6 +602,10 @@ ClassInfo *CameraAngleGizmo::initClassInfo() {
 
 void *CameraAngleGizmo::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "CameraAngleGizmo", kInstanceKindHeap);
+}
+
+void CameraAngleGizmo::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 CameraAngleGizmo *CameraAngleGizmo::createInstance() {
@@ -871,6 +891,10 @@ void *GlobalLightGizmo::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "GlobalLightGizmo", kInstanceKindHeap);
 }
 
+void GlobalLightGizmo::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 GlobalLightGizmo *GlobalLightGizmo::createInstance() {
 	return new GlobalLightGizmo(0);
 }
@@ -1008,6 +1032,10 @@ ClassInfo *BasicConstrainer::initClassInfo() {
 
 void *BasicConstrainer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "BasicConstrainer", kInstanceKindHeap);
+}
+
+void BasicConstrainer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 BasicConstrainer *BasicConstrainer::createInstance() {

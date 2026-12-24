@@ -81,6 +81,7 @@ public:
 	static LanguageChooser *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	SidneyButton _frenchButton;
@@ -140,6 +141,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyMainMap *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static SidneyMainMap *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -189,6 +191,7 @@ public:
 	static SidneyMainScreen *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	SpriteControl _background;
@@ -226,6 +229,7 @@ public:
 	static SidneyMakeIDScreen *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	IDMaker _idMaker;
@@ -280,6 +284,7 @@ public:
 	static SidneyScrollMap *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	SidneyMainMap *_mainMap;
@@ -353,6 +358,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyMapScreen *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static SidneyMapScreen *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -434,6 +440,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneySuspectsScreen *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static SidneySuspectsScreen *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -487,6 +494,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(TranslateWindow *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static TranslateWindow *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -528,6 +536,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SidneyTranslateScreen *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static SidneyTranslateScreen *createInstance();
 	static ClassInfo *initClassInfo();
 
@@ -562,6 +571,7 @@ public:
 	void serializeFields(Persist *persist, int version);
 	static void serializeFieldsCallback(SolomonLayout *object, Persist *persist, int version);
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static SolomonLayout *createInstance();
 	static ClassInfo *initClassInfo();
 

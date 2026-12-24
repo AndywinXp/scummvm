@@ -195,6 +195,10 @@ void *Stage::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Stage", kInstanceKindHeap);
 }
 
+void Stage::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 Stage *Stage::createInstance() {
 	return new Stage(0);
 }
@@ -338,6 +342,10 @@ void *StageCallback::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "StageCallback", kInstanceKindHeap);
 }
 
+void StageCallback::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 StageCallback *StageCallback::createInstance() {
 	return new StageCallback(0);
 }
@@ -405,6 +413,10 @@ ClassInfo *StageTimer::initClassInfo() {
 
 void *StageTimer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "StageTimer", kInstanceKindHeap);
+}
+
+void StageTimer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 StageTimer *StageTimer::createInstance() {
@@ -485,6 +497,10 @@ ClassInfo *StageMgr::initClassInfo() {
 
 void *StageMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "StageMgr", kInstanceKindHeap);
+}
+
+void StageMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 StageMgr *StageMgr::createInstance() {

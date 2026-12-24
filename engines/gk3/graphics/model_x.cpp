@@ -642,7 +642,7 @@ void GModel::drawShadow(Rect *outRect) {
 		for (int32 faceIndex = 0; faceIndex < faceCounts[groupIndex]; faceIndex++) {
 			GVertex triangle[3];
 
-			memset(triangle, 0, sizeof(triangle));
+			memset((void *)triangle, 0, sizeof(triangle));
 
 			for (int32 corner = 0; corner < 3; corner++) {
 				const Vec2 *point = &points[vertexOffset + face[4 * faceIndex + corner]];

@@ -154,6 +154,10 @@ void *Layer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Layer", kInstanceKindHeap);
 }
 
+void Layer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 Layer *Layer::createInstance() {
 	return new Layer(0);
 }
@@ -549,6 +553,10 @@ ClassInfo *LayerMgr::initClassInfo() {
 
 void *LayerMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "LayerMgr", kInstanceKindHeap);
+}
+
+void LayerMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 LayerMgr *LayerMgr::createInstance() {

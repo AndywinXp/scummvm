@@ -50,7 +50,6 @@ public:
 	explicit Generics(int dynamicCtor);
 	virtual ~Generics();
 
-	// Members of the lower address half (0x4C37F4 - 0x4CC9EF)
 	typedef int (*PreloadHandler)(const Common::String &name, const Common::String &extension, const char *sheepFunction);
 
 	struct PreloadHandlerEntry {
@@ -63,6 +62,7 @@ public:
 	static Generics *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	void removeFSM(GenericFSM *fsm);
 
@@ -511,7 +511,6 @@ public:
 	static int callPreloadNVC(SheepCall *call);
 	static int callPreloadSheep(SheepCall *call);
 
-	// Members of the upper address half (0x4CC9F0 - 0x4D3405)
 	enum {
 		kInvalidSheepHandle = -1
 	};

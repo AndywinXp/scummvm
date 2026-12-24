@@ -60,6 +60,10 @@ void *ArcadiaEditControl::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ArcadiaEditControl", kInstanceKindHeap);
 }
 
+void ArcadiaEditControl::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ArcadiaEditControl *ArcadiaEditControl::createInstance() {
 	return new ArcadiaEditControl(0);
 }
@@ -115,6 +119,10 @@ ClassInfo *ArcadiaInputBox::initClassInfo() {
 
 void *ArcadiaInputBox::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ArcadiaInputBox", kInstanceKindHeap);
+}
+
+void ArcadiaInputBox::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ArcadiaInputBox *ArcadiaInputBox::createInstance() {
@@ -247,6 +255,10 @@ ClassInfo *ArcadiaYesNoBox::initClassInfo() {
 
 void *ArcadiaYesNoBox::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ArcadiaYesNoBox", kInstanceKindHeap);
+}
+
+void ArcadiaYesNoBox::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ArcadiaYesNoBox *ArcadiaYesNoBox::createInstance() {
@@ -403,6 +415,10 @@ ClassInfo *LanguageChooser::initClassInfo() {
 
 void *LanguageChooser::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "LanguageChooser", kInstanceKindHeap);
+}
+
+void LanguageChooser::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 LanguageChooser *LanguageChooser::createInstance() {
@@ -572,6 +588,10 @@ ClassInfo *AutoInputDialog::initClassInfo() {
 
 void *AutoInputDialog::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "AutoInputDialog", kInstanceKindHeap);
+}
+
+void AutoInputDialog::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 AutoInputDialog *AutoInputDialog::createInstance() {

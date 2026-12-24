@@ -99,6 +99,10 @@ void *Cursor::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Cursor", kInstanceKindHeap);
 }
 
+void Cursor::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *Cursor::initClassInfo() {
 	static const char *const parents[] = {"GMousePainter", "GNotifyTarget"};
 
@@ -360,6 +364,10 @@ void *CursorMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "CursorMgr", kInstanceKindHeap);
 }
 
+void CursorMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *CursorMgr::initClassInfo() {
 	return new ClassInfo("CursorMgr", 1, 28, 200, reinterpret_cast<CreateInstanceFunction>(&CursorMgr::createInstance), reinterpret_cast<PersistCallbackFunction>(&CursorMgr::serializeFieldsCallback), nullptr, 0, nullptr);
 }
@@ -465,6 +473,10 @@ void *CursorSpec::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "CursorSpec", kInstanceKindHeap);
 }
 
+void CursorSpec::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ClassInfo *CursorSpec::initClassInfo() {
 	return new ClassInfo("CursorSpec", 1, 32, 500, reinterpret_cast<CreateInstanceFunction>(&CursorSpec::createInstance), reinterpret_cast<PersistCallbackFunction>(&CursorSpec::serializeFieldsCallback), reinterpret_cast<PersistStaticsFunction>(&CursorSpec::serializeStatics), 0, nullptr);
 }
@@ -529,6 +541,10 @@ ForceShowCursor::~ForceShowCursor() {
 
 void *ForceShowCursor::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ForceShowCursor", kInstanceKindHeap);
+}
+
+void ForceShowCursor::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 ClassInfo *ForceShowCursor::initClassInfo() {

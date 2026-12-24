@@ -102,6 +102,10 @@ void *TitleLayer::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "TitleLayer", kInstanceKindHeap);
 }
 
+void TitleLayer::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 TitleLayer *TitleLayer::createInstance() {
 	return new TitleLayer(0);
 }

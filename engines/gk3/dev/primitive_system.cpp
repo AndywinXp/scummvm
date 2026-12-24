@@ -465,6 +465,10 @@ void *PrimitiveMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "PrimitiveMgr", kInstanceKindHeap);
 }
 
+void PrimitiveMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 PrimitiveMgr *PrimitiveMgr::createInstance() {
 	return new PrimitiveMgr(0);
 }

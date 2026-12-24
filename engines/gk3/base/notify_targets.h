@@ -83,6 +83,7 @@ public:
 
 	static DevObserver *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 };
 
 class EventHandler : public BroadcastTarget {
@@ -180,6 +181,7 @@ public:
 	static Multilink *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 protected:
 	Common::List<Multilink *> _links;
@@ -242,6 +244,7 @@ public:
 	static ClassInfo *initClassInfo();
 	static ClassInfo *initDevObserverClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 private:
 	Common::Array<Subject *> _ignoreChanges;
@@ -267,6 +270,7 @@ public:
 	static ClassInfo *initDevSubjectClassInfo();
 	static const char *getRegisteredName();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 };
 
 } // End of namespace Gk3

@@ -56,6 +56,7 @@ public:
 	static void serializeStatics(Persist *persist);
 	static CursorSpec *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 	Common::String _name;
@@ -98,6 +99,7 @@ public:
 	static void serializeFieldsCallback(Cursor *object, Persist *persist, int version);
 	static Cursor *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:
@@ -144,6 +146,7 @@ public:
 	static void serializeFieldsCallback(CursorMgr *object, Persist *persist, int version);
 	static CursorMgr *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:
@@ -160,6 +163,7 @@ public:
 	static void serializeFieldsCallback(ForceShowCursor *object, Persist *persist, int version);
 	static ForceShowCursor *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:
@@ -179,6 +183,7 @@ public:
 	static void serializeStatics(Persist *persist);
 	static HideCursor *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:
@@ -215,6 +220,7 @@ public:
 	static void serializeFieldsCallback(MouseTrap *object, Persist *persist, int version);
 	static MouseTrap *createInstance();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 	static ClassInfo *initClassInfo();
 
 private:

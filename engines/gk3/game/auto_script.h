@@ -57,6 +57,7 @@ public:
 	static AutoScript *createInstance();
 	static ClassInfo *initClassInfo();
 	static void *operator new(size_t size);
+	static void operator delete(void *block);
 
 	using CScript::stop;
 

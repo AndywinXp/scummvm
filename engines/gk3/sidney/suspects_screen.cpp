@@ -241,6 +241,10 @@ void *SidneySuspectsScreen::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SidneySuspectsScreen", kInstanceKindHeap);
 }
 
+void SidneySuspectsScreen::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 SidneySuspectsScreen *SidneySuspectsScreen::createInstance() {
 	return new SidneySuspectsScreen(0);
 }

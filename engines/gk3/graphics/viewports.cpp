@@ -101,6 +101,10 @@ void *Viewport::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "Viewport", kInstanceKindHeap);
 }
 
+void Viewport::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 void Viewport::addExtraModels(ModelDirtyCollector *collector) {
 }
 
@@ -435,6 +439,10 @@ ClassInfo *SpriteViewport::initClassInfo() {
 
 void *SpriteViewport::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "SpriteViewport", kInstanceKindHeap);
+}
+
+void SpriteViewport::operator delete(void *block) {
+	ClassInfo::freeObject(block);
 }
 
 SpriteViewport *SpriteViewport::createInstance() {

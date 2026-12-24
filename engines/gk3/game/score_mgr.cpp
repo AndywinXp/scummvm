@@ -56,6 +56,10 @@ void *ScoreMgr::operator new(size_t size) {
 	return ClassInfo::allocateObject(size, "ScoreMgr", kInstanceKindHeap);
 }
 
+void ScoreMgr::operator delete(void *block) {
+	ClassInfo::freeObject(block);
+}
+
 ScoreMgr *ScoreMgr::createInstance() {
 	return new ScoreMgr(0);
 }
