@@ -35,8 +35,8 @@
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_db.h"
+#include "gk3/sheep/object.h"
 #include "gk3/sheep/sheep_engine.h"
-#include "gk3/sheep/sheep_object.h"
 #include "gk3/sheep/x_sheep_machine.h"
 
 namespace Gk3 {

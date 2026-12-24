@@ -33,7 +33,7 @@
 #include "gk3/persist/persist_db.h"
 #include "gk3/persist/persist_deque.h"
 #include "gk3/resources/file_mgrs.h"
-#include "gk3/resources/g_streams.h"
+#include "gk3/resources/streams.h"
 #include "gk3/sheep/sheep_engine.h"
 
 namespace Gk3 {

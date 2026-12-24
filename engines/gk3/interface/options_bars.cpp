@@ -23,11 +23,11 @@
 
 #include "gk3/gk3.h"
 #include "gk3/base/notify_targets.h"
-#include "gk3/engine/g_render_options.h"
+#include "gk3/engine/render_options.h"
 #include "gk3/game/camera.h"
 #include "gk3/graphics/font.h"
 #include "gk3/graphics/font_mgr.h"
-#include "gk3/host/g_mouse.h"
+#include "gk3/host/mouse.h"
 #include "gk3/host/registry.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/buttons.h"

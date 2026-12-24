@@ -27,7 +27,7 @@
 #include "gk3/base/notify_targets.h"
 #include "gk3/config/config.h"
 #include "gk3/graphics/font_mgr.h"
-#include "gk3/graphics/g_sprite.h"
+#include "gk3/graphics/sprite.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/buttons.h"
 #include "gk3/interface/cursors.h"
@@ -37,7 +37,7 @@
 #include "gk3/interface/modal_message_layer.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/sound/g_sound.h"
+#include "gk3/sound/sound.h"
 
 namespace Gk3 {
 

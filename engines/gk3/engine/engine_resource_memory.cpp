@@ -24,10 +24,10 @@
 
 #include "gk3/gk3.h"
 #include "gk3/base/geometry_types.h"
-#include "gk3/graphics/g_bitmap8.h"
-#include "gk3/graphics/g_resource.h"
-#include "gk3/graphics/g_scene_sw.h"
-#include "gk3/graphics/g_sprite.h"
+#include "gk3/graphics/bitmap8.h"
+#include "gk3/graphics/resource.h"
+#include "gk3/graphics/scene_sw.h"
+#include "gk3/graphics/sprite.h"
 
 namespace Gk3 {
 

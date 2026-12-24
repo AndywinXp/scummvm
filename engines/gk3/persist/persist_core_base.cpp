@@ -27,7 +27,7 @@
 #include "gk3/persist/persist_db.h"
 #include "gk3/persist/persist_io.h"
 #include "gk3/persist/persist_progress.h"
-#include "gk3/resources/g_streams.h"
+#include "gk3/resources/streams.h"
 
 namespace Gk3 {
 

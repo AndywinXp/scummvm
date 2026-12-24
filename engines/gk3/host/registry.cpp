@@ -28,7 +28,7 @@
 
 #include "gk3/gk3.h"
 #include "gk3/dev/debug_mgr.h"
-#include "gk3/engine/g_render_options.h"
+#include "gk3/engine/render_options.h"
 #include "gk3/graphics/display_config.h"
 #include "gk3/host/registry.h"
 #include "gk3/interface/app.h"

@@ -30,7 +30,7 @@
 #include "gk3/base/notify_targets.h"
 #include "gk3/game/action_nodes.h"
 #include "gk3/game/c_script.h"
-#include "gk3/sound/g_sound.h"
+#include "gk3/sound/sound.h"
 
 namespace Gk3 {
 

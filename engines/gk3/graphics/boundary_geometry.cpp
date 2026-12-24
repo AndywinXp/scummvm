@@ -20,8 +20,8 @@
  */
 
 #include "gk3/gk3.h"
-#include "gk3/graphics/g_model.h"
 #include "gk3/graphics/geometry_support.h"
+#include "gk3/graphics/model.h"
 #include "gk3/persist/persist.h"
 
 namespace Gk3 {

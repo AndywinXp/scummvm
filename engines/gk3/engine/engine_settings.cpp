@@ -36,7 +36,7 @@
 #include "gk3/gk3.h"
 #include "gk3/metaengine.h"
 #include "gk3/config/config.h"
-#include "gk3/engine/g_render_options.h"
+#include "gk3/engine/render_options.h"
 #include "gk3/graphics/display_config.h"
 #include "gk3/host/registry.h"
 #include "gk3/interface/app.h"
@@ -46,7 +46,7 @@
 #include "gk3/interface/text_controls.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/sound/g_sound.h"
+#include "gk3/sound/sound.h"
 
 namespace Gk3 {
 

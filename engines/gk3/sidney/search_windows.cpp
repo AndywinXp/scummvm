@@ -36,10 +36,10 @@
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_db.h"
+#include "gk3/sidney/screens.h"
 #include "gk3/sidney/search_windows.h"
 #include "gk3/sidney/sidney_buttons.h"
 #include "gk3/sidney/sidney_mgr.h"
-#include "gk3/sidney/sidney_screens.h"
 
 namespace Gk3 {
 

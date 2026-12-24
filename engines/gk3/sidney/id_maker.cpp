@@ -30,10 +30,10 @@
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/sidney/id_maker.h"
+#include "gk3/sidney/screens.h"
 #include "gk3/sidney/sidney_buttons.h"
 #include "gk3/sidney/sidney_mgr.h"
-#include "gk3/sidney/sidney_screens.h"
-#include "gk3/sound/g_sound.h"
+#include "gk3/sound/sound.h"
 
 namespace Gk3 {
 

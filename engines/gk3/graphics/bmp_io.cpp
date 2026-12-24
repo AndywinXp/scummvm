@@ -23,7 +23,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/graphics/image_io.h"
-#include "gk3/resources/g_streams.h"
+#include "gk3/resources/streams.h"
 
 namespace Gk3 {
 

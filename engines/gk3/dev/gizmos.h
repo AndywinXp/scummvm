@@ -30,7 +30,7 @@
 #include "gk3/base/timers.h"
 #include "gk3/dev/primitive_system.h"
 #include "gk3/game/std_deque.h"
-#include "gk3/graphics/g_auto_resources.h"
+#include "gk3/graphics/auto_resources.h"
 
 namespace Gk3 {
 

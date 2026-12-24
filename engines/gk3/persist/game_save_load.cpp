@@ -47,7 +47,7 @@
 #include "gk3/persist/persist_header.h"
 #include "gk3/persist/persist_io.h"
 #include "gk3/persist/persist_progress.h"
-#include "gk3/resources/g_streams.h"
+#include "gk3/resources/streams.h"
 #include "gk3/sheep/sheep_engine.h"
 
 namespace Gk3 {

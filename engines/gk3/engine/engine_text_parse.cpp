@@ -24,7 +24,7 @@
 
 #include "gk3/gk3.h"
 #include "gk3/base/math_types.h"
-#include "gk3/resources/g_streams.h"
+#include "gk3/resources/streams.h"
 
 namespace Gk3 {
 
@@ -388,6 +388,16 @@ bool Gk3Engine::parseSurfaceQuality(const char *text, int *value) {
 	}
 
 	return false;
+}
+
+void Gk3Engine::splitFileExtension(const char *path, Common::String *baseName, Common::String *extension) {
+	*baseName = path;
+
+	uint32 position = baseName->findLastOf('.');
+	if (position != Common::String::npos) {
+		*extension = baseName->substr(position);
+		baseName->erase(position);
+	}
 }
 
 } // End of namespace Gk3

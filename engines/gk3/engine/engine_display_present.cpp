@@ -26,13 +26,13 @@
 
 #include "gk3/gk3.h"
 #include "gk3/base/geometry_types.h"
-#include "gk3/engine/g_render_options.h"
+#include "gk3/engine/render_options.h"
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/geometry_support.h"
 #include "gk3/graphics/hw_renderer/hw_device.h"
 #include "gk3/graphics/hw_renderer/hw_types.h"
 #include "gk3/graphics/soft_raster.h"
-#include "gk3/sound/g_sound.h"
+#include "gk3/sound/sound.h"
 
 namespace Gk3 {
 

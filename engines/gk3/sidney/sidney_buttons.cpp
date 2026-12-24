@@ -31,8 +31,8 @@
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/sidney/sidney_buttons.h"
-#include "gk3/sidney/sidney_widgets.h"
-#include "gk3/sound/g_sound.h"
+#include "gk3/sidney/widgets.h"
+#include "gk3/sound/sound.h"
 
 namespace Gk3 {
 

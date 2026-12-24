@@ -23,7 +23,7 @@
 
 #include "gk3/gk3.h"
 #include "gk3/base/geometry_types.h"
-#include "gk3/graphics/g_sprite.h"
+#include "gk3/graphics/sprite.h"
 #include "gk3/graphics/surface_processors.h"
 #include "gk3/interface/control.h"
 #include "gk3/interface/specs.h"

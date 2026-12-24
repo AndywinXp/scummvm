@@ -36,7 +36,7 @@
 #include "gk3/game/actor_face_events.h"
 #include "gk3/game/event_queue.h"
 #include "gk3/game/sub_sprite_sheet.h"
-#include "gk3/graphics/g_auto_resources.h"
+#include "gk3/graphics/auto_resources.h"
 #include "gk3/graphics/surface_processors.h"
 #include "gk3/ref_ptr.h"
 

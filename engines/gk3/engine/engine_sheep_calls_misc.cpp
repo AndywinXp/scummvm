@@ -29,7 +29,7 @@
 #include "gk3/game/generics.h"
 #include "gk3/game/scene.h"
 #include "gk3/graphics/g_scene.h"
-#include "gk3/graphics/g_sprite.h"
+#include "gk3/graphics/sprite.h"
 #include "gk3/interface/interface_mgr.h"
 #include "gk3/interface/layers.h"
 #include "gk3/persist/game_saver.h"

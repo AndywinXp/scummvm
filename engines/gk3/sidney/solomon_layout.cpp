@@ -27,8 +27,8 @@
 #include "gk3/graphics/font_mgr.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
+#include "gk3/sidney/screens.h"
 #include "gk3/sidney/sidney_mgr.h"
-#include "gk3/sidney/sidney_screens.h"
 
 namespace Gk3 {
 

@@ -5,10 +5,10 @@ MODULE_OBJS = \
 	console.o \
 	metaengine.o \
 	reg_exp.o \
+	anim/anim.o \
+	anim/anim_events_misc.o \
+	anim/anim_events_x_derived.o \
 	anim/anim_sequences.o \
-	anim/g_anim.o \
-	anim/g_anim_events_misc.o \
-	anim/g_anim_events_x_derived.o \
 	base/math_geometry.o \
 	base/math_matrix.o \
 	base/notify_dispatch.o \
@@ -22,10 +22,11 @@ MODULE_OBJS = \
 	dev/dev_control_core.o \
 	dev/gizmo_core.o \
 	dev/inspector_indicators.o \
-	dev/mini_console_core.o \
+	dev/mini_console.o \
 	dev/primitive_system.o \
 	dev/report_system.o \
 	dev/walker_boundary_gizmo.o \
+	engine/cookies.o \
 	engine/engine_anim_handles.o \
 	engine/engine_diagnostics.o \
 	engine/engine_display_present.o \
@@ -37,18 +38,16 @@ MODULE_OBJS = \
 	engine/engine_lifecycle.o \
 	engine/engine_model_resources.o \
 	engine/engine_name_lookups.o \
-	engine/engine_names.o \
+	engine/engine_name_tables.o \
 	engine/engine_raster_scene_surfaces.o \
 	engine/engine_raster_triangles.o \
 	engine/engine_resource_memory.o \
-	engine/engine_runtime_support.o \
 	engine/engine_scene_assets.o \
 	engine/engine_settings.o \
 	engine/engine_sheep_calls_misc.o \
 	engine/engine_text_parse.o \
 	engine/engine_text_strings.o \
-	engine/g_cookies.o \
-	engine/g_render_options_core.o \
+	engine/render_options.o \
 	events/event_classes.o \
 	game/a_path_finder.o \
 	game/action_data.o \
@@ -65,10 +64,10 @@ MODULE_OBJS = \
 	game/anim_prop_types.o \
 	game/anim_record_mgr.o \
 	game/anim_types.o \
-	game/auto_script_impl.o \
+	game/auto_script.o \
 	game/avoid.o \
 	game/binocs.o \
-	game/bridge.o \
+	game/bridge_scene.o \
 	game/c_script.o \
 	game/camera_angles.o \
 	game/camera_core.o \
@@ -86,17 +85,17 @@ MODULE_OBJS = \
 	game/flag_mgr.o \
 	game/footstep_floor_maps.o \
 	game/game_state.o \
-	game/generic_machines.o \
+	game/generic_fsm.o \
 	game/generics_actor_camera_dialogue.o \
 	game/generics_commands_preload.o \
 	game/generics_dev_game.o \
-	game/generics_scene_e2.o \
-	game/generics_system_e1.o \
+	game/generics_scene.o \
+	game/generics_system.o \
 	game/glide_controller.o \
 	game/grid_path_finder.o \
 	game/head_turn.o \
 	game/holy_langolier_scene.o \
-	game/inset_data.o \
+	game/inset.o \
 	game/laser_scene.o \
 	game/layer_actions.o \
 	game/listener_spec.o \
@@ -106,7 +105,7 @@ MODULE_OBJS = \
 	game/path_walk.o \
 	game/position_region.o \
 	game/puzzle_scenes.o \
-	game/scene_core.o \
+	game/scene.o \
 	game/score_mgr.o \
 	game/scr_nodes.o \
 	game/sif_data_parser.o \
@@ -117,70 +116,70 @@ MODULE_OBJS = \
 	game/state_lock.o \
 	game/trigger_core.o \
 	game/user_controllers.o \
-	game/verb_core.o \
+	game/verb.o \
+	graphics/auto_resources.o \
 	graphics/blinker.o \
 	graphics/bmp_io.o \
 	graphics/boundary_geometry.o \
 	graphics/display_config.o \
 	graphics/font.o \
-	graphics/g_auto_resources.o \
 	graphics/g_camera.o \
-	graphics/g_lod_builder.o \
-	graphics/g_mesh.o \
-	graphics/g_model.o \
-	graphics/g_model_x.o \
-	graphics/g_morph.o \
 	graphics/g_scene.o \
-	graphics/g_scene_sw.o \
 	graphics/g_surface.o \
-	graphics/hw_renderer/g_scene_hw.o \
 	graphics/hw_renderer/hw_device.o \
 	graphics/hw_renderer/hw_device_opengl.o \
 	graphics/hw_renderer/hw_device_tinygl.o \
+	graphics/hw_renderer/scene_hw.o \
 	graphics/image_readers.o \
 	graphics/image_writers.o \
+	graphics/lod_builder.o \
+	graphics/mesh.o \
+	graphics/model.o \
 	graphics/model_dirty_tracking.o \
 	graphics/model_spec_data.o \
+	graphics/model_x.o \
+	graphics/morph.o \
 	graphics/mul_reader.o \
 	graphics/pixel_utils.o \
 	graphics/png_codec.o \
+	graphics/scene_sw.o \
 	graphics/soft_tables.o \
 	graphics/surface_processors.o \
 	graphics/text_run.o \
 	graphics/viewports.o \
 	host/file_system_tracker.o \
-	host/g_mouse.o \
+	host/mouse.o \
 	host/registry.o \
 	interface/action_skipper.o \
-	interface/app_core.o \
+	interface/app.o \
 	interface/basic_controls.o \
-	interface/button_core.o \
+	interface/buttons.o \
 	interface/caption_core.o \
-	interface/control_core.o \
-	interface/cursor_core.o \
+	interface/control.o \
+	interface/cursors.o \
 	interface/game_help.o \
 	interface/game_layers.o \
 	interface/hook_controls.o \
 	interface/input_helpers.o \
-	interface/interface_manager.o \
-	interface/layer_core.o \
+	interface/interface_mgr.o \
+	interface/layers.o \
 	interface/list_controls.o \
-	interface/load_save_layers.o \
-	interface/menu_core.o \
+	interface/load_save.o \
+	interface/menu.o \
 	interface/modal_layers.o \
 	interface/move_resize_util.o \
 	interface/movie_control_layer.o \
 	interface/multi_line_edit_box.o \
 	interface/options_bars.o \
-	interface/parent_control_core.o \
-	interface/plate_core.o \
-	interface/rc_bar_core.o \
+	interface/parent_control.o \
+	interface/plates.o \
+	interface/rc_bar.o \
 	interface/save_game_ui.o \
 	interface/screen_layers.o \
 	interface/scroll_controls.o \
 	interface/single_line_edit_box.o \
 	interface/sound_options_bar.o \
-	interface/spec_base.o \
+	interface/specs.o \
 	interface/text_controls.o \
 	interface/time_block_layer.o \
 	interface/title_layer.o \
@@ -206,12 +205,12 @@ MODULE_OBJS = \
 	resources/barn_resource.o \
 	resources/data_source_view.o \
 	resources/file_mgrs.o \
-	resources/g_streams.o \
-	sheep/s_compiler.o \
-	sheep/s_lexer.o \
-	sheep/s_object_loader.o \
-	sheep/s_parser.o \
-	sheep/s_section.o \
+	resources/streams.o \
+	sheep/compiler.o \
+	sheep/lexer.o \
+	sheep/object_loader.o \
+	sheep/parser.o \
+	sheep/section.o \
 	sheep/sheep_engine.o \
 	sheep/sys_exports_core.o \
 	sheep/sys_exports_table1.o \
@@ -221,35 +220,35 @@ MODULE_OBJS = \
 	sheep/x_sheep_engine.o \
 	sheep/x_sheep_machine.o \
 	sheep/z_reporter.o \
+	sidney/circle.o \
+	sidney/content.o \
+	sidney/controls.o \
+	sidney/dialogs.o \
 	sidney/email_controls.o \
+	sidney/files.o \
 	sidney/id_maker.o \
+	sidney/main_map.o \
+	sidney/map_screen.o \
 	sidney/map_screen_windows.o \
+	sidney/primitive_shapes.o \
+	sidney/primitives.o \
+	sidney/screens.o \
+	sidney/search.o \
 	sidney/search_windows.o \
 	sidney/sidney_buttons.o \
-	sidney/sidney_circle.o \
-	sidney/sidney_content.o \
-	sidney/sidney_controls.o \
-	sidney/sidney_dialogs.o \
-	sidney/sidney_files.o \
-	sidney/sidney_main_map_impl.o \
-	sidney/sidney_map_screen_impl.o \
 	sidney/sidney_mgr.o \
-	sidney/sidney_primitive_shapes.o \
-	sidney/sidney_primitives.o \
-	sidney/sidney_screens.o \
-	sidney/sidney_search.o \
-	sidney/sidney_suspects_screen.o \
-	sidney/sidney_translate.o \
-	sidney/sidney_widgets.o \
 	sidney/solomon_layout.o \
 	sidney/suspect_windows.o \
+	sidney/suspects_screen.o \
+	sidney/translate.o \
+	sidney/widgets.o \
 	sidney/yy_parse.o \
 	sidney/yy_scan.o \
 	sidney/zoom_window.o \
-	sound/g_sound_core.o \
-	sound/gd_sound_core.o \
-	sound/sound_resource_core.o \
-	video/g_movies.o
+	sound/gd_sound.o \
+	sound/sound.o \
+	sound/sound_resource.o \
+	video/movie.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_GK3), DYNAMIC_PLUGIN)

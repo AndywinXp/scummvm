@@ -26,11 +26,11 @@
 #include "common/str.h"
 
 #include "gk3/base/geometry_types.h"
-#include "gk3/engine/g_pause_cookie.h"
-#include "gk3/graphics/g_auto_resources.h"
+#include "gk3/engine/pause_cookie.h"
+#include "gk3/graphics/auto_resources.h"
 #include "gk3/interface/parent_control.h"
 #include "gk3/ref_ptr.h"
-#include "gk3/sound/g_sound.h"
+#include "gk3/sound/sound.h"
 
 namespace Gk3 {
 

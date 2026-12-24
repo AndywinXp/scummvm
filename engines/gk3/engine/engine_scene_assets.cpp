@@ -31,19 +31,19 @@
 
 #include "gk3/gk3.h"
 #include "gk3/base/math_types.h"
-#include "gk3/graphics/g_resource.h"
 #include "gk3/graphics/g_scene.h"
-#include "gk3/graphics/g_scene_sw.h"
-#include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_surface.h"
-#include "gk3/graphics/g_texture.h"
 #include "gk3/graphics/geometry_support.h"
-#include "gk3/graphics/hw_renderer/g_scene_hw.h"
 #include "gk3/graphics/hw_renderer/hw_device.h"
 #include "gk3/graphics/hw_renderer/hw_types.h"
+#include "gk3/graphics/hw_renderer/scene_hw.h"
 #include "gk3/graphics/model_support.h"
+#include "gk3/graphics/resource.h"
+#include "gk3/graphics/scene_sw.h"
 #include "gk3/graphics/soft_raster.h"
+#include "gk3/graphics/sprite.h"
 #include "gk3/graphics/surface_processors.h"
+#include "gk3/graphics/texture.h"
 
 namespace Gk3 {
 

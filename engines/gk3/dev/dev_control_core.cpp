@@ -31,7 +31,7 @@
 #include "gk3/dev/primitive_system.h"
 #include "gk3/game/camera.h"
 #include "gk3/game/scene.h"
-#include "gk3/graphics/g_scene_sw.h"
+#include "gk3/graphics/scene_sw.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/cursors.h"
 #include "gk3/interface/menu.h"

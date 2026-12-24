@@ -35,8 +35,8 @@
 #include "gk3/config/config.h"
 #include "gk3/graphics/font.h"
 #include "gk3/graphics/font_mgr.h"
-#include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_surface.h"
+#include "gk3/graphics/sprite.h"
 #include "gk3/graphics/text_run.h"
 #include "gk3/persist/persist.h"
 

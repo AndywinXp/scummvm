@@ -25,7 +25,7 @@
 #include "gk3/config/config.h"
 #include "gk3/game/snd_track.h"
 #include "gk3/game/stage.h"
-#include "gk3/graphics/g_sprite.h"
+#include "gk3/graphics/sprite.h"
 #include "gk3/host/registry.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/buttons.h"

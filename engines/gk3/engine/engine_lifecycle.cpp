@@ -32,29 +32,30 @@
 #include "gui/message.h"
 
 #include "gk3/gk3.h"
+#include "gk3/anim/anim.h"
 #include "gk3/base/notify_targets.h"
 #include "gk3/config/config.h"
 #include "gk3/console.h"
 #include "gk3/dev/report_system.h"
 #include "gk3/engine/engine_notify_target.h"
-#include "gk3/engine/g_pause_cookie.h"
-#include "gk3/engine/g_render_options.h"
+#include "gk3/engine/pause_cookie.h"
+#include "gk3/engine/render_options.h"
 #include "gk3/events/events.h"
 #include "gk3/game/anim_types.h"
 #include "gk3/game/generics.h"
 #include "gk3/game/scene.h"
 #include "gk3/game/verb.h"
+#include "gk3/graphics/bitmap8.h"
 #include "gk3/graphics/font_mgr.h"
-#include "gk3/graphics/g_bitmap8.h"
 #include "gk3/graphics/g_camera.h"
-#include "gk3/graphics/g_model_x.h"
-#include "gk3/graphics/g_mouse_painter.h"
-#include "gk3/graphics/g_resource.h"
-#include "gk3/graphics/g_sprite.h"
-#include "gk3/graphics/g_texture.h"
 #include "gk3/graphics/hw_renderer/hw_device.h"
+#include "gk3/graphics/model_x.h"
+#include "gk3/graphics/mouse_painter.h"
+#include "gk3/graphics/resource.h"
+#include "gk3/graphics/sprite.h"
+#include "gk3/graphics/texture.h"
 #include "gk3/graphics/viewports.h"
-#include "gk3/host/g_mouse.h"
+#include "gk3/host/mouse.h"
 #include "gk3/host/registry.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/cursors.h"
@@ -67,8 +68,8 @@
 #include "gk3/resources/barn_file_mgr.h"
 #include "gk3/resources/file_mgrs.h"
 #include "gk3/sheep/sheep_engine.h"
-#include "gk3/sound/g_sound.h"
 #include "gk3/sound/gd_sound.h"
+#include "gk3/sound/sound.h"
 
 namespace Gk3 {
 
@@ -960,6 +961,107 @@ int Gk3Engine::showMessageBox(const char *text, const char *caption, uint32 type
 
 	dialog.runModal();
 	return 1;
+}
+
+void EngineNotifyTarget::onNotifyTarget(int code) {
+	g_engine->onDiscChange(code);
+}
+
+int Gk3Engine::getNotifyHandle() const {
+	return _notifyTarget->getHandle();
+}
+
+void Gk3Engine::onDiscChange(int code) {
+	if (code == 0)
+		_barnFileMgr->rescanBarns();
+}
+
+void Gk3Engine::pauseAnimsAndSounds(GPauseCookie *cookie) {
+	if (!cookie)
+		return;
+
+	if (_animTable) {
+		int32 count = _animTable->getCount();
+		for (int32 i = 0; i < count; i++) {
+			GAnim *anim = (GAnim *)*_animTable->elementAt(i);
+			if (!anim || !anim->isLoaded())
+				continue;
+
+			uint32 flags = anim->getFlags();
+			if ((flags & kAnimFlagPlaying) == 0 || (flags & (kAnimFlagPaused | kAnimFlagOwnerAdvances)) != 0)
+				continue;
+
+			int handle = makeResourceHandle(anim, i);
+			if (!cookie->shouldPauseAnim(handle))
+				continue;
+
+			if (cookie->getStopInstead())
+				anim->stop(0, 0);
+			else
+				anim->pause();
+
+			cookie->getAnims().push_back(handle);
+		}
+	}
+
+	if (!_soundMgr)
+		return;
+
+	_pausingCookie = cookie;
+
+	if (cookie->getStopInstead())
+		_soundMgr->removeMatching(collectPausedSound, 0, false);
+	else
+		_soundMgr->pauseMatching(collectPausedSound, 0);
+
+	_pausingCookie = nullptr;
+	_soundMgr->update();
+}
+
+void Gk3Engine::resumeAnimsAndSounds(GPauseCookie *cookie) {
+	if (!cookie)
+		return;
+
+	Common::Array<int> &anims = cookie->getAnims();
+	for (uint32 i = 0; i < anims.size(); i++) {
+		if (anims[i] && cookie->shouldResumeAnim(anims[i]))
+			resumeAnim((uint16)anims[i]);
+	}
+
+	anims.clear();
+
+	Common::Array<int> &sounds = cookie->getPausedSoundHandles();
+	for (uint32 i = 0; i < sounds.size(); i++) {
+		if (!sounds[i] || !cookie->shouldResumeSound(sounds[i]))
+			continue;
+
+		if (!_soundMgr) {
+			warning("Gk3Engine::resumeAnimsAndSounds(): there is no sound manager");
+			break;
+		}
+
+		_soundMgr->resumeSound(sounds[i]);
+	}
+
+	sounds.clear();
+	setLastUpdateTime(getTime());
+}
+
+bool Gk3Engine::collectPausedSound(int soundHandle, int userData) {
+	GPauseCookie *cookie = g_engine->_pausingCookie;
+	if (!cookie) {
+		warning("Gk3Engine::collectPausedSound(): no pause is in progress");
+		return false;
+	}
+
+	if (g_engine->_soundMgr->isSoundPaused(soundHandle))
+		return false;
+
+	if (!cookie->shouldPause(soundHandle))
+		return false;
+
+	cookie->getPausedSoundHandles().push_back(soundHandle);
+	return true;
 }
 
 } // End of namespace Gk3

@@ -27,7 +27,7 @@
 #include "gk3/game/path_finding.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/sidney/sidney_primitives.h"
+#include "gk3/sidney/primitives.h"
 
 namespace Gk3 {
 

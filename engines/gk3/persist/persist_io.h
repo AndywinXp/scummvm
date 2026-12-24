@@ -28,7 +28,7 @@
 
 #include "gk3/config/config.h"
 #include "gk3/persist/persist.h"
-#include "gk3/resources/g_streams.h"
+#include "gk3/resources/streams.h"
 
 namespace Gk3 {
 

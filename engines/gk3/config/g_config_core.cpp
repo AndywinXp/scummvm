@@ -31,7 +31,7 @@
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_io.h"
 #include "gk3/resources/file_mgrs.h"
-#include "gk3/resources/g_streams.h"
+#include "gk3/resources/streams.h"
 
 namespace Gk3 {
 

@@ -23,7 +23,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/anim/g_anim.h"
+#include "gk3/anim/anim.h"
 #include "gk3/base/math_types.h"
 #include "gk3/dev/report_system.h"
 #include "gk3/game/action_nodes.h"

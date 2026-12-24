@@ -43,7 +43,7 @@
 #include "gk3/game/snd_track.h"
 #include "gk3/game/stage.h"
 #include "gk3/game/verb.h"
-#include "gk3/graphics/g_auto_resources.h"
+#include "gk3/graphics/auto_resources.h"
 #include "gk3/host/registry.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/cursors.h"
@@ -56,7 +56,7 @@
 #include "gk3/persist/persist_db.h"
 #include "gk3/persist/persist_deque.h"
 #include "gk3/sheep/sheep_engine.h"
-#include "gk3/sound/g_sound.h"
+#include "gk3/sound/sound.h"
 
 namespace Gk3 {
 

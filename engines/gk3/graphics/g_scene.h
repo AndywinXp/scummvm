@@ -28,8 +28,8 @@
 
 #include "gk3/base/geometry_types.h"
 #include "gk3/base/math_types.h"
-#include "gk3/graphics/g_resource.h"
 #include "gk3/graphics/geometry_support.h"
+#include "gk3/graphics/resource.h"
 
 namespace Gk3 {
 

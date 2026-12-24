@@ -22,7 +22,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/sidney/sidney_content.h"
+#include "gk3/sidney/content.h"
 #include "gk3/sidney/yy_parser.h"
 
 namespace Gk3 {

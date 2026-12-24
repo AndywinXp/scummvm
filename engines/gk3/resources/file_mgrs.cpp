@@ -33,7 +33,7 @@
 #include "gk3/dev/report_system.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/resources/file_mgrs.h"
-#include "gk3/resources/g_streams.h"
+#include "gk3/resources/streams.h"
 
 namespace Gk3 {
 

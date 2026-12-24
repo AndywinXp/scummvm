@@ -20,7 +20,7 @@
  */
 
 #include "gk3/gk3.h"
-#include "gk3/host/g_mouse.h"
+#include "gk3/host/mouse.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/buttons.h"
 #include "gk3/interface/control.h"

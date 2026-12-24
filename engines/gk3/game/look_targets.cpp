@@ -24,10 +24,10 @@
 #include "gk3/base/math_types.h"
 #include "gk3/game/camera.h"
 #include "gk3/game/look_targets.h"
-#include "gk3/graphics/g_mesh.h"
-#include "gk3/graphics/g_model.h"
 #include "gk3/graphics/geometry_support.h"
-#include "gk3/host/g_mouse.h"
+#include "gk3/graphics/mesh.h"
+#include "gk3/graphics/model.h"
+#include "gk3/host/mouse.h"
 #include "gk3/interface/app.h"
 
 namespace Gk3 {

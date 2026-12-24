@@ -31,8 +31,8 @@
 #include "gk3/game/scene.h"
 #include "gk3/game/score_mgr.h"
 #include "gk3/game/stage.h"
-#include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_surface.h"
+#include "gk3/graphics/sprite.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/buttons.h"
 #include "gk3/interface/cursors.h"
@@ -41,7 +41,7 @@
 #include "gk3/interface/text_controls.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/sidney/sidney_primitives.h"
+#include "gk3/sidney/primitives.h"
 
 namespace Gk3 {
 

@@ -22,15 +22,15 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/anim/g_anim.h"
+#include "gk3/anim/anim.h"
 #include "gk3/base/geometry_types.h"
 #include "gk3/base/notify_targets.h"
 #include "gk3/game/actor.h"
 #include "gk3/game/actor_face_events.h"
 #include "gk3/game/actor_face_parts.h"
 #include "gk3/game/character_data.h"
-#include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_surface.h"
+#include "gk3/graphics/sprite.h"
 
 namespace Gk3 {
 

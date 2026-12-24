@@ -27,7 +27,7 @@
 #include "gk3/events/events.h"
 #include "gk3/graphics/font.h"
 #include "gk3/graphics/font_mgr.h"
-#include "gk3/graphics/g_mouse_painter.h"
+#include "gk3/graphics/mouse_painter.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/cursors.h"
 #include "gk3/interface/interface_mgr.h"

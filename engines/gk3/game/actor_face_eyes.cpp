@@ -26,7 +26,7 @@
 #include "gk3/game/actor_face_events.h"
 #include "gk3/game/actor_face_parts.h"
 #include "gk3/game/look_targets.h"
-#include "gk3/graphics/g_sprite.h"
+#include "gk3/graphics/sprite.h"
 
 namespace Gk3 {
 

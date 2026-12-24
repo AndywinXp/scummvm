@@ -22,7 +22,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/anim/g_anim.h"
+#include "gk3/anim/anim.h"
 #include "gk3/base/math_types.h"
 #include "gk3/game/actor.h"
 #include "gk3/game/actor_face_events.h"

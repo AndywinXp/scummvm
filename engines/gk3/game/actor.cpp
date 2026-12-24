@@ -36,13 +36,13 @@
 #include "gk3/game/scene.h"
 #include "gk3/game/stage.h"
 #include "gk3/game/trigger.h"
-#include "gk3/graphics/g_model.h"
 #include "gk3/graphics/geometry_support.h"
+#include "gk3/graphics/model.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/layers.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/sound/g_sound.h"
+#include "gk3/sound/sound.h"
 
 namespace Gk3 {
 

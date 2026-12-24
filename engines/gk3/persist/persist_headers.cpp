@@ -30,15 +30,15 @@
 #include "gk3/gk3.h"
 #include "gk3/game/score_mgr.h"
 #include "gk3/game/stage.h"
-#include "gk3/graphics/g_auto_resources.h"
-#include "gk3/graphics/g_sprite.h"
+#include "gk3/graphics/auto_resources.h"
 #include "gk3/graphics/g_surface.h"
+#include "gk3/graphics/sprite.h"
 #include "gk3/interface/app.h"
 #include "gk3/persist/g_persist_header.h"
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_header.h"
 #include "gk3/persist/persist_io.h"
-#include "gk3/resources/g_streams.h"
+#include "gk3/resources/streams.h"
 
 namespace Gk3 {
 

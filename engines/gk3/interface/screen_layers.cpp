@@ -31,7 +31,7 @@
 #include "gk3/game/stage.h"
 #include "gk3/graphics/font.h"
 #include "gk3/graphics/font_mgr.h"
-#include "gk3/graphics/g_sprite.h"
+#include "gk3/graphics/sprite.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/buttons.h"
 #include "gk3/interface/close_up_layer.h"

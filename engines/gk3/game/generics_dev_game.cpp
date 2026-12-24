@@ -47,7 +47,7 @@
 #include "gk3/game/trigger.h"
 #include "gk3/game/verb.h"
 #include "gk3/graphics/font.h"
-#include "gk3/graphics/g_scene_sw.h"
+#include "gk3/graphics/scene_sw.h"
 #include "gk3/graphics/surface_processors.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/close_up_layer.h"
@@ -60,11 +60,11 @@
 #include "gk3/persist/persist_io.h"
 #include "gk3/resources/barn_file_mgr.h"
 #include "gk3/resources/file_mgrs.h"
+#include "gk3/sheep/object.h"
 #include "gk3/sheep/sheep_engine.h"
-#include "gk3/sheep/sheep_object.h"
 #include "gk3/sidney/search_windows.h"
 #include "gk3/sidney/sidney_mgr.h"
-#include "gk3/sound/g_sound.h"
+#include "gk3/sound/sound.h"
 
 namespace Gk3 {
 

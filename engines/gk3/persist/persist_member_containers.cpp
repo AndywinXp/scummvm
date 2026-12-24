@@ -36,7 +36,7 @@
 #include "gk3/game/binocs.h"
 #include "gk3/game/puzzle_scenes.h"
 #include "gk3/game/stage.h"
-#include "gk3/graphics/g_auto_resources.h"
+#include "gk3/graphics/auto_resources.h"
 #include "gk3/graphics/geometry_support.h"
 #include "gk3/interface/cursors.h"
 #include "gk3/persist/class_info.h"

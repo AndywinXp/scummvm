@@ -28,7 +28,7 @@
 #include "audio/audiostream.h"
 #include "audio/mixer.h"
 
-#include "gk3/sound/g_sound.h"
+#include "gk3/sound/sound.h"
 
 namespace Gk3 {
 

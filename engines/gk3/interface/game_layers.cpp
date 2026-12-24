@@ -33,7 +33,7 @@
 #include "gk3/game/noun.h"
 #include "gk3/game/scene.h"
 #include "gk3/game/stage.h"
-#include "gk3/graphics/g_auto_resources.h"
+#include "gk3/graphics/auto_resources.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/interface_mgr.h"
 #include "gk3/interface/inventory_layer.h"

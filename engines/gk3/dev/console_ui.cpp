@@ -36,7 +36,7 @@
 #include "gk3/game/generics.h"
 #include "gk3/graphics/font.h"
 #include "gk3/graphics/font_mgr.h"
-#include "gk3/host/g_mouse.h"
+#include "gk3/host/mouse.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/cursors.h"
 #include "gk3/interface/hook_controls.h"

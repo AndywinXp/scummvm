@@ -30,7 +30,7 @@
 #include "gk3/interface/specs.h"
 #include "gk3/interface/text_controls.h"
 #include "gk3/sidney/sidney_buttons.h"
-#include "gk3/sidney/sidney_widgets.h"
+#include "gk3/sidney/widgets.h"
 
 namespace Gk3 {
 

@@ -22,13 +22,13 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/anim/g_anim.h"
+#include "gk3/anim/anim.h"
 #include "gk3/game/anim_types.h"
 #include "gk3/game/head_turn.h"
 #include "gk3/game/look_targets.h"
-#include "gk3/graphics/g_mesh.h"
-#include "gk3/graphics/g_model.h"
 #include "gk3/graphics/geometry_support.h"
+#include "gk3/graphics/mesh.h"
+#include "gk3/graphics/model.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/resources/file_mgrs.h"
 

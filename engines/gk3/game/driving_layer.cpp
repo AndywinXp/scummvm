@@ -33,8 +33,8 @@
 #include "gk3/game/scene.h"
 #include "gk3/game/snd_track.h"
 #include "gk3/game/stage.h"
-#include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_surface.h"
+#include "gk3/graphics/sprite.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/hook_controls.h"
 #include "gk3/interface/layers.h"
@@ -44,7 +44,7 @@
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_deque.h"
 #include "gk3/resources/file_mgrs.h"
-#include "gk3/sound/g_sound.h"
+#include "gk3/sound/sound.h"
 
 namespace Gk3 {
 

@@ -30,7 +30,7 @@
 #include "gk3/base/notify_targets.h"
 #include "gk3/base/ptr_containers.h"
 #include "gk3/base/timers.h"
-#include "gk3/graphics/g_mouse_painter.h"
+#include "gk3/graphics/mouse_painter.h"
 #include "gk3/interface/control.h"
 #include "gk3/interface/hook_controls.h"
 #include "gk3/interface/specs.h"

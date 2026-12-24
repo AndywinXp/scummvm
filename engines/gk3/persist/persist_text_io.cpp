@@ -25,7 +25,7 @@
 #include "gk3/gk3.h"
 #include "gk3/base/string_tokenizer.h"
 #include "gk3/persist/persist_io.h"
-#include "gk3/resources/g_streams.h"
+#include "gk3/resources/streams.h"
 
 namespace Gk3 {
 

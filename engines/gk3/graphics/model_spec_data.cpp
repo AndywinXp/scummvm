@@ -23,7 +23,7 @@
 
 #include "gk3/gk3.h"
 #include "gk3/game/generics.h"
-#include "gk3/graphics/g_model.h"
+#include "gk3/graphics/model.h"
 #include "gk3/graphics/model_support.h"
 #include "gk3/interface/app.h"
 #include "gk3/persist/persist.h"

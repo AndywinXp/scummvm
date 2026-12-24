@@ -28,7 +28,7 @@
 
 #include "gk3/base/notify_targets.h"
 #include "gk3/game/std_deque.h"
-#include "gk3/graphics/g_screen_box.h"
+#include "gk3/graphics/screen_box.h"
 #include "gk3/interface/buttons.h"
 #include "gk3/interface/edit_boxes.h"
 #include "gk3/interface/hook_controls.h"

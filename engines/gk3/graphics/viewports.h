@@ -29,7 +29,7 @@
 #include "gk3/base/geometry_types.h"
 #include "gk3/base/math_types.h"
 #include "gk3/game/camera.h"
-#include "gk3/graphics/g_auto_resources.h"
+#include "gk3/graphics/auto_resources.h"
 #include "gk3/interface/control.h"
 
 namespace Gk3 {

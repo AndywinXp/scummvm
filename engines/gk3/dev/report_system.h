@@ -27,7 +27,7 @@
 #include "common/scummsys.h"
 #include "common/str.h"
 
-#include "gk3/graphics/g_auto_resources.h"
+#include "gk3/graphics/auto_resources.h"
 #include "gk3/interface/hook_controls.h"
 #include "gk3/interface/parent_control.h"
 #include "gk3/interface/specs.h"

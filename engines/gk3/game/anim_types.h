@@ -26,7 +26,7 @@
 #include "common/scummsys.h"
 #include "common/str.h"
 
-#include "gk3/anim/g_anim.h"
+#include "gk3/anim/anim.h"
 #include "gk3/base/math_types.h"
 #include "gk3/base/notify_targets.h"
 #include "gk3/base/ptr_containers.h"

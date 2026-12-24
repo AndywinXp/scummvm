@@ -20,7 +20,7 @@
  */
 
 #include "gk3/gk3.h"
-#include "gk3/graphics/g_bitmap8.h"
+#include "gk3/graphics/bitmap8.h"
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/surface_processors.h"
 
