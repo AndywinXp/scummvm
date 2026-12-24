@@ -654,7 +654,7 @@ void VerbChooser::serializeFieldsCallback(VerbChooser *object, Persist *persist,
 
 void VerbChooser::serializeStatics(Persist *persist) {
 	persist->persistInstanceReference("mpCurrentVerbChooser", (void **)g_engine->getCurrentVerbChooserSlot(), ClassInfo::findByName("VerbChooser"));
-	serializePoint(persist, "mLastPos", g_engine->getVerbChooserLastPos());
+	Persist::persistPointWithDefault(persist, "mLastPos", &g_engine->getVerbChooserLastPos()->x);
 }
 
 void VerbChooser::serializeFields(Persist *persist, int version) {
@@ -664,8 +664,8 @@ void VerbChooser::serializeFields(Persist *persist, int version) {
 	persistActionMap(persist, "mActions", &_actions, 1);
 	persist->persistInstanceReference("mObject", (void **)&_object, ClassInfo::findByName("NounObject"));
 	persist->persistInstanceReference("mTrap", (void **)&_trap, ClassInfo::findByName("MouseTrap"));
-	serializePoint(persist, "mPos", &_position);
-	serializePoint(persist, "mBtnPos", &_buttonPosition);
+	Persist::persistPointWithDefault(persist, "mPos", &_position.x);
+	Persist::persistPointWithDefault(persist, "mBtnPos", &_buttonPosition.x);
 	Persist::persistPointOrBytes(persist, "mBtnSz", &_buttonSize.x, defaultPoint);
 	Persist::persistBool(persist, "mbTopics", &_topics, &defaultFalse);
 	persist->persistInstanceReference("mOwningLayer", (void **)&_owningLayer, ClassInfo::findByName("Layer"));
@@ -726,20 +726,6 @@ bool VerbChooser::persistActionMap(Persist *persist, const char *name, Common::S
 	}
 
 	return result;
-}
-
-bool VerbChooser::serializePoint(Persist *persist, const char *name, Point *point) {
-	const int32 defaultPoint[2] = { 0, 0 };
-
-	if (persist->isTextFormat())
-		return persist->serializePointAsText(name, &point->x, defaultPoint);
-
-	if (persist->persistBinary(name, point, 8))
-		return true;
-
-	point->x = defaultPoint[0];
-	point->y = defaultPoint[1];
-	return false;
 }
 
 void VerbChooser::onEnable(int value) {

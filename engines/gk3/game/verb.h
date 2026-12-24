@@ -81,7 +81,6 @@ private:
 	void initialize();
 	void addButton(int verb, bool enabled);
 	void buildButtons();
-	static bool serializePoint(Persist *persist, const char *name, Point *point);
 	static bool persistActionMap(Persist *persist, const char *name, Common::StableMap<int, ActionEntry> *map, int32 kind);
 
 	Common::StableMap<int, ActionEntry> _actions;

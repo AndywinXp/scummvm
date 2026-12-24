@@ -500,7 +500,7 @@ void BroadcastTarget::dispatchEvent(const RefPtr<InterfaceEvent> &event) {
 	case 1: {
 		ValueTagEvent *valueTagEvent = static_cast<ValueTagEvent *>(action);
 
-		onEventType1(valueTagEvent->getId(), valueTagEvent->getValue(), valueTagEvent->getTag());
+		onValueTagEvent(valueTagEvent->getId(), valueTagEvent->getValue(), valueTagEvent->getTag());
 		break;
 	}
 	case 2: {
@@ -573,7 +573,7 @@ void BroadcastTarget::dispatchEvent(const RefPtr<InterfaceEvent> &event) {
 void BroadcastTarget::onEvent(int id) {
 }
 
-void BroadcastTarget::onEventType1(int id, int value, int tag) {
+void BroadcastTarget::onValueTagEvent(int id, int value, int tag) {
 }
 
 void BroadcastTarget::onEnable(int value) {

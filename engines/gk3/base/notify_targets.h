@@ -49,7 +49,7 @@ public:
 	virtual void disable();
 	virtual void dispatchEvent(const RefPtr<InterfaceEvent> &event);
 	virtual void onEvent(int id);
-	virtual void onEventType1(int id, int value, int tag);
+	virtual void onValueTagEvent(int id, int value, int tag);
 	virtual void onEnable(int value);
 	virtual void onDisable(int value);
 	virtual void update(uint32 now);
@@ -110,7 +110,6 @@ public:
 	virtual int onDrag(const Point *point, const Point *delta, int buttons);
 	virtual int onDragEnd(const Point *point, int buttons);
 
-	void unregisterRtti();
 	static ClassInfo *initClassInfo();
 };
 
