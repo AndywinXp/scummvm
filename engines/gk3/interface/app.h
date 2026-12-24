@@ -22,8 +22,7 @@
 #ifndef GK3_INTERFACE_APP_H
 #define GK3_INTERFACE_APP_H
 
-#include "gk3/base/event_handler.h"
-#include "gk3/base/g_notify_target.h"
+#include "gk3/base/notify_targets.h"
 #include "gk3/interface/app_callback.h"
 
 namespace Gk3 {

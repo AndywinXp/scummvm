@@ -24,8 +24,7 @@
 
 #include "common/scummsys.h"
 
-#include "gk3/base/vec3.h"
-#include "gk3/base/vec4.h"
+#include "gk3/base/math_types.h"
 
 namespace Gk3 {
 

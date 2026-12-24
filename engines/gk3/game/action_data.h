@@ -26,7 +26,7 @@
 #include "common/stablemap.h"
 #include "common/str.h"
 
-#include "gk3/config/string_less_no_case.h"
+#include "gk3/config/config.h"
 #include "gk3/game/std_deque.h"
 
 namespace Gk3 {

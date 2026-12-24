@@ -23,14 +23,10 @@
 #include "common/str.h"
 #include "common/textconsole.h"
 
-#include "gk3/dev/report_scope.h"
+#include "gk3/dev/report_system.h"
 #include "gk3/persist/class_info.h"
-#include "gk3/persist/persist_binary_reader.h"
-#include "gk3/persist/persist_binary_writer.h"
-#include "gk3/persist/persist_dump_sink.h"
-#include "gk3/persist/persist_dump_writer.h"
-#include "gk3/resources/g_output_stream.h"
-#include "gk3/resources/g_stream.h"
+#include "gk3/persist/persist_io.h"
+#include "gk3/resources/g_streams.h"
 
 namespace Gk3 {
 

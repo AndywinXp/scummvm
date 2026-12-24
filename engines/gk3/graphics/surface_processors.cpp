@@ -20,13 +20,9 @@
  */
 
 #include "gk3/gk3.h"
-#include "gk3/graphics/blit_fx.h"
 #include "gk3/graphics/g_bitmap8.h"
 #include "gk3/graphics/g_surface.h"
-#include "gk3/graphics/pixel_format.h"
-#include "gk3/graphics/surface_blend_processor.h"
-#include "gk3/graphics/surface_rect_processor.h"
-#include "gk3/graphics/surface_tint_processor.h"
+#include "gk3/graphics/surface_processors.h"
 
 namespace Gk3 {
 

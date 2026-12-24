@@ -25,7 +25,7 @@
 #include "common/scummsys.h"
 #include "common/str.h"
 
-#include "gk3/base/point.h"
+#include "gk3/base/geometry_types.h"
 
 namespace Gk3 {
 

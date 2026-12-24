@@ -30,12 +30,11 @@
 #include "graphics/renderer.h"
 
 #include "gk3/gk3.h"
-#include "gk3/config/g_config_file.h"
+#include "gk3/config/config.h"
 #include "gk3/engine/g_render_options.h"
-#include "gk3/graphics/soft_raster_state.h"
+#include "gk3/graphics/soft_raster.h"
 #include "gk3/graphics/hw_renderer/hw_device.h"
-#include "gk3/graphics/hw_renderer/hw_device_info.h"
-#include "gk3/graphics/hw_renderer/hw_render_state.h"
+#include "gk3/graphics/hw_renderer/hw_types.h"
 #include "gk3/host/registry.h"
 
 namespace Gk3 {

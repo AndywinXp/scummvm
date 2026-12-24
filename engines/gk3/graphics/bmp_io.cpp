@@ -22,10 +22,8 @@
 #include "common/endian.h"
 #include "common/textconsole.h"
 
-#include "gk3/graphics/bmp24_reader.h"
-#include "gk3/graphics/bmp24_writer.h"
-#include "gk3/graphics/bmp8_reader.h"
-#include "gk3/resources/g_output_stream.h"
+#include "gk3/graphics/image_io.h"
+#include "gk3/resources/g_streams.h"
 
 namespace Gk3 {
 

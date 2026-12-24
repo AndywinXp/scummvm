@@ -22,12 +22,11 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/rect_list.h"
-#include "gk3/graphics/blit_fx.h"
+#include "gk3/base/geometry_types.h"
 #include "gk3/graphics/g_sprite.h"
-#include "gk3/interface/alpha_fader.h"
-#include "gk3/interface/appearance_util.h"
+#include "gk3/graphics/surface_processors.h"
 #include "gk3/interface/control.h"
+#include "gk3/interface/specs.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 

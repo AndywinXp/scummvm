@@ -29,13 +29,13 @@
 #include "gk3/game/scene.h"
 #include "gk3/interface/action_skipper.h"
 #include "gk3/interface/app.h"
-#include "gk3/interface/hands_off_control.h"
+#include "gk3/interface/hook_controls.h"
 #include "gk3/interface/interface_mgr.h"
-#include "gk3/interface/layer_mgr.h"
+#include "gk3/interface/layers.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/persist/persist_scope.h"
-#include "gk3/sound/volume_scope.h"
+#include "gk3/persist/persist_db.h"
+#include "gk3/sound/g_sound.h"
 
 namespace Gk3 {
 

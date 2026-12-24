@@ -31,8 +31,8 @@
 #include "graphics/surface.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/color_lerp.h"
-#include "gk3/config/config_file.h"
+#include "gk3/base/lerp.h"
+#include "gk3/config/config.h"
 #include "gk3/graphics/font.h"
 #include "gk3/graphics/font_mgr.h"
 #include "gk3/graphics/g_sprite.h"

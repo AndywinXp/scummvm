@@ -20,7 +20,7 @@
  */
 
 #include "gk3/gk3.h"
-#include "gk3/interface/spec_base.h"
+#include "gk3/interface/specs.h"
 #include "gk3/persist/persist.h"
 
 namespace Gk3 {

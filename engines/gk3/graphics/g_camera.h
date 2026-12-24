@@ -24,9 +24,8 @@
 
 #include "common/scummsys.h"
 
-#include "gk3/base/matrix4x3.h"
-#include "gk3/base/vec3.h"
-#include "gk3/graphics/plane.h"
+#include "gk3/base/math_types.h"
+#include "gk3/graphics/geometry_support.h"
 
 namespace Gk3 {
 

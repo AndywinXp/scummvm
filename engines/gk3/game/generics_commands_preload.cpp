@@ -24,16 +24,14 @@
 
 #include "gk3/gk3.h"
 #include "gk3/game/action_mgr.h"
-#include "gk3/game/anim_prop.h"
+#include "gk3/game/anim_types.h"
 #include "gk3/game/auto_script.h"
 #include "gk3/game/flag_mgr.h"
 #include "gk3/game/generics.h"
 #include "gk3/interface/app.h"
-#include "gk3/resources/file_mgr.h"
-#include "gk3/resources/file_view_holder.h"
-#include "gk3/sheep/sheep_call.h"
+#include "gk3/resources/data_source.h"
+#include "gk3/resources/file_mgrs.h"
 #include "gk3/sheep/sheep_engine.h"
-#include "gk3/sheep/sheep_value.h"
 
 namespace Gk3 {
 

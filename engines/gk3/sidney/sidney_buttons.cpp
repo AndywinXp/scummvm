@@ -26,14 +26,13 @@
 #include "gk3/graphics/font.h"
 #include "gk3/graphics/font_mgr.h"
 #include "gk3/interface/app.h"
-#include "gk3/interface/cursor_mgr.h"
+#include "gk3/interface/cursors.h"
 #include "gk3/interface/interface_mgr.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/sidney/sidney_button.h"
-#include "gk3/sidney/sidney_button_spec.h"
-#include "gk3/sidney/sidney_menu.h"
-#include "gk3/sound/g_sound_mgr.h"
+#include "gk3/sidney/sidney_buttons.h"
+#include "gk3/sidney/sidney_widgets.h"
+#include "gk3/sound/g_sound.h"
 
 namespace Gk3 {
 

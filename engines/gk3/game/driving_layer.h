@@ -25,12 +25,11 @@
 #include "common/scummsys.h"
 #include "common/str.h"
 
-#include "gk3/base/g_notify_target.h"
+#include "gk3/base/notify_targets.h"
 #include "gk3/game/std_deque.h"
-#include "gk3/interface/color_control.h"
-#include "gk3/interface/layer.h"
-#include "gk3/interface/sprite_control.h"
-#include "gk3/interface/text_control.h"
+#include "gk3/interface/hook_controls.h"
+#include "gk3/interface/layers.h"
+#include "gk3/interface/text_controls.h"
 
 namespace Gk3 {
 

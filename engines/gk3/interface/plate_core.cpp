@@ -22,20 +22,17 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/anim/strip_sequence.h"
+#include "gk3/anim/anim_sequences.h"
 #include "gk3/game/action_mgr.h"
-#include "gk3/game/noun_list.h"
-#include "gk3/game/noun_object.h"
-#include "gk3/game/verb_chooser.h"
-#include "gk3/game/verb_table.h"
+#include "gk3/game/noun.h"
+#include "gk3/game/verb.h"
 #include "gk3/interface/app.h"
-#include "gk3/interface/cursor_mgr.h"
-#include "gk3/interface/hot_spot_spec.h"
-#include "gk3/interface/plate.h"
-#include "gk3/interface/plate_spec.h"
+#include "gk3/interface/cursors.h"
+#include "gk3/interface/plates.h"
+#include "gk3/interface/specs.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/resources/file_mgr.h"
+#include "gk3/resources/file_mgrs.h"
 
 namespace Gk3 {
 

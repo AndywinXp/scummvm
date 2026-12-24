@@ -24,9 +24,9 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/dev/report_scope.h"
-#include "gk3/resources/barn_resource.h"
-#include "gk3/resources/memory_span.h"
+#include "gk3/dev/report_system.h"
+#include "gk3/resources/barn.h"
+#include "gk3/resources/g_streams.h"
 
 namespace Gk3 {
 

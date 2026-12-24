@@ -23,10 +23,12 @@
 #define GK3_PERSIST_PERSIST_PROGRESS_H
 
 #include "common/scummsys.h"
+#include "common/str.h"
 
 namespace Gk3 {
 
 class Persist;
+class ProgressScreen;
 
 class PersistProgress {
 public:
@@ -75,6 +77,46 @@ public:
 
 	void step() override;
 	void beginStage(int32 count);
+};
+
+class SaveLoadReporter {
+public:
+	SaveLoadReporter();
+	virtual ~SaveLoadReporter();
+
+	virtual void setProgress(float progress) = 0;
+	virtual void addWarning(const char *message) = 0;
+
+	void reportSaveStageProgress(int32 stage, float fraction);
+	void reportLoadStageProgress(int32 stage, float fraction);
+	void reportWarning(const char *message);
+	void reportProgress(float progress);
+
+protected:
+	float _progress;
+
+private:
+	static const float kSaveProgressStageBoundaries[7];
+	static const float kLoadProgressStageBoundaries[9];
+};
+
+class SaveLoadProgress : public SaveLoadReporter {
+public:
+	explicit SaveLoadProgress(bool isSave);
+	~SaveLoadProgress() override;
+
+	void setProgress(float progress) override;
+	void addWarning(const char *message) override;
+
+	void reportWarnings(const char *fileName, bool binary);
+
+	int32 getWarningCount() const { return _warningCount; }
+
+private:
+	bool _isSave;
+	int32 _warningCount;
+	Common::String _log;
+	ProgressScreen *_progressScreen;
 };
 
 } // End of namespace Gk3

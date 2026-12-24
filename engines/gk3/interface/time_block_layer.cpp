@@ -20,22 +20,21 @@
  */
 
 #include "gk3/gk3.h"
-#include "gk3/anim/anim_sequence.h"
-#include "gk3/base/callback.h"
-#include "gk3/base/callback_mgr.h"
-#include "gk3/base/notify.h"
-#include "gk3/base/rect_list.h"
-#include "gk3/config/config_file.h"
+#include "gk3/anim/anim_sequences.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/base/timers.h"
+#include "gk3/config/config.h"
 #include "gk3/game/generics.h"
-#include "gk3/game/stage_mgr.h"
+#include "gk3/game/stage.h"
 #include "gk3/interface/app.h"
-#include "gk3/interface/layer_mgr.h"
+#include "gk3/interface/layers.h"
 #include "gk3/interface/movie_layer.h"
 #include "gk3/interface/time_block_layer.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/resources/file_mgr.h"
-#include "gk3/sound/g_sound_mgr.h"
+#include "gk3/resources/file_mgrs.h"
+#include "gk3/sound/g_sound.h"
 
 namespace Gk3 {
 

@@ -26,8 +26,8 @@
 #include "common/scummsys.h"
 #include "common/str.h"
 
-#include "gk3/base/generic_timer_array.h"
-#include "gk3/game/generic_waiter.h"
+#include "gk3/base/timers.h"
+#include "gk3/game/generic_fsm.h"
 #include "gk3/ref_ptr.h"
 
 namespace Gk3 {

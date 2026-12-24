@@ -24,13 +24,10 @@
 #include "gk3/gk3.h"
 #include "gk3/game/generics.h"
 #include "gk3/graphics/g_model.h"
-#include "gk3/graphics/model_diffs.h"
-#include "gk3/graphics/model_group.h"
-#include "gk3/graphics/model_spec.h"
-#include "gk3/graphics/model_type_registry.h"
+#include "gk3/graphics/model_support.h"
 #include "gk3/interface/app.h"
 #include "gk3/persist/persist.h"
-#include "gk3/persist/persist_scope.h"
+#include "gk3/persist/persist_db.h"
 
 namespace Gk3 {
 

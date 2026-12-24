@@ -22,12 +22,9 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/generic_timer.h"
-#include "gk3/base/generic_timer_array.h"
-#include "gk3/base/local_timer.h"
-#include "gk3/base/timer.h"
+#include "gk3/base/timers.h"
 #include "gk3/interface/interface_mgr.h"
-#include "gk3/interface/layer.h"
+#include "gk3/interface/layers.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 

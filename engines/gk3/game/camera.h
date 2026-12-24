@@ -24,12 +24,20 @@
 
 #include "common/array.h"
 #include "common/scummsys.h"
+#include "common/stablemap.h"
+#include "common/str.h"
 
-#include "gk3/base/ptr_array.h"
-#include "gk3/base/rect.h"
-#include "gk3/game/camera_angle.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/base/math_types.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/base/ptr_containers.h"
+#include "gk3/base/timers.h"
+#include "gk3/config/config.h"
+#include "gk3/game/look_targets.h"
 #include "gk3/game/std_deque.h"
-#include "gk3/interface/stacked_hook_control.h"
+#include "gk3/interface/hook_controls.h"
+#include "gk3/interface/parent_control.h"
+#include "gk3/interface/specs.h"
 
 namespace Gk3 {
 
@@ -41,6 +49,57 @@ class ModelObject;
 class Notify;
 class Persist;
 class ReportScope;
+class Subject;
+
+class CameraAngleSpec {
+public:
+	CameraAngleSpec();
+	CameraAngleSpec(float horiz, float vert, const float *targetPosition, float cameraDistance, float cameraFov, int angleType);
+	explicit CameraAngleSpec(int dynamicCtor);
+	~CameraAngleSpec();
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(CameraAngleSpec *object, Persist *persist, int version);
+	static void *operator new(size_t size);
+	static CameraAngleSpec *createInstance();
+	static ClassInfo *initClassInfo();
+
+	Common::String toSifString() const;
+	void getPosition(float *out) const;
+	float getEffectiveFov() const;
+	void setTargetFromPosition(const float *position);
+	bool operator==(const CameraAngleSpec &other) const;
+
+	void dump(const ReportScope *parent) const;
+	void dumpShort(const ReportScope *parent) const;
+
+	float horizAngle;
+	float vertAngle;
+	Vec3 target;
+	float distance;
+	float fov;
+	int type;
+};
+
+class CameraAngle : public Subject {
+public:
+	CameraAngle();
+	explicit CameraAngle(const CameraAngleSpec &angleSpec);
+	CameraAngle(float horiz, float vert, const float *targetPosition, float cameraDistance, float cameraFov, int angleType);
+	explicit CameraAngle(int dynamicCtor);
+	~CameraAngle() override;
+
+	static void *operator new(size_t size);
+	static CameraAngle *createInstance();
+	static ClassInfo *initClassInfo();
+
+	void setTarget(const float *targetPosition, bool notify);
+	void setDistance(float cameraDistance, bool notify);
+	void setFov(float cameraFov, bool notify);
+	CameraAngle *copySpecFrom(const CameraAngle *other);
+
+	CameraAngleSpec spec;
+};
 
 class Camera : public StackedHookControl {
 public:
@@ -160,6 +219,254 @@ private:
 	CameraAngle _preInspectAngle;
 	CameraController *_cameraOnlyController;
 	StdDeque<CameraControllerPopper *> _controllerPoppers;
+};
+
+class CameraAngleLookTarget : public LookTarget, public Observer {
+public:
+	explicit CameraAngleLookTarget(CameraAngle *subject);
+	~CameraAngleLookTarget() override;
+
+	void updatePosition() override;
+	void onSubjectChanged(Subject *subject) override;
+
+private:
+	CameraAngle *_cameraAngle;
+};
+
+class CameraAngleMgr {
+public:
+	CameraAngleMgr();
+	explicit CameraAngleMgr(int dynamicCtor);
+	virtual ~CameraAngleMgr();
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(CameraAngleMgr *object, Persist *persist, int version);
+	static void *operator new(size_t size);
+	static CameraAngleMgr *createInstance();
+	static ClassInfo *initClassInfo();
+
+	void glideTo(const char *name, const Notify *notify, bool requireCinematics, float steps, bool remember);
+	void cutTo(const char *name, bool requireCinematics, bool remember);
+	void addAngle(const char *name, const CameraAngle *angle);
+	void setAngle(const char *name, const CameraAngle *angle);
+	CameraAngle *getAngle(const char *name);
+	int32 getAngleNamesByType(Common::Array<Common::String> *outNames, int type, bool includeOutOfBounds);
+	int32 getAngleCount() const;
+	Common::String getAngleName(int32 index);
+	void clear();
+
+	void dump(const ReportScope *parent) const;
+
+private:
+	Common::StableMap<Common::String, CameraAngle *, StringLessNoCase> _angles;
+};
+
+class CameraBounds {
+public:
+	bool persist(Persist *persist, const char *name);
+
+	StdDeque<Common::String> names;
+	Common::Array<bool> isDynamics;
+};
+
+class CameraController : public ParentControl {
+public:
+	explicit CameraController(const char *name);
+	explicit CameraController(int dynamicCtor);
+	~CameraController() override;
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(CameraController *object, Persist *persist, int version);
+	static ClassInfo *initClassInfo();
+
+	virtual void applyRect(const Rect *rect);
+	virtual bool getCanAbort() const;
+	virtual Common::String getName() const;
+	virtual void onAborted();
+
+protected:
+	Common::String _name;
+	bool _canAbort;
+};
+
+class CameraControllerPopper : public Callback {
+public:
+	explicit CameraControllerPopper(CameraController *controller);
+	explicit CameraControllerPopper(int dynamicCtor);
+	~CameraControllerPopper() override;
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(CameraControllerPopper *object, Persist *persist, int version);
+	static void *operator new(size_t size);
+	static CameraControllerPopper *createInstance();
+	static ClassInfo *initClassInfo();
+
+	void execute() override;
+
+private:
+	friend class Camera;
+
+	CameraController *_controller;
+};
+
+class CameraSpec {
+public:
+	CameraSpec();
+
+	bool persist(Persist *persist, const char *name);
+	bool persistFields(Persist *persist);
+	bool operator==(const CameraSpec &other) const;
+
+	Common::String label;
+	Vec2 angle;
+	Vec3 position;
+	float fov;
+};
+
+class DialogueCamSpec {
+public:
+	DialogueCamSpec();
+
+	bool persist(Persist *persist, const char *name);
+	bool operator==(const DialogueCamSpec &other) const;
+
+	CameraSpec spec;
+	Common::String dialogue;
+	bool isFinal;
+	bool isInitial;
+};
+
+class GlideController : public CameraController {
+public:
+	GlideController(const CameraAngle *angle, const Notify *notify, float steps);
+	explicit GlideController(int dynamicCtor);
+	~GlideController() override;
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(GlideController *object, Persist *persist, int version);
+	static GlideController *createInstance();
+	static void *operator new(size_t size);
+	static ClassInfo *initClassInfo();
+
+	void invalidate() override;
+	void onEnable(int value) override;
+	void onDisable(int value) override;
+	void update(uint32 now) override;
+	int onKeyDown(int key, int modifiers) override;
+	void onGameProgressEvent(int value) override;
+
+	static void advanceComponent(float *current, float target, float *rate, bool reciprocal);
+	static void computeRate(float from, float to, float *out, float steps, bool reciprocal);
+	static double stepsNeeded(float from, float to, float maxRate);
+
+	void checkArrival();
+	void advance(uint32 now);
+	void completeNow();
+	void computeRates();
+	virtual void finish();
+
+private:
+	static void wrapAngles(CameraAngle *angle);
+
+protected:
+	CameraAngle _startAngle;
+	CameraAngle _targetAngle;
+	CameraAngle _currentAngle;
+	CameraAngle _rateAngle;
+	CameraAngle _previousAngle;
+	Notify _notify;
+	bool _done;
+	float _steps;
+	float _maxDistanceError;
+};
+
+class InspectCamSpec {
+public:
+	InspectCamSpec();
+
+	bool persist(Persist *persist, const char *name);
+	bool operator==(const InspectCamSpec &other) const;
+
+	CameraSpec spec;
+	int noun;
+	Common::String model;
+};
+
+class InspectGlideController : public GlideController {
+public:
+	InspectGlideController(const CameraAngle *angle, ModelObject *object, const Notify *notify);
+	explicit InspectGlideController(int dynamicCtor);
+	~InspectGlideController() override;
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(InspectGlideController *object, Persist *persist, int version);
+	static InspectGlideController *createInstance();
+	static void *operator new(size_t size);
+	static ClassInfo *initClassInfo();
+
+	void finish() override;
+
+private:
+	ModelObject *_target;
+};
+
+class UserCameraController : public CameraController {
+public:
+	explicit UserCameraController(const char *name);
+	explicit UserCameraController(int dynamicCtor);
+	~UserCameraController() override;
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(UserCameraController *object, Persist *persist, int version);
+	static UserCameraController *createInstance();
+	static void *operator new(size_t size);
+	static ClassInfo *initClassInfo();
+
+	void invalidate() override;
+	void onDisable(int value) override;
+	void onGameProgressEvent(int value) override;
+	int pollKeys() override;
+
+	void beginMouseMotion();
+	void endMouseMotion();
+	void beginKeyMotion();
+	void endKeyMotion();
+	void applyInputMotion(int32 dx, int32 dy, int flags);
+
+private:
+	bool _keyMotion;
+	bool _mouseMotion;
+	Point _keyHistory[2];
+	float _motionScale;
+	float _rotateFactor;
+	float _translateFactor;
+	uint32 _lastKeyPoll;
+};
+
+class UserSceneController : public UserCameraController {
+public:
+	UserSceneController();
+	explicit UserSceneController(int dynamicCtor);
+	~UserSceneController() override;
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(UserSceneController *object, Persist *persist, int version);
+	static UserSceneController *createInstance();
+	static void *operator new(size_t size);
+	static ClassInfo *initClassInfo();
+
+	void invalidate() override;
+	int onDragBegin(const Point *point, const Point *delta, int buttons) override;
+	int onDrag(const Point *point, const Point *delta, int buttons) override;
+	int onDragEnd(const Point *point, int buttons) override;
+	void onEvent(int id) override;
+	void onGameProgressEvent(int value) override;
+	void onDisable(int value) override;
+	void update(uint32 now) override;
+	int onChar(int key, int modifiers) override;
+
+private:
+	LockedDragUtil _lockedDrag;
 };
 
 } // End of namespace Gk3

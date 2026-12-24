@@ -22,15 +22,20 @@
 #ifndef GK3_GAME_CHARACTER_DATA_H
 #define GK3_GAME_CHARACTER_DATA_H
 
+#include "common/array.h"
 #include "common/scummsys.h"
 #include "common/stablemap.h"
 #include "common/str.h"
 
-#include "gk3/base/point.h"
-#include "gk3/base/vec4.h"
-#include "gk3/config/string_less_no_case.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/base/math_types.h"
+#include "gk3/config/config.h"
+#include "gk3/game/actor_face_parts.h"
+#include "gk3/ref_ptr.h"
 
 namespace Gk3 {
+
+class ConfigFile;
 
 class CharacterData {
 public:
@@ -68,6 +73,26 @@ public:
 	Point eyeCoordinate;
 	Common::String shoeType;
 	Common::StableMap<Common::String, Common::String, StringLessNoCase> clothes;
+};
+
+class CharacterDataMgr {
+public:
+	CharacterDataMgr();
+	~CharacterDataMgr();
+
+	void load();
+	RefPtr<CharacterData> findCharacter(const char *name);
+	RefPtr<FaceData> findFace(const char *name);
+
+private:
+	void loadCharacters();
+	void loadFaces();
+
+	static bool matchesModelName(const RefPtr<CharacterData> &character, const char *name);
+	static int32 findCharacterByModelName(const Common::Array<RefPtr<CharacterData> > &characters, const char *name);
+
+	Common::Array<RefPtr<CharacterData> > _characters;
+	CharacterFaceMap _faces;
 };
 
 } // End of namespace Gk3

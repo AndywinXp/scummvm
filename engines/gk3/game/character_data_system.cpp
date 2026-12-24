@@ -22,10 +22,9 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/vec4.h"
-#include "gk3/config/config_file.h"
+#include "gk3/base/math_types.h"
+#include "gk3/config/config.h"
 #include "gk3/game/character_data.h"
-#include "gk3/game/character_data_mgr.h"
 
 namespace Gk3 {
 

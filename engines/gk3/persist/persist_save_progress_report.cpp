@@ -23,11 +23,9 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/interface/progress_screen.h"
+#include "gk3/interface/load_save.h"
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_progress.h"
-#include "gk3/persist/save_load_progress.h"
-#include "gk3/persist/save_load_reporter.h"
 
 namespace Gk3 {
 

@@ -24,13 +24,13 @@
 
 #include "gk3/gk3.h"
 #include "gk3/engine/g_render_options.h"
-#include "gk3/graphics/bsp_walk_entry.h"
 #include "gk3/graphics/g_camera.h"
 #include "gk3/graphics/g_scene_sw.h"
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/g_texture.h"
-#include "gk3/graphics/model_draw_state.h"
-#include "gk3/graphics/soft_raster_state.h"
+#include "gk3/graphics/geometry_support.h"
+#include "gk3/graphics/model_support.h"
+#include "gk3/graphics/soft_raster.h"
 
 namespace Gk3 {
 

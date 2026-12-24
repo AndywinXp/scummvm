@@ -20,20 +20,20 @@
  */
 
 #include "gk3/gk3.h"
-#include "gk3/config/config_file.h"
+#include "gk3/config/config.h"
 #include "gk3/game/generics.h"
 #include "gk3/game/score_mgr.h"
-#include "gk3/game/stage_mgr.h"
+#include "gk3/game/stage.h"
 #include "gk3/interface/app.h"
-#include "gk3/interface/button_spec.h"
-#include "gk3/interface/layer_mgr.h"
+#include "gk3/interface/buttons.h"
+#include "gk3/interface/layers.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/sidney/id_maker.h"
-#include "gk3/sidney/sidney_button_spec.h"
-#include "gk3/sidney/sidney_make_id_screen.h"
+#include "gk3/sidney/sidney_buttons.h"
 #include "gk3/sidney/sidney_mgr.h"
-#include "gk3/sound/g_sound_mgr.h"
+#include "gk3/sidney/sidney_screens.h"
+#include "gk3/sound/g_sound.h"
 
 namespace Gk3 {
 

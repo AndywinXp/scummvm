@@ -25,7 +25,7 @@
 #include "gk3/engine/g_pause_cookie.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/persist/persist_scope.h"
+#include "gk3/persist/persist_db.h"
 
 namespace Gk3 {
 

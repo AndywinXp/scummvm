@@ -32,6 +32,8 @@
 
 namespace Gk3 {
 
+class ReportScope;
+
 class DataSource : public RefCounted {
 public:
 	DataSource();
@@ -118,6 +120,64 @@ public:
 protected:
 	int32 _heapSize;
 	byte *_heapBuffer;
+};
+
+class FileView : public Releasable {
+public:
+	FileView();
+	~FileView() override;
+
+	bool releaseAll() override;
+
+	void setWritable();
+	void connect(DataSource *dataSource, int32 offset, int32 size);
+	void connectRangeOrWhole(DataSource *dataSource, int32 offset, int32 size);
+	void connectWhole(DataSource *dataSource);
+	void attachSource(DataSource *dataSource);
+	void connectCopy(const FileView *other);
+	void disconnect();
+	bool map();
+	bool unmap();
+	bool isMappedOrEmpty() const;
+	void touchPages(int32 offset, int32 count);
+	byte *getPointer();
+	const byte *getPointer() const;
+	void dump(const ReportScope *parent);
+
+	int getUseCount() const { return _useCount; }
+	int addUseCount() { return ++_useCount; }
+	int releaseUseCount() { return --_useCount; }
+	int32 getSize() const { return _size; }
+	int32 getOffsetInWindow() const { return _offsetInWindow; }
+	int32 getAlignedStart() const { return _alignedStart; }
+	DataSource *getDataSource() const { return _dataSource; }
+
+private:
+	FileView(const FileView &other);
+	FileView &operator=(const FileView &other);
+
+	int _useCount;
+	int32 _offsetInWindow;
+	int32 _alignedStart;
+	int32 _size;
+	DataSource *_dataSource;
+	byte *_view;
+	byte *_directPointer;
+	bool _writable;
+};
+
+class FileViewHolder {
+public:
+	FileViewHolder() : _viewHandle(0) {}
+
+	int release();
+	FileViewHolder createView(int fileHandle, int32 offset, int32 length);
+	int releaseUnchecked();
+
+	int getViewHandle() const { return _viewHandle; }
+
+private:
+	int _viewHandle;
 };
 
 } // End of namespace Gk3

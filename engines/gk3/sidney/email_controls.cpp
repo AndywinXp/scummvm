@@ -20,21 +20,17 @@
  */
 
 #include "gk3/gk3.h"
-#include "gk3/base/g_notify_target.h"
-#include "gk3/config/config_file.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/config/config.h"
 #include "gk3/graphics/font_mgr.h"
-#include "gk3/interface/text_box.h"
+#include "gk3/interface/text_controls.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/sidney/email_buttons.h"
-#include "gk3/sidney/email_form.h"
-#include "gk3/sidney/email_info.h"
-#include "gk3/sidney/email_text.h"
-#include "gk3/sidney/hermetical_symbols.h"
-#include "gk3/sidney/sidney_button_spec.h"
-#include "gk3/sidney/sidney_email_screen.h"
+#include "gk3/sidney/email.h"
+#include "gk3/sidney/search_windows.h"
+#include "gk3/sidney/sidney_buttons.h"
 #include "gk3/sidney/sidney_mgr.h"
-#include "gk3/sidney/solomon_layout.h"
+#include "gk3/sidney/sidney_screens.h"
 
 namespace Gk3 {
 

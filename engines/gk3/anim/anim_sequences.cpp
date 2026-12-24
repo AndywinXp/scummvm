@@ -22,13 +22,10 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/anim/anim_sequence.h"
-#include "gk3/anim/anim_sequencer.h"
-#include "gk3/anim/series_sequence.h"
-#include "gk3/anim/strip_sequence.h"
-#include "gk3/base/rect.h"
+#include "gk3/anim/anim_sequences.h"
+#include "gk3/base/geometry_types.h"
 #include "gk3/base/string_tokenizer.h"
-#include "gk3/config/config_file.h"
+#include "gk3/config/config.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 

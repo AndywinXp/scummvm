@@ -25,7 +25,7 @@
 #include "common/scummsys.h"
 #include "common/str.h"
 
-#include "gk3/base/ptr_array.h"
+#include "gk3/base/ptr_containers.h"
 
 namespace Gk3 {
 

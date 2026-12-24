@@ -27,7 +27,7 @@
 #include "common/stablemap.h"
 #include "common/str.h"
 
-#include "gk3/game/nv_map_key.h"
+#include "gk3/game/noun.h"
 
 namespace Gk3 {
 

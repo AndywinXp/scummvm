@@ -23,17 +23,14 @@
 
 #include "gk3/gk3.h"
 #include "gk3/anim/g_anim.h"
-#include "gk3/game/anim_blend.h"
+#include "gk3/game/anim_types.h"
 #include "gk3/game/head_turn.h"
-#include "gk3/game/head_turn_look_angle_event.h"
-#include "gk3/game/head_turn_look_at_event.h"
-#include "gk3/game/head_turn_turn_event.h"
-#include "gk3/game/look_target.h"
-#include "gk3/graphics/bounding_box.h"
+#include "gk3/game/look_targets.h"
 #include "gk3/graphics/g_mesh.h"
 #include "gk3/graphics/g_model.h"
+#include "gk3/graphics/geometry_support.h"
 #include "gk3/persist/class_info.h"
-#include "gk3/resources/file_mgr.h"
+#include "gk3/resources/file_mgrs.h"
 
 namespace Gk3 {
 

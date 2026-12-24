@@ -22,24 +22,18 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/notify.h"
+#include "gk3/base/notify_targets.h"
 #include "gk3/game/action_mgr.h"
 #include "gk3/game/game_state.h"
-#include "gk3/game/generic_action.h"
-#include "gk3/game/generic_action_fsm.h"
-#include "gk3/game/generic_action_waiter.h"
 #include "gk3/game/generic_fsm.h"
-#include "gk3/game/generic_waiter.h"
-#include "gk3/game/generic_waiter_action.h"
-#include "gk3/game/generic_warper.h"
 #include "gk3/game/generics.h"
-#include "gk3/game/stage_mgr.h"
+#include "gk3/game/stage.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/interface_mgr.h"
-#include "gk3/interface/layer.h"
+#include "gk3/interface/layers.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/persist/persist_scope.h"
+#include "gk3/persist/persist_db.h"
 
 namespace Gk3 {
 

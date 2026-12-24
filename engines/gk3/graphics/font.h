@@ -25,10 +25,9 @@
 #include "common/scummsys.h"
 #include "common/str.h"
 
-#include "gk3/base/point.h"
-#include "gk3/base/rect.h"
-#include "gk3/graphics/blit_fx.h"
-#include "gk3/graphics/g_auto_sprite.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/graphics/g_auto_resources.h"
+#include "gk3/graphics/surface_processors.h"
 
 namespace Graphics {
 class Font;

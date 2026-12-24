@@ -30,7 +30,7 @@
 #include "gk3/graphics/g_surface.h"
 #include "gk3/reg_exp.h"
 #include "gk3/resources/barn_file_mgr.h"
-#include "gk3/resources/file_mgr.h"
+#include "gk3/resources/file_mgrs.h"
 
 namespace Gk3 {
 

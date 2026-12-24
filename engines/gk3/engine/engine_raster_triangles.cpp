@@ -24,12 +24,10 @@
 #include "gk3/gk3.h"
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/g_texture.h"
-#include "gk3/graphics/g_vertex.h"
-#include "gk3/graphics/model_draw_state.h"
-#include "gk3/graphics/pixel_format.h"
-#include "gk3/graphics/soft_light_tables.h"
-#include "gk3/graphics/soft_multiply_tables.h"
-#include "gk3/graphics/soft_raster_state.h"
+#include "gk3/graphics/geometry_support.h"
+#include "gk3/graphics/model_support.h"
+#include "gk3/graphics/soft_raster.h"
+#include "gk3/graphics/surface_processors.h"
 
 namespace Gk3 {
 

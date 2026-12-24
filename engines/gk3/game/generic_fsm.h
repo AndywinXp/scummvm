@@ -22,14 +22,18 @@
 #ifndef GK3_GAME_GENERIC_FSM_H
 #define GK3_GAME_GENERIC_FSM_H
 
+#include "common/array.h"
 #include "common/scummsys.h"
+#include "common/str.h"
 
-#include "gk3/base/g_notify_target.h"
-#include "gk3/base/notify.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/ref_ptr.h"
 
 namespace Gk3 {
 
 class ClassInfo;
+class GenericWaiterAction;
+class Notify;
 class Persist;
 
 class GenericFSM : public GNotifyTarget {
@@ -48,6 +52,114 @@ protected:
 	int32 _state;
 	int32 _numStates;
 	Notify _extNotify;
+};
+
+class GenericAction {
+public:
+	GenericAction();
+	virtual ~GenericAction();
+
+	virtual void execute(int code) = 0;
+	virtual void executeDefault();
+
+	static ClassInfo *initClassInfo();
+};
+
+class GenericActionFSM : public GenericFSM {
+public:
+	explicit GenericActionFSM(int dynamicCtor);
+	~GenericActionFSM() override;
+
+	void executeState(int state, int code) override;
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(GenericActionFSM *object, Persist *persist, int version);
+	static GenericActionFSM *createInstance();
+	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
+
+private:
+	bool persistActions(Persist *persist, const char *name, int32 kind);
+
+	Common::Array<RefPtr<GenericAction> > _actions;
+};
+
+class GenericWaiter : public BroadcastTarget, public GNotifyTarget {
+public:
+	GenericWaiter();
+	explicit GenericWaiter(int dynamicCtor);
+	~GenericWaiter() override;
+
+	void update(uint32 now) override;
+	void onNotifyTarget(int code) override;
+
+	void wait(GenericWaiterAction *action);
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(GenericWaiter *object, Persist *persist, int version);
+	static GenericWaiter *createInstance();
+	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
+
+private:
+	bool tryExecute();
+
+	uint32 _state;
+	GenericWaiterAction *_action;
+};
+
+class GenericWaiterAction {
+public:
+	GenericWaiterAction();
+	explicit GenericWaiterAction(int dynamicCtor);
+	virtual ~GenericWaiterAction();
+
+	virtual void execute(const Notify *notify) = 0;
+
+	static ClassInfo *initClassInfo();
+};
+
+class GenericActionWaiter : public GenericWaiterAction, public GNotifyTarget {
+public:
+	explicit GenericActionWaiter(int dynamicCtor);
+	~GenericActionWaiter() override;
+
+	void execute(const Notify *notify) override;
+	void onNotifyTarget(int code) override;
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(GenericActionWaiter *object, Persist *persist, int version);
+	static GenericActionWaiter *createInstance();
+	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
+
+private:
+	Notify _notify;
+	Notify _waitNotify;
+	Common::String _sheepCommand;
+};
+
+class GenericWarper : public GenericWaiterAction, public GNotifyTarget {
+public:
+	GenericWarper(int location, int timeBlock, bool force, const Notify *notify);
+	explicit GenericWarper(int dynamicCtor);
+	~GenericWarper() override;
+
+	void execute(const Notify *notify) override;
+	void onNotifyTarget(int code) override;
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(GenericWarper *object, Persist *persist, int version);
+	static GenericWarper *createInstance();
+	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
+
+private:
+	int _location;
+	int _timeBlock;
+	bool _force;
+	Notify _notify;
+	Notify _waitNotify;
 };
 
 } // End of namespace Gk3

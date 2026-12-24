@@ -25,11 +25,11 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/ptr_array.h"
-#include "gk3/graphics/model_group.h"
+#include "gk3/base/ptr_containers.h"
+#include "gk3/graphics/model_support.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/persist/persist_scope.h"
+#include "gk3/persist/persist_db.h"
 
 namespace Gk3 {
 

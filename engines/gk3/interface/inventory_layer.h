@@ -24,13 +24,13 @@
 
 #include "common/str.h"
 
-#include "gk3/base/g_notify_target.h"
+#include "gk3/base/notify_targets.h"
 #include "gk3/game/std_deque.h"
-#include "gk3/graphics/g_auto_sprite.h"
-#include "gk3/interface/button.h"
-#include "gk3/interface/layer.h"
-#include "gk3/interface/scroll_target.h"
-#include "gk3/interface/sprite_control.h"
+#include "gk3/graphics/g_auto_resources.h"
+#include "gk3/interface/buttons.h"
+#include "gk3/interface/hook_controls.h"
+#include "gk3/interface/layers.h"
+#include "gk3/interface/scroll_controls.h"
 
 namespace Gk3 {
 

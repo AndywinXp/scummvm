@@ -22,14 +22,8 @@
 #include "common/endian.h"
 #include "common/textconsole.h"
 
-#include "gk3/graphics/bmp24_reader.h"
-#include "gk3/graphics/bmp8_reader.h"
 #include "gk3/graphics/g_surface.h"
-#include "gk3/graphics/mn16_reader.h"
-#include "gk3/graphics/mn24_reader.h"
-#include "gk3/graphics/mul_reader_v1.h"
-#include "gk3/graphics/mul_reader_v2.h"
-#include "gk3/graphics/png_reader.h"
+#include "gk3/graphics/image_io.h"
 
 namespace Gk3 {
 

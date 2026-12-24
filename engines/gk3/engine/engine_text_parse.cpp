@@ -23,8 +23,8 @@
 #include "common/util.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/vec3.h"
-#include "gk3/resources/g_stream.h"
+#include "gk3/base/math_types.h"
+#include "gk3/resources/g_streams.h"
 
 namespace Gk3 {
 

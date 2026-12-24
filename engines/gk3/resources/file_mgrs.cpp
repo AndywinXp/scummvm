@@ -30,13 +30,10 @@
 #include "common/tokenizer.h"
 
 #include "gk3/gk3.h"
-#include "gk3/dev/report_scope.h"
+#include "gk3/dev/report_system.h"
 #include "gk3/persist/class_info.h"
-#include "gk3/resources/file_mgr.h"
-#include "gk3/resources/g_file_mgr.h"
-#include "gk3/resources/g_simple_file_mgr.h"
-#include "gk3/resources/memory_span.h"
-#include "gk3/resources/path_file_mgr.h"
+#include "gk3/resources/file_mgrs.h"
+#include "gk3/resources/g_streams.h"
 
 namespace Gk3 {
 

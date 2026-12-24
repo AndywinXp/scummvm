@@ -22,9 +22,9 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/graphics/blit_fx.h"
+#include "gk3/graphics/surface_processors.h"
 #include "gk3/persist/persist.h"
-#include "gk3/persist/persist_scope.h"
+#include "gk3/persist/persist_db.h"
 
 namespace Gk3 {
 

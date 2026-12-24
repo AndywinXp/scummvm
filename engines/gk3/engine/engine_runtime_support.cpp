@@ -28,7 +28,7 @@
 #include "gk3/engine/g_pause_cookie.h"
 #include "gk3/graphics/g_resource.h"
 #include "gk3/resources/barn_file_mgr.h"
-#include "gk3/sound/g_sound_mgr.h"
+#include "gk3/sound/g_sound.h"
 
 namespace Gk3 {
 

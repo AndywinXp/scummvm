@@ -22,18 +22,80 @@
 #ifndef GK3_DEV_MINI_CONSOLE_H
 #define GK3_DEV_MINI_CONSOLE_H
 
+#include "common/array.h"
 #include "common/scummsys.h"
+#include "common/str.h"
 
-#include "gk3/base/point.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/interface/edit_boxes.h"
 #include "gk3/interface/parent_control.h"
+#include "gk3/interface/text_controls.h"
 
 namespace Gk3 {
 
 class BackgroundControl;
 class ClassInfo;
-class MiniConsoleCommand;
-class MiniConsoleDisplay;
 class Persist;
+
+class MiniConsoleDisplay : public TextControl {
+public:
+	explicit MiniConsoleDisplay(int32 width);
+	explicit MiniConsoleDisplay(uint32 dynamicCtor);
+	~MiniConsoleDisplay() override;
+
+	void init(int32 width);
+	void setOuterPosition(const Point *position);
+	void getOuterRect(Rect *rect) const;
+	void setDisplayText(const char *text);
+	void showVersionString();
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(MiniConsoleDisplay *object, Persist *persist, int version);
+	static MiniConsoleDisplay *createInstance();
+	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
+
+private:
+	int32 _originalWidth;
+	int32 _displayBorderWidth;
+};
+
+class MiniConsoleCommand : public SingleLineEditBox {
+public:
+	MiniConsoleCommand(MiniConsoleDisplay *display, int32 width);
+	explicit MiniConsoleCommand(int dynamicCtor);
+	~MiniConsoleCommand() override;
+
+	using SingleLineEditBox::insertText;
+
+	void init(int32 width);
+	void setOuterPosition(const Point *position);
+	void getOuterRect(Rect *rect) const;
+	void setHistoryIndex(int32 index);
+	void clear() override;
+	void insertText(const char *text);
+	void execute();
+	bool expandWord();
+	bool getWordBeforeCursor(Common::String *word);
+
+	int onKeyDown(int key, int modifiers) override;
+	int onChar(int key, int modifiers) override;
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(MiniConsoleCommand *object, Persist *persist, int version);
+	static MiniConsoleCommand *createInstance();
+	static ClassInfo *initClassInfo();
+	static void *operator new(size_t size);
+
+private:
+	bool persistHistory(Persist *persist, const char *name, int32 kind);
+
+	MiniConsoleDisplay *_display;
+	int32 _commandBorderWidth;
+	int32 _maxHistory;
+	Common::Array<Common::String> _history;
+	int32 _historyIndex;
+};
 
 class MiniConsole : public ParentControl {
 public:

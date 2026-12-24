@@ -24,19 +24,17 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/vec2.h"
-#include "gk3/base/vec3.h"
-#include "gk3/base/vector3.h"
+#include "gk3/base/math_types.h"
 #include "gk3/game/action_data.h"
 #include "gk3/game/flag_mgr.h"
-#include "gk3/game/noun_list.h"
+#include "gk3/game/noun.h"
 #include "gk3/game/sif_data.h"
 #include "gk3/interface/app.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_deque.h"
-#include "gk3/resources/file_mgr.h"
-#include "gk3/resources/g_stream.h"
+#include "gk3/resources/file_mgrs.h"
+#include "gk3/resources/g_streams.h"
 #include "gk3/sheep/sheep_engine.h"
 
 namespace Gk3 {

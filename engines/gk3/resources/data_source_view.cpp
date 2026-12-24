@@ -22,12 +22,10 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/dev/report_scope.h"
+#include "gk3/dev/report_system.h"
 #include "gk3/resources/data_source.h"
-#include "gk3/resources/file_mgr.h"
-#include "gk3/resources/file_view.h"
-#include "gk3/resources/file_view_holder.h"
-#include "gk3/resources/memory_span.h"
+#include "gk3/resources/file_mgrs.h"
+#include "gk3/resources/g_streams.h"
 
 namespace Gk3 {
 

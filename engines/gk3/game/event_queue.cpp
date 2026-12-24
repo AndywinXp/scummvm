@@ -22,7 +22,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/game/actor_face_eyes_event.h"
+#include "gk3/game/actor_face_events.h"
 #include "gk3/game/event_queue.h"
 
 namespace Gk3 {

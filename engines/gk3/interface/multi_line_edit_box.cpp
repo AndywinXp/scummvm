@@ -22,9 +22,9 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/rect_list.h"
+#include "gk3/base/geometry_types.h"
 #include "gk3/graphics/font.h"
-#include "gk3/interface/multi_line_edit_box.h"
+#include "gk3/interface/edit_boxes.h"
 #include "gk3/interface/ui_translator.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"

@@ -24,14 +24,12 @@
 
 #include "common/scummsys.h"
 
-#include "gk3/base/g_notify_target.h"
-#include "gk3/base/point.h"
-#include "gk3/base/rect.h"
-#include "gk3/graphics/blit_fx.h"
-#include "gk3/interface/button.h"
-#include "gk3/interface/color_control.h"
-#include "gk3/interface/layer.h"
-#include "gk3/interface/sprite_control.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/graphics/surface_processors.h"
+#include "gk3/interface/buttons.h"
+#include "gk3/interface/hook_controls.h"
+#include "gk3/interface/layers.h"
 
 namespace Gk3 {
 

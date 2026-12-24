@@ -22,14 +22,14 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/notify.h"
-#include "gk3/config/static_config.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/config/config.h"
 #include "gk3/game/score_mgr.h"
 #include "gk3/interface/app.h"
-#include "gk3/interface/rc_bar_popper.h"
+#include "gk3/interface/rc_bar.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/persist/persist_scope.h"
+#include "gk3/persist/persist_db.h"
 
 namespace Gk3 {
 

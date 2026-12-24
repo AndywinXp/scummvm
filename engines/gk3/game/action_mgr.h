@@ -25,10 +25,9 @@
 #include "common/scummsys.h"
 #include "common/str.h"
 
-#include "gk3/base/g_notify_target.h"
-#include "gk3/base/notify.h"
+#include "gk3/base/notify_targets.h"
 #include "gk3/game/action_data.h"
-#include "gk3/game/snapshot.h"
+#include "gk3/game/stage.h"
 #include "gk3/game/std_deque.h"
 
 namespace Gk3 {

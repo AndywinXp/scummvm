@@ -22,12 +22,17 @@
 #ifndef GK3_INTERFACE_PARENT_CONTROL_H
 #define GK3_INTERFACE_PARENT_CONTROL_H
 
-#include "gk3/base/broadcast_target_list.h"
-#include "gk3/base/event_handler_list.h"
-#include "gk3/interface/control_list.h"
-#include "gk3/interface/sprite_control.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/base/ptr_containers.h"
+#include "gk3/interface/hook_controls.h"
 
 namespace Gk3 {
+
+class ControlList : public SafePtrList {
+public:
+	explicit ControlList(int32 growBy) : SafePtrList(growBy) {}
+	~ControlList() override;
+};
 
 class ParentControl : public SpriteControl {
 public:

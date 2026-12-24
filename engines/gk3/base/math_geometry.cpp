@@ -22,15 +22,10 @@
 #include "common/textconsole.h"
 #include "common/util.h"
 
-#include "gk3/base/byte_lerp.h"
 #include "gk3/base/chop_float.h"
-#include "gk3/base/color_lerp.h"
-#include "gk3/base/rect.h"
-#include "gk3/base/rect_list.h"
-#include "gk3/base/vec2.h"
-#include "gk3/base/vec3.h"
-#include "gk3/base/vec4.h"
-#include "gk3/base/vector3.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/base/lerp.h"
+#include "gk3/base/math_types.h"
 
 namespace Gk3 {
 

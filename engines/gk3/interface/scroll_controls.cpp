@@ -23,12 +23,10 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/interface/background_control.h"
-#include "gk3/interface/button_spec.h"
+#include "gk3/interface/buttons.h"
+#include "gk3/interface/hook_controls.h"
 #include "gk3/interface/interface_mgr.h"
-#include "gk3/interface/scroll_bar.h"
-#include "gk3/interface/scroll_target.h"
-#include "gk3/interface/scroll_thumb.h"
+#include "gk3/interface/scroll_controls.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 

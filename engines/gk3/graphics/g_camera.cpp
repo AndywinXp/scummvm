@@ -22,7 +22,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/vector3.h"
+#include "gk3/base/math_types.h"
 #include "gk3/graphics/g_camera.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"

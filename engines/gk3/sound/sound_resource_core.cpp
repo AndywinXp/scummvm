@@ -30,12 +30,9 @@
 
 #include "gk3/gk3.h"
 #include "gk3/graphics/g_resource.h"
-#include "gk3/resources/file_mgr.h"
-#include "gk3/sound/g_sound_mgr.h"
+#include "gk3/resources/file_mgrs.h"
+#include "gk3/sound/g_sound.h"
 #include "gk3/sound/sound_resource.h"
-#include "gk3/sound/sound_resource_wav.h"
-#include "gk3/sound/sound_source.h"
-#include "gk3/sound/x_audio_decompresser.h"
 
 namespace Gk3 {
 

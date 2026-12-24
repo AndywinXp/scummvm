@@ -22,10 +22,10 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/anim/anim_type_registry.h"
+#include "gk3/anim/anim_sequences.h"
 #include "gk3/anim/g_anim.h"
+#include "gk3/graphics/g_mesh.h"
 #include "gk3/graphics/g_model.h"
-#include "gk3/graphics/g_morph.h"
 #include "gk3/graphics/g_resource.h"
 #include "gk3/interface/app.h"
 

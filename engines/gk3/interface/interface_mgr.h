@@ -25,10 +25,10 @@
 #include "common/array.h"
 #include "common/scummsys.h"
 
-#include "gk3/base/event_handler.h"
+#include "gk3/base/notify_targets.h"
 #include "gk3/game/std_deque.h"
+#include "gk3/interface/layers.h"
 #include "gk3/ref_ptr.h"
-#include "gk3/interface/layer_stack_entry.h"
 
 namespace Gk3 {
 

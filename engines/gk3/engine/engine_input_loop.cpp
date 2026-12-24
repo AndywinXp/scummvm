@@ -32,16 +32,16 @@
 #include "gui/debugger.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/event_handler.h"
-#include "gk3/game/stage_mgr.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/game/stage.h"
 #include "gk3/graphics/g_model.h"
 #include "gk3/graphics/g_resource.h"
 #include "gk3/interface/app.h"
+#include "gk3/interface/edit_boxes.h"
 #include "gk3/interface/interface_mgr.h"
-#include "gk3/interface/single_line_edit_box.h"
 #include "gk3/interface/ui_translator.h"
 #include "gk3/metaengine.h"
-#include "gk3/sound/g_sound_mgr.h"
+#include "gk3/sound/g_sound.h"
 
 namespace Gk3 {
 

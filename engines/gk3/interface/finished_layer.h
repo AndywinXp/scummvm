@@ -22,7 +22,7 @@
 #ifndef GK3_INTERFACE_FINISHED_LAYER_H
 #define GK3_INTERFACE_FINISHED_LAYER_H
 
-#include "gk3/interface/layer.h"
+#include "gk3/interface/layers.h"
 
 namespace Gk3 {
 

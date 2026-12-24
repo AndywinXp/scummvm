@@ -25,11 +25,12 @@
 #include "common/scummsys.h"
 #include "common/str.h"
 
-#include "gk3/base/notify.h"
-#include "gk3/base/vec2.h"
-#include "gk3/base/vec3.h"
-#include "gk3/game/anim_prop.h"
+#include "gk3/base/math_types.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/base/timers.h"
+#include "gk3/game/anim_types.h"
 #include "gk3/game/std_deque.h"
+#include "gk3/graphics/model_support.h"
 #include "gk3/ref_ptr.h"
 
 namespace Gk3 {
@@ -158,6 +159,58 @@ private:
 template<>
 struct StdDequeCompare<Actor *> {
 	static bool same(Actor *const &first, Actor *const &second);
+};
+
+class ActorSchedule : public Timer {
+public:
+	ActorSchedule(ActorWalker *walker, int period);
+	explicit ActorSchedule(int dynamicCtor);
+	~ActorSchedule() override;
+
+	void onExpired(uint32 nextUpdate, uint32 now) override;
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(ActorSchedule *object, Persist *persist, int version);
+	static void *operator new(size_t size);
+	static ActorSchedule *createInstance();
+	static ClassInfo *initClassInfo();
+
+private:
+	ActorWalker *_walker;
+};
+
+class ActorSpec {
+public:
+	ActorSpec();
+
+	bool persist(Persist *persist, const char *name);
+	ModelSpec toModelSpec() const;
+	bool preload();
+	bool operator==(const ActorSpec &other) const;
+	Common::String describe() const;
+
+	Common::String model;
+	int noun;
+	Common::String posLabel;
+	Common::String idleAnim;
+	Common::String talkAnim;
+	Common::String listenAnim;
+	bool hidden;
+	bool ego;
+	bool fixedLight;
+	Vec3 fullLight;
+	float ambientRange;
+	float swAmbientRange;
+	bool shadow;
+	Common::String shadowTexture;
+	Common::String initAnim;
+};
+
+template<>
+struct StdDequeDescribe<ActorSpec> {
+	static Common::String describe(const ActorSpec &value) {
+		return value.describe();
+	}
 };
 
 } // End of namespace Gk3

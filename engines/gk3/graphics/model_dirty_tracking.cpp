@@ -20,13 +20,12 @@
  */
 
 #include "gk3/gk3.h"
-#include "gk3/base/rect_list.h"
+#include "gk3/base/geometry_types.h"
 #include "gk3/game/actor.h"
 #include "gk3/game/model_object.h"
 #include "gk3/graphics/g_model_x.h"
-#include "gk3/graphics/model_dirty_collector.h"
-#include "gk3/graphics/model_rect_recorder.h"
-#include "gk3/graphics/viewport.h"
+#include "gk3/graphics/model_support.h"
+#include "gk3/graphics/viewports.h"
 
 namespace Gk3 {
 

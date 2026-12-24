@@ -24,12 +24,12 @@
 
 #include "common/str.h"
 
-#include "gk3/base/g_notify_target.h"
-#include "gk3/interface/appearance_util.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/interface/hook_controls.h"
 #include "gk3/interface/parent_control.h"
-#include "gk3/interface/sprite_control.h"
-#include "gk3/interface/text_box.h"
-#include "gk3/sidney/sidney_button.h"
+#include "gk3/interface/specs.h"
+#include "gk3/interface/text_controls.h"
+#include "gk3/sidney/sidney_buttons.h"
 
 namespace Gk3 {
 

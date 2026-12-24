@@ -22,7 +22,7 @@
 #include "common/array.h"
 
 #include "gk3/gk3.h"
-#include "gk3/dev/report_scope.h"
+#include "gk3/dev/report_system.h"
 #include "gk3/host/file_system_tracker.h"
 
 namespace Gk3 {

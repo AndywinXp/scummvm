@@ -22,12 +22,10 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/rect.h"
-#include "gk3/game/actor_face_eye_spec_map.h"
-#include "gk3/game/actor_face_eyes.h"
-#include "gk3/game/actor_face_eyes_glance_event.h"
-#include "gk3/game/actor_face_eyes_look_at_event.h"
-#include "gk3/game/look_target.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/game/actor_face_events.h"
+#include "gk3/game/actor_face_parts.h"
+#include "gk3/game/look_targets.h"
 #include "gk3/graphics/g_sprite.h"
 
 namespace Gk3 {

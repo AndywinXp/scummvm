@@ -26,12 +26,12 @@
 #include "common/str.h"
 #include "common/textconsole.h"
 
-#include "gk3/base/point.h"
+#include "gk3/base/geometry_types.h"
 #include "gk3/gk3.h"
 #include "gk3/game/std_deque.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/persist/persist_scope.h"
+#include "gk3/persist/persist_db.h"
 
 namespace Gk3 {
 

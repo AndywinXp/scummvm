@@ -20,17 +20,11 @@
  */
 
 #include "gk3/gk3.h"
-#include "gk3/base/point.h"
+#include "gk3/base/geometry_types.h"
 #include "gk3/base/string_tokenizer.h"
-#include "gk3/config/config_file.h"
+#include "gk3/config/config.h"
+#include "gk3/game/actor_face_parts.h"
 #include "gk3/game/character_data.h"
-#include "gk3/game/character_data_mgr.h"
-#include "gk3/game/face_data.h"
-#include "gk3/game/face_eyelids_data.h"
-#include "gk3/game/face_eyes_data.h"
-#include "gk3/game/face_forehead_data.h"
-#include "gk3/game/face_loader.h"
-#include "gk3/game/face_mouth_data.h"
 
 namespace Gk3 {
 

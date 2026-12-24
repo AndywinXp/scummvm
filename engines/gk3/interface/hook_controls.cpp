@@ -23,10 +23,9 @@
 
 #include "gk3/gk3.h"
 #include "gk3/interface/app.h"
-#include "gk3/interface/hands_off_control.h"
-#include "gk3/interface/hook_control.h"
+#include "gk3/interface/hook_controls.h"
 #include "gk3/interface/interface_mgr.h"
-#include "gk3/interface/layer.h"
+#include "gk3/interface/layers.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 

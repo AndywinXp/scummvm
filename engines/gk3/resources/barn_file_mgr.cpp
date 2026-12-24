@@ -29,12 +29,12 @@
 #include "common/tokenizer.h"
 
 #include "gk3/gk3.h"
-#include "gk3/dev/report_scope.h"
-#include "gk3/interface/counted_progress_screen.h"
+#include "gk3/dev/report_system.h"
+#include "gk3/interface/load_save.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/reg_exp.h"
 #include "gk3/resources/barn_file_mgr.h"
-#include "gk3/resources/path_file_mgr.h"
+#include "gk3/resources/file_mgrs.h"
 
 namespace Gk3 {
 

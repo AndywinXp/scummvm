@@ -24,15 +24,20 @@
 
 #include "common/array.h"
 #include "common/scummsys.h"
+#include "common/stablemap.h"
+#include "common/str.h"
 
-#include "gk3/base/g_notify_target.h"
-#include "gk3/base/vec2.h"
-#include "gk3/base/vec4.h"
+#include "gk3/base/math_types.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/config/config.h"
+#include "gk3/game/std_deque.h"
 
 namespace Gk3 {
 
 class ClassInfo;
 class Persist;
+class PositionSpec;
+class ReportScope;
 
 class Trigger : public GNotifyTarget {
 public:
@@ -59,6 +64,125 @@ private:
 	int _noun;
 	Common::Array<Vec4> _rects;
 	bool _enable;
+};
+
+class Position : public Subject {
+public:
+	Position();
+	explicit Position(const PositionSpec &spec);
+	explicit Position(int dynamicCtor);
+	~Position() override;
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(Position *object, Persist *persist, int version);
+	static Position *createInstance();
+	static void *operator new(size_t size);
+	static ClassInfo *initClassInfo();
+
+	void dump(const ReportScope *parent) const;
+	void dumpBrief(const ReportScope *parent) const;
+	Common::String toString() const;
+
+	void setPosition(const Vec3 &position) { _position = position; }
+	void setHeading(float heading) { _heading = heading; }
+	const Vec3 &getPosition() const { return _position; }
+	float getHeading() const { return _heading; }
+	const Common::String &getCamera() const { return _camera; }
+	void setPlacement(float x, float z, float heading) {
+		_position.x = x;
+		_position.z = z;
+		_heading = heading;
+	}
+
+private:
+	Vec3 _position;
+	float _heading;
+	Common::String _camera;
+};
+
+class PositionSpec {
+public:
+	PositionSpec();
+
+	bool persist(Persist *persist, const char *name);
+	bool operator==(const PositionSpec &other) const;
+
+	Common::String label;
+	Vec3 position;
+	float heading;
+	Common::String camera;
+};
+
+class RegionColl {
+public:
+	RegionColl();
+	explicit RegionColl(int dynamicCtor);
+	~RegionColl();
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(RegionColl *object, Persist *persist, int version);
+	static RegionColl *createInstance();
+	static void *operator new(size_t size);
+	static ClassInfo *initClassInfo();
+
+	void setRegion(const char *name, const Vec4 *rect);
+	Vec4 *getRegion(const char *name);
+
+private:
+	Common::StableMap<Common::String, Vec4, StringLessNoCase> _regions;
+};
+
+class RegionSpec {
+public:
+	RegionSpec();
+
+	bool persist(Persist *persist, const char *name);
+	bool operator==(const RegionSpec &other) const;
+
+	Common::String label;
+	Vec4 rect;
+};
+
+class TriggerColl {
+public:
+	TriggerColl();
+	explicit TriggerColl(int dynamicCtor);
+	~TriggerColl();
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(TriggerColl *object, Persist *persist, int version);
+	static TriggerColl *createInstance();
+	static void *operator new(size_t size);
+	static ClassInfo *initClassInfo();
+
+	Trigger *findByNoun(int noun);
+	void removeByNoun(int noun);
+	Trigger *findTriggerAt(const Vec2 *posXZ);
+	Trigger *notifyTriggerAt(const Vec2 *posXZ);
+
+	StdDeque<Trigger *> &getTriggers() { return _triggers; }
+
+private:
+	StdDeque<Trigger *> _triggers;
+};
+
+class TriggerSpec {
+public:
+	TriggerSpec();
+
+	bool persist(Persist *persist, const char *name);
+	bool operator==(const TriggerSpec &other) const;
+	Common::String describe() const;
+
+	int noun;
+	Vec4 rect;
+};
+
+template<>
+struct StdDequeDescribe<TriggerSpec> {
+	static Common::String describe(const TriggerSpec &value) {
+		return value.describe();
+	}
 };
 
 } // End of namespace Gk3

@@ -23,7 +23,7 @@
 
 #include "gk3/game/c_script.h"
 #include "gk3/interface/interface_mgr.h"
-#include "gk3/interface/layer.h"
+#include "gk3/interface/layers.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 

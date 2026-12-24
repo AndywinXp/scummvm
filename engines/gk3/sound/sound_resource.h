@@ -22,8 +22,17 @@
 #ifndef GK3_SOUND_SOUND_RESOURCE_H
 #define GK3_SOUND_SOUND_RESOURCE_H
 
+#include "common/array.h"
 #include "common/list.h"
 #include "common/scummsys.h"
+
+namespace Common {
+class MemoryReadStream;
+}
+
+namespace Audio {
+class SeekableAudioStream;
+}
 
 namespace Gk3 {
 
@@ -61,6 +70,94 @@ protected:
 
 private:
 	typedef Common::List<SoundResource *> CacheList;
+};
+
+struct WaveFormat {
+	uint16 formatTag;
+	uint16 channels;
+	uint32 samplesPerSec;
+	uint32 avgBytesPerSec;
+	uint16 blockAlign;
+	uint16 bitsPerSample;
+	uint16 cbSize;
+};
+
+class SoundResourceWav : public SoundResource {
+public:
+	explicit SoundResourceWav(const char *name);
+	~SoundResourceWav() override;
+
+	void clearFormat();
+	void freeData() override;
+	bool load();
+	bool parseWav();
+	void setPcm(const WaveFormat *format, byte *data, int32 size);
+
+	static SoundResourceWav *acquire(const char *name);
+	static void release(SoundResource *resource);
+	static WaveFormat *cloneWaveFormat(const WaveFormat *source);
+
+	const WaveFormat *getFormat() const { return _format; }
+	int32 getWavDataSize() const { return _wavDataSize; }
+	int32 getDataOffset() const { return _dataOffset; }
+
+private:
+	static bool readTag(Common::MemoryReadStream *stream, uint32 *tag);
+	static bool readSize(Common::MemoryReadStream *stream, uint32 *size);
+
+	WaveFormat *_format;
+	int32 _wavDataSize;
+	int32 _dataOffset;
+};
+
+class XAudioDecompresser {
+public:
+	XAudioDecompresser();
+	~XAudioDecompresser();
+
+	void destroy();
+	void reset();
+	bool open(const byte *data, uint32 size);
+	int32 estimateDecodedSize();
+	void skipLeadingSilence();
+	void trimTrailingSilence();
+	bool seekTime(int32 milliseconds);
+	bool decodeFrame();
+	int32 copyDecoded(void *destination, int32 count);
+	bool read(byte *destination, int32 count, int32 *bytesRead);
+	bool decodeAll(byte **data, int32 *size);
+
+	static byte touchMemory(const byte *address);
+
+	const WaveFormat *getFormat() const { return &_format; }
+
+private:
+	enum {
+		kFrameBufferSize = 4624
+	};
+
+	bool scanFrames(const byte *data, uint32 size);
+	void seekToByte(uint32 position);
+	void fetchFrame();
+	bool decodeNextFrame();
+
+	Audio::SeekableAudioStream *_stream;
+	Common::Array<uint32> _frameOffsets;
+	uint32 _inputSize;
+	uint32 _inputPos;
+	uint32 _frameIndex;
+	int32 _durationSeconds;
+	int32 _frameSamples;
+	byte _pending[kFrameBufferSize];
+	int32 _pendingBytes;
+	bool _pendingValid;
+	byte _pcm[kFrameBufferSize];
+	int32 _readPos;
+	int32 _decodedBytes;
+	int32 _frameBytes;
+	WaveFormat _format;
+	float _decompressionRatio;
+	bool _trimTrailingSilence;
 };
 
 } // End of namespace Gk3

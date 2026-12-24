@@ -22,8 +22,8 @@
 #ifndef GK3_INTERFACE_THUMBNAIL_H
 #define GK3_INTERFACE_THUMBNAIL_H
 
-#include "gk3/base/notify.h"
-#include "gk3/graphics/sprite_viewport.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/graphics/viewports.h"
 
 namespace Gk3 {
 

@@ -21,8 +21,7 @@
 
 #include "common/textconsole.h"
 
-#include "gk3/base/ptr_array.h"
-#include "gk3/base/safe_ptr_list.h"
+#include "gk3/base/ptr_containers.h"
 
 namespace Gk3 {
 

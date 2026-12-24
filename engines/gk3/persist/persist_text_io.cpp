@@ -24,10 +24,8 @@
 
 #include "gk3/gk3.h"
 #include "gk3/base/string_tokenizer.h"
-#include "gk3/persist/persist_text_reader.h"
-#include "gk3/persist/persist_text_writer.h"
-#include "gk3/resources/g_output_stream.h"
-#include "gk3/resources/g_stream.h"
+#include "gk3/persist/persist_io.h"
+#include "gk3/resources/g_streams.h"
 
 namespace Gk3 {
 

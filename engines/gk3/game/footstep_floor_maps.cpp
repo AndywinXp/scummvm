@@ -24,10 +24,8 @@
 #include "common/util.h"
 
 #include "gk3/gk3.h"
-#include "gk3/config/config_file.h"
-#include "gk3/game/floor_map.h"
-#include "gk3/game/footstep_map.h"
-#include "gk3/game/footstep_sounds.h"
+#include "gk3/config/config.h"
+#include "gk3/game/footstep.h"
 
 namespace Gk3 {
 

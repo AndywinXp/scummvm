@@ -19,7 +19,7 @@
  *
  */
 
-#include "gk3/game/fidget_wait_walk_info.h"
+#include "gk3/game/actor_fidget.h"
 #include "gk3/persist/persist.h"
 
 namespace Gk3 {

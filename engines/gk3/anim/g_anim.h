@@ -24,15 +24,12 @@
 
 #include "common/scummsys.h"
 
-#include "gk3/anim/g_anim_action.h"
-#include "gk3/anim/g_anim_action_list.h"
-#include "gk3/anim/g_anim_event_list.h"
 #include "gk3/anim/g_anim_events_x.h"
-#include "gk3/base/matrix4x3.h"
-#include "gk3/base/notify.h"
-#include "gk3/base/ptr_array.h"
-#include "gk3/base/vec3.h"
-#include "gk3/graphics/g_morph.h"
+#include "gk3/anim/g_anim_lists.h"
+#include "gk3/base/math_types.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/base/ptr_containers.h"
+#include "gk3/graphics/g_mesh.h"
 #include "gk3/graphics/g_resource.h"
 
 namespace Gk3 {

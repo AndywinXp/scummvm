@@ -24,18 +24,18 @@
 
 #include "common/scummsys.h"
 
-#include "gk3/base/notify.h"
-#include "gk3/base/vec2.h"
-#include "gk3/base/vec3.h"
-#include "gk3/base/vec4.h"
-#include "gk3/base/vector3.h"
+#include "gk3/base/math_types.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/game/actor_face_events.h"
 #include "gk3/game/character_data.h"
 #include "gk3/game/event_queue.h"
-#include "gk3/game/model_transform_list.h"
+#include "gk3/game/model_object.h"
 #include "gk3/ref_ptr.h"
 
 namespace Gk3 {
 
+class Actor;
+class ActorFace;
 class AnimBlend;
 class ClassInfo;
 class GModel;
@@ -122,6 +122,85 @@ private:
 	int _forwardGroup;
 	int _forwardVertex;
 	Notify _pendingNotify;
+};
+
+class ActorLookit : public EventQueue {
+public:
+	ActorLookit();
+	~ActorLookit() override;
+
+	static void *operator new(size_t size);
+	static ClassInfo *initClassInfo();
+
+	void onNotifyTarget(int code) override;
+	void updateTime(uint32 time) override;
+	void onSlot10(const RefPtr<ActorFaceEvent> &event, int mode) override;
+	void onSlot11(const RefPtr<ActorFaceEvent> &event, int unused, int mode) override;
+	void startEvent(const RefPtr<ActorFaceEvent> &event) override;
+
+	void setActor(Actor *actor);
+	void lookAt(int eyesMode, int headMode, int bodyMode, const RefPtr<LookTarget> &target, int duration, int priority);
+	void cancelLookAt();
+	void setTimeout(int duration);
+	void cancelLookEvent(const RefPtr<ActorFaceEvent> &event, int mode);
+
+	bool isTimeoutActive() const { return _timeoutActive; }
+
+private:
+	Actor *_actor;
+	bool _timeoutActive;
+	int32 _timeoutDuration;
+	int32 _timeoutDeadline;
+};
+
+class ActorLookitEvent : public ActorFaceEyesEvent {
+public:
+	explicit ActorLookitEvent(ActorLookit *lookitQueue);
+	~ActorLookitEvent() override;
+
+	int32 updateTime(int32 time) override;
+
+	RefPtr<LookTarget> target;
+	int priority;
+	bool lowPriority;
+	Actor *actor;
+	ActorLookit *lookit;
+	ActorFace *face;
+	int eyesMode;
+	HeadTurn *head;
+	int headMode;
+	int bodyMode;
+};
+
+class HeadTurnLookAngleEvent : public ActorFaceEvent {
+public:
+	explicit HeadTurnLookAngleEvent(HeadTurn *headTurn);
+	~HeadTurnLookAngleEvent() override;
+
+	float horizAngle;
+	float vertAngle;
+	HeadTurn *owner;
+};
+
+class HeadTurnLookAtEvent : public ActorFaceEyesEvent {
+public:
+	explicit HeadTurnLookAtEvent(HeadTurn *headTurn);
+	~HeadTurnLookAtEvent() override;
+
+	void assignFrom(const HeadTurnLookAtEvent *other);
+
+	RefPtr<LookTarget> target;
+	HeadTurn *owner;
+};
+
+class HeadTurnTurnEvent : public ActorFaceEyesEvent {
+public:
+	explicit HeadTurnTurnEvent(HeadTurn *headTurn);
+	~HeadTurnTurnEvent() override;
+
+	float turnHoriz;
+	float turnVert;
+	HeadTurn *owner;
 };
 
 } // End of namespace Gk3

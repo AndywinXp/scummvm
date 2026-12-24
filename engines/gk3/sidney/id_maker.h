@@ -22,12 +22,11 @@
 #ifndef GK3_SIDNEY_ID_MAKER_H
 #define GK3_SIDNEY_ID_MAKER_H
 
-#include "gk3/interface/button.h"
+#include "gk3/interface/buttons.h"
+#include "gk3/interface/hook_controls.h"
 #include "gk3/interface/parent_control.h"
-#include "gk3/interface/sprite_control.h"
-#include "gk3/sidney/sidney_button.h"
-#include "gk3/sidney/sidney_control.h"
-#include "gk3/sidney/sidney_text_control.h"
+#include "gk3/sidney/sidney_buttons.h"
+#include "gk3/sidney/sidney_widgets.h"
 
 namespace Gk3 {
 

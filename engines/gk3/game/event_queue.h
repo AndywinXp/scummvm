@@ -25,13 +25,23 @@
 #include "common/array.h"
 #include "common/scummsys.h"
 
-#include "gk3/base/g_notify_target.h"
-#include "gk3/base/notify.h"
-#include "gk3/game/actor_face_event.h"
-#include "gk3/game/event_queue_entry.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/game/actor_face_events.h"
 #include "gk3/ref_ptr.h"
 
 namespace Gk3 {
+
+struct EventQueueEntry {
+	EventQueueEntry() : priority(0), deadline(0) {
+		notify[0] = 0;
+		notify[1] = 0;
+	}
+
+	RefPtr<ActorFaceEvent> event;
+	int priority;
+	int deadline;
+	int notify[2];
+};
 
 class EventQueue : public GNotifyTarget {
 public:

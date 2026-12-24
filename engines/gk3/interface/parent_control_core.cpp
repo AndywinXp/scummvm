@@ -22,7 +22,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/events/interface_event.h"
+#include "gk3/events/events.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/interface_mgr.h"
 #include "gk3/interface/parent_control.h"

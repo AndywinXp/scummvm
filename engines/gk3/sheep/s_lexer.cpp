@@ -23,12 +23,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/base/chop_float.h"
-#include "gk3/sheep/s_code_gen.h"
-#include "gk3/sheep/s_compile_context.h"
-#include "gk3/sheep/s_compiler.h"
-#include "gk3/sheep/s_lexer.h"
-#include "gk3/sheep/s_parser.h"
-#include "gk3/sheep/s_token.h"
+#include "gk3/sheep/sheep_compiler.h"
 #include "gk3/sheep/z_reporter.h"
 
 namespace Gk3 {

@@ -24,15 +24,13 @@
 #include "gk3/gk3.h"
 #include "gk3/graphics/g_resource.h"
 #include "gk3/interface/app.h"
-#include "gk3/interface/button.h"
-#include "gk3/interface/button_array.h"
-#include "gk3/interface/button_spec.h"
-#include "gk3/interface/cursor_mgr.h"
+#include "gk3/interface/buttons.h"
+#include "gk3/interface/cursors.h"
 #include "gk3/interface/interface_mgr.h"
 #include "gk3/interface/ui_translator.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/sound/g_sound_mgr.h"
+#include "gk3/sound/g_sound.h"
 
 namespace Gk3 {
 

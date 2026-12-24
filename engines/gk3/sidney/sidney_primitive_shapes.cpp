@@ -24,9 +24,7 @@
 #include "gk3/gk3.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/sidney/sidney_grid.h"
-#include "gk3/sidney/sidney_hexagram.h"
-#include "gk3/sidney/sidney_line.h"
+#include "gk3/sidney/sidney_primitives.h"
 
 namespace Gk3 {
 

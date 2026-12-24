@@ -25,9 +25,9 @@
 #include "common/array.h"
 #include "common/str.h"
 
-#include "gk3/base/g_notify_target.h"
-#include "gk3/interface/appearance_util.h"
-#include "gk3/interface/layer.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/interface/layers.h"
+#include "gk3/interface/specs.h"
 
 namespace Gk3 {
 

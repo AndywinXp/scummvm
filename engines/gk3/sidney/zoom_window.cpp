@@ -22,12 +22,12 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/config/config_file.h"
+#include "gk3/config/config.h"
 #include "gk3/graphics/font_mgr.h"
-#include "gk3/interface/mouse_trap.h"
+#include "gk3/interface/cursors.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/sidney/sidney_button_spec.h"
+#include "gk3/sidney/sidney_buttons.h"
 #include "gk3/sidney/zoom_window.h"
 
 namespace Gk3 {

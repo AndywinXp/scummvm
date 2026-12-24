@@ -25,8 +25,8 @@
 #include "common/scummsys.h"
 #include "common/str.h"
 
-#include "gk3/base/g_notify_target.h"
-#include "gk3/base/notify.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/game/walk_to_info.h"
 
 namespace Gk3 {
 
@@ -87,6 +87,14 @@ private:
 	Notify _extNotify;
 	int _attSentCount;
 	Common::String _setFilename;
+};
+
+struct FidgetWaitWalkInfo : public WalkToInfo {
+	FidgetWaitWalkInfo();
+
+	bool persist(Persist *persist, const char *name);
+
+	bool waiting;
 };
 
 } // End of namespace Gk3

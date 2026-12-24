@@ -24,7 +24,7 @@
 
 #include "common/scummsys.h"
 
-#include "gk3/base/callback.h"
+#include "gk3/base/timers.h"
 
 namespace Gk3 {
 

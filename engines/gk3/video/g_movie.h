@@ -24,13 +24,22 @@
 
 #include "common/scummsys.h"
 
-#include "gk3/base/notify.h"
-#include "gk3/base/point.h"
-#include "gk3/base/rect.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/base/notify_targets.h"
 #include "gk3/graphics/g_resource.h"
+
+namespace Graphics {
+struct Surface;
+}
+
+namespace Video {
+class AVIDecoder;
+class BinkDecoder;
+}
 
 namespace Gk3 {
 
+class GSurface;
 class Persist;
 class RectList;
 
@@ -95,6 +104,60 @@ protected:
 	Notify _notify;
 	Rect _destRect;
 	bool _stretchAllowed;
+};
+
+class GAviMovie : public GMovie {
+public:
+	explicit GAviMovie(const char *name);
+	~GAviMovie() override;
+
+	bool openMovie(const char *name) override;
+	void closeMovie() override;
+	void startPlayback() override;
+	void pausePlayback() override;
+	void resumePlayback() override;
+	bool advanceFrame() override;
+	void drawFrame(int surface, const RectList *clip) override;
+	void stopPlayback() override;
+	void getMovieSize(Point *size) override;
+	void applyTransparency(bool enabled, const uint32 *colorKey) override;
+	void getPlaybackTimesMs(int32 *playedMs, int32 *totalMs) override;
+
+private:
+	void copyFrameToSurface(const Graphics::Surface *frame);
+
+	Video::AVIDecoder *_decoder;
+	GSurface *_surface;
+};
+
+class GBinkMovie : public GMovie {
+public:
+	explicit GBinkMovie(const char *name);
+	~GBinkMovie() override;
+
+	bool openMovie(const char *name) override;
+	void closeMovie() override;
+	void startPlayback() override;
+	void pausePlayback() override;
+	void resumePlayback() override;
+	bool advanceFrame() override;
+	void drawFrame(int surface, const RectList *clip) override;
+	void stopPlayback() override;
+	void getMovieSize(Point *size) override;
+	void applyTransparency(bool enabled, const uint32 *colorKey) override;
+	void getPlaybackTimesMs(int32 *playedMs, int32 *totalMs) override;
+
+	void setScaleMode(int mode);
+
+private:
+	void createStretchSurface();
+	void copyFrameToSurface(GSurface *surface, const Point *origin, const Graphics::Surface *frame);
+
+	Video::BinkDecoder *_decoder;
+	GSurface *_frameSurface;
+	int _scaleMode;
+	bool _frameReady;
+	int32 _playedFrames;
 };
 
 } // End of namespace Gk3

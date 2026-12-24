@@ -24,8 +24,8 @@
 
 #include "common/scummsys.h"
 
-#include "gk3/base/point.h"
-#include "gk3/graphics/g_auto_sprite.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/graphics/g_auto_resources.h"
 
 namespace Gk3 {
 

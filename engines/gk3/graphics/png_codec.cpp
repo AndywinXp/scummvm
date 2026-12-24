@@ -24,9 +24,8 @@
 #include "graphics/surface.h"
 #include "image/png.h"
 
-#include "gk3/graphics/png_reader.h"
-#include "gk3/graphics/png_writer.h"
-#include "gk3/resources/g_output_stream.h"
+#include "gk3/graphics/image_io.h"
+#include "gk3/resources/g_streams.h"
 
 namespace Gk3 {
 

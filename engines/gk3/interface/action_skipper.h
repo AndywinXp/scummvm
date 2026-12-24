@@ -22,7 +22,7 @@
 #ifndef GK3_INTERFACE_ACTION_SKIPPER_H
 #define GK3_INTERFACE_ACTION_SKIPPER_H
 
-#include "gk3/interface/hook_control.h"
+#include "gk3/interface/hook_controls.h"
 
 namespace Gk3 {
 

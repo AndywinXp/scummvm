@@ -23,21 +23,114 @@
 #define GK3_INTERFACE_MENU_H
 
 #include "common/scummsys.h"
+#include "common/str.h"
 
-#include "gk3/base/point.h"
-#include "gk3/base/rect.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/base/notify_targets.h"
 #include "gk3/game/std_deque.h"
-#include "gk3/interface/background_control.h"
-#include "gk3/interface/menu_item.h"
-#include "gk3/interface/menu_item_data.h"
-#include "gk3/interface/menu_spec_ex.h"
+#include "gk3/interface/hook_controls.h"
 #include "gk3/interface/parent_control.h"
 
 namespace Gk3 {
 
 class ClassInfo;
+class Font;
+class Menu;
 class Persist;
 class RectList;
+
+class MenuSpec {
+public:
+	MenuSpec();
+	MenuSpec(const MenuSpec &other);
+	~MenuSpec();
+
+	MenuSpec &operator=(const MenuSpec &other);
+
+	bool persistBody(Persist *persist);
+
+	uint32 orient;
+	Font *normalFont;
+	Font *selectedFont;
+	uint32 selectedColor;
+	float selectedOpacity;
+	Font *lockedFont;
+	uint32 lockedColor;
+	float lockedOpacity;
+	uint32 fullLockedColor;
+	float fullLockedOpacity;
+	uint32 separatorColor;
+	int32 separatorThickness;
+	int32 separatorSpace;
+	uint32 backgroundColor;
+	int backgroundSprite;
+	Rect backgroundBorders;
+	Rect outerBorders;
+	Rect selectionBorders;
+	Common::String horizSubMenuString;
+	Common::String vertSubMenuString;
+};
+
+class MenuSpecEx : public MenuSpec {
+public:
+	MenuSpecEx();
+	explicit MenuSpecEx(const MenuSpec *spec);
+	MenuSpecEx(const MenuSpecEx &other);
+
+	void loadFonts();
+	bool persist(Persist *persist, const char *name);
+
+	bool sameDimensions;
+	int32 lineHeight;
+	Point maxSize;
+};
+
+class MenuItemData {
+public:
+	enum {
+		kTypeNone = 0,
+		kTypeNotify = 1,
+		kTypeSheep = 2,
+		kTypeSeparator = 3,
+		kTypePopup = 4
+	};
+
+	MenuItemData();
+	MenuItemData(const MenuItemData &other);
+	~MenuItemData();
+
+	MenuItemData &operator=(const MenuItemData &other);
+
+	bool persistBody(Persist *persist);
+	void setType(int newType);
+	void resetCommand();
+	void releaseCommand();
+	void setSheepCommand(const char *command);
+	void setPopupCommand(const char *itemText, Menu *menu);
+	bool isOpenPopup() const;
+
+	Common::String text;
+	int type;
+	Notify notify;
+	Common::String sheep;
+	Menu *popup;
+};
+
+class MenuItem {
+public:
+	MenuItem();
+	explicit MenuItem(const MenuItemData &itemData);
+	MenuItem(const MenuItem &other);
+
+	MenuItem &operator=(const MenuItem &other);
+
+	void moveTo(const Point *position);
+	bool persist(Persist *persist, const char *name);
+
+	MenuItemData data;
+	Rect exactRect;
+	Rect fullRect;
+};
 
 class Menu : public ParentControl {
 public:

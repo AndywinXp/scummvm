@@ -21,15 +21,13 @@
 
 #include "common/textconsole.h"
 
-#include "gk3/game/a_path_finder.h"
+#include "gk3/game/action_nodes.h"
+#include "gk3/game/control_nodes.h"
 #include "gk3/game/driving_layer.h"
-#include "gk3/game/finder_node.h"
-#include "gk3/game/finder_stack.h"
-#include "gk3/game/path_link.h"
-#include "gk3/game/path_node.h"
+#include "gk3/game/path_finding.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/sidney/sidney_primitive.h"
+#include "gk3/sidney/sidney_primitives.h"
 
 namespace Gk3 {
 

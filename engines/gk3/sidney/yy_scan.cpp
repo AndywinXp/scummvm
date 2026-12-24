@@ -25,14 +25,9 @@
 
 #include "gk3/gk3.h"
 #include "gk3/graphics/font_mgr.h"
-#include "gk3/resources/file_mgr.h"
-#include "gk3/sidney/cow.h"
-#include "gk3/sidney/sidney_content_node.h"
-#include "gk3/sidney/sidney_content_node_image.h"
-#include "gk3/sidney/sidney_content_node_list.h"
-#include "gk3/sidney/sidney_content_node_p.h"
-#include "gk3/sidney/sidney_content_node_text.h"
-#include "gk3/sidney/yy_scan.h"
+#include "gk3/resources/file_mgrs.h"
+#include "gk3/sidney/sidney_content.h"
+#include "gk3/sidney/yy_parser.h"
 
 namespace Gk3 {
 

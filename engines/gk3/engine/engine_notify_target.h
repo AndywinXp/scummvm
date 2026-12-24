@@ -22,7 +22,7 @@
 #ifndef GK3_ENGINE_ENGINE_NOTIFY_TARGET_H
 #define GK3_ENGINE_ENGINE_NOTIFY_TARGET_H
 
-#include "gk3/base/g_notify_target.h"
+#include "gk3/base/notify_targets.h"
 
 namespace Gk3 {
 

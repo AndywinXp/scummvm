@@ -22,9 +22,8 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/graphics/pixel_format.h"
-#include "gk3/graphics/soft_light_tables.h"
-#include "gk3/graphics/soft_multiply_tables.h"
+#include "gk3/graphics/soft_raster.h"
+#include "gk3/graphics/surface_processors.h"
 
 namespace Gk3 {
 

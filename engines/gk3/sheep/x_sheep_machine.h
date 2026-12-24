@@ -25,9 +25,8 @@
 #include "common/array.h"
 #include "common/scummsys.h"
 
-#include "gk3/base/broadcast_target.h"
-#include "gk3/sheep/sheep_code_cursor.h"
-#include "gk3/sheep/sheep_stack.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/sheep/sheep_engine.h"
 
 namespace Gk3 {
 

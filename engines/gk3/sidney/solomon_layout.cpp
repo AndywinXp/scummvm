@@ -22,13 +22,13 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/config/config_file.h"
+#include "gk3/config/config.h"
 #include "gk3/graphics/font.h"
 #include "gk3/graphics/font_mgr.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/sidney/sidney_mgr.h"
-#include "gk3/sidney/solomon_layout.h"
+#include "gk3/sidney/sidney_screens.h"
 
 namespace Gk3 {
 

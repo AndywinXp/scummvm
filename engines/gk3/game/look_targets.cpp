@@ -20,18 +20,13 @@
  */
 
 #include "gk3/gk3.h"
-#include "gk3/base/matrix4x3.h"
-#include "gk3/base/point.h"
-#include "gk3/base/vector3.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/base/math_types.h"
 #include "gk3/game/camera.h"
-#include "gk3/game/look_target.h"
-#include "gk3/game/model_look_target.h"
-#include "gk3/game/mouse_look_target.h"
-#include "gk3/game/player_look_target.h"
-#include "gk3/game/point_look_target.h"
-#include "gk3/graphics/bounding_box.h"
+#include "gk3/game/look_targets.h"
 #include "gk3/graphics/g_mesh.h"
 #include "gk3/graphics/g_model.h"
+#include "gk3/graphics/geometry_support.h"
 #include "gk3/host/g_mouse.h"
 #include "gk3/interface/app.h"
 

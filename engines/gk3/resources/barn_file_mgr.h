@@ -31,10 +31,8 @@
 
 #include "gk3/ref_counted.h"
 #include "gk3/ref_ptr.h"
-#include "gk3/resources/barn_file.h"
-#include "gk3/resources/barn_resource.h"
-#include "gk3/resources/barn_section_set.h"
-#include "gk3/resources/g_file_mgr.h"
+#include "gk3/resources/barn.h"
+#include "gk3/resources/file_mgrs.h"
 
 namespace Gk3 {
 

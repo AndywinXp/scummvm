@@ -19,11 +19,8 @@
  *
  */
 
-#include "gk3/dev/report_scope.h"
-#include "gk3/game/position.h"
-#include "gk3/game/position_spec.h"
-#include "gk3/game/region_coll.h"
-#include "gk3/game/region_spec.h"
+#include "gk3/dev/report_system.h"
+#include "gk3/game/trigger.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 

@@ -23,17 +23,15 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/notify.h"
+#include "gk3/base/notify_targets.h"
 #include "gk3/game/action_mgr.h"
-#include "gk3/game/transition_spec.h"
+#include "gk3/game/stage.h"
 #include "gk3/game/trigger.h"
-#include "gk3/game/trigger_coll.h"
-#include "gk3/game/trigger_spec.h"
 #include "gk3/interface/app.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
+#include "gk3/persist/persist_db.h"
 #include "gk3/persist/persist_deque.h"
-#include "gk3/persist/persist_scope.h"
 
 namespace Gk3 {
 

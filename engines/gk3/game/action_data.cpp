@@ -25,15 +25,15 @@
 
 #include "gk3/gk3.h"
 #include "gk3/game/action_data.h"
-#include "gk3/game/stage_mgr.h"
-#include "gk3/game/verb_table.h"
+#include "gk3/game/stage.h"
+#include "gk3/game/verb.h"
 #include "gk3/interface/app.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
+#include "gk3/persist/persist_db.h"
 #include "gk3/persist/persist_deque.h"
-#include "gk3/persist/persist_scope.h"
-#include "gk3/resources/file_mgr.h"
-#include "gk3/resources/g_stream.h"
+#include "gk3/resources/file_mgrs.h"
+#include "gk3/resources/g_streams.h"
 #include "gk3/sheep/sheep_engine.h"
 
 namespace Gk3 {

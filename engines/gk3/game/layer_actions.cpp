@@ -20,11 +20,10 @@
  */
 
 #include "gk3/gk3.h"
-#include "gk3/base/notify.h"
-#include "gk3/game/layer_closer.h"
-#include "gk3/game/layer_opener.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/game/layer_actions.h"
 #include "gk3/interface/app.h"
-#include "gk3/interface/layer_mgr.h"
+#include "gk3/interface/layers.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 

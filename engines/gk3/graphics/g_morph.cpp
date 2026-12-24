@@ -24,11 +24,10 @@
 
 #include "gk3/gk3.h"
 #include "gk3/anim/g_anim.h"
-#include "gk3/anim/g_anim_action.h"
+#include "gk3/anim/g_anim_lists.h"
 #include "gk3/graphics/g_mesh.h"
 #include "gk3/graphics/g_model.h"
 #include "gk3/graphics/g_model_action.h"
-#include "gk3/graphics/g_morph.h"
 
 namespace Gk3 {
 

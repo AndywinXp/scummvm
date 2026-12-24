@@ -22,13 +22,19 @@
 #ifndef GK3_GAME_INSET_H
 #define GK3_GAME_INSET_H
 
+#include "common/str.h"
+
 #include "gk3/game/std_deque.h"
 #include "gk3/interface/parent_control.h"
+#include "gk3/interface/plates.h"
+#include "gk3/interface/specs.h"
 
 namespace Gk3 {
 
+class ActionData;
 class ClassInfo;
 class InsetData;
+class NounList;
 class Persist;
 class Plate;
 
@@ -66,6 +72,37 @@ private:
 	StdDeque<Plate *> _plates;
 	SpriteControl *_background;
 	InsetData *_data;
+};
+
+class InsetData {
+public:
+	InsetData(const char *name, NounList *nouns, ActionData *actions);
+	explicit InsetData(int dynamicCtor);
+	~InsetData();
+
+	bool load(const char *fileName);
+
+	const Common::String &getName() const { return _name; }
+	const StdDeque<PlateSpec> &getCyclers() const { return _cyclers; }
+	const StdDeque<HotSpotSpec> &getHotSpots() const { return _hotSpots; }
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(InsetData *object, Persist *persist, int version);
+	static InsetData *createInstance();
+	static void *operator new(size_t size);
+	static ClassInfo *initClassInfo();
+
+private:
+	bool parseGeneral(char *line);
+	bool parseSprites(char *line);
+	bool parseHotSpots(char *line);
+
+	Common::String _name;
+	int _type;
+	StdDeque<PlateSpec> _cyclers;
+	StdDeque<HotSpotSpec> _hotSpots;
+	NounList *_nouns;
+	ActionData *_actions;
 };
 
 } // End of namespace Gk3

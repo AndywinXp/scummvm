@@ -20,16 +20,8 @@
  */
 
 #include "gk3/gk3.h"
-#include "gk3/base/rect.h"
-#include "gk3/events/cursor_time_event.h"
-#include "gk3/events/game_progress_event.h"
-#include "gk3/events/interface_event.h"
-#include "gk3/events/layer_event.h"
-#include "gk3/events/screen_size_changed_data.h"
-#include "gk3/events/screen_size_changed_event.h"
-#include "gk3/events/setting_changed_event.h"
-#include "gk3/events/setting_request_event.h"
-#include "gk3/events/value_tag_event.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/events/events.h"
 
 namespace Gk3 {
 

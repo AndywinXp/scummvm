@@ -22,20 +22,26 @@
 #ifndef GK3_GAME_SND_TRACK_H
 #define GK3_GAME_SND_TRACK_H
 
+#include "common/array.h"
 #include "common/list.h"
 #include "common/scummsys.h"
 #include "common/str.h"
 
-#include "gk3/base/notify.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/game/action_nodes.h"
 #include "gk3/game/c_script.h"
+#include "gk3/sound/g_sound.h"
 
 namespace Gk3 {
 
 class ClassInfo;
 class GConfigFile;
+class Notify;
+class Persist;
 class SndTrackNode;
 class SndTrackSound;
 class SndTrackWait;
+class SoundTrackPauseCookie;
 
 class SndTrack : public CScript {
 public:
@@ -100,6 +106,108 @@ private:
 	NodeIterator _currentNode;
 	Notify _doneNotify;
 	NodeList _nodeList;
+};
+
+class SndTrackPrs : public SndTrackNode {
+public:
+	SndTrackPrs();
+	~SndTrackPrs() override;
+
+	void save(GConfigFile *file) override;
+
+	SndTrackSound *pickRandomSound();
+	int32 getSoundCount() const;
+	int32 indexOfSound(const SndTrackSound *sound) const;
+	SndTrackSound *getSound(int index) const;
+	void addSound(SndTrackSound *sound) { _sounds.push_back(sound); }
+
+private:
+	Common::Array<SndTrackSound *> _sounds;
+};
+
+class SndTrackSound : public SndTrackNode {
+public:
+	SndTrackSound();
+	SndTrackSound(const SoundSpec &spec, const char *name);
+	~SndTrackSound() override;
+
+	void save(GConfigFile *file) override;
+	void preload(int channelType) override;
+	virtual void saveAs(const char *section, GConfigFile *file);
+
+	void setSpec(const SoundSpec &spec);
+	bool passesRandomCheck();
+
+	SoundSpec *getSpec() { return &_spec; }
+
+private:
+	SoundSpec _spec;
+};
+
+class SndTrackWait : public SndTrackNode {
+public:
+	SndTrackWait();
+	~SndTrackWait() override;
+
+	void save(GConfigFile *file) override;
+
+	int getMinWaitMs() const { return _minWaitMs; }
+	void setMinWaitMs(int minWaitMs) { _minWaitMs = minWaitMs; }
+	int getMaxWaitMs() const { return _maxWaitMs; }
+	void setMaxWaitMs(int maxWaitMs) { _maxWaitMs = maxWaitMs; }
+	int getRepeat() const { return _repeat; }
+	void setRepeat(int repeat) { _repeat = repeat; }
+	int getRandom() const { return _random; }
+	void setRandom(int random) { _random = random; }
+
+private:
+	int _minWaitMs;
+	int _maxWaitMs;
+	int _repeat;
+	int _random;
+};
+
+class SoundTrackMgr : public BroadcastTarget {
+public:
+	SoundTrackMgr();
+	explicit SoundTrackMgr(int dynamicCtor);
+	~SoundTrackMgr() override;
+
+	void onEvent(int id) override;
+
+	void init();
+	void stopTracksOfType(int typeMask, const Notify *notify);
+	void stopAllTracks();
+	void destroyAllTracks();
+	void startAllTracks();
+	void playTrack(const char *name, bool startNow);
+	void stopTrack(const char *name, const Notify *notify);
+	void fadeOutTrack(const char *name);
+	void resumeTrack(const char *name);
+	void destroyTrack(SndTrack *track);
+	void pauseTracks(SoundTrackPauseCookie *cookie, int typeMask, bool stopNow);
+	void resumeTracks(SoundTrackPauseCookie *cookie);
+	SndTrack *findActiveTrack(const char *name);
+	SndTrack *findPreloadedTrack(const char *name);
+	void addTrack(SndTrack *track, bool startNow);
+	SndTrack *getOrLoadTrack(const char *name);
+	void preloadTrack(const char *name);
+
+	void serializeFields(Persist *persist, int version);
+	static void serializeFieldsCallback(SoundTrackMgr *object, Persist *persist, int version);
+	static SoundTrackMgr *createInstance();
+	static void *operator new(size_t size);
+	static ClassInfo *initClassInfo();
+
+private:
+	static SndTrack *loadTrack(const char *name);
+	static SndTrack *findTrackInList(const char *name, const Common::List<SndTrack *> &tracks);
+	static bool listLacksTrack(const Common::List<SndTrack *> &tracks, const SndTrack *track);
+	static Common::String appendStkExtension(const char *name);
+
+	Common::List<SndTrack *> _activeTracks;
+	Common::List<SndTrack *> _preloadedTracks;
+	SoundTrackPauseCookie *_persistCookie;
 };
 
 } // End of namespace Gk3

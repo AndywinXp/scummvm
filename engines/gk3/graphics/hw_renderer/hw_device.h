@@ -24,11 +24,13 @@
 
 #include "common/scummsys.h"
 
-#include "gk3/base/rect.h"
-#include "gk3/graphics/g_vertex.h"
-#include "gk3/graphics/hw_renderer/hw_texture.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/graphics/geometry_support.h"
 
 namespace Gk3 {
+
+class HwTexture;
+struct HwTextureImage;
 
 enum HwRenderStateType {
 	kHwStateTexturePerspective = 4,

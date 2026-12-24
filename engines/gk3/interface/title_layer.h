@@ -22,9 +22,9 @@
 #ifndef GK3_INTERFACE_TITLE_LAYER_H
 #define GK3_INTERFACE_TITLE_LAYER_H
 
-#include "gk3/base/g_notify_target.h"
+#include "gk3/base/notify_targets.h"
 #include "gk3/game/std_deque.h"
-#include "gk3/interface/layer.h"
+#include "gk3/interface/layers.h"
 
 namespace Gk3 {
 

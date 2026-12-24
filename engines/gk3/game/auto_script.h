@@ -28,9 +28,9 @@
 #include "common/str.h"
 #include "common/util.h"
 
-#include "gk3/base/notify.h"
+#include "gk3/base/notify_targets.h"
 #include "gk3/game/c_script.h"
-#include "gk3/game/cleanup_state.h"
+#include "gk3/game/cleanup.h"
 
 namespace Gk3 {
 

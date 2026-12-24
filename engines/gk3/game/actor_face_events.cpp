@@ -23,22 +23,11 @@
 
 #include "gk3/gk3.h"
 #include "gk3/anim/g_anim.h"
-#include "gk3/base/vec3.h"
+#include "gk3/base/math_types.h"
 #include "gk3/game/actor.h"
-#include "gk3/game/actor_face_anim_event.h"
-#include "gk3/game/actor_face_blink_event.h"
-#include "gk3/game/actor_face_event.h"
-#include "gk3/game/actor_face_eyes.h"
-#include "gk3/game/actor_face_eyes_event.h"
-#include "gk3/game/actor_face_eyes_glance_event.h"
-#include "gk3/game/actor_face_eyes_look_at_event.h"
-#include "gk3/game/actor_face_eyes_look_at_offset_event.h"
-#include "gk3/game/actor_face_eyes_look_queue.h"
-#include "gk3/game/actor_face_mouth.h"
-#include "gk3/game/actor_face_mouth_shape_event.h"
-#include "gk3/game/actor_face_pair_event.h"
-#include "gk3/game/actor_face_timed_event.h"
-#include "gk3/game/look_target.h"
+#include "gk3/game/actor_face_events.h"
+#include "gk3/game/actor_face_parts.h"
+#include "gk3/game/look_targets.h"
 
 namespace Gk3 {
 

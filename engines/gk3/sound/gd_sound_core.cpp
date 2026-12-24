@@ -27,13 +27,9 @@
 #include "audio/mixer.h"
 
 #include "gk3/gk3.h"
+#include "gk3/sound/g_sound.h"
 #include "gk3/sound/gd_sound.h"
-#include "gk3/sound/gd_sound_buffer.h"
-#include "gk3/sound/gd_sound_mgr.h"
-#include "gk3/sound/sound_list.h"
 #include "gk3/sound/sound_resource.h"
-#include "gk3/sound/sound_resource_wav.h"
-#include "gk3/sound/sound_source.h"
 
 namespace Gk3 {
 

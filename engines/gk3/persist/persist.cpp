@@ -21,16 +21,13 @@
 
 #include "common/textconsole.h"
 
-#include "gk3/base/point.h"
-#include "gk3/base/ptr_array.h"
-#include "gk3/base/rect.h"
-#include "gk3/base/vec2.h"
-#include "gk3/base/vec3.h"
-#include "gk3/base/vec4.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/base/math_types.h"
+#include "gk3/base/ptr_containers.h"
 #include "gk3/gk3.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/persist/persist_scope.h"
+#include "gk3/persist/persist_db.h"
 
 namespace Gk3 {
 

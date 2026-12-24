@@ -22,16 +22,20 @@
 #ifndef GK3_GAME_MODEL_OBJECT_H
 #define GK3_GAME_MODEL_OBJECT_H
 
+#include "common/array.h"
 #include "common/scummsys.h"
 #include "common/str.h"
+#include "common/util.h"
 
-#include "gk3/base/rect.h"
-#include "gk3/game/camera_angle_spec.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/base/math_types.h"
+#include "gk3/game/camera.h"
 
 namespace Gk3 {
 
 class CameraAngle;
 class ClassInfo;
+class GModel;
 class ModelSpec;
 class Persist;
 
@@ -79,6 +83,25 @@ protected:
 	int _handle;
 	bool _hitTest;
 	int _defVerb;
+};
+
+class ModelTransformList {
+public:
+	void capture(GModel *model);
+
+private:
+	Common::Array<Matrix4x3> _transforms;
+};
+
+class ModelVisibilityScope {
+public:
+	ModelVisibilityScope();
+	~ModelVisibilityScope();
+
+	void set(int model, bool visible, bool force);
+
+private:
+	Common::Array<Common::Pair<int, int> > _saved;
 };
 
 } // End of namespace Gk3

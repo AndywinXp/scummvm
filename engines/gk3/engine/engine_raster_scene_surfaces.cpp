@@ -22,20 +22,15 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/vec2.h"
-#include "gk3/base/vec3.h"
-#include "gk3/base/vector3.h"
+#include "gk3/base/math_types.h"
 #include "gk3/engine/g_render_options.h"
 #include "gk3/graphics/g_camera.h"
 #include "gk3/graphics/g_scene_sw.h"
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/g_texture.h"
-#include "gk3/graphics/g_vertex.h"
-#include "gk3/graphics/model_draw_state.h"
-#include "gk3/graphics/soft_bake_state.h"
-#include "gk3/graphics/soft_light_tables.h"
-#include "gk3/graphics/soft_polygon.h"
-#include "gk3/graphics/soft_raster_state.h"
+#include "gk3/graphics/geometry_support.h"
+#include "gk3/graphics/model_support.h"
+#include "gk3/graphics/soft_raster.h"
 
 namespace Gk3 {
 

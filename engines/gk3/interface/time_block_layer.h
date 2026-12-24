@@ -22,12 +22,12 @@
 #ifndef GK3_INTERFACE_TIME_BLOCK_LAYER_H
 #define GK3_INTERFACE_TIME_BLOCK_LAYER_H
 
-#include "gk3/base/g_notify_target.h"
-#include "gk3/base/timer.h"
-#include "gk3/interface/button.h"
-#include "gk3/interface/color_control.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/base/timers.h"
+#include "gk3/interface/buttons.h"
 #include "gk3/interface/cycler_control.h"
-#include "gk3/interface/layer.h"
+#include "gk3/interface/hook_controls.h"
+#include "gk3/interface/layers.h"
 
 namespace Gk3 {
 

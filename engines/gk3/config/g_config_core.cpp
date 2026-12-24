@@ -26,15 +26,12 @@
 #include "common/util.h"
 
 #include "gk3/gk3.h"
-#include "gk3/config/g_config_file.h"
-#include "gk3/config/g_field_parser.h"
-#include "gk3/config/persist_config_file.h"
+#include "gk3/config/config.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/persist/persist_text_reader.h"
-#include "gk3/resources/file_mgr.h"
-#include "gk3/resources/g_stream.h"
-#include "gk3/resources/g_writer.h"
+#include "gk3/persist/persist_io.h"
+#include "gk3/resources/file_mgrs.h"
+#include "gk3/resources/g_streams.h"
 
 namespace Gk3 {
 

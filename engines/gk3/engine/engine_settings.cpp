@@ -35,20 +35,18 @@
 
 #include "gk3/gk3.h"
 #include "gk3/metaengine.h"
-#include "gk3/config/config_file.h"
-#include "gk3/config/static_config.h"
+#include "gk3/config/config.h"
 #include "gk3/engine/g_render_options.h"
 #include "gk3/graphics/display_config.h"
 #include "gk3/host/registry.h"
 #include "gk3/interface/app.h"
-#include "gk3/interface/caption_mgr.h"
-#include "gk3/interface/layer_mgr.h"
-#include "gk3/interface/options_bar.h"
+#include "gk3/interface/layers.h"
+#include "gk3/interface/options_bars.h"
 #include "gk3/interface/rc_bar.h"
-#include "gk3/interface/rc_bar_popper.h"
+#include "gk3/interface/text_controls.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/sound/g_sound_mgr.h"
+#include "gk3/sound/g_sound.h"
 
 namespace Gk3 {
 

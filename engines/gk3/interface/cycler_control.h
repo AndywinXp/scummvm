@@ -22,7 +22,7 @@
 #ifndef GK3_INTERFACE_CYCLER_CONTROL_H
 #define GK3_INTERFACE_CYCLER_CONTROL_H
 
-#include "gk3/base/notify.h"
+#include "gk3/base/notify_targets.h"
 #include "gk3/interface/control.h"
 
 namespace Gk3 {

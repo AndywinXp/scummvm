@@ -24,16 +24,14 @@
 #include "gk3/gk3.h"
 #include "gk3/host/registry.h"
 #include "gk3/interface/app.h"
-#include "gk3/interface/cursor_mgr.h"
-#include "gk3/interface/options_bar.h"
+#include "gk3/interface/buttons.h"
+#include "gk3/interface/cursors.h"
+#include "gk3/interface/options_bars.h"
 #include "gk3/interface/rc_bar.h"
-#include "gk3/interface/rc_bar_popper.h"
-#include "gk3/interface/sound_options_bar.h"
-#include "gk3/interface/toggle_button.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/persist/persist_deque.h"
-#include "gk3/sound/g_sound_mgr.h"
+#include "gk3/sound/g_sound.h"
 
 namespace Gk3 {
 

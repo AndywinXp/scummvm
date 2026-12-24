@@ -22,8 +22,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/graphics/blinker.h"
-#include "gk3/graphics/rect_blinker.h"
+#include "gk3/graphics/blinkers.h"
 
 namespace Gk3 {
 

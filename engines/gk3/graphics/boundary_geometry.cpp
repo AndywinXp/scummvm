@@ -20,13 +20,8 @@
  */
 
 #include "gk3/gk3.h"
-#include "gk3/graphics/boundary.h"
-#include "gk3/graphics/boundary_mesh.h"
-#include "gk3/graphics/bounding_box.h"
-#include "gk3/graphics/bsp_trace_entry.h"
-#include "gk3/graphics/bsp_walk_entry.h"
-#include "gk3/graphics/decomposed_transform.h"
 #include "gk3/graphics/g_model.h"
+#include "gk3/graphics/geometry_support.h"
 #include "gk3/persist/persist.h"
 
 namespace Gk3 {

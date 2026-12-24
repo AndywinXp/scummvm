@@ -22,10 +22,9 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/game/anim_gas_prop.h"
-#include "gk3/game/anim_prop.h"
+#include "gk3/game/anim_types.h"
 #include "gk3/game/auto_script.h"
-#include "gk3/graphics/model_spec.h"
+#include "gk3/graphics/model_support.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 

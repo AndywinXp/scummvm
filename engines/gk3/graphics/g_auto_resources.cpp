@@ -23,19 +23,16 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/graphics/bmp8_reader.h"
-#include "gk3/graphics/g_auto_bitmap8.h"
-#include "gk3/graphics/g_auto_sprite.h"
-#include "gk3/graphics/g_auto_texture.h"
+#include "gk3/graphics/g_auto_resources.h"
 #include "gk3/graphics/g_bitmap8.h"
 #include "gk3/graphics/g_resource.h"
 #include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/g_texture.h"
-#include "gk3/graphics/image_reader_proxy.h"
+#include "gk3/graphics/image_io.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/resources/file_mgr.h"
+#include "gk3/resources/file_mgrs.h"
 
 namespace Gk3 {
 

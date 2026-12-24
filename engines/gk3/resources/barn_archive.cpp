@@ -24,10 +24,8 @@
 #include "common/textconsole.h"
 
 #include "gk3/reg_exp.h"
-#include "gk3/resources/barn_file.h"
-#include "gk3/resources/barn_section.h"
-#include "gk3/resources/barn_section_set.h"
-#include "gk3/resources/file_view.h"
+#include "gk3/resources/barn.h"
+#include "gk3/resources/data_source.h"
 
 namespace Gk3 {
 

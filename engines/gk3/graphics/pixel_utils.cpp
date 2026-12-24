@@ -23,9 +23,9 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/point.h"
+#include "gk3/base/geometry_types.h"
 #include "gk3/graphics/g_surface.h"
-#include "gk3/graphics/pixel_format.h"
+#include "gk3/graphics/surface_processors.h"
 
 namespace Gk3 {
 

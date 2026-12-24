@@ -23,7 +23,7 @@
 
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/sidney/sidney_circle.h"
+#include "gk3/sidney/sidney_primitives.h"
 
 namespace Gk3 {
 

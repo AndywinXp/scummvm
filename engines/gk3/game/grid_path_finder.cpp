@@ -24,7 +24,7 @@
 #include "common/textconsole.h"
 #include "common/util.h"
 
-#include "gk3/game/grid_path_finder.h"
+#include "gk3/game/path_finding.h"
 
 namespace Gk3 {
 

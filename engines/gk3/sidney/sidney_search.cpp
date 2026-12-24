@@ -23,18 +23,16 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/config/config_file.h"
+#include "gk3/config/config.h"
 #include "gk3/graphics/font.h"
 #include "gk3/interface/app.h"
-#include "gk3/interface/layer_mgr.h"
+#include "gk3/interface/layers.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/sidney/search_window.h"
-#include "gk3/sidney/sidney_button_spec.h"
-#include "gk3/sidney/sidney_content_window.h"
+#include "gk3/sidney/search_windows.h"
+#include "gk3/sidney/sidney_buttons.h"
+#include "gk3/sidney/sidney_content.h"
 #include "gk3/sidney/sidney_mgr.h"
-#include "gk3/sidney/sidney_search_edit_control.h"
-#include "gk3/sidney/sidney_search_screen.h"
 
 namespace Gk3 {
 

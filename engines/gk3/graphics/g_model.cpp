@@ -25,23 +25,18 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/vector3.h"
+#include "gk3/base/math_types.h"
 #include "gk3/engine/g_render_options.h"
-#include "gk3/graphics/g_lod_key.h"
 #include "gk3/graphics/g_mesh.h"
-#include "gk3/graphics/g_mesh_group.h"
 #include "gk3/graphics/g_model.h"
 #include "gk3/graphics/g_model_action.h"
 #include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/g_texture.h"
-#include "gk3/graphics/hw_renderer/hw_device_info.h"
-#include "gk3/graphics/mesh_diffs.h"
-#include "gk3/graphics/model_diffs.h"
-#include "gk3/graphics/model_draw_state.h"
+#include "gk3/graphics/hw_renderer/hw_types.h"
+#include "gk3/graphics/model_support.h"
 #include "gk3/persist/persist.h"
-#include "gk3/resources/file_mgr.h"
-#include "gk3/resources/g_output_stream.h"
-#include "gk3/resources/g_stream.h"
+#include "gk3/resources/file_mgrs.h"
+#include "gk3/resources/g_streams.h"
 
 namespace Gk3 {
 

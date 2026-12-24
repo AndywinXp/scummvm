@@ -24,8 +24,6 @@
 #include "gk3/gk3.h"
 #include "gk3/game/camera.h"
 #include "gk3/game/scene.h"
-#include "gk3/game/user_camera_controller.h"
-#include "gk3/game/user_scene_controller.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/interface_mgr.h"
 #include "gk3/interface/ui_translator.h"

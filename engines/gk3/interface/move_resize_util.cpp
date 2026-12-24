@@ -23,15 +23,14 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/rect_list.h"
+#include "gk3/base/geometry_types.h"
 #include "gk3/graphics/font.h"
 #include "gk3/graphics/font_mgr.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/control.h"
-#include "gk3/interface/cursor_mgr.h"
-#include "gk3/interface/cursor_spec.h"
+#include "gk3/interface/cursors.h"
 #include "gk3/interface/interface_mgr.h"
-#include "gk3/interface/move_resize_util.h"
+#include "gk3/interface/specs.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 

@@ -30,13 +30,10 @@
 #include "common/util.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/vec2.h"
-#include "gk3/base/vec3.h"
-#include "gk3/base/vec4.h"
-#include "gk3/config/config_file.h"
+#include "gk3/base/math_types.h"
+#include "gk3/config/config.h"
 #include "gk3/host/registry.h"
-#include "gk3/resources/file_mgr.h"
-#include "gk3/resources/path_file_mgr.h"
+#include "gk3/resources/file_mgrs.h"
 
 namespace Gk3 {
 

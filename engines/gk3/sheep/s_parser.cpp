@@ -22,14 +22,9 @@
 #include "common/array.h"
 #include "common/textconsole.h"
 
-#include "gk3/sheep/s_code_gen.h"
-#include "gk3/sheep/s_compile_context.h"
-#include "gk3/sheep/s_component.h"
-#include "gk3/sheep/s_compiler.h"
-#include "gk3/sheep/s_lexer.h"
-#include "gk3/sheep/s_object_data.h"
-#include "gk3/sheep/s_parser.h"
-#include "gk3/sheep/sheep_opcode.h"
+#include "gk3/sheep/sheep_compiler.h"
+#include "gk3/sheep/sheep_engine.h"
+#include "gk3/sheep/sheep_object.h"
 #include "gk3/sheep/z_reporter.h"
 
 namespace Gk3 {

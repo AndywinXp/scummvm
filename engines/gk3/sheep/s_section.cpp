@@ -23,13 +23,8 @@
 #include "common/str.h"
 #include "common/textconsole.h"
 
-#include "gk3/sheep/s_component.h"
-#include "gk3/sheep/s_entry.h"
-#include "gk3/sheep/s_loader.h"
-#include "gk3/sheep/s_message.h"
-#include "gk3/sheep/s_object_data.h"
-#include "gk3/sheep/s_section.h"
-#include "gk3/sheep/s_symbol.h"
+#include "gk3/sheep/sheep_compiler.h"
+#include "gk3/sheep/sheep_object.h"
 #include "gk3/sheep/z_reporter.h"
 
 namespace Gk3 {

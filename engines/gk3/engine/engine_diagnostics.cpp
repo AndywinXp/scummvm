@@ -26,17 +26,16 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/rect.h"
+#include "gk3/base/geometry_types.h"
 #include "gk3/base/string_tokenizer.h"
-#include "gk3/dev/debug_flag.h"
 #include "gk3/dev/debug_mgr.h"
-#include "gk3/dev/report_scope.h"
-#include "gk3/graphics/rect_blinker.h"
+#include "gk3/dev/executable_journal.h"
+#include "gk3/dev/report_system.h"
+#include "gk3/graphics/blinkers.h"
 #include "gk3/host/file_system_tracker.h"
 #include "gk3/host/registry.h"
 #include "gk3/interface/app.h"
-#include "gk3/resources/file_mgr.h"
-#include "gk3/resources/path_file_mgr.h"
+#include "gk3/resources/file_mgrs.h"
 
 namespace Gk3 {
 

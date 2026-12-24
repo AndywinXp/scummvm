@@ -26,18 +26,17 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/notify.h"
+#include "gk3/base/notify_targets.h"
 #include "gk3/game/actor.h"
 #include "gk3/game/actor_walker.h"
 #include "gk3/game/collision.h"
-#include "gk3/game/grid_path_finder.h"
+#include "gk3/game/path_finding.h"
 #include "gk3/game/scene.h"
-#include "gk3/game/scene_data.h"
-#include "gk3/graphics/bounding_box.h"
+#include "gk3/graphics/geometry_support.h"
 #include "gk3/interface/app.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/resources/file_mgr.h"
+#include "gk3/resources/file_mgrs.h"
 
 namespace Gk3 {
 

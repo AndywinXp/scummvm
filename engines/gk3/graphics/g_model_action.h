@@ -26,10 +26,8 @@
 #include "common/scummsys.h"
 #include "common/str.h"
 
-#include "gk3/base/matrix4x3.h"
-#include "gk3/base/vec3.h"
-#include "gk3/graphics/bounding_box.h"
-#include "gk3/graphics/decomposed_transform.h"
+#include "gk3/base/math_types.h"
+#include "gk3/graphics/geometry_support.h"
 
 namespace Gk3 {
 

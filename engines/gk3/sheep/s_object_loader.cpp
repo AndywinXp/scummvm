@@ -26,14 +26,10 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/dev/report_scope.h"
-#include "gk3/sheep/s_compiler.h"
-#include "gk3/sheep/s_component.h"
-#include "gk3/sheep/s_loader.h"
-#include "gk3/sheep/s_object.h"
-#include "gk3/sheep/s_object_data.h"
-#include "gk3/sheep/s_object_header.h"
-#include "gk3/sheep/sheep_code_cursor.h"
+#include "gk3/dev/report_system.h"
+#include "gk3/sheep/sheep_compiler.h"
+#include "gk3/sheep/sheep_engine.h"
+#include "gk3/sheep/sheep_object.h"
 #include "gk3/sheep/sys_exports.h"
 #include "gk3/sheep/z_reporter.h"
 

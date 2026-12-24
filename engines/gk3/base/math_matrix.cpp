@@ -22,10 +22,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/base/chop_float.h"
-#include "gk3/base/matrix3x2.h"
-#include "gk3/base/matrix4x3.h"
-#include "gk3/base/quaternion.h"
-#include "gk3/base/vec2.h"
+#include "gk3/base/math_types.h"
 
 namespace Gk3 {
 

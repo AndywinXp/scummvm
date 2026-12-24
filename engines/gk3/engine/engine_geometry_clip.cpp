@@ -22,20 +22,14 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/matrix4x3.h"
-#include "gk3/base/point.h"
-#include "gk3/base/ptr_array.h"
-#include "gk3/base/vec2.h"
-#include "gk3/base/vec3.h"
-#include "gk3/base/vector3.h"
-#include "gk3/graphics/boundary_mesh.h"
-#include "gk3/graphics/bounding_box.h"
-#include "gk3/graphics/g_vertex.h"
-#include "gk3/graphics/model_draw_state.h"
-#include "gk3/graphics/plane.h"
-#include "gk3/graphics/soft_raster_state.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/base/math_types.h"
+#include "gk3/base/ptr_containers.h"
+#include "gk3/graphics/geometry_support.h"
 #include "gk3/graphics/hw_renderer/hw_device.h"
-#include "gk3/graphics/hw_renderer/hw_device_info.h"
+#include "gk3/graphics/hw_renderer/hw_types.h"
+#include "gk3/graphics/model_support.h"
+#include "gk3/graphics/soft_raster.h"
 
 namespace Gk3 {
 

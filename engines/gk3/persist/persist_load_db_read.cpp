@@ -23,11 +23,10 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/config/string_less_no_case.h"
+#include "gk3/config/config.h"
 #include "gk3/persist/persist.h"
-#include "gk3/persist/persist_load_db.h"
+#include "gk3/persist/persist_db.h"
 #include "gk3/persist/persist_progress.h"
-#include "gk3/persist/persist_save_db.h"
 
 namespace Gk3 {
 

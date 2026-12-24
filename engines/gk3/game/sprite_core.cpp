@@ -20,8 +20,8 @@
  */
 
 #include "gk3/gk3.h"
-#include "gk3/base/rect.h"
-#include "gk3/game/sprite_node.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/game/action_nodes.h"
 #include "gk3/game/sub_sprite_sheet.h"
 #include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_surface.h"

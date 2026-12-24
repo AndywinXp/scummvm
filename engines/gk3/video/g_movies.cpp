@@ -34,10 +34,8 @@
 #include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_surface.h"
 #include "gk3/persist/persist.h"
-#include "gk3/resources/file_mgr.h"
-#include "gk3/sound/g_sound_mgr.h"
-#include "gk3/video/g_avi_movie.h"
-#include "gk3/video/g_bink_movie.h"
+#include "gk3/resources/file_mgrs.h"
+#include "gk3/sound/g_sound.h"
 #include "gk3/video/g_movie.h"
 
 namespace Gk3 {

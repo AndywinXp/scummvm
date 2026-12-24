@@ -28,8 +28,8 @@
 #include "common/stablemap.h"
 #include "common/str.h"
 
-#include "gk3/base/vec3.h"
-#include "gk3/config/string_less_no_case.h"
+#include "gk3/base/math_types.h"
+#include "gk3/config/config.h"
 
 namespace Gk3 {
 

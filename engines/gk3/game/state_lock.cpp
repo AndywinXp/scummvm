@@ -21,7 +21,7 @@
 
 #include "gk3/gk3.h"
 #include "gk3/game/game_state.h"
-#include "gk3/game/state_lock.h"
+#include "gk3/game/stage.h"
 #include "gk3/interface/app.h"
 
 namespace Gk3 {

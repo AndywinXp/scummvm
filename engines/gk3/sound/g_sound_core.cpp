@@ -24,21 +24,15 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/base/notify.h"
-#include "gk3/base/vector3.h"
-#include "gk3/config/g_config_file.h"
-#include "gk3/graphics/bounding_box.h"
+#include "gk3/base/math_types.h"
+#include "gk3/base/notify_targets.h"
+#include "gk3/config/config.h"
+#include "gk3/graphics/geometry_support.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/persist/persist_scope.h"
+#include "gk3/persist/persist_db.h"
 #include "gk3/sound/g_sound.h"
-#include "gk3/sound/g_sound_mgr.h"
-#include "gk3/sound/sound_list.h"
 #include "gk3/sound/sound_resource.h"
-#include "gk3/sound/sound_spec.h"
-#include "gk3/sound/sound_thread.h"
-#include "gk3/sound/sound_track_pause_cookie.h"
-#include "gk3/sound/volume_scope.h"
 
 namespace Gk3 {
 

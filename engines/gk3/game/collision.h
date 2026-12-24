@@ -26,10 +26,9 @@
 #include "common/scummsys.h"
 #include "common/stablemap.h"
 
-#include "gk3/base/point.h"
-#include "gk3/base/rect.h"
-#include "gk3/base/subject.h"
-#include "gk3/base/vec2.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/base/math_types.h"
+#include "gk3/base/notify_targets.h"
 
 namespace Gk3 {
 

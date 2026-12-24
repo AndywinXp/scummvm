@@ -19,10 +19,9 @@
  *
  */
 
+#include "gk3/game/action_nodes.h"
 #include "gk3/game/auto_script.h"
-#include "gk3/game/cleanup_script.h"
-#include "gk3/game/cleanup_state.h"
-#include "gk3/game/clear_mood_node.h"
+#include "gk3/game/cleanup.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 

@@ -24,14 +24,10 @@
 #include "gk3/base/string_tokenizer.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/persist/persist_load_db.h"
-#include "gk3/persist/persist_reader.h"
-#include "gk3/persist/persist_save_db.h"
-#include "gk3/persist/persist_scope.h"
-#include "gk3/persist/persist_writer.h"
-#include "gk3/persist/save_load_reporter.h"
-#include "gk3/resources/g_output_stream.h"
-#include "gk3/resources/g_stream.h"
+#include "gk3/persist/persist_db.h"
+#include "gk3/persist/persist_io.h"
+#include "gk3/persist/persist_progress.h"
+#include "gk3/resources/g_streams.h"
 
 namespace Gk3 {
 

@@ -20,8 +20,7 @@
  */
 
 #include "gk3/game/actor.h"
-#include "gk3/game/avoid_entry.h"
-#include "gk3/game/avoid_list.h"
+#include "gk3/game/avoid.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 

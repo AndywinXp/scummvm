@@ -27,7 +27,6 @@
 #include "common/util.h"
 
 #include "gk3/gk3.h"
-#include "gk3/dev/debug_flag.h"
 #include "gk3/dev/debug_mgr.h"
 #include "gk3/engine/g_render_options.h"
 #include "gk3/graphics/display_config.h"

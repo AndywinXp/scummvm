@@ -22,7 +22,7 @@
 #include "common/scummsys.h"
 
 #include "gk3/graphics/hw_renderer/hw_device.h"
-#include "gk3/graphics/hw_renderer/hw_texture.h"
+#include "gk3/graphics/hw_renderer/hw_types.h"
 
 #if defined(USE_OPENGL_GAME)
 

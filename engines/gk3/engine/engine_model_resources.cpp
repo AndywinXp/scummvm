@@ -22,10 +22,9 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/anim/anim_type_registry.h"
+#include "gk3/anim/anim_sequences.h"
 #include "gk3/anim/g_anim.h"
 #include "gk3/engine/g_pause_cookie.h"
-#include "gk3/graphics/boundary_mesh.h"
 #include "gk3/graphics/g_bitmap8.h"
 #include "gk3/graphics/g_camera.h"
 #include "gk3/graphics/g_mesh.h"
@@ -34,13 +33,14 @@
 #include "gk3/graphics/g_scene_sw.h"
 #include "gk3/graphics/g_sprite.h"
 #include "gk3/graphics/g_texture.h"
+#include "gk3/graphics/geometry_support.h"
 #include "gk3/graphics/hw_renderer/g_scene_hw.h"
-#include "gk3/graphics/model_type_registry.h"
+#include "gk3/graphics/model_support.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
+#include "gk3/persist/persist_db.h"
 #include "gk3/persist/persist_progress.h"
-#include "gk3/persist/persist_scope.h"
-#include "gk3/resources/g_file_mgr.h"
+#include "gk3/resources/file_mgrs.h"
 
 namespace Gk3 {
 

@@ -25,7 +25,7 @@
 #include "common/array.h"
 #include "common/scummsys.h"
 
-#include "gk3/sheep/sheep_call.h"
+#include "gk3/sheep/sheep_engine.h"
 
 namespace Gk3 {
 

@@ -26,18 +26,13 @@
 
 #include "gk3/gk3.h"
 #include "gk3/base/string_tokenizer.h"
-#include "gk3/config/config_dup_check.h"
-#include "gk3/config/config_file.h"
-#include "gk3/config/config_parser.h"
-#include "gk3/config/config_scanner.h"
-#include "gk3/config/static_config.h"
-#include "gk3/config/string_less_no_case.h"
-#include "gk3/dev/report_scope.h"
-#include "gk3/graphics/blit_fx.h"
+#include "gk3/config/config.h"
+#include "gk3/dev/report_system.h"
+#include "gk3/graphics/surface_processors.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
-#include "gk3/resources/file_mgr.h"
-#include "gk3/resources/file_view_holder.h"
+#include "gk3/resources/data_source.h"
+#include "gk3/resources/file_mgrs.h"
 
 namespace Gk3 {
 

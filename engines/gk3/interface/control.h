@@ -24,8 +24,8 @@
 
 #include "common/scummsys.h"
 
-#include "gk3/base/event_handler.h"
-#include "gk3/base/rect.h"
+#include "gk3/base/geometry_types.h"
+#include "gk3/base/notify_targets.h"
 
 namespace Gk3 {
 
