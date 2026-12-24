@@ -1045,6 +1045,18 @@ int GSurface::isTransparentAt(int32 x, int32 y) {
 	return (pixel & Gk3Engine::getPixelFormat(_format)->alpha.mask) == 0;
 }
 
+void GSurface::putTextPixel(int32 x, int32 y, uint32 pixel) {
+	if (!_pixels || x < 0 || y < 0 || x >= _size.x || y >= _size.y)
+		return;
+
+	((uint16 *)(_pixels + y * _pitch))[x] = (uint16)pixel;
+
+	if (_alphaPlane)
+		_alphaPlane[y * _alphaPitch + x] = 255;
+
+	_modified = true;
+}
+
 void GSurface::fillRect(uint32 color, const Rect *rect, const BlitFx *fx) {
 	Rect bounds(0, 0, _size.x, _size.y);
 	Rect clipped(bounds);
@@ -1485,7 +1497,7 @@ void GTexture::create(const Point *size, bool canMip) {
 	_surfaces[0]->create(size->x, size->y, _format, surfaceFlags, 2);
 	_surfaceCount = 1;
 
-	if ((_flags & 1) != 0)
+	if ((_flags & 1) != 0 && (canMip || !g_engine->isChineseBuild()))
 		allocMipBuffers();
 
 	unlock();

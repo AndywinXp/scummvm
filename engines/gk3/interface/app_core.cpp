@@ -271,7 +271,7 @@ void App::shutdown() {
 	if (_generics)
 		_generics->_timers.deleteAll();
 
-	if (_actionMgr)
+	if (_actionMgr && !g_engine->isChineseBuild())
 		_actionMgr->releaseOwned();
 
 	if (_primitiveMgr)
@@ -375,7 +375,7 @@ bool App::handlesClose() {
 int App::onKeyDown(int key, int modifiers) {
 	int result = 0;
 
-	if (key == _interfaceMgr->getUITranslator()->getKeyBinding(kConsoleKeyIndex) && (g_engine->getButtonAndModifierState(0) & 0x38) == 0x18) {
+	if (key == _interfaceMgr->getUITranslator()->getKeyBinding(kConsoleKeyIndex) && (g_engine->getButtonAndModifierState(0) & 0x38) == (g_engine->isChineseBuild() ? 0x10 : 0x18)) {
 		result = 1;
 
 		if (!_miniConsole) {

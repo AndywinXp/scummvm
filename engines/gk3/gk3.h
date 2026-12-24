@@ -32,6 +32,7 @@
 #include "common/error.h"
 #include "common/random.h"
 #include "common/str.h"
+#include "common/str-enc.h"
 #include "common/stream.h"
 #include "common/events.h"
 #include "common/keyboard.h"
@@ -48,9 +49,14 @@
 #include "gk3/graphics/display_config.h"
 #include "gk3/interface/app_callback.h"
 
+namespace Common {
+class Keymap;
+struct Action;
+} // End of namespace Common
+
 namespace Gk3 {
 
-class ActionEvent;
+class InterfaceEvent;
 class ConfigFile;
 class Cow;
 class EngineNotifyTarget;
@@ -102,6 +108,7 @@ class Point;
 class Rect;
 class Registry;
 class Scene;
+class SingleLineEditBox;
 class Stage;
 class VerbChooser;
 class VerbTable;
@@ -153,6 +160,14 @@ enum ExecutableMode {
 	kExecutableModeProduction = 1,
 	kExecutableModeDebug = 2,
 	kExecutableModeRelease = 3
+};
+
+enum ExeBuild {
+	kExeBuildChinese = 116,
+	kExeBuildPortuguese = 140,
+	kExeBuildKorean = 142,
+	kExeBuildOct1999 = 143,
+	kExeBuildNov1999 = 145
 };
 
 class Gk3Engine : public Engine {
@@ -1503,7 +1518,7 @@ public:
 	int getSuspendCount() const { return _suspended; }
 	bool isTimePaused() const { return _pauseCount > 0; }
 	static bool hasReportMgr();
-	static void sendEventToInterface(const RefPtr<ActionEvent> &event);
+	static void sendEventToInterface(const RefPtr<InterfaceEvent> &event);
 	void destroy();
 
 	// Game engine: settings, command line, channels and strings (engine/engine_settings.cpp, engine_channels.cpp, engine_game_strings.cpp)
@@ -1519,10 +1534,38 @@ public:
 	void setChannelEnabled(uint32 channelMask, bool enabled);
 	void setChannelVolume(uint32 channelMask, int volume);
 	int getChannelVolume(int channel);
+	void syncSoundSettings() override;
+	void mirrorChannelVolume(uint32 channelMask, int percent);
+	void mirrorChannelEnabled(uint32 channelMask, bool enabled);
+	void mirrorCaptions(bool enabled);
+	void flushSoundConfig();
+	void applyGameSettings() override;
+	void applyKeymapConfig(bool startup);
+	void mirrorKeyBinding(int index, int keyCode);
+	void registerEditBox(SingleLineEditBox *box);
+	void unregisterEditBox(SingleLineEditBox *box);
+	bool isTextEntryActive() const;
 	void loadStrings();
 	Common::String getStringDefaultSection(const char *key, bool reportMissing);
 	bool hasStringMapping(const char *section, const char *key);
 	static Common::String getExeString(int32 id);
+	static Common::String toUtf8(const Common::String &text);
+	bool isNov1999Build() const { return _exeBuild == kExeBuildNov1999; }
+	bool isKoreanBuild() const { return _exeBuild == kExeBuildKorean; }
+	bool isChineseBuild() const { return _exeBuild == kExeBuildChinese; }
+	bool isPortugueseBuild() const { return _exeBuild == kExeBuildPortuguese; }
+	bool isDbcsBuild() const { return isKoreanBuild() || isChineseBuild(); }
+	Common::CodePage getTextCodePage() const;
+	Common::String encodeInputCharacter(uint32 character) const;
+	const byte *getHzk13() const { return _hzk13; }
+	uint32 getHzk13Size() const { return _hzk13Size; }
+	bool getTextShadow() const { return _textShadow; }
+	void setTextShadow(bool shadow) { _textShadow = shadow; }
+	int getTextEmbossMode() const { return _textEmbossMode; }
+	void setTextEmbossMode(int mode) { _textEmbossMode = mode; }
+	bool getTextBoxMode() const { return _textBoxMode; }
+	void setTextBoxMode(bool enabled) { _textBoxMode = enabled; }
+	void loadHzk13();
 	Common::String getSpriteName(int handle);
 	Common::String getAnimName(int handle);
 	Common::String getModelName(int model);
@@ -1550,6 +1593,12 @@ public:
 	bool onSysChar(int key, int flags);
 	void collectEvents();
 	void translateEvent(const Common::Event &event);
+	void translateBindingAction(int index, bool down);
+	static int getAsciiOfKeyCode(int keyCode, int flags);
+	Common::Keymap *getGameKeymap() const;
+	static Common::Action *getBindingAction(Common::Keymap *keymap, int index);
+	void updateKeymapEnabled();
+	bool setActionKeyMapping(Common::Keymap *keymap, Common::Action *action, int keyCode);
 	void dispatchMessage(const EngineMessage &message);
 	void postMessage(uint32 message, int32 wParam, int32 lParam);
 	void drainMessages(uint32 filterMin, uint32 filterMax);
@@ -1634,7 +1683,27 @@ private:
 	GPauseCookie *_pauseCookie = nullptr;
 	bool _startupComplete = false;
 	uint32 _startupFlags = 0;
+	bool _soundSyncActive = false;
+	bool _soundConfigDirty = false;
+	int _syncedMusicVolume = 0;
+	int _syncedSfxVolume = 0;
+	int _syncedDialogueVolume = 0;
+	bool _syncedMusicEnabled = true;
+	bool _syncedSfxEnabled = true;
+	bool _syncedDialogueEnabled = true;
+	bool _syncedCaptions = false;
+	void applySoundConfig(bool startup);
+	int mapVolumeFromConfig(const char *key, int enginePercent, bool startup);
+	bool mapFlagFromConfig(const char *key, bool engineValue, bool inverted, bool startup);
+	void applyMixerSettings();
+	void refreshSoundControls();
 	char _languageLetter = 'E';
+	int _exeBuild = kExeBuildOct1999;
+	byte *_hzk13 = nullptr;
+	uint32 _hzk13Size = 0;
+	bool _textShadow = false;
+	int _textEmbossMode = 0;
+	bool _textBoxMode = false;
 	Common::String _startupSheep;
 	Common::String _startupLoadGame;
 	Common::String _pendingLoadFileName;
@@ -1659,6 +1728,11 @@ private:
 	Point _dragThreshold = Point(4, 4);
 	Common::List<EngineMessage> _messageQueue;
 	byte _keysDown[Common::KEYCODE_LAST] = {};
+	uint32 _actionsDown = 0;
+	int _batchKeys[32] = {};
+	int _batchKeyCount = 0;
+	bool _keymapSyncActive = false;
+	Common::Array<SingleLineEditBox *> _editBoxes;
 	uint64 _notifyTargetStorage[4] = {};
 	EngineNotifyTarget *_notifyTarget = nullptr;
 	bool _closeRequested = false;

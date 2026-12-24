@@ -45,7 +45,7 @@ public:
 	void onNotifyTarget(int code) override;
 	int onLeftClick(const Point *point, int buttons) override;
 	int onKeyDown(int key, int modifiers) override;
-	void onGameEvent(int value) override;
+	void onGameProgressEvent(int value) override;
 	void onScreenSizeChanged(const Point *size, const Rect *designRect, const Rect *screenRect) override;
 
 	void setItem(int item) { _item = item; }

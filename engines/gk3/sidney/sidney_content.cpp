@@ -539,7 +539,7 @@ void SidneyContentNodeText::layout() {
 
 			char character = _data[pos];
 
-			if (!font->hasGlyph((byte)character)) {
+			if (!font->acceptsChar((byte)character)) {
 				if (Gk3Engine::isDeveloperMode())
 					warning("Processed a bogus character (%d)", character);
 
@@ -554,7 +554,7 @@ void SidneyContentNodeText::layout() {
 			if (isNewlineChar(character))
 				sawNewline = true;
 			else
-				x += font->getCharWidth(character);
+				x += font->getLayoutCharWidth(character);
 
 			int32 height = font->getLineHeight() + font->getLineExtra();
 
@@ -575,7 +575,7 @@ void SidneyContentNodeText::layout() {
 				runEnd = breakRunEnd;
 				font = _format[runIndex].font;
 			} else {
-				x -= font->getCharWidth(_data[pos]);
+				x -= font->getLayoutCharWidth(_data[pos]);
 				pos--;
 			}
 		}
@@ -609,7 +609,7 @@ void SidneyContentNodeText::layout() {
 			pos++;
 		}
 
-		lineEnds.push_back(pos);
+		lineEnds.push_back(pos - ((g_engine->isChineseBuild() && (_numLines % 2)) ? 1 : 0));
 		x = 0;
 		totalHeight += lineHeight;
 		lineHeights.push_back(lineHeight);

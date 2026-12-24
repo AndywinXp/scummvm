@@ -342,13 +342,16 @@ void InventoryLayer::onScreenSizeChanged(const Point *size, const Rect *designRe
 
 	getExitButtonPos(&exitPosition);
 	_exitButton.setPosition(&exitPosition);
-	_currentRow = 0;
-	_scrollBar->setThumbPosition(0, true);
+
+	if (!g_engine->isChineseBuild()) {
+		_currentRow = 0;
+		_scrollBar->setThumbPosition(0, true);
+	}
 
 	if (isTop()) {
 		popIfTopMode1();
 		push(1);
-	} else if (_plates.size()) {
+	} else if (g_engine->isChineseBuild() || _plates.size()) {
 		rebuildPlates();
 	}
 }

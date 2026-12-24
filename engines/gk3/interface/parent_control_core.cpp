@@ -22,7 +22,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/events/action_event.h"
+#include "gk3/events/interface_event.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/interface_mgr.h"
 #include "gk3/interface/parent_control.h"
@@ -85,7 +85,7 @@ void ParentControl::serializeFields(Persist *persist, int version) {
 	Persist::persistBool(persist, "mSparseRects", &_sparseRects, &defaultFalse);
 }
 
-void ParentControl::dispatchEvent(const RefPtr<ActionEvent> &event) {
+void ParentControl::dispatchEvent(const RefPtr<InterfaceEvent> &event) {
 	BroadcastTarget::dispatchEvent(event);
 	forwardToAll(event, &BroadcastTarget::dispatchEvent);
 }
@@ -498,7 +498,7 @@ void ParentControl::fitToChildren(bool visibleOnly) {
 		setRect(&united);
 }
 
-void ParentControl::forwardToAll(const RefPtr<ActionEvent> &event, DispatchEventFunction function) {
+void ParentControl::forwardToAll(const RefPtr<InterfaceEvent> &event, DispatchEventFunction function) {
 	{
 		SafePtrListIterator iterator(&_childControls);
 		void **items = _childControls.getItems();

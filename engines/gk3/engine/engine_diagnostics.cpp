@@ -60,6 +60,11 @@ static const uint32 kAllEngineDebugFlags = 0xFFFF;
 static const uint32 kSpecialEngineDebugFlags = 0x1D90000;
 
 void Gk3Engine::reportMissingResource(const char *kind, const char *name) {
+	if (!isDeveloperMode()) {
+		warning("%s '%s' not found.", kind, name);
+		return;
+	}
+
 	if (!_usedDefaultRes)
 		errorBox(Common::String::format("%s '%s' not found. Other missing resources will be listed in the error log", kind, name));
 

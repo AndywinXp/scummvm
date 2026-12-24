@@ -97,10 +97,6 @@ void PersistLoadProgress::beginStage(int32 count) {
 	_steps++;
 }
 
-const char SaveLoadProgress::kSavingText[] = "saving";
-const char SaveLoadProgress::kLoadingText[] = "loading";
-const char SaveLoadProgress::kWarningBoxFormat[] = "While %s file '%s', %d warnings were logged. System may be unstable.\n\nWarnings have been logged to the error file.";
-
 SaveLoadProgress::SaveLoadProgress(bool isSave) : _isSave(isSave), _warningCount(0) {
 	_progressScreen = new ProgressScreen();
 
@@ -137,7 +133,49 @@ void SaveLoadProgress::reportWarnings(const char *fileName, bool binary) {
 	}
 
 	warning("While %s file '%s' in %s mode %d warnings were logged:\n\n%s\n", _isSave ? "saving" : "loading", fileName, modeText, _warningCount, _log.c_str());
-	g_engine->errorBox(Common::String::format(kWarningBoxFormat, _isSave ? kSavingText : kLoadingText, fileName, _warningCount));
+	Common::String verb = Gk3Engine::toUtf8(Gk3Engine::getExeString(_isSave ? 0x13CF : 0x13D0));
+	Common::String format = Gk3Engine::toUtf8(Gk3Engine::getExeString(0x13D1));
+
+	Common::String text;
+	int slot = 0;
+
+	for (uint i = 0; i < format.size(); i++) {
+		if (format[i] != '%' || i + 1 >= format.size()) {
+			text += format[i];
+			continue;
+		}
+
+		i++;
+
+		if (format[i] == '%') {
+			text += '%';
+		} else if (format[i] == 's') {
+			if (slot == 0)
+				text += verb;
+			else if (slot == 1)
+				text += fileName;
+			else
+				warning("SaveLoadProgress::reportWarnings(): argument %d of the warning box is not a string", slot + 1);
+
+			slot++;
+		} else if (format[i] == 'd') {
+			if (slot == 0)
+				text += Common::String::format("%d", (int32)(intptr)verb.c_str());
+			else if (slot == 1)
+				text += Common::String::format("%d", (int32)(intptr)fileName);
+			else if (slot == 2)
+				text += Common::String::format("%d", _warningCount);
+			else
+				warning("SaveLoadProgress::reportWarnings(): argument %d of the warning box does not exist", slot + 1);
+
+			slot++;
+		} else {
+			text += '%';
+			text += format[i];
+		}
+	}
+
+	g_engine->errorBox(text);
 }
 
 const float SaveLoadReporter::kSaveProgressStageBoundaries[7] = {

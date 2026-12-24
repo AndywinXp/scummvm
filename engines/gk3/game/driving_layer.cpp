@@ -111,7 +111,7 @@ static const int kEgoGabriel = 507;
 static const int kEgoGrace = 529;
 
 static const int kMapDestinationLocationIds[15] = {
-	84, 41, 44, 22, 46, 5, 65, 53, 55, 15, 48, 37, 54, 57, 19
+	83, 41, 44, 22, 46, 5, 65, 53, 55, 15, 48, 37, 54, 57, 19
 };
 
 static const uint32 kMapColorWilkes = 0x3C97F4;
@@ -982,35 +982,61 @@ void DrivingLayer::setupMap() {
 }
 
 void DrivingLayer::onEvent(int id) {
+	if (g_engine->isPortugueseBuild() || g_engine->isChineseBuild())
+		return;
+
 	if (!g_engine->getCurrentScene())
 		return;
 
+	if (id == 1037) {
+		if (g_engine->isKoreanBuild())
+			arriveOnMap(false, 0);
+	} else if (id == 1038) {
+		resetDestinations();
+	}
+}
+
+void DrivingLayer::onLayerActivated(Layer *layer, Layer *other) {
+	Layer::onLayerActivated(layer, other);
+
+	if (g_engine->isKoreanBuild())
+		return;
+
+	arriveOnMap(!g_engine->isPortugueseBuild() && !g_engine->isChineseBuild(), 65534);
+}
+
+void DrivingLayer::onLayerDeactivated(Layer *layer, Layer *other) {
+	if (g_engine->isPortugueseBuild() || g_engine->isChineseBuild())
+		resetDestinations();
+}
+
+void DrivingLayer::arriveOnMap(bool guardLocation, int notifyCode) {
 	App *app = g_engine->getApp();
 
-	if (id == 1037) {
-		if (_timeblockChangeCheckInMap) {
-			app->getSoundTrackMgr()->playTrack("MAPHarleyArrive", true);
-			_timeblockChangeCheckInMap = false;
-		} else if (_timeblockChangeCheckBeforeMap) {
-			_timeblockChangeCheckBeforeMap = false;
-		} else {
-			int location = 47;
+	if (_timeblockChangeCheckInMap) {
+		app->getSoundTrackMgr()->playTrack("MAPHarleyArrive", true);
+		_timeblockChangeCheckInMap = false;
+	} else if (_timeblockChangeCheckBeforeMap) {
+		_timeblockChangeCheckBeforeMap = false;
+	} else if (!guardLocation || app->getStageMgr()->getCurrentLocation() != 47) {
+		int location = 47;
 
-			if (app->getFlagMgr()->canAdvanceTimeblock(&location, app->getStageMgr()->getCurrentLocation(), app->getStageMgr()->getCurrentTime(), false))
-				_timeblockChangeCheckBeforeMap = true;
+		if (app->getFlagMgr()->canAdvanceTimeblock(&location, app->getStageMgr()->getCurrentLocation(), app->getStageMgr()->getCurrentTime(), false))
+			_timeblockChangeCheckBeforeMap = true;
 
-			Notify notify(GNotifyTarget::getHandle(), 65534);
+		Notify notify(GNotifyTarget::getHandle(), notifyCode);
 
-			app->getStageMgr()->setLocation(47, app->getStageMgr()->getCurrentTime(), false, &notify);
-		}
-	} else if (id == 1038) {
-		for (int i = 0; i < 16; i++) {
-			_destinations[i]->setHighlighted(false);
-			_destinations[i]->_visible = 0;
-		}
-
-		_lastDestination = -1;
+		app->getStageMgr()->setLocation(47, app->getStageMgr()->getCurrentTime(), false, &notify);
 	}
+}
+
+void DrivingLayer::resetDestinations() {
+	for (int i = 0; i < 16; i++) {
+		_destinations[i]->setHighlighted(false);
+		_destinations[i]->_visible = 0;
+	}
+
+	_lastDestination = -1;
 }
 
 void DrivingLayer::syncHotspotControls() {
@@ -1525,7 +1551,7 @@ void DrivingHotspot::createControl() {
 	int handle = g_engine->getSprite(_selectedName.c_str(), 0, 0);
 	GSprite *sprite = g_engine->getSpriteObject(handle);
 
-	if (sprite->isLoaded()) {
+	if (!g_engine->isChineseBuild() && sprite->isLoaded()) {
 		sprite->unlock();
 		sprite->unload();
 	}

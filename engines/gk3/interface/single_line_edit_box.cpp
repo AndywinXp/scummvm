@@ -40,22 +40,28 @@ static const int32 kCaretBlinkTime = 530;
 
 SingleLineEditBox::SingleLineEditBox(const Rect *rect) : Control(rect), _font(nullptr), _autoScroll(false), _limits(0), _maxChars(0), _caretSize(0, 0), _borderWidth(0), _caretColor(0), _caretDelay(0), _scrollPos(0), _caretPos(0), _caretX(0), _caretVisible(false), _caretNextTime(0), _modified(false) {
 	ClassInfo::registerObject("SingleLineEditBox", this);
+	g_engine->registerEditBox(this);
 
 	init();
 }
 
 SingleLineEditBox::SingleLineEditBox() : Control(), _font(nullptr), _autoScroll(false), _limits(0), _maxChars(0), _caretSize(0, 0), _borderWidth(0), _caretColor(0), _caretDelay(0), _scrollPos(0), _caretPos(0), _caretX(0), _caretVisible(false), _caretNextTime(0), _modified(false) {
 	ClassInfo::registerObject("SingleLineEditBox", this);
+	g_engine->registerEditBox(this);
 
 	init();
 }
 
 SingleLineEditBox::SingleLineEditBox(int dynamicCtor) : Control(dynamicCtor), _font(nullptr), _autoScroll(false), _limits(0), _maxChars(0), _caretSize(0, 0), _borderWidth(0), _caretColor(0), _caretDelay(0), _scrollPos(0), _caretPos(0), _caretX(0), _caretVisible(false), _caretNextTime(0), _modified(false) {
 	ClassInfo::registerObject("SingleLineEditBox", this);
+	g_engine->registerEditBox(this);
 }
 
 SingleLineEditBox::~SingleLineEditBox() {
 	ClassInfo::unregisterObject("SingleLineEditBox", this);
+
+	if (g_engine)
+		g_engine->unregisterEditBox(this);
 }
 
 ClassInfo *SingleLineEditBox::initClassInfo() {
@@ -444,7 +450,7 @@ int SingleLineEditBox::onKeyDown(int key, int modifiers) {
 		else if (key >= 32 && key < 127)
 			mapped = key;
 
-		if ((state & 0x30) == 0 && _font->getGlyphIndex((byte)mapped) != 0xFF)
+		if ((state & 0x30) == 0 && _font->acceptsChar((byte)mapped))
 			return 1;
 	}
 
@@ -452,7 +458,7 @@ int SingleLineEditBox::onKeyDown(int key, int modifiers) {
 }
 
 int SingleLineEditBox::onChar(int key, int modifiers) {
-	if (_font->getGlyphIndex((byte)key) != 0xFF) {
+	if (_font->acceptsChar((byte)key)) {
 		char text[2];
 
 		text[0] = (char)(byte)key;
@@ -772,7 +778,7 @@ void SingleLineEditBox::sanitizeText(int pos, int count) {
 				continue;
 
 			char current = _text[i];
-			if ((current >= 10 && (current <= 11 || current == 13)) || _font->getGlyphIndex((byte)current) == 0xFF)
+			if ((current >= 10 && (current <= 11 || current == 13)) || !_font->acceptsChar((byte)current))
 				_text.setChar(' ', i);
 		}
 	}

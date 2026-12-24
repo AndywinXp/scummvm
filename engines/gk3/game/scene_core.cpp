@@ -661,25 +661,28 @@ bool Scene::handleModelClick(const Point *point, int buttons, const Common::Stri
 		return true;
 	}
 
-	bool blockWalking = false;
-	Actor *actor = app->getAnimator()->findActorById(nounId);
-	if (actor)
-		blockWalking = actor->getWalkerMgr()->getCurWalkState() != kWalkDone;
-
-	bool inBounds = true;
-	CameraAngle angle;
-	ModelObject *model = g_engine->getCurrentScene()->getSceneData()->getModelFromNoun(nounId);
-	if (model) {
-		Vec3 position;
-
-		model->fillInspectCameraAngle(&angle);
-		angle.spec.getPosition(&position.x);
-		inBounds = app->getCamera()->isPathInBounds(&position.x);
-	}
-
 	Camera *camera = app->getCamera();
-	if (camera->_forceCameraCuts || blockWalking || !inBounds)
-		return true;
+
+	if (!g_engine->isChineseBuild()) {
+		bool blockWalking = false;
+		Actor *actor = app->getAnimator()->findActorById(nounId);
+		if (actor)
+			blockWalking = actor->getWalkerMgr()->getCurWalkState() != kWalkDone;
+
+		bool inBounds = true;
+		CameraAngle angle;
+		ModelObject *model = g_engine->getCurrentScene()->getSceneData()->getModelFromNoun(nounId);
+		if (model) {
+			Vec3 position;
+
+			model->fillInspectCameraAngle(&angle);
+			angle.spec.getPosition(&position.x);
+			inBounds = camera->isPathInBounds(&position.x);
+		}
+
+		if (camera->_forceCameraCuts || blockWalking || !inBounds)
+			return true;
+	}
 
 	ModelObject *last = camera->_lastObject;
 	if (last && Gk3Engine::stringsEqualIgnoreCase(noun->getName(), last->getName()))
@@ -741,7 +744,7 @@ void Scene::onRectChanged(const Rect *oldRect, const Rect *newRect) {
 	g_engine->getApp()->getCamera()->setRect(g_engine->getScreenRectCopy3());
 }
 
-void Scene::onGameEvent(int eventId) {
+void Scene::onGameProgressEvent(int eventId) {
 	if (eventId == 2)
 		g_engine->updateAllModelLights();
 }

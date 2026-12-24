@@ -78,7 +78,7 @@ public:
 	int onMouseMoveWithButtons(const Point *point, const Point *delta, int buttons) override;
 	void draw(int surface, const RectList *clip) override;
 	void onRectChanged(const Rect *oldRect, const Rect *newRect) override;
-	void onGameEvent(int eventId) override;
+	void onGameProgressEvent(int eventId) override;
 	void onScreenSizeChanged(const Point *size, const Rect *designRect, const Rect *screenRect) override;
 	void onDisable(int time) override;
 	int onLeftDown(const Point *point) override;

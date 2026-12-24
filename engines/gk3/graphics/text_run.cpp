@@ -19,14 +19,51 @@
  *
  */
 
+#include "common/str.h"
+#include "common/textconsole.h"
+
 #include "gk3/gk3.h"
 #include "gk3/graphics/blit_fx.h"
 #include "gk3/graphics/font.h"
+#include "gk3/graphics/g_sprite.h"
+#include "gk3/graphics/g_surface.h"
 #include "gk3/graphics/text_run.h"
 
 namespace Gk3 {
 
 static const int kDebugFlagGlyphRects = 19;
+
+// Encoding of the strings below: GB2312 bytes
+static const char *const kChinesePrefixSuccess = "\xB3\xC9\xB9\xA6\xC6\xC6\xD2\xEB";
+static const char *const kChineseLow = "\xB5\xCD";
+static const char *const kChineseMiddle = "\xD6\xD0";
+static const char *const kChineseHigh = "\xB8\xDF";
+static const char *const kChineseHistory = "\xC0\xFA\xCA\xB7";
+static const char *const kChineseNotFound = "\xC3\xBB\xD3\xD0\xD5\xD2\xB5\xBD\xCF\xE0\xB9\xD8\xB5\xC4\xC4\xDA\xC8\xDD";
+static const char *const kChineseConfirm = "\xC8\xB7\xC8\xCF";
+
+static const char *const kChineseNoTopTexts[] = {
+	"\xD3\xCE\xCF\xB7\xBF\xD8\xD6\xC6",
+	"\xBE\xB5\xCD\xB7\xBC\xFC\xC5\xCC\xBF\xD8\xD6\xC6",
+	"\xBE\xB5\xCD\xB7\xCA\xF3\xB1\xEA\xBF\xD8\xD6\xC6",
+	"\xBC\xFC\xC5\xCC\xC9\xE8\xD6\xC3"
+};
+
+static const char *const kChineseShiftUpTexts[] = {
+	"\xB9\xFD\xB5\xC3\xD4\xF5\xC3\xB4\xD1\xF9\xA3\xBF",
+	"\xC4\xE3\xBA\xC3",
+	"\xC3\xFC\xD4\xCB",
+	"\xBB\xD8\xB8\xB2\xA3\xBA\xCB\xF9\xC2\xDE\xC3\xC5\xC9\xF1\xC3\xED",
+	"\xBB\xD8\xB8\xB2\xA3\xBA\xB7\xFB\xBA\xC5",
+	"30\xCC\xEC\xBC\xF5\xB7\xCA" "30\xB0\xF5\xA3\xA1",
+	"\xCD\xAC\xCA\xB1\xB7\xA2\xCB\xCD\xB8\xF8\xA3\xBA",
+	"\xD6\xF7\xCC\xE2\xA3\xBA",
+	"\xB7\xA2\xD0\xC5\xC8\xCB\xA3\xBA",
+	"\xCA\xD5\xD0\xC5\xC8\xCB\xA3\xBA"
+};
+
+static const int32 kChineseGlyphSize = 13;
+static const int32 kChineseGlyphBytes = 26;
 
 TextRun::TextRun(Font *font, int target, const Point *origin, int mode, const char *text, int32 length, const Rect *clip) : _font(font), _targetSprite(target), _textPos(0), _lineIndex(0), _text(text) {
 	if (length == -1)
@@ -65,6 +102,11 @@ TextRun::TextRun(Font *font, int target, const Point *origin, int mode, const ch
 }
 
 void TextRun::draw(const BlitFx *fx) {
+	if (g_engine->isChineseBuild()) {
+		drawChinese();
+		return;
+	}
+
 	if (!clipLine())
 		return;
 
@@ -77,9 +119,9 @@ void TextRun::draw(const BlitFx *fx) {
 
 	while (_textPos < _textLength) {
 		byte character = _text[_textPos];
-		switch ((char)character) {
+		switch (character) {
 		case 10:
-		case -1:
+		case 0xFF:
 			_textPos++;
 
 			if (!advanceLine())
@@ -90,7 +132,7 @@ void TextRun::draw(const BlitFx *fx) {
 			_textPos++;
 			continue;
 		case 9:
-		case -2:
+		case 0xFE:
 			character = 32;
 			break;
 		default:
@@ -205,6 +247,239 @@ bool TextRun::clipLine() {
 	}
 
 	return _textPos < _textLength;
+}
+
+void TextRun::drawChinese() {
+	int32 shift = 0;
+	bool noTop = false;
+	bool shiftUp = false;
+
+	if (strncmp(_font->_name.c_str(), "sid_text_18", 11) != 0 && !clipLine())
+		return;
+
+	Common::String buffer(_text);
+
+	if (buffer.hasPrefix(kChinesePrefixSuccess))
+		shift = -2;
+
+	if (buffer == "UBI21") {
+		buffer = kChineseLow;
+		_textLength = buffer.size();
+		shift = -2;
+	}
+
+	if (buffer == "UBI22") {
+		buffer = kChineseMiddle;
+		_textLength = buffer.size();
+		shift = -2;
+	}
+
+	if (buffer == "UBI23") {
+		buffer = kChineseHigh;
+		_textLength = buffer.size();
+		shift = -2;
+	}
+
+	if (buffer == "History") {
+		buffer = kChineseHistory;
+		_textLength = buffer.size();
+	}
+
+	if (buffer == "Subject not found.") {
+		buffer = kChineseNotFound;
+		_textLength = buffer.size();
+	}
+
+	if (buffer == "OK") {
+		buffer = kChineseConfirm;
+		_textLength = buffer.size();
+	}
+
+	for (uint32 i = 0; i < ARRAYSIZE(kChineseNoTopTexts); i++) {
+		if (buffer == kChineseNoTopTexts[i])
+			noTop = true;
+	}
+
+	for (uint32 i = 0; i < ARRAYSIZE(kChineseShiftUpTexts); i++) {
+		if (buffer == kChineseShiftUpTexts[i]) {
+			shiftUp = true;
+			_cursor.y = _clipRect.bottom - 15;
+		}
+	}
+
+	if (g_engine->getTextBoxMode() && _glyphSource.bottom == 16 && _glyphSource.top != 1) {
+		_clipRect.top--;
+		_cursor.y--;
+		_glyphSource.top--;
+	}
+
+	GSurface *surface = g_engine->getSpriteObject(_targetSprite)->getSurface();
+	const char *characters = buffer.c_str();
+
+	while (_textPos < _textLength) {
+		byte lead = (byte)characters[_textPos];
+		byte trail = 0;
+		bool doubleByte = false;
+		int32 skipLeft = 0;
+
+		if (lead > 0xA0 && (byte)characters[_textPos + 1] > 0xA0) {
+			_textPos++;
+			trail = (byte)characters[_textPos];
+			doubleByte = true;
+		}
+
+		if (lead == 9 || lead == 0xFE) {
+			lead = 32;
+		} else if (lead == 10 || lead == 0xFF) {
+			_textPos++;
+
+			if (!advanceLine())
+				_textPos = _textLength;
+
+			continue;
+		} else if (lead == 13) {
+			_textPos++;
+			continue;
+		}
+
+		if (_cursor.x >= _clipRect.right) {
+			_textPos++;
+			continue;
+		}
+
+		int32 glyph = _font->getGlyphIndex(lead);
+		int32 glyphEnd;
+		int32 advance;
+
+		if (doubleByte) {
+			glyphEnd = _cursor.x + kChineseGlyphSize;
+			advance = _font->_charExtra + kChineseGlyphSize;
+		} else {
+			int32 glyphLeft = _font->_glyphLeft[glyph];
+			int32 glyphRight = _font->_glyphLeft[glyph + 1];
+
+			_glyphSource.left = glyphLeft;
+			_glyphSource.right = glyphRight;
+			glyphEnd = _cursor.x + glyphRight - glyphLeft;
+			advance = glyphRight - glyphLeft + _font->_charExtra;
+		}
+
+		bool visible = true;
+
+		if (_cursor.x < _clipRect.left) {
+			if (glyphEnd > _clipRect.left) {
+				int32 cut = _clipRect.left - _cursor.x;
+
+				advance -= cut;
+				_glyphSource.left += cut;
+				skipLeft = cut;
+				_cursor.x += cut;
+			} else {
+				visible = false;
+			}
+		}
+
+		if (visible) {
+			if (glyphEnd > _clipRect.right)
+				_glyphSource.right += _clipRect.right - glyphEnd;
+
+			if (doubleByte) {
+				int32 offset = kChineseGlyphBytes * (((trail - 33) & 0x7F) + 94 * ((lead - 33) & 0x7F)) - 9688;
+
+				if (offset < 0)
+					offset += 0x2630;
+
+				const byte *glyphBits = nullptr;
+
+				if (g_engine->getHzk13() && offset + kChineseGlyphBytes <= (int32)g_engine->getHzk13Size())
+					glyphBits = g_engine->getHzk13() + offset;
+				else
+					warning("TextRun::drawChinese(): the glyph at offset %d is outside the font file", offset);
+
+				int32 firstRow = 0;
+				int32 lastRow = kChineseGlyphSize;
+				int32 top = _cursor.y;
+				uint32 color = 0;
+				int embossMode = g_engine->getTextEmbossMode();
+
+				if (embossMode == 1) {
+					color = surface->packColor(0);
+					top -= 2;
+				} else if (embossMode == 2) {
+					color = surface->packColor(0x464646);
+					top -= 2;
+				} else {
+					firstRow = _glyphSource.top - 1;
+					lastRow = _glyphSource.bottom - 1;
+
+					if (lastRow - firstRow == _font->_lineHeight) {
+						firstRow = 0;
+						lastRow = kChineseGlyphSize;
+					}
+
+					if (firstRow < 0)
+						firstRow = 0;
+
+					if (firstRow >= kChineseGlyphSize)
+						firstRow = kChineseGlyphSize - 1;
+
+					if (lastRow > kChineseGlyphSize)
+						lastRow = kChineseGlyphSize;
+
+					color = surface->packColor(_font->_textColor);
+				}
+
+				if (shiftUp) {
+					firstRow = 0;
+					lastRow = kChineseGlyphSize;
+				}
+
+				if (noTop)
+					firstRow = 0;
+
+				top += shift;
+
+				if (glyphBits) {
+					for (int32 row = firstRow; row < lastRow; row++) {
+						int32 y = top + 1 + (row - firstRow);
+
+						for (int32 column = skipLeft; column < kChineseGlyphSize; column++) {
+							if ((glyphBits[2 * row + column / 8] & (0x80 >> (column % 8))) == 0)
+								continue;
+
+							int32 checkX = _cursor.x + column - skipLeft;
+							int32 x = _cursor.x + column;
+
+							if (checkX < surface->getWidth() && y < surface->getHeight()) {
+								surface->putTextPixel(x, y, color);
+
+								if (g_engine->getTextShadow() && y + 1 < surface->getHeight())
+									surface->putTextPixel(x, y + 1, 0);
+							}
+						}
+					}
+				}
+			} else {
+				Rect source = _glyphSource;
+
+				if (_font->_lineCount > 1) {
+					int32 line = _font->_glyphLine[glyph];
+					int32 width = _glyphSource.right - _glyphSource.left;
+					int32 height = _glyphSource.bottom - _glyphSource.top;
+
+					source.left = _glyphSource.left - _font->_lineStartX[line];
+					source.top = _font->_lineTopY[line] + _glyphSource.top - 1;
+					source.right = source.left + width;
+					source.bottom = source.top + height;
+				}
+
+				g_engine->blitSprite(_targetSprite, _font->_spriteHandle, &_cursor, &source, nullptr);
+			}
+		}
+
+		_cursor.x += advance;
+		_textPos++;
+	}
 }
 
 } // End of namespace Gk3

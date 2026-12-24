@@ -24,7 +24,7 @@
 
 #include "gk3/gk3.h"
 #include "gk3/base/notify.h"
-#include "gk3/events/action_event.h"
+#include "gk3/events/game_progress_event.h"
 #include "gk3/game/action_data.h"
 #include "gk3/game/action_mgr.h"
 #include "gk3/game/actor.h"
@@ -359,7 +359,7 @@ bool DialogueSeq::start() {
 	if (dialogueMgr->addLine(line)) {
 		if (line->start()) {
 			dialogueMgr->setSequencePlaying(true);
-			Gk3Engine::sendEventToInterface(ActionEvent::create(9));
+			Gk3Engine::sendEventToInterface(GameProgressEvent::create(9));
 			return true;
 		}
 
@@ -394,7 +394,7 @@ void DialogueSeq::onNotifyTarget(int code) {
 
 	_externalNotify.postAndClear();
 	dialogueMgr->setSequencePlaying(false);
-	Gk3Engine::sendEventToInterface(ActionEvent::create(10));
+	Gk3Engine::sendEventToInterface(GameProgressEvent::create(10));
 	dialogueMgr->removeSeq(this);
 }
 
@@ -730,11 +730,11 @@ void DialogueMgr::clearLinesPlayed() {
 	_linesPlayed.clear();
 }
 
-void DialogueMgr::onGameEvent(int value) {
+void DialogueMgr::onGameProgressEvent(int value) {
 	if (value == 4) {
 		if (_lines.size() != 0) {
 			if (Gk3Engine::isDeveloperMode())
-				warning("DialogueMgr::onGameEvent(): error in script. Scene Exit before dialogue completed");
+				warning("DialogueMgr::onGameProgressEvent(): error in script. Scene Exit before dialogue completed");
 
 			for (uint32 i = 0; i < _seqs.size(); i++)
 				_seqs[i]->stop();
@@ -756,7 +756,7 @@ void DialogueMgr::onGameEvent(int value) {
 		for (uint32 i = 0; i < _seqs.size(); i++) {
 			if (_seqs[i]->getLinesLeft() != 0) {
 				if (Gk3Engine::isDeveloperMode())
-					warning("DialogueMgr::onGameEvent(): error in script. Action ended before dialogue completed");
+					warning("DialogueMgr::onGameProgressEvent(): error in script. Action ended before dialogue completed");
 
 				break;
 			}

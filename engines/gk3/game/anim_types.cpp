@@ -388,6 +388,9 @@ bool AnimBase::parseEntry(int32 frame, const char *section, const char *keyword,
 	}
 
 	if (!Gk3Engine::stringsEqualIgnoreCase(keyword, "SIMPLE")) {
+		if (g_engine->isChineseBuild())
+			return false;
+
 		if (Gk3Engine::stringsEqualIgnoreCase(keyword, "INTERPOLATE")) {
 			setInterpolationEnabled(true);
 			return true;

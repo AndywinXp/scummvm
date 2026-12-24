@@ -34,7 +34,7 @@ public:
 	explicit HookControl(int dynamicCtor);
 	~HookControl() override;
 
-	void dispatchEvent(const RefPtr<ActionEvent> &event) override;
+	void dispatchEvent(const RefPtr<InterfaceEvent> &event) override;
 	int onLeftDown(const Point *point) override;
 	int onMiddleDown(const Point *point) override;
 	int onRightDown(const Point *point) override;

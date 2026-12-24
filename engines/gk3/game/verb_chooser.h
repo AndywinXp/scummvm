@@ -49,8 +49,8 @@ public:
 
 	void onEnable(int value) override;
 	void onDisable(int value) override;
-	void dispatchEvent(const RefPtr<ActionEvent> &event) override;
-	void onGameEvent(int value) override;
+	void dispatchEvent(const RefPtr<InterfaceEvent> &event) override;
+	void onGameProgressEvent(int value) override;
 	void onNotifyTarget(int code) override;
 
 	static VerbChooser *create(NounObject *object, const Point *position, bool topics);

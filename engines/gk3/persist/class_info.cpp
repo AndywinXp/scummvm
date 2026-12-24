@@ -1394,6 +1394,9 @@ void Gk3Engine::registerClasses() {
 		ClassInfo::registerProductionSizes();
 
 	ClassInfo::registerContainedRecords(isDeveloperMode());
+
+	if (isChineseBuild())
+		ClassInfo::registerChineseEdition();
 }
 
 } // End of namespace Gk3

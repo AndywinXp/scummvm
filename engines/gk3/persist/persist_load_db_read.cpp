@@ -103,6 +103,7 @@ bool PersistLoadDb::readMaps(Persist *persist) {
 	const bool defaultFalse = false;
 	bool textFormat = persist->isTextFormat();
 	bool result = true;
+	bool unresolved = false;
 
 	_classSerialMap.clear();
 	_classVector.clear();
@@ -156,6 +157,7 @@ bool PersistLoadDb::readMaps(Persist *persist) {
 			_classVector[i].classInfo = nullptr;
 			_classVector[i].savedSerial = 0;
 			result = false;
+			unresolved = true;
 		} else {
 			_classSerialMap[savedSerial] = found->second;
 			_classVector[i].classInfo = found->second;
@@ -197,6 +199,7 @@ bool PersistLoadDb::readMaps(Persist *persist) {
 		if (classIterator == _classSerialMap.end()) {
 			persist->reportLoadError(1, "Cannot resolve saved class by ID #%u in save-to-RTTI database", classId);
 			result = false;
+			unresolved = true;
 			persist->endObject();
 			continue;
 		}
@@ -211,6 +214,7 @@ bool PersistLoadDb::readMaps(Persist *persist) {
 		} else {
 			persist->reportLoadError(3, "Saved instance of type '%s' is abstract in RTTI - cannot instantiate", info->getName());
 			result = false;
+			unresolved = true;
 			persist->endObject();
 			continue;
 		}
@@ -277,6 +281,7 @@ bool PersistLoadDb::readMaps(Persist *persist) {
 			if (containedIterator == _classSerialMap.end()) {
 				persist->reportLoadError(1, "Cannot resolve contained saved class by ID #%u in save-to-RTTI database", containedClass);
 				result = false;
+				unresolved = true;
 			} else {
 				ClassInfo *containedInfo = containedIterator->second;
 
@@ -313,6 +318,10 @@ bool PersistLoadDb::readMaps(Persist *persist) {
 	}
 
 	persist->leaveState1();
+
+	if (unresolved)
+		persist->setStreamError(kPersistCorruption);
+
 	return result;
 }
 
@@ -407,10 +416,12 @@ bool PersistLoadDb::readObjects(Persist *persist) {
 					LoadedInstanceMap::iterator found = _loadInstanceMap.find(key);
 					if (found == _loadInstanceMap.end()) {
 						persist->reportLoadError(9, "Instance #%d of class '%s' not found in RTTI database", serialId, info->getName());
+						persist->setStreamError(kPersistCorruption);
 						result = false;
 					} else if (!found->second.object) {
 						warning("PersistLoadDb::readObjects(): instance #%u of class '%s' has no object", serialId, info->getName());
 						persist->reportLoadError(9, "Instance #%d of class '%s' not found in RTTI database", serialId, info->getName());
+						persist->setStreamError(kPersistCorruption);
 						result = false;
 					} else {
 						info->getPersistCallback()(found->second.object, persist, savedVersion);

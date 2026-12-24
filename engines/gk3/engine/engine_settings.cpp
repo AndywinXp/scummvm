@@ -19,7 +19,9 @@
  *
  */
 
+#include "audio/mixer.h"
 #include "common/config-manager.h"
+#include "common/system.h"
 #include "common/textconsole.h"
 #include "common/translation.h"
 #include "common/util.h"
@@ -39,6 +41,11 @@
 #include "gk3/graphics/display_config.h"
 #include "gk3/host/registry.h"
 #include "gk3/interface/app.h"
+#include "gk3/interface/caption_mgr.h"
+#include "gk3/interface/layer_mgr.h"
+#include "gk3/interface/options_bar.h"
+#include "gk3/interface/rc_bar.h"
+#include "gk3/interface/rc_bar_popper.h"
 #include "gk3/persist/class_info.h"
 #include "gk3/persist/persist.h"
 #include "gk3/sound/g_sound_mgr.h"
@@ -114,6 +121,221 @@ int Gk3Engine::getChannelVolume(int channel) {
 	return (int)(volume + 0.5);
 }
 
+int Gk3Engine::mapVolumeFromConfig(const char *key, int enginePercent, bool startup) {
+	if (startup && !ConfMan.hasKey(key)) {
+		ConfMan.setInt(key, Registry::mixerVolumeFromPercent(enginePercent));
+		_soundConfigDirty = true;
+		return enginePercent;
+	}
+
+	return Registry::percentFromMixerVolume(ConfMan.getInt(key));
+}
+
+bool Gk3Engine::mapFlagFromConfig(const char *key, bool engineValue, bool inverted, bool startup) {
+	if (startup && !ConfMan.hasKey(key)) {
+		ConfMan.setBool(key, inverted ? !engineValue : engineValue);
+		_soundConfigDirty = true;
+		return engineValue;
+	}
+
+	bool value = ConfMan.getBool(key);
+
+	return inverted ? !value : value;
+}
+
+void Gk3Engine::applySoundConfig(bool startup) {
+	int music = mapVolumeFromConfig("music_volume", _registry->getMusicVolume(), startup);
+	int sfx = mapVolumeFromConfig("sfx_volume", _registry->getSfxVolume(), startup);
+	int dialogue = mapVolumeFromConfig("speech_volume", _registry->getDialogueVolume(), startup);
+	bool musicEnabled = mapFlagFromConfig("music_mute", _registry->getMusicSoundEnabled(), true, startup);
+	bool sfxEnabled = mapFlagFromConfig("sfx_mute", _registry->getSfxSoundEnabled(), true, startup);
+	bool dialogueEnabled = mapFlagFromConfig("speech_mute", _registry->getDialogueSoundEnabled(), true, startup);
+	bool captions = mapFlagFromConfig("subtitles", _registry->getCaptions(), false, startup);
+
+	if (startup) {
+		if (music != _registry->getMusicVolume())
+			_registry->setMusicVolume(music);
+
+		if (sfx != _registry->getSfxVolume()) {
+			_registry->setSfxVolume(sfx);
+			_registry->setAmbientVolume(sfx);
+		}
+
+		if (dialogue != _registry->getDialogueVolume())
+			_registry->setDialogueVolume(dialogue);
+
+		if (musicEnabled != _registry->getMusicSoundEnabled())
+			_registry->setMusicSoundEnabled(musicEnabled);
+
+		if (sfxEnabled != _registry->getSfxSoundEnabled()) {
+			_registry->setSfxSoundEnabled(sfxEnabled);
+			_registry->setAmbientSoundEnabled(sfxEnabled);
+		}
+
+		if (dialogueEnabled != _registry->getDialogueSoundEnabled())
+			_registry->setDialogueSoundEnabled(dialogueEnabled);
+
+		if (captions != _registry->getCaptions())
+			_registry->setCaptions(captions);
+
+		_syncedMusicVolume = music;
+		_syncedSfxVolume = sfx;
+		_syncedDialogueVolume = dialogue;
+		_syncedMusicEnabled = musicEnabled;
+		_syncedSfxEnabled = sfxEnabled;
+		_syncedDialogueEnabled = dialogueEnabled;
+		_syncedCaptions = captions;
+		return;
+	}
+
+	if (music != _syncedMusicVolume) {
+		_syncedMusicVolume = music;
+		_registry->setMusicVolume(music);
+		setChannelVolume(kChannelMusic, music);
+	}
+
+	if (sfx != _syncedSfxVolume) {
+		_syncedSfxVolume = sfx;
+		_registry->setSfxVolume(sfx);
+		_registry->setAmbientVolume(sfx);
+		setChannelVolume(kChannelSfx | kChannelAmbient, sfx);
+	}
+
+	if (dialogue != _syncedDialogueVolume) {
+		_syncedDialogueVolume = dialogue;
+		_registry->setDialogueVolume(dialogue);
+		setChannelVolume(kChannelDialogue, dialogue);
+	}
+
+	if (musicEnabled != _syncedMusicEnabled) {
+		_syncedMusicEnabled = musicEnabled;
+		_registry->setMusicSoundEnabled(musicEnabled);
+		setChannelEnabled(kChannelMusic, musicEnabled);
+	}
+
+	if (sfxEnabled != _syncedSfxEnabled) {
+		_syncedSfxEnabled = sfxEnabled;
+		_registry->setSfxSoundEnabled(sfxEnabled);
+		_registry->setAmbientSoundEnabled(sfxEnabled);
+		setChannelEnabled(kChannelSfx | kChannelAmbient, sfxEnabled);
+	}
+
+	if (dialogueEnabled != _syncedDialogueEnabled) {
+		_syncedDialogueEnabled = dialogueEnabled;
+		_registry->setDialogueSoundEnabled(dialogueEnabled);
+		setChannelEnabled(kChannelDialogue, dialogueEnabled);
+	}
+
+	if (captions != _syncedCaptions) {
+		_syncedCaptions = captions;
+		_registry->setCaptions(captions);
+
+		if (hasCaptionMgr())
+			_app->getLayerMgr()->getCaptionMgr()->setCaptionsEnabled(captions);
+	}
+}
+
+void Gk3Engine::applyMixerSettings() {
+	bool mute = ConfMan.getBool("mute");
+
+	for (int type = Audio::Mixer::kPlainSoundType; type <= Audio::Mixer::kSpeechSoundType; type++) {
+		_mixer->muteSoundType((Audio::Mixer::SoundType)type, mute);
+		_mixer->setVolumeForSoundType((Audio::Mixer::SoundType)type, Audio::Mixer::kMaxMixerVolume);
+	}
+}
+
+void Gk3Engine::refreshSoundControls() {
+	if (!_rcBarPopper)
+		return;
+
+	RCBar *bar = _rcBarPopper->getRCBar();
+
+	if (bar)
+		bar->getOptionsBar()->refreshSoundControls();
+}
+
+void Gk3Engine::syncSoundSettings() {
+	if (_soundSyncActive || !_soundMgr)
+		return;
+
+	_soundSyncActive = true;
+	applySoundConfig(false);
+	applyMixerSettings();
+	refreshSoundControls();
+	_soundSyncActive = false;
+}
+
+void Gk3Engine::mirrorChannelVolume(uint32 channelMask, int percent) {
+	if (_soundSyncActive)
+		return;
+
+	int volume = Registry::mixerVolumeFromPercent(percent);
+
+	if ((channelMask & (kChannelSfx | kChannelAmbient)) != 0 && percent != _syncedSfxVolume) {
+		_syncedSfxVolume = percent;
+		ConfMan.setInt("sfx_volume", volume);
+		_soundConfigDirty = true;
+	}
+
+	if ((channelMask & kChannelDialogue) != 0 && percent != _syncedDialogueVolume) {
+		_syncedDialogueVolume = percent;
+		ConfMan.setInt("speech_volume", volume);
+		_soundConfigDirty = true;
+	}
+
+	if ((channelMask & kChannelMusic) != 0 && percent != _syncedMusicVolume) {
+		_syncedMusicVolume = percent;
+		ConfMan.setInt("music_volume", volume);
+		_soundConfigDirty = true;
+	}
+}
+
+void Gk3Engine::mirrorChannelEnabled(uint32 channelMask, bool enabled) {
+	if (_soundSyncActive)
+		return;
+
+	if ((channelMask & (kChannelSfx | kChannelAmbient)) != 0 && enabled != _syncedSfxEnabled) {
+		_syncedSfxEnabled = enabled;
+		ConfMan.setBool("sfx_mute", !enabled);
+		_soundConfigDirty = true;
+	}
+
+	if ((channelMask & kChannelDialogue) != 0 && enabled != _syncedDialogueEnabled) {
+		_syncedDialogueEnabled = enabled;
+		ConfMan.setBool("speech_mute", !enabled);
+		_soundConfigDirty = true;
+	}
+
+	if ((channelMask & kChannelMusic) != 0 && enabled != _syncedMusicEnabled) {
+		_syncedMusicEnabled = enabled;
+		ConfMan.setBool("music_mute", !enabled);
+		_soundConfigDirty = true;
+	}
+
+	flushSoundConfig();
+}
+
+void Gk3Engine::mirrorCaptions(bool enabled) {
+	if (_soundSyncActive)
+		return;
+
+	if (enabled != _syncedCaptions) {
+		_syncedCaptions = enabled;
+		ConfMan.setBool("subtitles", enabled);
+		_soundConfigDirty = true;
+	}
+
+	flushSoundConfig();
+}
+
+void Gk3Engine::flushSoundConfig() {
+	if (!_soundConfigDirty)
+		return;
+
+	_soundConfigDirty = false;
+	ConfMan.flushToDisk();
+}
+
 double Gk3Engine::logPercentToValue(int percent) {
 	return exp((double)percent * 0.01f * 1.3862944f) * 1.0;
 }
@@ -131,6 +353,10 @@ void Gk3Engine::setFrameRateLimit(int fps) {
 }
 
 void Gk3Engine::applyRegistrySettings() {
+	applySoundConfig(true);
+	applyMixerSettings();
+	flushSoundConfig();
+
 	for (int channel = 16; channel != 0; channel >>= 1) {
 		if (channel != 16) {
 			ChannelSettings &settings = _soundMgr->getChannelMap()[channel];
@@ -280,6 +506,16 @@ void Gk3Engine::applyCommandLine() {
 
 	if (ConfMan.hasKey("gk3_restore"))
 		_startupLoadGame = ConfMan.get("gk3_restore");
+
+	if (!ConfMan.hasKey("gk3_restore") && ConfMan.getInt("save_slot") >= 0) {
+		Common::String target = ConfMan.getActiveDomainName();
+		Common::String fileName = Gk3MetaEngine::getFileOfSlot(target, ConfMan.getInt("save_slot"));
+
+		if (fileName.empty())
+			warning("Gk3Engine::applyCommandLine(): no saved game in slot %d", ConfMan.getInt("save_slot"));
+		else
+			_startupLoadGame = fileName.substr(target.size() + 1);
+	}
 
 	if (ConfMan.hasKey("gk3_restrack") && ConfMan.getBool("gk3_restrack"))
 		_engineFlags |= 0x10000000;

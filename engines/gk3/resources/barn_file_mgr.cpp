@@ -451,7 +451,7 @@ void *BarnFileMgr::getViewPointer(int viewHandle, int32 *size) {
 	byte *pointer = view->getFileView()->getPointer();
 	if (!pointer && view->getFileView()->getSize()) {
 		BarnResource *resource = view->getResource();
-		error("An error occurred while trying to read from a critical data resource (%s).", resource ? resource->getName().c_str() : "");
+		error("%s", Gk3Engine::toUtf8(Common::String::format(Gk3Engine::getExeString(0x138D).c_str(), resource ? resource->getName().c_str() : "")).c_str());
 	}
 
 	return pointer;

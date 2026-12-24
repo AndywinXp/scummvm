@@ -41,7 +41,7 @@ public:
 	explicit ToolTip(int dynamicCtor);
 	~ToolTip() override;
 
-	void dispatchEvent(const RefPtr<ActionEvent> &event) override;
+	void dispatchEvent(const RefPtr<InterfaceEvent> &event) override;
 	int onMouseMove(const Point *point) override;
 	void setVisible(bool visible) override;
 	void draw(int surface, const RectList *clip) override;

@@ -120,7 +120,7 @@ void GameHelpText::draw(int surface, const RectList *clip) {
 	Rect rect = _rect;
 	RectList clipped;
 	if (clip->clip(&rect, &clipped)) {
-		int32 step = _font->getLineHeight() + _font->getLineExtra();
+		int32 step = _font->getLineHeight() + _font->getLineExtra() + (g_engine->isChineseBuild() ? 1 : 0);
 
 		for (uint32 clipIndex = 0; clipIndex < clipped.getCount(); clipIndex++) {
 			Rect clipRect = clipped.getRect(clipIndex);

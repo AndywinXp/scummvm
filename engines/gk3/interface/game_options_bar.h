@@ -46,6 +46,7 @@ public:
 	void show();
 	void onGlideToggled();
 	void onCaptionsToggled();
+	void refreshCaptionsButton();
 
 	static void openControlsLayer();
 

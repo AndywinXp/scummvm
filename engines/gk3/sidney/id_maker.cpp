@@ -86,7 +86,9 @@ void IDMaker::serializeFieldsCallback(IDMaker *object, Persist *persist, int ver
 }
 
 void IDMaker::serializeFields(Persist *persist, int version) {
-	Persist::persistValue(persist, "mName", &_name);
+	if (!g_engine->isChineseBuild())
+		Persist::persistValue(persist, "mName", &_name);
+
 	persist->comment("member: type=%s, owner type=%s", "SidneyTextControl", "IDMaker");
 	persist->comment("member: type=%s, owner type=%s", "SidneyTextControl", "IDMaker");
 	persist->comment("member: type=%s, owner type=%s", "SidneyControl", "IDMaker");

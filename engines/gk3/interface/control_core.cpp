@@ -742,20 +742,36 @@ void CyclerControl::update(uint32 now) {
 	if (frames > 1 && _cycling && _visible && _nextUpdate <= now) {
 		int32 steps = 0;
 
-		if (!_currentFrame)
-			_nextUpdate = now;
-
-		if (_nextUpdate <= now) {
+		if (g_engine->isChineseBuild()) {
 			int32 frameRate = _sequence->getFrameRate();
 			if (frameRate == 0) {
 				warning("CyclerControl::update(): the frame rate is zero");
 				return;
 			}
 
-			do {
-				steps++;
-				_nextUpdate += 1000 / frameRate;
-			} while (_nextUpdate <= now);
+			uint32 next = _nextUpdate + 1000 / frameRate;
+
+			if (next < now)
+				next = now;
+
+			_nextUpdate = next;
+			steps = 1;
+		} else {
+			if (!_currentFrame)
+				_nextUpdate = now;
+
+			if (_nextUpdate <= now) {
+				int32 frameRate = _sequence->getFrameRate();
+				if (frameRate == 0) {
+					warning("CyclerControl::update(): the frame rate is zero");
+					return;
+				}
+
+				do {
+					steps++;
+					_nextUpdate += 1000 / frameRate;
+				} while (_nextUpdate <= now);
+			}
 		}
 
 		for (int32 step = 0; step < steps; step++) {
@@ -932,7 +948,13 @@ void FadingTextControl::draw(int surface, const RectList *clip) {
 	if (clip->clip(&rect, &clipped)) {
 		for (uint32 i = 0; i < clipped.getCount(); i++) {
 			g_engine->fillSpriteRectFactor(surface, _backColor, &clipped.getRect(i), _backOpacity);
-			_font->drawString(surface, &position, 4, text, fitLength, &clipped.getRect(i), &_blitFx);
+			if (g_engine->isChineseBuild()) {
+				g_engine->setTextShadow(true);
+				_font->drawString(surface, &position, 4, text, fitLength, nullptr, &_blitFx);
+				g_engine->setTextShadow(false);
+			} else {
+				_font->drawString(surface, &position, 4, text, fitLength, &clipped.getRect(i), &_blitFx);
+			}
 		}
 	}
 

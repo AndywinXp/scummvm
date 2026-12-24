@@ -71,6 +71,9 @@ void HolyScene::setupCamera() {
 }
 
 void HolyScene::init() {
+	if (g_engine->isChineseBuild())
+		return;
+
 	WaitCursor waitCursor;
 	Actor *actor = g_engine->getApp()->getAnimator()->findActorById(79);
 	if (actor)

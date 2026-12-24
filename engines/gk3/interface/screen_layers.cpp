@@ -191,7 +191,7 @@ int CloseUpLayer::onKeyDown(int key, int modifiers) {
 	return forwardKeyEvent(key, modifiers, &EventHandler::onKeyDown);
 }
 
-void CloseUpLayer::onGameEvent(int value) {
+void CloseUpLayer::onGameProgressEvent(int value) {
 	if (value == 8) {
 		if (!g_engine->getApp()->getFlagMgr()->egoHasItem(_item)) {
 			for (int i = 0; i < 30; i++) {
@@ -378,6 +378,9 @@ void DeathLayer::serializeFields(Persist *persist, int version) {
 }
 
 void DeathLayer::onEvent(int id) {
+	if (g_engine->isChineseBuild())
+		return;
+
 	if (id == 1126 || id == 1128) {
 		updateRestoreButton();
 	} else if (id == 1127) {

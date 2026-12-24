@@ -22,7 +22,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/events/action_event.h"
+#include "gk3/events/interface_event.h"
 #include "gk3/game/game_state.h"
 #include "gk3/game/state_lock.h"
 #include "gk3/host/registry.h"
@@ -234,7 +234,7 @@ void MovieControl::openMovie() {
 			_movie->setDestRect(&rect);
 			applyTransparency();
 		} else if (!g_engine->getMovieControlWarnedMissing()) {
-			g_engine->errorBox(Common::String::format("Cannot play movie %s, perhaps the game has not been installed correctly.", _movieName.c_str()));
+			g_engine->errorBox(Common::String::format(Gk3Engine::toUtf8(Gk3Engine::getExeString(0x138C)).c_str(), _movieName.c_str()));
 			g_engine->setMovieControlWarnedMissing(true);
 		}
 	}
@@ -350,7 +350,7 @@ void MovieLayer::play(const char *name, const Notify *notify, bool fullScreen, b
 			static_cast<GBinkMovie *>(_movie)->setScaleMode(g_engine->getRegistry()->getStretchState());
 	} else {
 		if (warnIfMissing && !g_engine->getMovieLayerWarnedMissing()) {
-			g_engine->errorBox(Common::String::format("Cannot play movie %s, perhaps the game has not been installed correctly.", name));
+			g_engine->errorBox(Common::String::format(Gk3Engine::toUtf8(Gk3Engine::getExeString(0x138C)).c_str(), name));
 			g_engine->setMovieLayerWarnedMissing(true);
 		}
 
@@ -471,10 +471,10 @@ void MovieLayer::onLayerDeactivated(Layer *layer, Layer *other) {
 	closeMovie();
 }
 
-void MovieLayer::dispatchEvent(const RefPtr<ActionEvent> &event) {
+void MovieLayer::dispatchEvent(const RefPtr<InterfaceEvent> &event) {
 	Layer::dispatchEvent(event);
 
-	ActionEvent *action = event.get();
+	InterfaceEvent *action = event.get();
 	if (action && action->getId() == 1128 && isTop()) {
 		if (_movie) {
 			Notify started(this, 1);

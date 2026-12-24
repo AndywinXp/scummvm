@@ -41,6 +41,7 @@
 #include "gk3/interface/rc_bar.h"
 #include "gk3/interface/ui_translator.h"
 #include "gk3/persist/class_info.h"
+#include "gk3/persist/game_saver.h"
 #include "gk3/persist/persist.h"
 
 namespace Gk3 {
@@ -98,6 +99,7 @@ void UITranslator::setKeyBinding(int index, int keyCode) {
 
 	_keys[index] = keyCode;
 	g_engine->getRegistry()->setKeyBinding(index, (byte)keyCodeToVirtualKey(keyCode));
+	g_engine->mirrorKeyBinding(index, keyCode);
 }
 
 int UITranslator::getKeyBinding(int index) const {
@@ -165,6 +167,12 @@ int UITranslator::onKeyDown(int key, int modifiers) {
 				}
 			}
 		} else if (topLayerIndex == 15 && app->getGameState()->isIdleState()) {
+			if (g_engine->isChineseBuild()) {
+				VerbChooser::closeCurrent();
+				app->getLayerMgr()->push(8, 1);
+				return 1;
+			}
+
 			if (!app->getStageMgr()->getVerbModal()) {
 				app->getLayerMgr()->push(8, 1);
 				return 1;
@@ -174,7 +182,21 @@ int UITranslator::onKeyDown(int key, int modifiers) {
 		return 0;
 	case 3:
 	case 4:
-		if (topLayerIndex != 0 && topLayerIndex != 4 && topLayerIndex != 12) {
+		if (g_engine->isChineseBuild()) {
+			if (topLayerIndex == 12 || topLayerIndex == 15) {
+				app->getLayerMgr()->push(13, 0);
+				return 1;
+			}
+
+			if (topLayerIndex == 13) {
+				app->getLayerMgr()->popIfTopMode1(13);
+				return 1;
+			}
+
+			return 0;
+		}
+
+		if (topLayerIndex != 0&& (topLayerIndex != 4 || g_engine->isPortugueseBuild()) && topLayerIndex != 12) {
 			if (topLayerIndex == 13) {
 				app->getLayerMgr()->popIfTopMode1(13);
 				return 1;
@@ -192,14 +214,13 @@ int UITranslator::onKeyDown(int key, int modifiers) {
 		return 0;
 	case 5:
 		if (canQuickSave(topLayerIndex))
-			app->getGenerics()->saveGame("fastsave", "(Quick Save)");
+			app->getGenerics()->saveGame("fastsave", Gk3Engine::getExeString(0x3F2).c_str());
 
 		return 1;
 	case 6:
 		if (canQuickLoad(topLayerIndex)) {
-			Common::String fileName = Common::String::format("%s-fastsave.gk3", ConfMan.getActiveDomainName().c_str());
-			if (g_system->getSavefileManager()->exists(fileName))
-				app->getGenerics()->loadGame(fileName.c_str());
+			if (g_system->getSavefileManager()->exists(GameSaver::makeSaveFilePath("fastsave")))
+				app->getGenerics()->loadGame("fastsave");
 		}
 
 		return 1;
@@ -232,8 +253,12 @@ int UITranslator::onKeyDown(int key, int modifiers) {
 			return 0;
 
 		if (app->getGameState()->isIdleState()) {
-			if (!app->getStageMgr()->getVerbModal())
+			if (g_engine->isChineseBuild()) {
+				VerbChooser::closeCurrent();
 				app->getLayerMgr()->push(6, 1);
+			} else if (!app->getStageMgr()->getVerbModal()) {
+				app->getLayerMgr()->push(6, 1);
+			}
 		}
 
 		return 1;
@@ -243,6 +268,9 @@ int UITranslator::onKeyDown(int key, int modifiers) {
 }
 
 bool UITranslator::canQuickSave(int layerIndex) {
+	if (g_engine->isChineseBuild())
+		return !RCBar::isBusy() && layerIndex != 0 && (layerIndex <= 1 || (layerIndex > 3 && layerIndex != 9 && layerIndex != 11 && layerIndex != 14 && layerIndex != 20));
+
 	if (RCBar::isBusy() || VerbChooser::isOpen() || g_engine->getApp()->getStageMgr()->getCurrentLocation() == 69)
 		return false;
 
@@ -253,6 +281,9 @@ bool UITranslator::canQuickSave(int layerIndex) {
 }
 
 bool UITranslator::canQuickLoad(int layerIndex) {
+	if (g_engine->isChineseBuild())
+		return layerIndex != 0 && layerIndex != 14 && layerIndex != 20;
+
 	return g_engine->getApp()->getGameState()->isIdleState() && layerIndex && layerIndex != 12 && layerIndex != 14 && layerIndex != 20;
 }
 

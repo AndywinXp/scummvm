@@ -23,7 +23,7 @@
 
 #include "gk3/gk3.h"
 #include "gk3/base/notify.h"
-#include "gk3/events/action_event.h"
+#include "gk3/events/interface_event.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/button_spec.h"
 #include "gk3/interface/cursor.h"
@@ -331,8 +331,8 @@ void StackedHookControl::popHook() {
 	enableTop();
 }
 
-void StackedHookControl::dispatchEvent(const RefPtr<ActionEvent> &event) {
-	ActionEvent *action = event.get();
+void StackedHookControl::dispatchEvent(const RefPtr<InterfaceEvent> &event) {
+	InterfaceEvent *action = event.get();
 	if (action && action->getId() > 1124) {
 		for (uint32 i = 0; i + 1 < _hookStack.size(); i++)
 			_hookStack[i]->dispatchEvent(event);

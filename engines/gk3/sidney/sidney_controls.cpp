@@ -470,8 +470,23 @@ void SidneyMenuName::renderSprites() {
 	Rect clip(0, 1, width, barHeight - 2);
 	Point textPosition(8, 0);
 
+	if (g_engine->isChineseBuild()) {
+		clip.bottom = barHeight + 3;
+		textPosition.y = -3;
+	}
+
+	if (g_engine->isChineseBuild())
+		g_engine->setTextEmbossMode(1);
+
 	enabledFont->drawString(_enabledSprite.getHandle(), &textPosition, 4, _text.c_str(), -1, &clip, nullptr);
+
+	if (g_engine->isChineseBuild())
+		g_engine->setTextEmbossMode(2);
+
 	disabledFont->drawString(_disabledSprite.getHandle(), &textPosition, 4, _text.c_str(), -1, &clip, nullptr);
+
+	if (g_engine->isChineseBuild())
+		g_engine->setTextEmbossMode(0);
 
 	Point arrowPosition(textSize.x + 11, 3);
 
@@ -859,7 +874,7 @@ void SidneyTextControl::draw(int surface, const RectList *clip) {
 	if (clip->clip(&rect, &clipped)) {
 		for (uint32 i = 0; i < clipped.getCount(); i++) {
 			if (_center) {
-				Rect textRect(position.x, position.y, size.x + position.x, size.y + position.y - 1);
+				Rect textRect(position.x, position.y, size.x + position.x, size.y + position.y - (g_engine->isChineseBuild() ? 0 : 1));
 				Rect visible;
 
 				if (!visible.intersect(&clipped.getRect(i), &textRect))

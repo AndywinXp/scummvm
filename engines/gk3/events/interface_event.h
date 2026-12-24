@@ -19,8 +19,8 @@
  *
  */
 
-#ifndef GK3_EVENTS_ACTION_EVENT_H
-#define GK3_EVENTS_ACTION_EVENT_H
+#ifndef GK3_EVENTS_INTERFACE_EVENT_H
+#define GK3_EVENTS_INTERFACE_EVENT_H
 
 #include "common/scummsys.h"
 
@@ -28,12 +28,12 @@
 
 namespace Gk3 {
 
-class ActionEvent {
+class InterfaceEvent {
 public:
-	ActionEvent(int id, int category) : _id(id), _category(category) {}
-	virtual ~ActionEvent();
+	InterfaceEvent(int id, int category) : _id(id), _category(category) {}
+	virtual ~InterfaceEvent();
 
-	static RefPtr<ActionEvent> create(int id);
+	static RefPtr<InterfaceEvent> create(int id);
 
 	int getId() const { return _id; }
 	int getCategory() const { return _category; }
@@ -45,4 +45,4 @@ protected:
 
 } // End of namespace Gk3
 
-#endif // GK3_EVENTS_ACTION_EVENT_H
+#endif // GK3_EVENTS_INTERFACE_EVENT_H

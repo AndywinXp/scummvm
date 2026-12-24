@@ -42,6 +42,8 @@ public:
 	bool clipLine();
 
 private:
+	void drawChinese();
+
 	Font *_font;
 	int _targetSprite;
 	Point _origin;

@@ -421,10 +421,8 @@ Actor *Gk3Engine::getActorByName(const char *name, bool *isEgo, bool mustBeChara
 	if (isEgo)
 		*isEgo = false;
 
-	if (!getCharacterIndexByName(name) && mustBeCharacter) {
-		if (isDeveloperMode())
-			warning("Error: who the hell is '%s'?", name);
-
+	if (isDeveloperMode() && mustBeCharacter && !getCharacterIndexByName(name)) {
+		warning("Error: who the hell is '%s'?", name);
 		return nullptr;
 	}
 

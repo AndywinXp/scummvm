@@ -203,7 +203,7 @@ bool SidneyTranslateScreen::translateFile(SidneyFile *file) {
 		Point position(-1, -1);
 
 		_sidneyMgr->showMessageBox(_sidneyText->getString("NotTranslatable", ""), 1, true, &position);
-	} else if (fileType == 30 && g_engine->getApp()->getStageMgr()->getEgo() == 507) {
+	} else if (!g_engine->isChineseBuild() && fileType == 30 && g_engine->getApp()->getStageMgr()->getEgo() == 507) {
 		_sidneyMgr->queueMsg("02O4Z2ZZ81", nullptr, 1, true, true);
 	} else {
 		translated = true;
@@ -290,7 +290,7 @@ void SidneyTranslateScreen::onNotifyTarget(int code) {
 		} else {
 			switch (code) {
 			case 10:
-				if (_curFileType == 30 && g_engine->getApp()->getStageMgr()->getEgo() == 507)
+				if (!g_engine->isChineseBuild() && _curFileType == 30 && g_engine->getApp()->getStageMgr()->getEgo() == 507)
 					_sidneyMgr->queueMsg("02O4Z2ZZ81", nullptr, 1, true, true);
 				else
 					_translateWindow.translateNow();

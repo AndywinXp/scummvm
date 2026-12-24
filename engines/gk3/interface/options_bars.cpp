@@ -170,6 +170,16 @@ void GameOptionsBar::onCaptionsToggled() {
 
 	g_engine->getApp()->getLayerMgr()->getCaptionMgr()->setCaptionsEnabled(value);
 	g_engine->getRegistry()->setCaptions(value);
+	g_engine->mirrorCaptions(value);
+}
+
+void GameOptionsBar::refreshCaptionsButton() {
+	bool enabled = g_engine->getApp()->getLayerMgr()->getCaptionMgr()->isCaptionsEnabled();
+
+	if (_captions && _captions->isDown() == enabled) {
+		_captions->toggle();
+		_captions->invalidate();
+	}
 }
 
 void GameOptionsBar::openControlsLayer() {

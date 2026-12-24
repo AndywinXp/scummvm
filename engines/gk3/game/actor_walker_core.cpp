@@ -28,7 +28,7 @@
 #include "gk3/base/matrix4x3.h"
 #include "gk3/base/vector3.h"
 #include "gk3/dev/report_scope.h"
-#include "gk3/events/action_event.h"
+#include "gk3/events/game_progress_event.h"
 #include "gk3/game/actor.h"
 #include "gk3/game/actor_schedule.h"
 #include "gk3/game/actor_walker.h"
@@ -66,7 +66,7 @@ static const float kRadiansToDegrees = 57.295776f;
 static const float kUnsetHeading = 2147483648.0f;
 static const uint32 kClownShoeColor = 2039778;
 static const float kClownShoesScaleX = 1.5f;
-static const float kClownShoesScaleY = 2.4f;
+static const float kClownShoesScaleY = 2.2f;
 static const float kClownShoesScaleZ = 1.5f;
 
 AnimHi::AnimHi() {
@@ -274,7 +274,7 @@ void ActorWalker::serializeFields(Persist *persist, int version) {
 	Persist::persistValue(persist, "mCurWalkState", &_curWalkState, &defaultZeroInt);
 	persist->persistAnimRefText("mCurWalkAnimPtr", (void **)&_curWalkAnim, &defaultAnimRefNone);
 
-	for (int vectorIndex = 0; vectorIndex < 2; vectorIndex++) {
+	for (int vectorIndex = 0; vectorIndex < (g_engine->isChineseBuild() ? 0 : 2); vectorIndex++) {
 		Common::Array<Vec3> *positions = vectorIndex == 0 ? &_startOriginPositions : &_contOriginPositions;
 		PersistScope scope(persist, vectorIndex == 0 ? "mStartOriginPositions" : "mContOriginPositions", 3);
 		int32 count = (int32)positions->size();
@@ -362,7 +362,12 @@ void ActorWalker::serializeFields(Persist *persist, int version) {
 	Persist::persistBool(persist, "clownShoes", &savedClownShoes);
 
 	if (!persist->isSaving()) {
-		_characterData = g_engine->getApp()->getStageMgr()->findCharacter(_parent->getName());
+		if (_parent)
+			_characterData = g_engine->getApp()->getStageMgr()->findCharacter(_parent->getName());
+		else
+			warning("ActorWalker::serializeFields(): the walker has no parent actor");
+
+
 		_modelAnim = nullptr;
 		_modelAnimFlag = false;
 		_clownShoes = false;
@@ -409,7 +414,7 @@ bool ActorWalker::loadWalkAnimations(const char *startAnim, const char *contAnim
 
 	initAnimHi(_anims[kWalkAnimStart], &_animHi, true);
 
-	if (_parent->getNoun() == kHeadingModelNoun) {
+	if (!g_engine->isChineseBuild() && _parent->getNoun() == kHeadingModelNoun) {
 		GAnim *startAnimation = _anims[kWalkAnimStart];
 
 		startAnimation->touch();
@@ -864,15 +869,20 @@ void ActorWalker::updateFloorHeight(bool clamp) {
 	if (clamp && floorClamp) {
 		float y = _curPos.y;
 
-		if (_parent->getNoun() == kHeadingModelNoun && floorClamp == 5 && _animHi.headingModelUsed) {
+		if (floorClamp == 5 && _animHi.headingModelUsed && (g_engine->isChineseBuild() || _parent->getNoun() == kHeadingModelNoun)) {
 			float point[3];
 
 			if (findFloor(&_curPos.x, filter, point, &_curFloorName)) {
 				bool resolved = false;
 
-				point[1] = point[1] - _characterData->shoeThickness;
+				if (g_engine->isChineseBuild()) {
+					y = point[1] + _animHi.startWalkFrame0Pos.y;
+					resolved = true;
+				} else {
+					point[1] = point[1] - _characterData->shoeThickness;
+				}
 
-				if (!_modelAnimFlag && _curWalkAnim) {
+				if (!resolved && !_modelAnimFlag && _curWalkAnim) {
 					Common::Array<Vec3> *origins = nullptr;
 
 					if (_curWalkAnimType == kWalkAnimStart)
@@ -1096,7 +1106,7 @@ void ActorWalker::finishWalkState() {
 	updateFloorHeight(true);
 	_havePendingWalkTo = false;
 	_curWalkState = kWalkStateDone;
-	Gk3Engine::sendEventToInterface(ActionEvent::create(15));
+	Gk3Engine::sendEventToInterface(GameProgressEvent::create(15));
 	setNotify(nullptr);
 }
 

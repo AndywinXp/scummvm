@@ -46,7 +46,7 @@ ActionSkipper::ActionSkipper() : HookControl(g_engine->getScreenRect()) {
 	_owner->addChildFirst(this, true);
 
 	App *app = g_engine->getApp();
-	if (!app->getCamera()->isCinematicsEnabled() && app->getLayerMgr()->getTopLayerIndex() == 15)
+	if (!app->getCamera()->isCinematicsEnabled() && (g_engine->isChineseBuild() || app->getLayerMgr()->getTopLayerIndex() == 15))
 		setHook(g_engine->getApp()->getCamera(), true);
 
 	setCursorByName("c_playaction");

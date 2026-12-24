@@ -273,14 +273,16 @@ void ScrollBar::serializeFields(Persist *persist, int version) {
 	if (!persist->isSaving()) {
 		rebuildThumbSprite(_thumbSprite.getSize());
 
-		double offset = 0.0;
+		if (!g_engine->isChineseBuild()) {
+			double offset = 0.0;
 
-		if (_maxPosition != 0)
-			offset = (double)_sliderRange * (double)_thumbPosition / (double)_maxPosition;
+			if (_maxPosition != 0)
+				offset = (double)_sliderRange * (double)_thumbPosition / (double)_maxPosition;
 
-		Point position(_sliderOrigin.x, _sliderOrigin.y + (int32)(int64)offset);
+			Point position(_sliderOrigin.x, _sliderOrigin.y + (int32)(int64)offset);
 
-		_thumb->moveTo(&position);
+			_thumb->moveTo(&position);
+		}
 	}
 }
 

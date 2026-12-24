@@ -50,7 +50,7 @@ public:
 	explicit DialogueMgr(int dynamicCtor);
 	~DialogueMgr() override;
 
-	void onGameEvent(int value) override;
+	void onGameProgressEvent(int value) override;
 
 	void playDialogue(const char *lineId, const Notify *notify, int numLines, bool doFidgets);
 	void continueDialogue(const Notify *notify, int numLines, bool doFidgets);

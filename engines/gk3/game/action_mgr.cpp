@@ -27,7 +27,7 @@
 #include "gk3/base/callback_mgr.h"
 #include "gk3/base/vec3.h"
 #include "gk3/dev/report_scope.h"
-#include "gk3/events/action_event.h"
+#include "gk3/events/game_progress_event.h"
 #include "gk3/game/action_mgr.h"
 #include "gk3/game/actor.h"
 #include "gk3/game/actor_fidget.h"
@@ -380,7 +380,10 @@ bool ActionMgr::playAction(int noun, int verb, NounObject *object, bool warn, bo
 				entry.verb = kTalkVerb;
 				entry.caseId = kAllCase;
 				_currentAction = entry;
-				_currentState = 3;
+
+				if (!g_engine->isChineseBuild())
+					_currentState = 3;
+
 				makeNotify(&notify, 3);
 				g_engine->postNotify(&notify);
 				started = true;
@@ -689,7 +692,7 @@ void ActionMgr::startScript() {
 		debug("%s: %04d-%02d-%02d %02d:%02d:%02d \\\\%s: Timeblock:%s Room:%s  %s %s %s", _triggerLogPath.c_str(), now.tm_year + 1900, now.tm_mon + 1, now.tm_mday, now.tm_hour, now.tm_min, now.tm_sec, Gk3Engine::getComputerName(), timeblock, location, Gk3Engine::nounToString(_currentAction.noun).c_str(), Gk3Engine::verbToString(_currentAction.verb), Gk3Engine::getCaseName(_currentAction.caseId));
 	}
 
-	Gk3Engine::sendEventToInterface(ActionEvent::create(7));
+	Gk3Engine::sendEventToInterface(GameProgressEvent::create(7));
 
 	Common::String name = "NVC Action";
 
@@ -742,7 +745,8 @@ void ActionMgr::afterScript() {
 			warning("ActionMgr::afterScript(): no fingerprint layer");
 		}
 
-		_currentState = 4;
+		if (!g_engine->isChineseBuild())
+			_currentState = 4;
 	}
 
 	Notify notify;
@@ -789,7 +793,7 @@ void ActionMgr::clearAction() {
 		}
 	}
 
-	Gk3Engine::sendEventToInterface(ActionEvent::create(8));
+	Gk3Engine::sendEventToInterface(GameProgressEvent::create(8));
 }
 
 void ActionMgr::saveSnapshot() {

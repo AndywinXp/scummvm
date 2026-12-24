@@ -113,7 +113,7 @@ private:
 	void deleteAllStageTimers();
 	bool persistTimers(Persist *persist, const char *name, int32 kind);
 	static void snapshotScreenForTransition();
-	static void sendActionEvent(int eventId);
+	static void sendInterfaceEvent(int eventId);
 
 	OwnedStage _stage;
 	int _currentLocation;

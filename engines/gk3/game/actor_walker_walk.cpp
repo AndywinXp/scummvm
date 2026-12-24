@@ -25,7 +25,7 @@
 #include "gk3/anim/g_anim.h"
 #include "gk3/base/vec2.h"
 #include "gk3/base/vector3.h"
-#include "gk3/events/action_event.h"
+#include "gk3/events/game_progress_event.h"
 #include "gk3/game/action_mgr.h"
 #include "gk3/game/actor.h"
 #include "gk3/game/actor_fidget.h"
@@ -818,7 +818,7 @@ void ActorWalker::startWalkRequest(const WalkToInfo *info, bool morph) {
 		_parent->setState(2);
 	} else {
 		_parent->setState(1);
-		g_engine->getApp()->getAnimator()->stopAnimByActor(_parent, 65534, 1);
+		g_engine->getApp()->getAnimator()->stopAnimByActor(_parent, 65534, !g_engine->isChineseBuild());
 	}
 
 	startWalk(info, morph);
@@ -1084,7 +1084,7 @@ void ActorWalker::beginMorphToStart() {
 
 void ActorWalker::takeOff() {
 	_curWalkState = kWalkStateTakeOff;
-	Gk3Engine::sendEventToInterface(ActionEvent::create(14));
+	Gk3Engine::sendEventToInterface(GameProgressEvent::create(14));
 
 	Vec2 delta;
 
@@ -1172,7 +1172,7 @@ float ActorWalker::distanceToPathEnd(const float *position) {
 
 void ActorWalker::endWalk(bool snap) {
 	_curWalkState = kWalkStateDone;
-	Gk3Engine::sendEventToInterface(ActionEvent::create(15));
+	Gk3Engine::sendEventToInterface(GameProgressEvent::create(15));
 
 	if (_havePendingWalkTo) {
 		_havePendingWalkTo = false;

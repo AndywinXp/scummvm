@@ -24,6 +24,7 @@
 #include "common/language.h"
 #include "common/system.h"
 #include "common/textconsole.h"
+#include "common/util.h"
 
 #include "gk3/gk3.h"
 #include "gk3/dev/debug_flag.h"
@@ -332,6 +333,14 @@ void Registry::setMusicVolume(int volume) {
 	setInt(kSectionSound, "Music Volume", volume);
 }
 
+int Registry::percentFromMixerVolume(int mixerVolume) {
+	return (CLIP<int>(mixerVolume, 0, Audio::Mixer::kMaxMixerVolume) * 100 + Audio::Mixer::kMaxMixerVolume / 2) / Audio::Mixer::kMaxMixerVolume;
+}
+
+int Registry::mixerVolumeFromPercent(int percent) {
+	return CLIP<int>(percent, 0, 100) * Audio::Mixer::kMaxMixerVolume / 100;
+}
+
 int Registry::getSoundDataRate() const {
 	return getInt(kSectionSound, "Sound Data Rate", 44100);
 }
@@ -435,6 +444,9 @@ void Registry::setCameraGlide(bool value) {
 }
 
 bool Registry::getCaptions() const {
+	if (g_engine->isKoreanBuild())
+		return getBool(kSectionEngine, "Captions", true);
+
 	return getBool(kSectionEngine, "Captions", !g_system->getMixer()->isReady());
 }
 

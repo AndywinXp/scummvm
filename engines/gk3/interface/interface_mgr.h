@@ -32,7 +32,7 @@
 
 namespace Gk3 {
 
-class ActionEvent;
+class InterfaceEvent;
 class ClassInfo;
 class Control;
 class Cursor;
@@ -75,7 +75,7 @@ public:
 	void updateToolTipAtMouse();
 	void invalidateCursorAndToolTip(Control *control);
 	int onMouseMove(const Point *point);
-	void dispatchEvent(const RefPtr<ActionEvent> &event);
+	void dispatchEvent(const RefPtr<InterfaceEvent> &event);
 	int pollKeys();
 	void draw(int surface, const RectList *clip);
 	int onMiddleClick(const Point *point, int buttons);

@@ -42,7 +42,7 @@ public:
 
 	void enable() override;
 	void disable() override;
-	void dispatchEvent(const RefPtr<ActionEvent> &event) override;
+	void dispatchEvent(const RefPtr<InterfaceEvent> &event) override;
 	void onLayerActivated(Layer *layer, Layer *other) override;
 	void onScreenSizeChanged(const Point *size, const Rect *designRect, const Rect *screenRect) override;
 

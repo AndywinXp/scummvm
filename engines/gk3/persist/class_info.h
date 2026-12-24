@@ -83,8 +83,10 @@ public:
 	int32 getNativeSize() const { return _nativeSize; }
 	void setContainedRecords(const ContainedRecord *records, int32 count);
 	void setInstanceSize(int32 instanceSize) { _instanceSize = instanceSize; }
+	void setVersion(int32 version) { _version = version; }
 	static void registerNativeSizes();
 	static void registerProductionSizes();
+	static void registerChineseEdition();
 	static void registerContainedRecords(bool developerMode);
 	static void unregisterRange(void *start, size_t size);
 	const ContainedRecord *getContainedRecords() const { return _containedRecords; }

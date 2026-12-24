@@ -23,7 +23,12 @@
 #define GK3_GRAPHICS_FONT_MGR_H
 
 #include "common/array.h"
+#include "common/fs.h"
 #include "common/scummsys.h"
+
+namespace Graphics {
+class Font;
+}
 
 namespace Gk3 {
 
@@ -35,9 +40,18 @@ public:
 	virtual ~FontMgr();
 
 	Font *getFont(const char *name);
+	Graphics::Font *getTtf(int32 pixelSize, bool *isFallback);
 
 private:
+	Graphics::Font *loadGulim(int32 pixelSize);
+	bool findGulimFile(const Common::FSNode &directory, int depth);
+
 	Common::Array<Font *> _fonts;
+	Common::Array<int32> _ttfSizes;
+	Common::Array<Graphics::Font *> _ttfFonts;
+	Common::Array<bool> _ttfFallbacks;
+	Common::FSNode _gulimFile;
+	bool _gulimSearched;
 };
 
 } // End of namespace Gk3

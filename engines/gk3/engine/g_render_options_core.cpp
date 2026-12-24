@@ -44,6 +44,12 @@ GRenderOptions::GRenderOptions() {
 }
 
 float GRenderOptions::getDefaultGamma() {
+	if (g_engine->isChineseBuild()) {
+		HwDeviceInfo *chineseDeviceInfo = g_engine->getHwDeviceInfo();
+
+		return chineseDeviceInfo ? chineseDeviceInfo->caps.defaultGamma : 1.0f;
+	}
+
 	if (_defaultGamma < 0.0f) {
 		HwDeviceInfo *deviceInfo = g_engine->getHwDeviceInfo();
 

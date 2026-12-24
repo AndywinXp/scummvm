@@ -22,16 +22,16 @@
 #ifndef GK3_EVENTS_CURSOR_TIME_EVENT_H
 #define GK3_EVENTS_CURSOR_TIME_EVENT_H
 
-#include "gk3/events/action_event.h"
+#include "gk3/events/interface_event.h"
 
 namespace Gk3 {
 
-class CursorTimeEvent : public ActionEvent {
+class CursorTimeEvent : public InterfaceEvent {
 public:
-	CursorTimeEvent(int id, int eventTime) : ActionEvent(id, 2), _time(eventTime) {}
+	CursorTimeEvent(int id, int eventTime) : InterfaceEvent(id, 2), _time(eventTime) {}
 	~CursorTimeEvent() override;
 
-	static RefPtr<ActionEvent> create(int id, int eventTime);
+	static RefPtr<InterfaceEvent> create(int id, int eventTime);
 
 	int getTime() const { return _time; }
 

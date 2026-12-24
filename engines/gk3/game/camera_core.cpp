@@ -25,8 +25,9 @@
 #include "gk3/gk3.h"
 #include "gk3/base/notify.h"
 #include "gk3/base/vector3.h"
-#include "gk3/events/action_event.h"
-#include "gk3/events/event1029.h"
+#include "gk3/events/game_progress_event.h"
+#include "gk3/events/interface_event.h"
+#include "gk3/events/setting_changed_event.h"
 #include "gk3/game/action_data.h"
 #include "gk3/game/action_mgr.h"
 #include "gk3/game/camera.h"
@@ -270,7 +271,7 @@ void Camera::setCinematicsEnabled(bool value, bool sendEvent) {
 	}
 
 	if (sendEvent)
-		Gk3Engine::sendEventToInterface(Event1029::makeTag0(1, value));
+		Gk3Engine::sendEventToInterface(SettingChangedEvent::makeTag0(1, value));
 }
 
 void Camera::pushController(CameraController *controller, bool owned) {
@@ -392,7 +393,7 @@ void Camera::popController() {
 void Camera::setForceCameraCuts(bool force) {
 	if (force != _forceCameraCuts) {
 		_forceCameraCuts = force;
-		Gk3Engine::sendEventToInterface(ActionEvent::create(force ? 12 : 13));
+		Gk3Engine::sendEventToInterface(GameProgressEvent::create(force ? 12 : 13));
 	}
 }
 
@@ -731,6 +732,9 @@ bool Camera::segmentCrossingsMatch(const float *start, const float *end, PtrArra
 }
 
 void Camera::glideTo(const CameraAngle *angle, const Notify *notify, bool requireCinematics, float steps, bool remember) {
+	if (g_engine->isChineseBuild())
+		remember = true;
+
 	if (_smoothMotion) {
 		App *app = g_engine->getApp();
 
@@ -827,6 +831,9 @@ void Camera::inspectWithAngle(ModelObject *object, const CameraAngle *angle, con
 
 void Camera::cutTo(const CameraAngle *angle, bool requireCinematics, bool remember) {
 	App *app = g_engine->getApp();
+
+	if (g_engine->isChineseBuild())
+		remember = true;
 
 	if (!requireCinematics || _cinematicsEnabled) {
 		if (_useBoundaries) {

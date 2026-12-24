@@ -27,7 +27,7 @@
 #include "gk3/base/notify.h"
 #include "gk3/base/point.h"
 #include "gk3/dev/report_scope.h"
-#include "gk3/events/action_event.h"
+#include "gk3/events/game_progress_event.h"
 #include "gk3/game/action_data.h"
 #include "gk3/game/action_mgr.h"
 #include "gk3/game/actor.h"
@@ -778,8 +778,8 @@ RefPtr<FaceData> StageMgr::findFace(const char *name) {
 	return _characterData.findFace(name);
 }
 
-void StageMgr::sendActionEvent(int eventId) {
-	RefPtr<ActionEvent> event = ActionEvent::create(eventId);
+void StageMgr::sendInterfaceEvent(int eventId) {
+	RefPtr<InterfaceEvent> event = GameProgressEvent::create(eventId);
 
 	if (Gk3Engine::hasInterfaceMgr())
 		Gk3Engine::getInterfaceMgr()->dispatchEvent(event);
@@ -851,7 +851,7 @@ int StageMgr::setLocation(int location, int timeblock, bool force, const Notify 
 		needTransition = true;
 	}
 
-	if (Gk3Engine::isDeveloperMode() && g_engine->getDebugManagerFlag(22)) {
+	if ((Gk3Engine::isDeveloperMode() && g_engine->getDebugManagerFlag(22)) || (g_engine->isKoreanBuild() && _currentTime == 3)) {
 		needTransition = false;
 		setDiscForTimeblock(newTimeblock);
 	}
@@ -892,6 +892,9 @@ int StageMgr::changeLocation(int location, int timeblock, bool force, const Noti
 
 	LayerPush *push = nullptr;
 
+	if (g_engine->isChineseBuild())
+		endSceneLoad(location, g_engine->getFrameCounter());
+
 	if (location == 47 || location == 0 || InterfaceMgr::getTopOrPendingLayer() == g_engine->getSceneLayer()) {
 		if (functor)
 			snapshotScreenForTransition();
@@ -908,7 +911,8 @@ int StageMgr::changeLocation(int location, int timeblock, bool force, const Noti
 		push->beginPush();
 	}
 
-	endSceneLoad(location, g_engine->getFrameCounter());
+	if (!g_engine->isChineseBuild())
+		endSceneLoad(location, g_engine->getFrameCounter());
 
 	bool changed = false;
 
@@ -951,7 +955,7 @@ int StageMgr::changeLocation(int location, int timeblock, bool force, const Noti
 		g_engine->invalidateScreen();
 
 	if (changed)
-		sendActionEvent(2);
+		sendInterfaceEvent(2);
 
 	g_engine->updateResources(0);
 	g_engine->updateResources(0);
@@ -983,7 +987,7 @@ void StageMgr::leaveScene() {
 	if (app->getAnimator())
 		app->getAnimator()->stopAllAndClearRecordActors();
 
-	sendActionEvent(3);
+	sendInterfaceEvent(3);
 
 	Stage *oldStage = _stage.stage;
 	if (oldStage != nullptr) {
@@ -991,7 +995,7 @@ void StageMgr::leaveScene() {
 		_stage.stage = nullptr;
 	}
 
-	sendActionEvent(4);
+	sendInterfaceEvent(4);
 
 	if (app->getAnimator())
 		app->getAnimator()->stopAllAndClearActors();
@@ -1021,7 +1025,7 @@ void StageMgr::enterScene() {
 
 	app->getFlagMgr()->incEgoLocationCount(_currentLocation, _currentTime);
 	app->getFlagMgr()->setEgoLocationVisited(_currentLocation);
-	sendActionEvent(1);
+	sendInterfaceEvent(1);
 
 	if (_currentLocation != 47 && _currentLocation) {
 		if (!Gk3Engine::isDeveloperMode() || !(g_system->getEventManager()->getModifierState() & Common::KBD_SHIFT))

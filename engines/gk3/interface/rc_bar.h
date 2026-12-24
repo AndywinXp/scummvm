@@ -56,7 +56,7 @@ public:
 
 	void onEnable(int time) override;
 	void onDisable(int time) override;
-	void onGameEvent(int value) override;
+	void onGameProgressEvent(int value) override;
 	int onLeftDown(const Point *point) override;
 	int onDragBegin(const Point *point, const Point *delta, int buttons) override;
 	int onDrag(const Point *point, const Point *delta, int buttons) override;

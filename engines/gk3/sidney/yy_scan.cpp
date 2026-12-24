@@ -199,12 +199,12 @@ static const int32 kLexBase[296] = {
 	590, 725, 588, 595, 725, 607, 604, 587, 589, 596, 725, 725, 607, 616, 725, 725
 };
 
-YyScan::YyScan(int32 size) : _inputHandle(0), _bufferSize(size), _yytext(nullptr), _stateStack(nullptr), _pushbackCount(0), _startCondition(0), _ownsBuffers(true), _lineNumber(1), _previousChar(10), _tokenPos(0), _savedChar(0), _lval(0) {
+YyScan::YyScan(int32 size) : _inputHandle(0), _bufferSize(size), _yytext(nullptr), _stateStack(nullptr), _pushbackCount(0), _startCondition(0), _ownsBuffers(true), _lineNumber(1), _previousChar(10), _tokenPos(0), _savedChar(0), _lval(0), _dbcsFlag(false), _dbcsSplit(false) {
 	_yytext = new char[size + 1];
 	_stateStack = new int32[size + 1];
 }
 
-YyScan::YyScan(int32 size, char *text, int unused, int32 *states) : _inputHandle(0), _bufferSize(size), _yytext(text), _stateStack(states), _pushbackCount(0), _startCondition(0), _ownsBuffers(false), _lineNumber(1), _previousChar(10), _tokenPos(0), _savedChar(0), _lval(0) {
+YyScan::YyScan(int32 size, char *text, int unused, int32 *states) : _inputHandle(0), _bufferSize(size), _yytext(text), _stateStack(states), _pushbackCount(0), _startCondition(0), _ownsBuffers(false), _lineNumber(1), _previousChar(10), _tokenPos(0), _savedChar(0), _lval(0), _dbcsFlag(false), _dbcsSplit(false) {
 	if (size < 20 || !text || !states) {
 		yyError("Bad space for scanner!");
 		error("YyScan::YyScan(): Bad space for scanner!");
@@ -229,12 +229,29 @@ char *YyScan::copyTokenString(const char *text) {
 }
 
 int YyScan::yyInput() {
-	byte character;
+	byte character = 0;
+	bool success = g_engine->getFileMgr()->read(_inputHandle, &character, 1, 1);
 
-	if (g_engine->getFileMgr()->read(_inputHandle, &character, 1, 1))
+	if (g_engine->isChineseBuild()) {
+		_dbcsFlag = character > 0xA0;
+		_dbcsSplit = false;
+	}
+
+	if (success)
 		return character;
 
 	return -1;
+}
+
+void YyScan::terminateToken() {
+	_savedChar = _yytext[_tokenPos];
+
+	if (_dbcsFlag) {
+		_yytext[1] = 0;
+		_dbcsSplit = true;
+	} else {
+		_yytext[_tokenPos] = 0;
+	}
 }
 
 int YyScan::yyWrap() {
@@ -376,10 +393,14 @@ int YyScan::yyLex() {
 
 					if (actionIndex < kLexAcceptIndex[acceptState + 1]) {
 						_tokenPos = position;
-						_savedChar = _yytext[position];
-						_yytext[position] = 0;
+						terminateToken();
 
-						switch (kLexActions[actionIndex] & 0x1FF) {
+						int32 rule = kLexActions[actionIndex] & 0x1FF;
+
+						if (_dbcsFlag && rule != 72 && rule != 73)
+							rule = 73;
+
+						switch (rule) {
 						case 0:
 							return 260;
 						case 1:
@@ -611,7 +632,13 @@ int YyScan::yyLex() {
 									++write;
 									++count;
 								} else {
-									joined += buffer;
+									if (_dbcsFlag) {
+										if (!_dbcsSplit)
+											joined += buffer[0];
+									} else {
+										joined += buffer;
+									}
+
 									write = buffer;
 									count = 1;
 								}
@@ -675,8 +702,7 @@ int YyScan::yyReadChar() {
 		_pushbackCount = pushbackCount;
 		memmove(&_yytext[tokenPos], &_yytext[tokenPos + 1], pushbackCount - tokenPos);
 		result = (byte)_savedChar;
-		_savedChar = _yytext[_tokenPos];
-		_yytext[_tokenPos] = 0;
+		terminateToken();
 	}
 
 	_previousChar = result;

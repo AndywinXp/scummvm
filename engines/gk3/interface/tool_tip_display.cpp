@@ -162,7 +162,9 @@ void ToolTip::serializeFields(Persist *persist, int version) {
 	persist->comment("member: type=%s, owner type=%s", "ToolTipSpec", "ToolTip");
 	Persist::persistPointOrBytes(persist, "mLastMouse", &_lastMouse.x, defaultOrigin);
 	Persist::persistBool(persist, "mQuick", &_quick, &defaultFalse);
-	Gk3Engine::persistFont(persist, "mDebugFont", &_debugFont);
+
+	if (Gk3Engine::isDeveloperMode())
+		Gk3Engine::persistFont(persist, "mDebugFont", &_debugFont);
 
 	if (!persist->isSaving()) {
 		_appliedSpec = nullptr;
@@ -195,30 +197,29 @@ void ToolTip::loadSpec(const char *name, bool force) {
 	ConfigFile config((_name + ".tip").c_str(), _name.c_str());
 	if (config.load(true)) {
 		fontName = config.getString("Font Name", "");
-		debugFontName = config.getString("Debug Font Name", "");
+
+		if (Gk3Engine::isDeveloperMode())
+			debugFontName = config.getString("Debug Font Name", "");
+
 		quickShowDelay = config.getInt("Quick Show Delay", 0);
 		showDelay = config.getInt("Show Delay", 0);
 		hideDelay = config.getInt("Hide Delay", 0);
 
-		if (quickShowDelay < 0) {
-			if (Gk3Engine::isDeveloperMode())
+		if (Gk3Engine::isDeveloperMode()) {
+			if (quickShowDelay < 0) {
 				warning("ToolTip::loadSpec(): quick show Delay of %d for ToolTip spec '%s' must be > 0", quickShowDelay, _name.c_str());
+				quickShowDelay = 0;
+			}
 
-			quickShowDelay = 0;
-		}
-
-		if (showDelay < 0) {
-			if (Gk3Engine::isDeveloperMode())
+			if (showDelay < 0) {
 				warning("ToolTip::loadSpec(): show Delay of %d for ToolTip spec '%s' must be > 0", showDelay, _name.c_str());
+				showDelay = 0;
+			}
 
-			showDelay = 0;
-		}
-
-		if (hideDelay < 0) {
-			if (Gk3Engine::isDeveloperMode())
+			if (hideDelay < 0) {
 				warning("ToolTip::loadSpec(): hide Delay of %d for ToolTip spec '%s' must be > 0", hideDelay, _name.c_str());
-
-			hideDelay = 0;
+				hideDelay = 0;
+			}
 		}
 
 		backgroundBitmap = config.getString("Background Bitmap", "");
@@ -259,8 +260,12 @@ void ToolTip::loadSpec(const char *name, bool force) {
 	_spec._text.clear();
 	_textBorder = textBorder;
 	_borderColor = borderColor;
-	_debugFont = g_engine->getFontMgr()->getFont(debugFontName.c_str());
-	_spec._debugFont = _debugFont;
+
+	if (Gk3Engine::isDeveloperMode()) {
+		_debugFont = g_engine->getFontMgr()->getFont(debugFontName.c_str());
+		_spec._debugFont = _debugFont;
+	}
+
 	_spec._extraText.clear();
 }
 
@@ -321,10 +326,10 @@ void ToolTip::resetSpec() {
 		hide();
 }
 
-void ToolTip::dispatchEvent(const RefPtr<ActionEvent> &event) {
+void ToolTip::dispatchEvent(const RefPtr<InterfaceEvent> &event) {
 	BroadcastTarget::dispatchEvent(event);
 
-	RefPtr<ActionEvent> adjusted = event;
+	RefPtr<InterfaceEvent> adjusted = event;
 	if (adjusted.get()->getCategory() == 2) {
 		int32 time = static_cast<CursorTimeEvent *>(adjusted.get())->getTime();
 		Layer *layer = InterfaceMgr::getTopOrPendingLayer();

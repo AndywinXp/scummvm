@@ -1114,7 +1114,8 @@ void FlagMgr::serializeFields(Persist *persist, int version) {
 			}
 		}
 
-		setFlag(105, false);
+		if (!g_engine->isChineseBuild())
+			setFlag(105, false);
 	} else {
 		int32 index = 0;
 

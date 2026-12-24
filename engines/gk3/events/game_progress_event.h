@@ -19,19 +19,19 @@
  *
  */
 
-#ifndef GK3_EVENTS_GAME_EVENT_H
-#define GK3_EVENTS_GAME_EVENT_H
+#ifndef GK3_EVENTS_GAME_PROGRESS_EVENT_H
+#define GK3_EVENTS_GAME_PROGRESS_EVENT_H
 
-#include "gk3/events/action_event.h"
+#include "gk3/events/interface_event.h"
 
 namespace Gk3 {
 
-class GameEvent : public ActionEvent {
+class GameProgressEvent : public InterfaceEvent {
 public:
-	explicit GameEvent(int value) : ActionEvent(0x40C, 6), _value(value) {}
-	~GameEvent() override;
+	explicit GameProgressEvent(int value) : InterfaceEvent(0x40C, 6), _value(value) {}
+	~GameProgressEvent() override;
 
-	static RefPtr<ActionEvent> create(int value);
+	static RefPtr<InterfaceEvent> create(int value);
 
 	int getValue() const { return _value; }
 
@@ -41,4 +41,4 @@ private:
 
 } // End of namespace Gk3
 
-#endif // GK3_EVENTS_GAME_EVENT_H
+#endif // GK3_EVENTS_GAME_PROGRESS_EVENT_H

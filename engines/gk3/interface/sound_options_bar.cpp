@@ -163,6 +163,7 @@ void SoundOptionsBar::show() {
 
 void SoundOptionsBar::hide() {
 	setVisible(false);
+	g_engine->flushSoundConfig();
 
 	Control *bar = RCBarPopper::getInstance()->getRCBar();
 	Point size(bar->getRect().right - bar->getRect().left, bar->getRect().bottom - bar->getRect().top - (_rect.bottom - _rect.top));
@@ -176,6 +177,19 @@ void SoundOptionsBar::updateSliders() {
 	setSliderPercent(1, g_engine->getChannelVolume(1));
 	setSliderPercent(2, g_engine->getChannelVolume(8));
 	setSliderPercent(3, g_engine->getChannelVolume(4));
+}
+
+void SoundOptionsBar::refreshControls() {
+	updateSliders();
+
+	bool enabled[4] = { true, g_engine->isChannelEnabled(1), g_engine->isChannelEnabled(8), g_engine->isChannelEnabled(4) };
+
+	for (int i = 1; i < 4; i++) {
+		if (_soundButtons[i] && _soundButtons[i]->isDown() != enabled[i]) {
+			_soundButtons[i]->toggle();
+			_soundButtons[i]->invalidate();
+		}
+	}
 }
 
 int SoundOptionsBar::dragSelectedSlider(int deltaX) {
@@ -193,14 +207,17 @@ int SoundOptionsBar::dragSelectedSlider(int deltaX) {
 		registry->setSfxVolume(percent);
 		g_engine->setChannelVolume(2, percent);
 		registry->setAmbientVolume(percent);
+		g_engine->mirrorChannelVolume(3, percent);
 		break;
 	case 2:
 		g_engine->setChannelVolume(8, percent);
 		registry->setDialogueVolume(percent);
+		g_engine->mirrorChannelVolume(8, percent);
 		break;
 	case 3:
 		g_engine->setChannelVolume(4, percent);
 		registry->setMusicVolume(percent);
+		g_engine->mirrorChannelVolume(4, percent);
 		break;
 	case 4: {
 		int soundMax = 14 * percent / 100 + 2;
@@ -292,6 +309,7 @@ int SoundOptionsBar::onDragEnd(const Point *point, int buttons) {
 		return forwardPointButtonsEvent(point, buttons, &EventHandler::onDragEnd);
 
 	_lockedDragUtil.stop(false);
+	g_engine->flushSoundConfig();
 	RCBarPopper::getInstance()->getRCBar()->showMouseTrap();
 
 	const Rect &sliderRect = _sliders[_selected]->getRect();
@@ -305,6 +323,7 @@ int SoundOptionsBar::onDragEnd(const Point *point, int buttons) {
 void SoundOptionsBar::onDisable(int time) {
 	_isActive = false;
 	_lockedDragUtil.stop(false);
+	g_engine->flushSoundConfig();
 }
 
 void SoundOptionsBar::update(uint32 now) {
@@ -313,6 +332,11 @@ void SoundOptionsBar::update(uint32 now) {
 
 void SoundOptionsBar::onNotifyTarget(int code) {
 	Registry *registry = g_engine->getRegistry();
+
+	if (code >= 0 && code < 4 && !_soundButtons[code]) {
+		warning("SoundOptionsBar::onNotifyTarget(): the sound buttons are not bound");
+		return;
+	}
 
 	switch (code) {
 	case 0: {
@@ -329,6 +353,7 @@ void SoundOptionsBar::onNotifyTarget(int code) {
 		registry->setAmbientSoundEnabled(enabled);
 		g_engine->setChannelEnabled(1, enabled);
 		g_engine->setChannelEnabled(2, enabled);
+		g_engine->mirrorChannelEnabled(3, enabled);
 		break;
 	}
 	case 2: {
@@ -336,6 +361,7 @@ void SoundOptionsBar::onNotifyTarget(int code) {
 
 		registry->setDialogueSoundEnabled(enabled);
 		g_engine->setChannelEnabled(8, enabled);
+		g_engine->mirrorChannelEnabled(8, enabled);
 		break;
 	}
 	case 3: {
@@ -343,6 +369,7 @@ void SoundOptionsBar::onNotifyTarget(int code) {
 
 		registry->setMusicSoundEnabled(enabled);
 		g_engine->setChannelEnabled(4, enabled);
+		g_engine->mirrorChannelEnabled(4, enabled);
 		break;
 	}
 	default:

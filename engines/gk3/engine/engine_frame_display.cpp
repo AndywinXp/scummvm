@@ -30,7 +30,7 @@
 #include "gk3/base/vector3.h"
 #include "gk3/engine/g_pause_cookie.h"
 #include "gk3/engine/g_render_options.h"
-#include "gk3/events/action_event.h"
+#include "gk3/events/interface_event.h"
 #include "gk3/events/cursor_time_event.h"
 #include "gk3/game/game_state.h"
 #include "gk3/game/generics.h"
@@ -73,7 +73,7 @@ void Gk3Engine::invalidateScreen() {
 		_currentScene->invalidateViewport();
 }
 
-void Gk3Engine::sendEventToInterface(const RefPtr<ActionEvent> &event) {
+void Gk3Engine::sendEventToInterface(const RefPtr<InterfaceEvent> &event) {
 	InterfaceMgr *interfaceMgr = getInterfaceMgr();
 	if (interfaceMgr)
 		interfaceMgr->dispatchEvent(event);

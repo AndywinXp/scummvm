@@ -54,6 +54,7 @@ public:
 	void onNotifyTarget(int code) override;
 
 	void refreshState();
+	void refreshSoundControls();
 	int dragVolumeSlider(int deltaX);
 	int setSliderPosition(int x);
 	int setSliderPercent(int percent);

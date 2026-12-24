@@ -439,9 +439,6 @@ int Generics::isActorNear(int preload, int *result, const char *actorName, const
 int Generics::isCurrentEgo(int *result, const char *actorName) {
 	bool isEgo = false;
 
-	if (Gk3Engine::getCharacterIndexByName(actorName) == 3)
-		return 1;
-
 	*result = 0;
 
 	if (Gk3Engine::getActorByName(actorName, &isEgo, false)) {

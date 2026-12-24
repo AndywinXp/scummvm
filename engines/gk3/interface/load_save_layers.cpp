@@ -276,9 +276,30 @@ void LoadSaveLayer::onEvent(int id) {
 		layerMgr->popIfTopMode1(14);
 }
 
+Common::StringArray LoadSaveLayer::listSaveFiles() {
+	Common::String target = ConfMan.getActiveDomainName();
+	Common::String prefix = target + "-";
+	Common::StringArray all = g_system->getSavefileManager()->listSavefiles(prefix + "*.gk3");
+	Common::StringArray files;
+	const Common::ConfigManager::DomainMap &domains = ConfMan.getGameDomains();
+
+	for (uint32 i = 0; i < all.size(); i++) {
+		bool foreign = false;
+
+		for (Common::ConfigManager::DomainMap::const_iterator domain = domains.begin(); domain != domains.end(); ++domain) {
+			if (domain->_key != target && domain->_key.hasPrefixIgnoreCase(prefix) && all[i].hasPrefixIgnoreCase(domain->_key + "-"))
+				foreign = true;
+		}
+
+		if (!foreign)
+			files.push_back(all[i]);
+	}
+
+	return files;
+}
+
 bool LoadSaveLayer::anySaveGameExists() {
-	Common::String prefix = ConfMan.getActiveDomainName() + "-";
-	Common::StringArray files = g_system->getSavefileManager()->listSavefiles(prefix + "*.gk3");
+	Common::StringArray files = listSaveFiles();
 	PersistHeader header;
 
 	for (uint32 i = 0; i < files.size(); i++) {
@@ -303,7 +324,7 @@ void LoadSaveLayer::onLayerActivated(Layer *layer, Layer *other) {
 	_entryCount = 0;
 
 	Common::String prefix = ConfMan.getActiveDomainName() + "-";
-	Common::StringArray files = g_system->getSavefileManager()->listSavefiles(prefix + "*.gk3");
+	Common::StringArray files = listSaveFiles();
 	Font *font = g_engine->getFontMgr()->getFont(g_engine->getStringDefaultSection("SaveLoadFont", true).c_str());
 
 	_lineExtra = font->getLineExtra();
@@ -533,7 +554,7 @@ int LoadSaveLayer::onLeftClick(const Point *point, int buttons) {
 			return 0;
 	}
 
-	if (!g_engine->getApp()->getLayerMgr()->isTop(14) || index != _selectedNum) {
+	if ((!g_engine->isChineseBuild() && !g_engine->getApp()->getLayerMgr()->isTop(14)) || index != _selectedNum) {
 		selectEntry(index);
 		return 1;
 	}
@@ -668,9 +689,9 @@ void LoadSaveLayer::showSaveLoadError(int errorCode, bool saving) {
 		errorCode = 8;
 	}
 
-	Common::String verb = Gk3Engine::getExeString(saving ? 0x13CF : 0x13D0);
-	Common::String reason = Gk3Engine::getExeString(kErrorMessageIds[errorCode]);
-	Common::String format = Gk3Engine::getExeString(0x13CE);
+	Common::String verb = Gk3Engine::toUtf8(Gk3Engine::getExeString(saving ? 0x13CF : 0x13D0));
+	Common::String reason = Gk3Engine::toUtf8(Gk3Engine::getExeString(kErrorMessageIds[errorCode]));
+	Common::String format = Gk3Engine::toUtf8(Gk3Engine::getExeString(0x13CE));
 
 	g_engine->errorBox(Common::String::format(format.c_str(), verb.c_str(), reason.c_str()));
 }

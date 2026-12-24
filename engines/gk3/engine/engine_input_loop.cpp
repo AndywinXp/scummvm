@@ -19,6 +19,11 @@
  *
  */
 
+#include "backends/keymapper/action.h"
+#include "backends/keymapper/hardware-input.h"
+#include "backends/keymapper/keymap.h"
+#include "backends/keymapper/keymapper.h"
+#include "common/config-manager.h"
 #include "common/events.h"
 #include "common/keyboard.h"
 #include "common/str-enc.h"
@@ -33,7 +38,9 @@
 #include "gk3/graphics/g_resource.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/interface_mgr.h"
+#include "gk3/interface/single_line_edit_box.h"
 #include "gk3/interface/ui_translator.h"
+#include "gk3/metaengine.h"
 #include "gk3/sound/g_sound_mgr.h"
 
 namespace Gk3 {
@@ -124,6 +131,9 @@ void Gk3Engine::postMessage(uint32 message, int32 wParam, int32 lParam) {
 void Gk3Engine::collectEvents() {
 	Common::Event event;
 
+	updateKeymapEnabled();
+	_batchKeyCount = 0;
+
 	while (g_system->getEventManager()->pollEvent(event))
 		translateEvent(event);
 }
@@ -156,13 +166,14 @@ void Gk3Engine::translateEvent(const Common::Event &event) {
 			} else if (event.kbd.ascii != 0 && event.kbd.ascii < 0x80) {
 				character = event.kbd.ascii;
 			} else if (event.kbd.ascii >= 0x80) {
-				Common::U32String text;
+				Common::String encoded = encodeInputCharacter(event.kbd.ascii);
 
-				text += (Common::u32char_type_t)event.kbd.ascii;
-
-				Common::String encoded = text.encode(Common::kWindows1252);
-				if (encoded.size() == 1)
+				if (encoded.size() == 1) {
 					character = (byte)encoded[0];
+				} else if (isDbcsBuild() && encoded.size() == 2) {
+					postMessage(isSystemKey ? kMessageSysChar : kMessageChar, (byte)encoded[0], lParam);
+					character = (byte)encoded[1];
+				}
 			}
 
 			if (character != 0)
@@ -244,6 +255,13 @@ void Gk3Engine::translateEvent(const Common::Event &event) {
 	case Common::EVENT_CUSTOM_ENGINE_ACTION_START:
 		if (event.customType == kCommandRequestClose)
 			postMessage(kMessageCommand, kCommandRequestClose, 0);
+		else if (event.customType >= kKeyBindingActionBase && event.customType < kKeyBindingActionBase + kKeyBindingActionCount)
+			translateBindingAction(event.customType - kKeyBindingActionBase, true);
+
+		break;
+	case Common::EVENT_CUSTOM_ENGINE_ACTION_END:
+		if (event.customType >= kKeyBindingActionBase && event.customType < kKeyBindingActionBase + kKeyBindingActionCount)
+			translateBindingAction(event.customType - kKeyBindingActionBase, false);
 
 		break;
 	case Common::EVENT_SCREEN_CHANGED:
@@ -660,6 +678,272 @@ bool Gk3Engine::onSysKeyUp(int key, int flags) {
 
 bool Gk3Engine::onSysChar(int key, int flags) {
 	return false;
+}
+
+Common::Keymap *Gk3Engine::getGameKeymap() const {
+	Common::Keymapper *keymapper = g_system->getEventManager()->getKeymapper();
+
+	if (!keymapper)
+		return nullptr;
+
+	return keymapper->getKeymap(kKeymapId);
+}
+
+Common::Action *Gk3Engine::getBindingAction(Common::Keymap *keymap, int index) {
+	const Common::Keymap::ActionArray &actions = keymap->getActions();
+	uint32 customType = kKeyBindingActionBase + index;
+
+	for (uint32 i = 0; i < actions.size(); i++) {
+		if (actions[i]->event.type == Common::EVENT_CUSTOM_ENGINE_ACTION_START && actions[i]->event.customType == customType)
+			return actions[i];
+	}
+
+	return nullptr;
+}
+
+void Gk3Engine::registerEditBox(SingleLineEditBox *box) {
+	_editBoxes.push_back(box);
+}
+
+void Gk3Engine::unregisterEditBox(SingleLineEditBox *box) {
+	for (uint32 i = 0; i < _editBoxes.size(); i++) {
+		if (_editBoxes[i] == box) {
+			_editBoxes.remove_at(i);
+			return;
+		}
+	}
+}
+
+bool Gk3Engine::isTextEntryActive() const {
+	for (uint32 i = 0; i < _editBoxes.size(); i++) {
+		if (_editBoxes[i]->isVisible())
+			return true;
+	}
+
+	return false;
+}
+
+void Gk3Engine::updateKeymapEnabled() {
+	Common::Keymap *keymap = getGameKeymap();
+
+	if (!keymap)
+		return;
+
+	bool enabled = !isTextEntryActive();
+
+	if (keymap->isEnabled() != enabled) {
+		keymap->setEnabled(enabled);
+
+		for (int i = 0; i < kKeyBindingActionCount; i++) {
+			if ((_actionsDown & (1u << i)) != 0)
+				translateBindingAction(i, false);
+		}
+
+		_actionsDown = 0;
+	}
+}
+
+int Gk3Engine::getAsciiOfKeyCode(int keyCode, int flags) {
+	bool upper = ((flags & Common::KBD_SHIFT) != 0) != ((flags & Common::KBD_CAPS) != 0);
+
+	if (keyCode >= Common::KEYCODE_a && keyCode <= Common::KEYCODE_z)
+		return (upper ? 'A' : 'a') + (keyCode - Common::KEYCODE_a);
+
+	if (keyCode >= Common::KEYCODE_0 && keyCode <= Common::KEYCODE_9)
+		return '0' + (keyCode - Common::KEYCODE_0);
+
+	switch (keyCode) {
+	case Common::KEYCODE_BACKSPACE:
+		return 8;
+	case Common::KEYCODE_TAB:
+		return 9;
+	case Common::KEYCODE_RETURN:
+		return 13;
+	case Common::KEYCODE_ESCAPE:
+		return 27;
+	case Common::KEYCODE_SPACE:
+		return ' ';
+	case Common::KEYCODE_QUOTE:
+		return '\'';
+	case Common::KEYCODE_COMMA:
+		return ',';
+	case Common::KEYCODE_MINUS:
+		return '-';
+	case Common::KEYCODE_PERIOD:
+		return '.';
+	case Common::KEYCODE_SLASH:
+		return '/';
+	case Common::KEYCODE_SEMICOLON:
+		return ';';
+	case Common::KEYCODE_EQUALS:
+		return '=';
+	case Common::KEYCODE_LEFTBRACKET:
+		return '[';
+	case Common::KEYCODE_BACKSLASH:
+		return '\\';
+	case Common::KEYCODE_RIGHTBRACKET:
+		return ']';
+	case Common::KEYCODE_BACKQUOTE:
+		return '`';
+	default:
+		return 0;
+	}
+}
+
+void Gk3Engine::translateBindingAction(int index, bool down) {
+	if (!_initialized || !_app || !_app->getInterfaceMgr() || !_app->getInterfaceMgr()->getUITranslator())
+		return;
+
+	UITranslator *translator = _app->getInterfaceMgr()->getUITranslator();
+	int key = translator->getKeyBinding(index);
+
+	if (key <= 0 || key >= Common::KEYCODE_LAST || key == 1 || key == 2 || key == 4 || isShiftKey(key) || isCtrlKey(key) || isAltKey(key))
+		return;
+
+	Common::Event keyEvent;
+
+	keyEvent.kbd.keycode = (Common::KeyCode)key;
+	keyEvent.kbd.flags = g_system->getEventManager()->getModifierState();
+	keyEvent.kbd.ascii = getAsciiOfKeyCode(key, keyEvent.kbd.flags);
+
+	if (down) {
+		keyEvent.type = Common::EVENT_KEYDOWN;
+		keyEvent.kbdRepeat = (_actionsDown & (1u << index)) != 0;
+		_actionsDown |= 1u << index;
+
+		for (int i = 0; i < _batchKeyCount; i++) {
+			if (_batchKeys[i] == key)
+				return;
+		}
+
+		if (_batchKeyCount < 32)
+			_batchKeys[_batchKeyCount++] = key;
+	} else {
+		keyEvent.type = Common::EVENT_KEYUP;
+		_actionsDown &= ~(1u << index);
+
+		for (int i = 0; i < kKeyBindingActionCount; i++) {
+			if ((_actionsDown & (1u << i)) != 0 && translator->getKeyBinding(i) == key)
+				return;
+		}
+
+		for (int i = 0; i < _batchKeyCount; i++) {
+			if (_batchKeys[i] == key) {
+				_batchKeys[i] = _batchKeys[--_batchKeyCount];
+				break;
+			}
+		}
+	}
+
+	translateEvent(keyEvent);
+}
+
+bool Gk3Engine::setActionKeyMapping(Common::Keymap *keymap, Common::Action *action, int keyCode) {
+	Common::Array<Common::HardwareInput> current = keymap->getActionMapping(action);
+	Common::HardwareInput input;
+
+	if (keyCode > 0 && keyCode < Common::KEYCODE_LAST && keyCode != 1 && keyCode != 2 && keyCode != 4 && !isShiftKey(keyCode) && !isCtrlKey(keyCode) && !isAltKey(keyCode)) {
+		Common::Event event;
+
+		event.type = Common::EVENT_KEYDOWN;
+		event.kbd.keycode = (Common::KeyCode)keyCode;
+		input = g_system->getEventManager()->getKeymapper()->findHardwareInput(event);
+	}
+
+	if (input.type == Common::kHardwareInputTypeInvalid) {
+		if (current.empty())
+			return false;
+	} else if (current.size() == 1 && current[0].id == input.id) {
+		return false;
+	}
+
+	keymap->unregisterMapping(action);
+
+	if (input.type != Common::kHardwareInputTypeInvalid)
+		keymap->registerMapping(action, input);
+
+	return true;
+}
+
+void Gk3Engine::mirrorKeyBinding(int index, int keyCode) {
+	if (_keymapSyncActive)
+		return;
+
+	Common::Keymap *keymap = getGameKeymap();
+
+	if (!keymap)
+		return;
+
+	Common::Action *action = getBindingAction(keymap, index);
+
+	if (!action || !setActionKeyMapping(keymap, action, keyCode))
+		return;
+
+	keymap->saveMappings();
+	ConfMan.flushToDisk();
+}
+
+void Gk3Engine::applyKeymapConfig(bool startup) {
+	Common::Keymap *keymap = getGameKeymap();
+
+	if (!keymap || !_app || !_app->getInterfaceMgr() || !_app->getInterfaceMgr()->getUITranslator())
+		return;
+
+	UITranslator *translator = _app->getInterfaceMgr()->getUITranslator();
+	Common::ConfigManager::Domain *domain = ConfMan.getActiveDomain();
+	bool changed = false;
+
+	_keymapSyncActive = true;
+
+	for (int i = 0; i < kKeyBindingActionCount; i++) {
+		Common::Action *action = getBindingAction(keymap, i);
+
+		if (!action)
+			continue;
+
+		int engineKey = translator->getKeyBinding(i);
+		Common::String configKey = Common::String("keymap_") + kKeymapId + "_" + action->id;
+
+		if (startup && !(domain && domain->contains(configKey))) {
+			if (setActionKeyMapping(keymap, action, engineKey))
+				changed = true;
+
+			continue;
+		}
+
+		Common::Array<Common::HardwareInput> inputs = keymap->getActionMapping(action);
+		int newKey = Common::KEYCODE_INVALID;
+		bool found = false;
+
+		for (uint32 j = 0; j < inputs.size(); j++) {
+			int code = inputs[j].key.keycode;
+
+			if (inputs[j].type != Common::kHardwareInputTypeKeyboard || (inputs[j].key.flags & Common::KBD_NON_STICKY) != 0)
+				continue;
+
+			if (isShiftKey(code) || isCtrlKey(code) || isAltKey(code) || UITranslator::keyCodeToVirtualKey(code) == 0)
+				continue;
+
+			if (code == engineKey)
+				found = true;
+			else if (newKey == Common::KEYCODE_INVALID)
+				newKey = code;
+		}
+
+		if (!found && newKey != Common::KEYCODE_INVALID)
+			translator->setKeyBinding(i, newKey);
+	}
+
+	_keymapSyncActive = false;
+
+	if (changed) {
+		keymap->saveMappings();
+		ConfMan.flushToDisk();
+	}
+}
+
+void Gk3Engine::applyGameSettings() {
+	applyKeymapConfig(false);
 }
 
 } // End of namespace Gk3

@@ -619,7 +619,9 @@ void SidneyMgr::showScreen(int screen) {
 		break;
 
 	case kScreenTranslate:
-		static_cast<SidneyTranslateScreen *>(_screens[3])->onScreenShown();
+		if (!g_engine->isChineseBuild())
+			static_cast<SidneyTranslateScreen *>(_screens[3])->onScreenShown();
+
 		break;
 
 	case kScreenSuspects:
@@ -663,7 +665,7 @@ ParentControl *SidneyMgr::getScreen(int screen) {
 }
 
 void SidneyMgr::translateFile(SidneyFile *file) {
-	if (file->getFileType() == 30 && g_engine->getApp()->getStageMgr()->getEgo() == 507) {
+	if (!g_engine->isChineseBuild() && file->getFileType() == 30 && g_engine->getApp()->getStageMgr()->getEgo() == 507) {
 		queueMsg("02O4Z2ZZ81", nullptr, 1, true, true);
 	} else {
 		showScreen(kScreenTranslate);
@@ -928,9 +930,11 @@ void SidneyMgr::popSidneyLock() {
 		delete _sidneyLock;
 		_sidneyLock = nullptr;
 
-		Point position;
+		if (!g_engine->isChineseBuild()) {
+			Point position;
 
-		g_engine->setMousePosition(g_engine->getMousePosition(&position));
+			g_engine->setMousePosition(g_engine->getMousePosition(&position));
+		}
 	}
 }
 

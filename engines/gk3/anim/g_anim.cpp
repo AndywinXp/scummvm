@@ -212,7 +212,7 @@ void GAnim::serializeFields(Persist *persist) {
 	Persist::persistValue(persist, "m_ElapsedTime", &_elapsedTime, &defaultZeroInt);
 	_notify.persistWithoutAutoSend(persist, "m_Notify");
 
-	if (!persist->isSaving() && (_flags & kAnimFlagPlaying) != 0 && !lockedOnLoad) {
+	if (!persist->isSaving() && (_flags & kAnimFlagPlaying) != 0 && (g_engine->isChineseBuild() || !lockedOnLoad)) {
 		int32 curFrame = _curFrame;
 		float interp = _interp;
 
@@ -227,7 +227,7 @@ void GAnim::serializeFields(Persist *persist) {
 void GAnim::postLoad(Persist *persist) {
 	GResource::postLoad(persist);
 
-	if (!persist->isSaving()) {
+	if (!persist->isSaving() && !g_engine->isChineseBuild()) {
 		int32 lockCount = _lockCount;
 		if (lockCount > 0) {
 			bool wasUnloaded = _loaded == 0;

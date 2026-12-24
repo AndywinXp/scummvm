@@ -192,6 +192,10 @@ void TextControl::draw(int surface, const RectList *clip) {
 		return;
 
 	Rect rect = _rect;
+
+	if (g_engine->isChineseBuild())
+		rect.bottom++;
+
 	Point position(rect.left + _borderWidth, rect.top);
 	RectList clipped;
 	if (clip->clip(&rect, &clipped)) {
@@ -300,6 +304,8 @@ void TextBox::draw(int surface, const RectList *clip) {
 		if (clip->clip(&rect, &clipped)) {
 			int32 step = _font->getLineHeight() + _font->getLineExtra();
 
+			g_engine->setTextBoxMode(g_engine->isChineseBuild());
+
 			for (uint32 clipIndex = 0; clipIndex < clipped.getCount(); clipIndex++) {
 				Rect clipRect = clipped.getRect(clipIndex);
 				int32 top = rect.top;
@@ -317,6 +323,8 @@ void TextBox::draw(int surface, const RectList *clip) {
 					top += step;
 				}
 			}
+
+			g_engine->setTextBoxMode(false);
 		}
 
 		clipped.clear();

@@ -21,23 +21,23 @@
 
 #include "gk3/gk3.h"
 #include "gk3/base/rect.h"
-#include "gk3/events/action_event.h"
 #include "gk3/events/cursor_time_event.h"
-#include "gk3/events/event1029.h"
-#include "gk3/events/event1030.h"
-#include "gk3/events/game_event.h"
+#include "gk3/events/game_progress_event.h"
+#include "gk3/events/interface_event.h"
 #include "gk3/events/layer_event.h"
 #include "gk3/events/screen_size_changed_data.h"
 #include "gk3/events/screen_size_changed_event.h"
+#include "gk3/events/setting_changed_event.h"
+#include "gk3/events/setting_request_event.h"
 #include "gk3/events/value_tag_event.h"
 
 namespace Gk3 {
 
-ActionEvent::~ActionEvent() {
+InterfaceEvent::~InterfaceEvent() {
 }
 
-RefPtr<ActionEvent> ActionEvent::create(int id) {
-	return RefPtr<ActionEvent>(new ActionEvent(id, 0));
+RefPtr<InterfaceEvent> InterfaceEvent::create(int id) {
+	return RefPtr<InterfaceEvent>(new InterfaceEvent(id, 0));
 }
 
 ValueTagEvent::~ValueTagEvent() {
@@ -46,64 +46,64 @@ ValueTagEvent::~ValueTagEvent() {
 CursorTimeEvent::~CursorTimeEvent() {
 }
 
-RefPtr<ActionEvent> CursorTimeEvent::create(int id, int eventTime) {
-	return RefPtr<ActionEvent>(new CursorTimeEvent(id, eventTime));
+RefPtr<InterfaceEvent> CursorTimeEvent::create(int id, int eventTime) {
+	return RefPtr<InterfaceEvent>(new CursorTimeEvent(id, eventTime));
 }
 
-Event1029::~Event1029() {
+SettingChangedEvent::~SettingChangedEvent() {
 }
 
-RefPtr<ActionEvent> Event1029::makeTag0(int kind, char value) {
-	return RefPtr<ActionEvent>(new Event1029(kind, value));
+RefPtr<InterfaceEvent> SettingChangedEvent::makeTag0(int kind, char value) {
+	return RefPtr<InterfaceEvent>(new SettingChangedEvent(kind, value));
 }
 
-RefPtr<ActionEvent> Event1029::makeTag1(int kind, int value) {
-	return RefPtr<ActionEvent>(new Event1029(kind, 1, value));
+RefPtr<InterfaceEvent> SettingChangedEvent::makeTag1(int kind, int value) {
+	return RefPtr<InterfaceEvent>(new SettingChangedEvent(kind, 1, value));
 }
 
-RefPtr<ActionEvent> Event1029::makeTag2(int kind, int value) {
-	return RefPtr<ActionEvent>(new Event1029(kind, 2, value));
+RefPtr<InterfaceEvent> SettingChangedEvent::makeTag2(int kind, int value) {
+	return RefPtr<InterfaceEvent>(new SettingChangedEvent(kind, 2, value));
 }
 
-Event1030::~Event1030() {
+SettingRequestEvent::~SettingRequestEvent() {
 }
 
-RefPtr<ActionEvent> Event1030::makeTag0(int kind, char value) {
-	return RefPtr<ActionEvent>(new Event1030(kind, value));
+RefPtr<InterfaceEvent> SettingRequestEvent::makeTag0(int kind, char value) {
+	return RefPtr<InterfaceEvent>(new SettingRequestEvent(kind, value));
 }
 
-RefPtr<ActionEvent> Event1030::makeTag1(int kind, int value) {
-	return RefPtr<ActionEvent>(new Event1030(kind, 1, value));
+RefPtr<InterfaceEvent> SettingRequestEvent::makeTag1(int kind, int value) {
+	return RefPtr<InterfaceEvent>(new SettingRequestEvent(kind, 1, value));
 }
 
-RefPtr<ActionEvent> Event1030::makeTag2(int kind, int value) {
-	return RefPtr<ActionEvent>(new Event1030(kind, 2, value));
+RefPtr<InterfaceEvent> SettingRequestEvent::makeTag2(int kind, int value) {
+	return RefPtr<InterfaceEvent>(new SettingRequestEvent(kind, 2, value));
 }
 
-GameEvent::~GameEvent() {
+GameProgressEvent::~GameProgressEvent() {
 }
 
-RefPtr<ActionEvent> GameEvent::create(int value) {
-	return RefPtr<ActionEvent>(new GameEvent(value));
+RefPtr<InterfaceEvent> GameProgressEvent::create(int value) {
+	return RefPtr<InterfaceEvent>(new GameProgressEvent(value));
 }
 
 LayerEvent::~LayerEvent() {
 }
 
-RefPtr<ActionEvent> LayerEvent::makeOpeningEvent(Layer *layer, Layer *otherLayer) {
-	return RefPtr<ActionEvent>(new LayerEvent(0x407, layer, otherLayer));
+RefPtr<InterfaceEvent> LayerEvent::makeOpeningEvent(Layer *layer, Layer *otherLayer) {
+	return RefPtr<InterfaceEvent>(new LayerEvent(0x407, layer, otherLayer));
 }
 
-RefPtr<ActionEvent> LayerEvent::makeActivatedEvent(Layer *layer, Layer *otherLayer) {
-	return RefPtr<ActionEvent>(new LayerEvent(0x408, layer, otherLayer));
+RefPtr<InterfaceEvent> LayerEvent::makeActivatedEvent(Layer *layer, Layer *otherLayer) {
+	return RefPtr<InterfaceEvent>(new LayerEvent(0x408, layer, otherLayer));
 }
 
-RefPtr<ActionEvent> LayerEvent::makeDeactivatedEvent(Layer *layer, Layer *otherLayer) {
-	return RefPtr<ActionEvent>(new LayerEvent(0x409, layer, otherLayer));
+RefPtr<InterfaceEvent> LayerEvent::makeDeactivatedEvent(Layer *layer, Layer *otherLayer) {
+	return RefPtr<InterfaceEvent>(new LayerEvent(0x409, layer, otherLayer));
 }
 
-RefPtr<ActionEvent> LayerEvent::makeClosedEvent(Layer *layer, Layer *otherLayer) {
-	return RefPtr<ActionEvent>(new LayerEvent(0x40A, layer, otherLayer));
+RefPtr<InterfaceEvent> LayerEvent::makeClosedEvent(Layer *layer, Layer *otherLayer) {
+	return RefPtr<InterfaceEvent>(new LayerEvent(0x40A, layer, otherLayer));
 }
 
 ScreenSizeChangedData::ScreenSizeChangedData(int32 width, int32 height) {
@@ -122,8 +122,8 @@ ScreenSizeChangedData::ScreenSizeChangedData(int32 width, int32 height) {
 ScreenSizeChangedEvent::~ScreenSizeChangedEvent() {
 }
 
-RefPtr<ActionEvent> ScreenSizeChangedEvent::create(int32 width, int32 height) {
-	return RefPtr<ActionEvent>(new ScreenSizeChangedEvent(width, height));
+RefPtr<InterfaceEvent> ScreenSizeChangedEvent::create(int32 width, int32 height) {
+	return RefPtr<InterfaceEvent>(new ScreenSizeChangedEvent(width, height));
 }
 
 } // End of namespace Gk3

@@ -23,6 +23,7 @@
 #define GK3_INTERFACE_LOAD_SAVE_LAYER_H
 
 #include "common/array.h"
+#include "common/str-array.h"
 
 #include "gk3/base/g_notify_target.h"
 #include "gk3/interface/button.h"
@@ -62,6 +63,7 @@ public:
 	void scrollToAndSelect(int index);
 
 	static bool anySaveGameExists();
+	static Common::StringArray listSaveFiles();
 	static void showSaveLoadError(int errorCode, bool saving);
 
 	void serializeFields(Persist *persist, int version);

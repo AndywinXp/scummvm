@@ -286,9 +286,12 @@ void SidneyButton::renderSprite(GAutoSprite *sprite, int state) {
 	else
 		position.x = 6;
 
-	position.y = 1;
+	position.y = g_engine->isChineseBuild() ? 0 : 1;
 
 	Rect clip(1, 1, width - 2, height - 2);
+
+	if (g_engine->isChineseBuild())
+		clip = Rect(1, -1, width - 2, height);
 
 	if (!font) {
 		warning("SidneyButton::renderSprite(): the button has no font");
@@ -318,6 +321,10 @@ Point *SidneyButton::measure(Point *size) {
 	}
 
 	_height = g_engine->getSpriteSize(_sideSprite)->y;
+
+	if (g_engine->isChineseBuild())
+		_height += 2;
+
 	size->x = _width;
 	size->y = _height;
 	return size;

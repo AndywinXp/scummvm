@@ -33,7 +33,7 @@
 #include "gk3/dev/debug_mgr.h"
 #include "gk3/dev/report_scope.h"
 #include "gk3/engine/g_render_options.h"
-#include "gk3/events/action_event.h"
+#include "gk3/events/interface_event.h"
 #include "gk3/game/action_mgr.h"
 #include "gk3/game/actor.h"
 #include "gk3/game/binocs_layer.h"
@@ -107,6 +107,18 @@ int Generics::dumpBuildInfo() {
 Common::String Generics::getBuildDescription() {
 	if (Gk3Engine::isDeveloperMode())
 		return "Gabriel Knight 3 v1.0.142 (Release)";
+
+	if (g_engine->isChineseBuild())
+		return "Gabriel Knight 3 v1.0.116 (Rtgboy localization    2000.4)";
+
+	if (g_engine->isPortugueseBuild())
+		return "Gabriel Knight 3 v1.0.140 (Release)";
+
+	if (g_engine->isKoreanBuild())
+		return "Gabriel Knight 3 v1.0.142 (Release)";
+
+	if (g_engine->isNov1999Build())
+		return "Gabriel Knight 3 v1.0 (Release)";
 
 	return "Gabriel Knight 3 v1.0.000 (Release)";
 }
@@ -232,6 +244,9 @@ int Generics::extract(const char *fileSpec, const char *outputPath) {
 	Common::String spec = fileSpec;
 
 	if (!*fileSpec) {
+		if (g_engine->isChineseBuild())
+			return extractResourceDir("");
+
 		extractResourceDir("");
 		spec = "!!!Readme.txt";
 	}
@@ -499,7 +514,7 @@ int Generics::screenShotX(int frontBuffer, const char *fileName) {
 		capture.release();
 	}
 
-	if (!g_engine->getDebugManagerFlag(10)) {
+	if (Gk3Engine::isDeveloperMode() && !g_engine->getDebugManagerFlag(10)) {
 		Font *font = g_engine->getFontMgr()->getFont("f_dodgenburn16");
 		if (font) {
 			TimeDate now;
@@ -654,6 +669,11 @@ int Generics::getLight2xMax(float *out) {
 }
 
 int Generics::setGamma(float gamma, bool force, bool storeInRegistry) {
+	if (g_engine->isChineseBuild()) {
+		force = false;
+		storeInRegistry = true;
+	}
+
 	if (gamma < 0.5 || gamma > 4.0) {
 		if (Gk3Engine::isDeveloperMode())
 			warning("Gamma level of %f is out of range. Must be between %f and %f", gamma, 0.5, 4.0);
@@ -667,7 +687,7 @@ int Generics::setGamma(float gamma, bool force, bool storeInRegistry) {
 		if (storeInRegistry)
 			g_engine->getRegistry()->setGamma(gamma);
 
-		Gk3Engine::sendEventToInterface(ActionEvent::create(1130));
+		Gk3Engine::sendEventToInterface(InterfaceEvent::create(1130));
 	}
 
 	return 0;

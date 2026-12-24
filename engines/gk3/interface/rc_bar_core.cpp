@@ -532,8 +532,122 @@ void RCBar::bringToFront() {
 	_owningLayer->addChildFirst(this, true);
 }
 
-void RCBar::onGameEvent(int value) {
+void RCBar::onGameProgressEvent(int value) {
 	App *app = g_engine->getApp();
+
+	if (g_engine->isChineseBuild()) {
+		bool inventoryLayer = _topLayer == 1 || _topLayer == 8 || _topLayer == 10;
+		bool idleAndFree = app->getGameState()->isIdleState() && !app->getDialogueMgr()->isSequencePlaying();
+
+		switch (value) {
+		case 2:
+		case 4:
+			postPopperClose();
+			return;
+		case 5:
+		case 7:
+		case 9:
+			bringToFront();
+
+			if (_topLayer == 15) {
+				if (value != 5) {
+					Camera *camera = app->getCamera();
+					bool disable = !app->getGameState()->isIdleState() || camera->getForceCameraCuts();
+
+					_cameraButton->setActive(!disable);
+
+					if (disable && _cameraBar.isVisible())
+						toggleCameraBar();
+				}
+
+				_gameHelpButton->setActive(false);
+				_inventoryButton->setActive(false);
+				_optionsButton->setActive(false);
+
+				if (_radioButton)
+					_radioButton->setActive(false);
+			} else if (inventoryLayer || (value != 5 && _topLayer == 16)) {
+				_inventoryButton->setActive(false);
+			} else {
+				return;
+			}
+
+			if (_hintButton)
+				_hintButton->setActive(false);
+
+			return;
+		case 6:
+			if (!inventoryLayer && _topLayer != 15)
+				return;
+
+			if (!idleAndFree)
+				return;
+
+			if (_topLayer == 15) {
+				_gameHelpButton->setActive(true);
+				_inventoryButton->setActive(true);
+				_optionsButton->setActive(true);
+
+				if (_radioButton)
+					_radioButton->setActive(true);
+			} else {
+				_inventoryButton->setActive(true);
+			}
+
+			if (app->getStageMgr()->getEgo() == 529 && _hintButton && app->getFlagMgr()->egoHasItem(72) && app->getStageMgr()->getCurrentTime() <= 14)
+				_hintButton->setActive(true);
+
+			return;
+		case 8:
+		case 10:
+			if (_topLayer == 15) {
+				_cameraButton->setActive(!app->getCamera()->getForceCameraCuts());
+			} else if (!inventoryLayer && _topLayer != 16) {
+				return;
+			}
+
+			if (!app->getGameState()->isIdleState() || app->getStageMgr()->getStage()->getConversationMgr()->getCurrentConversation() || app->getDialogueMgr()->isSequencePlaying())
+				return;
+
+			if (_topLayer == 15) {
+				_gameHelpButton->setActive(true);
+				_inventoryButton->setActive(true);
+				_optionsButton->setActive(true);
+
+				if (_radioButton)
+					_radioButton->setActive(true);
+			} else {
+				_inventoryButton->setActive(true);
+			}
+
+			if (app->getStageMgr()->getEgo() == 529 && _hintButton && app->getFlagMgr()->egoHasItem(72) && app->getStageMgr()->getCurrentTime() <= 14)
+				_hintButton->setActive(true);
+
+			return;
+		case 12:
+			if (_topLayer != 15)
+				return;
+
+			_cameraButton->setActive(false);
+			_gameHelpButton->setActive(false);
+
+			if (_cameraBar.isVisible())
+				toggleCameraBar();
+
+			_cinematicButton->setActive(false);
+			return;
+		case 13:
+			if (_topLayer != 15)
+				return;
+
+			_cameraButton->setActive(app->getGameState()->isIdleState());
+			_gameHelpButton->setActive(app->getGameState()->isIdleState());
+			_cinematicButton->setActive(true);
+			return;
+		default:
+			return;
+		}
+	}
 
 	switch (value) {
 	case 2:
@@ -731,11 +845,17 @@ void RCBar::createButtons() {
 
 	switch (_topLayer) {
 	case 4: {
-		DrivingLayer *driving = static_cast<DrivingLayer *>(*app->getLayerMgr()->getLayerSlot(4, true));
-		int followMode = driving->getFollowMode();
+		if (g_engine->isChineseBuild()) {
+			addButton(2, enabledByState);
+			addButton(3, true);
+		} else {
+			DrivingLayer *driving = static_cast<DrivingLayer *>(*app->getLayerMgr()->getLayerSlot(4, true));
+			int followMode = driving->getFollowMode();
 
-		addButton(2, enabledByState && !followMode);
-		addButton(3, followMode == 0);
+			addButton(2, enabledByState && !followMode);
+			addButton(3, followMode == 0);
+		}
+
 		addButton(5, false);
 
 		if (app->getCamera()->isCinematicsEnabled())
@@ -786,7 +906,14 @@ void RCBar::createButtons() {
 			}
 
 			Camera *camera = app->getCamera();
-			if (camera->getForceCameraCuts() || (camera->isCinematicsEnabled() && (app->getDialogueMgr()->isSequencePlaying() || !app->getGameState()->isIdleState())))
+			bool cameraDisabled;
+
+			if (g_engine->isChineseBuild())
+				cameraDisabled = !app->getGameState()->isIdleState() || camera->getForceCameraCuts();
+			else
+				cameraDisabled = camera->getForceCameraCuts() || (camera->isCinematicsEnabled() && (app->getDialogueMgr()->isSequencePlaying() || !app->getGameState()->isIdleState()));
+
+			if (cameraDisabled)
 				addButton(5, false);
 			else
 				addButton(5, true);
@@ -800,7 +927,7 @@ void RCBar::createButtons() {
 
 			addButton(8, enabledByState);
 
-			if (enabledByState && app->getStageMgr()->getCurrentLocation() != 69)
+			if (enabledByState && (g_engine->isChineseBuild() || app->getStageMgr()->getCurrentLocation() != 69))
 				optionsEnabled = true;
 
 			addButton(9, optionsEnabled);
@@ -1295,6 +1422,13 @@ void OptionsBar::refreshState() {
 	setSliderPercent(g_engine->getChannelVolume(16));
 }
 
+void OptionsBar::refreshSoundControls() {
+	_advanced._sound.refreshControls();
+
+	if (Gk3Engine::hasCaptionMgr())
+		_advanced._game.refreshCaptionsButton();
+}
+
 int OptionsBar::dragVolumeSlider(int deltaX) {
 	int percent = setSliderPosition(deltaX + _volumeSlider.getRect().left);
 
@@ -1530,7 +1664,15 @@ void RCBarPopper::destroyRCBar() {
 
 void RCBarPopper::showStatusText() {
 	App *app = g_engine->getApp();
-	if (app->getLayerMgr()->getTopLayerIndex() != 4 && app->getLayerMgr()->getTopLayerIndex() != 12) {
+	int topLayer = app->getLayerMgr()->getTopLayerIndex();
+	bool show;
+
+	if (g_engine->isChineseBuild())
+		show = (topLayer == 15 || topLayer == 16) && !_status;
+	else
+		show = topLayer != 4 && topLayer != 12;
+
+	if (show) {
 		if (_status)
 			removeStatusText();
 
@@ -2503,7 +2645,7 @@ void CameraBar::onNotifyTarget(int code) {
 		model->fillInspectCameraAngle(&angle);
 		angle.spec.getPosition(&position.x);
 
-		if (g_engine->getApp()->getCamera()->isPathInBounds(&position.x))
+		if (g_engine->isChineseBuild() || g_engine->getApp()->getCamera()->isPathInBounds(&position.x))
 			g_engine->getApp()->getCamera()->cutTo(&angle, false, false);
 	}
 }

@@ -32,7 +32,7 @@
 #include "gk3/dev/executable_journal.h"
 #include "gk3/dev/frame_delay_graph.h"
 #include "gk3/dev/page_fault_graph.h"
-#include "gk3/events/action_event.h"
+#include "gk3/events/interface_event.h"
 #include "gk3/graphics/blit_fx.h"
 #include "gk3/interface/app.h"
 #include "gk3/interface/interface_mgr.h"
@@ -276,7 +276,7 @@ void DebugMgr::unbindDebugKey(char key) {
 		_keyBindings.erase(binding);
 }
 
-void DebugMgr::dispatchEvent(const RefPtr<ActionEvent> &event) {
+void DebugMgr::dispatchEvent(const RefPtr<InterfaceEvent> &event) {
 	if (event->getId() > 1124 && !isConsoleVisible()) {
 		if (_console)
 			_console->dispatchEvent(event);

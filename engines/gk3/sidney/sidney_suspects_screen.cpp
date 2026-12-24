@@ -487,13 +487,18 @@ void SidneySuspectsScreen::showNextMatchCandidate() {
 		code = 20;
 	} else {
 		code = 19;
-		_matchProfileIndex = _matchProfileIndex + 1;
+
+		if (!g_engine->isChineseBuild())
+			_matchProfileIndex = _matchProfileIndex + 1;
 	}
 
 	_matchTimer.setPeriod(1500);
 	_matchTimer.getNotify()->setTarget(static_cast<GNotifyTarget *>(this)->getHandle());
 	_matchTimer.getNotify()->setCode(code);
 	_matchTimer.start();
+
+	if (g_engine->isChineseBuild())
+		_matchProfileIndex++;
 
 	if (_matchProfileIndex >= kProfileCount)
 		finishMatch();

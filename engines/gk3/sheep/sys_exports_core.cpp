@@ -79,15 +79,19 @@ SysExports::SysExports(int32 count, const SysExport *const *source) {
 
 SysExports::SysExports() {
 	const SysExport *rows[kSysExportRowCount];
+	int32 count = 0;
+	bool developer = Gk3Engine::isDeveloperMode();
 
 	for (int32 i = 0; i < 117; i++) {
-		rows[i] = &kCommandRows1[i];
-		rows[117 + i] = &kCommandRows2[i];
-		rows[234 + i] = &kCommandRows3[i];
-		rows[351 + i] = &kCommandRows4[i];
+		rows[count++] = &kCommandRows1[i];
+		rows[count++] = &kCommandRows2[i];
+		rows[count++] = &kCommandRows3[i];
+
+		if (developer || i < kSysExportDeveloperRowFirst || i >= kSysExportDeveloperRowFirst + kSysExportDeveloperRowCount)
+			rows[count++] = &kCommandRows4[i];
 	}
 
-	setRecords(nullptr, kSysExportRowCount);
+	setRecords(nullptr, count);
 	assignSorted(rows);
 }
 

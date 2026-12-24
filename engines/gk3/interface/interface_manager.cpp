@@ -27,8 +27,8 @@
 #include "gk3/base/rect.h"
 #include "gk3/dev/dev_control.h"
 #include "gk3/dev/report_scope.h"
-#include "gk3/events/action_event.h"
-#include "gk3/events/game_event.h"
+#include "gk3/events/game_progress_event.h"
+#include "gk3/events/interface_event.h"
 #include "gk3/events/layer_event.h"
 #include "gk3/game/generics.h"
 #include "gk3/graphics/g_auto_sprite.h"
@@ -209,7 +209,7 @@ void InterfaceMgr::setMouseCapture(Control *control) {
 	_mouseCaptured = control;
 
 	if (previous)
-		previous->dispatchEvent(ActionEvent::create(1026));
+		previous->dispatchEvent(InterfaceEvent::create(1026));
 }
 
 void InterfaceMgr::releaseMouseCapture() {
@@ -218,7 +218,7 @@ void InterfaceMgr::releaseMouseCapture() {
 	_mouseCaptured = nullptr;
 
 	if (previous)
-		previous->dispatchEvent(ActionEvent::create(1026));
+		previous->dispatchEvent(InterfaceEvent::create(1026));
 }
 
 void InterfaceMgr::releaseMouseCaptureIf(Control *control) {
@@ -232,7 +232,7 @@ void InterfaceMgr::setKeyCapture(Control *control) {
 	_keyCaptured = control;
 
 	if (previous)
-		previous->dispatchEvent(ActionEvent::create(1027));
+		previous->dispatchEvent(InterfaceEvent::create(1027));
 }
 
 void InterfaceMgr::releaseKeyCapture() {
@@ -241,7 +241,7 @@ void InterfaceMgr::releaseKeyCapture() {
 	_keyCaptured = nullptr;
 
 	if (previous)
-		previous->dispatchEvent(ActionEvent::create(1027));
+		previous->dispatchEvent(InterfaceEvent::create(1027));
 }
 
 void InterfaceMgr::releaseKeyCaptureIf(Control *control) {
@@ -276,10 +276,10 @@ void InterfaceMgr::invalidateCursorAndToolTip(Control *control) {
 	}
 }
 
-void InterfaceMgr::dispatchEvent(const RefPtr<ActionEvent> &event) {
-	ActionEvent *action = event.get();
+void InterfaceMgr::dispatchEvent(const RefPtr<InterfaceEvent> &event) {
+	InterfaceEvent *action = event.get();
 	if (action->getCategory() == 6) {
-		if (static_cast<GameEvent *>(action)->getValue() == 3) {
+		if (static_cast<GameProgressEvent *>(action)->getValue() == 3) {
 			releaseMouseCapture();
 			releaseKeyCapture();
 			g_engine->resetMouseState();

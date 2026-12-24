@@ -124,7 +124,12 @@ void Cursor::serializeFields(Persist *persist, int version) {
 	const bool defaultFalse = false;
 
 	Persist::persistPointOrBytes(persist, "mMaxSize", &_maxSize.x, defaultPoint);
-	Persist::persistValue(persist, "mInterval", &_interval, &defaultZero);
+
+	if (g_engine->isChineseBuild())
+		Persist::persistValue(persist, "mInterval", &_interval);
+	else
+		Persist::persistValue(persist, "mInterval", &_interval, &defaultZero);
+
 	persist->comment("member: type=%s, owner type=%s", "AnimSequencer", "Cursor");
 	persist->comment("member: type=%s, owner type=%s", "CursorSpec", "Cursor");
 	persist->comment("member: type=%s, owner type=%s", "CursorSpec", "Cursor");
@@ -144,10 +149,12 @@ void Cursor::serializeFields(Persist *persist, int version) {
 	if (!persist->isSaving())
 		GMouse::instance().init(&_maxSize, _interval);
 
-	int32 showCount = GMouse::instance().getShowCount();
+	if (!g_engine->isChineseBuild()) {
+		int32 showCount = GMouse::instance().getShowCount();
 
-	Persist::persistValue(persist, "mouseShowCount", &showCount, &defaultZero);
-	GMouse::instance().setShowCount(showCount);
+		Persist::persistValue(persist, "mouseShowCount", &showCount, &defaultZero);
+		GMouse::instance().setShowCount(showCount);
+	}
 }
 
 void Cursor::setFadingEnabled(bool enable) {
@@ -259,7 +266,7 @@ void Cursor::onNotifyTarget(int code) {
 void Cursor::update() {
 	if (GMouse::instance().getShowCount() > 0) {
 		int32 now = (int32)g_engine->getSystemTime();
-		RefPtr<ActionEvent> event = CursorTimeEvent::create(1028, now);
+		RefPtr<InterfaceEvent> event = CursorTimeEvent::create(1028, now);
 
 		_sequencer.dispatchEvent(event);
 		_autoWaitTimer.dispatchEvent(event);

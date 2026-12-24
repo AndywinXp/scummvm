@@ -139,7 +139,7 @@ void ChessScene::serializeFields(Persist *persist, int version) {
 	}
 }
 
-void ChessScene::onGameEvent(int eventId) {
+void ChessScene::onEvent(int eventId) {
 	if (eventId == 1125 || eventId == 1127)
 		destroySwordSprites();
 	else if (eventId == 1126 || eventId == 1128)
@@ -586,14 +586,14 @@ void CoordinateDeviceScene::callSceneFunction(Notify *notify, const char *name) 
 	}
 
 	if (scumm_strnicmp(name, "On", 2) == 0) {
-		if (!_mapControl.isVisible()) {
+		if (g_engine->isChineseBuild() || !_mapControl.isVisible()) {
 			showMap();
 			g_engine->getApp()->getFlagMgr()->setFlagFalse(183);
 			_turnOnOffState = 1;
 			_turnOnOffTimer = g_engine->getTime() + 1000;
 		}
 	} else if (scumm_strnicmp(name, "Off", 3) == 0) {
-		if (_vLineControl.isVisible()) {
+		if (g_engine->isChineseBuild() || _vLineControl.isVisible()) {
 			hideReadouts();
 			_turnOnOffState = 2;
 			_turnOnOffTimer = g_engine->getTime() + 1000;
@@ -621,6 +621,9 @@ void CoordinateDeviceScene::onNotifyTarget(int code) {
 }
 
 void CoordinateDeviceScene::onScreenSizeChanged(const Point *size, const Rect *designRect, const Rect *screenRect) {
+	if (g_engine->isChineseBuild())
+		return;
+
 	if (g_engine->getApp()->getFlagMgr()->isFlagSet(182)) {
 		if (_vLineControl.isVisible())
 			hideReadouts();
@@ -1577,7 +1580,10 @@ void CircleScene::onNotifyTarget(int code) {
 			}
 			case 1:
 				_tempTimer->stop();
-				g_engine->getApp()->getActionMgr()->releaseSkipLock();
+
+				if (!g_engine->isChineseBuild())
+					g_engine->getApp()->getActionMgr()->releaseSkipLock();
+
 				ActionMgr::resetLock(&_actionLock, nullptr);
 				g_engine->getApp()->getActionMgr()->playSheepFunction("te3", "die$", false, nullptr);
 				break;
@@ -1731,7 +1737,10 @@ bool CircleScene::clickWhileOnRing(const char *modelName) {
 		if (grab) {
 			_onPendAnim->play(0, nullptr);
 			grabPendulum();
-			g_engine->getApp()->getScoreMgr()->increaseScore(371);
+
+			if (!g_engine->isChineseBuild())
+				g_engine->getApp()->getScoreMgr()->increaseScore(371);
+
 			return true;
 		}
 	}

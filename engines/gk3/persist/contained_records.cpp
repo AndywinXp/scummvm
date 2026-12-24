@@ -2386,6 +2386,34 @@ void ClassInfo::registerProductionSizes() {
 	}
 }
 
+static const ContainedRecord kContainedChineseActorWalker[] = {
+	{"GNotifyTarget", 0}, {"PathWalker", 376},
+};
+
+void ClassInfo::registerChineseEdition() {
+	ClassInfo *info = findByName("FlagMgr");
+
+	if (info)
+		info->setVersion(4);
+
+	info = findByName("ConfigFile");
+
+	if (info)
+		info->setVersion(1);
+
+	info = findByName("IDMaker");
+
+	if (info)
+		info->setVersion(1);
+
+	info = findByName("ActorWalker");
+
+	if (info) {
+		info->setInstanceSize(info->getInstanceSize() - 32);
+		info->setContainedRecords(kContainedChineseActorWalker, ARRAYSIZE(kContainedChineseActorWalker));
+	}
+}
+
 void ClassInfo::registerContainedRecords(bool developerMode) {
 	const ContainedTable *tables = developerMode ? kReleaseTables : kProductionTables;
 	int32 tableCount = developerMode ? ARRAYSIZE(kReleaseTables) : ARRAYSIZE(kProductionTables);

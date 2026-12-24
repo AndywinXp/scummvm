@@ -819,7 +819,7 @@ void SidneyMapScreen::analyzeMap() {
 	}
 
 	if (flagMgr->isFlagSet(111) && !flagMgr->isFlagSet(115)) {
-		if (flagMgr->isFlagSet(113) && flagMgr->isFlagSet(146)) {
+		if (flagMgr->isFlagSet(113) && (g_engine->isChineseBuild() || flagMgr->isFlagSet(146))) {
 			bool gridPointFound = false;
 
 			for (int row = 0; row < 9 && !gridPointFound; row++) {

@@ -39,7 +39,7 @@ public:
 	explicit ViewportIndicator(int dynamicCtor);
 	~ViewportIndicator() override;
 
-	void dispatchEvent(const RefPtr<ActionEvent> &event) override;
+	void dispatchEvent(const RefPtr<InterfaceEvent> &event) override;
 	void setVisible(bool visible) override;
 	void draw(int surface, const RectList *clip) override;
 	int onDragEnd(const Point *point, int buttons) override;

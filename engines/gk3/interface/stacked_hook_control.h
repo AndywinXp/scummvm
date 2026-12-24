@@ -33,7 +33,7 @@ public:
 	explicit StackedHookControl(int dynamicCtor);
 	~StackedHookControl() override;
 
-	void dispatchEvent(const RefPtr<ActionEvent> &event) override;
+	void dispatchEvent(const RefPtr<InterfaceEvent> &event) override;
 
 	void pushHook(Control *hook);
 	void popHook();

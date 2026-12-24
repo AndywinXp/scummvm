@@ -203,8 +203,15 @@ void GameState::skipCurrentAction() {
 		volumeScope.set(1, false, true);
 		volumeScope.set(8, false, true);
 
-		Layer *sceneLayer = *app->getLayerMgr()->getLayerSlot(15, 1);
-		if (InterfaceMgr::getTopOrPendingLayer() == sceneLayer) {
+		bool skipWalk = g_engine->isChineseBuild();
+
+		if (!skipWalk) {
+			Layer *sceneLayer = *app->getLayerMgr()->getLayerSlot(15, 1);
+
+			skipWalk = InterfaceMgr::getTopOrPendingLayer() == sceneLayer;
+		}
+
+		if (skipWalk) {
 			Scene *scene = g_engine->getCurrentScene();
 			Actor *ego = scene ? scene->getEgo() : nullptr;
 			if (ego)

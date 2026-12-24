@@ -28,7 +28,7 @@
 
 namespace Gk3 {
 
-class ActionEvent;
+class InterfaceEvent;
 class ClassInfo;
 class Layer;
 class Persist;
@@ -43,7 +43,7 @@ public:
 
 	virtual void enable();
 	virtual void disable();
-	virtual void dispatchEvent(const RefPtr<ActionEvent> &event);
+	virtual void dispatchEvent(const RefPtr<InterfaceEvent> &event);
 	virtual void onEvent(int id);
 	virtual void onEventType1(int id, int value, int tag);
 	virtual void onEnable(int value);
@@ -55,7 +55,7 @@ public:
 	virtual void onLayerActivated(Layer *layer, Layer *other);
 	virtual void onLayerDeactivated(Layer *layer, Layer *other);
 	virtual void onLayerClosed(Layer *layer, Layer *other);
-	virtual void onGameEvent(int value);
+	virtual void onGameProgressEvent(int value);
 	virtual void onScreenSizeChanged(const Point *size, const Rect *designRect, const Rect *screenRect);
 
 	void serializeFields(Persist *persist, int version);

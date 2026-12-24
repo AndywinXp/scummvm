@@ -200,7 +200,7 @@ int GlideController::onKeyDown(int key, int modifiers) {
 	return 0;
 }
 
-void GlideController::onGameEvent(int value) {
+void GlideController::onGameProgressEvent(int value) {
 	if (value == 12)
 		finish();
 }

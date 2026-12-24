@@ -46,7 +46,7 @@ public:
 
 	void invalidate() override;
 	void onDisable(int value) override;
-	void onGameEvent(int value) override;
+	void onGameProgressEvent(int value) override;
 	int pollKeys() override;
 
 	void beginMouseMotion();

@@ -55,6 +55,7 @@ public:
 
 	void show();
 	void updateSliders();
+	void refreshControls();
 	int dragSelectedSlider(int deltaX);
 	int setSliderPosition(int index, int x);
 	int setSliderPercent(int index, int percent);

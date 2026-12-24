@@ -251,7 +251,7 @@ void ViewportIndicator::serializeFields(Persist *persist, int version) {
 	Persist::persistValue(persist, "mBorderColor", &_borderColor, &defaultZero);
 }
 
-void ViewportIndicator::dispatchEvent(const RefPtr<ActionEvent> &event) {
+void ViewportIndicator::dispatchEvent(const RefPtr<InterfaceEvent> &event) {
 	BroadcastTarget::dispatchEvent(event);
 	forwardToAll(event, &BroadcastTarget::dispatchEvent);
 	_spriteViewport.dispatchEvent(event);

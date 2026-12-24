@@ -49,7 +49,7 @@ public:
 	int onDrag(const Point *point, const Point *delta, int buttons) override;
 	int onDragEnd(const Point *point, int buttons) override;
 	void onEvent(int id) override;
-	void onGameEvent(int value) override;
+	void onGameProgressEvent(int value) override;
 	void onDisable(int value) override;
 	void update(uint32 now) override;
 	int onChar(int key, int modifiers) override;

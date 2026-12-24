@@ -19,22 +19,22 @@
  *
  */
 
-#ifndef GK3_EVENTS_EVENT1029_H
-#define GK3_EVENTS_EVENT1029_H
+#ifndef GK3_EVENTS_SETTING_REQUEST_EVENT_H
+#define GK3_EVENTS_SETTING_REQUEST_EVENT_H
 
-#include "gk3/events/action_event.h"
+#include "gk3/events/interface_event.h"
 
 namespace Gk3 {
 
-class Event1029 : public ActionEvent {
+class SettingRequestEvent : public InterfaceEvent {
 public:
-	Event1029(int kind, char value) : ActionEvent(1029, 3), _kind(kind), _tag(0), _charValue(value), _intValue(0) {}
-	Event1029(int kind, int tag, int value) : ActionEvent(1029, 3), _kind(kind), _tag(tag), _charValue(0), _intValue(value) {}
-	~Event1029() override;
+	SettingRequestEvent(int kind, char value) : InterfaceEvent(1030, 4), _kind(kind), _tag(0), _charValue(value), _intValue(0) {}
+	SettingRequestEvent(int kind, int tag, int value) : InterfaceEvent(1030, 4), _kind(kind), _tag(tag), _charValue(0), _intValue(value) {}
+	~SettingRequestEvent() override;
 
-	static RefPtr<ActionEvent> makeTag0(int kind, char value);
-	static RefPtr<ActionEvent> makeTag1(int kind, int value);
-	static RefPtr<ActionEvent> makeTag2(int kind, int value);
+	static RefPtr<InterfaceEvent> makeTag0(int kind, char value);
+	static RefPtr<InterfaceEvent> makeTag1(int kind, int value);
+	static RefPtr<InterfaceEvent> makeTag2(int kind, int value);
 
 	int getKind() const { return _kind; }
 	int getTag() const { return _tag; }
@@ -49,4 +49,4 @@ private:
 
 } // End of namespace Gk3
 
-#endif // GK3_EVENTS_EVENT1029_H
+#endif // GK3_EVENTS_SETTING_REQUEST_EVENT_H

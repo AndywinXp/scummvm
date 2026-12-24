@@ -100,7 +100,7 @@ void UserCameraController::onDisable(int value) {
 	endKeyMotion();
 }
 
-void UserCameraController::onGameEvent(int value) {
+void UserCameraController::onGameProgressEvent(int value) {
 	if (value == 12) {
 		endMouseMotion();
 		endKeyMotion();
@@ -337,7 +337,7 @@ void UserSceneController::onEvent(int id) {
 	}
 }
 
-void UserSceneController::onGameEvent(int value) {
+void UserSceneController::onGameProgressEvent(int value) {
 	if (value == 12) {
 		if (_lockedDrag.hasCapture())
 			_lockedDrag.stop(false);

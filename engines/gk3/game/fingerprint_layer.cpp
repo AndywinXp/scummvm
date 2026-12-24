@@ -978,8 +978,12 @@ void FingerprintLayer::storeLiftedPrint() {
 			Common::String name = Gk3Engine::nounToString(kFingerprintItems[_printItem].printNoun);
 
 			generics->egoTakeInvItem(name.c_str());
-			flagMgr->setEgoItem(kit);
-			scoreMgr->increaseScore(180);
+
+			if (!g_engine->isChineseBuild()) {
+				flagMgr->setEgoItem(kit);
+				scoreMgr->increaseScore(180);
+			}
+
 			flagMgr->setGlobalIntVar(42, state != 1 ? 2 : 5);
 		} else if (state == 1) {
 			Common::String name = Gk3Engine::nounToString(noun);

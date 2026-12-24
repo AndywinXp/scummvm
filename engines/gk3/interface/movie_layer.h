@@ -42,7 +42,7 @@ public:
 	explicit MovieLayer(int dynamicCtor);
 	~MovieLayer() override;
 
-	void dispatchEvent(const RefPtr<ActionEvent> &event) override;
+	void dispatchEvent(const RefPtr<InterfaceEvent> &event) override;
 	void onLayerOpening(Layer *layer, Layer *other) override;
 	void onLayerActivated(Layer *layer, Layer *other) override;
 	void onLayerDeactivated(Layer *layer, Layer *other) override;

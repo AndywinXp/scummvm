@@ -59,7 +59,11 @@ SidneySearchScreen::SidneySearchScreen() : ParentControl(g_engine->getSidneyScre
 	for (int32 i = 0; i < kHistoryItemCount; i++)
 		_historyMenuItems[i] = "InvalidMenuItem";
 
-	_historyMenuName.setText("History");
+	if (g_engine->isNov1999Build())
+		_historyMenuName.setText(_sidneyText->getString("HistoryMenuName", "").c_str());
+	else
+		_historyMenuName.setText("History");
+
 	_historyMenuName.setMenu(&_historyMenu);
 	_historyMenuName.setVisible(true);
 
@@ -330,7 +334,10 @@ void SidneySearchEditControl::onReturnKey() {
 
 		Point position(-1, -1);
 
-		sidneyMgr->showMessageBox(sidneyText->getString("NotFound", ""), 1, true, &position);
+		if (g_engine->isChineseBuild())
+			sidneyMgr->showMessageBox("Subject not found.", 1, true, &position);
+		else
+			sidneyMgr->showMessageBox(sidneyText->getString("NotFound", ""), 1, true, &position);
 	} else {
 		_windowParent->navigateTo(found->second);
 	}

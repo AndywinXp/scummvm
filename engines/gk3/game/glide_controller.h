@@ -50,7 +50,7 @@ public:
 	void onDisable(int value) override;
 	void update(uint32 now) override;
 	int onKeyDown(int key, int modifiers) override;
-	void onGameEvent(int value) override;
+	void onGameProgressEvent(int value) override;
 
 	static void advanceComponent(float *current, float target, float *rate, bool reciprocal);
 	static void computeRate(float from, float to, float *out, float steps, bool reciprocal);

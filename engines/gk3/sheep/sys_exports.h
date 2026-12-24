@@ -33,6 +33,9 @@ class ReportScope;
 
 enum {
 	kSysExportRowCount = 468,
+	kSysExportProductionRowCount = 455,
+	kSysExportDeveloperRowFirst = 99,
+	kSysExportDeveloperRowCount = 13,
 	kSysExportMaxParams = 9
 };
 

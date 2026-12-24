@@ -88,6 +88,7 @@ public:
 	bool stretchBlit(GSurface *source, const Rect *destinationRect, const Rect *sourceRect);
 	bool copyPixels(const Rect *destinationRect, GSurface *source, const Rect *sourceRect, bool useColorKey);
 	void fillRect(uint32 color, const Rect *rect, const BlitFx *fx);
+	void putTextPixel(int32 x, int32 y, uint32 pixel);
 
 	void setTransparent(int transparent);
 	void setTextureFlag(int set);

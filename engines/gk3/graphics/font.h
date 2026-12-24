@@ -30,6 +30,10 @@
 #include "gk3/graphics/blit_fx.h"
 #include "gk3/graphics/g_auto_sprite.h"
 
+namespace Graphics {
+class Font;
+}
+
 namespace Gk3 {
 
 class ConfigFile;
@@ -47,7 +51,9 @@ public:
 	void recolor(int mode, uint32 foreground, uint32 background);
 	byte getGlyphIndex(byte character) const;
 	bool hasGlyph(byte character) const { return _glyphMap[character] != 0xFF; }
+	bool acceptsChar(byte character) const;
 	int32 getCharWidth(char character) const;
+	int32 getLayoutCharWidth(char character) const;
 
 	void drawString(int target, const Point *position, int mode, const char *text, int32 length, const Rect *clip, const BlitFx *fx);
 	void drawText(int target, const Point *position, int mode, char alignment, const char *text, int32 length, const Rect *clip, const BlitFx *fx);
@@ -58,7 +64,7 @@ public:
 
 	const Common::String &getName() const { return _name; }
 	int getSpriteHandle() const { return _spriteHandle; }
-	int32 getLineHeight() const { return _lineHeight; }
+	int32 getLineHeight() const { return _useTtf ? _textHeight : _lineHeight; }
 	int32 getBaseline() const { return _baseline; }
 	int32 getMaxGlyphWidth() const { return _maxGlyphWidth; }
 	int32 getCharExtra() const { return _charExtra; }
@@ -67,6 +73,16 @@ public:
 private:
 	friend class TextRun;
 
+	void initTtf(const Common::String &bitmapName);
+	void drawStringTtf(int target, const Point *position, int mode, const char *text, int32 length);
+
+	uint32 _textColor;
+	bool _useTtf;
+	Graphics::Font *_ttf;
+	bool _ttfFallback;
+	int32 _ttfAscentShift;
+	int32 _textHeight;
+	int32 _charWidth[256];
 	int _spriteHandle;
 	BlitFx _blitFx;
 	GAutoSprite _autoSprite;

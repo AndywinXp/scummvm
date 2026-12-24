@@ -363,7 +363,7 @@ void ConfigScanner::parse() {
 
 							section = Common::String(tokenStart, (uint32)(last - tokenStart) + 1);
 
-							if (!_owner->onSection(section))
+							if (!_owner->onSection(section) && Gk3Engine::isDeveloperMode())
 								warning("ConfigScanner::parse(): There was an error with section '[%s]' in file '%s' at %d:%d.", section.c_str(), _owner->getFilename().c_str(), _line, _column);
 
 							tail = kTailSkipLine;
@@ -375,7 +375,7 @@ void ConfigScanner::parse() {
 			}
 		} else if (tail == kTailNone && current == '=') {
 			if (_cur == tokenStart) {
-				if (Common::isSpace(*(_cur - 1)))
+				if (Common::isSpace(*(_cur - 1)) && Gk3Engine::isDeveloperMode())
 					warning("ConfigScanner::parse(): empty key in file '%s' at %d:%d.", _owner->getFilename().c_str(), _line, _column);
 
 				key.clear();
@@ -439,7 +439,7 @@ void ConfigScanner::parse() {
 				}
 			}
 
-			if (tail == kTailNone && !_owner->addEntry(section, key, value))
+			if (tail == kTailNone && !_owner->addEntry(section, key, value) && Gk3Engine::isDeveloperMode())
 				warning("ConfigScanner::parse(): There was an error with data '%s' in '[%s]:%s' of file '%s' at %d:%d.", value.c_str(), section.c_str(), key.c_str(), _owner->getFilename().c_str(), _line, _column);
 		}
 
@@ -483,6 +483,13 @@ void ConfigFile::serializeFieldsCallback(ConfigFile *object, Persist *persist, i
 }
 
 void ConfigFile::serializeFields(Persist *persist, int version) {
+	if (g_engine->isChineseBuild()) {
+		if (!persist->isSaving())
+			load(true);
+
+		return;
+	}
+
 	Common::String sectionName;
 
 	if (_currentSection != _sections.end())
@@ -560,7 +567,9 @@ bool ConfigFile::addEntry(const Common::String &section, const Common::String &k
 	ConfigFileKeyMap &keys = _sections[section];
 	if (keys.find(key) != keys.end()) {
 		result = false;
-		warning("ConfigFile::addEntry(): Found duplicate element '%s'. Overwriting old one...", key.c_str());
+
+		if (Gk3Engine::isDeveloperMode())
+			warning("ConfigFile::addEntry(): Found duplicate element '%s'. Overwriting old one...", key.c_str());
 	}
 
 	keys[key] = value;

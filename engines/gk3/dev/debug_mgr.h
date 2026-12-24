@@ -79,7 +79,7 @@ public:
 	Console *openConsole();
 	void placeKeyWaitIndicator();
 
-	void dispatchEvent(const RefPtr<ActionEvent> &event) override;
+	void dispatchEvent(const RefPtr<InterfaceEvent> &event) override;
 	void onScreenSizeChanged(const Point *size, const Rect *designRect, const Rect *screenRect) override;
 	void onDisable(int value) override;
 	void onEvent(int id) override;

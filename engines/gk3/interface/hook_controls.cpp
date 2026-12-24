@@ -66,7 +66,7 @@ void HookControl::serializeFields(Persist *persist, int version) {
 	persist->persistInstanceReference("mHook", (void **)&_hook, ClassInfo::findByName("Control"));
 }
 
-void HookControl::dispatchEvent(const RefPtr<ActionEvent> &event) {
+void HookControl::dispatchEvent(const RefPtr<InterfaceEvent> &event) {
 	BroadcastTarget::dispatchEvent(event);
 
 	if (_hook)

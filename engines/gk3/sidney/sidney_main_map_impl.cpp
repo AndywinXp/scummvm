@@ -1020,7 +1020,7 @@ int SidneyMainMap::onLeftDown(const Point *point) {
 	} else {
 		SidneyPrimitive *primitive = getPrimitiveAt(point);
 
-		if (!primitive || primitive->isLocked() || primitive->getPrimitiveType() == 4 || primitive->getPrimitiveType() == 0) {
+		if (!primitive || primitive->isLocked() || primitive->getPrimitiveType() == 4 || (!g_engine->isChineseBuild() && primitive->getPrimitiveType() == 0)) {
 			if (!_mouseState)
 				_scrollMap->scrollTo(4 * (point->x - _rect.left) - 135, 4 * (point->y - _rect.top) - 162);
 		} else {

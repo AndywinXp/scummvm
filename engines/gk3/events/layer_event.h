@@ -22,21 +22,21 @@
 #ifndef GK3_EVENTS_LAYER_EVENT_H
 #define GK3_EVENTS_LAYER_EVENT_H
 
-#include "gk3/events/action_event.h"
+#include "gk3/events/interface_event.h"
 
 namespace Gk3 {
 
 class Layer;
 
-class LayerEvent : public ActionEvent {
+class LayerEvent : public InterfaceEvent {
 public:
-	LayerEvent(int id, Layer *layer, Layer *otherLayer) : ActionEvent(id, 5), _layer(layer), _otherLayer(otherLayer) {}
+	LayerEvent(int id, Layer *layer, Layer *otherLayer) : InterfaceEvent(id, 5), _layer(layer), _otherLayer(otherLayer) {}
 	~LayerEvent() override;
 
-	static RefPtr<ActionEvent> makeOpeningEvent(Layer *layer, Layer *otherLayer);
-	static RefPtr<ActionEvent> makeActivatedEvent(Layer *layer, Layer *otherLayer);
-	static RefPtr<ActionEvent> makeDeactivatedEvent(Layer *layer, Layer *otherLayer);
-	static RefPtr<ActionEvent> makeClosedEvent(Layer *layer, Layer *otherLayer);
+	static RefPtr<InterfaceEvent> makeOpeningEvent(Layer *layer, Layer *otherLayer);
+	static RefPtr<InterfaceEvent> makeActivatedEvent(Layer *layer, Layer *otherLayer);
+	static RefPtr<InterfaceEvent> makeDeactivatedEvent(Layer *layer, Layer *otherLayer);
+	static RefPtr<InterfaceEvent> makeClosedEvent(Layer *layer, Layer *otherLayer);
 
 	Layer *getLayer() const { return _layer; }
 	Layer *getOtherLayer() const { return _otherLayer; }

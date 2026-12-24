@@ -76,18 +76,22 @@ static const int16 kParseGotoTable[78] = {
 	-163, -163, -157, 15, 14, -164, -164, -158, 15, 14, -165, -165, -159, 15, 14, -80, -1, 0
 };
 
-static const int16 kParseGotoIndex[77] = {
+static const int16 kParseGotoIndex[120] = {
 	0, 0, 0, 48, 48, 48, 48, 48, 72, 72, 72, 72, 72, 72, 72, 72, 72, 72, 72, 72,
 	72, 72, 72, 72, 72, 72, 67, 67, 67, 62, 62, 62, 62, 62, 62, 62, 62, 57, 57, 57,
 	57, 57, 52, 52, 52, 52, 52, 52, 52, 44, 44, 44, 44, 44, 44, 44, 44, 44, 44, 44,
-	44, 44, 44, 44, 44, 44, 44, 48, 48, 48, 48, 48, 48, 29, 14, 3, 28
+	44, 44, 44, 44, 44, 44, 44, 48, 48, 48, 48, 48, 48, 29, 14, 3, 28, 22, 23, 23,
+	26, 30, 30, 32, 32, 32, 32, 32, 32, 34, 40, 35, 35, 35, 36, 37, 38, 24, 46, 46,
+	48, 44, 44, 44, 44, 44, 44, 44, 44, 44, 44, 44, 44, 75, 42, 42, 29, 28, 0, 0
 };
 
-static const int16 kParseProductionLengths[77] = {
+static const int16 kParseProductionLengths[118] = {
 	0, 0, 0, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3,
 	2, 2, 2, 2, 2, 3, 1, 1, 3, 1, 4, 4, 4, 3, 3, 3, 3, 1, 1, 3,
 	3, 3, 1, 1, 1, 1, 4, 1, 4, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1,
-	1, 1, 1, 1, 1, 1, 1, 3, 3, 3, 3, 3, 3, 3, 1, 1, 3
+	1, 1, 1, 1, 1, 1, 1, 3, 3, 3, 3, 3, 3, 3, 1, 1, 3, 2, 3, 1,
+	2, 1, 2, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 5, 2, 2, 2, 1, 2,
+	1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 4, 2, 2, 0, 0
 };
 
 YyParse::YyParse(int32 size) : _scanner(nullptr), _stackSize(size), _firstTime(true), _ownsStacks(true), _stateStackBase(nullptr), _stateStackTop(nullptr), _valueStackBase(nullptr), _valueStackTop(nullptr), _rhsValues(nullptr), _lookahead(0), _lookaheadValue(0), _reducedValue(0), _errorCount(0), _errorState(0), _state(0), _currentSymbol(0) {

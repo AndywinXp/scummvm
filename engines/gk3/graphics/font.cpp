@@ -20,8 +20,15 @@
  */
 
 #include "common/array.h"
+#include "common/config-manager.h"
 #include "common/debug.h"
+#include "common/fs.h"
+#include "common/str-enc.h"
 #include "common/textconsole.h"
+
+#include "graphics/font.h"
+#include "graphics/fonts/ttf.h"
+#include "graphics/surface.h"
 
 #include "gk3/gk3.h"
 #include "gk3/base/color_lerp.h"
@@ -40,9 +47,11 @@ static const uint32 kFontKeyColor = 0xF800F8;
 static const char *const kDefaultBreakChars = " \t-/";
 static const char *const kDefaultFontName = "f_arial_t12";
 
-Font::Font(const char *name) : _spriteHandle(0), _defaultChar(0), _bitmapWidth(0), _lineHeight(0), _maxGlyphWidth(0), _baseline(0), _charExtra(0), _lineExtra(0), _lineCount(0), _glyphLine(nullptr), _lineStartX(nullptr), _lineTopY(nullptr) {
+Font::Font(const char *name) : _textColor(0), _useTtf(false), _ttf(nullptr), _ttfFallback(false), _ttfAscentShift(0), _textHeight(0), _spriteHandle(0), _defaultChar(0), _bitmapWidth(0), _lineHeight(0), _maxGlyphWidth(0), _baseline(0), _charExtra(0), _lineExtra(0), _lineCount(0), _glyphLine(nullptr), _lineStartX(nullptr), _lineTopY(nullptr) {
 	memset(_glyphLeft, 0, sizeof(_glyphLeft));
 	memset(_glyphMap, 0, sizeof(_glyphMap));
+	memset(_charWidth, 0, sizeof(_charWidth));
+	_useTtf = g_engine->isKoreanBuild();
 	load(name);
 }
 
@@ -86,16 +95,20 @@ void Font::initFromConfig(ConfigFile *config) {
 
 	_bitmapWidth = spriteSize->x;
 	_lineHeight = spriteSize->y;
+	_textHeight = _lineHeight;
 	config->getBlitFx(&_blitFx, "");
 	_charExtra = config->getInt("Char Extra", 0);
 	_lineExtra = config->getInt("Line Extra", 0);
 	_lineCount = config->getInt("Line Count", 1);
 
-	Common::String defaultChar = config->getString("Default Char", "");
+	_defaultChar = 32;
 
-	_defaultChar = defaultChar.empty() ? 0 : (byte)defaultChar[0];
-	if (!_defaultChar)
-		_defaultChar = 32;
+	if (Gk3Engine::isDeveloperMode()) {
+		Common::String defaultChar = config->getString("Default Char", "");
+
+		if (!defaultChar.empty() && defaultChar[0])
+			_defaultChar = (byte)defaultChar[0];
+	}
 
 	Common::String spec = config->getString("Font", "");
 	if (spec.empty() && Gk3Engine::isDeveloperMode())
@@ -103,6 +116,9 @@ void Font::initFromConfig(ConfigFile *config) {
 
 	int32 specLength = spec.size();
 	uint32 markerColor = g_engine->getSpritePixel(_spriteHandle, 0, 2);
+
+	if (g_engine->isChineseBuild())
+		_textColor = g_engine->getSpritePixel(_spriteHandle, 0, 1);
 
 	if (_lineCount == 0) {
 		warning("Font::initFromConfig(): font '%s' has a line count of zero", _name.c_str());
@@ -207,26 +223,77 @@ void Font::initFromConfig(ConfigFile *config) {
 			_maxGlyphWidth = width;
 	}
 
+	if (_useTtf)
+		initTtf(bitmapName);
+
 	sprite->unlockBits();
+}
+
+void Font::initTtf(const Common::String &bitmapName) {
+	const char *digits = bitmapName.c_str();
+
+	while (*digits && (*digits < '0' || *digits > '9'))
+		digits++;
+
+	int32 pixelSize = 13;
+	int32 number = atoi(digits);
+
+	if (number != 0)
+		pixelSize = number;
+
+	if (strstr(bitmapName.c_str(), "sid"))
+		pixelSize -= 2;
+
+	if (pixelSize < 1) {
+		warning("Font::initTtf(): the size of font '%s' is not positive", _name.c_str());
+		pixelSize = 1;
+	}
+
+	_ttf = g_engine->getFontMgr()->getTtf(pixelSize, &_ttfFallback);
+
+	for (int32 i = 0; i < 256; i++)
+		_charWidth[i] = (i >= 0x20 && i < 0x80) ? _ttf->getCharWidth(i) : 0;
+
+	if (_ttfFallback) {
+		_textHeight = pixelSize;
+		_ttfAscentShift = (pixelSize * 880 + 500) / 1000 - _ttf->getFontAscent();
+	} else {
+		_textHeight = _ttf->getFontHeight();
+		_ttfAscentShift = 0;
+	}
+}
+
+bool Font::acceptsChar(byte character) const {
+	return hasGlyph(character) || (g_engine->isChineseBuild() && character > 0xA0);
 }
 
 void Font::applyColorSpec(ConfigFile *config) {
 	Common::String type = config->getString("Type", "");
+
+	if (g_engine->isKoreanBuild())
+		_textColor = 0x00FF0000;
+
 	if (Gk3Engine::stringsEqualIgnoreCase(type.c_str(), "Color Replacement")) {
 		uint32 color;
 
-		if (config->getColor("Color", &color))
+		if (config->getColor("Color", &color)) {
+			if (g_engine->isKoreanBuild())
+				_textColor = color;
+
 			recolor(0, color, 0);
-		else if (Gk3Engine::isDeveloperMode())
+		} else if (Gk3Engine::isDeveloperMode())
 			warning("Font::applyColorSpec(): invalid font spec - bad or missing \"Color\" for replacement");
 	} else if (Gk3Engine::stringsEqualIgnoreCase(type.c_str(), "Alpha Blend")) {
 		uint32 foreground;
 		uint32 background;
 
 		if (config->getColor("Foreground Color", &foreground)) {
-			if (config->getColor("Background Color", &background))
+			if (config->getColor("Background Color", &background)) {
+				if (g_engine->isKoreanBuild())
+					_textColor = foreground;
+
 				recolor(1, foreground, background);
-			else if (Gk3Engine::isDeveloperMode())
+			} else if (Gk3Engine::isDeveloperMode())
 				warning("Font::applyColorSpec(): invalid font spec - bad or missing \"Background Color\" for alpha blend");
 		} else if (Gk3Engine::isDeveloperMode()) {
 			warning("Font::applyColorSpec(): invalid font spec - bad or missing \"Foreground Color\" for alpha blend");
@@ -235,6 +302,9 @@ void Font::applyColorSpec(ConfigFile *config) {
 }
 
 void Font::recolor(int mode, uint32 foreground, uint32 background) {
+	if (g_engine->isChineseBuild())
+		_textColor = foreground;
+
 	int sourceHandle = _spriteHandle;
 
 	_autoSprite.create("Font", _bitmapWidth, _lineHeight, 0);
@@ -334,10 +404,122 @@ int32 Font::getCharWidth(char character) const {
 	return _glyphLeft[index + 1] - _glyphLeft[index];
 }
 
+int32 Font::getLayoutCharWidth(char character) const {
+	if (g_engine->isChineseBuild() && (byte)character > 0xA0)
+		return 8;
+
+	return getCharWidth(character);
+}
+
 void Font::drawString(int target, const Point *position, int mode, const char *text, int32 length, const Rect *clip, const BlitFx *fx) {
+	if (_useTtf) {
+		drawStringTtf(target, position, mode, text, length);
+		return;
+	}
+
 	TextRun run(this, target, position, mode, text, length, clip);
 
 	run.draw(fx);
+}
+
+void Font::drawStringTtf(int target, const Point *position, int mode, const char *text, int32 length) {
+	int32 y = position->y;
+
+	switch (mode) {
+	case 0:
+		y -= _baseline;
+		break;
+	case 1:
+		y += _baseline / -2;
+		break;
+	case 2:
+		y += _textHeight / -2;
+		break;
+	case 3:
+		y -= _textHeight;
+		break;
+	default:
+		break;
+	}
+
+	if (length == -1)
+		length = strlen(text);
+
+	GSprite *sprite = g_engine->getSpriteObject(target);
+	if (!sprite)
+		return;
+
+	Common::Array<uint32> glyphs;
+	Common::Array<int32> advances;
+	int32 total = 0;
+	int32 index = 0;
+
+	while (index < length) {
+		byte character = (byte)text[index];
+		uint32 unicode = 0;
+		int32 advance = 0;
+
+		if (character == 10 || character == 13) {
+			index++;
+			continue;
+		}
+
+		if (character < 0x80) {
+			if (character >= 0x20)
+				unicode = character;
+
+			advance = _charWidth[character];
+			index++;
+		} else if (index + 1 < length) {
+			if (character > 0x80 && character < 0xFF)
+				unicode = Common::convertUHCToUCS(character, (byte)text[index + 1]);
+
+			advance = _textHeight;
+
+			if (unicode && !_ttfFallback)
+				advance = _ttf->getCharWidth(unicode);
+
+			index += 2;
+		} else {
+			advance = _textHeight;
+			index++;
+		}
+
+		glyphs.push_back(unicode);
+		advances.push_back(advance);
+		total += advance;
+	}
+
+	int32 margin = _textHeight + 2;
+	int32 scratchWidth = total + 2 * margin;
+	int32 scratchHeight = _textHeight + 2 * margin;
+	Graphics::Surface scratch;
+
+	scratch.create(scratchWidth, scratchHeight, Graphics::PixelFormat::createFormatCLUT8());
+	memset(scratch.getPixels(), 0, scratch.pitch * scratchHeight);
+
+	int32 pen = margin;
+
+	for (uint32 i = 0; i < glyphs.size(); i++) {
+		if (glyphs[i])
+			_ttf->drawChar(&scratch, glyphs[i], pen, margin + _ttfAscentShift, 1);
+
+		pen += advances[i];
+	}
+
+	GSurface *surface = sprite->getSurface();
+	uint32 pixel = surface->packColor(_textColor);
+
+	for (int32 row = 0; row < scratchHeight; row++) {
+		const byte *source = (const byte *)scratch.getBasePtr(0, row);
+
+		for (int32 column = 0; column < scratchWidth; column++) {
+			if (source[column])
+				surface->putTextPixel(position->x + column - margin, y + row - margin, pixel);
+		}
+	}
+
+	scratch.free();
 }
 
 void Font::drawText(int target, const Point *position, int mode, char alignment, const char *text, int32 length, const Rect *clip, const BlitFx *fx) {
@@ -367,7 +549,7 @@ void Font::drawText(int target, const Point *position, int mode, char alignment,
 	Point origin = *position;
 
 	if (lineCount > 1 && vertical != 7) {
-		int32 totalHeight = (lineCount - 1) * (_lineExtra + _lineHeight) - _lineExtra;
+		int32 totalHeight = (lineCount - 1) * (_lineExtra + getLineHeight()) - _lineExtra;
 
 		if (vertical == 1)
 			origin.y -= totalHeight;
@@ -380,7 +562,7 @@ void Font::drawText(int target, const Point *position, int mode, char alignment,
 		return;
 	}
 
-	int32 step = _lineHeight + _lineExtra;
+	int32 step = getLineHeight() + _lineExtra;
 	Point linePosition = origin;
 
 	for (int32 i = 0; i < lineCount; i++) {
@@ -448,7 +630,8 @@ int32 Font::measureText(Point *outSize, int32 *outCount, int32 maxWidth, const c
 	int32 width = 0;
 	int32 count = 0;
 	int32 index = 0;
-	int32 height = _lineHeight;
+	int32 height = getLineHeight();
+	bool chinese = g_engine->isChineseBuild();
 
 	outSize->x = 0;
 	*outCount = 0;
@@ -456,7 +639,16 @@ int32 Font::measureText(Point *outSize, int32 *outCount, int32 maxWidth, const c
 	if (length > 0) {
 		while (true) {
 			char character = text[index];
-			if (character == 10) {
+			byte following = 0;
+
+			if (chinese && (byte)character > 0xA0) {
+				index++;
+				count++;
+				if (index < length)
+					following = text[index];
+			}
+
+			if (character == 10 || (chinese && (byte)character == 0xFF)) {
 				int32 lineWidth = width - _charExtra;
 				if (lineWidth > outSize->x)
 					outSize->x = lineWidth;
@@ -466,12 +658,28 @@ int32 Font::measureText(Point *outSize, int32 *outCount, int32 maxWidth, const c
 
 				width = 0;
 				count = 0;
-				height += _lineHeight + _lineExtra;
+				height += getLineHeight() + _lineExtra;
 			} else if (character != 13) {
-				int32 glyph = getGlyphIndex(character);
-				int32 glyphWidth = _glyphLeft[glyph + 1] - _glyphLeft[glyph];
+				int32 glyphWidth;
+
+				if (_useTtf) {
+					if ((byte)character < 0x80) {
+						glyphWidth = _charWidth[(byte)character];
+					} else {
+						index++;
+						count++;
+						glyphWidth = _textHeight;
+					}
+				} else if (following) {
+					glyphWidth = 13;
+				} else {
+					int32 glyph = getGlyphIndex(character);
+
+					glyphWidth = _glyphLeft[glyph + 1] - _glyphLeft[glyph];
+				}
+
 				if (glyphWidth + width <= maxWidth) {
-					width += glyphWidth + _charExtra;
+					width += glyphWidth + (_useTtf ? 0 : _charExtra);
 				} else {
 					count--;
 					index = length;
@@ -493,6 +701,11 @@ int32 Font::measureText(Point *outSize, int32 *outCount, int32 maxWidth, const c
 	if (count > *outCount)
 		*outCount = count;
 
+	if (*outCount > length && length > 0) {
+		warning("Font::measureText(): the text ends in the middle of a double byte character");
+		*outCount = length;
+	}
+
 	outSize->y = height;
 	return height;
 }
@@ -510,11 +723,15 @@ int32 Font::wordWrap(int32 *lineEnds, int32 *lineWidths, int32 maxLines, const c
 	int32 segmentEnd = 0;
 	bool scanForNewline = true;
 	bool hasNewline = false;
+	bool oddHigh = false;
+	bool chinese = g_engine->isChineseBuild();
 	char character = 0;
 	Point size(0, 0);
 
 	while (position < length) {
 		int32 segmentStart = position;
+
+		oddHigh = false;
 
 		if (scanForNewline) {
 			hasNewline = false;
@@ -524,7 +741,7 @@ int32 Font::wordWrap(int32 *lineEnds, int32 *lineWidths, int32 maxLines, const c
 				if (!character)
 					break;
 
-				if (character == 10) {
+				if (character == 10 || (chinese && (byte)character == 0xFF)) {
 					hasNewline = true;
 					break;
 				}
@@ -564,6 +781,9 @@ int32 Font::wordWrap(int32 *lineEnds, int32 *lineWidths, int32 maxLines, const c
 
 						character = text[probe];
 
+						if (chinese && (byte)character > 0xA0)
+							oddHigh = !oddHigh;
+
 						if (breakCount > 0) {
 							while (character != breakChars[i]) {
 								if (++i >= breakCount)
@@ -587,8 +807,14 @@ int32 Font::wordWrap(int32 *lineEnds, int32 *lineWidths, int32 maxLines, const c
 		}
 
 		if (lineCount < maxLines) {
-			if (lineEnds)
+			if (lineEnds) {
+				if (oddHigh) {
+					position--;
+					size.x -= 13;
+				}
+
 				lineEnds[lineCount] = position;
+			}
 
 			if (lineWidths)
 				lineWidths[lineCount] = size.x;
@@ -600,12 +826,118 @@ int32 Font::wordWrap(int32 *lineEnds, int32 *lineWidths, int32 maxLines, const c
 	return lineCount;
 }
 
-FontMgr::FontMgr() {
+FontMgr::FontMgr() : _gulimSearched(false) {
 }
 
 FontMgr::~FontMgr() {
 	for (uint32 i = 0; i < _fonts.size(); i++)
 		delete _fonts[i];
+
+	for (uint32 i = 0; i < _ttfFonts.size(); i++)
+		delete _ttfFonts[i];
+}
+
+bool FontMgr::findGulimFile(const Common::FSNode &directory, int depth) {
+	Common::FSList children;
+
+	if (!directory.isDirectory() || !directory.getChildren(children, Common::FSNode::kListAll))
+		return false;
+
+	for (uint i = 0; i < children.size(); i++) {
+		if (!children[i].isDirectory()) {
+			Common::String name = children[i].getName();
+
+			if (!scumm_stricmp(name.c_str(), "gulim.ttc") || !scumm_stricmp(name.c_str(), "gulim.ttf")) {
+				_gulimFile = children[i];
+				return true;
+			}
+		}
+	}
+
+	if (depth > 0) {
+		for (uint i = 0; i < children.size(); i++) {
+			if (children[i].isDirectory() && findGulimFile(children[i], depth - 1))
+				return true;
+		}
+	}
+
+	return false;
+}
+
+Graphics::Font *FontMgr::loadGulim(int32 pixelSize) {
+#ifdef USE_FREETYPE2
+	if (!_gulimSearched) {
+		_gulimSearched = true;
+
+		bool found = findGulimFile(Common::FSNode(ConfMan.getPath("path")), 0);
+
+		if (!found && ConfMan.hasKey("extrapath"))
+			found = findGulimFile(Common::FSNode(ConfMan.getPath("extrapath")), 0);
+
+#if defined(WIN32)
+		if (!found)
+			found = findGulimFile(Common::FSNode(Common::Path("C:/Windows/Fonts")), 0);
+
+		if (!found)
+			found = findGulimFile(Common::FSNode(Common::Path("C:/WINNT/Fonts")), 0);
+#elif defined(MACOSX)
+		if (!found)
+			found = findGulimFile(Common::FSNode(Common::Path("/Library/Fonts")), 3);
+
+		if (!found)
+			found = findGulimFile(Common::FSNode(Common::Path("/System/Library/Fonts")), 3);
+#else
+		if (!found)
+			found = findGulimFile(Common::FSNode(Common::Path("/usr/share/fonts")), 4);
+
+		if (!found)
+			found = findGulimFile(Common::FSNode(Common::Path("/usr/local/share/fonts")), 4);
+#endif
+	}
+
+	if (!_gulimFile.isReadable())
+		return nullptr;
+
+	Common::SeekableReadStream *stream = _gulimFile.createReadStream();
+	if (!stream)
+		return nullptr;
+
+	Graphics::Font *font = Graphics::loadTTFFont(stream, DisposeAfterUse::YES, pixelSize, Graphics::kTTFSizeModeCharacter, 72, 72, Graphics::kTTFRenderModeMonochrome);
+	if (!font)
+		delete stream;
+
+	return font;
+#else
+	return nullptr;
+#endif
+}
+
+Graphics::Font *FontMgr::getTtf(int32 pixelSize, bool *isFallback) {
+	for (uint32 i = 0; i < _ttfSizes.size(); i++) {
+		if (_ttfSizes[i] == pixelSize) {
+			*isFallback = _ttfFallbacks[i];
+			return _ttfFonts[i];
+		}
+	}
+
+	Graphics::Font *font = loadGulim(pixelSize);
+	bool fallback = false;
+
+#ifdef USE_FREETYPE2
+	if (!font) {
+		font = Graphics::loadTTFFontFromArchive("NotoSansKR-Regular.otf", pixelSize, Graphics::kTTFSizeModeCharacter, 72, 72, Graphics::kTTFRenderModeMonochrome);
+		fallback = true;
+	}
+#endif
+
+	if (!font)
+		error("FontMgr::getTtf(): neither the Gulim font (gulim.ttc) nor fonts-cjk.dat is available, the Korean text cannot be drawn");
+
+	_ttfSizes.push_back(pixelSize);
+	_ttfFonts.push_back(font);
+	_ttfFallbacks.push_back(fallback);
+	*isFallback = fallback;
+	return font;
 }
 
 Font *FontMgr::getFont(const char *name) {

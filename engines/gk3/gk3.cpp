@@ -63,6 +63,27 @@ Gk3Engine::Gk3Engine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(
 	_timeOffset(43200000), _timeFreezeTime(0), _baseSystemTime(0), _timeMultiplier(1.0),
 	_screenRect(0, 0, 640, 480), _persistSessionSerialCounter(0xFFFFFFFF), _randomSource("gk3") {
 	g_engine = this;
+
+	switch (gameDesc->language) {
+	case Common::FR_FRA:
+	case Common::DE_DEU:
+	case Common::IT_ITA:
+	case Common::ES_ESP:
+		_exeBuild = kExeBuildNov1999;
+		break;
+	case Common::KO_KOR:
+		_exeBuild = kExeBuildKorean;
+		break;
+	case Common::ZH_CHN:
+		_exeBuild = kExeBuildChinese;
+		break;
+	case Common::PT_BRA:
+		_exeBuild = kExeBuildPortuguese;
+		break;
+	default:
+		break;
+	}
+
 	registerClasses();
 	ActorFace::registerFacesInit();
 	ActorFace::registerFacesFree();
@@ -153,10 +174,7 @@ bool Gk3Engine::parseExecutableMode(const char *name, int *mode) {
 }
 
 int32 Gk3Engine::getExecutableBuildNumber() {
-	if (getExecutableMode() == kExecutableModeProduction)
-		return 143;
-
-	return 142;
+	return g_engine->_exeBuild;
 }
 
 const char *Gk3Engine::getPersistHeaderDelimiterName() {
@@ -416,18 +434,27 @@ void Gk3Engine::initResourceManagers() {
 	appendToSemicolonList(&invalidPaths, _barnFileMgr->addDirectoryFiles(barnPaths, -1));
 	_barnFileMgr->rescanBarns();
 
+	const Common::String missingResourcesText = toUtf8(getExeString(0x1389));
 	bool barnError = false;
 	Common::String missingBarn;
 	if (!_barnFileMgr->verifyAllBarns(&missingBarn)) {
-		errorBox("Some resource files could not be found, which prevents Gabriel Knight 3 from running.\n\nCopy this barn to hard drive: " + missingBarn);
+		if (isDeveloperMode())
+			errorBox(missingResourcesText + "\n\nCopy this barn to hard drive: " + missingBarn);
+		else
+			errorBox(missingResourcesText);
+
 		barnError = true;
 	}
 
 	uint32 coreId = 0;
 	stringToFourCC("CORE", &coreId, false);
-	bool allowNetPath = !_barnFileMgr->hasBarnFiles();
-	if (!_barnFileMgr->isSectionSetUsable(coreId) && !allowNetPath && !barnError)
-		errorBox("Some resource files could not be found, which prevents Gabriel Knight 3 from running.\n\n(Cannot connect to CORE barn)");
+	if (isDeveloperMode()) {
+		bool allowNetPath = !_barnFileMgr->hasBarnFiles();
+		if (!_barnFileMgr->isSectionSetUsable(coreId) && !allowNetPath && !barnError)
+			errorBox(missingResourcesText + "\n\n(Cannot connect to CORE barn)");
+	} else if (!_barnFileMgr->isSectionSetUsable(coreId)) {
+		errorBox(missingResourcesText);
+	}
 
 	Common::String defaultPaths = gameDirectoryPath;
 	appendToSemicolonList(&defaultPaths, gameDirectoryPath);
@@ -440,8 +467,12 @@ void Gk3Engine::initResourceManagers() {
 
 	showInvalidPathsError(invalidPaths);
 
-	if (!_fileMgr->fileExists("c_point.cur") && !_fileMgr->fileExists("c_point.bmp"))
-		errorBox("Some resource files could not be found, which prevents Gabriel Knight 3 from running.\n\nCannot find startup resources!");
+	if (!_fileMgr->fileExists("c_point.cur") && !_fileMgr->fileExists("c_point.bmp")) {
+		if (isDeveloperMode())
+			errorBox(missingResourcesText + "\n\nCannot find startup resources!");
+		else
+			errorBox(missingResourcesText);
+	}
 
 	SearchMan.addSubDirectoryMatching(gameDirectory, "Data");
 }

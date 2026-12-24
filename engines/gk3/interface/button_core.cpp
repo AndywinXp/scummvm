@@ -320,8 +320,16 @@ int Button::onKeyDown(int key, int modifiers) {
 
 int Button::onLeftDown(const Point *point) {
 	int result = 0;
+	bool hit = false;
 
-	if (_visible && isSpritePixelOpaque(point, _upSprite)) {
+	if (_visible) {
+		if (g_engine->isChineseBuild())
+			hit = _mode != 4 && isPixelOpaque(point);
+		else
+			hit = isSpritePixelOpaque(point, _upSprite);
+	}
+
+	if (hit) {
 		result = 1;
 
 		if (_mode != 4) {
@@ -398,7 +406,7 @@ int Button::onMouseMove(const Point *point) {
 int Button::onLeftUp(const Point *point) {
 	int result = 0;
 
-	if (_mode == 4 && _visible && isSpritePixelOpaque(point, _upSprite))
+	if (!g_engine->isChineseBuild() && _mode == 4 && _visible && isSpritePixelOpaque(point, _upSprite))
 		return 1;
 
 	if (_mode == 2 || _mode == 3) {
@@ -455,7 +463,7 @@ void Button::onNotifyTarget(int code) {
 }
 
 void Button::onEvent(int id) {
-	if (id == 1026 && _mode != 4) {
+	if (!g_engine->isChineseBuild() && id == 1026 && _mode != 4) {
 		_mode = 0;
 		updateSprite();
 	}

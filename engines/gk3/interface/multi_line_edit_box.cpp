@@ -273,7 +273,7 @@ void MultiLineEditBox::setCaretFromPoint(const Point *point) {
 
 					if ((int32)caret < (int32)_text.size()) {
 						char current = _text.c_str()[caret];
-						if (_font->getGlyphIndex((byte)current) != 0xFF && offset > _font->getCharWidth(current) / 2)
+						if (_font->acceptsChar((byte)current) && offset > _font->getCharWidth(current) / 2)
 							advance = true;
 					}
 
@@ -412,7 +412,7 @@ void MultiLineEditBox::sanitizeText(int pos, int count) {
 				continue;
 
 			byte current = (byte)_text[i];
-			if (current != 10 && (current == 11 || current == 13 || _font->getGlyphIndex(current) == 0xFF))
+			if (current != 10 && (current == 11 || current == 13 || !_font->acceptsChar(current)))
 				_text.setChar(' ', i);
 		}
 	}

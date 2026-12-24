@@ -31,7 +31,7 @@ namespace Gk3 {
 
 class ParentControl : public SpriteControl {
 public:
-	typedef void (BroadcastTarget::*DispatchEventFunction)(const RefPtr<ActionEvent> &event);
+	typedef void (BroadcastTarget::*DispatchEventFunction)(const RefPtr<InterfaceEvent> &event);
 	typedef int (EventHandler::*PointEventFunction)(const Point *point);
 	typedef int (EventHandler::*PointButtonsEventFunction)(const Point *point, int buttons);
 	typedef int (EventHandler::*PointDeltaButtonsEventFunction)(const Point *point, const Point *delta, int buttons);
@@ -45,7 +45,7 @@ public:
 	explicit ParentControl(int dynamicCtor);
 	~ParentControl() override;
 
-	void dispatchEvent(const RefPtr<ActionEvent> &event) override;
+	void dispatchEvent(const RefPtr<InterfaceEvent> &event) override;
 	int onLeftDown(const Point *point) override;
 	int onMiddleDown(const Point *point) override;
 	int onRightDown(const Point *point) override;
@@ -87,7 +87,7 @@ public:
 	void removeBroadcastTarget(BroadcastTarget *target);
 	void fitToChildren(bool visibleOnly);
 	void syncEnabledState(BroadcastTarget *target);
-	void forwardToAll(const RefPtr<ActionEvent> &event, DispatchEventFunction function);
+	void forwardToAll(const RefPtr<InterfaceEvent> &event, DispatchEventFunction function);
 	int forwardPointEvent(const Point *point, PointEventFunction function);
 	int forwardPointButtonsEvent(const Point *point, int buttons, PointButtonsEventFunction function);
 	int forwardPointDeltaButtonsEvent(const Point *point, const Point *delta, int buttons, PointDeltaButtonsEventFunction function);

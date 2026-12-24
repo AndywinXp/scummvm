@@ -164,6 +164,9 @@ void TimeBlockLayer::onDisable(int time) {
 void TimeBlockLayer::onLayerActivated(Layer *layer, Layer *other) {
 	Layer::onLayerActivated(layer, other);
 
+	if (g_engine->isChineseBuild())
+		return;
+
 	if (_exitTime && !getSpriteHandle()) {
 		Common::String name = Common::String("tbt") + Gk3Engine::timeblockToCode(_exitTime);
 		int handle = g_engine->getSprite(name.c_str(), 0, 0);
@@ -175,14 +178,14 @@ void TimeBlockLayer::onLayerActivated(Layer *layer, Layer *other) {
 }
 
 void TimeBlockLayer::onLayerDeactivated(Layer *layer, Layer *other) {
-	if (getSpriteHandle()) {
+	if (!g_engine->isChineseBuild() && getSpriteHandle()) {
 		g_engine->releaseSpriteRef(getSpriteHandle());
 		clearSprite();
 	}
 }
 
 void TimeBlockLayer::onEvent(int id) {
-	if (id == 1127) {
+	if (!g_engine->isChineseBuild() && id == 1127) {
 		if (getSpriteHandle()) {
 			g_engine->releaseSpriteRef(getSpriteHandle());
 			clearSprite();

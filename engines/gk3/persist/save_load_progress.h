@@ -43,10 +43,6 @@ public:
 	int32 getWarningCount() const { return _warningCount; }
 
 private:
-	static const char kSavingText[];
-	static const char kLoadingText[];
-	static const char kWarningBoxFormat[];
-
 	bool _isSave;
 	int32 _warningCount;
 	Common::String _log;

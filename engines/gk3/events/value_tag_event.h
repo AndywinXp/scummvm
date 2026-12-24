@@ -22,13 +22,13 @@
 #ifndef GK3_EVENTS_VALUE_TAG_EVENT_H
 #define GK3_EVENTS_VALUE_TAG_EVENT_H
 
-#include "gk3/events/action_event.h"
+#include "gk3/events/interface_event.h"
 
 namespace Gk3 {
 
-class ValueTagEvent : public ActionEvent {
+class ValueTagEvent : public InterfaceEvent {
 public:
-	ValueTagEvent(int id, int value, int tag) : ActionEvent(id, 1), _value(value), _tag(tag) {}
+	ValueTagEvent(int id, int value, int tag) : InterfaceEvent(id, 1), _value(value), _tag(tag) {}
 	~ValueTagEvent() override;
 
 	int getValue() const { return _value; }

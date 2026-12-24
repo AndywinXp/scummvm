@@ -63,6 +63,8 @@ public:
 	void setAmbientVolume(int volume);
 	void setDialogueVolume(int volume);
 	void setMusicVolume(int volume);
+	static int percentFromMixerVolume(int mixerVolume);
+	static int mixerVolumeFromPercent(int percent);
 
 	int getSoundDataRate() const;
 	int getSoundMax() const;
@@ -70,6 +72,7 @@ public:
 	int getSoundMax3D() const;
 
 	static int getKeyBindingNameId(int index);
+	static const char *getKeyBindingName(int index);
 	int getKeyBinding(int index) const;
 	void setKeyBinding(int index, byte value);
 
@@ -134,7 +137,6 @@ private:
 
 	static Common::String makeKeyName(const char *section, const char *valueName);
 	static Common::String makeBindingKeyName(const char *valueName);
-	static const char *getKeyBindingName(int index);
 	static int32 parseWindowCoordinate(const char *text);
 
 	Common::String getRendererSection(const char *section) const;

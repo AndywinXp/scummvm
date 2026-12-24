@@ -32,7 +32,7 @@
 #include "gk3/dev/executable_journal.h"
 #include "gk3/dev/report_mgr.h"
 #include "gk3/dev/report_stream.h"
-#include "gk3/events/action_event.h"
+#include "gk3/events/interface_event.h"
 #include "gk3/events/screen_size_changed_event.h"
 #include "gk3/game/generics.h"
 #include "gk3/game/scene.h"
@@ -108,7 +108,7 @@ bool GameSaver::saveGame(ExecutableJournal *journal, const char *fileName, const
 
 	do {
 		Gk3Engine::copyStringToBuffer(journal->name, path, 260);
-		Gk3Engine::sendEventToInterface(ActionEvent::create(1125));
+		Gk3Engine::sendEventToInterface(InterfaceEvent::create(1125));
 
 		{
 			PersistHeader header;
@@ -169,7 +169,7 @@ bool GameSaver::saveGame(ExecutableJournal *journal, const char *fileName, const
 			break;
 		}
 
-		Gk3Engine::sendEventToInterface(ActionEvent::create(1126));
+		Gk3Engine::sendEventToInterface(InterfaceEvent::create(1126));
 	} while (false);
 
 	if (!success)
@@ -242,7 +242,7 @@ bool GameLoader::loadGame(ExecutableJournal *journal, const char *fileName) {
 	bool stateDestroyed = false;
 	int32 errorCode = kPersistUnknownError;
 
-	Gk3Engine::sendEventToInterface(ActionEvent::create(1127));
+	Gk3Engine::sendEventToInterface(InterfaceEvent::create(1127));
 
 	do {
 		Common::ScopedPtr<SaveLoadProgress> progress(new SaveLoadProgress(false));
@@ -325,7 +325,10 @@ bool GameLoader::loadGame(ExecutableJournal *journal, const char *fileName) {
 		readBody(progress.get(), reader.get(), &loadDb);
 
 		if (reader->getStreamError() != -1) {
-			g_engine->getApp()->getGenerics()->setInterpolationEnabled(interpolation);
+			if (g_engine->getApp() && g_engine->getApp()->getGenerics())
+				g_engine->getApp()->getGenerics()->setInterpolationEnabled(interpolation);
+			else
+				warning("GameLoader::loadGame(): the game state was not restored by the failed load");
 
 			if (g_engine->getCurrentScene())
 				g_engine->getCurrentScene()->applyConfiguredAspectRatio();
@@ -354,7 +357,7 @@ bool GameLoader::loadGame(ExecutableJournal *journal, const char *fileName) {
 		progress->reportWarnings(fileName, binary);
 		progress->reportLoadStageProgress(7, 0.0f);
 		journal->warningsEncountered = progress->getWarningCount();
-		Gk3Engine::sendEventToInterface(ActionEvent::create(1128));
+		Gk3Engine::sendEventToInterface(InterfaceEvent::create(1128));
 
 		if (Gk3Engine::isDeveloperMode()) {
 			ReportStream *dumpStream = g_engine->getApp()->getReportMgr()->getStream(7);

@@ -1968,7 +1968,7 @@ void GModelAction::load() {
 	_meshBounds.resize(_meshCount);
 	resetPose();
 
-	if ((g_engine->getEngineFlags() & kEngineFlagDisableVerifyAction) == 0 && !validate())
+	if (Gk3Engine::isDeveloperMode() && (g_engine->getEngineFlags() & kEngineFlagDisableVerifyAction) == 0 && !validate())
 		error("Action %s does not match model (or is corrupt).  Please see error log for more info.", actionName.c_str());
 }
 

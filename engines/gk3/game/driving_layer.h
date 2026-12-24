@@ -50,6 +50,8 @@ public:
 
 	void onNotifyTarget(int code) override;
 	void onEvent(int id) override;
+	void onLayerActivated(Layer *layer, Layer *other) override;
+	void onLayerDeactivated(Layer *layer, Layer *other) override;
 	void update(uint32 now) override;
 	void onScreenSizeChanged(const Point *size, const Rect *designRect, const Rect *screenRect) override;
 	int onLeftClick(const Point *point, int buttons) override;
@@ -86,6 +88,9 @@ public:
 	static ClassInfo *initClassInfo();
 
 private:
+	void arriveOnMap(bool guardLocation, int notifyCode);
+	void resetDestinations();
+
 	PathFollower *_egoFollower;
 	ColorControl _colorControl;
 	SpriteControl _spriteControl;

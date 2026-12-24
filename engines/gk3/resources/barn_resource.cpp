@@ -197,7 +197,7 @@ bool BarnResource::startDecoding(int encoding, bool decodeNow, bool usePagefile)
 		_sourceOffset = 0;
 		byte *encodedPointer = _encodedView.getPointer();
 		if (!encodedPointer)
-			error("An error occurred while trying to read from a critical data resource (%s).", _name.c_str());
+			error("%s", Gk3Engine::toUtf8(Common::String::format(Gk3Engine::getExeString(0x138D).c_str(), _name.c_str())).c_str());
 
 		int32 size = _encodedView.getSize();
 		int32 dstCapacity = size;

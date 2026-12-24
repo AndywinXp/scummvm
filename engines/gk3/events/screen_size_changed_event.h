@@ -22,17 +22,17 @@
 #ifndef GK3_EVENTS_SCREEN_SIZE_CHANGED_EVENT_H
 #define GK3_EVENTS_SCREEN_SIZE_CHANGED_EVENT_H
 
-#include "gk3/events/action_event.h"
+#include "gk3/events/interface_event.h"
 #include "gk3/events/screen_size_changed_data.h"
 
 namespace Gk3 {
 
-class ScreenSizeChangedEvent : public ActionEvent {
+class ScreenSizeChangedEvent : public InterfaceEvent {
 public:
-	ScreenSizeChangedEvent(int32 width, int32 height) : ActionEvent(1129, 7), _data(width, height) {}
+	ScreenSizeChangedEvent(int32 width, int32 height) : InterfaceEvent(1129, 7), _data(width, height) {}
 	~ScreenSizeChangedEvent() override;
 
-	static RefPtr<ActionEvent> create(int32 width, int32 height);
+	static RefPtr<InterfaceEvent> create(int32 width, int32 height);
 
 	const Point *getSize() const { return &_data.size; }
 	const Rect *getDesignRect() const { return &_data.designRect; }

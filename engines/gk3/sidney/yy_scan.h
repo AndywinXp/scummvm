@@ -64,8 +64,11 @@ protected:
 	int32 _tokenPos;
 	char _savedChar;
 	intptr _lval;
+	bool _dbcsFlag;
+	bool _dbcsSplit;
 
 private:
+	void terminateToken();
 	char *copyTokenString(const char *text);
 
 	Common::Array<char *> _tokenStrings;

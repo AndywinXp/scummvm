@@ -104,6 +104,7 @@ Common::Error Gk3Engine::run() {
 	initDisplayState();
 	initGraphics();
 	onStartup();
+
 	pumpMessages();
 	_initialized = true;
 	postStartupMessage();
@@ -146,6 +147,9 @@ void Gk3Engine::initialize() {
 	static_assert(sizeof(EngineNotifyTarget) <= sizeof(_notifyTargetStorage), "The notify target storage is too small");
 
 	_notifyTarget = ::new ((void *)_notifyTargetStorage) EngineNotifyTarget();
+	if (isChineseBuild())
+		loadHzk13();
+
 	initMembers();
 	initResources();
 	applyCommandLine();
@@ -181,8 +185,8 @@ void Gk3Engine::initMembers() {
 
 void Gk3Engine::initResources() {
 	_engineFlags = _registry->getGEngineDebugFlags(_engineFlags);
-	initResourceManagers();
 	_languageLetter = _registry->getLanguageLetter();
+	initResourceManagers();
 	loadStrings();
 	_discMapConfig = new GConfigFile("discmap.cfg");
 	_discMapConfig->load(nullptr);
@@ -224,14 +228,16 @@ void Gk3Engine::onStartup() {
 	if (_soundMgr->tryInitialize()) {
 		_soundMgr->setMaxVoices(_registry->getSoundMax());
 
-		int soundMax3D = _registry->getSoundMax3D();
-		if (soundMax3D >= 0) {
-			if (soundMax3D <= _soundMgr->getMaxVoices())
-				_soundMgr->setFreeHardware3DBuffers(soundMax3D);
-			else
-				_soundMgr->setFreeHardware3DBuffers(_soundMgr->getMaxVoices());
-		} else {
-			_soundMgr->setFreeHardware3DBuffers(0);
+		if (isDeveloperMode()) {
+			int soundMax3D = _registry->getSoundMax3D();
+			if (soundMax3D >= 0) {
+				if (soundMax3D <= _soundMgr->getMaxVoices())
+					_soundMgr->setFreeHardware3DBuffers(soundMax3D);
+				else
+					_soundMgr->setFreeHardware3DBuffers(_soundMgr->getMaxVoices());
+			} else {
+				_soundMgr->setFreeHardware3DBuffers(0);
+			}
 		}
 	}
 
@@ -239,6 +245,7 @@ void Gk3Engine::onStartup() {
 	_app = new App();
 	_app->initialize();
 	initGraphicsResources();
+	applyKeymapConfig(true);
 }
 
 void Gk3Engine::postStartupMessage() {
@@ -331,6 +338,17 @@ void Gk3Engine::restart() {
 	_restartRetryPending = false;
 
 	Common::String temporaryName = "restart-temp";
+	Common::OutSaveFile *temporaryFile = g_system->getSavefileManager()->openForSaving(GameSaver::makeSaveFilePath(temporaryName), false);
+
+	if (!temporaryFile) {
+		if (isDeveloperMode())
+			warning("Error restarting game - could not generate temp filename.");
+
+		errorBox(toUtf8(getExeString(0x13BC)));
+		return;
+	}
+
+	delete temporaryFile;
 
 	redrawWithWaitCursor(0, 0);
 
@@ -350,7 +368,7 @@ void Gk3Engine::restart() {
 		_registry = new Registry();
 		reinitGraphics();
 
-		if (_softwareRenderer || hasGammaControl())
+		if (!isChineseBuild() && (_softwareRenderer || hasGammaControl()))
 			_renderOptions->setGamma(_registry->getGamma(), true);
 
 		initScreenMetrics();
@@ -420,6 +438,8 @@ void Gk3Engine::onDestroy() {
 	_registry = nullptr;
 	delete _stringsConfig;
 	_stringsConfig = nullptr;
+	delete[] _hzk13;
+	_hzk13 = nullptr;
 	delete _discMapConfig;
 	_discMapConfig = nullptr;
 }
@@ -436,6 +456,7 @@ void Gk3Engine::releaseManagers() {
 }
 
 void Gk3Engine::destroy() {
+	flushSoundConfig();
 	deactivate(true);
 	onDestroy();
 }
@@ -487,7 +508,7 @@ bool Gk3Engine::hasReportMgr() {
 }
 
 int Gk3Engine::onWindowMessage(uint32 message, uint16 wParamLow, int32 lParam) {
-	if ((!_startupComplete || !hasInterfaceMgr() || _pauseCount > 0) && message >= 0x100 && (message <= kMessageKeyLast || (message > 0x1FF && message <= kMessageMouseLast)))
+	if ((!_startupComplete || !hasInterfaceMgr() || (!isChineseBuild() && _pauseCount > 0)) && message >= 0x100 && (message <= kMessageKeyLast || (message > 0x1FF && message <= kMessageMouseLast)))
 		return 1;
 
 	g_system->getTimeAndDate(_startTime);

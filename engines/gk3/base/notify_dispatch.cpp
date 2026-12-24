@@ -39,11 +39,11 @@
 #include "gk3/base/point.h"
 #include "gk3/base/rect.h"
 #include "gk3/base/subject.h"
-#include "gk3/events/action_event.h"
+#include "gk3/events/interface_event.h"
 #include "gk3/events/cursor_time_event.h"
-#include "gk3/events/event1029.h"
-#include "gk3/events/event1030.h"
-#include "gk3/events/game_event.h"
+#include "gk3/events/setting_changed_event.h"
+#include "gk3/events/setting_request_event.h"
+#include "gk3/events/game_progress_event.h"
 #include "gk3/events/layer_event.h"
 #include "gk3/events/screen_size_changed_event.h"
 #include "gk3/events/value_tag_event.h"
@@ -482,7 +482,7 @@ void BroadcastTarget::serializeFields(Persist *persist, int version) {
 
 void BroadcastTarget::enable() {
 	if (!_isActive) {
-		RefPtr<ActionEvent> event = CursorTimeEvent::create(0x400, g_engine->getTime());
+		RefPtr<InterfaceEvent> event = CursorTimeEvent::create(0x400, g_engine->getTime());
 
 		dispatchEvent(event);
 	}
@@ -490,14 +490,14 @@ void BroadcastTarget::enable() {
 
 void BroadcastTarget::disable() {
 	if (_isActive) {
-		RefPtr<ActionEvent> event = CursorTimeEvent::create(0x401, g_engine->getTime());
+		RefPtr<InterfaceEvent> event = CursorTimeEvent::create(0x401, g_engine->getTime());
 
 		dispatchEvent(event);
 	}
 }
 
-void BroadcastTarget::dispatchEvent(const RefPtr<ActionEvent> &event) {
-	ActionEvent *action = event.get();
+void BroadcastTarget::dispatchEvent(const RefPtr<InterfaceEvent> &event) {
+	InterfaceEvent *action = event.get();
 
 	if (!action) {
 		warning("BroadcastTarget::dispatchEvent(): null event");
@@ -534,13 +534,13 @@ void BroadcastTarget::dispatchEvent(const RefPtr<ActionEvent> &event) {
 		break;
 	}
 	case 3: {
-		Event1029 *typedEvent = static_cast<Event1029 *>(action);
+		SettingChangedEvent *typedEvent = static_cast<SettingChangedEvent *>(action);
 
 		onEventType3(typedEvent->getKind(), typedEvent->getValuePointer());
 		break;
 	}
 	case 4: {
-		Event1030 *typedEvent = static_cast<Event1030 *>(action);
+		SettingRequestEvent *typedEvent = static_cast<SettingRequestEvent *>(action);
 
 		onEventType4(typedEvent->getKind(), typedEvent->getValuePointer());
 		break;
@@ -568,7 +568,7 @@ void BroadcastTarget::dispatchEvent(const RefPtr<ActionEvent> &event) {
 		break;
 	}
 	case 6:
-		onGameEvent(static_cast<GameEvent *>(action)->getValue());
+		onGameProgressEvent(static_cast<GameProgressEvent *>(action)->getValue());
 		break;
 	case 7: {
 		ScreenSizeChangedEvent *sizeEvent = static_cast<ScreenSizeChangedEvent *>(action);
@@ -616,7 +616,7 @@ void BroadcastTarget::onLayerDeactivated(Layer *layer, Layer *other) {
 void BroadcastTarget::onLayerClosed(Layer *layer, Layer *other) {
 }
 
-void BroadcastTarget::onGameEvent(int value) {
+void BroadcastTarget::onGameProgressEvent(int value) {
 }
 
 void BroadcastTarget::onScreenSizeChanged(const Point *size, const Rect *designRect, const Rect *screenRect) {

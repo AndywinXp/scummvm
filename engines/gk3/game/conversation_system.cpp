@@ -23,7 +23,7 @@
 
 #include "gk3/gk3.h"
 #include "gk3/base/notify.h"
-#include "gk3/events/action_event.h"
+#include "gk3/events/game_progress_event.h"
 #include "gk3/game/actor.h"
 #include "gk3/game/animator.h"
 #include "gk3/game/camera_angle_mgr.h"
@@ -289,12 +289,12 @@ void Conversation::end(const Notify *notify) {
 
 void Conversation::finishBegin() {
 	_beginNotify.postAndClear();
-	Gk3Engine::sendEventToInterface(ActionEvent::create(5));
+	Gk3Engine::sendEventToInterface(GameProgressEvent::create(5));
 }
 
 void Conversation::finishEnd() {
 	_endNotify.postAndClear();
-	Gk3Engine::sendEventToInterface(ActionEvent::create(6));
+	Gk3Engine::sendEventToInterface(GameProgressEvent::create(6));
 	g_engine->getApp()->getStageMgr()->getStage()->getConversationMgr()->clearCurrentConversation(this);
 	VerbChooser::closeCurrent();
 }

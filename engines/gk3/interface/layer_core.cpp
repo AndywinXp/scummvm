@@ -22,7 +22,7 @@
 #include "common/textconsole.h"
 
 #include "gk3/gk3.h"
-#include "gk3/events/action_event.h"
+#include "gk3/events/interface_event.h"
 #include "gk3/events/cursor_time_event.h"
 #include "gk3/events/layer_event.h"
 #include "gk3/game/binocs_layer.h"
@@ -205,9 +205,9 @@ void Layer::disable() {
 	}
 }
 
-void Layer::dispatchEvent(const RefPtr<ActionEvent> &event) {
-	RefPtr<ActionEvent> rebased = event;
-	ActionEvent *action = event.get();
+void Layer::dispatchEvent(const RefPtr<InterfaceEvent> &event) {
+	RefPtr<InterfaceEvent> rebased = event;
+	InterfaceEvent *action = event.get();
 	if (action && action->getCategory() == 2) {
 		int time = static_cast<CursorTimeEvent *>(action)->getTime();
 
@@ -439,7 +439,7 @@ void LayerPush::openLayer() {
 	_state = 3;
 	_interfaceMgr->_pendingLayer = _layer;
 	_layer->dispatchEvent(LayerEvent::makeOpeningEvent(_previousTop, _layer));
-	_layer->dispatchEvent(ActionEvent::create(1037));
+	_layer->dispatchEvent(InterfaceEvent::create(1037));
 }
 
 void LayerPush::finishPush() {
@@ -477,7 +477,7 @@ LayerPop::~LayerPop() {
 
 void LayerPop::beginPop() {
 	_state = 1;
-	_poppedLayer->dispatchEvent(ActionEvent::create(1038));
+	_poppedLayer->dispatchEvent(InterfaceEvent::create(1038));
 	_poppedLayer->dispatchEvent(LayerEvent::makeDeactivatedEvent(_poppedLayer, _revealedLayer));
 	g_engine->addDirtyRect(&_poppedLayer->getRect());
 	_interfaceMgr->beginLayerChange(nullptr, _poppedLayer);

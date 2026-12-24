@@ -26,7 +26,7 @@
 #include "gk3/base/notify.h"
 #include "gk3/base/rect.h"
 #include "gk3/base/vec3.h"
-#include "gk3/events/action_event.h"
+#include "gk3/events/interface_event.h"
 #include "gk3/game/action_data.h"
 #include "gk3/game/action_mgr.h"
 #include "gk3/game/actor.h"
@@ -66,7 +66,7 @@
 namespace Gk3 {
 
 static const int32 kVerbLineBufferSize = 512;
-static const int kMouseTrapNotifyCode = 0x4D545344;
+static const int kMouseTrapNotifyCode = 0x4D4F5554;
 static const int kInspectVerb = 108;
 static const int kUnInspectVerb = 109;
 static const int kTalkVerb = 303;
@@ -609,19 +609,28 @@ VerbChooser::VerbChooser(int dynamicCtor) : ParentControl(dynamicCtor), GNotifyT
 
 VerbChooser::~VerbChooser() {
 	ClassInfo::unregisterObject("VerbChooser", this);
-	g_engine->setCurrentVerbChooser(nullptr);
-	callEndConversation(true);
+
+	if (!g_engine->isChineseBuild()) {
+		g_engine->setCurrentVerbChooser(nullptr);
+		callEndConversation(true);
+	}
+
 	_owningLayer->removeChild(this);
 	_owningLayer->removeChild(_trap);
 
 	for (int32 i = 0; i < _buttons.getCount(); i++)
 		removeChild(static_cast<Button *>(*_buttons.elementAt(i)));
 
-	if (isVisible())
+	if (g_engine->isChineseBuild())
+		setVisible(false);
+	else if (isVisible())
 		hide();
 
 	_buttons.deleteAll();
 	delete _trap;
+
+	if (g_engine->isChineseBuild())
+		g_engine->setCurrentVerbChooser(nullptr);
 }
 
 ClassInfo *VerbChooser::initClassInfo() {
@@ -733,6 +742,9 @@ bool VerbChooser::serializePoint(Persist *persist, const char *name, Point *poin
 }
 
 void VerbChooser::onEnable(int value) {
+	if (g_engine->isChineseBuild())
+		return;
+
 	_isActive = true;
 
 	if (!isVisible())
@@ -996,7 +1008,14 @@ void VerbChooser::onNotifyTarget(int code) {
 		if (app->getStageMgr()->getVerbModal())
 			return;
 
-		callEndConversation(false);
+		if (g_engine->isChineseBuild()) {
+			Stage *stage = app->getStageMgr()->getStage();
+
+			if (stage && stage->getConversationMgr()->getCurrentConversation())
+				app->getActionMgr()->playSheepFunction("Glb_all", "CodeCallEndConv$", false, nullptr);
+		} else {
+			callEndConversation(false);
+		}
 	} else {
 		Common::StableMap<int, ActionEntry>::iterator it = _actions.find(code);
 		if (it == _actions.end()) {
@@ -1017,7 +1036,7 @@ void VerbChooser::onNotifyTarget(int code) {
 			}
 		} else {
 			ActionEntry entry = it->second;
-			if (app->getFlagMgr()->evaluateCase(entry.noun, entry.verb, entry.caseId))
+			if (g_engine->isChineseBuild() || app->getFlagMgr()->evaluateCase(entry.noun, entry.verb, entry.caseId))
 				app->getActionMgr()->startAction(&entry, _object);
 		}
 	}
@@ -1025,10 +1044,10 @@ void VerbChooser::onNotifyTarget(int code) {
 	delete g_engine->getCurrentVerbChooser();
 }
 
-void VerbChooser::dispatchEvent(const RefPtr<ActionEvent> &event) {
+void VerbChooser::dispatchEvent(const RefPtr<InterfaceEvent> &event) {
 	ParentControl::dispatchEvent(event);
 
-	if (event.get()->getCategory() == 5 && event.get()->getId() == 1033) {
+	if (!g_engine->isChineseBuild() && event.get()->getCategory() == 5 && event.get()->getId() == 1033) {
 		if (isVisible())
 			hide();
 
@@ -1036,7 +1055,7 @@ void VerbChooser::dispatchEvent(const RefPtr<ActionEvent> &event) {
 	}
 }
 
-void VerbChooser::onGameEvent(int value) {
+void VerbChooser::onGameProgressEvent(int value) {
 	App *app = g_engine->getApp();
 
 	switch (value) {
@@ -1066,7 +1085,7 @@ void VerbChooser::onGameEvent(int value) {
 					if (actor->getWalkerMgr()->getCurWalkState() == ActorWalker::kWalkStateDone) {
 						ModelObject *model = g_engine->getCurrentScene()->getSceneData()->getModelFromName(actor->getName());
 						if (!model) {
-							warning("VerbChooser::onGameEvent(): no model for the actor '%s'", actor->getName());
+							warning("VerbChooser::onGameProgressEvent(): no model for the actor '%s'", actor->getName());
 							break;
 						}
 

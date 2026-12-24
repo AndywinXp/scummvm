@@ -446,6 +446,25 @@ bool GSimpleFileMgr::loadFile(const char *name, Common::Array<byte> *data) const
 }
 
 bool GSimpleFileMgr::flushFile(const FileRecord &record) const {
+	if (record.name.contains('/') || record.name.contains('\\') || record.name.contains(':')) {
+		const Common::Path path((Common::String(record.name)));
+		Common::FSNode node(path);
+		Common::SeekableWriteStream *stream = node.createWriteStream(false);
+		if (!stream) {
+			warning("GSimpleFileMgr::close(): cannot create file '%s'", record.name.c_str());
+			return false;
+		}
+
+		uint32 size = record.data->size();
+		if (size > 0)
+			stream->write(&(*record.data)[0], size);
+
+		stream->finalize();
+		bool written = !stream->err();
+		delete stream;
+		return written;
+	}
+
 	Common::OutSaveFile *saveFile = g_system->getSavefileManager()->openForSaving(record.name, false);
 	if (!saveFile) {
 		warning("GSimpleFileMgr::close(): cannot create file '%s'", record.name.c_str());

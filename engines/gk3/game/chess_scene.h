@@ -41,7 +41,7 @@ public:
 	explicit ChessScene(int dynamicCtor);
 	~ChessScene() override;
 
-	void onGameEvent(int eventId) override;
+	void onEvent(int eventId) override;
 	void setupCamera() override;
 	void init() override;
 	void shutdown() override;
