@@ -3,7 +3,8 @@ MODULE := engines/zerocomico
 MODULE_OBJS = \
 	zerocomico.o \
 	console.o \
-	metaengine.o
+	metaengine.o \
+	sound_driver.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_ZEROCOMICO), DYNAMIC_PLUGIN)
