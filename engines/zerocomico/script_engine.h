@@ -282,6 +282,7 @@ public:
 	Layer *screenOverlayLayer;
 	Layer *slotTextureLayer;
 	Layer *noSaveOverlayLayer;
+	Layer *optionsOverlayLayer;
 	int playCdFilmFrameDrawn;
 
 	ScriptEngine(ZeroComicoEngine *engine);

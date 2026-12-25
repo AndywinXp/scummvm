@@ -1087,7 +1087,7 @@ void GameTick::cameraCallback(int) {
 	ZeroComicoEngine *engine = g_engine;
 	Character *mainCharacter = engine->world.mainCharacter;
 
-	if (!mainCharacter->interfaceObject || !mainCharacter->interfaceObject->unk2C) {
+	if (!mainCharacter->interfaceObject || !mainCharacter->interfaceObject->isOpen) {
 		engine->world.updateCamera(mainCharacter, -1);
 	}
 }
@@ -1106,7 +1106,7 @@ void GameTick::logicTickBeforeAnimation(int) {
 
 	keyInput->skipKeyWasDown = keyInput->keyState[keyInput->actions[kKeyActionSkip].scanCode] & kKeyDownMask;
 
-	if (world->menuInterface && world->menuInterface->unk34 == 1 && world->menuInterface->menuCode.first) {
+	if (world->menuInterface && world->menuInterface->isOpen == 1 && world->menuInterface->menuCode.first) {
 		world->menuInterface->menuCode.run();
 	}
 
@@ -1150,13 +1150,13 @@ void GameTick::logicTickBeforeAnimation(int) {
 		engine->console.handleKeys();
 	}
 
-	if ((!mainCharacter->interfaceObject || !mainCharacter->interfaceObject->unk2C) && (!world->menuInterface || !world->menuInterface->unk34)) {
+	if ((!mainCharacter->interfaceObject || !mainCharacter->interfaceObject->isOpen) && (!world->menuInterface || !world->menuInterface->isOpen)) {
 		engine->scriptEngine->runNormalThreads();
 		engine->scriptEngine->runTriggerThreads();
 	}
 
-	if (world->menuInterface && world->menuInterface->unk88 > 0) {
-		--world->menuInterface->unk88;
+	if (world->menuInterface && world->menuInterface->closeDelay > 0) {
+		--world->menuInterface->closeDelay;
 	}
 
 	if (engine->statusMessageFrames <= 0) {
@@ -1231,7 +1231,7 @@ void GameTick::frame(World *gameWorld) {
 		engine->display->resetFrameCounter();
 		engine->skipPressed = 0;
 
-		if (player->interfaceObject && player->interfaceObject->unk2C) {
+		if (player->interfaceObject && player->interfaceObject->isOpen) {
 			engine->display->restoreFrame();
 		}
 
@@ -1242,7 +1242,7 @@ void GameTick::frame(World *gameWorld) {
 			logicTickBeforeAnimation(0);
 		}
 
-		if ((!player->interfaceObject || !player->interfaceObject->unk2C) && (!gameWorld->menuInterface || !gameWorld->menuInterface->unk34) && engine->portalsEnabled) {
+		if ((!player->interfaceObject || !player->interfaceObject->isOpen) && (!gameWorld->menuInterface || !gameWorld->menuInterface->isOpen) && engine->portalsEnabled) {
 			engine->cameraSystem->updateVisibleZones();
 		}
 
@@ -1281,10 +1281,10 @@ void GameTick::frame(World *gameWorld) {
 			gameWorld->menuInterface->unk9C = 0;
 		}
 
-		if (gameWorld->menuInterface && !gameWorld->menuInterface->unkA0 && (!player->interfaceObject || !player->interfaceObject->unk2C) && !keyInput->interfaceKeyWasDown) {
+		if (gameWorld->menuInterface && !gameWorld->menuInterface->disabled && (!player->interfaceObject || !player->interfaceObject->isOpen) && !keyInput->interfaceKeyWasDown) {
 			bool menuKeyDown = (keyState[keyActions[kKeyActionInterface].scanCode] & kKeyDownMask) != 0;
 
-			if (menuKeyDown && gameWorld->menuInterface->unk34 == 1 && !engine->busyThisTick && engine->ifEscVariable) {
+			if (menuKeyDown && gameWorld->menuInterface->isOpen == 1 && !engine->busyThisTick && engine->ifEscVariable) {
 				engine->writeConfig();
 				engine->ifEscVariable->value = 1.0f;
 			}
@@ -1298,12 +1298,12 @@ void GameTick::frame(World *gameWorld) {
 			}
 
 			bool menuOpen = player->state != kStateOperating && !player->currentDialog && !engine->cutRunningPrevTick && engine->portalsEnabled == 1 && !engine->combatMusicActive;
-			bool menuRequested = menuKeyDown && !gameWorld->menuInterface->unk34 && !engine->busyThisTick;
+			bool menuRequested = menuKeyDown && !gameWorld->menuInterface->isOpen && !engine->busyThisTick;
 
 			if ((menuVariable != 0.0f || menuOpen) && (menuVariable != 0.0f || menuRequested)) {
 				if (gameWorld->menuInterface->menuCode.first) {
 					gameWorld->stopAllSay();
-					gameWorld->menuInterface->unk34 = 1;
+					gameWorld->menuInterface->isOpen = 1;
 					MenuInterface::bindSnapshotOverlays();
 				}
 

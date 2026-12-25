@@ -1035,6 +1035,7 @@ ScriptEngine::ScriptEngine(ZeroComicoEngine *engineOwner) : engine(engineOwner),
 	screenOverlayLayer = nullptr;
 	slotTextureLayer = nullptr;
 	noSaveOverlayLayer = nullptr;
+	optionsOverlayLayer = nullptr;
 	playCdFilmFrameDrawn = 0;
 
 	registerCommands();

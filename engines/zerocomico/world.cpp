@@ -4353,7 +4353,7 @@ int World::runFrameScripts() {
 		engine->debugConsole.drawLine();
 	}
 
-	if (!mainCharacter->interfaceObject || !mainCharacter->interfaceObject->unk2C) {
+	if (!mainCharacter->interfaceObject || !mainCharacter->interfaceObject->isOpen) {
 		if (mpCodePending && !engine->loadState) {
 			if (menuInterface && menuInterface->startUpCode.first) {
 				menuInterface->startUpCode.run();
@@ -4415,7 +4415,7 @@ int World::runFrameScripts() {
 			shortcutKeyDown[i] = keyState[shortcutKeys[i]] & 0x80;
 		}
 
-		if ((!mainCharacter->interfaceObject || !mainCharacter->interfaceObject->unk2C) && (!menuInterface || !menuInterface->unk34)) {
+		if ((!mainCharacter->interfaceObject || !mainCharacter->interfaceObject->isOpen) && (!menuInterface || !menuInterface->isOpen)) {
 			engine->scriptEngine->runRenderThreads();
 		}
 	}

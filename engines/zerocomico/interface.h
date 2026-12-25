@@ -24,6 +24,7 @@
 
 #include "common/scummsys.h"
 
+#include "zerocomico/jgf_image.h"
 #include "zerocomico/lucifer.h"
 #include "zerocomico/script_engine.h"
 
@@ -35,52 +36,63 @@ struct Surface;
 namespace ZeroComico {
 
 class Character;
-class ZeroComicoEngine;
 class GameObject;
 class Sound;
 class TextStream;
+class TokenReader;
 class World;
+class ZeroComicoEngine;
 
 class TextTable : public NamedNode {
 public:
+	enum {
+		kMaxLines = 32,
+		kMaxLineLength = 256,
+		kLineBufferSize = 0x130
+	};
+
 	int32 lineCount;
 	int cursor;
-	char *lines[32];
+	char *lines[kMaxLines];
 
-	TextTable(const char *);
+	TextTable(const char *tableName);
 	TextTable();
 	~TextTable();
-	void *freeLines();
-	const char *getLine(uint32);
-	void *rewind();
+	void freeLines();
+	const char *getLine(uint32 index);
+	void rewind();
 	char *next();
-	void *reset();
-	int addLine(const char *);
-	int load(TextStream *, char *);
+	void reset();
+	int addLine(const char *line);
+	int load(TextStream *stream, char *speaker);
 };
 
 class Inventory {
 public:
+	enum {
+		kMaxItems = 64
+	};
+
 	int32 itemCount;
 	int32 selectedCount;
 	int unk08;
 	int selectedIndex;
-	GameObject *items[64];
+	GameObject *items[kMaxItems];
 
 	Inventory();
 	~Inventory();
-	int isSelectedItem(void *);
-	int isSelectedIndex(int);
-	void *getSelectedItemIfNamed(char *);
-	void *getItem(int);
-	int indexOfItem(void *);
-	int indexOfName(char *);
-	int insertItem(void *, int);
-	int removeItem(int);
-	int select(int, int);
-	int deselect(int);
+	int isSelectedItem(GameObject *item);
+	int isSelectedIndex(int index);
+	GameObject *getSelectedItemIfNamed(const char *itemName);
+	GameObject *getItem(int index);
+	int indexOfItem(GameObject *item);
+	int indexOfName(const char *itemName);
+	int insertItem(GameObject *item, int index);
+	int removeItem(int index);
+	int select(int index, int unused);
+	int deselect(int index);
 	int getSelectedIndex();
-	int containsItem(void *);
+	int containsItem(GameObject *item);
 };
 
 class DialogSentence : public NamedNode {
@@ -90,17 +102,23 @@ public:
 	int32 textLength;
 	ScriptCode code;
 
-	DialogSentence(World *, char *, char *);
+	DialogSentence(World *world, char *nick, char *sentence);
 	~DialogSentence();
 };
 
 class DialogAnswer : public NamedNode {
 public:
+	enum {
+		kFlagFixed = 1,
+		kFlagExit = 2,
+		kFlagHidden = 4
+	};
+
 	int flags;
 	char *text;
 	char tag[32];
 
-	DialogAnswer(char *);
+	DialogAnswer(char *sentence);
 	~DialogAnswer();
 };
 
@@ -109,36 +127,67 @@ public:
 	Character *otherSpeaker;
 	NamedList sentences;
 	NamedList answers;
-	ScriptCode unk58;
-	ScriptCode unk80;
+	ScriptCode beforeCode;
+	ScriptCode afterCode;
 	DialogAnswer *lastAnswer;
 
 	Dialog();
 	~Dialog();
 	void freeLists();
-	static char *collapseWhitespace(char *);
-	int parse(World *, Character *, TextStream *);
+	static char *collapseWhitespace(char *text);
+	int parse(World *world, Character *character, TextStream *stream);
 };
 
 class Interface : public NamedNode {
 public:
-	int unk2C;
-	int unk30;
+	enum {
+		kSampleCount = 8,
+		kVisibleSlots = 12,
+		kCarouselReach = 4
+	};
+
+	enum {
+		kSampleRotateLeft = 0,
+		kSampleRotateRight = 1,
+		kSampleOpen = 2,
+		kSampleSwitch = 3,
+		kSampleSelect = 4,
+		kSampleDeselect = 5,
+		kSampleCombineDone = 6,
+		kSampleCombineFailed = 7
+	};
+
+	enum {
+		kStateOpening = 0,
+		kStateIdle = 1,
+		kStateRotating = 2,
+		kStateExamine = 3,
+		kStateClosing = 4
+	};
+
+	enum {
+		kRotateNone = 0,
+		kRotateLeft = 1,
+		kRotateRight = 2
+	};
+
+	int isOpen;
+	int closeRequested;
 	int unk34;
 	Entity *slotHolder;
 	Entity *camera;
 	Entity *entity;
-	int unk44;
-	int unk48;
-	int unk4C;
-	void *animTable;
+	Entity *savedCameraEntity;
+	int savedCameraMode;
+	EntitySet *hiddenEntities;
+	AnimTableEntry *animTable;
 	EntitySet *dataSet;
-	Entity **slotEntities;
-	Sound *samples[8];
+	Layer **slotLayers;
+	Sound *samples[kSampleCount];
 	int state;
-	int unk80;
-	int unk84;
-	int unk88;
+	int rotation;
+	int ticksSinceSelect;
+	int selectKeyWasDown;
 	ScriptCode combineCode;
 	ScriptCode hidingCode;
 	ScriptCode menuCode;
@@ -146,7 +195,7 @@ public:
 	float startAngle;
 	float angleSpeed;
 	int32 slotCount;
-	int unk114;
+	int centerIndex;
 	char linkedTo[32];
 	char slotNameA[32];
 	char slotNameB[32];
@@ -158,44 +207,44 @@ public:
 	int animMenuToInventory;
 	int animInventoryToExamine;
 	int animExamineToInventory;
-	int unk198;
+	int carouselDirty;
 	int unk19C;
 	GameObject *selectedItem;
 	int combineFlag;
 
-	Interface(char *);
+	Interface(char *interfaceName);
 	~Interface();
-	int parse(World *, Character *, TextStream *);
-	int refreshSlots(int, Inventory *, int, int);
-	int open(World *, int, int);
-	int close(World *);
-	int rotate(Inventory *);
-	int handleSelectKey(int, int);
-	int update(World *, Character *, int, Inventory *);
-	int buildCarousel(Inventory *);
+	int parse(World *world, Character *character, TextStream *stream);
+	int refreshSlots(int index, Inventory *inventory, int unused, int keepSelection);
+	int open(World *world, Character *character, int skipCarousel);
+	int close(World *world);
+	int rotate(Inventory *inventory);
+	int handleSelectKey(Inventory *inventory, Character *character);
+	int update(World *world, Character *character, int inventoryKeyDown, Inventory *inventory);
+	int buildCarousel(Inventory *inventory);
 };
 
 class MenuInterface : public NamedNode {
 public:
 	int unk2C;
 	int unk30;
-	int unk34;
+	int isOpen;
 	ScriptCode startUpCode;
 	ScriptCode menuCode;
-	int unk88;
-	int unk8C;
-	int unk90;
-	int unk94;
+	int closeDelay;
+	Entity *savedCameraEntity;
+	int savedCameraMode;
+	EntitySet *hiddenEntities;
 	int unk98;
 	int unk9C;
-	int unkA0;
+	int disabled;
 
-	MenuInterface(char *);
+	MenuInterface(char *menuName);
 	~MenuInterface();
 	static int bindSnapshotOverlays();
 	int parse(World *world, Character *character, TextStream *stream);
-	int open(World *);
-	int close(World *);
+	int open(World *world);
+	int close(World *world);
 	static Layer *createOptionsLayer();
 };
 
@@ -207,8 +256,8 @@ public:
 	char text[512];
 	Entity *entity;
 
-	void setVisible(int);
-	void setRect(float, float, float, float);
+	void setVisible(int visible);
+	void setRect(float x0, float y0, float x1, float y1);
 };
 
 class SpeechIcon {
@@ -219,27 +268,33 @@ public:
 	char text[512];
 	Entity *entity;
 
-	void setVisible(int);
-	void setRect(float, float, float, float);
+	void setVisible(int visible);
+	void setRect(float x0, float y0, float x1, float y1);
 };
 
 class InterfaceSpan {
 public:
+	enum {
+		kMaxPanels = 8,
+		kMaxIcons = 16,
+		kMaterialTextOffset = 256
+	};
+
 	ZeroComicoEngine *engine;
-	SpeechPanel panelSpans[8];
-	SpeechIcon iconSpans[16];
+	SpeechPanel panelSpans[kMaxPanels];
+	SpeechIcon iconSpans[kMaxIcons];
 	int32 panelSpanCount;
 	int32 iconSpanCount;
 
 	InterfaceSpan(ZeroComicoEngine *engine);
-	int parsePanel(TextStream *);
+	int parsePanel(TextStream *stream);
 	int createPanelSprites();
 	void bindPanelSprites();
-	int showPanelSprites(int);
-	int parseIcon(TextStream *);
+	int showPanelSprites(int visible);
+	int parseIcon(TextStream *stream);
 	int createIconSprites();
 	void bindIconSprites();
-	int showIconSprites(int);
+	int showIconSprites(int visible);
 	int updateIconSprites();
 };
 
@@ -250,33 +305,49 @@ public:
 	int backMode;
 	Graphics::Font *font;
 
+	TextFont();
+	~TextFont();
 	bool create(const char *faceName, int height);
-	int drawWrapped(void *surface, int x, int y, int width, char *text, int draw);
+	int drawWrapped(Graphics::Surface *surface, int x, int y, int width, char *text, int draw);
+};
+
+struct TextOverlayLine {
+	int color;
+	char text[512];
 };
 
 class TextOverlay {
 public:
+	enum {
+		kLogLineCount = 128,
+		kDefaultFontHeight = 48,
+		kBufferSize = 4096
+	};
+
 	ZeroComicoEngine *engine;
 	int32 textOverlayWidth;
 	int textOverlayReady;
 	int textOverlayFailed;
+	int textOverlayPrimary;
 	int textDrawX;
 	int textDrawY;
 	float logLineSeconds;
+	int logCountdownEnabled;
+	TextFont defaultTextStyle;
 	TextFont *textOverlayFont;
-	char logRing[66048];
+	TextOverlayLine logRing[kLogLineCount];
 	int logRingHead;
-	int logRingCount;
+	int32 logRingCount;
 	int logRingAge;
 
 	TextOverlay(ZeroComicoEngine *engine);
 	int initState();
 	TextFont *createFont(const char *faceName, float sizePercent);
 	int setFont(TextFont *font);
-	int setupDraw(int, int);
-	double drawText(float, float, int, const char *format, ...);
-	int measureText(uint32 *, float *, const char *format, ...);
-	int advanceLogRing(int);
+	int setupDraw(int primary, int width);
+	double drawText(float x, float y, int color, const char *format, ...);
+	int measureText(uint32 *width, float *height, const char *format, ...);
+	int advanceLogRing(int force);
 	int drawLogLines();
 };
 
@@ -289,59 +360,76 @@ public:
 	int height;
 
 	GameImage();
+	~GameImage();
 	static int loadNamedImage(char *name);
 	static int drawNamedImage(char *name);
 	static void loadPointerBitmap(const char *name);
-	static void *loadBitmap(const char *name, int *, int *);
-	static int drawBitmap(void *, void *, int xSource, int ySource, int widthSource, int heightSource);
+	static Graphics::Surface *loadBitmap(const char *name, int *bitmapWidth, int *bitmapHeight);
+	static int drawBitmap(Graphics::Surface *destination, const Graphics::Surface *bitmap, int xSource, int ySource, int widthSource, int heightSource);
 	int load(char *fileName);
-	static void *loadFile(const char *fileName, int *width, int *height);
-	int blit(int);
-	void setRect(int, int, int, int, int);
+	static Graphics::Surface *loadFile(const char *fileName, int *imageWidth, int *imageHeight);
+	int blit(int keyed);
+	void setRect(int left, int top, int right, int bottom, int which);
 	void release();
 };
 
 class DisplaySurface {
 public:
-	static void *lock(void *, int);
-	static int unlock(void *);
+	static void *lock(Graphics::Surface *surface, int readOnly);
+	static int unlock(Graphics::Surface *surface);
 };
 
 class Display {
 public:
 	ZeroComicoEngine *engine;
 	Graphics::Surface *captureSurface;
+	Graphics::Surface *cursorSurface;
+	int cursorWidth;
+	int cursorHeight;
+	int cursorVisible;
 	int cursorHideCounter;
-	int cursorHotspotX;
-	int cursorHotspotY;
 	int frameCount;
 	int framesSinceReset;
+	ImageConverter imageConverter;
+	ConversionTables *imageConversionTables;
 
 	Display(ZeroComicoEngine *engine);
+	~Display();
 	int captureFrame();
 	int restoreFrame();
-	int setCursorVisible(int);
+	int setCursorVisible(int visible);
 	void resetFrameCounter();
 	int onFrame();
 };
 
 class TextConsole {
 public:
-	char text[256];
-	char display[256];
+	enum {
+		kBufferSize = 260,
+		kViewWidth = 60,
+		kMaxLength = 255
+	};
+
+	char text[kBufferSize];
+	char display[kBufferSize];
 	int32 blinkCounter;
 	int32 length;
 	int cursor;
 	int viewStart;
 	TextFont *font;
+	int32 frameCounter;
+	uint8 keyBuffer[256];
+	TokenReader *tokenReader;
 
 	TextConsole();
+	~TextConsole();
+	void clear();
 	static void onChar(int *charCode);
-	static int parseCommand(char *);
+	int parseCommand(char *command);
 	int handleKeys();
-	static int getToken(char *);
-	static int printableChar(char);
-	bool updateLineEditor(void *);
+	int getToken(char *token);
+	static int printableChar(char c);
+	void updateLineEditor(const uint8 *keys);
 	int drawLine();
 };
 

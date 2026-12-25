@@ -3353,7 +3353,7 @@ ScriptInstruction *ScriptCommands::cmdIfIsOpenMenuInterface(ScriptCode *script, 
 	bool open = false;
 
 	if (menu) {
-		open = menu->unk34 != 0;
+		open = menu->isOpen != 0;
 	}
 
 	if (open) {
@@ -3385,7 +3385,7 @@ ScriptInstruction *ScriptCommands::cmdIfIsOpenInterface(ScriptCode *script, Scri
 	bool open = false;
 
 	if (mainCharacter->interfaceObject) {
-		open = mainCharacter->interfaceObject->unk2C != 0;
+		open = mainCharacter->interfaceObject->isOpen != 0;
 	}
 
 	if (open) {
@@ -3812,7 +3812,7 @@ void ScriptCommands::registerCmdUpdateInventory() {
 }
 
 ScriptInstruction *ScriptCommands::cmdUpdateInventory(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getCharacter()->interfaceObject->unk198 = 1;
+	instr->args[0].getCharacter()->interfaceObject->carouselDirty = 1;
 	return instr->next;
 }
 
@@ -3925,7 +3925,7 @@ ScriptInstruction *ScriptCommands::cmdAddobjininv(ScriptCode *script, ScriptInst
 
 	if (!character->inventory.containsItem(object)) {
 		object->parseText(character, "pickable FALSE examinable FALSE assigned TRUE");
-		character->inventory.insertItem(object, character->interfaceObject->unk114);
+		character->inventory.insertItem(object, character->interfaceObject->centerIndex);
 		g_engine->world.scene->hide(object->entity);
 
 		if (mainCharacter->room->objectSet) {
@@ -3946,8 +3946,8 @@ ScriptInstruction *ScriptCommands::cmdSubobjininv(ScriptCode *script, ScriptInst
 	if (index != -1) {
 		GameObject *item = static_cast<GameObject *>(character->inventory.getItem(index));
 		Interface *interfaceObject = character->interfaceObject;
-		if (interfaceObject->unk114 > index || (index == character->inventory.itemCount - 1 && index && interfaceObject->unk114 == index)) {
-			--interfaceObject->unk114;
+		if (interfaceObject->centerIndex > index || (index == character->inventory.itemCount - 1 && index && interfaceObject->centerIndex == index)) {
+			--interfaceObject->centerIndex;
 			interfaceObject->startAngle = (float)((double)interfaceObject->startAngle - 360.0 / (double)interfaceObject->slotCount * kPi / 180.0);
 		}
 
@@ -4741,9 +4741,9 @@ void ScriptCommands::registerCmdMenuOff() {
 ScriptInstruction *ScriptCommands::cmdMenuOff(ScriptCode *script, ScriptInstruction *instr) {
 	MenuInterface *menu = g_engine->world.menuInterface;
 	if (menu) {
-		menu->unk34 = 0;
+		menu->isOpen = 0;
 		g_engine->lucifer->enabled3D = 1;
-		menu->unk88 = 100;
+		menu->closeDelay = 100;
 		instr->world->clearInterfaceSelection();
 	}
 
@@ -4766,7 +4766,7 @@ void ScriptCommands::registerCmdDisableMenuInterface() {
 ScriptInstruction *ScriptCommands::cmdDisableMenuInterface(ScriptCode *script, ScriptInstruction *instr) {
 	MenuInterface *menu = g_engine->world.menuInterface;
 	if (menu) {
-		menu->unkA0 = instr->args[0].getInteger();
+		menu->disabled = instr->args[0].getInteger();
 	}
 
 	return instr->next;

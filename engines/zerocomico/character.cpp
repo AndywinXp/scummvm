@@ -2389,7 +2389,7 @@ void Character::updateEnergy() {
 	ZeroComicoEngine *engine = g_engine;
 	World *world = &engine->world;
 
-	if ((!world->menuInterface || world->menuInterface->unk34 != 1) && state != 29 && state != 64) {
+	if ((!world->menuInterface || world->menuInterface->isOpen != 1) && state != 29 && state != 64) {
 		if (addEnergy != -1.0f && (double)++addEnergyTicks > engine->gameTick->ticksPerSecond) {
 			addEnergyTicks = 0;
 			energy = energy + addEnergy;
@@ -3300,7 +3300,7 @@ void Character::updateCpu() {
 		updateSensorSetVisibility(&animSet->animEventLists[animPosition], frame);
 	}
 
-	if ((interfaceObject && interfaceObject->unk2C) || (world->menuInterface && world->menuInterface->unk34)) {
+	if ((interfaceObject && interfaceObject->isOpen) || (world->menuInterface && world->menuInterface->isOpen)) {
 		return;
 	}
 
@@ -3841,7 +3841,7 @@ void Character::updatePlayer(int) {
 		updateSensorSetVisibility(&animSet->animEventLists[animPosition], frame);
 	}
 
-	if ((interfaceObject && interfaceObject->unk2C) || (world->menuInterface && world->menuInterface->unk34)) {
+	if ((interfaceObject && interfaceObject->isOpen) || (world->menuInterface && world->menuInterface->isOpen)) {
 		return;
 	}
 
@@ -4748,14 +4748,14 @@ int Character::updatePlayerAfterAnimation() {
 		return examineOrOperateObject(nullptr, 0, 0);
 	}
 
-	if (world->menuInterface && world->menuInterface->unk34) {
+	if (world->menuInterface && world->menuInterface->isOpen) {
 		return 0;
 	}
 
 	if (interfaceObject) {
 		interfaceObject->update(world, this, keys->keyState[keys->actions[kActionInventory].scanCode] & kKeyDownMask, &inventory);
 
-		if (interfaceObject->unk2C) {
+		if (interfaceObject->isOpen) {
 			return 0;
 		}
 	}
@@ -4980,7 +4980,7 @@ Dialog *Character::runDialog(World *) {
 				placeDialogCamera(&cameraPosition, &lookPoint);
 			}
 
-			currentDialog->unk58.run();
+			currentDialog->beforeCode.run();
 			combat->dialogStartPending = 0;
 		}
 
@@ -5075,7 +5075,7 @@ Dialog *Character::runDialog(World *) {
 
 		if (isActionDown(kActionOperate) && combat->dialogKeyboardActive && chosenIndex >= 0) {
 			currentDialog->lastAnswer = chosenAnswer;
-			currentDialog->unk80.run();
+			currentDialog->afterCode.run();
 			combat->dialogKeyboardMode = -1.0f;
 			say(chosenAnswer->text, 0, 0, 1);
 

@@ -968,8 +968,8 @@ int ZeroComicoEngine::handleCameraKeys(World *gameWorld) {
 	Character *player = gameWorld->mainCharacter;
 	int result = 0;
 
-	if (!player->interfaceObject || !player->interfaceObject->unk2C) {
-		if (player->state != 29 && (!gameWorld->menuInterface || !gameWorld->menuInterface->unk34) && !cutRunningPrevTick) {
+	if (!player->interfaceObject || !player->interfaceObject->isOpen) {
+		if (player->state != 29 && (!gameWorld->menuInterface || !gameWorld->menuInterface->isOpen) && !cutRunningPrevTick) {
 			if (!cameraModeLocked && !busyThisTick) {
 				if ((keyInput->keyState[keyInput->actions[19].scanCode] & 0x80) != 0) {
 					result = gameWorld->updateCamera(player, 0);
