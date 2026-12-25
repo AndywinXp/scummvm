@@ -538,12 +538,7 @@ bool TokenReader::readInt(int32 *value, int32 mode) {
 	token[1] = 0;
 
 	if (_valueReadEnabled != 0) {
-		if (_tokenLimit >= kTokenBufferSize - 1) {
-			warning("TokenReader::readInt(): token limit %d exceeds the token buffer", _tokenLimit);
-			return false;
-		}
-
-		if (getToken(mode, token) < 0)
+		if (getBoundedToken(mode, token) < 0)
 			return false;
 
 		if (token[1] != 'x' && token[1] != 'X') {
@@ -632,12 +627,7 @@ bool TokenReader::readFloat(float *value, int32 mode) {
 	char token[kTokenBufferSize];
 
 	if (_valueReadEnabled != 0) {
-		if (_tokenLimit >= kTokenBufferSize - 1) {
-			warning("TokenReader::readFloat(): token limit %d exceeds the token buffer", _tokenLimit);
-			return false;
-		}
-
-		if (getToken(mode, token) < 0)
+		if (getBoundedToken(mode, token) < 0)
 			return false;
 
 		*value = (float)atof(token);
@@ -737,12 +727,7 @@ bool TokenReader::readUnsigned(uint32 *value, int32 mode) {
 	token[1] = 0;
 
 	if (_valueReadEnabled != 0) {
-		if (_tokenLimit >= kTokenBufferSize - 1) {
-			warning("TokenReader::readUnsigned(): token limit %d exceeds the token buffer", _tokenLimit);
-			return false;
-		}
-
-		if (getToken(mode, token) < 0)
+		if (getBoundedToken(mode, token) < 0)
 			return false;
 
 		if (token[1] != 'x' && token[1] != 'X') {
@@ -1048,6 +1033,18 @@ bool TokenReader::anyLineMatches(const char *text, char *subject) {
 
 	setMode(8, nullptr);
 	return false;
+}
+
+int32 TokenReader::getBoundedToken(int32 mode, char *dest) {
+	int32 savedLimit = _tokenLimit;
+
+	if (_tokenLimit > kTokenBufferSize - 2)
+		_tokenLimit = kTokenBufferSize - 2;
+
+	int32 result = getToken(mode, dest);
+
+	_tokenLimit = savedLimit;
+	return result;
 }
 
 int32 TokenReader::getToken(int32 mode, char *dest) {

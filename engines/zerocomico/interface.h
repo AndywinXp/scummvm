@@ -106,7 +106,7 @@ public:
 
 class Dialog : public NamedNode {
 public:
-	int unk2C;
+	Character *otherSpeaker;
 	NamedList sentences;
 	NamedList answers;
 	ScriptCode unk58;
@@ -171,7 +171,7 @@ public:
 	int close(World *);
 	int rotate(Inventory *);
 	int handleSelectKey(int, int);
-	int update(World *, int, int, Inventory *);
+	int update(World *, Character *, int, Inventory *);
 	int buildCarousel(Inventory *);
 };
 

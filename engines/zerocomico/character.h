@@ -24,6 +24,7 @@
 
 #include "common/scummsys.h"
 
+#include "zerocomico/audio_film.h"
 #include "zerocomico/interface.h"
 #include "zerocomico/lucifer.h"
 #include "zerocomico/script_engine.h"
@@ -65,14 +66,14 @@ public:
 	int32 counter;
 	Character *owner;
 
-	Fighter(Character *);
-	static Fighter *create(Character *);
+	Fighter(Character *fighterOwner);
+	static Fighter *create(Character *fighterOwner);
 	int awardOne(GameObject *object);
 	int awardTwoAndCounter(GameObject *object);
-	int levelUp(float);
-	int addExperience(float);
-	int addPower(float);
-	int addCounter(float);
+	int levelUp(float amount);
+	int addExperience(float amount);
+	int addPower(float amount);
+	int addCounter(float amount);
 	int awardDraw();
 	float getTotal();
 };
@@ -93,12 +94,14 @@ public:
 	int unk0014;
 	GameObject *owner;
 
-	FighterAux(GameObject *);
-	static FighterAux *create(GameObject *);
+	FighterAux(GameObject *auxOwner);
+	static FighterAux *create(GameObject *auxOwner);
 };
 
 class FightArbiterBase {
 public:
+	int unk0004;
+
 	FightArbiterBase();
 	virtual ~FightArbiterBase() {}
 	virtual Character *resolve(Character *a, Character *b) = 0;
@@ -112,8 +115,8 @@ public:
 	int unk0014;
 	int unk0018;
 
-	FightArbiter(void *);
-	static FightArbiter *create(void *);
+	FightArbiter(void *arbiterOwner);
+	static FightArbiter *create(void *arbiterOwner);
 	Character *resolve(Character *a, Character *b);
 };
 
@@ -121,18 +124,18 @@ class EnergySample {
 public:
 	float level;
 	Sound *sample;
-	float unk08;
-	float unk0C;
+	float intervalFrom;
+	float intervalTo;
 };
 
 class EnergySampleList {
 public:
 	EnergySample samples[8];
 	int32 count;
-	int unk84;
-	int unk88;
-	int unk8C;
-	float unk90;
+	int32 tickCounter;
+	int32 intervalTicks;
+	Sound *currentSample;
+	float lastEnergy;
 
 	EnergySampleList();
 };
@@ -142,22 +145,22 @@ public:
 	char nickname[32];
 	uint32 flags;
 	Entity *entity;
-	void *animRecords;
+	AnimTableEntry *animRecords;
 	Layer *faceLayer;
 	Layer *bodyLayer;
-	void *filmTextures[8];
+	E3d::FlcPlayer *filmTextures[8];
 	int filmFrames[8];
 	int faceIndex;
-	void *faceSequence;
-	void *faceSequences[16];
+	GenericArray *faceSequence;
+	GenericArray *faceSequences[16];
 	int faceSelected;
 	int morphIndex;
 	int32 morphCountdown;
 	int morphDuration;
 	int morphFrom;
 	int morphTo;
-	void *morphSequence;
-	void *morphSequences[16];
+	GenericArray *morphSequence;
+	GenericArray *morphSequences[16];
 	int morphSelected;
 	SpeechPanel *speechPanel;
 	SpeechIcon *speechIcon;
@@ -211,7 +214,7 @@ public:
 	int unk534C;
 	char *sayCurrentText;
 	char *sayShownText;
-	int *sayEntries;
+	SpeechEntry *sayEntries;
 	int sayTicks;
 	int unk5360;
 	uint32 speechColor;
@@ -308,51 +311,51 @@ public:
 	void updatePlayer(int unused);
 	int updatePlayerAfterAnimation();
 	int alwaysFalse();
-	int parseFromText(void *engine, const char *text);
+	int parseFromText(void *engineWorld, const char *text);
 	int matchesFlagKeywords(const char *keywords);
 	float distanceToTargetPosition(Character *other);
-	int parse(World *world, void *stream, const char *name, int isNew, int fromMemory);
+	int parse(World *world, void *source, const char *characterName, int isNew, int fromMemory);
 	void setFlag(int mask, int set);
 	int updateStepEvents();
 	int collidesWithCharacters();
 	int collidesWithObjectRanges();
 	int isPointInsideRoom(Vec3 pos);
 	int collide(int *blockedByRange);
-	void updateControl(int);
+	void updateControl(int unused);
 	void updateControlAfterAnimation();
-	void updateSensorSetVisibility(NamedList *, int);
-	void hideSensorSet(NamedList *);
-	int turnToward(float, float, float);
-	int walkToward(int, float, float, float);
-	int turnTowardLimited(float, float, float, float);
-	int startPath(float, float, float, int);
-	int startPathFromPolygon(Polygon *);
-	int canSee(Character *);
-	int setPlace(Room *);
-	int scanObjects(int);
-	void selectMorphList(int);
-	void selectFaceList(int);
+	void updateSensorSetVisibility(NamedList *events, int limit);
+	void hideSensorSet(NamedList *events);
+	int turnToward(float x, float y, float z);
+	int walkToward(int slot, float x, float y, float z);
+	int turnTowardLimited(float x, float y, float z, float limit);
+	int startPath(float x, float y, float z, int extraPoints);
+	int startPathFromPolygon(Polygon *polygon);
+	int canSee(Character *other);
+	int setPlace(Room *newRoom);
+	int scanObjects(int unused);
+	void selectMorphList(int index);
+	void selectFaceList(int index);
 	void stopSay();
-	int clearSayQueue(int);
-	int say(char *, int, int, int);
-	int examineOrOperateObject(GameObject *, int, int);
-	int runTriggerScripts(int);
-	int setAnimSet(AnimSet *);
-	int placeAlongVector(Shape *);
-	int setYInterpolatedOnVector(Shape *);
-	int setYFromShape(Shape *);
-	int setPosition(float, float, float, int);
+	int clearSayQueue(int keepOverlay);
+	int say(char *text, int unused, int force, int arg);
+	int examineOrOperateObject(GameObject *object, int examine, int unused);
+	int runTriggerScripts(int unused);
+	int setAnimSet(AnimSet *newAnimSet);
+	int placeAlongVector(Shape *shape);
+	int setYInterpolatedOnVector(Shape *shape);
+	int setYFromShape(Shape *shape);
+	int setPosition(float x, float y, float z, int useAnimStart);
 	void updateEnergy();
-	int sideTowards(Character *);
+	int sideTowards(Character *other);
 	int playFirstAnim();
 	void destroyOwnedObjects();
 	int startPushAway();
-	GameObject *findObject(const char *name);
-	int startDialog(char *);
-	int setDialogTextFromTextTable(char *, int, char *, int);
+	GameObject *findObject(const char *objectName);
+	int startDialog(char *dialogName);
+	int setDialogTextFromTextTable(char *dialogName, int index, char *tableName, int line);
 	Vec3 *getDialogLookPoint(Vec3 *out, int *flag);
 	Dialog *runDialog(World *world);
-	static int crossPortal(Character *);
+	static void crossPortal(Character *character);
 };
 
 class CharacterCombat {
@@ -362,8 +365,24 @@ public:
 	E3d::ParticleSystem *hitPartsParticles2;
 	E3d::Vec3 *hitSkizzoForce;
 	int hitPartCacheStarted;
+	int collisionEnabled;
+	Layer *sayOverlay;
+	TextTable *textTableStandBy;
+	TextTable *textTableNullExamineDo;
+	TextTable *textTableNullExamineWithObj;
+	int idleTicks;
+	int prevExamineKey;
+	int prevDoKey;
+	int prevWeaponKey;
+	int prevMouseButton;
+	int dialogStartPending;
+	float dialogKeyboardMode;
+	int dialogKeyboardActive;
+	int dialogSelection;
+	int dialogPrevUpKey;
+	int dialogPrevDownKey;
 
-	CharacterCombat(ZeroComicoEngine *engine);
+	CharacterCombat(ZeroComicoEngine *owner);
 	int findHitParts();
 };
 

@@ -26,7 +26,27 @@ namespace ZeroComico {
 Sound::Sound() {
 }
 
-void Sound::playPositioned(int, int, int) {
+void Sound::playPositioned(int, int, Entity *) {
+}
+
+int Sound::getLength() {
+	return 0;
+}
+
+int Sound::isPlaying() {
+	return 0;
+}
+
+int Speech::freeEntryList(SpeechEntry *) {
+	return 0;
+}
+
+uint8 *Speech::playTextSample(char *, uint8 *text, SpeechEntry **, int) {
+	return text;
+}
+
+int EntityFilm::setEnable(int, int) {
+	return 0;
 }
 
 void Sound::stop() {

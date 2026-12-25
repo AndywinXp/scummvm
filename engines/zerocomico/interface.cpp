@@ -19,14 +19,111 @@
  *
  */
 
+#include "common/str.h"
+
 #include "zerocomico/interface.h"
+#include "zerocomico/text_stream.h"
 
 namespace ZeroComico {
 
-TextTable::TextTable(const char *) {
+TextTable::TextTable(const char *tableName) : lineCount(0), cursor(0) {
+	memset(lines, 0, sizeof(lines));
+
+	if (tableName) {
+		Common::strlcpy(name, tableName, sizeof(name));
+	}
 }
 
-TextTable::TextTable() {
+TextTable::TextTable() : lineCount(0), cursor(0) {
+	memset(lines, 0, sizeof(lines));
+}
+
+char *TextTable::next() {
+	return nullptr;
+}
+
+void *TextTable::rewind() {
+	return nullptr;
+}
+
+Dialog::Dialog() : otherSpeaker(nullptr), lastAnswer(nullptr) {
+}
+
+Dialog::~Dialog() {
+}
+
+void Dialog::freeLists() {
+}
+
+int Dialog::parse(World *, Character *, TextStream *stream) {
+	char token[TextStream::kTokenBufferSize];
+	int depth = 0;
+
+	while (stream->getToken(token) >= 0) {
+		if (scumm_stricmp(token, "{") == 0) {
+			++depth;
+		} else if (scumm_stricmp(token, "}") == 0 && --depth <= 0) {
+			break;
+		}
+	}
+
+	return 1;
+}
+
+Interface::Interface(char *interfaceName) : unk2C(0), unk30(0), unk34(0), slotHolder(nullptr), camera(nullptr), entity(nullptr), unk44(0), unk48(0), unk4C(0), animTable(nullptr), dataSet(nullptr), slotEntities(nullptr),
+	state(0), unk80(0), unk84(10000), unk88(0), angleStep(0.0f), startAngle(0.0f), angleSpeed(0.0f), slotCount(0), unk114(0), turnSpeed(0.0f), unk17C(0), animOpen(0), animClose(0), animInventoryToMenu(0),
+	animMenuToInventory(0), animInventoryToExamine(0), animExamineToInventory(0), unk198(0), unk19C(0), selectedItem(nullptr), combineFlag(0) {
+	Common::strlcpy(name, interfaceName, sizeof(name));
+	memset(samples, 0, sizeof(samples));
+	linkedTo[0] = 0;
+	slotNameA[0] = 0;
+	slotNameB[0] = 0;
+}
+
+Interface::~Interface() {
+}
+
+int Interface::parse(World *, Character *, TextStream *stream) {
+	char token[TextStream::kTokenBufferSize];
+	int depth = 0;
+
+	while (stream->getToken(token) >= 0) {
+		if (scumm_stricmp(token, "{") == 0) {
+			++depth;
+		} else if (scumm_stricmp(token, "}") == 0 && --depth <= 0) {
+			break;
+		}
+	}
+
+	return 1;
+}
+
+int Interface::update(World *, Character *, int, Inventory *) {
+	return 0;
+}
+
+void SpeechPanel::setVisible(int) {
+}
+
+void SpeechPanel::setRect(float, float, float, float) {
+}
+
+void SpeechIcon::setVisible(int) {
+}
+
+void SpeechIcon::setRect(float, float, float, float) {
+}
+
+int InterfaceSpan::updateIconSprites() {
+	return 0;
+}
+
+int Display::setCursorVisible(int) {
+	return 0;
+}
+
+int TextOverlay::measureText(uint32 *, float *, const char *, ...) {
+	return 0;
 }
 
 void *TextTable::reset() {
@@ -41,7 +138,8 @@ int TextTable::load(TextStream *, char *) {
 	return 1;
 }
 
-Inventory::Inventory() {
+Inventory::Inventory() : itemCount(0), selectedCount(0), unk08(0), selectedIndex(-1) {
+	memset(items, 0, sizeof(items));
 }
 
 Inventory::~Inventory() {

@@ -117,6 +117,7 @@ public:
 	bool anyLineMatches(const char *text, char *subject);
 
 	int32 getToken(int32 mode, char *dest);
+	int32 getBoundedToken(int32 mode, char *dest);
 
 private:
 	TokenReader(const TokenReader &) = delete;

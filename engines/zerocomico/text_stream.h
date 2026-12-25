@@ -129,6 +129,7 @@ public:
 
 	int32 getToken(int32 mode, char *dest);
 	int32 getToken(char *dest);
+	int32 getBoundedToken(int32 mode, char *dest);
 
 	int32 read(void *dest, int32 size);
 	int32 isEof();

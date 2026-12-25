@@ -543,6 +543,18 @@ int32 TextStream::readToken(uint8 mode, char *dest) {
 	}
 }
 
+int32 TextStream::getBoundedToken(int32 mode, char *dest) {
+	int32 savedLimit = _tokenLimit;
+
+	if (_tokenLimit > kTokenBufferSize - 2)
+		_tokenLimit = kTokenBufferSize - 2;
+
+	int32 result = getToken(mode, dest);
+
+	_tokenLimit = savedLimit;
+	return result;
+}
+
 bool TextStream::readInt(int32 *value, int32 mode) {
 	char token[kTokenBufferSize];
 	unsigned int parsed = 0;
@@ -552,12 +564,7 @@ bool TextStream::readInt(int32 *value, int32 mode) {
 	token[1] = 0;
 
 	if ((_flags & kTextModeMask) == kTextModeText) {
-		if (_tokenLimit >= kTokenBufferSize - 1) {
-			warning("TextStream::readInt(): token limit %d exceeds the token buffer", _tokenLimit);
-			return false;
-		}
-
-		if (getToken(mode, token) < 0)
+		if (getBoundedToken(mode, token) < 0)
 			return false;
 
 		if (token[1] == 'x' || token[1] == 'X')
@@ -584,12 +591,7 @@ bool TextStream::readUnsigned(uint32 *value, int32 mode) {
 	token[1] = 0;
 
 	if ((_flags & kTextModeMask) == kTextModeText) {
-		if (_tokenLimit >= kTokenBufferSize - 1) {
-			warning("TextStream::readUnsigned(): token limit %d exceeds the token buffer", _tokenLimit);
-			return false;
-		}
-
-		if (getToken(mode, token) < 0)
+		if (getBoundedToken(mode, token) < 0)
 			return false;
 
 		if (token[1] == 'x' || token[1] == 'X')
@@ -614,12 +616,7 @@ bool TextStream::readFloat(float *value, int32 mode) {
 	int32 length;
 
 	if ((_flags & kTextModeMask) == kTextModeText) {
-		if (_tokenLimit >= kTokenBufferSize - 1) {
-			warning("TextStream::readFloat(): token limit %d exceeds the token buffer", _tokenLimit);
-			return false;
-		}
-
-		if (getToken(mode, token) < 0)
+		if (getBoundedToken(mode, token) < 0)
 			return false;
 
 		length = (int32)strlen(token);
@@ -797,12 +794,7 @@ bool TextStream::readFloatDivided(float *value, float divisor, int32 mode) {
 	char token[kTokenBufferSize];
 
 	if ((_flags & kTextModeMask) == kTextModeText) {
-		if (_tokenLimit >= kTokenBufferSize - 1) {
-			warning("TextStream::readFloatDivided(): token limit %d exceeds the token buffer", _tokenLimit);
-			return false;
-		}
-
-		if (getToken(mode, token) < 0)
+		if (getBoundedToken(mode, token) < 0)
 			return false;
 
 		*value = (float)atof(token);

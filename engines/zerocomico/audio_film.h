@@ -76,7 +76,7 @@ public:
 	int getLoop();
 	int isPlaying();
 	void play(int, int);
-	void playPositioned(int, int, int);
+	void playPositioned(int, int, Entity *);
 	void stop();
 	void unload();
 	int attenuateByDistance(void *, int);
@@ -227,7 +227,7 @@ public:
 	int testPreviousKey[4];
 
 	Speech(ZeroComicoEngine *engine);
-	int freeEntryList(int *);
+	int freeEntryList(SpeechEntry *);
 	void updateTestMode();
 	int resetSpeakers();
 	int clearSpeakers();
@@ -236,7 +236,7 @@ public:
 	int registerText(char *, char *);
 	void *findSpeaker(char *);
 	Sound *getTextSample(char *, uint8 *, void *, int);
-	uint8 *playTextSample(char *, uint8 *, void *, int);
+	uint8 *playTextSample(char *, uint8 *, SpeechEntry **, int);
 };
 
 class Film {

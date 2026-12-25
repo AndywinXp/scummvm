@@ -33,6 +33,10 @@ ScriptInstruction *Cut::run(Cut *, ScriptInstruction *, int, int) {
 CameraSystem::CameraSystem(ZeroComicoEngine *owner) : engine(owner), spotCameraPreviousValid(false), orbitCameraAngle(0.0f) {
 }
 
+int CameraSystem::updateVisibleZones() {
+	return 0;
+}
+
 int CutList::clear(World *) {
 	return 0;
 }

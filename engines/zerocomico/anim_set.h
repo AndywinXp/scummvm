@@ -174,7 +174,7 @@ public:
 
 	int solveHeadRotation(float, float, float, int, int, int, int, int, int, float *);
 	static void updateCallback(E3d::BodyPart *part, int time, int frames);
-	static int getStatePtr(int);
+	static int getStatePtr(LookAt *);
 	static uint32 *setFlag(uint32 *, int, int);
 	static int setTarget(void *, Vec3 *, int, int);
 };
