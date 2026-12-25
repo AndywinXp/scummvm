@@ -49,6 +49,9 @@ public:
 	static Common::SeekableReadStream *loadFile(const Common::Path &path);
 	static bool fileExists(const Common::Path &path);
 
+	// Game paths start with '/' when they are built from the game folder: the folder is the root of the file search.
+	static Common::Path withoutVirtualRoot(const Common::Path &path);
+
 	// Returns the destination (allocated with new[] when null), or null when size is 0.
 	byte *decode(const byte *source, uint32 sourceSize, byte *destination, uint32 size);
 	bool encode(const byte *source, uint32 size, Common::Array<byte> &output);

@@ -3645,9 +3645,11 @@ void *Material::initProperties() {
 }
 
 FlcPlayer *FlcPlayer::create(E3dApi *api, int playerFlags, const char *path, PixelFormat *destinationFormat, int width, int height, int pitch, int delay) {
-	Common::SeekableReadStream *file = JfxStream::loadFile(makeGamePath(api, path));
+	Common::Path gamePath = makeGamePath(api, path);
+	Common::SeekableReadStream *file = JfxStream::loadFile(gamePath);
 
 	if (!file) {
+		warning("FlcPlayer::create(): cannot open '%s' (resolved to '%s', current directory '%s')", path, gamePath.toString().c_str(), api->paths.currentDirectory.c_str());
 		return nullptr;
 	}
 

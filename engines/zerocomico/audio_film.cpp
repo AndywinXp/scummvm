@@ -33,6 +33,7 @@
 #include "zerocomico/cutscene.h"
 #include "zerocomico/e3d/api.h"
 #include "zerocomico/interface.h"
+#include "zerocomico/jfx_stream.h"
 #include "zerocomico/sound_driver.h"
 #include "zerocomico/text_stream.h"
 #include "zerocomico/world.h"
@@ -128,7 +129,7 @@ Graphics::PixelFormat toGraphicsFormat(const E3d::PixelFormat &format) {
 }
 
 Common::SeekableReadStream *openGameStream(const char *path) {
-	return SearchMan.createReadStreamForMember(Common::Path(path, '/').normalize());
+	return SearchMan.createReadStreamForMember(JfxStream::withoutVirtualRoot(Common::Path(path, '/')));
 }
 
 int getBus(const Sound *sound) {

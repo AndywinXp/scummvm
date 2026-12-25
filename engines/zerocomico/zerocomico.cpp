@@ -534,7 +534,7 @@ void ZeroComicoEngine::initTicksPerSecond() {
 
 void ZeroComicoEngine::runGame() {
 	textOverlay->logLineSeconds = 2.5f;
-	Common::strlcpy(gamePath, ".", sizeof(gamePath));
+	Common::strlcpy(gamePath, "/", sizeof(gamePath));
 	Common::strlcpy(startDirectory, lucifer->api->paths.getCurrentDirectory(), sizeof(startDirectory));
 	startTime = wallClockSeconds();
 	keyInput->initActionTable();

@@ -247,7 +247,7 @@ bool PathTools::mirrorFile(const char *path) {
 	if (mirrorDirectory.empty())
 		return false;
 
-	Common::SeekableReadStream *source = SearchMan.createReadStreamForMember(Common::Path(slashesToForward(path)));
+	Common::SeekableReadStream *source = SearchMan.createReadStreamForMember(JfxStream::withoutVirtualRoot(Common::Path(slashesToForward(path))));
 
 	if (source == nullptr)
 		return false;

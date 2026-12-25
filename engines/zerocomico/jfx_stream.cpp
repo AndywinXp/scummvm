@@ -102,7 +102,19 @@ JfxStream::JfxStream() {
 	memset(_textBuffer, 0, sizeof(_textBuffer));
 }
 
-Common::SeekableReadStream *JfxStream::loadFile(const Common::Path &path) {
+Common::Path JfxStream::withoutVirtualRoot(const Common::Path &path) {
+	Common::String text(path.toString('/'));
+	uint start = 0;
+
+	while (start < text.size() && text[start] == '/') {
+		start++;
+	}
+
+	return Common::Path(Common::String(text.c_str() + start), '/').normalize();
+}
+
+Common::SeekableReadStream *JfxStream::loadFile(const Common::Path &requested) {
+	Common::Path path = withoutVirtualRoot(requested);
 	Common::SeekableReadStream *stream = SearchMan.createReadStreamForMember(path);
 
 	if (!stream) {
@@ -154,7 +166,7 @@ Common::SeekableReadStream *JfxStream::loadFile(const Common::Path &path) {
 }
 
 bool JfxStream::fileExists(const Common::Path &path) {
-	return SearchMan.hasFile(path);
+	return SearchMan.hasFile(withoutVirtualRoot(path));
 }
 
 uint32 JfxStream::readInputByte() {

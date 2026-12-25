@@ -30,6 +30,7 @@
 #include "engines/engine.h"
 
 #include "zerocomico/e3d/api.h"
+#include "zerocomico/jfx_stream.h"
 
 namespace ZeroComico {
 namespace E3d {
@@ -913,7 +914,7 @@ bool E3dApi::fileExists(const char *path) {
 		}
 	}
 
-	return Common::File::exists(Common::Path(normalized));
+	return Common::File::exists(JfxStream::withoutVirtualRoot(Common::Path(normalized)));
 }
 
 bool E3dApi::isFlagZero() {
