@@ -1928,6 +1928,7 @@ int Film::update(Film *film, int loop) {
 		film->run();
 	}
 
+	film->frameImage->setRect(0, 0, game->lucifer->displayWidth, game->lucifer->displayHeight, 0);
 	film->frameImage->blit(0);
 	return 1;
 }

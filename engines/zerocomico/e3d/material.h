@@ -207,6 +207,7 @@ public:
 
 	bool buildGlyphs(Pixmap *atlas);
 	bool load(char *path);
+	int32 getUiScale(const FontContext *context) const;
 	int drawChar(FontContext *context, int character, char draw);
 	int drawText(FontContext *context, char *text, char draw);
 	bool readProperties(Scene *scene, Tokenizer *tokenizer);
@@ -241,6 +242,9 @@ public:
 	uint32 blitMode;
 	const PixmapBlitFn *blitTable;
 	int field98;
+	float widthFactor;
+	float heightFactor;
+	bool displayRelative;
 	union {
 		char pipeline[1024];
 		PixmapLayer layer;
@@ -250,6 +254,7 @@ public:
 	Pixmap(E3dApi *owner, char pixmapFlags, PixelFormat *pixelFormat, int pixmapWidth, int pixmapHeight);
 	virtual ~Pixmap();
 
+	virtual bool resizeToDisplay(int displayWidth, int displayHeight, int displayPitch);
 	virtual bool run(Scene *scene);
 	virtual void *getBuffer(int mode, int subPixmap);
 	virtual bool unlock(int mode, int subPixmap);

@@ -1990,7 +1990,8 @@ int TextOverlay::drawLogLines() {
 	return result;
 }
 
-GameImage::GameImage() : surface(nullptr), width(0), height(0) {
+GameImage::GameImage() : surface(nullptr), width(0), height(0), displaySized(false) {
+	sourceFile[0] = 0;
 	Common::strlcpy(name, kEmptyImageName, sizeof(name));
 	destRect[0] = 0;
 	destRect[1] = 0;
@@ -2004,6 +2005,29 @@ GameImage::GameImage() : surface(nullptr), width(0), height(0) {
 
 GameImage::~GameImage() {
 	release();
+}
+
+void GameImage::resizeToDisplay(int oldWidth, int oldHeight) {
+	Lucifer *lucifer = g_engine->lucifer;
+	bool fullDestination = destRect[0] == 0 && destRect[1] == 0 && destRect[2] == oldWidth && destRect[3] == oldHeight;
+	bool fullSource = sourceRect[0] == 0 && sourceRect[1] == 0 && sourceRect[2] == width && sourceRect[3] == height;
+
+	if (surface && displaySized) {
+		char fileName[256];
+
+		Common::strlcpy(fileName, sourceFile, sizeof(fileName));
+		release();
+		surface = loadFile(fileName, &width, &height);
+		displaySized = surface != nullptr;
+
+		if (surface && fullSource) {
+			setRect(0, 0, width, height, 1);
+		}
+	}
+
+	if (fullDestination) {
+		setRect(0, 0, lucifer->displayWidth, lucifer->displayHeight, 0);
+	}
 }
 
 int GameImage::loadNamedImage(char *imageName) {
@@ -2122,8 +2146,10 @@ int GameImage::load(char *fileName) {
 			}
 		} else {
 			surface = loadFile(fileName, &width, &height);
+			displaySized = surface != nullptr;
 		}
 
+		Common::strlcpy(sourceFile, fileName, sizeof(sourceFile));
 		setRect(0, 0, width, height, 1);
 	}
 

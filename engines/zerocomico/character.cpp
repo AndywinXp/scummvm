@@ -1859,7 +1859,7 @@ int Character::say(char *text, int, int force, int arg) {
 					if (engine->lucifer->displayWidth <= 800) {
 						iconWidth = icon->rect[2];
 					} else {
-						iconWidth = (float)(icon->rect[2] * 800.0 / (double)engine->lucifer->displayHeight);
+						iconWidth = (float)(icon->rect[2] * 800.0 * (double)engine->lucifer->api->uiScale / (double)engine->lucifer->displayHeight);
 					}
 
 					iconHeight = (float)((double)engine->lucifer->displayWidth * iconWidth / (double)engine->lucifer->displayHeight);

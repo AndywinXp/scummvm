@@ -26,6 +26,7 @@
 #include "common/str.h"
 #include "common/system.h"
 #include "common/textconsole.h"
+#include "common/util.h"
 
 #include "engines/engine.h"
 
@@ -607,7 +608,8 @@ E3dApi::E3dApi()
 	  viewport(), savedViewport(), savedWindowWidth(0.0f), savedWindowHeight(0.0f),
 	  windowWidth(320.0f), windowHeight(200.0f), currentClipFront(0.0f), neutralMasterColor(), sceneMasterColor(nullptr),
 	  defaultProgressCounter(0), progressCounter(nullptr), verboseLogging(0), logFlags(0), systemStatus(0), goFlag(0),
-	  windowShowMode(0), quitOnF12(1), quitRequested(false), defaultShutdownHook(true), quitCallback(nullptr),
+	  windowShowMode(0), quitOnF12(1), quitRequested(false), uiScale(1), screenTracking(false), screenWidth(0), screenHeight(0), screenChangePending(false), screenChangeTime(0),
+		  defaultShutdownHook(true), quitCallback(nullptr),
 	  shutdownCallback(nullptr), charHook(nullptr), keyHook(nullptr), postDrawCallback(nullptr), moduleInstance(nullptr),
 	  mouseButtonLeft(0), mouseButtonRight(0), mouseX(0), mouseY(0), lastChar(0), lastKey(0), altModifier(0),
 	  keyboardState(nullptr), logBuffer(nullptr), logWritePointer(nullptr), flyStep(1.0f), flySpeed(50.0f),
@@ -966,7 +968,22 @@ int E3dApi::pollMessage() {
 
 void E3dApi::dispatchEvent(const Common::Event &event) {
 	void *window = display ? display->window : nullptr;
-	uint32 position = ((uint32)(uint16)event.mouse.y << 16) | (uint32)(uint16)event.mouse.x;
+	int32 originX = 0;
+	int32 originY = 0;
+
+	if (displayDevice && displayDevice->renderDevice) {
+		displayDevice->renderDevice->getWindowOrigin(&originX, &originY);
+	}
+
+	int32 mouseColumn = event.mouse.x - originX;
+	int32 mouseRow = event.mouse.y - originY;
+
+	if (display) {
+		mouseColumn = CLIP<int32>(mouseColumn, 0, display->width - 1);
+		mouseRow = CLIP<int32>(mouseRow, 0, display->height - 1);
+	}
+
+	uint32 position = ((uint32)(uint16)mouseRow << 16) | (uint32)(uint16)mouseColumn;
 
 	switch (event.type) {
 	case Common::EVENT_MOUSEMOVE:
@@ -1001,6 +1018,10 @@ void E3dApi::dispatchEvent(const Common::Event &event) {
 
 	case Common::EVENT_KEYUP:
 		inputState.keyEvent(event.kbd, false);
+		break;
+
+	case Common::EVENT_SCREEN_CHANGED:
+		updateWindowSize();
 		break;
 
 	case Common::EVENT_QUIT:
@@ -1309,6 +1330,80 @@ int E3dApi::closeDisplay() {
 	}
 
 	return 1;
+}
+
+bool E3dApi::resizeDisplay(int newWidth, int newHeight) {
+	if (!display || !displayDevice || !renderInterface) {
+		::warning("E3dApi::resizeDisplay(): no display is open");
+
+		return false;
+	}
+
+	if (displayDevice->resize(newWidth, newHeight) < 0) {
+		::warning("E3dApi::resizeDisplay(): the display cannot be resized to %d x %d", newWidth, newHeight);
+
+		return false;
+	}
+
+	displayFramework.getSurfaceInfoEx(displayDevice->backSurface, &display->format, &display->width, &display->height, &display->pitch);
+	display->originOffset = 0;
+	renderInterface->attachDisplay(display);
+	resizePixmaps(display->width, display->height, display->pitch);
+	return true;
+}
+
+bool E3dApi::resizePixmaps(int newWidth, int newHeight, int newPitch) {
+	bool result = true;
+
+	for (ObjectNode *node = renderInterface->pixmaps.head; node; node = node->nextLink) {
+		if (!static_cast<Pixmap *>(node)->resizeToDisplay(newWidth, newHeight, newPitch)) {
+			result = false;
+		}
+	}
+
+	return result;
+}
+
+void E3dApi::setWindowSize(int newWidth, int newHeight) {
+	if (displayDevice && displayDevice->renderDevice) {
+		displayDevice->renderDevice->setWindowSize(newWidth, newHeight);
+	}
+}
+
+void E3dApi::startWindowTracking(int newWidth, int newHeight) {
+	screenTracking = true;
+	screenWidth = newWidth;
+	screenHeight = newHeight;
+	screenChangePending = true;
+	screenChangeTime = g_system->getMillis();
+	setWindowSize(newWidth, newHeight);
+}
+
+void E3dApi::updateWindowSize() {
+	if (!screenTracking) {
+		return;
+	}
+
+	int32 measuredWidth = g_system->getWidth();
+	int32 measuredHeight = g_system->getHeight();
+
+	if (measuredWidth == screenWidth && measuredHeight == screenHeight) {
+		return;
+	}
+
+	screenWidth = measuredWidth;
+	screenHeight = measuredHeight;
+	setWindowSize(measuredWidth, measuredHeight);
+	screenChangeTime = g_system->getMillis();
+	screenChangePending = true;
+}
+
+void E3dApi::updateUiScale(int32 displayHeight) {
+	uiScale = 1;
+
+	while (displayHeight >= 600 * uiScale * 2) {
+		uiScale *= 2;
+	}
 }
 
 bool E3dApi::pollInput(int *lastCharacter, int *lastKeyCode) {

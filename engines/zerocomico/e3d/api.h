@@ -118,6 +118,12 @@ public:
 	int windowShowMode;
 	int quitOnF12;
 	bool quitRequested;
+	int32 uiScale;
+	bool screenTracking;
+	int32 screenWidth;
+	int32 screenHeight;
+	bool screenChangePending;
+	uint32 screenChangeTime;
 	bool defaultShutdownHook;
 	void (*quitCallback)();
 	void (*shutdownCallback)();
@@ -191,6 +197,12 @@ public:
 	RenderInterfaceBase *selectDevice(int index);
 	int moveWindow(float x, float y);
 	int closeDisplay();
+	bool resizeDisplay(int newWidth, int newHeight);
+	bool resizePixmaps(int newWidth, int newHeight, int newPitch);
+	void setWindowSize(int newWidth, int newHeight);
+	void startWindowTracking(int newWidth, int newHeight);
+	void updateWindowSize();
+	void updateUiScale(int32 displayHeight);
 	bool pollInput(int *lastCharacter, int *lastKeyCode);
 	bool readKeyboard(uint8 *buffer);
 	int presentDisplay();

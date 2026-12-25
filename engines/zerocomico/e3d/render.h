@@ -161,6 +161,11 @@ public:
 	virtual uint8 *lockSurface(bool primary, bool readOnly, int32 *pitch) = 0;
 	virtual void unlockSurface(bool primary) = 0;
 	virtual void discardBackBuffer() {}
+	virtual void setWindowSize(int32 width, int32 height) {}
+	virtual void getWindowOrigin(int32 *x, int32 *y) {
+		*x = 0;
+		*y = 0;
+	}
 	virtual int32 present(const int32 *destinationRect, bool fullscreen, bool stereo) = 0;
 	virtual void restoreSurfaces() = 0;
 	virtual int32 getTextureFormatCount() = 0;
@@ -436,6 +441,7 @@ public:
 		memset(surfaceFormat, 0, sizeof(surfaceFormat));
 	}
 
+	virtual bool resizeToDisplay(int displayWidth, int displayHeight, int displayPitch);
 	virtual void *getBuffer(int frame, int flag);
 	virtual bool unlock(int frame, int flag);
 

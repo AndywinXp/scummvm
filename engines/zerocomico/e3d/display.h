@@ -266,6 +266,7 @@ public:
 	int createDepthBuffer(const AdapterRecord *adapter);
 	int restoreAllSurfaces();
 	int setViewRect(int x, int y);
+	int resize(int newWidth, int newHeight);
 	int present();
 	void setTransform(int state, const float *matrix);
 };

@@ -63,6 +63,10 @@ const int kControlSecondary = 1;
 const uint32 kRoomRandomSeed = 123456;
 const uint kFrameLimit = 60;
 const int kResolutionDefault = 1;
+const int kResolutionNative = 3;
+const int32 kNativeMinWidth = 640;
+const int32 kNativeMinHeight = 480;
+const uint32 kNativeResizeDelay = 400;
 
 const char *const mainplaceNames[] = { "Mp0", "Mp1", "Mp2", "Mp3", "Mp4", "Mp5", nullptr };
 const char *const loadListSceneRoomChar[] = { "scene", "room", "char", nullptr };
@@ -74,7 +78,7 @@ struct Resolution {
 	int32 height;
 };
 
-const Resolution kResolutions[] = { { 640, 480 }, { 800, 600 } };
+const Resolution kResolutions[] = { { 640, 480 }, { 800, 600 }, { 1024, 768 } };
 
 int32 wallClockSeconds() {
 	TimeDate now;
@@ -111,6 +115,7 @@ ZeroComicoEngine::ZeroComicoEngine(OSystem *syst, const ADGameDescription *gameD
 	currentFilm = nullptr;
 	_startWidth = 0;
 	_startHeight = 0;
+	_nativeResolution = false;
 	mainplaceSelection = 0;
 	resolutionSelection = 0;
 	audioDisabled = 0;
@@ -381,7 +386,7 @@ void ZeroComicoEngine::readLauncherOptions() {
 		resolutionSelection = kResolutionDefault;
 	}
 
-	if (resolutionSelection < 0 || resolutionSelection > 1) {
+	if (resolutionSelection < 0 || resolutionSelection > kResolutionNative) {
 		warning("ZeroComicoEngine::readLauncherOptions(): resolution %d is out of range", resolutionSelection);
 		resolutionSelection = kResolutionDefault;
 	}
@@ -410,6 +415,25 @@ void ZeroComicoEngine::readLauncherOptions() {
 	if (ConfMan.hasKey("music_volume")) {
 		musicVolumeSetting = ConfMan.getInt("music_volume");
 	}
+}
+
+void ZeroComicoEngine::fitNativeSize(int32 windowWidth, int32 windowHeight, int32 *fittedWidth, int32 *fittedHeight) {
+	int32 width = windowWidth;
+	int32 height = width * 3 / 4;
+
+	if (height > windowHeight) {
+		height = windowHeight;
+		width = height * 4 / 3;
+	}
+
+	width &= ~3;
+
+	if (width < kNativeMinWidth) {
+		width = kNativeMinWidth;
+	}
+
+	*fittedWidth = width;
+	*fittedHeight = width * 3 / 4;
 }
 
 Common::SeekableReadStream *ZeroComicoEngine::openTextFile(const char *name) {
@@ -457,19 +481,46 @@ Common::Error ZeroComicoEngine::run() {
 
 	readLauncherOptions();
 
-	int32 width = kResolutions[resolutionSelection].width;
-	int32 height = kResolutions[resolutionSelection].height;
 	E3d::HwBackEnd backEnd = E3d::kHwBackEndNone;
 
 	if (!E3d::selectHwBackEnd(&backEnd)) {
 		return Common::Error(Common::kUnsupportedColorMode, "No renderer available");
 	}
 
+	int fixedResolution = resolutionSelection;
+
+	if (resolutionSelection == kResolutionNative) {
+		int32 overlayWidth = g_system->getOverlayWidth();
+		int32 overlayHeight = g_system->getOverlayHeight();
+
+		fixedResolution = kResolutionDefault;
+
+		if (backEnd != E3d::kHwBackEndOpenGl) {
+			warning("ZeroComicoEngine::run(): the native resolution needs the OpenGL renderer, the game runs at %d x %d", kResolutions[fixedResolution].width, kResolutions[fixedResolution].height);
+		} else if (overlayWidth > 0 && overlayHeight > 0 && (overlayWidth < kNativeMinWidth || overlayHeight < kNativeMinHeight)) {
+			warning("ZeroComicoEngine::run(): the window is smaller than %d x %d, the game runs at %d x %d", kNativeMinWidth, kNativeMinHeight, kResolutions[fixedResolution].width, kResolutions[fixedResolution].height);
+		} else {
+			_nativeResolution = true;
+		}
+	}
+
+	int32 width = kResolutions[fixedResolution].width;
+	int32 height = kResolutions[fixedResolution].height;
+
+	if (_nativeResolution) {
+		width = kNativeMinWidth;
+		height = kNativeMinHeight;
+	}
+
 	if (!E3d::initHwGraphics(backEnd, width, height)) {
 		return Common::Error(Common::kUnsupportedColorMode, "Cannot initialize the 3D graphics");
 	}
 
-	int colorBits = 16;
+	if (_nativeResolution) {
+		fitNativeSize(g_system->getWidth(), g_system->getHeight(), &width, &height);
+	}
+
+	int colorBits = _nativeResolution ? 32 : 16;
 
 	if (ConfMan.hasKey("color_depth")) {
 		colorBits = ConfMan.getInt("color_depth");
@@ -655,8 +706,84 @@ void ZeroComicoEngine::updateProgressBar() {
 			lucifer->presentDisplay();
 			image->blit(0);
 			lucifer->presentDisplay();
+			lucifer->pumpEvents();
 			progressShown = current;
 		}
+	}
+}
+
+void ZeroComicoEngine::pollNativeResize() {
+	if (!_nativeResolution) {
+		return;
+	}
+
+	_e3d->updateWindowSize();
+
+	if (!_e3d->screenChangePending || g_system->getMillis() < _e3d->screenChangeTime + kNativeResizeDelay) {
+		return;
+	}
+
+	int32 width;
+	int32 height;
+
+	fitNativeSize(_e3d->screenWidth, _e3d->screenHeight, &width, &height);
+
+	if (width == lucifer->displayWidth && height == lucifer->displayHeight) {
+		_e3d->screenChangePending = false;
+
+		return;
+	}
+
+	if (keyInput->gamePaused || !saveManager->isStateStable()) {
+		return;
+	}
+
+	_e3d->screenChangePending = false;
+	rebuildDisplay(width, height);
+}
+
+void ZeroComicoEngine::rebuildDisplay(int32 width, int32 height) {
+	int32 oldWidth = lucifer->displayWidth;
+	int32 oldHeight = lucifer->displayHeight;
+
+	if (!lucifer->resizeDisplay(width, height)) {
+		warning("ZeroComicoEngine::rebuildDisplay(): the display cannot be resized to %d x %d", width, height);
+
+		return;
+	}
+
+	for (NamedNode *node = imageList.first; node; node = node->next) {
+		static_cast<GameImage *>(node)->resizeToDisplay(oldWidth, oldHeight);
+	}
+
+	GameImage *worldImages[3] = { world.progressBarImage, world.showImage, world.cdWarningImage };
+
+	for (int i = 0; i < 3; ++i) {
+		if (worldImages[i]) {
+			worldImages[i]->resizeToDisplay(oldWidth, oldHeight);
+		}
+	}
+
+	if (scriptEngine->fixedImageObject) {
+		scriptEngine->fixedImageObject->resizeToDisplay(oldWidth, oldHeight);
+	}
+
+	textOverlay->textOverlayReady = 0;
+
+	delete overlayFontSmall;
+	delete overlayFontLarge;
+	overlayFontSmall = textOverlay->createFont("times", 6.0f);
+	overlayFontLarge = textOverlay->createFont("times", 10.0f);
+
+	delete console.font;
+	console.font = nullptr;
+	delete debugConsole.font;
+	debugConsole.font = nullptr;
+
+	if (display->captureSurface) {
+		display->captureSurface->free();
+		delete display->captureSurface;
+		display->captureSurface = nullptr;
 	}
 }
 
@@ -844,6 +971,7 @@ bool ZeroComicoEngine::runMainplaces() {
 				break;
 			}
 
+			pollNativeResize();
 			limiter.startFrame();
 
 			if (!loopPauseOverride) {
@@ -1202,6 +1330,10 @@ int ZeroComicoEngine::initEngine() {
 
 	if (!lucifer->openDisplay(0, _startWidth, _startHeight, -1)) {
 		return 0;
+	}
+
+	if (_nativeResolution) {
+		_e3d->startWindowTracking(g_system->getWidth(), g_system->getHeight());
 	}
 
 	overlayFontSmall = textOverlay->createFont("times", 6.0f);

@@ -2689,6 +2689,16 @@ Layer::Layer(void *layerObject, int layerKind) {
 	}
 }
 
+void Layer::refreshSize() {
+	if (kind == 3) {
+		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(object);
+
+		width = pixmap->width;
+		height = pixmap->height;
+		pitch = pixmap->pitch;
+	}
+}
+
 void *Layer::lock() {
 	if (kind != 1) {
 		if (kind == 3) {
@@ -4078,6 +4088,31 @@ int Lucifer::openDisplay(int deviceIndex, int width, int height, int bits) {
 	}
 
 	return 0;
+}
+
+int Lucifer::resizeDisplay(int width, int height) {
+	if (!displayOpened || !api->resizeDisplay(width, height)) {
+		return 0;
+	}
+
+	displayObject->clear();
+	displayObject->present(0);
+	displayObject->clear();
+	displayObject->present(0);
+	displayWidth = displayObject->width;
+	displayHeight = displayObject->height;
+
+	for (LayerListNode *node = layerListHead; node; node = node->next) {
+		if (node->layer) {
+			node->layer->refreshSize();
+		}
+	}
+
+	if (currentScene) {
+		currentScene->setViewport(0.0f, 0.0f, 100.0f, 100.0f);
+	}
+
+	return 1;
 }
 
 int Lucifer::closeDisplay() {

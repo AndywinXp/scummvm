@@ -1560,6 +1560,30 @@ int DisplayDevice::setViewRect(int x, int y) {
 	return 0;
 }
 
+int DisplayDevice::resize(int newWidth, int newHeight) {
+	if (!renderDevice || fullscreen || newWidth <= 0 || newHeight <= 0) {
+		return kErrorInvalidArgument;
+	}
+
+	api->displayFramework.windowRect = Common::Rect(0, 0, (int16)newWidth, (int16)newHeight);
+
+	int result = createWindowedSurfaces();
+	if (result < 0) {
+		return result;
+	}
+
+	viewportX = 0;
+	viewportY = 0;
+	viewportWidth = width;
+	viewportHeight = height;
+
+	if (renderDevice->setViewport(0, 0, width, height) < 0) {
+		return kErrorViewport;
+	}
+
+	return 0;
+}
+
 int DisplayDevice::present() {
 	if (!primarySurface) {
 		return kErrorNoPrimary;

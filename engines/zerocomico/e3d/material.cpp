@@ -343,6 +343,9 @@ int Pixmap::reset(char pixmapFlags) {
 	height = 0;
 	width = 0;
 	field98 = 0;
+	widthFactor = 0.0f;
+	heightFactor = 0.0f;
+	displayRelative = false;
 	blitMode = 0;
 	format = nullptr;
 	target = nullptr;
@@ -946,18 +949,22 @@ bool Pixmap::readProperties(Scene *scene, Tokenizer *tokenizer) {
 		} else if (!scumm_stricmp(token, "fwidth")) {
 			float factor;
 			tokenizer->readFloat(&factor, 0);
+			widthFactor = factor;
 
 			if (target) {
 				float scaled = (float)((double)target->width * factor);
 				width = roundDownToMultiple(scaled, 4);
+				displayRelative = target->displayRelative;
 			}
 		} else if (!scumm_stricmp(token, "fheight")) {
 			float factor;
 			tokenizer->readFloat(&factor, 0);
+			heightFactor = factor;
 
 			if (target) {
 				float scaled = (float)((double)target->height * factor);
 				height = roundDownToMultiple(scaled, 4);
+				displayRelative = target->displayRelative;
 			}
 		} else if (!scumm_stricmp(token, "Off")) {
 			flags |= 0x40;
@@ -979,6 +986,43 @@ bool Pixmap::readProperties(Scene *scene, Tokenizer *tokenizer) {
 		}
 	}
 
+	return true;
+}
+
+bool Pixmap::resizeToDisplay(int displayWidth, int displayHeight, int displayPitch) {
+	if (!target || (widthFactor == 0.0f && heightFactor == 0.0f)) {
+		return true;
+	}
+
+	target->resizeToDisplay(displayWidth, displayHeight, displayPitch);
+
+	uint32 newWidth = width;
+	uint32 newHeight = height;
+
+	if (widthFactor != 0.0f) {
+		newWidth = roundDownToMultiple((float)((double)target->width * widthFactor), 4);
+	}
+
+	if (heightFactor != 0.0f) {
+		newHeight = roundDownToMultiple((float)((double)target->height * heightFactor), 4);
+	}
+
+	if (newWidth == width && newHeight == height) {
+		return true;
+	}
+
+	if (!buffer || !(flags & 0x100) || !format || newWidth == 0 || newHeight == 0) {
+		warning("Pixmap::resizeToDisplay(): pixmap %s cannot be resized to %u x %u", name, newWidth, newHeight);
+
+		return false;
+	}
+
+	free(buffer);
+	width = newWidth;
+	height = newHeight;
+	pitch = width * format->format.bytesPerPixel;
+	buffer = (uint8 *)malloc(height * pitch * subPixmapCount);
+	fillRect(&color.r, 0.0f, 0.0f, 1.0f, 1.0f);
 	return true;
 }
 
@@ -1577,11 +1621,22 @@ Font::Font(E3dApi *owner, const char *fontName) {
 	textHeight = 0.0f;
 }
 
+int32 Font::getUiScale(const FontContext *context) const {
+	if (context->target && context->target->displayRelative) {
+		return api->uiScale;
+	}
+
+	return 1;
+}
+
 int Font::drawChar(FontContext *context, int character, char draw) {
 	if (!context->target || !context->target->width || !context->target->height) {
 		warning("Font::drawChar(): font context without a target pixmap");
 		return 0;
 	}
+
+	float scaleX = context->scaleX * (float)getUiScale(context);
+	float scaleY = context->scaleY * (float)getUiScale(context);
 
 	if (character > 32) {
 		if (character - 33 >= 94) {
@@ -1600,37 +1655,37 @@ int Font::drawChar(FontContext *context, int character, char draw) {
 
 		if (draw) {
 			Pixmap *target = context->target;
-			float y = (float)((double)target->height * context->y + context->scaleY * glyph->offsetY);
+			float y = (float)((double)target->height * context->y + scaleY * glyph->offsetY);
 			float x = (float)((double)target->width * context->x);
-			target->blitStretched(pixmap, x, y, context->scaleX, context->scaleY, glyph->width, glyph->height);
+			target->blitStretched(pixmap, x, y, scaleX, scaleY, glyph->width, glyph->height);
 		}
 
 		int result = context->target->width;
-		context->x = (float)(((double)pixmap->width * context->interCharMult + glyph->width) * context->scaleX / (double)result + context->x);
+		context->x = (float)(((double)pixmap->width * context->interCharMult + glyph->width) * scaleX / (double)result + context->x);
 		return result;
 	}
 
 	switch (character) {
 	case 8: {
-		double step = maxGlyphHeight * context->interLineMult * context->scaleY / (double)(int)context->target->height;
+		double step = maxGlyphHeight * context->interLineMult * scaleY / (double)(int)context->target->height;
 		context->x = context->lineStartX;
 		context->y = (float)(context->y - step);
 		break;
 	}
 
 	case 9:
-		context->x = (float)(maxGlyphWidth * context->interSpaceMult * (double)(int)context->spacesPerTab * context->scaleX / (double)(int)context->target->width + context->x);
+		context->x = (float)(maxGlyphWidth * context->interSpaceMult * (double)(int)context->spacesPerTab * scaleX / (double)(int)context->target->width + context->x);
 		break;
 
 	case 10: {
-		double step = maxGlyphHeight * context->interLineMult * context->scaleY / (double)(int)context->target->height;
+		double step = maxGlyphHeight * context->interLineMult * scaleY / (double)(int)context->target->height;
 		context->x = context->lineStartX;
 		context->y = (float)(step + context->y);
 		break;
 	}
 
 	case 32:
-		context->x = (float)(maxGlyphWidth * context->interSpaceMult * context->scaleX / (double)(int)context->target->width + context->x);
+		context->x = (float)(maxGlyphWidth * context->interSpaceMult * scaleX / (double)(int)context->target->width + context->x);
 		break;
 
 	default:
@@ -1718,7 +1773,7 @@ int Font::drawText(FontContext *context, char *text, char draw) {
 			}
 		}
 
-		textHeight = (float)(maxGlyphHeight * context->scaleY / (double)(int)context->target->height + context->y);
+		textHeight = (float)(maxGlyphHeight * context->scaleY * (double)getUiScale(context) / (double)(int)context->target->height + context->y);
 		return 0;
 	}
 
@@ -1727,7 +1782,7 @@ int Font::drawText(FontContext *context, char *text, char draw) {
 	}
 
 	textWidth = context->x;
-	textHeight = (float)(maxGlyphHeight * context->scaleY / (double)(int)context->target->height + context->y);
+	textHeight = (float)(maxGlyphHeight * context->scaleY * (double)getUiScale(context) / (double)(int)context->target->height + context->y);
 	return 0;
 }
 

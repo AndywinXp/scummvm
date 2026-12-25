@@ -331,6 +331,7 @@ public:
 	E3d::Font *font;
 
 	Layer(void *object, int kind);
+	void refreshSize();
 	void *lock();
 	int unlock();
 	int setColor(int color, int overlay);
@@ -458,6 +459,7 @@ public:
 	E3d::DeviceRecord *getDisplaySize(int *count);
 	int openDisplayFromList(int deviceIndex, int modeIndex, int unused);
 	int openDisplay(int deviceIndex, int width, int height, int bits);
+	int resizeDisplay(int width, int height);
 	int closeDisplay();
 	int pollInput(int *lastCharCode, int *lastKeyCode, int *mouseX, int *mouseY, int *buttonLeft, int *buttonRight);
 	int pumpEvents();

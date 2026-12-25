@@ -73,6 +73,8 @@ const PopUpItem kChapterItems[] = {
 const PopUpItem kResolutionItems[] = {
 	{ "640 x 480", 0 },
 	{ "800 x 600", 1 },
+	{ "1024 x 768", 2 },
+	{ _s("Native"), 3 },
 	{ nullptr, 0 }
 };
 
@@ -94,10 +96,10 @@ OptionsWidget::OptionsWidget(GuiObject *boss, const Common::String &name, const 
 
 	_resolutionLabel = new GUI::StaticTextWidget(widgetsBoss(), _dialogLayout + ".resolution_desc", _("Game resolution:"), _("Resolution the game is rendered at"));
 	_resolutionLabel->setAlign(Graphics::kTextAlignRight);
-	_resolutionPopUp = new GUI::PopUpWidget(widgetsBoss(), _dialogLayout + ".resolution");
+	_resolutionPopUp = new GUI::PopUpWidget(widgetsBoss(), _dialogLayout + ".resolution", _("Native follows the size of the window in 4:3, from 640 x 480 up. It only works with the OpenGL renderer."));
 
 	for (const PopUpItem *item = kResolutionItems; item->label; ++item) {
-		_resolutionPopUp->appendEntry(Common::U32String(item->label), item->value);
+		_resolutionPopUp->appendEntry(_(item->label), item->value);
 	}
 
 	_audioQualityLabel = new GUI::StaticTextWidget(widgetsBoss(), _dialogLayout + ".audio_quality_desc", _("Audio quality:"), _("Mixing quality of the sound"));

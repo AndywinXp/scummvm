@@ -358,9 +358,12 @@ public:
 	int sourceRect[4];
 	int width;
 	int height;
+	char sourceFile[256];
+	bool displaySized;
 
 	GameImage();
 	~GameImage();
+	void resizeToDisplay(int oldWidth, int oldHeight);
 	static int loadNamedImage(char *name);
 	static int drawNamedImage(char *name);
 	static void loadPointerBitmap(const char *name);

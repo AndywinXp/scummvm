@@ -1312,6 +1312,7 @@ int RenderInterface::attachDisplay(DisplayBase *newDisplay) {
 	context.pitch = newDisplay->pitch;
 	api->windowWidth = (float)newDisplay->width;
 	api->windowHeight = (float)newDisplay->height;
+	api->updateUiScale(newDisplay->height);
 
 	if (api->displayDevice) {
 		context.queryCaps(api->displayDevice->renderDevice);
@@ -3265,6 +3266,7 @@ Pixmap *RenderInterface::createPixmap(int type) {
 
 		static_cast<HwDevice *>(surface)->getBackBufferInfo(&surfaceWidth, &surfaceHeight, &surfacePitch, map->surfaceFormat);
 		map->renderInterface = this;
+		map->displayRelative = true;
 		return map;
 	}
 
@@ -3272,6 +3274,13 @@ Pixmap *RenderInterface::createPixmap(int type) {
 
 	pixmap->renderInterface = this;
 	return pixmap;
+}
+
+bool ScreenMap::resizeToDisplay(int displayWidth, int displayHeight, int displayPitch) {
+	width = displayWidth;
+	height = displayHeight;
+	pitch = displayPitch;
+	return true;
 }
 
 void *ScreenMap::getBuffer(int frame, int flag) {

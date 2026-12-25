@@ -70,11 +70,13 @@ private:
 	bool _progressBarRunning;
 	int32 _startWidth;
 	int32 _startHeight;
+	bool _nativeResolution;
 
 	static Common::FSNode findChild(const Common::FSNode &parent, const Common::String &name, bool wantDirectory);
 	bool findGameDirectory(const Common::FSNode &baseDir);
 	void addSearchDirectories(const Common::FSNode &baseDir);
 	void readLauncherOptions();
+	static void fitNativeSize(int32 windowWidth, int32 windowHeight, int32 *fittedWidth, int32 *fittedHeight);
 	void createServices();
 	void destroyServices();
 	void updateProgressBar();
@@ -113,7 +115,8 @@ public:
 		return
 		    (f == kSupportsLoadingDuringRuntime) ||
 		    (f == kSupportsSavingDuringRuntime) ||
-		    (f == kSupportsReturnToLauncher);
+		    (f == kSupportsReturnToLauncher) ||
+		    (f == kSupportsArbitraryResolutions && _nativeResolution);
 	};
 
 	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
@@ -279,6 +282,8 @@ public:
 	void initTicksPerSecond();
 	void runGame();
 	void startProgressBar();
+	void pollNativeResize();
+	void rebuildDisplay(int32 width, int32 height);
 	bool runMainplaces();
 	double logTimer(const char *text);
 	int resetGlobals();
