@@ -99,7 +99,7 @@ public:
 	float unitsPerMeter;
 	float ticksPerSecond;
 	int randomSeed;
-	uint32 randomState;
+	CrtRandom randomGenerator;
 
 	PhysicsEnv();
 

@@ -166,7 +166,7 @@ public:
 	char pushedMusicPath[1024];
 	float pushedMusicVolume;
 	float pushedMasterVolume;
-	int pushedMusicSet;
+	EnvSoundSet *pushedMusicSet;
 	char combatRestoreMusic[1024];
 	float combatFadeStep;
 
@@ -254,9 +254,14 @@ public:
 
 class EntityFilm {
 public:
-	static int filmCallback(int, int);
+	Entity *entity;
+	void *userData;
+	E3d::SensorSet *sensor;
+	EntityFilmCallback callback;
+
+	static int filmCallback(E3d::SensorSet *sensor, void *other, void *userPointer);
 	int setEnable(int, int);
-	int getVector(uint32 *);
+	int getVector(Vec3 *);
 };
 
 } // End of namespace ZeroComico

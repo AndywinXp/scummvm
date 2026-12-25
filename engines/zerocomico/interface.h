@@ -111,7 +111,7 @@ public:
 	NamedList answers;
 	ScriptCode unk58;
 	ScriptCode unk80;
-	int unkA8;
+	DialogAnswer *lastAnswer;
 
 	Dialog();
 	~Dialog();
@@ -160,7 +160,7 @@ public:
 	int animExamineToInventory;
 	int unk198;
 	int unk19C;
-	int selectedItem;
+	GameObject *selectedItem;
 	int combineFlag;
 
 	Interface(char *);
@@ -196,7 +196,7 @@ public:
 	int parse(int, int, int);
 	int open(World *);
 	int close(World *);
-	static int createOptionsLayer();
+	static Layer *createOptionsLayer();
 };
 
 class SpeechPanel {
@@ -262,6 +262,7 @@ public:
 	int textOverlayFailed;
 	int textDrawX;
 	int textDrawY;
+	float logLineSeconds;
 	TextFont *textOverlayFont;
 	char logRing[66048];
 	int logRingHead;
@@ -273,8 +274,8 @@ public:
 	TextFont *createFont(const char *faceName, float sizePercent);
 	int setFont(TextFont *font);
 	int setupDraw(int, int);
-	double drawText(float, float, int, char *format, ...);
-	int measureText(uint32 *, float *, char *format, ...);
+	double drawText(float, float, int, const char *format, ...);
+	int measureText(uint32 *, float *, const char *format, ...);
 	int advanceLogRing(int);
 	int drawLogLines();
 };

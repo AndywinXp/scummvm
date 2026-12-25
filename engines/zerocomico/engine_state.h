@@ -65,16 +65,17 @@ public:
 	int32 inputRecordReadPos;
 	int32 inputRecordFileOffset;
 	int32 inputRecordLength;
+	int edgeTableDirty;
 
 	KeyInput(ZeroComicoEngine *engine);
 	void initActionTable();
-	int anyKeyDown(void *);
-	int readKeys(void *, int);
+	int anyKeyDown(uint8 *buffer);
+	int readKeys(uint8 *buffer, int mode);
 	void constructActions();
-	char *setAction(int, char *, char, char *);
+	char *setAction(int index, const char *name, uint8 scanCode, const char *alias);
 	void drawRecordPlaybackStatus();
-	int updateKeyEdge(uint8);
-	int findAction(const char *);
+	int updateKeyEdge(uint8 key);
+	int findAction(const char *name);
 	int endFrame();
 };
 
@@ -83,36 +84,54 @@ public:
 	ZeroComicoEngine *engine;
 	double frameDelta;
 	int timeFrozenFlag;
+	double cpuFrequency;
+	double lastTimeStamp;
+	double lastFrameSeconds;
+	double targetRate;
+	double ticksPerFrame;
 
 	FrameTiming(ZeroComicoEngine *engine);
+	double readTimeStamp();
+	double calibrateCpuFrequency();
 	double getFramesPerSecond();
-	void setTargetRate(double);
+	void setTargetRate(double rate);
 	double getFrameDelta();
 };
 
 class DebugLog {
 public:
+	enum {
+		kBufferSize = 4096
+	};
+
 	ZeroComicoEngine *engine;
 	int debugEnabled;
 	int warningEnabled;
 	int errorEnabled;
 	int debugLogFlags;
 	int fatalErrorOccurred;
+	void (*fatalErrorCallback)();
+	void (*fatalExitHandler)();
+	char logFormatBuffer[kBufferSize];
+	char logMessageBuffer[kBufferSize];
+	char logFormatBufferSecond[kBufferSize];
+	char fatalErrorText[kBufferSize];
+	char fatalErrorFullText[3 * kBufferSize];
 
 	DebugLog(ZeroComicoEngine *engine);
 	void drawFrameOverlay();
-	int appendToFile(char *, const char *);
+	int appendToFile(const char *fileName, const char *text);
 	int removeOldLogs();
-	void *appendLine(const char *, const char *);
-	int logError(const char *, ...);
-	int logWarning(const char *, ...);
-	int logDebug(const char *, ...);
-	int setDebugEnabled(int);
-	int setErrorEnabled(int);
-	int setWarningEnabled(int);
-	void defaultFatalHandler();
-	void *fatalError(const char *, ...);
-	int showMessage(const char *, ...);
+	void *appendLine(const char *fileName, const char *text);
+	int logError(const char *format, ...);
+	int logWarning(const char *format, ...);
+	int logDebug(const char *format, ...);
+	int setDebugEnabled(int enabled);
+	int setErrorEnabled(int enabled);
+	int setWarningEnabled(int enabled);
+	static void defaultFatalHandler();
+	void *fatalError(const char *format, ...);
+	int showMessage(const char *format, ...);
 };
 
 } // End of namespace ZeroComico

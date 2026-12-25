@@ -184,6 +184,30 @@ public:
 	static float *computeTcbFactors(float *a, float *b, float *c, float *d);
 };
 
+// Same generator as rand() of the original's C runtime: the fixed seeds give the original's sequences
+class CrtRandom {
+public:
+	CrtRandom() : _state(1) {
+	}
+
+	void seed(uint32 value) {
+		_state = value;
+	}
+
+	int next() {
+		_state = _state * 214013 + 2531011;
+
+		return (int)((_state >> 16) & 0x7FFF);
+	}
+
+	double nextScaled(double factor) {
+		return (double)next() * factor;
+	}
+
+private:
+	uint32 _state;
+};
+
 int64 ceilToInt64(float value);
 int32 roundDownToMultiple(float value, int32 multiple);
 int32 getLowestBitIndex(int32 value);

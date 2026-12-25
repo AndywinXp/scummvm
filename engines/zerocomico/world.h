@@ -38,6 +38,7 @@ class Character;
 class FightArbiter;
 class FighterAux;
 class PathGraph;
+class Room;
 class TextStream;
 class VisibleNode;
 class World;
@@ -312,7 +313,7 @@ class Portal : public NamedNode {
 public:
 	EntitySet *set;
 	char targetRoomName[32];
-	int unk50;
+	Room *targetRoom;
 	char shapeName[32];
 	int crossed;
 	int unk78;
@@ -336,12 +337,27 @@ public:
 	static void destroyDoorSet();
 	static float *alignDoorOpen(int, int, int, int, int);
 	static float *alignDoorSwing(int, int, int, int, int);
-	static void *runOpenDoor(ScriptCode *, int, int, int);
+	static ScriptInstruction *runOpenDoor(ScriptInstruction *instr, int, int, int);
 	static void constructTarget();
 	static int toLowerAscii(int);
 };
 
+struct DoorParameters {
+	float actAngle[4];
+	float changeAngle[4];
+	float ddx[4];
+	float ddz[4];
+	float dda[4];
+	float asa;
+	float ddaa[4];
+	float dds01[4];
+	float dds02[4];
+
+	DoorParameters();
+};
+
 struct DoorSequenceState {
+	DoorParameters parameters;
 	int state;
 	int isDouble;
 	int side;

@@ -136,7 +136,7 @@ public:
 	SoundDriver();
 	~SoundDriver();
 
-	bool init(Audio::Mixer *mixer, int maxChannels);
+	bool init(Audio::Mixer *mixer, int maxChannels, int quality = 0);
 	void close();
 	bool isInitialized() const;
 
@@ -186,6 +186,8 @@ private:
 	int _channelCount;
 	int _cursor;
 	int _masterVolume;
+	int _mixRate;
+	int _rampFrames;
 	Common::Array<SoundSample *> _samples;
 	SoundBus *_buses[kSoundBusCount];
 	Audio::SoundHandle _busHandles[kSoundBusCount];

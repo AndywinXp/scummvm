@@ -65,7 +65,7 @@ bool SoundBus::isStereo() const {
 }
 
 int SoundBus::getRate() const {
-	return SoundDriver::kMixRate;
+	return _driver->_mixRate;
 }
 
 bool SoundBus::endOfData() const {
@@ -74,7 +74,7 @@ bool SoundBus::endOfData() const {
 
 SoundDriver::SoundDriver()
 	: _mixer(nullptr), _initialized(false), _channels(nullptr), _channelCount(0), _cursor(0),
-	  _masterVolume(255) {
+	  _masterVolume(255), _mixRate(kMixRate), _rampFrames(kRampFrames) {
 	for (int i = 0; i < kSoundBusCount; i++) {
 		_buses[i] = nullptr;
 	}
@@ -88,7 +88,7 @@ SoundDriver::~SoundDriver() {
 	close();
 }
 
-bool SoundDriver::init(Audio::Mixer *mixer, int maxChannels) {
+bool SoundDriver::init(Audio::Mixer *mixer, int maxChannels, int quality) {
 #ifdef USE_MAD
 	close();
 
@@ -99,6 +99,14 @@ bool SoundDriver::init(Audio::Mixer *mixer, int maxChannels) {
 
 	{
 		Common::StackLock lock(_mutex);
+
+		if (quality == 0) {
+			_mixRate = kMixRate;
+		} else {
+			_mixRate = kMixRate / 2;
+		}
+
+		_rampFrames = (_mixRate << 7) / 44100;
 
 		_channels = new SoundChannel[maxChannels];
 		_channelCount = maxChannels;
@@ -514,8 +522,8 @@ void SoundDriver::applyFrequency(SoundChannel *channel, int frequency) {
 	}
 
 	channel->_frequency = frequency;
-	channel->_stepInteger = frequency / kMixRate;
-	channel->_stepFraction = (uint32)(int64)((double)(frequency % kMixRate) / (double)kMixRate * 4294967296.0);
+	channel->_stepInteger = frequency / _mixRate;
+	channel->_stepFraction = (uint32)(int64)((double)(frequency % _mixRate) / (double)_mixRate * 4294967296.0);
 }
 
 void SoundDriver::applyVolume(SoundChannel *channel, int volume) {
@@ -839,7 +847,7 @@ void SoundDriver::mixChannel(SoundChannel *channel, float *buffer, int32 frames)
 	}
 
 	const float gainScale = 1.0f / 255.0f;
-	const float rampScale = 1.0f / (float)kRampFrames;
+	const float rampScale = 1.0f / (float)_rampFrames;
 	uint32 remaining = (uint32)frames;
 	float *out = buffer;
 	bool mono = (sample->_channels == 1);
@@ -893,7 +901,7 @@ void SoundDriver::mixChannel(SoundChannel *channel, float *buffer, int32 frames)
 				int differenceLeft = (int)channel->_gainLeft - (int)channel->_mixedLeft;
 				if (differenceLeft != 0) {
 					channel->_rampStepLeft = (float)((double)differenceLeft * gainScale * rampScale);
-					rampFrames = kRampFrames;
+					rampFrames = _rampFrames;
 				}
 
 				channel->_rampTargetRight = channel->_gainRight;
@@ -902,7 +910,7 @@ void SoundDriver::mixChannel(SoundChannel *channel, float *buffer, int32 frames)
 				int differenceRight = (int)channel->_gainRight - (int)channel->_mixedRight;
 				if (differenceRight != 0) {
 					channel->_rampStepRight = (float)((double)differenceRight * gainScale * rampScale);
-					rampFrames = kRampFrames;
+					rampFrames = _rampFrames;
 				}
 			}
 

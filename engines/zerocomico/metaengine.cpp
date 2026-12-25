@@ -19,12 +19,146 @@
  *
  */
 
+#include "common/config-manager.h"
+#include "common/translation.h"
+#include "gui/ThemeEval.h"
+#include "gui/widget.h"
+#include "gui/widgets/popup.h"
+
 #include "zerocomico/metaengine.h"
 #include "zerocomico/detection.h"
 #include "zerocomico/zerocomico.h"
 
+namespace ZeroComico {
+
+namespace {
+
+struct PopUpItem {
+	const char *label;
+	int value;
+};
+
+class OptionsWidget : public GUI::OptionsContainerWidget {
+public:
+	OptionsWidget(GuiObject *boss, const Common::String &name, const Common::String &domain);
+
+	void load() override;
+	bool save() override;
+
+private:
+	void defineLayout(GUI::ThemeEval &layouts, const Common::String &layoutName, const Common::String &overlayedLayout) const override;
+
+	GUI::StaticTextWidget *_chapterLabel;
+	GUI::PopUpWidget *_chapterPopUp;
+	GUI::StaticTextWidget *_resolutionLabel;
+	GUI::PopUpWidget *_resolutionPopUp;
+	GUI::StaticTextWidget *_audioQualityLabel;
+	GUI::PopUpWidget *_audioQualityPopUp;
+	GUI::CheckboxWidget *_audioCheckbox;
+};
+
+const PopUpItem kChapterItems[] = {
+	{ "Intro", 0 },
+	{ "Tre uomini e un' astronave", 1 },
+	{ "L' isola dei Bulgari", 2 },
+	{ "Chiedimi se sono un pirata", 3 },
+	{ "Tel chi l' alienun", 4 },
+	{ "La piramide di Pdor...", 5 },
+	{ nullptr, 0 }
+};
+
+const PopUpItem kResolutionItems[] = {
+	{ "640 x 480", 0 },
+	{ "800 x 600", 1 },
+	{ nullptr, 0 }
+};
+
+const PopUpItem kAudioQualityItems[] = {
+	{ _s("High mixing quality (44100Hz 16bit)"), 0 },
+	{ _s("Medium mixing quality (22050Hz 16bit)"), 1 },
+	{ _s("Low mixing quality (22050Hz 8bit)"), 2 },
+	{ nullptr, 0 }
+};
+
+OptionsWidget::OptionsWidget(GuiObject *boss, const Common::String &name, const Common::String &domain) : OptionsContainerWidget(boss, name, "ZeroComicoGameOptionsDialog", domain) {
+	_chapterLabel = new GUI::StaticTextWidget(widgetsBoss(), _dialogLayout + ".chapter_desc", _("Start chapter:"), _("Chapter the game starts from"));
+	_chapterLabel->setAlign(Graphics::kTextAlignRight);
+	_chapterPopUp = new GUI::PopUpWidget(widgetsBoss(), _dialogLayout + ".chapter");
+
+	for (const PopUpItem *item = kChapterItems; item->label; ++item) {
+		_chapterPopUp->appendEntry(Common::U32String(item->label), item->value);
+	}
+
+	_resolutionLabel = new GUI::StaticTextWidget(widgetsBoss(), _dialogLayout + ".resolution_desc", _("Fullscreen resolution:"), _("Resolution of the game in fullscreen mode; windowed mode always uses 640 x 480"));
+	_resolutionLabel->setAlign(Graphics::kTextAlignRight);
+	_resolutionPopUp = new GUI::PopUpWidget(widgetsBoss(), _dialogLayout + ".resolution");
+
+	for (const PopUpItem *item = kResolutionItems; item->label; ++item) {
+		_resolutionPopUp->appendEntry(Common::U32String(item->label), item->value);
+	}
+
+	_audioQualityLabel = new GUI::StaticTextWidget(widgetsBoss(), _dialogLayout + ".audio_quality_desc", _("Audio quality:"), _("Mixing quality of the sound"));
+	_audioQualityLabel->setAlign(Graphics::kTextAlignRight);
+	_audioQualityPopUp = new GUI::PopUpWidget(widgetsBoss(), _dialogLayout + ".audio_quality");
+
+	for (const PopUpItem *item = kAudioQualityItems; item->label; ++item) {
+		_audioQualityPopUp->appendEntry(_(item->label), item->value);
+	}
+
+	_audioCheckbox = new GUI::CheckboxWidget(widgetsBoss(), _dialogLayout + ".audio_enabled", _("Enable audio"), _("Play music and sound effects"));
+}
+
+void OptionsWidget::defineLayout(GUI::ThemeEval &layouts, const Common::String &layoutName, const Common::String &overlayedLayout) const {
+	layouts.addDialog(layoutName, overlayedLayout);
+	layouts.addLayout(GUI::ThemeLayout::kLayoutVertical).addPadding(0, 0, 0, 0);
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutHorizontal).addPadding(0, 0, 0, 0);
+	layouts.addWidget("chapter_desc", "OptionsLabel");
+	layouts.addWidget("chapter", "PopUp").closeLayout();
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutHorizontal).addPadding(0, 0, 0, 0);
+	layouts.addWidget("resolution_desc", "OptionsLabel");
+	layouts.addWidget("resolution", "PopUp").closeLayout();
+
+	layouts.addLayout(GUI::ThemeLayout::kLayoutHorizontal).addPadding(0, 0, 0, 0);
+	layouts.addWidget("audio_quality_desc", "OptionsLabel");
+	layouts.addWidget("audio_quality", "PopUp").closeLayout();
+
+	layouts.addWidget("audio_enabled", "Checkbox");
+	layouts.closeLayout().closeDialog();
+}
+
+void OptionsWidget::load() {
+	int chapter = ConfMan.hasKey("chapter", _domain) ? ConfMan.getInt("chapter", _domain) : 0;
+	int resolution = ConfMan.hasKey("resolution", _domain) ? ConfMan.getInt("resolution", _domain) : 1;
+	int audioQuality = ConfMan.hasKey("audio_quality", _domain) ? ConfMan.getInt("audio_quality", _domain) : 0;
+	bool audioEnabled = ConfMan.hasKey("audio_enabled", _domain) ? ConfMan.getBool("audio_enabled", _domain) : true;
+
+	_chapterPopUp->setSelectedTag(chapter);
+	_resolutionPopUp->setSelectedTag(resolution);
+	_audioQualityPopUp->setSelectedTag(audioQuality);
+	_audioCheckbox->setState(audioEnabled);
+}
+
+bool OptionsWidget::save() {
+	ConfMan.setInt("chapter", _chapterPopUp->getSelectedTag(), _domain);
+	ConfMan.setInt("resolution", _resolutionPopUp->getSelectedTag(), _domain);
+	ConfMan.setInt("audio_quality", _audioQualityPopUp->getSelectedTag(), _domain);
+	ConfMan.setBool("audio_enabled", _audioCheckbox->getState(), _domain);
+
+	return true;
+}
+
+} // End of anonymous namespace
+
+} // End of namespace ZeroComico
+
 const char *ZeroComicoMetaEngine::getName() const {
 	return "zerocomico";
+}
+
+GUI::OptionsContainerWidget *ZeroComicoMetaEngine::buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &target) const {
+	return new ZeroComico::OptionsWidget(boss, name, target);
 }
 
 Common::Error ZeroComicoMetaEngine::createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const {

@@ -25,18 +25,28 @@
 #include "common/list.h"
 #include "common/scummsys.h"
 #include "common/stream.h"
-#include "graphics/pixelformat.h"
 
+#include "zerocomico/e3d/material.h"
 #include "zerocomico/e3d/math.h"
-
-namespace Video {
-class FlicDecoder;
-}
+#include "zerocomico/e3d/scene.h"
 
 namespace ZeroComico {
 
 namespace E3d {
+class Animation;
+class Body;
+class BodyPart;
+class Camera;
+class DisplayBase;
 class E3dApi;
+class Force;
+class Mesh;
+class ParticleSystem;
+class RenderInterfaceBase;
+class SensorSet;
+struct DeviceRecord;
+struct MeshGroup;
+struct StepCallbacks;
 }
 
 class Entity;
@@ -46,6 +56,7 @@ class LookAt;
 class Matrix3;
 class Point2;
 class TextStream;
+class TextStreamContext;
 
 typedef Common::List<Point2> Point2List;
 
@@ -119,7 +130,7 @@ public:
 	int multiply(Matrix3 *, Matrix3 *);
 	int setDiagonal(float, float, float);
 	int transposeFrom(Matrix3 *);
-	static void *getIdentity(void *);
+	void *getIdentity(void *destination);
 	float *multiplyTo(Matrix3 *, Matrix3 *);
 	int setIdentity();
 	int fromEulerXYZ(float, float, float);
@@ -128,16 +139,33 @@ public:
 
 typedef void (*EntityFrameCallback)(Entity *entity, void *userData, int frame, int frameCount);
 
+typedef void (*EntityFilmCallback)(Entity *entity, void *userData, Entity *other, void *otherUserData, int state);
+
+typedef void (*ChildHookCallback)(void *userData, float *parentMatrix, float *parentPosition, float *matrix, float *position, int time, int frames);
+
+struct AnimTableEntry {
+	E3d::Animation *animation;
+	int32 index;
+	int32 frameCount;
+	float distance;
+	Vec3 direction;
+	Vec3 startPosition;
+	Vec3 forward;
+	Matrix3 startMatrix;
+};
+
+class EntityFilm;
+
 class Entity {
 public:
-	void *dllObject;
-	void *firstChild;
+	E3d::Body *dllObject;
+	E3d::BodyPart *firstChild;
 	int kind;
 	uint32 flags;
 	void *frameCallbackData;
 	int saveIndex;
-	void *animTable;
-	void *film;
+	AnimTableEntry *animTable;
+	EntityFilm *film;
 	int unk20;
 	EntityFrameCallback frameCallbackStart;
 	EntityFrameCallback frameCallbackStep;
@@ -151,58 +179,58 @@ public:
 	LookAt *lookAt;
 	EntitySet *entitySet;
 
-	Entity(void *, EntitySet *);
-	void *setPropertyXY(int, float, float);
-	static int getPositionInto(void *, void *);
-	void setPositionFlagFirst(int, float, float, float);
+	Entity(E3d::Body *body, EntitySet *set);
+	void setPropertyXY(int mode, float x, float y);
+	void getPositionInto(int mode, Vec3 *out);
+	void setPositionFlagFirst(int mode, float x, float y, float z);
 	void release();
 	char *getName();
-	float *getVector(Vec3 *, int);
-	int setBodyParams(int, int, int, int, int, int, int, int);
-	int *setVectorRaw(int, int, int, int);
-	int *setVector(Vec3 *, int);
-	int *setScaledVector(Vec3 *);
-	void rotate(int, float, float, float, float);
-	float *setMatrix(int, Matrix3 *);
-	void rotateByVector(int, Vec3 *, float);
-	float *getForwardVector(Vec3 *);
-	int getMatrix(Matrix3 *);
-	int getChildVector(const char *, int *);
-	int setChildFlags(const char *, int16, int);
-	int setPosition(float, float, float, int);
-	float *getPosition(Vec3 *);
+	void getVector(Vec3 *out, int mode);
+	int setBodyParams(int what, float x0, float y0, float x1, float y1, int unused5, int unused6, int unused7);
+	void setVectorRaw(float x, float y, float z, int mode);
+	void setVector(Vec3 *vector, int mode);
+	void setScaledVector(Vec3 *vector);
+	void rotate(int mode, float x, float y, float z, float angle);
+	void setMatrix(int mode, Matrix3 *matrix);
+	void rotateByVector(int mode, Vec3 *axis, float angle);
+	void getForwardVector(Vec3 *out);
+	void getMatrix(Matrix3 *out);
+	void getChildVector(const char *childName, Vec3 *out);
+	int setChildFlags(const char *childName, int16 which, int enable);
+	int setPosition(float x, float y, float z, int unused);
+	void getPosition(Vec3 *out);
 	int getCurrentAnimIndex();
-	int getAnimPosition(int *);
-	int playAnimByName(const char *, int);
-	int playAnim(int, int);
+	int getAnimPosition(int *out);
+	int playAnimByName(const char *animName, int enable);
+	int playAnim(int index, int enable);
 	int getAnimStatus();
-	int setStateFlag(int, int);
-	int findAnimIndex(const char *);
-	int findSequenceIndex(const char *);
-	int playSequence(int, int);
-	int startPathAnim(int, int, int);
+	int setStateFlag(int which, int enable);
+	int findAnimIndex(const char *animName);
+	int findSequenceIndex(const char *sequenceName);
+	int playSequence(int index, float *blend);
+	int startPathAnim(int index, float *points, int count);
 	int getAnimCount();
-	float *buildAnimTable(Matrix3 *, const char **, int, int);
-	uint32 *setFlag(int, int);
-	static int nameOf(int, Entity *, int);
+	AnimTableEntry *buildAnimTable(AnimTableEntry *table, const char **names, int count);
+	void setFlag(int flag, int enable);
+	static char *nameOf(int unused1, Entity *entity, int unused2);
 	int testFlag(int flag);
-	int queryState(char);
-	int setVisibility(char, int);
-	int isLinkedTo(Entity *);
-	int createLookAt(int, const char *, const char *, int);
-	static void *dispatchFrameCallbacks(void *, int, int);
-	void *setFrameCallbacks(int, void *, void *);
-	static int childHookCallback(void *, int, int);
-	int *setChildHook(const char *, void *, void *);
-	int *clearChildHooks();
-	int linkBody(Entity *, const char *);
-	int attachChild(Entity *, const char *, const char *);
-	int reparentChild(Entity *, const char *, const char *);
+	int queryState(char which);
+	int setVisibility(char which, int visible);
+	int isLinkedTo(Entity *other);
+	LookAt *createLookAt(int mask, const char *childName, const char *options, int unused);
+	static void dispatchFrameCallbacks(E3d::Body *body, int time, int frames);
+	void setFrameCallbacks(int which, EntityFrameCallback callback, void *userData);
+	static void childHookCallback(E3d::BodyPart *part, int time, int frames);
+	void setChildHook(const char *childName, ChildHookCallback hook, void *userData);
+	void clearChildHooks();
+	int linkBody(Entity *child, const char *partName);
+	int attachChild(Entity *child, const char *childPartName, const char *partName);
+	int reparentChild(Entity *child, const char *childPartName, const char *partName);
 	int unlinkBody();
-	int getChildPayload(const char *);
-	int findFilm(const char *);
-	int *attachFilm(const char *, int, int);
-	int advanceAnimation(int);
+	E3d::Mesh *getChildPayload(const char *childName);
+	EntityFilm *findFilm(const char *name);
+	EntityFilm *attachFilm(const char *name, EntityFilmCallback callback, void *userData);
+	int advanceAnimation(int ticks);
 };
 
 class EntitySetNode {
@@ -245,53 +273,41 @@ public:
 	int appendNode(Entity *);
 };
 
-class ObjectList {
-public:
-	int32 count;
-	int32 arrayCapacity;
-	int unk08;
-	void *head;
-	void *tail;
-	void *array;
-	TextStream *pattern;
-
-	ObjectList();
-	~ObjectList();
-	void clear();
-	int reserve(int);
-	int appendNode(void *);
-	int addUnique(void *);
-	void *find(void *);
-	int reset();
-	int copyFrom(ObjectList *);
-	int findByName(const char *, int);
-	int nameOf(int);
-};
+typedef E3d::NodeList ObjectList;
 
 class BodyHandle {
 public:
-	void *sceneHandle;
-	void *body;
+	E3d::Scene *e3dScene;
+	E3d::Mesh *body;
 	Entity *entity;
-	uint8 unk000C[52];
+	int32 initialVertexCount;
+	int32 initialFaceCount;
+	int32 initialGroupCount;
+	char *name;
+	int32 vertexCount;
+	int32 faceCount;
+	int32 groupCount;
+	float *vertices;
+	float *lightAccumulators;
+	uint16 *faceVertexIndices;
+	float *faceUvs;
+	E3d::Matrix3 *rotation;
+	E3d::Vec3 *position;
 
-	BodyHandle(int, void *, Entity *);
+	BodyHandle(E3d::Scene *scene, E3d::Mesh *mesh, Entity *owner);
 	Entity *getEntity();
-	void *getSubMesh(int, uint32 *, int *);
-	uint32 setSubMesh(int, const char *, int, int);
+	E3d::MeshGroup *getSubMesh(int index, uint32 *firstFace, int *faceCountOut);
+	uint32 setSubMesh(int index, const char *materialName, int firstFace, int faceCountIn);
 	int addToScene();
 };
 
 class FlcPlayer {
 public:
-	Video::FlicDecoder *decoder;
-	uint8 *palette;
-
-	static uint8 *create(int, const char *fileName, int16 *, int, int, int, int);
-	static uint32 *rewind(uint32 *);
-	static void destroy(void *block);
-	void freePalette();
-	static int nextFrame(uint32 *, int);
+	static E3d::FlcPlayer *create(int flags, const char *fileName, E3d::PixelFormat *format, int width, int height, int pitch, int delay);
+	static E3d::FlcPlayer *rewind(E3d::FlcPlayer *player);
+	static void destroy(E3d::FlcPlayer *player);
+	static void freePalette(E3d::FlcPlayer *player);
+	static int nextFrame(E3d::FlcPlayer *player, uint8 *buffer);
 };
 
 class Layer {
@@ -304,67 +320,76 @@ public:
 	int pitch;
 	int frameDelay;
 	int32 frameCountdown;
-	FlcPlayer *player;
-	void *font;
+	E3d::FlcPlayer *player;
+	E3d::Font *font;
 
-	Layer(void *, int);
-	int lock();
+	Layer(void *object, int kind);
+	void *lock();
 	int unlock();
-	int setColor(int, int);
-	int setTexture(int, int, int);
+	int setColor(int color, int overlay);
+	int setTexture(E3d::FlcPlayer *newPlayer, int unused, int delay);
 	int refresh();
-	int loadTexture(const char *, int, int);
+	E3d::FlcPlayer *loadTexture(const char *fileName, int loop, int delay);
 	int tick();
-	int savePixmap(const char *);
-	int loadPixmap(const char *);
-	void copyFrom(Layer *);
-	uint32 setState(int, int);
-	bool setFont(const char *, float, float);
-	int fillRect(float, float, float, float);
+	int savePixmap(const char *fileName);
+	int loadPixmap(const char *fileName);
+	void copyFrom(Layer *source);
+	int setState(int which, int value);
+	bool setFont(const char *fontName, float scaleX, float scaleY);
+	int fillRect(float x0, float y0, float x1, float y1);
 	int draw();
-	static double printfColored(Layer *, float, float, int, const char *, ...);
-	static void *printfAt(Layer *, float *, float *, const char *, ...);
-	void setOrigin(float, float);
-	void setRect(char, float, float, float, float);
+	static double printfColored(Layer *layer, float x, float y, int color, const char *format, ...);
+	static void printfAt(Layer *layer, float *x, float *y, const char *format, ...);
+	void setOrigin(float x, float y);
+	void setRect(char style, float x0, float y0, float x1, float y1);
 };
 
 class Scene {
 public:
-	void *handle;
+	E3d::Scene *e3dScene;
 	ObjectList shownObjects;
 	ObjectList shownBodies;
 	EntitySet entities;
 
-	Scene(const char *);
+	Scene(const char *name);
 	~Scene();
-	Entity *findEntity(const char *);
+	Entity *findEntity(const char *entityName);
 	void setCameraByName(const char *name, int mode);
 	void destroy();
-	int load(int);
-	int getEntitySet(int, int, int, void *);
-	bool setMeshMorph(int, int, int, double);
+	int load(int unused);
+	Entity *getEntitySet(const char *pattern, int kind, int excludeFlags, EntitySet **result);
+	bool setMeshMorph(E3d::Mesh *mesh, E3d::Mesh *partnerA, E3d::Mesh *partnerB, double weight);
 	EntitySet *newEntitySet(int mode, const char *pattern, const char *name, int kind, int excludeFlags);
 	int fillEntitySet(EntitySet *dest, int mode, const char *pattern, int kind, int excludeFlags);
 	int resetTransient();
-	int showSet(EntitySet *);
-	int show(Entity *, char);
-	int showByName(const char *);
-	int hide(Entity *);
-	int loadData(const char *, char);
-	bool runScript(const char *, int);
+	int showSet(EntitySet *set);
+	int show(Entity *entity, char alreadyShown);
+	int showByName(const char *meshName);
+	int hide(Entity *entity);
+	int loadData(const char *path, char skipMask);
+	bool runScript(const char *text, int unused);
 	bool resetParticles();
-	int makeCurrent(int);
-	int setViewport(int, int, int, int);
-	void setCamera(Entity *, int);
-	int findParticlesByName(const char *name);
-	int findPhysicsForce(const char *);
-	Entity *createObject(Vec3 *, int, const char *);
-	int initLayerList();
-	Layer *getLayer(const char *, int, int);
-	BodyHandle *cloneBody(const char *, const char *);
-	BodyHandle *createSprite(const char *, int, int, int);
-	int getBodySizes(const char *, int *, int *, int *);
-	BodyHandle *wrapBody(const char *);
+	int makeCurrent(int unused);
+	int setViewport(float x0, float y0, float x1, float y1);
+	void setCamera(Entity *entity, int unused);
+	E3d::ParticleSystem *findParticlesByName(const char *particleName);
+	E3d::Vec3 *findPhysicsForce(const char *forceName);
+	Entity *createObject(E3d::Body *source, const char *prefix, const char *newName);
+	static int initLayerList();
+	Layer *getLayer(const char *name, int kind, Layer **slot);
+	BodyHandle *cloneBody(const char *meshName, const char *spriteName);
+	BodyHandle *createSprite(const char *name, int vertices, int triangles, int groups);
+	int getBodySizes(const char *meshName, int *vertices, int *triangles, int *groups);
+	BodyHandle *wrapBody(const char *meshName);
+};
+
+struct LayerListNode {
+	char name[32];
+	int unk20;
+	LayerListNode *prev;
+	LayerListNode *next;
+	Layer *layer;
+	Layer **slot;
 };
 
 class Lucifer {
@@ -376,11 +401,30 @@ public:
 	float targetFrameRate;
 	E3d::E3dApi *api;
 	ZeroComicoEngine *engine;
+	int luciferVerboseLogFlag;
+	int luciferLogsEnabled;
+	LayerListNode *layerListHead;
+	LayerListNode *layerListTail;
+	int32 layerListCount;
+	int layerListUnused;
+	void *layerListSortedArray;
+	const char *startScriptText;
+	char engineVersionText[256];
+	E3d::DeviceRecord *displayDeviceList;
+	int displayDeviceCount;
+	E3d::DisplayBase *displayObject;
+	E3d::RenderInterfaceBase *renderContext;
+	int displayOpened;
+	int enabled3D;
+	float timeScale;
+	float lastRunningTimeScale;
+	uint8 *keyboardState;
+	void (*debugKeyCallback)();
 	int32 displayWidth;
 	int32 displayHeight;
-	int32 displayBitsPerPixel;
+	int32 displayPitch;
 	int32 displayBytesPerPixel;
-	Graphics::PixelFormat displayFormat;
+	E3d::PixelFormat displayFormat;
 	int lastCharacter;
 	int showFps;
 	int showPressedKeys;
@@ -388,40 +432,42 @@ public:
 	float framesPerSecond;
 	int32 screenshotCounter;
 	Scene *currentScene;
-	int pumpMessagesFlag;
+	E3d::Camera *currentSceneCameraBody;
+	Entity *currentSceneCameraEntity;
+	int pumpEventsFlag;
 
 	Lucifer(ZeroComicoEngine *engine);
-	int readConfig(const char *, int);
-	int setProgressCounter(void *);
-	int setLogFlags(int);
-	void setTimeScale(float);
-	int readKeyboard(void *);
-	int anyKeyDown(void *);
+	int loadEngine();
+	int readConfig(const char *text, int fromMemory);
+	int setProgressCounter(int *counter);
+	int setLogFlags(int flags);
+	void setTimeScale(float scale);
+	int readKeyboard(uint8 *buffer);
+	int anyKeyDown(uint8 *buffer);
 	int getLastChar();
-	int setDataRoot(void *);
-	int changeDirectory(void *);
-	int setQuitCallback(void *);
-	int getDisplaySize(int *);
-	int openDisplayFromList(int, int, int);
-	int openDisplay(int, int, int, int, int);
+	int setDataRoot(const char *path);
+	int changeDirectory(const char *path);
+	int setQuitCallback(void (*callback)());
+	E3d::DeviceRecord *getDisplaySize(int *count);
+	int openDisplayFromList(int deviceIndex, int modeIndex, int unused);
+	int openDisplay(int deviceIndex, int width, int height, int bits);
 	int closeDisplay();
-	int getInterface(int);
-	int pollInput(int, int, int, int, int, int);
-	int pumpMessages();
+	int pollInput(int *lastCharCode, int *lastKeyCode, int *mouseX, int *mouseY, int *buttonLeft, int *buttonRight);
+	int pumpEvents();
 	int presentDisplay();
-	void beginFrame(int);
-	void stepSceneTimed(int, int, int, int, int, int, int, int);
-	int prepareView(void *);
-	int drawScene(void *);
+	void beginFrame(int timeFrozen);
+	void stepSceneTimed(E3d::StepCallback callback0, int argument0, E3d::StepCallback callback1, int argument1, E3d::StepCallback callback2, int argument2, E3d::StepCallback callback3, int argument3);
+	int prepareView(Scene *scene);
+	int drawScene(Scene *scene);
 	int endScene();
-	int drawBackPixmaps(void *);
-	int drawFrontPixmaps(void *);
-	int stepPhysics(void *);
+	int drawBackPixmaps(Scene *scene);
+	int drawFrontPixmaps(Scene *scene);
+	int stepPhysics(Scene *scene);
 	int renderFrame();
 	int endFrame();
-	int saveScreenshotNumbered(const char *, int);
-	int setCharHook(void *);
-	void writeReport(const char *);
+	int saveScreenshotNumbered(const char *name, int number);
+	int setCharHook(void (*hook)(int *character));
+	void writeReport(const char *path);
 };
 
 } // End of namespace ZeroComico

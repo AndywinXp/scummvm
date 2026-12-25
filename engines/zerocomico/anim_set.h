@@ -151,8 +151,29 @@ public:
 
 class LookAt {
 public:
+	uint32 flags;
+	int unk04;
+	int unk08;
+	int unk0C;
+	Entity *entity;
+	int unk14;
+	int unk18;
+	int unk1C;
+	int unk20;
+	int unk24;
+	int unk28;
+	uint8 unk2C[36];
+	float fovX;
+	float fovY;
+	float unk58;
+	float blendSpeed;
+	int unk60;
+	int unk64;
+	float unk68;
+	Vec3 eye;
+
 	int solveHeadRotation(float, float, float, int, int, int, int, int, int, float *);
-	static void updateCallback(int);
+	static void updateCallback(E3d::BodyPart *part, int time, int frames);
 	static int getStatePtr(int);
 	static uint32 *setFlag(uint32 *, int, int);
 	static int setTarget(void *, Vec3 *, int, int);

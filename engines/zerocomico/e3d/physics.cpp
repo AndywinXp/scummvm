@@ -161,7 +161,7 @@ bool PhysicsEnv::readKeyword(Scene *scene, Tokenizer *tokenizer, char *keyword) 
 		}
 
 		tokenizer->readUnsigned((uint32 *)&randomSeed, 0);
-		randomState = (uint32)randomSeed;
+		randomGenerator.seed((uint32)randomSeed);
 		return true;
 	}
 
@@ -182,11 +182,7 @@ bool PhysicsEnv::readKeyword(Scene *scene, Tokenizer *tokenizer, char *keyword) 
 }
 
 double PhysicsEnv::randomUnit() {
-	randomState = randomState * 214013 + 2531011;
-
-	int value = (int)((randomState >> 16) & 0x7FFF);
-
-	return (double)value * 0.00003051850947599719;
+	return randomGenerator.nextScaled(0.00003051850947599719);
 }
 
 void PhysicsEnv::update(Scene *scene, float elapsed, char mask) {
@@ -1880,7 +1876,6 @@ PhysicsEnv::PhysicsEnv() : forces(false) {
 	unitsPerMeter = 0.0f;
 	ticksPerSecond = 0.0f;
 	randomSeed = 0;
-	randomState = 1;
 }
 
 } // End of namespace E3d

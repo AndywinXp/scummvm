@@ -104,6 +104,7 @@ public:
 class GameTick {
 public:
 	ZeroComicoEngine *engine;
+	float ticksPerSecond;
 
 	GameTick(ZeroComicoEngine *engine);
 	void cameraCallback();

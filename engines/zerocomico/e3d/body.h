@@ -236,7 +236,10 @@ public:
 	Vec3 offset;
 	Matrix3 matrix;
 	float fractionalTime;
-	int32 unk0088[4];
+	void *hookFunction;
+	void *hookData;
+	void *unk0090;
+	void *lookAtData;
 	BodyPartCallback poseCallback;
 	PartAnimation **currentAnimationTable;
 	ObjectNode *object;

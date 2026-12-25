@@ -358,9 +358,9 @@ public:
 class CharacterCombat {
 public:
 	ZeroComicoEngine *engine;
-	void *hitPartsParticles1;
-	void *hitPartsParticles2;
-	void *hitSkizzoForce;
+	E3d::ParticleSystem *hitPartsParticles1;
+	E3d::ParticleSystem *hitPartsParticles2;
+	E3d::Vec3 *hitSkizzoForce;
 	int hitPartCacheStarted;
 
 	CharacterCombat(ZeroComicoEngine *engine);

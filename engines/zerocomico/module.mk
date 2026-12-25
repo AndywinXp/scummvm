@@ -3,6 +3,16 @@ MODULE := engines/zerocomico
 MODULE_OBJS = \
 	zerocomico.o \
 	console.o \
+	anim_set.o \
+	audio_film.o \
+	character.o \
+	cutscene.o \
+	interface.o \
+	lucifer.o \
+	savegame.o \
+	script_commands.o \
+	script_engine.o \
+	world.o \
 	metaengine.o \
 	sound_driver.o \
 	jfx_stream.o \

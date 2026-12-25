@@ -33,7 +33,6 @@
 #include "common/util.h"
 #include "engines/engine.h"
 #include "engines/savestate.h"
-#include "graphics/screen.h"
 #include "graphics/surface.h"
 
 #include "zerocomico/detection.h"
@@ -41,9 +40,14 @@
 #include "zerocomico/interface.h"
 #include "zerocomico/lucifer.h"
 #include "zerocomico/script_engine.h"
+#include "zerocomico/text_stream.h"
 #include "zerocomico/world.h"
 
 namespace ZeroComico {
+
+namespace E3d {
+class HwDeviceFactory;
+}
 
 class CameraSystem;
 class CharacterCombat;
@@ -54,24 +58,34 @@ class SaveManager;
 class SoundDriver;
 class TextStreamContext;
 
-class ZeroComicoEngine : public Engine {
+class ZeroComicoEngine : public Engine, public TextFileSource {
 private:
 	const ADGameDescription *_gameDescription;
 	Common::RandomSource _randomSource;
 	Common::FSNode _gameDir;
 	Common::PEResources _exeResources;
+	E3d::E3dApi *_e3d;
+	E3d::HwDeviceFactory *_hwFactory;
+	uint32 _progressBarDeadline;
+	bool _progressBarRunning;
+	int32 _startWidth;
+	int32 _startHeight;
 
 	static Common::FSNode findChild(const Common::FSNode &parent, const Common::String &name, bool wantDirectory);
 	bool findGameDirectory(const Common::FSNode &baseDir);
 	void addSearchDirectories(const Common::FSNode &baseDir);
+	void readLauncherOptions();
+	void createServices();
+	void destroyServices();
+	void updateProgressBar();
 protected:
 	// Engine APIs
 	Common::Error run() override;
 public:
-	Graphics::Screen *_screen = nullptr;
-public:
 	ZeroComicoEngine(OSystem *syst, const ADGameDescription *gameDesc);
 	~ZeroComicoEngine() override;
+
+	Common::SeekableReadStream *openTextFile(const char *name) override;
 
 	uint32 getFeatures() const;
 
@@ -87,8 +101,6 @@ public:
 	Common::PEResources &getExeResources() {
 		return _exeResources;
 	}
-
-	Graphics::Surface *loadStartLogo();
 
 	/**
 	 * Gets a random number
@@ -245,29 +257,50 @@ public:
 	int timerLogEnabled;
 	int32 timerLogTime;
 	int fixCameraEnabled;
-	uint32 crtRandSeed;
+	E3d::CrtRandom crtRandom;
 	Vec3 lookAtDefaultEyeOffset;
 	Vec3 lookAtDefaultForward;
 	double lastWallEdge[4];
 
+	int lastCharCode;
+	int lastKeyCode;
+	NamedList textTableList;
+	Film *currentFilm;
+	int mainplaceSelection;
+	int gameStartFlag;
+	int gameFlagCleared;
+	int gameFinished;
+	int shutdownStarted;
+	int audioSystemOpen;
+	int debugLogFlags;
+	int resolutionSelection;
+	int audioDisabled;
+	float ticksPerSecond;
+	char vec3TextBuffer[128];
+	Entity *toolPointerEntity;
+	TextFont *overlayFontSmall;
+	TextFont *overlayFontLarge;
+
 	float metersToUnits(float meters);
 	float frand();
 	void initTicksPerSecond();
-	void mainThread(int);
-	uint32 progressBarThread(void *parameter);
-	uint32 gameThread(void *parameter);
-	double logTimer(const char *);
+	void runGame();
+	void startProgressBar();
+	bool runMainplaces();
+	double logTimer(const char *text);
 	int resetGlobals();
 	int reset();
 	int clear();
-	int handleCameraKeys(int);
-	void placeRandomObjects(uint32);
-	int readConfig(char *, int);
-	int writeConfig(char *);
+	int handleCameraKeys(World *gameWorld);
+	void placeRandomObjects(uint32 seed);
+	int readConfig(const char *fileName, int fromMemory);
+	int writeConfig();
 	void fatalExit();
-	int initEngine(int);
+	int initEngine();
 	int initAudioAndMovie();
-	void shutdown();
+	static void shutdown();
+	static void requestQuit();
+	static void faultHandler();
 };
 
 extern ZeroComicoEngine *g_engine;

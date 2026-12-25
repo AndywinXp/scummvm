@@ -1606,10 +1606,10 @@ BodyPart::BodyPart() {
 	offset.set(0.0f, 0.0f, 0.0f);
 	matrix.setIdentity();
 	fractionalTime = 0.0f;
-	unk0088[0] = 0;
-	unk0088[1] = 0;
-	unk0088[2] = 0;
-	unk0088[3] = 0;
+	hookFunction = nullptr;
+	hookData = nullptr;
+	unk0090 = nullptr;
+	lookAtData = nullptr;
 	poseCallback = nullptr;
 	currentAnimationTable = nullptr;
 	object = nullptr;
