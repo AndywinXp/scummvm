@@ -37,8 +37,22 @@
 #include "graphics/surface.h"
 
 #include "zerocomico/detection.h"
+#include "zerocomico/engine_state.h"
+#include "zerocomico/interface.h"
+#include "zerocomico/lucifer.h"
+#include "zerocomico/script_engine.h"
+#include "zerocomico/world.h"
 
 namespace ZeroComico {
+
+class CameraSystem;
+class CharacterCombat;
+class CutList;
+class GameTick;
+class SaveGame;
+class SaveManager;
+class SoundDriver;
+class TextStreamContext;
 
 class ZeroComicoEngine : public Engine {
 private:
@@ -111,6 +125,149 @@ public:
 		Common::Serializer s(stream, nullptr);
 		return syncGame(s);
 	}
+
+	uint32 unk0;
+	TextTable *creditsTextTable;
+	char creditsLine[256];
+	char moveRecFileName[32];
+	char moveRecCharacterName[32];
+	World world;
+	TextConsole console;
+	NamedList imageList;
+	uint8 unk2ADC[4];
+	TextConsole debugConsole;
+	int unk2CF8;
+	int32 startTime;
+	int inputRecordMode;
+	uint8 unk2D04[4];
+	int toolMode;
+	int speechTracing;
+	int speechTracingOnlyCutScene;
+	int speechTestMode;
+	int speechEnumeration;
+	int skipPressed;
+	int mouseX;
+	int mouseY;
+	int mouseButtonA;
+	int mouseButtonB;
+	int attractIdleTicks;
+	int loopPauseOverride;
+	int unk2D40;
+	int unk2D44;
+	int unk2D48;
+	int unk2D4C;
+	int doorSequenceRunning;
+	int unk2D54;
+	uint8 unk2D58[8];
+	char gamePath[1024];
+	char mainplaceName[1024];
+	char startDirectory[1024];
+	int allInRoot;
+	int mainplaceChangePending;
+	char pendingMainplaceName[1024];
+	Vec3 topCameraPosition;
+	int skipSceneLoad;
+	int cameraModeLocked;
+	int unk3D7C;
+	Vec3 walkTargetPosition;
+	float topCameraHeight;
+	int unk3D90;
+	int portalsEnabled;
+	uint8 unk3D98[8];
+	float spotCameraHeight;
+	float spotCameraDistance;
+	float spotCameraArg2;
+	float spotCameraArg5;
+	float spotCameraArg4;
+	float globalScaling;
+	float globalScalingInverse;
+	int unk3DBC;
+	int unk3DC0;
+	AudioManager *audioManager;
+	int busyThisTick;
+	char scriptExtension[32];
+	int fatalExitRequested;
+	int unk3DF0;
+	ScriptCode mpCode;
+	char nextMpCodeText[2048];
+	int interfaceDisabled;
+	int loadState;
+	int namedSaveRequested;
+	char pendingSaveFileName[128];
+	char statusMessage[256];
+	int statusMessageFrames;
+	int32 progressCounter;
+	int32 progressTotal;
+	int progressShown;
+	int progressStop;
+	int loadSlotRequested;
+	int saveSlotRequested;
+	int saveSlotIndex;
+	int combatMusicActive;
+	uint8 unk47CC[4];
+	int cutRunningPrevTick;
+	int cutRunningThisTick;
+	int runningCut;
+	int audioEnabled;
+	int audioDeviceIndex;
+	int audioQuality;
+	int videoDeviceIndex;
+	int videoResolutionIndex;
+	int shadowsType;
+	int shadowsQuality;
+	int musicVolumeSetting;
+	int antialiasSetting;
+	int consoleEnabled;
+	int aviFromCd;
+	int ifMenuIfaceVariable;
+	int ifEscVariable;
+	int combatMusicDisabled;
+	int32 configWriteTime;
+	Lucifer *lucifer;
+	ScriptEngine *scriptEngine;
+	KeyInput *keyInput;
+	FrameTiming *frameTiming;
+	DebugLog *debugLog;
+	GameTick *gameTick;
+	CutList *cutList;
+	Speech *speech;
+	InterfaceSpan *interfaceSpan;
+	TextOverlay *textOverlay;
+	SaveGame *saveGame;
+	SaveManager *saveManager;
+	CharacterCombat *characterCombat;
+	CameraSystem *cameraSystem;
+	Display *display;
+	TextStreamContext *textContext;
+	SoundDriver *soundDriver;
+	DoorSequenceState doorSequence;
+	int verboseParsing;
+	int timerLogEnabled;
+	int32 timerLogTime;
+	int fixCameraEnabled;
+	uint32 crtRandSeed;
+	Vec3 lookAtDefaultEyeOffset;
+	Vec3 lookAtDefaultForward;
+	double lastWallEdge[4];
+
+	float metersToUnits(float meters);
+	float frand();
+	void initTicksPerSecond();
+	void mainThread(int);
+	uint32 progressBarThread(void *parameter);
+	uint32 gameThread(void *parameter);
+	double logTimer(const char *);
+	int resetGlobals();
+	int reset();
+	int clear();
+	int handleCameraKeys(int);
+	void placeRandomObjects(uint32);
+	int readConfig(char *, int);
+	int writeConfig(char *);
+	void fatalExit();
+	int initEngine(int);
+	int initAudioAndMovie();
+	void shutdown();
 };
 
 extern ZeroComicoEngine *g_engine;
