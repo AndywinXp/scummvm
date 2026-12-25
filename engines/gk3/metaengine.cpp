@@ -36,27 +36,38 @@
 #include "gk3/detection.h"
 #include "gk3/gk3.h"
 #include "gk3/engine/engine_message.h"
-#include "gk3/host/registry.h"
 
 namespace Gk3 {
 
 const char *const kKeymapId = "gk3-keys";
 
 static const char *const kActionIds[kKeyBindingActionCount] = {
-	"BACK", "TOP", "INVENTORY", "PAUSE", "PAUSE2", "QUICKSAVE", "QUICKLOAD", "GAMMAUP",
-	"GAMMADOWN", "HELP", "HELP2", "CONSOLE", "SKIPACTION", "SKIPGLIDE", "SKIPWALK", "SKIPDIALOGUE",
-	"SKIPMOVIE", "CAMFWD", "CAMBACK", "CAMLEFT", "CAMRIGHT", "CAMFWD2", "CAMBACK2", "CAMLEFT2",
-	"CAMRIGHT2", "CAMLEVEL", "CAMMODWALK", "CAMMODFLY", "CAMMODSTRAFE", "CAMMODPITCH", "CAMMODLEVEL", "CAMMODFAST"
+	"CLOSE_SCREEN", "CLOSE_ALL", "INVENTORY", "PAUSE", "PAUSE_ALT", "QUICK_SAVE", "QUICK_LOAD", "GAMMA_UP",
+	"GAMMA_DOWN", "HELP", "HELP_ALT", "CONSOLE", "SKIP_ACTION", "SKIP_GLIDE", "SKIP_WALK", "SKIP_DIALOGUE",
+	"SKIP_MOVIE", "CAMERA_FORWARD", "CAMERA_BACK", "CAMERA_LEFT", "CAMERA_RIGHT", "CAMERA_FORWARD_ALT", "CAMERA_BACK_ALT", "CAMERA_LEFT_ALT",
+	"CAMERA_RIGHT_ALT", "CAMERA_LEVEL", "CAMERA_MOD_WALK", "CAMERA_MOD_FLY", "CAMERA_MOD_STRAFE", "CAMERA_MOD_PITCH", "CAMERA_MOD_LEVEL", "CAMERA_MOD_FAST"
+};
+
+static const char *const kActionDescriptions[kKeyBindingActionCount] = {
+	_s("Close screen"), _s("Close screen and inventory"), _s("Inventory"), _s("Pause"), _s("Pause (alternate)"),
+	_s("Quick save"), _s("Quick load"), _s("Increase gamma"), _s("Decrease gamma"), _s("Help"), _s("Help (alternate)"),
+	_s("Open the console"), _s("Skip action"), _s("Skip camera glide"), _s("Skip walking"), _s("Skip dialogue"), _s("Skip movie"),
+	_s("Camera forward"), _s("Camera back"), _s("Camera left"), _s("Camera right"),
+	_s("Camera forward (alternate)"), _s("Camera back (alternate)"), _s("Camera left (alternate)"), _s("Camera right (alternate)"),
+	_s("Level the camera"), nullptr, nullptr, nullptr,
+	_s("Camera modifier: pitch"), _s("Camera modifier: level"), _s("Camera modifier: fast")
 };
 
 static const char *const kDefaultHardwareIds[kKeyBindingActionCount] = {
 	"ESCAPE", "F2", "i", "p", "PAUSE", "F5", "F6", "EQUALS",
 	"MINUS", "F1", "h", "BACKQUOTE", "ESCAPE", "ESCAPE", "ESCAPE", "ESCAPE",
 	"ESCAPE", "UP", "DOWN", "LEFT", "RIGHT", "w", "s", "a",
-	"d", "SPACE", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr
+	"d", "SPACE", nullptr, nullptr, nullptr, "LSHIFT", "LCTRL", "LALT"
 };
 
 static const int kConsoleActionIndex = 11;
+static const int kUnusedActionFirst = 26;
+static const int kUnusedActionLast = 28;
 
 static const uint32 kHeaderProductId = 0x21334B47;
 static const uint32 kHeaderSaveId = 0x65766153;
@@ -87,7 +98,7 @@ bool Gk3MetaEngine::hasFeature(MetaEngineFeature f) const {
 }
 
 Common::KeymapArray Gk3MetaEngine::initKeymaps(const char *target) const {
-	Common::Keymap *keymap = new Common::Keymap(Common::Keymap::kKeymapTypeGame, Gk3::kKeymapId, _("Gabriel Knight 3 keys"));
+	Common::Keymap *keymap = new Common::Keymap(Common::Keymap::kKeymapTypeGame, Gk3::kKeymapId, "Gabriel Knight 3");
 	Common::Action *action;
 
 	keymap->setPartialMatchAllowed(false);
@@ -120,7 +131,10 @@ Common::KeymapArray Gk3MetaEngine::initKeymaps(const char *target) const {
 		if (i == Gk3::kConsoleActionIndex && !developer)
 			continue;
 
-		action = new Common::Action(Gk3::kActionIds[i], Common::U32String(Gk3::Registry::getKeyBindingName(i)));
+		if (i >= Gk3::kUnusedActionFirst && i <= Gk3::kUnusedActionLast)
+			continue;
+
+		action = new Common::Action(Gk3::kActionIds[i], _(Gk3::kActionDescriptions[i]));
 		action->setCustomEngineActionEvent(Gk3::kKeyBindingActionBase + i);
 		action->allowKbdRepeats();
 
@@ -130,7 +144,7 @@ Common::KeymapArray Gk3MetaEngine::initKeymaps(const char *target) const {
 		keymap->addAction(action);
 	}
 
-	action = new Common::Action("CLOSE", _("Close the game"));
+	action = new Common::Action("QUIT", _("Quit the game"));
 	action->setCustomEngineActionEvent(Gk3::kCommandRequestClose);
 	action->addDefaultInputMapping("C+q");
 	keymap->addAction(action);

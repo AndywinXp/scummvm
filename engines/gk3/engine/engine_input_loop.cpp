@@ -449,8 +449,6 @@ void Gk3Engine::setMousePositionTracked(const Point *position) {
 }
 
 bool Gk3Engine::isKeyDown(int keyCode) const {
-	int modifiers = g_system->getEventManager()->getModifierState();
-
 	if (keyCode == 1)
 		return (_heldButtons & kButtonLeft) != 0;
 
@@ -461,13 +459,13 @@ bool Gk3Engine::isKeyDown(int keyCode) const {
 		return (_heldButtons & kButtonMiddle) != 0;
 
 	if (isShiftKey(keyCode))
-		return (modifiers & Common::KBD_SHIFT) != 0;
+		return _keysDown[Common::KEYCODE_LSHIFT] != 0 || _keysDown[Common::KEYCODE_RSHIFT] != 0;
 
 	if (isCtrlKey(keyCode))
-		return (modifiers & Common::KBD_CTRL) != 0;
+		return _keysDown[Common::KEYCODE_LCTRL] != 0 || _keysDown[Common::KEYCODE_RCTRL] != 0;
 
 	if (isAltKey(keyCode))
-		return (modifiers & Common::KBD_ALT) != 0;
+		return _keysDown[Common::KEYCODE_LALT] != 0 || _keysDown[Common::KEYCODE_RALT] != 0;
 
 	if (keyCode > 0 && keyCode < Common::KEYCODE_LAST)
 		return _keysDown[keyCode] != 0;
@@ -495,16 +493,15 @@ int Gk3Engine::getCameraKeyFlags() {
 }
 
 int Gk3Engine::getAsyncModifierFlags() {
-	int modifiers = g_system->getEventManager()->getModifierState();
 	int flags = 0;
 
-	if ((modifiers & Common::KBD_CTRL) != 0)
+	if (isKeyDown(Common::KEYCODE_LCTRL))
 		flags = 16;
 
-	if ((modifiers & Common::KBD_SHIFT) != 0)
+	if (isKeyDown(Common::KEYCODE_LSHIFT))
 		flags |= 8;
 
-	if ((modifiers & Common::KBD_ALT) != 0)
+	if (isKeyDown(Common::KEYCODE_LALT))
 		flags |= 0x20;
 
 	return flags;
@@ -797,7 +794,7 @@ void Gk3Engine::translateBindingAction(int index, bool down) {
 	UITranslator *translator = _app->getInterfaceMgr()->getUITranslator();
 	int key = translator->getKeyBinding(index);
 
-	if (key <= 0 || key >= Common::KEYCODE_LAST || key == 1 || key == 2 || key == 4 || isShiftKey(key) || isCtrlKey(key) || isAltKey(key))
+	if (key <= 0 || key >= Common::KEYCODE_LAST || key == 1 || key == 2 || key == 4)
 		return;
 
 	Common::Event keyEvent;
@@ -842,7 +839,7 @@ bool Gk3Engine::setActionKeyMapping(Common::Keymap *keymap, Common::Action *acti
 	Common::Array<Common::HardwareInput> current = keymap->getActionMapping(action);
 	Common::HardwareInput input;
 
-	if (keyCode > 0 && keyCode < Common::KEYCODE_LAST && keyCode != 1 && keyCode != 2 && keyCode != 4 && !isShiftKey(keyCode) && !isCtrlKey(keyCode) && !isAltKey(keyCode)) {
+	if (keyCode > 0 && keyCode < Common::KEYCODE_LAST && keyCode != 1 && keyCode != 2 && keyCode != 4) {
 		Common::Event event;
 
 		event.type = Common::EVENT_KEYDOWN;
@@ -921,10 +918,10 @@ void Gk3Engine::applyKeymapConfig(bool startup) {
 			if (inputs[j].type != Common::kHardwareInputTypeKeyboard || (inputs[j].key.flags & Common::KBD_NON_STICKY) != 0)
 				continue;
 
-			if (isShiftKey(code) || isCtrlKey(code) || isAltKey(code) || UITranslator::keyCodeToVirtualKey(code) == 0)
+			if (UITranslator::keyCodeToVirtualKey(code) == 0)
 				continue;
 
-			if (code == engineKey)
+			if (UITranslator::keyCodeToVirtualKey(code) == UITranslator::keyCodeToVirtualKey(engineKey))
 				found = true;
 			else if (newKey == Common::KEYCODE_INVALID)
 				newKey = code;
