@@ -174,6 +174,7 @@ public:
 	virtual int32 setTextureStageState(int32 stage, int32 type, uint32 value) = 0;
 	virtual int32 setTexture(int32 stage, HwTexture *texture) = 0;
 	virtual int32 setMaterial(const float *material) = 0;
+	virtual int32 setTransform(int32 state, const float *matrix) = 0;
 	virtual int32 drawPrimitive(int32 primitiveType, const HwVertex *vertices, int32 vertexCount, uint32 flags) = 0;
 	virtual int32 blitMemory(const int32 *destinationRect, const uint8 *source, const uint32 *sourceFormat, int32 sourceWidth, int32 sourceHeight, int32 sourcePitch, const int32 *sourceRect, int32 colorKey, bool wait) = 0;
 };

@@ -1597,6 +1597,10 @@ void DisplayDevice::setTransform(int state, const float *matrix) {
 	for (int i = 0; i < 16; i++) {
 		target[i] = matrix[i];
 	}
+
+	if (renderDevice) {
+		renderDevice->setTransform(state, matrix);
+	}
 }
 
 } // End of namespace E3d

@@ -13,6 +13,9 @@ MODULE_OBJS = \
 	e3d/body.o \
 	e3d/camera_light.o \
 	e3d/display.o \
+	e3d/hw_device.o \
+	e3d/hw_device_opengl.o \
+	e3d/hw_device_tinygl.o \
 	e3d/material.o \
 	e3d/math.o \
 	e3d/mesh.o \
