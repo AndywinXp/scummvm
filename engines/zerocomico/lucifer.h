@@ -87,6 +87,13 @@ public:
 	int classifySegment(Segment2 *, double);
 };
 
+class WordReader {
+public:
+	static bool readWord(Common::SeekableReadStream *stream, char *buffer, int32 capacity);
+	static bool readInt(Common::SeekableReadStream *stream, int *value);
+	static bool readDouble(Common::SeekableReadStream *stream, double *value);
+};
+
 class Polygon2 : public Point2List {
 public:
 	static int readText(Common::SeekableReadStream *stream, Polygon2 *polygon);

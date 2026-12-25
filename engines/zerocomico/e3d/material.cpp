@@ -119,7 +119,7 @@ static Common::Path makeGamePath(E3dApi *api, const char *name) {
 		text = directory + "/" + text;
 	}
 
-	return Common::Path(text, '/');
+	return Common::Path(text, '/').normalize();
 }
 
 RenderStateCache::RenderStateCache() {

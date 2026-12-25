@@ -44,7 +44,9 @@ const int kEntityKindTarget = 4;
 
 const uint32 kMeshFlagSkinBone = 0x20000;
 
-bool readStreamWord(Common::SeekableReadStream *stream, char *buffer, int32 capacity) {
+} // End of anonymous namespace
+
+bool WordReader::readWord(Common::SeekableReadStream *stream, char *buffer, int32 capacity) {
 	int32 length = 0;
 	int value = stream->readByte();
 
@@ -65,7 +67,29 @@ bool readStreamWord(Common::SeekableReadStream *stream, char *buffer, int32 capa
 	return length > 0;
 }
 
-} // End of anonymous namespace
+bool WordReader::readInt(Common::SeekableReadStream *stream, int *value) {
+	char word[64];
+
+	if (!readWord(stream, word, sizeof(word))) {
+		return false;
+	}
+
+	*value = (int)strtol(word, nullptr, 10);
+
+	return true;
+}
+
+bool WordReader::readDouble(Common::SeekableReadStream *stream, double *value) {
+	char word[64];
+
+	if (!readWord(stream, word, sizeof(word))) {
+		return false;
+	}
+
+	*value = strtod(word, nullptr);
+
+	return true;
+}
 
 Point2::Point2(double newX, double newY) {
 	x = newX;
@@ -207,7 +231,7 @@ int Polygon2::readText(Common::SeekableReadStream *stream, Polygon2 *polygon) {
 
 	polygon->clear();
 
-	if (!readStreamWord(stream, word, sizeof(word))) {
+	if (!WordReader::readWord(stream, word, sizeof(word))) {
 		return 1;
 	}
 
@@ -215,18 +239,18 @@ int Polygon2::readText(Common::SeekableReadStream *stream, Polygon2 *polygon) {
 		return 1;
 	}
 
-	if (readStreamWord(stream, word, sizeof(word))) {
+	if (WordReader::readWord(stream, word, sizeof(word))) {
 		count = (int32)strtol(word, nullptr, 10);
 	}
 
 	for (int32 i = 0; i < count; i++) {
 		Point2 point;
 
-		if (readStreamWord(stream, word, sizeof(word))) {
+		if (WordReader::readWord(stream, word, sizeof(word))) {
 			point.x = strtod(word, nullptr);
 		}
 
-		if (readStreamWord(stream, word, sizeof(word))) {
+		if (WordReader::readWord(stream, word, sizeof(word))) {
 			point.y = strtod(word, nullptr);
 		}
 

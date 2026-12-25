@@ -214,8 +214,12 @@ public:
 
 class GenericArray : public NamedNode {
 public:
-	int unk2C;
-	uint8 data[8192];
+	enum {
+		kMaxValues = 2048
+	};
+
+	int32 count;
+	int32 values[kMaxValues];
 
 	GenericArray(const char *source);
 };

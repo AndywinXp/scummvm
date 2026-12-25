@@ -351,7 +351,7 @@ public:
 	int startDialog(char *);
 	int setDialogTextFromTextTable(char *, int, char *, int);
 	Vec3 *getDialogLookPoint(Vec3 *out, int *flag);
-	int runDialog(int);
+	Dialog *runDialog(World *world);
 	static int crossPortal(Character *);
 };
 

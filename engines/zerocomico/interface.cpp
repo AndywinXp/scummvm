@@ -23,7 +23,72 @@
 
 namespace ZeroComico {
 
+TextTable::TextTable(const char *) {
+}
+
 TextTable::TextTable() {
+}
+
+void *TextTable::reset() {
+	return nullptr;
+}
+
+int TextTable::addLine(const char *) {
+	return 0;
+}
+
+int TextTable::load(TextStream *, char *) {
+	return 1;
+}
+
+Inventory::Inventory() {
+}
+
+Inventory::~Inventory() {
+}
+
+MenuInterface::MenuInterface(char *) {
+}
+
+MenuInterface::~MenuInterface() {
+}
+
+int MenuInterface::parse(World *, Character *, TextStream *) {
+	return 1;
+}
+
+int InterfaceSpan::parsePanel(TextStream *) {
+	return 0;
+}
+
+int InterfaceSpan::createPanelSprites() {
+	return 0;
+}
+
+void InterfaceSpan::bindPanelSprites() {
+}
+
+int InterfaceSpan::showPanelSprites(int) {
+	return 0;
+}
+
+int InterfaceSpan::parseIcon(TextStream *) {
+	return 0;
+}
+
+int InterfaceSpan::createIconSprites() {
+	return 0;
+}
+
+void InterfaceSpan::bindIconSprites() {
+}
+
+int InterfaceSpan::showIconSprites(int) {
+	return 0;
+}
+
+int TextConsole::drawLine() {
+	return 0;
 }
 
 TextTable::~TextTable() {
@@ -89,10 +154,12 @@ Layer *MenuInterface::createOptionsLayer() {
 	return nullptr;
 }
 
-InterfaceSpan::InterfaceSpan(ZeroComicoEngine *) {
+InterfaceSpan::InterfaceSpan(ZeroComicoEngine *owner) : engine(owner), panelSpanCount(0), iconSpanCount(0) {
 }
 
-TextOverlay::TextOverlay(ZeroComicoEngine *) {
+TextOverlay::TextOverlay(ZeroComicoEngine *owner) : engine(owner), textOverlayWidth(0), textOverlayReady(0), textOverlayFailed(0),
+	textDrawX(0), textDrawY(0), logLineSeconds(0.0f), textOverlayFont(nullptr), logRingHead(0), logRingCount(0), logRingAge(0) {
+	memset(logRing, 0, sizeof(logRing));
 }
 
 TextFont *TextOverlay::createFont(const char *, float) {
@@ -139,7 +206,8 @@ void GameImage::setRect(int, int, int, int, int) {
 void GameImage::release() {
 }
 
-Display::Display(ZeroComicoEngine *) {
+Display::Display(ZeroComicoEngine *owner) : engine(owner), captureSurface(nullptr), cursorHideCounter(0), cursorHotspotX(0),
+	cursorHotspotY(0), frameCount(0), framesSinceReset(0) {
 }
 
 int Display::captureFrame() {

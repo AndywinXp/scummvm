@@ -128,6 +128,12 @@ ZeroComicoEngine::ZeroComicoEngine(OSystem *syst, const ADGameDescription *gameD
 	unk0 = 0;
 	creditsTextTable = nullptr;
 	creditsLine[0] = 0;
+	creditsLineIndex = 0;
+	creditsHold = 0;
+	creditsFrameCount = 0;
+	secondConsoleActive = 0;
+	ifMenuIfaceVariable = nullptr;
+	ifEscVariable = nullptr;
 	moveRecFileName[0] = 0;
 	moveRecCharacterName[0] = 0;
 	memset(unk2ADC, 0, sizeof(unk2ADC));
@@ -199,6 +205,7 @@ ZeroComicoEngine::ZeroComicoEngine(OSystem *syst, const ADGameDescription *gameD
 	skipPressed = 0;
 	globalScaling = 0.55000001f;
 	globalScalingInverse = (float)(1.0 / globalScaling);
+	world.clear();
 	mainplaceChangePending = 0;
 	pendingMainplaceName[0] = 0;
 	fatalExitRequested = 0;
@@ -413,7 +420,23 @@ Common::SeekableReadStream *ZeroComicoEngine::openTextFile(const char *name) {
 		}
 	}
 
-	return JfxStream::loadFile(Common::Path(path, '/'));
+	if (lucifer && lucifer->api && !lucifer->api->paths.currentDirectory.empty() && !path.empty() && path[0] != '/') {
+		Common::String directory(lucifer->api->paths.currentDirectory);
+
+		for (uint i = 0; i < directory.size(); i++) {
+			if (directory[i] == '\\') {
+				directory.setChar('/', i);
+			}
+		}
+
+		path = directory + "/" + path;
+	}
+
+	while (!path.empty() && path[0] == '/') {
+		path.deleteChar(0);
+	}
+
+	return JfxStream::loadFile(Common::Path(path, '/').normalize());
 }
 
 Common::Error ZeroComicoEngine::run() {
@@ -507,7 +530,7 @@ void ZeroComicoEngine::initTicksPerSecond() {
 
 void ZeroComicoEngine::runGame() {
 	textOverlay->logLineSeconds = 2.5f;
-	Common::strlcpy(gamePath, lucifer->api->paths.getCurrentDirectory(), sizeof(gamePath));
+	Common::strlcpy(gamePath, ".", sizeof(gamePath));
 	Common::strlcpy(startDirectory, lucifer->api->paths.getCurrentDirectory(), sizeof(startDirectory));
 	startTime = wallClockSeconds();
 	keyInput->initActionTable();

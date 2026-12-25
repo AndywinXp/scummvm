@@ -44,44 +44,7 @@ const int kArgumentBufferSize = 4100;
 const int kResolveBufferSize = 264;
 const int kPathBufferSize = 256;
 const int kNameSpillLimit = 39;
-const float kPi = 3.14159265f;
 
-}
-
-DoorParameters::DoorParameters() {
-	actAngle[0] = 1.5707964f;
-	actAngle[1] = kPi;
-	actAngle[2] = -1.5707964f;
-	actAngle[3] = 0.0f;
-	changeAngle[0] = 1.5707964f;
-	changeAngle[1] = kPi;
-	changeAngle[2] = -1.5707964f;
-	changeAngle[3] = 0.0f;
-	ddx[0] = 1.0f;
-	ddx[1] = 1.0f;
-	ddx[2] = 1.0f;
-	ddx[3] = 1.0f;
-	ddz[0] = 0.0f;
-	ddz[1] = 0.0f;
-	ddz[2] = 0.0f;
-	ddz[3] = 0.0f;
-	dda[0] = -1.5707964f;
-	dda[1] = kPi;
-	dda[2] = -1.5707964f;
-	dda[3] = 0.0f;
-	asa = kPi;
-	ddaa[0] = 0.0f;
-	ddaa[1] = kPi;
-	ddaa[2] = 0.0f;
-	ddaa[3] = kPi;
-	dds01[0] = -1.0f;
-	dds01[1] = 1.0f;
-	dds01[2] = 1.0f;
-	dds01[3] = 1.0f;
-	dds02[0] = 1.0f;
-	dds02[1] = 1.0f;
-	dds02[2] = -1.0f;
-	dds02[3] = 1.0f;
 }
 
 NamedNode::NamedNode() : payload(nullptr), prev(nullptr), next(nullptr) {
@@ -1018,9 +981,9 @@ ScriptArray::~ScriptArray() {
 	delete[] elements;
 }
 
-GenericArray::GenericArray(const char *source) : unk2C(0) {
+GenericArray::GenericArray(const char *source) : count(0) {
 	setName(source);
-	memset(data, 0, sizeof(data));
+	memset(values, 0, sizeof(values));
 }
 
 ScriptEngine::ScriptEngine(ZeroComicoEngine *engineOwner) : engine(engineOwner), commandListHead(nullptr), commandCount(0), commandsSorted(0), compileId(0), scriptTextBuffer(nullptr), scriptTextBufferSize(0) {

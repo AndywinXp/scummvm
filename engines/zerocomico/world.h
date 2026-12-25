@@ -54,25 +54,33 @@ typedef Common::List<PathEdge> PathEdgeList;
 
 class Polygon : public NamedNode {
 public:
-	float *points;
+	Vec3 *points;
 	int32 pointCount;
 
-	Polygon(const char *);
-	int parse(TextStream *);
-	int containsXZ(float, float, float);
+	Polygon(const char *name);
+	~Polygon();
+	int parse(TextStream *stream);
+	int containsXZ(float x, float y, float z);
 };
 
 class Shape : public NamedNode {
 public:
+	enum {
+		kTypePosition = 0,
+		kTypePortal = 1,
+		kTypeRange = 2,
+		kTypeEntity = 3
+	};
+
 	Vec3 a;
 	Vec3 b;
 	int type;
 	int unk48;
 	uint8 unk4C[64];
 
-	Shape(const char *);
-	int parse(const char *, int);
-	static Shape *createReversedPortal(Shape *);
+	Shape(const char *name);
+	int parse(void *source, int fromMemory);
+	static Shape *createReversedPortal(Shape *shape);
 };
 
 class RoomShape {
@@ -83,44 +91,31 @@ public:
 	RoomShape();
 	~RoomShape();
 	void clear();
-	static Common::SeekableReadStream *readText(Common::SeekableReadStream *, RoomShape *);
+	static Common::SeekableReadStream *readText(Common::SeekableReadStream *stream, RoomShape *shape);
 };
 
 class BspNode {
 public:
-	int id;
+	int edge;
 	int *indices;
 	int32 indexCount;
-	int edgeIndex;
+	int region;
 	BspNode *front;
 	BspNode *back;
 	BspNode *parent;
 
-	BspNode(int);
+	BspNode(int edgeIndex);
 	~BspNode();
-	int appendIndex(int);
+	int appendIndex(int index);
 	void freeIndexList();
-};
-
-class BspGeometry {
-public:
-	void *points;
-	int32 pointCount;
-	void *edges;
-	int32 edgeCount;
-	void *polygons;
-	int32 polygonCount;
-	BspNode *root;
-
-	BspGeometry();
-	void freeArrays();
-	int destroy();
 };
 
 class BspEdge {
 public:
 	int first;
 	int second;
+	int third;
+	int fourth;
 
 	BspEdge();
 };
@@ -128,56 +123,74 @@ public:
 class BspPolygon {
 public:
 	int id;
-	int unk4;
-	int unk8;
+	int *indices;
+	int32 indexCount;
 
+	BspPolygon();
 	~BspPolygon();
 	void reset();
 };
+
+class BspGeometry {
+public:
+	Point2 *points;
+	int32 pointCount;
+	BspEdge *edges;
+	int32 edgeCount;
+	BspPolygon *polygons;
+	int32 polygonCount;
+
+	BspGeometry();
+	void freeArrays();
+	void destroy();
+};
+
+class Bsp;
 
 class BspNodeRef {
 public:
 	BspNode *node;
 
-	BspNodeRef(BspNode *);
-	uint32 *copyFrom(uint32 *);
+	BspNodeRef(BspNode *source = nullptr);
+	BspNodeRef *copyFrom(BspNodeRef *other);
 	int getEdge();
-	int getIndices(uint32 *);
-	int getFront(int);
-	int getBack(int);
+	int getIndices(int **indices);
+	BspNodeRef *getFront(BspNodeRef *result);
+	BspNodeRef *getBack(BspNodeRef *result);
 	int isNull();
 	int isNotNull();
-	void *setToParent(BspNode *);
+	void *setToParent(Bsp *bsp);
 	int getRegion();
 	void *moveToFront();
 	void *moveToBack();
 };
 
-class Bsp {
+class Bsp : public BspGeometry {
 public:
-	void *points;
-	int32 pointCount;
-	void *edges;
-	int32 edgeCount;
-	void *polygons;
-	int32 polygonCount;
 	BspNode *root;
 	RoomShape outline;
-	uint8 unk2C[48];
 
 	Bsp();
 	~Bsp();
-	int pointStateAtNode(BspNode *, Point2 *, double);
-	static int copyLastWallEdge(Segment2 *);
-	static void setLastWallEdge(float, float, float, float);
-	int classifySegmentAtNode(BspNode *, Segment2 *, double);
-	void *clear();
-	int containsPoint(Point2 *point, double eps);
-	int classify(Segment2 *, double);
-	int findRegion(Point2 *, double);
-	static Common::SeekableReadStream *load(Common::SeekableReadStream *, Bsp *);
-	static BspNode *loadNode(Common::SeekableReadStream *);
-	int isInsideOrOn(Segment2 *);
+	int pointStateAtNode(BspNode *node, Point2 *point, double epsilon);
+	static Segment2 *copyLastWallEdge(Segment2 *result);
+	static void setLastWallEdge(float firstX, float firstY, float secondX, float secondY);
+	int classifySegmentAtNode(BspNode *node, Segment2 *segment, double epsilon);
+	void clear();
+	int containsPoint(Point2 *point, double epsilon);
+	int classify(Segment2 *segment, double epsilon);
+	int findRegion(Point2 *point, double epsilon);
+	static Common::SeekableReadStream *load(Common::SeekableReadStream *stream, Bsp *bsp);
+	static BspNode *loadNode(Common::SeekableReadStream *stream);
+	int isInsideOrOn(Segment2 *segment);
+};
+
+class VisibleNode {
+public:
+	int node;
+	double fraction;
+
+	VisibleNode();
 };
 
 class PathNode {
@@ -186,7 +199,7 @@ public:
 	Point2 position;
 	double cost;
 	int parent;
-	int unk36;
+	int closed;
 	double heuristic;
 	double total;
 
@@ -205,37 +218,29 @@ public:
 	~RegionNodes();
 };
 
-class VisibleNode {
-public:
-	int node;
-	double fraction;
-
-	VisibleNode();
-};
-
 class PathGraph {
 public:
 	Bsp bsp;
-	int32 nodeCount;
-	int32 supportCount;
 	PathNode *nodes;
+	int32 nodeCount;
 	RegionNodes *support;
+	int32 supportCount;
 
 	PathGraph();
 	~PathGraph();
 	static void nearestWallHit(WalkMap *walkMap, Segment2 segment, float limit);
-	void *getOutline();
+	RoomShape *getOutline();
 	static int containsPoint(WalkMap *map, Vec3 point);
-	void *clear();
-	double heuristic(int, int);
-	int initSearch(int, int);
+	void clear();
+	double heuristic(int first, int second);
+	int initSearch(int start, int goal);
 	int pickOpenNode();
-	void relax(int, int);
-	int search(int, int);
-	int buildPath(int, int, int);
-	int clipToOutline(Segment2 *);
-	int findPath(Point2 *, Point2 *, void *);
-	static Common::SeekableReadStream *load(Common::SeekableReadStream *, PathGraph *);
+	void relax(int from, int to);
+	int search(int start, int goal);
+	int buildPath(int start, int goal, Point2List *result);
+	int clipToOutline(Segment2 *segment);
+	Point2List *findPath(Point2 *from, Point2 *to, void *flag);
+	static Common::SeekableReadStream *load(Common::SeekableReadStream *stream, PathGraph *graph);
 };
 
 class SpotCamera {
@@ -256,9 +261,9 @@ public:
 	int unk183C;
 
 	SpotCamera();
-	int loadMap(const char *, int, int, int);
-	int setPositions(int, int, int);
-	void *computeClippedMove(void *, int, int, int, int, int, int);
+	int loadMap(const char *fileName, float x, float y, float z);
+	int setPositions(float x, float y, float z);
+	Vec3 *computeClippedMove(Vec3 *result, float endX, float endY, float endZ, float startX, float startY, float startZ);
 };
 
 struct CandleFxRecord {
@@ -271,6 +276,29 @@ struct CandleFxRecord {
 
 class GameObject : public NamedNode {
 public:
+	enum {
+		kFlagPickable = 0x1,
+		kFlagExaminable = 0x2,
+		kFlagOperated = 0x4,
+		kFlagExaminated = 0x8,
+		kFlagAutoCamera = 0x10,
+		kFlagRandomPos = 0x20,
+		kFlagCombined = 0x40,
+		kFlagAssigned = 0x80,
+		kFlagEnabled = 0x100,
+		kFlagInside = 0x200,
+		kFlagCollision = 0x400,
+		kFlagSoundState = 0x800,
+		kFlagDoor = 0x1000
+	};
+
+	enum {
+		kTakeNone = 0,
+		kTakeLow = 85,
+		kTakeMid = 86,
+		kTakeHigh = 87
+	};
+
 	Entity *entity;
 	Entity *entity2;
 	uint32 flags;
@@ -280,7 +308,7 @@ public:
 	Polygon *polygon;
 	float range;
 	Shape *rangeShape;
-	Vec3 unk50;
+	Vec3 size;
 	GameObject *nextActive;
 	ScriptCode examineCode;
 	ScriptCode operateCode;
@@ -295,18 +323,18 @@ public:
 	int examineAnim;
 	int state;
 	uint8 unk01FC[44];
-	Vec3 size;
+	Vec3 unk228;
 	int unk234;
 	char roomScope[64];
 
-	GameObject(char *);
+	GameObject(const char *name);
 	~GameObject();
-	int parseText(Character *, const char *);
-	int parse(Character *, const char *, int);
-	void centerRadius(float *, float *);
-	int flagsMatch(const char *);
-	int setInside(int);
-	int testPoint(float, float, float);
+	int parseText(Character *character, const char *text);
+	int parse(Character *character, void *source, int fromMemory);
+	void centerRadius(Vec3 *center, float *radius);
+	int flagsMatch(const char *keywords);
+	int setInside(int inside);
+	int testPoint(float x, float y, float z);
 };
 
 class Portal : public NamedNode {
@@ -320,9 +348,9 @@ public:
 	Vec3 pointA;
 	Vec3 pointB;
 
-	Portal(char *);
+	Portal(const char *name);
 	~Portal();
-	int isVisibleFrom(float, float, float, float, float, float, float);
+	int isVisibleFrom(float eyeX, float eyeY, float eyeZ, float targetX, float targetY, float targetZ, float fieldOfView);
 };
 
 class Door : public NamedNode {
@@ -335,11 +363,10 @@ public:
 	~Door();
 	static void createDoorSet();
 	static void destroyDoorSet();
-	static float *alignDoorOpen(int, int, int, int, int);
-	static float *alignDoorSwing(int, int, int, int, int);
-	static ScriptInstruction *runOpenDoor(ScriptInstruction *instr, int, int, int);
-	static void constructTarget();
-	static int toLowerAscii(int);
+	static void alignDoorOpen(void *userData, float *parentMatrix, float *parentPosition, float *matrix, float *position, int time, int frames);
+	static void alignDoorSwing(void *userData, float *parentMatrix, float *parentPosition, float *matrix, float *position, int time, int frames);
+	static ScriptInstruction *runOpenDoor(ScriptInstruction *instr, int reverse, int side, int crossing);
+	static int toLowerAscii(int character);
 };
 
 struct DoorParameters {
@@ -356,6 +383,16 @@ struct DoorParameters {
 	DoorParameters();
 };
 
+struct DoorHook {
+	Matrix3 rotation;
+	Entity *entity;
+	Entity *target;
+	float sign;
+	int side;
+
+	DoorHook();
+};
+
 struct DoorSequenceState {
 	DoorParameters parameters;
 	int state;
@@ -364,7 +401,6 @@ struct DoorSequenceState {
 	int sideLetter;
 	int32 baseNameLength;
 	int timeFrozen;
-	float openSign;
 	Entity *entity1;
 	Entity *entity2;
 	Entity *backdoorA;
@@ -373,16 +409,23 @@ struct DoorSequenceState {
 	AnimSet *animSet;
 	EntitySet *createdSet;
 	Vec3 targetVector;
-	Matrix3 rotation;
-	Matrix3 rotation2;
+	DoorHook hookA;
+	DoorHook hookB;
 	char name[256];
 	char dirEntityName[256];
 	char backdoorNameBuffer[256];
+
+	DoorSequenceState();
 };
 
 class Room : public NamedNode {
 public:
-	int unk2C;
+	enum {
+		kMaxMaps = 8,
+		kSpotCameraPlaced = 1
+	};
+
+	int flags;
 	NamedList portals;
 	NamedList unk44;
 	EntitySet *backgroundSet;
@@ -395,24 +438,56 @@ public:
 	ScriptCode code;
 	char prefix[32];
 	char cameraMapName[32];
-	char mapNames[8][32];
+	char mapNames[kMaxMaps][32];
 	int32 mapCount;
-	PathGraph maps[8];
+	PathGraph maps[kMaxMaps];
 	PathGraph *currentMap;
 	RoomShape unk1020;
 	SpotCamera spotCamera;
 
-	Room(const char *);
-	~Room();
+	Room(const char *name);
 	void release();
-	int parse(World *, TextStream *);
+	int parse(World *world, TextStream *stream);
 	int finishLoad();
-	void freePortalList();
-	static void clipToOutlineNearest(void *, Segment2 *);
+	static void clipToOutlineNearest(WalkMap *walkMap, Segment2 *segment);
+};
+
+struct LabialInfo {
+	char characterName[32];
+	char animSetName[32];
+	char materialName[64];
+	char fileName[32];
+	int params[5];
+	int sequenceOffset;
+};
+
+struct MorphInfo {
+	char characterName[32];
+	char animSetName[32];
+	char childName[32];
+	E3d::Mesh *firstPayload;
+	int32 payloadCount;
+	E3d::Mesh *payloads[16];
+	int duration;
+	int cutSceneOnly;
+};
+
+struct OverrideSubObject {
+	char names[6][32];
 };
 
 class World {
 public:
+	enum {
+		kMaxLabialInfo = 16,
+		kMaxMorphInfo = 16,
+		kMaxOverrides = 16,
+		kSequenceSlots = 16,
+		kShortcutCount = 5,
+		kHintBufferSize = 1024,
+		kSpeakerNameSize = 64
+	};
+
 	char mainPlaceName[32];
 	char sceneName[32];
 	Scene *scene;
@@ -425,12 +500,13 @@ public:
 	NamedList unkBC;
 	NamedList genericArrays;
 	int32 labialInfoCount;
-	uint8 labialInfo[2944];
+	LabialInfo labialInfo[kMaxLabialInfo];
 	int32 morphInfoCount;
-	uint8 morphInfo[2816];
-	void *defaultLabialSequence[16];
-	void *defaultMorphSequence[16];
-	uint8 overrideSubObjects[3072];
+	MorphInfo morphInfo[kMaxMorphInfo];
+	int labialParams[5];
+	GenericArray *defaultLabialSequence[kSequenceSlots];
+	GenericArray *defaultMorphSequence[kSequenceSlots];
+	OverrideSubObject overrideSubObjects[kMaxOverrides];
 	Character *mainCharacter;
 	Room *currentRoom;
 	EntitySet *candleLightSet;
@@ -463,17 +539,17 @@ public:
 	int showInfo;
 	NamedList doors;
 	NamedList images;
-	void *shownFixedImage;
-	int unk24C8;
-	int unk24CC;
-	char unk24D0[32];
+	GameImage *shownFixedImage;
+	int mpCodePending;
+	int cutPlayPending;
+	char cutPlayName[32];
 	ScriptCode startupCode;
 	ScriptCode runtimeCode;
 	ScriptCode beginTimeCode;
-	ScriptCode unk2568;
-	ScriptCode shortcutCode[5];
-	int unk2658[5];
-	int unk266C[5];
+	ScriptCode cutPlayCode;
+	ScriptCode shortcutCode[kShortcutCount];
+	int shortcutKeyDown[kShortcutCount];
+	int shortcutKeys[kShortcutCount];
 	float navigatorSpeed;
 	float aroundDistance;
 	float navigatorStep;
@@ -496,38 +572,54 @@ public:
 	int32 shadowTableCount;
 	int lightsOnTopArg5;
 	int lightsOnTopArg6;
+	char roomHintText[kHintBufferSize];
+	char lastHintText[kHintBufferSize];
+	char debugLine1[kHintBufferSize];
+	char debugLine2[kHintBufferSize];
+	char debugLine3[kHintBufferSize];
+	float navigatorCameraMoveA;
+	float navigatorCameraMoveB;
+	float navigatorCameraMoveC;
+	float aroundCameraMoveA;
+	float aroundCameraMoveB;
+	float aroundCameraYawDegrees;
+	float aroundCameraRadialInput;
+	float firstPersonPitchOffset;
+	float spotCameraPitch;
+	char defaultTextTableSpeaker[kSpeakerNameSize];
+	CandleFxRecord *candleLightRecords;
+	CandleFxRecord *candleSpriteRecords;
 
 	World();
-	~World();
 	int setupShadowMaterials();
-	int setShadowQuality(int, int);
+	int setShadowQuality(int flags, int maxShadows);
 	int reapplyShadowQuality();
-	int applyShadowQuality(int, int, int *, int *);
-	int setShadowType(int, int);
+	int applyShadowQuality(int flags, int maxShadows, int *previousFlags, int *previousMaxShadows);
+	int setShadowType(int type, int quality);
 	int prepareShadowMapping();
-	void *updateLightsOnTop(int, int, int, int, int, int);
+	void updateLightsOnTop(Room *room, Vec3 cameraPosition, int unused5, int unused6);
 	int addPortalLightsToRoomSets();
 	int clearAnimSetEntityFlags();
 	void stopAllSay();
-	static void updateCandleFx(Entity *entity, CandleFxRecord *record);
-	int parseUniversal(const char *, int);
+	static void updateCandleFx(Entity *entity, void *userData, int frame, int frameCount);
+	int parseUniversal(const char *text, int fromMemory);
 	int clear();
-	Room *findRoom(const char *);
-	int enterRoomByName(const char *, int);
-	int enterRoom(Room *, int);
-	void *updateNavigatorCamera(int);
-	void *updateAroundCamera(int);
-	int applyCameraMode(int);
-	int updateCamera(Character *, int);
+	Room *findRoom(const char *name);
+	int enterRoomByName(const char *name, int showOnly);
+	int enterRoom(Room *room, int showOnly);
+	int updateNavigatorCamera(int reset);
+	int updateAroundCamera(int reset);
+	Entity *applyCameraMode(int mode);
+	int updateCamera(Character *character, int mode);
 	int runFrameScripts();
 	int runInitialScripts();
-	int loadImageData(const char *, char *);
-	int selectInterface(char *);
+	int loadImageData(const char *prefix, char *name);
+	int selectInterface(char *name);
 	int clearInterfaceSelection();
-	int loadSceneFile(const char *, const char *);
+	int loadSceneFile(const char *directory, const char *fileName);
 	int createLabialMaterials();
 	int bindInterfaceSpans();
-	Character *findCharacter(const char *);
+	Character *findCharacter(const char *name);
 };
 
 } // End of namespace ZeroComico

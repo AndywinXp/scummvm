@@ -141,6 +141,10 @@ public:
 	uint32 unk0;
 	TextTable *creditsTextTable;
 	char creditsLine[256];
+	int creditsLineIndex;
+	int creditsHold;
+	int creditsFrameCount;
+	int secondConsoleActive;
 	char moveRecFileName[32];
 	char moveRecCharacterName[32];
 	World world;
@@ -231,8 +235,8 @@ public:
 	int antialiasSetting;
 	int consoleEnabled;
 	int aviFromCd;
-	int ifMenuIfaceVariable;
-	int ifEscVariable;
+	ScriptVariable *ifMenuIfaceVariable;
+	ScriptVariable *ifEscVariable;
 	int combatMusicDisabled;
 	int32 configWriteTime;
 	Lucifer *lucifer;

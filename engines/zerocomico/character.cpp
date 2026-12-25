@@ -23,6 +23,35 @@
 
 namespace ZeroComico {
 
+Character::Character() {
+}
+
+Character::~Character() {
+}
+
+int Character::parse(World *, void *, const char *, int, int) {
+	return 1;
+}
+
+void Character::destroyOwnedObjects() {
+}
+
+Dialog *Character::runDialog(World *) {
+	return nullptr;
+}
+
+FightArbiter *FightArbiter::create(void *) {
+	return nullptr;
+}
+
+FighterAux *FighterAux::create(GameObject *) {
+	return nullptr;
+}
+
+void *FighterAuxBase::returnZeroStub2(void *) {
+	return nullptr;
+}
+
 int Character::setPlace(Room *) {
 	return 0;
 }
@@ -105,7 +134,8 @@ int Character::setPosition(float, float, float, int) {
 	return 0;
 }
 
-CharacterCombat::CharacterCombat(ZeroComicoEngine *) {
+CharacterCombat::CharacterCombat(ZeroComicoEngine *owner) : engine(owner), hitPartsParticles1(nullptr), hitPartsParticles2(nullptr),
+	hitSkizzoForce(nullptr), hitPartCacheStarted(0) {
 }
 
 int CharacterCombat::findHitParts() {

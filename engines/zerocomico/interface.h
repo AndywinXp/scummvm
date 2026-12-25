@@ -193,7 +193,7 @@ public:
 	MenuInterface(char *);
 	~MenuInterface();
 	static int bindSnapshotOverlays();
-	int parse(int, int, int);
+	int parse(World *world, Character *character, TextStream *stream);
 	int open(World *);
 	int close(World *);
 	static Layer *createOptionsLayer();

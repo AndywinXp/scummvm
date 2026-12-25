@@ -1972,7 +1972,7 @@ const void **FileMapping::open(const char *path, PathTools *paths) {
 	if (paths != nullptr && !paths->currentDirectory.empty() && !name.empty() && name[0] != '/')
 		name = slashesToForward(paths->currentDirectory.c_str()) + "/" + name;
 
-	Common::SeekableReadStream *source = JfxStream::loadFile(Common::Path(name));
+	Common::SeekableReadStream *source = JfxStream::loadFile(Common::Path(name).normalize());
 
 	if (source == nullptr)
 		return nullptr;

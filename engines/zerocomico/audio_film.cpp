@@ -47,7 +47,21 @@ int EnvSoundSet::activate() {
 	return 0;
 }
 
-AudioManager::AudioManager() {
+AudioManager::AudioManager() : musicChangePending(0), sampleNearDistance(0.0f), sampleFarDistance(0.0f), sampleMinVolume(0.0f),
+	sampleMaxVolume(0.0f), unkC14(0), unkC18(0), volumeDirtyToken(0.0f), masterVolume(0.0f), musicRampStep(0.0f), musicTargetVolume(0.0f),
+	combatSavedVolume(0.0f), engine(nullptr), driver(nullptr), systemOpen(0), loadedSampleCount(0), combatCounter(0),
+	currentEnvSoundSet(nullptr), pushedMusicVolume(0.0f), pushedMasterVolume(0.0f), pushedMusicSet(nullptr), combatFadeStep(0.0f) {
+	nextMusicPath[0] = 0;
+	currentMusicPath[0] = 0;
+	lastMusicPath[0] = 0;
+	pushedMusicPath[0] = 0;
+	combatRestoreMusic[0] = 0;
+	memset(classSlotCounter, 0, sizeof(classSlotCounter));
+	memset(requestedVolume, 0, sizeof(requestedVolume));
+	memset(classVolume, 0, sizeof(classVolume));
+	memset(classVolumeStack, 0, sizeof(classVolumeStack));
+	memset(classVolumeDefault, 0, sizeof(classVolumeDefault));
+	memset(slots, 0, sizeof(slots));
 }
 
 int AudioManager::findClassId(char *) {
@@ -129,6 +143,27 @@ int EntityFilm::getVector(Vec3 *) {
 }
 
 int EntityFilm::filmCallback(E3d::SensorSet *, void *, void *) {
+	return 0;
+}
+
+void Sound::play(int, int) {
+}
+
+EnvSoundSet::EnvSoundSet() {
+}
+
+void EnvSoundSet::clear() {
+}
+
+int EnvSoundSet::parseKeyword(Room *, World *, TextStream *, const char *) {
+	return 0;
+}
+
+int AudioManager::parseKeyword(TextStream *, const char *) {
+	return 0;
+}
+
+int Speech::trace(const char *, ...) {
 	return 0;
 }
 

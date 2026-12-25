@@ -35,9 +35,11 @@ class AVIDecoder;
 namespace ZeroComico {
 
 class ZeroComicoEngine;
+class Room;
 class Sound;
 class SoundDriver;
 class SoundSample;
+class TextStream;
 class World;
 
 class ChSoundEntry {
@@ -127,7 +129,7 @@ public:
 	void clear();
 	void update(World *);
 	EnvSound *findEnvSound(const char *);
-	int parseKeyword(int a, int b, const char *text, const char *keyword);
+	int parseKeyword(Room *room, World *world, TextStream *stream, const char *keyword);
 	int activate();
 };
 
@@ -190,7 +192,7 @@ public:
 	void stopClassSounds(int);
 	void update(int);
 	void updatePositional(World *);
-	int parseKeyword(int, const char *);
+	int parseKeyword(TextStream *stream, const char *keyword);
 	int findClassId(char *);
 	void setCombatMusic(int);
 };
@@ -229,7 +231,7 @@ public:
 	void updateTestMode();
 	int resetSpeakers();
 	int clearSpeakers();
-	int trace(char *, ...);
+	int trace(const char *format, ...);
 	int findTextIndex(void *, char *);
 	int registerText(char *, char *);
 	void *findSpeaker(char *);

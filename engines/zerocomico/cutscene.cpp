@@ -30,14 +30,21 @@ ScriptInstruction *Cut::run(Cut *, ScriptInstruction *, int, int) {
 	return nullptr;
 }
 
-CameraSystem::CameraSystem(ZeroComicoEngine *) {
+CameraSystem::CameraSystem(ZeroComicoEngine *owner) : engine(owner), spotCameraPreviousValid(false), orbitCameraAngle(0.0f) {
 }
 
 int CutList::clear(World *) {
 	return 0;
 }
 
-GameTick::GameTick(ZeroComicoEngine *) {
+void CutList::afterLoad(World *) {
+}
+
+int CutList::loadFile(World *, char *, int, int) {
+	return 0;
+}
+
+GameTick::GameTick(ZeroComicoEngine *owner) : engine(owner), ticksPerSecond(0.0f) {
 }
 
 void GameTick::frame(World *) {
