@@ -738,7 +738,7 @@ void ConfigControlsLayer::serializeFields(Persist *persist, int version) {
 		persist->comment("member: type=%s, owner type=%s", "TextControl", "ConfigControlsLayer");
 
 	Persist::persistValue(persist, "mSelected", &_selected, &defaultZero);
-	persist->persistIntVector("mUIKeyMap", &_uiKeyMap, 1);
+	persist->persistUIKeyTypeVector("mUIKeyMap", &_uiKeyMap, 1);
 	persist->persistInstanceReference("mKeyTextConfig", (void **)&_keyTextConfig, ClassInfo::findByName("ConfigFile"));
 	persist->persistInstanceReference("mHideCursor", (void **)&_hideCursor, ClassInfo::findByName("HideCursor"));
 	persist->persistInstanceReference("mControlsConfig", (void **)&_controlsConfig, ClassInfo::findByName("ConfigFile"));

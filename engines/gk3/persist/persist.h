@@ -251,6 +251,7 @@ public:
 	bool persistIntIntMap(const char *name, Common::StableMap<int32, int32> *map, int32 kind);
 	bool persistIntStringMap(const char *name, Common::StableMap<int32, Common::String> *map, int32 kind);
 	bool persistIntVector(const char *name, Common::Array<int32> *vector, int32 kind);
+	bool persistUIKeyTypeVector(const char *name, Common::Array<int32> *vector, int32 kind);
 	bool persistIntRectMap(const char *name, Common::StableMap<int32, Rect> *map, int32 kind);
 
 	template<class T>

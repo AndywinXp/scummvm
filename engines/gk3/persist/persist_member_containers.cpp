@@ -167,6 +167,25 @@ bool Persist::persistIntVector(const char *name, Common::Array<int32> *vector, i
 	return result;
 }
 
+bool Persist::persistUIKeyTypeVector(const char *name, Common::Array<int32> *vector, int32 kind) {
+	PersistScope scope(this, name, kind);
+	int32 count = (int32)vector->size();
+	Common::String countKey = scope.getName() + "-count";
+	bool result = persistInt(this, countKey.c_str(), &count, &count);
+
+	if (count < 0) {
+		warning("Persist::persistUIKeyTypeVector(): negative count %d", count);
+		count = 0;
+	}
+
+	vector->resize(count);
+
+	if (count && !persistVectorElements(&(*vector)[0], &(*vector)[0] + count, &scope))
+		result = false;
+
+	return result;
+}
+
 bool Persist::persistIntRectMap(const char *name, Common::StableMap<int32, Rect> *map, int32 kind) {
 	PersistScope scope(this, name, kind);
 	const int defaultModelRef = 0;
