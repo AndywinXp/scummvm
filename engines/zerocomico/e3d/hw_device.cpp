@@ -714,6 +714,83 @@ void HwDeviceBase::resolveAlphaTest(HwAlphaTest *test) {
 	}
 }
 
+struct HwClipVertex {
+	HwVertex source;
+	float x;
+	float y;
+	float z;
+	float w;
+	bool created;
+};
+
+static uint32 interpolateColor(uint32 first, uint32 second, float fraction) {
+	uint32 result = 0;
+
+	for (int32 shift = 0; shift < 32; shift += 8) {
+		float low = (float)((first >> shift) & 0xFF);
+		float high = (float)((second >> shift) & 0xFF);
+		float value = low + (high - low) * fraction + 0.5f;
+
+		if (value < 0.0f) {
+			value = 0.0f;
+		}
+
+		if (value > 255.0f) {
+			value = 255.0f;
+		}
+
+		result |= (uint32)value << shift;
+	}
+
+	return result;
+}
+
+static void interpolateClipVertex(const HwClipVertex &first, const HwClipVertex &second, float fraction, HwClipVertex *result) {
+	result->source = first.source;
+	result->source.diffuse = interpolateColor(first.source.diffuse, second.source.diffuse, fraction);
+	result->source.specular = interpolateColor(first.source.specular, second.source.specular, fraction);
+	result->source.u = first.source.u + (second.source.u - first.source.u) * fraction;
+	result->source.v = first.source.v + (second.source.v - first.source.v) * fraction;
+	result->x = first.x + (second.x - first.x) * fraction;
+	result->y = first.y + (second.y - first.y) * fraction;
+	result->z = first.z + (second.z - first.z) * fraction;
+	result->w = first.w + (second.w - first.w) * fraction;
+	result->created = true;
+}
+
+static float planeDistance(const HwClipVertex &vertex, int32 plane) {
+	if (plane == 0) {
+		return vertex.z;
+	}
+
+	return vertex.w - vertex.z;
+}
+
+static int32 clipPolygon(const HwClipVertex *input, int32 count, int32 plane, HwClipVertex *output) {
+	int32 written = 0;
+
+	for (int32 i = 0; i < count; i++) {
+		const HwClipVertex &current = input[i];
+		const HwClipVertex &next = input[(i + 1) % count];
+		float currentDistance = planeDistance(current, plane);
+		float nextDistance = planeDistance(next, plane);
+		bool currentInside = currentDistance >= 0.0f;
+		bool nextInside = nextDistance >= 0.0f;
+
+		if (currentInside) {
+			output[written] = current;
+			written++;
+		}
+
+		if (currentInside != nextInside) {
+			interpolateClipVertex(current, next, currentDistance / (currentDistance - nextDistance), &output[written]);
+			written++;
+		}
+	}
+
+	return written;
+}
+
 int32 HwDeviceBase::buildTriangles(const HwVertex *vertices, int32 count) {
 	_translucent = false;
 
@@ -721,8 +798,8 @@ int32 HwDeviceBase::buildTriangles(const HwVertex *vertices, int32 count) {
 		return 0;
 	}
 
-	if (_triangles.size() < (uint32)count) {
-		_triangles.resize((uint32)count);
+	if (_triangles.size() < (uint32)count * 3) {
+		_triangles.resize((uint32)count * 3);
 	}
 
 	bool flat = _renderState[kHwStateShadeMode] == 1;
@@ -745,7 +822,7 @@ int32 HwDeviceBase::buildTriangles(const HwVertex *vertices, int32 count) {
 		bool valid = true;
 
 		for (int32 corner = 0; corner < 3; corner++) {
-			if (!isFiniteValue(source[corner].x) || !isFiniteValue(source[corner].y) || !isFiniteValue(source[corner].z) || !isFiniteValue(source[corner].rhw) || source[corner].rhw < 0.0f) {
+			if (!isFiniteValue(source[corner].x) || !isFiniteValue(source[corner].y) || !isFiniteValue(source[corner].z) || !isFiniteValue(source[corner].rhw)) {
 				valid = false;
 			}
 		}
@@ -755,39 +832,109 @@ int32 HwDeviceBase::buildTriangles(const HwVertex *vertices, int32 count) {
 			continue;
 		}
 
-		HwVertex *target = &_triangles[(uint32)written];
+		HwClipVertex polygon[5];
+		HwClipVertex scratch[5];
 
 		for (int32 corner = 0; corner < 3; corner++) {
-			target[corner] = source[corner];
+			polygon[corner].source = source[corner];
+			polygon[corner].created = false;
 		}
 
 		if (flat) {
-			target[1].diffuse = target[0].diffuse;
-			target[2].diffuse = target[0].diffuse;
+			polygon[1].source.diffuse = polygon[0].source.diffuse;
+			polygon[2].source.diffuse = polygon[0].source.diffuse;
 		}
 
 		if (wrapU) {
-			unwrapCoordinate(target[0].u, &target[1].u);
-			unwrapCoordinate(target[0].u, &target[2].u);
+			unwrapCoordinate(polygon[0].source.u, &polygon[1].source.u);
+			unwrapCoordinate(polygon[0].source.u, &polygon[2].source.u);
 		}
 
 		if (wrapV) {
-			unwrapCoordinate(target[0].v, &target[1].v);
-			unwrapCoordinate(target[0].v, &target[2].v);
+			unwrapCoordinate(polygon[0].source.v, &polygon[1].source.v);
+			unwrapCoordinate(polygon[0].source.v, &polygon[2].source.v);
 		}
 
+		bool inside = true;
+
 		for (int32 corner = 0; corner < 3; corner++) {
-			if ((target[corner].diffuse >> 24) != 0xFF) {
-				_translucent = true;
+			const HwVertex &vertex = polygon[corner].source;
+
+			if (vertex.rhw < 0.0f || vertex.z < 0.0f || vertex.z > 1.0f) {
+				inside = false;
 			}
 		}
 
-		written += 3;
+		int32 polygonCount = 3;
+
+		if (!inside) {
+			for (int32 corner = 0; corner < 3; corner++) {
+				const HwVertex &vertex = polygon[corner].source;
+				float depth = 1.0f / vertex.rhw;
+
+				polygon[corner].x = (2.0f * vertex.x / (float)_width - 1.0f) * depth;
+				polygon[corner].y = (1.0f - 2.0f * vertex.y / (float)_height) * depth;
+				polygon[corner].z = vertex.z * depth;
+				polygon[corner].w = depth;
+			}
+
+			polygonCount = clipPolygon(polygon, 3, 0, scratch);
+			if (polygonCount >= 3) {
+				polygonCount = clipPolygon(scratch, polygonCount, 1, polygon);
+			}
+
+			if (polygonCount < 3) {
+				continue;
+			}
+
+			bool usable = true;
+
+			for (int32 corner = 0; corner < polygonCount; corner++) {
+				if (!(polygon[corner].w > 0.0f)) {
+					usable = false;
+				}
+			}
+
+			if (!usable) {
+				if ((_warnings & kHwWarnDivide) == 0) {
+					_warnings |= kHwWarnDivide;
+					warning("HwDeviceBase::buildTriangles(): clipped vertex with a zero w");
+				}
+
+				continue;
+			}
+		}
+
+		for (int32 fan = 1; fan + 1 < polygonCount; fan++) {
+			HwVertex *target = &_triangles[(uint32)written];
+			int32 indices[3] = { 0, fan, fan + 1 };
+
+			for (int32 corner = 0; corner < 3; corner++) {
+				const HwClipVertex &clipped = polygon[indices[corner]];
+
+				target[corner] = clipped.source;
+
+				if (clipped.created) {
+					float inverse = 1.0f / clipped.w;
+
+					target[corner].x = (clipped.x * inverse + 1.0f) * 0.5f * (float)_width;
+					target[corner].y = (1.0f - clipped.y * inverse) * 0.5f * (float)_height;
+					target[corner].z = clipped.z * inverse;
+					target[corner].rhw = inverse;
+				}
+
+				if ((target[corner].diffuse >> 24) != 0xFF) {
+					_translucent = true;
+				}
+			}
+
+			written += 3;
+		}
 	}
 
 	if (dropped != 0 && (_warnings & kHwWarnDropped) == 0) {
 		_warnings |= kHwWarnDropped;
-		warning("HwDeviceBase::buildTriangles(): triangles with a vertex behind the eye are dropped");
+		warning("HwDeviceBase::buildTriangles(): triangles with a non-finite vertex are dropped");
 	}
 
 	return written;

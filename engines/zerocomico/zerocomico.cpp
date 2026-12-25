@@ -1229,11 +1229,16 @@ void ZeroComicoEngine::shutdown() {
 	}
 
 	engine->audioManager->closeSystem();
-	engine->quitGame();
+
+	if (!engine->shouldQuit()) {
+		engine->quitGame();
+	}
 }
 
 void ZeroComicoEngine::requestQuit() {
-	g_engine->quitGame();
+	if (!g_engine->shouldQuit()) {
+		g_engine->quitGame();
+	}
 }
 
 void ZeroComicoEngine::faultHandler() {

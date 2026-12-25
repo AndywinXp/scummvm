@@ -84,7 +84,8 @@ enum HwWarning {
 	kHwWarnFog = 16,
 	kHwWarnViewport = 32,
 	kHwWarnBlend = 64,
-	kHwWarnFill = 128
+	kHwWarnFill = 128,
+	kHwWarnDivide = 256
 };
 
 enum HwCompare {

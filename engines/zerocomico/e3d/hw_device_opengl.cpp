@@ -486,9 +486,7 @@ uint8 *OpenGlDevice::lockSurface(bool primary, bool readOnly, int32 *pitch) {
 }
 
 void OpenGlDevice::unlockSurface(bool primary) {
-	if (!_lockReadOnly) {
-		_cpuAhead = true;
-	}
+	_cpuAhead = true;
 }
 
 int32 OpenGlDevice::present(const int32 *destinationRect, bool fullscreen, bool stereo) {
