@@ -8,7 +8,18 @@ MODULE_OBJS = \
 	jfx_stream.o \
 	jgf_image.o \
 	text_stream.o \
-	token_reader.o
+	token_reader.o \
+	e3d/api.o \
+	e3d/body.o \
+	e3d/camera_light.o \
+	e3d/display.o \
+	e3d/material.o \
+	e3d/math.o \
+	e3d/mesh.o \
+	e3d/physics.o \
+	e3d/render.o \
+	e3d/scene.o \
+	e3d/tokenizer.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_ZEROCOMICO), DYNAMIC_PLUGIN)
