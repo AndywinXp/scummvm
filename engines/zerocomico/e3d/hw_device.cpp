@@ -46,11 +46,9 @@ struct HwModeEntry {
 	int32 bits;
 };
 
-static const HwModeEntry kHwModes[4] = {
+static const HwModeEntry kHwModes[2] = {
 	{ 640, 480, 32 },
-	{ 640, 480, 16 },
-	{ 800, 600, 32 },
-	{ 800, 600, 16 }
+	{ 800, 600, 32 }
 };
 
 static uint8 expandChannelValue(uint32 value, int32 count) {
@@ -303,8 +301,7 @@ void HwTextureBase::convertToRgba(uint8 *destination) const {
 	}
 }
 
-HwDeviceBase::HwDeviceBase(int32 colorBits) {
-	_colorBits = (colorBits == 16 || colorBits == 15) ? colorBits : 32;
+HwDeviceBase::HwDeviceBase() {
 	_width = 0;
 	_height = 0;
 	_backPitch = 0;
@@ -471,19 +468,11 @@ bool HwDeviceBase::bindWindow(void *window, bool fullscreen, bool fpuSetup) {
 }
 
 int32 HwDeviceBase::getDisplayBits() {
-	return _colorBits == 32 ? 32 : 16;
+	return 32;
 }
 
 bool HwDeviceBase::setDisplayMode(int32 width, int32 height, int32 bits, int32 refreshRate, bool standardMode) {
-	if (bits == 32) {
-		_colorBits = 32;
-	} else if (bits == 16) {
-		_colorBits = _colorBits == 15 ? 15 : 16;
-	} else {
-		return false;
-	}
-
-	return true;
+	return bits == 32;
 }
 
 bool HwDeviceBase::createSurfaces(int32 width, int32 height, bool fullscreen, bool stereo) {
@@ -530,13 +519,11 @@ void HwDeviceBase::restoreSurfaces() {
 }
 
 int32 HwDeviceBase::getTextureFormatCount() {
-	return _colorBits == 32 ? 2 : 5;
+	return 2;
 }
 
 void HwDeviceBase::getTextureFormat(int32 index, uint32 *descriptor) {
 	static const int32 kinds32[2] = { kHwTexelXrgb8888, kHwTexelArgb8888 };
-	static const int32 kinds16[5] = { kHwTexelRgb565, kHwTexelArgb1555, kHwTexelArgb4444, kHwTexelXrgb8888, kHwTexelArgb8888 };
-	static const int32 kinds15[5] = { kHwTexelXrgb1555, kHwTexelArgb1555, kHwTexelArgb4444, kHwTexelXrgb8888, kHwTexelArgb8888 };
 
 	if (index < 0 || index >= getTextureFormatCount()) {
 		warning("HwDeviceBase::getTextureFormat(): index %d out of range", index);
@@ -544,13 +531,7 @@ void HwDeviceBase::getTextureFormat(int32 index, uint32 *descriptor) {
 		return;
 	}
 
-	if (_colorBits == 32) {
-		fillDescriptor(descriptor, kinds32[index]);
-	} else if (_colorBits == 16) {
-		fillDescriptor(descriptor, kinds16[index]);
-	} else {
-		fillDescriptor(descriptor, kinds15[index]);
-	}
+	fillDescriptor(descriptor, kinds32[index]);
 }
 
 HwTexture *HwDeviceBase::createTexture(int32 width, int32 height, const uint32 *descriptor, int32 flag) {
@@ -1163,7 +1144,7 @@ int32 HwDeviceBase::blitMemory(const int32 *destinationRect, const uint8 *source
 
 class ScummVmDeviceFactory : public HwDeviceFactory {
 public:
-	ScummVmDeviceFactory(HwBackEnd backEnd, int32 colorBits);
+	ScummVmDeviceFactory(HwBackEnd backEnd);
 
 	int32 getDriverCount() override;
 	void getDriver(int32 index, HwDriverDesc *driver) override;
@@ -1175,10 +1156,9 @@ public:
 
 private:
 	HwBackEnd _backEnd;
-	int32 _colorBits;
 };
 
-ScummVmDeviceFactory::ScummVmDeviceFactory(HwBackEnd backEnd, int32 colorBits) : _backEnd(backEnd), _colorBits(colorBits) {
+ScummVmDeviceFactory::ScummVmDeviceFactory(HwBackEnd backEnd) : _backEnd(backEnd) {
 }
 
 int32 ScummVmDeviceFactory::getDriverCount() {
@@ -1208,7 +1188,7 @@ void ScummVmDeviceFactory::getDriverMode(int32 driver, int32 mode, DisplayModeRe
 	record->refreshRate = 60;
 	record->bitsPerPixel = (uint32)kHwModes[mode].bits;
 	record->caps2 = 0;
-	HwDeviceBase::fillDescriptor(record->pixelFormat, kHwModes[mode].bits == 32 ? kHwTexelXrgb8888 : kHwTexelRgb565);
+	HwDeviceBase::fillDescriptor(record->pixelFormat, kHwTexelXrgb8888);
 }
 
 int32 ScummVmDeviceFactory::getRenderDeviceCount(int32 driver) {
@@ -1221,16 +1201,16 @@ void ScummVmDeviceFactory::getRenderDevice(int32 driver, int32 index, HwRenderDe
 	device->kind = kHwRendererHardware;
 	device->hardwareRaster = true;
 	device->hardwareTransform = false;
-	device->renderBitDepths = 0x100 | 0x400;
+	device->renderBitDepths = 0x100;
 }
 
 HwDevice *ScummVmDeviceFactory::createDevice(int32 driver, int32 renderDevice) {
 	if (_backEnd == kHwBackEndOpenGl) {
-		return createOpenGlDevice(_colorBits);
+		return createOpenGlDevice();
 	}
 
 	if (_backEnd == kHwBackEndTinyGl) {
-		return createTinyGlDevice(_colorBits);
+		return createTinyGlDevice();
 	}
 
 	return nullptr;
@@ -1285,12 +1265,12 @@ bool initHwGraphics(HwBackEnd backEnd, int32 width, int32 height) {
 	return false;
 }
 
-HwDeviceFactory *createHwDeviceFactory(HwBackEnd backEnd, int32 colorBits) {
+HwDeviceFactory *createHwDeviceFactory(HwBackEnd backEnd) {
 	if (backEnd != kHwBackEndTinyGl && backEnd != kHwBackEndOpenGl) {
 		return nullptr;
 	}
 
-	return new ScummVmDeviceFactory(backEnd, colorBits);
+	return new ScummVmDeviceFactory(backEnd);
 }
 
 } // End of namespace E3d

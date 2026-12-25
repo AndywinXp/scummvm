@@ -92,7 +92,7 @@ private:
 
 class OpenGlDevice : public HwDeviceBase {
 public:
-	OpenGlDevice(int32 colorBits);
+	OpenGlDevice();
 	~OpenGlDevice() override;
 
 	bool isReady() override;
@@ -147,7 +147,6 @@ private:
 	GLuint _shadowTexture;
 	Common::Array<uint8> _shadow;
 	Common::Array<uint8> _transfer;
-	Common::Array<uint32> _shadowToRgba;
 };
 
 OpenGlTexture::OpenGlTexture(OpenGlDevice *owner, int32 textureWidth, int32 textureHeight, const uint32 *descriptor) : HwTextureBase(owner, textureWidth, textureHeight, descriptor) {
@@ -237,7 +236,7 @@ void OpenGlTexture::bind(uint32 addressU, uint32 addressV, bool bilinear) {
 	}
 }
 
-OpenGlDevice::OpenGlDevice(int32 colorBits) : HwDeviceBase(colorBits) {
+OpenGlDevice::OpenGlDevice() {
 	_frameDirty = true;
 	_cpuAhead = false;
 	_gpuAhead = false;
@@ -283,18 +282,10 @@ bool OpenGlDevice::createBackBuffer(int32 width, int32 height) {
 		return false;
 	}
 
-	int32 kind = kHwTexelArgb8888;
-
-	if (_colorBits == 16) {
-		kind = kHwTexelRgb565;
-	} else if (_colorBits == 15) {
-		kind = kHwTexelXrgb1555;
-	}
-
 	uint32 descriptor[8];
 	HwPixelLayout layout;
 
-	fillDescriptor(descriptor, kind);
+	fillDescriptor(descriptor, kHwTexelArgb8888);
 	layout.set(descriptor);
 
 	uint32 shadowSize = (uint32)(width * height * layout.bytes);
@@ -302,7 +293,6 @@ bool OpenGlDevice::createBackBuffer(int32 width, int32 height) {
 	_shadow.resize(shadowSize);
 	memset(&_shadow[0], 0, shadowSize);
 	setBackBuffer(layout, descriptor, width * layout.bytes);
-	_shadowToRgba.clear();
 
 	_shadowTextureWidth = width;
 	_shadowTextureHeight = height;
@@ -458,7 +448,7 @@ void OpenGlDevice::syncToGpu() {
 void OpenGlDevice::uploadShadow() {
 	prepareFrame();
 
-	bool direct = _colorBits == 32 && OpenGLContext.bgraSupported;
+	bool direct = OpenGLContext.bgraSupported;
 	GLenum format = GL_RGBA;
 	const uint8 *data = &_shadow[0];
 
@@ -472,33 +462,15 @@ void OpenGlDevice::uploadShadow() {
 
 		uint8 *target = &_transfer[0];
 
-		if (_backLayout.bytes == 2) {
-			if (_shadowToRgba.empty()) {
-				_shadowToRgba.resize(65536);
+		for (int32 i = 0; i < total; i++) {
+			uint32 raw = _backLayout.readPixel(source);
 
-				for (uint32 raw = 0; raw < 65536; raw++) {
-					_shadowToRgba[raw] = (uint32)_backLayout.channel(raw, 0) | ((uint32)_backLayout.channel(raw, 1) << 8) | ((uint32)_backLayout.channel(raw, 2) << 16) | 0xFF000000;
-				}
-			}
-
-			const uint32 *table = &_shadowToRgba[0];
-
-			for (int32 i = 0; i < total; i++) {
-				WRITE_LE_UINT32(target, table[READ_LE_UINT16(source)]);
-				source += 2;
-				target += 4;
-			}
-		} else {
-			for (int32 i = 0; i < total; i++) {
-				uint32 raw = _backLayout.readPixel(source);
-
-				target[0] = _backLayout.channel(raw, 0);
-				target[1] = _backLayout.channel(raw, 1);
-				target[2] = _backLayout.channel(raw, 2);
-				target[3] = 255;
-				source += _backLayout.bytes;
-				target += 4;
-			}
+			target[0] = _backLayout.channel(raw, 0);
+			target[1] = _backLayout.channel(raw, 1);
+			target[2] = _backLayout.channel(raw, 2);
+			target[3] = 255;
+			source += _backLayout.bytes;
+			target += 4;
 		}
 
 		data = &_transfer[0];
@@ -538,7 +510,7 @@ void OpenGlDevice::readBack() {
 	prepareFrame();
 	g_system->presentBuffer();
 
-	bool direct = _colorBits == 32 && OpenGLContext.bgraSupported;
+	bool direct = OpenGLContext.bgraSupported;
 	GLenum format = GL_RGBA;
 
 	if (direct) {
@@ -555,26 +527,6 @@ void OpenGlDevice::readBack() {
 
 		if (direct) {
 			memcpy(out, in, (size_t)(_width * 4));
-			continue;
-		}
-
-		if (_backLayout.bytes == 2) {
-			int32 redShift = _backLayout.count[0] ? 8 - _backLayout.count[0] : 8;
-			int32 greenShift = _backLayout.count[1] ? 8 - _backLayout.count[1] : 8;
-			int32 blueShift = _backLayout.count[2] ? 8 - _backLayout.count[2] : 8;
-			uint32 alphaBits = _backLayout.count[3] ? (uint32)(255 >> (8 - _backLayout.count[3])) << _backLayout.shift[3] : 0;
-
-			for (int32 column = 0; column < _width; column++) {
-				uint32 raw = alphaBits;
-
-				raw |= (uint32)(in[0] >> redShift) << _backLayout.shift[0];
-				raw |= (uint32)(in[1] >> greenShift) << _backLayout.shift[1];
-				raw |= (uint32)(in[2] >> blueShift) << _backLayout.shift[2];
-				WRITE_LE_UINT16(out, (uint16)raw);
-				in += 4;
-				out += 2;
-			}
-
 			continue;
 		}
 
@@ -615,12 +567,6 @@ int32 OpenGlDevice::present(const int32 *destinationRect, bool fullscreen, bool 
 	}
 
 	prepareFrame();
-
-	if (_colorBits != 32 && _gpuAhead) {
-		readBack();
-		_gpuAhead = false;
-		_cpuAhead = true;
-	}
 
 	syncToGpu();
 	clearBorders();
@@ -1060,8 +1006,8 @@ int32 OpenGlDevice::drawPrimitive(int32 primitiveType, const HwVertex *vertices,
 	return kHwOk;
 }
 
-HwDevice *createOpenGlDevice(int32 colorBits) {
-	return new OpenGlDevice(colorBits);
+HwDevice *createOpenGlDevice() {
+	return new OpenGlDevice();
 }
 
 } // End of namespace E3d
@@ -1072,7 +1018,7 @@ HwDevice *createOpenGlDevice(int32 colorBits) {
 namespace ZeroComico {
 namespace E3d {
 
-HwDevice *createOpenGlDevice(int32 colorBits) {
+HwDevice *createOpenGlDevice() {
 	return nullptr;
 }
 

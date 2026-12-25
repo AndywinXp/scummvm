@@ -259,7 +259,7 @@ protected:
 
 class HwDeviceBase : public HwDevice {
 public:
-	HwDeviceBase(int32 colorBits);
+	HwDeviceBase();
 	virtual ~HwDeviceBase();
 
 	void getDeviceDesc(HwDeviceDesc *description) override;
@@ -301,7 +301,6 @@ protected:
 	bool isDepthWriteActive() const;
 	void describeCombine(bool alphaChannel, uint32 operation, uint32 argument1, uint32 argument2, HwCombine *combine);
 
-	int32 _colorBits;
 	int32 _width;
 	int32 _height;
 	int32 _backPitch;
@@ -325,7 +324,7 @@ protected:
 
 bool selectHwBackEnd(HwBackEnd *backEnd);
 bool initHwGraphics(HwBackEnd backEnd, int32 width, int32 height);
-HwDeviceFactory *createHwDeviceFactory(HwBackEnd backEnd, int32 colorBits);
+HwDeviceFactory *createHwDeviceFactory(HwBackEnd backEnd);
 
 } // End of namespace E3d
 } // End of namespace ZeroComico

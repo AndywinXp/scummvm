@@ -520,13 +520,7 @@ Common::Error ZeroComicoEngine::run() {
 		fitNativeSize(g_system->getWidth(), g_system->getHeight(), &width, &height);
 	}
 
-	int colorBits = _nativeResolution ? 32 : 16;
-
-	if (ConfMan.hasKey("color_depth")) {
-		colorBits = ConfMan.getInt("color_depth");
-	}
-
-	_hwFactory = E3d::createHwDeviceFactory(backEnd, colorBits);
+	_hwFactory = E3d::createHwDeviceFactory(backEnd);
 
 	if (!_hwFactory) {
 		return Common::Error(Common::kUnsupportedColorMode, "Cannot create the 3D device");

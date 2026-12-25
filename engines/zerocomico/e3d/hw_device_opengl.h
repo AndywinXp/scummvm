@@ -29,7 +29,7 @@
 namespace ZeroComico {
 namespace E3d {
 
-HwDevice *createOpenGlDevice(int32 colorBits);
+HwDevice *createOpenGlDevice();
 
 } // End of namespace E3d
 } // End of namespace ZeroComico

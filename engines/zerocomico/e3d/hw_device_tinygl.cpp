@@ -80,7 +80,7 @@ private:
 
 class TinyGlDevice : public HwDeviceBase {
 public:
-	TinyGlDevice(int32 colorBits);
+	TinyGlDevice();
 	~TinyGlDevice() override;
 
 	bool isReady() override;
@@ -215,7 +215,7 @@ void TinyGlTexture::upload(int32 variant) {
 	tglTexImage2D(TGL_TEXTURE_2D, 0, TGL_RGBA, width, height, 0, TGL_RGBA, TGL_UNSIGNED_BYTE, &pixels[0]);
 }
 
-TinyGlDevice::TinyGlDevice(int32 colorBits) : HwDeviceBase(colorBits) {
+TinyGlDevice::TinyGlDevice() {
 	_context = nullptr;
 	_bufferWidth = 0;
 	_bufferHeight = 0;
@@ -285,18 +285,7 @@ bool TinyGlDevice::createBackBuffer(int32 width, int32 height) {
 		return false;
 	}
 
-	int32 kind = kHwTexelXrgb8888;
-
-	if (_colorBits == 32) {
-		_surfaceFormat = Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0);
-	} else if (_colorBits == 16) {
-		_surfaceFormat = Graphics::PixelFormat(2, 5, 6, 5, 0, 11, 5, 0, 0);
-		kind = kHwTexelRgb565;
-	} else {
-		_surfaceFormat = Graphics::PixelFormat(2, 5, 5, 5, 0, 10, 5, 0, 0);
-		kind = kHwTexelXrgb1555;
-	}
-
+	_surfaceFormat = Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0);
 	_bufferWidth = width + 1;
 	_bufferHeight = height + 1;
 	_context = TinyGL::createContext(_bufferWidth, _bufferHeight, _surfaceFormat, kTextureLimit, false, false, kDrawCallMemory);
@@ -324,7 +313,7 @@ bool TinyGlDevice::createBackBuffer(int32 width, int32 height) {
 	uint32 descriptor[8];
 	HwPixelLayout layout;
 
-	fillDescriptor(descriptor, kind);
+	fillDescriptor(descriptor, kHwTexelArgb8888);
 	layout.set(descriptor);
 	setBackBuffer(layout, descriptor, (int32)surface.pitch);
 	return true;
@@ -1100,8 +1089,8 @@ int32 TinyGlDevice::drawPrimitive(int32 primitiveType, const HwVertex *vertices,
 	return kHwOk;
 }
 
-HwDevice *createTinyGlDevice(int32 colorBits) {
-	return new TinyGlDevice(colorBits);
+HwDevice *createTinyGlDevice() {
+	return new TinyGlDevice();
 }
 
 } // End of namespace E3d
@@ -1112,7 +1101,7 @@ HwDevice *createTinyGlDevice(int32 colorBits) {
 namespace ZeroComico {
 namespace E3d {
 
-HwDevice *createTinyGlDevice(int32 colorBits) {
+HwDevice *createTinyGlDevice() {
 	return nullptr;
 }
 
