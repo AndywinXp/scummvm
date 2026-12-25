@@ -51,6 +51,7 @@ class HwDeviceFactory;
 
 class CameraSystem;
 class CharacterCombat;
+class Cut;
 class CutList;
 class GameTick;
 class SaveGame;
@@ -223,7 +224,7 @@ public:
 	uint8 unk47CC[4];
 	int cutRunningPrevTick;
 	int cutRunningThisTick;
-	int runningCut;
+	Cut *runningCut;
 	int audioEnabled;
 	int audioDeviceIndex;
 	int audioQuality;

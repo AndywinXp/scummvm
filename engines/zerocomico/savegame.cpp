@@ -36,6 +36,9 @@ int SaveGame::readHeader(const char *, SaveHeader *, int) {
 SaveManager::SaveManager(ZeroComicoEngine *) {
 }
 
+void SaveManager::update() {
+}
+
 const char *SaveManager::readMainplaceIndex(const char *, int *) {
 	return nullptr;
 }

@@ -1935,12 +1935,12 @@ LookAt *Entity::createLookAt(int mask, const char *childName, const char *option
 
 	if (!data) {
 		data = new LookAt();
-		data->unk04 = 0;
-		data->unk08 = 0;
+		data->posed = 0;
+		data->settled = 0;
 		data->flags = 0;
 		data->fovX = 144.0f;
 		data->fovY = 170.0f;
-		data->unk58 = -1.0f;
+		data->blend = -1.0f;
 		data->blendSpeed = 0.1f;
 		data->unk60 = 0;
 		data->unk64 = 0;

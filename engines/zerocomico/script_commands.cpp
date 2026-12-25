@@ -244,7 +244,7 @@ ScriptInstruction *ScriptCommands::cmdPlayOpenCut(ScriptCode *script, ScriptInst
 
 	cut->paused = 0;
 	cut->mode = 2;
-	cut->unk30 |= 1;
+	cut->flags |= 1;
 	Cut::start(cut, instr, 0, 0);
 	return instr->next;
 }
@@ -261,7 +261,7 @@ ScriptInstruction *ScriptCommands::cmdSetOpenCut(ScriptCode *script, ScriptInstr
 	}
 
 	cut->mode = 2;
-	cut->unk30 |= 1;
+	cut->flags |= 1;
 	return instr->next;
 }
 
@@ -294,7 +294,7 @@ ScriptInstruction *ScriptCommands::cmdPlayOpenCutS(ScriptCode *script, ScriptIns
 
 	cut->paused = 0;
 	cut->mode = 2;
-	cut->unk30 |= 1;
+	cut->flags |= 1;
 	Cut::start(cut, instr, 0, 1);
 	return instr->next;
 }
@@ -310,7 +310,7 @@ ScriptInstruction *ScriptCommands::cmdPlayCutS(ScriptCode *script, ScriptInstruc
 		return instr->next;
 	}
 
-	cut->unk30 |= 1;
+	cut->flags |= 1;
 	Cut::start(cut, instr, 0, 1);
 	return instr->next;
 }
@@ -326,7 +326,7 @@ ScriptInstruction *ScriptCommands::cmdLoopCut(ScriptCode *script, ScriptInstruct
 		return instr->next;
 	}
 
-	cut->unk30 |= 1;
+	cut->flags |= 1;
 	Cut::start(cut, instr, 1, 0);
 	return instr->next;
 }
@@ -416,7 +416,7 @@ ScriptInstruction *ScriptCommands::cmdRunCut(ScriptCode *script, ScriptInstructi
 		return instr->next;
 	}
 
-	cut->unk30 |= 1;
+	cut->flags |= 1;
 	return Cut::run(cut, instr, 0, 0);
 }
 

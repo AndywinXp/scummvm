@@ -52,12 +52,12 @@ public:
 	Character *character;
 	SensorDef *sensorDef;
 
-	SensorBinding(Character *character, SensorDef *sensorDef);
+	SensorBinding(Character *owner, SensorDef *definition);
 };
 
 class SensorDef : public NamedNode {
 public:
-	void *film;
+	EntityFilm *film;
 	float power;
 	int type;
 	int zoneMask;
@@ -68,10 +68,10 @@ public:
 	int state;
 	int flags;
 
-	SensorDef(const char *name);
+	SensorDef(const char *sensorName);
 	~SensorDef();
 	void freeSensorSet();
-	int parse(const char *name, Character *character, AnimSet *animSet, void *stream, int fromMemory);
+	int parse(const char *sensorName, Character *character, AnimSet *animSet, void *stream, int fromMemory);
 };
 
 class SensorEvent : public NamedNode {
@@ -80,21 +80,25 @@ public:
 	int frame;
 	int enabled;
 
-	SensorEvent(const char *name);
-	int parse(const char *name, Character *character, AnimSet *animSet, void *stream, int fromMemory);
+	SensorEvent(const char *eventName);
+	int parse(const char *eventName, Character *character, AnimSet *animSet, void *stream, int fromMemory);
 };
 
 class Sensor {
 public:
-	static bool onHit(void *attacker, SensorBinding *binding, void *target, int *hitInfo, int event);
+	static void onHit(Entity *attacker, void *userData, Entity *target, void *targetUserData, int event);
 };
 
 class StepEventTable {
 public:
+	enum {
+		kMaxEvents = 16
+	};
+
 	Entity *entity;
 	int32 animCount;
 	int currentAnim;
-	void *animRecords;
+	AnimTableEntry *animRecords;
 	int **eventFrames;
 	int **eventSamples;
 	int tick;
@@ -102,16 +106,20 @@ public:
 
 	StepEventTable();
 	~StepEventTable();
-	int parse(Entity *, TextStream *);
-	int seek(int, int);
-	int nextSample(int *);
+	int parse(Entity *owner, TextStream *stream);
+	int seek(int animIndex, int newTick);
+	int nextSample(int *frame);
 };
 
 class AnimSet : public NamedNode {
 public:
-	AnimSlot slots[100];
+	enum {
+		kSlotCount = 100
+	};
+
+	AnimSlot slots[kSlotCount];
 	Entity *entity;
-	void *animRecords;
+	AnimTableEntry *animRecords;
 	Character *owner;
 	void *morphInfo;
 	void *labialInfo;
@@ -143,40 +151,35 @@ public:
 	int handicapAttacks;
 	int handicapAllowed;
 
-	AnimSet(const char *name);
+	AnimSet(const char *setName);
 	~AnimSet();
 	int parse(const char *entityName, Character *character, void *stream, int fromMemory);
-	void destroyLists();
 };
 
 class LookAt {
 public:
 	uint32 flags;
-	int unk04;
-	int unk08;
+	int posed;
+	int settled;
 	int unk0C;
 	Entity *entity;
-	int unk14;
-	int unk18;
-	int unk1C;
-	int unk20;
-	int unk24;
-	int unk28;
-	uint8 unk2C[36];
+	Vec3 target;
+	Vec3 lastDirection;
+	Matrix3 lastMatrix;
 	float fovX;
 	float fovY;
-	float unk58;
+	float blend;
 	float blendSpeed;
 	int unk60;
 	int unk64;
 	float unk68;
 	Vec3 eye;
 
-	int solveHeadRotation(float, float, float, int, int, int, int, int, int, float *);
+	int solveHeadRotation(Vec3 toTarget, Vec3 forward, Matrix3 *result);
 	static void updateCallback(E3d::BodyPart *part, int time, int frames);
-	static int getStatePtr(LookAt *);
-	static uint32 *setFlag(uint32 *, int, int);
-	static int setTarget(void *, Vec3 *, int, int);
+	static int getStatePtr(LookAt *lookAt);
+	static uint32 *setFlag(uint32 *flagsPointer, int mask, int set);
+	static int setTarget(LookAt *lookAt, Vec3 *point, int unused1, int unused2);
 };
 
 } // End of namespace ZeroComico

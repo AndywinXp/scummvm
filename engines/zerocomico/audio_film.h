@@ -235,7 +235,7 @@ public:
 	int findTextIndex(void *, char *);
 	int registerText(char *, char *);
 	void *findSpeaker(char *);
-	Sound *getTextSample(char *, uint8 *, void *, int);
+	Sound *getTextSample(char *, uint8 *, SpeechEntry **, int);
 	uint8 *playTextSample(char *, uint8 *, SpeechEntry **, int);
 };
 

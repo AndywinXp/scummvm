@@ -24,6 +24,7 @@
 
 #include "common/scummsys.h"
 
+#include "zerocomico/audio_film.h"
 #include "zerocomico/lucifer.h"
 #include "zerocomico/script_engine.h"
 
@@ -40,20 +41,20 @@ public:
 	bool spotCameraPreviousValid;
 	float orbitCameraAngle;
 
-	CameraSystem(ZeroComicoEngine *engine);
+	CameraSystem(ZeroComicoEngine *owner);
 	int updateVisibleZones();
-	float *spotCameraStep(float, int, int, float *);
-	float *orbitCameraStep(int, int, uint32 *, float *, uint32 *);
+	static void spotCameraStep(void *userData, float *parentMatrix, float *parentPosition, float *matrix, float *position, int time, int frames);
+	static void orbitCameraStep(void *userData, float *parentMatrix, float *parentPosition, float *matrix, float *position, int time, int frames);
 };
 
 class CutEvent {
 public:
 	int type;
 	char text[64];
-	int unk44;
-	int unk48;
-	int unk4C;
-	int unk50;
+	int param;
+	SpeechEntry *speechEntries;
+	Sound *sample;
+	int frame;
 	void *buffer;
 	ScriptCode code;
 
@@ -63,42 +64,54 @@ public:
 
 class Cut : public NamedNode {
 public:
+	enum {
+		kMaxEvents = 64,
+		kFlagCode = 1,
+		kFlagSamples = 2,
+		kFlagText = 4,
+		kFlagSamplesLoaded = 8,
+		kModeNormal = 1,
+		kModeOpen = 2
+	};
+
 	int mode;
-	int unk30;
+	int flags;
 	int currentEvent;
 	int32 eventCount;
 	int tick;
 	int unk40;
-	int unk44;
+	int cameraEventCount;
 	int paused;
-	CutEvent events[64];
+	CutEvent events[kMaxEvents];
 	EntitySet *bodySet;
 	Entity *mainBody;
-	int unk2054;
-	int unk2058;
+	Entity *hiddenEntity;
+	Entity *replacementEntity;
 	uint8 unk205C[4];
 	char pathName[128];
 
 	Cut();
 	~Cut();
-	void loadSamples(int);
-	void unloadSamples(int);
-	int close(World *);
-	int parseEvents(char *, int);
-	int load3d(World *, char *, int);
-	static int attachExtraLinks(Cut *);
+	void loadSamples(World *world);
+	void unloadSamples(World *world);
+	int close(World *world);
+	int parseEvents(void *source, int fromMemory);
+	int load3d(World *world, char *path, int skipMask);
+	static int attachExtraLinks(Cut *cut);
 	static void detachExtraLinks();
-	static void start(Cut *, ScriptInstruction *, int, int);
-	static ScriptInstruction *run(Cut *, ScriptInstruction *, int, int);
+	static void start(Cut *cut, ScriptInstruction *instr, int loop, int keepSpeech);
+	static ScriptInstruction *run(Cut *cut, ScriptInstruction *instr, int repeat, int forceEnd);
 };
 
 class CutList {
 public:
 	NamedList list;
+	int starting;
 
-	int clear(World *);
-	int loadFile(World *, char *, int, int);
-	void afterLoad(World *);
+	CutList();
+	int clear(World *world);
+	int loadFile(World *world, char *source, int fromMemory, int loadNow);
+	void afterLoad(World *world);
 };
 
 class GameTick {
@@ -106,12 +119,12 @@ public:
 	ZeroComicoEngine *engine;
 	float ticksPerSecond;
 
-	GameTick(ZeroComicoEngine *engine);
-	void cameraCallback();
-	void logicTickBeforeAnimation();
-	void emptyCallback();
-	void logicTickAfterAnimation();
-	void frame(World *);
+	GameTick(ZeroComicoEngine *owner);
+	static void cameraCallback(int unused);
+	static void logicTickBeforeAnimation(int unused);
+	static void emptyCallback(int unused);
+	static void logicTickAfterAnimation(int unused);
+	void frame(World *world);
 };
 
 } // End of namespace ZeroComico

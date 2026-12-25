@@ -187,4 +187,19 @@ int Speech::trace(const char *, ...) {
 	return 0;
 }
 
+Sound *Speech::getTextSample(char *, uint8 *, SpeechEntry **entries, int) {
+	*entries = nullptr;
+
+	return nullptr;
+}
+
+void Speech::updateTestMode() {
+}
+
+void AudioManager::update(int) {
+}
+
+void AudioManager::setCombatMusic(int) {
+}
+
 } // End of namespace ZeroComico

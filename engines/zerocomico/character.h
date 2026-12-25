@@ -37,6 +37,7 @@ class Character;
 class GameObject;
 class Polygon;
 class Room;
+class SensorDef;
 class Shape;
 class Sound;
 class TextStream;
@@ -235,8 +236,8 @@ public:
 	float takeABreathMax;
 	float takeABreathIncRun;
 	float takeABreathIncRest;
-	int32 sensorCounterA;
-	int32 sensorCounterB;
+	SensorDef *sensorCounterA;
+	SensorDef *sensorCounterB;
 	int sensorState;
 	Polygon *pathPoly;
 	int sensorAnimIndex;

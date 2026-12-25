@@ -316,7 +316,22 @@ int Display::restoreFrame() {
 	return 0;
 }
 
+int Display::onFrame() {
+	return 0;
+}
+
+void Display::resetFrameCounter() {
+}
+
 TextConsole::TextConsole() {
+}
+
+int TextConsole::handleKeys() {
+	return 1;
+}
+
+int MenuInterface::bindSnapshotOverlays() {
+	return 0;
 }
 
 } // End of namespace ZeroComico
