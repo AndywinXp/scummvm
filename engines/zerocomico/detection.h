@@ -56,7 +56,7 @@ public:
 	}
 
 	const char *getOriginalCopyright() const override {
-		return "(C) 2001 Medusa Video";
+		return "(C) 2001 GMM Entertainment";
 	}
 
 	const DebugChannelDef *getDebugChannels() const override {

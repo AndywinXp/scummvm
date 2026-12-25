@@ -1385,6 +1385,7 @@ void ZeroComicoEngine::shutdown() {
 	engine->audioManager->closeSystem();
 
 	if (!engine->shouldQuit()) {
+		ConfMan.setBool("confirm_exit", false, Common::ConfigManager::kTransientDomain);
 		engine->quitGame();
 	}
 }
