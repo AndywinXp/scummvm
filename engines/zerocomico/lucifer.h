@@ -404,8 +404,6 @@ class Lucifer {
 public:
 	char scriptPath[1024];
 	char engineDllPath[256];
-	int logsEnabled;
-	int extraLogsEnabled;
 	float targetFrameRate;
 	E3d::E3dApi *api;
 	ZeroComicoEngine *engine;

@@ -54,9 +54,9 @@ namespace {
 const char *const kExeName = "Zero Comico.exe";
 const int kGameDirDepth = 5;
 const int kProgressBarPeriod = 400;
-const double kProgressBarImageWidth = 800.0;
+const float kProgressBarImageWidth = 800.0f;
 const int kProgressBarImageHeight = 22;
-const double kProgressBarTopRatio = 0.96329999;
+const float kProgressBarTopRatio = 0.96329999f;
 const int kMainplaceCount = 6;
 const int kControlMain = 0;
 const int kControlSecondary = 1;
@@ -66,7 +66,7 @@ const int kResolutionDefault = 1;
 const int kResolutionNative = 3;
 const int32 kNativeMinWidth = 640;
 const int32 kNativeMinHeight = 480;
-const uint32 kNativeResizeDelay = 400;
+const uint32 kNativeResizeDelay = 150;
 
 const char *const mainplaceNames[] = { "Mp0", "Mp1", "Mp2", "Mp3", "Mp4", "Mp5", nullptr };
 const char *const loadListSceneRoomChar[] = { "scene", "room", "char", nullptr };
@@ -212,7 +212,7 @@ ZeroComicoEngine::ZeroComicoEngine(OSystem *syst, const ADGameDescription *gameD
 
 	skipPressed = 0;
 	globalScaling = 0.55000001f;
-	globalScalingInverse = (float)(1.0 / globalScaling);
+	globalScalingInverse = 1.0f / globalScaling;
 	world.clear();
 	mainplaceChangePending = 0;
 	pendingMainplaceName[0] = 0;
@@ -516,6 +516,12 @@ Common::Error ZeroComicoEngine::run() {
 		return Common::Error(Common::kUnsupportedColorMode, "Cannot initialize the 3D graphics");
 	}
 
+	if (g_system->hasFeature(OSystem::kFeatureFilteringMode)) {
+		g_system->beginGFXTransaction();
+		g_system->setFeatureState(OSystem::kFeatureFilteringMode, false);
+		g_system->endGFXTransaction();
+	}
+
 	if (_nativeResolution) {
 		fitNativeSize(g_system->getWidth(), g_system->getHeight(), &width, &height);
 	}
@@ -594,7 +600,7 @@ Common::Error ZeroComicoEngine::loadGameState(int slot) {
 }
 
 float ZeroComicoEngine::metersToUnits(float meters) {
-	return (float)((double)meters * 100.0 * (double)globalScalingInverse);
+	return meters * 100.0f * globalScalingInverse;
 }
 
 float ZeroComicoEngine::frand() {
@@ -612,6 +618,7 @@ void ZeroComicoEngine::runGame() {
 	startTime = wallClockSeconds();
 	keyInput->initActionTable();
 	readConfig("Config.gsc", 0);
+	readLauncherOptions();
 
 	for (int i = 0; mainplaceNames[i]; ++i) {
 		if (scumm_stricmp(mainplaceName, mainplaceNames[i]) == 0) {
@@ -645,6 +652,11 @@ void ZeroComicoEngine::startProgressBar() {
 	progressStop = 0;
 	_progressBarRunning = true;
 	_progressBarDeadline = g_system->getMillis() + kProgressBarPeriod;
+	_e3d->progressHook = ZeroComicoEngine::progressHook;
+}
+
+void ZeroComicoEngine::progressHook() {
+	g_engine->updateProgressBar();
 }
 
 void ZeroComicoEngine::updateProgressBar() {
@@ -654,6 +666,7 @@ void ZeroComicoEngine::updateProgressBar() {
 
 	if (progressStop) {
 		_progressBarRunning = false;
+		_e3d->progressHook = nullptr;
 
 		return;
 	}
@@ -687,11 +700,13 @@ void ZeroComicoEngine::updateProgressBar() {
 			}
 
 			float shown = (float)progressShown;
-			int left = (int)(int64)floor(shown / (double)progressTotal * kProgressBarImageWidth);
-			int right = (int)(int64)ceil((double)current / (double)progressTotal * kProgressBarImageWidth);
-			int barLeft = (int)(int64)floor((double)(int)(int64)((double)lucifer->displayWidth * (shown / (double)progressTotal)));
-			int barTop = (int)(int64)((double)lucifer->displayHeight * kProgressBarTopRatio);
-			int barRight = (int)(int64)ceil((double)(int)(int64)((double)lucifer->displayWidth * ((double)current / (double)progressTotal)));
+			float shownFraction = (float)(shown / (double)progressTotal);
+			float currentFraction = (float)((double)current / (double)progressTotal);
+			int left = (int)(int64)floor(shownFraction * kProgressBarImageWidth);
+			int right = (int)(int64)ceil(currentFraction * kProgressBarImageWidth);
+			int barLeft = (int)(int64)floor((double)(int)(int64)((float)lucifer->displayWidth * shownFraction));
+			int barTop = (int)(int64)((float)lucifer->displayHeight * kProgressBarTopRatio);
+			int barRight = (int)(int64)ceil((double)(int)(int64)((float)lucifer->displayWidth * currentFraction));
 			int barBottom = lucifer->displayHeight;
 
 			image->setRect(left, 0, right, kProgressBarImageHeight, 1);
@@ -728,7 +743,7 @@ void ZeroComicoEngine::pollNativeResize() {
 		return;
 	}
 
-	if (keyInput->gamePaused || !saveManager->isStateStable()) {
+	if (keyInput->gamePaused || !saveManager->isResizeSafe()) {
 		return;
 	}
 
@@ -778,6 +793,12 @@ void ZeroComicoEngine::rebuildDisplay(int32 width, int32 height) {
 		display->captureSurface->free();
 		delete display->captureSurface;
 		display->captureSurface = nullptr;
+	}
+
+	for (Character *character = static_cast<Character *>(world.characters.first); character; character = static_cast<Character *>(character->next)) {
+		if (character->sayTicks > 0 && character->sayShownText) {
+			character->drawSayOverlay();
+		}
 	}
 }
 
@@ -954,7 +975,7 @@ bool ZeroComicoEngine::runMainplaces() {
 		world.prepareShadowMapping();
 		world.addPortalLightsToRoomSets();
 
-		Graphics::FrameLimiter limiter(g_system, kFrameLimit);
+		Graphics::FrameLimiter limiter(g_system, kFrameLimit, false);
 
 		limiter.initialize();
 
@@ -1264,7 +1285,7 @@ int ZeroComicoEngine::readConfig(const char *fileName, int fromMemory) {
 			skipSceneLoad = 1;
 		} else if (scumm_stricmp(token, "GlobalScaling:") == 0) {
 			stream.readFloat(&globalScaling, 0);
-			globalScalingInverse = (float)(1.0 / globalScaling);
+			globalScalingInverse = 1.0f / globalScaling;
 			spotCameraHeight = metersToUnits(0.69999999f);
 			spotCameraDistance = metersToUnits(3.5f);
 			spotCameraArg5 = 30.0f;
@@ -1757,10 +1778,10 @@ FrameTiming::FrameTiming(ZeroComicoEngine *owner) {
 	frameDelta = 0.0;
 	timeFrozenFlag = 0;
 	cpuFrequency = 0.0;
-	lastTimeStamp = 0.0;
-	lastFrameSeconds = 0.0;
-	targetRate = 0.0;
-	ticksPerFrame = 0.0;
+	lastTimeStamp = -1.0;
+	lastFrameSeconds = 1.0;
+	targetRate = 70.0;
+	ticksPerFrame = 1000000.0;
 }
 
 double FrameTiming::readTimeStamp() {

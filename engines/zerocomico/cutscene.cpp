@@ -21,6 +21,7 @@
 
 #include "common/scummsys.h"
 #include "common/str.h"
+#include "common/system.h"
 #include "common/textconsole.h"
 #include "common/util.h"
 
@@ -1242,6 +1243,10 @@ void GameTick::frame(World *gameWorld) {
 			logicTickBeforeAnimation(0);
 		}
 
+		if (engine->fatalExitRequested) {
+			return;
+		}
+
 		if ((!player->interfaceObject || !player->interfaceObject->isOpen) && (!gameWorld->menuInterface || !gameWorld->menuInterface->isOpen) && engine->portalsEnabled) {
 			engine->cameraSystem->updateVisibleZones();
 		}
@@ -1330,10 +1335,8 @@ void GameTick::frame(World *gameWorld) {
 	keyInput->pauseKeyWasDown = keyState[kKeyPause] & kKeyDownMask;
 
 	if ((keyState[kKeySnapshot] & kKeyDownMask) != 0 && !keyInput->snapshotKeyWasDown) {
-		Common::String path = Common::String::format("%s/Save/Snapshot/Snap", engine->gamePath);
-
 		lucifer->setTimeScale(0.0f);
-		lucifer->saveScreenshotNumbered(path.c_str(), -1);
+		g_system->saveScreenshot();
 		lucifer->setTimeScale(ticksPerSecond);
 	}
 

@@ -119,21 +119,27 @@ Segment2::Segment2() {
 }
 
 void Segment2::computeNormal() {
-	normal.x = end.y - start.y;
-	normal.y = start.x - end.x;
+	normal.x = (float)(end.y - start.y);
+	normal.y = (float)(start.x - end.x);
 
-	double magnitude = sqrt(normal.x * normal.x + normal.y * normal.y);
+	float normalXSquared = (float)(normal.x * normal.x);
+	float normalYSquared = (float)(normal.y * normal.y);
+	double magnitude = sqrtf(normalXSquared + normalYSquared);
 
 	if (magnitude != 0.0) {
-		double scaleFactor = 1000.0 / magnitude;
+		double scaleFactor = (float)(1000.0 / magnitude);
 
-		normal.x = scaleFactor * normal.x;
-		normal.y = scaleFactor * normal.y;
+		normal.x = (float)(scaleFactor * normal.x);
+		normal.y = (float)(scaleFactor * normal.y);
 	}
 }
 
 Point2 *Segment2::pointAt(Point2 *result, double parameter) {
-	Point2 point((end.x - start.x) * parameter + start.x, (end.y - start.y) * parameter + start.y);
+	float offsetY = (float)(end.y - start.y);
+	float scaledY = (float)(offsetY * parameter);
+	float offsetX = (float)(end.x - start.x);
+	float scaledX = (float)(offsetX * parameter);
+	Point2 point((float)(scaledX + start.x), (float)(scaledY + start.y));
 
 	*result = point;
 
@@ -141,27 +147,35 @@ Point2 *Segment2::pointAt(Point2 *result, double parameter) {
 }
 
 double Segment2::length() {
-	double deltaX = end.x - start.x;
-	double deltaY = end.y - start.y;
+	double deltaX = (float)(end.x - start.x);
+	double deltaY = (float)(end.y - start.y);
+	float squaredX = (float)(deltaX * deltaX);
+	float squaredY = (float)(deltaY * deltaY);
 
-	return sqrt(deltaX * deltaX + deltaY * deltaY);
+	return sqrtf(squaredX + squaredY);
 }
 
 double Segment2::intersectParam(Segment2 *other, int *parallelFree, int *ahead, double epsilon) {
-	double deltaX = start.x - other->start.x;
-	double deltaY = start.y - other->start.y;
-	double denominator = -((end.x - start.x) * other->normal.x + (end.y - start.y) * other->normal.y);
+	double lengthX = (float)(end.x - start.x);
+	double lengthY = (float)(end.y - start.y);
+	double deltaX = (float)(start.x - other->start.x);
+	double deltaY = (float)(start.y - other->start.y);
+	float lengthXDot = (float)(lengthX * other->normal.x);
+	float lengthYDot = (float)(lengthY * other->normal.y);
+	double denominator = -(float)(lengthXDot + lengthYDot);
 
 	*parallelFree = fabs(denominator) > epsilon;
 
-	double numerator = deltaX * other->normal.x + deltaY * other->normal.y;
+	float deltaXDot = (float)(deltaX * other->normal.x);
+	float deltaYDot = (float)(deltaY * other->normal.y);
+	double numerator = (float)(deltaXDot + deltaYDot);
 
 	if (ahead) {
 		*ahead = numerator > epsilon;
 	}
 
 	if (*parallelFree) {
-		return numerator / denominator;
+		return (float)(numerator / denominator);
 	}
 
 	return 0.0;
@@ -172,7 +186,11 @@ bool Segment2::isFront(Point2 *point, double epsilon) {
 }
 
 int Segment2::classifyPoint(Point2 *point, double epsilon) {
-	double distance = (point->x - start.x) * normal.x + (point->y - start.y) * normal.y;
+	double offsetX = (float)(point->x - start.x);
+	double offsetY = (float)(point->y - start.y);
+	float distanceX = (float)(offsetX * normal.x);
+	float distanceY = (float)(offsetY * normal.y);
+	double distance = (float)(distanceX + distanceY);
 
 	if (distance > epsilon) {
 		return 1;
@@ -279,7 +297,7 @@ Vec3 *Vec3::normalize(Vec3 *result, const Vec3 *v) {
 	if (magnitude == 0.0f) {
 		*result = zero;
 	} else {
-		float k = (float)(1.0 / magnitude);
+		float k = 1.0f / magnitude;
 		Vec3 scaled;
 
 		scale(&scaled, v, k);
@@ -306,7 +324,7 @@ double Vec3::length(const Vec3 *v) {
 		return 0.0;
 	}
 
-	return sqrt((double)squared);
+	return sqrtf(squared);
 }
 
 float Vec3::lengthSquared(const Vec3 *v) {
@@ -412,13 +430,13 @@ float *Vec3::divide(float *result, const float *source, float divisor) {
 }
 
 double Vec3::length() {
-	double squared = x * x + y * y + z * z;
+	float squared = x * x + y * y + z * z;
 
-	if (squared == 0.0) {
+	if (squared == 0.0f) {
 		return 0.0;
 	}
 
-	return sqrt(squared);
+	return sqrtf(squared);
 }
 
 float *Vec3::subtract(Vec3 *result, Vec3 *other) {
@@ -462,22 +480,22 @@ double Vec3::dot(Vec3 *other) {
 }
 
 float *Vec3::normalizeSnapped(Vec3 *result) {
-	double squared = x * x + y * y + z * z;
-	double inverse;
+	float squared = x * x + y * y + z * z;
+	float inverse;
 
-	if (squared == 0.0) {
-		inverse = 0.0;
+	if (squared == 0.0f) {
+		inverse = 0.0f;
 	} else {
-		inverse = sqrt(squared);
+		inverse = sqrtf(squared);
 
-		if (inverse > 0.0) {
-			inverse = 1.0 / inverse;
+		if (inverse > 0.0f) {
+			inverse = 1.0f / inverse;
 		}
 	}
 
-	float newX = (float)(inverse * x);
-	float newY = (float)(inverse * y);
-	float newZ = (float)(inverse * z);
+	float newX = inverse * x;
+	float newY = inverse * y;
+	float newZ = inverse * z;
 
 	if (fabs(newX) == 1.0) {
 		newZ = 0.0f;
@@ -531,14 +549,14 @@ int Matrix3::fromEuler(float angleA, float angleB, float angleC) {
 	float sinCcosB = (float)(sinC * cosB);
 	float cosCcosB = cosC * cosB;
 
-	m[0] = (float)(sinCsinB * sinA + cosCcosB);
-	m[1] = (float)(sinB * sinA * cosC - sinCcosB);
+	m[0] = (float)((float)(sinCsinB * sinA) + cosCcosB);
+	m[1] = (float)((float)((float)(sinB * sinA) * cosC) - sinCcosB);
 	m[2] = (float)(sinB * cosA);
 	m[3] = (float)(sinC * cosA);
 	m[4] = (float)(cosC * cosA);
 	m[5] = (float)-sinA;
-	m[6] = (float)(sinCcosB * sinA - cosC * sinB);
-	m[7] = (float)(cosCcosB * sinA + sinCsinB);
+	m[6] = (float)((float)(sinCcosB * sinA) - (float)(cosC * sinB));
+	m[7] = (float)((float)(cosCcosB * sinA) + sinCsinB);
 	m[8] = cosB * cosA;
 
 	return 0;
@@ -649,14 +667,14 @@ int Matrix3::fromEulerXYZ(float angleA, float angleB, float angleC) {
 	float sinCcosB = (float)(sinC * cosB);
 	float cosCcosB = cosC * cosB;
 
-	m[0] = (float)(sinCsinB * sinA + cosCcosB);
-	m[1] = (float)(sinB * sinA * cosC - sinCcosB);
+	m[0] = (float)((float)(sinCsinB * sinA) + cosCcosB);
+	m[1] = (float)((float)((float)(sinB * sinA) * cosC) - sinCcosB);
 	m[2] = (float)(sinB * cosA);
 	m[3] = (float)(sinC * cosA);
 	m[4] = (float)(cosC * cosA);
 	m[5] = (float)-sinA;
-	m[6] = (float)(sinCcosB * sinA - cosC * sinB);
-	m[7] = (float)(cosCcosB * sinA + sinCsinB);
+	m[6] = (float)((float)(sinCcosB * sinA) - (float)(cosC * sinB));
+	m[7] = (float)((float)(cosCcosB * sinA) + sinCsinB);
 	m[8] = cosB * cosA;
 
 	return 0;
@@ -668,20 +686,19 @@ int Matrix3::fromAxisAngleRodrigues(float axisX, float axisY, float axisZ, float
 	float squareX = axisX * axisX;
 	float squareY = axisY * axisY;
 	float squareZ = axisZ * axisZ;
-	double oneMinusCosine = 1.0 - cosine;
-	double scaledX = oneMinusCosine * axisX;
-	float scaledXFloat = (float)scaledX;
-	float scaledXY = (float)(scaledX * axisY);
-	float scaledYZ = (float)(oneMinusCosine * axisY * axisZ);
-	float scaledXZ = scaledXFloat * axisZ;
+	float oneMinusCosine = 1.0f - cosine;
+	float scaledX = oneMinusCosine * axisX;
+	float scaledXY = scaledX * axisY;
+	float scaledYZ = oneMinusCosine * axisY * axisZ;
+	float scaledXZ = scaledX * axisZ;
 	float sineX = (float)(sine * axisX);
 	float sineY = (float)(sine * axisY);
-	double sineZ = sine * axisZ;
+	float sineZ = (float)(sine * axisZ);
 
 	m[0] = squareX + cosine - squareX * cosine;
-	m[1] = (float)(sineZ + scaledXY);
+	m[1] = sineZ + scaledXY;
 	m[2] = scaledXZ - sineY;
-	m[3] = (float)(scaledXY - sineZ);
+	m[3] = scaledXY - sineZ;
 	m[4] = squareY + cosine - squareY * cosine;
 	m[5] = sineX + scaledYZ;
 	m[6] = sineY + scaledXZ;
@@ -1938,7 +1955,7 @@ LookAt *Entity::createLookAt(int mask, const char *childName, const char *option
 		data->posed = 0;
 		data->settled = 0;
 		data->flags = 0;
-		data->fovX = 144.0f;
+		data->fovX = 140.0f;
 		data->fovY = 170.0f;
 		data->blend = -1.0f;
 		data->blendSpeed = 0.1f;
@@ -2961,10 +2978,10 @@ int Layer::fillRect(float x0, float y0, float x1, float y1) {
 	if (kind == 3) {
 		float rect[4];
 
-		rect[0] = (float)((double)x0 * 0.0099999998);
-		rect[1] = (float)((double)y0 * 0.0099999998);
-		rect[2] = (float)((double)x1 * 0.0099999998);
-		rect[3] = (float)((double)y1 * 0.0099999998);
+		rect[0] = x0 * 0.0099999998f;
+		rect[1] = y0 * 0.0099999998f;
+		rect[2] = x1 * 0.0099999998f;
+		rect[3] = y1 * 0.0099999998f;
 
 		return g_engine->lucifer->api->clearPixmapRect(static_cast<E3d::Pixmap *>(object), rect);
 	}
@@ -3026,12 +3043,12 @@ void Layer::printfAt(Layer *layer, float *x, float *y, const char *format, ...) 
 				g_engine->lucifer->api->initTextContext(pixmap, textFont);
 			}
 
-			float scaledY = (float)((double)*y * 0.0099999998);
-			float scaledX = (float)((double)*x * 0.0099999998);
+			float scaledY = *y * 0.0099999998f;
+			float scaledX = *x * 0.0099999998f;
 
 			g_engine->lucifer->api->drawText(pixmap, buffer, textFont, scaledX, scaledY, 0.0f);
-			*x = (float)((double)textFont->textWidth * 100.0);
-			*y = (float)((double)textFont->textHeight * 100.0);
+			*x = textFont->textWidth * 100.0f;
+			*y = textFont->textHeight * 100.0f;
 		}
 	}
 }
@@ -3629,7 +3646,7 @@ Layer *Scene::getLayer(const char *name, int kind, Layer **slot) {
 			return nullptr;
 		}
 
-		memset(&pixmap->layer, 0, sizeof(pixmap->layer));
+		memset(pixmap->pipeline, 0, sizeof(pixmap->pipeline));
 		pixmap->flags |= 0x80;
 		pixmap->layer.pixmap = pixmap->target;
 		pixmap->layer.renderInterface = e3dScene->selectedRenderInterface;
@@ -3822,8 +3839,6 @@ BodyHandle *Scene::wrapBody(const char *meshName) {
 Lucifer::Lucifer(ZeroComicoEngine *owner) {
 	scriptPath[0] = 0;
 	engineDllPath[0] = 0;
-	logsEnabled = 0;
-	extraLogsEnabled = 0;
 	targetFrameRate = 0.0f;
 	api = nullptr;
 	engine = owner;
@@ -3904,13 +3919,13 @@ int Lucifer::readConfig(const char *text, int fromMemory) {
 				Common::strlcpy(scriptPath, token, sizeof(scriptPath));
 			}
 		} else if (scumm_stricmp(token, "logs") == 0) {
-			logsEnabled = 1;
+			luciferLogsEnabled = 1;
 		} else if (scumm_stricmp(token, "nologs") == 0) {
-			logsEnabled = 0;
+			luciferLogsEnabled = 0;
 		} else if (scumm_stricmp(token, "extralogs") == 0) {
-			extraLogsEnabled = 1;
+			luciferVerboseLogFlag = 1;
 		} else if (scumm_stricmp(token, "noextralogs") == 0) {
-			extraLogsEnabled = 0;
+			luciferVerboseLogFlag = 0;
 		} else if (scumm_stricmp(token, "fps:") == 0) {
 			stream.readFloat(&targetFrameRate, 0);
 		} else if (scumm_stricmp(token, "end.") == 0) {

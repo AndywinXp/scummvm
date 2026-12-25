@@ -84,14 +84,14 @@ int64 SensorBound::compute(Scene *scene, Body *body) {
 	if (count == 0.0f)
 		warning("SensorBound::compute(): no active sensor spheres");
 
-	double inverse = 1.0 / (double)count;
+	float inverse = 1.0f / count;
 	double radius = 0.0;
 
-	accumulated.x = (float)(accumulated.x * inverse);
+	accumulated.x = accumulated.x * inverse;
 	centroid.x = accumulated.x;
-	accumulated.y = (float)(accumulated.y * inverse);
+	accumulated.y = accumulated.y * inverse;
 	centroid.y = accumulated.y;
-	accumulated.z = (float)(accumulated.z * inverse);
+	accumulated.z = accumulated.z * inverse;
 	centroid.z = accumulated.z;
 	setEntry = body->sensorSets.head;
 
@@ -113,7 +113,7 @@ int64 SensorBound::compute(Scene *scene, Body *body) {
 
 				offset = *sphere->center.sub(&difference, &centroid);
 
-				double value = offset.dot(&offset) + (double)sphere->radiusSquared * sphere->mesh->scale.x;
+				float value = (float)offset.dot(&offset) + sphere->radiusSquared * sphere->mesh->scale.x;
 
 				if (value > radius)
 					radius = value;
@@ -187,11 +187,9 @@ double PhysicsEnv::randomUnit() {
 
 void PhysicsEnv::update(Scene *scene, float elapsed, char mask) {
 	if ((mask & 1) != 0) {
-		double total = (double)elapsed + time;
+		time = elapsed + time;
 
-		time = (float)total;
-
-		if (total > 900000.0)
+		if (time > 900000.0f)
 			time = 0.0f;
 	}
 
@@ -347,7 +345,11 @@ float *Force::randomDirection(float *out, PhysicsEnv *environment) {
 	axis = *direction.cross(&scratch, &axis);
 
 	double first = environment->randomUnit();
-	float swing = (float)(first * ((double)angle * 3.141592653589793 * 0.005555555555555556) * 0.5);
+	float degrees = (float)((double)angle * 3.141592653589793);
+
+	degrees = (float)((double)degrees * 0.005555555555555556);
+
+	float swing = (float)(first * degrees) * 0.5f;
 
 	rotation.fromAxisAngle(axis.x, axis.y, axis.z, swing);
 	rotated = *direction.mulMat3To(&scratch, &rotation);
@@ -375,9 +377,9 @@ double Force::randomIntensity(PhysicsEnv *environment) {
 	if (maxIntensity <= intensity)
 		return intensity;
 
-	double fraction = environment->randomUnit();
+	float fraction = (float)environment->randomUnit();
 
-	return (1.0 - fraction) * maxIntensity + fraction * intensity;
+	return (1.0f - fraction) * maxIntensity + fraction * intensity;
 }
 
 Force::Force(char *forceName) : properties(false) {
@@ -481,14 +483,14 @@ bool Force::readProperties(Scene *scene, PhysicsEnv *environment, Tokenizer *tok
 			tokenizer->readFloat(&intensity, 0);
 
 			if (environment->ticksPerSecond != 0.0f)
-				intensity = (float)((double)intensity / ticks * environment->unitsPerMeter);
+				intensity = intensity / ticks * environment->unitsPerMeter;
 		} else if (scumm_stricmp(keyword, "MaxIntensity") == 0) {
 			tokenizer->readFloat(&maxIntensity, 0);
 		} else if (scumm_stricmp(keyword, "MaxIntensity_sec") == 0) {
 			tokenizer->readFloat(&maxIntensity, 0);
 
 			if (environment->ticksPerSecond != 0.0f)
-				maxIntensity = (float)((double)maxIntensity / ticks * environment->unitsPerMeter);
+				maxIntensity = maxIntensity / ticks * environment->unitsPerMeter;
 		} else if (scumm_stricmp(keyword, "IntensityMultiplier") == 0) {
 			tokenizer->readFloat(&intensityMultiplier, 0);
 		} else if (scumm_stricmp(keyword, "Directional") == 0) {
@@ -515,50 +517,54 @@ bool Force::readProperties(Scene *scene, PhysicsEnv *environment, Tokenizer *tok
 }
 
 void Force::prepareStep(PhysicsEnv *environment, float scale) {
-	double lengthSquared = (double)direction.x * direction.x + (double)direction.y * direction.y + (double)direction.z * direction.z;
-	double inverse;
+	float lengthSquared = direction.x * direction.x + direction.y * direction.y + direction.z * direction.z;
+	float inverse;
 
-	if (lengthSquared == 0.0) {
-		inverse = 0.0;
+	if (lengthSquared == 0.0f) {
+		inverse = 0.0f;
 	} else {
-		inverse = sqrt(lengthSquared);
+		inverse = (float)sqrt((double)lengthSquared);
 
-		if (inverse != 0.0)
-			inverse = 1.0 / inverse;
+		if (inverse != 0.0f)
+			inverse = 1.0f / inverse;
 	}
 
-	direction.x = (float)(inverse * direction.x);
-	direction.y = (float)(inverse * direction.y);
-	direction.z = (float)(inverse * direction.z);
+	direction.x = inverse * direction.x;
+	direction.y = inverse * direction.y;
+	direction.z = inverse * direction.z;
 
-	double angleValue = angle;
-	double falloffValue = angleFalloff;
-	double rangeStart = range;
+	float angleValue = angle;
+	float falloffValue = angleFalloff;
+	float rangeStart = range;
 	float rangeEnd = maxRange;
 
-	if (rangeStart != 0.0 && rangeEnd > rangeStart) {
+	if (rangeStart != 0.0f && rangeEnd > rangeStart) {
 		rangeValue = rangeStart;
 		rangeSquared = rangeStart * rangeStart;
-		maxRangeSquared = (double)rangeEnd * rangeEnd;
-		invRangeDelta = 1.0 / (rangeEnd - rangeStart);
+		maxRangeSquared = rangeEnd * rangeEnd;
+		invRangeDelta = 1.0f / (rangeEnd - rangeStart);
 	}
 
-	double firstHalf = angleValue * 3.141592653589793 * 0.005555555555555556 * 0.5;
+	float firstHalf = (float)((double)angleValue * 3.141592653589793);
 
+	firstHalf = (float)((double)firstHalf * 0.005555555555555556);
+	firstHalf = firstHalf * 0.5f;
 	halfAngle1 = firstHalf;
 
-	double secondHalf = falloffValue * 3.141592653589793 * 0.005555555555555556 * 0.5;
+	float secondHalf = (float)((double)falloffValue * 3.141592653589793);
 
+	secondHalf = (float)((double)secondHalf * 0.005555555555555556);
+	secondHalf = secondHalf * 0.5f;
 	halfAngle2 = secondHalf;
-	cosHalfAngle1 = cos(firstHalf);
-	cosHalfAngle2 = cos(secondHalf);
+	cosHalfAngle1 = cos((double)firstHalf);
+	cosHalfAngle2 = cos((double)secondHalf);
 
-	double difference = secondHalf - firstHalf;
+	float difference = secondHalf - firstHalf;
 
-	if (difference <= 0.0)
+	if (difference <= 0.0f)
 		invAngleDelta = 0.0;
 	else
-		invAngleDelta = 1.0 / difference;
+		invAngleDelta = 1.0f / difference;
 
 	positionCopy.x = position.x;
 	positionCopy.y = position.y;
@@ -566,7 +572,7 @@ void Force::prepareStep(PhysicsEnv *environment, float scale) {
 	directionCopy.x = direction.x;
 	directionCopy.y = direction.y;
 	directionCopy.z = direction.z;
-	currentIntensity = (float)(randomIntensity(environment) * scale);
+	currentIntensity = (float)randomIntensity(environment) * scale;
 }
 
 void Force::applyToParticles(PhysicsEnv *environment, ParticleSystem *system, float time) {
@@ -600,57 +606,64 @@ void Force::applyToParticles(PhysicsEnv *environment, ParticleSystem *system, fl
 		for (; particle; particle = particle->next) {
 			offset = *position.sub(&scratch, &particle->position);
 
-			double distanceSquared = offset.dot(&offset);
+			float distanceSquared = (float)offset.dot(&offset);
 			float rangeFactor;
 
 			if (distanceSquared >= maxRangeSquared) {
 				rangeFactor = 0.0f;
 			} else if (distanceSquared <= rangeSquared) {
-				double root;
+				float root;
 
-				if (distanceSquared == 0.0)
-					root = 1.0;
+				if (distanceSquared == 0.0f)
+					root = 1.0f;
 				else
-					root = sqrt(distanceSquared);
+					root = (float)sqrt((double)distanceSquared);
 
 				rangeFactor = 1.0f;
-				invLengthCache = 1.0 / root;
+				invLengthCache = 1.0f / root;
 			} else {
-				double root = sqrt(distanceSquared);
+				float root = (float)sqrt((double)distanceSquared);
 
-				invLengthCache = 1.0 / root;
-				rangeFactor = (float)(1.0 - (root - rangeValue) * invRangeDelta);
+				invLengthCache = 1.0f / root;
+
+				float rangeOffset = (float)((double)root - rangeValue);
+
+				rangeOffset = (float)((double)rangeOffset * invRangeDelta);
+				rangeFactor = 1.0f - rangeOffset;
 			}
 
-			double cosineValue = -offset.dot(&direction) * invLengthCache;
-			float cosine = (float)cosineValue;
-			double angleFactor;
+			float cosine = (float)(-offset.dot(&direction) * invLengthCache);
+			float angleFactor;
 
-			if (cosineValue >= cosHalfAngle1)
-				angleFactor = 1.0;
-			else if (cosine >= cosHalfAngle2)
-				angleFactor = 1.0 - (acos((double)cosine) - halfAngle1) * invAngleDelta;
-			else
-				angleFactor = 0.0;
+			if (cosine >= cosHalfAngle1) {
+				angleFactor = 1.0f;
+			} else if (cosine >= cosHalfAngle2) {
+				float angleOffset = (float)(acos((double)cosine) - halfAngle1);
 
-			if (angleFactor * rangeFactor > 0.0) {
-				double lengthSquared = (double)offset.y * offset.y + (double)offset.z * offset.z + (double)offset.x * offset.x;
-				double inverse;
+				angleOffset = (float)((double)angleOffset * invAngleDelta);
+				angleFactor = 1.0f - angleOffset;
+			} else {
+				angleFactor = 0.0f;
+			}
 
-				if (lengthSquared == 0.0) {
-					inverse = 0.0;
+			if (angleFactor * rangeFactor > 0.0f) {
+				float lengthSquared = offset.y * offset.y + offset.z * offset.z + offset.x * offset.x;
+				float inverse;
+
+				if (lengthSquared == 0.0f) {
+					inverse = 0.0f;
 				} else {
-					inverse = sqrt(lengthSquared);
+					inverse = (float)sqrt((double)lengthSquared);
 
-					if (inverse != 0.0)
-						inverse = 1.0 / inverse;
+					if (inverse != 0.0f)
+						inverse = 1.0f / inverse;
 				}
 
 				float forceScale = currentIntensity;
 
-				offset.x = (float)(inverse * offset.x);
-				offset.y = (float)((double)offset.y * inverse);
-				offset.z = (float)((double)offset.z * inverse);
+				offset.x = inverse * offset.x;
+				offset.y = offset.y * inverse;
+				offset.z = offset.z * inverse;
 
 				float weight = particle->weight;
 
@@ -663,27 +676,26 @@ void Force::applyToParticles(PhysicsEnv *environment, ParticleSystem *system, fl
 		for (; particle; particle = particle->next) {
 			offset = *position.sub(&scratch, &particle->position);
 
-			double cosineValue = -offset.dot(&direction) * invLengthCache;
-			float cosine = (float)cosineValue;
+			float cosine = (float)(-offset.dot(&direction) * invLengthCache);
 
-			if (cosineValue >= cosHalfAngle1 || (cosine >= cosHalfAngle2 && 1.0 - (acos((double)cosine) - halfAngle1) * invAngleDelta > 0.0)) {
-				double lengthSquared = (double)offset.y * offset.y + (double)offset.z * offset.z + (double)offset.x * offset.x;
-				double inverse;
+			if (cosine >= cosHalfAngle1 || (cosine >= cosHalfAngle2 && 1.0f - (float)((double)(float)(acos((double)cosine) - halfAngle1) * invAngleDelta) > 0.0f)) {
+				float lengthSquared = offset.y * offset.y + offset.z * offset.z + offset.x * offset.x;
+				float inverse;
 
-				if (lengthSquared == 0.0) {
-					inverse = 0.0;
+				if (lengthSquared == 0.0f) {
+					inverse = 0.0f;
 				} else {
-					inverse = sqrt(lengthSquared);
+					inverse = (float)sqrt((double)lengthSquared);
 
-					if (inverse != 0.0)
-						inverse = 1.0 / inverse;
+					if (inverse != 0.0f)
+						inverse = 1.0f / inverse;
 				}
 
 				float forceScale = currentIntensity;
 
-				offset.x = (float)(inverse * offset.x);
-				offset.y = (float)((double)offset.y * inverse);
-				offset.z = (float)((double)offset.z * inverse);
+				offset.x = inverse * offset.x;
+				offset.y = offset.y * inverse;
+				offset.z = offset.z * inverse;
 
 				float weight = particle->weight;
 
@@ -753,7 +765,7 @@ int SensorSet::test(Scene *scene, Body *body) {
 					if (otherBody != holder && otherBody->sensorBound != nullptr) {
 						difference = *otherBody->sensorBound->centroid.sub(&scratch, &body->sensorBound->centroid);
 
-						if (body->sensorBound->radiusSquared + otherBody->sensorBound->radiusSquared > difference.dot(&difference)) {
+						if ((float)(body->sensorBound->radiusSquared + otherBody->sensorBound->radiusSquared) > difference.dot(&difference)) {
 							NodeListEntry *setEntry = otherBody->sensorSets.head;
 
 							while (setEntry) {
@@ -1017,7 +1029,7 @@ int SensorSphere::intersects(SensorSphere *other) {
 
 	difference = *((Vec3 *)other->centerPointer)->sub(&scratch, ownCenter);
 
-	float limit = (float)((double)other->mesh->scale.x * other->radiusSquared + (double)mesh->scale.x * radiusSquared);
+	float limit = other->mesh->scale.x * other->radiusSquared + mesh->scale.x * radiusSquared;
 
 	if (difference.dot(&difference) >= limit)
 		return 0;
@@ -1141,11 +1153,11 @@ bool ParticleSystem::parse(Scene *scene, Tokenizer *tokenizer) {
 
 			if (current) {
 				if (current > 1) {
-					double ratio = (double)value / (double)(int)(current - 1);
+					float ratio = (float)((double)value / (double)(int)(current - 1));
 
-					density = (float)ratio;
+					density = ratio;
 
-					if (ratio > 1.0)
+					if (ratio > 1.0f)
 						density = 1.0f;
 				}
 			} else {
@@ -1511,11 +1523,9 @@ bool ParticleSystem::step(Scene *scene, PhysicsEnv *environment, float elapsed) 
 		if (emitterDuration == 0.0f) {
 			density = 0.0f;
 		} else {
-			double remaining = (double)emitterDuration - elapsed;
+			emitterDuration = emitterDuration - elapsed;
 
-			emitterDuration = (float)remaining;
-
-			if (remaining < 0.0) {
+			if (emitterDuration < 0.0f) {
 				emitterDuration = 0.0f;
 				density = 0.0f;
 			}
@@ -1528,10 +1538,10 @@ bool ParticleSystem::step(Scene *scene, PhysicsEnv *environment, float elapsed) 
 		emissionAccumulator = 0.0f;
 
 	int32 total = capacity;
-	uint32 limit = (uint32)(int64)((double)(uint32)(total - 1) * density);
+	uint32 limit = (uint32)(int64)(float)((double)(uint32)(total - 1) * density);
 
-	if (emissionAccumulator >= rateDelay && (uint32)liveCount < (uint32)(int64)((double)(uint32)(total - 1) * density)) {
-		int64 emitCount = (int64)((double)(uint32)rateNum * rateMultiplier);
+	if (emissionAccumulator >= rateDelay && (uint32)liveCount < (uint32)(int64)(float)((double)(uint32)(total - 1) * density)) {
+		int64 emitCount = (int64)(float)((double)(uint32)rateNum * rateMultiplier);
 		bool emitAll = (int32)emitCount == total;
 		int32 emitted = 0;
 		int32 wanted = (int32)emitCount;
@@ -1566,7 +1576,7 @@ bool ParticleSystem::step(Scene *scene, PhysicsEnv *environment, float elapsed) 
 				if (emitAll)
 					vertexIndex = emitted;
 				else
-					vertexIndex = (int64)((double)source->vertexCount * fraction);
+					vertexIndex = (int64)(float)((double)source->vertexCount * fraction);
 
 				Vec3 vertex = *(Vec3 *)&source->vertices[3 * vertexIndex];
 				Vec3 rotated;
@@ -1593,38 +1603,38 @@ bool ParticleSystem::step(Scene *scene, PhysicsEnv *environment, float elapsed) 
 
 			particle->force.z = 0.0f;
 
-			double remainder = 1.0 - fraction;
+			float remainder = 1.0f - fraction;
 
 			particle->force.y = 0.0f;
 			particle->force.x = 0.0f;
 
-			double particleWeight = (double)maxWeight * remainder + (double)fraction * weight + 0.001;
+			float particleWeight = (float)((double)(maxWeight * remainder + fraction * weight) + 0.001);
 
-			particle->weight = (float)particleWeight;
-			particle->invWeight = (float)(1.0 / particleWeight);
+			particle->weight = particleWeight;
+			particle->invWeight = 1.0f / particleWeight;
 
-			double particleLife = (double)maxLife * remainder + (double)fraction * life + 0.001;
+			float particleLife = (float)((double)(maxLife * remainder + fraction * life) + 0.001);
 
-			particle->life = (float)particleLife;
+			particle->life = particleLife;
 
-			double fade = particleLife * endLife.r;
+			float fade = particleLife * endLife.r;
 
-			particle->fadeStart = (float)fade;
-			particle->invFadeStart = (float)(1.0 / fade);
+			particle->fadeStart = fade;
+			particle->invFadeStart = 1.0f / fade;
 
-			float maxR = (float)(remainder * maxColor.r);
-			float maxG = (float)(remainder * maxColor.g);
-			float maxB = (float)(remainder * maxColor.b);
-			double maxA = remainder * maxColor.a;
-			double minR = (double)fraction * color.r;
-			float minG = (float)((double)fraction * color.g);
-			float minB = (float)((double)fraction * color.b);
-			float minA = (float)((double)fraction * color.a);
+			float maxR = remainder * maxColor.r;
+			float maxG = remainder * maxColor.g;
+			float maxB = remainder * maxColor.b;
+			float maxA = remainder * maxColor.a;
+			float minR = fraction * color.r;
+			float minG = fraction * color.g;
+			float minB = fraction * color.b;
+			float minA = fraction * color.a;
 
-			particle->color.r = (float)(minR + maxR);
-			particle->color.g = (float)(maxG + minG);
-			particle->color.b = (float)(maxB + minB);
-			particle->color.a = (float)(maxA + minA);
+			particle->color.r = minR + maxR;
+			particle->color.g = maxG + minG;
+			particle->color.b = maxB + minB;
+			particle->color.a = maxA + minA;
 
 			if (activeHead) {
 				particle->next = activeHead;
@@ -1645,11 +1655,9 @@ bool ParticleSystem::step(Scene *scene, PhysicsEnv *environment, float elapsed) 
 	Particle *previousAlive = nullptr;
 
 	while (current) {
-		double remainingLife = (double)current->life - elapsed;
+		current->life = current->life - elapsed;
 
-		current->life = (float)remainingLife;
-
-		if (remainingLife <= 0.0) {
+		if (current->life <= 0.0f) {
 			bool push = false;
 
 			if (freeStackCount < poolCapacity) {
@@ -1751,12 +1759,13 @@ bool ParticleSystem::step(Scene *scene, PhysicsEnv *environment, float elapsed) 
 				accumulator[1] = live->color.b;
 				accumulator[2] = live->color.a;
 			} else {
-				double blend = (double)live->invFadeStart * live->life;
+				float blend = live->invFadeStart * live->life;
+				float remaining = 1.0f - blend;
 
-				accumulator[2] = (float)(blend * live->color.a + (1.0 - blend) * blendColor.a);
-				*(accumulator - 1) = (float)(blend * live->color.r + (1.0 - blend) * blendColor.r);
-				*accumulator = (float)(blend * live->color.g + (1.0 - blend) * blendColor.g);
-				accumulator[1] = (float)(blend * live->color.b + (1.0 - blend) * blendColor.b);
+				accumulator[2] = blend * live->color.a + remaining * blendColor.a;
+				*(accumulator - 1) = blend * live->color.r + remaining * blendColor.r;
+				*accumulator = blend * live->color.g + remaining * blendColor.g;
+				accumulator[1] = blend * live->color.b + remaining * blendColor.b;
 			}
 
 			live = live->next;

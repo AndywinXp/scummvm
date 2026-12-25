@@ -87,7 +87,7 @@ enum CharacterFlag {
 	kFlagStayCombat = 0x80
 };
 
-const int kObjectScanAutoCameraOnly = -1;
+const int kObjectScanAutoCameraOnly = 0;
 const int kCameraFieldOfView = 1111490560;
 const int kDialogAnswerRepeatable = 1;
 const int kDialogAnswerEndsDialog = 2;
@@ -240,8 +240,8 @@ int Fighter::addExperience(float amount) {
 	experience = amount + experience;
 
 	if (amount >= 0.0f) {
-		gainCounterA = (int32)(int64)((double)gainCounterA + amount);
-		gainCounterB = (int32)(int64)((double)gainCounterB + amount);
+		gainCounterA = (int32)(int64)(float)((double)gainCounterA + amount);
+		gainCounterB = (int32)(int64)(float)((double)gainCounterB + amount);
 
 		if (gainCounterA > 10) {
 			gainCounterA -= 10;
@@ -259,7 +259,7 @@ int Fighter::addExperience(float amount) {
 
 int Fighter::addPower(float amount) {
 	power = amount + power;
-	powerCounter = (int32)(int64)((double)powerCounter + amount);
+	powerCounter = (int32)(int64)(float)((double)powerCounter + amount);
 
 	if (powerCounter >= 10) {
 		powerCounter -= 10;
@@ -270,7 +270,7 @@ int Fighter::addPower(float amount) {
 }
 
 int Fighter::addCounter(float amount) {
-	counter = (int32)(int64)((double)counter + amount);
+	counter = (int32)(int64)(float)((double)counter + amount);
 
 	if (counter >= 50) {
 		powerCounter -= 50;
@@ -331,7 +331,7 @@ Character *FightArbiter::resolve(Character *a, Character *b) {
 	if (totalA == totalB) {
 		winnerCharacter = nullptr;
 		loserCharacter = nullptr;
-	} else if (totalA <= (double)totalB) {
+	} else if (totalA <= totalB) {
 		winnerCharacter = b;
 		loserCharacter = a;
 	} else {
@@ -534,9 +534,9 @@ Character::Character() {
 	attackKeyAccepted = 0;
 	attackReactionLimit = 3;
 	noJump = 0;
-	standbyTicksMin = (int)(int64)(11.0 * engine->gameTick->ticksPerSecond);
-	standbyTicksRange = (int)(int64)(6.0 * engine->gameTick->ticksPerSecond);
-	nextStandbyTime = (int)(int64)(engine->frand() * (double)standbyTicksRange) + standbyTicksMin;
+	standbyTicksMin = (int)(int64)(float)(11.0 * engine->gameTick->ticksPerSecond);
+	standbyTicksRange = (int)(int64)(float)(6.0 * engine->gameTick->ticksPerSecond);
+	nextStandbyTime = (int)(int64)(float)(engine->frand() * (double)standbyTicksRange) + standbyTicksMin;
 	aggressive = 0;
 	skipHitSample = 2.0f;
 	skipHitJump = -1.0f;
@@ -672,7 +672,7 @@ int Character::collidesWithCharacters() {
 			float distance = (float)Vec3::length(&difference);
 			float meters = other->collisionRange + collisionRange;
 
-			if (engine->metersToUnits(meters) >= (double)distance) {
+			if (engine->metersToUnits(meters) >= distance) {
 				if (other != world->mainCharacter) {
 					++pushingCount;
 					pushAccumulated.addAssign(&b);
@@ -866,7 +866,7 @@ int Character::collide(int *blockedByRange) {
 
 									float hitDistance = Vec3::distance(&hitStart, &hit);
 
-									if (hitDistance < (double)limit) {
+									if (hitDistance < limit) {
 										Bsp::setLastWallEdge(edgeEnd.x, edgeEnd.z, edgeStart.x, edgeStart.z);
 										hitObjectEdge = 1;
 										limit = hitDistance;
@@ -898,10 +898,7 @@ int Character::collide(int *blockedByRange) {
 			facing = *Vec3::normalize(&normalized, &facing);
 			wallNormal = *Vec3::normalize(&normalized, &wallNormal);
 
-			float angle = Vec3::dot(&wallNormal, &facing);
-
-			angle = (float)acos((double)angle);
-
+			float angle = (float)acos((double)Vec3::dot(&wallNormal, &facing));
 			if (angle <= 0.34906584f) {
 				if (state == 10 || state == 11) {
 					pushing = 1;
@@ -909,7 +906,7 @@ int Character::collide(int *blockedByRange) {
 			} else {
 				pushing = 0;
 
-				if (kHalfPi - angle > (double)0.08726646f) {
+				if ((float)(kHalfPi - angle) > 0.08726646f) {
 					angle = 1.4835298f;
 				}
 
@@ -1002,7 +999,7 @@ void Character::crossPortal(Character *character) {
 
 		float distanceToMiddle = Vec3::distance(&middle, &current);
 
-		if (Vec3::distance(&flatA, &flatB) / 2.0 >= distanceToMiddle) {
+		if (Vec3::distance(&flatA, &flatB) / 2.0f >= distanceToMiddle) {
 			Point2 portalStart(portal->pointA.x, portal->pointA.z);
 			Point2 portalEnd(portal->pointB.x, portal->pointB.z);
 			Segment2 portalSegment(&portalStart, &portalEnd);
@@ -1132,7 +1129,7 @@ void Character::updateControl(int unused) {
 
 				weight = 1.0;
 			} else {
-				weight = 1.0 - (double)morphCountdown / (double)morphDuration;
+				weight = (double)(float)(1.0 - (double)(float)((double)morphCountdown / (double)morphDuration));
 			}
 
 			engine->world.scene->setMeshMorph(info->payloads[0], info->payloads[morphFrom], info->payloads[morphTo], weight);
@@ -1269,7 +1266,7 @@ int Character::walkToward(int slot, float x, float y, float z) {
 		side = *Vec3::normalize(&scratch, &side);
 		fullAngle = angle;
 
-		if (angle > (double)runPathIncAngle) {
+		if (angle > runPathIncAngle) {
 			angle = runPathIncAngle;
 		}
 
@@ -1281,7 +1278,7 @@ int Character::walkToward(int slot, float x, float y, float z) {
 
 		entity->playAnim(0, 0);
 
-		if (fullAngle > (double)runPathIncAngle) {
+		if (fullAngle > runPathIncAngle) {
 			return 1;
 		}
 
@@ -1329,7 +1326,7 @@ int Character::turnTowardLimited(float x, float y, float z, float limit) {
 	side = *Vec3::cross(&scratch, &facing, &toTarget);
 	side = *Vec3::normalize(&scratch, &side);
 
-	if (angle > (double)limit) {
+	if (angle > limit) {
 		angle = limit;
 	}
 
@@ -1339,7 +1336,7 @@ int Character::turnTowardLimited(float x, float y, float z, float limit) {
 		entity->rotate(2, 0.0f, angle, 0.0f, 0.0f);
 	}
 
-	return angle > (double)limit;
+	return angle > limit;
 }
 
 int Character::startPath(float x, float y, float z, int extraPoints) {
@@ -1662,7 +1659,7 @@ int Character::scanObjects(int) {
 
 					float distance = (float)Vec3::length(&difference);
 
-					if (distance < (double)radius && distance < (double)nearestDistance) {
+					if (distance < radius && distance < nearestDistance) {
 						nearestDistance = distance;
 						nearest = object;
 						target = b;
@@ -1791,6 +1788,68 @@ int Character::clearSayQueue(int keepOverlay) {
 	return 1;
 }
 
+void Character::drawSayOverlay() {
+	ZeroComicoEngine *engine = g_engine;
+	CharacterCombat *combat = engine->characterCombat;
+
+	if (!combat->sayOverlay) {
+		return;
+	}
+
+	float iconWidth = 0.0f;
+	float iconHeight = 0.0f;
+
+	combat->sayOverlay->fillRect(0.0f, 0.0f, 100.0f, 100.0f);
+
+	SpeechIcon *icon = nullptr;
+
+	if (animSet && animSet->speechIcon) {
+		icon = animSet->speechIcon;
+	} else if (!animSet && speechIcon) {
+		icon = speechIcon;
+	}
+
+	if (icon) {
+		if (engine->lucifer->displayHeight == 0) {
+			warning("Character::drawSayOverlay(): display height is zero");
+		} else {
+			if (engine->lucifer->displayWidth <= 800) {
+				iconWidth = icon->rect[2];
+			} else {
+				iconWidth = (float)((double)(float)((double)(float)(icon->rect[2] * 800.0) * (double)engine->lucifer->api->uiScale) / (double)engine->lucifer->displayHeight);
+			}
+
+			iconHeight = (float)((double)(float)((double)engine->lucifer->displayWidth * iconWidth) / (double)engine->lucifer->displayHeight);
+		}
+
+		icon->setRect(0.0f, 0.0f, iconWidth, iconHeight);
+	}
+
+	SpeechPanel *panel = nullptr;
+
+	if (animSet && animSet->speechPanel) {
+		panel = animSet->speechPanel;
+	} else if (!animSet && speechPanel) {
+		panel = speechPanel;
+	}
+
+	if (panel) {
+		float textY = 1.0f;
+		float textX = 15.0f;
+
+		Layer::printfAt(combat->sayOverlay, &textX, &textY, sayCurrentText);
+		textY = (float)((double)(float)((double)(float)((double)textY / 100.0) * 33.0) + 5.0);
+
+		if (iconHeight + 2.0f > textY) {
+			textY = iconHeight + 2.0f;
+		}
+
+		panel->setRect(0.0f, 0.0f, 100.0f, textY);
+	}
+
+	Layer::printfColored(combat->sayOverlay, 15.0f, 1.0f, (int)speechColor, sayCurrentText);
+}
+
 int Character::say(char *text, int, int force, int arg) {
 	ZeroComicoEngine *engine = g_engine;
 	CharacterCombat *combat = engine->characterCombat;
@@ -1838,65 +1897,12 @@ int Character::say(char *text, int, int force, int arg) {
 
 		sayCurrentText = reinterpret_cast<char *>(engine->speech->playTextSample(name, reinterpret_cast<uint8 *>(sayCurrentText), &sayEntries, 1));
 
-		if (combat->sayOverlay) {
-			float iconWidth = 0.0f;
-			float iconHeight = 0.0f;
-
-			combat->sayOverlay->fillRect(0.0f, 0.0f, 100.0f, 100.0f);
-
-			SpeechIcon *icon = nullptr;
-
-			if (animSet && animSet->speechIcon) {
-				icon = animSet->speechIcon;
-			} else if (!animSet && speechIcon) {
-				icon = speechIcon;
-			}
-
-			if (icon) {
-				if (engine->lucifer->displayHeight == 0) {
-					warning("Character::say(): display height is zero");
-				} else {
-					if (engine->lucifer->displayWidth <= 800) {
-						iconWidth = icon->rect[2];
-					} else {
-						iconWidth = (float)(icon->rect[2] * 800.0 * (double)engine->lucifer->api->uiScale / (double)engine->lucifer->displayHeight);
-					}
-
-					iconHeight = (float)((double)engine->lucifer->displayWidth * iconWidth / (double)engine->lucifer->displayHeight);
-				}
-
-				icon->setRect(0.0f, 0.0f, iconWidth, iconHeight);
-			}
-
-			SpeechPanel *panel = nullptr;
-
-			if (animSet && animSet->speechPanel) {
-				panel = animSet->speechPanel;
-			} else if (!animSet && speechPanel) {
-				panel = speechPanel;
-			}
-
-			if (panel) {
-				float textY = 1.0f;
-				float textX = 15.0f;
-
-				Layer::printfAt(combat->sayOverlay, &textX, &textY, sayCurrentText);
-				textY = (float)((double)textY / 100.0 * 33.0 + 5.0);
-
-				if (iconHeight + 2.0 > textY) {
-					textY = (float)(iconHeight + 2.0);
-				}
-
-				panel->setRect(0.0f, 0.0f, 100.0f, textY);
-			}
-
-			Layer::printfColored(combat->sayOverlay, 15.0f, 1.0f, (int)speechColor, sayCurrentText);
-		}
+		drawSayOverlay();
 
 		if (sayEntries && sayEntries->sample) {
 			sayTicks = sayEntries->sample->getLength();
 		} else {
-			sayTicks = (int)(int64)((double)strlen(sayCurrentText) * speechScale * engine->gameTick->ticksPerSecond);
+			sayTicks = (int)(int64)(float)((double)(float)((double)strlen(sayCurrentText) * speechScale) * engine->gameTick->ticksPerSecond);
 
 			if (sayTicks <= 210) {
 				sayTicks = 210;
@@ -2202,9 +2208,7 @@ int Character::placeAlongVector(Shape *shape) {
 	direction = *Vec3::normalize(&scratch, &direction);
 
 	Vec3 forward(0.0f, 0.0f, -1.0f);
-	float angle = Vec3::dot(&forward, &direction);
-
-	angle = (float)acos((double)angle);
+	float angle = (float)acos((double)Vec3::dot(&forward, &direction));
 
 	Vec3 side;
 
@@ -2223,7 +2227,7 @@ int Character::placeAlongVector(Shape *shape) {
 	Vec3 scale;
 
 	entity->getPosition(&scale);
-	placed.y = (float)((double)animStart.y * (double)scale.y + (double)placed.y);
+	placed.y = animStart.y * scale.y + placed.y;
 	entity->setVector(&placed, 0);
 	entity->rotateByVector(3, &direction, 0.0f);
 	position = placed;
@@ -2290,7 +2294,9 @@ int Character::setYInterpolatedOnVector(Shape *shape) {
 		int unusedParallel;
 		double along = shapeSegment.intersectParam(&probe, &unusedParallel, nullptr, kWalkEpsilon);
 
-		current.y = (float)((double)startPoint.y + ((double)endPoint.y - (double)startPoint.y) * along);
+		float rise = endPoint.y - startPoint.y;
+
+		current.y = startPoint.y + (float)((double)rise * along);
 
 		Vec3 scale;
 
@@ -2300,7 +2306,7 @@ int Character::setYInterpolatedOnVector(Shape *shape) {
 
 		placed.x = current.x;
 		placed.z = current.z;
-		placed.y = (float)((double)animStart.y * (double)scale.y + (double)current.y);
+		placed.y = animStart.y * scale.y + current.y;
 		entity->setVector(&placed, 0);
 		position = placed;
 		snapshotPosition = placed;
@@ -2337,7 +2343,7 @@ int Character::setYFromShape(Shape *shape) {
 	entity->getPosition(&scale);
 	placed.x = current.x;
 	placed.z = current.z;
-	placed.y = (float)((double)animStart.y * (double)scale.y + (double)current.y);
+	placed.y = animStart.y * scale.y + current.y;
 	entity->setVector(&placed, 0);
 	position = placed;
 	snapshotPosition = placed;
@@ -2367,7 +2373,7 @@ int Character::setPosition(float x, float y, float z, int useAnimStart) {
 		Vec3 scale;
 
 		entity->getPosition(&scale);
-		y = (float)((double)animStart.y * (double)scale.y + (double)y);
+		y = animStart.y * scale.y + y;
 	}
 
 	Vec3 placed(x, y, z);
@@ -2394,7 +2400,7 @@ void Character::updateEnergy() {
 			addEnergyTicks = 0;
 			energy = energy + addEnergy;
 
-			if (energy > (double)maxEnergy) {
+			if (energy > maxEnergy) {
 				energy = maxEnergy;
 			}
 		}
@@ -2404,7 +2410,7 @@ void Character::updateEnergy() {
 				energyLevels->lastEnergy = energy;
 
 				for (int i = 0; i < energyLevels->count; ++i) {
-					if (energy >= 0.0f && (1.0 - energyLevels->samples[i].level) * maxEnergy >= energy) {
+					if (energy >= 0.0f && (1.0f - energyLevels->samples[i].level) * maxEnergy >= energy) {
 						float nextLevel;
 
 						if (maxEnergy == 0.0f) {
@@ -2421,17 +2427,17 @@ void Character::updateEnergy() {
 							nextLevel = energyLevels->samples[i + 1].level;
 						}
 
-						float fraction = (float)(1.0 - (double)energy / (double)maxEnergy);
+						float fraction = 1.0f - energy / maxEnergy;
 						float intervalFrom = energyLevels->samples[i].intervalFrom;
 						float level = energyLevels->samples[i].level;
 
-						if ((double)nextLevel - (double)level == 0.0) {
+						if (nextLevel - level == 0.0f) {
 							warning("Character::updateEnergy(): energy levels of character %s have the same level", name);
 
 							break;
 						}
 
-						energyLevels->intervalTicks = (int32)(int64)(((double)energyLevels->samples[i].intervalTo - (double)intervalFrom) * (((double)fraction - (double)level) / ((double)nextLevel - (double)level)) + (double)intervalFrom);
+						energyLevels->intervalTicks = (int32)(int64)((energyLevels->samples[i].intervalTo - intervalFrom) * ((fraction - level) / (nextLevel - level)) + intervalFrom);
 						energyLevels->intervalTicks = 70 * energyLevels->intervalTicks / 1000;
 					}
 				}
@@ -2543,7 +2549,7 @@ int Character::startPushAway() {
 			float distance = (float)Vec3::length(&difference);
 			float meters = other->collisionRange + collisionRange;
 
-			if (engine->metersToUnits(meters) >= (double)distance) {
+			if (engine->metersToUnits(meters) >= distance) {
 				otherLastGood = other->lastGoodPosition;
 				found = 1;
 			}
@@ -2555,7 +2561,7 @@ int Character::startPushAway() {
 	}
 
 	pushFrames = 10;
-	pushStep = (float)(engine->metersToUnits(0.2f) / (double)pushFrames);
+	pushStep = (float)((double)engine->metersToUnits(0.2f) / (double)pushFrames);
 
 	Vec3 away;
 	Vec3 scratch;
@@ -3104,7 +3110,7 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 			float degrees;
 
 			stream->readFloat(&degrees, 0);
-			runPathIncAngle = (float)((double)degrees * 3.141592653589793 / 180.0);
+			runPathIncAngle = (float)((double)(float)((double)degrees * 3.141592653589793) / 180.0);
 		} else if (scumm_stricmp(token, "EnergyLevel") == 0) {
 			if (!energyLevels) {
 				energyLevels = new EnergySampleList();
@@ -3150,10 +3156,10 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 			float seconds;
 
 			stream->readFloat(&seconds, 0);
-			standbyTicksMin = (int)(int64)((double)seconds * (double)ticksPerSecond);
+			standbyTicksMin = (int)(int64)(float)((double)seconds * (double)ticksPerSecond);
 			stream->readFloat(&seconds, 0);
-			standbyTicksRange = (int)(int64)((double)seconds * (double)ticksPerSecond);
-			nextStandbyTime = (int)(int64)(engine->frand() * (double)standbyTicksRange) + standbyTicksMin;
+			standbyTicksRange = (int)(int64)(float)((double)seconds * (double)ticksPerSecond);
+			nextStandbyTime = (int)(int64)(float)(engine->frand() * (double)standbyTicksRange) + standbyTicksMin;
 		} else if (scumm_stricmp(token, "SkipHitSample:") == 0) {
 			stream->readFloat(&skipHitSample, 0);
 		} else if (scumm_stricmp(token, "SkipHitJump:") == 0) {
@@ -3324,8 +3330,8 @@ void Character::updateCpu() {
 		idleTicks = 0;
 	}
 
-	if (state == 64 || state == 31 || engine->metersToUnits(2.0f) <= (double)distanceToMain || !autoWalk) {
-		if (state == 64 || state == 31 || engine->metersToUnits(4.0f) < (double)distanceToMain || !autoWalk) {
+	if (state == 64 || state == 31 || engine->metersToUnits(2.0f) <= distanceToMain || !autoWalk) {
+		if (state == 64 || state == 31 || engine->metersToUnits(4.0f) < distanceToMain || !autoWalk) {
 			aggressive = 0;
 		}
 	} else {
@@ -3336,10 +3342,10 @@ void Character::updateCpu() {
 		if (attackKeyAccepted > attackReactionLimit) {
 			float jumpReach = attackRange + addJumpRange;
 
-			if (engine->metersToUnits(jumpReach) > (double)distanceToMain) {
+			if (engine->metersToUnits(jumpReach) > distanceToMain) {
 				attackKeyAccepted = 0;
 				pushFrames = 15;
-				pushStep = (float)(engine->metersToUnits(jumpLength) / (double)pushFrames);
+				pushStep = (float)((double)engine->metersToUnits(jumpLength) / (double)pushFrames);
 
 				Vec3 forward;
 				Vec3 scratch;
@@ -3347,9 +3353,9 @@ void Character::updateCpu() {
 				entity->getForwardVector(&forward);
 				pushDirection = *Vec3::scale(&scratch, &forward, -1.0f);
 
-				int attackIndex = (int)(int64)(engine->frand() * (double)animSet->attackCount);
+				int attackIndex = (int)(int64)(float)(engine->frand() * (double)animSet->attackCount);
 
-				attackDelayCounter = (int32)(int64)(engine->frand() * (double)(attackDelayMax - attackDelayMin)) + attackDelayMin;
+				attackDelayCounter = (int32)(int64)(float)(engine->frand() * (double)(attackDelayMax - attackDelayMin)) + attackDelayMin;
 
 				if (attackIndex + 92 >= 100) {
 					warning("Character::updateCpu(): attack animation %d of character %s is out of range", attackIndex, name);
@@ -3369,8 +3375,8 @@ void Character::updateCpu() {
 	switch (state) {
 	case 0:
 		if (autoWalk) {
-			if (engine->metersToUnits(pathRange) <= (double)distanceToMain || engine->metersToUnits(attackRange) >= (double)distanceToMain) {
-				if (engine->metersToUnits(pathRange) <= (double)distanceToMain && pathPoly) {
+			if (engine->metersToUnits(pathRange) <= distanceToMain || engine->metersToUnits(attackRange) >= distanceToMain) {
+				if (engine->metersToUnits(pathRange) <= distanceToMain && pathPoly) {
 					if (!pathPoly->pointCount) {
 						break;
 					}
@@ -3406,7 +3412,7 @@ void Character::updateCpu() {
 		}
 
 		if (autoWalk) {
-			if (engine->metersToUnits(attackRange) >= (double)distanceToMain) {
+			if (engine->metersToUnits(attackRange) >= distanceToMain) {
 				if (mainCharacter->state == 64) {
 					if (entity->getAnimStatus() != 2) {
 						playStateAnim(this, slots->animIndex[0], 0);
@@ -3416,7 +3422,7 @@ void Character::updateCpu() {
 
 					mainCharacter->entity->getVector(&mainPosition, 0);
 
-					float turnLimit = (float)(animSet->turnSpeedStop * 3.141592653589793 / 180.0);
+					float turnLimit = (float)((double)(float)(animSet->turnSpeedStop * 3.141592653589793) / 180.0);
 
 					turnTowardLimited(mainPosition.x, mainPosition.y, mainPosition.z, turnLimit);
 
@@ -3433,15 +3439,15 @@ void Character::updateCpu() {
 							attackPauseCounter = 0;
 						}
 					} else if ((attackDelayCounter <= 1 || slots->animIndex[0] == -1) && !engine->busyThisTick && (animSet->attackCount || slots[82].animIndex[0] != -1)) {
-						int pause = (int)(int64)(engine->frand() * (double)(attackPauseMax - attackPauseMin)) + attackPauseMin;
+						int pause = (int)(int64)(float)(engine->frand() * (double)(attackPauseMax - attackPauseMin)) + attackPauseMin;
 
 						if (pause == attackPauseMin) {
 							playStateAnim(this, slots->animIndex[0], 0);
-							attackPauseCounter = (int32)(int64)(engine->frand() * (double)(attackPauseLengthMax - attackPauseLengthMin)) + attackPauseLengthMin;
+							attackPauseCounter = (int32)(int64)(float)(engine->frand() * (double)(attackPauseLengthMax - attackPauseLengthMin)) + attackPauseLengthMin;
 						} else {
-							int attackIndex = (int)(int64)(engine->frand() * (double)animSet->attackCount);
+							int attackIndex = (int)(int64)(float)(engine->frand() * (double)animSet->attackCount);
 
-							attackDelayCounter = (int32)(int64)(engine->frand() * (double)(attackDelayMax - attackDelayMin)) + attackDelayMin;
+							attackDelayCounter = (int32)(int64)(float)(engine->frand() * (double)(attackDelayMax - attackDelayMin)) + attackDelayMin;
 
 							if (attackIndex + 92 >= 100) {
 								warning("Character::updateCpu(): attack animation %d of character %s is out of range", attackIndex, name);
@@ -3454,7 +3460,7 @@ void Character::updateCpu() {
 								Vec3 scratch;
 
 								pushFrames = 10;
-								pushStep = (float)(engine->metersToUnits(baseJumpLength) / (double)pushFrames);
+								pushStep = (float)((double)engine->metersToUnits(baseJumpLength) / (double)pushFrames);
 								entity->getForwardVector(&forward);
 								pushDirection = *Vec3::scale(&scratch, &forward, -1.0f);
 							}
@@ -3468,7 +3474,7 @@ void Character::updateCpu() {
 			++idleTicks;
 
 			if (slots->animIndex[0] == -1) {
-				nextStandbyTime = (int)(int64)(engine->frand() * (double)standbyTicksRange) + standbyTicksMin;
+				nextStandbyTime = (int)(int64)(float)(engine->frand() * (double)standbyTicksRange) + standbyTicksMin;
 
 				if (slots[specialStandbyIndex + 12].animIndex[0] == -1) {
 					playStateAnim(this, slots->animIndex[0], 0);
@@ -3491,7 +3497,7 @@ void Character::updateCpu() {
 
 		mainCharacter->entity->getVector(&mainPosition, 0);
 
-		float turnLimit = (float)(animSet->turnSpeedWalk * 3.141592653589793 / 180.0);
+		float turnLimit = (float)((double)(float)(animSet->turnSpeedWalk * 3.141592653589793) / 180.0);
 
 		turnTowardLimited(mainPosition.x, mainPosition.y, mainPosition.z, turnLimit);
 
@@ -3502,7 +3508,7 @@ void Character::updateCpu() {
 		}
 
 		if (noJump || jumpDelayCounter) {
-			if (engine->metersToUnits(attackRange) > (double)distanceToMain) {
+			if (engine->metersToUnits(attackRange) > distanceToMain) {
 				playStateAnim(this, slots->animIndex[0], 0);
 
 				break;
@@ -3510,19 +3516,19 @@ void Character::updateCpu() {
 		} else {
 			float jumpReach = attackRange + addJumpRange;
 
-			if (engine->metersToUnits(jumpReach) > (double)distanceToMain) {
+			if (engine->metersToUnits(jumpReach) > distanceToMain) {
 				Vec3 forward;
 				Vec3 scratch;
 
-				jumpDelayCounter = (int32)(int64)(engine->frand() * (double)(jumpDelayMax - jumpDelayMin)) + jumpDelayMin;
+				jumpDelayCounter = (int32)(int64)(float)(engine->frand() * (double)(jumpDelayMax - jumpDelayMin)) + jumpDelayMin;
 				pushFrames = 15;
-				pushStep = (float)(engine->metersToUnits(jumpLength) / (double)pushFrames);
+				pushStep = (float)((double)engine->metersToUnits(jumpLength) / (double)pushFrames);
 				entity->getForwardVector(&forward);
 				pushDirection = *Vec3::scale(&scratch, &forward, -1.0f);
 
-				int attackIndex = (int)(int64)(engine->frand() * (double)animSet->attackCount);
+				int attackIndex = (int)(int64)(float)(engine->frand() * (double)animSet->attackCount);
 
-				attackDelayCounter = (int32)(int64)(engine->frand() * (double)(attackDelayMax - attackDelayMin)) + attackDelayMin;
+				attackDelayCounter = (int32)(int64)(float)(engine->frand() * (double)(attackDelayMax - attackDelayMin)) + attackDelayMin;
 
 				if (attackIndex + 92 >= 100) {
 					warning("Character::updateCpu(): attack animation %d of character %s is out of range", attackIndex, name);
@@ -3621,7 +3627,7 @@ void Character::updateCpu() {
 
 	case 82:
 		if (entity->getAnimStatus() != 2) {
-			int roll = (int)(int64)(engine->frand() * 3.0);
+			int roll = (int)(int64)(float)(engine->frand() * 3.0);
 
 			if (roll == 1) {
 				playStateAnim(this, slots[83].animIndex[0], 83);
@@ -3640,7 +3646,7 @@ void Character::updateCpu() {
 		break;
 
 	case 88:
-		if (seesMain && engine->metersToUnits(pathRange) > (double)distanceToMain) {
+		if (seesMain && engine->metersToUnits(pathRange) > distanceToMain) {
 			state = 90;
 		} else {
 			if (!waypoints || waypointIndex < 0) {
@@ -3895,11 +3901,11 @@ void Character::updatePlayer(int) {
 			}
 
 			if (isActionDown(kActionTurnRight)) {
-				float turnAngle = (float)((double)animSet->turnSpeedBack / 2.0 * kPi / 180.0);
+				float turnAngle = (float)((double)(float)((double)(float)((double)animSet->turnSpeedBack / 2.0) * kPi) / 180.0);
 
 				entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 			} else if (isActionDown(kActionTurnLeft)) {
-				float turnAngle = (float)(-(double)animSet->turnSpeedBack * kPi / 180.0);
+				float turnAngle = (float)((double)(float)(-(double)animSet->turnSpeedBack * kPi) / 180.0);
 
 				entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 			}
@@ -3910,7 +3916,7 @@ void Character::updatePlayer(int) {
 
 			float step = 0.2f;
 
-			if ((double)backstep.y - (double)step >= 0.0) {
+			if (backstep.y - step >= 0.0f) {
 				state = 2;
 				entity->rotate(2, 0.0f, step, 0.0f, 0.0f);
 			} else {
@@ -3963,7 +3969,7 @@ void Character::updatePlayer(int) {
 		}
 
 		if (isActionDown(kActionTurnLeft)) {
-			float turnAngle = (float)(-(double)animSet->turnSpeedStop * kPi / 180.0);
+			float turnAngle = (float)((double)(float)(-(double)animSet->turnSpeedStop * kPi) / 180.0);
 
 			entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 		} else {
@@ -3987,7 +3993,7 @@ void Character::updatePlayer(int) {
 		}
 
 		if (isActionDown(kActionTurnRight)) {
-			float turnAngle = (float)((double)animSet->turnSpeedStop * kPi / 180.0);
+			float turnAngle = (float)((double)(float)((double)animSet->turnSpeedStop * kPi) / 180.0);
 
 			entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 		} else {
@@ -4014,11 +4020,11 @@ void Character::updatePlayer(int) {
 			}
 
 			if (isActionDown(kActionTurnRight)) {
-				float turnAngle = (float)((double)animSet->turnSpeedWalk * kPi / 180.0);
+				float turnAngle = (float)((double)(float)((double)animSet->turnSpeedWalk * kPi) / 180.0);
 
 				entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 			} else if (isActionDown(kActionTurnLeft)) {
-				float turnAngle = (float)(-(double)animSet->turnSpeedWalk * kPi / 180.0);
+				float turnAngle = (float)((double)(float)(-(double)animSet->turnSpeedWalk * kPi) / 180.0);
 
 				entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 			}
@@ -4063,11 +4069,11 @@ void Character::updatePlayer(int) {
 		}
 
 		if (isActionDown(kActionTurnRight)) {
-			float turnAngle = (float)((double)animSet->turnSpeedRun * kPi / 180.0);
+			float turnAngle = (float)((double)(float)((double)animSet->turnSpeedRun * kPi) / 180.0);
 
 			entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 		} else if (isActionDown(kActionTurnLeft)) {
-			float turnAngle = (float)(-(double)animSet->turnSpeedRun * kPi / 180.0);
+			float turnAngle = (float)((double)(float)(-(double)animSet->turnSpeedRun * kPi) / 180.0);
 
 			entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 		}
@@ -4360,13 +4366,13 @@ void Character::updatePlayer(int) {
 		}
 
 		if (isActionDown(kActionTurnRightCombat)) {
-			float turnAngle = (float)((double)animSet->turnSpeedStop * kPi / 180.0);
+			float turnAngle = (float)((double)(float)((double)animSet->turnSpeedStop * kPi) / 180.0);
 
 			entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 		}
 
 		if (isActionDown(kActionTurnLeftCombat)) {
-			float turnAngle = (float)(-(double)animSet->turnSpeedStop * kPi / 180.0);
+			float turnAngle = (float)((double)(float)(-(double)animSet->turnSpeedStop * kPi) / 180.0);
 
 			entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 		}
@@ -4675,7 +4681,7 @@ void Character::updatePlayer(int) {
 				}
 
 				if (++idleTicks > nextStandbyTime) {
-					nextStandbyTime = (int)(int64)(engine->frand() * (double)standbyTicksRange) + standbyTicksMin;
+					nextStandbyTime = (int)(int64)(float)(engine->frand() * (double)standbyTicksRange) + standbyTicksMin;
 					playStateAnim(this, slots[specialStandbyIndex + 12].animIndex[0], specialStandbyIndex + 12);
 				}
 
@@ -4850,7 +4856,7 @@ int Character::updatePlayerAfterAnimation() {
 	}
 
 	if (skipObjects) {
-		if (!engine->busyThisTick && combat->idleTicks > (int)(int64)(40.0 * engine->gameTick->ticksPerSecond)) {
+		if (!engine->busyThisTick && combat->idleTicks > (int)(int64)(float)(40.0 * engine->gameTick->ticksPerSecond)) {
 			if (combat->textTableStandBy) {
 				say(combat->textTableStandBy->next(), 0, 0, 1);
 			}
@@ -4928,7 +4934,7 @@ Dialog *Character::runDialog(World *) {
 			if (speaker) {
 				speaker->say(currentSentence->text, 0, 0, 1);
 
-				int ticks = (int)(int64)((double)currentSentence->textLength * speaker->speechScale * engine->gameTick->ticksPerSecond);
+				int ticks = (int)(int64)(float)((double)(float)((double)currentSentence->textLength * speaker->speechScale) * engine->gameTick->ticksPerSecond);
 
 				if (ticks < 140) {
 					ticks = 140;
@@ -5037,7 +5043,7 @@ Dialog *Character::runDialog(World *) {
 				char *line = reinterpret_cast<char *>(engine->speech->playTextSample(name, reinterpret_cast<uint8 *>(answer->text), nullptr, 0));
 
 				engine->textOverlay->measureText(&textWidth, &textHeight, line);
-				textY = (float)((double)textY - ((double)textHeight + 1.0));
+				textY = textY - (textHeight + 1.0f);
 			}
 		}
 
@@ -5083,10 +5089,10 @@ Dialog *Character::runDialog(World *) {
 				warning("Character::runDialog(): an answer of character %s has no text", name);
 			}
 
-			int ticks = (int)(int64)((double)(int)(int64)((double)(chosenAnswer->text ? strlen(chosenAnswer->text) : 0) * speechScale) * engine->gameTick->ticksPerSecond);
+			int ticks = (int)(int64)(float)((double)(int)(int64)(float)((double)(chosenAnswer->text ? strlen(chosenAnswer->text) : 0) * speechScale) * engine->gameTick->ticksPerSecond);
 
-			if (ticks < (int)(int64)(2.0 * engine->gameTick->ticksPerSecond)) {
-				ticks = (int)(int64)(2.0 * engine->gameTick->ticksPerSecond);
+			if (ticks < (int)(int64)(float)(2.0 * engine->gameTick->ticksPerSecond)) {
+				ticks = (int)(int64)(float)(2.0 * engine->gameTick->ticksPerSecond);
 			}
 
 			sayTicks = ticks;

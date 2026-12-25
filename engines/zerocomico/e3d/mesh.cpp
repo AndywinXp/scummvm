@@ -190,8 +190,8 @@ bool Mesh::applyBlend() {
 		otherVertices = morphPartnerB->vertices;
 
 	if (baseVertices != otherVertices) {
-		float inverseWeight = 1.0 - morphWeight;
-		float weight = morphWeight;
+		float inverseWeight = (float)(1.0 - morphWeight);
+		float weight = (float)morphWeight;
 
 		for (int i = 0; i < vertexCount + 8; i++) {
 			Vec3 baseVertex;
@@ -546,21 +546,21 @@ int Mesh::computeBounds() {
 	maximum.add(&sum, &minimum);
 	sum.scale(&center, 0.5f);
 
-	double extentX = maximum.x - minimum.x;
-	double extentY = maximum.y - minimum.y;
+	float extentX = maximum.x - minimum.x;
+	float extentY = maximum.y - minimum.y;
 
 	boundCenter = center;
 
-	double extentZ = maximum.z - minimum.z;
-	double lengthSquared = extentZ * extentZ + extentY * extentY + extentX * extentX;
-	double length;
+	float extentZ = maximum.z - minimum.z;
+	float lengthSquared = extentZ * extentZ + extentY * extentY + extentX * extentX;
+	float length;
 
-	if (lengthSquared == 0.0)
-		length = 0.0;
+	if (lengthSquared == 0.0f)
+		length = 0.0f;
 	else
-		length = sqrt(lengthSquared);
+		length = (float)sqrt(lengthSquared);
 
-	double radius = length * 0.5;
+	float radius = length * 0.5f;
 
 	boundRadius = radius;
 	boundRadiusSquared = radius * radius;
@@ -726,22 +726,22 @@ int Mesh::computeNormals() {
 		int first = 3 * indices[0];
 		int second = 3 * indices[1];
 		int third = 3 * indices[2];
-		double edgeOneX = vertices[second] - vertices[first];
-		double edgeTwoX = vertices[third] - vertices[first];
-		double edgeOneY = vertices[second + 1] - vertices[first + 1];
-		double edgeTwoY = vertices[third + 1] - vertices[first + 1];
-		double edgeOneZ = vertices[second + 2] - vertices[first + 2];
-		double edgeTwoZ = vertices[third + 2] - vertices[first + 2];
+		float edgeOneX = vertices[second] - vertices[first];
+		float edgeTwoX = vertices[third] - vertices[first];
+		float edgeOneY = vertices[second + 1] - vertices[first + 1];
+		float edgeTwoY = vertices[third + 1] - vertices[first + 1];
+		float edgeOneZ = vertices[second + 2] - vertices[first + 2];
+		float edgeTwoZ = vertices[third + 2] - vertices[first + 2];
 		float normalX = edgeOneZ * edgeTwoY - edgeTwoZ * edgeOneY;
 		float normalY = edgeTwoZ * edgeOneX - edgeOneZ * edgeTwoX;
-		double normalZ = edgeOneY * edgeTwoX - edgeTwoY * edgeOneX;
-		double length = sqrt(normalZ * normalZ + normalY * normalY + normalX * normalX);
-		if (length != 0.0)
-			length = 1.0 / length;
+		float normalZ = edgeOneY * edgeTwoX - edgeTwoY * edgeOneX;
+		float length = (float)sqrt(normalZ * normalZ + normalY * normalY + normalX * normalX);
+		if (length != 0.0f)
+			length = 1.0f / length;
 
 		float unitX = length * normalX;
 		float unitY = length * normalY;
-		double unitZ = normalZ * length;
+		float unitZ = normalZ * length;
 
 		indices += 3;
 		normals[first] = unitX + normals[first];
@@ -989,7 +989,7 @@ void Mesh::updateTransform(Scene *scene, Camera *camera) {
 		if ((flags & 0x40000) != 0) {
 			depth = static_cast<MeshSprite *>(attachment)->update(scene, camera);
 			if (depth > camera->farDepth)
-				camera->farDepth = depth;
+				camera->farDepth = (float)depth;
 
 			return;
 		}
@@ -1013,12 +1013,19 @@ void Mesh::updateTransform(Scene *scene, Camera *camera) {
 	if ((flags & 0x20000) == 0) {
 		depth = projectBounds(camera);
 		if (camera && depth > camera->farDepth)
-			camera->farDepth = depth;
+			camera->farDepth = (float)depth;
 	}
 }
 
 double Mesh::projectBounds(Camera *camera) {
 	if (!currentProjectedVertices || vertexCount == 0) {
+		setFlags(1024);
+
+		return -1.0;
+	}
+
+	if (currentPass < 0 || currentPass > 2) {
+		warning("Mesh::projectBounds(): invalid pass %d", currentPass);
 		setFlags(1024);
 
 		return -1.0;
@@ -1076,7 +1083,7 @@ double Mesh::projectBounds(Camera *camera) {
 			if (depth < (double)minDepth)
 				minDepth = depth;
 
-			double inverseDepth = 1.0 / depth;
+			float inverseDepth = 1.0f / depth;
 
 			screen.z = inverseDepth;
 			screen.x = inverseDepth * passCorners[i].x + api->viewport.centerX;
@@ -1119,13 +1126,9 @@ double Mesh::projectBounds(Camera *camera) {
 		allOutside &= code;
 	}
 
-	if (currentPass < 0 || currentPass > 2) {
-		warning("Mesh::projectBounds(): invalid pass %d", currentPass);
-	} else {
-		(&maxZ.x)[currentPass] = maxDepth;
-		(&minZ.x)[currentPass] = minDepth;
-		(&midZ.x)[currentPass] = (minDepth + maxDepth) * 0.5;
-	}
+	(&maxZ.x)[currentPass] = maxDepth;
+	(&minZ.x)[currentPass] = minDepth;
+	(&midZ.x)[currentPass] = (minDepth + maxDepth) * 0.5f;
 
 	Vec3 cornerSum;
 	Vec3 firstWorld;
@@ -1238,16 +1241,17 @@ int Mesh::collectSortedTriangles(int *count, void *records) {
 		ProjectedVertex *c = &projected[indices[2]];
 		int combined = c->outcode | b->outcode | a->outcode;
 		if ((b->outcode & a->outcode & c->outcode) == 0 && (combined & 0x10) == 0
-			&& (b->y - c->y) * (a->x - c->x) - (b->x - c->x) * (a->y - c->y) < 0.0) {
+			&& (b->y - c->y) * (a->x - c->x) - (b->x - c->x) * (a->y - c->y) < 0.0f) {
 			*codes = combined;
 
-			double divisor = ((double)c->w + b->w + a->w) * 0.3333333;
+			float depthSum = c->w + b->w + a->w;
+			float divisor = (float)((double)depthSum * 0.3333333);
 			int64 key = 0;
 
-			if (divisor == 0.0)
+			if (divisor == 0.0f)
 				warning("Mesh::collectSortedTriangles(): zero depth in mesh %s", name);
 			else
-				key = (int64)(4095.0 - 4096.0 / divisor);
+				key = (int64)(4095.0f - 4096.0f / divisor);
 
 			sortRecords[i].depthKey = (uint16)(key & 0xFFF);
 			*list = &sortRecords[i];
@@ -1337,10 +1341,10 @@ int MeshSprite::create(Mesh *source) {
 }
 
 double MeshSprite::update(Scene *scene, Camera *camera) {
-	float halfWidth = width * 0.5;
+	float halfWidth = width * 0.5f;
 	float centerX = 0.0f;
 	float centerY = 0.0f;
-	float halfHeight = -(height * 0.5);
+	float halfHeight = -(height * 0.5f);
 	Vec3 delta;
 
 	mesh->clearFlags(1536);
@@ -1348,10 +1352,10 @@ double MeshSprite::update(Scene *scene, Camera *camera) {
 	if (useUvRect) {
 		camera->target.sub(&delta, &camera->source);
 		mesh->workTranslation.set(0.0f, 0.0f, 0.0f);
-		halfWidth = ((double)uvRect[2] - uvRect[0]) * 0.005f;
-		centerX = (double)uvRect[0] * 0.01f + halfWidth;
-		halfHeight = ((double)uvRect[3] - uvRect[1]) * 0.005f;
-		centerY = (double)uvRect[1] * 0.01f + halfHeight;
+		halfWidth = (uvRect[2] - uvRect[0]) * 0.005f;
+		centerX = uvRect[0] * 0.01f + halfWidth;
+		halfHeight = (uvRect[3] - uvRect[1]) * 0.005f;
+		centerY = uvRect[1] * 0.01f + halfHeight;
 	} else {
 		mesh->position.sub(&delta, &camera->source);
 		mesh->workTranslation = delta;

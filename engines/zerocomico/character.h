@@ -339,6 +339,7 @@ public:
 	void stopSay();
 	int clearSayQueue(int keepOverlay);
 	int say(char *text, int unused, int force, int arg);
+	void drawSayOverlay();
 	int examineOrOperateObject(GameObject *object, int examine, int unused);
 	int runTriggerScripts(int unused);
 	int setAnimSet(AnimSet *newAnimSet);

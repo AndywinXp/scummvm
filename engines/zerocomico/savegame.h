@@ -99,6 +99,7 @@ public:
 	int writeMainplaceIndex(const char *fileName, const char *mainplaceText);
 	const char *readMainplaceIndex(const char *fileName, int *index);
 	bool isStateStable() const;
+	bool isResizeSafe() const;
 	bool requestLoad(int slot);
 };
 

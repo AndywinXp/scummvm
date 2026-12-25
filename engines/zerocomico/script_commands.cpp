@@ -223,9 +223,9 @@ ScriptInstruction *ScriptCommands::cmdSelMouse(ScriptCode *script, ScriptInstruc
 	ZeroComicoEngine *engine = g_engine;
 	float percentX = (float)((double)(100 * engine->mouseX) / (double)engine->lucifer->displayWidth);
 	float percentY = (float)((double)(100 * engine->mouseY) / (double)engine->lucifer->displayHeight);
-	double centerX = instr->args[0].getNumber();
-	double centerY = instr->args[1].getNumber();
-	double halfSize = instr->args[2].getNumber();
+	float centerX = instr->args[0].getNumber();
+	float centerY = instr->args[1].getNumber();
+	float halfSize = instr->args[2].getNumber();
 
 	engine->scriptEngine->condition = engine->mouseButtonA && centerX - halfSize < percentX && centerX + halfSize > percentX && centerY - halfSize < percentY && centerY + halfSize > percentY;
 	return instr->next;
@@ -697,7 +697,7 @@ void ScriptCommands::registerCmdIfMainCharDistance() {
 
 ScriptInstruction *ScriptCommands::cmdIfMainCharDistance(ScriptCode *script, ScriptInstruction *instr) {
 	Character *character = instr->character;
-	if ((double)g_engine->metersToUnits(instr->args[0].getFloat()) > (double)character->distanceToMain) {
+	if (g_engine->metersToUnits(instr->args[0].getFloat()) > character->distanceToMain) {
 		return instr->next;
 	}
 
@@ -1030,7 +1030,7 @@ ScriptInstruction *ScriptCommands::cmdOpendoorActang(ScriptCode *script, ScriptI
 		return instr->next;
 	}
 
-	g_engine->doorSequence.parameters.actAngle[index] = (float)((double)instr->args[1].getFloat() * kPi / 180.0);
+	g_engine->doorSequence.parameters.actAngle[index] = (float)((double)(float)((double)instr->args[1].getFloat() * kPi) / 180.0);
 	return instr->next;
 }
 
@@ -1045,7 +1045,7 @@ ScriptInstruction *ScriptCommands::cmdOpendoorChang(ScriptCode *script, ScriptIn
 		return instr->next;
 	}
 
-	g_engine->doorSequence.parameters.changeAngle[index] = (float)((double)instr->args[1].getFloat() * kPi / 180.0);
+	g_engine->doorSequence.parameters.changeAngle[index] = (float)((double)(float)((double)instr->args[1].getFloat() * kPi) / 180.0);
 	return instr->next;
 }
 
@@ -1090,7 +1090,7 @@ ScriptInstruction *ScriptCommands::cmdOpendoorDDA(ScriptCode *script, ScriptInst
 		return instr->next;
 	}
 
-	g_engine->doorSequence.parameters.dda[index] = (float)((double)instr->args[1].getFloat() * kPi / 180.0);
+	g_engine->doorSequence.parameters.dda[index] = (float)((double)(float)((double)instr->args[1].getFloat() * kPi) / 180.0);
 	return instr->next;
 }
 
@@ -1099,7 +1099,7 @@ void ScriptCommands::registerCmdOpendoorASA() {
 }
 
 ScriptInstruction *ScriptCommands::cmdOpendoorASA(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->doorSequence.parameters.asa = (float)((double)instr->args[0].getFloat() * kPi / 180.0);
+	g_engine->doorSequence.parameters.asa = (float)((double)(float)((double)instr->args[0].getFloat() * kPi) / 180.0);
 	return instr->next;
 }
 
@@ -1658,13 +1658,13 @@ ScriptInstruction *ScriptCommands::cmdMapCursorstate(ScriptCode *script, ScriptI
 
 			character->entity->getVector(&position, 0);
 
-			double minimumX = instr->args[2].getNumber();
-			double maximumX = instr->args[4].getNumber();
-			double minimumY = instr->args[3].getNumber();
-			double maximumY = instr->args[5].getNumber();
-			float percentY = (float)(((double)position.z - minimumY) / (maximumY - minimumY) * 100.0 + scriptEngine->mapCursorOriginOffsetY);
-			float percentX = (float)(((double)position.x - minimumX) / (maximumX - minimumX) * 100.0);
-			float originX = (float)((double)percentX + scriptEngine->mapCursorOriginOffsetX);
+			float minimumX = instr->args[2].getNumber();
+			float maximumX = instr->args[4].getNumber();
+			float minimumY = instr->args[3].getNumber();
+			float maximumY = instr->args[5].getNumber();
+			float percentY = (position.z - minimumY) / (maximumY - minimumY) * 100.0f + scriptEngine->mapCursorOriginOffsetY;
+			float percentX = (position.x - minimumX) / (maximumX - minimumX) * 100.0f;
+			float originX = percentX + scriptEngine->mapCursorOriginOffsetX;
 
 			overlay->setOrigin(originX, percentY);
 			overlay->setState(0, 1);
@@ -2399,9 +2399,9 @@ void ScriptCommands::registerCmdRnd() {
 }
 
 ScriptInstruction *ScriptCommands::cmdRnd(ScriptCode *script, ScriptInstruction *instr) {
-	int64 value = (int64)((double)g_engine->frand() * instr->args[1].getNumber());
+	int64 value = (int64)(g_engine->frand() * instr->args[1].getNumber());
 	if ((double)value == instr->args[1].getNumber()) {
-		value = (int64)((double)instr->args[1].getNumber() - 1.0);
+		value = (int64)(float)((double)instr->args[1].getNumber() - 1.0);
 	}
 
 	instr->args[0].setNumber((float)value);
@@ -2625,7 +2625,7 @@ ScriptInstruction *ScriptCommands::cmdCopyrtEeafAbs(ScriptCode *script, ScriptIn
 	AnimTableEntry *entry = &source->animTable[instr->args[2].getInteger()];
 
 	target->setScaledVector(&entry->startPosition);
-	rotation.fromEuler(0.0f, (float)((double)instr->args[3].getFloat() * kPi / 180.0), 0.0f);
+	rotation.fromEuler(0.0f, (float)((double)(float)((double)instr->args[3].getFloat() * kPi) / 180.0), 0.0f);
 	target->setMatrix(3, &rotation);
 	instr->script->lastEntity = target;
 	return instr->next;
@@ -2664,7 +2664,7 @@ ScriptInstruction *ScriptCommands::cmdCopyrtOffset(ScriptCode *script, ScriptIns
 	base->getVector(&basePosition, 0);
 	difference = *Vec3::subtract(&scratch, &referenceEntry->startPosition, &baseEntries->startPosition);
 	referenceMatrix = referenceEntry->startMatrix;
-	yaw.fromEuler(0.0f, (float)((double)instr->args[4].getFloat() * kPi / 180.0), 0.0f);
+	yaw.fromEuler(0.0f, (float)((double)(float)((double)instr->args[4].getFloat() * kPi) / 180.0), 0.0f);
 	offset = *yaw.transform(&offsetOut, &difference);
 	combined.multiply(&yaw, &referenceMatrix);
 	target->setVector(Vec3::add(&sum, &basePosition, &offset), 0);
@@ -2689,7 +2689,7 @@ ScriptInstruction *ScriptCommands::cmdCopyrtEef(ScriptCode *script, ScriptInstru
 
 	source->getVector(&position, 0);
 	target->setVector(&position, 0);
-	rotation.fromEuler(0.0f, (float)((double)instr->args[2].getFloat() * kPi / 180.0), 0.0f);
+	rotation.fromEuler(0.0f, (float)((double)(float)((double)instr->args[2].getFloat() * kPi) / 180.0), 0.0f);
 	target->setMatrix(3, &rotation);
 	instr->script->lastEntity = target;
 	return instr->next;
@@ -2742,7 +2742,7 @@ ScriptInstruction *ScriptCommands::cmdSetCharPos2DEntity(ScriptCode *script, Scr
 		Matrix3 rotation;
 
 		character->entity->setVector(&position, 0);
-		rotation.fromEuler(0.0f, (float)((double)instr->args[2].getNumber() * kPi / 180.0), 0.0f);
+		rotation.fromEuler(0.0f, (float)((double)(float)((double)instr->args[2].getNumber() * kPi) / 180.0), 0.0f);
 		character->entity->setMatrix(3, &rotation);
 		character->position = position;
 		character->snapshotPosition = position;
@@ -2824,7 +2824,7 @@ ScriptInstruction *ScriptCommands::cmdUpdateCharScale(ScriptCode *script, Script
 	entity->getPosition(&scale);
 	entity->getVector(&position, 0);
 	position.y = shape->a.y;
-	position.y = (float)((double)startPosition.y * scale.y + position.y);
+	position.y = startPosition.y * scale.y + position.y;
 	entity->setVector(&position, 0);
 	character->position = position;
 	character->snapshotPosition = position;
@@ -3093,7 +3093,7 @@ void ScriptCommands::registerCmdSetEntityRotation() {
 ScriptInstruction *ScriptCommands::cmdSetEntityRotation(ScriptCode *script, ScriptInstruction *instr) {
 	Entity *entity = instr->world->scene->findEntity(instr->args[0].getString());
 	if (entity) {
-		entity->rotate(3, 0.0f, (float)((double)instr->args[1].getFloat() * kPi / 180.0), 0.0f, 0.0f);
+		entity->rotate(3, 0.0f, (float)((double)(float)((double)instr->args[1].getFloat() * kPi) / 180.0), 0.0f, 0.0f);
 	}
 
 	return instr->next;
@@ -3157,7 +3157,7 @@ ScriptInstruction *ScriptCommands::cmdSetfocusOffsetEaef(ScriptCode *script, Scr
 
 	reference->getVector(&referencePosition, 0);
 	difference = *Vec3::subtract(&scratch, &targetEntry->startPosition, &referenceEntries->startPosition);
-	yaw.fromEuler(0.0f, (float)((double)instr->args[3].getFloat() * kPi / 180.0), 0.0f);
+	yaw.fromEuler(0.0f, (float)((double)(float)((double)instr->args[3].getFloat() * kPi) / 180.0), 0.0f);
 	offset = *yaw.transform(&offsetOut, &difference);
 	target->setVector(Vec3::add(&sum, &referencePosition, &offset), 0);
 	target->setMatrix(3, &yaw);
@@ -3420,7 +3420,7 @@ void ScriptCommands::registerCmdIfCobjstate() {
 ScriptInstruction *ScriptCommands::cmdIfCobjstate(ScriptCode *script, ScriptInstruction *instr) {
 	GameObject *object = instr->args[0].getCharacter()->findObject(instr->args[1].getString());
 	if (!object) {
-		g_engine->debugLog->fatalError("Cant Find obj %s executing the %s script", instr->args[1].getString(), instr->character->name);
+		g_engine->debugLog->fatalError("Cant Find obj %s executing the %s script", instr->args[0].getCharacter()->name, instr->character->name);
 		return instr->next;
 	}
 
@@ -3646,14 +3646,9 @@ void ScriptCommands::registerCmdCsayTextable() {
 ScriptInstruction *ScriptCommands::cmdCsayTextable(ScriptCode *script, ScriptInstruction *instr) {
 	Character *character = instr->args[0].getCharacter();
 	TextTable *table = static_cast<TextTable *>(g_engine->textTableList.find(instr->args[1].getString()));
-	int32 line = (int32)(int64)((double)g_engine->frand() * instr->args[2].getNumber());
+	int32 line = (int32)(int64)(g_engine->frand() * instr->args[2].getNumber());
 	if (table && line < table->lineCount) {
-		if (line < 0) {
-			warning("ScriptCommands::cmdCsayTextable(): negative line %d", line);
-			return instr->next;
-		}
-
-		character->say(const_cast<char *>(table->getLine(line)), 0, 0, 0);
+		character->say(const_cast<char *>(table->getLine((uint32)line)), 0, 0, 0);
 	}
 
 	return instr->next;
@@ -3668,12 +3663,7 @@ ScriptInstruction *ScriptCommands::cmdCsayFromTextable(ScriptCode *script, Scrip
 	TextTable *table = static_cast<TextTable *>(g_engine->textTableList.find(instr->args[1].getString()));
 	int32 line = (int32)(int64)instr->args[2].getNumber();
 	if (table && line < table->lineCount) {
-		if (line < 0) {
-			warning("ScriptCommands::cmdCsayFromTextable(): negative line %d", line);
-			return instr->next;
-		}
-
-		character->say(const_cast<char *>(table->getLine(line)), 0, 0, 0);
+		character->say(const_cast<char *>(table->getLine((uint32)line)), 0, 0, 0);
 	}
 
 	return instr->next;
@@ -3749,7 +3739,7 @@ void ScriptCommands::registerCmdStartWork() {
 ScriptInstruction *ScriptCommands::cmdStartWork(ScriptCode *script, ScriptInstruction *instr) {
 	Character *character = instr->args[0].getCharacter();
 	if (character) {
-		character->timerHook = (int)((int64)((double)instr->args[1].getFloat() * 70.0) + g_engine->display->frameCount);
+		character->timerHook = (int)((int64)(float)((double)instr->args[1].getFloat() * 70.0) + g_engine->display->frameCount);
 	} else {
 		g_engine->debugLog->logError("non trovo il character %s", "(null)");
 	}
@@ -3843,7 +3833,7 @@ ScriptInstruction *ScriptCommands::cmdIfobjininv(ScriptCode *script, ScriptInstr
 	Character *character = instr->args[0].getCharacter();
 	GameObject *object = character->findObject(instr->args[1].getString());
 	if (!object) {
-		g_engine->debugLog->fatalError("Cant Find obj %s executing the %s script", instr->args[1].getString(), instr->character->name);
+		g_engine->debugLog->fatalError("Cant Find obj %s executing the %s script", character->name, instr->character->name);
 		return instr->next;
 	}
 
@@ -3948,7 +3938,7 @@ ScriptInstruction *ScriptCommands::cmdSubobjininv(ScriptCode *script, ScriptInst
 		Interface *interfaceObject = character->interfaceObject;
 		if (interfaceObject->centerIndex > index || (index == character->inventory.itemCount - 1 && index && interfaceObject->centerIndex == index)) {
 			--interfaceObject->centerIndex;
-			interfaceObject->startAngle = (float)((double)interfaceObject->startAngle - 360.0 / (double)interfaceObject->slotCount * kPi / 180.0);
+			interfaceObject->startAngle = (float)((double)interfaceObject->startAngle - (double)(float)((double)(float)((double)(float)(360.0 / (double)interfaceObject->slotCount) * kPi) / 180.0));
 		}
 
 		character->inventory.removeItem(index);
@@ -4235,7 +4225,7 @@ void ScriptCommands::registerCmdWaitTime() {
 
 ScriptInstruction *ScriptCommands::cmdWaitTime(ScriptCode *script, ScriptInstruction *instr) {
 	if (instr->script->waitCounter == ScriptCode::kWaitIdle) {
-		instr->script->waitCounter = (int)(int64)((double)instr->args[0].getNumber() * g_engine->gameTick->ticksPerSecond);
+		instr->script->waitCounter = (int)(int64)(float)((double)instr->args[0].getNumber() * g_engine->gameTick->ticksPerSecond);
 	}
 
 	instr->script->waitCounter -= g_engine->display->framesSinceReset;
@@ -5300,7 +5290,7 @@ ScriptInstruction *ScriptCommands::cmdMenuSlide(ScriptCode *script, ScriptInstru
 	}
 
 	Layer::printfColored(options, scriptEngine->menuX, scriptEngine->menuY, scriptEngine->menuTextColor, "%s", instr->args[2].getString());
-	scriptEngine->menuY = (float)((double)scriptEngine->menuY + (double)scriptEngine->menuLineStep + 4.0);
+	scriptEngine->menuY = scriptEngine->menuY + scriptEngine->menuLineStep + 4.0f;
 	Layer::printfColored(options, scriptEngine->menuX, scriptEngine->menuY, scriptEngine->menuTextColor, "%s", bar);
 	scriptEngine->menuY = scriptEngine->menuY + scriptEngine->menuLineStep;
 

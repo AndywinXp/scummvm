@@ -66,6 +66,7 @@ const uint32 kJfxHeaderSize = 12;
 const uint32 kTgaHeaderSize = 18;
 const int kTgaDescriptorTopLeft = 0x20;
 const int kLayerKindPixmap = 3;
+const int kLayerLookupPixmap = 9;
 const int kStateOperating = 29;
 const int16 kThumbnailWidth = 160;
 const int16 kThumbnailHeight = 120;
@@ -1681,11 +1682,11 @@ bool SaveGame::saveScreenSnapshot(int slot) {
 	}
 
 	if (!scriptEngine->snapshotOverlayLayer) {
-		scriptEngine->snapshotOverlayLayer = scene->getLayer("overlay_snapshot", kLayerKindPixmap, &scriptEngine->snapshotOverlayLayer);
+		scriptEngine->snapshotOverlayLayer = scene->getLayer("overlay_snapshot", kLayerLookupPixmap, &scriptEngine->snapshotOverlayLayer);
 	}
 
 	if (!scriptEngine->screenOverlayLayer) {
-		scriptEngine->screenOverlayLayer = scene->getLayer("overlay_screen", kLayerKindPixmap, &scriptEngine->screenOverlayLayer);
+		scriptEngine->screenOverlayLayer = scene->getLayer("overlay_screen", kLayerLookupPixmap, &scriptEngine->screenOverlayLayer);
 	}
 
 	if (!scriptEngine->snapshotOverlayLayer || !scriptEngine->screenOverlayLayer) {
@@ -1902,6 +1903,16 @@ bool SaveManager::isStateStable() const {
 	}
 
 	return !world->mainCharacter->interfaceObject || !world->mainCharacter->interfaceObject->isOpen;
+}
+
+bool SaveManager::isResizeSafe() const {
+	const World *world = &engine->world;
+
+	if (engine->cutRunningPrevTick && world->mainCharacter && world->currentRoom && world->scene && !engine->mainplaceChangePending && !engine->loadState && !engine->loadSlotRequested && !engine->saveSlotRequested && !engine->namedSaveRequested) {
+		return true;
+	}
+
+	return isStateStable();
 }
 
 bool SaveManager::requestLoad(int slot) {

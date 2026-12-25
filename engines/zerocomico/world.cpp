@@ -139,8 +139,8 @@ int Polygon::containsXZ(float x, float y, float z) {
 	int32 previous = pointCount - 1;
 
 	for (int32 i = 0; i < pointCount; ++i) {
-		if (((double)points[i].z <= (double)z && (double)z < (double)points[previous].z) || ((double)points[previous].z <= (double)z && (double)z < (double)points[i].z)) {
-			if (((double)points[previous].x - (double)points[i].x) * ((double)z - (double)points[i].z) / ((double)points[previous].z - (double)points[i].z) + (double)points[i].x > (double)x) {
+		if ((points[i].z <= z && z < points[previous].z) || (points[previous].z <= z && z < points[i].z)) {
+			if ((points[previous].x - points[i].x) * (z - points[i].z) / (points[previous].z - points[i].z) + points[i].x > x) {
 				inside = !inside;
 			}
 		}
@@ -213,6 +213,8 @@ Shape *Shape::createReversedPortal(Shape *shape) {
 
 	if (*source) {
 		++source;
+	} else {
+		warning("Shape::createReversedPortal(): name %s has no two parts", shape->name);
 	}
 
 	length = 0;
@@ -223,6 +225,8 @@ Shape *Shape::createReversedPortal(Shape *shape) {
 
 	if (*source) {
 		++source;
+	} else {
+		warning("Shape::createReversedPortal(): name %s has no two parts", shape->name);
 	}
 
 	secondPart[length] = 0;
@@ -523,7 +527,7 @@ int Bsp::pointStateAtNode(BspNode *node, Point2 *point, double epsilon) {
 	if (side) {
 		Segment2 toStart(&edge.start, point);
 		Segment2 toEnd(&edge.end, point);
-		double reach = edge.length() + epsilon;
+		double reach = (double)(float)(edge.length() + epsilon);
 
 		if (toStart.length() > reach || toEnd.length() > reach) {
 			int *indexList;
@@ -539,7 +543,7 @@ int Bsp::pointStateAtNode(BspNode *node, Point2 *point, double epsilon) {
 				}
 
 				Segment2 candidate(&points[edges[polygonEdge].first], &points[edges[polygonEdge].second]);
-				double candidateReach = candidate.length() + epsilon;
+				double candidateReach = (double)(float)(candidate.length() + epsilon);
 				Segment2 candidateToStart(&candidate.start, point);
 				Segment2 candidateToEnd(&candidate.end, point);
 
@@ -982,9 +986,11 @@ void PathGraph::nearestWallHit(WalkMap *walkMap, Segment2 segment, float limit) 
 
 					edge.pointAt(&hit, alongEdge);
 
-					float distance = (float)((hit.x - segment.start.x) * (hit.x - segment.start.x) + (hit.y - segment.start.y) * (hit.y - segment.start.y));
+					float deltaX = (float)(hit.x - segment.start.x);
+					float deltaY = (float)(hit.y - segment.start.y);
+					float distance = deltaX * deltaX + deltaY * deltaY;
 
-					if ((double)distance < (double)limit) {
+					if (distance < limit) {
 						Bsp::setLastWallEdge((float)segment.end.x, (float)segment.end.y, (float)segment.start.x, (float)segment.start.y);
 						limit = distance;
 					}
@@ -1026,9 +1032,11 @@ void PathGraph::nearestWallHit(WalkMap *walkMap, Segment2 segment, float limit) 
 
 						edge.pointAt(&hit, alongEdge);
 
-						float distance = (float)((hit.x - segment.start.x) * (hit.x - segment.start.x) + (hit.y - segment.start.y) * (hit.y - segment.start.y));
+						float deltaX = (float)(hit.x - segment.start.x);
+						float deltaY = (float)(hit.y - segment.start.y);
+						float distance = deltaX * deltaX + deltaY * deltaY;
 
-						if ((double)distance < (double)limit) {
+						if (distance < limit) {
 							Bsp::setLastWallEdge((float)segment.end.x, (float)segment.end.y, (float)segment.start.x, (float)segment.start.y);
 							limit = distance;
 						}
@@ -1087,7 +1095,7 @@ int PathGraph::initSearch(int start, int goal) {
 		}
 
 		node->heuristic = heuristic(i, goal);
-		node->total = node->cost + node->heuristic;
+		node->total = (double)(float)(node->cost + node->heuristic);
 		node->parent = -1;
 		node->closed = 0;
 		result = i + 1;
@@ -1118,11 +1126,11 @@ void PathGraph::relax(int from, int to) {
 	}
 
 	if (edge != nodes[from].edges.end()) {
-		double candidate = nodes[from].cost + edge->cost;
+		double candidate = (double)(float)(nodes[from].cost + edge->cost);
 
 		if (nodes[to].cost > candidate) {
 			nodes[to].cost = candidate;
-			nodes[to].total = nodes[to].heuristic + nodes[to].cost;
+			nodes[to].total = (double)(float)(nodes[to].heuristic + nodes[to].cost);
 			nodes[to].parent = from;
 		}
 	}
@@ -1472,6 +1480,8 @@ int SpotCamera::loadMap(const char *fileName, float x, float y, float z) {
 	if (stream) {
 		PathGraph::load(stream, &pathGraph);
 		delete stream;
+	} else {
+		warning("SpotCamera::loadMap(): cannot open %s", fileName);
 	}
 
 	setPositions(x, y, z);
@@ -1548,16 +1558,16 @@ int Portal::isVisibleFrom(float eyeX, float eyeY, float eyeZ, float targetX, flo
 	float angleA = Vec3::dot(&toTarget, &toA);
 	float angleB = Vec3::dot(&toTarget, &toB);
 
-	if ((double)angleA >= 1.0 || (double)angleA <= -1.0 || (double)angleB >= 1.0 || (double)angleB <= -1.0) {
+	if (angleA >= 1.0 || angleA <= -1.0 || angleB >= 1.0 || angleB <= -1.0) {
 		return 0;
 	}
 
 	angleA = (float)acos((double)angleA);
 	angleB = (float)acos((double)angleB);
 
-	double halfView = (double)fieldOfView / 2.0 * kPi / 180.0;
+	double halfView = (double)(float)((double)(float)((double)(float)((double)fieldOfView / 2.0) * kPi) / 180.0);
 
-	if (halfView >= (double)angleA || halfView >= (double)angleB) {
+	if (halfView >= angleA || halfView >= angleB) {
 		return 1;
 	}
 
@@ -1567,7 +1577,7 @@ int Portal::isVisibleFrom(float eyeX, float eyeY, float eyeZ, float targetX, flo
 	Vec3::cross(&crossA, &toTarget, &toA);
 	Vec3::cross(&crossB, &toTarget, &toB);
 
-	return ((double)crossA.y >= 0.0 || (double)crossB.y >= 0.0) && ((double)crossA.y < 0.0 || (double)crossB.y < 0.0) && (double)angleA + (double)angleB <= 3.4;
+	return (crossA.y >= 0.0 || crossB.y >= 0.0) && (crossA.y < 0.0 || crossB.y < 0.0) && angleA + angleB <= 3.4;
 }
 
 Door::Door(const char *doorName) : entitiesA(nullptr), entitiesB(nullptr) {
@@ -1638,11 +1648,11 @@ void Door::alignDoorOpen(void *userData, float *parentMatrix, float *parentPosit
 	toSensor.y = 0.0f;
 	Vec3::normalize(&direction, &toSensor);
 
-	float angle = (float)acos((double)direction.x * (double)parameters->ddx[hook->side] + (double)direction.z * (double)parameters->ddz[hook->side]);
+	float angle = (float)acos((double)(direction.x * parameters->ddx[hook->side] + direction.z * parameters->ddz[hook->side]));
 
-	angle = (float)((double)angle + (double)parameters->dda[hook->side]);
+	angle = angle + parameters->dda[hook->side];
 
-	float turn = (float)((double)angle * (double)parameters->dds01[hook->side]);
+	float turn = angle * parameters->dds01[hook->side];
 
 	rotation.fromEuler(0.0f, turn, 0.0f);
 	combined.multiply(&rotation, &hook->entity->animTable->startMatrix);
@@ -1664,12 +1674,12 @@ void Door::alignDoorSwing(void *userData, float *parentMatrix, float *parentPosi
 	toSensor.y = 0.0f;
 	Vec3::normalize(&direction, &toSensor);
 
-	float angle = (float)acos((double)direction.x * (double)parameters->ddx[hook->side] + (double)direction.z * (double)parameters->ddz[hook->side]);
+	float angle = (float)acos((double)(direction.x * parameters->ddx[hook->side] + direction.z * parameters->ddz[hook->side]));
 
-	angle = (float)((double)angle + (double)parameters->ddaa[hook->side]);
-	angle = (float)((double)angle + (double)parameters->dda[hook->side]);
+	angle = angle + parameters->ddaa[hook->side];
+	angle = angle + parameters->dda[hook->side];
 
-	float turn = (float)((double)angle * (double)parameters->dds02[hook->side]);
+	float turn = angle * parameters->dds02[hook->side];
 
 	rotation.fromEuler(0.0f, turn, 0.0f);
 	combined.multiply(&rotation, &hook->entity->animTable->startMatrix);
@@ -1961,8 +1971,8 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 			sequence->entity2 = sequence->createdSet->find(sequence->backdoorNameBuffer);
 			secondRecord = &sequence->entity2->animTable[sequence->entity2->findAnimIndex(kDoorAnimNames[sequence->side])];
 			positionRecord = &sequence->positionEntity->animTable[sequence->positionEntity->findAnimIndex(kDoorAnimNames[sequence->side])];
-			offset.x = (float)((double)positionRecord->startPosition.x - ((double)firstRecord->startPosition.x + (double)secondRecord->startPosition.x) * 0.5);
-			offset.z = (float)((double)positionRecord->startPosition.z - ((double)firstRecord->startPosition.z + (double)secondRecord->startPosition.z) * 0.5);
+			offset.x = positionRecord->startPosition.x - (firstRecord->startPosition.x + secondRecord->startPosition.x) * 0.5f;
+			offset.z = positionRecord->startPosition.z - (firstRecord->startPosition.z + secondRecord->startPosition.z) * 0.5f;
 			offset.y = 0.0f;
 			world->scene->show(sequence->entity1, 1);
 			world->scene->show(sequence->entity2, 1);
@@ -2306,7 +2316,7 @@ int GameObject::parse(Character *character, void *source, int fromMemory) {
 				isFlag = true;
 				result = stream->getToken(value);
 				if (result < 0) {
-					return debugLog->logError("Errore nel parsing %d", result);
+					return debugLog->logError("Errore nel parsing %d", 0);
 				}
 
 				if (scumm_stricmp(value, "FALSE") != 0 && scumm_stricmp(value, "0") != 0) {
@@ -2326,7 +2336,7 @@ int GameObject::parse(Character *character, void *source, int fromMemory) {
 		if (scumm_stricmp(token, "entity:") == 0) {
 			result = stream->getToken(value);
 			if (result < 0) {
-				return debugLog->logError("Errore nel parsing %d", result);
+				return debugLog->logError("Errore nel parsing %d", 0);
 			}
 
 			Entity *found = g_engine->world.scene->findEntity(value);
@@ -2339,7 +2349,7 @@ int GameObject::parse(Character *character, void *source, int fromMemory) {
 		} else if (scumm_stricmp(token, "polygon:") == 0) {
 			result = stream->getToken(value);
 			if (result < 0) {
-				return debugLog->logError("Errore nel parsing %d", result);
+				return debugLog->logError("Errore nel parsing %d", 0);
 			}
 
 			polygon = static_cast<Polygon *>(g_engine->world.polygons.find(value));
@@ -2360,7 +2370,7 @@ int GameObject::parse(Character *character, void *source, int fromMemory) {
 		} else if (scumm_stricmp(token, "rangeshape:") == 0) {
 			result = stream->getToken(value);
 			if (result < 0) {
-				return debugLog->logError("Errore nel parsing %d", result);
+				return debugLog->logError("Errore nel parsing %d", 0);
 			}
 
 			rangeShape = static_cast<Shape *>(g_engine->world.shapes.find(value));
@@ -2388,7 +2398,7 @@ int GameObject::parse(Character *character, void *source, int fromMemory) {
 		} else if (scumm_stricmp(token, "examine_anim:") == 0) {
 			result = stream->getToken(value);
 			if (result < 0) {
-				return debugLog->logError("Errore nel parsing %d", result);
+				return debugLog->logError("Errore nel parsing %d", 0);
 			}
 
 			if (character->entity) {
@@ -2636,7 +2646,7 @@ int GameObject::testPoint(float x, float y, float z) {
 		}
 
 		center.y = y;
-		inside = (double)Vec3::distance(&center, &point) < (double)reach;
+		inside = Vec3::distance(&center, &point) < reach;
 	}
 
 	if (inside) {
@@ -3629,51 +3639,51 @@ int World::updateNavigatorCamera(int reset) {
 		}
 
 		if ((keyState[17] & 0x80) != 0) {
-			navigatorCameraMoveB = (float)((double)navigatorCameraMoveB + 1.0);
+			navigatorCameraMoveB = navigatorCameraMoveB + 1.0f;
 		}
 
 		if ((keyState[18] & 0x80) != 0) {
-			navigatorCameraMoveB = (float)((double)navigatorCameraMoveB - 1.0);
+			navigatorCameraMoveB = navigatorCameraMoveB - 1.0f;
 		}
 
 		if ((keyState[34] & 0x80) != 0) {
-			navigatorYaw = (float)((double)navigatorSpeed / 10.0 + (double)navigatorYaw);
+			navigatorYaw = navigatorSpeed / 10.0f + navigatorYaw;
 		}
 
 		if ((keyState[35] & 0x80) != 0) {
-			navigatorYaw = (float)((double)navigatorYaw - (double)navigatorSpeed / 10.0);
+			navigatorYaw = navigatorYaw - navigatorSpeed / 10.0f;
 		}
 
 		if ((keyState[22] & 0x80) != 0) {
-			navigatorPitch = (float)((double)navigatorSpeed / 10.0 + (double)navigatorPitch);
+			navigatorPitch = navigatorSpeed / 10.0f + navigatorPitch;
 		}
 
 		if ((keyState[36] & 0x80) != 0) {
-			navigatorPitch = (float)((double)navigatorPitch - (double)navigatorSpeed / 10.0);
+			navigatorPitch = navigatorPitch - navigatorSpeed / 10.0f;
 		}
 
 		if ((keyState[208] & 0x80) != 0) {
-			navigatorPitch = (float)((double)navigatorPitch + 5.0);
+			navigatorPitch = navigatorPitch + 5.0f;
 		}
 
 		if ((keyState[200] & 0x80) != 0) {
-			navigatorPitch = (float)((double)navigatorPitch - 5.0);
+			navigatorPitch = navigatorPitch - 5.0f;
 		}
 
 		if ((keyState[203] & 0x80) != 0) {
-			navigatorYaw = (float)((double)navigatorYaw - 5.0);
+			navigatorYaw = navigatorYaw - 5.0f;
 		}
 
 		if ((keyState[205] & 0x80) != 0) {
-			navigatorYaw = (float)((double)navigatorYaw + 5.0);
+			navigatorYaw = navigatorYaw + 5.0f;
 		}
 
 		if ((keyState[201] & 0x80) != 0) {
-			navigatorSpeed = (float)((double)navigatorSpeed + (double)navigatorStep);
+			navigatorSpeed = navigatorSpeed + navigatorStep;
 		}
 
 		if ((keyState[209] & 0x80) != 0) {
-			navigatorSpeed = (float)((double)navigatorSpeed - (double)navigatorStep);
+			navigatorSpeed = navigatorSpeed - navigatorStep;
 		}
 	}
 
@@ -3690,19 +3700,19 @@ int World::updateNavigatorCamera(int reset) {
 		navigatorCameraMoveB = 0.0f;
 	}
 
-	if ((double)navigatorPitch > 80.0) {
+	if (navigatorPitch > 80.0f) {
 		navigatorPitch = 80.0f;
 	}
 
-	if ((double)navigatorPitch < -80.0) {
+	if (navigatorPitch < -80.0f) {
 		navigatorPitch = -80.0f;
 	}
 
 	Vec3 forward(0.0f, 0.0f, -1000.0f);
 	Vec3 rotatedForward;
 	Matrix3 rotation;
-	float yawRadians = (float)((double)navigatorYaw * kPi / 180.0);
-	float pitchRadians = (float)((double)navigatorPitch * kPi / 180.0);
+	float yawRadians = (float)((double)(float)((double)navigatorYaw * kPi) / 180.0);
+	float pitchRadians = (float)((double)(float)((double)navigatorPitch * kPi) / 180.0);
 
 	rotation.fromEuler(pitchRadians, yawRadians, 0.0f);
 	rotation.transform(&rotatedForward, &forward);
@@ -3857,7 +3867,7 @@ int World::updateAroundCamera(int reset) {
 	Vec3 offset;
 	Vec3 rotatedOffset;
 	Matrix3 rotation;
-	float yawRadians = (float)((double)aroundCameraYawDegrees * kPi / 180.0);
+	float yawRadians = (float)((double)(float)((double)aroundCameraYawDegrees * kPi) / 180.0);
 
 	Vec3::subtract(&offset, &position, &target);
 	rotation.fromEuler(0.0f, yawRadians, 0.0f);
@@ -3992,9 +4002,9 @@ int World::updateCamera(Character *character, int mode) {
 
 		if (!hasLookAt) {
 			float meters = scaleVector.y * mainCharacter->cameraFactor;
-			double units = engine->metersToUnits(meters);
+			float units = engine->metersToUnits(meters);
 
-			eye.y = (float)(units + (double)eye.y);
+			eye.y = units + eye.y;
 		}
 
 		float distance = engine->metersToUnits(0.125f);
@@ -4008,17 +4018,17 @@ int World::updateCamera(Character *character, int mode) {
 		eye = moved;
 
 		if ((keyState[keyActions[2].scanCode] & 0x80) != 0) {
-			firstPersonPitchOffset = (float)((double)firstPersonPitchOffset + 2.0);
+			firstPersonPitchOffset = firstPersonPitchOffset + 2.0f;
 
-			if ((double)firstPersonPitchOffset > 55.0) {
+			if (firstPersonPitchOffset > 55.0f) {
 				firstPersonPitchOffset = 55.0f;
 			}
 		}
 
 		if ((keyState[keyActions[3].scanCode] & 0x80) != 0) {
-			firstPersonPitchOffset = (float)((double)firstPersonPitchOffset - 2.0);
+			firstPersonPitchOffset = firstPersonPitchOffset - 2.0f;
 
-			if ((double)firstPersonPitchOffset < -150.0) {
+			if (firstPersonPitchOffset < -150.0f) {
 				firstPersonPitchOffset = -150.0f;
 			}
 		}
@@ -4051,7 +4061,7 @@ int World::updateCamera(Character *character, int mode) {
 		Vec3 scaled;
 		Vec3 moved;
 		Vec3 outward;
-		float height = (float)((double)engine->spotCameraHeight + (double)character->snapshotPosition.y);
+		float height = engine->spotCameraHeight + character->snapshotPosition.y;
 
 		character->entity->getForwardVector(&unusedForward);
 		focus = character->lastGoodPosition;
@@ -4114,7 +4124,7 @@ int World::updateCamera(Character *character, int mode) {
 
 							float hitDistance = Vec3::distance(&focus, &hitPosition);
 
-							if ((double)Vec3::distance(&focus, &candidate) > (double)hitDistance) {
+							if (Vec3::distance(&focus, &candidate) > hitDistance) {
 								Room *targetRoom = static_cast<Room *>(rooms.find(portal->targetRoomName));
 
 								if (!targetRoom) {
@@ -4148,11 +4158,11 @@ int World::updateCamera(Character *character, int mode) {
 		} else {
 			float length = (float)Vec3::length(&difference);
 
-			ratio = (float)((double)length / (double)engine->spotCameraDistance);
+			ratio = length / engine->spotCameraDistance;
 		}
 
-		behind.y = (float)((1.0 - (double)ratio) * (double)engine->spotCameraArg2 + (double)behind.y);
-		focus.y = (float)((1.0 - (double)ratio) * (double)engine->spotCameraArg2 / 2.0 + (double)focus.y);
+		behind.y = (1.0f - ratio) * engine->spotCameraArg2 + behind.y;
+		focus.y = (1.0f - ratio) * engine->spotCameraArg2 / 2.0f + focus.y;
 
 		if (!cameraSystem->spotCameraPreviousValid) {
 			cameraSystem->spotCameraPreviousValid = true;
@@ -4204,7 +4214,7 @@ int World::updateCamera(Character *character, int mode) {
 
 		character->entity->getVector(&eye, 0);
 		character->entity->getForwardVector(&forward);
-		eye.y = (float)((double)engine->metersToUnits(engine->topCameraHeight) + (double)eye.y);
+		eye.y = engine->metersToUnits(engine->topCameraHeight) + eye.y;
 		topCamera->setVector(&eye, 0);
 		Vec3::scale(&scaled, &forward, 0.0099999998f);
 		Vec3::add(&moved, &eye, &scaled);
@@ -5550,7 +5560,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 			float seconds;
 
 			stream.readFloat(&seconds, 0);
-			attractTimeout = (int)(int64)((double)seconds * (double)engine->gameTick->ticksPerSecond);
+			attractTimeout = (int)(int64)(seconds * engine->gameTick->ticksPerSecond);
 		} else if (scumm_stricmp(token, "ShdMaxIntensity:") == 0) {
 			stream.readFloat(&shadowMaxIntensity, 0);
 		} else if (scumm_stricmp(token, "ShdMinIntensity:") == 0) {
@@ -5608,9 +5618,9 @@ void World::updateCandleFx(Entity *entity, void *userData, int frame, int frameC
 		Vec3 moved;
 
 		entity->getVector(&record->position, 0);
-		jitter.x = (float)((double)random->next() / 32767.0 - 0.5);
-		jitter.y = (float)((double)random->next() / 32767.0 - 0.5);
-		jitter.z = (float)((double)random->next() / 32767.0 - 0.5);
+		jitter.x = (float)random->next() / 32767.0f - 0.5f;
+		jitter.y = (float)random->next() / 32767.0f - 0.5f;
+		jitter.z = (float)random->next() / 32767.0f - 0.5f;
 		Vec3::scale(&scaled, &jitter, 15.0f);
 		jitter = scaled;
 		Vec3::add(&moved, &jitter, &record->position);
@@ -5618,15 +5628,15 @@ void World::updateCandleFx(Entity *entity, void *userData, int frame, int frameC
 	} else if (record->mode == 1) {
 		Vec3 scaled;
 
-		jitter.x = (float)((double)random->next() / 32767.0 - 0.5);
-		jitter.y = (float)((double)random->next() / 32767.0 - 0.5);
-		jitter.z = (float)((double)random->next() / 32767.0 - 0.5);
+		jitter.x = (float)random->next() / 32767.0f - 0.5f;
+		jitter.y = (float)random->next() / 32767.0f - 0.5f;
+		jitter.z = (float)random->next() / 32767.0f - 0.5f;
 		Vec3::scale(&scaled, &jitter, 12.0f);
 		jitter = scaled;
 
-		float scaleZ = (float)((double)jitter.z * 0.4 + 1.0);
-		float scaleY = (float)((double)jitter.y * 0.015 + 1.0);
-		float scaleX = (float)((double)jitter.x * 0.013 + 1.0);
+		float scaleZ = (float)((double)(float)((double)jitter.z * 0.4) + 1.0);
+		float scaleY = (float)((double)(float)((double)jitter.y * 0.015) + 1.0);
+		float scaleX = (float)((double)(float)((double)jitter.x * 0.013) + 1.0);
 
 		entity->setPosition(scaleX, scaleY, scaleZ, 0);
 	}

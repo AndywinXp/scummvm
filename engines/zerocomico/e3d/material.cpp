@@ -98,6 +98,33 @@ static bool isArgb32(const PixelFormat *format) {
 	return true;
 }
 
+static bool decodeFirstFlcFrame(Common::SeekableReadStream *stream, Graphics::Surface *surface, float *palette) {
+	Video::FlicDecoder decoder;
+
+	if (!decoder.loadStream(stream)) {
+		return false;
+	}
+
+	const Graphics::Surface *frame = decoder.decodeNextFrame();
+
+	if (!frame) {
+		return false;
+	}
+
+	surface->copyFrom(*frame);
+
+	const byte *source = decoder.getPalette();
+
+	for (int i = 0; i < 256; i++) {
+		palette[4 * i] = (float)((double)(source[3 * i] >> 2) * 0.01587301587301587);
+		palette[4 * i + 1] = (float)((double)(source[3 * i + 1] >> 2) * 0.01587301587301587);
+		palette[4 * i + 2] = (float)((double)(source[3 * i + 2] >> 2) * 0.01587301587301587);
+		palette[4 * i + 3] = 0.0f;
+	}
+
+	return true;
+}
+
 static Common::Path makeGamePath(E3dApi *api, const char *name) {
 	Common::String text(name);
 
@@ -640,11 +667,11 @@ uint8 *Pixmap::getRectPointer(float x0, float y0, float x1, float y1, uint8 *dat
 		return nullptr;
 	}
 
-	double pixelWidth = (double)width;
-	double left = pixelWidth * x0;
-	double pixelHeight = (double)height;
-	float top = (float)(pixelHeight * y0);
-	float bottom = (float)(pixelHeight * y1);
+	float pixelWidth = (float)width;
+	float left = pixelWidth * x0;
+	float pixelHeight = (float)height;
+	float top = pixelHeight * y0;
+	float bottom = pixelHeight * y1;
 	uint8 *pointer = data + (int64)top * (int32)pitch + (int64)left * format->format.bytesPerPixel;
 
 	if (rectWidth) {
@@ -659,32 +686,32 @@ uint8 *Pixmap::getRectPointer(float x0, float y0, float x1, float y1, uint8 *dat
 }
 
 int Pixmap::blitNaturalSize(Pixmap *source, float x, float y, float w, float h) {
-	double sourceHeight = (double)source->height;
+	float sourceHeight = (float)source->height;
 	float sourceWidth = (float)source->width;
 
-	if (sourceHeight == 0.0 || sourceWidth == 0.0f) {
+	if (sourceHeight == 0.0f || sourceWidth == 0.0f) {
 		warning("Pixmap::blitNaturalSize(): empty source pixmap");
 		return 0;
 	}
 
-	double destinationHeight = (double)height * h;
-	float bottom = (float)((destinationHeight + sourceHeight * y) / sourceHeight);
-	float right = (float)(((double)width * w + sourceWidth * x) / sourceWidth);
+	float destinationHeight = (float)height * h;
+	float bottom = (destinationHeight + sourceHeight * y) / sourceHeight;
+	float right = ((float)width * w + sourceWidth * x) / sourceWidth;
 	return blitFitted(source, x, y, right, bottom, 0.0f, 0.0f, 1.0f, 1.0f);
 }
 
 int Pixmap::blitNaturalSizeRect(Pixmap *source, float x, float y, float w, float h, float sourceW, float sourceH) {
-	double destinationHeight = (double)height;
+	float destinationHeight = (float)height;
 	float destinationWidth = (float)width;
 
-	if (destinationHeight == 0.0 || destinationWidth == 0.0f) {
+	if (destinationHeight == 0.0f || destinationWidth == 0.0f) {
 		warning("Pixmap::blitNaturalSizeRect(): empty destination pixmap");
 		return 0;
 	}
 
-	double scaledHeight = (double)source->height * h;
-	float bottom = (float)((scaledHeight * sourceH + destinationHeight * y) / destinationHeight);
-	float right = (float)(((double)source->width * w * sourceW + destinationWidth * x) / destinationWidth);
+	float scaledHeight = (float)source->height * h;
+	float bottom = (scaledHeight * sourceH + destinationHeight * y) / destinationHeight;
+	float right = ((float)source->width * w * sourceW + destinationWidth * x) / destinationWidth;
 	return source->blitFitted(this, x, y, right, bottom, 0.0f, 0.0f, sourceW, sourceH);
 }
 
@@ -699,14 +726,14 @@ int Pixmap::blitFitted(Pixmap *source, float x0, float y0, float x1, float y1, f
 	float thisWidth = (float)width;
 	float sourceHeight = (float)source->height;
 	float sourceWidth = (float)source->width;
-	float sv1 = (float)((double)thisHeight * v1);
-	float su1 = (float)((double)thisWidth * u1);
-	float sv0 = (float)((double)thisHeight * v0);
-	float su0 = (float)((double)thisWidth * u0);
-	float dy1 = (float)((double)sourceHeight * y1);
-	float dx1 = (float)((double)sourceWidth * x1);
-	float dy0 = (float)((double)sourceHeight * y0);
-	float dx0 = (float)((double)sourceWidth * x0);
+	float sv1 = thisHeight * v1;
+	float su1 = thisWidth * u1;
+	float sv0 = thisHeight * v0;
+	float su0 = thisWidth * u0;
+	float dy1 = sourceHeight * y1;
+	float dx1 = sourceWidth * x1;
+	float dy0 = sourceHeight * y0;
+	float dx0 = sourceWidth * x0;
 	blit(source, dx0, dy0, dx1, dy1, su0, sv0, su1, sv1);
 	return 0;
 }
@@ -719,7 +746,7 @@ void Pixmap::blit(Pixmap *destination, float x0, float y0, float x1, float y1, f
 		return;
 	}
 
-	float stepV = (float)(((double)v1 - v0) / spanY);
+	float stepV = (v1 - v0) / spanY;
 	float destinationWidth = (float)destination->width;
 	float destinationHeight = (float)destination->height;
 
@@ -728,27 +755,27 @@ void Pixmap::blit(Pixmap *destination, float x0, float y0, float x1, float y1, f
 	}
 
 	if (x0 < 0.0f) {
-		double skipped = -x0;
+		float skipped = -x0;
 		x0 = 0.0f;
-		u0 = (float)(((double)u1 - u0) / spanX * skipped + u0);
+		u0 = (u1 - u0) / spanX * skipped + u0;
 	}
 
 	if (y0 < 0.0f) {
-		double skipped = y0;
+		float skipped = y0;
 		y0 = 0.0f;
-		v0 = (float)(-skipped * stepV + v0);
+		v0 = -skipped * stepV + v0;
 	}
 
-	if (x1 > (double)destinationWidth) {
-		double excess = (double)x1 - destinationWidth;
+	if (x1 > destinationWidth) {
+		float excess = x1 - destinationWidth;
 		x1 = destinationWidth;
-		u1 = (float)(u1 - excess);
+		u1 = u1 - excess;
 	}
 
-	if (y1 > (double)destinationHeight) {
-		double excess = (double)y1 - destinationHeight;
+	if (y1 > destinationHeight) {
+		float excess = y1 - destinationHeight;
 		y1 = destinationHeight;
-		v1 = (float)(v1 - excess);
+		v1 = v1 - excess;
 	}
 
 	int sourceX0 = (int)ceilToInt64(u0);
@@ -1512,17 +1539,17 @@ bool Font::buildGlyphs(Pixmap *atlas) {
 		float bottomEdge = (float)((double)bottomIndex + 1.0);
 		atlas->unlock(0, -1);
 		float glyphWidth = rightEdge - leftEdge;
-		double glyphHeight = bottomEdge - topEdge;
+		float glyphHeight = bottomEdge - topEdge;
 		glyphs[index].offsetY = topEdge;
 		glyphs[index].width = glyphWidth;
-		glyphs[index].height = (float)glyphHeight;
+		glyphs[index].height = glyphHeight;
 
-		if (maxWidth < (double)glyphs[index].width) {
+		if (maxWidth < glyphs[index].width) {
 			maxWidth = glyphs[index].width;
 		}
 
 		if (maxHeight < glyphHeight) {
-			maxHeight = (float)glyphHeight;
+			maxHeight = glyphHeight;
 		}
 
 		int32 subPixmap = index;
@@ -1539,9 +1566,8 @@ bool Font::buildGlyphs(Pixmap *atlas) {
 			uint32 destinationPitch = pixmap->pitch;
 			uint8 *destination = (uint8 *)pixmap->getBuffer(0, -1);
 			uint32 sourcePitch = atlas->pitch;
-			uint8 *source = atlas->getPixelAddress((int)(int64)((double)atlasX + leftEdge), (int)(int64)((double)atlasY + topEdge), 0, -1);
-			float rowCount = (float)glyphHeight;
-			int64 rows = (int64)rowCount;
+			uint8 *source = atlas->getPixelAddress((int)(int64)((float)atlasX + leftEdge), (int)(int64)((float)atlasY + topEdge), 0, -1);
+			int64 rows = (int64)glyphHeight;
 
 			while (rows > 0) {
 				memcpy(destination, source, 4 * (int64)glyphWidth);
@@ -1639,7 +1665,7 @@ int Font::drawChar(FontContext *context, int character, char draw) {
 	float scaleY = context->scaleY * (float)getUiScale(context);
 
 	if (character > 32) {
-		if (character - 33 >= 94) {
+		if (character - 33 >= 95) {
 			warning("Font::drawChar(): character %d has no glyph", character);
 			return 0;
 		}
@@ -1655,37 +1681,37 @@ int Font::drawChar(FontContext *context, int character, char draw) {
 
 		if (draw) {
 			Pixmap *target = context->target;
-			float y = (float)((double)target->height * context->y + scaleY * glyph->offsetY);
-			float x = (float)((double)target->width * context->x);
+			float y = (float)target->height * context->y + scaleY * glyph->offsetY;
+			float x = (float)target->width * context->x;
 			target->blitStretched(pixmap, x, y, scaleX, scaleY, glyph->width, glyph->height);
 		}
 
 		int result = context->target->width;
-		context->x = (float)(((double)pixmap->width * context->interCharMult + glyph->width) * scaleX / (double)result + context->x);
+		context->x = ((float)pixmap->width * context->interCharMult + glyph->width) * scaleX / (float)result + context->x;
 		return result;
 	}
 
 	switch (character) {
 	case 8: {
-		double step = maxGlyphHeight * context->interLineMult * scaleY / (double)(int)context->target->height;
+		float step = maxGlyphHeight * context->interLineMult * scaleY / (float)(int)context->target->height;
 		context->x = context->lineStartX;
-		context->y = (float)(context->y - step);
+		context->y = context->y - step;
 		break;
 	}
 
 	case 9:
-		context->x = (float)(maxGlyphWidth * context->interSpaceMult * (double)(int)context->spacesPerTab * scaleX / (double)(int)context->target->width + context->x);
+		context->x = maxGlyphWidth * context->interSpaceMult * (float)(int)context->spacesPerTab * scaleX / (float)(int)context->target->width + context->x;
 		break;
 
 	case 10: {
-		double step = maxGlyphHeight * context->interLineMult * scaleY / (double)(int)context->target->height;
+		float step = maxGlyphHeight * context->interLineMult * scaleY / (float)(int)context->target->height;
 		context->x = context->lineStartX;
-		context->y = (float)(step + context->y);
+		context->y = step + context->y;
 		break;
 	}
 
 	case 32:
-		context->x = (float)(maxGlyphWidth * context->interSpaceMult * scaleX / (double)(int)context->target->width + context->x);
+		context->x = maxGlyphWidth * context->interSpaceMult * scaleX / (float)(int)context->target->width + context->x;
 		break;
 
 	default:
@@ -1773,7 +1799,7 @@ int Font::drawText(FontContext *context, char *text, char draw) {
 			}
 		}
 
-		textHeight = (float)(maxGlyphHeight * context->scaleY * (double)getUiScale(context) / (double)(int)context->target->height + context->y);
+		textHeight = maxGlyphHeight * context->scaleY * (float)getUiScale(context) / (float)(int)context->target->height + context->y;
 		return 0;
 	}
 
@@ -1782,7 +1808,7 @@ int Font::drawText(FontContext *context, char *text, char draw) {
 	}
 
 	textWidth = context->x;
-	textHeight = (float)(maxGlyphHeight * context->scaleY * (double)getUiScale(context) / (double)(int)context->target->height + context->y);
+	textHeight = maxGlyphHeight * context->scaleY * (float)getUiScale(context) / (float)(int)context->target->height + context->y;
 	return 0;
 }
 
@@ -2590,6 +2616,14 @@ void *Texture::lock(int flag) {
 void Texture::unlock(int flag) {
 }
 
+Texture *Texture::clone(int flag) {
+	return nullptr;
+}
+
+void *Texture::copyHeader(void *destination) {
+	return nullptr;
+}
+
 void Texture::release() {
 	if (!(flags & 0x2000)) {
 		if (subTextures) {
@@ -3172,6 +3206,10 @@ uint32 *Material::readBinary(Scene *scene, uint32 *data) {
 	return cursor + 1;
 }
 
+int Material::copyTo(RenderMaterial *destination) {
+	return 0;
+}
+
 int Material::release() {
 	if (texture) {
 		texture->release();
@@ -3270,90 +3308,6 @@ int16 Material::prepareFlags() {
 	return result;
 }
 
-int Material::copyTo(RenderMaterial *destination) {
-	destination->flagsA = flagsA;
-	destination->flagsB = flagsB;
-	destination->flagsC = flagsC;
-	destination->flagsD = flagsD;
-	destination->fillModeIndex = fillModeIndex;
-	destination->unk003C = unk003C;
-	destination->drawFunctionAlt = drawFunctionAlt;
-	destination->drawFunction = drawFunction;
-	destination->ambient = ambient;
-	destination->diffuse = diffuse;
-	destination->specular = specular;
-	destination->field6C = field6C;
-	destination->specularPower = specularPower;
-	destination->specularLevel = specularLevel;
-	destination->field80 = field80;
-	destination->opacity = opacity;
-	destination->distanceNear = distanceNear;
-	destination->distanceFar = distanceFar;
-	destination->particleParamA = particleParamA;
-	destination->particleParamB = particleParamB;
-	destination->field98 = field98;
-
-	if (texture) {
-		Texture *copy = destination->createTexture(texture->name, texture->path);
-
-		if (copy) {
-			texture->copyHeader(copy);
-			destination->texture = copy;
-		} else {
-			warning("Material::copyTo(): cannot create the texture copy");
-		}
-	}
-
-	const char *copyPath = texture ? texture->path : nullptr;
-
-	if (lightMap) {
-		Texture *copy = destination->createTexture(lightMap->name, copyPath);
-
-		if (copy) {
-			lightMap->copyHeader(copy);
-			destination->lightMap = copy;
-		} else {
-			warning("Material::copyTo(): cannot create the light map copy");
-		}
-	}
-
-	if (bumpMap) {
-		Texture *copy = destination->createTexture(bumpMap->name, copyPath);
-
-		if (copy) {
-			bumpMap->copyHeader(copy);
-			destination->bumpMap = copy;
-		} else {
-			warning("Material::copyTo(): cannot create the bump map copy");
-		}
-	}
-
-	for (SubMaterial *sub = subMaterialHead; sub; sub = sub->next) {
-		SubMaterial *copy = new SubMaterial();
-		memset(copy, 0, sizeof(SubMaterial));
-		memcpy(copy->name, sub->name, sizeof(copy->name));
-		copy->index = sub->index;
-
-		if (destination->subMaterialHead) {
-			destination->subMaterialTail->next = copy;
-			copy->prev = destination->subMaterialTail;
-			copy->next = nullptr;
-			destination->subMaterialTail = copy;
-			destination->subMaterialCount++;
-		} else {
-			destination->subMaterialHead = copy;
-			destination->subMaterialTail = copy;
-			copy->next = nullptr;
-			copy->prev = nullptr;
-			destination->subMaterialCount = 1;
-		}
-	}
-
-	destination->flagsB |= 0x8000;
-	destination->userData = userData;
-	return 0;
-}
-
 int invokeMaterialCallbacksSlot40(Mesh *mesh, Material *material, int first, int count) {
 	E3dApi *api = material->api;
 	int result = 0;
@@ -3442,40 +3396,6 @@ int Texture::readPixels(char *destination, int destinationWidth, int destination
 	api->pixelFormats.convert(pixels, width, height, &pixelFormat, pitch, destination, destinationWidth, destinationHeight, destinationFormat, destinationPitch, 0);
 	unlock(0);
 	return 0;
-}
-
-Texture *Texture::clone(int flag) {
-	return nullptr;
-}
-
-void *Texture::copyHeader(void *destination) {
-	Texture *copy = static_cast<Texture *>(destination);
-	copy->flags = flags;
-	copy->path = path;
-	copy->width = width;
-	copy->height = height;
-	copy->pitch = pitch;
-	copy->color = color;
-	copy->offsetU = offsetU;
-	copy->offsetIncU = offsetIncU;
-	copy->offsetV = offsetV;
-	copy->offsetIncV = offsetIncV;
-	copy->rotationAngle = rotationAngle;
-	copy->pivotU = pivotU;
-	copy->pivotV = pivotV;
-	copy->rotationInc = rotationInc;
-	copy->colorKeyLow = colorKeyLow;
-	copy->colorKeyHigh = colorKeyHigh;
-	copy->pixelFormat = pixelFormat;
-	copy->alphaCompare = alphaCompare;
-	copy->userEffectState = userEffectState;
-	copy->userEffectIndex = userEffectIndex;
-	memcpy(copy->userEffectArgs, userEffectArgs, sizeof(userEffectArgs));
-	copy->sharedTexture = sharedTexture;
-	copy->pixmap = nullptr;
-	copy->subTextures = nullptr;
-	copy->userData = nullptr;
-	return destination;
 }
 
 SubTextures::SubTextures() {
@@ -3592,8 +3512,8 @@ int SubTextures::createSubTextures(RenderInterfaceBase *renderInterface, Scene *
 	int32 imageIndex = 0;
 	float u = 0.0f;
 	float v = 0.0f;
-	uStep = (float)(1.0 / (double)columns);
-	vStep = (float)(1.0 / (double)rows);
+	uStep = 1.0f / (float)columns;
+	vStep = 1.0f / (float)rows;
 	Pixmap loaded(api);
 
 	for (int32 frame = 0; frame < frameCount; frame++) {
@@ -3779,6 +3699,11 @@ FlcPlayer *FlcPlayer::create(E3dApi *api, int playerFlags, const char *path, Pix
 FlcPlayer *FlcPlayer::rewind(FlcPlayer *player) {
 	player->cursor = 128;
 	player->currentFrame = 0;
+
+	if (player->decoder) {
+		player->decoder->rewind();
+	}
+
 	return player;
 }
 
@@ -3915,18 +3840,18 @@ uint8 *PixelFormat::packColor(uint8 *destination, float *color) {
 
 			if (count > 0) {
 				do {
-					double green = color[1] - entry[1];
-					double blue = color[2] - entry[2];
-					double red = color[0] - entry[0];
-					double distance = blue * blue + green * green + red * red;
+					float green = color[1] - entry[1];
+					float blue = color[2] - entry[2];
+					float red = color[0] - entry[0];
+					float distance = blue * blue + green * green + red * red;
 
-					if (distance == 0.0) {
+					if (distance == 0.0f) {
 						*destination = (uint8)i;
 						return destination;
 					}
 
 					if (distance < best) {
-						best = (float)distance;
+						best = distance;
 						bestIndex = i;
 					}
 
@@ -3947,17 +3872,17 @@ uint8 *PixelFormat::packColor(uint8 *destination, float *color) {
 	uint32 value = 0;
 
 	for (uint32 i = 0; i < 4; i++) {
-		double channel = color[i];
+		float channel = color[i];
 
 		if (i == 3 && bitCount[3] == 1) {
-			if (channel < 0.5) {
-				channel = 0.0;
+			if (channel < 0.5f) {
+				channel = 0.0f;
 			} else {
-				channel = 1.0;
+				channel = 1.0f;
 			}
 		}
 
-		value |= mask[i] & ((uint32)(int64)((double)(uint32)((1 << bitCount[i]) - 1) * channel) << shift[i]);
+		value |= mask[i] & ((uint32)(int64)(float)((double)(uint32)((1 << bitCount[i]) - 1) * (double)channel) << shift[i]);
 	}
 
 	for (uint32 i = 0; i < bytesPerPixel && i < 4; i++) {
@@ -3985,7 +3910,7 @@ void PixelFormat::unpackColor(float *color, uint8 *source) {
 
 	for (int i = 0; i < 4; i++) {
 		if ((1 << bitCount[i]) != 1) {
-			color[i] = (float)((double)((value & mask[i]) >> shift[i]) / (double)(uint32)((1 << bitCount[i]) - 1));
+			color[i] = (float)((value & mask[i]) >> shift[i]) / (float)(uint32)((1 << bitCount[i]) - 1);
 		}
 	}
 }
@@ -4053,7 +3978,7 @@ TexelConversion *createChannelTables(PixelFormat *format) {
 	conversion->format = *format;
 
 	for (int i = 0; i < 256; i++) {
-		float level = (float)((double)i * 0.0039215689);
+		float level = (float)i * 0.003921569f;
 		float red[4] = { level, 0.0f, 0.0f, 0.0f };
 		float green[4] = { 0.0f, level, 0.0f, 0.0f };
 		float blue[4] = { 0.0f, 0.0f, level, 0.0f };
@@ -4426,7 +4351,7 @@ void PixelFormat::freePalette() {
 }
 
 int PixelFormat::nearestPaletteIndex(float *color, float limit) {
-	double best = 1000000.0;
+	float best = 1000000.0f;
 	int bestIndex = 0;
 	int count = 1 << bitsPerPixel;
 
@@ -4434,18 +4359,18 @@ int PixelFormat::nearestPaletteIndex(float *color, float limit) {
 		float *entry = palette;
 
 		for (int i = 0; i < count; i++) {
-			double green = color[1] - entry[1];
-			double blue = color[2] - entry[2];
-			double red = color[0] - entry[0];
-			double distance = blue * blue + green * green + red * red;
+			float green = color[1] - entry[1];
+			float blue = color[2] - entry[2];
+			float red = color[0] - entry[0];
+			float distance = blue * blue + green * green + red * red;
 
-			if (distance == 0.0) {
+			if (distance == 0.0f) {
 				return i;
 			}
 
 			if (distance < best) {
 				bestIndex = i;
-				best = (float)distance;
+				best = distance;
 			}
 
 			entry += 4;
@@ -4504,8 +4429,10 @@ char PixelFormatList::initColorTables() {
 		colorTablesInitialized = true;
 
 		for (int row = 0; row < 256; row++) {
+			float scaledRow = (float)((double)row * 0.00392156862745098);
+
 			for (int column = 0; column < 256; column++) {
-				result = (char)(int64)((double)column * ((double)row * 0.00392156862745098));
+				result = (char)(int64)((float)column * scaledRow);
 				multiplyTable[row * 256 + column] = (uint8)result;
 			}
 		}
@@ -4586,8 +4513,8 @@ bool Pixmap::blitColorKey4to4(Pixmap *destination, int x0, int y0, int x1, int y
 
 	int32 stepX = (int32)((uint32)(sourceX1 - sourceX0) << 16) / spanWidth;
 	int32 stepY = (int32)((uint32)(sourceY1 - sourceY0) << 16) / spanHeight;
-	uint32 key = ((uint32)(uint8)(int64)(source->colorKey.a * 255.0) << 24) | ((uint32)(uint8)(int64)(source->colorKey.r * 255.0) << 16) |
-	             ((uint32)(uint8)(int64)(source->colorKey.g * 255.0) << 8) | (uint32)(uint8)(int64)(source->colorKey.b * 255.0);
+	uint32 key = ((uint32)(uint8)(int64)(source->colorKey.a * 255.0f) << 24) | ((uint32)(uint8)(int64)(source->colorKey.r * 255.0f) << 16) |
+	             ((uint32)(uint8)(int64)(source->colorKey.g * 255.0f) << 8) | (uint32)(uint8)(int64)(source->colorKey.b * 255.0f);
 	int32 yAccumulator = 0;
 	uint8 *outRow = destinationPixels;
 
@@ -4638,10 +4565,10 @@ bool Pixmap::blitCopyMaster4to4(Pixmap *destination, int x0, int y0, int x1, int
 
 	int32 stepX = (int32)((uint32)(sourceX1 - sourceX0) << 16) / spanWidth;
 	int32 stepY = (int32)((uint32)(sourceY1 - sourceY0) << 16) / spanHeight;
-	const uint8 *tableB = (const uint8 *)tables->channelTable[2] - 256 * (int64)(source->masterColor.b * -255.0);
-	const uint8 *tableG = (const uint8 *)tables->channelTable[1] - 256 * (int64)(source->masterColor.g * -255.0);
-	const uint8 *tableR = (const uint8 *)tables->channelTable[0] - 256 * (int64)(source->masterColor.r * -255.0);
-	const uint8 *tableA = (const uint8 *)tables->channelTable[3] - 256 * (int64)(source->masterColor.a * -255.0);
+	const uint8 *tableB = (const uint8 *)tables->channelTable[2] - 256 * (int64)(source->masterColor.b * -255.0f);
+	const uint8 *tableG = (const uint8 *)tables->channelTable[1] - 256 * (int64)(source->masterColor.g * -255.0f);
+	const uint8 *tableR = (const uint8 *)tables->channelTable[0] - 256 * (int64)(source->masterColor.r * -255.0f);
+	const uint8 *tableA = (const uint8 *)tables->channelTable[3] - 256 * (int64)(source->masterColor.a * -255.0f);
 	int32 yAccumulator = 0;
 	uint8 *outRow = destinationPixels;
 
@@ -4693,12 +4620,12 @@ bool Pixmap::blitColorKeyMaster4to4(Pixmap *destination, int x0, int y0, int x1,
 
 	int32 stepX = (int32)((uint32)(sourceX1 - sourceX0) << 16) / spanWidth;
 	int32 stepY = (int32)((uint32)(sourceY1 - sourceY0) << 16) / spanHeight;
-	const uint8 *tableB = (const uint8 *)tables->channelTable[2] - 256 * (int64)(source->masterColor.b * -255.0);
-	const uint8 *tableG = (const uint8 *)tables->channelTable[1] - 256 * (int64)(source->masterColor.g * -255.0);
-	const uint8 *tableR = (const uint8 *)tables->channelTable[0] - 256 * (int64)(source->masterColor.r * -255.0);
-	const uint8 *tableA = (const uint8 *)tables->channelTable[3] - 256 * (int64)(source->masterColor.a * -255.0);
-	uint32 key = ((uint32)(uint8)(int64)(source->colorKey.a * 255.0) << 24) | ((uint32)(uint8)(int64)(source->colorKey.r * 255.0) << 16) |
-	             ((uint32)(uint8)(int64)(source->colorKey.g * 255.0) << 8) | (uint32)(uint8)(int64)(source->colorKey.b * 255.0);
+	const uint8 *tableB = (const uint8 *)tables->channelTable[2] - 256 * (int64)(source->masterColor.b * -255.0f);
+	const uint8 *tableG = (const uint8 *)tables->channelTable[1] - 256 * (int64)(source->masterColor.g * -255.0f);
+	const uint8 *tableR = (const uint8 *)tables->channelTable[0] - 256 * (int64)(source->masterColor.r * -255.0f);
+	const uint8 *tableA = (const uint8 *)tables->channelTable[3] - 256 * (int64)(source->masterColor.a * -255.0f);
+	uint32 key = ((uint32)(uint8)(int64)(source->colorKey.a * 255.0f) << 24) | ((uint32)(uint8)(int64)(source->colorKey.r * 255.0f) << 16) |
+	             ((uint32)(uint8)(int64)(source->colorKey.g * 255.0f) << 8) | (uint32)(uint8)(int64)(source->colorKey.b * 255.0f);
 	int32 yAccumulator = 0;
 	uint8 *outRow = destinationPixels;
 
@@ -4760,10 +4687,10 @@ bool Pixmap::blitCopy4to2(Pixmap *destination, int x0, int y0, int x1, int y1, P
 		master = &source->masterColor;
 	}
 
-	const uint8 *tableB = (const uint8 *)tables->channelTable[2] - 512 * (int64)(master->b * -63.0);
-	const uint8 *tableG = (const uint8 *)tables->channelTable[1] - 512 * (int64)(master->g * -63.0);
-	const uint8 *tableR = (const uint8 *)tables->channelTable[0] - 512 * (int64)(master->r * -63.0);
-	const uint8 *tableA = (const uint8 *)tables->channelTable[3] - 512 * (int64)(master->a * -63.0);
+	const uint8 *tableB = (const uint8 *)tables->channelTable[2] - 512 * (int64)(master->b * -63.0f);
+	const uint8 *tableG = (const uint8 *)tables->channelTable[1] - 512 * (int64)(master->g * -63.0f);
+	const uint8 *tableR = (const uint8 *)tables->channelTable[0] - 512 * (int64)(master->r * -63.0f);
+	const uint8 *tableA = (const uint8 *)tables->channelTable[3] - 512 * (int64)(master->a * -63.0f);
 	int32 yAccumulator = 0;
 	uint8 *outRow = destinationPixels;
 
@@ -4822,12 +4749,12 @@ bool Pixmap::blitColorKey4to2(Pixmap *destination, int x0, int y0, int x1, int y
 		master = &source->masterColor;
 	}
 
-	const uint8 *tableB = (const uint8 *)tables->channelTable[2] - 512 * (int64)(master->b * -63.0);
-	const uint8 *tableG = (const uint8 *)tables->channelTable[1] - 512 * (int64)(master->g * -63.0);
-	const uint8 *tableR = (const uint8 *)tables->channelTable[0] - 512 * (int64)(master->r * -63.0);
-	const uint8 *tableA = (const uint8 *)tables->channelTable[3] - 512 * (int64)(master->a * -63.0);
-	uint32 key = ((uint32)(uint8)(int64)(source->colorKey.a * 255.0) << 24) | ((uint32)(uint8)(int64)(source->colorKey.r * 255.0) << 16) |
-	             ((uint32)(uint8)(int64)(source->colorKey.g * 255.0) << 8) | (uint32)(uint8)(int64)(source->colorKey.b * 255.0);
+	const uint8 *tableB = (const uint8 *)tables->channelTable[2] - 512 * (int64)(master->b * -63.0f);
+	const uint8 *tableG = (const uint8 *)tables->channelTable[1] - 512 * (int64)(master->g * -63.0f);
+	const uint8 *tableR = (const uint8 *)tables->channelTable[0] - 512 * (int64)(master->r * -63.0f);
+	const uint8 *tableA = (const uint8 *)tables->channelTable[3] - 512 * (int64)(master->a * -63.0f);
+	uint32 key = ((uint32)(uint8)(int64)(source->colorKey.a * 255.0f) << 24) | ((uint32)(uint8)(int64)(source->colorKey.r * 255.0f) << 16) |
+	             ((uint32)(uint8)(int64)(source->colorKey.g * 255.0f) << 8) | (uint32)(uint8)(int64)(source->colorKey.b * 255.0f);
 	int32 yAccumulator = 0;
 	uint8 *outRow = destinationPixels;
 
@@ -4966,27 +4893,26 @@ void BlitTables::init(PixelFormatList *list, PixelFormat *source, PixelFormat *d
 		channelTable[1] = block + 0x8000;
 		channelTable[3] = block + 0x18000;
 		channelTable[2] = block + 0x10000;
-		float maxRed = (float)((double)(1 << source->bitCount[0]) - 1.0);
-		float maxGreen = (float)((double)(1 << source->bitCount[1]) - 1.0);
-		float maxBlue = (float)((double)(1 << source->bitCount[2]) - 1.0);
-		float maxAlpha = (float)((double)(1 << source->bitCount[3]) - 1.0);
+		float maxRed = (float)(1 << source->bitCount[0]) - 1.0f;
+		float maxGreen = (float)(1 << source->bitCount[1]) - 1.0f;
+		float maxBlue = (float)(1 << source->bitCount[2]) - 1.0f;
+		float maxAlpha = (float)(1 << source->bitCount[3]) - 1.0f;
 
 		for (int32 level = 0; level < 64; level++) {
 			int32 rowOffset = level << 8;
 
 			for (int32 value = 0; value < 256; value++) {
-				double scaled = (double)value * 0.0039215689;
-				float channel = (float)scaled;
-				float master = (float)((double)level * 0.015873017);
-				float product = (float)(scaled * master);
+				float channel = (float)value * 0.003921569f;
+				float master = (float)level * 0.015873017f;
+				float product = channel * master;
 				float red[4] = { product, 0.0f, 0.0f, 0.0f };
 				float green[4] = { 0.0f, product, 0.0f, 0.0f };
 				float blue[4] = { 0.0f, 0.0f, product, 0.0f };
 				float alpha[4] = { 0.0f, 0.0f, 0.0f, product };
-				destination->packColor((uint8 *)channelTable[0] + 2 * rowOffset + 2 * (int64)((double)channel * maxRed), red);
-				destination->packColor((uint8 *)channelTable[1] + 2 * rowOffset + 2 * (int64)((double)channel * maxGreen), green);
-				destination->packColor((uint8 *)channelTable[2] + 2 * rowOffset + 2 * (int64)((double)channel * maxBlue), blue);
-				uint8 *alphaEntry = (uint8 *)channelTable[3] + 2 * rowOffset + 2 * (int64)((double)channel * maxAlpha);
+				destination->packColor((uint8 *)channelTable[0] + 2 * rowOffset + 2 * (int64)(channel * maxRed), red);
+				destination->packColor((uint8 *)channelTable[1] + 2 * rowOffset + 2 * (int64)(channel * maxGreen), green);
+				destination->packColor((uint8 *)channelTable[2] + 2 * rowOffset + 2 * (int64)(channel * maxBlue), blue);
+				uint8 *alphaEntry = (uint8 *)channelTable[3] + 2 * rowOffset + 2 * (int64)(channel * maxAlpha);
 
 				if (!(destination->flags & 1)) {
 					destination->packColor(alphaEntry, alpha);
@@ -5213,7 +5139,7 @@ int Material::applyRenderStates(int mode, int b, int c) {
 
 	if (renderMaterial->blendEnable && frame) {
 		if (frame->alphaCompare >= 0.0f) {
-			hardware->setRenderState(kHwStateAlphaRef, (uint32)(int64)(frame->alphaCompare * 65536.0));
+			hardware->setRenderState(kHwStateAlphaRef, (uint32)(int64)(frame->alphaCompare * 65536.0f));
 			hardware->setRenderState(kHwStateAlphaFunc, 7);
 		}
 
@@ -5264,6 +5190,26 @@ bool ImageLoader::probe(E3dApi *api, const char *path, int32 *width, int32 *heig
 
 	int32 imageFormat = 0;
 	bool found = ImageFile::probeJgf(stream, width, height, &imageFormat);
+
+	if (!found && !scumm_stricmp(api->paths.getExtension(path), ".flc")) {
+		uint8 header[128];
+
+		stream->seek(0);
+
+		if (stream->read(header, sizeof(header)) == sizeof(header) && (READ_LE_UINT16(header + 4) == 0xAF11 || READ_LE_UINT16(header + 4) == 0xAF12)) {
+			if (width) {
+				*width = READ_LE_UINT16(header + 8);
+			}
+
+			if (height) {
+				*height = READ_LE_UINT16(header + 10);
+			}
+
+			imageFormat = 1;
+			found = true;
+		}
+	}
+
 	delete stream;
 
 	if (!found) {
@@ -5335,13 +5281,28 @@ void *ImageLoader::loadConverted(E3dApi *api, const char *path, int width, int h
 	Common::SeekableReadStream *stream = JfxStream::loadFile(makeGamePath(api, path));
 	Graphics::Surface decoded;
 	bool loaded = false;
+	float *flcPalette = nullptr;
 
 	if (stream) {
 		loaded = ImageFile::loadJgf(stream, &imageWidth, &imageHeight, decoded);
+
+		if (!loaded && !scumm_stricmp(api->paths.getExtension(path), ".flc")) {
+			stream->seek(0);
+			flcPalette = (float *)malloc(16 * 256);
+			loaded = flcPalette && decodeFirstFlcFrame(stream, &decoded, flcPalette);
+			stream = nullptr;
+
+			if (loaded) {
+				sourceFormat.palette = flcPalette;
+			}
+		}
+
 		delete stream;
 	}
 
 	if (!loaded) {
+		free(flcPalette);
+
 		if (!block) {
 			free(output);
 		}
@@ -5360,6 +5321,7 @@ void *ImageLoader::loadConverted(E3dApi *api, const char *path, int width, int h
 
 	char *result = api->pixelFormats.convert((uint8 *)decoded.getPixels(), imageWidth, imageHeight, &sourceFormat, 0, (char *)output, width, height, target, rowBytes, 0);
 	decoded.free();
+	free(flcPalette);
 
 	if (!result) {
 		if (!block) {

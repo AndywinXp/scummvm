@@ -221,7 +221,7 @@ double Timing::readCycleCounter() {
 	uint32 high = 0;
 	uint32 low = 0;
 	readTimeStampPair(&high, &low);
-	return (double)high * 4294967296.0 + (double)low;
+	return (double)(float)((double)high * 4294967296.0 + (double)low);
 }
 
 double Timing::measureCpuFrequency() {
@@ -239,11 +239,13 @@ void Timing::resetClock() {
 }
 
 double Timing::elapsedSeconds() {
-	return (readCycleCounter() - lastCycleCount) / cpuFrequency;
+	double elapsedCycles = (double)(float)(readCycleCounter() - lastCycleCount);
+
+	return (double)(float)(elapsedCycles / cpuFrequency);
 }
 
 double Timing::getFramesPerSecond() {
-	return 1.0 / lastFrameSeconds;
+	return (double)(float)(1.0 / lastFrameSeconds);
 }
 
 void Timing::setTargetFps(double fps) {
@@ -252,7 +254,7 @@ void Timing::setTargetFps(double fps) {
 	if (fps <= 1.0) {
 		cyclesPerFrame = 0.0;
 	} else {
-		cyclesPerFrame = cpuFrequency / fps;
+		cyclesPerFrame = (double)(float)(cpuFrequency / fps);
 	}
 
 	lastCycleCount = -1.0;
@@ -267,10 +269,10 @@ double Timing::frameDelta() {
 		return 1.0;
 	}
 
-	double delta = cycleCounter - lastCycleCount;
-	lastFrameSeconds = delta / cpuFrequency;
+	double delta = (double)(float)(cycleCounter - lastCycleCount);
+	lastFrameSeconds = (double)(float)(delta / cpuFrequency);
 	lastCycleCount = cycleCounter;
-	return delta / cyclesPerFrame;
+	return (double)(float)(delta / cyclesPerFrame);
 }
 
 uint32 Timing::readTimeStamp() {
@@ -607,7 +609,7 @@ E3dApi::E3dApi()
 	  systemFont(nullptr), systemFontFailed(0), sceneNameBuffers(), vertexTransform(), staticCamera1(), staticCamera2(),
 	  viewport(), savedViewport(), savedWindowWidth(0.0f), savedWindowHeight(0.0f),
 	  windowWidth(320.0f), windowHeight(200.0f), currentClipFront(0.0f), neutralMasterColor(), sceneMasterColor(nullptr),
-	  defaultProgressCounter(0), progressCounter(nullptr), verboseLogging(0), logFlags(0), systemStatus(0), goFlag(0),
+	  defaultProgressCounter(0), progressCounter(nullptr), progressHook(nullptr), verboseLogging(0), logFlags(0), systemStatus(0), goFlag(0),
 	  windowShowMode(0), quitOnF12(1), quitRequested(false), uiScale(1), screenTracking(false), screenWidth(0), screenHeight(0), screenChangePending(false), screenChangeTime(0),
 		  defaultShutdownHook(true), quitCallback(nullptr),
 	  shutdownCallback(nullptr), charHook(nullptr), keyHook(nullptr), postDrawCallback(nullptr), moduleInstance(nullptr),
@@ -1142,8 +1144,8 @@ float *E3dApi::updateFlyKeyboard(Camera *camera) {
 		flyPitch = 80.0f;
 	}
 
-	float yawRadians = (float)((double)flyYaw * 3.141592653589793 * 0.005555555555555556);
-	float pitchRadians = (float)((double)flyPitch * 3.141592653589793 * 0.005555555555555556);
+	float yawRadians = (float)((double)(float)(flyYaw * 3.141592653589793) * 0.005555555555555556);
+	float pitchRadians = (float)((double)(float)(flyPitch * 3.141592653589793) * 0.005555555555555556);
 
 	offset.x = 0.0f;
 	offset.y = 0.0f;
@@ -1184,7 +1186,7 @@ float *E3dApi::updateWalkKeyboard(Camera *camera, float reset) {
 	Vec3 offset;
 	Vec3 direction;
 	Matrix3 rotation;
-	double turn = 0.0;
+	float turn = 0.0f;
 
 	if (reset != 0.0f) {
 		walkSide = 0.0f;
@@ -1238,11 +1240,11 @@ float *E3dApi::updateWalkKeyboard(Camera *camera, float reset) {
 	}
 
 	if (keyboardState[203] & 0x80) {
-		turn = 1.0;
+		turn = 1.0f;
 	}
 
 	if (keyboardState[205] & 0x80) {
-		turn = -1.0;
+		turn = -1.0f;
 	}
 
 	if (keyboardState[201] & 0x80) {
@@ -1253,7 +1255,7 @@ float *E3dApi::updateWalkKeyboard(Camera *camera, float reset) {
 		flySpeed = (float)(flySpeed - 0.2);
 	}
 
-	walkTurn = (float)turn;
+	walkTurn = turn;
 	float speed = flySpeed;
 
 	forward.x = 0.0f;
@@ -1271,7 +1273,7 @@ float *E3dApi::updateWalkKeyboard(Camera *camera, float reset) {
 
 	memset(&direction, 0, sizeof(direction));
 	offset = *camera->source.sub(&scratch, &camera->target);
-	float turnRadians = (float)((double)walkTurn * 3.141592653589793 * 0.005555555555555556);
+	float turnRadians = (float)((double)(float)(walkTurn * 3.141592653589793) * 0.005555555555555556);
 	rotation.fromEuler(0.0f, turnRadians, 0.0f);
 	offset.mulMat3(&rotation);
 	camera->source = *camera->target.add(&scratch, &offset);
@@ -1581,10 +1583,10 @@ int E3dApi::setViewport(Scene *scene, const float *rect) {
 
 	windowWidth = (float)display->width;
 	windowHeight = (float)display->height;
-	float bottom = (float)((double)windowHeight * rect[3] * 0.01);
-	float right = (float)((double)windowWidth * rect[2] * 0.01);
-	float top = (float)((double)windowHeight * rect[1] * 0.01);
-	float left = (float)((double)windowWidth * rect[0] * 0.01);
+	float bottom = (float)((double)(float)(windowHeight * rect[3]) * 0.01);
+	float right = (float)((double)(float)(windowWidth * rect[2]) * 0.01);
+	float top = (float)((double)(float)(windowHeight * rect[1]) * 0.01);
+	float left = (float)((double)(float)(windowWidth * rect[0]) * 0.01);
 	scene->setViewport(windowWidth, windowHeight, left, top, right, bottom);
 	return 1;
 }
@@ -1625,8 +1627,8 @@ Mesh *E3dApi::pickMeshPercent(Scene *scene, float x, float y, int mode, int *res
 		return nullptr;
 	}
 
-	float pickY = (float)((double)display->height * y * 0.01);
-	float pickX = (float)((double)display->width * x * 0.01);
+	float pickY = (float)((double)(float)((float)display->height * y) * 0.01);
+	float pickX = (float)((double)(float)((float)display->width * x) * 0.01);
 	return scene->pick(pickX, pickY, mode, result);
 }
 
@@ -1730,7 +1732,7 @@ RenderInterfaceBase *E3dApi::openDisplayWindowed(int deviceIndex, int width, int
 		return nullptr;
 	}
 
-	debugLog.error("e3dDO_HIL_INITWIN a: %d b: %d c: %d integer: %d", deviceIndex, width, height, window != nullptr);
+	debugLog.error("e3dDO_HIL_INITWIN a: %d b: %d c: %d integer: %d", deviceIndex, width, height, (int)(intptr)window);
 	timing.measureCpuFrequency();
 	timing.setTargetFps(70.0);
 
@@ -1740,7 +1742,7 @@ RenderInterfaceBase *E3dApi::openDisplayWindowed(int deviceIndex, int width, int
 	}
 
 	if (window) {
-		debugLog.error("HIL_INITWIN integer=%x", window != nullptr);
+		debugLog.error("HIL_INITWIN integer=%x", (int)(intptr)window);
 	}
 
 	display = open(width, height, 0, window);
@@ -2227,6 +2229,14 @@ int E3dApi::initTextContext(Pixmap *pixmap, Font *font) {
 int E3dApi::setProgressCounter(int *counter) {
 	progressCounter = counter;
 	return 1;
+}
+
+void E3dApi::advanceProgress() {
+	if (progressCounter)
+		++*progressCounter;
+
+	if (progressHook)
+		progressHook();
 }
 
 int E3dApi::setTextureFrame(Texture *texture, int frame) {

@@ -55,7 +55,7 @@ uint32 ImageConverter::packColor(const Graphics::PixelFormat &format, const floa
 		}
 
 		uint32 mask = ((1u << bits[i]) - 1) << shifts[i];
-		value |= mask & ((uint32)(int64)((double)((1u << bits[i]) - 1) * channel) << shifts[i]);
+		value |= mask & ((uint32)(int64)(float)((double)((1u << bits[i]) - 1) * channel) << shifts[i]);
 	}
 
 	if (format.bytesPerPixel == 2) {

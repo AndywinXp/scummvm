@@ -500,8 +500,8 @@ int RenderInterface::renderingPipeline(Scene *scene) {
 		context.invFarDepth = currentCamera->invFarDepth;
 		context.projScaleX = currentCamera->invFarDepth * currentCamera->focal;
 		context.projScaleY = currentCamera->focalAspect * context.invFarDepth;
-		context.invProjScaleX = (float)(1.0 / (double)context.projScaleX);
-		context.invProjScaleY = (float)(1.0 / (double)context.projScaleY);
+		context.invProjScaleX = 1.0f / context.projScaleX;
+		context.invProjScaleY = 1.0f / context.projScaleY;
 		context.farDepth = currentCamera->farDepth;
 	}
 
@@ -535,7 +535,7 @@ int RenderInterface::renderingPipeline(Scene *scene) {
 	Camera *camera = currentCamera;
 
 	if (camera && (camera->flags & 0x200) != 0 && (context.rasterCaps & 0x100) != 0) {
-		uint32 color = ((uint32)(int64)(camera->fogColor.b * 255.0)) | ((((uint32)(int64)(camera->fogColor.g * 255.0)) | ((uint32)(int64)(camera->fogColor.r * 255.0) << 8)) << 8);
+		uint32 color = ((uint32)(int64)(camera->fogColor.b * 255.0f)) | ((((uint32)(int64)(camera->fogColor.g * 255.0f)) | ((uint32)(int64)(camera->fogColor.r * 255.0f) << 8)) << 8);
 
 		setFog(device, floatBits(camera->fogStart), floatBits(camera->fogEnd), 0x3F28F5C3, color, 3);
 	}
@@ -570,7 +570,7 @@ void RenderMaterial::makeColorTable() {
 		api->debugLog.error("sono nella Makecolortable di dx_");
 	}
 
-	double level = (double)specularLevel * 0.01;
+	double level = (double)(float)((double)specularLevel * 0.01);
 	float power = specularPower;
 	float angle = 90.0f;
 	float levelLimit = (float)level;
@@ -584,12 +584,13 @@ void RenderMaterial::makeColorTable() {
 	}
 
 	for (int i = 0; i < 256; i++) {
-		double cosine = cos((double)angle * 3.141592653589793 * 0.005555555555555556);
+		float scaledAngle = (float)((double)angle * 3.141592653589793);
+		double cosine = cos((double)(float)((double)scaledAngle * 0.005555555555555556));
 		float lambert = (float)cosine;
-		double specularTerm = pow(cosine, (double)power) * (double)levelLimit;
-		double red = specularTerm * (double)specular.r + (double)lambert * (double)diffuse.r + (double)ambient.r;
-		double green = specularTerm * (double)specular.g + (double)lambert * (double)diffuse.g + (double)ambient.g;
-		double blue = specularTerm * (double)specular.b + (double)lambert * (double)diffuse.b + (double)ambient.b;
+		float specularTerm = (float)(pow(cosine, (double)power) * (double)levelLimit);
+		float red = specularTerm * specular.r + lambert * diffuse.r + ambient.r;
+		float green = specularTerm * specular.g + lambert * diffuse.g + ambient.g;
+		float blue = specularTerm * specular.b + lambert * diffuse.b + ambient.b;
 
 		if (red > 1.0) {
 			red = 1.0;
@@ -615,10 +616,10 @@ void RenderMaterial::makeColorTable() {
 			blue = 0.0;
 		}
 
-		colorTable[3 * i] = (float)(red * 255.0);
-		colorTable[3 * i + 1] = (float)(green * 255.0);
-		colorTable[3 * i + 2] = (float)(blue * 255.0);
-		angle = (float)((double)angle - 0.3515625);
+		colorTable[3 * i] = red * 255.0f;
+		colorTable[3 * i + 1] = green * 255.0f;
+		colorTable[3 * i + 2] = blue * 255.0f;
+		angle = angle - 0.3515625f;
 	}
 }
 
@@ -655,9 +656,7 @@ Camera *RenderInterface::createCamera() {
 int RenderInterface::endDefineMaterials(Scene *scene) {
 	RenderGlobals *globals = &api->displayFramework.renderGlobals;
 
-	if (api->progressCounter) {
-		++*api->progressCounter;
-	}
+	api->advanceProgress();
 
 	globals->materialDefineInterface = this;
 	RenderContext::setCurrent(api, &context);
@@ -720,9 +719,7 @@ int RenderInterface::initTexture(Scene *scene, RenderMaterial *material, RenderT
 	int32 requestedHeight;
 	bool notFound = false;
 
-	if (api->progressCounter) {
-		++*api->progressCounter;
-	}
+	api->advanceProgress();
 
 	memset(&texel, 0, sizeof(texel));
 	texel.format.flags = 0;
@@ -1641,7 +1638,7 @@ DisplayBase *RenderInterface::openFullscreen(void *windowHandle, int width, int 
 }
 
 int RenderInterface::makeProjectionMatrix(float *out, int width, int height, float fieldOfView, float nearPlane, float farPlane, float aspect) {
-	float depthRange = (float)((double)farPlane - (double)nearPlane);
+	float depthRange = farPlane - nearPlane;
 
 	if (fabs((double)depthRange) < 0.009999999776482582) {
 		return kInvalidArgument;
@@ -1654,12 +1651,12 @@ int RenderInterface::makeProjectionMatrix(float *out, int width, int height, flo
 	memset(out, 0, 16 * sizeof(float));
 	out[11] = 1.0f;
 
-	double cotangent = 1.0 / tan((double)fieldOfView * 0.5);
+	float cotangent = (float)(1.0 / tan((double)fieldOfView * 0.5));
 	float scale = farPlane / depthRange;
 
-	out[0] = (float)cotangent;
+	out[0] = cotangent;
 	out[10] = scale;
-	out[5] = (float)(cotangent * (double)aspect);
+	out[5] = cotangent * aspect;
 	out[14] = -(scale * nearPlane);
 	return 0;
 }
@@ -1671,13 +1668,14 @@ int RenderInterface::prepareCamera(Scene *scene, Camera *camera) {
 
 	if (!scene->currentPass) {
 		DisplayDevice *device = api->displayDevice;
-		float aspect = (float)((double)device->viewportWidth / (double)device->viewportHeight * (double)camera->aspect);
+		float aspect = (float)device->viewportWidth / (float)device->viewportHeight * camera->aspect;
 		float projection[16];
 
 		device->setTransform(kHwTransformWorld, worldMatrix);
 
-		float farPlane = (float)((double)camera->farDepth + 1.0);
-		float fieldOfView = (float)((double)camera->fov * 3.141592653589793 * 0.005555555555555556);
+		float farPlane = camera->farDepth + 1.0f;
+		float scaledFieldOfView = (float)((double)camera->fov * 3.141592653589793);
+		float fieldOfView = (float)((double)scaledFieldOfView * 0.005555555555555556);
 
 		makeProjectionMatrix(projection, device->viewportWidth, device->viewportHeight, fieldOfView, api->displayFramework.renderGlobals.specialClipFront, farPlane, aspect);
 		device->setTransform(kHwTransformProjection, projection);
@@ -1795,24 +1793,24 @@ uint32 RenderMesh::transformVertices(Scene *scene, Camera *camera) {
 		if ((flags & 0x40000) != 0 && attachment && static_cast<MeshSprite *>(attachment)->useUvRect) {
 			direction = *camera->target.sub(&temporary, eye);
 
-			double lengthSquaredValue = (double)direction.y * (double)direction.y + (double)direction.z * (double)direction.z + (double)direction.x * (double)direction.x;
-			double inverse;
+			float lengthSquaredValue = direction.y * direction.y + direction.z * direction.z + direction.x * direction.x;
+			float inverse;
 
-			if (lengthSquaredValue == 0.0) {
-				inverse = 0.0;
+			if (lengthSquaredValue == 0.0f) {
+				inverse = 0.0f;
 			} else {
-				inverse = sqrt(lengthSquaredValue);
+				inverse = (float)sqrt((double)lengthSquaredValue);
 
-				if (inverse != 0.0) {
-					inverse = 1.0 / inverse;
+				if (inverse != 0.0f) {
+					inverse = 1.0f / inverse;
 				}
 			}
 
 			float depth = position.z;
 
-			direction.x = (float)((double)direction.x * inverse);
-			direction.y = (float)((double)direction.y * inverse);
-			direction.z = (float)((double)direction.z * inverse);
+			direction.x = direction.x * inverse;
+			direction.y = direction.y * inverse;
+			direction.z = direction.z * inverse;
 			translation = *eye->add(&sum, direction.scale(&temporary, depth));
 			translation.subAssign(eye);
 			translation.x = position.x;
@@ -1860,19 +1858,19 @@ int RenderCamera::applyDepthCue(Mesh *mesh) {
 	int remaining = 0;
 	float nearLimit = fogStart * invFarDepth;
 	float farLimit = fogEnd * invFarDepth;
-	float inverseRange = (float)(1.0 / ((double)farLimit - (double)nearLimit));
+	float inverseRange = 1.0f / (farLimit - nearLimit);
 
 	for (int i = 0; i < mesh->normalCount; i++) {
-		float depth = (float)((double)meshVertices[2] * (double)mesh->workMatrix.m[8] + (double)meshVertices[1] * (double)mesh->workMatrix.m[7] + (double)meshVertices[0] * (double)mesh->workMatrix.m[6] + (double)mesh->workTranslation.z);
+		float depth = meshVertices[2] * mesh->workMatrix.m[8] + meshVertices[1] * mesh->workMatrix.m[7] + meshVertices[0] * mesh->workMatrix.m[6] + mesh->workTranslation.z;
 
 		if (depth > 0.0) {
 			if (depth < (double)farLimit) {
 				if (depth > (double)nearLimit) {
-					double factor = 1.0 - ((double)depth - (double)nearLimit) * (double)inverseRange;
+					float factor = 1.0f - (depth - nearLimit) * inverseRange;
 
-					accumulators[0] = (float)(factor * (double)accumulators[0]);
-					accumulators[1] = (float)(factor * (double)accumulators[1]);
-					accumulators[2] = (float)(factor * (double)accumulators[2]);
+					accumulators[0] = factor * accumulators[0];
+					accumulators[1] = factor * accumulators[1];
+					accumulators[2] = factor * accumulators[2];
 				}
 			} else {
 				accumulators[0] = 0.0f;
@@ -2072,29 +2070,14 @@ void *RenderTexture::copyHeader(void *destination) {
 	target->colorKeyLow = colorKeyLow;
 	target->colorKeyHigh = colorKeyHigh;
 	target->pixelFormat = pixelFormat;
-	target->pixmap = pixmap;
 	target->alphaCompare = alphaCompare;
 	target->userEffectState = userEffectState;
 	target->userEffectIndex = userEffectIndex;
 	memcpy(target->userEffectArgs, userEffectArgs, sizeof(userEffectArgs));
-	target->subTextures = subTextures;
 	target->sharedTexture = sharedTexture;
-	target->userData = userData;
-	target->minFilter = minFilter;
-	target->magFilter = magFilter;
-	target->field128 = field128;
-	target->field12C = field12C;
-	target->addressMode = addressMode;
-
-	for (int i = 0; i < 6; i++) {
-		target->stageOps[i] = stageOps[i];
-	}
-
-	target->uScale = uScale;
-	target->vScale = vScale;
-	target->userData = nullptr;
-	target->surface = nullptr;
+	target->pixmap = nullptr;
 	target->subTextures = nullptr;
+	target->userData = nullptr;
 	return destination;
 }
 
@@ -2860,13 +2843,13 @@ int RenderInterfaceBase::compareMeshDepth(const void *a, const void *b) {
 	Mesh *meshB = static_cast<Mesh *>(entryB->item);
 	const float *depthA = &meshA->maxZ.x;
 	const float *depthB = &meshB->maxZ.x;
-	double difference = (double)depthA[meshA->currentPass] - (double)depthB[meshB->currentPass];
+	float difference = depthA[meshA->currentPass] - depthB[meshB->currentPass];
 
-	if (difference > 0.0) {
+	if (difference > 0.0f) {
 		return 1;
 	}
 
-	if (difference >= 0.0) {
+	if (difference >= 0.0f) {
 		return 0;
 	}
 
@@ -2883,7 +2866,7 @@ void RenderInterfaceBase::updateAnimation(int a, float time) {
 
 		if (!(sum < 1.0f)) {
 			wrapped = true;
-			animationTime = (float)((double)sum - 1.0);
+			animationTime = sum - 1.0f;
 		}
 	} else {
 		wrapped = true;
@@ -2942,34 +2925,34 @@ void RenderInterfaceBase::updateAnimation(int a, float time) {
 			}
 
 			if ((texture->flags & 0x40000) != 0) {
-				double offset = (double)time * (double)texture->offsetIncU + (double)texture->offsetU;
-				double fraction = offset - ceil(offset);
+				float offset = time * texture->offsetIncU + texture->offsetU;
+				float fraction = offset - (float)ceil((double)offset);
 
-				texture->offsetU = (float)fraction;
+				texture->offsetU = fraction;
 
-				if (fraction < 0.0) {
-					texture->offsetU = (float)(fraction + 1.0);
+				if (fraction < 0.0f) {
+					texture->offsetU = fraction + 1.0f;
 				}
 
-				offset = (double)time * (double)texture->offsetIncV + (double)texture->offsetV;
-				fraction = offset - ceil(offset);
-				texture->offsetV = (float)fraction;
+				offset = time * texture->offsetIncV + texture->offsetV;
+				fraction = offset - (float)ceil((double)offset);
+				texture->offsetV = fraction;
 
-				if (fraction < 0.0) {
-					texture->offsetV = (float)(fraction + 1.0);
+				if (fraction < 0.0f) {
+					texture->offsetV = fraction + 1.0f;
 				}
 			}
 
 			if ((texture->flags & 0x80000) != 0) {
-				double angle = (double)time * (double)texture->rotationInc + (double)texture->rotationAngle;
-				double scaled = angle * 0.002777777777777778;
-				double fraction = scaled - ceil(scaled);
+				float angle = time * texture->rotationInc + texture->rotationAngle;
+				float scaled = (float)((double)angle * 0.002777777777777778);
+				float fraction = scaled - (float)ceil((double)scaled);
 
-				if (fraction < 0.0) {
-					fraction = fraction + 1.0;
+				if (fraction < 0.0f) {
+					fraction = fraction + 1.0f;
 				}
 
-				texture->rotationAngle = (float)(fraction * 360.0);
+				texture->rotationAngle = fraction * 360.0f;
 			}
 		}
 	}
@@ -3038,7 +3021,7 @@ int RenderInterfaceBase::prepareCamera(Scene *scene, Camera *camera) {
 			globals->depthScanExtent[i] = 4096.0f;
 		}
 
-		globals->depthScanReciprocal[i] = (float)(1.0 / (double)globals->depthScanExtent[i]);
+		globals->depthScanReciprocal[i] = 1.0f / globals->depthScanExtent[i];
 	}
 
 	return 1;
@@ -3232,9 +3215,9 @@ bool ScreenMap::blitCopy(Pixmap *destination, int x0, int y0, int x1, int y1, Pi
 
 bool ScreenMap::blitColorKey(Pixmap *destination, int x0, int y0, int x1, int y1, Pixmap *source, int sourceX0, int sourceY0, int sourceX1, int sourceY1) {
 	ScreenMap *map = static_cast<ScreenMap *>(destination);
-	uint8 keyRed = (uint8)(int64)(source->colorKey.r * 255.0);
-	uint8 keyGreen = (uint8)(int64)(source->colorKey.g * 255.0);
-	uint8 keyBlue = (uint8)(int64)(source->colorKey.b * 255.0);
+	uint8 keyRed = (uint8)(int64)(source->colorKey.r * 255.0f);
+	uint8 keyGreen = (uint8)(int64)(source->colorKey.g * 255.0f);
+	uint8 keyBlue = (uint8)(int64)(source->colorKey.b * 255.0f);
 	int colorKey = (int)(((uint32)keyRed << 16) | ((uint32)keyGreen << 8) | keyBlue);
 	uint8 *buffer = static_cast<uint8 *>(source->getBuffer(1, -1));
 
@@ -3419,69 +3402,70 @@ int RenderInterface::drawMeshFaces(Mesh *mesh, Material *material, int first, in
 
 	globals->vertexWriteIndex = 0;
 
-	double red = (double)material->diffuse.r * (double)api->sceneMasterColor->r * 255.0;
-	double green = (double)api->sceneMasterColor->g * (double)material->diffuse.g * 255.0;
-	double blue = (double)api->sceneMasterColor->b * (double)material->diffuse.b * 255.0;
-	double alphaValue = (double)api->sceneMasterColor->a * (double)material->opacity * 255.0;
+	float red = material->diffuse.r * api->sceneMasterColor->r * 255.0f;
+	float green = api->sceneMasterColor->g * material->diffuse.g * 255.0f;
+	float blue = api->sceneMasterColor->b * material->diffuse.b * 255.0f;
+	float alphaValue = api->sceneMasterColor->a * material->opacity * 255.0f;
 
-	if (alphaValue < 0.0) {
-		alphaValue = 0.0;
+	if (alphaValue < 0.0f) {
+		alphaValue = 0.0f;
 	}
 
-	if (alphaValue > 255.0) {
-		alphaValue = 255.0;
+	if (alphaValue > 255.0f) {
+		alphaValue = 255.0f;
 	}
 
-	if (red < 0.0) {
-		red = 0.0;
+	if (red < 0.0f) {
+		red = 0.0f;
 	}
 
-	if (red > 255.0) {
-		red = 255.0;
+	if (red > 255.0f) {
+		red = 255.0f;
 	}
 
-	if (green < 0.0) {
-		green = 0.0;
+	if (green < 0.0f) {
+		green = 0.0f;
 	}
 
-	if (green > 255.0) {
-		green = 255.0;
+	if (green > 255.0f) {
+		green = 255.0f;
 	}
 
-	if (blue < 0.0) {
-		blue = 0.0;
+	if (blue < 0.0f) {
+		blue = 0.0f;
 	}
 
-	if (blue > 255.0) {
-		blue = 255.0;
+	if (blue > 255.0f) {
+		blue = 255.0f;
 	}
 
 	int64 alpha = (int64)alphaValue;
-	double sine = 0.0;
-	double cosine = 0.0;
+	float sine = 0.0f;
+	float cosine = 0.0f;
 
 	if (texture && (texture->flags & 0x80000) != 0) {
-		double radians = (double)texture->rotationAngle * 3.141592653589793 * 0.005555555555555556;
+		float scaledRotation = (float)((double)texture->rotationAngle * 3.141592653589793);
+		double radians = (double)(float)((double)scaledRotation * 0.005555555555555556);
 
-		sine = sin(radians);
-		cosine = cos(radians);
+		sine = (float)sin(radians);
+		cosine = (float)cos(radians);
 	}
 
 	if ((material->flagsB & 0x400) != 0) {
-		double fade = 0.0;
+		float fade = 0.0f;
 		float depth = (&mesh->maxZ.x)[mesh->currentPass];
 		float nearDistance = material->distanceNear;
 		float farDistance = material->distanceFar;
 
-		if (depth > (double)nearDistance) {
-			if (depth < (double)farDistance) {
-				fade = ((double)farDistance - (double)depth) / ((double)farDistance - (double)nearDistance);
+		if (depth > nearDistance) {
+			if (depth < farDistance) {
+				fade = (farDistance - depth) / (farDistance - nearDistance);
 			}
 		} else {
-			fade = 1.0;
+			fade = 1.0f;
 		}
 
-		alpha = (int64)(fade * (double)material->opacity * 255.0);
+		alpha = (int64)(fade * material->opacity * 255.0f);
 	}
 
 	uint32 alphaShifted = (uint32)alpha << 8;
@@ -3542,9 +3526,9 @@ int RenderInterface::drawMeshFaces(Mesh *mesh, Material *material, int first, in
 				target->rhw = screen->rhw;
 
 				if (lighting && material->flagsC && accumulators) {
-					int64 lightRed = (int64)(red * (double)accumulators[4 * normalIndex]);
-					int64 lightGreen = (int64)(green * (double)accumulators[4 * normalIndex + 1]);
-					int64 lightBlue = (int64)(blue * (double)accumulators[4 * normalIndex + 2]);
+					int64 lightRed = (int64)(red * accumulators[4 * normalIndex]);
+					int64 lightGreen = (int64)(green * accumulators[4 * normalIndex + 1]);
+					int64 lightBlue = (int64)(blue * accumulators[4 * normalIndex + 2]);
 
 					target->diffuse = (uint32)lightBlue | ((((uint32)lightGreen) | ((alphaShifted | (uint32)lightRed) << 8)) << 8);
 				} else {
@@ -3555,8 +3539,8 @@ int RenderInterface::drawMeshFaces(Mesh *mesh, Material *material, int first, in
 					if ((texture->flags & 0x20000) != 0) {
 						const float *normals = &mesh->viewNormals[4 * normalIndex];
 
-						target->u = (float)(((double)normals[1] * (double)texture->uScale + 1.0) * 0.5);
-						target->v = (float)((1.0 - (double)normals[2] * (double)texture->vScale) * 0.5);
+						target->u = (normals[1] * texture->uScale + 1.0f) * 0.5f;
+						target->v = (1.0f - normals[2] * texture->vScale) * 0.5f;
 					} else {
 						target->u = texture->uScale * uv[0];
 						target->v = uv[1] * texture->vScale;
@@ -3566,11 +3550,11 @@ int RenderInterface::drawMeshFaces(Mesh *mesh, Material *material, int first, in
 
 					if ((textureFlags & 0xC0000) != 0) {
 						if ((textureFlags & 0x80000) != 0) {
-							double offsetU = (double)target->u - (double)texture->pivotU;
-							double offsetV = (double)target->v - (double)texture->pivotV;
+							float offsetU = target->u - texture->pivotU;
+							float offsetV = target->v - texture->pivotV;
 
-							target->u = (float)(offsetU * cosine - offsetV * sine + (double)texture->pivotU);
-							target->v = (float)(offsetV * cosine + offsetU * sine + (double)texture->pivotV);
+							target->u = offsetU * cosine - offsetV * sine + texture->pivotU;
+							target->v = offsetV * cosine + offsetU * sine + texture->pivotV;
 						}
 
 						if ((texture->flags & 0x40000) != 0) {
@@ -3628,78 +3612,75 @@ int RenderInterface::drawParticleQuads(Mesh *mesh, Material *material, int first
 
 	globals->vertexWriteIndex = 0;
 
-	double red = (double)material->diffuse.r * (double)api->sceneMasterColor->r * 255.0;
-	double green = (double)api->sceneMasterColor->g * (double)material->diffuse.g * 255.0;
-	double blue = (double)api->sceneMasterColor->b * (double)material->diffuse.b * 255.0;
-	double alphaValue = (double)api->sceneMasterColor->a * (double)material->opacity * 255.0;
+	float red = material->diffuse.r * api->sceneMasterColor->r * 255.0f;
+	float green = api->sceneMasterColor->g * material->diffuse.g * 255.0f;
+	float blue = api->sceneMasterColor->b * material->diffuse.b * 255.0f;
+	float alphaValue = api->sceneMasterColor->a * material->opacity * 255.0f;
 
-	if (alphaValue < 0.0) {
-		alphaValue = 0.0;
+	if (alphaValue < 0.0f) {
+		alphaValue = 0.0f;
 	}
 
-	if (alphaValue > 255.0) {
-		alphaValue = 255.0;
+	if (alphaValue > 255.0f) {
+		alphaValue = 255.0f;
 	}
 
-	if (red < 0.0) {
-		red = 0.0;
+	if (red < 0.0f) {
+		red = 0.0f;
 	}
 
-	if (red > 255.0) {
-		red = 255.0;
+	if (red > 255.0f) {
+		red = 255.0f;
 	}
 
-	if (green < 0.0) {
-		green = 0.0;
+	if (green < 0.0f) {
+		green = 0.0f;
 	}
 
-	if (green > 255.0) {
-		green = 255.0;
+	if (green > 255.0f) {
+		green = 255.0f;
 	}
 
-	if (blue < 0.0) {
-		blue = 0.0;
+	if (blue < 0.0f) {
+		blue = 0.0f;
 	}
 
-	if (blue > 255.0) {
-		blue = 255.0;
+	if (blue > 255.0f) {
+		blue = 255.0f;
 	}
 
 	int32 alpha = (int32)(int64)alphaValue;
 
 	if ((material->flagsB & 0x400) != 0) {
-		double fade = 0.0;
+		float fade = 0.0f;
 		float depth = (&mesh->maxZ.x)[mesh->currentPass];
 		float nearDistance = material->distanceNear;
 		float farDistance = material->distanceFar;
 
-		if (depth > (double)nearDistance) {
-			if (depth < (double)farDistance) {
-				fade = ((double)farDistance - (double)depth) / ((double)farDistance - (double)nearDistance);
+		if (depth > nearDistance) {
+			if (depth < farDistance) {
+				fade = (farDistance - depth) / (farDistance - nearDistance);
 			}
 		} else {
-			fade = 1.0;
+			fade = 1.0f;
 		}
 
-		alpha = (int32)(int64)(fade * (double)material->opacity * 255.0);
+		alpha = (int32)(int64)(fade * material->opacity * 255.0f);
 	}
 
 	const int firstIndices[3] = { 0, 1, 2 };
 	const int secondIndices[3] = { 0, 2, 3 };
-	float halfWidth = (float)((double)material->particleParamA * (double)current->projScaleX * (double)current->farDepth);
-	float halfHeight = (float)((double)material->particleParamB * (double)current->projScaleY);
+	float halfWidth = material->particleParamA * current->projScaleX * current->farDepth;
+	float negativeHeight = -(material->particleParamB * current->projScaleY * current->farDepth);
 	float uvFirst[6] = { 9.999999747378752e-05f, 9.999999747378752e-05f, 9.999999747378752e-05f, 0.9998999834060669f, 0.9998999834060669f, 0.9998999834060669f };
 	float uvSecond[6] = { 9.999999747378752e-05f, 9.999999747378752e-05f, 0.9998999834060669f, 0.9998999834060669f, 0.9998999834060669f, 9.999999747378752e-05f };
-
-	halfHeight = (float)((double)halfHeight * (double)current->farDepth);
-
-	float negativeHeight = -halfHeight;
 
 	if (texture) {
 		uint32 textureFlags = texture->flags;
 
 		if ((textureFlags & 0xC0000) != 0) {
-			double radians = (double)texture->rotationAngle * 3.141592653589793 * 0.005555555555555556;
+			float scaledRotation = (float)((double)texture->rotationAngle * 3.141592653589793);
+			double radians = (double)(float)((double)scaledRotation * 0.005555555555555556);
 			float sine = (float)sin(radians);
 			double cosine = cos(radians);
 
@@ -3707,11 +3688,13 @@ int RenderInterface::drawParticleQuads(Mesh *mesh, Material *material, int first
 				float *pair = i < 3 ? &uvFirst[2 * i] : &uvSecond[2 * (i - 3)];
 
 				if ((textureFlags & 0x80000) != 0) {
-					double offsetU = (double)pair[0] - (double)texture->pivotU;
-					double offsetV = (double)pair[1] - (double)texture->pivotV;
+					float offsetU = pair[0] - texture->pivotU;
+					float offsetV = pair[1] - texture->pivotV;
+					float cosineU = (float)((double)offsetU * cosine);
+					float cosineV = (float)((double)offsetV * cosine);
 
-					pair[0] = (float)(offsetU * cosine - offsetV * (double)sine + (double)texture->pivotU);
-					pair[1] = (float)(offsetV * cosine + offsetU * (double)sine + (double)texture->pivotV);
+					pair[0] = cosineU - offsetV * sine + texture->pivotU;
+					pair[1] = cosineV + offsetU * sine + texture->pivotV;
 				}
 
 				if ((textureFlags & 0x40000) != 0) {
@@ -3727,13 +3710,13 @@ int RenderInterface::drawParticleQuads(Mesh *mesh, Material *material, int first
 
 	for (int32 i = 0; i < mesh->vertexCount; i++) {
 		float *accumulators = &mesh->lightAccumulators[4 * i];
-		int64 lightRed = (int64)(red * (double)accumulators[0]);
-		int64 lightGreen = (int64)(green * (double)accumulators[1]);
-		int64 lightBlue = (int64)(blue * (double)accumulators[2]);
+		int64 lightRed = (int64)(red * accumulators[0]);
+		int64 lightGreen = (int64)(green * accumulators[1]);
+		int64 lightBlue = (int64)(blue * accumulators[2]);
 		uint32 color = (uint32)lightBlue | ((((uint32)lightGreen) | ((((uint32)alpha << 8) | (uint32)lightRed) << 8)) << 8);
-		float size = (float)((double)accumulators[3] * (double)projected[i].rhw);
-		float deltaX = (float)((double)size * (double)halfWidth);
-		float deltaY = (float)((double)size * (double)negativeHeight);
+		float size = accumulators[3] * projected[i].rhw;
+		float deltaX = size * halfWidth;
+		float deltaY = size * negativeHeight;
 		float corners[4][4];
 
 		corners[0][0] = projected[i].x - deltaX;

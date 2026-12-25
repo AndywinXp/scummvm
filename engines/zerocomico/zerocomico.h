@@ -80,6 +80,7 @@ private:
 	void createServices();
 	void destroyServices();
 	void updateProgressBar();
+	static void progressHook();
 protected:
 	// Engine APIs
 	Common::Error run() override;

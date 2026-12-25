@@ -281,7 +281,7 @@ bool TinyGlDevice::createBackBuffer(int32 width, int32 height) {
 
 	Graphics::PixelFormat screenFormat = g_system->getScreenFormat();
 	if (screenFormat.bytesPerPixel < 2) {
-		warning("TinyGlDevice::createBackBuffer(): the screen format is not a 16 or 32 bit format");
+		warning("TinyGlDevice::createBackBuffer(): the screen format is not a 16 or 32 bit format (%d bytes per pixel)", screenFormat.bytesPerPixel);
 		return false;
 	}
 

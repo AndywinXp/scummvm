@@ -201,7 +201,7 @@ public:
 	}
 
 	double nextScaled(double factor) {
-		return (double)next() * factor;
+		return (double)(float)((double)next() * factor);
 	}
 
 private:

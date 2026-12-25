@@ -182,7 +182,7 @@ public:
 	int32 unk000C;
 	SkinBone *bones;
 	SkinBone *lastBone;
-	int32 unk0018[2];
+	int32 unk0018;
 	void *owner;
 
 	double deform(Scene *scene, Camera *camera);

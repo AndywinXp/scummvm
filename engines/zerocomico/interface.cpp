@@ -133,7 +133,11 @@ float computeAngleStep(int32 slotCount) {
 		return 0.0f;
 	}
 
-	return (float)(360.0 / (double)slotCount * 3.141592653589793 / 180.0);
+	float step = (float)(360.0 / (double)slotCount);
+
+	step = (float)(step * 3.141592653589793);
+
+	return (float)(step / 180.0);
 }
 
 void setSlotColor(Interface *carousel, int index, int color) {
@@ -178,7 +182,9 @@ bool initTextOverlay(TextOverlay *overlay) {
 
 	overlay->textOverlayPrimary = 0;
 
-	int height = (int)(int64)((double)displayObject->height * 4.5 * 0.01);
+	float fontScale = (float)((double)displayObject->height * 4.5);
+	int height = (int)(int64)(float)(fontScale * 0.01);
+
 	if (!overlay->defaultTextStyle.create("times", height)) {
 		overlay->textOverlayFailed = 1;
 
@@ -276,12 +282,11 @@ int TextTable::addLine(const char *line) {
 
 int TextTable::load(TextStream *stream, char *speaker) {
 	ZeroComicoEngine *engine = g_engine;
-	char fallbackSpeaker[] = "Barbara";
 	char line[TextStream::kTokenBufferSize];
 	int32 previousLimit = stream->setTokenLimit(kMaxLineLength);
 
 	if (!speaker) {
-		speaker = fallbackSpeaker;
+		speaker = engine->world.defaultTextTableSpeaker;
 	}
 
 	bool noSpeaker = scumm_stricmp(speaker, "none") == 0;
@@ -825,7 +830,7 @@ int Interface::parse(World *world, Character *character, TextStream *stream) {
 			if (turnSpeed == 0.0f) {
 				warning("Interface::parse(): turn_speed is zero in interface %s", name);
 
-				angleSpeed = 0.0f;
+				angleSpeed = 3.4028235e+38f;
 			} else {
 				angleSpeed = (float)((double)angleStep / (double)turnSpeed);
 			}
@@ -1463,16 +1468,20 @@ int InterfaceSpan::parsePanel(TextStream *stream) {
 		panel = &scratch;
 	}
 
+	token[0] = 0;
 	stream->getToken(token);
 	copyBounded(panel->characterName, sizeof(panel->characterName), token, "InterfaceSpan::parsePanel(): the character name");
+	token[0] = 0;
 	stream->getToken(token);
 	copyBounded(panel->animSetName, sizeof(panel->animSetName), token, "InterfaceSpan::parsePanel(): the animation set name");
 	stream->readFloat(&panel->rect[0], 0);
 	stream->readFloat(&panel->rect[1], 0);
 	stream->readFloat(&panel->rect[2], 0);
 	stream->readFloat(&panel->rect[3], 0);
+	token[0] = 0;
 	stream->getToken(token);
 	copyBounded(panel->text, kMaterialTextOffset, token, "InterfaceSpan::parsePanel(): the directory");
+	token[0] = 0;
 
 	int result = stream->getToken(token);
 
@@ -1571,16 +1580,20 @@ int InterfaceSpan::parseIcon(TextStream *stream) {
 		icon = &scratch;
 	}
 
+	token[0] = 0;
 	stream->getToken(token);
 	copyBounded(icon->characterName, sizeof(icon->characterName), token, "InterfaceSpan::parseIcon(): the character name");
+	token[0] = 0;
 	stream->getToken(token);
 	copyBounded(icon->animSetName, sizeof(icon->animSetName), token, "InterfaceSpan::parseIcon(): the animation set name");
 	stream->readFloat(&icon->rect[0], 0);
 	stream->readFloat(&icon->rect[1], 0);
 	stream->readFloat(&icon->rect[2], 0);
 	stream->readFloat(&icon->rect[3], 0);
+	token[0] = 0;
 	stream->getToken(token);
 	copyBounded(icon->text, kMaterialTextOffset, token, "InterfaceSpan::parseIcon(): the directory");
+	token[0] = 0;
 
 	int result = stream->getToken(token);
 
@@ -1784,7 +1797,7 @@ TextFont *TextOverlay::createFont(const char *faceName, float sizePercent) {
 	int height;
 
 	if (displayObject) {
-		height = (int)(int64)((double)displayObject->height * (double)sizePercent * (double)kPercentScale);
+		height = (int)(int64)((float)displayObject->height * sizePercent * kPercentScale);
 	} else {
 		height = kDefaultFontHeight;
 	}
@@ -1861,9 +1874,9 @@ double TextOverlay::drawText(float x, float y, int color, const char *format, ..
 	int drawX = textDrawX;
 
 	if (textDrawX != kKeepPosition && textDrawY != kKeepPosition) {
-		drawX = (int)(int64)((double)displayObject->width * (double)x * (double)kPercentScale);
+		drawX = (int)(int64)((float)displayObject->width * x * kPercentScale);
 		textDrawX = drawX;
-		textDrawY = (int)(int64)((double)displayObject->height * (double)y * (double)kPercentScale);
+		textDrawY = (int)(int64)((float)displayObject->height * y * kPercentScale);
 	}
 
 	Graphics::Surface surface;
@@ -1885,7 +1898,9 @@ double TextOverlay::drawText(float x, float y, int color, const char *format, ..
 		return 0.0;
 	}
 
-	return (double)textDrawY / (double)displayObject->height * 100.0;
+	float percent = (float)((double)textDrawY / (double)displayObject->height);
+
+	return (float)(percent * 100.0);
 }
 
 int TextOverlay::measureText(uint32 *width, float *height, const char *format, ...) {
@@ -1921,7 +1936,9 @@ int TextOverlay::measureText(uint32 *width, float *height, const char *format, .
 		return textOverlayFailed;
 	}
 
-	*height = (float)(measured / (double)displayObject->height * 100.0);
+	float percent = (float)(measured / (double)displayObject->height);
+
+	*height = (float)(percent * 100.0);
 
 	float fullWidth = 100.0f;
 
@@ -1933,7 +1950,7 @@ int TextOverlay::advanceLogRing(int force) {
 	if (logRingAge <= 0 || force) {
 		int head;
 
-		logRingAge = (int)(int64)((double)engine->lucifer->lastRunningTimeScale * (double)logLineSeconds);
+		logRingAge = (int)(int64)(engine->lucifer->lastRunningTimeScale * logLineSeconds);
 
 		if (--logRingCount >= 0) {
 			head = logRingHead;
@@ -1975,11 +1992,11 @@ int TextOverlay::drawLogLines() {
 			drawText(30.0f, lineY, line->color, line->text);
 			measureText(&measuredWidth, &measuredHeight, line->text);
 
-			double sum = (double)measuredHeight + (double)lineY;
+			float sum = measuredHeight + lineY;
 
-			lineY = (float)sum;
+			lineY = sum;
 
-			if (sum > (double)kPercentLimit) {
+			if (sum > (float)kPercentLimit) {
 				return advanceLogRing(1);
 			}
 
@@ -2389,7 +2406,7 @@ int Display::onFrame() {
 	++frameCount;
 	++framesSinceReset;
 
-	if ((uint32)cursorHideCounter == (uint32)(int64)(5.0 * (double)engine->gameTick->ticksPerSecond)) {
+	if ((uint32)cursorHideCounter == (uint32)(int64)(5.0f * engine->gameTick->ticksPerSecond)) {
 		result = setCursorVisible(0);
 	} else {
 		result = setCursorVisible(1);

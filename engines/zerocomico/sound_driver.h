@@ -136,7 +136,8 @@ public:
 		kMixRate = 44100,
 		kMixBlockFrames = 1024,
 		kRampFrames = (kMixRate << 7) / 44100,
-		kDecodeChunk = 4608
+		kDecodeChunk = 4608,
+		kMpegGuardBytes = 16
 	};
 
 	SoundDriver();

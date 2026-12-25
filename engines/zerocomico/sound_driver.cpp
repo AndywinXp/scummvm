@@ -20,6 +20,7 @@
  */
 
 #include "audio/decoders/mp3.h"
+#include "common/memstream.h"
 #include "common/textconsole.h"
 #include "common/util.h"
 
@@ -194,7 +195,21 @@ SoundSample *SoundDriver::decodeMpeg(Common::SeekableReadStream *file) {
 	}
 
 	uint32 mpegBytes = (uint32)file->size();
-	Audio::SeekableAudioStream *decoder = Audio::makeMP3Stream(file, DisposeAfterUse::YES);
+	byte *padded = (byte *)calloc(mpegBytes + kMpegGuardBytes, 1);
+	uint32 bytesRead = padded ? file->read(padded, mpegBytes) : 0;
+
+	delete file;
+
+	if (bytesRead != mpegBytes) {
+		warning("SoundDriver::decodeMpeg(): cannot read the MPEG file");
+		free(padded);
+
+		return nullptr;
+	}
+
+	// libmad needs zero bytes after the last frame to decode it; without them the last frame is lost.
+	Common::MemoryReadStream *paddedStream = new Common::MemoryReadStream(padded, mpegBytes + kMpegGuardBytes, DisposeAfterUse::YES);
+	Audio::SeekableAudioStream *decoder = Audio::makeMP3Stream(paddedStream, DisposeAfterUse::YES);
 	if (decoder == nullptr) {
 		warning("SoundDriver::decodeMpeg(): not a valid MPEG file");
 

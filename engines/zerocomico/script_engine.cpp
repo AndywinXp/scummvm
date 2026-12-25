@@ -73,7 +73,8 @@ const char *NamedNode::namePrefix(const char *name) {
 	}
 
 	if (*name != '_') {
-		return " ";
+		buffer[length] = 0;
+		return buffer;
 	}
 
 	buffer[length] = '_';
@@ -409,7 +410,7 @@ int ScriptCode::run() {
 		}
 
 		current = next;
-	} while (next);
+	} while (next && !g_engine->fatalExitRequested);
 
 	return 0;
 }
@@ -1490,7 +1491,7 @@ ScriptInstruction *ScriptEngine::forkThread(ScriptInstruction *instr, ScriptInst
 }
 
 int ScriptEngine::runThreads(ScriptInstruction **threads) {
-	for (int i = 0; i < kMaxThreads; ++i) {
+	for (int i = 0; i < kMaxThreads && !g_engine->fatalExitRequested; ++i) {
 		ScriptInstruction *instr = threads[i];
 		if (instr) {
 			ScriptCode *script = instr->script;

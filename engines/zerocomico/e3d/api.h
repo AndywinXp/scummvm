@@ -111,6 +111,7 @@ public:
 	Color4 *sceneMasterColor;
 	int defaultProgressCounter;
 	int *progressCounter;
+	void (*progressHook)();
 	int verboseLogging;
 	int logFlags;
 	int systemStatus;
@@ -274,6 +275,7 @@ public:
 	Pixmap *findPixmap(Scene *scene, const char *name);
 	int initTextContext(Pixmap *pixmap, Font *font);
 	int setProgressCounter(int *counter);
+	void advanceProgress();
 	int setTextureFrame(Texture *texture, int frame);
 	bool savePixmap(Pixmap *pixmap, const char *path);
 	bool loadPixmap(Pixmap *pixmap, const char *path);

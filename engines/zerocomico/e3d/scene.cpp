@@ -2041,12 +2041,12 @@ int Scene::compareMeshDepth(const void *a, const void *b) {
 
 	const float *depthA = &meshA->maxZ.x;
 	const float *depthB = &meshB->maxZ.x;
-	double difference = depthA[meshA->currentPass] - depthB[meshB->currentPass];
+	float difference = depthA[meshA->currentPass] - depthB[meshB->currentPass];
 
-	if (difference > 0.0)
+	if (difference > 0.0f)
 		return 1;
 
-	if (difference >= 0.0)
+	if (difference >= 0.0f)
 		return 0;
 
 	return -1;
@@ -2355,8 +2355,7 @@ int Scene::preparePaths() {
 int Scene::loadBinary(const char *fileName, int magic) {
 	char existing[256];
 
-	if (api->progressCounter)
-		++*api->progressCounter;
+	api->advanceProgress();
 
 	Common::strlcpy(existing, api->paths.getFileName(fileName), sizeof(existing));
 
@@ -2488,8 +2487,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 	float stepCount = 0.0f;
 	int token = 0;
 
-	if (api->progressCounter)
-		++*api->progressCounter;
+	api->advanceProgress();
 
 	tokenizer.macros = &api->tokenizerMacros;
 	tokenizer.paths = &api->paths;
@@ -2864,8 +2862,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 		if (scumm_stricmp(word, "Material") == 0) {
 			bool existing = true;
 
-			if (api->progressCounter)
-				++*api->progressCounter;
+			api->advanceProgress();
 
 			token = tokenizer.getToken(0, source);
 
@@ -2930,8 +2927,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 		}
 
 		if (scumm_stricmp(word, "Sprite") == 0) {
-			if (api->progressCounter)
-				++*api->progressCounter;
+			api->advanceProgress();
 
 			token = tokenizer.getToken(0, source);
 
@@ -3042,8 +3038,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 		}
 
 		if (scumm_stricmp(word, "Particles") == 0) {
-			if (api->progressCounter)
-				++*api->progressCounter;
+			api->advanceProgress();
 
 			token = tokenizer.getToken(0, source);
 
@@ -3149,8 +3144,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 		}
 
 		if (scumm_stricmp(word, "SensorSet") == 0) {
-			if (api->progressCounter)
-				++*api->progressCounter;
+			api->advanceProgress();
 
 			token = tokenizer.getToken(0, source);
 
@@ -3586,8 +3580,7 @@ char *Scene::loadChunks(void *data, const char *fileName) {
 	}
 
 	while (true) {
-		if (api->progressCounter)
-			++*api->progressCounter;
+		api->advanceProgress();
 
 		const uint8 *next = nullptr;
 
@@ -3822,19 +3815,20 @@ int Scene::animate(float time, int tick) {
 }
 
 int Scene::step(float time, StepCallback callback0, int arg0, StepCallback callback1, int arg1, StepCallback callback2, int arg2, StepCallback callback3, int arg3) {
-	double fade = static_cast<double>(time) * fadeStep + fadeFactor;
+	float fade = time * fadeStep + fadeFactor;
 
-	fadeFactor = static_cast<float>(fade);
+	fadeFactor = fade;
 
-	if (fade > 1.0)
+	if (fade > 1.0f)
 		fadeFactor = 1.0f;
 
-	double fadeValue = fadeFactor;
+	float fadeValue = fadeFactor;
+	float fadeInverse = 1.0f - fadeValue;
 
-	masterColor.a = static_cast<float>((1.0 - fadeValue) * masterColorFrom.a + fadeValue * masterColorTo.a);
-	masterColor.r = static_cast<float>(fadeValue * masterColorTo.r + (1.0 - fadeValue) * masterColorFrom.r);
-	masterColor.g = static_cast<float>((1.0 - fadeValue) * masterColorFrom.g + fadeValue * masterColorTo.g);
-	masterColor.b = static_cast<float>((1.0 - fadeValue) * masterColorFrom.b + fadeValue * masterColorTo.b);
+	masterColor.a = fadeInverse * masterColorFrom.a + fadeValue * masterColorTo.a;
+	masterColor.r = fadeValue * masterColorTo.r + fadeInverse * masterColorFrom.r;
+	masterColor.g = fadeInverse * masterColorFrom.g + fadeValue * masterColorTo.g;
+	masterColor.b = fadeInverse * masterColorFrom.b + fadeValue * masterColorTo.b;
 
 	if ((flags & 1) == 0) {
 		int prepared = prepare();
@@ -3848,19 +3842,19 @@ int Scene::step(float time, StepCallback callback0, int arg0, StepCallback callb
 	RenderInterfaceBase *renderInterface = selectedRenderInterface;
 	bool tick = false;
 
-	if (time < 1.0) {
-		double fraction = time - static_cast<double>(static_cast<int>(time));
-		double accumulated;
+	if (time < 1.0f) {
+		float fraction = time - static_cast<float>(static_cast<int>(time));
+		float accumulated;
 
-		slice = static_cast<float>(fraction);
-		accumulated = slice + static_cast<double>(tickAccumulator);
-		tickAccumulator = static_cast<float>(accumulated);
+		slice = fraction;
+		accumulated = slice + tickAccumulator;
+		tickAccumulator = accumulated;
 
-		if (accumulated < 1.0) {
+		if (accumulated < 1.0f) {
 			tick = false;
 		} else {
-			accumulated -= 1.0;
-			tickAccumulator = static_cast<float>(accumulated);
+			accumulated -= 1.0f;
+			tickAccumulator = accumulated;
 			tick = true;
 		}
 
@@ -3894,21 +3888,19 @@ int Scene::step(float time, StepCallback callback0, int arg0, StepCallback callb
 			if (slice < 1.0)
 				break;
 
-			double left = remaining - slice;
+			remaining = remaining - slice;
 
-			remaining = static_cast<float>(left);
-
-			if (remaining < 1.0) {
-				double accumulated = remaining + static_cast<double>(tickAccumulator);
+			if (remaining < 1.0f) {
+				float accumulated = remaining + tickAccumulator;
 
 				slice = remaining;
-				tickAccumulator = static_cast<float>(accumulated);
+				tickAccumulator = accumulated;
 
-				if (accumulated < 1.0) {
+				if (accumulated < 1.0f) {
 					tick = false;
 				} else {
-					accumulated -= 1.0;
-					tickAccumulator = static_cast<float>(accumulated);
+					accumulated -= 1.0f;
+					tickAccumulator = accumulated;
 					tick = true;
 				}
 			}
@@ -4074,8 +4066,8 @@ int Scene::drawFrontPixmaps() {
 }
 
 int Scene::setViewport(float width, float height, float x0, float y0, float x1, float y1) {
-	api->viewport.centerX = static_cast<float>(ceil(width * 0.5 - 1.0));
-	api->viewport.centerY = static_cast<float>(ceil(height * 0.5 - 0.5));
+	api->viewport.centerX = static_cast<float>(ceil(width * 0.5f - 1.0f));
+	api->viewport.centerY = static_cast<float>(ceil(height * 0.5f - 0.5f));
 	api->viewport.x0 = static_cast<float>(ceil(x0));
 	api->viewport.x1 = static_cast<float>(floor(x1));
 	api->viewport.y0 = static_cast<float>(ceil(y0));
@@ -4166,8 +4158,7 @@ int Scene::prepareObjects(RenderInterfaceBase *renderInterface) {
 	for (ObjectNode *node = renderInterface->materials.head; node; node = node->nextLink) {
 		Material *material = static_cast<Material *>(node);
 
-		if (api->progressCounter)
-			++*api->progressCounter;
+		api->advanceProgress();
 
 		if ((material->flagsB & 0x20) != 0) {
 			for (SubMaterial *sub = material->subMaterialHead; sub; sub = sub->next) {
@@ -4199,8 +4190,7 @@ int Scene::prepareObjects(RenderInterfaceBase *renderInterface) {
 	for (ObjectNode *node = meshes.head; node; node = node->nextLink) {
 		Mesh *mesh = static_cast<Mesh *>(node);
 
-		if (api->progressCounter)
-			++*api->progressCounter;
+		api->advanceProgress();
 
 		meshFlagsOr |= mesh->flags;
 
@@ -4216,8 +4206,7 @@ int Scene::prepareObjects(RenderInterfaceBase *renderInterface) {
 	for (ObjectNode *node = lights.head; node; node = node->nextLink) {
 		Light *light = static_cast<Light *>(node);
 
-		if (api->progressCounter)
-			++*api->progressCounter;
+		api->advanceProgress();
 
 		if (light->litmapMaterial) {
 			int found = -1;
@@ -4261,8 +4250,7 @@ int Scene::prepareObjects(RenderInterfaceBase *renderInterface) {
 	for (ObjectNode *node = meshes.head; node; node = node->nextLink) {
 		Mesh *mesh = static_cast<Mesh *>(node);
 
-		if (api->progressCounter)
-			++*api->progressCounter;
+		api->advanceProgress();
 
 		if ((mesh->flags & 0x20000) == 0)
 			totalFaceCount += mesh->faceCount;
@@ -4313,8 +4301,7 @@ int Scene::setupRenderInterface(RenderInterfaceBase *renderInterface) {
 			for (ObjectNode *node = primary->materials.head; node; node = node->nextLink) {
 				Material *source = static_cast<Material *>(node);
 
-				if (api->progressCounter)
-					++*api->progressCounter;
+				api->advanceProgress();
 
 				Material *created = renderInterface->createMaterial();
 
@@ -4341,8 +4328,7 @@ int Scene::setupRenderInterface(RenderInterfaceBase *renderInterface) {
 		for (ObjectNode *node = renderInterface->materials.head; node; node = node->nextLink) {
 			Material *material = static_cast<Material *>(node);
 
-			if (api->progressCounter)
-				++*api->progressCounter;
+			api->advanceProgress();
 
 			Texture *texture = material->texture;
 
@@ -4407,8 +4393,7 @@ int Scene::prepare() {
 	for (ObjectNode *node = lights.head; node; node = node->nextLink) {
 		Light *light = static_cast<Light *>(node);
 
-		if (api->progressCounter)
-			++*api->progressCounter;
+		api->advanceProgress();
 
 		if ((light->flags & 8) != 0) {
 			RenderInterfaceBase *shadow = getRenderInterface(1);

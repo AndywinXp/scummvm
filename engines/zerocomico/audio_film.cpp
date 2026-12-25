@@ -159,7 +159,7 @@ float getClassFactor(const Sound *sound, const AudioManager *audio) {
 }
 
 int computeChannelVolume(const Sound *sound, const AudioManager *audio, float volume) {
-	return (int)(int64)((double)getClassFactor(sound, audio) * volume * audio->masterVolume * 255.0 / 10000.0);
+	return (int)(int64)(getClassFactor(sound, audio) * volume * audio->masterVolume * 255.0f / 10000.0f);
 }
 
 void getListenerPosition(World *world, Vec3 *position, const Vec3 **listener) {
@@ -490,20 +490,20 @@ void Sound::attenuateByDistance(const Vec3 *listener, int) {
 
 		float distance = (float)Vec3::length(&difference);
 
-		distance = (float)((double)distance - (double)nearDistance);
+		distance = distance - nearDistance;
 
-		double range = (double)farDistance - (double)nearDistance;
-		double ratio = 0.0;
+		float range = farDistance - nearDistance;
+		float ratio = 0.0f;
 
-		if (range == 0.0) {
+		if (range == 0.0f) {
 			warning("Sound::attenuateByDistance(): the near and far distances are equal");
 		} else {
-			ratio = (double)distance / range;
+			ratio = distance / range;
 		}
 
-		float volume = (float)(((double)maxVolume - (double)minVolume) * (1.0 - ratio) + (double)minVolume);
+		float volume = (maxVolume - minVolume) * (1.0f - ratio) + minVolume;
 
-		if (range < (double)distance) {
+		if (range < distance) {
 			volume = minVolume;
 		}
 
@@ -516,8 +516,8 @@ void Sound::attenuateByDistance(const Vec3 *listener, int) {
 }
 
 EnvSound::EnvSound(const char *soundName) : sound(nullptr), kind(0), flag2d(0), loop(0), enabled(1), off(0), nearRange(0.0f), farRange(g_engine->metersToUnits(10.0f)),
-	minVolume(0.0f), maxVolume(100.0f), unk54(0), timeRangeMin((float)(int)(int64)(1.0 * g_engine->gameTick->ticksPerSecond)),
-	timeRangeMax((float)(int)(int64)(10.0 * g_engine->gameTick->ticksPerSecond)), unk60(0), times(0), unk68(0), rampSpeedUp(kDefaultRampSpeed),
+	minVolume(0.0f), maxVolume(100.0f), unk54(0), timeRangeMin((float)(int)(int64)(float)(1.0 * g_engine->gameTick->ticksPerSecond)),
+	timeRangeMax((float)(int)(int64)(float)(10.0 * g_engine->gameTick->ticksPerSecond)), unk60(0), times(0), unk68(0), rampSpeedUp(kDefaultRampSpeed),
 	rampSpeedDown(kDefaultRampSpeed), unk74(0), entity(nullptr), pivot(0.0f, 0.0f, 0.0f) {
 	setName(soundName);
 }
@@ -624,18 +624,18 @@ int EnvSound::parse(World *world, TextStream *stream, const char *inlineText) {
 }
 
 void EnvSound::rampVolume(Sound *target, float volume) {
-	if (target->baseVolume < (double)volume) {
-		target->baseVolume = (float)((double)target->baseVolume + (double)rampSpeedUp);
-		if (target->baseVolume > (double)volume) {
+	if (target->baseVolume < volume) {
+		target->baseVolume = target->baseVolume + rampSpeedUp;
+		if (target->baseVolume > volume) {
 			target->baseVolume = volume;
 		}
 
 		target->setVolume(target->baseVolume);
 	}
 
-	if (target->baseVolume > (double)volume) {
-		target->baseVolume = (float)((double)target->baseVolume - (double)rampSpeedDown);
-		if (target->baseVolume < (double)volume) {
+	if (target->baseVolume > volume) {
+		target->baseVolume = target->baseVolume - rampSpeedDown;
+		if (target->baseVolume < volume) {
 			target->baseVolume = volume;
 		}
 
@@ -686,20 +686,20 @@ void EnvSound::update(const Vec3 *listener, int start) {
 
 			float distance = (float)Vec3::length(&difference);
 
-			distance = (float)((double)distance - (double)nearRange);
+			distance = distance - nearRange;
 
-			double range = (double)farRange - (double)nearRange;
-			double ratio = 0.0;
+			float range = farRange - nearRange;
+			float ratio = 0.0f;
 
-			if (range == 0.0) {
+			if (range == 0.0f) {
 				warning("EnvSound::update(): the near and far ranges of '%s' are equal", name);
 			} else {
-				ratio = (double)distance / range;
+				ratio = distance / range;
 			}
 
-			float volume = (float)(((double)maxVolume - (double)minVolume) * (1.0 - ratio) + (double)minVolume);
+			float volume = (maxVolume - minVolume) * (1.0f - ratio) + minVolume;
 
-			if (range < (double)distance) {
+			if (range < distance) {
 				volume = minVolume;
 			}
 
@@ -1063,12 +1063,12 @@ int AudioManager::loadState(TextStream *stream) {
 		if (scumm_stricmp(token, "esnd_off:") == 0) {
 			int32 result = stream->getToken(roomName);
 			if (result < 0) {
-				return game->debugLog->logError("Errore nel parsing %d", parseErrorCode(result));
+				return game->debugLog->logError("Errore nel parsing %d", result);
 			}
 
 			result = stream->getToken(soundName);
 			if (result < 0) {
-				return game->debugLog->logError("Errore nel parsing %d", parseErrorCode(result));
+				return game->debugLog->logError("Errore nel parsing %d", result);
 			}
 
 			Room *room = static_cast<Room *>(world->rooms.find(roomName));
@@ -1081,12 +1081,12 @@ int AudioManager::loadState(TextStream *stream) {
 		} else if (scumm_stricmp(token, "cur_esndset:") == 0) {
 			int32 result = stream->getToken(setName);
 			if (result < 0) {
-				return game->debugLog->logError("Errore nel parsing %d", parseErrorCode(result));
+				return game->debugLog->logError("Errore nel parsing %d", result);
 			}
 		} else if (scumm_stricmp(token, "cur_music:") == 0) {
 			int32 result = stream->getToken(musicName);
 			if (result < 0) {
-				return game->debugLog->logError("Errore nel parsing %d", parseErrorCode(result));
+				return game->debugLog->logError("Errore nel parsing %d", result);
 			}
 
 			stream->readFloat(&volume, 0);
@@ -1882,7 +1882,7 @@ Film *Film::open(char *fileName, void *) {
 	Film *film = new Film();
 
 	film->decoder = new Video::AVIDecoder();
-	film->decoder->setSoundType(Audio::Mixer::kSFXSoundType);
+	film->decoder->setSoundType(Audio::Mixer::kPlainSoundType);
 	if (!film->decoder->loadStream(file)) {
 		warning("Film::open(): the movie '%s' cannot be opened", fileName);
 		delete film;

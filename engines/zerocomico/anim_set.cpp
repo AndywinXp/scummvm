@@ -215,15 +215,15 @@ bool assignAnimation(AnimSet *set, TextStream *input, Character *character, int 
 	return true;
 }
 
-double inverseLength(double lengthSquared) {
-	if (lengthSquared == 0.0) {
-		return 0.0;
+float inverseLength(float lengthSquared) {
+	if (lengthSquared == 0.0f) {
+		return 0.0f;
 	}
 
-	double length = sqrt(lengthSquared);
+	float length = sqrtf(lengthSquared);
 
-	if (length != 0.0) {
-		length = 1.0 / length;
+	if (length != 0.0f) {
+		length = 1.0f / length;
 	}
 
 	return length;
@@ -569,9 +569,7 @@ void Sensor::onHit(Entity *attacker, void *userData, Entity *target, void *targe
 		Vec3::normalize(&attackerDirection, &attackerForward);
 		Vec3::normalize(&targetDirection, &targetForward);
 
-		float cosine = Vec3::dot(&attackerDirection, &targetDirection);
-
-		character->sensorAngle = (float)acos((double)cosine);
+		character->sensorAngle = (float)acos((double)Vec3::dot(&attackerDirection, &targetDirection));
 		character->lastAttacker = targetBinding->character;
 
 		Character *hitter = targetBinding->character;
@@ -1006,37 +1004,37 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 int LookAt::solveHeadRotation(Vec3 toTarget, Vec3 forward, Matrix3 *result) {
 	Vec3 axis;
 	Matrix3 rotation;
-	double inverse = inverseLength((double)toTarget.z * toTarget.z + (double)toTarget.x * toTarget.x);
+	float inverse = inverseLength(toTarget.z * toTarget.z + toTarget.x * toTarget.x);
 
 	toTarget.y = 0.0f;
-	toTarget.x = (float)(toTarget.x * inverse);
-	toTarget.z = (float)(toTarget.z * inverse);
+	toTarget.x = toTarget.x * inverse;
+	toTarget.z = toTarget.z * inverse;
 
-	inverse = inverseLength((double)forward.z * forward.z + (double)forward.x * forward.x);
-	forward.x = (float)(forward.x * inverse);
+	inverse = inverseLength(forward.z * forward.z + forward.x * forward.x);
+	forward.x = forward.x * inverse;
 	forward.y = 0.0f;
-	forward.z = (float)(forward.z * inverse);
+	forward.z = forward.z * inverse;
 
 	forward.cross(&axis, &toTarget);
 
-	double axisInverse = axis.length();
+	float axisInverse = (float)axis.length();
 
-	if (axisInverse != 0.0) {
-		axisInverse = 1.0 / axisInverse;
+	if (axisInverse != 0.0f) {
+		axisInverse = 1.0f / axisInverse;
 	}
 
-	axis.x = (float)(axis.x * axisInverse);
-	axis.y = (float)(axis.y * axisInverse);
-	axis.z = (float)(axis.z * axisInverse);
+	axis.x = axis.x * axisInverse;
+	axis.y = axis.y * axisInverse;
+	axis.z = axis.z * axisInverse;
 
-	float yawAngle = (float)-acos(toTarget.dot(&forward));
+	float yawAngle = (float)-acos((double)toTarget.dot(&forward));
 
 	rotation.fromAxisAngleRodrigues(axis.x, axis.y, axis.z, yawAngle);
 
-	double yawDegrees = (double)yawAngle * 180.0 * kInversePi;
-	double halfRange = (double)fovY * 0.5;
+	float yawDegrees = (float)((double)(float)((double)yawAngle * 180.0) * kInversePi);
+	float halfRange = fovY * 0.5f;
 
-	if (yawDegrees <= -halfRange || yawDegrees >= halfRange) {
+	if (!(yawDegrees > -halfRange) || !(yawDegrees < halfRange)) {
 		return 0;
 	}
 
@@ -1062,6 +1060,7 @@ void LookAt::updateCallback(E3d::BodyPart *part, int, int) {
 	}
 
 	Matrix3 *rootMatrix = reinterpret_cast<Matrix3 *>(lookEntity->firstChild->matrixPointer);
+	Matrix3 *partMatrix = reinterpret_cast<Matrix3 *>(part->matrixPointer);
 	Vec3 flatPosition(0.0f, 0.0f, 0.0f);
 	Vec3 forward;
 	Vec3 toTarget;
@@ -1075,19 +1074,19 @@ void LookAt::updateCallback(E3d::BodyPart *part, int, int) {
 	flatPosition.y = 0.0f;
 	flatPosition.z = part->positionPointer[2];
 
-	double inverse = inverseLength((double)forward.z * forward.z + (double)forward.y * forward.y + (double)forward.x * forward.x);
+	float inverse = inverseLength(forward.z * forward.z + forward.y * forward.y + forward.x * forward.x);
 
-	forward.x = (float)(forward.x * inverse);
-	forward.y = (float)(forward.y * inverse);
-	forward.z = (float)(forward.z * inverse);
+	forward.x = forward.x * inverse;
+	forward.y = forward.y * inverse;
+	forward.z = forward.z * inverse;
 
 	look->target.subtract(&scratch, &flatPosition);
 	toTarget = scratch;
 
-	inverse = inverseLength((double)toTarget.z * toTarget.z + (double)toTarget.y * toTarget.y + (double)toTarget.x * toTarget.x);
-	toTarget.x = (float)(toTarget.x * inverse);
-	toTarget.y = (float)(toTarget.y * inverse);
-	toTarget.z = (float)(toTarget.z * inverse);
+	inverse = inverseLength(toTarget.z * toTarget.z + toTarget.y * toTarget.y + toTarget.x * toTarget.x);
+	toTarget.x = toTarget.x * inverse;
+	toTarget.y = toTarget.y * inverse;
+	toTarget.z = toTarget.z * inverse;
 
 	float speed = look->blendSpeed;
 
@@ -1096,17 +1095,17 @@ void LookAt::updateCallback(E3d::BodyPart *part, int, int) {
 		memcpy(look->lastMatrix.m, pose.m, sizeof(pose.m));
 
 		if (look->settled == 0 && look->blend < 0.0f) {
-			look->blend = (float)(1.0 - speed);
+			look->blend = 1.0f - speed;
 		}
 
 		if (look->blend >= 0.0f) {
-			double weight = look->blend;
+			float weight = look->blend;
 
-			toTarget.x = (float)((1.0 - weight) * toTarget.x + forward.x * weight);
-			toTarget.y = (float)((1.0 - weight) * toTarget.y + forward.y * weight);
-			toTarget.z = (float)((1.0 - weight) * toTarget.z + forward.z * weight);
+			toTarget.x = (1.0f - weight) * toTarget.x + forward.x * weight;
+			toTarget.y = (1.0f - weight) * toTarget.y + forward.y * weight;
+			toTarget.z = (1.0f - weight) * toTarget.z + forward.z * weight;
 			look->solveHeadRotation(toTarget, forward, &pose);
-			look->blend = (float)((double)look->blend - speed);
+			look->blend = look->blend - speed;
 
 			if (look->blend < 0.0f) {
 				look->settled = 1;
@@ -1118,29 +1117,29 @@ void LookAt::updateCallback(E3d::BodyPart *part, int, int) {
 			pose.setIdentity();
 		}
 
-		pose.multiplyTo(&product, rootMatrix);
-		memcpy(rootMatrix->m, product.m, sizeof(product.m));
+		pose.multiplyTo(&product, partMatrix);
+		memcpy(partMatrix->m, product.m, sizeof(product.m));
 		look->posed |= 1;
 
 		return;
 	}
 
 	if (look->settled != 0 && look->blend < 0.0f) {
-		look->blend = (float)(1.0 - speed);
+		look->blend = 1.0f - speed;
 	}
 
 	if (look->blend >= 0.0f) {
-		double weight = look->blend;
+		float weight = look->blend;
 
-		toTarget.x = (float)((1.0 - weight) * forward.x + weight * look->lastDirection.x);
-		toTarget.y = (float)((1.0 - weight) * forward.y + weight * look->lastDirection.y);
-		toTarget.z = (float)((1.0 - weight) * forward.z + weight * look->lastDirection.z);
+		toTarget.x = (1.0f - weight) * forward.x + weight * look->lastDirection.x;
+		toTarget.y = (1.0f - weight) * forward.y + weight * look->lastDirection.y;
+		toTarget.z = (1.0f - weight) * forward.z + weight * look->lastDirection.z;
 
 		if (!look->solveHeadRotation(toTarget, forward, &pose)) {
 			memcpy(pose.m, look->lastMatrix.m, sizeof(pose.m));
 		}
 
-		look->blend = (float)((double)look->blend - speed);
+		look->blend = look->blend - speed;
 
 		if (look->blend < 0.0f) {
 			look->posed &= ~1;
@@ -1154,8 +1153,8 @@ void LookAt::updateCallback(E3d::BodyPart *part, int, int) {
 			pose.setIdentity();
 		}
 
-		pose.multiplyTo(&product, rootMatrix);
-		memcpy(rootMatrix->m, product.m, sizeof(product.m));
+		pose.multiplyTo(&product, partMatrix);
+		memcpy(partMatrix->m, product.m, sizeof(product.m));
 	}
 
 	look->posed &= ~1;

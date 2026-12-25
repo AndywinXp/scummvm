@@ -90,31 +90,31 @@ SequenceNode *appendSequenceNode(LinkedList *list, Animation *animation) {
 }
 
 float *ScalarTrack::setFirstTangent(float *first, float *second, float *third) {
-	double span = third[4] - first[4];
-	double timeSpan = *third - *first;
+	float span = third[4] - first[4];
+	float timeSpan = *third - *first;
 
-	first[6] = ((0.25 - (*second - *first) / (timeSpan + timeSpan)) * span + (second[4] - first[4] - span * 0.5) * 1.5 + span * 0.5) * (1.0 - first[1]);
+	first[6] = ((0.25f - (*second - *first) / (timeSpan + timeSpan)) * span + (second[4] - first[4] - span * 0.5f) * 1.5f + span * 0.5f) * (1.0f - first[1]);
 
 	return first;
 }
 
 float *ScalarTrack::setLastTangent(float *previous, float *beforeLast, float *last) {
-	double span = last[4] - previous[4];
-	double timeSpan = *last - *previous;
+	float span = last[4] - previous[4];
+	float timeSpan = *last - *previous;
 
-	last[5] = ((0.25 - (*last - *beforeLast) / (timeSpan + timeSpan)) * span + (last[4] - beforeLast[4] - span * 0.5) * 1.5 + span * 0.5) * (1.0 - last[1]);
+	last[5] = ((0.25f - (*last - *beforeLast) / (timeSpan + timeSpan)) * span + (last[4] - beforeLast[4] - span * 0.5f) * 1.5f + span * 0.5f) * (1.0f - last[1]);
 
 	return last;
 }
 
 float *ScalarTrack::setTwoKeyTangentOut(float *first, float *second) {
-	first[6] = (second[4] - first[4]) * (1.0 - first[1]);
+	first[6] = (second[4] - first[4]) * (1.0f - first[1]);
 
 	return first;
 }
 
 float *ScalarTrack::setTwoKeyTangentIn(float *first, float *second) {
-	second[5] = (second[4] - first[4]) * (1.0 - second[1]);
+	second[5] = (second[4] - first[4]) * (1.0f - second[1]);
 
 	return second;
 }
@@ -195,14 +195,14 @@ int ScalarTrack::buildTangents() {
 			do {
 				AnimationTrack::computeTcbFactors(key, cursor - 11, cursor - 4, factors);
 
-				double current = *(cursor - 7);
+				float current = *(cursor - 7);
 				float previousDelta = current - *(cursor - 14);
 
 				index++;
 				key += 7;
 				cursor += 7;
 
-				double nextDelta = *(cursor - 7) - current;
+				float nextDelta = *(cursor - 7) - current;
 
 				*(cursor - 13) = factors[0] * previousDelta + nextDelta * factors[1];
 				*(cursor - 12) = factors[3] * nextDelta + factors[2] * previousDelta;
@@ -267,29 +267,28 @@ int ScalarTrack::evaluate(float *out, float step) {
 			keyDuration = (float)(int)(int64)(*next - *current);
 		}
 
-		double t = 1.0;
+		float t = 1.0f;
 
 		if (keyDuration == 0.0f)
 			warning("ScalarTrack::evaluate(): zero key duration");
 		else
 			t = keyTime / keyDuration;
 
-		if (t > 1.0)
-			t = 1.0;
+		if (t > 1.0f)
+			t = 1.0f;
 
-		if (keyDuration == 1.0)
-			t = 0.0;
+		if (keyDuration == 1.0f)
+			t = 0.0f;
 
 		keyTime = step + keyTime;
 
 		float squared = t * t;
-		double cubed = t * t * t;
-		float cubedFloat = cubed;
-		double twiceCubed = cubed + cubed;
-		double triple = squared * 3.0;
-		float basisStart = twiceCubed - triple + 1.0;
+		float cubed = squared * t;
+		float twiceCubed = cubed + cubed;
+		float triple = squared * 3.0f;
+		float basisStart = twiceCubed - triple + 1.0f;
 		float basisEnd = triple - twiceCubed;
-		double value =(cubedFloat - squared) * next[5] + (t + cubedFloat - (squared + squared)) * current[6] + basisEnd * next[4] + basisStart * current[4];
+		float value = (cubed - squared) * next[5] + (t + (cubed - (squared + squared))) * current[6] + basisEnd * next[4] + basisStart * current[4];
 
 		*out = value;
 		lastValue = value;
@@ -311,46 +310,46 @@ void *ScalarTrack::shareFrom(void *destination) {
 }
 
 float *Vec3Track::setFirstTangent(float *first, float *second, float *third) {
-	double timeSpan = *third - *first;
-	double firstSpan = *second - *first;
+	float timeSpan = *third - *first;
+	float firstSpan = *second - *first;
 	float spanX = third[4] - first[4];
-	double ease = 0.25 - firstSpan / (timeSpan + timeSpan);
-	float scaleFactor = 1.0 - first[1];
+	float ease = 0.25f - firstSpan / (timeSpan + timeSpan);
+	float scaleFactor = 1.0f - first[1];
 
-	first[10] = ((second[4] - first[4] - spanX * 0.5) * 1.5 + spanX * ease + spanX * 0.5) * scaleFactor;
+	first[10] = ((second[4] - first[4] - spanX * 0.5f) * 1.5f + spanX * ease + spanX * 0.5f) * scaleFactor;
 
-	double spanY = third[5] - first[5];
+	float spanY = third[5] - first[5];
 
-	first[11] = ((second[5] - first[5] - spanY * 0.5) * 1.5 + spanY * ease + spanY * 0.5) * scaleFactor;
+	first[11] = ((second[5] - first[5] - spanY * 0.5f) * 1.5f + spanY * ease + spanY * 0.5f) * scaleFactor;
 
-	double spanZ = third[6] - first[6];
+	float spanZ = third[6] - first[6];
 
-	first[12] = ((second[6] - first[6] - spanZ * 0.5) * 1.5 + spanZ * ease + spanZ * 0.5) * scaleFactor;
+	first[12] = ((second[6] - first[6] - spanZ * 0.5f) * 1.5f + spanZ * ease + spanZ * 0.5f) * scaleFactor;
 
 	return first;
 }
 
 float *Vec3Track::setLastTangent(float *previous, float *beforeLast, float *last) {
-	double timeSpan = *last - *previous;
+	float timeSpan = *last - *previous;
 	float spanX = last[4] - previous[4];
-	double ease = 0.25 - (*last - *beforeLast) / (timeSpan + timeSpan);
-	float scaleFactor = 1.0 - last[1];
+	float ease = 0.25f - (*last - *beforeLast) / (timeSpan + timeSpan);
+	float scaleFactor = 1.0f - last[1];
 
-	last[7] = ((last[4] - beforeLast[4] - spanX * 0.5) * 1.5 + spanX * ease + spanX * 0.5) * scaleFactor;
+	last[7] = ((last[4] - beforeLast[4] - spanX * 0.5f) * 1.5f + spanX * ease + spanX * 0.5f) * scaleFactor;
 
-	double spanY = last[5] - previous[5];
+	float spanY = last[5] - previous[5];
 
-	last[8] = ((last[5] - beforeLast[5] - spanY * 0.5) * 1.5 + spanY * ease + spanY * 0.5) * scaleFactor;
+	last[8] = ((last[5] - beforeLast[5] - spanY * 0.5f) * 1.5f + spanY * ease + spanY * 0.5f) * scaleFactor;
 
-	double spanZ = last[6] - previous[6];
+	float spanZ = last[6] - previous[6];
 
-	last[9] = ((last[6] - beforeLast[6] - spanZ * 0.5) * 1.5 + spanZ * ease + spanZ * 0.5) * scaleFactor;
+	last[9] = ((last[6] - beforeLast[6] - spanZ * 0.5f) * 1.5f + spanZ * ease + spanZ * 0.5f) * scaleFactor;
 
 	return last;
 }
 
 float *Vec3Track::setTwoKeyTangentOut(float *first, float *second) {
-	double scaleFactor = 1.0 - first[1];
+	float scaleFactor = 1.0f - first[1];
 
 	first[10] = (second[4] - first[4]) * scaleFactor;
 	first[11] = (second[5] - first[5]) * scaleFactor;
@@ -360,7 +359,7 @@ float *Vec3Track::setTwoKeyTangentOut(float *first, float *second) {
 }
 
 float *Vec3Track::setTwoKeyTangentIn(float *first, float *second) {
-	double scaleFactor = 1.0 - second[1];
+	float scaleFactor = 1.0f - second[1];
 
 	second[7] = (second[4] - first[4]) * scaleFactor;
 	second[8] = (second[5] - first[5]) * scaleFactor;
@@ -469,11 +468,11 @@ float *Vec3Track::load(int full, int count, float *data, int rebase, int firstFr
 	first.set(keys[4], keys[5], keys[6]);
 	last.sub(&delta, &first);
 
-	double lengthSquared = delta.y * delta.y + delta.z * delta.z + delta.x * delta.x;
-	if (lengthSquared == 0.0)
-		length = 0.0;
+	float lengthSquared = delta.y * delta.y + delta.z * delta.z + delta.x * delta.x;
+	if (lengthSquared == 0.0f)
+		length = 0.0f;
 	else
-		length = sqrt(lengthSquared);
+		length = (float)sqrt(lengthSquared);
 
 	delta.normalizeTo(&unit);
 	direction = unit;
@@ -506,28 +505,28 @@ int Vec3Track::buildTangents() {
 			do {
 				AnimationTrack::computeTcbFactors(key, cursor - 17, cursor - 4, factors);
 
-				double currentX = *(cursor - 13);
+				float currentX = *(cursor - 13);
 				float previousDeltaX = currentX - *(cursor - 26);
 
 				index++;
 				key += 13;
 				cursor += 13;
 
-				double nextDeltaX = *(cursor - 13) - currentX;
+				float nextDeltaX = *(cursor - 13) - currentX;
 
 				*(cursor - 23) = factors[0] * previousDeltaX + nextDeltaX * factors[1];
 				*(cursor - 20) = factors[3] * nextDeltaX + factors[2] * previousDeltaX;
 
-				double currentY = *(cursor - 25);
+				float currentY = *(cursor - 25);
 				float previousDeltaY = currentY - *(cursor - 38);
-				double nextDeltaY = *(cursor - 12) - currentY;
+				float nextDeltaY = *(cursor - 12) - currentY;
 
 				*(cursor - 22) = previousDeltaY * factors[0] + nextDeltaY * factors[1];
 				*(cursor - 19) = factors[3] * nextDeltaY + factors[2] * previousDeltaY;
 
-				double currentZ = *(cursor - 24);
+				float currentZ = *(cursor - 24);
 				float previousDeltaZ = currentZ - *(cursor - 37);
-				double nextDeltaZ = *(cursor - 11) - currentZ;
+				float nextDeltaZ = *(cursor - 11) - currentZ;
 
 				*(cursor - 21) = previousDeltaZ * factors[0] + nextDeltaZ * factors[1];
 				*(cursor - 18) = factors[3] * nextDeltaZ + factors[2] * previousDeltaZ;
@@ -643,30 +642,29 @@ int Vec3Track::evaluate(float *out, float step) {
 			keyDuration = (float)(int)(int64)(*next - *current);
 		}
 
-		double t = 1.0;
+		float t = 1.0f;
 
 		if (keyDuration == 0.0f)
 			warning("Vec3Track::evaluate(): zero key duration");
 		else
 			t = keyTime / keyDuration;
 
-		if (t > 1.0)
-			t = 1.0;
+		if (t > 1.0f)
+			t = 1.0f;
 
-		if (keyDuration == 1.0)
-			t = 0.0;
+		if (keyDuration == 1.0f)
+			t = 0.0f;
 
 		keyTime = step + keyTime;
 
 		float squared = t * t;
-		double cubed = t * t * t;
-		float cubedFloat = cubed;
-		double twiceCubed = cubed + cubed;
-		double triple = squared * 3.0;
-		float basisStart = twiceCubed - triple + 1.0;
+		float cubed = squared * t;
+		float twiceCubed = cubed + cubed;
+		float triple = squared * 3.0f;
+		float basisStart = twiceCubed - triple + 1.0f;
 		float basisEnd = triple - twiceCubed;
-		double tangentInWeight = t + cubedFloat - (squared + squared);
-		double tangentOutWeight = cubedFloat - squared;
+		float tangentInWeight = t + (cubed - (squared + squared));
+		float tangentOutWeight = cubed - squared;
 
 		out[0] = tangentOutWeight * next[7] + tangentInWeight * current[10] + basisEnd * next[4] + basisStart * current[4];
 		out[1] = tangentOutWeight * next[8] + tangentInWeight * current[11] + basisEnd * next[5] + basisStart * current[5];
@@ -747,7 +745,7 @@ int QuatTrack::computeTangent(float *previous, float *current, float *next) {
 	}
 
 	if (previous) {
-		if (fabs((double)currentAxisAngle.w - previousAxisAngle.w) <= 6.283184307179586) {
+		if (fabs(currentAxisAngle.w - previousAxisAngle.w) <= 6.283184307179586) {
 			working = previousLog;
 			if (working.dot(currentQuat) < 0.0)
 				working.conjugateNormalized();
@@ -763,7 +761,7 @@ int QuatTrack::computeTangent(float *previous, float *current, float *next) {
 	}
 
 	if (next) {
-		if (fabs((double)nextAngle - currentAxisAngle.w) <= 6.283184307179586) {
+		if (fabs(nextAngle - currentAxisAngle.w) <= 6.283184307179586) {
 			working = nextQuat;
 			if (working.dot(currentQuat) < 0.0)
 				working.conjugateNormalized();
@@ -784,51 +782,49 @@ int QuatTrack::computeTangent(float *previous, float *current, float *next) {
 	if (!next)
 		nextLog = previousLog;
 
-	double weightA = 1.0;
+	float weightA = 1.0f;
 	float weightB = 1.0f;
-	float oneMinusContinuity = 1.0 - continuity;
+	float oneMinusContinuity = 1.0f - continuity;
 	float ratio = 0.0f;
 
 	if (previous && next) {
-		double averageDuration = ((double)previous[0] + current[0]) * 0.5;
-		if (averageDuration == 0.0) {
+		float averageDuration = (previous[0] + current[0]) * 0.5f;
+		if (averageDuration == 0.0f) {
 			warning("QuatTrack::computeTangent(): zero key duration");
 		} else {
 			ratio = previous[0] / averageDuration;
 			weightB = current[0] / averageDuration;
 
-			double absoluteContinuity = fabs(continuity);
-			float continuityFloat = absoluteContinuity;
+			float absoluteContinuity = (float)fabs(continuity);
 
-			weightA = absoluteContinuity + ratio - continuityFloat * ratio;
-			weightB = continuityFloat + weightB - continuityFloat * weightB;
+			weightA = absoluteContinuity + ratio - absoluteContinuity * ratio;
+			weightB = absoluteContinuity + weightB - absoluteContinuity * weightB;
 		}
 	}
 
-	double halfTension = (1.0 - tension) * 0.5;
-	double oneMinusBias = 1.0 - bias;
-	float oneMinusBiasFloat = oneMinusBias;
-	float twoMinusBias = 2.0 - oneMinusBias;
+	float halfTension = (1.0f - tension) * 0.5f;
+	float oneMinusBias = 1.0f - bias;
+	float twoMinusBias = 2.0f - oneMinusBias;
 	float inScale = halfTension * oneMinusContinuity;
-	float outScale = (2.0 - oneMinusContinuity) * halfTension;
-	float coefficientA = 1.0 - inScale * twoMinusBias * weightA;
-	double coefficientB = -(weightA * (outScale * oneMinusBiasFloat));
-	double coefficientC = outScale * twoMinusBias * weightB;
-	double coefficientD = inScale * oneMinusBiasFloat * weightB - 1.0;
+	float outScale = (2.0f - oneMinusContinuity) * halfTension;
+	float coefficientA = 1.0f - inScale * twoMinusBias * weightA;
+	float coefficientB = -(weightA * (outScale * oneMinusBias));
+	float coefficientC = outScale * twoMinusBias * weightB;
+	float coefficientD = inScale * oneMinusBias * weightB - 1.0f;
 	Quaternion tangentIn;
 	Quaternion tangentOut;
 	Quaternion expIn;
 	Quaternion expOut;
 
-	tangentIn.x = (nextLog.x * coefficientD + previousLog.x * coefficientC) * 0.5;
-	tangentOut.x = (nextLog.x * coefficientB + previousLog.x * coefficientA) * 0.5;
-	tangentIn.y = (nextLog.y * coefficientD + previousLog.y * coefficientC) * 0.5;
-	tangentOut.y = (nextLog.y * coefficientB + previousLog.y * coefficientA) * 0.5;
-	tangentIn.z = (nextLog.z * coefficientD + previousLog.z * coefficientC) * 0.5;
-	tangentOut.z = (nextLog.z * coefficientB + previousLog.z * coefficientA) * 0.5;
-	tangentIn.w = (nextLog.w * coefficientD + previousLog.w * coefficientC) * 0.5;
+	tangentIn.x = (nextLog.x * coefficientD + previousLog.x * coefficientC) * 0.5f;
+	tangentOut.x = (nextLog.x * coefficientB + previousLog.x * coefficientA) * 0.5f;
+	tangentIn.y = (nextLog.y * coefficientD + previousLog.y * coefficientC) * 0.5f;
+	tangentOut.y = (nextLog.y * coefficientB + previousLog.y * coefficientA) * 0.5f;
+	tangentIn.z = (nextLog.z * coefficientD + previousLog.z * coefficientC) * 0.5f;
+	tangentOut.z = (nextLog.z * coefficientB + previousLog.z * coefficientA) * 0.5f;
+	tangentIn.w = (nextLog.w * coefficientD + previousLog.w * coefficientC) * 0.5f;
 	expIn = tangentIn;
-	tangentOut.w = (nextLog.w * coefficientB + previousLog.w * coefficientA) * 0.5;
+	tangentOut.w = (nextLog.w * coefficientB + previousLog.w * coefficientA) * 0.5f;
 	expIn.exp();
 	expOut = tangentOut;
 	expOut.exp();
@@ -942,7 +938,7 @@ void QuatTrack::buildTangents() {
 				axis[2] = -*(cursor - 1);
 				step.setAxisAngle(axis, angle);
 
-				double rawAngle = *cursor;
+				float rawAngle = *cursor;
 
 				if (remaining == keyCount - 1)
 					accumulated = (int64)rawAngle;
@@ -1064,13 +1060,14 @@ int QuatTrack::evaluate(float *out, float step) {
 			to[2] = current[10];
 			to[3] = current[11];
 
-			double turns = (current[7] - current[-13]) * 0.1591549430918953;
-			if (!(turns > 0.0))
+			float angleDelta = current[7] - current[-13];
+			float turns = (float)(angleDelta * 0.1591549430918953);
+			if (!(angleDelta > 0.0f))
 				spin = ceil(turns);
 			else
 				spin = floor(turns);
 
-			float spinFloat = spin;
+			float spinFloat = (float)spin;
 
 			blendedA.slerp(from, to, spinFloat, 1.0f);
 			blendedB.slerp(current - 4, current + 12, spinFloat, 1.0f);
@@ -1082,7 +1079,7 @@ int QuatTrack::evaluate(float *out, float step) {
 		}
 	}
 
-	double ratio = 1.0;
+	float ratio = 1.0f;
 
 	if (keyDuration == 0.0f)
 		warning("QuatTrack::evaluate(): zero key duration");
@@ -1091,10 +1088,10 @@ int QuatTrack::evaluate(float *out, float step) {
 
 	t = ratio;
 
-	if (ratio > 1.0)
+	if (ratio > 1.0f)
 		t = 1.0f;
 
-	if (keyDuration == 1.0)
+	if (keyDuration == 1.0f)
 		t = 0.0f;
 
 	from[0] = current[8];
@@ -1106,18 +1103,19 @@ int QuatTrack::evaluate(float *out, float step) {
 	to[2] = next[10];
 	to[3] = next[11];
 
-	double turns = (next[7] - current[7]) * 0.1591549430918953;
-	if (!(turns > 0.0))
+	float angleDelta = next[7] - current[7];
+	float turns = (float)(angleDelta * 0.1591549430918953);
+	if (!(angleDelta > 0.0f))
 		spin = ceil(turns);
 	else
 		spin = floor(turns);
 
-	float spinFloat = spin;
+	float spinFloat = (float)spin;
 
 	blendedA.slerp(from, to, spinFloat, t);
 	blendedB.slerp(current + 16, next + 12, spinFloat, t);
 
-	float blendWeight = (1.0 - t + 1.0 - t) * t;
+	float blendWeight = ((1.0f - t) + (1.0f - t)) * t;
 
 	result.slerp(&blendedA.x, &blendedB.x, 0.0f, blendWeight);
 	result.toMatrix(out);
@@ -1257,13 +1255,13 @@ int *Property::toBool(float low, float high) {
 
 	if (typeCode > 196612) {
 		if (typeCode == 262156) {
-			double lengthSquared = floatValue[0] * floatValue[0] + floatValue[1] * floatValue[1] + floatValue[2] * floatValue[2];
-			double length;
+			float lengthSquared = floatValue[0] * floatValue[0] + floatValue[1] * floatValue[1] + floatValue[2] * floatValue[2];
+			float length;
 
-			if (lengthSquared == 0.0)
-				length = 0.0;
+			if (lengthSquared == 0.0f)
+				length = 0.0f;
 			else
-				length = sqrt(lengthSquared);
+				length = (float)sqrt(lengthSquared);
 
 			if (length > low && length <= high)
 				boolResult = 1;
@@ -1296,7 +1294,7 @@ int *Property::toBool(float low, float high) {
 	if (typeCode != 131076)
 		return nullptr;
 
-	if (*floatValue > (double)low && *floatValue <= (double)high)
+	if (*floatValue > low && *floatValue <= high)
 		boolResult = 1;
 	else
 		boolResult = 0;
@@ -1309,11 +1307,11 @@ float *Property::toFloat() {
 
 	if (typeCode > 196612) {
 		if (typeCode == 262156) {
-			double lengthSquared = floatValue[0] * floatValue[0] + floatValue[1] * floatValue[1] + floatValue[2] * floatValue[2];
-			if (lengthSquared == 0.0)
+			float lengthSquared = floatValue[0] * floatValue[0] + floatValue[1] * floatValue[1] + floatValue[2] * floatValue[2];
+			if (lengthSquared == 0.0f)
 				floatResult = 0.0f;
 			else
-				floatResult = sqrt(lengthSquared);
+				floatResult = (float)sqrt(lengthSquared);
 
 			return &floatResult;
 		}
@@ -1324,7 +1322,7 @@ float *Property::toFloat() {
 			return &floatResult;
 		}
 	} else if (typeCode == 196612) {
-		floatResult = (double)*static_cast<int32 *>(value);
+		floatResult = (float)*static_cast<int32 *>(value);
 
 		return &floatResult;
 	} else if (typeCode == 65540) {
@@ -1344,11 +1342,11 @@ int *Property::toInt() {
 
 	if (typeCode > 196612) {
 		if (typeCode == 262156) {
-			double lengthSquared = floatValue[0] * floatValue[0] + floatValue[1] * floatValue[1] + floatValue[2] * floatValue[2];
-			if (lengthSquared == 0.0)
-				intResult = (int64)0.0;
+			float lengthSquared = floatValue[0] * floatValue[0] + floatValue[1] * floatValue[1] + floatValue[2] * floatValue[2];
+			if (lengthSquared == 0.0f)
+				intResult = (int64)0.0f;
 			else
-				intResult = (int64)sqrt(lengthSquared);
+				intResult = (int64)(float)sqrt(lengthSquared);
 
 			return &intResult;
 		}
@@ -1377,7 +1375,7 @@ int *Property::toInt() {
 
 Vec3 *Property::toVec3() {
 	Vec3 *result = static_cast<Vec3 *>(value);
-	double scalar;
+	float scalar;
 
 	if (typeCode > 196612) {
 		if (typeCode == 327716) {
@@ -1396,13 +1394,13 @@ Vec3 *Property::toVec3() {
 
 	switch (typeCode) {
 	case 196612:
-		scalar = (double)*static_cast<int32 *>(value);
+		scalar = (float)*static_cast<int32 *>(value);
 		break;
 	case 65540:
 		if (*static_cast<int32 *>(value))
-			scalar = 1.0;
+			scalar = 1.0f;
 		else
-			scalar = 0.0;
+			scalar = 0.0f;
 
 		break;
 	case 131076:
@@ -1424,9 +1422,9 @@ int *Property::toRotation() {
 
 	if (typeCode > 196612) {
 		if (typeCode == 262156) {
-			float angleZ = floatValue[2] * 6.283185307179586;
-			float angleY = floatValue[1] * 6.283185307179586;
-			float angleX = *floatValue * 6.283185307179586;
+			float angleZ = (float)(floatValue[2] * 6.283185307179586);
+			float angleY = (float)(floatValue[1] * 6.283185307179586);
+			float angleX = (float)(*floatValue * 6.283185307179586);
 
 			matrixResult.fromEuler(angleX, angleY, angleZ);
 
@@ -1747,13 +1745,16 @@ int MeshPart::getAnimationInfo(int index, Animation *animation, float *scale) {
 	endPoint[1] = endPoint[1] * scaleValues[1];
 	endPoint[2] = endPoint[2] * scaleValues[2];
 
-	double lengthSquared = (endPoint[2] - startPoint[2]) * (endPoint[2] - startPoint[2]) + (endPoint[1] - startPoint[1]) * (endPoint[1] - startPoint[1]) + (endPoint[0] - startPoint[0]) * (endPoint[0] - startPoint[0]);
-	double distance;
+	float differenceZ = endPoint[2] - startPoint[2];
+	float differenceY = endPoint[1] - startPoint[1];
+	float differenceX = endPoint[0] - startPoint[0];
+	float lengthSquared = differenceZ * differenceZ + differenceY * differenceY + differenceX * differenceX;
+	float distance;
 
-	if (lengthSquared == 0.0)
-		distance = 0.0;
+	if (lengthSquared == 0.0f)
+		distance = 0.0f;
 	else
-		distance = sqrt(lengthSquared);
+		distance = (float)sqrt(lengthSquared);
 
 	animation->distance = distance;
 	partAnimation->position.reset();
@@ -1903,14 +1904,14 @@ int MeshPart::update(int index, int time, int frameCount, float step) {
 	if (index >= animationCount)
 		animationIndex = 0;
 
-	if (step < 1.0) {
-		double sum = step + fractionalTime;
+	if (step < 1.0f) {
+		float sum = step + fractionalTime;
 
 		fractionalTime = sum;
 
-		if (!(sum < 1.0)) {
+		if (!(sum < 1.0f)) {
 			wrapped = true;
-			fractionalTime = sum - 1.0;
+			fractionalTime = sum - 1.0f;
 		}
 	} else {
 		wrapped = true;
@@ -1976,7 +1977,7 @@ int MeshPart::update(int index, int time, int frameCount, float step) {
 		int morphIndex = animation->morphIndex;
 		if (morphIndex >= 0) {
 			Morph *morph = &morphs[morphIndex];
-			if (animation->morphTime >= (double)morph->frame) {
+			if (animation->morphTime >= morph->frame) {
 				animation->morphMesh = morph->mesh;
 
 				uint32 next = morphIndex + 1;
@@ -1992,8 +1993,8 @@ int MeshPart::update(int index, int time, int frameCount, float step) {
 		if (animation->morphIndex < 0) {
 			warning("MeshPart::update(): morph index out of range in %s", name);
 		} else {
-			double span = morphs[animation->morphIndex].frame - animation->morphPreviousFrame;
-			if (span == 0.0)
+			float span = morphs[animation->morphIndex].frame - animation->morphPreviousFrame;
+			if (span == 0.0f)
 				warning("MeshPart::update(): zero morph span in %s", name);
 			else
 				mesh->setBlend(animation->morphMesh, morphs[animation->morphIndex].mesh, (animation->morphTime - animation->morphPreviousFrame) / span);
@@ -2242,13 +2243,13 @@ int TargetPart::update(int index, int time, int frameCount, float step) {
 	if (index >= animationCount)
 		animationIndex = 0;
 
-	if (step < 1.0) {
-		double sum = step + fractionalTime;
+	if (step < 1.0f) {
+		float sum = step + fractionalTime;
 
 		fractionalTime = sum;
 
-		if (!(sum < 1.0))
-			fractionalTime = sum - 1.0;
+		if (!(sum < 1.0f))
+			fractionalTime = sum - 1.0f;
 	}
 
 	TargetPartAnimation *animation = static_cast<TargetPartAnimation *>(currentAnimationTable[animationIndex]);
@@ -2430,13 +2431,13 @@ int CameraPart::update(int index, int time, int frameCount, float step) {
 	if (index >= animationCount)
 		animationIndex = 0;
 
-	if (step < 1.0) {
-		double sum = step + fractionalTime;
+	if (step < 1.0f) {
+		float sum = step + fractionalTime;
 
 		fractionalTime = sum;
 
-		if (!(sum < 1.0))
-			fractionalTime = sum - 1.0;
+		if (!(sum < 1.0f))
+			fractionalTime = sum - 1.0f;
 	}
 
 	CameraPartAnimation *animation = static_cast<CameraPartAnimation *>(currentAnimationTable[animationIndex]);
@@ -2637,13 +2638,13 @@ int LightPart::update(int index, int time, int frameCount, float step) {
 	if (index >= animationCount)
 		animationIndex = 0;
 
-	if (step < 1.0) {
-		double sum = step + fractionalTime;
+	if (step < 1.0f) {
+		float sum = step + fractionalTime;
 
 		fractionalTime = sum;
 
-		if (!(sum < 1.0))
-			fractionalTime = sum - 1.0;
+		if (!(sum < 1.0f))
+			fractionalTime = sum - 1.0f;
 	}
 
 	LightPartAnimation *animation = static_cast<LightPartAnimation *>(currentAnimationTable[animationIndex]);
@@ -2670,41 +2671,41 @@ int LightPart::update(int index, int time, int frameCount, float step) {
 	animation->color.evaluate(&light->color.r, step);
 
 	float *color = &light->color.r;
-	double clamped;
+	float clamped;
 
-	if (color[0] >= 0.0)
+	if (color[0] >= 0.0f)
 		clamped = color[0];
 	else
-		clamped = 0.0;
+		clamped = 0.0f;
 
 	color[0] = clamped;
 
-	if (clamped > 1.0)
-		clamped = 1.0;
+	if (clamped > 1.0f)
+		clamped = 1.0f;
 
 	color[0] = clamped;
 
-	if (color[1] >= 0.0)
+	if (color[1] >= 0.0f)
 		clamped = color[1];
 	else
-		clamped = 0.0;
+		clamped = 0.0f;
 
 	color[1] = clamped;
 
-	if (clamped > 1.0)
-		clamped = 1.0;
+	if (clamped > 1.0f)
+		clamped = 1.0f;
 
 	color[1] = clamped;
 
-	if (color[2] >= 0.0)
+	if (color[2] >= 0.0f)
 		clamped = color[2];
 	else
-		clamped = 0.0;
+		clamped = 0.0f;
 
 	color[2] = clamped;
 
-	if (clamped > 1.0)
-		clamped = 1.0;
+	if (clamped > 1.0f)
+		clamped = 1.0f;
 
 	color[2] = clamped;
 	light->flags &= ~0x20u;
@@ -3274,7 +3275,7 @@ int Body::queueSequenceByName(char *sequenceName, float *blend) {
 SequenceNode *Sequence::pickEndAnimation(Sequence *sequence, float time, float *blend) {
 	SequenceNode *node = sequence->endList.tail;
 	if (node) {
-		while (node->animation->distance > (double)time) {
+		while (node->animation->distance > time) {
 			node = node->prev;
 			if (!node) {
 				node = sequence->endList.head;
@@ -3366,15 +3367,15 @@ int Body::runPathSequence(int index, float *points, int count) {
 		firstPoint.set(points[0], points[1], points[2]);
 		firstPoint.sub(&pathDirection, &position);
 
-		double lengthSquared = pathDirection.x * pathDirection.x + pathDirection.y * pathDirection.y + pathDirection.z * pathDirection.z;
-		double inverseLength;
+		float lengthSquared = pathDirection.x * pathDirection.x + pathDirection.y * pathDirection.y + pathDirection.z * pathDirection.z;
+		float inverseLength;
 
-		if (lengthSquared == 0.0) {
-			inverseLength = 0.0;
+		if (lengthSquared == 0.0f) {
+			inverseLength = 0.0f;
 		} else {
-			inverseLength = sqrt(lengthSquared);
-			if (inverseLength != 0.0)
-				inverseLength = 1.0 / inverseLength;
+			inverseLength = (float)sqrt(lengthSquared);
+			if (inverseLength != 0.0f)
+				inverseLength = 1.0f / inverseLength;
 		}
 
 		pathDirection.x = inverseLength * pathDirection.x;
@@ -3390,16 +3391,16 @@ int Body::runPathSequence(int index, float *points, int count) {
 		float *point = points;
 
 		for (int i = count; i; i--) {
-			double deltaY = point[1] - previousPoint.y;
-			double deltaZ = point[2] - previousPoint.z;
-			double deltaX = point[0] - previousPoint.x;
-			double distanceSquared = deltaZ * deltaZ + deltaY * deltaY + deltaX * deltaX;
-			double distance;
+			float deltaY = point[1] - previousPoint.y;
+			float deltaZ = point[2] - previousPoint.z;
+			float deltaX = point[0] - previousPoint.x;
+			float distanceSquared = deltaZ * deltaZ + deltaY * deltaY + deltaX * deltaX;
+			float distance;
 
-			if (distanceSquared == 0.0)
-				distance = 0.0;
+			if (distanceSquared == 0.0f)
+				distance = 0.0f;
 			else
-				distance = sqrt(distanceSquared);
+				distance = (float)sqrt(distanceSquared);
 
 			sequence->pathLength = distance + sequence->pathLength;
 			previousPoint.set(point[0], point[1], point[2]);
@@ -3410,7 +3411,7 @@ int Body::runPathSequence(int index, float *points, int count) {
 
 		pathCurrentAnimation = startAnimationEntry;
 
-		if (sequence->pathLength > (double)startAnimationEntry->distance) {
+		if (sequence->pathLength > startAnimationEntry->distance) {
 			if (!sequence->loopList.head) {
 				warning("Body::runPathSequence(): sequence %s has no loop animations", sequence->name);
 
@@ -3429,17 +3430,17 @@ int Body::runPathSequence(int index, float *points, int count) {
 
 			pathLoopCount = (int)loops;
 
-			float remaining = sequence->pathLength - startAnimationEntry->distance - (double)(int)loops * loopAnimation->distance;
+			float remaining = sequence->pathLength - startAnimationEntry->distance - (float)(int)loops * loopAnimation->distance;
 
 			pathFinalNode = Sequence::pickEndAnimation(sequence, remaining, &leftoverDistance);
 
-			double frames = pathCurrentAnimation->frameCount + pathLoopCount * loopAnimation->frameCount;
-			double speed = 0.0;
+			int32 frames = pathCurrentAnimation->frameCount + pathLoopCount * loopAnimation->frameCount;
+			float speed = 0.0f;
 
-			if (frames == 0.0)
+			if (frames == 0)
 				warning("Body::runPathSequence(): zero frame count in sequence %s", sequence->name);
 			else
-				speed = leftoverDistance / frames;
+				speed = leftoverDistance / (float)frames;
 
 			speedScale = speed;
 			pathDirection.x = speed * pathDirection.x;
@@ -3474,15 +3475,15 @@ int Body::runPathSequence(int index, float *points, int count) {
 			pathCurrentAnimation = animation;
 			pathFinalNode = sequence->endList.head;
 
-			double leftover = sequence->pathLength - animation->distance;
-			double speed = 0.0;
+			float leftover = sequence->pathLength - animation->distance;
+			float speed = 0.0f;
 
 			leftoverDistance = leftover;
 
 			if (animation->frameCount == 0)
 				warning("Body::runPathSequence(): zero frame count in sequence %s", sequence->name);
 			else
-				speed = leftover / (double)animation->frameCount;
+				speed = leftover / (float)animation->frameCount;
 
 			speedScale = speed;
 			pathDirection.x = speed * pathDirection.x;
@@ -3626,7 +3627,7 @@ int Body::updateSequence(Sequence *sequence, float stepTime, int tick) {
 			}
 
 			if (startLoop) {
-				startAnimation(loopCursor->animation, time - (double)animation->frameCount, 1);
+				startAnimation(loopCursor->animation, time - (float)animation->frameCount, 1);
 				sequenceState = 3;
 			}
 
@@ -3671,7 +3672,7 @@ int Body::updateSequence(Sequence *sequence, float stepTime, int tick) {
 		float frames = (float)currentAnimation->frameCount;
 		if (time >= (double)frames) {
 			if (pathLoopCount) {
-				startAnimation(pathLoopCursor->animation, time - (double)frames, 1);
+				startAnimation(pathLoopCursor->animation, time - frames, 1);
 				pathState = 3;
 			} else {
 				startAnimation(pathFinalNode->animation, 0.0f, 1);
@@ -3696,10 +3697,10 @@ int Body::updateSequence(Sequence *sequence, float stepTime, int tick) {
 				if (!pathLoopCursor)
 					pathLoopCursor = sequence->loopList.head;
 
-				startAnimation(pathLoopCursor->animation, time - (double)animation->frameCount, 1);
+				startAnimation(pathLoopCursor->animation, time - (float)animation->frameCount, 1);
 				pathState = 3;
 			} else {
-				startAnimation(pathFinalNode->animation, time - (double)animation->frameCount, 1);
+				startAnimation(pathFinalNode->animation, time - (float)animation->frameCount, 1);
 				pathState = 4;
 			}
 		}
@@ -3739,18 +3740,17 @@ int Body::step(float stepTime, int tick) {
 	if (!animation)
 		return 0;
 
-	double frameTotal = (double)animation->frameCount;
+	float frameTotal = (float)animation->frameCount;
 	if (frameTotal < time) {
-		double remaining = frameTotal - lastProcessedTime;
+		float remaining = frameTotal - lastProcessedTime;
 		bool first = true;
 
-		if (remaining > 0.0) {
+		if (remaining > 0.0f) {
 			ObjectNode *node = parts.head;
 			while (node) {
 				BodyPart *part = static_cast<BodyPart *>(node);
-				float remainingFloat = remaining;
 
-				part->update(currentAnimationIndex, (int)(int64)time, currentAnimation->frameCount, remainingFloat);
+				part->update(currentAnimationIndex, (int)(int64)time, currentAnimation->frameCount, remaining);
 
 				if (first) {
 					float scaleValues[3] = { scale.x, scale.y, scale.z };
@@ -3781,7 +3781,7 @@ int Body::step(float stepTime, int tick) {
 
 		uint32 oldFlags = flags;
 		if ((oldFlags & 1) != 0) {
-			playByIndex(currentAnimationIndex, time - (double)currentAnimation->frameCount);
+			playByIndex(currentAnimationIndex, time - (float)currentAnimation->frameCount);
 
 			return 0;
 		}
@@ -3818,7 +3818,7 @@ int Body::step(float stepTime, int tick) {
 	if ((tick & 0xFF) != 0 && tickCallback)
 		tickCallback(this, (int)(int64)time, currentAnimation->frameCount);
 
-	double advanced = stepTime + time;
+	float advanced = stepTime + time;
 
 	lastProcessedTime = time;
 	time = advanced;

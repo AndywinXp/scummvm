@@ -192,7 +192,7 @@ public:
 class Font : public ObjectNode {
 public:
 	Pixmap *pixmap;
-	FontGlyph glyphs[94];
+	FontGlyph glyphs[95];
 	float maxGlyphWidth;
 	float maxGlyphHeight;
 	float textWidth;

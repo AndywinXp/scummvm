@@ -884,6 +884,11 @@ int32 HwDeviceBase::buildTriangles(const HwVertex *vertices, int32 count) {
 
 				continue;
 			}
+
+			if ((_warnings & kHwWarnClip) == 0) {
+				_warnings |= kHwWarnClip;
+				warning("HwDeviceBase::buildTriangles(): triangles crossing the eye plane are clipped in software");
+			}
 		}
 
 		for (int32 fan = 1; fan + 1 < polygonCount; fan++) {
