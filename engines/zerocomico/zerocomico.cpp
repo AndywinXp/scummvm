@@ -502,13 +502,48 @@ Common::Error ZeroComicoEngine::run() {
 	return Common::kNoError;
 }
 
-Common::Error ZeroComicoEngine::syncGame(Common::Serializer &s) {
-	// The Serializer has methods isLoading() and isSaving()
-	// if you need to specific steps; for example setting
-	// an array size after reading it's length, whereas
-	// for saving it would write the existing array's length
-	int dummy = 0;
-	s.syncAsUint32LE(dummy);
+Common::String ZeroComicoEngine::getSaveFileName(const char *name) const {
+	return SaveGame::makeFileName(_targetName, name);
+}
+
+Common::String ZeroComicoEngine::getSaveStateName(int slot) const {
+	return getSaveFileName(SaveGame::slotName(slot).c_str());
+}
+
+bool ZeroComicoEngine::canSaveGameStateCurrently(Common::U32String *msg) {
+	if (busyThisTick) {
+		if (msg) {
+			*msg = Common::U32String("Can't save now!");
+		}
+
+		return false;
+	}
+
+	return saveManager->isStateStable();
+}
+
+bool ZeroComicoEngine::canLoadGameStateCurrently(Common::U32String *msg) {
+	return saveManager->isStateStable();
+}
+
+Common::Error ZeroComicoEngine::saveGameState(int slot, const Common::String &desc, bool isAutosave) {
+	if (slot < 0 || slot >= SaveGame::kSlotCount) {
+		return Common::kWritingFailed;
+	}
+
+	if (!saveGame->save(getSaveStateName(slot).c_str())) {
+		return Common::kWritingFailed;
+	}
+
+	saveGame->saveScreenSnapshot(slot);
+
+	return Common::kNoError;
+}
+
+Common::Error ZeroComicoEngine::loadGameState(int slot) {
+	if (!saveManager->requestLoad(slot)) {
+		return Common::kReadingFailed;
+	}
 
 	return Common::kNoError;
 }

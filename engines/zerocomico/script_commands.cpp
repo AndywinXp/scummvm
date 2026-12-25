@@ -5053,11 +5053,9 @@ void ScriptCommands::registerCmdMenuSaveSnapshot() {
 
 ScriptInstruction *ScriptCommands::cmdMenuSaveSnapshot(ScriptCode *script, ScriptInstruction *instr) {
 	ScriptEngine *scriptEngine = g_engine->scriptEngine;
-	char buffer[kPathBufferSize];
 
 	if (bindMenuLayers()) {
-		snprintf(buffer, sizeof(buffer), "%s/Save/SaveSnap%02d.tga", g_engine->gamePath, (uint32)(int64)instr->args[0].getNumber());
-		scriptEngine->snapshotOverlayLayer->savePixmap(buffer);
+		g_engine->saveGame->saveSnapshot(scriptEngine->snapshotOverlayLayer, (int)(int64)instr->args[0].getNumber());
 	}
 
 	return instr->next;
@@ -5069,12 +5067,9 @@ void ScriptCommands::registerCmdMenuLoadSnapshot() {
 
 ScriptInstruction *ScriptCommands::cmdMenuLoadSnapshot(ScriptCode *script, ScriptInstruction *instr) {
 	ScriptEngine *scriptEngine = g_engine->scriptEngine;
-	char buffer[kPathBufferSize];
 
 	if (bindMenuLayers()) {
-		snprintf(buffer, sizeof(buffer), "%s/Save/SaveSnap%02d.tga", g_engine->gamePath, (uint32)(int64)instr->args[0].getNumber());
-
-		if (!scriptEngine->slotTextureLayer->loadPixmap(buffer)) {
+		if (!g_engine->saveGame->loadSnapshot(scriptEngine->slotTextureLayer, (int)(int64)instr->args[0].getNumber())) {
 			scriptEngine->slotTextureLayer->copyFrom(scriptEngine->noSaveOverlayLayer);
 		}
 
@@ -5169,15 +5164,13 @@ void ScriptCommands::registerCmdMenuDisplayFiles() {
 ScriptInstruction *ScriptCommands::cmdMenuDisplayFiles(ScriptCode *script, ScriptInstruction *instr) {
 	ScriptEngine *scriptEngine = g_engine->scriptEngine;
 	Layer *options = MenuInterface::createOptionsLayer();
-	char buffer[kLongPathBufferSize];
 
 	scriptEngine->menuTextColor = instr->args[0].getInteger();
 
 	for (int i = 0; (double)i < instr->args[1].getNumber(); ++i) {
 		SaveHeader header;
 
-		snprintf(buffer, sizeof(buffer), "%s/Save/Save%02d.sav", g_engine->gamePath, i);
-		g_engine->saveGame->readHeader(buffer, &header, 0);
+		g_engine->saveGame->readHeader(g_engine->getSaveStateName(i).c_str(), &header, 0);
 
 		if (header.valid) {
 			Layer::printfColored(options, scriptEngine->menuX, scriptEngine->menuY, scriptEngine->menuTextColor, "%s", header.date);
@@ -5196,11 +5189,9 @@ void ScriptCommands::registerCmdIfEmptyFile() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfEmptyFile(ScriptCode *script, ScriptInstruction *instr) {
-	char buffer[kLongPathBufferSize];
 	SaveHeader header;
 
-	snprintf(buffer, sizeof(buffer), "%s/Save/Save%02d.sav", g_engine->gamePath, (uint32)(int64)instr->args[0].getNumber());
-	g_engine->saveGame->readHeader(buffer, &header, 0);
+	g_engine->saveGame->readHeader(g_engine->getSaveStateName((int)(int64)instr->args[0].getNumber()).c_str(), &header, 0);
 
 	if (!header.valid) {
 		return instr->next;

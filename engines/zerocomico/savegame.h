@@ -22,11 +22,20 @@
 #ifndef ZEROCOMICO_SAVEGAME_H
 #define ZEROCOMICO_SAVEGAME_H
 
+#include "common/memstream.h"
 #include "common/scummsys.h"
-#include "common/stream.h"
+#include "common/str.h"
+
+namespace Graphics {
+struct Surface;
+}
 
 namespace ZeroComico {
 
+class Layer;
+class ScriptInstruction;
+class TextStream;
+class TextStreamContext;
 class ZeroComicoEngine;
 
 class SaveHeader {
@@ -41,35 +50,56 @@ public:
 
 class SaveGame {
 public:
-	ZeroComicoEngine *engine;
-	Common::WriteStream *saveStream;
+	enum {
+		kSlotCount = 10
+	};
 
-	SaveGame(ZeroComicoEngine *engine);
-	int openForWrite(char *);
-	int closeFile();
-	int writeToken(char *);
+	ZeroComicoEngine *engine;
+	Common::MemoryWriteStreamDynamic *saveStream;
+
+	SaveGame(ZeroComicoEngine *owner);
+	~SaveGame();
+
+	static Common::String makeFileName(const Common::String &target, const Common::String &name);
+	static Common::String slotName(int slot);
+	static Common::String snapshotName(int slot);
+	static Graphics::Surface *loadSnapshotThumbnail(const Common::String &fileName);
+
+	int openForWrite(const char *fileName);
+	int writeToken(const char *token);
 	int writeNewline();
 	int writeSpace();
-	int writeInts(int *, int);
-	int writeFloats(float *, int);
-	int writeThreads(void *, int);
-	void *clearThreadTable(void *);
-	int compressFile(char *);
-	int restoreThread(void *, int, int, char *);
-	int save(char *);
-	int readHeader(const char *, SaveHeader *, int);
-	int load(const char *, int);
-	int writeCompressed(uint32, void *, char *);
+	int writeInts(const int32 *values, int count);
+	int writeFloats(const float *values, int count);
+	int writeThreads(ScriptInstruction **table, int tableFlag);
+	void clearThreadTable(ScriptInstruction **table);
+	int compressFile(const char *fileName);
+	int restoreThread(ScriptInstruction **table, int scriptId, int index, const char *commandName);
+	int save(const char *fileName);
+	int readHeader(const char *fileName, SaveHeader *header, int fromMemory);
+	int load(const char *fileName, int fromMemory);
+	int writeCompressed(uint32 size, const void *buffer, const char *fileName);
+	bool saveSnapshot(Layer *layer, int slot);
+	bool saveScreenSnapshot(int slot);
+	bool loadSnapshot(Layer *layer, int slot);
+
+private:
+	TextStreamContext *_ownContext;
+
+	TextStreamContext *getTextContext();
+	bool readToken(TextStream *stream, char *destination);
 };
 
 class SaveManager {
 public:
 	ZeroComicoEngine *engine;
 
-	SaveManager(ZeroComicoEngine *engine);
+	SaveManager(ZeroComicoEngine *owner);
 	void update();
-	int writeMainplaceIndex(const char *, const char *);
-	const char *readMainplaceIndex(const char *, int *);
+	int writeMainplaceIndex(const char *fileName, const char *mainplaceText);
+	const char *readMainplaceIndex(const char *fileName, int *index);
+	bool isStateStable() const;
+	bool requestLoad(int slot);
 };
 
 } // End of namespace ZeroComico

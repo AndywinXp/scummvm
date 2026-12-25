@@ -20,6 +20,8 @@
  */
 
 #include "common/config-manager.h"
+#include "common/savefile.h"
+#include "common/system.h"
 #include "common/translation.h"
 #include "gui/ThemeEval.h"
 #include "gui/widget.h"
@@ -27,6 +29,7 @@
 
 #include "zerocomico/metaengine.h"
 #include "zerocomico/detection.h"
+#include "zerocomico/savegame.h"
 #include "zerocomico/zerocomico.h"
 
 namespace ZeroComico {
@@ -167,8 +170,81 @@ Common::Error ZeroComicoMetaEngine::createInstance(OSystem *syst, Engine **engin
 }
 
 bool ZeroComicoMetaEngine::hasFeature(MetaEngineFeature f) const {
-	return checkExtendedSaves(f) ||
-		(f == kSupportsLoadingDuringStartup);
+	return
+		(f == kSupportsListSaves) ||
+		(f == kSupportsLoadingDuringStartup) ||
+		(f == kSupportsDeleteSave) ||
+		(f == kSavesSupportMetaInfo) ||
+		(f == kSavesSupportThumbnail);
+}
+
+int ZeroComicoMetaEngine::getMaximumSaveSlot() const {
+	return ZeroComico::SaveGame::kSlotCount - 1;
+}
+
+int ZeroComicoMetaEngine::getAutosaveSlot() const {
+	return -1;
+}
+
+Common::String ZeroComicoMetaEngine::getSavegameFile(int saveGameIdx, const char *target) const {
+	if (!target) {
+		target = getName();
+	}
+
+	if (saveGameIdx == kSavegameFilePattern) {
+		return ZeroComico::SaveGame::makeFileName(target, "Save##.sav");
+	}
+
+	return ZeroComico::SaveGame::makeFileName(target, ZeroComico::SaveGame::slotName(saveGameIdx));
+}
+
+SaveStateList ZeroComicoMetaEngine::listSaves(const char *target) const {
+	Common::SaveFileManager *saveFileMan = g_system->getSavefileManager();
+	SaveStateList saves;
+
+	for (int slot = 0; slot <= getMaximumSaveSlot(); ++slot) {
+		if (saveFileMan->exists(getSavegameFile(slot, target))) {
+			SaveStateDescriptor descriptor = querySaveMetaInfos(target, slot);
+
+			if (descriptor.getSaveSlot() != -1) {
+				saves.push_back(descriptor);
+			}
+		}
+	}
+
+	return saves;
+}
+
+bool ZeroComicoMetaEngine::removeSaveState(const char *target, int slot) const {
+	Common::SaveFileManager *saveFileMan = g_system->getSavefileManager();
+	bool removed = saveFileMan->removeSavefile(getSavegameFile(slot, target));
+
+	saveFileMan->removeSavefile(ZeroComico::SaveGame::makeFileName(target, ZeroComico::SaveGame::snapshotName(slot)));
+
+	return removed;
+}
+
+SaveStateDescriptor ZeroComicoMetaEngine::querySaveMetaInfos(const char *target, int slot) const {
+	Common::String fileName = getSavegameFile(slot, target);
+
+	if (!g_system->getSavefileManager()->exists(fileName)) {
+		return SaveStateDescriptor();
+	}
+
+	ZeroComico::SaveGame saveGame(nullptr);
+	ZeroComico::SaveHeader header;
+
+	saveGame.readHeader(fileName.c_str(), &header, 0);
+
+	if (!header.valid) {
+		return SaveStateDescriptor();
+	}
+
+	SaveStateDescriptor descriptor(this, slot, Common::String(header.date));
+
+	descriptor.setThumbnail(ZeroComico::SaveGame::loadSnapshotThumbnail(ZeroComico::SaveGame::makeFileName(target, ZeroComico::SaveGame::snapshotName(slot))));
+
+	return descriptor;
 }
 
 #if PLUGIN_ENABLED_DYNAMIC(ZEROCOMICO)
