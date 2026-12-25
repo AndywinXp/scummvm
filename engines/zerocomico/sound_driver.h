@@ -38,6 +38,12 @@ enum SoundLoopMode {
 	kSoundLoopBidirectional = 4
 };
 
+enum SoundMixerKind {
+	kSoundMixerFloat = 0,
+	kSoundMixerInterpolated = 1,
+	kSoundMixerNearest = 2
+};
+
 enum SoundBusKind {
 	kSoundBusMusic = 0,
 	kSoundBusSpeech = 1,
@@ -176,8 +182,13 @@ private:
 	void freeSampleInternal(SoundSample *sample);
 	SoundSample *decodeMpeg(Common::SeekableReadStream *file);
 	void mixBus(int bus, int16 *buffer, int32 frames);
+	void mixBusInteger(int bus, int16 *buffer, int32 frames);
 	void mixChannel(SoundChannel *channel, float *buffer, int32 frames);
+	void mixChannelInterpolated(SoundChannel *channel, int16 *buffer, int32 frames);
+	void mixChannelNearest(SoundChannel *channel, int16 *buffer, int32 frames);
 	static int32 roundToNearestEven(double value);
+	static int16 applyGain(int32 sample, byte gain);
+	static void addSaturated(int16 *destination, int16 value);
 
 	mutable Common::Mutex _mutex;
 	Audio::Mixer *_mixer;
@@ -188,10 +199,12 @@ private:
 	int _masterVolume;
 	int _mixRate;
 	int _rampFrames;
+	int _mixerKind;
 	Common::Array<SoundSample *> _samples;
 	SoundBus *_buses[kSoundBusCount];
 	Audio::SoundHandle _busHandles[kSoundBusCount];
 	float _mixBuffer[2 * kMixBlockFrames];
+	int16 _mixBufferInteger[2 * kMixBlockFrames];
 };
 
 } // End of namespace ZeroComico

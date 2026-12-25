@@ -201,6 +201,8 @@ ZeroComicoEngine::ZeroComicoEngine(OSystem *syst, const ADGameDescription *gameD
 	memset(lastWallEdge, 0, sizeof(lastWallEdge));
 	lookAtDefaultForward = Vec3(0.0f, 0.0f, -100.0f);
 	lookAtDefaultEyeOffset = Vec3(0.0f, 100.0f, 0.0f);
+	globalScaling = 0.0f;
+	globalScalingInverse = 0.0f;
 
 	createServices();
 

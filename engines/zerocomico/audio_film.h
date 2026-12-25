@@ -23,6 +23,7 @@
 #define ZEROCOMICO_AUDIO_FILM_H
 
 #include "common/scummsys.h"
+#include "common/str.h"
 #include "common/stream.h"
 
 #include "zerocomico/lucifer.h"
@@ -34,17 +35,20 @@ class AVIDecoder;
 
 namespace ZeroComico {
 
-class ZeroComicoEngine;
+class Character;
+class GameImage;
 class Room;
 class Sound;
 class SoundDriver;
 class SoundSample;
 class TextStream;
 class World;
+class ZeroComicoEngine;
 
 class ChSoundEntry {
 public:
-	char name[36];
+	char name[32];
+	Character *character;
 	Sound *sample;
 	int index;
 };
@@ -66,24 +70,32 @@ public:
 	Entity *emitter;
 
 	Sound();
-	Sound(int, int, int, int);
+	Sound(float minimumVolume, float maximumVolume, float nearLimit, float farLimit);
 	int isEmpty();
-	void updateVolume(int);
-	int setVolume(float);
-	int load(char *, int, int);
+	void updateVolume();
+	void setVolume(float volume);
+	int load(char *path, int loopFlag, int mode);
 	int getLength();
-	int getDefaults(int, int, int, int);
+	int getDefaults(int *frequency, int *volume, int *pan, int *priority);
 	int getLoop();
 	int isPlaying();
-	void play(int, int);
-	void playPositioned(int, int, Entity *);
+	void play(int loopFlag, int slotIndex);
+	void playPositioned(int loopFlag, int classId, Entity *emitterEntity);
 	void stop();
 	void unload();
-	int attenuateByDistance(void *, int);
+	void attenuateByDistance(const Vec3 *listener, int unused);
 };
+
+class EnvSoundSet;
 
 class EnvSound : public NamedNode {
 public:
+	enum {
+		kKindIn = 1,
+		kKindRun = 2,
+		kKindEmitter = 4
+	};
+
 	Sound *sound;
 	int kind;
 	int flag2d;
@@ -106,39 +118,58 @@ public:
 	Entity *entity;
 	Vec3 pivot;
 
-	EnvSound(char *name);
+	EnvSound(const char *soundName);
 	~EnvSound();
-	int resolveSample(char *);
-	int parse(int a, int b, const char *text, int inlineFlag);
-	void rampVolume(Sound *, float);
-	void setEnabled(int);
-	int update(void *, int);
+	int resolveSample(char *sampleName);
+	int parse(World *world, TextStream *stream, const char *inlineText);
+	void rampVolume(Sound *target, float volume);
+	void setEnabled(int enable);
+	void update(const Vec3 *listener, int start);
 };
 
 class EnvSoundSet {
 public:
-	int unk0;
-	int unk4;
-	char musicPath[1024];
+	enum {
+		kMaxChSounds = 16,
+		kMusicPathSize = 1024
+	};
+
+	Room *room;
+	int startPending;
+	char musicPath[kMusicPathSize];
 	float musicVolume;
 	NamedList envSounds;
 	int32 chSoundCount;
-	ChSoundEntry chSounds[16];
+	ChSoundEntry chSounds[kMaxChSounds];
 
 	EnvSoundSet();
 	void clear();
-	void update(World *);
-	EnvSound *findEnvSound(const char *);
-	int parseKeyword(Room *room, World *world, TextStream *stream, const char *keyword);
+	void update(World *world);
+	EnvSound *findEnvSound(const char *soundName);
+	int parseKeyword(Room *owner, World *world, TextStream *stream, const char *keyword);
 	int activate();
 };
 
 class AudioManager {
 public:
+	enum {
+		kSlotCount = 38,
+		kClassCount = 8,
+		kMaxChannels = 40,
+		kPathSize = 1024,
+		kClassMusic = 0,
+		kClassSpeech = 1,
+		kClassCharacterEvents = 2,
+		kClassGameEvents = 3,
+		kClassFights = 4,
+		kClassEnvSounds = 5,
+		kClassObject = 6
+	};
+
 	int musicChangePending;
-	char nextMusicPath[1024];
-	char currentMusicPath[1024];
-	char lastMusicPath[1024];
+	char nextMusicPath[kPathSize];
+	char currentMusicPath[kPathSize];
+	char lastMusicPath[kPathSize];
 	float sampleNearDistance;
 	float sampleFarDistance;
 	float sampleMinVolume;
@@ -148,12 +179,12 @@ public:
 	Sound music;
 	NamedList samples;
 	NamedList samplesSecond;
-	int32 classSlotCounter[8];
-	float requestedVolume[8];
-	float classVolume[8];
-	float classVolumeStack[8];
-	float classVolumeDefault[8];
-	Sound *slots[38];
+	int32 classSlotCounter[kClassCount];
+	float requestedVolume[kClassCount];
+	float classVolume[kClassCount];
+	float classVolumeStack[kClassCount];
+	float classVolumeDefault[kClassCount];
+	Sound *slots[kSlotCount];
 	float volumeDirtyToken;
 	float masterVolume;
 	float musicRampStep;
@@ -165,93 +196,108 @@ public:
 	int32 loadedSampleCount;
 	int combatCounter;
 	EnvSoundSet *currentEnvSoundSet;
-	char pushedMusicPath[1024];
+	char pushedMusicPath[kPathSize];
 	float pushedMusicVolume;
 	float pushedMasterVolume;
 	EnvSoundSet *pushedMusicSet;
-	char combatRestoreMusic[1024];
+	char combatRestoreMusic[kPathSize];
 	float combatFadeStep;
+	int filmCallbackToggle;
+	Common::String missingFilmName;
 
 	AudioManager();
 	int getDriverCount();
-	char *getDriverName(int);
+	const char *getDriverName(int index);
 	void closeSystem();
-	int initSystem(int driver, int mode, void *window);
-	Sound *findSample(char *, int);
-	int unloadSample(char *, int);
-	Sound *loadSample(const char *, const char *, int);
-	void refreshClassVolumes(int);
-	int saveState(Common::WriteStream *);
-	int loadState(void *);
-	void pushClassVolume(int, int);
-	void popClassVolume(int);
+	int initSystem(int deviceIndex, int mode, void *window);
+	Sound *findSample(const char *name, int second);
+	int unloadSample(const char *name, int second);
+	Sound *loadSample(const char *name, const char *directory, int second);
+	void refreshClassVolumes(int slotIndex);
+	int saveState(Common::WriteStream *stream);
+	int loadState(TextStream *stream);
+	void pushClassVolume(int classId, float volume);
+	void popClassVolume(int classId);
 	int destroyMusic();
 	void reset();
-	void setMusic(char *, float, int);
-	int nextClassSlot(int);
-	void stopClassSounds(int);
-	void update(int);
-	void updatePositional(World *);
+	void setMusic(const char *path, float volume, int immediate);
+	int nextClassSlot(int classId);
+	void stopClassSounds(int classId);
+	void update(int immediate);
+	void updatePositional(World *world);
 	int parseKeyword(TextStream *stream, const char *keyword);
-	int findClassId(char *);
-	void setCombatMusic(int);
+	int findClassId(const char *className);
+	void setCombatMusic(int enable);
 };
 
 struct SpeechEntry {
-	int unk0;
+	int keep;
 	char *text;
 	Sound *sample;
 };
 
 class SpeechSpeaker {
 public:
+	enum {
+		kMaxEntries = 1024
+	};
+
 	char name[32];
 	int32 entryCount;
 	SpeechEntry *entries;
 
 	SpeechSpeaker();
 	~SpeechSpeaker();
-	uint32 *clear();
-	int unloadSample(int);
-	Sound *loadSample(int);
+	void clear();
+	void unloadSample(int index);
+	Sound *loadSample(int index);
 };
 
 class Speech {
 public:
+	enum {
+		kMaxSpeakers = 32,
+		kTraceBufferSize = 4096,
+		kFilePathSize = 1024
+	};
+
 	ZeroComicoEngine *engine;
-	SpeechSpeaker speakers[32];
-	char traceBuffer[4096];
-	char filePath[1024];
+	SpeechSpeaker speakers[kMaxSpeakers];
+	char traceBuffer[kTraceBufferSize];
+	char filePath[kFilePathSize];
 	int testSpeaker;
 	int testLine;
 	int testPreviousKey[4];
+	int testModeEnabled;
 
-	Speech(ZeroComicoEngine *engine);
-	int freeEntryList(SpeechEntry *);
+	Speech(ZeroComicoEngine *owner);
+	void freeEntryList(SpeechEntry *entry);
 	void updateTestMode();
 	int resetSpeakers();
-	int clearSpeakers();
+	void clearSpeakers();
 	int trace(const char *format, ...);
-	int findTextIndex(void *, char *);
-	int registerText(char *, char *);
-	void *findSpeaker(char *);
-	Sound *getTextSample(char *, uint8 *, SpeechEntry **, int);
-	uint8 *playTextSample(char *, uint8 *, SpeechEntry **, int);
+	int findTextIndex(SpeechSpeaker *speaker, const char *text);
+	int registerText(const char *speakerName, char *text);
+	SpeechSpeaker *findSpeaker(const char *speakerName);
+	Sound *getTextSample(const char *speakerName, const uint8 *text, SpeechEntry **entries, int keep);
+	uint8 *playTextSample(const char *speakerName, uint8 *text, SpeechEntry **entries, int play);
 };
 
 class Film {
 public:
 	Video::AVIDecoder *decoder;
+	GameImage *frameImage;
+	int escapeWasDown;
 
 	Film();
 	~Film();
-	static Film *open(char *, void *);
-	static int update(Film *, int);
-	static void close(Film *);
+	static Film *open(char *fileName, void *surface);
+	static int update(Film *film, int loop);
+	static void close(Film *film);
 	int run();
 	int updateSample();
 	int stop();
-	int seek(int64);
+	int seek(int64 position);
 };
 
 class EntityFilm {
@@ -262,8 +308,8 @@ public:
 	EntityFilmCallback callback;
 
 	static int filmCallback(E3d::SensorSet *sensor, void *other, void *userPointer);
-	int setEnable(int, int);
-	int getVector(Vec3 *);
+	void setEnable(int mode, int enable);
+	void getVector(Vec3 *out);
 };
 
 } // End of namespace ZeroComico

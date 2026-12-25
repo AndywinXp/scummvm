@@ -3945,11 +3945,11 @@ int Scene::prepareView(Camera *camera, int pass) {
 	if (!selectedRenderInterface)
 		setRenderInterface(0xFFFFFFFE, mainRenderInterface);
 
-	int result = selectedRenderInterface->prepareCamera(this, view);
+	int result = selectedRenderInterface->transformMeshes(this, view);
 
 	if (result) {
 		if (currentPass != 1) {
-			result = selectedRenderInterface->transformMeshes(this, view);
+			result = selectedRenderInterface->lightMeshes(this, view);
 
 			if (!result)
 				return result;

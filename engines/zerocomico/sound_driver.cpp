@@ -74,13 +74,14 @@ bool SoundBus::endOfData() const {
 
 SoundDriver::SoundDriver()
 	: _mixer(nullptr), _initialized(false), _channels(nullptr), _channelCount(0), _cursor(0),
-	  _masterVolume(255), _mixRate(kMixRate), _rampFrames(kRampFrames) {
+	  _masterVolume(255), _mixRate(kMixRate), _rampFrames(kRampFrames), _mixerKind(kSoundMixerFloat) {
 	for (int i = 0; i < kSoundBusCount; i++) {
 		_buses[i] = nullptr;
 	}
 
 	for (int i = 0; i < 2 * kMixBlockFrames; i++) {
 		_mixBuffer[i] = 0.0f;
+		_mixBufferInteger[i] = 0;
 	}
 }
 
@@ -102,8 +103,16 @@ bool SoundDriver::init(Audio::Mixer *mixer, int maxChannels, int quality) {
 
 		if (quality == 0) {
 			_mixRate = kMixRate;
-		} else {
+			_mixerKind = kSoundMixerFloat;
+		} else if (quality == 1) {
 			_mixRate = kMixRate / 2;
+			_mixerKind = kSoundMixerInterpolated;
+		} else if (quality == 2) {
+			_mixRate = kMixRate / 2;
+			_mixerKind = kSoundMixerNearest;
+		} else {
+			_mixRate = kMixRate;
+			_mixerKind = kSoundMixerInterpolated;
 		}
 
 		_rampFrames = (_mixRate << 7) / 44100;
@@ -806,6 +815,12 @@ int32 SoundDriver::roundToNearestEven(double value) {
 void SoundDriver::mixBus(int bus, int16 *buffer, int32 frames) {
 	Common::StackLock lock(_mutex);
 
+	if (_mixerKind != kSoundMixerFloat) {
+		mixBusInteger(bus, buffer, frames);
+
+		return;
+	}
+
 	int32 done = 0;
 
 	while (done < frames) {
@@ -1018,6 +1033,276 @@ void SoundDriver::mixChannel(SoundChannel *channel, float *buffer, int32 frames)
 				continue;
 			}
 		}
+
+		if (!endReached) {
+			break;
+		}
+
+		if ((sample->_loopMode & kSoundLoopNormal) != 0) {
+			while (channel->_position >= loopEnd) {
+				channel->_position -= sample->_loopLength;
+			}
+
+			continue;
+		}
+
+		stopChannel(channel);
+
+		return;
+	}
+}
+
+int16 SoundDriver::applyGain(int32 sample, byte gain) {
+	int32 gainWord = (int16)(gain << 8);
+	int32 high = (int32)((sample * gainWord) >> 16);
+
+	if (gainWord < 0) {
+		high += sample;
+	}
+
+	return (int16)high;
+}
+
+void SoundDriver::addSaturated(int16 *destination, int16 value) {
+	int32 sum = (int32)*destination + (int32)value;
+	if (sum > 32767) {
+		sum = 32767;
+	}
+
+	if (sum < -32768) {
+		sum = -32768;
+	}
+
+	*destination = (int16)sum;
+}
+
+void SoundDriver::mixBusInteger(int bus, int16 *buffer, int32 frames) {
+	int32 done = 0;
+	while (done < frames) {
+		int32 block = MIN<int32>(frames - done, kMixBlockFrames);
+		for (int32 i = 0; i < 2 * block; i++) {
+			_mixBufferInteger[i] = 0;
+		}
+
+		if (_initialized) {
+			for (int i = 0; i < _channelCount; i++) {
+				if (_channels[i]._bus != bus || _channels[i]._sample == nullptr) {
+					continue;
+				}
+
+				if (_mixerKind == kSoundMixerInterpolated) {
+					mixChannelInterpolated(&_channels[i], _mixBufferInteger, block);
+				} else {
+					mixChannelNearest(&_channels[i], _mixBufferInteger, block);
+				}
+			}
+		}
+
+		for (int32 i = 0; i < 2 * block; i++) {
+			buffer[2 * done + i] = _mixBufferInteger[i];
+		}
+
+		done += block;
+	}
+}
+
+void SoundDriver::mixChannelInterpolated(SoundChannel *channel, int16 *buffer, int32 frames) {
+	SoundSample *sample = channel->_sample;
+	if (sample == nullptr) {
+		return;
+	}
+
+	uint32 remaining = (uint32)frames;
+	int16 *out = buffer;
+	bool mono = (sample->_channels == 1);
+
+	channel->_fraction &= 0xFFFF0000;
+	channel->_stepFraction &= 0xFFFF0000;
+
+	while (remaining > 0) {
+		uint32 loopEnd = sample->_loopStart + sample->_loopLength;
+		uint32 count = remaining;
+		bool endReached = false;
+
+		if (channel->_position >= loopEnd) {
+			warning("SoundDriver::mixChannelInterpolated(): position out of range");
+			stopChannel(channel);
+
+			return;
+		}
+
+		uint64 distance = ((uint64)(loopEnd - channel->_position) << 32) - channel->_fraction;
+		uint32 step = ((channel->_stepFraction >> 8) & 0xFFFFFF) | (channel->_stepInteger << 24);
+		if (step == 0) {
+			warning("SoundDriver::mixChannelInterpolated(): division by zero");
+		} else if ((distance >> 32) < 0x1000000) {
+			uint64 scaled = distance >> 8;
+			uint64 quotient = scaled / step;
+			if ((scaled % step) != 0) {
+				quotient++;
+			}
+
+			if (quotient == 0) {
+				warning("SoundDriver::mixChannelInterpolated(): less than one step left before the loop end");
+				quotient = 1;
+			}
+
+			if (quotient <= count) {
+				count = (uint32)quotient;
+				endReached = true;
+			}
+		}
+
+		uint32 position = channel->_position;
+		uint32 fraction = channel->_fraction;
+		uint32 stepInteger = channel->_stepInteger;
+		uint32 stepFraction = channel->_stepFraction;
+		byte gainLeft = channel->_gainLeft;
+		byte gainRight = channel->_gainRight;
+		if (gainLeft == 0 && gainRight == 0) {
+			uint64 total = (uint64)count * stepFraction + fraction;
+
+			fraction = (uint32)total;
+			position += count * stepInteger + (uint32)(total >> 32);
+		} else if (mono) {
+			const int16 *data = sample->_data;
+			int32 guard = 0;
+
+			if (sample->_loopMode == kSoundLoopNormal) {
+				guard = data[sample->_loopStart];
+			}
+
+			for (uint32 i = 0; i < count; i++) {
+				int32 fraction16 = (int32)(fraction >> 16);
+				int32 weightNext = fraction16 >> 1;
+				int32 weightCurrent = ((~fraction16) & 0xFFFF) >> 1;
+				int32 first = data[position];
+				int32 second = (position + 1 < sample->_frames) ? (int32)data[position + 1] : guard;
+				int32 value = (first + weightNext * second + weightCurrent * first) >> 15;
+
+				addSaturated(&out[2 * i], applyGain(value, gainLeft));
+				addSaturated(&out[2 * i + 1], applyGain(value, gainRight));
+
+				uint64 total = (uint64)fraction + stepFraction;
+
+				fraction = (uint32)total;
+				position += stepInteger + (uint32)(total >> 32);
+			}
+		} else {
+			const int16 *data = sample->_data;
+
+			for (uint32 i = 0; i < count; i++) {
+				addSaturated(&out[2 * i], applyGain(data[2 * position], gainLeft));
+				addSaturated(&out[2 * i + 1], applyGain(data[2 * position + 1], gainRight));
+
+				uint64 total = (uint64)fraction + stepFraction;
+
+				fraction = (uint32)total;
+				position += stepInteger + (uint32)(total >> 32);
+			}
+		}
+
+		channel->_position = position;
+		channel->_fraction = fraction;
+		out += 2 * count;
+		remaining -= count;
+
+		if (!endReached) {
+			break;
+		}
+
+		if ((sample->_loopMode & kSoundLoopNormal) != 0) {
+			while (channel->_position >= loopEnd) {
+				channel->_position -= sample->_loopLength;
+			}
+
+			continue;
+		}
+
+		stopChannel(channel);
+
+		return;
+	}
+}
+
+void SoundDriver::mixChannelNearest(SoundChannel *channel, int16 *buffer, int32 frames) {
+	SoundSample *sample = channel->_sample;
+	if (sample == nullptr) {
+		return;
+	}
+
+	uint32 remaining = (uint32)frames;
+	int16 *out = buffer;
+	bool mono = (sample->_channels == 1);
+
+	while (remaining > 0) {
+		uint32 loopEnd = sample->_loopStart + sample->_loopLength;
+		uint32 count = remaining;
+		bool endReached = false;
+
+		if (channel->_position >= loopEnd) {
+			warning("SoundDriver::mixChannelNearest(): position out of range");
+			stopChannel(channel);
+
+			return;
+		}
+
+		uint64 distance = ((uint64)(loopEnd - channel->_position) << 32) - channel->_fraction;
+		uint32 step = ((channel->_stepFraction >> 8) & 0xFFFFFF) | (channel->_stepInteger << 24);
+		if (step == 0) {
+			warning("SoundDriver::mixChannelNearest(): division by zero");
+		} else if ((distance >> 32) < 0x1000000) {
+			uint64 scaled = distance >> 8;
+			uint64 quotient = scaled / step;
+			if ((scaled % step) != 0) {
+				quotient++;
+			}
+
+			if (quotient == 0) {
+				warning("SoundDriver::mixChannelNearest(): less than one step left before the loop end");
+				quotient = 1;
+			}
+
+			if (quotient <= count) {
+				count = (uint32)quotient;
+				endReached = true;
+			}
+		}
+
+		uint32 position = channel->_position;
+		uint32 fraction = channel->_fraction;
+		uint32 stepInteger = channel->_stepInteger;
+		uint32 stepFraction = channel->_stepFraction;
+		byte gainLeft = channel->_gainLeft;
+		byte gainRight = channel->_gainRight;
+		if (gainLeft == 0 && gainRight == 0) {
+			uint64 total = (uint64)count * stepFraction + fraction;
+
+			fraction = (uint32)total;
+			position += count * stepInteger + (uint32)(total >> 32);
+		} else {
+			const int16 *data = sample->_data;
+
+			for (uint32 i = 0; i < count; i++) {
+				if (mono) {
+					addSaturated(&out[2 * i], applyGain(data[position], gainLeft));
+					addSaturated(&out[2 * i + 1], applyGain(data[position], gainRight));
+				} else {
+					addSaturated(&out[2 * i], applyGain(data[2 * position], gainLeft));
+					addSaturated(&out[2 * i + 1], applyGain(data[2 * position + 1], gainRight));
+				}
+
+				uint64 total = (uint64)fraction + stepFraction;
+
+				fraction = (uint32)total;
+				position += stepInteger + (uint32)(total >> 32);
+			}
+		}
+
+		channel->_position = position;
+		channel->_fraction = fraction;
+		out += 2 * count;
+		remaining -= count;
 
 		if (!endReached) {
 			break;
