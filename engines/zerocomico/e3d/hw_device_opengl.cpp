@@ -26,6 +26,7 @@
 #if defined(USE_OPENGL_GAME)
 
 #include "common/array.h"
+#include "common/endian.h"
 #include "common/system.h"
 #include "common/textconsole.h"
 #include "common/util.h"
@@ -97,6 +98,7 @@ public:
 	bool isReady() override;
 	uint8 *lockSurface(bool primary, bool readOnly, int32 *pitch) override;
 	void unlockSurface(bool primary) override;
+	void discardBackBuffer() override;
 	int32 present(const int32 *destinationRect, bool fullscreen, bool stereo) override;
 	int32 beginScene() override;
 	int32 endScene() override;
@@ -137,6 +139,7 @@ private:
 	GLuint _shadowTexture;
 	Common::Array<uint8> _shadow;
 	Common::Array<uint8> _transfer;
+	Common::Array<uint32> _shadowToRgba;
 };
 
 OpenGlTexture::OpenGlTexture(OpenGlDevice *owner, int32 textureWidth, int32 textureHeight, const uint32 *descriptor) : HwTextureBase(owner, textureWidth, textureHeight, descriptor) {
@@ -287,6 +290,7 @@ bool OpenGlDevice::createBackBuffer(int32 width, int32 height) {
 	_shadow.resize(shadowSize);
 	memset(&_shadow[0], 0, shadowSize);
 	setBackBuffer(layout, descriptor, width * layout.bytes);
+	_shadowToRgba.clear();
 
 	_shadowTextureWidth = width;
 	_shadowTextureHeight = height;
@@ -394,15 +398,33 @@ void OpenGlDevice::uploadShadow() {
 
 		uint8 *target = &_transfer[0];
 
-		for (int32 i = 0; i < total; i++) {
-			uint32 raw = _backLayout.readPixel(source);
+		if (_backLayout.bytes == 2) {
+			if (_shadowToRgba.empty()) {
+				_shadowToRgba.resize(65536);
 
-			target[0] = _backLayout.channel(raw, 0);
-			target[1] = _backLayout.channel(raw, 1);
-			target[2] = _backLayout.channel(raw, 2);
-			target[3] = 255;
-			source += _backLayout.bytes;
-			target += 4;
+				for (uint32 raw = 0; raw < 65536; raw++) {
+					_shadowToRgba[raw] = (uint32)_backLayout.channel(raw, 0) | ((uint32)_backLayout.channel(raw, 1) << 8) | ((uint32)_backLayout.channel(raw, 2) << 16) | 0xFF000000;
+				}
+			}
+
+			const uint32 *table = &_shadowToRgba[0];
+
+			for (int32 i = 0; i < total; i++) {
+				WRITE_LE_UINT32(target, table[READ_LE_UINT16(source)]);
+				source += 2;
+				target += 4;
+			}
+		} else {
+			for (int32 i = 0; i < total; i++) {
+				uint32 raw = _backLayout.readPixel(source);
+
+				target[0] = _backLayout.channel(raw, 0);
+				target[1] = _backLayout.channel(raw, 1);
+				target[2] = _backLayout.channel(raw, 2);
+				target[3] = 255;
+				source += _backLayout.bytes;
+				target += 4;
+			}
 		}
 
 		data = &_transfer[0];
@@ -462,6 +484,26 @@ void OpenGlDevice::readBack() {
 			continue;
 		}
 
+		if (_backLayout.bytes == 2) {
+			int32 redShift = _backLayout.count[0] ? 8 - _backLayout.count[0] : 8;
+			int32 greenShift = _backLayout.count[1] ? 8 - _backLayout.count[1] : 8;
+			int32 blueShift = _backLayout.count[2] ? 8 - _backLayout.count[2] : 8;
+			uint32 alphaBits = _backLayout.count[3] ? (uint32)(255 >> (8 - _backLayout.count[3])) << _backLayout.shift[3] : 0;
+
+			for (int32 column = 0; column < _width; column++) {
+				uint32 raw = alphaBits;
+
+				raw |= (uint32)(in[0] >> redShift) << _backLayout.shift[0];
+				raw |= (uint32)(in[1] >> greenShift) << _backLayout.shift[1];
+				raw |= (uint32)(in[2] >> blueShift) << _backLayout.shift[2];
+				WRITE_LE_UINT16(out, (uint16)raw);
+				in += 4;
+				out += 2;
+			}
+
+			continue;
+		}
+
 		for (int32 column = 0; column < _width; column++) {
 			_backLayout.writePixel(out, _backLayout.compose(in[0], in[1], in[2], 255));
 			in += 4;
@@ -487,6 +529,10 @@ uint8 *OpenGlDevice::lockSurface(bool primary, bool readOnly, int32 *pitch) {
 
 void OpenGlDevice::unlockSurface(bool primary) {
 	_cpuAhead = true;
+}
+
+void OpenGlDevice::discardBackBuffer() {
+	_gpuAhead = false;
 }
 
 int32 OpenGlDevice::present(const int32 *destinationRect, bool fullscreen, bool stereo) {

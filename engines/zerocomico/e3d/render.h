@@ -160,6 +160,7 @@ public:
 	virtual bool createDepthBuffer(int32 bitsPerPixel, bool videoMemory, bool stereo) = 0;
 	virtual uint8 *lockSurface(bool primary, bool readOnly, int32 *pitch) = 0;
 	virtual void unlockSurface(bool primary) = 0;
+	virtual void discardBackBuffer() {}
 	virtual int32 present(const int32 *destinationRect, bool fullscreen, bool stereo) = 0;
 	virtual void restoreSurfaces() = 0;
 	virtual int32 getTextureFormatCount() = 0;

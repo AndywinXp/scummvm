@@ -2321,6 +2321,13 @@ int Display::restoreFrame() {
 		return 0;
 	}
 
+	E3d::DisplayDevice *device = engine->lucifer->api->displayDevice;
+	E3d::DisplayBase *displayObject = engine->lucifer->displayObject;
+
+	if (device && device->renderDevice && displayObject && captureSurface->w == (int16)displayObject->width && captureSurface->h == (int16)displayObject->height) {
+		device->renderDevice->discardBackBuffer();
+	}
+
 	if (!lockDisplayBuffer(&target, false)) {
 		return 0;
 	}
