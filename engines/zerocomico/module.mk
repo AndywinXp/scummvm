@@ -6,7 +6,9 @@ MODULE_OBJS = \
 	metaengine.o \
 	sound_driver.o \
 	jfx_stream.o \
-	jgf_image.o
+	jgf_image.o \
+	text_stream.o \
+	token_reader.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_ZEROCOMICO), DYNAMIC_PLUGIN)
