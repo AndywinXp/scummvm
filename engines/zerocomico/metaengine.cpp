@@ -89,7 +89,7 @@ OptionsWidget::OptionsWidget(GuiObject *boss, const Common::String &name, const 
 		_chapterPopUp->appendEntry(Common::U32String(item->label), item->value);
 	}
 
-	_resolutionLabel = new GUI::StaticTextWidget(widgetsBoss(), _dialogLayout + ".resolution_desc", _("Fullscreen resolution:"), _("Resolution of the game in fullscreen mode; windowed mode always uses 640 x 480"));
+	_resolutionLabel = new GUI::StaticTextWidget(widgetsBoss(), _dialogLayout + ".resolution_desc", _("Game resolution:"), _("Resolution the game is rendered at"));
 	_resolutionLabel->setAlign(Graphics::kTextAlignRight);
 	_resolutionPopUp = new GUI::PopUpWidget(widgetsBoss(), _dialogLayout + ".resolution");
 

@@ -62,8 +62,7 @@ const int kControlMain = 0;
 const int kControlSecondary = 1;
 const uint32 kRoomRandomSeed = 123456;
 const uint kFrameLimit = 60;
-const int kResolutionWindowedIndex = 0;
-const int kResolutionFullscreenDefault = 1;
+const int kResolutionDefault = 1;
 
 const char *const mainplaceNames[] = { "Mp0", "Mp1", "Mp2", "Mp3", "Mp4", "Mp5", nullptr };
 const char *const loadListSceneRoomChar[] = { "scene", "room", "char", nullptr };
@@ -379,12 +378,12 @@ void ZeroComicoEngine::readLauncherOptions() {
 	if (ConfMan.hasKey("resolution")) {
 		resolutionSelection = ConfMan.getInt("resolution");
 	} else {
-		resolutionSelection = kResolutionFullscreenDefault;
+		resolutionSelection = kResolutionDefault;
 	}
 
 	if (resolutionSelection < 0 || resolutionSelection > 1) {
 		warning("ZeroComicoEngine::readLauncherOptions(): resolution %d is out of range", resolutionSelection);
-		resolutionSelection = kResolutionFullscreenDefault;
+		resolutionSelection = kResolutionDefault;
 	}
 
 	if (ConfMan.hasKey("audio_quality")) {
@@ -458,14 +457,8 @@ Common::Error ZeroComicoEngine::run() {
 
 	readLauncherOptions();
 
-	int resolutionIndex = kResolutionWindowedIndex;
-
-	if (ConfMan.getBool("fullscreen")) {
-		resolutionIndex = resolutionSelection;
-	}
-
-	int32 width = kResolutions[resolutionIndex].width;
-	int32 height = kResolutions[resolutionIndex].height;
+	int32 width = kResolutions[resolutionSelection].width;
+	int32 height = kResolutions[resolutionSelection].height;
 	E3d::HwBackEnd backEnd = E3d::kHwBackEndNone;
 
 	if (!E3d::selectHwBackEnd(&backEnd)) {
