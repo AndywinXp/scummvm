@@ -4,7 +4,9 @@ MODULE_OBJS = \
 	zerocomico.o \
 	console.o \
 	metaengine.o \
-	sound_driver.o
+	sound_driver.o \
+	jfx_stream.o \
+	jgf_image.o
 
 # This module can be built as a plugin
 ifeq ($(ENABLE_ZEROCOMICO), DYNAMIC_PLUGIN)
