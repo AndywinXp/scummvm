@@ -24,15 +24,9 @@
 namespace ZeroComico {
 
 Console::Console() : GUI::Debugger() {
-	registerCmd("test",   WRAP_METHOD(Console, Cmd_test));
 }
 
 Console::~Console() {
-}
-
-bool Console::Cmd_test(int argc, const char **argv) {
-	debugPrintf("Test\n");
-	return true;
 }
 
 } // End of namespace ZeroComico

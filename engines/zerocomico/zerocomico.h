@@ -25,6 +25,7 @@
 #include "common/scummsys.h"
 #include "common/system.h"
 #include "common/error.h"
+#include "common/formats/winexe_pe.h"
 #include "common/fs.h"
 #include "common/hash-str.h"
 #include "common/random.h"
@@ -33,6 +34,7 @@
 #include "engines/engine.h"
 #include "engines/savestate.h"
 #include "graphics/screen.h"
+#include "graphics/surface.h"
 
 #include "zerocomico/detection.h"
 
@@ -42,6 +44,12 @@ class ZeroComicoEngine : public Engine {
 private:
 	const ADGameDescription *_gameDescription;
 	Common::RandomSource _randomSource;
+	Common::FSNode _gameDir;
+	Common::PEResources _exeResources;
+
+	static Common::FSNode findChild(const Common::FSNode &parent, const Common::String &name, bool wantDirectory);
+	bool findGameDirectory(const Common::FSNode &baseDir);
+	void addSearchDirectories(const Common::FSNode &baseDir);
 protected:
 	// Engine APIs
 	Common::Error run() override;
@@ -57,6 +65,16 @@ public:
 	 * Returns the game Id
 	 */
 	Common::String getGameId() const;
+
+	const Common::FSNode &getGameDir() const {
+		return _gameDir;
+	}
+
+	Common::PEResources &getExeResources() {
+		return _exeResources;
+	}
+
+	Graphics::Surface *loadStartLogo();
 
 	/**
 	 * Gets a random number
