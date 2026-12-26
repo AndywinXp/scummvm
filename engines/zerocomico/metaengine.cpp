@@ -87,7 +87,7 @@ OptionsWidget::OptionsWidget(GuiObject *boss, const Common::String &name, const 
 
 	_resolutionLabel = new GUI::StaticTextWidget(widgetsBoss(), _dialogLayout + ".resolution_desc", _("Game resolution:"), _("Resolution the game is rendered at"));
 	_resolutionLabel->setAlign(Graphics::kTextAlignRight);
-	_resolutionPopUp = new GUI::PopUpWidget(widgetsBoss(), _dialogLayout + ".resolution", _("Native follows the size of the window in 4:3, from 640 x 480 up. It only works with the OpenGL renderer."));
+	_resolutionPopUp = new GUI::PopUpWidget(widgetsBoss(), _dialogLayout + ".resolution", _("Native resolution follows the size of the window in 4:3, from 640 x 480 up. It only works with the OpenGL renderer."));
 
 	for (const PopUpItem *item = kResolutionItems; item->label; ++item) {
 		_resolutionPopUp->appendEntry(_(item->label), item->value);
