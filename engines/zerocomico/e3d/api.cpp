@@ -618,7 +618,7 @@ E3dApi::E3dApi()
 	  _viewport(), _savedViewport(), _savedWindowWidth(0.0f), _savedWindowHeight(0.0f),
 	  _windowWidth(320.0f), _windowHeight(200.0f), _currentClipFront(0.0f), _neutralMasterColor(), _sceneMasterColor(nullptr),
 	  _defaultProgressCounter(0), _progressCounter(nullptr), _progressHook(nullptr), _verboseLogging(0), _logFlags(0), _systemStatus(0), _goFlag(0),
-	  _windowShowMode(0), _quitOnF12(1), _quitRequested(false), _uiScale(1), _screenTracking(false), _screenWidth(0), _screenHeight(0), _screenChangePending(false), _screenChangeTime(0),
+	  _windowShowMode(0), _quitOnF12(1), _quitRequested(false), _closeDeferred(false), _closePending(false), _uiScale(1), _screenTracking(false), _screenWidth(0), _screenHeight(0), _screenChangePending(false), _screenChangeTime(0),
 		  _defaultShutdownHook(true), _quitCallback(nullptr),
 	  _shutdownCallback(nullptr), _charHook(nullptr), _keyHook(nullptr), _postDrawCallback(nullptr), _moduleInstance(nullptr),
 	  _mouseButtonLeft(0), _mouseButtonRight(0), _mouseX(0), _mouseY(0), _lastChar(0), _lastKey(0), _altModifier(0),
@@ -1070,6 +1070,15 @@ void E3dApi::dispatchEvent(const Common::Event &event) {
 
 int E3dApi::isRunning() {
 	return _quitRequested == false;
+}
+
+void E3dApi::setCloseDeferred(bool deferred) {
+	_closeDeferred = deferred;
+
+	if (!deferred && _closePending) {
+		_closePending = false;
+		_displayFramework.windowProc(_display ? _display->_window : nullptr, kMessageClose, 0, 0);
+	}
 }
 
 int E3dApi::getSystemStatus() {

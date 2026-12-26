@@ -59,12 +59,12 @@ private:
 };
 
 static const PopUpItem kChapterItems[] = {
-	{ "Intro", 0 },
-	{ "Tre uomini e un' astronave", 1 },
-	{ "L' isola dei Bulgari", 2 },
+	{ "Introduzione", 0 },
+	{ "Tre uomini e un'astronave", 1 },
+	{ "L'isola dei Bulgari", 2 },
 	{ "Chiedimi se sono un pirata", 3 },
-	{ "Tel chi l' alienun", 4 },
-	{ "La piramide di Pdor...", 5 },
+	{ "Tel chi l'alienun", 4 },
+	{ "La piramide di Pdor", 5 },
 	{ nullptr, 0 }
 };
 
@@ -72,7 +72,7 @@ static const PopUpItem kResolutionItems[] = {
 	{ "640 x 480", 0 },
 	{ "800 x 600", 1 },
 	{ "1024 x 768", 2 },
-	{ _s("Native"), 3 },
+	{ _s("Native resolution"), 3 },
 	{ nullptr, 0 }
 };
 

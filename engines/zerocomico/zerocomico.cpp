@@ -622,6 +622,7 @@ void ZeroComicoEngine::runGame() {
 	_configWriteTime = wallClockSeconds();
 	Common::strlcpy(_scriptExtension, ".isc", sizeof(_scriptExtension));
 	runMainplaces();
+	_e3d->setCloseDeferred(false);
 	shutdown();
 	_debugLog->logError("----------------------------------- end game engine");
 }
@@ -796,6 +797,7 @@ bool ZeroComicoEngine::runMainplaces() {
 			break;
 		}
 
+		_e3d->setCloseDeferred(true);
 		_progressCounter = 0;
 		_lucifer->setProgressCounter(&_progressCounter);
 		_lucifer->setTimeScale(0.0f);
@@ -955,6 +957,7 @@ bool ZeroComicoEngine::runMainplaces() {
 		Graphics::FrameLimiter limiter(g_system, kFrameLimit, false);
 
 		limiter.initialize();
+		_e3d->setCloseDeferred(false);
 
 		while (!_mainplaceChangePending) {
 			_lucifer->pumpEvents();

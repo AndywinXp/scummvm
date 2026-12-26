@@ -982,6 +982,11 @@ int32 DisplayFramework::windowProc(void *window, uint32 message, int parameter, 
 		return 1;
 
 	case kMessageClose:
+		if (_api->_closeDeferred) {
+			_api->_closePending = true;
+			return 0;
+		}
+
 		if (_api->_quitCallback) {
 			_api->_quitCallback();
 		}

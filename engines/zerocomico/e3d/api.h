@@ -120,6 +120,8 @@ public:
 	int _windowShowMode;
 	int _quitOnF12;
 	bool _quitRequested;
+	bool _closeDeferred;
+	bool _closePending;
 	int32 _uiScale;
 	bool _screenTracking;
 	int32 _screenWidth;
@@ -191,6 +193,7 @@ public:
 	int pollMessage();
 	void dispatchEvent(const Common::Event &event);
 	int isRunning();
+	void setCloseDeferred(bool deferred);
 	int getSystemStatus();
 	void logPrintf(const char *format, ...);
 	float *updateFlyKeyboard(Camera *camera);
