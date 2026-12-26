@@ -30,82 +30,74 @@ namespace ZeroComico {
 namespace E3d {
 
 void Camera::destroyMembers() {
-	properties.clear(false);
+	_properties.clear(false);
 }
 
 void Light::destroyMembers() {
-	properties.clear(false);
-	excludedMeshes.clear();
-	view.properties.clear(false);
+	_properties.clear(false);
+	_excludedMeshes.clear();
+	_view._properties.clear(false);
 }
 
 Camera::Camera() {
-	api = nullptr;
-	name[0] = 0;
-	tag = 0;
-	nextLink = nullptr;
-	prevLink = nullptr;
-	source.z = 0.0f;
-	source.y = 0.0f;
-	source.x = 0.0f;
-	target.z = 0.0f;
-	target.y = 0.0f;
-	target.x = 0.0f;
-	aspect = 0.0f;
-	focalAspect = 0.0f;
-	focal = 0.0f;
-	fogColor.b = 0.0f;
-	fogColor.g = 0.0f;
-	fogColor.r = 0.0f;
-	field4C = 0;
-	field50 = 0;
-	field54 = 0;
-	field58 = 0;
-	field5C = 0;
-	field60 = 0;
-	field64 = 0;
-	field68 = 0;
-	flags = 0;
-	target.z = 1.0f;
-	roll = 0.0f;
-	fov = 48.0f;
-	buildViewMatrix(&source.x, &target.x, 0.0f);
+	_api = nullptr;
+	_name[0] = 0;
+	_tag = 0;
+	_nextLink = nullptr;
+	_prevLink = nullptr;
+	_source._z = 0.0f;
+	_source._y = 0.0f;
+	_source._x = 0.0f;
+	_target._z = 0.0f;
+	_target._y = 0.0f;
+	_target._x = 0.0f;
+	_aspect = 0.0f;
+	_focalAspect = 0.0f;
+	_focal = 0.0f;
+	_fogColor._b = 0.0f;
+	_fogColor._g = 0.0f;
+	_fogColor._r = 0.0f;
+	_flags = 0;
+	_target._z = 1.0f;
+	_roll = 0.0f;
+	_fov = 48.0f;
+	buildViewMatrix(&_source._x, &_target._x, 0.0f);
 	setProjection(0.0f, 0.0f, 0.0f, 0.0f);
-	farDepth = 1.0f;
-	invFarDepth = 1.0f;
-	fogStart = 100.0f;
-	fogEnd = 1000.0f;
-	fogColor.r = 0.2f;
-	fogColor.g = 0.2f;
-	fogColor.b = 0.2f;
-	userData = nullptr;
-	rangesFar = -1.0f;
+	_farDepth = 1.0f;
+	_invFarDepth = 1.0f;
+	_fogStart = 100.0f;
+	_fogEnd = 1000.0f;
+	_fogColor._r = 0.2f;
+	_fogColor._g = 0.2f;
+	_fogColor._b = 0.2f;
+	_userData = nullptr;
+	_rangesFar = -1.0f;
 }
 
 void *Camera::loadPayload(Scene *scene, void *payload) {
 	const uint8 *data = static_cast<const uint8 *>(payload);
 	const uint8 *cursor = nullptr;
 
-	source.x = READ_LE_FLOAT32(data);
-	source.y = READ_LE_FLOAT32(data + 4);
-	source.z = READ_LE_FLOAT32(data + 8);
-	target.x = READ_LE_FLOAT32(data + 12);
-	target.y = READ_LE_FLOAT32(data + 16);
-	target.z = READ_LE_FLOAT32(data + 20);
-	roll = READ_LE_FLOAT32(data + 24);
-	fov = READ_LE_FLOAT32(data + 28);
+	_source._x = READ_LE_FLOAT32(data);
+	_source._y = READ_LE_FLOAT32(data + 4);
+	_source._z = READ_LE_FLOAT32(data + 8);
+	_target._x = READ_LE_FLOAT32(data + 12);
+	_target._y = READ_LE_FLOAT32(data + 16);
+	_target._z = READ_LE_FLOAT32(data + 20);
+	_roll = READ_LE_FLOAT32(data + 24);
+	_fov = READ_LE_FLOAT32(data + 28);
 
 	if (READ_LE_UINT32(data + 32) == 0xF0F01234u) {
-		fogStart = READ_LE_FLOAT32(data + 36);
-		fogEnd = READ_LE_FLOAT32(data + 40);
+		_fogStart = READ_LE_FLOAT32(data + 36);
+		_fogEnd = READ_LE_FLOAT32(data + 40);
 		cursor = data + 44;
 	} else {
 		cursor = data + 32;
 	}
 
-	float rollRadians = static_cast<float>(static_cast<double>(static_cast<float>(roll * 3.141592653589793)) * 0.005555555555555556);
+	float rollRadians = static_cast<float>(static_cast<double>(static_cast<float>(_roll * 3.141592653589793)) * 0.005555555555555556);
 
-	buildViewMatrix(&source.x, &target.x, rollRadians);
+	buildViewMatrix(&_source._x, &_target._x, rollRadians);
 	setProjection(0.0f, 0.0f, 0.0f, 0.0f);
 
 	while (READ_LE_UINT32(cursor) != 0xFFFFED00)
@@ -122,28 +114,28 @@ int Camera::parse(Scene *scene, Tokenizer *tokenizer) {
 			continue;
 
 		if (scumm_stricmp(word, "Source") == 0) {
-			if (tokenizer->readFloat(&source.x, 0)) {
-				if (tokenizer->readFloat(&source.y, 0))
-					tokenizer->readFloat(&source.z, 0);
+			if (tokenizer->readFloat(&_source._x, 0)) {
+				if (tokenizer->readFloat(&_source._y, 0))
+					tokenizer->readFloat(&_source._z, 0);
 			}
 		} else if (scumm_stricmp(word, "Target") == 0) {
-			if (tokenizer->readFloat(&target.x, 0) && tokenizer->readFloat(&target.y, 0))
-				tokenizer->readFloat(&target.z, 0);
+			if (tokenizer->readFloat(&_target._x, 0) && tokenizer->readFloat(&_target._y, 0))
+				tokenizer->readFloat(&_target._z, 0);
 		} else if (scumm_stricmp(word, "FOV") == 0) {
-			tokenizer->readFloat(&fov, 0);
+			tokenizer->readFloat(&_fov, 0);
 		} else if (scumm_stricmp(word, "Roll") == 0) {
-			tokenizer->readFloat(&roll, 0);
+			tokenizer->readFloat(&_roll, 0);
 		} else if (scumm_stricmp(word, "Aspect") == 0) {
-			tokenizer->readFloat(&focal, 0);
-			tokenizer->readFloat(&focalAspect, 0);
+			tokenizer->readFloat(&_focal, 0);
+			tokenizer->readFloat(&_focalAspect, 0);
 		} else if (scumm_stricmp(word, "Ranges") == 0) {
-			tokenizer->readFloat(&fogStart, 0);
-			tokenizer->readFloat(&fogEnd, 0);
+			tokenizer->readFloat(&_fogStart, 0);
+			tokenizer->readFloat(&_fogEnd, 0);
 		} else if (scumm_stricmp(word, "linear_fog") == 0) {
-			if (tokenizer->readFloat(&fogColor.r, 0)) {
-				if (tokenizer->readFloat(&fogColor.g, 0)) {
-					if (tokenizer->readFloat(&fogColor.b, 0)) {
-						float *channels[3] = { &fogColor.r, &fogColor.g, &fogColor.b };
+			if (tokenizer->readFloat(&_fogColor._r, 0)) {
+				if (tokenizer->readFloat(&_fogColor._g, 0)) {
+					if (tokenizer->readFloat(&_fogColor._b, 0)) {
+						float *channels[3] = { &_fogColor._r, &_fogColor._g, &_fogColor._b };
 
 						for (int i = 0; i < 3; ++i) {
 							float value = *channels[i];
@@ -160,22 +152,22 @@ int Camera::parse(Scene *scene, Tokenizer *tokenizer) {
 						Vec3 colorVector;
 						Vec3 scaled;
 
-						colorVector.x = fogColor.r;
-						colorVector.y = fogColor.g;
-						colorVector.z = fogColor.b;
+						colorVector._x = _fogColor._r;
+						colorVector._y = _fogColor._g;
+						colorVector._z = _fogColor._b;
 						colorVector.scale(&scaled, 0.0039215689f);
-						fogColor.r = scaled.x;
-						fogColor.g = scaled.y;
-						fogColor.b = scaled.z;
+						_fogColor._r = scaled._x;
+						_fogColor._g = scaled._y;
+						_fogColor._b = scaled._z;
 					}
 				}
 			}
 
-			flags |= 0x200;
+			_flags |= 0x200;
 		} else if (scumm_stricmp(word, "geometric_dcue") == 0) {
-			flags |= 0x400;
+			_flags |= 0x400;
 		} else if (scumm_stricmp(word, "userdata:") == 0) {
-			tokenizer->readTypedValues(&userData, 0);
+			tokenizer->readTypedValues(&_userData, 0);
 		}
 	}
 
@@ -183,9 +175,9 @@ int Camera::parse(Scene *scene, Tokenizer *tokenizer) {
 }
 
 int Camera::updateView() {
-	float rollRadians = static_cast<float>(static_cast<double>(static_cast<float>(roll * 3.141592653589793)) * 0.005555555555555556);
+	float rollRadians = static_cast<float>(static_cast<double>(static_cast<float>(_roll * 3.141592653589793)) * 0.005555555555555556);
 
-	buildViewMatrix(&source.x, &target.x, rollRadians);
+	buildViewMatrix(&_source._x, &_target._x, rollRadians);
 
 	return 0;
 }
@@ -213,17 +205,17 @@ int Camera::setProjection(float width, float height, float fieldOfView, float as
 	}
 
 	if (fieldOfView != 0.0f)
-		fov = fieldOfView;
+		_fov = fieldOfView;
 
-	aspect = projectionAspect;
+	_aspect = projectionAspect;
 
-	float halfFov = fov * 0.5f;
+	float halfFov = _fov * 0.5f;
 	float halfFovPi = static_cast<float>(halfFov * 3.141592653589793);
 	float halfFovRadians = static_cast<float>(halfFovPi * 0.005555555555555556);
 	double tangent = tan(static_cast<double>(halfFovRadians));
 
 	if (tangent == 0.0) {
-		warning("Camera::setProjection(): zero tangent for field of view %f", fov);
+		warning("Camera::setProjection(): zero tangent for field of view %f", _fov);
 
 		return 0;
 	}
@@ -231,21 +223,21 @@ int Camera::setProjection(float width, float height, float fieldOfView, float as
 	float halfWidth = projectionWidth * 0.5f;
 	float focalLength = static_cast<float>(halfWidth / tangent);
 
-	focal = focalLength;
-	focalAspect = -(focalLength * projectionAspect);
+	_focal = focalLength;
+	_focalAspect = -(focalLength * projectionAspect);
 
 	return 0;
 }
 
 int Camera::applyDepthCue(Mesh *mesh) {
-	float *accumulators = mesh->lightAccumulators;
-	float *vertex = static_cast<float *>(mesh->projectedVertices[0]);
+	float *accumulators = mesh->_lightAccumulators;
+	float *vertex = static_cast<float *>(mesh->_projectedVertices[0]);
 	float *runStart = vertex;
 	int position = 0;
 
 	if (accumulators) {
 		uint8 defaultRun = 1;
-		uint8 *runLengths = mesh->vertexRunLengths;
+		uint8 *runLengths = mesh->_vertexRunLengths;
 		int runStep = 1;
 		int runCounter = 0;
 
@@ -254,11 +246,11 @@ int Camera::applyDepthCue(Mesh *mesh) {
 			runStep = 0;
 		}
 
-		if (mesh->currentPass == 2)
+		if (mesh->_currentPass == 2)
 			return 0;
 
-		float nearDepth = fogStart * invFarDepth;
-		float farLimit = fogEnd * invFarDepth;
+		float nearDepth = _fogStart * _invFarDepth;
+		float farLimit = _fogEnd * _invFarDepth;
 		float depthScale = 0.0f;
 
 		if (farLimit - nearDepth == 0.0f) {
@@ -267,7 +259,7 @@ int Camera::applyDepthCue(Mesh *mesh) {
 			depthScale = 1.0f / (farLimit - nearDepth);
 		}
 
-		if (mesh->normalCount > 0) {
+		if (mesh->_normalCount > 0) {
 			while (true) {
 				if ((*reinterpret_cast<uint8 *>(vertex) & 0x10) == 0) {
 					float depthValue = 1.0f / vertex[3];
@@ -297,7 +289,7 @@ int Camera::applyDepthCue(Mesh *mesh) {
 				++position;
 				accumulators += 4;
 
-				if (position >= mesh->normalCount)
+				if (position >= mesh->_normalCount)
 					break;
 
 				vertex = runStart;
@@ -309,7 +301,7 @@ int Camera::applyDepthCue(Mesh *mesh) {
 }
 
 Vec3 *Camera::unproject(Vec3 *out, int x, int y, int width, int height) {
-	float viewAngle = fov;
+	float viewAngle = _fov;
 	Vec3 sourcePoint;
 	Vec3 targetPoint;
 	Vec3 upVector;
@@ -324,27 +316,27 @@ Vec3 *Camera::unproject(Vec3 *out, int x, int y, int width, int height) {
 	int pixelWidth = width;
 	int pixelHeight = height;
 
-	sourcePoint.x = source.x;
-	sourcePoint.y = source.y;
-	sourcePoint.z = source.z;
-	targetPoint.x = target.x;
-	targetPoint.y = target.y;
-	upVector.x = 0.0f;
-	upVector.y = 1.0f;
-	upVector.z = 0.0f;
-	right.x = right.y = right.z = 0.0f;
-	up.x = up.y = up.z = 0.0f;
-	forward.x = forward.y = forward.z = 0.0f;
-	scaledUp.x = scaledUp.y = scaledUp.z = 0.0f;
-	scaledRight.x = scaledRight.y = scaledRight.z = 0.0f;
-	direction.x = direction.y = direction.z = 0.0f;
-	targetPoint.z = target.z;
+	sourcePoint._x = _source._x;
+	sourcePoint._y = _source._y;
+	sourcePoint._z = _source._z;
+	targetPoint._x = _target._x;
+	targetPoint._y = _target._y;
+	upVector._x = 0.0f;
+	upVector._y = 1.0f;
+	upVector._z = 0.0f;
+	right._x = right._y = right._z = 0.0f;
+	up._x = up._y = up._z = 0.0f;
+	forward._x = forward._y = forward._z = 0.0f;
+	scaledUp._x = scaledUp._y = scaledUp._z = 0.0f;
+	scaledRight._x = scaledRight._y = scaledRight._z = 0.0f;
+	direction._x = direction._y = direction._z = 0.0f;
+	targetPoint._z = _target._z;
 
 	if (pixelWidth <= -1)
-		pixelWidth = static_cast<int>(static_cast<int64>(api->windowWidth));
+		pixelWidth = static_cast<int>(static_cast<int64>(_api->_windowWidth));
 
 	if (pixelHeight <= -1)
-		pixelHeight = static_cast<int>(static_cast<int64>(api->windowHeight));
+		pixelHeight = static_cast<int>(static_cast<int64>(_api->_windowHeight));
 
 	float viewHalfAngle = viewAngle * 0.5f;
 	float viewRadians = static_cast<float>(viewHalfAngle * 0.0174532925199433);
@@ -378,31 +370,31 @@ Vec3 *Camera::unproject(Vec3 *out, int x, int y, int width, int height) {
 
 	Vec3 *result = direction.normalizeTo(&scratch);
 
-	direction.x = result->x;
-	direction.y = result->y;
-	direction.z = result->z;
-	out->x = direction.x;
-	out->y = direction.y;
-	out->z = direction.z;
+	direction._x = result->_x;
+	direction._y = result->_y;
+	direction._z = result->_z;
+	out->_x = direction._x;
+	out->_y = direction._y;
+	out->_z = direction._z;
 
 	return out;
 }
 
 int Camera::destroy() {
-	if (userData) {
-		free(userData);
-		userData = nullptr;
+	if (_userData) {
+		free(_userData);
+		_userData = nullptr;
 	}
 
 	ListIterator iterator;
 
-	iterator.list = &properties;
-	iterator.valid = false;
+	iterator._list = &_properties;
+	iterator._valid = false;
 	iterator.init(0, nullptr, true, 1);
 
-	void **entry = (iterator.*iterator.nextFunc)();
+	void **entry = (iterator.*iterator._nextFunc)();
 
-	iterator.valid = entry != nullptr;
+	iterator._valid = entry != nullptr;
 
 	while (entry) {
 		void **value = static_cast<void **>(entry[1]);
@@ -410,14 +402,14 @@ int Camera::destroy() {
 		if (value)
 			operator delete(entry[1]);
 
-		if (entry != value && (properties.flags & 2) == 0)
+		if (entry != value && (_properties._flags & 2) == 0)
 			operator delete(entry);
 
-		entry = (iterator.*iterator.nextFunc)();
-		iterator.valid = entry != nullptr;
+		entry = (iterator.*iterator._nextFunc)();
+		iterator._valid = entry != nullptr;
 	}
 
-	properties.clear(false);
+	_properties.clear(false);
 
 	return 0;
 }
@@ -434,13 +426,13 @@ float *Camera::buildViewMatrix(float *eyePosition, float *targetPosition, float 
 	Vec3 *difference = targetPoint->sub(&scratch, eye);
 	Vec3 delta;
 
-	delta.x = difference->x;
-	delta.y = difference->y;
-	delta.z = difference->z;
+	delta._x = difference->_x;
+	delta._y = difference->_y;
+	delta._z = difference->_z;
 
-	float zz = delta.z * delta.z;
-	float xx = delta.x * delta.x;
-	float sumSquares = delta.y * delta.y + zz + xx;
+	float zz = delta._z * delta._z;
+	float xx = delta._x * delta._x;
+	float sumSquares = delta._y * delta._y + zz + xx;
 	float length = 0.0f;
 
 	if (sumSquares != 0.0f)
@@ -465,15 +457,15 @@ float *Camera::buildViewMatrix(float *eyePosition, float *targetPosition, float 
 	rowMajorPitch[3] = 0.0f;
 	rowMajorPitch[6] = 0.0f;
 
-	float horizontalDirection = delta.x / horizontal;
+	float horizontalDirection = delta._x / horizontal;
 
-	rowMajorHorizontal[0] = delta.z / horizontal;
+	rowMajorHorizontal[0] = delta._z / horizontal;
 	rowMajorHorizontal[2] = -horizontalDirection;
 	rowMajorHorizontal[6] = horizontalDirection;
 	rowMajorHorizontal[8] = rowMajorHorizontal[0];
 
 	float horizontalRatio = horizontal / length;
-	float verticalRatio = delta.y / length;
+	float verticalRatio = delta._y / length;
 
 	rowMajorPitch[4] = horizontalRatio;
 	rowMajorPitch[8] = horizontalRatio;
@@ -498,7 +490,7 @@ float *Camera::buildViewMatrix(float *eyePosition, float *targetPosition, float 
 	rowMajorRoll[3] = static_cast<float>(-sine);
 	rowMajorRoll[4] = rowMajorRoll[0];
 
-	return viewMatrix.multiply(rowMajorRoll, combined.m);
+	return _viewMatrix.multiply(rowMajorRoll, combined._m);
 }
 
 Camera *Camera::clone(Scene *scene, const char *cloneName, Camera *destination) {
@@ -507,30 +499,22 @@ Camera *Camera::clone(Scene *scene, const char *cloneName, Camera *destination) 
 	if (!result)
 		result = scene->createCamera(cloneName);
 
-	result->flags = flags;
-	result->source = source;
-	result->target = target;
-	result->field4C = field4C;
-	result->field50 = field50;
-	result->field54 = field54;
-	result->field58 = field58;
-	result->field5C = field5C;
-	result->field60 = field60;
-	result->field64 = field64;
-	result->field68 = field68;
-	result->roll = roll;
-	result->fov = fov;
-	result->viewMatrix = viewMatrix;
-	result->focal = focal;
-	result->focalAspect = focalAspect;
-	result->aspect = aspect;
-	result->farDepth = farDepth;
-	result->invFarDepth = invFarDepth;
-	result->rangesFar = rangesFar;
-	result->fogStart = fogStart;
-	result->fogEnd = fogEnd;
-	result->fogColor = fogColor;
-	result->flags |= 2;
+	result->_flags = _flags;
+	result->_source = _source;
+	result->_target = _target;
+	result->_roll = _roll;
+	result->_fov = _fov;
+	result->_viewMatrix = _viewMatrix;
+	result->_focal = _focal;
+	result->_focalAspect = _focalAspect;
+	result->_aspect = _aspect;
+	result->_farDepth = _farDepth;
+	result->_invFarDepth = _invFarDepth;
+	result->_rangesFar = _rangesFar;
+	result->_fogStart = _fogStart;
+	result->_fogEnd = _fogEnd;
+	result->_fogColor = _fogColor;
+	result->_flags |= 2;
 
 	return result;
 }
@@ -541,101 +525,97 @@ Light *Light::clone(Scene *scene, const char *cloneName, Light *destination) {
 	if (!result)
 		result = scene->createLight(cloneName);
 
-	result->flags = flags;
-	result->color = color;
-	result->multiplier = multiplier;
-	result->nearRange = nearRange;
-	result->farRange = farRange;
-	result->hotspot = hotspot;
-	result->falloff = falloff;
-	result->factorRangeMin = factorRangeMin;
-	result->factorRangeMax = factorRangeMax;
-	result->litmapMaterial = litmapMaterial;
-	result->litmapMaterialIndex = litmapMaterialIndex;
-	result->unk0060[0] = unk0060[0];
-	result->unk0060[1] = unk0060[1];
-	result->excludedCount = excludedCount;
-	result->excludedIds[0] = excludedIds[0];
-	result->excludedIds[1] = excludedIds[1];
-	result->excludedIds[2] = excludedIds[2];
-	result->excludedIds[3] = excludedIds[3];
-	result->view = view;
-	result->excludedMeshes.copyFrom(&excludedMeshes);
-	result->flags |= 0x4000;
+	result->_flags = _flags;
+	result->_color = _color;
+	result->_multiplier = _multiplier;
+	result->_nearRange = _nearRange;
+	result->_farRange = _farRange;
+	result->_hotspot = _hotspot;
+	result->_falloff = _falloff;
+	result->_factorRangeMin = _factorRangeMin;
+	result->_factorRangeMax = _factorRangeMax;
+	result->_litmapMaterial = _litmapMaterial;
+	result->_litmapMaterialIndex = _litmapMaterialIndex;
+	result->_excludedCount = _excludedCount;
+	result->_excludedIds[0] = _excludedIds[0];
+	result->_excludedIds[1] = _excludedIds[1];
+	result->_excludedIds[2] = _excludedIds[2];
+	result->_excludedIds[3] = _excludedIds[3];
+	result->_view = _view;
+	result->_excludedMeshes.copyFrom(&_excludedMeshes);
+	result->_flags |= 0x4000;
 
 	return result;
 }
 
 Material *Light::getShadowMapMaterial(Scene *scene) {
-	E3dApi *owner = scene->api;
-	Material *result = owner->shadowMapMaterial;
+	E3dApi *owner = scene->_api;
+	Material *result = owner->_shadowMapMaterial;
 
 	if (!result) {
 		Scene::parseFormatted(scene, "material e3d_shadowmap_material { none ShadowMap { size 256 256 bilinear persp } transparency { modulate } }");
 		result = scene->findMaterial("e3d_shadowmap_material");
-		owner->shadowMapMaterial = result;
+		owner->_shadowMapMaterial = result;
 	}
 
 	return result;
 }
 
 Light::Light() {
-	api = nullptr;
-	name[0] = 0;
-	tag = 0;
-	nextLink = nullptr;
-	prevLink = nullptr;
-	color.b = 0.0f;
-	color.g = 0.0f;
-	color.r = 0.0f;
-	multiplier = 0.0f;
-	nearRange = 0.0f;
-	farRange = 0.0f;
-	hotspot = 0.0f;
-	falloff = 0.0f;
-	litmapMaterial = nullptr;
-	litmapMaterialIndex = 0;
-	unk0060[0] = 0;
-	unk0060[1] = 0;
-	userData = nullptr;
-	factorRangeMin = 0.0f;
-	excludedCount = 0;
-	flags = 0x2000;
-	factorRangeMax = 1.0f;
-	excludedIds[0] = -1;
-	excludedIds[1] = -1;
-	excludedIds[2] = -1;
-	excludedIds[3] = -1;
+	_api = nullptr;
+	_name[0] = 0;
+	_tag = 0;
+	_nextLink = nullptr;
+	_prevLink = nullptr;
+	_color._b = 0.0f;
+	_color._g = 0.0f;
+	_color._r = 0.0f;
+	_multiplier = 0.0f;
+	_nearRange = 0.0f;
+	_farRange = 0.0f;
+	_hotspot = 0.0f;
+	_falloff = 0.0f;
+	_litmapMaterial = nullptr;
+	_litmapMaterialIndex = 0;
+	_userData = nullptr;
+	_factorRangeMin = 0.0f;
+	_excludedCount = 0;
+	_flags = 0x2000;
+	_factorRangeMax = 1.0f;
+	_excludedIds[0] = -1;
+	_excludedIds[1] = -1;
+	_excludedIds[2] = -1;
+	_excludedIds[3] = -1;
 }
 
 void *Light::loadPayload(Scene *scene, void *payload) {
 	const uint8 *data = static_cast<const uint8 *>(payload);
 
 	getShadowMapMaterial(scene);
-	flags = (READ_LE_UINT32(data) & 0xFFFFDFF7) | 0x2000;
-	color.r = READ_LE_FLOAT32(data + 4);
-	color.g = READ_LE_FLOAT32(data + 8);
-	color.b = READ_LE_FLOAT32(data + 12);
-	view.source.x = READ_LE_FLOAT32(data + 16);
-	view.source.y = READ_LE_FLOAT32(data + 20);
-	view.source.z = READ_LE_FLOAT32(data + 24);
-	view.target.x = READ_LE_FLOAT32(data + 28);
-	view.target.y = READ_LE_FLOAT32(data + 32);
-	view.target.z = READ_LE_FLOAT32(data + 36);
-	multiplier = READ_LE_FLOAT32(data + 40);
-	nearRange = READ_LE_FLOAT32(data + 44);
-	farRange = READ_LE_FLOAT32(data + 48);
-	hotspot = READ_LE_FLOAT32(data + 52);
-	falloff = READ_LE_FLOAT32(data + 56);
+	_flags = (READ_LE_UINT32(data) & 0xFFFFDFF7) | 0x2000;
+	_color._r = READ_LE_FLOAT32(data + 4);
+	_color._g = READ_LE_FLOAT32(data + 8);
+	_color._b = READ_LE_FLOAT32(data + 12);
+	_view._source._x = READ_LE_FLOAT32(data + 16);
+	_view._source._y = READ_LE_FLOAT32(data + 20);
+	_view._source._z = READ_LE_FLOAT32(data + 24);
+	_view._target._x = READ_LE_FLOAT32(data + 28);
+	_view._target._y = READ_LE_FLOAT32(data + 32);
+	_view._target._z = READ_LE_FLOAT32(data + 36);
+	_multiplier = READ_LE_FLOAT32(data + 40);
+	_nearRange = READ_LE_FLOAT32(data + 44);
+	_farRange = READ_LE_FLOAT32(data + 48);
+	_hotspot = READ_LE_FLOAT32(data + 52);
+	_falloff = READ_LE_FLOAT32(data + 56);
 
 	const uint8 *cursor = data + 60;
 
-	if ((flags & 0x100) != 0) {
+	if ((_flags & 0x100) != 0) {
 		int32 excludedTotal = static_cast<int32>(READ_LE_UINT32(cursor));
 
 		cursor += 4;
-		excludedMeshes.reset();
-		excludedMeshes.reserve(excludedTotal);
+		_excludedMeshes.reset();
+		_excludedMeshes.reserve(excludedTotal);
 
 		for (int32 i = 0; i < excludedTotal; ++i) {
 			char meshName[32];
@@ -643,9 +623,9 @@ void *Light::loadPayload(Scene *scene, void *payload) {
 			memcpy(meshName, cursor, sizeof(meshName));
 			cursor += 32;
 
-			for (ObjectNode *node = scene->meshes.head; node; node = node->nextLink) {
-				if (scumm_stricmp(meshName, node->name) == 0) {
-					excludedMeshes.addUnique(node);
+			for (ObjectNode *node = scene->_meshes.head; node; node = node->_nextLink) {
+				if (scumm_stricmp(meshName, node->_name) == 0) {
+					_excludedMeshes.addUnique(node);
 
 					break;
 				}
@@ -653,28 +633,28 @@ void *Light::loadPayload(Scene *scene, void *payload) {
 		}
 	}
 
-	view.fov = falloff;
+	_view._fov = _falloff;
 
-	if (!litmapMaterial) {
-		Common::String materialName = Common::String::format("litmap_%s", name);
+	if (!_litmapMaterial) {
+		Common::String materialName = Common::String::format("litmap_%s", _name);
 
-		litmapMaterial = scene->createMaterial(materialName.c_str());
-		scene->addMaterial(litmapMaterial);
+		_litmapMaterial = scene->createMaterial(materialName.c_str());
+		scene->addMaterial(_litmapMaterial);
 	}
 
-	litmapMaterial->flagsB |= 0x200;
+	_litmapMaterial->_flagsB |= 0x200;
 
-	if (!litmapMaterial->texture) {
-		Common::String textureName = Common::String::format("*littxt_%s", name);
+	if (!_litmapMaterial->_texture) {
+		Common::String textureName = Common::String::format("*littxt_%s", _name);
 
-		litmapMaterial->texture = litmapMaterial->createTexture(textureName.c_str(), nullptr);
+		_litmapMaterial->_texture = _litmapMaterial->createTexture(textureName.c_str(), nullptr);
 
-		if (!litmapMaterial->texture)
+		if (!_litmapMaterial->_texture)
 			return nullptr;
 
-		litmapMaterial->flagsD |= 2;
-		litmapMaterial->texture->width = 32;
-		litmapMaterial->texture->height = 32;
+		_litmapMaterial->_flagsD |= 2;
+		_litmapMaterial->_texture->_width = 32;
+		_litmapMaterial->_texture->_height = 32;
 	}
 
 	while (READ_LE_UINT32(cursor) != 0xFFFFED00)
@@ -695,56 +675,56 @@ int Light::parse(Scene *scene, Tokenizer *tokenizer) {
 
 	getShadowMapMaterial(scene);
 
-	if ((scene->flags & 0x10) != 0) {
-		flags = 0;
-		excludedCount = 0;
+	if ((scene->_flags & 0x10) != 0) {
+		_flags = 0;
+		_excludedCount = 0;
 	}
 
-	if (!litmapMaterial) {
-		Common::String materialName = Common::String::format("litmap_%s", name);
+	if (!_litmapMaterial) {
+		Common::String materialName = Common::String::format("litmap_%s", _name);
 
-		litmapMaterial = scene->createMaterial(materialName.c_str());
-		scene->addMaterial(litmapMaterial);
+		_litmapMaterial = scene->createMaterial(materialName.c_str());
+		scene->addMaterial(_litmapMaterial);
 	}
 
-	litmapMaterial->flagsB |= 0x200;
+	_litmapMaterial->_flagsB |= 0x200;
 
 	while (tokenizer->getToken(0, word) >= 0 && scumm_stricmp(word, "}") != 0) {
 		if (scumm_stricmp(word, "{") == 0)
 			continue;
 
 		if (scumm_stricmp(word, "NoAttenuation") == 0) {
-			flags &= ~0x10u;
+			_flags &= ~0x10u;
 		} else if (scumm_stricmp(word, "Attenuation") == 0) {
-			flags |= 0x10;
+			_flags |= 0x10;
 		} else if (scumm_stricmp(word, "Omni") == 0) {
-			flags &= ~1u;
+			_flags &= ~1u;
 		} else if (scumm_stricmp(word, "SpotLight") == 0) {
-			flags |= 1;
+			_flags |= 1;
 		} else if (scumm_stricmp(word, "fake") == 0) {
-			flags |= 0x1000;
+			_flags |= 0x1000;
 		} else if (scumm_stricmp(word, "nofake") == 0) {
-			flags &= ~0x1000u;
+			_flags &= ~0x1000u;
 		} else if (scumm_stricmp(word, "ON") == 0) {
-			flags &= ~2u;
+			_flags &= ~2u;
 		} else if (scumm_stricmp(word, "OFF") == 0) {
-			flags |= 2;
+			_flags |= 2;
 		} else if (scumm_stricmp(word, "Dinamic") == 0) {
-			flags |= 0x80;
+			_flags |= 0x80;
 		} else if (scumm_stricmp(word, "Static") == 0) {
-			flags &= ~0x80u;
+			_flags &= ~0x80u;
 		} else if (scumm_stricmp(word, "Source") == 0) {
-			if (tokenizer->readFloat(&view.source.x, 0)) {
-				if (tokenizer->readFloat(&view.source.y, 0))
-					tokenizer->readFloat(&view.source.z, 0);
+			if (tokenizer->readFloat(&_view._source._x, 0)) {
+				if (tokenizer->readFloat(&_view._source._y, 0))
+					tokenizer->readFloat(&_view._source._z, 0);
 			}
 		} else if (scumm_stricmp(word, "Target") == 0) {
-			if (tokenizer->readFloat(&view.target.x, 0) && tokenizer->readFloat(&view.target.y, 0))
-				tokenizer->readFloat(&view.target.z, 0);
+			if (tokenizer->readFloat(&_view._target._x, 0) && tokenizer->readFloat(&_view._target._y, 0))
+				tokenizer->readFloat(&_view._target._z, 0);
 		} else if (scumm_stricmp(word, "Color") == 0) {
-			if (tokenizer->readFloat(&color.r, 0) && tokenizer->readFloat(&color.g, 0)) {
-				if (tokenizer->readFloat(&color.b, 0)) {
-					float *channels[3] = { &color.r, &color.g, &color.b };
+			if (tokenizer->readFloat(&_color._r, 0) && tokenizer->readFloat(&_color._g, 0)) {
+				if (tokenizer->readFloat(&_color._b, 0)) {
+					float *channels[3] = { &_color._r, &_color._g, &_color._b };
 
 					for (int i = 0; i < 3; ++i) {
 						float value = *channels[i];
@@ -761,104 +741,104 @@ int Light::parse(Scene *scene, Tokenizer *tokenizer) {
 					Vec3 colorVector;
 					Vec3 scaled;
 
-					colorVector.x = color.r;
-					colorVector.y = color.g;
-					colorVector.z = color.b;
+					colorVector._x = _color._r;
+					colorVector._y = _color._g;
+					colorVector._z = _color._b;
 					colorVector.scale(&scaled, 1.0f);
-					color.r = scaled.x;
-					color.g = scaled.y;
-					color.b = scaled.z;
+					_color._r = scaled._x;
+					_color._g = scaled._y;
+					_color._b = scaled._z;
 				}
 			}
 		} else if (scumm_stricmp(word, "FOV") == 0) {
-			tokenizer->readFloat(&view.fov, 0);
-			falloff = view.fov;
+			tokenizer->readFloat(&_view._fov, 0);
+			_falloff = _view._fov;
 		} else if (scumm_stricmp(word, "Roll") == 0) {
-			tokenizer->readFloat(&view.roll, 0);
+			tokenizer->readFloat(&_view._roll, 0);
 		} else if (scumm_stricmp(word, "Multiplier") == 0) {
-			tokenizer->readFloat(&multiplier, 0);
+			tokenizer->readFloat(&_multiplier, 0);
 		} else if (scumm_stricmp(word, "Ranges") == 0) {
-			tokenizer->readFloat(&nearRange, 0);
-			tokenizer->readFloat(&farRange, 0);
+			tokenizer->readFloat(&_nearRange, 0);
+			tokenizer->readFloat(&_farRange, 0);
 		} else if (scumm_stricmp(word, "HotSpot") == 0) {
-			tokenizer->readFloat(&hotspot, 0);
+			tokenizer->readFloat(&_hotspot, 0);
 		} else if (scumm_stricmp(word, "FallOff") == 0) {
-			tokenizer->readFloat(&falloff, 0);
-			view.fov = falloff;
+			tokenizer->readFloat(&_falloff, 0);
+			_view._fov = _falloff;
 		} else if (scumm_stricmp(word, "FactorRanges") == 0) {
-			tokenizer->readFloat(&factorRangeMin, 0);
-			tokenizer->readFloat(&factorRangeMax, 0);
+			tokenizer->readFloat(&_factorRangeMin, 0);
+			tokenizer->readFloat(&_factorRangeMax, 0);
 		} else if (scumm_stricmp(word, "Material") == 0) {
-			if (!litmapMaterial->readProperties(scene, tokenizer))
-				return scene->api->debugLog.error("Error light Material material script");
+			if (!_litmapMaterial->readProperties(scene, tokenizer))
+				return scene->_api->_debugLog.error("Error light Material material script");
 
-			litmapMaterial->flagsB |= 0x200;
+			_litmapMaterial->_flagsB |= 0x200;
 		} else if (scumm_stricmp(word, "ResetStatus") == 0) {
-			litmapMaterial->flagsB &= 0xFE3F;
-			flags &= 0xFFFFDFB7;
+			_litmapMaterial->_flagsB &= 0xFE3F;
+			_flags &= 0xFFFFDFB7;
 		} else if (scumm_stricmp(word, "Size") == 0) {
 			tokenizer->readInt(&textureWidth, 0);
 			tokenizer->readInt(&textureHeight, 0);
 		} else if (scumm_stricmp(word, "userdata:") == 0) {
-			tokenizer->readTypedValues(&userData, 0);
+			tokenizer->readTypedValues(&_userData, 0);
 		} else if (scumm_stricmp(word, "ExcludeByPrefix") == 0) {
 			tokenizer->getToken(0, buffer);
 
-			if (excludedCount >= 0 && excludedCount < 4)
-				excludedIds[excludedCount] = Scene::namePrefixTag(buffer);
+			if (_excludedCount >= 0 && _excludedCount < 4)
+				_excludedIds[_excludedCount] = Scene::namePrefixTag(buffer);
 			else
-				warning("Light::parse(): exclusion slot %d out of range", excludedCount);
+				warning("Light::parse(): exclusion slot %d out of range", _excludedCount);
 
-			int newCount = excludedCount + 1;
+			int newCount = _excludedCount + 1;
 
-			excludedCount = newCount;
+			_excludedCount = newCount;
 
 			if (newCount >= 4)
-				excludedCount = newCount - 1;
+				_excludedCount = newCount - 1;
 		} else if (scumm_stricmp(word, "ExcludeByPrefixSlot") == 0) {
 			tokenizer->readInt(&slot, 0);
 			tokenizer->getToken(0, buffer);
 
-			if (slot >= 0 && slot < excludedCount)
-				excludedIds[slot] = Scene::namePrefixTag(buffer);
+			if (slot >= 0 && slot < _excludedCount)
+				_excludedIds[slot] = Scene::namePrefixTag(buffer);
 
-			if (!excludedCount)
-				excludedCount = 1;
+			if (!_excludedCount)
+				_excludedCount = 1;
 		} else if (scumm_stricmp(word, "link") == 0) {
 			tokenizer->getToken(0, targetName);
 			tokenizer->getToken(0, sourceName);
 			tokenizer->getToken(0, options);
 
-			if (!properties.count)
+			if (!_properties._count)
 				initProperties();
 
-			if (!PropertyLink::create(scene, &properties, targetName, sourceName, options))
-				scene->api->debugLog.error("Error trying to link properties in object %s", name);
+			if (!PropertyLink::create(scene, &_properties, targetName, sourceName, options))
+				scene->_api->_debugLog.error("Error trying to link properties in object %s", _name);
 		}
 	}
 
-	if (!litmapMaterial->texture) {
-		Common::String textureName = Common::String::format("*littxt_%s", name);
+	if (!_litmapMaterial->_texture) {
+		Common::String textureName = Common::String::format("*littxt_%s", _name);
 
-		litmapMaterial->texture = litmapMaterial->createTexture(textureName.c_str(), nullptr);
+		_litmapMaterial->_texture = _litmapMaterial->createTexture(textureName.c_str(), nullptr);
 
-		if (!litmapMaterial->texture)
-			return scene->api->debugLog.error("Error creating texture in material %s", name);
+		if (!_litmapMaterial->_texture)
+			return scene->_api->_debugLog.error("Error creating texture in material %s", _name);
 
-		litmapMaterial->flagsD |= 2;
+		_litmapMaterial->_flagsD |= 2;
 
 		if (textureWidth)
-			litmapMaterial->texture->width = textureWidth;
+			_litmapMaterial->_texture->_width = textureWidth;
 		else
-			litmapMaterial->texture->width = 32;
+			_litmapMaterial->_texture->_width = 32;
 
 		if (textureHeight) {
-			litmapMaterial->texture->height = textureHeight;
+			_litmapMaterial->_texture->_height = textureHeight;
 
 			return 1;
 		}
 
-		litmapMaterial->texture->height = 32;
+		_litmapMaterial->_texture->_height = 32;
 	}
 
 	return 1;
@@ -873,11 +853,11 @@ void Light::maskAccumulator(float *accumulator, int mask) {
 }
 
 int Light::illuminateMeshOmniAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
-	Vec3 *normals = reinterpret_cast<Vec3 *>(mesh->normals);
-	Vec3 *vertices = reinterpret_cast<Vec3 *>(mesh->vertices);
-	NormalInfo *normalInfo = static_cast<NormalInfo *>(mesh->normalInfo);
-	float *accumulators = mesh->lightAccumulators;
-	float *viewNormals = mesh->viewNormals;
+	Vec3 *normals = reinterpret_cast<Vec3 *>(mesh->_normals);
+	Vec3 *vertices = reinterpret_cast<Vec3 *>(mesh->_vertices);
+	NormalInfo *normalInfo = static_cast<NormalInfo *>(mesh->_normalInfo);
+	float *accumulators = mesh->_lightAccumulators;
+	float *viewNormals = mesh->_viewNormals;
 	Vec3 scratch;
 	Vec3 relative;
 	Vec3 localSource;
@@ -886,31 +866,31 @@ int Light::illuminateMeshOmniAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 	Vec3 distance;
 	LightCache cache;
 
-	memset(&cache, 0, sizeof(cache));
-	relative.x = relative.y = relative.z = 0.0f;
-	localSource.x = localSource.y = localSource.z = 0.0f;
-	delta.x = delta.y = delta.z = 0.0f;
+	memset((void *)&cache, 0, sizeof(cache));
+	relative._x = relative._y = relative._z = 0.0f;
+	localSource._x = localSource._y = localSource._z = 0.0f;
+	delta._x = delta._y = delta._z = 0.0f;
 
-	relative = *view.source.sub(&scratch, &mesh->position);
-	localSource = *relative.mulMat3TransposedTo(&scratch, &mesh->normalizedRotation);
+	relative = *_view._source.sub(&scratch, &mesh->_position);
+	localSource = *relative.mulMat3TransposedTo(&scratch, &mesh->_normalizedRotation);
 	cache.init(this, &localSource, nullptr, nullptr);
 
 	bool lit = false;
 
-	if ((mesh->flags & 0x10000) != 0 || (mesh->flags2 & 0x20) != 0) {
+	if ((mesh->_flags & 0x10000) != 0 || (mesh->_flags2 & 0x20) != 0) {
 		lit = true;
 	} else {
-		distance = *localSource.sub(&scratch, &mesh->boundCenter);
+		distance = *localSource.sub(&scratch, &mesh->_boundCenter);
 
-		if (distance.dot(&distance) < mesh->boundRadiusSquared) {
+		if (distance.dot(&distance) < mesh->_boundRadiusSquared) {
 			lit = true;
 		} else {
-			Vec3 *corner = &vertices[mesh->vertexCount];
+			Vec3 *corner = &vertices[mesh->_vertexCount];
 
 			for (int i = 0; i < 8; ++i) {
-				distance = *cache.sourceLocal.sub(&scratch, corner);
+				distance = *cache._sourceLocal.sub(&scratch, corner);
 
-				if (distance.dot(&distance) < cache.farSquared) {
+				if (distance.dot(&distance) < cache._farSquared) {
 					lit = true;
 
 					break;
@@ -925,7 +905,7 @@ int Light::illuminateMeshOmniAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 		return 0;
 
 	uint8 defaultRun = 1;
-	uint8 *runLengths = mesh->vertexRunLengths;
+	uint8 *runLengths = mesh->_vertexRunLengths;
 	int runStep = 1;
 	int runCounter = 0;
 
@@ -934,14 +914,14 @@ int Light::illuminateMeshOmniAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 		runStep = 0;
 	}
 
-	lightColor = *color.scale(&scratch, multiplier);
+	lightColor = *_color.scale(&scratch, _multiplier);
 
-	if (mesh->normalCount <= 0)
+	if (mesh->_normalCount <= 0)
 		return 1;
 
 	float *viewNormal = viewNormals + 1;
 
-	for (int i = 0; i < mesh->normalCount; ++i) {
+	for (int i = 0; i < mesh->_normalCount; ++i) {
 		int currentMask = mask;
 
 		if (!mask && (normalInfo->lightingFlags & 4) != 0) {
@@ -965,28 +945,28 @@ int Light::illuminateMeshOmniAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 
 			float squared = static_cast<float>(delta.dot(&delta));
 
-			if (squared < cache.farSquared) {
+			if (squared < cache._farSquared) {
 				float attenuated = 0.0f;
 				bool shade = false;
 
-				if (squared <= cache.nearSquared) {
+				if (squared <= cache._nearSquared) {
 					float length = 1.0f;
 
 					if (squared != 0.0f)
 						length = static_cast<float>(sqrt(squared));
 
-					cache.invLengthCache = 1.0f / length;
-					attenuated = static_cast<float>(normals->dot(&delta) * cache.invLengthCache);
+					cache._invLengthCache = 1.0f / length;
+					attenuated = static_cast<float>(normals->dot(&delta) * cache._invLengthCache);
 					shade = true;
 				} else {
 					float length = static_cast<float>(sqrt(squared));
 
-					cache.invLengthCache = 1.0f / length;
+					cache._invLengthCache = 1.0f / length;
 
-					float lambert = static_cast<float>(normals->dot(&delta) * cache.invLengthCache);
+					float lambert = static_cast<float>(normals->dot(&delta) * cache._invLengthCache);
 
 					if (lambert > 0.0f) {
-						float rangeFraction = (length - static_cast<float>(cache.nearRange)) * static_cast<float>(cache.invRange);
+						float rangeFraction = (length - static_cast<float>(cache._nearRange)) * static_cast<float>(cache._invRange);
 
 						attenuated = lambert * (1.0f - rangeFraction);
 						shade = true;
@@ -994,20 +974,20 @@ int Light::illuminateMeshOmniAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 				}
 
 				if (shade && attenuated > 0.0f) {
-					float value = lightColor.x * attenuated + accumulators[0];
+					float value = lightColor._x * attenuated + accumulators[0];
 
 					accumulators[0] = value;
 
 					if (value > 1.0f)
 						accumulators[0] = 1.0f;
 
-					value = lightColor.y * attenuated + accumulators[1];
+					value = lightColor._y * attenuated + accumulators[1];
 					accumulators[1] = value;
 
 					if (value > 1.0f)
 						accumulators[1] = 1.0f;
 
-					value = attenuated * lightColor.z + accumulators[2];
+					value = attenuated * lightColor._z + accumulators[2];
 					accumulators[2] = value;
 
 					if (value > 1.0f)
@@ -1026,67 +1006,67 @@ int Light::illuminateMeshOmniAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 }
 
 void LightCache::init(Light *light, const Vec3 *sourcePoint, const Vec3 *targetPoint, const Vec3 *directionVector) {
-	if (light->nearRange != 0.0f && light->farRange > static_cast<double>(light->nearRange)) {
-		float nearValue = light->nearRange;
+	if (light->_nearRange != 0.0f && light->_farRange > static_cast<double>(light->_nearRange)) {
+		float nearValue = light->_nearRange;
 
-		nearRange = nearValue;
-		nearSquared = nearValue * nearValue;
-		farSquared = light->farRange * light->farRange;
+		_nearRange = nearValue;
+		_nearSquared = nearValue * nearValue;
+		_farSquared = light->_farRange * light->_farRange;
 
-		float rangeDelta = light->farRange - nearValue;
+		float rangeDelta = light->_farRange - nearValue;
 
 		if (rangeDelta == 0.0f) {
 			warning("LightCache::init(): empty light range");
-			invRange = 0.0;
+			_invRange = 0.0;
 		} else {
-			invRange = 1.0f / rangeDelta;
+			_invRange = 1.0f / rangeDelta;
 		}
 	}
 
-	if ((light->flags & 1) != 0) {
-		float hotRadians = static_cast<float>(light->hotspot * 3.141592653589793);
+	if ((light->_flags & 1) != 0) {
+		float hotRadians = static_cast<float>(light->_hotspot * 3.141592653589793);
 		float hotDegrees = static_cast<float>(hotRadians * 0.005555555555555556);
-		float fallRadians = static_cast<float>(light->falloff * 3.141592653589793);
+		float fallRadians = static_cast<float>(light->_falloff * 3.141592653589793);
 		float fallDegrees = static_cast<float>(fallRadians * 0.005555555555555556);
 
-		hotHalfAngle = hotDegrees * 0.5f;
-		fallHalfAngle = fallDegrees * 0.5f;
-		cosHot = cos(hotHalfAngle);
-		cosFall = cos(fallHalfAngle);
+		_hotHalfAngle = hotDegrees * 0.5f;
+		_fallHalfAngle = fallDegrees * 0.5f;
+		_cosHot = cos(_hotHalfAngle);
+		_cosFall = cos(_fallHalfAngle);
 
-		float angleDelta = static_cast<float>(fallHalfAngle) - static_cast<float>(hotHalfAngle);
+		float angleDelta = static_cast<float>(_fallHalfAngle) - static_cast<float>(_hotHalfAngle);
 
 		if (angleDelta <= 0.0f)
-			invAngleDelta = 0.0;
+			_invAngleDelta = 0.0;
 		else
-			invAngleDelta = 1.0f / angleDelta;
+			_invAngleDelta = 1.0f / angleDelta;
 	}
 
 	if (sourcePoint) {
-		sourceLocal.x = sourcePoint->x;
-		sourceLocal.y = sourcePoint->y;
-		sourceLocal.z = sourcePoint->z;
+		_sourceLocal._x = sourcePoint->_x;
+		_sourceLocal._y = sourcePoint->_y;
+		_sourceLocal._z = sourcePoint->_z;
 	}
 
 	if (targetPoint) {
-		targetLocal.x = targetPoint->x;
-		targetLocal.y = targetPoint->y;
-		targetLocal.z = targetPoint->z;
+		_targetLocal._x = targetPoint->_x;
+		_targetLocal._y = targetPoint->_y;
+		_targetLocal._z = targetPoint->_z;
 	}
 
 	if (directionVector) {
-		direction.x = directionVector->x;
-		direction.y = directionVector->y;
-		direction.z = directionVector->z;
+		_direction._x = directionVector->_x;
+		_direction._y = directionVector->_y;
+		_direction._z = directionVector->_z;
 	}
 }
 
 int Light::illuminateMeshOmni(Mesh *mesh, int mask, Matrix3 *matrix) {
-	Vec3 *normals = reinterpret_cast<Vec3 *>(mesh->normals);
-	Vec3 *vertices = reinterpret_cast<Vec3 *>(mesh->vertices);
-	NormalInfo *normalInfo = static_cast<NormalInfo *>(mesh->normalInfo);
-	float *accumulators = mesh->lightAccumulators;
-	float *viewNormals = mesh->viewNormals;
+	Vec3 *normals = reinterpret_cast<Vec3 *>(mesh->_normals);
+	Vec3 *vertices = reinterpret_cast<Vec3 *>(mesh->_vertices);
+	NormalInfo *normalInfo = static_cast<NormalInfo *>(mesh->_normalInfo);
+	float *accumulators = mesh->_lightAccumulators;
+	float *viewNormals = mesh->_viewNormals;
 	Vec3 scratch;
 	Vec3 relative;
 	Vec3 localSource;
@@ -1094,18 +1074,18 @@ int Light::illuminateMeshOmni(Mesh *mesh, int mask, Matrix3 *matrix) {
 	Vec3 lightColor;
 	float farSquared = 0.0f;
 
-	delta.x = delta.y = delta.z = 0.0f;
-	relative.x = relative.y = relative.z = 0.0f;
-	localSource.x = localSource.y = localSource.z = 0.0f;
+	delta._x = delta._y = delta._z = 0.0f;
+	relative._x = relative._y = relative._z = 0.0f;
+	localSource._x = localSource._y = localSource._z = 0.0f;
 
-	if (nearRange != 0.0f && farRange > static_cast<double>(nearRange))
-		farSquared = farRange * farRange;
+	if (_nearRange != 0.0f && _farRange > static_cast<double>(_nearRange))
+		farSquared = _farRange * _farRange;
 
-	relative = *view.source.sub(&scratch, &mesh->position);
-	localSource = *relative.mulMat3TransposedTo(&scratch, &mesh->normalizedRotation);
+	relative = *_view._source.sub(&scratch, &mesh->_position);
+	localSource = *relative.mulMat3TransposedTo(&scratch, &mesh->_normalizedRotation);
 
 	uint8 defaultRun = 1;
-	uint8 *runLengths = mesh->vertexRunLengths;
+	uint8 *runLengths = mesh->_vertexRunLengths;
 	int runStep = 1;
 	int runCounter = 0;
 
@@ -1114,12 +1094,12 @@ int Light::illuminateMeshOmni(Mesh *mesh, int mask, Matrix3 *matrix) {
 		runStep = 0;
 	}
 
-	lightColor = *color.scale(&scratch, multiplier);
+	lightColor = *_color.scale(&scratch, _multiplier);
 
-	if (mesh->normalCount > 0) {
+	if (mesh->_normalCount > 0) {
 		float *viewNormal = viewNormals + 1;
 
-		for (int i = 0; i < mesh->normalCount; ++i) {
+		for (int i = 0; i < mesh->_normalCount; ++i) {
 			int currentMask = mask;
 
 			if (!mask && (normalInfo->lightingFlags & 4) != 0)
@@ -1151,20 +1131,20 @@ int Light::illuminateMeshOmni(Mesh *mesh, int mask, Matrix3 *matrix) {
 					float lambert = static_cast<float>(normals->dot(&delta) * inverseLength);
 
 					if (lambert > 0.0f) {
-						float value = lightColor.x * lambert + accumulators[0];
+						float value = lightColor._x * lambert + accumulators[0];
 
 						accumulators[0] = value;
 
 						if (value > 1.0f)
 							accumulators[0] = 1.0f;
 
-						value = lightColor.y * lambert + accumulators[1];
+						value = lightColor._y * lambert + accumulators[1];
 						accumulators[1] = value;
 
 						if (value > 1.0f)
 							accumulators[1] = 1.0f;
 
-						value = lambert * lightColor.z + accumulators[2];
+						value = lambert * lightColor._z + accumulators[2];
 						accumulators[2] = value;
 
 						if (value > 1.0f)
@@ -1184,11 +1164,11 @@ int Light::illuminateMeshOmni(Mesh *mesh, int mask, Matrix3 *matrix) {
 }
 
 int Light::illuminateMeshSpotAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
-	Vec3 *normals = reinterpret_cast<Vec3 *>(mesh->normals);
-	Vec3 *vertices = reinterpret_cast<Vec3 *>(mesh->vertices);
-	NormalInfo *normalInfo = static_cast<NormalInfo *>(mesh->normalInfo);
-	float *accumulators = mesh->lightAccumulators;
-	float *viewNormals = mesh->viewNormals;
+	Vec3 *normals = reinterpret_cast<Vec3 *>(mesh->_normals);
+	Vec3 *vertices = reinterpret_cast<Vec3 *>(mesh->_vertices);
+	NormalInfo *normalInfo = static_cast<NormalInfo *>(mesh->_normalInfo);
+	float *accumulators = mesh->_lightAccumulators;
+	float *viewNormals = mesh->_viewNormals;
 	Vec3 scratch;
 	Vec3 relative;
 	Vec3 localSource;
@@ -1199,36 +1179,36 @@ int Light::illuminateMeshSpotAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 	Vec3 distance;
 	LightCache cache;
 
-	memset(&cache, 0, sizeof(cache));
-	relative.x = relative.y = relative.z = 0.0f;
-	delta.x = delta.y = delta.z = 0.0f;
-	localSource.x = localSource.y = localSource.z = 0.0f;
-	localTarget.x = localTarget.y = localTarget.z = 0.0f;
+	memset((void *)&cache, 0, sizeof(cache));
+	relative._x = relative._y = relative._z = 0.0f;
+	delta._x = delta._y = delta._z = 0.0f;
+	localSource._x = localSource._y = localSource._z = 0.0f;
+	localTarget._x = localTarget._y = localTarget._z = 0.0f;
 
-	relative = *view.source.sub(&scratch, &mesh->position);
-	localSource = *relative.mulMat3TransposedTo(&scratch, &mesh->normalizedRotation);
-	relative = *view.target.sub(&scratch, &mesh->position);
-	localTarget = *relative.mulMat3TransposedTo(&scratch, &mesh->normalizedRotation);
+	relative = *_view._source.sub(&scratch, &mesh->_position);
+	localSource = *relative.mulMat3TransposedTo(&scratch, &mesh->_normalizedRotation);
+	relative = *_view._target.sub(&scratch, &mesh->_position);
+	localTarget = *relative.mulMat3TransposedTo(&scratch, &mesh->_normalizedRotation);
 	axis = *localTarget.sub(&scratch, &localSource);
 	axis = *axis.normalizeTo(&scratch);
 	cache.init(this, &localSource, &localTarget, &axis);
 
 	bool lit = false;
 
-	if ((mesh->flags & 0x10000) != 0 || (mesh->flags2 & 0x20) != 0) {
+	if ((mesh->_flags & 0x10000) != 0 || (mesh->_flags2 & 0x20) != 0) {
 		lit = true;
 	} else {
-		distance = *localSource.sub(&scratch, &mesh->boundCenter);
+		distance = *localSource.sub(&scratch, &mesh->_boundCenter);
 
-		if (distance.dot(&distance) < mesh->boundRadiusSquared) {
+		if (distance.dot(&distance) < mesh->_boundRadiusSquared) {
 			lit = true;
 		} else {
-			Vec3 *corner = &vertices[mesh->vertexCount];
+			Vec3 *corner = &vertices[mesh->_vertexCount];
 
 			for (int i = 0; i < 8; ++i) {
-				distance = *cache.sourceLocal.sub(&scratch, corner);
+				distance = *cache._sourceLocal.sub(&scratch, corner);
 
-				if (distance.dot(&distance) < cache.farSquared) {
+				if (distance.dot(&distance) < cache._farSquared) {
 					lit = true;
 
 					break;
@@ -1243,7 +1223,7 @@ int Light::illuminateMeshSpotAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 		return 0;
 
 	uint8 defaultRun = 1;
-	uint8 *runLengths = mesh->vertexRunLengths;
+	uint8 *runLengths = mesh->_vertexRunLengths;
 	int runStep = 1;
 	int runCounter = 0;
 
@@ -1252,14 +1232,14 @@ int Light::illuminateMeshSpotAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 		runStep = 0;
 	}
 
-	lightColor = *color.scale(&scratch, multiplier);
+	lightColor = *_color.scale(&scratch, _multiplier);
 
-	if (mesh->normalCount <= 0)
+	if (mesh->_normalCount <= 0)
 		return 1;
 
 	float *viewNormal = viewNormals + 1;
 
-	for (int i = 0; i < mesh->normalCount; ++i) {
+	for (int i = 0; i < mesh->_normalCount; ++i) {
 		int currentMask = mask;
 
 		if (!mask && (normalInfo->lightingFlags & 4) != 0)
@@ -1282,16 +1262,16 @@ int Light::illuminateMeshSpotAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 			float squared = static_cast<float>(delta.dot(&delta));
 			float attenuated = 0.0f;
 
-			if (squared < cache.farSquared) {
-				if (squared > cache.nearSquared) {
+			if (squared < cache._farSquared) {
+				if (squared > cache._nearSquared) {
 					float length = static_cast<float>(sqrt(squared));
 
-					cache.invLengthCache = 1.0f / length;
+					cache._invLengthCache = 1.0f / length;
 
-					float lambert = static_cast<float>(normals->dot(&delta) * cache.invLengthCache);
+					float lambert = static_cast<float>(normals->dot(&delta) * cache._invLengthCache);
 
 					if (lambert > 0.0f) {
-						float rangeFraction = (length - static_cast<float>(cache.nearRange)) * static_cast<float>(cache.invRange);
+						float rangeFraction = (length - static_cast<float>(cache._nearRange)) * static_cast<float>(cache._invRange);
 
 						attenuated = lambert * (1.0f - rangeFraction);
 					}
@@ -1301,22 +1281,22 @@ int Light::illuminateMeshSpotAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 					if (squared != 0.0f)
 						length = static_cast<float>(sqrt(squared));
 
-					cache.invLengthCache = 1.0f / length;
-					attenuated = static_cast<float>(normals->dot(&delta) * cache.invLengthCache);
+					cache._invLengthCache = 1.0f / length;
+					attenuated = static_cast<float>(normals->dot(&delta) * cache._invLengthCache);
 				}
 			}
 
 			if (attenuated > 0.0f) {
-				float cone = static_cast<float>(-delta.dot(&axis) * cache.invLengthCache);
+				float cone = static_cast<float>(-delta.dot(&axis) * cache._invLengthCache);
 				float factor = 0.0f;
 				bool shade = false;
 
-				if (cone >= cache.cosHot) {
+				if (cone >= cache._cosHot) {
 					factor = 1.0f;
 					shade = true;
-				} else if (cone >= cache.cosFall) {
-					float angleOffset = static_cast<float>(acos(static_cast<double>(cone)) - cache.hotHalfAngle);
-					float angleFraction = angleOffset * static_cast<float>(cache.invAngleDelta);
+				} else if (cone >= cache._cosFall) {
+					float angleOffset = static_cast<float>(acos(static_cast<double>(cone)) - cache._hotHalfAngle);
+					float angleFraction = angleOffset * static_cast<float>(cache._invAngleDelta);
 
 					factor = 1.0f - angleFraction;
 
@@ -1326,20 +1306,20 @@ int Light::illuminateMeshSpotAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 
 				if (shade) {
 					float scaled = factor * attenuated;
-					float value = lightColor.x * scaled + accumulators[0];
+					float value = lightColor._x * scaled + accumulators[0];
 
 					accumulators[0] = value;
 
 					if (value > 1.0f)
 						accumulators[0] = 1.0f;
 
-					value = lightColor.y * scaled + accumulators[1];
+					value = lightColor._y * scaled + accumulators[1];
 					accumulators[1] = value;
 
 					if (value > 1.0f)
 						accumulators[1] = 1.0f;
 
-					value = scaled * lightColor.z + accumulators[2];
+					value = scaled * lightColor._z + accumulators[2];
 					accumulators[2] = value;
 
 					if (value > 1.0f)
@@ -1358,11 +1338,11 @@ int Light::illuminateMeshSpotAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 }
 
 int Light::illuminateMeshSpot(Mesh *mesh, int mask, Matrix3 *matrix) {
-	Vec3 *normals = reinterpret_cast<Vec3 *>(mesh->normals);
-	Vec3 *vertices = reinterpret_cast<Vec3 *>(mesh->vertices);
-	NormalInfo *normalInfo = static_cast<NormalInfo *>(mesh->normalInfo);
-	float *accumulators = mesh->lightAccumulators;
-	float *viewNormals = mesh->viewNormals;
+	Vec3 *normals = reinterpret_cast<Vec3 *>(mesh->_normals);
+	Vec3 *vertices = reinterpret_cast<Vec3 *>(mesh->_vertices);
+	NormalInfo *normalInfo = static_cast<NormalInfo *>(mesh->_normalInfo);
+	float *accumulators = mesh->_lightAccumulators;
+	float *viewNormals = mesh->_viewNormals;
 	Vec3 scratch;
 	Vec3 relative;
 	Vec3 localSource;
@@ -1372,22 +1352,22 @@ int Light::illuminateMeshSpot(Mesh *mesh, int mask, Matrix3 *matrix) {
 	Vec3 lightColor;
 	LightCache cache;
 
-	memset(&cache, 0, sizeof(cache));
-	relative.x = relative.y = relative.z = 0.0f;
-	delta.x = delta.y = delta.z = 0.0f;
-	localSource.x = localSource.y = localSource.z = 0.0f;
-	localTarget.x = localTarget.y = localTarget.z = 0.0f;
+	memset((void *)&cache, 0, sizeof(cache));
+	relative._x = relative._y = relative._z = 0.0f;
+	delta._x = delta._y = delta._z = 0.0f;
+	localSource._x = localSource._y = localSource._z = 0.0f;
+	localTarget._x = localTarget._y = localTarget._z = 0.0f;
 	cache.init(this, nullptr, nullptr, nullptr);
 
-	relative = *view.source.sub(&scratch, &mesh->position);
-	localSource = *relative.mulMat3TransposedTo(&scratch, &mesh->normalizedRotation);
-	relative = *view.target.sub(&scratch, &mesh->position);
-	localTarget = *relative.mulMat3TransposedTo(&scratch, &mesh->normalizedRotation);
+	relative = *_view._source.sub(&scratch, &mesh->_position);
+	localSource = *relative.mulMat3TransposedTo(&scratch, &mesh->_normalizedRotation);
+	relative = *_view._target.sub(&scratch, &mesh->_position);
+	localTarget = *relative.mulMat3TransposedTo(&scratch, &mesh->_normalizedRotation);
 	axis = *localTarget.sub(&scratch, &localSource);
 	axis = *axis.normalizeTo(&scratch);
 
 	uint8 defaultRun = 1;
-	uint8 *runLengths = mesh->vertexRunLengths;
+	uint8 *runLengths = mesh->_vertexRunLengths;
 	int runStep = 1;
 	int runCounter = 0;
 
@@ -1396,14 +1376,14 @@ int Light::illuminateMeshSpot(Mesh *mesh, int mask, Matrix3 *matrix) {
 		runStep = 0;
 	}
 
-	lightColor = *color.scale(&scratch, multiplier);
+	lightColor = *_color.scale(&scratch, _multiplier);
 
-	if (mesh->normalCount <= 0)
+	if (mesh->_normalCount <= 0)
 		return 1;
 
 	float *viewNormal = viewNormals + 1;
 
-	for (int i = 0; i < mesh->normalCount; ++i) {
+	for (int i = 0; i < mesh->_normalCount; ++i) {
 		int currentMask = mask;
 
 		if (!mask && (normalInfo->lightingFlags & 4) != 0)
@@ -1425,27 +1405,27 @@ int Light::illuminateMeshSpot(Mesh *mesh, int mask, Matrix3 *matrix) {
 
 			float squared = static_cast<float>(delta.dot(&delta));
 
-			if (squared < cache.farSquared) {
+			if (squared < cache._farSquared) {
 				float length = 1.0f;
 
 				if (squared != 0.0f)
 					length = static_cast<float>(sqrt(squared));
 
-				cache.invLengthCache = 1.0f / length;
+				cache._invLengthCache = 1.0f / length;
 
-				float lambert = static_cast<float>(normals->dot(&delta) * cache.invLengthCache);
+				float lambert = static_cast<float>(normals->dot(&delta) * cache._invLengthCache);
 
 				if (lambert > 0.0f) {
-					float cone = static_cast<float>(-delta.dot(&axis) * cache.invLengthCache);
+					float cone = static_cast<float>(-delta.dot(&axis) * cache._invLengthCache);
 					float factor = 0.0f;
 					bool shade = false;
 
-					if (cone >= cache.cosHot) {
+					if (cone >= cache._cosHot) {
 						factor = 1.0f;
 						shade = true;
-					} else if (cone >= cache.cosFall) {
-						float angleOffset = static_cast<float>(acos(static_cast<double>(cone)) - cache.hotHalfAngle);
-						float angleFraction = angleOffset * static_cast<float>(cache.invAngleDelta);
+					} else if (cone >= cache._cosFall) {
+						float angleOffset = static_cast<float>(acos(static_cast<double>(cone)) - cache._hotHalfAngle);
+						float angleFraction = angleOffset * static_cast<float>(cache._invAngleDelta);
 
 						factor = 1.0f - angleFraction;
 
@@ -1455,20 +1435,20 @@ int Light::illuminateMeshSpot(Mesh *mesh, int mask, Matrix3 *matrix) {
 
 					if (shade) {
 						float scaled = factor * lambert;
-						float value = lightColor.x * scaled + accumulators[0];
+						float value = lightColor._x * scaled + accumulators[0];
 
 						accumulators[0] = value;
 
 						if (value > 1.0f)
 							accumulators[0] = 1.0f;
 
-						value = lightColor.y * scaled + accumulators[1];
+						value = lightColor._y * scaled + accumulators[1];
 						accumulators[1] = value;
 
 						if (value > 1.0f)
 							accumulators[1] = 1.0f;
 
-						value = scaled * lightColor.z + accumulators[2];
+						value = scaled * lightColor._z + accumulators[2];
 						accumulators[2] = value;
 
 						if (value > 1.0f)
@@ -1488,20 +1468,20 @@ int Light::illuminateMeshSpot(Mesh *mesh, int mask, Matrix3 *matrix) {
 }
 
 Light::~Light() {
-	if (userData) {
-		free(userData);
-		userData = nullptr;
+	if (_userData) {
+		free(_userData);
+		_userData = nullptr;
 	}
 
 	ListIterator iterator;
 
-	iterator.list = &properties;
-	iterator.valid = false;
+	iterator._list = &_properties;
+	iterator._valid = false;
 	iterator.init(0, nullptr, true, 1);
 
-	void **entry = (iterator.*iterator.nextFunc)();
+	void **entry = (iterator.*iterator._nextFunc)();
 
-	iterator.valid = entry != nullptr;
+	iterator._valid = entry != nullptr;
 
 	while (entry) {
 		void **value = static_cast<void **>(entry[1]);
@@ -1509,14 +1489,14 @@ Light::~Light() {
 		if (value)
 			operator delete(entry[1]);
 
-		if (entry != value && (properties.flags & 2) == 0)
+		if (entry != value && (_properties._flags & 2) == 0)
 			operator delete(entry);
 
-		entry = (iterator.*iterator.nextFunc)();
-		iterator.valid = entry != nullptr;
+		entry = (iterator.*iterator._nextFunc)();
+		iterator._valid = entry != nullptr;
 	}
 
-	properties.clear(false);
+	_properties.clear(false);
 }
 
 BodyPart *Camera::createPart(const char *partName, int kind) {
@@ -1524,19 +1504,19 @@ BodyPart *Camera::createPart(const char *partName, int kind) {
 
 	if (scumm_stricmp(partName, "target") != 0) {
 		result = new CameraPart();
-		result->kindTag = kTagCamera;
-		result->positionPointer = &source.x;
+		result->_kindTag = kTagCamera;
+		result->_positionPointer = &_source._x;
 	} else {
 		result = new TargetPart();
-		result->kindTag = kTagTargetPart;
-		result->positionPointer = &target.x;
+		result->_kindTag = kTagTargetPart;
+		result->_positionPointer = &_target._x;
 	}
 
-	result->api = api;
-	result->matrixPointer = nullptr;
-	result->owner = this;
-	result->object = this;
-	result->objectName = name;
+	result->_api = _api;
+	result->_matrixPointer = nullptr;
+	result->_owner = this;
+	result->_object = this;
+	result->_objectName = _name;
 
 	return result;
 }
@@ -1546,45 +1526,45 @@ BodyPart *Light::createPart(const char *partName, int kind) {
 
 	if (scumm_stricmp(partName, "target") != 0) {
 		result = new LightPart();
-		result->kindTag = kTagLight;
-		result->positionPointer = &view.source.x;
+		result->_kindTag = kTagLight;
+		result->_positionPointer = &_view._source._x;
 	} else {
 		result = new TargetPart();
-		result->kindTag = kTagTargetPart;
-		result->positionPointer = &view.target.x;
+		result->_kindTag = kTagTargetPart;
+		result->_positionPointer = &_view._target._x;
 	}
 
-	result->api = api;
-	result->matrixPointer = nullptr;
-	result->owner = this;
-	result->object = this;
-	result->objectName = name;
+	result->_api = _api;
+	result->_matrixPointer = nullptr;
+	result->_owner = this;
+	result->_object = this;
+	result->_objectName = _name;
 
 	return result;
 }
 
 Property *Light::findProperty(const char *propertyName) {
-	if (!properties.count)
+	if (!_properties._count)
 		initProperties();
 
-	return static_cast<Property *>(properties.find(propertyName, kListStringNoCase));
+	return static_cast<Property *>(_properties.find(propertyName, kListStringNoCase));
 }
 
 int Light::initProperties() {
-	properties.append(new Property("color", 262156, &color), 0);
-	properties.append(new Property("colorR", 131076, &color.r), 0);
-	properties.append(new Property("colorG", 131076, &color.g), 0);
+	_properties.append(new Property("color", 262156, &_color), 0);
+	_properties.append(new Property("colorR", 131076, &_color._r), 0);
+	_properties.append(new Property("colorG", 131076, &_color._g), 0);
 
-	properties.append(new Property("colorB", 131076, &color.b), 0);
+	_properties.append(new Property("colorB", 131076, &_color._b), 0);
 
 	return 0;
 }
 
 Property *Camera::findProperty(const char *propertyName) {
-	if (!properties.count)
+	if (!_properties._count)
 		initProperties();
 
-	return static_cast<Property *>(properties.find(propertyName, kListStringNoCase));
+	return static_cast<Property *>(_properties.find(propertyName, kListStringNoCase));
 }
 
 void Camera::initProperties() {

@@ -48,16 +48,16 @@ typedef void (*BodyPartCallback)(BodyPart *part, int time, int frames);
 
 class ScalarTrack {
 public:
-	int32 keyCount;
-	uint32 flags;
-	float *keys;
-	float keyTime;
-	float keyDuration;
-	float *currentKey;
-	float valueDelta;
-	float lastValue;
-	int startIndex;
-	int startFrame;
+	int32 _keyCount = 0;
+	uint32 _flags = 0;
+	float *_keys = nullptr;
+	float _keyTime = 0.0f;
+	float _keyDuration = 0.0f;
+	float *_currentKey = nullptr;
+	float _valueDelta = 0.0f;
+	float _lastValue = 0.0f;
+	int _startIndex = 0;
+	int _startFrame = 0;
 
 	static float *setFirstTangent(float *first, float *second, float *third);
 	static float *setLastTangent(float *previous, float *beforeLast, float *last);
@@ -74,18 +74,18 @@ public:
 
 class Vec3Track {
 public:
-	int32 keyCount;
-	uint32 flags;
-	float *keys;
-	float keyTime;
-	float keyDuration;
-	float *currentKey;
-	float length;
-	Vec3 firstValue;
-	Vec3 direction;
-	Vec3 currentValue;
-	int startIndex;
-	int startFrame;
+	int32 _keyCount = 0;
+	uint32 _flags = 0;
+	float *_keys = nullptr;
+	float _keyTime = 0.0f;
+	float _keyDuration = 0.0f;
+	float *_currentKey = nullptr;
+	float _length = 0.0f;
+	Vec3 _firstValue;
+	Vec3 _direction;
+	Vec3 _currentValue;
+	int _startIndex = 0;
+	int _startFrame = 0;
 
 	static float *setFirstTangent(float *first, float *second, float *third);
 	static float *setLastTangent(float *previous, float *beforeLast, float *last);
@@ -103,16 +103,16 @@ public:
 
 class QuatTrack {
 public:
-	int32 keyCount;
-	uint32 flags;
-	float *keys;
-	float keyTime;
-	float keyDuration;
-	float *currentKey;
-	Matrix3 currentMatrix;
-	Matrix3 startMatrix;
-	int startIndex;
-	int startFrame;
+	int32 _keyCount = 0;
+	uint32 _flags = 0;
+	float *_keys = nullptr;
+	float _keyTime = 0.0f;
+	float _keyDuration = 0.0f;
+	float *_currentKey = nullptr;
+	Matrix3 _currentMatrix;
+	Matrix3 _startMatrix;
+	int _startIndex = 0;
+	int _startFrame = 0;
 
 	static int computeTangent(float *previous, float *current, float *next);
 
@@ -130,75 +130,72 @@ class PartAnimation : public ObjectNode {
 
 class MeshPartAnimation : public PartAnimation {
 public:
-	Vec3Track position;
-	Vec3Track scale;
-	QuatTrack rotation;
-	int visibilityState;
-	int32 visibilityCount;
-	int *visibilityFrames;
-	int visibilityCursor;
-	int32 unk0134;
-	int32 morphCount;
-	int morphIndex;
-	float morphTime;
-	float morphPreviousFrame;
-	Mesh *morphMesh;
-	Morph *morphs;
+	Vec3Track _position;
+	Vec3Track _scale;
+	QuatTrack _rotation;
+	int _visibilityState = 0;
+	int32 _visibilityCount = 0;
+	int *_visibilityFrames = nullptr;
+	int _visibilityCursor = 0;
+	int32 _morphCount = 0;
+	int _morphIndex = 0;
+	float _morphTime = 0.0f;
+	float _morphPreviousFrame = 0.0f;
+	Mesh *_morphMesh = nullptr;
+	Morph *_morphs = nullptr;
 };
 
 class TargetPartAnimation : public PartAnimation {
 public:
-	Vec3Track position;
+	Vec3Track _position;
 };
 
 class CameraPartAnimation : public PartAnimation {
 public:
-	Vec3Track position;
-	ScalarTrack fov;
-	ScalarTrack roll;
+	Vec3Track _position;
+	ScalarTrack _fov;
+	ScalarTrack _roll;
 };
 
 class LightPartAnimation : public PartAnimation {
 public:
-	Vec3Track position;
-	Vec3Track color;
-	ScalarTrack roll;
-	ScalarTrack falloff;
-	ScalarTrack hotspot;
+	Vec3Track _position;
+	Vec3Track _color;
+	ScalarTrack _roll;
+	ScalarTrack _falloff;
+	ScalarTrack _hotspot;
 };
 
 class Animation : public ObjectNode {
 public:
-	int index;
-	int32 frameCount;
-	float distance;
-	Vec3 direction;
-	Vec3 startPosition;
-	Matrix3 startMatrix;
-	int startFrame;
-	int endFrame;
+	int _index = 0;
+	int32 _frameCount = 0;
+	float _distance = 0.0f;
+	Vec3 _direction;
+	Vec3 _startPosition;
+	Matrix3 _startMatrix;
+	int _startFrame = 0;
+	int _endFrame = 0;
 };
 
 struct SequenceNode {
-	int32 unk0000;
-	Animation *animation;
-	int32 unk0008;
-	SequenceNode *prev;
-	SequenceNode *next;
+	Animation *animation = nullptr;
+	SequenceNode *prev = nullptr;
+	SequenceNode *next = nullptr;
 };
 
 struct BlendEntry {
-	Animation *from;
-	Animation *to;
-	SequenceNode *loopNode;
-	SequenceNode *exitNode;
+	Animation *from = nullptr;
+	Animation *to = nullptr;
+	SequenceNode *loopNode = nullptr;
+	SequenceNode *exitNode = nullptr;
 };
 
 class LinkedList {
 public:
-	int32 count;
-	SequenceNode *head;
-	SequenceNode *tail;
+	int32 _count = 0;
+	SequenceNode *_head = nullptr;
+	SequenceNode *_tail = nullptr;
 
 	void remove(SequenceNode *node);
 	void clear();
@@ -206,15 +203,15 @@ public:
 
 class Sequence : public ObjectNode {
 public:
-	LinkedList startList;
-	LinkedList stopList;
-	LinkedList loopList;
-	LinkedList exitList;
-	LinkedList endList;
-	BlendEntry *blendTable;
-	float *counter;
-	float pathTraveled;
-	float pathLength;
+	LinkedList _startList;
+	LinkedList _stopList;
+	LinkedList _loopList;
+	LinkedList _exitList;
+	LinkedList _endList;
+	BlendEntry *_blendTable = nullptr;
+	float *_counter = nullptr;
+	float _pathTraveled = 0.0f;
+	float _pathLength = 0.0f;
 
 	static SequenceNode *pickEndAnimation(Sequence *sequence, float time, float *blend);
 
@@ -224,29 +221,28 @@ public:
 
 class BodyPart : public ObjectNode {
 public:
-	uint32 flags;
-	int kindTag;
-	int32 animationCount;
-	int32 animationCapacity;
-	PartAnimation *animationHead;
-	PartAnimation *animationTail;
-	PartAnimation **animationTable;
-	float *positionPointer;
-	float *matrixPointer;
-	Vec3 offset;
-	Matrix3 matrix;
-	float fractionalTime;
-	void *hookFunction;
-	void *hookData;
-	void *unk0090;
-	void *lookAtData;
-	BodyPartCallback poseCallback;
-	PartAnimation **currentAnimationTable;
-	ObjectNode *object;
-	char *objectName;
-	BodyPart *parent;
-	Body *body;
-	ObjectNode *owner;
+	uint32 _flags;
+	int _kindTag;
+	int32 _animationCount;
+	int32 _animationCapacity;
+	PartAnimation *_animationHead;
+	PartAnimation *_animationTail;
+	PartAnimation **_animationTable;
+	float *_positionPointer;
+	float *_matrixPointer;
+	Vec3 _offset;
+	Matrix3 _matrix;
+	float _fractionalTime;
+	void *_hookFunction;
+	void *_hookData;
+	void *_lookAtData;
+	BodyPartCallback _poseCallback;
+	PartAnimation **_currentAnimationTable;
+	ObjectNode *_object;
+	char *_objectName;
+	BodyPart *_parent;
+	Body *_body;
+	ObjectNode *_owner;
 
 	BodyPart();
 
@@ -264,120 +260,116 @@ public:
 
 class MeshPart : public BodyPart {
 public:
-	virtual int buildAnimationIndex();
-	virtual int getAnimationInfo(int index, Animation *animation, float *scale);
-	virtual void *newAnimation();
-	virtual int resetAnimation(int index, int flag);
-	virtual int update(int index, int time, int frameCount, float step);
-	virtual char *load(void *animation, int frameCount, void *data, int rebase, int firstFrame, int lastFrame);
-	virtual void destroyAnimations();
-	virtual int copyAnimations(BodyPart *destination);
-	virtual int cloneInto(Scene *scene, const char *suffix);
-	virtual int copyLinks(MeshPart *source);
+	int buildAnimationIndex() override;
+	int getAnimationInfo(int index, Animation *animation, float *scale) override;
+	void *newAnimation() override;
+	int resetAnimation(int index, int flag) override;
+	int update(int index, int time, int frameCount, float step) override;
+	char *load(void *animation, int frameCount, void *data, int rebase, int firstFrame, int lastFrame) override;
+	void destroyAnimations() override;
+	int copyAnimations(BodyPart *destination) override;
+	int cloneInto(Scene *scene, const char *suffix) override;
+	int copyLinks(MeshPart *source) override;
 
 	static MeshPart *createDummy(E3dApi *api, const char *name, float *positionOffset, float *meshOffset);
 };
 
 class CameraPart : public BodyPart {
 public:
-	virtual int buildAnimationIndex();
-	virtual void *newAnimation();
-	virtual int resetAnimation(int index, int flag);
-	virtual int update(int index, int time, int frameCount, float step);
-	virtual char *load(void *animation, int frameCount, void *data, int rebase, int firstFrame, int lastFrame);
-	virtual void destroyAnimations();
-	virtual int copyAnimations(BodyPart *destination);
-	virtual int cloneInto(Scene *scene, const char *suffix);
+	int buildAnimationIndex() override;
+	void *newAnimation() override;
+	int resetAnimation(int index, int flag) override;
+	int update(int index, int time, int frameCount, float step) override;
+	char *load(void *animation, int frameCount, void *data, int rebase, int firstFrame, int lastFrame) override;
+	void destroyAnimations() override;
+	int copyAnimations(BodyPart *destination) override;
+	int cloneInto(Scene *scene, const char *suffix) override;
 };
 
 class TargetPart : public BodyPart {
 public:
-	virtual int buildAnimationIndex();
-	virtual void *newAnimation();
-	virtual int resetAnimation(int index, int flag);
-	virtual int update(int index, int time, int frameCount, float step);
-	virtual char *load(void *animation, int frameCount, void *data, int rebase, int firstFrame, int lastFrame);
-	virtual void destroyAnimations();
-	virtual int copyAnimations(BodyPart *destination);
-	virtual int cloneInto(Scene *scene, const char *suffix);
+	int buildAnimationIndex() override;
+	void *newAnimation() override;
+	int resetAnimation(int index, int flag) override;
+	int update(int index, int time, int frameCount, float step) override;
+	char *load(void *animation, int frameCount, void *data, int rebase, int firstFrame, int lastFrame) override;
+	void destroyAnimations() override;
+	int copyAnimations(BodyPart *destination) override;
+	int cloneInto(Scene *scene, const char *suffix) override;
 };
 
 class LightPart : public BodyPart {
 public:
-	virtual int buildAnimationIndex();
-	virtual void *newAnimation();
-	virtual int resetAnimation(int index, int flag);
-	virtual int update(int index, int time, int frameCount, float step);
-	virtual char *load(void *animation, int frameCount, void *data, int rebase, int firstFrame, int lastFrame);
-	virtual void destroyAnimations();
-	virtual int copyAnimations(BodyPart *destination);
-	virtual int cloneInto(Scene *scene, const char *suffix);
+	int buildAnimationIndex() override;
+	void *newAnimation() override;
+	int resetAnimation(int index, int flag) override;
+	int update(int index, int time, int frameCount, float step) override;
+	char *load(void *animation, int frameCount, void *data, int rebase, int firstFrame, int lastFrame) override;
+	void destroyAnimations() override;
+	int copyAnimations(BodyPart *destination) override;
+	int cloneInto(Scene *scene, const char *suffix) override;
 };
 
 class Body : public ObjectNode {
 public:
-	uint32 flags;
-	int currentAnimationIndex;
-	int32 unk0038;
-	int defaultValue;
-	int32 unk0040;
-	float time;
-	ObjectList parts;
-	int32 animationCount;
-	int32 animationCapacity;
-	Animation *animationHead;
-	Animation *animationTail;
-	Animation **animationTable;
-	Animation **animationCursor;
-	Animation *currentAnimation;
-	int32 sequenceCount;
-	int32 sequenceCapacity;
-	Sequence *sequenceHead;
-	Sequence *sequenceTail;
-	Sequence **sequenceTable;
-	Sequence **sequenceCursor;
-	Sequence *currentSequence;
-	Vec3 pathEnd;
-	Vec3 pathDirection;
-	float *pathPoints;
-	int sequenceState;
-	int pathState;
-	int pathLoopCount;
-	float leftoverDistance;
-	float speedScale;
-	SequenceNode *loopCursor;
-	SequenceNode *exitCursor;
-	SequenceNode *pathLoopCursor;
-	SequenceNode *pathFinalNode;
-	int32 unk00D4;
-	Animation *pathCurrentAnimation;
-	BlendEntry *blendEntry;
-	Vec3 scale;
-	Vec3 position;
-	Vec3 rootPreviousPosition;
-	Vec3 rootStartPosition;
-	Matrix3 rotation;
-	NodeList sensorSets;
-	Vec3 boundsMin;
-	Vec3 boundsMax;
-	Vec3 boundsCenter;
-	float boundsRadius;
-	float boundsRadiusSquared;
-	int32 unk01C4[9];
-	NodeList secondList;
-	Vec3 depthMax;
-	Vec3 depthMin;
-	BodyCallback startCallback;
-	BodyCallback tickCallback;
-	BodyCallback endCallback;
-	SensorBound *sensorBound;
-	int32 unk0274;
-	float lastProcessedTime;
-	List properties;
-	char **userData;
+	uint32 _flags;
+	int _currentAnimationIndex;
+	int32 _shown;
+	int _defaultValue;
+	float _time;
+	ObjectList _parts;
+	int32 _animationCount;
+	int32 _animationCapacity;
+	Animation *_animationHead;
+	Animation *_animationTail;
+	Animation **_animationTable;
+	Animation **_animationCursor;
+	Animation *_currentAnimation;
+	int32 _sequenceCount;
+	int32 _sequenceCapacity;
+	Sequence *_sequenceHead;
+	Sequence *_sequenceTail;
+	Sequence **_sequenceTable;
+	Sequence **_sequenceCursor;
+	Sequence *_currentSequence;
+	Vec3 _pathEnd;
+	Vec3 _pathDirection;
+	float *_pathPoints;
+	int _sequenceState;
+	int _pathState;
+	int _pathLoopCount;
+	float _leftoverDistance;
+	float _speedScale;
+	SequenceNode *_loopCursor;
+	SequenceNode *_exitCursor;
+	SequenceNode *_pathLoopCursor;
+	SequenceNode *_pathFinalNode;
+	Animation *_pathCurrentAnimation;
+	BlendEntry *_blendEntry;
+	Vec3 _scale;
+	Vec3 _position;
+	Vec3 _rootPreviousPosition;
+	Vec3 _rootStartPosition;
+	Matrix3 _rotation;
+	NodeList _sensorSets;
+	Vec3 _boundsMin;
+	Vec3 _boundsMax;
+	Vec3 _boundsCenter;
+	float _boundsRadius;
+	float _boundsRadiusSquared;
+	NodeList _secondList;
+	Vec3 _depthMax;
+	Vec3 _depthMin;
+	BodyCallback _startCallback;
+	BodyCallback _tickCallback;
+	BodyCallback _endCallback;
+	SensorBound *_sensorBound;
+	float _lastProcessedTime;
+	List _properties;
+	char **_userData;
 
 	Body();
-	~Body();
+	~Body() override;
 
 	virtual Animation *cloneAnimation(const char *animationName);
 

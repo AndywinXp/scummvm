@@ -73,17 +73,17 @@ enum ListKind {
 typedef void (*StepCallback)(int arg);
 typedef bool (*ScriptWordCallback)(Scene *scene, Tokenizer *tokenizer, char *word);
 typedef bool (*WildcardCompareFn)(char *text, char *pattern);
-typedef int (*ListCompareFn)(void *a, void *b);
+typedef int (*ListCompareFn)(void *first, void *second);
 typedef void (*ListSortFn)(void **table, int low, int high);
 typedef void *(*ListFindFn)(void *node, void *key);
 
 class ByteStack {
 public:
-	int32 limit;
-	int32 capacity;
-	uint8 *data;
-	int32 top;
-	int32 growStep;
+	int32 _limit = 0;
+	int32 _capacity = 0;
+	uint8 *_data = nullptr;
+	int32 _top = 0;
+	int32 _growStep = 0;
 
 	char push(uint8 value);
 	char pop();
@@ -94,10 +94,10 @@ public:
 
 class ListNode {
 public:
-	void *key;
-	void *value;
-	ListNode *prev;
-	ListNode *next;
+	void *_key = nullptr;
+	void *_value = nullptr;
+	ListNode *_prev = nullptr;
+	ListNode *_next = nullptr;
 
 	void init();
 	static char *getName(void *item, int kind);
@@ -112,10 +112,10 @@ public:
 
 class ListPool {
 public:
-	ListNode node;
-	ListNode *nodeBuffer;
-	int32 nodeCapacity;
-	ByteStack stack;
+	ListNode _node;
+	ListNode *_nodeBuffer = nullptr;
+	int32 _nodeCapacity = 0;
+	ByteStack _stack;
 
 	void *takeNode();
 	bool allocNodes(int32 count);
@@ -123,14 +123,14 @@ public:
 
 class List {
 public:
-	uint32 flags;
-	int32 count;
-	int32 indexCapacity;
-	int32 searchIndex;
-	ListNode *head;
-	ListNode *tail;
-	void **indexTable;
-	ListPoolRegistry *pools;
+	uint32 _flags;
+	int32 _count;
+	int32 _indexCapacity;
+	int32 _searchIndex;
+	ListNode *_head;
+	ListNode *_tail;
+	void **_indexTable;
+	ListPoolRegistry *_pools;
 
 	List(bool pooled = false, ListPoolRegistry *poolRegistry = nullptr);
 	~List();
@@ -174,14 +174,14 @@ typedef void **(ListIterator::*ListIteratorStepFn)();
 
 class ListIterator {
 public:
-	List *list;
-	ListNode *node;
-	int32 index;
-	int32 step;
-	const char *pattern;
-	bool valid;
-	ListIteratorStepFn nextFunc;
-	WildcardCompareFn compareFunc;
+	List *_list = nullptr;
+	ListNode *_node = nullptr;
+	int32 _index = 0;
+	int32 _step = 0;
+	const char *_pattern = nullptr;
+	bool _valid = false;
+	ListIteratorStepFn _nextFunc = nullptr;
+	WildcardCompareFn _compareFunc = nullptr;
 
 	int init(int sortKind, const char *patternText, bool caseSensitive, int direction);
 	void initFrom(ListNode *start, const char *patternText, bool caseSensitive, int direction);
@@ -193,33 +193,33 @@ public:
 
 class ListPoolRegistry {
 public:
-	List pools;
-	ListPool *current;
+	List _pools;
+	ListPool *_current = nullptr;
 };
 
 class ObjectNode {
 public:
-	char name[32];
-	int tag;
-	ObjectNode *prevLink;
-	ObjectNode *nextLink;
-	E3dApi *api;
+	char _name[32] = {};
+	int _tag = 0;
+	ObjectNode *_prevLink = nullptr;
+	ObjectNode *_nextLink = nullptr;
+	E3dApi *_api = nullptr;
 
 	virtual ~ObjectNode() {}
 };
 
 struct SceneNameBuffers {
-	char prefixed[256];
-	char prefix[256];
-	char clone[256];
+	char prefixed[256] = {};
+	char prefix[256] = {};
+	char clone[256] = {};
 };
 
 struct ObjectList {
-	int32 count;
-	int32 indexCapacity;
-	ObjectNode *head;
-	ObjectNode *tail;
-	ObjectNode **indexTable;
+	int32 count = 0;
+	int32 indexCapacity = 0;
+	ObjectNode *head = nullptr;
+	ObjectNode *tail = nullptr;
+	ObjectNode **indexTable = nullptr;
 
 	void init();
 	void append(ObjectNode *node);
@@ -231,22 +231,22 @@ struct ObjectList {
 };
 
 struct NodeListEntry {
-	void *item;
-	NodeListEntry *next;
+	void *item = nullptr;
+	NodeListEntry *next = nullptr;
 };
 
 class NodeList {
 public:
-	int32 count;
-	int32 capacity;
-	int32 used;
-	NodeListEntry *head;
-	NodeListEntry *tail;
-	NodeListEntry *storage;
-	Tokenizer tokenizer;
-	const char *matchWildcard;
-	NodeListEntry *matchEntry;
-	char matchPattern[256];
+	int32 _count;
+	int32 _capacity;
+	int32 _used;
+	NodeListEntry *_head;
+	NodeListEntry *_tail;
+	NodeListEntry *_storage;
+	Tokenizer _tokenizer;
+	const char *_matchWildcard;
+	NodeListEntry *_matchEntry;
+	char _matchPattern[256];
 
 	NodeList();
 	~NodeList();
@@ -258,9 +258,9 @@ public:
 	int addUnique(void *item);
 	void *find(void *item);
 	int reset();
-	int sort(int mode, int (*compare)(const void *, const void *));
-	static int compareByName(int mode, void **a, void **b);
-	static void sortPointers(void **base, int32 count, int mode, int (*compare)(const void *, const void *));
+	int sort(int mode, int (*compare)(const void *left, const void *right));
+	static int compareByName(int mode, void **firstSlot, void **secondSlot);
+	static void sortPointers(void **base, int32 count, int mode, int (*compare)(const void *left, const void *right));
 	int fillFromSet(void *set, int mode);
 	int copyFrom(NodeList *source);
 	void *findByName(const char *name, int mode);
@@ -271,95 +271,90 @@ public:
 
 class DynArray {
 public:
-	int32 size;
-	int32 capacity;
-	void *data;
+	int32 _size = 0;
+	int32 _capacity = 0;
+	void *_data = nullptr;
 
 	void free();
 };
 
 class DynArrayB {
 public:
-	int32 size;
-	int32 capacity;
-	void *data;
+	int32 _size = 0;
+	int32 _capacity = 0;
+	void *_data = nullptr;
 
 	void free();
 };
 
 class ScenePath : public ObjectNode {
 public:
-	char path[256];
-	int index;
+	char _path[256];
+	int _index;
 
 	ScenePath(const char *pathText, int pathIndex);
 };
 
 class Scene : public ObjectNode {
 public:
-	uint32 flags;
-	int currentPass;
-	ObjectList meshes;
-	ObjectList cameras;
-	ObjectList lights;
-	ObjectList bodies;
-	ObjectList sensorSets;
-	ObjectList particleSystems;
-	ScenePath *currentPath;
-	ObjectList paths;
-	ObjectList objectList196;
-	ObjectList renderInterfaces;
-	NodeList meshesSorted;
-	NodeList meshesDrawCopy;
-	NodeList meshesAll;
-	NodeList bodiesAll;
-	NodeList nodeList636;
-	NodeList *activeMeshList;
-	NodeList *activeBodyList;
-	FrameStats stats;
-	float fpsEstimate;
-	int32 unk0348[5];
-	RenderInterfaceBase *selectedRenderInterface;
-	RenderInterfaceBase *mainRenderInterface;
-	RenderInterfaceBase *shadowRenderInterface;
-	RenderInterfaceBase *extraRenderInterface;
-	uint32 defaultMeshFlags;
-	uint32 defaultBodyFlags;
-	uint32 defaultMaterialFlags;
-	uint32 materialFlagsOr;
-	uint32 defaultSensorSetFlags;
-	uint32 materialFlagsMask;
-	uint32 defaultCameraFlags;
-	uint32 defaultLightFlags;
-	uint32 defaultParticleFlags;
-	int defaultBodyValue;
-	int32 unk0394[2];
-	char namePrefix[16];
-	char nameSubPrefix[16];
-	float tickAccumulator;
-	int32 sortedTriangleCount;
-	int32 totalFaceCount;
-	int32 deferredGroupCount;
-	void *triangleBuffer;
-	void *sortedTriangleBuffer;
-	void *deferredGroupBuffer;
-	Material *shadowMaterial;
-	int shadowMaterialIndex;
-	PhysicsEnv *physicsEnv;
-	Color4 masterColor;
-	Color4 masterColorFrom;
-	Color4 masterColorTo;
-	float fadeFactor;
-	float fadeStep;
-	List links;
-	List backPixmaps;
-	List frontPixmaps;
-	List blockList1136;
-	int32 unk048C;
+	uint32 _flags;
+	int _currentPass;
+	ObjectList _meshes;
+	ObjectList _cameras;
+	ObjectList _lights;
+	ObjectList _bodies;
+	ObjectList _sensorSets;
+	ObjectList _particleSystems;
+	ScenePath *_currentPath;
+	ObjectList _paths;
+	ObjectList _renderInterfaces;
+	NodeList _meshesSorted;
+	NodeList _meshesDrawCopy;
+	NodeList _meshesAll;
+	NodeList _bodiesAll;
+	NodeList *_activeMeshList;
+	NodeList *_activeBodyList;
+	FrameStats _stats;
+	float _fpsEstimate;
+	RenderInterfaceBase *_selectedRenderInterface;
+	RenderInterfaceBase *_mainRenderInterface;
+	RenderInterfaceBase *_shadowRenderInterface;
+	RenderInterfaceBase *_extraRenderInterface;
+	uint32 _defaultMeshFlags;
+	uint32 _defaultBodyFlags;
+	uint32 _defaultMaterialFlags;
+	uint32 _materialFlagsOr;
+	uint32 _defaultSensorSetFlags;
+	uint32 _materialFlagsMask;
+	uint32 _defaultCameraFlags;
+	uint32 _defaultLightFlags;
+	uint32 _defaultParticleFlags;
+	int _defaultBodyValue;
+	char _namePrefix[16];
+	char _nameSubPrefix[16];
+	float _tickAccumulator;
+	int32 _sortedTriangleCount;
+	int32 _totalFaceCount;
+	int32 _deferredGroupCount;
+	void *_triangleBuffer;
+	void *_sortedTriangleBuffer;
+	void *_deferredGroupBuffer;
+	Material *_shadowMaterial;
+	int _shadowMaterialIndex;
+	PhysicsEnv *_physicsEnv;
+	Color4 _masterColor;
+	Color4 _masterColorFrom;
+	Color4 _masterColorTo;
+	float _fadeFactor;
+	float _fadeStep;
+	List _links;
+	List _backPixmaps;
+	List _frontPixmaps;
+	List _properties;
 
 	Scene(E3dApi *owner);
 	Scene(E3dApi *owner, RenderInterfaceBase *renderInterface);
-	~Scene();
+	~Scene() override;
 
 	int initStruct(RenderInterfaceBase *renderInterface);
 	Mesh *getMesh(int index);
@@ -379,7 +374,7 @@ public:
 	ParticleSystem *getParticles(int index);
 	ParticleSystem *findParticles(const char *objectName);
 	Mesh *pick(float x, float y, int mode, int *result);
-	static int compareMeshDepth(const void *a, const void *b);
+	static int compareMeshDepth(const void *firstSlot, const void *secondSlot);
 	RenderInterfaceBase *getRenderInterface(int index);
 	void *setRenderInterface(uint32 slot, RenderInterfaceBase *renderInterface);
 	static int namePrefixTag(const char *text);
@@ -412,7 +407,7 @@ public:
 	int prepareRenderInterfaceByIndex(int index);
 	int prepareRenderInterface(RenderInterfaceBase *renderInterface);
 	int animate(float time, int tick);
-	int step(float time, StepCallback callback0, int arg0, StepCallback callback1, int arg1, StepCallback callback2, int arg2, StepCallback callback3, int arg3);
+	int step(float time, StepCallback tickBeforeCallback, int tickBeforeArgument, StepCallback tickAfterCallback, int tickAfterArgument, StepCallback sliceBeforeCallback, int sliceBeforeArgument, StepCallback sliceAfterCallback, int sliceAfterArgument);
 	int prepareView(Camera *camera, int pass);
 	int renderPass(RenderInterfaceBase *renderInterface, int pass);
 	int drawBackPixmaps();

@@ -35,21 +35,21 @@ class Scene;
 
 class Property {
 public:
-	const char *name;
-	void *unk4;
-	Property *prev;
-	Property *next;
-	int typeCode;
-	Property *source;
-	void *value;
-	float rangeMin;
-	float rangeMax;
-	int mode;
-	int boolResult;
-	float floatResult;
-	int intResult;
-	Vec3 vec3Result;
-	Matrix3 matrixResult;
+	const char *_name;
+	void *_listValue;
+	Property *_prev;
+	Property *_next;
+	int _typeCode;
+	Property *_source;
+	void *_value;
+	float _rangeMin;
+	float _rangeMax;
+	int _mode;
+	int _boolResult;
+	float _floatResult;
+	int _intResult;
+	Vec3 _vec3Result;
+	Matrix3 _matrixResult;
 
 	Property(const char *propertyName, int propertyType, void *propertyValue);
 
@@ -69,9 +69,9 @@ public:
 };
 
 struct Morph {
-	float frame;
-	char meshName[40];
-	Mesh *mesh;
+	float frame = 0.0f;
+	char meshName[40] = {};
+	Mesh *mesh = nullptr;
 };
 
 } // End of namespace E3d

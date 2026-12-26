@@ -98,7 +98,7 @@ private:
 	int _requestedPan;
 	int _pan;
 	int _priority;
-	bool _reserved;
+	bool _reservedByStream;
 	uint32 _position;
 	uint32 _fraction;
 	uint32 _stepInteger;

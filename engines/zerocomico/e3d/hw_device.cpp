@@ -207,12 +207,12 @@ HwTextureBase::HwTextureBase(HwDeviceBase *owner, int32 textureWidth, int32 text
 	_version = 1;
 	_lockedForWrite = false;
 	_layout.set(descriptor);
-	width = textureWidth;
-	height = textureHeight;
-	pitch = textureWidth * _layout.bytes;
+	_width = textureWidth;
+	_height = textureHeight;
+	_pitch = textureWidth * _layout.bytes;
 
 	for (int32 i = 0; i < 8; i++) {
-		pixelFormat[i] = descriptor[i];
+		_pixelFormat[i] = descriptor[i];
 	}
 
 	uint32 size = (uint32)(textureWidth * textureHeight * _layout.bytes);
@@ -254,7 +254,7 @@ void HwTextureBase::setColorKey(uint32 low, uint32 high) {
 }
 
 void HwTextureBase::convertToRgba(uint8 *destination) const {
-	int32 total = width * height;
+	int32 total = _width * _height;
 	const uint8 *source = &_data[0];
 	uint32 rangeLow[3];
 	uint32 rangeHigh[3];
@@ -276,10 +276,10 @@ void HwTextureBase::convertToRgba(uint8 *destination) const {
 		if (_keyed) {
 			bool inside = true;
 
-			for (int32 c = 0; c < 3; c++) {
-				if (compare[c]) {
-					uint32 value = (raw & _layout.mask[c]) >> _layout.shift[c];
-					if (value < rangeLow[c] || value > rangeHigh[c]) {
+			for (int32 channelIndex = 0; channelIndex < 3; channelIndex++) {
+				if (compare[channelIndex]) {
+					uint32 value = (raw & _layout.mask[channelIndex]) >> _layout.shift[channelIndex];
+					if (value < rangeLow[channelIndex] || value > rangeHigh[channelIndex]) {
 						inside = false;
 					}
 				}
@@ -450,7 +450,7 @@ void HwDeviceBase::fillDescriptor(uint32 *descriptor, int32 kind) {
 }
 
 void HwDeviceBase::getDeviceDesc(HwDeviceDesc *description) {
-	memset(description, 0, sizeof(HwDeviceDesc));
+	memset((void *)description, 0, sizeof(HwDeviceDesc));
 	description->hardwareDesc = true;
 	description->minTextureWidth = 1;
 	description->minTextureHeight = 1;
@@ -1171,7 +1171,7 @@ int32 ScummVmDeviceFactory::getDriverCount() {
 }
 
 void ScummVmDeviceFactory::getDriver(int32 index, HwDriverDesc *driver) {
-	memset(driver, 0, sizeof(HwDriverDesc));
+	memset((void *)driver, 0, sizeof(HwDriverDesc));
 	Common::strlcpy(driver->name, "scummvm", sizeof(driver->name));
 	Common::strlcpy(driver->description, "ScummVM", sizeof(driver->description));
 	driver->primary = true;
@@ -1201,7 +1201,7 @@ int32 ScummVmDeviceFactory::getRenderDeviceCount(int32 driver) {
 }
 
 void ScummVmDeviceFactory::getRenderDevice(int32 driver, int32 index, HwRenderDeviceDesc *device) {
-	memset(device, 0, sizeof(HwRenderDeviceDesc));
+	memset((void *)device, 0, sizeof(HwRenderDeviceDesc));
 	Common::strlcpy(device->name, _backEnd == kHwBackEndOpenGl ? "ScummVM OpenGL" : "ScummVM TinyGL", sizeof(device->name));
 	device->kind = kHwRendererHardware;
 	device->hardwareRaster = true;

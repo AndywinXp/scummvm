@@ -52,12 +52,12 @@ enum TokenizerFlags {
 };
 
 struct TokenizerStream {
-	void *mapping;
-	Common::SeekableReadStream *file;
-	Common::WriteStream *outFile;
-	char *begin;
-	char *cursor;
-	uint32 size;
+	void *mapping = nullptr;
+	Common::SeekableReadStream *file = nullptr;
+	Common::WriteStream *outFile = nullptr;
+	char *begin = nullptr;
+	char *cursor = nullptr;
+	uint32 size = 0;
 };
 
 typedef bool (*TokenizerReadFn)(Tokenizer *tokenizer, void *data, uint32 count);
@@ -73,20 +73,20 @@ public:
 		kTokenBufferSize = 1026
 	};
 
-	uint32 flags;
-	int32 bufferSize;
-	TokenizerStream *stream;
-	char *buffer;
-	TokenizerStream streamData;
-	TokenizerReadFn readFn;
-	TokenizerWriteFn writeFn;
-	TokenizerSkipFn skipFn;
-	TokenizerSeekFn seekFn;
-	TokenizerTellFn tellFn;
-	TokenizerEofFn eofFn;
-	uint8 field48;
-	TokenizerMacros *macros;
-	PathTools *paths;
+	uint32 _flags;
+	int32 _bufferSize;
+	TokenizerStream *_stream;
+	char *_buffer;
+	TokenizerStream _streamData;
+	TokenizerReadFn _readFn = nullptr;
+	TokenizerWriteFn _writeFn = nullptr;
+	TokenizerSkipFn _skipFn = nullptr;
+	TokenizerSeekFn _seekFn = nullptr;
+	TokenizerTellFn _tellFn = nullptr;
+	TokenizerEofFn _eofFn = nullptr;
+	uint8 _atLineEnd;
+	TokenizerMacros *_macros;
+	PathTools *_paths;
 
 	Tokenizer();
 
@@ -132,35 +132,34 @@ public:
 };
 
 struct NameListNode {
-	char name[32];
-	void *data;
-	NameListNode *prev;
-	NameListNode *next;
+	char name[32] = {};
+	void *data = nullptr;
+	NameListNode *prev = nullptr;
+	NameListNode *next = nullptr;
 };
 
 struct TokenizerMacro : public NameListNode {
-	int32 paramCount;
-	char params[16][32];
-	int32 bodyCapacity;
-	int32 bodyLength;
-	char *body;
+	int32 paramCount = 0;
+	char params[16][32] = {};
+	int32 bodyCapacity = 0;
+	int32 bodyLength = 0;
+	char *body = nullptr;
 };
 
 struct TokenizerFrame {
-	TokenizerMacro *macro;
-	Tokenizer *owner;
+	TokenizerMacro *macro = nullptr;
+	Tokenizer *owner = nullptr;
 	Tokenizer tokenizer;
-	TokenizerStream *savedStream;
-	int field58;
-	char params[16][64];
+	TokenizerStream *savedStream = nullptr;
+	char params[16][64] = {};
 };
 
 class NameList {
 public:
-	int32 count;
-	NameListNode *head;
-	NameListNode *tail;
-	void **indexTable;
+	int32 _count = 0;
+	NameListNode *_head = nullptr;
+	NameListNode *_tail = nullptr;
+	void **_indexTable = nullptr;
 
 	int append(NameListNode *node, const char *name);
 };
@@ -171,16 +170,16 @@ public:
 		kMaxFrames = 128
 	};
 
-	NameList macros;
-	TokenizerFrame *macroFrames;
-	int32 macroDepth;
-	int32 macroMaxParams;
-	int32 macroMaxDepth;
-	int macrosEnabled;
-	int macroDebug;
-	int macroChar;
-	int paramChar;
-	int stringChar;
+	NameList _macros;
+	TokenizerFrame *_macroFrames;
+	int32 _macroDepth;
+	int32 _macroMaxParams;
+	int32 _macroMaxDepth;
+	int _macrosEnabled;
+	int _macroDebug;
+	int _macroChar;
+	int _paramChar;
+	int _stringChar;
 
 	TokenizerMacros();
 	~TokenizerMacros();

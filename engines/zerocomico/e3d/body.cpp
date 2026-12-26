@@ -29,18 +29,16 @@
 namespace ZeroComico {
 namespace E3d {
 
-namespace {
+static const int kMeshPartTag = kTagMesh;
+static const int kDummyPartTag = kTagDummyPart;
+static const int32 kChunkEnd = -4864;
+static const int32 kRangeMarker = -252702156;
 
-const int kMeshPartTag = kTagMesh;
-const int kDummyPartTag = kTagDummyPart;
-const int32 kChunkEnd = -4864;
-const int32 kRangeMarker = -252702156;
-
-int32 readInt32(const void *data) {
+static int32 readInt32(const void *data) {
 	return (int32)READ_LE_UINT32(static_cast<const uint8 *>(data));
 }
 
-float readFloat32(const void *data) {
+static float readFloat32(const void *data) {
 	uint32 bits = READ_LE_UINT32(static_cast<const uint8 *>(data));
 	float value;
 
@@ -49,44 +47,42 @@ float readFloat32(const void *data) {
 	return value;
 }
 
-float readKeyFloat(const float *data, int index) {
+static float readKeyFloat(const float *data, int index) {
 	return readFloat32(data + index);
 }
 
-Animation *findAnimation(Body *body, const char *animationName) {
-	Animation *animation = body->animationHead;
+static Animation *findAnimation(Body *body, const char *animationName) {
+	Animation *animation = body->_animationHead;
 	while (animation) {
-		if (!scumm_stricmp(animationName, animation->name))
+		if (!scumm_stricmp(animationName, animation->_name))
 			return animation;
 
-		animation = static_cast<Animation *>(animation->nextLink);
+		animation = static_cast<Animation *>(animation->_nextLink);
 	}
 
 	return nullptr;
 }
 
-SequenceNode *appendSequenceNode(LinkedList *list, Animation *animation) {
+static SequenceNode *appendSequenceNode(LinkedList *list, Animation *animation) {
 	SequenceNode *node = new SequenceNode();
 
 	node->animation = animation;
 
-	if (list->head) {
-		list->tail->next = node;
-		node->prev = list->tail;
+	if (list->_head) {
+		list->_tail->next = node;
+		node->prev = list->_tail;
 		node->next = nullptr;
-		list->tail = node;
-		list->count++;
+		list->_tail = node;
+		list->_count++;
 	} else {
-		list->head = node;
-		list->tail = node;
+		list->_head = node;
+		list->_tail = node;
 		node->next = nullptr;
 		node->prev = nullptr;
-		list->count = 1;
+		list->_count = 1;
 	}
 
 	return node;
-}
-
 }
 
 float *ScalarTrack::setFirstTangent(float *first, float *second, float *third) {
@@ -120,14 +116,14 @@ float *ScalarTrack::setTwoKeyTangentIn(float *first, float *second) {
 }
 
 void ScalarTrack::freeKeys() {
-	if ((flags & 1) == 0 && keys)
-		free(keys);
+	if ((_flags & 1) == 0 && _keys)
+		free(_keys);
 }
 
 float *ScalarTrack::load(int full, int count, float *data, int rebase, int firstFrame, int lastFrame) {
 	float *cursor = data;
 
-	keyCount = count;
+	_keyCount = count;
 
 	if (count <= 0)
 		return nullptr;
@@ -135,18 +131,18 @@ float *ScalarTrack::load(int full, int count, float *data, int rebase, int first
 	if (!data)
 		return nullptr;
 
-	keys = static_cast<float *>(malloc(28 * count));
-	if (!keys)
+	_keys = static_cast<float *>(malloc(28 * count));
+	if (!_keys)
 		return nullptr;
 
-	startFrame = firstFrame;
+	_startFrame = firstFrame;
 
-	float *key = keys;
+	float *key = _keys;
 
 	if (full) {
-		for (int i = 0; i < keyCount; i++) {
+		for (int i = 0; i < _keyCount; i++) {
 			if ((double)firstFrame == readKeyFloat(cursor, 0))
-				startIndex = i;
+				_startIndex = i;
 
 			for (int j = 0; j < 5; j++)
 				key[j] = readKeyFloat(cursor, j);
@@ -155,11 +151,11 @@ float *ScalarTrack::load(int full, int count, float *data, int rebase, int first
 			cursor += 5;
 		}
 	} else {
-		for (int i = 0; i < keyCount; i++) {
+		for (int i = 0; i < _keyCount; i++) {
 			memset(key, 0, 28);
 
 			if ((double)firstFrame == readKeyFloat(cursor, 0))
-				startIndex = i;
+				_startIndex = i;
 
 			key[0] = readKeyFloat(cursor, 0);
 			key[4] = readKeyFloat(cursor, 1);
@@ -168,22 +164,22 @@ float *ScalarTrack::load(int full, int count, float *data, int rebase, int first
 		}
 	}
 
-	valueDelta = keys[7 * keyCount - 3] - keys[4];
+	_valueDelta = _keys[7 * _keyCount - 3] - _keys[4];
 	buildTangents();
 
 	return cursor;
 }
 
 int ScalarTrack::buildTangents() {
-	int result = keyCount;
-	float *key = keys;
+	int result = _keyCount;
+	float *key = _keys;
 
-	if (keyCount > 1) {
+	if (_keyCount > 1) {
 		if (result <= 2) {
 			setTwoKeyTangentOut(key, key + 7);
-			setTwoKeyTangentIn(keys, keys + 7);
+			setTwoKeyTangentIn(_keys, _keys + 7);
 
-			return keyCount;
+			return _keyCount;
 		}
 
 		int index = 1;
@@ -206,33 +202,33 @@ int ScalarTrack::buildTangents() {
 
 				*(cursor - 13) = factors[0] * previousDelta + nextDelta * factors[1];
 				*(cursor - 12) = factors[3] * nextDelta + factors[2] * previousDelta;
-			} while (index < keyCount - 1);
+			} while (index < _keyCount - 1);
 		}
 
-		setFirstTangent(keys, keys + 7, keys + 14);
+		setFirstTangent(_keys, _keys + 7, _keys + 14);
 
-		float *end = keys + 7 * keyCount;
+		float *end = _keys + 7 * _keyCount;
 
 		setLastTangent(end - 21, end - 14, end - 7);
 
-		return keyCount;
+		return _keyCount;
 	}
 
 	return result;
 }
 
 int ScalarTrack::reset() {
-	if (keyCount > 1) {
-		keyTime = 0.0f;
-		keyDuration = (float)(int)(int64)(keys[7 * startIndex + 7] - keys[7 * startIndex]);
-		currentKey = keys + 7 * startIndex;
+	if (_keyCount > 1) {
+		_keyTime = 0.0f;
+		_keyDuration = (float)(int)(int64)(_keys[7 * _startIndex + 7] - _keys[7 * _startIndex]);
+		_currentKey = _keys + 7 * _startIndex;
 
 		return 1;
 	}
 
-	if (keyCount) {
-		keyTime = 0.0f;
-		keyDuration = 0.0f;
+	if (_keyCount) {
+		_keyTime = 0.0f;
+		_keyDuration = 0.0f;
 
 		return 1;
 	}
@@ -241,12 +237,12 @@ int ScalarTrack::reset() {
 }
 
 int ScalarTrack::evaluate(float *out, float step) {
-	if (keyCount > 1) {
-		float *current = currentKey;
+	if (_keyCount > 1) {
+		float *current = _currentKey;
 		float *next = current + 7;
 
-		if (keyTime >= (double)keyDuration) {
-			float *end = keys + 7 * keyCount;
+		if (_keyTime >= (double)_keyDuration) {
+			float *end = _keys + 7 * _keyCount;
 			if (next >= end) {
 				*out = *(end - 3);
 
@@ -254,57 +250,57 @@ int ScalarTrack::evaluate(float *out, float step) {
 			}
 
 			current += 7;
-			keyTime = keyTime - keyDuration;
-			currentKey = next;
+			_keyTime = _keyTime - _keyDuration;
+			_currentKey = next;
 			next += 7;
-			if (next >= keys + 7 * keyCount) {
-				keyDuration = 1.0f;
-				*out = keys[7 * keyCount - 3];
+			if (next >= _keys + 7 * _keyCount) {
+				_keyDuration = 1.0f;
+				*out = _keys[7 * _keyCount - 3];
 
 				return 0;
 			}
 
-			keyDuration = (float)(int)(int64)(*next - *current);
+			_keyDuration = (float)(int)(int64)(*next - *current);
 		}
 
-		float t = 1.0f;
+		float fraction = 1.0f;
 
-		if (keyDuration == 0.0f)
+		if (_keyDuration == 0.0f)
 			warning("ScalarTrack::evaluate(): zero key duration");
 		else
-			t = keyTime / keyDuration;
+			fraction = _keyTime / _keyDuration;
 
-		if (t > 1.0f)
-			t = 1.0f;
+		if (fraction > 1.0f)
+			fraction = 1.0f;
 
-		if (keyDuration == 1.0f)
-			t = 0.0f;
+		if (_keyDuration == 1.0f)
+			fraction = 0.0f;
 
-		keyTime = step + keyTime;
+		_keyTime = step + _keyTime;
 
-		float squared = t * t;
-		float cubed = squared * t;
+		float squared = fraction * fraction;
+		float cubed = squared * fraction;
 		float twiceCubed = cubed + cubed;
 		float triple = squared * 3.0f;
 		float basisStart = twiceCubed - triple + 1.0f;
 		float basisEnd = triple - twiceCubed;
-		float value = (cubed - squared) * next[5] + (t + (cubed - (squared + squared))) * current[6] + basisEnd * next[4] + basisStart * current[4];
+		float value = (cubed - squared) * next[5] + (fraction + (cubed - (squared + squared))) * current[6] + basisEnd * next[4] + basisStart * current[4];
 
 		*out = value;
-		lastValue = value;
+		_lastValue = value;
 
 		return 1;
 	}
 
-	if (keyCount)
-		*out = keys[4];
+	if (_keyCount)
+		*out = _keys[4];
 
 	return 0;
 }
 
 void *ScalarTrack::shareFrom(void *destination) {
 	memcpy(destination, this, sizeof(ScalarTrack));
-	static_cast<ScalarTrack *>(destination)->flags |= 1;
+	static_cast<ScalarTrack *>(destination)->_flags |= 1;
 
 	return destination;
 }
@@ -369,8 +365,8 @@ float *Vec3Track::setTwoKeyTangentIn(float *first, float *second) {
 }
 
 void Vec3Track::freeKeys() {
-	if ((flags & 1) == 0 && keys)
-		free(keys);
+	if ((_flags & 1) == 0 && _keys)
+		free(_keys);
 }
 
 float *Vec3Track::load(int full, int count, float *data, int rebase, int firstFrame, int lastFrame) {
@@ -385,24 +381,24 @@ float *Vec3Track::load(int full, int count, float *data, int rebase, int firstFr
 	if (!data)
 		return nullptr;
 
-	keyCount = count;
-	keys = static_cast<float *>(malloc(52 * count));
-	if (!keys)
+	_keyCount = count;
+	_keys = static_cast<float *>(malloc(52 * count));
+	if (!_keys)
 		return nullptr;
 
-	memset(keys, 0, 52 * keyCount);
-	startFrame = firstFrame;
-	firstValue.set(readKeyFloat(data, 4), readKeyFloat(data, 5), readKeyFloat(data, 6));
+	memset(_keys, 0, 52 * _keyCount);
+	_startFrame = firstFrame;
+	_firstValue.set(readKeyFloat(data, 4), readKeyFloat(data, 5), readKeyFloat(data, 6));
 
-	float *key = keys;
+	float *key = _keys;
 
 	if (full) {
 		if (rebase) {
 			float *cursor = data;
 
-			for (int i = 0; i < keyCount; i++) {
+			for (int i = 0; i < _keyCount; i++) {
 				if ((double)firstFrame == readKeyFloat(cursor, 0)) {
-					startIndex = i;
+					_startIndex = i;
 					offset.set(readKeyFloat(cursor, 4), readKeyFloat(cursor, 5), readKeyFloat(cursor, 6));
 				}
 
@@ -412,17 +408,17 @@ float *Vec3Track::load(int full, int count, float *data, int rebase, int firstFr
 			offset.set(0.0f, 0.0f, 0.0f);
 		}
 
-		for (int i = 0; i < keyCount; i++) {
+		for (int i = 0; i < _keyCount; i++) {
 			for (int j = 0; j < 7; j++)
 				key[j] = readKeyFloat(data, j);
 
-			key[4] -= offset.x;
-			key[5] -= offset.y;
-			key[6] -= offset.z;
+			key[4] -= offset._x;
+			key[5] -= offset._y;
+			key[6] -= offset._z;
 
 			float frame = (double)firstFrame;
 			if (readKeyFloat(data, 0) == frame)
-				startIndex = i;
+				_startIndex = i;
 
 			key += 13;
 			data += 7;
@@ -431,9 +427,9 @@ float *Vec3Track::load(int full, int count, float *data, int rebase, int firstFr
 		if (rebase) {
 			float *cursor = data;
 
-			for (int i = 0; i < keyCount; i++) {
+			for (int i = 0; i < _keyCount; i++) {
 				if ((double)firstFrame == readKeyFloat(cursor, 0)) {
-					startIndex = i;
+					_startIndex = i;
 					offset.set(readKeyFloat(cursor, 1), readKeyFloat(cursor, 2), readKeyFloat(cursor, 3));
 				}
 
@@ -443,7 +439,7 @@ float *Vec3Track::load(int full, int count, float *data, int rebase, int firstFr
 			offset.set(0.0f, 0.0f, 0.0f);
 		}
 
-		for (int i = 0; i < keyCount; i++) {
+		for (int i = 0; i < _keyCount; i++) {
 			Vec3 value;
 			Vec3 rebased;
 
@@ -451,9 +447,9 @@ float *Vec3Track::load(int full, int count, float *data, int rebase, int firstFr
 			key[0] = readKeyFloat(start, 0);
 			value.set(readKeyFloat(start, 1), readKeyFloat(start, 2), readKeyFloat(start, 3));
 			value.sub(&rebased, &offset);
-			key[4] = rebased.x;
-			key[5] = rebased.y;
-			key[6] = rebased.z;
+			key[4] = rebased._x;
+			key[5] = rebased._y;
+			key[6] = rebased._z;
 			key += 13;
 			start += 4;
 		}
@@ -464,18 +460,18 @@ float *Vec3Track::load(int full, int count, float *data, int rebase, int firstFr
 	Vec3 delta;
 	Vec3 unit;
 
-	last.set(keys[13 * keyCount - 9], keys[13 * keyCount - 8], keys[13 * keyCount - 7]);
-	first.set(keys[4], keys[5], keys[6]);
+	last.set(_keys[13 * _keyCount - 9], _keys[13 * _keyCount - 8], _keys[13 * _keyCount - 7]);
+	first.set(_keys[4], _keys[5], _keys[6]);
 	last.sub(&delta, &first);
 
-	float lengthSquared = delta.y * delta.y + delta.z * delta.z + delta.x * delta.x;
+	float lengthSquared = delta._y * delta._y + delta._z * delta._z + delta._x * delta._x;
 	if (lengthSquared == 0.0f)
-		length = 0.0f;
+		_length = 0.0f;
 	else
-		length = (float)sqrt(lengthSquared);
+		_length = (float)sqrt(lengthSquared);
 
 	delta.normalizeTo(&unit);
-	direction = unit;
+	_direction = unit;
 	buildTangents();
 
 	if (full)
@@ -485,15 +481,15 @@ float *Vec3Track::load(int full, int count, float *data, int rebase, int firstFr
 }
 
 int Vec3Track::buildTangents() {
-	int result = keyCount;
-	float *key = keys;
+	int result = _keyCount;
+	float *key = _keys;
 
-	if (keyCount > 1) {
+	if (_keyCount > 1) {
 		if (result <= 2) {
 			setTwoKeyTangentOut(key, key + 13);
-			setTwoKeyTangentIn(keys, keys + 13);
+			setTwoKeyTangentIn(_keys, _keys + 13);
 
-			return keyCount;
+			return _keyCount;
 		}
 
 		int index = 1;
@@ -530,33 +526,33 @@ int Vec3Track::buildTangents() {
 
 				*(cursor - 21) = previousDeltaZ * factors[0] + nextDeltaZ * factors[1];
 				*(cursor - 18) = factors[3] * nextDeltaZ + factors[2] * previousDeltaZ;
-			} while (index < keyCount - 1);
+			} while (index < _keyCount - 1);
 		}
 
-		setFirstTangent(keys, keys + 13, keys + 26);
+		setFirstTangent(_keys, _keys + 13, _keys + 26);
 
-		float *end = keys + 13 * keyCount;
+		float *end = _keys + 13 * _keyCount;
 
 		setLastTangent(end - 39, end - 26, end - 13);
 
-		return keyCount;
+		return _keyCount;
 	}
 
 	return result;
 }
 
 int Vec3Track::reset() {
-	if (keyCount > 1) {
-		keyTime = 0.0f;
-		keyDuration = (float)(int)(int64)(keys[13 * startIndex + 13] - keys[13 * startIndex]);
-		currentKey = keys + 13 * startIndex;
+	if (_keyCount > 1) {
+		_keyTime = 0.0f;
+		_keyDuration = (float)(int)(int64)(_keys[13 * _startIndex + 13] - _keys[13 * _startIndex]);
+		_currentKey = _keys + 13 * _startIndex;
 
 		return 1;
 	}
 
-	if (keyCount) {
-		keyTime = 0.0f;
-		keyDuration = 0.0f;
+	if (_keyCount) {
+		_keyTime = 0.0f;
+		_keyDuration = 0.0f;
 
 		return 1;
 	}
@@ -565,17 +561,17 @@ int Vec3Track::reset() {
 }
 
 int Vec3Track::advance(int frames) {
-	if (keyCount > 1) {
-		int target = startFrame + frames;
+	if (_keyCount > 1) {
+		int target = _startFrame + frames;
 		int index = 0;
 
 		if (target > 0) {
-			if ((double)target > keys[13 * keyCount - 13])
-				target = (int64)keys[13 * keyCount - 13];
+			if ((double)target > _keys[13 * _keyCount - 13])
+				target = (int64)_keys[13 * _keyCount - 13];
 
-			index = keyCount - 2;
+			index = _keyCount - 2;
 			if (index >= 0) {
-				float *cursor = &keys[13 * index];
+				float *cursor = &_keys[13 * index];
 
 				do {
 					float frame = (float)target;
@@ -593,16 +589,16 @@ int Vec3Track::advance(int frames) {
 			index = 0;
 		}
 
-		keyTime = (double)target - keys[13 * index];
-		keyDuration = (float)(int)(int64)(keys[13 * index + 13] - keys[13 * index]);
-		currentKey = keys + 13 * index;
+		_keyTime = (double)target - _keys[13 * index];
+		_keyDuration = (float)(int)(int64)(_keys[13 * index + 13] - _keys[13 * index]);
+		_currentKey = _keys + 13 * index;
 
 		return 1;
 	}
 
-	if (keyCount) {
-		keyTime = 0.0f;
-		keyDuration = 0.0f;
+	if (_keyCount) {
+		_keyTime = 0.0f;
+		_keyDuration = 0.0f;
 
 		return 1;
 	}
@@ -611,19 +607,19 @@ int Vec3Track::advance(int frames) {
 }
 
 int Vec3Track::evaluate(float *out, float step) {
-	if (keyCount > 1) {
-		float *current = currentKey;
+	if (_keyCount > 1) {
+		float *current = _currentKey;
 		float *next = current + 13;
 
-		if (keyTime >= (double)keyDuration) {
-			float *end = keys + 13 * keyCount;
+		if (_keyTime >= (double)_keyDuration) {
+			float *end = _keys + 13 * _keyCount;
 			bool finished = next >= end;
 			if (!finished) {
 				current += 13;
-				keyTime = keyTime - keyDuration;
-				currentKey = next;
+				_keyTime = _keyTime - _keyDuration;
+				_currentKey = next;
 				next += 13;
-				end = keys + 13 * keyCount;
+				end = _keys + 13 * _keyCount;
 				finished = next >= end;
 			}
 
@@ -633,51 +629,51 @@ int Vec3Track::evaluate(float *out, float step) {
 				out[0] = last[0];
 				out[1] = last[1];
 				out[2] = last[2];
-				keyDuration = 0.0f;
-				keyTime = 0.0f;
+				_keyDuration = 0.0f;
+				_keyTime = 0.0f;
 
 				return 0;
 			}
 
-			keyDuration = (float)(int)(int64)(*next - *current);
+			_keyDuration = (float)(int)(int64)(*next - *current);
 		}
 
-		float t = 1.0f;
+		float fraction = 1.0f;
 
-		if (keyDuration == 0.0f)
+		if (_keyDuration == 0.0f)
 			warning("Vec3Track::evaluate(): zero key duration");
 		else
-			t = keyTime / keyDuration;
+			fraction = _keyTime / _keyDuration;
 
-		if (t > 1.0f)
-			t = 1.0f;
+		if (fraction > 1.0f)
+			fraction = 1.0f;
 
-		if (keyDuration == 1.0f)
-			t = 0.0f;
+		if (_keyDuration == 1.0f)
+			fraction = 0.0f;
 
-		keyTime = step + keyTime;
+		_keyTime = step + _keyTime;
 
-		float squared = t * t;
-		float cubed = squared * t;
+		float squared = fraction * fraction;
+		float cubed = squared * fraction;
 		float twiceCubed = cubed + cubed;
 		float triple = squared * 3.0f;
 		float basisStart = twiceCubed - triple + 1.0f;
 		float basisEnd = triple - twiceCubed;
-		float tangentInWeight = t + (cubed - (squared + squared));
+		float tangentInWeight = fraction + (cubed - (squared + squared));
 		float tangentOutWeight = cubed - squared;
 
 		out[0] = tangentOutWeight * next[7] + tangentInWeight * current[10] + basisEnd * next[4] + basisStart * current[4];
 		out[1] = tangentOutWeight * next[8] + tangentInWeight * current[11] + basisEnd * next[5] + basisStart * current[5];
 		out[2] = tangentOutWeight * next[9] + tangentInWeight * current[12] + basisEnd * next[6] + basisStart * current[6];
-		currentValue.set(out[0], out[1], out[2]);
+		_currentValue.set(out[0], out[1], out[2]);
 
 		return 1;
 	}
 
-	if (keyCount) {
-		out[0] = keys[4];
-		out[1] = keys[5];
-		out[2] = keys[6];
+	if (_keyCount) {
+		out[0] = _keys[4];
+		out[1] = _keys[5];
+		out[2] = _keys[6];
 	}
 
 	return 0;
@@ -685,7 +681,7 @@ int Vec3Track::evaluate(float *out, float step) {
 
 void *Vec3Track::shareFrom(void *destination) {
 	memcpy(destination, this, sizeof(Vec3Track));
-	static_cast<Vec3Track *>(destination)->flags |= 1;
+	static_cast<Vec3Track *>(destination)->_flags |= 1;
 
 	return destination;
 }
@@ -706,31 +702,31 @@ int QuatTrack::computeTangent(float *previous, float *current, float *next) {
 	float nextY = 0.0f;
 	float nextZ = 0.0f;
 
-	currentAxisAngle.x = current[4];
-	currentAxisAngle.y = current[5];
-	currentAxisAngle.z = current[6];
-	currentAxisAngle.w = current[7];
+	currentAxisAngle._x = current[4];
+	currentAxisAngle._y = current[5];
+	currentAxisAngle._z = current[6];
+	currentAxisAngle._w = current[7];
 	currentQuat[0] = current[8];
 	currentQuat[1] = current[9];
 	currentQuat[2] = current[10];
 	currentQuat[3] = current[11];
 	previousAxisAngle = currentAxisAngle;
-	previousLog.x = 0.0f;
-	previousLog.y = 0.0f;
-	previousLog.z = 0.0f;
-	previousLog.w = 0.0f;
+	previousLog._x = 0.0f;
+	previousLog._y = 0.0f;
+	previousLog._z = 0.0f;
+	previousLog._w = 0.0f;
 	nextLog = previousLog;
 	nextQuat = previousLog;
 
 	if (previous) {
-		previousAxisAngle.x = previous[4];
-		previousAxisAngle.y = previous[5];
-		previousAxisAngle.z = previous[6];
-		previousAxisAngle.w = previous[7];
-		previousLog.x = previous[8];
-		previousLog.y = previous[9];
-		previousLog.z = previous[10];
-		previousLog.w = previous[11];
+		previousAxisAngle._x = previous[4];
+		previousAxisAngle._y = previous[5];
+		previousAxisAngle._z = previous[6];
+		previousAxisAngle._w = previous[7];
+		previousLog._x = previous[8];
+		previousLog._y = previous[9];
+		previousLog._z = previous[10];
+		previousLog._w = previous[11];
 	}
 
 	if (next) {
@@ -738,40 +734,40 @@ int QuatTrack::computeTangent(float *previous, float *current, float *next) {
 		nextY = next[5];
 		nextZ = next[6];
 		nextAngle = next[7];
-		nextQuat.x = next[8];
-		nextQuat.y = next[9];
-		nextQuat.z = next[10];
-		nextQuat.w = next[11];
+		nextQuat._x = next[8];
+		nextQuat._y = next[9];
+		nextQuat._z = next[10];
+		nextQuat._w = next[11];
 	}
 
 	if (previous) {
-		if (fabs(currentAxisAngle.w - previousAxisAngle.w) <= 6.283184307179586) {
+		if (fabs(currentAxisAngle._w - previousAxisAngle._w) <= 6.283184307179586) {
 			working = previousLog;
 			if (working.dot(currentQuat) < 0.0)
 				working.conjugateNormalized();
 
-			previousLog.logDifference(&working.x, currentQuat);
+			previousLog.logDifference(&working._x, currentQuat);
 		} else {
-			previousLog.x = current[4];
-			previousLog.y = current[5];
-			previousLog.z = current[6];
-			previousLog.w = 0.0f;
+			previousLog._x = current[4];
+			previousLog._y = current[5];
+			previousLog._z = current[6];
+			previousLog._w = 0.0f;
 			previousLog.log();
 		}
 	}
 
 	if (next) {
-		if (fabs(nextAngle - currentAxisAngle.w) <= 6.283184307179586) {
+		if (fabs(nextAngle - currentAxisAngle._w) <= 6.283184307179586) {
 			working = nextQuat;
 			if (working.dot(currentQuat) < 0.0)
 				working.conjugateNormalized();
 
-			nextLog.logDifference(currentQuat, &working.x);
+			nextLog.logDifference(currentQuat, &working._x);
 		} else {
-			nextLog.y = nextY;
-			nextLog.w = 0.0f;
-			nextLog.x = nextX;
-			nextLog.z = nextZ;
+			nextLog._y = nextY;
+			nextLog._w = 0.0f;
+			nextLog._x = nextX;
+			nextLog._z = nextZ;
 			nextLog.log();
 		}
 	}
@@ -816,26 +812,26 @@ int QuatTrack::computeTangent(float *previous, float *current, float *next) {
 	Quaternion expIn;
 	Quaternion expOut;
 
-	tangentIn.x = (nextLog.x * coefficientD + previousLog.x * coefficientC) * 0.5f;
-	tangentOut.x = (nextLog.x * coefficientB + previousLog.x * coefficientA) * 0.5f;
-	tangentIn.y = (nextLog.y * coefficientD + previousLog.y * coefficientC) * 0.5f;
-	tangentOut.y = (nextLog.y * coefficientB + previousLog.y * coefficientA) * 0.5f;
-	tangentIn.z = (nextLog.z * coefficientD + previousLog.z * coefficientC) * 0.5f;
-	tangentOut.z = (nextLog.z * coefficientB + previousLog.z * coefficientA) * 0.5f;
-	tangentIn.w = (nextLog.w * coefficientD + previousLog.w * coefficientC) * 0.5f;
+	tangentIn._x = (nextLog._x * coefficientD + previousLog._x * coefficientC) * 0.5f;
+	tangentOut._x = (nextLog._x * coefficientB + previousLog._x * coefficientA) * 0.5f;
+	tangentIn._y = (nextLog._y * coefficientD + previousLog._y * coefficientC) * 0.5f;
+	tangentOut._y = (nextLog._y * coefficientB + previousLog._y * coefficientA) * 0.5f;
+	tangentIn._z = (nextLog._z * coefficientD + previousLog._z * coefficientC) * 0.5f;
+	tangentOut._z = (nextLog._z * coefficientB + previousLog._z * coefficientA) * 0.5f;
+	tangentIn._w = (nextLog._w * coefficientD + previousLog._w * coefficientC) * 0.5f;
 	expIn = tangentIn;
-	tangentOut.w = (nextLog.w * coefficientB + previousLog.w * coefficientA) * 0.5f;
+	tangentOut._w = (nextLog._w * coefficientB + previousLog._w * coefficientA) * 0.5f;
 	expIn.exp();
 	expOut = tangentOut;
 	expOut.exp();
-	reinterpret_cast<Quaternion *>(current + 12)->multiply(currentQuat, &expIn.x);
+	reinterpret_cast<Quaternion *>(current + 12)->multiply(currentQuat, &expIn._x);
 
-	return reinterpret_cast<Quaternion *>(current + 16)->multiply(currentQuat, &expOut.x);
+	return reinterpret_cast<Quaternion *>(current + 16)->multiply(currentQuat, &expOut._x);
 }
 
 void QuatTrack::freeKeys() {
-	if ((flags & 1) == 0 && keys)
-		free(keys);
+	if ((_flags & 1) == 0 && _keys)
+		free(_keys);
 }
 
 void *QuatTrack::load(int full, int count, void *data, int firstFrame, int lastFrame) {
@@ -848,26 +844,26 @@ void *QuatTrack::load(int full, int count, void *data, int firstFrame, int lastF
 	if (!data)
 		return nullptr;
 
-	keyCount = count;
-	keys = static_cast<float *>(malloc(80 * count));
-	startFrame = firstFrame;
-	startIndex = 0;
+	_keyCount = count;
+	_keys = static_cast<float *>(malloc(80 * count));
+	_startFrame = firstFrame;
+	_startIndex = 0;
 
-	if (!keys)
+	if (!_keys)
 		return nullptr;
 
-	float *key = keys;
+	float *key = _keys;
 
 	if (full) {
-		for (int i = 0; i < keyCount; i++) {
+		for (int i = 0; i < _keyCount; i++) {
 			for (int j = 0; j < 8; j++)
 				key[j] = readFloat32(source + 4 * j);
 
 			key += 20;
 			source += 32;
 		}
-	} else if (keyCount > 0) {
-		for (int i = 0; i < keyCount; i++) {
+	} else if (_keyCount > 0) {
+		for (int i = 0; i < _keyCount; i++) {
 			memset(key, 0, 80);
 			key[0] = readFloat32(start);
 			key[4] = readFloat32(start + 4);
@@ -881,25 +877,25 @@ void *QuatTrack::load(int full, int count, void *data, int firstFrame, int lastF
 
 	int index = 0;
 
-	if (keyCount - 1 > 0) {
+	if (_keyCount - 1 > 0) {
 		int offset = 0;
 
 		do {
-			if ((double)firstFrame == keys[offset])
-				startIndex = index;
+			if ((double)firstFrame == _keys[offset])
+				_startIndex = index;
 
 			index++;
 
-			float duration = keys[offset + 20] - keys[offset];
+			float duration = _keys[offset + 20] - _keys[offset];
 
 			offset += 20;
-			keys[offset - 20] = duration;
-		} while (index < keyCount - 1);
+			_keys[offset - 20] = duration;
+		} while (index < _keyCount - 1);
 	}
 
-	keys[20 * index] = keys[20 * startIndex];
+	_keys[20 * index] = _keys[20 * _startIndex];
 	buildTangents();
-	reinterpret_cast<Quaternion *>(keys + 20 * startIndex + 8)->toMatrix(currentMatrix.m);
+	reinterpret_cast<Quaternion *>(_keys + 20 * _startIndex + 8)->toMatrix(_currentMatrix._m);
 
 	if (full)
 		return const_cast<uint8 *>(source);
@@ -908,20 +904,20 @@ void *QuatTrack::load(int full, int count, void *data, int firstFrame, int lastF
 }
 
 void QuatTrack::buildTangents() {
-	int count = keyCount;
-	float *key = keys;
+	int count = _keyCount;
+	float *key = _keys;
 
-	if (keyCount >= 1) {
+	if (_keyCount >= 1) {
 		Quaternion running;
 		Quaternion step;
 		Matrix3 initial;
 		float axis[3];
 		int accumulated = 0;
 
-		running.x = 0.0f;
-		running.y = 0.0f;
-		running.z = 0.0f;
-		running.w = 1.0f;
+		running._x = 0.0f;
+		running._y = 0.0f;
+		running._z = 0.0f;
+		running._w = 1.0f;
 		initial.fromAxisAngle(key[4], key[5], key[6], key[7]);
 
 		int remaining = count - 1;
@@ -940,33 +936,33 @@ void QuatTrack::buildTangents() {
 
 				float rawAngle = *cursor;
 
-				if (remaining == keyCount - 1)
+				if (remaining == _keyCount - 1)
 					accumulated = (int64)rawAngle;
 				else
 					accumulated += (int64)rawAngle;
 
 				*cursor = (float)accumulated;
-				running.multiply(&step.x, &running.x);
-				cursor[1] = running.x;
-				cursor[2] = running.y;
-				cursor[3] = running.z;
-				cursor[4] = running.w;
+				running.multiply(&step._x, &running._x);
+				cursor[1] = running._x;
+				cursor[2] = running._y;
+				cursor[3] = running._z;
+				cursor[4] = running._w;
 				cursor += 20;
 				previousRemaining = remaining;
 				remaining--;
 			} while (previousRemaining > 0);
 		}
 
-		if (keyCount != 1) {
-			float *keyStart = keys;
+		if (_keyCount != 1) {
+			float *keyStart = _keys;
 
-			if (keyCount <= 2) {
+			if (_keyCount <= 2) {
 				computeTangent(nullptr, keyStart, keyStart + 20);
-				computeTangent(keys, keys + 20 * keyCount - 20, nullptr);
+				computeTangent(_keys, _keys + 20 * _keyCount - 20, nullptr);
 			} else {
 				int index = 1;
 
-				if (keyCount - 1 > 1) {
+				if (_keyCount - 1 > 1) {
 					float *current = keyStart + 20;
 
 					do {
@@ -974,29 +970,29 @@ void QuatTrack::buildTangents() {
 						index++;
 						keyStart += 20;
 						current += 20;
-					} while (index < keyCount - 1);
+					} while (index < _keyCount - 1);
 				}
 
-				computeTangent(nullptr, keys, keys + 20);
-				computeTangent(keys + 20 * keyCount - 40, keys + 20 * keyCount - 20, nullptr);
+				computeTangent(nullptr, _keys, _keys + 20);
+				computeTangent(_keys + 20 * _keyCount - 40, _keys + 20 * _keyCount - 20, nullptr);
 			}
 		}
 	}
 }
 
 int QuatTrack::reset() {
-	if (keyCount > 1) {
-		keyTime = 0.0f;
-		keyDuration = (float)(int64)keys[20 * startIndex];
-		currentKey = keys + 20 * startIndex;
-		reinterpret_cast<Quaternion *>(currentKey + 8)->toMatrix(startMatrix.m);
+	if (_keyCount > 1) {
+		_keyTime = 0.0f;
+		_keyDuration = (float)(int64)_keys[20 * _startIndex];
+		_currentKey = _keys + 20 * _startIndex;
+		reinterpret_cast<Quaternion *>(_currentKey + 8)->toMatrix(_startMatrix._m);
 
 		return 1;
 	}
 
-	if (keyCount) {
-		keyTime = 0.0f;
-		keyDuration = 0.0f;
+	if (_keyCount) {
+		_keyTime = 0.0f;
+		_keyDuration = 0.0f;
 
 		return 1;
 	}
@@ -1016,16 +1012,16 @@ int QuatTrack::resetAndStep(int frames) {
 }
 
 int QuatTrack::evaluate(float *out, float step) {
-	if (keyCount <= 1) {
-		if (keyCount)
-			reinterpret_cast<Quaternion *>(keys + 8)->toMatrix(out);
+	if (_keyCount <= 1) {
+		if (_keyCount)
+			reinterpret_cast<Quaternion *>(_keys + 8)->toMatrix(out);
 		else
 			reinterpret_cast<Matrix3 *>(out)->setIdentity();
 
 		return 0;
 	}
 
-	float *current = currentKey;
+	float *current = _currentKey;
 	float *next = current + 20;
 	float from[4];
 	float to[4];
@@ -1033,23 +1029,23 @@ int QuatTrack::evaluate(float *out, float step) {
 	Quaternion blendedB;
 	Quaternion result;
 	double spin;
-	float t;
+	float fraction;
 
-	if (keyTime >= (double)keyDuration) {
-		if (next < keys + 20 * keyCount) {
+	if (_keyTime >= (double)_keyDuration) {
+		if (next < _keys + 20 * _keyCount) {
 			current += 20;
-			keyTime = keyTime - keyDuration;
-			currentKey = next;
+			_keyTime = _keyTime - _keyDuration;
+			_currentKey = next;
 			next += 20;
-			if (next >= keys + 20 * keyCount) {
-				keyDuration = 0.0f;
+			if (next >= _keys + 20 * _keyCount) {
+				_keyDuration = 0.0f;
 				reinterpret_cast<Quaternion *>(current + 8)->toMatrix(out);
-				memcpy(startMatrix.m, out, sizeof(startMatrix.m));
+				memcpy(_startMatrix._m, out, sizeof(_startMatrix._m));
 
 				return 1;
 			}
 
-			keyDuration = (float)(int64)current[0];
+			_keyDuration = (float)(int64)current[0];
 		} else {
 			from[0] = current[-12];
 			from[1] = current[-11];
@@ -1071,9 +1067,9 @@ int QuatTrack::evaluate(float *out, float step) {
 
 			blendedA.slerp(from, to, spinFloat, 1.0f);
 			blendedB.slerp(current - 4, current + 12, spinFloat, 1.0f);
-			result.slerp(&blendedA.x, &blendedB.x, 0.0f, 0.0f);
+			result.slerp(&blendedA._x, &blendedB._x, 0.0f, 0.0f);
 			result.toMatrix(out);
-			memcpy(startMatrix.m, out, sizeof(startMatrix.m));
+			memcpy(_startMatrix._m, out, sizeof(_startMatrix._m));
 
 			return 0;
 		}
@@ -1081,18 +1077,18 @@ int QuatTrack::evaluate(float *out, float step) {
 
 	float ratio = 1.0f;
 
-	if (keyDuration == 0.0f)
+	if (_keyDuration == 0.0f)
 		warning("QuatTrack::evaluate(): zero key duration");
 	else
-		ratio = keyTime / keyDuration;
+		ratio = _keyTime / _keyDuration;
 
-	t = ratio;
+	fraction = ratio;
 
 	if (ratio > 1.0f)
-		t = 1.0f;
+		fraction = 1.0f;
 
-	if (keyDuration == 1.0f)
-		t = 0.0f;
+	if (_keyDuration == 1.0f)
+		fraction = 0.0f;
 
 	from[0] = current[8];
 	from[1] = current[9];
@@ -1112,25 +1108,25 @@ int QuatTrack::evaluate(float *out, float step) {
 
 	float spinFloat = (float)spin;
 
-	blendedA.slerp(from, to, spinFloat, t);
-	blendedB.slerp(current + 16, next + 12, spinFloat, t);
+	blendedA.slerp(from, to, spinFloat, fraction);
+	blendedB.slerp(current + 16, next + 12, spinFloat, fraction);
 
-	float blendWeight = ((1.0f - t) + (1.0f - t)) * t;
+	float blendWeight = ((1.0f - fraction) + (1.0f - fraction)) * fraction;
 
-	result.slerp(&blendedA.x, &blendedB.x, 0.0f, blendWeight);
+	result.slerp(&blendedA._x, &blendedB._x, 0.0f, blendWeight);
 	result.toMatrix(out);
-	keyTime = step + keyTime;
-	if (keyTime < keyDuration)
+	_keyTime = step + _keyTime;
+	if (_keyTime < _keyDuration)
 		return 1;
 
-	memcpy(startMatrix.m, out, sizeof(startMatrix.m));
+	memcpy(_startMatrix._m, out, sizeof(_startMatrix._m));
 
 	return 1;
 }
 
 void *QuatTrack::shareFrom(void *destination) {
 	memcpy(destination, this, sizeof(QuatTrack));
-	static_cast<QuatTrack *>(destination)->flags |= 1;
+	static_cast<QuatTrack *>(destination)->_flags |= 1;
 
 	return destination;
 }
@@ -1208,11 +1204,11 @@ Property *PropertyLink::resolveProperty(Scene *scene, List *properties, const ch
 bool PropertyLink::create(Scene *scene, List *properties, const char *targetName, char *modeText, const char *sourceName) {
 	Property *target = resolveProperty(scene, properties, targetName);
 	if (!target)
-		scene->api->debugLog.error("LINK_ERROR: '%s' is not a valid property!", targetName);
+		scene->_api->_debugLog.error("LINK_ERROR: '%s' is not a valid property!", targetName);
 
 	Property *source = resolveProperty(scene, properties, sourceName);
 	if (!source)
-		scene->api->debugLog.error("LINK_ERROR: '%s' is not a valid property!", sourceName);
+		scene->_api->_debugLog.error("LINK_ERROR: '%s' is not a valid property!", sourceName);
 
 	if (!target) {
 		warning("PropertyLink::create(): property %s not found", targetName);
@@ -1220,41 +1216,41 @@ bool PropertyLink::create(Scene *scene, List *properties, const char *targetName
 		return false;
 	}
 
-	target->source = source;
+	target->_source = source;
 
 	if (*modeText == '[') {
-		sscanf(modeText, "[%f|%f]", &target->rangeMin, &target->rangeMax);
+		sscanf(modeText, "[%f|%f]", &target->_rangeMin, &target->_rangeMax);
 	} else {
-		target->rangeMin = 0.0f;
-		target->rangeMax = 30000.0f;
+		target->_rangeMin = 0.0f;
+		target->_rangeMax = 30000.0f;
 
 		if (!scumm_stricmp(modeText, "to"))
-			target->mode = 1;
+			target->_mode = 1;
 		else if (!scumm_stricmp(modeText, "copy"))
-			target->mode = 1;
+			target->_mode = 1;
 		else if (!scumm_stricmp(modeText, "assign"))
-			target->mode = 1;
+			target->_mode = 1;
 		else if (!scumm_stricmp(modeText, "multiplicate"))
-			target->mode = 2;
+			target->_mode = 2;
 		else if (!scumm_stricmp(modeText, "add"))
-			target->mode = 3;
+			target->_mode = 3;
 	}
 
 	if (!source)
 		return false;
 
-	void *node = scene->links.newNode(const_cast<char *>(target->name), target);
+	void *node = scene->_links.newNode(const_cast<char *>(target->_name), target);
 
-	scene->links.append(node, 0);
+	scene->_links.append(node, 0);
 
 	return true;
 }
 
 int *Property::toBool(float low, float high) {
-	float *floatValue = static_cast<float *>(value);
+	float *floatValue = static_cast<float *>(_value);
 
-	if (typeCode > 196612) {
-		if (typeCode == 262156) {
+	if (_typeCode > 196612) {
+		if (_typeCode == 262156) {
 			float lengthSquared = floatValue[0] * floatValue[0] + floatValue[1] * floatValue[1] + floatValue[2] * floatValue[2];
 			float length;
 
@@ -1264,200 +1260,200 @@ int *Property::toBool(float low, float high) {
 				length = (float)sqrt(lengthSquared);
 
 			if (length > low && length <= high)
-				boolResult = 1;
+				_boolResult = 1;
 			else
-				boolResult = 0;
+				_boolResult = 0;
 
-			return &boolResult;
+			return &_boolResult;
 		}
 
-		if (typeCode == 327716) {
-			boolResult = 1;
+		if (_typeCode == 327716) {
+			_boolResult = 1;
 
-			return &boolResult;
+			return &_boolResult;
 		}
 
 		return nullptr;
 	}
 
-	if (typeCode == 196612) {
-		int32 intValue = *static_cast<int32 *>(value);
+	if (_typeCode == 196612) {
+		int32 intValue = *static_cast<int32 *>(_value);
 
-		boolResult = intValue > (int64)low && intValue <= (int64)high;
+		_boolResult = intValue > (int64)low && intValue <= (int64)high;
 
-		return &boolResult;
+		return &_boolResult;
 	}
 
-	if (typeCode == 65540)
-		return static_cast<int *>(value);
+	if (_typeCode == 65540)
+		return static_cast<int *>(_value);
 
-	if (typeCode != 131076)
+	if (_typeCode != 131076)
 		return nullptr;
 
 	if (*floatValue > low && *floatValue <= high)
-		boolResult = 1;
+		_boolResult = 1;
 	else
-		boolResult = 0;
+		_boolResult = 0;
 
-	return &boolResult;
+	return &_boolResult;
 }
 
 float *Property::toFloat() {
-	float *floatValue = static_cast<float *>(value);
+	float *floatValue = static_cast<float *>(_value);
 
-	if (typeCode > 196612) {
-		if (typeCode == 262156) {
+	if (_typeCode > 196612) {
+		if (_typeCode == 262156) {
 			float lengthSquared = floatValue[0] * floatValue[0] + floatValue[1] * floatValue[1] + floatValue[2] * floatValue[2];
 			if (lengthSquared == 0.0f)
-				floatResult = 0.0f;
+				_floatResult = 0.0f;
 			else
-				floatResult = (float)sqrt(lengthSquared);
+				_floatResult = (float)sqrt(lengthSquared);
 
-			return &floatResult;
+			return &_floatResult;
 		}
 
-		if (typeCode == 327716) {
-			floatResult = 1.0f;
+		if (_typeCode == 327716) {
+			_floatResult = 1.0f;
 
-			return &floatResult;
+			return &_floatResult;
 		}
-	} else if (typeCode == 196612) {
-		floatResult = (float)*static_cast<int32 *>(value);
+	} else if (_typeCode == 196612) {
+		_floatResult = (float)*static_cast<int32 *>(_value);
 
-		return &floatResult;
-	} else if (typeCode == 65540) {
-		if (*static_cast<int32 *>(value))
-			floatResult = 1.0f;
+		return &_floatResult;
+	} else if (_typeCode == 65540) {
+		if (*static_cast<int32 *>(_value))
+			_floatResult = 1.0f;
 		else
-			floatResult = 0.0f;
+			_floatResult = 0.0f;
 
-		return &floatResult;
+		return &_floatResult;
 	}
 
 	return floatValue;
 }
 
 int *Property::toInt() {
-	float *floatValue = static_cast<float *>(value);
+	float *floatValue = static_cast<float *>(_value);
 
-	if (typeCode > 196612) {
-		if (typeCode == 262156) {
+	if (_typeCode > 196612) {
+		if (_typeCode == 262156) {
 			float lengthSquared = floatValue[0] * floatValue[0] + floatValue[1] * floatValue[1] + floatValue[2] * floatValue[2];
 			if (lengthSquared == 0.0f)
-				intResult = (int64)0.0f;
+				_intResult = (int64)0.0f;
 			else
-				intResult = (int64)(float)sqrt(lengthSquared);
+				_intResult = (int64)(float)sqrt(lengthSquared);
 
-			return &intResult;
+			return &_intResult;
 		}
 
-		if (typeCode == 327716) {
-			intResult = 1;
+		if (_typeCode == 327716) {
+			_intResult = 1;
 
-			return &intResult;
+			return &_intResult;
 		}
-	} else if (typeCode != 196612) {
-		if (typeCode == 65540) {
-			intResult = *static_cast<int32 *>(value) != 0;
+	} else if (_typeCode != 196612) {
+		if (_typeCode == 65540) {
+			_intResult = *static_cast<int32 *>(_value) != 0;
 
-			return &intResult;
+			return &_intResult;
 		}
 
-		if (typeCode == 131076) {
-			intResult = (int64)*floatValue;
+		if (_typeCode == 131076) {
+			_intResult = (int64)*floatValue;
 
-			return &intResult;
+			return &_intResult;
 		}
 	}
 
-	return static_cast<int *>(value);
+	return static_cast<int *>(_value);
 }
 
 Vec3 *Property::toVec3() {
-	Vec3 *result = static_cast<Vec3 *>(value);
+	Vec3 *result = static_cast<Vec3 *>(_value);
 	float scalar;
 
-	if (typeCode > 196612) {
-		if (typeCode == 327716) {
+	if (_typeCode > 196612) {
+		if (_typeCode == 327716) {
 			Vec3 forward;
 			Vec3 rotated;
 
 			forward.set(0.0f, 0.0f, -1.0f);
-			forward.mulMat3To(&rotated, static_cast<Matrix3 *>(value));
-			vec3Result = rotated;
+			forward.mulMat3To(&rotated, static_cast<Matrix3 *>(_value));
+			_vec3Result = rotated;
 
-			return &vec3Result;
+			return &_vec3Result;
 		}
 
 		return result;
 	}
 
-	switch (typeCode) {
+	switch (_typeCode) {
 	case 196612:
-		scalar = (float)*static_cast<int32 *>(value);
+		scalar = (float)*static_cast<int32 *>(_value);
 		break;
 	case 65540:
-		if (*static_cast<int32 *>(value))
+		if (*static_cast<int32 *>(_value))
 			scalar = 1.0f;
 		else
 			scalar = 0.0f;
 
 		break;
 	case 131076:
-		scalar = *static_cast<float *>(value);
+		scalar = *static_cast<float *>(_value);
 		break;
 	default:
 		return result;
 	}
 
-	vec3Result.x = scalar;
-	vec3Result.y = scalar;
-	vec3Result.z = scalar;
+	_vec3Result._x = scalar;
+	_vec3Result._y = scalar;
+	_vec3Result._z = scalar;
 
-	return &vec3Result;
+	return &_vec3Result;
 }
 
 int *Property::toRotation() {
-	float *floatValue = static_cast<float *>(value);
+	float *floatValue = static_cast<float *>(_value);
 
-	if (typeCode > 196612) {
-		if (typeCode == 262156) {
+	if (_typeCode > 196612) {
+		if (_typeCode == 262156) {
 			float angleZ = (float)(floatValue[2] * 6.283185307179586);
 			float angleY = (float)(floatValue[1] * 6.283185307179586);
 			float angleX = (float)(*floatValue * 6.283185307179586);
 
-			matrixResult.fromEuler(angleX, angleY, angleZ);
+			_matrixResult.fromEuler(angleX, angleY, angleZ);
 
-			return reinterpret_cast<int *>(&matrixResult);
+			return reinterpret_cast<int *>(&_matrixResult);
 		}
 
-		if (typeCode == 327716)
-			return static_cast<int *>(value);
-	} else if (typeCode == 196612) {
-		float scalar = (float)*static_cast<int32 *>(value);
+		if (_typeCode == 327716)
+			return static_cast<int *>(_value);
+	} else if (_typeCode == 196612) {
+		float scalar = (float)*static_cast<int32 *>(_value);
 
-		matrixResult.setIdentity();
+		_matrixResult.setIdentity();
 
 		for (int i = 0; i < 9; i++)
-			matrixResult.m[i] = scalar * matrixResult.m[i];
+			_matrixResult._m[i] = scalar * _matrixResult._m[i];
 
-		return reinterpret_cast<int *>(&matrixResult);
-	} else if (typeCode == 65540) {
-		if (*static_cast<int32 *>(value))
-			matrixResult.setIdentity();
+		return reinterpret_cast<int *>(&_matrixResult);
+	} else if (_typeCode == 65540) {
+		if (*static_cast<int32 *>(_value))
+			_matrixResult.setIdentity();
 		else
-			matrixResult.setZero();
+			_matrixResult.setZero();
 
-		return reinterpret_cast<int *>(&matrixResult);
-	} else if (typeCode == 131076) {
+		return reinterpret_cast<int *>(&_matrixResult);
+	} else if (_typeCode == 131076) {
 		float scalar = *floatValue;
 
-		matrixResult.setIdentity();
+		_matrixResult.setIdentity();
 
 		for (int i = 0; i < 9; i++)
-			matrixResult.m[i] = scalar * matrixResult.m[i];
+			_matrixResult._m[i] = scalar * _matrixResult._m[i];
 
-		return reinterpret_cast<int *>(&matrixResult);
+		return reinterpret_cast<int *>(&_matrixResult);
 	}
 
 	return nullptr;
@@ -1487,32 +1483,32 @@ int *Property::convert(int targetType, float low, float high) {
 }
 
 uint32 PropertyLink::step() {
-	if (!source) {
-		warning("PropertyLink::step(): link %s has no source", name);
+	if (!_source) {
+		warning("PropertyLink::step(): link %s has no source", _name);
 
 		return 0;
 	}
 
-	int *result = source->convert(typeCode, rangeMin, rangeMax);
+	int *result = _source->convert(_typeCode, _rangeMin, _rangeMax);
 	if (!result) {
-		warning("PropertyLink::step(): cannot convert the source of %s", name);
+		warning("PropertyLink::step(): cannot convert the source of %s", _name);
 
 		return 0;
 	}
 
-	if (mode == 2) {
-		if (typeCode > 262156) {
-			if (typeCode == 327716) {
-				Matrix3 *matrix = static_cast<Matrix3 *>(value);
+	if (_mode == 2) {
+		if (_typeCode > 262156) {
+			if (_typeCode == 327716) {
+				Matrix3 *matrix = static_cast<Matrix3 *>(_value);
 				float product[9];
 
 				matrix->product(product, reinterpret_cast<float *>(result));
 				memcpy(matrix, product, sizeof(Matrix3));
 			}
 		} else {
-			switch (typeCode) {
+			switch (_typeCode) {
 			case 262156: {
-				Vec3 *vector = static_cast<Vec3 *>(value);
+				Vec3 *vector = static_cast<Vec3 *>(_value);
 				Vec3 crossed;
 
 				vector->cross(&crossed, reinterpret_cast<Vec3 *>(result));
@@ -1521,11 +1517,11 @@ uint32 PropertyLink::step() {
 				break;
 			}
 			case 131076:
-				*static_cast<float *>(value) = *static_cast<float *>(value) * *reinterpret_cast<float *>(result);
+				*static_cast<float *>(_value) = *static_cast<float *>(_value) * *reinterpret_cast<float *>(result);
 
 				break;
 			case 196612:
-				*static_cast<int32 *>(value) *= *result;
+				*static_cast<int32 *>(_value) *= *result;
 
 				break;
 			default:
@@ -1536,29 +1532,29 @@ uint32 PropertyLink::step() {
 		return 0;
 	}
 
-	if (mode != 3) {
-		memcpy(value, result, (uint16)typeCode);
+	if (_mode != 3) {
+		memcpy(_value, result, (uint16)_typeCode);
 
 		return 0;
 	}
 
-	if (typeCode <= 262156) {
-		if (typeCode != 262156) {
-			if (typeCode == 131076)
-				*static_cast<float *>(value) = *static_cast<float *>(value) + *reinterpret_cast<float *>(result);
-			else if (typeCode == 196612)
-				*static_cast<int32 *>(value) += *result;
+	if (_typeCode <= 262156) {
+		if (_typeCode != 262156) {
+			if (_typeCode == 131076)
+				*static_cast<float *>(_value) = *static_cast<float *>(_value) + *reinterpret_cast<float *>(result);
+			else if (_typeCode == 196612)
+				*static_cast<int32 *>(_value) += *result;
 
 			return 0;
 		}
 
-		Vec3 *vector = static_cast<Vec3 *>(value);
+		Vec3 *vector = static_cast<Vec3 *>(_value);
 		Vec3 sum;
 
 		vector->add(&sum, reinterpret_cast<Vec3 *>(result));
 		*vector = sum;
-	} else if (typeCode == 327716) {
-		Matrix3 *matrix = static_cast<Matrix3 *>(value);
+	} else if (_typeCode == 327716) {
+		Matrix3 *matrix = static_cast<Matrix3 *>(_value);
 		float sum[9];
 
 		matrix->add(sum, reinterpret_cast<float *>(result));
@@ -1569,75 +1565,74 @@ uint32 PropertyLink::step() {
 }
 
 Property::Property(const char *propertyName, int propertyType, void *propertyValue) {
-	unk4 = nullptr;
-	next = nullptr;
-	prev = nullptr;
-	name = propertyName;
-	typeCode = propertyType;
-	value = propertyValue;
-	rangeMin = -32000.0f;
-	rangeMax = 32000.0f;
-	source = nullptr;
-	mode = 0;
-	boolResult = 0;
-	floatResult = 0.0f;
-	intResult = 0;
-	vec3Result.set(0.0f, 0.0f, 0.0f);
-	matrixResult.setZero();
+	_listValue = nullptr;
+	_next = nullptr;
+	_prev = nullptr;
+	_name = propertyName;
+	_typeCode = propertyType;
+	_value = propertyValue;
+	_rangeMin = -32000.0f;
+	_rangeMax = 32000.0f;
+	_source = nullptr;
+	_mode = 0;
+	_boolResult = 0;
+	_floatResult = 0.0f;
+	_intResult = 0;
+	_vec3Result.set(0.0f, 0.0f, 0.0f);
+	_matrixResult.setZero();
 }
 
 BodyPart::BodyPart() {
-	name[0] = 0;
-	tag = 0;
-	prevLink = nullptr;
-	nextLink = nullptr;
-	api = nullptr;
-	flags = 0;
-	kindTag = 0;
-	animationCount = 0;
-	animationCapacity = 0;
-	animationHead = nullptr;
-	animationTail = nullptr;
-	animationTable = nullptr;
-	positionPointer = nullptr;
-	matrixPointer = nullptr;
-	offset.set(0.0f, 0.0f, 0.0f);
-	matrix.setIdentity();
-	fractionalTime = 0.0f;
-	hookFunction = nullptr;
-	hookData = nullptr;
-	unk0090 = nullptr;
-	lookAtData = nullptr;
-	poseCallback = nullptr;
-	currentAnimationTable = nullptr;
-	object = nullptr;
-	objectName = nullptr;
-	parent = nullptr;
-	body = nullptr;
-	owner = nullptr;
+	_name[0] = 0;
+	_tag = 0;
+	_prevLink = nullptr;
+	_nextLink = nullptr;
+	_api = nullptr;
+	_flags = 0;
+	_kindTag = 0;
+	_animationCount = 0;
+	_animationCapacity = 0;
+	_animationHead = nullptr;
+	_animationTail = nullptr;
+	_animationTable = nullptr;
+	_positionPointer = nullptr;
+	_matrixPointer = nullptr;
+	_offset.set(0.0f, 0.0f, 0.0f);
+	_matrix.setIdentity();
+	_fractionalTime = 0.0f;
+	_hookFunction = nullptr;
+	_hookData = nullptr;
+	_lookAtData = nullptr;
+	_poseCallback = nullptr;
+	_currentAnimationTable = nullptr;
+	_object = nullptr;
+	_objectName = nullptr;
+	_parent = nullptr;
+	_body = nullptr;
+	_owner = nullptr;
 }
 
 int BodyPart::buildAnimationIndex() {
-	if (animationCount) {
-		if (animationCapacity < animationCount || !animationTable) {
-			if (animationTable)
-				free(animationTable);
+	if (_animationCount) {
+		if (_animationCapacity < _animationCount || !_animationTable) {
+			if (_animationTable)
+				free(_animationTable);
 
-			animationTable = static_cast<PartAnimation **>(malloc(sizeof(PartAnimation *) * animationCount));
-			animationCapacity = animationCount;
+			_animationTable = static_cast<PartAnimation **>(malloc(sizeof(PartAnimation *) * _animationCount));
+			_animationCapacity = _animationCount;
 		}
 
-		PartAnimation *animation = animationHead;
-		PartAnimation **entry = animationTable;
+		PartAnimation *animation = _animationHead;
+		PartAnimation **entry = _animationTable;
 
 		while (animation) {
 			*entry = animation;
-			animation = static_cast<PartAnimation *>(animation->nextLink);
+			animation = static_cast<PartAnimation *>(animation->_nextLink);
 			entry++;
 		}
 	}
 
-	currentAnimationTable = animationTable;
+	_currentAnimationTable = _animationTable;
 
 	return 1;
 }
@@ -1651,11 +1646,11 @@ int BodyPart::copyLinks(MeshPart *source) {
 }
 
 int MeshPart::copyLinks(MeshPart *source) {
-	object = source->object;
-	matrixPointer = source->matrixPointer;
-	positionPointer = source->positionPointer;
-	owner = source->owner;
-	objectName = source->objectName;
+	_object = source->_object;
+	_matrixPointer = source->_matrixPointer;
+	_positionPointer = source->_positionPointer;
+	_owner = source->_owner;
+	_objectName = source->_objectName;
 
 	return 1;
 }
@@ -1663,32 +1658,32 @@ int MeshPart::copyLinks(MeshPart *source) {
 void *MeshPart::newAnimation() {
 	MeshPartAnimation *animation = new MeshPartAnimation();
 
-	animation->api = api;
+	animation->_api = _api;
 
 	return animation;
 }
 
 int MeshPart::buildAnimationIndex() {
-	if (animationCount) {
-		if (animationCapacity < animationCount || !animationTable) {
-			if (animationTable)
-				free(animationTable);
+	if (_animationCount) {
+		if (_animationCapacity < _animationCount || !_animationTable) {
+			if (_animationTable)
+				free(_animationTable);
 
-			animationTable = static_cast<PartAnimation **>(malloc(sizeof(PartAnimation *) * animationCount));
-			animationCapacity = animationCount;
+			_animationTable = static_cast<PartAnimation **>(malloc(sizeof(PartAnimation *) * _animationCount));
+			_animationCapacity = _animationCount;
 		}
 
-		PartAnimation *animation = animationHead;
-		PartAnimation **entry = animationTable;
+		PartAnimation *animation = _animationHead;
+		PartAnimation **entry = _animationTable;
 
 		while (animation) {
 			*entry = animation;
-			animation = static_cast<PartAnimation *>(animation->nextLink);
+			animation = static_cast<PartAnimation *>(animation->_nextLink);
 			entry++;
 		}
 	}
 
-	currentAnimationTable = animationTable;
+	_currentAnimationTable = _animationTable;
 
 	return 1;
 }
@@ -1701,29 +1696,29 @@ int MeshPart::getAnimationInfo(int index, Animation *animation, float *scale) {
 	if (!scaleValues)
 		scaleValues = defaultScale;
 
-	if (index >= animationCount)
+	if (index >= _animationCount)
 		return 0;
 
-	if (!animationCount) {
+	if (!_animationCount) {
 		partAnimation = nullptr;
 	} else {
-		int position = index % animationCount;
+		int position = index % _animationCount;
 
-		if (animationTable) {
-			partAnimation = static_cast<MeshPartAnimation *>(animationTable[position]);
+		if (_animationTable) {
+			partAnimation = static_cast<MeshPartAnimation *>(_animationTable[position]);
 		} else {
-			partAnimation = static_cast<MeshPartAnimation *>(animationHead);
+			partAnimation = static_cast<MeshPartAnimation *>(_animationHead);
 
 			int walked = 0;
 			while (partAnimation && position != walked) {
-				partAnimation = static_cast<MeshPartAnimation *>(partAnimation->nextLink);
+				partAnimation = static_cast<MeshPartAnimation *>(partAnimation->_nextLink);
 				walked++;
 			}
 		}
 	}
 
 	if (!partAnimation) {
-		warning("MeshPart::getAnimationInfo(): animation %d of %s not found", index, name);
+		warning("MeshPart::getAnimationInfo(): animation %d of %s not found", index, _name);
 
 		return 0;
 	}
@@ -1731,16 +1726,16 @@ int MeshPart::getAnimationInfo(int index, Animation *animation, float *scale) {
 	float endPoint[3] = { 0.0f, 0.0f, 0.0f };
 	float startPoint[3] = { 0.0f, 0.0f, 0.0f };
 
-	partAnimation->position.reset();
-	partAnimation->position.evaluate(startPoint, 1.0f);
+	partAnimation->_position.reset();
+	partAnimation->_position.evaluate(startPoint, 1.0f);
 
-	int lastFrame = animation->frameCount - 1;
+	int lastFrame = animation->_frameCount - 1;
 
 	startPoint[0] = startPoint[0] * scaleValues[0];
 	startPoint[1] = startPoint[1] * scaleValues[1];
 	startPoint[2] = startPoint[2] * scaleValues[2];
-	partAnimation->position.advance(lastFrame);
-	partAnimation->position.evaluate(endPoint, 1.0f);
+	partAnimation->_position.advance(lastFrame);
+	partAnimation->_position.evaluate(endPoint, 1.0f);
 	endPoint[0] = endPoint[0] * scaleValues[0];
 	endPoint[1] = endPoint[1] * scaleValues[1];
 	endPoint[2] = endPoint[2] * scaleValues[2];
@@ -1756,89 +1751,88 @@ int MeshPart::getAnimationInfo(int index, Animation *animation, float *scale) {
 	else
 		distance = (float)sqrt(lengthSquared);
 
-	animation->distance = distance;
-	partAnimation->position.reset();
-	animation->direction = partAnimation->position.direction;
-	animation->startPosition = partAnimation->position.firstValue;
-	animation->startPosition.x = scaleValues[0] * animation->startPosition.x;
-	animation->startPosition.y = animation->startPosition.y * scaleValues[1];
-	animation->startPosition.z = animation->startPosition.z * scaleValues[2];
-	animation->startMatrix = partAnimation->rotation.currentMatrix;
+	animation->_distance = distance;
+	partAnimation->_position.reset();
+	animation->_direction = partAnimation->_position._direction;
+	animation->_startPosition = partAnimation->_position._firstValue;
+	animation->_startPosition._x = scaleValues[0] * animation->_startPosition._x;
+	animation->_startPosition._y = animation->_startPosition._y * scaleValues[1];
+	animation->_startPosition._z = animation->_startPosition._z * scaleValues[2];
+	animation->_startMatrix = partAnimation->_rotation._currentMatrix;
 
 	return 1;
 }
 
 int MeshPart::cloneInto(Scene *scene, const char *suffix) {
-	Mesh *mesh = static_cast<Mesh *>(owner);
-	char *cloneName = Scene::makeCloneName(api, mesh->name, suffix);
-	ObjectNode *existing = scene->meshes.head;
+	Mesh *mesh = static_cast<Mesh *>(_owner);
+	char *cloneName = Scene::makeCloneName(_api, mesh->_name, suffix);
+	ObjectNode *existing = scene->_meshes.head;
 	while (existing) {
-		if (!scumm_stricmp(cloneName, existing->name))
+		if (!scumm_stricmp(cloneName, existing->_name))
 			return 0;
 
-		existing = existing->nextLink;
+		existing = existing->_nextLink;
 	}
 
 	Mesh *clone = mesh->clone(scene, cloneName, const_cast<char *>(suffix), nullptr);
 	if (!clone) {
-		warning("MeshPart::cloneInto(): cannot clone mesh %s", mesh->name);
+		warning("MeshPart::cloneInto(): cannot clone mesh %s", mesh->_name);
 
 		return 0;
 	}
 
-	if (scene->meshes.head) {
-		scene->meshes.tail->nextLink = clone;
-		clone->prevLink = scene->meshes.tail;
-		clone->nextLink = nullptr;
-		scene->meshes.tail = clone;
-		scene->meshes.count++;
+	if (scene->_meshes.head) {
+		scene->_meshes.tail->_nextLink = clone;
+		clone->_prevLink = scene->_meshes.tail;
+		clone->_nextLink = nullptr;
+		scene->_meshes.tail = clone;
+		scene->_meshes.count++;
 	} else {
-		scene->meshes.head = clone;
-		scene->meshes.tail = clone;
-		clone->nextLink = nullptr;
-		clone->prevLink = nullptr;
-		scene->meshes.count = 1;
+		scene->_meshes.head = clone;
+		scene->_meshes.tail = clone;
+		clone->_nextLink = nullptr;
+		clone->_prevLink = nullptr;
+		scene->_meshes.count = 1;
 	}
 
 	return 1;
 }
 
 int MeshPart::copyAnimations(BodyPart *destination) {
-	MeshPartAnimation *animation = static_cast<MeshPartAnimation *>(animationHead);
+	MeshPartAnimation *animation = static_cast<MeshPartAnimation *>(_animationHead);
 	while (animation) {
 		MeshPartAnimation *copy = static_cast<MeshPartAnimation *>(newAnimation());
 
-		animation->position.shareFrom(&copy->position);
-		animation->scale.shareFrom(&copy->scale);
-		animation->rotation.shareFrom(&copy->rotation);
-		copy->visibilityState = animation->visibilityState;
-		copy->visibilityCount = animation->visibilityCount;
-		copy->visibilityFrames = animation->visibilityFrames;
-		copy->visibilityCursor = animation->visibilityCursor;
-		copy->unk0134 = animation->unk0134;
-		copy->morphCount = animation->morphCount;
-		copy->morphIndex = animation->morphIndex;
-		copy->morphTime = animation->morphTime;
-		copy->morphPreviousFrame = animation->morphPreviousFrame;
-		copy->morphMesh = animation->morphMesh;
-		copy->morphs = animation->morphs;
-		strncpy(copy->name, animation->name, 32);
+		animation->_position.shareFrom(&copy->_position);
+		animation->_scale.shareFrom(&copy->_scale);
+		animation->_rotation.shareFrom(&copy->_rotation);
+		copy->_visibilityState = animation->_visibilityState;
+		copy->_visibilityCount = animation->_visibilityCount;
+		copy->_visibilityFrames = animation->_visibilityFrames;
+		copy->_visibilityCursor = animation->_visibilityCursor;
+		copy->_morphCount = animation->_morphCount;
+		copy->_morphIndex = animation->_morphIndex;
+		copy->_morphTime = animation->_morphTime;
+		copy->_morphPreviousFrame = animation->_morphPreviousFrame;
+		copy->_morphMesh = animation->_morphMesh;
+		copy->_morphs = animation->_morphs;
+		Common::strlcpy(copy->_name, animation->_name, sizeof(copy->_name));
 
-		if (destination->animationHead) {
-			destination->animationTail->nextLink = copy;
-			copy->prevLink = destination->animationTail;
-			copy->nextLink = nullptr;
-			destination->animationTail = copy;
-			destination->animationCount++;
+		if (destination->_animationHead) {
+			destination->_animationTail->_nextLink = copy;
+			copy->_prevLink = destination->_animationTail;
+			copy->_nextLink = nullptr;
+			destination->_animationTail = copy;
+			destination->_animationCount++;
 		} else {
-			destination->animationHead = copy;
-			destination->animationTail = copy;
-			copy->nextLink = nullptr;
-			copy->prevLink = nullptr;
-			destination->animationCount = 1;
+			destination->_animationHead = copy;
+			destination->_animationTail = copy;
+			copy->_nextLink = nullptr;
+			copy->_prevLink = nullptr;
+			destination->_animationCount = 1;
 		}
 
-		animation = static_cast<MeshPartAnimation *>(animation->nextLink);
+		animation = static_cast<MeshPartAnimation *>(animation->_nextLink);
 	}
 
 	destination->buildAnimationIndex();
@@ -1847,160 +1841,159 @@ int MeshPart::copyAnimations(BodyPart *destination) {
 }
 
 int MeshPart::resetAnimation(int index, int flag) {
-	Mesh *mesh = static_cast<Mesh *>(owner);
+	Mesh *mesh = static_cast<Mesh *>(_owner);
 
-	mesh->flags2 |= 0x40;
+	mesh->_flags2 |= 0x40;
 
-	if (index >= animationCount)
+	if (index >= _animationCount)
 		return 1;
 
-	MeshPartAnimation *animation = static_cast<MeshPartAnimation *>(currentAnimationTable[index]);
+	MeshPartAnimation *animation = static_cast<MeshPartAnimation *>(_currentAnimationTable[index]);
 
-	animation->position.reset();
-	animation->scale.reset();
-	animation->rotation.reset();
+	animation->_position.reset();
+	animation->_scale.reset();
+	animation->_rotation.reset();
 
-	if (animation->visibilityCount) {
-		animation->unk0134 = 0;
-		animation->visibilityCursor = 0;
-		animation->visibilityState = 1;
+	if (animation->_visibilityCount) {
+		animation->_visibilityCursor = 0;
+		animation->_visibilityState = 1;
 		mesh->clearFlags(1);
 	}
 
-	Morph *morphs = animation->morphs;
+	Morph *morphs = animation->_morphs;
 	if (morphs) {
-		animation->morphIndex = 0;
-		animation->morphPreviousFrame = 0.0f;
-		animation->morphTime = 0.0f;
-		animation->morphMesh = mesh;
+		animation->_morphIndex = 0;
+		animation->_morphPreviousFrame = 0.0f;
+		animation->_morphTime = 0.0f;
+		animation->_morphMesh = mesh;
 
 		if (!morphs->mesh) {
-			Scene *scene = api->currentScene;
-			MeshPartAnimation *other = static_cast<MeshPartAnimation *>(animationHead);
+			Scene *scene = _api->_currentScene;
+			MeshPartAnimation *other = static_cast<MeshPartAnimation *>(_animationHead);
 			while (other) {
-				if (other->morphs) {
-					for (int i = 0; i < other->morphCount; i++) {
-						other->morphs[i].mesh = scene->findMesh(other->morphs[i].meshName);
-						if (!other->morphs[i].mesh)
-							api->debugLog.showMessage("Error! Mesh %s not Found in Morphing KeyFrame of %s object", other->morphs[i].meshName, name);
+				if (other->_morphs) {
+					for (int i = 0; i < other->_morphCount; i++) {
+						other->_morphs[i].mesh = scene->findMesh(other->_morphs[i].meshName);
+						if (!other->_morphs[i].mesh)
+							_api->_debugLog.showMessage("Error! Mesh %s not Found in Morphing KeyFrame of %s object", other->_morphs[i].meshName, _name);
 					}
 				}
 
-				other = static_cast<MeshPartAnimation *>(other->nextLink);
+				other = static_cast<MeshPartAnimation *>(other->_nextLink);
 			}
 		}
 	}
 
-	fractionalTime = 0.0f;
+	_fractionalTime = 0.0f;
 
 	return 1;
 }
 
 int MeshPart::update(int index, int time, int frameCount, float step) {
-	Mesh *mesh = static_cast<Mesh *>(owner);
+	Mesh *mesh = static_cast<Mesh *>(_owner);
 	int animationIndex = index;
 	bool wrapped = false;
 
-	if (index >= animationCount)
+	if (index >= _animationCount)
 		animationIndex = 0;
 
 	if (step < 1.0f) {
-		float sum = step + fractionalTime;
+		float sum = step + _fractionalTime;
 
-		fractionalTime = sum;
+		_fractionalTime = sum;
 
 		if (!(sum < 1.0f)) {
 			wrapped = true;
-			fractionalTime = sum - 1.0f;
+			_fractionalTime = sum - 1.0f;
 		}
 	} else {
 		wrapped = true;
 	}
 
-	MeshPartAnimation *animation = static_cast<MeshPartAnimation *>(currentAnimationTable[animationIndex]);
+	MeshPartAnimation *animation = static_cast<MeshPartAnimation *>(_currentAnimationTable[animationIndex]);
 	Vec3 translation;
 	Vec3 rotated;
 
 	translation.set(0.0f, 0.0f, 0.0f);
-	animation->position.evaluate(&translation.x, step);
-	animation->scale.evaluate(&mesh->scale.x, step);
+	animation->_position.evaluate(&translation._x, step);
+	animation->_scale.evaluate(&mesh->_scale._x, step);
 
-	if (parent && parent->matrixPointer) {
+	if (_parent && _parent->_matrixPointer) {
 		Matrix3 rotation;
 
-		animation->rotation.evaluate(rotation.m, step);
-		rotation.scaleDiagonal(&mesh->scale.x);
-		reinterpret_cast<Matrix3 *>(matrixPointer)->multiply(parent->matrixPointer, rotation.m);
-		translation.mulMat3To(&rotated, reinterpret_cast<Matrix3 *>(parent->matrixPointer));
-		*reinterpret_cast<Vec3 *>(positionPointer) = rotated;
-		reinterpret_cast<Vec3 *>(positionPointer)->addAssign(reinterpret_cast<Vec3 *>(parent->positionPointer));
+		animation->_rotation.evaluate(rotation._m, step);
+		rotation.scaleDiagonal(&mesh->_scale._x);
+		reinterpret_cast<Matrix3 *>(_matrixPointer)->multiply(_parent->_matrixPointer, rotation._m);
+		translation.mulMat3To(&rotated, reinterpret_cast<Matrix3 *>(_parent->_matrixPointer));
+		*reinterpret_cast<Vec3 *>(_positionPointer) = rotated;
+		reinterpret_cast<Vec3 *>(_positionPointer)->addAssign(reinterpret_cast<Vec3 *>(_parent->_positionPointer));
 	} else {
-		*reinterpret_cast<Vec3 *>(positionPointer) = translation;
-		animation->rotation.evaluate(matrixPointer, step);
-		reinterpret_cast<Matrix3 *>(matrixPointer)->scaleDiagonal(&mesh->scale.x);
+		*reinterpret_cast<Vec3 *>(_positionPointer) = translation;
+		animation->_rotation.evaluate(_matrixPointer, step);
+		reinterpret_cast<Matrix3 *>(_matrixPointer)->scaleDiagonal(&mesh->_scale._x);
 	}
 
-	if ((flags & 0x10) != 0 && poseCallback)
-		poseCallback(this, time, frameCount);
+	if ((_flags & 0x10) != 0 && _poseCallback)
+		_poseCallback(this, time, frameCount);
 
-	if ((flags & 8) != 0)
-		memcpy(matrixPointer, matrix.m, sizeof(matrix.m));
+	if ((_flags & 8) != 0)
+		memcpy(_matrixPointer, _matrix._m, sizeof(_matrix._m));
 
-	if ((flags & 2) != 0)
-		reinterpret_cast<Matrix3 *>(matrixPointer)->multiplyInPlace(matrix.m);
+	if ((_flags & 2) != 0)
+		reinterpret_cast<Matrix3 *>(_matrixPointer)->multiplyInPlace(_matrix._m);
 
-	if ((flags & 4) != 0) {
-		positionPointer[0] = offset.x;
-		positionPointer[1] = offset.y;
-		positionPointer[2] = offset.z;
+	if ((_flags & 4) != 0) {
+		_positionPointer[0] = _offset._x;
+		_positionPointer[1] = _offset._y;
+		_positionPointer[2] = _offset._z;
 	}
 
-	if ((flags & 1) != 0)
-		reinterpret_cast<Vec3 *>(positionPointer)->addAssign(&offset);
+	if ((_flags & 1) != 0)
+		reinterpret_cast<Vec3 *>(_positionPointer)->addAssign(&_offset);
 
-	uint32 visibilityCount = animation->visibilityCount;
+	uint32 visibilityCount = animation->_visibilityCount;
 	if (visibilityCount && (wrapped || !time) && time != frameCount) {
-		uint32 cursor = animation->visibilityCursor;
-		if (cursor != visibilityCount && time == animation->visibilityFrames[cursor] && cursor < visibilityCount) {
-			animation->visibilityState ^= 1;
-			animation->visibilityCursor = cursor + 1;
+		uint32 cursor = animation->_visibilityCursor;
+		if (cursor != visibilityCount && time == animation->_visibilityFrames[cursor] && cursor < visibilityCount) {
+			animation->_visibilityState ^= 1;
+			animation->_visibilityCursor = cursor + 1;
 		}
 
-		if (animation->visibilityState)
+		if (animation->_visibilityState)
 			mesh->clearFlags(1);
 		else
 			mesh->setFlags(1);
 	}
 
-	Morph *morphs = animation->morphs;
+	Morph *morphs = animation->_morphs;
 	if (morphs) {
-		int morphIndex = animation->morphIndex;
+		int morphIndex = animation->_morphIndex;
 		if (morphIndex >= 0) {
 			Morph *morph = &morphs[morphIndex];
-			if (animation->morphTime >= morph->frame) {
-				animation->morphMesh = morph->mesh;
+			if (animation->_morphTime >= morph->frame) {
+				animation->_morphMesh = morph->mesh;
 
 				uint32 next = morphIndex + 1;
-				if (next <(uint32)animation->morphCount) {
-					animation->morphPreviousFrame = morphs[next - 1].frame;
-					animation->morphIndex = next;
+				if (next <(uint32)animation->_morphCount) {
+					animation->_morphPreviousFrame = morphs[next - 1].frame;
+					animation->_morphIndex = next;
 				} else {
-					animation->morphIndex = -1;
+					animation->_morphIndex = -1;
 				}
 			}
 		}
 
-		if (animation->morphIndex < 0) {
-			warning("MeshPart::update(): morph index out of range in %s", name);
+		if (animation->_morphIndex < 0) {
+			warning("MeshPart::update(): morph index out of range in %s", _name);
 		} else {
-			float span = morphs[animation->morphIndex].frame - animation->morphPreviousFrame;
+			float span = morphs[animation->_morphIndex].frame - animation->_morphPreviousFrame;
 			if (span == 0.0f)
-				warning("MeshPart::update(): zero morph span in %s", name);
+				warning("MeshPart::update(): zero morph span in %s", _name);
 			else
-				mesh->setBlend(animation->morphMesh, morphs[animation->morphIndex].mesh, (animation->morphTime - animation->morphPreviousFrame) / span);
+				mesh->setBlend(animation->_morphMesh, morphs[animation->_morphIndex].mesh, (animation->_morphTime - animation->_morphPreviousFrame) / span);
 		}
 
-		animation->morphTime = step + animation->morphTime;
+		animation->_morphTime = step + animation->_morphTime;
 	}
 
 	return 1;
@@ -2008,17 +2001,17 @@ int MeshPart::update(int index, int time, int frameCount, float step) {
 
 char *MeshPart::load(void *animationObject, int frameCount, void *data, int rebase, int firstFrame, int lastFrame) {
 	MeshPartAnimation *animation = static_cast<MeshPartAnimation *>(animationObject);
-	Mesh *mesh = static_cast<Mesh *>(owner);
+	Mesh *mesh = static_cast<Mesh *>(_owner);
 	int effectiveRebase = rebase;
 	const uint8 *cursor = static_cast<const uint8 *>(data);
 
-	if (parent)
+	if (_parent)
 		effectiveRebase = 0;
 
-	animation->visibilityCount = 0;
-	animation->visibilityFrames = nullptr;
-	animation->morphCount = 0;
-	animation->morphs = nullptr;
+	animation->_visibilityCount = 0;
+	animation->_visibilityFrames = nullptr;
+	animation->_morphCount = 0;
+	animation->_morphs = nullptr;
 
 	int32 morphTag = readInt32(cursor);
 
@@ -2027,12 +2020,12 @@ char *MeshPart::load(void *animationObject, int frameCount, void *data, int reba
 	if (morphTag == 120576) {
 		int32 count = readInt32(cursor);
 
-		animation->morphCount = count;
+		animation->_morphCount = count;
 		cursor += 4;
-		animation->morphs = static_cast<Morph *>(malloc(count * sizeof(Morph)));
+		animation->_morphs = static_cast<Morph *>(malloc(count * sizeof(Morph)));
 
-		for (int i = 0; i < animation->morphCount; i++) {
-			Morph *morph = &animation->morphs[i];
+		for (int i = 0; i < animation->_morphCount; i++) {
+			Morph *morph = &animation->_morphs[i];
 
 			morph->frame = readFloat32(cursor);
 
@@ -2043,10 +2036,10 @@ char *MeshPart::load(void *animationObject, int frameCount, void *data, int reba
 			Common::strlcpy(morph->meshName, reinterpret_cast<const char *>(cursor + 12), 32);
 			cursor += 44;
 			morph->mesh = nullptr;
-			api->debugLog.error("%s/morph[%d] f: %f mesh: %s", mesh->name, i, frame, morph->meshName);
+			_api->_debugLog.error("%s/morph[%d] f: %f mesh: %s", mesh->_name, i, frame, morph->meshName);
 		}
 
-		cursor = static_cast<const uint8 *>(data) + 4 + 4 + 44 * animation->morphCount;
+		cursor = static_cast<const uint8 *>(data) + 4 + 4 + 44 * animation->_morphCount;
 	} else {
 		cursor = static_cast<const uint8 *>(data);
 	}
@@ -2055,20 +2048,20 @@ char *MeshPart::load(void *animationObject, int frameCount, void *data, int reba
 	int32 full = readInt32(track);
 	int32 count = readInt32(track + 1);
 
-	track = animation->position.load(full, count, track + 2, effectiveRebase, firstFrame, lastFrame);
+	track = animation->_position.load(full, count, track + 2, effectiveRebase, firstFrame, lastFrame);
 	if (!track)
 		return nullptr;
 
 	full = readInt32(track);
 	count = readInt32(track + 1);
-	track = animation->scale.load(full, count, track + 2, 0, firstFrame, lastFrame);
+	track = animation->_scale.load(full, count, track + 2, 0, firstFrame, lastFrame);
 	if (!track)
 		return nullptr;
 
 	full = readInt32(track);
 	count = readInt32(track + 1);
 
-	uint8 *rest = static_cast<uint8 *>(animation->rotation.load(full, count, track + 2, firstFrame, lastFrame));
+	uint8 *rest = static_cast<uint8 *>(animation->_rotation.load(full, count, track + 2, firstFrame, lastFrame));
 	if (!rest)
 		return nullptr;
 
@@ -2079,84 +2072,84 @@ char *MeshPart::load(void *animationObject, int frameCount, void *data, int reba
 		int32 listCount = readInt32(result);
 		uint8 *listData = reinterpret_cast<uint8 *>(result) + 4;
 
-		animation->visibilityCount = listCount;
-		animation->visibilityFrames = static_cast<int *>(malloc(4 * listCount));
+		animation->_visibilityCount = listCount;
+		animation->_visibilityFrames = static_cast<int *>(malloc(4 * listCount));
 
 		for (int i = 0; i < listCount; i++)
-			animation->visibilityFrames[i] = readInt32(listData + 4 * i);
+			animation->_visibilityFrames[i] = readInt32(listData + 4 * i);
 
 		result = reinterpret_cast<char *>(listData + 4 * listCount);
 		mesh->clearFlags(1);
-		animation->visibilityState = 1;
+		animation->_visibilityState = 1;
 	}
 
 	return result;
 }
 
 void MeshPart::destroyAnimations() {
-	MeshPartAnimation *animation = static_cast<MeshPartAnimation *>(animationHead);
+	MeshPartAnimation *animation = static_cast<MeshPartAnimation *>(_animationHead);
 	while (animation) {
-		MeshPartAnimation *next = static_cast<MeshPartAnimation *>(animation->nextLink);
+		MeshPartAnimation *next = static_cast<MeshPartAnimation *>(animation->_nextLink);
 
-		animation->position.freeKeys();
-		animation->scale.freeKeys();
-		animation->rotation.freeKeys();
+		animation->_position.freeKeys();
+		animation->_scale.freeKeys();
+		animation->_rotation.freeKeys();
 
-		if (animation->visibilityFrames) {
-			free(animation->visibilityFrames);
-			animation->visibilityFrames = nullptr;
+		if (animation->_visibilityFrames) {
+			free(animation->_visibilityFrames);
+			animation->_visibilityFrames = nullptr;
 		}
 
-		if (animation->morphs) {
-			free(animation->morphs);
-			animation->morphs = nullptr;
+		if (animation->_morphs) {
+			free(animation->_morphs);
+			animation->_morphs = nullptr;
 		}
 
 		delete animation;
 		animation = next;
 	}
 
-	if (animationTable) {
-		free(animationTable);
-		animationTable = nullptr;
+	if (_animationTable) {
+		free(_animationTable);
+		_animationTable = nullptr;
 	}
 
-	animationHead = nullptr;
-	animationTail = nullptr;
-	animationCount = 0;
-	animationCapacity = 0;
+	_animationHead = nullptr;
+	_animationTail = nullptr;
+	_animationCount = 0;
+	_animationCapacity = 0;
 
-	if (kindTag == kDummyPartTag && owner)
-		delete static_cast<Mesh *>(owner);
+	if (_kindTag == kDummyPartTag && _owner)
+		delete static_cast<Mesh *>(_owner);
 
-	owner = nullptr;
+	_owner = nullptr;
 }
 
 MeshPart *MeshPart::createDummy(E3dApi *api, const char *name, float *pivotValue, float *positionOffset) {
 	MeshPart *part = new MeshPart();
 
-	part->api = api;
-	part->kindTag = kDummyPartTag;
+	part->_api = api;
+	part->_kindTag = kDummyPartTag;
 
 	Mesh *mesh = new Mesh();
 
-	mesh->api = api;
-	part->owner = mesh;
-	part->tag = kDummyPartTag;
-	Common::strlcpy(mesh->name, name, sizeof(mesh->name));
-	part->matrixPointer = mesh->rotation.m;
-	part->positionPointer = &mesh->position.x;
-	mesh->pivot.set(pivotValue[0], pivotValue[1], pivotValue[2]);
+	mesh->_api = api;
+	part->_owner = mesh;
+	part->_tag = kDummyPartTag;
+	Common::strlcpy(mesh->_name, name, sizeof(mesh->_name));
+	part->_matrixPointer = mesh->_rotation._m;
+	part->_positionPointer = &mesh->_position._x;
+	mesh->_pivot.set(pivotValue[0], pivotValue[1], pivotValue[2]);
 
 	Vec3 offsetVector;
 	Vec3 sum;
 
 	offsetVector.set(positionOffset[0], positionOffset[1], positionOffset[2]);
-	mesh->pivot.add(&sum, &offsetVector);
-	mesh->position = sum;
-	mesh->rotation.setIdentity();
-	part->object = mesh;
-	part->objectName = mesh->name;
+	mesh->_pivot.add(&sum, &offsetVector);
+	mesh->_position = sum;
+	mesh->_rotation.setIdentity();
+	part->_object = mesh;
+	part->_objectName = mesh->_name;
 
 	return part;
 }
@@ -2164,59 +2157,59 @@ MeshPart *MeshPart::createDummy(E3dApi *api, const char *name, float *pivotValue
 void *TargetPart::newAnimation() {
 	TargetPartAnimation *animation = new TargetPartAnimation();
 
-	animation->api = api;
+	animation->_api = _api;
 
 	return animation;
 }
 
 int TargetPart::buildAnimationIndex() {
-	if (animationCount) {
-		if (animationCapacity < animationCount || !animationTable) {
-			if (animationTable)
-				free(animationTable);
+	if (_animationCount) {
+		if (_animationCapacity < _animationCount || !_animationTable) {
+			if (_animationTable)
+				free(_animationTable);
 
-			animationTable = static_cast<PartAnimation **>(malloc(sizeof(PartAnimation *) * animationCount));
-			animationCapacity = animationCount;
+			_animationTable = static_cast<PartAnimation **>(malloc(sizeof(PartAnimation *) * _animationCount));
+			_animationCapacity = _animationCount;
 		}
 
-		PartAnimation *animation = animationHead;
-		PartAnimation **entry = animationTable;
+		PartAnimation *animation = _animationHead;
+		PartAnimation **entry = _animationTable;
 
 		while (animation) {
 			*entry = animation;
-			animation = static_cast<PartAnimation *>(animation->nextLink);
+			animation = static_cast<PartAnimation *>(animation->_nextLink);
 			entry++;
 		}
 	}
 
-	currentAnimationTable = animationTable;
+	_currentAnimationTable = _animationTable;
 
 	return 1;
 }
 
 int TargetPart::copyAnimations(BodyPart *destination) {
-	TargetPartAnimation *animation = static_cast<TargetPartAnimation *>(animationHead);
+	TargetPartAnimation *animation = static_cast<TargetPartAnimation *>(_animationHead);
 	while (animation) {
 		TargetPartAnimation *copy = static_cast<TargetPartAnimation *>(newAnimation());
 
-		animation->position.shareFrom(&copy->position);
-		strncpy(copy->name, animation->name, 32);
+		animation->_position.shareFrom(&copy->_position);
+		Common::strlcpy(copy->_name, animation->_name, sizeof(copy->_name));
 
-		if (destination->animationHead) {
-			destination->animationTail->nextLink = copy;
-			copy->prevLink = destination->animationTail;
-			copy->nextLink = nullptr;
-			destination->animationTail = copy;
-			destination->animationCount++;
+		if (destination->_animationHead) {
+			destination->_animationTail->_nextLink = copy;
+			copy->_prevLink = destination->_animationTail;
+			copy->_nextLink = nullptr;
+			destination->_animationTail = copy;
+			destination->_animationCount++;
 		} else {
-			destination->animationHead = copy;
-			destination->animationTail = copy;
-			copy->nextLink = nullptr;
-			copy->prevLink = nullptr;
-			destination->animationCount = 1;
+			destination->_animationHead = copy;
+			destination->_animationTail = copy;
+			copy->_nextLink = nullptr;
+			copy->_prevLink = nullptr;
+			destination->_animationCount = 1;
 		}
 
-		animation = static_cast<TargetPartAnimation *>(animation->nextLink);
+		animation = static_cast<TargetPartAnimation *>(animation->_nextLink);
 	}
 
 	destination->buildAnimationIndex();
@@ -2229,9 +2222,9 @@ int TargetPart::cloneInto(Scene *scene, const char *suffix) {
 }
 
 int TargetPart::resetAnimation(int index, int flag) {
-	if (index < animationCount) {
-		static_cast<TargetPartAnimation *>(currentAnimationTable[index])->position.reset();
-		fractionalTime = 0.0f;
+	if (index < _animationCount) {
+		static_cast<TargetPartAnimation *>(_currentAnimationTable[index])->_position.reset();
+		_fractionalTime = 0.0f;
 	}
 
 	return 1;
@@ -2240,40 +2233,40 @@ int TargetPart::resetAnimation(int index, int flag) {
 int TargetPart::update(int index, int time, int frameCount, float step) {
 	int animationIndex = index;
 
-	if (index >= animationCount)
+	if (index >= _animationCount)
 		animationIndex = 0;
 
 	if (step < 1.0f) {
-		float sum = step + fractionalTime;
+		float sum = step + _fractionalTime;
 
-		fractionalTime = sum;
+		_fractionalTime = sum;
 
 		if (!(sum < 1.0f))
-			fractionalTime = sum - 1.0f;
+			_fractionalTime = sum - 1.0f;
 	}
 
-	TargetPartAnimation *animation = static_cast<TargetPartAnimation *>(currentAnimationTable[animationIndex]);
+	TargetPartAnimation *animation = static_cast<TargetPartAnimation *>(_currentAnimationTable[animationIndex]);
 
-	if (parent) {
+	if (_parent) {
 		Vec3 translation;
 		Vec3 transformed;
 
 		translation.set(0.0f, 0.0f, 0.0f);
-		animation->position.evaluate(&translation.x, step);
+		animation->_position.evaluate(&translation._x, step);
 
-		if (parent->matrixPointer) {
-			translation.mulMat3To(&transformed, reinterpret_cast<Matrix3 *>(parent->matrixPointer));
-			*reinterpret_cast<Vec3 *>(positionPointer) = transformed;
-			reinterpret_cast<Vec3 *>(positionPointer)->addAssign(reinterpret_cast<Vec3 *>(parent->positionPointer));
+		if (_parent->_matrixPointer) {
+			translation.mulMat3To(&transformed, reinterpret_cast<Matrix3 *>(_parent->_matrixPointer));
+			*reinterpret_cast<Vec3 *>(_positionPointer) = transformed;
+			reinterpret_cast<Vec3 *>(_positionPointer)->addAssign(reinterpret_cast<Vec3 *>(_parent->_positionPointer));
 		} else {
-			translation.add(&transformed, reinterpret_cast<Vec3 *>(parent->positionPointer));
-			*reinterpret_cast<Vec3 *>(positionPointer) = transformed;
+			translation.add(&transformed, reinterpret_cast<Vec3 *>(_parent->_positionPointer));
+			*reinterpret_cast<Vec3 *>(_positionPointer) = transformed;
 		}
 
 		return 1;
 	}
 
-	animation->position.evaluate(positionPointer, step);
+	animation->_position.evaluate(_positionPointer, step);
 
 	return 1;
 }
@@ -2283,91 +2276,91 @@ char *TargetPart::load(void *animationObject, int frameCount, void *data, int re
 	float *track = static_cast<float *>(data);
 	int effectiveRebase = rebase;
 
-	if (parent)
+	if (_parent)
 		effectiveRebase = 0;
 
-	return reinterpret_cast<char *>(animation->position.load(readInt32(track), readInt32(track + 1), track + 2, effectiveRebase, firstFrame, lastFrame));
+	return reinterpret_cast<char *>(animation->_position.load(readInt32(track), readInt32(track + 1), track + 2, effectiveRebase, firstFrame, lastFrame));
 }
 
 void TargetPart::destroyAnimations() {
-	TargetPartAnimation *animation = static_cast<TargetPartAnimation *>(animationHead);
+	TargetPartAnimation *animation = static_cast<TargetPartAnimation *>(_animationHead);
 	while (animation) {
-		TargetPartAnimation *next = static_cast<TargetPartAnimation *>(animation->nextLink);
+		TargetPartAnimation *next = static_cast<TargetPartAnimation *>(animation->_nextLink);
 
-		animation->position.freeKeys();
+		animation->_position.freeKeys();
 		delete animation;
 		animation = next;
 	}
 
-	if (animationTable) {
-		free(animationTable);
-		animationTable = nullptr;
+	if (_animationTable) {
+		free(_animationTable);
+		_animationTable = nullptr;
 	}
 
-	animationHead = nullptr;
-	animationTail = nullptr;
-	animationCount = 0;
-	animationCapacity = 0;
+	_animationHead = nullptr;
+	_animationTail = nullptr;
+	_animationCount = 0;
+	_animationCapacity = 0;
 }
 
 void *CameraPart::newAnimation() {
 	CameraPartAnimation *animation = new CameraPartAnimation();
 
-	animation->api = api;
+	animation->_api = _api;
 
 	return animation;
 }
 
 int CameraPart::buildAnimationIndex() {
-	if (animationCount) {
-		if (animationCapacity < animationCount || !animationTable) {
-			if (animationTable)
-				free(animationTable);
+	if (_animationCount) {
+		if (_animationCapacity < _animationCount || !_animationTable) {
+			if (_animationTable)
+				free(_animationTable);
 
-			animationTable = static_cast<PartAnimation **>(malloc(sizeof(PartAnimation *) * animationCount));
-			animationCapacity = animationCount;
+			_animationTable = static_cast<PartAnimation **>(malloc(sizeof(PartAnimation *) * _animationCount));
+			_animationCapacity = _animationCount;
 		}
 
-		PartAnimation *animation = animationHead;
-		PartAnimation **entry = animationTable;
+		PartAnimation *animation = _animationHead;
+		PartAnimation **entry = _animationTable;
 
 		while (animation) {
 			*entry = animation;
-			animation = static_cast<PartAnimation *>(animation->nextLink);
+			animation = static_cast<PartAnimation *>(animation->_nextLink);
 			entry++;
 		}
 	}
 
-	currentAnimationTable = animationTable;
+	_currentAnimationTable = _animationTable;
 
 	return 1;
 }
 
 int CameraPart::copyAnimations(BodyPart *destination) {
-	CameraPartAnimation *animation = static_cast<CameraPartAnimation *>(animationHead);
+	CameraPartAnimation *animation = static_cast<CameraPartAnimation *>(_animationHead);
 	while (animation) {
 		CameraPartAnimation *copy = static_cast<CameraPartAnimation *>(newAnimation());
 
-		animation->position.shareFrom(&copy->position);
-		animation->fov.shareFrom(&copy->fov);
-		animation->roll.shareFrom(&copy->roll);
-		strncpy(copy->name, animation->name, 32);
+		animation->_position.shareFrom(&copy->_position);
+		animation->_fov.shareFrom(&copy->_fov);
+		animation->_roll.shareFrom(&copy->_roll);
+		Common::strlcpy(copy->_name, animation->_name, sizeof(copy->_name));
 
-		if (destination->animationHead) {
-			destination->animationTail->nextLink = copy;
-			copy->prevLink = destination->animationTail;
-			copy->nextLink = nullptr;
-			destination->animationTail = copy;
-			destination->animationCount++;
+		if (destination->_animationHead) {
+			destination->_animationTail->_nextLink = copy;
+			copy->_prevLink = destination->_animationTail;
+			copy->_nextLink = nullptr;
+			destination->_animationTail = copy;
+			destination->_animationCount++;
 		} else {
-			destination->animationHead = copy;
-			destination->animationTail = copy;
-			copy->nextLink = nullptr;
-			copy->prevLink = nullptr;
-			destination->animationCount = 1;
+			destination->_animationHead = copy;
+			destination->_animationTail = copy;
+			copy->_nextLink = nullptr;
+			copy->_prevLink = nullptr;
+			destination->_animationCount = 1;
 		}
 
-		animation = static_cast<CameraPartAnimation *>(animation->nextLink);
+		animation = static_cast<CameraPartAnimation *>(animation->_nextLink);
 	}
 
 	destination->buildAnimationIndex();
@@ -2376,48 +2369,48 @@ int CameraPart::copyAnimations(BodyPart *destination) {
 }
 
 int CameraPart::cloneInto(Scene *scene, const char *suffix) {
-	Camera *camera = static_cast<Camera *>(owner);
-	char *cloneName = Scene::makeCloneName(api, camera->name, suffix);
-	ObjectNode *existing = scene->cameras.head;
+	Camera *camera = static_cast<Camera *>(_owner);
+	char *cloneName = Scene::makeCloneName(_api, camera->_name, suffix);
+	ObjectNode *existing = scene->_cameras.head;
 	while (existing) {
-		if (!scumm_stricmp(cloneName, existing->name))
+		if (!scumm_stricmp(cloneName, existing->_name))
 			return 0;
 
-		existing = existing->nextLink;
+		existing = existing->_nextLink;
 	}
 
 	Camera *clone = camera->clone(scene, cloneName, nullptr);
 	if (!clone) {
-		warning("CameraPart::cloneInto(): cannot clone camera %s", camera->name);
+		warning("CameraPart::cloneInto(): cannot clone camera %s", camera->_name);
 
 		return 0;
 	}
 
-	if (scene->cameras.head) {
-		scene->cameras.tail->nextLink = clone;
-		clone->prevLink = scene->cameras.tail;
-		clone->nextLink = nullptr;
-		scene->cameras.tail = clone;
-		scene->cameras.count++;
+	if (scene->_cameras.head) {
+		scene->_cameras.tail->_nextLink = clone;
+		clone->_prevLink = scene->_cameras.tail;
+		clone->_nextLink = nullptr;
+		scene->_cameras.tail = clone;
+		scene->_cameras.count++;
 	} else {
-		scene->cameras.head = clone;
-		scene->cameras.tail = clone;
-		clone->nextLink = nullptr;
-		clone->prevLink = nullptr;
-		scene->cameras.count = 1;
+		scene->_cameras.head = clone;
+		scene->_cameras.tail = clone;
+		clone->_nextLink = nullptr;
+		clone->_prevLink = nullptr;
+		scene->_cameras.count = 1;
 	}
 
 	return 1;
 }
 
 int CameraPart::resetAnimation(int index, int flag) {
-	if (index < animationCount) {
-		CameraPartAnimation *animation = static_cast<CameraPartAnimation *>(currentAnimationTable[index]);
+	if (index < _animationCount) {
+		CameraPartAnimation *animation = static_cast<CameraPartAnimation *>(_currentAnimationTable[index]);
 		if (animation) {
-			animation->position.reset();
-			animation->fov.reset();
-			animation->roll.reset();
-			fractionalTime = 0.0f;
+			animation->_position.reset();
+			animation->_fov.reset();
+			animation->_roll.reset();
+			_fractionalTime = 0.0f;
 		}
 	}
 
@@ -2425,44 +2418,44 @@ int CameraPart::resetAnimation(int index, int flag) {
 }
 
 int CameraPart::update(int index, int time, int frameCount, float step) {
-	Camera *camera = static_cast<Camera *>(owner);
+	Camera *camera = static_cast<Camera *>(_owner);
 	int animationIndex = index;
 
-	if (index >= animationCount)
+	if (index >= _animationCount)
 		animationIndex = 0;
 
 	if (step < 1.0f) {
-		float sum = step + fractionalTime;
+		float sum = step + _fractionalTime;
 
-		fractionalTime = sum;
+		_fractionalTime = sum;
 
 		if (!(sum < 1.0f))
-			fractionalTime = sum - 1.0f;
+			_fractionalTime = sum - 1.0f;
 	}
 
-	CameraPartAnimation *animation = static_cast<CameraPartAnimation *>(currentAnimationTable[animationIndex]);
+	CameraPartAnimation *animation = static_cast<CameraPartAnimation *>(_currentAnimationTable[animationIndex]);
 
-	if (parent) {
+	if (_parent) {
 		Vec3 translation;
 		Vec3 transformed;
 
 		translation.set(0.0f, 0.0f, 0.0f);
-		animation->position.evaluate(&translation.x, step);
+		animation->_position.evaluate(&translation._x, step);
 
-		if (parent->matrixPointer) {
-			translation.mulMat3To(&transformed, reinterpret_cast<Matrix3 *>(parent->matrixPointer));
-			*reinterpret_cast<Vec3 *>(positionPointer) = transformed;
-			reinterpret_cast<Vec3 *>(positionPointer)->addAssign(reinterpret_cast<Vec3 *>(parent->positionPointer));
+		if (_parent->_matrixPointer) {
+			translation.mulMat3To(&transformed, reinterpret_cast<Matrix3 *>(_parent->_matrixPointer));
+			*reinterpret_cast<Vec3 *>(_positionPointer) = transformed;
+			reinterpret_cast<Vec3 *>(_positionPointer)->addAssign(reinterpret_cast<Vec3 *>(_parent->_positionPointer));
 		} else {
-			translation.add(&transformed, reinterpret_cast<Vec3 *>(parent->positionPointer));
-			*reinterpret_cast<Vec3 *>(positionPointer) = transformed;
+			translation.add(&transformed, reinterpret_cast<Vec3 *>(_parent->_positionPointer));
+			*reinterpret_cast<Vec3 *>(_positionPointer) = transformed;
 		}
 	} else {
-		animation->position.evaluate(positionPointer, step);
+		animation->_position.evaluate(_positionPointer, step);
 	}
 
-	animation->fov.evaluate(&camera->fov, step);
-	animation->roll.evaluate(&camera->roll, step);
+	animation->_fov.evaluate(&camera->_fov, step);
+	animation->_roll.evaluate(&camera->_roll, step);
 
 	return 1;
 }
@@ -2472,103 +2465,103 @@ char *CameraPart::load(void *animationObject, int frameCount, void *data, int re
 	float *track = static_cast<float *>(data);
 	int effectiveRebase = rebase;
 
-	if (parent)
+	if (_parent)
 		effectiveRebase = 0;
 
-	track = animation->position.load(readInt32(track), readInt32(track + 1), track + 2, effectiveRebase, firstFrame, lastFrame);
+	track = animation->_position.load(readInt32(track), readInt32(track + 1), track + 2, effectiveRebase, firstFrame, lastFrame);
 	if (!track)
 		return nullptr;
 
-	track = animation->fov.load(readInt32(track), readInt32(track + 1), track + 2, 0, firstFrame, lastFrame);
+	track = animation->_fov.load(readInt32(track), readInt32(track + 1), track + 2, 0, firstFrame, lastFrame);
 	if (!track)
 		return nullptr;
 
-	return reinterpret_cast<char *>(animation->roll.load(readInt32(track), readInt32(track + 1), track + 2, 0, firstFrame, lastFrame));
+	return reinterpret_cast<char *>(animation->_roll.load(readInt32(track), readInt32(track + 1), track + 2, 0, firstFrame, lastFrame));
 }
 
 void CameraPart::destroyAnimations() {
-	CameraPartAnimation *animation = static_cast<CameraPartAnimation *>(animationHead);
+	CameraPartAnimation *animation = static_cast<CameraPartAnimation *>(_animationHead);
 	while (animation) {
-		CameraPartAnimation *next = static_cast<CameraPartAnimation *>(animation->nextLink);
+		CameraPartAnimation *next = static_cast<CameraPartAnimation *>(animation->_nextLink);
 
-		animation->position.freeKeys();
-		animation->fov.freeKeys();
-		animation->roll.freeKeys();
+		animation->_position.freeKeys();
+		animation->_fov.freeKeys();
+		animation->_roll.freeKeys();
 		delete animation;
 		animation = next;
 	}
 
-	if (animationTable) {
-		free(animationTable);
-		animationTable = nullptr;
+	if (_animationTable) {
+		free(_animationTable);
+		_animationTable = nullptr;
 	}
 
-	animationHead = nullptr;
-	animationTail = nullptr;
-	animationCount = 0;
-	animationCapacity = 0;
+	_animationHead = nullptr;
+	_animationTail = nullptr;
+	_animationCount = 0;
+	_animationCapacity = 0;
 }
 
 void *LightPart::newAnimation() {
 	LightPartAnimation *animation = new LightPartAnimation();
 
-	animation->api = api;
+	animation->_api = _api;
 
 	return animation;
 }
 
 int LightPart::buildAnimationIndex() {
-	if (animationCount) {
-		if (animationCapacity < animationCount || !animationTable) {
-			if (animationTable)
-				free(animationTable);
+	if (_animationCount) {
+		if (_animationCapacity < _animationCount || !_animationTable) {
+			if (_animationTable)
+				free(_animationTable);
 
-			animationTable = static_cast<PartAnimation **>(malloc(sizeof(PartAnimation *) * animationCount));
-			animationCapacity = animationCount;
+			_animationTable = static_cast<PartAnimation **>(malloc(sizeof(PartAnimation *) * _animationCount));
+			_animationCapacity = _animationCount;
 		}
 
-		PartAnimation *animation = animationHead;
-		PartAnimation **entry = animationTable;
+		PartAnimation *animation = _animationHead;
+		PartAnimation **entry = _animationTable;
 
 		while (animation) {
 			*entry = animation;
-			animation = static_cast<PartAnimation *>(animation->nextLink);
+			animation = static_cast<PartAnimation *>(animation->_nextLink);
 			entry++;
 		}
 	}
 
-	currentAnimationTable = animationTable;
+	_currentAnimationTable = _animationTable;
 
 	return 1;
 }
 
 int LightPart::copyAnimations(BodyPart *destination) {
-	LightPartAnimation *animation = static_cast<LightPartAnimation *>(animationHead);
+	LightPartAnimation *animation = static_cast<LightPartAnimation *>(_animationHead);
 	while (animation) {
 		LightPartAnimation *copy = static_cast<LightPartAnimation *>(newAnimation());
 
-		animation->position.shareFrom(&copy->position);
-		animation->color.shareFrom(&copy->color);
-		animation->roll.shareFrom(&copy->roll);
-		animation->falloff.shareFrom(&copy->falloff);
-		animation->hotspot.shareFrom(&copy->hotspot);
-		strncpy(copy->name, animation->name, 32);
+		animation->_position.shareFrom(&copy->_position);
+		animation->_color.shareFrom(&copy->_color);
+		animation->_roll.shareFrom(&copy->_roll);
+		animation->_falloff.shareFrom(&copy->_falloff);
+		animation->_hotspot.shareFrom(&copy->_hotspot);
+		Common::strlcpy(copy->_name, animation->_name, sizeof(copy->_name));
 
-		if (destination->animationHead) {
-			destination->animationTail->nextLink = copy;
-			copy->prevLink = destination->animationTail;
-			copy->nextLink = nullptr;
-			destination->animationTail = copy;
-			destination->animationCount++;
+		if (destination->_animationHead) {
+			destination->_animationTail->_nextLink = copy;
+			copy->_prevLink = destination->_animationTail;
+			copy->_nextLink = nullptr;
+			destination->_animationTail = copy;
+			destination->_animationCount++;
 		} else {
-			destination->animationHead = copy;
-			destination->animationTail = copy;
-			copy->nextLink = nullptr;
-			copy->prevLink = nullptr;
-			destination->animationCount = 1;
+			destination->_animationHead = copy;
+			destination->_animationTail = copy;
+			copy->_nextLink = nullptr;
+			copy->_prevLink = nullptr;
+			destination->_animationCount = 1;
 		}
 
-		animation = static_cast<LightPartAnimation *>(animation->nextLink);
+		animation = static_cast<LightPartAnimation *>(animation->_nextLink);
 	}
 
 	destination->buildAnimationIndex();
@@ -2577,100 +2570,100 @@ int LightPart::copyAnimations(BodyPart *destination) {
 }
 
 int LightPart::cloneInto(Scene *scene, const char *suffix) {
-	Light *light = static_cast<Light *>(owner);
-	char *cloneName = Scene::makeCloneName(api, light->name, suffix);
-	ObjectNode *existing = scene->lights.head;
+	Light *light = static_cast<Light *>(_owner);
+	char *cloneName = Scene::makeCloneName(_api, light->_name, suffix);
+	ObjectNode *existing = scene->_lights.head;
 	while (existing) {
-		if (!scumm_stricmp(cloneName, existing->name))
+		if (!scumm_stricmp(cloneName, existing->_name))
 			return 0;
 
-		existing = existing->nextLink;
+		existing = existing->_nextLink;
 	}
 
 	Light *clone = light->clone(scene, cloneName, nullptr);
 	if (!clone) {
-		warning("LightPart::cloneInto(): cannot clone light %s", light->name);
+		warning("LightPart::cloneInto(): cannot clone light %s", light->_name);
 
 		return 0;
 	}
 
-	if (scene->lights.head) {
-		scene->lights.tail->nextLink = clone;
-		clone->prevLink = scene->lights.tail;
-		clone->nextLink = nullptr;
-		scene->lights.tail = clone;
-		scene->lights.count++;
+	if (scene->_lights.head) {
+		scene->_lights.tail->_nextLink = clone;
+		clone->_prevLink = scene->_lights.tail;
+		clone->_nextLink = nullptr;
+		scene->_lights.tail = clone;
+		scene->_lights.count++;
 	} else {
-		scene->lights.head = clone;
-		scene->lights.tail = clone;
-		clone->nextLink = nullptr;
-		clone->prevLink = nullptr;
-		scene->lights.count = 1;
+		scene->_lights.head = clone;
+		scene->_lights.tail = clone;
+		clone->_nextLink = nullptr;
+		clone->_prevLink = nullptr;
+		scene->_lights.count = 1;
 	}
 
 	return 1;
 }
 
 int LightPart::resetAnimation(int index, int flag) {
-	if (index >= animationCount)
+	if (index >= _animationCount)
 		return 1;
 
-	LightPartAnimation *animation = static_cast<LightPartAnimation *>(currentAnimationTable[index]);
+	LightPartAnimation *animation = static_cast<LightPartAnimation *>(_currentAnimationTable[index]);
 
-	animation->position.reset();
-	animation->color.reset();
+	animation->_position.reset();
+	animation->_color.reset();
 
-	if ((static_cast<Light *>(owner)->flags & 1) != 0) {
-		animation->roll.reset();
-		animation->falloff.reset();
-		animation->hotspot.reset();
+	if ((static_cast<Light *>(_owner)->_flags & 1) != 0) {
+		animation->_roll.reset();
+		animation->_falloff.reset();
+		animation->_hotspot.reset();
 	}
 
-	fractionalTime = 0.0f;
+	_fractionalTime = 0.0f;
 
 	return 1;
 }
 
 int LightPart::update(int index, int time, int frameCount, float step) {
-	Light *light = static_cast<Light *>(owner);
+	Light *light = static_cast<Light *>(_owner);
 	int animationIndex = index;
 
-	if (index >= animationCount)
+	if (index >= _animationCount)
 		animationIndex = 0;
 
 	if (step < 1.0f) {
-		float sum = step + fractionalTime;
+		float sum = step + _fractionalTime;
 
-		fractionalTime = sum;
+		_fractionalTime = sum;
 
 		if (!(sum < 1.0f))
-			fractionalTime = sum - 1.0f;
+			_fractionalTime = sum - 1.0f;
 	}
 
-	LightPartAnimation *animation = static_cast<LightPartAnimation *>(currentAnimationTable[animationIndex]);
+	LightPartAnimation *animation = static_cast<LightPartAnimation *>(_currentAnimationTable[animationIndex]);
 
-	if (parent) {
+	if (_parent) {
 		Vec3 translation;
 		Vec3 transformed;
 
 		translation.set(0.0f, 0.0f, 0.0f);
-		animation->position.evaluate(&translation.x, step);
+		animation->_position.evaluate(&translation._x, step);
 
-		if (parent->matrixPointer) {
-			translation.mulMat3To(&transformed, reinterpret_cast<Matrix3 *>(parent->matrixPointer));
-			*reinterpret_cast<Vec3 *>(positionPointer) = transformed;
-			reinterpret_cast<Vec3 *>(positionPointer)->addAssign(reinterpret_cast<Vec3 *>(parent->positionPointer));
+		if (_parent->_matrixPointer) {
+			translation.mulMat3To(&transformed, reinterpret_cast<Matrix3 *>(_parent->_matrixPointer));
+			*reinterpret_cast<Vec3 *>(_positionPointer) = transformed;
+			reinterpret_cast<Vec3 *>(_positionPointer)->addAssign(reinterpret_cast<Vec3 *>(_parent->_positionPointer));
 		} else {
-			translation.add(&transformed, reinterpret_cast<Vec3 *>(parent->positionPointer));
-			*reinterpret_cast<Vec3 *>(positionPointer) = transformed;
+			translation.add(&transformed, reinterpret_cast<Vec3 *>(_parent->_positionPointer));
+			*reinterpret_cast<Vec3 *>(_positionPointer) = transformed;
 		}
 	} else {
-		animation->position.evaluate(positionPointer, step);
+		animation->_position.evaluate(_positionPointer, step);
 	}
 
-	animation->color.evaluate(&light->color.r, step);
+	animation->_color.evaluate(&light->_color._r, step);
 
-	float *color = &light->color.r;
+	float *color = &light->_color._r;
 	float clamped;
 
 	if (color[0] >= 0.0f)
@@ -2708,15 +2701,15 @@ int LightPart::update(int index, int time, int frameCount, float step) {
 		clamped = 1.0f;
 
 	color[2] = clamped;
-	light->flags &= ~0x20u;
+	light->_flags &= ~0x20u;
 
-	if (light->color.b + light->color.g + light->color.r == 0.0)
-		light->flags |= 0x20;
+	if (light->_color._b + light->_color._g + light->_color._r == 0.0)
+		light->_flags |= 0x20;
 
-	if ((light->flags & 1) != 0) {
-		animation->roll.evaluate(&light->view.roll, step);
-		animation->hotspot.evaluate(&light->hotspot, step);
-		animation->falloff.evaluate(&light->falloff, step);
+	if ((light->_flags & 1) != 0) {
+		animation->_roll.evaluate(&light->_view._roll, step);
+		animation->_hotspot.evaluate(&light->_hotspot, step);
+		animation->_falloff.evaluate(&light->_falloff, step);
 	}
 
 	return 1;
@@ -2727,20 +2720,20 @@ char *LightPart::load(void *animationObject, int frameCount, void *data, int reb
 	float *track = static_cast<float *>(data);
 	int effectiveRebase = rebase;
 
-	if (parent)
+	if (_parent)
 		effectiveRebase = 0;
 
-	track = animation->position.load(readInt32(track), readInt32(track + 1), track + 2, effectiveRebase, firstFrame, lastFrame);
+	track = animation->_position.load(readInt32(track), readInt32(track + 1), track + 2, effectiveRebase, firstFrame, lastFrame);
 	if (!track)
 		return nullptr;
 
-	track = animation->color.load(readInt32(track), readInt32(track + 1), track + 2, 0, firstFrame, lastFrame);
+	track = animation->_color.load(readInt32(track), readInt32(track + 1), track + 2, 0, firstFrame, lastFrame);
 
-	if (static_cast<Light *>(owner)->flags & 1) {
+	if (static_cast<Light *>(_owner)->_flags & 1) {
 		if (!track)
 			return nullptr;
 
-		track = animation->roll.load(readInt32(track), readInt32(track + 1), track + 2, 0, firstFrame, lastFrame);
+		track = animation->_roll.load(readInt32(track), readInt32(track + 1), track + 2, 0, firstFrame, lastFrame);
 		if (!track)
 			return nullptr;
 
@@ -2749,11 +2742,11 @@ char *LightPart::load(void *animationObject, int frameCount, void *data, int reb
 		track++;
 
 		if (marker == kRangeMarker) {
-			track = animation->hotspot.load(readInt32(track), readInt32(track + 1), track + 2, 0, firstFrame, lastFrame);
+			track = animation->_hotspot.load(readInt32(track), readInt32(track + 1), track + 2, 0, firstFrame, lastFrame);
 			if (!track)
 				return nullptr;
 
-			return reinterpret_cast<char *>(animation->falloff.load(readInt32(track), readInt32(track + 1), track + 2, 0, firstFrame, lastFrame));
+			return reinterpret_cast<char *>(animation->_falloff.load(readInt32(track), readInt32(track + 1), track + 2, 0, firstFrame, lastFrame));
 		}
 
 		return reinterpret_cast<char *>(track - 1);
@@ -2763,44 +2756,44 @@ char *LightPart::load(void *animationObject, int frameCount, void *data, int reb
 }
 
 void LightPart::destroyAnimations() {
-	LightPartAnimation *animation = static_cast<LightPartAnimation *>(animationHead);
+	LightPartAnimation *animation = static_cast<LightPartAnimation *>(_animationHead);
 	while (animation) {
-		LightPartAnimation *next = static_cast<LightPartAnimation *>(animation->nextLink);
+		LightPartAnimation *next = static_cast<LightPartAnimation *>(animation->_nextLink);
 
-		animation->position.freeKeys();
-		animation->color.freeKeys();
-		animation->roll.freeKeys();
-		animation->falloff.freeKeys();
-		animation->hotspot.freeKeys();
+		animation->_position.freeKeys();
+		animation->_color.freeKeys();
+		animation->_roll.freeKeys();
+		animation->_falloff.freeKeys();
+		animation->_hotspot.freeKeys();
 		delete animation;
 		animation = next;
 	}
 
-	if (animationTable) {
-		free(animationTable);
-		animationTable = nullptr;
+	if (_animationTable) {
+		free(_animationTable);
+		_animationTable = nullptr;
 	}
 
-	animationHead = nullptr;
-	animationTail = nullptr;
-	animationCount = 0;
-	animationCapacity = 0;
+	_animationHead = nullptr;
+	_animationTail = nullptr;
+	_animationCount = 0;
+	_animationCapacity = 0;
 }
 
 Property *Body::findProperty(const char *propertyName) {
-	if (!properties.count)
+	if (!_properties._count)
 		initProperties();
 
-	return static_cast<Property *>(properties.find(propertyName, 2));
+	return static_cast<Property *>(_properties.find(propertyName, 2));
 }
 
 void *Body::initProperties() {
-	properties.append(new Property("position", 262156, &position.x), 0);
-	properties.append(new Property("posX", 131076, &position.x), 0);
-	properties.append(new Property("posY", 131076, &position.y), 0);
-	properties.append(new Property("posZ", 131076, &position.z), 0);
+	_properties.append(new Property("position", 262156, &_position._x), 0);
+	_properties.append(new Property("posX", 131076, &_position._x), 0);
+	_properties.append(new Property("posY", 131076, &_position._y), 0);
+	_properties.append(new Property("posZ", 131076, &_position._z), 0);
 
-	return properties.append(new Property("rotation", 327716, rotation.m), 0);
+	return _properties.append(new Property("rotation", 327716, _rotation._m), 0);
 }
 
 int Body::rebuildTables(Body *body) {
@@ -2813,16 +2806,16 @@ BodyPart *Body::createPart(Scene *scene, int dummy, float *firstTriple, float *s
 	BodyPart *parentPart = nullptr;
 
 	if (scumm_stricmp(parentName, "NULL")) {
-		ObjectNode *candidate = parts.head;
+		ObjectNode *candidate = _parts.head;
 		while (candidate) {
-			if (!scumm_stricmp(parentName, candidate->name))
+			if (!scumm_stricmp(parentName, candidate->_name))
 				break;
 
-			candidate = candidate->nextLink;
+			candidate = candidate->_nextLink;
 		}
 
 		if (!candidate) {
-			api->debugLog.error("Can't Find Object %s as a Father for %s", parentName, partName);
+			_api->_debugLog.error("Can't Find Object %s as a Father for %s", parentName, partName);
 
 			return nullptr;
 		}
@@ -2834,43 +2827,43 @@ BodyPart *Body::createPart(Scene *scene, int dummy, float *firstTriple, float *s
 	char extension[32];
 	BodyPart *part;
 
-	api->paths.splitExtension(partName, objectName, extension);
+	_api->_paths.splitExtension(partName, objectName, extension);
 
 	if (dummy)
-		part = MeshPart::createDummy(api, objectName, firstTriple, secondTriple);
+		part = MeshPart::createDummy(_api, objectName, firstTriple, secondTriple);
 	else
 		part = scene->bindObject(this, objectName, extension);
 
 	if (!part) {
-		warning("Body::createPart(): part %s of body %s not created", partName, name);
+		warning("Body::createPart(): part %s of body %s not created", partName, _name);
 
 		return nullptr;
 	}
 
-	part->body = this;
-	part->parent = parentPart;
+	part->_body = this;
+	part->_parent = parentPart;
 
 	if (!parentPart)
-		part->flags |= 0x20;
+		part->_flags |= 0x20;
 
-	if (!parts.head && dummy)
-		flags |= 0x80;
+	if (!_parts.head && dummy)
+		_flags |= 0x80;
 
 	if (partName)
-		strncpy(part->name, partName, 32);
+		Common::strlcpy(part->_name, partName, sizeof(part->_name));
 
-	if (parts.head) {
-		parts.tail->nextLink = part;
-		part->prevLink = parts.tail;
-		part->nextLink = nullptr;
-		parts.tail = part;
-		parts.count++;
+	if (_parts.head) {
+		_parts.tail->_nextLink = part;
+		part->_prevLink = _parts.tail;
+		part->_nextLink = nullptr;
+		_parts.tail = part;
+		_parts.count++;
 	} else {
-		parts.head = part;
-		parts.tail = part;
-		part->nextLink = nullptr;
-		part->prevLink = nullptr;
-		parts.count = 1;
+		_parts.head = part;
+		_parts.tail = part;
+		part->_nextLink = nullptr;
+		part->_prevLink = nullptr;
+		_parts.count = 1;
 	}
 
 	return part;
@@ -2917,8 +2910,8 @@ int *Body::readParts(Scene *scene, int *data) {
 Animation *Body::cloneAnimation(const char *animationName) {
 	Animation *result = new Animation();
 
-	result->api = api;
-	memcpy(result->name, animationName, 32);
+	result->_api = _api;
+	memcpy(result->_name, animationName, 32);
 
 	return result;
 }
@@ -2940,23 +2933,23 @@ char *Body::readAnimation(int index, char *data) {
 	if (!animation)
 		return nullptr;
 
-	animation->endFrame = endFrame;
-	animation->startFrame = startFrame;
-	animation->frameCount = endFrame - startFrame + 1;
-	animation->index = animationCount;
+	animation->_endFrame = endFrame;
+	animation->_startFrame = startFrame;
+	animation->_frameCount = endFrame - startFrame + 1;
+	animation->_index = _animationCount;
 
-	if (animationHead) {
-		animationTail->nextLink = animation;
-		animation->nextLink = nullptr;
-		animation->prevLink = animationTail;
-		animationTail = animation;
-		animationCount++;
+	if (_animationHead) {
+		_animationTail->_nextLink = animation;
+		animation->_nextLink = nullptr;
+		animation->_prevLink = _animationTail;
+		_animationTail = animation;
+		_animationCount++;
 	} else {
-		animationHead = animation;
-		animationTail = animation;
-		animation->nextLink = nullptr;
-		animation->prevLink = nullptr;
-		animationCount = 1;
+		_animationHead = animation;
+		_animationTail = animation;
+		animation->_nextLink = nullptr;
+		animation->_prevLink = nullptr;
+		_animationCount = 1;
 	}
 
 	int32 separator = readInt32(cursor);
@@ -2966,16 +2959,16 @@ char *Body::readAnimation(int index, char *data) {
 		do {
 			char *objectName = trackName;
 			char *trackData = trackName + 32;
-			ObjectNode *candidate = parts.head;
+			ObjectNode *candidate = _parts.head;
 			while (candidate) {
-				if (!scumm_stricmp(objectName, candidate->name))
+				if (!scumm_stricmp(objectName, candidate->_name))
 					break;
 
-				candidate = candidate->nextLink;
+				candidate = candidate->_nextLink;
 			}
 
 			if (!candidate) {
-				api->debugLog.error("e3d:Cant find %s in body %s", objectName, name);
+				_api->_debugLog.error("e3d:Cant find %s in body %s", objectName, _name);
 
 				return nullptr;
 			}
@@ -2984,23 +2977,23 @@ char *Body::readAnimation(int index, char *data) {
 			PartAnimation *partAnimation = static_cast<PartAnimation *>(part->newAnimation());
 
 			if (data)
-				strncpy(partAnimation->name, data, 32);
+				Common::strlcpy(partAnimation->_name, data, sizeof(partAnimation->_name));
 
-			if (part->animationHead) {
-				part->animationTail->nextLink = partAnimation;
-				partAnimation->prevLink = part->animationTail;
-				partAnimation->nextLink = nullptr;
-				part->animationTail = partAnimation;
-				part->animationCount++;
+			if (part->_animationHead) {
+				part->_animationTail->_nextLink = partAnimation;
+				partAnimation->_prevLink = part->_animationTail;
+				partAnimation->_nextLink = nullptr;
+				part->_animationTail = partAnimation;
+				part->_animationCount++;
 			} else {
-				part->animationHead = partAnimation;
-				part->animationTail = partAnimation;
-				partAnimation->nextLink = nullptr;
-				partAnimation->prevLink = nullptr;
-				part->animationCount = 1;
+				part->_animationHead = partAnimation;
+				part->_animationTail = partAnimation;
+				partAnimation->_nextLink = nullptr;
+				partAnimation->_prevLink = nullptr;
+				part->_animationCount = 1;
 			}
 
-			char *next = part->load(partAnimation, animation->frameCount, trackData, flags & 8, startFrame, rangeEnd);
+			char *next = part->load(partAnimation, animation->_frameCount, trackData, _flags & 8, startFrame, rangeEnd);
 			if (!next)
 				return nullptr;
 
@@ -3009,21 +3002,21 @@ char *Body::readAnimation(int index, char *data) {
 		} while (separator != kChunkEnd);
 	}
 
-	BodyPart *firstPart = static_cast<BodyPart *>(parts.head);
+	BodyPart *firstPart = static_cast<BodyPart *>(_parts.head);
 	if (!firstPart) {
-		warning("Body::readAnimation(): body %s has no parts", name);
+		warning("Body::readAnimation(): body %s has no parts", _name);
 
 		return trackName;
 	}
 
-	firstPart->getAnimationInfo(animationCount - 1, animation, nullptr);
+	firstPart->getAnimationInfo(_animationCount - 1, animation, nullptr);
 
 	return trackName;
 }
 
 int Body::computeAnimationInfo(float *scaleValues) {
-	BodyPart *firstPart = static_cast<BodyPart *>(parts.head);
-	Animation *animation = animationHead;
+	BodyPart *firstPart = static_cast<BodyPart *>(_parts.head);
+	Animation *animation = _animationHead;
 	int result = 0;
 
 	if (!firstPart)
@@ -3031,65 +3024,65 @@ int Body::computeAnimationInfo(float *scaleValues) {
 
 	for (int i = 0; animation; i++) {
 		result = firstPart->getAnimationInfo(i, animation, scaleValues);
-		animation = static_cast<Animation *>(animation->nextLink);
+		animation = static_cast<Animation *>(animation->_nextLink);
 	}
 
 	return result;
 }
 
 int Body::buildTables() {
-	if (animationCount) {
-		if (animationCapacity < animationCount || !animationTable) {
-			if (animationTable)
-				free(animationTable);
+	if (_animationCount) {
+		if (_animationCapacity < _animationCount || !_animationTable) {
+			if (_animationTable)
+				free(_animationTable);
 
-			animationTable = static_cast<Animation **>(malloc(sizeof(Animation *) * animationCount));
-			animationCapacity = animationCount;
+			_animationTable = static_cast<Animation **>(malloc(sizeof(Animation *) * _animationCount));
+			_animationCapacity = _animationCount;
 		}
 
-		Animation *animation = animationHead;
-		Animation **entry = animationTable;
+		Animation *animation = _animationHead;
+		Animation **entry = _animationTable;
 
 		while (animation) {
 			*entry = animation;
-			animation = static_cast<Animation *>(animation->nextLink);
+			animation = static_cast<Animation *>(animation->_nextLink);
 			entry++;
 		}
 	}
 
-	animationCursor = animationTable;
+	_animationCursor = _animationTable;
 
-	if (sequenceCount) {
-		if (sequenceCapacity < sequenceCount || !sequenceTable) {
-			if (sequenceTable)
-				free(sequenceTable);
+	if (_sequenceCount) {
+		if (_sequenceCapacity < _sequenceCount || !_sequenceTable) {
+			if (_sequenceTable)
+				free(_sequenceTable);
 
-			sequenceTable = static_cast<Sequence **>(malloc(sizeof(Sequence *) * sequenceCount));
-			sequenceCapacity = sequenceCount;
+			_sequenceTable = static_cast<Sequence **>(malloc(sizeof(Sequence *) * _sequenceCount));
+			_sequenceCapacity = _sequenceCount;
 		}
 
-		Sequence *sequence = sequenceHead;
-		Sequence **entry = sequenceTable;
+		Sequence *sequence = _sequenceHead;
+		Sequence **entry = _sequenceTable;
 
 		while (sequence) {
 			*entry = sequence;
-			sequence = static_cast<Sequence *>(sequence->nextLink);
+			sequence = static_cast<Sequence *>(sequence->_nextLink);
 			entry++;
 		}
 
-		sequenceCursor = sequenceTable;
+		_sequenceCursor = _sequenceTable;
 
-		if (!sequenceTable)
-			return api->debugLog.error("e3dBody->BuildTables(): Error Building SequenceTable");
+		if (!_sequenceTable)
+			return _api->_debugLog.error("e3dBody->BuildTables(): Error Building SequenceTable");
 	}
 
-	ObjectNode *node = parts.head;
+	ObjectNode *node = _parts.head;
 	while (node) {
 		BodyPart *part = static_cast<BodyPart *>(node);
 		if (!part->buildAnimationIndex())
 			return 0;
 
-		node = node->nextLink;
+		node = node->_nextLink;
 	}
 
 	playByIndex(0, -1.0f);
@@ -3098,17 +3091,17 @@ int Body::buildTables() {
 }
 
 int Body::playByName(char *animationName, float blend) {
-	if (!animationCount)
+	if (!_animationCount)
 		return 0;
 
-	Animation *animation = animationHead;
+	Animation *animation = _animationHead;
 	int index = 0;
 
 	while (animation) {
-		if (!scumm_stricmp(animationName, animation->name))
+		if (!scumm_stricmp(animationName, animation->_name))
 			break;
 
-		animation = static_cast<Animation *>(animation->nextLink);
+		animation = static_cast<Animation *>(animation->_nextLink);
 		index++;
 	}
 
@@ -3122,23 +3115,23 @@ int Body::playByIndex(int index, float blend) {
 	int slot = index;
 	Animation *animation = nullptr;
 
-	if (index < 0 || index >= animationCount)
+	if (index < 0 || index >= _animationCount)
 		slot = 0;
 
-	if (animationCount) {
-		if (animationCursor)
-			return startAnimation(animationCursor[slot], blend, 0);
+	if (_animationCount) {
+		if (_animationCursor)
+			return startAnimation(_animationCursor[slot], blend, 0);
 
-		slot %= animationCount;
+		slot %= _animationCount;
 
-		if (animationTable)
-			return startAnimation(animationTable[slot], blend, 0);
+		if (_animationTable)
+			return startAnimation(_animationTable[slot], blend, 0);
 
-		animation = animationHead;
+		animation = _animationHead;
 
 		int walked = 0;
 		while (animation && slot != walked) {
-			animation = static_cast<Animation *>(animation->nextLink);
+			animation = static_cast<Animation *>(animation->_nextLink);
 			walked++;
 		}
 	}
@@ -3148,104 +3141,103 @@ int Body::playByIndex(int index, float blend) {
 
 int Body::startAnimation(Animation *animation, float blend, int keepSequence) {
 	if (!keepSequence) {
-		flags &= 0xFFFFFDDF;
-		currentSequence = nullptr;
-		sequenceState = 0;
+		_flags &= 0xFFFFFDDF;
+		_currentSequence = nullptr;
+		_sequenceState = 0;
 	}
 
-	time = 0.0f;
-	unk0274 = 0;
-	lastProcessedTime = 0.0f;
-	currentAnimation = animation;
-	currentAnimationIndex = 0;
+	_time = 0.0f;
+	_lastProcessedTime = 0.0f;
+	_currentAnimation = animation;
+	_currentAnimationIndex = 0;
 
 	if (animation)
-		currentAnimationIndex = animation->index;
+		_currentAnimationIndex = animation->_index;
 
-	flags &= 0xFFFFFFF9;
+	_flags &= 0xFFFFFFF9;
 
-	ObjectNode *node = parts.head;
+	ObjectNode *node = _parts.head;
 	while (node) {
-		if (!static_cast<BodyPart *>(node)->resetAnimation(currentAnimationIndex, -1))
+		if (!static_cast<BodyPart *>(node)->resetAnimation(_currentAnimationIndex, -1))
 			return 0;
 
-		node = node->nextLink;
+		node = node->_nextLink;
 	}
 
 	int frameCount = 0;
 
 	if (animation)
-		frameCount = animation->frameCount;
+		frameCount = animation->_frameCount;
 
 	bool first = true;
 
-	node = parts.head;
+	node = _parts.head;
 	while (node) {
 		BodyPart *part = static_cast<BodyPart *>(node);
 
 		if (animation) {
-			part->update(currentAnimationIndex, 0, frameCount, blend);
+			part->update(_currentAnimationIndex, 0, frameCount, blend);
 
 			if (first) {
-				if (part->matrixPointer)
-					reinterpret_cast<Matrix3 *>(part->matrixPointer)->scaleDiagonal(&scale.x);
+				if (part->_matrixPointer)
+					reinterpret_cast<Matrix3 *>(part->_matrixPointer)->scaleDiagonal(&_scale._x);
 
-				if (part->positionPointer) {
-					part->positionPointer[0] = scale.x * part->positionPointer[0];
-					part->positionPointer[1] = scale.y * part->positionPointer[1];
-					part->positionPointer[2] = scale.z * part->positionPointer[2];
+				if (part->_positionPointer) {
+					part->_positionPointer[0] = _scale._x * part->_positionPointer[0];
+					part->_positionPointer[1] = _scale._y * part->_positionPointer[1];
+					part->_positionPointer[2] = _scale._z * part->_positionPointer[2];
 				}
 
 				first = false;
 			}
 		}
 
-		if ((part->flags & 0x20) != 0) {
-			if (part->positionPointer)
-				rootPreviousPosition.set(part->positionPointer[0], part->positionPointer[1], part->positionPointer[2]);
+		if ((part->_flags & 0x20) != 0) {
+			if (part->_positionPointer)
+				_rootPreviousPosition.set(part->_positionPointer[0], part->_positionPointer[1], part->_positionPointer[2]);
 
 			applyRootTransform(part);
 		}
 
-		node = node->nextLink;
+		node = node->_nextLink;
 	}
 
-	rootStartPosition = rootPreviousPosition;
+	_rootStartPosition = _rootPreviousPosition;
 
-	if (startCallback)
-		startCallback(this, 0, frameCount);
+	if (_startCallback)
+		_startCallback(this, 0, frameCount);
 
 	return 1;
 }
 
 int Body::applyRootTransform(BodyPart *part) {
-	if (!part->parent || (part->flags & 0x20) != 0) {
-		if (part->matrixPointer) {
+	if (!part->_parent || (part->_flags & 0x20) != 0) {
+		if (part->_matrixPointer) {
 			float product[9];
 
-			rotation.product(product, part->matrixPointer);
-			memcpy(part->matrixPointer, product, sizeof(product));
+			_rotation.product(product, part->_matrixPointer);
+			memcpy(part->_matrixPointer, product, sizeof(product));
 		}
 
-		if (part->positionPointer) {
-			Vec3 *partPosition = reinterpret_cast<Vec3 *>(part->positionPointer);
+		if (part->_positionPointer) {
+			Vec3 *partPosition = reinterpret_cast<Vec3 *>(part->_positionPointer);
 			Vec3 delta;
 			Vec3 moved;
 			Vec3 sum;
 
-			if ((flags & 0x10) != 0) {
-				if ((flags & 8) != 0 && !animationCount)
+			if ((_flags & 0x10) != 0) {
+				if ((_flags & 8) != 0 && !_animationCount)
 					partPosition->set(0.0f, 0.0f, 0.0f);
 
-				partPosition->sub(&moved, &rootPreviousPosition);
+				partPosition->sub(&moved, &_rootPreviousPosition);
 				delta = moved;
-				rootPreviousPosition = *partPosition;
-				delta.mulMat3(&rotation);
-				position.addAssign(&delta);
-				position.add(&sum, &rootStartPosition);
+				_rootPreviousPosition = *partPosition;
+				delta.mulMat3(&_rotation);
+				_position.addAssign(&delta);
+				_position.add(&sum, &_rootStartPosition);
 				*partPosition = sum;
 			} else {
-				position.add(&sum, partPosition);
+				_position.add(&sum, partPosition);
 				*partPosition = sum;
 			}
 		}
@@ -3255,14 +3247,14 @@ int Body::applyRootTransform(BodyPart *part) {
 }
 
 int Body::queueSequenceByName(char *sequenceName, float *blend) {
-	Sequence *sequence = sequenceHead;
+	Sequence *sequence = _sequenceHead;
 	int index = 0;
 
 	while (sequence) {
-		if (!scumm_stricmp(sequenceName, sequence->name))
+		if (!scumm_stricmp(sequenceName, sequence->_name))
 			break;
 
-		sequence = static_cast<Sequence *>(sequence->nextLink);
+		sequence = static_cast<Sequence *>(sequence->_nextLink);
 		index++;
 	}
 
@@ -3273,27 +3265,27 @@ int Body::queueSequenceByName(char *sequenceName, float *blend) {
 }
 
 SequenceNode *Sequence::pickEndAnimation(Sequence *sequence, float time, float *blend) {
-	SequenceNode *node = sequence->endList.tail;
+	SequenceNode *node = sequence->_endList._tail;
 	if (node) {
-		while (node->animation->distance > time) {
+		while (node->animation->_distance > time) {
 			node = node->prev;
 			if (!node) {
-				node = sequence->endList.head;
+				node = sequence->_endList._head;
 
 				break;
 			}
 		}
 	} else {
-		node = sequence->endList.head;
+		node = sequence->_endList._head;
 	}
 
 	if (!node) {
-		warning("Sequence::pickEndAnimation(): sequence %s has no end animations", sequence->name);
+		warning("Sequence::pickEndAnimation(): sequence %s has no end animations", sequence->_name);
 
 		return nullptr;
 	}
 
-	*blend = time - node->animation->distance;
+	*blend = time - node->animation->_distance;
 
 	return node;
 }
@@ -3303,71 +3295,71 @@ int Body::runPathSequence(int index, float *points, int count) {
 		return 0;
 
 	if (index < 0) {
-		api->debugLog.showMessage("ERROR! RunPathSequence on %s anim -1", name);
+		_api->_debugLog.showMessage("ERROR! RunPathSequence on %s anim -1", _name);
 
 		return 0;
 	}
 
-	Sequence *previous = currentSequence;
+	Sequence *previous = _currentSequence;
 	Sequence *sequence = nullptr;
 
-	if (sequenceCursor) {
-		sequence = sequenceCursor[index];
-	} else if (sequenceCount) {
-		int slot = index % sequenceCount;
+	if (_sequenceCursor) {
+		sequence = _sequenceCursor[index];
+	} else if (_sequenceCount) {
+		int slot = index % _sequenceCount;
 
-		if (sequenceTable) {
-			sequence = sequenceTable[slot];
+		if (_sequenceTable) {
+			sequence = _sequenceTable[slot];
 		} else {
-			sequence = sequenceHead;
+			sequence = _sequenceHead;
 
 			int walked = 0;
 			while (sequence && slot != walked) {
-				sequence = static_cast<Sequence *>(sequence->nextLink);
+				sequence = static_cast<Sequence *>(sequence->_nextLink);
 				walked++;
 			}
 		}
 	}
 
 	if (!sequence) {
-		warning("Body::runPathSequence(): sequence %d of %s not found", index, name);
+		warning("Body::runPathSequence(): sequence %d of %s not found", index, _name);
 
 		return 0;
 	}
 
 	if (previous != sequence)
-		sequenceState = 0;
+		_sequenceState = 0;
 
-	flags &= 0xFFFFFFDF;
-	currentSequence = sequence;
+	_flags &= 0xFFFFFFDF;
+	_currentSequence = sequence;
 
 	if (!points) {
-		flags &= 0xFFFFFDFF;
-		sequence->pathTraveled = 0.0f;
-		sequence->pathLength = 0.0f;
-		pathState = 0;
+		_flags &= 0xFFFFFDFF;
+		sequence->_pathTraveled = 0.0f;
+		sequence->_pathLength = 0.0f;
+		_pathState = 0;
 
 		return 0;
 	}
 
-	if ((flags & 0x200) == 0 && (sequenceState == 5 || !previous)) {
-		if (!sequence->startList.head) {
-			warning("Body::runPathSequence(): sequence %s has no start animations", sequence->name);
+	if ((_flags & 0x200) == 0 && (_sequenceState == 5 || !previous)) {
+		if (!sequence->_startList._head) {
+			warning("Body::runPathSequence(): sequence %s has no start animations", sequence->_name);
 
 			return 0;
 		}
 
 		float *lastPoint = &points[3 * count - 3];
 
-		pathPoints = points;
-		pathEnd.set(lastPoint[0], lastPoint[1], lastPoint[2]);
+		_pathPoints = points;
+		_pathEnd.set(lastPoint[0], lastPoint[1], lastPoint[2]);
 
 		Vec3 firstPoint;
 
 		firstPoint.set(points[0], points[1], points[2]);
-		firstPoint.sub(&pathDirection, &position);
+		firstPoint.sub(&_pathDirection, &_position);
 
-		float lengthSquared = pathDirection.x * pathDirection.x + pathDirection.y * pathDirection.y + pathDirection.z * pathDirection.z;
+		float lengthSquared = _pathDirection._x * _pathDirection._x + _pathDirection._y * _pathDirection._y + _pathDirection._z * _pathDirection._z;
 		float inverseLength;
 
 		if (lengthSquared == 0.0f) {
@@ -3378,22 +3370,22 @@ int Body::runPathSequence(int index, float *points, int count) {
 				inverseLength = 1.0f / inverseLength;
 		}
 
-		pathDirection.x = inverseLength * pathDirection.x;
-		pathDirection.y = inverseLength * pathDirection.y;
-		pathDirection.z = inverseLength * pathDirection.z;
-		sequence->pathTraveled = 0.0f;
-		sequence->pathLength = 0.0f;
+		_pathDirection._x = inverseLength * _pathDirection._x;
+		_pathDirection._y = inverseLength * _pathDirection._y;
+		_pathDirection._z = inverseLength * _pathDirection._z;
+		sequence->_pathTraveled = 0.0f;
+		sequence->_pathLength = 0.0f;
 
 		Vec3 previousPoint;
 
-		previousPoint = position;
+		previousPoint = _position;
 
 		float *point = points;
 
 		for (int i = count; i; i--) {
-			float deltaY = point[1] - previousPoint.y;
-			float deltaZ = point[2] - previousPoint.z;
-			float deltaX = point[0] - previousPoint.x;
+			float deltaY = point[1] - previousPoint._y;
+			float deltaZ = point[2] - previousPoint._z;
+			float deltaX = point[0] - previousPoint._x;
 			float distanceSquared = deltaZ * deltaZ + deltaY * deltaY + deltaX * deltaX;
 			float distance;
 
@@ -3402,103 +3394,103 @@ int Body::runPathSequence(int index, float *points, int count) {
 			else
 				distance = (float)sqrt(distanceSquared);
 
-			sequence->pathLength = distance + sequence->pathLength;
+			sequence->_pathLength = distance + sequence->_pathLength;
 			previousPoint.set(point[0], point[1], point[2]);
 			point += 3;
 		}
 
-		Animation *startAnimationEntry = sequence->startList.head->animation;
+		Animation *startAnimationEntry = sequence->_startList._head->animation;
 
-		pathCurrentAnimation = startAnimationEntry;
+		_pathCurrentAnimation = startAnimationEntry;
 
-		if (sequence->pathLength > startAnimationEntry->distance) {
-			if (!sequence->loopList.head) {
-				warning("Body::runPathSequence(): sequence %s has no loop animations", sequence->name);
+		if (sequence->_pathLength > startAnimationEntry->_distance) {
+			if (!sequence->_loopList._head) {
+				warning("Body::runPathSequence(): sequence %s has no loop animations", sequence->_name);
 
 				return 0;
 			}
 
-			pathLoopCursor = sequence->loopList.head;
+			_pathLoopCursor = sequence->_loopList._head;
 
-			Animation *loopAnimation = sequence->loopList.head->animation;
+			Animation *loopAnimation = sequence->_loopList._head->animation;
 			int64 loops = 0;
 
-			if (loopAnimation->distance == 0.0f)
-				warning("Body::runPathSequence(): zero loop distance in sequence %s", sequence->name);
+			if (loopAnimation->_distance == 0.0f)
+				warning("Body::runPathSequence(): zero loop distance in sequence %s", sequence->_name);
 			else
-				loops = (int64)((sequence->pathLength - startAnimationEntry->distance) / loopAnimation->distance);
+				loops = (int64)((sequence->_pathLength - startAnimationEntry->_distance) / loopAnimation->_distance);
 
-			pathLoopCount = (int)loops;
+			_pathLoopCount = (int)loops;
 
-			float remaining = sequence->pathLength - startAnimationEntry->distance - (float)(int)loops * loopAnimation->distance;
+			float remaining = sequence->_pathLength - startAnimationEntry->_distance - (float)(int)loops * loopAnimation->_distance;
 
-			pathFinalNode = Sequence::pickEndAnimation(sequence, remaining, &leftoverDistance);
+			_pathFinalNode = Sequence::pickEndAnimation(sequence, remaining, &_leftoverDistance);
 
-			int32 frames = pathCurrentAnimation->frameCount + pathLoopCount * loopAnimation->frameCount;
+			int32 frames = _pathCurrentAnimation->_frameCount + _pathLoopCount * loopAnimation->_frameCount;
 			float speed = 0.0f;
 
 			if (frames == 0)
-				warning("Body::runPathSequence(): zero frame count in sequence %s", sequence->name);
+				warning("Body::runPathSequence(): zero frame count in sequence %s", sequence->_name);
 			else
-				speed = leftoverDistance / (float)frames;
+				speed = _leftoverDistance / (float)frames;
 
-			speedScale = speed;
-			pathDirection.x = speed * pathDirection.x;
-			pathDirection.y = speed * pathDirection.y;
-			pathDirection.z = speed * pathDirection.z;
-			pathCurrentAnimation = sequence->startList.head->animation;
-			pathLoopCursor = nullptr;
+			_speedScale = speed;
+			_pathDirection._x = speed * _pathDirection._x;
+			_pathDirection._y = speed * _pathDirection._y;
+			_pathDirection._z = speed * _pathDirection._z;
+			_pathCurrentAnimation = sequence->_startList._head->animation;
+			_pathLoopCursor = nullptr;
 
-			if (pathLoopCount) {
-				if ((pathLoopCount & 1) != 0) {
-					pathLoopCursor = sequence->loopList.head;
+			if (_pathLoopCount) {
+				if ((_pathLoopCount & 1) != 0) {
+					_pathLoopCursor = sequence->_loopList._head;
 
-					SequenceNode *next = sequence->startList.head->next;
+					SequenceNode *next = sequence->_startList._head->next;
 					if (next) {
-						pathCurrentAnimation = next->animation;
+						_pathCurrentAnimation = next->animation;
 					} else {
-						SequenceNode *loopNext = sequence->loopList.head->next;
+						SequenceNode *loopNext = sequence->_loopList._head->next;
 						if (loopNext)
-							pathLoopCursor = loopNext;
+							_pathLoopCursor = loopNext;
 					}
 				} else {
-					pathCurrentAnimation = sequence->startList.head->animation;
-					pathLoopCursor = sequence->loopList.head;
+					_pathCurrentAnimation = sequence->_startList._head->animation;
+					_pathLoopCursor = sequence->_loopList._head;
 				}
 			}
 		} else {
-			pathLoopCount = 0;
+			_pathLoopCount = 0;
 
-			Animation *animation = sequence->startList.head->animation;
+			Animation *animation = sequence->_startList._head->animation;
 
-			pathLoopCursor = nullptr;
-			pathCurrentAnimation = animation;
-			pathFinalNode = sequence->endList.head;
+			_pathLoopCursor = nullptr;
+			_pathCurrentAnimation = animation;
+			_pathFinalNode = sequence->_endList._head;
 
-			float leftover = sequence->pathLength - animation->distance;
+			float leftover = sequence->_pathLength - animation->_distance;
 			float speed = 0.0f;
 
-			leftoverDistance = leftover;
+			_leftoverDistance = leftover;
 
-			if (animation->frameCount == 0)
-				warning("Body::runPathSequence(): zero frame count in sequence %s", sequence->name);
+			if (animation->_frameCount == 0)
+				warning("Body::runPathSequence(): zero frame count in sequence %s", sequence->_name);
 			else
-				speed = leftover / (float)animation->frameCount;
+				speed = leftover / (float)animation->_frameCount;
 
-			speedScale = speed;
-			pathDirection.x = speed * pathDirection.x;
-			pathDirection.y = speed * pathDirection.y;
-			pathDirection.z = speed * pathDirection.z;
+			_speedScale = speed;
+			_pathDirection._x = speed * _pathDirection._x;
+			_pathDirection._y = speed * _pathDirection._y;
+			_pathDirection._z = speed * _pathDirection._z;
 		}
 
-		startAnimation(pathCurrentAnimation, 0.0f, 1);
-		flags |= 0x200;
-		pathState = 1;
+		startAnimation(_pathCurrentAnimation, 0.0f, 1);
+		_flags |= 0x200;
+		_pathState = 1;
 	}
 
-	if ((flags & 0x200) != 0 && pathState == 5) {
-		pathState = 0;
-		flags &= 0xFFFFFDFF;
+	if ((_flags & 0x200) != 0 && _pathState == 5) {
+		_pathState = 0;
+		_flags &= 0xFFFFFDFF;
 
 		return 0;
 	}
@@ -3507,7 +3499,7 @@ int Body::runPathSequence(int index, float *points, int count) {
 }
 
 int Body::queueSequence(int index, float *blend) {
-	uint32 oldFlags = flags;
+	uint32 oldFlags = _flags;
 	if ((oldFlags & 0x20) != 0)
 		return 0;
 
@@ -3516,106 +3508,106 @@ int Body::queueSequence(int index, float *blend) {
 
 	Sequence *sequence = nullptr;
 
-	if (sequenceCursor) {
-		sequence = sequenceCursor[index];
-	} else if (sequenceCount) {
-		int slot = index % sequenceCount;
+	if (_sequenceCursor) {
+		sequence = _sequenceCursor[index];
+	} else if (_sequenceCount) {
+		int slot = index % _sequenceCount;
 
-		if (sequenceTable) {
-			sequence = sequenceTable[slot];
+		if (_sequenceTable) {
+			sequence = _sequenceTable[slot];
 		} else {
-			sequence = sequenceHead;
+			sequence = _sequenceHead;
 
 			int walked = 0;
 			while (sequence && slot != walked) {
-				sequence = static_cast<Sequence *>(sequence->nextLink);
+				sequence = static_cast<Sequence *>(sequence->_nextLink);
 				walked++;
 			}
 		}
 	}
 
-	if (currentSequence != sequence)
-		sequenceState = 0;
+	if (_currentSequence != sequence)
+		_sequenceState = 0;
 
-	currentSequence = sequence;
-	flags = oldFlags | 0x20;
+	_currentSequence = sequence;
+	_flags = oldFlags | 0x20;
 
 	if (!sequence) {
-		warning("Body::queueSequence(): sequence %d of %s not found", index, name);
+		warning("Body::queueSequence(): sequence %d of %s not found", index, _name);
 
 		return 1;
 	}
 
 	if (blend && *blend > 0.0)
-		sequence->counter = blend;
+		sequence->_counter = blend;
 	else
-		sequence->counter = nullptr;
+		sequence->_counter = nullptr;
 
 	return 1;
 }
 
 int Body::updateSequence(Sequence *sequence, float stepTime, int tick) {
-	float *counter = currentSequence->counter;
+	float *counter = _currentSequence->_counter;
 	if (counter) {
-		Animation *animation = currentAnimation;
-		if ((double)animation->frameCount == time)
-			*counter = *counter - animation->distance;
+		Animation *animation = _currentAnimation;
+		if ((double)animation->_frameCount == _time)
+			*counter = *counter - animation->_distance;
 	}
 
-	uint32 oldFlags = flags;
+	uint32 oldFlags = _flags;
 	if ((oldFlags & 0x200) == 0) {
 		if (!(tick & 0xFF)) {
-			flags = oldFlags & 0xFFFFFDFF;
+			_flags = oldFlags & 0xFFFFFDFF;
 
 			return 1;
 		}
 
 		if ((oldFlags & 0x20) != 0) {
-			Animation *animation = currentAnimation;
+			Animation *animation = _currentAnimation;
 			bool startLoop = false;
 
-			switch (sequenceState) {
+			switch (_sequenceState) {
 			case 0: {
-				Animation *startEntry = sequence->startList.head->animation;
+				Animation *startEntry = sequence->_startList._head->animation;
 
-				animation = currentAnimation;
-				if (animation != startEntry && sequence->blendTable && sequence->blendTable[animation->index].from == animation) {
-					if ((double)animation->frameCount <= time) {
-						blendEntry = &sequence->blendTable[animation->index];
-						startAnimation(blendEntry->to, 0.0f, 1);
-						sequenceState = 2;
+				animation = _currentAnimation;
+				if (animation != startEntry && sequence->_blendTable && sequence->_blendTable[animation->_index].from == animation) {
+					if ((double)animation->_frameCount <= _time) {
+						_blendEntry = &sequence->_blendTable[animation->_index];
+						startAnimation(_blendEntry->to, 0.0f, 1);
+						_sequenceState = 2;
 					}
 				} else {
 					startAnimation(startEntry, 0.0f, 1);
-					sequenceState = 1;
+					_sequenceState = 1;
 				}
 
 				break;
 			}
 			case 1:
-				if ((double)animation->frameCount <= time) {
-					loopCursor = sequence->loopList.head;
-					exitCursor = sequence->exitList.head;
+				if ((double)animation->_frameCount <= _time) {
+					_loopCursor = sequence->_loopList._head;
+					_exitCursor = sequence->_exitList._head;
 					startLoop = true;
 				}
 
 				break;
 			case 2:
-				if ((double)animation->frameCount <= time) {
-					loopCursor = blendEntry->loopNode;
-					exitCursor = blendEntry->exitNode;
+				if ((double)animation->_frameCount <= _time) {
+					_loopCursor = _blendEntry->loopNode;
+					_exitCursor = _blendEntry->exitNode;
 					startLoop = true;
 				}
 
 				break;
 			case 3:
-				if ((double)animation->frameCount <= time) {
-					loopCursor = loopCursor->next;
-					exitCursor = exitCursor->next;
+				if ((double)animation->_frameCount <= _time) {
+					_loopCursor = _loopCursor->next;
+					_exitCursor = _exitCursor->next;
 
-					if (!loopCursor) {
-						loopCursor = sequence->loopList.head;
-						exitCursor = sequence->exitList.head;
+					if (!_loopCursor) {
+						_loopCursor = sequence->_loopList._head;
+						_exitCursor = sequence->_exitList._head;
 					}
 
 					startLoop = true;
@@ -3627,11 +3619,11 @@ int Body::updateSequence(Sequence *sequence, float stepTime, int tick) {
 			}
 
 			if (startLoop) {
-				startAnimation(loopCursor->animation, time - (float)animation->frameCount, 1);
-				sequenceState = 3;
+				startAnimation(_loopCursor->animation, _time - (float)animation->_frameCount, 1);
+				_sequenceState = 3;
 			}
 
-			flags &= 0xFFFFFDDF;
+			_flags &= 0xFFFFFDDF;
 
 			return 1;
 		}
@@ -3639,81 +3631,81 @@ int Body::updateSequence(Sequence *sequence, float stepTime, int tick) {
 		Animation *nextAnimation = nullptr;
 		bool switchAnimation = false;
 
-		if (sequenceState == 1) {
-			if ((double)currentAnimation->frameCount <= time) {
-				nextAnimation = sequence->exitList.tail->animation;
+		if (_sequenceState == 1) {
+			if ((double)_currentAnimation->_frameCount <= _time) {
+				nextAnimation = sequence->_exitList._tail->animation;
 				switchAnimation = true;
 			}
-		} else if (sequenceState == 2) {
-			if ((double)currentAnimation->frameCount <= time) {
-				SequenceNode *exitNode = blendEntry->exitNode->prev;
+		} else if (_sequenceState == 2) {
+			if ((double)_currentAnimation->_frameCount <= _time) {
+				SequenceNode *exitNode = _blendEntry->exitNode->prev;
 				if (!exitNode)
-					exitNode = sequence->exitList.tail;
+					exitNode = sequence->_exitList._tail;
 
 				nextAnimation = exitNode->animation;
 				switchAnimation = true;
 			}
-		} else if (sequenceState == 3 && (double)currentAnimation->frameCount <= time) {
-			nextAnimation = exitCursor->animation;
+		} else if (_sequenceState == 3 && (double)_currentAnimation->_frameCount <= _time) {
+			nextAnimation = _exitCursor->animation;
 			switchAnimation = true;
 		}
 
 		if (switchAnimation) {
-			sequenceState = 5;
+			_sequenceState = 5;
 			startAnimation(nextAnimation, 0.0f, 0);
 		}
 
-		flags &= 0xFFFFFDDF;
+		_flags &= 0xFFFFFDDF;
 
 		return 1;
 	}
 
-	if (pathState == 1) {
-		float frames = (float)currentAnimation->frameCount;
-		if (time >= (double)frames) {
-			if (pathLoopCount) {
-				startAnimation(pathLoopCursor->animation, time - frames, 1);
-				pathState = 3;
+	if (_pathState == 1) {
+		float frames = (float)_currentAnimation->_frameCount;
+		if (_time >= (double)frames) {
+			if (_pathLoopCount) {
+				startAnimation(_pathLoopCursor->animation, _time - frames, 1);
+				_pathState = 3;
 			} else {
-				startAnimation(pathFinalNode->animation, 0.0f, 1);
-				pathState = 4;
+				startAnimation(_pathFinalNode->animation, 0.0f, 1);
+				_pathState = 4;
 			}
 		}
-	} else if (pathState != 3) {
-		if (pathState == 4 && (double)currentAnimation->frameCount <= time) {
-			position = pathEnd;
-			pathState = 5;
+	} else if (_pathState != 3) {
+		if (_pathState == 4 && (double)_currentAnimation->_frameCount <= _time) {
+			_position = _pathEnd;
+			_pathState = 5;
 		}
 	} else {
-		Animation *animation = currentAnimation;
-		if ((double)animation->frameCount <= time) {
-			int remaining = pathLoopCount - 1;
-			bool wasLast = pathLoopCount == 1;
+		Animation *animation = _currentAnimation;
+		if ((double)animation->_frameCount <= _time) {
+			int remaining = _pathLoopCount - 1;
+			bool wasLast = _pathLoopCount == 1;
 
-			pathLoopCount = remaining;
+			_pathLoopCount = remaining;
 
 			if (remaining >= 0 && !wasLast) {
-				pathLoopCursor = pathLoopCursor->next;
-				if (!pathLoopCursor)
-					pathLoopCursor = sequence->loopList.head;
+				_pathLoopCursor = _pathLoopCursor->next;
+				if (!_pathLoopCursor)
+					_pathLoopCursor = sequence->_loopList._head;
 
-				startAnimation(pathLoopCursor->animation, time - (float)animation->frameCount, 1);
-				pathState = 3;
+				startAnimation(_pathLoopCursor->animation, _time - (float)animation->_frameCount, 1);
+				_pathState = 3;
 			} else {
-				startAnimation(pathFinalNode->animation, time - (float)animation->frameCount, 1);
-				pathState = 4;
+				startAnimation(_pathFinalNode->animation, _time - (float)animation->_frameCount, 1);
+				_pathState = 4;
 			}
 		}
 	}
 
-	if (pathState != 4) {
+	if (_pathState != 4) {
 		Vec3 stepVector;
 
-		pathDirection.scale(&stepVector, stepTime);
-		position.addAssign(&stepVector);
+		_pathDirection.scale(&stepVector, stepTime);
+		_position.addAssign(&stepVector);
 	}
 
-	flags &= ~0x20u;
+	_flags &= ~0x20u;
 
 	return 1;
 }
@@ -3721,107 +3713,107 @@ int Body::updateSequence(Sequence *sequence, float stepTime, int tick) {
 int Body::step(float stepTime, int tick) {
 	int result = 2;
 
-	if ((flags & 2) != 0)
+	if ((_flags & 2) != 0)
 		return result;
 
-	if (!currentAnimation) {
-		if (parts.head)
-			applyRootTransform(static_cast<BodyPart *>(parts.head));
+	if (!_currentAnimation) {
+		if (_parts.head)
+			applyRootTransform(static_cast<BodyPart *>(_parts.head));
 		else
-			warning("Body::step(): body %s has no parts", name);
+			warning("Body::step(): body %s has no parts", _name);
 
 		return 0;
 	}
 
-	if (currentSequence)
-		updateSequence(currentSequence, stepTime, tick);
+	if (_currentSequence)
+		updateSequence(_currentSequence, stepTime, tick);
 
-	Animation *animation = currentAnimation;
+	Animation *animation = _currentAnimation;
 	if (!animation)
 		return 0;
 
-	float frameTotal = (float)animation->frameCount;
-	if (frameTotal < time) {
-		float remaining = frameTotal - lastProcessedTime;
+	float frameTotal = (float)animation->_frameCount;
+	if (frameTotal < _time) {
+		float remaining = frameTotal - _lastProcessedTime;
 		bool first = true;
 
 		if (remaining > 0.0f) {
-			ObjectNode *node = parts.head;
+			ObjectNode *node = _parts.head;
 			while (node) {
 				BodyPart *part = static_cast<BodyPart *>(node);
 
-				part->update(currentAnimationIndex, (int)(int64)time, currentAnimation->frameCount, remaining);
+				part->update(_currentAnimationIndex, (int)(int64)_time, _currentAnimation->_frameCount, remaining);
 
 				if (first) {
-					float scaleValues[3] = { scale.x, scale.y, scale.z };
+					float scaleValues[3] = { _scale._x, _scale._y, _scale._z };
 
-					if (part->matrixPointer)
-						reinterpret_cast<Matrix3 *>(part->matrixPointer)->scaleDiagonal(scaleValues);
+					if (part->_matrixPointer)
+						reinterpret_cast<Matrix3 *>(part->_matrixPointer)->scaleDiagonal(scaleValues);
 
-					if (part->positionPointer) {
-						part->positionPointer[0] = scaleValues[0] * part->positionPointer[0];
-						part->positionPointer[1] = scaleValues[1] * part->positionPointer[1];
-						part->positionPointer[2] = scaleValues[2] * part->positionPointer[2];
+					if (part->_positionPointer) {
+						part->_positionPointer[0] = scaleValues[0] * part->_positionPointer[0];
+						part->_positionPointer[1] = scaleValues[1] * part->_positionPointer[1];
+						part->_positionPointer[2] = scaleValues[2] * part->_positionPointer[2];
 					}
 
 					first = false;
 				}
 
 				applyRootTransform(part);
-				node = node->nextLink;
+				node = node->_nextLink;
 			}
 		}
 
-		Animation *finished = currentAnimation;
+		Animation *finished = _currentAnimation;
 
-		lastProcessedTime = (float)finished->frameCount;
+		_lastProcessedTime = (float)finished->_frameCount;
 
-		if (endCallback)
-			endCallback(this, (int)(int64)time, finished->frameCount);
+		if (_endCallback)
+			_endCallback(this, (int)(int64)_time, finished->_frameCount);
 
-		uint32 oldFlags = flags;
+		uint32 oldFlags = _flags;
 		if ((oldFlags & 1) != 0) {
-			playByIndex(currentAnimationIndex, time - (float)currentAnimation->frameCount);
+			playByIndex(_currentAnimationIndex, _time - (float)_currentAnimation->_frameCount);
 
 			return 0;
 		}
 
-		flags = oldFlags | 4;
+		_flags = oldFlags | 4;
 
 		return 0;
 	}
 
 	bool first = true;
-	ObjectNode *node = parts.head;
+	ObjectNode *node = _parts.head;
 	while (node) {
 		BodyPart *part = static_cast<BodyPart *>(node);
 
-		part->update(currentAnimationIndex, (int)(int64)time, currentAnimation->frameCount, stepTime);
+		part->update(_currentAnimationIndex, (int)(int64)_time, _currentAnimation->_frameCount, stepTime);
 
 		if (first) {
-			if (part->matrixPointer)
-				reinterpret_cast<Matrix3 *>(part->matrixPointer)->scaleDiagonal(&scale.x);
+			if (part->_matrixPointer)
+				reinterpret_cast<Matrix3 *>(part->_matrixPointer)->scaleDiagonal(&_scale._x);
 
-			if (part->positionPointer) {
-				part->positionPointer[0] = scale.x * part->positionPointer[0];
-				part->positionPointer[1] = scale.y * part->positionPointer[1];
-				part->positionPointer[2] = scale.z * part->positionPointer[2];
+			if (part->_positionPointer) {
+				part->_positionPointer[0] = _scale._x * part->_positionPointer[0];
+				part->_positionPointer[1] = _scale._y * part->_positionPointer[1];
+				part->_positionPointer[2] = _scale._z * part->_positionPointer[2];
 			}
 
 			first = false;
 		}
 
 		applyRootTransform(part);
-		node = node->nextLink;
+		node = node->_nextLink;
 	}
 
-	if ((tick & 0xFF) != 0 && tickCallback)
-		tickCallback(this, (int)(int64)time, currentAnimation->frameCount);
+	if ((tick & 0xFF) != 0 && _tickCallback)
+		_tickCallback(this, (int)(int64)_time, _currentAnimation->_frameCount);
 
-	float advanced = stepTime + time;
+	float advanced = stepTime + _time;
 
-	lastProcessedTime = time;
-	time = advanced;
+	_lastProcessedTime = _time;
+	_time = advanced;
 
 	return 1;
 }
@@ -3831,10 +3823,10 @@ int Body::setFlags(int mask, int value) {
 
 	if (value) {
 		result = mask;
-		flags |= mask;
+		_flags |= mask;
 	} else {
-		result = ~mask & flags;
-		flags = result;
+		result = ~mask & _flags;
+		_flags = result;
 	}
 
 	return result;
@@ -3853,42 +3845,42 @@ int Body::readProperties(Scene *scene, Tokenizer *tokenizer) {
 			continue;
 
 		if (!scumm_stricmp(token, "userdata:")) {
-			tokenizer->readTypedValues(&userData, 0);
+			tokenizer->readTypedValues(&_userData, 0);
 		} else if (!scumm_stricmp(token, "seq")) {
 			char sequenceName[1024];
 			int tokenResult = tokenizer->getToken(0, sequenceName);
 			if (tokenResult < 0) {
-				if (api->verboseLogging)
-					api->debugLog.error("Errore nel parsing %d", tokenResult);
+				if (_api->_verboseLogging)
+					_api->_debugLog.error("Errore nel parsing %d", tokenResult);
 
 				return 0;
 			}
 
-			Sequence *sequence = sequenceHead;
+			Sequence *sequence = _sequenceHead;
 			while (sequence) {
-				if (!scumm_stricmp(sequenceName, sequence->name))
+				if (!scumm_stricmp(sequenceName, sequence->_name))
 					break;
 
-				sequence = static_cast<Sequence *>(sequence->nextLink);
+				sequence = static_cast<Sequence *>(sequence->_nextLink);
 			}
 
 			if (!sequence) {
 				sequence = new Sequence();
-				sequence->api = api;
-				strncpy(sequence->name, sequenceName, 32);
+				sequence->_api = _api;
+				Common::strlcpy(sequence->_name, sequenceName, sizeof(sequence->_name));
 
-				if (sequenceHead) {
-					sequenceTail->nextLink = sequence;
-					sequence->prevLink = sequenceTail;
-					sequence->nextLink = nullptr;
-					sequenceTail = sequence;
-					sequenceCount++;
+				if (_sequenceHead) {
+					_sequenceTail->_nextLink = sequence;
+					sequence->_prevLink = _sequenceTail;
+					sequence->_nextLink = nullptr;
+					_sequenceTail = sequence;
+					_sequenceCount++;
 				} else {
-					sequenceHead = sequence;
-					sequenceTail = sequence;
-					sequence->nextLink = nullptr;
-					sequence->prevLink = nullptr;
-					sequenceCount = 1;
+					_sequenceHead = sequence;
+					_sequenceTail = sequence;
+					sequence->_nextLink = nullptr;
+					sequence->_prevLink = nullptr;
+					_sequenceCount = 1;
 				}
 			}
 
@@ -3916,8 +3908,8 @@ int Body::readProperties(Scene *scene, Tokenizer *tokenizer) {
 			if (!createPart(scene, dummy, first, second, partName, parentName))
 				return 0;
 		} else if (!scumm_stricmp(token, "Position")) {
-			if (tokenizer->readFloat(&position.x, 0) && tokenizer->readFloat(&position.y, 0))
-				tokenizer->readFloat(&position.z, 0);
+			if (tokenizer->readFloat(&_position._x, 0) && tokenizer->readFloat(&_position._y, 0))
+				tokenizer->readFloat(&_position._z, 0);
 		}
 	}
 
@@ -3925,13 +3917,13 @@ int Body::readProperties(Scene *scene, Tokenizer *tokenizer) {
 }
 
 void Sequence::freeTransitions() {
-	loopList.clear();
-	exitList.clear();
-	endList.clear();
+	_loopList.clear();
+	_exitList.clear();
+	_endList.clear();
 
-	if (blendTable) {
-		free(blendTable);
-		blendTable = nullptr;
+	if (_blendTable) {
+		free(_blendTable);
+		_blendTable = nullptr;
 	}
 }
 
@@ -3947,71 +3939,71 @@ int Sequence::readProperties(Body *body, Tokenizer *tokenizer) {
 			while (tokenizer->getToken(1, argument) >= 0) {
 				Animation *animation = findAnimation(body, argument);
 				if (!animation)
-					return api->debugLog.showMessage("seq: Cant'find %s in 1>0 nella stop %s del body %s", argument, name, body->name);
+					return _api->_debugLog.showMessage("seq: Cant'find %s in 1>0 nella stop %s del body %s", argument, _name, body->_name);
 
-				appendSequenceNode(&stopList, animation);
+				appendSequenceNode(&_stopList, animation);
 			}
 
-			if (api->verboseLogging)
-				api->debugLog.error("Parse error in seq [%s] 1>0 \"%s\"", name, argument);
+			if (_api->_verboseLogging)
+				_api->_debugLog.error("Parse error in seq [%s] 1>0 \"%s\"", _name, argument);
 		} else if (!scumm_stricmp(token, "0>1") || !scumm_stricmp(token, "start")) {
 			while (tokenizer->getToken(1, argument) >= 0) {
 				Animation *animation = findAnimation(body, argument);
 				if (!animation)
-					return api->debugLog.showMessage("seq: Cant'find %s in 0>1 nella start %s del body %s", argument, name, body->name);
+					return _api->_debugLog.showMessage("seq: Cant'find %s in 0>1 nella start %s del body %s", argument, _name, body->_name);
 
-				appendSequenceNode(&startList, animation);
+				appendSequenceNode(&_startList, animation);
 			}
 
-			if (api->verboseLogging)
-				api->debugLog.error("Parse error in seq [%s] 0>1 \"%s\"", name, argument);
+			if (_api->_verboseLogging)
+				_api->_debugLog.error("Parse error in seq [%s] 0>1 \"%s\"", _name, argument);
 		} else if (!scumm_stricmp(token, "1>1") || !scumm_stricmp(token, "seq")) {
 			while (tokenizer->getToken(1, argument) >= 0) {
 				Animation *animation = findAnimation(body, argument);
 				if (!animation)
-					return api->debugLog.showMessage("seq: Cant'find %s in 1>1 nella seq %s del body %s", argument, name, body->name);
+					return _api->_debugLog.showMessage("seq: Cant'find %s in 1>1 nella seq %s del body %s", argument, _name, body->_name);
 
-				appendSequenceNode(&loopList, animation);
+				appendSequenceNode(&_loopList, animation);
 			}
 
-			if (api->verboseLogging)
-				api->debugLog.error("Parse error in seq [%s] 1>1 \"%s\"", name, argument);
+			if (_api->_verboseLogging)
+				_api->_debugLog.error("Parse error in seq [%s] 1>1 \"%s\"", _name, argument);
 		} else if (!scumm_stricmp(token, "1>0") || !scumm_stricmp(token, "fromseq")) {
 			while (tokenizer->getToken(1, argument) >= 0) {
 				Animation *animation = findAnimation(body, argument);
 				if (!animation)
-					return api->debugLog.showMessage("seq: Cant'find %s in 1>0 nella seq %s del body %s", argument, name, body->name);
+					return _api->_debugLog.showMessage("seq: Cant'find %s in 1>0 nella seq %s del body %s", argument, _name, body->_name);
 
-				appendSequenceNode(&exitList, animation);
+				appendSequenceNode(&_exitList, animation);
 			}
 
-			if (api->verboseLogging)
-				api->debugLog.error("Parse error in seq [%s] 1>0 \"%s\"", name, argument);
+			if (_api->_verboseLogging)
+				_api->_debugLog.error("Parse error in seq [%s] 1>0 \"%s\"", _name, argument);
 		} else if (!scumm_stricmp(token, "end_seq") || !scumm_stricmp(token, "endseq")) {
 			tokenizer->skipUntil(0, "{");
 
 			while (tokenizer->getToken(0, argument) >= 0 && scumm_stricmp(argument, "}")) {
 				Animation *animation = findAnimation(body, argument);
 				if (animation)
-					appendSequenceNode(&endList, animation);
+					appendSequenceNode(&_endList, animation);
 			}
 		} else if (!scumm_stricmp(token, "table") || !scumm_stricmp(token, "blending")) {
 			tokenizer->skipUntil(0, "{");
-			blendTable = static_cast<BlendEntry *>(malloc(sizeof(BlendEntry) * body->animationCount));
-			if (!blendTable)
-				return api->debugLog.error("Cannot allocate Blend Table for Seq %s of body %s", name, body->name);
+			_blendTable = static_cast<BlendEntry *>(malloc(sizeof(BlendEntry) * body->_animationCount));
+			if (!_blendTable)
+				return _api->_debugLog.error("Cannot allocate Blend Table for Seq %s of body %s", _name, body->_name);
 
-			memset(blendTable, 0, sizeof(BlendEntry) * body->animationCount);
+			memset((void *)_blendTable, 0, sizeof(BlendEntry) * body->_animationCount);
 
 			while (tokenizer->getToken(0, argument) >= 0 && scumm_stricmp(argument, "}")) {
 				Animation *from = findAnimation(body, argument);
 				if (!from) {
-					api->debugLog.fatalError("Error searching ani %s in body %s", argument, body->name);
+					_api->_debugLog.fatalError("Error searching ani %s in body %s", argument, body->_name);
 
 					return 0;
 				}
 
-				BlendEntry *entry = &blendTable[from->index];
+				BlendEntry *entry = &_blendTable[from->_index];
 
 				entry->from = from;
 
@@ -4023,7 +4015,7 @@ int Sequence::readProperties(Body *body, Tokenizer *tokenizer) {
 				entry->to = to;
 
 				if (!to) {
-					api->debugLog.fatalError("Error searching ani %s in body %s", argument, body->name);
+					_api->_debugLog.fatalError("Error searching ani %s in body %s", argument, body->_name);
 
 					return 0;
 				}
@@ -4033,10 +4025,10 @@ int Sequence::readProperties(Body *body, Tokenizer *tokenizer) {
 
 				Animation *via = findAnimation(body, argument);
 				if (!via)
-					return api->debugLog.error("Error searching ani %s in body %s", argument, body->name);
+					return _api->_debugLog.error("Error searching ani %s in body %s", argument, body->_name);
 
-				SequenceNode *loopNode = loopList.head;
-				SequenceNode *exitNode = exitList.head;
+				SequenceNode *loopNode = _loopList._head;
+				SequenceNode *exitNode = _exitList._head;
 
 				if (loopNode) {
 					while (loopNode->animation != via) {
@@ -4056,14 +4048,14 @@ int Sequence::readProperties(Body *body, Tokenizer *tokenizer) {
 		}
 	}
 
-	if (!blendTable) {
-		warning("Sequence::readProperties(): sequence %s of %s has no blending table", name, body->name);
+	if (!_blendTable) {
+		warning("Sequence::readProperties(): sequence %s of %s has no blending table", _name, body->_name);
 
 		return 1;
 	}
 
-	SequenceNode *loopNode = loopList.head;
-	SequenceNode *exitNode = exitList.head;
+	SequenceNode *loopNode = _loopList._head;
+	SequenceNode *exitNode = _exitList._head;
 
 	for (; loopNode; loopNode = loopNode->next) {
 		Animation *animation = loopNode->animation;
@@ -4071,91 +4063,91 @@ int Sequence::readProperties(Body *body, Tokenizer *tokenizer) {
 			break;
 
 		if (!exitNode) {
-			warning("Sequence::readProperties(): sequence %s has no exit animations", name);
+			warning("Sequence::readProperties(): sequence %s has no exit animations", _name);
 
 			break;
 		}
 
-		BlendEntry *entry = &blendTable[animation->index];
+		BlendEntry *entry = &_blendTable[animation->_index];
 
 		entry->from = animation;
 
 		SequenceNode *next = loopNode->next;
 		if (!next)
-			next = loopList.head;
+			next = _loopList._head;
 
 		entry->to = next->animation;
 
 		SequenceNode *loopAfter = loopNode->next;
 		if (!loopAfter)
-			loopAfter = loopList.head;
+			loopAfter = _loopList._head;
 
 		SequenceNode *exitAfter = exitNode->next;
 		if (!exitAfter) {
-			exitAfter = endList.head;
+			exitAfter = _endList._head;
 			if (!exitAfter)
 				exitAfter = exitNode;
 		}
 
 		SequenceNode *loopTarget = loopAfter->next;
 		if (!loopTarget)
-			loopTarget = loopList.head;
+			loopTarget = _loopList._head;
 
 		entry->loopNode = loopTarget;
 
 		SequenceNode *exitTarget = exitAfter->next;
 		if (!exitTarget)
-			exitTarget = loopList.head;
+			exitTarget = _loopList._head;
 
 		entry->exitNode = exitTarget;
 		exitNode = exitNode->next;
 		if (!exitNode)
-			exitNode = exitList.head;
+			exitNode = _exitList._head;
 	}
 
-	for (SequenceNode *exitEntry = exitList.head; exitEntry; exitEntry = exitEntry->next) {
+	for (SequenceNode *exitEntry = _exitList._head; exitEntry; exitEntry = exitEntry->next) {
 		Animation *animation = exitEntry->animation;
 		if (!animation)
 			break;
 
-		if (!startList.head) {
-			warning("Sequence::readProperties(): sequence %s has no start animations", name);
+		if (!_startList._head) {
+			warning("Sequence::readProperties(): sequence %s has no start animations", _name);
 
 			break;
 		}
 
-		BlendEntry *entry = &blendTable[animation->index];
+		BlendEntry *entry = &_blendTable[animation->_index];
 
 		entry->from = animation;
-		entry->to = startList.head->animation;
-		entry->loopNode = loopList.head;
-		entry->exitNode = exitList.head;
+		entry->to = _startList._head->animation;
+		entry->loopNode = _loopList._head;
+		entry->exitNode = _exitList._head;
 	}
 
-	for (int i = 0; i < body->animationCount; i++) {
-		BlendEntry *entry = &blendTable[i];
+	for (int i = 0; i < body->_animationCount; i++) {
+		BlendEntry *entry = &_blendTable[i];
 		if (!entry->from)
 			continue;
 
 		if (!entry->to || !entry->loopNode) {
-			warning("Sequence::readProperties(): incomplete blend entry %d in sequence %s", i, name);
+			warning("Sequence::readProperties(): incomplete blend entry %d in sequence %s", i, _name);
 
 			continue;
 		}
 
 		Animation *to = entry->to;
-		BlendEntry *target = &blendTable[to->index];
+		BlendEntry *target = &_blendTable[to->_index];
 
 		target->from = to;
 		target->to = entry->loopNode->animation;
 
 		SequenceNode *afterLoop = entry->loopNode->next;
 		if (!afterLoop)
-			afterLoop = loopList.head;
+			afterLoop = _loopList._head;
 
 		Animation *afterAnimation = afterLoop->animation;
-		SequenceNode *searchLoop = loopList.head;
-		SequenceNode *searchExit = exitList.head;
+		SequenceNode *searchLoop = _loopList._head;
+		SequenceNode *searchExit = _exitList._head;
 
 		if (searchLoop) {
 			while (searchLoop->animation != afterAnimation) {
@@ -4179,84 +4171,84 @@ int Sequence::readProperties(Body *body, Tokenizer *tokenizer) {
 Body::~Body() {
 	ListIterator iterator;
 
-	iterator.list = &properties;
-	iterator.valid = false;
+	iterator._list = &_properties;
+	iterator._valid = false;
 	iterator.init(0, 0, true, 1);
 
-	void **entry = (iterator.*(iterator.nextFunc))();
-	for (iterator.valid = entry != nullptr; entry; iterator.valid = entry != nullptr) {
+	void **entry = (iterator.*(iterator._nextFunc))();
+	for (iterator._valid = entry != nullptr; entry; iterator._valid = entry != nullptr) {
 		void *value = entry[1];
 		if (value)
 			delete static_cast<Property *>(value);
 
-		if (entry != value && (properties.flags & 2) == 0)
+		if (entry != value && (_properties._flags & 2) == 0)
 			delete static_cast<ListNode *>(static_cast<void *>(entry));
 
-		entry = (iterator.*(iterator.nextFunc))();
+		entry = (iterator.*(iterator._nextFunc))();
 	}
 
-	properties.clear(false);
+	_properties.clear(false);
 
-	if (parts.count) {
-		static_cast<BodyPart *>(parts.head)->parent = nullptr;
-		flags &= ~0x40u;
+	if (_parts.count) {
+		static_cast<BodyPart *>(_parts.head)->_parent = nullptr;
+		_flags &= ~0x40u;
 	}
 
-	if ((flags & 0x100) == 0) {
-		Sequence *sequence = sequenceHead;
+	if ((_flags & 0x100) == 0) {
+		Sequence *sequence = _sequenceHead;
 		while (sequence) {
-			Sequence *next = static_cast<Sequence *>(sequence->nextLink);
+			Sequence *next = static_cast<Sequence *>(sequence->_nextLink);
 
 			sequence->freeTransitions();
-			sequence->endList.clear();
-			sequence->exitList.clear();
-			sequence->loopList.clear();
-			sequence->stopList.clear();
+			sequence->_endList.clear();
+			sequence->_exitList.clear();
+			sequence->_loopList.clear();
+			sequence->_stopList.clear();
 
-			SequenceNode *node = sequence->startList.head;
+			SequenceNode *node = sequence->_startList._head;
 			while (node) {
 				SequenceNode *removed = node;
 
 				node = node->next;
-				sequence->startList.remove(removed);
+				sequence->_startList.remove(removed);
 			}
 
 			delete sequence;
 			sequence = next;
 		}
 
-		if (sequenceTable) {
-			free(sequenceTable);
-			sequenceTable = nullptr;
+		if (_sequenceTable) {
+			free(_sequenceTable);
+			_sequenceTable = nullptr;
 		}
 
-		sequenceHead = nullptr;
-		sequenceTail = nullptr;
-		sequenceCount = 0;
-		sequenceCapacity = 0;
+		_sequenceHead = nullptr;
+		_sequenceTail = nullptr;
+		_sequenceCount = 0;
+		_sequenceCapacity = 0;
 
-		Animation *animation = animationHead;
+		Animation *animation = _animationHead;
 		while (animation) {
-			Animation *next = static_cast<Animation *>(animation->nextLink);
+			Animation *next = static_cast<Animation *>(animation->_nextLink);
 
 			delete animation;
 			animation = next;
 		}
 
-		if (animationTable) {
-			free(animationTable);
-			animationTable = nullptr;
+		if (_animationTable) {
+			free(_animationTable);
+			_animationTable = nullptr;
 		}
 
-		animationHead = nullptr;
-		animationTail = nullptr;
-		animationCount = 0;
-		animationCapacity = 0;
+		_animationHead = nullptr;
+		_animationTail = nullptr;
+		_animationCount = 0;
+		_animationCapacity = 0;
 	}
 
-	ObjectNode *node = parts.head;
+	ObjectNode *node = _parts.head;
 	while (node) {
-		ObjectNode *next = node->nextLink;
+		ObjectNode *next = node->_nextLink;
 		BodyPart *part = static_cast<BodyPart *>(node);
 
 		part->destroyAnimations();
@@ -4264,17 +4256,17 @@ Body::~Body() {
 		node = next;
 	}
 
-	if (parts.indexTable) {
-		free(parts.indexTable);
-		parts.indexTable = nullptr;
+	if (_parts.indexTable) {
+		free(_parts.indexTable);
+		_parts.indexTable = nullptr;
 	}
 
-	parts.head = nullptr;
-	parts.tail = nullptr;
-	parts.count = 0;
-	parts.indexCapacity = 0;
+	_parts.head = nullptr;
+	_parts.tail = nullptr;
+	_parts.count = 0;
+	_parts.indexCapacity = 0;
 
-	NodeListEntry *sensorEntry = sensorSets.head;
+	NodeListEntry *sensorEntry = _sensorSets._head;
 	while (sensorEntry) {
 		SensorSet *item = static_cast<SensorSet *>(sensorEntry->item);
 		NodeListEntry *next = sensorEntry->next;
@@ -4284,109 +4276,97 @@ Body::~Body() {
 		sensorEntry = next;
 	}
 
-	sensorSets.clear();
+	_sensorSets.clear();
 
-	if (sensorBound) {
-		delete sensorBound;
-		sensorBound = nullptr;
+	if (_sensorBound) {
+		delete _sensorBound;
+		_sensorBound = nullptr;
 	}
 
-	secondList.clear();
+	_secondList.clear();
 }
 
-Body::Body() : properties(false, nullptr) {
-	name[0] = 0;
-	tag = 0;
-	nextLink = nullptr;
-	prevLink = nullptr;
-	api = nullptr;
-	parts.count = 0;
-	parts.tail = nullptr;
-	parts.head = nullptr;
-	parts.indexCapacity = 0;
-	parts.indexTable = nullptr;
-	animationCount = 0;
-	animationTail = nullptr;
-	animationHead = nullptr;
-	animationCapacity = 0;
-	animationTable = nullptr;
-	sequenceCount = 0;
-	sequenceTail = nullptr;
-	sequenceHead = nullptr;
-	sequenceCapacity = 0;
-	sequenceTable = nullptr;
-	pathEnd.set(0.0f, 0.0f, 0.0f);
-	pathDirection.set(0.0f, 0.0f, 0.0f);
-	scale.set(0.0f, 0.0f, 0.0f);
-	position.set(0.0f, 0.0f, 0.0f);
-	rootPreviousPosition.set(0.0f, 0.0f, 0.0f);
-	rootStartPosition.set(0.0f, 0.0f, 0.0f);
-	boundsMin.set(0.0f, 0.0f, 0.0f);
-	boundsMax.set(0.0f, 0.0f, 0.0f);
-	boundsCenter.set(0.0f, 0.0f, 0.0f);
-	boundsRadius = 0.0f;
-	boundsRadiusSquared = 0.0f;
-	depthMax.set(0.0f, 0.0f, 0.0f);
-	depthMin.set(0.0f, 0.0f, 0.0f);
-	unk0038 = 1;
-	defaultValue = 0;
-	unk0040 = 0;
-	unk00D4 = 0;
-	unk0274 = 0;
-	rotation.setIdentity();
-	flags = 0;
-	currentAnimationIndex = 0;
-	time = 0.0f;
-	currentAnimation = nullptr;
-	animationCursor = nullptr;
-	startCallback = nullptr;
-	tickCallback = nullptr;
-	endCallback = nullptr;
-	userData = nullptr;
-	sequenceCursor = nullptr;
-	currentSequence = nullptr;
-	sequenceState = 0;
-	exitCursor = nullptr;
-	loopCursor = nullptr;
-	pathLoopCursor = nullptr;
-	pathFinalNode = nullptr;
-	pathCurrentAnimation = nullptr;
-	pathPoints = nullptr;
-	pathState = 0;
-	pathLoopCount = 0;
-	leftoverDistance = 0.0f;
-	speedScale = 0.0f;
-	blendEntry = nullptr;
-	lastProcessedTime = 0.0f;
-	scale.set(1.0f, 1.0f, 1.0f);
-
-	for (int i = 0; i < 9; i++)
-		unk01C4[i] = 0;
-
-	unk01C4[4] = 2096152002;
-	unk01C4[5] = 2096152002;
-	unk01C4[6] = 2096152002;
-	unk01C4[7] = 2096152002;
-	unk01C4[8] = 0;
-	sensorBound = new SensorBound();
-	sensorBound->centroid.set(0.0f, 0.0f, 0.0f);
-	sensorBound->radiusSquared = 0.0;
+Body::Body() : _properties(false, nullptr) {
+	_name[0] = 0;
+	_tag = 0;
+	_nextLink = nullptr;
+	_prevLink = nullptr;
+	_api = nullptr;
+	_parts.count = 0;
+	_parts.tail = nullptr;
+	_parts.head = nullptr;
+	_parts.indexCapacity = 0;
+	_parts.indexTable = nullptr;
+	_animationCount = 0;
+	_animationTail = nullptr;
+	_animationHead = nullptr;
+	_animationCapacity = 0;
+	_animationTable = nullptr;
+	_sequenceCount = 0;
+	_sequenceTail = nullptr;
+	_sequenceHead = nullptr;
+	_sequenceCapacity = 0;
+	_sequenceTable = nullptr;
+	_pathEnd.set(0.0f, 0.0f, 0.0f);
+	_pathDirection.set(0.0f, 0.0f, 0.0f);
+	_scale.set(0.0f, 0.0f, 0.0f);
+	_position.set(0.0f, 0.0f, 0.0f);
+	_rootPreviousPosition.set(0.0f, 0.0f, 0.0f);
+	_rootStartPosition.set(0.0f, 0.0f, 0.0f);
+	_boundsMin.set(0.0f, 0.0f, 0.0f);
+	_boundsMax.set(0.0f, 0.0f, 0.0f);
+	_boundsCenter.set(0.0f, 0.0f, 0.0f);
+	_boundsRadius = 0.0f;
+	_boundsRadiusSquared = 0.0f;
+	_depthMax.set(0.0f, 0.0f, 0.0f);
+	_depthMin.set(0.0f, 0.0f, 0.0f);
+	_shown = 1;
+	_defaultValue = 0;
+	_rotation.setIdentity();
+	_flags = 0;
+	_currentAnimationIndex = 0;
+	_time = 0.0f;
+	_currentAnimation = nullptr;
+	_animationCursor = nullptr;
+	_startCallback = nullptr;
+	_tickCallback = nullptr;
+	_endCallback = nullptr;
+	_userData = nullptr;
+	_sequenceCursor = nullptr;
+	_currentSequence = nullptr;
+	_sequenceState = 0;
+	_exitCursor = nullptr;
+	_loopCursor = nullptr;
+	_pathLoopCursor = nullptr;
+	_pathFinalNode = nullptr;
+	_pathCurrentAnimation = nullptr;
+	_pathPoints = nullptr;
+	_pathState = 0;
+	_pathLoopCount = 0;
+	_leftoverDistance = 0.0f;
+	_speedScale = 0.0f;
+	_blendEntry = nullptr;
+	_lastProcessedTime = 0.0f;
+	_scale.set(1.0f, 1.0f, 1.0f);
+	_sensorBound = new SensorBound();
+	_sensorBound->_centroid.set(0.0f, 0.0f, 0.0f);
+	_sensorBound->_radiusSquared = 0.0;
 }
 
 int Body::hasVisibleMeshPart() {
-	ObjectNode *node = parts.head;
+	ObjectNode *node = _parts.head;
 	while (node) {
 		BodyPart *part = static_cast<BodyPart *>(node);
-		if (part->kindTag == kMeshPartTag) {
-			Mesh *mesh = static_cast<Mesh *>(part->object);
-			if ((mesh->flags & 0x20000) == 0 && (int32)mesh->flags2 >= 0)
+		if (part->_kindTag == kMeshPartTag) {
+			Mesh *mesh = static_cast<Mesh *>(part->_object);
+			if ((mesh->_flags & 0x20000) == 0 && (int32)mesh->_flags2 >= 0)
 				return 1;
 
-			if ((mesh->flags & 0x20000) != 0 && static_cast<SkinBone *>(mesh->attachment)->flesh)
+			if ((mesh->_flags & 0x20000) != 0 && static_cast<SkinBone *>(mesh->_attachment)->_flesh)
 				return 1;
 		}
 
-		node = node->nextLink;
+		node = node->_nextLink;
 	}
 
 	return 0;
@@ -4400,21 +4380,21 @@ void LinkedList::remove(SequenceNode *node) {
 			previous->next = next;
 			node->next->prev = node->prev;
 		} else {
-			head = next;
+			_head = next;
 			node->next->prev = nullptr;
 		}
 
-		count--;
+		_count--;
 	} else {
 		SequenceNode *previous = node->prev;
 		if (previous) {
 			previous->next = nullptr;
-			tail = node->prev;
-			count--;
+			_tail = node->prev;
+			_count--;
 		} else {
-			tail = nullptr;
-			head = nullptr;
-			count = 0;
+			_tail = nullptr;
+			_head = nullptr;
+			_count = 0;
 		}
 	}
 
@@ -4422,7 +4402,7 @@ void LinkedList::remove(SequenceNode *node) {
 }
 
 void LinkedList::clear() {
-	SequenceNode *node = head;
+	SequenceNode *node = _head;
 	while (node) {
 		SequenceNode *current = node;
 
@@ -4433,21 +4413,21 @@ void LinkedList::clear() {
 				previous->next = node;
 				node->prev = current->prev;
 			} else {
-				head = node;
+				_head = node;
 				node->prev = nullptr;
 			}
 
-			count--;
+			_count--;
 		} else {
 			SequenceNode *previous = current->prev;
 			if (previous) {
 				previous->next = nullptr;
-				tail = current->prev;
-				count--;
+				_tail = current->prev;
+				_count--;
 			} else {
-				tail = nullptr;
-				head = nullptr;
-				count = 0;
+				_tail = nullptr;
+				_head = nullptr;
+				_count = 0;
 			}
 		}
 
@@ -4460,29 +4440,29 @@ Body *Body::cloneHeader(Scene *scene, char *cloneName, Body *target) {
 	if (!result)
 		result = scene->createBody(cloneName);
 
-	result->flags = flags | 0x100;
-	result->animationCount = animationCount;
-	result->animationCapacity = animationCapacity;
-	result->animationHead = animationHead;
-	result->animationTail = animationTail;
-	result->animationTable = animationTable;
-	result->animationCursor = animationCursor;
-	result->sequenceCount = sequenceCount;
-	result->sequenceCapacity = sequenceCapacity;
-	result->sequenceHead = sequenceHead;
-	result->sequenceTail = sequenceTail;
-	result->sequenceTable = sequenceTable;
-	result->sequenceCursor = sequenceCursor;
-	result->position = position;
-	result->rootPreviousPosition = rootPreviousPosition;
-	result->rootStartPosition = rootStartPosition;
-	result->rotation = rotation;
+	result->_flags = _flags | 0x100;
+	result->_animationCount = _animationCount;
+	result->_animationCapacity = _animationCapacity;
+	result->_animationHead = _animationHead;
+	result->_animationTail = _animationTail;
+	result->_animationTable = _animationTable;
+	result->_animationCursor = _animationCursor;
+	result->_sequenceCount = _sequenceCount;
+	result->_sequenceCapacity = _sequenceCapacity;
+	result->_sequenceHead = _sequenceHead;
+	result->_sequenceTail = _sequenceTail;
+	result->_sequenceTable = _sequenceTable;
+	result->_sequenceCursor = _sequenceCursor;
+	result->_position = _position;
+	result->_rootPreviousPosition = _rootPreviousPosition;
+	result->_rootStartPosition = _rootStartPosition;
+	result->_rotation = _rotation;
 
 	return result;
 }
 
 int Body::cloneParts(Scene *scene, const char *suffix, Body *target) {
-	ObjectNode *node = parts.head;
+	ObjectNode *node = _parts.head;
 	if (!node)
 		return 1;
 
@@ -4496,39 +4476,39 @@ int Body::cloneParts(Scene *scene, const char *suffix, Body *target) {
 
 		parentName[0] = 0;
 
-		if (part->kindTag == kDummyPartTag) {
-			Mesh *mesh = static_cast<Mesh *>(part->object);
+		if (part->_kindTag == kDummyPartTag) {
+			Mesh *mesh = static_cast<Mesh *>(part->_object);
 			Vec3 delta;
 
 			dummy = kDummyPartTag;
-			first[0] = mesh->pivot.x;
-			first[1] = mesh->pivot.y;
-			first[2] = mesh->pivot.z;
-			mesh->position.sub(&delta, &mesh->pivot);
-			second[0] = delta.x;
-			second[1] = delta.y;
-			second[2] = delta.z;
+			first[0] = mesh->_pivot._x;
+			first[1] = mesh->_pivot._y;
+			first[2] = mesh->_pivot._z;
+			mesh->_position.sub(&delta, &mesh->_pivot);
+			second[0] = delta._x;
+			second[1] = delta._y;
+			second[2] = delta._z;
 		}
 
-		Common::strlcpy(partName, Scene::makeCloneName(api, part->name, suffix), sizeof(partName));
+		Common::strlcpy(partName, Scene::makeCloneName(_api, part->_name, suffix), sizeof(partName));
 
-		if (part->parent)
-			Common::strlcpy(parentName, Scene::makeCloneName(api, part->parent->name, suffix), sizeof(parentName));
+		if (part->_parent)
+			Common::strlcpy(parentName, Scene::makeCloneName(_api, part->_parent->_name, suffix), sizeof(parentName));
 
 		const char *parentText = parentName;
 
-		if (!part->parent)
+		if (!part->_parent)
 			parentText = "NULL";
 
 		BodyPart *created = target->createPart(scene, dummy, first, second, partName, const_cast<char *>(parentText));
 		if (!created) {
-			api->debugLog.fatalError("Error Cloning body %s hierarchy, object %s from %s ", name, parentName, part->name);
+			_api->_debugLog.fatalError("Error Cloning body %s hierarchy, object %s from %s ", _name, parentName, part->_name);
 
 			return 0;
 		}
 
 		part->copyAnimations(created);
-		node = node->nextLink;
+		node = node->_nextLink;
 	}
 
 	return 1;

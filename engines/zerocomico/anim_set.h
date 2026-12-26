@@ -35,53 +35,56 @@ class SensorDef;
 class SpeechIcon;
 class SpeechPanel;
 class TextStream;
+class ZeroComicoEngine;
 
 class AnimSlot {
 public:
-	int animIndex[2];
-	int frameThreshold[2];
-	int current;
-	int32 count;
-	char *byteList;
-	char byteListPos;
-	char byteListLen;
+	int _animIndex[2];
+	int _frameThreshold[2];
+	int _current;
+	int32 _count;
+	char *_byteList;
+	char _byteListPos;
+	char _byteListLen;
 };
 
 class SensorBinding {
 public:
-	Character *character;
-	SensorDef *sensorDef;
+	Character *_character;
+	SensorDef *_sensorDef;
 
 	SensorBinding(Character *owner, SensorDef *definition);
 };
 
 class SensorDef : public NamedNode {
 public:
-	EntityFilm *film;
-	float power;
-	int type;
-	int zoneMask;
-	int continues;
-	ScriptCode inCode;
-	ScriptCode runCode;
-	ScriptCode outCode;
-	int state;
-	int flags;
+	ZeroComicoEngine *_engine;
+	EntityFilm *_film;
+	float _power;
+	int _type;
+	int _zoneMask;
+	int _continues;
+	ScriptCode _inCode;
+	ScriptCode _runCode;
+	ScriptCode _outCode;
+	int _state;
+	int _flags;
 
-	SensorDef(const char *sensorName);
-	~SensorDef();
+	SensorDef(ZeroComicoEngine *engine, const char *sensorName);
+	~SensorDef() override;
 	void freeSensorSet();
 	int parse(const char *sensorName, Character *character, AnimSet *animSet, void *stream, int fromMemory);
 };
 
 class SensorEvent : public NamedNode {
 public:
-	SensorDef *sensorDef;
-	int frame;
-	int enabled;
+	ZeroComicoEngine *_engine;
+	SensorDef *_sensorDef;
+	int _frame;
+	int _enabled;
 
-	SensorEvent(const char *eventName);
-	int parse(const char *eventName, Character *character, AnimSet *animSet, void *stream, int fromMemory);
+	SensorEvent(ZeroComicoEngine *engine, const char *eventName);
+	int parse(const char *eventName, AnimSet *animSet, void *stream, int fromMemory);
 };
 
 class Sensor {
@@ -95,16 +98,17 @@ public:
 		kMaxEvents = 16
 	};
 
-	Entity *entity;
-	int32 animCount;
-	int currentAnim;
-	AnimTableEntry *animRecords;
-	int **eventFrames;
-	int **eventSamples;
-	int tick;
-	int eventIndex;
+	ZeroComicoEngine *_engine;
+	Entity *_entity;
+	int32 _animCount;
+	int _currentAnim;
+	AnimTableEntry *_animRecords;
+	int **_eventFrames;
+	int **_eventSamples;
+	int _tick;
+	int _eventIndex;
 
-	StepEventTable();
+	StepEventTable(ZeroComicoEngine *engine);
 	~StepEventTable();
 	int parse(Entity *owner, TextStream *stream);
 	int seek(int animIndex, int newTick);
@@ -117,69 +121,65 @@ public:
 		kSlotCount = 100
 	};
 
-	AnimSlot slots[kSlotCount];
-	Entity *entity;
-	AnimTableEntry *animRecords;
-	Character *owner;
-	void *morphInfo;
-	void *labialInfo;
-	Layer *faceLayer;
-	SpeechPanel *speechPanel;
-	SpeechIcon *speechIcon;
-	int32 animCount;
-	float turnSpeedStop;
-	float turnSpeedWalk;
-	float turnSpeedRun;
-	float turnSpeedBack;
-	char hideSubObject[32];
-	char unhideSubObject[32];
-	int unk0C58;
-	StepEventTable stepEvents;
-	NamedList *animEventLists;
-	NamedList sensorDefs;
-	NamedList defaultEvents;
-	char lookAtName[64];
-	LookAt *lookAt;
-	int takeLowFrame;
-	int takeMidFrame;
-	int takeHighFrame;
-	ScriptCode dieCode;
-	int32 attackCount;
-	char prefix[32];
-	int handicapTick;
-	int handicapWindow;
-	int handicapAttacks;
-	int handicapAllowed;
+	ZeroComicoEngine *_engine;
+	AnimSlot _slots[kSlotCount];
+	Entity *_entity;
+	AnimTableEntry *_animRecords;
+	Character *_owner;
+	void *_morphInfo;
+	void *_labialInfo;
+	Layer *_faceLayer;
+	SpeechPanel *_speechPanel;
+	SpeechIcon *_speechIcon;
+	int32 _animCount;
+	float _turnSpeedStop;
+	float _turnSpeedWalk;
+	float _turnSpeedRun;
+	float _turnSpeedBack;
+	char _hideSubObject[32];
+	char _unhideSubObject[32];
+	StepEventTable _stepEvents;
+	NamedList *_animEventLists;
+	NamedList _sensorDefs;
+	NamedList _defaultEvents;
+	char _lookAtName[64];
+	LookAt *_lookAt;
+	int _takeLowFrame;
+	int _takeMidFrame;
+	int _takeHighFrame;
+	ScriptCode _dieCode;
+	int32 _attackCount;
+	char _prefix[32];
+	int _handicapTick;
+	int _handicapWindow;
+	int _handicapAttacks;
+	int _handicapAllowed;
 
 	AnimSet(const char *setName);
-	~AnimSet();
+	~AnimSet() override;
 	int parse(const char *entityName, Character *character, void *stream, int fromMemory);
 };
 
 class LookAt {
 public:
-	uint32 flags;
-	int posed;
-	int settled;
-	int unk0C;
-	Entity *entity;
-	Vec3 target;
-	Vec3 lastDirection;
-	Matrix3 lastMatrix;
-	float fovX;
-	float fovY;
-	float blend;
-	float blendSpeed;
-	int unk60;
-	int unk64;
-	float unk68;
-	Vec3 eye;
+	uint32 _flags = 0;
+	int _posed = 0;
+	int _settled = 0;
+	Entity *_entity = nullptr;
+	Vec3 _target;
+	Vec3 _lastDirection;
+	Matrix3 _lastMatrix;
+	float _fovX = 0.0f;
+	float _fovY = 0.0f;
+	float _blend = 0.0f;
+	float _blendSpeed = 0.0f;
+	Vec3 _eye;
 
 	int solveHeadRotation(Vec3 toTarget, Vec3 forward, Matrix3 *result);
 	static void updateCallback(E3d::BodyPart *part, int time, int frames);
 	static int getStatePtr(LookAt *lookAt);
 	static uint32 *setFlag(uint32 *flagsPointer, int mask, int set);
-	static int setTarget(LookAt *lookAt, Vec3 *point, int unused1, int unused2);
+	static int setTarget(LookAt *lookAt, Vec3 *point);
 };
 
 } // End of namespace ZeroComico

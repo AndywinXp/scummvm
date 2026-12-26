@@ -27,10 +27,19 @@
 
 namespace ZeroComico {
 
+class ZeroComicoEngine;
+
 class Console : public GUI::Debugger {
 public:
-	Console();
+	Console(ZeroComicoEngine *engine);
 	~Console() override;
+
+private:
+	ZeroComicoEngine *_engine;
+
+	bool cmdLoad(int argc, const char **argv);
+	bool cmdSave(int argc, const char **argv);
+	bool cmdCollision(int argc, const char **argv);
 };
 
 } // End of namespace ZeroComico

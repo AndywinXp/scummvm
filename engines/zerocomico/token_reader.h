@@ -29,21 +29,21 @@
 namespace ZeroComico {
 
 struct TokenInclude {
-	char *data;
-	const char *start;
-	int32 size;
-	int32 cursor;
+	char *data = nullptr;
+	const char *start = nullptr;
+	int32 size = 0;
+	int32 cursor = 0;
 };
 
 struct TokenMacro {
-	char name[32];
-	TokenMacro *prev;
-	TokenMacro *next;
-	int32 paramCount;
-	char params[16][64];
-	int32 bodyCapacity;
-	int32 bodyLength;
-	char *body;
+	char name[32] = {};
+	TokenMacro *prev = nullptr;
+	TokenMacro *next = nullptr;
+	int32 paramCount = 0;
+	char params[16][64] = {};
+	int32 bodyCapacity = 0;
+	int32 bodyLength = 0;
+	char *body = nullptr;
 };
 
 enum TokenSourceKind {
@@ -52,16 +52,16 @@ enum TokenSourceKind {
 };
 
 struct TokenIncludeFrame {
-	TokenMacro *macro;
-	TokenSourceKind sourceKind;
-	const char *memoryBase;
-	int32 memoryPosition;
-	int32 memoryLength;
-	TokenInclude *currentStream;
-	bool isInclude;
-	TokenInclude *include;
-	int32 paramCount;
-	char params[16][64];
+	TokenMacro *macro = nullptr;
+	TokenSourceKind sourceKind = kTokenSourceStream;
+	const char *memoryBase = nullptr;
+	int32 memoryPosition = 0;
+	int32 memoryLength = 0;
+	TokenInclude *currentStream = nullptr;
+	bool isInclude = false;
+	TokenInclude *include = nullptr;
+	int32 paramCount = 0;
+	char params[16][64] = {};
 };
 
 class TokenReader {
@@ -112,7 +112,7 @@ public:
 
 	static bool matchWildcardLower(const char *pattern, char *subject);
 	static bool matchWildcardLowerAlt(const char *pattern, char *subject);
-	static bool charInSet(char c, const char *set);
+	static bool charInSet(char character, const char *set);
 	bool anyLineMatchesAlt(const char *text, char *subject);
 	bool anyLineMatches(const char *text, char *subject);
 
@@ -120,13 +120,12 @@ public:
 	int32 getBoundedToken(int32 mode, char *dest);
 
 private:
-	TokenReader(const TokenReader &) = delete;
-	TokenReader &operator=(const TokenReader &) = delete;
+	TokenReader(const TokenReader &other) = delete;
+	TokenReader &operator=(const TokenReader &other) = delete;
 
 	bool processMacroCommand(char *token);
 	void popInclude(int32 index);
 	bool substituteMacroParam(char *token);
-	bool processStringOp();
 
 	TextFileSource *_fileSource;
 	TokenInclude *_currentStream;

@@ -30,42 +30,45 @@ class ZeroComicoEngine;
 
 class KeyAction {
 public:
-	char name[32];
-	char alias[32];
-	uint8 scanCode;
-	uint8 wasDown;
-	uint8 unk66[3];
+	char _name[32];
+	char _alias[32];
+	uint8 _scanCode;
+	uint8 _wasDown;
 
 	KeyAction();
 };
 
+enum {
+	kKeyDownMask = 0x80
+};
+
 class KeyInput {
 public:
-	ZeroComicoEngine *engine;
-	uint8 keyState[256];
-	uint8 keyEdgeTable[256];
-	KeyAction actions[41];
-	uint8 attractKeyState[256];
-	int lastKeyCode;
-	int skipKeyWasDown;
-	int snapshotKeyWasDown;
-	int pauseKeyWasDown;
-	int gamePaused;
-	int interfaceKeyWasDown;
-	int recordKeyF10WasDown;
-	int recordKeyF7WasDown;
-	int consoleEnterWasDown;
-	int consoleActive;
-	int consoleTabWasDown;
-	int consoleInsertKeyWasDown;
-	int consoleOverwriteMode;
-	char inputRecordHeader[145];
-	char inputRecordBuffer[26033];
-	int32 inputRecordSize;
-	int32 inputRecordReadPos;
-	int32 inputRecordFileOffset;
-	int32 inputRecordLength;
-	int edgeTableDirty;
+	ZeroComicoEngine *_engine;
+	uint8 _keyState[256];
+	uint8 _keyEdgeTable[256];
+	KeyAction _actions[41];
+	uint8 _attractKeyState[256];
+	int _lastKeyCode;
+	int _skipKeyWasDown;
+	int _snapshotKeyWasDown;
+	int _pauseKeyWasDown;
+	int _gamePaused;
+	int _interfaceKeyWasDown;
+	int _recordKeyF10WasDown;
+	int _recordKeyF7WasDown;
+	int _consoleEnterWasDown;
+	int _consoleActive;
+	int _consoleTabWasDown;
+	int _consoleInsertKeyWasDown;
+	int _consoleOverwriteMode;
+	char _inputRecordHeader[145];
+	char _inputRecordBuffer[26033];
+	int32 _inputRecordSize;
+	int32 _inputRecordReadPos;
+	int32 _inputRecordFileOffset;
+	int32 _inputRecordLength;
+	int _edgeTableDirty;
 
 	KeyInput(ZeroComicoEngine *engine);
 	void initActionTable();
@@ -81,14 +84,14 @@ public:
 
 class FrameTiming {
 public:
-	ZeroComicoEngine *engine;
-	double frameDelta;
-	int timeFrozenFlag;
-	double cpuFrequency;
-	double lastTimeStamp;
-	double lastFrameSeconds;
-	double targetRate;
-	double ticksPerFrame;
+	ZeroComicoEngine *_engine;
+	double _frameDelta;
+	int _timeFrozenFlag;
+	double _cpuFrequency;
+	double _lastTimeStamp;
+	double _lastFrameSeconds;
+	double _targetRate;
+	double _ticksPerFrame;
 
 	FrameTiming(ZeroComicoEngine *engine);
 	double readTimeStamp();
@@ -104,21 +107,23 @@ public:
 		kBufferSize = 4096
 	};
 
-	ZeroComicoEngine *engine;
-	int debugEnabled;
-	int warningEnabled;
-	int errorEnabled;
-	int debugLogFlags;
-	int fatalErrorOccurred;
-	void (*fatalErrorCallback)();
-	void (*fatalExitHandler)();
-	char logFormatBuffer[kBufferSize];
-	char logMessageBuffer[kBufferSize];
-	char logFormatBufferSecond[kBufferSize];
-	char fatalErrorText[kBufferSize];
-	char fatalErrorFullText[3 * kBufferSize];
+	ZeroComicoEngine *_engine;
+	int _debugEnabled;
+	int _warningEnabled;
+	int _errorEnabled;
+	int _debugLogFlags;
+	int _fatalErrorOccurred;
+	void (*_fatalErrorCallback)();
+	void (*_fatalExitHandler)();
+	char _logFormatBuffer[kBufferSize];
+	char _logMessageBuffer[kBufferSize];
+	char _logFileLine[kBufferSize];
+	char _fatalErrorText[kBufferSize];
+	char _fatalErrorFullText[3 * kBufferSize];
 
 	DebugLog(ZeroComicoEngine *engine);
+	static int parseErrorCode(int32 tokenResult);
+	static void copyBounded(char *destination, uint32 size, const char *source, const char *what);
 	void drawFrameOverlay();
 	int appendToFile(const char *fileName, const char *text);
 	int removeOldLogs();

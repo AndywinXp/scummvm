@@ -35,11 +35,11 @@ class ZeroComicoEngine;
 
 class CameraSystem {
 public:
-	ZeroComicoEngine *engine;
-	Vec3 spotCameraDesiredPosition;
-	Vec3 spotCameraPreviousPosition;
-	bool spotCameraPreviousValid;
-	float orbitCameraAngle;
+	ZeroComicoEngine *_engine;
+	Vec3 _spotCameraDesiredPosition;
+	Vec3 _spotCameraPreviousPosition;
+	bool _spotCameraPreviousValid;
+	float _orbitCameraAngle;
 
 	CameraSystem(ZeroComicoEngine *owner);
 	int updateVisibleZones();
@@ -49,14 +49,14 @@ public:
 
 class CutEvent {
 public:
-	int type;
-	char text[64];
-	int param;
-	SpeechEntry *speechEntries;
-	Sound *sample;
-	int frame;
-	void *buffer;
-	ScriptCode code;
+	int _type;
+	char _text[64];
+	int _param;
+	SpeechEntry *_speechEntries;
+	Sound *_sample;
+	int _frame;
+	void *_buffer;
+	ScriptCode _code;
 
 	CutEvent();
 	~CutEvent();
@@ -74,26 +74,25 @@ public:
 		kModeOpen = 2
 	};
 
-	int mode;
-	int flags;
-	int currentEvent;
-	int32 eventCount;
-	int tick;
-	int unk40;
-	int cameraEventCount;
-	int paused;
-	CutEvent events[kMaxEvents];
-	EntitySet *bodySet;
-	Entity *mainBody;
-	Entity *hiddenEntity;
-	Entity *replacementEntity;
-	uint8 unk205C[4];
-	char pathName[128];
+	ZeroComicoEngine *_engine;
+	int _mode;
+	int _flags;
+	int _currentEvent;
+	int32 _eventCount;
+	int _tick;
+	int _cameraEventCount;
+	int _paused;
+	CutEvent _events[kMaxEvents];
+	EntitySet *_bodySet;
+	Entity *_mainBody;
+	Entity *_hiddenEntity;
+	Entity *_replacementEntity;
+	char _pathName[128];
 
-	Cut();
-	~Cut();
-	void loadSamples(World *world);
-	void unloadSamples(World *world);
+	Cut(ZeroComicoEngine *engine);
+	~Cut() override;
+	void loadSamples();
+	void unloadSamples();
 	int close(World *world);
 	int parseEvents(void *source, int fromMemory);
 	int load3d(World *world, char *path, int skipMask);
@@ -105,10 +104,11 @@ public:
 
 class CutList {
 public:
-	NamedList list;
-	int starting;
+	ZeroComicoEngine *_engine;
+	NamedList _list;
+	int _starting;
 
-	CutList();
+	CutList(ZeroComicoEngine *engine);
 	int clear(World *world);
 	int loadFile(World *world, char *source, int fromMemory, int loadNow);
 	void afterLoad(World *world);
@@ -116,14 +116,14 @@ public:
 
 class GameTick {
 public:
-	ZeroComicoEngine *engine;
-	float ticksPerSecond;
+	ZeroComicoEngine *_engine;
+	float _ticksPerSecond;
 
 	GameTick(ZeroComicoEngine *owner);
-	static void cameraCallback(int unused);
-	static void logicTickBeforeAnimation(int unused);
-	static void emptyCallback(int unused);
-	static void logicTickAfterAnimation(int unused);
+	static void cameraCallback(int argument);
+	static void logicTickBeforeAnimation(int argument);
+	static void emptyCallback(int argument);
+	static void logicTickAfterAnimation(int argument);
 	void frame(World *world);
 };
 

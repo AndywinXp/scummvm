@@ -40,10 +40,10 @@ class ZeroComicoEngine;
 
 class SaveHeader {
 public:
-	int valid;
-	char mainPlace[32];
-	char image[32];
-	char date[64];
+	int _valid;
+	char _mainPlace[32];
+	char _image[32];
+	char _date[64];
 
 	SaveHeader();
 };
@@ -54,8 +54,7 @@ public:
 		kSlotCount = 10
 	};
 
-	ZeroComicoEngine *engine;
-	Common::MemoryWriteStreamDynamic *saveStream;
+	Common::MemoryWriteStreamDynamic *_saveStream;
 
 	SaveGame(ZeroComicoEngine *owner);
 	~SaveGame();
@@ -65,7 +64,7 @@ public:
 	static Common::String snapshotName(int slot);
 	static Graphics::Surface *loadSnapshotThumbnail(const Common::String &fileName);
 
-	int openForWrite(const char *fileName);
+	int openForWrite();
 	int writeToken(const char *token);
 	int writeNewline();
 	int writeSpace();
@@ -85,6 +84,7 @@ public:
 
 private:
 	TextStreamContext *_ownContext;
+	ZeroComicoEngine *_engine;
 
 	TextStreamContext *getTextContext();
 	bool readToken(TextStream *stream, char *destination);
@@ -92,8 +92,6 @@ private:
 
 class SaveManager {
 public:
-	ZeroComicoEngine *engine;
-
 	SaveManager(ZeroComicoEngine *owner);
 	void update();
 	int writeMainplaceIndex(const char *fileName, const char *mainplaceText);
@@ -101,6 +99,9 @@ public:
 	bool isStateStable() const;
 	bool isResizeSafe() const;
 	bool requestLoad(int slot);
+
+private:
+	ZeroComicoEngine *_engine;
 };
 
 } // End of namespace ZeroComico

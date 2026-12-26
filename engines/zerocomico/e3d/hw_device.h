@@ -209,31 +209,31 @@ struct HwPixelLayout {
 };
 
 struct HwCombine {
-	int32 function;
-	int32 source[3];
-	int32 operand[3];
-	int32 scale;
-	bool supported;
-	bool usesTexture;
+	int32 function = 0;
+	int32 source[3] = {};
+	int32 operand[3] = {};
+	int32 scale = 0;
+	bool supported = false;
+	bool usesTexture = false;
 };
 
 struct HwStagePlan {
-	bool enabled;
+	bool enabled = false;
 	HwCombine color;
 	HwCombine alpha;
-	uint32 constant;
+	uint32 constant = 0;
 };
 
 struct HwAlphaTest {
-	bool enabled;
-	uint32 function;
-	uint32 reference;
+	bool enabled = false;
+	uint32 function = 0;
+	uint32 reference = 0;
 };
 
 class HwTextureBase : public HwTexture {
 public:
 	HwTextureBase(HwDeviceBase *owner, int32 textureWidth, int32 textureHeight, const uint32 *descriptor);
-	virtual ~HwTextureBase();
+	~HwTextureBase() override;
 
 	uint8 *lock(bool readOnly) override;
 	void unlock() override;
@@ -244,7 +244,7 @@ public:
 	uint32 getVersion() const { return _version; }
 	bool hasColorKey() const { return _keyed; }
 	const HwPixelLayout &getLayout() const { return _layout; }
-	int32 getByteSize() const { return width * height * _layout.bytes; }
+	int32 getByteSize() const { return _width * _height * _layout.bytes; }
 	void convertToRgba(uint8 *destination) const;
 
 protected:
@@ -261,7 +261,7 @@ protected:
 class HwDeviceBase : public HwDevice {
 public:
 	HwDeviceBase();
-	virtual ~HwDeviceBase();
+	~HwDeviceBase() override;
 
 	void getDeviceDesc(HwDeviceDesc *description) override;
 	bool bindWindow(void *window, bool fullscreen, bool fpuSetup) override;

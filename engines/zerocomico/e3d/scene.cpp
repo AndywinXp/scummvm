@@ -29,8 +29,6 @@
 namespace ZeroComico {
 namespace E3d {
 
-namespace {
-
 union ListKeyBits {
 	void *pointer;
 	int32 integer;
@@ -39,12 +37,10 @@ union ListKeyBits {
 	ListCompareFn callback;
 };
 
-} // End of anonymous namespace
-
 int32 ListNode::keyInt() const {
 	ListKeyBits bits;
 
-	bits.pointer = key;
+	bits.pointer = _key;
 
 	return bits.integer;
 }
@@ -52,7 +48,7 @@ int32 ListNode::keyInt() const {
 uint32 ListNode::keyUInt() const {
 	ListKeyBits bits;
 
-	bits.pointer = key;
+	bits.pointer = _key;
 
 	return bits.unsignedInteger;
 }
@@ -60,19 +56,19 @@ uint32 ListNode::keyUInt() const {
 float ListNode::keyFloat() const {
 	ListKeyBits bits;
 
-	bits.pointer = key;
+	bits.pointer = _key;
 
 	return bits.real;
 }
 
 const char *ListNode::keyString() const {
-	return static_cast<const char *>(key);
+	return static_cast<const char *>(_key);
 }
 
 ListCompareFn ListNode::keyCallback() const {
 	ListKeyBits bits;
 
-	bits.pointer = key;
+	bits.pointer = _key;
 
 	return bits.callback;
 }
@@ -82,7 +78,7 @@ void ListNode::setKeyInt(int32 number) {
 
 	bits.pointer = nullptr;
 	bits.integer = number;
-	key = bits.pointer;
+	_key = bits.pointer;
 }
 
 void List::sortByInt(void **table, int low, int high) {
@@ -202,7 +198,7 @@ void *List::findByInt(void *node, void *key) {
 		return nullptr;
 
 	while (probe->keyInt() != current->keyInt()) {
-		current = current->next;
+		current = current->_next;
 
 		if (!current)
 			return nullptr;
@@ -328,7 +324,7 @@ void *List::findByUInt(void *node, void *key) {
 		return nullptr;
 
 	while (probe->keyUInt() != current->keyUInt()) {
-		current = current->next;
+		current = current->_next;
 
 		if (!current)
 			return nullptr;
@@ -455,7 +451,7 @@ void *List::findByFloat(void *node, void *key) {
 		return nullptr;
 
 	while (static_cast<uint32>(static_cast<int64>(probe->keyFloat() - current->keyFloat())) != 0) {
-		current = current->next;
+		current = current->_next;
 
 		if (!current)
 			return nullptr;
@@ -584,7 +580,7 @@ void *List::findByCallback(void *node, void *key) {
 		return nullptr;
 
 	while (current->keyCallback()(key, current) != 0) {
-		current = current->next;
+		current = current->_next;
 
 		if (!current)
 			return nullptr;
@@ -710,7 +706,7 @@ void *List::findByString(void *node, void *key) {
 		return nullptr;
 
 	while (strcmp(probe->keyString(), current->keyString()) != 0) {
-		current = current->next;
+		current = current->_next;
 
 		if (!current)
 			return nullptr;
@@ -839,7 +835,7 @@ void *List::findByStringNoCase(void *node, void *key) {
 		return nullptr;
 
 	while (scumm_stricmp(probe->keyString(), current->keyString()) != 0) {
-		current = current->next;
+		current = current->_next;
 
 		if (!current)
 			return nullptr;
@@ -849,14 +845,14 @@ void *List::findByStringNoCase(void *node, void *key) {
 }
 
 List::List(bool pooled, ListPoolRegistry *poolRegistry) {
-	count = 0;
-	indexCapacity = 0;
-	searchIndex = 0;
-	tail = nullptr;
-	head = nullptr;
-	indexTable = nullptr;
-	flags = pooled ? 2 : 0;
-	pools = poolRegistry;
+	_count = 0;
+	_indexCapacity = 0;
+	_searchIndex = 0;
+	_tail = nullptr;
+	_head = nullptr;
+	_indexTable = nullptr;
+	_flags = pooled ? 2 : 0;
+	_pools = poolRegistry;
 }
 
 List::~List() {
@@ -866,17 +862,17 @@ List::~List() {
 void *List::newNode(void *key, void *value) {
 	ListNode *result = nullptr;
 
-	if ((flags & 2) != 0 && pools) {
-		ListPoolRegistry *registry = pools;
-		ListPool *pool = registry->current;
+	if ((_flags & 2) != 0 && _pools) {
+		ListPoolRegistry *registry = _pools;
+		ListPool *pool = registry->_current;
 		ListPool *found = nullptr;
 
-		if (pool && pool->stack.top) {
-			uint8 slot = static_cast<uint8>(pool->stack.pop());
+		if (pool && pool->_stack._top) {
+			uint8 slot = static_cast<uint8>(pool->_stack.pop());
 			int32 nodeIndex = 16 * slot;
 
-			if (nodeIndex < pool->nodeCapacity) {
-				result = pool->nodeBuffer + nodeIndex;
+			if (nodeIndex < pool->_nodeCapacity) {
+				result = pool->_nodeBuffer + nodeIndex;
 			} else {
 				warning("List::newNode(): pool slot %d out of range", nodeIndex);
 			}
@@ -885,28 +881,28 @@ void *List::newNode(void *key, void *value) {
 		if (!result) {
 			ListIterator iterator;
 
-			iterator.list = &registry->pools;
-			iterator.valid = false;
+			iterator._list = &registry->_pools;
+			iterator._valid = false;
 			iterator.init(0, nullptr, false, 1);
 
-			bool valid = iterator.valid;
+			bool valid = iterator._valid;
 
 			while (true) {
 				if (!valid)
 					iterator.init(0, nullptr, true, 1);
 
-				void **entry = (iterator.*iterator.nextFunc)();
+				void **entry = (iterator.*iterator._nextFunc)();
 
 				valid = entry != nullptr;
-				iterator.valid = valid;
+				iterator._valid = valid;
 
 				if (!entry)
 					break;
 
-				found = static_cast<ListPool *>(reinterpret_cast<ListNode *>(entry)->value);
+				found = static_cast<ListPool *>(reinterpret_cast<ListNode *>(entry)->_value);
 
-				if (found->stack.top) {
-					registry->current = found;
+				if (found->_stack._top) {
+					registry->_current = found;
 					break;
 				}
 			}
@@ -914,104 +910,104 @@ void *List::newNode(void *key, void *value) {
 			if (!found) {
 				ListPool *created = new ListPool();
 
-				created->node.init();
-				created->stack.init();
-				created->nodeCapacity = 256;
-				created->node.value = created;
+				created->_node.init();
+				created->_stack.init();
+				created->_nodeCapacity = 256;
+				created->_node._value = created;
 				created->allocNodes(256);
-				created->stack.reserve(created->nodeCapacity);
-				created->stack.growStep = 0;
+				created->_stack.reserve(created->_nodeCapacity);
+				created->_stack._growStep = 0;
 
-				for (int32 i = created->nodeCapacity - 1; i >= 0; --i)
-					created->stack.push(static_cast<uint8>(i));
+				for (int32 i = created->_nodeCapacity - 1; i >= 0; --i)
+					created->_stack.push(static_cast<uint8>(i));
 
-				registry->current = created;
-				registry->pools.append(created, 0);
+				registry->_current = created;
+				registry->_pools.append(created, 0);
 			}
 
-			result = static_cast<ListNode *>(registry->current->takeNode());
+			result = static_cast<ListNode *>(registry->_current->takeNode());
 		}
 	} else {
 		result = new ListNode();
-		result->key = nullptr;
-		result->value = nullptr;
-		result->next = nullptr;
-		result->prev = nullptr;
+		result->_key = nullptr;
+		result->_value = nullptr;
+		result->_next = nullptr;
+		result->_prev = nullptr;
 	}
 
 	if (!result)
 		return nullptr;
 
-	result->key = key;
-	result->value = value;
+	result->_key = key;
+	result->_value = value;
 
 	return result;
 }
 
 void List::freeNode(void *block) {
-	if ((flags & 2) != 0 && pools) {
-		ListPoolRegistry *registry = pools;
+	if ((_flags & 2) != 0 && _pools) {
+		ListPoolRegistry *registry = _pools;
 		ListPool *pool = nullptr;
 		int32 slot = 0;
 		ListIterator iterator;
 
-		iterator.list = &registry->pools;
-		iterator.valid = false;
+		iterator._list = &registry->_pools;
+		iterator._valid = false;
 		iterator.init(0, nullptr, false, -1);
 
-		bool valid = iterator.valid;
+		bool valid = iterator._valid;
 
 		do {
 			if (!valid)
 				iterator.init(0, nullptr, true, 1);
 
-			void **entry = (iterator.*iterator.nextFunc)();
+			void **entry = (iterator.*iterator._nextFunc)();
 
 			valid = entry != nullptr;
-			iterator.valid = valid;
+			iterator._valid = valid;
 
 			if (!entry)
 				break;
 
-			pool = static_cast<ListPool *>(reinterpret_cast<ListNode *>(entry)->value);
-			slot = static_cast<int32>(static_cast<ListNode *>(block) - pool->nodeBuffer);
-		} while (slot < 0 || slot >= pool->nodeCapacity);
+			pool = static_cast<ListPool *>(reinterpret_cast<ListNode *>(entry)->_value);
+			slot = static_cast<int32>(static_cast<ListNode *>(block) - pool->_nodeBuffer);
+		} while (slot < 0 || slot >= pool->_nodeCapacity);
 
 		if (pool) {
-			pool->stack.push(static_cast<uint8>(slot));
+			pool->_stack.push(static_cast<uint8>(slot));
 
-			if (pool->stack.top == pool->stack.limit) {
-				registry->pools.unlinkNode(pool);
-				operator delete(pool->nodeBuffer);
-				pool->stack.free();
-				pool->stack.free();
+			if (pool->_stack._top == pool->_stack._limit) {
+				registry->_pools.unlinkNode(pool);
+				operator delete(pool->_nodeBuffer);
+				pool->_stack.free();
+				pool->_stack.free();
 				delete pool;
 
 				ListIterator again;
 
-				again.list = &registry->pools;
-				again.valid = false;
+				again._list = &registry->_pools;
+				again._valid = false;
 				again.init(0, nullptr, false, -1);
 
-				bool againValid = again.valid;
+				bool againValid = again._valid;
 
 				do {
 					if (!againValid)
 						again.init(0, nullptr, true, 1);
 
-					void **entry = (again.*again.nextFunc)();
+					void **entry = (again.*again._nextFunc)();
 
 					againValid = entry != nullptr;
-					again.valid = againValid;
+					again._valid = againValid;
 
 					if (!entry)
 						break;
 
-					pool = static_cast<ListPool *>(reinterpret_cast<ListNode *>(entry)->value);
-				} while (!pool->stack.top);
+					pool = static_cast<ListPool *>(reinterpret_cast<ListNode *>(entry)->_value);
+				} while (!pool->_stack._top);
 			}
 
-			registry->current = pool;
+			registry->_current = pool;
 		}
 	} else {
 		operator delete(block);
@@ -1024,38 +1020,38 @@ void *List::append(void *data, int flag) {
 	if (flag)
 		node->setKeyInt(flag);
 
-	if (head) {
-		tail->next = node;
-		node->prev = tail;
-		node->next = nullptr;
-		tail = node;
-		++count;
+	if (_head) {
+		_tail->_next = node;
+		node->_prev = _tail;
+		node->_next = nullptr;
+		_tail = node;
+		++_count;
 	} else {
-		head = node;
-		tail = node;
-		node->next = nullptr;
-		node->prev = nullptr;
-		count = 1;
+		_head = node;
+		_tail = node;
+		node->_next = nullptr;
+		node->_prev = nullptr;
+		_count = 1;
 	}
 
 	return data;
 }
 
 void *List::getAt(int index) {
-	if (!count || index >= count || index < 0)
+	if (!_count || index >= _count || index < 0)
 		return nullptr;
 
-	if (indexTable && (flags & 1) != 0)
-		return indexTable[index];
+	if (_indexTable && (_flags & 1) != 0)
+		return _indexTable[index];
 
-	ListNode *node = head;
+	ListNode *node = _head;
 	int position = 0;
 
 	if (!node)
 		return nullptr;
 
 	while (index != position) {
-		node = node->next;
+		node = node->_next;
 		++position;
 
 		if (!node)
@@ -1069,74 +1065,74 @@ void List::insertAfter(void *anchor, void *inserted) {
 	ListNode *anchorNode = static_cast<ListNode *>(anchor);
 	ListNode *insertedNode = static_cast<ListNode *>(inserted);
 
-	if (anchorNode->next) {
-		insertedNode->prev = anchorNode;
-		ListNode *following = anchorNode->next;
+	if (anchorNode->_next) {
+		insertedNode->_prev = anchorNode;
+		ListNode *following = anchorNode->_next;
 
-		insertedNode->next = following;
-		following->prev = insertedNode;
-		anchorNode->next = insertedNode;
-		++count;
+		insertedNode->_next = following;
+		following->_prev = insertedNode;
+		anchorNode->_next = insertedNode;
+		++_count;
 	} else {
-		anchorNode->next = insertedNode;
-		insertedNode->prev = anchorNode;
-		insertedNode->next = nullptr;
-		tail = insertedNode;
-		++count;
+		anchorNode->_next = insertedNode;
+		insertedNode->_prev = anchorNode;
+		insertedNode->_next = nullptr;
+		_tail = insertedNode;
+		++_count;
 	}
 }
 
 void List::insertBefore(void *anchor, void *inserted) {
 	ListNode *anchorNode = static_cast<ListNode *>(anchor);
 	ListNode *insertedNode = static_cast<ListNode *>(inserted);
-	ListNode *previous = anchorNode->prev;
+	ListNode *previous = anchorNode->_prev;
 
 	if (previous) {
-		insertedNode->prev = previous;
-		previous->next = insertedNode;
-		anchorNode->prev = insertedNode;
-		insertedNode->next = anchorNode;
+		insertedNode->_prev = previous;
+		previous->_next = insertedNode;
+		anchorNode->_prev = insertedNode;
+		insertedNode->_next = anchorNode;
 	} else {
-		head = insertedNode;
-		insertedNode->prev = nullptr;
-		insertedNode->next = anchorNode;
-		anchorNode->prev = insertedNode;
+		_head = insertedNode;
+		insertedNode->_prev = nullptr;
+		insertedNode->_next = anchorNode;
+		anchorNode->_prev = insertedNode;
 	}
 }
 
 int List::unlinkNode(void *node) {
 	ListNode *target = static_cast<ListNode *>(node);
-	ListNode *following = target->next;
+	ListNode *following = target->_next;
 
 	if (following) {
-		ListNode *previous = target->prev;
+		ListNode *previous = target->_prev;
 
 		if (previous) {
-			previous->next = following;
-			target->next->prev = target->prev;
+			previous->_next = following;
+			target->_next->_prev = target->_prev;
 		} else {
-			head = following;
-			target->next->prev = nullptr;
+			_head = following;
+			target->_next->_prev = nullptr;
 		}
 
-		--count;
+		--_count;
 
-		return count;
+		return _count;
 	}
 
-	ListNode *previous = target->prev;
+	ListNode *previous = target->_prev;
 
 	if (previous) {
-		previous->next = nullptr;
-		tail = target->prev;
-		--count;
+		previous->_next = nullptr;
+		_tail = target->_prev;
+		--_count;
 
-		return count;
+		return _count;
 	}
 
-	tail = nullptr;
-	head = nullptr;
-	count = 0;
+	_tail = nullptr;
+	_head = nullptr;
+	_count = 0;
 
 	return 0;
 }
@@ -1147,15 +1143,15 @@ void *List::find(const void *key, int kind) {
 	};
 	ListNode probe;
 
-	probe.key = const_cast<void *>(key);
-	probe.value = nullptr;
-	probe.prev = nullptr;
-	probe.next = nullptr;
+	probe._key = const_cast<void *>(key);
+	probe._value = nullptr;
+	probe._prev = nullptr;
+	probe._next = nullptr;
 
-	if (count == 0)
+	if (_count == 0)
 		return nullptr;
 
-	searchIndex = -1;
+	_searchIndex = -1;
 
 	if (kind < 0 || kind > 7 || !findFunctions[kind]) {
 		warning("List::find(): invalid kind %d", kind);
@@ -1163,7 +1159,7 @@ void *List::find(const void *key, int kind) {
 		return nullptr;
 	}
 
-	return findFunctions[kind](head, &probe);
+	return findFunctions[kind](_head, &probe);
 }
 
 bool List::sort(int kind) {
@@ -1171,7 +1167,7 @@ bool List::sort(int kind) {
 		nullptr, sortByString, sortByStringNoCase, sortByInt, sortByUInt, sortByFloat, sortByCallback, nullptr
 	};
 
-	if (!indexTable && !buildPointerTable())
+	if (!_indexTable && !buildPointerTable())
 		return false;
 
 	if (kind < 0 || kind > 7 || !sortFunctions[kind]) {
@@ -1180,381 +1176,381 @@ bool List::sort(int kind) {
 		return false;
 	}
 
-	sortFunctions[kind](indexTable, 0, count - 1);
-	flags |= 1;
+	sortFunctions[kind](_indexTable, 0, _count - 1);
+	_flags |= 1;
 
 	return true;
 }
 
 void List::relinkFromTable() {
-	if (!indexTable)
+	if (!_indexTable)
 		return;
 
 	ListNode *previous = nullptr;
 	int position = 0;
 
-	head = static_cast<ListNode *>(indexTable[0]);
+	_head = static_cast<ListNode *>(_indexTable[0]);
 
-	if (count - 1 > 0) {
+	if (_count - 1 > 0) {
 		do {
-			ListNode *current = static_cast<ListNode *>(indexTable[position]);
-			ListNode *following = static_cast<ListNode *>(indexTable[position + 1]);
+			ListNode *current = static_cast<ListNode *>(_indexTable[position]);
+			ListNode *following = static_cast<ListNode *>(_indexTable[position + 1]);
 
-			current->prev = previous;
-			current->next = following;
+			current->_prev = previous;
+			current->_next = following;
 			previous = current;
 			++position;
-		} while (position < count - 1);
+		} while (position < _count - 1);
 	}
 
-	static_cast<ListNode *>(indexTable[count - 1])->next = nullptr;
-	tail = static_cast<ListNode *>(indexTable[count - 1]);
+	static_cast<ListNode *>(_indexTable[_count - 1])->_next = nullptr;
+	_tail = static_cast<ListNode *>(_indexTable[_count - 1]);
 }
 
 void List::resetHeader() {
-	count = 0;
-	head = nullptr;
-	tail = nullptr;
-	flags = 0;
+	_count = 0;
+	_head = nullptr;
+	_tail = nullptr;
+	_flags = 0;
 }
 
 void List::clear(bool freeData) {
-	if (indexTable)
-		delete[] indexTable;
+	if (_indexTable)
+		delete[] _indexTable;
 
-	ListNode *node = head;
+	ListNode *node = _head;
 
-	if ((flags & 2) != 0 || freeData) {
+	if ((_flags & 2) != 0 || freeData) {
 		while (node) {
 			ListNode *current = node;
 
-			node = node->next;
+			node = node->_next;
 			freeNode(current);
 		}
 	}
 
-	count = 0;
-	flags = 0;
-	indexCapacity = 0;
-	tail = nullptr;
-	head = nullptr;
-	indexTable = nullptr;
+	_count = 0;
+	_flags = 0;
+	_indexCapacity = 0;
+	_tail = nullptr;
+	_head = nullptr;
+	_indexTable = nullptr;
 }
 
 void *List::appendCopy(List *source, int sortKind, const char *pattern, bool caseSensitive, int direction) {
 	ListIterator iterator;
 
-	iterator.list = source;
-	iterator.valid = false;
+	iterator._list = source;
+	iterator._valid = false;
 	iterator.init(sortKind, pattern, caseSensitive, direction);
 
-	void **entry = (iterator.*iterator.nextFunc)();
+	void **entry = (iterator.*iterator._nextFunc)();
 
-	iterator.valid = entry != nullptr;
+	iterator._valid = entry != nullptr;
 
 	while (entry) {
 		ListNode *sourceNode = reinterpret_cast<ListNode *>(entry);
-		void *created = newNode(sourceNode->key, sourceNode->value);
+		void *created = newNode(sourceNode->_key, sourceNode->_value);
 
 		append(created, 0);
 
-		entry = (iterator.*iterator.nextFunc)();
-		iterator.valid = entry != nullptr;
+		entry = (iterator.*iterator._nextFunc)();
+		iterator._valid = entry != nullptr;
 	}
 
 	return nullptr;
 }
 
 bool List::buildPointerTable() {
-	if (indexTable && count > indexCapacity) {
-		delete[] indexTable;
-		indexTable = nullptr;
+	if (_indexTable && _count > _indexCapacity) {
+		delete[] _indexTable;
+		_indexTable = nullptr;
 	}
 
-	if (!indexTable)
-		indexTable = new void *[count];
+	if (!_indexTable)
+		_indexTable = new void *[_count];
 
-	ListNode *node = head;
+	ListNode *node = _head;
 
 	if (node) {
 		int position = 0;
 
 		do {
-			indexTable[position] = node;
-			node = node->next;
+			_indexTable[position] = node;
+			node = node->_next;
 			++position;
 		} while (node);
 	}
 
-	indexCapacity = count;
+	_indexCapacity = _count;
 
 	return true;
 }
 
 int ListIterator::init(int sortKind, const char *patternText, bool caseSensitive, int direction) {
 	if (caseSensitive)
-		compareFunc = compareWildcard;
+		_compareFunc = compareWildcard;
 	else
-		compareFunc = compareWildcardIgnoreCase;
+		_compareFunc = compareWildcardIgnoreCase;
 
-	pattern = patternText;
-	step = direction > 0 ? 1 : -1;
+	_pattern = patternText;
+	_step = direction > 0 ? 1 : -1;
 
 	if (direction <= 0) {
-		step = -1;
-		node = list->tail;
-		index = list->count - 1;
+		_step = -1;
+		_node = _list->_tail;
+		_index = _list->_count - 1;
 	} else {
-		step = 1;
-		node = list->head;
-		index = 0;
+		_step = 1;
+		_node = _list->_head;
+		_index = 0;
 	}
 
 	if (sortKind) {
-		list->sort(sortKind);
-		valid = true;
+		_list->sort(sortKind);
+		_valid = true;
 
-		if (step <= 0)
-			nextFunc = &ListIterator::prevIndexed;
+		if (_step <= 0)
+			_nextFunc = &ListIterator::prevIndexed;
 		else
-			nextFunc = &ListIterator::nextIndexed;
+			_nextFunc = &ListIterator::nextIndexed;
 	} else {
-		valid = true;
+		_valid = true;
 
-		if (step <= 0)
-			nextFunc = &ListIterator::prevLinked;
+		if (_step <= 0)
+			_nextFunc = &ListIterator::prevLinked;
 		else
-			nextFunc = &ListIterator::nextLinked;
+			_nextFunc = &ListIterator::nextLinked;
 	}
 
-	return step;
+	return _step;
 }
 
 void ListIterator::initFrom(ListNode *start, const char *patternText, bool caseSensitive, int direction) {
 	init(0, patternText, caseSensitive, direction);
-	node = start;
+	_node = start;
 }
 
 void **ListIterator::nextLinked() {
-	ListNode *current = node;
+	ListNode *current = _node;
 
 	if (!current)
 		return nullptr;
 
-	if (pattern) {
+	if (_pattern) {
 		do {
-			if (!compareFunc(const_cast<char *>(pattern), const_cast<char *>(current->keyString())))
+			if (!_compareFunc(const_cast<char *>(_pattern), const_cast<char *>(current->keyString())))
 				break;
 
-			current = current->next;
+			current = current->_next;
 		} while (current);
 
-		node = current;
+		_node = current;
 
 		if (!current)
 			return nullptr;
 	}
 
-	node = current->next;
+	_node = current->_next;
 
-	return &current->key;
+	return &current->_key;
 }
 
 void **ListIterator::nextIndexed() {
-	if (index >= list->count)
+	if (_index >= _list->_count)
 		return nullptr;
 
-	ListNode *result = static_cast<ListNode *>(list->indexTable[index]);
+	ListNode *result = static_cast<ListNode *>(_list->_indexTable[_index]);
 
-	index++;
+	_index++;
 
-	if (pattern && index < list->count) {
+	if (_pattern && _index < _list->_count) {
 		do {
-			if (!compareFunc(const_cast<char *>(pattern), const_cast<char *>(result->keyString())))
+			if (!_compareFunc(const_cast<char *>(_pattern), const_cast<char *>(result->keyString())))
 				break;
 
-			int position = index;
+			int position = _index;
 
-			result = static_cast<ListNode *>(list->indexTable[position++]);
-			index = position;
-		} while (index < list->count);
+			result = static_cast<ListNode *>(_list->_indexTable[position++]);
+			_index = position;
+		} while (_index < _list->_count);
 	}
 
-	return &result->key;
+	return &result->_key;
 }
 
 void **ListIterator::prevLinked() {
-	ListNode *current = node;
+	ListNode *current = _node;
 
 	if (!current)
 		return nullptr;
 
-	if (pattern) {
+	if (_pattern) {
 		do {
-			if (!compareFunc(const_cast<char *>(pattern), const_cast<char *>(current->keyString())))
+			if (!_compareFunc(const_cast<char *>(_pattern), const_cast<char *>(current->keyString())))
 				break;
 
-			current = current->prev;
+			current = current->_prev;
 		} while (current);
 
-		node = current;
+		_node = current;
 
 		if (!current)
 			return nullptr;
 	}
 
-	node = current->prev;
+	_node = current->_prev;
 
-	return &current->key;
+	return &current->_key;
 }
 
 void **ListIterator::prevIndexed() {
-	if (index < 0)
+	if (_index < 0)
 		return nullptr;
 
-	ListNode *result = static_cast<ListNode *>(list->indexTable[index]);
+	ListNode *result = static_cast<ListNode *>(_list->_indexTable[_index]);
 
-	index--;
+	_index--;
 
-	if (pattern && index >= 0) {
+	if (_pattern && _index >= 0) {
 		do {
-			if (!compareFunc(const_cast<char *>(pattern), const_cast<char *>(result->keyString())))
+			if (!_compareFunc(const_cast<char *>(_pattern), const_cast<char *>(result->keyString())))
 				break;
 
-			int position = index;
+			int position = _index;
 
-			result = static_cast<ListNode *>(list->indexTable[position--]);
-			index = position;
-		} while (index >= 0);
+			result = static_cast<ListNode *>(_list->_indexTable[position--]);
+			_index = position;
+		} while (_index >= 0);
 	}
 
-	return &result->key;
+	return &result->_key;
 }
 
 void ListNode::init() {
-	key = nullptr;
-	value = nullptr;
-	next = nullptr;
-	prev = nullptr;
+	_key = nullptr;
+	_value = nullptr;
+	_next = nullptr;
+	_prev = nullptr;
 }
 
 void *ListPool::takeNode() {
-	if (!stack.top)
+	if (!_stack._top)
 		return nullptr;
 
-	int32 top = stack.top;
-	uint8 slot = stack.data[top - 1];
+	int32 top = _stack._top;
+	uint8 slot = _stack._data[top - 1];
 	int32 nodeIndex = 16 * slot;
 
-	stack.top = top - 1;
+	_stack._top = top - 1;
 
-	if (nodeIndex >= nodeCapacity) {
+	if (nodeIndex >= _nodeCapacity) {
 		warning("ListPool::takeNode(): slot %d out of range", nodeIndex);
 
 		return nullptr;
 	}
 
-	return nodeBuffer + nodeIndex;
+	return _nodeBuffer + nodeIndex;
 }
 
 char ByteStack::push(uint8 value) {
-	if (top >= limit) {
-		if (!growStep)
+	if (_top >= _limit) {
+		if (!_growStep)
 			return 0;
 
-		int32 newLimit = growStep + limit;
+		int32 newLimit = _growStep + _limit;
 
-		if (newLimit > capacity) {
+		if (newLimit > _capacity) {
 			uint8 *grown = new uint8[newLimit];
 
-			if (data) {
-				for (int32 i = 0; i < limit; ++i)
-					grown[i] = data[i];
+			if (_data) {
+				for (int32 i = 0; i < _limit; ++i)
+					grown[i] = _data[i];
 
-				delete[] data;
-				capacity = 0;
-				limit = 0;
-				data = nullptr;
+				delete[] _data;
+				_capacity = 0;
+				_limit = 0;
+				_data = nullptr;
 			}
 
-			data = grown;
-			capacity = newLimit;
+			_data = grown;
+			_capacity = newLimit;
 		}
 
-		limit = newLimit;
+		_limit = newLimit;
 	}
 
-	data[top++] = value;
+	_data[_top++] = value;
 
 	return 1;
 }
 
 char ByteStack::pop() {
-	if (!top)
+	if (!_top)
 		return 0;
 
-	char result = static_cast<char>(data[top - 1]);
+	char result = static_cast<char>(_data[_top - 1]);
 
-	top--;
+	_top--;
 
 	return result;
 }
 
 bool ListPool::allocNodes(int32 capacityCount) {
-	nodeCapacity = capacityCount;
+	_nodeCapacity = capacityCount;
 
 	ListNode *buffer = static_cast<ListNode *>(operator new(capacityCount * sizeof(ListNode)));
 
 	for (int32 i = 0; i < capacityCount; ++i) {
-		buffer[i].key = nullptr;
-		buffer[i].value = nullptr;
-		buffer[i].next = nullptr;
-		buffer[i].prev = nullptr;
+		buffer[i]._key = nullptr;
+		buffer[i]._value = nullptr;
+		buffer[i]._next = nullptr;
+		buffer[i]._prev = nullptr;
 	}
 
-	nodeBuffer = buffer;
+	_nodeBuffer = buffer;
 
 	return buffer != nullptr;
 }
 
 char ByteStack::reserve(int32 newLimit) {
-	if (newLimit > capacity) {
+	if (newLimit > _capacity) {
 		uint8 *grown = new uint8[newLimit];
 
-		if (data) {
-			for (int32 i = 0; i < limit; ++i)
-				grown[i] = data[i];
+		if (_data) {
+			for (int32 i = 0; i < _limit; ++i)
+				grown[i] = _data[i];
 
-			delete[] data;
-			capacity = 0;
-			limit = 0;
-			data = nullptr;
+			delete[] _data;
+			_capacity = 0;
+			_limit = 0;
+			_data = nullptr;
 		}
 
-		data = grown;
-		capacity = newLimit;
+		_data = grown;
+		_capacity = newLimit;
 	}
 
-	limit = newLimit;
+	_limit = newLimit;
 
 	return 1;
 }
 
 void ByteStack::init() {
-	capacity = 0;
-	limit = 0;
-	data = nullptr;
-	top = 0;
-	growStep = 64;
+	_capacity = 0;
+	_limit = 0;
+	_data = nullptr;
+	_top = 0;
+	_growStep = 64;
 }
 
 void ByteStack::free() {
-	if (data)
-		delete[] data;
+	if (_data)
+		delete[] _data;
 
-	capacity = 0;
-	limit = 0;
-	data = nullptr;
+	_capacity = 0;
+	_limit = 0;
+	_data = nullptr;
 }
 
 void ObjectList::init() {
@@ -1567,35 +1563,35 @@ void ObjectList::init() {
 
 void ObjectList::append(ObjectNode *node) {
 	if (head) {
-		tail->nextLink = node;
-		node->prevLink = tail;
-		node->nextLink = nullptr;
+		tail->_nextLink = node;
+		node->_prevLink = tail;
+		node->_nextLink = nullptr;
 		tail = node;
 		++count;
 	} else {
 		head = node;
 		tail = node;
-		node->nextLink = nullptr;
-		node->prevLink = nullptr;
+		node->_nextLink = nullptr;
+		node->_prevLink = nullptr;
 		count = 1;
 	}
 }
 
 void ObjectList::unlinkNode(ObjectNode *node) {
-	ObjectNode *following = node->nextLink;
+	ObjectNode *following = node->_nextLink;
 
 	if (following) {
-		ObjectNode *previous = node->prevLink;
+		ObjectNode *previous = node->_prevLink;
 
 		if (previous) {
-			previous->nextLink = following;
-			node->nextLink->prevLink = node->prevLink;
+			previous->_nextLink = following;
+			node->_nextLink->_prevLink = node->_prevLink;
 		} else {
 			head = following;
-			node->nextLink->prevLink = nullptr;
+			node->_nextLink->_prevLink = nullptr;
 		}
 	} else {
-		ObjectNode *previous = node->prevLink;
+		ObjectNode *previous = node->_prevLink;
 
 		if (!previous) {
 			tail = nullptr;
@@ -1605,8 +1601,8 @@ void ObjectList::unlinkNode(ObjectNode *node) {
 			return;
 		}
 
-		previous->nextLink = nullptr;
-		tail = node->prevLink;
+		previous->_nextLink = nullptr;
+		tail = node->_prevLink;
 	}
 
 	--count;
@@ -1635,7 +1631,7 @@ ObjectNode *ObjectList::getAt(int index) {
 		return nullptr;
 
 	while (position != step) {
-		node = node->nextLink;
+		node = node->_nextLink;
 		++step;
 
 		if (!node)
@@ -1654,8 +1650,8 @@ ObjectNode *ObjectList::findByName(const char *objectName) {
 	if (!node)
 		return nullptr;
 
-	while (scumm_stricmp(objectName, node->name) != 0) {
-		node = node->nextLink;
+	while (scumm_stricmp(objectName, node->_name) != 0) {
+		node = node->_nextLink;
 
 		if (!node)
 			return nullptr;
@@ -1689,7 +1685,7 @@ int ObjectList::buildIndex() {
 	while (node) {
 		*out = node;
 		++out;
-		node = node->nextLink;
+		node = node->_nextLink;
 	}
 
 	return indexTable != nullptr;
@@ -1708,317 +1704,302 @@ void ObjectList::release() {
 }
 
 ScenePath::ScenePath(const char *pathText, int pathIndex) {
-	name[0] = 0;
-	tag = 0;
-	nextLink = nullptr;
-	prevLink = nullptr;
-	index = pathIndex;
-	api = nullptr;
-	Common::strlcpy(path, pathText, sizeof(path));
+	_name[0] = 0;
+	_tag = 0;
+	_nextLink = nullptr;
+	_prevLink = nullptr;
+	_index = pathIndex;
+	_api = nullptr;
+	Common::strlcpy(_path, pathText, sizeof(_path));
 }
 
 Scene::Scene(E3dApi *owner) {
-	api = owner;
-	name[0] = 0;
-	tag = 0;
-	nextLink = nullptr;
-	prevLink = nullptr;
-	meshes.init();
-	cameras.init();
-	lights.init();
-	bodies.init();
-	sensorSets.init();
-	particleSystems.init();
-	paths.init();
-	objectList196.init();
-	renderInterfaces.init();
-	fpsEstimate = 0.0f;
-	unk0348[0] = 0;
-	unk0348[1] = 0;
-	unk0348[2] = 0;
-	unk0348[3] = 0;
-	unk0348[4] = 0;
-	masterColor.r = 0.0f;
-	masterColor.g = 0.0f;
-	masterColor.b = 0.0f;
-	masterColor.a = 1.0f;
-	masterColorFrom.r = 0.0f;
-	masterColorFrom.g = 0.0f;
-	masterColorFrom.b = 0.0f;
-	masterColorFrom.a = 1.0f;
-	masterColorTo.r = 0.0f;
-	masterColorTo.g = 0.0f;
-	masterColorTo.b = 0.0f;
-	masterColorTo.a = 1.0f;
+	_api = owner;
+	_name[0] = 0;
+	_tag = 0;
+	_nextLink = nullptr;
+	_prevLink = nullptr;
+	_meshes.init();
+	_cameras.init();
+	_lights.init();
+	_bodies.init();
+	_sensorSets.init();
+	_particleSystems.init();
+	_paths.init();
+	_renderInterfaces.init();
+	_fpsEstimate = 0.0f;
+	_masterColor._r = 0.0f;
+	_masterColor._g = 0.0f;
+	_masterColor._b = 0.0f;
+	_masterColor._a = 1.0f;
+	_masterColorFrom._r = 0.0f;
+	_masterColorFrom._g = 0.0f;
+	_masterColorFrom._b = 0.0f;
+	_masterColorFrom._a = 1.0f;
+	_masterColorTo._r = 0.0f;
+	_masterColorTo._g = 0.0f;
+	_masterColorTo._b = 0.0f;
+	_masterColorTo._a = 1.0f;
 	initStruct(nullptr);
 }
 
 Scene::Scene(E3dApi *owner, RenderInterfaceBase *renderInterface) {
-	api = owner;
-	name[0] = 0;
-	tag = 0;
-	nextLink = nullptr;
-	prevLink = nullptr;
-	meshes.init();
-	cameras.init();
-	lights.init();
-	bodies.init();
-	sensorSets.init();
-	particleSystems.init();
-	paths.init();
-	objectList196.init();
-	renderInterfaces.init();
-	fpsEstimate = 0.0f;
-	unk0348[0] = 0;
-	unk0348[1] = 0;
-	unk0348[2] = 0;
-	unk0348[3] = 0;
-	unk0348[4] = 0;
-	masterColor.r = 0.0f;
-	masterColor.g = 0.0f;
-	masterColor.b = 0.0f;
-	masterColor.a = 1.0f;
-	masterColorFrom.r = 0.0f;
-	masterColorFrom.g = 0.0f;
-	masterColorFrom.b = 0.0f;
-	masterColorFrom.a = 1.0f;
-	masterColorTo.r = 0.0f;
-	masterColorTo.g = 0.0f;
-	masterColorTo.b = 0.0f;
-	masterColorTo.a = 1.0f;
+	_api = owner;
+	_name[0] = 0;
+	_tag = 0;
+	_nextLink = nullptr;
+	_prevLink = nullptr;
+	_meshes.init();
+	_cameras.init();
+	_lights.init();
+	_bodies.init();
+	_sensorSets.init();
+	_particleSystems.init();
+	_paths.init();
+	_renderInterfaces.init();
+	_fpsEstimate = 0.0f;
+	_masterColor._r = 0.0f;
+	_masterColor._g = 0.0f;
+	_masterColor._b = 0.0f;
+	_masterColor._a = 1.0f;
+	_masterColorFrom._r = 0.0f;
+	_masterColorFrom._g = 0.0f;
+	_masterColorFrom._b = 0.0f;
+	_masterColorFrom._a = 1.0f;
+	_masterColorTo._r = 0.0f;
+	_masterColorTo._g = 0.0f;
+	_masterColorTo._b = 0.0f;
+	_masterColorTo._a = 1.0f;
 	initStruct(renderInterface);
 }
 
 int Scene::initStruct(RenderInterfaceBase *renderInterface) {
-	unk0394[0] = 0;
-	unk0394[1] = 0;
-	shadowMaterialIndex = -1;
-	shadowMaterial = nullptr;
-	tickAccumulator = 0.0f;
-	currentPass = 0;
-	selectedRenderInterface = nullptr;
-	deferredGroupCount = 0;
-	totalFaceCount = 0;
-	sortedTriangleCount = 0;
-	masterColorFrom.b = 1.0f;
-	masterColorFrom.g = 1.0f;
-	masterColorFrom.r = 1.0f;
-	masterColorFrom.a = 1.0f;
-	masterColorTo.b = 1.0f;
-	masterColorTo.g = 1.0f;
-	masterColorTo.r = 1.0f;
-	masterColorTo.a = 1.0f;
-	fadeFactor = 0.0f;
-	fadeStep = 0.0f;
-	masterColor.b = 1.0f;
-	masterColor.g = 1.0f;
-	masterColor.r = 1.0f;
-	masterColor.a = 1.0f;
-	unk048C = 0;
+	_shadowMaterialIndex = -1;
+	_shadowMaterial = nullptr;
+	_tickAccumulator = 0.0f;
+	_currentPass = 0;
+	_selectedRenderInterface = nullptr;
+	_deferredGroupCount = 0;
+	_totalFaceCount = 0;
+	_sortedTriangleCount = 0;
+	_masterColorFrom._b = 1.0f;
+	_masterColorFrom._g = 1.0f;
+	_masterColorFrom._r = 1.0f;
+	_masterColorFrom._a = 1.0f;
+	_masterColorTo._b = 1.0f;
+	_masterColorTo._g = 1.0f;
+	_masterColorTo._r = 1.0f;
+	_masterColorTo._a = 1.0f;
+	_fadeFactor = 0.0f;
+	_fadeStep = 0.0f;
+	_masterColor._b = 1.0f;
+	_masterColor._g = 1.0f;
+	_masterColor._r = 1.0f;
+	_masterColor._a = 1.0f;
 
 	RenderInterfaceBase *target = renderInterface;
 
 	if (!renderInterface)
-		target = &api->defaultRenderInterface;
+		target = &_api->_defaultRenderInterface;
 
-	mainRenderInterface = nullptr;
-	shadowRenderInterface = nullptr;
-	extraRenderInterface = nullptr;
-	flags = 0x20000;
-	triangleBuffer = nullptr;
-	sortedTriangleBuffer = nullptr;
-	deferredGroupBuffer = nullptr;
-	sortedTriangleCount = 0;
-	totalFaceCount = 0;
-	deferredGroupCount = 0;
-	api->currentScene = this;
+	_mainRenderInterface = nullptr;
+	_shadowRenderInterface = nullptr;
+	_extraRenderInterface = nullptr;
+	_flags = 0x20000;
+	_triangleBuffer = nullptr;
+	_sortedTriangleBuffer = nullptr;
+	_deferredGroupBuffer = nullptr;
+	_sortedTriangleCount = 0;
+	_totalFaceCount = 0;
+	_deferredGroupCount = 0;
+	_api->_currentScene = this;
 
-	api->vertexTransform.selectVariant();
+	_api->_vertexTransform.selectVariant();
 	setRenderInterface(0, target);
 	setRenderInterface(0xFFFFFFFE, target);
-	setViewport(api->windowWidth, api->windowHeight, 0.0f, 0.0f, api->windowWidth, api->windowHeight);
+	setViewport(_api->_windowWidth, _api->_windowHeight, 0.0f, 0.0f, _api->_windowWidth, _api->_windowHeight);
 
-	defaultMaterialFlags = 0;
-	defaultBodyFlags = 0;
-	defaultMeshFlags = 0;
-	defaultBodyValue = 0;
-	defaultParticleFlags = 0;
-	defaultSensorSetFlags = 0;
-	defaultLightFlags = 0;
-	defaultCameraFlags = 0;
-	materialFlagsOr = 0;
-	materialFlagsMask = 0xFFFFFFFF;
-	activeMeshList = nullptr;
-	activeBodyList = nullptr;
-	currentPath = nullptr;
-	namePrefix[0] = 0;
-	nameSubPrefix[0] = 0;
-	stats.reset();
+	_defaultMaterialFlags = 0;
+	_defaultBodyFlags = 0;
+	_defaultMeshFlags = 0;
+	_defaultBodyValue = 0;
+	_defaultParticleFlags = 0;
+	_defaultSensorSetFlags = 0;
+	_defaultLightFlags = 0;
+	_defaultCameraFlags = 0;
+	_materialFlagsOr = 0;
+	_materialFlagsMask = 0xFFFFFFFF;
+	_activeMeshList = nullptr;
+	_activeBodyList = nullptr;
+	_currentPath = nullptr;
+	_namePrefix[0] = 0;
+	_nameSubPrefix[0] = 0;
+	_stats.reset();
 
-	physicsEnv = new PhysicsEnv();
-	physicsEnv->unitsPerMeter = 1.0f;
+	_physicsEnv = new PhysicsEnv();
+	_physicsEnv->_unitsPerMeter = 1.0f;
 
 	return 0;
 }
 
 Mesh *Scene::getMesh(int index) {
-	ObjectNode *node = meshes.getAt(index);
+	ObjectNode *node = _meshes.getAt(index);
 	Mesh *result = static_cast<Mesh *>(node);
 
-	api->lastFoundMesh = result;
+	_api->_lastFoundMesh = result;
 
 	return result;
 }
 
 Mesh *Scene::findMesh(const char *objectName) {
-	ObjectNode *node = meshes.findByName(objectName);
+	ObjectNode *node = _meshes.findByName(objectName);
 	Mesh *result = static_cast<Mesh *>(node);
 
-	api->lastFoundMesh = result;
+	_api->_lastFoundMesh = result;
 
 	return result;
 }
 
 void Scene::removeMesh(Mesh *mesh) {
-	meshes.unlinkNode(mesh);
+	_meshes.unlinkNode(mesh);
 	delete mesh;
 }
 
 Camera *Scene::getCamera(int index) {
-	ObjectNode *node = cameras.getAt(index);
+	ObjectNode *node = _cameras.getAt(index);
 	Camera *result = static_cast<Camera *>(node);
 
-	api->currentCamera = result;
+	_api->_currentCamera = result;
 
 	return result;
 }
 
 Camera *Scene::findCamera(const char *objectName) {
-	ObjectNode *node = cameras.findByName(objectName);
+	ObjectNode *node = _cameras.findByName(objectName);
 	Camera *result = static_cast<Camera *>(node);
 
-	api->currentCamera = result;
+	_api->_currentCamera = result;
 
 	return result;
 }
 
 void Scene::removeCamera(Camera *camera) {
 	camera->destroy();
-	cameras.unlinkNode(camera);
+	_cameras.unlinkNode(camera);
 	delete camera;
 }
 
 Light *Scene::getLight(int index) {
-	ObjectNode *node = lights.getAt(index);
+	ObjectNode *node = _lights.getAt(index);
 	Light *result = static_cast<Light *>(node);
 
-	api->lastFoundLight = result;
+	_api->_lastFoundLight = result;
 
 	return result;
 }
 
 Light *Scene::findLight(const char *objectName) {
-	ObjectNode *node = lights.findByName(objectName);
+	ObjectNode *node = _lights.findByName(objectName);
 	Light *result = static_cast<Light *>(node);
 
-	api->lastFoundLight = result;
+	_api->_lastFoundLight = result;
 
 	return result;
 }
 
 void Scene::removeLight(Light *light) {
-	lights.unlinkNode(light);
+	_lights.unlinkNode(light);
 	delete light;
 }
 
 Body *Scene::getBody(int index) {
-	ObjectNode *node = bodies.getAt(index);
+	ObjectNode *node = _bodies.getAt(index);
 	Body *result = static_cast<Body *>(node);
 
-	api->lastFoundBody = result;
+	_api->_lastFoundBody = result;
 
 	return result;
 }
 
 Body *Scene::findBody(const char *objectName) {
-	ObjectNode *node = bodies.findByName(objectName);
+	ObjectNode *node = _bodies.findByName(objectName);
 	Body *result = static_cast<Body *>(node);
 
-	api->lastFoundBody = result;
+	_api->_lastFoundBody = result;
 
 	return result;
 }
 
 void Scene::removeBody(Body *body) {
-	bodies.unlinkNode(body);
+	_bodies.unlinkNode(body);
 	delete body;
 }
 
 SensorSet *Scene::getSensorSet(int index) {
-	ObjectNode *node = sensorSets.getAt(index);
+	ObjectNode *node = _sensorSets.getAt(index);
 	SensorSet *result = static_cast<SensorSet *>(node);
 
-	api->lastFoundSensorSet = result;
+	_api->_lastFoundSensorSet = result;
 
 	return result;
 }
 
 SensorSet *Scene::findSensorSet(const char *objectName) {
-	ObjectNode *node = sensorSets.findByName(objectName);
+	ObjectNode *node = _sensorSets.findByName(objectName);
 	SensorSet *result = static_cast<SensorSet *>(node);
 
-	api->lastFoundSensorSet = result;
+	_api->_lastFoundSensorSet = result;
 
 	return result;
 }
 
 ParticleSystem *Scene::getParticles(int index) {
-	ObjectNode *node = particleSystems.getAt(index);
+	ObjectNode *node = _particleSystems.getAt(index);
 	ParticleSystem *result = static_cast<ParticleSystem *>(node);
 
-	api->lastFoundParticles = result;
+	_api->_lastFoundParticles = result;
 
 	return result;
 }
 
 ParticleSystem *Scene::findParticles(const char *objectName) {
-	ObjectNode *node = particleSystems.findByName(objectName);
+	ObjectNode *node = _particleSystems.findByName(objectName);
 	ParticleSystem *result = static_cast<ParticleSystem *>(node);
 
-	api->lastFoundParticles = result;
+	_api->_lastFoundParticles = result;
 
 	return result;
 }
 
 Mesh *Scene::pick(float x, float y, int mode, int *result) {
-	activeMeshList->sort(kTagMesh, Scene::compareMeshDepth);
+	_activeMeshList->sort(kTagMesh, Scene::compareMeshDepth);
 
-	for (NodeListEntry *entry = activeMeshList->head; entry; entry = entry->next) {
+	for (NodeListEntry *entry = _activeMeshList->_head; entry; entry = entry->next) {
 		Mesh *item = static_cast<Mesh *>(entry->item);
 
 		if (!item)
 			break;
 
-		if ((item->flags & 0x2000) != 0 && (item->flags & 0x20001) == 0 && (item->passFlags[item->currentPass] & 0x400) == 0
-				&& x > item->projectedMin.x && x < item->projectedMax.x
-				&& y > item->projectedMin.y && y < item->projectedMax.y) {
-			if (item->attachment && (item->flags & 0x10000) != 0) {
-				Skin *skin = static_cast<Skin *>(item->attachment);
-				Body *owner = static_cast<Body *>(skin->owner);
-				ObjectNode *first = owner ? owner->parts.head : nullptr;
+		if ((item->_flags & 0x2000) != 0 && (item->_flags & 0x20001) == 0 && (item->_passFlags[item->_currentPass] & 0x400) == 0
+				&& x > item->_projectedMin._x && x < item->_projectedMax._x
+				&& y > item->_projectedMin._y && y < item->_projectedMax._y) {
+			if (item->_attachment && (item->_flags & 0x10000) != 0) {
+				Skin *skin = static_cast<Skin *>(item->_attachment);
+				Body *owner = static_cast<Body *>(skin->_owner);
+				ObjectNode *first = owner ? owner->_parts.head : nullptr;
 
 				if (first) {
 					BodyPart *part = static_cast<BodyPart *>(first);
 
-					item = static_cast<Mesh *>(part->object);
+					item = static_cast<Mesh *>(part->_object);
 				} else {
 					warning("Scene::pick(): body of the picked mesh has no parts");
 				}
 			}
 
-			memcpy(&result[0], &item->pivot.x, sizeof(int32));
-			memcpy(&result[1], &item->pivot.y, sizeof(int32));
-			memcpy(&result[2], &item->pivot.z, sizeof(int32));
+			memcpy(&result[0], &item->_pivot._x, sizeof(int32));
+			memcpy(&result[1], &item->_pivot._y, sizeof(int32));
+			memcpy(&result[2], &item->_pivot._z, sizeof(int32));
 
 			return item;
 		}
@@ -2027,21 +2008,21 @@ Mesh *Scene::pick(float x, float y, int mode, int *result) {
 	return nullptr;
 }
 
-int Scene::compareMeshDepth(const void *a, const void *b) {
-	NodeListEntry *entryA = *static_cast<NodeListEntry *const *>(a);
-	NodeListEntry *entryB = *static_cast<NodeListEntry *const *>(b);
+int Scene::compareMeshDepth(const void *firstSlot, const void *secondSlot) {
+	NodeListEntry *entryA = *static_cast<NodeListEntry *const *>(firstSlot);
+	NodeListEntry *entryB = *static_cast<NodeListEntry *const *>(secondSlot);
 	Mesh *meshA = static_cast<Mesh *>(entryA->item);
 	Mesh *meshB = static_cast<Mesh *>(entryB->item);
 
-	if (meshA->currentPass < 0 || meshA->currentPass > 2 || meshB->currentPass < 0 || meshB->currentPass > 2) {
+	if (meshA->_currentPass < 0 || meshA->_currentPass > 2 || meshB->_currentPass < 0 || meshB->_currentPass > 2) {
 		warning("Scene::compareMeshDepth(): invalid pass index");
 
 		return 0;
 	}
 
-	const float *depthA = &meshA->maxZ.x;
-	const float *depthB = &meshB->maxZ.x;
-	float difference = depthA[meshA->currentPass] - depthB[meshB->currentPass];
+	const float *depthA = &meshA->_maxZ._x;
+	const float *depthB = &meshB->_maxZ._x;
+	float difference = depthA[meshA->_currentPass] - depthB[meshB->_currentPass];
 
 	if (difference > 0.0f)
 		return 1;
@@ -2054,16 +2035,16 @@ int Scene::compareMeshDepth(const void *a, const void *b) {
 
 RenderInterfaceBase *Scene::getRenderInterface(int index) {
 	if (index == -2)
-		return selectedRenderInterface;
+		return _selectedRenderInterface;
 
 	if (index == 0)
-		return mainRenderInterface;
+		return _mainRenderInterface;
 
 	if (index == 1)
-		return shadowRenderInterface;
+		return _shadowRenderInterface;
 
 	if (index == 2)
-		return extraRenderInterface;
+		return _extraRenderInterface;
 
 	warning("Scene::getRenderInterface(): invalid index %d", index);
 
@@ -2078,30 +2059,30 @@ void *Scene::setRenderInterface(uint32 slot, RenderInterfaceBase *renderInterfac
 	}
 
 	if (slot == 0xFFFFFFFE) {
-		api->currentRenderInterfaceMaterials = &renderInterface->materials;
-		selectedRenderInterface = renderInterface;
+		_api->_currentRenderInterfaceMaterials = &renderInterface->_materials;
+		_selectedRenderInterface = renderInterface;
 
 		return renderInterface;
 	}
 
 	bool found = false;
 
-	for (ObjectNode *node = renderInterfaces.head; node; node = node->nextLink) {
+	for (ObjectNode *node = _renderInterfaces.head; node; node = node->_nextLink) {
 		if (node == renderInterface)
 			found = true;
 	}
 
 	if (!found) {
-		renderInterfaces.append(renderInterface);
-		flags &= ~1u;
+		_renderInterfaces.append(renderInterface);
+		_flags &= ~1u;
 	}
 
 	if (slot == 0)
-		mainRenderInterface = renderInterface;
+		_mainRenderInterface = renderInterface;
 	else if (slot == 1)
-		shadowRenderInterface = renderInterface;
+		_shadowRenderInterface = renderInterface;
 	else if (slot == 2)
-		extraRenderInterface = renderInterface;
+		_extraRenderInterface = renderInterface;
 
 	return renderInterface;
 }
@@ -2127,27 +2108,27 @@ int Scene::namePrefixTag(const char *text) {
 }
 
 Mesh *Scene::createMesh(const char *objectName) {
-	Mesh *mesh = mainRenderInterface->createMesh();
+	Mesh *mesh = _mainRenderInterface->createMesh();
 
-	mesh->api = api;
-	mesh->tag = kTagMesh;
-	strncpy(mesh->name, objectName, sizeof(mesh->name));
-	mesh->meshId = namePrefixTag(objectName);
-	mesh->flags |= defaultMeshFlags;
+	mesh->_api = _api;
+	mesh->_tag = kTagMesh;
+	Common::strlcpy(mesh->_name, objectName, sizeof(mesh->_name));
+	mesh->_meshId = namePrefixTag(objectName);
+	mesh->_flags |= _defaultMeshFlags;
 
-	if (nameSubPrefix[0])
-		Common::strlcpy(mesh->subPrefix, nameSubPrefix, sizeof(mesh->subPrefix));
+	if (_nameSubPrefix[0])
+		Common::strlcpy(mesh->_subPrefix, _nameSubPrefix, sizeof(mesh->_subPrefix));
 
 	return mesh;
 }
 
 Camera *Scene::createCamera(const char *objectName) {
-	Camera *camera = mainRenderInterface->createCamera();
+	Camera *camera = _mainRenderInterface->createCamera();
 
-	camera->api = api;
-	camera->tag = kTagCamera;
-	strncpy(camera->name, objectName, sizeof(camera->name));
-	camera->flags |= defaultCameraFlags;
+	camera->_api = _api;
+	camera->_tag = kTagCamera;
+	Common::strlcpy(camera->_name, objectName, sizeof(camera->_name));
+	camera->_flags |= _defaultCameraFlags;
 
 	return camera;
 }
@@ -2155,11 +2136,11 @@ Camera *Scene::createCamera(const char *objectName) {
 Light *Scene::createLight(const char *objectName) {
 	Light *light = new Light();
 
-	light->api = api;
-	light->view.api = api;
-	light->tag = kTagLight;
-	strncpy(light->name, objectName, sizeof(light->name));
-	light->flags |= defaultLightFlags;
+	light->_api = _api;
+	light->_view._api = _api;
+	light->_tag = kTagLight;
+	Common::strlcpy(light->_name, objectName, sizeof(light->_name));
+	light->_flags |= _defaultLightFlags;
 
 	return light;
 }
@@ -2167,11 +2148,11 @@ Light *Scene::createLight(const char *objectName) {
 Body *Scene::createBody(const char *objectName) {
 	Body *body = new Body();
 
-	body->api = api;
-	body->tag = kTagBody;
-	strncpy(body->name, objectName, sizeof(body->name));
-	body->flags |= defaultBodyFlags;
-	body->defaultValue = defaultBodyValue;
+	body->_api = _api;
+	body->_tag = kTagBody;
+	Common::strlcpy(body->_name, objectName, sizeof(body->_name));
+	body->_flags |= _defaultBodyFlags;
+	body->_defaultValue = _defaultBodyValue;
 
 	return body;
 }
@@ -2179,23 +2160,23 @@ Body *Scene::createBody(const char *objectName) {
 SensorSet *Scene::createSensorSet(const char *objectName) {
 	SensorSet *set = new SensorSet();
 
-	set->api = api;
-	set->name[0] = 0;
-	set->tag = 0;
-	set->nextLink = nullptr;
-	set->prevLink = nullptr;
-	set->hitPoint.z = 0.0f;
-	set->hitPoint.y = 0.0f;
-	set->hitPoint.x = 0.0f;
-	set->flags = 2;
-	set->holder = nullptr;
-	set->collider = nullptr;
-	set->userPointer = nullptr;
-	set->callback = nullptr;
-	set->state = 0;
-	set->tag = kTagSensorSet;
-	strncpy(set->name, objectName, sizeof(set->name));
-	set->flags |= defaultSensorSetFlags;
+	set->_api = _api;
+	set->_name[0] = 0;
+	set->_tag = 0;
+	set->_nextLink = nullptr;
+	set->_prevLink = nullptr;
+	set->_hitPoint._z = 0.0f;
+	set->_hitPoint._y = 0.0f;
+	set->_hitPoint._x = 0.0f;
+	set->_flags = 2;
+	set->_holder = nullptr;
+	set->_collider = nullptr;
+	set->_userPointer = nullptr;
+	set->_callback = nullptr;
+	set->_state = 0;
+	set->_tag = kTagSensorSet;
+	Common::strlcpy(set->_name, objectName, sizeof(set->_name));
+	set->_flags |= _defaultSensorSetFlags;
 
 	return set;
 }
@@ -2203,70 +2184,70 @@ SensorSet *Scene::createSensorSet(const char *objectName) {
 ParticleSystem *Scene::createParticles(const char *objectName) {
 	ParticleSystem *particles = new ParticleSystem();
 
-	particles->api = api;
-	particles->tag = kTagParticleSystem;
-	strncpy(particles->name, objectName, sizeof(particles->name));
-	particles->flags |= defaultParticleFlags;
+	particles->_api = _api;
+	particles->_tag = kTagParticleSystem;
+	Common::strlcpy(particles->_name, objectName, sizeof(particles->_name));
+	particles->_flags |= _defaultParticleFlags;
 
 	return particles;
 }
 
 Material *Scene::createMaterial(const char *objectName) {
-	Material *material = mainRenderInterface->createMaterial();
+	Material *material = _mainRenderInterface->createMaterial();
 
-	material->api = api;
-	Common::strlcpy(material->name, objectName, sizeof(material->name));
-	material->tag = kTagMaterial;
-	material->flagsB |= static_cast<uint16>(defaultMaterialFlags);
+	material->_api = _api;
+	Common::strlcpy(material->_name, objectName, sizeof(material->_name));
+	material->_tag = kTagMaterial;
+	material->_flagsB |= static_cast<uint16>(_defaultMaterialFlags);
 
 	return material;
 }
 
 Material *Scene::findMaterial(const char *objectName) {
-	ObjectNode *node = mainRenderInterface->materials.findByName(objectName);
+	ObjectNode *node = _mainRenderInterface->_materials.findByName(objectName);
 
 	return static_cast<Material *>(node);
 }
 
 Material *Scene::getMaterial(int index) {
-	ObjectNode *node = mainRenderInterface->materials.getAt(index);
+	ObjectNode *node = _mainRenderInterface->_materials.getAt(index);
 
 	return static_cast<Material *>(node);
 }
 
 int *Scene::addMaterial(Material *material) {
-	mainRenderInterface->materials.append(material);
+	_mainRenderInterface->_materials.append(material);
 
-	return &mainRenderInterface->materials.count;
+	return &_mainRenderInterface->_materials.count;
 }
 
 Pixmap *Scene::createPixmap(const char *objectName, int type) {
-	Pixmap *pixmap = mainRenderInterface->createPixmap(type);
+	Pixmap *pixmap = _mainRenderInterface->createPixmap(type);
 
-	pixmap->api = api;
-	Common::strlcpy(pixmap->name, objectName, sizeof(pixmap->name));
-	pixmap->tag = kTagPixmap;
+	pixmap->_api = _api;
+	Common::strlcpy(pixmap->_name, objectName, sizeof(pixmap->_name));
+	pixmap->_tag = kTagPixmap;
 
 	return pixmap;
 }
 
 Pixmap *Scene::findPixmap(const char *objectName) {
-	ObjectNode *node = mainRenderInterface->pixmaps.findByName(objectName);
+	ObjectNode *node = _mainRenderInterface->_pixmaps.findByName(objectName);
 
 	return static_cast<Pixmap *>(node);
 }
 
 Pixmap *Scene::getPixmap(int index) {
-	ObjectNode *node = mainRenderInterface->pixmaps.getAt(index);
+	ObjectNode *node = _mainRenderInterface->_pixmaps.getAt(index);
 
 	return static_cast<Pixmap *>(node);
 }
 
 int *Scene::addPixmap(Pixmap *pixmap) {
-	pixmap->flags |= 0x200;
-	mainRenderInterface->pixmaps.append(pixmap);
+	pixmap->_flags |= 0x200;
+	_mainRenderInterface->_pixmaps.append(pixmap);
 
-	return &mainRenderInterface->pixmaps.count;
+	return &_mainRenderInterface->_pixmaps.count;
 }
 
 ScenePath *Scene::addPath(char *directory) {
@@ -2275,29 +2256,29 @@ ScenePath *Scene::addPath(char *directory) {
 	if (!directory)
 		return nullptr;
 
-	ScenePath *last = static_cast<ScenePath *>(paths.tail);
+	ScenePath *last = static_cast<ScenePath *>(_paths.tail);
 
-	if (!last || scumm_stricmp(last->path, directory) != 0 || (path = findPath(directory)) == nullptr) {
-		path = new ScenePath(directory, paths.count);
-		path->api = api;
-		Common::strlcpy(path->name, Common::String::format("path_%d", paths.count).c_str(), sizeof(path->name));
-		paths.append(path);
+	if (!last || scumm_stricmp(last->_path, directory) != 0 || (path = findPath(directory)) == nullptr) {
+		path = new ScenePath(directory, _paths.count);
+		path->_api = _api;
+		Common::strlcpy(path->_name, Common::String::format("path_%d", _paths.count).c_str(), sizeof(path->_name));
+		_paths.append(path);
 	}
 
-	currentPath = path;
-	api->paths.changeDirectory(path->path);
+	_currentPath = path;
+	_api->_paths.changeDirectory(path->_path);
 
 	return path;
 }
 
 ScenePath *Scene::findPath(char *directory) {
-	ScenePath *node = static_cast<ScenePath *>(paths.head);
+	ScenePath *node = static_cast<ScenePath *>(_paths.head);
 
 	if (!node)
 		return nullptr;
 
-	while (scumm_stricmp(node->path, directory) != 0) {
-		node = static_cast<ScenePath *>(node->nextLink);
+	while (scumm_stricmp(node->_path, directory) != 0) {
+		node = static_cast<ScenePath *>(node->_nextLink);
 
 		if (!node)
 			return nullptr;
@@ -2307,23 +2288,23 @@ ScenePath *Scene::findPath(char *directory) {
 }
 
 int Scene::getCurrentPath(char *buffer, int pathIndex) {
-	if ((flags & 1) == 0) {
-		api->debugLog.showMessage("Warning:!GetCurrentPath chiamata prima ke %s sia stata preparata", name);
+	if ((_flags & 1) == 0) {
+		_api->_debugLog.showMessage("Warning:!GetCurrentPath chiamata prima ke %s sia stata preparata", _name);
 
 		if (!preparePaths())
-			api->debugLog.fatalError("Error Preparing PathList!");
+			_api->_debugLog.fatalError("Error Preparing PathList!");
 	}
 
 	int position = pathIndex;
 
 	if (pathIndex < 0) {
-		if (!currentPath) {
+		if (!_currentPath) {
 			warning("Scene::getCurrentPath(): no current path");
 
 			return position;
 		}
 
-		position = currentPath->index;
+		position = _currentPath->_index;
 	}
 
 	if (buffer) {
@@ -2331,12 +2312,12 @@ int Scene::getCurrentPath(char *buffer, int pathIndex) {
 
 		if (position < 0) {
 			text = ".\\";
-		} else if (position >= paths.count || !paths.indexTable) {
+		} else if (position >= _paths.count || !_paths.indexTable) {
 			warning("Scene::getCurrentPath(): path index %d out of range", position);
 
 			return position;
 		} else {
-			text = static_cast<ScenePath *>(paths.indexTable[position])->path;
+			text = static_cast<ScenePath *>(_paths.indexTable[position])->_path;
 		}
 
 		Common::strlcpy(buffer, text, 256);
@@ -2346,29 +2327,29 @@ int Scene::getCurrentPath(char *buffer, int pathIndex) {
 }
 
 int Scene::preparePaths() {
-	if (!paths.count)
+	if (!_paths.count)
 		return 1;
 
-	return paths.buildIndex();
+	return _paths.buildIndex();
 }
 
 int Scene::loadBinary(const char *fileName, int magic) {
 	char existing[256];
 
-	api->advanceProgress();
+	_api->advanceProgress();
 
-	Common::strlcpy(existing, api->paths.getFileName(fileName), sizeof(existing));
+	Common::strlcpy(existing, _api->_paths.getFileName(fileName), sizeof(existing));
 
-	char *directory = api->paths.getResourceDirectory(fileName);
+	char *directory = _api->_paths.getResourceDirectory(fileName);
 
 	addPath(directory);
 
-	const void **mapping = FileMapping::open(existing, &api->paths);
+	const void **mapping = FileMapping::open(existing, &_api->_paths);
 
 	if (mapping) {
 		const uint8 *data = static_cast<const uint8 *>(mapping[1]);
 
-		api->paths.mirrorFile(existing);
+		_api->_paths.mirrorFile(existing);
 
 		bool matched = true;
 
@@ -2381,7 +2362,7 @@ int Scene::loadBinary(const char *fileName, int magic) {
 
 		if (matched) {
 			if (!loadChunks(const_cast<uint8 *>(data), fileName))
-				return api->debugLog.error("e3d: Error reading %s file!", fileName);
+				return _api->_debugLog.error("e3d: Error reading %s file!", fileName);
 
 			FileMapping::close(const_cast<void **>(mapping));
 
@@ -2389,22 +2370,22 @@ int Scene::loadBinary(const char *fileName, int magic) {
 		}
 	}
 
-	if (api->verboseLogging)
-		api->debugLog.error("e3d: Cant open %s file!", fileName);
+	if (_api->_verboseLogging)
+		_api->_debugLog.error("e3d: Cant open %s file!", fileName);
 
 	return 0;
 }
 
 char *Scene::prefixName(char *objectName) {
-	if (!namePrefix[0])
+	if (!_namePrefix[0])
 		return objectName;
 
-	if (!scumm_strnicmp(objectName, namePrefix, strlen(namePrefix)))
+	if (!scumm_strnicmp(objectName, _namePrefix, strlen(_namePrefix)))
 		return objectName;
 
-	Common::strlcpy(api->sceneNameBuffers.prefixed, Common::String::format("%s%s", namePrefix, objectName).c_str(), sizeof(api->sceneNameBuffers.prefixed));
+	Common::strlcpy(_api->_sceneNameBuffers.prefixed, Common::String::format("%s%s", _namePrefix, objectName).c_str(), sizeof(_api->_sceneNameBuffers.prefixed));
 
-	return api->sceneNameBuffers.prefixed;
+	return _api->_sceneNameBuffers.prefixed;
 }
 
 const char *Scene::afterUnderscore(const char *text) {
@@ -2425,7 +2406,7 @@ const char *Scene::afterUnderscore(const char *text) {
 }
 
 const char *Scene::getNamePrefix(E3dApi *owner, const char *text) {
-	char *buffer = owner->sceneNameBuffers.prefix;
+	char *buffer = owner->_sceneNameBuffers.prefix;
 	char character = text[0];
 	int position = 0;
 
@@ -2433,7 +2414,7 @@ const char *Scene::getNamePrefix(E3dApi *owner, const char *text) {
 		return nullptr;
 
 	while (true) {
-		if (position >= static_cast<int>(sizeof(owner->sceneNameBuffers.prefix) - 1)) {
+		if (position >= static_cast<int>(sizeof(owner->_sceneNameBuffers.prefix) - 1)) {
 			warning("Scene::getNamePrefix(): name too long");
 
 			return nullptr;
@@ -2459,9 +2440,9 @@ const char *Scene::getNamePrefix(E3dApi *owner, const char *text) {
 char *Scene::makeCloneName(E3dApi *owner, const char *text, const char *clonePrefix) {
 	const char *rest = afterUnderscore(text);
 
-	Common::strlcpy(owner->sceneNameBuffers.clone, Common::String::format("%s%s", clonePrefix, rest).c_str(), sizeof(owner->sceneNameBuffers.clone));
+	Common::strlcpy(owner->_sceneNameBuffers.clone, Common::String::format("%s%s", clonePrefix, rest).c_str(), sizeof(owner->_sceneNameBuffers.clone));
 
-	return owner->sceneNameBuffers.clone;
+	return owner->_sceneNameBuffers.clone;
 }
 
 int Scene::parseFormatted(Scene *scene, const char *format, ...) {
@@ -2487,23 +2468,23 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 	float stepCount = 0.0f;
 	int token = 0;
 
-	api->advanceProgress();
+	_api->advanceProgress();
 
-	tokenizer.macros = &api->tokenizerMacros;
-	tokenizer.paths = &api->paths;
+	tokenizer._macros = &_api->_tokenizerMacros;
+	tokenizer._paths = &_api->_paths;
 
 	if (fromText) {
 		tokenizer.openText(text, -1);
 	} else {
-		Common::strlcpy(fileName, api->paths.getFileName(text), sizeof(fileName));
+		Common::strlcpy(fileName, _api->_paths.getFileName(text), sizeof(fileName));
 
-		char *directory = api->paths.getResourceDirectory(text);
+		char *directory = _api->_paths.getResourceDirectory(text);
 
 		addPath(directory);
 
 		if (!tokenizer.openResource(fileName)) {
-			if (api->verboseLogging)
-				api->debugLog.error("e3d: Cant open %s script!", fileName);
+			if (_api->_verboseLogging)
+				_api->_debugLog.error("e3d: Cant open %s script!", fileName);
 
 			tokenizer.close();
 
@@ -2520,13 +2501,13 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 		}
 
 		if (scumm_stricmp(word, "SpecialClipFront") == 0) {
-			tokenizer.readFloat(&api->displayFramework.renderGlobals.specialClipFront, 0);
+			tokenizer.readFloat(&_api->_displayFramework._renderGlobals.specialClipFront, 0);
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "ClipFront") == 0) {
-			tokenizer.readFloat(&api->displayFramework.renderGlobals.clipFront, 0);
+			tokenizer.readFloat(&_api->_displayFramework._renderGlobals.clipFront, 0);
 
 			continue;
 		}
@@ -2542,75 +2523,75 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			continue;
 
 		if (scumm_stricmp(word, "reset_master_color") == 0) {
-			masterColorFrom.b = 1.0f;
-			masterColorFrom.g = 1.0f;
-			masterColorFrom.r = 1.0f;
-			masterColorFrom.a = 1.0f;
-			fadeFactor = 0.0f;
-			fadeStep = 0.0f;
+			_masterColorFrom._b = 1.0f;
+			_masterColorFrom._g = 1.0f;
+			_masterColorFrom._r = 1.0f;
+			_masterColorFrom._a = 1.0f;
+			_fadeFactor = 0.0f;
+			_fadeStep = 0.0f;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "master_color") == 0) {
-			if (tokenizer.readFloat(&masterColor.r, 0) && tokenizer.readFloat(&masterColor.g, 0) && tokenizer.readFloat(&masterColor.b, 0) && tokenizer.readFloat(&masterColor.a, 0)) {
+			if (tokenizer.readFloat(&_masterColor._r, 0) && tokenizer.readFloat(&_masterColor._g, 0) && tokenizer.readFloat(&_masterColor._b, 0) && tokenizer.readFloat(&_masterColor._a, 0)) {
 				Vector4 colorVector;
 				Vector4 scaledVector;
 
-				colorVector.x = masterColor.r;
-				colorVector.y = masterColor.g;
-				colorVector.z = masterColor.b;
-				colorVector.w = masterColor.a;
-				colorVector.scale(&scaledVector.x, 0.0039215689f);
-				masterColor.r = scaledVector.x;
-				masterColor.g = scaledVector.y;
-				masterColor.b = scaledVector.z;
-				masterColor.a = scaledVector.w;
+				colorVector._x = _masterColor._r;
+				colorVector._y = _masterColor._g;
+				colorVector._z = _masterColor._b;
+				colorVector._w = _masterColor._a;
+				colorVector.scale(&scaledVector._x, 0.0039215689f);
+				_masterColor._r = scaledVector._x;
+				_masterColor._g = scaledVector._y;
+				_masterColor._b = scaledVector._z;
+				_masterColor._a = scaledVector._w;
 			}
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "master_color_from") == 0) {
-			if (tokenizer.readFloat(&masterColorFrom.r, 0) && tokenizer.readFloat(&masterColorFrom.g, 0) && tokenizer.readFloat(&masterColorFrom.b, 0) && tokenizer.readFloat(&masterColorFrom.a, 0)) {
+			if (tokenizer.readFloat(&_masterColorFrom._r, 0) && tokenizer.readFloat(&_masterColorFrom._g, 0) && tokenizer.readFloat(&_masterColorFrom._b, 0) && tokenizer.readFloat(&_masterColorFrom._a, 0)) {
 				Vector4 colorVector;
 				Vector4 scaledVector;
 
-				colorVector.x = masterColorFrom.r;
-				colorVector.y = masterColorFrom.g;
-				colorVector.z = masterColorFrom.b;
-				colorVector.w = masterColorFrom.a;
-				colorVector.scale(&scaledVector.x, 0.0039215689f);
-				masterColorFrom.r = scaledVector.x;
-				masterColorFrom.g = scaledVector.y;
-				masterColorFrom.b = scaledVector.z;
-				masterColorFrom.a = scaledVector.w;
+				colorVector._x = _masterColorFrom._r;
+				colorVector._y = _masterColorFrom._g;
+				colorVector._z = _masterColorFrom._b;
+				colorVector._w = _masterColorFrom._a;
+				colorVector.scale(&scaledVector._x, 0.0039215689f);
+				_masterColorFrom._r = scaledVector._x;
+				_masterColorFrom._g = scaledVector._y;
+				_masterColorFrom._b = scaledVector._z;
+				_masterColorFrom._a = scaledVector._w;
 			}
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "master_color_to") == 0) {
-			if (tokenizer.readFloat(&masterColorTo.r, 0) && tokenizer.readFloat(&masterColorTo.g, 0) && tokenizer.readFloat(&masterColorTo.b, 0) && tokenizer.readFloat(&masterColorTo.a, 0)) {
+			if (tokenizer.readFloat(&_masterColorTo._r, 0) && tokenizer.readFloat(&_masterColorTo._g, 0) && tokenizer.readFloat(&_masterColorTo._b, 0) && tokenizer.readFloat(&_masterColorTo._a, 0)) {
 				Vector4 colorVector;
 				Vector4 scaledVector;
 
-				colorVector.x = masterColorTo.r;
-				colorVector.y = masterColorTo.g;
-				colorVector.z = masterColorTo.b;
-				colorVector.w = masterColorTo.a;
-				colorVector.scale(&scaledVector.x, 0.0039215689f);
-				masterColorTo.r = scaledVector.x;
-				masterColorTo.g = scaledVector.y;
-				masterColorTo.b = scaledVector.z;
-				masterColorTo.a = scaledVector.w;
+				colorVector._x = _masterColorTo._r;
+				colorVector._y = _masterColorTo._g;
+				colorVector._z = _masterColorTo._b;
+				colorVector._w = _masterColorTo._a;
+				colorVector.scale(&scaledVector._x, 0.0039215689f);
+				_masterColorTo._r = scaledVector._x;
+				_masterColorTo._g = scaledVector._y;
+				_masterColorTo._b = scaledVector._z;
+				_masterColorTo._a = scaledVector._w;
 			}
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "master_color_factor") == 0) {
-			tokenizer.readFloatScaled(&fadeFactor, 100.0f, 0);
+			tokenizer.readFloatScaled(&_fadeFactor, 100.0f, 0);
 
 			continue;
 		}
@@ -2619,158 +2600,158 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			tokenizer.readFloat(&stepCount, 0);
 
 			if (stepCount != 0.0f)
-				fadeStep = (1.0f - fadeFactor) / stepCount;
+				_fadeStep = (1.0f - _fadeFactor) / stepCount;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "master_color_fade_out") == 0) {
 			tokenizer.readFloat(&stepCount, 0);
-			masterColorFrom.r = masterColor.r;
-			masterColorFrom.g = masterColor.g;
-			masterColorFrom.b = masterColor.b;
-			masterColorFrom.a = masterColor.a;
-			fadeFactor = 0.0f;
-			masterColorTo.b = 0.0f;
-			masterColorTo.g = 0.0f;
-			masterColorTo.r = 0.0f;
-			masterColorTo.a = 1.0f;
+			_masterColorFrom._r = _masterColor._r;
+			_masterColorFrom._g = _masterColor._g;
+			_masterColorFrom._b = _masterColor._b;
+			_masterColorFrom._a = _masterColor._a;
+			_fadeFactor = 0.0f;
+			_masterColorTo._b = 0.0f;
+			_masterColorTo._g = 0.0f;
+			_masterColorTo._r = 0.0f;
+			_masterColorTo._a = 1.0f;
 
 			if (stepCount != 0.0f)
-				fadeStep = 1.0f / stepCount;
+				_fadeStep = 1.0f / stepCount;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "master_color_fade_tocolor") == 0) {
-			if (tokenizer.readFloat(&masterColorTo.r, 0) && tokenizer.readFloat(&masterColorTo.g, 0) && tokenizer.readFloat(&masterColorTo.b, 0) && tokenizer.readFloat(&masterColorTo.a, 0)) {
+			if (tokenizer.readFloat(&_masterColorTo._r, 0) && tokenizer.readFloat(&_masterColorTo._g, 0) && tokenizer.readFloat(&_masterColorTo._b, 0) && tokenizer.readFloat(&_masterColorTo._a, 0)) {
 				Vector4 colorVector;
 				Vector4 scaledVector;
 
-				colorVector.x = masterColorTo.r;
-				colorVector.y = masterColorTo.g;
-				colorVector.z = masterColorTo.b;
-				colorVector.w = masterColorTo.a;
-				colorVector.scale(&scaledVector.x, 0.0039215689f);
-				masterColorTo.r = scaledVector.x;
-				masterColorTo.g = scaledVector.y;
-				masterColorTo.b = scaledVector.z;
-				masterColorTo.a = scaledVector.w;
+				colorVector._x = _masterColorTo._r;
+				colorVector._y = _masterColorTo._g;
+				colorVector._z = _masterColorTo._b;
+				colorVector._w = _masterColorTo._a;
+				colorVector.scale(&scaledVector._x, 0.0039215689f);
+				_masterColorTo._r = scaledVector._x;
+				_masterColorTo._g = scaledVector._y;
+				_masterColorTo._b = scaledVector._z;
+				_masterColorTo._a = scaledVector._w;
 			}
 
-			masterColorFrom.r = masterColor.r;
-			masterColorFrom.g = masterColor.g;
-			masterColorFrom.b = masterColor.b;
-			masterColorFrom.a = masterColor.a;
-			fadeFactor = 0.0f;
+			_masterColorFrom._r = _masterColor._r;
+			_masterColorFrom._g = _masterColor._g;
+			_masterColorFrom._b = _masterColor._b;
+			_masterColorFrom._a = _masterColor._a;
+			_fadeFactor = 0.0f;
 			tokenizer.readFloat(&stepCount, 0);
 
 			if (stepCount != 0.0f)
-				fadeStep = 1.0f / stepCount;
+				_fadeStep = 1.0f / stepCount;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "master_color_fade_in") == 0) {
 			tokenizer.readFloat(&stepCount, 0);
-			masterColorTo.b = 1.0f;
-			masterColorTo.g = 1.0f;
-			masterColorTo.r = 1.0f;
-			masterColorTo.a = 1.0f;
-			masterColorFrom.r = masterColor.r;
-			masterColorFrom.g = masterColor.g;
-			masterColorFrom.b = masterColor.b;
-			masterColorFrom.a = masterColor.a;
-			fadeFactor = 0.0f;
+			_masterColorTo._b = 1.0f;
+			_masterColorTo._g = 1.0f;
+			_masterColorTo._r = 1.0f;
+			_masterColorTo._a = 1.0f;
+			_masterColorFrom._r = _masterColor._r;
+			_masterColorFrom._g = _masterColor._g;
+			_masterColorFrom._b = _masterColor._b;
+			_masterColorFrom._a = _masterColor._a;
+			_fadeFactor = 0.0f;
 
 			if (stepCount != 0.0f)
-				fadeStep = 1.0f / stepCount;
+				_fadeStep = 1.0f / stepCount;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "Override") == 0) {
-			flags |= 0x10;
+			_flags |= 0x10;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "NoOverride") == 0) {
-			flags &= ~0x10u;
+			_flags &= ~0x10u;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "Prefix") == 0) {
 			tokenizer.getToken(0, source);
-			Common::strlcpy(namePrefix, source, sizeof(namePrefix));
+			Common::strlcpy(_namePrefix, source, sizeof(_namePrefix));
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "UnPrefix") == 0) {
-			namePrefix[0] = 0;
+			_namePrefix[0] = 0;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "SubPrefix") == 0) {
 			tokenizer.getToken(0, source);
-			Common::strlcpy(nameSubPrefix, source, sizeof(nameSubPrefix));
+			Common::strlcpy(_nameSubPrefix, source, sizeof(_nameSubPrefix));
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "UnSubPrefix") == 0) {
-			nameSubPrefix[0] = 0;
+			_nameSubPrefix[0] = 0;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "BestQuality") == 0) {
-			flags |= 0x80;
+			_flags |= 0x80;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "DontShade") == 0) {
-			flags |= 0x400;
+			_flags |= 0x400;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "NoShade") == 0) {
-			flags |= 0x400;
+			_flags |= 0x400;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "Bodies_are_relative") == 0) {
-			defaultBodyFlags |= 8;
+			_defaultBodyFlags |= 8;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "Bodies_are_absolute") == 0) {
-			defaultBodyFlags &= ~8u;
+			_defaultBodyFlags &= ~8u;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "Bodies_are_unlocked") == 0) {
-			defaultBodyFlags |= 0x10;
+			_defaultBodyFlags |= 0x10;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "Bodies_are_locked") == 0) {
-			defaultBodyFlags &= ~0x10u;
+			_defaultBodyFlags &= ~0x10u;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "Bodies_UserTag") == 0) {
-			tokenizer.readInt(&defaultBodyValue, 0);
+			tokenizer.readInt(&_defaultBodyValue, 0);
 
 			continue;
 		}
@@ -2786,7 +2767,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			token = tokenizer.getToken(0, source);
 
 			if (token < 0) {
-				api->debugLog.error("Errore nel parsing %d", token);
+				_api->_debugLog.error("Errore nel parsing %d", token);
 				tokenizer.close();
 
 				return 0;
@@ -2800,7 +2781,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			}
 
 			if (!pixmap->readProperties(this, &tokenizer)) {
-				api->debugLog.error("Error pixmap script");
+				_api->_debugLog.error("Error pixmap script");
 				tokenizer.close();
 
 				return 0;
@@ -2813,7 +2794,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			token = tokenizer.getToken(0, source);
 
 			if (token < 0) {
-				api->debugLog.error("Errore nel parsing %d", token);
+				_api->_debugLog.error("Errore nel parsing %d", token);
 				tokenizer.close();
 
 				return 0;
@@ -2834,8 +2815,8 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 				if (scumm_stricmp(dot + 1, "Texture") == 0) {
 					if (!material) {
 						warning("Scene::parseScript(): TextureMap material %s not found", source);
-					} else if (material->texture) {
-						Texture *texture = material->texture;
+					} else if (material->_texture) {
+						Texture *texture = material->_texture;
 
 						pixmap = findPixmap(prefixName(pixmapName));
 
@@ -2849,7 +2830,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 
 			if (pixmap) {
 				if (!pixmap->readProperties(this, &tokenizer)) {
-					api->debugLog.error("Error pixmap script");
+					_api->_debugLog.error("Error pixmap script");
 					tokenizer.close();
 
 					return 0;
@@ -2862,12 +2843,12 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 		if (scumm_stricmp(word, "Material") == 0) {
 			bool existing = true;
 
-			api->advanceProgress();
+			_api->advanceProgress();
 
 			token = tokenizer.getToken(0, source);
 
 			if (token < 0) {
-				api->debugLog.error("Errore nel parsing %d", token);
+				_api->_debugLog.error("Errore nel parsing %d", token);
 				tokenizer.close();
 
 				return 0;
@@ -2882,13 +2863,13 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			}
 
 			if (!material->readProperties(this, &tokenizer)) {
-				api->debugLog.error("Error material script");
+				_api->_debugLog.error("Error material script");
 				tokenizer.close();
 
 				return 0;
 			}
 
-			if (existing && (flags & 1) != 0)
+			if (existing && (_flags & 1) != 0)
 				material->refresh();
 
 			continue;
@@ -2898,7 +2879,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			token = tokenizer.getToken(0, source);
 
 			if (token < 0) {
-				api->debugLog.error("Errore nel parsing %d", token);
+				_api->_debugLog.error("Errore nel parsing %d", token);
 				tokenizer.close();
 
 				return 0;
@@ -2908,7 +2889,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 
 			if (!mesh) {
 				mesh = createMesh(prefixName(source));
-				meshes.append(mesh);
+				_meshes.append(mesh);
 			}
 
 			if (!mesh->readProperties(this, &tokenizer)) {
@@ -2917,22 +2898,22 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 				return 0;
 			}
 
-			if ((flags & 2) != 0)
-				mesh->flags |= 0x800;
+			if ((_flags & 2) != 0)
+				mesh->_flags |= 0x800;
 
-			if ((flags & 4) != 0)
-				mesh->flags |= 0x1000;
+			if ((_flags & 4) != 0)
+				mesh->_flags |= 0x1000;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "Sprite") == 0) {
-			api->advanceProgress();
+			_api->advanceProgress();
 
 			token = tokenizer.getToken(0, source);
 
 			if (token < 0) {
-				api->debugLog.error("Errore nel parsing %d", token);
+				_api->_debugLog.error("Errore nel parsing %d", token);
 				tokenizer.close();
 
 				return 0;
@@ -2942,36 +2923,36 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 				NodeList matches;
 				NodeList candidates;
 
-				candidates.fillFromSet(&meshes, kTagMesh);
+				candidates.fillFromSet(&_meshes, kTagMesh);
 				matches.fillByPattern(&candidates, prefixName(source), kTagMesh);
 
-				int savedPosition = tokenizer.tellFn(&tokenizer);
+				int savedPosition = tokenizer._tellFn(&tokenizer);
 
-				for (NodeListEntry *entry = matches.head; entry; entry = entry->next) {
+				for (NodeListEntry *entry = matches._head; entry; entry = entry->next) {
 					Mesh *item = static_cast<Mesh *>(entry->item);
 
 					if (!item)
 						break;
 
-					tokenizer.seekFn(&tokenizer, savedPosition);
+					tokenizer._seekFn(&tokenizer, savedPosition);
 
-					if (!item->attachment) {
+					if (!item->_attachment) {
 						MeshSprite *sprite = new MeshSprite();
 
-						sprite->mesh = nullptr;
-						sprite->width = 100.0f;
-						sprite->height = 100.0f;
-						sprite->unk000C[0] = 0.0f;
-						sprite->unk000C[1] = 1.0f;
-						sprite->unk000C[2] = 1.0f;
-						sprite->unk000C[3] = 1.0f;
-						sprite->useUvRect = 0;
-						item->attachment = sprite;
+						sprite->_mesh = nullptr;
+						sprite->_width = 100.0f;
+						sprite->_height = 100.0f;
+						sprite->_sizeAspectValues[0] = 0.0f;
+						sprite->_sizeAspectValues[1] = 1.0f;
+						sprite->_sizeAspectValues[2] = 1.0f;
+						sprite->_sizeAspectValues[3] = 1.0f;
+						sprite->_useUvRect = 0;
+						item->_attachment = sprite;
 					}
 
-					MeshSprite *attachment = static_cast<MeshSprite *>(item->attachment);
+					MeshSprite *attachment = static_cast<MeshSprite *>(item->_attachment);
 
-					item->flags |= 0x40000;
+					item->_flags |= 0x40000;
 					attachment->create(item);
 
 					if (!item->readProperties(this, &tokenizer)) {
@@ -2985,24 +2966,24 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 
 				if (!mesh) {
 					mesh = createMesh(prefixName(source));
-					meshes.append(mesh);
+					_meshes.append(mesh);
 				}
 
 				MeshSprite *sprite = new MeshSprite();
 
-				sprite->mesh = nullptr;
-				sprite->width = 100.0f;
-				sprite->height = 100.0f;
-				sprite->unk000C[0] = 0.0f;
-				sprite->unk000C[1] = 1.0f;
-				sprite->unk000C[2] = 1.0f;
-				sprite->unk000C[3] = 1.0f;
-				sprite->useUvRect = 0;
+				sprite->_mesh = nullptr;
+				sprite->_width = 100.0f;
+				sprite->_height = 100.0f;
+				sprite->_sizeAspectValues[0] = 0.0f;
+				sprite->_sizeAspectValues[1] = 1.0f;
+				sprite->_sizeAspectValues[2] = 1.0f;
+				sprite->_sizeAspectValues[3] = 1.0f;
+				sprite->_useUvRect = 0;
 
-				uint32 meshFlags = mesh->flags | 0x40000;
+				uint32 meshFlags = mesh->_flags | 0x40000;
 
-				mesh->attachment = sprite;
-				mesh->flags = meshFlags;
+				mesh->_attachment = sprite;
+				mesh->_flags = meshFlags;
 				sprite->create(mesh);
 
 				if (!mesh->readProperties(this, &tokenizer)) {
@@ -3019,7 +3000,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			token = tokenizer.getToken(0, source);
 
 			if (token < 0) {
-				api->debugLog.error("Errore nel parsing %d", token);
+				_api->_debugLog.error("Errore nel parsing %d", token);
 				tokenizer.close();
 
 				return 0;
@@ -3028,7 +3009,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			Mesh *mesh = findMesh(prefixName(source));
 
 			if (mesh && !mesh->prepare(this)) {
-				api->debugLog.error("Error Preparing Mesh %s", mesh->name);
+				_api->_debugLog.error("Error Preparing Mesh %s", mesh->_name);
 				tokenizer.close();
 
 				return 0;
@@ -3038,12 +3019,12 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 		}
 
 		if (scumm_stricmp(word, "Particles") == 0) {
-			api->advanceProgress();
+			_api->advanceProgress();
 
 			token = tokenizer.getToken(0, source);
 
 			if (token < 0) {
-				api->debugLog.error("Errore nel parsing %d", token);
+				_api->_debugLog.error("Errore nel parsing %d", token);
 				tokenizer.close();
 
 				return 0;
@@ -3053,7 +3034,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 
 			if (!particles) {
 				particles = createParticles(prefixName(source));
-				particleSystems.append(particles);
+				_particleSystems.append(particles);
 			}
 
 			if (!particles->parse(this, &tokenizer)) {
@@ -3069,7 +3050,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			token = tokenizer.getToken(0, source);
 
 			if (token < 0) {
-				api->debugLog.error("Errore nel parsing %d", token);
+				_api->_debugLog.error("Errore nel parsing %d", token);
 				tokenizer.close();
 
 				return 0;
@@ -3079,7 +3060,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 
 			if (!camera) {
 				camera = createCamera(prefixName(source));
-				cameras.append(camera);
+				_cameras.append(camera);
 			}
 
 			if (!camera->parse(this, &tokenizer)) {
@@ -3095,7 +3076,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			token = tokenizer.getToken(0, source);
 
 			if (token < 0) {
-				api->debugLog.error("Errore nel parsing %d", token);
+				_api->_debugLog.error("Errore nel parsing %d", token);
 				tokenizer.close();
 
 				return 0;
@@ -3105,7 +3086,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 
 			if (!light) {
 				light = createLight(prefixName(source));
-				lights.append(light);
+				_lights.append(light);
 			}
 
 			if (!light->parse(this, &tokenizer)) {
@@ -3121,7 +3102,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			token = tokenizer.getToken(0, source);
 
 			if (token < 0) {
-				api->debugLog.error("Errore nel parsing %d", token);
+				_api->_debugLog.error("Errore nel parsing %d", token);
 				tokenizer.close();
 
 				return 0;
@@ -3131,7 +3112,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 
 			if (!body) {
 				body = createBody(prefixName(source));
-				bodies.append(body);
+				_bodies.append(body);
 			}
 
 			if (!body->readProperties(this, &tokenizer)) {
@@ -3144,12 +3125,12 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 		}
 
 		if (scumm_stricmp(word, "SensorSet") == 0) {
-			api->advanceProgress();
+			_api->advanceProgress();
 
 			token = tokenizer.getToken(0, source);
 
 			if (token < 0) {
-				api->debugLog.error("Errore nel parsing %d", token);
+				_api->_debugLog.error("Errore nel parsing %d", token);
 				tokenizer.close();
 
 				return 0;
@@ -3175,7 +3156,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			Body *body = findBody(prefixName(source));
 
 			if (!body) {
-				api->debugLog.error("SensorSet: Body %s does not exist!", prefixName(source));
+				_api->_debugLog.error("SensorSet: Body %s does not exist!", prefixName(source));
 				tokenizer.close();
 
 				return 0;
@@ -3203,106 +3184,106 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 		}
 
 		if (scumm_stricmp(word, "NoPrefilter") == 0) {
-			flags &= ~0x40u;
+			_flags &= ~0x40u;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "Prefilter") == 0) {
-			flags |= 0x40;
+			_flags |= 0x40;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "StandardQuality") == 0) {
-			flags &= ~0x80u;
+			_flags &= ~0x80u;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "Shade") == 0) {
-			flags &= ~0x400u;
+			_flags &= ~0x400u;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "Wireframe") == 0) {
-			flags |= 0x200000;
+			_flags |= 0x200000;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "NoWireframe") == 0) {
-			flags &= ~0x200000u;
+			_flags &= ~0x200000u;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "Antialiasing") == 0) {
-			flags |= 0x1000;
+			_flags |= 0x1000;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "NoAntialiasing") == 0) {
-			flags &= ~0x1000u;
+			_flags &= ~0x1000u;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "FullNormalsConfig") == 0) {
-			materialFlagsOr |= 5;
+			_materialFlagsOr |= 5;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "force_none_ON") == 0) {
-			materialFlagsMask = 0;
+			_materialFlagsMask = 0;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "force_none_OFF") == 0) {
-			materialFlagsMask = 0xFFFFFFFF;
+			_materialFlagsMask = 0xFFFFFFFF;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "LightsAreDisabled") == 0) {
-			defaultLightFlags |= 2;
+			_defaultLightFlags |= 2;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "LightsAreEnabled") == 0) {
-			defaultLightFlags &= ~2u;
+			_defaultLightFlags &= ~2u;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "StaticMeshes") == 0) {
-			defaultMeshFlags |= 0x4000;
+			_defaultMeshFlags |= 0x4000;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "DinamicMeshes") == 0) {
-			defaultMeshFlags &= ~0x4000u;
+			_defaultMeshFlags &= ~0x4000u;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "PickableMeshes") == 0) {
-			uint32 sceneFlags = flags | 0x8000;
+			uint32 sceneFlags = _flags | 0x8000;
 
-			defaultMeshFlags |= 0x2000;
-			flags = sceneFlags;
+			_defaultMeshFlags |= 0x2000;
+			_flags = sceneFlags;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "NoPickableMeshes") == 0) {
-			defaultMeshFlags &= ~0x2000u;
+			_defaultMeshFlags &= ~0x2000u;
 
 			continue;
 		}
@@ -3310,7 +3291,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 		if (scumm_stricmp(word, "SetPath") == 0) {
 			tokenizer.getToken(0, source);
 
-			char *directory = api->paths.getResourceDirectory(source);
+			char *directory = _api->_paths.getResourceDirectory(source);
 
 			addPath(directory);
 
@@ -3318,37 +3299,37 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 		}
 
 		if (scumm_stricmp(word, "ShowSensors") == 0) {
-			flags |= 0x100000;
+			_flags |= 0x100000;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "HideSensors") == 0) {
-			flags &= ~0x100000u;
+			_flags &= ~0x100000u;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "ShowMessages") == 0) {
-			flags |= 0x400000;
+			_flags |= 0x400000;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "HideMessages") == 0) {
-			flags &= ~0x400000u;
+			_flags &= ~0x400000u;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "VerboseMode") == 0) {
-			api->verboseLogging = 1;
+			_api->_verboseLogging = 1;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "QuietMode") == 0) {
-			api->verboseLogging = 0;
+			_api->_verboseLogging = 0;
 
 			continue;
 		}
@@ -3367,8 +3348,8 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 				if (!clone) {
 					warning("Scene::parseScript(): CloneBody failed");
 				} else {
-					strncpy(clone->name, source, sizeof(clone->name));
-					bodies.append(clone);
+					Common::strlcpy(clone->_name, source, sizeof(clone->_name));
+					_bodies.append(clone);
 					rebuildBodyList();
 				}
 			}
@@ -3407,10 +3388,10 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			Material *material = findMaterial(source);
 
 			if (material) {
-				Texture *texture = material->texture;
+				Texture *texture = material->_texture;
 
 				if (texture)
-					texture->userEffectState = state;
+					texture->_userEffectState = state;
 			}
 
 			continue;
@@ -3418,7 +3399,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 
 		if (scumm_stricmp(word, "message") == 0) {
 			tokenizer.getToken(0, word);
-			api->debugLog.showMessage("%s", word);
+			_api->_debugLog.showMessage("%s", word);
 
 			continue;
 		}
@@ -3427,17 +3408,17 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			token = tokenizer.getToken(0, source);
 
 			if (token < 0) {
-				api->debugLog.error("Errore nel parsing %d", token);
+				_api->_debugLog.error("Errore nel parsing %d", token);
 				tokenizer.close();
 
 				return 0;
 			}
 
-			Font *font = Font::find(api, source);
+			Font *font = Font::find(_api, source);
 
 			if (!font) {
-				font = new Font(api, source);
-				Font::add(api, font);
+				font = new Font(_api, source);
+				Font::add(_api, font);
 			}
 
 			if (!font->readProperties(this, &tokenizer)) {
@@ -3457,10 +3438,10 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			if (pixmap) {
 				const char *prefixed = prefixName(pixmapName);
 
-				if (!backPixmaps.find(prefixed, kListString)) {
-					void *created = backPixmaps.newNode(pixmap->name, pixmap);
+				if (!_backPixmaps.find(prefixed, kListString)) {
+					void *created = _backPixmaps.newNode(pixmap->_name, pixmap);
 
-					backPixmaps.append(created, 0);
+					_backPixmaps.append(created, 0);
 				}
 			}
 
@@ -3475,10 +3456,10 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 			if (pixmap) {
 				const char *prefixed = prefixName(pixmapName);
 
-				if (!frontPixmaps.find(prefixed, kListString)) {
-					void *created = frontPixmaps.newNode(pixmap->name, pixmap);
+				if (!_frontPixmaps.find(prefixed, kListString)) {
+					void *created = _frontPixmaps.newNode(pixmap->_name, pixmap);
 
-					frontPixmaps.append(created, 0);
+					_frontPixmaps.append(created, 0);
 				}
 			}
 
@@ -3486,37 +3467,37 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 		}
 
 		if (scumm_stricmp(word, "Pick_by_RayT") == 0) {
-			flags |= 0x1C000;
+			_flags |= 0x1C000;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "No_Pick_by_RayT") == 0) {
-			flags = 0xFFFFFFFF;
+			_flags = 0xFFFFFFFF;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "Pick_by_BBox") == 0) {
-			flags |= 0x10000;
+			_flags |= 0x10000;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "No_Pick_by_BBox") == 0) {
-			flags |= 0xFFFEFFFF;
+			_flags |= 0xFFFEFFFF;
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "MaxTextureWidth") == 0) {
-			tokenizer.readInt(&api->displayFramework.renderGlobals.textureWidthLimit, 0);
+			tokenizer.readInt(&_api->_displayFramework._renderGlobals.textureWidthLimit, 0);
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "MaxTextureHeight") == 0) {
-			tokenizer.readInt(&api->displayFramework.renderGlobals.textureHeightLimit, 0);
+			tokenizer.readInt(&_api->_displayFramework._renderGlobals.textureHeightLimit, 0);
 
 			continue;
 		}
@@ -3529,13 +3510,13 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 
 		if (scumm_stricmp(word, "SetBackupPath") == 0) {
 			tokenizer.getToken(0, source);
-			api->paths.setMirrorDirectory(source);
+			_api->_paths.setMirrorDirectory(source);
 
 			continue;
 		}
 
 		if (scumm_stricmp(word, "ResetParticles") == 0) {
-			physicsEnv->setupParticles(this);
+			_physicsEnv->setupParticles(this);
 
 			continue;
 		}
@@ -3543,8 +3524,8 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 		if (callback)
 			callback(this, &tokenizer, word);
 
-		if (physicsEnv)
-			physicsEnv->readKeyword(this, &tokenizer, word);
+		if (_physicsEnv)
+			_physicsEnv->readKeyword(this, &tokenizer, word);
 	}
 }
 
@@ -3564,23 +3545,23 @@ char *Scene::loadChunks(void *data, const char *fileName) {
 		if (!fileName)
 			shownName = "Unknow file";
 
-		api->debugLog.error("WARNING! Old version! %s", shownName);
+		_api->_debugLog.error("WARNING! Old version! %s", shownName);
 	}
 
-	flags &= ~1u;
+	_flags &= ~1u;
 
 	uint32 chunk = READ_LE_UINT32(cursor + 4);
 	const uint8 *payload = cursor + 8;
 
 	if (chunk == 0xFFFFED00) {
-		if (api->verboseLogging)
-			api->debugLog.error("end binay reading.........");
+		if (_api->_verboseLogging)
+			_api->_debugLog.error("end binay reading.........");
 
 		return const_cast<char *>(reinterpret_cast<const char *>(payload));
 	}
 
 	while (true) {
-		api->advanceProgress();
+		_api->advanceProgress();
 
 		const uint8 *next = nullptr;
 
@@ -3605,15 +3586,15 @@ char *Scene::loadChunks(void *data, const char *fileName) {
 				bodyData = const_cast<uint8 *>(payload + 40);
 				create = true;
 			} else {
-				api->debugLog.error("CHUNK NOT FOUND!!!!");
+				_api->_debugLog.error("CHUNK NOT FOUND!!!!");
 
 				return nullptr;
 			}
 
 			if (create) {
-				for (ObjectNode *node = bodies.head; node; node = node->nextLink) {
-					if (scumm_stricmp(bodyName, node->name) == 0) {
-						api->debugLog.error("Body %s already exist!", bodyName);
+				for (ObjectNode *node = _bodies.head; node; node = node->_nextLink) {
+					if (scumm_stricmp(bodyName, node->_name) == 0) {
+						_api->_debugLog.error("Body %s already exist!", bodyName);
 
 						return nullptr;
 					}
@@ -3622,30 +3603,30 @@ char *Scene::loadChunks(void *data, const char *fileName) {
 				Body *body = createBody(bodyName);
 
 				next = reinterpret_cast<const uint8 *>(body->readParts(this, reinterpret_cast<int *>(bodyData)));
-				bodies.append(body);
+				_bodies.append(body);
 			}
 		} else if (chunk == 0xF003AABB) {
 			const char *meshName = reinterpret_cast<const char *>(payload);
 
-			if (api->verboseLogging)
-				api->debugLog.error("load mesh %s", meshName);
+			if (_api->_verboseLogging)
+				_api->_debugLog.error("load mesh %s", meshName);
 
 			Mesh *mesh = createMesh(meshName);
 
 			next = reinterpret_cast<const uint8 *>(mesh->loadPayload(this, const_cast<uint8 *>(payload + 32)));
 
-			if ((flags & 2) != 0)
-				mesh->flags |= 0x800;
+			if ((_flags & 2) != 0)
+				mesh->_flags |= 0x800;
 
-			if ((flags & 4) != 0)
-				mesh->flags |= 0x1000;
+			if ((_flags & 4) != 0)
+				mesh->_flags |= 0x1000;
 
-			meshes.append(mesh);
+			_meshes.append(mesh);
 		} else if (chunk == 0xF000AABB) {
 			const char *materialName = reinterpret_cast<const char *>(payload);
 
-			if (api->verboseLogging)
-				api->debugLog.error("load material %s", materialName);
+			if (_api->_verboseLogging)
+				_api->_debugLog.error("load material %s", materialName);
 
 			Material *material = createMaterial(materialName);
 
@@ -3654,25 +3635,25 @@ char *Scene::loadChunks(void *data, const char *fileName) {
 		} else if (chunk == 0xF001AABB) {
 			const char *cameraName = reinterpret_cast<const char *>(payload);
 
-			if (api->verboseLogging)
-				api->debugLog.error("load camera %s", cameraName);
+			if (_api->_verboseLogging)
+				_api->_debugLog.error("load camera %s", cameraName);
 
 			Camera *camera = createCamera(cameraName);
 
 			next = static_cast<const uint8 *>(camera->loadPayload(this, const_cast<uint8 *>(payload + 32)));
-			cameras.append(camera);
+			_cameras.append(camera);
 		} else if (chunk == 0xF002AABB) {
 			const char *lightName = reinterpret_cast<const char *>(payload);
 
-			if (api->verboseLogging)
-				api->debugLog.error("load light %s", lightName);
+			if (_api->_verboseLogging)
+				_api->_debugLog.error("load light %s", lightName);
 
 			Light *light = createLight(lightName);
 
 			next = static_cast<const uint8 *>(light->loadPayload(this, const_cast<uint8 *>(payload + 32)));
-			lights.append(light);
+			_lights.append(light);
 		} else {
-			api->debugLog.error("CHUNK NOT FOUND!!!!");
+			_api->_debugLog.error("CHUNK NOT FOUND!!!!");
 
 			return nullptr;
 		}
@@ -3687,8 +3668,8 @@ char *Scene::loadChunks(void *data, const char *fileName) {
 		payload = next + 4;
 
 		if (chunk == 0xFFFFED00) {
-			if (api->verboseLogging)
-				api->debugLog.error("end binay reading.........");
+			if (_api->_verboseLogging)
+				_api->_debugLog.error("end binay reading.........");
 
 			return const_cast<char *>(reinterpret_cast<const char *>(payload));
 		}
@@ -3701,7 +3682,7 @@ int Scene::prepareRenderInterfaceByIndex(int index) {
 	if (index >= 0)
 		renderInterface = getRenderInterface(index);
 	else
-		renderInterface = selectedRenderInterface;
+		renderInterface = _selectedRenderInterface;
 
 	if (renderInterface)
 		return prepareRenderInterface(renderInterface);
@@ -3710,41 +3691,41 @@ int Scene::prepareRenderInterfaceByIndex(int index) {
 }
 
 int Scene::prepareRenderInterface(RenderInterfaceBase *renderInterface) {
-	meshesAll.reset();
+	_meshesAll.reset();
 
-	for (ObjectNode *node = meshes.head; node; node = node->nextLink) {
+	for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
 		Mesh *mesh = static_cast<Mesh *>(node);
 
-		if ((mesh->flags & 0x20000) == 0 && (mesh->flags & 0x200000) != 0)
-			meshesAll.addUnique(mesh);
+		if ((mesh->_flags & 0x20000) == 0 && (mesh->_flags & 0x200000) != 0)
+			_meshesAll.addUnique(mesh);
 	}
 
-	for (ObjectNode *node = meshes.head; node; node = node->nextLink) {
+	for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
 		Mesh *mesh = static_cast<Mesh *>(node);
 
-		if ((mesh->flags & 0x220000) == 0)
-			meshesAll.addUnique(mesh);
+		if ((mesh->_flags & 0x220000) == 0)
+			_meshesAll.addUnique(mesh);
 	}
 
-	if (renderInterface->animatedTextures) {
-		for (ObjectNode *node = renderInterface->materials.head; node; node = node->nextLink) {
+	if (renderInterface->_animatedTextures) {
+		for (ObjectNode *node = renderInterface->_materials.head; node; node = node->_nextLink) {
 			Material *material = static_cast<Material *>(node);
 
 			material->update(this, 0);
 		}
 
-		ObjectNode **indexTable = renderInterface->materials.indexTable;
+		ObjectNode **indexTable = renderInterface->_materials.indexTable;
 
-		for (NodeListEntry *entry = meshesAll.head; entry; entry = entry->next) {
+		for (NodeListEntry *entry = _meshesAll._head; entry; entry = entry->next) {
 			Mesh *mesh = static_cast<Mesh *>(entry->item);
 
 			if (!mesh)
 				break;
 
-			for (int32 i = 0; i < mesh->groupCount; ++i) {
-				int materialIndex = static_cast<MeshGroup *>(mesh->groups)[i].materialIndex;
+			for (int32 i = 0; i < mesh->_groupCount; ++i) {
+				int materialIndex = static_cast<MeshGroup *>(mesh->_groups)[i].materialIndex;
 
-				if (!indexTable || materialIndex < 0 || materialIndex >= renderInterface->materials.count) {
+				if (!indexTable || materialIndex < 0 || materialIndex >= renderInterface->_materials.count) {
 					warning("Scene::prepareRenderInterface(): material index %d out of range", materialIndex);
 
 					continue;
@@ -3758,79 +3739,79 @@ int Scene::prepareRenderInterface(RenderInterfaceBase *renderInterface) {
 		}
 	}
 
-	setMeshDrawList(&meshesAll);
-	physicsEnv->rebuildLists(this);
+	setMeshDrawList(&_meshesAll);
+	_physicsEnv->rebuildLists(this);
 
 	return 1;
 }
 
 int Scene::animate(float time, int tick) {
-	if (!activeBodyList) {
+	if (!_activeBodyList) {
 		warning("Scene::animate(): scene is not prepared");
 
 		return 0;
 	}
 
-	for (NodeListEntry *entry = activeBodyList->head; entry; entry = entry->next) {
+	for (NodeListEntry *entry = _activeBodyList->_head; entry; entry = entry->next) {
 		Body *item = static_cast<Body *>(entry->item);
 
 		if (!item)
 			break;
 
-		if ((item->flags & 0x40) != 0)
+		if ((item->_flags & 0x40) != 0)
 			item->step(time, tick);
 	}
 
-	for (NodeListEntry *entry = activeBodyList->head; entry; entry = entry->next) {
+	for (NodeListEntry *entry = _activeBodyList->_head; entry; entry = entry->next) {
 		Body *item = static_cast<Body *>(entry->item);
 
 		if (!item)
 			break;
 
-		if ((item->flags & 0x40) == 0)
+		if ((item->_flags & 0x40) == 0)
 			item->step(time, tick);
 	}
 
 	ListIterator iterator;
 
-	iterator.list = &links;
-	iterator.valid = false;
+	iterator._list = &_links;
+	iterator._valid = false;
 
 	void **entry = nullptr;
 
 	while (true) {
-		if (!iterator.valid)
+		if (!iterator._valid)
 			iterator.init(0, nullptr, true, 1);
 
-		entry = (iterator.*iterator.nextFunc)();
-		iterator.valid = entry != nullptr;
+		entry = (iterator.*iterator._nextFunc)();
+		iterator._valid = entry != nullptr;
 
 		if (!entry)
 			break;
 
-		static_cast<PropertyLink *>(reinterpret_cast<ListNode *>(entry)->value)->step();
+		static_cast<PropertyLink *>(reinterpret_cast<ListNode *>(entry)->_value)->step();
 	}
 
 	return 0;
 }
 
-int Scene::step(float time, StepCallback callback0, int arg0, StepCallback callback1, int arg1, StepCallback callback2, int arg2, StepCallback callback3, int arg3) {
-	float fade = time * fadeStep + fadeFactor;
+int Scene::step(float time, StepCallback tickBeforeCallback, int tickBeforeArgument, StepCallback tickAfterCallback, int tickAfterArgument, StepCallback sliceBeforeCallback, int sliceBeforeArgument, StepCallback sliceAfterCallback, int sliceAfterArgument) {
+	float fade = time * _fadeStep + _fadeFactor;
 
-	fadeFactor = fade;
+	_fadeFactor = fade;
 
 	if (fade > 1.0f)
-		fadeFactor = 1.0f;
+		_fadeFactor = 1.0f;
 
-	float fadeValue = fadeFactor;
+	float fadeValue = _fadeFactor;
 	float fadeInverse = 1.0f - fadeValue;
 
-	masterColor.a = fadeInverse * masterColorFrom.a + fadeValue * masterColorTo.a;
-	masterColor.r = fadeValue * masterColorTo.r + fadeInverse * masterColorFrom.r;
-	masterColor.g = fadeInverse * masterColorFrom.g + fadeValue * masterColorTo.g;
-	masterColor.b = fadeInverse * masterColorFrom.b + fadeValue * masterColorTo.b;
+	_masterColor._a = fadeInverse * _masterColorFrom._a + fadeValue * _masterColorTo._a;
+	_masterColor._r = fadeValue * _masterColorTo._r + fadeInverse * _masterColorFrom._r;
+	_masterColor._g = fadeInverse * _masterColorFrom._g + fadeValue * _masterColorTo._g;
+	_masterColor._b = fadeInverse * _masterColorFrom._b + fadeValue * _masterColorTo._b;
 
-	if ((flags & 1) == 0) {
+	if ((_flags & 1) == 0) {
 		int prepared = prepare();
 
 		if (!prepared)
@@ -3839,7 +3820,7 @@ int Scene::step(float time, StepCallback callback0, int arg0, StepCallback callb
 
 	float remaining = time;
 	float slice = time;
-	RenderInterfaceBase *renderInterface = selectedRenderInterface;
+	RenderInterfaceBase *renderInterface = _selectedRenderInterface;
 	bool tick = false;
 
 	if (time < 1.0f) {
@@ -3847,14 +3828,14 @@ int Scene::step(float time, StepCallback callback0, int arg0, StepCallback callb
 		float accumulated;
 
 		slice = fraction;
-		accumulated = slice + tickAccumulator;
-		tickAccumulator = accumulated;
+		accumulated = slice + _tickAccumulator;
+		_tickAccumulator = accumulated;
 
 		if (accumulated < 1.0f) {
 			tick = false;
 		} else {
 			accumulated -= 1.0f;
-			tickAccumulator = accumulated;
+			_tickAccumulator = accumulated;
 			tick = true;
 		}
 
@@ -3866,24 +3847,24 @@ int Scene::step(float time, StepCallback callback0, int arg0, StepCallback callb
 
 	if (remaining > 0.0) {
 		do {
-			if (callback2)
-				callback2(arg2);
+			if (sliceBeforeCallback)
+				sliceBeforeCallback(sliceBeforeArgument);
 
-			if (tick && callback0)
-				callback0(arg0);
+			if (tick && tickBeforeCallback)
+				tickBeforeCallback(tickBeforeArgument);
 
 			animate(slice, tick ? 1 : 0);
-			renderInterface->updateAnimation(flags & 0x2000, slice);
-			flags &= ~0x2000u;
+			renderInterface->updateAnimation(_flags & 0x2000, slice);
+			_flags &= ~0x2000u;
 
-			if (callback3)
-				callback3(arg3);
+			if (sliceAfterCallback)
+				sliceAfterCallback(sliceAfterArgument);
 
-			if (tick && callback1)
-				callback1(arg1);
+			if (tick && tickAfterCallback)
+				tickAfterCallback(tickAfterArgument);
 
-			if (physicsEnv)
-				physicsEnv->stepParticles(this, slice);
+			if (_physicsEnv)
+				_physicsEnv->stepParticles(this, slice);
 
 			if (slice < 1.0)
 				break;
@@ -3891,31 +3872,31 @@ int Scene::step(float time, StepCallback callback0, int arg0, StepCallback callb
 			remaining = remaining - slice;
 
 			if (remaining < 1.0f) {
-				float accumulated = remaining + tickAccumulator;
+				float accumulated = remaining + _tickAccumulator;
 
 				slice = remaining;
-				tickAccumulator = accumulated;
+				_tickAccumulator = accumulated;
 
 				if (accumulated < 1.0f) {
 					tick = false;
 				} else {
 					accumulated -= 1.0f;
-					tickAccumulator = accumulated;
+					_tickAccumulator = accumulated;
 					tick = true;
 				}
 			}
 		} while (remaining > 0.0);
 	}
 
-	fpsEstimate = static_cast<float>(api->timing.getFramesPerSecond());
+	_fpsEstimate = static_cast<float>(_api->_timing.getFramesPerSecond());
 
 	return 1;
 }
 
 int Scene::prepareView(Camera *camera, int pass) {
-	stats.resetPassCounters();
+	_stats.resetPassCounters();
 
-	if ((flags & 1) == 0) {
+	if ((_flags & 1) == 0) {
 		int prepared = prepare();
 
 		if (!prepared)
@@ -3931,48 +3912,48 @@ int Scene::prepareView(Camera *camera, int pass) {
 			return 1;
 	}
 
-	currentPass = pass;
+	_currentPass = pass;
 	view->updateView();
 
-	if (!selectedRenderInterface)
-		setRenderInterface(0xFFFFFFFE, mainRenderInterface);
+	if (!_selectedRenderInterface)
+		setRenderInterface(0xFFFFFFFE, _mainRenderInterface);
 
-	int result = selectedRenderInterface->transformMeshes(this, view);
+	int result = _selectedRenderInterface->transformMeshes(this, view);
 
 	if (result) {
-		if (currentPass != 1) {
-			result = selectedRenderInterface->lightMeshes(this, view);
+		if (_currentPass != 1) {
+			result = _selectedRenderInterface->lightMeshes(this, view);
 
 			if (!result)
 				return result;
 
-			if ((flags & 0x4000) != 0) {
-				uint32 staticPass = flags & 0x8000;
+			if ((_flags & 0x4000) != 0) {
+				uint32 staticPass = _flags & 0x8000;
 
-				for (NodeListEntry *entry = activeMeshList->head; entry; entry = entry->next) {
+				for (NodeListEntry *entry = _activeMeshList->_head; entry; entry = entry->next) {
 					Mesh *item = static_cast<Mesh *>(entry->item);
 
 					if (!item)
 						break;
 
-					uint32 itemFlags = item->flags;
+					uint32 itemFlags = item->_flags;
 
-					item->currentPass = 0;
-					item->currentProjectedVertices = item->projectedVertices[0];
+					item->_currentPass = 0;
+					item->_currentProjectedVertices = item->_projectedVertices[0];
 
-					if ((itemFlags & 0x2000) != 0 && !((itemFlags & 0x10060001) | (item->flags2 & 0x80000000) | ((item->passFlags[0] >> 10) & 1)) && ((itemFlags & 0x4000) == 0 || staticPass)) {
-						item->currentPass = 2;
-						item->currentProjectedVertices = item->projectedVertices[2];
+					if ((itemFlags & 0x2000) != 0 && !((itemFlags & 0x10060001) | (item->_flags2 & 0x80000000) | ((item->_passFlags[0] >> 10) & 1)) && ((itemFlags & 0x4000) == 0 || staticPass)) {
+						item->_currentPass = 2;
+						item->_currentProjectedVertices = item->_projectedVertices[2];
 						item->updateTransform(this, nullptr);
 						item->transformVertices(this, nullptr);
 						item->computeFaceNormals();
 					}
 
-					item->currentPass = 0;
-					item->currentProjectedVertices = item->projectedVertices[0];
+					item->_currentPass = 0;
+					item->_currentProjectedVertices = item->_projectedVertices[0];
 				}
 
-				flags &= ~0x8000u;
+				_flags &= ~0x8000u;
 			}
 		}
 
@@ -3986,14 +3967,14 @@ int Scene::renderPass(RenderInterfaceBase *renderInterface, int pass) {
 	RenderInterfaceBase *target = renderInterface;
 
 	if (!renderInterface)
-		target = mainRenderInterface;
+		target = _mainRenderInterface;
 
 	setRenderInterface(0xFFFFFFFE, target);
-	api->currentRenderInterfaceMaterials = &selectedRenderInterface->materials;
+	_api->_currentRenderInterfaceMaterials = &_selectedRenderInterface->_materials;
 
-	bool prepared = (flags & 1) != 0;
+	bool prepared = (_flags & 1) != 0;
 
-	currentPass = pass;
+	_currentPass = pass;
 
 	int result = 1;
 
@@ -4001,13 +3982,13 @@ int Scene::renderPass(RenderInterfaceBase *renderInterface, int pass) {
 		result = prepare();
 
 	if (prepared || result) {
-		uint32 timeStamp = api->timing.readTimeStamp();
-		int rendered = selectedRenderInterface->renderingPipeline(this);
+		uint32 timeStamp = _api->_timing.readTimeStamp();
+		int rendered = _selectedRenderInterface->renderingPipeline(this);
 
-		api->debugLog.sceneRenderTimer += api->timing.readTimeStamp() - timeStamp;
+		_api->_debugLog._sceneRenderTimer += _api->_timing.readTimeStamp() - timeStamp;
 
-		if (stats.postDrawCallback)
-			stats.postDrawCallback();
+		if (_stats._postDrawCallback)
+			_stats._postDrawCallback();
 		else
 			warning("Scene::renderPass(): no post draw callback");
 
@@ -4020,22 +4001,22 @@ int Scene::renderPass(RenderInterfaceBase *renderInterface, int pass) {
 int Scene::drawBackPixmaps() {
 	ListIterator iterator;
 
-	iterator.list = &backPixmaps;
-	iterator.valid = false;
+	iterator._list = &_backPixmaps;
+	iterator._valid = false;
 
 	void **entry = nullptr;
 
 	while (true) {
-		if (!iterator.valid)
+		if (!iterator._valid)
 			iterator.init(0, nullptr, true, 1);
 
-		entry = (iterator.*iterator.nextFunc)();
-		iterator.valid = entry != nullptr;
+		entry = (iterator.*iterator._nextFunc)();
+		iterator._valid = entry != nullptr;
 
 		if (!entry)
 			break;
 
-		static_cast<Pixmap *>(reinterpret_cast<ListNode *>(entry)->value)->run(this);
+		static_cast<Pixmap *>(reinterpret_cast<ListNode *>(entry)->_value)->run(this);
 	}
 
 	return 0;
@@ -4044,43 +4025,43 @@ int Scene::drawBackPixmaps() {
 int Scene::drawFrontPixmaps() {
 	ListIterator iterator;
 
-	iterator.list = &frontPixmaps;
-	iterator.valid = false;
+	iterator._list = &_frontPixmaps;
+	iterator._valid = false;
 
 	void **entry = nullptr;
 
 	while (true) {
-		if (!iterator.valid)
+		if (!iterator._valid)
 			iterator.init(0, nullptr, true, 1);
 
-		entry = (iterator.*iterator.nextFunc)();
-		iterator.valid = entry != nullptr;
+		entry = (iterator.*iterator._nextFunc)();
+		iterator._valid = entry != nullptr;
 
 		if (!entry)
 			break;
 
-		static_cast<Pixmap *>(reinterpret_cast<ListNode *>(entry)->value)->run(this);
+		static_cast<Pixmap *>(reinterpret_cast<ListNode *>(entry)->_value)->run(this);
 	}
 
 	return 0;
 }
 
 int Scene::setViewport(float width, float height, float x0, float y0, float x1, float y1) {
-	api->viewport.centerX = static_cast<float>(ceil(width * 0.5f - 1.0f));
-	api->viewport.centerY = static_cast<float>(ceil(height * 0.5f - 0.5f));
-	api->viewport.x0 = static_cast<float>(ceil(x0));
-	api->viewport.x1 = static_cast<float>(floor(x1));
-	api->viewport.y0 = static_cast<float>(ceil(y0));
-	api->viewport.y1 = static_cast<float>(floor(y1));
-	api->windowWidth = static_cast<float>(ceil(width));
-	api->windowHeight = static_cast<float>(ceil(height));
+	_api->_viewport.centerX = static_cast<float>(ceil(width * 0.5f - 1.0f));
+	_api->_viewport.centerY = static_cast<float>(ceil(height * 0.5f - 0.5f));
+	_api->_viewport.x0 = static_cast<float>(ceil(x0));
+	_api->_viewport.x1 = static_cast<float>(floor(x1));
+	_api->_viewport.y0 = static_cast<float>(ceil(y0));
+	_api->_viewport.y1 = static_cast<float>(floor(y1));
+	_api->_windowWidth = static_cast<float>(ceil(width));
+	_api->_windowHeight = static_cast<float>(ceil(height));
 
 	int result = 0;
 
-	for (ObjectNode *node = cameras.head; node; node = node->nextLink) {
+	for (ObjectNode *node = _cameras.head; node; node = node->_nextLink) {
 		Camera *camera = static_cast<Camera *>(node);
-		float projectionHeight = api->viewport.y1 - api->viewport.y0;
-		float projectionWidth = api->viewport.x1 - api->viewport.x0;
+		float projectionHeight = _api->_viewport.y1 - _api->_viewport.y0;
+		float projectionWidth = _api->_viewport.x1 - _api->_viewport.x0;
 
 		result = camera->setProjection(projectionWidth, projectionHeight, 0.0f, 0.0f);
 	}
@@ -4089,36 +4070,36 @@ int Scene::setViewport(float width, float height, float x0, float y0, float x1, 
 }
 
 void Scene::pushViewport(E3dApi *owner, float width, float height, float x0, float y0, float x1, float y1) {
-	float centerX = owner->viewport.centerX;
-	float centerY = owner->viewport.centerY;
+	float centerX = owner->_viewport.centerX;
+	float centerY = owner->_viewport.centerY;
 
-	owner->savedWindowWidth = owner->windowWidth;
-	owner->savedWindowHeight = owner->windowHeight;
-	owner->savedViewport.x0 = owner->viewport.x0;
-	owner->savedViewport.y0 = owner->viewport.y0;
-	owner->viewport.centerX = width * 0.5f;
-	owner->savedViewport.x1 = owner->viewport.x1;
-	owner->savedViewport.y1 = owner->viewport.y1;
-	owner->savedViewport.centerX = centerX;
-	owner->viewport.centerY = height * 0.5f;
-	owner->savedViewport.centerY = centerY;
-	owner->windowWidth = width;
-	owner->windowHeight = height;
-	owner->viewport.x0 = x0;
-	owner->viewport.y0 = y0;
-	owner->viewport.x1 = x1;
-	owner->viewport.y1 = y1;
+	owner->_savedWindowWidth = owner->_windowWidth;
+	owner->_savedWindowHeight = owner->_windowHeight;
+	owner->_savedViewport.x0 = owner->_viewport.x0;
+	owner->_savedViewport.y0 = owner->_viewport.y0;
+	owner->_viewport.centerX = width * 0.5f;
+	owner->_savedViewport.x1 = owner->_viewport.x1;
+	owner->_savedViewport.y1 = owner->_viewport.y1;
+	owner->_savedViewport.centerX = centerX;
+	owner->_viewport.centerY = height * 0.5f;
+	owner->_savedViewport.centerY = centerY;
+	owner->_windowWidth = width;
+	owner->_windowHeight = height;
+	owner->_viewport.x0 = x0;
+	owner->_viewport.y0 = y0;
+	owner->_viewport.x1 = x1;
+	owner->_viewport.y1 = y1;
 }
 
 void Scene::popViewport(E3dApi *owner) {
-	owner->windowWidth = owner->savedWindowWidth;
-	owner->windowHeight = owner->savedWindowHeight;
-	owner->viewport.x0 = owner->savedViewport.x0;
-	owner->viewport.y0 = owner->savedViewport.y0;
-	owner->viewport.x1 = owner->savedViewport.x1;
-	owner->viewport.y1 = owner->savedViewport.y1;
-	owner->viewport.centerX = owner->savedViewport.centerX;
-	owner->viewport.centerY = owner->savedViewport.centerY;
+	owner->_windowWidth = owner->_savedWindowWidth;
+	owner->_windowHeight = owner->_savedWindowHeight;
+	owner->_viewport.x0 = owner->_savedViewport.x0;
+	owner->_viewport.y0 = owner->_savedViewport.y0;
+	owner->_viewport.x1 = owner->_savedViewport.x1;
+	owner->_viewport.y1 = owner->_savedViewport.y1;
+	owner->_viewport.centerX = owner->_savedViewport.centerX;
+	owner->_viewport.centerY = owner->_savedViewport.centerY;
 }
 
 BodyPart *Scene::bindObject(Body *owner, char *objectName, char *partName) {
@@ -4127,7 +4108,7 @@ BodyPart *Scene::bindObject(Body *owner, char *objectName, char *partName) {
 	if (mesh) {
 		BodyPart *result = mesh->createPart(0, owner);
 
-		mesh->boundPart = result;
+		mesh->_boundPart = result;
 
 		return result;
 	}
@@ -4142,31 +4123,31 @@ BodyPart *Scene::bindObject(Body *owner, char *objectName, char *partName) {
 	if (light)
 		return light->createPart(partName, 0);
 
-	api->debugLog.error("J_Body(%s): Cannot find %s as valid object", objectName, partName);
+	_api->_debugLog.error("J_Body(%s): Cannot find %s as valid object", objectName, partName);
 
 	return nullptr;
 }
 
 int Scene::prepareObjects(RenderInterfaceBase *renderInterface) {
-	for (ObjectNode *node = bodies.head; node; node = node->nextLink) {
+	for (ObjectNode *node = _bodies.head; node; node = node->_nextLink) {
 		Body *body = static_cast<Body *>(node);
 
 		if (!body->buildTables())
-			return api->debugLog.error("e3d: Error Preparing Scene, building animation tables");
+			return _api->_debugLog.error("e3d: Error Preparing Scene, building animation tables");
 	}
 
-	for (ObjectNode *node = renderInterface->materials.head; node; node = node->nextLink) {
+	for (ObjectNode *node = renderInterface->_materials.head; node; node = node->_nextLink) {
 		Material *material = static_cast<Material *>(node);
 
-		api->advanceProgress();
+		_api->advanceProgress();
 
-		if ((material->flagsB & 0x20) != 0) {
-			for (SubMaterial *sub = material->subMaterialHead; sub; sub = sub->next) {
+		if ((material->_flagsB & 0x20) != 0) {
+			for (SubMaterial *sub = material->_subMaterialHead; sub; sub = sub->next) {
 				int found = -1;
 				int position = 0;
 
-				for (ObjectNode *candidate = renderInterface->materials.head; candidate; candidate = candidate->nextLink) {
-					if (scumm_stricmp(sub->name, candidate->name) == 0) {
+				for (ObjectNode *candidate = renderInterface->_materials.head; candidate; candidate = candidate->_nextLink) {
+					if (scumm_stricmp(sub->name, candidate->_name) == 0) {
 						found = position;
 
 						break;
@@ -4176,7 +4157,7 @@ int Scene::prepareObjects(RenderInterfaceBase *renderInterface) {
 				}
 
 				if (found < 0)
-					api->debugLog.fatalError("Cant Find sub Material %s", sub->name);
+					_api->_debugLog.fatalError("Cant Find sub Material %s", sub->name);
 
 				sub->index = found;
 			}
@@ -4185,35 +4166,35 @@ int Scene::prepareObjects(RenderInterfaceBase *renderInterface) {
 
 	uint32 meshFlagsOr = 0;
 
-	flags &= ~8u;
+	_flags &= ~8u;
 
-	for (ObjectNode *node = meshes.head; node; node = node->nextLink) {
+	for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
 		Mesh *mesh = static_cast<Mesh *>(node);
 
-		api->advanceProgress();
+		_api->advanceProgress();
 
-		meshFlagsOr |= mesh->flags;
+		meshFlagsOr |= mesh->_flags;
 
 		if (!mesh->prepare(this))
-			return api->debugLog.error("Error Preparing Mesh %s", mesh->name);
+			return _api->_debugLog.error("Error Preparing Mesh %s", mesh->_name);
 
-		stats.addPreparedMesh(mesh);
+		_stats.addPreparedMesh(mesh);
 	}
 
 	if ((meshFlagsOr & 0x800) != 0)
-		flags |= 2;
+		_flags |= 2;
 
-	for (ObjectNode *node = lights.head; node; node = node->nextLink) {
+	for (ObjectNode *node = _lights.head; node; node = node->_nextLink) {
 		Light *light = static_cast<Light *>(node);
 
-		api->advanceProgress();
+		_api->advanceProgress();
 
-		if (light->litmapMaterial) {
+		if (light->_litmapMaterial) {
 			int found = -1;
 			int position = 0;
 
-			for (ObjectNode *candidate = renderInterface->materials.head; candidate; candidate = candidate->nextLink) {
-				if (scumm_stricmp(light->litmapMaterial->name, candidate->name) == 0) {
+			for (ObjectNode *candidate = renderInterface->_materials.head; candidate; candidate = candidate->_nextLink) {
+				if (scumm_stricmp(light->_litmapMaterial->_name, candidate->_name) == 0) {
 					found = position;
 
 					break;
@@ -4222,16 +4203,16 @@ int Scene::prepareObjects(RenderInterfaceBase *renderInterface) {
 				++position;
 			}
 
-			light->litmapMaterialIndex = found;
+			light->_litmapMaterialIndex = found;
 		}
 	}
 
-	if (shadowMaterial) {
+	if (_shadowMaterial) {
 		int found = -1;
 		int position = 0;
 
-		for (ObjectNode *candidate = renderInterface->materials.head; candidate; candidate = candidate->nextLink) {
-			if (scumm_stricmp(shadowMaterial->name, candidate->name) == 0) {
+		for (ObjectNode *candidate = renderInterface->_materials.head; candidate; candidate = candidate->_nextLink) {
+			if (scumm_stricmp(_shadowMaterial->_name, candidate->_name) == 0) {
 				found = position;
 
 				break;
@@ -4240,39 +4221,39 @@ int Scene::prepareObjects(RenderInterfaceBase *renderInterface) {
 			++position;
 		}
 
-		shadowMaterialIndex = found;
+		_shadowMaterialIndex = found;
 	}
 
 	int32 groupTotal = 0;
 
-	totalFaceCount = 0;
+	_totalFaceCount = 0;
 
-	for (ObjectNode *node = meshes.head; node; node = node->nextLink) {
+	for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
 		Mesh *mesh = static_cast<Mesh *>(node);
 
-		api->advanceProgress();
+		_api->advanceProgress();
 
-		if ((mesh->flags & 0x20000) == 0)
-			totalFaceCount += mesh->faceCount;
+		if ((mesh->_flags & 0x20000) == 0)
+			_totalFaceCount += mesh->_faceCount;
 
-		groupTotal += mesh->groupCount;
+		groupTotal += mesh->_groupCount;
 	}
 
-	if ((flags & 2) != 0 && !triangleBuffer) {
-		uint8 *buffer = static_cast<uint8 *>(malloc(2 * totalFaceCount * sizeof(void *)));
+	if ((_flags & 2) != 0 && !_triangleBuffer) {
+		uint8 *buffer = static_cast<uint8 *>(malloc(2 * _totalFaceCount * sizeof(void *)));
 
 		if (!buffer)
 			return 0;
 
-		triangleBuffer = buffer;
-		sortedTriangleBuffer = buffer + totalFaceCount * sizeof(void *);
+		_triangleBuffer = buffer;
+		_sortedTriangleBuffer = buffer + _totalFaceCount * sizeof(void *);
 	}
 
 	if (groupTotal) {
-		deferredGroupCount = 0;
-		deferredGroupBuffer = malloc(groupTotal * 2 * sizeof(void *));
+		_deferredGroupCount = 0;
+		_deferredGroupBuffer = malloc(groupTotal * 2 * sizeof(void *));
 
-		if (!deferredGroupBuffer)
+		if (!_deferredGroupBuffer)
 			return 0;
 	}
 
@@ -4280,15 +4261,15 @@ int Scene::prepareObjects(RenderInterfaceBase *renderInterface) {
 }
 
 int Scene::setupRenderInterface(RenderInterfaceBase *renderInterface) {
-	RenderInterfaceBase *primary = mainRenderInterface;
+	RenderInterfaceBase *primary = _mainRenderInterface;
 
 	if (renderInterface != primary) {
 		RenderInterfaceBase *sibling = nullptr;
 
-		for (ObjectNode *node = renderInterfaces.head; node; node = node->nextLink) {
+		for (ObjectNode *node = _renderInterfaces.head; node; node = node->_nextLink) {
 			RenderInterfaceBase *candidate = static_cast<RenderInterfaceBase *>(node);
 
-			if (renderInterface != candidate && renderInterface->kind == candidate->kind) {
+			if (renderInterface != candidate && renderInterface->_kind == candidate->_kind) {
 				sibling = candidate;
 
 				break;
@@ -4298,52 +4279,52 @@ int Scene::setupRenderInterface(RenderInterfaceBase *renderInterface) {
 		if (sibling) {
 			renderInterface->copyState(sibling);
 		} else {
-			for (ObjectNode *node = primary->materials.head; node; node = node->nextLink) {
+			for (ObjectNode *node = primary->_materials.head; node; node = node->_nextLink) {
 				Material *source = static_cast<Material *>(node);
 
-				api->advanceProgress();
+				_api->advanceProgress();
 
 				Material *created = renderInterface->createMaterial();
 
 				source->copyTo(static_cast<RenderMaterial *>(created));
-				created->api = api;
-				strncpy(created->name, source->name, sizeof(created->name));
-				renderInterface->materials.append(created);
+				created->_api = _api;
+				Common::strlcpy(created->_name, source->_name, sizeof(created->_name));
+				renderInterface->_materials.append(created);
 			}
 
-			renderInterface->materials.buildIndex();
+			renderInterface->_materials.buildIndex();
 		}
 	}
 
 	if (!renderInterface->endDefineMaterials(this))
-		return api->debugLog.error("scene_prepare: Error Preparing The Materials");
+		return _api->_debugLog.error("scene_prepare: Error Preparing The Materials");
 
 	if (!renderInterface->prepare(this))
-		return api->debugLog.error("scene_prepare: Error Preparing The Renderer");
+		return _api->_debugLog.error("scene_prepare: Error Preparing The Renderer");
 
-	api->debugLog.error("Rendernding Interfaces Prepared!");
+	_api->_debugLog.error("Rendernding Interfaces Prepared!");
 	renderInterface->updateAnimation(0x2000, 1.0f);
 
-	if (renderInterface == mainRenderInterface) {
-		for (ObjectNode *node = renderInterface->materials.head; node; node = node->nextLink) {
+	if (renderInterface == _mainRenderInterface) {
+		for (ObjectNode *node = renderInterface->_materials.head; node; node = node->_nextLink) {
 			Material *material = static_cast<Material *>(node);
 
-			api->advanceProgress();
+			_api->advanceProgress();
 
-			Texture *texture = material->texture;
+			Texture *texture = material->_texture;
 
-			if (texture && texture->pixmap)
-				texture->pixmap = texture->createPixmap(this, nullptr, 1);
+			if (texture && texture->_pixmap)
+				texture->_pixmap = texture->createPixmap(this, nullptr, 1);
 
-			texture = material->lightMap;
+			texture = material->_lightMap;
 
-			if (texture && texture->pixmap)
-				texture->pixmap = texture->createPixmap(this, nullptr, 1);
+			if (texture && texture->_pixmap)
+				texture->_pixmap = texture->createPixmap(this, nullptr, 1);
 
-			texture = material->bumpMap;
+			texture = material->_bumpMap;
 
-			if (texture && texture->pixmap)
-				texture->pixmap = texture->createPixmap(this, nullptr, 1);
+			if (texture && texture->_pixmap)
+				texture->_pixmap = texture->createPixmap(this, nullptr, 1);
 		}
 	}
 
@@ -4351,107 +4332,105 @@ int Scene::setupRenderInterface(RenderInterfaceBase *renderInterface) {
 }
 
 int Scene::prepare() {
-	api->debugLog.error("Scene->Prepare() Begin");
+	_api->_debugLog.error("Scene->Prepare() Begin");
 
-	if ((flags & 1) != 0)
+	if ((_flags & 1) != 0)
 		return 1;
 
-	if (!api->systemFont && !api->systemFontFailed) {
+	if (!_api->_systemFont && !_api->_systemFontFailed) {
 		char fontName[8] = "sysfont";
 		char fontPath[256] = "sysfont.tga";
 
-		api->systemFont = new Font(api, fontName);
+		_api->_systemFont = new Font(_api, fontName);
 
-		if (!api->systemFont->load(fontPath)) {
-			delete api->systemFont;
-			api->systemFont = nullptr;
-			api->systemFontFailed = true;
+		if (!_api->_systemFont->load(fontPath)) {
+			delete _api->_systemFont;
+			_api->_systemFont = nullptr;
+			_api->_systemFontFailed = true;
 		}
 	}
 
-	mainRenderInterface->materials.buildIndex();
+	_mainRenderInterface->_materials.buildIndex();
 
 	int result = preparePaths();
 
 	if (!result)
 		return result;
 
-	if (!prepareObjects(mainRenderInterface))
+	if (!prepareObjects(_mainRenderInterface))
 		return 0;
 
-	api->debugLog.error("Scene->Prepare() Prepare RIs");
+	_api->_debugLog.error("Scene->Prepare() Prepare RIs");
 
-	for (ObjectNode *node = renderInterfaces.head; node; node = node->nextLink) {
+	for (ObjectNode *node = _renderInterfaces.head; node; node = node->_nextLink) {
 		RenderInterfaceBase *renderInterface = static_cast<RenderInterfaceBase *>(node);
 
 		if (!setupRenderInterface(renderInterface))
 			return 0;
 	}
 
-	api->debugLog.error("Scene->Prepare() Lights list dest+clear");
+	_api->_debugLog.error("Scene->Prepare() Lights list dest+clear");
 
-	for (ObjectNode *node = lights.head; node; node = node->nextLink) {
+	for (ObjectNode *node = _lights.head; node; node = node->_nextLink) {
 		Light *light = static_cast<Light *>(node);
 
-		api->advanceProgress();
+		_api->advanceProgress();
 
-		if ((light->flags & 8) != 0) {
+		if ((light->_flags & 8) != 0) {
 			RenderInterfaceBase *shadow = getRenderInterface(1);
 
-			if (!shadow || !light->litmapMaterial) {
+			if (!shadow || !light->_litmapMaterial) {
 				warning("Scene::prepare(): shadow light without shadow render interface");
 			} else {
-				shadow->emptySlot33(light->litmapMaterial->texture);
 				shadow->setState(7, 0, 255, 255, 255);
 				shadow->beginFrame();
-				shadow->slot19();
 			}
 		}
 	}
 
-	api->debugLog.error("Scene->Prepare() hit list allocation");
-	flags |= 1;
+	_api->_debugLog.error("Scene->Prepare() hit list allocation");
+	_flags |= 1;
 
 	int totalMemory = 0;
 	int freeMemory = 0;
 
-	mainRenderInterface->queryVideoMemory(&totalMemory, &freeMemory, 0);
-	api->debugLog.error("Scene->Prepare() RENDER_MAIN: TextureSpace %d, free %d", totalMemory, freeMemory);
-	api->debugLog.error("Scene->Prepare() Data Set Definition");
+	_mainRenderInterface->queryVideoMemory(&totalMemory, &freeMemory, 0);
+	_api->_debugLog.error("Scene->Prepare() RENDER_MAIN: TextureSpace %d, free %d", totalMemory, freeMemory);
+	_api->_debugLog.error("Scene->Prepare() Data Set Definition");
 
-	meshesSorted.fillFromSet(&meshes, kTagMesh);
-	meshesSorted.reset();
-	meshesSorted.reserve(meshes.count);
+	_meshesSorted.fillFromSet(&_meshes, kTagMesh);
+	_meshesSorted.reset();
+	_meshesSorted.reserve(_meshes.count);
 
-	for (ObjectNode *node = meshes.head; node; node = node->nextLink) {
+	for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
 		Mesh *mesh = static_cast<Mesh *>(node);
 
-		if ((mesh->flags & 0x200000) != 0)
-			meshesSorted.addUnique(mesh);
+		if ((mesh->_flags & 0x200000) != 0)
+			_meshesSorted.addUnique(mesh);
 	}
 
-	for (ObjectNode *node = meshes.head; node; node = node->nextLink) {
+	for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
 		Mesh *mesh = static_cast<Mesh *>(node);
 
-		if ((mesh->flags & 0x200000) == 0)
-			meshesSorted.addUnique(mesh);
+		if ((mesh->_flags & 0x200000) == 0)
+			_meshesSorted.addUnique(mesh);
 	}
 
-	api->debugLog.error("Scene->Prepare() Data Set Optimize Definition");
-	meshesAll.fillFromSet(&meshes, kTagMesh);
-	bodiesAll.fillFromSet(&bodies, kTagBody);
-	meshesDrawCopy.copyFrom(&meshesSorted);
-	activeMeshList = &meshesSorted;
-	activeBodyList = &bodiesAll;
-	physicsEnv->fillListsFromScene(this);
-	physicsEnv->rebuildLists(this);
-	api->debugLog.error("Scene->Prepare() End");
+	_api->_debugLog.error("Scene->Prepare() Data Set Optimize Definition");
+	_meshesAll.fillFromSet(&_meshes, kTagMesh);
+	_bodiesAll.fillFromSet(&_bodies, kTagBody);
+	_meshesDrawCopy.copyFrom(&_meshesSorted);
+	_activeMeshList = &_meshesSorted;
+	_activeBodyList = &_bodiesAll;
+	_physicsEnv->fillListsFromScene(this);
+	_physicsEnv->rebuildLists(this);
+	_api->_debugLog.error("Scene->Prepare() End");
 
 	return 1;
 }
 
 void Scene::setMeshDrawList(NodeList *list) {
-	activeMeshList = list;
+	_activeMeshList = list;
 }
 
 Scene::~Scene() {
@@ -4459,7 +4438,7 @@ Scene::~Scene() {
 }
 
 void Scene::destroy(Scene *scene) {
-	scene->api->sceneList.unlinkNode(scene);
+	scene->_api->_sceneList.unlinkNode(scene);
 	delete scene;
 }
 
@@ -4471,11 +4450,11 @@ Scene *Scene::create(E3dApi *owner, const char *sceneName, RenderInterfaceBase *
 	Scene *scene = nullptr;
 
 	if (!renderInterface)
-		target = owner->renderInterface;
+		target = owner->_renderInterface;
 
-	if (owner->sceneList.count) {
-		for (ObjectNode *node = owner->sceneList.head; node; node = node->nextLink) {
-			if (scumm_stricmp(sceneName, node->name) == 0) {
+	if (owner->_sceneList.count) {
+		for (ObjectNode *node = owner->_sceneList.head; node; node = node->_nextLink) {
+			if (scumm_stricmp(sceneName, node->_name) == 0) {
 				scene = static_cast<Scene *>(node);
 
 				break;
@@ -4485,28 +4464,28 @@ Scene *Scene::create(E3dApi *owner, const char *sceneName, RenderInterfaceBase *
 
 	if (!scene) {
 		scene = new Scene(owner, target);
-		strncpy(scene->name, sceneName, sizeof(scene->name));
-		owner->sceneList.append(scene);
-		scene->flags |= 0x100;
+		Common::strlcpy(scene->_name, sceneName, sizeof(scene->_name));
+		owner->_sceneList.append(scene);
+		scene->_flags |= 0x100;
 	}
 
-	owner->currentScene = scene;
+	owner->_currentScene = scene;
 
-	uint32 sceneFlags = scene->flags;
+	uint32 sceneFlags = scene->_flags;
 
 	if ((sceneFlags & 1) == 0)
-		scene->flags = (sceneFlags & 0xFFFFFFFA) | 4;
+		scene->_flags = (sceneFlags & 0xFFFFFFFA) | 4;
 
 	return scene;
 }
 
 int Scene::destroyAll(E3dApi *owner) {
-	int result = owner->destroyAllRunning ? 1 : 0;
+	int result = owner->_destroyAllRunning ? 1 : 0;
 
-	if (!owner->destroyAllRunning) {
-		owner->destroyAllRunning = true;
+	if (!owner->_destroyAllRunning) {
+		owner->_destroyAllRunning = true;
 
-		for (ObjectNode *node = owner->sceneList.head; node; node = node->nextLink)
+		for (ObjectNode *node = owner->_sceneList.head; node; node = node->_nextLink)
 			result = static_cast<Scene *>(node)->clear();
 	}
 
@@ -4514,23 +4493,23 @@ int Scene::destroyAll(E3dApi *owner) {
 }
 
 int Scene::clear() {
-	RenderInterfaceBase *keptRenderInterface = mainRenderInterface;
-	int result = static_cast<int>(flags);
+	RenderInterfaceBase *keptRenderInterface = _mainRenderInterface;
+	int result = static_cast<int>(_flags);
 
-	if ((flags & 0x20) == 0) {
-		flags |= 0x20;
+	if ((_flags & 0x20) == 0) {
+		_flags |= 0x20;
 		destroyRenderObjects();
 		destroyObjectLists();
 
 		ListIterator iterator;
 
-		iterator.list = &blockList1136;
-		iterator.valid = false;
+		iterator._list = &_properties;
+		iterator._valid = false;
 		iterator.init(0, nullptr, true, 1);
 
-		void **entry = (iterator.*iterator.nextFunc)();
+		void **entry = (iterator.*iterator._nextFunc)();
 
-		iterator.valid = entry != nullptr;
+		iterator._valid = entry != nullptr;
 
 		while (entry) {
 			void **value = static_cast<void **>(entry[1]);
@@ -4538,79 +4517,79 @@ int Scene::clear() {
 			if (value)
 				operator delete(entry[1]);
 
-			if (entry != value && (blockList1136.flags & 2) == 0)
+			if (entry != value && (_properties._flags & 2) == 0)
 				operator delete(entry);
 
-			entry = (iterator.*iterator.nextFunc)();
-			iterator.valid = entry != nullptr;
+			entry = (iterator.*iterator._nextFunc)();
+			iterator._valid = entry != nullptr;
 		}
 
-		blockList1136.clear(false);
-		links.clear(true);
-		meshesSorted.clear();
-		meshesAll.clear();
-		bodiesAll.clear();
-		meshesDrawCopy.clear();
-		backPixmaps.clear(true);
-		frontPixmaps.clear(true);
+		_properties.clear(false);
+		_links.clear(true);
+		_meshesSorted.clear();
+		_meshesAll.clear();
+		_bodiesAll.clear();
+		_meshesDrawCopy.clear();
+		_backPixmaps.clear(true);
+		_frontPixmaps.clear(true);
 
-		ObjectNode *path = paths.head;
+		ObjectNode *path = _paths.head;
 
 		while (path) {
-			ObjectNode *following = path->nextLink;
+			ObjectNode *following = path->_nextLink;
 
 			delete path;
 			path = following;
 		}
 
-		if (paths.indexTable) {
-			free(paths.indexTable);
-			paths.indexTable = nullptr;
+		if (_paths.indexTable) {
+			free(_paths.indexTable);
+			_paths.indexTable = nullptr;
 		}
 
-		paths.head = nullptr;
-		paths.tail = nullptr;
-		paths.count = 0;
-		paths.indexCapacity = 0;
+		_paths.head = nullptr;
+		_paths.tail = nullptr;
+		_paths.count = 0;
+		_paths.indexCapacity = 0;
 
-		if (physicsEnv)
-			delete physicsEnv;
+		if (_physicsEnv)
+			delete _physicsEnv;
 
 		initStruct(keptRenderInterface);
-		api->tokenizerMacros.resetMacros();
+		_api->_tokenizerMacros.resetMacros();
 	}
 
 	return result;
 }
 
 void Scene::destroyRenderObjects() {
-	ObjectNode *node = renderInterfaces.head;
+	ObjectNode *node = _renderInterfaces.head;
 
 	while (node) {
-		ObjectNode *following = node->nextLink;
+		ObjectNode *following = node->_nextLink;
 
 		static_cast<RenderInterfaceBase *>(node)->destroy();
 		node = following;
 	}
 
-	renderInterfaces.release();
+	_renderInterfaces.release();
 }
 
 void Scene::destroyObjectLists() {
-	ObjectNode *node = meshes.head;
+	ObjectNode *node = _meshes.head;
 
 	while (node) {
-		ObjectNode *following = node->nextLink;
+		ObjectNode *following = node->_nextLink;
 
 		delete static_cast<Mesh *>(node);
 		node = following;
 	}
 
-	meshes.release();
-	node = cameras.head;
+	_meshes.release();
+	node = _cameras.head;
 
 	while (node) {
-		ObjectNode *following = node->nextLink;
+		ObjectNode *following = node->_nextLink;
 		Camera *camera = static_cast<Camera *>(node);
 
 		camera->destroy();
@@ -4618,123 +4597,123 @@ void Scene::destroyObjectLists() {
 		node = following;
 	}
 
-	cameras.release();
-	node = lights.head;
+	_cameras.release();
+	node = _lights.head;
 
 	while (node) {
-		ObjectNode *following = node->nextLink;
+		ObjectNode *following = node->_nextLink;
 
 		delete static_cast<Light *>(node);
 		node = following;
 	}
 
-	lights.release();
-	node = particleSystems.head;
+	_lights.release();
+	node = _particleSystems.head;
 
 	while (node) {
-		ObjectNode *following = node->nextLink;
+		ObjectNode *following = node->_nextLink;
 
 		delete static_cast<ParticleSystem *>(node);
 		node = following;
 	}
 
-	particleSystems.release();
-	node = bodies.head;
+	_particleSystems.release();
+	node = _bodies.head;
 
 	while (node) {
-		ObjectNode *following = node->nextLink;
+		ObjectNode *following = node->_nextLink;
 
 		delete static_cast<Body *>(node);
 		node = following;
 	}
 
-	bodies.release();
-	physicsEnv->releaseAll();
+	_bodies.release();
+	_physicsEnv->releaseAll();
 
-	if (deferredGroupBuffer)
-		free(deferredGroupBuffer);
+	if (_deferredGroupBuffer)
+		free(_deferredGroupBuffer);
 }
 
 int Scene::rebuildMeshLists() {
-	meshesSorted.fillFromSet(&meshes, kTagMesh);
-	meshesSorted.reset();
+	_meshesSorted.fillFromSet(&_meshes, kTagMesh);
+	_meshesSorted.reset();
 
-	for (ObjectNode *node = meshes.head; node; node = node->nextLink) {
+	for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
 		Mesh *mesh = static_cast<Mesh *>(node);
 
-		if ((mesh->flags & 0x200000) != 0)
-			meshesSorted.addUnique(mesh);
+		if ((mesh->_flags & 0x200000) != 0)
+			_meshesSorted.addUnique(mesh);
 	}
 
-	for (ObjectNode *node = meshes.head; node; node = node->nextLink) {
+	for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
 		Mesh *mesh = static_cast<Mesh *>(node);
 
-		if ((mesh->flags & 0x200000) == 0)
-			meshesSorted.addUnique(mesh);
+		if ((mesh->_flags & 0x200000) == 0)
+			_meshesSorted.addUnique(mesh);
 	}
 
-	meshesAll.fillFromSet(&meshes, kTagMesh);
+	_meshesAll.fillFromSet(&_meshes, kTagMesh);
 
-	return meshesDrawCopy.copyFrom(&meshesSorted);
+	return _meshesDrawCopy.copyFrom(&_meshesSorted);
 }
 
 int Scene::rebuildBodyList() {
-	return bodiesAll.fillFromSet(&bodies, kTagBody);
+	return _bodiesAll.fillFromSet(&_bodies, kTagBody);
 }
 
 void DynArray::free() {
-	if (data)
-		operator delete(data);
+	if (_data)
+		operator delete(_data);
 
-	capacity = 0;
-	size = 0;
-	data = nullptr;
+	_capacity = 0;
+	_size = 0;
+	_data = nullptr;
 }
 
 void DynArrayB::free() {
-	if (data)
-		operator delete(data);
+	if (_data)
+		operator delete(_data);
 
-	capacity = 0;
-	size = 0;
-	data = nullptr;
+	_capacity = 0;
+	_size = 0;
+	_data = nullptr;
 }
 
 NodeList::NodeList() {
-	storage = nullptr;
-	tail = nullptr;
-	head = nullptr;
-	count = 0;
-	capacity = 0;
-	used = 0;
-	matchWildcard = nullptr;
-	matchEntry = nullptr;
-	matchPattern[0] = 0;
+	_storage = nullptr;
+	_tail = nullptr;
+	_head = nullptr;
+	_count = 0;
+	_capacity = 0;
+	_used = 0;
+	_matchWildcard = nullptr;
+	_matchEntry = nullptr;
+	_matchPattern[0] = 0;
 }
 
 NodeList::~NodeList() {
-	if (capacity && storage) {
-		delete[] storage;
-		storage = nullptr;
+	if (_capacity && _storage) {
+		delete[] _storage;
+		_storage = nullptr;
 	}
 
-	tokenizer.close();
+	_tokenizer.close();
 }
 
 void NodeList::clear() {
-	if (capacity) {
-		if (storage) {
-			delete[] storage;
-			storage = nullptr;
+	if (_capacity) {
+		if (_storage) {
+			delete[] _storage;
+			_storage = nullptr;
 		}
 
-		capacity = 0;
-		head = nullptr;
-		tail = nullptr;
-		count = 0;
-		used = 0;
+		_capacity = 0;
+		_head = nullptr;
+		_tail = nullptr;
+		_count = 0;
+		_used = 0;
 	} else {
-		NodeListEntry *entry = head;
+		NodeListEntry *entry = _head;
 
 		while (entry) {
 			NodeListEntry *following = entry->next;
@@ -4743,55 +4722,55 @@ void NodeList::clear() {
 			entry = following;
 		}
 
-		head = nullptr;
-		tail = nullptr;
-		count = 0;
-		used = 0;
+		_head = nullptr;
+		_tail = nullptr;
+		_count = 0;
+		_used = 0;
 	}
 }
 
 int NodeList::reserve(int32 entryCount) {
-	if (entryCount > capacity) {
-		if (storage) {
-			delete[] storage;
-			storage = nullptr;
+	if (entryCount > _capacity) {
+		if (_storage) {
+			delete[] _storage;
+			_storage = nullptr;
 		}
 
 		int32 newCapacity = 2 * entryCount;
 
-		storage = new NodeListEntry[newCapacity];
+		_storage = new NodeListEntry[newCapacity];
 
 		for (int32 i = 0; i < newCapacity; ++i) {
-			storage[i].item = nullptr;
-			storage[i].next = nullptr;
+			_storage[i].item = nullptr;
+			_storage[i].next = nullptr;
 		}
 
-		capacity = newCapacity;
-		used = 0;
-		count = 0;
+		_capacity = newCapacity;
+		_used = 0;
+		_count = 0;
 	}
 
 	return 1;
 }
 
 int NodeList::linkNode(NodeListEntry *entry) {
-	if (tail)
-		tail->next = entry;
+	if (_tail)
+		_tail->next = entry;
 
-	int result = head ? 1 : 0;
+	int result = _head ? 1 : 0;
 
-	if (!head)
-		head = entry;
+	if (!_head)
+		_head = entry;
 
-	tail = entry;
+	_tail = entry;
 	entry->next = nullptr;
-	++count;
+	++_count;
 
 	return result;
 }
 
 void NodeList::addAll(NodeList *other) {
-	for (NodeListEntry *entry = other->head; entry; entry = entry->next)
+	for (NodeListEntry *entry = other->_head; entry; entry = entry->next)
 		addUnique(entry->item);
 }
 
@@ -4799,7 +4778,7 @@ int NodeList::addUnique(void *item) {
 	if (find(item))
 		return 1;
 
-	if (!storage) {
+	if (!_storage) {
 		NodeListEntry *entry = new NodeListEntry();
 
 		entry->item = item;
@@ -4808,12 +4787,12 @@ int NodeList::addUnique(void *item) {
 		return 1;
 	}
 
-	if (used == capacity)
+	if (_used == _capacity)
 		return 0;
 
-	NodeListEntry *entry = &storage[used];
+	NodeListEntry *entry = &_storage[_used];
 
-	++used;
+	++_used;
 	entry->item = item;
 	linkNode(entry);
 
@@ -4821,7 +4800,7 @@ int NodeList::addUnique(void *item) {
 }
 
 void *NodeList::find(void *item) {
-	NodeListEntry *entry = head;
+	NodeListEntry *entry = _head;
 
 	if (!entry)
 		return nullptr;
@@ -4837,36 +4816,36 @@ void *NodeList::find(void *item) {
 }
 
 int NodeList::reset() {
-	count = 0;
-	tail = nullptr;
-	head = nullptr;
-	used = 0;
+	_count = 0;
+	_tail = nullptr;
+	_head = nullptr;
+	_used = 0;
 
 	return 0;
 }
 
-int NodeList::sort(int mode, int (*compare)(const void *, const void *)) {
-	if (!count)
+int NodeList::sort(int mode, int (*compare)(const void *left, const void *right)) {
+	if (!_count)
 		return mode;
 
-	NodeListEntry **base = new NodeListEntry *[count];
+	NodeListEntry **base = new NodeListEntry *[_count];
 	int32 collected = 0;
-	int32 total = count;
+	int32 total = _count;
 
-	for (NodeListEntry *entry = head; entry; entry = entry->next) {
+	for (NodeListEntry *entry = _head; entry; entry = entry->next) {
 		if (collected < total)
 			base[collected] = entry;
 
 		++collected;
 	}
 
-	if (count != collected) {
-		warning("NodeList::sort(): nodes differ %d %d", count, collected);
+	if (_count != collected) {
+		warning("NodeList::sort(): nodes differ %d %d", _count, collected);
 
 		for (int32 i = 0; i < collected && i < total; ++i) {
 			ObjectNode *object = static_cast<ObjectNode *>(base[i]->item);
 
-			warning("NodeList::sort(): [%d] %s", i, object ? object->name : "");
+			warning("NodeList::sort(): [%d] %s", i, object ? object->_name : "");
 		}
 
 		if (collected < total)
@@ -4878,7 +4857,7 @@ int NodeList::sort(int mode, int (*compare)(const void *, const void *)) {
 
 	for (int32 i = 0; i < total; ++i) {
 		linkNode(base[i]);
-		++used;
+		++_used;
 	}
 
 	delete[] base;
@@ -4886,9 +4865,9 @@ int NodeList::sort(int mode, int (*compare)(const void *, const void *)) {
 	return 0;
 }
 
-int NodeList::compareByName(int mode, void **a, void **b) {
-	NodeListEntry *first = static_cast<NodeListEntry *>(*a);
-	NodeListEntry *second = static_cast<NodeListEntry *>(*b);
+int NodeList::compareByName(int mode, void **firstSlot, void **secondSlot) {
+	NodeListEntry *first = static_cast<NodeListEntry *>(*firstSlot);
+	NodeListEntry *second = static_cast<NodeListEntry *>(*secondSlot);
 	const char *secondName = ListNode::getName(second->item, mode);
 	const char *firstName = ListNode::getName(first->item, mode);
 
@@ -4901,7 +4880,7 @@ int NodeList::compareByName(int mode, void **a, void **b) {
 	return scumm_stricmp(firstName, secondName);
 }
 
-void NodeList::sortPointers(void **base, int32 count, int mode, int (*compare)(const void *, const void *)) {
+void NodeList::sortPointers(void **base, int32 count, int mode, int (*compare)(const void *left, const void *right)) {
 	int32 lowStack[30];
 	int32 highStack[30];
 	int32 stackSize = 0;
@@ -4918,11 +4897,11 @@ void NodeList::sortPointers(void **base, int32 count, int mode, int (*compare)(c
 			while (high > low) {
 				int32 maximum = low;
 
-				for (int32 p = low + 1; p <= high; ++p) {
-					int comparison = compare ? compare(&base[p], &base[maximum]) : compareByName(mode, &base[p], &base[maximum]);
+				for (int32 candidate = low + 1; candidate <= high; ++candidate) {
+					int comparison = compare ? compare(&base[candidate], &base[maximum]) : compareByName(mode, &base[candidate], &base[maximum]);
 
 					if (comparison > 0)
-						maximum = p;
+						maximum = candidate;
 				}
 
 				void *swap = base[maximum];
@@ -5020,7 +4999,7 @@ int NodeList::fillFromSet(void *set, int mode) {
 	reserve(objects->count);
 
 	if (mode == 0 || mode == kTagBody || mode == kTagMesh || mode == kTagSensorSet) {
-		for (ObjectNode *node = objects->head; node; node = node->nextLink)
+		for (ObjectNode *node = objects->head; node; node = node->_nextLink)
 			addUnique(node);
 	}
 
@@ -5030,10 +5009,10 @@ int NodeList::fillFromSet(void *set, int mode) {
 int NodeList::copyFrom(NodeList *source) {
 	reset();
 
-	int result = reserve(source->count);
+	int result = reserve(source->_count);
 
 	if (result) {
-		for (NodeListEntry *entry = source->head; entry; entry = entry->next)
+		for (NodeListEntry *entry = source->_head; entry; entry = entry->next)
 			addUnique(entry->item);
 
 		return 1;
@@ -5043,7 +5022,7 @@ int NodeList::copyFrom(NodeList *source) {
 }
 
 void *NodeList::findByName(const char *objectName, int mode) {
-	NodeListEntry *entry = head;
+	NodeListEntry *entry = _head;
 
 	if (!entry)
 		return nullptr;
@@ -5070,7 +5049,7 @@ void *NodeList::findByName(const char *objectName, int mode) {
 }
 
 int NodeList::fillByPattern(NodeList *source, const char *pattern, int mode) {
-	reserve(count);
+	reserve(_count);
 	reset();
 	source->beginMatch(pattern, mode);
 
@@ -5086,45 +5065,45 @@ int NodeList::beginMatch(const char *pattern, int mode) {
 	if (!pattern)
 		text = "*";
 
-	tokenizer.openText(text, -1);
-	tokenizer.flags &= ~8u;
-	matchWildcard = text;
-	matchEntry = nullptr;
+	_tokenizer.openText(text, -1);
+	_tokenizer._flags &= ~8u;
+	_matchWildcard = text;
+	_matchEntry = nullptr;
 
 	return 1;
 }
 
 void *NodeList::nextMatch(int mode) {
 	while (true) {
-		NodeListEntry *entry = matchEntry;
+		NodeListEntry *entry = _matchEntry;
 
 		if (!entry) {
-			if (tokenizer.getToken(0, matchPattern) < 0)
+			if (_tokenizer.getToken(0, _matchPattern) < 0)
 				return nullptr;
 
-			void *result = findByName(matchPattern, mode);
+			void *result = findByName(_matchPattern, mode);
 
 			if (result)
 				return result;
 
-			if (!containsChar(matchPattern, '*'))
+			if (!containsChar(_matchPattern, '*'))
 				continue;
 
-			entry = head;
-			matchEntry = entry;
+			entry = _head;
+			_matchEntry = entry;
 		}
 
 		if (!entry) {
 			warning("NodeList::nextMatch(): empty list");
 
-			matchEntry = nullptr;
+			_matchEntry = nullptr;
 
 			continue;
 		}
 
 		const char *entryName = ListNode::getName(entry->item, mode);
 
-		matchEntry = entry->next;
+		_matchEntry = entry->next;
 
 		if (!entryName) {
 			warning("NodeList::nextMatch(): unknown key kind %d", mode);
@@ -5132,7 +5111,7 @@ void *NodeList::nextMatch(int mode) {
 			continue;
 		}
 
-		if (!compareWildcardIgnoreCase(matchPattern, const_cast<char *>(entryName)))
+		if (!compareWildcardIgnoreCase(_matchPattern, const_cast<char *>(entryName)))
 			return entry;
 	}
 }
@@ -5143,7 +5122,7 @@ char *ListNode::getName(void *item, int kind) {
 
 	if (kind == kTagMesh || kind == kTagMaterial || kind == kTagCamera || kind == kTagLight
 			|| kind == kTagSensorSet || kind == kTagBody || kind == 0)
-		return static_cast<ObjectNode *>(item)->name;
+		return static_cast<ObjectNode *>(item)->_name;
 
 	return nullptr;
 }
@@ -5157,47 +5136,47 @@ Body *Scene::cloneBody(Body *source, char *newName, char *clonePrefix, Body *tar
 		return nullptr;
 	}
 
-	for (ObjectNode *node = source->parts.head; node; node = node->nextLink) {
+	for (ObjectNode *node = source->_parts.head; node; node = node->_nextLink) {
 		BodyPart *part = static_cast<BodyPart *>(node);
 
-		if (part->kindTag != kTagDummyPart)
+		if (part->_kindTag != kTagDummyPart)
 			part->cloneInto(this, clonePrefix);
 	}
 
 	rebuildMeshLists();
 	source->cloneParts(this, clonePrefix, clone);
-	clone->sensorSets.reserve(source->sensorSets.count);
-	clone->sensorSets.reset();
+	clone->_sensorSets.reserve(source->_sensorSets._count);
+	clone->_sensorSets.reset();
 
-	for (NodeListEntry *entry = source->sensorSets.head; entry; entry = entry->next) {
+	for (NodeListEntry *entry = source->_sensorSets._head; entry; entry = entry->next) {
 		SensorSet *original = static_cast<SensorSet *>(entry->item);
 
 		if (!original)
 			break;
 
-		char *setName = makeCloneName(api, original->name, clonePrefix);
+		char *setName = makeCloneName(_api, original->_name, clonePrefix);
 		SensorSet *set = createSensorSet(setName);
 
-		set->holder = clone;
-		set->state = 0;
-		set->userPointer = nullptr;
-		set->collider = nullptr;
-		set->callback = nullptr;
-		set->flags = original->flags;
-		set->meshes.reserve(original->meshes.count);
-		set->meshes.reset();
+		set->_holder = clone;
+		set->_state = 0;
+		set->_userPointer = nullptr;
+		set->_collider = nullptr;
+		set->_callback = nullptr;
+		set->_flags = original->_flags;
+		set->_meshes.reserve(original->_meshes._count);
+		set->_meshes.reset();
 
-		for (NodeListEntry *meshEntry = original->meshes.head; meshEntry; meshEntry = meshEntry->next) {
+		for (NodeListEntry *meshEntry = original->_meshes._head; meshEntry; meshEntry = meshEntry->next) {
 			Mesh *originalMesh = static_cast<Mesh *>(meshEntry->item);
 
 			if (!originalMesh)
 				break;
 
-			char *meshName = makeCloneName(api, originalMesh->name, clonePrefix);
+			char *meshName = makeCloneName(_api, originalMesh->_name, clonePrefix);
 			Mesh *found = nullptr;
 
-			for (ObjectNode *node = meshes.head; node; node = node->nextLink) {
-				if (scumm_stricmp(meshName, node->name) == 0) {
+			for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
+				if (scumm_stricmp(meshName, node->_name) == 0) {
 					found = static_cast<Mesh *>(node);
 
 					break;
@@ -5205,29 +5184,29 @@ Body *Scene::cloneBody(Body *source, char *newName, char *clonePrefix, Body *tar
 			}
 
 			if (!found) {
-				api->debugLog.showMessage("Errore Cloning %s : Sensor %s non trovato per %s", clone->name, meshName, originalMesh->name);
+				_api->_debugLog.showMessage("Errore Cloning %s : Sensor %s non trovato per %s", clone->_name, meshName, originalMesh->_name);
 
 				return clone;
 			}
 
-			set->meshes.addUnique(found);
+			set->_meshes.addUnique(found);
 		}
 
-		clone->sensorSets.addUnique(set);
+		clone->_sensorSets.addUnique(set);
 	}
 
-	bodies.append(clone);
+	_bodies.append(clone);
 	rebuildBodyList();
-	physicsEnv->rebuildLists(this);
+	_physicsEnv->rebuildLists(this);
 
 	return clone;
 }
 
 Property *Scene::findProperty(const char *propertyName) {
-	if (!blockList1136.count)
+	if (!_properties._count)
 		initProperties();
 
-	return static_cast<Property *>(blockList1136.find(propertyName, kListStringNoCase));
+	return static_cast<Property *>(_properties.find(propertyName, kListStringNoCase));
 }
 
 void Scene::initProperties() {

@@ -197,7 +197,7 @@ void TinyGlTexture::upload(int32 variant) {
 		return;
 	}
 
-	Common::Array<uint8> pixels((uint32)(width * height * 4));
+	Common::Array<uint8> pixels((uint32)(_width * _height * 4));
 
 	convertToRgba(&pixels[0]);
 	_glDevice->activate();
@@ -212,7 +212,7 @@ void TinyGlTexture::upload(int32 variant) {
 
 	tglTexParameteri(TGL_TEXTURE_2D, TGL_TEXTURE_MIN_FILTER, filter);
 	tglTexParameteri(TGL_TEXTURE_2D, TGL_TEXTURE_MAG_FILTER, filter);
-	tglTexImage2D(TGL_TEXTURE_2D, 0, TGL_RGBA, width, height, 0, TGL_RGBA, TGL_UNSIGNED_BYTE, &pixels[0]);
+	tglTexImage2D(TGL_TEXTURE_2D, 0, TGL_RGBA, _width, _height, 0, TGL_RGBA, TGL_UNSIGNED_BYTE, &pixels[0]);
 }
 
 TinyGlDevice::TinyGlDevice() {

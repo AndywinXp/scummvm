@@ -37,8 +37,6 @@
 
 namespace ZeroComico {
 
-namespace {
-
 const double kHalfPi = 1.570796326794897;
 const double kPi = 3.141592653589793;
 const int kStateDie = 64;
@@ -61,23 +59,21 @@ const int kPathBufferSize = 1024;
 const int kLongPathBufferSize = 2048;
 const int kTextBufferSize = 256;
 
-}
-
 ScriptInstruction *ScriptCommands::skipBlock(ScriptInstruction *instr) {
 	int depth = 0;
 
-	for (ScriptInstruction *scan = instr->next; scan; scan = scan->next) {
-		if (scan->command->handler == cmdElse && !depth) {
-			return scan->next;
+	for (ScriptInstruction *scan = instr->_next; scan; scan = scan->_next) {
+		if (scan->_command->_handler == cmdElse && !depth) {
+			return scan->_next;
 		}
 
-		if ((scan->command->blockFlag & 1) != 0) {
+		if ((scan->_command->_blockFlag & 1) != 0) {
 			++depth;
 		}
 
-		if (scan->command->handler == cmdEndif) {
+		if (scan->_command->_handler == cmdEndif) {
 			if (!depth) {
-				return scan->next;
+				return scan->_next;
 			}
 
 			--depth;
@@ -92,25 +88,25 @@ void ScriptCommands::registerCmdTest() {
 }
 
 ScriptInstruction *ScriptCommands::cmdTest(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
 
-	scriptEngine->condition = 0;
-	scriptEngine->prevCondition = 0;
-	scriptEngine->conditionMode = 0;
-	return instr->next;
+	scriptEngine->_condition = 0;
+	scriptEngine->_prevCondition = 0;
+	scriptEngine->_conditionMode = 0;
+	return instr->_next;
 }
 
-void ScriptCommands::combineCondition() {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
-	int result = scriptEngine->condition;
+void ScriptCommands::combineCondition(ScriptCode *script) {
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
+	int result = scriptEngine->_condition;
 
-	if (scriptEngine->conditionMode == 1) {
-		result = scriptEngine->prevCondition && scriptEngine->condition;
-	} else if (scriptEngine->conditionMode == 2) {
-		result = scriptEngine->prevCondition || scriptEngine->condition;
+	if (scriptEngine->_conditionMode == 1) {
+		result = scriptEngine->_prevCondition && scriptEngine->_condition;
+	} else if (scriptEngine->_conditionMode == 2) {
+		result = scriptEngine->_prevCondition || scriptEngine->_condition;
 	}
 
-	scriptEngine->condition = result;
+	scriptEngine->_condition = result;
 }
 
 void ScriptCommands::registerCmdTestEq() {
@@ -118,12 +114,12 @@ void ScriptCommands::registerCmdTestEq() {
 }
 
 ScriptInstruction *ScriptCommands::cmdTestEq(ScriptCode *script, ScriptInstruction *instr) {
-	float first = instr->args[0].getNumber();
-	float second = instr->args[1].getNumber();
+	float first = instr->_args[0].getNumber();
+	float second = instr->_args[1].getNumber();
 
-	g_engine->scriptEngine->condition = first == second;
-	combineCondition();
-	return instr->next;
+	script->_engine->_scriptEngine->_condition = first == second;
+	combineCondition(script);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdTestNotEq() {
@@ -131,12 +127,12 @@ void ScriptCommands::registerCmdTestNotEq() {
 }
 
 ScriptInstruction *ScriptCommands::cmdTestNotEq(ScriptCode *script, ScriptInstruction *instr) {
-	float first = instr->args[0].getNumber();
-	float second = instr->args[1].getNumber();
+	float first = instr->_args[0].getNumber();
+	float second = instr->_args[1].getNumber();
 
-	g_engine->scriptEngine->condition = first != second;
-	combineCondition();
-	return instr->next;
+	script->_engine->_scriptEngine->_condition = first != second;
+	combineCondition(script);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdTestLess() {
@@ -144,12 +140,12 @@ void ScriptCommands::registerCmdTestLess() {
 }
 
 ScriptInstruction *ScriptCommands::cmdTestLess(ScriptCode *script, ScriptInstruction *instr) {
-	float first = instr->args[0].getNumber();
-	float second = instr->args[1].getNumber();
+	float first = instr->_args[0].getNumber();
+	float second = instr->_args[1].getNumber();
 
-	g_engine->scriptEngine->condition = first < second;
-	combineCondition();
-	return instr->next;
+	script->_engine->_scriptEngine->_condition = first < second;
+	combineCondition(script);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdTestGreater() {
@@ -157,12 +153,12 @@ void ScriptCommands::registerCmdTestGreater() {
 }
 
 ScriptInstruction *ScriptCommands::cmdTestGreater(ScriptCode *script, ScriptInstruction *instr) {
-	float first = instr->args[0].getNumber();
-	float second = instr->args[1].getNumber();
+	float first = instr->_args[0].getNumber();
+	float second = instr->_args[1].getNumber();
 
-	g_engine->scriptEngine->condition = first > second;
-	combineCondition();
-	return instr->next;
+	script->_engine->_scriptEngine->_condition = first > second;
+	combineCondition(script);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdAnd() {
@@ -170,11 +166,11 @@ void ScriptCommands::registerCmdAnd() {
 }
 
 ScriptInstruction *ScriptCommands::cmdAnd(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
 
-	scriptEngine->prevCondition = scriptEngine->condition;
-	scriptEngine->conditionMode = 1;
-	return instr->next;
+	scriptEngine->_prevCondition = scriptEngine->_condition;
+	scriptEngine->_conditionMode = 1;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdOr() {
@@ -182,11 +178,11 @@ void ScriptCommands::registerCmdOr() {
 }
 
 ScriptInstruction *ScriptCommands::cmdOr(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
 
-	scriptEngine->prevCondition = scriptEngine->condition;
-	scriptEngine->conditionMode = 2;
-	return instr->next;
+	scriptEngine->_prevCondition = scriptEngine->_condition;
+	scriptEngine->_conditionMode = 2;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdIfTest() {
@@ -194,8 +190,8 @@ void ScriptCommands::registerCmdIfTest() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfTest(ScriptCode *script, ScriptInstruction *instr) {
-	if (g_engine->scriptEngine->condition) {
-		return instr->next;
+	if (script->_engine->_scriptEngine->_condition) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -206,13 +202,13 @@ void ScriptCommands::registerCmdGetMouse() {
 }
 
 ScriptInstruction *ScriptCommands::cmdGetMouse(ScriptCode *script, ScriptInstruction *instr) {
-	ZeroComicoEngine *engine = g_engine;
+	ZeroComicoEngine *engine = script->_engine;
 
-	instr->args[0].setNumber((float)((double)(100 * engine->mouseX) / (double)engine->lucifer->displayWidth));
-	instr->args[1].setNumber((float)((double)(100 * engine->mouseY) / (double)engine->lucifer->displayHeight));
-	instr->args[2].setNumber((float)engine->mouseButtonA);
-	instr->args[3].setNumber((float)engine->mouseButtonB);
-	return instr->next;
+	instr->_args[0].setNumber((float)((double)(100 * engine->_mouseX) / (double)engine->_lucifer->_displayWidth));
+	instr->_args[1].setNumber((float)((double)(100 * engine->_mouseY) / (double)engine->_lucifer->_displayHeight));
+	instr->_args[2].setNumber((float)engine->_mouseButtonLeft);
+	instr->_args[3].setNumber((float)engine->_mouseButtonRight);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSelMouse() {
@@ -220,15 +216,15 @@ void ScriptCommands::registerCmdSelMouse() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSelMouse(ScriptCode *script, ScriptInstruction *instr) {
-	ZeroComicoEngine *engine = g_engine;
-	float percentX = (float)((double)(100 * engine->mouseX) / (double)engine->lucifer->displayWidth);
-	float percentY = (float)((double)(100 * engine->mouseY) / (double)engine->lucifer->displayHeight);
-	float centerX = instr->args[0].getNumber();
-	float centerY = instr->args[1].getNumber();
-	float halfSize = instr->args[2].getNumber();
+	ZeroComicoEngine *engine = script->_engine;
+	float percentX = (float)((double)(100 * engine->_mouseX) / (double)engine->_lucifer->_displayWidth);
+	float percentY = (float)((double)(100 * engine->_mouseY) / (double)engine->_lucifer->_displayHeight);
+	float centerX = instr->_args[0].getNumber();
+	float centerY = instr->_args[1].getNumber();
+	float halfSize = instr->_args[2].getNumber();
 
-	engine->scriptEngine->condition = engine->mouseButtonA && centerX - halfSize < percentX && centerX + halfSize > percentX && centerY - halfSize < percentY && centerY + halfSize > percentY;
-	return instr->next;
+	engine->_scriptEngine->_condition = engine->_mouseButtonLeft && centerX - halfSize < percentX && centerX + halfSize > percentX && centerY - halfSize < percentY && centerY + halfSize > percentY;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPlayOpenCut() {
@@ -236,17 +232,17 @@ void ScriptCommands::registerCmdPlayOpenCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPlayOpenCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(g_engine->cutList->list.find(instr->args[0].getString()));
+	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
 	if (!cut) {
-		g_engine->debugLog->fatalError("Cut Scene %s do not exist!", instr->args[0].getString());
-		return instr->next;
+		script->_engine->_debugLog->fatalError("Cut Scene %s do not exist!", instr->_args[0].getString());
+		return instr->_next;
 	}
 
-	cut->paused = 0;
-	cut->mode = 2;
-	cut->flags |= 1;
+	cut->_paused = 0;
+	cut->_mode = 2;
+	cut->_flags |= 1;
 	Cut::start(cut, instr, 0, 0);
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetOpenCut() {
@@ -254,15 +250,15 @@ void ScriptCommands::registerCmdSetOpenCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetOpenCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(g_engine->cutList->list.find(instr->args[0].getString()));
+	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
 	if (!cut) {
-		warning("ScriptCommands::cmdSetOpenCut(): cut scene '%s' does not exist", instr->args[0].getString());
-		return instr->next;
+		warning("ScriptCommands::cmdSetOpenCut(): cut scene '%s' does not exist", instr->_args[0].getString());
+		return instr->_next;
 	}
 
-	cut->mode = 2;
-	cut->flags |= 1;
-	return instr->next;
+	cut->_mode = 2;
+	cut->_flags |= 1;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPlayCut() {
@@ -270,15 +266,15 @@ void ScriptCommands::registerCmdPlayCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPlayCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(g_engine->cutList->list.find(instr->args[0].getString()));
+	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
 	if (!cut) {
-		g_engine->debugLog->fatalError("Cut Scene %s non esiste!", instr->args[0].getString());
-		return instr->next;
+		script->_engine->_debugLog->fatalError("Cut Scene %s non esiste!", instr->_args[0].getString());
+		return instr->_next;
 	}
 
-	cut->paused = 0;
+	cut->_paused = 0;
 	Cut::start(cut, instr, 0, 0);
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPlayOpenCutS() {
@@ -286,17 +282,17 @@ void ScriptCommands::registerCmdPlayOpenCutS() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPlayOpenCutS(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(g_engine->cutList->list.find(instr->args[0].getString()));
+	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
 	if (!cut) {
-		g_engine->debugLog->fatalError("Cut Scene %s non esiste!", instr->args[0].getString());
-		return instr->next;
+		script->_engine->_debugLog->fatalError("Cut Scene %s non esiste!", instr->_args[0].getString());
+		return instr->_next;
 	}
 
-	cut->paused = 0;
-	cut->mode = 2;
-	cut->flags |= 1;
+	cut->_paused = 0;
+	cut->_mode = 2;
+	cut->_flags |= 1;
 	Cut::start(cut, instr, 0, 1);
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPlayCutS() {
@@ -304,15 +300,15 @@ void ScriptCommands::registerCmdPlayCutS() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPlayCutS(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(g_engine->cutList->list.find(instr->args[0].getString()));
+	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
 	if (!cut) {
-		g_engine->debugLog->fatalError("Cut Scene %s non esiste!", instr->args[0].getString());
-		return instr->next;
+		script->_engine->_debugLog->fatalError("Cut Scene %s non esiste!", instr->_args[0].getString());
+		return instr->_next;
 	}
 
-	cut->flags |= 1;
+	cut->_flags |= 1;
 	Cut::start(cut, instr, 0, 1);
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdLoopCut() {
@@ -320,15 +316,15 @@ void ScriptCommands::registerCmdLoopCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdLoopCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(g_engine->cutList->list.find(instr->args[0].getString()));
+	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
 	if (!cut) {
-		g_engine->debugLog->fatalError("Cut Scene %s non esiste!", instr->args[0].getString());
-		return instr->next;
+		script->_engine->_debugLog->fatalError("Cut Scene %s non esiste!", instr->_args[0].getString());
+		return instr->_next;
 	}
 
-	cut->flags |= 1;
+	cut->_flags |= 1;
 	Cut::start(cut, instr, 1, 0);
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdHideCut() {
@@ -336,21 +332,21 @@ void ScriptCommands::registerCmdHideCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdHideCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(g_engine->cutList->list.find(instr->args[0].getString()));
+	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
 	if (!cut) {
-		warning("ScriptCommands::cmdHideCut(): cut scene '%s' does not exist", instr->args[0].getString());
-		return instr->next;
+		warning("ScriptCommands::cmdHideCut(): cut scene '%s' does not exist", instr->_args[0].getString());
+		return instr->_next;
 	}
 
-	cut->bodySet->beginIterate(0, 0);
+	cut->_bodySet->beginIterate(0, 0);
 
-	for (Entity *entity = cut->bodySet->next(); entity; entity = cut->bodySet->next()) {
+	for (Entity *entity = cut->_bodySet->next(); entity; entity = cut->_bodySet->next()) {
 		entity->setStateFlag(8, 1);
 		entity->setVisibility(4, 1);
 	}
 
-	cut->paused = 1;
-	return instr->next;
+	cut->_paused = 1;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPauseCut() {
@@ -358,20 +354,20 @@ void ScriptCommands::registerCmdPauseCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPauseCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(g_engine->cutList->list.find(instr->args[0].getString()));
+	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
 	if (!cut) {
-		warning("ScriptCommands::cmdPauseCut(): cut scene '%s' does not exist", instr->args[0].getString());
-		return instr->next;
+		warning("ScriptCommands::cmdPauseCut(): cut scene '%s' does not exist", instr->_args[0].getString());
+		return instr->_next;
 	}
 
-	cut->bodySet->beginIterate(0, 0);
+	cut->_bodySet->beginIterate(0, 0);
 
-	for (Entity *entity = cut->bodySet->next(); entity; entity = cut->bodySet->next()) {
+	for (Entity *entity = cut->_bodySet->next(); entity; entity = cut->_bodySet->next()) {
 		entity->setStateFlag(8, 1);
 	}
 
-	cut->paused = 1;
-	return instr->next;
+	cut->_paused = 1;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdUnhideCut() {
@@ -379,21 +375,21 @@ void ScriptCommands::registerCmdUnhideCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdUnhideCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(g_engine->cutList->list.find(instr->args[0].getString()));
+	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
 	if (!cut) {
-		warning("ScriptCommands::cmdUnhideCut(): cut scene '%s' does not exist", instr->args[0].getString());
-		return instr->next;
+		warning("ScriptCommands::cmdUnhideCut(): cut scene '%s' does not exist", instr->_args[0].getString());
+		return instr->_next;
 	}
 
-	cut->bodySet->beginIterate(0, 0);
+	cut->_bodySet->beginIterate(0, 0);
 
-	for (Entity *entity = cut->bodySet->next(); entity; entity = cut->bodySet->next()) {
+	for (Entity *entity = cut->_bodySet->next(); entity; entity = cut->_bodySet->next()) {
 		entity->setStateFlag(8, 0);
 		entity->setVisibility(4, 0);
 	}
 
-	cut->paused = 0;
-	return instr->next;
+	cut->_paused = 0;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdWaitCut() {
@@ -401,7 +397,7 @@ void ScriptCommands::registerCmdWaitCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdWaitCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(g_engine->cutList->list.find(instr->args[0].getString()));
+	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
 	return Cut::run(cut, instr, 1, 0);
 }
 
@@ -410,13 +406,13 @@ void ScriptCommands::registerCmdRunCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdRunCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(g_engine->cutList->list.find(instr->args[0].getString()));
+	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
 	if (!cut) {
-		warning("ScriptCommands::cmdRunCut(): cut scene '%s' does not exist", instr->args[0].getString());
-		return instr->next;
+		warning("ScriptCommands::cmdRunCut(): cut scene '%s' does not exist", instr->_args[0].getString());
+		return instr->_next;
 	}
 
-	cut->flags |= 1;
+	cut->_flags |= 1;
 	return Cut::run(cut, instr, 0, 0);
 }
 
@@ -425,7 +421,7 @@ void ScriptCommands::registerCmdStopCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdStopCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(g_engine->cutList->list.find(instr->args[0].getString()));
+	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
 	return Cut::run(cut, instr, 0, 1);
 }
 
@@ -434,17 +430,17 @@ void ScriptCommands::registerCmdGiveLifeToChar() {
 }
 
 ScriptInstruction *ScriptCommands::cmdGiveLifeToChar(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	if (character->entity) {
-		g_engine->world.scene->show(character->entity, 1);
-		character->entity->playAnim(character->slots[0].animIndex[0], 0);
-		character->state = 0;
-		character->lastStepKey = -1;
-		character->flags |= kCharacterFlagVisible;
-		character->state = 0;
+	Character *character = instr->_args[0].getCharacter();
+	if (character->_entity) {
+		script->_engine->_world._scene->show(character->_entity, 1);
+		character->_entity->playAnim(character->_slots[0]._animIndex[0], 0);
+		character->_state = 0;
+		character->_lastStepKey = -1;
+		character->_flags |= kCharacterFlagVisible;
+		character->_state = 0;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdBreakLifeToChar() {
@@ -452,16 +448,16 @@ void ScriptCommands::registerCmdBreakLifeToChar() {
 }
 
 ScriptInstruction *ScriptCommands::cmdBreakLifeToChar(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	if (character->entity) {
-		g_engine->world.scene->hide(character->entity);
-		character->flags &= ~kCharacterFlagVisible;
-		character->state = kStateDie;
-		character->hideSensorSet(&character->animSet->defaultEvents);
-		character->hideSensorSet(&character->animSet->animEventLists[character->sensorAnimIndex]);
+	Character *character = instr->_args[0].getCharacter();
+	if (character->_entity) {
+		script->_engine->_world._scene->hide(character->_entity);
+		character->_flags &= ~kCharacterFlagVisible;
+		character->_state = kStateDie;
+		character->hideSensorSet(&character->_animSet->_defaultEvents);
+		character->hideSensorSet(&character->_animSet->_animEventLists[character->_sensorAnimIndex]);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSubEnergy() {
@@ -469,51 +465,51 @@ void ScriptCommands::registerCmdSubEnergy() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSubEnergy(ScriptCode *script, ScriptInstruction *instr) {
-	ZeroComicoEngine *engine = g_engine;
-	Character *character = instr->character;
+	ZeroComicoEngine *engine = script->_engine;
+	Character *character = instr->_character;
 	float multiplier = 1.0f;
 	int chance = 0;
 
-	if (character->lastAttacker) {
-		multiplier = character->lastAttacker->powerMul;
+	if (character->_lastAttacker) {
+		multiplier = character->_lastAttacker->_powerMul;
 	}
 
-	float damage = (float)((double)instr->args[0].getInteger() * multiplier);
+	float damage = (float)((double)instr->_args[0].getInteger() * multiplier);
 
-	character->energy = character->energy - damage;
+	character->_energy = character->_energy - damage;
 
-	if (character->skipHitJump != -1.0f) {
-		chance = (int)(engine->frand() * character->skipHitJump);
+	if (character->_skipHitJump != -1.0f) {
+		chance = (int)(engine->frand() * character->_skipHitJump);
 	}
 
-	if (character->skipHitJump == -1.0f || !chance) {
-		AnimTableEntry *records = static_cast<AnimTableEntry *>(character->animSet->animRecords);
+	if (character->_skipHitJump == -1.0f || !chance) {
+		AnimTableEntry *records = static_cast<AnimTableEntry *>(character->_animSet->_animRecords);
 		if (records) {
-			int unused;
-			int position = character->animSet->entity->getAnimPosition(&unused);
+			int animFrame;
+			int position = character->_animSet->_entity->getAnimPosition(&animFrame);
 
-			character->pushFrames = records[position].frameCount;
+			character->_pushFrames = records[position].frameCount;
 		} else {
-			character->pushFrames = 15;
+			character->_pushFrames = 15;
 		}
 
 		float distance;
 
-		if (instr->args[1].getFloat() == -1.0f) {
+		if (instr->_args[1].getFloat() == -1.0f) {
 			float defaultMeters = (float)((double)multiplier * 0.2);
 
 			distance = engine->metersToUnits(defaultMeters);
 		} else {
-			float meters = instr->args[1].getFloat() * multiplier;
+			float meters = instr->_args[1].getFloat() * multiplier;
 
 			distance = engine->metersToUnits(meters);
 		}
 
-		character->pushStep = (float)((double)distance / (double)character->pushFrames);
+		character->_pushStep = (float)((double)distance / (double)character->_pushFrames);
 
-		if (!character->lastAttacker) {
+		if (!character->_lastAttacker) {
 			warning("ScriptCommands::cmdSubEnergy(): no attacker");
-			return instr->next;
+			return instr->_next;
 		}
 
 		Vec3 forward;
@@ -522,19 +518,19 @@ ScriptInstruction *ScriptCommands::cmdSubEnergy(ScriptCode *script, ScriptInstru
 		Vec3 sum;
 		Vec3 half;
 
-		character->entity->getForwardVector(&forward);
-		character->lastAttacker->entity->getForwardVector(&attackerForward);
+		character->_entity->getForwardVector(&forward);
+		character->_lastAttacker->_entity->getForwardVector(&attackerForward);
 		attackerForward = *Vec3::scale(&scaled, -1.0f, &attackerForward);
 		if (Vec3::dot(&attackerForward, &forward) < 0.0f) {
 			forward = *Vec3::scale(&scaled, -1.0f, &forward);
 		}
 
-		forward.y = 0.0f;
-		attackerForward.y = 0.0f;
-		character->pushDirection = *Vec3::scale(&half, Vec3::add(&sum, &attackerForward, &forward), 0.5f);
+		forward._y = 0.0f;
+		attackerForward._y = 0.0f;
+		character->_pushDirection = *Vec3::scale(&half, Vec3::add(&sum, &attackerForward, &forward), 0.5f);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdResetEnergy() {
@@ -542,8 +538,8 @@ void ScriptCommands::registerCmdResetEnergy() {
 }
 
 ScriptInstruction *ScriptCommands::cmdResetEnergy(ScriptCode *script, ScriptInstruction *instr) {
-	instr->character->energy = instr->character->maxEnergy;
-	return instr->next;
+	instr->_character->_energy = instr->_character->_maxEnergy;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdHitPlay() {
@@ -551,31 +547,31 @@ void ScriptCommands::registerCmdHitPlay() {
 }
 
 ScriptInstruction *ScriptCommands::cmdHitPlay(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->character;
+	Character *character = instr->_character;
 	if (!character) {
-		g_engine->debugLog->logError("Character for hitplay non trovato");
-		return instr->next;
+		script->_engine->_debugLog->logError("Character for hitplay non trovato");
+		return instr->_next;
 	}
 
-	Entity *entity = character->animSet->entity;
+	Entity *entity = character->_animSet->_entity;
 	if (!entity) {
-		g_engine->debugLog->logError("Entity for hitplay non trovato");
-		return instr->next;
+		script->_engine->_debugLog->logError("Entity for hitplay non trovato");
+		return instr->_next;
 	}
 
-	if ((double)character->sensorAngle <= kHalfPi) {
-		entity->playAnim(instr->args[1].getInteger(), 0);
+	if ((double)character->_sensorAngle <= kHalfPi) {
+		entity->playAnim(instr->_args[1].getInteger(), 0);
 	} else {
-		entity->playAnim(instr->args[0].getInteger(), 0);
+		entity->playAnim(instr->_args[0].getInteger(), 0);
 	}
 
-	if (character->state != kStateDie) {
-		character->state = kStateHit;
+	if (character->_state != kStateDie) {
+		character->_state = kStateHit;
 	}
 
-	character->lastStepKey = -1;
-	instr->script->lastEntity = entity;
-	return instr->next;
+	character->_lastStepKey = -1;
+	instr->_script->_lastEntity = entity;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetState() {
@@ -583,18 +579,18 @@ void ScriptCommands::registerCmdSetState() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetState(ScriptCode *script, ScriptInstruction *instr) {
-	if (scumm_stricmp(instr->args[0].getString(), "Die") == 0) {
-		Character *character = instr->character;
+	if (scumm_stricmp(instr->_args[0].getString(), "Die") == 0) {
+		Character *character = instr->_character;
 		Vec3 position;
 
-		character->state = kStateDie;
-		character->lastStepKey = -1;
-		character->entity->getVector(&position, 0);
-		position.y = character->position.y + character->combatVector.y;
-		character->entity->setVector(&position, 0);
+		character->_state = kStateDie;
+		character->_lastStepKey = -1;
+		character->_entity->getVector(&position, 0);
+		position._y = character->_position._y + character->_combatVector._y;
+		character->_entity->setVector(&position, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdCSetState() {
@@ -602,19 +598,19 @@ void ScriptCommands::registerCmdCSetState() {
 }
 
 ScriptInstruction *ScriptCommands::cmdCSetState(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
+	Character *character = instr->_args[0].getCharacter();
 
-	if (scumm_stricmp(instr->args[1].getString(), "Die") == 0) {
+	if (scumm_stricmp(instr->_args[1].getString(), "Die") == 0) {
 		Vec3 position;
 
-		character->state = kStateDie;
-		character->lastStepKey = -1;
-		character->entity->getVector(&position, 0);
-		position.y = character->position.y + character->combatVector.y;
-		character->entity->setVector(&position, 0);
+		character->_state = kStateDie;
+		character->_lastStepKey = -1;
+		character->_entity->getVector(&position, 0);
+		position._y = character->_position._y + character->_combatVector._y;
+		character->_entity->setVector(&position, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetNextState() {
@@ -622,15 +618,15 @@ void ScriptCommands::registerCmdSetNextState() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetNextState(ScriptCode *script, ScriptInstruction *instr) {
-	if (scumm_stricmp(instr->args[0].getString(), "Die") == 0) {
-		instr->character->nextState = kStateDie;
+	if (scumm_stricmp(instr->_args[0].getString(), "Die") == 0) {
+		instr->_character->_nextState = kStateDie;
 	}
 
-	if (scumm_stricmp(instr->args[0].getString(), "Wait") == 0) {
-		instr->character->nextState = kStateWait;
+	if (scumm_stricmp(instr->_args[0].getString(), "Wait") == 0) {
+		instr->_character->_nextState = kStateWait;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdWalkTo() {
@@ -638,25 +634,25 @@ void ScriptCommands::registerCmdWalkTo() {
 }
 
 ScriptInstruction *ScriptCommands::cmdWalkTo(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	Shape *shape = static_cast<Shape *>(instr->world->shapes.find(instr->args[1].getString()));
+	Character *character = instr->_args[0].getCharacter();
+	Shape *shape = static_cast<Shape *>(instr->_world->_shapes.find(instr->_args[1].getString()));
 	if (!shape) {
-		g_engine->debugLog->logError("Shape %s non trovato!!!", instr->args[1].getString());
-		warning("ScriptCommands::cmdWalkTo(): shape '%s' not found", instr->args[1].getString());
-		return instr->next;
+		script->_engine->_debugLog->logError("Shape %s non trovato!!!", instr->_args[1].getString());
+		warning("ScriptCommands::cmdWalkTo(): shape '%s' not found", instr->_args[1].getString());
+		return instr->_next;
 	}
 
-	Vec3 target = shape->a;
+	Vec3 target = shape->_pointA;
 	if (character->isPointInsideRoom(target)) {
-		character->walkSlot = 10;
-		character->state = kStateWalk;
-		character->turnPending = 1;
-		character->nextState = 0;
-		character->entity->playAnim(0, 0);
-		character->startPath(target.x, target.y, target.z, 0);
+		character->_walkSlot = 10;
+		character->_state = kStateWalk;
+		character->_turnPending = 1;
+		character->_nextState = 0;
+		character->_entity->playAnim(0, 0);
+		character->startPath(target._x, target._y, target._z, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdIfLastHitInFront() {
@@ -664,8 +660,8 @@ void ScriptCommands::registerCmdIfLastHitInFront() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfLastHitInFront(ScriptCode *script, ScriptInstruction *instr) {
-	if ((double)instr->character->sensorAngle > kHalfPi) {
-		return instr->next;
+	if ((double)instr->_character->_sensorAngle > kHalfPi) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -676,8 +672,8 @@ void ScriptCommands::registerCmdIfCharInFigthState() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfCharInFigthState(ScriptCode *script, ScriptInstruction *instr) {
-	if ((instr->character->flags & kCharacterFlagFight) != 0) {
-		return instr->next;
+	if ((instr->_character->_flags & kCharacterFlagFight) != 0) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -688,7 +684,7 @@ void ScriptCommands::registerCmdContextSdef() {
 }
 
 ScriptInstruction *ScriptCommands::cmdContextSdef(ScriptCode *script, ScriptInstruction *instr) {
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdIfMainCharDistance() {
@@ -696,9 +692,9 @@ void ScriptCommands::registerCmdIfMainCharDistance() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfMainCharDistance(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->character;
-	if (g_engine->metersToUnits(instr->args[0].getFloat()) > character->distanceToMain) {
-		return instr->next;
+	Character *character = instr->_character;
+	if (script->_engine->metersToUnits(instr->_args[0].getFloat()) > character->_distanceToMain) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -709,28 +705,28 @@ void ScriptCommands::registerCmdSetAnimSet() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetAnimSet(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	AnimSet *animSet = static_cast<AnimSet *>(character->animSets.find(instr->args[1].getString()));
-	if (animSet && animSet != character->animSet) {
+	Character *character = instr->_args[0].getCharacter();
+	AnimSet *animSet = static_cast<AnimSet *>(character->_animSets.find(instr->_args[1].getString()));
+	if (animSet && animSet != character->_animSet) {
 		Vec3 position;
 
-		character->lastStepKey = -1;
-		character->entity->setStateFlag(1, 1);
+		character->_lastStepKey = -1;
+		character->_entity->setStateFlag(1, 1);
 
 		if (!character->setAnimSet(animSet)) {
-			g_engine->debugLog->logError("Can't set new animset %s for character %s", animSet->name, character->name);
+			script->_engine->_debugLog->logError("Can't set new animset %s for character %s", animSet->_name, character->_name);
 		}
 
-		character->idleTicks = 0;
-		character->entity->getVector(&character->tickStartPosition, 0);
-		character->entity->playAnim(character->slots->animIndex[0], 0);
-		character->state = 0;
-		character->entity->getVector(&position, 0);
-		position.y = character->position.y + character->combatVector.y;
-		character->entity->setVector(&position, 0);
+		character->_idleTicks = 0;
+		character->_entity->getVector(&character->_tickStartPosition, 0);
+		character->_entity->playAnim(character->_slots->_animIndex[0], 0);
+		character->_state = 0;
+		character->_entity->getVector(&position, 0);
+		position._y = character->_position._y + character->_combatVector._y;
+		character->_entity->setVector(&position, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdIfCurrentAnimSet() {
@@ -738,8 +734,8 @@ void ScriptCommands::registerCmdIfCurrentAnimSet() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfCurrentAnimSet(ScriptCode *script, ScriptInstruction *instr) {
-	if (scumm_stricmp(instr->args[0].getCharacter()->animSet->name, instr->args[1].getString()) == 0) {
-		return instr->next;
+	if (scumm_stricmp(instr->_args[0].getCharacter()->_animSet->_name, instr->_args[1].getString()) == 0) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -750,17 +746,17 @@ void ScriptCommands::registerCmdOperateOnObject() {
 }
 
 ScriptInstruction *ScriptCommands::cmdOperateOnObject(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	GameObject *object = character->findObject(instr->args[1].getString());
+	Character *character = instr->_args[0].getCharacter();
+	GameObject *object = character->findObject(instr->_args[1].getString());
 	if (!object) {
-		g_engine->debugLog->fatalError("Cant Find obj %s executing the %s script", instr->args[1].getString(), instr->character->name);
-		return instr->next;
+		script->_engine->_debugLog->fatalError("Cant Find obj %s executing the %s script", instr->_args[1].getString(), instr->_character->_name);
+		return instr->_next;
 	}
 
-	character->state = kStateOperate;
-	character->examineOrOperateObject(object, 0, 0);
-	character->flags &= ~kCharacterFlagActive;
-	return instr->next;
+	character->_state = kStateOperate;
+	character->examineOrOperateObject(object, 0);
+	character->_flags &= ~kCharacterFlagActive;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdHitSample() {
@@ -768,21 +764,21 @@ void ScriptCommands::registerCmdHitSample() {
 }
 
 ScriptInstruction *ScriptCommands::cmdHitSample(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->character;
+	Character *character = instr->_character;
 	int chance = 0;
 
-	if (character->skipHitSample != -1.0f) {
-		chance = (int)(g_engine->frand() * character->skipHitSample);
+	if (character->_skipHitSample != -1.0f) {
+		chance = (int)(script->_engine->frand() * character->_skipHitSample);
 	}
 
-	if (character->skipHitSample == -1.0f || !chance) {
-		Sound *sample = instr->args[0].getSample();
+	if (character->_skipHitSample == -1.0f || !chance) {
+		Sound *sample = instr->_args[0].getSample();
 		if (sample) {
-			sample->playPositioned(instr->args[1].getInteger(), instr->script->type, 0);
+			sample->playPositioned(instr->_args[1].getInteger(), instr->_script->_type, 0);
 		}
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMsAudioClass() {
@@ -790,10 +786,10 @@ void ScriptCommands::registerCmdMsAudioClass() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMsAudioClass(ScriptCode *script, ScriptInstruction *instr) {
-	int classId = g_engine->audioManager->findClassId(instr->args[0].getString());
+	int classId = script->_engine->_audioManager->findClassId(instr->_args[0].getString());
 
-	instr->script->setType(classId);
-	return instr->next;
+	instr->_script->setType(classId);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMsSetMusicVolume() {
@@ -801,16 +797,16 @@ void ScriptCommands::registerCmdMsSetMusicVolume() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMsSetMusicVolume(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getString()) {
-		int classId = g_engine->audioManager->findClassId(instr->args[0].getString());
+	if (instr->_args[0].getString()) {
+		int classId = script->_engine->_audioManager->findClassId(instr->_args[0].getString());
 
-		instr->script->setType(classId);
+		instr->_script->setType(classId);
 	} else {
 		warning("ScriptCommands::cmdMsSetMusicVolume(): a literal volume is read as an audio class name");
 	}
 
-	g_engine->audioManager->setMusic(nullptr, instr->args[0].getNumber(), 0);
-	return instr->next;
+	script->_engine->_audioManager->setMusic(nullptr, instr->_args[0].getNumber(), 0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMsPushMusic() {
@@ -818,24 +814,24 @@ void ScriptCommands::registerCmdMsPushMusic() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMsPushMusic(ScriptCode *script, ScriptInstruction *instr) {
-	ZeroComicoEngine *engine = g_engine;
-	AudioManager *audio = engine->audioManager;
+	ZeroComicoEngine *engine = script->_engine;
+	AudioManager *audio = engine->_audioManager;
 	char path[kPathBufferSize];
 
-	Common::strlcpy(audio->pushedMusicPath, audio->currentMusicPath, sizeof(audio->pushedMusicPath));
-	audio->pushedMusicVolume = audio->musicTargetVolume;
-	audio->pushedMusicSet = audio->currentEnvSoundSet;
+	Common::strlcpy(audio->_pushedMusicPath, audio->_currentMusicPath, sizeof(audio->_pushedMusicPath));
+	audio->_pushedMusicVolume = audio->_musicTargetVolume;
+	audio->_pushedMusicSet = audio->_currentEnvSoundSet;
 	audio->stopClassSounds(-1);
 
-	if (engine->allInRoot) {
-		Common::strlcpy(path, instr->args[0].getString(), sizeof(path));
+	if (engine->_allInRoot) {
+		Common::strlcpy(path, instr->_args[0].getString(), sizeof(path));
 	} else {
-		snprintf(path, sizeof(path), "%s/music/%s", engine->gamePath, instr->args[0].getString());
+		snprintf(path, sizeof(path), "%s/music/%s", engine->_gamePath, instr->_args[0].getString());
 	}
 
-	engine->debugLog->logError("PUSH: presente: %s  attiva: %s", audio->currentMusicPath, path);
-	audio->setMusic(path, instr->args[1].getNumber(), 1);
-	return instr->next;
+	engine->_debugLog->logError("PUSH: presente: %s  attiva: %s", audio->_currentMusicPath, path);
+	audio->setMusic(path, instr->_args[1].getNumber(), 1);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMsPopMusic() {
@@ -843,17 +839,17 @@ void ScriptCommands::registerCmdMsPopMusic() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMsPopMusic(ScriptCode *script, ScriptInstruction *instr) {
-	AudioManager *audio = g_engine->audioManager;
+	AudioManager *audio = script->_engine->_audioManager;
 
-	audio->currentEnvSoundSet = nullptr;
+	audio->_currentEnvSoundSet = nullptr;
 
-	if (audio->pushedMusicSet) {
-		audio->pushedMusicSet->activate();
+	if (audio->_pushedMusicSet) {
+		audio->_pushedMusicSet->activate();
 	}
 
-	g_engine->debugLog->logError("pop: attivata: %s e cambia in: %s", audio->currentMusicPath, audio->pushedMusicPath);
-	audio->setMusic(audio->pushedMusicPath, audio->pushedMusicVolume, 1);
-	return instr->next;
+	script->_engine->_debugLog->logError("pop: attivata: %s e cambia in: %s", audio->_currentMusicPath, audio->_pushedMusicPath);
+	audio->setMusic(audio->_pushedMusicPath, audio->_pushedMusicVolume, 1);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMchShutup() {
@@ -861,7 +857,7 @@ void ScriptCommands::registerCmdMchShutup() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMchShutup(ScriptCode *script, ScriptInstruction *instr) {
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMchPushMasterVolume() {
@@ -869,12 +865,12 @@ void ScriptCommands::registerCmdMchPushMasterVolume() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMchPushMasterVolume(ScriptCode *script, ScriptInstruction *instr) {
-	AudioManager *audio = g_engine->audioManager;
+	AudioManager *audio = script->_engine->_audioManager;
 
-	audio->pushedMasterVolume = audio->masterVolume;
-	audio->volumeDirtyToken = -1.0f;
-	audio->masterVolume = instr->args[0].getNumber();
-	return instr->next;
+	audio->_pushedMasterVolume = audio->_masterVolume;
+	audio->_volumeDirtyToken = -1.0f;
+	audio->_masterVolume = instr->_args[0].getNumber();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMchPopMasterVolume() {
@@ -882,11 +878,11 @@ void ScriptCommands::registerCmdMchPopMasterVolume() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMchPopMasterVolume(ScriptCode *script, ScriptInstruction *instr) {
-	AudioManager *audio = g_engine->audioManager;
+	AudioManager *audio = script->_engine->_audioManager;
 
-	audio->masterVolume = audio->pushedMasterVolume;
-	audio->volumeDirtyToken = -1.0f;
-	return instr->next;
+	audio->_masterVolume = audio->_pushedMasterVolume;
+	audio->_volumeDirtyToken = -1.0f;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMsSmpDefault() {
@@ -894,25 +890,25 @@ void ScriptCommands::registerCmdMsSmpDefault() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMsSmpDefault(ScriptCode *script, ScriptInstruction *instr) {
-	AudioManager *audio = g_engine->audioManager;
+	AudioManager *audio = script->_engine->_audioManager;
 
-	audio->sampleMinVolume = instr->args[0].getFloat();
-	audio->sampleMaxVolume = instr->args[1].getFloat();
-	audio->sampleNearDistance = g_engine->metersToUnits(instr->args[2].getFloat());
-	audio->sampleFarDistance = g_engine->metersToUnits(instr->args[3].getFloat());
+	audio->_sampleMinVolume = instr->_args[0].getFloat();
+	audio->_sampleMaxVolume = instr->_args[1].getFloat();
+	audio->_sampleNearDistance = script->_engine->metersToUnits(instr->_args[2].getFloat());
+	audio->_sampleFarDistance = script->_engine->metersToUnits(instr->_args[3].getFloat());
 
-	if (instr->args[4].getNumber() == 1.0f) {
-		for (NamedNode *node = audio->samples.first; node; node = node->next) {
+	if (instr->_args[4].getNumber() == 1.0f) {
+		for (NamedNode *node = audio->_samples._first; node; node = node->_next) {
 			Sound *sample = static_cast<Sound *>(node);
 
-			sample->minVolume = audio->sampleMinVolume;
-			sample->maxVolume = audio->sampleMaxVolume;
-			sample->nearDistance = audio->sampleNearDistance;
-			sample->farDistance = audio->sampleFarDistance;
+			sample->_minVolume = audio->_sampleMinVolume;
+			sample->_maxVolume = audio->_sampleMaxVolume;
+			sample->_nearDistance = audio->_sampleNearDistance;
+			sample->_farDistance = audio->_sampleFarDistance;
 		}
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSmpLoad() {
@@ -920,8 +916,8 @@ void ScriptCommands::registerCmdSmpLoad() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSmpLoad(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->audioManager->loadSample(instr->args[0].getString(), "sound", 0);
-	return instr->next;
+	script->_engine->_audioManager->loadSample(instr->_args[0].getString(), "sound", 0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSmpPlay() {
@@ -929,12 +925,12 @@ void ScriptCommands::registerCmdSmpPlay() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSmpPlay(ScriptCode *script, ScriptInstruction *instr) {
-	Sound *sample = g_engine->audioManager->loadSample(instr->args[0].getString(), "sound", 0);
+	Sound *sample = script->_engine->_audioManager->loadSample(instr->_args[0].getString(), "sound", 0);
 	if (sample) {
-		sample->playPositioned(instr->args[1].getInteger(), instr->script->type, 0);
+		sample->playPositioned(instr->_args[1].getInteger(), instr->_script->_type, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSmpStop() {
@@ -942,12 +938,12 @@ void ScriptCommands::registerCmdSmpStop() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSmpStop(ScriptCode *script, ScriptInstruction *instr) {
-	Sound *sample = g_engine->audioManager->findSample(instr->args[0].getString(), 0);
+	Sound *sample = script->_engine->_audioManager->findSample(instr->_args[0].getString(), 0);
 	if (sample) {
 		sample->stop();
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSmpUnload() {
@@ -955,8 +951,8 @@ void ScriptCommands::registerCmdSmpUnload() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSmpUnload(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->audioManager->unloadSample(instr->args[0].getString(), 0);
-	return instr->next;
+	script->_engine->_audioManager->unloadSample(instr->_args[0].getString(), 0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSmpVolume() {
@@ -964,12 +960,12 @@ void ScriptCommands::registerCmdSmpVolume() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSmpVolume(ScriptCode *script, ScriptInstruction *instr) {
-	Sound *sample = g_engine->audioManager->findSample(instr->args[0].getString(), 0);
+	Sound *sample = script->_engine->_audioManager->findSample(instr->_args[0].getString(), 0);
 	if (sample) {
-		sample->setVolume(instr->args[1].getNumber());
+		sample->setVolume(instr->_args[1].getNumber());
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSmpShutup() {
@@ -977,7 +973,7 @@ void ScriptCommands::registerCmdSmpShutup() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSmpShutup(ScriptCode *script, ScriptInstruction *instr) {
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSmpMasterVolume() {
@@ -985,7 +981,7 @@ void ScriptCommands::registerCmdSmpMasterVolume() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSmpMasterVolume(ScriptCode *script, ScriptInstruction *instr) {
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdEnvsoundState() {
@@ -993,14 +989,14 @@ void ScriptCommands::registerCmdEnvsoundState() {
 }
 
 ScriptInstruction *ScriptCommands::cmdEnvsoundState(ScriptCode *script, ScriptInstruction *instr) {
-	EnvSound *envSound = instr->args[0].getRoom()->soundSet.findEnvSound(instr->args[1].getString());
+	EnvSound *envSound = instr->_args[0].getRoom()->_soundSet.findEnvSound(instr->_args[1].getString());
 	if (!envSound) {
-		warning("ScriptCommands::cmdEnvsoundState(): environment sound '%s' not found", instr->args[1].getString());
-		return instr->next;
+		warning("ScriptCommands::cmdEnvsoundState(): environment sound '%s' not found", instr->_args[1].getString());
+		return instr->_next;
 	}
 
-	envSound->setEnabled(instr->args[2].getInteger());
-	return instr->next;
+	envSound->setEnabled(instr->_args[2].getInteger());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSmpParam() {
@@ -1008,15 +1004,15 @@ void ScriptCommands::registerCmdSmpParam() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSmpParam(ScriptCode *script, ScriptInstruction *instr) {
-	Sound *sample = g_engine->audioManager->loadSample(instr->args[0].getString(), "sound", 0);
+	Sound *sample = script->_engine->_audioManager->loadSample(instr->_args[0].getString(), "sound", 0);
 	if (sample) {
-		sample->minVolume = instr->args[1].getFloat();
-		sample->maxVolume = instr->args[2].getFloat();
-		sample->nearDistance = g_engine->metersToUnits(instr->args[3].getFloat());
-		sample->farDistance = g_engine->metersToUnits(instr->args[4].getFloat());
+		sample->_minVolume = instr->_args[1].getFloat();
+		sample->_maxVolume = instr->_args[2].getFloat();
+		sample->_nearDistance = script->_engine->metersToUnits(instr->_args[3].getFloat());
+		sample->_farDistance = script->_engine->metersToUnits(instr->_args[4].getFloat());
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdOpendoorActang() {
@@ -1024,14 +1020,14 @@ void ScriptCommands::registerCmdOpendoorActang() {
 }
 
 ScriptInstruction *ScriptCommands::cmdOpendoorActang(ScriptCode *script, ScriptInstruction *instr) {
-	int index = instr->args[0].getInteger();
+	int index = instr->_args[0].getInteger();
 	if (index < 0 || index >= kMaxDoorTypes) {
 		warning("ScriptCommands::cmdOpendoorActang(): door type %d out of range", index);
-		return instr->next;
+		return instr->_next;
 	}
 
-	g_engine->doorSequence.parameters.actAngle[index] = (float)((double)(float)((double)instr->args[1].getFloat() * kPi) / 180.0);
-	return instr->next;
+	script->_engine->_doorSequence.parameters.actAngle[index] = (float)((double)(float)((double)instr->_args[1].getFloat() * kPi) / 180.0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdOpendoorChang() {
@@ -1039,14 +1035,14 @@ void ScriptCommands::registerCmdOpendoorChang() {
 }
 
 ScriptInstruction *ScriptCommands::cmdOpendoorChang(ScriptCode *script, ScriptInstruction *instr) {
-	int index = instr->args[0].getInteger();
+	int index = instr->_args[0].getInteger();
 	if (index < 0 || index >= kMaxDoorTypes) {
 		warning("ScriptCommands::cmdOpendoorChang(): door type %d out of range", index);
-		return instr->next;
+		return instr->_next;
 	}
 
-	g_engine->doorSequence.parameters.changeAngle[index] = (float)((double)(float)((double)instr->args[1].getFloat() * kPi) / 180.0);
-	return instr->next;
+	script->_engine->_doorSequence.parameters.changeAngle[index] = (float)((double)(float)((double)instr->_args[1].getFloat() * kPi) / 180.0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdOpendoorDDX() {
@@ -1054,14 +1050,14 @@ void ScriptCommands::registerCmdOpendoorDDX() {
 }
 
 ScriptInstruction *ScriptCommands::cmdOpendoorDDX(ScriptCode *script, ScriptInstruction *instr) {
-	int index = instr->args[0].getInteger();
+	int index = instr->_args[0].getInteger();
 	if (index < 0 || index >= kMaxDoorTypes) {
 		warning("ScriptCommands::cmdOpendoorDDX(): door type %d out of range", index);
-		return instr->next;
+		return instr->_next;
 	}
 
-	g_engine->doorSequence.parameters.ddx[index] = instr->args[1].getFloat();
-	return instr->next;
+	script->_engine->_doorSequence.parameters.ddx[index] = instr->_args[1].getFloat();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdOpendoorDDZ() {
@@ -1069,14 +1065,14 @@ void ScriptCommands::registerCmdOpendoorDDZ() {
 }
 
 ScriptInstruction *ScriptCommands::cmdOpendoorDDZ(ScriptCode *script, ScriptInstruction *instr) {
-	int index = instr->args[0].getInteger();
+	int index = instr->_args[0].getInteger();
 	if (index < 0 || index >= kMaxDoorTypes) {
 		warning("ScriptCommands::cmdOpendoorDDZ(): door type %d out of range", index);
-		return instr->next;
+		return instr->_next;
 	}
 
-	g_engine->doorSequence.parameters.ddz[index] = instr->args[1].getFloat();
-	return instr->next;
+	script->_engine->_doorSequence.parameters.ddz[index] = instr->_args[1].getFloat();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdOpendoorDDA() {
@@ -1084,14 +1080,14 @@ void ScriptCommands::registerCmdOpendoorDDA() {
 }
 
 ScriptInstruction *ScriptCommands::cmdOpendoorDDA(ScriptCode *script, ScriptInstruction *instr) {
-	int index = instr->args[0].getInteger();
+	int index = instr->_args[0].getInteger();
 	if (index < 0 || index >= kMaxDoorTypes) {
 		warning("ScriptCommands::cmdOpendoorDDA(): door type %d out of range", index);
-		return instr->next;
+		return instr->_next;
 	}
 
-	g_engine->doorSequence.parameters.dda[index] = (float)((double)(float)((double)instr->args[1].getFloat() * kPi) / 180.0);
-	return instr->next;
+	script->_engine->_doorSequence.parameters.dda[index] = (float)((double)(float)((double)instr->_args[1].getFloat() * kPi) / 180.0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdOpendoorASA() {
@@ -1099,8 +1095,8 @@ void ScriptCommands::registerCmdOpendoorASA() {
 }
 
 ScriptInstruction *ScriptCommands::cmdOpendoorASA(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->doorSequence.parameters.asa = (float)((double)(float)((double)instr->args[0].getFloat() * kPi) / 180.0);
-	return instr->next;
+	script->_engine->_doorSequence.parameters.asa = (float)((double)(float)((double)instr->_args[0].getFloat() * kPi) / 180.0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdOpendoorDDAA() {
@@ -1108,14 +1104,14 @@ void ScriptCommands::registerCmdOpendoorDDAA() {
 }
 
 ScriptInstruction *ScriptCommands::cmdOpendoorDDAA(ScriptCode *script, ScriptInstruction *instr) {
-	int index = instr->args[0].getInteger();
+	int index = instr->_args[0].getInteger();
 	if (index < 0 || index >= kMaxDoorTypes) {
 		warning("ScriptCommands::cmdOpendoorDDAA(): door type %d out of range", index);
-		return instr->next;
+		return instr->_next;
 	}
 
-	g_engine->doorSequence.parameters.ddaa[index] = instr->args[1].getFloat();
-	return instr->next;
+	script->_engine->_doorSequence.parameters.ddaa[index] = instr->_args[1].getFloat();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdOpendoorDDS01() {
@@ -1123,14 +1119,14 @@ void ScriptCommands::registerCmdOpendoorDDS01() {
 }
 
 ScriptInstruction *ScriptCommands::cmdOpendoorDDS01(ScriptCode *script, ScriptInstruction *instr) {
-	int index = instr->args[0].getInteger();
+	int index = instr->_args[0].getInteger();
 	if (index < 0 || index >= kMaxDoorTypes) {
 		warning("ScriptCommands::cmdOpendoorDDS01(): door type %d out of range", index);
-		return instr->next;
+		return instr->_next;
 	}
 
-	g_engine->doorSequence.parameters.dds01[index] = instr->args[1].getFloat();
-	return instr->next;
+	script->_engine->_doorSequence.parameters.dds01[index] = instr->_args[1].getFloat();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdOpendoorDDS02() {
@@ -1138,14 +1134,14 @@ void ScriptCommands::registerCmdOpendoorDDS02() {
 }
 
 ScriptInstruction *ScriptCommands::cmdOpendoorDDS02(ScriptCode *script, ScriptInstruction *instr) {
-	int index = instr->args[0].getInteger();
+	int index = instr->_args[0].getInteger();
 	if (index < 0 || index >= kMaxDoorTypes) {
 		warning("ScriptCommands::cmdOpendoorDDS02(): door type %d out of range", index);
-		return instr->next;
+		return instr->_next;
 	}
 
-	g_engine->doorSequence.parameters.dds02[index] = instr->args[1].getFloat();
-	return instr->next;
+	script->_engine->_doorSequence.parameters.dds02[index] = instr->_args[1].getFloat();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdOpendoor() {
@@ -1233,19 +1229,19 @@ void ScriptCommands::registerCmdChplace() {
 }
 
 ScriptInstruction *ScriptCommands::cmdChplace(ScriptCode *script, ScriptInstruction *instr) {
-	ZeroComicoEngine *engine = g_engine;
-	ScriptEngine *scriptEngine = engine->scriptEngine;
-	Cut *cut = static_cast<Cut *>(engine->cutList->list.find(instr->args[1].getString()));
+	ZeroComicoEngine *engine = script->_engine;
+	ScriptEngine *scriptEngine = engine->_scriptEngine;
+	Cut *cut = static_cast<Cut *>(engine->_cutList->_list.find(instr->_args[1].getString()));
 
-	if (!scriptEngine->chplaceCutStarted) {
+	if (!scriptEngine->_chplaceCutStarted) {
 		if (!cut) {
-			engine->debugLog->fatalError("Cut Scene %s do not exist!", instr->args[1].getString());
-			return instr->next;
+			engine->_debugLog->fatalError("Cut Scene %s do not exist!", instr->_args[1].getString());
+			return instr->_next;
 		}
 
-		engine->world.scene->resetTransient();
+		engine->_world._scene->resetTransient();
 		Cut::start(cut, instr, 0, 0);
-		scriptEngine->chplaceCutStarted = 1;
+		scriptEngine->_chplaceCutStarted = 1;
 	}
 
 	ScriptInstruction *result = Cut::run(cut, instr, 1, 0);
@@ -1253,23 +1249,23 @@ ScriptInstruction *ScriptCommands::cmdChplace(ScriptCode *script, ScriptInstruct
 		Character *character = nullptr;
 		World *world = nullptr;
 
-		scriptEngine->chplaceCutStarted = 0;
+		scriptEngine->_chplaceCutStarted = 0;
 
-		if (instr->character) {
-			character = instr->character;
-			world = instr->world;
-		} else if (engine->world.mainCharacter) {
-			character = engine->world.mainCharacter;
-			world = &engine->world;
+		if (instr->_character) {
+			character = instr->_character;
+			world = instr->_world;
+		} else if (engine->_world._mainCharacter) {
+			character = engine->_world._mainCharacter;
+			world = &engine->_world;
 		} else {
-			engine->debugLog->fatalError("Cant execute SetPlace, don't find the main character");
+			engine->_debugLog->fatalError("Cant execute SetPlace, don't find the main character");
 			return result;
 		}
 
-		character->setPlace(instr->args[0].getRoom());
-		character->pushing = 0;
-		world->enterRoom(instr->args[0].getRoom(), 0);
-		world->currentCameraMode = scriptEngine->savedCameraMode;
+		character->setPlace(instr->_args[0].getRoom());
+		character->_pushing = 0;
+		world->enterRoom(instr->_args[0].getRoom(), 0);
+		world->_currentCameraMode = scriptEngine->_savedCameraMode;
 	}
 
 	return result;
@@ -1280,25 +1276,25 @@ void ScriptCommands::registerCmdTake() {
 }
 
 ScriptInstruction *ScriptCommands::cmdTake(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
-	Character *character = g_engine->world.findCharacter(nullptr);
-	GameObject *object = character->findObject(instr->args[0].getString());
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
+	Character *character = script->_engine->_world.findCharacter(nullptr);
+	GameObject *object = character->findObject(instr->_args[0].getString());
 
-	scriptEngine->takeObjectSecond = character->findObject(instr->args[1].getString());
-	scriptEngine->takeObjectFirst = object;
-	scriptEngine->takeState = 0;
+	scriptEngine->_takeObjectSecond = character->findObject(instr->_args[1].getString());
+	scriptEngine->_takeObjectFirst = object;
+	scriptEngine->_takeState = 0;
 
 	if (object) {
 		Vec3 position;
 
-		character->entity->playAnim(character->animSet->slots[object->takeKind].animIndex[0], 0);
-		character->lastStepKey = -1;
-		character->entity->getVector(&position, 0);
-		position.y = character->position.y + character->combatVector.y;
-		character->entity->setVector(&position, 0);
+		character->_entity->playAnim(character->_animSet->_slots[object->_takeKind]._animIndex[0], 0);
+		character->_lastStepKey = -1;
+		character->_entity->getVector(&position, 0);
+		position._y = character->_position._y + character->_combatVector._y;
+		character->_entity->setVector(&position, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdWaitTake() {
@@ -1306,39 +1302,39 @@ void ScriptCommands::registerCmdWaitTake() {
 }
 
 ScriptInstruction *ScriptCommands::cmdWaitTake(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
-	Character *character = g_engine->world.findCharacter(nullptr);
-	GameObject *object = scriptEngine->takeObjectFirst;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
+	Character *character = script->_engine->_world.findCharacter(nullptr);
+	GameObject *object = scriptEngine->_takeObjectFirst;
 
 	character->updateStepEvents();
 
 	if (object) {
-		int kindIndex = object->takeKind - kTakeKindFirst;
+		int kindIndex = object->_takeKind - kTakeKindFirst;
 		bool reached = false;
 
-		if (kindIndex >= 0 && object->takeKind <= kTakeKindLast) {
-			reached = scriptEngine->takeState == (&character->animSet->takeLowFrame)[kindIndex];
+		if (kindIndex >= 0 && object->_takeKind <= kTakeKindLast) {
+			reached = scriptEngine->_takeState == (&character->_animSet->_takeLowFrame)[kindIndex];
 		} else {
-			warning("ScriptCommands::cmdWaitTake(): take kind %d has no frame", object->takeKind);
+			warning("ScriptCommands::cmdWaitTake(): take kind %d has no frame", object->_takeKind);
 		}
 
 		if (reached) {
 			ScriptInstruction pickup;
 
-			pickup.args[0].primary.pointer = character;
-			pickup.args[1].primary.pointer = scriptEngine->takeObjectSecond;
+			pickup._args[0]._primary.pointer = character;
+			pickup._args[1]._primary.pointer = scriptEngine->_takeObjectSecond;
 			cmdAddobjininv(script, &pickup);
-			scriptEngine->takeObjectFirst = nullptr;
+			scriptEngine->_takeObjectFirst = nullptr;
 		}
 	}
 
-	++scriptEngine->takeState;
+	++scriptEngine->_takeState;
 
-	if (character->entity->getAnimStatus() == 2) {
+	if (character->_entity->getAnimStatus() == 2) {
 		return instr;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdIfCutisfinished() {
@@ -1346,9 +1342,9 @@ void ScriptCommands::registerCmdIfCutisfinished() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfCutisfinished(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(g_engine->cutList->list.find(instr->args[0].getString()));
-	if (cut->mainBody->getAnimStatus() != 2) {
-		return instr->next;
+	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
+	if (cut->_mainBody->getAnimStatus() != 2) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -1361,9 +1357,9 @@ void ScriptCommands::registerCmdE3dModifySubMaterial() {
 ScriptInstruction *ScriptCommands::cmdE3dModifySubMaterial(ScriptCode *script, ScriptInstruction *instr) {
 	char buffer[kPathBufferSize];
 
-	snprintf(buffer, sizeof(buffer), "NoOverride material %s { ModifySubMaterial %d %s }", instr->args[0].getString(), (uint32)(int64)instr->args[1].getNumber(), instr->args[2].getString());
-	instr->world->scene->runScript(buffer, 0);
-	return instr->next;
+	snprintf(buffer, sizeof(buffer), "NoOverride material %s { ModifySubMaterial %d %s }", instr->_args[0].getString(), (uint32)(int64)instr->_args[1].getNumber(), instr->_args[2].getString());
+	instr->_world->_scene->runScript(buffer);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdE3dModifySubMaterialByIndex() {
@@ -1373,9 +1369,9 @@ void ScriptCommands::registerCmdE3dModifySubMaterialByIndex() {
 ScriptInstruction *ScriptCommands::cmdE3dModifySubMaterialByIndex(ScriptCode *script, ScriptInstruction *instr) {
 	char buffer[kPathBufferSize];
 
-	snprintf(buffer, sizeof(buffer), "NoOverride material %s%02d { ModifySubMaterial %d %s }", instr->args[0].getString(), (uint32)(int64)instr->args[1].getNumber(), (uint32)(int64)instr->args[2].getNumber(), instr->args[3].getString());
-	instr->world->scene->runScript(buffer, 0);
-	return instr->next;
+	snprintf(buffer, sizeof(buffer), "NoOverride material %s%02d { ModifySubMaterial %d %s }", instr->_args[0].getString(), (uint32)(int64)instr->_args[1].getNumber(), (uint32)(int64)instr->_args[2].getNumber(), instr->_args[3].getString());
+	instr->_world->_scene->runScript(buffer);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPlayByIndex() {
@@ -1385,15 +1381,15 @@ void ScriptCommands::registerCmdPlayByIndex() {
 ScriptInstruction *ScriptCommands::cmdPlayByIndex(ScriptCode *script, ScriptInstruction *instr) {
 	char buffer[kPathBufferSize];
 
-	snprintf(buffer, sizeof(buffer), "%s%02d", instr->args[0].getString(), (uint32)(int64)instr->args[1].getNumber());
+	snprintf(buffer, sizeof(buffer), "%s%02d", instr->_args[0].getString(), (uint32)(int64)instr->_args[1].getNumber());
 
-	Entity *entity = instr->world->scene->findEntity(buffer);
+	Entity *entity = instr->_world->_scene->findEntity(buffer);
 	if (entity) {
-		entity->playAnimByName(instr->args[2].getString(), 0);
-		instr->script->lastEntity = entity;
+		entity->playAnimByName(instr->_args[2].getString(), 0);
+		instr->_script->_lastEntity = entity;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdWaitPlayByIndex() {
@@ -1403,14 +1399,14 @@ void ScriptCommands::registerCmdWaitPlayByIndex() {
 ScriptInstruction *ScriptCommands::cmdWaitPlayByIndex(ScriptCode *script, ScriptInstruction *instr) {
 	char buffer[kPathBufferSize];
 
-	snprintf(buffer, sizeof(buffer), "%s%02d", instr->args[0].getString(), (uint32)(int64)instr->args[1].getNumber());
+	snprintf(buffer, sizeof(buffer), "%s%02d", instr->_args[0].getString(), (uint32)(int64)instr->_args[1].getNumber());
 
-	Entity *entity = instr->world->scene->findEntity(buffer);
+	Entity *entity = instr->_world->_scene->findEntity(buffer);
 	if (!entity || entity->getAnimStatus() == 2) {
 		return instr;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetHidingByRange() {
@@ -1420,22 +1416,22 @@ void ScriptCommands::registerCmdSetHidingByRange() {
 ScriptInstruction *ScriptCommands::cmdSetHidingByRange(ScriptCode *script, ScriptInstruction *instr) {
 	char buffer[kPathBufferSize];
 
-	for (int i = (int)(int64)instr->args[1].getNumber(); i <= (int64)instr->args[2].getNumber(); ++i) {
-		snprintf(buffer, sizeof(buffer), "%s%02d", instr->args[0].getString(), i);
+	for (int i = (int)(int64)instr->_args[1].getNumber(); i <= (int64)instr->_args[2].getNumber(); ++i) {
+		snprintf(buffer, sizeof(buffer), "%s%02d", instr->_args[0].getString(), i);
 
-		Entity *entity = instr->world->scene->findEntity(buffer);
+		Entity *entity = instr->_world->_scene->findEntity(buffer);
 		if (entity) {
-			int visible = (int)(int64)instr->args[3].getNumber();
+			int visible = (int)(int64)instr->_args[3].getNumber();
 			if (visible == -1) {
 				visible = entity->queryState(4) == 0;
-				instr->args[4].setNumber((float)visible);
+				instr->_args[4].setNumber((float)visible);
 			}
 
 			entity->setVisibility(4, visible);
 		}
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetPosByIndex() {
@@ -1445,22 +1441,22 @@ void ScriptCommands::registerCmdSetPosByIndex() {
 ScriptInstruction *ScriptCommands::cmdSetPosByIndex(ScriptCode *script, ScriptInstruction *instr) {
 	char buffer[kPathBufferSize];
 
-	snprintf(buffer, sizeof(buffer), "%s%02d", instr->args[1].getString(), (uint32)(int64)instr->args[2].getNumber());
+	snprintf(buffer, sizeof(buffer), "%s%02d", instr->_args[1].getString(), (uint32)(int64)instr->_args[2].getNumber());
 
-	Entity *entity = instr->world->scene->findEntity(buffer);
+	Entity *entity = instr->_world->_scene->findEntity(buffer);
 	if (entity) {
 		Vec3 position;
 
-		if (!entity->animTable) {
-			entity->animTable = entity->buildAnimTable(nullptr, nullptr, 0);
+		if (!entity->_animTable) {
+			entity->_animTable = entity->buildAnimTable(nullptr, nullptr, 0);
 		}
 
 		entity->getVector(&position, 0);
-		instr->args[0].getEntity()->setVector(&position, 0);
-		instr->args[0].getEntity()->playAnim(0, 1);
+		instr->_args[0].getEntity()->setVector(&position, 0);
+		instr->_args[0].getEntity()->playAnim(0, 1);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdFog() {
@@ -1468,14 +1464,14 @@ void ScriptCommands::registerCmdFog() {
 }
 
 ScriptInstruction *ScriptCommands::cmdFog(ScriptCode *script, ScriptInstruction *instr) {
-	Entity *camera = instr->world->currentCameraEntity;
+	Entity *camera = instr->_world->_currentCameraEntity;
 	if (camera) {
-		camera->setFlag(393216, (int)(int64)instr->args[0].getNumber());
-		camera->setPropertyXY(5, g_engine->metersToUnits(instr->args[1].getNumber()), g_engine->metersToUnits(instr->args[2].getNumber()));
-		camera->setPositionFlagFirst(9, instr->args[3].getNumber(), instr->args[4].getNumber(), instr->args[5].getNumber());
+		camera->setFlag(393216, (int)(int64)instr->_args[0].getNumber());
+		camera->setPropertyXY(5, script->_engine->metersToUnits(instr->_args[1].getNumber()), script->_engine->metersToUnits(instr->_args[2].getNumber()));
+		camera->setPositionFlagFirst(9, instr->_args[3].getNumber(), instr->_args[4].getNumber(), instr->_args[5].getNumber());
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdDcue() {
@@ -1483,13 +1479,13 @@ void ScriptCommands::registerCmdDcue() {
 }
 
 ScriptInstruction *ScriptCommands::cmdDcue(ScriptCode *script, ScriptInstruction *instr) {
-	Entity *camera = instr->world->currentCameraEntity;
+	Entity *camera = instr->_world->_currentCameraEntity;
 	if (camera) {
-		camera->setFlag(327680, (int)(int64)instr->args[0].getNumber());
-		camera->setPropertyXY(5, g_engine->metersToUnits(instr->args[1].getNumber()), g_engine->metersToUnits(instr->args[2].getNumber()));
+		camera->setFlag(327680, (int)(int64)instr->_args[0].getNumber());
+		camera->setPropertyXY(5, script->_engine->metersToUnits(instr->_args[1].getNumber()), script->_engine->metersToUnits(instr->_args[2].getNumber()));
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdDcueSingle() {
@@ -1497,13 +1493,13 @@ void ScriptCommands::registerCmdDcueSingle() {
 }
 
 ScriptInstruction *ScriptCommands::cmdDcueSingle(ScriptCode *script, ScriptInstruction *instr) {
-	Entity *entity = instr->args[0].getEntity();
+	Entity *entity = instr->_args[0].getEntity();
 	if (entity) {
-		entity->setFlag(327680, (int)(int64)instr->args[1].getNumber());
-		entity->setPropertyXY(5, g_engine->metersToUnits(instr->args[2].getNumber()), g_engine->metersToUnits(instr->args[3].getNumber()));
+		entity->setFlag(327680, (int)(int64)instr->_args[1].getNumber());
+		entity->setPropertyXY(5, script->_engine->metersToUnits(instr->_args[2].getNumber()), script->_engine->metersToUnits(instr->_args[3].getNumber()));
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdDcueRanges() {
@@ -1511,12 +1507,12 @@ void ScriptCommands::registerCmdDcueRanges() {
 }
 
 ScriptInstruction *ScriptCommands::cmdDcueRanges(ScriptCode *script, ScriptInstruction *instr) {
-	Entity *entity = instr->args[0].getEntity();
+	Entity *entity = instr->_args[0].getEntity();
 	if (entity) {
-		entity->setPropertyXY(5, g_engine->metersToUnits(instr->args[1].getNumber()), g_engine->metersToUnits(instr->args[2].getNumber()));
+		entity->setPropertyXY(5, script->_engine->metersToUnits(instr->_args[1].getNumber()), script->_engine->metersToUnits(instr->_args[2].getNumber()));
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdDcueState() {
@@ -1524,12 +1520,12 @@ void ScriptCommands::registerCmdDcueState() {
 }
 
 ScriptInstruction *ScriptCommands::cmdDcueState(ScriptCode *script, ScriptInstruction *instr) {
-	Entity *entity = instr->args[0].getEntity();
+	Entity *entity = instr->_args[0].getEntity();
 	if (entity) {
-		entity->setFlag(327680, (int)(int64)instr->args[1].getNumber());
+		entity->setFlag(327680, (int)(int64)instr->_args[1].getNumber());
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdDcueAll() {
@@ -1537,20 +1533,20 @@ void ScriptCommands::registerCmdDcueAll() {
 }
 
 ScriptInstruction *ScriptCommands::cmdDcueAll(ScriptCode *script, ScriptInstruction *instr) {
-	EntitySet *entities = &instr->world->scene->entities;
+	EntitySet *entities = &instr->_world->_scene->_entities;
 
 	entities->beginIterate(0, 0);
 
 	for (Entity *entity = entities->next(); entity; entity = entities->next()) {
-		if (entity->kind == kEntityKindCamera) {
+		if (entity->_kind == kEntityKindCamera) {
 			if (scumm_stricmp(entity->getName(), "ge_Top_Cam") != 0 && scumm_stricmp(entity->getName(), "ge_Fly_Cam") != 0 && scumm_stricmp(entity->getName(), "if_cam_fix_01") != 0) {
-				entity->setFlag(327680, (int)(int64)instr->args[0].getNumber());
-				entity->setPropertyXY(5, g_engine->metersToUnits(instr->args[1].getNumber()), g_engine->metersToUnits(instr->args[2].getNumber()));
+				entity->setFlag(327680, (int)(int64)instr->_args[0].getNumber());
+				entity->setPropertyXY(5, script->_engine->metersToUnits(instr->_args[1].getNumber()), script->_engine->metersToUnits(instr->_args[2].getNumber()));
 			}
 		}
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdAmbient256() {
@@ -1560,9 +1556,9 @@ void ScriptCommands::registerCmdAmbient256() {
 ScriptInstruction *ScriptCommands::cmdAmbient256(ScriptCode *script, ScriptInstruction *instr) {
 	char buffer[kPathBufferSize];
 
-	snprintf(buffer, sizeof(buffer), "ambient256 %d %d %d", (uint32)(int64)instr->args[0].getNumber(), (uint32)(int64)instr->args[1].getNumber(), (uint32)(int64)instr->args[2].getNumber());
-	instr->world->scene->runScript(buffer, 0);
-	return instr->next;
+	snprintf(buffer, sizeof(buffer), "ambient256 %d %d %d", (uint32)(int64)instr->_args[0].getNumber(), (uint32)(int64)instr->_args[1].getNumber(), (uint32)(int64)instr->_args[2].getNumber());
+	instr->_world->_scene->runScript(buffer);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdAddsingle() {
@@ -1570,8 +1566,8 @@ void ScriptCommands::registerCmdAddsingle() {
 }
 
 ScriptInstruction *ScriptCommands::cmdAddsingle(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->world.scene->show(instr->args[0].getEntity(), 1);
-	return instr->next;
+	script->_engine->_world._scene->show(instr->_args[0].getEntity(), 1);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdRemsingle() {
@@ -1579,8 +1575,8 @@ void ScriptCommands::registerCmdRemsingle() {
 }
 
 ScriptInstruction *ScriptCommands::cmdRemsingle(ScriptCode *script, ScriptInstruction *instr) {
-	instr->world->scene->hide(instr->args[0].getEntity());
-	return instr->next;
+	instr->_world->_scene->hide(instr->_args[0].getEntity());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdHideSubobj() {
@@ -1588,8 +1584,8 @@ void ScriptCommands::registerCmdHideSubobj() {
 }
 
 ScriptInstruction *ScriptCommands::cmdHideSubobj(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getEntity()->setChildFlags(instr->args[1].getString(), 4, 1);
-	return instr->next;
+	instr->_args[0].getEntity()->setChildFlags(instr->_args[1].getString(), 4, 1);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdUnhideSubobj() {
@@ -1597,8 +1593,8 @@ void ScriptCommands::registerCmdUnhideSubobj() {
 }
 
 ScriptInstruction *ScriptCommands::cmdUnhideSubobj(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getEntity()->setChildFlags(instr->args[1].getString(), 4, 0);
-	return instr->next;
+	instr->_args[0].getEntity()->setChildFlags(instr->_args[1].getString(), 4, 0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdGetEntityPos() {
@@ -1608,11 +1604,11 @@ void ScriptCommands::registerCmdGetEntityPos() {
 ScriptInstruction *ScriptCommands::cmdGetEntityPos(ScriptCode *script, ScriptInstruction *instr) {
 	Vec3 position;
 
-	instr->args[0].getEntity()->getVector(&position, 0);
-	instr->args[1].setNumber(position.x);
-	instr->args[2].setNumber(position.y);
-	instr->args[3].setNumber(position.z);
-	return instr->next;
+	instr->_args[0].getEntity()->getVector(&position, 0);
+	instr->_args[1].setNumber(position._x);
+	instr->_args[2].setNumber(position._y);
+	instr->_args[3].setNumber(position._z);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetEntityPos() {
@@ -1620,8 +1616,8 @@ void ScriptCommands::registerCmdSetEntityPos() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetEntityPos(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getEntity()->setVectorRaw(instr->args[1].getNumber(), instr->args[2].getNumber(), instr->args[3].getNumber(), 0);
-	return instr->next;
+	instr->_args[0].getEntity()->setVectorRaw(instr->_args[1].getNumber(), instr->_args[2].getNumber(), instr->_args[3].getNumber(), 0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdShowImage() {
@@ -1629,8 +1625,8 @@ void ScriptCommands::registerCmdShowImage() {
 }
 
 ScriptInstruction *ScriptCommands::cmdShowImage(ScriptCode *script, ScriptInstruction *instr) {
-	instr->world->selectInterface(instr->args[0].getString());
-	return instr->next;
+	instr->_world->selectInterface(instr->_args[0].getString());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdHideImage() {
@@ -1638,8 +1634,8 @@ void ScriptCommands::registerCmdHideImage() {
 }
 
 ScriptInstruction *ScriptCommands::cmdHideImage(ScriptCode *script, ScriptInstruction *instr) {
-	instr->world->clearInterfaceSelection();
-	return instr->next;
+	instr->_world->clearInterfaceSelection();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMapCursorstate() {
@@ -1647,31 +1643,31 @@ void ScriptCommands::registerCmdMapCursorstate() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMapCursorstate(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
-	Character *character = instr->args[0].getCharacter();
-	Layer *overlay = scriptEngine->mapCursorOverlay;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
+	Character *character = instr->_args[0].getCharacter();
+	Layer *overlay = scriptEngine->_mapCursorOverlay;
 	if (overlay) {
-		if (instr->args[1].getNumber() <= 0.0f) {
+		if (instr->_args[1].getNumber() <= 0.0f) {
 			overlay->setState(0, 0);
 		} else {
 			Vec3 position;
 
-			character->entity->getVector(&position, 0);
+			character->_entity->getVector(&position, 0);
 
-			float minimumX = instr->args[2].getNumber();
-			float maximumX = instr->args[4].getNumber();
-			float minimumY = instr->args[3].getNumber();
-			float maximumY = instr->args[5].getNumber();
-			float percentY = (position.z - minimumY) / (maximumY - minimumY) * 100.0f + scriptEngine->mapCursorOriginOffsetY;
-			float percentX = (position.x - minimumX) / (maximumX - minimumX) * 100.0f;
-			float originX = percentX + scriptEngine->mapCursorOriginOffsetX;
+			float minimumX = instr->_args[2].getNumber();
+			float maximumX = instr->_args[4].getNumber();
+			float minimumY = instr->_args[3].getNumber();
+			float maximumY = instr->_args[5].getNumber();
+			float percentY = (position._z - minimumY) / (maximumY - minimumY) * 100.0f + scriptEngine->_mapCursorOriginOffsetY;
+			float percentX = (position._x - minimumX) / (maximumX - minimumX) * 100.0f;
+			float originX = percentX + scriptEngine->_mapCursorOriginOffsetX;
 
 			overlay->setOrigin(originX, percentY);
 			overlay->setState(0, 1);
 		}
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetposX() {
@@ -1681,9 +1677,9 @@ void ScriptCommands::registerCmdSetposX() {
 ScriptInstruction *ScriptCommands::cmdSetposX(ScriptCode *script, ScriptInstruction *instr) {
 	Vec3 position;
 
-	instr->args[0].getEntity()->getVector(&position, 0);
-	instr->args[0].getEntity()->setVectorRaw(instr->args[1].getNumber(), position.y, position.z, 0);
-	return instr->next;
+	instr->_args[0].getEntity()->getVector(&position, 0);
+	instr->_args[0].getEntity()->setVectorRaw(instr->_args[1].getNumber(), position._y, position._z, 0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetposY() {
@@ -1693,9 +1689,9 @@ void ScriptCommands::registerCmdSetposY() {
 ScriptInstruction *ScriptCommands::cmdSetposY(ScriptCode *script, ScriptInstruction *instr) {
 	Vec3 position;
 
-	instr->args[0].getEntity()->getVector(&position, 0);
-	instr->args[0].getEntity()->setVectorRaw(position.x, instr->args[1].getNumber(), position.z, 0);
-	return instr->next;
+	instr->_args[0].getEntity()->getVector(&position, 0);
+	instr->_args[0].getEntity()->setVectorRaw(position._x, instr->_args[1].getNumber(), position._z, 0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetposZ() {
@@ -1705,9 +1701,9 @@ void ScriptCommands::registerCmdSetposZ() {
 ScriptInstruction *ScriptCommands::cmdSetposZ(ScriptCode *script, ScriptInstruction *instr) {
 	Vec3 position;
 
-	instr->args[0].getEntity()->getVector(&position, 0);
-	instr->args[0].getEntity()->setVectorRaw(position.x, position.y, instr->args[1].getNumber(), 0);
-	return instr->next;
+	instr->_args[0].getEntity()->getVector(&position, 0);
+	instr->_args[0].getEntity()->setVectorRaw(position._x, position._y, instr->_args[1].getNumber(), 0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetCharacterPosX() {
@@ -1715,15 +1711,15 @@ void ScriptCommands::registerCmdSetCharacterPosX() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetCharacterPosX(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
+	Character *character = instr->_args[0].getCharacter();
 	if (character) {
 		Vec3 position;
 
-		character->entity->getVector(&position, 0);
-		character->entity->setVectorRaw(instr->args[1].getNumber(), position.y, position.z, 0);
+		character->_entity->getVector(&position, 0);
+		character->_entity->setVectorRaw(instr->_args[1].getNumber(), position._y, position._z, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdGetCharacterPos() {
@@ -1731,17 +1727,17 @@ void ScriptCommands::registerCmdGetCharacterPos() {
 }
 
 ScriptInstruction *ScriptCommands::cmdGetCharacterPos(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
+	Character *character = instr->_args[0].getCharacter();
 	if (character) {
 		Vec3 position;
 
-		character->entity->getVector(&position, 0);
-		instr->args[1].setNumber(position.x);
-		instr->args[2].setNumber(position.y);
-		instr->args[3].setNumber(position.z);
+		character->_entity->getVector(&position, 0);
+		instr->_args[1].setNumber(position._x);
+		instr->_args[2].setNumber(position._y);
+		instr->_args[3].setNumber(position._z);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetposZByIndex() {
@@ -1752,15 +1748,15 @@ ScriptInstruction *ScriptCommands::cmdSetposZByIndex(ScriptCode *script, ScriptI
 	char buffer[kTextBufferSize];
 	Vec3 position;
 
-	snprintf(buffer, sizeof(buffer), "%s%02d", instr->args[0].getString(), (uint32)(int64)instr->args[1].getNumber());
+	snprintf(buffer, sizeof(buffer), "%s%02d", instr->_args[0].getString(), (uint32)(int64)instr->_args[1].getNumber());
 
-	Entity *entity = instr->world->scene->findEntity(buffer);
+	Entity *entity = instr->_world->_scene->findEntity(buffer);
 	if (entity) {
 		entity->getVector(&position, 0);
-		entity->setVectorRaw(position.x, position.y, instr->args[2].getNumber(), 0);
+		entity->setVectorRaw(position._x, position._y, instr->_args[2].getNumber(), 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdHideByIndex() {
@@ -1770,14 +1766,14 @@ void ScriptCommands::registerCmdHideByIndex() {
 ScriptInstruction *ScriptCommands::cmdHideByIndex(ScriptCode *script, ScriptInstruction *instr) {
 	char buffer[kTextBufferSize];
 
-	snprintf(buffer, sizeof(buffer), "%s%02d", instr->args[0].getString(), (uint32)(int64)instr->args[1].getNumber());
+	snprintf(buffer, sizeof(buffer), "%s%02d", instr->_args[0].getString(), (uint32)(int64)instr->_args[1].getNumber());
 
-	Entity *entity = instr->world->scene->findEntity(buffer);
+	Entity *entity = instr->_world->_scene->findEntity(buffer);
 	if (entity) {
-		entity->setVisibility(4, (int)(int64)instr->args[2].getNumber());
+		entity->setVisibility(4, (int)(int64)instr->_args[2].getNumber());
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSwapEntityPosByindex() {
@@ -1789,13 +1785,13 @@ ScriptInstruction *ScriptCommands::cmdSwapEntityPosByindex(ScriptCode *script, S
 	Vec3 firstPosition;
 	Vec3 secondPosition;
 
-	snprintf(buffer, sizeof(buffer), "%s%02d", instr->args[0].getString(), (uint32)(int64)instr->args[1].getNumber());
+	snprintf(buffer, sizeof(buffer), "%s%02d", instr->_args[0].getString(), (uint32)(int64)instr->_args[1].getNumber());
 
-	Entity *first = instr->world->scene->findEntity(buffer);
+	Entity *first = instr->_world->_scene->findEntity(buffer);
 
-	snprintf(buffer, sizeof(buffer), "%s%02d", instr->args[0].getString(), (uint32)(int64)instr->args[2].getNumber());
+	snprintf(buffer, sizeof(buffer), "%s%02d", instr->_args[0].getString(), (uint32)(int64)instr->_args[2].getNumber());
 
-	Entity *second = instr->world->scene->findEntity(buffer);
+	Entity *second = instr->_world->_scene->findEntity(buffer);
 	if (second && first) {
 		first->getVector(&firstPosition, 0);
 		second->getVector(&secondPosition, 0);
@@ -1803,7 +1799,7 @@ ScriptInstruction *ScriptCommands::cmdSwapEntityPosByindex(ScriptCode *script, S
 		second->setVector(&firstPosition, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetposOnEntityByindex() {
@@ -1814,15 +1810,15 @@ ScriptInstruction *ScriptCommands::cmdSetposOnEntityByindex(ScriptCode *script, 
 	char buffer[kTextBufferSize];
 	Vec3 position;
 
-	snprintf(buffer, sizeof(buffer), "%s%02d", instr->args[1].getString(), (uint32)(int64)instr->args[2].getNumber());
+	snprintf(buffer, sizeof(buffer), "%s%02d", instr->_args[1].getString(), (uint32)(int64)instr->_args[2].getNumber());
 
-	Entity *entity = instr->world->scene->findEntity(buffer);
+	Entity *entity = instr->_world->_scene->findEntity(buffer);
 	if (entity) {
 		entity->getVector(&position, 0);
-		instr->args[0].getEntity()->setVector(&position, 0);
+		instr->_args[0].getEntity()->setVector(&position, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdLoadFiximage() {
@@ -1830,22 +1826,22 @@ void ScriptCommands::registerCmdLoadFiximage() {
 }
 
 ScriptInstruction *ScriptCommands::cmdLoadFiximage(ScriptCode *script, ScriptInstruction *instr) {
-	ZeroComicoEngine *engine = g_engine;
-	ScriptEngine *scriptEngine = engine->scriptEngine;
+	ZeroComicoEngine *engine = script->_engine;
+	ScriptEngine *scriptEngine = engine->_scriptEngine;
 	char buffer[kLongPathBufferSize];
 
-	if (!scriptEngine->fixedImageObject) {
-		scriptEngine->fixedImageObject = new GameImage();
+	if (!scriptEngine->_fixedImageObject) {
+		scriptEngine->_fixedImageObject = new GameImage(engine);
 	}
 
-	if (engine->allInRoot) {
-		Common::strlcpy(buffer, instr->args[0].getString(), sizeof(buffer));
+	if (engine->_allInRoot) {
+		Common::strlcpy(buffer, instr->_args[0].getString(), sizeof(buffer));
 	} else {
-		snprintf(buffer, sizeof(buffer), "%s/%s/%s", engine->gamePath, engine->mainplaceName, instr->args[0].getString());
+		snprintf(buffer, sizeof(buffer), "%s/%s/%s", engine->_gamePath, engine->_mainplaceName, instr->_args[0].getString());
 	}
 
-	scriptEngine->fixedImageObject->load(buffer);
-	return instr->next;
+	scriptEngine->_fixedImageObject->load(buffer);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdShowFiximage() {
@@ -1853,8 +1849,8 @@ void ScriptCommands::registerCmdShowFiximage() {
 }
 
 ScriptInstruction *ScriptCommands::cmdShowFiximage(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->world.shownFixedImage = g_engine->scriptEngine->fixedImageObject;
-	return instr->next;
+	script->_engine->_world._shownFixedImage = script->_engine->_scriptEngine->_fixedImageObject;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdReleaseFiximage() {
@@ -1862,17 +1858,17 @@ void ScriptCommands::registerCmdReleaseFiximage() {
 }
 
 ScriptInstruction *ScriptCommands::cmdReleaseFiximage(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
 
-	g_engine->world.shownFixedImage = nullptr;
+	script->_engine->_world._shownFixedImage = nullptr;
 
-	if (scriptEngine->fixedImageObject) {
-		scriptEngine->fixedImageObject->release();
-		delete scriptEngine->fixedImageObject;
-		scriptEngine->fixedImageObject = nullptr;
+	if (scriptEngine->_fixedImageObject) {
+		scriptEngine->_fixedImageObject->release();
+		delete scriptEngine->_fixedImageObject;
+		scriptEngine->_fixedImageObject = nullptr;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetCursor() {
@@ -1880,15 +1876,15 @@ void ScriptCommands::registerCmdSetCursor() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetCursor(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
 
-	scriptEngine->mapCursorOverlay = g_engine->world.scene->getLayer(instr->args[0].getString(), 10, &scriptEngine->mapCursorOverlay);
+	scriptEngine->_mapCursorOverlay = script->_engine->_world._scene->getLayer(instr->_args[0].getString(), 10, &scriptEngine->_mapCursorOverlay);
 
-	if (scriptEngine->mapCursorOverlay) {
-		scriptEngine->mapCursorOverlay->setRect(0, 0.0f, 0.0f, 100.0f, 100.0f);
+	if (scriptEngine->_mapCursorOverlay) {
+		scriptEngine->_mapCursorOverlay->setRect(0, 0.0f, 0.0f, 100.0f, 100.0f);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdShowCursor() {
@@ -1896,17 +1892,17 @@ void ScriptCommands::registerCmdShowCursor() {
 }
 
 ScriptInstruction *ScriptCommands::cmdShowCursor(ScriptCode *script, ScriptInstruction *instr) {
-	Layer *overlay = g_engine->scriptEngine->mapCursorOverlay;
+	Layer *overlay = script->_engine->_scriptEngine->_mapCursorOverlay;
 	if (overlay) {
-		if (instr->args[0].getNumber() <= 0.0f) {
+		if (instr->_args[0].getNumber() <= 0.0f) {
 			overlay->setState(0, 0);
 		} else {
-			overlay->setOrigin(instr->args[1].getNumber(), instr->args[2].getNumber());
+			overlay->setOrigin(instr->_args[1].getNumber(), instr->_args[2].getNumber());
 			overlay->setState(0, 1);
 		}
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdVariable() {
@@ -1914,16 +1910,16 @@ void ScriptCommands::registerCmdVariable() {
 }
 
 ScriptInstruction *ScriptCommands::cmdVariable(ScriptCode *script, ScriptInstruction *instr) {
-	World *world = &g_engine->world;
-	ScriptVariable *variable = static_cast<ScriptVariable *>(world->variables.find(instr->args[0].getString()));
+	World *world = &script->_engine->_world;
+	ScriptVariable *variable = static_cast<ScriptVariable *>(world->_variables.find(instr->_args[0].getString()));
 	if (!variable) {
 		variable = new ScriptVariable();
-		variable->set(instr->args[0].getString(), 0.0f);
-		world->variables.append(variable, nullptr);
+		variable->set(instr->_args[0].getString(), 0.0f);
+		world->_variables.append(variable, nullptr);
 	}
 
-	variable->value = instr->args[1].getFloat();
-	return instr->next;
+	variable->_value = instr->_args[1].getFloat();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetIfEqarray() {
@@ -1931,30 +1927,30 @@ void ScriptCommands::registerCmdSetIfEqarray() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetIfEqarray(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptArray *first = instr->args[1].getArray();
-	ScriptArray *second = instr->args[2].getArray();
+	ScriptArray *first = instr->_args[1].getArray();
+	ScriptArray *second = instr->_args[2].getArray();
 	bool equal = true;
 
 	if (!first || !second) {
 		warning("ScriptCommands::cmdSetIfEqarray(): missing array");
-		return instr->next;
+		return instr->_next;
 	}
 
-	for (int32 i = 0; i < first->count; ++i) {
-		if (i >= second->count) {
-			warning("ScriptCommands::cmdSetIfEqarray(): array '%s' is shorter than '%s'", second->name, first->name);
+	for (int32 i = 0; i < first->_count; ++i) {
+		if (i >= second->_count) {
+			warning("ScriptCommands::cmdSetIfEqarray(): array '%s' is shorter than '%s'", second->_name, first->_name);
 			equal = false;
 			break;
 		}
 
-		if (first->elements[i].value != second->elements[i].value) {
+		if (first->_elements[i]._value != second->_elements[i]._value) {
 			equal = false;
 			break;
 		}
 	}
 
-	instr->args[0].setNumber(equal ? 1.0f : 0.0f);
-	return instr->next;
+	instr->_args[0].setNumber(equal ? 1.0f : 0.0f);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdArray() {
@@ -1962,7 +1958,7 @@ void ScriptCommands::registerCmdArray() {
 }
 
 ScriptInstruction *ScriptCommands::cmdArray(ScriptCode *script, ScriptInstruction *instr) {
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdLabel() {
@@ -1970,7 +1966,7 @@ void ScriptCommands::registerCmdLabel() {
 }
 
 ScriptInstruction *ScriptCommands::cmdLabel(ScriptCode *script, ScriptInstruction *instr) {
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdJmp() {
@@ -1978,7 +1974,7 @@ void ScriptCommands::registerCmdJmp() {
 }
 
 ScriptInstruction *ScriptCommands::cmdJmp(ScriptCode *script, ScriptInstruction *instr) {
-	return instr->args[0].getLabel();
+	return instr->_args[0].getLabel();
 }
 
 void ScriptCommands::registerCmdWjmp() {
@@ -1986,8 +1982,8 @@ void ScriptCommands::registerCmdWjmp() {
 }
 
 ScriptInstruction *ScriptCommands::cmdWjmp(ScriptCode *script, ScriptInstruction *instr) {
-	script->current = instr->args[0].getLabel();
-	return instr->args[0].getLabel();
+	script->_current = instr->_args[0].getLabel();
+	return instr->_args[0].getLabel();
 }
 
 void ScriptCommands::registerCmdJmpIfNz() {
@@ -1995,11 +1991,11 @@ void ScriptCommands::registerCmdJmpIfNz() {
 }
 
 ScriptInstruction *ScriptCommands::cmdJmpIfNz(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() == 0.0f) {
-		return instr->next;
+	if (instr->_args[0].getNumber() == 0.0f) {
+		return instr->_next;
 	}
 
-	return instr->args[1].getLabel();
+	return instr->_args[1].getLabel();
 }
 
 void ScriptCommands::registerCmdJmpIfZ() {
@@ -2007,11 +2003,11 @@ void ScriptCommands::registerCmdJmpIfZ() {
 }
 
 ScriptInstruction *ScriptCommands::cmdJmpIfZ(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() == 0.0f) {
-		return instr->args[1].getLabel();
+	if (instr->_args[0].getNumber() == 0.0f) {
+		return instr->_args[1].getLabel();
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdJmpIfE() {
@@ -2019,11 +2015,11 @@ void ScriptCommands::registerCmdJmpIfE() {
 }
 
 ScriptInstruction *ScriptCommands::cmdJmpIfE(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() == instr->args[1].getNumber()) {
-		return instr->args[2].getLabel();
+	if (instr->_args[0].getNumber() == instr->_args[1].getNumber()) {
+		return instr->_args[2].getLabel();
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdJmpIfNe() {
@@ -2031,11 +2027,11 @@ void ScriptCommands::registerCmdJmpIfNe() {
 }
 
 ScriptInstruction *ScriptCommands::cmdJmpIfNe(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() == instr->args[1].getNumber()) {
-		return instr->next;
+	if (instr->_args[0].getNumber() == instr->_args[1].getNumber()) {
+		return instr->_next;
 	}
 
-	return instr->args[2].getLabel();
+	return instr->_args[2].getLabel();
 }
 
 void ScriptCommands::registerCmdJmpIfL() {
@@ -2043,11 +2039,11 @@ void ScriptCommands::registerCmdJmpIfL() {
 }
 
 ScriptInstruction *ScriptCommands::cmdJmpIfL(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() >= instr->args[1].getNumber()) {
-		return instr->next;
+	if (instr->_args[0].getNumber() >= instr->_args[1].getNumber()) {
+		return instr->_next;
 	}
 
-	return instr->args[2].getLabel();
+	return instr->_args[2].getLabel();
 }
 
 void ScriptCommands::registerCmdJmpIfG() {
@@ -2055,11 +2051,11 @@ void ScriptCommands::registerCmdJmpIfG() {
 }
 
 ScriptInstruction *ScriptCommands::cmdJmpIfG(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() <= instr->args[1].getNumber()) {
-		return instr->next;
+	if (instr->_args[0].getNumber() <= instr->_args[1].getNumber()) {
+		return instr->_next;
 	}
 
-	return instr->args[2].getLabel();
+	return instr->_args[2].getLabel();
 }
 
 void ScriptCommands::registerCmdWjmpIfNz() {
@@ -2067,12 +2063,12 @@ void ScriptCommands::registerCmdWjmpIfNz() {
 }
 
 ScriptInstruction *ScriptCommands::cmdWjmpIfNz(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() == 0.0f) {
-		return instr->next;
+	if (instr->_args[0].getNumber() == 0.0f) {
+		return instr->_next;
 	}
 
-	script->current = instr->args[1].getLabel();
-	return instr->args[1].getLabel();
+	script->_current = instr->_args[1].getLabel();
+	return instr->_args[1].getLabel();
 }
 
 void ScriptCommands::registerCmdWjmpIfZ() {
@@ -2080,12 +2076,12 @@ void ScriptCommands::registerCmdWjmpIfZ() {
 }
 
 ScriptInstruction *ScriptCommands::cmdWjmpIfZ(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() != 0.0f) {
-		return instr->next;
+	if (instr->_args[0].getNumber() != 0.0f) {
+		return instr->_next;
 	}
 
-	script->current = instr->args[1].getLabel();
-	return instr->args[1].getLabel();
+	script->_current = instr->_args[1].getLabel();
+	return instr->_args[1].getLabel();
 }
 
 void ScriptCommands::registerCmdWjmpIfL() {
@@ -2093,12 +2089,12 @@ void ScriptCommands::registerCmdWjmpIfL() {
 }
 
 ScriptInstruction *ScriptCommands::cmdWjmpIfL(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() >= instr->args[1].getNumber()) {
-		return instr->next;
+	if (instr->_args[0].getNumber() >= instr->_args[1].getNumber()) {
+		return instr->_next;
 	}
 
-	script->current = instr->args[2].getLabel();
-	return instr->args[2].getLabel();
+	script->_current = instr->_args[2].getLabel();
+	return instr->_args[2].getLabel();
 }
 
 void ScriptCommands::registerCmdJmpIfKey() {
@@ -2106,15 +2102,15 @@ void ScriptCommands::registerCmdJmpIfKey() {
 }
 
 ScriptInstruction *ScriptCommands::cmdJmpIfKey(ScriptCode *script, ScriptInstruction *instr) {
-	KeyInput *keyInput = g_engine->keyInput;
+	KeyInput *keyInput = script->_engine->_keyInput;
 
-	keyInput->updateKeyEdge((uint8)(instr->args[0].getKey() - keyInput->keyState));
+	keyInput->updateKeyEdge((uint8)(instr->_args[0].getKey() - keyInput->_keyState));
 
-	if ((*instr->args[0].getKey() & 0x80) != 0) {
-		return instr->args[1].getLabel();
+	if ((*instr->_args[0].getKey() & 0x80) != 0) {
+		return instr->_args[1].getLabel();
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdBlock() {
@@ -2122,10 +2118,10 @@ void ScriptCommands::registerCmdBlock() {
 }
 
 ScriptInstruction *ScriptCommands::cmdBlock(ScriptCode *script, ScriptInstruction *instr) {
-	KeyInput *keyInput = g_engine->keyInput;
+	KeyInput *keyInput = script->_engine->_keyInput;
 
-	keyInput->updateKeyEdge((uint8)(instr->args[0].getKey() - keyInput->keyState));
-	return instr->next;
+	keyInput->updateKeyEdge((uint8)(instr->_args[0].getKey() - keyInput->_keyState));
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdIfKey() {
@@ -2133,12 +2129,12 @@ void ScriptCommands::registerCmdIfKey() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfKey(ScriptCode *script, ScriptInstruction *instr) {
-	KeyInput *keyInput = g_engine->keyInput;
+	KeyInput *keyInput = script->_engine->_keyInput;
 
-	keyInput->updateKeyEdge((uint8)(instr->args[0].getKey() - keyInput->keyState));
+	keyInput->updateKeyEdge((uint8)(instr->_args[0].getKey() - keyInput->_keyState));
 
-	if ((*instr->args[0].getKey() & 0x80) != 0) {
-		return instr->next;
+	if ((*instr->_args[0].getKey() & 0x80) != 0) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -2149,7 +2145,7 @@ void ScriptCommands::registerCmdEndif() {
 }
 
 ScriptInstruction *ScriptCommands::cmdEndif(ScriptCode *script, ScriptInstruction *instr) {
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdElse() {
@@ -2173,12 +2169,12 @@ void ScriptCommands::registerCmdBeginThread() {
 }
 
 ScriptInstruction *ScriptCommands::cmdBeginThread(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptInstruction *end = instr->next;
-	while (end && end->command->handler != cmdEndThread) {
-		end = end->next;
+	ScriptInstruction *end = instr->_next;
+	while (end && end->_command->_handler != cmdEndThread) {
+		end = end->_next;
 	}
 
-	return g_engine->scriptEngine->forkThread(instr, g_engine->scriptEngine->normalThreads, end);
+	return script->_engine->_scriptEngine->forkThread(instr, script->_engine->_scriptEngine->_normalThreads, end);
 }
 
 void ScriptCommands::registerCmdBeginRthread() {
@@ -2186,12 +2182,12 @@ void ScriptCommands::registerCmdBeginRthread() {
 }
 
 ScriptInstruction *ScriptCommands::cmdBeginRthread(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptInstruction *end = instr->next;
-	while (end && end->command->handler != cmdEndThread) {
-		end = end->next;
+	ScriptInstruction *end = instr->_next;
+	while (end && end->_command->_handler != cmdEndThread) {
+		end = end->_next;
 	}
 
-	return g_engine->scriptEngine->forkThread(instr, g_engine->scriptEngine->renderThreads, end);
+	return script->_engine->_scriptEngine->forkThread(instr, script->_engine->_scriptEngine->_renderThreads, end);
 }
 
 void ScriptCommands::registerCmdIfG() {
@@ -2199,8 +2195,8 @@ void ScriptCommands::registerCmdIfG() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfG(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() > instr->args[1].getNumber()) {
-		return instr->next;
+	if (instr->_args[0].getNumber() > instr->_args[1].getNumber()) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -2211,8 +2207,8 @@ void ScriptCommands::registerCmdIfL() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfL(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() < instr->args[1].getNumber()) {
-		return instr->next;
+	if (instr->_args[0].getNumber() < instr->_args[1].getNumber()) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -2223,8 +2219,8 @@ void ScriptCommands::registerCmdIfGe() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfGe(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() >= instr->args[1].getNumber()) {
-		return instr->next;
+	if (instr->_args[0].getNumber() >= instr->_args[1].getNumber()) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -2235,8 +2231,8 @@ void ScriptCommands::registerCmdIfLe() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfLe(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() <= instr->args[1].getNumber()) {
-		return instr->next;
+	if (instr->_args[0].getNumber() <= instr->_args[1].getNumber()) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -2247,8 +2243,8 @@ void ScriptCommands::registerCmdIfE() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfE(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() == instr->args[1].getNumber()) {
-		return instr->next;
+	if (instr->_args[0].getNumber() == instr->_args[1].getNumber()) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -2259,8 +2255,8 @@ void ScriptCommands::registerCmdIfNe() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfNe(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() != instr->args[1].getNumber()) {
-		return instr->next;
+	if (instr->_args[0].getNumber() != instr->_args[1].getNumber()) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -2271,8 +2267,8 @@ void ScriptCommands::registerCmdIfNz() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfNz(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() != 0.0f) {
-		return instr->next;
+	if (instr->_args[0].getNumber() != 0.0f) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -2283,8 +2279,8 @@ void ScriptCommands::registerCmdIfZ() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfZ(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() == 0.0f) {
-		return instr->next;
+	if (instr->_args[0].getNumber() == 0.0f) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -2295,9 +2291,9 @@ void ScriptCommands::registerCmdIfInrange() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfInrange(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() < instr->args[1].getNumber()) {
-		if (instr->args[1].getNumber() < instr->args[2].getNumber()) {
-			return instr->next;
+	if (instr->_args[0].getNumber() < instr->_args[1].getNumber()) {
+		if (instr->_args[1].getNumber() < instr->_args[2].getNumber()) {
+			return instr->_next;
 		}
 	}
 
@@ -2309,12 +2305,12 @@ void ScriptCommands::registerCmdIfOutrange() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfOutrange(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[1].getNumber() <= instr->args[0].getNumber()) {
-		return instr->next;
+	if (instr->_args[1].getNumber() <= instr->_args[0].getNumber()) {
+		return instr->_next;
 	}
 
-	if (instr->args[1].getNumber() >= instr->args[2].getNumber()) {
-		return instr->next;
+	if (instr->_args[1].getNumber() >= instr->_args[2].getNumber()) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -2325,13 +2321,13 @@ void ScriptCommands::registerCmdSwitch() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSwitch(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getNumber() == 0.0f) {
-		instr->args[0].setNumber(1.0f);
+	if (instr->_args[0].getNumber() == 0.0f) {
+		instr->_args[0].setNumber(1.0f);
 	} else {
-		instr->args[0].setNumber(0.0f);
+		instr->_args[0].setNumber(0.0f);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdModifySentence() {
@@ -2339,8 +2335,8 @@ void ScriptCommands::registerCmdModifySentence() {
 }
 
 ScriptInstruction *ScriptCommands::cmdModifySentence(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getCharacter()->setDialogTextFromTextTable(instr->args[1].getString(), instr->args[2].getInteger(), instr->args[3].getString(), (int)(int64)instr->args[4].getNumber());
-	return instr->next;
+	instr->_args[0].getCharacter()->setDialogTextFromTextTable(instr->_args[1].getString(), instr->_args[2].getInteger(), instr->_args[3].getString(), (int)(int64)instr->_args[4].getNumber());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdGetLastChoisePos() {
@@ -2348,14 +2344,14 @@ void ScriptCommands::registerCmdGetLastChoisePos() {
 }
 
 ScriptInstruction *ScriptCommands::cmdGetLastChoisePos(ScriptCode *script, ScriptInstruction *instr) {
-	Dialog *dialog = static_cast<Dialog *>(instr->args[1].getCharacter()->dialogs.find(instr->args[2].getString()));
+	Dialog *dialog = static_cast<Dialog *>(instr->_args[1].getCharacter()->_dialogs.find(instr->_args[2].getString()));
 	int result = -1;
 
-	if (dialog && dialog->lastAnswer) {
+	if (dialog && dialog->_lastAnswer) {
 		int position = 0;
 
-		for (NamedNode *answer = dialog->answers.first; answer; answer = answer->next) {
-			if (answer == dialog->lastAnswer) {
+		for (NamedNode *answer = dialog->_answers._first; answer; answer = answer->_next) {
+			if (answer == dialog->_lastAnswer) {
 				result = position;
 			}
 
@@ -2363,8 +2359,8 @@ ScriptInstruction *ScriptCommands::cmdGetLastChoisePos(ScriptCode *script, Scrip
 		}
 	}
 
-	instr->args[0].setNumber((float)result);
-	return instr->next;
+	instr->_args[0].setNumber((float)result);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetChoise() {
@@ -2372,18 +2368,18 @@ void ScriptCommands::registerCmdSetChoise() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetChoise(ScriptCode *script, ScriptInstruction *instr) {
-	Dialog *dialog = static_cast<Dialog *>(instr->args[0].getCharacter()->dialogs.find(instr->args[1].getString()));
+	Dialog *dialog = static_cast<Dialog *>(instr->_args[0].getCharacter()->_dialogs.find(instr->_args[1].getString()));
 	if (dialog) {
 		int position = 0;
 
-		for (NamedNode *node = dialog->answers.first; node; node = node->next) {
+		for (NamedNode *node = dialog->_answers._first; node; node = node->_next) {
 			DialogAnswer *answer = static_cast<DialogAnswer *>(node);
 
-			if ((double)position == instr->args[2].getNumber()) {
-				if (instr->args[3].getNumber() == 0.0f) {
-					answer->flags |= 4;
+			if ((double)position == instr->_args[2].getNumber()) {
+				if (instr->_args[3].getNumber() == 0.0f) {
+					answer->_flags |= 4;
 				} else {
-					answer->flags &= ~4;
+					answer->_flags &= ~4;
 				}
 			}
 
@@ -2391,7 +2387,7 @@ ScriptInstruction *ScriptCommands::cmdSetChoise(ScriptCode *script, ScriptInstru
 		}
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdRnd() {
@@ -2399,13 +2395,13 @@ void ScriptCommands::registerCmdRnd() {
 }
 
 ScriptInstruction *ScriptCommands::cmdRnd(ScriptCode *script, ScriptInstruction *instr) {
-	int64 value = (int64)(g_engine->frand() * instr->args[1].getNumber());
-	if ((double)value == instr->args[1].getNumber()) {
-		value = (int64)(float)((double)instr->args[1].getNumber() - 1.0);
+	int64 value = (int64)(script->_engine->frand() * instr->_args[1].getNumber());
+	if ((double)value == instr->_args[1].getNumber()) {
+		value = (int64)(float)((double)instr->_args[1].getNumber() - 1.0);
 	}
 
-	instr->args[0].setNumber((float)value);
-	return instr->next;
+	instr->_args[0].setNumber((float)value);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMov() {
@@ -2413,11 +2409,11 @@ void ScriptCommands::registerCmdMov() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMov(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].primary.pointer) {
-		instr->args[0].setNumber(instr->args[1].getNumber());
+	if (instr->_args[0]._primary.pointer) {
+		instr->_args[0].setNumber(instr->_args[1].getNumber());
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdAdd() {
@@ -2425,11 +2421,11 @@ void ScriptCommands::registerCmdAdd() {
 }
 
 ScriptInstruction *ScriptCommands::cmdAdd(ScriptCode *script, ScriptInstruction *instr) {
-	float first = instr->args[0].getNumber();
-	float second = instr->args[1].getNumber();
+	float first = instr->_args[0].getNumber();
+	float second = instr->_args[1].getNumber();
 
-	instr->args[0].setNumber((float)((double)first + (double)second));
-	return instr->next;
+	instr->_args[0].setNumber((float)((double)first + (double)second));
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdDec() {
@@ -2437,8 +2433,8 @@ void ScriptCommands::registerCmdDec() {
 }
 
 ScriptInstruction *ScriptCommands::cmdDec(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].setNumber((float)((double)instr->args[0].getNumber() - 1.0));
-	return instr->next;
+	instr->_args[0].setNumber((float)((double)instr->_args[0].getNumber() - 1.0));
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdInc() {
@@ -2446,8 +2442,8 @@ void ScriptCommands::registerCmdInc() {
 }
 
 ScriptInstruction *ScriptCommands::cmdInc(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].setNumber((float)((double)instr->args[0].getNumber() + 1.0));
-	return instr->next;
+	instr->_args[0].setNumber((float)((double)instr->_args[0].getNumber() + 1.0));
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSub() {
@@ -2455,11 +2451,11 @@ void ScriptCommands::registerCmdSub() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSub(ScriptCode *script, ScriptInstruction *instr) {
-	float first = instr->args[0].getNumber();
-	float second = instr->args[1].getNumber();
+	float first = instr->_args[0].getNumber();
+	float second = instr->_args[1].getNumber();
 
-	instr->args[0].setNumber((float)((double)first - (double)second));
-	return instr->next;
+	instr->_args[0].setNumber((float)((double)first - (double)second));
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMul() {
@@ -2467,11 +2463,11 @@ void ScriptCommands::registerCmdMul() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMul(ScriptCode *script, ScriptInstruction *instr) {
-	float first = instr->args[0].getNumber();
-	float second = instr->args[1].getNumber();
+	float first = instr->_args[0].getNumber();
+	float second = instr->_args[1].getNumber();
 
-	instr->args[0].setNumber((float)((double)first * (double)second));
-	return instr->next;
+	instr->_args[0].setNumber((float)((double)first * (double)second));
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdDiv() {
@@ -2479,11 +2475,11 @@ void ScriptCommands::registerCmdDiv() {
 }
 
 ScriptInstruction *ScriptCommands::cmdDiv(ScriptCode *script, ScriptInstruction *instr) {
-	float first = instr->args[0].getNumber();
-	float second = instr->args[1].getNumber();
+	float first = instr->_args[0].getNumber();
+	float second = instr->_args[1].getNumber();
 
-	instr->args[0].setNumber((float)((double)first / (double)second));
-	return instr->next;
+	instr->_args[0].setNumber((float)((double)first / (double)second));
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPrintn() {
@@ -2491,8 +2487,8 @@ void ScriptCommands::registerCmdPrintn() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPrintn(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->textOverlay->drawText(0.0f, 0.0f, 0xFFFFFF, "%s %f", instr->args[0].getString(), (double)instr->args[1].getNumber());
-	return instr->next;
+	script->_engine->_textOverlay->drawText(0.0f, 0.0f, 0xFFFFFF, "%s %f", instr->_args[0].getString(), (double)instr->_args[1].getNumber());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPrintnXy() {
@@ -2500,8 +2496,8 @@ void ScriptCommands::registerCmdPrintnXy() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPrintnXy(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->textOverlay->drawText(instr->args[0].getNumber(), instr->args[1].getNumber(), 0xFFFFFF, "%s %f", instr->args[2].getString(), (double)instr->args[3].getNumber());
-	return instr->next;
+	script->_engine->_textOverlay->drawText(instr->_args[0].getNumber(), instr->_args[1].getNumber(), 0xFFFFFF, "%s %f", instr->_args[2].getString(), (double)instr->_args[3].getNumber());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPrintXy() {
@@ -2509,8 +2505,8 @@ void ScriptCommands::registerCmdPrintXy() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPrintXy(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->textOverlay->drawText(instr->args[0].getNumber(), instr->args[1].getNumber(), 0xFFFFFF, "%s", instr->args[2].getString());
-	return instr->next;
+	script->_engine->_textOverlay->drawText(instr->_args[0].getNumber(), instr->_args[1].getNumber(), 0xFFFFFF, "%s", instr->_args[2].getString());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdScale() {
@@ -2518,9 +2514,9 @@ void ScriptCommands::registerCmdScale() {
 }
 
 ScriptInstruction *ScriptCommands::cmdScale(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getEntity()->setPosition(instr->args[1].getNumber(), instr->args[2].getNumber(), instr->args[3].getNumber(), 0);
-	instr->script->lastEntity = instr->args[0].getEntity();
-	return instr->next;
+	instr->_args[0].getEntity()->setPosition(instr->_args[1].getNumber(), instr->_args[2].getNumber(), instr->_args[3].getNumber());
+	instr->_script->_lastEntity = instr->_args[0].getEntity();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPlay() {
@@ -2528,9 +2524,9 @@ void ScriptCommands::registerCmdPlay() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPlay(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getEntity()->playAnim(instr->args[1].getInteger(), 0);
-	instr->script->lastEntity = instr->args[0].getEntity();
-	return instr->next;
+	instr->_args[0].getEntity()->playAnim(instr->_args[1].getInteger(), 0);
+	instr->_script->_lastEntity = instr->_args[0].getEntity();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPlayl() {
@@ -2538,9 +2534,9 @@ void ScriptCommands::registerCmdPlayl() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPlayl(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getEntity()->playAnim(instr->args[1].getInteger(), 1);
-	instr->script->lastEntity = instr->args[0].getEntity();
-	return instr->next;
+	instr->_args[0].getEntity()->playAnim(instr->_args[1].getInteger(), 1);
+	instr->_script->_lastEntity = instr->_args[0].getEntity();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetSpecialAction() {
@@ -2548,8 +2544,8 @@ void ScriptCommands::registerCmdSetSpecialAction() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetSpecialAction(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getCharacter()->state = kStateSpecialAction;
-	return instr->next;
+	instr->_args[0].getCharacter()->_state = kStateSpecialAction;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdWaitPlay() {
@@ -2557,11 +2553,11 @@ void ScriptCommands::registerCmdWaitPlay() {
 }
 
 ScriptInstruction *ScriptCommands::cmdWaitPlay(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getEntity()->getAnimStatus() == 2) {
+	if (instr->_args[0].getEntity()->getAnimStatus() == 2) {
 		return instr;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdWaitLastPlay() {
@@ -2569,11 +2565,11 @@ void ScriptCommands::registerCmdWaitLastPlay() {
 }
 
 ScriptInstruction *ScriptCommands::cmdWaitLastPlay(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->script->lastEntity->getAnimStatus() == 2) {
+	if (instr->_script->_lastEntity->getAnimStatus() == 2) {
 		return instr;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetpos() {
@@ -2581,17 +2577,17 @@ void ScriptCommands::registerCmdSetpos() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetpos(ScriptCode *script, ScriptInstruction *instr) {
-	Entity *entity = instr->args[0].getEntity();
-	if (!entity->animTable) {
-		entity->animTable = entity->buildAnimTable(nullptr, nullptr, 0);
+	Entity *entity = instr->_args[0].getEntity();
+	if (!entity->_animTable) {
+		entity->_animTable = entity->buildAnimTable(nullptr, nullptr, 0);
 	}
 
-	AnimTableEntry *entry = &entity->animTable[instr->args[1].getInteger()];
+	AnimTableEntry *entry = &entity->_animTable[instr->_args[1].getInteger()];
 
 	entity->setScaledVector(&entry->startPosition);
 	entity->setMatrix(3, &entry->startMatrix);
-	instr->script->lastEntity = entity;
-	return instr->next;
+	instr->_script->_lastEntity = entity;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetp() {
@@ -2599,14 +2595,14 @@ void ScriptCommands::registerCmdSetp() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetp(ScriptCode *script, ScriptInstruction *instr) {
-	Entity *entity = instr->args[0].getEntity();
-	if (!entity->animTable) {
-		entity->animTable = entity->buildAnimTable(nullptr, nullptr, 0);
+	Entity *entity = instr->_args[0].getEntity();
+	if (!entity->_animTable) {
+		entity->_animTable = entity->buildAnimTable(nullptr, nullptr, 0);
 	}
 
-	entity->setScaledVector(&entity->animTable[instr->args[1].getInteger()].startPosition);
-	instr->script->lastEntity = entity;
-	return instr->next;
+	entity->setScaledVector(&entity->_animTable[instr->_args[1].getInteger()].startPosition);
+	instr->_script->_lastEntity = entity;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdCopyrtEeafAbs() {
@@ -2614,21 +2610,21 @@ void ScriptCommands::registerCmdCopyrtEeafAbs() {
 }
 
 ScriptInstruction *ScriptCommands::cmdCopyrtEeafAbs(ScriptCode *script, ScriptInstruction *instr) {
-	Entity *target = instr->args[0].getEntity();
-	Entity *source = instr->args[1].getEntity();
+	Entity *target = instr->_args[0].getEntity();
+	Entity *source = instr->_args[1].getEntity();
 	Matrix3 rotation;
 
-	if (!source->animTable) {
-		source->animTable = source->buildAnimTable(nullptr, nullptr, 0);
+	if (!source->_animTable) {
+		source->_animTable = source->buildAnimTable(nullptr, nullptr, 0);
 	}
 
-	AnimTableEntry *entry = &source->animTable[instr->args[2].getInteger()];
+	AnimTableEntry *entry = &source->_animTable[instr->_args[2].getInteger()];
 
 	target->setScaledVector(&entry->startPosition);
-	rotation.fromEuler(0.0f, (float)((double)(float)((double)instr->args[3].getFloat() * kPi) / 180.0), 0.0f);
+	rotation.fromEuler(0.0f, (float)((double)(float)((double)instr->_args[3].getFloat() * kPi) / 180.0), 0.0f);
 	target->setMatrix(3, &rotation);
-	instr->script->lastEntity = target;
-	return instr->next;
+	instr->_script->_lastEntity = target;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdCopyrtOffset() {
@@ -2636,21 +2632,21 @@ void ScriptCommands::registerCmdCopyrtOffset() {
 }
 
 ScriptInstruction *ScriptCommands::cmdCopyrtOffset(ScriptCode *script, ScriptInstruction *instr) {
-	Entity *target = instr->args[0].getEntity();
-	Entity *base = instr->args[1].getEntity();
-	Entity *reference = instr->args[2].getEntity();
+	Entity *target = instr->_args[0].getEntity();
+	Entity *base = instr->_args[1].getEntity();
+	Entity *reference = instr->_args[2].getEntity();
 
-	if (!base->animTable) {
-		base->animTable = base->buildAnimTable(nullptr, nullptr, 0);
+	if (!base->_animTable) {
+		base->_animTable = base->buildAnimTable(nullptr, nullptr, 0);
 	}
 
-	AnimTableEntry *baseEntries = base->animTable;
+	AnimTableEntry *baseEntries = base->_animTable;
 
-	if (!reference->animTable) {
-		reference->animTable = reference->buildAnimTable(nullptr, nullptr, 0);
+	if (!reference->_animTable) {
+		reference->_animTable = reference->buildAnimTable(nullptr, nullptr, 0);
 	}
 
-	AnimTableEntry *referenceEntry = &reference->animTable[instr->args[3].getInteger()];
+	AnimTableEntry *referenceEntry = &reference->_animTable[instr->_args[3].getInteger()];
 	Vec3 basePosition;
 	Vec3 difference;
 	Vec3 offset;
@@ -2664,13 +2660,13 @@ ScriptInstruction *ScriptCommands::cmdCopyrtOffset(ScriptCode *script, ScriptIns
 	base->getVector(&basePosition, 0);
 	difference = *Vec3::subtract(&scratch, &referenceEntry->startPosition, &baseEntries->startPosition);
 	referenceMatrix = referenceEntry->startMatrix;
-	yaw.fromEuler(0.0f, (float)((double)(float)((double)instr->args[4].getFloat() * kPi) / 180.0), 0.0f);
+	yaw.fromEuler(0.0f, (float)((double)(float)((double)instr->_args[4].getFloat() * kPi) / 180.0), 0.0f);
 	offset = *yaw.transform(&offsetOut, &difference);
 	combined.multiply(&yaw, &referenceMatrix);
 	target->setVector(Vec3::add(&sum, &basePosition, &offset), 0);
 	target->setMatrix(3, &combined);
-	instr->script->lastEntity = target;
-	return instr->next;
+	instr->_script->_lastEntity = target;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdCopyrtEef() {
@@ -2678,21 +2674,21 @@ void ScriptCommands::registerCmdCopyrtEef() {
 }
 
 ScriptInstruction *ScriptCommands::cmdCopyrtEef(ScriptCode *script, ScriptInstruction *instr) {
-	Entity *target = instr->args[0].getEntity();
-	Entity *source = instr->args[1].getEntity();
+	Entity *target = instr->_args[0].getEntity();
+	Entity *source = instr->_args[1].getEntity();
 	Vec3 position;
 	Matrix3 rotation;
 
-	if (!source->animTable) {
-		source->animTable = source->buildAnimTable(nullptr, nullptr, 0);
+	if (!source->_animTable) {
+		source->_animTable = source->buildAnimTable(nullptr, nullptr, 0);
 	}
 
 	source->getVector(&position, 0);
 	target->setVector(&position, 0);
-	rotation.fromEuler(0.0f, (float)((double)(float)((double)instr->args[2].getFloat() * kPi) / 180.0), 0.0f);
+	rotation.fromEuler(0.0f, (float)((double)(float)((double)instr->_args[2].getFloat() * kPi) / 180.0), 0.0f);
 	target->setMatrix(3, &rotation);
-	instr->script->lastEntity = target;
-	return instr->next;
+	instr->_script->_lastEntity = target;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetCharPosEntity() {
@@ -2700,29 +2696,29 @@ void ScriptCommands::registerCmdSetCharPosEntity() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetCharPosEntity(ScriptCode *script, ScriptInstruction *instr) {
-	Entity *source = instr->args[1].getEntity();
+	Entity *source = instr->_args[1].getEntity();
 	if (source) {
-		Character *character = instr->args[0].getCharacter();
+		Character *character = instr->_args[0].getCharacter();
 
-		if (!source->animTable) {
-			source->animTable = source->buildAnimTable(nullptr, nullptr, 0);
+		if (!source->_animTable) {
+			source->_animTable = source->buildAnimTable(nullptr, nullptr, 0);
 		}
 
-		Vec3 position = source->animTable->startPosition;
-		Matrix3 rotation = source->animTable->startMatrix;
+		Vec3 position = source->_animTable->startPosition;
+		Matrix3 rotation = source->_animTable->startMatrix;
 
-		character->entity->setVector(&position, 0);
-		character->entity->setMatrix(3, &rotation);
-		character->position = position;
-		character->snapshotPosition = position;
-		character->lastGoodPosition = position;
-		character->tickStartPosition = position;
-		character->startPosition = position;
+		character->_entity->setVector(&position, 0);
+		character->_entity->setMatrix(3, &rotation);
+		character->_position = position;
+		character->_snapshotPosition = position;
+		character->_lastGoodPosition = position;
+		character->_tickStartPosition = position;
+		character->_startPosition = position;
 	} else {
-		g_engine->debugLog->logError("SetCharPos_Entity non fatta");
+		script->_engine->_debugLog->logError("SetCharPos_Entity non fatta");
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetCharPos2DEntity() {
@@ -2730,34 +2726,34 @@ void ScriptCommands::registerCmdSetCharPos2DEntity() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetCharPos2DEntity(ScriptCode *script, ScriptInstruction *instr) {
-	Entity *source = instr->args[1].getEntity();
+	Entity *source = instr->_args[1].getEntity();
 	if (source) {
-		Character *character = instr->args[0].getCharacter();
+		Character *character = instr->_args[0].getCharacter();
 
-		if (!source->animTable) {
-			source->animTable = source->buildAnimTable(nullptr, nullptr, 0);
+		if (!source->_animTable) {
+			source->_animTable = source->buildAnimTable(nullptr, nullptr, 0);
 		}
 
-		Vec3 position = source->animTable->startPosition;
+		Vec3 position = source->_animTable->startPosition;
 		Matrix3 rotation;
 
-		character->entity->setVector(&position, 0);
-		rotation.fromEuler(0.0f, (float)((double)(float)((double)instr->args[2].getNumber() * kPi) / 180.0), 0.0f);
-		character->entity->setMatrix(3, &rotation);
-		character->position = position;
-		character->snapshotPosition = position;
-		character->lastGoodPosition = position;
-		character->tickStartPosition = position;
-		character->startPosition = position;
+		character->_entity->setVector(&position, 0);
+		rotation.fromEuler(0.0f, (float)((double)(float)((double)instr->_args[2].getNumber() * kPi) / 180.0), 0.0f);
+		character->_entity->setMatrix(3, &rotation);
+		character->_position = position;
+		character->_snapshotPosition = position;
+		character->_lastGoodPosition = position;
+		character->_tickStartPosition = position;
+		character->_startPosition = position;
 
-		if (character == g_engine->world.mainCharacter) {
-			g_engine->world.cameraChangedFlag = 1;
+		if (character == script->_engine->_world._mainCharacter) {
+			script->_engine->_world._cameraChangedFlag = 1;
 		}
 	} else {
-		g_engine->debugLog->logError("SetCharPos_Entity non fatta");
+		script->_engine->_debugLog->logError("SetCharPos_Entity non fatta");
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetCharPosCoords() {
@@ -2765,9 +2761,9 @@ void ScriptCommands::registerCmdSetCharPosCoords() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetCharPosCoords(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	Vec3 target(instr->args[1].getFloat(), instr->args[2].getFloat(), instr->args[3].getFloat());
-	Vec3 lookAt(instr->args[4].getFloat(), instr->args[5].getFloat(), instr->args[6].getFloat());
+	Character *character = instr->_args[0].getCharacter();
+	Vec3 target(instr->_args[1].getFloat(), instr->_args[2].getFloat(), instr->_args[3].getFloat());
+	Vec3 lookAt(instr->_args[4].getFloat(), instr->_args[5].getFloat(), instr->_args[6].getFloat());
 	Vec3 direction;
 	Vec3 scratch;
 	Vec3 reference(0.0f, 0.0f, 1.0f);
@@ -2780,23 +2776,23 @@ ScriptInstruction *ScriptCommands::cmdSetCharPosCoords(ScriptCode *script, Scrip
 
 	axis = *Vec3::cross(&scratch, &reference, &direction);
 	axis = *Vec3::normalize(&scratch, &axis);
-	direction.x = 0.0f;
-	direction.z = 0.0f;
+	direction._x = 0.0f;
+	direction._z = 0.0f;
 
-	if (axis.y <= 0.0f) {
-		direction.y = angle;
+	if (axis._y <= 0.0f) {
+		direction._y = angle;
 	} else {
-		direction.y = -angle;
+		direction._y = -angle;
 	}
 
-	character->entity->setVector(&target, 0);
-	character->entity->rotateByVector(3, &direction, 0.0f);
-	character->position = target;
-	character->snapshotPosition = target;
-	character->lastGoodPosition = target;
-	character->tickStartPosition = target;
-	character->startPosition = target;
-	return instr->next;
+	character->_entity->setVector(&target, 0);
+	character->_entity->rotateByVector(3, &direction, 0.0f);
+	character->_position = target;
+	character->_snapshotPosition = target;
+	character->_lastGoodPosition = target;
+	character->_tickStartPosition = target;
+	character->_startPosition = target;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdUpdateCharScale() {
@@ -2804,33 +2800,33 @@ void ScriptCommands::registerCmdUpdateCharScale() {
 }
 
 ScriptInstruction *ScriptCommands::cmdUpdateCharScale(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	Entity *entity = character->entity;
-	Shape *shape = static_cast<Shape *>(instr->world->shapes.find(instr->args[1].getString()));
+	Character *character = instr->_args[0].getCharacter();
+	Entity *entity = character->_entity;
+	Shape *shape = static_cast<Shape *>(instr->_world->_shapes.find(instr->_args[1].getString()));
 	if (!shape) {
-		g_engine->debugLog->logError("ge_Shape %s non trovato!!!", instr->args[1].getString());
-		warning("ScriptCommands::cmdUpdateCharScale(): shape '%s' not found", instr->args[1].getString());
-		return instr->next;
+		script->_engine->_debugLog->logError("ge_Shape %s non trovato!!!", instr->_args[1].getString());
+		warning("ScriptCommands::cmdUpdateCharScale(): shape '%s' not found", instr->_args[1].getString());
+		return instr->_next;
 	}
 
-	if (!entity->animTable) {
-		entity->animTable = entity->buildAnimTable(nullptr, nullptr, 0);
+	if (!entity->_animTable) {
+		entity->_animTable = entity->buildAnimTable(nullptr, nullptr, 0);
 	}
 
-	Vec3 startPosition = entity->animTable->startPosition;
+	Vec3 startPosition = entity->_animTable->startPosition;
 	Vec3 scale;
 	Vec3 position;
 
 	entity->getPosition(&scale);
 	entity->getVector(&position, 0);
-	position.y = shape->a.y;
-	position.y = startPosition.y * scale.y + position.y;
+	position._y = shape->_pointA._y;
+	position._y = startPosition._y * scale._y + position._y;
 	entity->setVector(&position, 0);
-	character->position = position;
-	character->snapshotPosition = position;
-	character->lastGoodPosition = position;
-	character->tickStartPosition = position;
-	return instr->next;
+	character->_position = position;
+	character->_snapshotPosition = position;
+	character->_lastGoodPosition = position;
+	character->_tickStartPosition = position;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetCharPosVector() {
@@ -2838,16 +2834,16 @@ void ScriptCommands::registerCmdSetCharPosVector() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetCharPosVector(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	Shape *shape = static_cast<Shape *>(instr->world->shapes.find(instr->args[1].getString()));
+	Character *character = instr->_args[0].getCharacter();
+	Shape *shape = static_cast<Shape *>(instr->_world->_shapes.find(instr->_args[1].getString()));
 	if (!shape) {
-		g_engine->debugLog->logError("ge_Shape %s non trovato!!!", instr->args[1].getString());
-		warning("ScriptCommands::cmdSetCharPosVector(): shape '%s' not found", instr->args[1].getString());
-		return instr->next;
+		script->_engine->_debugLog->logError("ge_Shape %s non trovato!!!", instr->_args[1].getString());
+		warning("ScriptCommands::cmdSetCharPosVector(): shape '%s' not found", instr->_args[1].getString());
+		return instr->_next;
 	}
 
 	character->placeAlongVector(shape);
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetYInterpVector() {
@@ -2855,15 +2851,15 @@ void ScriptCommands::registerCmdSetYInterpVector() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetYInterpVector(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	Shape *shape = static_cast<Shape *>(instr->world->shapes.find(instr->args[1].getString()));
+	Character *character = instr->_args[0].getCharacter();
+	Shape *shape = static_cast<Shape *>(instr->_world->_shapes.find(instr->_args[1].getString()));
 	if (shape) {
 		character->setYInterpolatedOnVector(shape);
 	} else {
-		g_engine->debugLog->logError("ge_Shape %s non trovato!!!", instr->args[1].getString());
+		script->_engine->_debugLog->logError("ge_Shape %s non trovato!!!", instr->_args[1].getString());
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetYVector() {
@@ -2871,15 +2867,15 @@ void ScriptCommands::registerCmdSetYVector() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetYVector(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	Shape *shape = static_cast<Shape *>(instr->world->shapes.find(instr->args[1].getString()));
+	Character *character = instr->_args[0].getCharacter();
+	Shape *shape = static_cast<Shape *>(instr->_world->_shapes.find(instr->_args[1].getString()));
 	if (shape) {
 		character->setYFromShape(shape);
 	} else {
-		g_engine->debugLog->logError("ge_Shape %s non trovato!!!", instr->args[1].getString());
+		script->_engine->_debugLog->logError("ge_Shape %s non trovato!!!", instr->_args[1].getString());
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetEntityPosVector() {
@@ -2887,11 +2883,11 @@ void ScriptCommands::registerCmdSetEntityPosVector() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetEntityPosVector(ScriptCode *script, ScriptInstruction *instr) {
-	Entity *entity = instr->world->scene->findEntity(instr->args[0].getString());
-	Shape *shape = static_cast<Shape *>(instr->world->shapes.find(instr->args[1].getString()));
+	Entity *entity = instr->_world->_scene->findEntity(instr->_args[0].getString());
+	Shape *shape = static_cast<Shape *>(instr->_world->_shapes.find(instr->_args[1].getString()));
 	if (shape && entity) {
-		Vec3 start = shape->a;
-		Vec3 end = shape->b;
+		Vec3 start = shape->_pointA;
+		Vec3 end = shape->_pointB;
 		Vec3 direction;
 		Vec3 scratch;
 		Vec3 reference(0.0f, 0.0f, -1.0f);
@@ -2905,13 +2901,13 @@ ScriptInstruction *ScriptCommands::cmdSetEntityPosVector(ScriptCode *script, Scr
 
 		axis = *Vec3::cross(&scratch, &reference, &direction);
 		axis = *Vec3::normalize(&scratch, &axis);
-		direction.x = 0.0f;
-		direction.z = 0.0f;
+		direction._x = 0.0f;
+		direction._z = 0.0f;
 
-		if (axis.y >= 0.0f) {
-			direction.y = angle;
+		if (axis._y >= 0.0f) {
+			direction._y = angle;
 		} else {
-			direction.y = -angle;
+			direction._y = -angle;
 		}
 
 		position = start;
@@ -2919,15 +2915,15 @@ ScriptInstruction *ScriptCommands::cmdSetEntityPosVector(ScriptCode *script, Scr
 		entity->rotateByVector(3, &direction, 0.0f);
 	} else {
 		if (!shape) {
-			g_engine->debugLog->showMessage("ge_Shape %s non trovato!!!", instr->args[1].getString());
+			script->_engine->_debugLog->showMessage("ge_Shape %s non trovato!!!", instr->_args[1].getString());
 		}
 
 		if (!entity) {
-			g_engine->debugLog->showMessage("Entita' %s non trovata!!!", instr->args[0].getString());
+			script->_engine->_debugLog->showMessage("Entita' %s non trovata!!!", instr->_args[0].getString());
 		}
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdCloneEntity() {
@@ -2935,7 +2931,7 @@ void ScriptCommands::registerCmdCloneEntity() {
 }
 
 ScriptInstruction *ScriptCommands::cmdCloneEntity(ScriptCode *script, ScriptInstruction *instr) {
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdInsertInBackground() {
@@ -2943,8 +2939,8 @@ void ScriptCommands::registerCmdInsertInBackground() {
 }
 
 ScriptInstruction *ScriptCommands::cmdInsertInBackground(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getRoom()->backgroundSet->add(instr->args[1].getEntity());
-	return instr->next;
+	instr->_args[0].getRoom()->_backgroundSet->add(instr->_args[1].getEntity());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetCharRotationVector() {
@@ -2952,20 +2948,20 @@ void ScriptCommands::registerCmdSetCharRotationVector() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetCharRotationVector(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	Shape *shape = static_cast<Shape *>(instr->world->shapes.find(instr->args[1].getString()));
+	Character *character = instr->_args[0].getCharacter();
+	Shape *shape = static_cast<Shape *>(instr->_world->_shapes.find(instr->_args[1].getString()));
 	if (!shape) {
-		g_engine->debugLog->logError("ge_Shape %s non trovato!!!", instr->args[1].getString());
-		warning("ScriptCommands::cmdSetCharRotationVector(): shape '%s' not found", instr->args[1].getString());
-		return instr->next;
+		script->_engine->_debugLog->logError("ge_Shape %s non trovato!!!", instr->_args[1].getString());
+		warning("ScriptCommands::cmdSetCharRotationVector(): shape '%s' not found", instr->_args[1].getString());
+		return instr->_next;
 	}
 
-	if (!character->entity->animTable) {
-		character->entity->animTable = character->entity->buildAnimTable(nullptr, nullptr, 0);
+	if (!character->_entity->_animTable) {
+		character->_entity->_animTable = character->_entity->buildAnimTable(nullptr, nullptr, 0);
 	}
 
-	Vec3 start = shape->a;
-	Vec3 end = shape->b;
+	Vec3 start = shape->_pointA;
+	Vec3 end = shape->_pointB;
 	Vec3 direction;
 	Vec3 scratch;
 	Vec3 reference(0.0f, 0.0f, -1.0f);
@@ -2978,17 +2974,17 @@ ScriptInstruction *ScriptCommands::cmdSetCharRotationVector(ScriptCode *script, 
 
 	axis = *Vec3::cross(&scratch, &reference, &direction);
 	axis = *Vec3::normalize(&scratch, &axis);
-	direction.x = 0.0f;
-	direction.z = 0.0f;
+	direction._x = 0.0f;
+	direction._z = 0.0f;
 
-	if (axis.y >= 0.0f) {
-		direction.y = angle;
+	if (axis._y >= 0.0f) {
+		direction._y = angle;
 	} else {
-		direction.y = -angle;
+		direction._y = -angle;
 	}
 
-	character->entity->rotateByVector(3, &direction, 0.0f);
-	return instr->next;
+	character->_entity->rotateByVector(3, &direction, 0.0f);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetCameraMode() {
@@ -2996,12 +2992,12 @@ void ScriptCommands::registerCmdSetCameraMode() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetCameraMode(ScriptCode *script, ScriptInstruction *instr) {
-	Character *mainCharacter = g_engine->world.mainCharacter;
-	World *world = instr->world;
-	int mode = instr->args[0].getInteger();
+	Character *mainCharacter = script->_engine->_world._mainCharacter;
+	World *world = instr->_world;
+	int mode = instr->_args[0].getInteger();
 	if (mode == 1) {
-		if (world->pendingCameraBody) {
-			world->currentRoom->cameraEntity = world->pendingCameraBody;
+		if (world->_pendingCameraBody) {
+			world->_currentRoom->_cameraEntity = world->_pendingCameraBody;
 		}
 
 		world->updateCamera(mainCharacter, 0);
@@ -3012,11 +3008,11 @@ ScriptInstruction *ScriptCommands::cmdSetCameraMode(ScriptCode *script, ScriptIn
 	}
 
 	if (mode == 3) {
-		g_engine->world.cameraChangedFlag = 1;
+		script->_engine->_world._cameraChangedFlag = 1;
 		world->updateCamera(mainCharacter, 2);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdLockCameraMode() {
@@ -3024,8 +3020,8 @@ void ScriptCommands::registerCmdLockCameraMode() {
 }
 
 ScriptInstruction *ScriptCommands::cmdLockCameraMode(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->cameraModeLocked = 1;
-	return instr->next;
+	script->_engine->_cameraModeLocked = 1;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdUnLockCameraMode() {
@@ -3033,8 +3029,8 @@ void ScriptCommands::registerCmdUnLockCameraMode() {
 }
 
 ScriptInstruction *ScriptCommands::cmdUnLockCameraMode(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->cameraModeLocked = 0;
-	return instr->next;
+	script->_engine->_cameraModeLocked = 0;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdFakeCutScene() {
@@ -3042,8 +3038,8 @@ void ScriptCommands::registerCmdFakeCutScene() {
 }
 
 ScriptInstruction *ScriptCommands::cmdFakeCutScene(ScriptCode *script, ScriptInstruction *instr) {
-	instr->character->say(instr->args[0].getString(), 0, 0, 0);
-	return instr->next;
+	instr->_character->say(instr->_args[0].getString(), 0, 0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdFakeDialog() {
@@ -3051,8 +3047,8 @@ void ScriptCommands::registerCmdFakeDialog() {
 }
 
 ScriptInstruction *ScriptCommands::cmdFakeDialog(ScriptCode *script, ScriptInstruction *instr) {
-	instr->character->say(instr->args[0].getString(), 0, 0, 0);
-	return instr->next;
+	instr->_character->say(instr->_args[0].getString(), 0, 0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetSpotCameraParameters() {
@@ -3060,14 +3056,14 @@ void ScriptCommands::registerCmdSetSpotCameraParameters() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetSpotCameraParameters(ScriptCode *script, ScriptInstruction *instr) {
-	ZeroComicoEngine *engine = g_engine;
+	ZeroComicoEngine *engine = script->_engine;
 
-	engine->spotCameraHeight = engine->metersToUnits(instr->args[0].getFloat());
-	engine->spotCameraArg2 = engine->metersToUnits(instr->args[1].getFloat());
-	engine->spotCameraDistance = engine->metersToUnits(instr->args[2].getFloat());
-	engine->spotCameraArg4 = engine->metersToUnits(instr->args[3].getFloat());
-	engine->spotCameraArg5 = instr->args[4].getFloat();
-	return instr->next;
+	engine->_spotCameraHeight = engine->metersToUnits(instr->_args[0].getFloat());
+	engine->_spotCameraRaise = engine->metersToUnits(instr->_args[1].getFloat());
+	engine->_spotCameraDistance = engine->metersToUnits(instr->_args[2].getFloat());
+	engine->_spotCameraPullback = engine->metersToUnits(instr->_args[3].getFloat());
+	engine->_spotCameraSmoothing = instr->_args[4].getFloat();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetcamera() {
@@ -3075,15 +3071,15 @@ void ScriptCommands::registerCmdSetcamera() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetcamera(ScriptCode *script, ScriptInstruction *instr) {
-	World *world = instr->world;
-	if (world->currentCameraMode != 3) {
-		g_engine->scriptEngine->savedCameraMode = world->currentCameraMode;
+	World *world = instr->_world;
+	if (world->_currentCameraMode != 3) {
+		script->_engine->_scriptEngine->_savedCameraMode = world->_currentCameraMode;
 	}
 
-	world->currentCameraEntity = instr->args[0].getEntity();
-	world->scene->setCamera(instr->args[0].getEntity(), 0);
-	world->updateCamera(world->mainCharacter, 3);
-	return instr->next;
+	world->_currentCameraEntity = instr->_args[0].getEntity();
+	world->_scene->setCamera(instr->_args[0].getEntity());
+	world->updateCamera(world->_mainCharacter, 3);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetEntityRotation() {
@@ -3091,12 +3087,12 @@ void ScriptCommands::registerCmdSetEntityRotation() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetEntityRotation(ScriptCode *script, ScriptInstruction *instr) {
-	Entity *entity = instr->world->scene->findEntity(instr->args[0].getString());
+	Entity *entity = instr->_world->_scene->findEntity(instr->_args[0].getString());
 	if (entity) {
-		entity->rotate(3, 0.0f, (float)((double)(float)((double)instr->args[1].getFloat() * kPi) / 180.0), 0.0f, 0.0f);
+		entity->rotate(3, 0.0f, (float)((double)(float)((double)instr->_args[1].getFloat() * kPi) / 180.0), 0.0f, 0.0f);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetfocus() {
@@ -3104,27 +3100,27 @@ void ScriptCommands::registerCmdSetfocus() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetfocus(ScriptCode *script, ScriptInstruction *instr) {
-	World *world = instr->world;
-	Entity *entity = world->scene->findEntity(instr->args[0].getString());
+	World *world = instr->_world;
+	Entity *entity = world->_scene->findEntity(instr->_args[0].getString());
 	if (entity) {
-		if (world->currentCameraMode) {
-			world->pendingCameraBody = entity;
+		if (world->_currentCameraMode) {
+			world->_pendingCameraBody = entity;
 		} else {
-			if (g_engine->verboseParsing) {
-				g_engine->debugLog->logError("..........setcamera %s", entity->getName());
+			if (script->_engine->_verboseParsing) {
+				script->_engine->_debugLog->logError("..........setcamera %s", entity->getName());
 			}
 
-			world->currentCameraEntity = entity;
-			world->scene->setCamera(entity, 0);
-			world->currentRoom->cameraEntity = entity;
-			world->pendingCameraBody = nullptr;
-			world->updateCamera(world->mainCharacter, 0);
+			world->_currentCameraEntity = entity;
+			world->_scene->setCamera(entity);
+			world->_currentRoom->_cameraEntity = entity;
+			world->_pendingCameraBody = nullptr;
+			world->updateCamera(world->_mainCharacter, 0);
 		}
 	} else {
-		g_engine->debugLog->logError("ERROR, non trovo la camera %s per il set focus", instr->args[0].getString());
+		script->_engine->_debugLog->logError("ERROR, non trovo la camera %s per il set focus", instr->_args[0].getString());
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetfocusOffsetEaef() {
@@ -3132,21 +3128,21 @@ void ScriptCommands::registerCmdSetfocusOffsetEaef() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetfocusOffsetEaef(ScriptCode *script, ScriptInstruction *instr) {
-	World *world = instr->world;
-	Entity *target = instr->args[0].getEntity();
-	Entity *reference = instr->args[2].getEntity();
+	World *world = instr->_world;
+	Entity *target = instr->_args[0].getEntity();
+	Entity *reference = instr->_args[2].getEntity();
 
-	if (!target->animTable) {
-		target->animTable = target->buildAnimTable(nullptr, nullptr, 0);
+	if (!target->_animTable) {
+		target->_animTable = target->buildAnimTable(nullptr, nullptr, 0);
 	}
 
-	AnimTableEntry *targetEntry = &target->animTable[instr->args[1].getInteger()];
+	AnimTableEntry *targetEntry = &target->_animTable[instr->_args[1].getInteger()];
 
-	if (!reference->animTable) {
-		reference->animTable = reference->buildAnimTable(nullptr, nullptr, 0);
+	if (!reference->_animTable) {
+		reference->_animTable = reference->buildAnimTable(nullptr, nullptr, 0);
 	}
 
-	AnimTableEntry *referenceEntries = reference->animTable;
+	AnimTableEntry *referenceEntries = reference->_animTable;
 	Vec3 referencePosition;
 	Vec3 difference;
 	Vec3 offset;
@@ -3157,16 +3153,16 @@ ScriptInstruction *ScriptCommands::cmdSetfocusOffsetEaef(ScriptCode *script, Scr
 
 	reference->getVector(&referencePosition, 0);
 	difference = *Vec3::subtract(&scratch, &targetEntry->startPosition, &referenceEntries->startPosition);
-	yaw.fromEuler(0.0f, (float)((double)(float)((double)instr->args[3].getFloat() * kPi) / 180.0), 0.0f);
+	yaw.fromEuler(0.0f, (float)((double)(float)((double)instr->_args[3].getFloat() * kPi) / 180.0), 0.0f);
 	offset = *yaw.transform(&offsetOut, &difference);
 	target->setVector(Vec3::add(&sum, &referencePosition, &offset), 0);
 	target->setMatrix(3, &yaw);
-	world->currentCameraEntity = target;
-	world->scene->setCamera(target, 0);
-	world->currentRoom->cameraEntity = target;
-	world->updateCamera(instr->character, 0);
-	instr->script->lastEntity = target;
-	return instr->next;
+	world->_currentCameraEntity = target;
+	world->_scene->setCamera(target);
+	world->_currentRoom->_cameraEntity = target;
+	world->updateCamera(instr->_character, 0);
+	instr->_script->_lastEntity = target;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdResetcamera() {
@@ -3174,12 +3170,12 @@ void ScriptCommands::registerCmdResetcamera() {
 }
 
 ScriptInstruction *ScriptCommands::cmdResetcamera(ScriptCode *script, ScriptInstruction *instr) {
-	if (g_engine->verboseParsing) {
-		g_engine->debugLog->logError("..........resetcamera %s", instr->args[0].getEntity()->getName());
+	if (script->_engine->_verboseParsing) {
+		script->_engine->_debugLog->logError("..........resetcamera %s", instr->_args[0].getEntity()->getName());
 	}
 
-	instr->world->updateCamera(instr->character, g_engine->scriptEngine->savedCameraMode);
-	return instr->next;
+	instr->_world->updateCamera(instr->_character, script->_engine->_scriptEngine->_savedCameraMode);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetplace() {
@@ -3190,25 +3186,25 @@ ScriptInstruction *ScriptCommands::cmdSetplace(ScriptCode *script, ScriptInstruc
 	Character *character = nullptr;
 	World *world = nullptr;
 
-	if (instr->character) {
-		character = instr->character;
-		world = instr->world;
-	} else if (g_engine->world.mainCharacter) {
-		character = g_engine->world.mainCharacter;
-		world = &g_engine->world;
+	if (instr->_character) {
+		character = instr->_character;
+		world = instr->_world;
+	} else if (script->_engine->_world._mainCharacter) {
+		character = script->_engine->_world._mainCharacter;
+		world = &script->_engine->_world;
 	} else {
-		g_engine->debugLog->fatalError("Cant execute SetPlace, don't find the main char");
-		return instr->next;
+		script->_engine->_debugLog->fatalError("Cant execute SetPlace, don't find the main char");
+		return instr->_next;
 	}
 
-	character->setPlace(instr->args[0].getRoom());
-	world->enterRoom(instr->args[0].getRoom(), 0);
+	character->setPlace(instr->_args[0].getRoom());
+	world->enterRoom(instr->_args[0].getRoom(), 0);
 
-	if (world->currentCameraMode == 3) {
-		world->currentCameraMode = g_engine->scriptEngine->savedCameraMode;
+	if (world->_currentCameraMode == 3) {
+		world->_currentCameraMode = script->_engine->_scriptEngine->_savedCameraMode;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdCsetplace() {
@@ -3216,19 +3212,19 @@ void ScriptCommands::registerCmdCsetplace() {
 }
 
 ScriptInstruction *ScriptCommands::cmdCsetplace(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	if (g_engine->world.mainCharacter == character) {
-		character->setPlace(instr->args[1].getRoom());
-		instr->world->enterRoom(instr->args[1].getRoom(), 0);
+	Character *character = instr->_args[0].getCharacter();
+	if (script->_engine->_world._mainCharacter == character) {
+		character->setPlace(instr->_args[1].getRoom());
+		instr->_world->enterRoom(instr->_args[1].getRoom(), 0);
 
-		if (instr->world->currentCameraMode == 3) {
-			instr->world->currentCameraMode = g_engine->scriptEngine->savedCameraMode;
+		if (instr->_world->_currentCameraMode == 3) {
+			instr->_world->_currentCameraMode = script->_engine->_scriptEngine->_savedCameraMode;
 		}
 	} else {
-		character->setPlace(instr->args[1].getRoom());
+		character->setPlace(instr->_args[1].getRoom());
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetmap() {
@@ -3236,22 +3232,22 @@ void ScriptCommands::registerCmdSetmap() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetmap(ScriptCode *script, ScriptInstruction *instr) {
-	Room *room = instr->args[0].getRoom();
+	Room *room = instr->_args[0].getRoom();
 	bool found = false;
 
-	for (int32 i = 0; i < room->mapCount; ++i) {
-		if (scumm_stricmp(room->mapNames[i], instr->args[1].getString()) == 0) {
-			room->currentMap = &room->maps[i];
+	for (int32 i = 0; i < room->_mapCount; ++i) {
+		if (scumm_stricmp(room->_mapNames[i], instr->_args[1].getString()) == 0) {
+			room->_currentMap = &room->_maps[i];
 			found = true;
 			break;
 		}
 	}
 
 	if (!found) {
-		g_engine->debugLog->showMessage("Map %s is not present in MapList of room %s(Map not set in room)!", instr->args[1].getString(), room->name);
+		script->_engine->_debugLog->showMessage("Map %s is not present in MapList of room %s(Map not set in room)!", instr->_args[1].getString(), room->_name);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPortalsOff() {
@@ -3259,9 +3255,9 @@ void ScriptCommands::registerCmdPortalsOff() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPortalsOff(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->scriptEngine->portalsEnabledBeforeOff = g_engine->portalsEnabled;
-	g_engine->portalsEnabled = 0;
-	return instr->next;
+	script->_engine->_scriptEngine->_portalsEnabledBeforeOff = script->_engine->_portalsEnabled;
+	script->_engine->_portalsEnabled = 0;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPortalsOn() {
@@ -3269,8 +3265,8 @@ void ScriptCommands::registerCmdPortalsOn() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPortalsOn(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->portalsEnabled = g_engine->scriptEngine->portalsEnabledBeforeOff;
-	return instr->next;
+	script->_engine->_portalsEnabled = script->_engine->_scriptEngine->_portalsEnabledBeforeOff;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPlayMusic() {
@@ -3280,11 +3276,11 @@ void ScriptCommands::registerCmdPlayMusic() {
 ScriptInstruction *ScriptCommands::cmdPlayMusic(ScriptCode *script, ScriptInstruction *instr) {
 	char buffer[kPathBufferSize];
 
-	if (scumm_stricmp("none", instr->args[0].getString()) != 0) {
-		snprintf(buffer, sizeof(buffer), "%s/music/%s", g_engine->gamePath, instr->args[0].getString());
+	if (scumm_stricmp("none", instr->_args[0].getString()) != 0) {
+		snprintf(buffer, sizeof(buffer), "%s/music/%s", script->_engine->_gamePath, instr->_args[0].getString());
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetNextMpCode() {
@@ -3292,8 +3288,8 @@ void ScriptCommands::registerCmdSetNextMpCode() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetNextMpCode(ScriptCode *script, ScriptInstruction *instr) {
-	Common::strlcpy(g_engine->nextMpCodeText, instr->args[0].getString(), sizeof(g_engine->nextMpCodeText));
-	return instr->next;
+	Common::strlcpy(script->_engine->_nextMpCodeText, instr->_args[0].getString(), sizeof(script->_engine->_nextMpCodeText));
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdIfplace() {
@@ -3301,8 +3297,8 @@ void ScriptCommands::registerCmdIfplace() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfplace(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->character->room == instr->args[0].getRoom()) {
-		return instr->next;
+	if (instr->_character->_room == instr->_args[0].getRoom()) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -3313,8 +3309,8 @@ void ScriptCommands::registerCmdIfcplace() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfcplace(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getCharacter()->room == instr->args[1].getRoom()) {
-		return instr->next;
+	if (instr->_args[0].getCharacter()->_room == instr->_args[1].getRoom()) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -3325,8 +3321,8 @@ void ScriptCommands::registerCmdIfCharInDialog() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfCharInDialog(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getCharacter()->currentDialog) {
-		return instr->next;
+	if (instr->_args[0].getCharacter()->_currentDialog) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -3337,8 +3333,8 @@ void ScriptCommands::registerCmdIfIsPlayingCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfIsPlayingCut(ScriptCode *script, ScriptInstruction *instr) {
-	if (g_engine->cutRunningPrevTick) {
-		return instr->next;
+	if (script->_engine->_cutRunningPrevTick) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -3349,15 +3345,15 @@ void ScriptCommands::registerCmdIfIsOpenMenuInterface() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfIsOpenMenuInterface(ScriptCode *script, ScriptInstruction *instr) {
-	MenuInterface *menu = g_engine->world.menuInterface;
+	MenuInterface *menu = script->_engine->_world._menuInterface;
 	bool open = false;
 
 	if (menu) {
-		open = menu->isOpen != 0;
+		open = menu->_isOpen != 0;
 	}
 
 	if (open) {
-		return instr->next;
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -3368,9 +3364,9 @@ void ScriptCommands::registerCmdIfNoKeyPressed() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfNoKeyPressed(ScriptCode *script, ScriptInstruction *instr) {
-	KeyInput *keyInput = g_engine->keyInput;
-	if (!keyInput->anyKeyDown(keyInput->keyState)) {
-		return instr->next;
+	KeyInput *keyInput = script->_engine->_keyInput;
+	if (!keyInput->anyKeyDown(keyInput->_keyState)) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -3381,15 +3377,15 @@ void ScriptCommands::registerCmdIfIsOpenInterface() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfIsOpenInterface(ScriptCode *script, ScriptInstruction *instr) {
-	Character *mainCharacter = g_engine->world.mainCharacter;
+	Character *mainCharacter = script->_engine->_world._mainCharacter;
 	bool open = false;
 
-	if (mainCharacter->interfaceObject) {
-		open = mainCharacter->interfaceObject->isOpen != 0;
+	if (mainCharacter->_interfaceObject) {
+		open = mainCharacter->_interfaceObject->_isOpen != 0;
 	}
 
 	if (open) {
-		return instr->next;
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -3400,14 +3396,14 @@ void ScriptCommands::registerCmdIfobjstate() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfobjstate(ScriptCode *script, ScriptInstruction *instr) {
-	GameObject *object = instr->character->findObject(instr->args[0].getString());
+	GameObject *object = instr->_character->findObject(instr->_args[0].getString());
 	if (!object) {
-		g_engine->debugLog->fatalError("Cant Find obj %s executing the %s script", instr->args[0].getString(), instr->character->name);
-		return instr->next;
+		script->_engine->_debugLog->fatalError("Cant Find obj %s executing the %s script", instr->_args[0].getString(), instr->_character->_name);
+		return instr->_next;
 	}
 
-	if (object->flagsMatch(instr->args[1].getString())) {
-		return instr->next;
+	if (object->flagsMatch(instr->_args[1].getString())) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -3418,14 +3414,14 @@ void ScriptCommands::registerCmdIfCobjstate() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfCobjstate(ScriptCode *script, ScriptInstruction *instr) {
-	GameObject *object = instr->args[0].getCharacter()->findObject(instr->args[1].getString());
+	GameObject *object = instr->_args[0].getCharacter()->findObject(instr->_args[1].getString());
 	if (!object) {
-		g_engine->debugLog->fatalError("Cant Find obj %s executing the %s script", instr->args[0].getCharacter()->name, instr->character->name);
-		return instr->next;
+		script->_engine->_debugLog->fatalError("Cant Find obj %s executing the %s script", instr->_args[0].getCharacter()->_name, instr->_character->_name);
+		return instr->_next;
 	}
 
-	if (object->flagsMatch(instr->args[2].getString())) {
-		return instr->next;
+	if (object->flagsMatch(instr->_args[2].getString())) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -3436,14 +3432,14 @@ void ScriptCommands::registerCmdSetobj() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetobj(ScriptCode *script, ScriptInstruction *instr) {
-	GameObject *object = instr->character->findObject(instr->args[0].getString());
+	GameObject *object = instr->_character->findObject(instr->_args[0].getString());
 	if (!object) {
-		g_engine->debugLog->fatalError("Cant Find obj %s executing the %s script", instr->args[0].getString(), instr->character->name);
-		return instr->next;
+		script->_engine->_debugLog->fatalError("Cant Find obj %s executing the %s script", instr->_args[0].getString(), instr->_character->_name);
+		return instr->_next;
 	}
 
-	object->parseText(instr->character, instr->args[1].getString());
-	return instr->next;
+	object->parseText(instr->_character, instr->_args[1].getString());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdCsetobj() {
@@ -3451,15 +3447,15 @@ void ScriptCommands::registerCmdCsetobj() {
 }
 
 ScriptInstruction *ScriptCommands::cmdCsetobj(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	GameObject *object = character->findObject(instr->args[1].getString());
+	Character *character = instr->_args[0].getCharacter();
+	GameObject *object = character->findObject(instr->_args[1].getString());
 	if (!object) {
-		g_engine->debugLog->fatalError("Cant Find obj %s executing the %s script", instr->args[1].getString(), character->name);
-		return instr->next;
+		script->_engine->_debugLog->fatalError("Cant Find obj %s executing the %s script", instr->_args[1].getString(), character->_name);
+		return instr->_next;
 	}
 
-	object->parseText(character, instr->args[2].getString());
-	return instr->next;
+	object->parseText(character, instr->_args[2].getString());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdLinkentity() {
@@ -3467,8 +3463,8 @@ void ScriptCommands::registerCmdLinkentity() {
 }
 
 ScriptInstruction *ScriptCommands::cmdLinkentity(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[1].getEntity()->linkBody(instr->args[0].getEntity(), instr->args[2].getString());
-	return instr->next;
+	instr->_args[1].getEntity()->linkBody(instr->_args[0].getEntity(), instr->_args[2].getString());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdLinksubobj() {
@@ -3476,8 +3472,8 @@ void ScriptCommands::registerCmdLinksubobj() {
 }
 
 ScriptInstruction *ScriptCommands::cmdLinksubobj(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[2].getEntity()->reparentChild(instr->args[0].getEntity(), instr->args[1].getString(), instr->args[3].getString());
-	return instr->next;
+	instr->_args[2].getEntity()->reparentChild(instr->_args[0].getEntity(), instr->_args[1].getString(), instr->_args[3].getString());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdHide() {
@@ -3485,8 +3481,8 @@ void ScriptCommands::registerCmdHide() {
 }
 
 ScriptInstruction *ScriptCommands::cmdHide(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getEntity()->setVisibility(4, 1);
-	return instr->next;
+	instr->_args[0].getEntity()->setVisibility(4, 1);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdUnhide() {
@@ -3494,8 +3490,8 @@ void ScriptCommands::registerCmdUnhide() {
 }
 
 ScriptInstruction *ScriptCommands::cmdUnhide(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getEntity()->setVisibility(4, 0);
-	return instr->next;
+	instr->_args[0].getEntity()->setVisibility(4, 0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdE3DHide() {
@@ -3503,8 +3499,8 @@ void ScriptCommands::registerCmdE3DHide() {
 }
 
 ScriptInstruction *ScriptCommands::cmdE3DHide(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getEntity()->setVisibility(2, 1);
-	return instr->next;
+	instr->_args[0].getEntity()->setVisibility(2, 1);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdE3DUnhide() {
@@ -3512,8 +3508,8 @@ void ScriptCommands::registerCmdE3DUnhide() {
 }
 
 ScriptInstruction *ScriptCommands::cmdE3DUnhide(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getEntity()->setVisibility(2, 0);
-	return instr->next;
+	instr->_args[0].getEntity()->setVisibility(2, 0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdE3DParse() {
@@ -3521,8 +3517,8 @@ void ScriptCommands::registerCmdE3DParse() {
 }
 
 ScriptInstruction *ScriptCommands::cmdE3DParse(ScriptCode *script, ScriptInstruction *instr) {
-	instr->world->scene->runScript(instr->args[0].getString(), 0);
-	return instr->next;
+	instr->_world->_scene->runScript(instr->_args[0].getString());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetLightState() {
@@ -3530,12 +3526,12 @@ void ScriptCommands::registerCmdSetLightState() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetLightState(ScriptCode *script, ScriptInstruction *instr) {
-	Entity *entity = instr->args[0].getEntity();
-	if (entity->kind == kEntityKindLight) {
-		entity->setFlag(0x20000, (int)(int64)instr->args[1].getNumber());
+	Entity *entity = instr->_args[0].getEntity();
+	if (entity->_kind == kEntityKindLight) {
+		entity->setFlag(0x20000, (int)(int64)instr->_args[1].getNumber());
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdShowIFace() {
@@ -3543,19 +3539,19 @@ void ScriptCommands::registerCmdShowIFace() {
 }
 
 ScriptInstruction *ScriptCommands::cmdShowIFace(ScriptCode *script, ScriptInstruction *instr) {
-	MenuInterface *menu = g_engine->world.menuInterface;
+	MenuInterface *menu = script->_engine->_world._menuInterface;
 	if (!menu) {
 		warning("ScriptCommands::cmdShowIFace(): no menu interface");
-		return instr->next;
+		return instr->_next;
 	}
 
-	if (instr->args[0].getNumber() == 0.0f) {
-		menu->open(&g_engine->world);
+	if (instr->_args[0].getNumber() == 0.0f) {
+		menu->open(&script->_engine->_world);
 	} else {
-		menu->close(&g_engine->world);
+		menu->close(&script->_engine->_world);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdShowData() {
@@ -3563,19 +3559,19 @@ void ScriptCommands::registerCmdShowData() {
 }
 
 ScriptInstruction *ScriptCommands::cmdShowData(ScriptCode *script, ScriptInstruction *instr) {
-	Scene *scene = g_engine->world.scene;
+	Scene *scene = script->_engine->_world._scene;
 
-	g_engine->lucifer->setTimeScale(0.0f);
+	script->_engine->_lucifer->setTimeScale(0.0f);
 
-	EntitySet *set = scene->newEntitySet(1, instr->args[0].getString(), "createdset", 0, 0);
-	if (set->liveCount) {
+	EntitySet *set = scene->newEntitySet(1, instr->_args[0].getString(), "createdset", 0, 0);
+	if (set->_liveCount) {
 		scene->showSet(set);
 	}
 
 	set->clear();
 	delete set;
-	g_engine->lucifer->setTimeScale(70.0f);
-	return instr->next;
+	script->_engine->_lucifer->setTimeScale(70.0f);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetStartPosition() {
@@ -3583,15 +3579,15 @@ void ScriptCommands::registerCmdSetStartPosition() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetStartPosition(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
+	Character *character = instr->_args[0].getCharacter();
 	Vec3 position;
 
-	character->entity->getVector(&position, 0);
-	character->position = position;
-	character->lastGoodPosition = position;
-	character->flags &= ~kCharacterFlagActive;
-	character->snapshotPosition = position;
-	return instr->next;
+	character->_entity->getVector(&position, 0);
+	character->_position = position;
+	character->_lastGoodPosition = position;
+	character->_flags &= ~kCharacterFlagActive;
+	character->_snapshotPosition = position;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdUnlinkentity() {
@@ -3599,8 +3595,8 @@ void ScriptCommands::registerCmdUnlinkentity() {
 }
 
 ScriptInstruction *ScriptCommands::cmdUnlinkentity(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getEntity()->unlinkBody();
-	return instr->next;
+	instr->_args[0].getEntity()->unlinkBody();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSay() {
@@ -3608,11 +3604,11 @@ void ScriptCommands::registerCmdSay() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSay(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->character) {
-		instr->character->say(instr->args[0].getString(), 0, 0, 0);
+	if (instr->_character) {
+		instr->_character->say(instr->_args[0].getString(), 0, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSayn() {
@@ -3622,12 +3618,12 @@ void ScriptCommands::registerCmdSayn() {
 ScriptInstruction *ScriptCommands::cmdSayn(ScriptCode *script, ScriptInstruction *instr) {
 	char buffer[kTextBufferSize];
 
-	if (instr->character) {
-		snprintf(buffer, sizeof(buffer), instr->args[0].getString(), (uint32)(int64)instr->args[1].getNumber());
-		instr->character->say(buffer, 0, 0, 0);
+	if (instr->_character) {
+		snprintf(buffer, sizeof(buffer), instr->_args[0].getString(), (uint32)(int64)instr->_args[1].getNumber());
+		instr->_character->say(buffer, 0, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdCsay() {
@@ -3635,8 +3631,8 @@ void ScriptCommands::registerCmdCsay() {
 }
 
 ScriptInstruction *ScriptCommands::cmdCsay(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getCharacter()->say(instr->args[1].getString(), 0, 0, 0);
-	return instr->next;
+	instr->_args[0].getCharacter()->say(instr->_args[1].getString(), 0, 0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdCsayTextable() {
@@ -3644,14 +3640,14 @@ void ScriptCommands::registerCmdCsayTextable() {
 }
 
 ScriptInstruction *ScriptCommands::cmdCsayTextable(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	TextTable *table = static_cast<TextTable *>(g_engine->textTableList.find(instr->args[1].getString()));
-	int32 line = (int32)(int64)(g_engine->frand() * instr->args[2].getNumber());
-	if (table && line < table->lineCount) {
-		character->say(const_cast<char *>(table->getLine((uint32)line)), 0, 0, 0);
+	Character *character = instr->_args[0].getCharacter();
+	TextTable *table = static_cast<TextTable *>(script->_engine->_textTableList.find(instr->_args[1].getString()));
+	int32 line = (int32)(int64)(script->_engine->frand() * instr->_args[2].getNumber());
+	if (table && line < table->_lineCount) {
+		character->say(const_cast<char *>(table->getLine((uint32)line)), 0, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdCsayFromTextable() {
@@ -3659,14 +3655,14 @@ void ScriptCommands::registerCmdCsayFromTextable() {
 }
 
 ScriptInstruction *ScriptCommands::cmdCsayFromTextable(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	TextTable *table = static_cast<TextTable *>(g_engine->textTableList.find(instr->args[1].getString()));
-	int32 line = (int32)(int64)instr->args[2].getNumber();
-	if (table && line < table->lineCount) {
-		character->say(const_cast<char *>(table->getLine((uint32)line)), 0, 0, 0);
+	Character *character = instr->_args[0].getCharacter();
+	TextTable *table = static_cast<TextTable *>(script->_engine->_textTableList.find(instr->_args[1].getString()));
+	int32 line = (int32)(int64)instr->_args[2].getNumber();
+	if (table && line < table->_lineCount) {
+		character->say(const_cast<char *>(table->getLine((uint32)line)), 0, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdWaitSay() {
@@ -3674,11 +3670,11 @@ void ScriptCommands::registerCmdWaitSay() {
 }
 
 ScriptInstruction *ScriptCommands::cmdWaitSay(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->character->sayTicks > 0) {
+	if (instr->_character->_sayTicks > 0) {
 		return instr;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdCwaitSay() {
@@ -3686,11 +3682,11 @@ void ScriptCommands::registerCmdCwaitSay() {
 }
 
 ScriptInstruction *ScriptCommands::cmdCwaitSay(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getCharacter()->sayTicks > 0) {
+	if (instr->_args[0].getCharacter()->_sayTicks > 0) {
 		return instr;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetDialogCameras() {
@@ -3698,9 +3694,9 @@ void ScriptCommands::registerCmdSetDialogCameras() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetDialogCameras(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->world.dialogCameraFirst = instr->args[0].getEntity();
-	g_engine->world.dialogCameraSecond = instr->args[1].getEntity();
-	return instr->next;
+	script->_engine->_world._dialogCameraFirst = instr->_args[0].getEntity();
+	script->_engine->_world._dialogCameraSecond = instr->_args[1].getEntity();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdCharon() {
@@ -3708,8 +3704,8 @@ void ScriptCommands::registerCmdCharon() {
 }
 
 ScriptInstruction *ScriptCommands::cmdCharon(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getCharacter()->setPlace(instr->args[0].getCharacter()->room);
-	return instr->next;
+	instr->_args[0].getCharacter()->setPlace(instr->_args[0].getCharacter()->_room);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdStartDialog() {
@@ -3717,19 +3713,19 @@ void ScriptCommands::registerCmdStartDialog() {
 }
 
 ScriptInstruction *ScriptCommands::cmdStartDialog(ScriptCode *script, ScriptInstruction *instr) {
-	World *world = &g_engine->world;
-	Character *character = instr->args[0].getCharacter();
-	if (!character->startDialog(instr->args[1].getString())) {
-		g_engine->debugLog->logError("non trovo il dialogo %s", instr->args[1].getString());
+	World *world = &script->_engine->_world;
+	Character *character = instr->_args[0].getCharacter();
+	if (!character->startDialog(instr->_args[1].getString())) {
+		script->_engine->_debugLog->logError("non trovo il dialogo %s", instr->_args[1].getString());
 	}
 
-	instr->script->dialogCharacter = character;
+	instr->_script->_dialogCharacter = character;
 
-	if (world->currentCameraMode != 3) {
-		world->cameraModeBeforeDialog = world->currentCameraMode;
+	if (world->_currentCameraMode != 3) {
+		world->_cameraModeBeforeDialog = world->_currentCameraMode;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdStartWork() {
@@ -3737,14 +3733,14 @@ void ScriptCommands::registerCmdStartWork() {
 }
 
 ScriptInstruction *ScriptCommands::cmdStartWork(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
+	Character *character = instr->_args[0].getCharacter();
 	if (character) {
-		character->timerHook = (int)((int64)(float)((double)instr->args[1].getFloat() * 70.0) + g_engine->display->frameCount);
+		character->_timerHook = (int)((int64)(float)((double)instr->_args[1].getFloat() * 70.0) + script->_engine->_display->_frameCount);
 	} else {
-		g_engine->debugLog->logError("non trovo il character %s", "(null)");
+		script->_engine->_debugLog->logError("non trovo il character %s", "(null)");
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdWaitLastDialog() {
@@ -3752,19 +3748,19 @@ void ScriptCommands::registerCmdWaitLastDialog() {
 }
 
 ScriptInstruction *ScriptCommands::cmdWaitLastDialog(ScriptCode *script, ScriptInstruction *instr) {
-	Character *dialogCharacter = instr->script->dialogCharacter;
+	Character *dialogCharacter = instr->_script->_dialogCharacter;
 	if (!dialogCharacter) {
 		warning("ScriptCommands::cmdWaitLastDialog(): no dialog was started by this script");
-		return instr->next;
+		return instr->_next;
 	}
 
-	if (dialogCharacter->currentDialog) {
+	if (dialogCharacter->_currentDialog) {
 		return instr;
 	}
 
-	g_engine->world.dialogCameraFirst = nullptr;
-	g_engine->world.dialogCameraSecond = nullptr;
-	return instr->next;
+	script->_engine->_world._dialogCameraFirst = nullptr;
+	script->_engine->_world._dialogCameraSecond = nullptr;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetNoCameraReset() {
@@ -3772,12 +3768,12 @@ void ScriptCommands::registerCmdSetNoCameraReset() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetNoCameraReset(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
+	Character *character = instr->_args[0].getCharacter();
 	if (character) {
-		character->noCameraReset = (int)(int64)instr->args[1].getNumber();
+		character->_noCameraReset = (int)(int64)instr->_args[1].getNumber();
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetCurrentAnimSet() {
@@ -3785,16 +3781,16 @@ void ScriptCommands::registerCmdSetCurrentAnimSet() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetCurrentAnimSet(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	AnimSet *animSet = static_cast<AnimSet *>(character->animSets.find(instr->args[1].getString()));
-	if (animSet && animSet != character->animSet) {
-		character->state = kStateChangeAnimSet;
-		character->lastStepKey = -1;
-		character->pendingAnimSet = animSet;
-		character->entity->setStateFlag(1, 1);
+	Character *character = instr->_args[0].getCharacter();
+	AnimSet *animSet = static_cast<AnimSet *>(character->_animSets.find(instr->_args[1].getString()));
+	if (animSet && animSet != character->_animSet) {
+		character->_state = kStateChangeAnimSet;
+		character->_lastStepKey = -1;
+		character->_pendingAnimSet = animSet;
+		character->_entity->setStateFlag(1, 1);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdUpdateInventory() {
@@ -3802,8 +3798,8 @@ void ScriptCommands::registerCmdUpdateInventory() {
 }
 
 ScriptInstruction *ScriptCommands::cmdUpdateInventory(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getCharacter()->interfaceObject->carouselDirty = 1;
-	return instr->next;
+	instr->_args[0].getCharacter()->_interfaceObject->_carouselDirty = 1;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdIfobjselected() {
@@ -3811,15 +3807,15 @@ void ScriptCommands::registerCmdIfobjselected() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfobjselected(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	GameObject *object = character->findObject(instr->args[1].getString());
+	Character *character = instr->_args[0].getCharacter();
+	GameObject *object = character->findObject(instr->_args[1].getString());
 	if (!object) {
-		g_engine->debugLog->fatalError("Cant Find obj %s executing the %s script", character->name, instr->character->name);
-		return instr->next;
+		script->_engine->_debugLog->fatalError("Cant Find obj %s executing the %s script", character->_name, instr->_character->_name);
+		return instr->_next;
 	}
 
-	if (character->inventory.indexOfItem(object) == character->inventory.getSelectedIndex()) {
-		return instr->next;
+	if (character->_inventory.indexOfItem(object) == character->_inventory.getSelectedIndex()) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -3830,15 +3826,15 @@ void ScriptCommands::registerCmdIfobjininv() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfobjininv(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	GameObject *object = character->findObject(instr->args[1].getString());
+	Character *character = instr->_args[0].getCharacter();
+	GameObject *object = character->findObject(instr->_args[1].getString());
 	if (!object) {
-		g_engine->debugLog->fatalError("Cant Find obj %s executing the %s script", character->name, instr->character->name);
-		return instr->next;
+		script->_engine->_debugLog->fatalError("Cant Find obj %s executing the %s script", character->_name, instr->_character->_name);
+		return instr->_next;
 	}
 
-	if (character->inventory.containsItem(object)) {
-		return instr->next;
+	if (character->_inventory.containsItem(object)) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -3849,8 +3845,8 @@ void ScriptCommands::registerCmdIfallobjnoselected() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfallobjnoselected(ScriptCode *script, ScriptInstruction *instr) {
-	if (!instr->args[0].getCharacter()->inventory.selectedCount) {
-		return instr->next;
+	if (!instr->_args[0].getCharacter()->_inventory._selectedCount) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -3861,15 +3857,15 @@ void ScriptCommands::registerCmdDeSelectObj() {
 }
 
 ScriptInstruction *ScriptCommands::cmdDeSelectObj(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	int index = character->inventory.indexOfName(instr->args[1].getString());
+	Character *character = instr->_args[0].getCharacter();
+	int index = character->_inventory.indexOfName(instr->_args[1].getString());
 	if (index == -1) {
-		g_engine->debugLog->logError("Object %s is not present in inventory of character %s", instr->args[1].getString(), character->name);
+		script->_engine->_debugLog->logError("Object %s is not present in inventory of character %s", instr->_args[1].getString(), character->_name);
 	} else {
-		character->inventory.deselect(index);
+		character->_inventory.deselect(index);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetsample() {
@@ -3877,27 +3873,27 @@ void ScriptCommands::registerCmdSetsample() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetsample(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->character;
-	int slot = instr->args[0].getInteger();
+	Character *character = instr->_character;
+	int slot = instr->_args[0].getInteger();
 	if (slot < 0 || slot >= 16) {
 		warning("ScriptCommands::cmdSetsample(): sample slot %d out of range", slot);
-		return instr->next;
+		return instr->_next;
 	}
 
-	if (character->samples[slot]) {
-		if (g_engine->verboseParsing) {
-			g_engine->debugLog->logError("Modify sample %d", slot);
+	if (character->_samples[slot]) {
+		if (script->_engine->_verboseParsing) {
+			script->_engine->_debugLog->logError("Modify sample %d", slot);
 		}
 	} else {
-		++character->sampleCount;
+		++character->_sampleCount;
 
-		if (g_engine->verboseParsing) {
-			g_engine->debugLog->logError("Create new sample %d", slot);
+		if (script->_engine->_verboseParsing) {
+			script->_engine->_debugLog->logError("Create new sample %d", slot);
 		}
 	}
 
-	character->samples[slot] = instr->args[1].getSample();
-	return instr->next;
+	character->_samples[slot] = instr->_args[1].getSample();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdAddobjininv() {
@@ -3905,25 +3901,25 @@ void ScriptCommands::registerCmdAddobjininv() {
 }
 
 ScriptInstruction *ScriptCommands::cmdAddobjininv(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	Character *mainCharacter = g_engine->world.mainCharacter;
-	GameObject *object = character->findObject(instr->args[1].getString());
+	Character *character = instr->_args[0].getCharacter();
+	Character *mainCharacter = script->_engine->_world._mainCharacter;
+	GameObject *object = character->findObject(instr->_args[1].getString());
 	if (!object) {
-		g_engine->debugLog->fatalError("Cant Find obj %s executing the %s script", instr->args[1].getString(), instr->character->name);
-		return instr->next;
+		script->_engine->_debugLog->fatalError("Cant Find obj %s executing the %s script", instr->_args[1].getString(), instr->_character->_name);
+		return instr->_next;
 	}
 
-	if (!character->inventory.containsItem(object)) {
+	if (!character->_inventory.containsItem(object)) {
 		object->parseText(character, "pickable FALSE examinable FALSE assigned TRUE");
-		character->inventory.insertItem(object, character->interfaceObject->centerIndex);
-		g_engine->world.scene->hide(object->entity);
+		character->_inventory.insertItem(object, character->_interfaceObject->_centerIndex);
+		script->_engine->_world._scene->hide(object->_entity);
 
-		if (mainCharacter->room->objectSet) {
-			mainCharacter->room->objectSet->removeByName(object->entity->getName());
+		if (mainCharacter->_room->_objectSet) {
+			mainCharacter->_room->_objectSet->removeByName(object->_entity->getName());
 		}
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSubobjininv() {
@@ -3931,21 +3927,21 @@ void ScriptCommands::registerCmdSubobjininv() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSubobjininv(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	int index = character->inventory.indexOfName(instr->args[1].getString());
+	Character *character = instr->_args[0].getCharacter();
+	int index = character->_inventory.indexOfName(instr->_args[1].getString());
 	if (index != -1) {
-		GameObject *item = static_cast<GameObject *>(character->inventory.getItem(index));
-		Interface *interfaceObject = character->interfaceObject;
-		if (interfaceObject->centerIndex > index || (index == character->inventory.itemCount - 1 && index && interfaceObject->centerIndex == index)) {
-			--interfaceObject->centerIndex;
-			interfaceObject->startAngle = (float)((double)interfaceObject->startAngle - (double)(float)((double)(float)((double)(float)(360.0 / (double)interfaceObject->slotCount) * kPi) / 180.0));
+		GameObject *item = static_cast<GameObject *>(character->_inventory.getItem(index));
+		Interface *interfaceObject = character->_interfaceObject;
+		if (interfaceObject->_centerIndex > index || (index == character->_inventory._itemCount - 1 && index && interfaceObject->_centerIndex == index)) {
+			--interfaceObject->_centerIndex;
+			interfaceObject->_startAngle = (float)((double)interfaceObject->_startAngle - (double)(float)((double)(float)((double)(float)(360.0 / (double)interfaceObject->_slotCount) * kPi) / 180.0));
 		}
 
-		character->inventory.removeItem(index);
-		g_engine->world.scene->hide(item->entity);
+		character->_inventory.removeItem(index);
+		script->_engine->_world._scene->hide(item->_entity);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSelectObjInInv() {
@@ -3953,13 +3949,13 @@ void ScriptCommands::registerCmdSelectObjInInv() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSelectObjInInv(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	int index = character->inventory.indexOfName(instr->args[1].getString());
+	Character *character = instr->_args[0].getCharacter();
+	int index = character->_inventory.indexOfName(instr->_args[1].getString());
 	if (index != -1) {
-		character->inventory.select(index, 1);
+		character->_inventory.select(index);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdIfHeHasMoney() {
@@ -3967,8 +3963,8 @@ void ScriptCommands::registerCmdIfHeHasMoney() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfHeHasMoney(ScriptCode *script, ScriptInstruction *instr) {
-	if ((double)instr->args[1].getInteger() <= instr->args[0].getCharacter()->fighter->money) {
-		return instr->next;
+	if ((double)instr->_args[1].getInteger() <= instr->_args[0].getCharacter()->_fighter->_money) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -3979,14 +3975,14 @@ void ScriptCommands::registerCmdIfInDialog() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfInDialog(ScriptCode *script, ScriptInstruction *instr) {
-	Character *dialogCharacter = instr->script->dialogCharacter;
+	Character *dialogCharacter = instr->_script->_dialogCharacter;
 	if (!dialogCharacter) {
 		warning("ScriptCommands::cmdIfInDialog(): no dialog was started by this script");
 		return skipBlock(instr);
 	}
 
-	if (dialogCharacter->currentDialog) {
-		return instr->next;
+	if (dialogCharacter->_currentDialog) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -3997,20 +3993,20 @@ void ScriptCommands::registerCmdIfcombine() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfcombine(ScriptCode *script, ScriptInstruction *instr) {
-	Character *mainCharacter = g_engine->world.mainCharacter;
-	Inventory *inventory = &mainCharacter->inventory;
-	Interface *interfaceObject = mainCharacter->interfaceObject;
-	GameObject *first = static_cast<GameObject *>(inventory->getSelectedItemIfNamed(instr->args[0].getString()));
-	if (!first && interfaceObject->selectedItem && scumm_stricmp(instr->args[0].getString(), interfaceObject->selectedItem->name) == 0) {
-		first = interfaceObject->selectedItem;
+	Character *mainCharacter = script->_engine->_world._mainCharacter;
+	Inventory *inventory = &mainCharacter->_inventory;
+	Interface *interfaceObject = mainCharacter->_interfaceObject;
+	GameObject *first = static_cast<GameObject *>(inventory->getSelectedItemIfNamed(instr->_args[0].getString()));
+	if (!first && interfaceObject->_selectedItem && scumm_stricmp(instr->_args[0].getString(), interfaceObject->_selectedItem->_name) == 0) {
+		first = interfaceObject->_selectedItem;
 	}
 
-	GameObject *second = static_cast<GameObject *>(inventory->getSelectedItemIfNamed(instr->args[1].getString()));
-	if (!second && interfaceObject->selectedItem && scumm_stricmp(instr->args[1].getString(), interfaceObject->selectedItem->name) == 0) {
-		second = interfaceObject->selectedItem;
+	GameObject *second = static_cast<GameObject *>(inventory->getSelectedItemIfNamed(instr->_args[1].getString()));
+	if (!second && interfaceObject->_selectedItem && scumm_stricmp(instr->_args[1].getString(), interfaceObject->_selectedItem->_name) == 0) {
+		second = interfaceObject->_selectedItem;
 	}
 
-	bool combined = first && second && ((first->flags & kObjectFlagCombined) == 0 || (second->flags & kObjectFlagCombined) == 0);
+	bool combined = first && second && ((first->_flags & kObjectFlagCombined) == 0 || (second->_flags & kObjectFlagCombined) == 0);
 	if (combined) {
 		int firstIndex = inventory->indexOfItem(first);
 		if (firstIndex != -1) {
@@ -4022,13 +4018,13 @@ ScriptInstruction *ScriptCommands::cmdIfcombine(ScriptCode *script, ScriptInstru
 			inventory->deselect(secondIndex);
 		}
 
-		first->flags |= kObjectFlagCombined;
-		second->flags |= kObjectFlagCombined;
-		interfaceObject->combineFlag = 1;
+		first->_flags |= kObjectFlagCombined;
+		second->_flags |= kObjectFlagCombined;
+		interfaceObject->_combineFlag = 1;
 	}
 
 	if (combined) {
-		return instr->next;
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -4039,10 +4035,10 @@ void ScriptCommands::registerCmdAddmoney() {
 }
 
 ScriptInstruction *ScriptCommands::cmdAddmoney(ScriptCode *script, ScriptInstruction *instr) {
-	Fighter *fighter = instr->args[0].getCharacter()->fighter;
+	Fighter *fighter = instr->_args[0].getCharacter()->_fighter;
 
-	fighter->money = (float)((double)instr->args[1].getInteger() + fighter->money);
-	return instr->next;
+	fighter->_money = (float)((double)instr->_args[1].getInteger() + fighter->_money);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPlayFilm() {
@@ -4050,20 +4046,20 @@ void ScriptCommands::registerCmdPlayFilm() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPlayFilm(ScriptCode *script, ScriptInstruction *instr) {
-	ZeroComicoEngine *engine = g_engine;
+	ZeroComicoEngine *engine = script->_engine;
 	char buffer[kLongPathBufferSize];
 
-	engine->audioManager->pushClassVolume(5, 0);
-	snprintf(buffer, sizeof(buffer), "%s/%s/extras/%s", engine->gamePath, engine->mainplaceName, instr->args[0].getString());
-	instr->script->film = Film::open(buffer, nullptr);
+	engine->_audioManager->pushClassVolume(5, 0);
+	snprintf(buffer, sizeof(buffer), "%s/%s/extras/%s", engine->_gamePath, engine->_mainplaceName, instr->_args[0].getString());
+	instr->_script->_film = Film::open(buffer);
 
-	if (!instr->script->film) {
-		engine->debugLog->logError("Error opening FILM %s", buffer);
+	if (!instr->_script->_film) {
+		engine->_debugLog->logError("Error opening FILM %s", buffer);
 	}
 
-	engine->busyThisTick = 1;
-	engine->cutRunningThisTick = 1;
-	return instr->next;
+	engine->_busyThisTick = 1;
+	engine->_cutRunningThisTick = 1;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPlayCDFilm() {
@@ -4071,44 +4067,44 @@ void ScriptCommands::registerCmdPlayCDFilm() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPlayCDFilm(ScriptCode *script, ScriptInstruction *instr) {
-	ZeroComicoEngine *engine = g_engine;
-	ScriptEngine *scriptEngine = engine->scriptEngine;
+	ZeroComicoEngine *engine = script->_engine;
+	ScriptEngine *scriptEngine = engine->_scriptEngine;
 	char buffer[kLongPathBufferSize];
 
-	engine->audioManager->pushClassVolume(5, 0);
+	engine->_audioManager->pushClassVolume(5, 0);
 
-	if (engine->aviFromCd) {
-		snprintf(buffer, sizeof(buffer), "%s", instr->args[0].getString());
-		instr->script->film = Film::open(buffer, nullptr);
+	if (engine->_aviFromCd) {
+		snprintf(buffer, sizeof(buffer), "%s", instr->_args[0].getString());
+		instr->_script->_film = Film::open(buffer);
 
-		if (instr->script->film) {
-			scriptEngine->playCdFilmFrameDrawn = 0;
-			return instr->next;
+		if (instr->_script->_film) {
+			scriptEngine->_playCdFilmFrameDrawn = 0;
+			return instr->_next;
 		}
 
-		engine->cutRunningThisTick = 1;
-		engine->busyThisTick = 1;
+		engine->_cutRunningThisTick = 1;
+		engine->_busyThisTick = 1;
 
-		if (!scriptEngine->playCdFilmFrameDrawn) {
-			GameImage *warningImage = engine->world.cdWarningImage;
+		if (!scriptEngine->_playCdFilmFrameDrawn) {
+			GameImage *warningImage = engine->_world._cdWarningImage;
 			if (warningImage) {
-				engine->lucifer->beginFrame(0);
+				engine->_lucifer->beginFrame(0);
 				warningImage->blit(0);
-				engine->lucifer->endFrame();
-				engine->lucifer->beginFrame(0);
+				engine->_lucifer->endFrame();
+				engine->_lucifer->beginFrame(0);
 				warningImage->blit(0);
-				engine->lucifer->endFrame();
+				engine->_lucifer->endFrame();
 			}
 
-			scriptEngine->playCdFilmFrameDrawn = 1;
+			scriptEngine->_playCdFilmFrameDrawn = 1;
 		}
 
 		return instr;
 	}
 
-	snprintf(buffer, sizeof(buffer), "%s/%s", engine->gamePath, instr->args[0].getString());
-	instr->script->film = Film::open(buffer, nullptr);
-	return instr->next;
+	snprintf(buffer, sizeof(buffer), "%s/%s", engine->_gamePath, instr->_args[0].getString());
+	instr->_script->_film = Film::open(buffer);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdWaitLastFilm() {
@@ -4116,28 +4112,28 @@ void ScriptCommands::registerCmdWaitLastFilm() {
 }
 
 ScriptInstruction *ScriptCommands::cmdWaitLastFilm(ScriptCode *script, ScriptInstruction *instr) {
-	ZeroComicoEngine *engine = g_engine;
+	ZeroComicoEngine *engine = script->_engine;
 	int playing = 0;
 
-	if (instr->script->film) {
-		playing = Film::update(instr->script->film, 0);
+	if (instr->_script->_film) {
+		playing = Film::update(instr->_script->_film, 0);
 	}
 
-	engine->cutRunningThisTick = 1;
-	engine->busyThisTick = 1;
+	engine->_cutRunningThisTick = 1;
+	engine->_busyThisTick = 1;
 
-	if (playing && !engine->skipPressed) {
+	if (playing && !engine->_skipPressed) {
 		return instr;
 	}
 
-	engine->audioManager->popClassVolume(5);
-	engine->skipPressed = 0;
+	engine->_audioManager->popClassVolume(5);
+	engine->_skipPressed = 0;
 
-	if (instr->script->film) {
-		Film::close(instr->script->film);
+	if (instr->_script->_film) {
+		Film::close(instr->_script->_film);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdLastframeFilm() {
@@ -4145,10 +4141,10 @@ void ScriptCommands::registerCmdLastframeFilm() {
 }
 
 ScriptInstruction *ScriptCommands::cmdLastframeFilm(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->display->captureFrame();
-	g_engine->lucifer->presentDisplay();
-	g_engine->display->restoreFrame();
-	return instr->next;
+	script->_engine->_display->captureFrame();
+	script->_engine->_lucifer->presentDisplay();
+	script->_engine->_display->restoreFrame();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdHide3d() {
@@ -4156,8 +4152,8 @@ void ScriptCommands::registerCmdHide3d() {
 }
 
 ScriptInstruction *ScriptCommands::cmdHide3d(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->lucifer->enabled3D = 0;
-	return instr->next;
+	script->_engine->_lucifer->_enabled3D = 0;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdUnhide3d() {
@@ -4165,8 +4161,8 @@ void ScriptCommands::registerCmdUnhide3d() {
 }
 
 ScriptInstruction *ScriptCommands::cmdUnhide3d(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->lucifer->enabled3D = 1;
-	return instr->next;
+	script->_engine->_lucifer->_enabled3D = 1;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdDisable3d() {
@@ -4174,9 +4170,9 @@ void ScriptCommands::registerCmdDisable3d() {
 }
 
 ScriptInstruction *ScriptCommands::cmdDisable3d(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->lucifer->enabled3D = 0;
-	g_engine->lucifer->setTimeScale(0.0f);
-	return instr->next;
+	script->_engine->_lucifer->_enabled3D = 0;
+	script->_engine->_lucifer->setTimeScale(0.0f);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdEnable3d() {
@@ -4184,9 +4180,9 @@ void ScriptCommands::registerCmdEnable3d() {
 }
 
 ScriptInstruction *ScriptCommands::cmdEnable3d(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->lucifer->enabled3D = 1;
-	g_engine->lucifer->setTimeScale(g_engine->gameTick->ticksPerSecond);
-	return instr->next;
+	script->_engine->_lucifer->_enabled3D = 1;
+	script->_engine->_lucifer->setTimeScale(script->_engine->_gameTick->_ticksPerSecond);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPlaysample() {
@@ -4194,12 +4190,12 @@ void ScriptCommands::registerCmdPlaysample() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPlaysample(ScriptCode *script, ScriptInstruction *instr) {
-	Sound *sample = instr->args[0].getSample();
+	Sound *sample = instr->_args[0].getSample();
 	if (sample) {
-		sample->playPositioned(instr->args[1].getInteger(), instr->script->type, 0);
+		sample->playPositioned(instr->_args[1].getInteger(), instr->_script->_type, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdPlaysampleByIndex() {
@@ -4209,14 +4205,14 @@ void ScriptCommands::registerCmdPlaysampleByIndex() {
 ScriptInstruction *ScriptCommands::cmdPlaysampleByIndex(ScriptCode *script, ScriptInstruction *instr) {
 	char buffer[kPathBufferSize];
 
-	snprintf(buffer, sizeof(buffer), "%s%02d.wav", instr->args[0].getString(), (uint32)(int64)instr->args[1].getNumber());
+	snprintf(buffer, sizeof(buffer), "%s%02d.wav", instr->_args[0].getString(), (uint32)(int64)instr->_args[1].getNumber());
 
-	Sound *sample = g_engine->audioManager->findSample(buffer, 0);
+	Sound *sample = script->_engine->_audioManager->findSample(buffer, 0);
 	if (sample) {
-		sample->playPositioned((int)(int64)instr->args[2].getNumber(), instr->script->type, 0);
+		sample->playPositioned((int)(int64)instr->_args[2].getNumber(), instr->_script->_type, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdWaitTime() {
@@ -4224,18 +4220,18 @@ void ScriptCommands::registerCmdWaitTime() {
 }
 
 ScriptInstruction *ScriptCommands::cmdWaitTime(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->script->waitCounter == ScriptCode::kWaitIdle) {
-		instr->script->waitCounter = (int)(int64)(float)((double)instr->args[0].getNumber() * g_engine->gameTick->ticksPerSecond);
+	if (instr->_script->_waitCounter == ScriptCode::kWaitIdle) {
+		instr->_script->_waitCounter = (int)(int64)(float)((double)instr->_args[0].getNumber() * script->_engine->_gameTick->_ticksPerSecond);
 	}
 
-	instr->script->waitCounter -= g_engine->display->framesSinceReset;
+	instr->_script->_waitCounter -= script->_engine->_display->_framesSinceReset;
 
-	if (instr->script->waitCounter >= 0) {
+	if (instr->_script->_waitCounter >= 0) {
 		return instr;
 	}
 
-	instr->script->waitCounter = ScriptCode::kWaitIdle;
-	return instr->next;
+	instr->_script->_waitCounter = ScriptCode::kWaitIdle;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdWaitFrames() {
@@ -4243,16 +4239,16 @@ void ScriptCommands::registerCmdWaitFrames() {
 }
 
 ScriptInstruction *ScriptCommands::cmdWaitFrames(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->script->waitCounter == ScriptCode::kWaitIdle) {
-		instr->script->waitCounter = (int)(int64)instr->args[0].getNumber();
+	if (instr->_script->_waitCounter == ScriptCode::kWaitIdle) {
+		instr->_script->_waitCounter = (int)(int64)instr->_args[0].getNumber();
 	}
 
-	if (--instr->script->waitCounter >= 0) {
+	if (--instr->_script->_waitCounter >= 0) {
 		return instr;
 	}
 
-	instr->script->waitCounter = ScriptCode::kWaitIdle;
-	return instr->next;
+	instr->_script->_waitCounter = ScriptCode::kWaitIdle;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdHideDialog() {
@@ -4260,13 +4256,13 @@ void ScriptCommands::registerCmdHideDialog() {
 }
 
 ScriptInstruction *ScriptCommands::cmdHideDialog(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->character) {
-		instr->character->dialogHidden = 1;
+	if (instr->_character) {
+		instr->_character->_dialogHidden = 1;
 	} else {
-		g_engine->world.mainCharacter->dialogHidden = 1;
+		script->_engine->_world._mainCharacter->_dialogHidden = 1;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdUnhideDialog() {
@@ -4274,13 +4270,13 @@ void ScriptCommands::registerCmdUnhideDialog() {
 }
 
 ScriptInstruction *ScriptCommands::cmdUnhideDialog(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->character) {
-		instr->character->dialogHidden = 0;
+	if (instr->_character) {
+		instr->_character->_dialogHidden = 0;
 	} else {
-		g_engine->world.mainCharacter->dialogHidden = 0;
+		script->_engine->_world._mainCharacter->_dialogHidden = 0;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdQuitGame() {
@@ -4288,8 +4284,8 @@ void ScriptCommands::registerCmdQuitGame() {
 }
 
 ScriptInstruction *ScriptCommands::cmdQuitGame(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->fatalExit();
-	return instr->next;
+	script->_engine->fatalExit();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdRestoreMainplace() {
@@ -4297,14 +4293,14 @@ void ScriptCommands::registerCmdRestoreMainplace() {
 }
 
 ScriptInstruction *ScriptCommands::cmdRestoreMainplace(ScriptCode *script, ScriptInstruction *instr) {
-	int unused;
-	const char *name = g_engine->saveManager->readMainplaceIndex(instr->args[0].getString(), &unused);
+	int mainplaceIndex;
+	const char *name = script->_engine->_saveManager->readMainplaceIndex(instr->_args[0].getString(), &mainplaceIndex);
 	if (name) {
-		g_engine->mainplaceChangePending = 1;
-		Common::strlcpy(g_engine->pendingMainplaceName, name, sizeof(g_engine->pendingMainplaceName));
+		script->_engine->_mainplaceChangePending = 1;
+		Common::strlcpy(script->_engine->_pendingMainplaceName, name, sizeof(script->_engine->_pendingMainplaceName));
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdGetSavedMainplace() {
@@ -4314,9 +4310,9 @@ void ScriptCommands::registerCmdGetSavedMainplace() {
 ScriptInstruction *ScriptCommands::cmdGetSavedMainplace(ScriptCode *script, ScriptInstruction *instr) {
 	int index = 0;
 
-	g_engine->saveManager->readMainplaceIndex(instr->args[1].getString(), &index);
-	instr->args[0].setNumber((float)index);
-	return instr->next;
+	script->_engine->_saveManager->readMainplaceIndex(instr->_args[1].getString(), &index);
+	instr->_args[0].setNumber((float)index);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSaveMainplace() {
@@ -4324,8 +4320,8 @@ void ScriptCommands::registerCmdSaveMainplace() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSaveMainplace(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->saveManager->writeMainplaceIndex(instr->args[0].getString(), instr->args[1].getString());
-	return instr->next;
+	script->_engine->_saveManager->writeMainplaceIndex(instr->_args[0].getString(), instr->_args[1].getString());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdChangeMainplace() {
@@ -4333,9 +4329,9 @@ void ScriptCommands::registerCmdChangeMainplace() {
 }
 
 ScriptInstruction *ScriptCommands::cmdChangeMainplace(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->mainplaceChangePending = 1;
-	Common::strlcpy(g_engine->pendingMainplaceName, instr->args[0].getString(), sizeof(g_engine->pendingMainplaceName));
-	return instr->next;
+	script->_engine->_mainplaceChangePending = 1;
+	Common::strlcpy(script->_engine->_pendingMainplaceName, instr->_args[0].getString(), sizeof(script->_engine->_pendingMainplaceName));
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdChangeMainplaceTTable() {
@@ -4343,16 +4339,16 @@ void ScriptCommands::registerCmdChangeMainplaceTTable() {
 }
 
 ScriptInstruction *ScriptCommands::cmdChangeMainplaceTTable(ScriptCode *script, ScriptInstruction *instr) {
-	TextTable *table = static_cast<TextTable *>(g_engine->textTableList.find(instr->args[0].getString()));
+	TextTable *table = static_cast<TextTable *>(script->_engine->_textTableList.find(instr->_args[0].getString()));
 	if (table) {
-		float line = instr->args[1].getNumber();
-		if ((double)table->lineCount > line) {
-			g_engine->mainplaceChangePending = 1;
-			Common::strlcpy(g_engine->pendingMainplaceName, table->getLine((int)(int64)instr->args[1].getNumber()), sizeof(g_engine->pendingMainplaceName));
+		float line = instr->_args[1].getNumber();
+		if ((double)table->_lineCount > line) {
+			script->_engine->_mainplaceChangePending = 1;
+			Common::strlcpy(script->_engine->_pendingMainplaceName, table->getLine((int)(int64)instr->_args[1].getNumber()), sizeof(script->_engine->_pendingMainplaceName));
 		}
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdFacefilm() {
@@ -4360,19 +4356,19 @@ void ScriptCommands::registerCmdFacefilm() {
 }
 
 ScriptInstruction *ScriptCommands::cmdFacefilm(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	int index = instr->args[1].getInteger();
+	Character *character = instr->_args[0].getCharacter();
+	int index = instr->_args[1].getInteger();
 	if (index < 0 || index >= 8) {
 		warning("ScriptCommands::cmdFacefilm(): film index %d out of range", index);
-		return instr->next;
+		return instr->_next;
 	}
 
-	if (character->filmTextures[index]) {
-		character->faceLayer->setTexture(static_cast<E3d::FlcPlayer *>(character->filmTextures[index]), 1, instr->args[2].getInteger());
+	if (character->_filmTextures[index]) {
+		character->_faceLayer->setTexture(static_cast<E3d::FlcPlayer *>(character->_filmTextures[index]), instr->_args[2].getInteger());
 	}
 
-	character->faceFilm = instr->args[2].getInteger();
-	return instr->next;
+	character->_faceFilm = instr->_args[2].getInteger();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdCopymat() {
@@ -4380,15 +4376,15 @@ void ScriptCommands::registerCmdCopymat() {
 }
 
 ScriptInstruction *ScriptCommands::cmdCopymat(ScriptCode *script, ScriptInstruction *instr) {
-	Layer *destination = instr->world->scene->getLayer(instr->args[0].getString(), 8, nullptr);
-	Layer *source = instr->world->scene->getLayer(instr->args[1].getString(), 8, nullptr);
+	Layer *destination = instr->_world->_scene->getLayer(instr->_args[0].getString(), 8, nullptr);
+	Layer *source = instr->_world->_scene->getLayer(instr->_args[1].getString(), 8, nullptr);
 	if (destination && source) {
 		destination->copyFrom(source);
 		delete destination;
 		delete source;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdStartchat() {
@@ -4396,7 +4392,7 @@ void ScriptCommands::registerCmdStartchat() {
 }
 
 ScriptInstruction *ScriptCommands::cmdStartchat(ScriptCode *script, ScriptInstruction *instr) {
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdIfvargreat() {
@@ -4404,8 +4400,8 @@ void ScriptCommands::registerCmdIfvargreat() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfvargreat(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[1].getFloat() < instr->args[0].getVariable()->value) {
-		return instr->next;
+	if (instr->_args[1].getFloat() < instr->_args[0].getVariable()->_value) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -4416,8 +4412,8 @@ void ScriptCommands::registerCmdIfvarless() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfvarless(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[1].getFloat() > instr->args[0].getVariable()->value) {
-		return instr->next;
+	if (instr->_args[1].getFloat() > instr->_args[0].getVariable()->_value) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -4428,8 +4424,8 @@ void ScriptCommands::registerCmdIfvargreateq() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfvargreateq(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[1].getFloat() <= instr->args[0].getVariable()->value) {
-		return instr->next;
+	if (instr->_args[1].getFloat() <= instr->_args[0].getVariable()->_value) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -4440,8 +4436,8 @@ void ScriptCommands::registerCmdIfvarlesseq() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfvarlesseq(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[1].getFloat() >= instr->args[0].getVariable()->value) {
-		return instr->next;
+	if (instr->_args[1].getFloat() >= instr->_args[0].getVariable()->_value) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -4452,8 +4448,8 @@ void ScriptCommands::registerCmdIfvareq() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfvareq(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[1].getFloat() == instr->args[0].getVariable()->value) {
-		return instr->next;
+	if (instr->_args[1].getFloat() == instr->_args[0].getVariable()->_value) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -4464,8 +4460,8 @@ void ScriptCommands::registerCmdIfvarnoteq() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfvarnoteq(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[1].getFloat() != instr->args[0].getVariable()->value) {
-		return instr->next;
+	if (instr->_args[1].getFloat() != instr->_args[0].getVariable()->_value) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -4476,8 +4472,8 @@ void ScriptCommands::registerCmdIfvartrue() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfvartrue(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getVariable()->value != 0.0f) {
-		return instr->next;
+	if (instr->_args[0].getVariable()->_value != 0.0f) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -4488,8 +4484,8 @@ void ScriptCommands::registerCmdIfvarfalse() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfvarfalse(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getVariable()->value == 0.0f) {
-		return instr->next;
+	if (instr->_args[0].getVariable()->_value == 0.0f) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -4500,8 +4496,8 @@ void ScriptCommands::registerCmdVarset() {
 }
 
 ScriptInstruction *ScriptCommands::cmdVarset(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getVariable()->value = instr->args[1].getFloat();
-	return instr->next;
+	instr->_args[0].getVariable()->_value = instr->_args[1].getFloat();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdVaradd() {
@@ -4509,10 +4505,10 @@ void ScriptCommands::registerCmdVaradd() {
 }
 
 ScriptInstruction *ScriptCommands::cmdVaradd(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptVariable *variable = instr->args[0].getVariable();
+	ScriptVariable *variable = instr->_args[0].getVariable();
 
-	variable->value = (float)((double)instr->args[1].getFloat() + (double)variable->value);
-	return instr->next;
+	variable->_value = (float)((double)instr->_args[1].getFloat() + (double)variable->_value);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdVarsub() {
@@ -4520,10 +4516,10 @@ void ScriptCommands::registerCmdVarsub() {
 }
 
 ScriptInstruction *ScriptCommands::cmdVarsub(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptVariable *variable = instr->args[0].getVariable();
+	ScriptVariable *variable = instr->_args[0].getVariable();
 
-	variable->value = (float)((double)variable->value - (double)instr->args[1].getFloat());
-	return instr->next;
+	variable->_value = (float)((double)variable->_value - (double)instr->_args[1].getFloat());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdVarmultiply() {
@@ -4531,10 +4527,10 @@ void ScriptCommands::registerCmdVarmultiply() {
 }
 
 ScriptInstruction *ScriptCommands::cmdVarmultiply(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptVariable *variable = instr->args[0].getVariable();
+	ScriptVariable *variable = instr->_args[0].getVariable();
 
-	variable->value = (float)((double)instr->args[1].getFloat() * (double)variable->value);
-	return instr->next;
+	variable->_value = (float)((double)instr->_args[1].getFloat() * (double)variable->_value);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdVardivide() {
@@ -4542,10 +4538,10 @@ void ScriptCommands::registerCmdVardivide() {
 }
 
 ScriptInstruction *ScriptCommands::cmdVardivide(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptVariable *variable = instr->args[0].getVariable();
+	ScriptVariable *variable = instr->_args[0].getVariable();
 
-	variable->value = (float)((double)variable->value / (double)instr->args[1].getFloat());
-	return instr->next;
+	variable->_value = (float)((double)variable->_value / (double)instr->_args[1].getFloat());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetchGhostfx() {
@@ -4553,18 +4549,18 @@ void ScriptCommands::registerCmdSetchGhostfx() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetchGhostfx(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	int color = instr->args[3].getInteger() | (instr->args[2].getInteger() << 8) | (instr->args[1].getInteger() << 16);
+	Character *character = instr->_args[0].getCharacter();
+	int color = instr->_args[3].getInteger() | (instr->_args[2].getInteger() << 8) | (instr->_args[1].getInteger() << 16);
 
-	if (character->faceLayer) {
-		character->faceLayer->setColor(color, 0);
+	if (character->_faceLayer) {
+		character->_faceLayer->setColor(color, 0);
 	}
 
-	if (character->bodyLayer) {
-		character->bodyLayer->setColor(color, 0);
+	if (character->_bodyLayer) {
+		character->_bodyLayer->setColor(color, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetWaitState() {
@@ -4572,15 +4568,15 @@ void ScriptCommands::registerCmdSetWaitState() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetWaitState(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
+	Character *character = instr->_args[0].getCharacter();
 
-	if (instr->args[1].getInteger()) {
-		character->state = kStateWait;
+	if (instr->_args[1].getInteger()) {
+		character->_state = kStateWait;
 	} else {
-		character->state = 0;
+		character->_state = 0;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetchar() {
@@ -4588,8 +4584,8 @@ void ScriptCommands::registerCmdSetchar() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetchar(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getCharacter()->parseFromText(&g_engine->world, instr->args[1].getString());
-	return instr->next;
+	instr->_args[0].getCharacter()->parseFromText(&script->_engine->_world, instr->_args[1].getString());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdIfcharstate() {
@@ -4597,8 +4593,8 @@ void ScriptCommands::registerCmdIfcharstate() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfcharstate(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getCharacter()->matchesFlagKeywords(instr->args[1].getString())) {
-		return instr->next;
+	if (instr->_args[0].getCharacter()->matchesFlagKeywords(instr->_args[1].getString())) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -4609,8 +4605,8 @@ void ScriptCommands::registerCmdShutup() {
 }
 
 ScriptInstruction *ScriptCommands::cmdShutup(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getCharacter()->stopSay();
-	return instr->next;
+	instr->_args[0].getCharacter()->stopSay();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdShutupAll() {
@@ -4618,11 +4614,11 @@ void ScriptCommands::registerCmdShutupAll() {
 }
 
 ScriptInstruction *ScriptCommands::cmdShutupAll(ScriptCode *script, ScriptInstruction *instr) {
-	for (NamedNode *node = g_engine->world.characters.first; node; node = node->next) {
+	for (NamedNode *node = script->_engine->_world._characters._first; node; node = node->_next) {
 		static_cast<Character *>(node)->stopSay();
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdShutupAllNPG() {
@@ -4630,13 +4626,13 @@ void ScriptCommands::registerCmdShutupAllNPG() {
 }
 
 ScriptInstruction *ScriptCommands::cmdShutupAllNPG(ScriptCode *script, ScriptInstruction *instr) {
-	for (NamedNode *node = g_engine->world.characters.first; node; node = node->next) {
-		if (g_engine->world.mainCharacter != node) {
+	for (NamedNode *node = script->_engine->_world._characters._first; node; node = node->_next) {
+		if (script->_engine->_world._mainCharacter != node) {
 			static_cast<Character *>(node)->stopSay();
 		}
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdWaitNoCollide() {
@@ -4644,13 +4640,13 @@ void ScriptCommands::registerCmdWaitNoCollide() {
 }
 
 ScriptInstruction *ScriptCommands::cmdWaitNoCollide(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
+	Character *character = instr->_args[0].getCharacter();
 	int rangeCollisions = character->collidesWithObjectRanges();
 	if (character->collidesWithCharacters() + rangeCollisions) {
 		return instr;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetAttackDelay() {
@@ -4658,11 +4654,11 @@ void ScriptCommands::registerCmdSetAttackDelay() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetAttackDelay(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
+	Character *character = instr->_args[0].getCharacter();
 
-	character->attackDelayMin = (int)(int64)instr->args[1].getFloat();
-	character->attackDelayMax = (int)(int64)instr->args[2].getFloat();
-	return instr->next;
+	character->_attackDelayMin = (int)(int64)instr->_args[1].getFloat();
+	character->_attackDelayMax = (int)(int64)instr->_args[2].getFloat();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetAttackPauseLength() {
@@ -4670,11 +4666,11 @@ void ScriptCommands::registerCmdSetAttackPauseLength() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetAttackPauseLength(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
+	Character *character = instr->_args[0].getCharacter();
 
-	character->attackPauseLengthMin = (int)(int64)instr->args[1].getFloat();
-	character->attackPauseLengthMax = (int)(int64)instr->args[2].getFloat();
-	return instr->next;
+	character->_attackPauseLengthMin = (int)(int64)instr->_args[1].getFloat();
+	character->_attackPauseLengthMax = (int)(int64)instr->_args[2].getFloat();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetAttackPauseStat() {
@@ -4682,11 +4678,11 @@ void ScriptCommands::registerCmdSetAttackPauseStat() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetAttackPauseStat(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
+	Character *character = instr->_args[0].getCharacter();
 
-	character->attackPauseMin = (int)(int64)instr->args[1].getFloat();
-	character->attackPauseMax = (int)(int64)instr->args[2].getFloat();
-	return instr->next;
+	character->_attackPauseMin = (int)(int64)instr->_args[1].getFloat();
+	character->_attackPauseMax = (int)(int64)instr->_args[2].getFloat();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetJumpAttack() {
@@ -4694,11 +4690,11 @@ void ScriptCommands::registerCmdSetJumpAttack() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetJumpAttack(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
+	Character *character = instr->_args[0].getCharacter();
 
-	character->addJumpRange = instr->args[1].getFloat();
-	character->jumpLength = instr->args[2].getFloat();
-	return instr->next;
+	character->_addJumpRange = instr->_args[1].getFloat();
+	character->_jumpLength = instr->_args[2].getFloat();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetHandicap() {
@@ -4706,13 +4702,13 @@ void ScriptCommands::registerCmdSetHandicap() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetHandicap(ScriptCode *script, ScriptInstruction *instr) {
-	AnimSet *animSet = static_cast<AnimSet *>(instr->args[0].getCharacter()->animSets.find(instr->args[1].getString()));
+	AnimSet *animSet = static_cast<AnimSet *>(instr->_args[0].getCharacter()->_animSets.find(instr->_args[1].getString()));
 	if (animSet) {
-		animSet->handicapAllowed = (int)(int64)instr->args[2].getFloat();
-		animSet->handicapWindow = (int)(int64)instr->args[3].getFloat();
+		animSet->_handicapAllowed = (int)(int64)instr->_args[2].getFloat();
+		animSet->_handicapWindow = (int)(int64)instr->_args[3].getFloat();
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdForceCharStay() {
@@ -4720,8 +4716,8 @@ void ScriptCommands::registerCmdForceCharStay() {
 }
 
 ScriptInstruction *ScriptCommands::cmdForceCharStay(ScriptCode *script, ScriptInstruction *instr) {
-	instr->args[0].getCharacter()->playFirstAnim();
-	return instr->next;
+	instr->_args[0].getCharacter()->playFirstAnim();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMenuOff() {
@@ -4729,15 +4725,15 @@ void ScriptCommands::registerCmdMenuOff() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuOff(ScriptCode *script, ScriptInstruction *instr) {
-	MenuInterface *menu = g_engine->world.menuInterface;
+	MenuInterface *menu = script->_engine->_world._menuInterface;
 	if (menu) {
-		menu->isOpen = 0;
-		g_engine->lucifer->enabled3D = 1;
-		menu->closeDelay = 100;
-		instr->world->clearInterfaceSelection();
+		menu->_isOpen = 0;
+		script->_engine->_lucifer->_enabled3D = 1;
+		menu->_closeDelay = 100;
+		instr->_world->clearInterfaceSelection();
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdDisableInterface() {
@@ -4745,8 +4741,8 @@ void ScriptCommands::registerCmdDisableInterface() {
 }
 
 ScriptInstruction *ScriptCommands::cmdDisableInterface(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->interfaceDisabled = instr->args[0].getInteger();
-	return instr->next;
+	script->_engine->_interfaceDisabled = instr->_args[0].getInteger();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdDisableMenuInterface() {
@@ -4754,12 +4750,12 @@ void ScriptCommands::registerCmdDisableMenuInterface() {
 }
 
 ScriptInstruction *ScriptCommands::cmdDisableMenuInterface(ScriptCode *script, ScriptInstruction *instr) {
-	MenuInterface *menu = g_engine->world.menuInterface;
+	MenuInterface *menu = script->_engine->_world._menuInterface;
 	if (menu) {
-		menu->disabled = instr->args[0].getInteger();
+		menu->_disabled = instr->_args[0].getInteger();
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdDisableChangeOfWeapon() {
@@ -4767,8 +4763,8 @@ void ScriptCommands::registerCmdDisableChangeOfWeapon() {
 }
 
 ScriptInstruction *ScriptCommands::cmdDisableChangeOfWeapon(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->world.disableChangeOfWeapon = instr->args[0].getInteger();
-	return instr->next;
+	script->_engine->_world._disableChangeOfWeapon = instr->_args[0].getInteger();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdDisableCollision() {
@@ -4776,8 +4772,8 @@ void ScriptCommands::registerCmdDisableCollision() {
 }
 
 ScriptInstruction *ScriptCommands::cmdDisableCollision(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->world.disableCollision = instr->args[0].getInteger();
-	return instr->next;
+	script->_engine->_world._disableCollision = instr->_args[0].getInteger();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdDisableCombatMusic() {
@@ -4785,8 +4781,8 @@ void ScriptCommands::registerCmdDisableCombatMusic() {
 }
 
 ScriptInstruction *ScriptCommands::cmdDisableCombatMusic(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->combatMusicDisabled = instr->args[0].getInteger();
-	return instr->next;
+	script->_engine->_combatMusicDisabled = instr->_args[0].getInteger();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdReserveExecut() {
@@ -4794,12 +4790,12 @@ void ScriptCommands::registerCmdReserveExecut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdReserveExecut(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
 
-	scriptEngine->portalsEnabledReserved = g_engine->portalsEnabled;
-	scriptEngine->executReserved = 1;
-	g_engine->portalsEnabled = 0;
-	return instr->next;
+	scriptEngine->_portalsEnabledReserved = script->_engine->_portalsEnabled;
+	scriptEngine->_executReserved = 1;
+	script->_engine->_portalsEnabled = 0;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdFreeExecut() {
@@ -4807,11 +4803,11 @@ void ScriptCommands::registerCmdFreeExecut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdFreeExecut(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
 
-	scriptEngine->executReserved = 0;
-	g_engine->portalsEnabled = scriptEngine->portalsEnabledReserved;
-	return instr->next;
+	scriptEngine->_executReserved = 0;
+	script->_engine->_portalsEnabled = scriptEngine->_portalsEnabledReserved;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdClearAll() {
@@ -4819,16 +4815,16 @@ void ScriptCommands::registerCmdClearAll() {
 }
 
 ScriptInstruction *ScriptCommands::cmdClearAll(ScriptCode *script, ScriptInstruction *instr) {
-	Lucifer *lucifer = g_engine->lucifer;
+	Lucifer *lucifer = script->_engine->_lucifer;
 
-	g_engine->world.scene->resetTransient();
+	script->_engine->_world._scene->resetTransient();
 	lucifer->beginFrame(0);
 	lucifer->endScene();
 	lucifer->endFrame();
 	lucifer->beginFrame(0);
 	lucifer->endScene();
 	lucifer->endFrame();
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdResetPngPosition() {
@@ -4836,17 +4832,17 @@ void ScriptCommands::registerCmdResetPngPosition() {
 }
 
 ScriptInstruction *ScriptCommands::cmdResetPngPosition(ScriptCode *script, ScriptInstruction *instr) {
-	Room *room = instr->args[0].getRoom();
+	Room *room = instr->_args[0].getRoom();
 	if (room) {
-		for (NamedNode *node = g_engine->world.characters.first; node; node = node->next) {
+		for (NamedNode *node = script->_engine->_world._characters._first; node; node = node->_next) {
 			Character *character = static_cast<Character *>(node);
-			if (character->room == room && (character->flags & kCharacterFlagVisible) != 0 && character->autoWalk && character != g_engine->world.mainCharacter && character->state != kStateWait) {
-				character->setPosition(character->startPosition.x, character->startPosition.y, character->startPosition.z, 0);
+			if (character->_room == room && (character->_flags & kCharacterFlagVisible) != 0 && character->_autoWalk && character != script->_engine->_world._mainCharacter && character->_state != kStateWait) {
+				character->setPosition(character->_startPosition._x, character->_startPosition._y, character->_startPosition._z, 0);
 			}
 		}
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdHideCharacter() {
@@ -4854,12 +4850,12 @@ void ScriptCommands::registerCmdHideCharacter() {
 }
 
 ScriptInstruction *ScriptCommands::cmdHideCharacter(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	if (character->entity) {
-		character->entity->setVisibility(4, 1);
+	Character *character = instr->_args[0].getCharacter();
+	if (character->_entity) {
+		character->_entity->setVisibility(4, 1);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdUnhideCharacter() {
@@ -4867,12 +4863,12 @@ void ScriptCommands::registerCmdUnhideCharacter() {
 }
 
 ScriptInstruction *ScriptCommands::cmdUnhideCharacter(ScriptCode *script, ScriptInstruction *instr) {
-	Character *character = instr->args[0].getCharacter();
-	if (character->entity) {
-		character->entity->setVisibility(4, 0);
+	Character *character = instr->_args[0].getCharacter();
+	if (character->_entity) {
+		character->_entity->setVisibility(4, 0);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetMainPlayer() {
@@ -4880,22 +4876,22 @@ void ScriptCommands::registerCmdSetMainPlayer() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetMainPlayer(ScriptCode *script, ScriptInstruction *instr) {
-	World *world = &g_engine->world;
-	Character *character = instr->args[0].getCharacter();
+	World *world = &script->_engine->_world;
+	Character *character = instr->_args[0].getCharacter();
 
-	character->controlType = 0;
+	character->_controlType = 0;
 
-	for (NamedNode *node = world->characters.first; node; node = node->next) {
+	for (NamedNode *node = world->_characters._first; node; node = node->_next) {
 		Character *other = static_cast<Character *>(node);
-		if (character != other && !other->controlType) {
-			other->controlType = 2;
+		if (character != other && !other->_controlType) {
+			other->_controlType = 2;
 		}
 	}
 
-	world->mainCharacter = character;
-	character->setPlace(character->room);
-	world->enterRoom(character->room, 0);
-	return instr->next;
+	world->_mainCharacter = character;
+	character->setPlace(character->_room);
+	world->enterRoom(character->_room, 0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdIfIsMainChar() {
@@ -4903,8 +4899,8 @@ void ScriptCommands::registerCmdIfIsMainChar() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfIsMainChar(ScriptCode *script, ScriptInstruction *instr) {
-	if (instr->args[0].getCharacter() == g_engine->world.mainCharacter) {
-		return instr->next;
+	if (instr->_args[0].getCharacter() == script->_engine->_world._mainCharacter) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -4915,16 +4911,16 @@ void ScriptCommands::registerCmdSetClassVolume() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetClassVolume(ScriptCode *script, ScriptInstruction *instr) {
-	AudioManager *audio = g_engine->audioManager;
-	int classId = instr->args[0].getInteger();
+	AudioManager *audio = script->_engine->_audioManager;
+	int classId = instr->_args[0].getInteger();
 	if (classId < 0 || classId >= 8) {
 		warning("ScriptCommands::cmdSetClassVolume(): audio class %d out of range", classId);
-		return instr->next;
+		return instr->_next;
 	}
 
-	audio->classVolume[classId] = instr->args[1].getNumber();
+	audio->_classVolume[classId] = instr->_args[1].getNumber();
 	audio->refreshClassVolumes(classId);
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetGlobalMasterVolume() {
@@ -4932,8 +4928,8 @@ void ScriptCommands::registerCmdSetGlobalMasterVolume() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetGlobalMasterVolume(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->audioManager->masterVolume = instr->args[0].getNumber();
-	return instr->next;
+	script->_engine->_audioManager->_masterVolume = instr->_args[0].getNumber();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdHitfx() {
@@ -4941,33 +4937,33 @@ void ScriptCommands::registerCmdHitfx() {
 }
 
 ScriptInstruction *ScriptCommands::cmdHitfx(ScriptCode *script, ScriptInstruction *instr) {
-	CharacterCombat *combat = g_engine->characterCombat;
-	Character *character = instr->args[0].getCharacter();
+	CharacterCombat *combat = script->_engine->_characterCombat;
+	Character *character = instr->_args[0].getCharacter();
 
 	if (combat->findHitParts()) {
-		if (character->entity) {
+		if (character->_entity) {
 			Vec3 forward;
 			Vec3 position;
 
-			character->entity->getForwardVector(&forward);
+			character->_entity->getForwardVector(&forward);
 
-			SensorDef *sensorDef = static_cast<SensorDef *>(character->animSet->sensorDefs.find(instr->args[1].getString()));
+			SensorDef *sensorDef = static_cast<SensorDef *>(character->_animSet->_sensorDefs.find(instr->_args[1].getString()));
 			if (sensorDef) {
-				static_cast<EntityFilm *>(sensorDef->film)->getVector(&position);
-				combat->hitSkizzoForce[1] = forward;
-				combat->hitPartsParticles1->position = position;
-				combat->hitPartsParticles1->emitterDuration = 25.0f;
-				combat->hitPartsParticles1->rateMultiplier = 1.0f;
-				combat->hitPartsParticles1->density = 1.0f;
-				combat->hitPartsParticles2->emitterDuration = 25.0f;
-				combat->hitPartsParticles2->position = position;
-				combat->hitPartsParticles2->rateMultiplier = 1.0f;
-				combat->hitPartsParticles2->density = 1.0f;
+				static_cast<EntityFilm *>(sensorDef->_film)->getVector(&position);
+				combat->_hitSkizzoForce[1] = forward;
+				combat->_hitPartsParticles1->_position = position;
+				combat->_hitPartsParticles1->_emitterDuration = 25.0f;
+				combat->_hitPartsParticles1->_rateMultiplier = 1.0f;
+				combat->_hitPartsParticles1->_density = 1.0f;
+				combat->_hitPartsParticles2->_emitterDuration = 25.0f;
+				combat->_hitPartsParticles2->_position = position;
+				combat->_hitPartsParticles2->_rateMultiplier = 1.0f;
+				combat->_hitPartsParticles2->_density = 1.0f;
 			}
 		}
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSpecialSet() {
@@ -4975,19 +4971,19 @@ void ScriptCommands::registerCmdSpecialSet() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSpecialSet(ScriptCode *script, ScriptInstruction *instr) {
-	World *world = &g_engine->world;
-	if (world->scene) {
-		if (world->specialEntitySet) {
-			world->specialEntitySet->clear();
-			delete world->specialEntitySet;
-			world->specialEntitySet = nullptr;
+	World *world = &script->_engine->_world;
+	if (world->_scene) {
+		if (world->_specialEntitySet) {
+			world->_specialEntitySet->clear();
+			delete world->_specialEntitySet;
+			world->_specialEntitySet = nullptr;
 		}
 
-		world->specialEntitySet = world->scene->newEntitySet(1, instr->args[0].getString(), "createdset", 0, 0);
+		world->_specialEntitySet = world->_scene->newEntitySet(1, instr->_args[0].getString(), "createdset", 0, 0);
 	}
 
-	world->enterRoom(world->currentRoom, 0);
-	return instr->next;
+	world->enterRoom(world->_currentRoom, 0);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdResetparticles() {
@@ -4995,31 +4991,31 @@ void ScriptCommands::registerCmdResetparticles() {
 }
 
 ScriptInstruction *ScriptCommands::cmdResetparticles(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->world.scene->resetParticles();
-	return instr->next;
+	script->_engine->_world._scene->resetParticles();
+	return instr->_next;
 }
 
-bool ScriptCommands::bindMenuLayers() {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
-	Scene *scene = g_engine->world.scene;
+bool ScriptCommands::bindMenuLayers(ScriptCode *script) {
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
+	Scene *scene = script->_engine->_world._scene;
 
-	if (!scriptEngine->snapshotOverlayLayer) {
-		scriptEngine->snapshotOverlayLayer = scene->getLayer("overlay_snapshot", 9, &scriptEngine->snapshotOverlayLayer);
+	if (!scriptEngine->_snapshotOverlayLayer) {
+		scriptEngine->_snapshotOverlayLayer = scene->getLayer("overlay_snapshot", 9, &scriptEngine->_snapshotOverlayLayer);
 	}
 
-	if (!scriptEngine->screenOverlayLayer) {
-		scriptEngine->screenOverlayLayer = scene->getLayer("overlay_screen", 9, &scriptEngine->screenOverlayLayer);
+	if (!scriptEngine->_screenOverlayLayer) {
+		scriptEngine->_screenOverlayLayer = scene->getLayer("overlay_screen", 9, &scriptEngine->_screenOverlayLayer);
 	}
 
-	if (!scriptEngine->slotTextureLayer) {
-		scriptEngine->slotTextureLayer = scene->getLayer("Int_Slot_sin.texture", 9, &scriptEngine->slotTextureLayer);
+	if (!scriptEngine->_slotTextureLayer) {
+		scriptEngine->_slotTextureLayer = scene->getLayer("Int_Slot_sin.texture", 9, &scriptEngine->_slotTextureLayer);
 	}
 
-	if (!scriptEngine->noSaveOverlayLayer) {
-		scriptEngine->noSaveOverlayLayer = scene->getLayer("overlay_nosave", 9, &scriptEngine->noSaveOverlayLayer);
+	if (!scriptEngine->_noSaveOverlayLayer) {
+		scriptEngine->_noSaveOverlayLayer = scene->getLayer("overlay_nosave", 9, &scriptEngine->_noSaveOverlayLayer);
 	}
 
-	return scriptEngine->snapshotOverlayLayer && scriptEngine->screenOverlayLayer && scriptEngine->slotTextureLayer && scriptEngine->noSaveOverlayLayer;
+	return scriptEngine->_snapshotOverlayLayer && scriptEngine->_screenOverlayLayer && scriptEngine->_slotTextureLayer && scriptEngine->_noSaveOverlayLayer;
 }
 
 void ScriptCommands::registerCmdMenuGetSnapshot() {
@@ -5027,14 +5023,14 @@ void ScriptCommands::registerCmdMenuGetSnapshot() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuGetSnapshot(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
 
-	if (bindMenuLayers()) {
-		scriptEngine->slotTextureLayer->copyFrom(scriptEngine->noSaveOverlayLayer);
-		scriptEngine->slotTextureLayer->draw();
+	if (bindMenuLayers(script)) {
+		scriptEngine->_slotTextureLayer->copyFrom(scriptEngine->_noSaveOverlayLayer);
+		scriptEngine->_slotTextureLayer->draw();
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMenuSaveSnapshot() {
@@ -5042,13 +5038,13 @@ void ScriptCommands::registerCmdMenuSaveSnapshot() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuSaveSnapshot(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
 
-	if (bindMenuLayers()) {
-		g_engine->saveGame->saveSnapshot(scriptEngine->snapshotOverlayLayer, (int)(int64)instr->args[0].getNumber());
+	if (bindMenuLayers(script)) {
+		script->_engine->_saveGame->saveSnapshot(scriptEngine->_snapshotOverlayLayer, (int)(int64)instr->_args[0].getNumber());
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMenuLoadSnapshot() {
@@ -5056,17 +5052,17 @@ void ScriptCommands::registerCmdMenuLoadSnapshot() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuLoadSnapshot(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
 
-	if (bindMenuLayers()) {
-		if (!g_engine->saveGame->loadSnapshot(scriptEngine->slotTextureLayer, (int)(int64)instr->args[0].getNumber())) {
-			scriptEngine->slotTextureLayer->copyFrom(scriptEngine->noSaveOverlayLayer);
+	if (bindMenuLayers(script)) {
+		if (!script->_engine->_saveGame->loadSnapshot(scriptEngine->_slotTextureLayer, (int)(int64)instr->_args[0].getNumber())) {
+			scriptEngine->_slotTextureLayer->copyFrom(scriptEngine->_noSaveOverlayLayer);
 		}
 
-		scriptEngine->slotTextureLayer->draw();
+		scriptEngine->_slotTextureLayer->draw();
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMenuState() {
@@ -5076,8 +5072,8 @@ void ScriptCommands::registerCmdMenuState() {
 ScriptInstruction *ScriptCommands::cmdMenuState(ScriptCode *script, ScriptInstruction *instr) {
 	Layer *options = MenuInterface::createOptionsLayer();
 
-	options->setState(0, instr->args[0].getNumber() > 0.0f);
-	return instr->next;
+	options->setState(0, instr->_args[0].getNumber() > 0.0f);
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMenuClear() {
@@ -5086,7 +5082,7 @@ void ScriptCommands::registerCmdMenuClear() {
 
 ScriptInstruction *ScriptCommands::cmdMenuClear(ScriptCode *script, ScriptInstruction *instr) {
 	MenuInterface::createOptionsLayer()->fillRect(0.0f, 0.0f, 100.0f, 100.0f);
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMenuBegin() {
@@ -5094,15 +5090,15 @@ void ScriptCommands::registerCmdMenuBegin() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuBegin(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
 	Layer *options = MenuInterface::createOptionsLayer();
 
-	scriptEngine->menuX = instr->args[0].getNumber();
-	scriptEngine->menuY = instr->args[1].getNumber();
-	scriptEngine->menuLineStep = instr->args[2].getNumber();
-	scriptEngine->menuTextColor = instr->args[3].getInteger();
-	options->setFont("font_base", instr->args[4].getNumber(), instr->args[5].getNumber());
-	return instr->next;
+	scriptEngine->_menuX = instr->_args[0].getNumber();
+	scriptEngine->_menuY = instr->_args[1].getNumber();
+	scriptEngine->_menuLineStep = instr->_args[2].getNumber();
+	scriptEngine->_menuTextColor = instr->_args[3].getInteger();
+	options->setFont("font_base", instr->_args[4].getNumber(), instr->_args[5].getNumber());
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMenuCtext() {
@@ -5110,13 +5106,13 @@ void ScriptCommands::registerCmdMenuCtext() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuCtext(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
 	Layer *options = MenuInterface::createOptionsLayer();
 
-	scriptEngine->menuTextColor = instr->args[0].getInteger();
-	Layer::printfColored(options, scriptEngine->menuX, scriptEngine->menuY, scriptEngine->menuTextColor, "%s", instr->args[1].getString());
-	scriptEngine->menuY = scriptEngine->menuY + scriptEngine->menuLineStep;
-	return instr->next;
+	scriptEngine->_menuTextColor = instr->_args[0].getInteger();
+	Layer::printfColored(options, scriptEngine->_menuX, scriptEngine->_menuY, scriptEngine->_menuTextColor, "%s", instr->_args[1].getString());
+	scriptEngine->_menuY = scriptEngine->_menuY + scriptEngine->_menuLineStep;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMenuText() {
@@ -5124,12 +5120,12 @@ void ScriptCommands::registerCmdMenuText() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuText(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
 	Layer *options = MenuInterface::createOptionsLayer();
 
-	Layer::printfColored(options, scriptEngine->menuX, scriptEngine->menuY, scriptEngine->menuTextColor, "%s", instr->args[0].getString());
-	scriptEngine->menuY = scriptEngine->menuY + scriptEngine->menuLineStep;
-	return instr->next;
+	Layer::printfColored(options, scriptEngine->_menuX, scriptEngine->_menuY, scriptEngine->_menuTextColor, "%s", instr->_args[0].getString());
+	scriptEngine->_menuY = scriptEngine->_menuY + scriptEngine->_menuLineStep;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMenuSetEmptyFiletext() {
@@ -5137,14 +5133,14 @@ void ScriptCommands::registerCmdMenuSetEmptyFiletext() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuSetEmptyFiletext(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
 
-	if (strlen(instr->args[0].getString()) >= ScriptEngine::kEmptySlotTextSize) {
-		warning("ScriptCommands::cmdMenuSetEmptyFiletext(): text '%s' does not fit in %d bytes", instr->args[0].getString(), ScriptEngine::kEmptySlotTextSize);
+	if (strlen(instr->_args[0].getString()) >= ScriptEngine::kEmptySlotTextSize) {
+		warning("ScriptCommands::cmdMenuSetEmptyFiletext(): text '%s' does not fit in %d bytes", instr->_args[0].getString(), ScriptEngine::kEmptySlotTextSize);
 	}
 
-	Common::strlcpy(scriptEngine->emptySlotText, instr->args[0].getString(), sizeof(scriptEngine->emptySlotText));
-	return instr->next;
+	Common::strlcpy(scriptEngine->_emptySlotText, instr->_args[0].getString(), sizeof(scriptEngine->_emptySlotText));
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMenuDisplayFiles() {
@@ -5152,26 +5148,26 @@ void ScriptCommands::registerCmdMenuDisplayFiles() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuDisplayFiles(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
 	Layer *options = MenuInterface::createOptionsLayer();
 
-	scriptEngine->menuTextColor = instr->args[0].getInteger();
+	scriptEngine->_menuTextColor = instr->_args[0].getInteger();
 
-	for (int i = 0; (double)i < instr->args[1].getNumber(); ++i) {
+	for (int i = 0; (double)i < instr->_args[1].getNumber(); ++i) {
 		SaveHeader header;
 
-		g_engine->saveGame->readHeader(g_engine->getSaveStateName(i).c_str(), &header, 0);
+		script->_engine->_saveGame->readHeader(script->_engine->getSaveStateName(i).c_str(), &header, 0);
 
-		if (header.valid) {
-			Layer::printfColored(options, scriptEngine->menuX, scriptEngine->menuY, scriptEngine->menuTextColor, "%s", header.date);
+		if (header._valid) {
+			Layer::printfColored(options, scriptEngine->_menuX, scriptEngine->_menuY, scriptEngine->_menuTextColor, "%s", header._date);
 		} else {
-			Layer::printfColored(options, scriptEngine->menuX, scriptEngine->menuY, scriptEngine->menuTextColor, "%s", scriptEngine->emptySlotText);
+			Layer::printfColored(options, scriptEngine->_menuX, scriptEngine->_menuY, scriptEngine->_menuTextColor, "%s", scriptEngine->_emptySlotText);
 		}
 
-		scriptEngine->menuY = scriptEngine->menuY + scriptEngine->menuLineStep;
+		scriptEngine->_menuY = scriptEngine->_menuY + scriptEngine->_menuLineStep;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdIfEmptyFile() {
@@ -5181,10 +5177,10 @@ void ScriptCommands::registerCmdIfEmptyFile() {
 ScriptInstruction *ScriptCommands::cmdIfEmptyFile(ScriptCode *script, ScriptInstruction *instr) {
 	SaveHeader header;
 
-	g_engine->saveGame->readHeader(g_engine->getSaveStateName((int)(int64)instr->args[0].getNumber()).c_str(), &header, 0);
+	script->_engine->_saveGame->readHeader(script->_engine->getSaveStateName((int)(int64)instr->_args[0].getNumber()).c_str(), &header, 0);
 
-	if (!header.valid) {
-		return instr->next;
+	if (!header._valid) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -5195,9 +5191,9 @@ void ScriptCommands::registerCmdSetLoadFile() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetLoadFile(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->loadSlotRequested = 1;
-	g_engine->saveSlotIndex = (int)(int64)instr->args[0].getNumber();
-	return instr->next;
+	script->_engine->_loadSlotRequested = 1;
+	script->_engine->_saveSlotIndex = (int)(int64)instr->_args[0].getNumber();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdSetSaveFile() {
@@ -5205,9 +5201,9 @@ void ScriptCommands::registerCmdSetSaveFile() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetSaveFile(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->saveSlotRequested = 1;
-	g_engine->saveSlotIndex = (int)(int64)instr->args[0].getNumber();
-	return instr->next;
+	script->_engine->_saveSlotRequested = 1;
+	script->_engine->_saveSlotIndex = (int)(int64)instr->_args[0].getNumber();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMenuSetColors() {
@@ -5215,9 +5211,9 @@ void ScriptCommands::registerCmdMenuSetColors() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuSetColors(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->scriptEngine->menuNormalColor = instr->args[0].getInteger();
-	g_engine->scriptEngine->menuSelectedColor = instr->args[1].getInteger();
-	return instr->next;
+	script->_engine->_scriptEngine->_menuNormalColor = instr->_args[0].getInteger();
+	script->_engine->_scriptEngine->_menuSelectedColor = instr->_args[1].getInteger();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMenuSpace() {
@@ -5225,10 +5221,10 @@ void ScriptCommands::registerCmdMenuSpace() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuSpace(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
 
-	scriptEngine->menuY = scriptEngine->menuY + instr->args[0].getNumber();
-	return instr->next;
+	scriptEngine->_menuY = scriptEngine->_menuY + instr->_args[0].getNumber();
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMenuButton() {
@@ -5236,26 +5232,26 @@ void ScriptCommands::registerCmdMenuButton() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuButton(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
-	KeyInput *keyInput = g_engine->keyInput;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
+	KeyInput *keyInput = script->_engine->_keyInput;
 	Layer *options = MenuInterface::createOptionsLayer();
 
-	if (instr->args[0].getNumber() == instr->args[1].getNumber()) {
-		scriptEngine->menuTextColor = scriptEngine->menuSelectedColor;
+	if (instr->_args[0].getNumber() == instr->_args[1].getNumber()) {
+		scriptEngine->_menuTextColor = scriptEngine->_menuSelectedColor;
 	} else {
-		scriptEngine->menuTextColor = scriptEngine->menuNormalColor;
+		scriptEngine->_menuTextColor = scriptEngine->_menuNormalColor;
 	}
 
-	Layer::printfColored(options, scriptEngine->menuX, scriptEngine->menuY, scriptEngine->menuTextColor, "%s", instr->args[2].getString());
-	scriptEngine->menuY = scriptEngine->menuY + scriptEngine->menuLineStep;
+	Layer::printfColored(options, scriptEngine->_menuX, scriptEngine->_menuY, scriptEngine->_menuTextColor, "%s", instr->_args[2].getString());
+	scriptEngine->_menuY = scriptEngine->_menuY + scriptEngine->_menuLineStep;
 
-	if (instr->args[0].getNumber() == instr->args[1].getNumber()) {
-		keyInput->updateKeyEdge((uint8)(instr->args[3].getKey() - keyInput->keyState));
+	if (instr->_args[0].getNumber() == instr->_args[1].getNumber()) {
+		keyInput->updateKeyEdge((uint8)(instr->_args[3].getKey() - keyInput->_keyState));
 	}
 
-	if ((*instr->args[3].getKey() & 0x80) != 0) {
-		if (instr->args[0].getNumber() == instr->args[1].getNumber()) {
-			return instr->next;
+	if ((*instr->_args[3].getKey() & 0x80) != 0) {
+		if (instr->_args[0].getNumber() == instr->_args[1].getNumber()) {
+			return instr->_next;
 		}
 	}
 
@@ -5267,20 +5263,20 @@ void ScriptCommands::registerCmdMenuSlide() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuSlide(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
-	KeyInput *keyInput = g_engine->keyInput;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
+	KeyInput *keyInput = script->_engine->_keyInput;
 	Layer *options = MenuInterface::createOptionsLayer();
 	char bar[kTextBufferSize];
 
-	if (instr->args[0].getNumber() == instr->args[1].getNumber()) {
-		scriptEngine->menuTextColor = scriptEngine->menuSelectedColor;
+	if (instr->_args[0].getNumber() == instr->_args[1].getNumber()) {
+		scriptEngine->_menuTextColor = scriptEngine->_menuSelectedColor;
 	} else {
-		scriptEngine->menuTextColor = scriptEngine->menuNormalColor;
+		scriptEngine->_menuTextColor = scriptEngine->_menuNormalColor;
 	}
 
-	Common::strlcpy(bar, scriptEngine->menuSlideEmptyText, sizeof(bar));
+	Common::strlcpy(bar, scriptEngine->_menuSlideEmptyText, sizeof(bar));
 
-	for (int i = 0; (double)i < instr->args[3].getNumber(); ++i) {
+	for (int i = 0; (double)i < instr->_args[3].getNumber(); ++i) {
 		if (strlen(bar) >= sizeof(bar) - 1) {
 			warning("ScriptCommands::cmdMenuSlide(): slider is longer than %d characters", (int)sizeof(bar) - 1);
 			break;
@@ -5289,31 +5285,31 @@ ScriptInstruction *ScriptCommands::cmdMenuSlide(ScriptCode *script, ScriptInstru
 		Common::strlcat(bar, "~", sizeof(bar));
 	}
 
-	Layer::printfColored(options, scriptEngine->menuX, scriptEngine->menuY, scriptEngine->menuTextColor, "%s", instr->args[2].getString());
-	scriptEngine->menuY = scriptEngine->menuY + scriptEngine->menuLineStep + 4.0f;
-	Layer::printfColored(options, scriptEngine->menuX, scriptEngine->menuY, scriptEngine->menuTextColor, "%s", bar);
-	scriptEngine->menuY = scriptEngine->menuY + scriptEngine->menuLineStep;
+	Layer::printfColored(options, scriptEngine->_menuX, scriptEngine->_menuY, scriptEngine->_menuTextColor, "%s", instr->_args[2].getString());
+	scriptEngine->_menuY = scriptEngine->_menuY + scriptEngine->_menuLineStep + 4.0f;
+	Layer::printfColored(options, scriptEngine->_menuX, scriptEngine->_menuY, scriptEngine->_menuTextColor, "%s", bar);
+	scriptEngine->_menuY = scriptEngine->_menuY + scriptEngine->_menuLineStep;
 
-	if (instr->args[0].getNumber() == instr->args[1].getNumber()) {
-		keyInput->updateKeyEdge((uint8)(instr->args[6].getKey() - keyInput->keyState));
-		keyInput->updateKeyEdge((uint8)(instr->args[7].getKey() - keyInput->keyState));
+	if (instr->_args[0].getNumber() == instr->_args[1].getNumber()) {
+		keyInput->updateKeyEdge((uint8)(instr->_args[6].getKey() - keyInput->_keyState));
+		keyInput->updateKeyEdge((uint8)(instr->_args[7].getKey() - keyInput->_keyState));
 
-		if ((*instr->args[6].getKey() & 0x80) != 0) {
-			if ((double)instr->args[3].getNumber() > (double)instr->args[4].getNumber()) {
-				instr->args[3].setNumber((float)((double)instr->args[3].getNumber() - 1.0));
+		if ((*instr->_args[6].getKey() & 0x80) != 0) {
+			if ((double)instr->_args[3].getNumber() > (double)instr->_args[4].getNumber()) {
+				instr->_args[3].setNumber((float)((double)instr->_args[3].getNumber() - 1.0));
 			}
 		}
 
-		if ((*instr->args[7].getKey() & 0x80) != 0) {
-			if ((double)instr->args[3].getNumber() < (double)instr->args[5].getNumber()) {
-				instr->args[3].setNumber((float)((double)instr->args[3].getNumber() + 1.0));
+		if ((*instr->_args[7].getKey() & 0x80) != 0) {
+			if ((double)instr->_args[3].getNumber() < (double)instr->_args[5].getNumber()) {
+				instr->_args[3].setNumber((float)((double)instr->_args[3].getNumber() + 1.0));
 			}
 		}
 	}
 
-	if ((*instr->args[6].getKey() & 0x80) != 0 || (*instr->args[7].getKey() & 0x80) != 0) {
-		if (instr->args[0].getNumber() == instr->args[1].getNumber()) {
-			return instr->next;
+	if ((*instr->_args[6].getKey() & 0x80) != 0 || (*instr->_args[7].getKey() & 0x80) != 0) {
+		if (instr->_args[0].getNumber() == instr->_args[1].getNumber()) {
+			return instr->_next;
 		}
 	}
 
@@ -5325,57 +5321,57 @@ void ScriptCommands::registerCmdMenuList() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuList(ScriptCode *script, ScriptInstruction *instr) {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
-	KeyInput *keyInput = g_engine->keyInput;
+	ScriptEngine *scriptEngine = script->_engine->_scriptEngine;
+	KeyInput *keyInput = script->_engine->_keyInput;
 	Layer *options = MenuInterface::createOptionsLayer();
 	char text[kTextBufferSize];
 
-	if (instr->args[0].getNumber() == instr->args[1].getNumber()) {
-		scriptEngine->menuTextColor = scriptEngine->menuSelectedColor;
+	if (instr->_args[0].getNumber() == instr->_args[1].getNumber()) {
+		scriptEngine->_menuTextColor = scriptEngine->_menuSelectedColor;
 	} else {
-		scriptEngine->menuTextColor = scriptEngine->menuNormalColor;
+		scriptEngine->_menuTextColor = scriptEngine->_menuNormalColor;
 	}
 
-	if (strlen(instr->args[2].getString()) >= sizeof(text)) {
-		warning("ScriptCommands::cmdMenuList(): text '%s' does not fit in %d bytes", instr->args[2].getString(), (int)sizeof(text));
+	if (strlen(instr->_args[2].getString()) >= sizeof(text)) {
+		warning("ScriptCommands::cmdMenuList(): text '%s' does not fit in %d bytes", instr->_args[2].getString(), (int)sizeof(text));
 	}
 
-	Common::strlcpy(text, instr->args[2].getString(), sizeof(text));
+	Common::strlcpy(text, instr->_args[2].getString(), sizeof(text));
 
-	TextTable *table = static_cast<TextTable *>(g_engine->textTableList.find(instr->args[3].getString()));
+	TextTable *table = static_cast<TextTable *>(script->_engine->_textTableList.find(instr->_args[3].getString()));
 	if (table) {
-		if (instr->args[4].getNumber() >= 0.0f) {
-			if ((double)table->lineCount > instr->args[4].getNumber()) {
-				Common::strlcat(text, table->getLine((int)(int64)instr->args[4].getNumber()), sizeof(text));
+		if (instr->_args[4].getNumber() >= 0.0f) {
+			if ((double)table->_lineCount > instr->_args[4].getNumber()) {
+				Common::strlcat(text, table->getLine((int)(int64)instr->_args[4].getNumber()), sizeof(text));
 			}
 		}
 	}
 
-	Layer::printfColored(options, scriptEngine->menuX, scriptEngine->menuY, scriptEngine->menuTextColor, "%s", text);
-	scriptEngine->menuY = scriptEngine->menuY + scriptEngine->menuLineStep;
+	Layer::printfColored(options, scriptEngine->_menuX, scriptEngine->_menuY, scriptEngine->_menuTextColor, "%s", text);
+	scriptEngine->_menuY = scriptEngine->_menuY + scriptEngine->_menuLineStep;
 
-	if (instr->args[0].getNumber() == instr->args[1].getNumber()) {
-		keyInput->updateKeyEdge((uint8)(instr->args[5].getKey() - keyInput->keyState));
-		keyInput->updateKeyEdge((uint8)(instr->args[6].getKey() - keyInput->keyState));
+	if (instr->_args[0].getNumber() == instr->_args[1].getNumber()) {
+		keyInput->updateKeyEdge((uint8)(instr->_args[5].getKey() - keyInput->_keyState));
+		keyInput->updateKeyEdge((uint8)(instr->_args[6].getKey() - keyInput->_keyState));
 
-		if ((*instr->args[5].getKey() & 0x80) != 0) {
-			if (instr->args[4].getNumber() > 0.0f) {
-				instr->args[4].setNumber((float)((double)instr->args[4].getNumber() - 1.0));
+		if ((*instr->_args[5].getKey() & 0x80) != 0) {
+			if (instr->_args[4].getNumber() > 0.0f) {
+				instr->_args[4].setNumber((float)((double)instr->_args[4].getNumber() - 1.0));
 			}
 		}
 
-		if ((*instr->args[6].getKey() & 0x80) != 0) {
+		if ((*instr->_args[6].getKey() & 0x80) != 0) {
 			if (!table) {
-				warning("ScriptCommands::cmdMenuList(): text table '%s' not found", instr->args[3].getString());
-			} else if ((double)(table->lineCount - 1) > instr->args[4].getNumber()) {
-				instr->args[4].setNumber((float)((double)instr->args[4].getNumber() + 1.0));
+				warning("ScriptCommands::cmdMenuList(): text table '%s' not found", instr->_args[3].getString());
+			} else if ((double)(table->_lineCount - 1) > instr->_args[4].getNumber()) {
+				instr->_args[4].setNumber((float)((double)instr->_args[4].getNumber() + 1.0));
 			}
 		}
 	}
 
-	if ((*instr->args[5].getKey() & 0x80) != 0 || (*instr->args[6].getKey() & 0x80) != 0) {
-		if (instr->args[0].getNumber() == instr->args[1].getNumber()) {
-			return instr->next;
+	if ((*instr->_args[5].getKey() & 0x80) != 0 || (*instr->_args[6].getKey() & 0x80) != 0) {
+		if (instr->_args[0].getNumber() == instr->_args[1].getNumber()) {
+			return instr->_next;
 		}
 	}
 
@@ -5387,47 +5383,47 @@ void ScriptCommands::registerCmdMenuHandler() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuHandler(ScriptCode *script, ScriptInstruction *instr) {
-	KeyInput *keyInput = g_engine->keyInput;
+	KeyInput *keyInput = script->_engine->_keyInput;
 
-	keyInput->updateKeyEdge((uint8)(instr->args[3].getKey() - keyInput->keyState));
-	keyInput->updateKeyEdge((uint8)(instr->args[4].getKey() - keyInput->keyState));
+	keyInput->updateKeyEdge((uint8)(instr->_args[3].getKey() - keyInput->_keyState));
+	keyInput->updateKeyEdge((uint8)(instr->_args[4].getKey() - keyInput->_keyState));
 
-	if (instr->args[5].getInteger()) {
-		float value = instr->args[0].getNumber();
+	if (instr->_args[5].getInteger()) {
+		float value = instr->_args[0].getNumber();
 
-		if ((*instr->args[3].getKey() & 0x80) != 0) {
+		if ((*instr->_args[3].getKey() & 0x80) != 0) {
 			value = (float)((double)value - 1.0);
-			if ((double)value < (double)instr->args[1].getNumber()) {
-				value = instr->args[2].getNumber();
+			if ((double)value < (double)instr->_args[1].getNumber()) {
+				value = instr->_args[2].getNumber();
 			}
 
-			instr->args[0].setNumber(value);
+			instr->_args[0].setNumber(value);
 		}
 
-		if ((*instr->args[4].getKey() & 0x80) != 0) {
+		if ((*instr->_args[4].getKey() & 0x80) != 0) {
 			float next = (float)((double)value + 1.0);
-			if ((double)next > (double)instr->args[2].getNumber()) {
-				next = instr->args[1].getNumber();
+			if ((double)next > (double)instr->_args[2].getNumber()) {
+				next = instr->_args[1].getNumber();
 			}
 
-			instr->args[0].setNumber(next);
+			instr->_args[0].setNumber(next);
 		}
 	} else {
-		if ((*instr->args[3].getKey() & 0x80) != 0) {
-			if ((double)instr->args[0].getNumber() > (double)instr->args[1].getNumber() && instr->args[0].primary.pointer) {
-				instr->args[0].setNumber((float)((double)instr->args[0].getNumber() - 1.0));
+		if ((*instr->_args[3].getKey() & 0x80) != 0) {
+			if ((double)instr->_args[0].getNumber() > (double)instr->_args[1].getNumber() && instr->_args[0]._primary.pointer) {
+				instr->_args[0].setNumber((float)((double)instr->_args[0].getNumber() - 1.0));
 			}
 		}
 
-		if ((*instr->args[4].getKey() & 0x80) != 0) {
-			if ((double)instr->args[0].getNumber() < (double)instr->args[2].getNumber() && instr->args[0].primary.pointer) {
-				instr->args[0].setNumber((float)((double)instr->args[0].getNumber() + 1.0));
+		if ((*instr->_args[4].getKey() & 0x80) != 0) {
+			if ((double)instr->_args[0].getNumber() < (double)instr->_args[2].getNumber() && instr->_args[0]._primary.pointer) {
+				instr->_args[0].setNumber((float)((double)instr->_args[0].getNumber() + 1.0));
 			}
 		}
 	}
 
-	if ((*instr->args[3].getKey() & 0x80) != 0 || (*instr->args[4].getKey() & 0x80) != 0) {
-		return instr->next;
+	if ((*instr->_args[3].getKey() & 0x80) != 0 || (*instr->_args[4].getKey() & 0x80) != 0) {
+		return instr->_next;
 	}
 
 	return skipBlock(instr);
@@ -5438,16 +5434,16 @@ void ScriptCommands::registerCmdMenuSetShadows() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuSetShadows(ScriptCode *script, ScriptInstruction *instr) {
-	ZeroComicoEngine *engine = g_engine;
+	ZeroComicoEngine *engine = script->_engine;
 
-	engine->shadowsType = (int)(int64)instr->args[0].getNumber();
-	engine->shadowsQuality = (int)(int64)instr->args[2].getNumber();
+	engine->_shadowsType = (int)(int64)instr->_args[0].getNumber();
+	engine->_shadowsQuality = (int)(int64)instr->_args[2].getNumber();
 
-	if (instr->args[1].getNumber() != 0.0f) {
-		engine->world.setShadowType(engine->shadowsType, engine->shadowsQuality);
+	if (instr->_args[1].getNumber() != 0.0f) {
+		engine->_world.setShadowType(engine->_shadowsType, engine->_shadowsQuality);
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdMenuSetMusicVolume() {
@@ -5455,16 +5451,16 @@ void ScriptCommands::registerCmdMenuSetMusicVolume() {
 }
 
 ScriptInstruction *ScriptCommands::cmdMenuSetMusicVolume(ScriptCode *script, ScriptInstruction *instr) {
-	ZeroComicoEngine *engine = g_engine;
+	ZeroComicoEngine *engine = script->_engine;
 
-	engine->musicVolumeSetting = (int)(int64)instr->args[0].getNumber();
+	engine->_musicVolumeSetting = (int)(int64)instr->_args[0].getNumber();
 
-	if (instr->args[1].getNumber() != 0.0f) {
-		engine->audioManager->classVolume[0] = (float)((double)engine->musicVolumeSetting * 4.0);
-		engine->audioManager->volumeDirtyToken = -1.0f;
+	if (instr->_args[1].getNumber() != 0.0f) {
+		engine->_audioManager->_classVolume[0] = (float)((double)engine->_musicVolumeSetting * 4.0);
+		engine->_audioManager->_volumeDirtyToken = -1.0f;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdE3dAntialias() {
@@ -5472,15 +5468,15 @@ void ScriptCommands::registerCmdE3dAntialias() {
 }
 
 ScriptInstruction *ScriptCommands::cmdE3dAntialias(ScriptCode *script, ScriptInstruction *instr) {
-	g_engine->antialiasSetting = (int)(int64)instr->args[0].getNumber();
+	script->_engine->_antialiasSetting = (int)(int64)instr->_args[0].getNumber();
 
-	if (instr->args[0].getNumber() < 1.0f) {
-		instr->world->scene->runScript("NoAntialiasing", 0);
+	if (instr->_args[0].getNumber() < 1.0f) {
+		instr->_world->_scene->runScript("NoAntialiasing");
 	} else {
-		instr->world->scene->runScript("Antialiasing", 0);
+		instr->_world->_scene->runScript("Antialiasing");
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 void ScriptCommands::registerCmdResetMaterialFilm() {
@@ -5488,12 +5484,12 @@ void ScriptCommands::registerCmdResetMaterialFilm() {
 }
 
 ScriptInstruction *ScriptCommands::cmdResetMaterialFilm(ScriptCode *script, ScriptInstruction *instr) {
-	Layer *layer = instr->world->scene->getLayer(instr->args[0].getString(), 0, nullptr);
+	Layer *layer = instr->_world->_scene->getLayer(instr->_args[0].getString(), 0, nullptr);
 	if (layer) {
 		layer->refresh();
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
 } // End of namespace ZeroComico

@@ -37,14 +37,10 @@
 
 namespace ZeroComico {
 
-namespace {
-
-const double kWalkEpsilon = 0.001;
-const double kPi = 3.141592653589793;
-const float kFloatPi = 3.14159265f;
-const double kHalfPi = (double)1.5707964f;
-
-const int kKeyDownMask = 0x80;
+static const double kWalkEpsilon = 0.001;
+static const double kPi = 3.141592653589793;
+static const float kFloatPi = 3.14159265f;
+static const double kHalfPi = (double)1.5707964f;
 
 enum KeyActionIndex {
 	kActionExamine = 0,
@@ -87,38 +83,37 @@ enum CharacterFlag {
 	kFlagStayCombat = 0x80
 };
 
-const int kObjectScanAutoCameraOnly = 0;
-const int kCameraFieldOfView = 1111490560;
-const int kDialogAnswerRepeatable = 1;
-const int kDialogAnswerEndsDialog = 2;
-const int kDialogAnswerUsed = 4;
-const int kDialogAnswerColor = 2662650;
-const int kDialogAnswerSelectedColor = 0xFFFFFF;
+static const int kObjectScanAutoCameraOnly = 0;
+static const int kDialogAnswerRepeatable = 1;
+static const int kDialogAnswerEndsDialog = 2;
+static const int kDialogAnswerUsed = 4;
+static const int kDialogAnswerColor = 2662650;
+static const int kDialogAnswerSelectedColor = 0xFFFFFF;
 
-bool isActionDown(int action) {
-	KeyInput *keys = g_engine->keyInput;
+bool Character::isActionDown(int action) {
+	KeyInput *keys = _engine->_keyInput;
 
-	return (keys->keyState[keys->actions[action].scanCode] & kKeyDownMask) != 0;
+	return (keys->_keyState[keys->_actions[action]._scanCode] & kKeyDownMask) != 0;
 }
 
-void playStateAnim(Character *character, int animIndex, int newState) {
+static void playStateAnim(Character *character, int animIndex, int newState) {
 	Vec3 current;
 
-	character->entity->playAnim(animIndex, 0);
-	character->state = newState;
-	character->lastStepKey = -1;
-	character->entity->getVector(&current, 0);
-	current.y = character->position.y + character->combatVector.y;
-	character->entity->setVector(&current, 0);
-	character->lastPosition = current;
+	character->_entity->playAnim(animIndex, 0);
+	character->_state = newState;
+	character->_lastStepKey = -1;
+	character->_entity->getVector(&current, 0);
+	current._y = character->_position._y + character->_combatVector._y;
+	character->_entity->setVector(&current, 0);
+	character->_lastPosition = current;
 }
 
-void playAttackAnim(Character *character, int slotIndex, bool useByteList) {
-	AnimSlot *slot = &character->slots[slotIndex];
+static void playAttackAnim(Character *character, int slotIndex, bool useByteList) {
+	AnimSlot *slot = &character->_slots[slotIndex];
 	int which;
 
-	if (useByteList && slot->byteListLen) {
-		which = slot->byteList[(int)slot->byteListPos];
+	if (useByteList && slot->_byteListLen) {
+		which = slot->_byteList[(int)slot->_byteListPos];
 
 		if (which < 0 || which >= 2) {
 			warning("Character::updatePlayer(): attack list entry %d is out of range", which);
@@ -126,18 +121,18 @@ void playAttackAnim(Character *character, int slotIndex, bool useByteList) {
 			which = 0;
 		}
 
-		playStateAnim(character, slot->animIndex[which], slotIndex);
+		playStateAnim(character, slot->_animIndex[which], slotIndex);
 
-		if (slot->byteListPos + 1 >= slot->byteListLen) {
-			slot->byteListPos = 0;
+		if (slot->_byteListPos + 1 >= slot->_byteListLen) {
+			slot->_byteListPos = 0;
 		} else {
-			++slot->byteListPos;
+			++slot->_byteListPos;
 		}
 
 		return;
 	}
 
-	which = slot->current;
+	which = slot->_current;
 
 	if (which < 0 || which >= 2) {
 		warning("Character::updatePlayer(): attack animation %d is out of range", which);
@@ -145,73 +140,58 @@ void playAttackAnim(Character *character, int slotIndex, bool useByteList) {
 		which = 0;
 	}
 
-	playStateAnim(character, slot->animIndex[which], slotIndex);
+	playStateAnim(character, slot->_animIndex[which], slotIndex);
 
-	if (slot->current + 1 >= slot->count) {
-		slot->current = 0;
+	if (slot->_current + 1 >= slot->_count) {
+		slot->_current = 0;
 	} else {
-		++slot->current;
+		++slot->_current;
 	}
 }
 
-void placeDialogCamera(Vec3 *cameraPosition, Vec3 *lookPoint) {
-	World *world = &g_engine->world;
+void Character::placeDialogCamera(Vec3 *cameraPosition, Vec3 *lookPoint) {
+	World *world = &_engine->_world;
 
-	world->dialogCameraEntity->setVector(cameraPosition, 0);
-	world->dialogCameraEntity->setVector(lookPoint, 1);
-	world->currentCameraEntity = world->dialogCameraEntity;
-	world->scene->setCamera(world->dialogCameraEntity, kCameraFieldOfView);
-	world->updateCamera(world->mainCharacter, 3);
+	world->_dialogCameraEntity->setVector(cameraPosition, 0);
+	world->_dialogCameraEntity->setVector(lookPoint, 1);
+	world->_currentCameraEntity = world->_dialogCameraEntity;
+	world->_scene->setCamera(world->_dialogCameraEntity);
+	world->updateCamera(world->_mainCharacter, 3);
 }
 
-void setSpeechSpritesVisible(Character *character, int visible) {
-	if (character->animSet && character->animSet->speechPanel) {
-		character->animSet->speechPanel->setVisible(visible);
-	} else if (!character->animSet && character->speechPanel) {
-		character->speechPanel->setVisible(visible);
+void Character::setSpeechSpritesVisible(int visible) {
+	if (_animSet && _animSet->_speechPanel) {
+		_animSet->_speechPanel->setVisible(visible);
+	} else if (!_animSet && _speechPanel) {
+		_speechPanel->setVisible(visible);
 	}
 
-	if (character->animSet && character->animSet->speechIcon) {
+	if (_animSet && _animSet->_speechIcon) {
 		if (visible) {
-			g_engine->interfaceSpan->updateIconSprites();
+			_engine->_interfaceSpan->updateIconSprites();
 		}
 
-		character->animSet->speechIcon->setVisible(visible);
-	} else if (!character->animSet && character->speechIcon) {
+		_animSet->_speechIcon->setVisible(visible);
+	} else if (!_animSet && _speechIcon) {
 		if (visible) {
-			g_engine->interfaceSpan->updateIconSprites();
+			_engine->_interfaceSpan->updateIconSprites();
 		}
 
-		character->speechIcon->setVisible(visible);
+		_speechIcon->setVisible(visible);
 	}
 }
-
-} // End of anonymous namespace
 
 FighterBase::FighterBase() {
 }
 
-int FighterBase::returnOneStub6() {
-	return 1;
-}
-
-int FighterBase::returnOneStub7() {
-	return 1;
-}
-
-int FighterBase::returnZeroStub1() {
-	return 0;
-}
-
-Fighter::Fighter(Character *fighterOwner) : experience(1.0f), power(1.0f), weaponSkill(1.0f), agility(1.0f), money(5.0f), gainCounterA(0), gainCounterB(0), powerCounter(0), counter(0), owner(fighterOwner) {
-	memset(unk0004, 0, sizeof(unk0004));
+Fighter::Fighter(Character *fighterOwner) : _experience(1.0f), _power(1.0f), _weaponSkill(1.0f), _agility(1.0f), _money(5.0f), _gainCounterA(0), _gainCounterB(0), _powerCounter(0), _counter(0), _owner(fighterOwner) {
 }
 
 Fighter *Fighter::create(Character *fighterOwner) {
 	return new Fighter(fighterOwner);
 }
 
-int Fighter::awardOne(GameObject *) {
+int Fighter::awardOne() {
 	addExperience(1.0f);
 
 	return 1;
@@ -220,7 +200,7 @@ int Fighter::awardOne(GameObject *) {
 int Fighter::awardTwoAndCounter(GameObject *object) {
 	addExperience(2.0f);
 
-	if (object->fighterAux->power != 0.0f) {
+	if (object->_fighterAux->_power != 0.0f) {
 		addCounter(1.0f);
 	}
 
@@ -230,26 +210,26 @@ int Fighter::awardTwoAndCounter(GameObject *object) {
 int Fighter::levelUp(float amount) {
 	addExperience(amount);
 	addPower(amount);
-	weaponSkill = amount + weaponSkill;
-	agility = amount + agility;
+	_weaponSkill = amount + _weaponSkill;
+	_agility = amount + _agility;
 
 	return 1;
 }
 
 int Fighter::addExperience(float amount) {
-	experience = amount + experience;
+	_experience = amount + _experience;
 
 	if (amount >= 0.0f) {
-		gainCounterA = (int32)(int64)(float)((double)gainCounterA + amount);
-		gainCounterB = (int32)(int64)(float)((double)gainCounterB + amount);
+		_gainCounterA = (int32)(int64)(float)((double)_gainCounterA + amount);
+		_gainCounterB = (int32)(int64)(float)((double)_gainCounterB + amount);
 
-		if (gainCounterA > 10) {
-			gainCounterA -= 10;
+		if (_gainCounterA > 10) {
+			_gainCounterA -= 10;
 			levelUp(1.0f);
 		}
 
-		if (gainCounterB >= 30) {
-			gainCounterB -= 30;
+		if (_gainCounterB >= 30) {
+			_gainCounterB -= 30;
 			levelUp(5.0f);
 		}
 	}
@@ -258,23 +238,23 @@ int Fighter::addExperience(float amount) {
 }
 
 int Fighter::addPower(float amount) {
-	power = amount + power;
-	powerCounter = (int32)(int64)(float)((double)powerCounter + amount);
+	_power = amount + _power;
+	_powerCounter = (int32)(int64)(float)((double)_powerCounter + amount);
 
-	if (powerCounter >= 10) {
-		powerCounter -= 10;
-		agility = agility + 2.0f;
+	if (_powerCounter >= 10) {
+		_powerCounter -= 10;
+		_agility = _agility + 2.0f;
 	}
 
 	return 1;
 }
 
 int Fighter::addCounter(float amount) {
-	counter = (int32)(int64)(float)((double)counter + amount);
+	_counter = (int32)(int64)(float)((double)_counter + amount);
 
-	if (counter >= 50) {
-		powerCounter -= 50;
-		weaponSkill = weaponSkill + 1.0f;
+	if (_counter >= 50) {
+		_powerCounter -= 50;
+		_weaponSkill = _weaponSkill + 1.0f;
 	}
 
 	return 1;
@@ -282,47 +262,42 @@ int Fighter::addCounter(float amount) {
 
 int Fighter::awardDraw() {
 	addExperience(5.0f);
-	weaponSkill = weaponSkill + 3.0f;
+	_weaponSkill = _weaponSkill + 3.0f;
 
 	return 1;
 }
 
 float Fighter::getTotal() {
-	return experience + power + weaponSkill + agility;
+	return _experience + _power + _weaponSkill + _agility;
 }
 
 FighterAuxBase::FighterAuxBase() {
 }
 
-void *FighterAuxBase::returnZeroStub2(void *) {
-	return nullptr;
-}
-
-FighterAux::FighterAux(GameObject *auxOwner) : power(0.0f), money(0.0f), strength(0.0f), unk0014(0), owner(auxOwner) {
-	memset(unk0004, 0, sizeof(unk0004));
+FighterAux::FighterAux(GameObject *auxOwner) : _power(0.0f), _money(0.0f), _strength(0.0f), _owner(auxOwner) {
 }
 
 FighterAux *FighterAux::create(GameObject *auxOwner) {
 	return new FighterAux(auxOwner);
 }
 
-FightArbiterBase::FightArbiterBase() : unk0004(0) {
+FightArbiterBase::FightArbiterBase() {
 }
 
-FightArbiter::FightArbiter(void *arbiterOwner) : owner(arbiterOwner), winner(nullptr), unk0010(0), unk0014(0), unk0018(0) {
+FightArbiter::FightArbiter(void *arbiterOwner) : _owner(arbiterOwner), _winner(nullptr), _engine(g_engine) {
 }
 
 FightArbiter *FightArbiter::create(void *arbiterOwner) {
 	return new FightArbiter(arbiterOwner);
 }
 
-Character *FightArbiter::resolve(Character *a, Character *b) {
-	if (!a || !b) {
+Character *FightArbiter::resolve(Character *characterA, Character *characterB) {
+	if (!characterA || !characterB) {
 		return nullptr;
 	}
 
-	Fighter *fighterA = a->fighter;
-	Fighter *fighterB = b->fighter;
+	Fighter *fighterA = characterA->_fighter;
+	Fighter *fighterB = characterB->_fighter;
 	float totalA = fighterA->getTotal();
 	float totalB = fighterB->getTotal();
 	Character *winnerCharacter;
@@ -332,222 +307,206 @@ Character *FightArbiter::resolve(Character *a, Character *b) {
 		winnerCharacter = nullptr;
 		loserCharacter = nullptr;
 	} else if (totalA <= totalB) {
-		winnerCharacter = b;
-		loserCharacter = a;
+		winnerCharacter = characterB;
+		loserCharacter = characterA;
 	} else {
-		winnerCharacter = a;
-		loserCharacter = b;
+		winnerCharacter = characterA;
+		loserCharacter = characterB;
 	}
 
 	if (winnerCharacter || loserCharacter) {
-		g_engine->world.fightArbiter->winner = winnerCharacter;
+		_engine->_world._fightArbiter->_winner = winnerCharacter;
 
 		return winnerCharacter;
 	}
 
 	fighterA->awardDraw();
 	fighterB->awardDraw();
-	g_engine->world.fightArbiter->winner = nullptr;
+	_engine->_world._fightArbiter->_winner = nullptr;
 
 	return nullptr;
 }
 
-EnergySampleList::EnergySampleList() : count(0), tickCounter(0), intervalTicks(70), currentSample(nullptr), lastEnergy(1.0e37f) {
+EnergySampleList::EnergySampleList() : _count(0), _tickCounter(0), _intervalTicks(70), _currentSample(nullptr), _lastEnergy(1.0e37f) {
 	for (int i = 0; i < 8; ++i) {
-		samples[i].level = 0.0f;
-		samples[i].sample = nullptr;
-		samples[i].intervalFrom = 0.0f;
-		samples[i].intervalTo = 0.0f;
+		_samples[i]._level = 0.0f;
+		_samples[i]._sample = nullptr;
+		_samples[i]._intervalFrom = 0.0f;
+		_samples[i]._intervalTo = 0.0f;
 	}
 }
 
-CharacterCombat::CharacterCombat(ZeroComicoEngine *owner) : engine(owner), hitPartsParticles1(nullptr), hitPartsParticles2(nullptr), hitSkizzoForce(nullptr), hitPartCacheStarted(0), collisionEnabled(1),
-	sayOverlay(nullptr), textTableStandBy(nullptr), textTableNullExamineDo(nullptr), textTableNullExamineWithObj(nullptr), idleTicks(0), prevExamineKey(0), prevDoKey(0), prevWeaponKey(0), prevMouseButton(0),
-	dialogStartPending(1), dialogKeyboardMode(-1.0f), dialogKeyboardActive(0), dialogSelection(0), dialogPrevUpKey(0), dialogPrevDownKey(0) {
+CharacterCombat::CharacterCombat(ZeroComicoEngine *owner) : _engine(owner), _hitPartsParticles1(nullptr), _hitPartsParticles2(nullptr), _hitSkizzoForce(nullptr), _hitPartCacheStarted(0), _collisionEnabled(1),
+	_sayOverlay(nullptr), _textTableStandBy(nullptr), _textTableNullExamineDo(nullptr), _textTableNullExamineWithObj(nullptr), _idleTicks(0), _prevExamineKey(0), _prevDoKey(0), _prevWeaponKey(0), _prevMouseButton(0),
+	_dialogStartPending(1), _dialogKeyboardMode(-1.0f), _dialogKeyboardActive(0), _dialogSelection(0), _dialogPrevUpKey(0), _dialogPrevDownKey(0) {
 }
 
 int CharacterCombat::findHitParts() {
-	if (!hitPartCacheStarted) {
-		hitPartsParticles1 = engine->world.scene->findParticlesByName("hit_HumanParts01");
+	if (!_hitPartCacheStarted) {
+		_hitPartsParticles1 = _engine->_world._scene->findParticlesByName("hit_HumanParts01");
 
-		if (!hitPartsParticles1) {
+		if (!_hitPartsParticles1) {
 			return 0;
 		}
 
-		hitPartsParticles2 = engine->world.scene->findParticlesByName("hit_HumanParts02");
+		_hitPartsParticles2 = _engine->_world._scene->findParticlesByName("hit_HumanParts02");
 
-		if (!hitPartsParticles2) {
+		if (!_hitPartsParticles2) {
 			return 0;
 		}
 
-		hitSkizzoForce = engine->world.scene->findPhysicsForce("hit_Skizzo");
+		_hitSkizzoForce = _engine->_world._scene->findPhysicsForce("hit_Skizzo");
 
-		if (!hitSkizzoForce) {
+		if (!_hitSkizzoForce) {
 			return 0;
 		}
 
-		hitPartCacheStarted = 1;
+		_hitPartCacheStarted = 1;
 	}
 
-	return hitPartCacheStarted;
+	return _hitPartCacheStarted;
 }
 
-Character::Character() {
-	ZeroComicoEngine *engine = g_engine;
-
-	nickname[0] = 0;
-	name[0] = 0;
-	flags = kFlagAlive | kFlagVisible;
-	entity = nullptr;
-	animRecords = nullptr;
-	faceLayer = nullptr;
-	bodyLayer = nullptr;
-	memset(filmTextures, 0, sizeof(filmTextures));
-	memset(filmFrames, 0, sizeof(filmFrames));
-	faceIndex = 0;
-	faceSequence = nullptr;
-	memset(faceSequences, 0, sizeof(faceSequences));
-	faceSelected = 0;
-	morphIndex = 0;
-	morphCountdown = 0;
-	morphDuration = 0;
-	morphFrom = 0;
-	morphTo = 0;
-	morphSequence = nullptr;
-	memset(morphSequences, 0, sizeof(morphSequences));
-	morphSelected = 0;
-	speechPanel = nullptr;
-	speechIcon = nullptr;
-	state = 0;
-	startAnimIndex = -1;
-	slots = nullptr;
-	breath = 0.0f;
-	memset(unk0190, 0, sizeof(unk0190));
-	controlType = 2;
-	fighter = Fighter::create(this);
-	room = nullptr;
-	memset(unk01B8, 0, sizeof(unk01B8));
-	roomObjects = nullptr;
-	currentObject = nullptr;
-	usedObject = nullptr;
-	idleTicks = 0;
-	memset(unk01E0, 0, sizeof(unk01E0));
-	unk01E4 = 0;
-	waypointIndex = 0;
-	waypointCount = 0;
-	fighterAux = nullptr;
-	waypoints = nullptr;
-	animSet = nullptr;
-	pendingAnimSet = nullptr;
-	tickStartPosition = Vec3(0.0f, 0.0f, 0.0f);
-	pushing = 0;
-	combatVector = Vec3(0.0f, 0.0f, 0.0f);
-	autoWalk = 0;
-	maxEnergy = 100.0f;
-	energy = maxEnergy;
-	healthCriticalLevel = 0.30000001f;
-	lastAnimIndex = -1;
-	sampleCount = 0;
+Character::Character() : _engine(g_engine) {
+	_nickname[0] = 0;
+	_name[0] = 0;
+	_flags = kFlagAlive | kFlagVisible;
+	_entity = nullptr;
+	_animRecords = nullptr;
+	_faceLayer = nullptr;
+	_bodyLayer = nullptr;
+	memset(_filmTextures, 0, sizeof(_filmTextures));
+	memset(_filmFrames, 0, sizeof(_filmFrames));
+	_faceIndex = 0;
+	_faceSequence = nullptr;
+	memset(_faceSequences, 0, sizeof(_faceSequences));
+	_faceSelected = 0;
+	_morphIndex = 0;
+	_morphCountdown = 0;
+	_morphDuration = 0;
+	_morphFrom = 0;
+	_morphTo = 0;
+	_morphSequence = nullptr;
+	memset(_morphSequences, 0, sizeof(_morphSequences));
+	_morphSelected = 0;
+	_speechPanel = nullptr;
+	_speechIcon = nullptr;
+	_state = 0;
+	_startAnimIndex = -1;
+	_slots = nullptr;
+	_breath = 0.0f;
+	_controlType = 2;
+	_fighter = Fighter::create(this);
+	_room = nullptr;
+	_roomObjects = nullptr;
+	_currentObject = nullptr;
+	_usedObject = nullptr;
+	_idleTicks = 0;
+	_waypointIndex = 0;
+	_waypointCount = 0;
+	_fighterAux = nullptr;
+	_waypoints = nullptr;
+	_animSet = nullptr;
+	_pendingAnimSet = nullptr;
+	_tickStartPosition = Vec3(0.0f, 0.0f, 0.0f);
+	_pushing = 0;
+	_combatVector = Vec3(0.0f, 0.0f, 0.0f);
+	_autoWalk = 0;
+	_maxEnergy = 100.0f;
+	_energy = _maxEnergy;
+	_healthCriticalLevel = 0.30000001f;
+	_lastAnimIndex = -1;
+	_sampleCount = 0;
 
 	for (int i = 0; i < 16; ++i) {
-		samples[i] = nullptr;
+		_samples[i] = nullptr;
 	}
 
-	sayCount = 0;
-	sayReadIndex = -1;
-	sayWriteIndex = -1;
-	memset(sayText, 0, sizeof(sayText));
-	memset(sayArg, 0, sizeof(sayArg));
-	faceFilm = 2;
-	unk52E0 = 0;
-	lastStepKey = -1;
-	memset(unk52E8, 0, sizeof(unk52E8));
-	unk534C = 0;
-	sayCurrentText = nullptr;
-	sayShownText = nullptr;
-	sayEntries = nullptr;
-	sayTicks = 0;
-	unk5360 = 0;
-	speechColor = 16776960;
-	speechScale = 0.0f;
-	interfaceObject = nullptr;
-	currentDialog = nullptr;
-	dialogHidden = 0;
-	dialogTicksRef = nullptr;
-	currentSentence = nullptr;
-	timerHook = 0;
-	specialStandbyIndex = 0;
-	lightOnTop = nullptr;
-	takeABreathStart = 0.0f;
-	takeABreathMax = 0.0f;
-	takeABreathIncRun = 0.0f;
-	takeABreathIncRest = 0.0f;
-	sensorCounterA = 0;
-	sensorCounterB = 0;
-	sensorState = -1;
-	pathPoly = nullptr;
-	sensorAnimIndex = 0;
-	triggerCount = 0;
-	memset(triggerObjects, 0, sizeof(triggerObjects));
-	objectScriptRunning = 0;
-	triggerScriptRunning = 0;
-	sensorAngle = 0.0f;
-	lastParsedAnimSet = nullptr;
-	cameraFactor = 0.51999998f;
-	distanceToMain = 0.0f;
-	walkSlot = 10;
-	seesMain = 0;
-	turnPending = 1;
-	nextState = -1;
-	unk5A24 = 0;
-	attackPauseCounter = 0;
-	attackDelayCounter = 0;
-	jumpDelayCounter = 0;
-	attackPauseMin = 4;
-	attackPauseMax = 7;
-	attackPauseLengthMin = 50;
-	attackPauseLengthMax = 110;
-	attackDelayMin = 10;
-	attackDelayMax = 20;
-	attackJumpMin = 1;
-	attackJumpMax = 1;
-	jumpDelayMin = 0;
-	jumpDelayMax = 350;
-	addJumpRange = 0.0f;
-	jumpLength = 0.34999999f;
-	baseJumpLength = 0.094999999f;
-	powerMul = 1.0f;
-	lastAttacker = nullptr;
-	collisionRange = 0.28f;
-	attackRange = 0.69999999f;
-	pathRange = 3.0f;
-	runPathIncAngle = 0.06981317f;
-	inMainRoomZone = 0;
-	pushFrames = 0;
-	pushStep = 1.0f;
-	deadTimer = 0;
-	pushingCount = 0;
-	memset(unk5AC4, 0, sizeof(unk5AC4));
-	energyLevels = nullptr;
-	addEnergy = -1.0f;
-	addEnergyTicks = 0;
-	attackKeyAccepted = 0;
-	attackReactionLimit = 3;
-	noJump = 0;
-	standbyTicksMin = (int)(int64)(float)(11.0 * engine->gameTick->ticksPerSecond);
-	standbyTicksRange = (int)(int64)(float)(6.0 * engine->gameTick->ticksPerSecond);
-	nextStandbyTime = (int)(int64)(float)(engine->frand() * (double)standbyTicksRange) + standbyTicksMin;
-	aggressive = 0;
-	skipHitSample = 2.0f;
-	skipHitJump = -1.0f;
-	noCameraReset = 0;
+	_sayCount = 0;
+	_sayReadIndex = -1;
+	_sayWriteIndex = -1;
+	memset(_sayText, 0, sizeof(_sayText));
+	memset(_sayArg, 0, sizeof(_sayArg));
+	_faceFilm = 2;
+	_lastStepKey = -1;
+	_sayCurrentText = nullptr;
+	_sayShownText = nullptr;
+	_sayEntries = nullptr;
+	_sayTicks = 0;
+	_speechColor = 16776960;
+	_speechScale = 0.0f;
+	_interfaceObject = nullptr;
+	_currentDialog = nullptr;
+	_dialogHidden = 0;
+	_dialogTicksRef = nullptr;
+	_currentSentence = nullptr;
+	_timerHook = 0;
+	_specialStandbyIndex = 0;
+	_lightOnTop = nullptr;
+	_takeABreathStart = 0.0f;
+	_takeABreathMax = 0.0f;
+	_takeABreathIncRun = 0.0f;
+	_takeABreathIncRest = 0.0f;
+	_lastHitSensor = 0;
+	_lastTargetSensor = 0;
+	_sensorState = -1;
+	_pathPoly = nullptr;
+	_sensorAnimIndex = 0;
+	_triggerCount = 0;
+	memset(_triggerObjects, 0, sizeof(_triggerObjects));
+	_objectScriptRunning = 0;
+	_triggerScriptRunning = 0;
+	_sensorAngle = 0.0f;
+	_lastParsedAnimSet = nullptr;
+	_cameraFactor = 0.51999998f;
+	_distanceToMain = 0.0f;
+	_walkSlot = 10;
+	_seesMain = 0;
+	_turnPending = 1;
+	_nextState = -1;
+	_attackPauseCounter = 0;
+	_attackDelayCounter = 0;
+	_jumpDelayCounter = 0;
+	_attackPauseMin = 4;
+	_attackPauseMax = 7;
+	_attackPauseLengthMin = 50;
+	_attackPauseLengthMax = 110;
+	_attackDelayMin = 10;
+	_attackDelayMax = 20;
+	_attackJumpMin = 1;
+	_attackJumpMax = 1;
+	_jumpDelayMin = 0;
+	_jumpDelayMax = 350;
+	_addJumpRange = 0.0f;
+	_jumpLength = 0.34999999f;
+	_baseJumpLength = 0.094999999f;
+	_powerMul = 1.0f;
+	_lastAttacker = nullptr;
+	_collisionRange = 0.28f;
+	_attackRange = 0.69999999f;
+	_pathRange = 3.0f;
+	_runPathIncAngle = 0.06981317f;
+	_inMainRoomZone = 0;
+	_pushFrames = 0;
+	_pushStep = 1.0f;
+	_deadTimer = 0;
+	_pushingCount = 0;
+	_energyLevels = nullptr;
+	_addEnergy = -1.0f;
+	_addEnergyTicks = 0;
+	_attackKeyAccepted = 0;
+	_attackReactionLimit = 3;
+	_noJump = 0;
+	_standbyTicksMin = (int)(int64)(float)(11.0 * _engine->_gameTick->_ticksPerSecond);
+	_standbyTicksRange = (int)(int64)(float)(6.0 * _engine->_gameTick->_ticksPerSecond);
+	_nextStandbyTime = (int)(int64)(float)(_engine->frand() * (double)_standbyTicksRange) + _standbyTicksMin;
+	_aggressive = 0;
+	_skipHitSample = 2.0f;
+	_skipHitJump = -1.0f;
+	_noCameraReset = 0;
 }
 
 Character::~Character() {
-}
-
-int Character::alwaysFalse() {
-	return 0;
 }
 
 int Character::parseFromText(void *engineWorld, const char *text) {
@@ -577,7 +536,7 @@ int Character::matchesFlagKeywords(const char *keywords) {
 		{ "!StayCombat", kFlagStayCombat }
 	};
 
-	TextStream memoryStream(g_engine->textContext);
+	TextStream memoryStream(_engine->_textContext);
 	char token[1024];
 	int result = 0;
 
@@ -587,9 +546,9 @@ int Character::matchesFlagKeywords(const char *keywords) {
 		for (uint i = 0; i < ARRAYSIZE(flagKeywords); ++i) {
 			if (scumm_stricmp(token, flagKeywords[i].keyword) == 0) {
 				if (i < 8) {
-					result |= flags & flagKeywords[i].mask;
+					result |= _flags & flagKeywords[i].mask;
 				} else {
-					result |= (flags & flagKeywords[i].mask) == 0;
+					result |= (_flags & flagKeywords[i].mask) == 0;
 				}
 
 				break;
@@ -605,47 +564,47 @@ float Character::distanceToTargetPosition(Character *other) {
 		return -1.0f;
 	}
 
-	Vec3 a;
-	Vec3 b;
+	Vec3 ownPosition;
+	Vec3 otherPosition;
 	Vec3 difference;
 
-	entity->getVector(&a, 0);
-	b = other->lastPosition;
-	a.y = b.y;
+	_entity->getVector(&ownPosition, 0);
+	otherPosition = other->_lastPosition;
+	ownPosition._y = otherPosition._y;
 
-	return (float)Vec3::length(Vec3::subtract(&difference, &a, &b));
+	return (float)Vec3::length(Vec3::subtract(&difference, &ownPosition, &otherPosition));
 }
 
 void Character::setFlag(int mask, int set) {
 	if (set) {
-		flags |= mask;
+		_flags |= mask;
 	} else {
-		flags &= ~mask;
+		_flags &= ~mask;
 	}
 }
 
 int Character::updateStepEvents() {
-	if (g_engine->lucifer->enabled3D) {
-		if (entity && !entity->testFlag(32)) {
+	if (_engine->_lucifer->_enabled3D) {
+		if (_entity && !_entity->testFlag(32)) {
 			return 0;
 		}
 
 		int unusedFrame;
-		int animPosition = entity->getAnimPosition(&unusedFrame);
+		int animPosition = _entity->getAnimPosition(&unusedFrame);
 
-		if (lastAnimIndex != animPosition) {
-			animSet->stepEvents.seek(animPosition, 0);
-			lastAnimIndex = animPosition;
+		if (_lastAnimIndex != animPosition) {
+			_animSet->_stepEvents.seek(animPosition, 0);
+			_lastAnimIndex = animPosition;
 			unusedFrame = 0;
 		}
 
 		int sampleSlot;
-		int nextSample = animSet->stepEvents.nextSample(&sampleSlot);
+		int nextSample = _animSet->_stepEvents.nextSample(&sampleSlot);
 
 		if (nextSample == -2) {
-			lastAnimIndex = -1;
-		} else if (nextSample != -1 && nextSample >= 0 && nextSample < 16 && samples[nextSample]) {
-			samples[nextSample]->playPositioned(0, 2, entity);
+			_lastAnimIndex = -1;
+		} else if (nextSample != -1 && nextSample >= 0 && nextSample < 16 && _samples[nextSample]) {
+			_samples[nextSample]->playPositioned(0, 2, _entity);
 		}
 	}
 
@@ -653,29 +612,28 @@ int Character::updateStepEvents() {
 }
 
 int Character::collidesWithCharacters() {
-	ZeroComicoEngine *engine = g_engine;
-	World *world = &engine->world;
-	Vec3 a;
+	World *world = &_engine->_world;
+	Vec3 ownPosition;
 	int blocked = 0;
 
-	entity->getVector(&a, 0);
+	_entity->getVector(&ownPosition, 0);
 
-	for (Character *other = static_cast<Character *>(world->characters.first); other; other = static_cast<Character *>(other->next)) {
-		if (other->state != 31 && other->state != 88 && other != this && (other->room == room || (this == world->mainCharacter && other->inMainRoomZone)) && (other->flags & kFlagAlive) != 0 && other->state != 64 && other->collisionRange != 0.0f && collisionRange != 0.0f) {
-			Vec3 b;
+	for (Character *other = static_cast<Character *>(world->_characters._first); other; other = static_cast<Character *>(other->_next)) {
+		if (other->_state != 31 && other->_state != 88 && other != this && (other->_room == _room || (this == world->_mainCharacter && other->_inMainRoomZone)) && (other->_flags & kFlagAlive) != 0 && other->_state != 64 && other->_collisionRange != 0.0f && _collisionRange != 0.0f) {
+			Vec3 otherPosition;
 			Vec3 difference;
 
-			b = other->lastGoodPosition;
-			a.y = b.y;
-			difference = *Vec3::subtract(&difference, &a, &b);
+			otherPosition = other->_lastGoodPosition;
+			ownPosition._y = otherPosition._y;
+			difference = *Vec3::subtract(&difference, &ownPosition, &otherPosition);
 
 			float distance = (float)Vec3::length(&difference);
-			float meters = other->collisionRange + collisionRange;
+			float meters = other->_collisionRange + _collisionRange;
 
-			if (engine->metersToUnits(meters) >= distance) {
-				if (other != world->mainCharacter) {
-					++pushingCount;
-					pushAccumulated.addAssign(&b);
+			if (_engine->metersToUnits(meters) >= distance) {
+				if (other != world->_mainCharacter) {
+					++_pushingCount;
+					_pushAccumulated.addAssign(&otherPosition);
 				}
 
 				blocked = 1;
@@ -687,21 +645,21 @@ int Character::collidesWithCharacters() {
 }
 
 int Character::collidesWithObjectRanges() {
-	Vec3 a;
+	Vec3 ownPosition;
 
-	entity->getVector(&a, 0);
+	_entity->getVector(&ownPosition, 0);
 
-	for (GameObject *object = roomObjects; object; object = object->nextActive) {
-		if (entity != object->entity && (object->flags & 1) == 0 && object->operateRange != 0.0f && (object->flags & 2) != 0) {
-			Vec3 b;
+	for (GameObject *object = _roomObjects; object; object = object->_nextActive) {
+		if (_entity != object->_entity && (object->_flags & 1) == 0 && object->_operateRange != 0.0f && (object->_flags & 2) != 0) {
+			Vec3 objectPosition;
 			Vec3 difference;
 
-			object->entity->getVector(&b, 0);
-			b.y = a.y;
+			object->_entity->getVector(&objectPosition, 0);
+			objectPosition._y = ownPosition._y;
 
-			double distance = Vec3::length(Vec3::subtract(&difference, &a, &b));
+			double distance = Vec3::length(Vec3::subtract(&difference, &ownPosition, &objectPosition));
 
-			if (distance <= object->operateRange) {
+			if (distance <= object->_operateRange) {
 				return 1;
 			}
 		}
@@ -711,40 +669,39 @@ int Character::collidesWithObjectRanges() {
 }
 
 int Character::isPointInsideRoom(Vec3 pos) {
-	if (!room || !room->currentMap) {
+	if (!_room || !_room->_currentMap) {
 		warning("Character::isPointInsideRoom(): character has no room map");
 
 		return 0;
 	}
 
-	RoomShape *outline = room->currentMap->getOutline();
+	RoomShape *outline = _room->_currentMap->getOutline();
 
-	if (!outline->outline.size()) {
+	if (!outline->_outline.size()) {
 		return 0;
 	}
 
-	Point2 point(pos.x, pos.z);
+	Point2 point(pos._x, pos._z);
 
-	return room->currentMap->bsp.containsPoint(&point, kWalkEpsilon) == 0;
+	return _room->_currentMap->_bsp.containsPoint(&point, kWalkEpsilon) == 0;
 }
 
 int Character::collide(int *blockedByRange) {
-	ZeroComicoEngine *engine = g_engine;
-	World *world = &engine->world;
+	World *world = &_engine->_world;
 
-	if (engine->portalsEnabled && world->mainCharacter == this) {
+	if (_engine->_portalsEnabled && world->_mainCharacter == this) {
 		crossPortal(this);
 	}
 
-	if (!engine->characterCombat->collisionEnabled) {
+	if (!_engine->_characterCombat->_collisionEnabled) {
 		return 0;
 	}
 
-	if ((state == 31 || state == 88) && !pushFrames) {
+	if ((_state == 31 || _state == 88) && !_pushFrames) {
 		return 0;
 	}
 
-	if (!room || !room->currentMap) {
+	if (!_room || !_room->_currentMap) {
 		warning("Character::collide(): character has no room map");
 
 		*blockedByRange = collidesWithObjectRanges();
@@ -753,65 +710,65 @@ int Character::collide(int *blockedByRange) {
 			return 1;
 		}
 
-		entity->getVector(&lastGoodPosition, 0);
+		_entity->getVector(&_lastGoodPosition, 0);
 
 		return 0;
 	}
 
-	RoomShape *outline = room->currentMap->getOutline();
+	RoomShape *outline = _room->_currentMap->getOutline();
 
-	if (!outline->outline.size()) {
+	if (!outline->_outline.size()) {
 		*blockedByRange = collidesWithObjectRanges();
 
 		if (collidesWithCharacters() + *blockedByRange) {
 			return 1;
 		}
 
-		entity->getVector(&lastGoodPosition, 0);
+		_entity->getVector(&_lastGoodPosition, 0);
 
 		return 0;
 	}
 
-	AnimTableEntry *records = static_cast<AnimTableEntry *>(animRecords);
-	float stepLength = records[entity->getCurrentAnimIndex()].distance;
+	AnimTableEntry *records = static_cast<AnimTableEntry *>(_animRecords);
+	float stepLength = records[_entity->getCurrentAnimIndex()].distance;
 
-	if (stepLength == 0.0f && !pushing && !pushFrames) {
+	if (stepLength == 0.0f && !_pushing && !_pushFrames) {
 		return 0;
 	}
 
-	Vec3 a;
+	Vec3 origin;
 	Vec3 forward;
 	Vec3 target;
 	Vec3 scaled;
 	Vec3 scratch;
 
-	entity->getVector(&a, 0);
-	entity->getForwardVector(&forward);
+	_entity->getVector(&origin, 0);
+	_entity->getForwardVector(&forward);
 
 	if (isActionDown(kActionBackstep)) {
-		target = *Vec3::subtract(&scratch, &a, Vec3::scale(&scaled, &forward, engine->metersToUnits(0.055f)));
+		target = *Vec3::subtract(&scratch, &origin, Vec3::scale(&scaled, &forward, _engine->metersToUnits(0.055f)));
 	} else if (isActionDown(kActionRun) || isActionDown(kActionRunOther)) {
-		target = *Vec3::add(&scratch, &a, Vec3::scale(&scaled, &forward, engine->metersToUnits(0.055f)));
+		target = *Vec3::add(&scratch, &origin, Vec3::scale(&scaled, &forward, _engine->metersToUnits(0.055f)));
 	} else {
-		target = *Vec3::add(&scratch, &a, Vec3::scale(&scaled, &forward, engine->metersToUnits(0.16500001f)));
+		target = *Vec3::add(&scratch, &origin, Vec3::scale(&scaled, &forward, _engine->metersToUnits(0.16500001f)));
 	}
 
-	if (pushing) {
+	if (_pushing) {
 		if (isActionDown(kActionBackstep)) {
-			target = *Vec3::subtract(&scratch, &a, Vec3::scale(&scaled, &forward, engine->metersToUnits(0.495f)));
+			target = *Vec3::subtract(&scratch, &origin, Vec3::scale(&scaled, &forward, _engine->metersToUnits(0.495f)));
 		} else if (isActionDown(kActionRun) || isActionDown(kActionRunOther)) {
-			target = *Vec3::add(&scratch, &a, Vec3::scale(&scaled, &forward, engine->metersToUnits(0.27500001f)));
+			target = *Vec3::add(&scratch, &origin, Vec3::scale(&scaled, &forward, _engine->metersToUnits(0.27500001f)));
 		} else {
-			target = *Vec3::add(&scratch, &a, Vec3::scale(&scaled, &forward, engine->metersToUnits(0.495f)));
+			target = *Vec3::add(&scratch, &origin, Vec3::scale(&scaled, &forward, _engine->metersToUnits(0.495f)));
 		}
 	}
 
-	Point2 startPoint(a.x, a.z);
-	Point2 endPoint(target.x, target.z);
+	Point2 startPoint(origin._x, origin._z);
+	Point2 endPoint(target._x, target._z);
 	Segment2 movement(&startPoint, &endPoint);
-	Bsp *bsp = &room->currentMap->bsp;
+	Bsp *bsp = &_room->_currentMap->_bsp;
 
-	if (world->mainCharacter != this) {
+	if (world->_mainCharacter != this) {
 		return 1;
 	}
 
@@ -822,25 +779,25 @@ int Character::collide(int *blockedByRange) {
 	int insideObjects = 0;
 	int hitObjectEdge = 0;
 
-	for (GameObject *object = roomObjects; object; object = object->nextActive) {
-		if ((!object->owner || (object->owner->flags & kFlagAlive) != 0) && object->polygon && (object->flags & GameObject::kFlagCollision) != 0) {
-			insideObjects += object->polygon->containsXZ(a.x, a.y, a.z);
+	for (GameObject *object = _roomObjects; object; object = object->_nextActive) {
+		if ((!object->_owner || (object->_owner->_flags & kFlagAlive) != 0) && object->_polygon && (object->_flags & GameObject::kFlagCollision) != 0) {
+			insideObjects += object->_polygon->containsXZ(origin._x, origin._y, origin._z);
 		}
 	}
 
-	if (state == 11 || state == 10) {
+	if (_state == 11 || _state == 10) {
 		float limit = 1.0e37f;
 
 		if (!insideObjects) {
-			for (GameObject *object = roomObjects; object; object = object->nextActive) {
-				if ((!object->owner || (object->owner->flags & kFlagAlive) != 0) && object->polygon && (object->flags & GameObject::kFlagCollision) != 0) {
-					Polygon *polygon = object->polygon;
+			for (GameObject *object = _roomObjects; object; object = object->_nextActive) {
+				if ((!object->_owner || (object->_owner->_flags & kFlagAlive) != 0) && object->_polygon && (object->_flags & GameObject::kFlagCollision) != 0) {
+					Polygon *polygon = object->_polygon;
 
-					for (int k = 0; k < polygon->pointCount; ++k) {
-						Vec3 edgeStart = polygon->points[k];
-						Vec3 edgeEnd = polygon->points[(k + 1) % polygon->pointCount];
-						Point2 edgeStart2(edgeStart.x, edgeStart.z);
-						Point2 edgeEnd2(edgeEnd.x, edgeEnd.z);
+					for (int k = 0; k < polygon->_pointCount; ++k) {
+						Vec3 edgeStart = polygon->_points[k];
+						Vec3 edgeEnd = polygon->_points[(k + 1) % polygon->_pointCount];
+						Point2 edgeStart2(edgeStart._x, edgeStart._z);
+						Point2 edgeEnd2(edgeEnd._x, edgeEnd._z);
 						Segment2 edge(&edgeStart2, &edgeEnd2);
 
 						edge.computeNormal();
@@ -859,15 +816,15 @@ int Character::collide(int *blockedByRange) {
 									Vec3 spanScaled;
 
 									hit =*Vec3::add(&scratch, &edgeStart, Vec3::scale(&spanScaled, Vec3::subtract(&span, &edgeEnd, &edgeStart), (float)along));
-									hitStart.x = a.x;
-									hitStart.z = a.z;
-									hitStart.y = 0.0f;
-									hit.y = 0.0f;
+									hitStart._x = origin._x;
+									hitStart._z = origin._z;
+									hitStart._y = 0.0f;
+									hit._y = 0.0f;
 
 									float hitDistance = Vec3::distance(&hitStart, &hit);
 
 									if (hitDistance < limit) {
-										Bsp::setLastWallEdge(edgeEnd.x, edgeEnd.z, edgeStart.x, edgeStart.z);
+										Bsp::setLastWallEdge(edgeEnd._x, edgeEnd._z, edgeStart._x, edgeStart._z);
 										hitObjectEdge = 1;
 										limit = hitDistance;
 									}
@@ -880,7 +837,7 @@ int Character::collide(int *blockedByRange) {
 		}
 
 		if (wallState == 2) {
-			PathGraph::nearestWallHit(room->currentMap, movement, limit);
+			PathGraph::nearestWallHit(_room->_currentMap, movement, limit);
 		}
 
 		if ((wallState == 2 || hitObjectEdge) && !insideObjects) {
@@ -889,22 +846,22 @@ int Character::collide(int *blockedByRange) {
 
 			wallEdge.computeNormal();
 
-			Vec3 wallNormal((float)wallEdge.normal.x, 0.0f, (float)wallEdge.normal.y);
+			Vec3 wallNormal((float)wallEdge._normal._x, 0.0f, (float)wallEdge._normal._y);
 			Vec3 facing;
 			Vec3 normalized;
 
-			entity->getForwardVector(&facing);
-			facing.y = 0.0f;
+			_entity->getForwardVector(&facing);
+			facing._y = 0.0f;
 			facing = *Vec3::normalize(&normalized, &facing);
 			wallNormal = *Vec3::normalize(&normalized, &wallNormal);
 
 			float angle = (float)acos((double)Vec3::dot(&wallNormal, &facing));
 			if (angle <= 0.34906584f) {
-				if (state == 10 || state == 11) {
-					pushing = 1;
+				if (_state == 10 || _state == 11) {
+					_pushing = 1;
 				}
 			} else {
-				pushing = 0;
+				_pushing = 0;
 
 				if ((float)(kHalfPi - angle) > 0.08726646f) {
 					angle = 1.4835298f;
@@ -915,27 +872,27 @@ int Character::collide(int *blockedByRange) {
 				side = *Vec3::cross(&scratch, &wallNormal, &facing);
 				side = *Vec3::normalize(&normalized, &side);
 
-				if (side.y <= 0.0f) {
+				if (side._y <= 0.0f) {
 					if (!isActionDown(kActionTurnRight)) {
-						entity->rotate(2, 0.0f, -(float)(kHalfPi - angle), 0.0f, 0.0f);
+						_entity->rotate(2, 0.0f, -(float)(kHalfPi - angle), 0.0f, 0.0f);
 					}
 				} else if (!isActionDown(kActionTurnLeft)) {
-					entity->rotate(2, 0.0f, (float)(kHalfPi - angle), 0.0f, 0.0f);
+					_entity->rotate(2, 0.0f, (float)(kHalfPi - angle), 0.0f, 0.0f);
 				}
 			}
 
 			return 1;
 		}
 
-		if (!wallState && !insideObjects && isPointInsideRoom(a)) {
+		if (!wallState && !insideObjects && isPointInsideRoom(origin)) {
 			*blockedByRange = collidesWithObjectRanges();
 
 			if (collidesWithCharacters() + *blockedByRange) {
 				return 1;
 			}
 
-			entity->getVector(&lastGoodPosition, 0);
-			lastGoodPosition.y = position.y + combatVector.y;
+			_entity->getVector(&_lastGoodPosition, 0);
+			_lastGoodPosition._y = _position._y + _combatVector._y;
 
 			return 0;
 		}
@@ -943,11 +900,11 @@ int Character::collide(int *blockedByRange) {
 		return 1;
 	}
 
-	pushing = 0;
+	_pushing = 0;
 
 	Vec3 current;
 
-	entity->getVector(&current, 0);
+	_entity->getVector(&current, 0);
 
 	if (wallState || insideObjects || !isPointInsideRoom(current)) {
 		return 1;
@@ -959,49 +916,48 @@ int Character::collide(int *blockedByRange) {
 		return 1;
 	}
 
-	entity->getVector(&lastGoodPosition, 0);
-	lastGoodPosition.y = position.y + combatVector.y;
+	_entity->getVector(&_lastGoodPosition, 0);
+	_lastGoodPosition._y = _position._y + _combatVector._y;
 
 	return 0;
 }
 
 void Character::crossPortal(Character *character) {
-	ZeroComicoEngine *engine = g_engine;
-	World *world = &engine->world;
+	World *world = &character->_engine->_world;
 	Vec3 current;
 
-	character->entity->getVector(&current, 0);
+	character->_entity->getVector(&current, 0);
 
-	Point2 currentPoint(current.x, current.z);
-	Point2 previousPoint(character->previousPosition.x, character->previousPosition.z);
+	Point2 currentPoint(current._x, current._z);
+	Point2 previousPoint(character->_previousPosition._x, character->_previousPosition._z);
 	Segment2 movement(&previousPoint, &currentPoint);
 
 	movement.computeNormal();
 
-	for (NamedNode *node = world->currentRoom->portals.first; node; node = node->next) {
+	for (NamedNode *node = world->_currentRoom->_portals._first; node; node = node->_next) {
 		Portal *portal = static_cast<Portal *>(node);
 		Vec3 middle;
 		Vec3 sum;
 		float halfSum[3];
 
-		Vec3::add(&sum, &portal->pointA, &portal->pointB);
-		Vec3::divide(halfSum, &sum.x, 2.0f);
+		Vec3::add(&sum, &portal->_pointA, &portal->_pointB);
+		Vec3::divide(halfSum, &sum._x, 2.0f);
 		middle = Vec3(halfSum[0], halfSum[1], halfSum[2]);
-		middle.y = current.y;
+		middle._y = current._y;
 
 		Vec3 flatA;
 		Vec3 flatB;
 
-		flatA = portal->pointA;
-		flatB = portal->pointB;
-		flatB.y = 0.0f;
-		flatA.y = 0.0f;
+		flatA = portal->_pointA;
+		flatB = portal->_pointB;
+		flatB._y = 0.0f;
+		flatA._y = 0.0f;
 
 		float distanceToMiddle = Vec3::distance(&middle, &current);
 
 		if (Vec3::distance(&flatA, &flatB) / 2.0f >= distanceToMiddle) {
-			Point2 portalStart(portal->pointA.x, portal->pointA.z);
-			Point2 portalEnd(portal->pointB.x, portal->pointB.z);
+			Point2 portalStart(portal->_pointA._x, portal->_pointA._z);
+			Point2 portalEnd(portal->_pointB._x, portal->_pointB._z);
 			Segment2 portalSegment(&portalStart, &portalEnd);
 
 			portalSegment.computeNormal();
@@ -1014,24 +970,24 @@ void Character::crossPortal(Character *character) {
 
 				if (along >= 0.0 && along <= 1.0) {
 					if (portalSegment.isFront(&currentPoint, kWalkEpsilon)) {
-						Room *target = static_cast<Room *>(world->rooms.find(portal->targetRoomName));
+						Room *target = static_cast<Room *>(world->_rooms.find(portal->_targetRoomName));
 
 						if (target) {
-							if (world->mainCharacter == character) {
-								Entity *cameraEntity = world->currentRoom->cameraEntity;
+							if (world->_mainCharacter == character) {
+								Entity *cameraEntity = world->_currentRoom->_cameraEntity;
 
 								character->setPlace(target);
 								world->enterRoom(target, 0);
 
-								for (NamedNode *other = world->currentRoom->portals.first; other; other = other->next) {
-									static_cast<Portal *>(other)->crossed = 0;
+								for (NamedNode *other = world->_currentRoom->_portals._first; other; other = other->_next) {
+									static_cast<Portal *>(other)->_crossed = 0;
 								}
 
-								world->mainCharacter->room = target;
-								world->currentRoom->cameraEntity = cameraEntity;
+								world->_mainCharacter->_room = target;
+								world->_currentRoom->_cameraEntity = cameraEntity;
 
-								if (engine->portalsEnabled) {
-									engine->cameraSystem->updateVisibleZones();
+								if (character->_engine->_portalsEnabled) {
+									character->_engine->_cameraSystem->updateVisibleZones();
 								}
 							} else {
 								character->setPlace(target);
@@ -1043,147 +999,145 @@ void Character::crossPortal(Character *character) {
 		}
 	}
 
-	character->previousPosition.x = current.x;
-	character->previousPosition.y = current.y;
-	character->previousPosition.z = current.z;
+	character->_previousPosition._x = current._x;
+	character->_previousPosition._y = current._y;
+	character->_previousPosition._z = current._z;
 }
 
-void Character::updateControl(int unused) {
-	ZeroComicoEngine *engine = g_engine;
-
-	if (controlType == 0) {
-		updatePlayer(unused);
-	} else if (controlType == 2) {
+void Character::updateControl() {
+	if (_controlType == 0) {
+		updatePlayer();
+	} else if (_controlType == 2) {
 		updateCpu();
-	} else if (controlType != 1) {
-		engine->debugLog->logError("Unable to execute control mode for character %s", name);
+	} else if (_controlType != 1) {
+		_engine->_debugLog->logError("Unable to execute control mode for character %s", _name);
 	}
 
 	int sameRoom = 1;
 
-	if (entity) {
-		if (!engine->world.mainCharacter) {
+	if (_entity) {
+		if (!_engine->_world._mainCharacter) {
 			warning("Character::updateControl(): no main character");
 
 			sameRoom = 0;
 		} else {
-			sameRoom = room == engine->world.mainCharacter->room;
+			sameRoom = _room == _engine->_world._mainCharacter->_room;
 		}
 	}
 
-	if (faceSequence && (sameRoom || faceSelected > 0)) {
-		if (faceIndex < 0 || faceIndex >= GenericArray::kMaxValues) {
-			warning("Character::updateControl(): face sequence index %d is out of range", faceIndex);
+	if (_faceSequence && (sameRoom || _faceSelected > 0)) {
+		if (_faceIndex < 0 || _faceIndex >= GenericArray::kMaxValues) {
+			warning("Character::updateControl(): face sequence index %d is out of range", _faceIndex);
 
-			faceIndex = 0;
+			_faceIndex = 0;
 		}
 
-		int frame = faceSequence->values[faceIndex++];
+		int frame = _faceSequence->_values[_faceIndex++];
 
 		if (frame < 0) {
-			faceIndex = 0;
-			frame = faceSequence->values[faceIndex++];
+			_faceIndex = 0;
+			frame = _faceSequence->_values[_faceIndex++];
 		}
 
-		if (animSet->faceLayer) {
-			animSet->faceLayer->setState(1, frame);
+		if (_animSet->_faceLayer) {
+			_animSet->_faceLayer->setState(1, frame);
 		}
 	}
 
-	if (morphSequence && (sameRoom || morphSelected > 0)) {
-		if (morphCountdown <= 0) {
-			if (morphIndex < 0 || morphIndex >= GenericArray::kMaxValues - 1) {
-				warning("Character::updateControl(): morph sequence index %d is out of range", morphIndex);
+	if (_morphSequence && (sameRoom || _morphSelected > 0)) {
+		if (_morphCountdown <= 0) {
+			if (_morphIndex < 0 || _morphIndex >= GenericArray::kMaxValues - 1) {
+				warning("Character::updateControl(): morph sequence index %d is out of range", _morphIndex);
 
-				morphIndex = 0;
+				_morphIndex = 0;
 			}
 
-			morphCountdown = morphDuration;
-			morphFrom = morphSequence->values[morphIndex++];
+			_morphCountdown = _morphDuration;
+			_morphFrom = _morphSequence->_values[_morphIndex++];
 
-			if (morphFrom < 0) {
-				morphIndex = 0;
-				morphFrom = morphSequence->values[morphIndex++];
+			if (_morphFrom < 0) {
+				_morphIndex = 0;
+				_morphFrom = _morphSequence->_values[_morphIndex++];
 			}
 
-			morphTo = morphSequence->values[morphIndex];
+			_morphTo = _morphSequence->_values[_morphIndex];
 
-			if (morphTo < 0) {
-				morphTo = morphSequence->values[1];
+			if (_morphTo < 0) {
+				_morphTo = _morphSequence->_values[1];
 			}
 		}
 
-		--morphCountdown;
+		--_morphCountdown;
 
-		MorphInfo *info = static_cast<MorphInfo *>(animSet->morphInfo);
+		MorphInfo *info = static_cast<MorphInfo *>(_animSet->_morphInfo);
 
 		if (!info) {
-			warning("Character::updateControl(): character %s has a morph sequence without morph info", name);
-		} else if (morphFrom < 0 || morphFrom >= 16 || morphTo < 0 || morphTo >= 16) {
-			warning("Character::updateControl(): morph frames %d, %d are out of range", morphFrom, morphTo);
-		} else if (!info->cutSceneOnly || engine->cutRunningPrevTick) {
+			warning("Character::updateControl(): character %s has a morph sequence without morph info", _name);
+		} else if (_morphFrom < 0 || _morphFrom >= 16 || _morphTo < 0 || _morphTo >= 16) {
+			warning("Character::updateControl(): morph frames %d, %d are out of range", _morphFrom, _morphTo);
+		} else if (!info->cutSceneOnly || _engine->_cutRunningPrevTick) {
 			double weight;
 
-			if (morphDuration == 0) {
+			if (_morphDuration == 0) {
 				warning("Character::updateControl(): morph duration is zero");
 
 				weight = 1.0;
 			} else {
-				weight = (double)(float)(1.0 - (double)(float)((double)morphCountdown / (double)morphDuration));
+				weight = (double)(float)(1.0 - (double)(float)((double)_morphCountdown / (double)_morphDuration));
 			}
 
-			engine->world.scene->setMeshMorph(info->payloads[0], info->payloads[morphFrom], info->payloads[morphTo], weight);
+			_engine->_world._scene->setMeshMorph(info->payloads[0], info->payloads[_morphFrom], info->payloads[_morphTo], weight);
 		}
 	}
 }
 
 void Character::updateControlAfterAnimation() {
-	if (controlType == 0) {
+	if (_controlType == 0) {
 		updatePlayerAfterAnimation();
-	} else if (controlType == 2) {
+	} else if (_controlType == 2) {
 		updateCpuAfterAnimation();
-	} else if (controlType != 1) {
-		g_engine->debugLog->logError("Unable to execute control mode after animation for character %s", name);
+	} else if (_controlType != 1) {
+		_engine->_debugLog->logError("Unable to execute control mode after animation for character %s", _name);
 	}
 }
 
 void Character::updateSensorSetVisibility(NamedList *events, int limit) {
-	if (!events->count) {
+	if (!events->_count) {
 		return;
 	}
 
-	for (NamedNode *node = events->first; node; node = node->next) {
+	for (NamedNode *node = events->_first; node; node = node->_next) {
 		SensorEvent *event = static_cast<SensorEvent *>(node);
 
-		if (limit > event->frame) {
-			SensorDef *definition = event->sensorDef;
-			EntityFilm *film = static_cast<EntityFilm *>(definition->film);
+		if (limit > event->_frame) {
+			SensorDef *definition = event->_sensorDef;
+			EntityFilm *film = static_cast<EntityFilm *>(definition->_film);
 
-			if ((definition->flags & 1) != 0 && event->enabled == 1) {
+			if ((definition->_flags & 1) != 0 && event->_enabled == 1) {
 				film->setEnable(0, 1);
-				definition->state |= 1;
+				definition->_state |= 1;
 			}
 
-			if (!event->enabled || (definition->flags & 1) == 0) {
+			if (!event->_enabled || (definition->_flags & 1) == 0) {
 				film->setEnable(0, 0);
-				definition->state &= ~1;
+				definition->_state &= ~1;
 			}
 		}
 	}
 }
 
 void Character::hideSensorSet(NamedList *events) {
-	if (!events->count) {
+	if (!events->_count) {
 		return;
 	}
 
-	for (NamedNode *node = events->first; node; node = node->next) {
+	for (NamedNode *node = events->_first; node; node = node->_next) {
 		SensorEvent *event = static_cast<SensorEvent *>(node);
-		SensorDef *definition = event->sensorDef;
+		SensorDef *definition = event->_sensorDef;
 
-		static_cast<EntityFilm *>(definition->film)->setEnable(0, 0);
-		definition->state &= ~1;
-		definition->flags |= 1;
+		static_cast<EntityFilm *>(definition->_film)->setEnable(0, 0);
+		definition->_state &= ~1;
+		definition->_flags |= 1;
 	}
 }
 
@@ -1194,12 +1148,12 @@ int Character::turnToward(float x, float y, float z) {
 	Vec3 facing;
 	Vec3 scratch;
 
-	entity->getVector(&current, 0);
+	_entity->getVector(&current, 0);
 	toTarget = *Vec3::subtract(&scratch, &target, &current);
-	current.y = 0.0f;
-	toTarget.y = 0.0f;
-	entity->getForwardVector(&facing);
-	facing.y = 0.0f;
+	current._y = 0.0f;
+	toTarget._y = 0.0f;
+	_entity->getForwardVector(&facing);
+	facing._y = 0.0f;
 	facing = *Vec3::normalize(&scratch, &facing);
 	toTarget = *Vec3::normalize(&scratch, &toTarget);
 
@@ -1216,10 +1170,10 @@ int Character::turnToward(float x, float y, float z) {
 	side = *Vec3::cross(&scratch, &facing, &toTarget);
 	side = *Vec3::normalize(&scratch, &side);
 
-	if (side.y <= 0.0f) {
-		entity->rotate(2, 0.0f, -angle, 0.0f, 0.0f);
+	if (side._y <= 0.0f) {
+		_entity->rotate(2, 0.0f, -angle, 0.0f, 0.0f);
 	} else {
-		entity->rotate(2, 0.0f, angle, 0.0f, 0.0f);
+		_entity->rotate(2, 0.0f, angle, 0.0f, 0.0f);
 	}
 
 	return 1;
@@ -1229,21 +1183,21 @@ int Character::walkToward(int slot, float x, float y, float z) {
 	Vec3 target(x, y, z);
 	Vec3 current;
 
-	entity->getVector(&current, 0);
-	y = current.y;
+	_entity->getVector(&current, 0);
+	y = current._y;
 
-	if (turnPending) {
+	if (_turnPending) {
 		Vec3 toTarget;
 		Vec3 flatCurrent;
 		Vec3 facing;
 		Vec3 scratch;
 
-		entity->getVector(&flatCurrent, 0);
+		_entity->getVector(&flatCurrent, 0);
 		toTarget = *Vec3::subtract(&scratch, &target, &flatCurrent);
-		flatCurrent.y = 0.0f;
-		toTarget.y = 0.0f;
-		entity->getForwardVector(&facing);
-		facing.y = 0.0f;
+		flatCurrent._y = 0.0f;
+		toTarget._y = 0.0f;
+		_entity->getForwardVector(&facing);
+		facing._y = 0.0f;
 		facing = *Vec3::normalize(&scratch, &facing);
 		toTarget = *Vec3::normalize(&scratch, &toTarget);
 
@@ -1266,32 +1220,32 @@ int Character::walkToward(int slot, float x, float y, float z) {
 		side = *Vec3::normalize(&scratch, &side);
 		fullAngle = angle;
 
-		if (angle > runPathIncAngle) {
-			angle = runPathIncAngle;
+		if (angle > _runPathIncAngle) {
+			angle = _runPathIncAngle;
 		}
 
-		if (side.y <= 0.0f) {
-			entity->rotate(2, 0.0f, -angle, 0.0f, 0.0f);
+		if (side._y <= 0.0f) {
+			_entity->rotate(2, 0.0f, -angle, 0.0f, 0.0f);
 		} else {
-			entity->rotate(2, 0.0f, angle, 0.0f, 0.0f);
+			_entity->rotate(2, 0.0f, angle, 0.0f, 0.0f);
 		}
 
-		entity->playAnim(0, 0);
+		_entity->playAnim(0, 0);
 
-		if (fullAngle > runPathIncAngle) {
+		if (fullAngle > _runPathIncAngle) {
 			return 1;
 		}
 
-		walkTarget.x = x;
-		walkTarget.y = y;
-		walkTarget.z = z;
-		turnPending = 0;
+		_walkTarget._x = x;
+		_walkTarget._y = y;
+		_walkTarget._z = z;
+		_turnPending = 0;
 	}
 
-	int started = entity->startPathAnim(slots[slot].animIndex[0], &walkTarget.x, 1);
+	int started = _entity->startPathAnim(_slots[slot]._animIndex[0], &_walkTarget._x, 1);
 
 	if (!started) {
-		turnPending = 1;
+		_turnPending = 1;
 	}
 
 	return started;
@@ -1304,12 +1258,12 @@ int Character::turnTowardLimited(float x, float y, float z, float limit) {
 	Vec3 facing;
 	Vec3 scratch;
 
-	entity->getVector(&current, 0);
+	_entity->getVector(&current, 0);
 	toTarget = *Vec3::subtract(&scratch, &target, &current);
-	current.y = 0.0f;
-	toTarget.y = 0.0f;
-	entity->getForwardVector(&facing);
-	facing.y = 0.0f;
+	current._y = 0.0f;
+	toTarget._y = 0.0f;
+	_entity->getForwardVector(&facing);
+	facing._y = 0.0f;
 	facing = *Vec3::normalize(&scratch, &facing);
 	toTarget = *Vec3::normalize(&scratch, &toTarget);
 
@@ -1330,10 +1284,10 @@ int Character::turnTowardLimited(float x, float y, float z, float limit) {
 		angle = limit;
 	}
 
-	if (side.y <= 0.0f) {
-		entity->rotate(2, 0.0f, -angle, 0.0f, 0.0f);
+	if (side._y <= 0.0f) {
+		_entity->rotate(2, 0.0f, -angle, 0.0f, 0.0f);
 	} else {
-		entity->rotate(2, 0.0f, angle, 0.0f, 0.0f);
+		_entity->rotate(2, 0.0f, angle, 0.0f, 0.0f);
 	}
 
 	return angle > limit;
@@ -1342,18 +1296,18 @@ int Character::turnTowardLimited(float x, float y, float z, float limit) {
 int Character::startPath(float x, float y, float z, int extraPoints) {
 	Vec3 current;
 
-	entity->getVector(&current, 0);
+	_entity->getVector(&current, 0);
 
-	Point2 from(current.x, current.z);
+	Point2 from(current._x, current._z);
 	Point2 to(x, z);
 
-	if (!room || !room->currentMap) {
+	if (!_room || !_room->_currentMap) {
 		warning("Character::startPath(): character has no room map");
 
 		return 0;
 	}
 
-	Point2List *path = room->currentMap->findPath(&from, &to, reinterpret_cast<void *>(1));
+	Point2List *path = _room->_currentMap->findPath(&from, &to);
 
 	if (!path) {
 		warning("Character::startPath(): the room map has no path graph");
@@ -1367,70 +1321,70 @@ int Character::startPath(float x, float y, float z, int extraPoints) {
 		++pointCount;
 	}
 
-	delete[] waypoints;
+	delete[] _waypoints;
 
-	waypoints = new Vec3[extraPoints + pointCount];
+	_waypoints = new Vec3[extraPoints + pointCount];
 	pointCount = 0;
 
 	for (Point2List::iterator it = path->begin(); it != path->end(); ++it) {
-		waypoints[pointCount].x = (float)it->x;
-		waypoints[pointCount].z = (float)it->y;
-		waypoints[pointCount].y = 0.0f;
+		_waypoints[pointCount]._x = (float)it->_x;
+		_waypoints[pointCount]._z = (float)it->_y;
+		_waypoints[pointCount]._y = 0.0f;
 		++pointCount;
 	}
 
 	delete path;
 
-	waypointCount = pointCount;
-	waypointIndex = 1;
-	--waypointCount;
+	_waypointCount = pointCount;
+	_waypointIndex = 1;
+	--_waypointCount;
 
 	return 1;
 }
 
 int Character::startPathFromPolygon(Polygon *polygon) {
-	delete[] waypoints;
+	delete[] _waypoints;
 
-	int32 pointCount = polygon->pointCount;
+	int32 pointCount = polygon->_pointCount;
 
 	if (pointCount < 0) {
-		warning("Character::startPathFromPolygon(): polygon %s has a negative point count", polygon->name);
+		warning("Character::startPathFromPolygon(): polygon %s has a negative point count", polygon->_name);
 
 		pointCount = 0;
 	}
 
-	waypoints = new Vec3[pointCount];
+	_waypoints = new Vec3[pointCount];
 
 	int i;
 
-	for (i = 0; i < polygon->pointCount; ++i) {
-		waypoints[i].x = polygon->points[i].x;
-		waypoints[i].z = polygon->points[i].z;
-		waypoints[i].y = 0.0f;
+	for (i = 0; i < polygon->_pointCount; ++i) {
+		_waypoints[i]._x = polygon->_points[i]._x;
+		_waypoints[i]._z = polygon->_points[i]._z;
+		_waypoints[i]._y = 0.0f;
 	}
 
-	waypointCount = i;
-	waypointIndex = 0;
+	_waypointCount = i;
+	_waypointIndex = 0;
 
 	return 1;
 }
 
 int Character::canSee(Character *other) {
-	if (other->room != room) {
+	if (other->_room != _room) {
 		return 0;
 	}
 
-	if (!room || !room->currentMap) {
+	if (!_room || !_room->_currentMap) {
 		warning("Character::canSee(): character has no room map");
 
 		return 0;
 	}
 
-	if (!room->currentMap->getOutline()->outline.size()) {
+	if (!_room->_currentMap->getOutline()->_outline.size()) {
 		return 0;
 	}
 
-	if (!g_engine->world.mainCharacter) {
+	if (!_engine->_world._mainCharacter) {
 		warning("Character::canSee(): no main character");
 
 		return 0;
@@ -1439,13 +1393,13 @@ int Character::canSee(Character *other) {
 	Vec3 own;
 	Vec3 main;
 
-	entity->getVector(&own, 0);
-	g_engine->world.mainCharacter->entity->getVector(&main, 0);
+	_entity->getVector(&own, 0);
+	_engine->_world._mainCharacter->_entity->getVector(&main, 0);
 
-	Point2 ownPoint(own.x, own.z);
-	Point2 mainPoint(main.x, main.z);
+	Point2 ownPoint(own._x, own._z);
+	Point2 mainPoint(main._x, main._z);
 	Segment2 sight(&ownPoint, &mainPoint);
-	Bsp *bsp = &room->currentMap->bsp;
+	Bsp *bsp = &_room->_currentMap->_bsp;
 
 	sight.computeNormal();
 
@@ -1453,28 +1407,27 @@ int Character::canSee(Character *other) {
 }
 
 int Character::setPlace(Room *newRoom) {
-	ZeroComicoEngine *engine = g_engine;
-	World *world = &engine->world;
-	DebugLog *debugLog = engine->debugLog;
+	World *world = &_engine->_world;
+	DebugLog *debugLog = _engine->_debugLog;
 
-	roomObjects = nullptr;
+	_roomObjects = nullptr;
 
-	if (engine->verboseParsing) {
-		debugLog->logError("Lista oggetti interessanti per %s in %s :", name, newRoom ? newRoom->name : "ROOM VUOTA");
+	if (_engine->_verboseParsing) {
+		debugLog->logError("Lista oggetti interessanti per %s in %s :", _name, newRoom ? newRoom->_name : "ROOM VUOTA");
 	}
 
-	for (GameObject *object = static_cast<GameObject *>(objects.first); object; object = static_cast<GameObject *>(object->next)) {
+	for (GameObject *object = static_cast<GameObject *>(_objects._first); object; object = static_cast<GameObject *>(object->_next)) {
 		Entity *found = nullptr;
 
 		if (!newRoom) {
-			warning("Character::setPlace(): no room for object %s of character %s", object->name, name);
+			warning("Character::setPlace(): no room for object %s of character %s", object->_name, _name);
 
 			continue;
 		}
 
-		if (!object->rangeShape || object->entity) {
-			if (newRoom->backgroundSet) {
-				found = newRoom->backgroundSet->find(object->name);
+		if (!object->_rangeShape || object->_entity) {
+			if (newRoom->_backgroundSet) {
+				found = newRoom->_backgroundSet->find(object->_name);
 			}
 
 			Vec3 center;
@@ -1482,41 +1435,41 @@ int Character::setPlace(Room *newRoom) {
 			if (found) {
 				found->getVector(&center, 0);
 
-				if (engine->verboseParsing) {
+				if (_engine->_verboseParsing) {
 					debugLog->logError("Added %s in lista ActiveObjects (Background)", found->getName());
 				}
 
-				object->nextActive = roomObjects;
-				roomObjects = object;
-				object->flags &= ~GameObject::kFlagInside;
-			} else if (!object->polygon || object->entity) {
-				if (newRoom->objectSet) {
-					found = newRoom->objectSet->find(object->name);
+				object->_nextActive = _roomObjects;
+				_roomObjects = object;
+				object->_flags &= ~GameObject::kFlagInside;
+			} else if (!object->_polygon || object->_entity) {
+				if (newRoom->_objectSet) {
+					found = newRoom->_objectSet->find(object->_name);
 				}
 
 				if (found) {
-					if (engine->verboseParsing) {
+					if (_engine->_verboseParsing) {
 						debugLog->logError("Added %s in lista ActiveObjects (%s) (Objects)", found->getName(), center.toString());
 					}
 
-					object->nextActive = roomObjects;
-					roomObjects = object;
-					object->flags &= ~GameObject::kFlagInside;
+					object->_nextActive = _roomObjects;
+					_roomObjects = object;
+					object->_flags &= ~GameObject::kFlagInside;
 				} else {
-					for (Character *other = static_cast<Character *>(world->characters.first); other; other = static_cast<Character *>(other->next)) {
-						for (NamedNode *node = other->animSets.first; node; node = node->next) {
+					for (Character *other = static_cast<Character *>(world->_characters._first); other; other = static_cast<Character *>(other->_next)) {
+						for (NamedNode *node = other->_animSets._first; node; node = node->_next) {
 							AnimSet *set = static_cast<AnimSet *>(node);
 
-							if (set->entity) {
-								if (scumm_stricmp(object->name, set->entity->getName()) == 0 && other->room == newRoom) {
-									found = set->entity;
+							if (set->_entity) {
+								if (scumm_stricmp(object->_name, set->_entity->getName()) == 0 && other->_room == newRoom) {
+									found = set->_entity;
 
-									if (engine->verboseParsing) {
+									if (_engine->_verboseParsing) {
 										debugLog->logError("Added %s in lista ActiveObjects (Character)", found->getName());
 									}
 
-									object->nextActive = roomObjects;
-									roomObjects = object;
+									object->_nextActive = _roomObjects;
+									_roomObjects = object;
 
 									break;
 								}
@@ -1525,152 +1478,152 @@ int Character::setPlace(Room *newRoom) {
 					}
 				}
 			} else {
-				const char *prefix = NamedNode::namePrefix(object->name);
+				const char *prefix = NamedNode::namePrefix(object->_name);
 
-				if (scumm_stricmp(prefix, newRoom->prefix) == 0 || (object->roomScope[0] && !TextStream::matchesAnyPatternNoCase(engine->textContext, object->roomScope, newRoom->prefix))) {
-					if (engine->verboseParsing) {
-						debugLog->logError("Added %s in lista ActiveObjects (Polygon)", object->name);
+				if (scumm_stricmp(prefix, newRoom->_prefix) == 0 || (object->_roomScope[0] && !TextStream::matchesAnyPatternNoCase(_engine->_textContext, object->_roomScope, newRoom->_prefix))) {
+					if (_engine->_verboseParsing) {
+						debugLog->logError("Added %s in lista ActiveObjects (Polygon)", object->_name);
 					}
 
-					object->nextActive = roomObjects;
-					roomObjects = object;
-					object->flags &= ~GameObject::kFlagInside;
+					object->_nextActive = _roomObjects;
+					_roomObjects = object;
+					object->_flags &= ~GameObject::kFlagInside;
 				}
 			}
 		} else {
-			const char *prefix = NamedNode::namePrefix(object->name);
+			const char *prefix = NamedNode::namePrefix(object->_name);
 
-			if (scumm_stricmp(prefix, newRoom->prefix) == 0 || (object->roomScope[0] && !TextStream::matchesAnyPatternNoCase(engine->textContext, object->roomScope, newRoom->prefix))) {
-				if (engine->verboseParsing) {
-					debugLog->logError("Added %s in lista ActiveObjects (RangeShape)", object->name);
+			if (scumm_stricmp(prefix, newRoom->_prefix) == 0 || (object->_roomScope[0] && !TextStream::matchesAnyPatternNoCase(_engine->_textContext, object->_roomScope, newRoom->_prefix))) {
+				if (_engine->_verboseParsing) {
+					debugLog->logError("Added %s in lista ActiveObjects (RangeShape)", object->_name);
 				}
 
-				object->nextActive = roomObjects;
-				roomObjects = object;
-				object->flags &= ~GameObject::kFlagInside;
+				object->_nextActive = _roomObjects;
+				_roomObjects = object;
+				object->_flags &= ~GameObject::kFlagInside;
 			}
 		}
 	}
 
-	if (engine->verboseParsing) {
+	if (_engine->_verboseParsing) {
 		debugLog->logError("Dopo assegna oggetti");
 	}
 
-	room = newRoom;
+	_room = newRoom;
 
-	if (entity && this == world->mainCharacter) {
+	if (_entity && this == world->_mainCharacter) {
 		Vec3 current;
 
-		entity->getVector(&current, 0);
-		position.x = current.x;
-		position.z = current.z;
-		lastGoodPosition.x = position.x;
-		lastGoodPosition.y = position.y;
-		lastGoodPosition.z = position.z;
-		flags &= ~kFlagCollision;
-		snapshotPosition.x = position.x;
-		snapshotPosition.y = position.y;
-		snapshotPosition.z = position.z;
+		_entity->getVector(&current, 0);
+		_position._x = current._x;
+		_position._z = current._z;
+		_lastGoodPosition._x = _position._x;
+		_lastGoodPosition._y = _position._y;
+		_lastGoodPosition._z = _position._z;
+		_flags &= ~kFlagCollision;
+		_snapshotPosition._x = _position._x;
+		_snapshotPosition._y = _position._y;
+		_snapshotPosition._z = _position._z;
 	}
 
-	if (world->mainCharacter == this && engine->verboseParsing) {
+	if (world->_mainCharacter == this && _engine->_verboseParsing) {
 		debugLog->logError("Play music!!!");
 	}
 
-	if (this == world->mainCharacter) {
-		for (Character *other = static_cast<Character *>(world->characters.first); other; other = static_cast<Character *>(other->next)) {
+	if (this == world->_mainCharacter) {
+		for (Character *other = static_cast<Character *>(world->_characters._first); other; other = static_cast<Character *>(other->_next)) {
 			if (other != this) {
-				other->setPlace(other->room);
+				other->setPlace(other->_room);
 			}
 		}
 	}
 
-	if (engine->verboseParsing) {
+	if (_engine->_verboseParsing) {
 		debugLog->logError("End char->setplace");
 	}
 
 	return 1;
 }
 
-int Character::scanObjects(int) {
-	if (!entity) {
+int Character::scanObjects() {
+	if (!_entity) {
 		return 1;
 	}
 
-	Vec3 a;
+	Vec3 ownPosition;
 
-	entity->getVector(&a, 0);
+	_entity->getVector(&ownPosition, 0);
 
-	if (roomObjects) {
+	if (_roomObjects) {
 		setFlag(1, 1);
 	} else {
 		setFlag(1, 0);
 	}
 
-	if (triggerScriptRunning || state == 29 || currentDialog || !animSet->lookAt || (flags & kFlagLookAt) == 0) {
-		if (animSet->lookAt) {
-			LookAt::setFlag(&animSet->lookAt->flags, 1, 0);
+	if (_triggerScriptRunning || _state == 29 || _currentDialog || !_animSet->_lookAt || (_flags & kFlagLookAt) == 0) {
+		if (_animSet->_lookAt) {
+			LookAt::setFlag(&_animSet->_lookAt->_flags, 1, 0);
 		}
 	} else {
-		Vec3 b;
+		Vec3 objectCenter;
 		Vec3 difference;
 		Vec3 target;
 		GameObject *nearest = nullptr;
 		float nearestDistance = 1000000.0f;
 
-		triggerCount = 0;
+		_triggerCount = 0;
 
-		for (GameObject *object = roomObjects; object; object = object->nextActive) {
-			if (!object->owner || (object->owner->flags & kFlagAlive) != 0) {
-				object->state = 0;
+		for (GameObject *object = _roomObjects; object; object = object->_nextActive) {
+			if (!object->_owner || (object->_owner->_flags & kFlagAlive) != 0) {
+				object->_state = 0;
 
 				int wasInside = object->setInside(-1);
 
-				object->testPoint(a.x, a.y, a.z);
+				object->testPoint(ownPosition._x, ownPosition._y, ownPosition._z);
 
-				if ((object->flags & GameObject::kFlagEnabled) != 0 && (!kObjectScanAutoCameraOnly || (object->flags & GameObject::kFlagAutoCamera) != 0)) {
+				if ((object->_flags & GameObject::kFlagEnabled) != 0 && (!kObjectScanAutoCameraOnly || (object->_flags & GameObject::kFlagAutoCamera) != 0)) {
 					if (object->setInside(-1)) {
-						object->state = 1;
+						object->_state = 1;
 					}
 
 					if (!wasInside && object->setInside(-1)) {
-						object->state = 2;
+						object->_state = 2;
 					}
 
 					if (wasInside && !object->setInside(-1)) {
-						object->state = 3;
+						object->_state = 3;
 					}
 
-					if (object->state && !object->entity) {
-						if (triggerCount >= 256) {
-							warning("Character::scanObjects(): too many trigger objects for character %s", name);
+					if (object->_state && !object->_entity) {
+						if (_triggerCount >= 256) {
+							warning("Character::scanObjects(): too many trigger objects for character %s", _name);
 						} else {
-							triggerObjects[triggerCount++] = object;
+							_triggerObjects[_triggerCount++] = object;
 						}
 					}
 				}
 
-				if ((object->flags & GameObject::kFlagAutoCamera) == 0 && (object->flags & GameObject::kFlagExaminable) != 0 && ((object->entity && !object->entity->queryState(4)) || object->rangeShape) && (!object->polygon || object->state == 1 || object->state == 2)) {
+				if ((object->_flags & GameObject::kFlagAutoCamera) == 0 && (object->_flags & GameObject::kFlagExaminable) != 0 && ((object->_entity && !object->_entity->queryState(4)) || object->_rangeShape) && (!object->_polygon || object->_state == 1 || object->_state == 2)) {
 					float radius;
 
-					object->centerRadius(&b, &radius);
-					b.y = a.y;
-					difference = *Vec3::subtract(&difference, &a, &b);
+					object->centerRadius(&objectCenter, &radius);
+					objectCenter._y = ownPosition._y;
+					difference = *Vec3::subtract(&difference, &ownPosition, &objectCenter);
 
 					float distance = (float)Vec3::length(&difference);
 
 					if (distance < radius && distance < nearestDistance) {
 						nearestDistance = distance;
 						nearest = object;
-						target = b;
+						target = objectCenter;
 					}
 				}
 			}
 		}
 
-		LookAt::setFlag(&animSet->lookAt->flags, 1, 1);
+		LookAt::setFlag(&_animSet->_lookAt->_flags, 1, 1);
 
-		if (state && (state < 12 || state >= 28) && controlType == 2) {
+		if (_state && (_state < 12 || _state >= 28) && _controlType == 2) {
 			nearest = nullptr;
 		}
 
@@ -1678,29 +1631,29 @@ int Character::scanObjects(int) {
 			Vec3 scaled;
 			Vec3 sum;
 
-			entity->getForwardVector(&target);
-			target = *Vec3::add(&sum, &a, Vec3::scale(&scaled, &target, -200.0f));
+			_entity->getForwardVector(&target);
+			target = *Vec3::add(&sum, &ownPosition, Vec3::scale(&scaled, &target, -200.0f));
 		}
 
-		LookAt::setTarget(animSet->lookAt, &target, 0, 0);
+		LookAt::setTarget(_animSet->_lookAt, &target);
 
-		if (nearest && (LookAt::getStatePtr(animSet->lookAt) & 1) != 0) {
-			currentObject = nearest;
+		if (nearest && (LookAt::getStatePtr(_animSet->_lookAt) & 1) != 0) {
+			_currentObject = nearest;
 
-			if (triggerCount >= 256) {
-				warning("Character::scanObjects(): too many trigger objects for character %s", name);
+			if (_triggerCount >= 256) {
+				warning("Character::scanObjects(): too many trigger objects for character %s", _name);
 			} else {
-				triggerObjects[triggerCount++] = currentObject;
+				_triggerObjects[_triggerCount++] = _currentObject;
 			}
 		} else {
-			currentObject = nullptr;
+			_currentObject = nullptr;
 		}
 	}
 
 	for (int i = 0; i < 2; ++i) {
-		Layer *layer = i == 0 ? faceLayer : bodyLayer;
+		Layer *layer = i == 0 ? _faceLayer : _bodyLayer;
 
-		if (layer && layer->player) {
+		if (layer && layer->_player) {
 			layer->tick();
 		}
 	}
@@ -1709,77 +1662,77 @@ int Character::scanObjects(int) {
 }
 
 void Character::selectMorphList(int index) {
-	if (index > 0 && morphSequences[2]) {
-		if (morphSelected == 1) {
+	if (index > 0 && _morphSequences[2]) {
+		if (_morphSelected == 1) {
 			index = 1;
 		} else {
 			index = 2;
 		}
 
-		morphSelected = index;
+		_morphSelected = index;
 	}
 
-	morphSequence = morphSequences[index];
-	morphIndex = 0;
+	_morphSequence = _morphSequences[index];
+	_morphIndex = 0;
 }
 
 void Character::selectFaceList(int index) {
-	if (index > 0 && faceSequences[2]) {
-		if (faceSelected == 1) {
+	if (index > 0 && _faceSequences[2]) {
+		if (_faceSelected == 1) {
 			index = 1;
 		} else {
 			index = 2;
 		}
 
-		faceSelected = index;
+		_faceSelected = index;
 	}
 
-	faceSequence = faceSequences[index];
-	faceIndex = 0;
+	_faceSequence = _faceSequences[index];
+	_faceIndex = 0;
 }
 
 void Character::stopSay() {
-	CharacterCombat *combat = g_engine->characterCombat;
+	CharacterCombat *combat = _engine->_characterCombat;
 
-	sayCount = 0;
-	sayTicks = 0;
-	sayWriteIndex = -1;
-	sayReadIndex = -1;
+	_sayCount = 0;
+	_sayTicks = 0;
+	_sayWriteIndex = -1;
+	_sayReadIndex = -1;
 	selectFaceList(0);
 	selectMorphList(0);
 
-	if (faceLayer && filmTextures[0]) {
-		faceLayer->setTexture(filmTextures[0], 1, filmFrames[0]);
+	if (_faceLayer && _filmTextures[0]) {
+		_faceLayer->setTexture(_filmTextures[0], _filmFrames[0]);
 	}
 
-	if (sayEntries) {
-		g_engine->speech->freeEntryList(sayEntries);
-		sayEntries = nullptr;
+	if (_sayEntries) {
+		_engine->_speech->freeEntryList(_sayEntries);
+		_sayEntries = nullptr;
 	}
 
-	if (combat->sayOverlay) {
-		combat->sayOverlay->fillRect(0.0f, 0.0f, 100.0f, 100.0f);
-		combat->sayOverlay->setState(0, 0);
-		setSpeechSpritesVisible(this, 0);
+	if (combat->_sayOverlay) {
+		combat->_sayOverlay->fillRect(0.0f, 0.0f, 100.0f, 100.0f);
+		combat->_sayOverlay->setState(0, 0);
+		setSpeechSpritesVisible(0);
 	}
 }
 
 int Character::clearSayQueue(int keepOverlay) {
-	CharacterCombat *combat = g_engine->characterCombat;
+	CharacterCombat *combat = _engine->_characterCombat;
 
-	sayCount = 0;
-	sayWriteIndex = -1;
-	sayReadIndex = -1;
-	sayTicks = 0;
+	_sayCount = 0;
+	_sayWriteIndex = -1;
+	_sayReadIndex = -1;
+	_sayTicks = 0;
 
-	if (combat->sayOverlay && !keepOverlay) {
-		combat->sayOverlay->setState(0, 0);
-		setSpeechSpritesVisible(this, 0);
+	if (combat->_sayOverlay && !keepOverlay) {
+		combat->_sayOverlay->setState(0, 0);
+		setSpeechSpritesVisible(0);
 	}
 
-	if (sayEntries) {
-		g_engine->speech->freeEntryList(sayEntries);
-		sayEntries = nullptr;
+	if (_sayEntries) {
+		_engine->_speech->freeEntryList(_sayEntries);
+		_sayEntries = nullptr;
 	}
 
 	selectFaceList(0);
@@ -1789,37 +1742,36 @@ int Character::clearSayQueue(int keepOverlay) {
 }
 
 void Character::drawSayOverlay() {
-	ZeroComicoEngine *engine = g_engine;
-	CharacterCombat *combat = engine->characterCombat;
+	CharacterCombat *combat = _engine->_characterCombat;
 
-	if (!combat->sayOverlay) {
+	if (!combat->_sayOverlay) {
 		return;
 	}
 
 	float iconWidth = 0.0f;
 	float iconHeight = 0.0f;
 
-	combat->sayOverlay->fillRect(0.0f, 0.0f, 100.0f, 100.0f);
+	combat->_sayOverlay->fillRect(0.0f, 0.0f, 100.0f, 100.0f);
 
 	SpeechIcon *icon = nullptr;
 
-	if (animSet && animSet->speechIcon) {
-		icon = animSet->speechIcon;
-	} else if (!animSet && speechIcon) {
-		icon = speechIcon;
+	if (_animSet && _animSet->_speechIcon) {
+		icon = _animSet->_speechIcon;
+	} else if (!_animSet && _speechIcon) {
+		icon = _speechIcon;
 	}
 
 	if (icon) {
-		if (engine->lucifer->displayHeight == 0) {
+		if (_engine->_lucifer->_displayHeight == 0) {
 			warning("Character::drawSayOverlay(): display height is zero");
 		} else {
-			if (engine->lucifer->displayWidth <= 800) {
-				iconWidth = icon->rect[2];
+			if (_engine->_lucifer->_displayWidth <= 800) {
+				iconWidth = icon->_rect[2];
 			} else {
-				iconWidth = (float)((double)(float)((double)(float)(icon->rect[2] * 800.0) * (double)engine->lucifer->api->uiScale) / (double)engine->lucifer->displayHeight);
+				iconWidth = (float)((double)(float)((double)(float)(icon->_rect[2] * 800.0) * (double)_engine->_lucifer->_api->_uiScale) / (double)_engine->_lucifer->_displayHeight);
 			}
 
-			iconHeight = (float)((double)(float)((double)engine->lucifer->displayWidth * iconWidth) / (double)engine->lucifer->displayHeight);
+			iconHeight = (float)((double)(float)((double)_engine->_lucifer->_displayWidth * iconWidth) / (double)_engine->_lucifer->_displayHeight);
 		}
 
 		icon->setRect(0.0f, 0.0f, iconWidth, iconHeight);
@@ -1827,17 +1779,17 @@ void Character::drawSayOverlay() {
 
 	SpeechPanel *panel = nullptr;
 
-	if (animSet && animSet->speechPanel) {
-		panel = animSet->speechPanel;
-	} else if (!animSet && speechPanel) {
-		panel = speechPanel;
+	if (_animSet && _animSet->_speechPanel) {
+		panel = _animSet->_speechPanel;
+	} else if (!_animSet && _speechPanel) {
+		panel = _speechPanel;
 	}
 
 	if (panel) {
 		float textY = 1.0f;
 		float textX = 15.0f;
 
-		Layer::printfAt(combat->sayOverlay, &textX, &textY, sayCurrentText);
+		Layer::printfAt(combat->_sayOverlay, &textX, &textY, _sayCurrentText);
 		textY = (float)((double)(float)((double)(float)((double)textY / 100.0) * 33.0) + 5.0);
 
 		if (iconHeight + 2.0f > textY) {
@@ -1847,148 +1799,147 @@ void Character::drawSayOverlay() {
 		panel->setRect(0.0f, 0.0f, 100.0f, textY);
 	}
 
-	Layer::printfColored(combat->sayOverlay, 15.0f, 1.0f, (int)speechColor, sayCurrentText);
+	Layer::printfColored(combat->_sayOverlay, 15.0f, 1.0f, (int)_speechColor, _sayCurrentText);
 }
 
-int Character::say(char *text, int, int force, int arg) {
-	ZeroComicoEngine *engine = g_engine;
-	CharacterCombat *combat = engine->characterCombat;
-	World *world = &engine->world;
+int Character::say(char *text, int force, int keepObjectsActive) {
+	CharacterCombat *combat = _engine->_characterCombat;
+	World *world = &_engine->_world;
 
-	if (!combat->sayOverlay) {
-		combat->sayOverlay = world->scene->getLayer("overlay_saytextscreen", 10, &combat->sayOverlay);
+	if (!combat->_sayOverlay) {
+		combat->_sayOverlay = world->_scene->getLayer("overlay_saytextscreen", 10, &combat->_sayOverlay);
 
-		if (combat->sayOverlay) {
-			combat->sayOverlay->setFont("font_base", -1.0f, -1.0f);
-			combat->sayOverlay->setRect(1, 0.0f, 0.0f, 100.0f, 33.0f);
+		if (combat->_sayOverlay) {
+			combat->_sayOverlay->setFont("font_base", -1.0f, -1.0f);
+			combat->_sayOverlay->setRect(1, 0.0f, 0.0f, 100.0f, 33.0f);
 		}
 	}
 
-	if (text && sayCount < 19 && (sayTicks <= 0 || !sayCurrentText || scumm_stricmp(text, sayCurrentText))) {
-		sayWriteIndex = (sayWriteIndex + 1) % 20;
+	if (text && _sayCount < 19 && (_sayTicks <= 0 || !_sayCurrentText || scumm_stricmp(text, _sayCurrentText))) {
+		_sayWriteIndex = (_sayWriteIndex + 1) % 20;
 
-		if (strlen(text) >= sizeof(sayText[0])) {
-			warning("Character::say(): text of character %s is too long", name);
+		if (strlen(text) >= sizeof(_sayText[0])) {
+			warning("Character::say(): text of character %s is too long", _name);
 		}
 
-		Common::strlcpy(sayText[sayWriteIndex], text, sizeof(sayText[sayWriteIndex]));
-		sayArg[sayWriteIndex] = arg;
-		++sayCount;
+		Common::strlcpy(_sayText[_sayWriteIndex], text, sizeof(_sayText[_sayWriteIndex]));
+		_sayArg[_sayWriteIndex] = keepObjectsActive;
+		++_sayCount;
 	}
 
-	if (sayTicks <= 0 || force) {
-		if (sayReadIndex == sayWriteIndex && !sayCount) {
-			sayWriteIndex = -1;
-			sayReadIndex = -1;
-			sayCount = 0;
+	if (_sayTicks <= 0 || force) {
+		if (_sayReadIndex == _sayWriteIndex && !_sayCount) {
+			_sayWriteIndex = -1;
+			_sayReadIndex = -1;
+			_sayCount = 0;
 
 			return 1;
 		}
 
-		--sayCount;
-		sayReadIndex = (sayReadIndex + 1) % 20;
-		sayCurrentText = sayText[sayReadIndex];
-		sayShownText = nullptr;
+		--_sayCount;
+		_sayReadIndex = (_sayReadIndex + 1) % 20;
+		_sayCurrentText = _sayText[_sayReadIndex];
+		_sayShownText = nullptr;
 
-		if (sayEntries) {
-			engine->speech->freeEntryList(sayEntries);
-			sayEntries = nullptr;
+		if (_sayEntries) {
+			_engine->_speech->freeEntryList(_sayEntries);
+			_sayEntries = nullptr;
 		}
 
-		sayCurrentText = reinterpret_cast<char *>(engine->speech->playTextSample(name, reinterpret_cast<uint8 *>(sayCurrentText), &sayEntries, 1));
+		_sayCurrentText = reinterpret_cast<char *>(_engine->_speech->playTextSample(_name, reinterpret_cast<uint8 *>(_sayCurrentText), &_sayEntries, 1));
 
 		drawSayOverlay();
 
-		if (sayEntries && sayEntries->sample) {
-			sayTicks = sayEntries->sample->getLength();
+		if (_sayEntries && _sayEntries->sample) {
+			_sayTicks = _sayEntries->sample->getLength();
 		} else {
-			sayTicks = (int)(int64)(float)((double)(float)((double)strlen(sayCurrentText) * speechScale) * engine->gameTick->ticksPerSecond);
+			_sayTicks = (int)(int64)(float)((double)(float)((double)strlen(_sayCurrentText) * _speechScale) * _engine->_gameTick->_ticksPerSecond);
 
-			if (sayTicks <= 210) {
-				sayTicks = 210;
+			if (_sayTicks <= 210) {
+				_sayTicks = 210;
 			}
 		}
 
 		selectFaceList(1);
 		selectMorphList(1);
 
-		if (faceLayer && filmTextures[1]) {
-			faceLayer->setTexture(filmTextures[1], 1, filmFrames[1]);
+		if (_faceLayer && _filmTextures[1]) {
+			_faceLayer->setTexture(_filmTextures[1], _filmFrames[1]);
 		}
 
-		if (this == world->mainCharacter) {
-			for (Character *other = static_cast<Character *>(world->characters.first); other; other = static_cast<Character *>(other->next)) {
+		if (this == world->_mainCharacter) {
+			for (Character *other = static_cast<Character *>(world->_characters._first); other; other = static_cast<Character *>(other->_next)) {
 				if (other != this) {
 					other->clearSayQueue(0);
 				}
 			}
 		}
-	} else if (sayTicks > 0) {
-		if (combat->sayOverlay) {
-			combat->sayOverlay->setState(0, 1);
-			setSpeechSpritesVisible(this, 1);
+	} else if (_sayTicks > 0) {
+		if (combat->_sayOverlay) {
+			combat->_sayOverlay->setState(0, 1);
+			setSpeechSpritesVisible(1);
 		}
 
-		sayShownText = sayCurrentText;
+		_sayShownText = _sayCurrentText;
 
-		if (sayEntries && sayEntries->sample) {
-			sayTicks = sayEntries->sample->isPlaying();
+		if (_sayEntries && _sayEntries->sample) {
+			_sayTicks = _sayEntries->sample->isPlaying();
 		} else {
-			sayTicks -= engine->display->framesSinceReset;
+			_sayTicks -= _engine->_display->_framesSinceReset;
 		}
 
-		if (sayTicks <= 0) {
+		if (_sayTicks <= 0) {
 			selectFaceList(0);
 			selectMorphList(0);
 
-			if (faceLayer && filmTextures[0]) {
-				faceLayer->setTexture(filmTextures[0], 1, filmFrames[0]);
+			if (_faceLayer && _filmTextures[0]) {
+				_faceLayer->setTexture(_filmTextures[0], _filmFrames[0]);
 			}
 
-			if (combat->sayOverlay) {
-				combat->sayOverlay->setState(0, 0);
-				setSpeechSpritesVisible(this, 0);
+			if (combat->_sayOverlay) {
+				combat->_sayOverlay->setState(0, 0);
+				setSpeechSpritesVisible(0);
 			}
 
-			if (sayEntries) {
-				engine->speech->freeEntryList(sayEntries);
-				sayEntries = nullptr;
+			if (_sayEntries) {
+				_engine->_speech->freeEntryList(_sayEntries);
+				_sayEntries = nullptr;
 			}
 		}
 	}
 
-	if (engine->skipPressed && (!engine->cutRunningPrevTick || (world->mainCharacter && world->mainCharacter->currentDialog))) {
-		engine->skipPressed = 0;
-		sayTicks = 0;
+	if (_engine->_skipPressed && (!_engine->_cutRunningPrevTick || (world->_mainCharacter && world->_mainCharacter->_currentDialog))) {
+		_engine->_skipPressed = 0;
+		_sayTicks = 0;
 
-		if (combat->sayOverlay) {
-			combat->sayOverlay->setState(0, 0);
-			setSpeechSpritesVisible(this, 0);
+		if (combat->_sayOverlay) {
+			combat->_sayOverlay->setState(0, 0);
+			setSpeechSpritesVisible(0);
 		}
 
-		if (sayEntries) {
-			engine->speech->freeEntryList(sayEntries);
-			sayEntries = nullptr;
+		if (_sayEntries) {
+			_engine->_speech->freeEntryList(_sayEntries);
+			_sayEntries = nullptr;
 		}
 
 		selectFaceList(0);
 		selectMorphList(0);
 
-		if (faceLayer && filmTextures[0]) {
-			faceLayer->setTexture(filmTextures[0], 1, filmFrames[0]);
+		if (_faceLayer && _filmTextures[0]) {
+			_faceLayer->setTexture(_filmTextures[0], _filmFrames[0]);
 		}
 	}
 
 	return 1;
 }
 
-int Character::examineOrOperateObject(GameObject *object, int examine, int) {
-	CharacterCombat *combat = g_engine->characterCombat;
+int Character::examineOrOperateObject(GameObject *object, int examine) {
+	CharacterCombat *combat = _engine->_characterCombat;
 
 	if (object) {
-		usedObject = object;
+		_usedObject = object;
 	} else {
-		object = usedObject;
+		object = _usedObject;
 	}
 
 	if (!object) {
@@ -1996,134 +1947,134 @@ int Character::examineOrOperateObject(GameObject *object, int examine, int) {
 	}
 
 	if (examine) {
-		if (object->examineCode.first) {
-			if (!objectScriptRunning) {
+		if (object->_examineCode._first) {
+			if (!_objectScriptRunning) {
 				clearSayQueue(0);
 			}
 
-			state = 29;
-			objectScriptRunning = 1;
+			_state = 29;
+			_objectScriptRunning = 1;
 
-			if (faceLayer && filmTextures[0]) {
-				faceLayer->setTexture(filmTextures[0], 1, filmFrames[0]);
+			if (_faceLayer && _filmTextures[0]) {
+				_faceLayer->setTexture(_filmTextures[0], _filmFrames[0]);
 			}
 
-			if (!object->examineCode.run()) {
-				state = 30;
-				objectScriptRunning = 0;
-				usedObject = nullptr;
+			if (!object->_examineCode.run()) {
+				_state = 30;
+				_objectScriptRunning = 0;
+				_usedObject = nullptr;
 			}
 		} else {
-			if (object->examineText.lineCount <= 0) {
-				if (combat->textTableNullExamineDo && sayTicks <= 0 && !sayCount) {
-					say(combat->textTableNullExamineDo->next(), 0, 0, 1);
+			if (object->_examineText._lineCount <= 0) {
+				if (combat->_textTableNullExamineDo && _sayTicks <= 0 && !_sayCount) {
+					say(combat->_textTableNullExamineDo->next(), 0, 1);
 				}
 			} else {
 				clearSayQueue(1);
-				say(object->examineText.next(), 0, 0, 1);
+				say(object->_examineText.next(), 0, 1);
 			}
 
-			state = 30;
-			objectScriptRunning = 0;
-			usedObject = nullptr;
+			_state = 30;
+			_objectScriptRunning = 0;
+			_usedObject = nullptr;
 		}
 
-		object->flags |= GameObject::kFlagExaminated;
-	} else if (object->operateCode.first) {
-		if (!objectScriptRunning) {
+		object->_flags |= GameObject::kFlagExaminated;
+	} else if (object->_operateCode._first) {
+		if (!_objectScriptRunning) {
 			clearSayQueue(0);
 		}
 
-		state = 29;
-		objectScriptRunning = 1;
+		_state = 29;
+		_objectScriptRunning = 1;
 
-		if (faceLayer && filmTextures[0]) {
-			faceLayer->setTexture(filmTextures[0], 1, filmFrames[0]);
+		if (_faceLayer && _filmTextures[0]) {
+			_faceLayer->setTexture(_filmTextures[0], _filmFrames[0]);
 		}
 
-		if (!object->operateCode.run()) {
-			state = 30;
-			objectScriptRunning = 0;
-			usedObject = nullptr;
+		if (!object->_operateCode.run()) {
+			_state = 30;
+			_objectScriptRunning = 0;
+			_usedObject = nullptr;
 		}
 
-		object->flags |= GameObject::kFlagOperated;
+		object->_flags |= GameObject::kFlagOperated;
 	} else {
-		if (object->examineText.lineCount <= 0) {
-			if (combat->textTableNullExamineDo && sayTicks <= 0 && !sayCount) {
-				say(combat->textTableNullExamineDo->next(), 0, 0, 1);
+		if (object->_examineText._lineCount <= 0) {
+			if (combat->_textTableNullExamineDo && _sayTicks <= 0 && !_sayCount) {
+				say(combat->_textTableNullExamineDo->next(), 0, 1);
 			}
 		} else {
 			clearSayQueue(0);
-			say(object->examineText.next(), 0, 0, 1);
+			say(object->_examineText.next(), 0, 1);
 		}
 
-		state = 30;
-		object->flags |= GameObject::kFlagOperated;
-		objectScriptRunning = 0;
-		usedObject = nullptr;
+		_state = 30;
+		object->_flags |= GameObject::kFlagOperated;
+		_objectScriptRunning = 0;
+		_usedObject = nullptr;
 	}
 
 	return 1;
 }
 
-int Character::runTriggerScripts(int) {
-	triggerScriptRunning = 0;
+int Character::runTriggerScripts() {
+	_triggerScriptRunning = 0;
 
-	for (int i = 0; i < triggerCount; ++i) {
-		GameObject *object = triggerObjects[i];
+	for (int i = 0; i < _triggerCount; ++i) {
+		GameObject *object = _triggerObjects[i];
 
 		if (object) {
-			if (object->state == 2 && object->inCode.first) {
-				triggerScriptRunning = 1;
+			if (object->_state == 2 && object->_inCode._first) {
+				_triggerScriptRunning = 1;
 
-				if (object->inCode.run()) {
-					state = 29;
+				if (object->_inCode.run()) {
+					_state = 29;
 
-					float keptY = position.y;
+					float keptY = _position._y;
 					Vec3 current;
 
-					entity->getVector(&current, 0);
-					position = current;
-					position.y = keptY;
-					object->flags |= GameObject::kFlagOperated;
+					_entity->getVector(&current, 0);
+					_position = current;
+					_position._y = keptY;
+					object->_flags |= GameObject::kFlagOperated;
 				} else {
-					if (state == 29) {
-						state = 30;
+					if (_state == 29) {
+						_state = 30;
 					}
 
-					object->state = 0;
+					object->_state = 0;
 				}
 			}
 
-			if (object->state == 3 && object->outCode.first) {
-				triggerScriptRunning = 1;
+			if (object->_state == 3 && object->_outCode._first) {
+				_triggerScriptRunning = 1;
 
-				if (object->outCode.run()) {
-					state = 29;
+				if (object->_outCode.run()) {
+					_state = 29;
 
-					float keptY = position.y;
+					float keptY = _position._y;
 					Vec3 current;
 
-					entity->getVector(&current, 0);
-					position = current;
-					position.y = keptY;
-					object->flags |= GameObject::kFlagOperated;
+					_entity->getVector(&current, 0);
+					_position = current;
+					_position._y = keptY;
+					object->_flags |= GameObject::kFlagOperated;
 				} else {
-					if (state == 29) {
-						state = 30;
+					if (_state == 29) {
+						_state = 30;
 					}
 
-					object->state = 0;
+					object->_state = 0;
 				}
 			}
 
-			if (object->state == 1) {
-				triggerScriptRunning = 0;
+			if (object->_state == 1) {
+				_triggerScriptRunning = 0;
 
-				if (object->runCode.first) {
-					object->runCode.run();
-					object->flags |= GameObject::kFlagOperated;
+				if (object->_runCode._first) {
+					object->_runCode.run();
+					object->_flags |= GameObject::kFlagOperated;
 				}
 			}
 		}
@@ -2133,74 +2084,73 @@ int Character::runTriggerScripts(int) {
 }
 
 int Character::setAnimSet(AnimSet *newAnimSet) {
-	ZeroComicoEngine *engine = g_engine;
-	World *world = &engine->world;
+	World *world = &_engine->_world;
 
 	if (!newAnimSet) {
 		return 0;
 	}
 
-	if (!animSet) {
-		warning("Character::setAnimSet(): character %s has no current animation set", name);
+	if (!_animSet) {
+		warning("Character::setAnimSet(): character %s has no current animation set", _name);
 	} else {
-		hideSensorSet(&animSet->defaultEvents);
-		hideSensorSet(&animSet->animEventLists[sensorAnimIndex]);
+		hideSensorSet(&_animSet->_defaultEvents);
+		hideSensorSet(&_animSet->_animEventLists[_sensorAnimIndex]);
 	}
 
 	Vec3 currentPosition;
 	Matrix3 currentMatrix;
 
-	entity->getVector(&currentPosition, 0);
-	entity->getMatrix(&currentMatrix);
-	entity = newAnimSet->entity;
-	entity->setVector(&currentPosition, 0);
-	entity->setMatrix(3, &currentMatrix);
-	slots = newAnimSet->slots;
-	animRecords = static_cast<AnimTableEntry *>(newAnimSet->animRecords);
-	setPlace(room);
-	animSet = newAnimSet;
+	_entity->getVector(&currentPosition, 0);
+	_entity->getMatrix(&currentMatrix);
+	_entity = newAnimSet->_entity;
+	_entity->setVector(&currentPosition, 0);
+	_entity->setMatrix(3, &currentMatrix);
+	_slots = newAnimSet->_slots;
+	_animRecords = static_cast<AnimTableEntry *>(newAnimSet->_animRecords);
+	setPlace(_room);
+	_animSet = newAnimSet;
 
-	if (scumm_stricmp(newAnimSet->hideSubObject, "")) {
-		entity->setChildFlags(newAnimSet->hideSubObject, 4, 1);
+	if (scumm_stricmp(newAnimSet->_hideSubObject, "")) {
+		_entity->setChildFlags(newAnimSet->_hideSubObject, 4, 1);
 	}
 
-	if (scumm_stricmp(newAnimSet->unhideSubObject, "")) {
-		entity->setChildFlags(newAnimSet->unhideSubObject, 4, 0);
+	if (scumm_stricmp(newAnimSet->_unhideSubObject, "")) {
+		_entity->setChildFlags(newAnimSet->_unhideSubObject, 4, 0);
 	}
 
-	world->scene->resetTransient();
-	world->enterRoom(room, 1);
+	world->_scene->resetTransient();
+	world->enterRoom(_room, 1);
 
-	for (NamedNode *node = world->currentRoom->portals.first; node; node = node->next) {
-		static_cast<Portal *>(node)->crossed = 0;
+	for (NamedNode *node = world->_currentRoom->_portals._first; node; node = node->_next) {
+		static_cast<Portal *>(node)->_crossed = 0;
 	}
 
-	sensorAnimIndex = 0;
+	_sensorAnimIndex = 0;
 
-	if (engine->portalsEnabled) {
-		engine->cameraSystem->updateVisibleZones();
+	if (_engine->_portalsEnabled) {
+		_engine->_cameraSystem->updateVisibleZones();
 	}
 
 	return 1;
 }
 
 int Character::placeAlongVector(Shape *shape) {
-	World *world = &g_engine->world;
+	World *world = &_engine->_world;
 
-	if (!entity->animTable) {
-		entity->animTable = entity->buildAnimTable(nullptr, nullptr, 0);
+	if (!_entity->_animTable) {
+		_entity->_animTable = _entity->buildAnimTable(nullptr, nullptr, 0);
 	}
 
 	Vec3 animStart;
 
-	if (animSet->slots[0].animIndex[0] >= 0) {
-		animStart = entity->animTable[animSet->slots[0].animIndex[0]].startPosition;
+	if (_animSet->_slots[0]._animIndex[0] >= 0) {
+		animStart = _entity->_animTable[_animSet->_slots[0]._animIndex[0]].startPosition;
 	} else {
-		animStart = entity->animTable[0].startPosition;
+		animStart = _entity->_animTable[0].startPosition;
 	}
 
-	Vec3 startPoint = shape->a;
-	Vec3 endPoint = shape->b;
+	Vec3 startPoint = shape->_pointA;
+	Vec3 endPoint = shape->_pointB;
 	Vec3 direction;
 	Vec3 scratch;
 
@@ -2214,50 +2164,50 @@ int Character::placeAlongVector(Shape *shape) {
 
 	side = *Vec3::cross(&scratch, &forward, &direction);
 	side = *Vec3::normalize(&scratch, &side);
-	direction.x = 0.0f;
-	direction.z = 0.0f;
+	direction._x = 0.0f;
+	direction._z = 0.0f;
 
-	if (side.y >= 0.0f) {
-		direction.y = angle;
+	if (side._y >= 0.0f) {
+		direction._y = angle;
 	} else {
-		direction.y = -angle;
+		direction._y = -angle;
 	}
 
 	Vec3 placed = startPoint;
 	Vec3 scale;
 
-	entity->getPosition(&scale);
-	placed.y = animStart.y * scale.y + placed.y;
-	entity->setVector(&placed, 0);
-	entity->rotateByVector(3, &direction, 0.0f);
-	position = placed;
-	snapshotPosition = placed;
-	lastGoodPosition = placed;
-	tickStartPosition = placed;
-	startPosition = placed;
+	_entity->getPosition(&scale);
+	placed._y = animStart._y * scale._y + placed._y;
+	_entity->setVector(&placed, 0);
+	_entity->rotateByVector(3, &direction, 0.0f);
+	_position = placed;
+	_snapshotPosition = placed;
+	_lastGoodPosition = placed;
+	_tickStartPosition = placed;
+	_startPosition = placed;
 
-	if (this == world->mainCharacter) {
-		world->cameraChangedFlag = 1;
+	if (this == world->_mainCharacter) {
+		world->_cameraChangedFlag = 1;
 	}
 
 	return 1;
 }
 
 int Character::setYInterpolatedOnVector(Shape *shape) {
-	if (!entity->animTable) {
-		entity->animTable = entity->buildAnimTable(nullptr, nullptr, 0);
+	if (!_entity->_animTable) {
+		_entity->_animTable = _entity->buildAnimTable(nullptr, nullptr, 0);
 	}
 
 	Vec3 animStart;
 
-	if (animSet->slots[0].animIndex[0] >= 0) {
-		animStart = entity->animTable[animSet->slots[0].animIndex[0]].startPosition;
+	if (_animSet->_slots[0]._animIndex[0] >= 0) {
+		animStart = _entity->_animTable[_animSet->_slots[0]._animIndex[0]].startPosition;
 	} else {
-		animStart = entity->animTable[0].startPosition;
+		animStart = _entity->_animTable[0].startPosition;
 	}
 
-	Vec3 startPoint = shape->a;
-	Vec3 endPoint = shape->b;
+	Vec3 startPoint = shape->_pointA;
+	Vec3 endPoint = shape->_pointB;
 	Vec3 direction;
 	Vec3 scratch;
 	Vec3 current;
@@ -2266,27 +2216,27 @@ int Character::setYInterpolatedOnVector(Shape *shape) {
 
 	direction = *Vec3::normalize(&scratch, Vec3::subtract(&scratch, &endPoint, &startPoint));
 
-	float directionX = direction.x;
+	float directionX = direction._x;
 
-	direction.x = -direction.z;
-	direction.z = directionX;
-	direction.y = 0.0f;
-	entity->getVector(&current, 0);
-	current.y = 0.0f;
+	direction._x = -direction._z;
+	direction._z = directionX;
+	direction._y = 0.0f;
+	_entity->getVector(&current, 0);
+	current._y = 0.0f;
 	ahead = *Vec3::add(&scratch, &current, Vec3::scale(&scaled, &direction, 100.0f));
 
-	Point2 shapeStart(startPoint.x, startPoint.z);
-	Point2 shapeEnd(endPoint.x, endPoint.z);
+	Point2 shapeStart(startPoint._x, startPoint._z);
+	Point2 shapeEnd(endPoint._x, endPoint._z);
 	Segment2 shapeSegment(&shapeStart, &shapeEnd);
 
 	shapeSegment.computeNormal();
 
-	Point2 currentPoint(current.x, current.z);
-	Point2 aheadPoint(ahead.x, ahead.z);
+	Point2 currentPoint(current._x, current._z);
+	Point2 aheadPoint(ahead._x, ahead._z);
 	Segment2 probe(&currentPoint, &aheadPoint);
 
 	probe.computeNormal();
-	entity->getVector(&current, 0);
+	_entity->getVector(&current, 0);
 
 	int classification = probe.classifySegment(&shapeSegment, kWalkEpsilon);
 
@@ -2294,160 +2244,159 @@ int Character::setYInterpolatedOnVector(Shape *shape) {
 		int unusedParallel;
 		double along = shapeSegment.intersectParam(&probe, &unusedParallel, nullptr, kWalkEpsilon);
 
-		float rise = endPoint.y - startPoint.y;
+		float rise = endPoint._y - startPoint._y;
 
-		current.y = startPoint.y + (float)((double)rise * along);
+		current._y = startPoint._y + (float)((double)rise * along);
 
 		Vec3 scale;
 
-		entity->getPosition(&scale);
+		_entity->getPosition(&scale);
 
 		Vec3 placed;
 
-		placed.x = current.x;
-		placed.z = current.z;
-		placed.y = animStart.y * scale.y + current.y;
-		entity->setVector(&placed, 0);
-		position = placed;
-		snapshotPosition = placed;
-		lastGoodPosition = placed;
-		tickStartPosition = placed;
-		startPosition = placed;
+		placed._x = current._x;
+		placed._z = current._z;
+		placed._y = animStart._y * scale._y + current._y;
+		_entity->setVector(&placed, 0);
+		_position = placed;
+		_snapshotPosition = placed;
+		_lastGoodPosition = placed;
+		_tickStartPosition = placed;
+		_startPosition = placed;
 	}
 
 	return classification;
 }
 
 int Character::setYFromShape(Shape *shape) {
-	if (!entity->animTable) {
-		entity->animTable = entity->buildAnimTable(nullptr, nullptr, 0);
+	if (!_entity->_animTable) {
+		_entity->_animTable = _entity->buildAnimTable(nullptr, nullptr, 0);
 	}
 
 	Vec3 animStart;
 
-	if (animSet->slots[0].animIndex[0] >= 0) {
-		animStart = entity->animTable[animSet->slots[0].animIndex[0]].startPosition;
+	if (_animSet->_slots[0]._animIndex[0] >= 0) {
+		animStart = _entity->_animTable[_animSet->_slots[0]._animIndex[0]].startPosition;
 	} else {
-		animStart = entity->animTable[0].startPosition;
+		animStart = _entity->_animTable[0].startPosition;
 	}
 
-	Vec3 shapePoint = shape->a;
+	Vec3 shapePoint = shape->_pointA;
 	Vec3 current;
 
-	entity->getVector(&current, 0);
-	current.y = shapePoint.y;
+	_entity->getVector(&current, 0);
+	current._y = shapePoint._y;
 
 	Vec3 scale;
 	Vec3 placed;
 
-	entity->getPosition(&scale);
-	placed.x = current.x;
-	placed.z = current.z;
-	placed.y = animStart.y * scale.y + current.y;
-	entity->setVector(&placed, 0);
-	position = placed;
-	snapshotPosition = placed;
-	lastGoodPosition = placed;
-	tickStartPosition = placed;
-	startPosition = placed;
+	_entity->getPosition(&scale);
+	placed._x = current._x;
+	placed._z = current._z;
+	placed._y = animStart._y * scale._y + current._y;
+	_entity->setVector(&placed, 0);
+	_position = placed;
+	_snapshotPosition = placed;
+	_lastGoodPosition = placed;
+	_tickStartPosition = placed;
+	_startPosition = placed;
 
 	return 1;
 }
 
 int Character::setPosition(float x, float y, float z, int useAnimStart) {
-	World *world = &g_engine->world;
+	World *world = &_engine->_world;
 
-	if (useAnimStart && !entity->animTable) {
-		entity->animTable = entity->buildAnimTable(nullptr, nullptr, 0);
+	if (useAnimStart && !_entity->_animTable) {
+		_entity->_animTable = _entity->buildAnimTable(nullptr, nullptr, 0);
 	}
 
 	if (useAnimStart) {
 		Vec3 animStart;
 
-		if (animSet->slots[0].animIndex[0] >= 0) {
-			animStart = entity->animTable[animSet->slots[0].animIndex[0]].startPosition;
+		if (_animSet->_slots[0]._animIndex[0] >= 0) {
+			animStart = _entity->_animTable[_animSet->_slots[0]._animIndex[0]].startPosition;
 		} else {
-			animStart = entity->animTable[0].startPosition;
+			animStart = _entity->_animTable[0].startPosition;
 		}
 
 		Vec3 scale;
 
-		entity->getPosition(&scale);
-		y = animStart.y * scale.y + y;
+		_entity->getPosition(&scale);
+		y = animStart._y * scale._y + y;
 	}
 
 	Vec3 placed(x, y, z);
 
-	entity->setVector(&placed, 0);
-	position = placed;
-	snapshotPosition = placed;
-	lastGoodPosition = placed;
-	tickStartPosition = placed;
+	_entity->setVector(&placed, 0);
+	_position = placed;
+	_snapshotPosition = placed;
+	_lastGoodPosition = placed;
+	_tickStartPosition = placed;
 
-	if (this == world->mainCharacter) {
-		world->cameraChangedFlag = 1;
+	if (this == world->_mainCharacter) {
+		world->_cameraChangedFlag = 1;
 	}
 
 	return 1;
 }
 
 void Character::updateEnergy() {
-	ZeroComicoEngine *engine = g_engine;
-	World *world = &engine->world;
+	World *world = &_engine->_world;
 
-	if ((!world->menuInterface || world->menuInterface->isOpen != 1) && state != 29 && state != 64) {
-		if (addEnergy != -1.0f && (double)++addEnergyTicks > engine->gameTick->ticksPerSecond) {
-			addEnergyTicks = 0;
-			energy = energy + addEnergy;
+	if ((!world->_menuInterface || world->_menuInterface->_isOpen != 1) && _state != 29 && _state != 64) {
+		if (_addEnergy != -1.0f && (double)++_addEnergyTicks > _engine->_gameTick->_ticksPerSecond) {
+			_addEnergyTicks = 0;
+			_energy = _energy + _addEnergy;
 
-			if (energy > maxEnergy) {
-				energy = maxEnergy;
+			if (_energy > _maxEnergy) {
+				_energy = _maxEnergy;
 			}
 		}
 
-		if (energyLevels) {
-			if (energyLevels->count && energyLevels->lastEnergy != energy) {
-				energyLevels->lastEnergy = energy;
+		if (_energyLevels) {
+			if (_energyLevels->_count && _energyLevels->_lastEnergy != _energy) {
+				_energyLevels->_lastEnergy = _energy;
 
-				for (int i = 0; i < energyLevels->count; ++i) {
-					if (energy >= 0.0f && (1.0f - energyLevels->samples[i].level) * maxEnergy >= energy) {
+				for (int i = 0; i < _energyLevels->_count; ++i) {
+					if (_energy >= 0.0f && (1.0f - _energyLevels->_samples[i]._level) * _maxEnergy >= _energy) {
 						float nextLevel;
 
-						if (maxEnergy == 0.0f) {
-							warning("Character::updateEnergy(): maximum energy of character %s is zero", name);
+						if (_maxEnergy == 0.0f) {
+							warning("Character::updateEnergy(): maximum energy of character %s is zero", _name);
 
 							break;
 						}
 
-						energyLevels->currentSample = energyLevels->samples[i].sample;
+						_energyLevels->_currentSample = _energyLevels->_samples[i]._sample;
 
-						if (i + 1 >= energyLevels->count) {
+						if (i + 1 >= _energyLevels->_count) {
 							nextLevel = 1.0f;
 						} else {
-							nextLevel = energyLevels->samples[i + 1].level;
+							nextLevel = _energyLevels->_samples[i + 1]._level;
 						}
 
-						float fraction = 1.0f - energy / maxEnergy;
-						float intervalFrom = energyLevels->samples[i].intervalFrom;
-						float level = energyLevels->samples[i].level;
+						float fraction = 1.0f - _energy / _maxEnergy;
+						float intervalFrom = _energyLevels->_samples[i]._intervalFrom;
+						float level = _energyLevels->_samples[i]._level;
 
 						if (nextLevel - level == 0.0f) {
-							warning("Character::updateEnergy(): energy levels of character %s have the same level", name);
+							warning("Character::updateEnergy(): energy levels of character %s have the same level", _name);
 
 							break;
 						}
 
-						energyLevels->intervalTicks = (int32)(int64)((energyLevels->samples[i].intervalTo - intervalFrom) * ((fraction - level) / (nextLevel - level)) + intervalFrom);
-						energyLevels->intervalTicks = 70 * energyLevels->intervalTicks / 1000;
+						_energyLevels->_intervalTicks = (int32)(int64)((_energyLevels->_samples[i]._intervalTo - intervalFrom) * ((fraction - level) / (nextLevel - level)) + intervalFrom);
+						_energyLevels->_intervalTicks = 70 * _energyLevels->_intervalTicks / 1000;
 					}
 				}
 			}
 
-			if (energy >= 0.0f && ++energyLevels->tickCounter > energyLevels->intervalTicks) {
-				energyLevels->tickCounter -= energyLevels->intervalTicks;
+			if (_energy >= 0.0f && ++_energyLevels->_tickCounter > _energyLevels->_intervalTicks) {
+				_energyLevels->_tickCounter -= _energyLevels->_intervalTicks;
 
-				if (energyLevels->currentSample) {
-					energyLevels->currentSample->playPositioned(0, 2, nullptr);
+				if (_energyLevels->_currentSample) {
+					_energyLevels->_currentSample->playPositioned(0, 2, nullptr);
 				}
 			}
 		}
@@ -2458,7 +2407,7 @@ int Character::sideTowards(Character *other) {
 	Vec3 forward;
 	Vec3 difference;
 
-	entity->getForwardVector(&forward);
+	_entity->getForwardVector(&forward);
 
 	if (!other) {
 		return -1;
@@ -2468,89 +2417,88 @@ int Character::sideTowards(Character *other) {
 	Vec3 otherForward;
 	Vec3 scratch;
 
-	entity->getForwardVector(&ownForward);
-	other->entity->getForwardVector(&otherForward);
+	_entity->getForwardVector(&ownForward);
+	other->_entity->getForwardVector(&otherForward);
 	difference = *Vec3::normalize(&scratch, Vec3::subtract(&scratch, &otherForward, &ownForward));
-	difference.y = 0.0f;
-	forward.y = 0.0f;
+	difference._y = 0.0f;
+	forward._y = 0.0f;
 
 	Vec3 side;
 
 	side = *Vec3::cross(&scratch, &forward, &difference);
 	side = *Vec3::normalize(&scratch, &side);
 
-	return side.y <= 0.0f;
+	return side._y <= 0.0f;
 }
 
 int Character::playFirstAnim() {
-	return entity->playAnim(slots->animIndex[0], 0);
+	return _entity->playAnim(_slots->_animIndex[0], 0);
 }
 
 void Character::destroyOwnedObjects() {
-	delete fighter;
-	fighter = nullptr;
-	delete interfaceObject;
-	interfaceObject = nullptr;
-	delete[] waypoints;
-	waypoints = nullptr;
+	delete _fighter;
+	_fighter = nullptr;
+	delete _interfaceObject;
+	_interfaceObject = nullptr;
+	delete[] _waypoints;
+	_waypoints = nullptr;
 
 	AnimSet *nextSet;
 
-	for (AnimSet *set = static_cast<AnimSet *>(animSets.first); set; set = nextSet) {
-		nextSet = static_cast<AnimSet *>(set->next);
+	for (AnimSet *set = static_cast<AnimSet *>(_animSets._first); set; set = nextSet) {
+		nextSet = static_cast<AnimSet *>(set->_next);
 		delete set;
 	}
 
-	animSets.clear();
+	_animSets.clear();
 
 	GameObject *nextObject;
 
-	for (GameObject *object = static_cast<GameObject *>(objects.first); object; object = nextObject) {
-		nextObject = static_cast<GameObject *>(object->next);
+	for (GameObject *object = static_cast<GameObject *>(_objects._first); object; object = nextObject) {
+		nextObject = static_cast<GameObject *>(object->_next);
 		delete object;
 	}
 
-	objects.clear();
+	_objects.clear();
 
 	Dialog *nextDialog;
 
-	for (Dialog *dialog = static_cast<Dialog *>(dialogs.first); dialog; dialog = nextDialog) {
-		nextDialog = static_cast<Dialog *>(dialog->next);
+	for (Dialog *dialog = static_cast<Dialog *>(_dialogs._first); dialog; dialog = nextDialog) {
+		nextDialog = static_cast<Dialog *>(dialog->_next);
 		dialog->freeLists();
 		delete dialog;
 	}
 
-	dialogs.clear();
+	_dialogs.clear();
 }
 
 int Character::startPushAway() {
-	ZeroComicoEngine *engine = g_engine;
-	World *world = &engine->world;
+	World *world = &_engine->_world;
 
-	if (!entity) {
+	if (!_entity) {
 		return 0;
 	}
 
-	Vec3 a;
+	Vec3 ownPosition;
 	Vec3 otherLastGood;
 	int found = 0;
 
-	entity->getVector(&a, 0);
+	_entity->getVector(&ownPosition, 0);
 
-	for (Character *other = static_cast<Character *>(world->characters.first); other; other = static_cast<Character *>(other->next)) {
-		if (autoWalk && state != 31 && state != 88 && other != this && (other->room == room || (this == world->mainCharacter && other->inMainRoomZone)) && (flags & kFlagAlive) != 0 && state != 64 && other->collisionRange != 0.0f && collisionRange != 0.0f) {
-			Vec3 b;
+	for (Character *other = static_cast<Character *>(world->_characters._first); other; other = static_cast<Character *>(other->_next)) {
+		if (_autoWalk && _state != 31 && _state != 88 && other != this && (other->_room == _room || (this == world->_mainCharacter && other->_inMainRoomZone)) && (_flags & kFlagAlive) != 0 && _state != 64 && other->_collisionRange != 0.0f && _collisionRange != 0.0f) {
+			Vec3 otherPosition;
 			Vec3 difference;
 
-			other->entity->getVector(&b, 0);
-			a.y = b.y;
-			difference = *Vec3::subtract(&difference, &a, &b);
+			other->_entity->getVector(&otherPosition, 0);
+			ownPosition._y = otherPosition._y;
+			difference = *Vec3::subtract(&difference, &ownPosition, &otherPosition);
 
 			float distance = (float)Vec3::length(&difference);
-			float meters = other->collisionRange + collisionRange;
+			float meters = other->_collisionRange + _collisionRange;
 
-			if (engine->metersToUnits(meters) >= distance) {
-				otherLastGood = other->lastGoodPosition;
+			if (_engine->metersToUnits(meters) >= distance) {
+				otherLastGood = other->_lastGoodPosition;
 				found = 1;
 			}
 		}
@@ -2560,68 +2508,67 @@ int Character::startPushAway() {
 		return 0;
 	}
 
-	pushFrames = 10;
-	pushStep = (float)((double)engine->metersToUnits(0.2f) / (double)pushFrames);
+	_pushFrames = 10;
+	_pushStep = (float)((double)_engine->metersToUnits(0.2f) / (double)_pushFrames);
 
 	Vec3 away;
 	Vec3 scratch;
 
-	entity->getVector(&away, 0);
+	_entity->getVector(&away, 0);
 	away = *Vec3::subtract(&scratch, &away, &otherLastGood);
-	away.y = 0.0f;
+	away._y = 0.0f;
 	away = *Vec3::normalize(&scratch, &away);
-	pushDirection = *Vec3::scale(&scratch, &away, -1.0f);
+	_pushDirection = *Vec3::scale(&scratch, &away, -1.0f);
 
 	return 1;
 }
 
 GameObject *Character::findObject(const char *objectName) {
-	return static_cast<GameObject *>(objects.find(objectName));
+	return static_cast<GameObject *>(_objects.find(objectName));
 }
 
 int Character::startDialog(char *dialogName) {
-	Dialog *dialog = static_cast<Dialog *>(dialogs.find(dialogName));
+	Dialog *dialog = static_cast<Dialog *>(_dialogs.find(dialogName));
 
 	if (dialog) {
-		currentDialog = dialog;
-		dialogTicksRef = &sayTicks;
-		currentSentence = static_cast<DialogSentence *>(currentDialog->sentences.first);
-		currentDialog->otherSpeaker = nullptr;
-		currentDialog->lastAnswer = nullptr;
+		_currentDialog = dialog;
+		_dialogTicksRef = &_sayTicks;
+		_currentSentence = static_cast<DialogSentence *>(_currentDialog->_sentences._first);
+		_currentDialog->_otherSpeaker = nullptr;
+		_currentDialog->_lastAnswer = nullptr;
 
-		for (DialogSentence *sentence = currentSentence; sentence && !currentDialog->otherSpeaker; sentence = static_cast<DialogSentence *>(sentence->next)) {
-			if (sentence->speaker != this) {
-				currentDialog->otherSpeaker = sentence->speaker;
+		for (DialogSentence *sentence = _currentSentence; sentence && !_currentDialog->_otherSpeaker; sentence = static_cast<DialogSentence *>(sentence->_next)) {
+			if (sentence->_speaker != this) {
+				_currentDialog->_otherSpeaker = sentence->_speaker;
 			}
 		}
 
 		return 1;
 	}
 
-	g_engine->debugLog->logError("non trovo il dialog %s per il char %s", dialogName, name);
-	currentDialog = nullptr;
+	_engine->_debugLog->logError("non trovo il dialog %s per il char %s", dialogName, _name);
+	_currentDialog = nullptr;
 
 	return 0;
 }
 
 int Character::setDialogTextFromTextTable(char *dialogName, int index, char *tableName, int line) {
-	ZeroComicoEngine *engine = g_engine;
-	Dialog *dialog = static_cast<Dialog *>(dialogs.find(dialogName));
-	TextTable *table = static_cast<TextTable *>(engine->textTableList.find(tableName));
+	Dialog *dialog = static_cast<Dialog *>(_dialogs.find(dialogName));
+	TextTable *table = static_cast<TextTable *>(_engine->_textTableList.find(tableName));
 
 	if (!dialog) {
-		engine->debugLog->logError("Non trovo il dialog %s per il char %s", dialogName, name);
+		_engine->_debugLog->logError("Non trovo il dialog %s per il char %s", dialogName, _name);
 
 		return 0;
 	}
 
 	if (!table) {
-		engine->debugLog->logError("Non trovo la textable %s", tableName);
+		_engine->_debugLog->logError("Non trovo la textable %s", tableName);
 
 		return 0;
 	}
 
-	DialogSentence *sentence = static_cast<DialogSentence *>(dialog->sentences.getWrapped(index));
+	DialogSentence *sentence = static_cast<DialogSentence *>(dialog->_sentences.getWrapped(index));
 
 	if (!sentence) {
 		warning("Character::setDialogTextFromTextTable(): dialog %s has no sentences", dialogName);
@@ -2637,11 +2584,11 @@ int Character::setDialogTextFromTextTable(char *dialogName, int index, char *tab
 		return 0;
 	}
 
-	if (strlen(text) > (size_t)sentence->textLength) {
+	if (strlen(text) > (size_t)sentence->_textLength) {
 		warning("Character::setDialogTextFromTextTable(): line %d of text table %s does not fit in the sentence", line, tableName);
 	}
 
-	Common::strlcpy(sentence->text, text, sentence->textLength + 1);
+	Common::strlcpy(sentence->_text, text, sentence->_textLength + 1);
 
 	return 1;
 }
@@ -2661,20 +2608,19 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 		{ "StayCombat", kFlagStayCombat }
 	};
 
-	ZeroComicoEngine *engine = g_engine;
-	DebugLog *debugLog = engine->debugLog;
-	CharacterCombat *combat = engine->characterCombat;
-	TextStream memoryStream(engine->textContext);
+	DebugLog *debugLog = _engine->_debugLog;
+	CharacterCombat *combat = _engine->_characterCombat;
+	TextStream memoryStream(_engine->_textContext);
 	TextStream *stream = &memoryStream;
 	char token[TextStream::kTokenBufferSize];
 	char value[TextStream::kTokenBufferSize];
 	bool finished = false;
 	int32 result;
-	float ticksPerSecond = engine->gameTick->ticksPerSecond;
+	float ticksPerSecond = _engine->_gameTick->_ticksPerSecond;
 
-	if (!name[0] && characterName) {
-		Common::strlcpy(name, characterName, sizeof(name));
-		Common::strlcpy(nickname, characterName, sizeof(nickname));
+	if (!_name[0] && characterName) {
+		Common::strlcpy(_name, characterName, sizeof(_name));
+		Common::strlcpy(_nickname, characterName, sizeof(_nickname));
 	}
 
 	if (fromMemory) {
@@ -2690,7 +2636,7 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 			break;
 		}
 
-		engine->progressCounter += 4;
+		_engine->_progressCounter += 4;
 
 		if (scumm_stricmp(token, "}") == 0) {
 			finished = true;
@@ -2698,7 +2644,7 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 			continue;
 		}
 
-		if (scumm_stricmp(token, "{") == 0 || (fighter && fighter->returnZeroStub1())) {
+		if (scumm_stricmp(token, "{") == 0) {
 			continue;
 		}
 
@@ -2714,9 +2660,9 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				}
 
 				if (scumm_stricmp(value, "FALSE") != 0 && scumm_stricmp(value, "0") != 0) {
-					flags |= flagKeywords[i].mask;
+					_flags |= flagKeywords[i].mask;
 				} else {
-					flags &= ~flagKeywords[i].mask;
+					_flags &= ~flagKeywords[i].mask;
 				}
 
 				break;
@@ -2734,7 +2680,7 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			Character *target = static_cast<Character *>(world->characters.find(value));
+			Character *target = static_cast<Character *>(world->_characters.find(value));
 
 			if (!target) {
 				return debugLog->logError("Can't find character %s to assign nick name", value);
@@ -2746,11 +2692,11 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			if (strlen(value) >= sizeof(target->nickname)) {
+			if (strlen(value) >= sizeof(target->_nickname)) {
 				warning("Character::parse(): nick name %s is too long", value);
 			}
 
-			Common::strlcpy(target->nickname, value, sizeof(target->nickname));
+			Common::strlcpy(target->_nickname, value, sizeof(target->_nickname));
 
 			int32 red;
 			int32 green;
@@ -2759,12 +2705,12 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 			stream->readInt(&red, 0);
 			stream->readInt(&green, 0);
 			stream->readInt(&blue, 0);
-			stream->readFloat(&target->speechScale, 0);
-			target->speechColor = (red << 16) | (green << 8) | blue | 0xFF000000;
+			stream->readFloat(&target->_speechScale, 0);
+			target->_speechColor = (red << 16) | (green << 8) | blue | 0xFF000000;
 		} else if (scumm_stricmp(token, "sample:") == 0) {
 			int32 slot;
 
-			++engine->progressCounter;
+			++_engine->_progressCounter;
 			stream->readInt(&slot, 0);
 			result = stream->getToken(value);
 
@@ -2772,27 +2718,27 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			Sound *sample = engine->audioManager->findSample(value, 0);
+			Sound *sample = _engine->_audioManager->findSample(value, 0);
 
 			if (sample) {
 				if (slot < 0 || slot >= 16) {
-					warning("Character::parse(): sample slot %d of character %s is out of range", slot, name);
+					warning("Character::parse(): sample slot %d of character %s is out of range", slot, _name);
 				} else {
-					samples[slot] = sample;
+					_samples[slot] = sample;
 				}
 
-				++sampleCount;
+				++_sampleCount;
 			} else {
 				debugLog->logError("Can't find sample %s in scene", value);
 			}
 		} else if (scumm_stricmp(token, "MainPlayer") == 0) {
-			controlType = 0;
+			_controlType = 0;
 		} else if (scumm_stricmp(token, "CPUPlayer") == 0) {
-			controlType = 2;
+			_controlType = 2;
 		} else if (scumm_stricmp(token, "NetPlayer") == 0) {
-			controlType = 1;
+			_controlType = 1;
 		} else if (scumm_stricmp(token, "AutoWalk") == 0) {
-			autoWalk = 1;
+			_autoWalk = 1;
 		} else if (scumm_stricmp(token, "ge_Character") == 0) {
 			result = stream->getToken(value);
 
@@ -2806,9 +2752,9 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			Dialog *dialog = new Dialog();
+			Dialog *dialog = new Dialog(_engine);
 
-			dialogs.append(dialog, value);
+			_dialogs.append(dialog, value);
 
 			if (!dialog->parse(world, this, stream)) {
 				return 0;
@@ -2820,14 +2766,14 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			entity = world->scene->findEntity(value);
+			_entity = world->_scene->findEntity(value);
 
-			if (!entity) {
+			if (!_entity) {
 				return debugLog->logError("Can't find Entity %s", value);
 			}
 
-			entity->playAnim(0, 0);
-			animRecords = entity->buildAnimTable(nullptr, nullptr, 0);
+			_entity->playAnim(0, 0);
+			_animRecords = _entity->buildAnimTable(nullptr, nullptr, 0);
 		} else if (scumm_stricmp(token, "AnimSet") == 0) {
 			result = stream->getToken(value);
 
@@ -2835,11 +2781,11 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			AnimSet *set = static_cast<AnimSet *>(animSets.find(value));
+			AnimSet *set = static_cast<AnimSet *>(_animSets.find(value));
 
 			if (!set) {
 				set = new AnimSet(value);
-				animSets.append(set, nullptr);
+				_animSets.append(set, nullptr);
 			}
 
 			result = stream->getToken(value);
@@ -2858,16 +2804,16 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			AnimSet *set = static_cast<AnimSet *>(animSets.find(value));
+			AnimSet *set = static_cast<AnimSet *>(_animSets.find(value));
 
 			if (!set) {
 				return debugLog->logError("Can't find AnimSet %s", value);
 			}
 
-			entity = set->entity;
-			slots = set->slots;
-			animRecords = static_cast<AnimTableEntry *>(set->animRecords);
-			animSet = set;
+			_entity = set->_entity;
+			_slots = set->_slots;
+			_animRecords = static_cast<AnimTableEntry *>(set->_animRecords);
+			_animSet = set;
 		} else if (scumm_stricmp(token, "start:") == 0) {
 			result = stream->getToken(value);
 
@@ -2875,9 +2821,9 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			startAnimIndex = entity->findAnimIndex(value);
+			_startAnimIndex = _entity->findAnimIndex(value);
 
-			if (startAnimIndex < 0) {
+			if (_startAnimIndex < 0) {
 				return debugLog->logError("Cant enum anim %s in character %s", value, token);
 			}
 		} else if (scumm_stricmp(token, "LabialSequence:") == 0) {
@@ -2887,9 +2833,9 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 			stream->getToken(value);
 
 			if (index < 0 || index >= 16) {
-				warning("Character::parse(): sequence index %d of character %s is out of range", index, name);
+				warning("Character::parse(): sequence index %d of character %s is out of range", index, _name);
 			} else {
-				faceSequences[index] = static_cast<GenericArray *>(world->genericArrays.find(value));
+				_faceSequences[index] = static_cast<GenericArray *>(world->_genericArrays.find(value));
 			}
 		} else if (scumm_stricmp(token, "MorphSequence:") == 0) {
 			int32 index;
@@ -2898,9 +2844,9 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 			stream->getToken(value);
 
 			if (index < 0 || index >= 16) {
-				warning("Character::parse(): sequence index %d of character %s is out of range", index, name);
+				warning("Character::parse(): sequence index %d of character %s is out of range", index, _name);
 			} else {
-				morphSequences[index] = static_cast<GenericArray *>(world->genericArrays.find(value));
+				_morphSequences[index] = static_cast<GenericArray *>(world->_genericArrays.find(value));
 			}
 		} else if (scumm_stricmp(token, "TextureFILM:") == 0) {
 			int32 index;
@@ -2914,19 +2860,19 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 			}
 
 			if ((uint32)index < 8) {
-				if (!faceLayer) {
-					warning("Character::parse(): character %s has no face layer for a film texture", name);
+				if (!_faceLayer) {
+					warning("Character::parse(): character %s has no face layer for a film texture", _name);
 				} else {
-					filmTextures[index] = faceLayer->loadTexture(value, 1, 1);
+					_filmTextures[index] = _faceLayer->loadTexture(value, 1, 1);
 				}
 			}
 
 			stream->readInt(&frames, 0);
 
 			if ((uint32)index < 8) {
-				filmFrames[index] = frames;
+				_filmFrames[index] = frames;
 			} else {
-				warning("Character::parse(): film texture index %d of character %s is out of range", index, name);
+				warning("Character::parse(): film texture index %d of character %s is out of range", index, _name);
 			}
 		} else if (scumm_stricmp(token, "TextureFace:") == 0) {
 			result = stream->getToken(value);
@@ -2935,7 +2881,7 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			faceLayer = world->scene->getLayer(value, 8, &faceLayer);
+			_faceLayer = world->_scene->getLayer(value, 8, &_faceLayer);
 		} else if (scumm_stricmp(token, "TextureBody:") == 0) {
 			result = stream->getToken(value);
 
@@ -2943,7 +2889,7 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			bodyLayer = world->scene->getLayer(value, 8, &bodyLayer);
+			_bodyLayer = world->_scene->getLayer(value, 8, &_bodyLayer);
 		} else if (scumm_stricmp(token, "place:") == 0) {
 			result = stream->getToken(value);
 
@@ -2957,7 +2903,7 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			room = world->findRoom(value);
+			_room = world->findRoom(value);
 		} else if (scumm_stricmp(token, "object") == 0) {
 			result = stream->getToken(value);
 
@@ -2968,19 +2914,19 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 			GameObject *object = findObject(value);
 
 			if (!object) {
-				object = new GameObject(value);
-				objects.append(object, nullptr);
+				object = new GameObject(_engine, value);
+				_objects.append(object, nullptr);
 			}
 
 			if (!object->parse(this, stream, 0)) {
 				return 0;
 			}
 
-			for (NamedNode *node = world->characters.first; node; node = node->next) {
+			for (NamedNode *node = world->_characters._first; node; node = node->_next) {
 				Character *other = static_cast<Character *>(node);
 
-				if (object->entity && object->entity == other->entity) {
-					object->owner = other;
+				if (object->_entity && object->_entity == other->_entity) {
+					object->_owner = other;
 				}
 			}
 		} else if (scumm_stricmp(token, "interface") == 0) {
@@ -2990,48 +2936,48 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			interfaceObject = new Interface(value);
+			_interfaceObject = new Interface(value, _engine);
 
-			if (!interfaceObject->parse(world, this, stream)) {
+			if (!_interfaceObject->parse(world, this, stream)) {
 				return 0;
 			}
 		} else if (scumm_stricmp(token, "initialize:") == 0) {
-			initializeCode.clear();
+			_initializeCode.clear();
 
-			if (!initializeCode.compile(stream, &engine->world, this, "end", 3)) {
+			if (!_initializeCode.compile(stream, &_engine->_world, this, "end", 3)) {
 				return debugLog->logError("Error Compiling Code");
 			}
 		} else if (scumm_stricmp(token, "LightOnTop") == 0) {
-			lightOnTop = world->scene->findEntity("ge_LightOnTop");
+			_lightOnTop = world->_scene->findEntity("ge_LightOnTop");
 
-			if (!lightOnTop) {
+			if (!_lightOnTop) {
 				return debugLog->logError("Can't find Shadow on top entity %s", "ge_LightOnTop");
 			}
 		} else if (scumm_stricmp(token, "TakeABreathStart:") == 0) {
 			float seconds;
 
 			stream->readFloat(&seconds, 0);
-			takeABreathStart = (float)((double)seconds * (double)ticksPerSecond);
+			_takeABreathStart = (float)((double)seconds * (double)ticksPerSecond);
 		} else if (scumm_stricmp(token, "TakeABreathMax:") == 0) {
 			float seconds;
 
 			stream->readFloat(&seconds, 0);
-			takeABreathMax = (float)((double)seconds * (double)ticksPerSecond);
+			_takeABreathMax = (float)((double)seconds * (double)ticksPerSecond);
 		} else if (scumm_stricmp(token, "TakeABreathIncRun:") == 0) {
 			float seconds;
 
 			stream->readFloat(&seconds, 0);
-			takeABreathIncRun = (float)((double)seconds * (double)ticksPerSecond);
+			_takeABreathIncRun = (float)((double)seconds * (double)ticksPerSecond);
 		} else if (scumm_stricmp(token, "TakeABreathIncRest:") == 0) {
 			float seconds;
 
 			stream->readFloat(&seconds, 0);
-			takeABreathIncRest = (float)((double)seconds * (double)ticksPerSecond);
+			_takeABreathIncRest = (float)((double)seconds * (double)ticksPerSecond);
 		} else if (scumm_stricmp(token, "Energy:") == 0) {
-			stream->readFloat(&maxEnergy, 0);
-			energy = maxEnergy;
+			stream->readFloat(&_maxEnergy, 0);
+			_energy = _maxEnergy;
 		} else if (scumm_stricmp(token, "HealthCriticalLevel:") == 0) {
-			stream->readFloat(&healthCriticalLevel, 0);
+			stream->readFloat(&_healthCriticalLevel, 0);
 		} else if (scumm_stricmp(token, "PathPoly:") == 0) {
 			result = stream->getToken(value);
 
@@ -3039,23 +2985,23 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel caricare il path polygon %d", result);
 			}
 
-			pathPoly = static_cast<Polygon *>(world->polygons.find(value));
+			_pathPoly = static_cast<Polygon *>(world->_polygons.find(value));
 
-			if (!pathPoly) {
-				debugLog->logError("Can't enum path polygon %s for character %s", value, name);
+			if (!_pathPoly) {
+				debugLog->logError("Can't enum path polygon %s for character %s", value, _name);
 			}
 		} else if (scumm_stricmp(token, "CloneEntityFrom:") == 0) {
-			engine->progressCounter += 100;
+			_engine->_progressCounter += 100;
 			result = stream->getToken(value);
 
 			if (result < 0) {
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			Entity *sourceEntity = world->scene->findEntity(value);
+			Entity *sourceEntity = world->_scene->findEntity(value);
 
 			if (!sourceEntity) {
-				return debugLog->logError("Can't find source entity to clone in character %s", name);
+				return debugLog->logError("Can't find source entity to clone in character %s", _name);
 			}
 
 			result = stream->getToken(value);
@@ -3064,68 +3010,68 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			if (!world->scene->findEntity(value)) {
+			if (!world->_scene->findEntity(value)) {
 				const char *prefix = NamedNode::namePrefix(value);
 
-				if (!world->scene->createObject(sourceEntity->dllObject, prefix, nullptr)) {
-					return debugLog->logError("Can't clone entity %s with new prefix %s in character %s", sourceEntity->getName(), prefix, name);
+				if (!world->_scene->createObject(sourceEntity->_dllObject, prefix, nullptr)) {
+					return debugLog->logError("Can't clone entity %s with new prefix %s in character %s", sourceEntity->getName(), prefix, _name);
 				}
 			}
 		} else if (scumm_stricmp(token, "AttackDelay:") == 0) {
-			stream->readInt(&attackDelayMin, 0);
-			stream->readInt(&attackDelayMax, 0);
+			stream->readInt(&_attackDelayMin, 0);
+			stream->readInt(&_attackDelayMax, 0);
 		} else if (scumm_stricmp(token, "AttackJump:") == 0) {
-			stream->readInt(&attackJumpMin, 0);
-			stream->readInt(&attackJumpMax, 0);
+			stream->readInt(&_attackJumpMin, 0);
+			stream->readInt(&_attackJumpMax, 0);
 		} else if (scumm_stricmp(token, "AttackPause:") == 0) {
-			stream->readInt(&attackPauseMin, 0);
-			stream->readInt(&attackPauseMax, 0);
+			stream->readInt(&_attackPauseMin, 0);
+			stream->readInt(&_attackPauseMax, 0);
 		} else if (scumm_stricmp(token, "AttackPauseLength:") == 0) {
-			stream->readInt(&attackPauseLengthMin, 0);
-			stream->readInt(&attackPauseLengthMax, 0);
+			stream->readInt(&_attackPauseLengthMin, 0);
+			stream->readInt(&_attackPauseLengthMax, 0);
 		} else if (scumm_stricmp(token, "AddJumpRange:") == 0) {
-			stream->readFloat(&addJumpRange, 0);
+			stream->readFloat(&_addJumpRange, 0);
 		} else if (scumm_stricmp(token, "JumpLength:") == 0) {
-			stream->readFloat(&jumpLength, 0);
+			stream->readFloat(&_jumpLength, 0);
 		} else if (scumm_stricmp(token, "BaseJumpLength:") == 0) {
-			stream->readFloat(&baseJumpLength, 0);
+			stream->readFloat(&_baseJumpLength, 0);
 		} else if (scumm_stricmp(token, "JumpDelay:") == 0) {
-			stream->readInt(&jumpDelayMin, 0);
-			stream->readInt(&jumpDelayMax, 0);
+			stream->readInt(&_jumpDelayMin, 0);
+			stream->readInt(&_jumpDelayMax, 0);
 		} else if (scumm_stricmp(token, "PowerMul:") == 0) {
-			stream->readFloat(&powerMul, 0);
+			stream->readFloat(&_powerMul, 0);
 		} else if (scumm_stricmp(token, "ControlCode:") == 0) {
-			controlCode.clear();
+			_controlCode.clear();
 
-			if (!controlCode.compile(stream, &engine->world, this, "end", 2)) {
-				return debugLog->logError("Error compiling control code for character %s", name);
+			if (!_controlCode.compile(stream, &_engine->_world, this, "end", 2)) {
+				return debugLog->logError("Error compiling control code for character %s", _name);
 			}
 		} else if (scumm_stricmp(token, "CollisionRange:") == 0) {
-			stream->readFloat(&collisionRange, 0);
+			stream->readFloat(&_collisionRange, 0);
 		} else if (scumm_stricmp(token, "AttackRange:") == 0) {
-			stream->readFloat(&attackRange, 0);
+			stream->readFloat(&_attackRange, 0);
 		} else if (scumm_stricmp(token, "PathRange:") == 0) {
-			stream->readFloat(&pathRange, 0);
+			stream->readFloat(&_pathRange, 0);
 		} else if (scumm_stricmp(token, "RunPathIncAngle:") == 0) {
 			float degrees;
 
 			stream->readFloat(&degrees, 0);
-			runPathIncAngle = (float)((double)(float)((double)degrees * 3.141592653589793) / 180.0);
+			_runPathIncAngle = (float)((double)(float)((double)degrees * 3.141592653589793) / 180.0);
 		} else if (scumm_stricmp(token, "EnergyLevel") == 0) {
-			if (!energyLevels) {
-				energyLevels = new EnergySampleList();
+			if (!_energyLevels) {
+				_energyLevels = new EnergySampleList();
 			}
 
-			EnergySample unusedSample;
-			EnergySample *levelSample = &unusedSample;
+			EnergySample overflowSample;
+			EnergySample *levelSample = &overflowSample;
 
-			if (energyLevels->count < 8) {
-				levelSample = &energyLevels->samples[energyLevels->count];
+			if (_energyLevels->_count < 8) {
+				levelSample = &_energyLevels->_samples[_energyLevels->_count];
 			} else {
-				warning("Character::parse(): too many energy levels for character %s", name);
+				warning("Character::parse(): too many energy levels for character %s", _name);
 			}
 
-			stream->readFloat(&levelSample->level, 0);
+			stream->readFloat(&levelSample->_level, 0);
 			result = stream->getToken(value);
 
 			if (result < 0) {
@@ -3133,93 +3079,93 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 			}
 
 			if (scumm_stricmp(value, "none") != 0) {
-				levelSample->sample = engine->audioManager->findSample(value, 0);
+				levelSample->_sample = _engine->_audioManager->findSample(value, 0);
 
-				if (!levelSample->sample) {
-					debugLog->logError("Can't find sample %s for character %s", value, name);
+				if (!levelSample->_sample) {
+					debugLog->logError("Can't find sample %s for character %s", value, _name);
 				}
 			} else {
-				levelSample->sample = nullptr;
+				levelSample->_sample = nullptr;
 			}
 
-			stream->readFloat(&levelSample->intervalFrom, 0);
-			stream->readFloat(&levelSample->intervalTo, 0);
+			stream->readFloat(&levelSample->_intervalFrom, 0);
+			stream->readFloat(&levelSample->_intervalTo, 0);
 
-			if (energyLevels->count < 8) {
-				++energyLevels->count;
+			if (_energyLevels->_count < 8) {
+				++_energyLevels->_count;
 			}
 		} else if (scumm_stricmp(token, "AddEnergy:") == 0) {
-			stream->readFloat(&addEnergy, 0);
+			stream->readFloat(&_addEnergy, 0);
 		} else if (scumm_stricmp(token, "NoJump") == 0) {
-			noJump = 1;
+			_noJump = 1;
 		} else if (scumm_stricmp(token, "StandbyTicks:") == 0) {
 			float seconds;
 
 			stream->readFloat(&seconds, 0);
-			standbyTicksMin = (int)(int64)(float)((double)seconds * (double)ticksPerSecond);
+			_standbyTicksMin = (int)(int64)(float)((double)seconds * (double)ticksPerSecond);
 			stream->readFloat(&seconds, 0);
-			standbyTicksRange = (int)(int64)(float)((double)seconds * (double)ticksPerSecond);
-			nextStandbyTime = (int)(int64)(float)(engine->frand() * (double)standbyTicksRange) + standbyTicksMin;
+			_standbyTicksRange = (int)(int64)(float)((double)seconds * (double)ticksPerSecond);
+			_nextStandbyTime = (int)(int64)(float)(_engine->frand() * (double)_standbyTicksRange) + _standbyTicksMin;
 		} else if (scumm_stricmp(token, "SkipHitSample:") == 0) {
-			stream->readFloat(&skipHitSample, 0);
+			stream->readFloat(&_skipHitSample, 0);
 		} else if (scumm_stricmp(token, "SkipHitJump:") == 0) {
-			stream->readFloat(&skipHitJump, 0);
+			stream->readFloat(&_skipHitJump, 0);
 		}
 	}
 
 	if (isNew) {
-		world->characters.append(this, nullptr);
+		world->_characters.append(this, nullptr);
 
-		if (!controlType || controlType == 2) {
-			flags |= kFlagAlive;
+		if (!_controlType || _controlType == 2) {
+			_flags |= kFlagAlive;
 		}
 
-		if (engine->verboseParsing) {
-			for (NamedNode *node = animSets.first; node; node = node->next) {
+		if (_engine->_verboseParsing) {
+			for (NamedNode *node = _animSets._first; node; node = node->_next) {
 				AnimSet *set = static_cast<AnimSet *>(node);
-				AnimTableEntry *records = static_cast<AnimTableEntry *>(set->animRecords);
+				AnimTableEntry *records = static_cast<AnimTableEntry *>(set->_animRecords);
 
 				if (!records) {
 					return 1;
 				}
 
-				debugLog->logError("CHARACTER %s ANIM TABLE", name);
+				debugLog->logError("CHARACTER %s ANIM TABLE", _name);
 
 				for (int i = 0; records[i].animation; ++i) {
-					debugLog->logError("[%d] %s frames %d len %f / %s ", i, records[i].animation->name, records[i].frameCount, (double)records[i].distance, records[i].direction.toString());
+					debugLog->logError("[%d] %s frames %d len %f / %s ", i, records[i].animation->_name, records[i].frameCount, (double)records[i].distance, records[i].direction.toString());
 					debugLog->logError("\topos: %s ", records[i].startPosition.toString());
 					debugLog->logError("\torot: %s ", records[i].forward.toString());
 				}
 			}
 		}
 
-		if (startAnimIndex >= 0) {
-			AnimTableEntry *record = &static_cast<AnimTableEntry *>(animRecords)[startAnimIndex];
+		if (_startAnimIndex >= 0) {
+			AnimTableEntry *record = &static_cast<AnimTableEntry *>(_animRecords)[_startAnimIndex];
 
-			position.x = record->startPosition.x;
-			position.y = record->startPosition.y;
-			position.z = record->startPosition.z;
-			entity->setVector(&record->startPosition, 0);
-			entity->setMatrix(3, &record->startMatrix);
+			_position._x = record->startPosition._x;
+			_position._y = record->startPosition._y;
+			_position._z = record->startPosition._z;
+			_entity->setVector(&record->startPosition, 0);
+			_entity->setMatrix(3, &record->startMatrix);
 		}
 
-		setPlace(room);
-		combat->textTableStandBy = static_cast<TextTable *>(engine->textTableList.find("STAND_BY"));
+		setPlace(_room);
+		combat->_textTableStandBy = static_cast<TextTable *>(_engine->_textTableList.find("STAND_BY"));
 
-		if (combat->textTableStandBy) {
-			combat->textTableStandBy->rewind();
+		if (combat->_textTableStandBy) {
+			combat->_textTableStandBy->rewind();
 		}
 
-		combat->textTableNullExamineDo = static_cast<TextTable *>(engine->textTableList.find("NULLEXAMINEDO"));
+		combat->_textTableNullExamineDo = static_cast<TextTable *>(_engine->_textTableList.find("NULLEXAMINEDO"));
 
-		if (combat->textTableNullExamineDo) {
-			combat->textTableNullExamineDo->rewind();
+		if (combat->_textTableNullExamineDo) {
+			combat->_textTableNullExamineDo->rewind();
 		}
 
-		combat->textTableNullExamineWithObj = static_cast<TextTable *>(engine->textTableList.find("NULLEXAMINEWITHOBJ"));
+		combat->_textTableNullExamineWithObj = static_cast<TextTable *>(_engine->_textTableList.find("NULLEXAMINEWITHOBJ"));
 
-		if (combat->textTableNullExamineWithObj) {
-			combat->textTableNullExamineWithObj->rewind();
+		if (combat->_textTableNullExamineWithObj) {
+			combat->_textTableNullExamineWithObj->rewind();
 		}
 	}
 
@@ -3229,13 +3175,13 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 Vec3 *Character::getDialogLookPoint(Vec3 *out, int *flag) {
 	Vec3 point;
 
-	*flag = animSet && animSet->lookAtName[0];
+	*flag = _animSet && _animSet->_lookAtName[0];
 
 	if (*flag) {
-		entity->getChildVector(animSet->lookAtName, &point);
+		_entity->getChildVector(_animSet->_lookAtName, &point);
 	} else {
-		entity->getVector(&point, 0);
-		point.y = g_engine->metersToUnits(0.69999999f) + point.y;
+		_entity->getVector(&point, 0);
+		point._y = _engine->metersToUnits(0.69999999f) + point._y;
 	}
 
 	*out = point;
@@ -3244,16 +3190,15 @@ Vec3 *Character::getDialogLookPoint(Vec3 *out, int *flag) {
 }
 
 void Character::updateCpu() {
-	ZeroComicoEngine *engine = g_engine;
-	World *world = &engine->world;
-	Character *mainCharacter = world->mainCharacter;
+	World *world = &_engine->_world;
+	Character *mainCharacter = world->_mainCharacter;
 
-	if (!entity) {
+	if (!_entity) {
 		return;
 	}
 
-	if ((flags & kFlagAlive) == 0) {
-		aggressive = 0;
+	if ((_flags & kFlagAlive) == 0) {
+		_aggressive = 0;
 
 		return;
 	}
@@ -3261,232 +3206,232 @@ void Character::updateCpu() {
 	if (!mainCharacter) {
 		warning("Character::updateCpu(): no main character");
 
-		aggressive = 0;
+		_aggressive = 0;
 
 		return;
 	}
 
-	if (room != mainCharacter->room && !inMainRoomZone) {
-		aggressive = 0;
+	if (_room != mainCharacter->_room && !_inMainRoomZone) {
+		_aggressive = 0;
 
 		return;
 	}
 
-	if (inMainRoomZone) {
-		if (state != 64 && state != 31 && entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots->animIndex[0], 0);
+	if (_inMainRoomZone) {
+		if (_state != 64 && _state != 31 && _entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots->_animIndex[0], 0);
 		}
 
 		return;
 	}
 
 	int frame;
-	int animPosition = entity->getAnimPosition(&frame);
+	int animPosition = _entity->getAnimPosition(&frame);
 
-	if (sensorState != state) {
-		sensorState = -1;
-		sensorCounterA = 0;
-		sensorCounterB = 0;
+	if (_sensorState != _state) {
+		_sensorState = -1;
+		_lastHitSensor = 0;
+		_lastTargetSensor = 0;
 	}
 
-	distanceToMain = distanceToTargetPosition(mainCharacter);
+	_distanceToMain = distanceToTargetPosition(mainCharacter);
 
-	if (distanceToMain == -1.0f) {
+	if (_distanceToMain == -1.0f) {
 		return;
 	}
 
-	if (animPosition != sensorAnimIndex) {
-		hideSensorSet(&animSet->defaultEvents);
-		hideSensorSet(&animSet->animEventLists[sensorAnimIndex]);
-		sensorAnimIndex = animPosition;
+	if (animPosition != _sensorAnimIndex) {
+		hideSensorSet(&_animSet->_defaultEvents);
+		hideSensorSet(&_animSet->_animEventLists[_sensorAnimIndex]);
+		_sensorAnimIndex = animPosition;
 	}
 
-	if (state != 64 && state != 31) {
-		updateSensorSetVisibility(&animSet->defaultEvents, frame);
-		updateSensorSetVisibility(&animSet->animEventLists[animPosition], frame);
+	if (_state != 64 && _state != 31) {
+		updateSensorSetVisibility(&_animSet->_defaultEvents, frame);
+		updateSensorSetVisibility(&_animSet->_animEventLists[animPosition], frame);
 	}
 
-	if ((interfaceObject && interfaceObject->isOpen) || (world->menuInterface && world->menuInterface->isOpen)) {
+	if ((_interfaceObject && _interfaceObject->_isOpen) || (world->_menuInterface && world->_menuInterface->_isOpen)) {
 		return;
 	}
 
-	if (controlCode.first) {
-		while (controlCode.run()) {
+	if (_controlCode._first) {
+		while (_controlCode.run()) {
 		}
 	}
 
-	pushingCount = 0;
-	pushAccumulated.x = 0.0f;
-	pushAccumulated.y = 0.0f;
-	pushAccumulated.z = 0.0f;
+	_pushingCount = 0;
+	_pushAccumulated._x = 0.0f;
+	_pushAccumulated._y = 0.0f;
+	_pushAccumulated._z = 0.0f;
 
-	if (pushFrames) {
-		--pushFrames;
+	if (_pushFrames) {
+		--_pushFrames;
 	}
 
-	seesMain = canSee(mainCharacter);
+	_seesMain = canSee(mainCharacter);
 
-	if (state) {
-		idleTicks = 0;
+	if (_state) {
+		_idleTicks = 0;
 	}
 
-	if (state == 64 || state == 31 || engine->metersToUnits(2.0f) <= distanceToMain || !autoWalk) {
-		if (state == 64 || state == 31 || engine->metersToUnits(4.0f) < distanceToMain || !autoWalk) {
-			aggressive = 0;
+	if (_state == 64 || _state == 31 || _engine->metersToUnits(2.0f) <= _distanceToMain || !_autoWalk) {
+		if (_state == 64 || _state == 31 || _engine->metersToUnits(4.0f) < _distanceToMain || !_autoWalk) {
+			_aggressive = 0;
 		}
 	} else {
-		aggressive = 1;
+		_aggressive = 1;
 	}
 
-	if (autoWalk && mainCharacter->attackKeyAccepted && state != 64 && state != 31) {
-		if (attackKeyAccepted > attackReactionLimit) {
-			float jumpReach = attackRange + addJumpRange;
+	if (_autoWalk && mainCharacter->_attackKeyAccepted && _state != 64 && _state != 31) {
+		if (_attackKeyAccepted > _attackReactionLimit) {
+			float jumpReach = _attackRange + _addJumpRange;
 
-			if (engine->metersToUnits(jumpReach) > distanceToMain) {
-				attackKeyAccepted = 0;
-				pushFrames = 15;
-				pushStep = (float)((double)engine->metersToUnits(jumpLength) / (double)pushFrames);
+			if (_engine->metersToUnits(jumpReach) > _distanceToMain) {
+				_attackKeyAccepted = 0;
+				_pushFrames = 15;
+				_pushStep = (float)((double)_engine->metersToUnits(_jumpLength) / (double)_pushFrames);
 
 				Vec3 forward;
 				Vec3 scratch;
 
-				entity->getForwardVector(&forward);
-				pushDirection = *Vec3::scale(&scratch, &forward, -1.0f);
+				_entity->getForwardVector(&forward);
+				_pushDirection = *Vec3::scale(&scratch, &forward, -1.0f);
 
-				int attackIndex = (int)(int64)(float)(engine->frand() * (double)animSet->attackCount);
+				int attackIndex = (int)(int64)(float)(_engine->frand() * (double)_animSet->_attackCount);
 
-				attackDelayCounter = (int32)(int64)(float)(engine->frand() * (double)(attackDelayMax - attackDelayMin)) + attackDelayMin;
+				_attackDelayCounter = (int32)(int64)(float)(_engine->frand() * (double)(_attackDelayMax - _attackDelayMin)) + _attackDelayMin;
 
 				if (attackIndex + 92 >= 100) {
-					warning("Character::updateCpu(): attack animation %d of character %s is out of range", attackIndex, name);
+					warning("Character::updateCpu(): attack animation %d of character %s is out of range", attackIndex, _name);
 				} else {
-					playStateAnim(this, slots[attackIndex + 92].animIndex[0], attackIndex + 92);
+					playStateAnim(this, _slots[attackIndex + 92]._animIndex[0], attackIndex + 92);
 				}
 			}
 		}
 
-		++attackKeyAccepted;
+		++_attackKeyAccepted;
 	}
 
-	if (jumpDelayCounter > 0) {
-		--jumpDelayCounter;
+	if (_jumpDelayCounter > 0) {
+		--_jumpDelayCounter;
 	}
 
-	switch (state) {
+	switch (_state) {
 	case 0:
-		if (autoWalk) {
-			if (engine->metersToUnits(pathRange) <= distanceToMain || engine->metersToUnits(attackRange) >= distanceToMain) {
-				if (engine->metersToUnits(pathRange) <= distanceToMain && pathPoly) {
-					if (!pathPoly->pointCount) {
+		if (_autoWalk) {
+			if (_engine->metersToUnits(_pathRange) <= _distanceToMain || _engine->metersToUnits(_attackRange) >= _distanceToMain) {
+				if (_engine->metersToUnits(_pathRange) <= _distanceToMain && _pathPoly) {
+					if (!_pathPoly->_pointCount) {
 						break;
 					}
 
-					float pathX = pathPoly->points[0].x;
-					float pathY = pathPoly->points[0].y;
-					float pathZ = pathPoly->points[0].z;
+					float pathX = _pathPoly->_points[0]._x;
+					float pathY = _pathPoly->_points[0]._y;
+					float pathZ = _pathPoly->_points[0]._z;
 
-					walkSlot = 10;
-					state = 88;
-					turnPending = 1;
-					nextState = 91;
-					entity->playAnim(0, 0);
+					_walkSlot = 10;
+					_state = 88;
+					_turnPending = 1;
+					_nextState = 91;
+					_entity->playAnim(0, 0);
 					startPath(pathX, pathY, pathZ, 0);
 				}
-			} else if (seesMain) {
-				state = 10;
+			} else if (_seesMain) {
+				_state = 10;
 			} else {
 				Vec3 mainPosition;
 				Vec3 ownPosition;
 
-				mainCharacter->entity->getVector(&mainPosition, 0);
-				entity->getVector(&ownPosition, 0);
+				mainCharacter->_entity->getVector(&mainPosition, 0);
+				_entity->getVector(&ownPosition, 0);
 
 				if (isPointInsideRoom(mainPosition) && isPointInsideRoom(ownPosition)) {
-					walkSlot = 10;
-					state = 88;
-					turnPending = 1;
-					entity->playAnim(0, 0);
-					startPath(mainPosition.x, mainPosition.y, mainPosition.z, 0);
+					_walkSlot = 10;
+					_state = 88;
+					_turnPending = 1;
+					_entity->playAnim(0, 0);
+					startPath(mainPosition._x, mainPosition._y, mainPosition._z, 0);
 				}
 			}
 		}
 
-		if (autoWalk) {
-			if (engine->metersToUnits(attackRange) >= distanceToMain) {
-				if (mainCharacter->state == 64) {
-					if (entity->getAnimStatus() != 2) {
-						playStateAnim(this, slots->animIndex[0], 0);
+		if (_autoWalk) {
+			if (_engine->metersToUnits(_attackRange) >= _distanceToMain) {
+				if (mainCharacter->_state == 64) {
+					if (_entity->getAnimStatus() != 2) {
+						playStateAnim(this, _slots->_animIndex[0], 0);
 					}
 				} else {
 					Vec3 mainPosition;
 
-					mainCharacter->entity->getVector(&mainPosition, 0);
+					mainCharacter->_entity->getVector(&mainPosition, 0);
 
-					float turnLimit = (float)((double)(float)(animSet->turnSpeedStop * 3.141592653589793) / 180.0);
+					float turnLimit = (float)((double)(float)(_animSet->_turnSpeedStop * 3.141592653589793) / 180.0);
 
-					turnTowardLimited(mainPosition.x, mainPosition.y, mainPosition.z, turnLimit);
+					turnTowardLimited(mainPosition._x, mainPosition._y, mainPosition._z, turnLimit);
 
-					if (attackDelayCounter > 0) {
-						--attackDelayCounter;
+					if (_attackDelayCounter > 0) {
+						--_attackDelayCounter;
 					}
 
-					if (attackPauseCounter) {
-						if (entity->getAnimStatus() != 2) {
-							playStateAnim(this, slots->animIndex[0], 0);
+					if (_attackPauseCounter) {
+						if (_entity->getAnimStatus() != 2) {
+							playStateAnim(this, _slots->_animIndex[0], 0);
 						}
 
-						if (--attackPauseCounter < 0) {
-							attackPauseCounter = 0;
+						if (--_attackPauseCounter < 0) {
+							_attackPauseCounter = 0;
 						}
-					} else if ((attackDelayCounter <= 1 || slots->animIndex[0] == -1) && !engine->busyThisTick && (animSet->attackCount || slots[82].animIndex[0] != -1)) {
-						int pause = (int)(int64)(float)(engine->frand() * (double)(attackPauseMax - attackPauseMin)) + attackPauseMin;
+					} else if ((_attackDelayCounter <= 1 || _slots->_animIndex[0] == -1) && !_engine->_busyThisTick && (_animSet->_attackCount || _slots[82]._animIndex[0] != -1)) {
+						int pause = (int)(int64)(float)(_engine->frand() * (double)(_attackPauseMax - _attackPauseMin)) + _attackPauseMin;
 
-						if (pause == attackPauseMin) {
-							playStateAnim(this, slots->animIndex[0], 0);
-							attackPauseCounter = (int32)(int64)(float)(engine->frand() * (double)(attackPauseLengthMax - attackPauseLengthMin)) + attackPauseLengthMin;
+						if (pause == _attackPauseMin) {
+							playStateAnim(this, _slots->_animIndex[0], 0);
+							_attackPauseCounter = (int32)(int64)(float)(_engine->frand() * (double)(_attackPauseLengthMax - _attackPauseLengthMin)) + _attackPauseLengthMin;
 						} else {
-							int attackIndex = (int)(int64)(float)(engine->frand() * (double)animSet->attackCount);
+							int attackIndex = (int)(int64)(float)(_engine->frand() * (double)_animSet->_attackCount);
 
-							attackDelayCounter = (int32)(int64)(float)(engine->frand() * (double)(attackDelayMax - attackDelayMin)) + attackDelayMin;
+							_attackDelayCounter = (int32)(int64)(float)(_engine->frand() * (double)(_attackDelayMax - _attackDelayMin)) + _attackDelayMin;
 
 							if (attackIndex + 92 >= 100) {
-								warning("Character::updateCpu(): attack animation %d of character %s is out of range", attackIndex, name);
+								warning("Character::updateCpu(): attack animation %d of character %s is out of range", attackIndex, _name);
 							} else {
-								playStateAnim(this, slots[attackIndex + 92].animIndex[0], attackIndex + 92);
+								playStateAnim(this, _slots[attackIndex + 92]._animIndex[0], attackIndex + 92);
 							}
 
-							if (baseJumpLength > 0.0f && !noJump) {
+							if (_baseJumpLength > 0.0f && !_noJump) {
 								Vec3 forward;
 								Vec3 scratch;
 
-								pushFrames = 10;
-								pushStep = (float)((double)engine->metersToUnits(baseJumpLength) / (double)pushFrames);
-								entity->getForwardVector(&forward);
-								pushDirection = *Vec3::scale(&scratch, &forward, -1.0f);
+								_pushFrames = 10;
+								_pushStep = (float)((double)_engine->metersToUnits(_baseJumpLength) / (double)_pushFrames);
+								_entity->getForwardVector(&forward);
+								_pushDirection = *Vec3::scale(&scratch, &forward, -1.0f);
 							}
 						}
-					} else if (entity->getAnimStatus() != 2) {
-						playStateAnim(this, slots->animIndex[0], 0);
+					} else if (_entity->getAnimStatus() != 2) {
+						playStateAnim(this, _slots->_animIndex[0], 0);
 					}
 				}
 			}
 		} else {
-			++idleTicks;
+			++_idleTicks;
 
-			if (slots->animIndex[0] == -1) {
-				nextStandbyTime = (int)(int64)(float)(engine->frand() * (double)standbyTicksRange) + standbyTicksMin;
+			if (_slots->_animIndex[0] == -1) {
+				_nextStandbyTime = (int)(int64)(float)(_engine->frand() * (double)_standbyTicksRange) + _standbyTicksMin;
 
-				if (slots[specialStandbyIndex + 12].animIndex[0] == -1) {
-					playStateAnim(this, slots->animIndex[0], 0);
+				if (_slots[_specialStandbyIndex + 12]._animIndex[0] == -1) {
+					playStateAnim(this, _slots->_animIndex[0], 0);
 				} else {
-					playStateAnim(this, slots[specialStandbyIndex + 12].animIndex[0], specialStandbyIndex + 12);
+					playStateAnim(this, _slots[_specialStandbyIndex + 12]._animIndex[0], _specialStandbyIndex + 12);
 				}
 
-				if (++specialStandbyIndex + 12 >= 28 || slots[specialStandbyIndex + 12].animIndex[0] == -1) {
-					specialStandbyIndex = 0;
+				if (++_specialStandbyIndex + 12 >= 28 || _slots[_specialStandbyIndex + 12]._animIndex[0] == -1) {
+					_specialStandbyIndex = 0;
 				}
-			} else if (entity->getAnimStatus() != 2) {
-				playStateAnim(this, slots->animIndex[0], 0);
+			} else if (_entity->getAnimStatus() != 2) {
+				playStateAnim(this, _slots->_animIndex[0], 0);
 			}
 		}
 
@@ -3495,54 +3440,54 @@ void Character::updateCpu() {
 	case 10: {
 		Vec3 mainPosition;
 
-		mainCharacter->entity->getVector(&mainPosition, 0);
+		mainCharacter->_entity->getVector(&mainPosition, 0);
 
-		float turnLimit = (float)((double)(float)(animSet->turnSpeedWalk * 3.141592653589793) / 180.0);
+		float turnLimit = (float)((double)(float)(_animSet->_turnSpeedWalk * 3.141592653589793) / 180.0);
 
-		turnTowardLimited(mainPosition.x, mainPosition.y, mainPosition.z, turnLimit);
+		turnTowardLimited(mainPosition._x, mainPosition._y, mainPosition._z, turnLimit);
 
-		if (!seesMain) {
-			playStateAnim(this, slots->animIndex[0], 0);
+		if (!_seesMain) {
+			playStateAnim(this, _slots->_animIndex[0], 0);
 
 			break;
 		}
 
-		if (noJump || jumpDelayCounter) {
-			if (engine->metersToUnits(attackRange) > distanceToMain) {
-				playStateAnim(this, slots->animIndex[0], 0);
+		if (_noJump || _jumpDelayCounter) {
+			if (_engine->metersToUnits(_attackRange) > _distanceToMain) {
+				playStateAnim(this, _slots->_animIndex[0], 0);
 
 				break;
 			}
 		} else {
-			float jumpReach = attackRange + addJumpRange;
+			float jumpReach = _attackRange + _addJumpRange;
 
-			if (engine->metersToUnits(jumpReach) > distanceToMain) {
+			if (_engine->metersToUnits(jumpReach) > _distanceToMain) {
 				Vec3 forward;
 				Vec3 scratch;
 
-				jumpDelayCounter = (int32)(int64)(float)(engine->frand() * (double)(jumpDelayMax - jumpDelayMin)) + jumpDelayMin;
-				pushFrames = 15;
-				pushStep = (float)((double)engine->metersToUnits(jumpLength) / (double)pushFrames);
-				entity->getForwardVector(&forward);
-				pushDirection = *Vec3::scale(&scratch, &forward, -1.0f);
+				_jumpDelayCounter = (int32)(int64)(float)(_engine->frand() * (double)(_jumpDelayMax - _jumpDelayMin)) + _jumpDelayMin;
+				_pushFrames = 15;
+				_pushStep = (float)((double)_engine->metersToUnits(_jumpLength) / (double)_pushFrames);
+				_entity->getForwardVector(&forward);
+				_pushDirection = *Vec3::scale(&scratch, &forward, -1.0f);
 
-				int attackIndex = (int)(int64)(float)(engine->frand() * (double)animSet->attackCount);
+				int attackIndex = (int)(int64)(float)(_engine->frand() * (double)_animSet->_attackCount);
 
-				attackDelayCounter = (int32)(int64)(float)(engine->frand() * (double)(attackDelayMax - attackDelayMin)) + attackDelayMin;
+				_attackDelayCounter = (int32)(int64)(float)(_engine->frand() * (double)(_attackDelayMax - _attackDelayMin)) + _attackDelayMin;
 
 				if (attackIndex + 92 >= 100) {
-					warning("Character::updateCpu(): attack animation %d of character %s is out of range", attackIndex, name);
+					warning("Character::updateCpu(): attack animation %d of character %s is out of range", attackIndex, _name);
 				} else {
-					playStateAnim(this, slots[attackIndex + 92].animIndex[0], attackIndex + 92);
+					playStateAnim(this, _slots[attackIndex + 92]._animIndex[0], attackIndex + 92);
 				}
 
 				break;
 			}
 		}
 
-		entity->playSequence(slots[10].animIndex[0], nullptr);
-		state = 10;
-		entity->getVector(&lastPosition, 0);
+		_entity->playSequence(_slots[10]._animIndex[0], nullptr);
+		_state = 10;
+		_entity->getVector(&_lastPosition, 0);
 
 		break;
 	}
@@ -3564,14 +3509,14 @@ void Character::updateCpu() {
 	case 26:
 	case 27:
 	case 28:
-		idleTicks = 0;
+		_idleTicks = 0;
 
-		if (slots->animIndex[0] == -1) {
-			if (entity->getAnimStatus() != 2) {
-				state = 0;
+		if (_slots->_animIndex[0] == -1) {
+			if (_entity->getAnimStatus() != 2) {
+				_state = 0;
 			}
-		} else if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots->animIndex[0], 0);
+		} else if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots->_animIndex[0], 0);
 		}
 
 		break;
@@ -3594,82 +3539,82 @@ void Character::updateCpu() {
 	case 74:
 	case 75:
 	case 76:
-		if ((flags & kFlagStayCombat) != 0) {
-			if (entity->getAnimStatus() != 2) {
-				playStateAnim(this, slots[39].animIndex[0], 39);
+		if ((_flags & kFlagStayCombat) != 0) {
+			if (_entity->getAnimStatus() != 2) {
+				playStateAnim(this, _slots[39]._animIndex[0], 39);
 			}
-		} else if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots->animIndex[0], 0);
+		} else if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots->_animIndex[0], 0);
 		}
 
 		break;
 
 	case 64:
-		if (entity->getAnimStatus() != 2) {
-			if (!deadTimer) {
-				deadTimer = 420;
+		if (_entity->getAnimStatus() != 2) {
+			if (!_deadTimer) {
+				_deadTimer = 420;
 			}
 
-			if (!--deadTimer) {
-				flags &= ~kFlagAlive;
-				world->scene->hide(entity);
+			if (!--_deadTimer) {
+				_flags &= ~kFlagAlive;
+				world->_scene->hide(_entity);
 			}
 		}
 
 		break;
 
 	case 81:
-		if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots[82].animIndex[0], 82);
+		if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots[82]._animIndex[0], 82);
 		}
 
 		break;
 
 	case 82:
-		if (entity->getAnimStatus() != 2) {
-			int roll = (int)(int64)(float)(engine->frand() * 3.0);
+		if (_entity->getAnimStatus() != 2) {
+			int roll = (int)(int64)(float)(_engine->frand() * 3.0);
 
 			if (roll == 1) {
-				playStateAnim(this, slots[83].animIndex[0], 83);
+				playStateAnim(this, _slots[83]._animIndex[0], 83);
 			} else {
-				playStateAnim(this, slots[82].animIndex[0], 82);
+				playStateAnim(this, _slots[82]._animIndex[0], 82);
 			}
 		}
 
 		break;
 
 	case 83:
-		if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots->animIndex[0], 0);
+		if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots->_animIndex[0], 0);
 		}
 
 		break;
 
 	case 88:
-		if (seesMain && engine->metersToUnits(pathRange) > distanceToMain) {
-			state = 90;
+		if (_seesMain && _engine->metersToUnits(_pathRange) > _distanceToMain) {
+			_state = 90;
 		} else {
-			if (!waypoints || waypointIndex < 0) {
-				warning("Character::updateCpu(): character %s has no waypoint %d", name, waypointIndex);
+			if (!_waypoints || _waypointIndex < 0) {
+				warning("Character::updateCpu(): character %s has no waypoint %d", _name, _waypointIndex);
 
-				state = 0;
+				_state = 0;
 
 				break;
 			}
 
-			Vec3 *waypoint = &waypoints[waypointIndex];
+			Vec3 *waypoint = &_waypoints[_waypointIndex];
 
-			if (!walkToward(walkSlot, waypoint->x, waypoint->y, waypoint->z)) {
-				++waypointIndex;
-				--waypointCount;
-				entity->playAnim(0, 0);
+			if (!walkToward(_walkSlot, waypoint->_x, waypoint->_y, waypoint->_z)) {
+				++_waypointIndex;
+				--_waypointCount;
+				_entity->playAnim(0, 0);
 
-				if (!waypointCount) {
-					if (nextState == -1) {
-						state = 0;
+				if (!_waypointCount) {
+					if (_nextState == -1) {
+						_state = 0;
 					} else {
-						state = nextState;
-						nextState = -1;
+						_state = _nextState;
+						_nextState = -1;
 					}
 				}
 			}
@@ -3679,62 +3624,61 @@ void Character::updateCpu() {
 
 	case 89:
 	case 90:
-		if (state == 89) {
-			if (!pathPoly || waypointIndex < 0 || waypointIndex >= pathPoly->pointCount) {
-				warning("Character::updateCpu(): character %s has no path point %d", name, waypointIndex);
+		if (_state == 89) {
+			if (!_pathPoly || _waypointIndex < 0 || _waypointIndex >= _pathPoly->_pointCount) {
+				warning("Character::updateCpu(): character %s has no path point %d", _name, _waypointIndex);
 			} else {
-				Vec3 *point = &pathPoly->points[waypointIndex];
+				Vec3 *point = &_pathPoly->_points[_waypointIndex];
 
-				turnToward(point->x, point->y, point->z);
+				turnToward(point->_x, point->_y, point->_z);
 			}
 
-			state = 88;
+			_state = 88;
 		}
 
-		entity->startPathAnim(slots[walkSlot].animIndex[0], nullptr, 1);
+		_entity->startPathAnim(_slots[_walkSlot]._animIndex[0], nullptr, 1);
 
-		if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots->animIndex[0], 0);
+		if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots->_animIndex[0], 0);
 		}
 
 		break;
 
 	case 91:
-		if (pathPoly && pathPoly->pointCount) {
-			walkSlot = 10;
-			state = 88;
-			turnPending = 1;
-			nextState = 91;
-			entity->playAnim(0, 0);
-			startPathFromPolygon(pathPoly);
+		if (_pathPoly && _pathPoly->_pointCount) {
+			_walkSlot = 10;
+			_state = 88;
+			_turnPending = 1;
+			_nextState = 91;
+			_entity->playAnim(0, 0);
+			startPathFromPolygon(_pathPoly);
 		}
 
 		break;
 
 	default:
-		if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots->animIndex[0], 0);
+		if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots->_animIndex[0], 0);
 		}
 
 		break;
 	}
 
-	if (!engine->busyThisTick) {
+	if (!_engine->_busyThisTick) {
 		updateStepEvents();
 	}
 }
 
 int Character::updateCpuAfterAnimation() {
-	ZeroComicoEngine *engine = g_engine;
-	World *world = &engine->world;
-	Character *mainCharacter = world->mainCharacter;
+	World *world = &_engine->_world;
+	Character *mainCharacter = world->_mainCharacter;
 
-	if (!entity) {
+	if (!_entity) {
 		return 1;
 	}
 
-	if ((flags & kFlagAlive) == 0) {
-		aggressive = 0;
+	if ((_flags & kFlagAlive) == 0) {
+		_aggressive = 0;
 
 		return 1;
 	}
@@ -3745,26 +3689,26 @@ int Character::updateCpuAfterAnimation() {
 		return 1;
 	}
 
-	if (pushFrames && room == mainCharacter->room) {
+	if (_pushFrames && _room == mainCharacter->_room) {
 		Vec3 current;
 		Vec3 moved;
 		Vec3 scaled;
 		Vec3 scratch;
 
-		entity->getVector(&current, 0);
-		moved = *Vec3::subtract(&scratch, &current, Vec3::scale(&scaled, &pushDirection, pushStep));
-		entity->setVector(&moved, 0);
+		_entity->getVector(&current, 0);
+		moved = *Vec3::subtract(&scratch, &current, Vec3::scale(&scaled, &_pushDirection, _pushStep));
+		_entity->setVector(&moved, 0);
 	}
 
-	if (room == mainCharacter->room || inMainRoomZone) {
-		if (inMainRoomZone) {
-			entity->setVector(&lastGoodPosition, 0);
-			flags |= kFlagCollision;
+	if (_room == mainCharacter->_room || _inMainRoomZone) {
+		if (_inMainRoomZone) {
+			_entity->setVector(&_lastGoodPosition, 0);
+			_flags |= kFlagCollision;
 		} else {
-			if (autoWalk && ((state != 31 && state != 88) || pushFrames)) {
+			if (_autoWalk && ((_state != 31 && _state != 88) || _pushFrames)) {
 				Vec3 current;
 
-				entity->getVector(&current, 0);
+				_entity->getVector(&current, 0);
 
 				if (isPointInsideRoom(current)) {
 					int blockedByRange = collidesWithObjectRanges();
@@ -3773,113 +3717,112 @@ int Character::updateCpuAfterAnimation() {
 					if (blockedByCharacter + blockedByRange) {
 						Vec3 height;
 
-						entity->getVector(&height, 0);
-						lastGoodPosition.y = height.y;
-						entity->setVector(&lastGoodPosition, 0);
-						flags |= kFlagCollision;
+						_entity->getVector(&height, 0);
+						_lastGoodPosition._y = height._y;
+						_entity->setVector(&_lastGoodPosition, 0);
+						_flags |= kFlagCollision;
 					} else {
-						entity->getVector(&lastGoodPosition, 0);
+						_entity->getVector(&_lastGoodPosition, 0);
 					}
 				} else {
 					Vec3 height;
 
-					entity->getVector(&height, 0);
-					lastGoodPosition.y = height.y;
-					entity->setVector(&lastGoodPosition, 0);
-					flags |= kFlagCollision;
+					_entity->getVector(&height, 0);
+					_lastGoodPosition._y = height._y;
+					_entity->setVector(&_lastGoodPosition, 0);
+					_flags |= kFlagCollision;
 				}
 			}
 
 			setFlag(1, 1);
-			scanObjects(0);
+			scanObjects();
 
-			if (pushingCount) {
+			if (_pushingCount) {
 				Vec3 scratch;
-				float share = (float)(1 / pushingCount);
+				float share = (float)(1 / _pushingCount);
 
-				pushAccumulated = *Vec3::scale(&scratch, &pushAccumulated, share);
+				_pushAccumulated = *Vec3::scale(&scratch, &_pushAccumulated, share);
 			}
 		}
 	} else {
-		entity->setVector(&lastGoodPosition, 0);
-		flags |= kFlagCollision;
-		aggressive = 0;
+		_entity->setVector(&_lastGoodPosition, 0);
+		_flags |= kFlagCollision;
+		_aggressive = 0;
 	}
 
 	return 1;
 }
 
-void Character::updatePlayer(int) {
-	ZeroComicoEngine *engine = g_engine;
-	World *world = &engine->world;
-	KeyInput *keys = engine->keyInput;
-	CharacterCombat *combat = engine->characterCombat;
+void Character::updatePlayer() {
+	World *world = &_engine->_world;
+	KeyInput *keys = _engine->_keyInput;
+	CharacterCombat *combat = _engine->_characterCombat;
 
-	if (world->mainCharacter != this || !entity) {
+	if (world->_mainCharacter != this || !_entity) {
 		return;
 	}
 
-	if (currentDialog) {
-		if (entity->getAnimStatus() != 4 && entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots->animIndex[0], 0);
+	if (_currentDialog) {
+		if (_entity->getAnimStatus() != 4 && _entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots->_animIndex[0], 0);
 		}
 
 		return;
 	}
 
 	int frame;
-	int animPosition = entity->getAnimPosition(&frame);
+	int animPosition = _entity->getAnimPosition(&frame);
 
-	if (sensorState != state) {
-		sensorState = -1;
-		sensorCounterA = 0;
-		sensorCounterB = 0;
+	if (_sensorState != _state) {
+		_sensorState = -1;
+		_lastHitSensor = 0;
+		_lastTargetSensor = 0;
 	}
 
-	if (animPosition != sensorAnimIndex) {
-		hideSensorSet(&animSet->defaultEvents);
-		hideSensorSet(&animSet->animEventLists[sensorAnimIndex]);
-		sensorAnimIndex = animPosition;
+	if (animPosition != _sensorAnimIndex) {
+		hideSensorSet(&_animSet->_defaultEvents);
+		hideSensorSet(&_animSet->_animEventLists[_sensorAnimIndex]);
+		_sensorAnimIndex = animPosition;
 	}
 
-	if (state != 64 && state != 31) {
-		updateSensorSetVisibility(&animSet->defaultEvents, frame);
-		updateSensorSetVisibility(&animSet->animEventLists[animPosition], frame);
+	if (_state != 64 && _state != 31) {
+		updateSensorSetVisibility(&_animSet->_defaultEvents, frame);
+		updateSensorSetVisibility(&_animSet->_animEventLists[animPosition], frame);
 	}
 
-	if ((interfaceObject && interfaceObject->isOpen) || (world->menuInterface && world->menuInterface->isOpen)) {
+	if ((_interfaceObject && _interfaceObject->_isOpen) || (world->_menuInterface && world->_menuInterface->_isOpen)) {
 		return;
 	}
 
-	if (controlCode.first) {
-		while (controlCode.run()) {
+	if (_controlCode._first) {
+		while (_controlCode.run()) {
 		}
 	}
 
-	if (slots[2].animIndex[0] < 0) {
-		if ((uint32)state > 1) {
-			if (state == 2 || state == 7 || state == 8) {
-				backstep.x = 1.0f;
+	if (_slots[2]._animIndex[0] < 0) {
+		if ((uint32)_state > 1) {
+			if (_state == 2 || _state == 7 || _state == 8) {
+				_backstep._x = 1.0f;
 			} else {
-				backstep.x = 0.0f;
+				_backstep._x = 0.0f;
 			}
-		} else if (backstep.x == 0.0f) {
-			backstep.x = 2.0f;
+		} else if (_backstep._x == 0.0f) {
+			_backstep._x = 2.0f;
 		} else {
-			backstep.x = 1.0f;
+			_backstep._x = 1.0f;
 		}
 	}
 
-	++animSet->handicapTick;
-	attackKeyAccepted = 0;
+	++_animSet->_handicapTick;
+	_attackKeyAccepted = 0;
 
-	if (isActionDown(kActionHelp) && !keys->actions[kActionHelp].wasDown && !engine->cutRunningPrevTick && room && room->hint[0]) {
-		say(room->hint, 0, 0, 0);
+	if (isActionDown(kActionHelp) && !keys->_actions[kActionHelp]._wasDown && !_engine->_cutRunningPrevTick && _room && _room->_hint[0]) {
+		say(_room->_hint, 0, 0);
 	}
 
 	bool standbyBody = false;
 
-	switch (state) {
+	switch (_state) {
 	case 0:
 	case 1:
 		standbyBody = true;
@@ -3887,195 +3830,195 @@ void Character::updatePlayer(int) {
 		break;
 
 	case 2:
-		pushing = 0;
-		idleTicks = 0;
-		entity->getVector(&tickStartPosition, 0);
+		_pushing = 0;
+		_idleTicks = 0;
+		_entity->getVector(&_tickStartPosition, 0);
 
-		if (slots[2].animIndex[0] >= 0) {
+		if (_slots[2]._animIndex[0] >= 0) {
 			if (isActionDown(kActionBackstep)) {
-				entity->playSequence(slots[2].animIndex[0], nullptr);
-				state = 2;
-				entity->getVector(&lastPosition, 0);
-			} else if (entity->getAnimStatus() != 2) {
-				playStateAnim(this, slots->animIndex[0], 0);
+				_entity->playSequence(_slots[2]._animIndex[0], nullptr);
+				_state = 2;
+				_entity->getVector(&_lastPosition, 0);
+			} else if (_entity->getAnimStatus() != 2) {
+				playStateAnim(this, _slots->_animIndex[0], 0);
 			}
 
 			if (isActionDown(kActionTurnRight)) {
-				float turnAngle = (float)((double)(float)((double)(float)((double)animSet->turnSpeedBack / 2.0) * kPi) / 180.0);
+				float turnAngle = (float)((double)(float)((double)(float)((double)_animSet->_turnSpeedBack / 2.0) * kPi) / 180.0);
 
-				entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
+				_entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 			} else if (isActionDown(kActionTurnLeft)) {
-				float turnAngle = (float)((double)(float)(-(double)animSet->turnSpeedBack * kPi) / 180.0);
+				float turnAngle = (float)((double)(float)(-(double)_animSet->_turnSpeedBack * kPi) / 180.0);
 
-				entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
+				_entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 			}
 		} else {
-			if (entity->getAnimStatus() != 2) {
-				playStateAnim(this, slots->animIndex[0], 0);
+			if (_entity->getAnimStatus() != 2) {
+				playStateAnim(this, _slots->_animIndex[0], 0);
 			}
 
 			float step = 0.2f;
 
-			if (backstep.y - step >= 0.0f) {
-				state = 2;
-				entity->rotate(2, 0.0f, step, 0.0f, 0.0f);
+			if (_backstep._y - step >= 0.0f) {
+				_state = 2;
+				_entity->rotate(2, 0.0f, step, 0.0f, 0.0f);
 			} else {
-				entity->rotate(2, 0.0f, backstep.y, 0.0f, 0.0f);
-				playStateAnim(this, slots->animIndex[0], 0);
+				_entity->rotate(2, 0.0f, _backstep._y, 0.0f, 0.0f);
+				playStateAnim(this, _slots->_animIndex[0], 0);
 			}
 
-			backstep.y = backstep.y - step;
+			_backstep._y = _backstep._y - step;
 		}
 
 		break;
 
 	case 3:
-		idleTicks = 0;
+		_idleTicks = 0;
 
-		if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots->animIndex[0], 0);
+		if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots->_animIndex[0], 0);
 		}
 
 		break;
 
 	case 5:
-		idleTicks = 0;
-		entity->getVector(&tickStartPosition, 0);
+		_idleTicks = 0;
+		_entity->getVector(&_tickStartPosition, 0);
 
-		if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots[39].animIndex[0], 39);
+		if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots[39]._animIndex[0], 39);
 		}
 
 		break;
 
 	case 6:
 	case 30:
-		playStateAnim(this, slots->animIndex[0], 0);
+		playStateAnim(this, _slots->_animIndex[0], 0);
 
 		break;
 
 	case 7:
-		entity->getVector(&tickStartPosition, 0);
-		idleTicks = 0;
+		_entity->getVector(&_tickStartPosition, 0);
+		_idleTicks = 0;
 
-		if (slots[7].animIndex[0] < 0) {
-			if (entity->getAnimStatus() != 2) {
-				playStateAnim(this, slots->animIndex[0], 0);
+		if (_slots[7]._animIndex[0] < 0) {
+			if (_entity->getAnimStatus() != 2) {
+				playStateAnim(this, _slots->_animIndex[0], 0);
 			}
 
-			state = 7;
-		} else if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots[7].animIndex[0], 7);
+			_state = 7;
+		} else if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots[7]._animIndex[0], 7);
 		}
 
 		if (isActionDown(kActionTurnLeft)) {
-			float turnAngle = (float)((double)(float)(-(double)animSet->turnSpeedStop * kPi) / 180.0);
+			float turnAngle = (float)((double)(float)(-(double)_animSet->_turnSpeedStop * kPi) / 180.0);
 
-			entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
+			_entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 		} else {
-			playStateAnim(this, slots->animIndex[0], 0);
+			playStateAnim(this, _slots->_animIndex[0], 0);
 		}
 
 		break;
 
 	case 8:
-		entity->getVector(&tickStartPosition, 0);
-		idleTicks = 0;
+		_entity->getVector(&_tickStartPosition, 0);
+		_idleTicks = 0;
 
-		if (slots[8].animIndex[0] < 0) {
-			if (entity->getAnimStatus() != 2) {
-				playStateAnim(this, slots->animIndex[0], 0);
+		if (_slots[8]._animIndex[0] < 0) {
+			if (_entity->getAnimStatus() != 2) {
+				playStateAnim(this, _slots->_animIndex[0], 0);
 			}
 
-			state = 8;
-		} else if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots[8].animIndex[0], 8);
+			_state = 8;
+		} else if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots[8]._animIndex[0], 8);
 		}
 
 		if (isActionDown(kActionTurnRight)) {
-			float turnAngle = (float)((double)(float)((double)animSet->turnSpeedStop * kPi) / 180.0);
+			float turnAngle = (float)((double)(float)((double)_animSet->_turnSpeedStop * kPi) / 180.0);
 
-			entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
+			_entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 		} else {
-			playStateAnim(this, slots->animIndex[0], 0);
+			playStateAnim(this, _slots->_animIndex[0], 0);
 		}
 
 		break;
 
 	case 10:
-		entity->getVector(&tickStartPosition, 0);
-		idleTicks = 0;
+		_entity->getVector(&_tickStartPosition, 0);
+		_idleTicks = 0;
 
-		if ((isActionDown(kActionRun) || isActionDown(kActionRunOther)) && isActionDown(kActionWalk) && slots[11].animIndex[0] >= 0) {
-			entity->playSequence(slots[11].animIndex[0], nullptr);
-			state = 11;
-			entity->getVector(&lastPosition, 0);
+		if ((isActionDown(kActionRun) || isActionDown(kActionRunOther)) && isActionDown(kActionWalk) && _slots[11]._animIndex[0] >= 0) {
+			_entity->playSequence(_slots[11]._animIndex[0], nullptr);
+			_state = 11;
+			_entity->getVector(&_lastPosition, 0);
 		} else {
-			if (isActionDown(kActionWalk) && !pushing) {
-				entity->playSequence(slots[10].animIndex[0], nullptr);
-				state = 10;
-				entity->getVector(&lastPosition, 0);
-			} else if (entity->getAnimStatus() != 2) {
-				playStateAnim(this, slots->animIndex[0], 0);
+			if (isActionDown(kActionWalk) && !_pushing) {
+				_entity->playSequence(_slots[10]._animIndex[0], nullptr);
+				_state = 10;
+				_entity->getVector(&_lastPosition, 0);
+			} else if (_entity->getAnimStatus() != 2) {
+				playStateAnim(this, _slots->_animIndex[0], 0);
 			}
 
 			if (isActionDown(kActionTurnRight)) {
-				float turnAngle = (float)((double)(float)((double)animSet->turnSpeedWalk * kPi) / 180.0);
+				float turnAngle = (float)((double)(float)((double)_animSet->_turnSpeedWalk * kPi) / 180.0);
 
-				entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
+				_entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 			} else if (isActionDown(kActionTurnLeft)) {
-				float turnAngle = (float)((double)(float)(-(double)animSet->turnSpeedWalk * kPi) / 180.0);
+				float turnAngle = (float)((double)(float)(-(double)_animSet->_turnSpeedWalk * kPi) / 180.0);
 
-				entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
+				_entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 			}
 		}
 
 		break;
 
 	case 11:
-		entity->getVector(&tickStartPosition, 0);
-		idleTicks = 0;
+		_entity->getVector(&_tickStartPosition, 0);
+		_idleTicks = 0;
 
 		if (isActionDown(kActionRun) || isActionDown(kActionRunOther) || !isActionDown(kActionWalk)) {
 			if ((isActionDown(kActionRun) || isActionDown(kActionRunOther)) && isActionDown(kActionWalk)) {
-				if (pushing) {
-					playStateAnim(this, slots[57].animIndex[0], 57);
+				if (_pushing) {
+					playStateAnim(this, _slots[57]._animIndex[0], 57);
 				} else {
-					entity->playSequence(slots[11].animIndex[0], nullptr);
-					state = 11;
-					entity->getVector(&lastPosition, 0);
-					breath = breath + takeABreathIncRun;
+					_entity->playSequence(_slots[11]._animIndex[0], nullptr);
+					_state = 11;
+					_entity->getVector(&_lastPosition, 0);
+					_breath = _breath + _takeABreathIncRun;
 
-					if (breath > (double)takeABreathMax) {
-						breath = takeABreathMax;
+					if (_breath > (double)_takeABreathMax) {
+						_breath = _takeABreathMax;
 					}
 				}
-			} else if (entity->getAnimStatus() != 2) {
-				playStateAnim(this, slots->animIndex[0], 0);
+			} else if (_entity->getAnimStatus() != 2) {
+				playStateAnim(this, _slots->_animIndex[0], 0);
 			}
 		} else {
-			entity->playSequence(slots[10].animIndex[0], nullptr);
-			state = 10;
-			entity->getVector(&lastPosition, 0);
+			_entity->playSequence(_slots[10]._animIndex[0], nullptr);
+			_state = 10;
+			_entity->getVector(&_lastPosition, 0);
 		}
 
 		{
 			Vec3 current;
 
-			entity->getVector(&current, 0);
-			current.y = position.y + combatVector.y;
-			entity->setVector(&current, 0);
-			lastPosition = current;
+			_entity->getVector(&current, 0);
+			current._y = _position._y + _combatVector._y;
+			_entity->setVector(&current, 0);
+			_lastPosition = current;
 		}
 
 		if (isActionDown(kActionTurnRight)) {
-			float turnAngle = (float)((double)(float)((double)animSet->turnSpeedRun * kPi) / 180.0);
+			float turnAngle = (float)((double)(float)((double)_animSet->_turnSpeedRun * kPi) / 180.0);
 
-			entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
+			_entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 		} else if (isActionDown(kActionTurnLeft)) {
-			float turnAngle = (float)((double)(float)(-(double)animSet->turnSpeedRun * kPi) / 180.0);
+			float turnAngle = (float)((double)(float)(-(double)_animSet->_turnSpeedRun * kPi) / 180.0);
 
-			entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
+			_entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 		}
 
 		break;
@@ -4097,46 +4040,46 @@ void Character::updatePlayer(int) {
 	case 26:
 	case 27:
 	case 28:
-		idleTicks = 0;
+		_idleTicks = 0;
 
-		if (keys->anyKeyDown(keys->keyState) || entity->getAnimStatus() != 2 || engine->mouseButtonA) {
-			combat->prevMouseButton = 0;
+		if (keys->anyKeyDown(keys->_keyState) || _entity->getAnimStatus() != 2 || _engine->_mouseButtonLeft) {
+			combat->_prevMouseButton = 0;
 
-			if (++specialStandbyIndex + 12 >= 28 || slots[specialStandbyIndex + 12].animIndex[0] < 0) {
-				specialStandbyIndex = 0;
+			if (++_specialStandbyIndex + 12 >= 28 || _slots[_specialStandbyIndex + 12]._animIndex[0] < 0) {
+				_specialStandbyIndex = 0;
 			}
 
-			playStateAnim(this, slots->animIndex[0], 0);
+			playStateAnim(this, _slots->_animIndex[0], 0);
 			standbyBody = true;
 		}
 
 		break;
 
 	case 29:
-		entity->getVector(&tickStartPosition, 0);
-		idleTicks = 0;
-		runTriggerScripts(0);
+		_entity->getVector(&_tickStartPosition, 0);
+		_idleTicks = 0;
+		runTriggerScripts();
 
-		if (objectScriptRunning) {
-			examineOrOperateObject(currentObject, 0, 0);
+		if (_objectScriptRunning) {
+			examineOrOperateObject(_currentObject, 0);
 		}
 
 		{
-			float keptY = position.y;
+			float keptY = _position._y;
 			Vec3 current;
 
-			entity->getVector(&current, 0);
-			position = current;
-			position.y = keptY;
-			lastGoodPosition.x = position.x;
-			lastGoodPosition.y = position.y;
-			lastGoodPosition.z = position.z;
-			flags &= ~kFlagCollision;
-			snapshotPosition.x = position.x;
-			snapshotPosition.y = position.y;
-			snapshotPosition.z = position.z;
-			engine->busyThisTick = 1;
-			pushFrames = 0;
+			_entity->getVector(&current, 0);
+			_position = current;
+			_position._y = keptY;
+			_lastGoodPosition._x = _position._x;
+			_lastGoodPosition._y = _position._y;
+			_lastGoodPosition._z = _position._z;
+			_flags &= ~kFlagCollision;
+			_snapshotPosition._x = _position._x;
+			_snapshotPosition._y = _position._y;
+			_snapshotPosition._z = _position._z;
+			_engine->_busyThisTick = 1;
+			_pushFrames = 0;
 		}
 
 		break;
@@ -4149,10 +4092,10 @@ void Character::updatePlayer(int) {
 	case 33:
 	case 34:
 	case 35:
-		idleTicks = 0;
+		_idleTicks = 0;
 
 		if (!isActionDown(kActionCombat)) {
-			playStateAnim(this, slots[38].animIndex[0], 38);
+			playStateAnim(this, _slots[38]._animIndex[0], 38);
 
 			break;
 		}
@@ -4160,73 +4103,73 @@ void Character::updatePlayer(int) {
 		{
 			int attackFrame;
 
-			entity->getAnimPosition(&attackFrame);
+			_entity->getAnimPosition(&attackFrame);
 
-			AnimSlot *setSlots = animSet->slots;
+			AnimSlot *setSlots = _animSet->_slots;
 
 			if (isActionDown(kActionStepBackCombatOther)) {
 				int attackKey = 0;
 
-				if (setSlots[32].frameThreshold[setSlots[32].current] && isActionDown(kActionAttackUp) && !keys->actions[kActionAttackUp].wasDown && attackFrame > setSlots[32].frameThreshold[setSlots[32].current]) {
+				if (setSlots[32]._frameThreshold[setSlots[32]._current] && isActionDown(kActionAttackUp) && !keys->_actions[kActionAttackUp]._wasDown && attackFrame > setSlots[32]._frameThreshold[setSlots[32]._current]) {
 					attackKey = kActionAttackUp;
 				}
 
-				if (setSlots[33].frameThreshold[setSlots[33].current] && isActionDown(kActionAttackMid) && !keys->actions[kActionAttackMid].wasDown && attackFrame > setSlots[33].frameThreshold[setSlots[33].current]) {
+				if (setSlots[33]._frameThreshold[setSlots[33]._current] && isActionDown(kActionAttackMid) && !keys->_actions[kActionAttackMid]._wasDown && attackFrame > setSlots[33]._frameThreshold[setSlots[33]._current]) {
 					attackKey = kActionAttackMid;
 				}
 
-				if (setSlots[34].frameThreshold[setSlots[34].current] && isActionDown(kActionAttackDown) && !keys->actions[kActionAttackDown].wasDown && attackFrame > setSlots[34].frameThreshold[setSlots[34].current]) {
+				if (setSlots[34]._frameThreshold[setSlots[34]._current] && isActionDown(kActionAttackDown) && !keys->_actions[kActionAttackDown]._wasDown && attackFrame > setSlots[34]._frameThreshold[setSlots[34]._current]) {
 					attackKey = kActionAttackDown;
 				}
 
 				if (attackKey) {
-					attackKeyAccepted = 1;
-					++animSet->handicapAttacks;
+					_attackKeyAccepted = 1;
+					++_animSet->_handicapAttacks;
 
-					if (animSet->handicapTick >= animSet->handicapWindow) {
-						if (animSet->handicapAttacks > animSet->handicapAllowed) {
-							animSet->handicapTick = 0;
-							animSet->handicapAttacks = 0;
+					if (_animSet->_handicapTick >= _animSet->_handicapWindow) {
+						if (_animSet->_handicapAttacks > _animSet->_handicapAllowed) {
+							_animSet->_handicapTick = 0;
+							_animSet->_handicapAttacks = 0;
 						}
-					} else if (animSet->handicapAttacks > animSet->handicapAllowed) {
-						animSet->handicapTick = 0;
-						animSet->handicapAttacks = 0;
+					} else if (_animSet->_handicapAttacks > _animSet->_handicapAllowed) {
+						_animSet->_handicapTick = 0;
+						_animSet->_handicapAttacks = 0;
 
 						break;
 					}
-				} else if (entity->getAnimStatus() != 2) {
-					playStateAnim(this, slots[39].animIndex[0], 39);
+				} else if (_entity->getAnimStatus() != 2) {
+					playStateAnim(this, _slots[39]._animIndex[0], 39);
 				}
 
 				if (attackKey == kActionAttackUp) {
 					playAttackAnim(this, 32, true);
-					entity->setVector(&combatPosition, 0);
+					_entity->setVector(&_combatPosition, 0);
 				}
 
 				if (attackKey == kActionAttackMid) {
 					playAttackAnim(this, 33, false);
-					entity->setVector(&combatPosition, 0);
+					_entity->setVector(&_combatPosition, 0);
 				}
 
 				if (attackKey == kActionAttackDown) {
 					playAttackAnim(this, 34, false);
-					entity->setVector(&combatPosition, 0);
+					_entity->setVector(&_combatPosition, 0);
 				}
 			} else {
 				if (isActionDown(kActionStepFrontCombat)) {
-					playStateAnim(this, slots[40].animIndex[0], 40);
+					playStateAnim(this, _slots[40]._animIndex[0], 40);
 				}
 
 				if (isActionDown(kActionStepBackCombat)) {
-					playStateAnim(this, slots[41].animIndex[0], 41);
+					playStateAnim(this, _slots[41]._animIndex[0], 41);
 				}
 
 				if (isActionDown(kActionTurnRightCombat)) {
-					playStateAnim(this, slots[43].animIndex[0], 43);
+					playStateAnim(this, _slots[43]._animIndex[0], 43);
 				}
 
 				if (isActionDown(kActionTurnLeftCombat)) {
-					playStateAnim(this, slots[42].animIndex[0], 42);
+					playStateAnim(this, _slots[42]._animIndex[0], 42);
 				}
 			}
 		}
@@ -4234,78 +4177,78 @@ void Character::updatePlayer(int) {
 		break;
 
 	case 37:
-		pushing = 0;
-		idleTicks = 0;
-		entity->getVector(&tickStartPosition, 0);
+		_pushing = 0;
+		_idleTicks = 0;
+		_entity->getVector(&_tickStartPosition, 0);
 
 		{
-			AnimTableEntry *setRecords = static_cast<AnimTableEntry *>(animSet->animRecords);
+			AnimTableEntry *setRecords = static_cast<AnimTableEntry *>(_animSet->_animRecords);
 			Vec3 scratch;
 
 			if (!isActionDown(kActionCombat)) {
-				AnimTableEntry *stanceRecord = &setRecords[slots[37].animIndex[0]];
+				AnimTableEntry *stanceRecord = &setRecords[_slots[37]._animIndex[0]];
 
-				combatVector = *Vec3::scale(&scratch, stanceRecord->distance, &stanceRecord->direction);
-				playStateAnim(this, slots[38].animIndex[0], 38);
+				_combatVector = *Vec3::scale(&scratch, stanceRecord->distance, &stanceRecord->direction);
+				playStateAnim(this, _slots[38]._animIndex[0], 38);
 			}
 
-			if (entity->getAnimStatus() != 2) {
-				AnimTableEntry *stanceRecord = &setRecords[slots[37].animIndex[0]];
+			if (_entity->getAnimStatus() != 2) {
+				AnimTableEntry *stanceRecord = &setRecords[_slots[37]._animIndex[0]];
 
-				combatVector = *Vec3::scale(&scratch, stanceRecord->distance, &stanceRecord->direction);
-				playStateAnim(this, slots[39].animIndex[0], 39);
+				_combatVector = *Vec3::scale(&scratch, stanceRecord->distance, &stanceRecord->direction);
+				playStateAnim(this, _slots[39]._animIndex[0], 39);
 			}
 		}
 
 		break;
 
 	case 38:
-		idleTicks = 0;
-		combatVector = Vec3(0.0f, 0.0f, 0.0f);
-		entity->getVector(&tickStartPosition, 0);
+		_idleTicks = 0;
+		_combatVector = Vec3(0.0f, 0.0f, 0.0f);
+		_entity->getVector(&_tickStartPosition, 0);
 
-		if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots->animIndex[0], 0);
+		if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots->_animIndex[0], 0);
 		}
 
 		break;
 
 	case 39:
-		flags |= kFlagStayCombat;
-		idleTicks = 0;
+		_flags |= kFlagStayCombat;
+		_idleTicks = 0;
 
 		if (isActionDown(kActionCombat)) {
 			if (isActionDown(kActionStepBackCombatOther)) {
 				int attackKey = 0;
 
-				if (isActionDown(kActionAttackUp) && !keys->actions[kActionAttackUp].wasDown) {
+				if (isActionDown(kActionAttackUp) && !keys->_actions[kActionAttackUp]._wasDown) {
 					attackKey = kActionAttackUp;
 				}
 
-				if (isActionDown(kActionAttackMid) && !keys->actions[kActionAttackMid].wasDown) {
+				if (isActionDown(kActionAttackMid) && !keys->_actions[kActionAttackMid]._wasDown) {
 					attackKey = kActionAttackMid;
 				}
 
-				if (isActionDown(kActionAttackDown) && !keys->actions[kActionAttackDown].wasDown) {
+				if (isActionDown(kActionAttackDown) && !keys->_actions[kActionAttackDown]._wasDown) {
 					attackKey = kActionAttackDown;
 				}
 
-				if (isActionDown(kActionParry) && !keys->actions[kActionParry].wasDown) {
+				if (isActionDown(kActionParry) && !keys->_actions[kActionParry]._wasDown) {
 					attackKey = kActionParry;
 				}
 
 				if (attackKey) {
-					attackKeyAccepted = 1;
-					++animSet->handicapAttacks;
+					_attackKeyAccepted = 1;
+					++_animSet->_handicapAttacks;
 
-					if (animSet->handicapTick >= animSet->handicapWindow) {
-						if (animSet->handicapAttacks > animSet->handicapAllowed) {
-							animSet->handicapTick = 0;
-							animSet->handicapAttacks = 0;
+					if (_animSet->_handicapTick >= _animSet->_handicapWindow) {
+						if (_animSet->_handicapAttacks > _animSet->_handicapAllowed) {
+							_animSet->_handicapTick = 0;
+							_animSet->_handicapAttacks = 0;
 						}
-					} else if (animSet->handicapAttacks > animSet->handicapAllowed) {
-						animSet->handicapTick = 0;
-						animSet->handicapAttacks = 0;
+					} else if (_animSet->_handicapAttacks > _animSet->_handicapAllowed) {
+						_animSet->_handicapTick = 0;
+						_animSet->_handicapAttacks = 0;
 
 						break;
 					}
@@ -4324,171 +4267,171 @@ void Character::updatePlayer(int) {
 				}
 			} else {
 				if (isActionDown(kActionStepFrontCombat)) {
-					playStateAnim(this, slots[40].animIndex[0], 40);
+					playStateAnim(this, _slots[40]._animIndex[0], 40);
 				}
 
 				if (isActionDown(kActionStepBackCombat)) {
-					playStateAnim(this, slots[41].animIndex[0], 41);
+					playStateAnim(this, _slots[41]._animIndex[0], 41);
 				}
 
 				if (isActionDown(kActionTurnRightCombat)) {
-					playStateAnim(this, slots[43].animIndex[0], 43);
+					playStateAnim(this, _slots[43]._animIndex[0], 43);
 				}
 
 				if (isActionDown(kActionTurnLeftCombat)) {
-					playStateAnim(this, slots[42].animIndex[0], 42);
+					playStateAnim(this, _slots[42]._animIndex[0], 42);
 				}
 			}
 
-			entity->getVector(&combatPosition, 0);
+			_entity->getVector(&_combatPosition, 0);
 		} else {
-			playStateAnim(this, slots[38].animIndex[0], 38);
+			playStateAnim(this, _slots[38]._animIndex[0], 38);
 		}
 
-		if (state == 39) {
-			if (entity->getAnimStatus() != 2) {
-				playStateAnim(this, slots[39].animIndex[0], 39);
+		if (_state == 39) {
+			if (_entity->getAnimStatus() != 2) {
+				playStateAnim(this, _slots[39]._animIndex[0], 39);
 			}
 		} else {
-			flags &= ~kFlagCollision;
-			engine->display->setCursorVisible(0);
+			_flags &= ~kFlagCollision;
+			_engine->_display->setCursorVisible(0);
 		}
 
 		break;
 
 	case 40:
 	case 41:
-		idleTicks = 0;
-		entity->getVector(&tickStartPosition, 0);
+		_idleTicks = 0;
+		_entity->getVector(&_tickStartPosition, 0);
 
-		if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots[39].animIndex[0], 39);
+		if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots[39]._animIndex[0], 39);
 		}
 
 		if (isActionDown(kActionTurnRightCombat)) {
-			float turnAngle = (float)((double)(float)((double)animSet->turnSpeedStop * kPi) / 180.0);
+			float turnAngle = (float)((double)(float)((double)_animSet->_turnSpeedStop * kPi) / 180.0);
 
-			entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
+			_entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 		}
 
 		if (isActionDown(kActionTurnLeftCombat)) {
-			float turnAngle = (float)((double)(float)(-(double)animSet->turnSpeedStop * kPi) / 180.0);
+			float turnAngle = (float)((double)(float)(-(double)_animSet->_turnSpeedStop * kPi) / 180.0);
 
-			entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
+			_entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 		}
 
 		break;
 
 	case 42:
-		if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots[39].animIndex[0], 39);
+		if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots[39]._animIndex[0], 39);
 		}
 
-		entity->rotate(2, 0.0f, -0.030207621f, 0.0f, 0.0f);
+		_entity->rotate(2, 0.0f, -0.030207621f, 0.0f, 0.0f);
 
 		break;
 
 	case 43:
-		if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots[39].animIndex[0], 39);
+		if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots[39]._animIndex[0], 39);
 		}
 
-		entity->rotate(2, 0.0f, 0.030207621f, 0.0f, 0.0f);
+		_entity->rotate(2, 0.0f, 0.030207621f, 0.0f, 0.0f);
 
 		break;
 
 	case 55:
-		entity->getVector(&tickStartPosition, 0);
-		idleTicks = 0;
+		_entity->getVector(&_tickStartPosition, 0);
+		_idleTicks = 0;
 
-		if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots->animIndex[0], 0);
+		if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots->_animIndex[0], 0);
 		}
 
 		break;
 
 	case 56:
-		idleTicks = 0;
-		entity->getVector(&tickStartPosition, 0);
+		_idleTicks = 0;
+		_entity->getVector(&_tickStartPosition, 0);
 
-		if (pendingAnimSet == animSet) {
-			playStateAnim(this, slots->animIndex[0], 0);
-		} else if (slots[56].animIndex[0] < 0 || entity->getAnimStatus() != 2) {
-			if (!setAnimSet(pendingAnimSet)) {
-				engine->debugLog->logError("Can't set new animset %s for character %s", pendingAnimSet ? pendingAnimSet->name : "", name);
+		if (_pendingAnimSet == _animSet) {
+			playStateAnim(this, _slots->_animIndex[0], 0);
+		} else if (_slots[56]._animIndex[0] < 0 || _entity->getAnimStatus() != 2) {
+			if (!setAnimSet(_pendingAnimSet)) {
+				_engine->_debugLog->logError("Can't set new animset %s for character %s", _pendingAnimSet ? _pendingAnimSet->_name : "", _name);
 			}
 
-			if (slots[55].animIndex[0] < 0) {
-				playStateAnim(this, slots->animIndex[0], 0);
+			if (_slots[55]._animIndex[0] < 0) {
+				playStateAnim(this, _slots->_animIndex[0], 0);
 			} else {
-				playStateAnim(this, slots[55].animIndex[0], 55);
+				playStateAnim(this, _slots[55]._animIndex[0], 55);
 			}
 		}
 
 		break;
 
 	case 57:
-		idleTicks = 0;
+		_idleTicks = 0;
 
-		if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots->animIndex[0], 0);
+		if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots->_animIndex[0], 0);
 		}
 
-		pushing = 1;
+		_pushing = 1;
 
 		break;
 
 	case 59:
-		entity->getVector(&tickStartPosition, 0);
-		idleTicks = 0;
+		_entity->getVector(&_tickStartPosition, 0);
+		_idleTicks = 0;
 
-		if (entity->getAnimStatus() != 2) {
+		if (_entity->getAnimStatus() != 2) {
 			if (isActionDown(kActionStrafeLeft)) {
-				playStateAnim(this, slots[59].animIndex[0], 59);
+				playStateAnim(this, _slots[59]._animIndex[0], 59);
 			} else {
-				playStateAnim(this, slots->animIndex[0], 0);
+				playStateAnim(this, _slots->_animIndex[0], 0);
 			}
 		}
 
 		break;
 
 	case 60:
-		entity->getVector(&tickStartPosition, 0);
-		idleTicks = 0;
+		_entity->getVector(&_tickStartPosition, 0);
+		_idleTicks = 0;
 
-		if (entity->getAnimStatus() != 2) {
+		if (_entity->getAnimStatus() != 2) {
 			if (isActionDown(kActionStrafeRight)) {
-				playStateAnim(this, slots[60].animIndex[0], 60);
+				playStateAnim(this, _slots[60]._animIndex[0], 60);
 			} else {
-				playStateAnim(this, slots->animIndex[0], 0);
+				playStateAnim(this, _slots->_animIndex[0], 0);
 			}
 		}
 
 		break;
 
 	case 61:
-		entity->getVector(&tickStartPosition, 0);
-		idleTicks = 0;
+		_entity->getVector(&_tickStartPosition, 0);
+		_idleTicks = 0;
 
-		if (entity->getAnimStatus() != 2) {
+		if (_entity->getAnimStatus() != 2) {
 			if (isActionDown(kActionAdditionalStrafeLeft)) {
-				playStateAnim(this, slots[61].animIndex[0], 61);
+				playStateAnim(this, _slots[61]._animIndex[0], 61);
 			} else {
-				playStateAnim(this, slots->animIndex[0], 0);
+				playStateAnim(this, _slots->_animIndex[0], 0);
 			}
 		}
 
 		break;
 
 	case 62:
-		entity->getVector(&tickStartPosition, 0);
-		idleTicks = 0;
+		_entity->getVector(&_tickStartPosition, 0);
+		_idleTicks = 0;
 
-		if (entity->getAnimStatus() != 2) {
+		if (_entity->getAnimStatus() != 2) {
 			if (isActionDown(kActionAdditionalStrafeRight)) {
-				playStateAnim(this, slots[62].animIndex[0], 62);
+				playStateAnim(this, _slots[62]._animIndex[0], 62);
 			} else {
-				playStateAnim(this, slots->animIndex[0], 0);
+				playStateAnim(this, _slots->_animIndex[0], 0);
 			}
 		}
 
@@ -4507,408 +4450,402 @@ void Character::updatePlayer(int) {
 	case 74:
 	case 75:
 	case 76:
-		entity->getVector(&tickStartPosition, 0);
+		_entity->getVector(&_tickStartPosition, 0);
 
-		if ((flags & kFlagStayCombat) != 0) {
-			if (entity->getAnimStatus() != 2) {
-				playStateAnim(this, slots[39].animIndex[0], 39);
+		if ((_flags & kFlagStayCombat) != 0) {
+			if (_entity->getAnimStatus() != 2) {
+				playStateAnim(this, _slots[39]._animIndex[0], 39);
 			}
-		} else if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots->animIndex[0], 0);
+		} else if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots->_animIndex[0], 0);
 		}
 
 		break;
 
 	case 77:
 	case 79:
-		if (entity->getAnimStatus() != 2) {
-			entity->playAnim(slots[79].animIndex[0], 0);
-			state = 79;
-			lastStepKey = -1;
+		if (_entity->getAnimStatus() != 2) {
+			_entity->playAnim(_slots[79]._animIndex[0], 0);
+			_state = 79;
+			_lastStepKey = -1;
 		}
 
 		break;
 
 	case 78:
 	case 80:
-		if (entity->getAnimStatus() != 2) {
-			entity->playAnim(slots[80].animIndex[0], 0);
-			state = 80;
-			lastStepKey = -1;
+		if (_entity->getAnimStatus() != 2) {
+			_entity->playAnim(_slots[80]._animIndex[0], 0);
+			_state = 80;
+			_lastStepKey = -1;
 		}
 
 		break;
 
 	case 88:
-		if (combat->prevMouseButton || !engine->mouseButtonA) {
-			if (!waypoints || waypointIndex < 0) {
-				warning("Character::updatePlayer(): character %s has no waypoint %d", name, waypointIndex);
+		if (combat->_prevMouseButton || !_engine->_mouseButtonLeft) {
+			if (!_waypoints || _waypointIndex < 0) {
+				warning("Character::updatePlayer(): character %s has no waypoint %d", _name, _waypointIndex);
 
-				state = 0;
+				_state = 0;
 
 				break;
 			}
 
-			Vec3 *waypoint = &waypoints[waypointIndex];
+			Vec3 *waypoint = &_waypoints[_waypointIndex];
 
-			if (!walkToward(walkSlot, waypoint->x, waypoint->y, waypoint->z)) {
-				++waypointIndex;
-				--waypointCount;
-				entity->playAnim(0, 0);
+			if (!walkToward(_walkSlot, waypoint->_x, waypoint->_y, waypoint->_z)) {
+				++_waypointIndex;
+				--_waypointCount;
+				_entity->playAnim(0, 0);
 
-				if (!waypointCount) {
-					state = 0;
+				if (!_waypointCount) {
+					_state = 0;
 				}
 			}
 		} else {
-			state = 90;
-			turnPending = 1;
-			nextState = 88;
-			clickPoint = engine->walkTargetPosition;
+			_state = 90;
+			_turnPending = 1;
+			_nextState = 88;
+			_clickPoint = _engine->_walkTargetPosition;
 
 			if (isActionDown(kActionRun)) {
-				walkSlot = 11;
+				_walkSlot = 11;
 			} else {
-				walkSlot = 10;
+				_walkSlot = 10;
 			}
 		}
 
 		break;
 
 	case 90:
-		entity->startPathAnim(slots[walkSlot].animIndex[0], nullptr, 1);
+		_entity->startPathAnim(_slots[_walkSlot]._animIndex[0], nullptr, 1);
 
-		if (entity->getAnimStatus() != 2) {
-			if (nextState == -1) {
-				playStateAnim(this, slots->animIndex[0], 0);
+		if (_entity->getAnimStatus() != 2) {
+			if (_nextState == -1) {
+				playStateAnim(this, _slots->_animIndex[0], 0);
 			} else {
-				state = nextState;
+				_state = _nextState;
 
-				if (state == 88) {
-					startPath(clickPoint.x, clickPoint.y, clickPoint.z, 0);
-					entity->playAnim(0, 0);
+				if (_state == 88) {
+					startPath(_clickPoint._x, _clickPoint._y, _clickPoint._z, 0);
+					_entity->playAnim(0, 0);
 				}
 
-				nextState = -1;
+				_nextState = -1;
 			}
 		}
 
 		break;
 
 	default:
-		if (entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots->animIndex[0], 0);
+		if (_entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots->_animIndex[0], 0);
 		}
 
 		break;
 	}
 
 	if (standbyBody) {
-		flags &= ~kFlagStayCombat;
-		entity->getVector(&tickStartPosition, 0);
-		combatVector = Vec3(0.0f, 0.0f, 0.0f);
+		_flags &= ~kFlagStayCombat;
+		_entity->getVector(&_tickStartPosition, 0);
+		_combatVector = Vec3(0.0f, 0.0f, 0.0f);
 
-		if (!isActionDown(kActionCombat) || slots[37].animIndex[0] == -1) {
-			if (pushing || (keys->keyState[31] & kKeyDownMask) == 0 || combat->prevWeaponKey || world->disableChangeOfWeapon || engine->cutRunningPrevTick) {
-				if (!pushing) {
+		if (!isActionDown(kActionCombat) || _slots[37]._animIndex[0] == -1) {
+			if (_pushing || (keys->_keyState[31] & kKeyDownMask) == 0 || combat->_prevWeaponKey || world->_disableChangeOfWeapon || _engine->_cutRunningPrevTick) {
+				if (!_pushing) {
 					if (!isActionDown(kActionRun) && !isActionDown(kActionRunOther) && isActionDown(kActionWalk)) {
-						entity->playSequence(slots[10].animIndex[0], nullptr);
-						state = 10;
-						entity->getVector(&lastPosition, 0);
+						_entity->playSequence(_slots[10]._animIndex[0], nullptr);
+						_state = 10;
+						_entity->getVector(&_lastPosition, 0);
 					}
 
 					if ((isActionDown(kActionRun) || isActionDown(kActionRunOther)) && isActionDown(kActionWalk)) {
-						if (slots[11].animIndex[0] < 0) {
-							entity->playSequence(slots[10].animIndex[0], nullptr);
-							state = 10;
+						if (_slots[11]._animIndex[0] < 0) {
+							_entity->playSequence(_slots[10]._animIndex[0], nullptr);
+							_state = 10;
 						} else {
-							entity->playSequence(slots[11].animIndex[0], nullptr);
-							state = 11;
+							_entity->playSequence(_slots[11]._animIndex[0], nullptr);
+							_state = 11;
 						}
 
-						entity->getVector(&lastPosition, 0);
+						_entity->getVector(&_lastPosition, 0);
 					}
 				}
 
 				if (isActionDown(kActionBackstep)) {
-					if (slots[2].animIndex[0] < 0) {
-						if (backstep.x == 1.0f) {
-							if (isActionDown(kActionBackstep) && !keys->actions[kActionBackstep].wasDown) {
-								state = 2;
-								backstep.y = kFloatPi;
+					if (_slots[2]._animIndex[0] < 0) {
+						if (_backstep._x == 1.0f) {
+							if (isActionDown(kActionBackstep) && !keys->_actions[kActionBackstep]._wasDown) {
+								_state = 2;
+								_backstep._y = kFloatPi;
 							}
 						} else {
-							backstep.y = kFloatPi;
-							state = 2;
+							_backstep._y = kFloatPi;
+							_state = 2;
 						}
 					} else {
-						entity->playSequence(slots[2].animIndex[0], nullptr);
-						state = 2;
-						entity->getVector(&lastPosition, 0);
+						_entity->playSequence(_slots[2]._animIndex[0], nullptr);
+						_state = 2;
+						_entity->getVector(&_lastPosition, 0);
 					}
 				}
 
 				if (isActionDown(kActionTurnLeft)) {
-					if (slots[7].animIndex[0] < 0) {
-						state = 7;
-						lastStepKey = -1;
+					if (_slots[7]._animIndex[0] < 0) {
+						_state = 7;
+						_lastStepKey = -1;
 
 						Vec3 current;
 
-						entity->getVector(&current, 0);
-						current.y = position.y + combatVector.y;
-						entity->setVector(&current, 0);
-						lastPosition = current;
+						_entity->getVector(&current, 0);
+						current._y = _position._y + _combatVector._y;
+						_entity->setVector(&current, 0);
+						_lastPosition = current;
 					} else {
-						playStateAnim(this, slots[7].animIndex[0], 7);
+						playStateAnim(this, _slots[7]._animIndex[0], 7);
 					}
 				}
 
 				if (isActionDown(kActionTurnRight)) {
-					if (slots[8].animIndex[0] < 0) {
-						state = 8;
-						lastStepKey = -1;
+					if (_slots[8]._animIndex[0] < 0) {
+						_state = 8;
+						_lastStepKey = -1;
 
 						Vec3 current;
 
-						entity->getVector(&current, 0);
-						current.y = position.y + combatVector.y;
-						entity->setVector(&current, 0);
-						lastPosition = current;
+						_entity->getVector(&current, 0);
+						current._y = _position._y + _combatVector._y;
+						_entity->setVector(&current, 0);
+						_lastPosition = current;
 					} else {
-						playStateAnim(this, slots[8].animIndex[0], 8);
+						playStateAnim(this, _slots[8]._animIndex[0], 8);
 					}
 				}
 
-				if (++idleTicks > nextStandbyTime) {
-					nextStandbyTime = (int)(int64)(float)(engine->frand() * (double)standbyTicksRange) + standbyTicksMin;
-					playStateAnim(this, slots[specialStandbyIndex + 12].animIndex[0], specialStandbyIndex + 12);
+				if (++_idleTicks > _nextStandbyTime) {
+					_nextStandbyTime = (int)(int64)(float)(_engine->frand() * (double)_standbyTicksRange) + _standbyTicksMin;
+					playStateAnim(this, _slots[_specialStandbyIndex + 12]._animIndex[0], _specialStandbyIndex + 12);
 				}
 
-				if ((uint32)state > 1) {
-					flags &= ~kFlagCollision;
-					engine->display->setCursorVisible(0);
-				} else if (entity->getAnimStatus() != 2) {
-					playStateAnim(this, slots->animIndex[0], 0);
+				if ((uint32)_state > 1) {
+					_flags &= ~kFlagCollision;
+					_engine->_display->setCursorVisible(0);
+				} else if (_entity->getAnimStatus() != 2) {
+					playStateAnim(this, _slots->_animIndex[0], 0);
 				}
-			} else if (scumm_stricmp(entity->getName(), "bas_dummybarby") == 0 || scumm_stricmp(entity->getName(), "ban_dummybarby") == 0) {
-				if (slots[56].animIndex[0] < 0) {
-					state = 56;
-					lastStepKey = -1;
+			} else if (scumm_stricmp(_entity->getName(), "bas_dummybarby") == 0 || scumm_stricmp(_entity->getName(), "ban_dummybarby") == 0) {
+				if (_slots[56]._animIndex[0] < 0) {
+					_state = 56;
+					_lastStepKey = -1;
 				} else {
-					playStateAnim(this, slots[56].animIndex[0], 56);
+					playStateAnim(this, _slots[56]._animIndex[0], 56);
 				}
 
-				if (scumm_stricmp(entity->getName(), "bas_dummybarby")) {
-					pendingAnimSet = static_cast<AnimSet *>(animSets.find("Sword"));
+				if (scumm_stricmp(_entity->getName(), "bas_dummybarby")) {
+					_pendingAnimSet = static_cast<AnimSet *>(_animSets.find("Sword"));
 				} else {
-					pendingAnimSet = static_cast<AnimSet *>(animSets.find("Walk"));
+					_pendingAnimSet = static_cast<AnimSet *>(_animSets.find("Walk"));
 				}
 
-				if (!pendingAnimSet) {
-					playStateAnim(this, slots->animIndex[0], 0);
+				if (!_pendingAnimSet) {
+					playStateAnim(this, _slots->_animIndex[0], 0);
 				}
 			}
 		} else {
-			playStateAnim(this, slots[37].animIndex[0], 37);
+			playStateAnim(this, _slots[37]._animIndex[0], 37);
 		}
 	}
 
-	if (state == 1) {
-		if (breath <= (double)takeABreathStart && entity->getAnimStatus() != 2) {
-			playStateAnim(this, slots->animIndex[0], 0);
+	if (_state == 1) {
+		if (_breath <= (double)_takeABreathStart && _entity->getAnimStatus() != 2) {
+			playStateAnim(this, _slots->_animIndex[0], 0);
 		}
-	} else if (!state && breath > (double)takeABreathStart) {
-		playStateAnim(this, slots[1].animIndex[0], 1);
+	} else if (!_state && _breath > (double)_takeABreathStart) {
+		playStateAnim(this, _slots[1]._animIndex[0], 1);
 	}
 
-	if (state != 11 && breath > 0.0f) {
-		breath = breath - takeABreathIncRest;
+	if (_state != 11 && _breath > 0.0f) {
+		_breath = _breath - _takeABreathIncRest;
 	}
 
-	combat->prevWeaponKey = keys->keyState[31] & kKeyDownMask;
-	combat->prevMouseButton = engine->mouseButtonA;
+	combat->_prevWeaponKey = keys->_keyState[31] & kKeyDownMask;
+	combat->_prevMouseButton = _engine->_mouseButtonLeft;
 
-	if (!engine->busyThisTick) {
+	if (!_engine->_busyThisTick) {
 		updateStepEvents();
 	}
 }
 
 int Character::updatePlayerAfterAnimation() {
-	ZeroComicoEngine *engine = g_engine;
-	World *world = &engine->world;
-	KeyInput *keys = engine->keyInput;
-	CharacterCombat *combat = engine->characterCombat;
+	World *world = &_engine->_world;
+	KeyInput *keys = _engine->_keyInput;
+	CharacterCombat *combat = _engine->_characterCombat;
 	int blockedByRange = 0;
 
-	if (world->mainCharacter != this || !entity) {
+	if (world->_mainCharacter != this || !_entity) {
 		return 0;
 	}
 
-	if (currentDialog) {
+	if (_currentDialog) {
 		if (collide(&blockedByRange)) {
-			entity->setVector(&lastGoodPosition, 0);
-			flags |= kFlagCollision;
+			_entity->setVector(&_lastGoodPosition, 0);
+			_flags |= kFlagCollision;
 		}
 
-		return examineOrOperateObject(nullptr, 0, 0);
+		return examineOrOperateObject(nullptr, 0);
 	}
 
-	if (world->menuInterface && world->menuInterface->isOpen) {
+	if (world->_menuInterface && world->_menuInterface->_isOpen) {
 		return 0;
 	}
 
-	if (interfaceObject) {
-		interfaceObject->update(world, this, keys->keyState[keys->actions[kActionInventory].scanCode] & kKeyDownMask, &inventory);
+	if (_interfaceObject) {
+		_interfaceObject->update(world, this, keys->_keyState[keys->_actions[kActionInventory]._scanCode] & kKeyDownMask, &_inventory);
 
-		if (interfaceObject->isOpen) {
+		if (_interfaceObject->_isOpen) {
 			return 0;
 		}
 	}
 
-	if (state == 29) {
-		if (!engine->doorSequenceRunning && !world->disableCollision) {
+	if (_state == 29) {
+		if (!_engine->_doorSequenceRunning && !world->_disableCollision) {
 			Vec3 current;
 
-			entity->getVector(&current, 0);
-			lastGoodPosition.y = current.y;
-			entity->setVector(&lastGoodPosition, 0);
-			flags |= kFlagCollision;
+			_entity->getVector(&current, 0);
+			_lastGoodPosition._y = current._y;
+			_entity->setVector(&_lastGoodPosition, 0);
+			_flags |= kFlagCollision;
 		}
 
 		return 0;
 	}
 
-	if (pushFrames) {
-		--pushFrames;
+	if (_pushFrames) {
+		--_pushFrames;
 	}
 
-	if (engine->busyThisTick) {
-		pushFrames = 0;
-		++combat->idleTicks;
+	if (_engine->_busyThisTick) {
+		_pushFrames = 0;
+		++combat->_idleTicks;
 	}
 
-	if (pushFrames) {
+	if (_pushFrames) {
 		Vec3 current;
 		Vec3 moved;
 		Vec3 scaled;
 		Vec3 scratch;
 
-		entity->getVector(&current, 0);
-		moved = *Vec3::subtract(&scratch, &current, Vec3::scale(&scaled, &pushDirection, pushStep));
-		entity->setVector(&moved, 0);
+		_entity->getVector(&current, 0);
+		moved = *Vec3::subtract(&scratch, &current, Vec3::scale(&scaled, &_pushDirection, _pushStep));
+		_entity->setVector(&moved, 0);
 	}
 
 	if (collide(&blockedByRange)) {
 		Vec3 current;
 
-		entity->getVector(&current, 0);
-		lastGoodPosition.y = current.y;
-		entity->setVector(&lastGoodPosition, 0);
-		flags |= kFlagCollision;
+		_entity->getVector(&current, 0);
+		_lastGoodPosition._y = current._y;
+		_entity->setVector(&_lastGoodPosition, 0);
+		_flags |= kFlagCollision;
 	}
 
-	if (currentDialog) {
-		combat->idleTicks = 0;
-		idleTicks = 0;
+	if (_currentDialog) {
+		combat->_idleTicks = 0;
+		_idleTicks = 0;
 	}
 
 	setFlag(1, 1);
-	scanObjects(0);
-	runTriggerScripts(0);
+	scanObjects();
+	runTriggerScripts();
 
 	bool skipObjects = false;
 
-	if ((sayTicks > 0 || sayCount) && !(sayReadIndex >= 0 && sayArg[sayReadIndex])) {
+	if ((_sayTicks > 0 || _sayCount) && !(_sayReadIndex >= 0 && _sayArg[_sayReadIndex])) {
 		skipObjects = true;
-	} else if (engine->cutRunningPrevTick) {
+	} else if (_engine->_cutRunningPrevTick) {
 		skipObjects = true;
 	}
 
 	if (!skipObjects) {
-		if (!currentObject) {
-			if ((isActionDown(kActionExamine) && !combat->prevExamineKey) || (isActionDown(kActionOperate) && !combat->prevDoKey)) {
-				if (interfaceObject && inventory.selectedCount > 0) {
-					if (combat->textTableNullExamineWithObj && sayTicks <= 0 && !sayCount) {
-						say(combat->textTableNullExamineWithObj->next(), 0, 0, 1);
+		if (!_currentObject) {
+			if ((isActionDown(kActionExamine) && !combat->_prevExamineKey) || (isActionDown(kActionOperate) && !combat->_prevDoKey)) {
+				if (_interfaceObject && _inventory._selectedCount > 0) {
+					if (combat->_textTableNullExamineWithObj && _sayTicks <= 0 && !_sayCount) {
+						say(combat->_textTableNullExamineWithObj->next(), 0, 1);
 					}
-				} else if (combat->textTableNullExamineDo && sayTicks <= 0 && !sayCount) {
-					say(combat->textTableNullExamineDo->next(), 0, 0, 1);
+				} else if (combat->_textTableNullExamineDo && _sayTicks <= 0 && !_sayCount) {
+					say(combat->_textTableNullExamineDo->next(), 0, 1);
 				}
 			}
 
 			skipObjects = true;
 		} else {
-			if (isActionDown(kActionExamine) && !combat->prevExamineKey) {
-				if ((currentObject->flags & GameObject::kFlagExaminated) == 0) {
-					fighter->awardOne(currentObject);
+			if (isActionDown(kActionExamine) && !combat->_prevExamineKey) {
+				if ((_currentObject->_flags & GameObject::kFlagExaminated) == 0) {
+					_fighter->awardOne();
 				}
 
-				examineOrOperateObject(currentObject, 1, 0);
-				flags &= ~kFlagCollision;
-				combat->idleTicks = 0;
+				examineOrOperateObject(_currentObject, 1);
+				_flags &= ~kFlagCollision;
+				combat->_idleTicks = 0;
 			}
 
-			if (!currentObject || !isActionDown(kActionOperate) || combat->prevDoKey || (!blockedByRange && currentObject->operateRange != 0.0f)) {
+			if (!_currentObject || !isActionDown(kActionOperate) || combat->_prevDoKey || (!blockedByRange && _currentObject->_operateRange != 0.0f)) {
 				skipObjects = true;
 			}
 		}
 	}
 
 	if (skipObjects) {
-		if (!engine->busyThisTick && combat->idleTicks > (int)(int64)(float)(40.0 * engine->gameTick->ticksPerSecond)) {
-			if (combat->textTableStandBy) {
-				say(combat->textTableStandBy->next(), 0, 0, 1);
+		if (!_engine->_busyThisTick && combat->_idleTicks > (int)(int64)(float)(40.0 * _engine->_gameTick->_ticksPerSecond)) {
+			if (combat->_textTableStandBy) {
+				say(combat->_textTableStandBy->next(), 0, 1);
 			}
 
-			combat->idleTicks = 0;
+			combat->_idleTicks = 0;
 		}
 
-		combat->prevExamineKey = keys->keyState[keys->actions[kActionExamine].scanCode] & kKeyDownMask;
-		combat->prevDoKey = keys->keyState[keys->actions[kActionOperate].scanCode] & kKeyDownMask;
+		combat->_prevExamineKey = keys->_keyState[keys->_actions[kActionExamine]._scanCode] & kKeyDownMask;
+		combat->_prevDoKey = keys->_keyState[keys->_actions[kActionOperate]._scanCode] & kKeyDownMask;
 
-		return combat->prevDoKey;
+		return combat->_prevDoKey;
 	}
 
-	if ((currentObject->flags & GameObject::kFlagOperated) == 0) {
-		fighter->awardTwoAndCounter(currentObject);
+	if ((_currentObject->_flags & GameObject::kFlagOperated) == 0) {
+		_fighter->awardTwoAndCounter(_currentObject);
 	}
 
-	int result = alwaysFalse();
+	_state = 29;
+	examineOrOperateObject(_currentObject, 0);
+	_flags &= ~kFlagCollision;
 
-	if (!result) {
-		state = 29;
-		examineOrOperateObject(currentObject, 0, 1);
-		flags &= ~kFlagCollision;
-	}
+	combat->_idleTicks = 0;
+	combat->_prevDoKey = keys->_keyState[keys->_actions[kActionOperate]._scanCode] & kKeyDownMask;
 
-	combat->idleTicks = 0;
-	combat->prevDoKey = keys->keyState[keys->actions[kActionOperate].scanCode] & kKeyDownMask;
-
-	return result;
+	return 0;
 }
 
-Dialog *Character::runDialog(World *) {
-	ZeroComicoEngine *engine = g_engine;
-	World *world = &engine->world;
-	KeyInput *keys = engine->keyInput;
-	CharacterCombat *combat = engine->characterCombat;
+Dialog *Character::runDialog() {
+	World *world = &_engine->_world;
+	KeyInput *keys = _engine->_keyInput;
+	CharacterCombat *combat = _engine->_characterCombat;
 
-	if (!currentDialog) {
+	if (!_currentDialog) {
 		return nullptr;
 	}
 
-	if (dialogHidden) {
-		return currentDialog;
+	if (_dialogHidden) {
+		return _currentDialog;
 	}
 
-	if (currentSentence) {
-		if (!dialogTicksRef || *dialogTicksRef <= 0) {
-			Character *speaker = currentSentence->speaker;
+	if (_currentSentence) {
+		if (!_dialogTicksRef || *_dialogTicksRef <= 0) {
+			Character *speaker = _currentSentence->_speaker;
 
-			if (world->dialogCameraFirst && currentDialog->otherSpeaker) {
+			if (world->_dialogCameraFirst && _currentDialog->_otherSpeaker) {
 				if (!speaker) {
-					warning("Character::runDialog(): a sentence of character %s has no speaker", name);
+					warning("Character::runDialog(): a sentence of character %s has no speaker", _name);
 				} else {
 					Vec3 lookPoint;
 					Vec3 cameraPosition;
@@ -4917,14 +4854,14 @@ Dialog *Character::runDialog(World *) {
 
 					lookPoint = *speaker->getDialogLookPoint(&scratch, &hasHead);
 
-					if (speaker != this && currentDialog->otherSpeaker != speaker) {
-						currentDialog->otherSpeaker = speaker;
+					if (speaker != this && _currentDialog->_otherSpeaker != speaker) {
+						_currentDialog->_otherSpeaker = speaker;
 					}
 
-					if (currentDialog->otherSpeaker->sideTowards(this)) {
-						world->dialogCameraSecond->getVector(&cameraPosition, 0);
+					if (_currentDialog->_otherSpeaker->sideTowards(this)) {
+						world->_dialogCameraSecond->getVector(&cameraPosition, 0);
 					} else {
-						world->dialogCameraFirst->getVector(&cameraPosition, 0);
+						world->_dialogCameraFirst->getVector(&cameraPosition, 0);
 					}
 
 					placeDialogCamera(&cameraPosition, &lookPoint);
@@ -4932,34 +4869,34 @@ Dialog *Character::runDialog(World *) {
 			}
 
 			if (speaker) {
-				speaker->say(currentSentence->text, 0, 0, 1);
+				speaker->say(_currentSentence->_text, 0, 1);
 
-				int ticks = (int)(int64)(float)((double)(float)((double)currentSentence->textLength * speaker->speechScale) * engine->gameTick->ticksPerSecond);
+				int ticks = (int)(int64)(float)((double)(float)((double)_currentSentence->_textLength * speaker->_speechScale) * _engine->_gameTick->_ticksPerSecond);
 
 				if (ticks < 140) {
 					ticks = 140;
 				}
 
-				speaker->sayTicks = ticks;
-				dialogTicksRef = &speaker->sayTicks;
+				speaker->_sayTicks = ticks;
+				_dialogTicksRef = &speaker->_sayTicks;
 			}
 
-			if (currentSentence->code.first) {
+			if (_currentSentence->_code._first) {
 				ScriptInstruction instruction;
 
-				instruction.next = currentSentence->code.first;
-				engine->scriptEngine->forkThread(&instruction, engine->scriptEngine->normalThreads, currentSentence->code.last);
+				instruction._next = _currentSentence->_code._first;
+				_engine->_scriptEngine->forkThread(&instruction, _engine->_scriptEngine->_normalThreads, _currentSentence->_code._last);
 			}
 
-			currentSentence = static_cast<DialogSentence *>(currentSentence->next);
-			combat->dialogStartPending = 1;
+			_currentSentence = static_cast<DialogSentence *>(_currentSentence->_next);
+			combat->_dialogStartPending = 1;
 		}
 
-		return currentDialog;
+		return _currentDialog;
 	}
 
-	if (dialogTicksRef && *dialogTicksRef > 0) {
-		return currentDialog;
+	if (_dialogTicksRef && *_dialogTicksRef > 0) {
+		return _currentDialog;
 	}
 
 	int answerIndex = 0;
@@ -4968,100 +4905,100 @@ Dialog *Character::runDialog(World *) {
 	float textY = 35.0f;
 	float mouseY = 0.0f;
 
-	if (currentDialog->answers.count) {
-		if (combat->dialogStartPending) {
-			if (world->dialogCameraFirst && currentDialog->otherSpeaker) {
+	if (_currentDialog->_answers._count) {
+		if (combat->_dialogStartPending) {
+			if (world->_dialogCameraFirst && _currentDialog->_otherSpeaker) {
 				Vec3 cameraPosition;
 				Vec3 lookPoint;
 				Vec3 scratch;
 				int hasHead;
 
-				if (currentDialog->otherSpeaker->sideTowards(this)) {
-					world->dialogCameraSecond->getVector(&cameraPosition, 0);
+				if (_currentDialog->_otherSpeaker->sideTowards(this)) {
+					world->_dialogCameraSecond->getVector(&cameraPosition, 0);
 				} else {
-					world->dialogCameraFirst->getVector(&cameraPosition, 0);
+					world->_dialogCameraFirst->getVector(&cameraPosition, 0);
 				}
 
 				lookPoint = *getDialogLookPoint(&scratch, &hasHead);
 				placeDialogCamera(&cameraPosition, &lookPoint);
 			}
 
-			currentDialog->beforeCode.run();
-			combat->dialogStartPending = 0;
+			_currentDialog->_beforeCode.run();
+			combat->_dialogStartPending = 0;
 		}
 
-		if (((keys->keyState[200] & kKeyDownMask) != 0 || (keys->keyState[208] & kKeyDownMask) != 0) && !combat->dialogKeyboardActive) {
-			combat->dialogKeyboardMode = mouseY;
-			combat->dialogKeyboardActive = 1;
-			combat->dialogSelection = 0;
-			combat->dialogPrevUpKey = 1;
-			combat->dialogPrevDownKey = 1;
+		if (((keys->_keyState[200] & kKeyDownMask) != 0 || (keys->_keyState[208] & kKeyDownMask) != 0) && !combat->_dialogKeyboardActive) {
+			combat->_dialogKeyboardMode = mouseY;
+			combat->_dialogKeyboardActive = 1;
+			combat->_dialogSelection = 0;
+			combat->_dialogPrevUpKey = 1;
+			combat->_dialogPrevDownKey = 1;
 		}
 
 		int visibleAnswers = 0;
 
-		for (NamedNode *node = currentDialog->answers.first; node; node = node->next) {
-			if ((static_cast<DialogAnswer *>(node)->flags & kDialogAnswerUsed) == 0) {
+		for (NamedNode *node = _currentDialog->_answers._first; node; node = node->_next) {
+			if ((static_cast<DialogAnswer *>(node)->_flags & kDialogAnswerUsed) == 0) {
 				++visibleAnswers;
 			}
 		}
 
-		if (combat->dialogKeyboardActive && combat->dialogKeyboardMode == mouseY) {
-			if ((keys->keyState[200] & kKeyDownMask) != 0 && !combat->dialogPrevUpKey) {
-				--combat->dialogSelection;
+		if (combat->_dialogKeyboardActive && combat->_dialogKeyboardMode == mouseY) {
+			if ((keys->_keyState[200] & kKeyDownMask) != 0 && !combat->_dialogPrevUpKey) {
+				--combat->_dialogSelection;
 			}
 
-			if ((keys->keyState[208] & kKeyDownMask) != 0 && !combat->dialogPrevDownKey) {
-				++combat->dialogSelection;
+			if ((keys->_keyState[208] & kKeyDownMask) != 0 && !combat->_dialogPrevDownKey) {
+				++combat->_dialogSelection;
 			}
 
-			combat->dialogPrevUpKey = keys->keyState[200] & kKeyDownMask;
-			combat->dialogPrevDownKey = keys->keyState[208] & kKeyDownMask;
+			combat->_dialogPrevUpKey = keys->_keyState[200] & kKeyDownMask;
+			combat->_dialogPrevDownKey = keys->_keyState[208] & kKeyDownMask;
 		}
 
-		if (combat->dialogSelection < 0) {
-			combat->dialogSelection = 0;
+		if (combat->_dialogSelection < 0) {
+			combat->_dialogSelection = 0;
 		}
 
-		if (combat->dialogSelection >= visibleAnswers) {
-			combat->dialogSelection = visibleAnswers - 1;
+		if (combat->_dialogSelection >= visibleAnswers) {
+			combat->_dialogSelection = visibleAnswers - 1;
 		}
 
-		if (combat->dialogKeyboardActive && combat->dialogKeyboardMode != mouseY) {
-			combat->dialogKeyboardMode = -1.0f;
-			combat->dialogKeyboardActive = 0;
+		if (combat->_dialogKeyboardActive && combat->_dialogKeyboardMode != mouseY) {
+			combat->_dialogKeyboardMode = -1.0f;
+			combat->_dialogKeyboardActive = 0;
 		}
 
 		textY = 100.0f;
 
-		for (NamedNode *node = currentDialog->answers.first; node; node = node->next) {
+		for (NamedNode *node = _currentDialog->_answers._first; node; node = node->_next) {
 			DialogAnswer *answer = static_cast<DialogAnswer *>(node);
 
-			if ((answer->flags & kDialogAnswerUsed) == 0 && answer->text) {
+			if ((answer->_flags & kDialogAnswerUsed) == 0 && answer->_text) {
 				uint32 textWidth;
 				float textHeight;
-				char *line = reinterpret_cast<char *>(engine->speech->playTextSample(name, reinterpret_cast<uint8 *>(answer->text), nullptr, 0));
+				char *line = reinterpret_cast<char *>(_engine->_speech->playTextSample(_name, reinterpret_cast<uint8 *>(answer->_text), nullptr, 0));
 
-				engine->textOverlay->measureText(&textWidth, &textHeight, line);
+				_engine->_textOverlay->measureText(&textWidth, &textHeight, line);
 				textY = textY - (textHeight + 1.0f);
 			}
 		}
 
-		for (NamedNode *node = currentDialog->answers.first; node; node = node->next) {
+		for (NamedNode *node = _currentDialog->_answers._first; node; node = node->_next) {
 			DialogAnswer *answer = static_cast<DialogAnswer *>(node);
 
-			if ((answer->flags & kDialogAnswerUsed) == 0) {
+			if ((answer->_flags & kDialogAnswerUsed) == 0) {
 				int color = kDialogAnswerColor;
 
-				if (answer->text) {
+				if (answer->_text) {
 					uint32 textWidth;
 					float textHeight;
-					char *line = reinterpret_cast<char *>(engine->speech->playTextSample(name, reinterpret_cast<uint8 *>(answer->text), nullptr, 0));
+					char *line = reinterpret_cast<char *>(_engine->_speech->playTextSample(_name, reinterpret_cast<uint8 *>(answer->_text), nullptr, 0));
 
-					engine->textOverlay->measureText(&textWidth, &textHeight, line);
+					_engine->_textOverlay->measureText(&textWidth, &textHeight, line);
 
-					if (combat->dialogKeyboardActive) {
-						if (answerIndex == combat->dialogSelection) {
+					if (combat->_dialogKeyboardActive) {
+						if (answerIndex == combat->_dialogSelection) {
 							color = kDialogAnswerSelectedColor;
 							chosenIndex = answerIndex;
 							chosenAnswer = answer;
@@ -5072,66 +5009,66 @@ Dialog *Character::runDialog(World *) {
 						chosenAnswer = answer;
 					}
 
-					textY = (float)(engine->textOverlay->drawText(1.0f, textY, color, line) + 1.0);
+					textY = (float)(_engine->_textOverlay->drawText(1.0f, textY, color, line) + 1.0);
 				}
 
 				++answerIndex;
 			}
 		}
 
-		if (isActionDown(kActionOperate) && combat->dialogKeyboardActive && chosenIndex >= 0) {
-			currentDialog->lastAnswer = chosenAnswer;
-			currentDialog->afterCode.run();
-			combat->dialogKeyboardMode = -1.0f;
-			say(chosenAnswer->text, 0, 0, 1);
+		if (isActionDown(kActionOperate) && combat->_dialogKeyboardActive && chosenIndex >= 0) {
+			_currentDialog->_lastAnswer = chosenAnswer;
+			_currentDialog->_afterCode.run();
+			combat->_dialogKeyboardMode = -1.0f;
+			say(chosenAnswer->_text, 0, 1);
 
-			if (!chosenAnswer->text) {
-				warning("Character::runDialog(): an answer of character %s has no text", name);
+			if (!chosenAnswer->_text) {
+				warning("Character::runDialog(): an answer of character %s has no text", _name);
 			}
 
-			int ticks = (int)(int64)(float)((double)(int)(int64)(float)((double)(chosenAnswer->text ? strlen(chosenAnswer->text) : 0) * speechScale) * engine->gameTick->ticksPerSecond);
+			int ticks = (int)(int64)(float)((double)(int)(int64)(float)((double)(chosenAnswer->_text ? strlen(chosenAnswer->_text) : 0) * _speechScale) * _engine->_gameTick->_ticksPerSecond);
 
-			if (ticks < (int)(int64)(float)(2.0 * engine->gameTick->ticksPerSecond)) {
-				ticks = (int)(int64)(float)(2.0 * engine->gameTick->ticksPerSecond);
+			if (ticks < (int)(int64)(float)(2.0 * _engine->_gameTick->_ticksPerSecond)) {
+				ticks = (int)(int64)(float)(2.0 * _engine->_gameTick->_ticksPerSecond);
 			}
 
-			sayTicks = ticks;
-			dialogTicksRef = &sayTicks;
+			_sayTicks = ticks;
+			_dialogTicksRef = &_sayTicks;
 
-			if (world->dialogCameraFirst && currentDialog->otherSpeaker) {
+			if (world->_dialogCameraFirst && _currentDialog->_otherSpeaker) {
 				Vec3 cameraPosition;
 				Vec3 lookPoint;
 				Vec3 scratch;
 				int hasHead;
 
-				if (currentDialog->otherSpeaker->sideTowards(this)) {
-					world->dialogCameraSecond->getVector(&cameraPosition, 0);
+				if (_currentDialog->_otherSpeaker->sideTowards(this)) {
+					world->_dialogCameraSecond->getVector(&cameraPosition, 0);
 				} else {
-					world->dialogCameraFirst->getVector(&cameraPosition, 0);
+					world->_dialogCameraFirst->getVector(&cameraPosition, 0);
 				}
 
 				lookPoint = *getDialogLookPoint(&scratch, &hasHead);
 				placeDialogCamera(&cameraPosition, &lookPoint);
 			}
 
-			if ((chosenAnswer->flags & kDialogAnswerRepeatable) == 0) {
-				chosenAnswer->flags |= kDialogAnswerUsed;
+			if ((chosenAnswer->_flags & kDialogAnswerRepeatable) == 0) {
+				chosenAnswer->_flags |= kDialogAnswerUsed;
 			}
 
-			if ((chosenAnswer->flags & kDialogAnswerEndsDialog) != 0) {
-				currentDialog = nullptr;
+			if ((chosenAnswer->_flags & kDialogAnswerEndsDialog) != 0) {
+				_currentDialog = nullptr;
 
 				return nullptr;
 			}
 
-			startDialog(chosenAnswer->tag);
+			startDialog(chosenAnswer->_tag);
 		}
 
-		return currentDialog;
+		return _currentDialog;
 	}
 
-	if (dialogTicksRef && *dialogTicksRef > 0) {
-		return currentDialog;
+	if (_dialogTicksRef && *_dialogTicksRef > 0) {
+		return _currentDialog;
 	}
 
 	return nullptr;

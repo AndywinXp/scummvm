@@ -29,24 +29,20 @@
 namespace ZeroComico {
 namespace E3d {
 
-namespace {
-
-const int32 kErrorInvalidArgument = -2147024809;
-const int32 kErrorCreateDevice = -2113929215;
-const int32 kErrorBindWindow = -2113929214;
-const int32 kErrorRenderObject = -2113929213;
-const int32 kErrorRenderDevice = -2113929212;
-const int32 kErrorDepthBuffer = -2113929211;
-const int32 kErrorViewport = -2113929209;
-const int32 kErrorSurfaces = -2113929208;
-const int32 kErrorDisplayMode = -2113929206;
-const int32 kErrorNoPrimary = -2113929201;
-const int32 kErrorDisplayDepth = -2113929202;
-const int32 kErrorNoDevices = -2130706430;
-const int32 kErrorNoDefaultDevice = -2130706428;
-const int32 kSurfaceLost = -2005532222;
-
-} // End of anonymous namespace
+static const int32 kErrorInvalidArgument = -2147024809;
+static const int32 kErrorCreateDevice = -2113929215;
+static const int32 kErrorBindWindow = -2113929214;
+static const int32 kErrorRenderObject = -2113929213;
+static const int32 kErrorRenderDevice = -2113929212;
+static const int32 kErrorDepthBuffer = -2113929211;
+static const int32 kErrorViewport = -2113929209;
+static const int32 kErrorSurfaces = -2113929208;
+static const int32 kErrorDisplayMode = -2113929206;
+static const int32 kErrorNoPrimary = -2113929201;
+static const int32 kErrorDisplayDepth = -2113929202;
+static const int32 kErrorNoDevices = -2130706430;
+static const int32 kErrorNoDefaultDevice = -2130706428;
+static const int32 kSurfaceLost = -2005532222;
 
 RenderGlobals::RenderGlobals() {
 	vertexBuffer = nullptr;
@@ -62,7 +58,7 @@ RenderGlobals::RenderGlobals() {
 	lastRenderInterface = nullptr;
 	materialDefineInterface = nullptr;
 	renderInterfaceCount = 0;
-	memset(deviceRecords, 0, sizeof(deviceRecords));
+	memset((void *)deviceRecords, 0, sizeof(deviceRecords));
 	deviceCount = 0;
 	devicesEnumerated = false;
 	depthScanExtent[0] = 0.0f;
@@ -82,14 +78,12 @@ DisplayBlock::DisplayBlock() {
 	drawObject = nullptr;
 	backSurface = nullptr;
 	primarySurface = nullptr;
-	field14 = 0;
-	field18 = 0;
 	flags = 0;
 }
 
 DisplayDriver::DisplayDriver(E3dApi *apiPointer, const char *driverString) {
-	api = apiPointer;
-	kind = 0;
+	_api = apiPointer;
+	_kind = 0;
 	parseDriverString(driverString);
 }
 
@@ -97,7 +91,7 @@ int DisplayDriver::parseDriverString(const char *driverString) {
 	Tokenizer tokenizer;
 	char token[1024];
 
-	kind = 3;
+	_kind = 3;
 
 	if (!driverString) {
 		driverString = "directx6";
@@ -112,23 +106,23 @@ int DisplayDriver::parseDriverString(const char *driverString) {
 					if (scumm_stricmp(token, "glide") && scumm_stricmp(token, "3dfx")) {
 						if (scumm_stricmp(token, "doublebuffer") && scumm_stricmp(token, "offscreen") && scumm_stricmp(token, "backbuffer")) {
 							if (!scumm_stricmp(token, "stereo")) {
-								api->displayFramework.frameworkFlags |= kDisplayStereo;
+								_api->_displayFramework._frameworkFlags |= kDisplayStereo;
 							}
 						} else {
-							api->displayFramework.legacyDisplayFlags |= 2;
-							api->displayFramework.backBufferCount = 1;
+							_api->_displayFramework._legacyDisplayFlags |= 2;
+							_api->_displayFramework._backBufferCount = 1;
 						}
 					} else {
-						kind = 2;
+						_kind = 2;
 					}
 				} else {
-					kind = 4;
+					_kind = 4;
 				}
 			} else {
-				kind = 3;
+				_kind = 3;
 			}
 		} else {
-			kind = 1;
+			_kind = 1;
 		}
 	}
 
@@ -136,80 +130,80 @@ int DisplayDriver::parseDriverString(const char *driverString) {
 }
 
 VideoModeTable *DisplayDriver::queryModes(int width, int height, const PixelFormat *format) {
-	if (kind == 4) {
-		return api->displayFramework.getVideoModesEx(width, height, format);
+	if (_kind == 4) {
+		return _api->_displayFramework.getVideoModesEx(width, height, format);
 	}
 
-	if (kind == 1 || kind == 3) {
-		::warning("DisplayDriver::queryModes(): driver kind %d is not supported", kind);
+	if (_kind == 1 || _kind == 3) {
+		warning("DisplayDriver::queryModes(): driver kind %d is not supported", _kind);
 	}
 
 	return nullptr;
 }
 
 DisplayBase *DisplayDriver::openFullscreenFromRecord(const VideoMode *record) {
-	DisplayFramework *framework = &api->displayFramework;
+	DisplayFramework *framework = &_api->_displayFramework;
 
-	if (kind == 4) {
-		DisplayBase *result = framework->createDisplayEx(0, 0, record->width, record->height, record->format.bitsPerPixel);
+	if (_kind == 4) {
+		DisplayBase *result = framework->createDisplayEx(0, 0, record->width, record->height, record->format._bitsPerPixel);
 
-		framework->lastOpenedDisplay = result;
+		framework->_lastOpenedDisplay = result;
 		return result;
 	}
 
-	if (kind == 1 || kind == 3) {
-		::warning("DisplayDriver::openFullscreenFromRecord(): driver kind %d is not supported", kind);
+	if (_kind == 1 || _kind == 3) {
+		warning("DisplayDriver::openFullscreenFromRecord(): driver kind %d is not supported", _kind);
 	}
 
 	return nullptr;
 }
 
 DisplayBase *DisplayDriver::openFullscreen(int width, int height, int bits) {
-	DisplayFramework *framework = &api->displayFramework;
+	DisplayFramework *framework = &_api->_displayFramework;
 
-	if (kind == 4) {
+	if (_kind == 4) {
 		DisplayBase *result = framework->createDisplayEx(0, 0, width, height, bits);
 
-		framework->lastOpenedDisplay = result;
+		framework->_lastOpenedDisplay = result;
 		return result;
 	}
 
-	if (kind == 1 || kind == 3) {
-		::warning("DisplayDriver::openFullscreen(): driver kind %d is not supported", kind);
+	if (_kind == 1 || _kind == 3) {
+		warning("DisplayDriver::openFullscreen(): driver kind %d is not supported", _kind);
 	}
 
 	return nullptr;
 }
 
 DisplayBase *DisplayDriver::openWindowFromRecord(int x, int y, const PixelFormat *format) {
-	DisplayFramework *framework = &api->displayFramework;
+	DisplayFramework *framework = &_api->_displayFramework;
 
-	if (kind == 4) {
-		DisplayBase *result = framework->createDisplayEx(0, 0, x, y, format->bitsPerPixel);
+	if (_kind == 4) {
+		DisplayBase *result = framework->createDisplayEx(0, 0, x, y, format->_bitsPerPixel);
 
-		framework->lastOpenedDisplay = result;
+		framework->_lastOpenedDisplay = result;
 		return result;
 	}
 
-	if (kind == 1 || kind == 3) {
-		::warning("DisplayDriver::openWindowFromRecord(): driver kind %d is not supported", kind);
+	if (_kind == 1 || _kind == 3) {
+		warning("DisplayDriver::openWindowFromRecord(): driver kind %d is not supported", _kind);
 	}
 
 	return nullptr;
 }
 
 DisplayBase *DisplayDriver::openWindow(int x, int y, int width, int height) {
-	DisplayFramework *framework = &api->displayFramework;
+	DisplayFramework *framework = &_api->_displayFramework;
 
-	if (kind == 4) {
+	if (_kind == 4) {
 		DisplayBase *result = framework->createDisplayEx(x, y, width, height, 0);
 
-		framework->lastOpenedDisplay = result;
+		framework->_lastOpenedDisplay = result;
 		return result;
 	}
 
-	if (kind == 1 || kind == 3) {
-		::warning("DisplayDriver::openWindow(): driver kind %d is not supported", kind);
+	if (_kind == 1 || _kind == 3) {
+		warning("DisplayDriver::openWindow(): driver kind %d is not supported", _kind);
 	}
 
 	return nullptr;
@@ -217,9 +211,9 @@ DisplayBase *DisplayDriver::openWindow(int x, int y, int width, int height) {
 
 int DeviceList::registerDevices(RenderInterfaceBase *renderInterface) {
 	if (!renderInterface) {
-		records.clear(false);
-		registry.clear(false);
-		::warning("DeviceList::registerDevices(): no render interface");
+		_records.clear(false);
+		_registry.clear(false);
+		warning("DeviceList::registerDevices(): no render interface");
 		return 0;
 	}
 
@@ -230,14 +224,14 @@ int DeviceList::registerDevices(RenderInterfaceBase *renderInterface) {
 		for (int i = 0; i < count; i++) {
 			DeviceRegistryEntry *entry = new DeviceRegistryEntry();
 
-			entry->node.key = entry->name;
-			entry->node.value = entry;
-			entry->node.prev = nullptr;
-			entry->node.next = nullptr;
+			entry->node._key = entry->name;
+			entry->node._value = entry;
+			entry->node._prev = nullptr;
+			entry->node._next = nullptr;
 			Common::strlcpy(entry->name, names[i]->name, sizeof(entry->name));
 			entry->renderInterface = renderInterface;
 			entry->deviceIndex = i;
-			registry.append(entry, 0);
+			_registry.append(entry, 0);
 		}
 
 		free(names);
@@ -246,7 +240,7 @@ int DeviceList::registerDevices(RenderInterfaceBase *renderInterface) {
 	List *deviceListSource = renderInterface->getDeviceName();
 
 	if (deviceListSource) {
-		return records.appendCopy(deviceListSource, 0, nullptr, true, 1) != nullptr;
+		return _records.appendCopy(deviceListSource, 0, nullptr, true, 1) != nullptr;
 	}
 
 	return 0;
@@ -255,68 +249,68 @@ int DeviceList::registerDevices(RenderInterfaceBase *renderInterface) {
 DeviceRecord *DeviceList::getRecords(int *count) {
 	int32 written = 0;
 
-	if (records.count) {
+	if (_records._count) {
 		bool valid = false;
 		ListIterator iterator;
 
-		iterator.list = &records;
-		iterator.valid = false;
+		iterator._list = &_records;
+		iterator._valid = false;
 
 		for (int32 i = 0;; i++) {
 			if (!valid) {
 				iterator.init(0, nullptr, true, 1);
 			}
 
-			void **item = (iterator.*iterator.nextFunc)();
+			void **item = (iterator.*iterator._nextFunc)();
 
 			valid = item != nullptr;
-			iterator.valid = valid;
+			iterator._valid = valid;
 
 			if (!item) {
 				break;
 			}
 
 			if (i >= 63) {
-				::warning("DeviceList::getRecords(): too many device records");
+				warning("DeviceList::getRecords(): too many device records");
 				break;
 			}
 
 			written++;
-			deviceRecordTable[i] = *static_cast<DeviceRecord *>(item[1]);
+			_deviceRecordTable[i] = *static_cast<DeviceRecord *>(item[1]);
 		}
 	}
 
-	deviceRecordTable[written].name[0] = 0;
-	*count = records.count;
-	return deviceRecordTable;
+	_deviceRecordTable[written].name[0] = 0;
+	*count = _records._count;
+	return _deviceRecordTable;
 }
 
 char **DeviceList::getNames(int *count) {
 	*count = 0;
 
-	ListNode *head = registry.head;
+	ListNode *head = _registry._head;
 
 	if (!head) {
-		return deviceNames;
+		return _deviceNames;
 	}
 
 	do {
 		if (*count >= 64) {
-			::warning("DeviceList::getNames(): too many devices");
+			warning("DeviceList::getNames(): too many devices");
 			break;
 		}
 
 		DeviceRegistryEntry *entry = reinterpret_cast<DeviceRegistryEntry *>(head);
 
-		deviceNames[(*count)++] = entry->name;
-		head = head->next;
+		_deviceNames[(*count)++] = entry->name;
+		head = head->_next;
 	} while (head);
 
-	return deviceNames;
+	return _deviceNames;
 }
 
 RenderInterfaceBase *DeviceList::selectByName(char *name, int flag) {
-	ListNode *head = registry.head;
+	ListNode *head = _registry._head;
 	int index = 0;
 
 	while (head) {
@@ -331,26 +325,26 @@ RenderInterfaceBase *DeviceList::selectByName(char *name, int flag) {
 
 		if (found) {
 			entry->renderInterface->selectDevice(name, -1);
-			selectedRenderInterface = entry->renderInterface;
+			_selectedRenderInterface = entry->renderInterface;
 			return entry->renderInterface;
 		}
 
-		head = head->next;
+		head = head->_next;
 		index++;
 	}
 
-	selectedRenderInterface = nullptr;
+	_selectedRenderInterface = nullptr;
 	return nullptr;
 }
 
 int DeviceList::enumerate() {
-	if (!deviceModeTable) {
+	if (!_deviceModeTable) {
 		if (enumerateDevices(stubReturnZero) < 0) {
-			api->debugLog.error("DX7: Can't Enumerate System Devices");
+			_api->_debugLog.error("DX7: Can't Enumerate System Devices");
 			return 0;
 		}
 
-		getDevices(&deviceModeTable, &deviceModeCount);
+		getDevices(&_deviceModeTable, &_deviceModeCount);
 	}
 
 	return 1;
@@ -359,19 +353,19 @@ int DeviceList::enumerate() {
 char DeviceList::selectByName(char *name) {
 	enumerate();
 
-	for (int32 i = 0; i < deviceModeCount; i++) {
-		if (!scumm_stricmp(deviceModeTable[i].name, name)) {
-			selectedDeviceIndex = i;
+	for (int32 i = 0; i < _deviceModeCount; i++) {
+		if (!scumm_stricmp(_deviceModeTable[i].name, name)) {
+			_selectedDeviceIndex = i;
 			return 1;
 		}
 	}
 
-	selectedDeviceIndex = 0;
+	_selectedDeviceIndex = 0;
 	return 0;
 }
 
 DisplayModeRecord *DeviceList::findMode(int width, int height, int bits) {
-	AdapterRecord *adapter = &deviceModeTable[selectedDeviceIndex];
+	AdapterRecord *adapter = &_deviceModeTable[_selectedDeviceIndex];
 	DisplayModeRecord *modes = adapter->modes;
 
 	if (!modes) {
@@ -387,9 +381,9 @@ DisplayModeRecord *DeviceList::findMode(int width, int height, int bits) {
 	return nullptr;
 }
 
-int DeviceList::compareModes(const void *a, const void *b) {
-	const DisplayModeRecord *first = static_cast<const DisplayModeRecord *>(a);
-	const DisplayModeRecord *second = static_cast<const DisplayModeRecord *>(b);
+int DeviceList::compareModes(const void *left, const void *right) {
+	const DisplayModeRecord *first = static_cast<const DisplayModeRecord *>(left);
+	const DisplayModeRecord *second = static_cast<const DisplayModeRecord *>(right);
 
 	if (first->width < second->width) {
 		return -1;
@@ -415,12 +409,12 @@ int DeviceList::compareModes(const void *a, const void *b) {
 }
 
 int32 DeviceList::enumerateDevices(DeviceFilterFn callback) {
-	HwDeviceFactory *factory = api->displayFramework.hwDeviceFactory;
+	HwDeviceFactory *factory = _api->_displayFramework._hwDeviceFactory;
 
-	enumerateCallback = callback;
+	_enumerateCallback = callback;
 
 	if (!factory) {
-		::warning("DeviceList::enumerateDevices(): no device factory");
+		warning("DeviceList::enumerateDevices(): no device factory");
 		return kErrorNoDevices;
 	}
 
@@ -430,15 +424,15 @@ int32 DeviceList::enumerateDevices(DeviceFilterFn callback) {
 		deviceCallback(i);
 	}
 
-	if (renderDevicesSeen) {
-		return renderDeviceCount != 0 ? 0 : (int32)0x81000003;
+	if (_renderDevicesSeen) {
+		return _renderDeviceCount != 0 ? 0 : (int32)0x81000003;
 	}
 
 	return kErrorNoDevices;
 }
 
 int DeviceList::deviceCallback(int driverIndex) {
-	HwDeviceFactory *factory = api->displayFramework.hwDeviceFactory;
+	HwDeviceFactory *factory = _api->_displayFramework._hwDeviceFactory;
 	HwDriverDesc driver;
 
 	factory->getDriver(driverIndex, &driver);
@@ -456,7 +450,7 @@ int DeviceList::deviceCallback(int driverIndex) {
 	for (int32 i = 0; i < driverModes; i++) {
 		DisplayModeRecord record;
 
-		memset(&record, 0, sizeof(record));
+		memset((void *)&record, 0, sizeof(record));
 		factory->getDriverMode(driverIndex, i, &record);
 		modeCallback(&record, &modes, &modeCount);
 	}
@@ -495,18 +489,18 @@ int DeviceList::modeCallback(const DisplayModeRecord *description, DisplayModeRe
 }
 
 int DeviceList::renderDeviceCallback(int driverIndex, int renderDeviceIndex, const HwDriverDesc *driver, const HwRenderDeviceDesc *device, const DisplayModeRecord *modeArray, uint32 modeArrayCount) {
-	if (renderDeviceCount >= 20) {
-		::warning("DeviceList::renderDeviceCallback(): too many render devices");
+	if (_renderDeviceCount >= 20) {
+		warning("DeviceList::renderDeviceCallback(): too many render devices");
 		return 1;
 	}
 
-	AdapterRecord *record = &adapters[renderDeviceCount];
+	AdapterRecord *record = &_adapters[_renderDeviceCount];
 
-	++renderDevicesSeen;
-	memset(record, 0, sizeof(AdapterRecord));
+	++_renderDevicesSeen;
+	memset((void *)record, 0, sizeof(AdapterRecord));
 	record->hardwareRaster = device->hardwareRaster ? 1 : 0;
 	record->hardwareTransform = device->hardwareTransform ? 1 : 0;
-	record->field4CC = (driver->primary && driver->windowedCapable) ? 1 : 0;
+	record->windowedPrimary = (driver->primary && driver->windowedCapable) ? 1 : 0;
 	record->rendererKind = device->kind;
 	record->driverIndex = driverIndex;
 	record->renderDeviceIndex = renderDeviceIndex;
@@ -520,7 +514,7 @@ int DeviceList::renderDeviceCallback(int driverIndex, int renderDeviceIndex, con
 		Common::strlcpy(record->name, device->name, 39);
 	}
 
-	if ((record->primaryDriver || record->hardwareRaster) && (!enumerateCallback || enumerateCallback() >= 0)) {
+	if ((record->primaryDriver || record->hardwareRaster) && (!_enumerateCallback || _enumerateCallback() >= 0)) {
 		for (uint32 i = 0; i < modeArrayCount; i++) {
 			DisplayModeRecord mode = modeArray[i];
 			uint32 bitDepths = record->renderBitDepths;
@@ -554,8 +548,8 @@ int DeviceList::renderDeviceCallback(int driverIndex, int renderDeviceIndex, con
 				}
 			}
 
-			record->field498 = record->field4CC;
-			++renderDeviceCount;
+			record->isDefaultDevice = record->windowedPrimary;
+			++_renderDeviceCount;
 			return 1;
 		}
 	}
@@ -566,26 +560,26 @@ int DeviceList::renderDeviceCallback(int driverIndex, int renderDeviceIndex, con
 }
 
 int DeviceList::freeModeArrays() {
-	for (int32 i = 0; i < renderDeviceCount; i++) {
-		if (adapters[i].modes) {
-			delete[] adapters[i].modes;
-			adapters[i].modes = nullptr;
+	for (int32 i = 0; i < _renderDeviceCount; i++) {
+		if (_adapters[i].modes) {
+			delete[] _adapters[i].modes;
+			_adapters[i].modes = nullptr;
 		}
 	}
 
-	return renderDeviceCount;
+	return _renderDeviceCount;
 }
 
 AdapterRecord *DeviceList::getDevices(AdapterRecord **devices, int *count) {
 	if (devices) {
-		*devices = adapters;
+		*devices = _adapters;
 	}
 
 	if (count) {
-		*count = renderDeviceCount;
+		*count = _renderDeviceCount;
 	}
 
-	return adapters;
+	return _adapters;
 }
 
 int DeviceList::chooseDefaultDevice(AdapterRecord **chosen, char flag) {
@@ -606,7 +600,7 @@ int DeviceList::chooseDefaultDevice(AdapterRecord **chosen, char flag) {
 	for (int i = 0; i < count; i++) {
 		AdapterRecord *adapter = &devices[i];
 
-		if (adapter->field4CC) {
+		if (adapter->windowedPrimary) {
 			if (adapter->hardwareRaster) {
 				if (adapter->rendererKind == kHwRendererHardwareTnl) {
 					hardwareTnl = adapter;
@@ -627,13 +621,13 @@ int DeviceList::chooseDefaultDevice(AdapterRecord **chosen, char flag) {
 		if ((flag & 1) != 0 || !hardware) {
 			if (software) {
 				*chosen = software;
-				software->field498 = 1;
+				software->isDefaultDevice = 1;
 				return 0;
 			}
 
 			if (reference) {
 				*chosen = reference;
-				reference->field498 = 1;
+				reference->isDefaultDevice = 1;
 				return 0;
 			}
 
@@ -641,12 +635,12 @@ int DeviceList::chooseDefaultDevice(AdapterRecord **chosen, char flag) {
 		}
 
 		*chosen = hardware;
-		hardware->field498 = 1;
+		hardware->isDefaultDevice = 1;
 		return result;
 	}
 
 	*chosen = hardwareTnl;
-	hardwareTnl->field498 = 1;
+	hardwareTnl->isDefaultDevice = 1;
 	return 0;
 }
 
@@ -655,104 +649,104 @@ int32 DeviceList::stubReturnZero() {
 }
 
 DeviceList::DeviceList()
-	: registry(), records() {
-	api = nullptr;
-	renderDeviceCount = 0;
-	deviceModeCount = 0;
-	deviceModeTable = nullptr;
-	selectedDeviceIndex = 0;
-	selectedRenderInterface = nullptr;
-	renderDevicesSeen = 0;
-	enumerateCallback = nullptr;
-	memset(adapters, 0, sizeof(adapters));
-	memset(deviceRecordTable, 0, sizeof(deviceRecordTable));
-	memset(deviceNames, 0, sizeof(deviceNames));
+	: _registry(), _records() {
+	_api = nullptr;
+	_renderDeviceCount = 0;
+	_deviceModeCount = 0;
+	_deviceModeTable = nullptr;
+	_selectedDeviceIndex = 0;
+	_selectedRenderInterface = nullptr;
+	_renderDevicesSeen = 0;
+	_enumerateCallback = nullptr;
+	memset((void *)_adapters, 0, sizeof(_adapters));
+	memset((void *)_deviceRecordTable, 0, sizeof(_deviceRecordTable));
+	memset(_deviceNames, 0, sizeof(_deviceNames));
 }
 
 DisplayFramework::DisplayFramework() {
-	api = nullptr;
-	hwDeviceFactory = nullptr;
-	frameworkFlags = 0;
-	predefinedWindow = nullptr;
-	displayWindow = nullptr;
+	_api = nullptr;
+	_hwDeviceFactory = nullptr;
+	_frameworkFlags = 0;
+	_predefinedWindow = nullptr;
+	_displayWindow = nullptr;
 	displayReleaseFunction = nullptr;
-	legacyDisplayFlags = 0;
-	backBufferCount = 0;
-	activeDisplayObject = 0;
-	applicationActive = 0;
-	lastOpenedDisplay = nullptr;
-	windowMessageHook = nullptr;
+	_legacyDisplayFlags = 0;
+	_backBufferCount = 0;
+	_activeDisplayObject = 0;
+	_applicationActive = 0;
+	_lastOpenedDisplay = nullptr;
+	_windowMessageHook = nullptr;
 }
 
 int DisplayFramework::convertPixelFormat(const uint32 *source, PixelFormat *destination) {
-	destination->bitsPerPixel = (uint8)source[3];
-	destination->bytesPerPixel = 0;
-	destination->flags = 0;
-	destination->palette = nullptr;
+	destination->_bitsPerPixel = (uint8)source[3];
+	destination->_bytesPerPixel = 0;
+	destination->_flags = 0;
+	destination->_palette = nullptr;
 
 	if ((source[1] & 0x20) != 0) {
-		destination->bytesPerPixel = 1;
-		destination->flags = 1;
-		destination->bitsPerPixel = 8;
+		destination->_bytesPerPixel = 1;
+		destination->_flags = 1;
+		destination->_bitsPerPixel = 8;
 	}
 
 	if (source[3] == 15) {
-		destination->bytesPerPixel = 2;
+		destination->_bytesPerPixel = 2;
 	}
 
 	if (source[3] == 16) {
-		destination->bytesPerPixel = 2;
+		destination->_bytesPerPixel = 2;
 	}
 
 	if (source[3] == 24) {
-		destination->bytesPerPixel = 3;
+		destination->_bytesPerPixel = 3;
 	}
 
 	if (source[3] == 32) {
-		destination->bytesPerPixel = 4;
+		destination->_bytesPerPixel = 4;
 	}
 
-	destination->mask[0] = source[4];
-	destination->mask[1] = source[5];
-	destination->mask[2] = source[6];
+	destination->_mask[0] = source[4];
+	destination->_mask[1] = source[5];
+	destination->_mask[2] = source[6];
 
 	if ((source[1] & 1) != 0) {
-		destination->flags |= 2;
-		destination->mask[3] = source[7];
+		destination->_flags |= 2;
+		destination->_mask[3] = source[7];
 	} else {
-		destination->mask[3] = 0;
+		destination->_mask[3] = 0;
 	}
 
-	destination->shift[3] = 0;
-	destination->bitCount[3] = 0;
+	destination->_shift[3] = 0;
+	destination->_bitCount[3] = 0;
 
 	int result = 0;
 
 	for (int i = 0; i < 4; i++) {
-		destination->bitCount[i] = 0;
+		destination->_bitCount[i] = 0;
 
 		int bit = 1;
 
-		for (int j = 0; j < destination->bitsPerPixel; j++) {
-			if ((bit & destination->mask[i]) != 0) {
-				destination->bitCount[i]++;
+		for (int j = 0; j < destination->_bitsPerPixel; j++) {
+			if ((bit & destination->_mask[i]) != 0) {
+				destination->_bitCount[i]++;
 			}
 
 			bit *= 2;
 		}
 
-		result = getLowestBitIndex((int32)destination->mask[i]);
-		destination->shift[i] = result;
+		result = getLowestBitIndex((int32)destination->_mask[i]);
+		destination->_shift[i] = result;
 	}
 
 	return result;
 }
 
 HwTexture *DisplayFramework::createTextureSurface(int width, int height, const uint32 *descriptor, int flag) {
-	HwTexture *texture = api->displayDevice->renderDevice->createTexture(width, height, descriptor, flag);
+	HwTexture *texture = _api->_displayDevice->_renderDevice->createTexture(width, height, descriptor, flag);
 
 	if (!texture) {
-		api->debugLog.error("D3D5:Error Creating Surface");
+		_api->_debugLog.error("D3D5:Error Creating Surface");
 		return nullptr;
 	}
 
@@ -767,7 +761,7 @@ uint8 *DisplayFramework::lockSurface(HwTexture *surface, int flag) {
 	uint8 *pixels = surface->lock(flag != 0);
 
 	if (!pixels) {
-		api->debugLog.error("dx_i:Error locking texture-pixmap in D3D5 Engine");
+		_api->_debugLog.error("dx_i:Error locking texture-pixmap in D3D5 Engine");
 		return nullptr;
 	}
 
@@ -782,53 +776,53 @@ void DisplayFramework::unlockSurface(HwTexture *surface) {
 
 int DisplayFramework::getSurfaceDesc(HwTexture *surface, TexelFormat *texelFormat, int *width, int *height, int *pitch, uint32 *descriptor) {
 	if (width) {
-		*width = surface->width;
+		*width = surface->_width;
 	}
 
 	if (height) {
-		*height = surface->height;
+		*height = surface->_height;
 	}
 
 	if (pitch) {
-		*pitch = surface->pitch;
+		*pitch = surface->_pitch;
 	}
 
 	if (texelFormat) {
-		memcpy(texelFormat->rawFormat, surface->pixelFormat, sizeof(texelFormat->rawFormat));
-		convertPixelFormat(surface->pixelFormat, &texelFormat->format);
+		memcpy(texelFormat->rawFormat, surface->_pixelFormat, sizeof(texelFormat->rawFormat));
+		convertPixelFormat(surface->_pixelFormat, &texelFormat->format);
 	}
 
 	if (descriptor) {
-		memcpy(descriptor, surface->pixelFormat, 8 * sizeof(uint32));
+		memcpy(descriptor, surface->_pixelFormat, 8 * sizeof(uint32));
 	}
 
 	return 1;
 }
 
 int32 DisplayFramework::shutdownEx() {
-	api->debugLog.debug("osi:_ShutDown_");
-	api->callShutdownHook();
+	_api->_debugLog.debug("osi:_ShutDown_");
+	_api->callShutdownHook();
 
-	int32 result = api->debugLog.debug("osi:_ShutDown_ Done.");
-	DisplayDevice *device = api->displayDevice;
+	int32 result = _api->_debugLog.debug("osi:_ShutDown_ Done.");
+	DisplayDevice *device = _api->_displayDevice;
 
 	if (device) {
-		api->displayDevice = nullptr;
+		_api->_displayDevice = nullptr;
 		device->release();
 		delete device;
-		frameworkFlags = 0;
-		return api->deviceList.freeModeArrays();
+		_frameworkFlags = 0;
+		return _api->_deviceList.freeModeArrays();
 	}
 
 	return result;
 }
 
 VideoModeTable *DisplayFramework::getVideoModesEx(int width, int height, const PixelFormat *format) {
-	if (!api->deviceList.enumerate()) {
+	if (!_api->_deviceList.enumerate()) {
 		return nullptr;
 	}
 
-	AdapterRecord *adapter = &api->deviceList.deviceModeTable[api->deviceList.selectedDeviceIndex];
+	AdapterRecord *adapter = &_api->_deviceList._deviceModeTable[_api->_deviceList._selectedDeviceIndex];
 	int32 entries = adapter->modeCount + 1;
 	VideoModeTable *table = new VideoModeTable();
 
@@ -836,13 +830,13 @@ VideoModeTable *DisplayFramework::getVideoModesEx(int width, int height, const P
 	table->modes = new VideoMode[entries];
 
 	for (int32 i = 0; i < entries; i++) {
-		memset(&table->modes[i], 0, sizeof(VideoMode));
+		memset((void *)&table->modes[i], 0, sizeof(VideoMode));
 	}
 
 	for (uint32 i = 0; i < adapter->modeCount; i++) {
 		const DisplayModeRecord *mode = &adapter->modes[i];
 
-		if ((!width || (int)mode->width == width) && (!height || (int)mode->height == height) && (!format || mode->bitsPerPixel == format->bitsPerPixel)) {
+		if ((!width || (int)mode->width == width) && (!height || (int)mode->height == height) && (!format || mode->bitsPerPixel == format->_bitsPerPixel)) {
 			VideoMode *entry = &table->modes[i];
 
 			entry->index = i;
@@ -851,7 +845,7 @@ VideoModeTable *DisplayFramework::getVideoModesEx(int width, int height, const P
 			entry->height = mode->height;
 			entry->refreshRate = mode->refreshRate;
 			convertPixelFormat(mode->pixelFormat, &entry->format);
-			api->debugLog.debug("gi7: Mode[%d] %dx%dx%d %d", i, entry->width, entry->height, entry->format.bitsPerPixel, entry->format.bytesPerPixel);
+			_api->_debugLog.debug("gi7: Mode[%d] %dx%dx%d %d", i, entry->width, entry->height, entry->format._bitsPerPixel, entry->format._bytesPerPixel);
 		}
 	}
 
@@ -864,10 +858,10 @@ int DisplayFramework::getSurfaceInfoEx(void *surface, PixelFormat *format, int *
 	int32 surfacePitch;
 	uint32 descriptor[8];
 
-	api->debugLog.debug("gi7: _GetSurfaceDesc_");
+	_api->_debugLog.debug("gi7: _GetSurfaceDesc_");
 
 	if (!surface) {
-		::warning("DisplayFramework::getSurfaceInfoEx(): no surface");
+		warning("DisplayFramework::getSurfaceInfoEx(): no surface");
 		return 0;
 	}
 
@@ -887,55 +881,55 @@ int DisplayFramework::getSurfaceInfoEx(void *surface, PixelFormat *format, int *
 
 	if (format) {
 		convertPixelFormat(descriptor, format);
-		api->debugLog.debug("gi7: SurfaceDesc: %dx%dx%d %d %d", surfaceWidth, surfaceHeight, format->bitsPerPixel, format->bytesPerPixel, surfacePitch);
+		_api->_debugLog.debug("gi7: SurfaceDesc: %dx%dx%d %d %d", surfaceWidth, surfaceHeight, format->_bitsPerPixel, format->_bytesPerPixel, surfacePitch);
 	}
 
 	return 1;
 }
 
 int32 DisplayFramework::windowProc(void *window, uint32 message, int parameter, uint32 extra) {
-	if (windowMessageHook) {
-		windowMessageHook(window, message, parameter, extra);
+	if (_windowMessageHook) {
+		_windowMessageHook(window, message, parameter, extra);
 	}
 
-	api->lastChar = 0;
-	api->lastKey = 0;
-	api->altModifier = 0;
+	_api->_lastChar = 0;
+	_api->_lastKey = 0;
+	_api->_altModifier = 0;
 
 	if (message > kMessageKeyDown) {
 		if (message > kMessageLeftUp) {
 			if (message == kMessageRightDown) {
-				api->mouseButtonRight = 1;
+				_api->_mouseButtonRight = 1;
 				return 0;
 			}
 
 			if (message == kMessageRightUp) {
-				api->mouseButtonRight = 0;
+				_api->_mouseButtonRight = 0;
 				return 0;
 			}
 		} else {
 			switch (message) {
 			case kMessageLeftUp:
-				api->mouseButtonLeft = 0;
+				_api->_mouseButtonLeft = 0;
 				return 0;
 
 			case kMessageChar:
-				api->altModifier = extra & 0x20000000;
-				api->lastChar = parameter;
+				_api->_altModifier = extra & 0x20000000;
+				_api->_lastChar = parameter;
 
-				if (api->charHook) {
-					api->charHook(&api->lastChar);
+				if (_api->_charHook) {
+					_api->_charHook(&_api->_lastChar);
 				}
 
 				return 0;
 
 			case kMessageMouseMove:
-				api->mouseX = (uint16)extra;
-				api->mouseY = (int)(extra >> 16);
+				_api->_mouseX = (uint16)extra;
+				_api->_mouseY = (int)(extra >> 16);
 				return 0;
 
 			case kMessageLeftDown:
-				api->mouseButtonLeft = 1;
+				_api->_mouseButtonLeft = 1;
 				return 0;
 
 			default:
@@ -947,15 +941,15 @@ int32 DisplayFramework::windowProc(void *window, uint32 message, int parameter, 
 	}
 
 	if (message == kMessageKeyDown) {
-		if (parameter == 123 && api->quitOnF12) {
-			api->debugLog.debug("gi: VK_F12 Pressed in Window Handler!");
-			api->quitRequested = true;
+		if (parameter == 123 && _api->_quitOnF12) {
+			_api->_debugLog.debug("gi: VK_F12 Pressed in Window Handler!");
+			_api->_quitRequested = true;
 		}
 
-		api->lastKey = parameter;
+		_api->_lastKey = parameter;
 
-		if (api->keyHook) {
-			api->keyHook(&api->lastKey);
+		if (_api->_keyHook) {
+			_api->_keyHook(&_api->_lastKey);
 		}
 
 		return 0;
@@ -966,30 +960,30 @@ int32 DisplayFramework::windowProc(void *window, uint32 message, int parameter, 
 		return 0;
 
 	case kMessageDestroy:
-		api->debugLog.debug("gi: WM_DESTROY Message in Window Handler!");
+		_api->_debugLog.debug("gi: WM_DESTROY Message in Window Handler!");
 
 		if (displayReleaseFunction) {
 			(this->*displayReleaseFunction)();
 		}
 
 		displayReleaseFunction = nullptr;
-		api->quitRequested = true;
+		_api->_quitRequested = true;
 		return 0;
 
 	case kMessageMove:
-		if (api->display && api->display->windowed) {
-			api->display->setPosition((int16)(extra & 0xFFFF), (int16)(extra >> 16));
+		if (_api->_display && _api->_display->_windowed) {
+			_api->_display->setPosition((int16)(extra & 0xFFFF), (int16)(extra >> 16));
 		}
 
 		return 0;
 
 	case kMessageActivate:
-		api->activateHook(window, parameter);
+		_api->activateHook(window, parameter);
 		return 1;
 
 	case kMessageClose:
-		if (api->quitCallback) {
-			api->quitCallback();
+		if (_api->_quitCallback) {
+			_api->_quitCallback();
 		}
 
 		if (displayReleaseFunction) {
@@ -997,11 +991,11 @@ int32 DisplayFramework::windowProc(void *window, uint32 message, int parameter, 
 		}
 
 		displayReleaseFunction = nullptr;
-		api->quitRequested = true;
+		_api->_quitRequested = true;
 		return 0;
 
 	case kMessageActivateApplication:
-		applicationActive = parameter;
+		_applicationActive = parameter;
 		return 0;
 
 	case kMessageSetCursor:
@@ -1015,27 +1009,27 @@ int32 DisplayFramework::windowProc(void *window, uint32 message, int parameter, 
 }
 
 int DisplayFramework::openDeviceWindow(int x, int y, int width, int height, int flag) {
-	if (api->displayDevice) {
+	if (_api->_displayDevice) {
 		return 1;
 	}
 
-	api->displayDevice = new DisplayDevice(api);
+	_api->_displayDevice = new DisplayDevice(_api);
 	displayReleaseFunction = &DisplayFramework::shutdownEx;
 
-	if (predefinedWindow) {
-		api->debugLog.error("d7: Open Window using predefinedwindow");
-		displayWindow = predefinedWindow;
+	if (_predefinedWindow) {
+		_api->_debugLog.error("d7: Open Window using predefinedwindow");
+		_displayWindow = _predefinedWindow;
 	} else if (!flag) {
-		api->debugLog.error("d7: Open Window using framework");
-		displayWindow = &api->displayDevice->primaryToken;
+		_api->_debugLog.error("d7: Open Window using framework");
+		_displayWindow = &_api->_displayDevice->_primaryToken;
 	} else {
-		api->debugLog.error("d7: Open Screen using framework");
-		displayWindow = &api->displayDevice->primaryToken;
+		_api->_debugLog.error("d7: Open Screen using framework");
+		_displayWindow = &_api->_displayDevice->_primaryToken;
 	}
 
-	windowRect = Common::Rect(0, 0, (int16)width, (int16)height);
+	_windowRect = Common::Rect(0, 0, (int16)width, (int16)height);
 
-	int result = api->deviceList.enumerate();
+	int result = _api->_deviceList.enumerate();
 
 	if (!result) {
 		return result;
@@ -1045,23 +1039,23 @@ int DisplayFramework::openDeviceWindow(int x, int y, int width, int height, int 
 	uint32 initFlags;
 
 	if (flag) {
-		frameworkFlags |= 1;
-		mode = api->deviceList.findMode(width, height, flag);
+		_frameworkFlags |= 1;
+		mode = _api->_deviceList.findMode(width, height, flag);
 
 		if (!mode) {
-			return api->debugLog.error("Can't Find %dx%dx%d", width, height, flag);
+			return _api->_debugLog.error("Can't Find %dx%dx%d", width, height, flag);
 		}
 
-		initFlags = frameworkFlags;
+		initFlags = _frameworkFlags;
 	} else {
-		initFlags = frameworkFlags & 0xFFFFFFF6 | 8;
-		frameworkFlags = initFlags;
+		initFlags = _frameworkFlags & 0xFFFFFFF6 | 8;
+		_frameworkFlags = initFlags;
 	}
 
-	AdapterRecord *adapter = &api->deviceList.deviceModeTable[api->deviceList.selectedDeviceIndex];
+	AdapterRecord *adapter = &_api->_deviceList._deviceModeTable[_api->_deviceList._selectedDeviceIndex];
 
-	if (api->displayDevice->init(displayWindow, adapter, mode, initFlags) < 0) {
-		api->debugLog.fatalError("DirectX 7 Display System can't be activated %x  %d", displayWindow, mode);
+	if (_api->_displayDevice->init(_displayWindow, adapter, mode, initFlags) < 0) {
+		_api->_debugLog.fatalError("DirectX 7 Display System can't be activated %x  %d", _displayWindow, mode);
 	}
 
 	return 1;
@@ -1070,62 +1064,61 @@ int DisplayFramework::openDeviceWindow(int x, int y, int width, int height, int 
 DisplayBase *DisplayFramework::createDisplayEx(int x, int y, int width, int height, int bits) {
 	DisplayEx *display = new DisplayEx();
 
-	display->api = api;
-	api->debugLog.error("dx_OpenGfx");
+	display->_api = _api;
+	_api->_debugLog.error("dx_OpenGfx");
 
 	if (!openDeviceWindow(x, y, width, height, bits)) {
 		delete display;
 		return nullptr;
 	}
 
-	DisplayDevice *device = api->displayDevice;
+	DisplayDevice *device = _api->_displayDevice;
 
-	api->debugLog.error("InitDX7Win Ok");
-	getSurfaceInfoEx(device->backSurface, &display->format, &display->width, &display->height, &display->pitch);
+	_api->_debugLog.error("InitDX7Win Ok");
+	getSurfaceInfoEx(device->_backSurface, &display->_format, &display->_width, &display->_height, &display->_pitch);
 
 	if (!bits) {
-		display->windowed = 1;
+		display->_windowed = 1;
 	}
 
-	display->window = displayWindow;
+	display->_window = _displayWindow;
 
-	if (predefinedWindow) {
-		api->debugLog.error("Predefined Window is present");
+	if (_predefinedWindow) {
+		_api->_debugLog.error("Predefined Window is present");
 	} else {
-		api->debugLog.error("Predefined Window is Zero");
+		_api->_debugLog.error("Predefined Window is Zero");
 	}
 
-	display->block.drawObject = device->drawObject;
-	display->block.primarySurface = device->primarySurface;
-	display->block.backSurface = device->backSurface;
-	display->block.field14 = 0;
-	display->block.field18 = 0;
+	display->_block.drawObject = device->_drawObject;
+	display->_block.primarySurface = device->_primarySurface;
+	display->_block.backSurface = device->_backSurface;
 
-	if (display->windowed) {
-		display->block.flags |= 1;
+	if (display->_windowed) {
+		display->_block.flags |= 1;
 	}
 
-	api->debugLog.error("Window corretta %x", display);
+	_api->_debugLog.error("Window corretta %x", display);
 	return display;
 }
 
 DisplayBase::DisplayBase() {
-	api = nullptr;
-	field04 = 0;
-	unk0008 = 0;
-	width = 0;
-	height = 0;
-	pitch = 0;
-	memset(&format, 0, sizeof(format));
-	format.flags = 0;
-	format.palette = nullptr;
-	windowed = 0;
-	unk0054 = 0;
-	closeFlag = 0;
-	paletteSet = 0;
-	lockedSurface = nullptr;
-	originOffset = 0;
-	window = nullptr;
+	_api = nullptr;
+	_width = 0;
+	_height = 0;
+	_pitch = 0;
+	memset((void *)&_format, 0, sizeof(_format));
+	_format._flags = 0;
+	_format._palette = nullptr;
+	_windowed = 0;
+	_closeFlag = 0;
+	_paletteSet = 0;
+	_lockedSurface = nullptr;
+	_originOffset = 0;
+	_window = nullptr;
+}
+
+Graphics::PixelFormat DisplayBase::toGraphicsFormat(const PixelFormat &format) {
+	return Graphics::PixelFormat(format._bytesPerPixel, (uint8)format._bitCount[0], (uint8)format._bitCount[1], (uint8)format._bitCount[2], (uint8)format._bitCount[3], (uint8)format._shift[0], (uint8)format._shift[1], (uint8)format._shift[2], (uint8)format._shift[3]);
 }
 
 DisplayBase *DisplayBase::stubReturnThis() {
@@ -1140,22 +1133,19 @@ int DisplayBase::present(int flag) {
 	return 0;
 }
 
-void DisplayBase::slot3(int a, int b, int c, int d, int e) {
-}
-
 int DisplayBase::blitRect(const uint8 *source, int sourcePitch, int x, int y, int rectWidth, int rectHeight) {
 	uint8 *buffer = lock(0);
 
 	if (!buffer) {
-		::warning("DisplayBase::blitRect(): no buffer");
+		warning("DisplayBase::blitRect(): no buffer");
 		return 0;
 	}
 
-	uint8 *destination = buffer + y * pitch + x * format.bytesPerPixel;
+	uint8 *destination = buffer + y * _pitch + x * _format._bytesPerPixel;
 
 	for (int i = 0; i < rectHeight; i++) {
-		memcpy(destination, source, rectWidth * format.bytesPerPixel);
-		destination += pitch;
+		memcpy(destination, source, rectWidth * _format._bytesPerPixel);
+		destination += _pitch;
 		source += sourcePitch;
 	}
 
@@ -1166,13 +1156,13 @@ int DisplayBase::clear() {
 	uint8 *buffer = lock(0);
 
 	if (!buffer) {
-		::warning("DisplayBase::clear(): no buffer");
+		warning("DisplayBase::clear(): no buffer");
 		return 0;
 	}
 
-	for (int i = 0; i < height; i++) {
-		memset(buffer, 0, width * format.bytesPerPixel);
-		buffer += pitch;
+	for (int i = 0; i < _height; i++) {
+		memset(buffer, 0, _width * _format._bytesPerPixel);
+		buffer += _pitch;
 	}
 
 	return unlock(0);
@@ -1199,75 +1189,75 @@ int DisplayBase::close() {
 }
 
 int DisplayEx::setPosition(int x, int y) {
-	int result = windowed;
+	int result = _windowed;
 
 	if (result) {
-		originOffset = y * pitch + x * format.bytesPerPixel;
-		return api->displayDevice->setViewRect(x, y);
+		_originOffset = y * _pitch + x * _format._bytesPerPixel;
+		return _api->_displayDevice->setViewRect(x, y);
 	}
 
-	originOffset = 0;
+	_originOffset = 0;
 	return result;
 }
 
 uint8 *DisplayEx::lock(int flag) {
-	DisplayDevice *device = api->displayDevice;
+	DisplayDevice *device = _api->_displayDevice;
 	bool primary = flag > 1;
 	int32 surfacePitch = 0;
-	uint8 *buffer = device->renderDevice->lockSurface(primary, (flag & 1) != 0, &surfacePitch);
+	uint8 *buffer = device->_renderDevice->lockSurface(primary, (flag & 1) != 0, &surfacePitch);
 
 	if (!buffer) {
-		api->debugLog.error("Lock: Error Locking Surface");
+		_api->_debugLog.error("Lock: Error Locking Surface");
 		return nullptr;
 	}
 
 	if (primary) {
-		lockedSurface = &device->primaryToken;
+		_lockedSurface = &device->_primaryToken;
 	} else {
-		lockedSurface = device->backSurface;
+		_lockedSurface = device->_backSurface;
 	}
 
-	if (!windowed) {
+	if (!_windowed) {
 		return buffer;
 	}
 
-	if (api->displayFramework.activeDisplayObject) {
-		return buffer + originOffset;
+	if (_api->_displayFramework._activeDisplayObject) {
+		return buffer + _originOffset;
 	}
 
 	return buffer;
 }
 
 int DisplayEx::unlock(int flag) {
-	DisplayDevice *device = api->displayDevice;
+	DisplayDevice *device = _api->_displayDevice;
 
-	if (lockedSurface) {
-		device->renderDevice->unlockSurface(lockedSurface == &device->primaryToken);
-		lockedSurface = nullptr;
+	if (_lockedSurface) {
+		device->_renderDevice->unlockSurface(_lockedSurface == &device->_primaryToken);
+		_lockedSurface = nullptr;
 	}
 
 	return 1;
 }
 
 int DisplayEx::present(int flag) {
-	if (api->displayFramework.predefinedWindow) {
+	if (_api->_displayFramework._predefinedWindow) {
 		setPosition(0, 0);
 	}
 
-	if (api->displayDevice->present() == kSurfaceLost) {
-		api->displayDevice->restoreAllSurfaces();
+	if (_api->_displayDevice->present() == kSurfaceLost) {
+		_api->_displayDevice->restoreAllSurfaces();
 	}
 
 	return 1;
 }
 
 int DisplayEx::close() {
-	int result = closeFlag;
+	int result = _closeFlag;
 
 	if (result) {
-		closeFlag = 0;
+		_closeFlag = 0;
 		unlock(0);
-		api->displayFramework.windowProc(window, kMessageClose, 0, 0);
+		_api->_displayFramework.windowProc(_window, kMessageClose, 0, 0);
 		return 1;
 	}
 
@@ -1275,20 +1265,20 @@ int DisplayEx::close() {
 }
 
 void *DisplayEx::getObject(int index) {
-	DisplayDevice *device = api->displayDevice;
+	DisplayDevice *device = _api->_displayDevice;
 
 	switch (index) {
 	case 1:
-		return &api->displayDevice;
+		return &_api->_displayDevice;
 
 	case 2:
-		return &device->primaryToken;
+		return &device->_primaryToken;
 
 	case 3:
-		return device->backSurface;
+		return device->_backSurface;
 
 	case 4:
-		return window;
+		return _window;
 
 	default:
 		break;
@@ -1298,66 +1288,66 @@ void *DisplayEx::getObject(int index) {
 }
 
 void *DisplayEx::getFramework(int index) {
-	return api->displayDevice;
+	return _api->_displayDevice;
 }
 
 DisplayDevice::DisplayDevice(E3dApi *apiPointer) {
-	api = apiPointer;
-	window = nullptr;
-	fullscreen = 0;
-	stereo = 0;
-	width = 0;
-	height = 0;
-	primarySurface = nullptr;
-	backSurface = nullptr;
-	rightSurface = nullptr;
-	depthSurface = nullptr;
-	primaryToken = 0;
-	renderDevice = nullptr;
-	drawObject = nullptr;
-	renderObject = nullptr;
-	depthMemoryFlag = 0;
-	depthKind = 0;
-	textureCapsFlags = 0;
-	minTextureWidth = 0;
-	minTextureHeight = 0;
-	maxTextureWidth = 0;
-	maxTextureHeight = 0;
-	field100 = 0;
-	viewportX = 0;
-	viewportY = 0;
-	viewportWidth = 0;
-	viewportHeight = 0;
+	_api = apiPointer;
+	_window = nullptr;
+	_fullscreen = 0;
+	_stereo = 0;
+	_width = 0;
+	_height = 0;
+	_primarySurface = nullptr;
+	_backSurface = nullptr;
+	_rightSurface = nullptr;
+	_depthSurface = nullptr;
+	_primaryToken = 0;
+	_renderDevice = nullptr;
+	_drawObject = nullptr;
+	_renderObject = nullptr;
+	_depthMemoryFlag = 0;
+	_depthKind = 0;
+	_textureCapsFlags = 0;
+	_minTextureWidth = 0;
+	_minTextureHeight = 0;
+	_maxTextureWidth = 0;
+	_maxTextureHeight = 0;
+	_maxTextureBlendStages = 0;
+	_viewportX = 0;
+	_viewportY = 0;
+	_viewportWidth = 0;
+	_viewportHeight = 0;
 
 	for (int i = 0; i < 16; i++) {
-		worldMatrix[i] = 0.0f;
-		viewMatrix[i] = 0.0f;
-		projectionMatrix[i] = 0.0f;
+		_worldMatrix[i] = 0.0f;
+		_viewMatrix[i] = 0.0f;
+		_projectionMatrix[i] = 0.0f;
 	}
 
 	for (int i = 0; i < 4; i++) {
-		worldMatrix[5 * i] = 1.0f;
-		viewMatrix[5 * i] = 1.0f;
-		projectionMatrix[5 * i] = 1.0f;
+		_worldMatrix[5 * i] = 1.0f;
+		_viewMatrix[5 * i] = 1.0f;
+		_projectionMatrix[5 * i] = 1.0f;
 	}
 }
 
 int DisplayDevice::release() {
-	if (drawObject) {
-		renderDevice->bindWindow(window, false, false);
+	if (_drawObject) {
+		_renderDevice->bindWindow(_window, false, false);
 	}
 
-	if (renderDevice) {
-		delete renderDevice;
+	if (_renderDevice) {
+		delete _renderDevice;
 	}
 
-	renderDevice = nullptr;
-	backSurface = nullptr;
-	rightSurface = nullptr;
-	depthSurface = nullptr;
-	primarySurface = nullptr;
-	renderObject = nullptr;
-	drawObject = nullptr;
+	_renderDevice = nullptr;
+	_backSurface = nullptr;
+	_rightSurface = nullptr;
+	_depthSurface = nullptr;
+	_primarySurface = nullptr;
+	_renderObject = nullptr;
+	_drawObject = nullptr;
 	return 0;
 }
 
@@ -1366,12 +1356,12 @@ int DisplayDevice::init(void *windowHandle, const AdapterRecord *adapter, Displa
 		return kErrorInvalidArgument;
 	}
 
-	window = windowHandle;
-	stereo = 0;
-	fullscreen = flag & 1;
+	_window = windowHandle;
+	_stereo = 0;
+	_fullscreen = flag & 1;
 
 	if ((flag & 2) != 0 && (flag & 1) != 0 && (mode->caps2 & 0x80000) != 0) {
-		stereo = 1;
+		_stereo = 1;
 	}
 
 	int result = create(adapter, mode, flag);
@@ -1386,11 +1376,11 @@ int DisplayDevice::init(void *windowHandle, const AdapterRecord *adapter, Displa
 
 int DisplayDevice::create(const AdapterRecord *adapter, DisplayModeRecord *mode, int flag) {
 	if (adapter->rendererKind == kHwRendererHardware) {
-		depthMemoryFlag = 0x4000;
+		_depthMemoryFlag = 0x4000;
 	} else if (adapter->rendererKind == kHwRendererHardwareTnl) {
-		depthMemoryFlag = 0x4000;
+		_depthMemoryFlag = 0x4000;
 	} else {
-		depthMemoryFlag = 2048;
+		_depthMemoryFlag = 2048;
 	}
 
 	int result = createDevice(adapter, (char)flag);
@@ -1415,116 +1405,116 @@ int DisplayDevice::create(const AdapterRecord *adapter, DisplayModeRecord *mode,
 }
 
 int DisplayDevice::createDevice(const AdapterRecord *adapter, char flag) {
-	HwDeviceFactory *factory = api->displayFramework.hwDeviceFactory;
+	HwDeviceFactory *factory = _api->_displayFramework._hwDeviceFactory;
 
 	if (!factory) {
-		::warning("DisplayDevice::createDevice(): no device factory");
+		warning("DisplayDevice::createDevice(): no device factory");
 		return kErrorCreateDevice;
 	}
 
-	renderDevice = factory->createDevice(adapter->driverIndex, adapter->renderDeviceIndex);
+	_renderDevice = factory->createDevice(adapter->driverIndex, adapter->renderDeviceIndex);
 
-	if (!renderDevice) {
+	if (!_renderDevice) {
 		return kErrorCreateDevice;
 	}
 
-	drawObject = renderDevice;
+	_drawObject = _renderDevice;
 
-	if (!renderDevice->bindWindow(window, fullscreen != 0, (flag & 8) == 0)) {
+	if (!_renderDevice->bindWindow(_window, _fullscreen != 0, (flag & 8) == 0)) {
 		return kErrorBindWindow;
 	}
 
-	return renderDevice->getDisplayBits() > 8 ? 0 : kErrorDisplayDepth;
+	return _renderDevice->getDisplayBits() > 8 ? 0 : kErrorDisplayDepth;
 }
 
 int DisplayDevice::createFullscreenSurfaces(DisplayModeRecord *mode) {
-	viewRect = Common::Rect(0, 0, (int16)mode->width, (int16)mode->height);
-	width = viewRect.right - viewRect.left;
-	height = viewRect.bottom - viewRect.top;
+	_viewRect = Common::Rect(0, 0, (int16)mode->width, (int16)mode->height);
+	_width = _viewRect.right - _viewRect.left;
+	_height = _viewRect.bottom - _viewRect.top;
 
 	bool standardMode = false;
 
-	if (width == 320 && height == 200) {
+	if (_width == 320 && _height == 200) {
 		standardMode = mode->bitsPerPixel == 8;
 	}
 
-	if (!renderDevice->setDisplayMode(width, height, mode->bitsPerPixel, mode->refreshRate, standardMode)) {
+	if (!_renderDevice->setDisplayMode(_width, _height, mode->bitsPerPixel, mode->refreshRate, standardMode)) {
 		return kErrorDisplayMode;
 	}
 
-	if (!renderDevice->createSurfaces(width, height, true, stereo != 0)) {
+	if (!_renderDevice->createSurfaces(_width, _height, true, _stereo != 0)) {
 		return kErrorSurfaces;
 	}
 
-	primarySurface = &primaryToken;
-	backSurface = renderDevice;
+	_primarySurface = &_primaryToken;
+	_backSurface = _renderDevice;
 
-	if (stereo) {
-		rightSurface = renderDevice;
+	if (_stereo) {
+		_rightSurface = _renderDevice;
 	}
 
 	return 0;
 }
 
 int DisplayDevice::createWindowedSurfaces() {
-	viewRect = api->displayFramework.windowRect;
-	width = viewRect.right - viewRect.left;
-	height = viewRect.bottom - viewRect.top;
+	_viewRect = _api->_displayFramework._windowRect;
+	_width = _viewRect.right - _viewRect.left;
+	_height = _viewRect.bottom - _viewRect.top;
 
-	if (!renderDevice->createSurfaces(width, height, false, false)) {
+	if (!_renderDevice->createSurfaces(_width, _height, false, false)) {
 		return kErrorSurfaces;
 	}
 
-	primarySurface = &primaryToken;
-	backSurface = renderDevice;
+	_primarySurface = &_primaryToken;
+	_backSurface = _renderDevice;
 	return 0;
 }
 
 int DisplayDevice::createRenderDevice(const AdapterRecord *adapter) {
-	renderObject = renderDevice;
+	_renderObject = _renderDevice;
 
-	if (!renderObject) {
+	if (!_renderObject) {
 		return kErrorRenderObject;
 	}
 
-	if (!renderDevice) {
+	if (!_renderDevice) {
 		return kErrorRenderDevice;
 	}
 
-	viewportX = 0;
-	viewportY = 0;
-	viewportWidth = width;
-	viewportHeight = height;
+	_viewportX = 0;
+	_viewportY = 0;
+	_viewportWidth = _width;
+	_viewportHeight = _height;
 
-	if (renderDevice->setViewport(0, 0, width, height) < 0) {
+	if (_renderDevice->setViewport(0, 0, _width, _height) < 0) {
 		return kErrorViewport;
 	}
 
 	HwDeviceDesc description;
 
-	renderDevice->getDeviceDesc(&description);
-	textureCapsFlags = description.textureAddressCaps;
-	minTextureWidth = description.minTextureWidth;
-	minTextureHeight = description.minTextureHeight;
-	maxTextureWidth = description.maxTextureWidth;
-	maxTextureHeight = description.maxTextureHeight;
-	field100 = (uint16)description.maxTextureBlendStages;
+	_renderDevice->getDeviceDesc(&description);
+	_textureCapsFlags = description.textureAddressCaps;
+	_minTextureWidth = description.minTextureWidth;
+	_minTextureHeight = description.minTextureHeight;
+	_maxTextureWidth = description.maxTextureWidth;
+	_maxTextureHeight = description.maxTextureHeight;
+	_maxTextureBlendStages = (uint16)description.maxTextureBlendStages;
 	return 0;
 }
 
 int DisplayDevice::createDepthBuffer(const AdapterRecord *adapter) {
 	HwDeviceDesc description;
 
-	renderDevice->getDeviceDesc(&description);
+	_renderDevice->getDeviceDesc(&description);
 
 	if ((description.rasterCaps & 0x8000) != 0) {
 		return 0;
 	}
 
-	depthKind = 1;
+	_depthKind = 1;
 
 	if ((description.rasterCaps & 0x40000) != 0) {
-		depthKind = 2;
+		_depthKind = 2;
 	}
 
 	int32 backWidth;
@@ -1532,28 +1522,28 @@ int DisplayDevice::createDepthBuffer(const AdapterRecord *adapter) {
 	int32 backPitch;
 	uint32 descriptor[8];
 
-	renderDevice->getBackBufferInfo(&backWidth, &backHeight, &backPitch, descriptor);
+	_renderDevice->getBackBufferInfo(&backWidth, &backHeight, &backPitch, descriptor);
 
-	bool videoMemory = depthMemoryFlag == 0x4000;
+	bool videoMemory = _depthMemoryFlag == 0x4000;
 
-	if (!renderDevice->createDepthBuffer((int32)descriptor[3], videoMemory, stereo != 0)) {
-		if (!renderDevice->createDepthBuffer(16, videoMemory, stereo != 0)) {
+	if (!_renderDevice->createDepthBuffer((int32)descriptor[3], videoMemory, _stereo != 0)) {
+		if (!_renderDevice->createDepthBuffer(16, videoMemory, _stereo != 0)) {
 			return kErrorDepthBuffer;
 		}
 	}
 
-	depthSurface = renderDevice;
+	_depthSurface = _renderDevice;
 	return 0;
 }
 
 int DisplayDevice::restoreAllSurfaces() {
-	renderDevice->restoreSurfaces();
+	_renderDevice->restoreSurfaces();
 	return 0;
 }
 
 int DisplayDevice::setViewRect(int x, int y) {
-	if (fullscreen != 1) {
-		viewRect = Common::Rect((int16)x, (int16)y, (int16)(x + width), (int16)(y + height));
+	if (_fullscreen != 1) {
+		_viewRect = Common::Rect((int16)x, (int16)y, (int16)(x + _width), (int16)(y + _height));
 		return 1;
 	}
 
@@ -1561,23 +1551,23 @@ int DisplayDevice::setViewRect(int x, int y) {
 }
 
 int DisplayDevice::resize(int newWidth, int newHeight) {
-	if (!renderDevice || fullscreen || newWidth <= 0 || newHeight <= 0) {
+	if (!_renderDevice || _fullscreen || newWidth <= 0 || newHeight <= 0) {
 		return kErrorInvalidArgument;
 	}
 
-	api->displayFramework.windowRect = Common::Rect(0, 0, (int16)newWidth, (int16)newHeight);
+	_api->_displayFramework._windowRect = Common::Rect(0, 0, (int16)newWidth, (int16)newHeight);
 
 	int result = createWindowedSurfaces();
 	if (result < 0) {
 		return result;
 	}
 
-	viewportX = 0;
-	viewportY = 0;
-	viewportWidth = width;
-	viewportHeight = height;
+	_viewportX = 0;
+	_viewportY = 0;
+	_viewportWidth = _width;
+	_viewportHeight = _height;
 
-	if (renderDevice->setViewport(0, 0, width, height) < 0) {
+	if (_renderDevice->setViewport(0, 0, _width, _height) < 0) {
 		return kErrorViewport;
 	}
 
@@ -1585,36 +1575,36 @@ int DisplayDevice::resize(int newWidth, int newHeight) {
 }
 
 int DisplayDevice::present() {
-	if (!primarySurface) {
+	if (!_primarySurface) {
 		return kErrorNoPrimary;
 	}
 
-	if (!fullscreen) {
+	if (!_fullscreen) {
 		int32 rect[4];
 
-		rect[0] = viewRect.left;
-		rect[1] = viewRect.top;
-		rect[2] = viewRect.right;
-		rect[3] = viewRect.bottom;
-		return renderDevice->present(rect, false, false);
+		rect[0] = _viewRect.left;
+		rect[1] = _viewRect.top;
+		rect[2] = _viewRect.right;
+		rect[3] = _viewRect.bottom;
+		return _renderDevice->present(rect, false, false);
 	}
 
-	return renderDevice->present(nullptr, true, stereo != 0);
+	return _renderDevice->present(nullptr, true, _stereo != 0);
 }
 
 void DisplayDevice::setTransform(int state, const float *matrix) {
 	float *target = nullptr;
 
 	if (state == kHwTransformWorld) {
-		target = worldMatrix;
+		target = _worldMatrix;
 	} else if (state == kHwTransformView) {
-		target = viewMatrix;
+		target = _viewMatrix;
 	} else if (state == kHwTransformProjection) {
-		target = projectionMatrix;
+		target = _projectionMatrix;
 	}
 
 	if (!target) {
-		::warning("DisplayDevice::setTransform(): unknown transform state %d", state);
+		warning("DisplayDevice::setTransform(): unknown transform state %d", state);
 		return;
 	}
 
@@ -1622,8 +1612,8 @@ void DisplayDevice::setTransform(int state, const float *matrix) {
 		target[i] = matrix[i];
 	}
 
-	if (renderDevice) {
-		renderDevice->setTransform(state, matrix);
+	if (_renderDevice) {
+		_renderDevice->setTransform(state, matrix);
 	}
 }
 

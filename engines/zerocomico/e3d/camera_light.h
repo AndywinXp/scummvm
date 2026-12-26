@@ -38,31 +38,23 @@ class Property;
 
 class Camera : public ObjectNode {
 public:
-	uint32 flags;
-	Vec3 source;
-	Vec3 target;
-	int32 field4C;
-	int32 field50;
-	int32 field54;
-	int32 field58;
-	int32 field5C;
-	int32 field60;
-	int32 field64;
-	int32 field68;
-	float roll;
-	float fov;
-	Matrix3 viewMatrix;
-	float focal;
-	float focalAspect;
-	float aspect;
-	float farDepth;
-	float invFarDepth;
-	float rangesFar;
-	float fogStart;
-	float fogEnd;
-	Color3 fogColor;
-	List properties;
-	char **userData;
+	uint32 _flags;
+	Vec3 _source;
+	Vec3 _target;
+	float _roll;
+	float _fov;
+	Matrix3 _viewMatrix;
+	float _focal;
+	float _focalAspect;
+	float _aspect;
+	float _farDepth;
+	float _invFarDepth;
+	float _rangesFar;
+	float _fogStart;
+	float _fogEnd;
+	Color3 _fogColor;
+	List _properties;
+	char **_userData;
 
 	Camera();
 
@@ -84,27 +76,26 @@ public:
 
 class Light : public ObjectNode {
 public:
-	uint32 flags;
-	Color3 color;
-	float multiplier;
-	float nearRange;
-	float farRange;
-	float hotspot;
-	float falloff;
-	float factorRangeMin;
-	float factorRangeMax;
-	Material *litmapMaterial;
-	int litmapMaterialIndex;
-	int32 unk0060[2];
-	int32 excludedCount;
-	int excludedIds[4];
-	Camera view;
-	NodeList excludedMeshes;
-	List properties;
-	char **userData;
+	uint32 _flags;
+	Color3 _color;
+	float _multiplier;
+	float _nearRange;
+	float _farRange;
+	float _hotspot;
+	float _falloff;
+	float _factorRangeMin;
+	float _factorRangeMax;
+	Material *_litmapMaterial;
+	int _litmapMaterialIndex;
+	int32 _excludedCount;
+	int _excludedIds[4];
+	Camera _view;
+	NodeList _excludedMeshes;
+	List _properties;
+	char **_userData;
 
 	Light();
-	virtual ~Light();
+	~Light() override;
 
 	void destroyMembers();
 	Light *clone(Scene *scene, const char *cloneName, Light *destination);
@@ -123,20 +114,19 @@ public:
 
 class LightCache {
 public:
-	double invRange;
-	double nearRange;
-	double nearSquared;
-	double farSquared;
-	double invLengthCache;
-	double unk0028;
-	double hotHalfAngle;
-	double fallHalfAngle;
-	double cosHot;
-	double cosFall;
-	double invAngleDelta;
-	Vec3 sourceLocal;
-	Vec3 targetLocal;
-	Vec3 direction;
+	double _invRange = 0.0;
+	double _nearRange = 0.0;
+	double _nearSquared = 0.0;
+	double _farSquared = 0.0;
+	double _invLengthCache = 0.0;
+	double _hotHalfAngle = 0.0;
+	double _fallHalfAngle = 0.0;
+	double _cosHot = 0.0;
+	double _cosFall = 0.0;
+	double _invAngleDelta = 0.0;
+	Vec3 _sourceLocal;
+	Vec3 _targetLocal;
+	Vec3 _direction;
 
 	void init(Light *light, const Vec3 *source, const Vec3 *target, const Vec3 *directionVector);
 };

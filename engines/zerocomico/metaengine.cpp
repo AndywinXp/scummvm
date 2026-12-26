@@ -37,8 +37,6 @@
 
 namespace ZeroComico {
 
-namespace {
-
 struct PopUpItem {
 	const char *label;
 	int value;
@@ -63,7 +61,7 @@ private:
 	GUI::CheckboxWidget *_audioCheckbox;
 };
 
-const PopUpItem kChapterItems[] = {
+static const PopUpItem kChapterItems[] = {
 	{ "Intro", 0 },
 	{ "Tre uomini e un' astronave", 1 },
 	{ "L' isola dei Bulgari", 2 },
@@ -73,7 +71,7 @@ const PopUpItem kChapterItems[] = {
 	{ nullptr, 0 }
 };
 
-const PopUpItem kResolutionItems[] = {
+static const PopUpItem kResolutionItems[] = {
 	{ "640 x 480", 0 },
 	{ "800 x 600", 1 },
 	{ "1024 x 768", 2 },
@@ -81,7 +79,7 @@ const PopUpItem kResolutionItems[] = {
 	{ nullptr, 0 }
 };
 
-const PopUpItem kAudioQualityItems[] = {
+static const PopUpItem kAudioQualityItems[] = {
 	{ _s("High mixing quality (44100Hz 16bit)"), 0 },
 	{ _s("Medium mixing quality (22050Hz 16bit)"), 1 },
 	{ _s("Low mixing quality (22050Hz 8bit)"), 2 },
@@ -157,8 +155,6 @@ bool OptionsWidget::save() {
 	return true;
 }
 
-} // End of anonymous namespace
-
 } // End of namespace ZeroComico
 
 const char *ZeroComicoMetaEngine::getName() const {
@@ -174,13 +170,13 @@ Common::Error ZeroComicoMetaEngine::createInstance(OSystem *syst, Engine **engin
 	return Common::kNoError;
 }
 
-bool ZeroComicoMetaEngine::hasFeature(MetaEngineFeature f) const {
+bool ZeroComicoMetaEngine::hasFeature(MetaEngineFeature feature) const {
 	return
-		(f == kSupportsListSaves) ||
-		(f == kSupportsLoadingDuringStartup) ||
-		(f == kSupportsDeleteSave) ||
-		(f == kSavesSupportMetaInfo) ||
-		(f == kSavesSupportThumbnail);
+		(feature == kSupportsListSaves) ||
+		(feature == kSupportsLoadingDuringStartup) ||
+		(feature == kSupportsDeleteSave) ||
+		(feature == kSavesSupportMetaInfo) ||
+		(feature == kSavesSupportThumbnail);
 }
 
 Common::KeymapArray ZeroComicoMetaEngine::initKeymaps(const char *target) const {
@@ -300,11 +296,11 @@ SaveStateDescriptor ZeroComicoMetaEngine::querySaveMetaInfos(const char *target,
 
 	saveGame.readHeader(fileName.c_str(), &header, 0);
 
-	if (!header.valid) {
+	if (!header._valid) {
 		return SaveStateDescriptor();
 	}
 
-	SaveStateDescriptor descriptor(this, slot, Common::String(header.date));
+	SaveStateDescriptor descriptor(this, slot, Common::String(header._date));
 
 	descriptor.setThumbnail(ZeroComico::SaveGame::loadSnapshotThumbnail(ZeroComico::SaveGame::makeFileName(target, ZeroComico::SaveGame::snapshotName(slot))));
 

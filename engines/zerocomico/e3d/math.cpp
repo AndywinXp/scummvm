@@ -30,37 +30,33 @@
 namespace ZeroComico {
 namespace E3d {
 
-namespace {
+static const int32 kInvalidArgument = (int32)0x80070057;
+static const int32 kToStringCapacity = 64;
 
-const int32 kInvalidArgument = (int32)0x80070057;
-const int32 kToStringCapacity = 64;
-
-int32 floatBits(float value) {
+static int32 floatBits(float value) {
 	int32 bits;
 
 	memcpy(&bits, &value, sizeof(bits));
 	return bits;
 }
 
-} // End of anonymous namespace
-
 VertexTransform::VertexTransform() {
-	projectVerticesFn = nullptr;
-	projectVerticesClippedFn = nullptr;
-	transformVerticesFn = nullptr;
+	_projectVerticesFn = nullptr;
+	_projectVerticesClippedFn = nullptr;
+	_transformVerticesFn = nullptr;
 }
 
 int VertexTransform::selectVariant() {
-	projectVerticesFn = projectVerticesScalar;
-	projectVerticesClippedFn = projectVerticesClippedScalar;
-	transformVerticesFn = transformVerticesScalar;
+	_projectVerticesFn = projectVerticesScalar;
+	_projectVerticesClippedFn = projectVerticesClippedScalar;
+	_transformVerticesFn = transformVerticesScalar;
 
 	int variant = Cpu::getTransformVariant();
 
 	if (variant == 1 || (variant > 2 && variant <= 4)) {
-		projectVerticesFn = projectVertices;
-		projectVerticesClippedFn = projectVerticesClipped;
-		transformVerticesFn = transformVerticesScalar;
+		_projectVerticesFn = projectVertices;
+		_projectVerticesClippedFn = projectVerticesClipped;
+		_transformVerticesFn = transformVerticesScalar;
 	}
 
 	return 10;
@@ -69,10 +65,10 @@ int VertexTransform::selectVariant() {
 float *Vector4::scale(float *out, float factor) {
 	float result[4];
 
-	result[0] = factor * x;
-	result[1] = factor * y;
-	result[2] = factor * z;
-	result[3] = factor * w;
+	result[0] = factor * _x;
+	result[1] = factor * _y;
+	result[2] = factor * _z;
+	result[3] = factor * _w;
 	memcpy(out, result, sizeof(result));
 	return out;
 }
@@ -90,15 +86,15 @@ void VertexTransform::projectVerticesScalar(E3dApi *api, float *matrix, float *t
 		out->outcode = 0;
 
 		Vec3 *sum = vertex->mulMat3To(&rotated, rotation)->add(&moved, offset);
-		float inverse = 1.0f / sum->z;
-		float px = sum->x;
-		float py = sum->y;
+		float inverse = 1.0f / sum->_z;
+		float px = sum->_x;
+		float py = sum->_y;
 
 		vertex++;
 		count--;
 		out->w = inverse;
-		out->x = inverse * px + api->viewport.centerX;
-		out->y = inverse * py + api->viewport.centerY;
+		out->x = inverse * px + api->_viewport.centerX;
+		out->y = inverse * py + api->_viewport.centerY;
 		out++;
 	}
 }
@@ -117,9 +113,9 @@ void VertexTransform::transformVerticesScalar(E3dApi *api, float *matrix, float 
 
 		Vec3 *sum = vertex->mulMat3To(&rotated, rotation)->add(&moved, offset);
 
-		out->x = sum->x;
-		out->y = sum->y;
-		out->w = sum->z;
+		out->x = sum->_x;
+		out->y = sum->_y;
+		out->w = sum->_z;
 		out++;
 		vertex++;
 		count--;
@@ -138,36 +134,36 @@ void VertexTransform::projectVerticesClippedScalar(E3dApi *api, float *matrix, f
 		Vec3 *sum = vertex->mulMat3To(&rotated, rotation)->add(&moved, offset);
 		Vec3 point = *sum;
 
-		if (point.z > api->currentClipFront) {
-			float inverse = 1.0f / point.z;
+		if (point._z > api->_currentClipFront) {
+			float inverse = 1.0f / point._z;
 
 			out->w = inverse;
 
-			float px = inverse * point.x + api->viewport.centerX;
+			float px = inverse * point._x + api->_viewport.centerX;
 
 			out->x = px;
 
-			float py = inverse * point.y + api->viewport.centerY;
+			float py = inverse * point._y + api->_viewport.centerY;
 
 			out->outcode = 0;
 			out->y = py;
 
-			if (px < api->viewport.x0)
+			if (px < api->_viewport.x0)
 				out->outcode |= 1;
 
-			if (px > api->viewport.x1)
+			if (px > api->_viewport.x1)
 				out->outcode |= 2;
 
-			if (py < api->viewport.y0)
+			if (py < api->_viewport.y0)
 				out->outcode |= 4;
 
-			if (py > api->viewport.y1)
+			if (py > api->_viewport.y1)
 				out->outcode |= 8;
 		} else {
 			out->outcode = 16;
-			out->x = point.x;
-			out->y = point.y;
-			out->w = point.z;
+			out->x = point._x;
+			out->y = point._y;
+			out->w = point._z;
 		}
 
 		out++;
@@ -177,97 +173,97 @@ void VertexTransform::projectVerticesClippedScalar(E3dApi *api, float *matrix, f
 }
 
 void Matrix3::normalizeRows(float *destination) {
-	Vec3 temp;
+	Vec3 normalized;
 	Vec3 *row = (Vec3 *)destination;
 
-	*row = *((Vec3 *)&m[0])->normalizeTo(&temp);
-	*(row + 1) = *((Vec3 *)&m[3])->normalizeTo(&temp);
-	*(row + 2) = *((Vec3 *)&m[6])->normalizeTo(&temp);
+	*row = *((Vec3 *)&_m[0])->normalizeTo(&normalized);
+	*(row + 1) = *((Vec3 *)&_m[3])->normalizeTo(&normalized);
+	*(row + 2) = *((Vec3 *)&_m[6])->normalizeTo(&normalized);
 }
 
 void Matrix3::normalizeRowsTo(float *destination) {
-	Vec3 temp;
+	Vec3 normalized;
 	float result[9];
 	Vec3 *row;
 
-	row = ((Vec3 *)&m[0])->normalizeTo(&temp);
-	result[0] = row->x;
-	result[1] = row->y;
-	result[2] = row->z;
-	row = ((Vec3 *)&m[3])->normalizeTo(&temp);
-	result[3] = row->x;
-	result[4] = row->y;
-	result[5] = row->z;
-	row = ((Vec3 *)&m[6])->normalizeTo(&temp);
-	result[6] = row->x;
-	result[7] = row->y;
-	result[8] = row->z;
+	row = ((Vec3 *)&_m[0])->normalizeTo(&normalized);
+	result[0] = row->_x;
+	result[1] = row->_y;
+	result[2] = row->_z;
+	row = ((Vec3 *)&_m[3])->normalizeTo(&normalized);
+	result[3] = row->_x;
+	result[4] = row->_y;
+	result[5] = row->_z;
+	row = ((Vec3 *)&_m[6])->normalizeTo(&normalized);
+	result[6] = row->_x;
+	result[7] = row->_y;
+	result[8] = row->_z;
 	memcpy(destination, result, sizeof(result));
 }
 
 void Matrix3::scaleColumns(float *scales) {
-	m[0] = scales[0] * m[0];
-	m[1] = m[1] * scales[1];
-	m[2] = m[2] * scales[2];
-	m[3] = m[3] * scales[0];
-	m[4] = m[4] * scales[1];
-	m[5] = m[5] * scales[2];
-	m[6] = m[6] * scales[0];
-	m[7] = m[7] * scales[1];
-	m[8] = m[8] * scales[2];
+	_m[0] = scales[0] * _m[0];
+	_m[1] = _m[1] * scales[1];
+	_m[2] = _m[2] * scales[2];
+	_m[3] = _m[3] * scales[0];
+	_m[4] = _m[4] * scales[1];
+	_m[5] = _m[5] * scales[2];
+	_m[6] = _m[6] * scales[0];
+	_m[7] = _m[7] * scales[1];
+	_m[8] = _m[8] * scales[2];
 }
 
 float *Matrix3::scaleDiagonal(float *scales) {
-	m[0] = scales[0] * m[0];
-	m[4] = scales[1] * m[4];
-	m[8] = scales[2] * m[8];
+	_m[0] = scales[0] * _m[0];
+	_m[4] = scales[1] * _m[4];
+	_m[8] = scales[2] * _m[8];
 	return scales;
 }
 
-float *Matrix3::multiply(float *a, float *b) {
+float *Matrix3::multiply(float *left, float *right) {
 	float result[9];
 
-	result[0] = a[0] * b[0] + a[1] * b[3] + b[6] * a[2];
-	result[1] = b[7] * a[2] + a[0] * b[1] + a[1] * b[4];
-	result[2] = a[0] * b[2] + a[1] * b[5] + b[8] * a[2];
-	result[3] = a[5] * b[6] + a[4] * b[3] + a[3] * b[0];
-	result[4] = a[3] * b[1] + b[7] * a[5] + b[4] * a[4];
-	result[5] = a[5] * b[8] + a[4] * b[5] + a[3] * b[2];
-	result[6] = a[7] * b[3] + a[6] * b[0] + a[8] * b[6];
-	result[7] = b[7] * a[8] + b[4] * a[7] + a[6] * b[1];
-	result[8] = a[8] * b[8] + a[7] * b[5] + a[6] * b[2];
-	memcpy(m, result, sizeof(result));
-	return a;
+	result[0] = left[0] * right[0] + left[1] * right[3] + right[6] * left[2];
+	result[1] = right[7] * left[2] + left[0] * right[1] + left[1] * right[4];
+	result[2] = left[0] * right[2] + left[1] * right[5] + right[8] * left[2];
+	result[3] = left[5] * right[6] + left[4] * right[3] + left[3] * right[0];
+	result[4] = left[3] * right[1] + right[7] * left[5] + right[4] * left[4];
+	result[5] = left[5] * right[8] + left[4] * right[5] + left[3] * right[2];
+	result[6] = left[7] * right[3] + left[6] * right[0] + left[8] * right[6];
+	result[7] = right[7] * left[8] + right[4] * left[7] + left[6] * right[1];
+	result[8] = left[8] * right[8] + left[7] * right[5] + left[6] * right[2];
+	memcpy(_m, result, sizeof(result));
+	return left;
 }
 
 float *Matrix3::multiplyInPlace(float *other) {
 	float result[9];
 
-	result[0] = other[3] * m[1] + other[0] * m[0] + m[2] * other[6];
-	result[1] = other[4] * m[1] + other[7] * m[2] + other[1] * m[0];
-	result[2] = other[8] * m[2] + other[2] * m[0] + other[5] * m[1];
-	result[3] = other[3] * m[4] + m[3] * other[0] + other[6] * m[5];
-	result[4] = other[7] * m[5] + other[4] * m[4] + other[1] * m[3];
-	result[5] = other[8] * m[5] + other[5] * m[4] + other[2] * m[3];
-	result[6] = m[8] * other[6] + m[7] * other[3] + other[0] * m[6];
-	result[7] = m[8] * other[7] + m[7] * other[4] + other[1] * m[6];
-	result[8] = other[2] * m[6] + m[8] * other[8] + m[7] * other[5];
-	memcpy(m, result, sizeof(result));
-	return m;
+	result[0] = other[3] * _m[1] + other[0] * _m[0] + _m[2] * other[6];
+	result[1] = other[4] * _m[1] + other[7] * _m[2] + other[1] * _m[0];
+	result[2] = other[8] * _m[2] + other[2] * _m[0] + other[5] * _m[1];
+	result[3] = other[3] * _m[4] + _m[3] * other[0] + other[6] * _m[5];
+	result[4] = other[7] * _m[5] + other[4] * _m[4] + other[1] * _m[3];
+	result[5] = other[8] * _m[5] + other[5] * _m[4] + other[2] * _m[3];
+	result[6] = _m[8] * other[6] + _m[7] * other[3] + other[0] * _m[6];
+	result[7] = _m[8] * other[7] + _m[7] * other[4] + other[1] * _m[6];
+	result[8] = other[2] * _m[6] + _m[8] * other[8] + _m[7] * other[5];
+	memcpy(_m, result, sizeof(result));
+	return _m;
 }
 
 float *Matrix3::product(float *destination, float *other) {
 	float result[9];
 
-	result[0] = other[3] * m[1] + other[0] * m[0] + m[2] * other[6];
-	result[1] = other[4] * m[1] + other[7] * m[2] + other[1] * m[0];
-	result[2] = other[8] * m[2] + other[2] * m[0] + other[5] * m[1];
-	result[3] = other[3] * m[4] + m[3] * other[0] + other[6] * m[5];
-	result[4] = other[7] * m[5] + other[4] * m[4] + other[1] * m[3];
-	result[5] = other[8] * m[5] + other[5] * m[4] + other[2] * m[3];
-	result[6] = m[8] * other[6] + m[7] * other[3] + other[0] * m[6];
-	result[7] = m[8] * other[7] + m[7] * other[4] + other[1] * m[6];
-	result[8] = other[2] * m[6] + m[8] * other[8] + m[7] * other[5];
+	result[0] = other[3] * _m[1] + other[0] * _m[0] + _m[2] * other[6];
+	result[1] = other[4] * _m[1] + other[7] * _m[2] + other[1] * _m[0];
+	result[2] = other[8] * _m[2] + other[2] * _m[0] + other[5] * _m[1];
+	result[3] = other[3] * _m[4] + _m[3] * other[0] + other[6] * _m[5];
+	result[4] = other[7] * _m[5] + other[4] * _m[4] + other[1] * _m[3];
+	result[5] = other[8] * _m[5] + other[5] * _m[4] + other[2] * _m[3];
+	result[6] = _m[8] * other[6] + _m[7] * other[3] + other[0] * _m[6];
+	result[7] = _m[8] * other[7] + _m[7] * other[4] + other[1] * _m[6];
+	result[8] = other[2] * _m[6] + _m[8] * other[8] + _m[7] * other[5];
 	memcpy(destination, result, sizeof(result));
 	return destination;
 }
@@ -275,71 +271,71 @@ float *Matrix3::product(float *destination, float *other) {
 float *Matrix3::add(float *destination, float *other) {
 	float result[9];
 
-	result[0] = other[0] + m[0];
-	result[1] = other[1] + m[1];
-	result[2] = other[2] + m[2];
-	result[3] = other[3] + m[3];
-	result[4] = other[4] + m[4];
-	result[5] = other[5] + m[5];
-	result[6] = other[6] + m[6];
-	result[7] = other[7] + m[7];
-	result[8] = other[8] + m[8];
+	result[0] = other[0] + _m[0];
+	result[1] = other[1] + _m[1];
+	result[2] = other[2] + _m[2];
+	result[3] = other[3] + _m[3];
+	result[4] = other[4] + _m[4];
+	result[5] = other[5] + _m[5];
+	result[6] = other[6] + _m[6];
+	result[7] = other[7] + _m[7];
+	result[8] = other[8] + _m[8];
 	memcpy(destination, result, sizeof(result));
 	return destination;
 }
 
 void Matrix3::addInPlace(float *other) {
-	m[0] = other[0] + m[0];
-	m[1] = other[1] + m[1];
-	m[2] = other[2] + m[2];
-	m[3] = other[3] + m[3];
-	m[4] = other[4] + m[4];
-	m[5] = other[5] + m[5];
-	m[6] = other[6] + m[6];
-	m[7] = other[7] + m[7];
-	m[8] = other[8] + m[8];
+	_m[0] = other[0] + _m[0];
+	_m[1] = other[1] + _m[1];
+	_m[2] = other[2] + _m[2];
+	_m[3] = other[3] + _m[3];
+	_m[4] = other[4] + _m[4];
+	_m[5] = other[5] + _m[5];
+	_m[6] = other[6] + _m[6];
+	_m[7] = other[7] + _m[7];
+	_m[8] = other[8] + _m[8];
 }
 
 float *Matrix3::subtract(float *destination, float *other) {
 	float result[9];
 
-	result[0] = m[0] - other[0];
-	result[1] = m[1] - other[1];
-	result[2] = m[2] - other[2];
-	result[3] = m[3] - other[3];
-	result[4] = m[4] - other[4];
-	result[5] = m[5] - other[5];
-	result[6] = m[6] - other[6];
-	result[7] = m[7] - other[7];
-	result[8] = m[8] - other[8];
+	result[0] = _m[0] - other[0];
+	result[1] = _m[1] - other[1];
+	result[2] = _m[2] - other[2];
+	result[3] = _m[3] - other[3];
+	result[4] = _m[4] - other[4];
+	result[5] = _m[5] - other[5];
+	result[6] = _m[6] - other[6];
+	result[7] = _m[7] - other[7];
+	result[8] = _m[8] - other[8];
 	memcpy(destination, result, sizeof(result));
 	return destination;
 }
 
 void Matrix3::subtractInPlace(float *other) {
-	m[0] = m[0] - other[0];
-	m[1] = m[1] - other[1];
-	m[2] = m[2] - other[2];
-	m[3] = m[3] - other[3];
-	m[4] = m[4] - other[4];
-	m[5] = m[5] - other[5];
-	m[6] = m[6] - other[6];
-	m[7] = m[7] - other[7];
-	m[8] = m[8] - other[8];
+	_m[0] = _m[0] - other[0];
+	_m[1] = _m[1] - other[1];
+	_m[2] = _m[2] - other[2];
+	_m[3] = _m[3] - other[3];
+	_m[4] = _m[4] - other[4];
+	_m[5] = _m[5] - other[5];
+	_m[6] = _m[6] - other[6];
+	_m[7] = _m[7] - other[7];
+	_m[8] = _m[8] - other[8];
 }
 
 void *Matrix3::transpose(void *destination) {
 	float result[9];
 
-	result[0] = m[0];
-	result[1] = m[3];
-	result[2] = m[6];
-	result[3] = m[1];
-	result[4] = m[4];
-	result[5] = m[7];
-	result[6] = m[2];
-	result[7] = m[5];
-	result[8] = m[8];
+	result[0] = _m[0];
+	result[1] = _m[3];
+	result[2] = _m[6];
+	result[3] = _m[1];
+	result[4] = _m[4];
+	result[5] = _m[7];
+	result[6] = _m[2];
+	result[7] = _m[5];
+	result[8] = _m[8];
 	memcpy(destination, result, sizeof(result));
 	return destination;
 }
@@ -347,42 +343,42 @@ void *Matrix3::transpose(void *destination) {
 float *Matrix3::negate(float *destination) {
 	float result[9];
 
-	result[0] = -m[0];
-	result[1] = -m[1];
-	result[2] = -m[2];
-	result[3] = -m[3];
-	result[4] = -m[4];
-	result[5] = -m[5];
-	result[6] = -m[6];
-	result[7] = -m[7];
-	result[8] = -m[8];
+	result[0] = -_m[0];
+	result[1] = -_m[1];
+	result[2] = -_m[2];
+	result[3] = -_m[3];
+	result[4] = -_m[4];
+	result[5] = -_m[5];
+	result[6] = -_m[6];
+	result[7] = -_m[7];
+	result[8] = -_m[8];
 	memcpy(destination, result, sizeof(result));
 	return destination;
 }
 
 int Matrix3::setIdentity() {
-	m[0] = 1.0f;
-	m[1] = 0.0f;
-	m[2] = 0.0f;
-	m[3] = 0.0f;
-	m[4] = 1.0f;
-	m[5] = 0.0f;
-	m[6] = 0.0f;
-	m[7] = 0.0f;
-	m[8] = 1.0f;
+	_m[0] = 1.0f;
+	_m[1] = 0.0f;
+	_m[2] = 0.0f;
+	_m[3] = 0.0f;
+	_m[4] = 1.0f;
+	_m[5] = 0.0f;
+	_m[6] = 0.0f;
+	_m[7] = 0.0f;
+	_m[8] = 1.0f;
 	return 0;
 }
 
 int Matrix3::setZero() {
-	m[0] = 0.0f;
-	m[1] = 0.0f;
-	m[2] = 0.0f;
-	m[3] = 0.0f;
-	m[4] = 0.0f;
-	m[5] = 0.0f;
-	m[6] = 0.0f;
-	m[7] = 0.0f;
-	m[8] = 0.0f;
+	_m[0] = 0.0f;
+	_m[1] = 0.0f;
+	_m[2] = 0.0f;
+	_m[3] = 0.0f;
+	_m[4] = 0.0f;
+	_m[5] = 0.0f;
+	_m[6] = 0.0f;
+	_m[7] = 0.0f;
+	_m[8] = 0.0f;
 	return 0;
 }
 
@@ -403,15 +399,15 @@ void Matrix3::fromEuler(float angleA, float angleB, float angleC) {
 	float cosCsinB = (float)((double)cosC * sinB);
 	float cosCcosBsinA = (float)((double)cosCcosB * sinA);
 
-	m[0] = sinCsinBsinA + cosCcosB;
-	m[1] = sinBsinAcosC - sinCcosB;
-	m[2] = (float)(sinB * cosA);
-	m[3] = (float)(sinC * cosA);
-	m[4] = cosC * cosA;
-	m[5] = (float)-sinA;
-	m[6] = sinCcosBsinA - cosCsinB;
-	m[7] = cosCcosBsinA + sinCsinB;
-	m[8] = cosB * cosA;
+	_m[0] = sinCsinBsinA + cosCcosB;
+	_m[1] = sinBsinAcosC - sinCcosB;
+	_m[2] = (float)(sinB * cosA);
+	_m[3] = (float)(sinC * cosA);
+	_m[4] = cosC * cosA;
+	_m[5] = (float)-sinA;
+	_m[6] = sinCcosBsinA - cosCsinB;
+	_m[7] = cosCcosBsinA + sinCsinB;
+	_m[8] = cosB * cosA;
 }
 
 void Matrix3::fromAxisAngle(float axisX, float axisY, float axisZ, float angle) {
@@ -429,15 +425,15 @@ void Matrix3::fromAxisAngle(float axisX, float axisY, float axisZ, float angle) 
 	float sy = (float)(sine * axisY);
 	float sz = (float)(sine * axisZ);
 
-	m[0] = xx + cosine - xx * cosine;
-	m[1] = sz + xy;
-	m[2] = xz - sy;
-	m[3] = xy - sz;
-	m[4] = yy + cosine - yy * cosine;
-	m[5] = sx + yz;
-	m[6] = sy + xz;
-	m[7] = yz - sx;
-	m[8] = zz + cosine - zz * cosine;
+	_m[0] = xx + cosine - xx * cosine;
+	_m[1] = sz + xy;
+	_m[2] = xz - sy;
+	_m[3] = xy - sz;
+	_m[4] = yy + cosine - yy * cosine;
+	_m[5] = sx + yz;
+	_m[6] = sy + xz;
+	_m[7] = yz - sx;
+	_m[8] = zz + cosine - zz * cosine;
 }
 
 double accumulateBoneVertices(int32 mode, float *matrix, float *translation, int32 count, const void *weights, float *source, float *destination) {
@@ -454,9 +450,9 @@ double accumulateBoneVertices(int32 mode, float *matrix, float *translation, int
 		Vec3 moved;
 		Vec3 *sum = vertex->mulMat3To(&rotated, rotation)->add(&moved, offset);
 		float weight = *(const float *)(record + 4);
-		float px = sum->x;
-		float py = sum->y;
-		float pz = sum->z;
+		float px = sum->_x;
+		float py = sum->_y;
+		float pz = sum->_z;
 		uint32 index = READ_LE_UINT16(record);
 		float *target = destination + 3 * index;
 
@@ -480,25 +476,25 @@ void projectVerticesFromTriples(E3dApi *api, float *scale, int32 count, float *s
 
 			out->w = inverse;
 
-			float px = inverse * scale[0] * source[0] + api->viewport.centerX;
+			float px = inverse * scale[0] * source[0] + api->_viewport.centerX;
 
 			out->x = px;
 
-			float py = scale[1] * source[1] * out->w + api->viewport.centerY;
+			float py = scale[1] * source[1] * out->w + api->_viewport.centerY;
 
 			out->outcode = 0;
 			out->y = py;
 
-			if (px < api->viewport.x0)
+			if (px < api->_viewport.x0)
 				out->outcode |= 1;
 
-			if (px > api->viewport.x1)
+			if (px > api->_viewport.x1)
 				out->outcode |= 2;
 
-			if (py < api->viewport.y0)
+			if (py < api->_viewport.y0)
 				out->outcode |= 4;
 
-			if (py > api->viewport.y1)
+			if (py > api->_viewport.y1)
 				out->outcode |= 8;
 		} else {
 			out->outcode = 16;
@@ -523,25 +519,25 @@ void projectVerticesFromQuads(E3dApi *api, float *scale, int32 count, float *sou
 
 			out->w = inverse;
 
-			float px = inverse * (*(point - 2) * scale[0]) + api->viewport.centerX;
+			float px = inverse * (*(point - 2) * scale[0]) + api->_viewport.centerX;
 
 			out->x = px;
 
-			float py = *(point - 1) * scale[1] * out->w + api->viewport.centerY;
+			float py = *(point - 1) * scale[1] * out->w + api->_viewport.centerY;
 
 			out->outcode = 0;
 			out->y = py;
 
-			if (px < api->viewport.x0)
+			if (px < api->_viewport.x0)
 				out->outcode |= 1;
 
-			if (px > api->viewport.x1)
+			if (px > api->_viewport.x1)
 				out->outcode |= 2;
 
-			if (py < api->viewport.y0)
+			if (py < api->_viewport.y0)
 				out->outcode |= 4;
 
-			if (py > api->viewport.y1)
+			if (py > api->_viewport.y1)
 				out->outcode |= 8;
 		} else {
 			out->outcode = 16;
@@ -570,59 +566,59 @@ int32 roundDownToMultiple(float value, int32 multiple) {
 }
 
 int Color4::set(int red, int green, int blue, int alpha) {
-	memcpy(&r, &red, sizeof(r));
-	memcpy(&g, &green, sizeof(g));
-	memcpy(&b, &blue, sizeof(b));
-	memcpy(&a, &alpha, sizeof(a));
+	memcpy(&_r, &red, sizeof(_r));
+	memcpy(&_g, &green, sizeof(_g));
+	memcpy(&_b, &blue, sizeof(_b));
+	memcpy(&_a, &alpha, sizeof(_a));
 	return blue;
 }
 
 int Color4::reset() {
-	b = 0.0f;
-	g = 0.0f;
-	r = 0.0f;
-	a = 1.0f;
+	_b = 0.0f;
+	_g = 0.0f;
+	_r = 0.0f;
+	_a = 1.0f;
 	return 0;
 }
 
 void Color3::clamp(float low, float high) {
 	float value;
 
-	if (r >= low)
-		value = r;
+	if (_r >= low)
+		value = _r;
 	else
 		value = low;
 
-	r = value;
+	_r = value;
 
 	if (value > high)
 		value = high;
 
-	r = value;
+	_r = value;
 
-	if (g >= low)
-		value = g;
+	if (_g >= low)
+		value = _g;
 	else
 		value = low;
 
-	g = value;
+	_g = value;
 
 	if (value > high)
 		value = high;
 
-	g = value;
+	_g = value;
 
-	if (b >= low)
-		value = b;
+	if (_b >= low)
+		value = _b;
 	else
 		value = low;
 
-	b = value;
+	_b = value;
 
 	if (value > high)
 		value = high;
 
-	b = value;
+	_b = value;
 }
 
 Vec3 *Color3::scale(Vec3 *out, float factor) {
@@ -635,16 +631,16 @@ char *Vec3::toString(char *buffer) {
 		return nullptr;
 	}
 
-	snprintf(buffer, kToStringCapacity, "V:(%.2f,%.2f,%.2f)", (double)x, (double)y, (double)z);
+	snprintf(buffer, kToStringCapacity, "V:(%.2f,%.2f,%.2f)", (double)_x, (double)_y, (double)_z);
 	return buffer;
 }
 
 Vec3 *Vec3::add(Vec3 *out, Vec3 *other) {
 	Vec3 result;
 
-	result.x = other->x + x;
-	result.y = other->y + y;
-	result.z = other->z + z;
+	result._x = other->_x + _x;
+	result._y = other->_y + _y;
+	result._z = other->_z + _z;
 	*out = result;
 	return out;
 }
@@ -652,45 +648,45 @@ Vec3 *Vec3::add(Vec3 *out, Vec3 *other) {
 Vec3 *Vec3::sub(Vec3 *out, Vec3 *other) {
 	Vec3 result;
 
-	result.x = x - other->x;
-	result.y = y - other->y;
-	result.z = z - other->z;
+	result._x = _x - other->_x;
+	result._y = _y - other->_y;
+	result._z = _z - other->_z;
 	*out = result;
 	return out;
 }
 
 Vec3 *Vec3::addAssign(Vec3 *other) {
-	x = other->x + x;
-	y = other->y + y;
-	z = other->z + z;
+	_x = other->_x + _x;
+	_y = other->_y + _y;
+	_z = other->_z + _z;
 	return this;
 }
 
 Vec3 *Vec3::subAssign(Vec3 *other) {
-	x = x - other->x;
-	y = y - other->y;
-	z = z - other->z;
+	_x = _x - other->_x;
+	_y = _y - other->_y;
+	_z = _z - other->_z;
 	return this;
 }
 
 Vec3 *Vec3::mulMat3(Matrix3 *matrix) {
-	float newX = matrix->m[2] * z + matrix->m[1] * y + matrix->m[0] * x;
-	float newY = matrix->m[5] * z + matrix->m[3] * x + matrix->m[4] * y;
-	float partial = matrix->m[8] * z + matrix->m[6] * x;
-	float lastTerm = matrix->m[7] * y;
+	float newX = matrix->_m[2] * _z + matrix->_m[1] * _y + matrix->_m[0] * _x;
+	float newY = matrix->_m[5] * _z + matrix->_m[3] * _x + matrix->_m[4] * _y;
+	float partial = matrix->_m[8] * _z + matrix->_m[6] * _x;
+	float lastTerm = matrix->_m[7] * _y;
 
-	y = newY;
-	z = partial + lastTerm;
-	x = newX;
+	_y = newY;
+	_z = partial + lastTerm;
+	_x = newX;
 	return this;
 }
 
 Vec3 *Vec3::mulMat3To(Vec3 *out, Matrix3 *matrix) {
 	Vec3 result;
 
-	result.x = matrix->m[2] * z + matrix->m[1] * y + matrix->m[0] * x;
-	result.y = matrix->m[5] * z + matrix->m[3] * x + matrix->m[4] * y;
-	result.z = matrix->m[8] * z + matrix->m[6] * x + matrix->m[7] * y;
+	result._x = matrix->_m[2] * _z + matrix->_m[1] * _y + matrix->_m[0] * _x;
+	result._y = matrix->_m[5] * _z + matrix->_m[3] * _x + matrix->_m[4] * _y;
+	result._z = matrix->_m[8] * _z + matrix->_m[6] * _x + matrix->_m[7] * _y;
 	*out = result;
 	return out;
 }
@@ -698,9 +694,9 @@ Vec3 *Vec3::mulMat3To(Vec3 *out, Matrix3 *matrix) {
 Vec3 *Vec3::mulMat3TransposedTo(Vec3 *out, Matrix3 *matrix) {
 	Vec3 result;
 
-	result.x = matrix->m[6] * z + matrix->m[3] * y + matrix->m[0] * x;
-	result.y = matrix->m[7] * z + matrix->m[1] * x + matrix->m[4] * y;
-	result.z = matrix->m[8] * z + matrix->m[2] * x + matrix->m[5] * y;
+	result._x = matrix->_m[6] * _z + matrix->_m[3] * _y + matrix->_m[0] * _x;
+	result._y = matrix->_m[7] * _z + matrix->_m[1] * _x + matrix->_m[4] * _y;
+	result._z = matrix->_m[8] * _z + matrix->_m[2] * _x + matrix->_m[5] * _y;
 	*out = result;
 	return out;
 }
@@ -708,9 +704,9 @@ Vec3 *Vec3::mulMat3TransposedTo(Vec3 *out, Matrix3 *matrix) {
 Vec3 *Vec3::cross(Vec3 *out, Vec3 *other) {
 	Vec3 result;
 
-	result.x = y * other->z - z * other->y;
-	result.y = z * other->x - x * other->z;
-	result.z = x * other->y - y * other->x;
+	result._x = _y * other->_z - _z * other->_y;
+	result._y = _z * other->_x - _x * other->_z;
+	result._z = _x * other->_y - _y * other->_x;
 	*out = result;
 	return out;
 }
@@ -718,9 +714,9 @@ Vec3 *Vec3::cross(Vec3 *out, Vec3 *other) {
 Vec3 *Vec3::scale(Vec3 *out, float factor) {
 	Vec3 result;
 
-	result.x = factor * x;
-	result.y = factor * y;
-	result.z = factor * z;
+	result._x = factor * _x;
+	result._y = factor * _y;
+	result._z = factor * _z;
 	*out = result;
 	return out;
 }
@@ -728,20 +724,20 @@ Vec3 *Vec3::scale(Vec3 *out, float factor) {
 Vec3 *Vec3::min(Vec3 *out, Vec3 *other) {
 	Vec3 result;
 
-	if (x >= other->x)
-		result.x = other->x;
+	if (_x >= other->_x)
+		result._x = other->_x;
 	else
-		result.x = x;
+		result._x = _x;
 
-	if (y >= other->y)
-		result.y = other->y;
+	if (_y >= other->_y)
+		result._y = other->_y;
 	else
-		result.y = y;
+		result._y = _y;
 
-	if (z >= other->z)
-		result.z = other->z;
+	if (_z >= other->_z)
+		result._z = other->_z;
 	else
-		result.z = z;
+		result._z = _z;
 
 	*out = result;
 	return out;
@@ -750,59 +746,59 @@ Vec3 *Vec3::min(Vec3 *out, Vec3 *other) {
 Vec3 *Vec3::max(Vec3 *out, Vec3 *other) {
 	Vec3 result;
 
-	if (x <= other->x)
-		result.x = other->x;
+	if (_x <= other->_x)
+		result._x = other->_x;
 	else
-		result.x = x;
+		result._x = _x;
 
-	if (y <= other->y)
-		result.y = other->y;
+	if (_y <= other->_y)
+		result._y = other->_y;
 	else
-		result.y = y;
+		result._y = _y;
 
-	if (z <= other->z)
-		result.z = other->z;
+	if (_z <= other->_z)
+		result._z = other->_z;
 	else
-		result.z = z;
+		result._z = _z;
 
 	*out = result;
 	return out;
 }
 
 Vec3 *Vec3::minAssign(Vec3 *other) {
-	if (x >= other->x)
-		x = other->x;
+	if (_x >= other->_x)
+		_x = other->_x;
 
-	if (y >= other->y)
-		y = other->y;
+	if (_y >= other->_y)
+		_y = other->_y;
 
-	if (z >= other->z)
-		z = other->z;
+	if (_z >= other->_z)
+		_z = other->_z;
 
 	return this;
 }
 
 Vec3 *Vec3::maxAssign(Vec3 *other) {
-	if (x <= other->x)
-		x = other->x;
+	if (_x <= other->_x)
+		_x = other->_x;
 
-	if (y <= other->y)
-		y = other->y;
+	if (_y <= other->_y)
+		_y = other->_y;
 
-	if (z <= other->z)
-		z = other->z;
+	if (_z <= other->_z)
+		_z = other->_z;
 
 	return this;
 }
 
 double Vec3::dot(Vec3 *other) {
-	return other->z * z + other->y * y + other->x * x;
+	return other->_z * _z + other->_y * _y + other->_x * _x;
 }
 
 double Vec3::distance(Vec3 *other) {
-	float dx = x - other->x;
-	float dy = y - other->y;
-	float dz = z - other->z;
+	float dx = _x - other->_x;
+	float dy = _y - other->_y;
+	float dz = _z - other->_z;
 	float squared = dz * dz + dy * dy + dx * dx;
 
 	if (squared == 0.0f)
@@ -812,12 +808,12 @@ double Vec3::distance(Vec3 *other) {
 }
 
 int Vec3::isEqual(Vec3 *other) {
-	return x == other->x && y == other->y && z == other->z;
+	return _x == other->_x && _y == other->_y && _z == other->_z;
 }
 
 Vec3 *Vec3::normalizeTo(Vec3 *out) {
 	Vec3 result;
-	float squared = x * x + y * y + z * z;
+	float squared = _x * _x + _y * _y + _z * _z;
 	float inverse;
 
 	if (squared == 0.0f) {
@@ -829,23 +825,23 @@ Vec3 *Vec3::normalizeTo(Vec3 *out) {
 			inverse = 1.0f / inverse;
 	}
 
-	result.x = inverse * x;
-	result.y = inverse * y;
-	result.z = inverse * z;
+	result._x = inverse * _x;
+	result._y = inverse * _y;
+	result._z = inverse * _z;
 
-	if (fabs((double)result.x) == 1.0) {
-		result.z = 0.0f;
-		result.y = 0.0f;
+	if (fabs((double)result._x) == 1.0) {
+		result._z = 0.0f;
+		result._y = 0.0f;
 	}
 
-	if (fabs((double)result.y) == 1.0) {
-		result.z = 0.0f;
-		result.x = 0.0f;
+	if (fabs((double)result._y) == 1.0) {
+		result._z = 0.0f;
+		result._x = 0.0f;
 	}
 
-	if (fabs((double)result.z) == 1.0) {
-		result.y = 0.0f;
-		result.x = 0.0f;
+	if (fabs((double)result._z) == 1.0) {
+		result._y = 0.0f;
+		result._x = 0.0f;
 	}
 
 	*out = result;
@@ -855,24 +851,24 @@ Vec3 *Vec3::normalizeTo(Vec3 *out) {
 Vec3 *Vec3::negateTo(Vec3 *out) {
 	Vec3 result;
 
-	result.x = -x;
-	result.y = -y;
-	result.z = -z;
+	result._x = -_x;
+	result._y = -_y;
+	result._z = -_z;
 	*out = result;
 	return out;
 }
 
 Matrix3 *Vec3::mulMat3Swapped(Matrix3 *matrix, Vec3 *out) {
-	out->x = matrix->m[2] * z + matrix->m[1] * y + matrix->m[0] * x;
-	out->y = matrix->m[5] * z + matrix->m[3] * x + matrix->m[4] * y;
-	out->z = matrix->m[8] * z + matrix->m[6] * x + matrix->m[7] * y;
+	out->_x = matrix->_m[2] * _z + matrix->_m[1] * _y + matrix->_m[0] * _x;
+	out->_y = matrix->_m[5] * _z + matrix->_m[3] * _x + matrix->_m[4] * _y;
+	out->_z = matrix->_m[8] * _z + matrix->_m[6] * _x + matrix->_m[7] * _y;
 	return matrix;
 }
 
 void Vec3::mulMat3TransposedSwapped(Matrix3 *matrix, Vec3 *out) {
-	out->x = matrix->m[6] * z + matrix->m[3] * y + matrix->m[0] * x;
-	out->y = matrix->m[7] * z + matrix->m[1] * x + matrix->m[4] * y;
-	out->z = matrix->m[8] * z + matrix->m[2] * x + matrix->m[5] * y;
+	out->_x = matrix->_m[6] * _z + matrix->_m[3] * _y + matrix->_m[0] * _x;
+	out->_y = matrix->_m[7] * _z + matrix->_m[1] * _x + matrix->_m[4] * _y;
+	out->_z = matrix->_m[8] * _z + matrix->_m[2] * _x + matrix->_m[5] * _y;
 }
 
 int32 getLowestBitIndex(int32 value) {
@@ -952,8 +948,8 @@ void VertexTransform::projectVertices(E3dApi *api, float *matrix, float *transla
 
 		out->outcode = 0;
 		out->w = inverse;
-		out->x = out->x * out->w + api->viewport.centerX;
-		out->y = out->y * out->w + api->viewport.centerY;
+		out->x = out->x * out->w + api->_viewport.centerX;
+		out->y = out->y * out->w + api->_viewport.centerY;
 		source += 3;
 		out++;
 		count--;
@@ -981,25 +977,25 @@ void VertexTransform::projectVerticesClipped(E3dApi *api, float *matrix, float *
 		out->w = matrix[8] * source[2] + partial + translation[2];
 		out->outcode = 16;
 
-		if (floatBits(out->w) > floatBits(api->currentClipFront)) {
+		if (floatBits(out->w) > floatBits(api->_currentClipFront)) {
 			out->w = 1.0f / out->w;
-			out->x = out->x * out->w + api->viewport.centerX;
-			out->y = out->y * out->w + api->viewport.centerY;
+			out->x = out->x * out->w + api->_viewport.centerX;
+			out->y = out->y * out->w + api->_viewport.centerY;
 
 			int32 xBits = floatBits(out->x);
 			int32 yBits = floatBits(out->y);
 			int32 code = 0;
 
-			if (xBits < floatBits(api->viewport.x0))
+			if (xBits < floatBits(api->_viewport.x0))
 				code |= 1;
 
-			if (xBits >= floatBits(api->viewport.x1))
+			if (xBits >= floatBits(api->_viewport.x1))
 				code |= 2;
 
-			if (yBits >= floatBits(api->viewport.y1))
+			if (yBits >= floatBits(api->_viewport.y1))
 				code |= 8;
 
-			if (yBits < floatBits(api->viewport.y0))
+			if (yBits < floatBits(api->_viewport.y0))
 				code |= 4;
 
 			out->outcode = code;
@@ -1014,74 +1010,74 @@ void VertexTransform::projectVerticesClipped(E3dApi *api, float *matrix, float *
 void Vector4::clamp(float low, float high) {
 	float value;
 
-	if (w >= low)
-		value = w;
+	if (_w >= low)
+		value = _w;
 	else
 		value = low;
 
-	w = value;
+	_w = value;
 
 	if (value > high)
 		value = high;
 
-	w = value;
+	_w = value;
 
-	if (x >= low)
-		value = x;
+	if (_x >= low)
+		value = _x;
 	else
 		value = low;
 
-	x = value;
+	_x = value;
 
 	if (value > high)
 		value = high;
 
-	x = value;
+	_x = value;
 
-	if (y >= low)
-		value = y;
+	if (_y >= low)
+		value = _y;
 	else
 		value = low;
 
-	y = value;
+	_y = value;
 
 	if (value > high)
 		value = high;
 
-	y = value;
+	_y = value;
 
-	if (z >= low)
-		value = z;
+	if (_z >= low)
+		value = _z;
 	else
 		value = low;
 
-	z = value;
+	_z = value;
 
 	if (value > high)
 		value = high;
 
-	z = value;
+	_z = value;
 }
 
-float *AnimationTrack::computeTcbFactors(float *a, float *b, float *c, float *d) {
-	float span = (c[0] - a[0]) * 0.5f;
-	float previousRatio = (b[0] - a[0]) / span;
-	float nextRatio = (c[0] - b[0]) / span;
-	float continuity = (float)fabs((double)b[2]);
+float *AnimationTrack::computeTcbFactors(float *previous, float *current, float *next, float *out) {
+	float span = (next[0] - previous[0]) * 0.5f;
+	float previousRatio = (current[0] - previous[0]) / span;
+	float nextRatio = (next[0] - current[0]) / span;
+	float continuity = (float)fabs((double)current[2]);
 	float previousMix = continuity + previousRatio - continuity * previousRatio;
 	float nextMix = continuity + nextRatio - continuity * nextRatio;
-	float continuityFactor = 1.0f - b[2];
-	float tensionFactor = (1.0f - b[1]) * 0.5f;
-	float biasFactor = 1.0f - b[3];
+	float continuityFactor = 1.0f - current[2];
+	float tensionFactor = (1.0f - current[1]) * 0.5f;
+	float biasFactor = 1.0f - current[3];
 	float biasInverse = 2.0f - biasFactor;
 	float leading = tensionFactor * continuityFactor;
 	float trailing = (2.0f - continuityFactor) * tensionFactor;
 
-	d[0] = leading * biasInverse * previousMix;
-	d[1] = trailing * biasFactor * previousMix;
-	d[2] = trailing * biasInverse * nextMix;
-	d[3] = leading * biasFactor * nextMix;
-	return d;
+	out[0] = leading * biasInverse * previousMix;
+	out[1] = trailing * biasFactor * previousMix;
+	out[2] = trailing * biasInverse * nextMix;
+	out[3] = leading * biasFactor * nextMix;
+	return out;
 }
 
 int32 makeLookAtMatrix(float *out, float *eye, float *target, float *up) {
@@ -1115,13 +1111,13 @@ int32 makeLookAtMatrix(float *out, float *eye, float *target, float *up) {
 	float projectedX = forward[0] * along;
 
 	result = scratchB.set(projectedX, projectedY, projectedZ);
-	scratchA.x = result[0];
-	scratchA.z = result[2];
-	scratchA.y = result[1];
+	scratchA._x = result[0];
+	scratchA._z = result[2];
+	scratchA._y = result[1];
 
-	float orthoZ = up[2] - scratchA.z;
-	float orthoY = up[1] - scratchA.y;
-	float orthoX = up[0] - scratchA.x;
+	float orthoZ = up[2] - scratchA._z;
+	float orthoY = up[1] - scratchA._y;
+	float orthoX = up[0] - scratchA._x;
 
 	result = scratchA.set(orthoX, orthoY, orthoZ);
 	side[0] = result[0];
@@ -1136,13 +1132,13 @@ int32 makeLookAtMatrix(float *out, float *eye, float *target, float *up) {
 		float firstX = forward[0] * forward[1];
 
 		result = scratchB.set(firstX, firstY, firstZ);
-		scratchA.x = result[0];
-		scratchA.z = result[2];
-		scratchA.y = result[1];
+		scratchA._x = result[0];
+		scratchA._z = result[2];
+		scratchA._y = result[1];
 
-		float negatedZ = -scratchA.z;
-		float oneMinusY = 1.0f - scratchA.y;
-		float negatedX = -scratchA.x;
+		float negatedZ = -scratchA._z;
+		float oneMinusY = 1.0f - scratchA._y;
+		float negatedX = -scratchA._x;
 
 		result = scratchA.set(negatedX, oneMinusY, negatedZ);
 		side[0] = result[0];
@@ -1156,12 +1152,12 @@ int32 makeLookAtMatrix(float *out, float *eye, float *target, float *up) {
 			float secondX = forward[0] * forward[2];
 
 			result = scratchB.set(secondX, secondY, secondZ);
-			scratchA.z = result[2];
-			scratchA.y = result[1];
+			scratchA._z = result[2];
+			scratchA._y = result[1];
 
-			float oneMinusZ = 1.0f - scratchA.z;
+			float oneMinusZ = 1.0f - scratchA._z;
 
-			scratchA.x = result[0];
+			scratchA._x = result[0];
 
 			float negatedSecondY = -result[1];
 			float negatedSecondX = -result[0];
@@ -1180,32 +1176,32 @@ int32 makeLookAtMatrix(float *out, float *eye, float *target, float *up) {
 	side[0] = side[0] / sideLength;
 	side[1] = side[1] / sideLength;
 	side[2] = side[2] / sideLength;
-	scratchA.x = side[1] * forward[2] - side[2] * forward[1];
-	scratchA.y = side[2] * forward[0] - side[0] * forward[2];
-	scratchA.z = side[0] * forward[1] - side[1] * forward[0];
+	scratchA._x = side[1] * forward[2] - side[2] * forward[1];
+	scratchA._y = side[2] * forward[0] - side[0] * forward[2];
+	scratchA._z = side[0] * forward[1] - side[1] * forward[0];
 	makeIdentity4x4(out);
-	out[0] = scratchA.x;
+	out[0] = scratchA._x;
 	out[1] = side[0];
 	out[2] = forward[0];
-	out[4] = scratchA.y;
+	out[4] = scratchA._y;
 	out[5] = side[1];
 	out[6] = forward[1];
-	out[8] = scratchA.z;
+	out[8] = scratchA._z;
 	out[9] = side[2];
 	out[10] = forward[2];
-	out[12] = -(scratchA.x * eye[0] + scratchA.z * eye[2] + scratchA.y * eye[1]);
+	out[12] = -(scratchA._x * eye[0] + scratchA._z * eye[2] + scratchA._y * eye[1]);
 	out[13] = (float)-dot3(eye, side);
 	out[14] = (float)-dot3(eye, forward);
 	return 0;
 }
 
-int32 makeProjectionMatrix(float *out, float a, float b, float c, float d) {
-	float depth = d - c;
+int32 makeProjectionMatrix(float *out, float fieldOfView, float aspect, float nearPlane, float farPlane) {
+	float depth = farPlane - nearPlane;
 
 	if (fabs((double)depth) < 0.009999999776482582)
 		return kInvalidArgument;
 
-	float halfAngle = a * 0.5f;
+	float halfAngle = fieldOfView * 0.5f;
 	double sine = sin((double)halfAngle);
 
 	if (fabs(sine) < 0.009999999776482582)
@@ -1214,15 +1210,15 @@ int32 makeProjectionMatrix(float *out, float a, float b, float c, float d) {
 	memset(out, 0, 16 * sizeof(float));
 	out[11] = 1.0f;
 
-	float scaleZ = d / depth;
+	float scaleZ = farPlane / depth;
 
 	out[10] = scaleZ;
 
 	float cotangent = (float)(cos((double)halfAngle) / sine);
 
-	out[0] = cotangent * b;
+	out[0] = cotangent * aspect;
 	out[5] = cotangent;
-	out[14] = -(scaleZ * c);
+	out[14] = -(scaleZ * nearPlane);
 	return 0;
 }
 
@@ -1299,18 +1295,18 @@ void makeRotationZ(float *out, float angle) {
 }
 
 float *Vec3::set(float newX, float newY, float newZ) {
-	x = newX;
-	y = newY;
-	z = newZ;
-	return &x;
+	_x = newX;
+	_y = newY;
+	_z = newZ;
+	return &_x;
 }
 
 double lengthSquared(float *vector) {
 	return vector[0] * vector[0] + vector[1] * vector[1] + vector[2] * vector[2];
 }
 
-double dot3(float *a, float *b) {
-	return a[2] * b[2] + a[1] * b[1] + a[0] * b[0];
+double dot3(float *first, float *second) {
+	return first[2] * second[2] + first[1] * second[1] + first[0] * second[0];
 }
 
 float *makeIdentity4x4(float *out) {
@@ -1339,7 +1335,7 @@ char *Quaternion::toString(char *buffer) {
 		return nullptr;
 	}
 
-	snprintf(buffer, kToStringCapacity, "Q:(%.3f,%.3f,%.3f, %.3f)", (double)x, (double)y, (double)z, (double)w);
+	snprintf(buffer, kToStringCapacity, "Q:(%.3f,%.3f,%.3f, %.3f)", (double)_x, (double)_y, (double)_z, (double)_w);
 	return buffer;
 }
 
@@ -1347,22 +1343,22 @@ float *Quaternion::setAxisAngle(float *axis, float angle) {
 	float half = angle * 0.5f;
 	float sine = (float)sin((double)half);
 
-	w = (float)cos((double)half);
-	x = sine * axis[0];
-	y = sine * axis[1];
-	z = sine * axis[2];
+	_w = (float)cos((double)half);
+	_x = sine * axis[0];
+	_y = sine * axis[1];
+	_z = sine * axis[2];
 	return axis;
 }
 
 double Quaternion::length() {
-	return (float)sqrt((double)(x * x + y * y + z * z + w * w));
+	return (float)sqrt((double)(_x * _x + _y * _y + _z * _z + _w * _w));
 }
 
 void Quaternion::scale(float factor) {
-	w = factor * w;
-	x = factor * x;
-	y = factor * y;
-	z = factor * z;
+	_w = factor * _w;
+	_x = factor * _x;
+	_y = factor * _y;
+	_z = factor * _z;
 }
 
 void Quaternion::normalize() {
@@ -1371,76 +1367,76 @@ void Quaternion::normalize() {
 	scale(inverse);
 }
 
-void Quaternion::assignSum(float *a, float *b) {
-	w = a[3] + b[3];
-	x = a[0] + b[0];
-	y = a[1] + b[1];
-	z = a[2] + b[2];
+void Quaternion::assignSum(float *left, float *right) {
+	_w = left[3] + right[3];
+	_x = left[0] + right[0];
+	_y = left[1] + right[1];
+	_z = left[2] + right[2];
 }
 
-void Quaternion::assignDifference(float *a, float *b) {
-	w = a[3] - b[3];
-	x = a[0] - b[0];
-	y = a[1] - b[1];
-	z = a[2] - b[2];
+void Quaternion::assignDifference(float *left, float *right) {
+	_w = left[3] - right[3];
+	_x = left[0] - right[0];
+	_y = left[1] - right[1];
+	_z = left[2] - right[2];
 }
 
 void Quaternion::addAssign(float *other) {
-	w = other[3] + w;
-	x = other[0] + x;
-	y = other[1] + y;
-	z = other[2] + z;
+	_w = other[3] + _w;
+	_x = other[0] + _x;
+	_y = other[1] + _y;
+	_z = other[2] + _z;
 }
 
 void Quaternion::subtractAssign(float *other) {
-	w = w - other[3];
-	x = x - other[0];
-	y = y - other[1];
-	z = z - other[2];
+	_w = _w - other[3];
+	_x = _x - other[0];
+	_y = _y - other[1];
+	_z = _z - other[2];
 }
 
-int Quaternion::multiply(float *a, float *b) {
+int Quaternion::multiply(float *left, float *right) {
 	Quaternion result;
 
-	result.w = b[3] * a[3] - a[0] * b[0] - b[1] * a[1] - b[2] * a[2];
-	result.x = a[0] * b[3] + b[0] * a[3] + b[2] * a[1] - b[1] * a[2];
-	result.y = a[1] * b[3] + a[2] * b[0] + b[1] * a[3] - b[2] * a[0];
-	result.z = a[2] * b[3] + b[2] * a[3] + b[1] * a[0] - a[1] * b[0];
+	result._w = right[3] * left[3] - left[0] * right[0] - right[1] * left[1] - right[2] * left[2];
+	result._x = left[0] * right[3] + right[0] * left[3] + right[2] * left[1] - right[1] * left[2];
+	result._y = left[1] * right[3] + left[2] * right[0] + right[1] * left[3] - right[2] * left[0];
+	result._z = left[2] * right[3] + right[2] * left[3] + right[1] * left[0] - left[1] * right[0];
 	*this = result;
-	return floatBits(result.z);
+	return floatBits(result._z);
 }
 
-int Quaternion::divide(float *a, float *b) {
+int Quaternion::divide(float *dividend, float *divisor) {
 	Quaternion conjugate;
 	Quaternion numerator;
 	Quaternion denominator;
 
-	conjugate.x = -b[0];
-	conjugate.y = -b[1];
-	conjugate.z = -b[2];
-	conjugate.w = b[3];
-	numerator.multiply(a, &conjugate.x);
+	conjugate._x = -divisor[0];
+	conjugate._y = -divisor[1];
+	conjugate._z = -divisor[2];
+	conjugate._w = divisor[3];
+	numerator.multiply(dividend, &conjugate._x);
 
-	int result = denominator.multiply(&conjugate.x, &conjugate.x);
+	int result = denominator.multiply(&conjugate._x, &conjugate._x);
 
-	w = numerator.w / denominator.w;
-	x = numerator.x / denominator.w;
-	y = numerator.y / denominator.w;
-	z = numerator.z / denominator.w;
+	_w = numerator._w / denominator._w;
+	_x = numerator._x / denominator._w;
+	_y = numerator._y / denominator._w;
+	_z = numerator._z / denominator._w;
 	return result;
 }
 
 void Quaternion::squareAssign() {
-	float doubled = w + w;
+	float doubled = _w + _w;
 
-	w = w * w - x * x - y * y - z * z;
-	x = doubled * x;
-	y = doubled * y;
-	z = doubled * z;
+	_w = _w * _w - _x * _x - _y * _y - _z * _z;
+	_x = doubled * _x;
+	_y = doubled * _y;
+	_z = doubled * _z;
 }
 
 void Quaternion::applyHalfAngleMapping() {
-	float planar = (float)sqrt((double)(x * x + y * y + w * w));
+	float planar = (float)sqrt((double)(_x * _x + _y * _y + _w * _w));
 	float inverse;
 
 	if (planar == 0.0f)
@@ -1448,40 +1444,40 @@ void Quaternion::applyHalfAngleMapping() {
 	else
 		inverse = 1.0f / planar;
 
-	float scaledW = inverse * w;
-	float scaledX = inverse * x;
-	float scaledZ = inverse * z;
+	float scaledW = inverse * _w;
+	float scaledX = inverse * _x;
+	float scaledZ = inverse * _z;
 	float ratio = 1.0f / (float)sqrt((double)(scaledX * scaledX + scaledW * scaledW));
 	float lower = (float)sqrt((double)((1.0f - scaledZ) * 0.5f));
 	float root = (float)sqrt((double)inverse);
 	float factor = lower * ratio * root;
 
-	w = scaledW * factor;
-	x = scaledX * factor;
-	y = (float)sqrt((double)((scaledZ + 1.0f) * 0.5f)) * root;
+	_w = scaledW * factor;
+	_x = scaledX * factor;
+	_y = (float)sqrt((double)((scaledZ + 1.0f) * 0.5f)) * root;
 }
 
 double Quaternion::cosAngle(float *other) {
 	Quaternion *otherQuaternion = (Quaternion *)other;
 	float otherLength = (float)otherQuaternion->length();
 	float inverseLength = 1.0f / ((float)length() * otherLength);
-	float dotProduct = other[3] * w + other[2] * z + other[1] * y + other[0] * x;
+	float dotProduct = other[3] * _w + other[2] * _z + other[1] * _y + other[0] * _x;
 
 	return inverseLength * dotProduct;
 }
 
 double Quaternion::dot(float *other) {
-	return other[3] * w + other[2] * z + other[1] * y + other[0] * x;
+	return other[3] * _w + other[2] * _z + other[1] * _y + other[0] * _x;
 }
 
 void Quaternion::setLength(float newLength) {
 	float current = (float)length();
 
 	if (current == 0.0f) {
-		z = 0.0f;
-		y = 0.0f;
-		x = 0.0f;
-		w = 1.0f;
+		_z = 0.0f;
+		_y = 0.0f;
+		_x = 0.0f;
+		_w = 1.0f;
 	} else {
 		float factor = newLength / current;
 
@@ -1490,11 +1486,11 @@ void Quaternion::setLength(float newLength) {
 }
 
 int Quaternion::equals(float *other) {
-	return w == other[3] && x == other[0] && y == other[1] && z == other[2];
+	return _w == other[3] && _x == other[0] && _y == other[1] && _z == other[2];
 }
 
 void Quaternion::invert() {
-	float squared = x * x + y * y + z * z + w * w;
+	float squared = _x * _x + _y * _y + _z * _z + _w * _w;
 	float inverse;
 
 	if (squared == 1.0f)
@@ -1502,22 +1498,22 @@ void Quaternion::invert() {
 	else
 		inverse = 1.0f / squared;
 
-	w = inverse * w;
-	x = -(inverse * x);
-	y = -(inverse * y);
-	z = -(inverse * z);
+	_w = inverse * _w;
+	_x = -(inverse * _x);
+	_y = -(inverse * _y);
+	_z = -(inverse * _z);
 }
 
 int Quaternion::conjugateNormalized() {
 	normalize();
-	x = -x;
-	y = -y;
-	z = -z;
+	_x = -_x;
+	_y = -_y;
+	_z = -_z;
 	return 0;
 }
 
 void Quaternion::exp() {
-	float vectorLength = (float)sqrt((double)(x * x + y * y + z * z));
+	float vectorLength = (float)sqrt((double)(_x * _x + _y * _y + _z * _z));
 	float factor;
 
 	if (vectorLength <= 0.0f)
@@ -1525,42 +1521,42 @@ void Quaternion::exp() {
 	else
 		factor = (float)(sin((double)vectorLength) / vectorLength);
 
-	w = (float)cos((double)vectorLength);
-	x = factor * x;
-	y = factor * y;
-	z = factor * z;
+	_w = (float)cos((double)vectorLength);
+	_x = factor * _x;
+	_y = factor * _y;
+	_z = factor * _z;
 }
 
 void Quaternion::log() {
 	double angle;
 
-	if (w == 0.0f) {
+	if (_w == 0.0f) {
 		angle = (double)1.5707964f;
 	} else {
-		float quotient = (float)sqrt((double)(x * x + y * y + z * z)) / w;
+		float quotient = (float)sqrt((double)(_x * _x + _y * _y + _z * _z)) / _w;
 
 		angle = atan2((double)quotient, 1.0);
 	}
 
-	w = 0.0f;
-	x = (float)(angle * x);
-	y = (float)(angle * y);
-	z = (float)(angle * z);
+	_w = 0.0f;
+	_x = (float)(angle * _x);
+	_y = (float)(angle * _y);
+	_z = (float)(angle * _z);
 }
 
-void Quaternion::logDifference(float *a, float *b) {
+void Quaternion::logDifference(float *from, float *to) {
 	Quaternion difference;
 	Quaternion inverse;
 
-	inverse.x = a[0];
-	inverse.y = a[1];
-	inverse.z = a[2];
-	inverse.w = a[3];
+	inverse._x = from[0];
+	inverse._y = from[1];
+	inverse._z = from[2];
+	inverse._w = from[3];
 	inverse.invert();
-	difference.multiply(&inverse.x, b);
+	difference.multiply(&inverse._x, to);
 
-	float vectorLength = (float)sqrt((double)(difference.z * difference.z + difference.y * difference.y + difference.x * difference.x));
-	float cosine = (float)((Quaternion *)a)->cosAngle(b);
+	float vectorLength = (float)sqrt((double)(difference._z * difference._z + difference._y * difference._y + difference._x * difference._x));
+	float cosine = (float)((Quaternion *)from)->cosAngle(to);
 	double angle;
 
 	if (cosine == 0.0f)
@@ -1571,16 +1567,16 @@ void Quaternion::logDifference(float *a, float *b) {
 	if (vectorLength != 0.0f)
 		angle = (double)(float)(angle / vectorLength);
 
-	w = 0.0f;
-	x = (float)(angle * difference.x);
-	y = (float)(angle * difference.y);
-	z = (float)(angle * difference.z);
+	_w = 0.0f;
+	_x = (float)(angle * difference._x);
+	_y = (float)(angle * difference._y);
+	_z = (float)(angle * difference._z);
 }
 
-void Quaternion::slerp(float *a, float *b, float spinTurns, float amount) {
+void Quaternion::slerp(float *from, float *to, float spinTurns, float amount) {
 	float weightA;
 	float weightB;
-	float cosine = (float)((Quaternion *)a)->dot(b);
+	float cosine = (float)((Quaternion *)from)->dot(to);
 
 	if ((double)(1.0f - (float)fabs((double)cosine)) >= 0.000001) {
 		double angle = acos((double)cosine);
@@ -1601,25 +1597,25 @@ void Quaternion::slerp(float *a, float *b, float spinTurns, float amount) {
 		weightB = amount;
 	}
 
-	x = weightA * a[0] + weightB * b[0];
-	y = weightB * b[1] + weightA * a[1];
-	z = weightB * b[2] + weightA * a[2];
-	w = weightB * b[3] + weightA * a[3];
+	_x = weightA * from[0] + weightB * to[0];
+	_y = weightB * to[1] + weightA * from[1];
+	_z = weightB * to[2] + weightA * from[2];
+	_w = weightB * to[3] + weightA * from[3];
 }
 
 float *Quaternion::toMatrix(float *matrix) {
-	float x2 = x + x;
-	float y2 = y + y;
-	float z2 = z + z;
-	float wx = x2 * w;
-	float wy = y2 * w;
-	float wz = z2 * w;
-	float xx = x2 * x;
-	float xy = y2 * x;
-	float xz = z2 * x;
-	float yy = y2 * y;
-	float yz = z2 * y;
-	float zz = z2 * z;
+	float x2 = _x + _x;
+	float y2 = _y + _y;
+	float z2 = _z + _z;
+	float wx = x2 * _w;
+	float wy = y2 * _w;
+	float wz = z2 * _w;
+	float xx = x2 * _x;
+	float xy = y2 * _x;
+	float xz = z2 * _x;
+	float yy = y2 * _y;
+	float yz = z2 * _y;
+	float zz = z2 * _z;
 
 	matrix[0] = 1.0f - (zz + yy);
 	matrix[1] = xy - wz;

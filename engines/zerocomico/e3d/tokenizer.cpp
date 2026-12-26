@@ -35,21 +35,19 @@
 namespace ZeroComico {
 namespace E3d {
 
-namespace {
+static const int32 kMacroNameSize = 32;
+static const int32 kMacroParamSize = 32;
+static const int32 kFrameParamSize = 64;
+static const int32 kMaxMacroParams = 16;
+static const int32 kWildcardBufferSize = 1024;
+static const int32 kBufferGrowStep = 4096;
+static const int32 kDuplicateFormattedSize = 32;
 
-const int32 kMacroNameSize = 32;
-const int32 kMacroParamSize = 32;
-const int32 kFrameParamSize = 64;
-const int32 kMaxMacroParams = 16;
-const int32 kWildcardBufferSize = 1024;
-const int32 kBufferGrowStep = 4096;
-const int32 kDuplicateFormattedSize = 32;
-
-char *mutableText(Common::String &text) {
+static char *mutableText(Common::String &text) {
 	return const_cast<char *>(text.c_str());
 }
 
-Common::String slashesToForward(const char *path) {
+static Common::String slashesToForward(const char *path) {
 	Common::String result(path);
 
 	for (uint32 i = 0; i < result.size(); i++) {
@@ -59,8 +57,6 @@ Common::String slashesToForward(const char *path) {
 
 	return result;
 }
-
-} // End of anonymous namespace
 
 bool containsChar(const char *text, int character) {
 	const char *current = text;
@@ -109,7 +105,7 @@ int PathTools::splitExtension(char *path, char *name, char *extension) {
 }
 
 uint32 PathTools::setBasePath(const char *path) {
-	basePath = path;
+	_basePath = path;
 	return (uint32)strlen(path) + 1;
 }
 
@@ -117,25 +113,25 @@ int PathTools::changeDirectory(const char *path) {
 	if (path == nullptr)
 		return 0;
 
-	currentDirectory = path;
+	_currentDirectory = path;
 	return 1;
 }
 
 char *PathTools::getCurrentDirectory() {
-	return mutableText(currentDirectory);
+	return mutableText(_currentDirectory);
 }
 
 char *PathTools::replaceExtension(const char *path, const char *extension) {
-	resourceDirectory = path;
+	_resourceDirectory = path;
 
-	int32 length = (int32)resourceDirectory.size();
+	int32 length = (int32)_resourceDirectory.size();
 	int32 position = length;
 	bool found = false;
 
 	while (position != 0) {
 		position--;
 
-		if (resourceDirectory[position] == '.') {
+		if (_resourceDirectory[position] == '.') {
 			found = true;
 			break;
 		}
@@ -143,19 +139,19 @@ char *PathTools::replaceExtension(const char *path, const char *extension) {
 
 	if (!found) {
 		if (extension)
-			resourceDirectory = Common::String(path) + extension;
+			_resourceDirectory = Common::String(path) + extension;
 		else
-			resourceDirectory = path;
+			_resourceDirectory = path;
 
-		return mutableText(resourceDirectory);
+		return mutableText(_resourceDirectory);
 	}
 
 	if (extension)
-		resourceDirectory = Common::String(path, position) + extension;
+		_resourceDirectory = Common::String(path, position) + extension;
 	else
-		resourceDirectory = Common::String(path, position);
+		_resourceDirectory = Common::String(path, position);
 
-	return mutableText(resourceDirectory);
+	return mutableText(_resourceDirectory);
 }
 
 char *PathTools::slashesToBackslashes(char *path) {
@@ -172,15 +168,15 @@ char *PathTools::slashesToBackslashes(char *path) {
 }
 
 char *PathTools::getResourceDirectory(const char *path) {
-	resourceDirectory = basePath + "/" + path;
+	_resourceDirectory = _basePath + "/" + path;
 
-	int32 index = (int32)resourceDirectory.size();
+	int32 index = (int32)_resourceDirectory.size();
 
 	if (index <= 0)
 		return nullptr;
 
 	while (true) {
-		char value = index < (int32)resourceDirectory.size() ? resourceDirectory[index] : 0;
+		char value = index < (int32)_resourceDirectory.size() ? _resourceDirectory[index] : 0;
 
 		if (value == '/' || value == '\\' || value == ':')
 			break;
@@ -191,9 +187,9 @@ char *PathTools::getResourceDirectory(const char *path) {
 			return nullptr;
 	}
 
-	resourceDirectory = Common::String(resourceDirectory.c_str(), index + 1);
-	slashesToBackslashes(mutableText(resourceDirectory));
-	return mutableText(resourceDirectory);
+	_resourceDirectory = Common::String(_resourceDirectory.c_str(), index + 1);
+	slashesToBackslashes(mutableText(_resourceDirectory));
+	return mutableText(_resourceDirectory);
 }
 
 char *PathTools::getFileName(const char *path) {
@@ -238,19 +234,19 @@ const char *PathTools::getExtension(const char *path) {
 
 void PathTools::setMirrorDirectory(const char *path) {
 	if (path)
-		mirrorDirectory = path;
+		_mirrorDirectory = path;
 	else
-		mirrorDirectory.clear();
+		_mirrorDirectory.clear();
 }
 
 bool PathTools::mirrorFile(const char *path) {
-	if (mirrorDirectory.empty())
+	if (_mirrorDirectory.empty())
 		return false;
 
 	Common::String name = slashesToForward(path);
 
-	if (!currentDirectory.empty() && !name.empty() && name[0] != '/')
-		name = slashesToForward(currentDirectory.c_str()) + "/" + name;
+	if (!_currentDirectory.empty() && !name.empty() && name[0] != '/')
+		name = slashesToForward(_currentDirectory.c_str()) + "/" + name;
 
 	Common::SeekableReadStream *source = SearchMan.createReadStreamForMember(JfxStream::withoutVirtualRoot(Common::Path(name)));
 
@@ -259,7 +255,7 @@ bool PathTools::mirrorFile(const char *path) {
 
 	Common::DumpFile target;
 
-	if (!target.open(Common::Path(slashesToForward((mirrorDirectory + "\\" + path).c_str())), true)) {
+	if (!target.open(Common::Path(slashesToForward((_mirrorDirectory + "\\" + path).c_str())), true)) {
 		delete source;
 		return false;
 	}
@@ -277,28 +273,28 @@ bool PathTools::mirrorFile(const char *path) {
 }
 
 Tokenizer::Tokenizer() {
-	macros = nullptr;
-	paths = nullptr;
+	_macros = nullptr;
+	_paths = nullptr;
 	init();
 }
 
 int Tokenizer::init() {
-	flags = kTokenizerComments | kTokenizerEscapes | kTokenizerMacros | kTokenizerModeText;
-	stream = &streamData;
-	streamData.mapping = nullptr;
-	streamData.file = nullptr;
-	streamData.outFile = nullptr;
-	streamData.cursor = nullptr;
-	streamData.begin = nullptr;
-	streamData.size = 0;
-	buffer = nullptr;
-	field48 = 0;
-	bufferSize = 1024;
+	_flags = kTokenizerComments | kTokenizerEscapes | kTokenizerMacros | kTokenizerModeText;
+	_stream = &_streamData;
+	_streamData.mapping = nullptr;
+	_streamData.file = nullptr;
+	_streamData.outFile = nullptr;
+	_streamData.cursor = nullptr;
+	_streamData.begin = nullptr;
+	_streamData.size = 0;
+	_buffer = nullptr;
+	_atLineEnd = 0;
+	_bufferSize = 1024;
 	return bindAccessors();
 }
 
 bool Tokenizer::openWrite(const char *path) {
-	TokenizerStream *current = stream;
+	TokenizerStream *current = _stream;
 	Common::DumpFile *target = new Common::DumpFile();
 
 	if (!target->open(Common::Path(slashesToForward(path)), true)) {
@@ -308,14 +304,14 @@ bool Tokenizer::openWrite(const char *path) {
 	}
 
 	current->outFile = target;
-	flags = (flags & 0xFFFFFF1E) | kTokenizerKindFile | kTokenizerOpen;
+	_flags = (_flags & 0xFFFFFF1E) | kTokenizerKindFile | kTokenizerOpen;
 	bindAccessors();
 	return true;
 }
 
 bool Tokenizer::openResource(const char *path) {
-	TokenizerStream *current = stream;
-	const void **block = FileMapping::open(path, paths);
+	TokenizerStream *current = _stream;
+	const void **block = FileMapping::open(path, _paths);
 
 	current->mapping = block;
 
@@ -327,17 +323,17 @@ bool Tokenizer::openResource(const char *path) {
 	current->cursor = start;
 	current->begin = start;
 	current->size = (uint32)(uintptr)block[2];
-	flags = (flags & 0xFFFFFF1E) | kTokenizerKindMapped | kTokenizerOpen;
+	_flags = (_flags & 0xFFFFFF1E) | kTokenizerKindMapped | kTokenizerOpen;
 
-	if (paths != nullptr && !paths->mirrorDirectory.empty())
-		paths->mirrorFile(path);
+	if (_paths != nullptr && !_paths->_mirrorDirectory.empty())
+		_paths->mirrorFile(path);
 
 	bindAccessors();
 	return true;
 }
 
 bool Tokenizer::openStream(Common::SeekableReadStream *file, int size) {
-	TokenizerStream *current = stream;
+	TokenizerStream *current = _stream;
 
 	if (!file)
 		return false;
@@ -354,13 +350,13 @@ bool Tokenizer::openStream(Common::SeekableReadStream *file, int size) {
 		current->size = size;
 	}
 
-	flags = (flags & 0xFFFFFF1E) | kTokenizerKindFile | kTokenizerOpen;
+	_flags = (_flags & 0xFFFFFF1E) | kTokenizerKindFile | kTokenizerOpen;
 	bindAccessors();
 	return true;
 }
 
 bool Tokenizer::openText(const char *text, int size) {
-	TokenizerStream *current = stream;
+	TokenizerStream *current = _stream;
 	int32 length = size;
 
 	current->cursor = const_cast<char *>(text);
@@ -370,7 +366,7 @@ bool Tokenizer::openText(const char *text, int size) {
 		length = (int32)strlen(text) + 1;
 
 	current->size = length;
-	flags = (flags & 0xFFFFFC1F) | kTokenizerKindMemory | kTokenizerModeText;
+	_flags = (_flags & 0xFFFFFC1F) | kTokenizerKindMemory | kTokenizerModeText;
 	close();
 	bindAccessors();
 	return true;
@@ -378,15 +374,15 @@ bool Tokenizer::openText(const char *text, int size) {
 
 bool Tokenizer::openBinaryBuffer(const char *data, int size) {
 	openText(data, size);
-	flags = (flags & 0xFFFFFCFF) | kTokenizerModeBinary;
+	_flags = (_flags & 0xFFFFFCFF) | kTokenizerModeBinary;
 	return true;
 }
 
 uint32 Tokenizer::close() {
-	uint32 result = flags;
-	TokenizerStream *current = stream;
+	uint32 result = _flags;
+	TokenizerStream *current = _stream;
 
-	if ((flags & kTokenizerOpen) != 0) {
+	if ((_flags & kTokenizerOpen) != 0) {
 		int kind = ((uint8)result >> 5) - 1;
 
 		if (kind == 0) {
@@ -397,7 +393,7 @@ uint32 Tokenizer::close() {
 		}
 
 		result = 0;
-		flags = (flags & 0xFFFFFC1E) | kTokenizerModeText;
+		_flags = (_flags & 0xFFFFFC1E) | kTokenizerModeText;
 		current->mapping = nullptr;
 		current->file = nullptr;
 		current->outFile = nullptr;
@@ -410,36 +406,36 @@ uint32 Tokenizer::close() {
 }
 
 int Tokenizer::bindAccessors() {
-	int result = (flags >> 5) & 7;
+	int result = (_flags >> 5) & 7;
 
 	switch (result) {
 	case 0:
 		result = 0;
-		readFn = nullptr;
-		writeFn = nullptr;
-		skipFn = nullptr;
-		seekFn = nullptr;
-		tellFn = nullptr;
-		eofFn = nullptr;
+		_readFn = nullptr;
+		_writeFn = nullptr;
+		_skipFn = nullptr;
+		_seekFn = nullptr;
+		_tellFn = nullptr;
+		_eofFn = nullptr;
 		break;
 
 	case 1:
-		readFn = fileRead;
-		writeFn = fileWrite;
-		skipFn = fileSkip;
-		seekFn = fileSeek;
-		tellFn = fileTell;
-		eofFn = fileEof;
+		_readFn = fileRead;
+		_writeFn = fileWrite;
+		_skipFn = fileSkip;
+		_seekFn = fileSeek;
+		_tellFn = fileTell;
+		_eofFn = fileEof;
 		break;
 
 	case 2:
 	case 3:
-		readFn = memRead;
-		writeFn = memWrite;
-		skipFn = memSkip;
-		seekFn = memSeek;
-		tellFn = memTell;
-		eofFn = memEof;
+		_readFn = memRead;
+		_writeFn = memWrite;
+		_skipFn = memSkip;
+		_seekFn = memSeek;
+		_tellFn = memTell;
+		_eofFn = memEof;
 		break;
 
 	default:
@@ -450,11 +446,11 @@ int Tokenizer::bindAccessors() {
 }
 
 bool Tokenizer::memEof(Tokenizer *tokenizer) {
-	return tokenizer->stream->cursor >= &tokenizer->stream->begin[tokenizer->stream->size];
+	return tokenizer->_stream->cursor >= &tokenizer->_stream->begin[tokenizer->_stream->size];
 }
 
 bool Tokenizer::memRead(Tokenizer *tokenizer, void *data, uint32 count) {
-	TokenizerStream *current = tokenizer->stream;
+	TokenizerStream *current = tokenizer->_stream;
 
 	if (current->cursor == nullptr) {
 		warning("Tokenizer::memRead(): no memory buffer");
@@ -467,7 +463,7 @@ bool Tokenizer::memRead(Tokenizer *tokenizer, void *data, uint32 count) {
 }
 
 bool Tokenizer::memWrite(Tokenizer *tokenizer, void *data, uint32 count) {
-	TokenizerStream *current = tokenizer->stream;
+	TokenizerStream *current = tokenizer->_stream;
 
 	if (current->cursor == nullptr) {
 		warning("Tokenizer::memWrite(): no memory buffer");
@@ -480,7 +476,7 @@ bool Tokenizer::memWrite(Tokenizer *tokenizer, void *data, uint32 count) {
 }
 
 int Tokenizer::memSkip(Tokenizer *tokenizer, int offset) {
-	TokenizerStream *current = tokenizer->stream;
+	TokenizerStream *current = tokenizer->_stream;
 	char *position = current->cursor + offset;
 
 	current->cursor = position;
@@ -492,66 +488,66 @@ int Tokenizer::memSkip(Tokenizer *tokenizer, int offset) {
 }
 
 int Tokenizer::memSeek(Tokenizer *tokenizer, int position) {
-	TokenizerStream *current = tokenizer->stream;
+	TokenizerStream *current = tokenizer->_stream;
 
 	current->cursor = current->begin + position;
 	return 0;
 }
 
 int Tokenizer::memTell(Tokenizer *tokenizer) {
-	return (int)(tokenizer->stream->cursor - tokenizer->stream->begin);
+	return (int)(tokenizer->_stream->cursor - tokenizer->_stream->begin);
 }
 
 bool Tokenizer::fileEof(Tokenizer *tokenizer) {
-	if (tokenizer->stream->file == nullptr)
+	if (tokenizer->_stream->file == nullptr)
 		return true;
 
-	return tokenizer->stream->file->eos();
+	return tokenizer->_stream->file->eos();
 }
 
 bool Tokenizer::fileRead(Tokenizer *tokenizer, void *data, uint32 count) {
-	if (tokenizer->stream->file == nullptr) {
+	if (tokenizer->_stream->file == nullptr) {
 		warning("Tokenizer::fileRead(): no input stream");
 		return false;
 	}
 
-	return count != 0 && tokenizer->stream->file->read(data, count) == count;
+	return count != 0 && tokenizer->_stream->file->read(data, count) == count;
 }
 
 bool Tokenizer::fileWrite(Tokenizer *tokenizer, void *data, uint32 count) {
-	if (tokenizer->stream->outFile == nullptr) {
+	if (tokenizer->_stream->outFile == nullptr) {
 		warning("Tokenizer::fileWrite(): no output stream");
 		return false;
 	}
 
-	return count != 0 && tokenizer->stream->outFile->write(data, count) == count;
+	return count != 0 && tokenizer->_stream->outFile->write(data, count) == count;
 }
 
 int Tokenizer::fileSkip(Tokenizer *tokenizer, int offset) {
-	if (tokenizer->stream->file == nullptr) {
+	if (tokenizer->_stream->file == nullptr) {
 		warning("Tokenizer::fileSkip(): no input stream");
 		return -1;
 	}
 
-	return tokenizer->stream->file->seek(offset, SEEK_CUR) ? 0 : -1;
+	return tokenizer->_stream->file->seek(offset, SEEK_CUR) ? 0 : -1;
 }
 
 int Tokenizer::fileSeek(Tokenizer *tokenizer, int position) {
-	if (tokenizer->stream->file == nullptr) {
+	if (tokenizer->_stream->file == nullptr) {
 		warning("Tokenizer::fileSeek(): no input stream");
 		return -1;
 	}
 
-	return tokenizer->stream->file->seek(position, SEEK_SET) ? 0 : -1;
+	return tokenizer->_stream->file->seek(position, SEEK_SET) ? 0 : -1;
 }
 
 int Tokenizer::fileTell(Tokenizer *tokenizer) {
-	if (tokenizer->stream->file == nullptr) {
+	if (tokenizer->_stream->file == nullptr) {
 		warning("Tokenizer::fileTell(): no input stream");
 		return -1;
 	}
 
-	return (int)tokenizer->stream->file->pos();
+	return (int)tokenizer->_stream->file->pos();
 }
 
 bool Tokenizer::readTypedValues(char ***values, int flag) {
@@ -640,25 +636,25 @@ bool writeFormatted(Tokenizer *tokenizer, const char *format, ...) {
 	Common::String text = Common::String::vformat(format, arguments);
 
 	va_end(arguments);
-	tokenizer->writeFn(tokenizer, const_cast<char *>(text.c_str()), (uint32)text.size());
+	tokenizer->_writeFn(tokenizer, const_cast<char *>(text.c_str()), (uint32)text.size());
 	return true;
 }
 
 int32 Tokenizer::getSize() {
-	return stream->size;
+	return _stream->size;
 }
 
 void *Tokenizer::getMemoryPointer() {
-	uint32 kind = flags & kTokenizerKindMask;
+	uint32 kind = _flags & kTokenizerKindMask;
 
 	if (kind == 64 || kind == 96)
-		return stream->cursor;
+		return _stream->cursor;
 
 	return nullptr;
 }
 
 void *Tokenizer::loadRemaining(int flag) {
-	if (!buffer)
+	if (!_buffer)
 		freeBuffer();
 
 	uint32 size = flag;
@@ -671,15 +667,15 @@ void *Tokenizer::loadRemaining(int flag) {
 	if (memory != nullptr)
 		return memory;
 
-	int position = tellFn(this);
+	int position = _tellFn(this);
 
 	if (position != 0)
 		warning("Tokenizer::loadRemaining(): the read of %u bytes starts at position %d", size, position);
 
-	buffer = new char[size + position];
+	_buffer = new char[size + position];
 
-	if (readFn(this, buffer, size)) {
-		seekFn(this, position);
+	if (_readFn(this, _buffer, size)) {
+		_seekFn(this, position);
 		return nullptr;
 	}
 
@@ -688,9 +684,9 @@ void *Tokenizer::loadRemaining(int flag) {
 }
 
 int Tokenizer::freeBuffer() {
-	if (buffer) {
-		delete[] buffer;
-		buffer = nullptr;
+	if (_buffer) {
+		delete[] _buffer;
+		_buffer = nullptr;
 	}
 
 	return 0;
@@ -711,7 +707,7 @@ bool Tokenizer::readCompressed(char *destination, uint32 size, int flag) {
 		return freeBuffer() != 0;
 
 	freeBuffer();
-	skipFn(this, flag);
+	_skipFn(this, flag);
 	return true;
 }
 
@@ -725,7 +721,7 @@ int Tokenizer::writeCompressed(char *source, int size) {
 	int32 count = (int32)output.size();
 
 	if (count > 0)
-		writeFn(this, output.data(), (uint32)count);
+		_writeFn(this, output.data(), (uint32)count);
 
 	return count;
 }
@@ -752,9 +748,9 @@ bool Tokenizer::skipUntil(uint8 stopAtNewline, const char *pattern) {
 	const char *position = pattern;
 	uint8 value = stopAtNewline;
 
-	if (!eofFn(this)) {
+	if (!_eofFn(this)) {
 		while (*position) {
-			readFn(this, &value, 1);
+			_readFn(this, &value, 1);
 
 			if (value == *position)
 				position++;
@@ -764,7 +760,7 @@ bool Tokenizer::skipUntil(uint8 stopAtNewline, const char *pattern) {
 			if (stopAtNewline && value == 10)
 				return false;
 
-			if (eofFn(this))
+			if (_eofFn(this))
 				return *position == 0;
 		}
 	}
@@ -829,7 +825,7 @@ int readKeywordIndex(Tokenizer *tokenizer, char *buffer, const char *firstKeywor
 }
 
 bool Tokenizer::readUntil(uint8 *destination, uint8 delimiter) {
-	if (eofFn(this)) {
+	if (_eofFn(this)) {
 		*destination = 0;
 		return false;
 	}
@@ -839,14 +835,14 @@ bool Tokenizer::readUntil(uint8 *destination, uint8 delimiter) {
 	uint8 value = delimiter;
 
 	while (true) {
-		readFn(this, &value, 1);
+		_readFn(this, &value, 1);
 
 		if (value == stop)
 			break;
 
 		*current++ = value;
 
-		if (eofFn(this)) {
+		if (_eofFn(this)) {
 			*current = 0;
 			return false;
 		}
@@ -857,7 +853,7 @@ bool Tokenizer::readUntil(uint8 *destination, uint8 delimiter) {
 }
 
 bool Tokenizer::readLine(char *destination) {
-	bool atEnd = eofFn(this);
+	bool atEnd = _eofFn(this);
 	char *current = destination;
 	uint8 value = 0;
 
@@ -867,19 +863,19 @@ bool Tokenizer::readLine(char *destination) {
 	}
 
 	while (true) {
-		readFn(this, &value, 1);
+		_readFn(this, &value, 1);
 
 		if (value == 10)
 			break;
 
 		if (value == 13) {
-			readFn(this, &value, 1);
+			_readFn(this, &value, 1);
 			break;
 		}
 
 		*current++ = (char)value;
 
-		if (eofFn(this)) {
+		if (_eofFn(this)) {
 			*current = 0;
 			return false;
 		}
@@ -890,47 +886,47 @@ bool Tokenizer::readLine(char *destination) {
 }
 
 int Tokenizer::readRawToken(int mode, char *destination) {
-	uint32 currentFlags = flags;
-	uint8 pending = field48;
+	uint32 currentFlags = _flags;
+	uint8 pending = _atLineEnd;
 	int32 count = 0;
 	char value = 0;
 
-	flags = currentFlags & 0xFFFFFFEF;
+	_flags = currentFlags & 0xFFFFFFEF;
 
 	if ((pending & (uint8)mode) != 0)
 		return -1;
 
-	int32 limit = bufferSize;
+	int32 limit = _bufferSize;
 
 	if (limit < 0)
 		limit = 1024;
 
-	if (eofFn(this))
+	if (_eofFn(this))
 		return -9;
 
 	char *current = destination;
 
 	while (true) {
-		readFn(this, &value, 1);
-		currentFlags = flags;
+		_readFn(this, &value, 1);
+		currentFlags = _flags;
 
-		if ((flags & kTokenizerQuoted) == 0) {
+		if ((_flags & kTokenizerQuoted) == 0) {
 			while (true) {
 				if ((currentFlags & kTokenizerComments) == 0 || value != 47)
 					break;
 
 				char next = 0;
 
-				readFn(this, &next, 1);
+				_readFn(this, &next, 1);
 
 				if (next == 42) {
 					if (!skipUntil((uint8)mode, "*/"))
 						return -4;
 
-					readFn(this, &value, 1);
-					currentFlags = flags;
+					_readFn(this, &value, 1);
+					currentFlags = _flags;
 
-					if ((flags & kTokenizerQuoted) != 0)
+					if ((_flags & kTokenizerQuoted) != 0)
 						goto quotedCharacter;
 
 					continue;
@@ -941,20 +937,20 @@ int Tokenizer::readRawToken(int mode, char *destination) {
 						return -2;
 
 					if ((uint8)mode) {
-						field48 = 1;
+						_atLineEnd = 1;
 						return -3;
 					}
 
-					readFn(this, &value, 1);
-					currentFlags = flags;
+					_readFn(this, &value, 1);
+					currentFlags = _flags;
 
-					if ((flags & kTokenizerQuoted) != 0)
+					if ((_flags & kTokenizerQuoted) != 0)
 						goto quotedCharacter;
 
 					continue;
 				}
 
-				skipFn(this, -1);
+				_skipFn(this, -1);
 				break;
 			}
 
@@ -979,14 +975,14 @@ int Tokenizer::readRawToken(int mode, char *destination) {
 				}
 
 				if (!count) {
-					field48 = 1;
+					_atLineEnd = 1;
 					return -6;
 				}
 
 				goto finishToken;
 
 			case 34:
-				flags |= kTokenizerQuoted;
+				_flags |= kTokenizerQuoted;
 				goto nextCharacter;
 
 			default:
@@ -995,8 +991,8 @@ int Tokenizer::readRawToken(int mode, char *destination) {
 
 				*current++ = value;
 
-				if (eofFn(this)) {
-					field48 = 0;
+				if (_eofFn(this)) {
+					_atLineEnd = 0;
 					*current = 0;
 					return count + 1;
 				}
@@ -1011,10 +1007,10 @@ quotedCharacter:
 			return count + 1;
 		}
 
-		if (value == 92 && (flags & kTokenizerEscapes) != 0) {
+		if (value == 92 && (_flags & kTokenizerEscapes) != 0) {
 			char escape = 0;
 
-			readFn(this, &escape, 1);
+			_readFn(this, &escape, 1);
 
 			switch (escape) {
 			case '"':
@@ -1044,23 +1040,23 @@ quotedCharacter:
 
 		*current++ = value;
 
-		if (eofFn(this)) {
-			field48 = 0;
+		if (_eofFn(this)) {
+			_atLineEnd = 0;
 			*current = 0;
 			return count + 1;
 		}
 
 nextCharacter:
-		if (eofFn(this))
+		if (_eofFn(this))
 			return -9;
 
 		continue;
 
 finishToken:
-		field48 = 0;
+		_atLineEnd = 0;
 
 		if (value == 10) {
-			field48 = 1;
+			_atLineEnd = 1;
 			*current = 0;
 			return count + 1;
 		}
@@ -1071,7 +1067,7 @@ finishToken:
 }
 
 bool Tokenizer::readInt(int *value, int mode) {
-	if ((flags & kTokenizerModeMask) == kTokenizerModeText) {
+	if ((_flags & kTokenizerModeMask) == kTokenizerModeText) {
 		char token[kTokenBufferSize];
 		unsigned int parsed = 0;
 
@@ -1091,12 +1087,12 @@ bool Tokenizer::readInt(int *value, int mode) {
 		return false;
 	}
 
-	readFn(this, value, 4);
+	_readFn(this, value, 4);
 	return true;
 }
 
 bool Tokenizer::readUnsigned(uint32 *value, int mode) {
-	if ((flags & kTokenizerModeMask) == kTokenizerModeText) {
+	if ((_flags & kTokenizerModeMask) == kTokenizerModeText) {
 		char token[kTokenBufferSize];
 		unsigned int parsed = 0;
 
@@ -1116,12 +1112,12 @@ bool Tokenizer::readUnsigned(uint32 *value, int mode) {
 		return false;
 	}
 
-	readFn(this, value, 4);
+	_readFn(this, value, 4);
 	return true;
 }
 
 bool Tokenizer::readFloat(float *value, int mode) {
-	if ((flags & kTokenizerModeMask) == kTokenizerModeText) {
+	if ((_flags & kTokenizerModeMask) == kTokenizerModeText) {
 		char token[kTokenBufferSize];
 
 		token[0] = 0;
@@ -1158,14 +1154,14 @@ bool Tokenizer::readFloat(float *value, int mode) {
 		return false;
 	}
 
-	readFn(this, value, 4);
+	_readFn(this, value, 4);
 	return true;
 }
 
 bool Tokenizer::readFloatScaled(float *value, float scale, int mode) {
 	bool result;
 
-	if ((flags & kTokenizerModeMask) == kTokenizerModeText) {
+	if ((_flags & kTokenizerModeMask) == kTokenizerModeText) {
 		char token[kTokenBufferSize];
 
 		token[0] = 0;
@@ -1178,7 +1174,7 @@ bool Tokenizer::readFloatScaled(float *value, float scale, int mode) {
 			return false;
 		}
 	} else {
-		readFn(this, value, 4);
+		_readFn(this, value, 4);
 		result = true;
 		*value = *value / scale;
 	}
@@ -1187,15 +1183,15 @@ bool Tokenizer::readFloatScaled(float *value, float scale, int mode) {
 }
 
 TokenizerMacros::TokenizerMacros() {
-	macroFrames = nullptr;
-	macroDepth = 0;
-	macroMaxParams = 16;
-	macroMaxDepth = 128;
-	macrosEnabled = 1;
-	macroDebug = 0;
-	macroChar = 37;
-	paramChar = 35;
-	stringChar = 36;
+	_macroFrames = nullptr;
+	_macroDepth = 0;
+	_macroMaxParams = 16;
+	_macroMaxDepth = 128;
+	_macrosEnabled = 1;
+	_macroDebug = 0;
+	_macroChar = 37;
+	_paramChar = 35;
+	_stringChar = 36;
 	initMacroTable();
 	initMacroFrames();
 }
@@ -1203,15 +1199,15 @@ TokenizerMacros::TokenizerMacros() {
 TokenizerMacros::~TokenizerMacros() {
 	destroyMacroFrames();
 	resetMacros();
-	delete[] macroFrames;
-	macroFrames = nullptr;
+	delete[] _macroFrames;
+	_macroFrames = nullptr;
 }
 
 int TokenizerMacros::initMacroTable() {
-	macros.count = 0;
-	macros.tail = nullptr;
-	macros.head = nullptr;
-	macros.indexTable = nullptr;
+	_macros._count = 0;
+	_macros._tail = nullptr;
+	_macros._head = nullptr;
+	_macros._indexTable = nullptr;
 	return 0;
 }
 
@@ -1221,31 +1217,31 @@ int TokenizerMacros::initMacroFrames() {
 }
 
 void *TokenizerMacros::constructMacroFrames() {
-	macroFrames = new TokenizerFrame[kMaxFrames]();
-	return macroFrames;
+	_macroFrames = new TokenizerFrame[kMaxFrames]();
+	return _macroFrames;
 }
 
 void TokenizerMacros::destroyMacroFrames() {
-	if (macroFrames == nullptr)
+	if (_macroFrames == nullptr)
 		return;
 
 	for (int32 i = 0; i < kMaxFrames; i++)
-		macroFrames[i].tokenizer.close();
+		_macroFrames[i].tokenizer.close();
 }
 
 void TokenizerMacros::resetMacros() {
-	TokenizerMacro *macro = (TokenizerMacro *)macros.head;
+	TokenizerMacro *macro = (TokenizerMacro *)_macros._head;
 
-	if (macroFrames != nullptr)
-		memset((void *)macroFrames, 0, sizeof(TokenizerFrame) * kMaxFrames);
+	if (_macroFrames != nullptr)
+		memset((void *)_macroFrames, 0, sizeof(TokenizerFrame) * kMaxFrames);
 
-	macroDepth = 0;
-	macrosEnabled = 1;
-	macroChar = 37;
-	paramChar = 35;
-	stringChar = 36;
-	macroMaxParams = 16;
-	macroMaxDepth = 128;
+	_macroDepth = 0;
+	_macrosEnabled = 1;
+	_macroChar = 37;
+	_paramChar = 35;
+	_stringChar = 36;
+	_macroMaxParams = 16;
+	_macroMaxDepth = 128;
 
 	while (macro) {
 		TokenizerMacro *next = (TokenizerMacro *)macro->next;
@@ -1260,14 +1256,14 @@ void TokenizerMacros::resetMacros() {
 		macro = next;
 	}
 
-	if (macros.indexTable) {
-		delete[] macros.indexTable;
-		macros.indexTable = nullptr;
+	if (_macros._indexTable) {
+		delete[] _macros._indexTable;
+		_macros._indexTable = nullptr;
 	}
 
-	macros.head = nullptr;
-	macros.tail = nullptr;
-	macros.count = 0;
+	_macros._head = nullptr;
+	_macros._tail = nullptr;
+	_macros._count = 0;
 }
 
 int Tokenizer::getToken(int mode, char *destination) {
@@ -1280,28 +1276,28 @@ int Tokenizer::getToken(int mode, char *destination) {
 			if (token >= 0)
 				break;
 
-			if (macros == nullptr || !macros->macroDepth || !eofFn(this))
+			if (_macros == nullptr || !_macros->_macroDepth || !_eofFn(this))
 				return token;
 
-			macros->leaveMacro(macros->macroDepth - 1);
-			macros->macroDepth--;
+			_macros->leaveMacro(_macros->_macroDepth - 1);
+			_macros->_macroDepth--;
 		}
 
-		if (macros == nullptr || !macros->macrosEnabled || (flags & kTokenizerMacros) == 0)
+		if (_macros == nullptr || !_macros->_macrosEnabled || (_flags & kTokenizerMacros) == 0)
 			break;
 
 		int first = *destination;
 
-		if (first != macros->macroChar) {
-			if (first == macros->paramChar) {
-				if (macros->macroDebug)
+		if (first != _macros->_macroChar) {
+			if (first == _macros->_paramChar) {
+				if (_macros->_macroDebug)
 					warning("instance_op: %s", destination);
 
-				macros->substituteParam(this, destination);
+				_macros->substituteParam(this, destination);
 			}
 
-			if (first == macros->stringChar) {
-				if (macros->macroDebug)
+			if (first == _macros->_stringChar) {
+				if (_macros->_macroDebug)
 					warning("string_op: %s", destination);
 
 				stringOperator();
@@ -1310,13 +1306,13 @@ int Tokenizer::getToken(int mode, char *destination) {
 			break;
 		}
 
-		if (macros->macroDebug)
+		if (_macros->_macroDebug)
 			warning("macro_op: %s", destination);
 
-		macros->handleDirective(this, destination);
+		_macros->handleDirective(this, destination);
 	}
 
-	if (macros != nullptr && macros->macroDebug) {
+	if (_macros != nullptr && _macros->_macroDebug) {
 		warning(".......................");
 		warning("t: %s", destination);
 	}
@@ -1329,50 +1325,50 @@ int TokenizerMacros::setMacroOption(int option, int value) {
 
 	switch (option) {
 	case 1:
-		result = macroChar;
+		result = _macroChar;
 
 		if (value >= 0)
-			macroChar = value;
+			_macroChar = value;
 
 		break;
 
 	case 2:
-		result = paramChar;
+		result = _paramChar;
 
 		if (value >= 0)
-			paramChar = value;
+			_paramChar = value;
 
 		break;
 
 	case 3:
-		result = stringChar;
+		result = _stringChar;
 
 		if (value >= 0)
-			stringChar = value;
+			_stringChar = value;
 
 		break;
 
 	case 4:
-		result = macroMaxParams;
+		result = _macroMaxParams;
 
 		if (value >= 0)
-			macroMaxParams = value;
+			_macroMaxParams = value;
 
 		break;
 
 	case 5:
-		result = macroMaxDepth;
+		result = _macroMaxDepth;
 
 		if (value >= 0)
-			macroMaxDepth = value;
+			_macroMaxDepth = value;
 
 		break;
 
 	case 6:
-		result = macrosEnabled;
+		result = _macrosEnabled;
 
 		if (value >= 0)
-			macrosEnabled = value;
+			_macrosEnabled = value;
 
 		break;
 
@@ -1387,12 +1383,12 @@ bool TokenizerMacros::handleDirective(Tokenizer *tokenizer, char *line) {
 	const char *directive = line + 1;
 
 	if (scumm_stricmp(directive, "show_debug") == 0) {
-		macroDebug = 1;
+		_macroDebug = 1;
 		return true;
 	}
 
 	if (scumm_stricmp(directive, "hide_debug") == 0) {
-		macroDebug = 0;
+		_macroDebug = 0;
 		return true;
 	}
 
@@ -1409,7 +1405,7 @@ bool TokenizerMacros::handleDirective(Tokenizer *tokenizer, char *line) {
 		Common::strlcpy(macro->name, token, kMacroNameSize);
 		macro->paramCount = 0;
 
-		int32 limit = macroMaxParams;
+		int32 limit = _macroMaxParams;
 
 		if (limit <= 0) {
 			warning("TOOLS: Too many params in macro %s ,(max=%d)", macro->name, limit);
@@ -1418,7 +1414,7 @@ bool TokenizerMacros::handleDirective(Tokenizer *tokenizer, char *line) {
 		}
 
 		while (tokenizer->readRawToken(0, token) >= 0) {
-			bool endOfParams = token[0] == macroChar;
+			bool endOfParams = token[0] == _macroChar;
 
 			if (!endOfParams) {
 				if (strlen(token) >= (size_t)kMacroParamSize)
@@ -1426,13 +1422,13 @@ bool TokenizerMacros::handleDirective(Tokenizer *tokenizer, char *line) {
 
 				Common::strlcpy(macro->params[macro->paramCount], token, kMacroParamSize);
 				macro->paramCount++;
-				endOfParams = tokenizer->eofFn(tokenizer);
+				endOfParams = tokenizer->_eofFn(tokenizer);
 			}
 
 			if (endOfParams) {
 				macro->bodyLength = 0;
 
-				if (!tokenizer->eofFn(tokenizer)) {
+				if (!tokenizer->_eofFn(tokenizer)) {
 					while (true) {
 						int32 length = tokenizer->readRawToken(0, token);
 
@@ -1442,10 +1438,10 @@ bool TokenizerMacros::handleDirective(Tokenizer *tokenizer, char *line) {
 							return false;
 						}
 
-						if ((tokenizer->flags & kTokenizerQuoted) != 0)
+						if ((tokenizer->_flags & kTokenizerQuoted) != 0)
 							length += 2;
 
-						if (token[0] != macroChar || scumm_stricmp(token + 1, "end") != 0) {
+						if (token[0] != _macroChar || scumm_stricmp(token + 1, "end") != 0) {
 							if (macro->bodyCapacity < macro->bodyLength + length + 1) {
 								int32 newCapacity = (macro->bodyCapacity / kBufferGrowStep + 1) * kBufferGrowStep;
 								char *grown = new char[newCapacity];
@@ -1459,22 +1455,22 @@ bool TokenizerMacros::handleDirective(Tokenizer *tokenizer, char *line) {
 
 								macro->body = grown;
 
-								if (macroDebug)
+								if (_macroDebug)
 									warning("Alloc %d bytes per macro %s", macro->bodyCapacity, macro->name);
 							}
 
-							if ((tokenizer->flags & kTokenizerQuoted) != 0)
+							if ((tokenizer->_flags & kTokenizerQuoted) != 0)
 								Common::sprintf_s(macro->body + macro->bodyLength, macro->bodyCapacity - macro->bodyLength, "\"%s\"", token);
 							else
 								Common::strlcpy(macro->body + macro->bodyLength, token, macro->bodyCapacity - macro->bodyLength);
 
-							if (macroDebug)
+							if (_macroDebug)
 								warning("m:  %s / %d", macro->body + macro->bodyLength, length);
 
 							macro->bodyLength += length;
 							macro->body[macro->bodyLength - 1] = 32;
 
-							if (!tokenizer->eofFn(tokenizer))
+							if (!tokenizer->_eofFn(tokenizer))
 								continue;
 						}
 
@@ -1490,21 +1486,21 @@ bool TokenizerMacros::handleDirective(Tokenizer *tokenizer, char *line) {
 
 				macro->body[macro->bodyLength] = 0;
 
-				if (macros.head) {
-					macros.tail->next = macro;
-					macro->prev = macros.tail;
+				if (_macros._head) {
+					_macros._tail->next = macro;
+					macro->prev = _macros._tail;
 					macro->next = nullptr;
-					macros.tail = macro;
-					macros.count++;
+					_macros._tail = macro;
+					_macros._count++;
 				} else {
-					macros.head = macro;
-					macros.tail = macro;
+					_macros._head = macro;
+					_macros._tail = macro;
 					macro->next = nullptr;
 					macro->prev = nullptr;
-					macros.count = 1;
+					_macros._count = 1;
 				}
 
-				if (macroDebug) {
+				if (_macroDebug) {
 					warning(".....macro %s params: %d len: %d", macro->name, macro->paramCount, macro->bodyLength);
 					warning(".....body: %s", macro->body);
 					warning(".....end:  %s .....", macro->name);
@@ -1513,9 +1509,9 @@ bool TokenizerMacros::handleDirective(Tokenizer *tokenizer, char *line) {
 				return true;
 			}
 
-			limit = macroMaxParams;
+			limit = _macroMaxParams;
 
-			if (macro->paramCount >= macroMaxParams || macro->paramCount >= kMaxMacroParams) {
+			if (macro->paramCount >= _macroMaxParams || macro->paramCount >= kMaxMacroParams) {
 				warning("TOOLS: Too many params in macro %s ,(max=%d)", macro->name, limit);
 				delete macro;
 				return false;
@@ -1532,7 +1528,7 @@ bool TokenizerMacros::handleDirective(Tokenizer *tokenizer, char *line) {
 		name[0] = 0;
 		tokenizer->getToken(0, name);
 
-		TokenizerMacro *found = (TokenizerMacro *)macros.head;
+		TokenizerMacro *found = (TokenizerMacro *)_macros._head;
 
 		while (found != nullptr && scumm_stricmp(name, found->name) != 0)
 			found = (TokenizerMacro *)found->next;
@@ -1543,19 +1539,19 @@ bool TokenizerMacros::handleDirective(Tokenizer *tokenizer, char *line) {
 			return false;
 		}
 
-		if (macroDepth >= kMaxFrames) {
+		if (_macroDepth >= kMaxFrames) {
 			warning("TokenizerMacros::handleDirective(): macro nesting deeper than %d", (int)kMaxFrames);
 			return false;
 		}
 
-		TokenizerFrame *frame = &macroFrames[macroDepth];
+		TokenizerFrame *frame = &_macroFrames[_macroDepth];
 
 		frame->tokenizer.init();
-		frame->tokenizer.macros = tokenizer->macros;
-		frame->tokenizer.paths = tokenizer->paths;
+		frame->tokenizer._macros = tokenizer->_macros;
+		frame->tokenizer._paths = tokenizer->_paths;
 
 		for (int32 i = 0; i < found->paramCount; i++) {
-			if (macroDebug)
+			if (_macroDebug)
 				warning("------- param: %d for %s", i, found->name);
 
 			tokenizer->getToken(0, name);
@@ -1565,17 +1561,16 @@ bool TokenizerMacros::handleDirective(Tokenizer *tokenizer, char *line) {
 
 			Common::strlcpy(frame->params[i], name, kFrameParamSize);
 
-			if (macroDebug)
+			if (_macroDebug)
 				warning("------- ");
 		}
 
-		frame->field58 = found->paramCount;
 		frame->macro = found;
 		frame->owner = tokenizer;
-		frame->savedStream = tokenizer->stream;
+		frame->savedStream = tokenizer->_stream;
 		frame->tokenizer.openText(found->body, found->bodyLength);
-		tokenizer->stream = frame->tokenizer.stream;
-		macroDepth++;
+		tokenizer->_stream = frame->tokenizer._stream;
+		_macroDepth++;
 		return true;
 	}
 
@@ -1585,39 +1580,39 @@ bool TokenizerMacros::handleDirective(Tokenizer *tokenizer, char *line) {
 		name[0] = 0;
 		tokenizer->readRawToken(0, name);
 
-		if (macroDepth >= kMaxFrames) {
+		if (_macroDepth >= kMaxFrames) {
 			warning("TokenizerMacros::handleDirective(): macro nesting deeper than %d", (int)kMaxFrames);
 			return false;
 		}
 
-		TokenizerFrame *frame = &macroFrames[macroDepth];
+		TokenizerFrame *frame = &_macroFrames[_macroDepth];
 
 		frame->tokenizer.init();
-		frame->tokenizer.macros = tokenizer->macros;
-		frame->tokenizer.paths = tokenizer->paths;
+		frame->tokenizer._macros = tokenizer->_macros;
+		frame->tokenizer._paths = tokenizer->_paths;
 		frame->owner = tokenizer;
-		frame->savedStream = tokenizer->stream;
+		frame->savedStream = tokenizer->_stream;
 		frame->tokenizer.openResource(name);
-		tokenizer->stream = frame->tokenizer.stream;
+		tokenizer->_stream = frame->tokenizer._stream;
 
-		if (macroDebug)
+		if (_macroDebug)
 			warning(".......include %s", name);
 
-		macroDepth++;
+		_macroDepth++;
 	}
 
 	return true;
 }
 
 int TokenizerMacros::leaveMacro(int level) {
-	TokenizerFrame *frame = &macroFrames[level];
+	TokenizerFrame *frame = &_macroFrames[level];
 
 	frame->tokenizer.close();
-	frame->owner->stream = frame->savedStream;
+	frame->owner->_stream = frame->savedStream;
 
-	int result = macroDebug;
+	int result = _macroDebug;
 
-	if (macroDebug) {
+	if (_macroDebug) {
 		const TokenizerMacro *macro = frame->macro;
 
 		if (macro)
@@ -1628,12 +1623,12 @@ int TokenizerMacros::leaveMacro(int level) {
 }
 
 bool TokenizerMacros::substituteParam(Tokenizer *tokenizer, char *token) {
-	if (macroDepth <= 0) {
+	if (_macroDepth <= 0) {
 		warning("TokenizerMacros::substituteParam(): no macro is active");
 		return false;
 	}
 
-	TokenizerFrame *frame = &macroFrames[macroDepth - 1];
+	TokenizerFrame *frame = &_macroFrames[_macroDepth - 1];
 	TokenizerMacro *macro = frame->macro;
 
 	if (macro == nullptr) {
@@ -1908,7 +1903,7 @@ bool compareWildcardListIgnoreCase(const char *patternList, char *text) {
 	char token[Tokenizer::kTokenBufferSize];
 
 	tokenizer.openText(patternList, -1);
-	tokenizer.flags &= ~8u;
+	tokenizer._flags &= ~8u;
 	token[0] = 0;
 
 	do {
@@ -1927,7 +1922,7 @@ bool compareWildcardList(const char *patternList, char *text) {
 	char token[Tokenizer::kTokenBufferSize];
 
 	tokenizer.openText(patternList, -1);
-	tokenizer.flags &= ~8u;
+	tokenizer._flags &= ~8u;
 	token[0] = 0;
 
 	do {
@@ -1966,16 +1961,16 @@ const char *PathTools::formatTemp(const char *format, ...) {
 	va_list arguments;
 
 	va_start(arguments, format);
-	temporaryText = Common::String::vformat(format, arguments);
+	_temporaryText = Common::String::vformat(format, arguments);
 	va_end(arguments);
-	return temporaryText.c_str();
+	return _temporaryText.c_str();
 }
 
 const void **FileMapping::open(const char *path, PathTools *paths) {
 	Common::String name = slashesToForward(path);
 
-	if (paths != nullptr && !paths->currentDirectory.empty() && !name.empty() && name[0] != '/')
-		name = slashesToForward(paths->currentDirectory.c_str()) + "/" + name;
+	if (paths != nullptr && !paths->_currentDirectory.empty() && !name.empty() && name[0] != '/')
+		name = slashesToForward(paths->_currentDirectory.c_str()) + "/" + name;
 
 	Common::SeekableReadStream *source = JfxStream::loadFile(Common::Path(name).normalize());
 
@@ -2038,19 +2033,19 @@ int NameList::append(NameListNode *node, const char *name) {
 	if (name)
 		Common::strlcpy(node->name, name, sizeof(node->name));
 
-	if (head) {
-		tail->next = node;
-		node->prev = tail;
+	if (_head) {
+		_tail->next = node;
+		node->prev = _tail;
 		node->next = nullptr;
-		tail = node;
-		count++;
-		result = count;
+		_tail = node;
+		_count++;
+		result = _count;
 	} else {
-		head = node;
-		tail = node;
+		_head = node;
+		_tail = node;
 		node->next = nullptr;
 		node->prev = nullptr;
-		count = 1;
+		_count = 1;
 	}
 
 	return result;

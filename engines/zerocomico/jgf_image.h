@@ -48,7 +48,7 @@ public:
 	ConversionTables *buildTables(const Graphics::PixelFormat &format);
 	void setCurrentTables(const ConversionTables *tables);
 
-	// Only the table fast path is ported: the source is always ARGB32 and the destination must match the current tables.
+	// The source is always ARGB32 and the destination must match the current tables.
 	byte *convert(const byte *source, int32 sourceWidth, int32 sourceHeight, const Graphics::PixelFormat &sourceFormat, int32 sourcePitch,
 	              byte *destination, int32 destinationWidth, int32 destinationHeight, const Graphics::PixelFormat *destinationFormat, int32 destinationPitch);
 

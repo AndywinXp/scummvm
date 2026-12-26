@@ -36,8 +36,6 @@
 
 namespace ZeroComico {
 
-namespace {
-
 enum {
 	kSlotStandby = 0,
 	kSlotStandbyAfterRun = 1,
@@ -82,7 +80,7 @@ enum {
 	kCharacterAlive = 4
 };
 
-const double kInversePi = 0.3183098861837907;
+static const double kInversePi = 0.3183098861837907;
 
 struct SlotKeyword {
 	const char *keyword;
@@ -106,7 +104,7 @@ struct AttackKeyword {
 	const char *errorFormat;
 };
 
-const SlotKeyword kSlotKeywords[] = {
+static const SlotKeyword kSlotKeywords[] = {
 	{ "backstep:", 2, true, "Cant enum backstep animseq %s for character %s in animset %s" },
 	{ "jump:", 3, false, "Cant enum jump anim %s for character %s in animset %s" },
 	{ "HitFrontUp:", 65, false, "Cant enum HitFrontUp anim %s for character %s in animset %s" },
@@ -145,7 +143,7 @@ const SlotKeyword kSlotKeywords[] = {
 	{ "TurnRight_Combat:", 43, false, "Cant enum jump back animation %s for character %s in animset %s" }
 };
 
-const PairKeyword kPairKeywords[] = {
+static const PairKeyword kPairKeywords[] = {
 	{ "standby:", kSlotStandby, "Cant enum standby anim %s for character %s in animset %s", kSlotStandbyAfterRun, "Cant enum standby after run anim %s for character %s in animset %s" },
 	{ "Blend:", kSlotBlendStart, "Cant enum blend start anim %s for character %s in animset %s", kSlotBlendEnd, "Cant enum blend end anim %s for character %s in animset %s" },
 	{ "turn:", kSlotTurnLeft, "Cant enum turn left anim %s for character %s in animset %s", kSlotTurnRight, "Cant enum turn right anim %s for character %s in animset %s" },
@@ -153,27 +151,18 @@ const PairKeyword kPairKeywords[] = {
 	{ "AdditionalStrafe:", kSlotAdditionalStrafeLeft, "Cant enum turn anim %s for character %s in animset %s", kSlotAdditionalStrafeRight, "Cant enum anim %s for character %s in animset %s" }
 };
 
-const AttackKeyword kAttackKeywords[] = {
+static const AttackKeyword kAttackKeywords[] = {
 	{ "Attack_Up:", kSlotAttackUp, "Can't set over than %d anims for attack up in animset %s in character %s", "Cant enum attack up anim %s for character %s in animset %s" },
 	{ "Attack_Mid:", kSlotAttackMid, "Can't set over than %d anims for attack mid in animset %s in character %s", "Cant enum attack mid anim %s for character %s in animset %s" },
 	{ "Attack_Down:", kSlotAttackDown, "Can't set over than %d anims for attack down in animset %s in character %s", "Cant enum attack down anim %s for character %s in animset %s" },
 	{ "Attack_Parata:", kSlotAttackParry, "Can't set over than %d anims for attack parata in animset %s in character %s", "Cant enum parata anim %s for character %s in animset %s" }
 };
 
-int parseErrorCode(int32 tokenResult) {
-	double converted = (double)(float)tokenResult;
-	uint64 bits;
-
-	memcpy(&bits, &converted, sizeof(bits));
-
-	return (int)(uint32)bits;
-}
-
-bool readNextToken(TextStream *input, char *buffer) {
+static bool readNextToken(ZeroComicoEngine *engine, TextStream *input, char *buffer) {
 	int32 result = input->getToken(buffer);
 
 	if (result < 0) {
-		g_engine->debugLog->logError("Errore nel parsing %d", parseErrorCode(result));
+		engine->_debugLog->logError("Errore nel parsing %d", DebugLog::parseErrorCode(result));
 
 		return false;
 	}
@@ -181,33 +170,25 @@ bool readNextToken(TextStream *input, char *buffer) {
 	return true;
 }
 
-void copyBounded(char *destination, uint32 size, const char *source, const char *what) {
-	if (strlen(source) >= size) {
-		warning("AnimSet::parse(): %s '%s' does not fit in %u bytes", what, source, size);
-	}
-
-	Common::strlcpy(destination, source, size);
-}
-
-bool assignAnimation(AnimSet *set, TextStream *input, Character *character, int slot, bool sequence, const char *errorFormat) {
+static bool assignAnimation(AnimSet *set, TextStream *input, Character *character, int slot, bool sequence, const char *errorFormat) {
 	char value[TextStream::kTokenBufferSize];
 
-	if (!readNextToken(input, value)) {
+	if (!readNextToken(set->_engine, input, value)) {
 		return false;
 	}
 
 	int found;
 
 	if (sequence) {
-		found = set->entity->findSequenceIndex(value);
+		found = set->_entity->findSequenceIndex(value);
 	} else {
-		found = set->entity->findAnimIndex(value);
+		found = set->_entity->findAnimIndex(value);
 	}
 
-	set->slots[slot].animIndex[0] = found;
+	set->_slots[slot]._animIndex[0] = found;
 
 	if (found < 0) {
-		g_engine->debugLog->logError(errorFormat, value, character->name, set->name);
+		set->_engine->_debugLog->logError(errorFormat, value, character->_name, set->_name);
 
 		return false;
 	}
@@ -215,7 +196,7 @@ bool assignAnimation(AnimSet *set, TextStream *input, Character *character, int 
 	return true;
 }
 
-float inverseLength(float lengthSquared) {
+static float inverseLength(float lengthSquared) {
 	if (lengthSquared == 0.0f) {
 		return 0.0f;
 	}
@@ -229,23 +210,21 @@ float inverseLength(float lengthSquared) {
 	return length;
 }
 
-} // End of anonymous namespace
-
-StepEventTable::StepEventTable() : entity(nullptr), animCount(0), currentAnim(0), animRecords(nullptr), eventFrames(nullptr), eventSamples(nullptr), tick(0), eventIndex(0) {
+StepEventTable::StepEventTable(ZeroComicoEngine *engine) : _engine(engine), _entity(nullptr), _animCount(0), _currentAnim(0), _animRecords(nullptr), _eventFrames(nullptr), _eventSamples(nullptr), _tick(0), _eventIndex(0) {
 }
 
 StepEventTable::~StepEventTable() {
-	for (int i = 0; i < animCount; ++i) {
-		delete[] eventFrames[i];
-		delete[] eventSamples[i];
+	for (int i = 0; i < _animCount; ++i) {
+		delete[] _eventFrames[i];
+		delete[] _eventSamples[i];
 	}
 
-	delete[] eventFrames;
-	delete[] eventSamples;
+	delete[] _eventFrames;
+	delete[] _eventSamples;
 }
 
 int StepEventTable::parse(Entity *owner, TextStream *stream) {
-	DebugLog *debugLog = g_engine->debugLog;
+	DebugLog *debugLog = _engine->_debugLog;
 	char token[TextStream::kTokenBufferSize];
 	char animName[256];
 	char eventText[TextStream::kTokenBufferSize];
@@ -253,28 +232,28 @@ int StepEventTable::parse(Entity *owner, TextStream *stream) {
 	int32 sample = 0;
 	bool finished = false;
 
-	entity = owner;
+	_entity = owner;
 
-	if (!animRecords) {
-		animRecords = entity->buildAnimTable(nullptr, nullptr, 0);
-		animCount = 0;
+	if (!_animRecords) {
+		_animRecords = _entity->buildAnimTable(nullptr, nullptr, 0);
+		_animCount = 0;
 
-		while (animRecords[animCount].animation) {
-			++animCount;
+		while (_animRecords[_animCount].animation) {
+			++_animCount;
 		}
 
-		eventFrames = new int *[animCount];
-		eventSamples = new int *[animCount];
-		memset(eventFrames, 0, animCount * sizeof(int *));
-		memset(eventSamples, 0, animCount * sizeof(int *));
+		_eventFrames = new int *[_animCount];
+		_eventSamples = new int *[_animCount];
+		memset(_eventFrames, 0, _animCount * sizeof(int *));
+		memset(_eventSamples, 0, _animCount * sizeof(int *));
 
-		for (int i = 0; i < animCount; ++i) {
-			eventFrames[i] = new int[kMaxEvents];
-			eventSamples[i] = new int[kMaxEvents];
+		for (int i = 0; i < _animCount; ++i) {
+			_eventFrames[i] = new int[kMaxEvents];
+			_eventSamples[i] = new int[kMaxEvents];
 
 			for (int j = 0; j < kMaxEvents; ++j) {
-				eventFrames[i][j] = -1;
-				eventSamples[i][j] = -1;
+				_eventFrames[i][j] = -1;
+				_eventSamples[i][j] = -1;
 			}
 		}
 	}
@@ -291,7 +270,7 @@ int StepEventTable::parse(Entity *owner, TextStream *stream) {
 		} else if (scumm_stricmp(token, "{") != 0) {
 			Common::strlcpy(animName, token, sizeof(animName));
 
-			int animIndex = entity->findAnimIndex(animName);
+			int animIndex = _entity->findAnimIndex(animName);
 
 			if (animIndex < 0) {
 				debugLog->fatalError("Cant enum anim %s", animName);
@@ -319,13 +298,13 @@ int StepEventTable::parse(Entity *owner, TextStream *stream) {
 						continue;
 					}
 
-					eventFrames[animIndex][pairCount] = frame;
-					eventSamples[animIndex][pairCount++] = sample;
+					_eventFrames[animIndex][pairCount] = frame;
+					_eventSamples[animIndex][pairCount++] = sample;
 				}
 			}
 
-			eventFrames[animIndex][pairCount] = animRecords[animIndex].frameCount;
-			eventSamples[animIndex][pairCount] = -1;
+			_eventFrames[animIndex][pairCount] = _animRecords[animIndex].frameCount;
+			_eventSamples[animIndex][pairCount] = -1;
 		}
 	}
 
@@ -335,19 +314,19 @@ int StepEventTable::parse(Entity *owner, TextStream *stream) {
 }
 
 int StepEventTable::seek(int animIndex, int newTick) {
-	currentAnim = animIndex;
-	tick = newTick;
-	eventIndex = 0;
+	_currentAnim = animIndex;
+	_tick = newTick;
+	_eventIndex = 0;
 
-	if (eventFrames) {
-		if (currentAnim < 0 || currentAnim >= animCount) {
-			warning("StepEventTable::seek(): animation %d is out of range", currentAnim);
+	if (_eventFrames) {
+		if (_currentAnim < 0 || _currentAnim >= _animCount) {
+			warning("StepEventTable::seek(): animation %d is out of range", _currentAnim);
 
 			return 1;
 		}
 
-		while (eventIndex < kMaxEvents && eventFrames[currentAnim][eventIndex] < newTick && eventFrames[currentAnim][eventIndex] != -1) {
-			++eventIndex;
+		while (_eventIndex < kMaxEvents && _eventFrames[_currentAnim][_eventIndex] < newTick && _eventFrames[_currentAnim][_eventIndex] != -1) {
+			++_eventIndex;
 		}
 	}
 
@@ -359,56 +338,55 @@ int StepEventTable::nextSample(int *frame) {
 
 	*frame = 0;
 
-	if (!eventFrames) {
+	if (!_eventFrames) {
 		return -1;
 	}
 
-	if (currentAnim < 0 || currentAnim >= animCount || eventIndex >= kMaxEvents) {
-		warning("StepEventTable::nextSample(): animation %d or event %d is out of range", currentAnim, eventIndex);
+	if (_currentAnim < 0 || _currentAnim >= _animCount || _eventIndex >= kMaxEvents) {
+		warning("StepEventTable::nextSample(): animation %d or event %d is out of range", _currentAnim, _eventIndex);
 
 		return -1;
 	}
 
-	if (eventFrames[currentAnim][eventIndex] == -1) {
+	if (_eventFrames[_currentAnim][_eventIndex] == -1) {
 		result = -2;
-	} else if (eventFrames[currentAnim][eventIndex] == tick) {
-		result = eventSamples[currentAnim][eventIndex];
+	} else if (_eventFrames[_currentAnim][_eventIndex] == _tick) {
+		result = _eventSamples[_currentAnim][_eventIndex];
 
 		if (result == -1) {
 			result = -2;
 		}
 
-		++eventIndex;
+		++_eventIndex;
 	} else {
 		result = -1;
 	}
 
-	++tick;
+	++_tick;
 
 	return result;
 }
 
-SensorBinding::SensorBinding(Character *owner, SensorDef *definition) : character(owner), sensorDef(definition) {
+SensorBinding::SensorBinding(Character *owner, SensorDef *definition) : _character(owner), _sensorDef(definition) {
 }
 
-SensorDef::SensorDef(const char *sensorName) : film(nullptr), power(0.0f), type(0), zoneMask(0), continues(0), state(0), flags(1) {
-	Common::strlcpy(name, sensorName, sizeof(name));
+SensorDef::SensorDef(ZeroComicoEngine *engine, const char *sensorName) : _engine(engine), _film(nullptr), _power(0.0f), _type(0), _zoneMask(0), _continues(0), _state(0), _flags(1) {
+	Common::strlcpy(_name, sensorName, sizeof(_name));
 }
 
 SensorDef::~SensorDef() {
 }
 
 void SensorDef::freeSensorSet() {
-	if (film) {
-		delete static_cast<SensorBinding *>(film->userData);
-		delete film;
+	if (_film) {
+		delete static_cast<SensorBinding *>(_film->_userData);
+		delete _film;
 	}
 }
 
 int SensorDef::parse(const char *sensorName, Character *character, AnimSet *animSet, void *stream, int fromMemory) {
-	ZeroComicoEngine *engine = g_engine;
-	DebugLog *debugLog = engine->debugLog;
-	TextStream memoryStream(engine->textContext);
+	DebugLog *debugLog = _engine->_debugLog;
+	TextStream memoryStream(_engine->_textContext);
 	TextStream *input = &memoryStream;
 	char token[TextStream::kTokenBufferSize];
 	char value[TextStream::kTokenBufferSize];
@@ -432,11 +410,11 @@ int SensorDef::parse(const char *sensorName, Character *character, AnimSet *anim
 		} else if (scumm_stricmp(token, "Type:") == 0) {
 			if (input->getToken(1, value) > 0) {
 				if (scumm_stricmp(value, "Attack") == 0) {
-					type = kSensorTypeAttack;
+					_type = kSensorTypeAttack;
 				} else if (scumm_stricmp(value, "Hitted") == 0) {
-					type = kSensorTypeHit;
+					_type = kSensorTypeHit;
 				} else if (scumm_stricmp(value, "Block") == 0) {
-					type = kSensorTypeBlock;
+					_type = kSensorTypeBlock;
 				} else {
 					return debugLog->logError("Type not recognized in sensordef for sensor %s", sensorName);
 				}
@@ -444,62 +422,62 @@ int SensorDef::parse(const char *sensorName, Character *character, AnimSet *anim
 		} else if (scumm_stricmp(token, "Zone:") == 0) {
 			if (input->getToken(1, value) > 0) {
 				if (scumm_stricmp(value, "Up") == 0) {
-					zoneMask |= kSensorZoneUp;
+					_zoneMask |= kSensorZoneUp;
 				} else if (scumm_stricmp(value, "Mid") == 0) {
-					zoneMask |= kSensorZoneMid;
+					_zoneMask |= kSensorZoneMid;
 				} else if (scumm_stricmp(value, "Down") == 0) {
-					zoneMask |= kSensorZoneDown;
+					_zoneMask |= kSensorZoneDown;
 				} else {
 					return debugLog->logError("Zone not recognized in sensordef for sensor %s", sensorName);
 				}
 			}
 		} else if (scumm_stricmp(token, "Continue") == 0) {
-			continues = 1;
+			_continues = 1;
 		} else if (scumm_stricmp(token, "NotContinue") == 0) {
-			continues = 0;
+			_continues = 0;
 		} else if (scumm_stricmp(token, "Power:") == 0) {
 			if (input->getToken(1, value) > 0) {
-				power = (float)atof(value);
+				_power = (float)atof(value);
 			}
 		} else if (scumm_stricmp(token, "In:") == 0) {
-			inCode.clear();
+			_inCode.clear();
 
-			if (!inCode.compile(input, &engine->world, character, "end", 4)) {
-				return debugLog->logError("Error Compiling Incode for sensordef %s", name);
+			if (!_inCode.compile(input, &_engine->_world, character, "end", 4)) {
+				return debugLog->logError("Error Compiling Incode for sensordef %s", _name);
 			}
 		} else if (scumm_stricmp(token, "Run:") == 0) {
-			runCode.clear();
+			_runCode.clear();
 
-			if (!runCode.compile(input, &engine->world, character, "end", 4)) {
-				return debugLog->logError("Error Compiling Runcode for sensordef %s", name);
+			if (!_runCode.compile(input, &_engine->_world, character, "end", 4)) {
+				return debugLog->logError("Error Compiling Runcode for sensordef %s", _name);
 			}
 		} else if (scumm_stricmp(token, "Out:") == 0) {
-			outCode.clear();
+			_outCode.clear();
 
-			if (!outCode.compile(input, &engine->world, character, "end", 4)) {
-				return debugLog->logError("Error Compiling Outcode for sensordef %s", name);
+			if (!_outCode.compile(input, &_engine->_world, character, "end", 4)) {
+				return debugLog->logError("Error Compiling Outcode for sensordef %s", _name);
 			}
 		} else if (scumm_stricmp(token, "SensorSet:") == 0) {
-			if (!readNextToken(input, value)) {
+			if (!readNextToken(_engine, input, value)) {
 				return 0;
 			}
 
 			Common::String setName;
 
-			if (strcmp(NamedNode::namePrefix(value), animSet->prefix) == 0) {
+			if (strcmp(NamedNode::namePrefix(value), animSet->_prefix) == 0) {
 				setName = value;
 			} else {
-				setName = Common::String::format("%s%s", animSet->prefix, value);
+				setName = Common::String::format("%s%s", animSet->_prefix, value);
 			}
 
-			film = animSet->entity->findFilm(setName.c_str());
+			_film = animSet->_entity->findFilm(setName.c_str());
 
-			if (!film) {
+			if (!_film) {
 				SensorBinding *binding = new SensorBinding(character, this);
 
-				film = animSet->entity->attachFilm(setName.c_str(), Sensor::onHit, binding);
+				_film = animSet->_entity->attachFilm(setName.c_str(), Sensor::onHit, binding);
 
-				if (!film) {
+				if (!_film) {
 					return debugLog->logError("Can't enumerate sensorset %s", setName.c_str());
 				}
 			}
@@ -509,19 +487,18 @@ int SensorDef::parse(const char *sensorName, Character *character, AnimSet *anim
 	return 1;
 }
 
-SensorEvent::SensorEvent(const char *eventName) : sensorDef(nullptr), frame(0), enabled(0) {
-	Common::strlcpy(name, eventName, sizeof(name));
+SensorEvent::SensorEvent(ZeroComicoEngine *engine, const char *eventName) : _engine(engine), _sensorDef(nullptr), _frame(0), _enabled(0) {
+	Common::strlcpy(_name, eventName, sizeof(_name));
 }
 
-int SensorEvent::parse(const char *eventName, Character *, AnimSet *animSet, void *stream, int fromMemory) {
-	ZeroComicoEngine *engine = g_engine;
-	DebugLog *debugLog = engine->debugLog;
-	TextStream memoryStream(engine->textContext);
+int SensorEvent::parse(const char *eventName, AnimSet *animSet, void *stream, int fromMemory) {
+	DebugLog *debugLog = _engine->_debugLog;
+	TextStream memoryStream(_engine->_textContext);
 	TextStream *input = &memoryStream;
 	char value[TextStream::kTokenBufferSize];
 
-	sensorDef = static_cast<SensorDef *>(animSet->sensorDefs.find(eventName));
-	if (!sensorDef) {
+	_sensorDef = static_cast<SensorDef *>(animSet->_sensorDefs.find(eventName));
+	if (!_sensorDef) {
 		return debugLog->logError("Can't find sensordef %s", eventName);
 	}
 
@@ -531,16 +508,16 @@ int SensorEvent::parse(const char *eventName, Character *, AnimSet *animSet, voi
 		input = static_cast<TextStream *>(stream);
 	}
 
-	input->readInt(&frame, 0);
+	input->readInt(&_frame, 0);
 
-	if (!readNextToken(input, value)) {
+	if (!readNextToken(_engine, input, value)) {
 		return 0;
 	}
 
 	if (scumm_stricmp(value, "On") == 0) {
-		enabled = 1;
+		_enabled = 1;
 	} else if (scumm_stricmp(value, "Off") == 0) {
-		enabled = 0;
+		_enabled = 0;
 	} else {
 		return debugLog->logError("Event not recognized in sensordef for sensor %s", eventName);
 	}
@@ -549,12 +526,12 @@ int SensorEvent::parse(const char *eventName, Character *, AnimSet *animSet, voi
 }
 
 void Sensor::onHit(Entity *attacker, void *userData, Entity *target, void *targetUserData, int event) {
-	ZeroComicoEngine *engine = g_engine;
 	SensorBinding *binding = static_cast<SensorBinding *>(userData);
 	SensorBinding *targetBinding = static_cast<SensorBinding *>(targetUserData);
-	SensorDef *sensorDef = binding->sensorDef;
-	Character *character = binding->character;
-	Character *mainCharacter = engine->world.mainCharacter;
+	SensorDef *sensorDef = binding->_sensorDef;
+	ZeroComicoEngine *engine = sensorDef->_engine;
+	Character *character = binding->_character;
+	Character *mainCharacter = engine->_world._mainCharacter;
 	SensorDef *targetSensorDef = nullptr;
 
 	if (targetBinding) {
@@ -563,18 +540,18 @@ void Sensor::onHit(Entity *attacker, void *userData, Entity *target, void *targe
 		Vec3 attackerDirection;
 		Vec3 targetDirection;
 
-		targetSensorDef = targetBinding->sensorDef;
+		targetSensorDef = targetBinding->_sensorDef;
 		attacker->getForwardVector(&attackerForward);
 		target->getForwardVector(&targetForward);
 		Vec3::normalize(&attackerDirection, &attackerForward);
 		Vec3::normalize(&targetDirection, &targetForward);
 
-		character->sensorAngle = (float)acos((double)Vec3::dot(&attackerDirection, &targetDirection));
-		character->lastAttacker = targetBinding->character;
+		character->_sensorAngle = (float)acos((double)Vec3::dot(&attackerDirection, &targetDirection));
+		character->_lastAttacker = targetBinding->_character;
 
-		Character *hitter = targetBinding->character;
+		Character *hitter = targetBinding->_character;
 
-		if (hitter && (hitter->state == kStateDead || (hitter->flags & kCharacterAlive) == 0)) {
+		if (hitter && (hitter->_state == kStateDead || (hitter->_flags & kCharacterAlive) == 0)) {
 			return;
 		}
 	} else {
@@ -583,161 +560,160 @@ void Sensor::onHit(Entity *attacker, void *userData, Entity *target, void *targe
 		return;
 	}
 
-	if (character->state == kStateHit || character->state == kStateDead || event == kEventOther) {
+	if (character->_state == kStateHit || character->_state == kStateDead || event == kEventOther) {
 		return;
 	}
 
-	if (sensorDef->type != kSensorTypeHit || targetSensorDef->type == kSensorTypeHit) {
+	if (sensorDef->_type != kSensorTypeHit || targetSensorDef->_type == kSensorTypeHit) {
 		return;
 	}
 
-	if (character != mainCharacter && character->lastAttacker != mainCharacter) {
+	if (character != mainCharacter && character->_lastAttacker != mainCharacter) {
 		return;
 	}
 
-	if (character->sensorState != -1) {
+	if (character->_sensorState != -1) {
 		return;
 	}
 
 	if (event == kEventAttack) {
-		if (character->state != kStateBlendStart && character->state != kStateBlendEnd && character->state != kStateHit) {
-			if (character->sensorCounterB != targetSensorDef || character->sensorCounterA != sensorDef) {
-				if (character->lastAttacker != mainCharacter) {
-					targetSensorDef->flags &= ~1;
+		if (character->_state != kStateBlendStart && character->_state != kStateBlendEnd && character->_state != kStateHit) {
+			if (character->_lastTargetSensor != targetSensorDef || character->_lastHitSensor != sensorDef) {
+				if (character->_lastAttacker != mainCharacter) {
+					targetSensorDef->_flags &= ~1;
 				}
 
-				sensorDef->state |= 2;
-				sensorDef->state &= ~4;
-				sensorDef->state &= ~8;
-				character->sensorCounterB = targetSensorDef;
-				character->sensorCounterA = sensorDef;
+				sensorDef->_state |= 2;
+				sensorDef->_state &= ~4;
+				sensorDef->_state &= ~8;
+				character->_lastTargetSensor = targetSensorDef;
+				character->_lastHitSensor = sensorDef;
 
-				if (character->energy >= 0.0f && sensorDef->inCode.first) {
+				if (character->_energy >= 0.0f && sensorDef->_inCode._first) {
 					ScriptInstruction instruction;
 
-					instruction.next = sensorDef->inCode.first;
-					engine->scriptEngine->forkThread(&instruction, engine->scriptEngine->triggerThreads, sensorDef->inCode.last);
+					instruction._next = sensorDef->_inCode._first;
+					engine->_scriptEngine->forkThread(&instruction, engine->_scriptEngine->_triggerThreads, sensorDef->_inCode._last);
 				}
 
-				if (character->energy < 0.0f && character->animSet->dieCode.first) {
+				if (character->_energy < 0.0f && character->_animSet->_dieCode._first) {
 					ScriptInstruction instruction;
 
-					instruction.next = character->animSet->dieCode.first;
-					engine->scriptEngine->forkThread(&instruction, engine->scriptEngine->triggerThreads, character->animSet->dieCode.last);
+					instruction._next = character->_animSet->_dieCode._first;
+					engine->_scriptEngine->forkThread(&instruction, engine->_scriptEngine->_triggerThreads, character->_animSet->_dieCode._last);
 				}
 			}
 
-			character->sensorState = character->state;
+			character->_sensorState = character->_state;
 		}
 	} else if (event == kEventHit) {
-		sensorDef->state |= 4;
-		sensorDef->state &= ~8;
-		sensorDef->state &= ~2;
+		sensorDef->_state |= 4;
+		sensorDef->_state &= ~8;
+		sensorDef->_state &= ~2;
 	}
 }
 
-AnimSet::AnimSet(const char *setName) : entity(nullptr), animRecords(nullptr), owner(nullptr), morphInfo(nullptr), labialInfo(nullptr), faceLayer(nullptr), speechPanel(nullptr), speechIcon(nullptr), animCount(0),
-	turnSpeedStop(1.2f), turnSpeedWalk(1.5f), turnSpeedRun(2.5f), turnSpeedBack(1.0f), unk0C58(0), animEventLists(nullptr), lookAt(nullptr), takeLowFrame(0), takeMidFrame(0), takeHighFrame(0), attackCount(0),
-	handicapTick(0), handicapWindow(420), handicapAttacks(0), handicapAllowed(3) {
-	Common::strlcpy(name, setName, sizeof(name));
+AnimSet::AnimSet(const char *setName) : _engine(g_engine), _entity(nullptr), _animRecords(nullptr), _owner(nullptr), _morphInfo(nullptr), _labialInfo(nullptr), _faceLayer(nullptr), _speechPanel(nullptr), _speechIcon(nullptr), _animCount(0),
+	_turnSpeedStop(1.2f), _turnSpeedWalk(1.5f), _turnSpeedRun(2.5f), _turnSpeedBack(1.0f), _stepEvents(_engine), _animEventLists(nullptr), _lookAt(nullptr), _takeLowFrame(0), _takeMidFrame(0), _takeHighFrame(0), _attackCount(0),
+	_handicapTick(0), _handicapWindow(420), _handicapAttacks(0), _handicapAllowed(3) {
+	Common::strlcpy(_name, setName, sizeof(_name));
 
 	for (int i = 0; i < kSlotCount; ++i) {
 		for (int j = 0; j < 2; ++j) {
-			slots[i].animIndex[j] = -1;
-			slots[i].frameThreshold[j] = 0;
+			_slots[i]._animIndex[j] = -1;
+			_slots[i]._frameThreshold[j] = 0;
 		}
 
-		slots[i].current = 0;
-		slots[i].count = 0;
-		slots[i].byteList = nullptr;
-		slots[i].byteListLen = 0;
-		slots[i].byteListPos = 0;
+		_slots[i]._current = 0;
+		_slots[i]._count = 0;
+		_slots[i]._byteList = nullptr;
+		_slots[i]._byteListLen = 0;
+		_slots[i]._byteListPos = 0;
 	}
 
-	hideSubObject[0] = 0;
-	unhideSubObject[0] = 0;
-	prefix[0] = 0;
-	lookAtName[0] = 0;
+	_hideSubObject[0] = 0;
+	_unhideSubObject[0] = 0;
+	_prefix[0] = 0;
+	_lookAtName[0] = 0;
 }
 
 AnimSet::~AnimSet() {
 	for (int i = 0; i < kSlotCount; ++i) {
-		delete[] slots[i].byteList;
+		delete[] _slots[i]._byteList;
 	}
 
-	if (animEventLists) {
-		for (int j = 0; j < animCount; ++j) {
+	if (_animEventLists) {
+		for (int j = 0; j < _animCount; ++j) {
 			NamedNode *following;
 
-			for (NamedNode *node = animEventLists[j].first; node; node = following) {
-				following = node->next;
+			for (NamedNode *node = _animEventLists[j]._first; node; node = following) {
+				following = node->_next;
 				delete static_cast<SensorEvent *>(node);
 			}
 
-			animEventLists[j].clear();
+			_animEventLists[j].clear();
 		}
 
-		delete[] animEventLists;
-		animEventLists = nullptr;
+		delete[] _animEventLists;
+		_animEventLists = nullptr;
 	}
 
 	NamedNode *nextNode;
 
-	for (NamedNode *node = sensorDefs.first; node; node = nextNode) {
+	for (NamedNode *node = _sensorDefs._first; node; node = nextNode) {
 		SensorDef *definition = static_cast<SensorDef *>(node);
 
-		nextNode = node->next;
+		nextNode = node->_next;
 		definition->freeSensorSet();
 		delete definition;
 	}
 
-	sensorDefs.clear();
+	_sensorDefs.clear();
 
-	for (NamedNode *node = defaultEvents.first; node; node = nextNode) {
-		nextNode = node->next;
+	for (NamedNode *node = _defaultEvents._first; node; node = nextNode) {
+		nextNode = node->_next;
 		delete static_cast<SensorEvent *>(node);
 	}
 
-	defaultEvents.clear();
+	_defaultEvents.clear();
 }
 
 int AnimSet::parse(const char *entityName, Character *character, void *stream, int fromMemory) {
-	ZeroComicoEngine *engine = g_engine;
-	DebugLog *debugLog = engine->debugLog;
-	TextStream memoryStream(engine->textContext);
+	DebugLog *debugLog = _engine->_debugLog;
+	TextStream memoryStream(_engine->_textContext);
 	TextStream *input = &memoryStream;
 	char token[TextStream::kTokenBufferSize];
 	char value[TextStream::kTokenBufferSize];
 	int specialStandbyIndex = 0;
 	bool finished = false;
 
-	owner = character;
-	entity = engine->world.scene->findEntity(entityName);
-	if (!entity) {
-		return debugLog->logError("Can't find Entity %s for character %s in animset %s", entityName, character->name, name);
+	_owner = character;
+	_entity = _engine->_world._scene->findEntity(entityName);
+	if (!_entity) {
+		return debugLog->logError("Can't find Entity %s for character %s in animset %s", entityName, character->_name, _name);
 	}
 
-	entity->playAnim(0, 0);
-	character->entity = entity;
-	Common::strlcpy(prefix, NamedNode::namePrefix(entity->getName()), sizeof(prefix));
-	animRecords = entity->buildAnimTable(nullptr, nullptr, 0);
+	_entity->playAnim(0, 0);
+	character->_entity = _entity;
+	Common::strlcpy(_prefix, NamedNode::namePrefix(_entity->getName()), sizeof(_prefix));
+	_animRecords = _entity->buildAnimTable(nullptr, nullptr, 0);
 
-	if (!animEventLists) {
-		animCount = entity->getAnimCount();
-		animEventLists = new NamedList[animCount];
+	if (!_animEventLists) {
+		_animCount = _entity->getAnimCount();
+		_animEventLists = new NamedList[_animCount];
 	}
 
-	int pickHigh = entity->findAnimIndex("pickup");
-	int pickMid = entity->findAnimIndex("pickmd");
-	int pickLow = entity->findAnimIndex("pickdw");
+	int pickHigh = _entity->findAnimIndex("pickup");
+	int pickMid = _entity->findAnimIndex("pickmd");
+	int pickLow = _entity->findAnimIndex("pickdw");
 
-	slots[kSlotTakeHigh].animIndex[0] = pickHigh < 0 ? 0 : pickHigh;
-	slots[kSlotTakeMid].animIndex[0] = pickMid < 0 ? 0 : pickMid;
-	slots[kSlotTakeLow].animIndex[0] = pickLow < 0 ? 0 : pickLow;
-	takeLowFrame = kDefaultTakeFrame;
-	takeMidFrame = kDefaultTakeFrame;
-	takeHighFrame = kDefaultTakeFrame;
-	character->lastParsedAnimSet = this;
+	_slots[kSlotTakeHigh]._animIndex[0] = pickHigh < 0 ? 0 : pickHigh;
+	_slots[kSlotTakeMid]._animIndex[0] = pickMid < 0 ? 0 : pickMid;
+	_slots[kSlotTakeLow]._animIndex[0] = pickLow < 0 ? 0 : pickLow;
+	_takeLowFrame = kDefaultTakeFrame;
+	_takeMidFrame = kDefaultTakeFrame;
+	_takeHighFrame = kDefaultTakeFrame;
+	character->_lastParsedAnimSet = this;
 
 	if (fromMemory) {
 		input->openMemory(static_cast<const char *>(stream), -1);
@@ -746,7 +722,7 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 	}
 
 	while (!finished && input->getToken(token) >= 0) {
-		engine->progressCounter += 3;
+		_engine->_progressCounter += 3;
 
 		if (scumm_stricmp(token, "}") == 0) {
 			finished = true;
@@ -790,40 +766,40 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 
 				int slot = kAttackKeywords[i].slot;
 
-				if (slots[slot].count >= kMaxAttackSlotAnims) {
-					return debugLog->logError(kAttackKeywords[i].limitFormat, kMaxAttackSlotAnims, token, character->name);
+				if (_slots[slot]._count >= kMaxAttackSlotAnims) {
+					return debugLog->logError(kAttackKeywords[i].limitFormat, kMaxAttackSlotAnims, token, character->_name);
 				}
 
-				if (!readNextToken(input, value)) {
+				if (!readNextToken(_engine, input, value)) {
 					return 0;
 				}
 
-				int found = entity->findAnimIndex(value);
+				int found = _entity->findAnimIndex(value);
 
-				slots[slot].animIndex[slots[slot].count] = found;
+				_slots[slot]._animIndex[_slots[slot]._count] = found;
 				if (found < 0) {
-					return debugLog->logError(kAttackKeywords[i].errorFormat, value, character->name, name);
+					return debugLog->logError(kAttackKeywords[i].errorFormat, value, character->_name, _name);
 				}
 
 				if (input->getToken(1, value) > 0) {
-					slots[slot].frameThreshold[slots[slot].count] = atoi(value);
+					_slots[slot]._frameThreshold[_slots[slot]._count] = atoi(value);
 
 					if (slot == kSlotAttackUp && input->getToken(1, value) > 0 && scumm_stricmp(value, "{") == 0) {
-						delete[] slots[slot].byteList;
-						slots[slot].byteList = new char[kAttackByteListSize];
-						slots[slot].byteListLen = 0;
+						delete[] _slots[slot]._byteList;
+						_slots[slot]._byteList = new char[kAttackByteListSize];
+						_slots[slot]._byteListLen = 0;
 
 						while (input->getToken(1, value) > 0 && scumm_stricmp(value, "}") != 0) {
-							if (slots[slot].byteListLen >= kAttackByteListSize) {
-								warning("AnimSet::parse(): more than %d attack frame numbers in animset %s", kAttackByteListSize, name);
+							if (_slots[slot]._byteListLen >= kAttackByteListSize) {
+								warning("AnimSet::parse(): more than %d attack frame numbers in animset %s", kAttackByteListSize, _name);
 							} else {
-								slots[slot].byteList[(int)slots[slot].byteListLen++] = (char)atoi(value);
+								_slots[slot]._byteList[(int)_slots[slot]._byteListLen++] = (char)atoi(value);
 							}
 						}
 					}
 				}
 
-				++slots[slot].count;
+				++_slots[slot]._count;
 			}
 		}
 
@@ -832,103 +808,103 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 		}
 
 		if (scumm_stricmp(token, "step_events") == 0) {
-			if (!stepEvents.parse(entity, input)) {
-				return debugLog->logError("Events errati per character %s in animset %s", character->name, name);
+			if (!_stepEvents.parse(_entity, input)) {
+				return debugLog->logError("Events errati per character %s in animset %s", character->_name, _name);
 			}
 		} else if (scumm_stricmp(token, "special_standby:") == 0) {
-			if (!readNextToken(input, value)) {
+			if (!readNextToken(_engine, input, value)) {
 				return 0;
 			}
 
-			int found = entity->findAnimIndex(value);
+			int found = _entity->findAnimIndex(value);
 
-			slots[kSlotSpecialStandby + specialStandbyIndex].animIndex[0] = found;
+			_slots[kSlotSpecialStandby + specialStandbyIndex]._animIndex[0] = found;
 			if (found < 0) {
-				return debugLog->logError("Cant enum anim %s for character %s in animset", value, character->name);
+				return debugLog->logError("Cant enum anim %s for character %s in animset", value, character->_name);
 			}
 
 			if (++specialStandbyIndex >= kSpecialStandbyCount) {
 				specialStandbyIndex = 0;
 			}
 		} else if (scumm_stricmp(token, "Attack:") == 0) {
-			if (!readNextToken(input, value)) {
+			if (!readNextToken(_engine, input, value)) {
 				return 0;
 			}
 
-			int slot = kSlotAttackList + attackCount;
-			int found = entity->findAnimIndex(value);
+			int slot = kSlotAttackList + _attackCount;
+			int found = _entity->findAnimIndex(value);
 
 			if (slot < kSlotCount) {
-				slots[slot].animIndex[0] = found;
+				_slots[slot]._animIndex[0] = found;
 			} else {
-				warning("AnimSet::parse(): attack animation %d of animset %s does not fit in the slot table", (int)attackCount, name);
+				warning("AnimSet::parse(): attack animation %d of animset %s does not fit in the slot table", (int)_attackCount, _name);
 			}
 
 			if (found < 0) {
-				return debugLog->logError("Cant enum anim %s for character %s in animset at attack field definition", value, character->name);
+				return debugLog->logError("Cant enum anim %s for character %s in animset at attack field definition", value, character->_name);
 			}
 
-			if (++attackCount >= kMaxAttackAnims) {
-				return debugLog->logError("Cant assign more than %d attack anims for character %s in animset at attack field definition", kMaxAttackAnims, character->name);
+			if (++_attackCount >= kMaxAttackAnims) {
+				return debugLog->logError("Cant assign more than %d attack anims for character %s in animset at attack field definition", kMaxAttackAnims, character->_name);
 			}
 		} else if (scumm_stricmp(token, "take_low:") == 0) {
-			if (!readNextToken(input, value)) {
+			if (!readNextToken(_engine, input, value)) {
 				return 0;
 			}
 
-			slots[kSlotTakeLow].animIndex[0] = entity->findAnimIndex(value);
-			input->readInt(&takeLowFrame, 0);
+			_slots[kSlotTakeLow]._animIndex[0] = _entity->findAnimIndex(value);
+			input->readInt(&_takeLowFrame, 0);
 		} else if (scumm_stricmp(token, "take_mid:") == 0) {
-			if (!readNextToken(input, value)) {
+			if (!readNextToken(_engine, input, value)) {
 				return 0;
 			}
 
-			slots[kSlotTakeMid].animIndex[0] = entity->findAnimIndex(value);
-			input->readInt(&takeMidFrame, 0);
+			_slots[kSlotTakeMid]._animIndex[0] = _entity->findAnimIndex(value);
+			input->readInt(&_takeMidFrame, 0);
 		} else if (scumm_stricmp(token, "take_high:") == 0) {
-			if (!readNextToken(input, value)) {
+			if (!readNextToken(_engine, input, value)) {
 				return 0;
 			}
 
-			slots[kSlotTakeHigh].animIndex[0] = entity->findAnimIndex(value);
-			input->readInt(&takeHighFrame, 0);
+			_slots[kSlotTakeHigh]._animIndex[0] = _entity->findAnimIndex(value);
+			input->readInt(&_takeHighFrame, 0);
 		} else if (scumm_stricmp(token, "TurnSpeed_Stop:") == 0) {
-			input->readFloat(&turnSpeedStop, 0);
+			input->readFloat(&_turnSpeedStop, 0);
 		} else if (scumm_stricmp(token, "TurnSpeed_Walk:") == 0) {
-			input->readFloat(&turnSpeedWalk, 0);
+			input->readFloat(&_turnSpeedWalk, 0);
 		} else if (scumm_stricmp(token, "TurnSpeed_Run:") == 0) {
-			input->readFloat(&turnSpeedRun, 0);
+			input->readFloat(&_turnSpeedRun, 0);
 		} else if (scumm_stricmp(token, "TurnSpeed_Back:") == 0) {
-			input->readFloat(&turnSpeedBack, 0);
+			input->readFloat(&_turnSpeedBack, 0);
 		} else if (scumm_stricmp(token, "lookat:") == 0) {
-			if (!readNextToken(input, value)) {
+			if (!readNextToken(_engine, input, value)) {
 				return 0;
 			}
 
-			copyBounded(lookAtName, sizeof(lookAtName), value, "look at name");
+			DebugLog::copyBounded(_lookAtName, sizeof(_lookAtName), value, "AnimSet::parse(): look at name");
 
-			if (!readNextToken(input, value)) {
+			if (!readNextToken(_engine, input, value)) {
 				return 0;
 			}
 
-			lookAt = entity->createLookAt(1, lookAtName, value, 0);
-			if (!lookAt) {
-				return debugLog->logError("Error creating SubAnim LookAt of %s", name);
+			_lookAt = _entity->createLookAt(1, _lookAtName, value);
+			if (!_lookAt) {
+				return debugLog->logError("Error creating SubAnim LookAt of %s", _name);
 			}
 		} else if (scumm_stricmp(token, "HideSubObject:") == 0) {
-			if (!readNextToken(input, value)) {
+			if (!readNextToken(_engine, input, value)) {
 				return 0;
 			}
 
-			copyBounded(hideSubObject, sizeof(hideSubObject), value, "hidden sub object name");
+			DebugLog::copyBounded(_hideSubObject, sizeof(_hideSubObject), value, "AnimSet::parse(): hidden sub object name");
 		} else if (scumm_stricmp(token, "UnHideSubObject:") == 0) {
-			if (!readNextToken(input, value)) {
+			if (!readNextToken(_engine, input, value)) {
 				return 0;
 			}
 
-			copyBounded(unhideSubObject, sizeof(unhideSubObject), value, "shown sub object name");
+			DebugLog::copyBounded(_unhideSubObject, sizeof(_unhideSubObject), value, "AnimSet::parse(): shown sub object name");
 		} else if (scumm_stricmp(token, "Anim") == 0) {
-			if (!readNextToken(input, value)) {
+			if (!readNextToken(_engine, input, value)) {
 				return 0;
 			}
 
@@ -938,16 +914,16 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 			if (scumm_stricmp("Default", value) == 0) {
 				isDefault = true;
 			} else {
-				animIndex = entity->findAnimIndex(value);
+				animIndex = _entity->findAnimIndex(value);
 				if (animIndex < 0) {
-					return debugLog->logError("Cant enum anim %s for character %s in animset %s", value, character->name, name);
+					return debugLog->logError("Cant enum anim %s for character %s in animset %s", value, character->_name, _name);
 				}
 			}
 
 			while (true) {
 				if (input->getToken(value) < 0) {
-					warning("AnimSet::parse(): animset %s ends inside an Anim block", name);
-					debugLog->logError("Error in animset: %s", name);
+					warning("AnimSet::parse(): animset %s ends inside an Anim block", _name);
+					debugLog->logError("Error in animset: %s", _name);
 
 					return 0;
 				}
@@ -957,44 +933,44 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 				}
 
 				if (scumm_stricmp(value, "{") != 0) {
-					SensorEvent *event = new SensorEvent(value);
+					SensorEvent *event = new SensorEvent(_engine, value);
 
-					if (!event->parse(value, owner, this, input, 0)) {
+					if (!event->parse(value, this, input, 0)) {
 						delete event;
 
-						return debugLog->logError("Error reading SensorEvent %s for character %s in animset %s", value, character->name, name);
+						return debugLog->logError("Error reading SensorEvent %s for character %s in animset %s", value, character->_name, _name);
 					}
 
 					if (isDefault) {
-						defaultEvents.append(event, nullptr);
+						_defaultEvents.append(event, nullptr);
 					} else {
-						animEventLists[animIndex].append(event, nullptr);
+						_animEventLists[animIndex].append(event, nullptr);
 					}
 				}
 			}
 		} else if (scumm_stricmp(token, "SensorDef") == 0) {
-			if (!readNextToken(input, value)) {
+			if (!readNextToken(_engine, input, value)) {
 				return 0;
 			}
 
-			SensorDef *definition = static_cast<SensorDef *>(sensorDefs.find(value));
+			SensorDef *definition = static_cast<SensorDef *>(_sensorDefs.find(value));
 
 			if (!definition) {
-				definition = new SensorDef(value);
-				sensorDefs.append(definition, nullptr);
+				definition = new SensorDef(_engine, value);
+				_sensorDefs.append(definition, nullptr);
 			}
 
-			if (!definition->parse(value, owner, this, input, 0)) {
-				return debugLog->logError("Error reading SensorDef %s for character %s in animset %s", value, character->name, name);
+			if (!definition->parse(value, _owner, this, input, 0)) {
+				return debugLog->logError("Error reading SensorDef %s for character %s in animset %s", value, character->_name, _name);
 			}
 		} else if (scumm_stricmp(token, "Die:") == 0) {
-			dieCode.clear();
-			if (!dieCode.compile(input, &engine->world, character, "end", 4)) {
-				return debugLog->logError("Error compiling die code of character %s in animset %s", character->name, name);
+			_dieCode.clear();
+			if (!_dieCode.compile(input, &_engine->_world, character, "end", 4)) {
+				return debugLog->logError("Error compiling die code of character %s in animset %s", character->_name, _name);
 			}
 		} else if (scumm_stricmp(token, "Handicap:") == 0) {
-			input->readInt(&handicapAllowed, 0);
-			input->readInt(&handicapWindow, 0);
+			input->readInt(&_handicapAllowed, 0);
+			input->readInt(&_handicapWindow, 0);
 		}
 	}
 
@@ -1004,16 +980,16 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 int LookAt::solveHeadRotation(Vec3 toTarget, Vec3 forward, Matrix3 *result) {
 	Vec3 axis;
 	Matrix3 rotation;
-	float inverse = inverseLength(toTarget.z * toTarget.z + toTarget.x * toTarget.x);
+	float inverse = inverseLength(toTarget._z * toTarget._z + toTarget._x * toTarget._x);
 
-	toTarget.y = 0.0f;
-	toTarget.x = toTarget.x * inverse;
-	toTarget.z = toTarget.z * inverse;
+	toTarget._y = 0.0f;
+	toTarget._x = toTarget._x * inverse;
+	toTarget._z = toTarget._z * inverse;
 
-	inverse = inverseLength(forward.z * forward.z + forward.x * forward.x);
-	forward.x = forward.x * inverse;
-	forward.y = 0.0f;
-	forward.z = forward.z * inverse;
+	inverse = inverseLength(forward._z * forward._z + forward._x * forward._x);
+	forward._x = forward._x * inverse;
+	forward._y = 0.0f;
+	forward._z = forward._z * inverse;
 
 	forward.cross(&axis, &toTarget);
 
@@ -1023,44 +999,44 @@ int LookAt::solveHeadRotation(Vec3 toTarget, Vec3 forward, Matrix3 *result) {
 		axisInverse = 1.0f / axisInverse;
 	}
 
-	axis.x = axis.x * axisInverse;
-	axis.y = axis.y * axisInverse;
-	axis.z = axis.z * axisInverse;
+	axis._x = axis._x * axisInverse;
+	axis._y = axis._y * axisInverse;
+	axis._z = axis._z * axisInverse;
 
 	float yawAngle = (float)-acos((double)toTarget.dot(&forward));
 
-	rotation.fromAxisAngleRodrigues(axis.x, axis.y, axis.z, yawAngle);
+	rotation.fromAxisAngleRodrigues(axis._x, axis._y, axis._z, yawAngle);
 
 	float yawDegrees = (float)((double)(float)((double)yawAngle * 180.0) * kInversePi);
-	float halfRange = fovY * 0.5f;
+	float halfRange = _fovY * 0.5f;
 
 	if (!(yawDegrees > -halfRange) || !(yawDegrees < halfRange)) {
 		return 0;
 	}
 
-	memcpy(result->m, rotation.m, sizeof(rotation.m));
+	memcpy(result->_m, rotation._m, sizeof(rotation._m));
 
 	return 1;
 }
 
-void LookAt::updateCallback(E3d::BodyPart *part, int, int) {
+void LookAt::updateCallback(E3d::BodyPart *part, int time, int frames) {
 	ZeroComicoEngine *engine = g_engine;
-	LookAt *look = static_cast<LookAt *>(part->lookAtData);
+	LookAt *look = static_cast<LookAt *>(part->_lookAtData);
 
 	if (!look) {
 		return;
 	}
 
-	Entity *lookEntity = look->entity;
-	uint32 lookFlags = look->flags;
+	Entity *lookEntity = look->_entity;
+	uint32 lookFlags = look->_flags;
 
-	look->posed = 0;
+	look->_posed = 0;
 	if ((lookFlags & 1) == 0) {
 		return;
 	}
 
-	Matrix3 *rootMatrix = reinterpret_cast<Matrix3 *>(lookEntity->firstChild->matrixPointer);
-	Matrix3 *partMatrix = reinterpret_cast<Matrix3 *>(part->matrixPointer);
+	Matrix3 *rootMatrix = reinterpret_cast<Matrix3 *>(lookEntity->_firstChild->_matrixPointer);
+	Matrix3 *partMatrix = reinterpret_cast<Matrix3 *>(part->_matrixPointer);
 	Vec3 flatPosition(0.0f, 0.0f, 0.0f);
 	Vec3 forward;
 	Vec3 toTarget;
@@ -1068,100 +1044,100 @@ void LookAt::updateCallback(E3d::BodyPart *part, int, int) {
 	Matrix3 pose;
 	Matrix3 product;
 
-	engine->lookAtDefaultForward.transform(&scratch, rootMatrix);
+	engine->_lookAtDefaultForward.transform(&scratch, rootMatrix);
 	forward = scratch;
-	flatPosition.x = part->positionPointer[0];
-	flatPosition.y = 0.0f;
-	flatPosition.z = part->positionPointer[2];
+	flatPosition._x = part->_positionPointer[0];
+	flatPosition._y = 0.0f;
+	flatPosition._z = part->_positionPointer[2];
 
-	float inverse = inverseLength(forward.z * forward.z + forward.y * forward.y + forward.x * forward.x);
+	float inverse = inverseLength(forward._z * forward._z + forward._y * forward._y + forward._x * forward._x);
 
-	forward.x = forward.x * inverse;
-	forward.y = forward.y * inverse;
-	forward.z = forward.z * inverse;
+	forward._x = forward._x * inverse;
+	forward._y = forward._y * inverse;
+	forward._z = forward._z * inverse;
 
-	look->target.subtract(&scratch, &flatPosition);
+	look->_target.subtract(&scratch, &flatPosition);
 	toTarget = scratch;
 
-	inverse = inverseLength(toTarget.z * toTarget.z + toTarget.y * toTarget.y + toTarget.x * toTarget.x);
-	toTarget.x = toTarget.x * inverse;
-	toTarget.y = toTarget.y * inverse;
-	toTarget.z = toTarget.z * inverse;
+	inverse = inverseLength(toTarget._z * toTarget._z + toTarget._y * toTarget._y + toTarget._x * toTarget._x);
+	toTarget._x = toTarget._x * inverse;
+	toTarget._y = toTarget._y * inverse;
+	toTarget._z = toTarget._z * inverse;
 
-	float speed = look->blendSpeed;
+	float speed = look->_blendSpeed;
 
 	if (look->solveHeadRotation(toTarget, forward, &pose)) {
-		look->lastDirection = toTarget;
-		memcpy(look->lastMatrix.m, pose.m, sizeof(pose.m));
+		look->_lastDirection = toTarget;
+		memcpy(look->_lastMatrix._m, pose._m, sizeof(pose._m));
 
-		if (look->settled == 0 && look->blend < 0.0f) {
-			look->blend = 1.0f - speed;
+		if (look->_settled == 0 && look->_blend < 0.0f) {
+			look->_blend = 1.0f - speed;
 		}
 
-		if (look->blend >= 0.0f) {
-			float weight = look->blend;
+		if (look->_blend >= 0.0f) {
+			float weight = look->_blend;
 
-			toTarget.x = (1.0f - weight) * toTarget.x + forward.x * weight;
-			toTarget.y = (1.0f - weight) * toTarget.y + forward.y * weight;
-			toTarget.z = (1.0f - weight) * toTarget.z + forward.z * weight;
+			toTarget._x = (1.0f - weight) * toTarget._x + forward._x * weight;
+			toTarget._y = (1.0f - weight) * toTarget._y + forward._y * weight;
+			toTarget._z = (1.0f - weight) * toTarget._z + forward._z * weight;
 			look->solveHeadRotation(toTarget, forward, &pose);
-			look->blend = look->blend - speed;
+			look->_blend = look->_blend - speed;
 
-			if (look->blend < 0.0f) {
-				look->settled = 1;
-				look->blend = -1.0f;
+			if (look->_blend < 0.0f) {
+				look->_settled = 1;
+				look->_blend = -1.0f;
 			}
 		}
 
-		if (pose.m[0] == 0.0f || pose.m[4] == 0.0f || pose.m[8] == 0.0f) {
+		if (pose._m[0] == 0.0f || pose._m[4] == 0.0f || pose._m[8] == 0.0f) {
 			pose.setIdentity();
 		}
 
 		pose.multiplyTo(&product, partMatrix);
-		memcpy(partMatrix->m, product.m, sizeof(product.m));
-		look->posed |= 1;
+		memcpy(partMatrix->_m, product._m, sizeof(product._m));
+		look->_posed |= 1;
 
 		return;
 	}
 
-	if (look->settled != 0 && look->blend < 0.0f) {
-		look->blend = 1.0f - speed;
+	if (look->_settled != 0 && look->_blend < 0.0f) {
+		look->_blend = 1.0f - speed;
 	}
 
-	if (look->blend >= 0.0f) {
-		float weight = look->blend;
+	if (look->_blend >= 0.0f) {
+		float weight = look->_blend;
 
-		toTarget.x = (1.0f - weight) * forward.x + weight * look->lastDirection.x;
-		toTarget.y = (1.0f - weight) * forward.y + weight * look->lastDirection.y;
-		toTarget.z = (1.0f - weight) * forward.z + weight * look->lastDirection.z;
+		toTarget._x = (1.0f - weight) * forward._x + weight * look->_lastDirection._x;
+		toTarget._y = (1.0f - weight) * forward._y + weight * look->_lastDirection._y;
+		toTarget._z = (1.0f - weight) * forward._z + weight * look->_lastDirection._z;
 
 		if (!look->solveHeadRotation(toTarget, forward, &pose)) {
-			memcpy(pose.m, look->lastMatrix.m, sizeof(pose.m));
+			memcpy(pose._m, look->_lastMatrix._m, sizeof(pose._m));
 		}
 
-		look->blend = look->blend - speed;
+		look->_blend = look->_blend - speed;
 
-		if (look->blend < 0.0f) {
-			look->posed &= ~1;
-			look->settled = 0;
-			look->blend = -1.0f;
+		if (look->_blend < 0.0f) {
+			look->_posed &= ~1;
+			look->_settled = 0;
+			look->_blend = -1.0f;
 
 			return;
 		}
 
-		if (pose.m[0] == 0.0f || pose.m[4] == 0.0f || pose.m[8] == 0.0f) {
+		if (pose._m[0] == 0.0f || pose._m[4] == 0.0f || pose._m[8] == 0.0f) {
 			pose.setIdentity();
 		}
 
 		pose.multiplyTo(&product, partMatrix);
-		memcpy(partMatrix->m, product.m, sizeof(product.m));
+		memcpy(partMatrix->_m, product._m, sizeof(product._m));
 	}
 
-	look->posed &= ~1;
+	look->_posed &= ~1;
 }
 
 int LookAt::getStatePtr(LookAt *lookAt) {
-	return lookAt->posed;
+	return lookAt->_posed;
 }
 
 uint32 *LookAt::setFlag(uint32 *flagsPointer, int mask, int set) {
@@ -1174,10 +1150,10 @@ uint32 *LookAt::setFlag(uint32 *flagsPointer, int mask, int set) {
 	return flagsPointer;
 }
 
-int LookAt::setTarget(LookAt *lookAt, Vec3 *point, int, int) {
-	if (lookAt && (lookAt->flags & 1) != 0) {
-		lookAt->target = *point;
-		lookAt->target.y = 0.0f;
+int LookAt::setTarget(LookAt *lookAt, Vec3 *point) {
+	if (lookAt && (lookAt->_flags & 1) != 0) {
+		lookAt->_target = *point;
+		lookAt->_target._y = 0.0f;
 	}
 
 	return 0;

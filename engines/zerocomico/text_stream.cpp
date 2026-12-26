@@ -266,18 +266,18 @@ char *TextStream::firstToken(TextStreamContext *context, const char *text) {
 
 bool TextStream::skipUntil(uint8 mode, const char *pattern) {
 	const char *current = pattern;
-	uint8 c = 0;
+	uint8 character = 0;
 
 	if (!_atEndFn(this)) {
 		while (*current != 0) {
-			_readFn(this, &c, 1);
+			_readFn(this, &character, 1);
 
-			if ((int32)c == (int32)(int8)*current)
+			if ((int32)character == (int32)(int8)*current)
 				++current;
 			else
 				current = pattern;
 
-			if (mode != 0 && c == 10)
+			if (mode != 0 && character == 10)
 				return false;
 
 			if (_atEndFn(this))
@@ -336,7 +336,7 @@ int32 TextStream::findTokenIndex(TextStream *stream, char *token, const char *fi
 
 bool TextStream::readLine(char *dest, uint8 terminator) {
 	char *out = dest;
-	uint8 c = 0;
+	uint8 character = 0;
 
 	if (_atEndFn(this)) {
 		dest[0] = 0;
@@ -344,12 +344,12 @@ bool TextStream::readLine(char *dest, uint8 terminator) {
 	}
 
 	while (true) {
-		_readFn(this, &c, 1);
+		_readFn(this, &character, 1);
 
-		if ((int32)c == (int32)(int8)terminator)
+		if ((int32)character == (int32)(int8)terminator)
 			break;
 
-		*out++ = (char)c;
+		*out++ = (char)character;
 
 		if (_atEndFn(this)) {
 			*out = 0;
@@ -363,7 +363,7 @@ bool TextStream::readLine(char *dest, uint8 terminator) {
 
 bool TextStream::readTextLine(char *dest) {
 	char *out = dest;
-	uint8 c = 0;
+	uint8 character = 0;
 
 	if (_atEndFn(this)) {
 		dest[0] = 0;
@@ -371,17 +371,17 @@ bool TextStream::readTextLine(char *dest) {
 	}
 
 	while (true) {
-		_readFn(this, &c, 1);
+		_readFn(this, &character, 1);
 
-		if (c == 10)
+		if (character == 10)
 			break;
 
-		if (c == 13) {
-			_readFn(this, &c, 1);
+		if (character == 13) {
+			_readFn(this, &character, 1);
 			break;
 		}
 
-		*out++ = (char)c;
+		*out++ = (char)character;
 
 		if (_atEndFn(this)) {
 			*out = 0;
@@ -397,7 +397,7 @@ int32 TextStream::readToken(uint8 mode, char *dest) {
 	int32 count = 0;
 	int32 limit;
 	char *out = dest;
-	uint8 c = 0;
+	uint8 character = 0;
 	uint8 next = 0;
 	uint8 escape = 0;
 
@@ -419,21 +419,21 @@ int32 TextStream::readToken(uint8 mode, char *dest) {
 		return -9;
 
 	while (true) {
-		_readFn(this, &c, 1);
+		_readFn(this, &character, 1);
 
 		if ((_flags & kTextQuoted) == 0) {
-			while ((_flags & kTextComments) != 0 && c == '/') {
+			while ((_flags & kTextComments) != 0 && character == '/') {
 				_readFn(this, &next, 1);
 
 				if (next == '*') {
 					if (!skipUntil(mode, "*/"))
 						return -4;
 
-					_readFn(this, &c, 1);
+					_readFn(this, &character, 1);
 					continue;
 				}
 
-				if (next == c) {
+				if (next == character) {
 					if (!skipUntil(0, "\n"))
 						return -2;
 
@@ -442,7 +442,7 @@ int32 TextStream::readToken(uint8 mode, char *dest) {
 						return -3;
 					}
 
-					_readFn(this, &c, 1);
+					_readFn(this, &character, 1);
 					continue;
 				}
 
@@ -450,7 +450,7 @@ int32 TextStream::readToken(uint8 mode, char *dest) {
 				break;
 			}
 
-			switch (c) {
+			switch (character) {
 			case 10:
 			case 13:
 				if (mode != 0 && count == 0) {
@@ -467,7 +467,7 @@ int32 TextStream::readToken(uint8 mode, char *dest) {
 				if (count != 0) {
 					_pending = 0;
 
-					if (c == 10)
+					if (character == 10)
 						_pending = 1;
 
 					*out = 0;
@@ -484,7 +484,7 @@ int32 TextStream::readToken(uint8 mode, char *dest) {
 				if (count++ >= limit)
 					return -7;
 
-				*out++ = (char)c;
+				*out++ = (char)character;
 
 				if (_atEndFn(this)) {
 					_pending = 0;
@@ -495,33 +495,33 @@ int32 TextStream::readToken(uint8 mode, char *dest) {
 				break;
 			}
 		} else {
-			if (c == '"') {
+			if (character == '"') {
 				*out = 0;
 				return count + 1;
 			}
 
-			if (c == '\\' && (_flags & kTextEscapes) != 0) {
+			if (character == '\\' && (_flags & kTextEscapes) != 0) {
 				_readFn(this, &escape, 1);
 
 				switch (escape) {
 				case '"':
-					c = '"';
+					character = '"';
 					break;
 
 				case '\\':
-					c = '\\';
+					character = '\\';
 					break;
 
 				case 'n':
-					c = 10;
+					character = 10;
 					break;
 
 				case 't':
-					c = 9;
+					character = 9;
 					break;
 
 				default:
-					c = '/';
+					character = '/';
 					break;
 				}
 			}
@@ -529,7 +529,7 @@ int32 TextStream::readToken(uint8 mode, char *dest) {
 			if (count++ >= limit)
 				return -8;
 
-			*out++ = (char)c;
+			*out++ = (char)character;
 
 			if (_atEndFn(this)) {
 				_pending = 0;
@@ -843,8 +843,6 @@ int32 TextStream::getToken(int32 mode, char *dest) {
 			if (first == _context->_macroCharDollar) {
 				if (_context->_macroDebug)
 					warning("string_op: %s", dest);
-
-				_context->processStringOp();
 			}
 
 			break;
@@ -930,16 +928,16 @@ bool TextStream::matchWildcard(const char *pattern, const char *subject) {
 	const char *str = subject;
 	const char *found;
 	char segment[1024];
-	char c;
+	char character;
 	int32 length;
 
 	while (true) {
 		while (true) {
 			while (true) {
-				c = *pat;
+				character = *pat;
 				length = 0;
 
-				if (c != '?')
+				if (character != '?')
 					break;
 
 				++pat;
@@ -953,17 +951,17 @@ bool TextStream::matchWildcard(const char *pattern, const char *subject) {
 					return *pat != 0 && *pat != '*';
 			}
 
-			if (c != '*')
+			if (character != '*')
 				break;
 
 			++pat;
 		}
 
-		if (c == 0)
+		if (character == 0)
 			break;
 
 		do {
-			if (c == 0 || c == '?')
+			if (character == 0 || character == '?')
 				break;
 
 			if (length >= 1023) {
@@ -972,11 +970,11 @@ bool TextStream::matchWildcard(const char *pattern, const char *subject) {
 			}
 
 			++pat;
-			segment[length] = c;
-			c = *pat;
+			segment[length] = character;
+			character = *pat;
 			++length;
 			segment[length] = 0;
-		} while (c != '*');
+		} while (character != '*');
 
 		found = strstr(str, segment);
 		if (found == nullptr)
@@ -1005,14 +1003,14 @@ bool TextStream::matchWildcardNoCase(const char *pattern, const char *subject) {
 	const char *found;
 	char lowered[1024];
 	char segment[1024];
-	char c;
+	char character;
 	int32 length;
 	int32 index = 0;
 
 	while (true) {
-		c = subject[index];
-		if (c >= 'A' && c <= 'Z')
-			c += 32;
+		character = subject[index];
+		if (character >= 'A' && character <= 'Z')
+			character += 32;
 
 		if (index >= 1023) {
 			warning("TextStream::matchWildcardNoCase(): subject too long");
@@ -1020,9 +1018,9 @@ bool TextStream::matchWildcardNoCase(const char *pattern, const char *subject) {
 			break;
 		}
 
-		lowered[index] = c;
+		lowered[index] = character;
 
-		if (c == 0)
+		if (character == 0)
 			break;
 
 		++index;
@@ -1033,10 +1031,10 @@ bool TextStream::matchWildcardNoCase(const char *pattern, const char *subject) {
 	while (true) {
 		while (true) {
 			while (true) {
-				c = *pat;
+				character = *pat;
 				length = 0;
 
-				if (c != '?')
+				if (character != '?')
 					break;
 
 				++pat;
@@ -1050,17 +1048,17 @@ bool TextStream::matchWildcardNoCase(const char *pattern, const char *subject) {
 					return *pat != 0 && *pat != '*';
 			}
 
-			if (c != '*')
+			if (character != '*')
 				break;
 
 			++pat;
 		}
 
-		if (c == 0)
+		if (character == 0)
 			break;
 
 		do {
-			if (c == 0 || c == '?')
+			if (character == 0 || character == '?')
 				break;
 
 			if (length >= 1023) {
@@ -1070,14 +1068,14 @@ bool TextStream::matchWildcardNoCase(const char *pattern, const char *subject) {
 
 			++pat;
 
-			if (c >= 'A' && c <= 'Z')
-				c += 32;
+			if (character >= 'A' && character <= 'Z')
+				character += 32;
 
-			segment[length] = c;
-			c = *pat;
+			segment[length] = character;
+			character = *pat;
 			++length;
 			segment[length] = 0;
-		} while (c != '*');
+		} while (character != '*');
 
 		found = strstr(str, segment);
 		if (found == nullptr)
@@ -1100,13 +1098,13 @@ bool TextStream::matchWildcardNoCase(const char *pattern, const char *subject) {
 	return false;
 }
 
-bool TextStream::charInSet(char c, const char *set) {
+bool TextStream::charInSet(char character, const char *set) {
 	const char *current = set;
 
 	if (*current == 0)
 		return false;
 
-	while (c != *current) {
+	while (character != *current) {
 		++current;
 
 		if (*current == 0)
@@ -1171,7 +1169,7 @@ TextStreamContext::TextStreamContext(TextFileSource *fileSource) : _fileSource(f
 	_macroCharHash = '#';
 	_macroCharDollar = '$';
 	_maxMacroParams = kMaxMacroParams;
-	_macroOption5 = 128;
+	_macroSpareOption = 128;
 	memset(_firstTokenBuffer, 0, sizeof(_firstTokenBuffer));
 }
 
@@ -1209,7 +1207,7 @@ void TextStreamContext::resetMacroState() {
 	_macroCharHash = '#';
 	_macroCharDollar = '$';
 	_maxMacroParams = kMaxMacroParams;
-	_macroOption5 = 128;
+	_macroSpareOption = 128;
 
 	while (macro != nullptr) {
 		next = macro->next;
@@ -1260,10 +1258,10 @@ int32 TextStreamContext::setMacroOption(int32 which, int32 value) {
 		break;
 
 	case 5:
-		result = _macroOption5;
+		result = _macroSpareOption;
 
 		if (value >= 0)
-			_macroOption5 = value;
+			_macroSpareOption = value;
 
 		break;
 
@@ -1321,8 +1319,7 @@ bool TextStreamContext::processMacroCommand(TextStream *stream, char *token) {
 		if (strlen(text) >= sizeof(macro->name))
 			warning("TextStreamContext::processMacroCommand(): macro name '%s' truncated", text);
 
-		strncpy(macro->name, text, sizeof(macro->name) - 1);
-		macro->name[sizeof(macro->name) - 1] = 0;
+		Common::strlcpy(macro->name, text, sizeof(macro->name));
 		macro->paramCount = 0;
 
 		if (_maxMacroParams <= 0) {
@@ -1349,8 +1346,7 @@ bool TextStreamContext::processMacroCommand(TextStream *stream, char *token) {
 			if (strlen(argument) >= sizeof(macro->params[0]))
 				warning("TextStreamContext::processMacroCommand(): parameter '%s' truncated", argument);
 
-			strncpy(macro->params[macro->paramCount], argument, sizeof(macro->params[0]) - 1);
-			macro->params[macro->paramCount][sizeof(macro->params[0]) - 1] = 0;
+			Common::strlcpy(macro->params[macro->paramCount], argument, sizeof(macro->params[0]));
 			++macro->paramCount;
 
 			if (stream->_atEndFn(stream))
@@ -1383,7 +1379,7 @@ bool TextStreamContext::processMacroCommand(TextStream *stream, char *token) {
 					break;
 
 				capacity = macro->bodyCapacity;
-				if (capacity <macro->bodyLength + added + 1) {
+				if (capacity < macro->bodyLength + added + 1) {
 					while (capacity < macro->bodyLength + added + 1)
 						capacity = (capacity / 4096 + 1) << 12;
 
@@ -1481,8 +1477,7 @@ bool TextStreamContext::processMacroCommand(TextStream *stream, char *token) {
 				if (strlen(text) >= sizeof(frame->params[0]))
 					warning("TextStreamContext::processMacroCommand(): argument '%s' truncated", text);
 
-				strncpy(frame->params[index], text, sizeof(frame->params[0]) - 1);
-				frame->params[index][sizeof(frame->params[0]) - 1] = 0;
+				Common::strlcpy(frame->params[index], text, sizeof(frame->params[0]));
 			}
 
 			if (_macroDebug)
@@ -1565,10 +1560,6 @@ bool TextStreamContext::substituteMacroParam(TextStream *stream, char *token) {
 	}
 
 	memcpy(token, frame->params[index], strlen(frame->params[index]) + 1);
-	return true;
-}
-
-bool TextStreamContext::processStringOp() {
 	return true;
 }
 

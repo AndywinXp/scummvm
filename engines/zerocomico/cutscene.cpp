@@ -39,10 +39,6 @@
 
 namespace ZeroComico {
 
-namespace {
-
-const int kCameraFieldOfView = 1111490560;
-const int kKeyDownMask = 0x80;
 const int kKeyActionCount = 41;
 const int kKeyActionInterface = 34;
 const int kKeyActionSkip = 36;
@@ -80,9 +76,9 @@ enum CutEventType {
 	kEventEnvSound = 13
 };
 
-bool hasEventSlot(Cut *cut) {
-	if (cut->eventCount >= Cut::kMaxEvents) {
-		warning("Cut::parseEvents(): cut %s has more than %d events", cut->name, (int)Cut::kMaxEvents);
+static bool hasEventSlot(Cut *cut) {
+	if (cut->_eventCount >= Cut::kMaxEvents) {
+		warning("Cut::parseEvents(): cut %s has more than %d events", cut->_name, (int)Cut::kMaxEvents);
 
 		return false;
 	}
@@ -90,7 +86,7 @@ bool hasEventSlot(Cut *cut) {
 	return true;
 }
 
-void copyEventText(char *destination, uint32 size, const char *source) {
+static void copyEventText(char *destination, uint32 size, const char *source) {
 	if (strlen(source) >= size) {
 		warning("Cut::parseEvents(): text '%s' does not fit in %u bytes", source, size);
 	}
@@ -98,15 +94,15 @@ void copyEventText(char *destination, uint32 size, const char *source) {
 	Common::strlcpy(destination, source, size);
 }
 
-int defaultMusicVolume() {
-	return (int)(int64)g_engine->audioManager->classVolumeDefault[0];
+static int defaultMusicVolume(ZeroComicoEngine *engine) {
+	return (int)(int64)engine->_audioManager->_classVolumeDefault[0];
 }
 
-bool readEventToken(TextStream *stream, char *buffer) {
+static bool readEventToken(ZeroComicoEngine *engine, TextStream *stream, char *buffer) {
 	int32 result = stream->getToken(buffer);
 
 	if (result < 0) {
-		g_engine->debugLog->logError("Errore nel parsing %d", result);
+		engine->_debugLog->logError("Errore nel parsing %d", result);
 
 		return false;
 	}
@@ -114,60 +110,58 @@ bool readEventToken(TextStream *stream, char *buffer) {
 	return true;
 }
 
-} // End of anonymous namespace
-
-CameraSystem::CameraSystem(ZeroComicoEngine *owner) : engine(owner), spotCameraPreviousValid(false), orbitCameraAngle(0.0f) {
+CameraSystem::CameraSystem(ZeroComicoEngine *owner) : _engine(owner), _spotCameraPreviousValid(false), _orbitCameraAngle(0.0f) {
 }
 
 int CameraSystem::updateVisibleZones() {
-	World *world = &engine->world;
-	Scene *scene = world->scene;
+	World *world = &_engine->_world;
+	Scene *scene = world->_scene;
 	Vec3 cameraPosition;
 	Vec3 eye;
 	Vec3 target;
 	Vec3 fieldOfView;
 	bool changed = false;
 
-	if (!world->currentCameraEntity) {
+	if (!world->_currentCameraEntity) {
 		return 1;
 	}
 
-	world->currentCameraEntity->getVector(&cameraPosition, 0);
+	world->_currentCameraEntity->getVector(&cameraPosition, 0);
 
-	for (NamedNode *node = world->currentRoom->portals.first; node; node = node->next) {
+	for (NamedNode *node = world->_currentRoom->_portals._first; node; node = node->_next) {
 		Portal *portal = static_cast<Portal *>(node);
 
-		world->currentCameraEntity->getVector(&eye, 0);
-		world->currentCameraEntity->getVector(&target, 1);
-		world->currentCameraEntity->getVector(&fieldOfView, 7);
-		portal->unk78 = portal->isVisibleFrom(eye.x, eye.y, eye.z, target.x, target.y, target.z, fieldOfView.x);
+		world->_currentCameraEntity->getVector(&eye, 0);
+		world->_currentCameraEntity->getVector(&target, 1);
+		world->_currentCameraEntity->getVector(&fieldOfView, 7);
+		portal->_visible = portal->isVisibleFrom(eye._x, eye._y, eye._z, target._x, target._y, target._z, fieldOfView._x);
 
-		if (portal->unk78) {
-			if (!portal->crossed) {
+		if (portal->_visible) {
+			if (!portal->_crossed) {
 				changed = true;
-				portal->crossed = 1;
+				portal->_crossed = 1;
 			}
-		} else if (portal->crossed) {
+		} else if (portal->_crossed) {
 			changed = true;
-			portal->crossed = 0;
+			portal->_crossed = 0;
 		}
 	}
 
 	if (changed) {
 		scene->resetTransient();
-		world->enterRoom(world->currentRoom, 1);
+		world->enterRoom(world->_currentRoom, 1);
 
-		for (NamedNode *node = world->currentRoom->portals.first; node; node = node->next) {
+		for (NamedNode *node = world->_currentRoom->_portals._first; node; node = node->_next) {
 			Portal *portal = static_cast<Portal *>(node);
 
-			if (portal->crossed) {
-				scene->showSet(portal->set);
+			if (portal->_crossed) {
+				scene->showSet(portal->_set);
 
-				for (NamedNode *other = world->characters.first; other; other = other->next) {
+				for (NamedNode *other = world->_characters._first; other; other = other->_next) {
 					Character *character = static_cast<Character *>(other);
 
-					if (character->room && scumm_stricmp(character->room->name, portal->targetRoomName) == 0 && (character->flags & kCharacterAliveFlag) != 0) {
-						scene->show(character->entity, 1);
+					if (character->_room && scumm_stricmp(character->_room->_name, portal->_targetRoomName) == 0 && (character->_flags & kCharacterAliveFlag) != 0) {
+						scene->show(character->_entity, 1);
 					}
 				}
 			}
@@ -177,16 +171,16 @@ int CameraSystem::updateVisibleZones() {
 	return 1;
 }
 
-void CameraSystem::spotCameraStep(void *userData, float *, float *, float *matrix, float *, int, int) {
+void CameraSystem::spotCameraStep(void *userData, float *parentMatrix, float *parentPosition, float *matrix, float *position, int time, int frames) {
 	Interface *inventoryInterface = static_cast<Interface *>(userData);
 	Matrix3 rotation;
 
-	rotation.fromEuler(0.0f, inventoryInterface->startAngle, 0.0f);
+	rotation.fromEuler(0.0f, inventoryInterface->_startAngle, 0.0f);
 	reinterpret_cast<Matrix3 *>(matrix)->multiply(reinterpret_cast<Matrix3 *>(matrix), &rotation);
 }
 
-void CameraSystem::orbitCameraStep(void *userData, float *, float *parentPosition, float *matrix, float *position, int, int) {
-	CameraSystem *cameraSystem = g_engine->cameraSystem;
+void CameraSystem::orbitCameraStep(void *userData, float *parentMatrix, float *parentPosition, float *matrix, float *position, int time, int frames) {
+	CameraSystem *cameraSystem = g_engine->_cameraSystem;
 	GameObject *object = static_cast<GameObject *>(userData);
 	Vec3 scaled;
 	Matrix3 scaling;
@@ -198,73 +192,71 @@ void CameraSystem::orbitCameraStep(void *userData, float *, float *parentPositio
 		position[2] = parentPosition[2];
 	}
 
-	Vec3::scale(&scaled, &object->size, 1000.0f);
-	scaling.setDiagonal(scaled.x, scaled.y, scaled.z);
-	rotation.fromEuler(-cameraSystem->orbitCameraAngle, cameraSystem->orbitCameraAngle, -cameraSystem->orbitCameraAngle);
+	Vec3::scale(&scaled, &object->_size, 1000.0f);
+	scaling.setDiagonal(scaled._x, scaled._y, scaled._z);
+	rotation.fromEuler(-cameraSystem->_orbitCameraAngle, cameraSystem->_orbitCameraAngle, -cameraSystem->_orbitCameraAngle);
 	scaling.multiply(&scaling, &rotation);
 	reinterpret_cast<Matrix3 *>(matrix)->multiply(reinterpret_cast<Matrix3 *>(matrix), &scaling);
-	cameraSystem->orbitCameraAngle = (float)((double)cameraSystem->orbitCameraAngle + 0.005235987755982988);
+	cameraSystem->_orbitCameraAngle = (float)((double)cameraSystem->_orbitCameraAngle + 0.005235987755982988);
 }
 
-CutEvent::CutEvent() : type(0), param(0), speechEntries(nullptr), sample(nullptr), frame(0), buffer(nullptr) {
-	text[0] = 0;
+CutEvent::CutEvent() : _type(0), _param(0), _speechEntries(nullptr), _sample(nullptr), _frame(0), _buffer(nullptr) {
+	_text[0] = 0;
 }
 
 CutEvent::~CutEvent() {
-	if (buffer) {
-		delete[] static_cast<char *>(buffer);
-		buffer = nullptr;
+	if (_buffer) {
+		delete[] static_cast<char *>(_buffer);
+		_buffer = nullptr;
 	}
 }
 
-Cut::Cut() : mode(kModeNormal), flags(0), currentEvent(0), eventCount(0), tick(0), unk40(0), cameraEventCount(0), paused(0), bodySet(nullptr), mainBody(nullptr), hiddenEntity(nullptr), replacementEntity(nullptr) {
-	memset(unk205C, 0, sizeof(unk205C));
-	pathName[0] = 0;
+Cut::Cut(ZeroComicoEngine *engine) : _engine(engine), _mode(kModeNormal), _flags(0), _currentEvent(0), _eventCount(0), _tick(0), _cameraEventCount(0), _paused(0), _bodySet(nullptr), _mainBody(nullptr), _hiddenEntity(nullptr), _replacementEntity(nullptr) {
+	_pathName[0] = 0;
 
 	for (int i = 0; i < kMaxEvents; ++i) {
-		events[i].type = 0;
-		memset(events[i].text, 0, sizeof(events[i].text));
-		events[i].param = 0;
-		events[i].speechEntries = nullptr;
-		events[i].sample = nullptr;
-		events[i].frame = 0;
-		events[i].buffer = nullptr;
-		events[i].code.waitCounter = 0;
-		events[i].code.compileId = 0;
-		events[i].code.type = 0;
+		_events[i]._type = 0;
+		memset(_events[i]._text, 0, sizeof(_events[i]._text));
+		_events[i]._param = 0;
+		_events[i]._speechEntries = nullptr;
+		_events[i]._sample = nullptr;
+		_events[i]._frame = 0;
+		_events[i]._buffer = nullptr;
+		_events[i]._code._waitCounter = 0;
+		_events[i]._code._compileId = 0;
+		_events[i]._code._type = 0;
 	}
 }
 
 Cut::~Cut() {
 }
 
-void Cut::loadSamples(World *) {
-	ZeroComicoEngine *engine = g_engine;
+void Cut::loadSamples() {
 	char buffer[1024];
 
-	if ((flags & kFlagSamplesLoaded) != 0) {
+	if ((_flags & kFlagSamplesLoaded) != 0) {
 		return;
 	}
 
-	for (int i = 0; i < eventCount; ++i) {
-		CutEvent *event = &events[i];
+	for (int i = 0; i < _eventCount; ++i) {
+		CutEvent *event = &_events[i];
 
-		switch (event->type) {
+		switch (event->_type) {
 		case kEventPlaySample:
 		case kEventLoopSample:
-			snprintf(buffer, sizeof(buffer), "%s.mp3", event->text);
-			event->sample = engine->audioManager->loadSample(buffer, "sound", 1);
+			snprintf(buffer, sizeof(buffer), "%s.mp3", event->_text);
+			event->_sample = _engine->_audioManager->loadSample(buffer, "sound", 1);
 			break;
 
 		case kEventStopSample:
-			snprintf(buffer, sizeof(buffer), "%s.mp3", event->text);
-			event->sample = engine->audioManager->findSample(buffer, 1);
+			snprintf(buffer, sizeof(buffer), "%s.mp3", event->_text);
+			event->_sample = _engine->_audioManager->findSample(buffer, 1);
 			break;
 
 		case kEventPlayText:
-			event->speechEntries = nullptr;
-			engine->speech->getTextSample(event->text, static_cast<uint8 *>(event->buffer), &event->speechEntries, 1);
-			event->sample = nullptr;
+			event->_speechEntries = nullptr;
+			_engine->_speech->getTextSample(event->_text, static_cast<uint8 *>(event->_buffer), &event->_speechEntries, 1);
+			event->_sample = nullptr;
 			break;
 
 		default:
@@ -272,51 +264,50 @@ void Cut::loadSamples(World *) {
 		}
 	}
 
-	flags |= kFlagSamplesLoaded;
+	_flags |= kFlagSamplesLoaded;
 }
 
-void Cut::unloadSamples(World *) {
-	ZeroComicoEngine *engine = g_engine;
+void Cut::unloadSamples() {
 	char buffer[1024];
 
-	if ((flags & kFlagSamplesLoaded) == 0) {
+	if ((_flags & kFlagSamplesLoaded) == 0) {
 		return;
 	}
 
-	for (int i = 0; i < eventCount; ++i) {
-		int eventType = events[i].type;
+	for (int i = 0; i < _eventCount; ++i) {
+		int eventType = _events[i]._type;
 
 		if (eventType == kEventPlaySample || eventType == kEventLoopSample) {
-			snprintf(buffer, sizeof(buffer), "%s.mp3", events[i].text);
-			engine->audioManager->unloadSample(buffer, 1);
+			snprintf(buffer, sizeof(buffer), "%s.mp3", _events[i]._text);
+			_engine->_audioManager->unloadSample(buffer, 1);
 		} else if (eventType == kEventPlayText) {
-			engine->speech->freeEntryList(events[i].speechEntries);
-			events[i].speechEntries = nullptr;
+			_engine->_speech->freeEntryList(_events[i]._speechEntries);
+			_events[i]._speechEntries = nullptr;
 		}
 	}
 
-	flags &= ~kFlagSamplesLoaded;
+	_flags &= ~kFlagSamplesLoaded;
 }
 
 int Cut::close(World *world) {
-	unloadSamples(world);
+	unloadSamples();
 
-	for (int i = 0; i < eventCount; ++i) {
-		if (events[i].type == kEventPlayText) {
-			if (eventCount >= kMaxEvents) {
-				warning("Cut::close(): cut %s uses every event slot", name);
+	for (int i = 0; i < _eventCount; ++i) {
+		if (_events[i]._type == kEventPlayText) {
+			if (_eventCount >= kMaxEvents) {
+				warning("Cut::close(): cut %s uses every event slot", _name);
 
 				continue;
 			}
 
-			delete[] static_cast<char *>(events[eventCount].buffer);
-			events[eventCount].buffer = nullptr;
+			delete[] static_cast<char *>(_events[_eventCount]._buffer);
+			_events[_eventCount]._buffer = nullptr;
 		}
 	}
 
-	if (bodySet) {
-		delete bodySet;
-		bodySet = nullptr;
+	if (_bodySet) {
+		delete _bodySet;
+		_bodySet = nullptr;
 
 		return 1;
 	}
@@ -325,19 +316,17 @@ int Cut::close(World *world) {
 }
 
 int Cut::parseEvents(void *source, int fromMemory) {
-	ZeroComicoEngine *engine = g_engine;
-	DebugLog *debugLog = engine->debugLog;
-	TextStream memoryStream(engine->textContext);
+	DebugLog *debugLog = _engine->_debugLog;
+	TextStream memoryStream(_engine->_textContext);
 	TextStream *stream = &memoryStream;
 	char token[TextStream::kTokenBufferSize];
 	char value[TextStream::kTokenBufferSize];
 	bool finished = false;
 
-	eventCount = 0;
-	unk40 = 0;
-	engine->speech->trace("\n\n// CutScene %s\n", name);
-	mode = kModeNormal;
-	flags = 0;
+	_eventCount = 0;
+	_engine->_speech->trace("\n\n// CutScene %s\n", _name);
+	_mode = kModeNormal;
+	_flags = 0;
 
 	if (fromMemory) {
 		stream->openMemory(static_cast<const char *>(source), -1);
@@ -347,20 +336,20 @@ int Cut::parseEvents(void *source, int fromMemory) {
 
 	while (!finished && stream->getToken(token) >= 0) {
 		if (scumm_stricmp(token, "normal") == 0) {
-			mode = kModeNormal;
+			_mode = kModeNormal;
 
 			continue;
 		}
 
 		if (scumm_stricmp(token, "noskip") == 0) {
-			flags |= kFlagCode;
+			_flags |= kFlagCode;
 
 			continue;
 		}
 
 		if (scumm_stricmp(token, "open") == 0) {
-			flags |= kFlagCode;
-			mode = kModeOpen;
+			_flags |= kFlagCode;
+			_mode = kModeOpen;
 
 			continue;
 		}
@@ -379,14 +368,14 @@ int Cut::parseEvents(void *source, int fromMemory) {
 			return 0;
 		}
 
-		CutEvent *event = &events[eventCount];
+		CutEvent *event = &_events[_eventCount];
 
 		if (scumm_stricmp(token, "play_text") == 0 || scumm_stricmp(token, "text") == 0) {
-			flags |= kFlagText;
-			event->type = kEventPlayText;
-			stream->readInt(&event->frame, 0);
+			_flags |= kFlagText;
+			event->_type = kEventPlayText;
+			stream->readInt(&event->_frame, 0);
 
-			if (!readEventToken(stream, event->text) || !readEventToken(stream, value)) {
+			if (!readEventToken(_engine, stream, event->_text) || !readEventToken(_engine, stream, value)) {
 				return 0;
 			}
 
@@ -396,131 +385,131 @@ int Cut::parseEvents(void *source, int fromMemory) {
 				char *text = new char[length + 50];
 
 				Common::strlcpy(text, value, length + 50);
-				event->buffer = text;
+				event->_buffer = text;
 			}
 
-			engine->speech->registerText(event->text, static_cast<char *>(event->buffer));
-			++eventCount;
+			_engine->_speech->registerText(event->_text, static_cast<char *>(event->_buffer));
+			++_eventCount;
 		} else if (scumm_stricmp(token, "stop_text") == 0) {
-			event->type = kEventStopText;
-			stream->readInt(&event->frame, 0);
+			event->_type = kEventStopText;
+			stream->readInt(&event->_frame, 0);
 
-			if (!readEventToken(stream, event->text)) {
+			if (!readEventToken(_engine, stream, event->_text)) {
 				return 0;
 			}
 
-			++eventCount;
+			++_eventCount;
 		} else if (scumm_stricmp(token, "fade_in") == 0) {
-			event->type = kEventFadeIn;
-			stream->readInt(&event->frame, 0);
-			stream->readInt(&event->param, 0);
-			++eventCount;
+			event->_type = kEventFadeIn;
+			stream->readInt(&event->_frame, 0);
+			stream->readInt(&event->_param, 0);
+			++_eventCount;
 		} else if (scumm_stricmp(token, "fade_out") == 0) {
-			event->type = kEventFadeOut;
-			stream->readInt(&event->frame, 0);
-			stream->readInt(&event->param, 0);
-			++eventCount;
+			event->_type = kEventFadeOut;
+			stream->readInt(&event->_frame, 0);
+			stream->readInt(&event->_param, 0);
+			++_eventCount;
 		} else if (scumm_stricmp(token, "play_sample") == 0 || scumm_stricmp(token, "sample") == 0) {
-			flags |= kFlagSamples;
-			event->type = kEventPlaySample;
-			stream->readInt(&event->frame, 0);
+			_flags |= kFlagSamples;
+			event->_type = kEventPlaySample;
+			stream->readInt(&event->_frame, 0);
 
-			if (!readEventToken(stream, event->text)) {
+			if (!readEventToken(_engine, stream, event->_text)) {
 				return 0;
 			}
 
-			if (!stream->readInt(&event->param, 1)) {
-				event->param = 100;
+			if (!stream->readInt(&event->_param, 1)) {
+				event->_param = 100;
 			}
 
-			++eventCount;
+			++_eventCount;
 		} else if (scumm_stricmp(token, "loop_sample") == 0) {
-			flags |= kFlagSamples;
-			event->type = kEventLoopSample;
-			stream->readInt(&event->frame, 0);
+			_flags |= kFlagSamples;
+			event->_type = kEventLoopSample;
+			stream->readInt(&event->_frame, 0);
 
-			if (!readEventToken(stream, event->text)) {
+			if (!readEventToken(_engine, stream, event->_text)) {
 				return 0;
 			}
 
-			if (!stream->readInt(&event->param, 1)) {
-				event->param = 100;
+			if (!stream->readInt(&event->_param, 1)) {
+				event->_param = 100;
 			}
 
-			++eventCount;
+			++_eventCount;
 		} else if (scumm_stricmp(token, "stop_sample") == 0) {
-			event->type = kEventStopSample;
-			stream->readInt(&event->frame, 0);
+			event->_type = kEventStopSample;
+			stream->readInt(&event->_frame, 0);
 
-			if (!readEventToken(stream, event->text)) {
+			if (!readEventToken(_engine, stream, event->_text)) {
 				return 0;
 			}
 
-			++eventCount;
+			++_eventCount;
 		} else if (scumm_stricmp(token, "play_music") == 0 || scumm_stricmp(token, "music") == 0) {
-			event->type = kEventPlayMusic;
-			stream->readInt(&event->frame, 0);
+			event->_type = kEventPlayMusic;
+			stream->readInt(&event->_frame, 0);
 
-			if (!readEventToken(stream, value)) {
+			if (!readEventToken(_engine, stream, value)) {
 				return 0;
 			}
 
-			Common::String path = Common::String::format("%s/music/%s", engine->gamePath, value);
+			Common::String path = Common::String::format("%s/music/%s", _engine->_gamePath, value);
 
-			copyEventText(event->text, sizeof(event->text), path.c_str());
+			copyEventText(event->_text, sizeof(event->_text), path.c_str());
 
-			if (!stream->readInt(&event->param, 1)) {
-				event->param = defaultMusicVolume();
+			if (!stream->readInt(&event->_param, 1)) {
+				event->_param = defaultMusicVolume(_engine);
 			}
 
-			++eventCount;
+			++_eventCount;
 		} else if (scumm_stricmp(token, "set_music_volume") == 0 || scumm_stricmp(token, "music_volume") == 0) {
-			event->type = kEventMusicVolume;
-			stream->readInt(&event->frame, 0);
+			event->_type = kEventMusicVolume;
+			stream->readInt(&event->_frame, 0);
 
-			if (!stream->readInt(&event->param, 1)) {
-				event->param = defaultMusicVolume();
+			if (!stream->readInt(&event->_param, 1)) {
+				event->_param = defaultMusicVolume(_engine);
 			}
 
-			++eventCount;
+			++_eventCount;
 		} else if (scumm_stricmp(token, "set_envsound") == 0 || scumm_stricmp(token, "envsound") == 0) {
-			event->type = kEventEnvSound;
-			stream->readInt(&event->frame, 0);
+			event->_type = kEventEnvSound;
+			stream->readInt(&event->_frame, 0);
 
-			if (!readEventToken(stream, event->text) || !readEventToken(stream, &event->text[32])) {
+			if (!readEventToken(_engine, stream, event->_text) || !readEventToken(_engine, stream, &event->_text[32])) {
 				return 0;
 			}
 
-			stream->readInt(&event->param, 0);
-			++eventCount;
+			stream->readInt(&event->_param, 0);
+			++_eventCount;
 		} else if (scumm_stricmp(token, "execute_code") == 0 || scumm_stricmp(token, "code") == 0) {
-			flags |= kFlagCode;
-			event->type = kEventCode;
-			stream->readInt(&event->frame, 0);
-			event->code.clear();
+			_flags |= kFlagCode;
+			event->_type = kEventCode;
+			stream->readInt(&event->_frame, 0);
+			event->_code.clear();
 
-			if (!event->code.compile(stream, &engine->world, nullptr, "end", 3)) {
+			if (!event->_code.compile(stream, &_engine->_world, nullptr, "end", 3)) {
 				debugLog->fatalError("Error Compiling Code in file .cut");
 			}
 
-			++eventCount;
+			++_eventCount;
 		} else if (scumm_stricmp(token, "execute_code_render") == 0 || scumm_stricmp(token, "rcode") == 0) {
-			flags |= kFlagCode;
-			event->type = kEventRenderCode;
-			stream->readInt(&event->frame, 0);
-			event->code.clear();
+			_flags |= kFlagCode;
+			event->_type = kEventRenderCode;
+			stream->readInt(&event->_frame, 0);
+			event->_code.clear();
 
-			if (!event->code.compile(stream, &engine->world, nullptr, "end", 3)) {
+			if (!event->_code.compile(stream, &_engine->_world, nullptr, "end", 3)) {
 				debugLog->fatalError("Error Compiling Code in file .cut");
 			}
 
-			++eventCount;
+			++_eventCount;
 		} else {
-			event->type = kEventCamera;
-			copyEventText(event->text, sizeof(event->text), token);
-			stream->readInt(&event->frame, 0);
-			++cameraEventCount;
-			++eventCount;
+			event->_type = kEventCamera;
+			copyEventText(event->_text, sizeof(event->_text), token);
+			stream->readInt(&event->_frame, 0);
+			++_cameraEventCount;
+			++_eventCount;
 		}
 	}
 
@@ -528,33 +517,33 @@ int Cut::parseEvents(void *source, int fromMemory) {
 }
 
 int Cut::load3d(World *world, char *path, int skipMask) {
-	Scene *scene = world->scene;
+	Scene *scene = world->_scene;
 
-	scene->runScript("bodies_are_absolute", 0);
-	scene->runScript("bodies_are_locked", 0);
+	scene->runScript("bodies_are_absolute");
+	scene->runScript("bodies_are_locked");
 
 	if (path) {
-		g_engine->lucifer->setDataRoot(path);
+		_engine->_lucifer->setDataRoot(path);
 	}
 
-	if (!scene->loadData(pathName, (char)skipMask)) {
-		g_engine->debugLog->fatalError("Error Loading p3d&anj cutscene File %s", name);
+	if (!scene->loadData(_pathName, (char)skipMask)) {
+		_engine->_debugLog->fatalError("Error Loading p3d&anj cutscene File %s", _name);
 	}
 
-	scene->runScript("LightsAreEnabled", 0);
+	scene->runScript("LightsAreEnabled");
 
 	return 1;
 }
 
 int Cut::attachExtraLinks(Cut *cut) {
-	World *world = &g_engine->world;
+	World *world = &cut->_engine->_world;
 	int result = 0;
 
-	for (int i = 0; i < World::kMaxOverrides && world->overrideSubObjects[i].names[0][0]; ++i) {
-		OverrideSubObject *record = &world->overrideSubObjects[i];
-		Common::String bodyName = Common::String::format("%s_%s", cut->name, record->names[0]);
-		Common::String childName = Common::String::format("%s_%s", cut->name, record->names[1]);
-		Entity *target = world->scene->findEntity(record->names[3]);
+	for (int i = 0; i < World::kMaxOverrides && world->_overrideSubObjects[i].names[0][0]; ++i) {
+		OverrideSubObject *record = &world->_overrideSubObjects[i];
+		Common::String bodyName = Common::String::format("%s_%s", cut->_name, record->names[0]);
+		Common::String childName = Common::String::format("%s_%s", cut->_name, record->names[1]);
+		Entity *target = world->_scene->findEntity(record->names[3]);
 
 		if (!target) {
 			warning("Cut::attachExtraLinks(): entity %s does not exist", record->names[3]);
@@ -563,14 +552,14 @@ int Cut::attachExtraLinks(Cut *cut) {
 			continue;
 		}
 
-		if (cut->bodySet) {
-			cut->bodySet->beginIterate(0, 0);
+		if (cut->_bodySet) {
+			cut->_bodySet->beginIterate(0, 0);
 
-			for (Entity *entity = cut->bodySet->next(); entity; entity = cut->bodySet->next()) {
-				if (entity->kind != kEntityKindLight && entity->kind != kEntityKindCamera && scumm_stricmp(bodyName.c_str(), entity->getName()) == 0) {
+			for (Entity *entity = cut->_bodySet->next(); entity; entity = cut->_bodySet->next()) {
+				if (entity->_kind != kEntityKindLight && entity->_kind != kEntityKindCamera && scumm_stricmp(bodyName.c_str(), entity->getName()) == 0) {
 					entity->setChildFlags(childName.c_str(), 4, 1);
 					entity->attachChild(target, record->names[4], childName.c_str());
-					world->scene->showByName(record->names[4]);
+					world->_scene->showByName(record->names[4]);
 					target->setChildFlags(record->names[4], 4, 0);
 					target->setChildFlags(record->names[4], 2, 0);
 				}
@@ -584,11 +573,11 @@ int Cut::attachExtraLinks(Cut *cut) {
 }
 
 void Cut::detachExtraLinks() {
-	World *world = &g_engine->world;
+	World *world = &g_engine->_world;
 
-	for (int i = 0; i < World::kMaxOverrides && world->overrideSubObjects[i].names[0][0]; ++i) {
-		OverrideSubObject *record = &world->overrideSubObjects[i];
-		Entity *target = world->scene->findEntity(record->names[3]);
+	for (int i = 0; i < World::kMaxOverrides && world->_overrideSubObjects[i].names[0][0]; ++i) {
+		OverrideSubObject *record = &world->_overrideSubObjects[i];
+		Entity *target = world->_scene->findEntity(record->names[3]);
 
 		if (!target) {
 			warning("Cut::detachExtraLinks(): entity %s does not exist", record->names[3]);
@@ -602,30 +591,30 @@ void Cut::detachExtraLinks() {
 }
 
 void Cut::start(Cut *cut, ScriptInstruction *instr, int loop, int keepSpeech) {
-	ZeroComicoEngine *engine = g_engine;
-	World *world = instr->world;
-	Scene *scene = world->scene;
+	ZeroComicoEngine *engine = cut->_engine;
+	World *world = instr->_world;
+	Scene *scene = world->_scene;
 
-	engine->cutList->starting = 1;
-	engine->lucifer->setTimeScale(0.0f);
-	engine->world.scene->resetParticles();
-	engine->world.setShadowQuality(0, 0);
+	engine->_cutList->_starting = 1;
+	engine->_lucifer->setTimeScale(0.0f);
+	engine->_world._scene->resetParticles();
+	engine->_world.setShadowQuality(0, 0);
 
-	Character *character = engine->world.findCharacter(nullptr);
+	Character *character = engine->_world.findCharacter(nullptr);
 
 	if (!keepSpeech) {
 		character->stopSay();
 	}
 
-	engine->audioManager->stopClassSounds(kSoundClassCutScene);
-	cut->loadSamples(world);
+	engine->_audioManager->stopClassSounds(kSoundClassCutScene);
+	cut->loadSamples();
 
-	if (!cut->bodySet) {
-		warning("Cut::start(): cut %s has no bodies", cut->name);
+	if (!cut->_bodySet) {
+		warning("Cut::start(): cut %s has no bodies", cut->_name);
 	} else {
-		cut->bodySet->beginIterate(0, 0);
+		cut->_bodySet->beginIterate(0, 0);
 
-		for (Entity *body = cut->bodySet->next(); body; body = cut->bodySet->next()) {
+		for (Entity *body = cut->_bodySet->next(); body; body = cut->_bodySet->next()) {
 			body->setStateFlag(8, 0);
 			body->setVisibility(4, 0);
 			body->playAnim(0, loop);
@@ -633,137 +622,137 @@ void Cut::start(Cut *cut, ScriptInstruction *instr, int loop, int keepSpeech) {
 			char *bodyName = body->getName();
 			char *bareName = NamedNode::nameAfterPrefix(bodyName);
 
-			scene->entities.beginIterate(0, 0);
+			scene->_entities.beginIterate(0, 0);
 
-			for (Entity *other = scene->entities.next(); other; other = scene->entities.next()) {
+			for (Entity *other = scene->_entities.next(); other; other = scene->_entities.next()) {
 				char *otherName = other->getName();
 
-				if ((other->unk20 & kEntityCutBody) == 0 && other->testFlag(kEntityFlagReplaceable) && otherName != bodyName && scumm_stricmp(bareName, NamedNode::nameAfterPrefix(otherName)) == 0) {
+				if ((other->_cutFlags & kEntityCutBody) == 0 && other->testFlag(kEntityFlagReplaceable) && otherName != bodyName && scumm_stricmp(bareName, NamedNode::nameAfterPrefix(otherName)) == 0) {
 					scene->hide(other);
-					other->unk20 |= kEntityHiddenByCut;
+					other->_cutFlags |= kEntityHiddenByCut;
 
-					if (other == character->entity) {
-						cut->hiddenEntity = other;
-						cut->replacementEntity = body;
+					if (other == character->_entity) {
+						cut->_hiddenEntity = other;
+						cut->_replacementEntity = body;
 					}
 				}
 			}
 
 			scene->show(body, 1);
 
-			if (body->kind == kEntityKindCamera) {
-				cut->mainBody = body;
+			if (body->_kind == kEntityKindCamera) {
+				cut->_mainBody = body;
 			}
 		}
 	}
 
 	attachExtraLinks(cut);
-	cut->tick = 0;
-	cut->currentEvent = 0;
-	engine->cutRunningThisTick = 1;
-	engine->busyThisTick = 1;
-	engine->lucifer->setTimeScale(engine->gameTick->ticksPerSecond);
+	cut->_tick = 0;
+	cut->_currentEvent = 0;
+	engine->_cutRunningThisTick = 1;
+	engine->_busyThisTick = 1;
+	engine->_lucifer->setTimeScale(engine->_gameTick->_ticksPerSecond);
 }
 
 ScriptInstruction *Cut::run(Cut *cut, ScriptInstruction *instr, int repeat, int forceEnd) {
-	ZeroComicoEngine *engine = g_engine;
-	World *world = instr->world;
-	Character *character = engine->world.findCharacter(nullptr);
+	ZeroComicoEngine *engine = cut->_engine;
+	World *world = instr->_world;
+	Character *character = engine->_world.findCharacter(nullptr);
 	char command[1024];
 
 	if (!cut) {
 		warning("Cut::run(): cut scene does not exist");
 
-		return instr->next;
+		return instr->_next;
 	}
 
-	if (cut->paused) {
-		engine->cutRunningThisTick = 1;
-		engine->busyThisTick = 1;
-		engine->runningCut = cut;
+	if (cut->_paused) {
+		engine->_cutRunningThisTick = 1;
+		engine->_busyThisTick = 1;
+		engine->_runningCut = cut;
 
 		if (repeat) {
 			return instr;
 		}
 
-		return instr->next;
+		return instr->_next;
 	}
 
-	if (cut->tick < 0) {
+	if (cut->_tick < 0) {
 		return instr;
 	}
 
-	if (!cut->cameraEventCount && !cut->tick) {
-		Common::String pattern = Common::String::format("%s_*", cut->name);
-		Entity *camera = world->scene->getEntitySet(pattern.c_str(), 1, 0, nullptr);
+	if (!cut->_cameraEventCount && !cut->_tick) {
+		Common::String pattern = Common::String::format("%s_*", cut->_name);
+		Entity *camera = world->_scene->getEntitySet(pattern.c_str(), 1, 0, nullptr);
 
 		if (camera) {
-			if (world->currentCameraMode != kCameraModeScripted) {
-				engine->scriptEngine->savedCameraMode = world->currentCameraMode;
+			if (world->_currentCameraMode != kCameraModeScripted) {
+				engine->_scriptEngine->_savedCameraMode = world->_currentCameraMode;
 			}
 
-			world->currentCameraEntity = camera;
-			world->scene->setCamera(camera, kCameraFieldOfView);
+			world->_currentCameraEntity = camera;
+			world->_scene->setCamera(camera);
 			world->updateCamera(character, kCameraModeScripted);
 		}
 	}
 
-	if (cut->eventCount && cut->currentEvent < Cut::kMaxEvents && cut->tick == cut->events[cut->currentEvent].frame) {
+	if (cut->_eventCount && cut->_currentEvent < Cut::kMaxEvents && cut->_tick == cut->_events[cut->_currentEvent]._frame) {
 		bool eventsDone = false;
 
 		while (!eventsDone) {
-			CutEvent *event = &cut->events[cut->currentEvent];
+			CutEvent *event = &cut->_events[cut->_currentEvent];
 			int loopFlag = 0;
 
-			switch (event->type) {
+			switch (event->_type) {
 			case kEventCamera:
-				if (scumm_stricmp(event->text, "default") != 0) {
-					if (world->currentCameraMode != kCameraModeScripted) {
-						engine->scriptEngine->savedCameraMode = world->currentCameraMode;
+				if (scumm_stricmp(event->_text, "default") != 0) {
+					if (world->_currentCameraMode != kCameraModeScripted) {
+						engine->_scriptEngine->_savedCameraMode = world->_currentCameraMode;
 					}
 
-					world->currentCameraEntity = world->scene->findEntity(event->text);
-					world->scene->setCamera(world->currentCameraEntity, kCameraFieldOfView);
+					world->_currentCameraEntity = world->_scene->findEntity(event->_text);
+					world->_scene->setCamera(world->_currentCameraEntity);
 					world->updateCamera(character, kCameraModeScripted);
 				} else {
-					world->currentCameraMode = engine->scriptEngine->savedCameraMode;
+					world->_currentCameraMode = engine->_scriptEngine->_savedCameraMode;
 				}
 
 				break;
 
 			case kEventPlaySample:
 			case kEventLoopSample:
-				if (event->type == kEventLoopSample) {
+				if (event->_type == kEventLoopSample) {
 					loopFlag = 1;
 				}
 
-				if (event->sample) {
-					event->sample->stop();
-					event->sample->playPositioned(loopFlag, kSoundPlayClass, nullptr);
-					event->sample->setVolume((float)event->param);
+				if (event->_sample) {
+					event->_sample->stop();
+					event->_sample->playPositioned(loopFlag, kSoundPlayClass, nullptr);
+					event->_sample->setVolume((float)event->_param);
 				}
 
 				break;
 
 			case kEventStopSample:
-				if (event->sample) {
-					event->sample->stop();
+				if (event->_sample) {
+					event->_sample->stop();
 				}
 
 				break;
 
 			case kEventPlayText: {
-				Character *speaker = static_cast<Character *>(world->characters.find(event->text));
+				Character *speaker = static_cast<Character *>(world->_characters.find(event->_text));
 
-				if (speaker && event->buffer) {
-					speaker->say(static_cast<char *>(event->buffer), 0, 0, 0);
+				if (speaker && event->_buffer) {
+					speaker->say(static_cast<char *>(event->_buffer), 0, 0);
 				}
 
 				break;
 			}
 
 			case kEventStopText: {
-				Character *speaker = static_cast<Character *>(world->characters.find(event->text));
+				Character *speaker = static_cast<Character *>(world->_characters.find(event->_text));
 
 				if (speaker) {
 					speaker->stopSay();
@@ -774,50 +763,50 @@ ScriptInstruction *Cut::run(Cut *cut, ScriptInstruction *instr, int repeat, int 
 
 			case kEventFadeIn:
 				snprintf(command, sizeof(command), "Master_Color 0 0 0 255");
-				world->scene->runScript(command, 0);
-				snprintf(command, sizeof(command), "Master_Color_Fade_In %d", event->param);
-				world->scene->runScript(command, 0);
+				world->_scene->runScript(command);
+				snprintf(command, sizeof(command), "Master_Color_Fade_In %d", event->_param);
+				world->_scene->runScript(command);
 				break;
 
 			case kEventFadeOut:
 				snprintf(command, sizeof(command), "Master_Color 255 255 255 255");
-				world->scene->runScript(command, 0);
-				snprintf(command, sizeof(command), "Master_Color_Fade_Out %d", event->param);
-				world->scene->runScript(command, 0);
+				world->_scene->runScript(command);
+				snprintf(command, sizeof(command), "Master_Color_Fade_Out %d", event->_param);
+				world->_scene->runScript(command);
 				break;
 
 			case kEventCode: {
 				ScriptInstruction thread;
 
-				thread.next = event->code.first;
-				engine->scriptEngine->forkThread(&thread, engine->scriptEngine->normalThreads, event->code.last);
+				thread._next = event->_code._first;
+				engine->_scriptEngine->forkThread(&thread, engine->_scriptEngine->_normalThreads, event->_code._last);
 				break;
 			}
 
 			case kEventRenderCode: {
 				ScriptInstruction thread;
 
-				thread.next = event->code.first;
-				engine->scriptEngine->forkThread(&thread, engine->scriptEngine->renderThreads, event->code.last);
+				thread._next = event->_code._first;
+				engine->_scriptEngine->forkThread(&thread, engine->_scriptEngine->_renderThreads, event->_code._last);
 				break;
 			}
 
 			case kEventPlayMusic:
-				engine->audioManager->setMusic(event->text, (float)event->param, 0);
+				engine->_audioManager->setMusic(event->_text, (float)event->_param, 0);
 				break;
 
 			case kEventMusicVolume:
-				engine->audioManager->setMusic(nullptr, (float)event->param, 0);
+				engine->_audioManager->setMusic(nullptr, (float)event->_param, 0);
 				break;
 
 			case kEventEnvSound: {
-				Room *room = static_cast<Room *>(world->rooms.find(event->text));
+				Room *room = static_cast<Room *>(world->_rooms.find(event->_text));
 
 				if (room) {
-					EnvSound *envSound = room->soundSet.findEnvSound(&event->text[32]);
+					EnvSound *envSound = room->_soundSet.findEnvSound(&event->_text[32]);
 
 					if (envSound) {
-						envSound->setEnabled(event->param);
+						envSound->setEnabled(event->_param);
 					}
 				}
 
@@ -828,143 +817,140 @@ ScriptInstruction *Cut::run(Cut *cut, ScriptInstruction *instr, int repeat, int 
 				break;
 			}
 
-			if (++cut->currentEvent >= cut->eventCount || cut->currentEvent >= Cut::kMaxEvents || cut->tick != cut->events[cut->currentEvent].frame) {
+			if (++cut->_currentEvent >= cut->_eventCount || cut->_currentEvent >= Cut::kMaxEvents || cut->_tick != cut->_events[cut->_currentEvent]._frame) {
 				eventsDone = true;
 			}
 		}
 	}
 
-	++cut->tick;
-	engine->cutRunningThisTick = 1;
-	engine->busyThisTick = 1;
-	engine->runningCut = cut;
+	++cut->_tick;
+	engine->_cutRunningThisTick = 1;
+	engine->_busyThisTick = 1;
+	engine->_runningCut = cut;
 
 	int skipped = 0;
 
-	if (!engine->cutList->starting && cut->mode != Cut::kModeOpen && engine->skipPressed && (cut->flags & Cut::kFlagCode) == 0) {
+	if (!engine->_cutList->_starting && cut->_mode != Cut::kModeOpen && engine->_skipPressed && (cut->_flags & Cut::kFlagCode) == 0) {
 		skipped = 1;
-		engine->skipPressed = 0;
+		engine->_skipPressed = 0;
 	}
 
 	int animStatus = 0;
 
-	if (cut->mainBody) {
-		animStatus = cut->mainBody->getAnimStatus();
+	if (cut->_mainBody) {
+		animStatus = cut->_mainBody->getAnimStatus();
 	} else {
-		warning("Cut::run(): cut %s has no camera body", cut->name);
+		warning("Cut::run(): cut %s has no camera body", cut->_name);
 	}
 
 	if ((animStatus != kAnimStatusPlaying && animStatus != kAnimStatusLooping) || forceEnd || skipped) {
-		engine->lucifer->setTimeScale(0.0f);
-		world->currentCameraMode = engine->scriptEngine->savedCameraMode;
+		engine->_lucifer->setTimeScale(0.0f);
+		world->_currentCameraMode = engine->_scriptEngine->_savedCameraMode;
 
-		if (cut->bodySet) {
-			cut->bodySet->beginIterate(0, 0);
+		if (cut->_bodySet) {
+			cut->_bodySet->beginIterate(0, 0);
 		}
 
-		for (Entity *body = cut->bodySet ? cut->bodySet->next() : nullptr; body; body = cut->bodySet->next()) {
-			world->scene->entities.beginIterate(0, 0);
+		for (Entity *body = cut->_bodySet ? cut->_bodySet->next() : nullptr; body; body = cut->_bodySet->next()) {
+			world->_scene->_entities.beginIterate(0, 0);
 
-			for (Entity *other = world->scene->entities.next(); other; other = world->scene->entities.next()) {
-				if ((other->unk20 & kEntityCutBody) == 0 && (other->unk20 & kEntityHiddenByCut) != 0) {
-					other->unk20 &= ~kEntityHiddenByCut;
+			for (Entity *other = world->_scene->_entities.next(); other; other = world->_scene->_entities.next()) {
+				if ((other->_cutFlags & kEntityCutBody) == 0 && (other->_cutFlags & kEntityHiddenByCut) != 0) {
+					other->_cutFlags &= ~kEntityHiddenByCut;
 
-					if (cut->mode == Cut::kModeNormal) {
-						world->scene->show(other, 1);
-					} else if (cut->mode == Cut::kModeOpen) {
-						character->room->backgroundSet->removeEntity(other);
+					if (cut->_mode == Cut::kModeNormal) {
+						world->_scene->show(other, 1);
+					} else if (cut->_mode == Cut::kModeOpen) {
+						character->_room->_backgroundSet->removeEntity(other);
 
-						for (NamedNode *node = character->room->unk44.first; node; node = node->next) {
-							static_cast<EntitySet *>(node->payload)->removeEntity(other);
+						for (NamedNode *node = character->_room->_incomingPortals._first; node; node = node->_next) {
+							static_cast<EntitySet *>(node->_payload)->removeEntity(other);
 						}
 					}
 				}
 			}
 
-			if (cut->mode == Cut::kModeNormal) {
-				world->scene->hide(body);
-			} else if (cut->mode == Cut::kModeOpen) {
-				if (body == cut->replacementEntity) {
-					world->scene->show(cut->hiddenEntity, 1);
-					world->scene->hide(body);
-				} else if (body->testFlag(kEntityFlagLinked) && body->isLinkedTo(cut->replacementEntity)) {
-					world->scene->hide(body);
+			if (cut->_mode == Cut::kModeNormal) {
+				world->_scene->hide(body);
+			} else if (cut->_mode == Cut::kModeOpen) {
+				if (body == cut->_replacementEntity) {
+					world->_scene->show(cut->_hiddenEntity, 1);
+					world->_scene->hide(body);
+				} else if (body->testFlag(kEntityFlagLinked) && body->isLinkedTo(cut->_replacementEntity)) {
+					world->_scene->hide(body);
 				} else {
-					character->room->backgroundSet->add(body);
+					character->_room->_backgroundSet->add(body);
 
-					for (NamedNode *node = character->room->unk44.first; node; node = node->next) {
-						static_cast<EntitySet *>(node->payload)->add(body);
+					for (NamedNode *node = character->_room->_incomingPortals._first; node; node = node->_next) {
+						static_cast<EntitySet *>(node->_payload)->add(body);
 					}
 				}
 			}
 		}
 
-		if (cut->mode == Cut::kModeNormal) {
-			character->pushing = 0;
-		} else if (cut->mode == Cut::kModeOpen) {
-			character->setPlace(character->room);
-			character->pushing = 0;
+		if (cut->_mode == Cut::kModeNormal) {
+			character->_pushing = 0;
+		} else if (cut->_mode == Cut::kModeOpen) {
+			character->setPlace(character->_room);
+			character->_pushing = 0;
 		}
 
 		if (skipped) {
 			snprintf(command, sizeof(command), "Master_Color 0 0 0 255");
-			world->scene->runScript(command, 0);
+			world->_scene->runScript(command);
 			snprintf(command, sizeof(command), "Master_Color_Fade_In 25");
-			world->scene->runScript(command, 0);
+			world->_scene->runScript(command);
 		}
 
-		if ((cut->flags & Cut::kFlagText) != 0) {
+		if ((cut->_flags & Cut::kFlagText) != 0) {
 			world->stopAllSay();
-			engine->audioManager->stopClassSounds(kSoundClassSpeech);
-			engine->audioManager->stopClassSounds(kSoundClassCutScene);
+			engine->_audioManager->stopClassSounds(kSoundClassSpeech);
+			engine->_audioManager->stopClassSounds(kSoundClassCutScene);
 		}
 
 		Cut::detachExtraLinks();
-		cut->unloadSamples(world);
+		cut->unloadSamples();
 		world->reapplyShadowQuality();
-		engine->lucifer->setTimeScale(engine->gameTick->ticksPerSecond);
+		engine->_lucifer->setTimeScale(engine->_gameTick->_ticksPerSecond);
 
-		return instr->next;
+		return instr->_next;
 	}
 
-	if (cut->tick >= 1 && engine->cutList->starting == 1) {
-		engine->lucifer->setTimeScale(engine->gameTick->ticksPerSecond);
-		engine->cutList->starting = 0;
+	if (cut->_tick >= 1 && engine->_cutList->_starting == 1) {
+		engine->_lucifer->setTimeScale(engine->_gameTick->_ticksPerSecond);
+		engine->_cutList->_starting = 0;
 	}
 
 	if (repeat) {
 		return instr;
 	}
 
-	return instr->next;
+	return instr->_next;
 }
 
-CutList::CutList() : starting(0) {
+CutList::CutList(ZeroComicoEngine *engine) : _engine(engine), _starting(0) {
 }
 
 int CutList::clear(World *world) {
 	Cut *next;
 
-	for (Cut *cut = static_cast<Cut *>(list.first); cut; cut = next) {
-		next = static_cast<Cut *>(cut->next);
+	for (Cut *cut = static_cast<Cut *>(_list._first); cut; cut = next) {
+		next = static_cast<Cut *>(cut->_next);
 		cut->close(world);
 		delete cut;
 	}
 
-	list.clear();
-	list.count = 0;
-	list.unk4 = 0;
-	list.first = nullptr;
-	list.last = nullptr;
-	list.buffer = nullptr;
+	_list.clear();
+	_list._count = 0;
+	_list._first = nullptr;
+	_list._last = nullptr;
 
 	return 1;
 }
 
 int CutList::loadFile(World *world, char *source, int fromMemory, int loadNow) {
-	ZeroComicoEngine *engine = g_engine;
-	Scene *scene = world->scene;
-	TextStream memoryStream(engine->textContext);
+	Scene *scene = world->_scene;
+	TextStream memoryStream(_engine->_textContext);
 	TextStream *stream = &memoryStream;
 	char token[TextStream::kTokenBufferSize];
 	char value[TextStream::kTokenBufferSize];
@@ -974,7 +960,7 @@ int CutList::loadFile(World *world, char *source, int fromMemory, int loadNow) {
 	if (fromMemory) {
 		stream->openMemory(source, -1);
 	} else if (!stream->open(source)) {
-		return engine->debugLog->logError("e3d: Cant open %s script!", source);
+		return _engine->_debugLog->logError("e3d: Cant open %s script!", source);
 	}
 
 	while (!finished && stream->getToken(token) >= 0) {
@@ -988,7 +974,7 @@ int CutList::loadFile(World *world, char *source, int fromMemory, int loadNow) {
 			longPrefix = true;
 		} else if (scumm_stricmp(token, "engine3d:") == 0 || scumm_stricmp(token, "script:") == 0) {
 			stream->getToken(value);
-			scene->runScript(value, 0);
+			scene->runScript(value);
 		} else {
 			char fullName[256];
 			char cutName[256];
@@ -1016,13 +1002,13 @@ int CutList::loadFile(World *world, char *source, int fromMemory, int loadNow) {
 
 				Common::String command = Common::String::format("subprefix r%s_", prefix);
 
-				scene->runScript(command.c_str(), 0);
+				scene->runScript(command.c_str());
 			}
 
-			Cut *cut = new Cut();
+			Cut *cut = new Cut(_engine);
 
-			list.append(cut, cutName);
-			Common::strlcpy(cut->pathName, fullName, sizeof(cut->pathName));
+			_list.append(cut, cutName);
+			Common::strlcpy(cut->_pathName, fullName, sizeof(cut->_pathName));
 			cut->parseEvents(stream, 0);
 
 			if (loadNow) {
@@ -1031,40 +1017,39 @@ int CutList::loadFile(World *world, char *source, int fromMemory, int loadNow) {
 		}
 	}
 
-	scene->runScript("unsubprefix", 0);
+	scene->runScript("unsubprefix");
 	stream->close();
 
 	return 1;
 }
 
 void CutList::afterLoad(World *world) {
-	ZeroComicoEngine *engine = g_engine;
-	Scene *scene = world->scene;
+	Scene *scene = world->_scene;
 
-	for (NamedNode *node = list.first; node; node = node->next) {
+	for (NamedNode *node = _list._first; node; node = node->_next) {
 		Cut *cut = static_cast<Cut *>(node);
 
-		engine->progressCounter += 2;
+		_engine->_progressCounter += 2;
 
-		if (!cut->bodySet) {
-			Common::String pattern = Common::String::format("%s_*", cut->name);
+		if (!cut->_bodySet) {
+			Common::String pattern = Common::String::format("%s_*", cut->_name);
 			Entity *camera = nullptr;
 
-			cut->bodySet = scene->newEntitySet(1, pattern.c_str(), "createdset", 0, 0);
+			cut->_bodySet = scene->newEntitySet(1, pattern.c_str(), "createdset", 0, 0);
 
-			if (cut->bodySet) {
-				cut->bodySet->beginIterate(0, 0);
+			if (cut->_bodySet) {
+				cut->_bodySet->beginIterate(0, 0);
 
-				for (Entity *entity = cut->bodySet->next(); entity; entity = cut->bodySet->next()) {
-					if (entity->kind == kEntityKindLight && engine->verboseParsing) {
-						engine->debugLog->logDebug("WARNING: Light %s in cut scene %s", entity->getName(), cut->name);
+				for (Entity *entity = cut->_bodySet->next(); entity; entity = cut->_bodySet->next()) {
+					if (entity->_kind == kEntityKindLight && _engine->_verboseParsing) {
+						_engine->_debugLog->logDebug("WARNING: Light %s in cut scene %s", entity->getName(), cut->_name);
 					}
 
-					if (entity->kind == kEntityKindCamera) {
+					if (entity->_kind == kEntityKindCamera) {
 						camera = entity;
 					}
 
-					entity->unk20 = kEntityCutBody;
+					entity->_cutFlags = kEntityCutBody;
 				}
 			}
 
@@ -1074,118 +1059,118 @@ void CutList::afterLoad(World *world) {
 				length = camera->buildAnimTable(nullptr, nullptr, 0)->frameCount;
 			}
 
-			if (engine->verboseParsing) {
-				engine->debugLog->logWarning("Cut: %s Lenght: %d", cut->name, length);
+			if (_engine->_verboseParsing) {
+				_engine->_debugLog->logWarning("Cut: %s Lenght: %d", cut->_name, length);
 			}
 		}
 	}
 }
 
-GameTick::GameTick(ZeroComicoEngine *owner) : engine(owner), ticksPerSecond(0.0f) {
+GameTick::GameTick(ZeroComicoEngine *owner) : _engine(owner), _ticksPerSecond(0.0f) {
 }
 
-void GameTick::cameraCallback(int) {
+void GameTick::cameraCallback(int argument) {
 	ZeroComicoEngine *engine = g_engine;
-	Character *mainCharacter = engine->world.mainCharacter;
+	Character *mainCharacter = engine->_world._mainCharacter;
 
-	if (!mainCharacter->interfaceObject || !mainCharacter->interfaceObject->isOpen) {
-		engine->world.updateCamera(mainCharacter, -1);
+	if (!mainCharacter->_interfaceObject || !mainCharacter->_interfaceObject->_isOpen) {
+		engine->_world.updateCamera(mainCharacter, -1);
 	}
 }
 
-void GameTick::logicTickBeforeAnimation(int) {
+void GameTick::logicTickBeforeAnimation(int argument) {
 	ZeroComicoEngine *engine = g_engine;
-	World *world = &engine->world;
-	KeyInput *keyInput = engine->keyInput;
-	Character *mainCharacter = world->mainCharacter;
+	World *world = &engine->_world;
+	KeyInput *keyInput = engine->_keyInput;
+	Character *mainCharacter = world->_mainCharacter;
 
-	keyInput->readKeys(keyInput->keyState, engine->inputRecordMode);
+	keyInput->readKeys(keyInput->_keyState, engine->_inputRecordMode);
 
-	if ((keyInput->keyState[keyInput->actions[kKeyActionSkip].scanCode] & kKeyDownMask) != 0 && !keyInput->skipKeyWasDown) {
-		engine->skipPressed = 1;
+	if ((keyInput->_keyState[keyInput->_actions[kKeyActionSkip]._scanCode] & kKeyDownMask) != 0 && !keyInput->_skipKeyWasDown) {
+		engine->_skipPressed = 1;
 	}
 
-	keyInput->skipKeyWasDown = keyInput->keyState[keyInput->actions[kKeyActionSkip].scanCode] & kKeyDownMask;
+	keyInput->_skipKeyWasDown = keyInput->_keyState[keyInput->_actions[kKeyActionSkip]._scanCode] & kKeyDownMask;
 
-	if (world->menuInterface && world->menuInterface->isOpen == 1 && world->menuInterface->menuCode.first) {
-		world->menuInterface->menuCode.run();
+	if (world->_menuInterface && world->_menuInterface->_isOpen == 1 && world->_menuInterface->_menuCode._first) {
+		world->_menuInterface->_menuCode.run();
 	}
 
-	for (NamedNode *node = world->characters.first; node; node = node->next) {
-		static_cast<Character *>(node)->inMainRoomZone = 0;
+	for (NamedNode *node = world->_characters._first; node; node = node->_next) {
+		static_cast<Character *>(node)->_inMainRoomZone = 0;
 	}
 
-	for (NamedNode *portalNode = world->currentRoom->portals.first; portalNode; portalNode = portalNode->next) {
+	for (NamedNode *portalNode = world->_currentRoom->_portals._first; portalNode; portalNode = portalNode->_next) {
 		Portal *portal = static_cast<Portal *>(portalNode);
 
-		for (NamedNode *node = world->characters.first; node; node = node->next) {
+		for (NamedNode *node = world->_characters._first; node; node = node->_next) {
 			Character *character = static_cast<Character *>(node);
 
-			if (character->room && scumm_stricmp(character->room->name, portal->targetRoomName) == 0 && (character->flags & kCharacterAliveFlag) != 0) {
-				character->inMainRoomZone = 1;
+			if (character->_room && scumm_stricmp(character->_room->_name, portal->_targetRoomName) == 0 && (character->_flags & kCharacterAliveFlag) != 0) {
+				character->_inMainRoomZone = 1;
 			}
 		}
 	}
 
-	mainCharacter->updateControl(0);
+	mainCharacter->updateControl();
 
-	for (NamedNode *node = world->characters.first; node; node = node->next) {
+	for (NamedNode *node = world->_characters._first; node; node = node->_next) {
 		Character *character = static_cast<Character *>(node);
 
 		if (character != mainCharacter) {
-			character->updateControl(0);
+			character->updateControl();
 			character->updateEnergy();
 		}
 	}
 
 	mainCharacter->updateEnergy();
-	engine->display->onFrame();
+	engine->_display->onFrame();
 
-	if (engine->speechTestMode) {
-		engine->speech->updateTestMode();
+	if (engine->_speechTestMode) {
+		engine->_speech->updateTestMode();
 	}
 
-	engine->audioManager->update(0);
+	engine->_audioManager->update(0);
 
-	if (engine->consoleEnabled) {
-		engine->console.handleKeys();
+	if (engine->_consoleEnabled) {
+		engine->_console.handleKeys();
 	}
 
-	if ((!mainCharacter->interfaceObject || !mainCharacter->interfaceObject->isOpen) && (!world->menuInterface || !world->menuInterface->isOpen)) {
-		engine->scriptEngine->runNormalThreads();
-		engine->scriptEngine->runTriggerThreads();
+	if ((!mainCharacter->_interfaceObject || !mainCharacter->_interfaceObject->_isOpen) && (!world->_menuInterface || !world->_menuInterface->_isOpen)) {
+		engine->_scriptEngine->runNormalThreads();
+		engine->_scriptEngine->runTriggerThreads();
 	}
 
-	if (world->menuInterface && world->menuInterface->closeDelay > 0) {
-		--world->menuInterface->closeDelay;
+	if (world->_menuInterface && world->_menuInterface->_closeDelay > 0) {
+		--world->_menuInterface->_closeDelay;
 	}
 
-	if (engine->statusMessageFrames <= 0) {
-		engine->statusMessageFrames = 0;
+	if (engine->_statusMessageFrames <= 0) {
+		engine->_statusMessageFrames = 0;
 	} else {
-		--engine->statusMessageFrames;
+		--engine->_statusMessageFrames;
 	}
 }
 
-void GameTick::emptyCallback(int) {
+void GameTick::emptyCallback(int argument) {
 }
 
-void GameTick::logicTickAfterAnimation(int) {
+void GameTick::logicTickAfterAnimation(int argument) {
 	ZeroComicoEngine *engine = g_engine;
-	World *world = &engine->world;
-	KeyInput *keyInput = engine->keyInput;
-	Character *mainCharacter = world->mainCharacter;
+	World *world = &engine->_world;
+	KeyInput *keyInput = engine->_keyInput;
+	Character *mainCharacter = world->_mainCharacter;
 	int aggressiveCount = 0;
 
-	if (!engine->busyThisTick && !engine->doorSequenceRunning) {
-		engine->lucifer->stepPhysics(world->scene);
+	if (!engine->_busyThisTick && !engine->_doorSequenceRunning) {
+		engine->_lucifer->stepPhysics(world->_scene);
 	}
 
-	engine->cutRunningPrevTick = engine->cutRunningThisTick;
-	engine->cutRunningThisTick = 0;
-	engine->busyThisTick = 0;
+	engine->_cutRunningPrevTick = engine->_cutRunningThisTick;
+	engine->_cutRunningThisTick = 0;
+	engine->_busyThisTick = 0;
 
-	for (NamedNode *node = world->characters.first; node; node = node->next) {
+	for (NamedNode *node = world->_characters._first; node; node = node->_next) {
 		if (node != mainCharacter) {
 			static_cast<Character *>(node)->startPushAway();
 		}
@@ -1193,82 +1178,82 @@ void GameTick::logicTickAfterAnimation(int) {
 
 	mainCharacter->updateControlAfterAnimation();
 
-	for (NamedNode *node = world->characters.first; node; node = node->next) {
+	for (NamedNode *node = world->_characters._first; node; node = node->_next) {
 		Character *character = static_cast<Character *>(node);
 
 		if (character != mainCharacter) {
 			character->updateControlAfterAnimation();
-			aggressiveCount += character->aggressive;
+			aggressiveCount += character->_aggressive;
 		}
 	}
 
-	engine->audioManager->setCombatMusic(aggressiveCount != 0);
-	engine->saveManager->update();
+	engine->_audioManager->setCombatMusic(aggressiveCount != 0);
+	engine->_saveManager->update();
 
 	for (int i = 0; i < kKeyActionCount; ++i) {
-		keyInput->actions[i].wasDown = (uint8)(keyInput->keyState[keyInput->actions[i].scanCode] & kKeyDownMask);
+		keyInput->_actions[i]._wasDown = (uint8)(keyInput->_keyState[keyInput->_actions[i]._scanCode] & kKeyDownMask);
 	}
 }
 
 void GameTick::frame(World *gameWorld) {
-	KeyInput *keyInput = engine->keyInput;
-	Lucifer *lucifer = engine->lucifer;
-	uint8 *keyState = keyInput->keyState;
-	KeyAction *keyActions = keyInput->actions;
+	KeyInput *keyInput = _engine->_keyInput;
+	Lucifer *lucifer = _engine->_lucifer;
+	uint8 *keyState = keyInput->_keyState;
+	KeyAction *keyActions = keyInput->_actions;
 
-	if (keyInput->gamePaused) {
-		lucifer->setTimeScale(ticksPerSecond);
-		keyInput->readKeys(keyState, engine->inputRecordMode);
+	if (keyInput->_gamePaused) {
+		lucifer->setTimeScale(_ticksPerSecond);
+		keyInput->readKeys(keyState, _engine->_inputRecordMode);
 	} else {
-		Character *player = gameWorld->mainCharacter;
+		Character *player = gameWorld->_mainCharacter;
 
-		gameWorld->scene->makeCurrent(0);
-		engine->handleCameraKeys(gameWorld);
+		gameWorld->_scene->makeCurrent();
+		_engine->handleCameraKeys(gameWorld);
 
-		if (lucifer->enabled3D) {
+		if (lucifer->_enabled3D) {
 			lucifer->beginFrame(0);
 		}
 
-		engine->display->resetFrameCounter();
-		engine->skipPressed = 0;
+		_engine->_display->resetFrameCounter();
+		_engine->_skipPressed = 0;
 
-		if (player->interfaceObject && player->interfaceObject->isOpen) {
-			engine->display->restoreFrame();
+		if (player->_interfaceObject && player->_interfaceObject->_isOpen) {
+			_engine->_display->restoreFrame();
 		}
 
-		if (lucifer->enabled3D) {
+		if (lucifer->_enabled3D) {
 			lucifer->stepSceneTimed(logicTickBeforeAnimation, 0, logicTickAfterAnimation, 0, cameraCallback, 0, emptyCallback, 0);
 		} else {
 			cameraCallback(0);
 			logicTickBeforeAnimation(0);
 		}
 
-		if (engine->fatalExitRequested) {
+		if (_engine->_fatalExitRequested) {
 			return;
 		}
 
-		if ((!player->interfaceObject || !player->interfaceObject->isOpen) && (!gameWorld->menuInterface || !gameWorld->menuInterface->isOpen) && engine->portalsEnabled) {
-			engine->cameraSystem->updateVisibleZones();
+		if ((!player->_interfaceObject || !player->_interfaceObject->_isOpen) && (!gameWorld->_menuInterface || !gameWorld->_menuInterface->_isOpen) && _engine->_portalsEnabled) {
+			_engine->_cameraSystem->updateVisibleZones();
 		}
 
-		if (gameWorld->shownFixedImage) {
-			gameWorld->shownFixedImage->blit(0);
+		if (gameWorld->_shownFixedImage) {
+			gameWorld->_shownFixedImage->blit(0);
 		}
 
-		if (lucifer->enabled3D) {
+		if (lucifer->_enabled3D) {
 			Vec3 origin(0.0f, 0.0f, 0.0f);
 
-			lucifer->prepareView(gameWorld->scene);
-			gameWorld->updateLightsOnTop(gameWorld->currentRoom, origin, gameWorld->lightsOnTopArg5, gameWorld->lightsOnTopArg6);
-			lucifer->drawBackPixmaps(gameWorld->scene);
-			lucifer->drawScene(gameWorld->scene);
-			lucifer->drawFrontPixmaps(gameWorld->scene);
+			lucifer->prepareView(gameWorld->_scene);
+			gameWorld->updateLightsOnTop(gameWorld->_currentRoom, origin);
+			lucifer->drawBackPixmaps(gameWorld->_scene);
+			lucifer->drawScene(gameWorld->_scene);
+			lucifer->drawFrontPixmaps(gameWorld->_scene);
 			lucifer->endScene();
 		} else {
-			lucifer->drawBackPixmaps(gameWorld->scene);
-			lucifer->drawFrontPixmaps(gameWorld->scene);
+			lucifer->drawBackPixmaps(gameWorld->_scene);
+			lucifer->drawFrontPixmaps(gameWorld->_scene);
 
-			if (gameWorld->shownFixedImage) {
+			if (gameWorld->_shownFixedImage) {
 				lucifer->endScene();
 			}
 		}
@@ -1277,72 +1262,72 @@ void GameTick::frame(World *gameWorld) {
 			char imageName[16];
 
 			Common::strlcpy(imageName, "info.bmp", sizeof(imageName));
-			engine->imageList.find(imageName);
+			_engine->_imageList.find(imageName);
 			GameImage::drawNamedImage(imageName);
 		}
 
-		if (gameWorld->menuInterface && gameWorld->menuInterface->unk9C) {
+		if (gameWorld->_menuInterface && gameWorld->_menuInterface->_snapshotBindPending) {
 			MenuInterface::bindSnapshotOverlays();
-			gameWorld->menuInterface->unk9C = 0;
+			gameWorld->_menuInterface->_snapshotBindPending = 0;
 		}
 
-		if (gameWorld->menuInterface && !gameWorld->menuInterface->disabled && (!player->interfaceObject || !player->interfaceObject->isOpen) && !keyInput->interfaceKeyWasDown) {
-			bool menuKeyDown = (keyState[keyActions[kKeyActionInterface].scanCode] & kKeyDownMask) != 0;
+		if (gameWorld->_menuInterface && !gameWorld->_menuInterface->_disabled && (!player->_interfaceObject || !player->_interfaceObject->_isOpen) && !keyInput->_interfaceKeyWasDown) {
+			bool menuKeyDown = (keyState[keyActions[kKeyActionInterface]._scanCode] & kKeyDownMask) != 0;
 
-			if (menuKeyDown && gameWorld->menuInterface->isOpen == 1 && !engine->busyThisTick && engine->ifEscVariable) {
-				engine->writeConfig();
-				engine->ifEscVariable->value = 1.0f;
+			if (menuKeyDown && gameWorld->_menuInterface->_isOpen == 1 && !_engine->_busyThisTick && _engine->_ifEscVariable) {
+				_engine->writeConfig();
+				_engine->_ifEscVariable->_value = 1.0f;
 			}
 
 			float menuVariable = 0.0f;
 
-			if (engine->ifMenuIfaceVariable) {
-				menuVariable = engine->ifMenuIfaceVariable->value;
+			if (_engine->_ifMenuIfaceVariable) {
+				menuVariable = _engine->_ifMenuIfaceVariable->_value;
 			} else {
 				warning("GameTick::frame(): the menu interface variable does not exist");
 			}
 
-			bool menuOpen = player->state != kStateOperating && !player->currentDialog && !engine->cutRunningPrevTick && engine->portalsEnabled == 1 && !engine->combatMusicActive;
-			bool menuRequested = menuKeyDown && !gameWorld->menuInterface->isOpen && !engine->busyThisTick;
+			bool menuOpen = player->_state != kStateOperating && !player->_currentDialog && !_engine->_cutRunningPrevTick && _engine->_portalsEnabled == 1 && !_engine->_combatMusicActive;
+			bool menuRequested = menuKeyDown && !gameWorld->_menuInterface->_isOpen && !_engine->_busyThisTick;
 
 			if ((menuVariable != 0.0f || menuOpen) && (menuVariable != 0.0f || menuRequested)) {
-				if (gameWorld->menuInterface->menuCode.first) {
+				if (gameWorld->_menuInterface->_menuCode._first) {
 					gameWorld->stopAllSay();
-					gameWorld->menuInterface->isOpen = 1;
+					gameWorld->_menuInterface->_isOpen = 1;
 					MenuInterface::bindSnapshotOverlays();
 				}
 
-				if (engine->ifEscVariable) {
-					engine->ifEscVariable->value = 0.0f;
+				if (_engine->_ifEscVariable) {
+					_engine->_ifEscVariable->_value = 0.0f;
 				}
 			}
 		}
 
-		keyInput->interfaceKeyWasDown = keyState[keyActions[kKeyActionInterface].scanCode] & kKeyDownMask;
+		keyInput->_interfaceKeyWasDown = keyState[keyActions[kKeyActionInterface]._scanCode] & kKeyDownMask;
 	}
 
 	keyInput->endFrame();
 
-	if ((keyState[kKeyPause] & kKeyDownMask) != 0 && !keyInput->pauseKeyWasDown) {
-		if (keyInput->gamePaused == 1) {
-			lucifer->setTimeScale(ticksPerSecond);
-			keyInput->gamePaused = 0;
+	if ((keyState[kKeyPause] & kKeyDownMask) != 0 && !keyInput->_pauseKeyWasDown) {
+		if (keyInput->_gamePaused == 1) {
+			lucifer->setTimeScale(_ticksPerSecond);
+			keyInput->_gamePaused = 0;
 		} else {
-			keyInput->gamePaused = 1;
+			keyInput->_gamePaused = 1;
 		}
 	}
 
-	keyInput->pauseKeyWasDown = keyState[kKeyPause] & kKeyDownMask;
+	keyInput->_pauseKeyWasDown = keyState[kKeyPause] & kKeyDownMask;
 
-	if ((keyState[kKeySnapshot] & kKeyDownMask) != 0 && !keyInput->snapshotKeyWasDown) {
+	if ((keyState[kKeySnapshot] & kKeyDownMask) != 0 && !keyInput->_snapshotKeyWasDown) {
 		lucifer->setTimeScale(0.0f);
 		g_system->saveScreenshot();
-		lucifer->setTimeScale(ticksPerSecond);
+		lucifer->setTimeScale(_ticksPerSecond);
 	}
 
-	keyInput->snapshotKeyWasDown = keyState[kKeySnapshot] & kKeyDownMask;
+	keyInput->_snapshotKeyWasDown = keyState[kKeySnapshot] & kKeyDownMask;
 
-	if (!keyInput->gamePaused) {
+	if (!keyInput->_gamePaused) {
 		gameWorld->runFrameScripts();
 		lucifer->endFrame();
 	}

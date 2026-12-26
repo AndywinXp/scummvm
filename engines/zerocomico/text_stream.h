@@ -34,7 +34,7 @@ class TextFileSource {
 public:
 	virtual ~TextFileSource() {}
 
-	// Returns the decoded bytes of a game file, or null when the file does not exist.
+	// Null when the file does not exist.
 	virtual Common::SeekableReadStream *openTextFile(const char *name) = 0;
 };
 
@@ -54,21 +54,21 @@ enum TextStreamFlags {
 };
 
 struct TextStreamSource {
-	char *ownedData;
-	const char *start;
-	int32 cursor;
-	int32 size;
+	char *ownedData = nullptr;
+	const char *start = nullptr;
+	int32 cursor = 0;
+	int32 size = 0;
 };
 
 struct TextMacro {
-	char name[32];
-	TextMacro *prev;
-	TextMacro *next;
-	int32 paramCount;
-	char params[16][32];
-	int32 bodyCapacity;
-	int32 bodyLength;
-	char *body;
+	char name[32] = {};
+	TextMacro *prev = nullptr;
+	TextMacro *next = nullptr;
+	int32 paramCount = 0;
+	char params[16][32] = {};
+	int32 bodyCapacity = 0;
+	int32 bodyLength = 0;
+	char *body = nullptr;
 };
 
 class TextStream {
@@ -140,7 +140,7 @@ public:
 	static const char *findSubstringNoCase(const char *source, const char *pattern);
 	static bool matchWildcard(const char *pattern, const char *subject);
 	static bool matchWildcardNoCase(const char *pattern, const char *subject);
-	static bool charInSet(char c, const char *set);
+	static bool charInSet(char character, const char *set);
 	static bool matchesAnyPatternNoCase(TextStreamContext *context, const char *patterns, const char *subject);
 	static bool matchesAnyPattern(TextStreamContext *context, const char *patterns, const char *subject);
 
@@ -155,8 +155,8 @@ public:
 private:
 	friend class TextStreamContext;
 
-	TextStream(const TextStream &) = delete;
-	TextStream &operator=(const TextStream &) = delete;
+	TextStream(const TextStream &other) = delete;
+	TextStream &operator=(const TextStream &other) = delete;
 
 	TextStreamContext *_context;
 	uint32 _flags;
@@ -207,7 +207,6 @@ private:
 	bool processMacroCommand(TextStream *stream, char *token);
 	void popInclude(int32 index);
 	bool substituteMacroParam(TextStream *stream, char *token);
-	bool processStringOp();
 
 	TextFileSource *_fileSource;
 	TextIncludeFrame *_frames[kMaxIncludeDepth];
@@ -221,7 +220,7 @@ private:
 	int32 _macroCharHash;
 	int32 _macroCharDollar;
 	int32 _maxMacroParams;
-	int32 _macroOption5;
+	int32 _macroSpareOption;
 	char _firstTokenBuffer[2048];
 };
 

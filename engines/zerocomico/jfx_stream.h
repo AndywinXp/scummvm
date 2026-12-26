@@ -45,7 +45,7 @@ public:
 
 	JfxStream();
 
-	// Opens a game file through SearchMan; a JFX1 file is returned decoded, any other file as it is.
+	// A JFX1 file is returned decoded, any other file as it is.
 	static Common::SeekableReadStream *loadFile(const Common::Path &path);
 	static bool fileExists(const Common::Path &path);
 
@@ -56,7 +56,7 @@ public:
 	byte *decode(const byte *source, uint32 sourceSize, byte *destination, uint32 size);
 	bool encode(const byte *source, uint32 size, Common::Array<byte> &output);
 
-	// Compresses size bytes and writes the JFX1 container; headerSize goes to the size field.
+	// headerSize goes to the size field of the JFX1 header.
 	uint32 writeFile(const byte *data, uint32 size, uint32 headerSize, Common::WriteStream *stream);
 
 private:

@@ -87,57 +87,57 @@ enum HwPrimitiveType {
 };
 
 struct HwVertex {
-	float x;
-	float y;
-	float z;
-	float rhw;
-	uint32 diffuse;
-	uint32 specular;
-	float u;
-	float v;
+	float x = 0.0f;
+	float y = 0.0f;
+	float z = 0.0f;
+	float rhw = 0.0f;
+	uint32 diffuse = 0;
+	uint32 specular = 0;
+	float u = 0.0f;
+	float v = 0.0f;
 };
 
 struct HwScreenVertex {
-	float x;
-	float y;
-	float z;
-	float rhw;
+	float x = 0.0f;
+	float y = 0.0f;
+	float z = 0.0f;
+	float rhw = 0.0f;
 };
 
 struct HwDeviceDesc {
-	bool hardwareDesc;
-	int32 minTextureWidth;
-	int32 minTextureHeight;
-	int32 maxTextureWidth;
-	int32 maxTextureHeight;
-	uint32 maxTextureBlendStages;
-	uint32 videoMemoryBytes;
-	uint32 rasterCaps;
-	uint32 textureCaps;
-	uint32 textureAddressCaps;
+	bool hardwareDesc = false;
+	int32 minTextureWidth = 0;
+	int32 minTextureHeight = 0;
+	int32 maxTextureWidth = 0;
+	int32 maxTextureHeight = 0;
+	uint32 maxTextureBlendStages = 0;
+	uint32 videoMemoryBytes = 0;
+	uint32 rasterCaps = 0;
+	uint32 textureCaps = 0;
+	uint32 textureAddressCaps = 0;
 };
 
 struct HwDriverDesc {
-	char name[40];
-	char description[256];
-	bool primary;
-	bool windowedCapable;
+	char name[40] = {};
+	char description[256] = {};
+	bool primary = false;
+	bool windowedCapable = false;
 };
 
 struct HwRenderDeviceDesc {
-	char name[128];
-	int32 kind;
-	bool hardwareRaster;
-	bool hardwareTransform;
-	uint32 renderBitDepths;
+	char name[128] = {};
+	int32 kind = 0;
+	bool hardwareRaster = false;
+	bool hardwareTransform = false;
+	uint32 renderBitDepths = 0;
 };
 
 class HwTexture {
 public:
-	int32 width;
-	int32 height;
-	int32 pitch;
-	uint32 pixelFormat[8];
+	int32 _width = 0;
+	int32 _height = 0;
+	int32 _pitch = 0;
+	uint32 _pixelFormat[8] = {};
 
 	virtual ~HwTexture() {}
 
@@ -204,37 +204,34 @@ public:
 
 struct TexelFormat {
 	PixelFormat format;
-	uint32 rawFormat[8];
-	TexelConversion *channelTables;
+	uint32 rawFormat[8] = {};
+	TexelConversion *channelTables = nullptr;
 };
 
 class RenderContext {
 public:
-	E3dApi *api;
-	uint32 flags;
-	int32 width;
-	int32 height;
-	int32 pitch;
-	int field10;
-	uint32 options;
-	int doubleBuffer;
-	uint32 clearColor;
-	uint32 field20;
-	float projScaleX;
-	float invProjScaleX;
-	float projScaleY;
-	float invProjScaleY;
-	float invFarDepth;
-	float farDepth;
-	float centerX;
-	float centerY;
-	int32 texelFormatCount;
-	int field48;
-	PixelFormat format;
-	TexelFormat *texelFormats;
-	int fieldB0;
-	int fieldB4;
-	uint32 rasterCaps;
+	E3dApi *_api;
+	uint32 _flags;
+	int32 _width;
+	int32 _height;
+	int32 _pitch;
+	uint32 _options;
+	int _doubleBuffer;
+	uint32 _clearColor;
+	float _projScaleX;
+	float _invProjScaleX;
+	float _projScaleY;
+	float _invProjScaleY;
+	float _invFarDepth;
+	float _farDepth;
+	float _centerX;
+	float _centerY;
+	int32 _texelFormatCount;
+	PixelFormat _format;
+	TexelFormat *_texelFormats;
+	int _textureCaps;
+	int _extraTextureStages;
+	uint32 _rasterCaps;
 
 	RenderContext(E3dApi *apiPointer);
 
@@ -256,13 +253,11 @@ class RenderTexture : public Texture {
 public:
 	RenderTexture();
 
-	virtual void *lock(int flag);
-	virtual void unlock(int flag);
-	virtual void release();
-	virtual Texture *clone(int flag);
-	virtual void *copyHeader(void *destination);
-	virtual int writePixels(uint8 *source, int a, int b, uint8 *palette, int c);
-	virtual int readPixels(char *destination, int a, int b, uint8 *palette, int c);
+	void *lock(int flag) override;
+	void unlock(int flag) override;
+	void release() override;
+	Texture *clone(int flag) override;
+	void *copyHeader(void *destination) override;
 
 	int applyColorKey();
 	int createSurface(const uint32 *descriptor, int flag);
@@ -270,87 +265,78 @@ public:
 
 class RenderMaterial : public Material {
 public:
-	int fieldDC;
-	int shadeMode;
-	int blendEnable;
-	int blendSrc;
-	int blendDst;
-	int zWrite;
-	int zFunc;
-	float surfaceMaterial[17];
-	float colorTable[768];
+	int _filterChoice;
+	int _shadeMode;
+	int _blendEnable;
+	int _blendSrc;
+	int _blendDst;
+	int _zWrite;
+	int _zFunc;
+	float _surfaceMaterial[17];
+	float _colorTable[768];
 
 	RenderMaterial();
 
-	virtual int refresh();
-	virtual int buildColorTable();
-	virtual RenderTexture *createTexture(const char *textureName, const char *texturePath);
-	virtual int release();
-	virtual int copyTo(RenderMaterial *destination);
+	int refresh() override;
+	int buildColorTable() override;
+	RenderTexture *createTexture(const char *textureName, const char *texturePath) override;
+	int release() override;
+	int copyTo(RenderMaterial *destination) override;
 
 	void makeColorTable();
 };
 
 class RenderMesh : public Mesh {
 public:
-	HwScreenVertex *vertexBuffer;
+	HwScreenVertex *_vertexBuffer;
 
 	RenderMesh();
-	virtual ~RenderMesh();
+	~RenderMesh() override;
 
-	virtual uint32 transformVertices(Scene *scene, Camera *camera);
-	virtual int allocate(int newVertexCount, int newFaceCount, int newGroupCount);
+	uint32 transformVertices(Scene *scene, Camera *camera) override;
+	int allocate(int newVertexCount, int newFaceCount, int newGroupCount) override;
 };
 
 class RenderCamera : public Camera {
 public:
-	virtual int applyDepthCue(Mesh *mesh);
+	int applyDepthCue(Mesh *mesh) override;
 };
 
 class RenderInterfaceBase : public ObjectNode {
 public:
-	uint32 kind;
-	uint32 flags;
-	float field38;
-	Camera *currentCamera;
-	ObjectList list40;
-	ObjectList materials;
-	ObjectList pixmaps;
-	float animationTime;
-	NodeList *animatedTextures;
-	List list;
-	DisplayBase *openedDisplay;
-	DisplayBase *display;
-	int fieldA8;
-	int fieldAC;
+	uint32 _kind;
+	uint32 _flags;
+	Camera *_currentCamera;
+	ObjectList _textures;
+	ObjectList _materials;
+	ObjectList _pixmaps;
+	float _animationTime;
+	NodeList *_animatedTextures;
+	List _list;
+	DisplayBase *_openedDisplay;
+	DisplayBase *_display;
 
 	RenderInterfaceBase();
 
 	virtual Material *findMaterial(const char *materialName);
-	virtual int emptySlot1(int a, int b, int c, int d);
 	virtual int prepareCamera(Scene *scene, Camera *camera);
 	virtual int transformMeshes(Scene *scene, Camera *camera);
 	virtual int lightMeshes(Scene *scene, Camera *camera);
 	virtual int renderingPipeline(Scene *scene);
-	virtual void updateAnimation(int a, float time);
+	virtual void updateAnimation(int forceRebuild, float time);
 	virtual void copyState(const RenderInterfaceBase *state);
 	virtual int endDefineMaterials(Scene *scene);
 	virtual int prepare(Scene *scene);
 	virtual int testFlag(int flag);
-	virtual int setState(int a, int b, int c, int d, int e);
-	virtual int emptySlot12(int a, int b, int c, int d);
-	virtual void slot13();
-	virtual int emptySlot14(int a);
+	virtual int setState(int state, int value, int red, int green, int blue);
 	virtual void present(int flag);
 	virtual uint8 *lockBackBuffer(int flag);
 	virtual int unlockBackBuffer(int flag);
 	virtual int beginFrame();
-	virtual void slot19();
 	virtual int destroy();
 	virtual DeviceRecord **queryDevices(int *count);
 	virtual List *getDeviceName();
 	virtual int selectDeviceByIndex(int index);
-	virtual RenderInterfaceBase *returnThis(int a);
 	virtual int selectDevice(const char *deviceName, int flag);
 	virtual int queryVideoMemory(int *total, int *available, int flag);
 	virtual Pixmap *createPixmap(int type);
@@ -358,10 +344,6 @@ public:
 	virtual Mesh *createMesh();
 	virtual Camera *createCamera();
 	virtual int attachDisplay(DisplayBase *newDisplay);
-	virtual int emptySlot32(int a);
-	virtual int emptySlot33(Texture *texture);
-	virtual int emptySlot34(int a, int b, int c);
-	virtual int emptySlot35(int a, int b, int c, int d);
 	virtual int setupTexture(Scene *scene, RenderMaterial *material, RenderTexture *texture);
 	virtual int initTexture(Scene *scene, RenderMaterial *material, RenderTexture *texture);
 	virtual RenderTexture *findTexture(const char *textureName);
@@ -373,44 +355,42 @@ public:
 	virtual DisplayBase *openWindow(void *windowHandle, int x, int y, int width, int height, DisplayDriver *driver);
 	virtual DisplayBase *openFullscreen(void *windowHandle, int width, int height, int bits, DisplayDriver *driver);
 
-	static int compareMeshDepth(const void *a, const void *b);
+	static int compareMeshDepth(const void *left, const void *right);
 };
 
 class RenderInterface : public RenderInterfaceBase {
 public:
-	int fieldB0;
-	int fieldB4;
-	RenderContext context;
-	int deviceIndex;
-	float worldMatrix[16];
+	RenderContext _context;
+	int _deviceIndex;
+	float _worldMatrix[16];
 
 	RenderInterface(E3dApi *apiPointer, const char *optionText);
-	~RenderInterface();
+	~RenderInterface() override;
 
-	virtual int prepareCamera(Scene *scene, Camera *camera);
-	virtual int transformMeshes(Scene *scene, Camera *camera);
-	virtual int renderingPipeline(Scene *scene);
-	virtual int endDefineMaterials(Scene *scene);
-	virtual int prepare(Scene *scene);
-	virtual int setState(int a, int b, int c, int d, int e);
-	virtual void present(int flag);
-	virtual uint8 *lockBackBuffer(int flag);
-	virtual int unlockBackBuffer(int flag);
-	virtual int beginFrame();
-	virtual int destroy();
-	virtual DeviceRecord **queryDevices(int *count);
-	virtual List *getDeviceName();
-	virtual int selectDevice(const char *deviceName, int flag);
-	virtual int queryVideoMemory(int *total, int *available, int flag);
-	virtual Pixmap *createPixmap(int type);
-	virtual Material *createMaterial();
-	virtual Mesh *createMesh();
-	virtual Camera *createCamera();
-	virtual int attachDisplay(DisplayBase *newDisplay);
-	virtual int initTexture(Scene *scene, RenderMaterial *material, RenderTexture *texture);
-	virtual RenderTexture *findTexture(const char *textureName);
-	virtual DisplayBase *openWindow(void *windowHandle, int x, int y, int width, int height, DisplayDriver *driver);
-	virtual DisplayBase *openFullscreen(void *windowHandle, int width, int height, int bits, DisplayDriver *driver);
+	int prepareCamera(Scene *scene, Camera *camera) override;
+	int transformMeshes(Scene *scene, Camera *camera) override;
+	int renderingPipeline(Scene *scene) override;
+	int endDefineMaterials(Scene *scene) override;
+	int prepare(Scene *scene) override;
+	int setState(int state, int value, int red, int green, int blue) override;
+	void present(int flag) override;
+	uint8 *lockBackBuffer(int flag) override;
+	int unlockBackBuffer(int flag) override;
+	int beginFrame() override;
+	int destroy() override;
+	DeviceRecord **queryDevices(int *count) override;
+	List *getDeviceName() override;
+	int selectDevice(const char *deviceName, int flag) override;
+	int queryVideoMemory(int *total, int *available, int flag) override;
+	Pixmap *createPixmap(int type) override;
+	Material *createMaterial() override;
+	Mesh *createMesh() override;
+	Camera *createCamera() override;
+	int attachDisplay(DisplayBase *newDisplay) override;
+	int initTexture(Scene *scene, RenderMaterial *material, RenderTexture *texture) override;
+	RenderTexture *findTexture(const char *textureName) override;
+	DisplayBase *openWindow(void *windowHandle, int x, int y, int width, int height, DisplayDriver *driver) override;
+	DisplayBase *openFullscreen(void *windowHandle, int width, int height, int bits, DisplayDriver *driver) override;
 
 	static int setFog(HwDevice *device, uint32 fogStart, uint32 fogEnd, uint32 fogDensity, uint32 fogColor, int mode);
 	static int defineMaterial(RenderInterface *renderInterface, Scene *scene, RenderMaterial *material);
@@ -427,29 +407,29 @@ public:
 
 class LegacyScreenMap : public Pixmap {
 public:
-	DisplayBase *display;
+	DisplayBase *_display;
 
-	LegacyScreenMap(E3dApi *apiPointer) : Pixmap(apiPointer), display(nullptr) {}
+	LegacyScreenMap(E3dApi *apiPointer) : Pixmap(apiPointer), _display(nullptr) {}
 
-	virtual void *getBuffer(int frame, int flag);
-	virtual bool unlock(int frame, int flag);
+	void *getBuffer(int frame, int flag) override;
+	bool unlock(int frame, int flag) override;
 };
 
 class ScreenMap : public Pixmap {
 public:
-	void *backBufferSurface;
-	uint32 surfaceFormat[8];
-	DisplayBase *display;
+	void *_backBufferSurface;
+	uint32 _surfaceFormat[8];
+	DisplayBase *_display;
 
-	ScreenMap(E3dApi *apiPointer) : Pixmap(apiPointer), backBufferSurface(nullptr), display(nullptr) {
-		memset(surfaceFormat, 0, sizeof(surfaceFormat));
+	ScreenMap(E3dApi *apiPointer) : Pixmap(apiPointer), _backBufferSurface(nullptr), _display(nullptr) {
+		memset(_surfaceFormat, 0, sizeof(_surfaceFormat));
 	}
 
-	virtual bool resizeToDisplay(int displayWidth, int displayHeight, int displayPitch);
-	virtual void *getBuffer(int frame, int flag);
-	virtual bool unlock(int frame, int flag);
+	bool resizeToDisplay(int displayWidth, int displayHeight, int displayPitch) override;
+	void *getBuffer(int frame, int flag) override;
+	bool unlock(int frame, int flag) override;
 
-	static int blitSurface(void *destination, const uint32 *sourceFormat, int x0, int y0, int x1, int y1, const uint8 *source, int sourceWidth, int sourceHeight, int sourceX0, int sourceY0, int sourceX1, int sourceY1, int sourcePitch, int colorKey, char flag, int *result);
+	static int blitSurface(void *destination, const uint32 *sourceFormat, int x0, int y0, int x1, int y1, const uint8 *source, int sourceWidth, int sourceHeight, int sourceX0, int sourceY0, int sourceX1, int sourceY1, int sourcePitch, int colorKey, char flag);
 	static bool blitCopy(Pixmap *destination, int x0, int y0, int x1, int y1, Pixmap *source, int sourceX0, int sourceY0, int sourceX1, int sourceY1);
 	static bool blitColorKey(Pixmap *destination, int x0, int y0, int x1, int y1, Pixmap *source, int sourceX0, int sourceY0, int sourceX1, int sourceY1);
 };

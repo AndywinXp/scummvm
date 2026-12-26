@@ -38,23 +38,21 @@
 
 namespace ZeroComico {
 
-namespace {
+static const double kWalkEpsilon = 0.001;
+static const double kPi = 3.141592653589793;
+static const float kFloatPi = 3.14159265f;
+static const int kCameraFieldOfView = 1111490560;
+static const char kDoorSetPattern[] = "*s1_2* *d1_2* *d15_2* *d2_2* *d22_3* *d2_25*";
+static const char *const kDoorAnimNames[4] = { "tira", "spinge", "spinge", "tira" };
+static const char *const kDoorOpenerSuffixes[4] = { "t", "s", "s", "t" };
+static const char kDoorBackLetters[4] = { 'r', 'f', 'l', 'b' };
+static const char kSingleDoorAlias[] = "s1_2a";
+static const int kLightsOnTopCount = 40;
+static const int kEntityKindLight = 2;
+static const int kDebugLineColor = 16711680;
+static const int kStatusMessageColor = 16776960;
 
-const double kWalkEpsilon = 0.001;
-const double kPi = 3.141592653589793;
-const float kFloatPi = 3.14159265f;
-const int kCameraFieldOfView = 1111490560;
-const char kDoorSetPattern[] = "*s1_2* *d1_2* *d15_2* *d2_2* *d22_3* *d2_25*";
-const char *const kDoorAnimNames[4] = { "tira", "spinge", "spinge", "tira" };
-const char *const kDoorOpenerSuffixes[4] = { "t", "s", "s", "t" };
-const char kDoorBackLetters[4] = { 'r', 'f', 'l', 'b' };
-const char kSingleDoorAlias[] = "s1_2a";
-const int kLightsOnTopCount = 40;
-const int kEntityKindLight = 2;
-const int kDebugLineColor = 16711680;
-const int kStatusMessageColor = 16776960;
-
-const char *const kMaterialScripts[] = {
+static const char *const kMaterialScripts[] = {
 	" Material ge_bianco { none Ambient 1 1 1 Diffuse256 255 255 255 Specular 0 0 0 /*transparency { additive }*/  } ",
 	" Material ge_giallo { none Ambient 1 1 1 Diffuse256 231 244 57 Specular 0 0 0 /*transparency { additive }*/  } ",
 	" Material ge_rosa { none Ambient 1 1 1 Diffuse256 206 151 183 Specular 0 0 0 /*transparency { additive }*/  } ",
@@ -72,7 +70,7 @@ const char *const kMaterialScripts[] = {
 	" Material ge_Portal { none Ambient 1 1 1 Diffuse256 251 132 0 Specular 0 0 0 /*transparency { additive }*/ transparency { blending 0.8 } } "
 };
 
-const struct {
+static const struct {
 	const char *name;
 	const char *fieldOfView;
 } kSceneCameras[] = {
@@ -85,50 +83,48 @@ const struct {
 	{ "Dialog", "60.0" }
 };
 
-const int kShadowModeTable[] = {
+static const int kShadowModeTable[] = {
 	0, 0, 65793, 1, 65794, 1, 65795, 1, 257, 1, 258, 1, 259, 1, 66049, 1, 66049, 2, 66049, 3, 66050, 1, 66050, 2, 66050, 3,
 	66051, 1, 66051, 2, 66051, 3, 513, 1, 513, 2, 513, 3, 514, 1, 514, 2, 514, 3, 515, 1, 515, 2, 515, 3, 515, 3, -1, -1
 };
 
-} // End of anonymous namespace
-
-Polygon::Polygon(const char *polygonName) : points(nullptr), pointCount(0) {
+Polygon::Polygon(ZeroComicoEngine *engine, const char *polygonName) : _points(nullptr), _pointCount(0), _engine(engine) {
 	setName(polygonName);
 }
 
 Polygon::~Polygon() {
-	delete[] points;
+	delete[] _points;
 }
 
 int Polygon::parse(TextStream *stream) {
 	char token[256];
 
-	++g_engine->progressCounter;
-	stream->readInt(&pointCount, 0);
+	++_engine->_progressCounter;
+	stream->readInt(&_pointCount, 0);
 
-	if (pointCount < 0) {
-		warning("Polygon::parse(): negative point count %d in polygon %s", pointCount, name);
-		pointCount = 0;
+	if (_pointCount < 0) {
+		warning("Polygon::parse(): negative point count %d in polygon %s", _pointCount, _name);
+		_pointCount = 0;
 	}
 
-	points = new Vec3[pointCount];
+	_points = new Vec3[_pointCount];
 
 	int32 result = stream->getToken(token);
 
 	if (result < 0) {
-		return g_engine->debugLog->logError("Errore nel parsing %d", result);
+		return _engine->_debugLog->logError("Errore nel parsing %d", result);
 	}
 
-	for (int32 i = 0; i < pointCount; ++i) {
-		stream->readFloat(&points[i].x, 0);
-		stream->readFloat(&points[i].y, 0);
-		stream->readFloat(&points[i].z, 0);
+	for (int32 i = 0; i < _pointCount; ++i) {
+		stream->readFloat(&_points[i]._x, 0);
+		stream->readFloat(&_points[i]._y, 0);
+		stream->readFloat(&_points[i]._z, 0);
 	}
 
 	result = stream->getToken(token);
 
 	if (result < 0) {
-		return g_engine->debugLog->logError("Errore nel parsing %d", result);
+		return _engine->_debugLog->logError("Errore nel parsing %d", result);
 	}
 
 	return 1;
@@ -136,11 +132,11 @@ int Polygon::parse(TextStream *stream) {
 
 int Polygon::containsXZ(float x, float y, float z) {
 	bool inside = false;
-	int32 previous = pointCount - 1;
+	int32 previous = _pointCount - 1;
 
-	for (int32 i = 0; i < pointCount; ++i) {
-		if ((points[i].z <= z && z < points[previous].z) || (points[previous].z <= z && z < points[i].z)) {
-			if ((points[previous].x - points[i].x) * (z - points[i].z) / (points[previous].z - points[i].z) + points[i].x > x) {
+	for (int32 i = 0; i < _pointCount; ++i) {
+		if ((_points[i]._z <= z && z < _points[previous]._z) || (_points[previous]._z <= z && z < _points[i]._z)) {
+			if ((_points[previous]._x - _points[i]._x) * (z - _points[i]._z) / (_points[previous]._z - _points[i]._z) + _points[i]._x > x) {
 				inside = !inside;
 			}
 		}
@@ -151,13 +147,12 @@ int Polygon::containsXZ(float x, float y, float z) {
 	return inside;
 }
 
-Shape::Shape(const char *shapeName) : type(kTypePosition), unk48(0) {
+Shape::Shape(ZeroComicoEngine *engine, const char *shapeName) : _type(kTypePosition), _engine(engine) {
 	setName(shapeName);
-	memset(unk4C, 0, sizeof(unk4C));
 }
 
 int Shape::parse(void *source, int fromMemory) {
-	TextStream memoryStream(g_engine->textContext);
+	TextStream memoryStream(_engine->_textContext);
 	TextStream *stream = &memoryStream;
 	char token[1028];
 	bool finished = false;
@@ -169,27 +164,27 @@ int Shape::parse(void *source, int fromMemory) {
 	}
 
 	while (!finished && stream->getToken(token) >= 0) {
-		++g_engine->progressCounter;
+		++_engine->_progressCounter;
 
 		if (scumm_stricmp(token, "Position") == 0) {
-			type = kTypePosition;
+			_type = kTypePosition;
 		} else if (scumm_stricmp(token, "Portal") == 0) {
-			type = kTypePortal;
+			_type = kTypePortal;
 		} else if (scumm_stricmp(token, "Range") == 0) {
-			type = kTypeRange;
+			_type = kTypeRange;
 		} else if (scumm_stricmp(token, "Entity") == 0) {
-			type = kTypeEntity;
+			_type = kTypeEntity;
 		} else if (scumm_stricmp(token, "}") == 0) {
 			finished = true;
 		} else if (scumm_stricmp(token, "{") != 0) {
 			if (scumm_stricmp(token, "A:") == 0) {
-				stream->readFloat(&a.x, 0);
-				stream->readFloat(&a.y, 0);
-				stream->readFloat(&a.z, 0);
+				stream->readFloat(&_pointA._x, 0);
+				stream->readFloat(&_pointA._y, 0);
+				stream->readFloat(&_pointA._z, 0);
 			} else if (scumm_stricmp(token, "B:") == 0) {
-				stream->readFloat(&b.x, 0);
-				stream->readFloat(&b.y, 0);
-				stream->readFloat(&b.z, 0);
+				stream->readFloat(&_pointB._x, 0);
+				stream->readFloat(&_pointB._y, 0);
+				stream->readFloat(&_pointB._z, 0);
 			}
 		}
 	}
@@ -202,7 +197,7 @@ Shape *Shape::createReversedPortal(Shape *shape) {
 	char secondPart[32];
 	char rest[32];
 	char reversedName[256];
-	const char *source = shape->name;
+	const char *source = shape->_name;
 	int32 length = 0;
 
 	while (*source && *source != '_') {
@@ -214,7 +209,7 @@ Shape *Shape::createReversedPortal(Shape *shape) {
 	if (*source) {
 		++source;
 	} else {
-		warning("Shape::createReversedPortal(): name %s has no two parts", shape->name);
+		warning("Shape::createReversedPortal(): name %s has no two parts", shape->_name);
 	}
 
 	length = 0;
@@ -226,23 +221,23 @@ Shape *Shape::createReversedPortal(Shape *shape) {
 	if (*source) {
 		++source;
 	} else {
-		warning("Shape::createReversedPortal(): name %s has no two parts", shape->name);
+		warning("Shape::createReversedPortal(): name %s has no two parts", shape->_name);
 	}
 
 	secondPart[length] = 0;
 	Common::strlcpy(rest, source, sizeof(rest));
 	snprintf(reversedName, sizeof(reversedName), "%s_%s_%s", secondPart, firstPart, rest);
 
-	if (g_engine->world.shapes.find(reversedName)) {
+	if (shape->_engine->_world._shapes.find(reversedName)) {
 		return nullptr;
 	}
 
-	Shape *reversed = new Shape(reversedName);
+	Shape *reversed = new Shape(shape->_engine, reversedName);
 
-	reversed->a = shape->b;
-	reversed->b = shape->a;
-	reversed->type = kTypePortal;
-	g_engine->world.shapes.append(reversed, nullptr);
+	reversed->_pointA = shape->_pointB;
+	reversed->_pointB = shape->_pointA;
+	reversed->_type = kTypePortal;
+	shape->_engine->_world._shapes.append(reversed, nullptr);
 
 	return reversed;
 }
@@ -254,13 +249,13 @@ RoomShape::~RoomShape() {
 }
 
 void RoomShape::clear() {
-	outline.clear();
+	_outline.clear();
 
-	for (Polygon2List::iterator hole = holes.begin(); hole != holes.end(); ++hole) {
+	for (Polygon2List::iterator hole = _holes.begin(); hole != _holes.end(); ++hole) {
 		hole->clear();
 	}
 
-	holes.clear();
+	_holes.clear();
 }
 
 Common::SeekableReadStream *RoomShape::readText(Common::SeekableReadStream *stream, RoomShape *shape) {
@@ -283,7 +278,7 @@ Common::SeekableReadStream *RoomShape::readText(Common::SeekableReadStream *stre
 		return stream;
 	}
 
-	if (Polygon2::readText(stream, &shape->outline)) {
+	if (Polygon2::readText(stream, &shape->_outline)) {
 		shape->clear();
 
 		return stream;
@@ -302,7 +297,7 @@ Common::SeekableReadStream *RoomShape::readText(Common::SeekableReadStream *stre
 			return stream;
 		}
 
-		shape->holes.push_back(hole);
+		shape->_holes.push_back(hole);
 	}
 
 	WordReader::readWord(stream, word, sizeof(word));
@@ -314,38 +309,38 @@ Common::SeekableReadStream *RoomShape::readText(Common::SeekableReadStream *stre
 	return stream;
 }
 
-BspNode::BspNode(int edgeIndex) : edge(edgeIndex), indices(nullptr), indexCount(0), region(-1), front(nullptr), back(nullptr), parent(nullptr) {
+BspNode::BspNode(int edgeIndex) : _edge(edgeIndex), _indices(nullptr), _indexCount(0), _region(-1), _front(nullptr), _back(nullptr), _parent(nullptr) {
 }
 
 BspNode::~BspNode() {
-	delete[] indices;
-	delete front;
-	delete back;
+	delete[] _indices;
+	delete _front;
+	delete _back;
 }
 
 int BspNode::appendIndex(int index) {
-	int *grown = new int[indexCount + 1];
+	int *grown = new int[_indexCount + 1];
 
-	if (indices) {
-		memcpy(grown, indices, indexCount * sizeof(int));
-		delete[] indices;
+	if (_indices) {
+		memcpy(grown, _indices, _indexCount * sizeof(int));
+		delete[] _indices;
 	}
 
-	indices = grown;
-	indices[indexCount] = index;
+	_indices = grown;
+	_indices[_indexCount] = index;
 
-	return indexCount++;
+	return _indexCount++;
 }
 
 void BspNode::freeIndexList() {
-	if (indices) {
-		delete[] indices;
-		indices = nullptr;
-		indexCount = 0;
+	if (_indices) {
+		delete[] _indices;
+		_indices = nullptr;
+		_indexCount = 0;
 	}
 }
 
-BspEdge::BspEdge() : first(-1), second(-1), third(0), fourth(-1) {
+BspEdge::BspEdge() : _first(-1), _second(-1), _third(0), _fourth(-1) {
 }
 
 BspPolygon::BspPolygon() {
@@ -353,39 +348,39 @@ BspPolygon::BspPolygon() {
 }
 
 BspPolygon::~BspPolygon() {
-	if (indices) {
-		delete[] indices;
-		indices = nullptr;
-		indexCount = 0;
+	if (_indices) {
+		delete[] _indices;
+		_indices = nullptr;
+		_indexCount = 0;
 	}
 }
 
 void BspPolygon::reset() {
-	id = -1;
-	indices = nullptr;
-	indexCount = 0;
+	_id = -1;
+	_indices = nullptr;
+	_indexCount = 0;
 }
 
-BspGeometry::BspGeometry() : points(nullptr), pointCount(0), edges(nullptr), edgeCount(0), polygons(nullptr), polygonCount(0) {
+BspGeometry::BspGeometry() : _points(nullptr), _pointCount(0), _edges(nullptr), _edgeCount(0), _polygons(nullptr), _polygonCount(0) {
 }
 
 void BspGeometry::freeArrays() {
-	if (points) {
-		delete[] points;
-		points = nullptr;
-		pointCount = 0;
+	if (_points) {
+		delete[] _points;
+		_points = nullptr;
+		_pointCount = 0;
 	}
 
-	if (edges) {
-		delete[] edges;
-		edges = nullptr;
-		edgeCount = 0;
+	if (_edges) {
+		delete[] _edges;
+		_edges = nullptr;
+		_edgeCount = 0;
 	}
 
-	if (polygons) {
-		delete[] polygons;
-		polygons = nullptr;
-		polygonCount = 0;
+	if (_polygons) {
+		delete[] _polygons;
+		_polygons = nullptr;
+		_polygonCount = 0;
 	}
 }
 
@@ -393,30 +388,30 @@ void BspGeometry::destroy() {
 	freeArrays();
 }
 
-BspNodeRef::BspNodeRef(BspNode *source) : node(source) {
+BspNodeRef::BspNodeRef(BspNode *source) : _node(source) {
 }
 
 BspNodeRef *BspNodeRef::copyFrom(BspNodeRef *other) {
-	node = other->node;
+	_node = other->_node;
 
 	return this;
 }
 
 int BspNodeRef::getEdge() {
-	if (node) {
-		return node->edge;
+	if (_node) {
+		return _node->_edge;
 	}
 
 	return -1;
 }
 
 int BspNodeRef::getIndices(int **indices) {
-	if (node) {
+	if (_node) {
 		if (indices) {
-			*indices = node->indices;
+			*indices = _node->_indices;
 		}
 
-		return node->indexCount;
+		return _node->_indexCount;
 	}
 
 	if (indices) {
@@ -427,65 +422,65 @@ int BspNodeRef::getIndices(int **indices) {
 }
 
 BspNodeRef *BspNodeRef::getFront(BspNodeRef *result) {
-	if (node && node->front) {
-		result->node = node->front;
+	if (_node && _node->_front) {
+		result->_node = _node->_front;
 	} else {
-		result->node = nullptr;
+		result->_node = nullptr;
 	}
 
 	return result;
 }
 
 BspNodeRef *BspNodeRef::getBack(BspNodeRef *result) {
-	if (node && node->back) {
-		result->node = node->back;
+	if (_node && _node->_back) {
+		result->_node = _node->_back;
 	} else {
-		result->node = nullptr;
+		result->_node = nullptr;
 	}
 
 	return result;
 }
 
 int BspNodeRef::isNull() {
-	return node == nullptr;
+	return _node == nullptr;
 }
 
 int BspNodeRef::isNotNull() {
-	return node != nullptr;
+	return _node != nullptr;
 }
 
 void *BspNodeRef::setToParent(Bsp *bsp) {
-	node = bsp->root;
+	_node = bsp->_root;
 
 	return this;
 }
 
 int BspNodeRef::getRegion() {
-	if (node) {
-		return node->region;
+	if (_node) {
+		return _node->_region;
 	}
 
 	return -1;
 }
 
 void *BspNodeRef::moveToFront() {
-	if (node) {
-		node = node->front;
+	if (_node) {
+		_node = _node->_front;
 	}
 
 	return this;
 }
 
 void *BspNodeRef::moveToBack() {
-	if (node) {
-		node = node->back;
+	if (_node) {
+		_node = _node->_back;
 	}
 
 	return this;
 }
 
-Bsp::Bsp() : root(nullptr) {
-	outline.clear();
+Bsp::Bsp() : _root(nullptr) {
+	_outline.clear();
 }
 
 Bsp::~Bsp() {
@@ -500,13 +495,13 @@ int Bsp::pointStateAtNode(BspNode *node, Point2 *point, double epsilon) {
 	BspNodeRef back;
 	int edgeIndex = self.getEdge();
 
-	if (edgeIndex < 0 || edgeIndex >= edgeCount) {
+	if (edgeIndex < 0 || edgeIndex >= _edgeCount) {
 		warning("Bsp::pointStateAtNode(): edge index %d is out of range", edgeIndex);
 
 		return 0;
 	}
 
-	Segment2 edge(&points[edges[edgeIndex].first], &points[edges[edgeIndex].second]);
+	Segment2 edge(&_points[_edges[edgeIndex]._first], &_points[_edges[edgeIndex]._second]);
 
 	edge.computeNormal();
 
@@ -519,14 +514,14 @@ int Bsp::pointStateAtNode(BspNode *node, Point2 *point, double epsilon) {
 			return 1;
 		}
 
-		return pointStateAtNode(front.node, point, epsilon);
+		return pointStateAtNode(front._node, point, epsilon);
 	}
 
 	back.copyFrom(self.getBack(&scratch));
 
 	if (side) {
-		Segment2 toStart(&edge.start, point);
-		Segment2 toEnd(&edge.end, point);
+		Segment2 toStart(&edge._start, point);
+		Segment2 toEnd(&edge._end, point);
 		double reach = (double)(float)(edge.length() + epsilon);
 
 		if (toStart.length() > reach || toEnd.length() > reach) {
@@ -536,16 +531,16 @@ int Bsp::pointStateAtNode(BspNode *node, Point2 *point, double epsilon) {
 			for (int i = 0; i < indexTotal; ++i) {
 				int polygonEdge = indexList[i];
 
-				if (polygonEdge < 0 || polygonEdge >= edgeCount) {
+				if (polygonEdge < 0 || polygonEdge >= _edgeCount) {
 					warning("Bsp::pointStateAtNode(): edge index %d is out of range", polygonEdge);
 
 					continue;
 				}
 
-				Segment2 candidate(&points[edges[polygonEdge].first], &points[edges[polygonEdge].second]);
+				Segment2 candidate(&_points[_edges[polygonEdge]._first], &_points[_edges[polygonEdge]._second]);
 				double candidateReach = (double)(float)(candidate.length() + epsilon);
-				Segment2 candidateToStart(&candidate.start, point);
-				Segment2 candidateToEnd(&candidate.end, point);
+				Segment2 candidateToStart(&candidate._start, point);
+				Segment2 candidateToEnd(&candidate._end, point);
 
 				if (candidateToStart.length() <= candidateReach && candidateToEnd.length() <= candidateReach) {
 					return 2;
@@ -555,13 +550,13 @@ int Bsp::pointStateAtNode(BspNode *node, Point2 *point, double epsilon) {
 			int frontState = 1;
 
 			if (!front.isNull()) {
-				frontState = pointStateAtNode(front.node, point, epsilon);
+				frontState = pointStateAtNode(front._node, point, epsilon);
 			}
 
 			int backState = 0;
 
 			if (!back.isNull()) {
-				backState = pointStateAtNode(back.node, point, epsilon);
+				backState = pointStateAtNode(back._node, point, epsilon);
 			}
 
 			if (frontState == backState) {
@@ -582,23 +577,23 @@ int Bsp::pointStateAtNode(BspNode *node, Point2 *point, double epsilon) {
 		return 0;
 	}
 
-	return pointStateAtNode(back.node, point, epsilon);
+	return pointStateAtNode(back._node, point, epsilon);
 }
 
 Segment2 *Bsp::copyLastWallEdge(Segment2 *result) {
-	double *wall = g_engine->lastWallEdge;
+	double *wall = g_engine->_lastWallEdge;
 
-	result->start.x = wall[0];
-	result->start.y = wall[1];
-	result->end.x = wall[2];
-	result->end.y = wall[3];
-	result->normal = Point2();
+	result->_start._x = wall[0];
+	result->_start._y = wall[1];
+	result->_end._x = wall[2];
+	result->_end._y = wall[3];
+	result->_normal = Point2();
 
 	return result;
 }
 
 void Bsp::setLastWallEdge(float firstX, float firstY, float secondX, float secondY) {
-	double *wall = g_engine->lastWallEdge;
+	double *wall = g_engine->_lastWallEdge;
 
 	wall[0] = firstX;
 	wall[1] = firstY;
@@ -613,13 +608,13 @@ int Bsp::classifySegmentAtNode(BspNode *node, Segment2 *segment, double epsilon)
 	BspNodeRef back;
 	int edgeIndex = self.getEdge();
 
-	if (edgeIndex < 0 || edgeIndex >= edgeCount) {
+	if (edgeIndex < 0 || edgeIndex >= _edgeCount) {
 		warning("Bsp::classifySegmentAtNode(): edge index %d is out of range", edgeIndex);
 
 		return 0;
 	}
 
-	Segment2 edge(&points[edges[edgeIndex].first], &points[edges[edgeIndex].second]);
+	Segment2 edge(&_points[_edges[edgeIndex]._first], &_points[_edges[edgeIndex]._second]);
 
 	edge.computeNormal();
 
@@ -633,7 +628,7 @@ int Bsp::classifySegmentAtNode(BspNode *node, Segment2 *segment, double epsilon)
 			return 0;
 		}
 
-		return classifySegmentAtNode(back.node, segment, epsilon);
+		return classifySegmentAtNode(back._node, segment, epsilon);
 	}
 
 	if (side == 1) {
@@ -641,7 +636,7 @@ int Bsp::classifySegmentAtNode(BspNode *node, Segment2 *segment, double epsilon)
 			return 1;
 		}
 
-		return classifySegmentAtNode(front.node, segment, epsilon);
+		return classifySegmentAtNode(front._node, segment, epsilon);
 	}
 
 	if (side == 2) {
@@ -655,27 +650,27 @@ int Bsp::classifySegmentAtNode(BspNode *node, Segment2 *segment, double epsilon)
 		segment->pointAt(&split, parameter);
 
 		if (ahead) {
-			frontPart.start = segment->start;
-			frontPart.end = split;
-			backPart.start = split;
-			backPart.end = segment->end;
+			frontPart._start = segment->_start;
+			frontPart._end = split;
+			backPart._start = split;
+			backPart._end = segment->_end;
 		} else {
-			frontPart.start = split;
-			frontPart.end = segment->end;
-			backPart.start = segment->start;
-			backPart.end = split;
+			frontPart._start = split;
+			frontPart._end = segment->_end;
+			backPart._start = segment->_start;
+			backPart._end = split;
 		}
 
 		int frontState = 1;
 
 		if (front.isNotNull()) {
-			frontState = classifySegmentAtNode(front.node, &frontPart, epsilon);
+			frontState = classifySegmentAtNode(front._node, &frontPart, epsilon);
 		}
 
 		int backState = 0;
 
 		if (back.isNotNull()) {
-			backState = classifySegmentAtNode(back.node, &backPart, epsilon);
+			backState = classifySegmentAtNode(back._node, &backPart, epsilon);
 		}
 
 		if (frontState == backState) {
@@ -683,13 +678,13 @@ int Bsp::classifySegmentAtNode(BspNode *node, Segment2 *segment, double epsilon)
 		}
 
 		if (frontState == 1 || backState == 1 || frontState == 2 || backState == 2) {
-			double *wall = g_engine->lastWallEdge;
+			double *wall = g_engine->_lastWallEdge;
 
 			if (wall[0] == 0.0 && wall[1] == 0.0 && wall[2] == 0.0 && wall[3] == 0.0) {
-				wall[0] = edge.start.x;
-				wall[1] = edge.start.y;
-				wall[2] = edge.end.x;
-				wall[3] = edge.end.y;
+				wall[0] = edge._start._x;
+				wall[1] = edge._start._y;
+				wall[2] = edge._end._x;
+				wall[3] = edge._end._y;
 			}
 
 			return 2;
@@ -701,13 +696,13 @@ int Bsp::classifySegmentAtNode(BspNode *node, Segment2 *segment, double epsilon)
 	int frontState = 1;
 
 	if (!front.isNull()) {
-		frontState = classifySegmentAtNode(front.node, segment, epsilon);
+		frontState = classifySegmentAtNode(front._node, segment, epsilon);
 	}
 
 	int backState = 0;
 
 	if (!back.isNull()) {
-		backState = classifySegmentAtNode(back.node, segment, epsilon);
+		backState = classifySegmentAtNode(back._node, segment, epsilon);
 	}
 
 	if (frontState == backState) {
@@ -726,12 +721,12 @@ int Bsp::classifySegmentAtNode(BspNode *node, Segment2 *segment, double epsilon)
 }
 
 void Bsp::clear() {
-	outline.clear();
+	_outline.clear();
 	freeArrays();
 
-	if (root) {
-		delete root;
-		root = nullptr;
+	if (_root) {
+		delete _root;
+		_root = nullptr;
 	}
 }
 
@@ -740,7 +735,7 @@ int Bsp::containsPoint(Point2 *point, double epsilon) {
 
 	ref.setToParent(this);
 
-	return pointStateAtNode(ref.node, point, epsilon);
+	return pointStateAtNode(ref._node, point, epsilon);
 }
 
 int Bsp::classify(Segment2 *segment, double epsilon) {
@@ -748,7 +743,7 @@ int Bsp::classify(Segment2 *segment, double epsilon) {
 
 	ref.setToParent(this);
 
-	return classifySegmentAtNode(ref.node, segment, epsilon);
+	return classifySegmentAtNode(ref._node, segment, epsilon);
 }
 
 int Bsp::findRegion(Point2 *point, double epsilon) {
@@ -767,13 +762,13 @@ int Bsp::findRegion(Point2 *point, double epsilon) {
 		do {
 			int edgeIndex = ref.getEdge();
 
-			if (edgeIndex < 0 || edgeIndex >= edgeCount) {
+			if (edgeIndex < 0 || edgeIndex >= _edgeCount) {
 				warning("Bsp::findRegion(): edge index %d is out of range", edgeIndex);
 
 				return -1;
 			}
 
-			Segment2 edge(&points[edges[edgeIndex].first], &points[edges[edgeIndex].second]);
+			Segment2 edge(&_points[_edges[edgeIndex]._first], &_points[_edges[edgeIndex]._second]);
 
 			edge.computeNormal();
 			state = edge.classifyPoint(point, epsilon);
@@ -801,7 +796,7 @@ Common::SeekableReadStream *Bsp::load(Common::SeekableReadStream *stream, Bsp *b
 
 	bsp->clear();
 	stream->seek(0);
-	RoomShape::readText(stream, &bsp->outline);
+	RoomShape::readText(stream, &bsp->_outline);
 	stream->seek(0);
 
 	do {
@@ -818,12 +813,12 @@ Common::SeekableReadStream *Bsp::load(Common::SeekableReadStream *stream, Bsp *b
 		return stream;
 	}
 
-	WordReader::readInt(stream, &bsp->pointCount);
-	bsp->points = new Point2[bsp->pointCount];
+	WordReader::readInt(stream, &bsp->_pointCount);
+	bsp->_points = new Point2[bsp->_pointCount];
 
-	for (int32 i = 0; i < bsp->pointCount; ++i) {
-		WordReader::readDouble(stream, &bsp->points[i].x);
-		WordReader::readDouble(stream, &bsp->points[i].y);
+	for (int32 i = 0; i < bsp->_pointCount; ++i) {
+		WordReader::readDouble(stream, &bsp->_points[i]._x);
+		WordReader::readDouble(stream, &bsp->_points[i]._y);
 	}
 
 	WordReader::readWord(stream, word, sizeof(word));
@@ -834,14 +829,14 @@ Common::SeekableReadStream *Bsp::load(Common::SeekableReadStream *stream, Bsp *b
 		return stream;
 	}
 
-	WordReader::readInt(stream, &bsp->edgeCount);
-	bsp->edges = new BspEdge[bsp->edgeCount];
+	WordReader::readInt(stream, &bsp->_edgeCount);
+	bsp->_edges = new BspEdge[bsp->_edgeCount];
 
-	for (int32 i = 0; i < bsp->edgeCount; ++i) {
-		WordReader::readInt(stream, &bsp->edges[i].first);
-		WordReader::readInt(stream, &bsp->edges[i].second);
-		WordReader::readInt(stream, &bsp->edges[i].third);
-		WordReader::readInt(stream, &bsp->edges[i].fourth);
+	for (int32 i = 0; i < bsp->_edgeCount; ++i) {
+		WordReader::readInt(stream, &bsp->_edges[i]._first);
+		WordReader::readInt(stream, &bsp->_edges[i]._second);
+		WordReader::readInt(stream, &bsp->_edges[i]._third);
+		WordReader::readInt(stream, &bsp->_edges[i]._fourth);
 	}
 
 	WordReader::readWord(stream, word, sizeof(word));
@@ -852,25 +847,25 @@ Common::SeekableReadStream *Bsp::load(Common::SeekableReadStream *stream, Bsp *b
 		return stream;
 	}
 
-	WordReader::readInt(stream, &bsp->polygonCount);
-	bsp->polygons = new BspPolygon[bsp->polygonCount];
+	WordReader::readInt(stream, &bsp->_polygonCount);
+	bsp->_polygons = new BspPolygon[bsp->_polygonCount];
 
-	for (int32 i = 0; i < bsp->polygonCount; ++i) {
-		BspPolygon *polygon = &bsp->polygons[i];
+	for (int32 i = 0; i < bsp->_polygonCount; ++i) {
+		BspPolygon *polygon = &bsp->_polygons[i];
 
-		WordReader::readInt(stream, &polygon->id);
-		WordReader::readInt(stream, &polygon->indexCount);
-		polygon->indices = new int[polygon->indexCount];
+		WordReader::readInt(stream, &polygon->_id);
+		WordReader::readInt(stream, &polygon->_indexCount);
+		polygon->_indices = new int[polygon->_indexCount];
 
-		for (int32 j = 0; j < polygon->indexCount; ++j) {
-			WordReader::readInt(stream, &polygon->indices[j]);
+		for (int32 j = 0; j < polygon->_indexCount; ++j) {
+			WordReader::readInt(stream, &polygon->_indices[j]);
 		}
 	}
 
 	WordReader::readWord(stream, word, sizeof(word));
 
 	if (strcmp(word, "bsp_tree") == 0) {
-		bsp->root = loadNode(stream);
+		bsp->_root = loadNode(stream);
 		WordReader::readWord(stream, word, sizeof(word));
 
 		if (strcmp(word, "bsp_end") != 0) {
@@ -894,7 +889,7 @@ BspNode *Bsp::loadNode(Common::SeekableReadStream *stream) {
 
 	BspNode *node = new BspNode(value);
 
-	WordReader::readInt(stream, &node->region);
+	WordReader::readInt(stream, &node->_region);
 	WordReader::readInt(stream, &value);
 
 	while (value != -1) {
@@ -908,19 +903,19 @@ BspNode *Bsp::loadNode(Common::SeekableReadStream *stream) {
 		WordReader::readInt(stream, &value);
 	}
 
-	node->front = loadNode(stream);
+	node->_front = loadNode(stream);
 
-	if (node->front) {
-		node->front->parent = node;
+	if (node->_front) {
+		node->_front->_parent = node;
 	}
 
-	node->back = loadNode(stream);
+	node->_back = loadNode(stream);
 
-	if (node->back) {
-		node->back->parent = node;
+	if (node->_back) {
+		node->_back->_parent = node;
 	}
 
-	node->parent = nullptr;
+	node->_parent = nullptr;
 
 	return node;
 }
@@ -931,24 +926,24 @@ int Bsp::isInsideOrOn(Segment2 *segment) {
 	return state == 1 || state == 2;
 }
 
-VisibleNode::VisibleNode() : node(0), fraction(0.0) {
+VisibleNode::VisibleNode() : _node(0), _fraction(0.0) {
 }
 
-PathNode::PathNode() : cost(-1.0), parent(-1), closed(0), heuristic(-1.0), total(0.0) {
+PathNode::PathNode() : _cost(-1.0), _parent(-1), _closed(0), _heuristic(-1.0), _total(0.0) {
 }
 
 PathNode::~PathNode() {
 }
 
-RegionNodes::RegionNodes() : indices(nullptr), indexCount(0), visible(nullptr), visibleCount(0) {
+RegionNodes::RegionNodes() : _indices(nullptr), _indexCount(0), _visible(nullptr), _visibleCount(0) {
 }
 
 RegionNodes::~RegionNodes() {
-	delete[] indices;
-	delete[] visible;
+	delete[] _indices;
+	delete[] _visible;
 }
 
-PathGraph::PathGraph() : nodes(nullptr), nodeCount(0), support(nullptr), supportCount(0) {
+PathGraph::PathGraph() : _nodes(nullptr), _nodeCount(0), _support(nullptr), _supportCount(0) {
 }
 
 PathGraph::~PathGraph() {
@@ -957,16 +952,16 @@ PathGraph::~PathGraph() {
 
 void PathGraph::nearestWallHit(WalkMap *walkMap, Segment2 segment, float limit) {
 	RoomShape *shape = walkMap->getOutline();
-	Point2List::iterator current = shape->outline.begin();
+	Point2List::iterator current = shape->_outline.begin();
 	Point2List::iterator next = current;
 
-	if (current != shape->outline.end()) {
+	if (current != shape->_outline.end()) {
 		++next;
 	}
 
-	while (current != shape->outline.end()) {
-		if (next == shape->outline.end()) {
-			next = shape->outline.begin();
+	while (current != shape->_outline.end()) {
+		if (next == shape->_outline.end()) {
+			next = shape->_outline.begin();
 		}
 
 		Segment2 edge(&*current, &*next);
@@ -976,22 +971,22 @@ void PathGraph::nearestWallHit(WalkMap *walkMap, Segment2 segment, float limit) 
 		int kind = segment.classifySegment(&edge, kWalkEpsilon);
 
 		if (kind == 2) {
-			int unusedParallel;
-			double alongSegment = segment.intersectParam(&edge, &unusedParallel, nullptr, kWalkEpsilon);
+			int parallelFree;
+			double alongSegment = segment.intersectParam(&edge, &parallelFree, nullptr, kWalkEpsilon);
 
 			if (alongSegment >= 0.0 && alongSegment <= 1.0) {
-				if (edge.isFront(&segment.start, kWalkEpsilon)) {
-					float alongEdge = (float)edge.intersectParam(&segment, &unusedParallel, nullptr, kWalkEpsilon);
+				if (edge.isFront(&segment._start, kWalkEpsilon)) {
+					float alongEdge = (float)edge.intersectParam(&segment, &parallelFree, nullptr, kWalkEpsilon);
 					Point2 hit;
 
 					edge.pointAt(&hit, alongEdge);
 
-					float deltaX = (float)(hit.x - segment.start.x);
-					float deltaY = (float)(hit.y - segment.start.y);
+					float deltaX = (float)(hit._x - segment._start._x);
+					float deltaY = (float)(hit._y - segment._start._y);
 					float distance = deltaX * deltaX + deltaY * deltaY;
 
 					if (distance < limit) {
-						Bsp::setLastWallEdge((float)segment.end.x, (float)segment.end.y, (float)segment.start.x, (float)segment.start.y);
+						Bsp::setLastWallEdge((float)segment._end._x, (float)segment._end._y, (float)segment._start._x, (float)segment._start._y);
 						limit = distance;
 					}
 				}
@@ -1002,7 +997,7 @@ void PathGraph::nearestWallHit(WalkMap *walkMap, Segment2 segment, float limit) 
 		++next;
 	}
 
-	for (Polygon2List::iterator hole = shape->holes.begin(); hole != shape->holes.end(); ++hole) {
+	for (Polygon2List::iterator hole = shape->_holes.begin(); hole != shape->_holes.end(); ++hole) {
 		current = hole->begin();
 		next = current;
 
@@ -1022,22 +1017,22 @@ void PathGraph::nearestWallHit(WalkMap *walkMap, Segment2 segment, float limit) 
 			int kind = segment.classifySegment(&edge, kWalkEpsilon);
 
 			if (kind == 2) {
-				int unusedParallel;
-				double alongSegment = segment.intersectParam(&edge, &unusedParallel, nullptr, kWalkEpsilon);
+				int parallelFree;
+				double alongSegment = segment.intersectParam(&edge, &parallelFree, nullptr, kWalkEpsilon);
 
 				if (alongSegment >= 0.0 && alongSegment <= 1.0) {
-					if (edge.isFront(&segment.start, kWalkEpsilon)) {
-						float alongEdge = (float)edge.intersectParam(&segment, &unusedParallel, nullptr, kWalkEpsilon);
+					if (edge.isFront(&segment._start, kWalkEpsilon)) {
+						float alongEdge = (float)edge.intersectParam(&segment, &parallelFree, nullptr, kWalkEpsilon);
 						Point2 hit;
 
 						edge.pointAt(&hit, alongEdge);
 
-						float deltaX = (float)(hit.x - segment.start.x);
-						float deltaY = (float)(hit.y - segment.start.y);
+						float deltaX = (float)(hit._x - segment._start._x);
+						float deltaY = (float)(hit._y - segment._start._y);
 						float distance = deltaX * deltaX + deltaY * deltaY;
 
 						if (distance < limit) {
-							Bsp::setLastWallEdge((float)segment.end.x, (float)segment.end.y, (float)segment.start.x, (float)segment.start.y);
+							Bsp::setLastWallEdge((float)segment._end._x, (float)segment._end._y, (float)segment._start._x, (float)segment._start._y);
 							limit = distance;
 						}
 					}
@@ -1051,33 +1046,33 @@ void PathGraph::nearestWallHit(WalkMap *walkMap, Segment2 segment, float limit) 
 }
 
 RoomShape *PathGraph::getOutline() {
-	return &bsp.outline;
+	return &_bsp._outline;
 }
 
 int PathGraph::containsPoint(WalkMap *map, Vec3 point) {
-	Point2 position(point.x, point.z);
+	Point2 position(point._x, point._z);
 
-	return map->bsp.containsPoint(&position, kWalkEpsilon) == 0;
+	return map->_bsp.containsPoint(&position, kWalkEpsilon) == 0;
 }
 
 void PathGraph::clear() {
-	bsp.clear();
+	_bsp.clear();
 
-	if (nodes) {
-		delete[] nodes;
-		nodes = nullptr;
-		nodeCount = 0;
+	if (_nodes) {
+		delete[] _nodes;
+		_nodes = nullptr;
+		_nodeCount = 0;
 	}
 
-	if (support) {
-		delete[] support;
-		support = nullptr;
-		supportCount = 0;
+	if (_support) {
+		delete[] _support;
+		_support = nullptr;
+		_supportCount = 0;
 	}
 }
 
 double PathGraph::heuristic(int first, int second) {
-	Segment2 line(&nodes[first].position, &nodes[second].position);
+	Segment2 line(&_nodes[first]._position, &_nodes[second]._position);
 
 	return line.length();
 }
@@ -1085,19 +1080,19 @@ double PathGraph::heuristic(int first, int second) {
 int PathGraph::initSearch(int start, int goal) {
 	int result = 0;
 
-	for (int i = 0; i < nodeCount; ++i) {
-		PathNode *node = &nodes[i];
+	for (int i = 0; i < _nodeCount; ++i) {
+		PathNode *node = &_nodes[i];
 
 		if (i == start) {
-			node->cost = 0.0;
+			node->_cost = 0.0;
 		} else {
-			node->cost = 10000000.0;
+			node->_cost = 10000000.0;
 		}
 
-		node->heuristic = heuristic(i, goal);
-		node->total = (double)(float)(node->cost + node->heuristic);
-		node->parent = -1;
-		node->closed = 0;
+		node->_heuristic = heuristic(i, goal);
+		node->_total = (double)(float)(node->_cost + node->_heuristic);
+		node->_parent = -1;
+		node->_closed = 0;
 		result = i + 1;
 	}
 
@@ -1108,9 +1103,9 @@ int PathGraph::pickOpenNode() {
 	int best = -1;
 	double bestTotal = 0.0;
 
-	for (int i = 0; i < nodeCount; ++i) {
-		if (!nodes[i].closed && (best < 0 || nodes[i].total < bestTotal)) {
-			bestTotal = nodes[i].total;
+	for (int i = 0; i < _nodeCount; ++i) {
+		if (!_nodes[i]._closed && (best < 0 || _nodes[i]._total < bestTotal)) {
+			bestTotal = _nodes[i]._total;
 			best = i;
 		}
 	}
@@ -1119,19 +1114,19 @@ int PathGraph::pickOpenNode() {
 }
 
 void PathGraph::relax(int from, int to) {
-	PathEdgeList::iterator edge = nodes[from].edges.begin();
+	PathEdgeList::iterator edge = _nodes[from]._edges.begin();
 
-	while (edge != nodes[from].edges.end() && edge->target != to) {
+	while (edge != _nodes[from]._edges.end() && edge->target != to) {
 		++edge;
 	}
 
-	if (edge != nodes[from].edges.end()) {
-		double candidate = (double)(float)(nodes[from].cost + edge->cost);
+	if (edge != _nodes[from]._edges.end()) {
+		double candidate = (double)(float)(_nodes[from]._cost + edge->cost);
 
-		if (nodes[to].cost > candidate) {
-			nodes[to].cost = candidate;
-			nodes[to].total = (double)(float)(nodes[to].heuristic + nodes[to].cost);
-			nodes[to].parent = from;
+		if (_nodes[to]._cost > candidate) {
+			_nodes[to]._cost = candidate;
+			_nodes[to]._total = (double)(float)(_nodes[to]._heuristic + _nodes[to]._cost);
+			_nodes[to]._parent = from;
 		}
 	}
 }
@@ -1148,9 +1143,9 @@ int PathGraph::search(int start, int goal) {
 			break;
 		}
 
-		nodes[result].closed = 1;
+		_nodes[result]._closed = 1;
 
-		for (PathEdgeList::iterator edge = nodes[result].edges.begin(); edge != nodes[result].edges.end(); ++edge) {
+		for (PathEdgeList::iterator edge = _nodes[result]._edges.begin(); edge != _nodes[result]._edges.end(); ++edge) {
 			relax(result, edge->target);
 		}
 	}
@@ -1160,7 +1155,7 @@ int PathGraph::search(int start, int goal) {
 
 int PathGraph::buildPath(int start, int goal, Point2List *result) {
 	int last = 0;
-	int index = nodes[goal].parent;
+	int index = _nodes[goal]._parent;
 
 	while (index != start) {
 		if (index < 0) {
@@ -1169,8 +1164,8 @@ int PathGraph::buildPath(int start, int goal, Point2List *result) {
 			break;
 		}
 
-		result->push_front(nodes[index].position);
-		last = nodes[index].parent;
+		result->push_front(_nodes[index]._position);
+		last = _nodes[index]._parent;
 		index = last;
 	}
 
@@ -1179,28 +1174,28 @@ int PathGraph::buildPath(int start, int goal, Point2List *result) {
 
 int PathGraph::clipToOutline(Segment2 *segment) {
 	RoomShape *shape = getOutline();
-	Point2List::iterator current = shape->outline.begin();
+	Point2List::iterator current = shape->_outline.begin();
 	Point2List::iterator next = current;
 	double largest = -1.0;
 
-	if (current != shape->outline.end()) {
+	if (current != shape->_outline.end()) {
 		++next;
 	}
 
-	while (current != shape->outline.end()) {
-		if (next == shape->outline.end()) {
-			next = shape->outline.begin();
+	while (current != shape->_outline.end()) {
+		if (next == shape->_outline.end()) {
+			next = shape->_outline.begin();
 		}
 
 		Segment2 edge(&*current, &*next);
 		int kind = segment->classifySegment(&edge, kWalkEpsilon);
 
 		if (kind == 2) {
-			int unusedParallel;
+			int parallelFree;
 
 			edge.computeNormal();
 
-			double along = segment->intersectParam(&edge, &unusedParallel, nullptr, kWalkEpsilon);
+			double along = segment->intersectParam(&edge, &parallelFree, nullptr, kWalkEpsilon);
 
 			if (along > 0.0 && along < 1.0 && along > largest) {
 				largest = along;
@@ -1211,7 +1206,7 @@ int PathGraph::clipToOutline(Segment2 *segment) {
 		++next;
 	}
 
-	for (Polygon2List::iterator hole = shape->holes.begin(); hole != shape->holes.end(); ++hole) {
+	for (Polygon2List::iterator hole = shape->_holes.begin(); hole != shape->_holes.end(); ++hole) {
 		current = hole->begin();
 		next = current;
 
@@ -1228,11 +1223,11 @@ int PathGraph::clipToOutline(Segment2 *segment) {
 			int kind = segment->classifySegment(&edge, kWalkEpsilon);
 
 			if (kind == 2) {
-				int unusedParallel;
+				int parallelFree;
 
 				edge.computeNormal();
 
-				double along = segment->intersectParam(&edge, &unusedParallel, nullptr, kWalkEpsilon);
+				double along = segment->intersectParam(&edge, &parallelFree, nullptr, kWalkEpsilon);
 
 				if (along > 0.0 && along < 1.0 && along > largest) {
 					largest = along;
@@ -1247,20 +1242,20 @@ int PathGraph::clipToOutline(Segment2 *segment) {
 	Point2 clipped;
 
 	segment->pointAt(&clipped, largest);
-	segment->end = clipped;
+	segment->_end = clipped;
 	segment->computeNormal();
 
 	return 0;
 }
 
-Point2List *PathGraph::findPath(Point2 *from, Point2 *to, void *flag) {
-	if (!nodes) {
+Point2List *PathGraph::findPath(Point2 *from, Point2 *to) {
+	if (!_nodes) {
 		return nullptr;
 	}
 
 	Point2List *path = new Point2List();
 
-	if (bsp.containsPoint(from, kWalkEpsilon) == 1) {
+	if (_bsp.containsPoint(from, kWalkEpsilon) == 1) {
 		return path;
 	}
 
@@ -1270,83 +1265,83 @@ Point2List *PathGraph::findPath(Point2 *from, Point2 *to, void *flag) {
 
 	Point2 target = *to;
 
-	if (bsp.containsPoint(to, kWalkEpsilon) == 1) {
+	if (_bsp.containsPoint(to, kWalkEpsilon) == 1) {
 		clipToOutline(&line);
-		target = line.end;
+		target = line._end;
 	}
 
-	if (bsp.isInsideOrOn(&line)) {
-		int fromNode = nodeCount - 2;
-		int toNode = nodeCount - 1;
+	if (_bsp.isInsideOrOn(&line)) {
+		int fromNode = _nodeCount - 2;
+		int toNode = _nodeCount - 1;
 
-		nodes[fromNode].position = *from;
-		nodes[toNode].position = target;
+		_nodes[fromNode]._position = *from;
+		_nodes[toNode]._position = target;
 
-		int region = bsp.findRegion(from, kWalkEpsilon);
+		int region = _bsp.findRegion(from, kWalkEpsilon);
 
-		if (region < 0 || region >= supportCount) {
+		if (region < 0 || region >= _supportCount) {
 			warning("PathGraph::findPath(): region %d is out of range", region);
 		} else {
-			RegionNodes *fromRegion = &support[region];
+			RegionNodes *fromRegion = &_support[region];
 
-			for (int i = 0; i < fromRegion->indexCount; ++i) {
+			for (int i = 0; i < fromRegion->_indexCount; ++i) {
 				PathEdge edge;
-				Segment2 toNodePosition(from, &nodes[fromRegion->indices[i]].position);
+				Segment2 toNodePosition(from, &_nodes[fromRegion->_indices[i]]._position);
 
-				edge.target = fromRegion->indices[i];
+				edge.target = fromRegion->_indices[i];
 				edge.cost = toNodePosition.length();
-				nodes[fromNode].edges.push_back(edge);
+				_nodes[fromNode]._edges.push_back(edge);
 			}
 
-			for (int i = 0; i < fromRegion->visibleCount; ++i) {
-				VisibleNode *visible = &fromRegion->visible[i];
-				Segment2 toVisible(from, &nodes[visible->node].position);
+			for (int i = 0; i < fromRegion->_visibleCount; ++i) {
+				VisibleNode *visible = &fromRegion->_visible[i];
+				Segment2 toVisible(from, &_nodes[visible->_node]._position);
 
 				toVisible.computeNormal();
 
-				if (!bsp.isInsideOrOn(&toVisible)) {
+				if (!_bsp.isInsideOrOn(&toVisible)) {
 					PathEdge edge;
 
-					edge.target = visible->node;
+					edge.target = visible->_node;
 					edge.cost = toVisible.length();
-					nodes[fromNode].edges.push_back(edge);
+					_nodes[fromNode]._edges.push_back(edge);
 				}
 			}
 		}
 
-		region = bsp.findRegion(&target, kWalkEpsilon);
+		region = _bsp.findRegion(&target, kWalkEpsilon);
 
-		if (region < 0 || region >= supportCount) {
+		if (region < 0 || region >= _supportCount) {
 			warning("PathGraph::findPath(): region %d is out of range", region);
 		} else {
-			RegionNodes *toRegion = &support[region];
+			RegionNodes *toRegion = &_support[region];
 
-			for (int i = 0; i < toRegion->indexCount; ++i) {
+			for (int i = 0; i < toRegion->_indexCount; ++i) {
 				PathEdge edge;
-				Segment2 toNodePosition(&target, &nodes[toRegion->indices[i]].position);
-				int other = toRegion->indices[i];
+				Segment2 toNodePosition(&target, &_nodes[toRegion->_indices[i]]._position);
+				int other = toRegion->_indices[i];
 
 				edge.target = other;
 				edge.cost = toNodePosition.length();
-				nodes[toNode].edges.push_back(edge);
+				_nodes[toNode]._edges.push_back(edge);
 				edge.target = toNode;
-				nodes[other].edges.push_front(edge);
+				_nodes[other]._edges.push_front(edge);
 			}
 
-			for (int i = 0; i < toRegion->visibleCount; ++i) {
-				VisibleNode *visible = &toRegion->visible[i];
-				Segment2 toVisible(&target, &nodes[visible->node].position);
+			for (int i = 0; i < toRegion->_visibleCount; ++i) {
+				VisibleNode *visible = &toRegion->_visible[i];
+				Segment2 toVisible(&target, &_nodes[visible->_node]._position);
 
 				toVisible.computeNormal();
 
-				if (!bsp.isInsideOrOn(&toVisible)) {
+				if (!_bsp.isInsideOrOn(&toVisible)) {
 					PathEdge edge;
 
-					edge.target = visible->node;
+					edge.target = visible->_node;
 					edge.cost = toVisible.length();
-					nodes[toNode].edges.push_back(edge);
+					_nodes[toNode]._edges.push_back(edge);
 					edge.target = toNode;
-					nodes[visible->node].edges.push_front(edge);
+					_nodes[visible->_node]._edges.push_front(edge);
 				}
 			}
 		}
@@ -1356,12 +1351,12 @@ Point2List *PathGraph::findPath(Point2 *from, Point2 *to, void *flag) {
 		buildPath(fromNode, toNode, path);
 		path->push_front(*from);
 
-		for (PathEdgeList::iterator edge = nodes[toNode].edges.begin(); edge != nodes[toNode].edges.end(); ++edge) {
-			nodes[edge->target].edges.pop_front();
+		for (PathEdgeList::iterator edge = _nodes[toNode]._edges.begin(); edge != _nodes[toNode]._edges.end(); ++edge) {
+			_nodes[edge->target]._edges.pop_front();
 		}
 
-		nodes[toNode].edges.clear();
-		nodes[fromNode].edges.clear();
+		_nodes[toNode]._edges.clear();
+		_nodes[fromNode]._edges.clear();
 
 		return path;
 	}
@@ -1378,7 +1373,7 @@ Common::SeekableReadStream *PathGraph::load(Common::SeekableReadStream *stream, 
 
 	graph->clear();
 	stream->seek(0);
-	Bsp::load(stream, &graph->bsp);
+	Bsp::load(stream, &graph->_bsp);
 
 	do {
 		if (stream->eos()) {
@@ -1399,16 +1394,16 @@ Common::SeekableReadStream *PathGraph::load(Common::SeekableReadStream *stream, 
 	WordReader::readInt(stream, &count);
 
 	if (count) {
-		graph->nodeCount = count + 2;
-		graph->nodes = new PathNode[graph->nodeCount];
+		graph->_nodeCount = count + 2;
+		graph->_nodes = new PathNode[graph->_nodeCount];
 
-		for (int i = 0; i < graph->nodeCount - 2; ++i) {
+		for (int i = 0; i < graph->_nodeCount - 2; ++i) {
 			PathEdge edge;
 
 			edge.target = 0;
 			edge.cost = 0.0;
-			WordReader::readDouble(stream, &graph->nodes[i].position.x);
-			WordReader::readDouble(stream, &graph->nodes[i].position.y);
+			WordReader::readDouble(stream, &graph->_nodes[i]._position._x);
+			WordReader::readDouble(stream, &graph->_nodes[i]._position._y);
 			WordReader::readInt(stream, &edge.target);
 
 			while (edge.target != -1) {
@@ -1419,7 +1414,7 @@ Common::SeekableReadStream *PathGraph::load(Common::SeekableReadStream *stream, 
 				}
 
 				WordReader::readDouble(stream, &edge.cost);
-				graph->nodes[i].edges.push_back(edge);
+				graph->_nodes[i]._edges.push_back(edge);
 				WordReader::readInt(stream, &edge.target);
 			}
 		}
@@ -1433,27 +1428,27 @@ Common::SeekableReadStream *PathGraph::load(Common::SeekableReadStream *stream, 
 		return stream;
 	}
 
-	WordReader::readInt(stream, &graph->supportCount);
+	WordReader::readInt(stream, &graph->_supportCount);
 
-	if (graph->supportCount > 0) {
-		graph->support = new RegionNodes[graph->supportCount];
+	if (graph->_supportCount > 0) {
+		graph->_support = new RegionNodes[graph->_supportCount];
 
-		for (int i = 0; i < graph->supportCount; ++i) {
-			RegionNodes *region = &graph->support[i];
+		for (int i = 0; i < graph->_supportCount; ++i) {
+			RegionNodes *region = &graph->_support[i];
 
-			WordReader::readInt(stream, &region->indexCount);
-			region->indices = new int[region->indexCount];
+			WordReader::readInt(stream, &region->_indexCount);
+			region->_indices = new int[region->_indexCount];
 
-			for (int j = 0; j < region->indexCount; ++j) {
-				WordReader::readInt(stream, &region->indices[j]);
+			for (int j = 0; j < region->_indexCount; ++j) {
+				WordReader::readInt(stream, &region->_indices[j]);
 			}
 
-			WordReader::readInt(stream, &region->visibleCount);
-			region->visible = new VisibleNode[region->visibleCount];
+			WordReader::readInt(stream, &region->_visibleCount);
+			region->_visible = new VisibleNode[region->_visibleCount];
 
-			for (int j = 0; j < region->visibleCount; ++j) {
-				WordReader::readInt(stream, &region->visible[j].node);
-				WordReader::readDouble(stream, &region->visible[j].fraction);
+			for (int j = 0; j < region->_visibleCount; ++j) {
+				WordReader::readInt(stream, &region->_visible[j]._node);
+				WordReader::readDouble(stream, &region->_visible[j]._fraction);
 			}
 		}
 	}
@@ -1467,39 +1462,28 @@ Common::SeekableReadStream *PathGraph::load(Common::SeekableReadStream *stream, 
 	return stream;
 }
 
-SpotCamera::SpotCamera() : unk00(0), unk34(0), unk38(0), unk1828(0), unk1838(0), unk183C(0) {
-	memset(unkA8, 0, sizeof(unkA8));
-	memset(unk00B8, 0, sizeof(unk00B8));
+SpotCamera::SpotCamera(ZeroComicoEngine *engine) : _engine(engine) {
 }
 
 int SpotCamera::loadMap(const char *fileName, float x, float y, float z) {
-	pathGraph.clear();
+	_pathGraph.clear();
 
-	Common::SeekableReadStream *stream = g_engine->openTextFile(fileName);
+	Common::SeekableReadStream *stream = _engine->openTextFile(fileName);
 
 	if (stream) {
-		PathGraph::load(stream, &pathGraph);
+		PathGraph::load(stream, &_pathGraph);
 		delete stream;
 	} else {
 		warning("SpotCamera::loadMap(): cannot open %s", fileName);
 	}
 
 	setPositions(x, y, z);
-	unk34 = 0;
-	unk38 = 1;
-	unk182C.y = y;
-	unk1838 = 0;
-	unk1828 = 0;
-	unk183C = 1;
 
 	return 0;
 }
 
 int SpotCamera::setPositions(float x, float y, float z) {
-	unk04 = Vec3(x, y, z);
-	unk10 = Vec3(x, y, z);
-	unk1C = Vec3(x, y, z);
-	unk182C.y = y;
+	_position = Vec3(x, y, z);
 
 	return 0;
 }
@@ -1509,13 +1493,13 @@ Vec3 *SpotCamera::computeClippedMove(Vec3 *result, float endX, float endY, float
 	Point2 end(endX, endZ);
 	Segment2 move(&start, &end);
 
-	Room::clipToOutlineNearest(&pathGraph, &move);
+	Room::clipToOutlineNearest(&_pathGraph, &move);
 
 	Vec3 clipped;
 
-	clipped.x = (float)move.end.x;
-	clipped.z = (float)move.end.y;
-	clipped.y = unk04.y;
+	clipped._x = (float)move._end._x;
+	clipped._z = (float)move._end._y;
+	clipped._y = _position._y;
 	*result = clipped;
 
 	return result;
@@ -1524,17 +1508,17 @@ Vec3 *SpotCamera::computeClippedMove(Vec3 *result, float endX, float endY, float
 CandleFxRecord::CandleFxRecord() : mode(0) {
 }
 
-Portal::Portal(const char *portalName) : set(nullptr), targetRoom(nullptr), crossed(0), unk78(0) {
-	memset(targetRoomName, 0, sizeof(targetRoomName));
-	memset(shapeName, 0, sizeof(shapeName));
+Portal::Portal(const char *portalName) : _set(nullptr), _targetRoom(nullptr), _crossed(0), _visible(0) {
+	memset(_targetRoomName, 0, sizeof(_targetRoomName));
+	memset(_shapeName, 0, sizeof(_shapeName));
 	setName(portalName);
 }
 
 Portal::~Portal() {
-	if (set) {
-		set->clear();
-		delete set;
-		set = nullptr;
+	if (_set) {
+		_set->clear();
+		delete _set;
+		_set = nullptr;
 	}
 }
 
@@ -1545,12 +1529,12 @@ int Portal::isVisibleFrom(float eyeX, float eyeY, float eyeZ, float targetX, flo
 	Vec3 toB;
 	Vec3 toTarget;
 
-	Vec3::subtract(&toA, &pointA, &eye);
-	Vec3::subtract(&toB, &pointB, &eye);
+	Vec3::subtract(&toA, &_pointA, &eye);
+	Vec3::subtract(&toB, &_pointB, &eye);
 	Vec3::subtract(&toTarget, &target, &eye);
-	toA.y = 0.0f;
-	toB.y = 0.0f;
-	toTarget.y = 0.0f;
+	toA._y = 0.0f;
+	toB._y = 0.0f;
+	toTarget._y = 0.0f;
 	Vec3::normalize(&toA, &toA);
 	Vec3::normalize(&toB, &toB);
 	Vec3::normalize(&toTarget, &toTarget);
@@ -1577,36 +1561,36 @@ int Portal::isVisibleFrom(float eyeX, float eyeY, float eyeZ, float targetX, flo
 	Vec3::cross(&crossA, &toTarget, &toA);
 	Vec3::cross(&crossB, &toTarget, &toB);
 
-	return (crossA.y >= 0.0 || crossB.y >= 0.0) && (crossA.y < 0.0 || crossB.y < 0.0) && angleA + angleB <= 3.4;
+	return (crossA._y >= 0.0 || crossB._y >= 0.0) && (crossA._y < 0.0 || crossB._y < 0.0) && angleA + angleB <= 3.4;
 }
 
-Door::Door(const char *doorName) : entitiesA(nullptr), entitiesB(nullptr) {
+Door::Door(const char *doorName) : _entitiesA(nullptr), _entitiesB(nullptr) {
 	setName(doorName);
-	text[0] = 0;
+	_text[0] = 0;
 }
 
 Door::~Door() {
-	if (entitiesA) {
-		entitiesA->clear();
-		delete entitiesA;
-		entitiesA = nullptr;
+	if (_entitiesA) {
+		_entitiesA->clear();
+		delete _entitiesA;
+		_entitiesA = nullptr;
 	}
 
-	if (entitiesB) {
-		entitiesB->clear();
-		delete entitiesB;
-		entitiesB = nullptr;
+	if (_entitiesB) {
+		_entitiesB->clear();
+		delete _entitiesB;
+		_entitiesB = nullptr;
 	}
 }
 
 void Door::createDoorSet() {
-	DoorSequenceState *state = &g_engine->doorSequence;
+	DoorSequenceState *state = &g_engine->_doorSequence;
 
 	if (state->createdSet) {
 		return;
 	}
 
-	state->createdSet = g_engine->world.scene->newEntitySet(1, kDoorSetPattern, "createdset", 0, 0);
+	state->createdSet = g_engine->_world._scene->newEntitySet(1, kDoorSetPattern, "createdset", 0, 0);
 
 	if (!state->createdSet) {
 		warning("Door::createDoorSet(): the scene has no door entities");
@@ -1617,14 +1601,14 @@ void Door::createDoorSet() {
 	state->createdSet->beginIterate(0, nullptr);
 
 	for (Entity *entity = state->createdSet->next(); entity; entity = state->createdSet->next()) {
-		if (!entity->animTable) {
-			entity->animTable = entity->buildAnimTable(nullptr, nullptr, 0);
+		if (!entity->_animTable) {
+			entity->_animTable = entity->buildAnimTable(nullptr, nullptr, 0);
 		}
 	}
 }
 
 void Door::destroyDoorSet() {
-	DoorSequenceState *state = &g_engine->doorSequence;
+	DoorSequenceState *state = &g_engine->_doorSequence;
 
 	if (state->createdSet) {
 		state->createdSet->clear();
@@ -1635,7 +1619,7 @@ void Door::destroyDoorSet() {
 
 void Door::alignDoorOpen(void *userData, float *parentMatrix, float *parentPosition, float *matrix, float *position, int time, int frames) {
 	DoorHook *hook = static_cast<DoorHook *>(userData);
-	DoorParameters *parameters = &g_engine->doorSequence.parameters;
+	DoorParameters *parameters = &g_engine->_doorSequence.parameters;
 	Vec3 doorPosition;
 	Vec3 toSensor;
 	Vec3 direction;
@@ -1645,23 +1629,23 @@ void Door::alignDoorOpen(void *userData, float *parentMatrix, float *parentPosit
 
 	hook->entity->getVector(&doorPosition, 0);
 	Vec3::subtract(&toSensor, &sensorPosition, &doorPosition);
-	toSensor.y = 0.0f;
+	toSensor._y = 0.0f;
 	Vec3::normalize(&direction, &toSensor);
 
-	float angle = (float)acos((double)(direction.x * parameters->ddx[hook->side] + direction.z * parameters->ddz[hook->side]));
+	float angle = (float)acos((double)(direction._x * parameters->ddx[hook->side] + direction._z * parameters->ddz[hook->side]));
 
 	angle = angle + parameters->dda[hook->side];
 
 	float turn = angle * parameters->dds01[hook->side];
 
 	rotation.fromEuler(0.0f, turn, 0.0f);
-	combined.multiply(&rotation, &hook->entity->animTable->startMatrix);
+	combined.multiply(&rotation, &hook->entity->_animTable->startMatrix);
 	hook->target->setMatrix(3, &combined);
 }
 
 void Door::alignDoorSwing(void *userData, float *parentMatrix, float *parentPosition, float *matrix, float *position, int time, int frames) {
 	DoorHook *hook = static_cast<DoorHook *>(userData);
-	DoorParameters *parameters = &g_engine->doorSequence.parameters;
+	DoorParameters *parameters = &g_engine->_doorSequence.parameters;
 	Vec3 doorPosition;
 	Vec3 toSensor;
 	Vec3 direction;
@@ -1671,10 +1655,10 @@ void Door::alignDoorSwing(void *userData, float *parentMatrix, float *parentPosi
 
 	hook->entity->getVector(&doorPosition, 0);
 	Vec3::subtract(&toSensor, &sensorPosition, &doorPosition);
-	toSensor.y = 0.0f;
+	toSensor._y = 0.0f;
 	Vec3::normalize(&direction, &toSensor);
 
-	float angle = (float)acos((double)(direction.x * parameters->ddx[hook->side] + direction.z * parameters->ddz[hook->side]));
+	float angle = (float)acos((double)(direction._x * parameters->ddx[hook->side] + direction._z * parameters->ddz[hook->side]));
 
 	angle = angle + parameters->ddaa[hook->side];
 	angle = angle + parameters->dda[hook->side];
@@ -1682,7 +1666,7 @@ void Door::alignDoorSwing(void *userData, float *parentMatrix, float *parentPosi
 	float turn = angle * parameters->dds02[hook->side];
 
 	rotation.fromEuler(0.0f, turn, 0.0f);
-	combined.multiply(&rotation, &hook->entity->animTable->startMatrix);
+	combined.multiply(&rotation, &hook->entity->_animTable->startMatrix);
 	hook->target->setMatrix(3, &combined);
 }
 
@@ -1733,13 +1717,13 @@ DoorSequenceState::DoorSequenceState() : state(0), isDouble(0), side(0), sideLet
 
 ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int variant, int crossing) {
 	ZeroComicoEngine *engine = g_engine;
-	DoorSequenceState *sequence = &engine->doorSequence;
-	DebugLog *debugLog = engine->debugLog;
-	Room *room = instr->args[1].getRoom();
-	Entity *opener = instr->args[0].getEntity();
-	World *world = instr->world;
+	DoorSequenceState *sequence = &engine->_doorSequence;
+	DebugLog *debugLog = engine->_debugLog;
+	Room *room = instr->_args[1].getRoom();
+	Entity *opener = instr->_args[0].getEntity();
+	World *world = instr->_world;
 	Character *character = world ? world->findCharacter(nullptr) : nullptr;
-	ScriptCode *script = instr->script;
+	ScriptCode *script = instr->_script;
 	const char *entityName = nullptr;
 	const char *backdoorBase = nullptr;
 	Vec3 offset;
@@ -1749,27 +1733,27 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 	if (!character || !opener || !room) {
 		warning("Door::runOpenDoor(): the command has no main character, door entity or room");
 
-		return instr->next;
+		return instr->_next;
 	}
 
-	engine->cutRunningThisTick = 1;
-	engine->busyThisTick = 1;
+	engine->_cutRunningThisTick = 1;
+	engine->_busyThisTick = 1;
 	createDoorSet();
 
 	if (!sequence->createdSet) {
-		return instr->next;
+		return instr->_next;
 	}
 
 	switch (sequence->state) {
 	case 0: {
-		engine->doorSequenceRunning = 1;
+		engine->_doorSequenceRunning = 1;
 		sequence->entity1 = nullptr;
 		sequence->entity2 = nullptr;
 		sequence->timeFrozen = 1;
-		engine->lucifer->setTimeScale(0.0f);
+		engine->_lucifer->setTimeScale(0.0f);
 		world->setShadowType(0, 0);
-		character->pushing = 0;
-		room->soundSet.activate();
+		character->_pushing = 0;
+		room->_soundSet.activate();
 
 		char *baseName = NamedNode::nameAfterPrefix(opener->getName());
 
@@ -1778,7 +1762,7 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 		if (sequence->baseNameLength < 3) {
 			warning("Door::runOpenDoor(): door entity name '%s' is too short", baseName);
 
-			return instr->next;
+			return instr->_next;
 		}
 
 		sequence->sideLetter = toLowerAscii(baseName[sequence->baseNameLength - 3]);
@@ -1804,14 +1788,14 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 			break;
 		}
 
-		script->lastEntity = character->entity;
+		script->_lastEntity = character->_entity;
 		Common::strlcpy(sequence->name, baseName, sizeof(sequence->name));
 		sequence->name[sequence->baseNameLength - 3] = 0;
-		sequence->animSet = character->animSet;
+		sequence->animSet = character->_animSet;
 
-		AnimSet *walkAnimSet = static_cast<AnimSet *>(character->animSets.find("walk"));
+		AnimSet *walkAnimSet = static_cast<AnimSet *>(character->_animSets.find("walk"));
 
-		if (walkAnimSet && walkAnimSet != character->animSet) {
+		if (walkAnimSet && walkAnimSet != character->_animSet) {
 			character->setAnimSet(walkAnimSet);
 		}
 	}
@@ -1843,16 +1827,16 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 
 		snprintf(sequence->backdoorNameBuffer, sizeof(sequence->backdoorNameBuffer), "d_%spos", entityName);
 		sequence->positionEntity = sequence->createdSet->find(sequence->backdoorNameBuffer);
-		script->lastEntity = sequence->positionEntity;
+		script->_lastEntity = sequence->positionEntity;
 
-		if (world->currentCameraMode != 3) {
-			engine->scriptEngine->savedCameraMode = world->currentCameraMode;
+		if (world->_currentCameraMode != 3) {
+			engine->_scriptEngine->_savedCameraMode = world->_currentCameraMode;
 		}
 
-		world->currentCameraEntity = sequence->positionEntity;
-		world->scene->setCamera(sequence->positionEntity, kCameraFieldOfView);
+		world->_currentCameraEntity = sequence->positionEntity;
+		world->_scene->setCamera(sequence->positionEntity);
 		world->updateCamera(character, 3);
-		world->scene->show(sequence->positionEntity, 1);
+		world->_scene->show(sequence->positionEntity, 1);
 		world->enterRoom(room, 1);
 
 		if (sequence->name[0] == 's' || sequence->name[0] == 'S') {
@@ -1881,11 +1865,11 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 			snprintf(sequence->backdoorNameBuffer, sizeof(sequence->backdoorNameBuffer), "d_%sdoor", entityName);
 			snprintf(sequence->dirEntityName, sizeof(sequence->dirEntityName), "d_%sdir", entityName);
 			sequence->entity1 = sequence->createdSet->find(sequence->backdoorNameBuffer);
-			doorRecord = &sequence->entity1->animTable[sequence->entity1->findAnimIndex(kDoorAnimNames[sequence->side])];
-			positionRecord = &sequence->positionEntity->animTable[sequence->positionEntity->findAnimIndex(kDoorAnimNames[sequence->side])];
-			offset.x = positionRecord->startPosition.x - doorRecord->startPosition.x;
-			offset.z = positionRecord->startPosition.z - doorRecord->startPosition.z;
-			offset.y = 0.0f;
+			doorRecord = &sequence->entity1->_animTable[sequence->entity1->findAnimIndex(kDoorAnimNames[sequence->side])];
+			positionRecord = &sequence->positionEntity->_animTable[sequence->positionEntity->findAnimIndex(kDoorAnimNames[sequence->side])];
+			offset._x = positionRecord->startPosition._x - doorRecord->startPosition._x;
+			offset._z = positionRecord->startPosition._z - doorRecord->startPosition._z;
+			offset._y = 0.0f;
 
 			Matrix3 rotation;
 			Vec3 rotated;
@@ -1908,11 +1892,11 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 			snprintf(sequence->dirEntityName, sizeof(sequence->dirEntityName), "d_%sdir", entityName);
 			sequence->entity1 = sequence->createdSet->find(sequence->backdoorNameBuffer);
 			sequence->entity1->rotate(3, 0.0f, sequence->parameters.actAngle[sequence->side], 0.0f, 0.0f);
-			doorRecord = &sequence->entity1->animTable[sequence->entity1->findAnimIndex(kDoorAnimNames[sequence->side])];
-			world->scene->show(sequence->entity1, 1);
+			doorRecord = &sequence->entity1->_animTable[sequence->entity1->findAnimIndex(kDoorAnimNames[sequence->side])];
+			world->_scene->show(sequence->entity1, 1);
 			opener->getVector(&openerPosition, 0);
 			Vec3::add(&target, &openerPosition, &offset);
-			target.y = character->position.y + character->combatVector.y;
+			target._y = character->_position._y + character->_combatVector._y;
 			sequence->positionEntity->setVector(&target, 0);
 
 			if (crossing) {
@@ -1921,13 +1905,13 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 
 				char backdoorName[256];
 
-				snprintf(backdoorName, sizeof(backdoorName), "%s%s", room->prefix, sequence->backdoorNameBuffer);
-				sequence->backdoorA = world->scene->findEntity(backdoorName);
+				snprintf(backdoorName, sizeof(backdoorName), "%s%s", room->_prefix, sequence->backdoorNameBuffer);
+				sequence->backdoorA = world->_scene->findEntity(backdoorName);
 
 				if (!sequence->backdoorA) {
 					debugLog->showMessage("OPENDOOR: Singola, Manca la backdoor %s per la porta %s", backdoorName, opener->getName());
 
-					return instr->next;
+					return instr->_next;
 				}
 
 				sequence->backdoorA->setVisibility(4, 1);
@@ -1966,16 +1950,16 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 			sequence->isDouble = 1;
 			snprintf(sequence->backdoorNameBuffer, sizeof(sequence->backdoorNameBuffer), "d_%sdoor1", sequence->name);
 			sequence->entity1 = sequence->createdSet->find(sequence->backdoorNameBuffer);
-			firstRecord = &sequence->entity1->animTable[sequence->entity1->findAnimIndex(kDoorAnimNames[sequence->side])];
+			firstRecord = &sequence->entity1->_animTable[sequence->entity1->findAnimIndex(kDoorAnimNames[sequence->side])];
 			snprintf(sequence->backdoorNameBuffer, sizeof(sequence->backdoorNameBuffer), "d_%sdoor2", sequence->name);
 			sequence->entity2 = sequence->createdSet->find(sequence->backdoorNameBuffer);
-			secondRecord = &sequence->entity2->animTable[sequence->entity2->findAnimIndex(kDoorAnimNames[sequence->side])];
-			positionRecord = &sequence->positionEntity->animTable[sequence->positionEntity->findAnimIndex(kDoorAnimNames[sequence->side])];
-			offset.x = positionRecord->startPosition.x - (firstRecord->startPosition.x + secondRecord->startPosition.x) * 0.5f;
-			offset.z = positionRecord->startPosition.z - (firstRecord->startPosition.z + secondRecord->startPosition.z) * 0.5f;
-			offset.y = 0.0f;
-			world->scene->show(sequence->entity1, 1);
-			world->scene->show(sequence->entity2, 1);
+			secondRecord = &sequence->entity2->_animTable[sequence->entity2->findAnimIndex(kDoorAnimNames[sequence->side])];
+			positionRecord = &sequence->positionEntity->_animTable[sequence->positionEntity->findAnimIndex(kDoorAnimNames[sequence->side])];
+			offset._x = positionRecord->startPosition._x - (firstRecord->startPosition._x + secondRecord->startPosition._x) * 0.5f;
+			offset._z = positionRecord->startPosition._z - (firstRecord->startPosition._z + secondRecord->startPosition._z) * 0.5f;
+			offset._y = 0.0f;
+			world->_scene->show(sequence->entity1, 1);
+			world->_scene->show(sequence->entity2, 1);
 
 			Matrix3 rotation;
 			Vec3 rotated;
@@ -1993,7 +1977,7 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 			if (nameLength < 2) {
 				warning("Door::runOpenDoor(): door entity name '%s' is too short", sequence->backdoorNameBuffer);
 
-				return instr->next;
+				return instr->_next;
 			}
 
 			int partnerNumber = atoi(sequence->backdoorNameBuffer + nameLength - 2);
@@ -2001,36 +1985,36 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 			sequence->backdoorNameBuffer[nameLength - 2] = 0;
 			snprintf(partnerName, sizeof(partnerName), "%s%02d", sequence->backdoorNameBuffer, ++partnerNumber);
 
-			Entity *partner = world->scene->findEntity(partnerName);
+			Entity *partner = world->_scene->findEntity(partnerName);
 
 			if (!partner) {
 				warning("Door::runOpenDoor(): the partner entity '%s' does not exist", partnerName);
 
-				return instr->next;
+				return instr->_next;
 			}
 
 			if (crossing) {
 				snprintf(sequence->backdoorNameBuffer, sizeof(sequence->backdoorNameBuffer), "%s", NamedNode::nameAfterPrefix(opener->getName()));
 				sequence->backdoorNameBuffer[sequence->baseNameLength - 3] = kDoorBackLetters[sequence->side];
-				snprintf(backdoorName, sizeof(backdoorName), "%s%s", room->prefix, sequence->backdoorNameBuffer);
-				sequence->backdoorA = world->scene->findEntity(backdoorName);
+				snprintf(backdoorName, sizeof(backdoorName), "%s%s", room->_prefix, sequence->backdoorNameBuffer);
+				sequence->backdoorA = world->_scene->findEntity(backdoorName);
 
 				if (!sequence->backdoorA) {
 					debugLog->showMessage("OPENDOOR: Doopia 01, Manca la backdoor01 %s per la porta %s", backdoorName, opener->getName());
 
-					return instr->next;
+					return instr->_next;
 				}
 
 				sequence->backdoorA->setVisibility(4, 1);
 				snprintf(sequence->backdoorNameBuffer, sizeof(sequence->backdoorNameBuffer), "%s", NamedNode::nameAfterPrefix(partner->getName()));
 				sequence->backdoorNameBuffer[sequence->baseNameLength - 3] = kDoorBackLetters[sequence->side];
-				snprintf(backdoorName, sizeof(backdoorName), "%s%s", room->prefix, sequence->backdoorNameBuffer);
-				sequence->backdoorB = world->scene->findEntity(backdoorName);
+				snprintf(backdoorName, sizeof(backdoorName), "%s%s", room->_prefix, sequence->backdoorNameBuffer);
+				sequence->backdoorB = world->_scene->findEntity(backdoorName);
 
 				if (!sequence->backdoorB) {
 					debugLog->showMessage("OPENDOOR: Doopia 02, Manca la backdoor02 %s per la porta %s", backdoorName, partner->getName());
 
-					return instr->next;
+					return instr->_next;
 				}
 
 				sequence->backdoorB->setVisibility(4, 1);
@@ -2063,7 +2047,7 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 			snprintf(sequence->backdoorNameBuffer, sizeof(sequence->backdoorNameBuffer), "d_%sdir2", sequence->name);
 			sequence->entity2->setChildHook(sequence->backdoorNameBuffer, alignDoorSwing, &sequence->hookB);
 			Vec3::add(&target, &center, &offset);
-			target.y = character->position.y + character->combatVector.y;
+			target._y = character->_position._y + character->_combatVector._y;
 			sequence->positionEntity->setVector(&target, 0);
 			sequence->entity1->playAnimByName(kDoorAnimNames[sequence->side], 0);
 			sequence->entity2->playAnimByName(kDoorAnimNames[sequence->side], 0);
@@ -2071,13 +2055,13 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 			sequence->entity2->setVisibility(4, 1);
 		}
 
-		character->entity->setVector(&target, 0);
-		character->entity->rotate(3, 0.0f, sequence->parameters.changeAngle[sequence->side], 0.0f, 0.0f);
+		character->_entity->setVector(&target, 0);
+		character->_entity->rotate(3, 0.0f, sequence->parameters.changeAngle[sequence->side], 0.0f, 0.0f);
 		snprintf(sequence->backdoorNameBuffer, sizeof(sequence->backdoorNameBuffer), "%s%s", backdoorBase, kDoorOpenerSuffixes[sequence->side]);
-		character->entity->playAnimByName(sequence->backdoorNameBuffer, 0);
+		character->_entity->playAnimByName(sequence->backdoorNameBuffer, 0);
 		snprintf(sequence->backdoorNameBuffer, sizeof(sequence->backdoorNameBuffer), "snd_%s%s.mp3", sequence->name, kDoorOpenerSuffixes[sequence->side]);
 
-		Sound *sample = engine->audioManager->loadSample(sequence->backdoorNameBuffer, "sound/doors", 0);
+		Sound *sample = engine->_audioManager->loadSample(sequence->backdoorNameBuffer, "sound/doors", 0);
 
 		if (sample) {
 			sample->play(0, 8);
@@ -2091,7 +2075,7 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 	}
 
 	case 1:
-		if (script->lastEntity->getAnimStatus() != 2) {
+		if (script->_lastEntity->getAnimStatus() != 2) {
 			sequence->state = 2;
 		}
 
@@ -2100,12 +2084,12 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 	case 3:
 		if (sequence->timeFrozen) {
 			sequence->timeFrozen = 0;
-			engine->lucifer->setTimeScale(engine->gameTick->ticksPerSecond);
+			engine->_lucifer->setTimeScale(engine->_gameTick->_ticksPerSecond);
 		}
 
-		if (script->lastEntity->getAnimStatus() == 2) {
-			engine->cutRunningThisTick = 1;
-			engine->busyThisTick = 1;
+		if (script->_lastEntity->getAnimStatus() == 2) {
+			engine->_cutRunningThisTick = 1;
+			engine->_busyThisTick = 1;
 
 			return instr;
 		}
@@ -2131,15 +2115,15 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 
 		character->setPlace(room);
 		world->enterRoom(room, 0);
-		world->currentCameraMode = engine->scriptEngine->savedCameraMode;
+		world->_currentCameraMode = engine->_scriptEngine->_savedCameraMode;
 		character->setAnimSet(sequence->animSet);
-		world->setShadowType(engine->shadowsType, engine->shadowsQuality);
-		engine->doorSequenceRunning = 0;
+		world->setShadowType(engine->_shadowsType, engine->_shadowsQuality);
+		engine->_doorSequenceRunning = 0;
 
-		return instr->next;
+		return instr->_next;
 
 	default:
-		return instr->next;
+		return instr->_next;
 	}
 }
 
@@ -2153,30 +2137,30 @@ int Door::toLowerAscii(int character) {
 
 void Room::clipToOutlineNearest(WalkMap *walkMap, Segment2 *segment) {
 	RoomShape *shape = walkMap->getOutline();
-	Point2List::iterator current = shape->outline.begin();
+	Point2List::iterator current = shape->_outline.begin();
 	Point2List::iterator next = current;
 	double smallest = 2.0;
 
-	if (current != shape->outline.end()) {
+	if (current != shape->_outline.end()) {
 		++next;
 	}
 
 	segment->computeNormal();
 
-	while (current != shape->outline.end()) {
-		if (next == shape->outline.end()) {
-			next = shape->outline.begin();
+	while (current != shape->_outline.end()) {
+		if (next == shape->_outline.end()) {
+			next = shape->_outline.begin();
 		}
 
 		Segment2 edge(&*current, &*next);
 		int kind = segment->classifySegment(&edge, kWalkEpsilon);
 
 		if (kind == 2) {
-			int unusedParallel;
+			int parallelFree;
 
 			edge.computeNormal();
 
-			double along = segment->intersectParam(&edge, &unusedParallel, nullptr, kWalkEpsilon);
+			double along = segment->intersectParam(&edge, &parallelFree, nullptr, kWalkEpsilon);
 
 			if (along > 0.0 && along < 1.0 && along < smallest) {
 				smallest = along;
@@ -2184,7 +2168,7 @@ void Room::clipToOutlineNearest(WalkMap *walkMap, Segment2 *segment) {
 		}
 
 		if (kind == 3) {
-			segment->end = segment->start;
+			segment->_end = segment->_start;
 			segment->computeNormal();
 		}
 
@@ -2192,7 +2176,7 @@ void Room::clipToOutlineNearest(WalkMap *walkMap, Segment2 *segment) {
 		++next;
 	}
 
-	for (Polygon2List::iterator hole = shape->holes.begin(); hole != shape->holes.end(); ++hole) {
+	for (Polygon2List::iterator hole = shape->_holes.begin(); hole != shape->_holes.end(); ++hole) {
 		current = hole->begin();
 		next = current;
 
@@ -2209,11 +2193,11 @@ void Room::clipToOutlineNearest(WalkMap *walkMap, Segment2 *segment) {
 			int kind = segment->classifySegment(&edge, kWalkEpsilon);
 
 			if (kind == 2) {
-				int unusedParallel;
+				int parallelFree;
 
 				edge.computeNormal();
 
-				double along = segment->intersectParam(&edge, &unusedParallel, nullptr, kWalkEpsilon);
+				double along = segment->intersectParam(&edge, &parallelFree, nullptr, kWalkEpsilon);
 
 				if (along > 0.0 && along < 1.0 && along < smallest) {
 					smallest = along;
@@ -2221,7 +2205,7 @@ void Room::clipToOutlineNearest(WalkMap *walkMap, Segment2 *segment) {
 			}
 
 			if (kind == 3) {
-				segment->end = segment->start;
+				segment->_end = segment->_start;
 				segment->computeNormal();
 			}
 
@@ -2234,24 +2218,23 @@ void Room::clipToOutlineNearest(WalkMap *walkMap, Segment2 *segment) {
 		Point2 clipped;
 
 		segment->pointAt(&clipped, smallest);
-		segment->end = clipped;
+		segment->_end = clipped;
 		segment->computeNormal();
 	}
 }
 
-GameObject::GameObject(const char *objectName) : entity(nullptr), entity2(nullptr), flags(kFlagExaminable | kFlagEnabled), takeKind(0), operateRange(0.0f), polygon(nullptr), rangeShape(nullptr), nextActive(nullptr), owner(nullptr), unk1EC(0), examineAnim(-1), state(0), unk234(0) {
-	flagsInitial = flags;
+GameObject::GameObject(ZeroComicoEngine *engine, const char *objectName) : _entity(nullptr), _entity2(nullptr), _flags(kFlagExaminable | kFlagEnabled), _takeKind(0), _operateRange(0.0f), _polygon(nullptr), _rangeShape(nullptr), _nextActive(nullptr), _owner(nullptr), _examineAnim(-1), _state(0), _engine(engine) {
+	_flagsInitial = _flags;
 	setName(objectName);
-	range = g_engine->metersToUnits(1.5f);
-	size = Vec3(1.0f, 1.0f, 1.0f);
-	fighterAux = FighterAux::create(this);
-	memset(unk01FC, 0, sizeof(unk01FC));
-	memset(roomScope, 0, sizeof(roomScope));
+	_range = _engine->metersToUnits(1.5f);
+	_size = Vec3(1.0f, 1.0f, 1.0f);
+	_fighterAux = FighterAux::create(this);
+	memset(_roomScope, 0, sizeof(_roomScope));
 }
 
 GameObject::~GameObject() {
-	delete fighterAux;
-	examineText.freeLines();
+	delete _fighterAux;
+	_examineText.freeLines();
 }
 
 int GameObject::parseText(Character *character, const char *text) {
@@ -2277,14 +2260,14 @@ int GameObject::parse(Character *character, void *source, int fromMemory) {
 		{ "SoundState", kFlagSoundState }
 	};
 
-	TextStream memoryStream(g_engine->textContext);
+	TextStream memoryStream(_engine->_textContext);
 	TextStream *stream = &memoryStream;
 	char token[TextStream::kTokenBufferSize];
 	char value[TextStream::kTokenBufferSize];
-	DebugLog *debugLog = g_engine->debugLog;
+	DebugLog *debugLog = _engine->_debugLog;
 	bool finished = false;
 
-	g_engine->progressCounter += 2;
+	_engine->_progressCounter += 2;
 
 	if (fromMemory) {
 		stream->openMemory(static_cast<const char *>(source), -1);
@@ -2305,7 +2288,7 @@ int GameObject::parse(Character *character, void *source, int fromMemory) {
 			continue;
 		}
 
-		if (scumm_stricmp(token, "{") == 0 || (fighterAux && fighterAux->returnZeroStub2(token))) {
+		if (scumm_stricmp(token, "{") == 0) {
 			continue;
 		}
 
@@ -2320,9 +2303,9 @@ int GameObject::parse(Character *character, void *source, int fromMemory) {
 				}
 
 				if (scumm_stricmp(value, "FALSE") != 0 && scumm_stricmp(value, "0") != 0) {
-					flags |= flagKeywords[i].mask;
+					_flags |= flagKeywords[i].mask;
 				} else {
-					flags &= ~flagKeywords[i].mask;
+					_flags &= ~flagKeywords[i].mask;
 				}
 
 				break;
@@ -2339,60 +2322,60 @@ int GameObject::parse(Character *character, void *source, int fromMemory) {
 				return debugLog->logError("Errore nel parsing %d", 0);
 			}
 
-			Entity *found = g_engine->world.scene->findEntity(value);
+			Entity *found = _engine->_world._scene->findEntity(value);
 
 			if (!found) {
-				return debugLog->logError("Can't create entity %s for object %s in character %s", value, name, character->name);
+				return debugLog->logError("Can't create entity %s for object %s in character %s", value, _name, character->_name);
 			}
 
-			entity = found;
+			_entity = found;
 		} else if (scumm_stricmp(token, "polygon:") == 0) {
 			result = stream->getToken(value);
 			if (result < 0) {
 				return debugLog->logError("Errore nel parsing %d", 0);
 			}
 
-			polygon = static_cast<Polygon *>(g_engine->world.polygons.find(value));
+			_polygon = static_cast<Polygon *>(_engine->_world._polygons.find(value));
 
-			if (!polygon) {
-				return debugLog->logError("Cant find definition of the polygon %s for object %s in character %s", value, name, character->name);
+			if (!_polygon) {
+				return debugLog->logError("Cant find definition of the polygon %s for object %s in character %s", value, _name, character->_name);
 			}
 		} else if (scumm_stricmp(token, "range:") == 0) {
 			float meters;
 
 			stream->readFloat(&meters, 0);
-			range = g_engine->metersToUnits(meters);
+			_range = _engine->metersToUnits(meters);
 		} else if (scumm_stricmp(token, "oprange:") == 0) {
 			float meters;
 
 			stream->readFloat(&meters, 0);
-			operateRange = g_engine->metersToUnits(meters);
+			_operateRange = _engine->metersToUnits(meters);
 		} else if (scumm_stricmp(token, "rangeshape:") == 0) {
 			result = stream->getToken(value);
 			if (result < 0) {
 				return debugLog->logError("Errore nel parsing %d", 0);
 			}
 
-			rangeShape = static_cast<Shape *>(g_engine->world.shapes.find(value));
+			_rangeShape = static_cast<Shape *>(_engine->_world._shapes.find(value));
 
-			if (!rangeShape) {
-				return debugLog->logError("Cant find definition of the range %s for object %s in character %s", value, name, character->name);
+			if (!_rangeShape) {
+				return debugLog->logError("Cant find definition of the range %s for object %s in character %s", value, _name, character->_name);
 			}
 
-			if (rangeShape->type != Shape::kTypeRange) {
-				return debugLog->logError("Shape %s for object %s in character %s was found but is not a range", value, name, character->name);
+			if (_rangeShape->_type != Shape::kTypeRange) {
+				return debugLog->logError("Shape %s for object %s in character %s was found but is not a range", value, _name, character->_name);
 			}
 		} else if (scumm_stricmp(token, "examine_text:") == 0) {
-			examineText.reset();
-			snprintf(examineText.name, sizeof(examineText.name), "Examine_%s", name);
+			_examineText.reset();
+			snprintf(_examineText._name, sizeof(_examineText._name), "Examine_%s", _name);
 
-			if (!examineText.load(stream, character->name)) {
+			if (!_examineText.load(stream, character->_name)) {
 				return 0;
 			}
 		} else if (scumm_stricmp(token, "add_examine_text:") == 0) {
-			snprintf(examineText.name, sizeof(examineText.name), "Examine_%s", name);
+			snprintf(_examineText._name, sizeof(_examineText._name), "Examine_%s", _name);
 
-			if (!examineText.load(stream, character->name)) {
+			if (!_examineText.load(stream, character->_name)) {
 				return 0;
 			}
 		} else if (scumm_stricmp(token, "examine_anim:") == 0) {
@@ -2401,99 +2384,99 @@ int GameObject::parse(Character *character, void *source, int fromMemory) {
 				return debugLog->logError("Errore nel parsing %d", 0);
 			}
 
-			if (character->entity) {
-				examineAnim = character->entity->findAnimIndex(value);
+			if (character->_entity) {
+				_examineAnim = character->_entity->findAnimIndex(value);
 
-				if (examineAnim < 0) {
+				if (_examineAnim < 0) {
 					return debugLog->logError("Cant enum anim %s in character %s", value, token);
 				}
 			}
 		} else if (scumm_stricmp(token, "examine:") == 0) {
-			examineCode.clear();
+			_examineCode.clear();
 
-			if (!examineCode.compile(stream, &g_engine->world, character, "end", 2)) {
+			if (!_examineCode.compile(stream, &_engine->_world, character, "end", 2)) {
 				return debugLog->logError("Error Compiling Code");
 			}
 		} else if (scumm_stricmp(token, "operate:") == 0) {
-			operateCode.clear();
+			_operateCode.clear();
 
-			if (!operateCode.compile(stream, &g_engine->world, character, "end", 2)) {
+			if (!_operateCode.compile(stream, &_engine->_world, character, "end", 2)) {
 				return debugLog->logError("Error Compiling Code");
 			}
 		} else if (scumm_stricmp(token, "in:") == 0) {
-			inCode.clear();
+			_inCode.clear();
 
-			if (!inCode.compile(stream, &g_engine->world, character, "end", 2)) {
+			if (!_inCode.compile(stream, &_engine->_world, character, "end", 2)) {
 				return debugLog->logError("Error Compiling Code");
 			}
 		} else if (scumm_stricmp(token, "out:") == 0) {
-			outCode.clear();
+			_outCode.clear();
 
-			if (!outCode.compile(stream, &g_engine->world, character, "end", 2)) {
+			if (!_outCode.compile(stream, &_engine->_world, character, "end", 2)) {
 				return debugLog->logError("Error Compiling Code");
 			}
 		} else if (scumm_stricmp(token, "run:") == 0) {
-			runCode.clear();
+			_runCode.clear();
 
-			if (!runCode.compile(stream, &g_engine->world, character, "end", 2)) {
+			if (!_runCode.compile(stream, &_engine->_world, character, "end", 2)) {
 				return debugLog->logError("Error Compiling Code");
 			}
 		} else if (scumm_stricmp(token, "size:") == 0) {
 			float extent;
 
 			stream->readFloat(&extent, 0);
-			size = Vec3(extent, extent, extent);
+			_size = Vec3(extent, extent, extent);
 		} else if (scumm_stricmp(token, "take_low") == 0) {
-			takeKind = kTakeLow;
+			_takeKind = kTakeLow;
 		} else if (scumm_stricmp(token, "take_mid") == 0) {
-			takeKind = kTakeMid;
+			_takeKind = kTakeMid;
 		} else if (scumm_stricmp(token, "take_high") == 0) {
-			takeKind = kTakeHigh;
+			_takeKind = kTakeHigh;
 		} else if (scumm_stricmp(token, "take_none") == 0) {
-			takeKind = kTakeNone;
+			_takeKind = kTakeNone;
 		} else if (scumm_stricmp(token, "RoomScope:") == 0) {
 			result = stream->getToken(value);
 			if (result < 0) {
-				return debugLog->logError("error nell' oggetto: %s in roomscope", name);
+				return debugLog->logError("error nell' oggetto: %s in roomscope", _name);
 			}
 
-			Common::strlcpy(roomScope, value, sizeof(roomScope));
+			Common::strlcpy(_roomScope, value, sizeof(_roomScope));
 		}
 	}
 
 	if (!fromMemory) {
-		flagsInitial = flags;
+		_flagsInitial = _flags;
 	}
 
-	if (examineAnim < 0) {
-		examineAnim = character->slots->animIndex[0];
+	if (_examineAnim < 0) {
+		_examineAnim = character->_slots->_animIndex[0];
 	}
 
-	if (!entity && !polygon && !rangeShape) {
-		Entity *found = g_engine->world.scene->findEntity(name);
+	if (!_entity && !_polygon && !_rangeShape) {
+		Entity *found = _engine->_world._scene->findEntity(_name);
 
 		if (!found) {
-			debugLog->showMessage("Can't create entity %s for object %s in character %s", name, name, character->name);
+			debugLog->showMessage("Can't create entity %s for object %s in character %s", _name, _name, character->_name);
 
 			return 0;
 		}
 
-		entity = found;
+		_entity = found;
 	}
 
-	if (entity) {
-		if (!TextStream::matchesAnyPatternNoCase(g_engine->textContext, kDoorSetPattern, entity->getName())) {
-			char *baseName = NamedNode::nameAfterPrefix(entity->getName());
+	if (_entity) {
+		if (!TextStream::matchesAnyPatternNoCase(_engine->_textContext, kDoorSetPattern, _entity->getName())) {
+			char *baseName = NamedNode::nameAfterPrefix(_entity->getName());
 
 			if (*baseName == 's' || *baseName == 'S') {
-				if (g_engine->verboseParsing) {
-					debugLog->logError("[%s] This Entity is a Single Door!", entity->getName());
+				if (_engine->_verboseParsing) {
+					debugLog->logError("[%s] This Entity is a Single Door!", _entity->getName());
 				}
 			} else {
 				char doorName[256];
 				char partnerName[256];
 
-				Common::strlcpy(doorName, entity->getName(), sizeof(doorName));
+				Common::strlcpy(doorName, _entity->getName(), sizeof(doorName));
 
 				int32 length = strlen(doorName);
 
@@ -2504,15 +2487,15 @@ int GameObject::parse(Character *character, void *source, int fromMemory) {
 
 					doorName[length - 2] = 0;
 					snprintf(partnerName, sizeof(partnerName), "%s%02d", doorName, ++number);
-					entity2 = g_engine->world.scene->findEntity(partnerName);
+					_entity2 = _engine->_world._scene->findEntity(partnerName);
 				}
 
-				if (g_engine->verboseParsing) {
-					debugLog->logError("[%s] This Entity is a Double Door!", entity->getName());
+				if (_engine->_verboseParsing) {
+					debugLog->logError("[%s] This Entity is a Double Door!", _entity->getName());
 				}
 			}
 
-			flags |= kFlagDoor;
+			_flags |= kFlagDoor;
 		}
 	}
 
@@ -2520,27 +2503,27 @@ int GameObject::parse(Character *character, void *source, int fromMemory) {
 }
 
 void GameObject::centerRadius(Vec3 *center, float *radius) {
-	if (rangeShape) {
-		*center = rangeShape->a;
-		*radius = Vec3::distance(&rangeShape->b, &rangeShape->a);
+	if (_rangeShape) {
+		*center = _rangeShape->_pointA;
+		*radius = Vec3::distance(&_rangeShape->_pointB, &_rangeShape->_pointA);
 	} else {
-		entity->getVector(center, 0);
-		*radius = range;
+		_entity->getVector(center, 0);
+		*radius = _range;
 
-		if ((flags & kFlagDoor) != 0) {
-			if (entity2) {
+		if ((_flags & kFlagDoor) != 0) {
+			if (_entity2) {
 				Vec3 secondPosition;
 				Vec3 firstPosition;
 				Vec3 sum;
 				Vec3 half;
 
-				entity2->getVector(&secondPosition, 8);
-				entity->getVector(&firstPosition, 8);
+				_entity2->getVector(&secondPosition, 8);
+				_entity->getVector(&firstPosition, 8);
 				Vec3::add(&sum, &secondPosition, &firstPosition);
 				Vec3::scale(&half, &sum, 0.5f);
 				*center = half;
 			} else {
-				entity->getVector(center, 8);
+				_entity->getVector(center, 8);
 			}
 		}
 	}
@@ -2583,7 +2566,7 @@ int GameObject::flagsMatch(const char *keywords) {
 		{ "!soundstate", kFlagSoundState }
 	};
 
-	TextStream stream(g_engine->textContext);
+	TextStream stream(_engine->_textContext);
 	char token[TextStream::kTokenBufferSize];
 	int matched = 0;
 
@@ -2594,14 +2577,14 @@ int GameObject::flagsMatch(const char *keywords) {
 
 		for (uint i = 0; i < ARRAYSIZE(testKeywords) && !known; ++i) {
 			if (scumm_stricmp(token, testKeywords[i].keyword) == 0) {
-				matched |= (int)(flags & testKeywords[i].mask);
+				matched |= (int)(_flags & testKeywords[i].mask);
 				known = true;
 			}
 		}
 
 		for (uint i = 0; i < ARRAYSIZE(notKeywords) && !known; ++i) {
 			if (scumm_stricmp(token, notKeywords[i].keyword) == 0) {
-				matched |= (flags & notKeywords[i].mask) == 0;
+				matched |= (_flags & notKeywords[i].mask) == 0;
 				known = true;
 			}
 		}
@@ -2613,18 +2596,18 @@ int GameObject::flagsMatch(const char *keywords) {
 int GameObject::setInside(int inside) {
 	if (inside != -1) {
 		if (inside) {
-			flags |= kFlagInside;
+			_flags |= kFlagInside;
 		} else {
-			flags &= ~kFlagInside;
+			_flags &= ~kFlagInside;
 		}
 	}
 
-	return flags & kFlagInside;
+	return _flags & kFlagInside;
 }
 
 int GameObject::testPoint(float x, float y, float z) {
-	if (polygon) {
-		if (polygon->containsXZ(x, y, z)) {
+	if (_polygon) {
+		if (_polygon->containsXZ(x, y, z)) {
 			return setInside(1);
 		}
 
@@ -2636,16 +2619,16 @@ int GameObject::testPoint(float x, float y, float z) {
 	float reach = 0.0f;
 	bool inside = false;
 
-	if (entity || rangeShape) {
-		if (rangeShape) {
-			center = rangeShape->a;
-			reach = Vec3::distance(&rangeShape->b, &rangeShape->a);
+	if (_entity || _rangeShape) {
+		if (_rangeShape) {
+			center = _rangeShape->_pointA;
+			reach = Vec3::distance(&_rangeShape->_pointB, &_rangeShape->_pointA);
 		} else {
-			entity->getVector(&center, 0);
-			reach = range;
+			_entity->getVector(&center, 0);
+			reach = _range;
 		}
 
-		center.y = y;
+		center._y = y;
 		inside = Vec3::distance(&center, &point) < reach;
 	}
 
@@ -2656,63 +2639,63 @@ int GameObject::testPoint(float x, float y, float z) {
 	return setInside(0);
 }
 
-Room::Room(const char *roomName) : flags(0), backgroundSet(nullptr), objectSet(nullptr), cameraEntity(nullptr), spotCameraEntity(nullptr), dynamicLightSet(nullptr), mapCount(0), currentMap(nullptr) {
+Room::Room(ZeroComicoEngine *engine, const char *roomName) : _flags(0), _backgroundSet(nullptr), _objectSet(nullptr), _cameraEntity(nullptr), _spotCameraEntity(nullptr), _dynamicLightSet(nullptr), _mapCount(0), _currentMap(nullptr), _spotCamera(engine), _engine(engine) {
 	setName(roomName);
-	hint[0] = 0;
-	prefix[0] = 0;
-	cameraMapName[0] = 0;
-	memset(mapNames, 0, sizeof(mapNames));
+	_hint[0] = 0;
+	_prefix[0] = 0;
+	_cameraMapName[0] = 0;
+	memset(_mapNames, 0, sizeof(_mapNames));
 }
 
 void Room::release() {
 	Portal *following;
 
-	for (Portal *portal = static_cast<Portal *>(portals.first); portal; portal = following) {
-		following = static_cast<Portal *>(portal->next);
+	for (Portal *portal = static_cast<Portal *>(_portals._first); portal; portal = following) {
+		following = static_cast<Portal *>(portal->_next);
 		delete portal;
 	}
 
-	portals.clear();
+	_portals.clear();
 
-	if (backgroundSet) {
-		backgroundSet->clear();
-		delete backgroundSet;
-		backgroundSet = nullptr;
+	if (_backgroundSet) {
+		_backgroundSet->clear();
+		delete _backgroundSet;
+		_backgroundSet = nullptr;
 	}
 
-	if (objectSet) {
-		objectSet->clear();
-		delete objectSet;
-		objectSet = nullptr;
+	if (_objectSet) {
+		_objectSet->clear();
+		delete _objectSet;
+		_objectSet = nullptr;
 	}
 
-	if (dynamicLightSet) {
-		dynamicLightSet->clear();
-		delete dynamicLightSet;
-		dynamicLightSet = nullptr;
+	if (_dynamicLightSet) {
+		_dynamicLightSet->clear();
+		delete _dynamicLightSet;
+		_dynamicLightSet = nullptr;
 	}
 
-	soundSet.clear();
+	_soundSet.clear();
 }
 
 int Room::parse(World *world, TextStream *stream) {
 	char token[TextStream::kTokenBufferSize];
 	char value[TextStream::kTokenBufferSize];
-	DebugLog *debugLog = g_engine->debugLog;
+	DebugLog *debugLog = _engine->_debugLog;
 	bool finished = false;
 
-	if (world->spotCamera) {
-		spotCameraEntity = world->spotCamera;
+	if (world->_spotCamera) {
+		_spotCameraEntity = world->_spotCamera;
 	}
 
-	if (!g_engine->allInRoot) {
-		g_engine->lucifer->changeDirectory(g_engine->gamePath);
+	if (!_engine->_allInRoot) {
+		_engine->_lucifer->changeDirectory(_engine->_gamePath);
 	}
 
-	Common::strlcpy(hint, world->roomHintText, sizeof(hint));
+	Common::strlcpy(_hint, world->_roomHintText, sizeof(_hint));
 
 	while (!finished && stream->getToken(token) >= 0) {
-		++g_engine->progressCounter;
+		++_engine->_progressCounter;
 
 		if (scumm_stricmp(token, "}") == 0) {
 			finished = true;
@@ -2722,72 +2705,72 @@ int Room::parse(World *world, TextStream *stream) {
 			if (scumm_stricmp(token, "hint:") == 0) {
 				stream->getToken(value);
 				stream->getToken(token);
-				Common::strlcpy(hint, token, sizeof(hint));
+				Common::strlcpy(_hint, token, sizeof(_hint));
 
-				if (!g_engine->speechTracingOnlyCutScene) {
-					g_engine->speech->registerText(value, hint);
+				if (!_engine->_speechTracingOnlyCutScene) {
+					_engine->_speech->registerText(value, _hint);
 				}
 
-				Common::strlcpy(world->roomHintText, hint, sizeof(world->roomHintText));
+				Common::strlcpy(world->_roomHintText, _hint, sizeof(world->_roomHintText));
 			} else if (scumm_stricmp(token, "nohint") == 0) {
-				hint[0] = 0;
-				world->roomHintText[0] = 0;
+				_hint[0] = 0;
+				world->_roomHintText[0] = 0;
 			} else if (scumm_stricmp(token, "Prefix:") == 0) {
 				result = stream->getToken(value);
 				if (result < 0) {
-					return debugLog->logError("error nella room: %s in back", name);
+					return debugLog->logError("error nella room: %s in back", _name);
 				}
 
-				Common::strlcpy(prefix, value, sizeof(prefix));
+				Common::strlcpy(_prefix, value, sizeof(_prefix));
 			} else if (scumm_stricmp(token, "backgrd:") == 0) {
 				result = stream->getToken(value);
 				if (result < 0) {
-					return debugLog->logError("error nella room: %s in back", name);
+					return debugLog->logError("error nella room: %s in back", _name);
 				}
 
-				backgroundSet = world->scene->newEntitySet(1, value, "createdset", 0, 0);
+				_backgroundSet = world->_scene->newEntitySet(1, value, "createdset", 0, 0);
 
-				if (backgroundSet) {
-					g_engine->progressCounter += 6 * backgroundSet->liveCount;
+				if (_backgroundSet) {
+					_engine->_progressCounter += 6 * _backgroundSet->_liveCount;
 				} else {
-					warning("Room::parse(): room %s has no entities for the set '%s'", name, value);
+					warning("Room::parse(): room %s has no entities for the set '%s'", _name, value);
 				}
 			} else if (scumm_stricmp(token, "door:") == 0) {
 				result = stream->getToken(value);
 				if (result < 0) {
-					return debugLog->logError("error nella room: %s door", name);
+					return debugLog->logError("error nella room: %s door", _name);
 				}
 
 				Door *door = new Door(value);
 
 				result = stream->getToken(value);
 				if (result < 0) {
-					return debugLog->logError("error nella room: %s change", name);
+					return debugLog->logError("error nella room: %s change", _name);
 				}
 
-				door->entitiesA = world->scene->newEntitySet(1, value, "createdset", 0, 0);
+				door->_entitiesA = world->_scene->newEntitySet(1, value, "createdset", 0, 0);
 				result = stream->getToken(value);
 				if (result < 0) {
-					return debugLog->logError("error nella room: %s", name);
+					return debugLog->logError("error nella room: %s", _name);
 				}
 
-				Common::strlcpy(door->text, value, sizeof(door->text));
+				Common::strlcpy(door->_text, value, sizeof(door->_text));
 				result = stream->getToken(value);
 				if (result < 0) {
-					return debugLog->logError("error nella room: %s", name);
+					return debugLog->logError("error nella room: %s", _name);
 				}
 
-				door->entitiesB = world->scene->newEntitySet(1, value, "createdset", 0, 0);
-				world->doors.append(door, nullptr);
+				door->_entitiesB = world->_scene->newEntitySet(1, value, "createdset", 0, 0);
+				world->_doors.append(door, nullptr);
 			} else if (scumm_stricmp(token, "portal:") == 0) {
 				result = stream->getToken(value);
 				if (result < 0) {
-					return debugLog->logError("error nella room: %s portal", name);
+					return debugLog->logError("error nella room: %s portal", _name);
 				}
 
 				debugLog->logError("Portal %s", value);
 
-				Portal *portal = static_cast<Portal *>(portals.find(value));
+				Portal *portal = static_cast<Portal *>(_portals.find(value));
 				bool created = false;
 
 				if (!portal) {
@@ -2797,10 +2780,10 @@ int Room::parse(World *world, TextStream *stream) {
 
 				result = stream->getToken(value);
 				if (result < 0) {
-					return debugLog->logError("error nella room: %s portal", name);
+					return debugLog->logError("error nella room: %s portal", _name);
 				}
 
-				Common::strlcpy(portal->targetRoomName, value, sizeof(portal->targetRoomName));
+				Common::strlcpy(portal->_targetRoomName, value, sizeof(portal->_targetRoomName));
 				result = stream->getToken(value);
 				if (result < 0) {
 					return debugLog->logError("Errore nel parsing %d", result);
@@ -2808,21 +2791,21 @@ int Room::parse(World *world, TextStream *stream) {
 
 				result = stream->getToken(value);
 				if (result < 0) {
-					return debugLog->logError("error nella room: %s portal", name);
+					return debugLog->logError("error nella room: %s portal", _name);
 				}
 
-				portal->set = world->scene->newEntitySet(1, value, "createdset", 0, 0);
+				portal->_set = world->_scene->newEntitySet(1, value, "createdset", 0, 0);
 
-				if (portal->set) {
-					g_engine->progressCounter += 2 * portal->set->liveCount;
+				if (portal->_set) {
+					_engine->_progressCounter += 2 * portal->_set->_liveCount;
 				} else {
-					warning("Room::parse(): portal %s has no entities for the set '%s'", portal->name, value);
+					warning("Room::parse(): portal %s has no entities for the set '%s'", portal->_name, value);
 				}
 
 				if (created) {
-					portals.append(portal, nullptr);
+					_portals.append(portal, nullptr);
 				} else {
-					warning("Room::parse(): portal %s is defined twice in room %s", portal->name, name);
+					warning("Room::parse(): portal %s is defined twice in room %s", portal->_name, _name);
 				}
 
 				result = stream->getToken(value);
@@ -2830,61 +2813,61 @@ int Room::parse(World *world, TextStream *stream) {
 					return debugLog->logError("Errore nel parsing %d", result);
 				}
 
-				Common::strlcpy(portal->shapeName, value, sizeof(portal->shapeName));
+				Common::strlcpy(portal->_shapeName, value, sizeof(portal->_shapeName));
 			} else if (scumm_stricmp(token, "objects:") == 0) {
 				result = stream->getToken(value);
 				if (result < 0) {
-					return debugLog->logError("error nella room: %s", name);
+					return debugLog->logError("error nella room: %s", _name);
 				}
 
-				objectSet = world->scene->newEntitySet(1, value, "createdset", 0, 0);
+				_objectSet = world->_scene->newEntitySet(1, value, "createdset", 0, 0);
 			} else if (scumm_stricmp(token, "map:") == 0) {
-				if (mapCount >= kMaxMaps) {
-					debugLog->showMessage("Too many maps in room %s (Max %d maps for room, other maps were discarded)!", name, kMaxMaps);
+				if (_mapCount >= kMaxMaps) {
+					debugLog->showMessage("Too many maps in room %s (Max %d maps for room, other maps were discarded)!", _name, kMaxMaps);
 				} else {
 					result = stream->getToken(value);
 					if (result < 0) {
-						return debugLog->logError("error nella room: %s", name);
+						return debugLog->logError("error nella room: %s", _name);
 					}
 
-					Common::strlcpy(mapNames[mapCount], value, sizeof(mapNames[mapCount]));
-					++mapCount;
+					Common::strlcpy(_mapNames[_mapCount], value, sizeof(_mapNames[_mapCount]));
+					++_mapCount;
 				}
 			} else if (scumm_stricmp(token, "cameramap:") == 0) {
 				result = stream->getToken(value);
 				if (result < 0) {
-					return debugLog->logError("error nella room: %s", name);
+					return debugLog->logError("error nella room: %s", _name);
 				}
 
-				Common::strlcpy(cameraMapName, value, sizeof(cameraMapName));
+				Common::strlcpy(_cameraMapName, value, sizeof(_cameraMapName));
 			} else if (scumm_stricmp(token, "camera:") == 0) {
 				result = stream->getToken(value);
 				if (result < 0) {
-					return debugLog->logError("error nella room: %s", name);
+					return debugLog->logError("error nella room: %s", _name);
 				}
 
-				cameraEntity = world->scene->findEntity(value);
+				_cameraEntity = world->_scene->findEntity(value);
 
-				if (!cameraEntity) {
-					return debugLog->logError("error nella room: %s, manca la camera %s", name, value);
+				if (!_cameraEntity) {
+					return debugLog->logError("error nella room: %s, manca la camera %s", _name, value);
 				}
 
-				world->scene->setCameraByName(value, kCameraFieldOfView);
+				world->_scene->setCameraByName(value, kCameraFieldOfView);
 			} else if (scumm_stricmp(token, "code:") == 0) {
-				code.clear();
+				_code.clear();
 
-				if (!code.compile(stream, world, nullptr, "end", 3)) {
+				if (!_code.compile(stream, world, nullptr, "end", 3)) {
 					return debugLog->logError("Error Compiling Code");
 				}
 			} else if (scumm_stricmp(token, "DinamicLights:") == 0) {
 				result = stream->getToken(value);
 				if (result < 0) {
-					return debugLog->logError("error nella room: %s, nella definizione dinamic lights", name);
+					return debugLog->logError("error nella room: %s, nella definizione dinamic lights", _name);
 				}
 
-				dynamicLightSet = world->scene->newEntitySet(1, value, "createdset", 0, 0);
+				_dynamicLightSet = world->_scene->newEntitySet(1, value, "createdset", 0, 0);
 			} else {
-				soundSet.parseKeyword(this, world, stream, token);
+				_soundSet.parseKeyword(this, world, stream, token);
 			}
 		}
 	}
@@ -2896,65 +2879,65 @@ int Room::finishLoad() {
 	char path[512];
 
 	for (int i = 0; i < kMaxMaps; ++i) {
-		if (mapNames[i][0] && scumm_stricmp(mapNames[i], " ") != 0) {
-			if (g_engine->allInRoot) {
-				Common::strlcpy(path, mapNames[i], sizeof(path));
+		if (_mapNames[i][0] && scumm_stricmp(_mapNames[i], " ") != 0) {
+			if (_engine->_allInRoot) {
+				Common::strlcpy(path, _mapNames[i], sizeof(path));
 			} else {
-				snprintf(path, sizeof(path), "%s/%s/gameplay/%s", g_engine->gamePath, g_engine->mainplaceName, mapNames[i]);
+				snprintf(path, sizeof(path), "%s/%s/gameplay/%s", _engine->_gamePath, _engine->_mainplaceName, _mapNames[i]);
 			}
 
-			maps[i].clear();
+			_maps[i].clear();
 
-			Common::SeekableReadStream *stream = g_engine->openTextFile(path);
+			Common::SeekableReadStream *stream = _engine->openTextFile(path);
 
 			if (!stream) {
-				return g_engine->debugLog->logError("Cant open %s%s", g_engine->gamePath, path);
+				return _engine->_debugLog->logError("Cant open %s%s", _engine->_gamePath, path);
 			}
 
-			PathGraph::load(stream, &maps[i]);
+			PathGraph::load(stream, &_maps[i]);
 			delete stream;
 		}
 	}
 
-	currentMap = maps;
+	_currentMap = _maps;
 
-	if (cameraMapName[0] && scumm_stricmp(cameraMapName, " ") != 0) {
-		if (g_engine->allInRoot) {
-			Common::strlcpy(path, cameraMapName, sizeof(path));
+	if (_cameraMapName[0] && scumm_stricmp(_cameraMapName, " ") != 0) {
+		if (_engine->_allInRoot) {
+			Common::strlcpy(path, _cameraMapName, sizeof(path));
 		} else {
-			snprintf(path, sizeof(path), "%s/%s/gameplay/%s", g_engine->gamePath, g_engine->mainplaceName, cameraMapName);
+			snprintf(path, sizeof(path), "%s/%s/gameplay/%s", _engine->_gamePath, _engine->_mainplaceName, _cameraMapName);
 		}
 
-		if (spotCamera.loadMap(path, 0.0f, 0.0f, 0.0f)) {
-			return g_engine->debugLog->logError("SpotCamTest: error during initialization");
+		if (_spotCamera.loadMap(path, 0.0f, 0.0f, 0.0f)) {
+			return _engine->_debugLog->logError("SpotCamTest: error during initialization");
 		}
 	}
 
-	for (Portal *portal = static_cast<Portal *>(portals.first); portal; portal = static_cast<Portal *>(portal->next)) {
-		Shape *shape = static_cast<Shape *>(g_engine->world.shapes.find(portal->shapeName));
+	for (Portal *portal = static_cast<Portal *>(_portals._first); portal; portal = static_cast<Portal *>(portal->_next)) {
+		Shape *shape = static_cast<Shape *>(_engine->_world._shapes.find(portal->_shapeName));
 
 		if (!shape) {
-			return g_engine->debugLog->logError("Cant Find Shape %s", portal->shapeName);
+			return _engine->_debugLog->logError("Cant Find Shape %s", portal->_shapeName);
 		}
 
-		if (shape->type != Shape::kTypePortal) {
-			return g_engine->debugLog->logError("Non trovo il portale %s", portal->shapeName);
+		if (shape->_type != Shape::kTypePortal) {
+			return _engine->_debugLog->logError("Non trovo il portale %s", portal->_shapeName);
 		}
 
-		portal->pointA = Vec3(shape->a.x, 0.0f, shape->a.z);
-		portal->pointB = Vec3(shape->b.x, 0.0f, shape->b.z);
+		portal->_pointA = Vec3(shape->_pointA._x, 0.0f, shape->_pointA._z);
+		portal->_pointB = Vec3(shape->_pointB._x, 0.0f, shape->_pointB._z);
 	}
 
-	if (objectSet) {
-		objectSet->beginIterate(0, nullptr);
+	if (_objectSet) {
+		_objectSet->beginIterate(0, nullptr);
 
-		for (Entity *entity = objectSet->next(); entity; entity = objectSet->next()) {
-			if (!entity->animTable) {
-				entity->animTable = entity->buildAnimTable(nullptr, nullptr, 0);
+		for (Entity *entity = _objectSet->next(); entity; entity = _objectSet->next()) {
+			if (!entity->_animTable) {
+				entity->_animTable = entity->buildAnimTable(nullptr, nullptr, 0);
 			}
 
-			entity->setVector(&entity->animTable->startPosition, 0);
-			entity->setMatrix(3, &entity->animTable->startMatrix);
+			entity->setVector(&entity->_animTable->startPosition, 0);
+			entity->setMatrix(3, &entity->_animTable->startMatrix);
 			entity->playAnim(0, 0);
 		}
 	}
@@ -2962,34 +2945,34 @@ int Room::finishLoad() {
 	return 1;
 }
 
-World::World() : scene(nullptr), labialInfoCount(0), morphInfoCount(0), mainCharacter(nullptr), currentRoom(nullptr), candleLightSet(nullptr), candleSpriteSet(nullptr), savedStateEntities(nullptr), unk2400(nullptr), unk2404(nullptr), specialEntitySet(nullptr), startPlaceShape(nullptr), currentCameraMode(-1), currentCameraModeArg(0), currentCameraEntity(nullptr), cameraModeBeforeDialog(0), firstPersonCamera(nullptr), spotCamera(nullptr), navigatorCamera(nullptr), aroundCamera(nullptr), topCamera(nullptr), flyCamera(nullptr), dialogCameraEntity(nullptr), pendingCameraBody(nullptr), otherEntities(nullptr), fightArbiter(nullptr), attractTimeout(0), shadowMaxIntensity(1.0f), shadowMinIntensity(0.0f), portalRange(0.0f), showInfo(0), shownFixedImage(nullptr), mpCodePending(0), cutPlayPending(0), navigatorSpeed(0.0f), aroundDistance(0.0f), navigatorStep(0.0f), navigatorYaw(0.0f), navigatorPitch(0.0f), dialogCameraFirst(nullptr), dialogCameraSecond(nullptr), showImage(nullptr), cdWarningImage(nullptr), progressBarImage(nullptr), menuInterface(nullptr), cameraChangedFlag(0), disableChangeOfWeapon(0), disableCollision(0), appliedShadowQuality(0), appliedShadowType(0), appliedShadowFlags(0), appliedMaxShadows(0), shadowTableCount(0), lightsOnTopArg5(0), lightsOnTopArg6(0), navigatorCameraMoveA(0.0f), navigatorCameraMoveB(0.0f), navigatorCameraMoveC(0.0f), aroundCameraMoveA(0.0f), aroundCameraMoveB(0.0f), aroundCameraYawDegrees(0.0f), aroundCameraRadialInput(0.0f), firstPersonPitchOffset(0.0f), spotCameraPitch(0.0f), candleLightRecords(nullptr), candleSpriteRecords(nullptr) {
+World::World(ZeroComicoEngine *engine) : _scene(nullptr), _labialInfoCount(0), _morphInfoCount(0), _mainCharacter(nullptr), _currentRoom(nullptr), _candleLightSet(nullptr), _candleSpriteSet(nullptr), _savedStateEntities(nullptr), _markerEntities(nullptr), _tempActiveEntities(nullptr), _specialEntitySet(nullptr), _startPlaceShape(nullptr), _currentCameraMode(-1), _currentCameraModeArg(0), _currentCameraEntity(nullptr), _cameraModeBeforeDialog(0), _firstPersonCamera(nullptr), _spotCamera(nullptr), _navigatorCamera(nullptr), _aroundCamera(nullptr), _topCamera(nullptr), _flyCamera(nullptr), _dialogCameraEntity(nullptr), _pendingCameraBody(nullptr), _otherEntities(nullptr), _fightArbiter(nullptr), _attractTimeout(0), _shadowMaxIntensity(1.0f), _shadowMinIntensity(0.0f), _portalRange(0.0f), _showInfo(0), _shownFixedImage(nullptr), _mpCodePending(0), _cutPlayPending(0), _navigatorSpeed(0.0f), _aroundDistance(0.0f), _navigatorStep(0.0f), _navigatorYaw(0.0f), _navigatorPitch(0.0f), _dialogCameraFirst(nullptr), _dialogCameraSecond(nullptr), _showImage(nullptr), _cdWarningImage(nullptr), _progressBarImage(nullptr), _menuInterface(nullptr), _cameraChangedFlag(0), _disableChangeOfWeapon(0), _disableCollision(0), _appliedShadowQuality(0), _appliedShadowType(0), _appliedShadowFlags(0), _appliedMaxShadows(0), _shadowTableCount(0), _navigatorCameraMoveA(0.0f), _navigatorCameraMoveB(0.0f), _navigatorCameraMoveC(0.0f), _aroundCameraMoveA(0.0f), _aroundCameraMoveB(0.0f), _aroundCameraYawDegrees(0.0f), _aroundCameraRadialInput(0.0f), _firstPersonPitchOffset(0.0f), _spotCameraPitch(0.0f), _candleLightRecords(nullptr), _candleSpriteRecords(nullptr), _engine(engine) {
 	static const int kShortcutScanCodes[kShortcutCount] = { 44, 45, 46, 47, 50 };
 	static const int kLabialDefaults[5] = { 8, 256, 256, 2, 2 };
 
-	mainPlaceName[0] = 0;
-	sceneName[0] = 0;
-	startPlaceName[0] = 0;
-	startPlaceEntityName[0] = 0;
-	cutPlayName[0] = 0;
-	roomHintText[0] = 0;
-	lastHintText[0] = 0;
-	debugLine1[0] = 0;
-	debugLine2[0] = 0;
-	debugLine3[0] = 0;
-	Common::strlcpy(defaultTextTableSpeaker, "Barbara", sizeof(defaultTextTableSpeaker));
-	memset(defaultLabialSequence, 0, sizeof(defaultLabialSequence));
-	memset(defaultMorphSequence, 0, sizeof(defaultMorphSequence));
-	memset(labialInfo, 0, sizeof(labialInfo));
-	memset(morphInfo, 0, sizeof(morphInfo));
-	memset(overrideSubObjects, 0, sizeof(overrideSubObjects));
-	memset(shortcutKeyDown, 0, sizeof(shortcutKeyDown));
+	_mainPlaceName[0] = 0;
+	_sceneName[0] = 0;
+	_startPlaceName[0] = 0;
+	_startPlaceEntityName[0] = 0;
+	_cutPlayName[0] = 0;
+	_roomHintText[0] = 0;
+	_lastHintText[0] = 0;
+	_debugLine1[0] = 0;
+	_debugLine2[0] = 0;
+	_debugLine3[0] = 0;
+	Common::strlcpy(_defaultTextTableSpeaker, "Barbara", sizeof(_defaultTextTableSpeaker));
+	memset(_defaultLabialSequence, 0, sizeof(_defaultLabialSequence));
+	memset(_defaultMorphSequence, 0, sizeof(_defaultMorphSequence));
+	memset((void *)_labialInfo, 0, sizeof(_labialInfo));
+	memset((void *)_morphInfo, 0, sizeof(_morphInfo));
+	memset((void *)_overrideSubObjects, 0, sizeof(_overrideSubObjects));
+	memset(_shortcutKeyDown, 0, sizeof(_shortcutKeyDown));
 
 	for (int i = 0; i < kShortcutCount; ++i) {
-		shortcutKeys[i] = kShortcutScanCodes[i];
+		_shortcutKeys[i] = kShortcutScanCodes[i];
 	}
 
 	for (int i = 0; i < 5; ++i) {
-		labialParams[i] = kLabialDefaults[i];
+		_labialParams[i] = kLabialDefaults[i];
 	}
 }
 
@@ -2997,56 +2980,56 @@ int World::setupShadowMaterials() {
 	int result = 0;
 	char script[256];
 
-	scene->makeCurrent(0);
-	appliedShadowType = 0;
-	appliedShadowQuality = 0;
-	scene->runScript("material ge_ShadowMapMaterial_LO { none diffuse .5 .5 .5 Texture *ge_shadowmap_LO { size 64 64 bilinear persp } transparency { modulate } shadow_buffer\t}  ", 0);
-	scene->runScript("material ge_ShadowMapMaterial_MD { none diffuse .5 .5 .5 Texture *ge_shadowmap_MD { size 128 128 bilinear persp } transparency { modulate } shadow_buffer\t}  ", 0);
-	scene->runScript("material ge_ShadowMapMaterial_HI { none diffuse .5 .5 .5 Texture *ge_shadowmap_HI { size 256 256 bilinear persp } transparency { modulate } shadow_buffer\t}  ", 0);
-	scene->runScript("ShadowMapMaterial: ge_ShadowMapMaterial_MD", 0);
-	scene->runScript("MaxShadowsPerBody: 1 0", 0);
-	scene->runScript("light ge_LightOnTop {  fake falloff 35.0 OFF }", 0);
-	result = scene->runScript("body ge_LightOnTop  {  object light ge_LightOnTop NULL }", 0);
+	_scene->makeCurrent();
+	_appliedShadowType = 0;
+	_appliedShadowQuality = 0;
+	_scene->runScript("material ge_ShadowMapMaterial_LO { none diffuse .5 .5 .5 Texture *ge_shadowmap_LO { size 64 64 bilinear persp } transparency { modulate } shadow_buffer\t}  ");
+	_scene->runScript("material ge_ShadowMapMaterial_MD { none diffuse .5 .5 .5 Texture *ge_shadowmap_MD { size 128 128 bilinear persp } transparency { modulate } shadow_buffer\t}  ");
+	_scene->runScript("material ge_ShadowMapMaterial_HI { none diffuse .5 .5 .5 Texture *ge_shadowmap_HI { size 256 256 bilinear persp } transparency { modulate } shadow_buffer\t}  ");
+	_scene->runScript("ShadowMapMaterial: ge_ShadowMapMaterial_MD");
+	_scene->runScript("MaxShadowsPerBody: 1 0");
+	_scene->runScript("light ge_LightOnTop {  fake falloff 35.0 OFF }");
+	result = _scene->runScript("body ge_LightOnTop  {  object light ge_LightOnTop NULL }");
 
 	for (int i = 0; i < kLightsOnTopCount; ++i) {
 		snprintf(script, sizeof(script), "light ge_LightOnTop_%02d {  fake falloff 35.0 OFF } ", i);
-		scene->runScript(script, 0);
+		_scene->runScript(script);
 		snprintf(script, sizeof(script), "body ge_LightOnTop_%02d  {  object light ge_LightOnTop_%02d NULL }", i, i);
-		result = scene->runScript(script, 0);
+		result = _scene->runScript(script);
 	}
 
 	return result;
 }
 
 int World::setShadowQuality(int flags, int maxShadows) {
-	return applyShadowQuality(flags, maxShadows, &appliedShadowType, &appliedShadowQuality);
+	return applyShadowQuality(flags, maxShadows, &_appliedShadowType, &_appliedShadowQuality);
 }
 
 int World::reapplyShadowQuality() {
 	int previousFlags;
 	int previousMaxShadows;
 
-	return applyShadowQuality(appliedShadowType, appliedShadowQuality, &previousFlags, &previousMaxShadows);
+	return applyShadowQuality(_appliedShadowType, _appliedShadowQuality, &previousFlags, &previousMaxShadows);
 }
 
 int World::applyShadowQuality(int flags, int maxShadows, int *previousFlags, int *previousMaxShadows) {
 	char script[1024];
 	int characterIndex = 0;
 
-	*previousFlags = appliedShadowFlags;
-	*previousMaxShadows = appliedMaxShadows;
+	*previousFlags = _appliedShadowFlags;
+	*previousMaxShadows = _appliedMaxShadows;
 
 	switch (flags & 0xFF) {
 	case 1:
-		scene->runScript("ShadowMapMaterial: ge_ShadowMapMaterial_LO", 0);
+		_scene->runScript("ShadowMapMaterial: ge_ShadowMapMaterial_LO");
 		break;
 
 	case 2:
-		scene->runScript("ShadowMapMaterial: ge_ShadowMapMaterial_MD", 0);
+		_scene->runScript("ShadowMapMaterial: ge_ShadowMapMaterial_MD");
 		break;
 
 	case 3:
-		scene->runScript("ShadowMapMaterial: ge_ShadowMapMaterial_HI", 0);
+		_scene->runScript("ShadowMapMaterial: ge_ShadowMapMaterial_HI");
 		break;
 
 	default:
@@ -3054,49 +3037,49 @@ int World::applyShadowQuality(int flags, int maxShadows, int *previousFlags, int
 	}
 
 	snprintf(script, sizeof(script), "MaxShadowsPerBody: %d %d", maxShadows, (flags & 0xFF00) != 0x100);
-	scene->runScript(script, 0);
+	_scene->runScript(script);
 
 	if (!maxShadows) {
-		scene->runScript("ShadowMapMaterial: questo_mat_non_esiste", 0);
+		_scene->runScript("ShadowMapMaterial: questo_mat_non_esiste");
 	}
 
-	for (Character *character = static_cast<Character *>(characters.first); character; character = static_cast<Character *>(character->next)) {
-		if (!character->entity) {
+	for (Character *character = static_cast<Character *>(_characters._first); character; character = static_cast<Character *>(character->_next)) {
+		if (!character->_entity) {
 			continue;
 		}
 
-		if (!character->controlType) {
-			Entity *lightOnTop = scene->findEntity("ge_LightOnTop");
+		if (!character->_controlType) {
+			Entity *lightOnTop = _scene->findEntity("ge_LightOnTop");
 
-			for (AnimSet *animSet = static_cast<AnimSet *>(character->animSets.first); animSet; animSet = static_cast<AnimSet *>(animSet->next)) {
-				Entity *body = animSet->entity;
+			for (AnimSet *animSet = static_cast<AnimSet *>(character->_animSets._first); animSet; animSet = static_cast<AnimSet *>(animSet->_next)) {
+				Entity *body = animSet->_entity;
 
 				if (body) {
-					body->setFlag(0x30000, character->flags & 8);
+					body->setFlag(0x30000, character->_flags & 8);
 					body->setFlag(0x40000, 0);
-					body->setFlag(0x3000000, character->flags & 8);
-					character->flags |= 8;
+					body->setFlag(0x3000000, character->_flags & 8);
+					character->_flags |= 8;
 
 					if (!lightOnTop) {
 						warning("World::applyShadowQuality(): the scene has no ge_LightOnTop entity");
 					} else if ((flags & 0xFF00) == 0x100) {
 						lightOnTop->setFlag(0x20000, 1);
-						character->lightOnTop = lightOnTop;
+						character->_lightOnTop = lightOnTop;
 					} else {
-						character->lightOnTop = nullptr;
+						character->_lightOnTop = nullptr;
 						lightOnTop->setFlag(0x20000, 0);
 					}
 				}
 			}
 		}
 
-		if (character->controlType == 2) {
+		if (character->_controlType == 2) {
 			char name[256];
 			Entity *lightOnTop;
 			int enable;
 
 			snprintf(name, sizeof(name), "ge_LightOnTop_%02d", characterIndex);
-			lightOnTop = scene->findEntity(name);
+			lightOnTop = _scene->findEntity(name);
 
 			if (lightOnTop) {
 				lightOnTop->setFlag(0x20000, 0);
@@ -3105,14 +3088,14 @@ int World::applyShadowQuality(int flags, int maxShadows, int *previousFlags, int
 			if ((flags & 0xFF0000) == 0x10000) {
 				lightOnTop = nullptr;
 				enable = 0;
-				character->flags &= ~8u;
+				character->_flags &= ~8u;
 			} else {
 				enable = 1;
-				character->flags |= 8;
+				character->_flags |= 8;
 			}
 
-			for (AnimSet *animSet = static_cast<AnimSet *>(character->animSets.first); animSet; animSet = static_cast<AnimSet *>(animSet->next)) {
-				Entity *body = animSet->entity;
+			for (AnimSet *animSet = static_cast<AnimSet *>(character->_animSets._first); animSet; animSet = static_cast<AnimSet *>(animSet->_next)) {
+				Entity *body = animSet->_entity;
 
 				if (body) {
 					body->setFlag(0x30000, enable);
@@ -3125,13 +3108,13 @@ int World::applyShadowQuality(int flags, int maxShadows, int *previousFlags, int
 								warning("World::applyShadowQuality(): the scene has no %s entity", name);
 							} else {
 								lightOnTop->setFlag(0x20000, 1);
-								character->lightOnTop = lightOnTop;
+								character->_lightOnTop = lightOnTop;
 							}
 
 							continue;
 						}
 
-						character->lightOnTop = nullptr;
+						character->_lightOnTop = nullptr;
 
 						if (lightOnTop) {
 							lightOnTop->setFlag(0x20000, 0);
@@ -3144,8 +3127,8 @@ int World::applyShadowQuality(int flags, int maxShadows, int *previousFlags, int
 		++characterIndex;
 	}
 
-	appliedShadowFlags = flags;
-	appliedMaxShadows = maxShadows;
+	_appliedShadowFlags = flags;
+	_appliedMaxShadows = maxShadows;
 
 	return flags;
 }
@@ -3192,63 +3175,63 @@ int World::setShadowType(int type, int quality) {
 int World::prepareShadowMapping() {
 	int result;
 
-	shadowTableCount = 0;
+	_shadowTableCount = 0;
 
 	for (int i = 0; kShadowModeTable[2 * i] != -1; ++i) {
-		++shadowTableCount;
+		++_shadowTableCount;
 	}
 
-	scene->runScript("Set_PerBodyShadowMapping_MeshAttributes", 0);
-	setShadowType(g_engine->shadowsType, g_engine->shadowsQuality);
-	result = scene->runScript("Prepare_PerBodyShadowMapping_System", 0);
+	_scene->runScript("Set_PerBodyShadowMapping_MeshAttributes");
+	setShadowType(_engine->_shadowsType, _engine->_shadowsQuality);
+	result = _scene->runScript("Prepare_PerBodyShadowMapping_System");
 
 	return result;
 }
 
-void World::updateLightsOnTop(Room *room, Vec3 cameraPosition, int unused5, int unused6) {
-	for (Character *character = static_cast<Character *>(characters.first); character; character = static_cast<Character *>(character->next)) {
-		if ((character->flags & 4) != 0 && (character->flags & 8) != 0) {
-			if (character->lightOnTop) {
-				Entity *lightOnTop = character->lightOnTop;
+void World::updateLightsOnTop(Room *room, Vec3 cameraPosition) {
+	for (Character *character = static_cast<Character *>(_characters._first); character; character = static_cast<Character *>(character->_next)) {
+		if ((character->_flags & 4) != 0 && (character->_flags & 8) != 0) {
+			if (character->_lightOnTop) {
+				Entity *lightOnTop = character->_lightOnTop;
 				Vec3 offset;
 				Vec3 position;
-				float offsetZ = g_engine->metersToUnits(-0.69999999f);
-				float offsetY = g_engine->metersToUnits(4.0f);
-				float offsetX = -g_engine->metersToUnits(-0.80000001f);
+				float offsetZ = _engine->metersToUnits(-0.69999999f);
+				float offsetY = _engine->metersToUnits(4.0f);
+				float offsetX = -_engine->metersToUnits(-0.80000001f);
 
 				offset = Vec3(offsetX, offsetY, offsetZ);
-				character->entity->getVector(&position, 0);
+				character->_entity->getVector(&position, 0);
 				lightOnTop->setVector(&position, 1);
 				position.addAssign(&offset);
 				lightOnTop->setVector(&position, 0);
 				lightOnTop->setFlag(0x20000, 1);
 			}
-		} else if (character->lightOnTop) {
-			character->lightOnTop->setFlag(0x20000, 0);
+		} else if (character->_lightOnTop) {
+			character->_lightOnTop->setFlag(0x20000, 0);
 		}
 	}
 }
 
 int World::addPortalLightsToRoomSets() {
-	for (Room *room = static_cast<Room *>(rooms.first); room; room = static_cast<Room *>(room->next)) {
-		for (Portal *portal = static_cast<Portal *>(room->portals.first); portal; portal = static_cast<Portal *>(portal->next)) {
-			if (!portal->set) {
-				warning("World::addPortalLightsToRoomSets(): portal %s of room %s has no entity set", portal->name, room->name);
+	for (Room *room = static_cast<Room *>(_rooms._first); room; room = static_cast<Room *>(room->_next)) {
+		for (Portal *portal = static_cast<Portal *>(room->_portals._first); portal; portal = static_cast<Portal *>(portal->_next)) {
+			if (!portal->_set) {
+				warning("World::addPortalLightsToRoomSets(): portal %s of room %s has no entity set", portal->_name, room->_name);
 
 				continue;
 			}
 
-			portal->set->beginIterate(0, nullptr);
+			portal->_set->beginIterate(0, nullptr);
 
-			for (Entity *entity = portal->set->next(); entity; entity = portal->set->next()) {
-				if (entity->kind == kEntityKindLight) {
-					if (!room->backgroundSet) {
-						warning("World::addPortalLightsToRoomSets(): room %s has no background set", room->name);
+			for (Entity *entity = portal->_set->next(); entity; entity = portal->_set->next()) {
+				if (entity->_kind == kEntityKindLight) {
+					if (!room->_backgroundSet) {
+						warning("World::addPortalLightsToRoomSets(): room %s has no background set", room->_name);
 
 						continue;
 					}
 
-					room->backgroundSet->add(entity);
+					room->_backgroundSet->add(entity);
 				}
 			}
 		}
@@ -3260,16 +3243,16 @@ int World::addPortalLightsToRoomSets() {
 int World::clearAnimSetEntityFlags() {
 	char pattern[256];
 
-	if (scene->entities.liveCount) {
-		for (Character *character = static_cast<Character *>(characters.first); character; character = static_cast<Character *>(character->next)) {
-			for (AnimSet *animSet = static_cast<AnimSet *>(character->animSets.first); animSet; animSet = static_cast<AnimSet *>(animSet->next)) {
-				const char *prefix = NamedNode::namePrefix(animSet->entity->getName());
+	if (_scene->_entities._liveCount) {
+		for (Character *character = static_cast<Character *>(_characters._first); character; character = static_cast<Character *>(character->_next)) {
+			for (AnimSet *animSet = static_cast<AnimSet *>(character->_animSets._first); animSet; animSet = static_cast<AnimSet *>(animSet->_next)) {
+				const char *prefix = NamedNode::namePrefix(animSet->_entity->getName());
 
 				snprintf(pattern, sizeof(pattern), "%s*", prefix);
 
-				EntitySet *set = scene->newEntitySet(1, pattern, "createdset", 0, 0);
+				EntitySet *set = _scene->newEntitySet(1, pattern, "createdset", 0, 0);
 
-				if (set && set->liveCount) {
+				if (set && set->_liveCount) {
 					set->beginIterate(0, nullptr);
 
 					for (Entity *entity = set->next(); entity; entity = set->next()) {
@@ -3287,239 +3270,238 @@ int World::clearAnimSetEntityFlags() {
 }
 
 void World::stopAllSay() {
-	if (g_engine->audioSystemOpen) {
-		for (Character *character = static_cast<Character *>(characters.first); character; character = static_cast<Character *>(character->next)) {
+	if (_engine->_audioSystemOpen) {
+		for (Character *character = static_cast<Character *>(_characters._first); character; character = static_cast<Character *>(character->_next)) {
 			character->stopSay();
 		}
 	}
 }
 
 int World::clear() {
-	ZeroComicoEngine *engine = g_engine;
 	NamedNode *next;
 
-	textTable.freeLines();
-	disableCollision = 0;
-	navigatorSpeed = 50.0f;
-	aroundDistance = 50.0f;
-	navigatorStep = 0.5f;
-	navigatorYaw = 0.0f;
-	navigatorPitch = 0.0f;
-	engine->creditsLineIndex = 0;
-	engine->creditsHold = 0;
-	engine->creditsFrameCount = 0;
-	shownFixedImage = nullptr;
-	startPlaceName[0] = 0;
-	startPlaceEntityName[0] = 0;
-	cutPlayName[0] = 0;
-	startPlaceShape = nullptr;
-	scene = nullptr;
-	currentCameraMode = -1;
-	mainCharacter = nullptr;
-	engine->unk0 = 0xFFFFFF;
-	sceneName[0] = 0;
-	savedStateEntities = nullptr;
-	unk2400 = nullptr;
-	mpCodePending = 1;
-	cutPlayPending = 0;
-	dialogCameraFirst = nullptr;
-	dialogCameraSecond = nullptr;
+	_textTable.freeLines();
+	_disableCollision = 0;
+	_navigatorSpeed = 50.0f;
+	_aroundDistance = 50.0f;
+	_navigatorStep = 0.5f;
+	_navigatorYaw = 0.0f;
+	_navigatorPitch = 0.0f;
+	_engine->_creditsLineIndex = 0;
+	_engine->_creditsHold = 0;
+	_engine->_creditsFrameCount = 0;
+	_shownFixedImage = nullptr;
+	_startPlaceName[0] = 0;
+	_startPlaceEntityName[0] = 0;
+	_cutPlayName[0] = 0;
+	_startPlaceShape = nullptr;
+	_scene = nullptr;
+	_currentCameraMode = -1;
+	_mainCharacter = nullptr;
+	_engine->_creditsTextColor = 0xFFFFFF;
+	_sceneName[0] = 0;
+	_savedStateEntities = nullptr;
+	_markerEntities = nullptr;
+	_mpCodePending = 1;
+	_cutPlayPending = 0;
+	_dialogCameraFirst = nullptr;
+	_dialogCameraSecond = nullptr;
 
-	if (fightArbiter) {
-		delete fightArbiter;
-		fightArbiter = nullptr;
+	if (_fightArbiter) {
+		delete _fightArbiter;
+		_fightArbiter = nullptr;
 	}
 
-	fightArbiter = FightArbiter::create(this);
-	shadowMaxIntensity = 1.0f;
-	shadowMinIntensity = 0.0f;
+	_fightArbiter = FightArbiter::create(this);
+	_shadowMaxIntensity = 1.0f;
+	_shadowMinIntensity = 0.0f;
 
-	if (otherEntities) {
-		delete otherEntities;
+	if (_otherEntities) {
+		delete _otherEntities;
 	}
 
-	otherEntities = nullptr;
-	portalRange = engine->metersToUnits(1.0f);
-	pendingCameraBody = nullptr;
-	showInfo = 0;
-	unk2404 = nullptr;
-	currentCameraEntity = nullptr;
-	pendingCameraBody = nullptr;
-	firstPersonCamera = nullptr;
-	spotCamera = nullptr;
-	navigatorCamera = nullptr;
-	aroundCamera = nullptr;
-	topCamera = nullptr;
-	flyCamera = nullptr;
-	dialogCameraEntity = nullptr;
+	_otherEntities = nullptr;
+	_portalRange = _engine->metersToUnits(1.0f);
+	_pendingCameraBody = nullptr;
+	_showInfo = 0;
+	_tempActiveEntities = nullptr;
+	_currentCameraEntity = nullptr;
+	_pendingCameraBody = nullptr;
+	_firstPersonCamera = nullptr;
+	_spotCamera = nullptr;
+	_navigatorCamera = nullptr;
+	_aroundCamera = nullptr;
+	_topCamera = nullptr;
+	_flyCamera = nullptr;
+	_dialogCameraEntity = nullptr;
 
-	if (menuInterface) {
-		menuInterface->startUpCode.clear();
-		menuInterface->menuCode.clear();
-		delete menuInterface;
-		menuInterface = nullptr;
+	if (_menuInterface) {
+		_menuInterface->_startUpCode.clear();
+		_menuInterface->_menuCode.clear();
+		delete _menuInterface;
+		_menuInterface = nullptr;
 	}
 
-	labialInfoCount = 0;
-	memset(labialInfo, 0, sizeof(labialInfo));
-	memset(defaultLabialSequence, 0, sizeof(defaultLabialSequence));
-	morphInfoCount = 0;
-	memset(morphInfo, 0, sizeof(morphInfo));
-	memset(defaultMorphSequence, 0, sizeof(defaultMorphSequence));
-	memset(overrideSubObjects, 0, sizeof(overrideSubObjects));
+	_labialInfoCount = 0;
+	memset((void *)_labialInfo, 0, sizeof(_labialInfo));
+	memset(_defaultLabialSequence, 0, sizeof(_defaultLabialSequence));
+	_morphInfoCount = 0;
+	memset((void *)_morphInfo, 0, sizeof(_morphInfo));
+	memset(_defaultMorphSequence, 0, sizeof(_defaultMorphSequence));
+	memset((void *)_overrideSubObjects, 0, sizeof(_overrideSubObjects));
 
-	for (NamedNode *node = genericArrays.first; node; node = next) {
-		next = node->next;
+	for (NamedNode *node = _genericArrays._first; node; node = next) {
+		next = node->_next;
 		delete static_cast<GenericArray *>(node);
 	}
 
-	genericArrays.clear();
+	_genericArrays.clear();
 
-	for (NamedNode *node = rooms.first; node; node = next) {
+	for (NamedNode *node = _rooms._first; node; node = next) {
 		Room *room = static_cast<Room *>(node);
 
-		next = node->next;
+		next = node->_next;
 		room->release();
 		delete room;
 	}
 
-	rooms.clear();
+	_rooms.clear();
 
-	for (NamedNode *node = characters.first; node; node = next) {
+	for (NamedNode *node = _characters._first; node; node = next) {
 		Character *character = static_cast<Character *>(node);
 
-		next = node->next;
+		next = node->_next;
 		character->destroyOwnedObjects();
 		delete character;
 	}
 
-	characters.clear();
+	_characters.clear();
 
-	for (NamedNode *node = variables.first; node; node = next) {
-		next = node->next;
+	for (NamedNode *node = _variables._first; node; node = next) {
+		next = node->_next;
 		delete static_cast<ScriptVariable *>(node);
 	}
 
-	variables.clear();
+	_variables.clear();
 
-	for (NamedNode *node = arrays.first; node; node = next) {
-		next = node->next;
+	for (NamedNode *node = _arrays._first; node; node = next) {
+		next = node->_next;
 		delete static_cast<ScriptArray *>(node);
 	}
 
-	arrays.clear();
+	_arrays.clear();
 
-	for (NamedNode *node = polygons.first; node; node = next) {
-		next = node->next;
+	for (NamedNode *node = _polygons._first; node; node = next) {
+		next = node->_next;
 		delete static_cast<Polygon *>(node);
 	}
 
-	polygons.clear();
+	_polygons.clear();
 
-	for (NamedNode *node = shapes.first; node; node = next) {
-		next = node->next;
+	for (NamedNode *node = _shapes._first; node; node = next) {
+		next = node->_next;
 		delete static_cast<Shape *>(node);
 	}
 
-	shapes.clear();
+	_shapes.clear();
 
-	for (NamedNode *node = doors.first; node; node = next) {
-		next = node->next;
+	for (NamedNode *node = _doors._first; node; node = next) {
+		next = node->_next;
 		delete static_cast<Door *>(node);
 	}
 
-	doors.clear();
+	_doors.clear();
 
-	for (NamedNode *node = images.first; node; node = next) {
+	for (NamedNode *node = _images._first; node; node = next) {
 		GameImage *image = static_cast<GameImage *>(node);
 
-		next = node->next;
+		next = node->_next;
 		image->release();
 		delete image;
 	}
 
-	images.clear();
+	_images.clear();
 
-	if (candleLightSet) {
-		candleLightSet->clear();
-		delete candleLightSet;
-		candleLightSet = nullptr;
+	if (_candleLightSet) {
+		_candleLightSet->clear();
+		delete _candleLightSet;
+		_candleLightSet = nullptr;
 	}
 
-	if (candleSpriteSet) {
-		candleSpriteSet->clear();
-		delete candleSpriteSet;
-		candleSpriteSet = nullptr;
+	if (_candleSpriteSet) {
+		_candleSpriteSet->clear();
+		delete _candleSpriteSet;
+		_candleSpriteSet = nullptr;
 	}
 
-	delete[] candleLightRecords;
-	candleLightRecords = nullptr;
-	delete[] candleSpriteRecords;
-	candleSpriteRecords = nullptr;
+	delete[] _candleLightRecords;
+	_candleLightRecords = nullptr;
+	delete[] _candleSpriteRecords;
+	_candleSpriteRecords = nullptr;
 
-	if (savedStateEntities) {
-		savedStateEntities->clear();
-		delete savedStateEntities;
-		savedStateEntities = nullptr;
+	if (_savedStateEntities) {
+		_savedStateEntities->clear();
+		delete _savedStateEntities;
+		_savedStateEntities = nullptr;
 	}
 
-	if (unk2400) {
-		unk2400->clear();
-		delete unk2400;
-		unk2400 = nullptr;
+	if (_markerEntities) {
+		_markerEntities->clear();
+		delete _markerEntities;
+		_markerEntities = nullptr;
 	}
 
-	if (unk2404) {
-		unk2404->clear();
-		delete unk2404;
-		unk2404 = nullptr;
+	if (_tempActiveEntities) {
+		_tempActiveEntities->clear();
+		delete _tempActiveEntities;
+		_tempActiveEntities = nullptr;
 	}
 
-	if (otherEntities) {
-		otherEntities->clear();
-		delete otherEntities;
-		otherEntities = nullptr;
+	if (_otherEntities) {
+		_otherEntities->clear();
+		delete _otherEntities;
+		_otherEntities = nullptr;
 	}
 
-	if (specialEntitySet) {
-		specialEntitySet->clear();
-		delete specialEntitySet;
-		specialEntitySet = nullptr;
+	if (_specialEntitySet) {
+		_specialEntitySet->clear();
+		delete _specialEntitySet;
+		_specialEntitySet = nullptr;
 	}
 
-	startupCode.clear();
-	runtimeCode.clear();
-	beginTimeCode.clear();
-	cutPlayCode.clear();
+	_startupCode.clear();
+	_runtimeCode.clear();
+	_beginTimeCode.clear();
+	_cutPlayCode.clear();
 
 	for (int i = 0; i < kShortcutCount; ++i) {
-		shortcutCode[i].clear();
+		_shortcutCode[i].clear();
 	}
 
-	if (progressBarImage) {
-		delete progressBarImage;
-		progressBarImage = nullptr;
+	if (_progressBarImage) {
+		delete _progressBarImage;
+		_progressBarImage = nullptr;
 	}
 
-	if (showImage) {
-		delete showImage;
-		showImage = nullptr;
+	if (_showImage) {
+		delete _showImage;
+		_showImage = nullptr;
 	}
 
-	if (cdWarningImage) {
-		delete cdWarningImage;
-		cdWarningImage = nullptr;
+	if (_cdWarningImage) {
+		delete _cdWarningImage;
+		_cdWarningImage = nullptr;
 	}
 
-	cameraChangedFlag = 1;
-	disableChangeOfWeapon = 0;
-	cameraModeBeforeDialog = 0;
+	_cameraChangedFlag = 1;
+	_disableChangeOfWeapon = 0;
+	_cameraModeBeforeDialog = 0;
 
 	return 0;
 }
 
 Room *World::findRoom(const char *name) {
-	return static_cast<Room *>(rooms.find(name));
+	return static_cast<Room *>(_rooms.find(name));
 }
 
 int World::enterRoomByName(const char *name, int showOnly) {
@@ -3529,75 +3511,73 @@ int World::enterRoomByName(const char *name, int showOnly) {
 }
 
 int World::enterRoom(Room *room, int showOnly) {
-	ZeroComicoEngine *engine = g_engine;
-
 	if (!room) {
 		warning("World::enterRoom(): the room does not exist");
 
 		return 0;
 	}
 
-	engine->lucifer->setTimeScale(0.0f);
+	_engine->_lucifer->setTimeScale(0.0f);
 
 	if (!showOnly) {
-		scene->resetTransient();
+		_scene->resetTransient();
 	}
 
-	engine->interfaceSpan->showPanelSprites(0);
-	engine->interfaceSpan->showIconSprites(0);
+	_engine->_interfaceSpan->showPanelSprites(0);
+	_engine->_interfaceSpan->showIconSprites(0);
 
-	if (specialEntitySet && specialEntitySet->liveCount) {
-		scene->showSet(specialEntitySet);
+	if (_specialEntitySet && _specialEntitySet->_liveCount) {
+		_scene->showSet(_specialEntitySet);
 	}
 
-	scene->showSet(room->backgroundSet);
-	scene->showSet(room->objectSet);
+	_scene->showSet(room->_backgroundSet);
+	_scene->showSet(room->_objectSet);
 
-	if (otherEntities && otherEntities->liveCount) {
-		otherEntities->beginIterate(0, nullptr);
+	if (_otherEntities && _otherEntities->_liveCount) {
+		_otherEntities->beginIterate(0, nullptr);
 
-		for (Entity *entity = otherEntities->next(); entity; entity = otherEntities->next()) {
-			scene->show(entity, 1);
+		for (Entity *entity = _otherEntities->next(); entity; entity = _otherEntities->next()) {
+			_scene->show(entity, 1);
 		}
 	}
 
-	for (Character *character = static_cast<Character *>(characters.first); character; character = static_cast<Character *>(character->next)) {
-		character->inMainRoomZone = 0;
+	for (Character *character = static_cast<Character *>(_characters._first); character; character = static_cast<Character *>(character->_next)) {
+		character->_inMainRoomZone = 0;
 
-		if (character->room == room && (character->flags & 4) != 0) {
-			scene->show(character->entity, 1);
+		if (character->_room == room && (character->_flags & 4) != 0) {
+			_scene->show(character->_entity, 1);
 		}
 	}
 
 	if (showOnly) {
-		engine->lucifer->setTimeScale(engine->gameTick->ticksPerSecond);
+		_engine->_lucifer->setTimeScale(_engine->_gameTick->_ticksPerSecond);
 
 		return 1;
 	}
 
-	if (pendingCameraBody) {
-		currentRoom->cameraEntity = pendingCameraBody;
-		pendingCameraBody = nullptr;
+	if (_pendingCameraBody) {
+		_currentRoom->_cameraEntity = _pendingCameraBody;
+		_pendingCameraBody = nullptr;
 	}
 
-	currentRoom = room;
+	_currentRoom = room;
 
-	if (room->spotCameraEntity && (room->flags & Room::kSpotCameraPlaced) == 0) {
+	if (room->_spotCameraEntity && (room->_flags & Room::kSpotCameraPlaced) == 0) {
 		Vec3 position;
 		Vec3 raised;
 
-		room->spotCameraEntity->playAnim(0, 0);
-		room->spotCameraEntity->getVector(&position, 0);
+		room->_spotCameraEntity->playAnim(0, 0);
+		room->_spotCameraEntity->getVector(&position, 0);
 		raised = position;
-		raised.y = engine->metersToUnits(0.1f) + position.y;
-		room->spotCamera.setPositions(raised.x, raised.y, raised.z);
-		room->flags |= Room::kSpotCameraPlaced;
+		raised._y = _engine->metersToUnits(0.1f) + position._y;
+		room->_spotCamera.setPositions(raised._x, raised._y, raised._z);
+		room->_flags |= Room::kSpotCameraPlaced;
 	}
 
-	cameraChangedFlag = 1;
+	_cameraChangedFlag = 1;
 
-	if (currentRoom->backgroundSet && currentRoom->backgroundSet->liveCount) {
-		EntitySet *background = currentRoom->backgroundSet;
+	if (_currentRoom->_backgroundSet && _currentRoom->_backgroundSet->_liveCount) {
+		EntitySet *background = _currentRoom->_backgroundSet;
 
 		background->beginIterate(0, nullptr);
 
@@ -3608,82 +3588,82 @@ int World::enterRoom(Room *room, int showOnly) {
 		}
 	}
 
-	engine->audioManager->currentEnvSoundSet = nullptr;
-	currentRoom->soundSet.activate();
-	pendingCameraBody = room->cameraEntity;
-	currentRoom->code.run();
-	engine->lucifer->setTimeScale(engine->gameTick->ticksPerSecond);
+	_engine->_audioManager->_currentEnvSoundSet = nullptr;
+	_currentRoom->_soundSet.activate();
+	_pendingCameraBody = room->_cameraEntity;
+	_currentRoom->_code.run();
+	_engine->_lucifer->setTimeScale(_engine->_gameTick->_ticksPerSecond);
 
 	return 1;
 }
 
 int World::updateNavigatorCamera(int reset) {
-	uint8 *keyState = g_engine->keyInput->keyState;
+	uint8 *keyState = _engine->_keyInput->_keyState;
 	int result = 0;
 
 	if (reset) {
-		navigatorCameraMoveC = 0.0f;
-		navigatorCameraMoveB = 0.0f;
-		navigatorCameraMoveA = 0.0f;
+		_navigatorCameraMoveC = 0.0f;
+		_navigatorCameraMoveB = 0.0f;
+		_navigatorCameraMoveA = 0.0f;
 
 		return 0;
 	}
 
 	if ((keyState[15] & 0x80) != 0) {
 		if ((keyState[16] & 0x80) != 0) {
-			navigatorCameraMoveA = 1.0f;
+			_navigatorCameraMoveA = 1.0f;
 		}
 
 		if ((keyState[30] & 0x80) != 0) {
-			navigatorCameraMoveA = -1.0f;
+			_navigatorCameraMoveA = -1.0f;
 		}
 
 		if ((keyState[17] & 0x80) != 0) {
-			navigatorCameraMoveB = navigatorCameraMoveB + 1.0f;
+			_navigatorCameraMoveB = _navigatorCameraMoveB + 1.0f;
 		}
 
 		if ((keyState[18] & 0x80) != 0) {
-			navigatorCameraMoveB = navigatorCameraMoveB - 1.0f;
+			_navigatorCameraMoveB = _navigatorCameraMoveB - 1.0f;
 		}
 
 		if ((keyState[34] & 0x80) != 0) {
-			navigatorYaw = navigatorSpeed / 10.0f + navigatorYaw;
+			_navigatorYaw = _navigatorSpeed / 10.0f + _navigatorYaw;
 		}
 
 		if ((keyState[35] & 0x80) != 0) {
-			navigatorYaw = navigatorYaw - navigatorSpeed / 10.0f;
+			_navigatorYaw = _navigatorYaw - _navigatorSpeed / 10.0f;
 		}
 
 		if ((keyState[22] & 0x80) != 0) {
-			navigatorPitch = navigatorSpeed / 10.0f + navigatorPitch;
+			_navigatorPitch = _navigatorSpeed / 10.0f + _navigatorPitch;
 		}
 
 		if ((keyState[36] & 0x80) != 0) {
-			navigatorPitch = navigatorPitch - navigatorSpeed / 10.0f;
+			_navigatorPitch = _navigatorPitch - _navigatorSpeed / 10.0f;
 		}
 
 		if ((keyState[208] & 0x80) != 0) {
-			navigatorPitch = navigatorPitch + 5.0f;
+			_navigatorPitch = _navigatorPitch + 5.0f;
 		}
 
 		if ((keyState[200] & 0x80) != 0) {
-			navigatorPitch = navigatorPitch - 5.0f;
+			_navigatorPitch = _navigatorPitch - 5.0f;
 		}
 
 		if ((keyState[203] & 0x80) != 0) {
-			navigatorYaw = navigatorYaw - 5.0f;
+			_navigatorYaw = _navigatorYaw - 5.0f;
 		}
 
 		if ((keyState[205] & 0x80) != 0) {
-			navigatorYaw = navigatorYaw + 5.0f;
+			_navigatorYaw = _navigatorYaw + 5.0f;
 		}
 
 		if ((keyState[201] & 0x80) != 0) {
-			navigatorSpeed = navigatorSpeed + navigatorStep;
+			_navigatorSpeed = _navigatorSpeed + _navigatorStep;
 		}
 
 		if ((keyState[209] & 0x80) != 0) {
-			navigatorSpeed = navigatorSpeed - navigatorStep;
+			_navigatorSpeed = _navigatorSpeed - _navigatorStep;
 		}
 	}
 
@@ -3696,23 +3676,23 @@ int World::updateNavigatorCamera(int reset) {
 	}
 
 	if (!pressedKeys) {
-		navigatorCameraMoveA = 0.0f;
-		navigatorCameraMoveB = 0.0f;
+		_navigatorCameraMoveA = 0.0f;
+		_navigatorCameraMoveB = 0.0f;
 	}
 
-	if (navigatorPitch > 80.0f) {
-		navigatorPitch = 80.0f;
+	if (_navigatorPitch > 80.0f) {
+		_navigatorPitch = 80.0f;
 	}
 
-	if (navigatorPitch < -80.0f) {
-		navigatorPitch = -80.0f;
+	if (_navigatorPitch < -80.0f) {
+		_navigatorPitch = -80.0f;
 	}
 
 	Vec3 forward(0.0f, 0.0f, -1000.0f);
 	Vec3 rotatedForward;
 	Matrix3 rotation;
-	float yawRadians = (float)((double)(float)((double)navigatorYaw * kPi) / 180.0);
-	float pitchRadians = (float)((double)(float)((double)navigatorPitch * kPi) / 180.0);
+	float yawRadians = (float)((double)(float)((double)_navigatorYaw * kPi) / 180.0);
+	float pitchRadians = (float)((double)(float)((double)_navigatorPitch * kPi) / 180.0);
 
 	rotation.fromEuler(pitchRadians, yawRadians, 0.0f);
 	rotation.transform(&rotatedForward, &forward);
@@ -3723,24 +3703,24 @@ int World::updateNavigatorCamera(int reset) {
 	Vec3 direction;
 	Vec3 step;
 
-	navigatorCamera->getVector(&position, 0);
+	_navigatorCamera->getVector(&position, 0);
 	Vec3::add(&target, &position, &forward);
-	navigatorCamera->setVector(&target, 1);
+	_navigatorCamera->setVector(&target, 1);
 	Vec3::subtract(&direction, &target, &position);
 	Vec3::normalize(&step, &direction);
 
-	float distance = navigatorCameraMoveA * navigatorSpeed;
+	float distance = _navigatorCameraMoveA * _navigatorSpeed;
 
 	Vec3::scale(&step, &step, distance);
 	position.addAssign(&step);
 	target.addAssign(&step);
 	Vec3::normalize(&step, &direction);
-	distance = -navigatorCameraMoveB * navigatorSpeed;
+	distance = -_navigatorCameraMoveB * _navigatorSpeed;
 	Vec3::scale(&step, &step, distance);
 	position.addAssign(&step);
 	target.addAssign(&step);
-	navigatorCamera->setVector(&position, 0);
-	navigatorCamera->setVector(&target, 1);
+	_navigatorCamera->setVector(&position, 0);
+	_navigatorCamera->setVector(&target, 1);
 	result = keyState[15] & 0x80;
 
 	if (result) {
@@ -3751,86 +3731,86 @@ int World::updateNavigatorCamera(int reset) {
 }
 
 int World::updateAroundCamera(int reset) {
-	uint8 *keyState = g_engine->keyInput->keyState;
+	uint8 *keyState = _engine->_keyInput->_keyState;
 	float yawInput = 0.0f;
 	int result = 0;
 
 	if (reset) {
-		aroundCameraMoveB = 0.0f;
-		aroundCameraMoveA = 0.0f;
+		_aroundCameraMoveB = 0.0f;
+		_aroundCameraMoveA = 0.0f;
 
 		return 0;
 	}
 
 	Vec3 characterPosition;
 
-	mainCharacter->entity->getVector(&characterPosition, 0);
-	aroundCamera->setVector(&characterPosition, 1);
+	_mainCharacter->_entity->getVector(&characterPosition, 0);
+	_aroundCamera->setVector(&characterPosition, 1);
 
 	if ((keyState[15] & 0x80) != 0) {
 		if ((keyState[16] & 0x80) != 0) {
-			aroundCameraMoveA = 1.0f;
+			_aroundCameraMoveA = 1.0f;
 		}
 
 		if ((keyState[30] & 0x80) != 0) {
-			aroundCameraMoveA = -1.0f;
+			_aroundCameraMoveA = -1.0f;
 		}
 
 		if ((keyState[17] & 0x80) != 0) {
-			aroundCameraMoveB = (float)((double)aroundCameraMoveB + 1.0);
+			_aroundCameraMoveB = (float)((double)_aroundCameraMoveB + 1.0);
 		}
 
 		if ((keyState[31] & 0x80) != 0) {
-			aroundCameraMoveB = (float)((double)aroundCameraMoveB - 1.0);
+			_aroundCameraMoveB = (float)((double)_aroundCameraMoveB - 1.0);
 		}
 
 		if ((keyState[201] & 0x80) != 0) {
-			aroundDistance = (float)((double)aroundDistance + 0.2);
+			_aroundDistance = (float)((double)_aroundDistance + 0.2);
 		}
 
 		if ((keyState[209] & 0x80) != 0) {
-			aroundDistance = (float)((double)aroundDistance - 0.2);
+			_aroundDistance = (float)((double)_aroundDistance - 0.2);
 		}
 
 		if ((keyState[19] & 0x80) != 0) {
 			Vec3 target;
 			Vec3 position;
 
-			aroundCamera->getVector(&target, 1);
-			aroundCamera->getVector(&position, 0);
-			position.y = target.y;
-			aroundCamera->setVector(&position, 0);
-			aroundCameraYawDegrees = 0.0f;
-			aroundCameraRadialInput = 0.0f;
+			_aroundCamera->getVector(&target, 1);
+			_aroundCamera->getVector(&position, 0);
+			position._y = target._y;
+			_aroundCamera->setVector(&position, 0);
+			_aroundCameraYawDegrees = 0.0f;
+			_aroundCameraRadialInput = 0.0f;
 		}
 
 		if ((keyState[34] & 0x80) != 0) {
-			yawInput = (float)((double)aroundDistance / 50.0);
+			yawInput = (float)((double)_aroundDistance / 50.0);
 		}
 
 		if ((keyState[35] & 0x80) != 0) {
-			yawInput = (float)(-(double)aroundDistance / 50.0);
+			yawInput = (float)(-(double)_aroundDistance / 50.0);
 		}
 
 		if ((keyState[208] & 0x80) != 0) {
-			aroundCameraRadialInput = 1.0f;
+			_aroundCameraRadialInput = 1.0f;
 		}
 
 		if ((keyState[200] & 0x80) != 0) {
-			aroundCameraRadialInput = -1.0f;
+			_aroundCameraRadialInput = -1.0f;
 		}
 
 		if ((keyState[203] & 0x80) != 0) {
-			yawInput = (float)((double)aroundDistance / 5.0);
+			yawInput = (float)((double)_aroundDistance / 5.0);
 		}
 
 		if ((keyState[205] & 0x80) != 0) {
-			yawInput = (float)(-(double)aroundDistance / 5.0);
+			yawInput = (float)(-(double)_aroundDistance / 5.0);
 		}
 	}
 
 	if ((keyState[208] & 0x80) == 0 && (keyState[200] & 0x80) == 0 && (keyState[203] & 0x80) == 0 && (keyState[205] & 0x80) == 0) {
-		aroundCameraRadialInput = 0.0f;
+		_aroundCameraRadialInput = 0.0f;
 	}
 
 	int pressedKeys = 0;
@@ -3842,32 +3822,32 @@ int World::updateAroundCamera(int reset) {
 	}
 
 	if (!pressedKeys) {
-		aroundCameraMoveA = 0.0f;
-		aroundCameraMoveB = 0.0f;
+		_aroundCameraMoveA = 0.0f;
+		_aroundCameraMoveB = 0.0f;
 	}
 
 	Vec3 up(0.0f, 1.0f, 0.0f);
 
-	aroundCameraYawDegrees = yawInput;
+	_aroundCameraYawDegrees = yawInput;
 
 	Vec3 position;
 	Vec3 target;
 	Vec3 step;
 	Vec3 scaled;
 
-	aroundCamera->getVector(&position, 0);
-	aroundCamera->getVector(&target, 1);
-	Vec3::scale(&scaled, &up, aroundCameraMoveA);
-	Vec3::scale(&step, &scaled, aroundDistance);
+	_aroundCamera->getVector(&position, 0);
+	_aroundCamera->getVector(&target, 1);
+	Vec3::scale(&scaled, &up, _aroundCameraMoveA);
+	Vec3::scale(&step, &scaled, _aroundDistance);
 	position.addAssign(&step);
-	Vec3::scale(&scaled, &up, aroundCameraMoveB);
-	Vec3::scale(&step, &scaled, aroundDistance);
+	Vec3::scale(&scaled, &up, _aroundCameraMoveB);
+	Vec3::scale(&step, &scaled, _aroundDistance);
 	target.addAssign(&step);
 
 	Vec3 offset;
 	Vec3 rotatedOffset;
 	Matrix3 rotation;
-	float yawRadians = (float)((double)(float)((double)aroundCameraYawDegrees * kPi) / 180.0);
+	float yawRadians = (float)((double)(float)((double)_aroundCameraYawDegrees * kPi) / 180.0);
 
 	Vec3::subtract(&offset, &position, &target);
 	rotation.fromEuler(0.0f, yawRadians, 0.0f);
@@ -3875,15 +3855,15 @@ int World::updateAroundCamera(int reset) {
 	offset = rotatedOffset;
 	Vec3::add(&position, &target, &offset);
 
-	float radial = aroundCameraRadialInput * aroundDistance;
+	float radial = _aroundCameraRadialInput * _aroundDistance;
 	Vec3 direction;
 
 	Vec3::subtract(&direction, &position, &target);
 	Vec3::normalize(&offset, &direction);
 	Vec3::scale(&step, &offset, radial);
 	position.addAssign(&step);
-	aroundCamera->setVector(&position, 0);
-	aroundCamera->setVector(&target, 1);
+	_aroundCamera->setVector(&position, 0);
+	_aroundCamera->setVector(&target, 1);
 	result = keyState[15] & 0x80;
 
 	if (result) {
@@ -3896,154 +3876,153 @@ int World::updateAroundCamera(int reset) {
 Entity *World::applyCameraMode(int mode) {
 	switch (mode) {
 	case 0:
-		currentCameraEntity = currentRoom->cameraEntity;
+		_currentCameraEntity = _currentRoom->_cameraEntity;
 		break;
 
 	case 1:
-		currentCameraEntity = firstPersonCamera;
+		_currentCameraEntity = _firstPersonCamera;
 		break;
 
 	case 2:
-		currentCameraEntity = currentRoom->spotCameraEntity;
+		_currentCameraEntity = _currentRoom->_spotCameraEntity;
 		break;
 
 	case 4:
-		currentCameraEntity = topCamera;
+		_currentCameraEntity = _topCamera;
 		break;
 
 	case 5:
-		currentCameraEntity = navigatorCamera;
+		_currentCameraEntity = _navigatorCamera;
 		break;
 
 	case 6:
-		currentCameraEntity = aroundCamera;
+		_currentCameraEntity = _aroundCamera;
 		break;
 
 	case 7:
-		currentCameraEntity = flyCamera;
+		_currentCameraEntity = _flyCamera;
 		break;
 
 	default:
-		return currentCameraEntity;
+		return _currentCameraEntity;
 	}
 
-	scene->setCamera(currentCameraEntity, kCameraFieldOfView);
+	_scene->setCamera(_currentCameraEntity);
 
-	return currentCameraEntity;
+	return _currentCameraEntity;
 }
 
 int World::updateCamera(Character *character, int mode) {
-	ZeroComicoEngine *engine = g_engine;
-	uint8 *keyState = engine->keyInput->keyState;
-	KeyAction *keyActions = engine->keyInput->actions;
-	CameraSystem *cameraSystem = engine->cameraSystem;
+	uint8 *keyState = _engine->_keyInput->_keyState;
+	KeyAction *keyActions = _engine->_keyInput->_actions;
+	CameraSystem *cameraSystem = _engine->_cameraSystem;
 	Vec3 eye;
 	Vec3 forward;
 
-	mainCharacter = character;
+	_mainCharacter = character;
 
-	if (character->animSet && character->animSet->lookAtName[0]) {
-		if (!character->animSet->entity->queryState(4)) {
-			character->animSet->entity->setChildFlags(character->animSet->lookAtName, 4, 0);
+	if (character->_animSet && character->_animSet->_lookAtName[0]) {
+		if (!character->_animSet->_entity->queryState(4)) {
+			character->_animSet->_entity->setChildFlags(character->_animSet->_lookAtName, 4, 0);
 		}
 
-		character->animSet->entity->setChildFlags(character->animSet->lookAtName, 256, 0);
+		character->_animSet->_entity->setChildFlags(character->_animSet->_lookAtName, 256, 0);
 	}
 
 	if (mode < 0) {
-		if (currentCameraModeArg == 2) {
-			applyCameraMode(currentCameraMode);
-			currentCameraModeArg = 3;
+		if (_currentCameraModeArg == 2) {
+			applyCameraMode(_currentCameraMode);
+			_currentCameraModeArg = 3;
 		}
 
-		if (currentCameraModeArg == 1) {
-			currentCameraModeArg = 2;
+		if (_currentCameraModeArg == 1) {
+			_currentCameraModeArg = 2;
 
 			return 1;
 		}
 	} else {
-		if (currentCameraMode != mode) {
+		if (_currentCameraMode != mode) {
 			applyCameraMode(mode);
 		}
 
-		currentCameraMode = mode;
+		_currentCameraMode = mode;
 	}
 
-	switch (currentCameraMode) {
+	switch (_currentCameraMode) {
 	case 0:
-		if (pendingCameraBody) {
-			currentCameraEntity = pendingCameraBody;
-			currentRoom->cameraEntity = currentCameraEntity;
-			pendingCameraBody = nullptr;
+		if (_pendingCameraBody) {
+			_currentCameraEntity = _pendingCameraBody;
+			_currentRoom->_cameraEntity = _currentCameraEntity;
+			_pendingCameraBody = nullptr;
 		} else {
-			currentCameraEntity = currentRoom->cameraEntity;
+			_currentCameraEntity = _currentRoom->_cameraEntity;
 		}
 
-		if (!engine->fixCameraEnabled) {
-			currentCameraEntity->setVector(&character->tickStartPosition, 1);
+		if (!_engine->_fixCameraEnabled) {
+			_currentCameraEntity->setVector(&character->_tickStartPosition, 1);
 		}
 
 		break;
 
 	case 1: {
-		bool hasLookAt = character->animSet && character->animSet->lookAtName[0];
+		bool hasLookAt = character->_animSet && character->_animSet->_lookAtName[0];
 		Vec3 scaleVector;
 		Vec3 scaled;
 		Vec3 moved;
 
 		if (hasLookAt) {
-			character->entity->getChildVector(character->animSet->lookAtName, &eye);
+			character->_entity->getChildVector(character->_animSet->_lookAtName, &eye);
 		} else {
-			character->entity->getVector(&eye, 0);
+			character->_entity->getVector(&eye, 0);
 		}
 
-		character->entity->getForwardVector(&forward);
-		character->entity->getPosition(&scaleVector);
+		character->_entity->getForwardVector(&forward);
+		character->_entity->getPosition(&scaleVector);
 
 		if (!hasLookAt) {
-			float meters = scaleVector.y * mainCharacter->cameraFactor;
-			float units = engine->metersToUnits(meters);
+			float meters = scaleVector._y * _mainCharacter->_cameraFactor;
+			float units = _engine->metersToUnits(meters);
 
-			eye.y = units + eye.y;
+			eye._y = units + eye._y;
 		}
 
-		float distance = engine->metersToUnits(0.125f);
+		float distance = _engine->metersToUnits(0.125f);
 
 		Vec3::scale(&scaled, &forward, distance);
 		Vec3::add(&moved, &eye, &scaled);
 		eye = moved;
-		firstPersonCamera->setVector(&eye, 0);
+		_firstPersonCamera->setVector(&eye, 0);
 		Vec3::scale(&scaled, &forward, 40.0f);
 		Vec3::add(&moved, &eye, &scaled);
 		eye = moved;
 
-		if ((keyState[keyActions[2].scanCode] & 0x80) != 0) {
-			firstPersonPitchOffset = firstPersonPitchOffset + 2.0f;
+		if ((keyState[keyActions[2]._scanCode] & 0x80) != 0) {
+			_firstPersonPitchOffset = _firstPersonPitchOffset + 2.0f;
 
-			if (firstPersonPitchOffset > 55.0f) {
-				firstPersonPitchOffset = 55.0f;
+			if (_firstPersonPitchOffset > 55.0f) {
+				_firstPersonPitchOffset = 55.0f;
 			}
 		}
 
-		if ((keyState[keyActions[3].scanCode] & 0x80) != 0) {
-			firstPersonPitchOffset = firstPersonPitchOffset - 2.0f;
+		if ((keyState[keyActions[3]._scanCode] & 0x80) != 0) {
+			_firstPersonPitchOffset = _firstPersonPitchOffset - 2.0f;
 
-			if (firstPersonPitchOffset < -150.0f) {
-				firstPersonPitchOffset = -150.0f;
+			if (_firstPersonPitchOffset < -150.0f) {
+				_firstPersonPitchOffset = -150.0f;
 			}
 		}
 
-		if ((keyState[keyActions[4].scanCode] & 0x80) != 0) {
-			firstPersonPitchOffset = 0.0f;
+		if ((keyState[keyActions[4]._scanCode] & 0x80) != 0) {
+			_firstPersonPitchOffset = 0.0f;
 		}
 
-		eye.y = eye.y + firstPersonPitchOffset;
-		firstPersonCamera->setVector(&eye, 1);
-		currentCameraEntity = firstPersonCamera;
+		eye._y = eye._y + _firstPersonPitchOffset;
+		_firstPersonCamera->setVector(&eye, 1);
+		_currentCameraEntity = _firstPersonCamera;
 
-		if (character->animSet && character->animSet->lookAtName[0]) {
-			character->entity->setChildFlags(character->animSet->lookAtName, 4, 1);
-			character->entity->setChildFlags(character->animSet->lookAtName, 256, 1);
+		if (character->_animSet && character->_animSet->_lookAtName[0]) {
+			character->_entity->setChildFlags(character->_animSet->_lookAtName, 4, 1);
+			character->_entity->setChildFlags(character->_animSet->_lookAtName, 256, 1);
 		}
 
 		break;
@@ -4052,57 +4031,56 @@ int World::updateCamera(Character *character, int mode) {
 	case 2: {
 		Vec3 behind;
 		Vec3 focus;
-		Vec3 unusedForward;
 		Vec3 offset;
 		Matrix3 orientation;
 		Matrix3 pitchRotation;
-		Vec3 backward(0.0f, 0.0f, engine->spotCameraDistance);
+		Vec3 backward(0.0f, 0.0f, _engine->_spotCameraDistance);
 		Vec3 difference;
 		Vec3 scaled;
 		Vec3 moved;
 		Vec3 outward;
-		float height = engine->spotCameraHeight + character->snapshotPosition.y;
+		float height = _engine->_spotCameraHeight + character->_snapshotPosition._y;
 
-		character->entity->getForwardVector(&unusedForward);
-		focus = character->lastGoodPosition;
-		focus.y = height;
-		character->entity->getMatrix(&orientation);
+		character->_entity->getForwardVector(&forward);
+		focus = character->_lastGoodPosition;
+		focus._y = height;
+		character->_entity->getMatrix(&orientation);
 
-		if ((keyState[keyActions[2].scanCode] & 0x80) != 0) {
-			spotCameraPitch = (float)((double)spotCameraPitch + 0.05235987755982988);
+		if ((keyState[keyActions[2]._scanCode] & 0x80) != 0) {
+			_spotCameraPitch = (float)((double)_spotCameraPitch + 0.05235987755982988);
 		}
 
-		if ((keyState[keyActions[3].scanCode] & 0x80) != 0) {
-			spotCameraPitch = (float)((double)spotCameraPitch - 0.05235987755982988);
+		if ((keyState[keyActions[3]._scanCode] & 0x80) != 0) {
+			_spotCameraPitch = (float)((double)_spotCameraPitch - 0.05235987755982988);
 		}
 
-		if ((keyState[keyActions[4].scanCode] & 0x80) != 0) {
-			spotCameraPitch = 0.0f;
+		if ((keyState[keyActions[4]._scanCode] & 0x80) != 0) {
+			_spotCameraPitch = 0.0f;
 		}
 
-		pitchRotation.fromEuler(0.0f, spotCameraPitch, 0.0f);
+		pitchRotation.fromEuler(0.0f, _spotCameraPitch, 0.0f);
 		orientation.multiply(&orientation, &pitchRotation);
 		orientation.transform(&offset, &backward);
 		Vec3::add(&behind, &focus, &offset);
 
-		PathGraph *spotMap = &currentRoom->spotCamera.pathGraph;
+		PathGraph *spotMap = &_currentRoom->_spotCamera._pathGraph;
 		RoomShape *outline = spotMap->getOutline();
 
-		if (outline->outline.size()) {
+		if (outline->_outline.size()) {
 			Vec3 candidate;
 
 			if (PathGraph::containsPoint(spotMap, focus)) {
-				currentRoom->spotCamera.computeClippedMove(&candidate, behind.x, behind.y, behind.z, focus.x, focus.y, focus.z);
+				_currentRoom->_spotCamera.computeClippedMove(&candidate, behind._x, behind._y, behind._z, focus._x, focus._y, focus._z);
 
-				Point2 segmentStart(focus.x, focus.z);
-				Point2 segmentEnd(behind.x, behind.z);
+				Point2 segmentStart(focus._x, focus._z);
+				Point2 segmentEnd(behind._x, behind._z);
 				Segment2 movement(&segmentStart, &segmentEnd);
 
 				movement.computeNormal();
 
-				for (Portal *portal = static_cast<Portal *>(currentRoom->portals.first); portal; portal = static_cast<Portal *>(portal->next)) {
-					Point2 portalStart(portal->pointA.x, portal->pointA.z);
-					Point2 portalEnd(portal->pointB.x, portal->pointB.z);
+				for (Portal *portal = static_cast<Portal *>(_currentRoom->_portals._first); portal; portal = static_cast<Portal *>(portal->_next)) {
+					Point2 portalStart(portal->_pointA._x, portal->_pointA._z);
+					Point2 portalEnd(portal->_pointB._x, portal->_pointB._z);
 					Segment2 portalLine(&portalStart, &portalEnd);
 
 					portalLine.computeNormal();
@@ -4110,27 +4088,27 @@ int World::updateCamera(Character *character, int mode) {
 					int crossing = movement.classifySegment(&portalLine, kWalkEpsilon);
 
 					if (crossing == 2) {
-						int unusedParallel;
-						double along = movement.intersectParam(&portalLine, &unusedParallel, nullptr, kWalkEpsilon);
+						int parallelFree;
+						double along = movement.intersectParam(&portalLine, &parallelFree, nullptr, kWalkEpsilon);
 
 						if (along >= 0.0 && along <= 1.0) {
 							Point2 hit;
 							Vec3 hitPosition;
 
 							movement.pointAt(&hit, along);
-							hitPosition.x = (float)hit.x;
-							hitPosition.y = focus.y;
-							hitPosition.z = (float)hit.y;
+							hitPosition._x = (float)hit._x;
+							hitPosition._y = focus._y;
+							hitPosition._z = (float)hit._y;
 
 							float hitDistance = Vec3::distance(&focus, &hitPosition);
 
 							if (Vec3::distance(&focus, &candidate) > hitDistance) {
-								Room *targetRoom = static_cast<Room *>(rooms.find(portal->targetRoomName));
+								Room *targetRoom = static_cast<Room *>(_rooms.find(portal->_targetRoomName));
 
 								if (!targetRoom) {
-									warning("World::updateCamera(): portal %s leads to the unknown room %s", portal->name, portal->targetRoomName);
+									warning("World::updateCamera(): portal %s leads to the unknown room %s", portal->_name, portal->_targetRoomName);
 								} else {
-									targetRoom->spotCamera.computeClippedMove(&candidate, behind.x, behind.y, behind.z, focus.x, focus.y, focus.z);
+									targetRoom->_spotCamera.computeClippedMove(&candidate, behind._x, behind._y, behind._z, focus._x, focus._y, focus._z);
 								}
 							}
 						}
@@ -4147,63 +4125,63 @@ int World::updateCamera(Character *character, int mode) {
 			behind = candidate;
 		}
 
-		focus.y = height;
-		behind.y = height;
+		focus._y = height;
+		behind._y = height;
 		Vec3::subtract(&difference, &behind, &focus);
 
 		float ratio = 0.0f;
 
-		if (engine->spotCameraDistance == 0.0f) {
+		if (_engine->_spotCameraDistance == 0.0f) {
 			warning("World::updateCamera(): the spot camera distance is zero");
 		} else {
 			float length = (float)Vec3::length(&difference);
 
-			ratio = length / engine->spotCameraDistance;
+			ratio = length / _engine->_spotCameraDistance;
 		}
 
-		behind.y = (1.0f - ratio) * engine->spotCameraArg2 + behind.y;
-		focus.y = (1.0f - ratio) * engine->spotCameraArg2 / 2.0f + focus.y;
+		behind._y = (1.0f - ratio) * _engine->_spotCameraRaise + behind._y;
+		focus._y = (1.0f - ratio) * _engine->_spotCameraRaise / 2.0f + focus._y;
 
-		if (!cameraSystem->spotCameraPreviousValid) {
-			cameraSystem->spotCameraPreviousValid = true;
-			cameraSystem->spotCameraPreviousPosition = behind;
-			cameraSystem->spotCameraDesiredPosition = behind;
+		if (!cameraSystem->_spotCameraPreviousValid) {
+			cameraSystem->_spotCameraPreviousValid = true;
+			cameraSystem->_spotCameraPreviousPosition = behind;
+			cameraSystem->_spotCameraDesiredPosition = behind;
 		}
 
-		if (cameraChangedFlag) {
-			cameraChangedFlag = 0;
-		} else if (!cameraSystem->spotCameraPreviousPosition.equals(&behind.x)) {
+		if (_cameraChangedFlag) {
+			_cameraChangedFlag = 0;
+		} else if (!cameraSystem->_spotCameraPreviousPosition.equals(&behind._x)) {
 			Vec3 step;
 
-			cameraSystem->spotCameraDesiredPosition = behind;
-			Vec3::subtract(&step, &cameraSystem->spotCameraDesiredPosition, &cameraSystem->spotCameraPreviousPosition);
+			cameraSystem->_spotCameraDesiredPosition = behind;
+			Vec3::subtract(&step, &cameraSystem->_spotCameraDesiredPosition, &cameraSystem->_spotCameraPreviousPosition);
 
-			if (engine->spotCameraArg5 == 0.0f) {
+			if (_engine->_spotCameraSmoothing == 0.0f) {
 				warning("World::updateCamera(): the spot camera smoothing divisor is zero");
 			} else {
-				step.divideAssign(engine->spotCameraArg5);
+				step.divideAssign(_engine->_spotCameraSmoothing);
 			}
 
-			Vec3::add(&moved, &cameraSystem->spotCameraPreviousPosition, &step);
+			Vec3::add(&moved, &cameraSystem->_spotCameraPreviousPosition, &step);
 			behind = moved;
 		}
 
-		cameraSystem->spotCameraPreviousPosition = behind;
+		cameraSystem->_spotCameraPreviousPosition = behind;
 		Vec3::subtract(&outward, &focus, &behind);
-		outward.y = 0.0f;
+		outward._y = 0.0f;
 		Vec3::normalize(&outward, &outward);
-		Vec3::scale(&scaled, &outward, engine->spotCameraArg4);
+		Vec3::scale(&scaled, &outward, _engine->_spotCameraPullback);
 		Vec3::subtract(&moved, &behind, &scaled);
 		behind = moved;
-		currentRoom->spotCameraEntity->setVector(&behind, 0);
+		_currentRoom->_spotCameraEntity->setVector(&behind, 0);
 
-		float lookAhead = engine->metersToUnits(1.5f);
+		float lookAhead = _engine->metersToUnits(1.5f);
 
 		Vec3::scale(&scaled, &outward, lookAhead);
 		Vec3::add(&moved, &focus, &scaled);
 		focus = moved;
-		currentRoom->spotCameraEntity->setVector(&focus, 1);
-		currentCameraEntity = currentRoom->spotCameraEntity;
+		_currentRoom->_spotCameraEntity->setVector(&focus, 1);
+		_currentCameraEntity = _currentRoom->_spotCameraEntity;
 
 		break;
 	}
@@ -4212,37 +4190,37 @@ int World::updateCamera(Character *character, int mode) {
 		Vec3 scaled;
 		Vec3 moved;
 
-		character->entity->getVector(&eye, 0);
-		character->entity->getForwardVector(&forward);
-		eye.y = engine->metersToUnits(engine->topCameraHeight) + eye.y;
-		topCamera->setVector(&eye, 0);
+		character->_entity->getVector(&eye, 0);
+		character->_entity->getForwardVector(&forward);
+		eye._y = _engine->metersToUnits(_engine->_topCameraHeight) + eye._y;
+		_topCamera->setVector(&eye, 0);
 		Vec3::scale(&scaled, &forward, 0.0099999998f);
 		Vec3::add(&moved, &eye, &scaled);
 		eye = moved;
 
 		if ((keyState[201] & 0x80) != 0) {
-			engine->topCameraHeight = (float)((double)engine->topCameraHeight + 0.5);
+			_engine->_topCameraHeight = (float)((double)_engine->_topCameraHeight + 0.5);
 		}
 
 		if ((keyState[209] & 0x80) != 0) {
-			engine->topCameraHeight = (float)((double)engine->topCameraHeight - 0.5);
+			_engine->_topCameraHeight = (float)((double)_engine->_topCameraHeight - 0.5);
 		}
 
-		eye.y = (float)((double)eye.y - 10.0);
-		topCamera->setVector(&eye, 1);
-		currentCameraEntity = topCamera;
+		eye._y = (float)((double)eye._y - 10.0);
+		_topCamera->setVector(&eye, 1);
+		_currentCameraEntity = _topCamera;
 
 		break;
 	}
 
 	case 5:
 		updateNavigatorCamera(0);
-		currentCameraEntity = navigatorCamera;
+		_currentCameraEntity = _navigatorCamera;
 		break;
 
 	case 6:
 		updateAroundCamera(0);
-		currentCameraEntity = aroundCamera;
+		_currentCameraEntity = _aroundCamera;
 		break;
 
 	case 7: {
@@ -4251,41 +4229,41 @@ int World::updateCamera(Character *character, int mode) {
 		Vec3 axis(1.0f, 0.0f, 0.0f);
 		Vec3 moved;
 
-		position.x = engine->topCameraPosition.x;
-		position.z = engine->topCameraPosition.z;
-		position.y = engine->metersToUnits(engine->topCameraHeight);
-		flyCamera->setVector(&position, 0);
+		position._x = _engine->_topCameraPosition._x;
+		position._z = _engine->_topCameraPosition._z;
+		position._y = _engine->metersToUnits(_engine->_topCameraHeight);
+		_flyCamera->setVector(&position, 0);
 		Vec3::add(&moved, &position, &offset);
 		position = moved;
 
 		if ((keyState[201] & 0x80) != 0) {
-			engine->topCameraHeight = (float)((double)engine->topCameraHeight + 0.5);
+			_engine->_topCameraHeight = (float)((double)_engine->_topCameraHeight + 0.5);
 		}
 
 		if ((keyState[209] & 0x80) != 0) {
-			engine->topCameraHeight = (float)((double)engine->topCameraHeight - 0.5);
+			_engine->_topCameraHeight = (float)((double)_engine->_topCameraHeight - 0.5);
 		}
 
 		if ((keyState[72] & 0x80) != 0) {
-			engine->topCameraPosition.x = (float)((double)engine->topCameraPosition.x + 5.0);
+			_engine->_topCameraPosition._x = (float)((double)_engine->_topCameraPosition._x + 5.0);
 		}
 
 		if ((keyState[80] & 0x80) != 0) {
-			engine->topCameraPosition.x = (float)((double)engine->topCameraPosition.x - 5.0);
+			_engine->_topCameraPosition._x = (float)((double)_engine->_topCameraPosition._x - 5.0);
 		}
 
 		if ((keyState[75] & 0x80) != 0) {
-			engine->topCameraPosition.z = (float)((double)engine->topCameraPosition.z + 5.0);
+			_engine->_topCameraPosition._z = (float)((double)_engine->_topCameraPosition._z + 5.0);
 		}
 
 		if ((keyState[77] & 0x80) != 0) {
-			engine->topCameraPosition.z = (float)((double)engine->topCameraPosition.z - 5.0);
+			_engine->_topCameraPosition._z = (float)((double)_engine->_topCameraPosition._z - 5.0);
 		}
 
-		position.y = (float)((double)position.y - 10.0);
-		flyCamera->rotateByVector(3, &axis, 0.0f);
-		flyCamera->setVector(&position, 1);
-		currentCameraEntity = flyCamera;
+		position._y = (float)((double)position._y - 10.0);
+		_flyCamera->rotateByVector(3, &axis, 0.0f);
+		_flyCamera->setVector(&position, 1);
+		_currentCameraEntity = _flyCamera;
 
 		break;
 	}
@@ -4294,139 +4272,138 @@ int World::updateCamera(Character *character, int mode) {
 		break;
 	}
 
-	scene->setCamera(currentCameraEntity, kCameraFieldOfView);
+	_scene->setCamera(_currentCameraEntity);
 
 	return 1;
 }
 
 int World::runFrameScripts() {
-	ZeroComicoEngine *engine = g_engine;
-	uint8 *keyState = engine->keyInput->keyState;
+	uint8 *keyState = _engine->_keyInput->_keyState;
 	char script[2048];
 
-	for (Character *character = static_cast<Character *>(characters.first); character; character = static_cast<Character *>(character->next)) {
-		if (character->currentDialog) {
-			engine->creditsHold = 1;
-			character->currentDialog = character->runDialog(this);
+	for (Character *character = static_cast<Character *>(_characters._first); character; character = static_cast<Character *>(character->_next)) {
+		if (character->_currentDialog) {
+			_engine->_creditsHold = 1;
+			character->_currentDialog = character->runDialog();
 
-			if (!character->currentDialog && !character->noCameraReset && dialogCameraFirst) {
-				if (cameraModeBeforeDialog) {
-					if (cameraModeBeforeDialog == 1) {
-						updateCamera(mainCharacter, 1);
+			if (!character->_currentDialog && !character->_noCameraReset && _dialogCameraFirst) {
+				if (_cameraModeBeforeDialog) {
+					if (_cameraModeBeforeDialog == 1) {
+						updateCamera(_mainCharacter, 1);
 					}
 
-					if (cameraModeBeforeDialog == 2) {
-						cameraChangedFlag = 1;
-						updateCamera(mainCharacter, 2);
+					if (_cameraModeBeforeDialog == 2) {
+						_cameraChangedFlag = 1;
+						updateCamera(_mainCharacter, 2);
 					}
 				} else {
-					if (pendingCameraBody) {
-						currentCameraEntity = pendingCameraBody;
-						pendingCameraBody = nullptr;
-						scene->setCamera(nullptr, kCameraFieldOfView);
+					if (_pendingCameraBody) {
+						_currentCameraEntity = _pendingCameraBody;
+						_pendingCameraBody = nullptr;
+						_scene->setCamera(nullptr);
 					} else {
-						currentCameraEntity = currentRoom->cameraEntity;
-						scene->setCamera(currentRoom->cameraEntity, kCameraFieldOfView);
+						_currentCameraEntity = _currentRoom->_cameraEntity;
+						_scene->setCamera(_currentRoom->_cameraEntity);
 					}
 
-					updateCamera(mainCharacter, 0);
+					updateCamera(_mainCharacter, 0);
 				}
 			}
 		}
 
-		character->say(nullptr, 0, 0, 0);
+		character->say(nullptr, 0, 0);
 	}
 
-	engine->debugLog->drawFrameOverlay();
+	_engine->_debugLog->drawFrameOverlay();
 
-	if (debugLine1[0]) {
-		engine->textOverlay->drawText(5.0f, 80.0f, kDebugLineColor, "%s", debugLine1);
+	if (_debugLine1[0]) {
+		_engine->_textOverlay->drawText(5.0f, 80.0f, kDebugLineColor, "%s", _debugLine1);
 	}
 
-	if (debugLine2[0]) {
-		engine->textOverlay->drawText(5.0f, 85.0f, kDebugLineColor, "%s", debugLine2);
+	if (_debugLine2[0]) {
+		_engine->_textOverlay->drawText(5.0f, 85.0f, kDebugLineColor, "%s", _debugLine2);
 	}
 
-	if (debugLine3[0]) {
-		engine->textOverlay->drawText(5.0f, 90.0f, kDebugLineColor, "%s", debugLine3);
+	if (_debugLine3[0]) {
+		_engine->_textOverlay->drawText(5.0f, 90.0f, kDebugLineColor, "%s", _debugLine3);
 	}
 
-	if (engine->statusMessageFrames) {
-		engine->textOverlay->drawText(25.0f, 50.0f, kStatusMessageColor, "%s", engine->statusMessage);
+	if (_engine->_statusMessageFrames) {
+		_engine->_textOverlay->drawText(25.0f, 50.0f, kStatusMessageColor, "%s", _engine->_statusMessage);
 	}
 
-	if (engine->keyInput->consoleActive) {
-		engine->console.drawLine();
+	if (_engine->_keyInput->_consoleActive) {
+		_engine->_console.drawLine();
 	}
 
-	if (engine->secondConsoleActive) {
-		engine->debugConsole.drawLine();
+	if (_engine->_secondConsoleActive) {
+		_engine->_debugConsole.drawLine();
 	}
 
-	if (!mainCharacter->interfaceObject || !mainCharacter->interfaceObject->isOpen) {
-		if (mpCodePending && !engine->loadState) {
-			if (menuInterface && menuInterface->startUpCode.first) {
-				menuInterface->startUpCode.run();
+	if (!_mainCharacter->_interfaceObject || !_mainCharacter->_interfaceObject->_isOpen) {
+		if (_mpCodePending && !_engine->_loadState) {
+			if (_menuInterface && _menuInterface->_startUpCode._first) {
+				_menuInterface->_startUpCode.run();
 			}
 
-			runtimeCode.run();
-			engine->mpCode.clear();
+			_runtimeCode.run();
+			_engine->_mpCode.clear();
 
-			if (engine->nextMpCodeText[0]) {
-				TextStream stream(engine->textContext);
+			if (_engine->_nextMpCodeText[0]) {
+				TextStream stream(_engine->_textContext);
 
-				stream.openMemory(engine->nextMpCodeText, -1);
+				stream.openMemory(_engine->_nextMpCodeText, -1);
 
-				if (engine->mpCode.compile(&stream, this, nullptr, "end", 3)) {
-					if (engine->scriptEngine->resolvePendingScripts(this)) {
-						engine->mpCode.run();
+				if (_engine->_mpCode.compile(&stream, this, nullptr, "end", 3)) {
+					if (_engine->_scriptEngine->resolvePendingScripts(this)) {
+						_engine->_mpCode.run();
 					} else {
-						engine->debugLog->showMessage("Error Post Compiling Scripts");
+						_engine->_debugLog->showMessage("Error Post Compiling Scripts");
 					}
 				}
 			}
 
-			engine->nextMpCodeText[0] = 0;
-			mpCodePending = 0;
+			_engine->_nextMpCodeText[0] = 0;
+			_mpCodePending = 0;
 		}
 
-		if (engine->loadState == 3) {
-			engine->loadState = 0;
-			engine->nextMpCodeText[0] = 0;
-			mpCodePending = 0;
+		if (_engine->_loadState == 3) {
+			_engine->_loadState = 0;
+			_engine->_nextMpCodeText[0] = 0;
+			_mpCodePending = 0;
 		}
 
-		if (cutPlayPending && !engine->scriptEngine->executReserved) {
-			if (engine->cutList->list.find(cutPlayName)) {
-				snprintf(script, sizeof(script), "reserve_execut begin_thread \n play_cut %s \n wait_cut %s\n free_execut \n end_thread \n end", cutPlayName, cutPlayName);
-				cutPlayCode.clear();
+		if (_cutPlayPending && !_engine->_scriptEngine->_executReserved) {
+			if (_engine->_cutList->_list.find(_cutPlayName)) {
+				snprintf(script, sizeof(script), "reserve_execut begin_thread \n play_cut %s \n wait_cut %s\n free_execut \n end_thread \n end", _cutPlayName, _cutPlayName);
+				_cutPlayCode.clear();
 
-				TextStream stream(engine->textContext);
+				TextStream stream(_engine->_textContext);
 
 				stream.openMemory(script, -1);
 
-				if (cutPlayCode.compile(&stream, this, nullptr, "end", 3)) {
-					if (engine->scriptEngine->resolvePendingScripts(this)) {
-						cutPlayCode.run();
+				if (_cutPlayCode.compile(&stream, this, nullptr, "end", 3)) {
+					if (_engine->_scriptEngine->resolvePendingScripts(this)) {
+						_cutPlayCode.run();
 					} else {
-						engine->debugLog->showMessage("Error Post Compiling Scripts");
+						_engine->_debugLog->showMessage("Error Post Compiling Scripts");
 					}
 				}
 			}
 
-			cutPlayPending = 0;
+			_cutPlayPending = 0;
 		}
 
 		for (int i = 0; i < kShortcutCount; ++i) {
-			if (!shortcutKeyDown[i] && (keyState[shortcutKeys[i]] & 0x80) != 0) {
-				shortcutCode[i].run();
+			if (!_shortcutKeyDown[i] && (keyState[_shortcutKeys[i]] & 0x80) != 0) {
+				_shortcutCode[i].run();
 			}
 
-			shortcutKeyDown[i] = keyState[shortcutKeys[i]] & 0x80;
+			_shortcutKeyDown[i] = keyState[_shortcutKeys[i]] & 0x80;
 		}
 
-		if ((!mainCharacter->interfaceObject || !mainCharacter->interfaceObject->isOpen) && (!menuInterface || !menuInterface->isOpen)) {
-			engine->scriptEngine->runRenderThreads();
+		if ((!_mainCharacter->_interfaceObject || !_mainCharacter->_interfaceObject->_isOpen) && (!_menuInterface || !_menuInterface->_isOpen)) {
+			_engine->_scriptEngine->runRenderThreads();
 		}
 	}
 
@@ -4434,29 +4411,29 @@ int World::runFrameScripts() {
 }
 
 int World::runInitialScripts() {
-	for (Character *character = static_cast<Character *>(characters.first); character; character = static_cast<Character *>(character->next)) {
-		if (character == mainCharacter) {
+	for (Character *character = static_cast<Character *>(_characters._first); character; character = static_cast<Character *>(character->_next)) {
+		if (character == _mainCharacter) {
 			Vec3 position;
 
-			character->entity->getVector(&position, 0);
-			position.y = 206.1889f;
-			character->entity->setVector(&position, 0);
-			character->position = position;
-			character->snapshotPosition = position;
-			character->lastGoodPosition = position;
-			character->tickStartPosition = position;
+			character->_entity->getVector(&position, 0);
+			position._y = 206.1889f;
+			character->_entity->setVector(&position, 0);
+			character->_position = position;
+			character->_snapshotPosition = position;
+			character->_lastGoodPosition = position;
+			character->_tickStartPosition = position;
 		}
 
-		if (character->initializeCode.first) {
-			while (character->initializeCode.run()) {
+		if (character->_initializeCode._first) {
+			while (character->_initializeCode.run()) {
 			}
 		}
 	}
 
-	beginTimeCode.run();
-	scene->entities.beginIterate(0, nullptr);
+	_beginTimeCode.run();
+	_scene->_entities.beginIterate(0, nullptr);
 
-	for (Entity *entity = scene->entities.next(); entity; entity = scene->entities.next()) {
+	for (Entity *entity = _scene->_entities.next(); entity; entity = _scene->_entities.next()) {
 		entity->playAnim(0, 1);
 	}
 
@@ -4468,30 +4445,30 @@ int World::loadImageData(const char *prefix, char *name) {
 	GameImage *image;
 
 	snprintf(path, sizeof(path), "%s%s", prefix, name);
-	image = static_cast<GameImage *>(images.find(name));
+	image = static_cast<GameImage *>(_images.find(name));
 
 	if (image) {
 		image->release();
 	} else {
-		image = new GameImage();
-		images.append(image, name);
+		image = new GameImage(_engine);
+		_images.append(image, name);
 	}
 
 	return image->load(path);
 }
 
 int World::selectInterface(char *name) {
-	NamedNode *image = images.find(name);
+	NamedNode *image = _images.find(name);
 
 	if (image) {
-		shownFixedImage = static_cast<GameImage *>(image);
+		_shownFixedImage = static_cast<GameImage *>(image);
 	}
 
 	return 1;
 }
 
 int World::clearInterfaceSelection() {
-	shownFixedImage = nullptr;
+	_shownFixedImage = nullptr;
 
 	return 1;
 }
@@ -4499,31 +4476,31 @@ int World::clearInterfaceSelection() {
 int World::loadSceneFile(const char *directory, const char *fileName) {
 	char path[2048];
 
-	if (!scene) {
+	if (!_scene) {
 		return 1;
 	}
 
-	if (!g_engine->allInRoot) {
-		snprintf(path, sizeof(path), "%s/%s/%s", g_engine->gamePath, g_engine->mainplaceName, directory);
-		g_engine->lucifer->setDataRoot(path);
+	if (!_engine->_allInRoot) {
+		snprintf(path, sizeof(path), "%s/%s/%s", _engine->_gamePath, _engine->_mainplaceName, directory);
+		_engine->_lucifer->setDataRoot(path);
 	}
 
-	if (g_engine->verboseParsing) {
-		g_engine->debugLog->logError("Dir : %s file: %s", g_engine->lucifer->api->paths.getCurrentDirectory(), fileName);
+	if (_engine->_verboseParsing) {
+		_engine->_debugLog->logError("Dir : %s file: %s", _engine->_lucifer->_api->_paths.getCurrentDirectory(), fileName);
 	}
 
-	return scene->loadData(fileName, (char)g_engine->skipSceneLoad) != 0;
+	return _scene->loadData(fileName, (char)_engine->_skipSceneLoad) != 0;
 }
 
 int World::createLabialMaterials() {
-	E3d::PathTools *paths = &g_engine->lucifer->api->paths;
+	E3d::PathTools *paths = &_engine->_lucifer->_api->_paths;
 	char script[2048];
 	int result = 0;
 
-	scene->runScript("NoOverride", 0);
+	_scene->runScript("NoOverride");
 
-	for (int i = 0; i < labialInfoCount; ++i) {
-		LabialInfo *record = &labialInfo[i];
+	for (int i = 0; i < _labialInfoCount; ++i) {
+		LabialInfo *record = &_labialInfo[i];
 		char baseName[256];
 		char extension[256];
 		char stem[256];
@@ -4547,107 +4524,105 @@ int World::createLabialMaterials() {
 		stem[index] = 0;
 		Common::strlcpy(baseName, paths->replaceExtension(stem, extension), sizeof(baseName));
 		snprintf(script, sizeof(script), "material %s { texture %s {  subtextures %s %d  %d %d  %d %d }   } ", record->materialName, baseName, record->fileName, record->params[0], record->params[1], record->params[2], record->params[3], record->params[4]);
-		result = scene->runScript(script, 0);
+		result = _scene->runScript(script);
 	}
 
 	return result;
 }
 
 int World::bindInterfaceSpans() {
-	ZeroComicoEngine *engine = g_engine;
 	char name[256];
 
-	for (int i = 0; i < labialInfoCount; ++i) {
-		LabialInfo *record = &labialInfo[i];
-		Character *character = static_cast<Character *>(characters.find(record->characterName));
+	for (int i = 0; i < _labialInfoCount; ++i) {
+		LabialInfo *record = &_labialInfo[i];
+		Character *character = static_cast<Character *>(_characters.find(record->characterName));
 
 		if (!character) {
 			continue;
 		}
 
-		AnimSet *animSet = static_cast<AnimSet *>(character->animSets.first);
+		AnimSet *animSet = static_cast<AnimSet *>(character->_animSets._first);
 
 		if (record->animSetName[0]) {
-			animSet = static_cast<AnimSet *>(character->animSets.find(record->animSetName));
+			animSet = static_cast<AnimSet *>(character->_animSets.find(record->animSetName));
 		}
 
 		if (animSet) {
-			animSet->labialInfo = record;
-			animSet->faceLayer = scene->getLayer(record->materialName, 8, nullptr);
+			animSet->_labialInfo = record;
+			animSet->_faceLayer = _scene->getLayer(record->materialName, 8, nullptr);
 
-			if (!animSet->faceLayer) {
-				engine->debugLog->fatalError("Can't find material %s in subtextures", record->materialName);
+			if (!animSet->_faceLayer) {
+				_engine->_debugLog->fatalError("Can't find material %s in subtextures", record->materialName);
 			}
 
 			for (int j = 0; j < kSequenceSlots; ++j) {
-				if (!character->faceSequences[j]) {
+				if (!character->_faceSequences[j]) {
 					int slot = record->sequenceOffset + j;
 
 					if (slot < kSequenceSlots) {
-						character->faceSequences[j] = defaultLabialSequence[slot];
+						character->_faceSequences[j] = _defaultLabialSequence[slot];
 					} else if (slot < 2 * kSequenceSlots) {
-						character->faceSequences[j] = defaultMorphSequence[slot - kSequenceSlots];
+						character->_faceSequences[j] = _defaultMorphSequence[slot - kSequenceSlots];
 					} else {
 						warning("World::bindInterfaceSpans(): the default sequence index %d is out of range", slot);
 					}
 				}
 			}
 
-			character->faceSequence = character->faceSequences[0];
+			character->_faceSequence = character->_faceSequences[0];
 		}
 	}
 
-	for (int i = 0; i < morphInfoCount; ++i) {
-		MorphInfo *record = &morphInfo[i];
-		Character *character = static_cast<Character *>(characters.find(record->characterName));
+	for (int i = 0; i < _morphInfoCount; ++i) {
+		MorphInfo *record = &_morphInfo[i];
+		Character *character = static_cast<Character *>(_characters.find(record->characterName));
 
 		if (!character) {
 			continue;
 		}
 
-		AnimSet *animSet = static_cast<AnimSet *>(character->animSets.find(record->animSetName));
+		AnimSet *animSet = static_cast<AnimSet *>(character->_animSets.find(record->animSetName));
 
 		if (animSet) {
-			record->firstPayload = animSet->entity->getChildPayload(record->childName);
+			record->firstPayload = animSet->_entity->getChildPayload(record->childName);
 			record->payloads[0] = record->firstPayload;
 
 			for (int k = 1; k < record->payloadCount && k < kSequenceSlots; ++k) {
 				snprintf(name, sizeof(name), "%s%02d", record->childName, k);
-				record->payloads[k] = animSet->entity->getChildPayload(name);
+				record->payloads[k] = animSet->_entity->getChildPayload(name);
 			}
 
-			animSet->morphInfo = record;
+			animSet->_morphInfo = record;
 
 			for (int m = 0; m < kSequenceSlots; ++m) {
-				if (!character->morphSequences[m]) {
-					character->morphSequences[m] = defaultMorphSequence[m];
+				if (!character->_morphSequences[m]) {
+					character->_morphSequences[m] = _defaultMorphSequence[m];
 				}
 			}
 
-			character->morphSequence = character->morphSequences[0];
-			character->morphDuration = record->duration;
-			character->morphCountdown = 0;
+			character->_morphSequence = character->_morphSequences[0];
+			character->_morphDuration = record->duration;
+			character->_morphCountdown = 0;
 		}
 	}
 
-	engine->interfaceSpan->bindPanelSprites();
-	engine->interfaceSpan->bindIconSprites();
+	_engine->_interfaceSpan->bindPanelSprites();
+	_engine->_interfaceSpan->bindIconSprites();
 
 	return 1;
 }
 
 Character *World::findCharacter(const char *name) {
 	if (name && scumm_stricmp(name, "MainChar") != 0) {
-		return static_cast<Character *>(characters.find(name));
+		return static_cast<Character *>(_characters.find(name));
 	}
 
-	return mainCharacter;
+	return _mainCharacter;
 }
 
 int World::parseUniversal(const char *text, int fromMemory) {
-	ZeroComicoEngine *engine = g_engine;
-	DebugLog *debugLog = engine->debugLog;
-	TextStream stream(engine->textContext);
+	DebugLog *debugLog = _engine->_debugLog;
+	TextStream stream(_engine->_textContext);
 	char token[TextStream::kTokenBufferSize];
 	char value[TextStream::kTokenBufferSize];
 	char path[2048];
@@ -4660,8 +4635,8 @@ int World::parseUniversal(const char *text, int fromMemory) {
 	if (fromMemory) {
 		stream.openMemory(text, -1);
 	} else {
-		if (engine->verboseParsing) {
-			debugLog->logError("osi:%s filename:%s basepath:%s", engine->lucifer->api->paths.getCurrentDirectory(), text, engine->gamePath);
+		if (_engine->_verboseParsing) {
+			debugLog->logError("osi:%s filename:%s basepath:%s", _engine->_lucifer->_api->_paths.getCurrentDirectory(), text, _engine->_gamePath);
 		}
 
 		if (!stream.open(text)) {
@@ -4676,7 +4651,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 			break;
 		}
 
-		++engine->progressCounter;
+		++_engine->_progressCounter;
 
 		if (scumm_stricmp(token, "End.") == 0) {
 			finished = true;
@@ -4687,20 +4662,20 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			if (!showImage) {
-				showImage = new GameImage();
+			if (!_showImage) {
+				_showImage = new GameImage(_engine);
 
-				if (!showImage->load(value)) {
+				if (!_showImage->load(value)) {
 					debugLog->logError("Error Loading image %s", value);
 				}
 
-				if (showImage) {
-					engine->lucifer->beginFrame(0);
-					showImage->blit(0);
-					engine->lucifer->endFrame();
-					engine->lucifer->beginFrame(0);
-					showImage->blit(0);
-					engine->lucifer->endFrame();
+				if (_showImage) {
+					_engine->_lucifer->beginFrame(0);
+					_showImage->blit(0);
+					_engine->_lucifer->endFrame();
+					_engine->_lucifer->beginFrame(0);
+					_showImage->blit(0);
+					_engine->_lucifer->endFrame();
 				}
 			}
 		} else if (scumm_stricmp(token, "CDWarningImage:") == 0) {
@@ -4709,10 +4684,10 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			if (!cdWarningImage) {
-				cdWarningImage = new GameImage();
+			if (!_cdWarningImage) {
+				_cdWarningImage = new GameImage(_engine);
 
-				if (!cdWarningImage->load(value)) {
+				if (!_cdWarningImage->load(value)) {
 					debugLog->logError("Error Loading image %s", value);
 				}
 			}
@@ -4722,23 +4697,23 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			if (!progressBarImage) {
-				progressBarImage = new GameImage();
+			if (!_progressBarImage) {
+				_progressBarImage = new GameImage(_engine);
 
-				if (!progressBarImage->load(value)) {
+				if (!_progressBarImage->load(value)) {
 					debugLog->logError("Error Loading image %s", value);
 				}
 			}
 
-			engine->startProgressBar();
-			stream.readInt(&engine->progressTotal, 0);
+			_engine->startProgressBar();
+			stream.readInt(&_engine->_progressTotal, 0);
 		} else if (scumm_stricmp(token, "DefaultTextTableSpeaker:") == 0) {
 			result = stream.getToken(value);
 			if (result < 0) {
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			Common::strlcpy(defaultTextTableSpeaker, value, sizeof(defaultTextTableSpeaker));
+			Common::strlcpy(_defaultTextTableSpeaker, value, sizeof(_defaultTextTableSpeaker));
 		} else if (scumm_stricmp(token, "TextTable") == 0) {
 			result = stream.getToken(value);
 			if (result < 0) {
@@ -4752,33 +4727,33 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				speakerName = nullptr;
 			}
 
-			if (!engine->textTableList.find(value)) {
+			if (!_engine->_textTableList.find(value)) {
 				TextTable *table = new TextTable(value);
 
 				table->load(&stream, speakerName);
-				engine->textTableList.append(table, value);
+				_engine->_textTableList.append(table, value);
 			}
 		} else if (scumm_stricmp(token, "FixCameraEnabled") == 0) {
-			engine->fixCameraEnabled = 1;
+			_engine->_fixCameraEnabled = 1;
 		} else if (scumm_stricmp(token, "ShowInfo") == 0) {
-			showInfo = 1;
+			_showInfo = 1;
 		} else if (scumm_stricmp(token, "Fps:") == 0) {
-			stream.readFloat(&engine->gameTick->ticksPerSecond, 0);
+			stream.readFloat(&_engine->_gameTick->_ticksPerSecond, 0);
 		} else if (scumm_stricmp(token, "image_data") == 0) {
 			char prefix[2048];
 
 			stream.getToken(value);
 
-			if (engine->allInRoot) {
+			if (_engine->_allInRoot) {
 				prefix[0] = 0;
 			} else {
-				snprintf(prefix, sizeof(prefix), "%s/%s/%s/", engine->gamePath, engine->mainplaceName, value);
+				snprintf(prefix, sizeof(prefix), "%s/%s/%s/", _engine->_gamePath, _engine->_mainplaceName, value);
 			}
 
 			while (true) {
 				result = stream.getToken(value);
 				if (result < 0) {
-					debugLog->logError("error nella room: %s", mainPlaceName);
+					debugLog->logError("error nella room: %s", _mainPlaceName);
 
 					break;
 				}
@@ -4797,31 +4772,31 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			Common::strlcpy(mainPlaceName, value, sizeof(mainPlaceName));
+			Common::strlcpy(_mainPlaceName, value, sizeof(_mainPlaceName));
 
-			if (!scene) {
-				scene = new Scene(value);
+			if (!_scene) {
+				_scene = new Scene(value, _engine);
 
 				for (uint i = 0; i < ARRAYSIZE(kMaterialScripts); ++i) {
-					scene->runScript(kMaterialScripts[i], 0);
+					_scene->runScript(kMaterialScripts[i]);
 				}
 
-				scene->runScript(" prefix ge_ ", 0);
+				_scene->runScript(" prefix ge_ ");
 
 				for (uint i = 0; i < ARRAYSIZE(kSceneCameras); ++i) {
 					snprintf(path, sizeof(path), "camera %s_Cam {  FOV %s }", kSceneCameras[i].name, kSceneCameras[i].fieldOfView);
-					scene->runScript(path, 0);
+					_scene->runScript(path);
 					snprintf(path, sizeof(path), "body %s_Cam {  object camera ge_%s_Cam NULL }", kSceneCameras[i].name, kSceneCameras[i].name);
-					scene->runScript(path, 0);
+					_scene->runScript(path);
 				}
 
 				setupShadowMaterials();
-				snprintf(path, sizeof(path), "%s/pointer", engine->gamePath);
-				engine->lucifer->setDataRoot(path);
-				scene->runScript("bodies_are_relative", 0);
-				scene->runScript("bodies_are_unlocked", 0);
+				snprintf(path, sizeof(path), "%s/pointer", _engine->_gamePath);
+				_engine->_lucifer->setDataRoot(path);
+				_scene->runScript("bodies_are_relative");
+				_scene->runScript("bodies_are_unlocked");
 
-				if (!scene->loadData("puntator", 0)) {
+				if (!_scene->loadData("puntator", 0)) {
 					return debugLog->logError("Error cant find puntator file");
 				}
 
@@ -4837,29 +4812,29 @@ int World::parseUniversal(const char *text, int fromMemory) {
 
 				ScriptVariable *shadowsVariable = new ScriptVariable();
 
-				shadowsVariable->set("if_Shadows", (float)engine->shadowsType);
+				shadowsVariable->set("if_Shadows", (float)_engine->_shadowsType);
 
 				ScriptVariable *volumeVariable = new ScriptVariable();
 
-				volumeVariable->set("if_MusicVolume", (float)engine->musicVolumeSetting);
+				volumeVariable->set("if_MusicVolume", (float)_engine->_musicVolumeSetting);
 
 				ScriptVariable *detailVariable = new ScriptVariable();
 
-				detailVariable->set("if_Shadows_Detail", (float)engine->shadowsQuality);
+				detailVariable->set("if_Shadows_Detail", (float)_engine->_shadowsQuality);
 
 				ScriptVariable *antialiasingVariable = new ScriptVariable();
 
-				antialiasingVariable->set("if_Antialiasing", (float)engine->antialiasSetting);
-				arrays.append(toggleArray, nullptr);
-				arrays.append(genericArray, nullptr);
-				variables.append(escVariable, nullptr);
-				variables.append(menuVariable, nullptr);
-				variables.append(shadowsVariable, nullptr);
-				variables.append(volumeVariable, nullptr);
-				variables.append(detailVariable, nullptr);
-				variables.append(antialiasingVariable, nullptr);
-				engine->ifMenuIfaceVariable = static_cast<ScriptVariable *>(variables.find("if_MenuIface"));
-				engine->ifEscVariable = static_cast<ScriptVariable *>(variables.find("if_Esc"));
+				antialiasingVariable->set("if_Antialiasing", (float)_engine->_antialiasSetting);
+				_arrays.append(toggleArray, nullptr);
+				_arrays.append(genericArray, nullptr);
+				_variables.append(escVariable, nullptr);
+				_variables.append(menuVariable, nullptr);
+				_variables.append(shadowsVariable, nullptr);
+				_variables.append(volumeVariable, nullptr);
+				_variables.append(detailVariable, nullptr);
+				_variables.append(antialiasingVariable, nullptr);
+				_engine->_ifMenuIfaceVariable = static_cast<ScriptVariable *>(_variables.find("if_MenuIface"));
+				_engine->_ifEscVariable = static_cast<ScriptVariable *>(_variables.find("if_Esc"));
 			}
 		} else if (scumm_stricmp(token, "ge_Character") == 0) {
 			result = stream.getToken(value);
@@ -4870,9 +4845,9 @@ int World::parseUniversal(const char *text, int fromMemory) {
 			Character *character;
 
 			if (scumm_stricmp(value, "MainChar") != 0) {
-				character = static_cast<Character *>(characters.find(value));
+				character = static_cast<Character *>(_characters.find(value));
 			} else {
-				character = mainCharacter;
+				character = _mainCharacter;
 
 				if (!character) {
 					warning("World::parseUniversal(): ge_Character MainChar before the main character exists");
@@ -4880,7 +4855,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 					return 0;
 				}
 
-				Common::strlcpy(value, mainCharacter->name, sizeof(value));
+				Common::strlcpy(value, _mainCharacter->_name, sizeof(value));
 			}
 
 			if (character) {
@@ -4900,32 +4875,32 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			if (!polygons.find(value)) {
-				Polygon *polygon = new Polygon(value);
+			if (!_polygons.find(value)) {
+				Polygon *polygon = new Polygon(_engine, value);
 
 				if (!polygon->parse(&stream)) {
 					return 0;
 				}
 
-				polygons.append(polygon, nullptr);
+				_polygons.append(polygon, nullptr);
 			}
 		} else if (scumm_stricmp(token, "ge_Vector") == 0 || scumm_stricmp(token, "ge_Shape") == 0) {
-			++engine->progressCounter;
+			++_engine->_progressCounter;
 			result = stream.getToken(value);
 			if (result < 0) {
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			if (!shapes.find(value)) {
-				Shape *shape = new Shape(value);
+			if (!_shapes.find(value)) {
+				Shape *shape = new Shape(_engine, value);
 
 				if (!shape->parse(&stream, 0)) {
 					return 0;
 				}
 
-				shapes.append(shape, nullptr);
+				_shapes.append(shape, nullptr);
 
-				if (shape->type == Shape::kTypePortal) {
+				if (shape->_type == Shape::kTypePortal) {
 					Shape::createReversedPortal(shape);
 				}
 			}
@@ -4935,16 +4910,16 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			Common::strlcpy(startPlaceName, value, sizeof(startPlaceName));
+			Common::strlcpy(_startPlaceName, value, sizeof(_startPlaceName));
 
 			if (stream.getToken(1, value) > 0) {
-				startPlaceShape = static_cast<Shape *>(shapes.find(value));
+				_startPlaceShape = static_cast<Shape *>(_shapes.find(value));
 
-				if (!startPlaceShape) {
+				if (!_startPlaceShape) {
 					return debugLog->logError("ge_Shape StartPlace %s non trovato!!!", value);
 				}
 
-				Common::strlcpy(startPlaceEntityName, value, sizeof(startPlaceEntityName));
+				Common::strlcpy(_startPlaceEntityName, value, sizeof(_startPlaceEntityName));
 			}
 		} else if (scumm_stricmp(token, "Move_Rec:") == 0) {
 			result = stream.getToken(value);
@@ -4952,25 +4927,25 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			Common::strlcpy(engine->moveRecFileName, value, sizeof(engine->moveRecFileName));
+			Common::strlcpy(_engine->_moveRecFileName, value, sizeof(_engine->_moveRecFileName));
 			result = stream.getToken(value);
 			if (result < 0) {
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			Common::strlcpy(engine->moveRecCharacterName, value, sizeof(engine->moveRecCharacterName));
+			Common::strlcpy(_engine->_moveRecCharacterName, value, sizeof(_engine->_moveRecCharacterName));
 		} else if (scumm_stricmp(token, "engine3d:") == 0) {
-			if (scene) {
+			if (_scene) {
 				result = stream.getToken(value);
 				if (result < 0) {
 					return debugLog->logError("Errore nel parsing %d", result);
 				}
 
-				scene->runScript(value, 0);
+				_scene->runScript(value);
 			}
 		} else if (scumm_stricmp(token, "LabialParams:") == 0) {
 			for (int i = 0; i < 5; ++i) {
-				stream.readInt(&labialParams[i], 0);
+				stream.readInt(&_labialParams[i], 0);
 			}
 		} else if (scumm_stricmp(token, "LabialInfo:") == 0 || scumm_stricmp(token, "LabialInfoAnimSet:") == 0 || scumm_stricmp(token, "LabialInfo_min:") == 0) {
 			bool withAnimSet = scumm_stricmp(token, "LabialInfoAnimSet:") == 0;
@@ -4978,14 +4953,14 @@ int World::parseUniversal(const char *text, int fromMemory) {
 			LabialInfo scratch;
 			LabialInfo *record = &scratch;
 
-			if (labialInfoCount < kMaxLabialInfo) {
-				record = &labialInfo[labialInfoCount];
+			if (_labialInfoCount < kMaxLabialInfo) {
+				record = &_labialInfo[_labialInfoCount];
 			} else {
 				warning("World::parseUniversal(): more than %d labial records", (int)kMaxLabialInfo);
 			}
 
-			++labialInfoCount;
-			memset(record, 0, sizeof(LabialInfo));
+			++_labialInfoCount;
+			memset((void *)record, 0, sizeof(LabialInfo));
 			result = stream.getToken(value);
 			if (result < 0) {
 				return debugLog->logError("Errore nel parsing %d", result);
@@ -5016,29 +4991,29 @@ int World::parseUniversal(const char *text, int fromMemory) {
 			Common::strlcpy(record->fileName, value, sizeof(record->fileName));
 
 			if (minimal) {
-				record->params[0] = labialParams[0] / 2;
+				record->params[0] = _labialParams[0] / 2;
 			} else {
-				record->params[0] = labialParams[0];
+				record->params[0] = _labialParams[0];
 			}
 
-			record->params[1] = labialParams[1];
-			record->params[2] = labialParams[2];
-			record->params[3] = labialParams[3];
-			record->params[4] = labialParams[4];
+			record->params[1] = _labialParams[1];
+			record->params[2] = _labialParams[2];
+			record->params[3] = _labialParams[3];
+			record->params[4] = _labialParams[4];
 			record->sequenceOffset = minimal ? 3 : 0;
 		} else if (scumm_stricmp(token, "MorphInfo:") == 0 || scumm_stricmp(token, "MorphInfo_CutSceneOnly:") == 0) {
 			bool cutSceneOnly = scumm_stricmp(token, "MorphInfo_CutSceneOnly:") == 0;
 			MorphInfo scratch;
 			MorphInfo *record = &scratch;
 
-			if (morphInfoCount < kMaxMorphInfo) {
-				record = &morphInfo[morphInfoCount];
+			if (_morphInfoCount < kMaxMorphInfo) {
+				record = &_morphInfo[_morphInfoCount];
 			} else {
 				warning("World::parseUniversal(): more than %d morph records", (int)kMaxMorphInfo);
 			}
 
-			++morphInfoCount;
-			memset(record, 0, sizeof(MorphInfo));
+			++_morphInfoCount;
+			memset((void *)record, 0, sizeof(MorphInfo));
 			result = stream.getToken(value);
 			if (result < 0) {
 				return debugLog->logError("Errore nel parsing %d", result);
@@ -5061,48 +5036,48 @@ int World::parseUniversal(const char *text, int fromMemory) {
 			stream.readInt(&record->duration, 0);
 			record->cutSceneOnly = cutSceneOnly ? 1 : 0;
 		} else if (scumm_stricmp(token, "SpeechPanel:") == 0) {
-			engine->interfaceSpan->parsePanel(&stream);
+			_engine->_interfaceSpan->parsePanel(&stream);
 		} else if (scumm_stricmp(token, "SpeechIcon:") == 0) {
-			engine->interfaceSpan->parseIcon(&stream);
+			_engine->_interfaceSpan->parseIcon(&stream);
 		} else if (scumm_stricmp(token, "initialize") == 0) {
-			if (scene) {
+			if (_scene) {
 				loadSceneFile("../mpx/extras", "layers.mat");
 				createLabialMaterials();
-				engine->interfaceSpan->createPanelSprites();
-				engine->interfaceSpan->createIconSprites();
+				_engine->_interfaceSpan->createPanelSprites();
+				_engine->_interfaceSpan->createIconSprites();
 
-				if (!scene->load(0)) {
+				if (!_scene->load()) {
 					debugLog->fatalError("Error Initializing Scripts");
 				}
 
-				engine->cutList->afterLoad(this);
+				_engine->_cutList->afterLoad(this);
 
-				for (Shape *shape = static_cast<Shape *>(shapes.first); shape; shape = static_cast<Shape *>(shape->next)) {
-					if (shape->type == Shape::kTypeEntity && !scene->findEntity(shape->name)) {
-						scene->runScript("Bodies_are_relative Bodies_are_unlocked", 0);
+				for (Shape *shape = static_cast<Shape *>(_shapes._first); shape; shape = static_cast<Shape *>(shape->_next)) {
+					if (shape->_type == Shape::kTypeEntity && !_scene->findEntity(shape->_name)) {
+						_scene->runScript("Bodies_are_relative Bodies_are_unlocked");
 
-						BodyHandle *body = scene->cloneBody("Pietro", shape->name);
+						BodyHandle *body = _scene->cloneBody("Pietro", shape->_name);
 
 						if (!body) {
-							return debugLog->logError("Error Duplicating lgeom %s from Pietro", shape->name);
+							return debugLog->logError("Error Duplicating lgeom %s from Pietro", shape->_name);
 						}
 
 						body->addToScene();
 
 						Entity *entity = body->getEntity();
 
-						entity->setVector(&shape->a, 0);
+						entity->setVector(&shape->_pointA, 0);
 						entity->playAnim(0, 0);
 					}
 				}
 
-				firstPersonCamera = scene->findEntity("ge_FirstPerson_Cam");
-				spotCamera = scene->findEntity("ge_Spot_Cam");
-				navigatorCamera = scene->findEntity("ge_Navigator_Cam");
-				aroundCamera = scene->findEntity("ge_Around_Cam");
-				topCamera = scene->findEntity("ge_Top_Cam");
-				flyCamera = scene->findEntity("ge_Fly_Cam");
-				dialogCameraEntity = scene->findEntity("ge_Dialog_Cam");
+				_firstPersonCamera = _scene->findEntity("ge_FirstPerson_Cam");
+				_spotCamera = _scene->findEntity("ge_Spot_Cam");
+				_navigatorCamera = _scene->findEntity("ge_Navigator_Cam");
+				_aroundCamera = _scene->findEntity("ge_Around_Cam");
+				_topCamera = _scene->findEntity("ge_Top_Cam");
+				_flyCamera = _scene->findEntity("ge_Fly_Cam");
+				_dialogCameraEntity = _scene->findEntity("ge_Dialog_Cam");
 			}
 		} else if (scumm_stricmp(token, "sample_data") == 0) {
 			char directory[2048];
@@ -5113,7 +5088,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 			while (true) {
 				result = stream.getToken(value);
 				if (result < 0) {
-					debugLog->logError("error nella room: %s", mainPlaceName);
+					debugLog->logError("error nella room: %s", _mainPlaceName);
 
 					break;
 				}
@@ -5123,27 +5098,27 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				}
 
 				if (scumm_stricmp(value, "{") != 0) {
-					engine->audioManager->loadSample(value, directory, 0);
+					_engine->_audioManager->loadSample(value, directory, 0);
 				}
 			}
 		} else if (scumm_stricmp(token, "static_data") == 0) {
-			if (scene) {
-				scene->runScript("bodies_are_absolute", 0);
+			if (_scene) {
+				_scene->runScript("bodies_are_absolute");
 
-				if (engine->verboseParsing) {
+				if (_engine->_verboseParsing) {
 					debugLog->logError("000");
 				}
 
-				scene->runScript("bodies_are_locked", 0);
+				_scene->runScript("bodies_are_locked");
 
-				if (engine->verboseParsing) {
+				if (_engine->_verboseParsing) {
 					debugLog->logError("111");
 				}
 
 				while (true) {
 					result = stream.getToken(value);
 					if (result < 0) {
-						debugLog->logError("error nella room: %s", mainPlaceName);
+						debugLog->logError("error nella room: %s", _mainPlaceName);
 
 						break;
 					}
@@ -5153,11 +5128,11 @@ int World::parseUniversal(const char *text, int fromMemory) {
 					}
 
 					if (scumm_stricmp(value, "{") != 0) {
-						if (engine->verboseParsing) {
+						if (_engine->_verboseParsing) {
 							debugLog->logError("file: %s", value);
 						}
 
-						if (!scene->loadData(value, (char)engine->skipSceneLoad)) {
+						if (!_scene->loadData(value, (char)_engine->_skipSceneLoad)) {
 							return 0;
 						}
 					}
@@ -5166,20 +5141,20 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				staticSeen = true;
 
 				if (dynamicSeen) {
-					if (!scene->load(0)) {
+					if (!_scene->load()) {
 						return 0;
 					}
 				}
 			}
 		} else if (scumm_stricmp(token, "dinamic_data") == 0) {
-			if (scene) {
-				scene->runScript("bodies_are_relative", 0);
-				scene->runScript("bodies_are_unlocked", 0);
+			if (_scene) {
+				_scene->runScript("bodies_are_relative");
+				_scene->runScript("bodies_are_unlocked");
 
 				while (true) {
 					result = stream.getToken(value);
 					if (result < 0) {
-						debugLog->logError("error nella room: %s", mainPlaceName);
+						debugLog->logError("error nella room: %s", _mainPlaceName);
 
 						break;
 					}
@@ -5188,7 +5163,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 						break;
 					}
 
-					if (scumm_stricmp(value, "{") != 0 && !scene->loadData(value, (char)engine->skipSceneLoad)) {
+					if (scumm_stricmp(value, "{") != 0 && !_scene->loadData(value, (char)_engine->_skipSceneLoad)) {
 						return 0;
 					}
 				}
@@ -5196,30 +5171,30 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				dynamicSeen = true;
 
 				if (staticSeen) {
-					if (!scene->load(0)) {
+					if (!_scene->load()) {
 						return 0;
 					}
 				}
 			}
 		} else if (scumm_stricmp(token, "setpath:") == 0) {
 			stream.getToken(value);
-			engine->lucifer->setDataRoot(value);
+			_engine->_lucifer->setDataRoot(value);
 		} else if (scumm_stricmp(token, "message:") == 0) {
 			stream.getToken(value);
 			debugLog->showMessage("%s", value);
 		} else if (scumm_stricmp(token, "data") == 0) {
-			if (scene) {
+			if (_scene) {
 				stream.getToken(value);
 
-				if (!engine->allInRoot) {
-					snprintf(path, sizeof(path), "%s/%s/%s", engine->gamePath, engine->mainplaceName, value);
-					engine->lucifer->setDataRoot(path);
+				if (!_engine->_allInRoot) {
+					snprintf(path, sizeof(path), "%s/%s/%s", _engine->_gamePath, _engine->_mainplaceName, value);
+					_engine->_lucifer->setDataRoot(path);
 				}
 
 				while (true) {
 					result = stream.getToken(value);
 					if (result < 0) {
-						debugLog->logError("error nella room: %s", mainPlaceName);
+						debugLog->logError("error nella room: %s", _mainPlaceName);
 
 						break;
 					}
@@ -5229,30 +5204,30 @@ int World::parseUniversal(const char *text, int fromMemory) {
 					}
 
 					if (scumm_stricmp(value, "{") != 0) {
-						if (engine->verboseParsing) {
-							debugLog->logError("Dir : %s file: %s", engine->lucifer->api->paths.getCurrentDirectory(), value);
+						if (_engine->_verboseParsing) {
+							debugLog->logError("Dir : %s file: %s", _engine->_lucifer->_api->_paths.getCurrentDirectory(), value);
 						}
 
-						if (!scene->loadData(value, (char)engine->skipSceneLoad)) {
+						if (!_scene->loadData(value, (char)_engine->_skipSceneLoad)) {
 							return 0;
 						}
 					}
 				}
 			}
 		} else if (scumm_stricmp(token, "Shape") == 0 || scumm_stricmp(token, "GScript") == 0) {
-			if (scene) {
+			if (_scene) {
 				stream.getToken(value);
 
-				if (!engine->allInRoot) {
-					snprintf(path, sizeof(path), "%s/%s/%s", engine->gamePath, engine->mainplaceName, value);
-					engine->lucifer->setDataRoot(path);
-					engine->lucifer->changeDirectory(path);
+				if (!_engine->_allInRoot) {
+					snprintf(path, sizeof(path), "%s/%s/%s", _engine->_gamePath, _engine->_mainplaceName, value);
+					_engine->_lucifer->setDataRoot(path);
+					_engine->_lucifer->changeDirectory(path);
 				}
 
 				while (true) {
 					result = stream.getToken(value);
 					if (result < 0) {
-						debugLog->logError("error in scene: %s", mainPlaceName);
+						debugLog->logError("error in scene: %s", _mainPlaceName);
 
 						break;
 					}
@@ -5275,7 +5250,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 			if (index < 0 || index >= kSequenceSlots) {
 				warning("World::parseUniversal(): the default labial sequence index %d is out of range", index);
 			} else {
-				defaultLabialSequence[index] = static_cast<GenericArray *>(genericArrays.find(value));
+				_defaultLabialSequence[index] = static_cast<GenericArray *>(_genericArrays.find(value));
 			}
 		} else if (scumm_stricmp(token, "DefaultMorphSequence:") == 0) {
 			int index = 0;
@@ -5286,7 +5261,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 			if (index < 0 || index >= kSequenceSlots) {
 				warning("World::parseUniversal(): the default morph sequence index %d is out of range", index);
 			} else {
-				defaultMorphSequence[index] = static_cast<GenericArray *>(genericArrays.find(value));
+				_defaultMorphSequence[index] = static_cast<GenericArray *>(_genericArrays.find(value));
 			}
 		} else if (scumm_stricmp(token, "OverrideSubObject:") == 0) {
 			int index = 0;
@@ -5298,7 +5273,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 			if (index < 0 || index >= kMaxOverrides) {
 				warning("World::parseUniversal(): the override index %d is out of range", index);
 			} else {
-				record = &overrideSubObjects[index];
+				record = &_overrideSubObjects[index];
 			}
 
 			for (int i = 0; i < 6; ++i) {
@@ -5311,19 +5286,19 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			GenericArray *array = static_cast<GenericArray *>(genericArrays.find(value));
+			GenericArray *array = static_cast<GenericArray *>(_genericArrays.find(value));
 
 			if (!array) {
 				array = new GenericArray(value);
-				genericArrays.append(array, nullptr);
+				_genericArrays.append(array, nullptr);
 			}
 
-			array->count = 0;
+			array->_count = 0;
 
 			while (true) {
 				result = stream.getToken(value);
 				if (result < 0) {
-					debugLog->logError("error in scene: %s", mainPlaceName);
+					debugLog->logError("error in scene: %s", _mainPlaceName);
 
 					break;
 				}
@@ -5333,29 +5308,29 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				}
 
 				if (scumm_stricmp(value, "{") != 0) {
-					if (array->count >= GenericArray::kMaxValues) {
-						warning("World::parseUniversal(): the generic array %s has too many values", array->name);
+					if (array->_count >= GenericArray::kMaxValues) {
+						warning("World::parseUniversal(): the generic array %s has too many values", array->_name);
 					} else {
-						array->values[array->count++] = atoi(value);
+						array->_values[array->_count++] = atoi(value);
 					}
 				}
 			}
 
-			array->values[array->count < GenericArray::kMaxValues ? array->count : GenericArray::kMaxValues - 1] = -1;
+			array->_values[array->_count < GenericArray::kMaxValues ? array->_count : GenericArray::kMaxValues - 1] = -1;
 		} else if (scumm_stricmp(token, "Script") == 0) {
-			if (scene) {
+			if (_scene) {
 				stream.getToken(value);
 
-				if (!engine->allInRoot) {
-					snprintf(path, sizeof(path), "%s/%s/%s", engine->gamePath, engine->mainplaceName, value);
-					engine->lucifer->setDataRoot(path);
-					engine->lucifer->changeDirectory(path);
+				if (!_engine->_allInRoot) {
+					snprintf(path, sizeof(path), "%s/%s/%s", _engine->_gamePath, _engine->_mainplaceName, value);
+					_engine->_lucifer->setDataRoot(path);
+					_engine->_lucifer->changeDirectory(path);
 				}
 
 				while (true) {
 					result = stream.getToken(value);
 					if (result < 0) {
-						debugLog->logError("error in scene: %s", mainPlaceName);
+						debugLog->logError("error in scene: %s", _mainPlaceName);
 
 						break;
 					}
@@ -5368,7 +5343,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 						char scriptFile[256];
 
 						Common::strlcpy(scriptFile, value, sizeof(scriptFile));
-						Common::strlcat(scriptFile, engine->scriptExtension, sizeof(scriptFile));
+						Common::strlcat(scriptFile, _engine->_scriptExtension, sizeof(scriptFile));
 
 						if (!parseUniversal(scriptFile, 0)) {
 							debugLog->fatalError("Error loading script file %s", scriptFile);
@@ -5386,17 +5361,17 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				index = 0;
 			}
 
-			shortcutCode[index].clear();
+			_shortcutCode[index].clear();
 
-			if (!shortcutCode[index].compile(&stream, this, nullptr, "end", 3)) {
+			if (!_shortcutCode[index].compile(&stream, this, nullptr, "end", 3)) {
 				return debugLog->logError("Error Compiling Code");
 			}
 
 			if (!index) {
-				shortcutCode[0].clear();
+				_shortcutCode[0].clear();
 			}
 		} else if (scumm_stricmp(token, "cutscenes") == 0) {
-			if (scene) {
+			if (_scene) {
 				char directory[2048];
 				char cutPath[2048];
 
@@ -5406,16 +5381,16 @@ int World::parseUniversal(const char *text, int fromMemory) {
 					Common::strlcpy(value, "videos", sizeof(value));
 				}
 
-				if (!engine->allInRoot) {
-					snprintf(directory, sizeof(directory), "%s/%s/%s", engine->gamePath, engine->mainplaceName, value);
-					engine->lucifer->setDataRoot(directory);
-					engine->lucifer->changeDirectory(directory);
+				if (!_engine->_allInRoot) {
+					snprintf(directory, sizeof(directory), "%s/%s/%s", _engine->_gamePath, _engine->_mainplaceName, value);
+					_engine->_lucifer->setDataRoot(directory);
+					_engine->_lucifer->changeDirectory(directory);
 				}
 
 				while (true) {
 					result = stream.getToken(value);
 					if (result < 0) {
-						debugLog->logError("error nella room: %s", mainPlaceName);
+						debugLog->logError("error nella room: %s", _mainPlaceName);
 
 						break;
 					}
@@ -5425,27 +5400,27 @@ int World::parseUniversal(const char *text, int fromMemory) {
 					}
 
 					if (scumm_stricmp(value, "{") != 0) {
-						if (engine->verboseParsing) {
-							debugLog->logError("Dir : %s file: %s", engine->lucifer->api->paths.getCurrentDirectory(), value);
+						if (_engine->_verboseParsing) {
+							debugLog->logError("Dir : %s file: %s", _engine->_lucifer->_api->_paths.getCurrentDirectory(), value);
 						}
 
-						char *cutFile = engine->lucifer->api->paths.replaceExtension(value, engine->scriptExtension);
+						char *cutFile = _engine->_lucifer->_api->_paths.replaceExtension(value, _engine->_scriptExtension);
 
 						snprintf(cutPath, sizeof(cutPath), "%s/%s", directory, cutFile);
-						textTable.addLine(cutPath);
-						engine->cutList->loadFile(this, cutFile, 0, 1);
+						_textTable.addLine(cutPath);
+						_engine->_cutList->loadFile(this, cutFile, 0, 1);
 					}
 				}
 			}
 		} else if (scumm_stricmp(token, "pil_data") == 0) {
-			if (scene) {
-				scene->runScript("bodies_are_absolute", 0);
-				scene->runScript("bodies_are_locked", 0);
+			if (_scene) {
+				_scene->runScript("bodies_are_absolute");
+				_scene->runScript("bodies_are_locked");
 
 				while (true) {
 					result = stream.getToken(value);
 					if (result < 0) {
-						debugLog->logError("error nella room: %s", mainPlaceName);
+						debugLog->logError("error nella room: %s", _mainPlaceName);
 
 						break;
 					}
@@ -5455,25 +5430,25 @@ int World::parseUniversal(const char *text, int fromMemory) {
 					}
 
 					if (scumm_stricmp(value, "{") != 0) {
-						if (engine->verboseParsing) {
+						if (_engine->_verboseParsing) {
 							debugLog->logError("file: %s", value);
 						}
 
-						if (!scene->loadData(value, 0)) {
+						if (!_scene->loadData(value, 0)) {
 							return 0;
 						}
 					}
 				}
 			}
 		} else if (scumm_stricmp(token, "portal_range:") == 0) {
-			stream.readFloat(&portalRange, 0);
-			portalRange = engine->metersToUnits(portalRange);
+			stream.readFloat(&_portalRange, 0);
+			_portalRange = _engine->metersToUnits(_portalRange);
 		} else if (scumm_stricmp(token, "room") == 0) {
-			++engine->progressCounter;
+			++_engine->_progressCounter;
 
 			if (firstRoom) {
-				if (!engine->speechTracingOnlyCutScene) {
-					engine->speech->trace("\n// Hints per room for Main Character\n");
+				if (!_engine->_speechTracingOnlyCutScene) {
+					_engine->_speech->trace("\n// Hints per room for Main Character\n");
 				}
 
 				firstRoom = false;
@@ -5484,36 +5459,36 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			Room *room = static_cast<Room *>(rooms.find(value));
+			Room *room = static_cast<Room *>(_rooms.find(value));
 
 			if (!room) {
-				room = new Room(value);
-				rooms.append(room, nullptr);
+				room = new Room(_engine, value);
+				_rooms.append(room, nullptr);
 			}
 
 			if (!room->parse(this, &stream)) {
 				return 0;
 			}
 		} else if (scumm_stricmp(token, "candlefx_on_lights:") == 0) {
-			if (scene) {
+			if (_scene) {
 				result = stream.getToken(value);
 				if (result < 0) {
-					return debugLog->logError("error nella room: %s", mainPlaceName);
+					return debugLog->logError("error nella room: %s", _mainPlaceName);
 				}
 
-				candleLightSet = scene->newEntitySet(1, value, "createdset", 0, 0);
-				engine->crtRandom.seed(0xC88EE);
+				_candleLightSet = _scene->newEntitySet(1, value, "createdset", 0, 0);
+				_engine->_crtRandom.seed(0xC88EE);
 
-				if (candleLightSet && candleLightSet->liveCount) {
-					candleLightSet->beginIterate(0, nullptr);
-					candleLightRecords = new CandleFxRecord[candleLightSet->liveCount];
+				if (_candleLightSet && _candleLightSet->_liveCount) {
+					_candleLightSet->beginIterate(0, nullptr);
+					_candleLightRecords = new CandleFxRecord[_candleLightSet->_liveCount];
 
-					CandleFxRecord *record = candleLightRecords;
+					CandleFxRecord *record = _candleLightRecords;
 
-					for (Entity *entity = candleLightSet->next(); entity; entity = candleLightSet->next()) {
+					for (Entity *entity = _candleLightSet->next(); entity; entity = _candleLightSet->next()) {
 						entity->playAnim(0, 1);
 						record->mode = 0;
-						entity->getVector(&record->unk10, 2);
+						entity->getVector(&record->lightColor, 2);
 						entity->getVector(&record->position, 0);
 						entity->setFrameCallbacks(2, updateCandleFx, record);
 						++record;
@@ -5521,22 +5496,22 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				}
 			}
 		} else if (scumm_stricmp(token, "candlefx_on_sprites:") == 0) {
-			if (scene) {
+			if (_scene) {
 				result = stream.getToken(value);
 				if (result < 0) {
-					return debugLog->logError("error nella room: %s", mainPlaceName);
+					return debugLog->logError("error nella room: %s", _mainPlaceName);
 				}
 
-				candleSpriteSet = scene->newEntitySet(1, value, "createdset", 0, 0);
-				engine->crtRandom.seed(0x7EABC5);
+				_candleSpriteSet = _scene->newEntitySet(1, value, "createdset", 0, 0);
+				_engine->_crtRandom.seed(0x7EABC5);
 
-				if (candleSpriteSet && candleSpriteSet->liveCount) {
-					candleSpriteSet->beginIterate(0, nullptr);
-					candleSpriteRecords = new CandleFxRecord[candleSpriteSet->liveCount];
+				if (_candleSpriteSet && _candleSpriteSet->_liveCount) {
+					_candleSpriteSet->beginIterate(0, nullptr);
+					_candleSpriteRecords = new CandleFxRecord[_candleSpriteSet->_liveCount];
 
-					CandleFxRecord *record = candleSpriteRecords;
+					CandleFxRecord *record = _candleSpriteRecords;
 
-					for (Entity *entity = candleSpriteSet->next(); entity; entity = candleSpriteSet->next()) {
+					for (Entity *entity = _candleSpriteSet->next(); entity; entity = _candleSpriteSet->next()) {
 						entity->playAnim(0, 1);
 						record->mode = 1;
 						entity->getVector(&record->position, 0);
@@ -5551,38 +5526,38 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				return debugLog->logError("error nella scena");
 			}
 
-			if (!scene) {
+			if (!_scene) {
 				warning("World::parseUniversal(): SavedStateEntities: before ge_MainPlace");
 			} else {
-				savedStateEntities = scene->newEntitySet(1, value, "createdset", 0, 0);
+				_savedStateEntities = _scene->newEntitySet(1, value, "createdset", 0, 0);
 			}
 		} else if (scumm_stricmp(token, "AutoDemoTime:") == 0) {
 			float seconds;
 
 			stream.readFloat(&seconds, 0);
-			attractTimeout = (int)(int64)(seconds * engine->gameTick->ticksPerSecond);
+			_attractTimeout = (int)(int64)(seconds * _engine->_gameTick->_ticksPerSecond);
 		} else if (scumm_stricmp(token, "ShdMaxIntensity:") == 0) {
-			stream.readFloat(&shadowMaxIntensity, 0);
+			stream.readFloat(&_shadowMaxIntensity, 0);
 		} else if (scumm_stricmp(token, "ShdMinIntensity:") == 0) {
-			stream.readFloat(&shadowMinIntensity, 0);
+			stream.readFloat(&_shadowMinIntensity, 0);
 		} else if (scumm_stricmp(token, "startup:") == 0) {
-			startupCode.clear();
+			_startupCode.clear();
 
-			if (!startupCode.compile(&stream, this, nullptr, "end", 3)) {
+			if (!_startupCode.compile(&stream, this, nullptr, "end", 3)) {
 				return debugLog->logError("Error Compiling Code");
 			}
 
-			startupCode.run();
+			_startupCode.run();
 		} else if (scumm_stricmp(token, "runtime:") == 0) {
-			runtimeCode.clear();
+			_runtimeCode.clear();
 
-			if (!runtimeCode.compile(&stream, this, nullptr, "end", 3)) {
+			if (!_runtimeCode.compile(&stream, this, nullptr, "end", 3)) {
 				return debugLog->logError("Error Compiling Code");
 			}
 		} else if (scumm_stricmp(token, "begintime:") == 0) {
-			beginTimeCode.clear();
+			_beginTimeCode.clear();
 
-			if (!beginTimeCode.compile(&stream, this, nullptr, "end", 3)) {
+			if (!_beginTimeCode.compile(&stream, this, nullptr, "end", 3)) {
 				return debugLog->logError("Error Compiling Code");
 			}
 		} else if (scumm_stricmp(token, "ge_MenuInterface") == 0) {
@@ -5591,18 +5566,18 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			menuInterface = new MenuInterface(value);
+			_menuInterface = new MenuInterface(value, _engine);
 
-			if (!menuInterface->parse(this, nullptr, &stream)) {
+			if (!_menuInterface->parse(this, nullptr, &stream)) {
 				return 0;
 			}
 		} else {
-			engine->audioManager->parseKeyword(&stream, token);
+			_engine->_audioManager->parseKeyword(&stream, token);
 		}
 	}
 
-	roomHintText[0] = 0;
-	lastHintText[0] = 0;
+	_roomHintText[0] = 0;
+	_lastHintText[0] = 0;
 	stream.close();
 
 	return 1;
@@ -5610,7 +5585,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 
 void World::updateCandleFx(Entity *entity, void *userData, int frame, int frameCount) {
 	CandleFxRecord *record = static_cast<CandleFxRecord *>(userData);
-	E3d::CrtRandom *random = &g_engine->crtRandom;
+	E3d::CrtRandom *random = &g_engine->_crtRandom;
 	Vec3 jitter(1.0f, 1.0f, 1.0f);
 
 	if (record->mode == 0) {
@@ -5618,9 +5593,9 @@ void World::updateCandleFx(Entity *entity, void *userData, int frame, int frameC
 		Vec3 moved;
 
 		entity->getVector(&record->position, 0);
-		jitter.x = (float)random->next() / 32767.0f - 0.5f;
-		jitter.y = (float)random->next() / 32767.0f - 0.5f;
-		jitter.z = (float)random->next() / 32767.0f - 0.5f;
+		jitter._x = (float)random->next() / 32767.0f - 0.5f;
+		jitter._y = (float)random->next() / 32767.0f - 0.5f;
+		jitter._z = (float)random->next() / 32767.0f - 0.5f;
 		Vec3::scale(&scaled, &jitter, 15.0f);
 		jitter = scaled;
 		Vec3::add(&moved, &jitter, &record->position);
@@ -5628,17 +5603,17 @@ void World::updateCandleFx(Entity *entity, void *userData, int frame, int frameC
 	} else if (record->mode == 1) {
 		Vec3 scaled;
 
-		jitter.x = (float)random->next() / 32767.0f - 0.5f;
-		jitter.y = (float)random->next() / 32767.0f - 0.5f;
-		jitter.z = (float)random->next() / 32767.0f - 0.5f;
+		jitter._x = (float)random->next() / 32767.0f - 0.5f;
+		jitter._y = (float)random->next() / 32767.0f - 0.5f;
+		jitter._z = (float)random->next() / 32767.0f - 0.5f;
 		Vec3::scale(&scaled, &jitter, 12.0f);
 		jitter = scaled;
 
-		float scaleZ = (float)((double)(float)((double)jitter.z * 0.4) + 1.0);
-		float scaleY = (float)((double)(float)((double)jitter.y * 0.015) + 1.0);
-		float scaleX = (float)((double)(float)((double)jitter.x * 0.013) + 1.0);
+		float scaleZ = (float)((double)(float)((double)jitter._z * 0.4) + 1.0);
+		float scaleY = (float)((double)(float)((double)jitter._y * 0.015) + 1.0);
+		float scaleX = (float)((double)(float)((double)jitter._x * 0.013) + 1.0);
 
-		entity->setPosition(scaleX, scaleY, scaleZ, 0);
+		entity->setPosition(scaleX, scaleY, scaleZ);
 	}
 }
 

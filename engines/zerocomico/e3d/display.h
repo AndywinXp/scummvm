@@ -24,6 +24,7 @@
 
 #include "common/rect.h"
 #include "common/scummsys.h"
+#include "graphics/pixelformat.h"
 
 #include "zerocomico/e3d/material.h"
 #include "zerocomico/e3d/scene.h"
@@ -81,38 +82,34 @@ struct DisplayBlock {
 	void *drawObject;
 	void *primarySurface;
 	void *backSurface;
-	int field14;
-	int field18;
 
 	DisplayBlock();
 };
 
 class DisplayBase {
 public:
-	E3dApi *api;
-	int field04;
-	int32 unk0008;
-	int32 width;
-	int32 height;
-	int32 pitch;
-	PixelFormat format;
-	int windowed;
-	int32 unk0054;
-	int closeFlag;
-	int paletteSet;
-	void *lockedSurface;
-	int originOffset;
-	void *window;
-	DisplayBlock block;
+	E3dApi *_api;
+	int32 _width;
+	int32 _height;
+	int32 _pitch;
+	PixelFormat _format;
+	int _windowed;
+	int _closeFlag;
+	int _paletteSet;
+	void *_lockedSurface;
+	int _originOffset;
+	void *_window;
+	DisplayBlock _block;
 
 	DisplayBase();
 
 	virtual ~DisplayBase() {}
 
+	static Graphics::PixelFormat toGraphicsFormat(const PixelFormat &format);
+
 	virtual DisplayBase *stubReturnThis();
 	virtual int setPosition(int x, int y);
 	virtual int present(int flag);
-	virtual void slot3(int a, int b, int c, int d, int e);
 	virtual int blitRect(const uint8 *source, int sourcePitch, int x, int y, int rectWidth, int rectHeight);
 	virtual int clear();
 	virtual void *getFramework(int index);
@@ -124,69 +121,69 @@ public:
 
 class DisplayEx : public DisplayBase {
 public:
-	virtual int setPosition(int x, int y);
-	virtual int present(int flag);
-	virtual void *getFramework(int index);
-	virtual uint8 *lock(int flag);
-	virtual int unlock(int flag);
-	virtual void *getObject(int index);
-	virtual int close();
+	int setPosition(int x, int y) override;
+	int present(int flag) override;
+	void *getFramework(int index) override;
+	uint8 *lock(int flag) override;
+	int unlock(int flag) override;
+	void *getObject(int index) override;
+	int close() override;
 };
 
 struct VideoMode {
-	int32 valid;
-	int32 index;
-	int32 width;
-	int32 height;
-	int32 refreshRate;
+	int32 valid = 0;
+	int32 index = 0;
+	int32 width = 0;
+	int32 height = 0;
+	int32 refreshRate = 0;
 	PixelFormat format;
 };
 
 struct VideoModeTable {
-	int32 count;
-	VideoMode *modes;
+	int32 count = 0;
+	VideoMode *modes = nullptr;
 };
 
 struct DisplayModeRecord {
-	uint32 height;
-	uint32 width;
-	uint32 refreshRate;
-	uint32 bitsPerPixel;
-	uint32 caps2;
-	uint32 pixelFormat[8];
+	uint32 height = 0;
+	uint32 width = 0;
+	uint32 refreshRate = 0;
+	uint32 bitsPerPixel = 0;
+	uint32 caps2 = 0;
+	uint32 pixelFormat[8] = {};
 };
 
 struct AdapterRecord {
-	char name[40];
-	int32 rendererKind;
-	int32 driverIndex;
-	int32 renderDeviceIndex;
-	uint32 renderBitDepths;
-	int hardwareRaster;
-	int hardwareTransform;
-	bool primaryDriver;
+	char name[40] = {};
+	int32 rendererKind = 0;
+	int32 driverIndex = 0;
+	int32 renderDeviceIndex = 0;
+	uint32 renderBitDepths = 0;
+	int hardwareRaster = 0;
+	int hardwareTransform = 0;
+	bool primaryDriver = false;
 	DisplayModeRecord defaultMode;
-	int field498;
-	DisplayModeRecord *modes;
-	uint32 modeCount;
-	int defaultModeIndex;
-	int field4CC;
-	int stereoCapable;
+	int isDefaultDevice = 0;
+	DisplayModeRecord *modes = nullptr;
+	uint32 modeCount = 0;
+	int defaultModeIndex = 0;
+	int windowedPrimary = 0;
+	int stereoCapable = 0;
 };
 
 struct DeviceRecord {
-	char name[256];
-	RenderInterfaceBase *renderInterface;
-	int deviceIndex;
-	int32 modeCount;
-	char **modeStrings;
+	char name[256] = {};
+	RenderInterfaceBase *renderInterface = nullptr;
+	int deviceIndex = 0;
+	int32 modeCount = 0;
+	char **modeStrings = nullptr;
 };
 
 struct DeviceRegistryEntry {
 	ListNode node;
-	char name[512];
-	RenderInterfaceBase *renderInterface;
-	int32 deviceIndex;
+	char name[512] = {};
+	RenderInterfaceBase *renderInterface = nullptr;
+	int32 deviceIndex = 0;
 };
 
 struct RenderGlobals {
@@ -223,36 +220,36 @@ typedef int32 (*DeviceFilterFn)();
 
 class DisplayDevice {
 public:
-	E3dApi *api;
-	void *window;
-	int fullscreen;
-	int stereo;
-	int32 width;
-	int32 height;
-	Common::Rect viewRect;
-	void *drawObject;
-	void *renderObject;
-	HwDevice *renderDevice;
-	void *primarySurface;
-	void *backSurface;
-	void *rightSurface;
-	void *depthSurface;
-	uint8 primaryToken;
-	int depthMemoryFlag;
-	int depthKind;
-	uint32 textureCapsFlags;
-	int32 minTextureWidth;
-	int32 minTextureHeight;
-	int32 maxTextureWidth;
-	int32 maxTextureHeight;
-	uint16 field100;
-	float worldMatrix[16];
-	float viewMatrix[16];
-	float projectionMatrix[16];
-	int32 viewportX;
-	int32 viewportY;
-	int32 viewportWidth;
-	int32 viewportHeight;
+	E3dApi *_api;
+	void *_window;
+	int _fullscreen;
+	int _stereo;
+	int32 _width;
+	int32 _height;
+	Common::Rect _viewRect;
+	void *_drawObject;
+	void *_renderObject;
+	HwDevice *_renderDevice;
+	void *_primarySurface;
+	void *_backSurface;
+	void *_rightSurface;
+	void *_depthSurface;
+	uint8 _primaryToken;
+	int _depthMemoryFlag;
+	int _depthKind;
+	uint32 _textureCapsFlags;
+	int32 _minTextureWidth;
+	int32 _minTextureHeight;
+	int32 _maxTextureWidth;
+	int32 _maxTextureHeight;
+	uint16 _maxTextureBlendStages;
+	float _worldMatrix[16];
+	float _viewMatrix[16];
+	float _projectionMatrix[16];
+	int32 _viewportX;
+	int32 _viewportY;
+	int32 _viewportWidth;
+	int32 _viewportHeight;
 
 	DisplayDevice(E3dApi *apiPointer);
 
@@ -273,19 +270,19 @@ public:
 
 class DeviceList {
 public:
-	E3dApi *api;
-	List registry;
-	List records;
-	int32 renderDeviceCount;
-	int32 deviceModeCount;
-	AdapterRecord *deviceModeTable;
-	int selectedDeviceIndex;
-	RenderInterfaceBase *selectedRenderInterface;
-	int32 renderDevicesSeen;
-	DeviceFilterFn enumerateCallback;
-	AdapterRecord adapters[20];
-	DeviceRecord deviceRecordTable[64];
-	char *deviceNames[65];
+	E3dApi *_api;
+	List _registry;
+	List _records;
+	int32 _renderDeviceCount;
+	int32 _deviceModeCount;
+	AdapterRecord *_deviceModeTable;
+	int _selectedDeviceIndex;
+	RenderInterfaceBase *_selectedRenderInterface;
+	int32 _renderDevicesSeen;
+	DeviceFilterFn _enumerateCallback;
+	AdapterRecord _adapters[20];
+	DeviceRecord _deviceRecordTable[64];
+	char *_deviceNames[65];
 
 	DeviceList();
 
@@ -296,7 +293,7 @@ public:
 	int enumerate();
 	char selectByName(char *name);
 	DisplayModeRecord *findMode(int width, int height, int bits);
-	static int compareModes(const void *a, const void *b);
+	static int compareModes(const void *left, const void *right);
 	int32 enumerateDevices(DeviceFilterFn callback);
 	int deviceCallback(int driverIndex);
 	int modeCallback(const DisplayModeRecord *description, DisplayModeRecord **modes, uint32 *modeCount);
@@ -309,8 +306,8 @@ public:
 
 class DisplayDriver {
 public:
-	E3dApi *api;
-	int kind;
+	E3dApi *_api;
+	int _kind;
 
 	DisplayDriver(E3dApi *apiPointer, const char *driverString);
 
@@ -324,20 +321,20 @@ public:
 
 class DisplayFramework {
 public:
-	E3dApi *api;
-	RenderGlobals renderGlobals;
-	HwDeviceFactory *hwDeviceFactory;
-	uint32 frameworkFlags;
-	void *predefinedWindow;
-	void *displayWindow;
-	Common::Rect windowRect;
+	E3dApi *_api;
+	RenderGlobals _renderGlobals;
+	HwDeviceFactory *_hwDeviceFactory;
+	uint32 _frameworkFlags;
+	void *_predefinedWindow;
+	void *_displayWindow;
+	Common::Rect _windowRect;
 	int32 (DisplayFramework::*displayReleaseFunction)();
-	int legacyDisplayFlags;
-	int backBufferCount;
-	int activeDisplayObject;
-	int applicationActive;
-	DisplayBase *lastOpenedDisplay;
-	void (*windowMessageHook)(void *window, uint32 message, int parameter, uint32 extra);
+	int _legacyDisplayFlags;
+	int _backBufferCount;
+	int _activeDisplayObject;
+	int _applicationActive;
+	DisplayBase *_lastOpenedDisplay;
+	void (*_windowMessageHook)(void *window, uint32 message, int parameter, uint32 extra);
 
 	DisplayFramework();
 

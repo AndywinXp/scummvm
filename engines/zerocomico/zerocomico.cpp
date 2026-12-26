@@ -33,6 +33,7 @@
 #include "common/path.h"
 #include "common/savefile.h"
 #include "common/stream.h"
+#include "common/str.h"
 #include "common/system.h"
 #include "common/textconsole.h"
 #include "common/ustr.h"
@@ -49,38 +50,36 @@
 
 namespace ZeroComico {
 
-namespace {
+static const char *const kExeName = "Zero Comico.exe";
+static const int kGameDirDepth = 5;
+static const int kProgressBarPeriod = 400;
+static const float kProgressBarImageWidth = 800.0f;
+static const int kProgressBarImageHeight = 22;
+static const float kProgressBarTopRatio = 0.96329999f;
+static const int kMainplaceCount = 6;
+static const int kControlMain = 0;
+static const int kControlSecondary = 1;
+static const uint32 kRoomRandomSeed = 123456;
+static const uint kFrameLimit = 60;
+static const int kResolutionDefault = 1;
+static const int kResolutionNative = 3;
+static const int32 kNativeMinWidth = 640;
+static const int32 kNativeMinHeight = 480;
+static const uint32 kNativeResizeDelay = 150;
 
-const char *const kExeName = "Zero Comico.exe";
-const int kGameDirDepth = 5;
-const int kProgressBarPeriod = 400;
-const float kProgressBarImageWidth = 800.0f;
-const int kProgressBarImageHeight = 22;
-const float kProgressBarTopRatio = 0.96329999f;
-const int kMainplaceCount = 6;
-const int kControlMain = 0;
-const int kControlSecondary = 1;
-const uint32 kRoomRandomSeed = 123456;
-const uint kFrameLimit = 60;
-const int kResolutionDefault = 1;
-const int kResolutionNative = 3;
-const int32 kNativeMinWidth = 640;
-const int32 kNativeMinHeight = 480;
-const uint32 kNativeResizeDelay = 150;
-
-const char *const mainplaceNames[] = { "Mp0", "Mp1", "Mp2", "Mp3", "Mp4", "Mp5", nullptr };
-const char *const loadListSceneRoomChar[] = { "scene", "room", "char", nullptr };
-const char *const loadListEventsCamera[] = { "events.gsc", "camera.gsc", nullptr };
-const char *const loadListDialogPuzzle[] = { "dialog", "puzzle", nullptr };
+static const char *const mainplaceNames[] = { "Mp0", "Mp1", "Mp2", "Mp3", "Mp4", "Mp5", nullptr };
+static const char *const loadListSceneRoomChar[] = { "scene", "room", "char", nullptr };
+static const char *const loadListEventsCamera[] = { "events.gsc", "camera.gsc", nullptr };
+static const char *const loadListDialogPuzzle[] = { "dialog", "puzzle", nullptr };
 
 struct Resolution {
 	int32 width;
 	int32 height;
 };
 
-const Resolution kResolutions[] = { { 640, 480 }, { 800, 600 }, { 1024, 768 } };
+static const Resolution kResolutions[] = { { 640, 480 }, { 800, 600 }, { 1024, 768 } };
 
-int32 wallClockSeconds() {
+int32 ZeroComicoEngine::wallClockSeconds() {
 	TimeDate now;
 
 	g_system->getTimeAndDate(now);
@@ -99,147 +98,129 @@ int32 wallClockSeconds() {
 	return ((days * 24 + now.tm_hour) * 60 + now.tm_min) * 60 + now.tm_sec;
 }
 
-} // End of anonymous namespace
-
 ZeroComicoEngine *g_engine;
 
 ZeroComicoEngine::ZeroComicoEngine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(syst),
-	_gameDescription(gameDesc), _randomSource("ZeroComico") {
+	_gameDescription(gameDesc), _randomSource("ZeroComico"), _world(this), _console(this), _debugConsole(this) {
 	g_engine = this;
 	_e3d = nullptr;
 	_hwFactory = nullptr;
 	_progressBarDeadline = 0;
 	_progressBarRunning = false;
-	lastCharCode = 0;
-	lastKeyCode = 0;
-	currentFilm = nullptr;
+	_lastCharCode = 0;
+	_lastKeyCode = 0;
+	_currentFilm = nullptr;
 	_startWidth = 0;
 	_startHeight = 0;
 	_nativeResolution = false;
-	mainplaceSelection = 0;
-	resolutionSelection = 0;
-	audioDisabled = 0;
-	gameStartFlag = 0;
-	gameFlagCleared = 0;
-	gameFinished = 0;
-	shutdownStarted = 0;
-	audioSystemOpen = 0;
-	debugLogFlags = 0;
-	toolPointerEntity = nullptr;
-	overlayFontSmall = nullptr;
-	overlayFontLarge = nullptr;
-	vec3TextBuffer[0] = 0;
-	unk0 = 0;
-	creditsTextTable = nullptr;
-	creditsLine[0] = 0;
-	creditsLineIndex = 0;
-	creditsHold = 0;
-	creditsFrameCount = 0;
-	secondConsoleActive = 0;
-	ifMenuIfaceVariable = nullptr;
-	ifEscVariable = nullptr;
-	moveRecFileName[0] = 0;
-	moveRecCharacterName[0] = 0;
-	memset(unk2ADC, 0, sizeof(unk2ADC));
-	unk2CF8 = 0;
-	startTime = 0;
-	inputRecordMode = 0;
-	memset(unk2D04, 0, sizeof(unk2D04));
-	toolMode = 0;
-	speechTracing = 0;
-	speechTracingOnlyCutScene = 0;
-	speechTestMode = 0;
-	speechEnumeration = 0;
-	skipPressed = 0;
-	mouseX = 0;
-	mouseY = 0;
-	mouseButtonA = 0;
-	mouseButtonB = 0;
-	attractIdleTicks = 0;
-	loopPauseOverride = 0;
-	unk2D40 = 0;
-	unk2D44 = 0;
-	unk2D48 = 0;
-	unk2D4C = 0;
-	doorSequenceRunning = 0;
-	unk2D54 = 0;
-	memset(unk2D58, 0, sizeof(unk2D58));
-	gamePath[0] = 0;
-	mainplaceName[0] = 0;
-	startDirectory[0] = 0;
-	allInRoot = 0;
-	mainplaceChangePending = 0;
-	pendingMainplaceName[0] = 0;
-	skipSceneLoad = 0;
-	cameraModeLocked = 0;
-	unk3D7C = 0;
-	topCameraHeight = 0.0f;
-	unk3D90 = 0;
-	portalsEnabled = 0;
-	memset(unk3D98, 0, sizeof(unk3D98));
-	spotCameraHeight = 0.0f;
-	spotCameraDistance = 0.0f;
-	spotCameraArg2 = 0.0f;
-	spotCameraArg5 = 0.0f;
-	spotCameraArg4 = 0.0f;
-	unk3DBC = 0;
-	unk3DC0 = 0;
-	busyThisTick = 0;
-	scriptExtension[0] = 0;
-	unk3DF0 = 0;
-	nextMpCodeText[0] = 0;
-	interfaceDisabled = 0;
-	statusMessage[0] = 0;
-	statusMessageFrames = 0;
-	progressCounter = 0;
-	progressTotal = 0;
-	progressShown = 0;
-	progressStop = 0;
-	combatMusicDisabled = 0;
-	configWriteTime = 0;
-	timerLogEnabled = 0;
-	timerLogTime = 0;
-	verboseParsing = 0;
-	fixCameraEnabled = 0;
-	ticksPerSecond = 0.0f;
-	memset(lastWallEdge, 0, sizeof(lastWallEdge));
-	lookAtDefaultForward = Vec3(0.0f, 0.0f, -100.0f);
-	lookAtDefaultEyeOffset = Vec3(0.0f, 100.0f, 0.0f);
-	globalScaling = 0.0f;
-	globalScalingInverse = 0.0f;
+	_mainplaceSelection = 0;
+	_resolutionSelection = 0;
+	_audioDisabled = 0;
+	_gameStartFlag = 0;
+	_gameFlagCleared = 0;
+	_gameFinished = 0;
+	_shutdownStarted = 0;
+	_audioSystemOpen = 0;
+	_debugLogFlags = 0;
+	_toolPointerEntity = nullptr;
+	_overlayFontSmall = nullptr;
+	_overlayFontLarge = nullptr;
+	_vec3TextBuffer[0] = 0;
+	_creditsTextColor = 0;
+	_creditsTextTable = nullptr;
+	_creditsLine[0] = 0;
+	_creditsLineIndex = 0;
+	_creditsHold = 0;
+	_creditsFrameCount = 0;
+	_secondConsoleActive = 0;
+	_ifMenuIfaceVariable = nullptr;
+	_ifEscVariable = nullptr;
+	_moveRecFileName[0] = 0;
+	_moveRecCharacterName[0] = 0;
+	_startTime = 0;
+	_inputRecordMode = 0;
+	_toolMode = 0;
+	_speechTracing = 0;
+	_speechTracingOnlyCutScene = 0;
+	_speechTestMode = 0;
+	_speechEnumeration = 0;
+	_skipPressed = 0;
+	_mouseX = 0;
+	_mouseY = 0;
+	_mouseButtonLeft = 0;
+	_mouseButtonRight = 0;
+	_attractIdleTicks = 0;
+	_loopPauseOverride = 0;
+	_doorSequenceRunning = 0;
+	_gamePath[0] = 0;
+	_mainplaceName[0] = 0;
+	_startDirectory[0] = 0;
+	_allInRoot = 0;
+	_mainplaceChangePending = 0;
+	_pendingMainplaceName[0] = 0;
+	_skipSceneLoad = 0;
+	_cameraModeLocked = 0;
+	_topCameraHeight = 0.0f;
+	_portalsEnabled = 0;
+	_spotCameraHeight = 0.0f;
+	_spotCameraDistance = 0.0f;
+	_spotCameraRaise = 0.0f;
+	_spotCameraSmoothing = 0.0f;
+	_spotCameraPullback = 0.0f;
+	_busyThisTick = 0;
+	_scriptExtension[0] = 0;
+	_nextMpCodeText[0] = 0;
+	_interfaceDisabled = 0;
+	_statusMessage[0] = 0;
+	_statusMessageFrames = 0;
+	_progressCounter = 0;
+	_progressTotal = 0;
+	_progressShown = 0;
+	_progressStop = 0;
+	_combatMusicDisabled = 0;
+	_configWriteTime = 0;
+	_timerLogEnabled = 0;
+	_timerLogTime = 0;
+	_verboseParsing = 0;
+	_fixCameraEnabled = 0;
+	_ticksPerSecond = 0.0f;
+	memset(_lastWallEdge, 0, sizeof(_lastWallEdge));
+	_lookAtDefaultForward = Vec3(0.0f, 0.0f, -100.0f);
+	_lookAtDefaultEyeOffset = Vec3(0.0f, 100.0f, 0.0f);
+	_globalScaling = 0.0f;
+	_globalScalingInverse = 0.0f;
 
 	createServices();
 
-	skipPressed = 0;
-	globalScaling = 0.55000001f;
-	globalScalingInverse = 1.0f / globalScaling;
-	world.clear();
-	mainplaceChangePending = 0;
-	pendingMainplaceName[0] = 0;
-	fatalExitRequested = 0;
-	Common::strlcpy(nextMpCodeText, "", sizeof(nextMpCodeText));
-	loadState = 0;
-	Common::strlcpy(pendingSaveFileName, "", sizeof(pendingSaveFileName));
+	_skipPressed = 0;
+	_globalScaling = 0.55000001f;
+	_globalScalingInverse = 1.0f / _globalScaling;
+	_world.clear();
+	_mainplaceChangePending = 0;
+	_pendingMainplaceName[0] = 0;
+	_fatalExitRequested = 0;
+	Common::strlcpy(_nextMpCodeText, "", sizeof(_nextMpCodeText));
+	_loadState = 0;
+	Common::strlcpy(_pendingSaveFileName, "", sizeof(_pendingSaveFileName));
 	reset();
-	loadSlotRequested = 0;
-	saveSlotRequested = 0;
-	saveSlotIndex = 0;
-	combatMusicActive = 0;
-	memset(unk47CC, 0, sizeof(unk47CC));
-	cutRunningPrevTick = 0;
-	cutRunningThisTick = 0;
-	audioEnabled = 1;
-	audioDeviceIndex = 0;
-	audioQuality = 0;
-	videoDeviceIndex = 0;
-	videoResolutionIndex = -1;
-	shadowsType = 1;
-	antialiasSetting = 0;
-	shadowsQuality = 1;
-	consoleEnabled = 0;
-	aviFromCd = 1;
-	musicVolumeSetting = 25;
-	runningCut = 0;
+	_loadSlotRequested = 0;
+	_saveSlotRequested = 0;
+	_saveSlotIndex = 0;
+	_combatMusicActive = 0;
+	_cutRunningPrevTick = 0;
+	_cutRunningThisTick = 0;
+	_audioEnabled = 1;
+	_audioDeviceIndex = 0;
+	_audioQuality = 0;
+	_videoDeviceIndex = 0;
+	_videoResolutionIndex = -1;
+	_shadowsType = 1;
+	_antialiasSetting = 0;
+	_shadowsQuality = 1;
+	_consoleEnabled = 0;
+	_aviFromCd = 1;
+	_musicVolumeSetting = 25;
+	_runningCut = 0;
 	initTicksPerSecond();
 }
 
@@ -256,67 +237,66 @@ ZeroComicoEngine::~ZeroComicoEngine() {
 }
 
 void ZeroComicoEngine::createServices() {
-	lucifer = new Lucifer(this);
-	scriptEngine = new ScriptEngine(this);
-	keyInput = new KeyInput(this);
-	frameTiming = new FrameTiming(this);
-	debugLog = new DebugLog(this);
-	gameTick = new GameTick(this);
-	gameTick->ticksPerSecond = 70.0f;
-	cutList = new CutList();
-	speech = new Speech(this);
-	interfaceSpan = new InterfaceSpan(this);
-	textOverlay = new TextOverlay(this);
-	textOverlay->logLineSeconds = 0.8f;
-	saveGame = new SaveGame(this);
-	saveManager = new SaveManager(this);
-	characterCombat = new CharacterCombat(this);
-	cameraSystem = new CameraSystem(this);
-	display = new Display(this);
-	textContext = new TextStreamContext(this);
-	soundDriver = new SoundDriver();
-	audioManager = new AudioManager();
-	audioManager->engine = this;
-	audioManager->driver = soundDriver;
+	_lucifer = new Lucifer(this);
+	_scriptEngine = new ScriptEngine(this);
+	_keyInput = new KeyInput(this);
+	_frameTiming = new FrameTiming(this);
+	_debugLog = new DebugLog(this);
+	_gameTick = new GameTick(this);
+	_gameTick->_ticksPerSecond = 70.0f;
+	_cutList = new CutList(this);
+	_speech = new Speech(this);
+	_interfaceSpan = new InterfaceSpan(this);
+	_textOverlay = new TextOverlay(this);
+	_textOverlay->_logLineSeconds = 0.8f;
+	_saveGame = new SaveGame(this);
+	_saveManager = new SaveManager(this);
+	_characterCombat = new CharacterCombat(this);
+	_cameraSystem = new CameraSystem(this);
+	_display = new Display(this);
+	_textContext = new TextStreamContext(this);
+	_soundDriver = new SoundDriver();
+	_audioManager = new AudioManager(this);
+	_audioManager->_driver = _soundDriver;
 }
 
 void ZeroComicoEngine::destroyServices() {
-	delete audioManager;
-	audioManager = nullptr;
-	delete soundDriver;
-	soundDriver = nullptr;
-	delete textContext;
-	textContext = nullptr;
-	delete display;
-	display = nullptr;
-	delete cameraSystem;
-	cameraSystem = nullptr;
-	delete characterCombat;
-	characterCombat = nullptr;
-	delete saveManager;
-	saveManager = nullptr;
-	delete saveGame;
-	saveGame = nullptr;
-	delete textOverlay;
-	textOverlay = nullptr;
-	delete interfaceSpan;
-	interfaceSpan = nullptr;
-	delete speech;
-	speech = nullptr;
-	delete cutList;
-	cutList = nullptr;
-	delete gameTick;
-	gameTick = nullptr;
-	delete debugLog;
-	debugLog = nullptr;
-	delete frameTiming;
-	frameTiming = nullptr;
-	delete keyInput;
-	keyInput = nullptr;
-	delete scriptEngine;
-	scriptEngine = nullptr;
-	delete lucifer;
-	lucifer = nullptr;
+	delete _audioManager;
+	_audioManager = nullptr;
+	delete _soundDriver;
+	_soundDriver = nullptr;
+	delete _textContext;
+	_textContext = nullptr;
+	delete _display;
+	_display = nullptr;
+	delete _cameraSystem;
+	_cameraSystem = nullptr;
+	delete _characterCombat;
+	_characterCombat = nullptr;
+	delete _saveManager;
+	_saveManager = nullptr;
+	delete _saveGame;
+	_saveGame = nullptr;
+	delete _textOverlay;
+	_textOverlay = nullptr;
+	delete _interfaceSpan;
+	_interfaceSpan = nullptr;
+	delete _speech;
+	_speech = nullptr;
+	delete _cutList;
+	_cutList = nullptr;
+	delete _gameTick;
+	_gameTick = nullptr;
+	delete _debugLog;
+	_debugLog = nullptr;
+	delete _frameTiming;
+	_frameTiming = nullptr;
+	delete _keyInput;
+	_keyInput = nullptr;
+	delete _scriptEngine;
+	_scriptEngine = nullptr;
+	delete _lucifer;
+	_lucifer = nullptr;
 }
 
 uint32 ZeroComicoEngine::getFeatures() const {
@@ -381,39 +361,39 @@ void ZeroComicoEngine::addSearchDirectories(const Common::FSNode &baseDir) {
 
 void ZeroComicoEngine::readLauncherOptions() {
 	if (ConfMan.hasKey("resolution")) {
-		resolutionSelection = ConfMan.getInt("resolution");
+		_resolutionSelection = ConfMan.getInt("resolution");
 	} else {
-		resolutionSelection = kResolutionDefault;
+		_resolutionSelection = kResolutionDefault;
 	}
 
-	if (resolutionSelection < 0 || resolutionSelection > kResolutionNative) {
-		warning("ZeroComicoEngine::readLauncherOptions(): resolution %d is out of range", resolutionSelection);
-		resolutionSelection = kResolutionDefault;
+	if (_resolutionSelection < 0 || _resolutionSelection > kResolutionNative) {
+		warning("ZeroComicoEngine::readLauncherOptions(): resolution %d is out of range", _resolutionSelection);
+		_resolutionSelection = kResolutionDefault;
 	}
 
 	if (ConfMan.hasKey("audio_quality")) {
-		audioQuality = ConfMan.getInt("audio_quality");
+		_audioQuality = ConfMan.getInt("audio_quality");
 	}
 
-	if (audioQuality < 0 || audioQuality > 2) {
-		warning("ZeroComicoEngine::readLauncherOptions(): audio quality %d is out of range", audioQuality);
-		audioQuality = 0;
+	if (_audioQuality < 0 || _audioQuality > 2) {
+		warning("ZeroComicoEngine::readLauncherOptions(): audio quality %d is out of range", _audioQuality);
+		_audioQuality = 0;
 	}
 
 	if (ConfMan.hasKey("audio_enabled")) {
-		audioDisabled = ConfMan.getBool("audio_enabled") ? 0 : 1;
+		_audioDisabled = ConfMan.getBool("audio_enabled") ? 0 : 1;
 	}
 
 	if (ConfMan.hasKey("shadows_type")) {
-		shadowsType = ConfMan.getInt("shadows_type");
+		_shadowsType = ConfMan.getInt("shadows_type");
 	}
 
 	if (ConfMan.hasKey("shadows_quality")) {
-		shadowsQuality = ConfMan.getInt("shadows_quality");
+		_shadowsQuality = ConfMan.getInt("shadows_quality");
 	}
 
 	if (ConfMan.hasKey("music_volume")) {
-		musicVolumeSetting = ConfMan.getInt("music_volume");
+		_musicVolumeSetting = ConfMan.getInt("music_volume");
 	}
 }
 
@@ -447,8 +427,8 @@ Common::SeekableReadStream *ZeroComicoEngine::openTextFile(const char *name) {
 		}
 	}
 
-	if (lucifer && lucifer->api && !lucifer->api->paths.currentDirectory.empty() && !path.empty() && path[0] != '/') {
-		Common::String directory(lucifer->api->paths.currentDirectory);
+	if (_lucifer && _lucifer->_api && !_lucifer->_api->_paths._currentDirectory.empty() && !path.empty() && path[0] != '/') {
+		Common::String directory(_lucifer->_api->_paths._currentDirectory);
 
 		for (uint i = 0; i < directory.size(); i++) {
 			if (directory[i] == '\\') {
@@ -487,9 +467,9 @@ Common::Error ZeroComicoEngine::run() {
 		return Common::Error(Common::kUnsupportedColorMode, "No renderer available");
 	}
 
-	int fixedResolution = resolutionSelection;
+	int fixedResolution = _resolutionSelection;
 
-	if (resolutionSelection == kResolutionNative) {
+	if (_resolutionSelection == kResolutionNative) {
 		int32 overlayWidth = g_system->getOverlayWidth();
 		int32 overlayHeight = g_system->getOverlayHeight();
 
@@ -533,21 +513,21 @@ Common::Error ZeroComicoEngine::run() {
 	}
 
 	_e3d = new E3d::E3dApi();
-	_e3d->displayFramework.hwDeviceFactory = _hwFactory;
-	lucifer->api = _e3d;
+	_e3d->_displayFramework._hwDeviceFactory = _hwFactory;
+	_lucifer->_api = _e3d;
 	_startWidth = width;
 	_startHeight = height;
 
-	setDebugger(new Console());
+	setDebugger(new Console(this));
 
 	int saveSlot = ConfMan.getInt("save_slot");
 
 	if (saveSlot != -1) {
-		(void)loadGameState(saveSlot);
+		loadGameState(saveSlot);
 	}
 
-	debugLog->fatalExitHandler = faultHandler;
-	lucifer->loadEngine();
+	_debugLog->_fatalExitHandler = faultHandler;
+	_lucifer->loadEngine();
 	runGame();
 
 	return Common::kNoError;
@@ -562,7 +542,7 @@ Common::String ZeroComicoEngine::getSaveStateName(int slot) const {
 }
 
 bool ZeroComicoEngine::canSaveGameStateCurrently(Common::U32String *msg) {
-	if (busyThisTick) {
+	if (_busyThisTick) {
 		if (msg) {
 			*msg = Common::U32String("Can't save now!");
 		}
@@ -570,11 +550,11 @@ bool ZeroComicoEngine::canSaveGameStateCurrently(Common::U32String *msg) {
 		return false;
 	}
 
-	return saveManager->isStateStable();
+	return _saveManager->isStateStable();
 }
 
 bool ZeroComicoEngine::canLoadGameStateCurrently(Common::U32String *msg) {
-	return saveManager->isStateStable();
+	return _saveManager->isStateStable();
 }
 
 Common::Error ZeroComicoEngine::saveGameState(int slot, const Common::String &desc, bool isAutosave) {
@@ -582,17 +562,17 @@ Common::Error ZeroComicoEngine::saveGameState(int slot, const Common::String &de
 		return Common::kWritingFailed;
 	}
 
-	if (!saveGame->save(getSaveStateName(slot).c_str())) {
+	if (!_saveGame->save(getSaveStateName(slot).c_str())) {
 		return Common::kWritingFailed;
 	}
 
-	saveGame->saveScreenSnapshot(slot);
+	_saveGame->saveScreenSnapshot(slot);
 
 	return Common::kNoError;
 }
 
 Common::Error ZeroComicoEngine::loadGameState(int slot) {
-	if (!saveManager->requestLoad(slot)) {
+	if (!_saveManager->requestLoad(slot)) {
 		return Common::kReadingFailed;
 	}
 
@@ -600,59 +580,59 @@ Common::Error ZeroComicoEngine::loadGameState(int slot) {
 }
 
 float ZeroComicoEngine::metersToUnits(float meters) {
-	return meters * 100.0f * globalScalingInverse;
+	return meters * 100.0f * _globalScalingInverse;
 }
 
 float ZeroComicoEngine::frand() {
-	return (float)crtRandom.nextScaled(0.00003051944088384301);
+	return (float)_crtRandom.nextScaled(0.00003051944088384301);
 }
 
 void ZeroComicoEngine::initTicksPerSecond() {
-	ticksPerSecond = gameTick->ticksPerSecond;
+	_ticksPerSecond = _gameTick->_ticksPerSecond;
 }
 
 void ZeroComicoEngine::runGame() {
-	textOverlay->logLineSeconds = 2.5f;
-	Common::strlcpy(gamePath, "/", sizeof(gamePath));
-	Common::strlcpy(startDirectory, lucifer->api->paths.getCurrentDirectory(), sizeof(startDirectory));
-	startTime = wallClockSeconds();
-	keyInput->initActionTable();
+	_textOverlay->_logLineSeconds = 2.5f;
+	Common::strlcpy(_gamePath, "/", sizeof(_gamePath));
+	Common::strlcpy(_startDirectory, _lucifer->_api->_paths.getCurrentDirectory(), sizeof(_startDirectory));
+	_startTime = wallClockSeconds();
+	_keyInput->initActionTable();
 	readConfig("Config.gsc", 0);
 	readLauncherOptions();
 
 	for (int i = 0; mainplaceNames[i]; ++i) {
-		if (scumm_stricmp(mainplaceName, mainplaceNames[i]) == 0) {
-			mainplaceSelection = i;
+		if (scumm_stricmp(_mainplaceName, mainplaceNames[i]) == 0) {
+			_mainplaceSelection = i;
 		}
 	}
 
 	if (ConfMan.hasKey("chapter")) {
-		mainplaceSelection = ConfMan.getInt("chapter");
+		_mainplaceSelection = ConfMan.getInt("chapter");
 
-		if (mainplaceSelection < 0 || mainplaceSelection >= kMainplaceCount) {
-			warning("ZeroComicoEngine::runGame(): chapter %d is out of range", mainplaceSelection);
-			mainplaceSelection = 0;
+		if (_mainplaceSelection < 0 || _mainplaceSelection >= kMainplaceCount) {
+			warning("ZeroComicoEngine::runGame(): chapter %d is out of range", _mainplaceSelection);
+			_mainplaceSelection = 0;
 		}
 	}
 
 	if (!initEngine()) {
-		lucifer->closeDisplay();
-		debugLog->fatalError("Error initializing the Game Engine");
+		_lucifer->closeDisplay();
+		_debugLog->fatalError("Error initializing the Game Engine");
 	}
 
 	writeConfig();
-	configWriteTime = wallClockSeconds();
-	Common::strlcpy(scriptExtension, ".isc", sizeof(scriptExtension));
+	_configWriteTime = wallClockSeconds();
+	Common::strlcpy(_scriptExtension, ".isc", sizeof(_scriptExtension));
 	runMainplaces();
 	shutdown();
-	debugLog->logError("----------------------------------- end game engine");
+	_debugLog->logError("----------------------------------- end game engine");
 }
 
 void ZeroComicoEngine::startProgressBar() {
-	progressStop = 0;
+	_progressStop = 0;
 	_progressBarRunning = true;
 	_progressBarDeadline = g_system->getMillis() + kProgressBarPeriod;
-	_e3d->progressHook = ZeroComicoEngine::progressHook;
+	_e3d->_progressHook = ZeroComicoEngine::progressHook;
 }
 
 void ZeroComicoEngine::progressHook() {
@@ -664,9 +644,9 @@ void ZeroComicoEngine::updateProgressBar() {
 		return;
 	}
 
-	if (progressStop) {
+	if (_progressStop) {
 		_progressBarRunning = false;
-		_e3d->progressHook = nullptr;
+		_e3d->_progressHook = nullptr;
 
 		return;
 	}
@@ -679,44 +659,44 @@ void ZeroComicoEngine::updateProgressBar() {
 
 	_progressBarDeadline = now + kProgressBarPeriod;
 
-	if (progressCounter) {
-		int32 current = progressCounter;
+	if (_progressCounter) {
+		int32 current = _progressCounter;
 
-		if (current > progressTotal) {
-			current = progressTotal;
+		if (current > _progressTotal) {
+			current = _progressTotal;
 		}
 
-		GameImage *image = world.progressBarImage;
+		GameImage *image = _world._progressBarImage;
 
-		if (image && current <= progressTotal) {
-			if (progressTotal == 0) {
+		if (image && current <= _progressTotal) {
+			if (_progressTotal == 0) {
 				warning("ZeroComicoEngine::updateProgressBar(): progress total is zero");
 
 				return;
 			}
 
-			if (current == progressTotal) {
-				progressStop = 1;
+			if (current == _progressTotal) {
+				_progressStop = 1;
 			}
 
-			float shown = (float)progressShown;
-			float shownFraction = (float)(shown / (double)progressTotal);
-			float currentFraction = (float)((double)current / (double)progressTotal);
+			float shown = (float)_progressShown;
+			float shownFraction = (float)(shown / (double)_progressTotal);
+			float currentFraction = (float)((double)current / (double)_progressTotal);
 			int left = (int)(int64)floor(shownFraction * kProgressBarImageWidth);
 			int right = (int)(int64)ceil(currentFraction * kProgressBarImageWidth);
-			int barLeft = (int)(int64)floor((double)(int)(int64)((float)lucifer->displayWidth * shownFraction));
-			int barTop = (int)(int64)((float)lucifer->displayHeight * kProgressBarTopRatio);
-			int barRight = (int)(int64)ceil((double)(int)(int64)((float)lucifer->displayWidth * currentFraction));
-			int barBottom = lucifer->displayHeight;
+			int barLeft = (int)(int64)floor((double)(int)(int64)((float)_lucifer->_displayWidth * shownFraction));
+			int barTop = (int)(int64)((float)_lucifer->_displayHeight * kProgressBarTopRatio);
+			int barRight = (int)(int64)ceil((double)(int)(int64)((float)_lucifer->_displayWidth * currentFraction));
+			int barBottom = _lucifer->_displayHeight;
 
 			image->setRect(left, 0, right, kProgressBarImageHeight, 1);
 			image->setRect(barLeft, barTop, barRight, barBottom, 0);
 			image->blit(0);
-			lucifer->presentDisplay();
+			_lucifer->presentDisplay();
 			image->blit(0);
-			lucifer->presentDisplay();
-			lucifer->pumpEvents();
-			progressShown = current;
+			_lucifer->presentDisplay();
+			_lucifer->pumpEvents();
+			_progressShown = current;
 		}
 	}
 }
@@ -728,44 +708,44 @@ void ZeroComicoEngine::pollNativeResize() {
 
 	_e3d->updateWindowSize();
 
-	if (!_e3d->screenChangePending || g_system->getMillis() < _e3d->screenChangeTime + kNativeResizeDelay) {
+	if (!_e3d->_screenChangePending || g_system->getMillis() < _e3d->_screenChangeTime + kNativeResizeDelay) {
 		return;
 	}
 
 	int32 width;
 	int32 height;
 
-	fitNativeSize(_e3d->screenWidth, _e3d->screenHeight, &width, &height);
+	fitNativeSize(_e3d->_screenWidth, _e3d->_screenHeight, &width, &height);
 
-	if (width == lucifer->displayWidth && height == lucifer->displayHeight) {
-		_e3d->screenChangePending = false;
+	if (width == _lucifer->_displayWidth && height == _lucifer->_displayHeight) {
+		_e3d->_screenChangePending = false;
 
 		return;
 	}
 
-	if (keyInput->gamePaused || !saveManager->isResizeSafe()) {
+	if (_keyInput->_gamePaused || !_saveManager->isResizeSafe()) {
 		return;
 	}
 
-	_e3d->screenChangePending = false;
+	_e3d->_screenChangePending = false;
 	rebuildDisplay(width, height);
 }
 
 void ZeroComicoEngine::rebuildDisplay(int32 width, int32 height) {
-	int32 oldWidth = lucifer->displayWidth;
-	int32 oldHeight = lucifer->displayHeight;
+	int32 oldWidth = _lucifer->_displayWidth;
+	int32 oldHeight = _lucifer->_displayHeight;
 
-	if (!lucifer->resizeDisplay(width, height)) {
+	if (!_lucifer->resizeDisplay(width, height)) {
 		warning("ZeroComicoEngine::rebuildDisplay(): the display cannot be resized to %d x %d", width, height);
 
 		return;
 	}
 
-	for (NamedNode *node = imageList.first; node; node = node->next) {
+	for (NamedNode *node = _imageList._first; node; node = node->_next) {
 		static_cast<GameImage *>(node)->resizeToDisplay(oldWidth, oldHeight);
 	}
 
-	GameImage *worldImages[3] = { world.progressBarImage, world.showImage, world.cdWarningImage };
+	GameImage *worldImages[3] = { _world._progressBarImage, _world._showImage, _world._cdWarningImage };
 
 	for (int i = 0; i < 3; ++i) {
 		if (worldImages[i]) {
@@ -773,30 +753,30 @@ void ZeroComicoEngine::rebuildDisplay(int32 width, int32 height) {
 		}
 	}
 
-	if (scriptEngine->fixedImageObject) {
-		scriptEngine->fixedImageObject->resizeToDisplay(oldWidth, oldHeight);
+	if (_scriptEngine->_fixedImageObject) {
+		_scriptEngine->_fixedImageObject->resizeToDisplay(oldWidth, oldHeight);
 	}
 
-	textOverlay->textOverlayReady = 0;
+	_textOverlay->_textOverlayReady = 0;
 
-	delete overlayFontSmall;
-	delete overlayFontLarge;
-	overlayFontSmall = textOverlay->createFont("times", 6.0f);
-	overlayFontLarge = textOverlay->createFont("times", 10.0f);
+	delete _overlayFontSmall;
+	delete _overlayFontLarge;
+	_overlayFontSmall = _textOverlay->createFont("times", 6.0f);
+	_overlayFontLarge = _textOverlay->createFont("times", 10.0f);
 
-	delete console.font;
-	console.font = nullptr;
-	delete debugConsole.font;
-	debugConsole.font = nullptr;
+	delete _console._font;
+	_console._font = nullptr;
+	delete _debugConsole._font;
+	_debugConsole._font = nullptr;
 
-	if (display->captureSurface) {
-		display->captureSurface->free();
-		delete display->captureSurface;
-		display->captureSurface = nullptr;
+	if (_display->_captureSurface) {
+		_display->_captureSurface->free();
+		delete _display->_captureSurface;
+		_display->_captureSurface = nullptr;
 	}
 
-	for (Character *character = static_cast<Character *>(world.characters.first); character; character = static_cast<Character *>(character->next)) {
-		if (character->sayTicks > 0 && character->sayShownText) {
+	for (Character *character = static_cast<Character *>(_world._characters._first); character; character = static_cast<Character *>(character->_next)) {
+		if (character->_sayTicks > 0 && character->_sayShownText) {
 			character->drawSayOverlay();
 		}
 	}
@@ -808,59 +788,59 @@ bool ZeroComicoEngine::runMainplaces() {
 
 	int firstTime = 1;
 
-	audioManager->classVolume[0] = (float)((double)musicVolumeSetting * 4.0);
-	audioManager->volumeDirtyToken = -1.0f;
+	_audioManager->_classVolume[0] = (float)((double)_musicVolumeSetting * 4.0);
+	_audioManager->_volumeDirtyToken = -1.0f;
 
-	while (mainplaceChangePending || firstTime) {
-		lucifer->pumpEvents();
+	while (_mainplaceChangePending || firstTime) {
+		_lucifer->pumpEvents();
 
-		if (!lucifer->pollInput(&lastCharCode, &lastKeyCode, &mouseX, &mouseY, &mouseButtonA, &mouseButtonB)) {
+		if (!_lucifer->pollInput(&_lastCharCode, &_lastKeyCode, &_mouseX, &_mouseY, &_mouseButtonLeft, &_mouseButtonRight)) {
 			break;
 		}
 
-		progressCounter = 0;
-		lucifer->setProgressCounter(&progressCounter);
-		lucifer->setTimeScale(0.0f);
+		_progressCounter = 0;
+		_lucifer->setProgressCounter(&_progressCounter);
+		_lucifer->setTimeScale(0.0f);
 
 		if (!firstTime) {
 			clear();
 		}
 
 		firstTime = 0;
-		world.clear();
-		scriptEngine->compileId = 0;
+		_world.clear();
+		_scriptEngine->_compileId = 0;
 
-		if (!mainplaceChangePending) {
-			Common::strlcpy(mainplaceName, mainplaceNames[mainplaceSelection], sizeof(mainplaceName));
+		if (!_mainplaceChangePending) {
+			Common::strlcpy(_mainplaceName, mainplaceNames[_mainplaceSelection], sizeof(_mainplaceName));
 		} else {
-			Common::strlcpy(mainplaceName, pendingMainplaceName, sizeof(mainplaceName));
+			Common::strlcpy(_mainplaceName, _pendingMainplaceName, sizeof(_mainplaceName));
 		}
 
-		lucifer->setLogFlags(debugLogFlags);
-		speech->resetSpeakers();
-		mainplaceChangePending = 0;
-		++progressCounter;
-		scriptEngine->loadScriptFiles(const_cast<char **>(loadListSceneRoomChar), scriptExtension);
-		++progressCounter;
-		scriptEngine->loadScriptFiles(const_cast<char **>(loadListEventsCamera), nullptr);
-		++progressCounter;
-		world.mainCharacter = nullptr;
+		_lucifer->setLogFlags(_debugLogFlags);
+		_speech->resetSpeakers();
+		_mainplaceChangePending = 0;
+		++_progressCounter;
+		_scriptEngine->loadScriptFiles(const_cast<char **>(loadListSceneRoomChar), _scriptExtension);
+		++_progressCounter;
+		_scriptEngine->loadScriptFiles(const_cast<char **>(loadListEventsCamera), nullptr);
+		++_progressCounter;
+		_world._mainCharacter = nullptr;
 
 		Character *secondary = nullptr;
 		bool failed = false;
 
-		for (Character *character = static_cast<Character *>(world.characters.first); character; character = static_cast<Character *>(character->next)) {
-			if (character->controlType == kControlMain) {
-				if (world.mainCharacter) {
-					debugLog->showMessage("Can't define another main character (look at file char.esc)");
+		for (Character *character = static_cast<Character *>(_world._characters._first); character; character = static_cast<Character *>(character->_next)) {
+			if (character->_controlType == kControlMain) {
+				if (_world._mainCharacter) {
+					_debugLog->showMessage("Can't define another main character (look at file char.esc)");
 					failed = true;
 					break;
 				}
 
-				world.mainCharacter = character;
+				_world._mainCharacter = character;
 			}
 
-			if (character->controlType == kControlSecondary && !secondary) {
+			if (character->_controlType == kControlSecondary && !secondary) {
 				secondary = character;
 			}
 		}
@@ -869,256 +849,244 @@ bool ZeroComicoEngine::runMainplaces() {
 			return false;
 		}
 
-		if (!world.mainCharacter) {
-			world.mainCharacter = secondary;
+		if (!_world._mainCharacter) {
+			_world._mainCharacter = secondary;
 		}
 
-		if (!world.mainCharacter) {
+		if (!_world._mainCharacter) {
 			warning("ZeroComicoEngine::runMainplaces(): no main character defined");
 
 			return false;
 		}
 
-		world.mainCharacter->controlType = kControlMain;
-		world.mainCharacter->unk52E0 = 0;
-		scriptEngine->loadScriptFiles(const_cast<char **>(loadListDialogPuzzle), scriptExtension);
-		world.mainCharacter->flags |= 4;
-		gameStartFlag = 0;
+		_world._mainCharacter->_controlType = kControlMain;
+		_scriptEngine->loadScriptFiles(const_cast<char **>(loadListDialogPuzzle), _scriptExtension);
+		_world._mainCharacter->_flags |= 4;
+		_gameStartFlag = 0;
 
-		if (toolMode) {
-			toolPointerEntity = world.scene->findEntity("Pietro");
+		if (_toolMode) {
+			_toolPointerEntity = _world._scene->findEntity("Pietro");
 
-			if (!toolPointerEntity) {
-				debugLog->logError("Can't find pointer entity");
+			if (!_toolPointerEntity) {
+				_debugLog->logError("Can't find pointer entity");
 
 				return false;
 			}
 
-			toolPointerEntity->playAnim(0, 0);
+			_toolPointerEntity->playAnim(0, 0);
 		} else {
-			toolPointerEntity = nullptr;
+			_toolPointerEntity = nullptr;
 		}
 
-		Room *startRoom = world.findRoom(world.startPlaceName);
+		Room *startRoom = _world.findRoom(_world._startPlaceName);
 
-		world.mainCharacter->setPlace(startRoom);
-		world.enterRoomByName(world.startPlaceName, 0);
-		world.updateCamera(world.mainCharacter, 0);
-		world.otherEntities = new EntitySet("OtherEntities");
+		_world._mainCharacter->setPlace(startRoom);
+		_world.enterRoomByName(_world._startPlaceName, 0);
+		_world.updateCamera(_world._mainCharacter, 0);
+		_world._otherEntities = new EntitySet("OtherEntities", this);
 		GameImage::loadPointerBitmap("cursor.bmp");
 		GameImage::loadNamedImage(const_cast<char *>("cursor.bmp"));
 		GameImage::loadNamedImage(const_cast<char *>("info.bmp"));
-		crtRandom.seed(kRoomRandomSeed);
-		placeRandomObjects(startTime);
+		_crtRandom.seed(kRoomRandomSeed);
+		placeRandomObjects(_startTime);
 
-		if (!scriptEngine->resolvePendingScripts(&world)) {
-			debugLog->showMessage("Error Post Compiling Scripts");
+		if (!_scriptEngine->resolvePendingScripts(&_world)) {
+			_debugLog->showMessage("Error Post Compiling Scripts");
 
 			return false;
 		}
 
-		world.bindInterfaceSpans();
-		world.enterRoom(world.currentRoom, 0);
-		world.mainCharacter->setPlace(world.currentRoom);
-		world.runInitialScripts();
-		world.clearAnimSetEntityFlags();
+		_world.bindInterfaceSpans();
+		_world.enterRoom(_world._currentRoom, 0);
+		_world._mainCharacter->setPlace(_world._currentRoom);
+		_world.runInitialScripts();
+		_world.clearAnimSetEntityFlags();
 
-		for (Character *character = static_cast<Character *>(world.characters.first); character; character = static_cast<Character *>(character->next)) {
-			if (character->entity) {
-				character->entity->playAnim(0, 1);
-				character->entity->getVector(&character->startPosition, 0);
+		for (Character *character = static_cast<Character *>(_world._characters._first); character; character = static_cast<Character *>(character->_next)) {
+			if (character->_entity) {
+				character->_entity->playAnim(0, 1);
+				character->_entity->getVector(&character->_startPosition, 0);
 			}
 		}
 
-		lucifer->stepSceneTimed(nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0);
-		++progressCounter;
+		_lucifer->stepSceneTimed(nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0);
+		++_progressCounter;
 
-		for (Room *room = static_cast<Room *>(world.rooms.first); room; room = static_cast<Room *>(room->next)) {
-			for (Portal *portal = static_cast<Portal *>(room->portals.first); portal; portal = static_cast<Portal *>(portal->next)) {
-				portal->targetRoom = static_cast<Room *>(world.rooms.find(portal->targetRoomName));
+		for (Room *room = static_cast<Room *>(_world._rooms._first); room; room = static_cast<Room *>(room->_next)) {
+			for (Portal *portal = static_cast<Portal *>(room->_portals._first); portal; portal = static_cast<Portal *>(portal->_next)) {
+				portal->_targetRoom = static_cast<Room *>(_world._rooms.find(portal->_targetRoomName));
 
-				if (!portal->targetRoom) {
-					debugLog->showMessage("Error in portal %s, can't find room %s", portal->name, portal->targetRoomName);
+				if (!portal->_targetRoom) {
+					_debugLog->showMessage("Error in portal %s, can't find room %s", portal->_name, portal->_targetRoomName);
 				}
 
-				Portal *copy = new Portal(portal->name);
+				Portal *copy = new Portal(portal->_name);
 
 				if (!copy) {
-					debugLog->showMessage("Error in portal %s", portal->name);
+					_debugLog->showMessage("Error in portal %s", portal->_name);
 				}
 
 				*copy = *portal;
 
-				if (portal->targetRoom) {
-					portal->targetRoom->unk44.append(copy, nullptr);
+				if (portal->_targetRoom) {
+					portal->_targetRoom->_incomingPortals.append(copy, nullptr);
 				}
 			}
 		}
 
-		if (world.startPlaceShape) {
-			world.mainCharacter->placeAlongVector(world.startPlaceShape);
+		if (_world._startPlaceShape) {
+			_world._mainCharacter->placeAlongVector(_world._startPlaceShape);
 		}
 
-		world.scene->runScript(" NoPickableMeshes ", 0);
-		world.mainCharacter->entity->getVector(&topCameraPosition, 0);
-		gameFlagCleared = 0;
-		lucifer->setTimeScale(gameTick->ticksPerSecond);
-		world.scene->runScript(" SpecialClipFront 10.0 ", 0);
+		_world._scene->runScript(" NoPickableMeshes ");
+		_world._mainCharacter->_entity->getVector(&_topCameraPosition, 0);
+		_gameFlagCleared = 0;
+		_lucifer->setTimeScale(_gameTick->_ticksPerSecond);
+		_world._scene->runScript(" SpecialClipFront 10.0 ");
 
-		if (loadState) {
-			loadState = 2;
+		if (_loadState) {
+			_loadState = 2;
 		}
 
 		logTimer("Tempo complessivo, dalla inizializzazione all'inizio rendering");
-		debugLog->logError("PBarStatus: %d", progressCounter);
-		progressStop = 1;
-		world.prepareShadowMapping();
-		world.addPortalLightsToRoomSets();
+		_debugLog->logError("PBarStatus: %d", _progressCounter);
+		_progressStop = 1;
+		_world.prepareShadowMapping();
+		_world.addPortalLightsToRoomSets();
 
 		Graphics::FrameLimiter limiter(g_system, kFrameLimit, false);
 
 		limiter.initialize();
 
-		while (!mainplaceChangePending) {
-			lucifer->pumpEvents();
+		while (!_mainplaceChangePending) {
+			_lucifer->pumpEvents();
 
-			if (!lucifer->pollInput(&lastCharCode, &lastKeyCode, &mouseX, &mouseY, &mouseButtonA, &mouseButtonB) || fatalExitRequested) {
+			if (!_lucifer->pollInput(&_lastCharCode, &_lastKeyCode, &_mouseX, &_mouseY, &_mouseButtonLeft, &_mouseButtonRight) || _fatalExitRequested) {
 				break;
 			}
 
 			pollNativeResize();
 			limiter.startFrame();
 
-			if (!loopPauseOverride) {
-				gameTick->frame(&world);
+			if (!_loopPauseOverride) {
+				_gameTick->frame(&_world);
 			}
 
 			limiter.delayBeforeSwap();
 		}
 
 		Door::destroyDoorSet();
-		cutList->clear(&world);
-		world.scene->destroy();
-		textContext->resetMacroState();
-		memset(keyInput->keyState, 0, sizeof(keyInput->keyState));
+		_cutList->clear(&_world);
+		_world._scene->destroy();
+		_textContext->resetMacroState();
+		memset(_keyInput->_keyState, 0, sizeof(_keyInput->_keyState));
 	}
 
 	writeConfig();
-	gameFinished = 1;
+	_gameFinished = 1;
 	shutdown();
 
 	return true;
 }
 
 double ZeroComicoEngine::logTimer(const char *text) {
-	timerLogTime = wallClockSeconds();
+	_timerLogTime = wallClockSeconds();
 
-	double elapsed = (double)(timerLogTime - configWriteTime);
+	double elapsed = (double)(_timerLogTime - _configWriteTime);
 
-	if (timerLogEnabled) {
-		debugLog->logDebug("\ngTIMER: \"%s\"  in  %6.0f seconds.\n", text, elapsed);
+	if (_timerLogEnabled) {
+		_debugLog->logDebug("\ngTIMER: \"%s\"  in  %6.0f seconds.\n", text, elapsed);
 	}
 
 	return elapsed;
 }
 
 int ZeroComicoEngine::resetGlobals() {
-	for (TextTable *table = static_cast<TextTable *>(textTableList.first); table;) {
-		TextTable *following = static_cast<TextTable *>(table->NamedNode::next);
+	for (TextTable *table = static_cast<TextTable *>(_textTableList._first); table;) {
+		TextTable *following = static_cast<TextTable *>(table->NamedNode::_next);
 
 		table->freeLines();
 		delete table;
 		table = following;
 	}
 
-	textTableList.clear();
+	_textTableList.clear();
 
-	for (NamedNode *node = scriptEngine->pendingScriptList.first; node;) {
-		NamedNode *following = node->next;
+	for (NamedNode *node = _scriptEngine->_pendingScriptList._first; node;) {
+		NamedNode *following = node->_next;
 
 		delete node;
 		node = following;
 	}
 
-	scriptEngine->pendingScriptList.clear();
-	speech->clearSpeakers();
-	characterCombat->hitPartCacheStarted = 0;
-	characterCombat->hitPartsParticles1 = nullptr;
-	characterCombat->hitPartsParticles2 = nullptr;
-	characterCombat->hitSkizzoForce = nullptr;
-	memset(interfaceSpan->panelSpans, 0, sizeof(interfaceSpan->panelSpans));
-	interfaceSpan->panelSpanCount = 0;
-	memset(interfaceSpan->iconSpans, 0, sizeof(interfaceSpan->iconSpans));
-	interfaceSpan->iconSpanCount = 0;
-	toolPointerEntity = nullptr;
+	_scriptEngine->_pendingScriptList.clear();
+	_speech->clearSpeakers();
+	_characterCombat->_hitPartCacheStarted = 0;
+	_characterCombat->_hitPartsParticles1 = nullptr;
+	_characterCombat->_hitPartsParticles2 = nullptr;
+	_characterCombat->_hitSkizzoForce = nullptr;
+	memset((void *)_interfaceSpan->_panelSpans, 0, sizeof(_interfaceSpan->_panelSpans));
+	_interfaceSpan->_panelSpanCount = 0;
+	memset((void *)_interfaceSpan->_iconSpans, 0, sizeof(_interfaceSpan->_iconSpans));
+	_interfaceSpan->_iconSpanCount = 0;
+	_toolPointerEntity = nullptr;
 
 	return 0;
 }
 
 int ZeroComicoEngine::reset() {
 	resetGlobals();
-	unk2CF8 = 0;
-	startTime = 0;
-	doorSequenceRunning = 0;
-	namedSaveRequested = 0;
-	inputRecordMode = 0;
-	attractIdleTicks = 0;
-	loopPauseOverride = 0;
-	unk2D40 = 1;
-	unk2D48 = 0;
-	unk2D4C = 1;
-	unk2D44 = 1;
-	unk2D54 = 0;
-	Common::strlcpy(mainplaceName, "", sizeof(mainplaceName));
-	allInRoot = 0;
-	skipSceneLoad = 0;
-	cameraModeLocked = 0;
-	toolMode = 0;
-	speechTracing = 0;
-	speechTracingOnlyCutScene = 1;
-	speechTestMode = 0;
-	speechEnumeration = 0;
-	portalsEnabled = 1;
-	unk3D7C = 0;
-	topCameraHeight = 3.0f;
-	unk3D90 = 1;
-	spotCameraHeight = metersToUnits(0.69999999f);
-	spotCameraDistance = metersToUnits(3.5f);
-	spotCameraArg5 = 30.0f;
-	spotCameraArg4 = metersToUnits(0.25f);
-	spotCameraArg2 = metersToUnits(0.30000001f);
-	unk3DBC = 1;
-	unk3DC0 = 1;
-	memset(scriptEngine->normalThreads, 0, sizeof(scriptEngine->normalThreads));
-	memset(scriptEngine->renderThreads, 0, sizeof(scriptEngine->renderThreads));
-	memset(scriptEngine->triggerThreads, 0, sizeof(scriptEngine->triggerThreads));
-	textTableList = NamedList();
-	lucifer->enabled3D = 1;
-	busyThisTick = 0;
-	cutRunningPrevTick = 0;
-	cutRunningThisTick = 0;
-	unk3DF0 = 0;
-	mpCode.clear();
-	interfaceDisabled = 0;
-	combatMusicDisabled = 0;
-	progressCounter = 0;
-	progressShown = 0;
-	progressTotal = 0;
-	progressStop = 0;
-	ifMenuIfaceVariable = 0;
-	ifEscVariable = 0;
+	_startTime = 0;
+	_doorSequenceRunning = 0;
+	_namedSaveRequested = 0;
+	_inputRecordMode = 0;
+	_attractIdleTicks = 0;
+	_loopPauseOverride = 0;
+	Common::strlcpy(_mainplaceName, "", sizeof(_mainplaceName));
+	_allInRoot = 0;
+	_skipSceneLoad = 0;
+	_cameraModeLocked = 0;
+	_toolMode = 0;
+	_speechTracing = 0;
+	_speechTracingOnlyCutScene = 1;
+	_speechTestMode = 0;
+	_speechEnumeration = 0;
+	_portalsEnabled = 1;
+	_topCameraHeight = 3.0f;
+	_spotCameraHeight = metersToUnits(0.69999999f);
+	_spotCameraDistance = metersToUnits(3.5f);
+	_spotCameraSmoothing = 30.0f;
+	_spotCameraPullback = metersToUnits(0.25f);
+	_spotCameraRaise = metersToUnits(0.30000001f);
+	memset(_scriptEngine->_normalThreads, 0, sizeof(_scriptEngine->_normalThreads));
+	memset(_scriptEngine->_renderThreads, 0, sizeof(_scriptEngine->_renderThreads));
+	memset(_scriptEngine->_triggerThreads, 0, sizeof(_scriptEngine->_triggerThreads));
+	_textTableList = NamedList();
+	_lucifer->_enabled3D = 1;
+	_busyThisTick = 0;
+	_cutRunningPrevTick = 0;
+	_cutRunningThisTick = 0;
+	_mpCode.clear();
+	_interfaceDisabled = 0;
+	_combatMusicDisabled = 0;
+	_progressCounter = 0;
+	_progressShown = 0;
+	_progressTotal = 0;
+	_progressStop = 0;
+	_ifMenuIfaceVariable = 0;
+	_ifEscVariable = 0;
 
 	return 0;
 }
 
 int ZeroComicoEngine::clear() {
-	if (creditsTextTable) {
-		delete creditsTextTable;
-		creditsTextTable = nullptr;
+	if (_creditsTextTable) {
+		delete _creditsTextTable;
+		_creditsTextTable = nullptr;
 	}
 
-	for (NamedNode *node = imageList.first; node;) {
-		NamedNode *following = node->next;
+	for (NamedNode *node = _imageList._first; node;) {
+		NamedNode *following = node->_next;
 		GameImage *image = static_cast<GameImage *>(node);
 
 		image->release();
@@ -1126,34 +1094,34 @@ int ZeroComicoEngine::clear() {
 		node = following;
 	}
 
-	imageList.clear();
-	audioManager->destroyMusic();
+	_imageList.clear();
+	_audioManager->destroyMusic();
 
 	int result = reset();
 
-	audioManager->classVolume[0] = (float)((double)musicVolumeSetting * 4.0);
-	audioManager->volumeDirtyToken = -1.0f;
+	_audioManager->_classVolume[0] = (float)((double)_musicVolumeSetting * 4.0);
+	_audioManager->_volumeDirtyToken = -1.0f;
 
 	return result;
 }
 
 int ZeroComicoEngine::handleCameraKeys(World *gameWorld) {
-	Character *player = gameWorld->mainCharacter;
+	Character *player = gameWorld->_mainCharacter;
 	int result = 0;
 
-	if (!player->interfaceObject || !player->interfaceObject->isOpen) {
-		if (player->state != 29 && (!gameWorld->menuInterface || !gameWorld->menuInterface->isOpen) && !cutRunningPrevTick) {
-			if (!cameraModeLocked && !busyThisTick) {
-				if ((keyInput->keyState[keyInput->actions[19].scanCode] & 0x80) != 0) {
+	if (!player->_interfaceObject || !player->_interfaceObject->_isOpen) {
+		if (player->_state != 29 && (!gameWorld->_menuInterface || !gameWorld->_menuInterface->_isOpen) && !_cutRunningPrevTick) {
+			if (!_cameraModeLocked && !_busyThisTick) {
+				if ((_keyInput->_keyState[_keyInput->_actions[19]._scanCode] & 0x80) != 0) {
 					result = gameWorld->updateCamera(player, 0);
 				}
 
-				if ((keyInput->keyState[keyInput->actions[20].scanCode] & 0x80) != 0) {
+				if ((_keyInput->_keyState[_keyInput->_actions[20]._scanCode] & 0x80) != 0) {
 					result = gameWorld->updateCamera(player, 1);
 				}
 
-				if ((keyInput->keyState[keyInput->actions[21].scanCode] & 0x80) != 0) {
-					gameWorld->cameraChangedFlag = 1;
+				if ((_keyInput->_keyState[_keyInput->_actions[21]._scanCode] & 0x80) != 0) {
+					gameWorld->_cameraChangedFlag = 1;
 
 					return gameWorld->updateCamera(player, 2);
 				}
@@ -1165,13 +1133,13 @@ int ZeroComicoEngine::handleCameraKeys(World *gameWorld) {
 }
 
 void ZeroComicoEngine::placeRandomObjects(uint32 seed) {
-	EntitySet *set = world.scene->newEntitySet(1, "Rnd_*", "createdset", 0, 0);
+	EntitySet *set = _world._scene->newEntitySet(1, "Rnd_*", "createdset", 0, 0);
 
-	if (!set || !set->liveCount) {
+	if (!set || !set->_liveCount) {
 		return;
 	}
 
-	int32 liveCount = set->liveCount;
+	int32 liveCount = set->_liveCount;
 	Entity **list = new Entity *[liveCount + 1];
 	Entity **cursor = list;
 
@@ -1182,51 +1150,51 @@ void ZeroComicoEngine::placeRandomObjects(uint32 seed) {
 	} while (*cursor++);
 
 	cursor = list;
-	crtRandom.seed(seed);
+	_crtRandom.seed(seed);
 
-	for (NamedNode *node = world.mainCharacter->objects.first; node; node = node->next) {
+	for (NamedNode *node = _world._mainCharacter->_objects._first; node; node = node->_next) {
 		GameObject *object = static_cast<GameObject *>(node);
 
-		if ((object->flags & 0x20) != 0) {
+		if ((object->_flags & 0x20) != 0) {
 			if (liveCount <= 0) {
-				if (verboseParsing) {
-					debugLog->logError("End sets of random positions");
+				if (_verboseParsing) {
+					_debugLog->logError("End sets of random positions");
 				}
 
 				break;
 			}
 
-			int index = crtRandom.next() % liveCount;
+			int index = _crtRandom.next() % liveCount;
 			Entity *picked = cursor[index];
 
 			cursor[index] = *cursor;
 			++cursor;
 			--liveCount;
 
-			if (!picked->animTable) {
-				picked->animTable = picked->buildAnimTable(nullptr, nullptr, 0);
+			if (!picked->_animTable) {
+				picked->_animTable = picked->buildAnimTable(nullptr, nullptr, 0);
 			}
 
 			Vec3 position;
-			Vec3 unused;
+			Vec3 pickedPosition;
 			Matrix3 matrix;
 
-			picked->getVector(&unused, 0);
-			position = picked->animTable->startPosition;
-			matrix = picked->animTable->startMatrix;
-			object->entity->setFlag(0x2000000, 1);
-			object->entity->setVector(&position, 0);
-			object->entity->setMatrix(3, &matrix);
+			picked->getVector(&pickedPosition, 0);
+			position = picked->_animTable->startPosition;
+			matrix = picked->_animTable->startMatrix;
+			object->_entity->setFlag(0x2000000, 1);
+			object->_entity->setVector(&position, 0);
+			object->_entity->setMatrix(3, &matrix);
 
 			const char *roomName = picked->getName() + 7;
-			Room *room = static_cast<Room *>(world.rooms.find(roomName));
+			Room *room = static_cast<Room *>(_world._rooms.find(roomName));
 
 			if (room) {
-				if (!room->objectSet) {
-					room->objectSet = new EntitySet("Objects");
+				if (!room->_objectSet) {
+					room->_objectSet = new EntitySet("Objects", this);
 				}
 
-				room->objectSet->add(object->entity);
+				room->_objectSet->add(object->_entity);
 			}
 		}
 	}
@@ -1236,14 +1204,14 @@ void ZeroComicoEngine::placeRandomObjects(uint32 seed) {
 }
 
 int ZeroComicoEngine::readConfig(const char *fileName, int fromMemory) {
-	TextStream stream(textContext);
+	TextStream stream(_textContext);
 	char token[TextStream::kTokenBufferSize];
 	char value[TextStream::kTokenBufferSize];
 
 	if (fromMemory) {
 		stream.openMemory(fileName, -1);
 	} else if (!stream.openFile(fileName)) {
-		return debugLog->logError("e3d: Cant open config file!");
+		return _debugLog->logError("e3d: Cant open config file!");
 	}
 
 	bool finished = false;
@@ -1255,62 +1223,62 @@ int ZeroComicoEngine::readConfig(const char *fileName, int fromMemory) {
 			int32 result = stream.getToken(value);
 
 			if (result < 0) {
-				return debugLog->logError("Errore nel parsing %d", result);
+				return _debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			Common::strlcpy(gamePath, value, sizeof(gamePath));
+			Common::strlcpy(_gamePath, value, sizeof(_gamePath));
 		} else if (scumm_stricmp(token, "StartMainplace:") == 0) {
 			int32 result = stream.getToken(value);
 
 			if (result < 0) {
-				return debugLog->logError("Errore nel parsing %d", result);
+				return _debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			Common::strlcpy(mainplaceName, value, sizeof(mainplaceName));
+			Common::strlcpy(_mainplaceName, value, sizeof(_mainplaceName));
 		} else if (scumm_stricmp(token, "ToolMode") == 0) {
-			toolMode = 1;
+			_toolMode = 1;
 		} else if (scumm_stricmp(token, "SpeechTracing") == 0) {
-			speechTracing = 1;
-			speechTracingOnlyCutScene = 0;
+			_speechTracing = 1;
+			_speechTracingOnlyCutScene = 0;
 		} else if (scumm_stricmp(token, "SpeechTracingOnlyCutScene") == 0) {
-			speechTracing = 1;
-			speechTracingOnlyCutScene = 1;
+			_speechTracing = 1;
+			_speechTracingOnlyCutScene = 1;
 		} else if (scumm_stricmp(token, "SpeechTestMode") == 0) {
-			speechTestMode = 1;
+			_speechTestMode = 1;
 		} else if (scumm_stricmp(token, "SpeechEnumeration") == 0) {
-			speechEnumeration = 1;
+			_speechEnumeration = 1;
 		} else if (scumm_stricmp(token, "AllInRoot") == 0) {
-			allInRoot = 1;
+			_allInRoot = 1;
 		} else if (scumm_stricmp(token, "Skip_scn_load") == 0) {
-			skipSceneLoad = 1;
+			_skipSceneLoad = 1;
 		} else if (scumm_stricmp(token, "GlobalScaling:") == 0) {
-			stream.readFloat(&globalScaling, 0);
-			globalScalingInverse = 1.0f / globalScaling;
-			spotCameraHeight = metersToUnits(0.69999999f);
-			spotCameraDistance = metersToUnits(3.5f);
-			spotCameraArg5 = 30.0f;
-			spotCameraArg4 = metersToUnits(0.25f);
-			spotCameraArg2 = metersToUnits(0.30000001f);
+			stream.readFloat(&_globalScaling, 0);
+			_globalScalingInverse = 1.0f / _globalScaling;
+			_spotCameraHeight = metersToUnits(0.69999999f);
+			_spotCameraDistance = metersToUnits(3.5f);
+			_spotCameraSmoothing = 30.0f;
+			_spotCameraPullback = metersToUnits(0.25f);
+			_spotCameraRaise = metersToUnits(0.30000001f);
 		} else if (scumm_stricmp(token, "Audio:") == 0) {
-			stream.readInt(&audioEnabled, 0);
+			stream.readInt(&_audioEnabled, 0);
 		} else if (scumm_stricmp(token, "AudioDevice:") == 0) {
-			stream.readInt(&audioDeviceIndex, 0);
+			stream.readInt(&_audioDeviceIndex, 0);
 		} else if (scumm_stricmp(token, "AudioQuality:") == 0) {
-			stream.readInt(&audioQuality, 0);
+			stream.readInt(&_audioQuality, 0);
 		} else if (scumm_stricmp(token, "VideoDevice:") == 0) {
-			stream.readInt(&videoDeviceIndex, 0);
+			stream.readInt(&_videoDeviceIndex, 0);
 		} else if (scumm_stricmp(token, "VideoResolution:") == 0) {
-			stream.readInt(&videoResolutionIndex, 0);
+			stream.readInt(&_videoResolutionIndex, 0);
 		} else if (scumm_stricmp(token, "ShadowsType:") == 0) {
-			stream.readInt(&shadowsType, 0);
+			stream.readInt(&_shadowsType, 0);
 		} else if (scumm_stricmp(token, "ShadowsQuality:") == 0) {
-			stream.readInt(&shadowsQuality, 0);
+			stream.readInt(&_shadowsQuality, 0);
 		} else if (scumm_stricmp(token, "MusicVolume:") == 0) {
-			stream.readInt(&musicVolumeSetting, 0);
+			stream.readInt(&_musicVolumeSetting, 0);
 		} else if (scumm_stricmp(token, "Console:") == 0) {
-			stream.readInt(&consoleEnabled, 0);
+			stream.readInt(&_consoleEnabled, 0);
 		} else if (scumm_stricmp(token, "AviFromCD:") == 0) {
-			stream.readInt(&aviFromCd, 0);
+			stream.readInt(&_aviFromCd, 0);
 		}
 	}
 
@@ -1320,30 +1288,30 @@ int ZeroComicoEngine::readConfig(const char *fileName, int fromMemory) {
 }
 
 int ZeroComicoEngine::writeConfig() {
-	ConfMan.setInt("audio_quality", audioQuality);
-	ConfMan.setInt("resolution", resolutionSelection);
-	ConfMan.setInt("shadows_type", shadowsType);
-	ConfMan.setInt("shadows_quality", shadowsQuality);
-	ConfMan.setInt("music_volume", musicVolumeSetting);
+	ConfMan.setInt("audio_quality", _audioQuality);
+	ConfMan.setInt("resolution", _resolutionSelection);
+	ConfMan.setInt("shadows_type", _shadowsType);
+	ConfMan.setInt("shadows_quality", _shadowsQuality);
+	ConfMan.setInt("music_volume", _musicVolumeSetting);
 	ConfMan.flushToDisk();
 
 	return 1;
 }
 
 void ZeroComicoEngine::fatalExit() {
-	fatalExitRequested = 1;
-	gameFinished = 1;
+	_fatalExitRequested = 1;
+	_gameFinished = 1;
 	quitGame();
 }
 
 int ZeroComicoEngine::initEngine() {
-	memset(keyInput->keyState, 0, sizeof(keyInput->keyState));
-	debugLog->setDebugEnabled(debugLogFlags);
-	debugLog->setErrorEnabled(debugLogFlags);
-	debugLog->setWarningEnabled(debugLogFlags);
-	lucifer->setQuitCallback(ZeroComicoEngine::requestQuit);
+	memset(_keyInput->_keyState, 0, sizeof(_keyInput->_keyState));
+	_debugLog->setDebugEnabled(_debugLogFlags);
+	_debugLog->setErrorEnabled(_debugLogFlags);
+	_debugLog->setWarningEnabled(_debugLogFlags);
+	_lucifer->setQuitCallback(ZeroComicoEngine::requestQuit);
 
-	if (!lucifer->openDisplay(0, _startWidth, _startHeight, -1)) {
+	if (!_lucifer->openDisplay(0, _startWidth, _startHeight, -1)) {
 		return 0;
 	}
 
@@ -1351,15 +1319,15 @@ int ZeroComicoEngine::initEngine() {
 		_e3d->startWindowTracking(g_system->getWidth(), g_system->getHeight());
 	}
 
-	overlayFontSmall = textOverlay->createFont("times", 6.0f);
-	overlayFontLarge = textOverlay->createFont("times", 10.0f);
+	_overlayFontSmall = _textOverlay->createFont("times", 6.0f);
+	_overlayFontLarge = _textOverlay->createFont("times", 10.0f);
 
 	return 1;
 }
 
 int ZeroComicoEngine::initAudioAndMovie() {
-	if (audioEnabled && audioDeviceIndex >= 0 && !audioDisabled) {
-		audioSystemOpen = audioManager->initSystem(audioDeviceIndex, audioQuality, nullptr) != 0;
+	if (_audioEnabled && _audioDeviceIndex >= 0 && !_audioDisabled) {
+		_audioSystemOpen = _audioManager->initSystem(_audioDeviceIndex, _audioQuality) != 0;
 	}
 
 	return 1;
@@ -1368,42 +1336,42 @@ int ZeroComicoEngine::initAudioAndMovie() {
 void ZeroComicoEngine::shutdown() {
 	ZeroComicoEngine *engine = g_engine;
 
-	if (engine->shutdownStarted) {
+	if (engine->_shutdownStarted) {
 		return;
 	}
 
-	engine->shutdownStarted = 1;
+	engine->_shutdownStarted = 1;
 	engine->resetGlobals();
 	Door::destroyDoorSet();
-	engine->cutList->clear(&engine->world);
+	engine->_cutList->clear(&engine->_world);
 
-	if (engine->world.scene) {
-		engine->world.scene->destroy();
+	if (engine->_world._scene) {
+		engine->_world._scene->destroy();
 	}
 
-	engine->textContext->resetMacroState();
-	engine->world.clear();
+	engine->_textContext->resetMacroState();
+	engine->_world.clear();
 
-	if (engine->currentFilm) {
-		Film::close(engine->currentFilm);
-		engine->currentFilm = nullptr;
+	if (engine->_currentFilm) {
+		Film::close(engine->_currentFilm);
+		engine->_currentFilm = nullptr;
 	}
 
-	for (NamedNode *node = engine->imageList.first; node; node = node->next) {
+	for (NamedNode *node = engine->_imageList._first; node; node = node->_next) {
 		static_cast<GameImage *>(node)->release();
 	}
 
-	if (engine->display->captureSurface) {
-		engine->display->captureSurface->free();
-		delete engine->display->captureSurface;
-		engine->display->captureSurface = nullptr;
+	if (engine->_display->_captureSurface) {
+		engine->_display->_captureSurface->free();
+		delete engine->_display->_captureSurface;
+		engine->_display->_captureSurface = nullptr;
 	}
 
-	if (engine->audioSystemOpen) {
-		engine->audioManager->destroyMusic();
+	if (engine->_audioSystemOpen) {
+		engine->_audioManager->destroyMusic();
 	}
 
-	engine->audioManager->closeSystem();
+	engine->_audioManager->closeSystem();
 
 	if (!engine->shouldQuit()) {
 		ConfMan.setBool("confirm_exit", false, Common::ConfigManager::kTransientDomain);
@@ -1418,44 +1386,43 @@ void ZeroComicoEngine::requestQuit() {
 }
 
 void ZeroComicoEngine::faultHandler() {
-	g_engine->debugLog->logDebug("osi: UserMain Fault Handler");
-	g_engine->debugLog->logDebug("osi: UserMain end&exit(1)");
+	g_engine->_debugLog->logDebug("osi: UserMain Fault Handler");
+	g_engine->_debugLog->logDebug("osi: UserMain end&exit(1)");
 	error("Zero Comico stopped after a fatal error");
 }
 
 KeyAction::KeyAction() {
-	memset(name, 0, sizeof(name));
-	memset(alias, 0, sizeof(alias));
-	scanCode = 0;
-	wasDown = 0;
-	memset(unk66, 0, sizeof(unk66));
+	memset(_name, 0, sizeof(_name));
+	memset(_alias, 0, sizeof(_alias));
+	_scanCode = 0;
+	_wasDown = 0;
 }
 
 KeyInput::KeyInput(ZeroComicoEngine *owner) {
-	engine = owner;
-	memset(keyState, 0, sizeof(keyState));
-	memset(keyEdgeTable, 0, sizeof(keyEdgeTable));
-	memset(attractKeyState, 0, sizeof(attractKeyState));
-	lastKeyCode = 0;
-	skipKeyWasDown = 0;
-	snapshotKeyWasDown = 0;
-	pauseKeyWasDown = 0;
-	gamePaused = 0;
-	interfaceKeyWasDown = 0;
-	recordKeyF10WasDown = 0;
-	recordKeyF7WasDown = 0;
-	consoleEnterWasDown = 0;
-	consoleActive = 0;
-	consoleTabWasDown = 0;
-	consoleInsertKeyWasDown = 0;
-	consoleOverwriteMode = 0;
-	memset(inputRecordHeader, 0, sizeof(inputRecordHeader));
-	memset(inputRecordBuffer, 0, sizeof(inputRecordBuffer));
-	inputRecordSize = 0;
-	inputRecordReadPos = 0;
-	inputRecordFileOffset = 0;
-	inputRecordLength = 0;
-	edgeTableDirty = 1;
+	_engine = owner;
+	memset(_keyState, 0, sizeof(_keyState));
+	memset(_keyEdgeTable, 0, sizeof(_keyEdgeTable));
+	memset(_attractKeyState, 0, sizeof(_attractKeyState));
+	_lastKeyCode = 0;
+	_skipKeyWasDown = 0;
+	_snapshotKeyWasDown = 0;
+	_pauseKeyWasDown = 0;
+	_gamePaused = 0;
+	_interfaceKeyWasDown = 0;
+	_recordKeyF10WasDown = 0;
+	_recordKeyF7WasDown = 0;
+	_consoleEnterWasDown = 0;
+	_consoleActive = 0;
+	_consoleTabWasDown = 0;
+	_consoleInsertKeyWasDown = 0;
+	_consoleOverwriteMode = 0;
+	memset(_inputRecordHeader, 0, sizeof(_inputRecordHeader));
+	memset(_inputRecordBuffer, 0, sizeof(_inputRecordBuffer));
+	_inputRecordSize = 0;
+	_inputRecordReadPos = 0;
+	_inputRecordFileOffset = 0;
+	_inputRecordLength = 0;
+	_edgeTableDirty = 1;
 	constructActions();
 }
 
@@ -1517,64 +1484,64 @@ int KeyInput::readKeys(uint8 *buffer, int mode) {
 
 	switch (mode) {
 	case 0:
-		return engine->lucifer->readKeyboard(buffer);
+		return _engine->_lucifer->readKeyboard(buffer);
 
 	case 4:
 	case 6: {
 		if (mode == 4) {
-			inputRecordFileOffset = 0;
+			_inputRecordFileOffset = 0;
 		}
 
-		inputRecordReadPos = 0;
+		_inputRecordReadPos = 0;
 
-		Common::InSaveFile *file = saves->openForLoading(engine->moveRecFileName);
+		Common::InSaveFile *file = saves->openForLoading(_engine->_moveRecFileName);
 
 		if (!file) {
-			engine->debugLog->logError("Can't open file to load keyboard status");
+			_engine->_debugLog->logError("Can't open file to load keyboard status");
 
 			return 0;
 		}
 
 		int32 fileSize = file->size();
 
-		if (fileSize > inputRecordFileOffset) {
+		if (fileSize > _inputRecordFileOffset) {
 			char characterName[32];
 			char roomName[32];
-			char unusedName[32];
+			char mainPlaceName[32];
 			Vec3 position;
 			Matrix3 matrix;
 
-			file->seek(inputRecordFileOffset);
+			file->seek(_inputRecordFileOffset);
 			file->read(characterName, 32);
 
-			Character *character = static_cast<Character *>(engine->world.characters.find(characterName));
+			Character *character = static_cast<Character *>(_engine->_world._characters.find(characterName));
 
-			file->read(unusedName, 32);
+			file->read(mainPlaceName, 32);
 			file->read(roomName, 32);
-			character->room = static_cast<Room *>(engine->world.rooms.find(roomName));
-			character->setPlace(character->room);
-			engine->world.enterRoom(character->room, 0);
-			engine->world.scene->setCamera(engine->world.currentRoom->cameraEntity, 1111490560);
+			character->_room = static_cast<Room *>(_engine->_world._rooms.find(roomName));
+			character->setPlace(character->_room);
+			_engine->_world.enterRoom(character->_room, 0);
+			_engine->_world._scene->setCamera(_engine->_world._currentRoom->_cameraEntity);
 			file->read(&position, 12);
 			file->read(&matrix, 36);
-			character->entity->setVector(&position, 0);
-			character->position = position;
-			character->entity->setMatrix(3, &matrix);
-			inputRecordSize = 0;
-			inputRecordLength = (int32)file->readUint32LE();
+			character->_entity->setVector(&position, 0);
+			character->_position = position;
+			character->_entity->setMatrix(3, &matrix);
+			_inputRecordSize = 0;
+			_inputRecordLength = (int32)file->readUint32LE();
 
-			if (inputRecordLength < 0 || inputRecordLength >= (int32)sizeof(inputRecordBuffer)) {
-				warning("KeyInput::readKeys(): record length %d does not fit", inputRecordLength);
-				inputRecordLength = 0;
+			if (_inputRecordLength < 0 || _inputRecordLength >= (int32)sizeof(_inputRecordBuffer)) {
+				warning("KeyInput::readKeys(): record length %d does not fit", _inputRecordLength);
+				_inputRecordLength = 0;
 			}
 
-			file->read(inputRecordBuffer, inputRecordLength);
-			inputRecordBuffer[inputRecordLength] = (char)-1;
-			inputRecordFileOffset = (int32)file->pos();
+			file->read(_inputRecordBuffer, _inputRecordLength);
+			_inputRecordBuffer[_inputRecordLength] = (char)-1;
+			_inputRecordFileOffset = (int32)file->pos();
 		} else {
-			engine->inputRecordMode = 0;
-			inputRecordSize = 0;
-			inputRecordFileOffset = 0;
+			_engine->_inputRecordMode = 0;
+			_inputRecordSize = 0;
+			_inputRecordFileOffset = 0;
 		}
 
 		delete file;
@@ -1583,39 +1550,39 @@ int KeyInput::readKeys(uint8 *buffer, int mode) {
 	}
 
 	case 1: {
-		engine->lucifer->readKeyboard(buffer);
+		_engine->_lucifer->readKeyboard(buffer);
 
 		int pressed = 0;
 
-		++inputRecordSize;
+		++_inputRecordSize;
 
 		for (int i = 0; i < 256; ++i) {
-			if ((i < 63 || i > 70) && (keyState[i] & 0x80) != 0) {
-				if (inputRecordSize >= (int32)sizeof(inputRecordBuffer) - 1) {
+			if ((i < 63 || i > 70) && (_keyState[i] & 0x80) != 0) {
+				if (_inputRecordSize >= (int32)sizeof(_inputRecordBuffer) - 1) {
 					warning("KeyInput::readKeys(): the input record buffer is full");
 					break;
 				}
 
 				++pressed;
-				inputRecordBuffer[inputRecordSize++] = (char)i;
+				_inputRecordBuffer[_inputRecordSize++] = (char)i;
 			}
 		}
 
-		inputRecordBuffer[inputRecordSize - pressed - 1] = (char)pressed;
+		_inputRecordBuffer[_inputRecordSize - pressed - 1] = (char)pressed;
 
 		return 1;
 	}
 
 	case 2: {
-		uint8 count = (uint8)inputRecordBuffer[inputRecordReadPos++];
+		uint8 count = (uint8)_inputRecordBuffer[_inputRecordReadPos++];
 
 		if (count == 255) {
-			engine->inputRecordMode = 0;
+			_engine->_inputRecordMode = 0;
 
 			return 1;
 		}
 
-		engine->lucifer->readKeyboard(buffer);
+		_engine->_lucifer->readKeyboard(buffer);
 
 		for (int j = 0; j < 256; ++j) {
 			if (j < 63 || j > 70) {
@@ -1624,7 +1591,7 @@ int KeyInput::readKeys(uint8 *buffer, int mode) {
 		}
 
 		for (int j = 0; j < count; ++j) {
-			buffer[(uint8)inputRecordBuffer[inputRecordReadPos++]] = 0x80;
+			buffer[(uint8)_inputRecordBuffer[_inputRecordReadPos++]] = 0x80;
 		}
 
 		return 1;
@@ -1633,8 +1600,8 @@ int KeyInput::readKeys(uint8 *buffer, int mode) {
 	case 3: {
 		Common::Array<byte> previous;
 
-		if (inputRecordHeader[0] == 5) {
-			Common::InSaveFile *existing = saves->openForLoading(engine->moveRecFileName);
+		if (_inputRecordHeader[0] == 5) {
+			Common::InSaveFile *existing = saves->openForLoading(_engine->_moveRecFileName);
 
 			if (existing) {
 				previous.resize(existing->size());
@@ -1643,10 +1610,10 @@ int KeyInput::readKeys(uint8 *buffer, int mode) {
 			}
 		}
 
-		Common::OutSaveFile *file = saves->openForSaving(engine->moveRecFileName, false);
+		Common::OutSaveFile *file = saves->openForSaving(_engine->_moveRecFileName, false);
 
 		if (!file) {
-			engine->debugLog->logError("Can't open file to save keyboard status");
+			_engine->_debugLog->logError("Can't open file to save keyboard status");
 
 			return 0;
 		}
@@ -1655,12 +1622,12 @@ int KeyInput::readKeys(uint8 *buffer, int mode) {
 			file->write(previous.data(), previous.size());
 		}
 
-		file->write(&inputRecordHeader[1], 0x90);
-		file->writeUint32LE((uint32)inputRecordSize);
-		file->write(inputRecordBuffer, inputRecordSize);
+		file->write(&_inputRecordHeader[1], 0x90);
+		file->writeUint32LE((uint32)_inputRecordSize);
+		file->write(_inputRecordBuffer, _inputRecordSize);
 		file->finalize();
 		delete file;
-		engine->inputRecordMode = 0;
+		_engine->_inputRecordMode = 0;
 
 		return 1;
 	}
@@ -1669,23 +1636,23 @@ int KeyInput::readKeys(uint8 *buffer, int mode) {
 	case 7: {
 		Vec3 position;
 		Matrix3 matrix;
-		Character *character = static_cast<Character *>(engine->world.characters.find(engine->moveRecCharacterName));
+		Character *character = static_cast<Character *>(_engine->_world._characters.find(_engine->_moveRecCharacterName));
 
-		character->entity->getVector(&position, 0);
-		character->entity->getMatrix(&matrix);
-		inputRecordHeader[0] = (char)mode;
+		character->_entity->getVector(&position, 0);
+		character->_entity->getMatrix(&matrix);
+		_inputRecordHeader[0] = (char)mode;
 
 		int offset = 1;
 
-		memcpy(&inputRecordHeader[1], character->name, 32);
+		memcpy(&_inputRecordHeader[1], character->_name, 32);
 		offset += 32;
-		memcpy(&inputRecordHeader[offset], engine->world.mainPlaceName, 32);
+		memcpy(&_inputRecordHeader[offset], _engine->_world._mainPlaceName, 32);
 		offset += 32;
-		memcpy(&inputRecordHeader[offset], character->room->name, 32);
+		memcpy(&_inputRecordHeader[offset], character->_room->_name, 32);
 		offset += 32;
-		memcpy(&inputRecordHeader[offset], &position, 12);
-		memcpy(&inputRecordHeader[offset + 12], &matrix, 36);
-		inputRecordSize = 0;
+		memcpy(&_inputRecordHeader[offset], &position, 12);
+		memcpy(&_inputRecordHeader[offset + 12], &matrix, 36);
+		_inputRecordSize = 0;
 
 		return 1;
 	}
@@ -1697,48 +1664,48 @@ int KeyInput::readKeys(uint8 *buffer, int mode) {
 
 void KeyInput::constructActions() {
 	for (int i = 0; i < 41; i++) {
-		actions[i] = KeyAction();
+		_actions[i] = KeyAction();
 	}
 }
 
 char *KeyInput::setAction(int index, const char *name, uint8 scanCode, const char *alias) {
-	actions[index].scanCode = scanCode;
-	Common::strlcpy(actions[index].name, name, sizeof(actions[index].name));
+	_actions[index]._scanCode = scanCode;
+	Common::strlcpy(_actions[index]._name, name, sizeof(_actions[index]._name));
 
 	if (!alias) {
 		alias = name;
 	}
 
-	Common::strlcpy(actions[index].alias, alias, sizeof(actions[index].alias));
+	Common::strlcpy(_actions[index]._alias, alias, sizeof(_actions[index]._alias));
 
-	return actions[index].alias;
+	return _actions[index]._alias;
 }
 
 void KeyInput::drawRecordPlaybackStatus() {
-	if (engine->inputRecordMode) {
-		if (engine->inputRecordMode == 1) {
-			engine->textOverlay->drawText(0.0f, 50.0f, 0xFF0000, "RECORDING");
+	if (_engine->_inputRecordMode) {
+		if (_engine->_inputRecordMode == 1) {
+			_engine->_textOverlay->drawText(0.0f, 50.0f, 0xFF0000, "RECORDING");
 		}
 
-		if (engine->inputRecordMode == 2) {
-			engine->textOverlay->drawText(0.0f, 50.0f, 0xFF0000, "PLAYBACK");
+		if (_engine->_inputRecordMode == 2) {
+			_engine->_textOverlay->drawText(0.0f, 50.0f, 0xFF0000, "PLAYBACK");
 		}
 	}
 }
 
 int KeyInput::updateKeyEdge(uint8 key) {
-	if (edgeTableDirty) {
-		memset(keyEdgeTable, 0, sizeof(keyEdgeTable));
-		edgeTableDirty = 0;
+	if (_edgeTableDirty) {
+		memset(_keyEdgeTable, 0, sizeof(_keyEdgeTable));
+		_edgeTableDirty = 0;
 	}
 
-	if (keyEdgeTable[key] && (keyState[key] & 0x80) != 0) {
-		keyState[key] = 0;
+	if (_keyEdgeTable[key] && (_keyState[key] & 0x80) != 0) {
+		_keyState[key] = 0;
 	} else {
-		keyEdgeTable[key] = 1;
+		_keyEdgeTable[key] = 1;
 
-		if ((keyState[key] & 0x80) == 0) {
-			keyEdgeTable[key] = 0;
+		if ((_keyState[key] & 0x80) == 0) {
+			_keyEdgeTable[key] = 0;
 		}
 	}
 
@@ -1747,7 +1714,7 @@ int KeyInput::updateKeyEdge(uint8 key) {
 
 int KeyInput::findAction(const char *name) {
 	for (int i = 0; i < 41; ++i) {
-		if (scumm_stricmp(name, actions[i].alias) == 0 || scumm_stricmp(name, actions[i].name) == 0) {
+		if (scumm_stricmp(name, _actions[i]._alias) == 0 || scumm_stricmp(name, _actions[i]._name) == 0) {
 			return i;
 		}
 	}
@@ -1756,32 +1723,32 @@ int KeyInput::findAction(const char *name) {
 }
 
 int KeyInput::endFrame() {
-	Character *player = engine->world.mainCharacter;
+	Character *player = _engine->_world._mainCharacter;
 
-	if (!player->timerHook) {
+	if (!player->_timerHook) {
 		return 0;
 	}
 
-	if ((uint32)engine->display->frameCount <= (uint32)player->timerHook) {
+	if ((uint32)_engine->_display->_frameCount <= (uint32)player->_timerHook) {
 		GameImage::drawNamedImage(const_cast<char *>("work.bmp"));
 	} else {
-		player->timerHook = 0;
+		player->_timerHook = 0;
 	}
 
-	memset(keyState, 0, sizeof(keyState));
+	memset(_keyState, 0, sizeof(_keyState));
 
 	return 1;
 }
 
 FrameTiming::FrameTiming(ZeroComicoEngine *owner) {
-	engine = owner;
-	frameDelta = 0.0;
-	timeFrozenFlag = 0;
-	cpuFrequency = 0.0;
-	lastTimeStamp = -1.0;
-	lastFrameSeconds = 1.0;
-	targetRate = 70.0;
-	ticksPerFrame = 1000000.0;
+	_engine = owner;
+	_frameDelta = 0.0;
+	_timeFrozenFlag = 0;
+	_cpuFrequency = 0.0;
+	_lastTimeStamp = -1.0;
+	_lastFrameSeconds = 1.0;
+	_targetRate = 70.0;
+	_ticksPerFrame = 1000000.0;
 }
 
 double FrameTiming::readTimeStamp() {
@@ -1789,75 +1756,92 @@ double FrameTiming::readTimeStamp() {
 }
 
 double FrameTiming::calibrateCpuFrequency() {
-	cpuFrequency = 1000.0;
-	engine->debugLog->logDebug("CPU Freq: %f mhz", cpuFrequency * 0.000001);
+	_cpuFrequency = 1000.0;
+	_engine->_debugLog->logDebug("CPU Freq: %f mhz", _cpuFrequency * 0.000001);
 
-	return cpuFrequency;
+	return _cpuFrequency;
 }
 
 double FrameTiming::getFramesPerSecond() {
-	if (lastFrameSeconds == 0.0) {
+	if (_lastFrameSeconds == 0.0) {
 		warning("FrameTiming::getFramesPerSecond(): the last frame time is zero");
 
 		return 0.0;
 	}
 
-	return 1.0 / lastFrameSeconds;
+	return 1.0 / _lastFrameSeconds;
 }
 
 void FrameTiming::setTargetRate(double rate) {
-	targetRate = rate;
+	_targetRate = rate;
 
 	if (rate <= 1.0) {
-		ticksPerFrame = 0.0;
+		_ticksPerFrame = 0.0;
 	} else {
-		ticksPerFrame = cpuFrequency / rate;
+		_ticksPerFrame = _cpuFrequency / rate;
 	}
 
-	lastTimeStamp = -1.0;
+	_lastTimeStamp = -1.0;
 }
 
 double FrameTiming::getFrameDelta() {
 	double stamp = readTimeStamp();
 	double result;
 
-	if (lastTimeStamp < 0.0 || ticksPerFrame == 0.0) {
-		lastFrameSeconds = 1.0;
+	if (_lastTimeStamp < 0.0 || _ticksPerFrame == 0.0) {
+		_lastFrameSeconds = 1.0;
 		result = 1.0;
-		lastTimeStamp = stamp;
+		_lastTimeStamp = stamp;
 	} else {
-		double elapsed = stamp - lastTimeStamp;
+		double elapsed = stamp - _lastTimeStamp;
 
-		lastFrameSeconds = elapsed / cpuFrequency;
-		result = elapsed / ticksPerFrame;
-		lastTimeStamp = stamp;
+		_lastFrameSeconds = elapsed / _cpuFrequency;
+		result = elapsed / _ticksPerFrame;
+		_lastTimeStamp = stamp;
 	}
 
 	return result;
 }
 
 DebugLog::DebugLog(ZeroComicoEngine *owner) {
-	engine = owner;
-	debugEnabled = 0;
-	warningEnabled = 0;
-	errorEnabled = 0;
-	debugLogFlags = 0;
-	fatalErrorOccurred = 0;
-	fatalErrorCallback = nullptr;
-	fatalExitHandler = defaultFatalHandler;
-	logFormatBuffer[0] = 0;
-	logMessageBuffer[0] = 0;
-	logFormatBufferSecond[0] = 0;
-	fatalErrorText[0] = 0;
-	fatalErrorFullText[0] = 0;
+	_engine = owner;
+	_debugEnabled = 0;
+	_warningEnabled = 0;
+	_errorEnabled = 0;
+	_debugLogFlags = 0;
+	_fatalErrorOccurred = 0;
+	_fatalErrorCallback = nullptr;
+	_fatalExitHandler = defaultFatalHandler;
+	_logFormatBuffer[0] = 0;
+	_logMessageBuffer[0] = 0;
+	_logFileLine[0] = 0;
+	_fatalErrorText[0] = 0;
+	_fatalErrorFullText[0] = 0;
+}
+
+int DebugLog::parseErrorCode(int32 tokenResult) {
+	double converted = (double)(float)tokenResult;
+	uint64 bits;
+
+	memcpy(&bits, &converted, sizeof(bits));
+
+	return (int)(uint32)bits;
+}
+
+void DebugLog::copyBounded(char *destination, uint32 size, const char *source, const char *what) {
+	if (strlen(source) >= size) {
+		warning("%s '%s' does not fit in %u bytes", what, source, size);
+	}
+
+	Common::strlcpy(destination, source, size);
 }
 
 void DebugLog::drawFrameOverlay() {
-	engine->keyInput->drawRecordPlaybackStatus();
+	_engine->_keyInput->drawRecordPlaybackStatus();
 
-	if ((engine->keyInput->keyState[54] & 0x80) != 0 && (engine->keyInput->keyState[42] & 0x80) != 0 && (engine->keyInput->keyState[19] & 0x80) != 0 && engine->world.mainCharacter) {
-		if (engine->world.mainCharacter->room) {
-			engine->textOverlay->drawText(0.0f, 40.0f, 16776963, "Current Room: %s", engine->world.mainCharacter->room->name);
+	if ((_engine->_keyInput->_keyState[54] & 0x80) != 0 && (_engine->_keyInput->_keyState[42] & 0x80) != 0 && (_engine->_keyInput->_keyState[19] & 0x80) != 0 && _engine->_world._mainCharacter) {
+		if (_engine->_world._mainCharacter->_room) {
+			_engine->_textOverlay->drawText(0.0f, 40.0f, 16776963, "Current Room: %s", _engine->_world._mainCharacter->_room->_name);
 		}
 	}
 }
@@ -1890,11 +1874,11 @@ int DebugLog::logError(const char *format, ...) {
 	Common::String text = Common::String::vformat(format, arguments);
 
 	va_end(arguments);
-	Common::strlcpy(logFormatBuffer, text.c_str(), kBufferSize);
+	Common::strlcpy(_logFormatBuffer, text.c_str(), kBufferSize);
 
-	if (errorEnabled) {
-		snprintf(logMessageBuffer, kBufferSize, "%s", logFormatBuffer);
-		appendLine("error.txt", logMessageBuffer);
+	if (_errorEnabled) {
+		snprintf(_logMessageBuffer, kBufferSize, "%s", _logFormatBuffer);
+		appendLine("error.txt", _logMessageBuffer);
 	}
 
 	return 0;
@@ -1908,11 +1892,11 @@ int DebugLog::logWarning(const char *format, ...) {
 	Common::String text = Common::String::vformat(format, arguments);
 
 	va_end(arguments);
-	Common::strlcpy(logFormatBuffer, text.c_str(), kBufferSize);
+	Common::strlcpy(_logFormatBuffer, text.c_str(), kBufferSize);
 
-	if (warningEnabled) {
-		snprintf(logFormatBufferSecond, kBufferSize, "%s", logFormatBuffer);
-		appendLine("warning.txt", logFormatBufferSecond);
+	if (_warningEnabled) {
+		snprintf(_logFileLine, kBufferSize, "%s", _logFormatBuffer);
+		appendLine("warning.txt", _logFileLine);
 	}
 
 	return 0;
@@ -1926,18 +1910,18 @@ int DebugLog::logDebug(const char *format, ...) {
 	Common::String text = Common::String::vformat(format, arguments);
 
 	va_end(arguments);
-	Common::strlcpy(logFormatBuffer, text.c_str(), kBufferSize);
+	Common::strlcpy(_logFormatBuffer, text.c_str(), kBufferSize);
 
-	if (debugEnabled) {
-		snprintf(logFormatBufferSecond, kBufferSize, "%s", logFormatBuffer);
-		appendLine("debug.txt", logFormatBufferSecond);
+	if (_debugEnabled) {
+		snprintf(_logFileLine, kBufferSize, "%s", _logFormatBuffer);
+		appendLine("debug.txt", _logFileLine);
 	}
 
 	return 0;
 }
 
 int DebugLog::setDebugEnabled(int enabled) {
-	debugEnabled = enabled;
+	_debugEnabled = enabled;
 
 	if (enabled) {
 		return logDebug("FIRST DEBUG LINE! %s // %s ................", "Sep 28 2001", "11:05:55");
@@ -1947,7 +1931,7 @@ int DebugLog::setDebugEnabled(int enabled) {
 }
 
 int DebugLog::setErrorEnabled(int enabled) {
-	errorEnabled = enabled;
+	_errorEnabled = enabled;
 
 	if (enabled) {
 		return logError("FIRST ERROR LINE! %s // %s ................", "Sep 28 2001", "11:05:55");
@@ -1957,7 +1941,7 @@ int DebugLog::setErrorEnabled(int enabled) {
 }
 
 int DebugLog::setWarningEnabled(int enabled) {
-	warningEnabled = enabled;
+	_warningEnabled = enabled;
 
 	if (enabled) {
 		return logWarning("FIRST WARNING LINE! %s // %s ................", "Sep 28 2001", "11:05:55");
@@ -1967,7 +1951,7 @@ int DebugLog::setWarningEnabled(int enabled) {
 }
 
 void DebugLog::defaultFatalHandler() {
-	g_engine->debugLog->logError("osi: Default Error Handler");
+	g_engine->_debugLog->logError("osi: Default Error Handler");
 	error("Zero Comico stopped after a fatal error");
 }
 
@@ -1979,19 +1963,19 @@ void *DebugLog::fatalError(const char *format, ...) {
 	Common::String text = Common::String::vformat(format, arguments);
 
 	va_end(arguments);
-	Common::strlcpy(logFormatBuffer, text.c_str(), kBufferSize);
-	snprintf(fatalErrorText, kBufferSize, "FatalError: %s", logFormatBuffer);
+	Common::strlcpy(_logFormatBuffer, text.c_str(), kBufferSize);
+	snprintf(_fatalErrorText, kBufferSize, "FatalError: %s", _logFormatBuffer);
 	logDebug("osi:FatalError: Call to ShutDown Callback!");
-	snprintf(fatalErrorFullText, sizeof(fatalErrorFullText), "%s, %s, %s", fatalErrorText, logMessageBuffer, logFormatBufferSecond);
-	fatalErrorOccurred = 1;
-	GUIErrorMessage(Common::U32String(fatalErrorFullText));
+	snprintf(_fatalErrorFullText, sizeof(_fatalErrorFullText), "%s, %s, %s", _fatalErrorText, _logMessageBuffer, _logFileLine);
+	_fatalErrorOccurred = 1;
+	GUIErrorMessage(Common::U32String(_fatalErrorFullText));
 
-	if (fatalErrorCallback) {
-		fatalErrorCallback();
+	if (_fatalErrorCallback) {
+		_fatalErrorCallback();
 	}
 
-	if (fatalExitHandler) {
-		fatalExitHandler();
+	if (_fatalExitHandler) {
+		_fatalExitHandler();
 	}
 
 	return nullptr;
@@ -2005,10 +1989,10 @@ int DebugLog::showMessage(const char *format, ...) {
 	Common::String text = Common::String::vformat(format, arguments);
 
 	va_end(arguments);
-	Common::strlcpy(logFormatBuffer, text.c_str(), kBufferSize);
-	snprintf(logMessageBuffer, kBufferSize, "E3D: %s", logFormatBuffer);
-	GUIErrorMessage(Common::U32String(logMessageBuffer));
-	logWarning("ShowMessage: %s", logMessageBuffer);
+	Common::strlcpy(_logFormatBuffer, text.c_str(), kBufferSize);
+	snprintf(_logMessageBuffer, kBufferSize, "E3D: %s", _logFormatBuffer);
+	GUIErrorMessage(Common::U32String(_logMessageBuffer));
+	logWarning("ShowMessage: %s", _logMessageBuffer);
 
 	return 0;
 }

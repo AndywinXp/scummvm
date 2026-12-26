@@ -67,11 +67,11 @@ enum KeyboardAction {
 
 class InputState {
 public:
-	bool keyboardOpened;
-	bool keyboardCreated;
-	void *instance;
-	void *window;
-	uint8 keyState[256];
+	bool _keyboardOpened;
+	bool _keyboardCreated;
+	void *_instance;
+	void *_window;
+	uint8 _keyState[256];
 
 	InputState();
 
@@ -90,20 +90,20 @@ public:
 
 class DebugLog {
 public:
-	E3dApi *api;
-	bool errorLogEnabled;
-	bool warningLogEnabled;
-	bool debugLogEnabled;
-	bool errorHandlerDefault;
-	int32 debugCounterG;
-	int32 debugCounterI;
-	int32 sceneRenderTimer;
-	Common::String logMessageBuffer;
-	Common::String logErrorBuffer;
-	Common::String logWarningBuffer;
-	Common::String fatalErrorFormatBuffer;
-	Common::String fatalErrorTextBuffer;
-	Common::String counterText;
+	E3dApi *_api;
+	bool _errorLogEnabled;
+	bool _warningLogEnabled;
+	bool _debugLogEnabled;
+	bool _errorHandlerDefault;
+	int32 _debugCounterG;
+	int32 _debugCounterI;
+	int32 _sceneRenderTimer;
+	Common::String _logMessageBuffer;
+	Common::String _logErrorBuffer;
+	Common::String _logWarningBuffer;
+	Common::String _fatalErrorFormatBuffer;
+	Common::String _fatalErrorTextBuffer;
+	Common::String _counterText;
 
 	DebugLog(E3dApi *owner);
 
@@ -122,12 +122,12 @@ public:
 
 class Timing {
 public:
-	DebugLog *debugLog;
-	double cpuFrequency;
-	double lastCycleCount;
-	double targetFps;
-	double cyclesPerFrame;
-	double lastFrameSeconds;
+	DebugLog *_debugLog;
+	double _cpuFrequency;
+	double _lastCycleCount;
+	double _targetFps;
+	double _cyclesPerFrame;
+	double _lastFrameSeconds;
 
 	Timing(DebugLog *debugLogger);
 
@@ -144,14 +144,12 @@ public:
 
 class FrameStats {
 public:
-	int32 meshCount;
-	int32 vertexCount;
-	int32 faceCount;
-	int32 normalCount;
-	int32 passCounters[8];
-	int32 field80;
-	int32 field84;
-	void (*postDrawCallback)();
+	int32 _meshCount;
+	int32 _vertexCount;
+	int32 _faceCount;
+	int32 _normalCount;
+	int32 _passCounters[8];
+	void (*_postDrawCallback)();
 
 	FrameStats();
 
@@ -159,18 +157,18 @@ public:
 	void resetPassCounters();
 	int addPreparedMesh(Mesh *mesh);
 	void addDrawnMesh(Mesh *mesh);
-	void addPass(int a, int b, int c, int d);
+	void addPass(int countsAsPass, int counter6Delta, int counter5Delta, int counter7Delta);
 
 	static void nullStubCallback();
 };
 
 class PathTools {
 public:
-	Common::String basePath;
-	Common::String resourceDirectory;
-	Common::String mirrorDirectory;
-	Common::String temporaryText;
-	Common::String currentDirectory;
+	Common::String _basePath;
+	Common::String _resourceDirectory;
+	Common::String _mirrorDirectory;
+	Common::String _temporaryText;
+	Common::String _currentDirectory;
 
 	uint32 setBasePath(const char *path);
 	int changeDirectory(const char *path);

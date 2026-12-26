@@ -32,9 +32,9 @@ class Matrix3;
 
 class Vec3 {
 public:
-	float x;
-	float y;
-	float z;
+	float _x = 0.0f;
+	float _y = 0.0f;
+	float _z = 0.0f;
 
 	float *set(float newX, float newY, float newZ);
 	char *toString(char *buffer);
@@ -62,13 +62,13 @@ public:
 
 class Matrix3 {
 public:
-	float m[9];
+	float _m[9] = {};
 
 	void normalizeRows(float *destination);
 	void normalizeRowsTo(float *destination);
 	void scaleColumns(float *scales);
 	float *scaleDiagonal(float *scales);
-	float *multiply(float *a, float *b);
+	float *multiply(float *left, float *right);
 	float *multiplyInPlace(float *other);
 	float *product(float *destination, float *other);
 	float *add(float *destination, float *other);
@@ -85,10 +85,10 @@ public:
 
 class Vector4 {
 public:
-	float x;
-	float y;
-	float z;
-	float w;
+	float _x = 0.0f;
+	float _y = 0.0f;
+	float _z = 0.0f;
+	float _w = 0.0f;
 
 	float *scale(float *out, float factor);
 	void clamp(float low, float high);
@@ -96,22 +96,22 @@ public:
 
 class Quaternion {
 public:
-	float x;
-	float y;
-	float z;
-	float w;
+	float _x = 0.0f;
+	float _y = 0.0f;
+	float _z = 0.0f;
+	float _w = 0.0f;
 
 	char *toString(char *buffer);
 	float *setAxisAngle(float *axis, float angle);
 	double length();
 	void scale(float factor);
 	void normalize();
-	void assignSum(float *a, float *b);
-	void assignDifference(float *a, float *b);
+	void assignSum(float *left, float *right);
+	void assignDifference(float *left, float *right);
 	void addAssign(float *other);
 	void subtractAssign(float *other);
-	int multiply(float *a, float *b);
-	int divide(float *a, float *b);
+	int multiply(float *left, float *right);
+	int divide(float *dividend, float *divisor);
 	void squareAssign();
 	void applyHalfAngleMapping();
 	double cosAngle(float *other);
@@ -122,16 +122,16 @@ public:
 	int conjugateNormalized();
 	void exp();
 	void log();
-	void logDifference(float *a, float *b);
-	void slerp(float *a, float *b, float spinTurns, float amount);
+	void logDifference(float *from, float *to);
+	void slerp(float *from, float *to, float spinTurns, float amount);
 	float *toMatrix(float *matrix);
 };
 
 class Color3 {
 public:
-	float r;
-	float g;
-	float b;
+	float _r = 0.0f;
+	float _g = 0.0f;
+	float _b = 0.0f;
 
 	void clamp(float low, float high);
 	Vec3 *scale(Vec3 *out, float factor);
@@ -139,10 +139,10 @@ public:
 
 class Color4 {
 public:
-	float r;
-	float g;
-	float b;
-	float a;
+	float _r = 0.0f;
+	float _g = 0.0f;
+	float _b = 0.0f;
+	float _a = 0.0f;
 
 	int set(int red, int green, int blue, int alpha);
 	int reset();
@@ -156,17 +156,17 @@ public:
 typedef void (*VertexTransformFn)(E3dApi *api, float *matrix, float *translation, int32 count, float *source, void *output);
 
 struct ProjectedVertex {
-	int32 outcode;
-	float x;
-	float y;
-	float w;
+	int32 outcode = 0;
+	float x = 0.0f;
+	float y = 0.0f;
+	float w = 0.0f;
 };
 
 class VertexTransform {
 public:
-	VertexTransformFn projectVerticesFn;
-	VertexTransformFn projectVerticesClippedFn;
-	VertexTransformFn transformVerticesFn;
+	VertexTransformFn _projectVerticesFn;
+	VertexTransformFn _projectVerticesClippedFn;
+	VertexTransformFn _transformVerticesFn;
 
 	VertexTransform();
 
@@ -181,7 +181,7 @@ public:
 
 class AnimationTrack {
 public:
-	static float *computeTcbFactors(float *a, float *b, float *c, float *d);
+	static float *computeTcbFactors(float *previous, float *current, float *next, float *out);
 };
 
 // Same generator as rand() of the original's C runtime: the fixed seeds give the original's sequences
@@ -213,10 +213,10 @@ int32 roundDownToMultiple(float value, int32 multiple);
 int32 getLowestBitIndex(int32 value);
 float *makeMatrix4x4(float *rotation, float *translation, float *out);
 double lengthSquared(float *vector);
-double dot3(float *a, float *b);
+double dot3(float *first, float *second);
 float *makeIdentity4x4(float *out);
 int32 makeLookAtMatrix(float *out, float *eye, float *target, float *up);
-int32 makeProjectionMatrix(float *out, float a, float b, float c, float d);
+int32 makeProjectionMatrix(float *out, float fieldOfView, float aspect, float nearPlane, float farPlane);
 void makeRotationX(float *out, float angle);
 void makeRotationY(float *out, float angle);
 void makeRotationZ(float *out, float angle);

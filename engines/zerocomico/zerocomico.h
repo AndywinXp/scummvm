@@ -81,8 +81,8 @@ private:
 	void destroyServices();
 	void updateProgressBar();
 	static void progressHook();
+	static int32 wallClockSeconds();
 protected:
-	// Engine APIs
 	Common::Error run() override;
 public:
 	ZeroComicoEngine(OSystem *syst, const ADGameDescription *gameDesc);
@@ -92,9 +92,6 @@ public:
 
 	uint32 getFeatures() const;
 
-	/**
-	 * Returns the game Id
-	 */
 	Common::String getGameId() const;
 
 	const Common::FSNode &getGameDir() const {
@@ -105,20 +102,17 @@ public:
 		return _exeResources;
 	}
 
-	/**
-	 * Gets a random number
-	 */
 	uint32 getRandomNumber(uint maxNum) {
 		return _randomSource.getRandomNumber(maxNum);
 	}
 
-	bool hasFeature(EngineFeature f) const override {
+	bool hasFeature(EngineFeature feature) const override {
 		return
-		    (f == kSupportsLoadingDuringRuntime) ||
-		    (f == kSupportsSavingDuringRuntime) ||
-		    (f == kSupportsReturnToLauncher) ||
-		    (f == kSupportsArbitraryResolutions && _nativeResolution);
-	};
+		    (feature == kSupportsLoadingDuringRuntime) ||
+		    (feature == kSupportsSavingDuringRuntime) ||
+		    (feature == kSupportsReturnToLauncher) ||
+		    (feature == kSupportsArbitraryResolutions && _nativeResolution);
+	}
 
 	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
 	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
@@ -131,152 +125,136 @@ public:
 		return -1;
 	}
 
-	uint32 unk0;
-	TextTable *creditsTextTable;
-	char creditsLine[256];
-	int creditsLineIndex;
-	int creditsHold;
-	int creditsFrameCount;
-	int secondConsoleActive;
-	char moveRecFileName[32];
-	char moveRecCharacterName[32];
-	World world;
-	TextConsole console;
-	NamedList imageList;
-	uint8 unk2ADC[4];
-	TextConsole debugConsole;
-	int unk2CF8;
-	int32 startTime;
-	int inputRecordMode;
-	uint8 unk2D04[4];
-	int toolMode;
-	int speechTracing;
-	int speechTracingOnlyCutScene;
-	int speechTestMode;
-	int speechEnumeration;
-	int skipPressed;
-	int mouseX;
-	int mouseY;
-	int mouseButtonA;
-	int mouseButtonB;
-	int attractIdleTicks;
-	int loopPauseOverride;
-	int unk2D40;
-	int unk2D44;
-	int unk2D48;
-	int unk2D4C;
-	int doorSequenceRunning;
-	int unk2D54;
-	uint8 unk2D58[8];
-	char gamePath[1024];
-	char mainplaceName[1024];
-	char startDirectory[1024];
-	int allInRoot;
-	int mainplaceChangePending;
-	char pendingMainplaceName[1024];
-	Vec3 topCameraPosition;
-	int skipSceneLoad;
-	int cameraModeLocked;
-	int unk3D7C;
-	Vec3 walkTargetPosition;
-	float topCameraHeight;
-	int unk3D90;
-	int portalsEnabled;
-	uint8 unk3D98[8];
-	float spotCameraHeight;
-	float spotCameraDistance;
-	float spotCameraArg2;
-	float spotCameraArg5;
-	float spotCameraArg4;
-	float globalScaling;
-	float globalScalingInverse;
-	int unk3DBC;
-	int unk3DC0;
-	AudioManager *audioManager;
-	int busyThisTick;
-	char scriptExtension[32];
-	int fatalExitRequested;
-	int unk3DF0;
-	ScriptCode mpCode;
-	char nextMpCodeText[2048];
-	int interfaceDisabled;
-	int loadState;
-	int namedSaveRequested;
-	char pendingSaveFileName[128];
-	char statusMessage[256];
-	int statusMessageFrames;
-	int32 progressCounter;
-	int32 progressTotal;
-	int progressShown;
-	int progressStop;
-	int loadSlotRequested;
-	int saveSlotRequested;
-	int saveSlotIndex;
-	int combatMusicActive;
-	uint8 unk47CC[4];
-	int cutRunningPrevTick;
-	int cutRunningThisTick;
-	Cut *runningCut;
-	int audioEnabled;
-	int audioDeviceIndex;
-	int audioQuality;
-	int videoDeviceIndex;
-	int videoResolutionIndex;
-	int shadowsType;
-	int shadowsQuality;
-	int musicVolumeSetting;
-	int antialiasSetting;
-	int consoleEnabled;
-	int aviFromCd;
-	ScriptVariable *ifMenuIfaceVariable;
-	ScriptVariable *ifEscVariable;
-	int combatMusicDisabled;
-	int32 configWriteTime;
-	Lucifer *lucifer;
-	ScriptEngine *scriptEngine;
-	KeyInput *keyInput;
-	FrameTiming *frameTiming;
-	DebugLog *debugLog;
-	GameTick *gameTick;
-	CutList *cutList;
-	Speech *speech;
-	InterfaceSpan *interfaceSpan;
-	TextOverlay *textOverlay;
-	SaveGame *saveGame;
-	SaveManager *saveManager;
-	CharacterCombat *characterCombat;
-	CameraSystem *cameraSystem;
-	Display *display;
-	TextStreamContext *textContext;
-	SoundDriver *soundDriver;
-	DoorSequenceState doorSequence;
-	int verboseParsing;
-	int timerLogEnabled;
-	int32 timerLogTime;
-	int fixCameraEnabled;
-	E3d::CrtRandom crtRandom;
-	Vec3 lookAtDefaultEyeOffset;
-	Vec3 lookAtDefaultForward;
-	double lastWallEdge[4];
+	uint32 _creditsTextColor;
+	TextTable *_creditsTextTable;
+	char _creditsLine[256];
+	int _creditsLineIndex;
+	int _creditsHold;
+	int _creditsFrameCount;
+	int _secondConsoleActive;
+	char _moveRecFileName[32];
+	char _moveRecCharacterName[32];
+	World _world;
+	TextConsole _console;
+	NamedList _imageList;
+	TextConsole _debugConsole;
+	int32 _startTime;
+	int _inputRecordMode;
+	int _toolMode;
+	int _speechTracing;
+	int _speechTracingOnlyCutScene;
+	int _speechTestMode;
+	int _speechEnumeration;
+	int _skipPressed;
+	int _mouseX;
+	int _mouseY;
+	int _mouseButtonLeft;
+	int _mouseButtonRight;
+	int _attractIdleTicks;
+	int _loopPauseOverride;
+	int _doorSequenceRunning;
+	char _gamePath[1024];
+	char _mainplaceName[1024];
+	char _startDirectory[1024];
+	int _allInRoot;
+	int _mainplaceChangePending;
+	char _pendingMainplaceName[1024];
+	Vec3 _topCameraPosition;
+	int _skipSceneLoad;
+	int _cameraModeLocked;
+	Vec3 _walkTargetPosition;
+	float _topCameraHeight;
+	int _portalsEnabled;
+	float _spotCameraHeight;
+	float _spotCameraDistance;
+	float _spotCameraRaise;
+	float _spotCameraSmoothing;
+	float _spotCameraPullback;
+	float _globalScaling;
+	float _globalScalingInverse;
+	AudioManager *_audioManager;
+	int _busyThisTick;
+	char _scriptExtension[32];
+	int _fatalExitRequested;
+	ScriptCode _mpCode;
+	char _nextMpCodeText[2048];
+	int _interfaceDisabled;
+	int _loadState;
+	int _namedSaveRequested;
+	char _pendingSaveFileName[128];
+	char _statusMessage[256];
+	int _statusMessageFrames;
+	int32 _progressCounter;
+	int32 _progressTotal;
+	int _progressShown;
+	int _progressStop;
+	int _loadSlotRequested;
+	int _saveSlotRequested;
+	int _saveSlotIndex;
+	int _combatMusicActive;
+	int _cutRunningPrevTick;
+	int _cutRunningThisTick;
+	Cut *_runningCut;
+	int _audioEnabled;
+	int _audioDeviceIndex;
+	int _audioQuality;
+	int _videoDeviceIndex;
+	int _videoResolutionIndex;
+	int _shadowsType;
+	int _shadowsQuality;
+	int _musicVolumeSetting;
+	int _antialiasSetting;
+	int _consoleEnabled;
+	int _aviFromCd;
+	ScriptVariable *_ifMenuIfaceVariable;
+	ScriptVariable *_ifEscVariable;
+	int _combatMusicDisabled;
+	int32 _configWriteTime;
+	Lucifer *_lucifer;
+	ScriptEngine *_scriptEngine;
+	KeyInput *_keyInput;
+	FrameTiming *_frameTiming;
+	DebugLog *_debugLog;
+	GameTick *_gameTick;
+	CutList *_cutList;
+	Speech *_speech;
+	InterfaceSpan *_interfaceSpan;
+	TextOverlay *_textOverlay;
+	SaveGame *_saveGame;
+	SaveManager *_saveManager;
+	CharacterCombat *_characterCombat;
+	CameraSystem *_cameraSystem;
+	Display *_display;
+	TextStreamContext *_textContext;
+	SoundDriver *_soundDriver;
+	DoorSequenceState _doorSequence;
+	int _verboseParsing;
+	int _timerLogEnabled;
+	int32 _timerLogTime;
+	int _fixCameraEnabled;
+	E3d::CrtRandom _crtRandom;
+	Vec3 _lookAtDefaultEyeOffset;
+	Vec3 _lookAtDefaultForward;
+	double _lastWallEdge[4];
 
-	int lastCharCode;
-	int lastKeyCode;
-	NamedList textTableList;
-	Film *currentFilm;
-	int mainplaceSelection;
-	int gameStartFlag;
-	int gameFlagCleared;
-	int gameFinished;
-	int shutdownStarted;
-	int audioSystemOpen;
-	int debugLogFlags;
-	int resolutionSelection;
-	int audioDisabled;
-	float ticksPerSecond;
-	char vec3TextBuffer[128];
-	Entity *toolPointerEntity;
-	TextFont *overlayFontSmall;
-	TextFont *overlayFontLarge;
+	int _lastCharCode;
+	int _lastKeyCode;
+	NamedList _textTableList;
+	Film *_currentFilm;
+	int _mainplaceSelection;
+	int _gameStartFlag;
+	int _gameFlagCleared;
+	int _gameFinished;
+	int _shutdownStarted;
+	int _audioSystemOpen;
+	int _debugLogFlags;
+	int _resolutionSelection;
+	int _audioDisabled;
+	float _ticksPerSecond;
+	char _vec3TextBuffer[128];
+	Entity *_toolPointerEntity;
+	TextFont *_overlayFontSmall;
+	TextFont *_overlayFontLarge;
 
 	float metersToUnits(float meters);
 	float frand();
@@ -303,7 +281,6 @@ public:
 };
 
 extern ZeroComicoEngine *g_engine;
-#define SHOULD_QUIT ::ZeroComico::g_engine->shouldQuit()
 
 } // End of namespace ZeroComico
 

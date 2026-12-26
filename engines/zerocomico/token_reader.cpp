@@ -86,7 +86,7 @@ TokenReader::~TokenReader() {
 }
 
 int32 TokenReader::readChar() {
-	uint8 c;
+	uint8 character;
 
 	if (_sourceKind == kTokenSourceMemory) {
 		if (_memoryBase == nullptr || _memoryPosition < 0 || _memoryPosition > _memoryLength) {
@@ -95,8 +95,8 @@ int32 TokenReader::readChar() {
 			return 0;
 		}
 
-		c = (uint8)_memoryBase[_memoryPosition++];
-		return c;
+		character = (uint8)_memoryBase[_memoryPosition++];
+		return character;
 	}
 
 	if (_currentStream == nullptr || _currentStream->cursor < 0 || _currentStream->cursor >= _currentStream->size) {
@@ -108,8 +108,8 @@ int32 TokenReader::readChar() {
 		return 0;
 	}
 
-	c = (uint8)_currentStream->start[_currentStream->cursor++];
-	return c;
+	character = (uint8)_currentStream->start[_currentStream->cursor++];
+	return character;
 }
 
 int32 TokenReader::skipDefault() {
@@ -346,7 +346,7 @@ int32 TokenReader::readRawToken(int32 mode, char *dest) {
 	int32 count = 0;
 	char *out = dest;
 	bool outsideQuotes = true;
-	uint8 c;
+	uint8 character;
 	uint8 next;
 	uint8 escape;
 
@@ -357,21 +357,21 @@ int32 TokenReader::readRawToken(int32 mode, char *dest) {
 		return -9;
 
 	while (true) {
-		c = (uint8)readChar();
+		character = (uint8)readChar();
 
 		if (outsideQuotes) {
-			while (_commentsDisabled == 0 && c == '/') {
+			while (_commentsDisabled == 0 && character == '/') {
 				next = (uint8)readChar();
 
 				if (next == '*') {
 					if (!skipUntilString(mode, "*/"))
 						return -4;
 
-					c = (uint8)readChar();
+					character = (uint8)readChar();
 					continue;
 				}
 
-				if (next == c) {
+				if (next == character) {
 					if (!skipUntilString(0, "\n"))
 						return -2;
 
@@ -380,7 +380,7 @@ int32 TokenReader::readRawToken(int32 mode, char *dest) {
 						return -3;
 					}
 
-					c = (uint8)readChar();
+					character = (uint8)readChar();
 					continue;
 				}
 
@@ -388,7 +388,7 @@ int32 TokenReader::readRawToken(int32 mode, char *dest) {
 				break;
 			}
 
-			switch (c) {
+			switch (character) {
 			case 10:
 			case 13:
 				if (((count == 0 ? 1 : 0) & mode) != 0) {
@@ -406,7 +406,7 @@ int32 TokenReader::readRawToken(int32 mode, char *dest) {
 				if (count != 0) {
 					_lineEndFlag = 0;
 
-					if (c == 10)
+					if (character == 10)
 						_lineEndFlag = 1;
 
 					*out = 0;
@@ -423,7 +423,7 @@ int32 TokenReader::readRawToken(int32 mode, char *dest) {
 				if (count++ >= _tokenLimit)
 					return -7;
 
-				*out++ = (char)c;
+				*out++ = (char)character;
 
 				if (atEnd()) {
 					_lineEndFlag = 0;
@@ -434,33 +434,33 @@ int32 TokenReader::readRawToken(int32 mode, char *dest) {
 				break;
 			}
 		} else {
-			if (c == '"') {
+			if (character == '"') {
 				*out = 0;
 				return count + 1;
 			}
 
-			if (c == '\\' && _escapesEnabled != 0) {
+			if (character == '\\' && _escapesEnabled != 0) {
 				escape = (uint8)readChar();
 
 				switch (escape) {
 				case '"':
-					c = '"';
+					character = '"';
 					break;
 
 				case '\\':
-					c = '\\';
+					character = '\\';
 					break;
 
 				case 'n':
-					c = 10;
+					character = 10;
 					break;
 
 				case 't':
-					c = 9;
+					character = 9;
 					break;
 
 				default:
-					c = '/';
+					character = '/';
 					break;
 				}
 			}
@@ -468,7 +468,7 @@ int32 TokenReader::readRawToken(int32 mode, char *dest) {
 			if (count++ >= _tokenLimit)
 				return -8;
 
-			*out++ = (char)c;
+			*out++ = (char)character;
 
 			if (atEnd()) {
 				_lineEndFlag = 0;
@@ -484,17 +484,17 @@ int32 TokenReader::readRawToken(int32 mode, char *dest) {
 
 bool TokenReader::skipUntilString(int32 mode, const char *pattern) {
 	const char *current = pattern;
-	int32 c;
+	int32 character;
 
 	if (!atEnd()) {
 		while (*current != 0) {
-			c = readChar();
-			if (c == (int32)(int8)*current)
+			character = readChar();
+			if (character == (int32)(int8)*current)
 				++current;
 			else
 				current = pattern;
 
-			if (mode != 0 && c == 10)
+			if (mode != 0 && character == 10)
 				return false;
 
 			if (atEnd())
@@ -507,7 +507,7 @@ bool TokenReader::skipUntilString(int32 mode, const char *pattern) {
 
 bool TokenReader::readUntilChar(char *dest, char stop) {
 	char *out = dest;
-	int32 c;
+	int32 character;
 
 	if (atEnd()) {
 		*dest = 0;
@@ -515,11 +515,11 @@ bool TokenReader::readUntilChar(char *dest, char stop) {
 	}
 
 	while (true) {
-		c = readChar();
-		if (c == (int32)stop)
+		character = readChar();
+		if (character == (int32)stop)
 			break;
 
-		*out++ = (char)c;
+		*out++ = (char)character;
 
 		if (atEnd()) {
 			*out = 0;
@@ -803,17 +803,17 @@ bool TokenReader::matchWildcardLower(const char *pattern, char *subject) {
 	const char *found;
 	char segment[1024];
 	char *lower = subject;
-	char c;
+	char character;
 	int32 length;
 
 	while (true) {
-		c = *lower;
-		if (c >= 'A' && c <= 'Z')
-			c += 32;
+		character = *lower;
+		if (character >= 'A' && character <= 'Z')
+			character += 32;
 
-		*lower = c;
+		*lower = character;
 
-		if (c == 0)
+		if (character == 0)
 			break;
 
 		++lower;
@@ -822,10 +822,10 @@ bool TokenReader::matchWildcardLower(const char *pattern, char *subject) {
 	while (true) {
 		while (true) {
 			while (true) {
-				c = *pat;
+				character = *pat;
 				length = 0;
 
-				if (c != '?')
+				if (character != '?')
 					break;
 
 				++pat;
@@ -839,17 +839,17 @@ bool TokenReader::matchWildcardLower(const char *pattern, char *subject) {
 					return *pat != 0 && *pat != '*';
 			}
 
-			if (c != '*')
+			if (character != '*')
 				break;
 
 			++pat;
 		}
 
-		if (c == 0)
+		if (character == 0)
 			break;
 
 		do {
-			if (c == 0 || c == '?')
+			if (character == 0 || character == '?')
 				break;
 
 			if (length >= 1023) {
@@ -859,14 +859,14 @@ bool TokenReader::matchWildcardLower(const char *pattern, char *subject) {
 
 			++pat;
 
-			if (c >= 'A' && c <= 'Z')
-				c += 32;
+			if (character >= 'A' && character <= 'Z')
+				character += 32;
 
-			segment[length] = c;
-			c = *pat;
+			segment[length] = character;
+			character = *pat;
 			++length;
 			segment[length] = 0;
-		} while (c != '*');
+		} while (character != '*');
 
 		found = strstr(str, segment);
 		if (found == nullptr)
@@ -895,17 +895,17 @@ bool TokenReader::matchWildcardLowerAlt(const char *pattern, char *subject) {
 	const char *found;
 	char segment[1024];
 	char *lower = subject;
-	char c;
+	char character;
 	int32 length;
 
 	while (true) {
-		c = *lower;
-		if (c >= 'A' && c <= 'Z')
-			c += 32;
+		character = *lower;
+		if (character >= 'A' && character <= 'Z')
+			character += 32;
 
-		*lower = c;
+		*lower = character;
 
-		if (c == 0)
+		if (character == 0)
 			break;
 
 		++lower;
@@ -914,10 +914,10 @@ bool TokenReader::matchWildcardLowerAlt(const char *pattern, char *subject) {
 	while (true) {
 		while (true) {
 			while (true) {
-				c = *pat;
+				character = *pat;
 				length = 0;
 
-				if (c != '?')
+				if (character != '?')
 					break;
 
 				++pat;
@@ -931,17 +931,17 @@ bool TokenReader::matchWildcardLowerAlt(const char *pattern, char *subject) {
 					return *pat != 0 && *pat != '*';
 			}
 
-			if (c != '*')
+			if (character != '*')
 				break;
 
 			++pat;
 		}
 
-		if (c == 0)
+		if (character == 0)
 			break;
 
 		do {
-			if (c == 0 || c == '?')
+			if (character == 0 || character == '?')
 				break;
 
 			if (length >= 1023) {
@@ -951,14 +951,14 @@ bool TokenReader::matchWildcardLowerAlt(const char *pattern, char *subject) {
 
 			++pat;
 
-			if (c >= 'A' && c <= 'Z')
-				c += 32;
+			if (character >= 'A' && character <= 'Z')
+				character += 32;
 
-			segment[length] = c;
-			c = *pat;
+			segment[length] = character;
+			character = *pat;
 			++length;
 			segment[length] = 0;
-		} while (c != '*');
+		} while (character != '*');
 
 		found = strstr(str, segment);
 		if (found == nullptr)
@@ -981,13 +981,13 @@ bool TokenReader::matchWildcardLowerAlt(const char *pattern, char *subject) {
 	return false;
 }
 
-bool TokenReader::charInSet(char c, const char *set) {
+bool TokenReader::charInSet(char character, const char *set) {
 	const char *current = set;
 
 	if (*current == 0)
 		return false;
 
-	while (c != *current) {
+	while (character != *current) {
 		++current;
 
 		if (*current == 0)
@@ -1078,7 +1078,6 @@ int32 TokenReader::getToken(int32 mode, char *dest) {
 			if (_showDebug)
 				warning("string_op: %s", dest);
 
-			processStringOp();
 			break;
 		}
 
@@ -1137,8 +1136,7 @@ bool TokenReader::processMacroCommand(char *token) {
 		if (strlen(text) >= sizeof(macro->name))
 			warning("TokenReader::processMacroCommand(): macro name '%s' truncated", text);
 
-		strncpy(macro->name, text, sizeof(macro->name) - 1);
-		macro->name[sizeof(macro->name) - 1] = 0;
+		Common::strlcpy(macro->name, text, sizeof(macro->name));
 		macro->paramCount = 0;
 
 		while (true) {
@@ -1153,8 +1151,7 @@ bool TokenReader::processMacroCommand(char *token) {
 			if (strlen(argument) >= sizeof(macro->params[0]))
 				warning("TokenReader::processMacroCommand(): parameter '%s' truncated", argument);
 
-			strncpy(macro->params[macro->paramCount], argument, sizeof(macro->params[0]) - 1);
-			macro->params[macro->paramCount][sizeof(macro->params[0]) - 1] = 0;
+			Common::strlcpy(macro->params[macro->paramCount], argument, sizeof(macro->params[0]));
 			++macro->paramCount;
 
 			if (atEnd())
@@ -1272,8 +1269,7 @@ bool TokenReader::processMacroCommand(char *token) {
 				if (strlen(text) >= sizeof(frame->params[0]))
 					warning("TokenReader::processMacroCommand(): argument '%s' truncated", text);
 
-				strncpy(frame->params[index], text, sizeof(frame->params[0]) - 1);
-				frame->params[index][sizeof(frame->params[0]) - 1] = 0;
+				Common::strlcpy(frame->params[index], text, sizeof(frame->params[0]));
 			}
 
 			if (_showDebug)
@@ -1369,10 +1365,6 @@ bool TokenReader::substituteMacroParam(char *token) {
 	else
 		memcpy(token, frame->params[index], strlen(frame->params[index]) + 1);
 
-	return true;
-}
-
-bool TokenReader::processStringOp() {
 	return true;
 }
 

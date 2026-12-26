@@ -37,87 +37,84 @@ class MeshPart;
 class Property;
 
 struct MeshGroup {
-	char materialName[32];
-	int materialIndex;
-	int firstIndexOffset;
-	int faceCount;
+	char materialName[32] = {};
+	int materialIndex = 0;
+	int firstIndexOffset = 0;
+	int faceCount = 0;
 };
 
 struct NormalInfo {
-	uint16 lightingFlags;
-	uint16 padding;
-	float inverseShareCount;
+	uint16 lightingFlags = 0;
+	uint16 padding = 0;
+	float inverseShareCount = 0.0f;
 };
 
 struct TriangleSortRecord {
-	uint16 depthKey;
-	uint16 materialIndex;
-	uint32 indexOffset;
-	Mesh *mesh;
+	uint16 depthKey = 0;
+	uint16 materialIndex = 0;
+	uint32 indexOffset = 0;
+	Mesh *mesh = nullptr;
 };
 
 class Mesh : public ObjectNode {
 public:
-	uint32 flags;
-	uint32 lightingFlags;
-	int litMask;
-	int meshId;
-	uint32 flags2;
-	uint32 passFlags[3];
-	int32 unk0050[2];
-	int currentPass;
-	int32 unk005C;
-	int status;
-	char subPrefix[16];
-	BodyPart *boundPart;
-	int32 vertexCount;
-	int32 faceCount;
-	int32 normalCount;
-	float *vertices;
-	float *normals;
-	float *faceNormals;
-	void *normalInfo;
-	uint8 *vertexRunLengths;
-	uint16 *faceVertexIndices;
-	uint8 *faceFlags;
-	uint16 *faceNormalIndices;
-	float *faceUvs;
-	void *triangleSortRecords;
-	uint8 *outcodes;
-	int32 groupCount;
-	void *groups;
-	void *projectedVertices[3];
-	void *currentProjectedVertices;
-	float *viewNormals;
-	float *lightAccumulators;
-	Matrix3 rotation;
-	Vec3 position;
-	Vec3 scale;
-	Vec3 pivot;
-	Vec3 loadedOffset;
-	Vec3 scaledCenter;
-	Vec3 boundCenter;
-	float boundRadius;
-	float boundRadiusSquared;
-	Vec3 maxZ;
-	Vec3 minZ;
-	Vec3 midZ;
-	Matrix3 workMatrix;
-	Vec3 workTranslation;
-	Matrix3 normalizedRotation;
-	Vec3 projectedMin;
-	Vec3 projectedMax;
-	void *attachment;
-	Mesh *morphPartnerA;
-	Mesh *morphPartnerB;
-	double morphWeight;
-	float *backupVertices;
-	List properties;
-	int32 unk0208;
-	char **userData;
+	uint32 _flags;
+	uint32 _lightingFlags;
+	int _litMask = 0;
+	int _meshId;
+	uint32 _flags2;
+	uint32 _passFlags[3];
+	int _currentPass;
+	int _status;
+	char _subPrefix[16];
+	BodyPart *_boundPart;
+	int32 _vertexCount;
+	int32 _faceCount;
+	int32 _normalCount = 0;
+	float *_vertices;
+	float *_normals;
+	float *_faceNormals;
+	void *_normalInfo;
+	uint8 *_vertexRunLengths;
+	uint16 *_faceVertexIndices;
+	uint8 *_faceFlags;
+	uint16 *_faceNormalIndices;
+	float *_faceUvs;
+	void *_triangleSortRecords;
+	uint8 *_outcodes;
+	int32 _groupCount;
+	void *_groups;
+	void *_projectedVertices[3];
+	void *_currentProjectedVertices;
+	float *_viewNormals;
+	float *_lightAccumulators;
+	Matrix3 _rotation;
+	Vec3 _position;
+	Vec3 _scale;
+	Vec3 _pivot;
+	Vec3 _loadedOffset;
+	Vec3 _scaledCenter;
+	Vec3 _boundCenter;
+	float _boundRadius = 0.0f;
+	float _boundRadiusSquared = 0.0f;
+	Vec3 _maxZ;
+	Vec3 _minZ;
+	Vec3 _midZ;
+	Matrix3 _workMatrix;
+	Vec3 _workTranslation;
+	Matrix3 _normalizedRotation;
+	Vec3 _projectedMin;
+	Vec3 _projectedMax;
+	void *_attachment;
+	Mesh *_morphPartnerA;
+	Mesh *_morphPartnerB;
+	double _morphWeight = 0.0;
+	float *_backupVertices;
+	List _properties;
+	char **_userData;
 
 	Mesh();
-	virtual ~Mesh();
+	~Mesh() override;
 
 	virtual uint32 transformVertices(Scene *scene, Camera *camera);
 	virtual int allocate(int newVertexCount, int newFaceCount, int newGroupCount);
@@ -148,12 +145,12 @@ public:
 
 class MeshSprite {
 public:
-	Mesh *mesh;
-	float width;
-	float height;
-	float unk000C[5];
-	int useUvRect;
-	float uvRect[4];
+	Mesh *_mesh = nullptr;
+	float _width = 0.0f;
+	float _height = 0.0f;
+	float _sizeAspectValues[5] = {};
+	int _useUvRect = 0;
+	float _uvRect[4] = {};
 
 	int create(Mesh *source);
 	double update(Scene *scene, Camera *camera);
@@ -161,13 +158,13 @@ public:
 
 class SkinBone {
 public:
-	char name[32];
-	int tag;
-	SkinBone *prev;
-	SkinBone *next;
-	Mesh *bone;
-	Mesh *flesh;
-	float *weights;
+	char _name[32] = {};
+	int _tag = 0;
+	SkinBone *_prev = nullptr;
+	SkinBone *_next = nullptr;
+	Mesh *_bone = nullptr;
+	Mesh *_flesh = nullptr;
+	float *_weights = nullptr;
 
 	void freeWeights();
 	bool allocateWeights(int32 count);
@@ -176,14 +173,12 @@ public:
 
 class Skin {
 public:
-	Mesh *flesh;
-	float *normalsCopy;
-	int32 boneCount;
-	int32 unk000C;
-	SkinBone *bones;
-	SkinBone *lastBone;
-	int32 unk0018;
-	void *owner;
+	Mesh *_flesh = nullptr;
+	float *_normalsCopy = nullptr;
+	int32 _boneCount = 0;
+	SkinBone *_bones = nullptr;
+	SkinBone *_lastBone = nullptr;
+	void *_owner = nullptr;
 
 	double deform(Scene *scene, Camera *camera);
 	uint32 updateNormals(Scene *scene, Camera *camera);

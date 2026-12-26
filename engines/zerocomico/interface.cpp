@@ -46,60 +46,48 @@
 
 namespace ZeroComico {
 
-namespace {
+static const int kKeyEscape = 1;
+static const int kKeyBackspace = 14;
+static const int kKeyTab = 15;
+static const int kKeyEnter = 28;
+static const int kKeyRightShift = 54;
+static const int kKeyHome = 199;
+static const int kKeyUp = 200;
+static const int kKeyLeft = 203;
+static const int kKeyRight = 205;
+static const int kKeyEnd = 207;
+static const int kKeyDown = 208;
+static const int kKeyInsert = 210;
+static const int kKeyDelete = 211;
+static const int kActionOperate = 1;
+static const int kActionSkip = 36;
+static const int kSlotColor = 0xFFE84C;
+static const int kSelectedSlotColor = 0xEB7400;
+static const int kSoundPlayMode = 8;
+static const int kSelectBlockTicks = 14;
+static const int kSelectResetTicks = 11000;
+static const int kSelectResetStep = 1000;
+static const int kSelectIdleTicks = 10000;
+static const int kCharacterCollisionFlag = 2;
+static const int kEntityHiddenFlag = 32;
+static const int kEntityFlagBodyHidden = 0x2000000;
+static const int kAnimStatusPlaying = 2;
+static const int kDisplayLockBack = 0;
+static const int kDisplayLockPrimary = 2;
+static const int kPercentLimit = 100;
+static const int kOverlayLayerKind = 10;
+static const int kMaterialLayerKind = 8;
+static const int kPixmapLayerKind = 9;
+static const int kKeepPosition = -8369672;
+static const uint32 kColorSpaceHigh = 0x8080;
+static const int kBitmapFailure = -2147467259;
+static const float kPercentScale = 0.0099999998f;
+static const char kEmptyImageName[] = "._._Empty";
 
-const int kKeyDownMask = 0x80;
-const int kKeyEscape = 1;
-const int kKeyBackspace = 14;
-const int kKeyTab = 15;
-const int kKeyEnter = 28;
-const int kKeyRightShift = 54;
-const int kKeyHome = 199;
-const int kKeyUp = 200;
-const int kKeyLeft = 203;
-const int kKeyRight = 205;
-const int kKeyEnd = 207;
-const int kKeyDown = 208;
-const int kKeyInsert = 210;
-const int kKeyDelete = 211;
-const int kActionOperate = 1;
-const int kActionSkip = 36;
-const int kCameraFieldOfView = 1111490560;
-const int kSlotColor = 0xFFE84C;
-const int kSelectedSlotColor = 0xEB7400;
-const int kSoundPlayMode = 8;
-const int kSelectBlockTicks = 14;
-const int kSelectResetTicks = 11000;
-const int kSelectResetStep = 1000;
-const int kSelectIdleTicks = 10000;
-const int kCharacterCollisionFlag = 2;
-const int kEntityHiddenFlag = 32;
-const int kEntityFlagBodyHidden = 0x2000000;
-const int kAnimStatusPlaying = 2;
-const int kDisplayLockBack = 0;
-const int kDisplayLockPrimary = 2;
-const int kPercentLimit = 100;
-const int kOverlayLayerKind = 10;
-const int kMaterialLayerKind = 8;
-const int kPixmapLayerKind = 9;
-const int kKeepPosition = -8369672;
-const uint32 kColorSpaceHigh = 0x8080;
-const int kBitmapFailure = -2147467259;
-const float kPercentScale = 0.0099999998f;
-const char kEmptyImageName[] = "._._Empty";
-
-int parseErrorCode(int32 tokenResult) {
-	double converted = (double)(float)tokenResult;
-	uint64 bits;
-
-	memcpy(&bits, &converted, sizeof(bits));
-	return (int)(uint32)bits;
-}
-
-bool readToken(TextStream *stream, char *buffer) {
+static bool readToken(ZeroComicoEngine *engine, TextStream *stream, char *buffer) {
 	int32 result = stream->getToken(buffer);
 	if (result < 0) {
-		g_engine->debugLog->logError("Errore nel parsing %d", parseErrorCode(result));
+		engine->_debugLog->logError("Errore nel parsing %d", DebugLog::parseErrorCode(result));
 
 		return false;
 	}
@@ -107,26 +95,18 @@ bool readToken(TextStream *stream, char *buffer) {
 	return true;
 }
 
-void copyBounded(char *destination, uint32 size, const char *source, const char *what) {
-	if (strlen(source) >= size) {
-		warning("%s '%s' does not fit in %u bytes", what, source, size);
-	}
-
-	Common::strlcpy(destination, source, size);
-}
-
-bool readBoundedToken(TextStream *stream, char *destination, uint32 size, const char *what) {
+static bool readBoundedToken(ZeroComicoEngine *engine, TextStream *stream, char *destination, uint32 size, const char *what) {
 	char buffer[TextStream::kTokenBufferSize];
 
-	if (!readToken(stream, buffer)) {
+	if (!readToken(engine, stream, buffer)) {
 		return false;
 	}
 
-	copyBounded(destination, size, buffer, what);
+	DebugLog::copyBounded(destination, size, buffer, what);
 	return true;
 }
 
-float computeAngleStep(int32 slotCount) {
+static float computeAngleStep(int32 slotCount) {
 	if (slotCount == 0) {
 		warning("Interface: the carousel has no slots");
 
@@ -140,22 +120,18 @@ float computeAngleStep(int32 slotCount) {
 	return (float)(step / 180.0);
 }
 
-void setSlotColor(Interface *carousel, int index, int color) {
-	if (!carousel->slotLayers || index < 0 || index >= carousel->slotCount || !carousel->slotLayers[index]) {
+static void setSlotColor(Interface *carousel, int index, int color) {
+	if (!carousel->_slotLayers || index < 0 || index >= carousel->_slotCount || !carousel->_slotLayers[index]) {
 		warning("Interface: slot %d has no layer", index);
 
 		return;
 	}
 
-	carousel->slotLayers[index]->setColor(color, 0);
+	carousel->_slotLayers[index]->setColor(color, 0);
 }
 
-Graphics::PixelFormat toGraphicsFormat(const E3d::PixelFormat &format) {
-	return Graphics::PixelFormat(format.bytesPerPixel, (uint8)format.bitCount[0], (uint8)format.bitCount[1], (uint8)format.bitCount[2], (uint8)format.bitCount[3], (uint8)format.shift[0], (uint8)format.shift[1], (uint8)format.shift[2], (uint8)format.shift[3]);
-}
-
-bool lockDisplayBuffer(Graphics::Surface *surface, bool primary) {
-	E3d::DisplayBase *displayObject = g_engine->lucifer->displayObject;
+static bool lockDisplayBuffer(ZeroComicoEngine *engine, Graphics::Surface *surface, bool primary) {
+	E3d::DisplayBase *displayObject = engine->_lucifer->_displayObject;
 	if (!displayObject) {
 		return false;
 	}
@@ -165,53 +141,51 @@ bool lockDisplayBuffer(Graphics::Surface *surface, bool primary) {
 		return false;
 	}
 
-	surface->init((int16)displayObject->width, (int16)displayObject->height, (int16)displayObject->pitch, pixels, toGraphicsFormat(displayObject->format));
+	surface->init((int16)displayObject->_width, (int16)displayObject->_height, (int16)displayObject->_pitch, pixels, E3d::DisplayBase::toGraphicsFormat(displayObject->_format));
 	return true;
 }
 
-void unlockDisplayBuffer() {
-	g_engine->lucifer->displayObject->unlock(0);
+static void unlockDisplayBuffer(ZeroComicoEngine *engine) {
+	engine->_lucifer->_displayObject->unlock(0);
 }
 
-bool initTextOverlay(TextOverlay *overlay) {
-	E3d::DisplayBase *displayObject = overlay->engine->lucifer->displayObject;
+static bool initTextOverlay(TextOverlay *overlay) {
+	E3d::DisplayBase *displayObject = overlay->_engine->_lucifer->_displayObject;
 
-	if (overlay->textOverlayReady) {
+	if (overlay->_textOverlayReady) {
 		return true;
 	}
 
-	overlay->textOverlayPrimary = 0;
+	overlay->_textOverlayPrimary = 0;
 
-	float fontScale = (float)((double)displayObject->height * 4.5);
+	float fontScale = (float)((double)displayObject->_height * 4.5);
 	int height = (int)(int64)(float)(fontScale * 0.01);
 
-	if (!overlay->defaultTextStyle.create("times", height)) {
-		overlay->textOverlayFailed = 1;
+	if (!overlay->_defaultTextStyle.create("times", height)) {
+		overlay->_textOverlayFailed = 1;
 
 		return false;
 	}
 
-	if (!overlay->textOverlayFont) {
-		overlay->textOverlayFont = &overlay->defaultTextStyle;
+	if (!overlay->_textOverlayFont) {
+		overlay->_textOverlayFont = &overlay->_defaultTextStyle;
 	}
 
-	overlay->textOverlayWidth = displayObject->width;
-	overlay->textOverlayReady = 1;
+	overlay->_textOverlayWidth = displayObject->_width;
+	overlay->_textOverlayReady = 1;
 	return true;
 }
 
-} // End of anonymous namespace
-
-TextTable::TextTable(const char *tableName) : lineCount(0), cursor(0) {
-	memset(lines, 0, sizeof(lines));
+TextTable::TextTable(const char *tableName) : _lineCount(0), _cursor(0) {
+	memset(_lines, 0, sizeof(_lines));
 
 	if (tableName) {
 		setName(tableName);
 	}
 }
 
-TextTable::TextTable() : lineCount(0), cursor(0) {
-	memset(lines, 0, sizeof(lines));
+TextTable::TextTable() : _lineCount(0), _cursor(0) {
+	memset(_lines, 0, sizeof(_lines));
 }
 
 TextTable::~TextTable() {
@@ -220,13 +194,13 @@ TextTable::~TextTable() {
 
 void TextTable::freeLines() {
 	for (int i = 0; i < kMaxLines; ++i) {
-		if (lines[i]) {
-			delete[] lines[i];
+		if (_lines[i]) {
+			delete[] _lines[i];
 		}
 	}
 
-	memset(lines, 0, sizeof(lines));
-	lineCount = 0;
+	memset(_lines, 0, sizeof(_lines));
+	_lineCount = 0;
 }
 
 const char *TextTable::getLine(uint32 index) {
@@ -234,24 +208,24 @@ const char *TextTable::getLine(uint32 index) {
 		return "not available";
 	}
 
-	return lines[index];
+	return _lines[index];
 }
 
 void TextTable::rewind() {
-	cursor = 0;
+	_cursor = 0;
 }
 
 char *TextTable::next() {
-	if (++cursor > lineCount) {
-		cursor = 1;
+	if (++_cursor > _lineCount) {
+		_cursor = 1;
 	}
 
-	char *line = lines[cursor - 1];
+	char *line = _lines[_cursor - 1];
 	if (!line || *line != '+') {
 		return line;
 	}
 
-	TextTable *redirect = static_cast<TextTable *>(g_engine->textTableList.find(line + 1));
+	TextTable *redirect = static_cast<TextTable *>(g_engine->_textTableList.find(line + 1));
 	if (redirect) {
 		return redirect->next();
 	}
@@ -260,20 +234,20 @@ char *TextTable::next() {
 }
 
 void TextTable::reset() {
-	lineCount = 0;
-	cursor = 0;
+	_lineCount = 0;
+	_cursor = 0;
 }
 
 int TextTable::addLine(const char *line) {
 	if (strlen(line) < (size_t)kMaxLineLength) {
-		if (!lines[lineCount]) {
-			lines[lineCount] = new char[kLineBufferSize];
+		if (!_lines[_lineCount]) {
+			_lines[_lineCount] = new char[kLineBufferSize];
 		}
 
-		Common::strlcpy(lines[lineCount], line, kLineBufferSize);
+		Common::strlcpy(_lines[_lineCount], line, kLineBufferSize);
 
-		if (++lineCount >= kMaxLines) {
-			lineCount = 0;
+		if (++_lineCount >= kMaxLines) {
+			_lineCount = 0;
 		}
 	}
 
@@ -286,18 +260,18 @@ int TextTable::load(TextStream *stream, char *speaker) {
 	int32 previousLimit = stream->setTokenLimit(kMaxLineLength);
 
 	if (!speaker) {
-		speaker = engine->world.defaultTextTableSpeaker;
+		speaker = engine->_world._defaultTextTableSpeaker;
 	}
 
 	bool noSpeaker = scumm_stricmp(speaker, "none") == 0;
 
-	if (!engine->speechTracingOnlyCutScene) {
-		engine->speech->trace("\n// TextTable %s for speaker: %s\n", name, speaker);
+	if (!engine->_speechTracingOnlyCutScene) {
+		engine->_speech->trace("\n// TextTable %s for speaker: %s\n", _name, speaker);
 	}
 
 	while (stream->getToken(line) >= 0 && strcmp(line, "NULL") != 0) {
-		if (!noSpeaker && !engine->speechTracingOnlyCutScene && line[0] != '+') {
-			engine->speech->registerText(speaker, line);
+		if (!noSpeaker && !engine->_speechTracingOnlyCutScene && line[0] != '+') {
+			engine->_speech->registerText(speaker, line);
 		}
 
 		addLine(line);
@@ -307,40 +281,40 @@ int TextTable::load(TextStream *stream, char *speaker) {
 	return 1;
 }
 
-Inventory::Inventory() : itemCount(0), selectedCount(0), unk08(0), selectedIndex(-1) {
-	memset(items, 0, sizeof(items));
+Inventory::Inventory() : _itemCount(0), _selectedCount(0), _selectedIndex(-1) {
+	memset(_items, 0, sizeof(_items));
 }
 
 Inventory::~Inventory() {
 }
 
 int Inventory::isSelectedItem(GameObject *item) {
-	return selectedCount > 0 && items[selectedIndex] == item;
+	return _selectedCount > 0 && _items[_selectedIndex] == item;
 }
 
 int Inventory::isSelectedIndex(int index) {
-	return selectedCount > 0 && selectedIndex == index;
+	return _selectedCount > 0 && _selectedIndex == index;
 }
 
 GameObject *Inventory::getSelectedItemIfNamed(const char *itemName) {
-	if (selectedCount <= 0 || !items[selectedIndex] || scumm_stricmp(items[selectedIndex]->name, itemName) != 0) {
+	if (_selectedCount <= 0 || !_items[_selectedIndex] || scumm_stricmp(_items[_selectedIndex]->_name, itemName) != 0) {
 		return nullptr;
 	}
 
-	return items[selectedIndex];
+	return _items[_selectedIndex];
 }
 
 GameObject *Inventory::getItem(int index) {
-	if (index < 0 || index >= itemCount) {
+	if (index < 0 || index >= _itemCount) {
 		return nullptr;
 	}
 
-	return items[index];
+	return _items[index];
 }
 
 int Inventory::indexOfItem(GameObject *item) {
-	for (int i = 0; i < itemCount; ++i) {
-		if (items[i] == item) {
+	for (int i = 0; i < _itemCount; ++i) {
+		if (_items[i] == item) {
 			return i;
 		}
 	}
@@ -349,8 +323,8 @@ int Inventory::indexOfItem(GameObject *item) {
 }
 
 int Inventory::indexOfName(const char *itemName) {
-	for (int i = 0; i < itemCount; ++i) {
-		if (scumm_stricmp(items[i]->name, itemName) == 0) {
+	for (int i = 0; i < _itemCount; ++i) {
+		if (scumm_stricmp(_items[i]->_name, itemName) == 0) {
 			return i;
 		}
 	}
@@ -359,7 +333,7 @@ int Inventory::indexOfName(const char *itemName) {
 }
 
 int Inventory::insertItem(GameObject *item, int index) {
-	if (itemCount + 1 >= kMaxItems) {
+	if (_itemCount + 1 >= kMaxItems) {
 		return 0;
 	}
 
@@ -369,21 +343,21 @@ int Inventory::insertItem(GameObject *item, int index) {
 		return 0;
 	}
 
-	for (int i = itemCount; i >= index; --i) {
-		items[i + 1] = items[i];
+	for (int i = _itemCount; i >= index; --i) {
+		_items[i + 1] = _items[i];
 	}
 
-	if (selectedCount > 0 && selectedIndex >= index) {
-		++selectedIndex;
+	if (_selectedCount > 0 && _selectedIndex >= index) {
+		++_selectedIndex;
 	}
 
-	items[index] = item;
-	++itemCount;
+	_items[index] = item;
+	++_itemCount;
 	return 1;
 }
 
 int Inventory::removeItem(int index) {
-	if (itemCount <= 0) {
+	if (_itemCount <= 0) {
 		return 0;
 	}
 
@@ -395,20 +369,20 @@ int Inventory::removeItem(int index) {
 
 	getItem(index);
 	deselect(index);
-	--itemCount;
+	--_itemCount;
 
-	for (int i = index; i < itemCount; ++i) {
-		items[i] = items[i + 1];
+	for (int i = index; i < _itemCount; ++i) {
+		_items[i] = _items[i + 1];
 	}
 
-	if (selectedCount > 0 && selectedIndex >= index) {
-		--selectedIndex;
+	if (_selectedCount > 0 && _selectedIndex >= index) {
+		--_selectedIndex;
 	}
 
 	return 1;
 }
 
-int Inventory::select(int index, int) {
+int Inventory::select(int index) {
 	if (index >= kMaxItems) {
 		return 0;
 	}
@@ -419,42 +393,42 @@ int Inventory::select(int index, int) {
 		return 0;
 	}
 
-	if (selectedCount >= 1) {
+	if (_selectedCount >= 1) {
 		warning("Inventory::select(): an item is already selected");
 
 		return 1;
 	}
 
-	selectedIndex = index;
-	++selectedCount;
+	_selectedIndex = index;
+	++_selectedCount;
 	return 1;
 }
 
 int Inventory::deselect(int index) {
-	if (selectedCount <= 0 || index >= kMaxItems) {
+	if (_selectedCount <= 0 || index >= kMaxItems) {
 		return 0;
 	}
 
-	if (selectedIndex != index) {
+	if (_selectedIndex != index) {
 		return 0;
 	}
 
-	selectedIndex = -1;
-	--selectedCount;
+	_selectedIndex = -1;
+	--_selectedCount;
 	return 1;
 }
 
 int Inventory::getSelectedIndex() {
-	if (selectedCount) {
-		return selectedIndex;
+	if (_selectedCount) {
+		return _selectedIndex;
 	}
 
 	return -2;
 }
 
 int Inventory::containsItem(GameObject *item) {
-	for (int i = 0; i < itemCount; ++i) {
-		if (items[i] == item) {
+	for (int i = 0; i < _itemCount; ++i) {
+		if (_items[i] == item) {
 			return 1;
 		}
 	}
@@ -462,38 +436,38 @@ int Inventory::containsItem(GameObject *item) {
 	return 0;
 }
 
-DialogSentence::DialogSentence(World *world, char *nick, char *sentence) : speaker(nullptr), text(nullptr), textLength(0) {
-	text = Dialog::collapseWhitespace(sentence);
-	textLength = (int32)strlen(text);
+DialogSentence::DialogSentence(World *world, char *nick, char *sentence, ZeroComicoEngine *engine) : _speaker(nullptr), _text(nullptr), _textLength(0) {
+	_text = Dialog::collapseWhitespace(sentence, engine);
+	_textLength = (int32)strlen(_text);
 
-	for (Character *character = static_cast<Character *>(world->characters.first); character; character = static_cast<Character *>(character->next)) {
-		if (scumm_stricmp(nick, character->nickname) == 0) {
-			speaker = character;
+	for (Character *character = static_cast<Character *>(world->_characters._first); character; character = static_cast<Character *>(character->_next)) {
+		if (scumm_stricmp(nick, character->_nickname) == 0) {
+			_speaker = character;
 
 			return;
 		}
 	}
 
-	g_engine->debugLog->logError("Error searching the nick name %s", nick);
+	engine->_debugLog->logError("Error searching the nick name %s", nick);
 }
 
 DialogSentence::~DialogSentence() {
-	delete[] text;
-	text = nullptr;
+	delete[] _text;
+	_text = nullptr;
 }
 
-DialogAnswer::DialogAnswer(char *sentence) : flags(0), text(nullptr) {
-	memset(tag, 0, sizeof(tag));
+DialogAnswer::DialogAnswer(char *sentence, ZeroComicoEngine *engine) : _flags(0), _text(nullptr) {
+	memset(_tag, 0, sizeof(_tag));
 
-	text = Dialog::collapseWhitespace(sentence);
+	_text = Dialog::collapseWhitespace(sentence, engine);
 }
 
 DialogAnswer::~DialogAnswer() {
-	delete[] text;
-	text = nullptr;
+	delete[] _text;
+	_text = nullptr;
 }
 
-Dialog::Dialog() : otherSpeaker(nullptr), lastAnswer(nullptr) {
+Dialog::Dialog(ZeroComicoEngine *engine) : _otherSpeaker(nullptr), _lastAnswer(nullptr), _engine(engine) {
 }
 
 Dialog::~Dialog() {
@@ -502,24 +476,24 @@ Dialog::~Dialog() {
 void Dialog::freeLists() {
 	NamedNode *following;
 
-	for (NamedNode *node = sentences.first; node; node = following) {
-		following = node->next;
+	for (NamedNode *node = _sentences._first; node; node = following) {
+		following = node->_next;
 
 		delete static_cast<DialogSentence *>(node);
 	}
 
-	sentences.clear();
+	_sentences.clear();
 
-	for (NamedNode *node = answers.first; node; node = following) {
-		following = node->next;
+	for (NamedNode *node = _answers._first; node; node = following) {
+		following = node->_next;
 
 		delete static_cast<DialogAnswer *>(node);
 	}
 
-	answers.clear();
+	_answers.clear();
 }
 
-char *Dialog::collapseWhitespace(char *text) {
+char *Dialog::collapseWhitespace(char *text, ZeroComicoEngine *engine) {
 	char *result = new char[strlen(text) + 48];
 	char *source = text;
 	char *destination = result;
@@ -545,15 +519,14 @@ char *Dialog::collapseWhitespace(char *text) {
 
 	*destination = 0;
 
-	if (g_engine->verboseParsing) {
-		g_engine->debugLog->logError("t: %s", result);
+	if (engine->_verboseParsing) {
+		engine->_debugLog->logError("t: %s", result);
 	}
 
 	return result;
 }
 
 int Dialog::parse(World *world, Character *character, TextStream *stream) {
-	ZeroComicoEngine *engine = g_engine;
 	char token[TextStream::kTokenBufferSize];
 	char value[TextStream::kTokenBufferSize];
 	DialogSentence *sentence = nullptr;
@@ -563,8 +536,8 @@ int Dialog::parse(World *world, Character *character, TextStream *stream) {
 
 	stream->setFlags(stream->getFlags() & ~kTextMacros);
 
-	if (!engine->speechTracingOnlyCutScene) {
-		engine->speech->trace("\n\n// Dialog %s\n", name);
+	if (!_engine->_speechTracingOnlyCutScene) {
+		_engine->_speech->trace("\n\n// Dialog %s\n", _name);
 	}
 
 	while (true) {
@@ -574,11 +547,11 @@ int Dialog::parse(World *world, Character *character, TextStream *stream) {
 			return 1;
 		}
 
-		engine->progressCounter += 2;
+		_engine->_progressCounter += 2;
 
 		if (scumm_stricmp(token, "}") == 0) {
-			if (!engine->speechTracingOnlyCutScene) {
-				engine->speech->trace("// --------\n");
+			if (!_engine->_speechTracingOnlyCutScene) {
+				_engine->_speech->trace("// --------\n");
 			}
 
 			finished = true;
@@ -593,8 +566,8 @@ int Dialog::parse(World *world, Character *character, TextStream *stream) {
 		if (scumm_stricmp(token, "Begin") == 0) {
 			bool answersEnded = false;
 
-			if (!engine->speechTracingOnlyCutScene) {
-				engine->speech->trace("// --Dialog %s , Answares List:\n", name);
+			if (!_engine->_speechTracingOnlyCutScene) {
+				_engine->_speech->trace("// --Dialog %s , Answares List:\n", _name);
 			}
 
 			answerCount = 0;
@@ -607,44 +580,44 @@ int Dialog::parse(World *world, Character *character, TextStream *stream) {
 				}
 
 				if (scumm_stricmp(value, "afterchoice") == 0 || scumm_stricmp(value, "after") == 0) {
-					afterCode.compile(stream, world, character, "end", 3);
+					_afterCode.compile(stream, world, character, "end", 3);
 				} else if (scumm_stricmp(value, "beforechoice") == 0 || scumm_stricmp(value, "before") == 0) {
-					beforeCode.compile(stream, world, character, "end", 3);
+					_beforeCode.compile(stream, world, character, "end", 3);
 				} else if (value[0] == '#') {
 					if (answer) {
 						if (scumm_stricmp(value + 1, "off") == 0) {
-							answer->flags |= DialogAnswer::kFlagHidden;
+							answer->_flags |= DialogAnswer::kFlagHidden;
 						}
 
 						if (scumm_stricmp(value + 1, "fix") == 0) {
-							answer->flags |= DialogAnswer::kFlagFixed;
+							answer->_flags |= DialogAnswer::kFlagFixed;
 						}
 
 						if (scumm_stricmp(value + 1, "exit") == 0) {
-							answer->flags |= DialogAnswer::kFlagExit;
+							answer->_flags |= DialogAnswer::kFlagExit;
 						}
 					}
 				} else if (value[0] == '@') {
 					if (answer) {
-						copyBounded(answer->tag, sizeof(answer->tag), value + 1, "Dialog::parse(): the dialog tag");
+						DebugLog::copyBounded(answer->_tag, sizeof(answer->_tag), value + 1, "Dialog::parse(): the dialog tag");
 					}
 				} else {
 					char number[16];
 
-					answer = new DialogAnswer(value);
+					answer = new DialogAnswer(value, _engine);
 					snprintf(number, sizeof(number), "%d", answerCount);
 					answer->setName(number);
-					answers.append(answer, nullptr);
+					_answers.append(answer, nullptr);
 					++answerCount;
 
-					if (!engine->speechTracingOnlyCutScene) {
-						engine->speech->registerText(character->name, answer->text);
+					if (!_engine->_speechTracingOnlyCutScene) {
+						_engine->_speech->registerText(character->_name, answer->_text);
 					}
 				}
 			}
 
 			if (!answersEnded) {
-				return engine->debugLog->logError("Error reading dialog %s sentence!", name);
+				return _engine->_debugLog->logError("Error reading dialog %s sentence!", _name);
 			}
 
 			continue;
@@ -652,49 +625,48 @@ int Dialog::parse(World *world, Character *character, TextStream *stream) {
 
 		if (scumm_stricmp(token, "do") != 0) {
 			if (stream->getToken(value) < 0) {
-				return engine->debugLog->logError("Error reading dialog %s sentence!", name);
+				return _engine->_debugLog->logError("Error reading dialog %s sentence!", _name);
 			}
 
-			sentence = new DialogSentence(world, token, value);
-			sentences.append(sentence, nullptr);
+			sentence = new DialogSentence(world, token, value, _engine);
+			_sentences.append(sentence, nullptr);
 
-			if (!engine->speechTracingOnlyCutScene) {
-				if (sentence->speaker) {
-					engine->speech->registerText(sentence->speaker->name, sentence->text);
+			if (!_engine->_speechTracingOnlyCutScene) {
+				if (sentence->_speaker) {
+					_engine->_speech->registerText(sentence->_speaker->_name, sentence->_text);
 				} else {
-					warning("Dialog::parse(): the sentence of dialog %s has no speaker", name);
+					warning("Dialog::parse(): the sentence of dialog %s has no speaker", _name);
 				}
 			}
 		} else if (sentence) {
-			sentence->code.compile(stream, world, character, "end", 3);
+			sentence->_code.compile(stream, world, character, "end", 3);
 		} else {
-			engine->debugLog->logError("Error reanding do before a sentence declaration in dialog %s", name);
+			_engine->_debugLog->logError("Error reanding do before a sentence declaration in dialog %s", _name);
 		}
 	}
 }
 
-Interface::Interface(char *interfaceName) : isOpen(0), closeRequested(0), unk34(0), slotHolder(nullptr), camera(nullptr), entity(nullptr), savedCameraEntity(nullptr), savedCameraMode(0), hiddenEntities(nullptr),
-	animTable(nullptr), dataSet(nullptr), slotLayers(nullptr), state(0), rotation(0), ticksSinceSelect(kSelectIdleTicks), selectKeyWasDown(0), angleStep(0.0f), startAngle(0.0f), angleSpeed(0.0f), slotCount(0),
-	centerIndex(0), turnSpeed(0.0f), unk17C(0), animOpen(0), animClose(0), animInventoryToMenu(0), animMenuToInventory(0), animInventoryToExamine(0), animExamineToInventory(0), carouselDirty(0), unk19C(0),
-	selectedItem(nullptr), combineFlag(0) {
+Interface::Interface(char *interfaceName, ZeroComicoEngine *engine) : _isOpen(0), _closeRequested(0), _slotHolder(nullptr), _camera(nullptr), _entity(nullptr), _savedCameraEntity(nullptr), _savedCameraMode(0), _hiddenEntities(nullptr),
+	_animTable(nullptr), _dataSet(nullptr), _slotLayers(nullptr), _state(0), _rotation(0), _ticksSinceSelect(kSelectIdleTicks), _selectKeyWasDown(0), _angleStep(0.0f), _startAngle(0.0f), _angleSpeed(0.0f), _slotCount(0),
+	_centerIndex(0), _turnSpeed(0.0f), _animOpen(0), _animClose(0), _animInventoryToMenu(0), _animMenuToInventory(0), _animInventoryToExamine(0), _animExamineToInventory(0), _carouselDirty(0),
+	_selectedItem(nullptr), _combineFlag(0), _engine(engine) {
 	setName(interfaceName);
-	memset(samples, 0, sizeof(samples));
-	linkedTo[0] = 0;
-	slotNameA[0] = 0;
-	slotNameB[0] = 0;
+	memset(_samples, 0, sizeof(_samples));
+	_linkedTo[0] = 0;
+	_itemSlotPrefix[0] = 0;
+	_slotLayerPrefix[0] = 0;
 }
 
 Interface::~Interface() {
-	delete dataSet;
-	dataSet = nullptr;
-	delete hiddenEntities;
-	hiddenEntities = nullptr;
-	delete[] slotLayers;
-	slotLayers = nullptr;
+	delete _dataSet;
+	_dataSet = nullptr;
+	delete _hiddenEntities;
+	_hiddenEntities = nullptr;
+	delete[] _slotLayers;
+	_slotLayers = nullptr;
 }
 
 int Interface::parse(World *world, Character *character, TextStream *stream) {
-	ZeroComicoEngine *engine = g_engine;
 	char token[TextStream::kTokenBufferSize];
 	char value[TextStream::kTokenBufferSize];
 	int32 result;
@@ -710,249 +682,249 @@ int Interface::parse(World *world, Character *character, TextStream *stream) {
 		} else if (scumm_stricmp(token, "{") == 0) {
 			continue;
 		} else if (scumm_stricmp(token, "Interface:") == 0) {
-			if (!readToken(stream, value)) {
+			if (!readToken(_engine, stream, value)) {
 				return 0;
 			}
 
-			entity = world->scene->findEntity(value);
-			if (!entity) {
-				return engine->debugLog->logError("Cant find iface object %s", value);
+			_entity = world->_scene->findEntity(value);
+			if (!_entity) {
+				return _engine->_debugLog->logError("Cant find iface object %s", value);
 			}
 		} else if (scumm_stricmp(token, "linked_to:") == 0) {
-			if (!readBoundedToken(stream, linkedTo, sizeof(linkedTo), "Interface::parse(): the link name")) {
+			if (!readBoundedToken(_engine, stream, _linkedTo, sizeof(_linkedTo), "Interface::parse(): the link name")) {
 				return 0;
 			}
 		} else if (scumm_stricmp(token, "Camera:") == 0) {
-			if (!readToken(stream, value)) {
+			if (!readToken(_engine, stream, value)) {
 				return 0;
 			}
 
-			camera = world->scene->findEntity(value);
-			if (!camera) {
-				return engine->debugLog->logError("Cant find iface camera %s", value);
+			_camera = world->_scene->findEntity(value);
+			if (!_camera) {
+				return _engine->_debugLog->logError("Cant find iface camera %s", value);
 			}
 		} else if (scumm_stricmp(token, "SlotHolder:") == 0) {
-			if (!readToken(stream, value)) {
+			if (!readToken(_engine, stream, value)) {
 				return 0;
 			}
 
-			slotHolder = world->scene->findEntity(value);
-			if (!slotHolder) {
-				return engine->debugLog->logError("Cant find iface holder %s", value);
+			_slotHolder = world->_scene->findEntity(value);
+			if (!_slotHolder) {
+				return _engine->_debugLog->logError("Cant find iface holder %s", value);
 			}
 		} else if (scumm_stricmp(token, "Data:") == 0) {
-			if (!readToken(stream, value)) {
+			if (!readToken(_engine, stream, value)) {
 				return 0;
 			}
 
-			dataSet = world->scene->newEntitySet(1, value, "createdset", 0, 0);
+			_dataSet = world->_scene->newEntitySet(1, value, "createdset", 0, 0);
 		} else if (scumm_stricmp(token, "inventory_to_menu:") == 0) {
-			if (!readToken(stream, value)) {
+			if (!readToken(_engine, stream, value)) {
 				return 0;
 			}
 
-			if (entity) {
-				animInventoryToMenu = entity->findAnimIndex(value);
-				if (animInventoryToMenu < 0) {
-					return engine->debugLog->logError("Cant enum anim %s in character %s", value, token);
+			if (_entity) {
+				_animInventoryToMenu = _entity->findAnimIndex(value);
+				if (_animInventoryToMenu < 0) {
+					return _engine->_debugLog->logError("Cant enum anim %s in character %s", value, token);
 				}
 			}
 		} else if (scumm_stricmp(token, "menu_to_inventory:") == 0) {
-			if (!readToken(stream, value)) {
+			if (!readToken(_engine, stream, value)) {
 				return 0;
 			}
 
-			if (entity) {
-				animMenuToInventory = entity->findAnimIndex(value);
-				if (animMenuToInventory < 0) {
-					return engine->debugLog->logError("Cant enum anim %s in character %s", value, token);
+			if (_entity) {
+				_animMenuToInventory = _entity->findAnimIndex(value);
+				if (_animMenuToInventory < 0) {
+					return _engine->_debugLog->logError("Cant enum anim %s in character %s", value, token);
 				}
 			}
 		} else if (scumm_stricmp(token, "inventory_to_examine:") == 0) {
-			if (!readToken(stream, value)) {
+			if (!readToken(_engine, stream, value)) {
 				return 0;
 			}
 
-			if (entity) {
-				animInventoryToExamine = entity->findAnimIndex(value);
-				if (animInventoryToExamine < 0) {
-					return engine->debugLog->logError("Cant enum anim %s in character %s", value, token);
+			if (_entity) {
+				_animInventoryToExamine = _entity->findAnimIndex(value);
+				if (_animInventoryToExamine < 0) {
+					return _engine->_debugLog->logError("Cant enum anim %s in character %s", value, token);
 				}
 			}
 		} else if (scumm_stricmp(token, "examine_to_inventory:") == 0) {
-			if (!readToken(stream, value)) {
+			if (!readToken(_engine, stream, value)) {
 				return 0;
 			}
 
-			if (entity) {
-				animExamineToInventory = entity->findAnimIndex(value);
-				if (animExamineToInventory < 0) {
-					return engine->debugLog->logError("Cant enum anim %s in character %s", value, token);
+			if (_entity) {
+				_animExamineToInventory = _entity->findAnimIndex(value);
+				if (_animExamineToInventory < 0) {
+					return _engine->_debugLog->logError("Cant enum anim %s in character %s", value, token);
 				}
 			}
 		} else if (scumm_stricmp(token, "open:") == 0) {
-			if (!readToken(stream, value)) {
+			if (!readToken(_engine, stream, value)) {
 				return 0;
 			}
 
-			if (entity) {
-				animOpen = entity->findAnimIndex(value);
-				if (animOpen < 0) {
-					return engine->debugLog->logError("Cant enum anim %s in character %s", value, token);
+			if (_entity) {
+				_animOpen = _entity->findAnimIndex(value);
+				if (_animOpen < 0) {
+					return _engine->_debugLog->logError("Cant enum anim %s in character %s", value, token);
 				}
 			}
 		} else if (scumm_stricmp(token, "close:") == 0) {
-			if (!readToken(stream, value)) {
+			if (!readToken(_engine, stream, value)) {
 				return 0;
 			}
 
-			if (entity) {
-				animClose = entity->findAnimIndex(value);
-				if (animClose < 0) {
-					return engine->debugLog->logError("Cant enum anim %s in character %s", value, token);
+			if (_entity) {
+				_animClose = _entity->findAnimIndex(value);
+				if (_animClose < 0) {
+					return _engine->_debugLog->logError("Cant enum anim %s in character %s", value, token);
 				}
 			}
 		} else if (scumm_stricmp(token, "turn_speed:") == 0) {
-			stream->readFloat(&turnSpeed, 0);
+			stream->readFloat(&_turnSpeed, 0);
 		} else if (scumm_stricmp(token, "slot_name:") == 0) {
-			stream->readInt(&slotCount, 0);
+			stream->readInt(&_slotCount, 0);
 
-			if (!readBoundedToken(stream, slotNameA, sizeof(slotNameA), "Interface::parse(): the slot name")) {
+			if (!readBoundedToken(_engine, stream, _itemSlotPrefix, sizeof(_itemSlotPrefix), "Interface::parse(): the slot name")) {
 				return 0;
 			}
 
-			if (!readBoundedToken(stream, slotNameB, sizeof(slotNameB), "Interface::parse(): the slot name")) {
+			if (!readBoundedToken(_engine, stream, _slotLayerPrefix, sizeof(_slotLayerPrefix), "Interface::parse(): the slot name")) {
 				return 0;
 			}
 
-			angleStep = computeAngleStep(slotCount);
+			_angleStep = computeAngleStep(_slotCount);
 
-			if (turnSpeed == 0.0f) {
-				warning("Interface::parse(): turn_speed is zero in interface %s", name);
+			if (_turnSpeed == 0.0f) {
+				warning("Interface::parse(): turn_speed is zero in interface %s", _name);
 
-				angleSpeed = 3.4028235e+38f;
+				_angleSpeed = 3.4028235e+38f;
 			} else {
-				angleSpeed = (float)((double)angleStep / (double)turnSpeed);
+				_angleSpeed = (float)((double)_angleStep / (double)_turnSpeed);
 			}
 		} else if (scumm_stricmp(token, "start_angle:") == 0) {
 			int32 angleIndex;
 
 			stream->readInt(&angleIndex, 0);
 
-			startAngle = (float)((double)angleIndex * (double)angleStep);
+			_startAngle = (float)((double)angleIndex * (double)_angleStep);
 		} else if (scumm_stricmp(token, "samples:") == 0) {
 			for (int i = 0; i < kSampleCount && stream->getToken(1, value) > 0; ++i) {
-				samples[i] = engine->audioManager->findSample(value, 0);
+				_samples[i] = _engine->_audioManager->findSample(value, 0);
 
-				if (!samples[i]) {
-					engine->debugLog->logError("Can't find sample %s in scene", value);
+				if (!_samples[i]) {
+					_engine->_debugLog->logError("Can't find sample %s in scene", value);
 				}
 			}
 		} else if (scumm_stricmp(token, "combineobj:") == 0) {
-			combineCode.clear();
+			_combineCode.clear();
 
-			if (!combineCode.compile(stream, world, character, "end", 3)) {
-				return engine->debugLog->logError("Error Compiling Code");
+			if (!_combineCode.compile(stream, world, character, "end", 3)) {
+				return _engine->_debugLog->logError("Error Compiling Code");
 			}
 		} else if (scumm_stricmp(token, "HidingCode:") == 0) {
-			hidingCode.clear();
+			_hidingCode.clear();
 
-			if (!hidingCode.compile(stream, world, character, "end", 3)) {
-				return engine->debugLog->logError("Error Compiling Code");
+			if (!_hidingCode.compile(stream, world, character, "end", 3)) {
+				return _engine->_debugLog->logError("Error Compiling Code");
 			}
 		} else if (scumm_stricmp(token, "Menu:") == 0) {
-			menuCode.clear();
+			_menuCode.clear();
 
-			if (!menuCode.compile(stream, world, character, "end", 3)) {
-				return engine->debugLog->logError("Error Compiling Code");
+			if (!_menuCode.compile(stream, world, character, "end", 3)) {
+				return _engine->_debugLog->logError("Error Compiling Code");
 			}
 		}
 	}
 
-	if (entity) {
-		animTable = entity->buildAnimTable(nullptr, nullptr, 0);
-		if (animTable) {
-			entity->setVector(&animTable[0].startPosition, 0);
-			entity->setMatrix(3, &animTable[0].startMatrix);
+	if (_entity) {
+		_animTable = _entity->buildAnimTable(nullptr, nullptr, 0);
+		if (_animTable) {
+			_entity->setVector(&_animTable[0].startPosition, 0);
+			_entity->setMatrix(3, &_animTable[0].startMatrix);
 		}
 	}
 
-	if (slotHolder) {
-		slotHolder->setVectorRaw(0.0f, 0.0f, 0.0f, 0);
-		slotHolder->rotate(3, 0.0f, 0.0f, 0.0f, 0.0f);
-		slotHolder->playAnim(0, 1);
+	if (_slotHolder) {
+		_slotHolder->setVectorRaw(0.0f, 0.0f, 0.0f, 0);
+		_slotHolder->rotate(3, 0.0f, 0.0f, 0.0f, 0.0f);
+		_slotHolder->playAnim(0, 1);
 
-		if (linkedTo[0] != '0') {
-			if (entity) {
-				entity->linkBody(slotHolder, linkedTo);
+		if (_linkedTo[0] != '0') {
+			if (_entity) {
+				_entity->linkBody(_slotHolder, _linkedTo);
 			} else {
-				warning("Interface::parse(): interface %s links the slot holder but has no body", name);
+				warning("Interface::parse(): interface %s links the slot holder but has no body", _name);
 			}
 		}
 
-		char *holderName = slotHolder->getName();
+		char *holderName = _slotHolder->getName();
 
-		slotHolder->setChildHook(holderName, CameraSystem::spotCameraStep, this);
+		_slotHolder->setChildHook(holderName, CameraSystem::spotCameraStep, this);
 	}
 
-	if (slotCount > 0) {
-		slotLayers = new Layer *[slotCount];
+	if (_slotCount > 0) {
+		_slotLayers = new Layer *[_slotCount];
 
-		for (int i = 0; i < slotCount; ++i) {
-			Common::String slotName = Common::String::format("%s%02d", slotNameB, i + 1);
+		for (int i = 0; i < _slotCount; ++i) {
+			Common::String slotName = Common::String::format("%s%02d", _slotLayerPrefix, i + 1);
 
-			slotLayers[i] = world->scene->getLayer(slotName.c_str(), kMaterialLayerKind, nullptr);
+			_slotLayers[i] = world->_scene->getLayer(slotName.c_str(), kMaterialLayerKind, nullptr);
 		}
 
-		refreshSlots(-1, nullptr, centerIndex, 0);
-	} else if (slotCount < 0) {
-		warning("Interface::parse(): slot count %d is negative", slotCount);
+		refreshSlots(-1, nullptr, 0);
+	} else if (_slotCount < 0) {
+		warning("Interface::parse(): slot count %d is negative", _slotCount);
 	}
 
 	return 1;
 }
 
-int Interface::refreshSlots(int index, Inventory *inventory, int, int keepSelection) {
+int Interface::refreshSlots(int index, Inventory *inventory, int keepSelection) {
 	int result = 0;
 
-	if (inventory && inventory->itemCount > 0) {
+	if (inventory && inventory->_itemCount > 0) {
 		result = inventory->isSelectedIndex(index);
 		if (result) {
 			if (keepSelection) {
 				return result;
 			}
 
-			if (samples[kSampleDeselect]) {
-				samples[kSampleDeselect]->play(0, kSoundPlayMode);
+			if (_samples[kSampleDeselect]) {
+				_samples[kSampleDeselect]->play(0, kSoundPlayMode);
 			}
 
 			inventory->deselect(index);
-		} else if (inventory->selectedCount) {
-			Interface *mainInterface = g_engine->world.mainCharacter->interfaceObject;
+		} else if (inventory->_selectedCount) {
+			Interface *mainInterface = _engine->_world._mainCharacter->_interfaceObject;
 
-			selectedItem = inventory->getItem(index);
-			combineFlag = 0;
+			_selectedItem = inventory->getItem(index);
+			_combineFlag = 0;
 
-			if (mainInterface->combineCode.first) {
-				while (mainInterface->combineCode.run()) {
+			if (mainInterface->_combineCode._first) {
+				while (mainInterface->_combineCode.run()) {
 				}
 			}
 
-			if (combineFlag) {
-				if (samples[kSampleCombineDone]) {
-					samples[kSampleCombineDone]->play(0, kSoundPlayMode);
+			if (_combineFlag) {
+				if (_samples[kSampleCombineDone]) {
+					_samples[kSampleCombineDone]->play(0, kSoundPlayMode);
 				}
-			} else if (samples[kSampleCombineFailed]) {
-				samples[kSampleCombineFailed]->play(0, kSoundPlayMode);
+			} else if (_samples[kSampleCombineFailed]) {
+				_samples[kSampleCombineFailed]->play(0, kSoundPlayMode);
 			}
 
-			selectedItem = nullptr;
+			_selectedItem = nullptr;
 		} else {
-			if (samples[kSampleSelect]) {
-				samples[kSampleSelect]->play(0, kSoundPlayMode);
+			if (_samples[kSampleSelect]) {
+				_samples[kSampleSelect]->play(0, kSoundPlayMode);
 			}
 
-			inventory->select(index, 0);
+			inventory->select(index);
 		}
 	}
 
@@ -961,7 +933,7 @@ int Interface::refreshSlots(int index, Inventory *inventory, int, int keepSelect
 	}
 
 	for (int i = index - kCarouselReach; i < index + kCarouselReach; ++i) {
-		if (i >= 0 && inventory && i < inventory->itemCount) {
+		if (i >= 0 && inventory && i < inventory->_itemCount) {
 			if (inventory->isSelectedIndex(i)) {
 				setSlotColor(this, i % kVisibleSlots, kSelectedSlotColor);
 			}
@@ -972,94 +944,92 @@ int Interface::refreshSlots(int index, Inventory *inventory, int, int keepSelect
 }
 
 int Interface::open(World *world, Character *character, int skipCarousel) {
-	ZeroComicoEngine *engine = g_engine;
-
-	if (hiddenEntities) {
-		hiddenEntities->clear();
+	if (_hiddenEntities) {
+		_hiddenEntities->clear();
 	} else {
-		hiddenEntities = new EntitySet("HidedNtts");
+		_hiddenEntities = new EntitySet("HidedNtts", _engine);
 	}
 
-	savedCameraEntity = world->currentCameraEntity;
-	savedCameraMode = world->currentCameraMode;
+	_savedCameraEntity = world->_currentCameraEntity;
+	_savedCameraMode = world->_currentCameraMode;
 
-	if (world->scene->entities.liveCount) {
-		world->scene->entities.beginIterate(0, nullptr);
+	if (world->_scene->_entities._liveCount) {
+		world->_scene->_entities.beginIterate(0, nullptr);
 
-		for (Entity *hidden = world->scene->entities.next(); hidden; hidden = world->scene->entities.next()) {
+		for (Entity *hidden = world->_scene->_entities.next(); hidden; hidden = world->_scene->_entities.next()) {
 			if (hidden->testFlag(kEntityHiddenFlag)) {
-				hiddenEntities->add(hidden);
+				_hiddenEntities->add(hidden);
 			}
 		}
 	}
 
-	engine->lucifer->prepareView(world->scene);
-	engine->lucifer->renderFrame();
+	_engine->_lucifer->prepareView(world->_scene);
+	_engine->_lucifer->renderFrame();
 
 	if (skipCarousel) {
-		world->scene->resetTransient();
+		world->_scene->resetTransient();
 	} else {
-		engine->display->captureFrame();
-		buildCarousel(&character->inventory);
+		_engine->_display->captureFrame();
+		buildCarousel(&character->_inventory);
 	}
 
 	return 1;
 }
 
 int Interface::close(World *world) {
-	if (hidingCode.first) {
-		while (hidingCode.run()) {
+	if (_hidingCode._first) {
+		while (_hidingCode.run()) {
 		}
 	}
 
-	if (hiddenEntities) {
-		world->scene->resetTransient();
-		world->scene->showSet(hiddenEntities);
-		hiddenEntities->clear();
-		world->currentCameraMode = savedCameraMode;
-		world->currentCameraEntity = savedCameraEntity;
-		world->scene->setCamera(savedCameraEntity, kCameraFieldOfView);
-		world->updateCamera(world->mainCharacter, savedCameraMode);
+	if (_hiddenEntities) {
+		world->_scene->resetTransient();
+		world->_scene->showSet(_hiddenEntities);
+		_hiddenEntities->clear();
+		world->_currentCameraMode = _savedCameraMode;
+		world->_currentCameraEntity = _savedCameraEntity;
+		world->_scene->setCamera(_savedCameraEntity);
+		world->updateCamera(world->_mainCharacter, _savedCameraMode);
 	}
 
 	return 1;
 }
 
 int Interface::rotate(Inventory *inventory) {
-	KeyInput *keys = g_engine->keyInput;
-	if ((rotation == kRotateLeft || ((keys->keyState[kKeyLeft] & kKeyDownMask) && !rotation)) && centerIndex > 0) {
-		if (!rotation && samples[kSampleRotateLeft]) {
-			samples[kSampleRotateLeft]->play(0, kSoundPlayMode);
+	KeyInput *keys = _engine->_keyInput;
+	if ((_rotation == kRotateLeft || ((keys->_keyState[kKeyLeft] & kKeyDownMask) && !_rotation)) && _centerIndex > 0) {
+		if (!_rotation && _samples[kSampleRotateLeft]) {
+			_samples[kSampleRotateLeft]->play(0, kSoundPlayMode);
 		}
 
-		rotation = kRotateLeft;
-		angleStep = (float)((double)angleStep - (double)angleSpeed);
-		if (angleStep < 0.0f) {
-			rotation = kRotateNone;
-			angleStep = computeAngleStep(slotCount);
-			--centerIndex;
+		_rotation = kRotateLeft;
+		_angleStep = (float)((double)_angleStep - (double)_angleSpeed);
+		if (_angleStep < 0.0f) {
+			_rotation = kRotateNone;
+			_angleStep = computeAngleStep(_slotCount);
+			--_centerIndex;
 			buildCarousel(inventory);
 		} else {
-			startAngle = (float)((double)startAngle - (double)angleSpeed);
+			_startAngle = (float)((double)_startAngle - (double)_angleSpeed);
 		}
 
 		return 1;
 	}
 
-	if ((rotation == kRotateRight || ((keys->keyState[kKeyRight] & kKeyDownMask) && !rotation)) && centerIndex < inventory->itemCount - 1) {
-		if (!rotation && samples[kSampleRotateRight]) {
-			samples[kSampleRotateRight]->play(0, kSoundPlayMode);
+	if ((_rotation == kRotateRight || ((keys->_keyState[kKeyRight] & kKeyDownMask) && !_rotation)) && _centerIndex < inventory->_itemCount - 1) {
+		if (!_rotation && _samples[kSampleRotateRight]) {
+			_samples[kSampleRotateRight]->play(0, kSoundPlayMode);
 		}
 
-		rotation = kRotateRight;
-		angleStep = (float)((double)angleStep - (double)angleSpeed);
-		if (angleStep < 0.0f) {
-			rotation = kRotateNone;
-			angleStep = computeAngleStep(slotCount);
-			++centerIndex;
+		_rotation = kRotateRight;
+		_angleStep = (float)((double)_angleStep - (double)_angleSpeed);
+		if (_angleStep < 0.0f) {
+			_rotation = kRotateNone;
+			_angleStep = computeAngleStep(_slotCount);
+			++_centerIndex;
 			buildCarousel(inventory);
 		} else {
-			startAngle = (float)((double)startAngle + (double)angleSpeed);
+			_startAngle = (float)((double)_startAngle + (double)_angleSpeed);
 		}
 
 		return 1;
@@ -1069,124 +1039,123 @@ int Interface::rotate(Inventory *inventory) {
 }
 
 int Interface::handleSelectKey(Inventory *inventory, Character *character) {
-	KeyInput *keys = g_engine->keyInput;
-	uint8 operateScanCode = keys->actions[kActionOperate].scanCode;
-	if ((keys->keyState[operateScanCode] & kKeyDownMask) && !selectKeyWasDown) {
-		if (ticksSinceSelect > kSelectResetTicks) {
-			ticksSinceSelect -= kSelectResetStep;
+	KeyInput *keys = _engine->_keyInput;
+	uint8 operateScanCode = keys->_actions[kActionOperate]._scanCode;
+	if ((keys->_keyState[operateScanCode] & kKeyDownMask) && !_selectKeyWasDown) {
+		if (_ticksSinceSelect > kSelectResetTicks) {
+			_ticksSinceSelect -= kSelectResetStep;
 		}
 
-		if (ticksSinceSelect <= kSelectBlockTicks) {
-			refreshSlots(centerIndex, inventory, centerIndex, 1);
-			closeRequested = 1;
+		if (_ticksSinceSelect <= kSelectBlockTicks) {
+			refreshSlots(_centerIndex, inventory, 1);
+			_closeRequested = 1;
 		} else {
-			GameObject *item = inventory->getItem(centerIndex);
+			GameObject *item = inventory->getItem(_centerIndex);
 			if (item && !inventory->isSelectedItem(item)) {
-				char *line = item->examineText.next();
+				char *line = item->_examineText.next();
 				if (line) {
-					character->say(line, 0, 1, 1);
-				} else if (item->examineCode.first) {
-					item->examineCode.run();
+					character->say(line, 1, 1);
+				} else if (item->_examineCode._first) {
+					item->_examineCode.run();
 				}
 			}
 
-			refreshSlots(centerIndex, inventory, centerIndex, 0);
-			selectKeyWasDown = keys->keyState[operateScanCode] & kKeyDownMask;
-			ticksSinceSelect = 0;
+			refreshSlots(_centerIndex, inventory, 0);
+			_selectKeyWasDown = keys->_keyState[operateScanCode] & kKeyDownMask;
+			_ticksSinceSelect = 0;
 		}
 	}
 
-	selectKeyWasDown = keys->keyState[operateScanCode] & kKeyDownMask;
+	_selectKeyWasDown = keys->_keyState[operateScanCode] & kKeyDownMask;
 	return 1;
 }
 
 int Interface::update(World *world, Character *character, int inventoryKeyDown, Inventory *inventory) {
-	ZeroComicoEngine *engine = g_engine;
-	KeyInput *keys = engine->keyInput;
+	KeyInput *keys = _engine->_keyInput;
 
-	if (!slotHolder || !entity || !animTable) {
-		warning("Interface::update(): interface %s is not complete", name);
+	if (!_slotHolder || !_entity || !_animTable) {
+		warning("Interface::update(): interface %s is not complete", _name);
 
 		return 1;
 	}
 
-	slotHolder->setVectorRaw(0.0f, 0.0f, 0.0f, 0);
-	slotHolder->rotate(3, 0.0f, 0.0f, 0.0f, 0.0f);
+	_slotHolder->setVectorRaw(0.0f, 0.0f, 0.0f, 0);
+	_slotHolder->rotate(3, 0.0f, 0.0f, 0.0f, 0.0f);
 
-	if (!isOpen) {
+	if (!_isOpen) {
 		if (inventoryKeyDown) {
-			if (!engine->interfaceDisabled) {
-				for (Character *other = static_cast<Character *>(world->characters.first); other; other = static_cast<Character *>(other->next)) {
+			if (!_engine->_interfaceDisabled) {
+				for (Character *other = static_cast<Character *>(world->_characters._first); other; other = static_cast<Character *>(other->_next)) {
 					other->clearSayQueue(0);
 				}
 
-				isOpen = 1;
-				closeRequested = 0;
+				_isOpen = 1;
+				_closeRequested = 0;
 				open(world, character, 0);
 
-				AnimTableEntry *openEntry = &animTable[animOpen];
+				AnimTableEntry *openEntry = &_animTable[_animOpen];
 
-				entity->setVector(&openEntry->startPosition, 0);
-				entity->setMatrix(3, &openEntry->startMatrix);
-				entity->playAnim(animOpen, 0);
-				state = kStateOpening;
-				ticksSinceSelect = kSelectIdleTicks;
+				_entity->setVector(&openEntry->startPosition, 0);
+				_entity->setMatrix(3, &openEntry->startMatrix);
+				_entity->playAnim(_animOpen, 0);
+				_state = kStateOpening;
+				_ticksSinceSelect = kSelectIdleTicks;
 
-				if (samples[kSampleOpen]) {
-					samples[kSampleOpen]->play(0, kSoundPlayMode);
+				if (_samples[kSampleOpen]) {
+					_samples[kSampleOpen]->play(0, kSoundPlayMode);
 				}
 			}
 		}
 	}
 
-	if (!isOpen) {
+	if (!_isOpen) {
 		return 1;
 	}
 
-	if (carouselDirty) {
+	if (_carouselDirty) {
 		buildCarousel(inventory);
-		carouselDirty = 0;
+		_carouselDirty = 0;
 	}
 
-	++ticksSinceSelect;
+	++_ticksSinceSelect;
 
-	if (entity->getAnimStatus() == kAnimStatusPlaying) {
+	if (_entity->getAnimStatus() == kAnimStatusPlaying) {
 		return 1;
 	}
 
-	if (state != kStateOpening && state != kStateClosing && !closeRequested && inventoryKeyDown) {
-		closeRequested = 1;
+	if (_state != kStateOpening && _state != kStateClosing && !_closeRequested && inventoryKeyDown) {
+		_closeRequested = 1;
 
-		if (state == kStateIdle) {
-			entity->playAnim(animMenuToInventory, 0);
+		if (_state == kStateIdle) {
+			_entity->playAnim(_animMenuToInventory, 0);
 
-			if (samples[kSampleSwitch]) {
-				samples[kSampleSwitch]->play(0, kSoundPlayMode);
+			if (_samples[kSampleSwitch]) {
+				_samples[kSampleSwitch]->play(0, kSoundPlayMode);
 			}
 
 			return 1;
 		}
 	}
 
-	if (state == kStateClosing || !closeRequested) {
-		switch (state) {
+	if (_state == kStateClosing || !_closeRequested) {
+		switch (_state) {
 		case kStateOpening:
-			state = kStateRotating;
+			_state = kStateRotating;
 
 			break;
 
 		case kStateIdle:
-			if (keys->keyState[kKeyUp] & kKeyDownMask) {
-				if (samples[kSampleSwitch]) {
-					samples[kSampleSwitch]->play(0, kSoundPlayMode);
+			if (keys->_keyState[kKeyUp] & kKeyDownMask) {
+				if (_samples[kSampleSwitch]) {
+					_samples[kSampleSwitch]->play(0, kSoundPlayMode);
 				}
 
-				entity->playAnim(animMenuToInventory, 0);
-				state = kStateRotating;
+				_entity->playAnim(_animMenuToInventory, 0);
+				_state = kStateRotating;
 				buildCarousel(inventory);
-			} else if (keys->keyState[kKeyEscape] & kKeyDownMask) {
-				state = kStateOpening;
-				engine->fatalExit();
+			} else if (keys->_keyState[kKeyEscape] & kKeyDownMask) {
+				_state = kStateOpening;
+				_engine->fatalExit();
 			}
 
 			break;
@@ -1194,33 +1163,33 @@ int Interface::update(World *world, Character *character, int inventoryKeyDown, 
 		case kStateRotating:
 			rotate(inventory);
 
-			if (!rotation) {
+			if (!_rotation) {
 				handleSelectKey(inventory, character);
 			}
 
 			break;
 
 		case kStateExamine:
-			if (keys->keyState[kKeyDown] & kKeyDownMask) {
-				if (samples[kSampleSwitch]) {
-					samples[kSampleSwitch]->play(0, kSoundPlayMode);
+			if (keys->_keyState[kKeyDown] & kKeyDownMask) {
+				if (_samples[kSampleSwitch]) {
+					_samples[kSampleSwitch]->play(0, kSoundPlayMode);
 				}
 
-				entity->playAnim(animExamineToInventory, 0);
-				state = kStateRotating;
+				_entity->playAnim(_animExamineToInventory, 0);
+				_state = kStateRotating;
 				buildCarousel(inventory);
 			}
 
 			break;
 
 		case kStateClosing:
-			while (rotation) {
+			while (_rotation) {
 				rotate(inventory);
 			}
 
 			close(world);
-			isOpen = 0;
-			state = kStateOpening;
+			_isOpen = 0;
+			_state = kStateOpening;
 
 			break;
 
@@ -1231,61 +1200,60 @@ int Interface::update(World *world, Character *character, int inventoryKeyDown, 
 		return 1;
 	}
 
-	entity->playAnim(animClose, 0);
-	state = kStateClosing;
+	_entity->playAnim(_animClose, 0);
+	_state = kStateClosing;
 
-	if (samples[kSampleSwitch]) {
-		samples[kSampleSwitch]->play(0, kSoundPlayMode);
+	if (_samples[kSampleSwitch]) {
+		_samples[kSampleSwitch]->play(0, kSoundPlayMode);
 	}
 
 	return 1;
 }
 
 int Interface::buildCarousel(Inventory *inventory) {
-	ZeroComicoEngine *engine = g_engine;
-	Scene *scene = engine->world.scene;
+	Scene *scene = _engine->_world._scene;
 
-	if (!dataSet || !camera || !slotHolder) {
-		warning("Interface::buildCarousel(): interface %s is not complete", name);
+	if (!_dataSet || !_camera || !_slotHolder) {
+		warning("Interface::buildCarousel(): interface %s is not complete", _name);
 
 		return 1;
 	}
 
 	scene->resetTransient();
-	scene->showSet(dataSet);
-	engine->interfaceSpan->showPanelSprites(1);
-	engine->interfaceSpan->showIconSprites(1);
+	scene->showSet(_dataSet);
+	_engine->_interfaceSpan->showPanelSprites(1);
+	_engine->_interfaceSpan->showIconSprites(1);
 
-	for (int i = centerIndex - kCarouselReach; i < centerIndex + kCarouselReach; ++i) {
-		if (i < inventory->itemCount && i >= 0) {
+	for (int i = _centerIndex - kCarouselReach; i < _centerIndex + kCarouselReach; ++i) {
+		if (i < inventory->_itemCount && i >= 0) {
 			GameObject *item = inventory->getItem(i);
 			if (item) {
-				Common::String slotName = Common::String::format("%s%02d", slotNameA, i % kVisibleSlots + 1);
-				Entity *itemEntity = item->entity;
+				Common::String slotName = Common::String::format("%s%02d", _itemSlotPrefix, i % kVisibleSlots + 1);
+				Entity *itemEntity = item->_entity;
 
 				scene->show(itemEntity, 1);
 
 				char *itemName = itemEntity->getName();
 
 				itemEntity->setChildHook(itemName, CameraSystem::orbitCameraStep, item);
-				itemEntity->getVector(&item->unk128, 0);
+				itemEntity->getVector(&item->_entityPosition, 0);
 				itemEntity->setVectorRaw(0.0f, 0.0f, 0.0f, 0);
 				itemEntity->setFlag(kEntityFlagBodyHidden, 0);
-				slotHolder->linkBody(itemEntity, slotName.c_str());
+				_slotHolder->linkBody(itemEntity, slotName.c_str());
 				itemEntity->playAnim(0, 1);
 			}
 		}
 	}
 
-	engine->world.currentCameraEntity = camera;
-	scene->setCamera(camera, kCameraFieldOfView);
+	_engine->_world._currentCameraEntity = _camera;
+	scene->setCamera(_camera);
 
-	for (int i = centerIndex - kCarouselReach; i < centerIndex + kCarouselReach; ++i) {
+	for (int i = _centerIndex - kCarouselReach; i < _centerIndex + kCarouselReach; ++i) {
 		if (i >= 0) {
 			setSlotColor(this, i % kVisibleSlots, kSlotColor);
 
 			if (inventory) {
-				if (i < inventory->itemCount) {
+				if (i < inventory->_itemCount) {
 					setSlotColor(this, i % kVisibleSlots, kSlotColor);
 
 					if (inventory->isSelectedIndex(i)) {
@@ -1299,33 +1267,33 @@ int Interface::buildCarousel(Inventory *inventory) {
 	return 1;
 }
 
-MenuInterface::MenuInterface(char *menuName) : unk2C(0), unk30(0), isOpen(0), closeDelay(0), savedCameraEntity(nullptr), savedCameraMode(0), hiddenEntities(nullptr), unk98(0), unk9C(0), disabled(0) {
+MenuInterface::MenuInterface(char *menuName, ZeroComicoEngine *engine) : _isOpen(0), _closeDelay(0), _savedCameraEntity(nullptr), _savedCameraMode(0), _hiddenEntities(nullptr), _snapshotBindPending(0), _disabled(0), _engine(engine) {
 	setName(menuName);
 }
 
 MenuInterface::~MenuInterface() {
-	if (hiddenEntities) {
-		hiddenEntities->clear();
+	if (_hiddenEntities) {
+		_hiddenEntities->clear();
 
-		delete hiddenEntities;
-		hiddenEntities = nullptr;
+		delete _hiddenEntities;
+		_hiddenEntities = nullptr;
 	}
 }
 
 int MenuInterface::bindSnapshotOverlays() {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
-	Scene *scene = g_engine->world.scene;
+	ScriptEngine *scriptEngine = g_engine->_scriptEngine;
+	Scene *scene = g_engine->_world._scene;
 
-	if (!scriptEngine->snapshotOverlayLayer) {
-		scriptEngine->snapshotOverlayLayer = scene->getLayer("overlay_snapshot", kPixmapLayerKind, &scriptEngine->snapshotOverlayLayer);
+	if (!scriptEngine->_snapshotOverlayLayer) {
+		scriptEngine->_snapshotOverlayLayer = scene->getLayer("overlay_snapshot", kPixmapLayerKind, &scriptEngine->_snapshotOverlayLayer);
 	}
 
-	if (!scriptEngine->screenOverlayLayer) {
-		scriptEngine->screenOverlayLayer = scene->getLayer("overlay_screen", kPixmapLayerKind, &scriptEngine->screenOverlayLayer);
+	if (!scriptEngine->_screenOverlayLayer) {
+		scriptEngine->_screenOverlayLayer = scene->getLayer("overlay_screen", kPixmapLayerKind, &scriptEngine->_screenOverlayLayer);
 	}
 
-	if (scriptEngine->snapshotOverlayLayer && scriptEngine->screenOverlayLayer) {
-		scriptEngine->snapshotOverlayLayer->copyFrom(scriptEngine->screenOverlayLayer);
+	if (scriptEngine->_snapshotOverlayLayer && scriptEngine->_screenOverlayLayer) {
+		scriptEngine->_snapshotOverlayLayer->copyFrom(scriptEngine->_screenOverlayLayer);
 	}
 
 	return 1;
@@ -1340,19 +1308,19 @@ int MenuInterface::parse(World *world, Character *character, TextStream *stream)
 		} else if (scumm_stricmp(token, "{") == 0) {
 			continue;
 		} else if (scumm_stricmp(token, "Menu:") == 0) {
-			menuCode.clear();
+			_menuCode.clear();
 
-			if (!menuCode.compile(stream, world, character, "end", 3)) {
-				return g_engine->debugLog->logError("Error Compiling Code");
+			if (!_menuCode.compile(stream, world, character, "end", 3)) {
+				return _engine->_debugLog->logError("Error Compiling Code");
 			}
 		} else if (scumm_stricmp(token, "StartUp:") == 0) {
-			startUpCode.clear();
+			_startUpCode.clear();
 
-			if (!startUpCode.compile(stream, world, character, "end", 3)) {
-				return g_engine->debugLog->logError("Error Compiling Code");
+			if (!_startUpCode.compile(stream, world, character, "end", 3)) {
+				return _engine->_debugLog->logError("Error Compiling Code");
 			}
 
-			startUpCode.run();
+			_startUpCode.run();
 		}
 	}
 
@@ -1360,99 +1328,95 @@ int MenuInterface::parse(World *world, Character *character, TextStream *stream)
 }
 
 int MenuInterface::open(World *world) {
-	ZeroComicoEngine *engine = g_engine;
+	_engine->_lucifer->setTimeScale(0.0f);
 
-	engine->lucifer->setTimeScale(0.0f);
-
-	if (hiddenEntities) {
-		hiddenEntities->clear();
+	if (_hiddenEntities) {
+		_hiddenEntities->clear();
 	} else {
-		hiddenEntities = new EntitySet("HidedNtts");
+		_hiddenEntities = new EntitySet("HidedNtts", _engine);
 	}
 
-	savedCameraEntity = world->currentCameraEntity;
-	savedCameraMode = world->currentCameraMode;
+	_savedCameraEntity = world->_currentCameraEntity;
+	_savedCameraMode = world->_currentCameraMode;
 
-	if (world->scene->entities.liveCount) {
-		world->scene->entities.beginIterate(0, nullptr);
+	if (world->_scene->_entities._liveCount) {
+		world->_scene->_entities.beginIterate(0, nullptr);
 
-		for (Entity *hidden = world->scene->entities.next(); hidden; hidden = world->scene->entities.next()) {
+		for (Entity *hidden = world->_scene->_entities.next(); hidden; hidden = world->_scene->_entities.next()) {
 			if (hidden->testFlag(kEntityHiddenFlag)) {
-				hiddenEntities->add(hidden);
+				_hiddenEntities->add(hidden);
 			}
 		}
 	}
 
-	engine->lucifer->prepareView(world->scene);
-	engine->lucifer->renderFrame();
-	world->scene->resetTransient();
-	engine->lucifer->setTimeScale(70.0f);
+	_engine->_lucifer->prepareView(world->_scene);
+	_engine->_lucifer->renderFrame();
+	world->_scene->resetTransient();
+	_engine->_lucifer->setTimeScale(70.0f);
 	return 1;
 }
 
 int MenuInterface::close(World *world) {
-	ZeroComicoEngine *engine = g_engine;
+	_engine->_lucifer->setTimeScale(0.0f);
 
-	engine->lucifer->setTimeScale(0.0f);
-
-	if (hiddenEntities) {
-		world->scene->resetTransient();
-		world->scene->showSet(hiddenEntities);
-		hiddenEntities->clear();
-		world->currentCameraMode = savedCameraMode;
-		world->currentCameraEntity = savedCameraEntity;
-		world->scene->setCamera(savedCameraEntity, kCameraFieldOfView);
-		world->updateCamera(world->mainCharacter, savedCameraMode);
+	if (_hiddenEntities) {
+		world->_scene->resetTransient();
+		world->_scene->showSet(_hiddenEntities);
+		_hiddenEntities->clear();
+		world->_currentCameraMode = _savedCameraMode;
+		world->_currentCameraEntity = _savedCameraEntity;
+		world->_scene->setCamera(_savedCameraEntity);
+		world->updateCamera(world->_mainCharacter, _savedCameraMode);
 	}
 
-	engine->lucifer->setTimeScale(70.0f);
-	engine->world.setShadowType(engine->shadowsType, engine->shadowsQuality);
+	_engine->_lucifer->setTimeScale(70.0f);
+	_engine->_world.setShadowType(_engine->_shadowsType, _engine->_shadowsQuality);
 	return 1;
 }
 
 Layer *MenuInterface::createOptionsLayer() {
-	ScriptEngine *scriptEngine = g_engine->scriptEngine;
-	if (!scriptEngine->optionsOverlayLayer) {
-		scriptEngine->optionsOverlayLayer = g_engine->world.scene->getLayer("overlay_options", kOverlayLayerKind, &scriptEngine->optionsOverlayLayer);
-		if (scriptEngine->optionsOverlayLayer) {
-			scriptEngine->optionsOverlayLayer->setRect(1, 27.0f, 16.5f, 72.0f, 61.5f);
+	ScriptEngine *scriptEngine = g_engine->_scriptEngine;
+	if (!scriptEngine->_optionsOverlayLayer) {
+		scriptEngine->_optionsOverlayLayer = g_engine->_world._scene->getLayer("overlay_options", kOverlayLayerKind, &scriptEngine->_optionsOverlayLayer);
+		if (scriptEngine->_optionsOverlayLayer) {
+			scriptEngine->_optionsOverlayLayer->setRect(1, 27.0f, 16.5f, 72.0f, 61.5f);
 		}
 	}
 
-	if (!scriptEngine->optionsOverlayLayer) {
-		g_engine->debugLog->fatalError("Error Initializing Menu/Interface layer");
+	if (!scriptEngine->_optionsOverlayLayer) {
+		g_engine->_debugLog->fatalError("Error Initializing Menu/Interface layer");
 	}
 
-	return scriptEngine->optionsOverlayLayer;
+	return scriptEngine->_optionsOverlayLayer;
 }
 
 void SpeechPanel::setVisible(int visible) {
-	if (entity) {
-		entity->setVisibility(2, visible == 0);
+	if (_entity) {
+		_entity->setVisibility(2, visible == 0);
 	}
 }
 
 void SpeechPanel::setRect(float x0, float y0, float x1, float y1) {
-	if (entity) {
-		entity->setBodyParams(10, x0, y0, x1, y1, 0, 0, 0);
+	if (_entity) {
+		_entity->setBodyParams(10, x0, y0, x1, y1);
 	}
 }
 
 void SpeechIcon::setVisible(int visible) {
-	if (entity) {
-		entity->setVisibility(2, visible == 0);
+	if (_entity) {
+		_entity->setVisibility(2, visible == 0);
 	}
 }
 
 void SpeechIcon::setRect(float x0, float y0, float x1, float y1) {
-	if (entity) {
-		entity->setBodyParams(10, x0, y0, x1, y1, 0, 0, 0);
+	if (_entity) {
+		_entity->setBodyParams(10, x0, y0, x1, y1);
 	}
 }
 
-InterfaceSpan::InterfaceSpan(ZeroComicoEngine *owner) : engine(owner), panelSpanCount(0), iconSpanCount(0) {
-	memset(panelSpans, 0, sizeof(panelSpans));
-	memset(iconSpans, 0, sizeof(iconSpans));
+InterfaceSpan::InterfaceSpan(ZeroComicoEngine *owner) : _engine(owner), _panelSpanCount(0), _iconSpanCount(0) {
+	memset((void *)_panelSpans, 0, sizeof(_panelSpans));
+	memset((void *)_iconSpans, 0, sizeof(_iconSpans));
 }
 
 int InterfaceSpan::parsePanel(TextStream *stream) {
@@ -1460,8 +1424,8 @@ int InterfaceSpan::parsePanel(TextStream *stream) {
 	SpeechPanel *panel;
 	char token[TextStream::kTokenBufferSize];
 
-	if (panelSpanCount < kMaxPanels) {
-		panel = &panelSpans[panelSpanCount++];
+	if (_panelSpanCount < kMaxPanels) {
+		panel = &_panelSpans[_panelSpanCount++];
 	} else {
 		warning("InterfaceSpan::parsePanel(): more than %d speech panels", kMaxPanels);
 
@@ -1470,68 +1434,68 @@ int InterfaceSpan::parsePanel(TextStream *stream) {
 
 	token[0] = 0;
 	stream->getToken(token);
-	copyBounded(panel->characterName, sizeof(panel->characterName), token, "InterfaceSpan::parsePanel(): the character name");
+	DebugLog::copyBounded(panel->_characterName, sizeof(panel->_characterName), token, "InterfaceSpan::parsePanel(): the character name");
 	token[0] = 0;
 	stream->getToken(token);
-	copyBounded(panel->animSetName, sizeof(panel->animSetName), token, "InterfaceSpan::parsePanel(): the animation set name");
-	stream->readFloat(&panel->rect[0], 0);
-	stream->readFloat(&panel->rect[1], 0);
-	stream->readFloat(&panel->rect[2], 0);
-	stream->readFloat(&panel->rect[3], 0);
+	DebugLog::copyBounded(panel->_animSetName, sizeof(panel->_animSetName), token, "InterfaceSpan::parsePanel(): the animation set name");
+	stream->readFloat(&panel->_rect[0], 0);
+	stream->readFloat(&panel->_rect[1], 0);
+	stream->readFloat(&panel->_rect[2], 0);
+	stream->readFloat(&panel->_rect[3], 0);
 	token[0] = 0;
 	stream->getToken(token);
-	copyBounded(panel->text, kMaterialTextOffset, token, "InterfaceSpan::parsePanel(): the directory");
+	DebugLog::copyBounded(panel->_text, kMaterialTextOffset, token, "InterfaceSpan::parsePanel(): the directory");
 	token[0] = 0;
 
 	int result = stream->getToken(token);
 
-	copyBounded(&panel->text[kMaterialTextOffset], sizeof(panel->text) - kMaterialTextOffset, token, "InterfaceSpan::parsePanel(): the material text");
+	DebugLog::copyBounded(&panel->_text[kMaterialTextOffset], sizeof(panel->_text) - kMaterialTextOffset, token, "InterfaceSpan::parsePanel(): the material text");
 	return result;
 }
 
 int InterfaceSpan::createPanelSprites() {
-	Scene *scene = engine->world.scene;
+	Scene *scene = _engine->_world._scene;
 
-	for (int i = 0; i < panelSpanCount; ++i) {
-		SpeechPanel *panel = &panelSpans[i];
+	for (int i = 0; i < _panelSpanCount; ++i) {
+		SpeechPanel *panel = &_panelSpans[i];
 
-		if (!engine->allInRoot) {
-			Common::String root = Common::String::format("%s/%s/%s", engine->gamePath, engine->mainplaceName, panel->text);
+		if (!_engine->_allInRoot) {
+			Common::String root = Common::String::format("%s/%s/%s", _engine->_gamePath, _engine->_mainplaceName, panel->_text);
 
-			engine->lucifer->setDataRoot(root.c_str());
+			_engine->_lucifer->setDataRoot(root.c_str());
 		}
 
-		scene->runScript("bodies_are_absolute bodies_are_locked", 0);
+		scene->runScript("bodies_are_absolute bodies_are_locked");
 
-		Common::String script = Common::String::format("material spanmat_panel%d {  none diffuse 1 1 1 transparency { additive } no_zwrite no_ztest transgroup_sorting %s } ", i, &panel->text[kMaterialTextOffset]);
+		Common::String script = Common::String::format("material spanmat_panel%d {  none diffuse 1 1 1 transparency { additive } no_zwrite no_ztest transgroup_sorting %s } ", i, &panel->_text[kMaterialTextOffset]);
 
-		scene->runScript(script.c_str(), 0);
-		script = Common::String::format("sprite spanspr_panel%d { locked material spanmat_panel%d size 50 50 1 rect %f %f %f %f } ", i, i, (double)panel->rect[0], (double)panel->rect[1], (double)panel->rect[2], (double)panel->rect[3]);
-		scene->runScript(script.c_str(), 0);
+		scene->runScript(script.c_str());
+		script = Common::String::format("sprite spanspr_panel%d { locked material spanmat_panel%d size 50 50 1 rect %f %f %f %f } ", i, i, (double)panel->_rect[0], (double)panel->_rect[1], (double)panel->_rect[2], (double)panel->_rect[3]);
+		scene->runScript(script.c_str());
 		script = Common::String::format("body spanspr_panel%d { position 0 0 100 object mesh spanspr_panel%d NULL } ", i, i);
-		scene->runScript(script.c_str(), 0);
+		scene->runScript(script.c_str());
 	}
 
-	return panelSpanCount;
+	return _panelSpanCount;
 }
 
 void InterfaceSpan::bindPanelSprites() {
-	World *world = &engine->world;
+	World *world = &_engine->_world;
 	SpeechPanel *defaultPanel = nullptr;
 
-	for (int i = 0; i < panelSpanCount; ++i) {
-		SpeechPanel *panel = &panelSpans[i];
+	for (int i = 0; i < _panelSpanCount; ++i) {
+		SpeechPanel *panel = &_panelSpans[i];
 		Common::String entityName = Common::String::format("spanspr_panel%d", i);
 
-		panel->entity = world->scene->findEntity(entityName.c_str());
+		panel->_entity = world->_scene->findEntity(entityName.c_str());
 		panel->setVisible(0);
 
-		if (scumm_stricmp(panel->characterName, "Default") != 0) {
-			Character *character = static_cast<Character *>(world->characters.find(panel->characterName));
+		if (scumm_stricmp(panel->_characterName, "Default") != 0) {
+			Character *character = static_cast<Character *>(world->_characters.find(panel->_characterName));
 			if (character) {
-				AnimSet *animSet = static_cast<AnimSet *>(character->animSets.find(panel->animSetName));
+				AnimSet *animSet = static_cast<AnimSet *>(character->_animSets.find(panel->_animSetName));
 				if (animSet) {
-					animSet->speechPanel = panel;
+					animSet->_speechPanel = panel;
 				}
 			}
 		} else {
@@ -1540,31 +1504,31 @@ void InterfaceSpan::bindPanelSprites() {
 	}
 
 	if (defaultPanel) {
-		for (Character *character = static_cast<Character *>(world->characters.first); character; character = static_cast<Character *>(character->next)) {
-			for (NamedNode *node = character->animSets.first; node; node = node->next) {
+		for (Character *character = static_cast<Character *>(world->_characters._first); character; character = static_cast<Character *>(character->_next)) {
+			for (NamedNode *node = character->_animSets._first; node; node = node->_next) {
 				AnimSet *animSet = static_cast<AnimSet *>(node);
-				if (!animSet->speechPanel) {
-					animSet->speechPanel = defaultPanel;
+				if (!animSet->_speechPanel) {
+					animSet->_speechPanel = defaultPanel;
 				}
 			}
 
-			character->speechPanel = defaultPanel;
+			character->_speechPanel = defaultPanel;
 		}
 	}
 }
 
 int InterfaceSpan::showPanelSprites(int visible) {
-	for (int i = 0; i < panelSpanCount; ++i) {
-		if (panelSpans[i].entity) {
-			engine->world.scene->show(panelSpans[i].entity, 1);
+	for (int i = 0; i < _panelSpanCount; ++i) {
+		if (_panelSpans[i]._entity) {
+			_engine->_world._scene->show(_panelSpans[i]._entity, 1);
 
 			if (!visible) {
-				panelSpans[i].setVisible(0);
+				_panelSpans[i].setVisible(0);
 			}
 		}
 	}
 
-	return panelSpanCount;
+	return _panelSpanCount;
 }
 
 int InterfaceSpan::parseIcon(TextStream *stream) {
@@ -1572,8 +1536,8 @@ int InterfaceSpan::parseIcon(TextStream *stream) {
 	SpeechIcon *icon;
 	char token[TextStream::kTokenBufferSize];
 
-	if (iconSpanCount < kMaxIcons) {
-		icon = &iconSpans[iconSpanCount++];
+	if (_iconSpanCount < kMaxIcons) {
+		icon = &_iconSpans[_iconSpanCount++];
 	} else {
 		warning("InterfaceSpan::parseIcon(): more than %d speech icons", kMaxIcons);
 
@@ -1582,75 +1546,75 @@ int InterfaceSpan::parseIcon(TextStream *stream) {
 
 	token[0] = 0;
 	stream->getToken(token);
-	copyBounded(icon->characterName, sizeof(icon->characterName), token, "InterfaceSpan::parseIcon(): the character name");
+	DebugLog::copyBounded(icon->_characterName, sizeof(icon->_characterName), token, "InterfaceSpan::parseIcon(): the character name");
 	token[0] = 0;
 	stream->getToken(token);
-	copyBounded(icon->animSetName, sizeof(icon->animSetName), token, "InterfaceSpan::parseIcon(): the animation set name");
-	stream->readFloat(&icon->rect[0], 0);
-	stream->readFloat(&icon->rect[1], 0);
-	stream->readFloat(&icon->rect[2], 0);
-	stream->readFloat(&icon->rect[3], 0);
+	DebugLog::copyBounded(icon->_animSetName, sizeof(icon->_animSetName), token, "InterfaceSpan::parseIcon(): the animation set name");
+	stream->readFloat(&icon->_rect[0], 0);
+	stream->readFloat(&icon->_rect[1], 0);
+	stream->readFloat(&icon->_rect[2], 0);
+	stream->readFloat(&icon->_rect[3], 0);
 	token[0] = 0;
 	stream->getToken(token);
-	copyBounded(icon->text, kMaterialTextOffset, token, "InterfaceSpan::parseIcon(): the directory");
+	DebugLog::copyBounded(icon->_text, kMaterialTextOffset, token, "InterfaceSpan::parseIcon(): the directory");
 	token[0] = 0;
 
 	int result = stream->getToken(token);
 
-	copyBounded(&icon->text[kMaterialTextOffset], sizeof(icon->text) - kMaterialTextOffset, token, "InterfaceSpan::parseIcon(): the material text");
+	DebugLog::copyBounded(&icon->_text[kMaterialTextOffset], sizeof(icon->_text) - kMaterialTextOffset, token, "InterfaceSpan::parseIcon(): the material text");
 	return result;
 }
 
 int InterfaceSpan::createIconSprites() {
-	Scene *scene = engine->world.scene;
+	Scene *scene = _engine->_world._scene;
 
-	for (int i = 0; i < iconSpanCount; ++i) {
-		SpeechIcon *icon = &iconSpans[i];
+	for (int i = 0; i < _iconSpanCount; ++i) {
+		SpeechIcon *icon = &_iconSpans[i];
 
-		if (!engine->allInRoot) {
-			Common::String root = Common::String::format("%s/%s/%s", engine->gamePath, engine->mainplaceName, icon->text);
+		if (!_engine->_allInRoot) {
+			Common::String root = Common::String::format("%s/%s/%s", _engine->_gamePath, _engine->_mainplaceName, icon->_text);
 
-			engine->lucifer->setDataRoot(root.c_str());
+			_engine->_lucifer->setDataRoot(root.c_str());
 		}
 
-		scene->runScript("bodies_are_absolute bodies_are_locked", 0);
+		scene->runScript("bodies_are_absolute bodies_are_locked");
 
-		Common::String script = Common::String::format("material spanmat_Icon%d {  none diffuse 1 1 1 transparency { additive } no_zwrite no_ztest transgroup_sorting %s } ", i, &icon->text[kMaterialTextOffset]);
+		Common::String script = Common::String::format("material spanmat_Icon%d {  none diffuse 1 1 1 transparency { additive } no_zwrite no_ztest transgroup_sorting %s } ", i, &icon->_text[kMaterialTextOffset]);
 
-		scene->runScript(script.c_str(), 0);
-		script = Common::String::format("sprite spanspr_Icon%d { locked material spanmat_Icon%d size 50 50 1 rect %f %f %f %f } ", i, i, (double)icon->rect[0], (double)icon->rect[1], (double)icon->rect[2], (double)icon->rect[3]);
-		scene->runScript(script.c_str(), 0);
+		scene->runScript(script.c_str());
+		script = Common::String::format("sprite spanspr_Icon%d { locked material spanmat_Icon%d size 50 50 1 rect %f %f %f %f } ", i, i, (double)icon->_rect[0], (double)icon->_rect[1], (double)icon->_rect[2], (double)icon->_rect[3]);
+		scene->runScript(script.c_str());
 		script = Common::String::format("body spanspr_Icon%d { position 0 0 100 object mesh spanspr_Icon%d NULL } ", i, i);
-		scene->runScript(script.c_str(), 0);
+		scene->runScript(script.c_str());
 	}
 
-	return iconSpanCount;
+	return _iconSpanCount;
 }
 
 void InterfaceSpan::bindIconSprites() {
-	World *world = &engine->world;
+	World *world = &_engine->_world;
 	SpeechIcon *defaultIcon = nullptr;
 
-	for (int i = 0; i < iconSpanCount; ++i) {
-		SpeechIcon *icon = &iconSpans[i];
+	for (int i = 0; i < _iconSpanCount; ++i) {
+		SpeechIcon *icon = &_iconSpans[i];
 		Common::String entityName = Common::String::format("spanspr_Icon%d", i);
 
-		icon->entity = world->scene->findEntity(entityName.c_str());
+		icon->_entity = world->_scene->findEntity(entityName.c_str());
 		icon->setVisible(0);
 
-		if (scumm_stricmp(icon->characterName, "Default") != 0) {
-			if (scumm_stricmp(icon->animSetName, "Default") != 0) {
-				Character *character = static_cast<Character *>(world->characters.find(icon->characterName));
+		if (scumm_stricmp(icon->_characterName, "Default") != 0) {
+			if (scumm_stricmp(icon->_animSetName, "Default") != 0) {
+				Character *character = static_cast<Character *>(world->_characters.find(icon->_characterName));
 				if (character) {
-					AnimSet *animSet = static_cast<AnimSet *>(character->animSets.find(icon->animSetName));
+					AnimSet *animSet = static_cast<AnimSet *>(character->_animSets.find(icon->_animSetName));
 					if (animSet) {
-						animSet->speechIcon = icon;
+						animSet->_speechIcon = icon;
 					}
 				}
 			} else {
-				Character *character = static_cast<Character *>(world->characters.find(icon->characterName));
+				Character *character = static_cast<Character *>(world->_characters.find(icon->_characterName));
 				if (character) {
-					character->speechIcon = icon;
+					character->_speechIcon = icon;
 				}
 			}
 		} else {
@@ -1659,75 +1623,75 @@ void InterfaceSpan::bindIconSprites() {
 	}
 
 	if (defaultIcon) {
-		for (Character *character = static_cast<Character *>(world->characters.first); character; character = static_cast<Character *>(character->next)) {
-			for (NamedNode *node = character->animSets.first; node; node = node->next) {
+		for (Character *character = static_cast<Character *>(world->_characters._first); character; character = static_cast<Character *>(character->_next)) {
+			for (NamedNode *node = character->_animSets._first; node; node = node->_next) {
 				AnimSet *animSet = static_cast<AnimSet *>(node);
-				if (!animSet->speechIcon) {
-					animSet->speechIcon = defaultIcon;
+				if (!animSet->_speechIcon) {
+					animSet->_speechIcon = defaultIcon;
 				}
 			}
 
-			if (!character->speechIcon) {
-				character->speechIcon = defaultIcon;
+			if (!character->_speechIcon) {
+				character->_speechIcon = defaultIcon;
 			}
 		}
 	}
 }
 
 int InterfaceSpan::showIconSprites(int visible) {
-	for (int i = 0; i < iconSpanCount; ++i) {
-		if (iconSpans[i].entity) {
-			engine->world.scene->show(iconSpans[i].entity, 1);
+	for (int i = 0; i < _iconSpanCount; ++i) {
+		if (_iconSpans[i]._entity) {
+			_engine->_world._scene->show(_iconSpans[i]._entity, 1);
 
 			if (!visible) {
-				iconSpans[i].setVisible(0);
+				_iconSpans[i].setVisible(0);
 			}
 		}
 	}
 
-	return iconSpanCount;
+	return _iconSpanCount;
 }
 
 int InterfaceSpan::updateIconSprites() {
-	for (int i = 0; i < iconSpanCount; ++i) {
-		if (iconSpans[i].entity) {
-			iconSpans[i].setVisible(0);
+	for (int i = 0; i < _iconSpanCount; ++i) {
+		if (_iconSpans[i]._entity) {
+			_iconSpans[i].setVisible(0);
 		}
 	}
 
-	return iconSpanCount;
+	return _iconSpanCount;
 }
 
-TextFont::TextFont() : backColor(0), textColor(0xFFFFFF), backMode(1), font(nullptr) {
+TextFont::TextFont() : _backColor(0), _textColor(0xFFFFFF), _backMode(1), _font(nullptr) {
 }
 
 TextFont::~TextFont() {
-	delete font;
-	font = nullptr;
+	delete _font;
+	_font = nullptr;
 }
 
 bool TextFont::create(const char *faceName, int height) {
-	delete font;
-	font = nullptr;
+	delete _font;
+	_font = nullptr;
 
 #ifdef USE_FREETYPE2
-	font = Graphics::loadTTFFontFromArchive("LiberationSerif-Regular.ttf", height, Graphics::kTTFSizeModeCell, 0, 0, Graphics::kTTFRenderModeNormal);
+	_font = Graphics::loadTTFFontFromArchive("LiberationSerif-Regular.ttf", height, Graphics::kTTFSizeModeCell, 0, 0, Graphics::kTTFRenderModeNormal);
 #else
 	warning("TextFont::create(): FreeType is not available, the font '%s' cannot be created", faceName);
 #endif
 
-	return font != nullptr;
+	return _font != nullptr;
 }
 
 int TextFont::drawWrapped(Graphics::Surface *surface, int x, int y, int width, char *text, int draw) {
-	if (!font) {
+	if (!_font) {
 		warning("TextFont::drawWrapped(): the font was not created");
 
 		return y;
 	}
 
-	int spaceWidth = font->getCharWidth(' ');
-	int lineHeight = font->getFontHeight();
+	int spaceWidth = _font->getCharWidth(' ');
+	int lineHeight = _font->getFontHeight();
 
 	if (draw && !surface) {
 		warning("TextFont::drawWrapped(): no surface to draw on");
@@ -1738,7 +1702,7 @@ int TextFont::drawWrapped(Graphics::Surface *surface, int x, int y, int width, c
 	uint32 color = 0;
 
 	if (surface) {
-		color = surface->format.RGBToColor((uint8)(textColor & 0xFF), (uint8)((textColor >> 8) & 0xFF), (uint8)((textColor >> 16) & 0xFF));
+		color = surface->format.RGBToColor((uint8)(_textColor & 0xFF), (uint8)((_textColor >> 8) & 0xFF), (uint8)((_textColor >> 16) & 0xFF));
 	}
 
 	int cursorX = x;
@@ -1760,14 +1724,14 @@ int TextFont::drawWrapped(Graphics::Surface *surface, int x, int y, int width, c
 		}
 
 		Common::String word(text + start, position - start);
-		int wordWidth = font->getStringWidth(word);
+		int wordWidth = _font->getStringWidth(word);
 		if (wordWidth + cursorX > width) {
 			cursorX = x;
 			y += lineHeight;
 		}
 
 		if (draw) {
-			font->drawString(surface, word, cursorX, y, wordWidth, color, Graphics::kTextAlignLeft, 0, false);
+			_font->drawString(surface, word, cursorX, y, wordWidth, color, Graphics::kTextAlignLeft, 0, false);
 		}
 
 		cursorX += spaceWidth + wordWidth;
@@ -1776,28 +1740,28 @@ int TextFont::drawWrapped(Graphics::Surface *surface, int x, int y, int width, c
 	return y + lineHeight;
 }
 
-TextOverlay::TextOverlay(ZeroComicoEngine *owner) : engine(owner), textOverlayWidth(0), textOverlayReady(0), textOverlayFailed(0), textOverlayPrimary(0), textDrawX(0), textDrawY(0),
-	logLineSeconds(0.8f), logCountdownEnabled(1), textOverlayFont(nullptr), logRingHead(0), logRingCount(0), logRingAge(0) {
-	memset(logRing, 0, sizeof(logRing));
+TextOverlay::TextOverlay(ZeroComicoEngine *owner) : _engine(owner), _textOverlayWidth(0), _textOverlayReady(0), _textOverlayFailed(0), _textOverlayPrimary(0), _textDrawX(0), _textDrawY(0),
+	_logLineSeconds(0.8f), _logCountdownEnabled(1), _textOverlayFont(nullptr), _logRingHead(0), _logRingCount(0), _logRingAge(0) {
+	memset(_logRing, 0, sizeof(_logRing));
 	initState();
 }
 
 int TextOverlay::initState() {
-	delete defaultTextStyle.font;
-	defaultTextStyle.font = nullptr;
-	defaultTextStyle.backMode = 1;
-	defaultTextStyle.backColor = 0;
-	defaultTextStyle.textColor = 0xFFFFFF;
+	delete _defaultTextStyle._font;
+	_defaultTextStyle._font = nullptr;
+	_defaultTextStyle._backMode = 1;
+	_defaultTextStyle._backColor = 0;
+	_defaultTextStyle._textColor = 0xFFFFFF;
 	return 0;
 }
 
 TextFont *TextOverlay::createFont(const char *faceName, float sizePercent) {
-	E3d::DisplayBase *displayObject = engine->lucifer->displayObject;
+	E3d::DisplayBase *displayObject = _engine->_lucifer->_displayObject;
 	TextFont *created = new TextFont();
 	int height;
 
 	if (displayObject) {
-		height = (int)(int64)((float)displayObject->height * sizePercent * kPercentScale);
+		height = (int)(int64)((float)displayObject->_height * sizePercent * kPercentScale);
 	} else {
 		height = kDefaultFontHeight;
 	}
@@ -1812,45 +1776,45 @@ TextFont *TextOverlay::createFont(const char *faceName, float sizePercent) {
 }
 
 int TextOverlay::setFont(TextFont *font) {
-	textOverlayFont = font;
+	_textOverlayFont = font;
 
 	if (!font) {
-		textOverlayFont = &defaultTextStyle;
+		_textOverlayFont = &_defaultTextStyle;
 	}
 
 	return 0;
 }
 
 int TextOverlay::setupDraw(int primary, int width) {
-	int result = textOverlayReady;
+	int result = _textOverlayReady;
 
-	if (textOverlayReady) {
+	if (_textOverlayReady) {
 		if (width >= 0) {
 			if (width) {
-				textOverlayWidth = width;
+				_textOverlayWidth = width;
 			} else {
-				textOverlayWidth = engine->lucifer->displayObject->width;
+				_textOverlayWidth = _engine->_lucifer->_displayObject->_width;
 			}
 		}
 
 		if (primary) {
-			textOverlayPrimary = 1;
+			_textOverlayPrimary = 1;
 		} else {
-			textOverlayPrimary = 0;
+			_textOverlayPrimary = 0;
 		}
 
-		result = textOverlayPrimary;
+		result = _textOverlayPrimary;
 	}
 
 	return result;
 }
 
 double TextOverlay::drawText(float x, float y, int color, const char *format, ...) {
-	E3d::DisplayBase *displayObject = engine->lucifer->displayObject;
+	E3d::DisplayBase *displayObject = _engine->_lucifer->_displayObject;
 	char buffer[kBufferSize];
 	va_list arguments;
 
-	if (textOverlayFailed || !displayObject) {
+	if (_textOverlayFailed || !displayObject) {
 		return 0.0;
 	}
 
@@ -1869,51 +1833,51 @@ double TextOverlay::drawText(float x, float y, int color, const char *format, ..
 	}
 
 	Common::strlcpy(buffer, text.c_str(), sizeof(buffer));
-	textOverlayFont->textColor = color;
+	_textOverlayFont->_textColor = color;
 
-	int drawX = textDrawX;
+	int drawX = _textDrawX;
 
-	if (textDrawX != kKeepPosition && textDrawY != kKeepPosition) {
-		drawX = (int)(int64)((float)displayObject->width * x * kPercentScale);
-		textDrawX = drawX;
-		textDrawY = (int)(int64)((float)displayObject->height * y * kPercentScale);
+	if (_textDrawX != kKeepPosition && _textDrawY != kKeepPosition) {
+		drawX = (int)(int64)((float)displayObject->_width * x * kPercentScale);
+		_textDrawX = drawX;
+		_textDrawY = (int)(int64)((float)displayObject->_height * y * kPercentScale);
 	}
 
 	Graphics::Surface surface;
-	bool locked = lockDisplayBuffer(&surface, textOverlayPrimary != 0);
+	bool locked = lockDisplayBuffer(_engine, &surface, _textOverlayPrimary != 0);
 
-	textDrawY = textOverlayFont->drawWrapped(locked ? &surface : nullptr, drawX, textDrawY, textOverlayWidth, buffer, 1);
+	_textDrawY = _textOverlayFont->drawWrapped(locked ? &surface : nullptr, drawX, _textDrawY, _textOverlayWidth, buffer, 1);
 
 	if (locked) {
-		unlockDisplayBuffer();
+		unlockDisplayBuffer(_engine);
 	}
 
-	if (textDrawY > displayObject->height) {
-		textDrawY = 0;
+	if (_textDrawY > displayObject->_height) {
+		_textDrawY = 0;
 	}
 
-	if (displayObject->height == 0) {
+	if (displayObject->_height == 0) {
 		warning("TextOverlay::drawText(): the display height is zero");
 
 		return 0.0;
 	}
 
-	float percent = (float)((double)textDrawY / (double)displayObject->height);
+	float percent = (float)((double)_textDrawY / (double)displayObject->_height);
 
 	return (float)(percent * 100.0);
 }
 
 int TextOverlay::measureText(uint32 *width, float *height, const char *format, ...) {
-	E3d::DisplayBase *displayObject = engine->lucifer->displayObject;
+	E3d::DisplayBase *displayObject = _engine->_lucifer->_displayObject;
 	char buffer[kBufferSize];
 	va_list arguments;
 
-	if (textOverlayFailed || !displayObject) {
-		return textOverlayFailed;
+	if (_textOverlayFailed || !displayObject) {
+		return _textOverlayFailed;
 	}
 
 	if (!initTextOverlay(this)) {
-		return textOverlayFailed;
+		return _textOverlayFailed;
 	}
 
 	va_start(arguments, format);
@@ -1928,66 +1892,66 @@ int TextOverlay::measureText(uint32 *width, float *height, const char *format, .
 
 	Common::strlcpy(buffer, text.c_str(), sizeof(buffer));
 
-	double measured = (double)textOverlayFont->drawWrapped(nullptr, 0, 0, textOverlayWidth, buffer, 0);
+	double measured = (double)_textOverlayFont->drawWrapped(nullptr, 0, 0, _textOverlayWidth, buffer, 0);
 
-	if (displayObject->height == 0) {
+	if (displayObject->_height == 0) {
 		warning("TextOverlay::measureText(): the display height is zero");
 
-		return textOverlayFailed;
+		return _textOverlayFailed;
 	}
 
-	float percent = (float)(measured / (double)displayObject->height);
+	float percent = (float)(measured / (double)displayObject->_height);
 
 	*height = (float)(percent * 100.0);
 
 	float fullWidth = 100.0f;
 
 	memcpy(width, &fullWidth, sizeof(*width));
-	return textOverlayFailed;
+	return _textOverlayFailed;
 }
 
 int TextOverlay::advanceLogRing(int force) {
-	if (logRingAge <= 0 || force) {
+	if (_logRingAge <= 0 || force) {
 		int head;
 
-		logRingAge = (int)(int64)(engine->lucifer->lastRunningTimeScale * logLineSeconds);
+		_logRingAge = (int)(int64)(_engine->_lucifer->_lastRunningTimeScale * _logLineSeconds);
 
-		if (--logRingCount >= 0) {
-			head = logRingHead;
+		if (--_logRingCount >= 0) {
+			head = _logRingHead;
 		} else {
-			logRingCount = 0;
+			_logRingCount = 0;
 			head = 0;
 		}
 
-		logRingHead = head + 1;
-		if (logRingHead >= kLogLineCount) {
-			logRingHead = 0;
+		_logRingHead = head + 1;
+		if (_logRingHead >= kLogLineCount) {
+			_logRingHead = 0;
 		}
 
-		return logRingHead;
+		return _logRingHead;
 	}
 
-	if (logCountdownEnabled) {
-		--logRingAge;
+	if (_logCountdownEnabled) {
+		--_logRingAge;
 	}
 
-	return logCountdownEnabled;
+	return _logCountdownEnabled;
 }
 
 int TextOverlay::drawLogLines() {
-	int result = logRingCount;
+	int result = _logRingCount;
 	float lineY = 0.0f;
 
-	if (logRingCount > 0) {
-		for (int i = 0; i < logRingCount; ++i) {
+	if (_logRingCount > 0) {
+		for (int i = 0; i < _logRingCount; ++i) {
 			uint32 measuredWidth;
 			float measuredHeight = 0.0f;
-			int slot = logRingHead + i;
+			int slot = _logRingHead + i;
 			if (slot >= kLogLineCount) {
 				slot -= kLogLineCount;
 			}
 
-			TextOverlayLine *line = &logRing[slot];
+			TextOverlayLine *line = &_logRing[slot];
 
 			drawText(30.0f, lineY, line->color, line->text);
 			measureText(&measuredWidth, &measuredHeight, line->text);
@@ -2000,24 +1964,24 @@ int TextOverlay::drawLogLines() {
 				return advanceLogRing(1);
 			}
 
-			result = logRingCount;
+			result = _logRingCount;
 		}
 	}
 
 	return result;
 }
 
-GameImage::GameImage() : surface(nullptr), width(0), height(0), displaySized(false) {
-	sourceFile[0] = 0;
-	Common::strlcpy(name, kEmptyImageName, sizeof(name));
-	destRect[0] = 0;
-	destRect[1] = 0;
-	destRect[2] = g_engine->lucifer->displayWidth;
-	destRect[3] = g_engine->lucifer->displayHeight;
-	sourceRect[0] = 0;
-	sourceRect[1] = 0;
-	sourceRect[2] = width;
-	sourceRect[3] = height;
+GameImage::GameImage(ZeroComicoEngine *engine) : _surface(nullptr), _width(0), _height(0), _displaySized(false), _engine(engine) {
+	_sourceFile[0] = 0;
+	Common::strlcpy(_name, kEmptyImageName, sizeof(_name));
+	_destRect[0] = 0;
+	_destRect[1] = 0;
+	_destRect[2] = _engine->_lucifer->_displayWidth;
+	_destRect[3] = _engine->_lucifer->_displayHeight;
+	_sourceRect[0] = 0;
+	_sourceRect[1] = 0;
+	_sourceRect[2] = _width;
+	_sourceRect[3] = _height;
 }
 
 GameImage::~GameImage() {
@@ -2025,44 +1989,44 @@ GameImage::~GameImage() {
 }
 
 void GameImage::resizeToDisplay(int oldWidth, int oldHeight) {
-	Lucifer *lucifer = g_engine->lucifer;
-	bool fullDestination = destRect[0] == 0 && destRect[1] == 0 && destRect[2] == oldWidth && destRect[3] == oldHeight;
-	bool fullSource = sourceRect[0] == 0 && sourceRect[1] == 0 && sourceRect[2] == width && sourceRect[3] == height;
+	Lucifer *lucifer = _engine->_lucifer;
+	bool fullDestination = _destRect[0] == 0 && _destRect[1] == 0 && _destRect[2] == oldWidth && _destRect[3] == oldHeight;
+	bool fullSource = _sourceRect[0] == 0 && _sourceRect[1] == 0 && _sourceRect[2] == _width && _sourceRect[3] == _height;
 
-	if (surface && displaySized) {
+	if (_surface && _displaySized) {
 		char fileName[256];
 
-		Common::strlcpy(fileName, sourceFile, sizeof(fileName));
+		Common::strlcpy(fileName, _sourceFile, sizeof(fileName));
 		release();
-		surface = loadFile(fileName, &width, &height);
-		displaySized = surface != nullptr;
+		_surface = loadFile(fileName, &_width, &_height);
+		_displaySized = _surface != nullptr;
 
-		if (surface && fullSource) {
-			setRect(0, 0, width, height, 1);
+		if (_surface && fullSource) {
+			setRect(0, 0, _width, _height, 1);
 		}
 	}
 
 	if (fullDestination) {
-		setRect(0, 0, lucifer->displayWidth, lucifer->displayHeight, 0);
+		setRect(0, 0, lucifer->_displayWidth, lucifer->_displayHeight, 0);
 	}
 }
 
 int GameImage::loadNamedImage(char *imageName) {
-	GameImage *image = static_cast<GameImage *>(g_engine->imageList.find(imageName));
+	GameImage *image = static_cast<GameImage *>(g_engine->_imageList.find(imageName));
 	if (image) {
 		image->release();
 
 		return image->load(imageName);
 	}
 
-	image = new GameImage();
+	image = new GameImage(g_engine);
 
-	g_engine->imageList.append(image, nullptr);
+	g_engine->_imageList.append(image, nullptr);
 	return image->load(imageName);
 }
 
 int GameImage::drawNamedImage(char *imageName) {
-	GameImage *image = static_cast<GameImage *>(g_engine->imageList.find(imageName));
+	GameImage *image = static_cast<GameImage *>(g_engine->_imageList.find(imageName));
 	if (!image) {
 		return 0;
 	}
@@ -2072,10 +2036,10 @@ int GameImage::drawNamedImage(char *imageName) {
 }
 
 void GameImage::loadPointerBitmap(const char *bitmapName) {
-	Display *display = g_engine->display;
+	Display *display = g_engine->_display;
 
-	if (g_engine->lucifer->displayObject) {
-		display->cursorSurface = loadBitmap(bitmapName, &display->cursorWidth, &display->cursorHeight);
+	if (g_engine->_lucifer->_displayObject) {
+		display->_cursorSurface = loadBitmap(bitmapName, &display->_cursorWidth, &display->_cursorHeight);
 	}
 }
 
@@ -2095,7 +2059,7 @@ Graphics::Surface *GameImage::loadBitmap(const char *bitmapName, int *bitmapWidt
 	}
 
 	const Graphics::Surface *bitmap = decoder.getSurface();
-	E3d::DisplayBase *displayObject = g_engine->lucifer->displayObject;
+	E3d::DisplayBase *displayObject = g_engine->_lucifer->_displayObject;
 
 	*bitmapWidth = bitmap->w;
 	*bitmapHeight = bitmap->h;
@@ -2108,7 +2072,7 @@ Graphics::Surface *GameImage::loadBitmap(const char *bitmapName, int *bitmapWidt
 
 	Graphics::Surface *created = new Graphics::Surface();
 
-	created->create((int16)bitmap->w, (int16)bitmap->h, toGraphicsFormat(displayObject->format));
+	created->create((int16)bitmap->w, (int16)bitmap->h, E3d::DisplayBase::toGraphicsFormat(displayObject->_format));
 	drawBitmap(created, bitmap, 0, 0, 0, 0);
 	return created;
 }
@@ -2153,30 +2117,30 @@ int GameImage::drawBitmap(Graphics::Surface *destination, const Graphics::Surfac
 }
 
 int GameImage::load(char *fileName) {
-	bool displayAvailable = g_engine->lucifer->displayObject != nullptr;
+	bool displayAvailable = _engine->_lucifer->_displayObject != nullptr;
 	if (displayAvailable) {
 		if (TextStream::findSubstringNoCase(fileName, ".bmp")) {
-			surface = loadBitmap(fileName, &width, &height);
+			_surface = loadBitmap(fileName, &_width, &_height);
 
-			if (scumm_stricmp(name, kEmptyImageName) == 0) {
+			if (scumm_stricmp(_name, kEmptyImageName) == 0) {
 				setName(fileName);
 			}
 		} else {
-			surface = loadFile(fileName, &width, &height);
-			displaySized = surface != nullptr;
+			_surface = loadFile(fileName, &_width, &_height);
+			_displaySized = _surface != nullptr;
 		}
 
-		Common::strlcpy(sourceFile, fileName, sizeof(sourceFile));
-		setRect(0, 0, width, height, 1);
+		Common::strlcpy(_sourceFile, fileName, sizeof(_sourceFile));
+		setRect(0, 0, _width, _height, 1);
 	}
 
-	return displayAvailable && surface;
+	return displayAvailable && _surface;
 }
 
 Graphics::Surface *GameImage::loadFile(const char *fileName, int *imageWidth, int *imageHeight) {
 	ZeroComicoEngine *engine = g_engine;
-	Display *display = engine->display;
-	E3d::DisplayBase *displayObject = engine->lucifer->displayObject;
+	Display *display = engine->_display;
+	E3d::DisplayBase *displayObject = engine->_lucifer->_displayObject;
 	Common::Path path = Common::Path(fileName, '/').normalize();
 	Common::SeekableReadStream *stream = JfxStream::loadFile(path);
 	int32 probedWidth = 0;
@@ -2187,7 +2151,7 @@ Graphics::Surface *GameImage::loadFile(const char *fileName, int *imageWidth, in
 	delete stream;
 
 	if (!found) {
-		engine->debugLog->logError("Cant Find Iamge %s", fileName);
+		engine->_debugLog->logError("Cant Find Iamge %s", fileName);
 
 		return nullptr;
 	}
@@ -2198,21 +2162,21 @@ Graphics::Surface *GameImage::loadFile(const char *fileName, int *imageWidth, in
 		return nullptr;
 	}
 
-	Graphics::PixelFormat format = toGraphicsFormat(displayObject->format);
+	Graphics::PixelFormat format = E3d::DisplayBase::toGraphicsFormat(displayObject->_format);
 	Graphics::Surface *created = new Graphics::Surface();
 
-	created->create((int16)displayObject->width, (int16)displayObject->height, format);
+	created->create((int16)displayObject->_width, (int16)displayObject->_height, format);
 
-	if (!display->imageConversionTables) {
-		display->imageConversionTables = display->imageConverter.buildTables(format);
+	if (!display->_imageConversionTables) {
+		display->_imageConversionTables = display->_imageConverter.buildTables(format);
 	}
 
-	display->imageConverter.setCurrentTables(display->imageConversionTables);
+	display->_imageConverter.setCurrentTables(display->_imageConversionTables);
 
-	void *block = DisplaySurface::lock(created, 0);
-	if (block && ImageFile::loadConverted(path, created->w, created->h, &display->imageConverter, created)) {
-		DisplaySurface::unlock(created);
-		display->imageConverter.setCurrentTables(nullptr);
+	void *block = DisplaySurface::lock(created);
+	if (block && ImageFile::loadConverted(path, created->w, created->h, &display->_imageConverter, created)) {
+		DisplaySurface::unlock();
+		display->_imageConverter.setCurrentTables(nullptr);
 
 		*imageWidth = created->w;
 		*imageHeight = created->h;
@@ -2221,10 +2185,10 @@ Graphics::Surface *GameImage::loadFile(const char *fileName, int *imageWidth, in
 	}
 
 	if (block) {
-		DisplaySurface::unlock(created);
+		DisplaySurface::unlock();
 	}
 
-	engine->debugLog->logError("Cant Load Iamge %s", fileName);
+	engine->_debugLog->logError("Cant Load Iamge %s", fileName);
 
 	created->free();
 	delete created;
@@ -2234,34 +2198,34 @@ Graphics::Surface *GameImage::loadFile(const char *fileName, int *imageWidth, in
 int GameImage::blit(int keyed) {
 	Graphics::Surface target;
 
-	if (!surface) {
+	if (!_surface) {
 		return -1;
 	}
 
-	if (!lockDisplayBuffer(&target, false)) {
+	if (!lockDisplayBuffer(_engine, &target, false)) {
 		return -1;
 	}
 
-	int destinationWidth = destRect[2] - destRect[0];
-	int destinationHeight = destRect[3] - destRect[1];
-	int sourceWidth = sourceRect[2] - sourceRect[0];
-	int sourceHeight = sourceRect[3] - sourceRect[1];
+	int destinationWidth = _destRect[2] - _destRect[0];
+	int destinationHeight = _destRect[3] - _destRect[1];
+	int sourceWidth = _sourceRect[2] - _sourceRect[0];
+	int sourceHeight = _sourceRect[3] - _sourceRect[1];
 	int result = 0;
 
-	if (destRect[0] < 0 || destRect[1] < 0 || destRect[2] > target.w || destRect[3] > target.h || destinationWidth <= 0 || destinationHeight <= 0
-	    || sourceRect[0] < 0 || sourceRect[1] < 0 || sourceRect[2] > surface->w || sourceRect[3] > surface->h || sourceWidth <= 0 || sourceHeight <= 0
-	    || surface->format != target.format) {
+	if (_destRect[0] < 0 || _destRect[1] < 0 || _destRect[2] > target.w || _destRect[3] > target.h || destinationWidth <= 0 || destinationHeight <= 0
+	    || _sourceRect[0] < 0 || _sourceRect[1] < 0 || _sourceRect[2] > _surface->w || _sourceRect[3] > _surface->h || sourceWidth <= 0 || sourceHeight <= 0
+	    || _surface->format != target.format) {
 		result = -1;
 	} else {
 		int bytes = target.format.bytesPerPixel;
 
 		for (int y = 0; y < destinationHeight; ++y) {
-			int sourceY = sourceRect[1] + (int)((int64)y * sourceHeight / destinationHeight);
-			const byte *sourceRow = static_cast<const byte *>(surface->getBasePtr(0, sourceY));
-			byte *destinationRow = static_cast<byte *>(target.getBasePtr(destRect[0], destRect[1] + y));
+			int sourceY = _sourceRect[1] + (int)((int64)y * sourceHeight / destinationHeight);
+			const byte *sourceRow = static_cast<const byte *>(_surface->getBasePtr(0, sourceY));
+			byte *destinationRow = static_cast<byte *>(target.getBasePtr(_destRect[0], _destRect[1] + y));
 
 			for (int x = 0; x < destinationWidth; ++x) {
-				int sourceX = sourceRect[0] + (int)((int64)x * sourceWidth / destinationWidth);
+				int sourceX = _sourceRect[0] + (int)((int64)x * sourceWidth / destinationWidth);
 				const byte *pixel = sourceRow + sourceX * bytes;
 
 				if (keyed) {
@@ -2276,194 +2240,193 @@ int GameImage::blit(int keyed) {
 		}
 	}
 
-	unlockDisplayBuffer();
+	unlockDisplayBuffer(_engine);
 	return result;
 }
 
 void GameImage::setRect(int left, int top, int right, int bottom, int which) {
 	if (!which) {
-		destRect[1] = top;
-		destRect[0] = left;
-		destRect[2] = right;
-		destRect[3] = bottom;
+		_destRect[1] = top;
+		_destRect[0] = left;
+		_destRect[2] = right;
+		_destRect[3] = bottom;
 	}
 
 	if (which == 1) {
-		sourceRect[1] = top;
-		sourceRect[0] = left;
-		sourceRect[2] = right;
-		sourceRect[3] = bottom;
+		_sourceRect[1] = top;
+		_sourceRect[0] = left;
+		_sourceRect[2] = right;
+		_sourceRect[3] = bottom;
 	}
 }
 
 void GameImage::release() {
-	if (surface) {
-		surface->free();
+	if (_surface) {
+		_surface->free();
 
-		delete surface;
-		surface = nullptr;
+		delete _surface;
+		_surface = nullptr;
 	}
 }
 
-void *DisplaySurface::lock(Graphics::Surface *surface, int) {
+void *DisplaySurface::lock(Graphics::Surface *surface) {
 	return surface->getPixels();
 }
 
-int DisplaySurface::unlock(Graphics::Surface *) {
+int DisplaySurface::unlock() {
 	return 0;
 }
 
-Display::Display(ZeroComicoEngine *owner) : engine(owner), captureSurface(nullptr), cursorSurface(nullptr), cursorWidth(0), cursorHeight(0), cursorVisible(1), cursorHideCounter(0), frameCount(0),
-	framesSinceReset(0), imageConversionTables(nullptr) {
+Display::Display(ZeroComicoEngine *owner) : _engine(owner), _captureSurface(nullptr), _cursorSurface(nullptr), _cursorWidth(0), _cursorHeight(0), _cursorVisible(1), _cursorHideCounter(0), _frameCount(0),
+	_framesSinceReset(0), _imageConversionTables(nullptr) {
 }
 
 Display::~Display() {
-	if (captureSurface) {
-		captureSurface->free();
+	if (_captureSurface) {
+		_captureSurface->free();
 
-		delete captureSurface;
-		captureSurface = nullptr;
+		delete _captureSurface;
+		_captureSurface = nullptr;
 	}
 
-	if (cursorSurface) {
-		cursorSurface->free();
+	if (_cursorSurface) {
+		_cursorSurface->free();
 
-		delete cursorSurface;
-		cursorSurface = nullptr;
+		delete _cursorSurface;
+		_cursorSurface = nullptr;
 	}
 
-	delete imageConversionTables;
-	imageConversionTables = nullptr;
+	delete _imageConversionTables;
+	_imageConversionTables = nullptr;
 }
 
 int Display::captureFrame() {
 	Graphics::Surface source;
 
-	if (!lockDisplayBuffer(&source, false)) {
+	if (!lockDisplayBuffer(_engine, &source, false)) {
 		return 0;
 	}
 
-	if (!captureSurface) {
-		captureSurface = new Graphics::Surface();
+	if (!_captureSurface) {
+		_captureSurface = new Graphics::Surface();
 
-		captureSurface->create(source.w, source.h, source.format);
+		_captureSurface->create(source.w, source.h, source.format);
 	}
 
-	for (int y = 0; y < source.h && y < captureSurface->h; ++y) {
-		memcpy(captureSurface->getBasePtr(0, y), source.getBasePtr(0, y), MIN<int>(source.w, captureSurface->w) * source.format.bytesPerPixel);
+	for (int y = 0; y < source.h && y < _captureSurface->h; ++y) {
+		memcpy(_captureSurface->getBasePtr(0, y), source.getBasePtr(0, y), MIN<int>(source.w, _captureSurface->w) * source.format.bytesPerPixel);
 	}
 
-	unlockDisplayBuffer();
+	unlockDisplayBuffer(_engine);
 	return 0;
 }
 
 int Display::restoreFrame() {
 	Graphics::Surface target;
 
-	if (!captureSurface) {
+	if (!_captureSurface) {
 		return 0;
 	}
 
-	E3d::DisplayDevice *device = engine->lucifer->api->displayDevice;
-	E3d::DisplayBase *displayObject = engine->lucifer->displayObject;
+	E3d::DisplayDevice *device = _engine->_lucifer->_api->_displayDevice;
+	E3d::DisplayBase *displayObject = _engine->_lucifer->_displayObject;
 
-	if (device && device->renderDevice && displayObject && captureSurface->w == (int16)displayObject->width && captureSurface->h == (int16)displayObject->height) {
-		device->renderDevice->discardBackBuffer();
+	if (device && device->_renderDevice && displayObject && _captureSurface->w == (int16)displayObject->_width && _captureSurface->h == (int16)displayObject->_height) {
+		device->_renderDevice->discardBackBuffer();
 	}
 
-	if (!lockDisplayBuffer(&target, false)) {
+	if (!lockDisplayBuffer(_engine, &target, false)) {
 		return 0;
 	}
 
-	for (int y = 0; y < target.h && y < captureSurface->h; ++y) {
-		memcpy(target.getBasePtr(0, y), captureSurface->getBasePtr(0, y), MIN<int>(target.w, captureSurface->w) * target.format.bytesPerPixel);
+	for (int y = 0; y < target.h && y < _captureSurface->h; ++y) {
+		memcpy(target.getBasePtr(0, y), _captureSurface->getBasePtr(0, y), MIN<int>(target.w, _captureSurface->w) * target.format.bytesPerPixel);
 	}
 
-	unlockDisplayBuffer();
+	unlockDisplayBuffer(_engine);
 	return 0;
 }
 
 int Display::setCursorVisible(int visible) {
-	if (!visible || cursorVisible) {
-		if (!visible && cursorVisible == 1) {
+	if (!visible || _cursorVisible) {
+		if (!visible && _cursorVisible == 1) {
 			CursorMan.showMouse(false);
-			cursorVisible = 0;
+			_cursorVisible = 0;
 		}
 	} else {
-		cursorVisible = 1;
+		_cursorVisible = 1;
 	}
 
 	return 0;
 }
 
 void Display::resetFrameCounter() {
-	framesSinceReset = 0;
+	_framesSinceReset = 0;
 }
 
 int Display::onFrame() {
 	int result;
 
-	++frameCount;
-	++framesSinceReset;
+	++_frameCount;
+	++_framesSinceReset;
 
-	if ((uint32)cursorHideCounter == (uint32)(int64)(5.0f * engine->gameTick->ticksPerSecond)) {
+	if ((uint32)_cursorHideCounter == (uint32)(int64)(5.0f * _engine->_gameTick->_ticksPerSecond)) {
 		result = setCursorVisible(0);
 	} else {
 		result = setCursorVisible(1);
-		++cursorHideCounter;
+		++_cursorHideCounter;
 	}
 
-	if (engine->creditsLineIndex > -1 && !engine->creditsHold) {
-		return ++engine->creditsFrameCount;
+	if (_engine->_creditsLineIndex > -1 && !_engine->_creditsHold) {
+		return ++_engine->_creditsFrameCount;
 	}
 
 	return result;
 }
 
-TextConsole::TextConsole() : blinkCounter(0), length(0), cursor(0), viewStart(0), font(nullptr), frameCounter(0), tokenReader(nullptr) {
-	memset(text, 0, sizeof(text));
-	memset(display, 0, sizeof(display));
-	memset(keyBuffer, 0, sizeof(keyBuffer));
+TextConsole::TextConsole(ZeroComicoEngine *engine) : _blinkCounter(0), _length(0), _cursor(0), _viewStart(0), _font(nullptr), _frameCounter(0), _tokenReader(nullptr), _engine(engine) {
+	memset(_text, 0, sizeof(_text));
+	memset(_display, 0, sizeof(_display));
+	memset(_keyBuffer, 0, sizeof(_keyBuffer));
 }
 
 TextConsole::~TextConsole() {
-	delete font;
-	font = nullptr;
-	delete tokenReader;
-	tokenReader = nullptr;
+	delete _font;
+	_font = nullptr;
+	delete _tokenReader;
+	_tokenReader = nullptr;
 }
 
 void TextConsole::clear() {
-	blinkCounter = 0;
-	length = 0;
-	cursor = 0;
-	viewStart = 0;
-	memset(text, 0, sizeof(text));
-	memset(display, 0, sizeof(display));
+	_blinkCounter = 0;
+	_length = 0;
+	_cursor = 0;
+	_viewStart = 0;
+	memset(_text, 0, sizeof(_text));
+	memset(_display, 0, sizeof(_display));
 }
 
 void TextConsole::onChar(int *charCode) {
 	ZeroComicoEngine *engine = g_engine;
-	TextConsole *editor = &engine->console;
+	TextConsole *editor = &engine->_console;
 
-	engine->lucifer->lastCharacter = *charCode;
+	engine->_lucifer->_lastCharacter = *charCode;
 
-	if (engine->keyInput->consoleActive) {
-		memset(editor->keyBuffer, 0, sizeof(editor->keyBuffer));
-		engine->lucifer->readKeyboard(editor->keyBuffer);
-		editor->updateLineEditor(editor->keyBuffer);
+	if (engine->_keyInput->_consoleActive) {
+		memset(editor->_keyBuffer, 0, sizeof(editor->_keyBuffer));
+		engine->_lucifer->readKeyboard(editor->_keyBuffer);
+		editor->updateLineEditor(editor->_keyBuffer);
 	}
 }
 
 int TextConsole::parseCommand(char *command) {
-	ZeroComicoEngine *engine = g_engine;
 	char word[kBufferSize];
 
-	if (!tokenReader) {
-		tokenReader = new TokenReader(engine);
+	if (!_tokenReader) {
+		_tokenReader = new TokenReader(_engine);
 	}
 
-	tokenReader->setMemorySource(command, (int32)strlen(command));
+	_tokenReader->setMemorySource(command, (int32)strlen(command));
 
 	while (getToken(word) >= 0) {
 		if (scumm_stricmp(word, "Load") == 0) {
@@ -2471,8 +2434,8 @@ int TextConsole::parseCommand(char *command) {
 				break;
 			}
 
-			engine->loadState = 2;
-			Common::strlcpy(engine->pendingSaveFileName, word, sizeof(engine->pendingSaveFileName));
+			_engine->_loadState = 2;
+			Common::strlcpy(_engine->_pendingSaveFileName, word, sizeof(_engine->_pendingSaveFileName));
 		}
 
 		if (scumm_stricmp(word, "Save") == 0) {
@@ -2480,8 +2443,8 @@ int TextConsole::parseCommand(char *command) {
 				break;
 			}
 
-			engine->namedSaveRequested = 1;
-			Common::strlcpy(engine->pendingSaveFileName, word, sizeof(engine->pendingSaveFileName));
+			_engine->_namedSaveRequested = 1;
+			Common::strlcpy(_engine->_pendingSaveFileName, word, sizeof(_engine->_pendingSaveFileName));
 		}
 
 		if (scumm_stricmp(word, "Collision") == 0) {
@@ -2490,17 +2453,17 @@ int TextConsole::parseCommand(char *command) {
 			}
 
 			if (scumm_stricmp(word, "false") == 0) {
-				engine->characterCombat->collisionEnabled = 0;
+				_engine->_characterCombat->_collisionEnabled = 0;
 			}
 
 			if (scumm_stricmp(word, "true") == 0) {
-				Character *mainCharacter = engine->world.mainCharacter;
+				Character *mainCharacter = _engine->_world._mainCharacter;
 
-				engine->characterCombat->collisionEnabled = 1;
+				_engine->_characterCombat->_collisionEnabled = 1;
 
-				if (mainCharacter && mainCharacter->entity) {
-					mainCharacter->entity->getVector(&mainCharacter->lastGoodPosition, 0);
-					mainCharacter->flags &= ~(uint32)kCharacterCollisionFlag;
+				if (mainCharacter && mainCharacter->_entity) {
+					mainCharacter->_entity->getVector(&mainCharacter->_lastGoodPosition, 0);
+					mainCharacter->_flags &= ~(uint32)kCharacterCollisionFlag;
 				} else {
 					warning("TextConsole::parseCommand(): there is no main character body");
 				}
@@ -2508,213 +2471,209 @@ int TextConsole::parseCommand(char *command) {
 		}
 	}
 
-	tokenReader->setMode(8, nullptr);
+	_tokenReader->setMode(8, nullptr);
 	return 0;
 }
 
 int TextConsole::handleKeys() {
-	ZeroComicoEngine *engine = g_engine;
-	KeyInput *keys = engine->keyInput;
-	TextConsole *editor = &engine->console;
-	uint8 *keyState = keys->keyState;
-	if (keys->consoleActive || !(keyState[kKeyTab] & kKeyDownMask) || keys->consoleTabWasDown) {
-		if (keys->consoleActive) {
-			if (!(keyState[kKeyTab] & kKeyDownMask) || keys->consoleTabWasDown) {
-				if (!(keyState[kKeyEnter] & kKeyDownMask) || keys->consoleEnterWasDown) {
-					if (keyState[keys->actions[kActionSkip].scanCode] & kKeyDownMask) {
+	KeyInput *keys = _engine->_keyInput;
+	TextConsole *editor = &_engine->_console;
+	uint8 *keyState = keys->_keyState;
+	if (keys->_consoleActive || !(keyState[kKeyTab] & kKeyDownMask) || keys->_consoleTabWasDown) {
+		if (keys->_consoleActive) {
+			if (!(keyState[kKeyTab] & kKeyDownMask) || keys->_consoleTabWasDown) {
+				if (!(keyState[kKeyEnter] & kKeyDownMask) || keys->_consoleEnterWasDown) {
+					if (keyState[keys->_actions[kActionSkip]._scanCode] & kKeyDownMask) {
 						editor->clear();
 					} else {
-						engine->lucifer->setCharHook(onChar);
+						_engine->_lucifer->setCharHook(onChar);
 					}
 				} else {
-					editor->parseCommand(editor->text);
+					editor->parseCommand(editor->_text);
 					editor->clear();
 				}
 
-				keys->consoleEnterWasDown = keyState[kKeyEnter] & kKeyDownMask;
+				keys->_consoleEnterWasDown = keyState[kKeyEnter] & kKeyDownMask;
 			} else {
-				keys->consoleActive = 0;
+				keys->_consoleActive = 0;
 			}
 
-			keys->consoleTabWasDown = keyState[kKeyTab] & kKeyDownMask;
+			keys->_consoleTabWasDown = keyState[kKeyTab] & kKeyDownMask;
 
-			memset(keyState, 0, sizeof(keys->keyState));
+			memset(keyState, 0, sizeof(keys->_keyState));
 		} else {
-			keys->consoleTabWasDown = keyState[kKeyTab] & kKeyDownMask;
+			keys->_consoleTabWasDown = keyState[kKeyTab] & kKeyDownMask;
 		}
 	} else {
-		keys->consoleTabWasDown = keyState[kKeyTab] & kKeyDownMask;
-		keys->consoleActive = 1;
+		keys->_consoleTabWasDown = keyState[kKeyTab] & kKeyDownMask;
+		keys->_consoleActive = 1;
 	}
 
 	return 1;
 }
 
 int TextConsole::getToken(char *token) {
-	return tokenReader->getToken(0, token);
+	return _tokenReader->getToken(0, token);
 }
 
-int TextConsole::printableChar(char c) {
-	if (c < 32 || c == 127) {
+int TextConsole::printableChar(char character) {
+	if (character < 32 || character == 127) {
 		return 0;
 	}
 
-	return c;
+	return character;
 }
 
 void TextConsole::updateLineEditor(const uint8 *keys) {
-	ZeroComicoEngine *engine = g_engine;
-	KeyInput *keyInput = engine->keyInput;
+	KeyInput *keyInput = _engine->_keyInput;
 
-	++blinkCounter;
+	++_blinkCounter;
 
 	if (!keys) {
-		keys = engine->lucifer->keyboardState;
+		keys = _engine->_lucifer->_keyboardState;
 	}
 
-	++frameCounter;
+	++_frameCounter;
 
 	if (keys[kKeyBackspace] & kKeyDownMask) {
-		if (length > 0 && cursor > 0) {
-			int shift = cursor - 1;
-			while (shift < length + 1) {
-				text[shift] = text[shift + 1];
+		if (_length > 0 && _cursor > 0) {
+			int shift = _cursor - 1;
+			while (shift < _length + 1) {
+				_text[shift] = _text[shift + 1];
 				++shift;
 			}
 
-			if (cursor == viewStart) {
-				--viewStart;
+			if (_cursor == _viewStart) {
+				--_viewStart;
 			}
 
-			--length;
-			--cursor;
+			--_length;
+			--_cursor;
 		}
 	}
 
 	if (keys[kKeyDelete] & kKeyDownMask) {
-		if (length > 0 && cursor < length) {
-			int shift = cursor;
-			while (shift < length + 1) {
-				text[shift] = text[shift + 1];
+		if (_length > 0 && _cursor < _length) {
+			int shift = _cursor;
+			while (shift < _length + 1) {
+				_text[shift] = _text[shift + 1];
 				++shift;
 			}
 
-			--length;
+			--_length;
 		}
 
 		return;
 	}
 
 	if (keys[kKeyLeft] & kKeyDownMask) {
-		if (cursor > 0) {
-			if (cursor - viewStart <= 0) {
-				--viewStart;
+		if (_cursor > 0) {
+			if (_cursor - _viewStart <= 0) {
+				--_viewStart;
 			}
 
-			--cursor;
+			--_cursor;
 		}
 
 		return;
 	}
 
 	if (keys[kKeyRight] & kKeyDownMask) {
-		if (cursor < length) {
-			if (cursor - viewStart >= kViewWidth) {
-				++viewStart;
+		if (_cursor < _length) {
+			if (_cursor - _viewStart >= kViewWidth) {
+				++_viewStart;
 			}
 
-			++cursor;
+			++_cursor;
 		}
 
 		return;
 	}
 
 	if (keys[kKeyHome] & kKeyDownMask) {
-		cursor = 0;
-		viewStart = 0;
+		_cursor = 0;
+		_viewStart = 0;
 
 		return;
 	}
 
 	if (keys[kKeyEnd] & kKeyDownMask) {
-		cursor = length;
-		if (cursor >= kViewWidth) {
-			viewStart = cursor - kViewWidth;
+		_cursor = _length;
+		if (_cursor >= kViewWidth) {
+			_viewStart = _cursor - kViewWidth;
 		} else {
-			viewStart = 0;
+			_viewStart = 0;
 		}
 
 		return;
 	}
 
-	if (engine->lucifer->anyKeyDown(nullptr)) {
-		int typed = printableChar((char)engine->lucifer->getLastChar());
+	if (_engine->_lucifer->anyKeyDown(nullptr)) {
+		int typed = printableChar((char)_engine->_lucifer->getLastChar());
 		if (typed) {
 			if (!(keys[kKeyBackspace] & kKeyDownMask)) {
-				if (length < kMaxLength && !(keys[kKeyRightShift] & kKeyDownMask)) {
-					if (!keyInput->consoleOverwriteMode) {
-						for (int i = length + 1; i >= cursor; --i) {
-							text[i + 1] = text[i];
+				if (_length < kMaxLength && !(keys[kKeyRightShift] & kKeyDownMask)) {
+					if (!keyInput->_consoleOverwriteMode) {
+						for (int i = _length + 1; i >= _cursor; --i) {
+							_text[i + 1] = _text[i];
 						}
 					}
 
-					text[cursor] = (char)typed;
+					_text[_cursor] = (char)typed;
 
-					if (cursor - viewStart >= kViewWidth) {
-						++viewStart;
+					if (_cursor - _viewStart >= kViewWidth) {
+						++_viewStart;
 					}
 
-					if (!keyInput->consoleOverwriteMode || length == cursor) {
-						++length;
+					if (!keyInput->_consoleOverwriteMode || _length == _cursor) {
+						++_length;
 					}
 
-					++cursor;
+					++_cursor;
 				}
 			}
 		}
 	}
 
-	if (!keyInput->consoleInsertKeyWasDown && (keys[kKeyInsert] & kKeyDownMask)) {
-		keyInput->consoleOverwriteMode = keyInput->consoleOverwriteMode == 0;
+	if (!keyInput->_consoleInsertKeyWasDown && (keys[kKeyInsert] & kKeyDownMask)) {
+		keyInput->_consoleOverwriteMode = keyInput->_consoleOverwriteMode == 0;
 	}
 
-	keyInput->consoleInsertKeyWasDown = keys[kKeyInsert] & kKeyDownMask;
+	keyInput->_consoleInsertKeyWasDown = keys[kKeyInsert] & kKeyDownMask;
 }
 
 int TextConsole::drawLine() {
-	ZeroComicoEngine *engine = g_engine;
-
-	if (!font) {
-		font = engine->textOverlay->createFont("MS Serif", 4.0f);
+	if (!_font) {
+		_font = _engine->_textOverlay->createFont("MS Serif", 4.0f);
 	}
 
-	Common::strlcpy(display, text, sizeof(display));
+	Common::strlcpy(_display, _text, sizeof(_display));
 
-	for (int i = length + 1; i >= cursor; --i) {
-		display[i + 1] = display[i];
+	for (int i = _length + 1; i >= _cursor; --i) {
+		_display[i + 1] = _display[i];
 	}
 
-	if (blinkCounter % 20 <= 10) {
-		display[cursor] = 92;
+	if (_blinkCounter % 20 <= 10) {
+		_display[_cursor] = 92;
 	} else {
-		display[cursor] = 47;
+		_display[_cursor] = 47;
 	}
 
 	int visible = kViewWidth;
 
-	if (length - viewStart < kViewWidth) {
-		visible = length - viewStart;
+	if (_length - _viewStart < kViewWidth) {
+		visible = _length - _viewStart;
 	}
 
 	for (int i = 0; i < visible + 1; ++i) {
-		display[i] = display[i + viewStart];
+		_display[i] = _display[i + _viewStart];
 	}
 
-	display[visible + 1] = 0;
+	_display[visible + 1] = 0;
 
-	engine->textOverlay->setFont(font);
-	engine->textOverlay->drawText(1.0f, 90.0f, 65280, "%s", display);
-	return engine->textOverlay->setFont(nullptr);
+	_engine->_textOverlay->setFont(_font);
+	_engine->_textOverlay->drawText(1.0f, 90.0f, 65280, "%s", _display);
+	return _engine->_textOverlay->setFont(nullptr);
 }
 
 } // End of namespace ZeroComico

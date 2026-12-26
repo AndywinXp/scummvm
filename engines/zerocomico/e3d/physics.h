@@ -43,39 +43,35 @@ typedef int (*SensorCallback)(SensorSet *sensor, void *other, void *userPointer)
 
 class Force {
 public:
-	char *name;
-	Force *self;
-	ListNode *listPrev;
-	ListNode *listNext;
-	Vec3 position;
-	Vec3 direction;
-	float intensity;
-	float maxIntensity;
-	float intensityMultiplier;
-	float currentIntensity;
-	float range;
-	float maxRange;
-	float angle;
-	float angleFalloff;
-	float roll;
-	int32 unk004C;
-	int mode;
-	double invRangeDelta;
-	double rangeValue;
-	double rangeSquared;
-	double maxRangeSquared;
-	double invLengthCache;
-	double unk007C;
-	double halfAngle1;
-	double halfAngle2;
-	double cosHalfAngle1;
-	double cosHalfAngle2;
-	double invAngleDelta;
-	Vec3 positionCopy;
-	int32 unk00B8[3];
-	Vec3 directionCopy;
-	int32 unk00D0;
-	List properties;
+	char *_name;
+	Force *_self;
+	ListNode *_listPrev;
+	ListNode *_listNext;
+	Vec3 _position;
+	Vec3 _direction;
+	float _intensity;
+	float _maxIntensity;
+	float _intensityMultiplier;
+	float _currentIntensity;
+	float _range;
+	float _maxRange;
+	float _angle;
+	float _angleFalloff;
+	float _roll;
+	int _mode;
+	double _invRangeDelta;
+	double _rangeValue;
+	double _rangeSquared;
+	double _maxRangeSquared;
+	double _invLengthCache;
+	double _halfAngle1;
+	double _halfAngle2;
+	double _cosHalfAngle1;
+	double _cosHalfAngle2;
+	double _invAngleDelta;
+	Vec3 _positionCopy;
+	Vec3 _directionCopy;
+	List _properties;
 
 	Force(char *forceName);
 
@@ -91,15 +87,15 @@ public:
 
 class PhysicsEnv {
 public:
-	List forces;
-	NodeList meshesA;
-	NodeList bodiesWithSensors;
-	NodeList meshesB;
-	float time;
-	float unitsPerMeter;
-	float ticksPerSecond;
-	int randomSeed;
-	CrtRandom randomGenerator;
+	List _forces;
+	NodeList _meshesA;
+	NodeList _bodiesWithSensors;
+	NodeList _meshesB;
+	float _time;
+	float _unitsPerMeter;
+	float _ticksPerSecond;
+	int _randomSeed;
+	CrtRandom _randomGenerator;
 
 	PhysicsEnv();
 
@@ -117,60 +113,60 @@ Force *createForce(char *format);
 
 class Particle {
 public:
-	Vec3 position;
-	Vec3 velocity;
-	Vec3 force;
-	Color4 color;
-	float weight;
-	float life;
-	float fadeStart;
-	float invWeight;
-	float invFadeStart;
-	Particle *next;
+	Vec3 _position;
+	Vec3 _velocity;
+	Vec3 _force;
+	Color4 _color;
+	float _weight;
+	float _life;
+	float _fadeStart;
+	float _invWeight;
+	float _invFadeStart;
+	Particle *_next;
 
 	Particle();
 };
 
 class ParticleSystem : public ObjectNode {
 public:
-	uint32 flags;
-	Vec3 position;
-	int32 capacity;
-	int rateNum;
-	int32 liveCount;
-	float density;
-	float rateMultiplier;
-	float rateDelay;
-	float emissionAccumulator;
-	float emitterDuration;
-	float life;
-	float maxLife;
-	float weight;
-	float maxWeight;
-	Color4 color;
-	Color4 maxColor;
-	Color4 blendColor;
-	Color4 endLife;
-	List forces;
-	int emitterMode;
-	char materialName[36];
-	Mesh *outputMesh;
-	Mesh *emitterMesh;
-	Force *initializer;
-	int32 poolCapacity;
-	int32 poolAllocated;
-	Particle **freeStack;
-	int32 freeStackCount;
-	int32 growChunk;
-	int32 particleCount;
-	int32 particleCapacity;
-	Particle *particles;
-	Particle *activeHead;
-	void *userData;
-	List properties;
+	uint32 _flags;
+	Vec3 _position;
+	int32 _capacity;
+	int _rateNum;
+	int32 _liveCount;
+	float _density;
+	float _rateMultiplier;
+	float _rateDelay;
+	float _emissionAccumulator;
+	float _emitterDuration;
+	float _life;
+	float _maxLife;
+	float _weight;
+	float _maxWeight;
+	Color4 _color;
+	Color4 _maxColor;
+	Color4 _blendColor;
+	Color4 _endLife;
+	List _forces;
+	int _emitterMode;
+	char _materialName[36];
+	Mesh *_outputMesh;
+	Mesh *_emitterMesh;
+	Force *_initializer;
+	int32 _poolCapacity;
+	int32 _poolAllocated;
+	Particle **_freeStack;
+	int32 _freeStackCount;
+	int32 _growChunk;
+	int32 _particleCount;
+	int32 _particleCapacity;
+	Particle *_particles;
+	Particle *_activeHead;
+	void *_userData;
+	List _properties;
 
 	ParticleSystem();
-	~ParticleSystem();
+	~ParticleSystem() override;
 
 	bool parse(Scene *scene, Tokenizer *tokenizer);
 	Mesh *createMesh(Scene *scene, const char *meshName, int count, void *data);
@@ -182,17 +178,17 @@ public:
 
 class SensorSphere {
 public:
-	Mesh *mesh;
-	int enabled;
-	int mode;
-	float fileValue;
-	Vec3 center;
-	Vec3 fileVector;
-	Vec3 hitPoint;
-	float radius;
-	float radiusSquared;
-	float *centerPointer;
-	float tickStamp;
+	Mesh *_mesh = nullptr;
+	int _enabled = 0;
+	int _mode = 0;
+	float _fileValue = 0.0f;
+	Vec3 _center;
+	Vec3 _fileVector;
+	Vec3 _hitPoint;
+	float _radius = 0.0f;
+	float _radiusSquared = 0.0f;
+	float *_centerPointer = nullptr;
+	float _tickStamp = 0.0f;
 
 	void refresh(Scene *scene);
 	int intersects(SensorSphere *other);
@@ -200,15 +196,15 @@ public:
 
 class SensorSet : public ObjectNode {
 public:
-	uint32 flags;
-	int state;
-	NodeList meshes;
-	Body *holder;
-	void *userPointer;
-	void *collider;
-	Vec3 hitPoint;
-	SensorCallback callback;
-	char **userData;
+	uint32 _flags = 0;
+	int _state = 0;
+	NodeList _meshes;
+	Body *_holder = nullptr;
+	void *_userPointer = nullptr;
+	void *_collider = nullptr;
+	Vec3 _hitPoint;
+	SensorCallback _callback = nullptr;
+	char **_userData = nullptr;
 
 	int test(Scene *scene, Body *body);
 	int updateState(int newState, void *colliderObject);
@@ -219,8 +215,8 @@ public:
 
 class SensorBound {
 public:
-	Vec3 centroid;
-	double radiusSquared;
+	Vec3 _centroid;
+	double _radiusSquared = 0.0;
 
 	int64 compute(Scene *scene, Body *body);
 };

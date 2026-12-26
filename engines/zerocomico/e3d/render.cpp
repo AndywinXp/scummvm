@@ -28,20 +28,18 @@
 namespace ZeroComico {
 namespace E3d {
 
-namespace {
+static const uint32 kRenderInterfaceKind = 1629705848;
+static const int32 kInvalidArgument = -2147024809;
 
-const uint32 kRenderInterfaceKind = 1629705848;
-const int32 kInvalidArgument = -2147024809;
-
-uint32 floatBits(float value) {
+static uint32 floatBits(float value) {
 	uint32 bits;
 
 	memcpy(&bits, &value, sizeof(bits));
 	return bits;
 }
 
-TextureEffect *findTextureEffect(E3dApi *api, int index) {
-	int32 count = api->textureEffects.count;
+static TextureEffect *findTextureEffect(E3dApi *api, int index) {
+	int32 count = api->_textureEffects.count;
 
 	if (!count) {
 		return nullptr;
@@ -50,35 +48,35 @@ TextureEffect *findTextureEffect(E3dApi *api, int index) {
 	int32 position = index % count;
 
 	if (position < 0) {
-		::warning("findTextureEffect(): negative effect index");
+		warning("findTextureEffect(): negative effect index");
 		return nullptr;
 	}
 
-	if (api->textureEffects.indexTable) {
-		return static_cast<TextureEffect *>(api->textureEffects.indexTable[position]);
+	if (api->_textureEffects.indexTable) {
+		return static_cast<TextureEffect *>(api->_textureEffects.indexTable[position]);
 	}
 
-	TextureEffect *effect = static_cast<TextureEffect *>(api->textureEffects.head);
+	TextureEffect *effect = static_cast<TextureEffect *>(api->_textureEffects.head);
 
 	for (int32 i = 0; effect && i != position; i++) {
-		effect = static_cast<TextureEffect *>(effect->nextLink);
+		effect = static_cast<TextureEffect *>(effect->_nextLink);
 	}
 
 	return effect;
 }
 
-void callTextureEffect(E3dApi *api, Texture *texture, int argument) {
-	TextureEffect *effect = findTextureEffect(api, texture->userEffectIndex);
+static void callTextureEffect(E3dApi *api, Texture *texture, int argument) {
+	TextureEffect *effect = findTextureEffect(api, texture->_userEffectIndex);
 
 	if (!effect) {
-		::warning("callTextureEffect(): texture %s has no effect", texture->name);
+		warning("callTextureEffect(): texture %s has no effect", texture->_name);
 		return;
 	}
 
-	effect->callback(texture, argument);
+	effect->_callback(texture, argument);
 }
 
-void freeObjectList(ObjectList *list) {
+static void freeObjectList(ObjectList *list) {
 	if (list->indexTable) {
 		free(list->indexTable);
 		list->indexTable = nullptr;
@@ -90,244 +88,222 @@ void freeObjectList(ObjectList *list) {
 	list->indexCapacity = 0;
 }
 
-} // End of anonymous namespace
-
 RenderInterface::~RenderInterface() {
-	context.release();
+	_context.release();
 
-	if ((context.format.flags & 1) != 0 && context.format.palette) {
-		free(context.format.palette);
-		context.format.palette = nullptr;
+	if ((_context._format._flags & 1) != 0 && _context._format._palette) {
+		free(_context._format._palette);
+		_context._format._palette = nullptr;
 	}
 }
 
 Texture *RenderTexture::clone(int flag) {
 	RenderTexture *result = new RenderTexture();
 
-	result->api = api;
-	memcpy(result->name, name, sizeof(name));
-	result->tag = tag;
-	result->prevLink = prevLink;
-	result->nextLink = nextLink;
-	result->flags = flags;
-	result->path = path;
-	result->width = width;
-	result->height = height;
-	result->pitch = pitch;
-	result->color = color;
-	result->offsetU = offsetU;
-	result->offsetIncU = offsetIncU;
-	result->offsetV = offsetV;
-	result->offsetIncV = offsetIncV;
-	result->rotationAngle = rotationAngle;
-	result->pivotU = pivotU;
-	result->pivotV = pivotV;
-	result->rotationInc = rotationInc;
-	result->colorKeyLow = colorKeyLow;
-	result->colorKeyHigh = colorKeyHigh;
-	result->pixelFormat = pixelFormat;
-	result->pixmap = pixmap;
-	result->alphaCompare = alphaCompare;
-	result->userEffectState = userEffectState;
-	result->userEffectIndex = userEffectIndex;
-	memcpy(result->userEffectArgs, userEffectArgs, sizeof(userEffectArgs));
-	result->subTextures = subTextures;
-	result->sharedTexture = sharedTexture;
-	result->userData = userData;
-	result->minFilter = minFilter;
-	result->magFilter = magFilter;
-	result->field128 = field128;
-	result->field12C = field12C;
-	result->addressMode = addressMode;
+	result->_api = _api;
+	memcpy(result->_name, _name, sizeof(_name));
+	result->_tag = _tag;
+	result->_prevLink = _prevLink;
+	result->_nextLink = _nextLink;
+	result->_flags = _flags;
+	result->_path = _path;
+	result->_width = _width;
+	result->_height = _height;
+	result->_pitch = _pitch;
+	result->_color = _color;
+	result->_offsetU = _offsetU;
+	result->_offsetIncU = _offsetIncU;
+	result->_offsetV = _offsetV;
+	result->_offsetIncV = _offsetIncV;
+	result->_rotationAngle = _rotationAngle;
+	result->_pivotU = _pivotU;
+	result->_pivotV = _pivotV;
+	result->_rotationInc = _rotationInc;
+	result->_colorKeyLow = _colorKeyLow;
+	result->_colorKeyHigh = _colorKeyHigh;
+	result->_pixelFormat = _pixelFormat;
+	result->_pixmap = _pixmap;
+	result->_alphaCompare = _alphaCompare;
+	result->_userEffectState = _userEffectState;
+	result->_userEffectIndex = _userEffectIndex;
+	memcpy(result->_userEffectArgs, _userEffectArgs, sizeof(_userEffectArgs));
+	result->_subTextures = _subTextures;
+	result->_sharedTexture = _sharedTexture;
+	result->_userData = _userData;
+	result->_minFilter = _minFilter;
+	result->_magFilter = _magFilter;
+	result->_addressMode = _addressMode;
 
 	for (int i = 0; i < 6; i++) {
-		result->stageOps[i] = stageOps[i];
+		result->_stageOps[i] = _stageOps[i];
 	}
 
-	result->uScale = uScale;
-	result->vScale = vScale;
-	result->pixmap = nullptr;
-	result->subTextures = nullptr;
-	result->userData = nullptr;
-	result->surface = nullptr;
-	result->pitch = 0;
+	result->_uScale = _uScale;
+	result->_vScale = _vScale;
+	result->_pixmap = nullptr;
+	result->_subTextures = nullptr;
+	result->_userData = nullptr;
+	result->_surface = nullptr;
+	result->_pitch = 0;
 	return result;
 }
 
 void *RenderTexture::lock(int flag) {
-	return api->displayFramework.lockSurface(static_cast<HwTexture *>(surface), flag);
+	return _api->_displayFramework.lockSurface(static_cast<HwTexture *>(_surface), flag);
 }
 
 void RenderTexture::unlock(int flag) {
-	api->displayFramework.unlockSurface(static_cast<HwTexture *>(surface));
+	_api->_displayFramework.unlockSurface(static_cast<HwTexture *>(_surface));
 }
 
 void RenderTexture::release() {
 	Texture::release();
 
-	if ((flags & 0x2000) != 0) {
-		if (api->verboseLogging) {
-			api->debugLog.error("dx_i: TextureClone Destroy %s", name);
+	if ((_flags & 0x2000) != 0) {
+		if (_api->_verboseLogging) {
+			_api->_debugLog.error("dx_i: TextureClone Destroy %s", _name);
 		}
 
-		surface = nullptr;
+		_surface = nullptr;
 		return;
 	}
 
-	if (surface) {
-		delete static_cast<HwTexture *>(surface);
+	if (_surface) {
+		delete static_cast<HwTexture *>(_surface);
 	}
 
-	ObjectList *list = &api->textures;
+	ObjectList *list = &_api->_textures;
 
-	if (nextLink) {
-		if (prevLink) {
-			prevLink->nextLink = nextLink;
-			nextLink->prevLink = prevLink;
+	if (_nextLink) {
+		if (_prevLink) {
+			_prevLink->_nextLink = _nextLink;
+			_nextLink->_prevLink = _prevLink;
 		} else {
-			list->head = nextLink;
-			nextLink->prevLink = nullptr;
+			list->head = _nextLink;
+			_nextLink->_prevLink = nullptr;
 		}
 
 		list->count--;
-	} else if (!prevLink) {
+	} else if (!_prevLink) {
 		list->tail = nullptr;
 		list->head = nullptr;
 		list->count = 0;
 	} else {
-		prevLink->nextLink = nullptr;
-		list->tail = prevLink;
+		_prevLink->_nextLink = nullptr;
+		list->tail = _prevLink;
 		list->count--;
 	}
 
-	api->textureMemoryUsed -= width * height * pixelFormat.bytesPerPixel;
+	_api->_textureMemoryUsed -= _width * _height * _pixelFormat._bytesPerPixel;
 
-	if (api->verboseLogging) {
-		api->debugLog.error("Detroy Texture %s(%d), %d", name, width * height * pixelFormat.bytesPerPixel, api->textureMemoryUsed);
+	if (_api->_verboseLogging) {
+		_api->_debugLog.error("Detroy Texture %s(%d), %d", _name, _width * _height * _pixelFormat._bytesPerPixel, _api->_textureMemoryUsed);
 	}
 
-	surface = nullptr;
+	_surface = nullptr;
 }
 
 int RenderTexture::applyColorKey() {
-	uint32 low = (uint32)(((int64)colorKeyLow.b) | ((((int64)colorKeyLow.g) | ((uint32)(int64)colorKeyLow.r << 8)) << 8));
-	uint32 high = (uint32)(((int64)colorKeyHigh.b) | ((((int64)colorKeyHigh.g) | ((uint32)(int64)colorKeyHigh.r << 8)) << 8));
+	uint32 low = (uint32)(((int64)_colorKeyLow._b) | ((((int64)_colorKeyLow._g) | ((uint32)(int64)_colorKeyLow._r << 8)) << 8));
+	uint32 high = (uint32)(((int64)_colorKeyHigh._b) | ((((int64)_colorKeyHigh._g) | ((uint32)(int64)_colorKeyHigh._r << 8)) << 8));
 
-	static_cast<HwTexture *>(surface)->setColorKey(low, high);
+	static_cast<HwTexture *>(_surface)->setColorKey(low, high);
 	return 0;
 }
 
 int RenderTexture::createSurface(const uint32 *descriptor, int flag) {
-	surface = api->displayFramework.createTextureSurface(width, height, descriptor, flag);
+	_surface = _api->_displayFramework.createTextureSurface(_width, _height, descriptor, flag);
 
-	if (surface) {
+	if (_surface) {
 		return 1;
 	}
 
-	return api->debugLog.error("DX:Error Creating Texture Surface");
+	return _api->_debugLog.error("DX:Error Creating Texture Surface");
 }
 
 RenderTexture::RenderTexture() {
-	name[0] = 0;
-	tag = 0;
-	nextLink = nullptr;
-	prevLink = nullptr;
-	colorKeyLow.b = 0.0f;
-	colorKeyLow.g = 0.0f;
-	colorKeyLow.r = 0.0f;
-	colorKeyHigh.b = 0.0f;
-	colorKeyHigh.g = 0.0f;
-	colorKeyHigh.r = 0.0f;
-	pixelFormat.flags = 0;
-	pixelFormat.palette = nullptr;
-	width = 0;
-	height = 0;
-	pitch = 0;
-	color.r = 1.0f;
-	flags = 0;
-	color.b = 1.0f;
-	color.g = 1.0f;
-	color.a = 1.0f;
-	vScale = 1.0f;
-	uScale = 1.0f;
-	userEffectIndex = 0;
-	userData = nullptr;
-	userEffectState = 1;
-	userEffectArgs[0] = 0;
-	path = nullptr;
-	offsetU = 0.0f;
-	offsetIncU = 0.0f;
-	offsetV = 0.0f;
-	offsetIncV = 0.0f;
-	rotationAngle = 0.0f;
-	pivotU = 0.0f;
-	pivotV = 0.0f;
-	rotationInc = 0.0f;
-	pixmap = nullptr;
-	subTextures = nullptr;
-	sharedTexture = nullptr;
-	alphaCompare = -1.0f;
-	surface = nullptr;
-	magFilter = 0;
-	minFilter = 0;
-	field128 = 0;
-	field12C = 0;
-	addressMode = 0;
-	stageOps[0] = 4;
-	stageOps[1] = 2;
-	stageOps[2] = 0;
-	stageOps[3] = 4;
-	stageOps[4] = 2;
-	stageOps[5] = 1;
-}
-
-int RenderTexture::writePixels(uint8 *source, int sourceWidth, int sourceHeight, uint8 *sourceFormat, int sourcePitch) {
-	char *buffer = static_cast<char *>(lock(0));
-
-	api->pixelFormats.convert(source, sourceWidth, sourceHeight, reinterpret_cast<PixelFormat *>(sourceFormat), sourcePitch, buffer, width, height, &pixelFormat, pitch, 0);
-	unlock(0);
-	return 0;
-}
-
-int RenderTexture::readPixels(char *destination, int destinationWidth, int destinationHeight, uint8 *destinationFormat, int destinationPitch) {
-	uint8 *buffer = static_cast<uint8 *>(lock(1));
-
-	api->pixelFormats.convert(buffer, width, height, &pixelFormat, pitch, destination, destinationWidth, destinationHeight, reinterpret_cast<PixelFormat *>(destinationFormat), destinationPitch, 0);
-	unlock(0);
-	return 0;
+	_name[0] = 0;
+	_tag = 0;
+	_nextLink = nullptr;
+	_prevLink = nullptr;
+	_colorKeyLow._b = 0.0f;
+	_colorKeyLow._g = 0.0f;
+	_colorKeyLow._r = 0.0f;
+	_colorKeyHigh._b = 0.0f;
+	_colorKeyHigh._g = 0.0f;
+	_colorKeyHigh._r = 0.0f;
+	_pixelFormat._flags = 0;
+	_pixelFormat._palette = nullptr;
+	_width = 0;
+	_height = 0;
+	_pitch = 0;
+	_color._r = 1.0f;
+	_flags = 0;
+	_color._b = 1.0f;
+	_color._g = 1.0f;
+	_color._a = 1.0f;
+	_vScale = 1.0f;
+	_uScale = 1.0f;
+	_userEffectIndex = 0;
+	_userData = nullptr;
+	_userEffectState = 1;
+	_userEffectArgs[0] = 0;
+	_path = nullptr;
+	_offsetU = 0.0f;
+	_offsetIncU = 0.0f;
+	_offsetV = 0.0f;
+	_offsetIncV = 0.0f;
+	_rotationAngle = 0.0f;
+	_pivotU = 0.0f;
+	_pivotV = 0.0f;
+	_rotationInc = 0.0f;
+	_pixmap = nullptr;
+	_subTextures = nullptr;
+	_sharedTexture = nullptr;
+	_alphaCompare = -1.0f;
+	_surface = nullptr;
+	_magFilter = 0;
+	_minFilter = 0;
+	_addressMode = 0;
+	_stageOps[0] = 4;
+	_stageOps[1] = 2;
+	_stageOps[2] = 0;
+	_stageOps[3] = 4;
+	_stageOps[4] = 2;
+	_stageOps[5] = 1;
 }
 
 RenderMaterial::RenderMaterial() {
 	for (int i = 0; i < 768; i++) {
-		colorTable[i] = 0.0f;
+		_colorTable[i] = 0.0f;
 	}
 
 	for (int i = 0; i < 17; i++) {
-		surfaceMaterial[i] = 0.0f;
+		_surfaceMaterial[i] = 0.0f;
 	}
 
-	shadeMode = 0;
-	blendEnable = 0;
-	fieldDC = 1;
-	zWrite = 1;
-	zFunc = 1;
-	blendDst = 1;
-	blendSrc = 2;
+	_shadeMode = 0;
+	_blendEnable = 0;
+	_filterChoice = 1;
+	_zWrite = 1;
+	_zFunc = 1;
+	_blendDst = 1;
+	_blendSrc = 2;
 }
 
 int RenderMaterial::release() {
-	if (texture) {
-		Texture *oldTexture = texture;
+	if (_texture) {
+		Texture *oldTexture = _texture;
 
 		oldTexture->release();
 
-		if ((oldTexture->pixelFormat.flags & 1) != 0 && oldTexture->pixelFormat.palette) {
-			free(oldTexture->pixelFormat.palette);
-			oldTexture->pixelFormat.palette = nullptr;
+		if ((oldTexture->_pixelFormat._flags & 1) != 0 && oldTexture->_pixelFormat._palette) {
+			free(oldTexture->_pixelFormat._palette);
+			oldTexture->_pixelFormat._palette = nullptr;
 		}
 
 		delete oldTexture;
-		texture = nullptr;
+		_texture = nullptr;
 	}
 
 	return Material::release();
@@ -339,45 +315,41 @@ int RenderMaterial::buildColorTable() {
 }
 
 RenderInterface::RenderInterface(E3dApi *apiPointer, const char *optionText)
-	: context(apiPointer) {
-	api = apiPointer;
-	name[0] = 0;
-	tag = 0;
-	nextLink = nullptr;
-	prevLink = nullptr;
-	fieldA8 = 0;
-	fieldAC = 0;
-	currentCamera = nullptr;
-	flags = 0;
-	display = nullptr;
-	animatedTextures = nullptr;
-	kind = kRenderInterfaceKind;
+	: _context(apiPointer) {
+	_api = apiPointer;
+	_name[0] = 0;
+	_tag = 0;
+	_nextLink = nullptr;
+	_prevLink = nullptr;
+	_currentCamera = nullptr;
+	_flags = 0;
+	_display = nullptr;
+	_animatedTextures = nullptr;
+	_kind = kRenderInterfaceKind;
 
-	int32 number = api->displayFramework.renderGlobals.renderInterfaceCount++;
+	int32 number = _api->_displayFramework._renderGlobals.renderInterfaceCount++;
 
-	Common::sprintf_s(name, "RI:DirectX7,%d", number);
-	fieldB0 = 0;
-	fieldB4 = 0;
-	deviceIndex = 0;
+	Common::sprintf_s(_name, "RI:DirectX7,%d", number);
+	_deviceIndex = 0;
 
 	for (int i = 0; i < 16; i++) {
-		worldMatrix[i] = 0.0f;
+		_worldMatrix[i] = 0.0f;
 	}
 
-	worldMatrix[15] = 1.0f;
-	worldMatrix[10] = 1.0f;
-	worldMatrix[5] = 1.0f;
-	worldMatrix[0] = 1.0f;
+	_worldMatrix[15] = 1.0f;
+	_worldMatrix[10] = 1.0f;
+	_worldMatrix[5] = 1.0f;
+	_worldMatrix[0] = 1.0f;
 
 	if (optionText) {
-		context.parseOptions(optionText);
+		_context.parseOptions(optionText);
 	} else {
-		context.parseOptions("zbuffer doublebuffer");
+		_context.parseOptions("zbuffer doublebuffer");
 	}
 }
 
 int RenderInterface::queryVideoMemory(int *total, int *available, int flag) {
-	HwDevice *device = api->displayDevice->renderDevice;
+	HwDevice *device = _api->_displayDevice->_renderDevice;
 
 	if (device->queryVideoMemory(total, available)) {
 		return 1;
@@ -395,13 +367,13 @@ int RenderInterface::queryVideoMemory(int *total, int *available, int flag) {
 }
 
 int RenderInterface::prepare(Scene *scene) {
-	RenderGlobals *globals = &api->displayFramework.renderGlobals;
+	RenderGlobals *globals = &_api->_displayFramework._renderGlobals;
 
-	if (api->verboseLogging) {
-		api->debugLog.error("dx_: Preparing!");
+	if (_api->_verboseLogging) {
+		_api->_debugLog.error("dx_: Preparing!");
 	}
 
-	if ((scene->flags & 0x200) != 0) {
+	if ((scene->_flags & 0x200) != 0) {
 		setState(8, 0, 1, 0, 0);
 	}
 
@@ -411,16 +383,16 @@ int RenderInterface::prepare(Scene *scene) {
 	globals->vertexCapacity = 0;
 	globals->triangleCapacity = 0;
 
-	for (ObjectNode *node = scene->meshes.head; node; node = node->nextLink) {
+	for (ObjectNode *node = scene->_meshes.head; node; node = node->_nextLink) {
 		Mesh *mesh = static_cast<Mesh *>(node);
 
-		if (maxVertices < mesh->vertexCount) {
-			maxVertices = mesh->vertexCount;
+		if (maxVertices < mesh->_vertexCount) {
+			maxVertices = mesh->_vertexCount;
 			globals->vertexCapacity = maxVertices;
 		}
 
-		if (maxFaces < mesh->faceCount) {
-			maxFaces = mesh->faceCount;
+		if (maxFaces < mesh->_faceCount) {
+			maxFaces = mesh->_faceCount;
 			globals->triangleCapacity = maxFaces;
 		}
 	}
@@ -434,10 +406,10 @@ int RenderInterface::prepare(Scene *scene) {
 	globals->vertexBuffer = static_cast<HwVertex *>(malloc(sizeof(HwVertex) * (size_t)globals->vertexCapacity));
 
 	if (!globals->vertexBuffer) {
-		return api->debugLog.error("Error Allocating VertexBuffer DATA");
+		return _api->_debugLog.error("Error Allocating VertexBuffer DATA");
 	}
 
-	memset(globals->vertexBuffer, 0, sizeof(HwVertex) * (size_t)globals->vertexCapacity);
+	memset((void *)globals->vertexBuffer, 0, sizeof(HwVertex) * (size_t)globals->vertexCapacity);
 
 	if (globals->vertexBufferS) {
 		free(globals->vertexBufferS);
@@ -446,7 +418,7 @@ int RenderInterface::prepare(Scene *scene) {
 	globals->vertexBufferS = static_cast<uint8 *>(malloc(36 * (size_t)globals->vertexCapacity));
 
 	if (!globals->vertexBufferS) {
-		return api->debugLog.error("Error Allocating VertexBuffer_S DATA");
+		return _api->_debugLog.error("Error Allocating VertexBuffer_S DATA");
 	}
 
 	memset(globals->vertexBufferS, 0, 36 * (size_t)globals->vertexCapacity);
@@ -458,17 +430,17 @@ int RenderInterface::prepare(Scene *scene) {
 	globals->triangleBuffer = static_cast<uint8 *>(malloc(6 * (size_t)globals->triangleCapacity));
 
 	if (!globals->triangleBuffer) {
-		return api->debugLog.error("Error Allocating TriangleBuffer DATA");
+		return _api->_debugLog.error("Error Allocating TriangleBuffer DATA");
 	}
 
 	memset(globals->triangleBuffer, 0, 6 * (size_t)globals->triangleCapacity);
 
-	if (api->verboseLogging) {
-		api->debugLog.error("dx_: Prepared!");
+	if (_api->_verboseLogging) {
+		_api->_debugLog.error("dx_: Prepared!");
 	}
 
-	if (api->displayDevice) {
-		context.queryCaps(api->displayDevice->renderDevice);
+	if (_api->_displayDevice) {
+		_context.queryCaps(_api->_displayDevice->_renderDevice);
 	}
 
 	return 1;
@@ -490,41 +462,41 @@ int RenderInterface::setFog(HwDevice *device, uint32 fogStart, uint32 fogEnd, ui
 }
 
 int RenderInterface::renderingPipeline(Scene *scene) {
-	RenderGlobals *globals = &api->displayFramework.renderGlobals;
+	RenderGlobals *globals = &_api->_displayFramework._renderGlobals;
 
 	fillSequence(globals->vertexPointerTable, globals->triangleScratchVertices, 3, 32);
 	fillSequence(globals->vertexPointerTableS, globals->triangleScratchVerticesS, 3, 36);
 	globals->lastRenderInterface = this;
 
-	if (currentCamera) {
-		context.invFarDepth = currentCamera->invFarDepth;
-		context.projScaleX = currentCamera->invFarDepth * currentCamera->focal;
-		context.projScaleY = currentCamera->focalAspect * context.invFarDepth;
-		context.invProjScaleX = 1.0f / context.projScaleX;
-		context.invProjScaleY = 1.0f / context.projScaleY;
-		context.farDepth = currentCamera->farDepth;
+	if (_currentCamera) {
+		_context._invFarDepth = _currentCamera->_invFarDepth;
+		_context._projScaleX = _currentCamera->_invFarDepth * _currentCamera->_focal;
+		_context._projScaleY = _currentCamera->_focalAspect * _context._invFarDepth;
+		_context._invProjScaleX = 1.0f / _context._projScaleX;
+		_context._invProjScaleY = 1.0f / _context._projScaleY;
+		_context._farDepth = _currentCamera->_farDepth;
 	}
 
-	context.centerX = api->viewport.centerX;
-	context.centerY = api->viewport.centerY;
+	_context._centerX = _api->_viewport.centerX;
+	_context._centerY = _api->_viewport.centerY;
 
-	HwDevice *device = api->displayDevice->renderDevice;
+	HwDevice *device = _api->_displayDevice->_renderDevice;
 
 	if (!device->isReady()) {
 		return 1;
 	}
 
-	context.setViewport(api->viewport.x0, api->viewport.y0, api->viewport.x1, api->viewport.y1);
+	_context.setViewport(_api->_viewport.x0, _api->_viewport.y0, _api->_viewport.x1, _api->_viewport.y1);
 
-	if ((flags & 4) == 0) {
+	if ((_flags & 4) == 0) {
 		beginFrame();
 	}
 
-	RenderContext *savedContext = RenderContext::getCurrent(api);
+	RenderContext *savedContext = RenderContext::getCurrent(_api);
 
-	RenderContext::setCurrent(api, &context);
+	RenderContext::setCurrent(_api, &_context);
 
-	if ((scene->flags & 0x1000) != 0) {
+	if ((scene->_flags & 0x1000) != 0) {
 		device->setRenderState(kHwStateAntialias, 2);
 	} else {
 		device->setRenderState(kHwStateAntialias, 0);
@@ -532,12 +504,12 @@ int RenderInterface::renderingPipeline(Scene *scene) {
 
 	device->beginScene();
 
-	Camera *camera = currentCamera;
+	Camera *camera = _currentCamera;
 
-	if (camera && (camera->flags & 0x200) != 0 && (context.rasterCaps & 0x100) != 0) {
-		uint32 color = ((uint32)(int64)(camera->fogColor.b * 255.0f)) | ((((uint32)(int64)(camera->fogColor.g * 255.0f)) | ((uint32)(int64)(camera->fogColor.r * 255.0f) << 8)) << 8);
+	if (camera && (camera->_flags & 0x200) != 0 && (_context._rasterCaps & 0x100) != 0) {
+		uint32 color = ((uint32)(int64)(camera->_fogColor._b * 255.0f)) | ((((uint32)(int64)(camera->_fogColor._g * 255.0f)) | ((uint32)(int64)(camera->_fogColor._r * 255.0f) << 8)) << 8);
 
-		setFog(device, floatBits(camera->fogStart), floatBits(camera->fogEnd), 0x3F28F5C3, color, 3);
+		setFog(device, floatBits(camera->_fogStart), floatBits(camera->_fogEnd), 0x3F28F5C3, color, 3);
 	}
 
 	device->setRenderState(kHwStateClipping, 1);
@@ -545,33 +517,29 @@ int RenderInterface::renderingPipeline(Scene *scene) {
 	device->setRenderState(kHwStateExtents, 0);
 	device->setRenderState(kHwStateCullMode, 2);
 	device->setRenderState(kHwStateSpecularEnable, 0);
-	api->displayDevice->depthKind = 1;
+	_api->_displayDevice->_depthKind = 1;
 	device->setRenderState(kHwStateZEnable, 1);
 	device->setRenderState(kHwStateZWriteEnable, 1);
 	device->setRenderState(kHwStateZFunc, 4);
-	device->setRenderState(kHwStateZEnable, api->displayDevice->depthKind);
+	device->setRenderState(kHwStateZEnable, _api->_displayDevice->_depthKind);
 	RenderInterfaceBase::renderingPipeline(scene);
 	device->endScene();
 
-	if ((flags & 4) == 0) {
-		slot19();
-	}
-
-	if ((flags & 4) == 0) {
+	if ((_flags & 4) == 0) {
 		present(0);
 	}
 
-	RenderContext::setCurrent(api, savedContext);
+	RenderContext::setCurrent(_api, savedContext);
 	return 1;
 }
 
 void RenderMaterial::makeColorTable() {
-	if (api->verboseLogging) {
-		api->debugLog.error("sono nella Makecolortable di dx_");
+	if (_api->_verboseLogging) {
+		_api->_debugLog.error("sono nella Makecolortable di dx_");
 	}
 
-	double level = (double)(float)((double)specularLevel * 0.01);
-	float power = specularPower;
+	double level = (double)(float)((double)_specularLevel * 0.01);
+	float power = _specularPower;
 	float angle = 90.0f;
 	float levelLimit = (float)level;
 
@@ -588,9 +556,9 @@ void RenderMaterial::makeColorTable() {
 		double cosine = cos((double)(float)((double)scaledAngle * 0.005555555555555556));
 		float lambert = (float)cosine;
 		float specularTerm = (float)(pow(cosine, (double)power) * (double)levelLimit);
-		float red = specularTerm * specular.r + lambert * diffuse.r + ambient.r;
-		float green = specularTerm * specular.g + lambert * diffuse.g + ambient.g;
-		float blue = specularTerm * specular.b + lambert * diffuse.b + ambient.b;
+		float red = specularTerm * _specular._r + lambert * _diffuse._r + _ambient._r;
+		float green = specularTerm * _specular._g + lambert * _diffuse._g + _ambient._g;
+		float blue = specularTerm * _specular._b + lambert * _diffuse._b + _ambient._b;
 
 		if (red > 1.0) {
 			red = 1.0;
@@ -616,9 +584,9 @@ void RenderMaterial::makeColorTable() {
 			blue = 0.0;
 		}
 
-		colorTable[3 * i] = red * 255.0f;
-		colorTable[3 * i + 1] = green * 255.0f;
-		colorTable[3 * i + 2] = blue * 255.0f;
+		_colorTable[3 * i] = red * 255.0f;
+		_colorTable[3 * i + 1] = green * 255.0f;
+		_colorTable[3 * i + 2] = blue * 255.0f;
 		angle = angle - 0.3515625f;
 	}
 }
@@ -626,82 +594,82 @@ void RenderMaterial::makeColorTable() {
 RenderTexture *RenderMaterial::createTexture(const char *textureName, const char *texturePath) {
 	RenderTexture *result = new RenderTexture();
 
-	result->api = api;
-	Common::strlcpy(result->name, textureName, sizeof(result->name));
-	result->path = texturePath;
+	result->_api = _api;
+	Common::strlcpy(result->_name, textureName, sizeof(result->_name));
+	result->_path = texturePath;
 	return result;
 }
 
 Material *RenderInterface::createMaterial() {
 	RenderMaterial *result = new RenderMaterial();
 
-	result->api = api;
+	result->_api = _api;
 	return result;
 }
 
 Mesh *RenderInterface::createMesh() {
 	RenderMesh *result = new RenderMesh();
 
-	result->api = api;
+	result->_api = _api;
 	return result;
 }
 
 Camera *RenderInterface::createCamera() {
 	RenderCamera *result = new RenderCamera();
 
-	result->api = api;
+	result->_api = _api;
 	return result;
 }
 
 int RenderInterface::endDefineMaterials(Scene *scene) {
-	RenderGlobals *globals = &api->displayFramework.renderGlobals;
+	RenderGlobals *globals = &_api->_displayFramework._renderGlobals;
 
-	api->advanceProgress();
+	_api->advanceProgress();
 
 	globals->materialDefineInterface = this;
-	RenderContext::setCurrent(api, &context);
+	RenderContext::setCurrent(_api, &_context);
 
-	RenderContext *current = RenderContext::getCurrent(api);
-	int fieldValue = api->displayDevice->field100 - 1;
+	RenderContext *current = RenderContext::getCurrent(_api);
+	int extraStages = _api->_displayDevice->_maxTextureBlendStages - 1;
 
-	current->fieldB4 = fieldValue;
+	current->_extraTextureStages = extraStages;
 
-	if (fieldValue < 0) {
-		api->debugLog.fatalError("This Device does not have texture capabilities!!!!");
+	if (extraStages < 0) {
+		_api->_debugLog.fatalError("This Device does not have texture capabilities!!!!");
 	}
 
-	if (current->fieldB4 > 0) {
-		api->debugLog.error("This Device has MultiTexture Capabilities! %d", current->fieldB4);
+	if (current->_extraTextureStages > 0) {
+		_api->_debugLog.error("This Device has MultiTexture Capabilities! %d", current->_extraTextureStages);
 	}
 
-	if (!context.texelFormats) {
-		context.queryTexelFormats();
+	if (!_context._texelFormats) {
+		_context.queryTexelFormats();
 	}
 
-	for (ObjectNode *node = materials.head; node; node = node->nextLink) {
+	for (ObjectNode *node = _materials.head; node; node = node->_nextLink) {
 		RenderMaterial *material = static_cast<RenderMaterial *>(node);
 
-		if (api->verboseLogging) {
-			api->debugLog.error("dx_Working on: %s .%d %d...............", material->name, material->flagsD, material->flagsC);
+		if (_api->_verboseLogging) {
+			_api->_debugLog.error("dx_Working on: %s .%d %d...............", material->_name, material->_flagsD, material->_flagsC);
 		}
 
 		if (!defineMaterial(this, scene, material)) {
 			return 0;
 		}
 
-		if (api->verboseLogging) {
-			api->debugLog.error("ok fine loop... %s", material->name);
+		if (_api->_verboseLogging) {
+			_api->_debugLog.error("ok fine loop... %s", material->_name);
 		}
 	}
 
-	RenderContext::setCurrent(api, current);
-	api->debugLog.error("dx_: %s EndDefineMaterials(), Textures: %d bytes", scene->name, api->textureMemoryUsed);
+	RenderContext::setCurrent(_api, current);
+	_api->_debugLog.error("dx_: %s EndDefineMaterials(), Textures: %d bytes", scene->_name, _api->_textureMemoryUsed);
 	return 1;
 }
 
 RenderTexture *RenderInterface::findTexture(const char *textureName) {
-	for (ObjectNode *node = api->textures.head; node; node = node->nextLink) {
-		if (!scumm_stricmp(textureName, node->name)) {
+	for (ObjectNode *node = _api->_textures.head; node; node = node->_nextLink) {
+		if (!scumm_stricmp(textureName, node->_name)) {
 			return static_cast<RenderTexture *>(node);
 		}
 	}
@@ -710,8 +678,8 @@ RenderTexture *RenderInterface::findTexture(const char *textureName) {
 }
 
 int RenderInterface::initTexture(Scene *scene, RenderMaterial *material, RenderTexture *texture) {
-	RenderGlobals *globals = &api->displayFramework.renderGlobals;
-	DisplayDevice *device = api->displayDevice;
+	RenderGlobals *globals = &_api->_displayFramework._renderGlobals;
+	DisplayDevice *device = _api->_displayDevice;
 	TexelFormat texel;
 	int32 width = 0;
 	int32 height = 0;
@@ -719,71 +687,69 @@ int RenderInterface::initTexture(Scene *scene, RenderMaterial *material, RenderT
 	int32 requestedHeight;
 	bool notFound = false;
 
-	api->advanceProgress();
+	_api->advanceProgress();
 
-	memset(&texel, 0, sizeof(texel));
-	texel.format.flags = 0;
-	texel.format.palette = nullptr;
+	memset((void *)&texel, 0, sizeof(texel));
+	texel.format._flags = 0;
+	texel.format._palette = nullptr;
 
-	RenderContext *current = RenderContext::getCurrent(api);
+	RenderContext *current = RenderContext::getCurrent(_api);
 
-	if (api->verboseLogging) {
-		api->debugLog.error("DX:Initialize Single Texture named %s", texture->name);
+	if (_api->_verboseLogging) {
+		_api->_debugLog.error("DX:Initialize Single Texture named %s", texture->_name);
 	}
 
-	int textureFlags = (uint8)texture->flags;
+	int textureFlags = (uint8)texture->_flags;
 	char formatFlags = 2;
 
-	texture->magFilter = 1;
-	texture->minFilter = 1;
-	texture->field12C = 1;
-	texture->field128 = 2;
-	texture->stageOps[0] = 4;
-	texture->addressMode = 0;
+	texture->_magFilter = 1;
+	texture->_minFilter = 1;
+	texture->_stageOps[0] = 4;
+	texture->_addressMode = 0;
 
 	switch (textureFlags) {
 	case 1:
-		texture->stageOps[0] = 4;
-		texture->stageOps[1] = 2;
-		texture->stageOps[2] = 0;
+		texture->_stageOps[0] = 4;
+		texture->_stageOps[1] = 2;
+		texture->_stageOps[2] = 0;
 		break;
 
 	case 2:
-		texture->color.a = 0.5f;
-		material->opacity = 0.5f;
-		texture->stageOps[0] = 12;
-		texture->stageOps[1] = 2;
-		texture->stageOps[2] = 0;
+		texture->_color._a = 0.5f;
+		material->_opacity = 0.5f;
+		texture->_stageOps[0] = 12;
+		texture->_stageOps[1] = 2;
+		texture->_stageOps[2] = 0;
 		break;
 
 	case 8:
-		texture->stageOps[0] = 7;
-		texture->stageOps[1] = 2;
-		texture->stageOps[2] = 0;
+		texture->_stageOps[0] = 7;
+		texture->_stageOps[1] = 2;
+		texture->_stageOps[2] = 0;
 		break;
 
 	case 64:
-		texture->color.a = 1.0f;
-		material->opacity = 1.0f;
-		material->opacity = texture->color.a;
-		texture->stageOps[0] = 12;
-		texture->stageOps[1] = 2;
-		texture->stageOps[2] = 0;
+		texture->_color._a = 1.0f;
+		material->_opacity = 1.0f;
+		material->_opacity = texture->_color._a;
+		texture->_stageOps[0] = 12;
+		texture->_stageOps[1] = 2;
+		texture->_stageOps[2] = 0;
 
-		if (api->verboseLogging) {
-			api->debugLog.error("DX:texture has alpha blending effect");
+		if (_api->_verboseLogging) {
+			_api->_debugLog.error("DX:texture has alpha blending effect");
 		}
 
 		break;
 
 	case 32:
-		material->opacity = texture->color.a;
-		texture->stageOps[0] = 12;
-		texture->stageOps[1] = 2;
-		texture->stageOps[2] = 0;
+		material->_opacity = texture->_color._a;
+		texture->_stageOps[0] = 12;
+		texture->_stageOps[1] = 2;
+		texture->_stageOps[2] = 0;
 
-		if (api->verboseLogging) {
-			api->debugLog.error("DX:texture has alpha blending effect");
+		if (_api->_verboseLogging) {
+			_api->_debugLog.error("DX:texture has alpha blending effect");
 		}
 
 		break;
@@ -792,127 +758,127 @@ int RenderInterface::initTexture(Scene *scene, RenderMaterial *material, RenderT
 		break;
 	}
 
-	texture->stageOps[3] = 4;
-	texture->stageOps[4] = 2;
-	texture->stageOps[5] = 0;
+	texture->_stageOps[3] = 4;
+	texture->_stageOps[4] = 2;
+	texture->_stageOps[5] = 0;
 
-	if ((texture->flags & 0x18000) != 0 && api->verboseLogging) {
-		api->debugLog.error("DX:texture has alpha channel");
+	if ((texture->_flags & 0x18000) != 0 && _api->_verboseLogging) {
+		_api->_debugLog.error("DX:texture has alpha channel");
 	}
 
-	if ((texture->flags & 0x8000) != 0) {
+	if ((texture->_flags & 0x8000) != 0) {
 		formatFlags = 6;
 	}
 
-	if ((texture->flags & 0x10000) != 0) {
+	if ((texture->_flags & 0x10000) != 0) {
 		formatFlags |= 8;
 	}
 
-	if ((texture->flags & 0x800) != 0) {
+	if ((texture->_flags & 0x800) != 0) {
 		formatFlags = (char)((uint8)formatFlags | 0x80);
 	}
 
 	current->chooseTexelFormat(formatFlags, &texel);
 
-	if (api->verboseLogging) {
-		api->debugLog.error("DX:texture has %dbit pf", texel.format.bitsPerPixel);
+	if (_api->_verboseLogging) {
+		_api->_debugLog.error("DX:texture has %dbit pf", texel.format._bitsPerPixel);
 	}
 
-	api->pixelFormats.setConvertFlag(texel.channelTables);
-	api->paths.changeDirectory(texture->path);
+	_api->_pixelFormats.setConvertFlag(texel.channelTables);
+	_api->_paths.changeDirectory(texture->_path);
 
 	RenderTexture *existing = nullptr;
 
-	for (ObjectNode *node = api->textures.head; node; node = node->nextLink) {
-		if (!scumm_stricmp(texture->name, node->name)) {
+	for (ObjectNode *node = _api->_textures.head; node; node = node->_nextLink) {
+		if (!scumm_stricmp(texture->_name, node->_name)) {
 			existing = static_cast<RenderTexture *>(node);
 			break;
 		}
 	}
 
-	if (api->verboseLogging) {
-		const char *texturePath = texture->path;
+	if (_api->_verboseLogging) {
+		const char *texturePath = texture->_path;
 
 		if (!texturePath) {
 			texturePath = "???";
 		}
 
-		api->debugLog.error("DX:texture loading %s on path %s cd: %s", texture->name, texturePath, api->paths.getCurrentDirectory());
+		_api->_debugLog.error("DX:texture loading %s on path %s cd: %s", texture->_name, texturePath, _api->_paths.getCurrentDirectory());
 	}
 
-	if (texture->name[0] == 42) {
-		if (!texture->width || !texture->height) {
-			int result = api->debugLog.error("DX6:Error: Image %s needs a size!", texture->name);
+	if (texture->_name[0] == 42) {
+		if (!texture->_width || !texture->_height) {
+			int result = _api->_debugLog.error("DX6:Error: Image %s needs a size!", texture->_name);
 
-			if ((texel.format.flags & 1) != 0 && texel.format.palette) {
-				free(texel.format.palette);
+			if ((texel.format._flags & 1) != 0 && texel.format._palette) {
+				free(texel.format._palette);
 			}
 
 			return result;
 		}
 
-		width = texture->width;
-		height = texture->height;
-	} else if (!existing && !ImageLoader::probe(api, texture->name, &width, &height, nullptr)) {
+		width = texture->_width;
+		height = texture->_height;
+	} else if (!existing && !ImageLoader::probe(_api, texture->_name, &width, &height, nullptr)) {
 		notFound = true;
 	}
 
-	if (texture->width) {
-		requestedWidth = texture->width;
+	if (texture->_width) {
+		requestedWidth = texture->_width;
 		width = requestedWidth;
 	} else {
 		requestedWidth = width;
 	}
 
-	if (texture->height) {
-		requestedHeight = texture->height;
+	if (texture->_height) {
+		requestedHeight = texture->_height;
 		height = requestedHeight;
 	} else {
 		requestedHeight = height;
 	}
 
-	texture->width = 1;
+	texture->_width = 1;
 
 	if (requestedWidth > 1) {
 		int32 doubled;
 
 		do {
-			doubled = 2 * texture->width;
-			texture->width = doubled;
+			doubled = 2 * texture->_width;
+			texture->_width = doubled;
 		} while (requestedWidth > doubled);
 	}
 
-	texture->height = 1;
+	texture->_height = 1;
 
 	if (requestedHeight > 1) {
 		int32 doubled;
 
 		do {
-			doubled = 2 * texture->height;
-			texture->height = doubled;
+			doubled = 2 * texture->_height;
+			texture->_height = doubled;
 		} while (requestedHeight > doubled);
 	}
 
-	if ((current->fieldB0 & 0x20) != 0) {
-		int32 squareWidth = texture->width;
-		int32 squareHeight = texture->height;
+	if ((current->_textureCaps & 0x20) != 0) {
+		int32 squareWidth = texture->_width;
+		int32 squareHeight = texture->_height;
 
 		if (squareWidth <= squareHeight) {
-			texture->width = squareHeight;
+			texture->_width = squareHeight;
 		} else {
-			texture->height = squareWidth;
+			texture->_height = squareWidth;
 		}
 	}
 
 	int32 widthLimit = globals->textureWidthLimit;
-	int32 maxWidth = device->maxTextureWidth;
-	int32 maxHeight = device->maxTextureHeight;
-	int32 minWidth = device->minTextureWidth;
-	int32 minHeight = device->minTextureHeight;
+	int32 maxWidth = device->_maxTextureWidth;
+	int32 maxHeight = device->_maxTextureHeight;
+	int32 minWidth = device->_minTextureWidth;
+	int32 minHeight = device->_minTextureHeight;
 
 	if (globals->textureWidthLimit > 0) {
 		if (globals->textureWidthLimit > maxWidth) {
-			widthLimit = device->maxTextureWidth;
+			widthLimit = device->_maxTextureWidth;
 			globals->textureWidthLimit = widthLimit;
 		}
 
@@ -921,11 +887,11 @@ int RenderInterface::initTexture(Scene *scene, RenderMaterial *material, RenderT
 			globals->textureWidthLimit = minWidth;
 		}
 
-		if (texture->width > widthLimit) {
-			texture->width = widthLimit;
+		if (texture->_width > widthLimit) {
+			texture->_width = widthLimit;
 		}
-	} else if (texture->width > maxWidth) {
-		texture->width = maxWidth;
+	} else if (texture->_width > maxWidth) {
+		texture->_width = maxWidth;
 	}
 
 	int32 heightLimit = globals->textureHeightLimit;
@@ -941,110 +907,110 @@ int RenderInterface::initTexture(Scene *scene, RenderMaterial *material, RenderT
 			globals->textureHeightLimit = minHeight;
 		}
 
-		if (texture->height > heightLimit) {
-			texture->height = heightLimit;
+		if (texture->_height > heightLimit) {
+			texture->_height = heightLimit;
 		}
-	} else if (texture->height > maxHeight) {
-		texture->height = maxHeight;
+	} else if (texture->_height > maxHeight) {
+		texture->_height = maxHeight;
 	}
 
-	if (texture->width < minWidth) {
-		texture->width = minWidth;
+	if (texture->_width < minWidth) {
+		texture->_width = minWidth;
 	}
 
-	if (texture->height < minHeight) {
-		texture->height = minHeight;
+	if (texture->_height < minHeight) {
+		texture->_height = minHeight;
 	}
 
-	if (api->verboseLogging) {
-		api->debugLog.error("DX:Texture size %d %d / min: %d %d max: %d %d", texture->width, texture->height, minWidth, minHeight, maxWidth, maxHeight);
+	if (_api->_verboseLogging) {
+		_api->_debugLog.error("DX:Texture size %d %d / min: %d %d max: %d %d", texture->_width, texture->_height, minWidth, minHeight, maxWidth, maxHeight);
 	}
 
-	if (!existing || existing == texture || (texture->surface && (texture->flags & 0x2000) != 0)) {
-		HwTexture *surface = static_cast<HwTexture *>(texture->surface);
+	if (!existing || existing == texture || (texture->_surface && (texture->_flags & 0x2000) != 0)) {
+		HwTexture *surface = static_cast<HwTexture *>(texture->_surface);
 		bool created = false;
 
-		if (!surface || (texture->flags & 0x2000) != 0) {
+		if (!surface || (texture->_flags & 0x2000) != 0) {
 			created = true;
 
 			if (!texture->createSurface(texel.rawFormat, 0)) {
-				api->debugLog.fatalError("DX:Error Creating Texture Surface");
+				_api->_debugLog.fatalError("DX:Error Creating Texture Surface");
 			}
 
-			texture->pixelFormat = texel.format;
-			texture->flags &= ~0x2000u;
+			texture->_pixelFormat = texel.format;
+			texture->_flags &= ~0x2000u;
 
-			if (api->verboseLogging) {
-				api->debugLog.error("DX:Texture Surface Created");
+			if (_api->_verboseLogging) {
+				_api->_debugLog.error("DX:Texture Surface Created");
 			}
 		} else {
 			int surfaceWidth = 0;
 			int surfaceHeight = 0;
 
-			if (!api->displayFramework.getSurfaceDesc(surface, nullptr, &surfaceWidth, &surfaceHeight, &texture->pitch, nullptr)) {
-				if ((texel.format.flags & 1) != 0 && texel.format.palette) {
-					free(texel.format.palette);
+			if (!_api->_displayFramework.getSurfaceDesc(surface, nullptr, &surfaceWidth, &surfaceHeight, &texture->_pitch, nullptr)) {
+				if ((texel.format._flags & 1) != 0 && texel.format._palette) {
+					free(texel.format._palette);
 				}
 
 				return 0;
 			}
 
 			PixelFormat &wanted = texel.format;
-			PixelFormat &present = texture->pixelFormat;
-			bool sameFormat = wanted.flags == present.flags && wanted.bitsPerPixel == present.bitsPerPixel && wanted.bytesPerPixel == present.bytesPerPixel;
+			PixelFormat &present = texture->_pixelFormat;
+			bool sameFormat = wanted._flags == present._flags && wanted._bitsPerPixel == present._bitsPerPixel && wanted._bytesPerPixel == present._bytesPerPixel;
 
 			for (int i = 0; i < 4; i++) {
-				if (wanted.bitCount[i] != present.bitCount[i] || wanted.mask[i] != present.mask[i] || wanted.shift[i] != present.shift[i]) {
+				if (wanted._bitCount[i] != present._bitCount[i] || wanted._mask[i] != present._mask[i] || wanted._shift[i] != present._shift[i]) {
 					sameFormat = false;
 				}
 			}
 
-			if (surfaceWidth != texture->width || surfaceHeight != texture->height || !sameFormat) {
-				api->textureMemoryUsed -= surfaceHeight * surfaceWidth * texture->pixelFormat.bytesPerPixel;
+			if (surfaceWidth != texture->_width || surfaceHeight != texture->_height || !sameFormat) {
+				_api->_textureMemoryUsed -= surfaceHeight * surfaceWidth * texture->_pixelFormat._bytesPerPixel;
 				texture->release();
 				texture->createSurface(texel.rawFormat, 0);
 			}
 
-			texture->pixelFormat = texel.format;
+			texture->_pixelFormat = texel.format;
 
-			if (api->verboseLogging) {
-				api->debugLog.error("DX:Texture Surface RiCreated");
+			if (_api->_verboseLogging) {
+				_api->_debugLog.error("DX:Texture Surface RiCreated");
 			}
 		}
 
-		if (!api->displayFramework.getSurfaceDesc(static_cast<HwTexture *>(texture->surface), nullptr, nullptr, nullptr, &texture->pitch, nullptr)) {
-			if ((texel.format.flags & 1) != 0 && texel.format.palette) {
-				free(texel.format.palette);
+		if (!_api->_displayFramework.getSurfaceDesc(static_cast<HwTexture *>(texture->_surface), nullptr, nullptr, nullptr, &texture->_pitch, nullptr)) {
+			if ((texel.format._flags & 1) != 0 && texel.format._palette) {
+				free(texel.format._palette);
 			}
 
 			return 0;
 		}
 
-		const char *textureName = texture->name;
+		const char *textureName = texture->_name;
 
-		if (texture->name[0] == 42) {
-			uint8 *pixels = api->displayFramework.lockSurface(static_cast<HwTexture *>(texture->surface), 0);
+		if (texture->_name[0] == 42) {
+			uint8 *pixels = _api->_displayFramework.lockSurface(static_cast<HwTexture *>(texture->_surface), 0);
 
 			if (pixels) {
-				for (int i = 0; i < texture->height; i++) {
-					memset(pixels, 0x7F, texture->width * texture->pixelFormat.bytesPerPixel);
-					pixels += texture->pitch;
+				for (int i = 0; i < texture->_height; i++) {
+					memset(pixels, 0x7F, texture->_width * texture->_pixelFormat._bytesPerPixel);
+					pixels += texture->_pitch;
 				}
 			}
 
-			api->displayFramework.unlockSurface(static_cast<HwTexture *>(texture->surface));
+			_api->_displayFramework.unlockSurface(static_cast<HwTexture *>(texture->_surface));
 
-			if (api->verboseLogging) {
-				api->debugLog.error("DX:Texture New,image cleaned");
+			if (_api->_verboseLogging) {
+				_api->_debugLog.error("DX:Texture New,image cleaned");
 			}
 		} else {
-			uint8 *pixels = api->displayFramework.lockSurface(static_cast<HwTexture *>(texture->surface), 0);
+			uint8 *pixels = _api->_displayFramework.lockSurface(static_cast<HwTexture *>(texture->_surface), 0);
 
 			if (!pixels) {
-				int result = api->debugLog.error("Cant Lock the texture");
+				int result = _api->_debugLog.error("Cant Lock the texture");
 
-				if ((texel.format.flags & 1) != 0 && texel.format.palette) {
-					free(texel.format.palette);
+				if ((texel.format._flags & 1) != 0 && texel.format._palette) {
+					free(texel.format._palette);
 				}
 
 				return result;
@@ -1053,195 +1019,195 @@ int RenderInterface::initTexture(Scene *scene, RenderMaterial *material, RenderT
 			if (notFound) {
 				uint8 *row = pixels;
 
-				for (int i = 0; i < texture->height; i++) {
-					memset(row, 0x7F, texture->width * texture->pixelFormat.bytesPerPixel);
-					row += texture->pitch;
+				for (int i = 0; i < texture->_height; i++) {
+					memset(row, 0x7F, texture->_width * texture->_pixelFormat._bytesPerPixel);
+					row += texture->_pitch;
 				}
 
-				if ((scene->flags & 0x400000) != 0) {
-					api->debugLog.showMessage("DX: Texture %s not found!", texture->name);
+				if ((scene->_flags & 0x400000) != 0) {
+					_api->_debugLog.showMessage("DX: Texture %s not found!", texture->_name);
 				}
 
-				textureName = texture->name;
-				api->debugLog.warning("DX: Warning!! Texture %s not found!", texture->name);
+				textureName = texture->_name;
+				_api->_debugLog.warning("DX: Warning!! Texture %s not found!", texture->_name);
 
-				if (api->verboseLogging) {
-					api->debugLog.error("DX:Texture not found!,image cleaned");
+				if (_api->_verboseLogging) {
+					_api->_debugLog.error("DX:Texture not found!,image cleaned");
 				}
 			} else {
-				if (!ImageLoader::loadConverted(api, texture->name, texture->width, texture->height, &texture->pixelFormat, pixels, texture->pitch)) {
-					if ((texel.format.flags & 1) != 0 && texel.format.palette) {
-						free(texel.format.palette);
+				if (!ImageLoader::loadConverted(_api, texture->_name, texture->_width, texture->_height, &texture->_pixelFormat, pixels, texture->_pitch)) {
+					if ((texel.format._flags & 1) != 0 && texel.format._palette) {
+						free(texel.format._palette);
 					}
 
 					return 0;
 				}
 
-				if (api->verboseLogging) {
-					api->debugLog.error("DX:Texture image loaded");
+				if (_api->_verboseLogging) {
+					_api->_debugLog.error("DX:Texture image loaded");
 				}
 			}
 
-			if ((material->flagsB & 0x10) != 0) {
-				api->debugLog.warning("copy %s final", textureName);
+			if ((material->_flagsB & 0x10) != 0) {
+				_api->_debugLog.warning("copy %s final", textureName);
 			} else {
-				api->debugLog.warning("rem not used! copy %s final", textureName);
+				_api->_debugLog.warning("rem not used! copy %s final", textureName);
 			}
 
-			api->displayFramework.unlockSurface(static_cast<HwTexture *>(texture->surface));
+			_api->_displayFramework.unlockSurface(static_cast<HwTexture *>(texture->_surface));
 		}
 
 		if (created) {
-			api->textureMemoryUsed += texture->width * texture->height * texel.format.bytesPerPixel;
+			_api->_textureMemoryUsed += texture->_width * texture->_height * texel.format._bytesPerPixel;
 
-			if (api->textures.head) {
-				api->textures.tail->nextLink = texture;
-				texture->prevLink = api->textures.tail;
-				texture->nextLink = nullptr;
-				api->textures.tail = texture;
-				api->textures.count++;
+			if (_api->_textures.head) {
+				_api->_textures.tail->_nextLink = texture;
+				texture->_prevLink = _api->_textures.tail;
+				texture->_nextLink = nullptr;
+				_api->_textures.tail = texture;
+				_api->_textures.count++;
 			} else {
-				api->textures.head = texture;
-				api->textures.tail = texture;
-				api->textures.head->prevLink = nullptr;
-				texture->prevLink = nullptr;
-				api->textures.count = 1;
+				_api->_textures.head = texture;
+				_api->_textures.tail = texture;
+				_api->_textures.head->_prevLink = nullptr;
+				texture->_prevLink = nullptr;
+				_api->_textures.count = 1;
 			}
 
-			if (api->verboseLogging) {
-				api->debugLog.error("DX:Texture Pool.Add,%d (%d)", api->textureMemoryUsed, texture->width * texture->height * texel.format.bytesPerPixel);
+			if (_api->_verboseLogging) {
+				_api->_debugLog.error("DX:Texture Pool.Add,%d (%d)", _api->_textureMemoryUsed, texture->_width * texture->_height * texel.format._bytesPerPixel);
 			}
 		}
 	} else {
-		texture->flags |= 0x2000u;
-		texture->pitch = existing->pitch;
-		texture->pixelFormat = existing->pixelFormat;
-		texture->width = existing->width;
-		texture->height = existing->height;
-		texture->surface = existing->surface;
-		texture->sharedTexture = existing;
+		texture->_flags |= 0x2000u;
+		texture->_pitch = existing->_pitch;
+		texture->_pixelFormat = existing->_pixelFormat;
+		texture->_width = existing->_width;
+		texture->_height = existing->_height;
+		texture->_surface = existing->_surface;
+		texture->_sharedTexture = existing;
 
-		if (existing->subTextures) {
-			texture->subTextures = existing->subTextures;
+		if (existing->_subTextures) {
+			texture->_subTextures = existing->_subTextures;
 		}
 
-		if (api->verboseLogging) {
-			api->debugLog.error("DX:Texture Surface Cloned, %d", api->textureMemoryUsed);
+		if (_api->_verboseLogging) {
+			_api->_debugLog.error("DX:Texture Surface Cloned, %d", _api->_textureMemoryUsed);
 		}
 	}
 
-	texture->uScale = texture->color.g;
-	texture->vScale = texture->color.b;
+	texture->_uScale = texture->_color._g;
+	texture->_vScale = texture->_color._b;
 
-	if ((texture->flags & 0x200) != 0) {
+	if ((texture->_flags & 0x200) != 0) {
 		texture->applyColorKey();
 	}
 
-	if ((scene->flags & 0x80) != 0 && (material->flagsB & 0x200) == 0) {
-		texture->flags |= 0x500u;
+	if ((scene->_flags & 0x80) != 0 && (material->_flagsB & 0x200) == 0) {
+		texture->_flags |= 0x500u;
 	}
 
-	if ((scene->flags & 0x1000000) != 0) {
-		texture->flags = texture->flags & 0xFFFFFBFF;
-	} else if ((texture->flags & 0x100) != 0) {
-		texture->magFilter = 2;
-		texture->minFilter = 2;
+	if ((scene->_flags & 0x1000000) != 0) {
+		texture->_flags = texture->_flags & 0xFFFFFBFF;
+	} else if ((texture->_flags & 0x100) != 0) {
+		texture->_magFilter = 2;
+		texture->_minFilter = 2;
 	}
 
-	if ((material->flagsB & 0x200) != 0) {
-		texture->addressMode = 3;
-		texture->stageOps[0] = 2;
+	if ((material->_flagsB & 0x200) != 0) {
+		texture->_addressMode = 3;
+		texture->_stageOps[0] = 2;
 	}
 
-	api->pixelFormats.setConvertFlag(nullptr);
+	_api->_pixelFormats.setConvertFlag(nullptr);
 
-	if (api->verboseLogging) {
-		api->debugLog.error("DX:Texture setup ok");
+	if (_api->_verboseLogging) {
+		_api->_debugLog.error("DX:Texture setup ok");
 	}
 
-	if ((texel.format.flags & 1) != 0 && texel.format.palette) {
-		free(texel.format.palette);
+	if ((texel.format._flags & 1) != 0 && texel.format._palette) {
+		free(texel.format._palette);
 	}
 
 	return 1;
 }
 
 int RenderInterface::defineMaterial(RenderInterface *renderInterface, Scene *scene, RenderMaterial *material) {
-	E3dApi *api = renderInterface->api;
+	E3dApi *api = renderInterface->_api;
 
 	RenderContext::getCurrent(api);
 
-	if (api->verboseLogging) {
-		api->debugLog.error("..........\nDX:Begin Define Single Material on %s, scene %s", material->name, scene->name);
+	if (api->_verboseLogging) {
+		api->_debugLog.error("..........\nDX:Begin Define Single Material on %s, scene %s", material->_name, scene->_name);
 	}
 
-	int textureType = material->flagsD & 0x1F;
+	int textureType = material->_flagsD & 0x1F;
 
-	material->blendEnable = 0;
+	material->_blendEnable = 0;
 
 	int result = 1;
 
 	if (textureType == 2) {
-		result = renderInterface->setupTexture(scene, material, static_cast<RenderTexture *>(material->texture));
+		result = renderInterface->setupTexture(scene, material, static_cast<RenderTexture *>(material->_texture));
 	}
 
 	if (textureType != 2 || result != 0) {
-		if ((scene->flags & 0x400) != 0) {
-			material->flagsC = 0;
+		if ((scene->_flags & 0x400) != 0) {
+			material->_flagsC = 0;
 		}
 
-		switch (material->flagsC) {
+		switch (material->_flagsC) {
 		case 0:
 		case 1:
-			material->shadeMode = 1;
+			material->_shadeMode = 1;
 			break;
 
 		case 2:
 		case 3:
 		case 4:
-			material->shadeMode = 2;
+			material->_shadeMode = 2;
 			break;
 
 		default:
 			break;
 		}
 
-		switch (material->field80) {
+		switch (material->_transparencyMode) {
 		case 1:
-			material->blendSrc = 9;
-			material->blendDst = 1;
-			material->zWrite = 0;
-			material->blendEnable = 1;
+			material->_blendSrc = 9;
+			material->_blendDst = 1;
+			material->_zWrite = 0;
+			material->_blendEnable = 1;
 			break;
 
 		case 2:
-			material->opacity = 0.5f;
-			material->blendSrc = 5;
-			material->blendDst = 6;
-			material->zWrite = 0;
-			material->blendEnable = 1;
+			material->_opacity = 0.5f;
+			material->_blendSrc = 5;
+			material->_blendDst = 6;
+			material->_zWrite = 0;
+			material->_blendEnable = 1;
 			break;
 
 		case 8:
-			material->blendSrc = 2;
-			material->blendDst = 2;
-			material->zWrite = 0;
-			material->blendEnable = 1;
+			material->_blendSrc = 2;
+			material->_blendDst = 2;
+			material->_zWrite = 0;
+			material->_blendEnable = 1;
 			break;
 
 		case 0x20:
-			material->blendSrc = 5;
-			material->blendDst = 6;
-			material->zWrite = 0;
-			material->blendEnable = 1;
+			material->_blendSrc = 5;
+			material->_blendDst = 6;
+			material->_zWrite = 0;
+			material->_blendEnable = 1;
 			break;
 
 		case 0x40:
-			material->blendSrc = 5;
-			material->blendDst = 6;
-			material->zWrite = 0;
-			material->blendEnable = 1;
-			material->opacity = 1.0f;
+			material->_blendSrc = 5;
+			material->_blendDst = 6;
+			material->_zWrite = 0;
+			material->_blendEnable = 1;
+			material->_opacity = 1.0f;
 			break;
 
 		default:
@@ -1249,34 +1215,34 @@ int RenderInterface::defineMaterial(RenderInterface *renderInterface, Scene *sce
 		}
 
 		for (int i = 0; i < 12; i++) {
-			material->surfaceMaterial[i] = 1.0f;
+			material->_surfaceMaterial[i] = 1.0f;
 		}
 
-		material->surfaceMaterial[16] = 50.0f;
+		material->_surfaceMaterial[16] = 50.0f;
 
-		if (api->verboseLogging) {
-			api->debugLog.error("DX:Filter choice", material->name);
+		if (api->_verboseLogging) {
+			api->_debugLog.error("DX:Filter choice", material->_name);
 		}
 
-		int shadowMode = material->fieldDC;
+		int filterChoice = material->_filterChoice;
 
-		if (shadowMode == 2 || shadowMode == 4) {
-			scene->flags |= 4u;
+		if (filterChoice == 2 || filterChoice == 4) {
+			scene->_flags |= 4u;
 		}
 
 		MaterialDrawFn function = drawParticleQuads;
 
-		if ((material->flagsB & 0x800) == 0) {
+		if ((material->_flagsB & 0x800) == 0) {
 			function = drawMeshFaces;
 		}
 
-		material->drawFunction = function;
-		material->drawFunctionAlt = function;
-		material->zFunc = (material->flagsB & 0x2000) != 0;
-		material->zWrite = (material->flagsB & 0x1000) != 0;
+		material->_drawFunction = function;
+		material->_drawFunctionAlt = function;
+		material->_zFunc = (material->_flagsB & 0x2000) != 0;
+		material->_zWrite = (material->_flagsB & 0x1000) != 0;
 
-		if (api->verboseLogging) {
-			api->debugLog.error("DX:End Define Single Material on %s, scene %s \n ,,,,,,,,,,,,,", material->name, scene->name);
+		if (api->_verboseLogging) {
+			api->_debugLog.error("DX:End Define Single Material on %s, scene %s \n ,,,,,,,,,,,,,", material->_name, scene->_name);
 		}
 
 		return 1;
@@ -1287,15 +1253,15 @@ int RenderInterface::defineMaterial(RenderInterface *renderInterface, Scene *sce
 
 int RenderMaterial::refresh() {
 	Material::prepareFlags();
-	return RenderInterface::defineMaterial(api->displayFramework.renderGlobals.materialDefineInterface, api->currentScene, this);
+	return RenderInterface::defineMaterial(_api->_displayFramework._renderGlobals.materialDefineInterface, _api->_currentScene, this);
 }
 
 int RenderInterface::destroy() {
 	RenderInterfaceBase::destroy();
-	api->debugLog.error("*****************************************************");
-	api->debugLog.error("Texture space allocated after destroy:");
-	api->debugLog.error(" mem: %d , tpool %d", api->textureMemoryUsed, api->textures.count);
-	return api->debugLog.error("*****************************************************");
+	_api->_debugLog.error("*****************************************************");
+	_api->_debugLog.error("Texture space allocated after destroy:");
+	_api->_debugLog.error(" mem: %d , tpool %d", _api->_textureMemoryUsed, _api->_textures.count);
+	return _api->_debugLog.error("*****************************************************");
 }
 
 int RenderInterface::attachDisplay(DisplayBase *newDisplay) {
@@ -1303,52 +1269,43 @@ int RenderInterface::attachDisplay(DisplayBase *newDisplay) {
 		return 0;
 	}
 
-	display = newDisplay;
-	context.width = newDisplay->width;
-	context.height = newDisplay->height;
-	context.pitch = newDisplay->pitch;
-	api->windowWidth = (float)newDisplay->width;
-	api->windowHeight = (float)newDisplay->height;
-	api->updateUiScale(newDisplay->height);
+	_display = newDisplay;
+	_context._width = newDisplay->_width;
+	_context._height = newDisplay->_height;
+	_context._pitch = newDisplay->_pitch;
+	_api->_windowWidth = (float)newDisplay->_width;
+	_api->_windowHeight = (float)newDisplay->_height;
+	_api->updateUiScale(newDisplay->_height);
 
-	if (api->displayDevice) {
-		context.queryCaps(api->displayDevice->renderDevice);
+	if (_api->_displayDevice) {
+		_context.queryCaps(_api->_displayDevice->_renderDevice);
 		return 1;
 	}
 
-	return api->debugLog.error(":dx_-RENDER is imcompatible with the given giWindow Gfx Interface");
+	return _api->_debugLog.error(":dx_-RENDER is imcompatible with the given giWindow Gfx Interface");
 }
 
-int RenderInterface::setState(int a, int b, int c, int d, int e) {
-	RenderGlobals *globals = &api->displayFramework.renderGlobals;
-	int result = a;
+int RenderInterface::setState(int state, int value, int red, int green, int blue) {
+	RenderGlobals *globals = &_api->_displayFramework._renderGlobals;
+	int result = state;
 
-	if (a >= 3 || b) {
-		HwDevice *device = api->displayDevice->renderDevice;
+	if (state >= 3 || value) {
+		HwDevice *device = _api->_displayDevice->_renderDevice;
 
-		result = a - 1;
+		result = state - 1;
 
-		switch (a) {
-		case 1:
-			fieldA8 = b;
-			break;
-
-		case 2:
-			fieldAC = b;
-			break;
-
+		switch (state) {
 		case 6:
-			flags |= 4u;
+			_flags |= 4u;
 			break;
 
 		case 7:
-			result = e;
-			context.clearColor = e | ((d | (c << 8)) << 8);
+			result = blue;
+			_context._clearColor = blue | ((green | (red << 8)) << 8);
 			break;
 
 		case 9:
-			result = e | ((d | (c << 8)) << 8);
-			context.field20 = result;
+			result = blue | ((green | (red << 8)) << 8);
 			break;
 
 		case 10:
@@ -1362,7 +1319,7 @@ int RenderInterface::setState(int a, int b, int c, int d, int e) {
 			device->setRenderState(kHwStateZEnable, 1);
 			device->setRenderState(kHwStateZWriteEnable, 1);
 			device->setRenderState(kHwStateZFunc, 4);
-			result = device->setRenderState(kHwStateZEnable, api->displayDevice->depthKind);
+			result = device->setRenderState(kHwStateZEnable, _api->_displayDevice->_depthKind);
 			globals->stateCache.zModeEnabled = 1;
 			globals->stateCache.lastZWriteState = 1;
 			break;
@@ -1376,14 +1333,14 @@ int RenderInterface::setState(int a, int b, int c, int d, int e) {
 }
 
 void RenderInterface::present(int flag) {
-	if (display) {
-		display->present(flag);
+	if (_display) {
+		_display->present(flag);
 	}
 }
 
 uint8 *RenderInterface::lockBackBuffer(int flag) {
-	if (flag == 1 && display) {
-		return display->lock(0);
+	if (flag == 1 && _display) {
+		return _display->lock(0);
 	}
 
 	return nullptr;
@@ -1393,8 +1350,8 @@ int RenderInterface::unlockBackBuffer(int flag) {
 	int result = flag - 1;
 
 	if (flag == 1) {
-		if (display) {
-			return display->unlock(0);
+		if (_display) {
+			return _display->unlock(0);
 		}
 	}
 
@@ -1402,11 +1359,11 @@ int RenderInterface::unlockBackBuffer(int flag) {
 }
 
 int RenderInterface::beginFrame() {
-	return context.clearViewport();
+	return _context.clearViewport();
 }
 
 int RenderInterface::selectDevice(const char *deviceName, int flag) {
-	RenderGlobals *globals = &api->displayFramework.renderGlobals;
+	RenderGlobals *globals = &_api->_displayFramework._renderGlobals;
 	int32 count = globals->deviceCount;
 
 	if (!count) {
@@ -1423,12 +1380,12 @@ int RenderInterface::selectDevice(const char *deviceName, int flag) {
 	if (deviceName) {
 		for (int i = 0; i < count; i++) {
 			if (!scumm_stricmp(deviceName, globals->deviceRecords[i].name)) {
-				api->deviceList.selectedDeviceIndex = globals->deviceRecords[i].deviceIndex;
-				deviceIndex = api->deviceList.selectedDeviceIndex;
+				_api->_deviceList._selectedDeviceIndex = globals->deviceRecords[i].deviceIndex;
+				_deviceIndex = _api->_deviceList._selectedDeviceIndex;
 
-				if ((context.options & 2) != 0) {
-					api->displayFramework.frameworkFlags |= kDisplayDepthBuffer;
-					context.flags |= 0x10u;
+				if ((_context._options & 2) != 0) {
+					_api->_displayFramework._frameworkFlags |= kDisplayDepthBuffer;
+					_context._flags |= 0x10u;
 					return 1;
 				}
 
@@ -1438,11 +1395,11 @@ int RenderInterface::selectDevice(const char *deviceName, int flag) {
 	}
 
 	if (flag >= 0 && flag < count) {
-		deviceIndex = globals->deviceRecords[flag].deviceIndex;
+		_deviceIndex = globals->deviceRecords[flag].deviceIndex;
 
-		if ((context.options & 2) != 0) {
-			api->displayFramework.frameworkFlags |= kDisplayDepthBuffer;
-			context.flags |= 0x10u;
+		if ((_context._options & 2) != 0) {
+			_api->_displayFramework._frameworkFlags |= kDisplayDepthBuffer;
+			_context._flags |= 0x10u;
 		}
 
 		return 1;
@@ -1487,25 +1444,25 @@ uint32 RenderInterface::buildModeStrings(DeviceRecord *record, const AdapterReco
 }
 
 DeviceRecord **RenderInterface::queryDevices(int *count) {
-	RenderGlobals *globals = &api->displayFramework.renderGlobals;
+	RenderGlobals *globals = &_api->_displayFramework._renderGlobals;
 	int32 found = 0;
 
 	globals->deviceCount = 0;
 
-	if (!api->deviceList.enumerate()) {
-		api->debugLog.error("EnumDX7 Fault!");
+	if (!_api->_deviceList.enumerate()) {
+		_api->_debugLog.error("EnumDX7 Fault!");
 		return nullptr;
 	}
 
 	AdapterRecord *adapters = nullptr;
 	int adapterCount = 0;
 
-	api->deviceList.getDevices(&adapters, &adapterCount);
+	_api->_deviceList.getDevices(&adapters, &adapterCount);
 
 	DeviceRecord **result = static_cast<DeviceRecord **>(malloc(16 * sizeof(DeviceRecord *)));
 
-	if (api->displayDevice) {
-		context.queryCaps(api->displayDevice->renderDevice);
+	if (_api->_displayDevice) {
+		_context.queryCaps(_api->_displayDevice->_renderDevice);
 	}
 
 	for (int pass = 0; pass < 2; pass++) {
@@ -1523,7 +1480,7 @@ DeviceRecord **RenderInterface::queryDevices(int *count) {
 			}
 
 			if (found >= 16) {
-				::warning("RenderInterface::queryDevices(): too many devices");
+				warning("RenderInterface::queryDevices(): too many devices");
 				continue;
 			}
 
@@ -1537,9 +1494,9 @@ DeviceRecord **RenderInterface::queryDevices(int *count) {
 				record->deviceIndex = i;
 				record->renderInterface = this;
 
-				void *node = list.newNode(record, record);
+				void *node = _list.newNode(record, record);
 
-				list.append(node, 0);
+				_list.append(node, 0);
 			}
 
 			found++;
@@ -1556,17 +1513,17 @@ List *RenderInterface::getDeviceName() {
 	DeviceRecord **records = queryDevices(&count);
 
 	free(records);
-	return &list;
+	return &_list;
 }
 
 DisplayBase *RenderInterface::openWindow(void *windowHandle, int x, int y, int width, int height, DisplayDriver *driver) {
-	DisplayFramework *framework = &api->displayFramework;
+	DisplayFramework *framework = &_api->_displayFramework;
 
 	if (windowHandle) {
-		framework->predefinedWindow = windowHandle;
+		framework->_predefinedWindow = windowHandle;
 	}
 
-	DisplayDriver defaultDriver(api, "directx7");
+	DisplayDriver defaultDriver(_api, "directx7");
 	DisplayDriver *used = driver;
 
 	if (!used) {
@@ -1576,15 +1533,15 @@ DisplayBase *RenderInterface::openWindow(void *windowHandle, int x, int y, int w
 	DisplayBase *opened = used->openWindow(x, y, width, height);
 
 	if (attachDisplay(opened)) {
-		openedDisplay = opened;
+		_openedDisplay = opened;
 		return opened;
 	}
 
 	if (opened) {
-		if ((opened->format.flags & 1) != 0) {
-			if (opened->format.palette) {
-				free(opened->format.palette);
-				opened->format.palette = nullptr;
+		if ((opened->_format._flags & 1) != 0) {
+			if (opened->_format._palette) {
+				free(opened->_format._palette);
+				opened->_format._palette = nullptr;
 			}
 		}
 
@@ -1595,17 +1552,17 @@ DisplayBase *RenderInterface::openWindow(void *windowHandle, int x, int y, int w
 }
 
 DisplayBase *RenderInterface::openFullscreen(void *windowHandle, int width, int height, int bits, DisplayDriver *driver) {
-	DisplayFramework *framework = &api->displayFramework;
+	DisplayFramework *framework = &_api->_displayFramework;
 
 	if (windowHandle) {
-		framework->predefinedWindow = windowHandle;
+		framework->_predefinedWindow = windowHandle;
 	}
 
 	if (!bits) {
 		bits = 16;
 	}
 
-	DisplayDriver defaultDriver(api, "directx7 backbuffer");
+	DisplayDriver defaultDriver(_api, "directx7 backbuffer");
 	DisplayDriver *used = driver;
 
 	if (!used) {
@@ -1619,15 +1576,15 @@ DisplayBase *RenderInterface::openFullscreen(void *windowHandle, int width, int 
 	}
 
 	if (attachDisplay(opened)) {
-		openedDisplay = opened;
+		_openedDisplay = opened;
 		return opened;
 	}
 
 	if (opened) {
-		if ((opened->format.flags & 1) != 0) {
-			if (opened->format.palette) {
-				free(opened->format.palette);
-				opened->format.palette = nullptr;
+		if ((opened->_format._flags & 1) != 0) {
+			if (opened->_format._palette) {
+				free(opened->_format._palette);
+				opened->_format._palette = nullptr;
 			}
 		}
 
@@ -1666,18 +1623,18 @@ int RenderInterface::prepareCamera(Scene *scene, Camera *camera) {
 
 	int result = RenderInterfaceBase::prepareCamera(scene, camera);
 
-	if (!scene->currentPass) {
-		DisplayDevice *device = api->displayDevice;
-		float aspect = (float)device->viewportWidth / (float)device->viewportHeight * camera->aspect;
+	if (!scene->_currentPass) {
+		DisplayDevice *device = _api->_displayDevice;
+		float aspect = (float)device->_viewportWidth / (float)device->_viewportHeight * camera->_aspect;
 		float projection[16];
 
-		device->setTransform(kHwTransformWorld, worldMatrix);
+		device->setTransform(kHwTransformWorld, _worldMatrix);
 
-		float farPlane = camera->farDepth + 1.0f;
-		float scaledFieldOfView = (float)((double)camera->fov * 3.141592653589793);
+		float farPlane = camera->_farDepth + 1.0f;
+		float scaledFieldOfView = (float)((double)camera->_fov * 3.141592653589793);
 		float fieldOfView = (float)((double)scaledFieldOfView * 0.005555555555555556);
 
-		makeProjectionMatrix(projection, device->viewportWidth, device->viewportHeight, fieldOfView, api->displayFramework.renderGlobals.specialClipFront, farPlane, aspect);
+		makeProjectionMatrix(projection, device->_viewportWidth, device->_viewportHeight, fieldOfView, _api->_displayFramework._renderGlobals.specialClipFront, farPlane, aspect);
 		device->setTransform(kHwTransformProjection, projection);
 	}
 
@@ -1691,91 +1648,91 @@ int RenderInterface::transformMeshes(Scene *scene, Camera *camera) {
 int RenderMesh::allocate(int newVertexCount, int newFaceCount, int newGroupCount) {
 	int result = Mesh::allocate(newVertexCount, newFaceCount, newGroupCount);
 
-	if (vertexBuffer) {
+	if (_vertexBuffer) {
 		return result;
 	}
 
-	if (!vertexCount) {
+	if (!_vertexCount) {
 		return result;
 	}
 
-	vertexBuffer = static_cast<HwScreenVertex *>(calloc((size_t)vertexCount + 8, sizeof(HwScreenVertex)));
+	_vertexBuffer = static_cast<HwScreenVertex *>(calloc((size_t)_vertexCount + 8, sizeof(HwScreenVertex)));
 
-	if (vertexBuffer) {
+	if (_vertexBuffer) {
 		return result;
 	}
 
-	api->debugLog.showMessage("Error in vertex buffers!");
+	_api->_debugLog.showMessage("Error in vertex buffers!");
 	return 0;
 }
 
 RenderMesh::RenderMesh() {
-	vertexBuffer = nullptr;
+	_vertexBuffer = nullptr;
 }
 
 RenderMesh::~RenderMesh() {
-	if (vertexBuffer) {
-		free(vertexBuffer);
+	if (_vertexBuffer) {
+		free(_vertexBuffer);
 	}
 
-	vertexBuffer = nullptr;
+	_vertexBuffer = nullptr;
 }
 
 uint32 RenderMesh::transformVertices(Scene *scene, Camera *camera) {
-	if (currentPass == 1 || scene->selectedRenderInterface->kind != kRenderInterfaceKind) {
+	if (_currentPass == 1 || scene->_selectedRenderInterface->_kind != kRenderInterfaceKind) {
 		return Mesh::transformVertices(scene, camera);
 	}
 
-	if ((flags & 0x10000) != 0) {
-		static_cast<Skin *>(attachment)->updateNormals(scene, camera);
+	if ((_flags & 0x10000) != 0) {
+		static_cast<Skin *>(_attachment)->updateNormals(scene, camera);
 	}
 
-	if ((flags & 0x100000) != 0) {
+	if ((_flags & 0x100000) != 0) {
 		computeNormals();
-		flags &= ~0x100000u;
+		_flags &= ~0x100000u;
 	}
 
 	float factor = 1.0f;
 
 	if (camera) {
-		factor = camera->invFarDepth;
+		factor = camera->_invFarDepth;
 	}
 
-	if (currentPass == 2) {
+	if (_currentPass == 2) {
 		factor = 1.0f;
 	}
 
-	float *objectVertices = vertices;
-	void *destinationVertices = currentProjectedVertices;
+	float *objectVertices = _vertices;
+	void *destinationVertices = _currentProjectedVertices;
 
 	if (!objectVertices) {
-		return api->debugLog.error("Error! Mesh %s without objvertex", name);
+		return _api->_debugLog.error("Error! Mesh %s without objvertex", _name);
 	}
 
 	if (!destinationVertices) {
-		return api->debugLog.error("Error! Mesh %s without destvertex", name);
+		return _api->_debugLog.error("Error! Mesh %s without destvertex", _name);
 	}
 
 	Vec3 scaled;
-	Vec3 *rows = reinterpret_cast<Vec3 *>(workMatrix.m);
+	Vec3 *rows = reinterpret_cast<Vec3 *>(_workMatrix._m);
 
 	rows[0] = *rows[0].scale(&scaled, factor);
 	rows[1] = *rows[1].scale(&scaled, factor);
 	rows[2] = *rows[2].scale(&scaled, factor);
-	workTranslation.x = factor * workTranslation.x;
-	workTranslation.y = factor * workTranslation.y;
-	workTranslation.z = factor * workTranslation.z;
-	rotation.normalizeRows(normalizedRotation.m);
+	_workTranslation._x = factor * _workTranslation._x;
+	_workTranslation._y = factor * _workTranslation._y;
+	_workTranslation._z = factor * _workTranslation._z;
+	_rotation.normalizeRows(_normalizedRotation._m);
 
-	if (currentPass == 2 || !camera) {
-		api->vertexTransform.transformVerticesFn(api, workMatrix.m, &workTranslation.x, vertexCount, vertices, destinationVertices);
+	if (_currentPass == 2 || !camera) {
+		_api->_vertexTransform._transformVerticesFn(_api, _workMatrix._m, &_workTranslation._x, _vertexCount, _vertices, destinationVertices);
 
 		Vec3 zero;
 
-		memset(&zero, 0, sizeof(zero));
+		memset((void *)&zero, 0, sizeof(zero));
 
-		if (viewNormals) {
-			api->vertexTransform.transformVerticesFn(api, normalizedRotation.m, &zero.x, normalCount, normals, viewNormals);
+		if (_viewNormals) {
+			_api->_vertexTransform._transformVerticesFn(_api, _normalizedRotation._m, &zero._x, _normalCount, _normals, _viewNormals);
 		}
 	} else {
 		Vec3 offset;
@@ -1786,14 +1743,14 @@ uint32 RenderMesh::transformVertices(Scene *scene, Camera *camera) {
 		Matrix3 combined;
 		float viewMatrix[16];
 
-		Vec3 *eye = &camera->source;
+		Vec3 *eye = &camera->_source;
 
-		translation = *position.sub(&offset, eye);
+		translation = *_position.sub(&offset, eye);
 
-		if ((flags & 0x40000) != 0 && attachment && static_cast<MeshSprite *>(attachment)->useUvRect) {
-			direction = *camera->target.sub(&temporary, eye);
+		if ((_flags & 0x40000) != 0 && _attachment && static_cast<MeshSprite *>(_attachment)->_useUvRect) {
+			direction = *camera->_target.sub(&temporary, eye);
 
-			float lengthSquaredValue = direction.y * direction.y + direction.z * direction.z + direction.x * direction.x;
+			float lengthSquaredValue = direction._y * direction._y + direction._z * direction._z + direction._x * direction._x;
 			float inverse;
 
 			if (lengthSquaredValue == 0.0f) {
@@ -1806,38 +1763,38 @@ uint32 RenderMesh::transformVertices(Scene *scene, Camera *camera) {
 				}
 			}
 
-			float depth = position.z;
+			float depth = _position._z;
 
-			direction.x = direction.x * inverse;
-			direction.y = direction.y * inverse;
-			direction.z = direction.z * inverse;
+			direction._x = direction._x * inverse;
+			direction._y = direction._y * inverse;
+			direction._z = direction._z * inverse;
 			translation = *eye->add(&sum, direction.scale(&temporary, depth));
 			translation.subAssign(eye);
-			translation.x = position.x;
-			translation.y = position.y;
-			translation.z = position.z;
+			translation._x = _position._x;
+			translation._y = _position._y;
+			translation._z = _position._z;
 		} else {
-			translation.mulMat3(&camera->viewMatrix);
+			translation.mulMat3(&camera->_viewMatrix);
 		}
 
-		if ((flags & 0x40000) != 0) {
-			combined = rotation;
+		if ((_flags & 0x40000) != 0) {
+			combined = _rotation;
 		} else {
-			combined.multiply(camera->viewMatrix.m, rotation.m);
+			combined.multiply(camera->_viewMatrix._m, _rotation._m);
 		}
 
-		makeMatrix4x4(combined.m, &translation.x, viewMatrix);
-		RenderInterface::processVertices(api, &vertexBuffer, viewMatrix, vertices, vertexCount);
+		makeMatrix4x4(combined._m, &translation._x, viewMatrix);
+		RenderInterface::processVertices(_api, &_vertexBuffer, viewMatrix, _vertices, _vertexCount);
 	}
 
-	flags = flags & 0xFFEFFFFF;
-	return flags;
+	_flags = _flags & 0xFFEFFFFF;
+	return _flags;
 }
 
 int RenderCamera::applyDepthCue(Mesh *mesh) {
-	float *accumulators = mesh->lightAccumulators;
+	float *accumulators = mesh->_lightAccumulators;
 
-	if (mesh->currentPass == 2) {
+	if (mesh->_currentPass == 2) {
 		return 0;
 	}
 
@@ -1845,8 +1802,8 @@ int RenderCamera::applyDepthCue(Mesh *mesh) {
 		return 1;
 	}
 
-	uint8 *runLengths = mesh->vertexRunLengths;
-	float *meshVertices = mesh->vertices;
+	uint8 *runLengths = mesh->_vertexRunLengths;
+	float *meshVertices = mesh->_vertices;
 	int runStep = 1;
 	uint8 singleRun[4] = { 1, 0, 0, 0 };
 
@@ -1856,12 +1813,12 @@ int RenderCamera::applyDepthCue(Mesh *mesh) {
 	}
 
 	int remaining = 0;
-	float nearLimit = fogStart * invFarDepth;
-	float farLimit = fogEnd * invFarDepth;
+	float nearLimit = _fogStart * _invFarDepth;
+	float farLimit = _fogEnd * _invFarDepth;
 	float inverseRange = 1.0f / (farLimit - nearLimit);
 
-	for (int i = 0; i < mesh->normalCount; i++) {
-		float depth = meshVertices[2] * mesh->workMatrix.m[8] + meshVertices[1] * mesh->workMatrix.m[7] + meshVertices[0] * mesh->workMatrix.m[6] + mesh->workTranslation.z;
+	for (int i = 0; i < mesh->_normalCount; i++) {
+		float depth = meshVertices[2] * mesh->_workMatrix._m[8] + meshVertices[1] * mesh->_workMatrix._m[7] + meshVertices[0] * mesh->_workMatrix._m[6] + mesh->_workTranslation._z;
 
 		if (depth > 0.0) {
 			if (depth < (double)farLimit) {
@@ -1893,24 +1850,21 @@ int RenderCamera::applyDepthCue(Mesh *mesh) {
 }
 
 RenderInterfaceBase::RenderInterfaceBase() {
-	api = nullptr;
-	name[0] = 0;
-	tag = 0;
-	prevLink = nullptr;
-	nextLink = nullptr;
-	kind = 0;
-	flags = 0;
-	field38 = 0.0f;
-	currentCamera = nullptr;
-	list40.init();
-	materials.init();
-	pixmaps.init();
-	animationTime = 0.0f;
-	animatedTextures = nullptr;
-	openedDisplay = nullptr;
-	display = nullptr;
-	fieldA8 = 0;
-	fieldAC = 0;
+	_api = nullptr;
+	_name[0] = 0;
+	_tag = 0;
+	_prevLink = nullptr;
+	_nextLink = nullptr;
+	_kind = 0;
+	_flags = 0;
+	_currentCamera = nullptr;
+	_textures.init();
+	_materials.init();
+	_pixmaps.init();
+	_animationTime = 0.0f;
+	_animatedTextures = nullptr;
+	_openedDisplay = nullptr;
+	_display = nullptr;
 }
 
 Material *RenderInterfaceBase::findMaterial(const char *materialName) {
@@ -1918,8 +1872,8 @@ Material *RenderInterfaceBase::findMaterial(const char *materialName) {
 		return nullptr;
 	}
 
-	for (ObjectNode *node = materials.head; node; node = node->nextLink) {
-		if (!scumm_stricmp(materialName, node->name)) {
+	for (ObjectNode *node = _materials.head; node; node = node->_nextLink) {
+		if (!scumm_stricmp(materialName, node->_name)) {
 			return static_cast<Material *>(node);
 		}
 	}
@@ -1927,14 +1881,10 @@ Material *RenderInterfaceBase::findMaterial(const char *materialName) {
 	return nullptr;
 }
 
-int RenderInterfaceBase::emptySlot1(int a, int b, int c, int d) {
-	return 0;
-}
-
 void RenderInterfaceBase::copyState(const RenderInterfaceBase *state) {
-	flags |= 0x10000u;
-	list40 = state->list40;
-	materials = state->materials;
+	_flags |= 0x10000u;
+	_textures = state->_textures;
+	_materials = state->_materials;
 }
 
 int RenderInterfaceBase::endDefineMaterials(Scene *scene) {
@@ -1946,21 +1896,10 @@ int RenderInterfaceBase::prepare(Scene *scene) {
 }
 
 int RenderInterfaceBase::testFlag(int flag) {
-	return (flag & flags) != 0;
+	return (flag & _flags) != 0;
 }
 
-int RenderInterfaceBase::setState(int a, int b, int c, int d, int e) {
-	return 0;
-}
-
-int RenderInterfaceBase::emptySlot12(int a, int b, int c, int d) {
-	return 0;
-}
-
-void RenderInterfaceBase::slot13() {
-}
-
-int RenderInterfaceBase::emptySlot14(int a) {
+int RenderInterfaceBase::setState(int state, int value, int red, int green, int blue) {
 	return 0;
 }
 
@@ -1979,9 +1918,6 @@ int RenderInterfaceBase::beginFrame() {
 	return 0;
 }
 
-void RenderInterfaceBase::slot19() {
-}
-
 DeviceRecord **RenderInterfaceBase::queryDevices(int *count) {
 	return nullptr;
 }
@@ -1992,10 +1928,6 @@ List *RenderInterfaceBase::getDeviceName() {
 
 int RenderInterfaceBase::selectDeviceByIndex(int index) {
 	return selectDevice(nullptr, index);
-}
-
-RenderInterfaceBase *RenderInterfaceBase::returnThis(int a) {
-	return this;
 }
 
 int RenderInterfaceBase::selectDevice(const char *deviceName, int flag) {
@@ -2018,22 +1950,6 @@ int RenderInterfaceBase::attachDisplay(DisplayBase *newDisplay) {
 	return 0;
 }
 
-int RenderInterfaceBase::emptySlot32(int a) {
-	return 0;
-}
-
-int RenderInterfaceBase::emptySlot33(Texture *texture) {
-	return 0;
-}
-
-int RenderInterfaceBase::emptySlot34(int a, int b, int c) {
-	return 0;
-}
-
-int RenderInterfaceBase::emptySlot35(int a, int b, int c, int d) {
-	return 0;
-}
-
 int RenderInterfaceBase::initTexture(Scene *scene, RenderMaterial *material, RenderTexture *texture) {
 	return 0;
 }
@@ -2053,89 +1969,86 @@ DisplayBase *RenderInterfaceBase::openFullscreen(void *windowHandle, int width, 
 void *RenderTexture::copyHeader(void *destination) {
 	RenderTexture *target = static_cast<RenderTexture *>(destination);
 
-	target->flags = flags;
-	target->path = path;
-	target->width = width;
-	target->height = height;
-	target->pitch = pitch;
-	target->color = color;
-	target->offsetU = offsetU;
-	target->offsetIncU = offsetIncU;
-	target->offsetV = offsetV;
-	target->offsetIncV = offsetIncV;
-	target->rotationAngle = rotationAngle;
-	target->pivotU = pivotU;
-	target->pivotV = pivotV;
-	target->rotationInc = rotationInc;
-	target->colorKeyLow = colorKeyLow;
-	target->colorKeyHigh = colorKeyHigh;
-	target->pixelFormat = pixelFormat;
-	target->alphaCompare = alphaCompare;
-	target->userEffectState = userEffectState;
-	target->userEffectIndex = userEffectIndex;
-	memcpy(target->userEffectArgs, userEffectArgs, sizeof(userEffectArgs));
-	target->sharedTexture = sharedTexture;
-	target->pixmap = nullptr;
-	target->subTextures = nullptr;
-	target->userData = nullptr;
+	target->_flags = _flags;
+	target->_path = _path;
+	target->_width = _width;
+	target->_height = _height;
+	target->_pitch = _pitch;
+	target->_color = _color;
+	target->_offsetU = _offsetU;
+	target->_offsetIncU = _offsetIncU;
+	target->_offsetV = _offsetV;
+	target->_offsetIncV = _offsetIncV;
+	target->_rotationAngle = _rotationAngle;
+	target->_pivotU = _pivotU;
+	target->_pivotV = _pivotV;
+	target->_rotationInc = _rotationInc;
+	target->_colorKeyLow = _colorKeyLow;
+	target->_colorKeyHigh = _colorKeyHigh;
+	target->_pixelFormat = _pixelFormat;
+	target->_alphaCompare = _alphaCompare;
+	target->_userEffectState = _userEffectState;
+	target->_userEffectIndex = _userEffectIndex;
+	memcpy(target->_userEffectArgs, _userEffectArgs, sizeof(_userEffectArgs));
+	target->_sharedTexture = _sharedTexture;
+	target->_pixmap = nullptr;
+	target->_subTextures = nullptr;
+	target->_userData = nullptr;
 	return destination;
 }
 
 int RenderMaterial::copyTo(RenderMaterial *destination) {
 	int result = 0;
 
-	destination->flagsA = flagsA;
-	destination->flagsB = flagsB;
-	destination->flagsC = flagsC;
-	destination->flagsD = flagsD;
-	destination->fillModeIndex = fillModeIndex;
-	destination->unk003C = unk003C;
-	destination->drawFunctionAlt = drawFunctionAlt;
-	destination->drawFunction = drawFunction;
-	destination->ambient = ambient;
-	destination->diffuse = diffuse;
-	destination->specular = specular;
-	destination->field6C = field6C;
-	destination->specularPower = specularPower;
-	destination->specularLevel = specularLevel;
-	destination->field80 = field80;
-	destination->opacity = opacity;
-	destination->distanceNear = distanceNear;
-	destination->distanceFar = distanceFar;
-	destination->particleParamA = particleParamA;
-	destination->particleParamB = particleParamB;
-	destination->field98 = field98;
+	destination->_flagsA = _flagsA;
+	destination->_flagsB = _flagsB;
+	destination->_flagsC = _flagsC;
+	destination->_flagsD = _flagsD;
+	destination->_fillModeIndex = _fillModeIndex;
+	destination->_drawFunctionAlt = _drawFunctionAlt;
+	destination->_drawFunction = _drawFunction;
+	destination->_ambient = _ambient;
+	destination->_diffuse = _diffuse;
+	destination->_specular = _specular;
+	destination->_specularPower = _specularPower;
+	destination->_specularLevel = _specularLevel;
+	destination->_transparencyMode = _transparencyMode;
+	destination->_opacity = _opacity;
+	destination->_distanceNear = _distanceNear;
+	destination->_distanceFar = _distanceFar;
+	destination->_particleParamA = _particleParamA;
+	destination->_particleParamB = _particleParamB;
 
-	if (texture) {
-		RenderTexture *copy = destination->createTexture(texture->name, texture->path);
+	if (_texture) {
+		RenderTexture *copy = destination->createTexture(_texture->_name, _texture->_path);
 
-		texture->copyHeader(copy);
-		destination->texture = copy;
+		_texture->copyHeader(copy);
+		destination->_texture = copy;
 	}
 
 	const char *texturePath = nullptr;
 
-	if (texture) {
-		texturePath = texture->path;
-	} else if (lightMap || bumpMap) {
-		::warning("RenderMaterial::copyTo(): material %s has no base texture", name);
+	if (_texture) {
+		texturePath = _texture->_path;
+	} else if (_lightMap || _bumpMap) {
+		warning("RenderMaterial::copyTo(): material %s has no base texture", _name);
 	}
 
-	if (lightMap) {
-		RenderTexture *copy = destination->createTexture(lightMap->name, texturePath);
+	if (_lightMap) {
+		RenderTexture *copy = destination->createTexture(_lightMap->_name, texturePath);
 
-		lightMap->copyHeader(copy);
-		destination->lightMap = copy;
+		_lightMap->copyHeader(copy);
+		destination->_lightMap = copy;
 	}
 
-	if (bumpMap) {
-		RenderTexture *copy = destination->createTexture(bumpMap->name, texturePath);
+	if (_bumpMap) {
+		RenderTexture *copy = destination->createTexture(_bumpMap->_name, texturePath);
 
-		result = bumpMap->copyHeader(copy) != nullptr;
-		destination->bumpMap = copy;
+		result = _bumpMap->copyHeader(copy) != nullptr;
+		destination->_bumpMap = copy;
 	}
 
-	for (SubMaterial *source = subMaterialHead; source; source = source->next) {
+	for (SubMaterial *source = _subMaterialHead; source; source = source->next) {
 		SubMaterial *entry = new SubMaterial();
 
 		entry->name[0] = 0;
@@ -2145,23 +2058,23 @@ int RenderMaterial::copyTo(RenderMaterial *destination) {
 		entry->index = source->index;
 		memcpy(entry->name, source->name, sizeof(entry->name));
 
-		if (destination->subMaterialHead) {
-			destination->subMaterialTail->next = entry;
-			entry->prev = destination->subMaterialTail;
+		if (destination->_subMaterialHead) {
+			destination->_subMaterialTail->next = entry;
+			entry->prev = destination->_subMaterialTail;
 			entry->next = nullptr;
-			destination->subMaterialTail = entry;
-			destination->subMaterialCount++;
+			destination->_subMaterialTail = entry;
+			destination->_subMaterialCount++;
 		} else {
-			destination->subMaterialHead = entry;
-			destination->subMaterialTail = entry;
+			destination->_subMaterialHead = entry;
+			destination->_subMaterialTail = entry;
 			entry->next = nullptr;
 			entry->prev = nullptr;
-			destination->subMaterialCount = 1;
+			destination->_subMaterialCount = 1;
 		}
 	}
 
-	destination->flagsB |= 0x8000;
-	destination->userData = userData;
+	destination->_flagsB |= 0x8000;
+	destination->_userData = _userData;
 	return result;
 }
 
@@ -2184,19 +2097,19 @@ int RenderContext::parseOptions(const char *optionText) {
 				if (scumm_stricmp(token, "software")) {
 					if (scumm_stricmp(token, "zbuffer")) {
 						if (!scumm_stricmp(token, "colorkey")) {
-							options |= 4u;
+							_options |= 4u;
 						}
 					} else {
-						options |= 2u;
+						_options |= 2u;
 					}
 				} else {
-					options |= 1u;
+					_options |= 1u;
 				}
 			} else {
-				doubleBuffer = 1;
+				_doubleBuffer = 1;
 			}
 		} else {
-			doubleBuffer = 1;
+			_doubleBuffer = 1;
 		}
 	}
 
@@ -2204,16 +2117,16 @@ int RenderContext::parseOptions(const char *optionText) {
 }
 
 char RenderContext::clearDepth() {
-	char result = (char)flags;
+	char result = (char)_flags;
 
-	if ((flags & 0x10) != 0) {
+	if ((_flags & 0x10) != 0) {
 		int32 rect[4];
 
 		rect[0] = 0;
 		rect[1] = 0;
-		rect[2] = width;
-		rect[3] = height;
-		return (char)api->displayDevice->renderDevice->clear(rect, false, true, clearColor);
+		rect[2] = _width;
+		rect[3] = _height;
+		return (char)_api->_displayDevice->_renderDevice->clear(rect, false, true, _clearColor);
 	}
 
 	return result;
@@ -2224,9 +2137,9 @@ int RenderContext::clearTarget() {
 
 	rect[0] = 0;
 	rect[1] = 0;
-	rect[2] = width;
-	rect[3] = height;
-	return api->displayDevice->renderDevice->clear(rect, true, false, clearColor);
+	rect[2] = _width;
+	rect[3] = _height;
+	return _api->_displayDevice->_renderDevice->clear(rect, true, false, _clearColor);
 }
 
 int RenderContext::chooseTexelFormat(char flag, TexelFormat *result) {
@@ -2239,20 +2152,20 @@ int RenderContext::chooseTexelFormat(char flag, TexelFormat *result) {
 	}
 
 	TexelFormat *found = nullptr;
-	int32 count = texelFormatCount;
+	int32 count = _texelFormatCount;
 
 	if ((flag & 0xC) != 0) {
 		for (int32 pass = 0; pass < count && !found; pass++) {
 			for (int i = 0; i < 3 && !found; i++) {
 				for (int32 j = 0; j < count; j++) {
-					TexelFormat *candidate = &texelFormats[j];
+					TexelFormat *candidate = &_texelFormats[j];
 
-					if ((candidate->format.flags & 2) != 0 && (flag & 8) != 0 && candidate->format.bitCount[3] == 1) {
-						if (candidate->format.bitsPerPixel == preference[i]) {
+					if ((candidate->format._flags & 2) != 0 && (flag & 8) != 0 && candidate->format._bitCount[3] == 1) {
+						if (candidate->format._bitsPerPixel == preference[i]) {
 							found = candidate;
 							break;
 						}
-					} else if ((candidate->format.flags & 2) != 0 && candidate->format.bitCount[3] != 1 && candidate->format.bitsPerPixel == preference[i]) {
+					} else if ((candidate->format._flags & 2) != 0 && candidate->format._bitCount[3] != 1 && candidate->format._bitsPerPixel == preference[i]) {
 						found = candidate;
 						break;
 					}
@@ -2265,8 +2178,8 @@ int RenderContext::chooseTexelFormat(char flag, TexelFormat *result) {
 		for (int32 pass = 0; pass < count && !found; pass++) {
 			for (int i = 0; i < 3 && !found; i++) {
 				for (int32 j = 0; j < count; j++) {
-					if (texelFormats[j].format.bitsPerPixel == preference[i]) {
-						found = &texelFormats[j];
+					if (_texelFormats[j].format._bitsPerPixel == preference[i]) {
+						found = &_texelFormats[j];
 						break;
 					}
 				}
@@ -2275,8 +2188,8 @@ int RenderContext::chooseTexelFormat(char flag, TexelFormat *result) {
 
 		if (!found) {
 			for (int32 j = 0; j < count; j++) {
-				if ((texelFormats[j].format.flags & 1) != 0) {
-					found = &texelFormats[j];
+				if ((_texelFormats[j].format._flags & 1) != 0) {
+					found = &_texelFormats[j];
 					break;
 				}
 			}
@@ -2294,97 +2207,93 @@ int RenderContext::chooseTexelFormat(char flag, TexelFormat *result) {
 int RenderContext::clearViewport() {
 	int32 rect[4];
 
-	rect[0] = (int32)(int64)api->viewport.x0;
-	rect[1] = (int32)(int64)api->viewport.y0;
-	rect[2] = (int32)(int64)api->viewport.x1;
-	rect[3] = (int32)(int64)api->viewport.y1;
+	rect[0] = (int32)(int64)_api->_viewport.x0;
+	rect[1] = (int32)(int64)_api->_viewport.y0;
+	rect[2] = (int32)(int64)_api->_viewport.x1;
+	rect[3] = (int32)(int64)_api->_viewport.y1;
 
-	HwDevice *device = api->displayDevice->renderDevice;
+	HwDevice *device = _api->_displayDevice->_renderDevice;
 
-	if ((flags & 0x10) == 0) {
-		return device->clear(rect, true, false, clearColor);
+	if ((_flags & 0x10) == 0) {
+		return device->clear(rect, true, false, _clearColor);
 	}
 
-	return device->clear(rect, true, true, clearColor);
+	return device->clear(rect, true, true, _clearColor);
 }
 
 void RenderContext::setCurrent(E3dApi *api, RenderContext *context) {
-	api->currentRenderContext = context;
+	api->_currentRenderContext = context;
 }
 
 RenderContext *RenderContext::getCurrent(E3dApi *api) {
-	return api->currentRenderContext;
+	return api->_currentRenderContext;
 }
 
 RenderContext::RenderContext(E3dApi *apiPointer) {
-	api = apiPointer;
-	format.flags = 0;
-	format.palette = nullptr;
-	flags = 0;
-	width = 0;
-	pitch = 0;
-	field10 = 0;
-	height = 0;
-	options = 0;
-	field48 = 0;
-	doubleBuffer = 0;
-	texelFormatCount = 0;
-	rasterCaps = 0;
-	texelFormats = nullptr;
-	api->displayDevice = nullptr;
-	clearColor = 0;
-	fieldB4 = 0;
-	field20 = 0xFFFFFF;
-	fieldB0 = 0;
-	projScaleX = 0.0f;
-	invProjScaleX = 0.0f;
-	projScaleY = 0.0f;
-	invProjScaleY = 0.0f;
-	invFarDepth = 0.0f;
-	farDepth = 0.0f;
-	centerX = 0.0f;
-	centerY = 0.0f;
+	_api = apiPointer;
+	_format._flags = 0;
+	_format._palette = nullptr;
+	_flags = 0;
+	_width = 0;
+	_pitch = 0;
+	_height = 0;
+	_options = 0;
+	_doubleBuffer = 0;
+	_texelFormatCount = 0;
+	_rasterCaps = 0;
+	_texelFormats = nullptr;
+	_api->_displayDevice = nullptr;
+	_clearColor = 0;
+	_extraTextureStages = 0;
+	_textureCaps = 0;
+	_projScaleX = 0.0f;
+	_invProjScaleX = 0.0f;
+	_projScaleY = 0.0f;
+	_invProjScaleY = 0.0f;
+	_invFarDepth = 0.0f;
+	_farDepth = 0.0f;
+	_centerX = 0.0f;
+	_centerY = 0.0f;
 }
 
 void RenderContext::release() {
-	api->debugLog.debug("dx_: Release Context");
+	_api->_debugLog.debug("dx_: Release Context");
 
-	if (texelFormats) {
-		free(texelFormats);
+	if (_texelFormats) {
+		free(_texelFormats);
 	}
 
-	texelFormats = nullptr;
-	field48 = 0;
+	_texelFormats = nullptr;
 }
 
 void RenderContext::queryTexelFormats() {
-	api->debugLog.debug("dx_: Query Texture Formats:");
+	_api->_debugLog.debug("dx_: Query Texture Formats:");
 
-	if (api->displayDevice) {
-		HwDevice *device = api->displayDevice->renderDevice;
+	if (_api->_displayDevice) {
+		HwDevice *device = _api->_displayDevice->_renderDevice;
 		int32 formatCount = device->getTextureFormatCount();
 		uint32 descriptor[8];
 
-		if (texelFormats) {
-			free(texelFormats);
-			texelFormats = nullptr;
+		if (_texelFormats) {
+			free(_texelFormats);
+			_texelFormats = nullptr;
 		}
 
-		api->debugLog.debug("dx_: TexelFormats:");
-		texelFormatCount = 0;
+		_api->_debugLog.debug("dx_: TexelFormats:");
+		_texelFormatCount = 0;
 
 		for (int32 i = 0; i < formatCount; i++) {
 			device->getTextureFormat(i, descriptor);
 			texelFormatCallback(descriptor);
 		}
 
-		texelFormats = static_cast<TexelFormat *>(malloc(sizeof(TexelFormat) * (size_t)texelFormatCount));
+		_texelFormats = static_cast<TexelFormat *>(malloc(sizeof(TexelFormat) * (size_t)_texelFormatCount));
 
-		if (!texelFormats) {
-			api->debugLog.fatalError("Cant alloc tftable");
+		if (!_texelFormats) {
+			_api->_debugLog.fatalError("Cant alloc tftable");
 		}
 
-		texelFormatCount = 0;
+		_texelFormatCount = 0;
 
 		for (int32 i = 0; i < formatCount; i++) {
 			device->getTextureFormat(i, descriptor);
@@ -2394,8 +2303,8 @@ void RenderContext::queryTexelFormats() {
 }
 
 int RenderContext::texelFormatCallback(const uint32 *description) {
-	if (!texelFormats) {
-		++texelFormatCount;
+	if (!_texelFormats) {
+		++_texelFormatCount;
 		return 1;
 	}
 
@@ -2404,9 +2313,9 @@ int RenderContext::texelFormatCallback(const uint32 *description) {
 	memcpy(desc, description, sizeof(desc));
 
 	if ((desc[1] & 8) == 0 && (description[1] & 0xE0000) == 0) {
-		TexelFormat *entry = &texelFormats[texelFormatCount];
+		TexelFormat *entry = &_texelFormats[_texelFormatCount];
 
-		api->displayFramework.convertPixelFormat(desc, &entry->format);
+		_api->_displayFramework.convertPixelFormat(desc, &entry->format);
 		memcpy(entry->rawFormat, desc, sizeof(entry->rawFormat));
 
 		const char *paletteText = "PAL ";
@@ -2427,7 +2336,7 @@ int RenderContext::texelFormatCallback(const uint32 *description) {
 			alphaText = "";
 		}
 
-		api->debugLog.debug("dx_: ->Texel(bpp %d,type: %s%s%s,mask: %08X %08X %08X %08X", desc[3], alphaText, rgbText, paletteText, desc[4], desc[5], desc[6], desc[7]);
+		_api->_debugLog.debug("dx_: ->Texel(bpp %d,type: %s%s%s,mask: %08X %08X %08X %08X", desc[3], alphaText, rgbText, paletteText, desc[4], desc[5], desc[6], desc[7]);
 
 		if (desc[3] < 0x10u) {
 			entry->channelTables = nullptr;
@@ -2435,7 +2344,7 @@ int RenderContext::texelFormatCallback(const uint32 *description) {
 			entry->channelTables = createChannelTables(&entry->format);
 		}
 
-		++texelFormatCount;
+		++_texelFormatCount;
 	}
 
 	return 1;
@@ -2445,34 +2354,34 @@ int RenderContext::queryCaps(HwDevice *device) {
 	HwDeviceDesc description;
 
 	device->getDeviceDesc(&description);
-	fieldB0 = description.textureCaps;
-	rasterCaps = description.rasterCaps;
+	_textureCaps = description.textureCaps;
+	_rasterCaps = description.rasterCaps;
 	return 0;
 }
 
 int RenderContext::setViewport(float x0, float y0, float x1, float y1) {
-	RenderGlobals *globals = &api->displayFramework.renderGlobals;
+	RenderGlobals *globals = &_api->_displayFramework._renderGlobals;
 
-	api->viewport.x0 = x0;
-	api->viewport.y0 = y0;
-	api->viewport.x1 = x1;
-	api->viewport.y1 = y1;
+	_api->_viewport.x0 = x0;
+	_api->_viewport.y0 = y0;
+	_api->_viewport.x1 = x1;
+	_api->_viewport.y1 = y1;
 
 	int result = globals->viewportInitialized;
 
 	if (!globals->viewportInitialized) {
 		globals->viewportInitialized = true;
 
-		HwDevice *device = api->displayDevice->renderDevice;
+		HwDevice *device = _api->_displayDevice->_renderDevice;
 
-		if ((flags & 0x10) != 0) {
+		if ((_flags & 0x10) != 0) {
 			device->setRenderState(kHwStateZEnable, 1);
 			device->setRenderState(kHwStateZWriteEnable, 1);
 			device->setRenderState(kHwStateZFunc, 4);
-			device->setRenderState(kHwStateZEnable, api->displayDevice->depthKind);
+			device->setRenderState(kHwStateZEnable, _api->_displayDevice->_depthKind);
 
-			if (api->displayDevice->depthKind == 2) {
-				api->debugLog.error("Using W-Buffering!!!");
+			if (_api->_displayDevice->_depthKind == 2) {
+				_api->_debugLog.error("Using W-Buffering!!!");
 			}
 		}
 
@@ -2484,10 +2393,10 @@ int RenderContext::setViewport(float x0, float y0, float x1, float y1) {
 }
 
 void RenderInterface::sortTrianglesByKey(E3dApi *api, int count, TriangleSortRecord **input, TriangleSortRecord **output) {
-	uint16 *counts = api->displayFramework.renderGlobals.triangleSortCounts;
+	uint16 *counts = api->_displayFramework._renderGlobals.triangleSortCounts;
 
 	if (count > 0) {
-		memset(counts, 0, sizeof(api->displayFramework.renderGlobals.triangleSortCounts));
+		memset(counts, 0, sizeof(api->_displayFramework._renderGlobals.triangleSortCounts));
 
 		for (int i = count - 1; i >= 0; i--) {
 			counts[input[i]->depthKey & 0xFFF]++;
@@ -2505,7 +2414,7 @@ void RenderInterface::sortTrianglesByKey(E3dApi *api, int count, TriangleSortRec
 			int position = (int16)counts[key];
 
 			if (position < 1 || position > count) {
-				::warning("RenderInterface::sortTrianglesByKey(): bucket position out of range");
+				warning("RenderInterface::sortTrianglesByKey(): bucket position out of range");
 			} else {
 				output[position - 1] = input[i];
 			}
@@ -2516,32 +2425,32 @@ void RenderInterface::sortTrianglesByKey(E3dApi *api, int count, TriangleSortRec
 }
 
 int RenderInterfaceBase::destroy() {
-	if ((flags & 0x10000) != 0) {
+	if ((_flags & 0x10000) != 0) {
 		return 0;
 	}
 
-	if (animatedTextures) {
-		for (NodeListEntry *entry = animatedTextures->head; entry; entry = entry->next) {
+	if (_animatedTextures) {
+		for (NodeListEntry *entry = _animatedTextures->_head; entry; entry = entry->next) {
 			Texture *texture = static_cast<Texture *>(entry->item);
 
 			if (!texture) {
 				break;
 			}
 
-			if ((texture->flags & 0x4000) != 0) {
-				callTextureEffect(api, texture, 4);
+			if ((texture->_flags & 0x4000) != 0) {
+				callTextureEffect(_api, texture, 4);
 			}
 		}
 
-		delete animatedTextures;
+		delete _animatedTextures;
 	}
 
-	animatedTextures = nullptr;
+	_animatedTextures = nullptr;
 
-	ObjectNode *node = materials.head;
+	ObjectNode *node = _materials.head;
 
 	while (node) {
-		ObjectNode *following = node->nextLink;
+		ObjectNode *following = node->_nextLink;
 		Material *material = static_cast<Material *>(node);
 
 		material->release();
@@ -2549,82 +2458,82 @@ int RenderInterfaceBase::destroy() {
 		node = following;
 	}
 
-	freeObjectList(&materials);
+	freeObjectList(&_materials);
 
-	node = list40.head;
+	node = _textures.head;
 
 	while (node) {
-		ObjectNode *following = node->nextLink;
+		ObjectNode *following = node->_nextLink;
 		Texture *texture = static_cast<Texture *>(node);
 
 		texture->release();
 
-		if ((texture->pixelFormat.flags & 1) != 0 && texture->pixelFormat.palette) {
-			free(texture->pixelFormat.palette);
-			texture->pixelFormat.palette = nullptr;
+		if ((texture->_pixelFormat._flags & 1) != 0 && texture->_pixelFormat._palette) {
+			free(texture->_pixelFormat._palette);
+			texture->_pixelFormat._palette = nullptr;
 		}
 
 		delete texture;
 		node = following;
 	}
 
-	freeObjectList(&list40);
+	freeObjectList(&_textures);
 
-	node = pixmaps.head;
+	node = _pixmaps.head;
 
 	while (node) {
-		ObjectNode *following = node->nextLink;
+		ObjectNode *following = node->_nextLink;
 
 		delete static_cast<Pixmap *>(node);
 		node = following;
 	}
 
-	freeObjectList(&pixmaps);
+	freeObjectList(&_pixmaps);
 	return 0;
 }
 
 Pixmap *RenderInterfaceBase::createPixmap(int type) {
 	if (type == 1) {
-		LegacyScreenMap *map = new LegacyScreenMap(api);
+		LegacyScreenMap *map = new LegacyScreenMap(_api);
 
 		map->reset(1);
-		map->display = openedDisplay;
-		map->renderInterface = this;
-		map->format = nullptr;
-		map->create(&openedDisplay->format, openedDisplay->width, openedDisplay->height, openedDisplay->pitch, nullptr, reinterpret_cast<uint8 *>(this), 1, 1, 0);
-		map->renderInterface = this;
+		map->_display = _openedDisplay;
+		map->_renderInterface = this;
+		map->_format = nullptr;
+		map->create(&_openedDisplay->_format, _openedDisplay->_width, _openedDisplay->_height, _openedDisplay->_pitch, nullptr, reinterpret_cast<uint8 *>(this), 1, 1, 0);
+		map->_renderInterface = this;
 		return map;
 	}
 
-	Pixmap *pixmap = new Pixmap(api, (char)type, nullptr, 0, 0);
+	Pixmap *pixmap = new Pixmap(_api, (char)type, nullptr, 0, 0);
 
-	pixmap->renderInterface = this;
+	pixmap->_renderInterface = this;
 	return pixmap;
 }
 
 Material *RenderInterfaceBase::createMaterial() {
 	Material *material = new Material();
 
-	material->api = api;
+	material->_api = _api;
 	return material;
 }
 
 Mesh *RenderInterfaceBase::createMesh() {
 	Mesh *mesh = new Mesh();
 
-	mesh->api = api;
+	mesh->_api = _api;
 	return mesh;
 }
 
 Camera *RenderInterfaceBase::createCamera() {
 	Camera *camera = new Camera();
 
-	camera->api = api;
+	camera->_api = _api;
 	return camera;
 }
 
 int RenderInterfaceBase::setupTexture(Scene *scene, RenderMaterial *material, RenderTexture *texture) {
-	SubTextures *subTextureList = texture->subTextures;
+	SubTextures *subTextureList = texture->_subTextures;
 
 	if (subTextureList) {
 		RenderInterface *self = static_cast<RenderInterface *>(this);
@@ -2693,38 +2602,38 @@ int RenderInterfaceBase::drawFrontPixmaps(Scene *scene) {
 }
 
 int RenderInterfaceBase::renderingPipeline(Scene *scene) {
-	RenderInterfaceBase *selected = scene->selectedRenderInterface;
-	uint32 sceneFlags = scene->flags;
+	RenderInterfaceBase *selected = scene->_selectedRenderInterface;
+	uint32 sceneFlags = scene->_flags;
 	int effectInstalled = 0;
-	ObjectNode **materialTable = selected->materials.indexTable;
+	ObjectNode **materialTable = selected->_materials.indexTable;
 	uint32 allPasses = sceneFlags & 0x100000;
 
-	scene->sortedTriangleCount = 0;
-	scene->deferredGroupCount = 0;
+	scene->_sortedTriangleCount = 0;
+	scene->_deferredGroupCount = 0;
 	setState(11, 0, 0, 0, 0);
 
-	bool shadowPass = scene->shadowRenderInterface == scene->selectedRenderInterface;
+	bool shadowPass = scene->_shadowRenderInterface == scene->_selectedRenderInterface;
 
-	if (!materialTable && scene->activeMeshList->count) {
-		api->debugLog.fatalError("ERROR {RI->RenderingPipeline(), mtable == NULL }");
+	if (!materialTable && scene->_activeMeshList->_count) {
+		_api->_debugLog.fatalError("ERROR {RI->RenderingPipeline(), mtable == NULL }");
 	}
 
-	scene->activeMeshList->sort(-268195141, RenderInterfaceBase::compareMeshDepth);
+	scene->_activeMeshList->sort(-268195141, RenderInterfaceBase::compareMeshDepth);
 
-	for (NodeListEntry *entry = scene->activeMeshList->head; entry; entry = entry->next) {
+	for (NodeListEntry *entry = scene->_activeMeshList->_head; entry; entry = entry->next) {
 		Mesh *item = static_cast<Mesh *>(entry->item);
 
 		if (!item) {
 			break;
 		}
 
-		item->status = 2;
+		item->_status = 2;
 
-		if (!allPasses && (item->flags2 & 0x80000000) != 0) {
+		if (!allPasses && (item->_flags2 & 0x80000000) != 0) {
 			continue;
 		}
 
-		uint32 itemFlags = item->flags;
+		uint32 itemFlags = item->_flags;
 
 		if ((itemFlags & 0x20000) != 0) {
 			continue;
@@ -2741,45 +2650,45 @@ int RenderInterfaceBase::renderingPipeline(Scene *scene) {
 			effectInstalled = 0;
 		}
 
-		itemFlags = item->flags;
+		itemFlags = item->_flags;
 
-		if (((itemFlags & 0x10020001) == 0 || (shadowPass && (itemFlags & 0x20000000) != 0)) && (item->passFlags[item->currentPass] & 0x400) == 0) {
-			int pass = scene->currentPass;
+		if (((itemFlags & 0x10020001) == 0 || (shadowPass && (itemFlags & 0x20000000) != 0)) && (item->_passFlags[item->_currentPass] & 0x400) == 0) {
+			int pass = scene->_currentPass;
 
-			item->currentPass = pass;
-			item->currentProjectedVertices = item->projectedVertices[pass];
+			item->_currentPass = pass;
+			item->_currentProjectedVertices = item->_projectedVertices[pass];
 
 			if ((itemFlags & 0x800) != 0) {
-				item->collectSortedTriangles(&scene->sortedTriangleCount, scene->triangleBuffer);
+				item->collectSortedTriangles(&scene->_sortedTriangleCount, scene->_triangleBuffer);
 			} else {
-				MeshGroup *group = static_cast<MeshGroup *>(item->groups);
+				MeshGroup *group = static_cast<MeshGroup *>(item->_groups);
 
-				for (int j = 0; j < item->groupCount; j++, group++) {
+				for (int j = 0; j < item->_groupCount; j++, group++) {
 					Material *material = static_cast<Material *>(materialTable[group->materialIndex]);
 
 					if (!material) {
-						::warning("RenderInterfaceBase::renderingPipeline(): mesh %s uses an undefined material", item->name);
+						warning("RenderInterfaceBase::renderingPipeline(): mesh %s uses an undefined material", item->_name);
 						continue;
 					}
 
-					if ((material->flagsB & 0x4000) != 0) {
-						void **deferred = static_cast<void **>(scene->deferredGroupBuffer);
+					if ((material->_flagsB & 0x4000) != 0) {
+						void **deferred = static_cast<void **>(scene->_deferredGroupBuffer);
 
-						deferred[2 * scene->deferredGroupCount + 1] = item;
-						deferred[2 * scene->deferredGroupCount] = group;
-						scene->deferredGroupCount++;
+						deferred[2 * scene->_deferredGroupCount + 1] = item;
+						deferred[2 * scene->_deferredGroupCount] = group;
+						scene->_deferredGroupCount++;
 					} else {
-						material->drawFunction(item, material, group->firstIndexOffset, group->faceCount);
+						material->_drawFunction(item, material, group->firstIndexOffset, group->faceCount);
 					}
 				}
 			}
 		}
 	}
 
-	int32 deferredCount = scene->deferredGroupCount;
+	int32 deferredCount = scene->_deferredGroupCount;
 
 	if (deferredCount) {
-		void **deferred = static_cast<void **>(scene->deferredGroupBuffer);
+		void **deferred = static_cast<void **>(scene->_deferredGroupBuffer);
 
 		for (int32 k = deferredCount - 1; k >= 0; k--) {
 			MeshGroup *group = static_cast<MeshGroup *>(deferred[2 * k]);
@@ -2787,47 +2696,47 @@ int RenderInterfaceBase::renderingPipeline(Scene *scene) {
 			Material *material = static_cast<Material *>(materialTable[group->materialIndex]);
 
 			if (!material) {
-				::warning("RenderInterfaceBase::renderingPipeline(): deferred group uses an undefined material");
+				warning("RenderInterfaceBase::renderingPipeline(): deferred group uses an undefined material");
 				continue;
 			}
 
-			material->drawFunction(item, material, group->firstIndexOffset, group->faceCount);
+			material->_drawFunction(item, material, group->firstIndexOffset, group->faceCount);
 		}
 	}
 
-	if (scene->sortedTriangleCount) {
-		TriangleSortRecord **sortedList = static_cast<TriangleSortRecord **>(scene->sortedTriangleBuffer);
+	if (scene->_sortedTriangleCount) {
+		TriangleSortRecord **sortedList = static_cast<TriangleSortRecord **>(scene->_sortedTriangleBuffer);
 
-		RenderInterface::sortTrianglesByKey(api, scene->sortedTriangleCount, static_cast<TriangleSortRecord **>(scene->triangleBuffer), sortedList);
+		RenderInterface::sortTrianglesByKey(_api, scene->_sortedTriangleCount, static_cast<TriangleSortRecord **>(scene->_triangleBuffer), sortedList);
 
-		for (int32 m = 0; m < scene->sortedTriangleCount; m++) {
-			TriangleSortRecord *record = sortedList[m];
+		for (int32 sortedIndex = 0; sortedIndex < scene->_sortedTriangleCount; sortedIndex++) {
+			TriangleSortRecord *record = sortedList[sortedIndex];
 			Material *material = static_cast<Material *>(materialTable[record->materialIndex]);
 
 			if (!material) {
-				::warning("RenderInterfaceBase::renderingPipeline(): sorted triangle uses an undefined material");
+				warning("RenderInterfaceBase::renderingPipeline(): sorted triangle uses an undefined material");
 				continue;
 			}
 
-			material->drawFunctionAlt(record->mesh, material, record->indexOffset, 1);
+			material->_drawFunctionAlt(record->mesh, material, record->indexOffset, 1);
 		}
 	}
 
-	if (scene->selectedRenderInterface != scene->shadowRenderInterface) {
-		scene->currentPass = 0;
+	if (scene->_selectedRenderInterface != scene->_shadowRenderInterface) {
+		scene->_currentPass = 0;
 	}
 
-	if (animatedTextures) {
-		if (scene->currentPass != 1) {
-			for (NodeListEntry *entry = animatedTextures->head; entry; entry = entry->next) {
+	if (_animatedTextures) {
+		if (scene->_currentPass != 1) {
+			for (NodeListEntry *entry = _animatedTextures->_head; entry; entry = entry->next) {
 				Texture *texture = static_cast<Texture *>(entry->item);
 
 				if (!texture) {
 					return 1;
 				}
 
-				if ((texture->flags & 0x4000) != 0 && texture->userEffectState) {
-					callTextureEffect(api, texture, 1);
+				if ((texture->_flags & 0x4000) != 0 && texture->_userEffectState) {
+					callTextureEffect(_api, texture, 1);
 				}
 			}
 		}
@@ -2836,14 +2745,14 @@ int RenderInterfaceBase::renderingPipeline(Scene *scene) {
 	return 1;
 }
 
-int RenderInterfaceBase::compareMeshDepth(const void *a, const void *b) {
-	NodeListEntry *entryA = *static_cast<NodeListEntry *const *>(a);
-	NodeListEntry *entryB = *static_cast<NodeListEntry *const *>(b);
+int RenderInterfaceBase::compareMeshDepth(const void *left, const void *right) {
+	NodeListEntry *entryA = *static_cast<NodeListEntry *const *>(left);
+	NodeListEntry *entryB = *static_cast<NodeListEntry *const *>(right);
 	Mesh *meshA = static_cast<Mesh *>(entryA->item);
 	Mesh *meshB = static_cast<Mesh *>(entryB->item);
-	const float *depthA = &meshA->maxZ.x;
-	const float *depthB = &meshB->maxZ.x;
-	float difference = depthA[meshA->currentPass] - depthB[meshB->currentPass];
+	const float *depthA = &meshA->_maxZ._x;
+	const float *depthB = &meshB->_maxZ._x;
+	float difference = depthA[meshA->_currentPass] - depthB[meshB->_currentPass];
 
 	if (difference > 0.0f) {
 		return 1;
@@ -2856,95 +2765,95 @@ int RenderInterfaceBase::compareMeshDepth(const void *a, const void *b) {
 	return -1;
 }
 
-void RenderInterfaceBase::updateAnimation(int a, float time) {
+void RenderInterfaceBase::updateAnimation(int forceRebuild, float time) {
 	bool wrapped = false;
 
 	if (time < 1.0f) {
-		float sum = time + animationTime;
+		float sum = time + _animationTime;
 
-		animationTime = sum;
+		_animationTime = sum;
 
 		if (!(sum < 1.0f)) {
 			wrapped = true;
-			animationTime = sum - 1.0f;
+			_animationTime = sum - 1.0f;
 		}
 	} else {
 		wrapped = true;
 	}
 
-	if (!animatedTextures || a) {
-		animationTime = 0.0f;
+	if (!_animatedTextures || forceRebuild) {
+		_animationTime = 0.0f;
 
-		if (!animatedTextures) {
-			animatedTextures = new NodeList();
-			animatedTextures->reserve(3 * materials.count);
+		if (!_animatedTextures) {
+			_animatedTextures = new NodeList();
+			_animatedTextures->reserve(3 * _materials.count);
 		}
 
-		animatedTextures->reset();
+		_animatedTextures->reset();
 
-		for (ObjectNode *node = materials.head; node; node = node->nextLink) {
+		for (ObjectNode *node = _materials.head; node; node = node->_nextLink) {
 			Material *material = static_cast<Material *>(node);
-			Texture *maps[3] = { material->texture, material->lightMap, material->bumpMap };
+			Texture *maps[3] = { material->_texture, material->_lightMap, material->_bumpMap };
 
 			for (int i = 0; i < 3; i++) {
 				if (maps[i]) {
-					uint32 mapFlags = maps[i]->flags;
+					uint32 mapFlags = maps[i]->_flags;
 
 					if ((mapFlags & 0xC4000) != 0 && (mapFlags & 0x2000) == 0) {
-						animatedTextures->addUnique(maps[i]);
+						_animatedTextures->addUnique(maps[i]);
 					}
 				}
 			}
 		}
 	}
 
-	if ((animatedTextures && wrapped) || a) {
-		int argument = a != 0 ? 2 : 0;
+	if ((_animatedTextures && wrapped) || forceRebuild) {
+		int argument = forceRebuild != 0 ? 2 : 0;
 
-		for (NodeListEntry *entry = animatedTextures->head; entry; entry = entry->next) {
+		for (NodeListEntry *entry = _animatedTextures->_head; entry; entry = entry->next) {
 			Texture *texture = static_cast<Texture *>(entry->item);
 
 			if (!texture) {
 				break;
 			}
 
-			if ((texture->flags & 0x4000) != 0) {
-				if (texture->userEffectState) {
-					callTextureEffect(api, texture, argument);
+			if ((texture->_flags & 0x4000) != 0) {
+				if (texture->_userEffectState) {
+					callTextureEffect(_api, texture, argument);
 				}
 			}
 		}
 	}
 
-	if (animatedTextures) {
-		for (NodeListEntry *entry = animatedTextures->head; entry; entry = entry->next) {
+	if (_animatedTextures) {
+		for (NodeListEntry *entry = _animatedTextures->_head; entry; entry = entry->next) {
 			Texture *texture = static_cast<Texture *>(entry->item);
 
 			if (!texture) {
 				break;
 			}
 
-			if ((texture->flags & 0x40000) != 0) {
-				float offset = time * texture->offsetIncU + texture->offsetU;
+			if ((texture->_flags & 0x40000) != 0) {
+				float offset = time * texture->_offsetIncU + texture->_offsetU;
 				float fraction = offset - (float)ceil((double)offset);
 
-				texture->offsetU = fraction;
+				texture->_offsetU = fraction;
 
 				if (fraction < 0.0f) {
-					texture->offsetU = fraction + 1.0f;
+					texture->_offsetU = fraction + 1.0f;
 				}
 
-				offset = time * texture->offsetIncV + texture->offsetV;
+				offset = time * texture->_offsetIncV + texture->_offsetV;
 				fraction = offset - (float)ceil((double)offset);
-				texture->offsetV = fraction;
+				texture->_offsetV = fraction;
 
 				if (fraction < 0.0f) {
-					texture->offsetV = fraction + 1.0f;
+					texture->_offsetV = fraction + 1.0f;
 				}
 			}
 
-			if ((texture->flags & 0x80000) != 0) {
-				float angle = time * texture->rotationInc + texture->rotationAngle;
+			if ((texture->_flags & 0x80000) != 0) {
+				float angle = time * texture->_rotationInc + texture->_rotationAngle;
 				float scaled = (float)((double)angle * 0.002777777777777778);
 				float fraction = scaled - (float)ceil((double)scaled);
 
@@ -2952,52 +2861,52 @@ void RenderInterfaceBase::updateAnimation(int a, float time) {
 					fraction = fraction + 1.0f;
 				}
 
-				texture->rotationAngle = fraction * 360.0f;
+				texture->_rotationAngle = fraction * 360.0f;
 			}
 		}
 	}
 }
 
 int RenderInterfaceBase::prepareCamera(Scene *scene, Camera *camera) {
-	RenderGlobals *globals = &api->displayFramework.renderGlobals;
+	RenderGlobals *globals = &_api->_displayFramework._renderGlobals;
 	bool grouped = false;
-	uint32 allPasses = scene->flags & 0x100000;
+	uint32 allPasses = scene->_flags & 0x100000;
 
-	currentCamera = camera;
+	_currentCamera = camera;
 	globals->depthScanExtent[0] = -9.9999999e36f;
 	globals->depthScanExtent[1] = -9.9999999e36f;
 	globals->depthScanReciprocal[0] = -9.9999999e36f;
 	globals->depthScanReciprocal[1] = -9.9999999e36f;
-	camera->farDepth = -9.9999999e36f;
+	camera->_farDepth = -9.9999999e36f;
 
-	for (NodeListEntry *entry = scene->activeMeshList->head; entry; entry = entry->next) {
+	for (NodeListEntry *entry = scene->_activeMeshList->_head; entry; entry = entry->next) {
 		Mesh *mesh = static_cast<Mesh *>(entry->item);
 
 		if (!mesh) {
 			break;
 		}
 
-		bool plain = (mesh->flags & 0x200000) == 0;
+		bool plain = (mesh->_flags & 0x200000) == 0;
 
-		mesh->litMask = 0;
+		mesh->_litMask = 0;
 
 		if (plain) {
 			if (grouped) {
-				globals->depthScanExtent[1] = camera->farDepth;
-				camera->farDepth = -9.9999999e36f;
+				globals->depthScanExtent[1] = camera->_farDepth;
+				camera->_farDepth = -9.9999999e36f;
 				grouped = false;
 			}
 		} else {
 			grouped = true;
 		}
 
-		int pass = scene->currentPass;
+		int pass = scene->_currentPass;
 
-		mesh->currentPass = pass;
-		mesh->currentProjectedVertices = mesh->projectedVertices[pass];
+		mesh->_currentPass = pass;
+		mesh->_currentProjectedVertices = mesh->_projectedVertices[pass];
 
-		if (allPasses || (mesh->flags2 & 0x80000000) == 0) {
-			uint32 meshFlags = mesh->flags;
+		if (allPasses || (mesh->_flags2 & 0x80000000) == 0) {
+			uint32 meshFlags = mesh->_flags;
 
 			if ((meshFlags & 0x10000001) == 0 || (meshFlags & 0x20000000) != 0) {
 				mesh->applyBlend();
@@ -3006,15 +2915,15 @@ int RenderInterfaceBase::prepareCamera(Scene *scene, Camera *camera) {
 		}
 	}
 
-	if (camera->rangesFar > 0.0f) {
-		camera->farDepth = camera->rangesFar;
+	if (camera->_rangesFar > 0.0f) {
+		camera->_farDepth = camera->_rangesFar;
 	}
 
-	if ((camera->flags & 0x400) != 0 && camera->farDepth < (double)camera->fogEnd) {
-		camera->farDepth = camera->fogEnd;
+	if ((camera->_flags & 0x400) != 0 && camera->_farDepth < (double)camera->_fogEnd) {
+		camera->_farDepth = camera->_fogEnd;
 	}
 
-	globals->depthScanExtent[0] = camera->farDepth;
+	globals->depthScanExtent[0] = camera->_farDepth;
 
 	for (int i = 0; i < 2; i++) {
 		if (globals->depthScanExtent[i] <= 0.0f) {
@@ -3028,33 +2937,33 @@ int RenderInterfaceBase::prepareCamera(Scene *scene, Camera *camera) {
 }
 
 int RenderInterfaceBase::transformMeshes(Scene *scene, Camera *camera) {
-	RenderGlobals *globals = &api->displayFramework.renderGlobals;
+	RenderGlobals *globals = &_api->_displayFramework._renderGlobals;
 
-	currentCamera = camera;
+	_currentCamera = camera;
 	prepareCamera(scene, camera);
-	api->currentClipFront = globals->clipFront;
+	_api->_currentClipFront = globals->clipFront;
 
-	uint32 start = api->timing.readTimeStamp();
-	uint32 allPasses = scene->flags & 0x100000;
+	uint32 start = _api->_timing.readTimeStamp();
+	uint32 allPasses = scene->_flags & 0x100000;
 
-	for (NodeListEntry *entry = scene->activeMeshList->head; entry; entry = entry->next) {
+	for (NodeListEntry *entry = scene->_activeMeshList->_head; entry; entry = entry->next) {
 		Mesh *item = static_cast<Mesh *>(entry->item);
 
 		if (!item) {
 			break;
 		}
 
-		int depthIndex = (item->flags >> 21) & 1;
+		int depthIndex = (item->_flags >> 21) & 1;
 
-		camera->farDepth = globals->depthScanExtent[depthIndex];
-		camera->invFarDepth = globals->depthScanReciprocal[depthIndex];
+		camera->_farDepth = globals->depthScanExtent[depthIndex];
+		camera->_invFarDepth = globals->depthScanReciprocal[depthIndex];
 
-		if ((allPasses || (int32)item->flags2 >= 0) && ((!((item->flags & 0x10000001) | ((item->passFlags[item->currentPass] >> 10) & 1))) || (item->flags & 0x20000000) != 0)) {
+		if ((allPasses || (int32)item->_flags2 >= 0) && ((!((item->_flags & 0x10000001) | ((item->_passFlags[item->_currentPass] >> 10) & 1))) || (item->_flags & 0x20000000) != 0)) {
 			item->transformVertices(scene, camera);
 		}
 	}
 
-	api->debugLog.debugCounterG += (int32)(api->timing.readTimeStamp() - start);
+	_api->_debugLog._debugCounterG += (int32)(_api->_timing.readTimeStamp() - start);
 	return 1;
 }
 
@@ -3062,24 +2971,24 @@ int RenderInterfaceBase::lightMeshes(Scene *scene, Camera *camera) {
 	Camera *view = camera;
 
 	if (!view) {
-		view = static_cast<Camera *>(scene->cameras.head);
+		view = static_cast<Camera *>(scene->_cameras.head);
 	}
 
-	api->sceneMasterColor = &scene->masterColor;
+	_api->_sceneMasterColor = &scene->_masterColor;
 
-	uint32 hasLitmap = scene->flags & 0x200;
-	uint32 allPasses = scene->flags & 0x100000;
+	uint32 hasLitmap = scene->_flags & 0x200;
+	uint32 allPasses = scene->_flags & 0x100000;
 
-	if ((scene->flags & 0x400) != 0) {
+	if ((scene->_flags & 0x400) != 0) {
 		return 1;
 	}
 
-	for (Light *light = static_cast<Light *>(scene->lights.head); light; light = static_cast<Light *>(light->nextLink)) {
-		if ((light->flags & 0x1022) != 0) {
+	for (Light *light = static_cast<Light *>(scene->_lights.head); light; light = static_cast<Light *>(light->_nextLink)) {
+		if ((light->_flags & 0x1022) != 0) {
 			continue;
 		}
 
-		for (NodeListEntry *entry = light->excludedMeshes.head; entry; entry = entry->next) {
+		for (NodeListEntry *entry = light->_excludedMeshes._head; entry; entry = entry->next) {
 			if (!entry->item) {
 				break;
 			}
@@ -3087,21 +2996,21 @@ int RenderInterfaceBase::lightMeshes(Scene *scene, Camera *camera) {
 			static_cast<Mesh *>(entry->item)->setFlags(0x8000);
 		}
 
-		for (NodeListEntry *entry = scene->activeMeshList->head; entry; entry = entry->next) {
+		for (NodeListEntry *entry = scene->_activeMeshList->_head; entry; entry = entry->next) {
 			Mesh *item = static_cast<Mesh *>(entry->item);
 
 			if (!item) {
 				break;
 			}
 
-			int32 excludedCount = light->excludedCount;
-			uint32 excluded = item->flags & 0x8000;
+			int32 excludedCount = light->_excludedCount;
+			uint32 excluded = item->_flags & 0x8000;
 
 			if (excludedCount) {
 				int found = 0;
 
 				for (int32 i = 0; i < excludedCount; i++) {
-					if (item->meshId == light->excludedIds[i]) {
+					if (item->_meshId == light->_excludedIds[i]) {
 						found = 1;
 						break;
 					}
@@ -3112,34 +3021,34 @@ int RenderInterfaceBase::lightMeshes(Scene *scene, Camera *camera) {
 
 			item->clearFlags(0x8000);
 
-			if ((!hasLitmap || (item->flags & 0x400000) == 0) && (allPasses || (item->flags2 & 0x80000000) == 0) && (item->flags & 0x10020001) == 0 && (item->passFlags[item->currentPass] & 0x400) == 0 && !excluded && item->lightingFlags && item->normalInfo) {
-				int pass = scene->currentPass;
+			if ((!hasLitmap || (item->_flags & 0x400000) == 0) && (allPasses || (item->_flags2 & 0x80000000) == 0) && (item->_flags & 0x10020001) == 0 && (item->_passFlags[item->_currentPass] & 0x400) == 0 && !excluded && item->_lightingFlags && item->_normalInfo) {
+				int pass = scene->_currentPass;
 
-				item->currentPass = pass;
-				item->currentProjectedVertices = item->projectedVertices[pass];
+				item->_currentPass = pass;
+				item->_currentProjectedVertices = item->_projectedVertices[pass];
 
 				Matrix3 product;
 
-				product.multiply(view->viewMatrix.m, item->normalizedRotation.m);
+				product.multiply(view->_viewMatrix._m, item->_normalizedRotation._m);
 
 				int lit;
 
-				if ((item->flags2 & 0x40) == 0) {
+				if ((item->_flags2 & 0x40) == 0) {
 					lit = 1;
-				} else if ((light->flags & 1) == 0) {
-					if ((light->flags & 0x10) == 0) {
-						lit = light->illuminateMeshOmni(item, item->litMask, &product);
+				} else if ((light->_flags & 1) == 0) {
+					if ((light->_flags & 0x10) == 0) {
+						lit = light->illuminateMeshOmni(item, item->_litMask, &product);
 					} else {
-						lit = light->illuminateMeshOmniAttenuated(item, item->litMask, &product);
+						lit = light->illuminateMeshOmniAttenuated(item, item->_litMask, &product);
 					}
-				} else if ((light->flags & 0x10) == 0) {
-					lit = light->illuminateMeshSpot(item, item->litMask, &product);
+				} else if ((light->_flags & 0x10) == 0) {
+					lit = light->illuminateMeshSpot(item, item->_litMask, &product);
 				} else {
-					lit = light->illuminateMeshSpotAttenuated(item, item->litMask, &product);
+					lit = light->illuminateMeshSpotAttenuated(item, item->_litMask, &product);
 				}
 
 				if (lit) {
-					item->litMask = -1;
+					item->_litMask = -1;
 				}
 			}
 		}
@@ -3151,29 +3060,29 @@ int RenderInterfaceBase::lightMeshes(Scene *scene, Camera *camera) {
 		skipFlags = 272629760;
 	}
 
-	for (NodeListEntry *entry = scene->activeMeshList->head; entry; entry = entry->next) {
+	for (NodeListEntry *entry = scene->_activeMeshList->_head; entry; entry = entry->next) {
 		Mesh *item = static_cast<Mesh *>(entry->item);
 
 		if (!item) {
 			break;
 		}
 
-		if (!item->litMask && item->lightingFlags && (skipFlags & item->flags) == 0) {
+		if (!item->_litMask && item->_lightingFlags && (skipFlags & item->_flags) == 0) {
 			item->resetLightAccumulators();
 		}
 	}
 
 	if (view) {
-		if ((view->flags & 0x400) != 0) {
-			for (NodeListEntry *entry = scene->activeMeshList->head; entry; entry = entry->next) {
+		if ((view->_flags & 0x400) != 0) {
+			for (NodeListEntry *entry = scene->_activeMeshList->_head; entry; entry = entry->next) {
 				Mesh *item = static_cast<Mesh *>(entry->item);
 
 				if (!item) {
 					break;
 				}
 
-				if (!((item->flags & 0x10020001) | ((item->passFlags[item->currentPass] >> 10) & 1))) {
-					if (item->lightingFlags) {
+				if (!((item->_flags & 0x10020001) | ((item->_passFlags[item->_currentPass] >> 10) & 1))) {
+					if (item->_lightingFlags) {
 						view->applyDepthCue(item);
 					}
 				}
@@ -3184,7 +3093,7 @@ int RenderInterfaceBase::lightMeshes(Scene *scene, Camera *camera) {
 	return 1;
 }
 
-int ScreenMap::blitSurface(void *destination, const uint32 *sourceFormat, int x0, int y0, int x1, int y1, const uint8 *source, int sourceWidth, int sourceHeight, int sourceX0, int sourceY0, int sourceX1, int sourceY1, int sourcePitch, int colorKey, char flag, int *result) {
+int ScreenMap::blitSurface(void *destination, const uint32 *sourceFormat, int x0, int y0, int x1, int y1, const uint8 *source, int sourceWidth, int sourceHeight, int sourceX0, int sourceY0, int sourceX1, int sourceY1, int sourcePitch, int colorKey, char flag) {
 	int32 destinationRect[4];
 	int32 sourceRect[4];
 
@@ -3208,20 +3117,20 @@ bool ScreenMap::blitCopy(Pixmap *destination, int x0, int y0, int x1, int y1, Pi
 	ScreenMap *map = static_cast<ScreenMap *>(destination);
 	uint8 *buffer = static_cast<uint8 *>(source->getBuffer(1, -1));
 
-	blitSurface(map->backBufferSurface, map->surfaceFormat, x0, y0, x1, y1, buffer, source->width, source->height, sourceX0, sourceY0, sourceX1, sourceY1, source->pitch, -1, 1, &source->field98);
+	blitSurface(map->_backBufferSurface, map->_surfaceFormat, x0, y0, x1, y1, buffer, source->_width, source->_height, sourceX0, sourceY0, sourceX1, sourceY1, source->_pitch, -1, 1);
 	source->unlock(0, -1);
 	return true;
 }
 
 bool ScreenMap::blitColorKey(Pixmap *destination, int x0, int y0, int x1, int y1, Pixmap *source, int sourceX0, int sourceY0, int sourceX1, int sourceY1) {
 	ScreenMap *map = static_cast<ScreenMap *>(destination);
-	uint8 keyRed = (uint8)(int64)(source->colorKey.r * 255.0f);
-	uint8 keyGreen = (uint8)(int64)(source->colorKey.g * 255.0f);
-	uint8 keyBlue = (uint8)(int64)(source->colorKey.b * 255.0f);
+	uint8 keyRed = (uint8)(int64)(source->_colorKey._r * 255.0f);
+	uint8 keyGreen = (uint8)(int64)(source->_colorKey._g * 255.0f);
+	uint8 keyBlue = (uint8)(int64)(source->_colorKey._b * 255.0f);
 	int colorKey = (int)(((uint32)keyRed << 16) | ((uint32)keyGreen << 8) | keyBlue);
 	uint8 *buffer = static_cast<uint8 *>(source->getBuffer(1, -1));
 
-	blitSurface(map->backBufferSurface, map->surfaceFormat, x0, y0, x1, y1, buffer, source->width, source->height, sourceX0, sourceY0, sourceX1, sourceY1, source->pitch, colorKey, 1, &source->field98);
+	blitSurface(map->_backBufferSurface, map->_surfaceFormat, x0, y0, x1, y1, buffer, source->_width, source->_height, sourceX0, sourceY0, sourceX1, sourceY1, source->_pitch, colorKey, 1);
 	source->unlock(0, -1);
 	return true;
 }
@@ -3230,57 +3139,57 @@ Pixmap *RenderInterface::createPixmap(int type) {
 	static const PixmapBlitFn screenMapBlitTable[4] = { ScreenMap::blitCopy, ScreenMap::blitColorKey, ScreenMap::blitCopy, ScreenMap::blitColorKey };
 
 	if (type == 1) {
-		ScreenMap *map = new ScreenMap(api);
+		ScreenMap *map = new ScreenMap(_api);
 
 		map->reset(1);
-		map->backBufferSurface = nullptr;
-		map->display = openedDisplay;
-		map->renderInterface = this;
-		map->blitTable = screenMapBlitTable;
-		map->create(&openedDisplay->format, openedDisplay->width, openedDisplay->height, openedDisplay->pitch, nullptr, reinterpret_cast<uint8 *>(this), 1, 1, 0);
+		map->_backBufferSurface = nullptr;
+		map->_display = _openedDisplay;
+		map->_renderInterface = this;
+		map->_blitTable = screenMapBlitTable;
+		map->create(&_openedDisplay->_format, _openedDisplay->_width, _openedDisplay->_height, _openedDisplay->_pitch, nullptr, reinterpret_cast<uint8 *>(this), 1, 1, 0);
 
-		void *surface = openedDisplay->getObject(3);
+		void *surface = _openedDisplay->getObject(3);
 
-		map->backBufferSurface = surface;
+		map->_backBufferSurface = surface;
 
 		int32 surfaceWidth;
 		int32 surfaceHeight;
 		int32 surfacePitch;
 
-		static_cast<HwDevice *>(surface)->getBackBufferInfo(&surfaceWidth, &surfaceHeight, &surfacePitch, map->surfaceFormat);
-		map->renderInterface = this;
-		map->displayRelative = true;
+		static_cast<HwDevice *>(surface)->getBackBufferInfo(&surfaceWidth, &surfaceHeight, &surfacePitch, map->_surfaceFormat);
+		map->_renderInterface = this;
+		map->_displayRelative = true;
 		return map;
 	}
 
-	Pixmap *pixmap = new Pixmap(api, (char)type, nullptr, 0, 0);
+	Pixmap *pixmap = new Pixmap(_api, (char)type, nullptr, 0, 0);
 
-	pixmap->renderInterface = this;
+	pixmap->_renderInterface = this;
 	return pixmap;
 }
 
 bool ScreenMap::resizeToDisplay(int displayWidth, int displayHeight, int displayPitch) {
-	width = displayWidth;
-	height = displayHeight;
-	pitch = displayPitch;
+	_width = displayWidth;
+	_height = displayHeight;
+	_pitch = displayPitch;
 	return true;
 }
 
 void *ScreenMap::getBuffer(int frame, int flag) {
-	return display->lock(1);
+	return _display->lock(1);
 }
 
 bool ScreenMap::unlock(int frame, int flag) {
-	display->unlock(0);
+	_display->unlock(0);
 	return true;
 }
 
 void *LegacyScreenMap::getBuffer(int frame, int flag) {
-	return display->lock(1);
+	return _display->lock(1);
 }
 
 bool LegacyScreenMap::unlock(int frame, int flag) {
-	display->unlock(0);
+	_display->unlock(0);
 	return true;
 }
 
@@ -3289,13 +3198,13 @@ bool RenderInterface::processVertices(E3dApi *api, HwScreenVertex **buffer, cons
 		return false;
 	}
 
-	DisplayDevice *device = api->displayDevice;
+	DisplayDevice *device = api->_displayDevice;
 
 	if (!*buffer) {
 		*buffer = static_cast<HwScreenVertex *>(calloc((size_t)vertexCount + 8, sizeof(HwScreenVertex)));
 
 		if (!*buffer) {
-			api->debugLog.showMessage("Error in vertex buffers!");
+			api->_debugLog.showMessage("Error in vertex buffers!");
 			return false;
 		}
 	}
@@ -3304,9 +3213,9 @@ bool RenderInterface::processVertices(E3dApi *api, HwScreenVertex **buffer, cons
 
 	float combined[16];
 	float intermediate[16];
-	const float *world = device->worldMatrix;
-	const float *view = device->viewMatrix;
-	const float *projection = device->projectionMatrix;
+	const float *world = device->_worldMatrix;
+	const float *view = device->_viewMatrix;
+	const float *projection = device->_projectionMatrix;
 
 	for (int row = 0; row < 4; row++) {
 		for (int column = 0; column < 4; column++) {
@@ -3344,7 +3253,7 @@ bool RenderInterface::processVertices(E3dApi *api, HwScreenVertex **buffer, cons
 		float clipW = x * combined[3] + y * combined[7] + z * combined[11] + combined[15];
 
 		if (clipW == 0.0f) {
-			::warning("RenderInterface::processVertices(): vertex %d has a zero w", i);
+			warning("RenderInterface::processVertices(): vertex %d has a zero w", i);
 			output[i].x = 0.0f;
 			output[i].y = 0.0f;
 			output[i].z = 0.0f;
@@ -3354,8 +3263,8 @@ bool RenderInterface::processVertices(E3dApi *api, HwScreenVertex **buffer, cons
 
 		float inverse = 1.0f / clipW;
 
-		output[i].x = (float)device->viewportX + (clipX * inverse + 1.0f) * 0.5f * (float)device->viewportWidth;
-		output[i].y = (float)device->viewportY + (1.0f - clipY * inverse) * 0.5f * (float)device->viewportHeight;
+		output[i].x = (float)device->_viewportX + (clipX * inverse + 1.0f) * 0.5f * (float)device->_viewportWidth;
+		output[i].y = (float)device->_viewportY + (1.0f - clipY * inverse) * 0.5f * (float)device->_viewportHeight;
 		output[i].z = clipZ * inverse;
 		output[i].rhw = inverse;
 	}
@@ -3372,40 +3281,40 @@ int RenderInterface::unlockVertexBuffer(HwScreenVertex *buffer) {
 }
 
 int RenderInterface::drawMeshFaces(Mesh *mesh, Material *material, int first, int count) {
-	E3dApi *api = mesh->api;
-	RenderGlobals *globals = &api->displayFramework.renderGlobals;
+	E3dApi *api = mesh->_api;
+	RenderGlobals *globals = &api->_displayFramework._renderGlobals;
 	RenderMesh *renderMesh = static_cast<RenderMesh *>(mesh);
-	uint16 *faceVertexIndices = mesh->faceVertexIndices;
-	uint16 *faceNormalIndices = mesh->faceNormalIndices;
-	float *faceUvs = mesh->faceUvs;
-	uint32 lighting = (~api->currentScene->flags >> 10) & 1;
+	uint16 *faceVertexIndices = mesh->_faceVertexIndices;
+	uint16 *faceNormalIndices = mesh->_faceNormalIndices;
+	float *faceUvs = mesh->_faceUvs;
+	uint32 lighting = (~api->_currentScene->_flags >> 10) & 1;
 
-	if ((material->flagsD & 2) != 0 && !faceUvs) {
-		int result = api->debugLog.showMessage("DEL TUO SIGNORE! la mesh %s non ha mappatura e usa il materiale %s", mesh->name, material->name);
+	if ((material->_flagsD & 2) != 0 && !faceUvs) {
+		int result = api->_debugLog.showMessage("DEL TUO SIGNORE! la mesh %s non ha mappatura e usa il materiale %s", mesh->_name, material->_name);
 
-		material->flagsD &= ~2u;
+		material->_flagsD &= ~2u;
 		return result;
 	}
 
-	Texture *texture = material->texture;
+	Texture *texture = material->_texture;
 	const uint8 *normalIndexBytes = reinterpret_cast<const uint8 *>(faceNormalIndices) + first;
 	float *uvPointer = faceUvs ? &faceUvs[first] : nullptr;
-	bool textured = (material->flagsD & 2) != 0 && texture;
+	bool textured = (material->_flagsD & 2) != 0 && texture;
 
-	if (texture && texture->subTextures) {
-		material->applyRenderStates(2, -1, 0);
+	if (texture && texture->_subTextures) {
+		material->applyRenderStates(2);
 	} else {
-		material->applyRenderStates(-1, -1, 0);
+		material->applyRenderStates(-1);
 	}
 
 	HwVertex *vertexBuffer = globals->vertexBuffer;
 
 	globals->vertexWriteIndex = 0;
 
-	float red = material->diffuse.r * api->sceneMasterColor->r * 255.0f;
-	float green = api->sceneMasterColor->g * material->diffuse.g * 255.0f;
-	float blue = api->sceneMasterColor->b * material->diffuse.b * 255.0f;
-	float alphaValue = api->sceneMasterColor->a * material->opacity * 255.0f;
+	float red = material->_diffuse._r * api->_sceneMasterColor->_r * 255.0f;
+	float green = api->_sceneMasterColor->_g * material->_diffuse._g * 255.0f;
+	float blue = api->_sceneMasterColor->_b * material->_diffuse._b * 255.0f;
+	float alphaValue = api->_sceneMasterColor->_a * material->_opacity * 255.0f;
 
 	if (alphaValue < 0.0f) {
 		alphaValue = 0.0f;
@@ -3443,19 +3352,19 @@ int RenderInterface::drawMeshFaces(Mesh *mesh, Material *material, int first, in
 	float sine = 0.0f;
 	float cosine = 0.0f;
 
-	if (texture && (texture->flags & 0x80000) != 0) {
-		float scaledRotation = (float)((double)texture->rotationAngle * 3.141592653589793);
+	if (texture && (texture->_flags & 0x80000) != 0) {
+		float scaledRotation = (float)((double)texture->_rotationAngle * 3.141592653589793);
 		double radians = (double)(float)((double)scaledRotation * 0.005555555555555556);
 
 		sine = (float)sin(radians);
 		cosine = (float)cos(radians);
 	}
 
-	if ((material->flagsB & 0x400) != 0) {
+	if ((material->_flagsB & 0x400) != 0) {
 		float fade = 0.0f;
-		float depth = (&mesh->maxZ.x)[mesh->currentPass];
-		float nearDistance = material->distanceNear;
-		float farDistance = material->distanceFar;
+		float depth = (&mesh->_maxZ._x)[mesh->_currentPass];
+		float nearDistance = material->_distanceNear;
+		float farDistance = material->_distanceFar;
 
 		if (depth > nearDistance) {
 			if (depth < farDistance) {
@@ -3465,26 +3374,26 @@ int RenderInterface::drawMeshFaces(Mesh *mesh, Material *material, int first, in
 			fade = 1.0f;
 		}
 
-		alpha = (int64)(fade * material->opacity * 255.0f);
+		alpha = (int64)(fade * material->_opacity * 255.0f);
 	}
 
 	uint32 alphaShifted = (uint32)alpha << 8;
 	uint32 constantColor = (uint32)(int64)blue | ((((uint32)(int64)green) | (((alphaShifted | (uint32)(int64)red) << 8))) << 8);
-	bool spriteQuad = (mesh->flags & 0x40000) != 0 && mesh->attachment && static_cast<MeshSprite *>(mesh->attachment)->useUvRect;
+	bool spriteQuad = (mesh->_flags & 0x40000) != 0 && mesh->_attachment && static_cast<MeshSprite *>(mesh->_attachment)->_useUvRect;
 	HwScreenVertex spriteVertices[5];
 	HwScreenVertex *projected;
 
 	if (!spriteQuad) {
-		projected = RenderInterface::lockVertexBuffer(renderMesh->vertexBuffer);
+		projected = RenderInterface::lockVertexBuffer(renderMesh->_vertexBuffer);
 	} else {
-		const float *meshVertices = mesh->vertices;
+		const float *meshVertices = mesh->_vertices;
 
 		for (int i = 0; i < 5; i++) {
-			if (i < mesh->vertexCount) {
-				spriteVertices[i].x = api->windowWidth * meshVertices[3 * i];
-				spriteVertices[i].y = api->windowHeight * meshVertices[3 * i + 1];
+			if (i < mesh->_vertexCount) {
+				spriteVertices[i].x = api->_windowWidth * meshVertices[3 * i];
+				spriteVertices[i].y = api->_windowHeight * meshVertices[3 * i + 1];
 			} else {
-				::warning("RenderInterface::drawMeshFaces(): sprite quad reads past the vertices");
+				warning("RenderInterface::drawMeshFaces(): sprite quad reads past the vertices");
 				spriteVertices[i].x = 0.0f;
 				spriteVertices[i].y = 0.0f;
 			}
@@ -3506,7 +3415,7 @@ int RenderInterface::drawMeshFaces(Mesh *mesh, Material *material, int first, in
 			globals->vertexWriteIndex = slot;
 
 			if (slot + 3 > globals->vertexCapacity) {
-				::warning("RenderInterface::drawMeshFaces(): vertex buffer too small");
+				warning("RenderInterface::drawMeshFaces(): vertex buffer too small");
 				break;
 			}
 
@@ -3518,14 +3427,14 @@ int RenderInterface::drawMeshFaces(Mesh *mesh, Material *material, int first, in
 				uint16 vertexIndex = *reinterpret_cast<const uint16 *>(normalPointer + vertexDelta);
 				uint16 normalIndex = *reinterpret_cast<const uint16 *>(normalPointer);
 				const HwScreenVertex *screen = &projected[vertexIndex];
-				float *accumulators = mesh->lightAccumulators;
+				float *accumulators = mesh->_lightAccumulators;
 
 				target->x = screen->x;
 				target->y = screen->y;
 				target->z = screen->z;
 				target->rhw = screen->rhw;
 
-				if (lighting && material->flagsC && accumulators) {
+				if (lighting && material->_flagsC && accumulators) {
 					int64 lightRed = (int64)(red * accumulators[4 * normalIndex]);
 					int64 lightGreen = (int64)(green * accumulators[4 * normalIndex + 1]);
 					int64 lightBlue = (int64)(blue * accumulators[4 * normalIndex + 2]);
@@ -3536,40 +3445,40 @@ int RenderInterface::drawMeshFaces(Mesh *mesh, Material *material, int first, in
 				}
 
 				if (textured) {
-					if ((texture->flags & 0x20000) != 0) {
-						const float *normals = &mesh->viewNormals[4 * normalIndex];
+					if ((texture->_flags & 0x20000) != 0) {
+						const float *normals = &mesh->_viewNormals[4 * normalIndex];
 
-						target->u = (normals[1] * texture->uScale + 1.0f) * 0.5f;
-						target->v = (1.0f - normals[2] * texture->vScale) * 0.5f;
+						target->u = (normals[1] * texture->_uScale + 1.0f) * 0.5f;
+						target->v = (1.0f - normals[2] * texture->_vScale) * 0.5f;
 					} else {
-						target->u = texture->uScale * uv[0];
-						target->v = uv[1] * texture->vScale;
+						target->u = texture->_uScale * uv[0];
+						target->v = uv[1] * texture->_vScale;
 					}
 
-					uint32 textureFlags = texture->flags;
+					uint32 textureFlags = texture->_flags;
 
 					if ((textureFlags & 0xC0000) != 0) {
 						if ((textureFlags & 0x80000) != 0) {
-							float offsetU = target->u - texture->pivotU;
-							float offsetV = target->v - texture->pivotV;
+							float offsetU = target->u - texture->_pivotU;
+							float offsetV = target->v - texture->_pivotV;
 
-							target->u = offsetU * cosine - offsetV * sine + texture->pivotU;
-							target->v = offsetV * cosine + offsetU * sine + texture->pivotV;
+							target->u = offsetU * cosine - offsetV * sine + texture->_pivotU;
+							target->v = offsetV * cosine + offsetU * sine + texture->_pivotV;
 						}
 
-						if ((texture->flags & 0x40000) != 0) {
-							target->u = texture->offsetU + target->u;
-							target->v = texture->offsetV + target->v;
+						if ((texture->_flags & 0x40000) != 0) {
+							target->u = texture->_offsetU + target->u;
+							target->v = texture->_offsetV + target->v;
 						}
 					}
 
-					if (texture->subTextures) {
+					if (texture->_subTextures) {
 						float frameU;
 						float frameV;
 
-						texture->subTextures->getFrameInfo(&frameU, &frameV);
-						target->u = texture->subTextures->uStep * target->u + frameU;
-						target->v = texture->subTextures->vStep * target->v + frameV;
+						texture->_subTextures->getFrameInfo(&frameU, &frameV);
+						target->u = texture->_subTextures->_uStep * target->u + frameU;
+						target->v = texture->_subTextures->_vStep * target->v + frameV;
 					}
 				}
 
@@ -3587,12 +3496,12 @@ int RenderInterface::drawMeshFaces(Mesh *mesh, Material *material, int first, in
 	}
 
 	if (!spriteQuad) {
-		RenderInterface::unlockVertexBuffer(renderMesh->vertexBuffer);
+		RenderInterface::unlockVertexBuffer(renderMesh->_vertexBuffer);
 	}
 
-	int result = api->displayDevice->renderDevice->drawPrimitive(kHwTriangleList, vertexBuffer, globals->vertexWriteIndex + 3, 1);
+	int result = api->_displayDevice->_renderDevice->drawPrimitive(kHwTriangleList, vertexBuffer, globals->vertexWriteIndex + 3, 1);
 
-	if ((material->flagsB & 0x20) != 0) {
+	if ((material->_flagsB & 0x20) != 0) {
 		return invokeMaterialCallbacks(mesh, material, first, count);
 	}
 
@@ -3600,22 +3509,22 @@ int RenderInterface::drawMeshFaces(Mesh *mesh, Material *material, int first, in
 }
 
 int RenderInterface::drawParticleQuads(Mesh *mesh, Material *material, int first, int count) {
-	E3dApi *api = mesh->api;
-	RenderGlobals *globals = &api->displayFramework.renderGlobals;
+	E3dApi *api = mesh->_api;
+	RenderGlobals *globals = &api->_displayFramework._renderGlobals;
 	RenderMesh *renderMesh = static_cast<RenderMesh *>(mesh);
 	RenderContext *current = RenderContext::getCurrent(api);
-	Texture *texture = material->texture;
+	Texture *texture = material->_texture;
 
-	material->applyRenderStates(-1, -1, 0);
+	material->applyRenderStates(-1);
 
 	HwVertex *vertexBuffer = globals->vertexBuffer;
 
 	globals->vertexWriteIndex = 0;
 
-	float red = material->diffuse.r * api->sceneMasterColor->r * 255.0f;
-	float green = api->sceneMasterColor->g * material->diffuse.g * 255.0f;
-	float blue = api->sceneMasterColor->b * material->diffuse.b * 255.0f;
-	float alphaValue = api->sceneMasterColor->a * material->opacity * 255.0f;
+	float red = material->_diffuse._r * api->_sceneMasterColor->_r * 255.0f;
+	float green = api->_sceneMasterColor->_g * material->_diffuse._g * 255.0f;
+	float blue = api->_sceneMasterColor->_b * material->_diffuse._b * 255.0f;
+	float alphaValue = api->_sceneMasterColor->_a * material->_opacity * 255.0f;
 
 	if (alphaValue < 0.0f) {
 		alphaValue = 0.0f;
@@ -3651,11 +3560,11 @@ int RenderInterface::drawParticleQuads(Mesh *mesh, Material *material, int first
 
 	int32 alpha = (int32)(int64)alphaValue;
 
-	if ((material->flagsB & 0x400) != 0) {
+	if ((material->_flagsB & 0x400) != 0) {
 		float fade = 0.0f;
-		float depth = (&mesh->maxZ.x)[mesh->currentPass];
-		float nearDistance = material->distanceNear;
-		float farDistance = material->distanceFar;
+		float depth = (&mesh->_maxZ._x)[mesh->_currentPass];
+		float nearDistance = material->_distanceNear;
+		float farDistance = material->_distanceFar;
 
 		if (depth > nearDistance) {
 			if (depth < farDistance) {
@@ -3665,21 +3574,21 @@ int RenderInterface::drawParticleQuads(Mesh *mesh, Material *material, int first
 			fade = 1.0f;
 		}
 
-		alpha = (int32)(int64)(fade * material->opacity * 255.0f);
+		alpha = (int32)(int64)(fade * material->_opacity * 255.0f);
 	}
 
 	const int firstIndices[3] = { 0, 1, 2 };
 	const int secondIndices[3] = { 0, 2, 3 };
-	float halfWidth = material->particleParamA * current->projScaleX * current->farDepth;
-	float negativeHeight = -(material->particleParamB * current->projScaleY * current->farDepth);
+	float halfWidth = material->_particleParamA * current->_projScaleX * current->_farDepth;
+	float negativeHeight = -(material->_particleParamB * current->_projScaleY * current->_farDepth);
 	float uvFirst[6] = { 9.999999747378752e-05f, 9.999999747378752e-05f, 9.999999747378752e-05f, 0.9998999834060669f, 0.9998999834060669f, 0.9998999834060669f };
 	float uvSecond[6] = { 9.999999747378752e-05f, 9.999999747378752e-05f, 0.9998999834060669f, 0.9998999834060669f, 0.9998999834060669f, 9.999999747378752e-05f };
 
 	if (texture) {
-		uint32 textureFlags = texture->flags;
+		uint32 textureFlags = texture->_flags;
 
 		if ((textureFlags & 0xC0000) != 0) {
-			float scaledRotation = (float)((double)texture->rotationAngle * 3.141592653589793);
+			float scaledRotation = (float)((double)texture->_rotationAngle * 3.141592653589793);
 			double radians = (double)(float)((double)scaledRotation * 0.005555555555555556);
 			float sine = (float)sin(radians);
 			double cosine = cos(radians);
@@ -3688,28 +3597,28 @@ int RenderInterface::drawParticleQuads(Mesh *mesh, Material *material, int first
 				float *pair = i < 3 ? &uvFirst[2 * i] : &uvSecond[2 * (i - 3)];
 
 				if ((textureFlags & 0x80000) != 0) {
-					float offsetU = pair[0] - texture->pivotU;
-					float offsetV = pair[1] - texture->pivotV;
+					float offsetU = pair[0] - texture->_pivotU;
+					float offsetV = pair[1] - texture->_pivotV;
 					float cosineU = (float)((double)offsetU * cosine);
 					float cosineV = (float)((double)offsetV * cosine);
 
-					pair[0] = cosineU - offsetV * sine + texture->pivotU;
-					pair[1] = cosineV + offsetU * sine + texture->pivotV;
+					pair[0] = cosineU - offsetV * sine + texture->_pivotU;
+					pair[1] = cosineV + offsetU * sine + texture->_pivotV;
 				}
 
 				if ((textureFlags & 0x40000) != 0) {
-					pair[0] = texture->offsetU + pair[0];
-					pair[1] = texture->offsetV + pair[1];
+					pair[0] = texture->_offsetU + pair[0];
+					pair[1] = texture->_offsetV + pair[1];
 				}
 			}
 		}
 	}
 
-	HwScreenVertex *projected = RenderInterface::lockVertexBuffer(renderMesh->vertexBuffer);
+	HwScreenVertex *projected = RenderInterface::lockVertexBuffer(renderMesh->_vertexBuffer);
 	int32 slot = 0;
 
-	for (int32 i = 0; i < mesh->vertexCount; i++) {
-		float *accumulators = &mesh->lightAccumulators[4 * i];
+	for (int32 i = 0; i < mesh->_vertexCount; i++) {
+		float *accumulators = &mesh->_lightAccumulators[4 * i];
 		int64 lightRed = (int64)(red * accumulators[0]);
 		int64 lightGreen = (int64)(green * accumulators[1]);
 		int64 lightBlue = (int64)(blue * accumulators[2]);
@@ -3728,13 +3637,13 @@ int RenderInterface::drawParticleQuads(Mesh *mesh, Material *material, int first
 		corners[3][0] = corners[2][0];
 		corners[3][1] = corners[0][1];
 
-		for (int c = 0; c < 4; c++) {
-			corners[c][2] = projected[i].z;
-			corners[c][3] = projected[i].rhw;
+		for (int corner = 0; corner < 4; corner++) {
+			corners[corner][2] = projected[i].z;
+			corners[corner][3] = projected[i].rhw;
 		}
 
 		if (slot + 9 > globals->vertexCapacity) {
-			::warning("RenderInterface::drawParticleQuads(): vertex buffer too small");
+			warning("RenderInterface::drawParticleQuads(): vertex buffer too small");
 			break;
 		}
 
@@ -3771,11 +3680,11 @@ int RenderInterface::drawParticleQuads(Mesh *mesh, Material *material, int first
 		globals->vertexWriteIndex = slot;
 	}
 
-	RenderInterface::unlockVertexBuffer(renderMesh->vertexBuffer);
+	RenderInterface::unlockVertexBuffer(renderMesh->_vertexBuffer);
 
-	int result = api->displayDevice->renderDevice->drawPrimitive(kHwTriangleList, vertexBuffer, globals->vertexWriteIndex + 3, 1);
+	int result = api->_displayDevice->_renderDevice->drawPrimitive(kHwTriangleList, vertexBuffer, globals->vertexWriteIndex + 3, 1);
 
-	if ((material->flagsB & 0x20) != 0) {
+	if ((material->_flagsB & 0x20) != 0) {
 		return invokeMaterialCallbacks(mesh, material, first, count);
 	}
 

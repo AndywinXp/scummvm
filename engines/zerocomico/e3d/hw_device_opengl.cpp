@@ -182,16 +182,16 @@ void OpenGlTexture::releaseName() {
 }
 
 void OpenGlTexture::upload() {
-	Common::Array<uint8> pixels((uint32)(width * height * 4));
+	Common::Array<uint8> pixels((uint32)(_width * _height * 4));
 
 	convertToRgba(&pixels[0]);
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
 
 	if (!_allocated) {
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, &pixels[0]);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, _width, _height, 0, GL_RGBA, GL_UNSIGNED_BYTE, &pixels[0]);
 		_allocated = true;
 	} else {
-		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, &pixels[0]);
+		glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, _width, _height, GL_RGBA, GL_UNSIGNED_BYTE, &pixels[0]);
 	}
 
 	_uploadedVersion = _version;

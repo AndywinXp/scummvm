@@ -43,7 +43,7 @@ SoundSample::~SoundSample() {
 SoundChannel::SoundChannel()
 	: _sample(nullptr), _index(0), _handle(0), _generation(1), _bus(kSoundBusSfx), _requestedVolume(255),
 	  _volume(255), _requestedFrequency(SoundDriver::kMixRate), _frequency(SoundDriver::kMixRate),
-	  _requestedPan(128), _pan(128), _priority(0), _reserved(false), _position(0), _fraction(0),
+	  _requestedPan(128), _pan(128), _priority(0), _reservedByStream(false), _position(0), _fraction(0),
 	  _stepInteger(1), _stepFraction(0), _gainLeft(0), _gainRight(0), _rampTargetLeft(0),
 	  _rampTargetRight(0), _mixedLeft(0), _mixedRight(0), _rampStepLeft(0.0f), _rampStepRight(0.0f),
 	  _rampRemaining(0) {
@@ -473,7 +473,7 @@ SoundChannel *SoundDriver::allocateChannel(int priority) {
 	for (int scanned = first; scanned <= last; scanned++) {
 		SoundChannel *candidate = &_channels[cursor];
 
-		if (!candidate->_reserved) {
+		if (!candidate->_reservedByStream) {
 			if (candidate->_sample == nullptr) {
 				chosen = cursor;
 				bestPriority = 0;
@@ -685,7 +685,7 @@ int SoundDriver::playStream(SoundSample *stream, int bus) {
 
 	SoundChannel *channel = resolveHandle(handle);
 
-	channel->_reserved = true;
+	channel->_reservedByStream = true;
 	stream->_streamPlaying = true;
 	stream->_streamHandle = handle;
 	stream->_streamChannel = channel->_index;
@@ -704,7 +704,7 @@ bool SoundDriver::stopStreamInternal(SoundSample *stream) {
 	}
 
 	if (stream->_streamChannel >= 0 && stream->_streamChannel < _channelCount) {
-		_channels[stream->_streamChannel]._reserved = false;
+		_channels[stream->_streamChannel]._reservedByStream = false;
 	}
 
 	stream->_streamPlaying = false;

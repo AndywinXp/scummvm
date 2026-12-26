@@ -32,12 +32,7 @@ public:
 
 	GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &target) const override;
 
-	/**
-	 * Determine whether the engine supports the specified MetaEngine feature.
-	 *
-	 * Used by e.g. the launcher to determine whether to enable the Load button.
-	 */
-	bool hasFeature(MetaEngineFeature f) const override;
+	bool hasFeature(MetaEngineFeature feature) const override;
 
 	Common::KeymapArray initKeymaps(const char *target) const override;
 

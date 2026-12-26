@@ -48,12 +48,13 @@ typedef ScriptInstruction *(*ScriptHandler)(ScriptCode *script, ScriptInstructio
 
 class NamedNode {
 public:
-	char name[32];
-	void *payload;
-	NamedNode *prev;
-	NamedNode *next;
+	char _name[32];
+	void *_payload;
+	NamedNode *_prev;
+	NamedNode *_next;
 
 	NamedNode();
+	virtual ~NamedNode() {}
 	void setName(const char *source);
 	static const char *namePrefix(const char *name);
 	static char *nameAfterPrefix(char *name);
@@ -61,11 +62,9 @@ public:
 
 class NamedList {
 public:
-	int32 count;
-	int unk4;
-	NamedNode *first;
-	NamedNode *last;
-	void *buffer;
+	int32 _count;
+	NamedNode *_first;
+	NamedNode *_last;
 
 	NamedList();
 	void clear();
@@ -84,67 +83,67 @@ union ScriptSlot {
 
 class ScriptInstructionArg {
 public:
-	ScriptSlot primary;
-	ScriptSlot secondary;
+	ScriptSlot _primary;
+	ScriptSlot _secondary;
 
 	float getNumber() const;
 	void setNumber(float value) const;
 	ScriptVariable *getVariable() const;
 
 	char *getString() const {
-		return static_cast<char *>(primary.pointer);
+		return static_cast<char *>(_primary.pointer);
 	}
 
 	Character *getCharacter() const {
-		return static_cast<Character *>(primary.pointer);
+		return static_cast<Character *>(_primary.pointer);
 	}
 
 	Entity *getEntity() const {
-		return static_cast<Entity *>(primary.pointer);
+		return static_cast<Entity *>(_primary.pointer);
 	}
 
 	Room *getRoom() const {
-		return static_cast<Room *>(primary.pointer);
+		return static_cast<Room *>(_primary.pointer);
 	}
 
 	GameObject *getObject() const {
-		return static_cast<GameObject *>(primary.pointer);
+		return static_cast<GameObject *>(_primary.pointer);
 	}
 
 	Sound *getSample() const {
-		return static_cast<Sound *>(primary.pointer);
+		return static_cast<Sound *>(_primary.pointer);
 	}
 
 	ScriptInstruction *getLabel() const {
-		return static_cast<ScriptInstruction *>(primary.pointer);
+		return static_cast<ScriptInstruction *>(_primary.pointer);
 	}
 
 	ScriptArray *getArray() const {
-		return static_cast<ScriptArray *>(primary.pointer);
+		return static_cast<ScriptArray *>(_primary.pointer);
 	}
 
 	uint8 *getKey() const {
-		return static_cast<uint8 *>(primary.pointer);
+		return static_cast<uint8 *>(_primary.pointer);
 	}
 
 	int32 getInteger() const {
-		return primary.integer;
+		return _primary.integer;
 	}
 
 	float getFloat() const {
-		return primary.number;
+		return _primary.number;
 	}
 };
 
 class ScriptInstruction {
 public:
-	ScriptCommand *command;
-	Character *character;
-	World *world;
-	ScriptCode *script;
-	ScriptInstructionArg args[8];
-	ScriptInstruction *prev;
-	ScriptInstruction *next;
+	ScriptCommand *_command;
+	Character *_character;
+	World *_world;
+	ScriptCode *_script;
+	ScriptInstructionArg _args[8];
+	ScriptInstruction *_prev;
+	ScriptInstruction *_next;
 
 	ScriptInstruction();
 	~ScriptInstruction();
@@ -158,16 +157,17 @@ public:
 		kWaitIdle = -2000
 	};
 
-	ScriptInstruction *first;
-	ScriptInstruction *last;
-	ScriptInstruction *current;
-	Entity *lastEntity;
-	Character *dialogCharacter;
-	Film *film;
-	int waitCounter;
-	char *sourceText;
-	int compileId;
-	int type;
+	ZeroComicoEngine *_engine;
+	ScriptInstruction *_first;
+	ScriptInstruction *_last;
+	ScriptInstruction *_current;
+	Entity *_lastEntity;
+	Character *_dialogCharacter;
+	Film *_film;
+	int _waitCounter;
+	char *_sourceText;
+	int _compileId;
+	int _type;
 
 	ScriptCode();
 	~ScriptCode();
@@ -180,16 +180,17 @@ public:
 
 class ScriptCommand {
 public:
-	int blockFlag;
-	const char *name;
-	const char *signature;
-	const char *extraText;
-	ScriptCommand *next;
-	ScriptHandler handler;
+	ZeroComicoEngine *_engine;
+	int _blockFlag;
+	const char *_name;
+	const char *_signature;
+	const char *_extraText;
+	ScriptCommand *_next;
+	ScriptHandler _handler;
 
 	ScriptCommand();
 	ScriptCommand(const char *name, const char *signature, ScriptHandler handler, int blockFlag, const char *extraText);
-	static int compareByName(const void *a, const void *b);
+	static int compareByName(const void *firstEntry, const void *secondEntry);
 	int compileArguments(TextStream *stream, World *world, Character *character, ScriptInstruction *instr, ScriptCode *script);
 	int resolveArguments(World *world, Character *character, ScriptInstruction *instr, ScriptCode *script);
 	static void registerSayText(ScriptInstruction *instr, char *characterName, char *text);
@@ -197,7 +198,7 @@ public:
 
 class ScriptVariable : public NamedNode {
 public:
-	float value;
+	float _value;
 
 	ScriptVariable();
 	void set(const char *source, float newValue);
@@ -205,11 +206,11 @@ public:
 
 class ScriptArray : public NamedNode {
 public:
-	int32 count;
-	ScriptVariable *elements;
+	int32 _count;
+	ScriptVariable *_elements;
 
 	ScriptArray(const char *source, int32 elementCount);
-	~ScriptArray();
+	~ScriptArray() override;
 };
 
 class GenericArray : public NamedNode {
@@ -218,8 +219,8 @@ public:
 		kMaxValues = 2048
 	};
 
-	int32 count;
-	int32 values[kMaxValues];
+	int32 _count;
+	int32 _values[kMaxValues];
 
 	GenericArray(const char *source);
 };
@@ -235,55 +236,55 @@ public:
 		kMenuSlideTextSize = 136
 	};
 
-	ZeroComicoEngine *engine;
-	ScriptCommand *commandListHead;
-	ScriptCommand *commandTable[kMaxCommands];
-	int32 commandCount;
-	int commandsSorted;
-	int compileId;
-	ScriptCode *compileIdTable[kMaxCompileIds];
-	char *scriptTextBuffer;
-	int32 scriptTextBufferSize;
-	ScriptInstruction *normalThreads[kMaxThreads];
-	ScriptInstruction *renderThreads[kMaxThreads];
-	ScriptInstruction *triggerThreads[kMaxThreads];
-	NamedList pendingScriptList;
-	ScriptVariable globalVariable1;
-	ScriptVariable globalVariable2;
-	int compileStateA;
-	int compileStateB;
-	AnimSet *lastResolvedAnimSet;
-	char namePrefixBuffer[kNamePrefixBufferSize];
+	ZeroComicoEngine *_engine;
+	ScriptCommand *_commandListHead;
+	ScriptCommand *_commandTable[kMaxCommands];
+	int32 _commandCount;
+	int _commandsSorted;
+	int _compileId;
+	ScriptCode *_compileIdTable[kMaxCompileIds];
+	char *_scriptTextBuffer;
+	int32 _scriptTextBufferSize;
+	ScriptInstruction *_normalThreads[kMaxThreads];
+	ScriptInstruction *_renderThreads[kMaxThreads];
+	ScriptInstruction *_triggerThreads[kMaxThreads];
+	NamedList _pendingScriptList;
+	ScriptVariable _globalVariable1;
+	ScriptVariable _globalVariable2;
+	int _compileStateA;
+	int _compileStateB;
+	AnimSet *_lastResolvedAnimSet;
+	char _namePrefixBuffer[kNamePrefixBufferSize];
 
-	int condition;
-	int prevCondition;
-	int conditionMode;
-	GameObject *takeObjectFirst;
-	GameObject *takeObjectSecond;
-	int takeState;
-	int chplaceCutStarted;
-	int savedCameraMode;
-	int portalsEnabledBeforeOff;
-	int portalsEnabledReserved;
-	int executReserved;
-	Layer *mapCursorOverlay;
-	float mapCursorOriginOffsetX;
-	float mapCursorOriginOffsetY;
-	GameImage *fixedImageObject;
-	float menuX;
-	float menuY;
-	float menuLineStep;
-	int menuTextColor;
-	int menuNormalColor;
-	int menuSelectedColor;
-	char menuSlideEmptyText[kMenuSlideTextSize];
-	char emptySlotText[kEmptySlotTextSize];
-	Layer *snapshotOverlayLayer;
-	Layer *screenOverlayLayer;
-	Layer *slotTextureLayer;
-	Layer *noSaveOverlayLayer;
-	Layer *optionsOverlayLayer;
-	int playCdFilmFrameDrawn;
+	int _condition;
+	int _prevCondition;
+	int _conditionMode;
+	GameObject *_takeObjectFirst;
+	GameObject *_takeObjectSecond;
+	int _takeState;
+	int _chplaceCutStarted;
+	int _savedCameraMode;
+	int _portalsEnabledBeforeOff;
+	int _portalsEnabledReserved;
+	int _executReserved;
+	Layer *_mapCursorOverlay;
+	float _mapCursorOriginOffsetX;
+	float _mapCursorOriginOffsetY;
+	GameImage *_fixedImageObject;
+	float _menuX;
+	float _menuY;
+	float _menuLineStep;
+	int _menuTextColor;
+	int _menuNormalColor;
+	int _menuSelectedColor;
+	char _menuSlideEmptyText[kMenuSlideTextSize];
+	char _emptySlotText[kEmptySlotTextSize];
+	Layer *_snapshotOverlayLayer;
+	Layer *_screenOverlayLayer;
+	Layer *_slotTextureLayer;
+	Layer *_noSaveOverlayLayer;
+	Layer *_optionsOverlayLayer;
+	int _playCdFilmFrameDrawn;
 
 	ScriptEngine(ZeroComicoEngine *engine);
 	~ScriptEngine();
@@ -300,11 +301,11 @@ public:
 class ScriptCommands {
 public:
 	static ScriptInstruction *skipBlock(ScriptInstruction *instr);
-	static bool bindMenuLayers();
+	static bool bindMenuLayers(ScriptCode *script);
 
 	static void registerCmdTest();
 	static ScriptInstruction *cmdTest(ScriptCode *script, ScriptInstruction *instr);
-	static void combineCondition();
+	static void combineCondition(ScriptCode *script);
 	static void registerCmdTestEq();
 	static ScriptInstruction *cmdTestEq(ScriptCode *script, ScriptInstruction *instr);
 	static void registerCmdTestNotEq();

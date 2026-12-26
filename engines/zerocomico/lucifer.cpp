@@ -35,16 +35,12 @@
 
 namespace ZeroComico {
 
-namespace {
+static const int kEntityKindCamera = 1;
+static const int kEntityKindLight = 2;
+static const int kEntityKindMesh = 3;
+static const int kEntityKindTarget = 4;
 
-const int kEntityKindCamera = 1;
-const int kEntityKindLight = 2;
-const int kEntityKindMesh = 3;
-const int kEntityKindTarget = 4;
-
-const uint32 kMeshFlagSkinBone = 0x20000;
-
-} // End of anonymous namespace
+static const uint32 kMeshFlagSkinBone = 0x20000;
 
 bool WordReader::readWord(Common::SeekableReadStream *stream, char *buffer, int32 capacity) {
 	int32 length = 0;
@@ -92,21 +88,21 @@ bool WordReader::readDouble(Common::SeekableReadStream *stream, double *value) {
 }
 
 Point2::Point2(double newX, double newY) {
-	x = newX;
-	y = newY;
+	_x = newX;
+	_y = newY;
 }
 
 Point2::Point2() {
-	x = 0.0;
-	y = 0.0;
+	_x = 0.0;
+	_y = 0.0;
 }
 
 Segment2::Segment2(Point2 *first, Point2 *second) {
-	start.x = first->x;
-	start.y = first->y;
-	end = *second;
-	normal.x = 0.0;
-	normal.y = 0.0;
+	_start._x = first->_x;
+	_start._y = first->_y;
+	_end = *second;
+	_normal._x = 0.0;
+	_normal._y = 0.0;
 }
 
 Segment2::Segment2(Segment2 *other) {
@@ -114,32 +110,32 @@ Segment2::Segment2(Segment2 *other) {
 }
 
 Segment2::Segment2() {
-	normal.x = 0.0;
-	normal.y = 0.0;
+	_normal._x = 0.0;
+	_normal._y = 0.0;
 }
 
 void Segment2::computeNormal() {
-	normal.x = (float)(end.y - start.y);
-	normal.y = (float)(start.x - end.x);
+	_normal._x = (float)(_end._y - _start._y);
+	_normal._y = (float)(_start._x - _end._x);
 
-	float normalXSquared = (float)(normal.x * normal.x);
-	float normalYSquared = (float)(normal.y * normal.y);
+	float normalXSquared = (float)(_normal._x * _normal._x);
+	float normalYSquared = (float)(_normal._y * _normal._y);
 	double magnitude = sqrtf(normalXSquared + normalYSquared);
 
 	if (magnitude != 0.0) {
 		double scaleFactor = (float)(1000.0 / magnitude);
 
-		normal.x = (float)(scaleFactor * normal.x);
-		normal.y = (float)(scaleFactor * normal.y);
+		_normal._x = (float)(scaleFactor * _normal._x);
+		_normal._y = (float)(scaleFactor * _normal._y);
 	}
 }
 
 Point2 *Segment2::pointAt(Point2 *result, double parameter) {
-	float offsetY = (float)(end.y - start.y);
+	float offsetY = (float)(_end._y - _start._y);
 	float scaledY = (float)(offsetY * parameter);
-	float offsetX = (float)(end.x - start.x);
+	float offsetX = (float)(_end._x - _start._x);
 	float scaledX = (float)(offsetX * parameter);
-	Point2 point((float)(scaledX + start.x), (float)(scaledY + start.y));
+	Point2 point((float)(scaledX + _start._x), (float)(scaledY + _start._y));
 
 	*result = point;
 
@@ -147,8 +143,8 @@ Point2 *Segment2::pointAt(Point2 *result, double parameter) {
 }
 
 double Segment2::length() {
-	double deltaX = (float)(end.x - start.x);
-	double deltaY = (float)(end.y - start.y);
+	double deltaX = (float)(_end._x - _start._x);
+	double deltaY = (float)(_end._y - _start._y);
 	float squaredX = (float)(deltaX * deltaX);
 	float squaredY = (float)(deltaY * deltaY);
 
@@ -156,18 +152,18 @@ double Segment2::length() {
 }
 
 double Segment2::intersectParam(Segment2 *other, int *parallelFree, int *ahead, double epsilon) {
-	double lengthX = (float)(end.x - start.x);
-	double lengthY = (float)(end.y - start.y);
-	double deltaX = (float)(start.x - other->start.x);
-	double deltaY = (float)(start.y - other->start.y);
-	float lengthXDot = (float)(lengthX * other->normal.x);
-	float lengthYDot = (float)(lengthY * other->normal.y);
+	double lengthX = (float)(_end._x - _start._x);
+	double lengthY = (float)(_end._y - _start._y);
+	double deltaX = (float)(_start._x - other->_start._x);
+	double deltaY = (float)(_start._y - other->_start._y);
+	float lengthXDot = (float)(lengthX * other->_normal._x);
+	float lengthYDot = (float)(lengthY * other->_normal._y);
 	double denominator = -(float)(lengthXDot + lengthYDot);
 
 	*parallelFree = fabs(denominator) > epsilon;
 
-	float deltaXDot = (float)(deltaX * other->normal.x);
-	float deltaYDot = (float)(deltaY * other->normal.y);
+	float deltaXDot = (float)(deltaX * other->_normal._x);
+	float deltaYDot = (float)(deltaY * other->_normal._y);
 	double numerator = (float)(deltaXDot + deltaYDot);
 
 	if (ahead) {
@@ -186,10 +182,10 @@ bool Segment2::isFront(Point2 *point, double epsilon) {
 }
 
 int Segment2::classifyPoint(Point2 *point, double epsilon) {
-	double offsetX = (float)(point->x - start.x);
-	double offsetY = (float)(point->y - start.y);
-	float distanceX = (float)(offsetX * normal.x);
-	float distanceY = (float)(offsetY * normal.y);
+	double offsetX = (float)(point->_x - _start._x);
+	double offsetY = (float)(point->_y - _start._y);
+	float distanceX = (float)(offsetX * _normal._x);
+	float distanceY = (float)(offsetY * _normal._y);
 	double distance = (float)(distanceX + distanceY);
 
 	if (distance > epsilon) {
@@ -204,8 +200,8 @@ int Segment2::classifyPoint(Point2 *point, double epsilon) {
 }
 
 int Segment2::classifySegment(Segment2 *other, double epsilon) {
-	int first = classifyPoint(&other->start, epsilon);
-	int second = classifyPoint(&other->end, epsilon);
+	int first = classifyPoint(&other->_start, epsilon);
+	int second = classifyPoint(&other->_end, epsilon);
 
 	if (first == second) {
 		switch (first) {
@@ -265,11 +261,11 @@ int Polygon2::readText(Common::SeekableReadStream *stream, Polygon2 *polygon) {
 		Point2 point;
 
 		if (WordReader::readWord(stream, word, sizeof(word))) {
-			point.x = strtod(word, nullptr);
+			point._x = strtod(word, nullptr);
 		}
 
 		if (WordReader::readWord(stream, word, sizeof(word))) {
-			point.y = strtod(word, nullptr);
+			point._y = strtod(word, nullptr);
 		}
 
 		polygon->push_back(point);
@@ -279,46 +275,46 @@ int Polygon2::readText(Common::SeekableReadStream *stream, Polygon2 *polygon) {
 }
 
 Vec3::Vec3() {
-	x = 0.0f;
-	y = 0.0f;
-	z = 0.0f;
+	_x = 0.0f;
+	_y = 0.0f;
+	_z = 0.0f;
 }
 
 Vec3::Vec3(float newX, float newY, float newZ) {
-	x = newX;
-	y = newY;
-	z = newZ;
+	_x = newX;
+	_y = newY;
+	_z = newZ;
 }
 
-Vec3 *Vec3::normalize(Vec3 *result, const Vec3 *v) {
-	float magnitude = (float)length(v);
+Vec3 *Vec3::normalize(Vec3 *result, const Vec3 *source) {
+	float magnitude = (float)length(source);
 	Vec3 zero(0.0f, 0.0f, 0.0f);
 
 	if (magnitude == 0.0f) {
 		*result = zero;
 	} else {
-		float k = 1.0f / magnitude;
+		float inverseMagnitude = 1.0f / magnitude;
 		Vec3 scaled;
 
-		scale(&scaled, v, k);
+		scale(&scaled, source, inverseMagnitude);
 		*result = scaled;
 	}
 
 	return result;
 }
 
-Vec3 *Vec3::scale(Vec3 *result, const Vec3 *v, float k) {
-	float newZ = k * v->z;
-	float newY = k * v->y;
-	float newX = k * v->x;
+Vec3 *Vec3::scale(Vec3 *result, const Vec3 *source, float factor) {
+	float newZ = factor * source->_z;
+	float newY = factor * source->_y;
+	float newX = factor * source->_x;
 
 	*result = Vec3(newX, newY, newZ);
 
 	return result;
 }
 
-double Vec3::length(const Vec3 *v) {
-	float squared = lengthSquared(v);
+double Vec3::length(const Vec3 *vector) {
+	float squared = lengthSquared(vector);
 
 	if (squared == 0.0f) {
 		return 0.0;
@@ -327,28 +323,28 @@ double Vec3::length(const Vec3 *v) {
 	return sqrtf(squared);
 }
 
-float Vec3::lengthSquared(const Vec3 *v) {
-	return v->x * v->x + v->y * v->y + v->z * v->z;
+float Vec3::lengthSquared(const Vec3 *vector) {
+	return vector->_x * vector->_x + vector->_y * vector->_y + vector->_z * vector->_z;
 }
 
-float Vec3::dot(const Vec3 *a, const Vec3 *b) {
-	return a->x * b->x + a->y * b->y + a->z * b->z;
+float Vec3::dot(const Vec3 *first, const Vec3 *second) {
+	return first->_x * second->_x + first->_y * second->_y + first->_z * second->_z;
 }
 
-Vec3 *Vec3::subtract(Vec3 *result, const Vec3 *a, const Vec3 *b) {
-	float newZ = a->z - b->z;
-	float newY = a->y - b->y;
-	float newX = a->x - b->x;
+Vec3 *Vec3::subtract(Vec3 *result, const Vec3 *minuend, const Vec3 *subtrahend) {
+	float newZ = minuend->_z - subtrahend->_z;
+	float newY = minuend->_y - subtrahend->_y;
+	float newX = minuend->_x - subtrahend->_x;
 
 	*result = Vec3(newX, newY, newZ);
 
 	return result;
 }
 
-Vec3 *Vec3::scale(Vec3 *result, float k, const Vec3 *v) {
-	float newZ = k * v->z;
-	float newY = k * v->y;
-	float newX = k * v->x;
+Vec3 *Vec3::scale(Vec3 *result, float factor, const Vec3 *source) {
+	float newZ = factor * source->_z;
+	float newY = factor * source->_y;
+	float newX = factor * source->_x;
 
 	*result = Vec3(newX, newY, newZ);
 
@@ -356,67 +352,67 @@ Vec3 *Vec3::scale(Vec3 *result, float k, const Vec3 *v) {
 }
 
 char *Vec3::toString() {
-	char *buffer = g_engine->vec3TextBuffer;
+	char *buffer = g_engine->_vec3TextBuffer;
 
-	snprintf(buffer, sizeof(g_engine->vec3TextBuffer), "%.4f,%.4f,%.4f", (double)x, (double)y, (double)z);
+	snprintf(buffer, sizeof(g_engine->_vec3TextBuffer), "%.4f,%.4f,%.4f", (double)_x, (double)_y, (double)_z);
 
 	return buffer;
 }
 
 Vec3 *Vec3::addAssign(Vec3 *other) {
-	x = x + other->x;
-	y = y + other->y;
-	z = z + other->z;
+	_x = _x + other->_x;
+	_y = _y + other->_y;
+	_z = _z + other->_z;
 
 	return this;
 }
 
-Vec3 *Vec3::add(Vec3 *result, Vec3 *a, Vec3 *b) {
-	float newZ = a->z + b->z;
-	float newY = a->y + b->y;
-	float newX = a->x + b->x;
+Vec3 *Vec3::add(Vec3 *result, Vec3 *first, Vec3 *second) {
+	float newZ = first->_z + second->_z;
+	float newY = first->_y + second->_y;
+	float newX = first->_x + second->_x;
 
 	*result = Vec3(newX, newY, newZ);
 
 	return result;
 }
 
-Vec3 *Vec3::cross(Vec3 *result, Vec3 *a, Vec3 *b) {
-	float newZ = a->x * b->y - a->y * b->x;
-	float newY = a->z * b->x - a->x * b->z;
-	float newX = a->y * b->z - a->z * b->y;
+Vec3 *Vec3::cross(Vec3 *result, Vec3 *first, Vec3 *second) {
+	float newZ = first->_x * second->_y - first->_y * second->_x;
+	float newY = first->_z * second->_x - first->_x * second->_z;
+	float newX = first->_y * second->_z - first->_z * second->_y;
 
 	*result = Vec3(newX, newY, newZ);
 
 	return result;
 }
 
-float Vec3::distance(Vec3 *b, Vec3 *a) {
+float Vec3::distance(Vec3 *first, Vec3 *second) {
 	Vec3 difference;
 
-	subtract(&difference, a, b);
+	subtract(&difference, second, first);
 
 	return (float)length(&difference);
 }
 
-Vec3 *Vec3::divideAssign(float k) {
-	x = x / k;
-	y = y / k;
-	z = z / k;
+Vec3 *Vec3::divideAssign(float divisor) {
+	_x = _x / divisor;
+	_y = _y / divisor;
+	_z = _z / divisor;
 
 	return this;
 }
 
 int Vec3::equals(float *other) {
-	return other[0] == x && other[1] == y && other[2] == z;
+	return other[0] == _x && other[1] == _y && other[2] == _z;
 }
 
 float *Vec3::multiplyComponents(float *factors) {
-	x = x * factors[0];
-	y = y * factors[1];
-	z = z * factors[2];
+	_x = _x * factors[0];
+	_y = _y * factors[1];
+	_z = _z * factors[2];
 
-	return &x;
+	return &_x;
 }
 
 float *Vec3::divide(float *result, const float *source, float divisor) {
@@ -430,7 +426,7 @@ float *Vec3::divide(float *result, const float *source, float divisor) {
 }
 
 double Vec3::length() {
-	float squared = x * x + y * y + z * z;
+	float squared = _x * _x + _y * _y + _z * _z;
 
 	if (squared == 0.0f) {
 		return 0.0;
@@ -440,47 +436,47 @@ double Vec3::length() {
 }
 
 float *Vec3::subtract(Vec3 *result, Vec3 *other) {
-	float newX = x - other->x;
-	float newY = y - other->y;
-	float newZ = z - other->z;
+	float newX = _x - other->_x;
+	float newY = _y - other->_y;
+	float newZ = _z - other->_z;
 
-	result->x = newX;
-	result->y = newY;
-	result->z = newZ;
+	result->_x = newX;
+	result->_y = newY;
+	result->_z = newZ;
 
-	return &result->x;
+	return &result->_x;
 }
 
 float *Vec3::transform(Vec3 *result, Matrix3 *matrix) {
-	float newX = matrix->m[2] * z + matrix->m[1] * y + matrix->m[0] * x;
-	float newY = matrix->m[5] * z + matrix->m[3] * x + matrix->m[4] * y;
-	float newZ = matrix->m[8] * z + matrix->m[6] * x + matrix->m[7] * y;
+	float newX = matrix->_m[2] * _z + matrix->_m[1] * _y + matrix->_m[0] * _x;
+	float newY = matrix->_m[5] * _z + matrix->_m[3] * _x + matrix->_m[4] * _y;
+	float newZ = matrix->_m[8] * _z + matrix->_m[6] * _x + matrix->_m[7] * _y;
 
-	result->x = newX;
-	result->y = newY;
-	result->z = newZ;
+	result->_x = newX;
+	result->_y = newY;
+	result->_z = newZ;
 
-	return &result->x;
+	return &result->_x;
 }
 
 float *Vec3::cross(Vec3 *result, Vec3 *other) {
-	float newX = y * other->z - z * other->y;
-	float newY = z * other->x - x * other->z;
-	float newZ = x * other->y - y * other->x;
+	float newX = _y * other->_z - _z * other->_y;
+	float newY = _z * other->_x - _x * other->_z;
+	float newZ = _x * other->_y - _y * other->_x;
 
-	result->x = newX;
-	result->y = newY;
-	result->z = newZ;
+	result->_x = newX;
+	result->_y = newY;
+	result->_z = newZ;
 
-	return &result->x;
+	return &result->_x;
 }
 
 double Vec3::dot(Vec3 *other) {
-	return other->z * z + other->y * y + other->x * x;
+	return other->_z * _z + other->_y * _y + other->_x * _x;
 }
 
 float *Vec3::normalizeSnapped(Vec3 *result) {
-	float squared = x * x + y * y + z * z;
+	float squared = _x * _x + _y * _y + _z * _z;
 	float inverse;
 
 	if (squared == 0.0f) {
@@ -493,9 +489,9 @@ float *Vec3::normalizeSnapped(Vec3 *result) {
 		}
 	}
 
-	float newX = inverse * x;
-	float newY = inverse * y;
-	float newZ = inverse * z;
+	float newX = inverse * _x;
+	float newY = inverse * _y;
+	float newZ = inverse * _z;
 
 	if (fabs(newX) == 1.0) {
 		newZ = 0.0f;
@@ -512,78 +508,78 @@ float *Vec3::normalizeSnapped(Vec3 *result) {
 		newX = 0.0f;
 	}
 
-	result->x = newX;
-	result->y = newY;
-	result->z = newZ;
+	result->_x = newX;
+	result->_y = newY;
+	result->_z = newZ;
 
-	return &result->x;
+	return &result->_x;
 }
 
 float *Vec3::transformByRows(Matrix3 *matrix, Vec3 *result) {
-	result->x = matrix->m[2] * z + matrix->m[1] * y + matrix->m[0] * x;
-	result->y = matrix->m[5] * z + matrix->m[3] * x + matrix->m[4] * y;
-	result->z = matrix->m[8] * z + matrix->m[6] * x + matrix->m[7] * y;
+	result->_x = matrix->_m[2] * _z + matrix->_m[1] * _y + matrix->_m[0] * _x;
+	result->_y = matrix->_m[5] * _z + matrix->_m[3] * _x + matrix->_m[4] * _y;
+	result->_z = matrix->_m[8] * _z + matrix->_m[6] * _x + matrix->_m[7] * _y;
 
-	return matrix->m;
+	return matrix->_m;
 }
 
 Vec3 *Matrix3::transform(Vec3 *result, const Vec3 *source) {
 	Vec3 transformed;
 
-	transformed.x = Vec3::dot(source, reinterpret_cast<const Vec3 *>(&m[0]));
-	transformed.y = Vec3::dot(source, reinterpret_cast<const Vec3 *>(&m[3]));
-	transformed.z = Vec3::dot(source, reinterpret_cast<const Vec3 *>(&m[6]));
+	transformed._x = Vec3::dot(source, reinterpret_cast<const Vec3 *>(&_m[0]));
+	transformed._y = Vec3::dot(source, reinterpret_cast<const Vec3 *>(&_m[3]));
+	transformed._z = Vec3::dot(source, reinterpret_cast<const Vec3 *>(&_m[6]));
 	*result = transformed;
 
 	return result;
 }
 
-int Matrix3::fromEuler(float angleA, float angleB, float angleC) {
-	double sinA = sin((double)angleA);
-	float cosA = (float)cos((double)angleA);
-	double sinB = sin((double)angleB);
-	float cosB = (float)cos((double)angleB);
-	double sinC = sin((double)angleC);
-	float cosC = (float)cos((double)angleC);
-	float sinCsinB = (float)(sinC * sinB);
-	float sinCcosB = (float)(sinC * cosB);
-	float cosCcosB = cosC * cosB;
+int Matrix3::fromEuler(float angleX, float angleY, float angleZ) {
+	double sinX = sin((double)angleX);
+	float cosX = (float)cos((double)angleX);
+	double sinY = sin((double)angleY);
+	float cosY = (float)cos((double)angleY);
+	double sinZ = sin((double)angleZ);
+	float cosZ = (float)cos((double)angleZ);
+	float sinZsinY = (float)(sinZ * sinY);
+	float sinZcosY = (float)(sinZ * cosY);
+	float cosZcosY = cosZ * cosY;
 
-	m[0] = (float)((float)(sinCsinB * sinA) + cosCcosB);
-	m[1] = (float)((float)((float)(sinB * sinA) * cosC) - sinCcosB);
-	m[2] = (float)(sinB * cosA);
-	m[3] = (float)(sinC * cosA);
-	m[4] = (float)(cosC * cosA);
-	m[5] = (float)-sinA;
-	m[6] = (float)((float)(sinCcosB * sinA) - (float)(cosC * sinB));
-	m[7] = (float)((float)(cosCcosB * sinA) + sinCsinB);
-	m[8] = cosB * cosA;
+	_m[0] = (float)((float)(sinZsinY * sinX) + cosZcosY);
+	_m[1] = (float)((float)((float)(sinY * sinX) * cosZ) - sinZcosY);
+	_m[2] = (float)(sinY * cosX);
+	_m[3] = (float)(sinZ * cosX);
+	_m[4] = (float)(cosZ * cosX);
+	_m[5] = (float)-sinX;
+	_m[6] = (float)((float)(sinZcosY * sinX) - (float)(cosZ * sinY));
+	_m[7] = (float)((float)(cosZcosY * sinX) + sinZsinY);
+	_m[8] = cosY * cosX;
 
 	return 0;
 }
 
-int Matrix3::multiply(Matrix3 *a, Matrix3 *b) {
+int Matrix3::multiply(Matrix3 *first, Matrix3 *second) {
 	float product[9];
 
-	product[0] = a->m[0] * b->m[0] + a->m[1] * b->m[3] + b->m[6] * a->m[2];
-	product[1] = a->m[1] * b->m[4] + b->m[7] * a->m[2] + b->m[1] * a->m[0];
-	product[2] = b->m[8] * a->m[2] + a->m[1] * b->m[5] + b->m[2] * a->m[0];
-	product[3] = a->m[3] * b->m[0] + b->m[6] * a->m[5] + a->m[4] * b->m[3];
-	product[4] = b->m[7] * a->m[5] + b->m[4] * a->m[4] + b->m[1] * a->m[3];
-	product[5] = b->m[8] * a->m[5] + b->m[5] * a->m[4] + b->m[2] * a->m[3];
-	product[6] = a->m[7] * b->m[3] + a->m[8] * b->m[6] + b->m[0] * a->m[6];
-	product[7] = a->m[8] * b->m[7] + a->m[7] * b->m[4] + b->m[1] * a->m[6];
-	product[8] = b->m[2] * a->m[6] + a->m[8] * b->m[8] + a->m[7] * b->m[5];
-	memcpy(m, product, sizeof(m));
+	product[0] = first->_m[0] * second->_m[0] + first->_m[1] * second->_m[3] + second->_m[6] * first->_m[2];
+	product[1] = first->_m[1] * second->_m[4] + second->_m[7] * first->_m[2] + second->_m[1] * first->_m[0];
+	product[2] = second->_m[8] * first->_m[2] + first->_m[1] * second->_m[5] + second->_m[2] * first->_m[0];
+	product[3] = first->_m[3] * second->_m[0] + second->_m[6] * first->_m[5] + first->_m[4] * second->_m[3];
+	product[4] = second->_m[7] * first->_m[5] + second->_m[4] * first->_m[4] + second->_m[1] * first->_m[3];
+	product[5] = second->_m[8] * first->_m[5] + second->_m[5] * first->_m[4] + second->_m[2] * first->_m[3];
+	product[6] = first->_m[7] * second->_m[3] + first->_m[8] * second->_m[6] + second->_m[0] * first->_m[6];
+	product[7] = first->_m[8] * second->_m[7] + first->_m[7] * second->_m[4] + second->_m[1] * first->_m[6];
+	product[8] = second->_m[2] * first->_m[6] + first->_m[8] * second->_m[8] + first->_m[7] * second->_m[5];
+	memcpy(_m, product, sizeof(_m));
 
 	return 0;
 }
 
-int Matrix3::setDiagonal(float a, float b, float c) {
-	memset(m, 0, sizeof(m));
-	m[0] = a;
-	m[4] = b;
-	m[8] = c;
+int Matrix3::setDiagonal(float scaleX, float scaleY, float scaleZ) {
+	memset(_m, 0, sizeof(_m));
+	_m[0] = scaleX;
+	_m[4] = scaleY;
+	_m[8] = scaleZ;
 
 	return 0;
 }
@@ -591,33 +587,33 @@ int Matrix3::setDiagonal(float a, float b, float c) {
 int Matrix3::transposeFrom(Matrix3 *source) {
 	float copy[9];
 
-	memcpy(copy, source->m, sizeof(copy));
-	m[0] = copy[0];
-	m[4] = copy[4];
-	m[8] = copy[8];
-	m[1] = copy[3];
-	m[3] = copy[1];
-	m[2] = copy[6];
-	m[6] = copy[2];
-	m[5] = copy[7];
-	m[7] = copy[5];
+	memcpy(copy, source->_m, sizeof(copy));
+	_m[0] = copy[0];
+	_m[4] = copy[4];
+	_m[8] = copy[8];
+	_m[1] = copy[3];
+	_m[3] = copy[1];
+	_m[2] = copy[6];
+	_m[6] = copy[2];
+	_m[5] = copy[7];
+	_m[7] = copy[5];
 
 	return 0;
 }
 
 void *Matrix3::getIdentity(void *destination) {
 	Vec3 scratch;
-	float *rowResult = reinterpret_cast<Vec3 *>(&m[0])->normalizeSnapped(&scratch);
+	float *rowResult = reinterpret_cast<Vec3 *>(&_m[0])->normalizeSnapped(&scratch);
 	float *output = static_cast<float *>(destination);
 
 	output[0] = rowResult[0];
 	output[1] = rowResult[1];
 	output[2] = rowResult[2];
-	rowResult = reinterpret_cast<Vec3 *>(&m[3])->normalizeSnapped(&scratch);
+	rowResult = reinterpret_cast<Vec3 *>(&_m[3])->normalizeSnapped(&scratch);
 	output[3] = rowResult[0];
 	output[4] = rowResult[1];
 	output[5] = rowResult[2];
-	rowResult = reinterpret_cast<Vec3 *>(&m[6])->normalizeSnapped(&scratch);
+	rowResult = reinterpret_cast<Vec3 *>(&_m[6])->normalizeSnapped(&scratch);
 	output[6] = rowResult[0];
 	output[7] = rowResult[1];
 	output[8] = rowResult[2];
@@ -628,54 +624,54 @@ void *Matrix3::getIdentity(void *destination) {
 float *Matrix3::multiplyTo(Matrix3 *destination, Matrix3 *other) {
 	float product[9];
 
-	product[0] = other->m[3] * m[1] + other->m[0] * m[0] + m[2] * other->m[6];
-	product[1] = other->m[4] * m[1] + other->m[7] * m[2] + other->m[1] * m[0];
-	product[2] = other->m[8] * m[2] + other->m[2] * m[0] + other->m[5] * m[1];
-	product[3] = other->m[3] * m[4] + m[3] * other->m[0] + other->m[6] * m[5];
-	product[4] = other->m[7] * m[5] + other->m[4] * m[4] + other->m[1] * m[3];
-	product[5] = other->m[8] * m[5] + other->m[5] * m[4] + other->m[2] * m[3];
-	product[6] = m[8] * other->m[6] + m[7] * other->m[3] + other->m[0] * m[6];
-	product[7] = m[8] * other->m[7] + m[7] * other->m[4] + other->m[1] * m[6];
-	product[8] = other->m[2] * m[6] + m[8] * other->m[8] + m[7] * other->m[5];
-	memcpy(destination->m, product, sizeof(destination->m));
+	product[0] = other->_m[3] * _m[1] + other->_m[0] * _m[0] + _m[2] * other->_m[6];
+	product[1] = other->_m[4] * _m[1] + other->_m[7] * _m[2] + other->_m[1] * _m[0];
+	product[2] = other->_m[8] * _m[2] + other->_m[2] * _m[0] + other->_m[5] * _m[1];
+	product[3] = other->_m[3] * _m[4] + _m[3] * other->_m[0] + other->_m[6] * _m[5];
+	product[4] = other->_m[7] * _m[5] + other->_m[4] * _m[4] + other->_m[1] * _m[3];
+	product[5] = other->_m[8] * _m[5] + other->_m[5] * _m[4] + other->_m[2] * _m[3];
+	product[6] = _m[8] * other->_m[6] + _m[7] * other->_m[3] + other->_m[0] * _m[6];
+	product[7] = _m[8] * other->_m[7] + _m[7] * other->_m[4] + other->_m[1] * _m[6];
+	product[8] = other->_m[2] * _m[6] + _m[8] * other->_m[8] + _m[7] * other->_m[5];
+	memcpy(destination->_m, product, sizeof(destination->_m));
 
-	return destination->m;
+	return destination->_m;
 }
 
 int Matrix3::setIdentity() {
-	m[0] = 1.0f;
-	m[1] = 0.0f;
-	m[2] = 0.0f;
-	m[3] = 0.0f;
-	m[4] = 1.0f;
-	m[5] = 0.0f;
-	m[6] = 0.0f;
-	m[7] = 0.0f;
-	m[8] = 1.0f;
+	_m[0] = 1.0f;
+	_m[1] = 0.0f;
+	_m[2] = 0.0f;
+	_m[3] = 0.0f;
+	_m[4] = 1.0f;
+	_m[5] = 0.0f;
+	_m[6] = 0.0f;
+	_m[7] = 0.0f;
+	_m[8] = 1.0f;
 
 	return 0;
 }
 
-int Matrix3::fromEulerXYZ(float angleA, float angleB, float angleC) {
-	double sinA = sin((double)angleA);
-	float cosA = (float)cos((double)angleA);
-	double sinB = sin((double)angleB);
-	float cosB = (float)cos((double)angleB);
-	double sinC = sin((double)angleC);
-	float cosC = (float)cos((double)angleC);
-	float sinCsinB = (float)(sinC * sinB);
-	float sinCcosB = (float)(sinC * cosB);
-	float cosCcosB = cosC * cosB;
+int Matrix3::fromEulerXYZ(float angleX, float angleY, float angleZ) {
+	double sinX = sin((double)angleX);
+	float cosX = (float)cos((double)angleX);
+	double sinY = sin((double)angleY);
+	float cosY = (float)cos((double)angleY);
+	double sinZ = sin((double)angleZ);
+	float cosZ = (float)cos((double)angleZ);
+	float sinZsinY = (float)(sinZ * sinY);
+	float sinZcosY = (float)(sinZ * cosY);
+	float cosZcosY = cosZ * cosY;
 
-	m[0] = (float)((float)(sinCsinB * sinA) + cosCcosB);
-	m[1] = (float)((float)((float)(sinB * sinA) * cosC) - sinCcosB);
-	m[2] = (float)(sinB * cosA);
-	m[3] = (float)(sinC * cosA);
-	m[4] = (float)(cosC * cosA);
-	m[5] = (float)-sinA;
-	m[6] = (float)((float)(sinCcosB * sinA) - (float)(cosC * sinB));
-	m[7] = (float)((float)(cosCcosB * sinA) + sinCsinB);
-	m[8] = cosB * cosA;
+	_m[0] = (float)((float)(sinZsinY * sinX) + cosZcosY);
+	_m[1] = (float)((float)((float)(sinY * sinX) * cosZ) - sinZcosY);
+	_m[2] = (float)(sinY * cosX);
+	_m[3] = (float)(sinZ * cosX);
+	_m[4] = (float)(cosZ * cosX);
+	_m[5] = (float)-sinX;
+	_m[6] = (float)((float)(sinZcosY * sinX) - (float)(cosZ * sinY));
+	_m[7] = (float)((float)(cosZcosY * sinX) + sinZsinY);
+	_m[8] = cosY * cosX;
 
 	return 0;
 }
@@ -695,85 +691,81 @@ int Matrix3::fromAxisAngleRodrigues(float axisX, float axisY, float axisZ, float
 	float sineY = (float)(sine * axisY);
 	float sineZ = (float)(sine * axisZ);
 
-	m[0] = squareX + cosine - squareX * cosine;
-	m[1] = sineZ + scaledXY;
-	m[2] = scaledXZ - sineY;
-	m[3] = scaledXY - sineZ;
-	m[4] = squareY + cosine - squareY * cosine;
-	m[5] = sineX + scaledYZ;
-	m[6] = sineY + scaledXZ;
-	m[7] = scaledYZ - sineX;
-	m[8] = squareZ + cosine - squareZ * cosine;
+	_m[0] = squareX + cosine - squareX * cosine;
+	_m[1] = sineZ + scaledXY;
+	_m[2] = scaledXZ - sineY;
+	_m[3] = scaledXY - sineZ;
+	_m[4] = squareY + cosine - squareY * cosine;
+	_m[5] = sineX + scaledYZ;
+	_m[6] = sineY + scaledXZ;
+	_m[7] = scaledYZ - sineX;
+	_m[8] = squareZ + cosine - squareZ * cosine;
 
 	return 0;
 }
 
-Entity::Entity(E3d::Body *body, EntitySet *set) {
-	flags = 0;
-	kind = 0;
-	frameCallbackData = nullptr;
-	lookAtFlagMask = 0;
-	unk30 = 0;
-	unk38 = 0;
-	unk3C = 0;
-	unk40 = 0;
-	unk44 = 0;
-	entitySet = set;
-	frameCallbackStart = nullptr;
-	frameCallbackStep = nullptr;
-	frameCallbackEnd = nullptr;
-	lookAt = nullptr;
-	animTable = nullptr;
-	film = nullptr;
-	saveIndex = 0;
-	unk20 = 0;
-	dllObject = nullptr;
-	firstChild = nullptr;
+Entity::Entity(E3d::Body *body, EntitySet *set, ZeroComicoEngine *engine) {
+	_engine = engine;
+	_flags = 0;
+	_kind = 0;
+	_frameCallbackData = nullptr;
+	_lookAtFlagMask = 0;
+	_entitySet = set;
+	_frameCallbackStart = nullptr;
+	_frameCallbackStep = nullptr;
+	_frameCallbackEnd = nullptr;
+	_lookAt = nullptr;
+	_animTable = nullptr;
+	_film = nullptr;
+	_saveIndex = 0;
+	_cutFlags = 0;
+	_dllObject = nullptr;
+	_firstChild = nullptr;
 
 	if (!body) {
 		return;
 	}
 
-	dllObject = body;
-	body->unk0038 = 0;
-	firstChild = static_cast<E3d::BodyPart *>(dllObject->parts.head);
+	_dllObject = body;
+	body->_shown = 0;
+	_firstChild = static_cast<E3d::BodyPart *>(_dllObject->_parts.head);
 
-	if (!firstChild) {
-		warning("Entity::Entity(): body '%s' has no part", body->name);
+	if (!_firstChild) {
+		warning("Entity::Entity(): body '%s' has no part", body->_name);
 
 		return;
 	}
 
-	int tag = firstChild->kindTag;
+	int tag = _firstChild->_kindTag;
 
 	if (tag == E3d::kTagCamera) {
-		kind = kEntityKindCamera;
+		_kind = kEntityKindCamera;
 
 		return;
 	}
 
 	if (tag == E3d::kTagLight) {
-		kind = kEntityKindLight;
+		_kind = kEntityKindLight;
 
 		return;
 	}
 
 	if (tag == E3d::kTagMesh || tag == E3d::kTagDummyPart) {
-		kind = kEntityKindMesh;
+		_kind = kEntityKindMesh;
 
-		if (firstChild->object && (static_cast<E3d::Mesh *>(firstChild->object)->flags & 0x10000) != 0) {
-			flags |= 0x40;
+		if (_firstChild->_object && (static_cast<E3d::Mesh *>(_firstChild->_object)->_flags & 0x10000) != 0) {
+			_flags |= 0x40;
 		}
 
 		if (tag == E3d::kTagDummyPart) {
-			flags |= 0x80;
+			_flags |= 0x80;
 		}
 
 		return;
 	}
 
 	if (tag == E3d::kTagTargetPart) {
-		kind = kEntityKindTarget;
+		_kind = kEntityKindTarget;
 	}
 }
 
@@ -790,115 +782,115 @@ void Entity::setPositionFlagFirst(int mode, float x, float y, float z) {
 }
 
 void Entity::release() {
-	if (animTable && (flags & 0x200) != 0) {
-		delete[] animTable;
-		animTable = nullptr;
+	if (_animTable && (_flags & 0x200) != 0) {
+		delete[] _animTable;
+		_animTable = nullptr;
 	}
 
-	if (lookAt) {
-		delete lookAt;
-		lookAt = nullptr;
+	if (_lookAt) {
+		delete _lookAt;
+		_lookAt = nullptr;
 	}
 }
 
 char *Entity::getName() {
-	return dllObject->name;
+	return _dllObject->_name;
 }
 
 void Entity::getVector(Vec3 *out, int mode) {
-	if (kind == kEntityKindCamera) {
-		E3d::Camera *camera = static_cast<E3d::Camera *>(firstChild->object);
+	if (_kind == kEntityKindCamera) {
+		E3d::Camera *camera = static_cast<E3d::Camera *>(_firstChild->_object);
 
 		switch (mode) {
 		case 0:
-			out->x = camera->source.x;
-			out->y = camera->source.y;
-			out->z = camera->source.z;
+			out->_x = camera->_source._x;
+			out->_y = camera->_source._y;
+			out->_z = camera->_source._z;
 			break;
 
 		case 1:
-			out->x = camera->target.x;
-			out->y = camera->target.y;
-			out->z = camera->target.z;
+			out->_x = camera->_target._x;
+			out->_y = camera->_target._y;
+			out->_z = camera->_target._z;
 			break;
 
 		case 5:
-			out->x = camera->fogStart;
-			out->z = 0.0f;
-			out->y = camera->fogEnd;
+			out->_x = camera->_fogStart;
+			out->_z = 0.0f;
+			out->_y = camera->_fogEnd;
 			break;
 
 		case 7:
-			out->x = camera->fov;
-			out->y = 0.0f;
-			out->z = 0.0f;
+			out->_x = camera->_fov;
+			out->_y = 0.0f;
+			out->_z = 0.0f;
 			break;
 
 		case 9:
-			out->x = camera->fogColor.r;
-			out->y = camera->fogColor.g;
-			out->z = camera->fogColor.b;
+			out->_x = camera->_fogColor._r;
+			out->_y = camera->_fogColor._g;
+			out->_z = camera->_fogColor._b;
 			break;
 
 		default:
 			break;
 		}
-	} else if (kind == kEntityKindLight) {
-		E3d::Light *light = static_cast<E3d::Light *>(firstChild->object);
+	} else if (_kind == kEntityKindLight) {
+		E3d::Light *light = static_cast<E3d::Light *>(_firstChild->_object);
 
 		if (mode) {
-			out->x = light->view.target.x;
-			out->y = light->view.target.y;
-			out->z = light->view.target.z;
+			out->_x = light->_view._target._x;
+			out->_y = light->_view._target._y;
+			out->_z = light->_view._target._z;
 		} else {
-			out->x = light->view.source.x;
-			out->y = light->view.source.y;
-			out->z = light->view.source.z;
+			out->_x = light->_view._source._x;
+			out->_y = light->_view._source._y;
+			out->_z = light->_view._source._z;
 		}
 
 		switch (mode) {
 		case 0:
-			out->x = light->view.source.x;
-			out->y = light->view.source.y;
-			out->z = light->view.source.z;
+			out->_x = light->_view._source._x;
+			out->_y = light->_view._source._y;
+			out->_z = light->_view._source._z;
 			break;
 
 		case 1:
-			out->x = light->view.target.x;
-			out->y = light->view.target.y;
-			out->z = light->view.target.z;
+			out->_x = light->_view._target._x;
+			out->_y = light->_view._target._y;
+			out->_z = light->_view._target._z;
 			break;
 
 		case 2:
-			out->x = light->color.r;
-			out->y = light->color.g;
-			out->z = light->color.b;
+			out->_x = light->_color._r;
+			out->_y = light->_color._g;
+			out->_z = light->_color._b;
 			break;
 
 		case 3:
 		case 7:
-			out->y = 0.0f;
-			out->x = light->falloff;
-			out->z = 0.0f;
+			out->_y = 0.0f;
+			out->_x = light->_falloff;
+			out->_z = 0.0f;
 			break;
 
 		case 4:
-			out->y = 0.0f;
-			out->x = light->hotspot;
-			out->z = 0.0f;
+			out->_y = 0.0f;
+			out->_x = light->_hotspot;
+			out->_z = 0.0f;
 			break;
 
 		case 5:
-			out->z = 0.0f;
-			out->x = light->nearRange;
-			out->y = light->farRange;
+			out->_z = 0.0f;
+			out->_x = light->_nearRange;
+			out->_y = light->_farRange;
 			break;
 
 		case 6:
-			if (light->litmapMaterial) {
-				out->x = light->litmapMaterial->diffuse.r;
-				out->y = light->litmapMaterial->diffuse.g;
-				out->z = light->litmapMaterial->diffuse.b;
+			if (light->_litmapMaterial) {
+				out->_x = light->_litmapMaterial->_diffuse._r;
+				out->_y = light->_litmapMaterial->_diffuse._g;
+				out->_z = light->_litmapMaterial->_diffuse._b;
 			}
 
 			break;
@@ -906,41 +898,41 @@ void Entity::getVector(Vec3 *out, int mode) {
 		default:
 			break;
 		}
-	} else if (kind == kEntityKindMesh) {
+	} else if (_kind == kEntityKindMesh) {
 		if (mode == 0) {
-			if ((dllObject->flags & 0x10) != 0) {
-				out->x = dllObject->position.x;
-				out->y = dllObject->position.y;
-				out->z = dllObject->position.z;
-			} else if (firstChild->positionPointer) {
-				out->x = firstChild->positionPointer[0];
-				out->y = firstChild->positionPointer[1];
-				out->z = firstChild->positionPointer[2];
+			if ((_dllObject->_flags & 0x10) != 0) {
+				out->_x = _dllObject->_position._x;
+				out->_y = _dllObject->_position._y;
+				out->_z = _dllObject->_position._z;
+			} else if (_firstChild->_positionPointer) {
+				out->_x = _firstChild->_positionPointer[0];
+				out->_y = _firstChild->_positionPointer[1];
+				out->_z = _firstChild->_positionPointer[2];
 			} else {
-				warning("Entity::getVector(): part '%s' has no position", firstChild->name);
+				warning("Entity::getVector(): part '%s' has no position", _firstChild->_name);
 			}
 		} else if (mode == 8) {
-			E3d::Mesh *mesh = static_cast<E3d::Mesh *>(firstChild->object);
+			E3d::Mesh *mesh = static_cast<E3d::Mesh *>(_firstChild->_object);
 
-			out->x = mesh->scaledCenter.x;
-			out->y = mesh->scaledCenter.y;
-			out->z = mesh->scaledCenter.z;
+			out->_x = mesh->_scaledCenter._x;
+			out->_y = mesh->_scaledCenter._y;
+			out->_z = mesh->_scaledCenter._z;
 		}
 	}
 }
 
-int Entity::setBodyParams(int what, float x0, float y0, float x1, float y1, int unused5, int unused6, int unused7) {
-	if (kind == kEntityKindMesh) {
-		E3d::Mesh *mesh = static_cast<E3d::Mesh *>(firstChild->object);
+int Entity::setBodyParams(int what, float x0, float y0, float x1, float y1) {
+	if (_kind == kEntityKindMesh) {
+		E3d::Mesh *mesh = static_cast<E3d::Mesh *>(_firstChild->_object);
 
 		if (what == 10) {
-			E3d::MeshSprite *sprite = static_cast<E3d::MeshSprite *>(mesh->attachment);
+			E3d::MeshSprite *sprite = static_cast<E3d::MeshSprite *>(mesh->_attachment);
 
 			if (sprite) {
-				sprite->uvRect[0] = x0;
-				sprite->uvRect[1] = y0;
-				sprite->uvRect[2] = x1;
-				sprite->uvRect[3] = y1;
+				sprite->_uvRect[0] = x0;
+				sprite->_uvRect[1] = y0;
+				sprite->_uvRect[2] = x1;
+				sprite->_uvRect[3] = y1;
 			}
 		}
 	}
@@ -949,80 +941,80 @@ int Entity::setBodyParams(int what, float x0, float y0, float x1, float y1, int 
 }
 
 void Entity::setVectorRaw(float x, float y, float z, int mode) {
-	if (kind == kEntityKindCamera) {
-		E3d::Camera *camera = static_cast<E3d::Camera *>(firstChild->object);
+	if (_kind == kEntityKindCamera) {
+		E3d::Camera *camera = static_cast<E3d::Camera *>(_firstChild->_object);
 
 		switch (mode) {
 		case 0:
-			camera->source.x = x;
-			camera->source.y = y;
-			camera->source.z = z;
+			camera->_source._x = x;
+			camera->_source._y = y;
+			camera->_source._z = z;
 			break;
 
 		case 1:
-			camera->target.x = x;
-			camera->target.y = y;
-			camera->target.z = z;
+			camera->_target._x = x;
+			camera->_target._y = y;
+			camera->_target._z = z;
 			break;
 
 		case 5:
-			camera->fogStart = x;
-			camera->fogEnd = y;
+			camera->_fogStart = x;
+			camera->_fogEnd = y;
 			break;
 
 		case 7:
-			camera->fov = x;
+			camera->_fov = x;
 			break;
 
 		case 9:
-			camera->fogColor.r = x;
-			camera->fogColor.g = y;
-			camera->fogColor.b = z;
+			camera->_fogColor._r = x;
+			camera->_fogColor._g = y;
+			camera->_fogColor._b = z;
 			break;
 
 		default:
 			break;
 		}
-	} else if (kind == kEntityKindLight) {
-		E3d::Light *light = static_cast<E3d::Light *>(firstChild->object);
+	} else if (_kind == kEntityKindLight) {
+		E3d::Light *light = static_cast<E3d::Light *>(_firstChild->_object);
 
 		switch (mode) {
 		case 0:
-			light->view.source.x = x;
-			light->view.source.y = y;
-			light->view.source.z = z;
+			light->_view._source._x = x;
+			light->_view._source._y = y;
+			light->_view._source._z = z;
 			break;
 
 		case 1:
-			light->view.target.x = x;
-			light->view.target.y = y;
-			light->view.target.z = z;
+			light->_view._target._x = x;
+			light->_view._target._y = y;
+			light->_view._target._z = z;
 			break;
 
 		case 2:
-			light->color.r = x;
-			light->color.g = y;
-			light->color.b = z;
+			light->_color._r = x;
+			light->_color._g = y;
+			light->_color._b = z;
 			break;
 
 		case 3:
-			light->falloff = x;
+			light->_falloff = x;
 			break;
 
 		case 4:
-			light->hotspot = x;
+			light->_hotspot = x;
 			break;
 
 		case 5:
-			light->nearRange = x;
-			light->farRange = y;
+			light->_nearRange = x;
+			light->_farRange = y;
 			break;
 
 		case 6:
-			if (light->litmapMaterial) {
-				light->litmapMaterial->diffuse.r = x;
-				light->litmapMaterial->diffuse.g = y;
-				light->litmapMaterial->diffuse.b = z;
+			if (light->_litmapMaterial) {
+				light->_litmapMaterial->_diffuse._r = x;
+				light->_litmapMaterial->_diffuse._g = y;
+				light->_litmapMaterial->_diffuse._b = z;
 			}
 
 			break;
@@ -1030,28 +1022,28 @@ void Entity::setVectorRaw(float x, float y, float z, int mode) {
 		default:
 			break;
 		}
-	} else if (kind == kEntityKindMesh) {
-		dllObject->position.x = x;
-		dllObject->position.y = y;
-		dllObject->position.z = z;
+	} else if (_kind == kEntityKindMesh) {
+		_dllObject->_position._x = x;
+		_dllObject->_position._y = y;
+		_dllObject->_position._z = z;
 	}
 }
 
 void Entity::setVector(Vec3 *vector, int mode) {
-	setVectorRaw(vector->x, vector->y, vector->z, mode);
+	setVectorRaw(vector->_x, vector->_y, vector->_z, mode);
 }
 
 void Entity::setScaledVector(Vec3 *vector) {
-	float factor = dllObject->scale.x;
-	float newZ = factor * vector->z;
-	float newY = factor * vector->y;
-	float newX = factor * vector->x;
+	float factor = _dllObject->_scale._x;
+	float newZ = factor * vector->_z;
+	float newY = factor * vector->_y;
+	float newX = factor * vector->_x;
 
 	setVectorRaw(newX, newY, newZ, 0);
 }
 
 void Entity::rotate(int mode, float x, float y, float z, float angle) {
-	Matrix3 *rotation = reinterpret_cast<Matrix3 *>(&dllObject->rotation);
+	Matrix3 *rotation = reinterpret_cast<Matrix3 *>(&_dllObject->_rotation);
 	Matrix3 incremental;
 	Matrix3 product;
 
@@ -1059,7 +1051,7 @@ void Entity::rotate(int mode, float x, float y, float z, float angle) {
 	case 0:
 		incremental.fromAxisAngleRodrigues(x, y, z, angle);
 		rotation->multiplyTo(&product, &incremental);
-		memcpy(rotation->m, product.m, sizeof(rotation->m));
+		memcpy(rotation->_m, product._m, sizeof(rotation->_m));
 		break;
 
 	case 1:
@@ -1069,7 +1061,7 @@ void Entity::rotate(int mode, float x, float y, float z, float angle) {
 	case 2:
 		incremental.fromEulerXYZ(x, y, z);
 		rotation->multiplyTo(&product, &incremental);
-		memcpy(rotation->m, product.m, sizeof(rotation->m));
+		memcpy(rotation->_m, product._m, sizeof(rotation->_m));
 		break;
 
 	case 3:
@@ -1082,19 +1074,19 @@ void Entity::rotate(int mode, float x, float y, float z, float angle) {
 }
 
 void Entity::setMatrix(int mode, Matrix3 *matrix) {
-	Matrix3 *rotation = reinterpret_cast<Matrix3 *>(&dllObject->rotation);
+	Matrix3 *rotation = reinterpret_cast<Matrix3 *>(&_dllObject->_rotation);
 	Matrix3 product;
 
 	switch (mode) {
 	case 0:
 	case 2:
 		rotation->multiplyTo(&product, matrix);
-		memcpy(rotation->m, product.m, sizeof(rotation->m));
+		memcpy(rotation->_m, product._m, sizeof(rotation->_m));
 		break;
 
 	case 1:
 	case 3:
-		memcpy(rotation->m, matrix->m, sizeof(rotation->m));
+		memcpy(rotation->_m, matrix->_m, sizeof(rotation->_m));
 		break;
 
 	default:
@@ -1103,39 +1095,39 @@ void Entity::setMatrix(int mode, Matrix3 *matrix) {
 }
 
 void Entity::rotateByVector(int mode, Vec3 *axis, float angle) {
-	rotate(mode, axis->x, axis->y, axis->z, angle);
+	rotate(mode, axis->_x, axis->_y, axis->_z, angle);
 }
 
 void Entity::getForwardVector(Vec3 *out) {
 	Vec3 forward(0.0f, 0.0f, -1.0f);
 	Vec3 transformed;
 
-	forward.transform(&transformed, reinterpret_cast<Matrix3 *>(firstChild->matrixPointer));
-	out->x = transformed.x;
-	out->y = transformed.y;
-	out->z = transformed.z;
+	forward.transform(&transformed, reinterpret_cast<Matrix3 *>(_firstChild->_matrixPointer));
+	out->_x = transformed._x;
+	out->_y = transformed._y;
+	out->_z = transformed._z;
 }
 
 void Entity::getMatrix(Matrix3 *out) {
-	if ((dllObject->flags & 0x10) != 0) {
-		memcpy(out->m, dllObject->rotation.m, sizeof(out->m));
+	if ((_dllObject->_flags & 0x10) != 0) {
+		memcpy(out->_m, _dllObject->_rotation._m, sizeof(out->_m));
 	} else {
 		float identity[9];
 
-		reinterpret_cast<Matrix3 *>(firstChild->matrixPointer)->getIdentity(identity);
-		memcpy(out->m, identity, sizeof(out->m));
+		reinterpret_cast<Matrix3 *>(_firstChild->_matrixPointer)->getIdentity(identity);
+		memcpy(out->_m, identity, sizeof(out->_m));
 	}
 }
 
 void Entity::getChildVector(const char *childName, Vec3 *out) {
-	E3d::ObjectNode *node = dllObject->parts.head;
+	E3d::ObjectNode *node = _dllObject->_parts.head;
 
 	if (!node) {
 		return;
 	}
 
-	while (scumm_stricmp(childName, node->name) != 0) {
-		node = node->nextLink;
+	while (scumm_stricmp(childName, node->_name) != 0) {
+		node = node->_nextLink;
 
 		if (!node) {
 			return;
@@ -1144,23 +1136,23 @@ void Entity::getChildVector(const char *childName, Vec3 *out) {
 
 	E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
 
-	if (part->positionPointer) {
-		out->x = part->positionPointer[0];
-		out->y = part->positionPointer[1];
-		out->z = part->positionPointer[2];
+	if (part->_positionPointer) {
+		out->_x = part->_positionPointer[0];
+		out->_y = part->_positionPointer[1];
+		out->_z = part->_positionPointer[2];
 	}
 }
 
 int Entity::setChildFlags(const char *childName, int16 which, int enable) {
-	E3d::ObjectNode *node = dllObject->parts.head;
-	E3d::E3dApi *api = g_engine->lucifer->api;
+	E3d::ObjectNode *node = _dllObject->_parts.head;
+	E3d::E3dApi *api = _engine->_lucifer->_api;
 
 	if (!node) {
 		return 0;
 	}
 
-	while (scumm_stricmp(childName, node->name) != 0) {
-		node = node->nextLink;
+	while (scumm_stricmp(childName, node->_name) != 0) {
+		node = node->_nextLink;
 
 		if (!node) {
 			return 0;
@@ -1169,11 +1161,11 @@ int Entity::setChildFlags(const char *childName, int16 which, int enable) {
 
 	E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
 
-	if ((which & 2) != 0 && part->kindTag == E3d::kTagMesh) {
-		E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->object);
+	if ((which & 2) != 0 && part->_kindTag == E3d::kTagMesh) {
+		E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
 
-		if ((mesh->flags & kMeshFlagSkinBone) != 0) {
-			mesh = static_cast<E3d::SkinBone *>(mesh->attachment)->flesh;
+		if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
+			mesh = static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh;
 		}
 
 		if (enable) {
@@ -1183,11 +1175,11 @@ int Entity::setChildFlags(const char *childName, int16 which, int enable) {
 		}
 	}
 
-	if ((which & 0x100) != 0 && part->kindTag == E3d::kTagMesh) {
-		E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->object);
+	if ((which & 0x100) != 0 && part->_kindTag == E3d::kTagMesh) {
+		E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
 
-		if ((mesh->flags & kMeshFlagSkinBone) != 0) {
-			mesh = static_cast<E3d::SkinBone *>(mesh->attachment)->flesh;
+		if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
+			mesh = static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh;
 		}
 
 		if (enable) {
@@ -1197,11 +1189,11 @@ int Entity::setChildFlags(const char *childName, int16 which, int enable) {
 		}
 	}
 
-	if ((which & 4) != 0 && part->kindTag == E3d::kTagMesh) {
-		E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->object);
+	if ((which & 4) != 0 && part->_kindTag == E3d::kTagMesh) {
+		E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
 
-		if ((mesh->flags & kMeshFlagSkinBone) != 0) {
-			mesh = static_cast<E3d::SkinBone *>(mesh->attachment)->flesh;
+		if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
+			mesh = static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh;
 		}
 
 		if (enable) {
@@ -1214,29 +1206,29 @@ int Entity::setChildFlags(const char *childName, int16 which, int enable) {
 	return 1;
 }
 
-int Entity::setPosition(float x, float y, float z, int unused) {
-	E3d::E3dApi *api = g_engine->lucifer->api;
+int Entity::setPosition(float x, float y, float z) {
+	E3d::E3dApi *api = _engine->_lucifer->_api;
 
-	dllObject->scale.x = x;
-	dllObject->scale.y = y;
-	dllObject->scale.z = z;
+	_dllObject->_scale._x = x;
+	_dllObject->_scale._y = y;
+	_dllObject->_scale._z = z;
 
-	return api->setBodyPosition(dllObject, &dllObject->scale.x);
+	return api->setBodyPosition(_dllObject, &_dllObject->_scale._x);
 }
 
 void Entity::getPosition(Vec3 *out) {
-	float newX = dllObject->scale.x;
-	float newY = dllObject->scale.y;
-	float newZ = dllObject->scale.z;
+	float newX = _dllObject->_scale._x;
+	float newY = _dllObject->_scale._y;
+	float newZ = _dllObject->_scale._z;
 
-	out->x = newX;
-	out->y = newY;
-	out->z = newZ;
+	out->_x = newX;
+	out->_y = newY;
+	out->_z = newZ;
 }
 
 int Entity::getCurrentAnimIndex() {
-	if (dllObject->currentAnimation) {
-		return dllObject->currentAnimation->index;
+	if (_dllObject->_currentAnimation) {
+		return _dllObject->_currentAnimation->_index;
 	}
 
 	return 0;
@@ -1244,46 +1236,46 @@ int Entity::getCurrentAnimIndex() {
 
 int Entity::getAnimPosition(int *out) {
 	if (out) {
-		*out = (int)(int64)dllObject->time;
+		*out = (int)(int64)_dllObject->_time;
 	}
 
-	return dllObject->currentAnimationIndex;
+	return _dllObject->_currentAnimationIndex;
 }
 
 int Entity::playAnimByName(const char *animName, int enable) {
-	E3d::E3dApi *api = g_engine->lucifer->api;
+	E3d::E3dApi *api = _engine->_lucifer->_api;
 
-	api->playAnimation(dllObject, animName, 0);
+	api->playAnimation(_dllObject, animName, 0);
 
 	if (enable != 0) {
-		api->setFlags(dllObject, 1);
+		api->setFlags(_dllObject, 1);
 
 		return 0;
 	}
 
-	api->clearFlags(dllObject, 1);
+	api->clearFlags(_dllObject, 1);
 
 	return 0;
 }
 
 int Entity::playAnim(int index, int enable) {
-	E3d::E3dApi *api = g_engine->lucifer->api;
+	E3d::E3dApi *api = _engine->_lucifer->_api;
 
-	api->playAnimation(dllObject, nullptr, index);
+	api->playAnimation(_dllObject, nullptr, index);
 
 	if (enable != 0) {
-		api->setFlags(dllObject, 1);
+		api->setFlags(_dllObject, 1);
 
 		return 0;
 	}
 
-	api->clearFlags(dllObject, 1);
+	api->clearFlags(_dllObject, 1);
 
 	return 0;
 }
 
 int Entity::getAnimStatus() {
-	uint32 bodyFlags = dllObject->flags;
+	uint32 bodyFlags = _dllObject->_flags;
 
 	if ((bodyFlags & 1) != 0) {
 		return 4;
@@ -1293,7 +1285,7 @@ int Entity::getAnimStatus() {
 }
 
 int Entity::setStateFlag(int which, int enable) {
-	E3d::E3dApi *api = g_engine->lucifer->api;
+	E3d::E3dApi *api = _engine->_lucifer->_api;
 	uint32 mask = 0;
 
 	if (which == 1) {
@@ -1307,24 +1299,24 @@ int Entity::setStateFlag(int which, int enable) {
 	}
 
 	if (enable != 0) {
-		api->setFlags(dllObject, mask);
+		api->setFlags(_dllObject, mask);
 	} else {
-		api->clearFlags(dllObject, mask);
+		api->clearFlags(_dllObject, mask);
 	}
 
 	return 0;
 }
 
 int Entity::findAnimIndex(const char *animName) {
-	E3d::Animation *animation = dllObject->animationHead;
+	E3d::Animation *animation = _dllObject->_animationHead;
 	int index = 0;
 
 	if (!animation) {
 		return -1;
 	}
 
-	while (scumm_stricmp(animName, animation->name) != 0) {
-		animation = static_cast<E3d::Animation *>(animation->nextLink);
+	while (scumm_stricmp(animName, animation->_name) != 0) {
+		animation = static_cast<E3d::Animation *>(animation->_nextLink);
 		index++;
 
 		if (!animation) {
@@ -1336,15 +1328,15 @@ int Entity::findAnimIndex(const char *animName) {
 }
 
 int Entity::findSequenceIndex(const char *sequenceName) {
-	E3d::Sequence *sequence = dllObject->sequenceHead;
+	E3d::Sequence *sequence = _dllObject->_sequenceHead;
 	int index = 0;
 
 	if (!sequence) {
 		return -1;
 	}
 
-	while (scumm_stricmp(sequenceName, sequence->name) != 0) {
-		sequence = static_cast<E3d::Sequence *>(sequence->nextLink);
+	while (scumm_stricmp(sequenceName, sequence->_name) != 0) {
+		sequence = static_cast<E3d::Sequence *>(sequence->_nextLink);
 		index++;
 
 		if (!sequence) {
@@ -1356,25 +1348,25 @@ int Entity::findSequenceIndex(const char *sequenceName) {
 }
 
 int Entity::playSequence(int index, float *blend) {
-	g_engine->lucifer->api->queueSequence(dllObject, nullptr, index, blend);
+	_engine->_lucifer->_api->queueSequence(_dllObject, nullptr, index, blend);
 
 	return 1;
 }
 
 int Entity::startPathAnim(int index, float *points, int count) {
-	return g_engine->lucifer->api->runPathAnimation(dllObject, index, points, count) ? 1 : 0;
+	return _engine->_lucifer->_api->runPathAnimation(_dllObject, index, points, count) ? 1 : 0;
 }
 
 int Entity::getAnimCount() {
-	return dllObject->animationCount;
+	return _dllObject->_animationCount;
 }
 
 AnimTableEntry *Entity::buildAnimTable(AnimTableEntry *table, const char **names, int count) {
 	AnimTableEntry *entries = table;
-	int32 animationCount = dllObject->animationCount;
+	int32 animationCount = _dllObject->_animationCount;
 
 	if (!entries) {
-		entries = animTable;
+		entries = _animTable;
 		table = entries;
 	}
 
@@ -1394,7 +1386,7 @@ AnimTableEntry *Entity::buildAnimTable(AnimTableEntry *table, const char **names
 			}
 
 			count = namesCount;
-			g_engine->debugLog->logError("num anims %d", namesCount);
+			_engine->_debugLog->logError("num anims %d", namesCount);
 		}
 	} else if (!count) {
 		count = animationCount;
@@ -1416,55 +1408,55 @@ AnimTableEntry *Entity::buildAnimTable(AnimTableEntry *table, const char **names
 		}
 
 		table = entries;
-		flags |= 0x200;
+		_flags |= 0x200;
 	}
 
 	AnimTableEntry *entry = entries;
 
 	if (!names) {
-		E3d::Animation *animation = dllObject->animationHead;
+		E3d::Animation *animation = _dllObject->_animationHead;
 		int32 index = 0;
 
 		while (animation && index < capacity) {
 			entry->animation = animation;
 			entry->index = index;
-			entry->frameCount = animation->frameCount;
-			entry->distance = animation->distance;
-			entry->direction.x = animation->direction.x;
-			entry->direction.y = animation->direction.y;
-			entry->direction.z = animation->direction.z;
-			entry->startPosition.x = animation->startPosition.x;
-			entry->startPosition.y = animation->startPosition.y;
-			entry->startPosition.z = animation->startPosition.z;
+			entry->frameCount = animation->_frameCount;
+			entry->distance = animation->_distance;
+			entry->direction._x = animation->_direction._x;
+			entry->direction._y = animation->_direction._y;
+			entry->direction._z = animation->_direction._z;
+			entry->startPosition._x = animation->_startPosition._x;
+			entry->startPosition._y = animation->_startPosition._y;
+			entry->startPosition._z = animation->_startPosition._z;
 
 			Vec3 forward(0.0f, 0.0f, -1.0f);
 			Vec3 transformed(0.0f, 0.0f, 0.0f);
 
-			forward.transformByRows(reinterpret_cast<Matrix3 *>(&animation->startMatrix), &transformed);
+			forward.transformByRows(reinterpret_cast<Matrix3 *>(&animation->_startMatrix), &transformed);
 			entry->forward = transformed;
-			memcpy(entry->startMatrix.m, animation->startMatrix.m, sizeof(entry->startMatrix.m));
-			animation = static_cast<E3d::Animation *>(animation->nextLink);
+			memcpy(entry->startMatrix._m, animation->_startMatrix._m, sizeof(entry->startMatrix._m));
+			animation = static_cast<E3d::Animation *>(animation->_nextLink);
 			++entry;
 			++index;
 		}
 
-		animTable = entries;
+		_animTable = entries;
 
 		return entries;
 	}
 
 	if (count <= 0) {
-		animTable = entries;
+		_animTable = entries;
 
 		return entries;
 	}
 
 	for (int32 i = 0; i < count; i++) {
-		E3d::Animation *found = dllObject->animationHead;
+		E3d::Animation *found = _dllObject->_animationHead;
 		int32 foundIndex = 0;
 
-		while (found && scumm_stricmp(names[i], found->name) != 0) {
-			found = static_cast<E3d::Animation *>(found->nextLink);
+		while (found && scumm_stricmp(names[i], found->_name) != 0) {
+			found = static_cast<E3d::Animation *>(found->_nextLink);
 			++foundIndex;
 		}
 
@@ -1475,26 +1467,26 @@ AnimTableEntry *Entity::buildAnimTable(AnimTableEntry *table, const char **names
 		entry->index = foundIndex;
 
 		if (foundIndex < 0) {
-			g_engine->debugLog->logError("Cant Find %s animation in body %s", names[i], dllObject->name);
+			_engine->_debugLog->logError("Cant Find %s animation in body %s", names[i], _dllObject->_name);
 
 			return nullptr;
 		}
 
 		E3d::Animation *animation = nullptr;
-		int32 total = dllObject->animationCount;
+		int32 total = _dllObject->_animationCount;
 
 		if (total) {
 			int32 position = foundIndex % total;
 
-			if (dllObject->animationTable) {
-				animation = dllObject->animationTable[position];
+			if (_dllObject->_animationTable) {
+				animation = _dllObject->_animationTable[position];
 			} else {
-				animation = dllObject->animationHead;
+				animation = _dllObject->_animationHead;
 
 				int32 step = 0;
 
 				while (animation && position != step) {
-					animation = static_cast<E3d::Animation *>(animation->nextLink);
+					animation = static_cast<E3d::Animation *>(animation->_nextLink);
 					++step;
 				}
 			}
@@ -1503,31 +1495,31 @@ AnimTableEntry *Entity::buildAnimTable(AnimTableEntry *table, const char **names
 		entry->animation = animation;
 
 		if (!animation) {
-			warning("Entity::buildAnimTable(): animation '%s' of body '%s' is missing", names[i], dllObject->name);
+			warning("Entity::buildAnimTable(): animation '%s' of body '%s' is missing", names[i], _dllObject->_name);
 			entry = reinterpret_cast<AnimTableEntry *>(reinterpret_cast<uint8 *>(entry) + sizeof(AnimTableEntry));
 
 			continue;
 		}
 
-		entry->frameCount = animation->frameCount;
-		entry->distance = animation->distance;
-		entry->direction.x = animation->direction.x;
-		entry->direction.y = animation->direction.y;
-		entry->direction.z = animation->direction.z;
-		entry->startPosition.x = animation->startPosition.x;
-		entry->startPosition.y = animation->startPosition.y;
-		entry->startPosition.z = animation->startPosition.z;
+		entry->frameCount = animation->_frameCount;
+		entry->distance = animation->_distance;
+		entry->direction._x = animation->_direction._x;
+		entry->direction._y = animation->_direction._y;
+		entry->direction._z = animation->_direction._z;
+		entry->startPosition._x = animation->_startPosition._x;
+		entry->startPosition._y = animation->_startPosition._y;
+		entry->startPosition._z = animation->_startPosition._z;
 
 		Vec3 forward(0.0f, 0.0f, -1.0f);
 		Vec3 transformed(0.0f, 0.0f, 0.0f);
 
-		forward.transformByRows(reinterpret_cast<Matrix3 *>(&animation->startMatrix), &transformed);
+		forward.transformByRows(reinterpret_cast<Matrix3 *>(&animation->_startMatrix), &transformed);
 		entry->forward = transformed;
-		memcpy(entry->startMatrix.m, animation->startMatrix.m, sizeof(entry->startMatrix.m));
+		memcpy(entry->startMatrix._m, animation->_startMatrix._m, sizeof(entry->startMatrix._m));
 		++entry;
 	}
 
-	animTable = entries;
+	_animTable = entries;
 
 	return entries;
 }
@@ -1537,46 +1529,46 @@ void Entity::setFlag(int flag, int enable) {
 		uint32 selector = (uint32)flag & 0xFF0000;
 
 		if (selector != 0) {
-			E3d::ObjectNode *node = dllObject->parts.head;
+			E3d::ObjectNode *node = _dllObject->_parts.head;
 
 			while (node) {
 				E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
 
-				if (part->kindTag == E3d::kTagMesh) {
-					E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->object);
+				if (part->_kindTag == E3d::kTagMesh) {
+					E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
 
 					switch (selector) {
 					case 0x10000:
 						if (enable) {
-							mesh->flags |= 0x2000;
+							mesh->_flags |= 0x2000;
 						} else {
-							mesh->flags &= ~0x2000u;
+							mesh->_flags &= ~0x2000u;
 						}
 
 						break;
 
 					case 0x30000:
-						if ((mesh->flags & kMeshFlagSkinBone) != 0) {
-							mesh = static_cast<E3d::SkinBone *>(mesh->attachment)->flesh;
+						if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
+							mesh = static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh;
 						}
 
 						if (enable) {
-							mesh->flags &= ~2u;
+							mesh->_flags &= ~2u;
 						} else {
-							mesh->flags |= 2;
+							mesh->_flags |= 2;
 						}
 
 						break;
 
 					case 0x40000:
-						if ((mesh->flags & kMeshFlagSkinBone) != 0) {
-							mesh = static_cast<E3d::SkinBone *>(mesh->attachment)->flesh;
+						if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
+							mesh = static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh;
 						}
 
 						if (enable) {
-							mesh->flags &= ~4u;
+							mesh->_flags &= ~4u;
 						} else {
-							mesh->flags |= 4;
+							mesh->_flags |= 4;
 						}
 
 						break;
@@ -1586,37 +1578,37 @@ void Entity::setFlag(int flag, int enable) {
 					}
 				}
 
-				if (part->kindTag == E3d::kTagCamera) {
-					E3d::Camera *camera = static_cast<E3d::Camera *>(part->object);
+				if (part->_kindTag == E3d::kTagCamera) {
+					E3d::Camera *camera = static_cast<E3d::Camera *>(part->_object);
 
 					if (selector == 327680) {
 						if (enable) {
-							camera->flags |= 0x400;
+							camera->_flags |= 0x400;
 						} else {
-							camera->flags &= ~0x400u;
+							camera->_flags &= ~0x400u;
 						}
 					} else if (selector == 393216) {
 						if (enable) {
-							camera->flags |= 0x200;
+							camera->_flags |= 0x200;
 						} else {
-							camera->flags &= ~0x200u;
+							camera->_flags &= ~0x200u;
 						}
 					}
 				}
 
-				if (part->kindTag == E3d::kTagLight) {
-					E3d::Light *light = static_cast<E3d::Light *>(part->object);
+				if (part->_kindTag == E3d::kTagLight) {
+					E3d::Light *light = static_cast<E3d::Light *>(part->_object);
 
 					if (selector == 0x20000) {
 						if (enable) {
-							light->flags &= ~2u;
+							light->_flags &= ~2u;
 						} else {
-							light->flags |= 2;
+							light->_flags |= 2;
 						}
 					}
 				}
 
-				node = part->nextLink;
+				node = part->_nextLink;
 			}
 		}
 
@@ -1624,43 +1616,43 @@ void Entity::setFlag(int flag, int enable) {
 
 		if (group == 0x1000000) {
 			if (enable) {
-				dllObject->flags &= 0xFFFFFFEF;
+				_dllObject->_flags &= 0xFFFFFFEF;
 			} else {
-				dllObject->flags |= 0x10;
+				_dllObject->_flags |= 0x10;
 			}
 		} else if (group == 0x2000000) {
-			E3d::BodyPart *part = static_cast<E3d::BodyPart *>(dllObject->parts.head);
+			E3d::BodyPart *part = static_cast<E3d::BodyPart *>(_dllObject->_parts.head);
 
 			if (!part) {
-				warning("Entity::setFlag(): body '%s' has no part", dllObject->name);
+				warning("Entity::setFlag(): body '%s' has no part", _dllObject->_name);
 
 				return;
 			}
 
 			if (enable) {
-				part->flags |= 4;
+				part->_flags |= 4;
 			} else {
-				part->flags &= 0xFFFFFFFB;
+				part->_flags &= 0xFFFFFFFB;
 			}
 
-			part->offset.x = 0.0f;
-			part->offset.y = 0.0f;
-			part->offset.z = 0.0f;
+			part->_offset._x = 0.0f;
+			part->_offset._y = 0.0f;
+			part->_offset._z = 0.0f;
 		}
 	} else {
 		if ((flag & 0x20) != 0) {
-			dllObject->unk0038 = enable;
+			_dllObject->_shown = enable;
 		}
 
 		if (enable) {
-			flags = (uint32)flag | flags;
+			_flags = (uint32)flag | _flags;
 		} else {
-			flags = ~(uint32)flag & flags;
+			_flags = ~(uint32)flag & _flags;
 		}
 	}
 }
 
-char *Entity::nameOf(int unused1, Entity *entity, int unused2) {
+char *Entity::nameOf(Entity *entity) {
 	if (entity) {
 		return entity->getName();
 	}
@@ -1676,62 +1668,62 @@ int Entity::testFlag(int flag) {
 			return 0;
 		}
 
-		E3d::ObjectNode *node = dllObject->parts.head;
+		E3d::ObjectNode *node = _dllObject->_parts.head;
 
 		while (node) {
 			E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
 
-			if (part->kindTag == E3d::kTagCamera) {
-				E3d::Camera *camera = static_cast<E3d::Camera *>(part->object);
+			if (part->_kindTag == E3d::kTagCamera) {
+				E3d::Camera *camera = static_cast<E3d::Camera *>(part->_object);
 
 				if (selector == 327680) {
-					if ((camera->flags & 0x400) != 0) {
+					if ((camera->_flags & 0x400) != 0) {
 						return 1;
 					}
-				} else if (selector == 393216 && (camera->flags & 0x200) != 0) {
+				} else if (selector == 393216 && (camera->_flags & 0x200) != 0) {
 					return 1;
 				}
 			}
 
-			if (part->kindTag == E3d::kTagLight && selector == 0x20000 && (static_cast<E3d::Light *>(part->object)->flags & 2) == 0) {
+			if (part->_kindTag == E3d::kTagLight && selector == 0x20000 && (static_cast<E3d::Light *>(part->_object)->_flags & 2) == 0) {
 				return 1;
 			}
 
-			node = part->nextLink;
+			node = part->_nextLink;
 		}
 
 		return 0;
 	}
 
-	return (flag & flags) != 0;
+	return (flag & _flags) != 0;
 }
 
 int Entity::queryState(char which) {
-	Scene *scene = g_engine->lucifer->currentScene;
-	E3d::E3dApi *api = g_engine->lucifer->api;
+	Scene *scene = _engine->_lucifer->_currentScene;
+	E3d::E3dApi *api = _engine->_lucifer->_api;
 
 	if ((which & 1) != 0) {
-		E3d::ObjectNode *node = dllObject->parts.head;
+		E3d::ObjectNode *node = _dllObject->_parts.head;
 		int mask = 1024;
 
 		if (node) {
 			while (node) {
 				E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
 
-				if (part->kindTag == E3d::kTagMesh) {
-					E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->object);
+				if (part->_kindTag == E3d::kTagMesh) {
+					E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
 
-					mesh->currentPass = 0;
-					mesh->currentProjectedVertices = mesh->projectedVertices[0];
+					mesh->_currentPass = 0;
+					mesh->_currentProjectedVertices = mesh->_projectedVertices[0];
 
-					if (g_engine->lucifer->currentSceneCameraBody) {
-						api->updateMeshForCamera(mesh, g_engine->lucifer->currentSceneCameraBody, scene->e3dScene);
+					if (_engine->_lucifer->_currentSceneCameraBody) {
+						api->updateMeshForCamera(mesh, _engine->_lucifer->_currentSceneCameraBody, scene->_e3dScene);
 					}
 
-					mask = (uint16)mesh->passFlags[0] & 0x400 & (uint16)mask;
+					mask = (uint16)mesh->_passFlags[0] & 0x400 & (uint16)mask;
 				}
 
-				node = part->nextLink;
+				node = part->_nextLink;
 			}
 
 			if (!mask) {
@@ -1739,7 +1731,7 @@ int Entity::queryState(char which) {
 			}
 		}
 	} else if ((which & 2) != 0) {
-		E3d::ObjectNode *node = dllObject->parts.head;
+		E3d::ObjectNode *node = _dllObject->_parts.head;
 
 		if (!node) {
 			return 1;
@@ -1748,27 +1740,27 @@ int Entity::queryState(char which) {
 		while (true) {
 			E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
 
-			if (part->kindTag == E3d::kTagMesh) {
-				E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->object);
-				uint32 meshFlags = mesh->flags;
+			if (part->_kindTag == E3d::kTagMesh) {
+				E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
+				uint32 meshFlags = mesh->_flags;
 
-				if ((meshFlags & 1) == 0 || ((meshFlags & kMeshFlagSkinBone) != 0 && (static_cast<E3d::SkinBone *>(mesh->attachment)->flesh->flags & 1) == 0)) {
+				if ((meshFlags & 1) == 0 || ((meshFlags & kMeshFlagSkinBone) != 0 && (static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh->_flags & 1) == 0)) {
 					break;
 				}
 			}
 
-			if (part->kindTag == E3d::kTagLight && (static_cast<E3d::Light *>(part->object)->flags & 2) == 0) {
+			if (part->_kindTag == E3d::kTagLight && (static_cast<E3d::Light *>(part->_object)->_flags & 2) == 0) {
 				break;
 			}
 
-			node = part->nextLink;
+			node = part->_nextLink;
 
 			if (!node) {
 				return 1;
 			}
 		}
 	} else if ((which & 4) != 0) {
-		E3d::ObjectNode *node = dllObject->parts.head;
+		E3d::ObjectNode *node = _dllObject->_parts.head;
 
 		if (!node) {
 			return 1;
@@ -1777,20 +1769,20 @@ int Entity::queryState(char which) {
 		while (true) {
 			E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
 
-			if (part->kindTag == E3d::kTagMesh) {
-				E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->object);
-				uint32 meshFlags = mesh->flags;
+			if (part->_kindTag == E3d::kTagMesh) {
+				E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
+				uint32 meshFlags = mesh->_flags;
 
-				if ((meshFlags & 0x10000000) == 0 || ((meshFlags & kMeshFlagSkinBone) != 0 && (static_cast<E3d::SkinBone *>(mesh->attachment)->flesh->flags & 0x10000000) == 0)) {
+				if ((meshFlags & 0x10000000) == 0 || ((meshFlags & kMeshFlagSkinBone) != 0 && (static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh->_flags & 0x10000000) == 0)) {
 					break;
 				}
 			}
 
-			if (part->kindTag == E3d::kTagLight && (static_cast<E3d::Light *>(part->object)->flags & 0x1000) == 0) {
+			if (part->_kindTag == E3d::kTagLight && (static_cast<E3d::Light *>(part->_object)->_flags & 0x1000) == 0) {
 				break;
 			}
 
-			node = part->nextLink;
+			node = part->_nextLink;
 
 			if (!node) {
 				return 1;
@@ -1798,11 +1790,11 @@ int Entity::queryState(char which) {
 		}
 	} else {
 		if ((which & 8) != 0) {
-			return (dllObject->flags >> 3) & 1;
+			return (_dllObject->_flags >> 3) & 1;
 		}
 
 		if ((which & 0x10) != 0) {
-			return (dllObject->flags >> 4) & 1;
+			return (_dllObject->_flags >> 4) & 1;
 		}
 	}
 
@@ -1810,100 +1802,100 @@ int Entity::queryState(char which) {
 }
 
 int Entity::setVisibility(char which, int visible) {
-	E3d::E3dApi *api = g_engine->lucifer->api;
+	E3d::E3dApi *api = _engine->_lucifer->_api;
 
 	if ((which & 2) != 0) {
-		E3d::ObjectNode *node = dllObject->parts.head;
+		E3d::ObjectNode *node = _dllObject->_parts.head;
 
 		while (node) {
 			E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
 
-			if (part->kindTag == E3d::kTagMesh) {
-				E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->object);
+			if (part->_kindTag == E3d::kTagMesh) {
+				E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
 
 				if (visible) {
 					api->setMeshFlags(mesh, 1);
 
-					if ((mesh->flags & kMeshFlagSkinBone) != 0) {
-						api->setMeshFlags(static_cast<E3d::SkinBone *>(mesh->attachment)->flesh, 1);
+					if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
+						api->setMeshFlags(static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh, 1);
 					}
 				} else {
 					api->clearMeshFlags(mesh, 1);
 
-					if ((mesh->flags & kMeshFlagSkinBone) != 0) {
-						api->clearMeshFlags(static_cast<E3d::SkinBone *>(mesh->attachment)->flesh, 1);
+					if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
+						api->clearMeshFlags(static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh, 1);
 					}
 				}
 			}
 
-			if (part->kindTag == E3d::kTagLight) {
-				E3d::Light *light = static_cast<E3d::Light *>(part->object);
+			if (part->_kindTag == E3d::kTagLight) {
+				E3d::Light *light = static_cast<E3d::Light *>(part->_object);
 
 				if (visible) {
-					light->flags = light->flags | 2;
+					light->_flags = light->_flags | 2;
 				} else {
-					light->flags = light->flags & 0xFFFFFFFD;
+					light->_flags = light->_flags & 0xFFFFFFFD;
 				}
 			}
 
-			node = part->nextLink;
+			node = part->_nextLink;
 		}
 	}
 
 	if ((which & 4) != 0) {
-		E3d::ObjectNode *node = dllObject->parts.head;
+		E3d::ObjectNode *node = _dllObject->_parts.head;
 
 		while (node) {
 			E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
 
-			if (part->kindTag == E3d::kTagMesh) {
-				E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->object);
+			if (part->_kindTag == E3d::kTagMesh) {
+				E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
 
 				if (visible) {
 					api->setMeshFlags(mesh, 0x10000000);
 
-					if ((mesh->flags & kMeshFlagSkinBone) != 0) {
-						api->setMeshFlags(static_cast<E3d::SkinBone *>(mesh->attachment)->flesh, 0x10000000);
+					if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
+						api->setMeshFlags(static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh, 0x10000000);
 					}
 				} else {
 					api->clearMeshFlags(mesh, 0x10000000);
 
-					if ((mesh->flags & kMeshFlagSkinBone) != 0) {
-						api->clearMeshFlags(static_cast<E3d::SkinBone *>(mesh->attachment)->flesh, 0x10000000);
+					if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
+						api->clearMeshFlags(static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh, 0x10000000);
 					}
 				}
 			}
 
-			if (part->kindTag == E3d::kTagLight) {
-				E3d::Light *light = static_cast<E3d::Light *>(part->object);
+			if (part->_kindTag == E3d::kTagLight) {
+				E3d::Light *light = static_cast<E3d::Light *>(part->_object);
 
 				if (visible) {
-					light->flags = light->flags | 0x1000;
+					light->_flags = light->_flags | 0x1000;
 				} else {
-					light->flags = light->flags & 0xFFFFEFFF;
+					light->_flags = light->_flags & 0xFFFFEFFF;
 				}
 			}
 
-			node = part->nextLink;
+			node = part->_nextLink;
 		}
 	}
 
 	if ((which & 8) != 0) {
 		if (visible) {
-			dllObject->flags = dllObject->flags | 8;
+			_dllObject->_flags = _dllObject->_flags | 8;
 		} else {
-			dllObject->flags = dllObject->flags & 0xFFFFFFF7;
+			_dllObject->_flags = _dllObject->_flags & 0xFFFFFFF7;
 		}
 	}
 
 	if ((which & 0x10) != 0) {
 		if (visible) {
-			dllObject->flags = dllObject->flags | 0x10;
+			_dllObject->_flags = _dllObject->_flags | 0x10;
 
 			return 1;
 		}
 
-		dllObject->flags = dllObject->flags & 0xFFFFFFEF;
+		_dllObject->_flags = _dllObject->_flags & 0xFFFFFFEF;
 	}
 
 	return 1;
@@ -1914,159 +1906,156 @@ int Entity::isLinkedTo(Entity *other) {
 		return 0;
 	}
 
-	E3d::ObjectNode *node = other->dllObject->parts.head;
-	E3d::ObjectNode *own = firstChild->object;
+	E3d::ObjectNode *node = other->_dllObject->_parts.head;
+	E3d::ObjectNode *own = _firstChild->_object;
 
 	while (node) {
 		E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
 
-		if (part->kindTag == E3d::kTagMesh) {
-			E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->object);
+		if (part->_kindTag == E3d::kTagMesh) {
+			E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
 
-			if ((mesh->flags & kMeshFlagSkinBone) != 0 && static_cast<E3d::SkinBone *>(mesh->attachment)->flesh == own) {
+			if ((mesh->_flags & kMeshFlagSkinBone) != 0 && static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh == own) {
 				return 1;
 			}
 		}
 
-		node = part->nextLink;
+		node = part->_nextLink;
 	}
 
 	return 0;
 }
 
-LookAt *Entity::createLookAt(int mask, const char *childName, const char *options, int unused) {
-	E3d::ObjectNode *node = dllObject->parts.head;
+LookAt *Entity::createLookAt(int mask, const char *childName, const char *options) {
+	E3d::ObjectNode *node = _dllObject->_parts.head;
 
-	while (node && scumm_stricmp(childName, node->name) != 0) {
-		node = node->nextLink;
+	while (node && scumm_stricmp(childName, node->_name) != 0) {
+		node = node->_nextLink;
 	}
 
 	if (!node) {
-		g_engine->debugLog->logError("non trovo l'object %s nell'ntt %s", childName, getName());
+		_engine->_debugLog->logError("non trovo l'object %s nell'ntt %s", childName, getName());
 
 		return nullptr;
 	}
 
 	E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
-	LookAt *data = static_cast<LookAt *>(part->lookAtData);
+	LookAt *data = static_cast<LookAt *>(part->_lookAtData);
 
 	if (!data) {
 		data = new LookAt();
-		data->posed = 0;
-		data->settled = 0;
-		data->flags = 0;
-		data->fovX = 140.0f;
-		data->fovY = 170.0f;
-		data->blend = -1.0f;
-		data->blendSpeed = 0.1f;
-		data->unk60 = 0;
-		data->unk64 = 0;
-		data->unk68 = -1.0f;
-		data->eye.x = 0.0f;
-		data->eye.y = 0.0f;
-		data->eye.z = 0.0f;
-		part->lookAtData = data;
+		data->_posed = 0;
+		data->_settled = 0;
+		data->_flags = 0;
+		data->_fovX = 140.0f;
+		data->_fovY = 170.0f;
+		data->_blend = -1.0f;
+		data->_blendSpeed = 0.1f;
+		data->_eye._x = 0.0f;
+		data->_eye._y = 0.0f;
+		data->_eye._z = 0.0f;
+		part->_lookAtData = data;
 	}
 
-	data->flags |= (uint32)mask;
-	lookAtFlagMask |= (uint32)mask;
+	data->_flags |= (uint32)mask;
+	_lookAtFlagMask |= (uint32)mask;
 
 	if (options) {
-		TextStream stream(g_engine->textContext);
+		TextStream stream(_engine->_textContext);
 		char token[TextStream::kTokenBufferSize];
 
 		stream.openMemory(options, -1);
 
 		while (stream.getToken(0, token) >= 0) {
 			if (scumm_stricmp(token, "fovx") == 0) {
-				stream.readFloat(&data->fovX, 0);
+				stream.readFloat(&data->_fovX, 0);
 			} else if (scumm_stricmp(token, "fovy") == 0) {
-				stream.readFloat(&data->fovY, 0);
+				stream.readFloat(&data->_fovY, 0);
 			} else if (scumm_stricmp(token, "fov") == 0) {
-				stream.readFloat(&data->fovX, 0);
-				stream.readFloat(&data->fovY, 0);
+				stream.readFloat(&data->_fovX, 0);
+				stream.readFloat(&data->_fovY, 0);
 			} else if (scumm_stricmp(token, "eye") != 0) {
 				if (scumm_stricmp(token, "blendspeed") == 0) {
-					stream.readFloat(&data->blendSpeed, 0);
+					stream.readFloat(&data->_blendSpeed, 0);
 				}
-			} else if (stream.readFloat(&data->eye.x, 0)) {
-				if (stream.readFloat(&data->eye.y, 0)) {
-					stream.readFloat(&data->eye.z, 0);
+			} else if (stream.readFloat(&data->_eye._x, 0)) {
+				if (stream.readFloat(&data->_eye._y, 0)) {
+					stream.readFloat(&data->_eye._z, 0);
 				}
 			}
 		}
 	}
 
-	part->flags |= 0x10;
-	part->poseCallback = LookAt::updateCallback;
-	part->lookAtData = data;
-	data->entity = this;
-	lookAt = data;
+	part->_flags |= 0x10;
+	part->_poseCallback = LookAt::updateCallback;
+	part->_lookAtData = data;
+	data->_entity = this;
+	_lookAt = data;
 
 	return data;
 }
 
 void Entity::dispatchFrameCallbacks(E3d::Body *body, int time, int frames) {
-	Entity *entity = reinterpret_cast<Entity *>(body->userData);
+	Entity *entity = reinterpret_cast<Entity *>(body->_userData);
 
 	if (!time) {
-		if (entity->frameCallbackStart) {
-			entity->frameCallbackStart(entity, entity->frameCallbackData, 0, frames);
+		if (entity->_frameCallbackStart) {
+			entity->_frameCallbackStart(entity, entity->_frameCallbackData, 0, frames);
 		}
 	}
 
-	if (entity->frameCallbackStep && time > 0) {
+	if (entity->_frameCallbackStep && time > 0) {
 		if (time < frames) {
-			entity->frameCallbackStep(entity, entity->frameCallbackData, time, frames);
+			entity->_frameCallbackStep(entity, entity->_frameCallbackData, time, frames);
 		}
 	}
 
 	if (time == frames) {
-		if (entity->frameCallbackEnd) {
-			entity->frameCallbackEnd(entity, entity->frameCallbackData, time, frames);
+		if (entity->_frameCallbackEnd) {
+			entity->_frameCallbackEnd(entity, entity->_frameCallbackData, time, frames);
 		}
 	}
 }
 
 void Entity::setFrameCallbacks(int which, EntityFrameCallback callback, void *userData) {
-	frameCallbackData = userData;
-	dllObject->userData = reinterpret_cast<char **>(this);
+	_frameCallbackData = userData;
+	_dllObject->_userData = reinterpret_cast<char **>(this);
 
 	if (which) {
 		if (which == 1) {
-			frameCallbackEnd = callback;
+			_frameCallbackEnd = callback;
 		} else if (which == 2) {
-			frameCallbackStep = callback;
+			_frameCallbackStep = callback;
 		}
 	} else {
-		frameCallbackStart = callback;
+		_frameCallbackStart = callback;
 	}
 
-	dllObject->startCallback = dispatchFrameCallbacks;
-	dllObject->tickCallback = dispatchFrameCallbacks;
-	dllObject->endCallback = dispatchFrameCallbacks;
+	_dllObject->_startCallback = dispatchFrameCallbacks;
+	_dllObject->_tickCallback = dispatchFrameCallbacks;
+	_dllObject->_endCallback = dispatchFrameCallbacks;
 }
 
 void Entity::childHookCallback(E3d::BodyPart *part, int time, int frames) {
-	E3d::BodyPart *parent = part->parent;
-	ChildHookCallback hook = reinterpret_cast<ChildHookCallback>(part->hookFunction);
+	E3d::BodyPart *parent = part->_parent;
+	ChildHookCallback hook = reinterpret_cast<ChildHookCallback>(part->_hookFunction);
 
 	if (parent) {
-		hook(part->hookData, parent->matrixPointer, parent->positionPointer, part->matrixPointer, part->positionPointer, time, frames);
+		hook(part->_hookData, parent->_matrixPointer, parent->_positionPointer, part->_matrixPointer, part->_positionPointer, time, frames);
 	} else {
-		hook(part->hookData, nullptr, nullptr, part->matrixPointer, part->positionPointer, time, frames);
+		hook(part->_hookData, nullptr, nullptr, part->_matrixPointer, part->_positionPointer, time, frames);
 	}
 }
 
 void Entity::setChildHook(const char *childName, ChildHookCallback hook, void *userData) {
-	E3d::ObjectNode *node = dllObject->parts.head;
+	E3d::ObjectNode *node = _dllObject->_parts.head;
 
 	if (!node) {
 		return;
 	}
 
-	while (scumm_stricmp(childName, node->name) != 0) {
-		node = node->nextLink;
+	while (scumm_stricmp(childName, node->_name) != 0) {
+		node = node->_nextLink;
 
 		if (!node) {
 			return;
@@ -2076,29 +2065,29 @@ void Entity::setChildHook(const char *childName, ChildHookCallback hook, void *u
 	E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
 
 	if (hook) {
-		part->hookFunction = reinterpret_cast<void *>(hook);
-		part->hookData = userData;
-		part->flags |= 0x10;
-		part->poseCallback = childHookCallback;
+		part->_hookFunction = reinterpret_cast<void *>(hook);
+		part->_hookData = userData;
+		part->_flags |= 0x10;
+		part->_poseCallback = childHookCallback;
 	} else {
-		part->flags &= 0xFFFFFFEF;
-		part->hookFunction = nullptr;
-		part->hookData = nullptr;
-		part->poseCallback = nullptr;
+		part->_flags &= 0xFFFFFFEF;
+		part->_hookFunction = nullptr;
+		part->_hookData = nullptr;
+		part->_poseCallback = nullptr;
 	}
 }
 
 void Entity::clearChildHooks() {
-	E3d::ObjectNode *node = dllObject->parts.head;
+	E3d::ObjectNode *node = _dllObject->_parts.head;
 
 	while (node) {
 		E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
 
-		part->flags &= 0xFFFFFFEF;
-		part->hookFunction = nullptr;
-		part->hookData = nullptr;
-		part->poseCallback = nullptr;
-		node = part->nextLink;
+		part->_flags &= 0xFFFFFFEF;
+		part->_hookFunction = nullptr;
+		part->_hookData = nullptr;
+		part->_poseCallback = nullptr;
+		node = part->_nextLink;
 	}
 }
 
@@ -2107,22 +2096,22 @@ int Entity::linkBody(Entity *child, const char *partName) {
 		return 0;
 	}
 
-	E3d::ObjectNode *node = dllObject->parts.head;
+	E3d::ObjectNode *node = _dllObject->_parts.head;
 
 	if (!node) {
 		return 0;
 	}
 
-	while (scumm_stricmp(partName, node->name) != 0) {
-		node = node->nextLink;
+	while (scumm_stricmp(partName, node->_name) != 0) {
+		node = node->_nextLink;
 
 		if (!node) {
 			return 0;
 		}
 	}
 
-	child->firstChild->parent = static_cast<E3d::BodyPart *>(node);
-	child->dllObject->flags |= 0x40;
+	child->_firstChild->_parent = static_cast<E3d::BodyPart *>(node);
+	child->_dllObject->_flags |= 0x40;
 
 	return 1;
 }
@@ -2132,28 +2121,28 @@ int Entity::attachChild(Entity *child, const char *childPartName, const char *pa
 		return 0;
 	}
 
-	E3d::ObjectNode *node = dllObject->parts.head;
+	E3d::ObjectNode *node = _dllObject->_parts.head;
 
 	if (!node) {
 		return 0;
 	}
 
-	while (scumm_stricmp(partName, node->name) != 0) {
-		node = node->nextLink;
+	while (scumm_stricmp(partName, node->_name) != 0) {
+		node = node->_nextLink;
 
 		if (!node) {
 			return 0;
 		}
 	}
 
-	E3d::ObjectNode *childNode = child->dllObject->parts.head;
+	E3d::ObjectNode *childNode = child->_dllObject->_parts.head;
 
 	if (!childNode) {
 		return 0;
 	}
 
-	while (scumm_stricmp(childPartName, childNode->name) != 0) {
-		childNode = childNode->nextLink;
+	while (scumm_stricmp(childPartName, childNode->_name) != 0) {
+		childNode = childNode->_nextLink;
 
 		if (!childNode) {
 			return 0;
@@ -2170,76 +2159,76 @@ int Entity::reparentChild(Entity *child, const char *childPartName, const char *
 		return 0;
 	}
 
-	E3d::ObjectNode *node = dllObject->parts.head;
+	E3d::ObjectNode *node = _dllObject->_parts.head;
 
 	if (!node) {
 		return 0;
 	}
 
-	while (scumm_stricmp(partName, node->name) != 0) {
-		node = node->nextLink;
+	while (scumm_stricmp(partName, node->_name) != 0) {
+		node = node->_nextLink;
 
 		if (!node) {
 			return 0;
 		}
 	}
 
-	E3d::ObjectNode *childNode = child->dllObject->parts.head;
+	E3d::ObjectNode *childNode = child->_dllObject->_parts.head;
 
 	if (!childNode) {
 		return 0;
 	}
 
-	while (scumm_stricmp(childPartName, childNode->name) != 0) {
-		childNode = childNode->nextLink;
+	while (scumm_stricmp(childPartName, childNode->_name) != 0) {
+		childNode = childNode->_nextLink;
 
 		if (!childNode) {
 			return 0;
 		}
 	}
 
-	static_cast<E3d::BodyPart *>(childNode)->parent = static_cast<E3d::BodyPart *>(node);
+	static_cast<E3d::BodyPart *>(childNode)->_parent = static_cast<E3d::BodyPart *>(node);
 
 	return 1;
 }
 
 int Entity::unlinkBody() {
-	firstChild->parent = nullptr;
-	dllObject->flags &= ~0x40u;
+	_firstChild->_parent = nullptr;
+	_dllObject->_flags &= ~0x40u;
 
 	return 1;
 }
 
 E3d::Mesh *Entity::getChildPayload(const char *childName) {
-	E3d::ObjectNode *node = dllObject->parts.head;
+	E3d::ObjectNode *node = _dllObject->_parts.head;
 
 	if (!node) {
 		return nullptr;
 	}
 
-	while (scumm_stricmp(childName, node->name) != 0) {
-		node = node->nextLink;
+	while (scumm_stricmp(childName, node->_name) != 0) {
+		node = node->_nextLink;
 
 		if (!node) {
 			return nullptr;
 		}
 	}
 
-	return static_cast<E3d::Mesh *>(static_cast<E3d::BodyPart *>(node)->object);
+	return static_cast<E3d::Mesh *>(static_cast<E3d::BodyPart *>(node)->_object);
 }
 
 EntityFilm *Entity::findFilm(const char *name) {
-	E3d::NodeListEntry *entry = static_cast<E3d::NodeListEntry *>(dllObject->sensorSets.findByName(name, E3d::kTagSensorSet));
+	E3d::NodeListEntry *entry = static_cast<E3d::NodeListEntry *>(_dllObject->_sensorSets.findByName(name, E3d::kTagSensorSet));
 
 	if (entry) {
-		return static_cast<EntityFilm *>(static_cast<E3d::SensorSet *>(entry->item)->userPointer);
+		return static_cast<EntityFilm *>(static_cast<E3d::SensorSet *>(entry->item)->_userPointer);
 	}
 
 	return nullptr;
 }
 
 EntityFilm *Entity::attachFilm(const char *name, EntityFilmCallback callback, void *userData) {
-	E3d::NodeListEntry *entry = static_cast<E3d::NodeListEntry *>(dllObject->sensorSets.findByName(name, E3d::kTagSensorSet));
+	E3d::NodeListEntry *entry = static_cast<E3d::NodeListEntry *>(_dllObject->_sensorSets.findByName(name, E3d::kTagSensorSet));
 
 	if (!entry) {
 		return nullptr;
@@ -2248,57 +2237,55 @@ EntityFilm *Entity::attachFilm(const char *name, EntityFilmCallback callback, vo
 	E3d::SensorSet *sensor = static_cast<E3d::SensorSet *>(entry->item);
 	EntityFilm *attached = new EntityFilm();
 
-	attached->sensor = sensor;
-	attached->entity = this;
-	attached->callback = callback;
-	attached->userData = userData;
-	sensor->callback = EntityFilm::filmCallback;
-	sensor->userPointer = attached;
-	film = attached;
+	attached->_sensor = sensor;
+	attached->_entity = this;
+	attached->_callback = callback;
+	attached->_userData = userData;
+	sensor->_callback = EntityFilm::filmCallback;
+	sensor->_userPointer = attached;
+	_film = attached;
 
 	return attached;
 }
 
 int Entity::advanceAnimation(int ticks) {
-	return g_engine->lucifer->api->advanceAnimation(dllObject, ticks);
+	return _engine->_lucifer->_api->advanceAnimation(_dllObject, ticks);
 }
 
-EntitySet::EntitySet(const char *setName) {
-	patternStream = new TextStream(g_engine->textContext);
-	count = 0;
-	head = nullptr;
-	tail = nullptr;
-	Common::strlcpy(name, setName, sizeof(name));
-	liveCount = 0;
-	memset(filterText, 0, sizeof(filterText));
-	fillMode = 0;
-	unk234 = 0;
-	iterateMode = 0;
-	patternText = nullptr;
-	token[0] = 0;
-	cursor = nullptr;
+EntitySet::EntitySet(const char *setName, ZeroComicoEngine *engine) {
+	_patternStream = new TextStream(engine->_textContext);
+	_count = 0;
+	_head = nullptr;
+	_tail = nullptr;
+	Common::strlcpy(_name, setName, sizeof(_name));
+	_liveCount = 0;
+	memset(_filterText, 0, sizeof(_filterText));
+	_fillMode = 0;
+	_iterateMode = 0;
+	_patternText = nullptr;
+	_token[0] = 0;
+	_cursor = nullptr;
 }
 
-EntitySet::EntitySet() {
-	patternStream = new TextStream(g_engine->textContext);
-	count = 0;
-	head = nullptr;
-	tail = nullptr;
-	Common::strlcpy(name, "entities", sizeof(name));
-	liveCount = 0;
-	memset(filterText, 0, sizeof(filterText));
-	fillMode = 0;
-	unk234 = 0;
-	iterateMode = 0;
-	patternText = nullptr;
-	token[0] = 0;
-	cursor = nullptr;
+EntitySet::EntitySet(ZeroComicoEngine *engine) {
+	_patternStream = new TextStream(engine->_textContext);
+	_count = 0;
+	_head = nullptr;
+	_tail = nullptr;
+	Common::strlcpy(_name, "entities", sizeof(_name));
+	_liveCount = 0;
+	memset(_filterText, 0, sizeof(_filterText));
+	_fillMode = 0;
+	_iterateMode = 0;
+	_patternText = nullptr;
+	_token[0] = 0;
+	_cursor = nullptr;
 }
 
 EntitySet::~EntitySet() {
 	clear();
-	delete patternStream;
-	patternStream = nullptr;
+	delete _patternStream;
+	_patternStream = nullptr;
 }
 
 int EntitySet::add(Entity *entity) {
@@ -2309,7 +2296,7 @@ int EntitySet::add(Entity *entity) {
 			return result;
 		}
 
-		++liveCount;
+		++_liveCount;
 	}
 
 	return 1;
@@ -2319,7 +2306,7 @@ int EntitySet::addNoCheck(Entity *entity) {
 	int result = appendNode(entity);
 
 	if (result) {
-		++liveCount;
+		++_liveCount;
 
 		return 1;
 	}
@@ -2328,132 +2315,132 @@ int EntitySet::addNoCheck(Entity *entity) {
 }
 
 int EntitySet::removeEntity(Entity *entity) {
-	EntitySetNode *node = head;
+	EntitySetNode *node = _head;
 
 	if (node) {
-		while (entity != node->entity) {
-			node = node->next;
+		while (entity != node->_entity) {
+			node = node->_next;
 
 			if (!node) {
 				return 1;
 			}
 		}
 
-		EntitySetNode *following = node->next;
+		EntitySetNode *following = node->_next;
 
 		if (following) {
-			EntitySetNode *previous = node->prev;
+			EntitySetNode *previous = node->_prev;
 
 			if (previous) {
-				previous->next = following;
-				node->next->prev = node->prev;
+				previous->_next = following;
+				node->_next->_prev = node->_prev;
 			} else {
-				head = following;
-				node->next->prev = nullptr;
+				_head = following;
+				node->_next->_prev = nullptr;
 			}
 		} else {
-			EntitySetNode *previous = node->prev;
+			EntitySetNode *previous = node->_prev;
 
 			if (!previous) {
-				tail = nullptr;
-				head = nullptr;
-				count = 0;
-				liveCount = liveCount - 1;
+				_tail = nullptr;
+				_head = nullptr;
+				_count = 0;
+				_liveCount = _liveCount - 1;
 
 				return 1;
 			}
 
-			previous->next = nullptr;
-			tail = node->prev;
+			previous->_next = nullptr;
+			_tail = node->_prev;
 		}
 
-		--count;
-		--liveCount;
+		--_count;
+		--_liveCount;
 	}
 
 	return 1;
 }
 
 int EntitySet::removeByName(const char *entityName) {
-	EntitySetNode *node = head;
+	EntitySetNode *node = _head;
 
 	if (node) {
-		while (scumm_stricmp(entityName, node->entity->getName()) != 0) {
-			node = node->next;
+		while (scumm_stricmp(entityName, node->_entity->getName()) != 0) {
+			node = node->_next;
 
 			if (!node) {
 				return 1;
 			}
 		}
 
-		EntitySetNode *following = node->next;
+		EntitySetNode *following = node->_next;
 
 		if (following) {
-			EntitySetNode *previous = node->prev;
+			EntitySetNode *previous = node->_prev;
 
 			if (previous) {
-				previous->next = following;
-				node->next->prev = node->prev;
+				previous->_next = following;
+				node->_next->_prev = node->_prev;
 			} else {
-				head = following;
-				node->next->prev = nullptr;
+				_head = following;
+				node->_next->_prev = nullptr;
 			}
 		} else {
-			EntitySetNode *previous = node->prev;
+			EntitySetNode *previous = node->_prev;
 
 			if (!previous) {
-				tail = nullptr;
-				head = nullptr;
-				count = 0;
-				liveCount = liveCount - 1;
+				_tail = nullptr;
+				_head = nullptr;
+				_count = 0;
+				_liveCount = _liveCount - 1;
 
 				return 1;
 			}
 
-			previous->next = nullptr;
-			tail = node->prev;
+			previous->_next = nullptr;
+			_tail = node->_prev;
 		}
 
-		--count;
-		--liveCount;
+		--_count;
+		--_liveCount;
 	}
 
 	return 1;
 }
 
 int EntitySet::clear() {
-	EntitySetNode *node = head;
+	EntitySetNode *node = _head;
 
 	while (node) {
-		EntitySetNode *following = node->next;
+		EntitySetNode *following = node->_next;
 
 		delete node;
 		node = following;
 	}
 
-	head = nullptr;
-	tail = nullptr;
-	count = 0;
-	liveCount = 0;
+	_head = nullptr;
+	_tail = nullptr;
+	_count = 0;
+	_liveCount = 0;
 
 	return 1;
 }
 
 Entity *EntitySet::find(const char *entityName) {
-	EntitySetNode *node = head;
+	EntitySetNode *node = _head;
 
 	if (!node) {
 		return nullptr;
 	}
 
 	while (true) {
-		Entity *entity = node->entity;
+		Entity *entity = node->_entity;
 
 		if (scumm_stricmp(entityName, entity->getName()) == 0) {
 			return entity;
 		}
 
-		node = node->next;
+		node = node->_next;
 
 		if (!node) {
 			return nullptr;
@@ -2462,20 +2449,19 @@ Entity *EntitySet::find(const char *entityName) {
 }
 
 int EntitySet::beginIterate(int mode, const char *pattern) {
-	iterateMode = mode;
+	_iterateMode = mode;
 
 	if (!pattern) {
-		iterateMode = 0;
+		_iterateMode = 0;
 	}
 
-	if (iterateMode == 1) {
-		patternStream->openMemory(pattern, -1);
-		patternStream->setFlags(patternStream->getFlags() & ~(uint32)kTextMacros);
-		patternText = pattern;
-		unk234 = 0;
-		cursor = nullptr;
+	if (_iterateMode == 1) {
+		_patternStream->openMemory(pattern, -1);
+		_patternStream->setFlags(_patternStream->getFlags() & ~(uint32)kTextMacros);
+		_patternText = pattern;
+		_cursor = nullptr;
 	} else {
-		cursor = head;
+		_cursor = _head;
 	}
 
 	return 1;
@@ -2502,7 +2488,7 @@ int EntitySet::hasChar(const char *text, int character) {
 
 Entity *EntitySet::next() {
 	while (true) {
-		int modeValue = iterateMode;
+		int modeValue = _iterateMode;
 
 		if (!modeValue) {
 			break;
@@ -2514,19 +2500,19 @@ Entity *EntitySet::next() {
 
 		bool scanList = false;
 
-		if (!cursor) {
-			if (patternStream->getToken(0, token) < 0) {
+		if (!_cursor) {
+			if (_patternStream->getToken(0, _token) < 0) {
 				return nullptr;
 			}
 
-			Entity *found = find(token);
+			Entity *found = find(_token);
 
 			if (found) {
 				return found;
 			}
 
-			if (hasChar(token, 42)) {
-				cursor = head;
+			if (hasChar(_token, 42)) {
+				_cursor = _head;
 				scanList = true;
 			}
 		} else {
@@ -2534,26 +2520,26 @@ Entity *EntitySet::next() {
 		}
 
 		if (scanList) {
-			EntitySetNode *node = cursor;
-			Entity *entity = node->entity;
+			EntitySetNode *node = _cursor;
+			Entity *entity = node->_entity;
 
-			cursor = node->next;
+			_cursor = node->_next;
 
-			if (!TokenReader::matchWildcardLowerAlt(token, entity->getName())) {
+			if (!TokenReader::matchWildcardLowerAlt(_token, entity->getName())) {
 				return entity;
 			}
 		}
 	}
 
-	EntitySetNode *node = cursor;
+	EntitySetNode *node = _cursor;
 
 	if (!node) {
 		return nullptr;
 	}
 
-	Entity *entity = node->entity;
+	Entity *entity = node->_entity;
 
-	cursor = node->next;
+	_cursor = node->_next;
 
 	return entity;
 }
@@ -2561,59 +2547,58 @@ Entity *EntitySet::next() {
 int EntitySet::appendNode(Entity *entity) {
 	EntitySetNode *node = new EntitySetNode();
 
-	node->entity = nullptr;
-	node->next = nullptr;
-	node->unk0 = 0;
-	node->prev = nullptr;
-	node->unk8 = 0;
+	node->_entity = nullptr;
+	node->_next = nullptr;
+	node->_prev = nullptr;
 
 	if (entity) {
-		node->entity = entity;
+		node->_entity = entity;
 	}
 
-	if (head) {
-		tail->next = node;
-		node->prev = tail;
-		node->next = nullptr;
-		tail = node;
-		++count;
+	if (_head) {
+		_tail->_next = node;
+		node->_prev = _tail;
+		node->_next = nullptr;
+		_tail = node;
+		++_count;
 	} else {
-		head = node;
-		tail = node;
-		node->next = nullptr;
-		node->prev = nullptr;
-		count = 1;
+		_head = node;
+		_tail = node;
+		node->_next = nullptr;
+		node->_prev = nullptr;
+		_count = 1;
 	}
 
 	return 1;
 }
 
-BodyHandle::BodyHandle(E3d::Scene *scene, E3d::Mesh *mesh, Entity *owner) {
-	entity = owner;
-	e3dScene = scene;
-	body = mesh;
-	mesh->flags |= 6;
-	name = mesh->name;
-	vertexCount = mesh->vertexCount;
-	faceCount = mesh->faceCount;
-	groupCount = mesh->groupCount;
-	initialVertexCount = vertexCount;
-	initialFaceCount = faceCount;
-	initialGroupCount = groupCount;
-	rotation = &mesh->rotation;
-	position = &mesh->position;
-	vertices = mesh->vertices;
-	lightAccumulators = mesh->lightAccumulators;
-	faceVertexIndices = mesh->faceVertexIndices;
-	faceUvs = mesh->faceUvs;
+BodyHandle::BodyHandle(E3d::Scene *scene, E3d::Mesh *mesh, Entity *owner, ZeroComicoEngine *engine) {
+	_engine = engine;
+	_entity = owner;
+	_e3dScene = scene;
+	_body = mesh;
+	mesh->_flags |= 6;
+	_name = mesh->_name;
+	_vertexCount = mesh->_vertexCount;
+	_faceCount = mesh->_faceCount;
+	_groupCount = mesh->_groupCount;
+	_initialVertexCount = _vertexCount;
+	_initialFaceCount = _faceCount;
+	_initialGroupCount = _groupCount;
+	_rotation = &mesh->_rotation;
+	_position = &mesh->_position;
+	_vertices = mesh->_vertices;
+	_lightAccumulators = mesh->_lightAccumulators;
+	_faceVertexIndices = mesh->_faceVertexIndices;
+	_faceUvs = mesh->_faceUvs;
 }
 
 Entity *BodyHandle::getEntity() {
-	return entity;
+	return _entity;
 }
 
 E3d::MeshGroup *BodyHandle::getSubMesh(int index, uint32 *firstFace, int *faceCountOut) {
-	E3d::MeshGroup *group = &static_cast<E3d::MeshGroup *>(body->groups)[index];
+	E3d::MeshGroup *group = &static_cast<E3d::MeshGroup *>(_body->_groups)[index];
 
 	if (firstFace) {
 		*firstFace = (uint32)group->firstIndexOffset / 6u;
@@ -2627,7 +2612,7 @@ E3d::MeshGroup *BodyHandle::getSubMesh(int index, uint32 *firstFace, int *faceCo
 }
 
 uint32 BodyHandle::setSubMesh(int index, const char *materialName, int firstFace, int faceCountIn) {
-	E3d::MeshGroup *group = &static_cast<E3d::MeshGroup *>(body->groups)[index];
+	E3d::MeshGroup *group = &static_cast<E3d::MeshGroup *>(_body->_groups)[index];
 
 	group->firstIndexOffset = 6 * firstFace;
 	group->faceCount = faceCountIn;
@@ -2645,13 +2630,13 @@ uint32 BodyHandle::setSubMesh(int index, const char *materialName, int firstFace
 }
 
 int BodyHandle::addToScene() {
-	body->flags &= ~0x80u;
+	_body->_flags &= ~0x80u;
 
-	return g_engine->lucifer->api->prepareMesh(e3dScene, body);
+	return _engine->_lucifer->_api->prepareMesh(_e3dScene, _body);
 }
 
-E3d::FlcPlayer *FlcPlayer::create(int flags, const char *fileName, E3d::PixelFormat *format, int width, int height, int pitch, int delay) {
-	return E3d::FlcPlayer::create(g_engine->lucifer->api, flags, fileName, format, width, height, pitch, delay);
+E3d::FlcPlayer *FlcPlayer::create(E3d::E3dApi *api, int flags, const char *fileName, E3d::PixelFormat *format, int width, int height, int pitch, int delay) {
+	return E3d::FlcPlayer::create(api, flags, fileName, format, width, height, pitch, delay);
 }
 
 E3d::FlcPlayer *FlcPlayer::rewind(E3d::FlcPlayer *player) {
@@ -2663,10 +2648,10 @@ void FlcPlayer::destroy(E3d::FlcPlayer *player) {
 }
 
 void FlcPlayer::freePalette(E3d::FlcPlayer *player) {
-	if ((player->format.flags & 1) != 0) {
-		if (player->format.palette) {
-			free(player->format.palette);
-			player->format.palette = nullptr;
+	if ((player->_format._flags & 1) != 0) {
+		if (player->_format._palette) {
+			free(player->_format._palette);
+			player->_format._palette = nullptr;
 		}
 	}
 }
@@ -2675,57 +2660,58 @@ int FlcPlayer::nextFrame(E3d::FlcPlayer *player, uint8 *buffer) {
 	return E3d::FlcPlayer::decodeFrame(player, buffer);
 }
 
-Layer::Layer(void *layerObject, int layerKind) {
-	kind = layerKind;
-	object = layerObject;
-	pitch = 0;
-	height = 0;
-	width = 0;
-	bytesPerPixel = 0;
-	player = nullptr;
-	font = nullptr;
-	frameDelay = 0;
-	frameCountdown = 0;
+Layer::Layer(void *layerObject, int layerKind, ZeroComicoEngine *engine) {
+	_engine = engine;
+	_kind = layerKind;
+	_object = layerObject;
+	_pitch = 0;
+	_height = 0;
+	_width = 0;
+	_bytesPerPixel = 0;
+	_player = nullptr;
+	_font = nullptr;
+	_frameDelay = 0;
+	_frameCountdown = 0;
 
 	if (layerKind == 1) {
-		E3d::Texture *texture = static_cast<E3d::Material *>(layerObject)->texture;
+		E3d::Texture *texture = static_cast<E3d::Material *>(layerObject)->_texture;
 
 		if (texture) {
-			width = texture->width;
-			height = texture->height;
-			pitch = texture->pitch;
-			bytesPerPixel = texture->pixelFormat.bytesPerPixel;
+			_width = texture->_width;
+			_height = texture->_height;
+			_pitch = texture->_pitch;
+			_bytesPerPixel = texture->_pixelFormat._bytesPerPixel;
 		}
 	} else if (layerKind == 3) {
 		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(layerObject);
 
-		width = pixmap->width;
-		height = pixmap->height;
-		pitch = pixmap->pitch;
-		bytesPerPixel = pixmap->format->format.bytesPerPixel;
+		_width = pixmap->_width;
+		_height = pixmap->_height;
+		_pitch = pixmap->_pitch;
+		_bytesPerPixel = pixmap->_format->_format._bytesPerPixel;
 	}
 }
 
 void Layer::refreshSize() {
-	if (kind == 3) {
-		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(object);
+	if (_kind == 3) {
+		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(_object);
 
-		width = pixmap->width;
-		height = pixmap->height;
-		pitch = pixmap->pitch;
+		_width = pixmap->_width;
+		_height = pixmap->_height;
+		_pitch = pixmap->_pitch;
 	}
 }
 
 void *Layer::lock() {
-	if (kind != 1) {
-		if (kind == 3) {
-			static_cast<E3d::Pixmap *>(object)->getBuffer(0, -1);
+	if (_kind != 1) {
+		if (_kind == 3) {
+			static_cast<E3d::Pixmap *>(_object)->getBuffer(0, -1);
 		}
 
 		return nullptr;
 	}
 
-	E3d::Texture *texture = static_cast<E3d::Material *>(object)->texture;
+	E3d::Texture *texture = static_cast<E3d::Material *>(_object)->_texture;
 
 	if (!texture) {
 		return nullptr;
@@ -2735,8 +2721,8 @@ void *Layer::lock() {
 }
 
 int Layer::unlock() {
-	if (kind == 1) {
-		E3d::Texture *texture = static_cast<E3d::Material *>(object)->texture;
+	if (_kind == 1) {
+		E3d::Texture *texture = static_cast<E3d::Material *>(_object)->_texture;
 
 		if (texture) {
 			texture->unlock(0);
@@ -2745,92 +2731,92 @@ int Layer::unlock() {
 		return 0;
 	}
 
-	if (kind == 3) {
-		return static_cast<E3d::Pixmap *>(object)->unlock(0, -1) ? 1 : 0;
+	if (_kind == 3) {
+		return static_cast<E3d::Pixmap *>(_object)->unlock(0, -1) ? 1 : 0;
 	}
 
-	return kind - 3;
+	return _kind - 3;
 }
 
 int Layer::setColor(int color, int overlay) {
-	E3d::E3dApi *api = g_engine->lucifer->api;
+	E3d::E3dApi *api = _engine->_lucifer->_api;
 	float red = (float)((double)((color >> 16) & 0xFF) * 0.00392156862745098);
 	float green = (float)((double)((color >> 8) & 0xFF) * 0.00392156862745098);
 	float blue = (float)((double)(color & 0xFF) * 0.00392156862745098);
 
-	if (kind == 1) {
-		E3d::Material *material = static_cast<E3d::Material *>(object);
+	if (_kind == 1) {
+		E3d::Material *material = static_cast<E3d::Material *>(_object);
 
-		material->diffuse.r = red;
-		material->diffuse.g = green;
-		material->diffuse.b = blue;
+		material->_diffuse._r = red;
+		material->_diffuse._g = green;
+		material->_diffuse._b = blue;
 
 		return api->refreshMaterial(material);
 	}
 
-	if (kind == 3) {
-		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(object);
+	if (_kind == 3) {
+		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(_object);
 
 		if (overlay) {
-			E3d::FontContext *context = pixmap->fontContext;
+			E3d::FontContext *context = pixmap->_fontContext;
 
 			if (context) {
-				context->color.r = red;
-				context->color.g = green;
-				context->color.b = blue;
-				context->color.a = 1.0f;
+				context->_color._r = red;
+				context->_color._g = green;
+				context->_color._b = blue;
+				context->_color._a = 1.0f;
 			}
 		} else {
-			pixmap->masterColor.r = red;
-			pixmap->masterColor.g = green;
-			pixmap->masterColor.b = blue;
-			pixmap->masterColor.a = (float)((double)((color >> 24) & 0xFF) * 0.00392156862745098);
+			pixmap->_masterColor._r = red;
+			pixmap->_masterColor._g = green;
+			pixmap->_masterColor._b = blue;
+			pixmap->_masterColor._a = (float)((double)((color >> 24) & 0xFF) * 0.00392156862745098);
 		}
 	}
 
 	return color;
 }
 
-int Layer::setTexture(E3d::FlcPlayer *newPlayer, int unused, int delay) {
+int Layer::setTexture(E3d::FlcPlayer *newPlayer, int delay) {
 	int value = delay;
 
-	player = newPlayer;
+	_player = newPlayer;
 
 	if (delay <= 0) {
 		value = 1;
 	}
 
-	frameDelay = value;
-	frameCountdown = value;
+	_frameDelay = value;
+	_frameCountdown = value;
 	FlcPlayer::rewind(newPlayer);
 
 	return 0;
 }
 
 int Layer::refresh() {
-	if (player) {
-		FlcPlayer::rewind(player);
+	if (_player) {
+		FlcPlayer::rewind(_player);
 	}
 
 	return 0;
 }
 
 E3d::FlcPlayer *Layer::loadTexture(const char *fileName, int loop, int delay) {
-	E3d::E3dApi *api = g_engine->lucifer->api;
-	Common::String savedDirectory(api->paths.getCurrentDirectory());
+	E3d::E3dApi *api = _engine->_lucifer->_api;
+	Common::String savedDirectory(api->_paths.getCurrentDirectory());
 	E3d::Texture *texture = nullptr;
 
-	if (kind == 1) {
-		texture = static_cast<E3d::Material *>(object)->texture;
+	if (_kind == 1) {
+		texture = static_cast<E3d::Material *>(_object)->_texture;
 	}
 
 	if (texture) {
-		api->paths.changeDirectory(texture->path);
+		api->_paths.changeDirectory(texture->_path);
 	} else {
 		warning("Layer::loadTexture(): layer has no texture");
 	}
 
-	player = FlcPlayer::create((loop != 0 ? 4 : 0) | 1, fileName, texture ? &texture->pixelFormat : nullptr, width, height, pitch, 0);
+	_player = FlcPlayer::create(api, (loop != 0 ? 4 : 0) | 1, fileName, texture ? &texture->_pixelFormat : nullptr, _width, _height, _pitch, 0);
 
 	int value = delay;
 
@@ -2838,33 +2824,33 @@ E3d::FlcPlayer *Layer::loadTexture(const char *fileName, int loop, int delay) {
 		value = 1;
 	}
 
-	frameDelay = value;
-	frameCountdown = value;
-	g_engine->lucifer->changeDirectory(savedDirectory.c_str());
+	_frameDelay = value;
+	_frameCountdown = value;
+	_engine->_lucifer->changeDirectory(savedDirectory.c_str());
 
-	return player;
+	return _player;
 }
 
 int Layer::tick() {
-	if (player) {
-		int countdown = frameCountdown;
+	if (_player) {
+		int countdown = _frameCountdown;
 
 		if (countdown <= 0) {
 			uint8 *buffer = static_cast<uint8 *>(lock());
 
-			FlcPlayer::nextFrame(player, buffer);
+			FlcPlayer::nextFrame(_player, buffer);
 			unlock();
 		} else {
 			int remaining = countdown - 1;
 
-			frameCountdown = remaining;
+			_frameCountdown = remaining;
 
 			if (remaining <= 0) {
-				frameCountdown = frameDelay;
+				_frameCountdown = _frameDelay;
 
 				uint8 *buffer = static_cast<uint8 *>(lock());
 
-				FlcPlayer::nextFrame(player, buffer);
+				FlcPlayer::nextFrame(_player, buffer);
 				unlock();
 			}
 		}
@@ -2874,41 +2860,41 @@ int Layer::tick() {
 }
 
 int Layer::savePixmap(const char *fileName) {
-	if (kind == 3) {
-		return g_engine->lucifer->api->savePixmap(static_cast<E3d::Pixmap *>(object), fileName) ? 1 : 0;
+	if (_kind == 3) {
+		return _engine->_lucifer->_api->savePixmap(static_cast<E3d::Pixmap *>(_object), fileName) ? 1 : 0;
 	}
 
 	return 0;
 }
 
 int Layer::loadPixmap(const char *fileName) {
-	if (kind == 3) {
-		return g_engine->lucifer->api->loadPixmap(static_cast<E3d::Pixmap *>(object), fileName) ? 1 : 0;
+	if (_kind == 3) {
+		return _engine->_lucifer->_api->loadPixmap(static_cast<E3d::Pixmap *>(_object), fileName) ? 1 : 0;
 	}
 
 	return 0;
 }
 
 void Layer::copyFrom(Layer *source) {
-	if (kind == 3 && source->kind == 3) {
+	if (_kind == 3 && source->_kind == 3) {
 		float rect[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
 
-		g_engine->lucifer->api->stretchPixmap(static_cast<E3d::Pixmap *>(source->object), static_cast<E3d::Pixmap *>(object), rect);
+		_engine->_lucifer->_api->stretchPixmap(static_cast<E3d::Pixmap *>(source->_object), static_cast<E3d::Pixmap *>(_object), rect);
 
 		return;
 	}
 
-	if (width == source->width && height == source->height && bytesPerPixel == source->bytesPerPixel) {
+	if (_width == source->_width && _height == source->_height && _bytesPerPixel == source->_bytesPerPixel) {
 		uint8 *destinationRow = static_cast<uint8 *>(lock());
 
 		if (destinationRow) {
 			uint8 *sourceRow = static_cast<uint8 *>(source->lock());
 
 			if (sourceRow) {
-				for (int y = 0; y < height; y++) {
-					memcpy(destinationRow, sourceRow, width * bytesPerPixel);
-					sourceRow += source->pitch;
-					destinationRow += pitch;
+				for (int y = 0; y < _height; y++) {
+					memcpy(destinationRow, sourceRow, _width * _bytesPerPixel);
+					sourceRow += source->_pitch;
+					destinationRow += _pitch;
 				}
 
 				unlock();
@@ -2921,61 +2907,61 @@ void Layer::copyFrom(Layer *source) {
 }
 
 int Layer::setState(int which, int value) {
-	if (kind == 1) {
+	if (_kind == 1) {
 		if (which == 1) {
-			E3d::Texture *texture = static_cast<E3d::Material *>(object)->texture;
+			E3d::Texture *texture = static_cast<E3d::Material *>(_object)->_texture;
 
-			if (texture->subTextures) {
-				return g_engine->lucifer->api->setTextureFrame(texture, value);
+			if (texture->_subTextures) {
+				return _engine->_lucifer->_api->setTextureFrame(texture, value);
 			}
 		}
 
 		return which - 1;
 	}
 
-	if (kind == 3) {
+	if (_kind == 3) {
 		if (!which) {
-			E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(object);
+			E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(_object);
 
-			pixmap->flags = pixmap->flags & 0xFFFFFFBF | ((value == 0) << 6);
+			pixmap->_flags = pixmap->_flags & 0xFFFFFFBF | ((value == 0) << 6);
 
-			return (int)pixmap->flags;
+			return (int)pixmap->_flags;
 		}
 
 		return which;
 	}
 
-	return kind - 3;
+	return _kind - 3;
 }
 
 bool Layer::setFont(const char *fontName, float scaleX, float scaleY) {
-	E3d::E3dApi *api = g_engine->lucifer->api;
+	E3d::E3dApi *api = _engine->_lucifer->_api;
 
-	font = api->findFont(fontName);
+	_font = api->findFont(fontName);
 
-	if (!font) {
+	if (!_font) {
 		return false;
 	}
 
-	E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(object);
+	E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(_object);
 
-	if (!pixmap->fontContext) {
-		api->initTextContext(pixmap, font);
+	if (!pixmap->_fontContext) {
+		api->initTextContext(pixmap, _font);
 	}
 
 	if (scaleX > 0.0f) {
-		pixmap->fontContext->scaleX = scaleX;
+		pixmap->_fontContext->_scaleX = scaleX;
 	}
 
 	if (scaleY > 0.0f) {
-		pixmap->fontContext->scaleY = scaleY;
+		pixmap->_fontContext->_scaleY = scaleY;
 	}
 
 	return true;
 }
 
 int Layer::fillRect(float x0, float y0, float x1, float y1) {
-	if (kind == 3) {
+	if (_kind == 3) {
 		float rect[4];
 
 		rect[0] = x0 * 0.0099999998f;
@@ -2983,15 +2969,15 @@ int Layer::fillRect(float x0, float y0, float x1, float y1) {
 		rect[2] = x1 * 0.0099999998f;
 		rect[3] = y1 * 0.0099999998f;
 
-		return g_engine->lucifer->api->clearPixmapRect(static_cast<E3d::Pixmap *>(object), rect);
+		return _engine->_lucifer->_api->clearPixmapRect(static_cast<E3d::Pixmap *>(_object), rect);
 	}
 
 	return 0;
 }
 
 int Layer::draw() {
-	if (kind == 3) {
-		return g_engine->lucifer->api->drawPixmap(static_cast<E3d::Pixmap *>(object), g_engine->lucifer->currentScene->e3dScene);
+	if (_kind == 3) {
+		return _engine->_lucifer->_api->drawPixmap(static_cast<E3d::Pixmap *>(_object), _engine->_lucifer->_currentScene->_e3dScene);
 	}
 
 	return 0;
@@ -3005,13 +2991,13 @@ double Layer::printfColored(Layer *layer, float x, float y, int color, const cha
 	vsnprintf(buffer, sizeof(buffer), format, arguments);
 	va_end(arguments);
 
-	if (layer->kind == 3) {
-		E3d::Font *textFont = layer->font;
-		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(layer->object);
+	if (layer->_kind == 3) {
+		E3d::Font *textFont = layer->_font;
+		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(layer->_object);
 
 		if (textFont) {
-			if (!pixmap->fontContext) {
-				g_engine->lucifer->api->initTextContext(pixmap, textFont);
+			if (!pixmap->_fontContext) {
+				layer->_engine->_lucifer->_api->initTextContext(pixmap, textFont);
 			}
 
 			layer->setColor(color, 1);
@@ -3019,7 +3005,7 @@ double Layer::printfColored(Layer *layer, float x, float y, int color, const cha
 			float scaledX = (float)((double)x * 0.01);
 			float scaledY = (float)((double)y * 0.01);
 
-			g_engine->lucifer->api->drawText(pixmap, buffer, textFont, scaledX, scaledY, 2.0f);
+			layer->_engine->_lucifer->_api->drawText(pixmap, buffer, textFont, scaledX, scaledY, 2.0f);
 		}
 	}
 
@@ -3034,45 +3020,45 @@ void Layer::printfAt(Layer *layer, float *x, float *y, const char *format, ...) 
 	vsnprintf(buffer, sizeof(buffer), format, arguments);
 	va_end(arguments);
 
-	if (layer->kind == 3) {
-		E3d::Font *textFont = layer->font;
-		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(layer->object);
+	if (layer->_kind == 3) {
+		E3d::Font *textFont = layer->_font;
+		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(layer->_object);
 
 		if (textFont) {
-			if (!pixmap->fontContext) {
-				g_engine->lucifer->api->initTextContext(pixmap, textFont);
+			if (!pixmap->_fontContext) {
+				layer->_engine->_lucifer->_api->initTextContext(pixmap, textFont);
 			}
 
 			float scaledY = *y * 0.0099999998f;
 			float scaledX = *x * 0.0099999998f;
 
-			g_engine->lucifer->api->drawText(pixmap, buffer, textFont, scaledX, scaledY, 0.0f);
-			*x = textFont->textWidth * 100.0f;
-			*y = textFont->textHeight * 100.0f;
+			layer->_engine->_lucifer->_api->drawText(pixmap, buffer, textFont, scaledX, scaledY, 0.0f);
+			*x = textFont->_textWidth * 100.0f;
+			*y = textFont->_textHeight * 100.0f;
 		}
 	}
 }
 
 void Layer::setOrigin(float x, float y) {
-	if (kind == 3) {
-		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(object);
+	if (_kind == 3) {
+		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(_object);
 
-		if ((pixmap->flags & 0x80) != 0) {
-			pixmap->layer.rectA.x = (float)((double)x * 0.01);
-			pixmap->layer.rectA.y = (float)((double)y * 0.01);
+		if ((pixmap->_flags & 0x80) != 0) {
+			pixmap->layer.rectA._x = (float)((double)x * 0.01);
+			pixmap->layer.rectA._y = (float)((double)y * 0.01);
 		}
 	}
 }
 
 void Layer::setRect(char style, float x0, float y0, float x1, float y1) {
-	if (kind == 3) {
-		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(object);
+	if (_kind == 3) {
+		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(_object);
 
-		if ((pixmap->flags & 0x80) != 0) {
-			pixmap->layer.rectA.x = (float)((double)x0 * 0.01);
-			pixmap->layer.rectA.y = (float)((double)y0 * 0.01);
-			pixmap->layer.rectA.z = (float)((double)x1 * 0.01);
-			pixmap->layer.rectA.w = (float)((double)y1 * 0.01);
+		if ((pixmap->_flags & 0x80) != 0) {
+			pixmap->layer.rectA._x = (float)((double)x0 * 0.01);
+			pixmap->layer.rectA._y = (float)((double)y0 * 0.01);
+			pixmap->layer.rectA._z = (float)((double)x1 * 0.01);
+			pixmap->layer.rectA._w = (float)((double)y1 * 0.01);
 
 			if (style) {
 				pixmap->layer.mode = 5;
@@ -3083,41 +3069,41 @@ void Layer::setRect(char style, float x0, float y0, float x1, float y1) {
 	}
 }
 
-Scene::Scene(const char *sceneName) {
-	e3dScene = g_engine->lucifer->api->create(0, sceneName);
+Scene::Scene(const char *sceneName, ZeroComicoEngine *engine) : _entities(engine), _engine(engine) {
+	_e3dScene = _engine->_lucifer->_api->create(0, sceneName);
 }
 
 Scene::~Scene() {
 	destroy();
 
-	if (this == g_engine->lucifer->currentScene) {
-		g_engine->lucifer->currentScene = nullptr;
+	if (this == _engine->_lucifer->_currentScene) {
+		_engine->_lucifer->_currentScene = nullptr;
 	}
 }
 
 Entity *Scene::findEntity(const char *entityName) {
-	return entities.find(entityName);
+	return _entities.find(entityName);
 }
 
 void Scene::setCameraByName(const char *name, int mode) {
 	Entity *entity = findEntity(name);
 
-	setCamera(entity, mode);
+	setCamera(entity);
 }
 
 void Scene::destroy() {
-	if (!e3dScene) {
+	if (!_e3dScene) {
 		return;
 	}
 
-	Lucifer *lucifer = g_engine->lucifer;
-	int32 total = entities.liveCount;
+	Lucifer *lucifer = _engine->_lucifer;
+	int32 total = _entities._liveCount;
 	Entity **list = new Entity *[total > 0 ? total : 1];
 	int32 filled = 0;
 
-	entities.beginIterate(0, 0);
+	_entities.beginIterate(0, 0);
 
-	for (Entity *entity = entities.next(); entity; entity = entities.next()) {
+	for (Entity *entity = _entities.next(); entity; entity = _entities.next()) {
 		if (filled < total) {
 			list[filled] = entity;
 		} else {
@@ -3127,7 +3113,7 @@ void Scene::destroy() {
 		++filled;
 	}
 
-	entities.clear();
+	_entities.clear();
 
 	for (int32 i = 0; i < total && i < filled; i++) {
 		Entity *entity = list[i];
@@ -3139,10 +3125,10 @@ void Scene::destroy() {
 	}
 
 	delete[] list;
-	shownObjects.clear();
-	shownBodies.clear();
+	_shownObjects.clear();
+	_shownBodies.clear();
 
-	LayerListNode *node = lucifer->layerListHead;
+	LayerListNode *node = lucifer->_layerListHead;
 
 	while (node) {
 		LayerListNode *following = node->next;
@@ -3160,46 +3146,40 @@ void Scene::destroy() {
 		node = following;
 	}
 
-	if (lucifer->layerListSortedArray) {
-		free(lucifer->layerListSortedArray);
-		lucifer->layerListSortedArray = nullptr;
-	}
-
-	lucifer->layerListHead = nullptr;
-	lucifer->layerListTail = nullptr;
-	lucifer->layerListCount = 0;
-	lucifer->layerListUnused = 0;
-	lucifer->api->destroyScene(e3dScene);
-	e3dScene = nullptr;
+	lucifer->_layerListHead = nullptr;
+	lucifer->_layerListTail = nullptr;
+	lucifer->_layerListCount = 0;
+	lucifer->_api->destroyScene(_e3dScene);
+	_e3dScene = nullptr;
 }
 
-int Scene::load(int unused) {
-	E3d::E3dApi *api = g_engine->lucifer->api;
-	const char *startScript = g_engine->lucifer->startScriptText;
+int Scene::load() {
+	E3d::E3dApi *api = _engine->_lucifer->_api;
+	const char *startScript = _engine->_lucifer->_startScriptText;
 
 	if (startScript) {
-		runScript(startScript, 0);
+		runScript(startScript);
 	}
 
-	int result = api->prepareScene(e3dScene) ? 1 : 0;
+	int result = api->prepareScene(_e3dScene) ? 1 : 0;
 
 	if (result) {
 		setViewport(0.0f, 0.0f, 100.0f, 100.0f);
-		g_engine->debugLog->logError("\n*************************************************************");
-		g_engine->debugLog->logError("Entities: %d\n", e3dScene->bodies.count);
+		_engine->_debugLog->logError("\n*************************************************************");
+		_engine->_debugLog->logError("Entities: %d\n", _e3dScene->_bodies.count);
 
-		E3d::ObjectNode *node = e3dScene->bodies.head;
+		E3d::ObjectNode *node = _e3dScene->_bodies.head;
 
 		while (node) {
-			Entity *entity = new Entity(static_cast<E3d::Body *>(node), &entities);
+			Entity *entity = new Entity(static_cast<E3d::Body *>(node), &_entities, _engine);
 
-			entities.add(entity);
-			node = node->nextLink;
+			_entities.add(entity);
+			node = node->_nextLink;
 		}
 
-		g_engine->debugLog->logError("\n*************************************************************\n");
-		shownObjects.copyFrom(&e3dScene->bodiesAll);
-		shownBodies.copyFrom(&e3dScene->meshesSorted);
+		_engine->_debugLog->logError("\n*************************************************************\n");
+		_shownObjects.copyFrom(&_e3dScene->_bodiesAll);
+		_shownBodies.copyFrom(&_e3dScene->_meshesSorted);
 
 		return 1;
 	}
@@ -3234,11 +3214,11 @@ Entity *Scene::getEntitySet(const char *pattern, int kind, int excludeFlags, Ent
 bool Scene::setMeshMorph(E3d::Mesh *mesh, E3d::Mesh *partnerA, E3d::Mesh *partnerB, double weight) {
 	float value = (float)weight;
 
-	return g_engine->lucifer->api->setMeshMorph(mesh, partnerA, partnerB, value) != 0;
+	return _engine->_lucifer->_api->setMeshMorph(mesh, partnerA, partnerB, value) != 0;
 }
 
 EntitySet *Scene::newEntitySet(int mode, const char *pattern, const char *name, int kind, int excludeFlags) {
-	EntitySet *set = new EntitySet(name);
+	EntitySet *set = new EntitySet(name, _engine);
 
 	if (!set) {
 		return nullptr;
@@ -3246,7 +3226,7 @@ EntitySet *Scene::newEntitySet(int mode, const char *pattern, const char *name, 
 
 	fillEntitySet(set, mode, pattern, kind, excludeFlags);
 
-	if (set->liveCount) {
+	if (set->_liveCount) {
 		return set;
 	}
 
@@ -3263,14 +3243,14 @@ int Scene::fillEntitySet(EntitySet *dest, int mode, const char *pattern, int kin
 	dest->clear();
 
 	if (pattern) {
-		Common::strlcpy(dest->filterText, pattern, sizeof(dest->filterText));
+		Common::strlcpy(dest->_filterText, pattern, sizeof(dest->_filterText));
 	}
 
-	dest->fillMode = mode;
-	entities.beginIterate(mode, pattern);
+	dest->_fillMode = mode;
+	_entities.beginIterate(mode, pattern);
 
-	for (Entity *entity = entities.next(); entity; entity = entities.next()) {
-		if ((!kind || entity->kind == kind) && (!excludeFlags || (excludeFlags & (int)entity->flags) == 0)) {
+	for (Entity *entity = _entities.next(); entity; entity = _entities.next()) {
+		if ((!kind || entity->_kind == kind) && (!excludeFlags || (excludeFlags & (int)entity->_flags) == 0)) {
 			dest->add(entity);
 		}
 	}
@@ -3279,19 +3259,19 @@ int Scene::fillEntitySet(EntitySet *dest, int mode, const char *pattern, int kin
 }
 
 int Scene::resetTransient() {
-	shownObjects.reset();
-	shownBodies.reset();
-	entities.beginIterate(0, 0);
+	_shownObjects.reset();
+	_shownBodies.reset();
+	_entities.beginIterate(0, 0);
 
-	for (Entity *entity = entities.next(); entity; entity = entities.next()) {
+	for (Entity *entity = _entities.next(); entity; entity = _entities.next()) {
 		entity->setFlag(32, 0);
 	}
 
-	E3d::ObjectNode *node = e3dScene->lights.head;
+	E3d::ObjectNode *node = _e3dScene->_lights.head;
 
 	while (node) {
-		static_cast<E3d::Light *>(node)->flags |= 2;
-		node = node->nextLink;
+		static_cast<E3d::Light *>(node)->_flags |= 2;
+		node = node->_nextLink;
 	}
 
 	return 0;
@@ -3316,11 +3296,11 @@ int Scene::show(Entity *entity, char alreadyShown) {
 		return 0;
 	}
 
-	if (alreadyShown && shownObjects.find(entity->dllObject)) {
+	if (alreadyShown && _shownObjects.find(entity->_dllObject)) {
 		return 1;
 	}
 
-	int result = shownObjects.addUnique(entity->dllObject);
+	int result = _shownObjects.addUnique(entity->_dllObject);
 
 	if (!result) {
 		return result;
@@ -3328,7 +3308,7 @@ int Scene::show(Entity *entity, char alreadyShown) {
 
 	entity->setFlag(32, 1);
 
-	E3d::ObjectNode *node = entity->dllObject->parts.head;
+	E3d::ObjectNode *node = entity->_dllObject->_parts.head;
 
 	if (!node) {
 		return 1;
@@ -3337,49 +3317,49 @@ int Scene::show(Entity *entity, char alreadyShown) {
 	while (node) {
 		E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
 
-		if (part->kindTag == E3d::kTagMesh) {
-			E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->object);
+		if (part->_kindTag == E3d::kTagMesh) {
+			E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
 
-			if (!shownBodies.find(mesh) && !shownBodies.addUnique(mesh)) {
-				return g_engine->debugLog->logError("\n\nERROR NELLA ADDSINGLE\n\n");
+			if (!_shownBodies.find(mesh) && !_shownBodies.addUnique(mesh)) {
+				return _engine->_debugLog->logError("\n\nERROR NELLA ADDSINGLE\n\n");
 			}
 
-			if ((mesh->flags & kMeshFlagSkinBone) != 0) {
-				mesh = static_cast<E3d::SkinBone *>(mesh->attachment)->flesh;
+			if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
+				mesh = static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh;
 			}
 
-			if (!shownBodies.find(mesh) && !shownBodies.addUnique(mesh)) {
-				return g_engine->debugLog->logError("\n\nERROR NELLA ADDSINGLE\n\n");
+			if (!_shownBodies.find(mesh) && !_shownBodies.addUnique(mesh)) {
+				return _engine->_debugLog->logError("\n\nERROR NELLA ADDSINGLE\n\n");
 			}
 		}
 
-		if (part->kindTag == E3d::kTagLight) {
-			static_cast<E3d::Light *>(part->object)->flags &= ~2u;
+		if (part->_kindTag == E3d::kTagLight) {
+			static_cast<E3d::Light *>(part->_object)->_flags &= ~2u;
 		}
 
-		node = part->nextLink;
+		node = part->_nextLink;
 	}
 
 	return 1;
 }
 
 int Scene::showByName(const char *meshName) {
-	E3d::ObjectNode *node = e3dScene->meshes.head;
+	E3d::ObjectNode *node = _e3dScene->_meshes.head;
 
 	if (!node) {
 		return 1;
 	}
 
-	while (scumm_stricmp(meshName, node->name) != 0) {
-		node = node->nextLink;
+	while (scumm_stricmp(meshName, node->_name) != 0) {
+		node = node->_nextLink;
 
 		if (!node) {
 			return 1;
 		}
 	}
 
-	if (!shownBodies.find(node) && !shownBodies.addUnique(node)) {
-		return g_engine->debugLog->logError("\n\nERROR NELLA ADDSINGLE\n\n");
+	if (!_shownBodies.find(node) && !_shownBodies.addUnique(node)) {
+		return _engine->_debugLog->logError("\n\nERROR NELLA ADDSINGLE\n\n");
 	}
 
 	return 1;
@@ -3390,17 +3370,17 @@ int Scene::hide(Entity *entity) {
 		return 0;
 	}
 
-	if (shownObjects.find(entity->dllObject)) {
+	if (_shownObjects.find(entity->_dllObject)) {
 		entity->setFlag(32, 0);
 
 		ObjectList copy;
 
-		copy.copyFrom(&shownObjects);
+		copy.copyFrom(&_shownObjects);
 		resetTransient();
 
-		for (E3d::NodeListEntry *entry = copy.head; entry; entry = entry->next) {
-			if (entry->item != entity->dllObject) {
-				Entity *shown = entities.find(static_cast<E3d::ObjectNode *>(entry->item)->name);
+		for (E3d::NodeListEntry *entry = copy._head; entry; entry = entry->next) {
+			if (entry->item != entity->_dllObject) {
+				Entity *shown = _entities.find(static_cast<E3d::ObjectNode *>(entry->item)->_name);
 
 				show(shown, 1);
 			}
@@ -3411,20 +3391,20 @@ int Scene::hide(Entity *entity) {
 }
 
 int Scene::loadData(const char *path, char skipMask) {
-	E3d::E3dApi *api = g_engine->lucifer->api;
-	const char *extension = api->paths.getExtension(path);
+	E3d::E3dApi *api = _engine->_lucifer->_api;
+	const char *extension = api->_paths.getExtension(path);
 	char buffer[256];
 
 	if (extension == path) {
 		Common::strlcpy(buffer, path, sizeof(buffer));
 		Common::strlcat(buffer, ".p3d", sizeof(buffer));
 
-		int result = api->loadBinary(e3dScene, buffer) ? 1 : 0;
+		int result = api->loadBinary(_e3dScene, buffer) ? 1 : 0;
 
 		if (result) {
 			Common::strlcpy(buffer, path, sizeof(buffer));
 			Common::strlcat(buffer, ".anj", sizeof(buffer));
-			result = api->loadBinary(e3dScene, buffer) ? 1 : 0;
+			result = api->loadBinary(_e3dScene, buffer) ? 1 : 0;
 
 			if (result) {
 				static const char *const scripts[] = { ".mat", ".spr", ".seq", ".col" };
@@ -3432,31 +3412,31 @@ int Scene::loadData(const char *path, char skipMask) {
 				for (int i = 0; i < 4; i++) {
 					Common::strlcpy(buffer, path, sizeof(buffer));
 					Common::strlcat(buffer, scripts[i], sizeof(buffer));
-					api->loadScriptFile(e3dScene, buffer);
-					e3dScene->namePrefix[0] = 0;
+					api->loadScriptFile(_e3dScene, buffer);
+					_e3dScene->_namePrefix[0] = 0;
 				}
 
 				if ((skipMask & 1) == 0) {
 					Common::strlcpy(buffer, path, sizeof(buffer));
 					Common::strlcat(buffer, ".scn", sizeof(buffer));
-					api->loadScriptFile(e3dScene, buffer);
-					e3dScene->namePrefix[0] = 0;
+					api->loadScriptFile(_e3dScene, buffer);
+					_e3dScene->_namePrefix[0] = 0;
 				}
 
 				Common::strlcpy(buffer, path, sizeof(buffer));
 				Common::strlcat(buffer, ".shd", sizeof(buffer));
-				api->loadScriptFile(e3dScene, buffer);
-				e3dScene->namePrefix[0] = 0;
+				api->loadScriptFile(_e3dScene, buffer);
+				_e3dScene->_namePrefix[0] = 0;
 				Common::strlcpy(buffer, path, sizeof(buffer));
 				Common::strlcat(buffer, ".lit", sizeof(buffer));
-				api->loadScriptFile(e3dScene, buffer);
-				e3dScene->namePrefix[0] = 0;
+				api->loadScriptFile(_e3dScene, buffer);
+				_e3dScene->_namePrefix[0] = 0;
 
 				if ((skipMask & 2) == 0) {
 					Common::strlcpy(buffer, path, sizeof(buffer));
 					Common::strlcat(buffer, ".par", sizeof(buffer));
-					api->loadScriptFile(e3dScene, buffer);
-					e3dScene->namePrefix[0] = 0;
+					api->loadScriptFile(_e3dScene, buffer);
+					_e3dScene->_namePrefix[0] = 0;
 
 					return 1;
 				}
@@ -3474,15 +3454,15 @@ int Scene::loadData(const char *path, char skipMask) {
 		scumm_stricmp(extension, ".jpo");
 	}
 
-	if ((scumm_stricmp(extension, ".p3d") != 0 && scumm_stricmp(extension, ".anj") != 0) || (result = api->loadBinary(e3dScene, path) ? 1 : 0) != 0) {
+	if ((scumm_stricmp(extension, ".p3d") != 0 && scumm_stricmp(extension, ".anj") != 0) || (result = api->loadBinary(_e3dScene, path) ? 1 : 0) != 0) {
 		if (scumm_stricmp(extension, ".mat") == 0 || scumm_stricmp(extension, ".scr") == 0 || scumm_stricmp(extension, ".spr") == 0 || scumm_stricmp(extension, ".seq") == 0 || scumm_stricmp(extension, ".col") == 0 || scumm_stricmp(extension, ".lit") == 0 || scumm_stricmp(extension, ".scn") == 0 || scumm_stricmp(extension, ".pil") == 0 || scumm_stricmp(extension, ".shd") == 0 || scumm_stricmp(extension, ".par") == 0) {
-			result = api->loadScriptFile(e3dScene, path) ? 1 : 0;
+			result = api->loadScriptFile(_e3dScene, path) ? 1 : 0;
 
 			if (!result) {
 				return result;
 			}
 
-			e3dScene->namePrefix[0] = 0;
+			_e3dScene->_namePrefix[0] = 0;
 		}
 
 		return 1;
@@ -3491,16 +3471,16 @@ int Scene::loadData(const char *path, char skipMask) {
 	return result;
 }
 
-bool Scene::runScript(const char *text, int unused) {
-	return g_engine->lucifer->api->runScript(e3dScene, text, nullptr) != 0;
+bool Scene::runScript(const char *text) {
+	return _engine->_lucifer->_api->runScript(_e3dScene, text, nullptr) != 0;
 }
 
 bool Scene::resetParticles() {
-	return runScript("ResetParticles", 0);
+	return runScript("ResetParticles");
 }
 
-int Scene::makeCurrent(int unused) {
-	g_engine->lucifer->currentScene = this;
+int Scene::makeCurrent() {
+	_engine->_lucifer->_currentScene = this;
 
 	return 1;
 }
@@ -3513,58 +3493,58 @@ int Scene::setViewport(float x0, float y0, float x1, float y1) {
 	rect[2] = x1;
 	rect[3] = y1;
 
-	return g_engine->lucifer->api->setViewport(e3dScene, rect);
+	return _engine->_lucifer->_api->setViewport(_e3dScene, rect);
 }
 
-void Scene::setCamera(Entity *entity, int unused) {
+void Scene::setCamera(Entity *entity) {
 	if (!entity) {
 		return;
 	}
 
-	Lucifer *lucifer = g_engine->lucifer;
+	Lucifer *lucifer = _engine->_lucifer;
 	char *entityName = entity->getName();
 	E3d::Camera *camera = nullptr;
-	E3d::ObjectNode *node = e3dScene->cameras.head;
+	E3d::ObjectNode *node = _e3dScene->_cameras.head;
 
 	while (node) {
-		if (scumm_stricmp(entityName, node->name) == 0) {
+		if (scumm_stricmp(entityName, node->_name) == 0) {
 			camera = static_cast<E3d::Camera *>(node);
 			break;
 		}
 
-		node = node->nextLink;
+		node = node->_nextLink;
 	}
 
 	if (!camera) {
-		E3d::ObjectNode *partNode = entity->dllObject->parts.head;
+		E3d::ObjectNode *partNode = entity->_dllObject->_parts.head;
 
 		while (partNode) {
 			E3d::BodyPart *part = static_cast<E3d::BodyPart *>(partNode);
 
-			if (part->kindTag == E3d::kTagCamera) {
-				camera = static_cast<E3d::Camera *>(part->object);
+			if (part->_kindTag == E3d::kTagCamera) {
+				camera = static_cast<E3d::Camera *>(part->_object);
 			}
 
-			partNode = part->nextLink;
+			partNode = part->_nextLink;
 		}
 	}
 
 	if (camera) {
-		lucifer->api->selectCamera(e3dScene, camera->name);
-		lucifer->currentSceneCameraBody = camera;
-		lucifer->currentSceneCameraEntity = entity;
+		lucifer->_api->selectCamera(_e3dScene, camera->_name);
+		lucifer->_currentSceneCameraBody = camera;
+		lucifer->_currentSceneCameraEntity = entity;
 	}
 }
 
 E3d::ParticleSystem *Scene::findParticlesByName(const char *particleName) {
-	E3d::ObjectNode *node = e3dScene->particleSystems.head;
+	E3d::ObjectNode *node = _e3dScene->_particleSystems.head;
 
 	if (!node) {
 		return nullptr;
 	}
 
-	while (scumm_stricmp(particleName, node->name) != 0) {
-		node = node->nextLink;
+	while (scumm_stricmp(particleName, node->_name) != 0) {
+		node = node->_nextLink;
 
 		if (!node) {
 			return nullptr;
@@ -3575,91 +3555,89 @@ E3d::ParticleSystem *Scene::findParticlesByName(const char *particleName) {
 }
 
 E3d::Vec3 *Scene::findPhysicsForce(const char *forceName) {
-	E3d::Force *force = static_cast<E3d::Force *>(e3dScene->physicsEnv->forces.find(forceName, E3d::kListString));
+	E3d::Force *force = static_cast<E3d::Force *>(_e3dScene->_physicsEnv->_forces.find(forceName, E3d::kListString));
 
 	if (force) {
-		return &force->position;
+		return &force->_position;
 	}
 
-	g_engine->debugLog->logError("Cant find Phisic Force %s", forceName);
+	_engine->_debugLog->logError("Cant find Phisic Force %s", forceName);
 
 	return nullptr;
 }
 
 Entity *Scene::createObject(E3d::Body *source, const char *prefix, const char *newName) {
-	E3d::Body *created = g_engine->lucifer->api->cloneBody(e3dScene, source, nullptr, const_cast<char *>(prefix));
-	Entity *entity = new Entity(created, &entities);
+	E3d::Body *created = _engine->_lucifer->_api->cloneBody(_e3dScene, source, nullptr, const_cast<char *>(prefix));
+	Entity *entity = new Entity(created, &_entities, _engine);
 
 	if (newName) {
-		Common::strlcpy(entity->getName(), newName, sizeof(created->name));
+		Common::strlcpy(entity->getName(), newName, sizeof(created->_name));
 	}
 
-	entities.add(entity);
+	_entities.add(entity);
 
 	return entity;
 }
 
 int Scene::initLayerList() {
-	Lucifer *lucifer = g_engine->lucifer;
+	Lucifer *lucifer = g_engine->_lucifer;
 
-	lucifer->layerListCount = 0;
-	lucifer->layerListTail = nullptr;
-	lucifer->layerListHead = nullptr;
-	lucifer->layerListUnused = 0;
-	lucifer->layerListSortedArray = nullptr;
+	lucifer->_layerListCount = 0;
+	lucifer->_layerListTail = nullptr;
+	lucifer->_layerListHead = nullptr;
 
 	return 0;
 }
 
 Layer *Scene::getLayer(const char *name, int kind, Layer **slot) {
-	E3d::E3dApi *api = g_engine->lucifer->api;
-	Lucifer *lucifer = g_engine->lucifer;
+	E3d::E3dApi *api = _engine->_lucifer->_api;
+	Lucifer *lucifer = _engine->_lucifer;
 	Layer *layer = nullptr;
 
 	switch (kind) {
 	case 8: {
-		E3d::Material *material = api->findMaterial(e3dScene, name);
+		E3d::Material *material = api->findMaterial(_e3dScene, name);
 
 		if (!material) {
 			return nullptr;
 		}
 
-		layer = new Layer(material, 1);
+		layer = new Layer(material, 1, _engine);
 		break;
 	}
 
 	case 9: {
-		E3d::Pixmap *pixmap = api->findPixmap(e3dScene, name);
+		E3d::Pixmap *pixmap = api->findPixmap(_e3dScene, name);
 
 		if (!pixmap) {
 			return nullptr;
 		}
 
-		layer = new Layer(pixmap, 3);
+		layer = new Layer(pixmap, 3, _engine);
 		break;
 	}
 
 	case 10: {
-		E3d::Pixmap *pixmap = api->findPixmap(e3dScene, name);
+		E3d::Pixmap *pixmap = api->findPixmap(_e3dScene, name);
 
 		if (!pixmap) {
 			return nullptr;
 		}
 
 		memset(pixmap->pipeline, 0, sizeof(pixmap->pipeline));
-		pixmap->flags |= 0x80;
-		pixmap->layer.pixmap = pixmap->target;
-		pixmap->layer.renderInterface = e3dScene->selectedRenderInterface;
+		pixmap->_flags |= 0x80;
+		pixmap->layer.pixmap = pixmap->_target;
+		pixmap->layer.renderInterface = _e3dScene->_selectedRenderInterface;
 		pixmap->layer.mode = 3;
-		pixmap->layer.rectB.x = 0.0f;
-		pixmap->layer.rectB.y = 0.0f;
-		pixmap->layer.rectB.z = 1.0f;
-		pixmap->layer.rectB.w = 1.0f;
-		pixmap->layer.rectA.x = 0.0f;
-		pixmap->layer.rectA.y = 0.0f;
-		pixmap->layer.rectA.z = 1.0f;
-		pixmap->layer.rectA.w = 1.0f;
-		layer = new Layer(pixmap, 3);
+		pixmap->layer.rectB._x = 0.0f;
+		pixmap->layer.rectB._y = 0.0f;
+		pixmap->layer.rectB._z = 1.0f;
+		pixmap->layer.rectB._w = 1.0f;
+		pixmap->layer.rectA._x = 0.0f;
+		pixmap->layer.rectA._y = 0.0f;
+		pixmap->layer.rectA._z = 1.0f;
+		pixmap->layer.rectA._w = 1.0f;
+		layer = new Layer(pixmap, 3, _engine);
 		break;
 	}
 
@@ -3670,24 +3648,23 @@ Layer *Scene::getLayer(const char *name, int kind, Layer **slot) {
 	LayerListNode *node = new LayerListNode();
 
 	node->name[0] = 0;
-	node->unk20 = 0;
 	node->next = nullptr;
 	node->prev = nullptr;
 	node->layer = layer;
 	node->slot = slot;
 
-	if (lucifer->layerListHead) {
-		lucifer->layerListTail->next = node;
-		node->prev = lucifer->layerListTail;
+	if (lucifer->_layerListHead) {
+		lucifer->_layerListTail->next = node;
+		node->prev = lucifer->_layerListTail;
 		node->next = nullptr;
-		lucifer->layerListTail = node;
-		++lucifer->layerListCount;
+		lucifer->_layerListTail = node;
+		++lucifer->_layerListCount;
 	} else {
-		lucifer->layerListHead = node;
-		lucifer->layerListTail = node;
+		lucifer->_layerListHead = node;
+		lucifer->_layerListTail = node;
 		node->next = nullptr;
 		node->prev = nullptr;
-		lucifer->layerListCount = 1;
+		lucifer->_layerListCount = 1;
 	}
 
 	return layer;
@@ -3715,11 +3692,11 @@ BodyHandle *Scene::cloneBody(const char *meshName, const char *spriteName) {
 	int32 vertexOffset = 0;
 	int32 lightOffset = 0;
 
-	for (int32 i = 0; i < sprite->vertexCount; i++) {
-		memcpy(reinterpret_cast<uint8 *>(sprite->vertices) + vertexOffset, reinterpret_cast<uint8 *>(source->vertices) + vertexOffset, 12);
+	for (int32 i = 0; i < sprite->_vertexCount; i++) {
+		memcpy(reinterpret_cast<uint8 *>(sprite->_vertices) + vertexOffset, reinterpret_cast<uint8 *>(source->_vertices) + vertexOffset, 12);
 
-		if (sprite->lightAccumulators) {
-			memcpy(reinterpret_cast<uint8 *>(sprite->lightAccumulators) + lightOffset, reinterpret_cast<uint8 *>(source->lightAccumulators) + lightOffset, 16);
+		if (sprite->_lightAccumulators) {
+			memcpy(reinterpret_cast<uint8 *>(sprite->_lightAccumulators) + lightOffset, reinterpret_cast<uint8 *>(source->_lightAccumulators) + lightOffset, 16);
 		}
 
 		vertexOffset += 12;
@@ -3729,21 +3706,21 @@ BodyHandle *Scene::cloneBody(const char *meshName, const char *spriteName) {
 	int32 faceOffset = 0;
 	int32 uvOffset = 0;
 
-	for (int32 i = 0; i < sprite->faceCount; i++) {
-		memcpy(reinterpret_cast<uint8 *>(sprite->faceVertexIndices) + faceOffset, reinterpret_cast<uint8 *>(source->faceVertexIndices) + faceOffset, 6);
+	for (int32 i = 0; i < sprite->_faceCount; i++) {
+		memcpy(reinterpret_cast<uint8 *>(sprite->_faceVertexIndices) + faceOffset, reinterpret_cast<uint8 *>(source->_faceVertexIndices) + faceOffset, 6);
 
-		if (source->faceUvs) {
-			memcpy(reinterpret_cast<uint8 *>(sprite->faceUvs) + uvOffset, reinterpret_cast<uint8 *>(source->faceUvs) + uvOffset, 24);
+		if (source->_faceUvs) {
+			memcpy(reinterpret_cast<uint8 *>(sprite->_faceUvs) + uvOffset, reinterpret_cast<uint8 *>(source->_faceUvs) + uvOffset, 24);
 		}
 
 		faceOffset += 6;
 		uvOffset += 24;
 	}
 
-	sprite->position->x = source->position->x;
-	sprite->position->y = source->position->y;
-	sprite->position->z = source->position->z;
-	memcpy(sprite->rotation, source->rotation, sizeof(E3d::Matrix3));
+	sprite->_position->_x = source->_position->_x;
+	sprite->_position->_y = source->_position->_y;
+	sprite->_position->_z = source->_position->_z;
+	memcpy(sprite->_rotation, source->_rotation, sizeof(E3d::Matrix3));
 
 	for (int i = 0; i < groups; i++) {
 		uint32 firstFace;
@@ -3759,7 +3736,7 @@ BodyHandle *Scene::cloneBody(const char *meshName, const char *spriteName) {
 }
 
 BodyHandle *Scene::createSprite(const char *name, int vertices, int triangles, int groups) {
-	E3d::Mesh *result = g_engine->lucifer->api->createMesh(e3dScene, name, vertices, triangles, groups);
+	E3d::Mesh *result = _engine->_lucifer->_api->createMesh(_e3dScene, name, vertices, triangles, groups);
 
 	if (result) {
 		return wrapBody(name);
@@ -3769,14 +3746,14 @@ BodyHandle *Scene::createSprite(const char *name, int vertices, int triangles, i
 }
 
 int Scene::getBodySizes(const char *meshName, int *vertices, int *triangles, int *groups) {
-	E3d::ObjectNode *node = e3dScene->meshes.head;
+	E3d::ObjectNode *node = _e3dScene->_meshes.head;
 
 	if (!node) {
 		return 0;
 	}
 
-	while (scumm_stricmp(meshName, node->name) != 0) {
-		node = node->nextLink;
+	while (scumm_stricmp(meshName, node->_name) != 0) {
+		node = node->_nextLink;
 
 		if (!node) {
 			return 0;
@@ -3786,29 +3763,29 @@ int Scene::getBodySizes(const char *meshName, int *vertices, int *triangles, int
 	E3d::Mesh *mesh = static_cast<E3d::Mesh *>(node);
 
 	if (vertices) {
-		*vertices = mesh->vertexCount;
+		*vertices = mesh->_vertexCount;
 	}
 
 	if (triangles) {
-		*triangles = mesh->faceCount;
+		*triangles = mesh->_faceCount;
 	}
 
 	if (groups) {
-		*groups = mesh->groupCount;
+		*groups = mesh->_groupCount;
 	}
 
 	return 1;
 }
 
 BodyHandle *Scene::wrapBody(const char *meshName) {
-	E3d::ObjectNode *node = e3dScene->meshes.head;
+	E3d::ObjectNode *node = _e3dScene->_meshes.head;
 
 	if (!node) {
 		return nullptr;
 	}
 
-	while (scumm_stricmp(meshName, node->name) != 0) {
-		node = node->nextLink;
+	while (scumm_stricmp(meshName, node->_name) != 0) {
+		node = node->_nextLink;
 
 		if (!node) {
 			return nullptr;
@@ -3817,90 +3794,88 @@ BodyHandle *Scene::wrapBody(const char *meshName) {
 
 	E3d::Mesh *mesh = static_cast<E3d::Mesh *>(node);
 
-	entities.beginIterate(0, 0);
+	_entities.beginIterate(0, 0);
 
-	Entity *entity = entities.next();
+	Entity *entity = _entities.next();
 
 	while (entity && entity->getChildPayload(meshName) != mesh) {
-		entity = entities.next();
+		entity = _entities.next();
 	}
 
 	if (!entity) {
-		E3d::Body *body = g_engine->lucifer->api->createBody(e3dScene, mesh);
+		E3d::Body *body = _engine->_lucifer->_api->createBody(_e3dScene, mesh);
 
-		entity = new Entity(body, &entities);
-		entities.addNoCheck(entity);
+		entity = new Entity(body, &_entities, _engine);
+		_entities.addNoCheck(entity);
 		show(entity, 0);
 	}
 
-	return new BodyHandle(e3dScene, mesh, entity);
+	return new BodyHandle(_e3dScene, mesh, entity, _engine);
 }
 
 Lucifer::Lucifer(ZeroComicoEngine *owner) {
-	scriptPath[0] = 0;
-	engineDllPath[0] = 0;
-	targetFrameRate = 0.0f;
-	api = nullptr;
-	engine = owner;
-	luciferVerboseLogFlag = 0;
-	luciferLogsEnabled = 0;
-	startScriptText = nullptr;
-	engineVersionText[0] = 0;
-	displayDeviceList = nullptr;
-	displayDeviceCount = 0;
-	displayObject = nullptr;
-	renderContext = nullptr;
-	displayOpened = 0;
-	enabled3D = 1;
-	timeScale = -1.0f;
-	lastRunningTimeScale = 70.0f;
-	keyboardState = nullptr;
-	debugKeyCallback = nullptr;
-	displayWidth = 0;
-	displayHeight = 0;
-	displayPitch = 0;
-	displayBytesPerPixel = 0;
-	memset(&displayFormat, 0, sizeof(displayFormat));
-	lastCharacter = 0;
-	showFps = 0;
-	showPressedKeys = 0;
-	showVersion = 0;
-	framesPerSecond = 0.0f;
-	screenshotCounter = 0;
-	currentScene = nullptr;
-	currentSceneCameraBody = nullptr;
-	currentSceneCameraEntity = nullptr;
-	pumpEventsFlag = 0;
-	layerListHead = nullptr;
-	layerListTail = nullptr;
-	layerListCount = 0;
-	layerListUnused = 0;
-	layerListSortedArray = nullptr;
+	_scriptPath[0] = 0;
+	_engineDllPath[0] = 0;
+	_targetFrameRate = 0.0f;
+	_api = nullptr;
+	_engine = owner;
+	_luciferVerboseLogFlag = 0;
+	_luciferLogsEnabled = 0;
+	_startScriptText = nullptr;
+	_engineVersionText[0] = 0;
+	_displayDeviceList = nullptr;
+	_displayDeviceCount = 0;
+	_displayObject = nullptr;
+	_renderContext = nullptr;
+	_displayOpened = 0;
+	_enabled3D = 1;
+	_timeScale = -1.0f;
+	_lastRunningTimeScale = 70.0f;
+	_keyboardState = nullptr;
+	_debugKeyCallback = nullptr;
+	_displayWidth = 0;
+	_displayHeight = 0;
+	_displayPitch = 0;
+	_displayBytesPerPixel = 0;
+	memset(&_displayFormat, 0, sizeof(_displayFormat));
+	_lastCharacter = 0;
+	_showFps = 0;
+	_showPressedKeys = 0;
+	_showVersion = 0;
+	_framesPerSecond = 0.0f;
+	_screenshotCounter = 0;
+	_currentScene = nullptr;
+	_currentSceneCameraBody = nullptr;
+	_currentSceneCameraEntity = nullptr;
+	_pumpEventsFlag = 0;
+	_layerListHead = nullptr;
+	_layerListTail = nullptr;
+	_layerListCount = 0;
 }
 
 int Lucifer::loadEngine() {
-	Common::strlcpy(scriptPath, " ", sizeof(scriptPath));
-	luciferVerboseLogFlag = 0;
-	luciferLogsEnabled = 0;
-	Common::strlcpy(engineDllPath, "japotek3d.dll", sizeof(engineDllPath));
-	startScriptText = scriptPath;
-	targetFrameRate = 70.0f;
-	engine->frameTiming->calibrateCpuFrequency();
+	Common::strlcpy(_scriptPath, " ", sizeof(_scriptPath));
+	_luciferVerboseLogFlag = 0;
+	_luciferLogsEnabled = 0;
+	Common::strlcpy(_engineDllPath, "japotek3d.dll", sizeof(_engineDllPath));
+	_startScriptText = _scriptPath;
+	_targetFrameRate = 70.0f;
+	_engine->_frameTiming->calibrateCpuFrequency();
 	readConfig("lucifer.cfg", 0);
 	readConfig("c:\\lucifer.cfg", 0);
-	engine->frameTiming->setTargetRate(targetFrameRate);
-	api->begin(nullptr);
-	Common::strlcpy(engineVersionText, api->init(nullptr), sizeof(engineVersionText));
-	displayDeviceList = api->getDeviceList(&displayDeviceCount);
-	engine->debugLog->setDebugEnabled(luciferLogsEnabled);
-	engine->debugLog->setErrorEnabled(luciferLogsEnabled);
-	engine->debugLog->setWarningEnabled(luciferLogsEnabled);
+	_engine->_frameTiming->setTargetRate(_targetFrameRate);
+	_api->begin(nullptr);
+	Common::strlcpy(_engineVersionText, _api->init(nullptr), sizeof(_engineVersionText));
+	_displayDeviceList = _api->getDeviceList(&_displayDeviceCount);
+	_engine->_debugLog->setDebugEnabled(_luciferLogsEnabled);
+	_engine->_debugLog->setErrorEnabled(_luciferLogsEnabled);
+	_engine->_debugLog->setWarningEnabled(_luciferLogsEnabled);
 
-	return api->setVerbose(luciferVerboseLogFlag);
+	return _api->setVerbose(_luciferVerboseLogFlag);
 }
 
 int Lucifer::readConfig(const char *text, int fromMemory) {
-	TextStream stream(engine->textContext);
+	TextStream stream(_engine->_textContext);
 	char token[TextStream::kTokenBufferSize];
 
 	if (fromMemory) {
@@ -3912,22 +3887,22 @@ int Lucifer::readConfig(const char *text, int fromMemory) {
 	while (stream.getToken(0, token) >= 0) {
 		if (scumm_stricmp(token, "rundll:") == 0) {
 			if (stream.getToken(0, token) >= 0) {
-				Common::strlcpy(engineDllPath, token, sizeof(engineDllPath));
+				Common::strlcpy(_engineDllPath, token, sizeof(_engineDllPath));
 			}
 		} else if (scumm_stricmp(token, "script:") == 0) {
 			if (stream.getToken(0, token) >= 0) {
-				Common::strlcpy(scriptPath, token, sizeof(scriptPath));
+				Common::strlcpy(_scriptPath, token, sizeof(_scriptPath));
 			}
 		} else if (scumm_stricmp(token, "logs") == 0) {
-			luciferLogsEnabled = 1;
+			_luciferLogsEnabled = 1;
 		} else if (scumm_stricmp(token, "nologs") == 0) {
-			luciferLogsEnabled = 0;
+			_luciferLogsEnabled = 0;
 		} else if (scumm_stricmp(token, "extralogs") == 0) {
-			luciferVerboseLogFlag = 1;
+			_luciferVerboseLogFlag = 1;
 		} else if (scumm_stricmp(token, "noextralogs") == 0) {
-			luciferVerboseLogFlag = 0;
+			_luciferVerboseLogFlag = 0;
 		} else if (scumm_stricmp(token, "fps:") == 0) {
-			stream.readFloat(&targetFrameRate, 0);
+			stream.readFloat(&_targetFrameRate, 0);
 		} else if (scumm_stricmp(token, "end.") == 0) {
 			break;
 		}
@@ -3939,31 +3914,31 @@ int Lucifer::readConfig(const char *text, int fromMemory) {
 }
 
 int Lucifer::setProgressCounter(int *counter) {
-	return api->setProgressCounter(counter);
+	return _api->setProgressCounter(counter);
 }
 
 int Lucifer::setLogFlags(int flags) {
-	api->setLogFlags(flags);
-	engine->debugLog->setDebugEnabled(flags);
-	engine->debugLog->setErrorEnabled(flags);
+	_api->setLogFlags(flags);
+	_engine->_debugLog->setDebugEnabled(flags);
+	_engine->_debugLog->setErrorEnabled(flags);
 
-	return engine->debugLog->setWarningEnabled(flags);
+	return _engine->_debugLog->setWarningEnabled(flags);
 }
 
 void Lucifer::setTimeScale(float scale) {
-	engine->frameTiming->setTargetRate(scale);
-	timeScale = scale;
+	_engine->_frameTiming->setTargetRate(scale);
+	_timeScale = scale;
 
 	if (scale == 0.0f) {
-		engine->frameTiming->timeFrozenFlag = 1;
+		_engine->_frameTiming->_timeFrozenFlag = 1;
 	} else {
-		engine->frameTiming->timeFrozenFlag = 0;
-		lastRunningTimeScale = scale;
+		_engine->_frameTiming->_timeFrozenFlag = 0;
+		_lastRunningTimeScale = scale;
 	}
 }
 
 int Lucifer::readKeyboard(uint8 *buffer) {
-	int result = api->readKeyboard(buffer) ? 1 : 0;
+	int result = _api->readKeyboard(buffer) ? 1 : 0;
 
 	if (buffer[54] && buffer[38] && buffer[42]) {
 		bool secondKeyUp = buffer[2] == 0;
@@ -3973,35 +3948,35 @@ int Lucifer::readKeyboard(uint8 *buffer) {
 
 		if (!secondKeyUp) {
 			buffer[2] = 0;
-			showFps ^= 1;
+			_showFps ^= 1;
 		}
 
 		if (buffer[3]) {
 			buffer[3] = 0;
-			showPressedKeys ^= 1;
+			_showPressedKeys ^= 1;
 		}
 
 		if (buffer[4]) {
 			buffer[4] = 0;
-			showVersion ^= 1;
+			_showVersion ^= 1;
 		}
 
 		if (buffer[6]) {
 			buffer[6] = 0;
 
-			float savedScale = lastRunningTimeScale;
+			float savedScale = _lastRunningTimeScale;
 
 			setTimeScale(0.0f);
 
-			if (debugKeyCallback) {
-				debugKeyCallback();
+			if (_debugKeyCallback) {
+				_debugKeyCallback();
 			}
 
 			setTimeScale(savedScale);
 		}
 	}
 
-	keyboardState = buffer;
+	_keyboardState = buffer;
 
 	return result;
 }
@@ -4011,12 +3986,12 @@ int Lucifer::anyKeyDown(uint8 *buffer) {
 	uint8 *state = buffer;
 
 	if (!state) {
-		if (!keyboardState) {
+		if (!_keyboardState) {
 			readKeyboard(localState);
-			keyboardState = nullptr;
+			_keyboardState = nullptr;
 			state = localState;
 		} else {
-			state = keyboardState;
+			state = _keyboardState;
 		}
 	}
 
@@ -4030,54 +4005,54 @@ int Lucifer::anyKeyDown(uint8 *buffer) {
 }
 
 int Lucifer::getLastChar() {
-	return lastCharacter;
+	return _lastCharacter;
 }
 
 int Lucifer::setDataRoot(const char *path) {
-	api->paths.setBasePath(path);
-	api->setDataRoot(path);
+	_api->_paths.setBasePath(path);
+	_api->setDataRoot(path);
 
 	return 1;
 }
 
 int Lucifer::changeDirectory(const char *path) {
-	api->paths.changeDirectory(path);
+	_api->_paths.changeDirectory(path);
 
 	return 1;
 }
 
 int Lucifer::setQuitCallback(void (*callback)()) {
-	return api->setQuitCallback(callback);
+	return _api->setQuitCallback(callback);
 }
 
 E3d::DeviceRecord *Lucifer::getDisplaySize(int *count) {
-	*count = displayDeviceCount;
+	*count = _displayDeviceCount;
 
-	return displayDeviceList;
+	return _displayDeviceList;
 }
 
-int Lucifer::openDisplayFromList(int deviceIndex, int modeIndex, int unused) {
+int Lucifer::openDisplayFromList(int deviceIndex, int modeIndex) {
 	int width;
 	int height;
 	int bits;
 
-	renderContext = api->selectDevice(deviceIndex);
-	sscanf(displayDeviceList[deviceIndex].modeStrings[modeIndex], "%d %d %d", &width, &height, &bits);
-	engine->debugLog->logError("Lucifer: opening %dx%dx%d display", width, height, bits);
-	displayObject = api->open(width, height, bits, nullptr);
+	_renderContext = _api->selectDevice(deviceIndex);
+	sscanf(_displayDeviceList[deviceIndex].modeStrings[modeIndex], "%d %d %d", &width, &height, &bits);
+	_engine->_debugLog->logError("Lucifer: opening %dx%dx%d display", width, height, bits);
+	_displayObject = _api->open(width, height, bits, nullptr);
 
-	if (displayObject) {
-		displayObject->clear();
-		displayObject->present(0);
-		displayObject->clear();
-		displayObject->present(0);
-		renderContext->setState(6, 0, 0, 0, 0);
-		displayOpened = 1;
-		displayWidth = displayObject->width;
-		displayHeight = displayObject->height;
-		displayPitch = displayObject->pitch;
-		displayFormat = displayObject->format;
-		displayBytesPerPixel = displayObject->format.bytesPerPixel;
+	if (_displayObject) {
+		_displayObject->clear();
+		_displayObject->present(0);
+		_displayObject->clear();
+		_displayObject->present(0);
+		_renderContext->setState(6, 0, 0, 0, 0);
+		_displayOpened = 1;
+		_displayWidth = _displayObject->_width;
+		_displayHeight = _displayObject->_height;
+		_displayPitch = _displayObject->_pitch;
+		_displayFormat = _displayObject->_format;
+		_displayBytesPerPixel = _displayObject->_format._bytesPerPixel;
 
 		return 1;
 	}
@@ -4086,18 +4061,18 @@ int Lucifer::openDisplayFromList(int deviceIndex, int modeIndex, int unused) {
 }
 
 int Lucifer::openDisplay(int deviceIndex, int width, int height, int bits) {
-	renderContext = api->selectDevice(deviceIndex);
-	displayObject = api->open(width, height, bits, nullptr);
+	_renderContext = _api->selectDevice(deviceIndex);
+	_displayObject = _api->open(width, height, bits, nullptr);
 
-	if (displayObject) {
-		displayObject->clear();
-		displayObject->present(0);
-		displayObject->clear();
-		displayObject->present(0);
-		renderContext->setState(6, 0, 0, 0, 0);
-		displayOpened = 1;
-		displayWidth = displayObject->width;
-		displayHeight = displayObject->height;
+	if (_displayObject) {
+		_displayObject->clear();
+		_displayObject->present(0);
+		_displayObject->clear();
+		_displayObject->present(0);
+		_renderContext->setState(6, 0, 0, 0, 0);
+		_displayOpened = 1;
+		_displayWidth = _displayObject->_width;
+		_displayHeight = _displayObject->_height;
 
 		return 1;
 	}
@@ -4106,44 +4081,44 @@ int Lucifer::openDisplay(int deviceIndex, int width, int height, int bits) {
 }
 
 int Lucifer::resizeDisplay(int width, int height) {
-	if (!displayOpened || !api->resizeDisplay(width, height)) {
+	if (!_displayOpened || !_api->resizeDisplay(width, height)) {
 		return 0;
 	}
 
-	displayObject->clear();
-	displayObject->present(0);
-	displayObject->clear();
-	displayObject->present(0);
-	displayWidth = displayObject->width;
-	displayHeight = displayObject->height;
+	_displayObject->clear();
+	_displayObject->present(0);
+	_displayObject->clear();
+	_displayObject->present(0);
+	_displayWidth = _displayObject->_width;
+	_displayHeight = _displayObject->_height;
 
-	for (LayerListNode *node = layerListHead; node; node = node->next) {
+	for (LayerListNode *node = _layerListHead; node; node = node->next) {
 		if (node->layer) {
 			node->layer->refreshSize();
 		}
 	}
 
-	if (currentScene) {
-		currentScene->setViewport(0.0f, 0.0f, 100.0f, 100.0f);
+	if (_currentScene) {
+		_currentScene->setViewport(0.0f, 0.0f, 100.0f, 100.0f);
 	}
 
 	return 1;
 }
 
 int Lucifer::closeDisplay() {
-	Scene *scene = currentScene;
+	Scene *scene = _currentScene;
 
 	if (scene) {
 		delete scene;
-		currentScene = nullptr;
+		_currentScene = nullptr;
 	}
 
-	int result = displayOpened;
+	int result = _displayOpened;
 
-	if (displayOpened) {
-		api->shutdownScenes();
-		api->closeDisplay();
-		displayOpened = 0;
+	if (_displayOpened) {
+		_api->shutdownScenes();
+		_api->closeDisplay();
+		_displayOpened = 0;
 		writeReport("c:\\work_code\\debug\\close_lucifer_report.txt");
 	}
 
@@ -4151,13 +4126,13 @@ int Lucifer::closeDisplay() {
 }
 
 int Lucifer::pollInput(int *lastCharCode, int *lastKeyCode, int *mouseX, int *mouseY, int *buttonLeft, int *buttonRight) {
-	api->getMousePosition(mouseX, mouseY);
-	api->getMouseButtons(buttonLeft, buttonRight);
+	_api->getMousePosition(mouseX, mouseY);
+	_api->getMouseButtons(buttonLeft, buttonRight);
 
-	int result = api->pollInput(lastCharCode, lastKeyCode) ? 1 : 0;
+	int result = _api->pollInput(lastCharCode, lastKeyCode) ? 1 : 0;
 
-	if (pumpEventsFlag) {
-		return api->pollMessage();
+	if (_pumpEventsFlag) {
+		return _api->pollMessage();
 	}
 
 	return result;
@@ -4167,21 +4142,21 @@ int Lucifer::pumpEvents() {
 	Common::Event event;
 
 	while (g_system->getEventManager()->pollEvent(event)) {
-		api->dispatchEvent(event);
+		_api->dispatchEvent(event);
 	}
 
-	return api->isRunning();
+	return _api->isRunning();
 }
 
 int Lucifer::presentDisplay() {
-	return api->presentDisplay();
+	return _api->presentDisplay();
 }
 
 void Lucifer::beginFrame(int timeFrozen) {
-	if (renderContext) {
-		engine->frameTiming->timeFrozenFlag = timeFrozen;
-		api->beginFrame(renderContext);
-		engine->frameTiming->frameDelta = engine->frameTiming->getFrameDelta();
+	if (_renderContext) {
+		_engine->_frameTiming->_timeFrozenFlag = timeFrozen;
+		_api->beginFrame(_renderContext);
+		_engine->_frameTiming->_frameDelta = _engine->_frameTiming->getFrameDelta();
 	}
 }
 
@@ -4197,95 +4172,95 @@ void Lucifer::stepSceneTimed(E3d::StepCallback callback0, int argument0, E3d::St
 	callbacks.function[2] = callback3;
 	callbacks.argument[2] = argument3;
 
-	if ((engine->frameTiming->timeFrozenFlag & 1) != 0) {
-		engine->frameTiming->frameDelta = 1.0;
+	if ((_engine->_frameTiming->_timeFrozenFlag & 1) != 0) {
+		_engine->_frameTiming->_frameDelta = 1.0;
 	}
 
-	Scene *scene = currentScene;
+	Scene *scene = _currentScene;
 
-	scene->e3dScene->activeMeshList = &scene->shownBodies;
-	scene->e3dScene->activeBodyList = &scene->shownObjects;
+	scene->_e3dScene->_activeMeshList = &scene->_shownBodies;
+	scene->_e3dScene->_activeBodyList = &scene->_shownObjects;
 
-	float time = (float)engine->frameTiming->frameDelta;
+	float time = (float)_engine->_frameTiming->_frameDelta;
 
-	api->stepSceneTimed(scene->e3dScene, &callbacks, time);
+	_api->stepSceneTimed(scene->_e3dScene, &callbacks, time);
 
-	if (showFps) {
-		framesPerSecond = (float)engine->frameTiming->getFramesPerSecond();
+	if (_showFps) {
+		_framesPerSecond = (float)_engine->_frameTiming->getFramesPerSecond();
 	}
 }
 
 int Lucifer::prepareView(Scene *scene) {
-	scene->e3dScene->activeMeshList = &scene->shownBodies;
-	scene->e3dScene->activeBodyList = &scene->shownObjects;
+	scene->_e3dScene->_activeMeshList = &scene->_shownBodies;
+	scene->_e3dScene->_activeBodyList = &scene->_shownObjects;
 
-	return api->prepareView(scene->e3dScene);
+	return _api->prepareView(scene->_e3dScene);
 }
 
 int Lucifer::drawScene(Scene *scene) {
-	return api->drawScene(scene->e3dScene);
+	return _api->drawScene(scene->_e3dScene);
 }
 
 int Lucifer::endScene() {
-	if (renderContext) {
-		return api->endScene(renderContext);
+	if (_renderContext) {
+		return _api->endScene(_renderContext);
 	}
 
 	return 0;
 }
 
 int Lucifer::drawBackPixmaps(Scene *scene) {
-	return api->drawBackPixmaps(scene->e3dScene);
+	return _api->drawBackPixmaps(scene->_e3dScene);
 }
 
 int Lucifer::drawFrontPixmaps(Scene *scene) {
-	return api->drawFrontPixmaps(scene->e3dScene);
+	return _api->drawFrontPixmaps(scene->_e3dScene);
 }
 
 int Lucifer::stepPhysics(Scene *scene) {
-	return api->stepPhysics(scene->e3dScene, 0xFFFF);
+	return _api->stepPhysics(scene->_e3dScene, 0xFFFF);
 }
 
 int Lucifer::renderFrame() {
-	Scene *scene = currentScene;
+	Scene *scene = _currentScene;
 
-	scene->e3dScene->activeMeshList = &scene->shownBodies;
-	scene->e3dScene->activeBodyList = &scene->shownObjects;
-	api->renderFrame(scene->e3dScene);
+	scene->_e3dScene->_activeMeshList = &scene->_shownBodies;
+	scene->_e3dScene->_activeBodyList = &scene->_shownObjects;
+	_api->renderFrame(scene->_e3dScene);
 
-	if (renderContext) {
-		return api->endScene(renderContext);
+	if (_renderContext) {
+		return _api->endScene(_renderContext);
 	}
 
 	return 0;
 }
 
 int Lucifer::endFrame() {
-	engine->textOverlay->setupDraw(0, -1);
+	_engine->_textOverlay->setupDraw(0, -1);
 
-	if (showVersion) {
-		engine->textOverlay->drawText(2.0f, 1.0f, 0xFF0000, "Ver: %s", engineVersionText);
+	if (_showVersion) {
+		_engine->_textOverlay->drawText(2.0f, 1.0f, 0xFF0000, "Ver: %s", _engineVersionText);
 	}
 
-	if (showFps) {
-		engine->textOverlay->drawText(2.0f, 30.0f, 0xFF0000, "FPS: %2.2f", (double)framesPerSecond);
+	if (_showFps) {
+		_engine->_textOverlay->drawText(2.0f, 30.0f, 0xFF0000, "FPS: %2.2f", (double)_framesPerSecond);
 	}
 
-	if (showPressedKeys && keyboardState) {
+	if (_showPressedKeys && _keyboardState) {
 		float lineY = 35.0f;
 
 		for (int i = 0; i < 256; i++) {
-			if ((int8)keyboardState[i] < 0) {
+			if ((int8)_keyboardState[i] < 0) {
 				lineY = lineY + 5.0f;
-				engine->textOverlay->drawText(0.0f, lineY, 0xFF0000, "key %d", i);
+				_engine->_textOverlay->drawText(0.0f, lineY, 0xFF0000, "key %d", i);
 			}
 		}
 	}
 
-	engine->textOverlay->drawLogLines();
+	_engine->_textOverlay->drawLogLines();
 
-	if (renderContext) {
-		return api->endFrame(renderContext);
+	if (_renderContext) {
+		return _api->endFrame(_renderContext);
 	}
 
 	return 0;
@@ -4295,29 +4270,29 @@ int Lucifer::saveScreenshotNumbered(const char *name, int number) {
 	char baseName[256];
 	char fileName[256];
 
-	Common::strlcpy(baseName, api->paths.replaceExtension(name, nullptr), sizeof(baseName));
+	Common::strlcpy(baseName, _api->_paths.replaceExtension(name, nullptr), sizeof(baseName));
 
 	if (number >= 0) {
-		screenshotCounter = number;
+		_screenshotCounter = number;
 	}
 
-	snprintf(fileName, sizeof(fileName), "%s_%04d.tga", baseName, screenshotCounter);
+	snprintf(fileName, sizeof(fileName), "%s_%04d.tga", baseName, _screenshotCounter);
 
-	uint8 *pixels = displayObject->lock(1);
+	uint8 *pixels = _displayObject->lock(1);
 
-	if (!E3d::ImageLoader::saveTga(api, fileName, displayObject->width, displayObject->height, &displayObject->format, pixels, displayObject->pitch, 24)) {
-		engine->debugLog->fatalError("Error writing image %s", fileName);
+	if (!E3d::ImageLoader::saveTga(_api, fileName, _displayObject->_width, _displayObject->_height, &_displayObject->_format, pixels, _displayObject->_pitch, 24)) {
+		_engine->_debugLog->fatalError("Error writing image %s", fileName);
 	}
 
-	int result = displayObject->unlock(0);
+	int result = _displayObject->unlock(0);
 
-	++screenshotCounter;
+	++_screenshotCounter;
 
 	return result;
 }
 
 int Lucifer::setCharHook(void (*hook)(int *character)) {
-	api->setCharHook(hook);
+	_api->setCharHook(hook);
 
 	return 1;
 }
