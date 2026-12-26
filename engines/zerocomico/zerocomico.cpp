@@ -118,7 +118,6 @@ ZeroComicoEngine::ZeroComicoEngine(OSystem *syst, const ADGameDescription *gameD
 	_nativeResolution = false;
 	_mainplaceSelection = 0;
 	_resolutionSelection = 0;
-	_audioDisabled = 0;
 	_gameStartFlag = 0;
 	_gameFlagCleared = 0;
 	_gameFinished = 0;
@@ -381,10 +380,6 @@ void ZeroComicoEngine::readLauncherOptions() {
 	if (_audioQuality < 0 || _audioQuality > 2) {
 		warning("ZeroComicoEngine::readLauncherOptions(): audio quality %d is out of range", _audioQuality);
 		_audioQuality = 0;
-	}
-
-	if (ConfMan.hasKey("audio_enabled")) {
-		_audioDisabled = ConfMan.getBool("audio_enabled") ? 0 : 1;
 	}
 
 	if (ConfMan.hasKey("shadows_type")) {
@@ -1335,7 +1330,7 @@ int ZeroComicoEngine::initEngine() {
 }
 
 int ZeroComicoEngine::initAudioAndMovie() {
-	if (_audioEnabled && _audioDeviceIndex >= 0 && !_audioDisabled) {
+	if (_audioEnabled && _audioDeviceIndex >= 0) {
 		_audioSystemOpen = _audioManager->initSystem(_audioDeviceIndex, _audioQuality) != 0;
 	}
 

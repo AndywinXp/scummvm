@@ -252,7 +252,6 @@ public:
 	int _audioSystemOpen;
 	int _debugLogFlags;
 	int _resolutionSelection;
-	int _audioDisabled;
 	float _ticksPerSecond;
 	char _vec3TextBuffer[128];
 	Entity *_toolPointerEntity;

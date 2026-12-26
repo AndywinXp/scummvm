@@ -56,9 +56,6 @@ private:
 	GUI::PopUpWidget *_chapterPopUp;
 	GUI::StaticTextWidget *_resolutionLabel;
 	GUI::PopUpWidget *_resolutionPopUp;
-	GUI::StaticTextWidget *_audioQualityLabel;
-	GUI::PopUpWidget *_audioQualityPopUp;
-	GUI::CheckboxWidget *_audioCheckbox;
 };
 
 static const PopUpItem kChapterItems[] = {
@@ -79,13 +76,6 @@ static const PopUpItem kResolutionItems[] = {
 	{ nullptr, 0 }
 };
 
-static const PopUpItem kAudioQualityItems[] = {
-	{ _s("High mixing quality (44100Hz 16bit)"), 0 },
-	{ _s("Medium mixing quality (22050Hz 16bit)"), 1 },
-	{ _s("Low mixing quality (22050Hz 8bit)"), 2 },
-	{ nullptr, 0 }
-};
-
 OptionsWidget::OptionsWidget(GuiObject *boss, const Common::String &name, const Common::String &domain) : OptionsContainerWidget(boss, name, "ZeroComicoGameOptionsDialog", domain) {
 	_chapterLabel = new GUI::StaticTextWidget(widgetsBoss(), _dialogLayout + ".chapter_desc", _("Start chapter:"), _("Chapter the game starts from"));
 	_chapterLabel->setAlign(Graphics::kTextAlignRight);
@@ -102,16 +92,6 @@ OptionsWidget::OptionsWidget(GuiObject *boss, const Common::String &name, const 
 	for (const PopUpItem *item = kResolutionItems; item->label; ++item) {
 		_resolutionPopUp->appendEntry(_(item->label), item->value);
 	}
-
-	_audioQualityLabel = new GUI::StaticTextWidget(widgetsBoss(), _dialogLayout + ".audio_quality_desc", _("Audio quality:"), _("Mixing quality of the sound"));
-	_audioQualityLabel->setAlign(Graphics::kTextAlignRight);
-	_audioQualityPopUp = new GUI::PopUpWidget(widgetsBoss(), _dialogLayout + ".audio_quality");
-
-	for (const PopUpItem *item = kAudioQualityItems; item->label; ++item) {
-		_audioQualityPopUp->appendEntry(_(item->label), item->value);
-	}
-
-	_audioCheckbox = new GUI::CheckboxWidget(widgetsBoss(), _dialogLayout + ".audio_enabled", _("Enable audio"), _("Play music and sound effects"));
 }
 
 void OptionsWidget::defineLayout(GUI::ThemeEval &layouts, const Common::String &layoutName, const Common::String &overlayedLayout) const {
@@ -126,31 +106,20 @@ void OptionsWidget::defineLayout(GUI::ThemeEval &layouts, const Common::String &
 	layouts.addWidget("resolution_desc", "OptionsLabel");
 	layouts.addWidget("resolution", "PopUp").closeLayout();
 
-	layouts.addLayout(GUI::ThemeLayout::kLayoutHorizontal).addPadding(0, 0, 0, 0);
-	layouts.addWidget("audio_quality_desc", "OptionsLabel");
-	layouts.addWidget("audio_quality", "PopUp").closeLayout();
-
-	layouts.addWidget("audio_enabled", "Checkbox");
 	layouts.closeLayout().closeDialog();
 }
 
 void OptionsWidget::load() {
 	int chapter = ConfMan.hasKey("chapter", _domain) ? ConfMan.getInt("chapter", _domain) : 0;
 	int resolution = ConfMan.hasKey("resolution", _domain) ? ConfMan.getInt("resolution", _domain) : 1;
-	int audioQuality = ConfMan.hasKey("audio_quality", _domain) ? ConfMan.getInt("audio_quality", _domain) : 0;
-	bool audioEnabled = ConfMan.hasKey("audio_enabled", _domain) ? ConfMan.getBool("audio_enabled", _domain) : true;
 
 	_chapterPopUp->setSelectedTag(chapter);
 	_resolutionPopUp->setSelectedTag(resolution);
-	_audioQualityPopUp->setSelectedTag(audioQuality);
-	_audioCheckbox->setState(audioEnabled);
 }
 
 bool OptionsWidget::save() {
 	ConfMan.setInt("chapter", _chapterPopUp->getSelectedTag(), _domain);
 	ConfMan.setInt("resolution", _resolutionPopUp->getSelectedTag(), _domain);
-	ConfMan.setInt("audio_quality", _audioQualityPopUp->getSelectedTag(), _domain);
-	ConfMan.setBool("audio_enabled", _audioCheckbox->getState(), _domain);
 
 	return true;
 }

@@ -634,6 +634,11 @@ E3dApi::E3dApi()
 	_staticCamera1._api = this;
 	_staticCamera2._api = this;
 
+	_viewport.x1 = 320.0f;
+	_viewport.y1 = 200.0f;
+	_viewport.centerX = 160.0f;
+	_viewport.centerY = 100.0f;
+
 	_neutralMasterColor._r = 1.0f;
 	_neutralMasterColor._g = 1.0f;
 	_neutralMasterColor._b = 1.0f;

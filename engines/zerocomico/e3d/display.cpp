@@ -61,10 +61,10 @@ RenderGlobals::RenderGlobals() {
 	memset((void *)deviceRecords, 0, sizeof(deviceRecords));
 	deviceCount = 0;
 	devicesEnumerated = false;
-	depthScanExtent[0] = 0.0f;
-	depthScanExtent[1] = 0.0f;
-	depthScanReciprocal[0] = 0.0f;
-	depthScanReciprocal[1] = 0.0f;
+	depthScanExtent[0] = -9.9999999e36f;
+	depthScanExtent[1] = -9.9999999e36f;
+	depthScanReciprocal[0] = -9.9999999e36f;
+	depthScanReciprocal[1] = -9.9999999e36f;
 	textureWidthLimit = 0;
 	textureHeightLimit = 0;
 	clipFront = 9.999999747378752e-05f;
