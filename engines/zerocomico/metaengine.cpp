@@ -23,10 +23,13 @@
 #include "common/savefile.h"
 #include "common/system.h"
 #include "common/translation.h"
+#include "backends/keymapper/action.h"
+#include "backends/keymapper/keymap.h"
 #include "gui/ThemeEval.h"
 #include "gui/widget.h"
 #include "gui/widgets/popup.h"
 
+#include "zerocomico/e3d/system.h"
 #include "zerocomico/metaengine.h"
 #include "zerocomico/detection.h"
 #include "zerocomico/savegame.h"
@@ -178,6 +181,65 @@ bool ZeroComicoMetaEngine::hasFeature(MetaEngineFeature f) const {
 		(f == kSupportsDeleteSave) ||
 		(f == kSavesSupportMetaInfo) ||
 		(f == kSavesSupportThumbnail);
+}
+
+Common::KeymapArray ZeroComicoMetaEngine::initKeymaps(const char *target) const {
+	struct ActionInfo {
+		int action;
+		const char *id;
+		const char *description;
+		const char *firstKey;
+		const char *secondKey;
+	};
+
+	static const ActionInfo actions[] = {
+		{ ZeroComico::E3d::kActionWalk, "WALK", _s("Walk forward"), "UP", nullptr },
+		{ ZeroComico::E3d::kActionBackstep, "BACKSTEP", _s("Step back"), "DOWN", nullptr },
+		{ ZeroComico::E3d::kActionTurnLeft, "TURNLEFT", _s("Turn left"), "LEFT", nullptr },
+		{ ZeroComico::E3d::kActionTurnRight, "TURNRIGHT", _s("Turn right"), "RIGHT", nullptr },
+		{ ZeroComico::E3d::kActionRun, "RUN", _s("Run (with walk forward)"), "LSHIFT", "RSHIFT" },
+		{ ZeroComico::E3d::kActionExamine, "EXAMINE", _s("Examine objects or characters"), "SPACE", nullptr },
+		{ ZeroComico::E3d::kActionOperate, "OPERATE", _s("Operate on objects or characters, select in the inventory"), "RETURN", "KP_ENTER" },
+		{ ZeroComico::E3d::kActionLookUp, "LOOKUP", _s("Look up (subjective) or rotate the camera"), "PAGEUP", nullptr },
+		{ ZeroComico::E3d::kActionLookDown, "LOOKDOWN", _s("Look down (subjective) or rotate the camera"), "PAGEDOWN", nullptr },
+		{ ZeroComico::E3d::kActionCameraReset, "CAMERARESET", _s("Reset the camera"), "END", nullptr },
+		{ ZeroComico::E3d::kActionMenu, "MENU", _s("Open the game interface"), "ESCAPE", nullptr },
+		{ ZeroComico::E3d::kActionPause, "PAUSE", _s("Pause"), "p", nullptr },
+		{ ZeroComico::E3d::kActionHelp, "HELP", _s("Show the help screen"), "F1", nullptr },
+		{ ZeroComico::E3d::kActionHint, "HINT", _s("Hint"), "h", nullptr },
+		{ ZeroComico::E3d::kActionSnapshot, "SNAPSHOT", _s("Save a screenshot"), "F10", nullptr },
+		{ ZeroComico::E3d::kActionSkip, "SKIP", _s("Skip movies and dialogues"), "DELETE", nullptr },
+		{ ZeroComico::E3d::kActionInventory, "INVENTORY", _s("Open or close the inventory"), "i", nullptr },
+		{ ZeroComico::E3d::kActionCameraPlaced, "CAMERA1", _s("Placed camera"), "1", nullptr },
+		{ ZeroComico::E3d::kActionCameraSubjective, "CAMERA2", _s("Subjective camera"), "2", nullptr },
+		{ ZeroComico::E3d::kActionCameraSpot, "CAMERA3", _s("Spot camera"), "3", nullptr },
+		{ ZeroComico::E3d::kActionStrafeLeft, "STRAFELEFT", _s("Strafe left"), "KP1", nullptr },
+		{ ZeroComico::E3d::kActionStrafeRight, "STRAFERIGHT", _s("Strafe right"), "KP3", nullptr },
+		{ ZeroComico::E3d::kActionStrafeLeftAlt, "STRAFELEFT2", _s("Strafe left (additional key)"), "KP4", nullptr },
+		{ ZeroComico::E3d::kActionStrafeRightAlt, "STRAFERIGHT2", _s("Strafe right (additional key)"), "KP6", nullptr },
+		{ ZeroComico::E3d::kActionJump, "JUMP", _s("Jump"), "LCTRL", nullptr },
+		{ ZeroComico::E3d::kActionSpecial, "SPECIAL", _s("Special move"), "d", nullptr },
+		{ ZeroComico::E3d::kActionYes, "YES", _s("Yes"), "s", nullptr },
+		{ ZeroComico::E3d::kActionNo, "NO", _s("No"), "n", nullptr },
+		{ ZeroComico::E3d::kActionCombat, "COMBAT", _s("Combat state"), "RCTRL", nullptr }
+	};
+
+	Common::Keymap *keymap = new Common::Keymap(Common::Keymap::kKeymapTypeGame, "zerocomico", _("Game keys"));
+
+	for (uint i = 0; i < ARRAYSIZE(actions); ++i) {
+		Common::Action *action = new Common::Action(actions[i].id, _(actions[i].description));
+
+		action->setCustomEngineActionEvent(actions[i].action);
+		action->addDefaultInputMapping(actions[i].firstKey);
+
+		if (actions[i].secondKey) {
+			action->addDefaultInputMapping(actions[i].secondKey);
+		}
+
+		keymap->addAction(action);
+	}
+
+	return Common::Keymap::arrayOf(keymap);
 }
 
 int ZeroComicoMetaEngine::getMaximumSaveSlot() const {

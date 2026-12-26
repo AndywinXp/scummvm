@@ -39,6 +39,8 @@ public:
 	 */
 	bool hasFeature(MetaEngineFeature f) const override;
 
+	Common::KeymapArray initKeymaps(const char *target) const override;
+
 	SaveStateList listSaves(const char *target) const override;
 	int getMaximumSaveSlot() const override;
 	int getAutosaveSlot() const override;

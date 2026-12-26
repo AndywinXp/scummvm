@@ -166,6 +166,10 @@ public:
 		*x = 0;
 		*y = 0;
 	}
+	virtual void getViewSize(int32 *width, int32 *height) {
+		*width = 0;
+		*height = 0;
+	}
 	virtual int32 present(const int32 *destinationRect, bool fullscreen, bool stereo) = 0;
 	virtual void restoreSurfaces() = 0;
 	virtual int32 getTextureFormatCount() = 0;

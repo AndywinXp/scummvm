@@ -338,6 +338,16 @@ void InputState::keyEvent(const Common::KeyState &key, bool down) {
 	}
 }
 
+void InputState::actionEvent(int action, bool down) {
+	static const uint8 actionScanCodes[kActionCount] = {
+		200, 208, 203, 205, 42, 57, 28, 201, 209, 207, 1, 25, 59, 35, 68, 211, 23, 2, 3, 4, 79, 80, 75, 76, 29, 32, 31, 49, 157
+	};
+
+	if (action >= 0 && action < kActionCount) {
+		keyState[actionScanCodes[action]] = down ? 0x80 : 0;
+	}
+}
+
 int InputState::keyCodeToVirtualKey(Common::KeyCode code) {
 	if (code >= Common::KEYCODE_a && code <= Common::KEYCODE_z) {
 		return 'A' + (code - Common::KEYCODE_a);
@@ -979,6 +989,17 @@ void E3dApi::dispatchEvent(const Common::Event &event) {
 
 	int32 mouseColumn = event.mouse.x - originX;
 	int32 mouseRow = event.mouse.y - originY;
+	int32 viewWidth = 0;
+	int32 viewHeight = 0;
+
+	if (displayDevice && displayDevice->renderDevice) {
+		displayDevice->renderDevice->getViewSize(&viewWidth, &viewHeight);
+	}
+
+	if (display && viewWidth > 0 && viewHeight > 0 && (viewWidth != display->width || viewHeight != display->height)) {
+		mouseColumn = mouseColumn * display->width / viewWidth;
+		mouseRow = mouseRow * display->height / viewHeight;
+	}
 
 	if (display) {
 		mouseColumn = CLIP<int32>(mouseColumn, 0, display->width - 1);
@@ -1020,6 +1041,14 @@ void E3dApi::dispatchEvent(const Common::Event &event) {
 
 	case Common::EVENT_KEYUP:
 		inputState.keyEvent(event.kbd, false);
+		break;
+
+	case Common::EVENT_CUSTOM_ENGINE_ACTION_START:
+		inputState.actionEvent((int)event.customType, true);
+		break;
+
+	case Common::EVENT_CUSTOM_ENGINE_ACTION_END:
+		inputState.actionEvent((int)event.customType, false);
 		break;
 
 	case Common::EVENT_SCREEN_CHANGED:

@@ -101,6 +101,7 @@ public:
 	void discardBackBuffer() override;
 	void setWindowSize(int32 width, int32 height) override;
 	void getWindowOrigin(int32 *x, int32 *y) override;
+	void getViewSize(int32 *width, int32 *height) override;
 	int32 present(const int32 *destinationRect, bool fullscreen, bool stereo) override;
 	int32 beginScene() override;
 	int32 endScene() override;
@@ -142,6 +143,8 @@ private:
 	int32 _windowHeight;
 	int32 _originX;
 	int32 _originY;
+	int32 _viewWidth;
+	int32 _viewHeight;
 	int32 _shadowTextureWidth;
 	int32 _shadowTextureHeight;
 	GLuint _shadowTexture;
@@ -245,6 +248,8 @@ OpenGlDevice::OpenGlDevice() {
 	_windowHeight = 0;
 	_originX = 0;
 	_originY = 0;
+	_viewWidth = 0;
+	_viewHeight = 0;
 	_shadowTextureWidth = 0;
 	_shadowTextureHeight = 0;
 	_shadowTexture = 0;
@@ -356,14 +361,30 @@ void OpenGlDevice::prepareFrame() {
 void OpenGlDevice::updateOrigin() {
 	_originX = 0;
 	_originY = 0;
+	_viewWidth = _width;
+	_viewHeight = _height;
 
-	if (_windowWidth > _width) {
-		_originX = (_windowWidth - _width) / 2;
+	if (_windowWidth > 0 && _windowHeight > 0 && _width > 0 && _height > 0 && (_windowWidth < _width || _windowHeight < _height)) {
+		float scaleX = (float)_windowWidth / (float)_width;
+		float scaleY = (float)_windowHeight / (float)_height;
+		float scale = MIN(scaleX, scaleY);
+
+		_viewWidth = MAX<int32>(1, (int32)((float)_width * scale));
+		_viewHeight = MAX<int32>(1, (int32)((float)_height * scale));
 	}
 
-	if (_windowHeight > _height) {
-		_originY = (_windowHeight - _height) / 2;
+	if (_windowWidth > _viewWidth) {
+		_originX = (_windowWidth - _viewWidth) / 2;
 	}
+
+	if (_windowHeight > _viewHeight) {
+		_originY = (_windowHeight - _viewHeight) / 2;
+	}
+}
+
+void OpenGlDevice::getViewSize(int32 *width, int32 *height) {
+	*width = _viewWidth;
+	*height = _viewHeight;
 }
 
 void OpenGlDevice::setWindowSize(int32 width, int32 height) {
@@ -383,8 +404,8 @@ void OpenGlDevice::clearBorders() {
 		return;
 	}
 
-	int32 rightStart = _originX + _width;
-	int32 topStart = _originY + _height;
+	int32 rightStart = _originX + _viewWidth;
+	int32 topStart = _originY + _viewHeight;
 
 	glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
@@ -401,12 +422,12 @@ void OpenGlDevice::clearBorders() {
 	}
 
 	if (_originY > 0) {
-		glScissor(_originX, 0, _width, _originY);
+		glScissor(_originX, 0, _viewWidth, _originY);
 		glClear(GL_COLOR_BUFFER_BIT);
 	}
 
 	if (_windowHeight > topStart) {
-		glScissor(_originX, topStart, _width, _windowHeight - topStart);
+		glScissor(_originX, topStart, _viewWidth, _windowHeight - topStart);
 		glClear(GL_COLOR_BUFFER_BIT);
 	}
 
@@ -415,7 +436,7 @@ void OpenGlDevice::clearBorders() {
 }
 
 void OpenGlDevice::setupFrame() {
-	glViewport(_originX, _originY, _width, _height);
+	glViewport(_originX, _originY, _viewWidth, _viewHeight);
 	glDisable(GL_SCISSOR_TEST);
 	glDisable(GL_STENCIL_TEST);
 	glDisable(GL_LIGHTING);
@@ -517,9 +538,27 @@ void OpenGlDevice::readBack() {
 		format = GL_BGRA;
 	}
 
-	_transfer.resize((uint32)(_width * _height * 4));
+	_transfer.resize((uint32)(_viewWidth * _viewHeight * 4));
 	glPixelStorei(GL_PACK_ALIGNMENT, 4);
-	glReadPixels(_originX, _originY, _width, _height, format, GL_UNSIGNED_BYTE, &_transfer[0]);
+	glReadPixels(_originX, _originY, _viewWidth, _viewHeight, format, GL_UNSIGNED_BYTE, &_transfer[0]);
+
+	if (_viewWidth != _width || _viewHeight != _height) {
+		Common::Array<uint8> scaled;
+
+		scaled.resize((uint32)(_width * _height * 4));
+
+		for (int32 row = 0; row < _height; row++) {
+			int32 sourceRow = row * _viewHeight / _height;
+
+			for (int32 column = 0; column < _width; column++) {
+				int32 sourceColumn = column * _viewWidth / _width;
+
+				memcpy(&scaled[(uint32)((row * _width + column) * 4)], &_transfer[(uint32)((sourceRow * _viewWidth + sourceColumn) * 4)], 4);
+			}
+		}
+
+		_transfer = scaled;
+	}
 
 	for (int32 row = 0; row < _height; row++) {
 		const uint8 *in = &_transfer[(uint32)((_height - 1 - row) * _width * 4)];
@@ -624,7 +663,16 @@ int32 OpenGlDevice::clear(const int32 *rect, bool color, bool depth, uint32 colo
 	GLbitfield mask = 0;
 
 	glEnable(GL_SCISSOR_TEST);
-	glScissor(_originX + left, _originY + _height - bottom, right - left, bottom - top);
+	if (_viewWidth != _width || _viewHeight != _height) {
+		int32 scissorLeft = left * _viewWidth / _width;
+		int32 scissorRight = (right * _viewWidth + _width - 1) / _width;
+		int32 scissorTop = top * _viewHeight / _height;
+		int32 scissorBottom = (bottom * _viewHeight + _height - 1) / _height;
+
+		glScissor(_originX + scissorLeft, _originY + _viewHeight - scissorBottom, scissorRight - scissorLeft, scissorBottom - scissorTop);
+	} else {
+		glScissor(_originX + left, _originY + _height - bottom, right - left, bottom - top);
+	}
 
 	if (color) {
 		glClearColor((float)((colorValue >> 16) & 0xFF) / 255.0f, (float)((colorValue >> 8) & 0xFF) / 255.0f, (float)(colorValue & 0xFF) / 255.0f, 1.0f);

@@ -32,6 +32,39 @@ namespace E3d {
 class E3dApi;
 class Mesh;
 
+enum KeyboardAction {
+	kActionWalk,
+	kActionBackstep,
+	kActionTurnLeft,
+	kActionTurnRight,
+	kActionRun,
+	kActionExamine,
+	kActionOperate,
+	kActionLookUp,
+	kActionLookDown,
+	kActionCameraReset,
+	kActionMenu,
+	kActionPause,
+	kActionHelp,
+	kActionHint,
+	kActionSnapshot,
+	kActionSkip,
+	kActionInventory,
+	kActionCameraPlaced,
+	kActionCameraSubjective,
+	kActionCameraSpot,
+	kActionStrafeLeft,
+	kActionStrafeRight,
+	kActionStrafeLeftAlt,
+	kActionStrafeRightAlt,
+	kActionJump,
+	kActionSpecial,
+	kActionYes,
+	kActionNo,
+	kActionCombat,
+	kActionCount
+};
+
 class InputState {
 public:
 	bool keyboardOpened;
@@ -50,6 +83,7 @@ public:
 	int releaseKeyboard();
 
 	void keyEvent(const Common::KeyState &key, bool down);
+	void actionEvent(int action, bool down);
 	static int keyCodeToScanCode(Common::KeyCode code);
 	static int keyCodeToVirtualKey(Common::KeyCode code);
 };
