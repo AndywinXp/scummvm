@@ -62,7 +62,7 @@ float ListNode::keyFloat() const {
 }
 
 const char *ListNode::keyString() const {
-	return static_cast<const char *>(_key);
+	return (const char *)_key;
 }
 
 ListCompareFn ListNode::keyCallback() const {
@@ -90,7 +90,7 @@ void List::sortByInt(void **table, int low, int high) {
 
 	while (low != high - 1) {
 		int middle = (low + high) >> 1;
-		ListNode *pivot = static_cast<ListNode *>(table[middle]);
+		ListNode *pivot = (ListNode *)table[middle];
 
 		table[middle] = table[high];
 		table[high] = pivot;
@@ -100,9 +100,9 @@ void List::sortByInt(void **table, int low, int high) {
 		int32 pivotKey = pivot->keyInt();
 
 		while (true) {
-			if (static_cast<ListNode *>(table[i])->keyInt() <= pivotKey) {
+			if (((ListNode *)table[i])->keyInt() <= pivotKey) {
 				while (i < j) {
-					ListNode *next = static_cast<ListNode *>(table[i + 1]);
+					ListNode *next = (ListNode *)table[i + 1];
 
 					i++;
 
@@ -111,13 +111,13 @@ void List::sortByInt(void **table, int low, int high) {
 				}
 			}
 
-			if (pivotKey <= static_cast<ListNode *>(table[j])->keyInt()) {
+			if (pivotKey <= ((ListNode *)table[j])->keyInt()) {
 				bool swapNeeded = false;
 
 				while (i < j) {
 					j--;
 
-					if (pivotKey > static_cast<ListNode *>(table[j])->keyInt()) {
+					if (pivotKey > ((ListNode *)table[j])->keyInt()) {
 						swapNeeded = true;
 						break;
 					}
@@ -149,8 +149,8 @@ void List::sortByInt(void **table, int low, int high) {
 			return;
 	}
 
-	ListNode *second = static_cast<ListNode *>(table[high]);
-	ListNode *first = static_cast<ListNode *>(table[low]);
+	ListNode *second = (ListNode *)table[high];
+	ListNode *first = (ListNode *)table[low];
 
 	if (first->keyInt() > second->keyInt()) {
 		table[low] = second;
@@ -165,19 +165,19 @@ void *List::searchByInt(void *key, void **table, int low, int high, int *foundIn
 		return nullptr;
 	}
 
-	const ListNode *probe = static_cast<const ListNode *>(key);
+	const ListNode *probe = (const ListNode *)key;
 
 	while (true) {
 		int middle = (low + high) >> 1;
 
 		*foundIndex = middle;
 
-		const ListNode *node = static_cast<const ListNode *>(table[middle]);
+		const ListNode *node = (const ListNode *)table[middle];
 
 		if (probe->keyInt() == node->keyInt())
 			return table[middle];
 
-		if (static_cast<int32>(static_cast<uint32>(probe->keyInt()) - static_cast<uint32>(node->keyInt())) >= 0)
+		if ((int32)((uint32)probe->keyInt() - (uint32)node->keyInt()) >= 0)
 			low = middle + 1;
 		else
 			high = middle - 1;
@@ -191,8 +191,8 @@ void *List::searchByInt(void *key, void **table, int low, int high, int *foundIn
 }
 
 void *List::findByInt(void *node, void *key) {
-	ListNode *current = static_cast<ListNode *>(node);
-	const ListNode *probe = static_cast<const ListNode *>(key);
+	ListNode *current = (ListNode *)node;
+	const ListNode *probe = (const ListNode *)key;
 
 	if (!current)
 		return nullptr;
@@ -216,7 +216,7 @@ void List::sortByUInt(void **table, int low, int high) {
 
 	while (low != high - 1) {
 		int middle = (low + high) >> 1;
-		ListNode *pivot = static_cast<ListNode *>(table[middle]);
+		ListNode *pivot = (ListNode *)table[middle];
 
 		table[middle] = table[high];
 		table[high] = pivot;
@@ -226,9 +226,9 @@ void List::sortByUInt(void **table, int low, int high) {
 		uint32 pivotKey = pivot->keyUInt();
 
 		while (true) {
-			if (static_cast<ListNode *>(table[i])->keyUInt() <= pivotKey) {
+			if (((ListNode *)table[i])->keyUInt() <= pivotKey) {
 				while (i < j) {
-					ListNode *next = static_cast<ListNode *>(table[i + 1]);
+					ListNode *next = (ListNode *)table[i + 1];
 
 					i++;
 
@@ -237,13 +237,13 @@ void List::sortByUInt(void **table, int low, int high) {
 				}
 			}
 
-			if (pivotKey <= static_cast<ListNode *>(table[j])->keyUInt()) {
+			if (pivotKey <= ((ListNode *)table[j])->keyUInt()) {
 				bool swapNeeded = false;
 
 				while (i < j) {
 					j--;
 
-					if (pivotKey > static_cast<ListNode *>(table[j])->keyUInt()) {
+					if (pivotKey > ((ListNode *)table[j])->keyUInt()) {
 						swapNeeded = true;
 						break;
 					}
@@ -275,8 +275,8 @@ void List::sortByUInt(void **table, int low, int high) {
 			return;
 	}
 
-	ListNode *second = static_cast<ListNode *>(table[high]);
-	ListNode *first = static_cast<ListNode *>(table[low]);
+	ListNode *second = (ListNode *)table[high];
+	ListNode *first = (ListNode *)table[low];
 
 	if (first->keyUInt() > second->keyUInt()) {
 		table[low] = second;
@@ -291,19 +291,19 @@ void *List::searchByUInt(void *key, void **table, int low, int high, int *foundI
 		return nullptr;
 	}
 
-	const ListNode *probe = static_cast<const ListNode *>(key);
+	const ListNode *probe = (const ListNode *)key;
 
 	while (true) {
 		int middle = (low + high) >> 1;
 
 		*foundIndex = middle;
 
-		const ListNode *node = static_cast<const ListNode *>(table[middle]);
+		const ListNode *node = (const ListNode *)table[middle];
 
 		if (probe->keyUInt() == node->keyUInt())
 			return table[middle];
 
-		if (static_cast<int32>(probe->keyUInt() - node->keyUInt()) >= 0)
+		if ((int32)(probe->keyUInt() - node->keyUInt()) >= 0)
 			low = middle + 1;
 		else
 			high = middle - 1;
@@ -317,8 +317,8 @@ void *List::searchByUInt(void *key, void **table, int low, int high, int *foundI
 }
 
 void *List::findByUInt(void *node, void *key) {
-	ListNode *current = static_cast<ListNode *>(node);
-	const ListNode *probe = static_cast<const ListNode *>(key);
+	ListNode *current = (ListNode *)node;
+	const ListNode *probe = (const ListNode *)key;
 
 	if (!current)
 		return nullptr;
@@ -342,7 +342,7 @@ void List::sortByFloat(void **table, int low, int high) {
 
 	while (low != high - 1) {
 		int middle = (low + high) >> 1;
-		ListNode *pivot = static_cast<ListNode *>(table[middle]);
+		ListNode *pivot = (ListNode *)table[middle];
 
 		table[middle] = table[high];
 		table[high] = pivot;
@@ -350,9 +350,9 @@ void List::sortByFloat(void **table, int low, int high) {
 		j = high;
 
 		while (true) {
-			if (static_cast<ListNode *>(table[i])->keyFloat() <= static_cast<double>(pivot->keyFloat())) {
+			if (((ListNode *)table[i])->keyFloat() <= (double)pivot->keyFloat()) {
 				while (i < j) {
-					double next = static_cast<ListNode *>(table[i + 1])->keyFloat();
+					double next = ((ListNode *)table[i + 1])->keyFloat();
 
 					i++;
 
@@ -361,11 +361,11 @@ void List::sortByFloat(void **table, int low, int high) {
 				}
 			}
 
-			if (static_cast<ListNode *>(table[j])->keyFloat() >= static_cast<double>(pivot->keyFloat())) {
+			if (((ListNode *)table[j])->keyFloat() >= (double)pivot->keyFloat()) {
 				bool swapNeeded = false;
 
 				while (i < j) {
-					double other = static_cast<ListNode *>(table[j - 1])->keyFloat();
+					double other = ((ListNode *)table[j - 1])->keyFloat();
 
 					j--;
 
@@ -401,10 +401,10 @@ void List::sortByFloat(void **table, int low, int high) {
 			return;
 	}
 
-	ListNode *first = static_cast<ListNode *>(table[low]);
-	ListNode *second = static_cast<ListNode *>(table[high]);
+	ListNode *first = (ListNode *)table[low];
+	ListNode *second = (ListNode *)table[high];
 
-	if (second->keyFloat() < static_cast<double>(first->keyFloat())) {
+	if (second->keyFloat() < (double)first->keyFloat()) {
 		table[low] = second;
 		table[high] = first;
 	}
@@ -417,20 +417,20 @@ void *List::searchByFloat(void *key, void **table, int low, int high, int *found
 		return nullptr;
 	}
 
-	const ListNode *probe = static_cast<const ListNode *>(key);
+	const ListNode *probe = (const ListNode *)key;
 
 	while (true) {
 		int middle = (low + high) >> 1;
 
 		*foundIndex = middle;
 
-		const ListNode *node = static_cast<const ListNode *>(table[middle]);
-		int64 difference = static_cast<int64>(probe->keyFloat() - node->keyFloat());
+		const ListNode *node = (const ListNode *)table[middle];
+		int64 difference = (int64)(probe->keyFloat() - node->keyFloat());
 
-		if (static_cast<int32>(difference) == 0)
+		if ((int32)difference == 0)
 			return table[middle];
 
-		if (static_cast<int32>(difference) >= 0)
+		if ((int32)difference >= 0)
 			low = middle + 1;
 		else
 			high = middle - 1;
@@ -444,13 +444,13 @@ void *List::searchByFloat(void *key, void **table, int low, int high, int *found
 }
 
 void *List::findByFloat(void *node, void *key) {
-	ListNode *current = static_cast<ListNode *>(node);
-	const ListNode *probe = static_cast<const ListNode *>(key);
+	ListNode *current = (ListNode *)node;
+	const ListNode *probe = (const ListNode *)key;
 
 	if (!current)
 		return nullptr;
 
-	while (static_cast<uint32>(static_cast<int64>(probe->keyFloat() - current->keyFloat())) != 0) {
+	while ((uint32)(int64)(probe->keyFloat() - current->keyFloat()) != 0) {
 		current = current->_next;
 
 		if (!current)
@@ -469,7 +469,7 @@ void List::sortByCallback(void **table, int low, int high) {
 
 	while (low != high - 1) {
 		int middle = (low + high) >> 1;
-		ListNode *pivot = static_cast<ListNode *>(table[middle]);
+		ListNode *pivot = (ListNode *)table[middle];
 
 		table[middle] = table[high];
 		table[high] = pivot;
@@ -489,13 +489,13 @@ void List::sortByCallback(void **table, int low, int high) {
 					}
 				}
 
-				ListNode *highNode = static_cast<ListNode *>(table[j]);
+				ListNode *highNode = (ListNode *)table[j];
 
 				if (highNode->keyCallback()(pivot, highNode) <= 0) {
 					bool swapNeeded = false;
 
 					while (i < j) {
-						ListNode *other = static_cast<ListNode *>(table[j - 1]);
+						ListNode *other = (ListNode *)table[j - 1];
 
 						j--;
 
@@ -532,7 +532,7 @@ void List::sortByCallback(void **table, int low, int high) {
 			return;
 	}
 
-	ListNode *second = static_cast<ListNode *>(table[high]);
+	ListNode *second = (ListNode *)table[high];
 
 	if (second->keyCallback()(table[low], second) > 0) {
 		void *swap = table[low];
@@ -554,7 +554,7 @@ void *List::searchByCallback(void *key, void **table, int low, int high, int *fo
 
 		*foundIndex = middle;
 
-		ListNode *node = static_cast<ListNode *>(table[middle]);
+		ListNode *node = (ListNode *)table[middle];
 		int comparison = node->keyCallback()(key, node);
 
 		if (comparison == 0)
@@ -574,7 +574,7 @@ void *List::searchByCallback(void *key, void **table, int low, int high, int *fo
 }
 
 void *List::findByCallback(void *node, void *key) {
-	ListNode *current = static_cast<ListNode *>(node);
+	ListNode *current = (ListNode *)node;
 
 	if (!current)
 		return nullptr;
@@ -598,7 +598,7 @@ void List::sortByString(void **table, int low, int high) {
 
 	while (low != high - 1) {
 		int middle = (low + high) >> 1;
-		ListNode *pivot = static_cast<ListNode *>(table[middle]);
+		ListNode *pivot = (ListNode *)table[middle];
 
 		table[middle] = table[high];
 		table[high] = pivot;
@@ -609,18 +609,18 @@ void List::sortByString(void **table, int low, int high) {
 			const char *pivotKey = pivot->keyString();
 
 			while (true) {
-				while (strcmp(static_cast<ListNode *>(table[i])->keyString(), pivotKey) <= 0) {
+				while (strcmp(((ListNode *)table[i])->keyString(), pivotKey) <= 0) {
 					if (i >= j)
 						break;
 
 					i++;
 				}
 
-				if (strcmp(pivotKey, static_cast<ListNode *>(table[j])->keyString()) <= 0) {
+				if (strcmp(pivotKey, ((ListNode *)table[j])->keyString()) <= 0) {
 					bool swapNeeded = false;
 
 					while (i < j) {
-						const char *other = static_cast<ListNode *>(table[j - 1])->keyString();
+						const char *other = ((ListNode *)table[j - 1])->keyString();
 
 						j--;
 
@@ -657,8 +657,8 @@ void List::sortByString(void **table, int low, int high) {
 			return;
 	}
 
-	ListNode *second = static_cast<ListNode *>(table[high]);
-	ListNode *first = static_cast<ListNode *>(table[low]);
+	ListNode *second = (ListNode *)table[high];
+	ListNode *first = (ListNode *)table[low];
 
 	if (strcmp(first->keyString(), second->keyString()) > 0) {
 		table[low] = second;
@@ -673,14 +673,14 @@ void *List::searchByString(void *key, void **table, int low, int high, int *foun
 		return nullptr;
 	}
 
-	const ListNode *probe = static_cast<const ListNode *>(key);
+	const ListNode *probe = (const ListNode *)key;
 
 	while (true) {
 		int middle = (low + high) >> 1;
 
 		*foundIndex = middle;
 
-		int comparison = strcmp(probe->keyString(), static_cast<ListNode *>(table[middle])->keyString());
+		int comparison = strcmp(probe->keyString(), ((ListNode *)table[middle])->keyString());
 
 		if (comparison == 0)
 			return table[middle];
@@ -699,8 +699,8 @@ void *List::searchByString(void *key, void **table, int low, int high, int *foun
 }
 
 void *List::findByString(void *node, void *key) {
-	ListNode *current = static_cast<ListNode *>(node);
-	const ListNode *probe = static_cast<const ListNode *>(key);
+	ListNode *current = (ListNode *)node;
+	const ListNode *probe = (const ListNode *)key;
 
 	if (!current)
 		return nullptr;
@@ -724,7 +724,7 @@ void List::sortByStringNoCase(void **table, int low, int high) {
 
 	while (low != high - 1) {
 		int middle = (low + high) >> 1;
-		ListNode *pivot = static_cast<ListNode *>(table[middle]);
+		ListNode *pivot = (ListNode *)table[middle];
 
 		table[middle] = table[high];
 		table[high] = pivot;
@@ -735,9 +735,9 @@ void List::sortByStringNoCase(void **table, int low, int high) {
 			const char *pivotKey = pivot->keyString();
 
 			while (true) {
-				if (scumm_stricmp(static_cast<ListNode *>(table[i])->keyString(), pivotKey) <= 0) {
+				if (scumm_stricmp(((ListNode *)table[i])->keyString(), pivotKey) <= 0) {
 					while (i < j) {
-						const char *next = static_cast<ListNode *>(table[i + 1])->keyString();
+						const char *next = ((ListNode *)table[i + 1])->keyString();
 
 						i++;
 
@@ -746,11 +746,11 @@ void List::sortByStringNoCase(void **table, int low, int high) {
 					}
 				}
 
-				if (scumm_stricmp(pivotKey, static_cast<ListNode *>(table[j])->keyString()) <= 0) {
+				if (scumm_stricmp(pivotKey, ((ListNode *)table[j])->keyString()) <= 0) {
 					bool swapNeeded = false;
 
 					while (i < j) {
-						const char *other = static_cast<ListNode *>(table[j - 1])->keyString();
+						const char *other = ((ListNode *)table[j - 1])->keyString();
 
 						j--;
 
@@ -787,7 +787,7 @@ void List::sortByStringNoCase(void **table, int low, int high) {
 			return;
 	}
 
-	if (scumm_stricmp(static_cast<ListNode *>(table[low])->keyString(), static_cast<ListNode *>(table[high])->keyString()) > 0) {
+	if (scumm_stricmp(((ListNode *)table[low])->keyString(), ((ListNode *)table[high])->keyString()) > 0) {
 		void *swap = table[low];
 
 		table[low] = table[high];
@@ -802,14 +802,14 @@ void *List::searchByStringNoCase(void *key, void **table, int low, int high, int
 		return nullptr;
 	}
 
-	const ListNode *probe = static_cast<const ListNode *>(key);
+	const ListNode *probe = (const ListNode *)key;
 
 	while (true) {
 		int middle = (low + high) >> 1;
 
 		*foundIndex = middle;
 
-		int comparison = scumm_stricmp(probe->keyString(), static_cast<ListNode *>(table[middle])->keyString());
+		int comparison = scumm_stricmp(probe->keyString(), ((ListNode *)table[middle])->keyString());
 
 		if (comparison == 0)
 			return table[*foundIndex];
@@ -828,8 +828,8 @@ void *List::searchByStringNoCase(void *key, void **table, int low, int high, int
 }
 
 void *List::findByStringNoCase(void *node, void *key) {
-	ListNode *current = static_cast<ListNode *>(node);
-	const ListNode *probe = static_cast<const ListNode *>(key);
+	ListNode *current = (ListNode *)node;
+	const ListNode *probe = (const ListNode *)key;
 
 	if (!current)
 		return nullptr;
@@ -868,7 +868,7 @@ void *List::newNode(void *key, void *value) {
 		ListPool *found = nullptr;
 
 		if (pool && pool->_stack._top) {
-			uint8 slot = static_cast<uint8>(pool->_stack.pop());
+			uint8 slot = (uint8)pool->_stack.pop();
 			int32 nodeIndex = 16 * slot;
 
 			if (nodeIndex < pool->_nodeCapacity) {
@@ -899,7 +899,7 @@ void *List::newNode(void *key, void *value) {
 				if (!entry)
 					break;
 
-				found = static_cast<ListPool *>(reinterpret_cast<ListNode *>(entry)->_value);
+				found = (ListPool *)reinterpret_cast<ListNode *>(entry)->_value;
 
 				if (found->_stack._top) {
 					registry->_current = found;
@@ -919,13 +919,13 @@ void *List::newNode(void *key, void *value) {
 				created->_stack._growStep = 0;
 
 				for (int32 i = created->_nodeCapacity - 1; i >= 0; --i)
-					created->_stack.push(static_cast<uint8>(i));
+					created->_stack.push((uint8)i);
 
 				registry->_current = created;
 				registry->_pools.append(created, 0);
 			}
 
-			result = static_cast<ListNode *>(registry->_current->takeNode());
+			result = (ListNode *)registry->_current->takeNode();
 		}
 	} else {
 		result = new ListNode();
@@ -969,12 +969,12 @@ void List::freeNode(void *block) {
 			if (!entry)
 				break;
 
-			pool = static_cast<ListPool *>(reinterpret_cast<ListNode *>(entry)->_value);
-			slot = static_cast<int32>(static_cast<ListNode *>(block) - pool->_nodeBuffer);
+			pool = (ListPool *)reinterpret_cast<ListNode *>(entry)->_value;
+			slot = (int32)((ListNode *)block - pool->_nodeBuffer);
 		} while (slot < 0 || slot >= pool->_nodeCapacity);
 
 		if (pool) {
-			pool->_stack.push(static_cast<uint8>(slot));
+			pool->_stack.push((uint8)slot);
 
 			if (pool->_stack._top == pool->_stack._limit) {
 				registry->_pools.unlinkNode(pool);
@@ -1003,7 +1003,7 @@ void List::freeNode(void *block) {
 					if (!entry)
 						break;
 
-					pool = static_cast<ListPool *>(reinterpret_cast<ListNode *>(entry)->_value);
+					pool = (ListPool *)reinterpret_cast<ListNode *>(entry)->_value;
 				} while (!pool->_stack._top);
 			}
 
@@ -1015,7 +1015,7 @@ void List::freeNode(void *block) {
 }
 
 void *List::append(void *data, int flag) {
-	ListNode *node = static_cast<ListNode *>(data);
+	ListNode *node = (ListNode *)data;
 
 	if (flag)
 		node->setKeyInt(flag);
@@ -1062,8 +1062,8 @@ void *List::getAt(int index) {
 }
 
 void List::insertAfter(void *anchor, void *inserted) {
-	ListNode *anchorNode = static_cast<ListNode *>(anchor);
-	ListNode *insertedNode = static_cast<ListNode *>(inserted);
+	ListNode *anchorNode = (ListNode *)anchor;
+	ListNode *insertedNode = (ListNode *)inserted;
 
 	if (anchorNode->_next) {
 		insertedNode->_prev = anchorNode;
@@ -1083,8 +1083,8 @@ void List::insertAfter(void *anchor, void *inserted) {
 }
 
 void List::insertBefore(void *anchor, void *inserted) {
-	ListNode *anchorNode = static_cast<ListNode *>(anchor);
-	ListNode *insertedNode = static_cast<ListNode *>(inserted);
+	ListNode *anchorNode = (ListNode *)anchor;
+	ListNode *insertedNode = (ListNode *)inserted;
 	ListNode *previous = anchorNode->_prev;
 
 	if (previous) {
@@ -1101,7 +1101,7 @@ void List::insertBefore(void *anchor, void *inserted) {
 }
 
 int List::unlinkNode(void *node) {
-	ListNode *target = static_cast<ListNode *>(node);
+	ListNode *target = (ListNode *)node;
 	ListNode *following = target->_next;
 
 	if (following) {
@@ -1189,12 +1189,12 @@ void List::relinkFromTable() {
 	ListNode *previous = nullptr;
 	int position = 0;
 
-	_head = static_cast<ListNode *>(_indexTable[0]);
+	_head = (ListNode *)_indexTable[0];
 
 	if (_count - 1 > 0) {
 		do {
-			ListNode *current = static_cast<ListNode *>(_indexTable[position]);
-			ListNode *following = static_cast<ListNode *>(_indexTable[position + 1]);
+			ListNode *current = (ListNode *)_indexTable[position];
+			ListNode *following = (ListNode *)_indexTable[position + 1];
 
 			current->_prev = previous;
 			current->_next = following;
@@ -1203,8 +1203,8 @@ void List::relinkFromTable() {
 		} while (position < _count - 1);
 	}
 
-	static_cast<ListNode *>(_indexTable[_count - 1])->_next = nullptr;
-	_tail = static_cast<ListNode *>(_indexTable[_count - 1]);
+	((ListNode *)_indexTable[_count - 1])->_next = nullptr;
+	_tail = (ListNode *)_indexTable[_count - 1];
 }
 
 void List::resetHeader() {
@@ -1360,7 +1360,7 @@ void **ListIterator::nextIndexed() {
 	if (_index >= _list->_count)
 		return nullptr;
 
-	ListNode *result = static_cast<ListNode *>(_list->_indexTable[_index]);
+	ListNode *result = (ListNode *)_list->_indexTable[_index];
 
 	_index++;
 
@@ -1371,7 +1371,7 @@ void **ListIterator::nextIndexed() {
 
 			int position = _index;
 
-			result = static_cast<ListNode *>(_list->_indexTable[position++]);
+			result = (ListNode *)_list->_indexTable[position++];
 			_index = position;
 		} while (_index < _list->_count);
 	}
@@ -1408,7 +1408,7 @@ void **ListIterator::prevIndexed() {
 	if (_index < 0)
 		return nullptr;
 
-	ListNode *result = static_cast<ListNode *>(_list->_indexTable[_index]);
+	ListNode *result = (ListNode *)_list->_indexTable[_index];
 
 	_index--;
 
@@ -1419,7 +1419,7 @@ void **ListIterator::prevIndexed() {
 
 			int position = _index;
 
-			result = static_cast<ListNode *>(_list->_indexTable[position--]);
+			result = (ListNode *)_list->_indexTable[position--];
 			_index = position;
 		} while (_index >= 0);
 	}
@@ -1489,7 +1489,7 @@ char ByteStack::pop() {
 	if (!_top)
 		return 0;
 
-	char result = static_cast<char>(_data[_top - 1]);
+	char result = (char)_data[_top - 1];
 
 	_top--;
 
@@ -1499,7 +1499,7 @@ char ByteStack::pop() {
 bool ListPool::allocNodes(int32 capacityCount) {
 	_nodeCapacity = capacityCount;
 
-	ListNode *buffer = static_cast<ListNode *>(operator new(capacityCount * sizeof(ListNode)));
+	ListNode *buffer = (ListNode *)operator new(capacityCount * sizeof(ListNode));
 
 	for (int32 i = 0; i < capacityCount; ++i) {
 		buffer[i]._key = nullptr;
@@ -1668,7 +1668,7 @@ int ObjectList::buildIndex() {
 		if (indexTable)
 			free(indexTable);
 
-		indexTable = static_cast<ObjectNode **>(malloc(count * sizeof(ObjectNode *)));
+		indexTable = (ObjectNode **)malloc(count * sizeof(ObjectNode *));
 
 		if (!indexTable) {
 			warning("ObjectList::buildIndex(): out of memory");
@@ -1844,7 +1844,7 @@ int Scene::initStruct(RenderInterfaceBase *renderInterface) {
 
 Mesh *Scene::getMesh(int index) {
 	ObjectNode *node = _meshes.getAt(index);
-	Mesh *result = static_cast<Mesh *>(node);
+	Mesh *result = (Mesh *)node;
 
 	_api->_lastFoundMesh = result;
 
@@ -1853,7 +1853,7 @@ Mesh *Scene::getMesh(int index) {
 
 Mesh *Scene::findMesh(const char *objectName) {
 	ObjectNode *node = _meshes.findByName(objectName);
-	Mesh *result = static_cast<Mesh *>(node);
+	Mesh *result = (Mesh *)node;
 
 	_api->_lastFoundMesh = result;
 
@@ -1867,7 +1867,7 @@ void Scene::removeMesh(Mesh *mesh) {
 
 Camera *Scene::getCamera(int index) {
 	ObjectNode *node = _cameras.getAt(index);
-	Camera *result = static_cast<Camera *>(node);
+	Camera *result = (Camera *)node;
 
 	_api->_currentCamera = result;
 
@@ -1876,7 +1876,7 @@ Camera *Scene::getCamera(int index) {
 
 Camera *Scene::findCamera(const char *objectName) {
 	ObjectNode *node = _cameras.findByName(objectName);
-	Camera *result = static_cast<Camera *>(node);
+	Camera *result = (Camera *)node;
 
 	_api->_currentCamera = result;
 
@@ -1891,7 +1891,7 @@ void Scene::removeCamera(Camera *camera) {
 
 Light *Scene::getLight(int index) {
 	ObjectNode *node = _lights.getAt(index);
-	Light *result = static_cast<Light *>(node);
+	Light *result = (Light *)node;
 
 	_api->_lastFoundLight = result;
 
@@ -1900,7 +1900,7 @@ Light *Scene::getLight(int index) {
 
 Light *Scene::findLight(const char *objectName) {
 	ObjectNode *node = _lights.findByName(objectName);
-	Light *result = static_cast<Light *>(node);
+	Light *result = (Light *)node;
 
 	_api->_lastFoundLight = result;
 
@@ -1914,7 +1914,7 @@ void Scene::removeLight(Light *light) {
 
 Body *Scene::getBody(int index) {
 	ObjectNode *node = _bodies.getAt(index);
-	Body *result = static_cast<Body *>(node);
+	Body *result = (Body *)node;
 
 	_api->_lastFoundBody = result;
 
@@ -1923,7 +1923,7 @@ Body *Scene::getBody(int index) {
 
 Body *Scene::findBody(const char *objectName) {
 	ObjectNode *node = _bodies.findByName(objectName);
-	Body *result = static_cast<Body *>(node);
+	Body *result = (Body *)node;
 
 	_api->_lastFoundBody = result;
 
@@ -1937,7 +1937,7 @@ void Scene::removeBody(Body *body) {
 
 SensorSet *Scene::getSensorSet(int index) {
 	ObjectNode *node = _sensorSets.getAt(index);
-	SensorSet *result = static_cast<SensorSet *>(node);
+	SensorSet *result = (SensorSet *)node;
 
 	_api->_lastFoundSensorSet = result;
 
@@ -1946,7 +1946,7 @@ SensorSet *Scene::getSensorSet(int index) {
 
 SensorSet *Scene::findSensorSet(const char *objectName) {
 	ObjectNode *node = _sensorSets.findByName(objectName);
-	SensorSet *result = static_cast<SensorSet *>(node);
+	SensorSet *result = (SensorSet *)node;
 
 	_api->_lastFoundSensorSet = result;
 
@@ -1955,7 +1955,7 @@ SensorSet *Scene::findSensorSet(const char *objectName) {
 
 ParticleSystem *Scene::getParticles(int index) {
 	ObjectNode *node = _particleSystems.getAt(index);
-	ParticleSystem *result = static_cast<ParticleSystem *>(node);
+	ParticleSystem *result = (ParticleSystem *)node;
 
 	_api->_lastFoundParticles = result;
 
@@ -1964,7 +1964,7 @@ ParticleSystem *Scene::getParticles(int index) {
 
 ParticleSystem *Scene::findParticles(const char *objectName) {
 	ObjectNode *node = _particleSystems.findByName(objectName);
-	ParticleSystem *result = static_cast<ParticleSystem *>(node);
+	ParticleSystem *result = (ParticleSystem *)node;
 
 	_api->_lastFoundParticles = result;
 
@@ -1975,7 +1975,7 @@ Mesh *Scene::pick(float x, float y, int mode, int *result) {
 	_activeMeshList->sort(kTagMesh, Scene::compareMeshDepth);
 
 	for (NodeListEntry *entry = _activeMeshList->_head; entry; entry = entry->next) {
-		Mesh *item = static_cast<Mesh *>(entry->item);
+		Mesh *item = (Mesh *)entry->item;
 
 		if (!item)
 			break;
@@ -1984,14 +1984,14 @@ Mesh *Scene::pick(float x, float y, int mode, int *result) {
 				&& x > item->_projectedMin._x && x < item->_projectedMax._x
 				&& y > item->_projectedMin._y && y < item->_projectedMax._y) {
 			if (item->_attachment && (item->_flags & 0x10000) != 0) {
-				Skin *skin = static_cast<Skin *>(item->_attachment);
-				Body *owner = static_cast<Body *>(skin->_owner);
+				Skin *skin = (Skin *)item->_attachment;
+				Body *owner = (Body *)skin->_owner;
 				ObjectNode *first = owner ? owner->_parts.head : nullptr;
 
 				if (first) {
-					BodyPart *part = static_cast<BodyPart *>(first);
+					BodyPart *part = (BodyPart *)first;
 
-					item = static_cast<Mesh *>(part->_object);
+					item = (Mesh *)part->_object;
 				} else {
 					warning("Scene::pick(): body of the picked mesh has no parts");
 				}
@@ -2009,10 +2009,10 @@ Mesh *Scene::pick(float x, float y, int mode, int *result) {
 }
 
 int Scene::compareMeshDepth(const void *firstSlot, const void *secondSlot) {
-	NodeListEntry *entryA = *static_cast<NodeListEntry *const *>(firstSlot);
-	NodeListEntry *entryB = *static_cast<NodeListEntry *const *>(secondSlot);
-	Mesh *meshA = static_cast<Mesh *>(entryA->item);
-	Mesh *meshB = static_cast<Mesh *>(entryB->item);
+	NodeListEntry *entryA = *(NodeListEntry *const *)firstSlot;
+	NodeListEntry *entryB = *(NodeListEntry *const *)secondSlot;
+	Mesh *meshA = (Mesh *)entryA->item;
+	Mesh *meshB = (Mesh *)entryB->item;
 
 	if (meshA->_currentPass < 0 || meshA->_currentPass > 2 || meshB->_currentPass < 0 || meshB->_currentPass > 2) {
 		warning("Scene::compareMeshDepth(): invalid pass index");
@@ -2100,11 +2100,11 @@ int Scene::namePrefixTag(const char *text) {
 		} else if (found) {
 			packed[i] = 0;
 		} else {
-			packed[i] = static_cast<uint8>(character);
+			packed[i] = (uint8)character;
 		}
 	}
 
-	return static_cast<int>(READ_LE_UINT32(packed));
+	return (int)READ_LE_UINT32(packed);
 }
 
 Mesh *Scene::createMesh(const char *objectName) {
@@ -2198,7 +2198,7 @@ Material *Scene::createMaterial(const char *objectName) {
 	material->_api = _api;
 	Common::strlcpy(material->_name, objectName, sizeof(material->_name));
 	material->_tag = kTagMaterial;
-	material->_flagsB |= static_cast<uint16>(_defaultMaterialFlags);
+	material->_flagsB |= (uint16)_defaultMaterialFlags;
 
 	return material;
 }
@@ -2206,13 +2206,13 @@ Material *Scene::createMaterial(const char *objectName) {
 Material *Scene::findMaterial(const char *objectName) {
 	ObjectNode *node = _mainRenderInterface->_materials.findByName(objectName);
 
-	return static_cast<Material *>(node);
+	return (Material *)node;
 }
 
 Material *Scene::getMaterial(int index) {
 	ObjectNode *node = _mainRenderInterface->_materials.getAt(index);
 
-	return static_cast<Material *>(node);
+	return (Material *)node;
 }
 
 int *Scene::addMaterial(Material *material) {
@@ -2234,13 +2234,13 @@ Pixmap *Scene::createPixmap(const char *objectName, int type) {
 Pixmap *Scene::findPixmap(const char *objectName) {
 	ObjectNode *node = _mainRenderInterface->_pixmaps.findByName(objectName);
 
-	return static_cast<Pixmap *>(node);
+	return (Pixmap *)node;
 }
 
 Pixmap *Scene::getPixmap(int index) {
 	ObjectNode *node = _mainRenderInterface->_pixmaps.getAt(index);
 
-	return static_cast<Pixmap *>(node);
+	return (Pixmap *)node;
 }
 
 int *Scene::addPixmap(Pixmap *pixmap) {
@@ -2256,7 +2256,7 @@ ScenePath *Scene::addPath(char *directory) {
 	if (!directory)
 		return nullptr;
 
-	ScenePath *last = static_cast<ScenePath *>(_paths.tail);
+	ScenePath *last = (ScenePath *)_paths.tail;
 
 	if (!last || scumm_stricmp(last->_path, directory) != 0 || (path = findPath(directory)) == nullptr) {
 		path = new ScenePath(directory, _paths.count);
@@ -2272,13 +2272,13 @@ ScenePath *Scene::addPath(char *directory) {
 }
 
 ScenePath *Scene::findPath(char *directory) {
-	ScenePath *node = static_cast<ScenePath *>(_paths.head);
+	ScenePath *node = (ScenePath *)_paths.head;
 
 	if (!node)
 		return nullptr;
 
 	while (scumm_stricmp(node->_path, directory) != 0) {
-		node = static_cast<ScenePath *>(node->_nextLink);
+		node = (ScenePath *)node->_nextLink;
 
 		if (!node)
 			return nullptr;
@@ -2317,7 +2317,7 @@ int Scene::getCurrentPath(char *buffer, int pathIndex) {
 
 			return position;
 		} else {
-			text = static_cast<ScenePath *>(_paths.indexTable[position])->_path;
+			text = ((ScenePath *)_paths.indexTable[position])->_path;
 		}
 
 		Common::strlcpy(buffer, text, 256);
@@ -2347,14 +2347,14 @@ int Scene::loadBinary(const char *fileName, int magic) {
 	const void **mapping = FileMapping::open(existing, &_api->_paths);
 
 	if (mapping) {
-		const uint8 *data = static_cast<const uint8 *>(mapping[1]);
+		const uint8 *data = (const uint8 *)mapping[1];
 
 		_api->_paths.mirrorFile(existing);
 
 		bool matched = true;
 
 		if (magic) {
-			if (static_cast<int>(READ_LE_UINT32(data)) == magic)
+			if ((int)READ_LE_UINT32(data) == magic)
 				data += 4;
 			else
 				matched = false;
@@ -2414,7 +2414,7 @@ const char *Scene::getNamePrefix(E3dApi *owner, const char *text) {
 		return nullptr;
 
 	while (true) {
-		if (position >= static_cast<int>(sizeof(owner->_sceneNameBuffers.prefix) - 1)) {
+		if (position >= (int)(sizeof(owner->_sceneNameBuffers.prefix) - 1)) {
 			warning("Scene::getNamePrefix(): name too long");
 
 			return nullptr;
@@ -2929,7 +2929,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 				int savedPosition = tokenizer._tellFn(&tokenizer);
 
 				for (NodeListEntry *entry = matches._head; entry; entry = entry->next) {
-					Mesh *item = static_cast<Mesh *>(entry->item);
+					Mesh *item = (Mesh *)entry->item;
 
 					if (!item)
 						break;
@@ -2950,7 +2950,7 @@ int Scene::parseScript(const char *text, int fromText, ScriptWordCallback callba
 						item->_attachment = sprite;
 					}
 
-					MeshSprite *attachment = static_cast<MeshSprite *>(item->_attachment);
+					MeshSprite *attachment = (MeshSprite *)item->_attachment;
 
 					item->_flags |= 0x40000;
 					attachment->create(item);
@@ -3533,7 +3533,7 @@ char *Scene::loadChunks(void *data, const char *fileName) {
 	if (!data)
 		return nullptr;
 
-	const uint8 *cursor = static_cast<const uint8 *>(data);
+	const uint8 *cursor = (const uint8 *)data;
 	uint32 magic = READ_LE_UINT32(cursor);
 
 	if (magic != 0x0E3D0002) {
@@ -3640,7 +3640,7 @@ char *Scene::loadChunks(void *data, const char *fileName) {
 
 			Camera *camera = createCamera(cameraName);
 
-			next = static_cast<const uint8 *>(camera->loadPayload(this, const_cast<uint8 *>(payload + 32)));
+			next = (const uint8 *)camera->loadPayload(this, const_cast<uint8 *>(payload + 32));
 			_cameras.append(camera);
 		} else if (chunk == 0xF002AABB) {
 			const char *lightName = reinterpret_cast<const char *>(payload);
@@ -3650,7 +3650,7 @@ char *Scene::loadChunks(void *data, const char *fileName) {
 
 			Light *light = createLight(lightName);
 
-			next = static_cast<const uint8 *>(light->loadPayload(this, const_cast<uint8 *>(payload + 32)));
+			next = (const uint8 *)light->loadPayload(this, const_cast<uint8 *>(payload + 32));
 			_lights.append(light);
 		} else {
 			_api->_debugLog.error("CHUNK NOT FOUND!!!!");
@@ -3694,14 +3694,14 @@ int Scene::prepareRenderInterface(RenderInterfaceBase *renderInterface) {
 	_meshesAll.reset();
 
 	for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
-		Mesh *mesh = static_cast<Mesh *>(node);
+		Mesh *mesh = (Mesh *)node;
 
 		if ((mesh->_flags & 0x20000) == 0 && (mesh->_flags & 0x200000) != 0)
 			_meshesAll.addUnique(mesh);
 	}
 
 	for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
-		Mesh *mesh = static_cast<Mesh *>(node);
+		Mesh *mesh = (Mesh *)node;
 
 		if ((mesh->_flags & 0x220000) == 0)
 			_meshesAll.addUnique(mesh);
@@ -3709,7 +3709,7 @@ int Scene::prepareRenderInterface(RenderInterfaceBase *renderInterface) {
 
 	if (renderInterface->_animatedTextures) {
 		for (ObjectNode *node = renderInterface->_materials.head; node; node = node->_nextLink) {
-			Material *material = static_cast<Material *>(node);
+			Material *material = (Material *)node;
 
 			material->update(this, 0);
 		}
@@ -3717,13 +3717,13 @@ int Scene::prepareRenderInterface(RenderInterfaceBase *renderInterface) {
 		ObjectNode **indexTable = renderInterface->_materials.indexTable;
 
 		for (NodeListEntry *entry = _meshesAll._head; entry; entry = entry->next) {
-			Mesh *mesh = static_cast<Mesh *>(entry->item);
+			Mesh *mesh = (Mesh *)entry->item;
 
 			if (!mesh)
 				break;
 
 			for (int32 i = 0; i < mesh->_groupCount; ++i) {
-				int materialIndex = static_cast<MeshGroup *>(mesh->_groups)[i].materialIndex;
+				int materialIndex = ((MeshGroup *)mesh->_groups)[i].materialIndex;
 
 				if (!indexTable || materialIndex < 0 || materialIndex >= renderInterface->_materials.count) {
 					warning("Scene::prepareRenderInterface(): material index %d out of range", materialIndex);
@@ -3731,7 +3731,7 @@ int Scene::prepareRenderInterface(RenderInterfaceBase *renderInterface) {
 					continue;
 				}
 
-				Material *material = static_cast<Material *>(indexTable[materialIndex]);
+				Material *material = (Material *)indexTable[materialIndex];
 
 				if (material)
 					material->update(this, 1);
@@ -3753,7 +3753,7 @@ int Scene::animate(float time, int tick) {
 	}
 
 	for (NodeListEntry *entry = _activeBodyList->_head; entry; entry = entry->next) {
-		Body *item = static_cast<Body *>(entry->item);
+		Body *item = (Body *)entry->item;
 
 		if (!item)
 			break;
@@ -3763,7 +3763,7 @@ int Scene::animate(float time, int tick) {
 	}
 
 	for (NodeListEntry *entry = _activeBodyList->_head; entry; entry = entry->next) {
-		Body *item = static_cast<Body *>(entry->item);
+		Body *item = (Body *)entry->item;
 
 		if (!item)
 			break;
@@ -3789,7 +3789,7 @@ int Scene::animate(float time, int tick) {
 		if (!entry)
 			break;
 
-		static_cast<PropertyLink *>(reinterpret_cast<ListNode *>(entry)->_value)->step();
+		((PropertyLink *)reinterpret_cast<ListNode *>(entry)->_value)->step();
 	}
 
 	return 0;
@@ -3824,7 +3824,7 @@ int Scene::step(float time, StepCallback tickBeforeCallback, int tickBeforeArgum
 	bool tick = false;
 
 	if (time < 1.0f) {
-		float fraction = time - static_cast<float>(static_cast<int>(time));
+		float fraction = time - (float)(int)time;
 		float accumulated;
 
 		slice = fraction;
@@ -3888,7 +3888,7 @@ int Scene::step(float time, StepCallback tickBeforeCallback, int tickBeforeArgum
 		} while (remaining > 0.0);
 	}
 
-	_fpsEstimate = static_cast<float>(_api->_timing.getFramesPerSecond());
+	_fpsEstimate = (float)_api->_timing.getFramesPerSecond();
 
 	return 1;
 }
@@ -3931,7 +3931,7 @@ int Scene::prepareView(Camera *camera, int pass) {
 				uint32 staticPass = _flags & 0x8000;
 
 				for (NodeListEntry *entry = _activeMeshList->_head; entry; entry = entry->next) {
-					Mesh *item = static_cast<Mesh *>(entry->item);
+					Mesh *item = (Mesh *)entry->item;
 
 					if (!item)
 						break;
@@ -4016,7 +4016,7 @@ int Scene::drawBackPixmaps() {
 		if (!entry)
 			break;
 
-		static_cast<Pixmap *>(reinterpret_cast<ListNode *>(entry)->_value)->run(this);
+		((Pixmap *)reinterpret_cast<ListNode *>(entry)->_value)->run(this);
 	}
 
 	return 0;
@@ -4040,26 +4040,26 @@ int Scene::drawFrontPixmaps() {
 		if (!entry)
 			break;
 
-		static_cast<Pixmap *>(reinterpret_cast<ListNode *>(entry)->_value)->run(this);
+		((Pixmap *)reinterpret_cast<ListNode *>(entry)->_value)->run(this);
 	}
 
 	return 0;
 }
 
 int Scene::setViewport(float width, float height, float x0, float y0, float x1, float y1) {
-	_api->_viewport.centerX = static_cast<float>(ceil(width * 0.5f - 1.0f));
-	_api->_viewport.centerY = static_cast<float>(ceil(height * 0.5f - 0.5f));
-	_api->_viewport.x0 = static_cast<float>(ceil(x0));
-	_api->_viewport.x1 = static_cast<float>(floor(x1));
-	_api->_viewport.y0 = static_cast<float>(ceil(y0));
-	_api->_viewport.y1 = static_cast<float>(floor(y1));
-	_api->_windowWidth = static_cast<float>(ceil(width));
-	_api->_windowHeight = static_cast<float>(ceil(height));
+	_api->_viewport.centerX = (float)ceil(width * 0.5f - 1.0f);
+	_api->_viewport.centerY = (float)ceil(height * 0.5f - 0.5f);
+	_api->_viewport.x0 = (float)ceil(x0);
+	_api->_viewport.x1 = (float)floor(x1);
+	_api->_viewport.y0 = (float)ceil(y0);
+	_api->_viewport.y1 = (float)floor(y1);
+	_api->_windowWidth = (float)ceil(width);
+	_api->_windowHeight = (float)ceil(height);
 
 	int result = 0;
 
 	for (ObjectNode *node = _cameras.head; node; node = node->_nextLink) {
-		Camera *camera = static_cast<Camera *>(node);
+		Camera *camera = (Camera *)node;
 		float projectionHeight = _api->_viewport.y1 - _api->_viewport.y0;
 		float projectionWidth = _api->_viewport.x1 - _api->_viewport.x0;
 
@@ -4130,14 +4130,14 @@ BodyPart *Scene::bindObject(Body *owner, char *objectName, char *partName) {
 
 int Scene::prepareObjects(RenderInterfaceBase *renderInterface) {
 	for (ObjectNode *node = _bodies.head; node; node = node->_nextLink) {
-		Body *body = static_cast<Body *>(node);
+		Body *body = (Body *)node;
 
 		if (!body->buildTables())
 			return _api->_debugLog.error("e3d: Error Preparing Scene, building animation tables");
 	}
 
 	for (ObjectNode *node = renderInterface->_materials.head; node; node = node->_nextLink) {
-		Material *material = static_cast<Material *>(node);
+		Material *material = (Material *)node;
 
 		_api->advanceProgress();
 
@@ -4169,7 +4169,7 @@ int Scene::prepareObjects(RenderInterfaceBase *renderInterface) {
 	_flags &= ~8u;
 
 	for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
-		Mesh *mesh = static_cast<Mesh *>(node);
+		Mesh *mesh = (Mesh *)node;
 
 		_api->advanceProgress();
 
@@ -4185,7 +4185,7 @@ int Scene::prepareObjects(RenderInterfaceBase *renderInterface) {
 		_flags |= 2;
 
 	for (ObjectNode *node = _lights.head; node; node = node->_nextLink) {
-		Light *light = static_cast<Light *>(node);
+		Light *light = (Light *)node;
 
 		_api->advanceProgress();
 
@@ -4229,7 +4229,7 @@ int Scene::prepareObjects(RenderInterfaceBase *renderInterface) {
 	_totalFaceCount = 0;
 
 	for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
-		Mesh *mesh = static_cast<Mesh *>(node);
+		Mesh *mesh = (Mesh *)node;
 
 		_api->advanceProgress();
 
@@ -4240,7 +4240,7 @@ int Scene::prepareObjects(RenderInterfaceBase *renderInterface) {
 	}
 
 	if ((_flags & 2) != 0 && !_triangleBuffer) {
-		uint8 *buffer = static_cast<uint8 *>(malloc(2 * _totalFaceCount * sizeof(void *)));
+		uint8 *buffer = (uint8 *)malloc(2 * _totalFaceCount * sizeof(void *));
 
 		if (!buffer)
 			return 0;
@@ -4267,7 +4267,7 @@ int Scene::setupRenderInterface(RenderInterfaceBase *renderInterface) {
 		RenderInterfaceBase *sibling = nullptr;
 
 		for (ObjectNode *node = _renderInterfaces.head; node; node = node->_nextLink) {
-			RenderInterfaceBase *candidate = static_cast<RenderInterfaceBase *>(node);
+			RenderInterfaceBase *candidate = (RenderInterfaceBase *)node;
 
 			if (renderInterface != candidate && renderInterface->_kind == candidate->_kind) {
 				sibling = candidate;
@@ -4280,13 +4280,13 @@ int Scene::setupRenderInterface(RenderInterfaceBase *renderInterface) {
 			renderInterface->copyState(sibling);
 		} else {
 			for (ObjectNode *node = primary->_materials.head; node; node = node->_nextLink) {
-				Material *source = static_cast<Material *>(node);
+				Material *source = (Material *)node;
 
 				_api->advanceProgress();
 
 				Material *created = renderInterface->createMaterial();
 
-				source->copyTo(static_cast<RenderMaterial *>(created));
+				source->copyTo((RenderMaterial *)created);
 				created->_api = _api;
 				Common::strlcpy(created->_name, source->_name, sizeof(created->_name));
 				renderInterface->_materials.append(created);
@@ -4307,7 +4307,7 @@ int Scene::setupRenderInterface(RenderInterfaceBase *renderInterface) {
 
 	if (renderInterface == _mainRenderInterface) {
 		for (ObjectNode *node = renderInterface->_materials.head; node; node = node->_nextLink) {
-			Material *material = static_cast<Material *>(node);
+			Material *material = (Material *)node;
 
 			_api->advanceProgress();
 
@@ -4363,7 +4363,7 @@ int Scene::prepare() {
 	_api->_debugLog.error("Scene->Prepare() Prepare RIs");
 
 	for (ObjectNode *node = _renderInterfaces.head; node; node = node->_nextLink) {
-		RenderInterfaceBase *renderInterface = static_cast<RenderInterfaceBase *>(node);
+		RenderInterfaceBase *renderInterface = (RenderInterfaceBase *)node;
 
 		if (!setupRenderInterface(renderInterface))
 			return 0;
@@ -4372,7 +4372,7 @@ int Scene::prepare() {
 	_api->_debugLog.error("Scene->Prepare() Lights list dest+clear");
 
 	for (ObjectNode *node = _lights.head; node; node = node->_nextLink) {
-		Light *light = static_cast<Light *>(node);
+		Light *light = (Light *)node;
 
 		_api->advanceProgress();
 
@@ -4403,14 +4403,14 @@ int Scene::prepare() {
 	_meshesSorted.reserve(_meshes.count);
 
 	for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
-		Mesh *mesh = static_cast<Mesh *>(node);
+		Mesh *mesh = (Mesh *)node;
 
 		if ((mesh->_flags & 0x200000) != 0)
 			_meshesSorted.addUnique(mesh);
 	}
 
 	for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
-		Mesh *mesh = static_cast<Mesh *>(node);
+		Mesh *mesh = (Mesh *)node;
 
 		if ((mesh->_flags & 0x200000) == 0)
 			_meshesSorted.addUnique(mesh);
@@ -4455,7 +4455,7 @@ Scene *Scene::create(E3dApi *owner, const char *sceneName, RenderInterfaceBase *
 	if (owner->_sceneList.count) {
 		for (ObjectNode *node = owner->_sceneList.head; node; node = node->_nextLink) {
 			if (scumm_stricmp(sceneName, node->_name) == 0) {
-				scene = static_cast<Scene *>(node);
+				scene = (Scene *)node;
 
 				break;
 			}
@@ -4486,7 +4486,7 @@ int Scene::destroyAll(E3dApi *owner) {
 		owner->_destroyAllRunning = true;
 
 		for (ObjectNode *node = owner->_sceneList.head; node; node = node->_nextLink)
-			result = static_cast<Scene *>(node)->clear();
+			result = ((Scene *)node)->clear();
 	}
 
 	return result;
@@ -4494,7 +4494,7 @@ int Scene::destroyAll(E3dApi *owner) {
 
 int Scene::clear() {
 	RenderInterfaceBase *keptRenderInterface = _mainRenderInterface;
-	int result = static_cast<int>(_flags);
+	int result = (int)_flags;
 
 	if ((_flags & 0x20) == 0) {
 		_flags |= 0x20;
@@ -4512,7 +4512,7 @@ int Scene::clear() {
 		iterator._valid = entry != nullptr;
 
 		while (entry) {
-			void **value = static_cast<void **>(entry[1]);
+			void **value = (void **)entry[1];
 
 			if (value)
 				operator delete(entry[1]);
@@ -4568,7 +4568,7 @@ void Scene::destroyRenderObjects() {
 	while (node) {
 		ObjectNode *following = node->_nextLink;
 
-		static_cast<RenderInterfaceBase *>(node)->destroy();
+		((RenderInterfaceBase *)node)->destroy();
 		node = following;
 	}
 
@@ -4581,7 +4581,7 @@ void Scene::destroyObjectLists() {
 	while (node) {
 		ObjectNode *following = node->_nextLink;
 
-		delete static_cast<Mesh *>(node);
+		delete (Mesh *)node;
 		node = following;
 	}
 
@@ -4590,7 +4590,7 @@ void Scene::destroyObjectLists() {
 
 	while (node) {
 		ObjectNode *following = node->_nextLink;
-		Camera *camera = static_cast<Camera *>(node);
+		Camera *camera = (Camera *)node;
 
 		camera->destroy();
 		delete camera;
@@ -4603,7 +4603,7 @@ void Scene::destroyObjectLists() {
 	while (node) {
 		ObjectNode *following = node->_nextLink;
 
-		delete static_cast<Light *>(node);
+		delete (Light *)node;
 		node = following;
 	}
 
@@ -4613,7 +4613,7 @@ void Scene::destroyObjectLists() {
 	while (node) {
 		ObjectNode *following = node->_nextLink;
 
-		delete static_cast<ParticleSystem *>(node);
+		delete (ParticleSystem *)node;
 		node = following;
 	}
 
@@ -4623,7 +4623,7 @@ void Scene::destroyObjectLists() {
 	while (node) {
 		ObjectNode *following = node->_nextLink;
 
-		delete static_cast<Body *>(node);
+		delete (Body *)node;
 		node = following;
 	}
 
@@ -4639,14 +4639,14 @@ int Scene::rebuildMeshLists() {
 	_meshesSorted.reset();
 
 	for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
-		Mesh *mesh = static_cast<Mesh *>(node);
+		Mesh *mesh = (Mesh *)node;
 
 		if ((mesh->_flags & 0x200000) != 0)
 			_meshesSorted.addUnique(mesh);
 	}
 
 	for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
-		Mesh *mesh = static_cast<Mesh *>(node);
+		Mesh *mesh = (Mesh *)node;
 
 		if ((mesh->_flags & 0x200000) == 0)
 			_meshesSorted.addUnique(mesh);
@@ -4843,7 +4843,7 @@ int NodeList::sort(int mode, int (*compare)(const void *left, const void *right)
 		warning("NodeList::sort(): nodes differ %d %d", _count, collected);
 
 		for (int32 i = 0; i < collected && i < total; ++i) {
-			ObjectNode *object = static_cast<ObjectNode *>(base[i]->item);
+			ObjectNode *object = (ObjectNode *)base[i]->item;
 
 			warning("NodeList::sort(): [%d] %s", i, object ? object->_name : "");
 		}
@@ -4866,8 +4866,8 @@ int NodeList::sort(int mode, int (*compare)(const void *left, const void *right)
 }
 
 int NodeList::compareByName(int mode, void **firstSlot, void **secondSlot) {
-	NodeListEntry *first = static_cast<NodeListEntry *>(*firstSlot);
-	NodeListEntry *second = static_cast<NodeListEntry *>(*secondSlot);
+	NodeListEntry *first = (NodeListEntry *)*firstSlot;
+	NodeListEntry *second = (NodeListEntry *)*secondSlot;
 	const char *secondName = ListNode::getName(second->item, mode);
 	const char *firstName = ListNode::getName(first->item, mode);
 
@@ -4993,7 +4993,7 @@ void NodeList::sortPointers(void **base, int32 count, int mode, int (*compare)(c
 }
 
 int NodeList::fillFromSet(void *set, int mode) {
-	ObjectList *objects = static_cast<ObjectList *>(set);
+	ObjectList *objects = (ObjectList *)set;
 
 	reset();
 	reserve(objects->count);
@@ -5053,7 +5053,7 @@ int NodeList::fillByPattern(NodeList *source, const char *pattern, int mode) {
 	reset();
 	source->beginMatch(pattern, mode);
 
-	for (NodeListEntry *entry = static_cast<NodeListEntry *>(source->nextMatch(mode)); entry; entry = static_cast<NodeListEntry *>(source->nextMatch(mode)))
+	for (NodeListEntry *entry = (NodeListEntry *)source->nextMatch(mode); entry; entry = (NodeListEntry *)source->nextMatch(mode))
 		addUnique(entry->item);
 
 	return 1;
@@ -5122,7 +5122,7 @@ char *ListNode::getName(void *item, int kind) {
 
 	if (kind == kTagMesh || kind == kTagMaterial || kind == kTagCamera || kind == kTagLight
 			|| kind == kTagSensorSet || kind == kTagBody || kind == 0)
-		return static_cast<ObjectNode *>(item)->_name;
+		return ((ObjectNode *)item)->_name;
 
 	return nullptr;
 }
@@ -5137,7 +5137,7 @@ Body *Scene::cloneBody(Body *source, char *newName, char *clonePrefix, Body *tar
 	}
 
 	for (ObjectNode *node = source->_parts.head; node; node = node->_nextLink) {
-		BodyPart *part = static_cast<BodyPart *>(node);
+		BodyPart *part = (BodyPart *)node;
 
 		if (part->_kindTag != kTagDummyPart)
 			part->cloneInto(this, clonePrefix);
@@ -5149,7 +5149,7 @@ Body *Scene::cloneBody(Body *source, char *newName, char *clonePrefix, Body *tar
 	clone->_sensorSets.reset();
 
 	for (NodeListEntry *entry = source->_sensorSets._head; entry; entry = entry->next) {
-		SensorSet *original = static_cast<SensorSet *>(entry->item);
+		SensorSet *original = (SensorSet *)entry->item;
 
 		if (!original)
 			break;
@@ -5167,7 +5167,7 @@ Body *Scene::cloneBody(Body *source, char *newName, char *clonePrefix, Body *tar
 		set->_meshes.reset();
 
 		for (NodeListEntry *meshEntry = original->_meshes._head; meshEntry; meshEntry = meshEntry->next) {
-			Mesh *originalMesh = static_cast<Mesh *>(meshEntry->item);
+			Mesh *originalMesh = (Mesh *)meshEntry->item;
 
 			if (!originalMesh)
 				break;
@@ -5177,7 +5177,7 @@ Body *Scene::cloneBody(Body *source, char *newName, char *clonePrefix, Body *tar
 
 			for (ObjectNode *node = _meshes.head; node; node = node->_nextLink) {
 				if (scumm_stricmp(meshName, node->_name) == 0) {
-					found = static_cast<Mesh *>(node);
+					found = (Mesh *)node;
 
 					break;
 				}
@@ -5206,7 +5206,7 @@ Property *Scene::findProperty(const char *propertyName) {
 	if (!_properties._count)
 		initProperties();
 
-	return static_cast<Property *>(_properties.find(propertyName, kListStringNoCase));
+	return (Property *)_properties.find(propertyName, kListStringNoCase);
 }
 
 void Scene::initProperties() {

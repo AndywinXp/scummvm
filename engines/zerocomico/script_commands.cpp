@@ -234,7 +234,7 @@ void ScriptCommands::registerCmdPlayOpenCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPlayOpenCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
+	Cut *cut = (Cut *)script->_engine->_cutList->_list.find(instr->_args[0].getString());
 	if (!cut) {
 		script->_engine->_debugLog->fatalError("Cut Scene %s do not exist!", instr->_args[0].getString());
 		return instr->_next;
@@ -252,7 +252,7 @@ void ScriptCommands::registerCmdSetOpenCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetOpenCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
+	Cut *cut = (Cut *)script->_engine->_cutList->_list.find(instr->_args[0].getString());
 	if (!cut) {
 		warning("ScriptCommands::cmdSetOpenCut(): cut scene '%s' does not exist", instr->_args[0].getString());
 		return instr->_next;
@@ -268,7 +268,7 @@ void ScriptCommands::registerCmdPlayCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPlayCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
+	Cut *cut = (Cut *)script->_engine->_cutList->_list.find(instr->_args[0].getString());
 	if (!cut) {
 		script->_engine->_debugLog->fatalError("Cut Scene %s non esiste!", instr->_args[0].getString());
 		return instr->_next;
@@ -284,7 +284,7 @@ void ScriptCommands::registerCmdPlayOpenCutS() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPlayOpenCutS(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
+	Cut *cut = (Cut *)script->_engine->_cutList->_list.find(instr->_args[0].getString());
 	if (!cut) {
 		script->_engine->_debugLog->fatalError("Cut Scene %s non esiste!", instr->_args[0].getString());
 		return instr->_next;
@@ -302,7 +302,7 @@ void ScriptCommands::registerCmdPlayCutS() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPlayCutS(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
+	Cut *cut = (Cut *)script->_engine->_cutList->_list.find(instr->_args[0].getString());
 	if (!cut) {
 		script->_engine->_debugLog->fatalError("Cut Scene %s non esiste!", instr->_args[0].getString());
 		return instr->_next;
@@ -318,7 +318,7 @@ void ScriptCommands::registerCmdLoopCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdLoopCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
+	Cut *cut = (Cut *)script->_engine->_cutList->_list.find(instr->_args[0].getString());
 	if (!cut) {
 		script->_engine->_debugLog->fatalError("Cut Scene %s non esiste!", instr->_args[0].getString());
 		return instr->_next;
@@ -334,7 +334,7 @@ void ScriptCommands::registerCmdHideCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdHideCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
+	Cut *cut = (Cut *)script->_engine->_cutList->_list.find(instr->_args[0].getString());
 	if (!cut) {
 		warning("ScriptCommands::cmdHideCut(): cut scene '%s' does not exist", instr->_args[0].getString());
 		return instr->_next;
@@ -356,7 +356,7 @@ void ScriptCommands::registerCmdPauseCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdPauseCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
+	Cut *cut = (Cut *)script->_engine->_cutList->_list.find(instr->_args[0].getString());
 	if (!cut) {
 		warning("ScriptCommands::cmdPauseCut(): cut scene '%s' does not exist", instr->_args[0].getString());
 		return instr->_next;
@@ -377,7 +377,7 @@ void ScriptCommands::registerCmdUnhideCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdUnhideCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
+	Cut *cut = (Cut *)script->_engine->_cutList->_list.find(instr->_args[0].getString());
 	if (!cut) {
 		warning("ScriptCommands::cmdUnhideCut(): cut scene '%s' does not exist", instr->_args[0].getString());
 		return instr->_next;
@@ -399,7 +399,7 @@ void ScriptCommands::registerCmdWaitCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdWaitCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
+	Cut *cut = (Cut *)script->_engine->_cutList->_list.find(instr->_args[0].getString());
 	return Cut::run(cut, instr, 1, 0);
 }
 
@@ -408,7 +408,7 @@ void ScriptCommands::registerCmdRunCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdRunCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
+	Cut *cut = (Cut *)script->_engine->_cutList->_list.find(instr->_args[0].getString());
 	if (!cut) {
 		warning("ScriptCommands::cmdRunCut(): cut scene '%s' does not exist", instr->_args[0].getString());
 		return instr->_next;
@@ -423,7 +423,7 @@ void ScriptCommands::registerCmdStopCut() {
 }
 
 ScriptInstruction *ScriptCommands::cmdStopCut(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
+	Cut *cut = (Cut *)script->_engine->_cutList->_list.find(instr->_args[0].getString());
 	return Cut::run(cut, instr, 0, 1);
 }
 
@@ -485,7 +485,7 @@ ScriptInstruction *ScriptCommands::cmdSubEnergy(ScriptCode *script, ScriptInstru
 	}
 
 	if (character->_skipHitJump == -1.0f || !chance) {
-		AnimTableEntry *records = static_cast<AnimTableEntry *>(character->_animSet->_animRecords);
+		AnimTableEntry *records = (AnimTableEntry *)character->_animSet->_animRecords;
 		if (records) {
 			int animFrame;
 			int position = character->_animSet->_entity->getAnimPosition(&animFrame);
@@ -637,7 +637,7 @@ void ScriptCommands::registerCmdWalkTo() {
 
 ScriptInstruction *ScriptCommands::cmdWalkTo(ScriptCode *script, ScriptInstruction *instr) {
 	Character *character = instr->_args[0].getCharacter();
-	Shape *shape = static_cast<Shape *>(instr->_world->_shapes.find(instr->_args[1].getString()));
+	Shape *shape = (Shape *)instr->_world->_shapes.find(instr->_args[1].getString());
 	if (!shape) {
 		script->_engine->_debugLog->logError("Shape %s non trovato!!!", instr->_args[1].getString());
 		warning("ScriptCommands::cmdWalkTo(): shape '%s' not found", instr->_args[1].getString());
@@ -708,7 +708,7 @@ void ScriptCommands::registerCmdSetAnimSet() {
 
 ScriptInstruction *ScriptCommands::cmdSetAnimSet(ScriptCode *script, ScriptInstruction *instr) {
 	Character *character = instr->_args[0].getCharacter();
-	AnimSet *animSet = static_cast<AnimSet *>(character->_animSets.find(instr->_args[1].getString()));
+	AnimSet *animSet = (AnimSet *)character->_animSets.find(instr->_args[1].getString());
 	if (animSet && animSet != character->_animSet) {
 		Vec3 position;
 
@@ -901,7 +901,7 @@ ScriptInstruction *ScriptCommands::cmdMsSmpDefault(ScriptCode *script, ScriptIns
 
 	if (instr->_args[4].getNumber() == 1.0f) {
 		for (NamedNode *node = audio->_samples._first; node; node = node->_next) {
-			Sound *sample = static_cast<Sound *>(node);
+			Sound *sample = (Sound *)node;
 
 			sample->_minVolume = audio->_sampleMinVolume;
 			sample->_maxVolume = audio->_sampleMaxVolume;
@@ -1233,7 +1233,7 @@ void ScriptCommands::registerCmdChplace() {
 ScriptInstruction *ScriptCommands::cmdChplace(ScriptCode *script, ScriptInstruction *instr) {
 	ZeroComicoEngine *engine = script->_engine;
 	ScriptEngine *scriptEngine = engine->_scriptEngine;
-	Cut *cut = static_cast<Cut *>(engine->_cutList->_list.find(instr->_args[1].getString()));
+	Cut *cut = (Cut *)engine->_cutList->_list.find(instr->_args[1].getString());
 
 	if (!scriptEngine->_chplaceCutStarted) {
 		if (!cut) {
@@ -1344,7 +1344,7 @@ void ScriptCommands::registerCmdIfCutisfinished() {
 }
 
 ScriptInstruction *ScriptCommands::cmdIfCutisfinished(ScriptCode *script, ScriptInstruction *instr) {
-	Cut *cut = static_cast<Cut *>(script->_engine->_cutList->_list.find(instr->_args[0].getString()));
+	Cut *cut = (Cut *)script->_engine->_cutList->_list.find(instr->_args[0].getString());
 	if (cut->_mainBody->getAnimStatus() != 2) {
 		return instr->_next;
 	}
@@ -1913,7 +1913,7 @@ void ScriptCommands::registerCmdVariable() {
 
 ScriptInstruction *ScriptCommands::cmdVariable(ScriptCode *script, ScriptInstruction *instr) {
 	World *world = &script->_engine->_world;
-	ScriptVariable *variable = static_cast<ScriptVariable *>(world->_variables.find(instr->_args[0].getString()));
+	ScriptVariable *variable = (ScriptVariable *)world->_variables.find(instr->_args[0].getString());
 	if (!variable) {
 		variable = new ScriptVariable();
 		variable->set(instr->_args[0].getString(), 0.0f);
@@ -2346,7 +2346,7 @@ void ScriptCommands::registerCmdGetLastChoisePos() {
 }
 
 ScriptInstruction *ScriptCommands::cmdGetLastChoisePos(ScriptCode *script, ScriptInstruction *instr) {
-	Dialog *dialog = static_cast<Dialog *>(instr->_args[1].getCharacter()->_dialogs.find(instr->_args[2].getString()));
+	Dialog *dialog = (Dialog *)instr->_args[1].getCharacter()->_dialogs.find(instr->_args[2].getString());
 	int result = -1;
 
 	if (dialog && dialog->_lastAnswer) {
@@ -2370,12 +2370,12 @@ void ScriptCommands::registerCmdSetChoise() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetChoise(ScriptCode *script, ScriptInstruction *instr) {
-	Dialog *dialog = static_cast<Dialog *>(instr->_args[0].getCharacter()->_dialogs.find(instr->_args[1].getString()));
+	Dialog *dialog = (Dialog *)instr->_args[0].getCharacter()->_dialogs.find(instr->_args[1].getString());
 	if (dialog) {
 		int position = 0;
 
 		for (NamedNode *node = dialog->_answers._first; node; node = node->_next) {
-			DialogAnswer *answer = static_cast<DialogAnswer *>(node);
+			DialogAnswer *answer = (DialogAnswer *)node;
 
 			if ((double)position == instr->_args[2].getNumber()) {
 				if (instr->_args[3].getNumber() == 0.0f) {
@@ -2804,7 +2804,7 @@ void ScriptCommands::registerCmdUpdateCharScale() {
 ScriptInstruction *ScriptCommands::cmdUpdateCharScale(ScriptCode *script, ScriptInstruction *instr) {
 	Character *character = instr->_args[0].getCharacter();
 	Entity *entity = character->_entity;
-	Shape *shape = static_cast<Shape *>(instr->_world->_shapes.find(instr->_args[1].getString()));
+	Shape *shape = (Shape *)instr->_world->_shapes.find(instr->_args[1].getString());
 	if (!shape) {
 		script->_engine->_debugLog->logError("ge_Shape %s non trovato!!!", instr->_args[1].getString());
 		warning("ScriptCommands::cmdUpdateCharScale(): shape '%s' not found", instr->_args[1].getString());
@@ -2837,7 +2837,7 @@ void ScriptCommands::registerCmdSetCharPosVector() {
 
 ScriptInstruction *ScriptCommands::cmdSetCharPosVector(ScriptCode *script, ScriptInstruction *instr) {
 	Character *character = instr->_args[0].getCharacter();
-	Shape *shape = static_cast<Shape *>(instr->_world->_shapes.find(instr->_args[1].getString()));
+	Shape *shape = (Shape *)instr->_world->_shapes.find(instr->_args[1].getString());
 	if (!shape) {
 		script->_engine->_debugLog->logError("ge_Shape %s non trovato!!!", instr->_args[1].getString());
 		warning("ScriptCommands::cmdSetCharPosVector(): shape '%s' not found", instr->_args[1].getString());
@@ -2854,7 +2854,7 @@ void ScriptCommands::registerCmdSetYInterpVector() {
 
 ScriptInstruction *ScriptCommands::cmdSetYInterpVector(ScriptCode *script, ScriptInstruction *instr) {
 	Character *character = instr->_args[0].getCharacter();
-	Shape *shape = static_cast<Shape *>(instr->_world->_shapes.find(instr->_args[1].getString()));
+	Shape *shape = (Shape *)instr->_world->_shapes.find(instr->_args[1].getString());
 	if (shape) {
 		character->setYInterpolatedOnVector(shape);
 	} else {
@@ -2870,7 +2870,7 @@ void ScriptCommands::registerCmdSetYVector() {
 
 ScriptInstruction *ScriptCommands::cmdSetYVector(ScriptCode *script, ScriptInstruction *instr) {
 	Character *character = instr->_args[0].getCharacter();
-	Shape *shape = static_cast<Shape *>(instr->_world->_shapes.find(instr->_args[1].getString()));
+	Shape *shape = (Shape *)instr->_world->_shapes.find(instr->_args[1].getString());
 	if (shape) {
 		character->setYFromShape(shape);
 	} else {
@@ -2886,7 +2886,7 @@ void ScriptCommands::registerCmdSetEntityPosVector() {
 
 ScriptInstruction *ScriptCommands::cmdSetEntityPosVector(ScriptCode *script, ScriptInstruction *instr) {
 	Entity *entity = instr->_world->_scene->findEntity(instr->_args[0].getString());
-	Shape *shape = static_cast<Shape *>(instr->_world->_shapes.find(instr->_args[1].getString()));
+	Shape *shape = (Shape *)instr->_world->_shapes.find(instr->_args[1].getString());
 	if (shape && entity) {
 		Vec3 start = shape->_pointA;
 		Vec3 end = shape->_pointB;
@@ -2951,7 +2951,7 @@ void ScriptCommands::registerCmdSetCharRotationVector() {
 
 ScriptInstruction *ScriptCommands::cmdSetCharRotationVector(ScriptCode *script, ScriptInstruction *instr) {
 	Character *character = instr->_args[0].getCharacter();
-	Shape *shape = static_cast<Shape *>(instr->_world->_shapes.find(instr->_args[1].getString()));
+	Shape *shape = (Shape *)instr->_world->_shapes.find(instr->_args[1].getString());
 	if (!shape) {
 		script->_engine->_debugLog->logError("ge_Shape %s non trovato!!!", instr->_args[1].getString());
 		warning("ScriptCommands::cmdSetCharRotationVector(): shape '%s' not found", instr->_args[1].getString());
@@ -3643,7 +3643,7 @@ void ScriptCommands::registerCmdCsayTextable() {
 
 ScriptInstruction *ScriptCommands::cmdCsayTextable(ScriptCode *script, ScriptInstruction *instr) {
 	Character *character = instr->_args[0].getCharacter();
-	TextTable *table = static_cast<TextTable *>(script->_engine->_textTableList.find(instr->_args[1].getString()));
+	TextTable *table = (TextTable *)script->_engine->_textTableList.find(instr->_args[1].getString());
 	int32 line = (int32)(int64)(script->_engine->frand() * instr->_args[2].getNumber());
 	if (table && line < table->_lineCount) {
 		character->say(const_cast<char *>(table->getLine((uint32)line)), 0, 0);
@@ -3658,7 +3658,7 @@ void ScriptCommands::registerCmdCsayFromTextable() {
 
 ScriptInstruction *ScriptCommands::cmdCsayFromTextable(ScriptCode *script, ScriptInstruction *instr) {
 	Character *character = instr->_args[0].getCharacter();
-	TextTable *table = static_cast<TextTable *>(script->_engine->_textTableList.find(instr->_args[1].getString()));
+	TextTable *table = (TextTable *)script->_engine->_textTableList.find(instr->_args[1].getString());
 	int32 line = (int32)(int64)instr->_args[2].getNumber();
 	if (table && line < table->_lineCount) {
 		character->say(const_cast<char *>(table->getLine((uint32)line)), 0, 0);
@@ -3784,7 +3784,7 @@ void ScriptCommands::registerCmdSetCurrentAnimSet() {
 
 ScriptInstruction *ScriptCommands::cmdSetCurrentAnimSet(ScriptCode *script, ScriptInstruction *instr) {
 	Character *character = instr->_args[0].getCharacter();
-	AnimSet *animSet = static_cast<AnimSet *>(character->_animSets.find(instr->_args[1].getString()));
+	AnimSet *animSet = (AnimSet *)character->_animSets.find(instr->_args[1].getString());
 	if (animSet && animSet != character->_animSet) {
 		character->_state = kStateChangeAnimSet;
 		character->_lastStepKey = -1;
@@ -3932,7 +3932,7 @@ ScriptInstruction *ScriptCommands::cmdSubobjininv(ScriptCode *script, ScriptInst
 	Character *character = instr->_args[0].getCharacter();
 	int index = character->_inventory.indexOfName(instr->_args[1].getString());
 	if (index != -1) {
-		GameObject *item = static_cast<GameObject *>(character->_inventory.getItem(index));
+		GameObject *item = (GameObject *)character->_inventory.getItem(index);
 		Interface *interfaceObject = character->_interfaceObject;
 		if (interfaceObject->_centerIndex > index || (index == character->_inventory._itemCount - 1 && index && interfaceObject->_centerIndex == index)) {
 			--interfaceObject->_centerIndex;
@@ -3998,12 +3998,12 @@ ScriptInstruction *ScriptCommands::cmdIfcombine(ScriptCode *script, ScriptInstru
 	Character *mainCharacter = script->_engine->_world._mainCharacter;
 	Inventory *inventory = &mainCharacter->_inventory;
 	Interface *interfaceObject = mainCharacter->_interfaceObject;
-	GameObject *first = static_cast<GameObject *>(inventory->getSelectedItemIfNamed(instr->_args[0].getString()));
+	GameObject *first = (GameObject *)inventory->getSelectedItemIfNamed(instr->_args[0].getString());
 	if (!first && interfaceObject->_selectedItem && scumm_stricmp(instr->_args[0].getString(), interfaceObject->_selectedItem->_name) == 0) {
 		first = interfaceObject->_selectedItem;
 	}
 
-	GameObject *second = static_cast<GameObject *>(inventory->getSelectedItemIfNamed(instr->_args[1].getString()));
+	GameObject *second = (GameObject *)inventory->getSelectedItemIfNamed(instr->_args[1].getString());
 	if (!second && interfaceObject->_selectedItem && scumm_stricmp(instr->_args[1].getString(), interfaceObject->_selectedItem->_name) == 0) {
 		second = interfaceObject->_selectedItem;
 	}
@@ -4341,7 +4341,7 @@ void ScriptCommands::registerCmdChangeMainplaceTTable() {
 }
 
 ScriptInstruction *ScriptCommands::cmdChangeMainplaceTTable(ScriptCode *script, ScriptInstruction *instr) {
-	TextTable *table = static_cast<TextTable *>(script->_engine->_textTableList.find(instr->_args[0].getString()));
+	TextTable *table = (TextTable *)script->_engine->_textTableList.find(instr->_args[0].getString());
 	if (table) {
 		float line = instr->_args[1].getNumber();
 		if ((double)table->_lineCount > line) {
@@ -4366,7 +4366,7 @@ ScriptInstruction *ScriptCommands::cmdFacefilm(ScriptCode *script, ScriptInstruc
 	}
 
 	if (character->_filmTextures[index]) {
-		character->_faceLayer->setTexture(static_cast<E3d::FlcPlayer *>(character->_filmTextures[index]), instr->_args[2].getInteger());
+		character->_faceLayer->setTexture((E3d::FlcPlayer *)character->_filmTextures[index], instr->_args[2].getInteger());
 	}
 
 	character->_faceFilm = instr->_args[2].getInteger();
@@ -4617,7 +4617,7 @@ void ScriptCommands::registerCmdShutupAll() {
 
 ScriptInstruction *ScriptCommands::cmdShutupAll(ScriptCode *script, ScriptInstruction *instr) {
 	for (NamedNode *node = script->_engine->_world._characters._first; node; node = node->_next) {
-		static_cast<Character *>(node)->stopSay();
+		((Character *)node)->stopSay();
 	}
 
 	return instr->_next;
@@ -4630,7 +4630,7 @@ void ScriptCommands::registerCmdShutupAllNPG() {
 ScriptInstruction *ScriptCommands::cmdShutupAllNPG(ScriptCode *script, ScriptInstruction *instr) {
 	for (NamedNode *node = script->_engine->_world._characters._first; node; node = node->_next) {
 		if (script->_engine->_world._mainCharacter != node) {
-			static_cast<Character *>(node)->stopSay();
+			((Character *)node)->stopSay();
 		}
 	}
 
@@ -4704,7 +4704,7 @@ void ScriptCommands::registerCmdSetHandicap() {
 }
 
 ScriptInstruction *ScriptCommands::cmdSetHandicap(ScriptCode *script, ScriptInstruction *instr) {
-	AnimSet *animSet = static_cast<AnimSet *>(instr->_args[0].getCharacter()->_animSets.find(instr->_args[1].getString()));
+	AnimSet *animSet = (AnimSet *)instr->_args[0].getCharacter()->_animSets.find(instr->_args[1].getString());
 	if (animSet) {
 		animSet->_handicapAllowed = (int)(int64)instr->_args[2].getFloat();
 		animSet->_handicapWindow = (int)(int64)instr->_args[3].getFloat();
@@ -4837,7 +4837,7 @@ ScriptInstruction *ScriptCommands::cmdResetPngPosition(ScriptCode *script, Scrip
 	Room *room = instr->_args[0].getRoom();
 	if (room) {
 		for (NamedNode *node = script->_engine->_world._characters._first; node; node = node->_next) {
-			Character *character = static_cast<Character *>(node);
+			Character *character = (Character *)node;
 			if (character->_room == room && (character->_flags & kCharacterFlagVisible) != 0 && character->_autoWalk && character != script->_engine->_world._mainCharacter && character->_state != kStateWait) {
 				character->setPosition(character->_startPosition._x, character->_startPosition._y, character->_startPosition._z, 0);
 			}
@@ -4884,7 +4884,7 @@ ScriptInstruction *ScriptCommands::cmdSetMainPlayer(ScriptCode *script, ScriptIn
 	character->_controlType = 0;
 
 	for (NamedNode *node = world->_characters._first; node; node = node->_next) {
-		Character *other = static_cast<Character *>(node);
+		Character *other = (Character *)node;
 		if (character != other && !other->_controlType) {
 			other->_controlType = 2;
 		}
@@ -4949,9 +4949,9 @@ ScriptInstruction *ScriptCommands::cmdHitfx(ScriptCode *script, ScriptInstructio
 
 			character->_entity->getForwardVector(&forward);
 
-			SensorDef *sensorDef = static_cast<SensorDef *>(character->_animSet->_sensorDefs.find(instr->_args[1].getString()));
+			SensorDef *sensorDef = (SensorDef *)character->_animSet->_sensorDefs.find(instr->_args[1].getString());
 			if (sensorDef) {
-				static_cast<EntityFilm *>(sensorDef->_film)->getVector(&position);
+				((EntityFilm *)sensorDef->_film)->getVector(&position);
 				combat->_hitSkizzoForce[1] = forward;
 				combat->_hitPartsParticles1->_position = position;
 				combat->_hitPartsParticles1->_emitterDuration = 25.0f;
@@ -5340,7 +5340,7 @@ ScriptInstruction *ScriptCommands::cmdMenuList(ScriptCode *script, ScriptInstruc
 
 	Common::strlcpy(text, instr->_args[2].getString(), sizeof(text));
 
-	TextTable *table = static_cast<TextTable *>(script->_engine->_textTableList.find(instr->_args[3].getString()));
+	TextTable *table = (TextTable *)script->_engine->_textTableList.find(instr->_args[3].getString());
 	if (table) {
 		if (instr->_args[4].getNumber() >= 0.0f) {
 			if ((double)table->_lineCount > instr->_args[4].getNumber()) {

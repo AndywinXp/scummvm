@@ -127,7 +127,7 @@ int CameraSystem::updateVisibleZones() {
 	world->_currentCameraEntity->getVector(&cameraPosition, 0);
 
 	for (NamedNode *node = world->_currentRoom->_portals._first; node; node = node->_next) {
-		Portal *portal = static_cast<Portal *>(node);
+		Portal *portal = (Portal *)node;
 
 		world->_currentCameraEntity->getVector(&eye, 0);
 		world->_currentCameraEntity->getVector(&target, 1);
@@ -150,13 +150,13 @@ int CameraSystem::updateVisibleZones() {
 		world->enterRoom(world->_currentRoom, 1);
 
 		for (NamedNode *node = world->_currentRoom->_portals._first; node; node = node->_next) {
-			Portal *portal = static_cast<Portal *>(node);
+			Portal *portal = (Portal *)node;
 
 			if (portal->_crossed) {
 				scene->showSet(portal->_set);
 
 				for (NamedNode *other = world->_characters._first; other; other = other->_next) {
-					Character *character = static_cast<Character *>(other);
+					Character *character = (Character *)other;
 
 					if (character->_room && scumm_stricmp(character->_room->_name, portal->_targetRoomName) == 0 && (character->_flags & kCharacterAliveFlag) != 0) {
 						scene->show(character->_entity, 1);
@@ -170,7 +170,7 @@ int CameraSystem::updateVisibleZones() {
 }
 
 void CameraSystem::spotCameraStep(void *userData, float *parentMatrix, float *parentPosition, float *matrix, float *position, int time, int frames) {
-	Interface *inventoryInterface = static_cast<Interface *>(userData);
+	Interface *inventoryInterface = (Interface *)userData;
 	Matrix3 rotation;
 
 	rotation.fromEuler(0.0f, inventoryInterface->_startAngle, 0.0f);
@@ -179,7 +179,7 @@ void CameraSystem::spotCameraStep(void *userData, float *parentMatrix, float *pa
 
 void CameraSystem::orbitCameraStep(void *userData, float *parentMatrix, float *parentPosition, float *matrix, float *position, int time, int frames) {
 	CameraSystem *cameraSystem = g_engine->_cameraSystem;
-	GameObject *object = static_cast<GameObject *>(userData);
+	GameObject *object = (GameObject *)userData;
 	Vec3 scaled;
 	Matrix3 scaling;
 	Matrix3 rotation;
@@ -204,7 +204,7 @@ CutEvent::CutEvent() : _type(0), _param(0), _speechEntries(nullptr), _sample(nul
 
 CutEvent::~CutEvent() {
 	if (_buffer) {
-		delete[] static_cast<char *>(_buffer);
+		delete[] (char *)_buffer;
 		_buffer = nullptr;
 	}
 }
@@ -253,7 +253,7 @@ void Cut::loadSamples() {
 
 		case kEventPlayText:
 			event->_speechEntries = nullptr;
-			_engine->_speech->getTextSample(event->_text, static_cast<uint8 *>(event->_buffer), &event->_speechEntries, 1);
+			_engine->_speech->getTextSample(event->_text, (uint8 *)event->_buffer, &event->_speechEntries, 1);
 			event->_sample = nullptr;
 			break;
 
@@ -298,7 +298,7 @@ int Cut::close(World *world) {
 				continue;
 			}
 
-			delete[] static_cast<char *>(_events[_eventCount]._buffer);
+			delete[] (char *)_events[_eventCount]._buffer;
 			_events[_eventCount]._buffer = nullptr;
 		}
 	}
@@ -327,9 +327,9 @@ int Cut::parseEvents(void *source, int fromMemory) {
 	_flags = 0;
 
 	if (fromMemory) {
-		stream->openMemory(static_cast<const char *>(source), -1);
+		stream->openMemory((const char *)source, -1);
 	} else {
-		stream = static_cast<TextStream *>(source);
+		stream = (TextStream *)source;
 	}
 
 	while (!finished && stream->getToken(token) >= 0) {
@@ -386,7 +386,7 @@ int Cut::parseEvents(void *source, int fromMemory) {
 				event->_buffer = text;
 			}
 
-			_engine->_speech->registerText(event->_text, static_cast<char *>(event->_buffer));
+			_engine->_speech->registerText(event->_text, (char *)event->_buffer);
 			++_eventCount;
 		} else if (scumm_stricmp(token, "stop_text") == 0) {
 			event->_type = kEventStopText;
@@ -740,17 +740,17 @@ ScriptInstruction *Cut::run(Cut *cut, ScriptInstruction *instr, int repeat, int 
 				break;
 
 			case kEventPlayText: {
-				Character *speaker = static_cast<Character *>(world->_characters.find(event->_text));
+				Character *speaker = (Character *)world->_characters.find(event->_text);
 
 				if (speaker && event->_buffer) {
-					speaker->say(static_cast<char *>(event->_buffer), 0, 0);
+					speaker->say((char *)event->_buffer, 0, 0);
 				}
 
 				break;
 			}
 
 			case kEventStopText: {
-				Character *speaker = static_cast<Character *>(world->_characters.find(event->_text));
+				Character *speaker = (Character *)world->_characters.find(event->_text);
 
 				if (speaker) {
 					speaker->stopSay();
@@ -798,7 +798,7 @@ ScriptInstruction *Cut::run(Cut *cut, ScriptInstruction *instr, int repeat, int 
 				break;
 
 			case kEventEnvSound: {
-				Room *room = static_cast<Room *>(world->_rooms.find(event->_text));
+				Room *room = (Room *)world->_rooms.find(event->_text);
 
 				if (room) {
 					EnvSound *envSound = room->_soundSet.findEnvSound(&event->_text[32]);
@@ -862,7 +862,7 @@ ScriptInstruction *Cut::run(Cut *cut, ScriptInstruction *instr, int repeat, int 
 						character->_room->_backgroundSet->removeEntity(other);
 
 						for (NamedNode *node = character->_room->_incomingPortals._first; node; node = node->_next) {
-							static_cast<EntitySet *>(node->_payload)->removeEntity(other);
+							((EntitySet *)node->_payload)->removeEntity(other);
 						}
 					}
 				}
@@ -880,7 +880,7 @@ ScriptInstruction *Cut::run(Cut *cut, ScriptInstruction *instr, int repeat, int 
 					character->_room->_backgroundSet->add(body);
 
 					for (NamedNode *node = character->_room->_incomingPortals._first; node; node = node->_next) {
-						static_cast<EntitySet *>(node->_payload)->add(body);
+						((EntitySet *)node->_payload)->add(body);
 					}
 				}
 			}
@@ -932,8 +932,8 @@ CutList::CutList(ZeroComicoEngine *engine) : _engine(engine), _starting(0) {
 int CutList::clear(World *world) {
 	Cut *next;
 
-	for (Cut *cut = static_cast<Cut *>(_list._first); cut; cut = next) {
-		next = static_cast<Cut *>(cut->_next);
+	for (Cut *cut = (Cut *)_list._first; cut; cut = next) {
+		next = (Cut *)cut->_next;
 		cut->close(world);
 		delete cut;
 	}
@@ -1025,7 +1025,7 @@ void CutList::afterLoad(World *world) {
 	Scene *scene = world->_scene;
 
 	for (NamedNode *node = _list._first; node; node = node->_next) {
-		Cut *cut = static_cast<Cut *>(node);
+		Cut *cut = (Cut *)node;
 
 		_engine->_progressCounter += 2;
 
@@ -1095,14 +1095,14 @@ void GameTick::logicTickBeforeAnimation(int argument) {
 	}
 
 	for (NamedNode *node = world->_characters._first; node; node = node->_next) {
-		static_cast<Character *>(node)->_inMainRoomZone = 0;
+		((Character *)node)->_inMainRoomZone = 0;
 	}
 
 	for (NamedNode *portalNode = world->_currentRoom->_portals._first; portalNode; portalNode = portalNode->_next) {
-		Portal *portal = static_cast<Portal *>(portalNode);
+		Portal *portal = (Portal *)portalNode;
 
 		for (NamedNode *node = world->_characters._first; node; node = node->_next) {
-			Character *character = static_cast<Character *>(node);
+			Character *character = (Character *)node;
 
 			if (character->_room && scumm_stricmp(character->_room->_name, portal->_targetRoomName) == 0 && (character->_flags & kCharacterAliveFlag) != 0) {
 				character->_inMainRoomZone = 1;
@@ -1113,7 +1113,7 @@ void GameTick::logicTickBeforeAnimation(int argument) {
 	mainCharacter->updateControl();
 
 	for (NamedNode *node = world->_characters._first; node; node = node->_next) {
-		Character *character = static_cast<Character *>(node);
+		Character *character = (Character *)node;
 
 		if (character != mainCharacter) {
 			character->updateControl();
@@ -1170,14 +1170,14 @@ void GameTick::logicTickAfterAnimation(int argument) {
 
 	for (NamedNode *node = world->_characters._first; node; node = node->_next) {
 		if (node != mainCharacter) {
-			static_cast<Character *>(node)->startPushAway();
+			((Character *)node)->startPushAway();
 		}
 	}
 
 	mainCharacter->updateControlAfterAnimation();
 
 	for (NamedNode *node = world->_characters._first; node; node = node->_next) {
-		Character *character = static_cast<Character *>(node);
+		Character *character = (Character *)node;
 
 		if (character != mainCharacter) {
 			character->updateControlAfterAnimation();

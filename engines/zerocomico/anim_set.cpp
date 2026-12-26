@@ -379,7 +379,7 @@ SensorDef::~SensorDef() {
 
 void SensorDef::freeSensorSet() {
 	if (_film) {
-		delete static_cast<SensorBinding *>(_film->_userData);
+		delete (SensorBinding *)_film->_userData;
 		delete _film;
 	}
 }
@@ -393,9 +393,9 @@ int SensorDef::parse(const char *sensorName, Character *character, AnimSet *anim
 	bool finished = false;
 
 	if (fromMemory) {
-		input->openMemory(static_cast<const char *>(stream), -1);
+		input->openMemory((const char *)stream, -1);
 	} else {
-		input = static_cast<TextStream *>(stream);
+		input = (TextStream *)stream;
 	}
 
 	while (!finished) {
@@ -497,15 +497,15 @@ int SensorEvent::parse(const char *eventName, AnimSet *animSet, void *stream, in
 	TextStream *input = &memoryStream;
 	char value[TextStream::kTokenBufferSize];
 
-	_sensorDef = static_cast<SensorDef *>(animSet->_sensorDefs.find(eventName));
+	_sensorDef = (SensorDef *)animSet->_sensorDefs.find(eventName);
 	if (!_sensorDef) {
 		return debugLog->logError("Can't find sensordef %s", eventName);
 	}
 
 	if (fromMemory) {
-		input->openMemory(static_cast<const char *>(stream), -1);
+		input->openMemory((const char *)stream, -1);
 	} else {
-		input = static_cast<TextStream *>(stream);
+		input = (TextStream *)stream;
 	}
 
 	input->readInt(&_frame, 0);
@@ -526,8 +526,8 @@ int SensorEvent::parse(const char *eventName, AnimSet *animSet, void *stream, in
 }
 
 void Sensor::onHit(Entity *attacker, void *userData, Entity *target, void *targetUserData, int event) {
-	SensorBinding *binding = static_cast<SensorBinding *>(userData);
-	SensorBinding *targetBinding = static_cast<SensorBinding *>(targetUserData);
+	SensorBinding *binding = (SensorBinding *)userData;
+	SensorBinding *targetBinding = (SensorBinding *)targetUserData;
 	SensorDef *sensorDef = binding->_sensorDef;
 	ZeroComicoEngine *engine = sensorDef->_engine;
 	Character *character = binding->_character;
@@ -648,7 +648,7 @@ AnimSet::~AnimSet() {
 
 			for (NamedNode *node = _animEventLists[j]._first; node; node = following) {
 				following = node->_next;
-				delete static_cast<SensorEvent *>(node);
+				delete (SensorEvent *)node;
 			}
 
 			_animEventLists[j].clear();
@@ -661,7 +661,7 @@ AnimSet::~AnimSet() {
 	NamedNode *nextNode;
 
 	for (NamedNode *node = _sensorDefs._first; node; node = nextNode) {
-		SensorDef *definition = static_cast<SensorDef *>(node);
+		SensorDef *definition = (SensorDef *)node;
 
 		nextNode = node->_next;
 		definition->freeSensorSet();
@@ -672,7 +672,7 @@ AnimSet::~AnimSet() {
 
 	for (NamedNode *node = _defaultEvents._first; node; node = nextNode) {
 		nextNode = node->_next;
-		delete static_cast<SensorEvent *>(node);
+		delete (SensorEvent *)node;
 	}
 
 	_defaultEvents.clear();
@@ -716,9 +716,9 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 	character->_lastParsedAnimSet = this;
 
 	if (fromMemory) {
-		input->openMemory(static_cast<const char *>(stream), -1);
+		input->openMemory((const char *)stream, -1);
 	} else {
-		input = static_cast<TextStream *>(stream);
+		input = (TextStream *)stream;
 	}
 
 	while (!finished && input->getToken(token) >= 0) {
@@ -953,7 +953,7 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 				return 0;
 			}
 
-			SensorDef *definition = static_cast<SensorDef *>(_sensorDefs.find(value));
+			SensorDef *definition = (SensorDef *)_sensorDefs.find(value);
 
 			if (!definition) {
 				definition = new SensorDef(_engine, value);
@@ -1021,7 +1021,7 @@ int LookAt::solveHeadRotation(Vec3 toTarget, Vec3 forward, Matrix3 *result) {
 
 void LookAt::updateCallback(E3d::BodyPart *part, int time, int frames) {
 	ZeroComicoEngine *engine = g_engine;
-	LookAt *look = static_cast<LookAt *>(part->_lookAtData);
+	LookAt *look = (LookAt *)part->_lookAtData;
 
 	if (!look) {
 		return;

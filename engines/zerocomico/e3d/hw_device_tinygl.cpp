@@ -245,7 +245,7 @@ void TinyGlDevice::destroyContext() {
 	flushDraws();
 
 	for (uint32 i = 0; i < _textures.size(); i++) {
-		static_cast<TinyGlTexture *>(_textures[i])->releaseHandles();
+		((TinyGlTexture *)_textures[i])->releaseHandles();
 	}
 
 	TinyGL::destroyContext(_context);
@@ -370,7 +370,7 @@ uint8 *TinyGlDevice::lockSurface(bool primary, bool readOnly, int32 *pitch) {
 
 	TinyGL::getSurfaceRef(surface);
 	*pitch = (int32)surface.pitch;
-	return static_cast<uint8 *>(surface.getPixels());
+	return (uint8 *)surface.getPixels();
 }
 
 void TinyGlDevice::unlockSurface(bool primary) {
@@ -388,7 +388,7 @@ int32 TinyGlDevice::present(const int32 *destinationRect, bool fullscreen, bool 
 
 	TinyGL::getSurfaceRef(surface);
 
-	const uint8 *pixels = static_cast<const uint8 *>(surface.getPixels());
+	const uint8 *pixels = (const uint8 *)surface.getPixels();
 	Graphics::PixelFormat screenFormat = g_system->getScreenFormat();
 	if (screenFormat == _surfaceFormat) {
 		g_system->copyRectToScreen(pixels, surface.pitch, 0, 0, _width, _height);
@@ -991,7 +991,7 @@ void TinyGlDevice::bindTexture(bool textured) {
 
 	const uint32 *stage = _stageState[0];
 	bool bilinear = stage[kHwStageMagFilter] == kHwFilterLinear || stage[kHwStageMinFilter] == kHwFilterLinear;
-	uint32 handle = static_cast<TinyGlTexture *>(_texture)->acquire(bilinear);
+	uint32 handle = ((TinyGlTexture *)_texture)->acquire(bilinear);
 	if (handle == 0) {
 		tglDisable(TGL_TEXTURE_2D);
 		return;

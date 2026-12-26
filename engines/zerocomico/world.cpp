@@ -160,9 +160,9 @@ int Shape::parse(void *source, int fromMemory) {
 	bool finished = false;
 
 	if (fromMemory) {
-		stream->openMemory(static_cast<const char *>(source), -1);
+		stream->openMemory((const char *)source, -1);
 	} else {
-		stream = static_cast<TextStream *>(source);
+		stream = (TextStream *)source;
 	}
 
 	while (!finished && stream->getToken(token) >= 0) {
@@ -1620,7 +1620,7 @@ void Door::destroyDoorSet() {
 }
 
 void Door::alignDoorOpen(void *userData, float *parentMatrix, float *parentPosition, float *matrix, float *position, int time, int frames) {
-	DoorHook *hook = static_cast<DoorHook *>(userData);
+	DoorHook *hook = (DoorHook *)userData;
 	DoorParameters *parameters = &g_engine->_doorSequence.parameters;
 	Vec3 doorPosition;
 	Vec3 toSensor;
@@ -1646,7 +1646,7 @@ void Door::alignDoorOpen(void *userData, float *parentMatrix, float *parentPosit
 }
 
 void Door::alignDoorSwing(void *userData, float *parentMatrix, float *parentPosition, float *matrix, float *position, int time, int frames) {
-	DoorHook *hook = static_cast<DoorHook *>(userData);
+	DoorHook *hook = (DoorHook *)userData;
 	DoorParameters *parameters = &g_engine->_doorSequence.parameters;
 	Vec3 doorPosition;
 	Vec3 toSensor;
@@ -1795,7 +1795,7 @@ ScriptInstruction *Door::runOpenDoor(ScriptInstruction *instr, int reverse, int 
 		sequence->name[sequence->baseNameLength - 3] = 0;
 		sequence->animSet = character->_animSet;
 
-		AnimSet *walkAnimSet = static_cast<AnimSet *>(character->_animSets.find("walk"));
+		AnimSet *walkAnimSet = (AnimSet *)character->_animSets.find("walk");
 
 		if (walkAnimSet && walkAnimSet != character->_animSet) {
 			character->setAnimSet(walkAnimSet);
@@ -2272,9 +2272,9 @@ int GameObject::parse(Character *character, void *source, int fromMemory) {
 	_engine->_progressCounter += 2;
 
 	if (fromMemory) {
-		stream->openMemory(static_cast<const char *>(source), -1);
+		stream->openMemory((const char *)source, -1);
 	} else {
-		stream = static_cast<TextStream *>(source);
+		stream = (TextStream *)source;
 	}
 
 	while (!finished) {
@@ -2337,7 +2337,7 @@ int GameObject::parse(Character *character, void *source, int fromMemory) {
 				return debugLog->logError("Errore nel parsing %d", 0);
 			}
 
-			_polygon = static_cast<Polygon *>(_engine->_world._polygons.find(value));
+			_polygon = (Polygon *)_engine->_world._polygons.find(value);
 
 			if (!_polygon) {
 				return debugLog->logError("Cant find definition of the polygon %s for object %s in character %s", value, _name, character->_name);
@@ -2358,7 +2358,7 @@ int GameObject::parse(Character *character, void *source, int fromMemory) {
 				return debugLog->logError("Errore nel parsing %d", 0);
 			}
 
-			_rangeShape = static_cast<Shape *>(_engine->_world._shapes.find(value));
+			_rangeShape = (Shape *)_engine->_world._shapes.find(value);
 
 			if (!_rangeShape) {
 				return debugLog->logError("Cant find definition of the range %s for object %s in character %s", value, _name, character->_name);
@@ -2652,8 +2652,8 @@ Room::Room(ZeroComicoEngine *engine, const char *roomName) : _flags(0), _backgro
 void Room::release() {
 	Portal *following;
 
-	for (Portal *portal = static_cast<Portal *>(_portals._first); portal; portal = following) {
-		following = static_cast<Portal *>(portal->_next);
+	for (Portal *portal = (Portal *)_portals._first; portal; portal = following) {
+		following = (Portal *)portal->_next;
 		delete portal;
 	}
 
@@ -2772,7 +2772,7 @@ int Room::parse(World *world, TextStream *stream) {
 
 				debugLog->logError("Portal %s", value);
 
-				Portal *portal = static_cast<Portal *>(_portals.find(value));
+				Portal *portal = (Portal *)_portals.find(value);
 				bool created = false;
 
 				if (!portal) {
@@ -2915,8 +2915,8 @@ int Room::finishLoad() {
 		}
 	}
 
-	for (Portal *portal = static_cast<Portal *>(_portals._first); portal; portal = static_cast<Portal *>(portal->_next)) {
-		Shape *shape = static_cast<Shape *>(_engine->_world._shapes.find(portal->_shapeName));
+	for (Portal *portal = (Portal *)_portals._first; portal; portal = (Portal *)portal->_next) {
+		Shape *shape = (Shape *)_engine->_world._shapes.find(portal->_shapeName);
 
 		if (!shape) {
 			return _engine->_debugLog->logError("Cant Find Shape %s", portal->_shapeName);
@@ -3045,7 +3045,7 @@ int World::applyShadowQuality(int flags, int maxShadows, int *previousFlags, int
 		_scene->runScript("ShadowMapMaterial: questo_mat_non_esiste");
 	}
 
-	for (Character *character = static_cast<Character *>(_characters._first); character; character = static_cast<Character *>(character->_next)) {
+	for (Character *character = (Character *)_characters._first; character; character = (Character *)character->_next) {
 		if (!character->_entity) {
 			continue;
 		}
@@ -3053,7 +3053,7 @@ int World::applyShadowQuality(int flags, int maxShadows, int *previousFlags, int
 		if (!character->_controlType) {
 			Entity *lightOnTop = _scene->findEntity("ge_LightOnTop");
 
-			for (AnimSet *animSet = static_cast<AnimSet *>(character->_animSets._first); animSet; animSet = static_cast<AnimSet *>(animSet->_next)) {
+			for (AnimSet *animSet = (AnimSet *)character->_animSets._first; animSet; animSet = (AnimSet *)animSet->_next) {
 				Entity *body = animSet->_entity;
 
 				if (body) {
@@ -3096,7 +3096,7 @@ int World::applyShadowQuality(int flags, int maxShadows, int *previousFlags, int
 				character->_flags |= 8;
 			}
 
-			for (AnimSet *animSet = static_cast<AnimSet *>(character->_animSets._first); animSet; animSet = static_cast<AnimSet *>(animSet->_next)) {
+			for (AnimSet *animSet = (AnimSet *)character->_animSets._first; animSet; animSet = (AnimSet *)animSet->_next) {
 				Entity *body = animSet->_entity;
 
 				if (body) {
@@ -3191,7 +3191,7 @@ int World::prepareShadowMapping() {
 }
 
 void World::updateLightsOnTop(Room *room, Vec3 cameraPosition) {
-	for (Character *character = static_cast<Character *>(_characters._first); character; character = static_cast<Character *>(character->_next)) {
+	for (Character *character = (Character *)_characters._first; character; character = (Character *)character->_next) {
 		if ((character->_flags & 4) != 0 && (character->_flags & 8) != 0) {
 			if (character->_lightOnTop) {
 				Entity *lightOnTop = character->_lightOnTop;
@@ -3215,8 +3215,8 @@ void World::updateLightsOnTop(Room *room, Vec3 cameraPosition) {
 }
 
 int World::addPortalLightsToRoomSets() {
-	for (Room *room = static_cast<Room *>(_rooms._first); room; room = static_cast<Room *>(room->_next)) {
-		for (Portal *portal = static_cast<Portal *>(room->_portals._first); portal; portal = static_cast<Portal *>(portal->_next)) {
+	for (Room *room = (Room *)_rooms._first; room; room = (Room *)room->_next) {
+		for (Portal *portal = (Portal *)room->_portals._first; portal; portal = (Portal *)portal->_next) {
 			if (!portal->_set) {
 				warning("World::addPortalLightsToRoomSets(): portal %s of room %s has no entity set", portal->_name, room->_name);
 
@@ -3246,8 +3246,8 @@ int World::clearAnimSetEntityFlags() {
 	char pattern[256];
 
 	if (_scene->_entities._liveCount) {
-		for (Character *character = static_cast<Character *>(_characters._first); character; character = static_cast<Character *>(character->_next)) {
-			for (AnimSet *animSet = static_cast<AnimSet *>(character->_animSets._first); animSet; animSet = static_cast<AnimSet *>(animSet->_next)) {
+		for (Character *character = (Character *)_characters._first; character; character = (Character *)character->_next) {
+			for (AnimSet *animSet = (AnimSet *)character->_animSets._first; animSet; animSet = (AnimSet *)animSet->_next) {
 				const char *prefix = NamedNode::namePrefix(animSet->_entity->getName());
 
 				snprintf(pattern, sizeof(pattern), "%s*", prefix);
@@ -3273,7 +3273,7 @@ int World::clearAnimSetEntityFlags() {
 
 void World::stopAllSay() {
 	if (_engine->_audioSystemOpen) {
-		for (Character *character = static_cast<Character *>(_characters._first); character; character = static_cast<Character *>(character->_next)) {
+		for (Character *character = (Character *)_characters._first; character; character = (Character *)character->_next) {
 			character->stopSay();
 		}
 	}
@@ -3354,13 +3354,13 @@ int World::clear() {
 
 	for (NamedNode *node = _genericArrays._first; node; node = next) {
 		next = node->_next;
-		delete static_cast<GenericArray *>(node);
+		delete (GenericArray *)node;
 	}
 
 	_genericArrays.clear();
 
 	for (NamedNode *node = _rooms._first; node; node = next) {
-		Room *room = static_cast<Room *>(node);
+		Room *room = (Room *)node;
 
 		next = node->_next;
 		room->release();
@@ -3370,7 +3370,7 @@ int World::clear() {
 	_rooms.clear();
 
 	for (NamedNode *node = _characters._first; node; node = next) {
-		Character *character = static_cast<Character *>(node);
+		Character *character = (Character *)node;
 
 		next = node->_next;
 		character->destroyOwnedObjects();
@@ -3381,41 +3381,41 @@ int World::clear() {
 
 	for (NamedNode *node = _variables._first; node; node = next) {
 		next = node->_next;
-		delete static_cast<ScriptVariable *>(node);
+		delete (ScriptVariable *)node;
 	}
 
 	_variables.clear();
 
 	for (NamedNode *node = _arrays._first; node; node = next) {
 		next = node->_next;
-		delete static_cast<ScriptArray *>(node);
+		delete (ScriptArray *)node;
 	}
 
 	_arrays.clear();
 
 	for (NamedNode *node = _polygons._first; node; node = next) {
 		next = node->_next;
-		delete static_cast<Polygon *>(node);
+		delete (Polygon *)node;
 	}
 
 	_polygons.clear();
 
 	for (NamedNode *node = _shapes._first; node; node = next) {
 		next = node->_next;
-		delete static_cast<Shape *>(node);
+		delete (Shape *)node;
 	}
 
 	_shapes.clear();
 
 	for (NamedNode *node = _doors._first; node; node = next) {
 		next = node->_next;
-		delete static_cast<Door *>(node);
+		delete (Door *)node;
 	}
 
 	_doors.clear();
 
 	for (NamedNode *node = _images._first; node; node = next) {
-		GameImage *image = static_cast<GameImage *>(node);
+		GameImage *image = (GameImage *)node;
 
 		next = node->_next;
 		image->release();
@@ -3503,7 +3503,7 @@ int World::clear() {
 }
 
 Room *World::findRoom(const char *name) {
-	return static_cast<Room *>(_rooms.find(name));
+	return (Room *)_rooms.find(name);
 }
 
 int World::enterRoomByName(const char *name, int showOnly) {
@@ -3543,7 +3543,7 @@ int World::enterRoom(Room *room, int showOnly) {
 		}
 	}
 
-	for (Character *character = static_cast<Character *>(_characters._first); character; character = static_cast<Character *>(character->_next)) {
+	for (Character *character = (Character *)_characters._first; character; character = (Character *)character->_next) {
 		character->_inMainRoomZone = 0;
 
 		if (character->_room == room && (character->_flags & 4) != 0) {
@@ -4080,7 +4080,7 @@ int World::updateCamera(Character *character, int mode) {
 
 				movement.computeNormal();
 
-				for (Portal *portal = static_cast<Portal *>(_currentRoom->_portals._first); portal; portal = static_cast<Portal *>(portal->_next)) {
+				for (Portal *portal = (Portal *)_currentRoom->_portals._first; portal; portal = (Portal *)portal->_next) {
 					Point2 portalStart(portal->_pointA._x, portal->_pointA._z);
 					Point2 portalEnd(portal->_pointB._x, portal->_pointB._z);
 					Segment2 portalLine(&portalStart, &portalEnd);
@@ -4105,7 +4105,7 @@ int World::updateCamera(Character *character, int mode) {
 							float hitDistance = Vec3::distance(&focus, &hitPosition);
 
 							if (Vec3::distance(&focus, &candidate) > hitDistance) {
-								Room *targetRoom = static_cast<Room *>(_rooms.find(portal->_targetRoomName));
+								Room *targetRoom = (Room *)_rooms.find(portal->_targetRoomName);
 
 								if (!targetRoom) {
 									warning("World::updateCamera(): portal %s leads to the unknown room %s", portal->_name, portal->_targetRoomName);
@@ -4283,7 +4283,7 @@ int World::runFrameScripts() {
 	uint8 *keyState = _engine->_keyInput->_keyState;
 	char script[2048];
 
-	for (Character *character = static_cast<Character *>(_characters._first); character; character = static_cast<Character *>(character->_next)) {
+	for (Character *character = (Character *)_characters._first; character; character = (Character *)character->_next) {
 		if (character->_currentDialog) {
 			_engine->_creditsHold = 1;
 			character->_currentDialog = character->runDialog();
@@ -4413,7 +4413,7 @@ int World::runFrameScripts() {
 }
 
 int World::runInitialScripts() {
-	for (Character *character = static_cast<Character *>(_characters._first); character; character = static_cast<Character *>(character->_next)) {
+	for (Character *character = (Character *)_characters._first; character; character = (Character *)character->_next) {
 		if (character == _mainCharacter) {
 			Vec3 position;
 
@@ -4447,7 +4447,7 @@ int World::loadImageData(const char *prefix, char *name) {
 	GameImage *image;
 
 	snprintf(path, sizeof(path), "%s%s", prefix, name);
-	image = static_cast<GameImage *>(_images.find(name));
+	image = (GameImage *)_images.find(name);
 
 	if (image) {
 		image->release();
@@ -4463,7 +4463,7 @@ int World::selectInterface(char *name) {
 	NamedNode *image = _images.find(name);
 
 	if (image) {
-		_shownFixedImage = static_cast<GameImage *>(image);
+		_shownFixedImage = (GameImage *)image;
 	}
 
 	return 1;
@@ -4537,16 +4537,16 @@ int World::bindInterfaceSpans() {
 
 	for (int i = 0; i < _labialInfoCount; ++i) {
 		LabialInfo *record = &_labialInfo[i];
-		Character *character = static_cast<Character *>(_characters.find(record->characterName));
+		Character *character = (Character *)_characters.find(record->characterName);
 
 		if (!character) {
 			continue;
 		}
 
-		AnimSet *animSet = static_cast<AnimSet *>(character->_animSets._first);
+		AnimSet *animSet = (AnimSet *)character->_animSets._first;
 
 		if (record->animSetName[0]) {
-			animSet = static_cast<AnimSet *>(character->_animSets.find(record->animSetName));
+			animSet = (AnimSet *)character->_animSets.find(record->animSetName);
 		}
 
 		if (animSet) {
@@ -4577,13 +4577,13 @@ int World::bindInterfaceSpans() {
 
 	for (int i = 0; i < _morphInfoCount; ++i) {
 		MorphInfo *record = &_morphInfo[i];
-		Character *character = static_cast<Character *>(_characters.find(record->characterName));
+		Character *character = (Character *)_characters.find(record->characterName);
 
 		if (!character) {
 			continue;
 		}
 
-		AnimSet *animSet = static_cast<AnimSet *>(character->_animSets.find(record->animSetName));
+		AnimSet *animSet = (AnimSet *)character->_animSets.find(record->animSetName);
 
 		if (animSet) {
 			record->firstPayload = animSet->_entity->getChildPayload(record->childName);
@@ -4616,7 +4616,7 @@ int World::bindInterfaceSpans() {
 
 Character *World::findCharacter(const char *name) {
 	if (name && scumm_stricmp(name, "MainChar") != 0) {
-		return static_cast<Character *>(_characters.find(name));
+		return (Character *)_characters.find(name);
 	}
 
 	return _mainCharacter;
@@ -4835,8 +4835,8 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				_variables.append(volumeVariable, nullptr);
 				_variables.append(detailVariable, nullptr);
 				_variables.append(antialiasingVariable, nullptr);
-				_engine->_ifMenuIfaceVariable = static_cast<ScriptVariable *>(_variables.find("if_MenuIface"));
-				_engine->_ifEscVariable = static_cast<ScriptVariable *>(_variables.find("if_Esc"));
+				_engine->_ifMenuIfaceVariable = (ScriptVariable *)_variables.find("if_MenuIface");
+				_engine->_ifEscVariable = (ScriptVariable *)_variables.find("if_Esc");
 			}
 		} else if (scumm_stricmp(token, "ge_Character") == 0) {
 			result = stream.getToken(value);
@@ -4847,7 +4847,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 			Character *character;
 
 			if (scumm_stricmp(value, "MainChar") != 0) {
-				character = static_cast<Character *>(_characters.find(value));
+				character = (Character *)_characters.find(value);
 			} else {
 				character = _mainCharacter;
 
@@ -4915,7 +4915,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 			Common::strlcpy(_startPlaceName, value, sizeof(_startPlaceName));
 
 			if (stream.getToken(1, value) > 0) {
-				_startPlaceShape = static_cast<Shape *>(_shapes.find(value));
+				_startPlaceShape = (Shape *)_shapes.find(value);
 
 				if (!_startPlaceShape) {
 					return debugLog->logError("ge_Shape StartPlace %s non trovato!!!", value);
@@ -5054,7 +5054,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 
 				_engine->_cutList->afterLoad(this);
 
-				for (Shape *shape = static_cast<Shape *>(_shapes._first); shape; shape = static_cast<Shape *>(shape->_next)) {
+				for (Shape *shape = (Shape *)_shapes._first; shape; shape = (Shape *)shape->_next) {
 					if (shape->_type == Shape::kTypeEntity && !_scene->findEntity(shape->_name)) {
 						_scene->runScript("Bodies_are_relative Bodies_are_unlocked");
 
@@ -5252,7 +5252,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 			if (index < 0 || index >= kSequenceSlots) {
 				warning("World::parseUniversal(): the default labial sequence index %d is out of range", index);
 			} else {
-				_defaultLabialSequence[index] = static_cast<GenericArray *>(_genericArrays.find(value));
+				_defaultLabialSequence[index] = (GenericArray *)_genericArrays.find(value);
 			}
 		} else if (scumm_stricmp(token, "DefaultMorphSequence:") == 0) {
 			int index = 0;
@@ -5263,7 +5263,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 			if (index < 0 || index >= kSequenceSlots) {
 				warning("World::parseUniversal(): the default morph sequence index %d is out of range", index);
 			} else {
-				_defaultMorphSequence[index] = static_cast<GenericArray *>(_genericArrays.find(value));
+				_defaultMorphSequence[index] = (GenericArray *)_genericArrays.find(value);
 			}
 		} else if (scumm_stricmp(token, "OverrideSubObject:") == 0) {
 			int index = 0;
@@ -5288,7 +5288,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			GenericArray *array = static_cast<GenericArray *>(_genericArrays.find(value));
+			GenericArray *array = (GenericArray *)_genericArrays.find(value);
 
 			if (!array) {
 				array = new GenericArray(value);
@@ -5461,7 +5461,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			Room *room = static_cast<Room *>(_rooms.find(value));
+			Room *room = (Room *)_rooms.find(value);
 
 			if (!room) {
 				room = new Room(_engine, value);
@@ -5586,7 +5586,7 @@ int World::parseUniversal(const char *text, int fromMemory) {
 }
 
 void World::updateCandleFx(Entity *entity, void *userData, int frame, int frameCount) {
-	CandleFxRecord *record = static_cast<CandleFxRecord *>(userData);
+	CandleFxRecord *record = (CandleFxRecord *)userData;
 	E3d::CrtRandom *random = &g_engine->_crtRandom;
 	Vec3 jitter(1.0f, 1.0f, 1.0f);
 

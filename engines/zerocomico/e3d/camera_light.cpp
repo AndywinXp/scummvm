@@ -75,7 +75,7 @@ Camera::Camera() {
 }
 
 void *Camera::loadPayload(Scene *scene, void *payload) {
-	const uint8 *data = static_cast<const uint8 *>(payload);
+	const uint8 *data = (const uint8 *)payload;
 	const uint8 *cursor = nullptr;
 
 	_source._x = READ_LE_FLOAT32(data);
@@ -95,7 +95,7 @@ void *Camera::loadPayload(Scene *scene, void *payload) {
 		cursor = data + 32;
 	}
 
-	float rollRadians = static_cast<float>(static_cast<double>(static_cast<float>(_roll * 3.141592653589793)) * 0.005555555555555556);
+	float rollRadians = (float)((double)(float)(_roll * 3.141592653589793) * 0.005555555555555556);
 
 	buildViewMatrix(&_source._x, &_target._x, rollRadians);
 	setProjection(0.0f, 0.0f, 0.0f, 0.0f);
@@ -175,7 +175,7 @@ int Camera::parse(Scene *scene, Tokenizer *tokenizer) {
 }
 
 int Camera::updateView() {
-	float rollRadians = static_cast<float>(static_cast<double>(static_cast<float>(_roll * 3.141592653589793)) * 0.005555555555555556);
+	float rollRadians = (float)((double)(float)(_roll * 3.141592653589793) * 0.005555555555555556);
 
 	buildViewMatrix(&_source._x, &_target._x, rollRadians);
 
@@ -210,9 +210,9 @@ int Camera::setProjection(float width, float height, float fieldOfView, float as
 	_aspect = projectionAspect;
 
 	float halfFov = _fov * 0.5f;
-	float halfFovPi = static_cast<float>(halfFov * 3.141592653589793);
-	float halfFovRadians = static_cast<float>(halfFovPi * 0.005555555555555556);
-	double tangent = tan(static_cast<double>(halfFovRadians));
+	float halfFovPi = (float)(halfFov * 3.141592653589793);
+	float halfFovRadians = (float)(halfFovPi * 0.005555555555555556);
+	double tangent = tan((double)halfFovRadians);
 
 	if (tangent == 0.0) {
 		warning("Camera::setProjection(): zero tangent for field of view %f", _fov);
@@ -221,7 +221,7 @@ int Camera::setProjection(float width, float height, float fieldOfView, float as
 	}
 
 	float halfWidth = projectionWidth * 0.5f;
-	float focalLength = static_cast<float>(halfWidth / tangent);
+	float focalLength = (float)(halfWidth / tangent);
 
 	_focal = focalLength;
 	_focalAspect = -(focalLength * projectionAspect);
@@ -231,7 +231,7 @@ int Camera::setProjection(float width, float height, float fieldOfView, float as
 
 int Camera::applyDepthCue(Mesh *mesh) {
 	float *accumulators = mesh->_lightAccumulators;
-	float *vertex = static_cast<float *>(mesh->_projectedVertices[0]);
+	float *vertex = (float *)mesh->_projectedVertices[0];
 	float *runStart = vertex;
 	int position = 0;
 
@@ -333,14 +333,14 @@ Vec3 *Camera::unproject(Vec3 *out, int x, int y, int width, int height) {
 	targetPoint._z = _target._z;
 
 	if (pixelWidth <= -1)
-		pixelWidth = static_cast<int>(static_cast<int64>(_api->_windowWidth));
+		pixelWidth = (int)(int64)_api->_windowWidth;
 
 	if (pixelHeight <= -1)
-		pixelHeight = static_cast<int>(static_cast<int64>(_api->_windowHeight));
+		pixelHeight = (int)(int64)_api->_windowHeight;
 
 	float viewHalfAngle = viewAngle * 0.5f;
-	float viewRadians = static_cast<float>(viewHalfAngle * 0.0174532925199433);
-	double tangent = tan(static_cast<double>(viewRadians));
+	float viewRadians = (float)(viewHalfAngle * 0.0174532925199433);
+	double tangent = tan((double)viewRadians);
 
 	if (pixelWidth == 0 || pixelHeight == 0 || tangent == 0.0) {
 		warning("Camera::unproject(): invalid viewport size %d x %d", pixelWidth, pixelHeight);
@@ -348,7 +348,7 @@ Vec3 *Camera::unproject(Vec3 *out, int x, int y, int width, int height) {
 		return out;
 	}
 
-	float halfHeight = static_cast<float>(0.5 / tangent);
+	float halfHeight = (float)(0.5 / tangent);
 
 	Vec3 *difference = targetPoint.sub(&scratch, &sourcePoint);
 
@@ -358,11 +358,11 @@ Vec3 *Camera::unproject(Vec3 *out, int x, int y, int width, int height) {
 	right = *right.normalizeTo(&scratch);
 	up = *up.normalizeTo(&scratch);
 
-	float verticalFactor = (static_cast<float>(pixelHeight - 1) - static_cast<float>(y) - static_cast<float>(pixelHeight) * 0.5f) / static_cast<float>(pixelHeight) * halfHeight;
+	float verticalFactor = ((float)(pixelHeight - 1) - (float)y - (float)pixelHeight * 0.5f) / (float)pixelHeight * halfHeight;
 
 	scaledUp = *up.scale(&scratch, verticalFactor);
 
-	float horizontalFactor = (static_cast<float>(x) - static_cast<float>(pixelWidth) * 0.5f) / static_cast<float>(pixelWidth) * (1.0f / halfHeight);
+	float horizontalFactor = ((float)x - (float)pixelWidth * 0.5f) / (float)pixelWidth * (1.0f / halfHeight);
 
 	scaledRight = *right.scale(&scratch, horizontalFactor);
 	direction = *scaledUp.add(&scratch, &scaledRight);
@@ -397,7 +397,7 @@ int Camera::destroy() {
 	iterator._valid = entry != nullptr;
 
 	while (entry) {
-		void **value = static_cast<void **>(entry[1]);
+		void **value = (void **)entry[1];
 
 		if (value)
 			operator delete(entry[1]);
@@ -436,9 +436,9 @@ float *Camera::buildViewMatrix(float *eyePosition, float *targetPosition, float 
 	float length = 0.0f;
 
 	if (sumSquares != 0.0f)
-		length = static_cast<float>(sqrt(sumSquares));
+		length = (float)sqrt(sumSquares);
 
-	float horizontal = static_cast<float>(sqrt(zz + xx));
+	float horizontal = (float)sqrt(zz + xx);
 
 	if (length == 0.0f)
 		length = 0.0001f;
@@ -475,7 +475,7 @@ float *Camera::buildViewMatrix(float *eyePosition, float *targetPosition, float 
 	combined.multiply(rowMajorPitch, rowMajorHorizontal);
 
 	double negatedRoll = -rollAngle;
-	float negatedRollFloat = static_cast<float>(negatedRoll);
+	float negatedRollFloat = (float)negatedRoll;
 
 	rowMajorRoll[2] = 0.0f;
 	rowMajorRoll[5] = 0.0f;
@@ -483,11 +483,11 @@ float *Camera::buildViewMatrix(float *eyePosition, float *targetPosition, float 
 	rowMajorRoll[7] = 0.0f;
 	rowMajorRoll[8] = 1.0f;
 
-	double sine = sin(static_cast<double>(negatedRollFloat));
+	double sine = sin((double)negatedRollFloat);
 
-	rowMajorRoll[0] = static_cast<float>(cos(negatedRoll));
-	rowMajorRoll[1] = static_cast<float>(sine);
-	rowMajorRoll[3] = static_cast<float>(-sine);
+	rowMajorRoll[0] = (float)cos(negatedRoll);
+	rowMajorRoll[1] = (float)sine;
+	rowMajorRoll[3] = (float)(-sine);
 	rowMajorRoll[4] = rowMajorRoll[0];
 
 	return _viewMatrix.multiply(rowMajorRoll, combined._m);
@@ -589,7 +589,7 @@ Light::Light() {
 }
 
 void *Light::loadPayload(Scene *scene, void *payload) {
-	const uint8 *data = static_cast<const uint8 *>(payload);
+	const uint8 *data = (const uint8 *)payload;
 
 	getShadowMapMaterial(scene);
 	_flags = (READ_LE_UINT32(data) & 0xFFFFDFF7) | 0x2000;
@@ -611,7 +611,7 @@ void *Light::loadPayload(Scene *scene, void *payload) {
 	const uint8 *cursor = data + 60;
 
 	if ((_flags & 0x100) != 0) {
-		int32 excludedTotal = static_cast<int32>(READ_LE_UINT32(cursor));
+		int32 excludedTotal = (int32)READ_LE_UINT32(cursor);
 
 		cursor += 4;
 		_excludedMeshes.reset();
@@ -848,14 +848,14 @@ void Light::maskAccumulator(float *accumulator, int mask) {
 	uint32 bits = 0;
 
 	memcpy(&bits, accumulator, sizeof(bits));
-	bits &= static_cast<uint32>(mask);
+	bits &= (uint32)mask;
 	memcpy(accumulator, &bits, sizeof(bits));
 }
 
 int Light::illuminateMeshOmniAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 	Vec3 *normals = reinterpret_cast<Vec3 *>(mesh->_normals);
 	Vec3 *vertices = reinterpret_cast<Vec3 *>(mesh->_vertices);
-	NormalInfo *normalInfo = static_cast<NormalInfo *>(mesh->_normalInfo);
+	NormalInfo *normalInfo = (NormalInfo *)mesh->_normalInfo;
 	float *accumulators = mesh->_lightAccumulators;
 	float *viewNormals = mesh->_viewNormals;
 	Vec3 scratch;
@@ -943,7 +943,7 @@ int Light::illuminateMeshOmniAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 			maskAccumulator(&accumulators[1], currentMask);
 			maskAccumulator(&accumulators[2], currentMask);
 
-			float squared = static_cast<float>(delta.dot(&delta));
+			float squared = (float)delta.dot(&delta);
 
 			if (squared < cache._farSquared) {
 				float attenuated = 0.0f;
@@ -953,20 +953,20 @@ int Light::illuminateMeshOmniAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 					float length = 1.0f;
 
 					if (squared != 0.0f)
-						length = static_cast<float>(sqrt(squared));
+						length = (float)sqrt(squared);
 
 					cache._invLengthCache = 1.0f / length;
-					attenuated = static_cast<float>(normals->dot(&delta) * cache._invLengthCache);
+					attenuated = (float)(normals->dot(&delta) * cache._invLengthCache);
 					shade = true;
 				} else {
-					float length = static_cast<float>(sqrt(squared));
+					float length = (float)sqrt(squared);
 
 					cache._invLengthCache = 1.0f / length;
 
-					float lambert = static_cast<float>(normals->dot(&delta) * cache._invLengthCache);
+					float lambert = (float)(normals->dot(&delta) * cache._invLengthCache);
 
 					if (lambert > 0.0f) {
-						float rangeFraction = (length - static_cast<float>(cache._nearRange)) * static_cast<float>(cache._invRange);
+						float rangeFraction = (length - (float)cache._nearRange) * (float)cache._invRange;
 
 						attenuated = lambert * (1.0f - rangeFraction);
 						shade = true;
@@ -1006,7 +1006,7 @@ int Light::illuminateMeshOmniAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 }
 
 void LightCache::init(Light *light, const Vec3 *sourcePoint, const Vec3 *targetPoint, const Vec3 *directionVector) {
-	if (light->_nearRange != 0.0f && light->_farRange > static_cast<double>(light->_nearRange)) {
+	if (light->_nearRange != 0.0f && light->_farRange > (double)light->_nearRange) {
 		float nearValue = light->_nearRange;
 
 		_nearRange = nearValue;
@@ -1024,17 +1024,17 @@ void LightCache::init(Light *light, const Vec3 *sourcePoint, const Vec3 *targetP
 	}
 
 	if ((light->_flags & 1) != 0) {
-		float hotRadians = static_cast<float>(light->_hotspot * 3.141592653589793);
-		float hotDegrees = static_cast<float>(hotRadians * 0.005555555555555556);
-		float fallRadians = static_cast<float>(light->_falloff * 3.141592653589793);
-		float fallDegrees = static_cast<float>(fallRadians * 0.005555555555555556);
+		float hotRadians = (float)(light->_hotspot * 3.141592653589793);
+		float hotDegrees = (float)(hotRadians * 0.005555555555555556);
+		float fallRadians = (float)(light->_falloff * 3.141592653589793);
+		float fallDegrees = (float)(fallRadians * 0.005555555555555556);
 
 		_hotHalfAngle = hotDegrees * 0.5f;
 		_fallHalfAngle = fallDegrees * 0.5f;
 		_cosHot = cos(_hotHalfAngle);
 		_cosFall = cos(_fallHalfAngle);
 
-		float angleDelta = static_cast<float>(_fallHalfAngle) - static_cast<float>(_hotHalfAngle);
+		float angleDelta = (float)_fallHalfAngle - (float)_hotHalfAngle;
 
 		if (angleDelta <= 0.0f)
 			_invAngleDelta = 0.0;
@@ -1064,7 +1064,7 @@ void LightCache::init(Light *light, const Vec3 *sourcePoint, const Vec3 *targetP
 int Light::illuminateMeshOmni(Mesh *mesh, int mask, Matrix3 *matrix) {
 	Vec3 *normals = reinterpret_cast<Vec3 *>(mesh->_normals);
 	Vec3 *vertices = reinterpret_cast<Vec3 *>(mesh->_vertices);
-	NormalInfo *normalInfo = static_cast<NormalInfo *>(mesh->_normalInfo);
+	NormalInfo *normalInfo = (NormalInfo *)mesh->_normalInfo;
 	float *accumulators = mesh->_lightAccumulators;
 	float *viewNormals = mesh->_viewNormals;
 	Vec3 scratch;
@@ -1078,7 +1078,7 @@ int Light::illuminateMeshOmni(Mesh *mesh, int mask, Matrix3 *matrix) {
 	relative._x = relative._y = relative._z = 0.0f;
 	localSource._x = localSource._y = localSource._z = 0.0f;
 
-	if (_nearRange != 0.0f && _farRange > static_cast<double>(_nearRange))
+	if (_nearRange != 0.0f && _farRange > (double)_nearRange)
 		farSquared = _farRange * _farRange;
 
 	relative = *_view._source.sub(&scratch, &mesh->_position);
@@ -1119,16 +1119,16 @@ int Light::illuminateMeshOmni(Mesh *mesh, int mask, Matrix3 *matrix) {
 				maskAccumulator(&accumulators[1], currentMask);
 				maskAccumulator(&accumulators[2], currentMask);
 
-				float squared = static_cast<float>(delta.dot(&delta));
+				float squared = (float)delta.dot(&delta);
 
 				if (squared < farSquared) {
 					float length = 1.0f;
 
 					if (squared != 0.0f)
-						length = static_cast<float>(sqrt(squared));
+						length = (float)sqrt(squared);
 
 					float inverseLength = 1.0f / length;
-					float lambert = static_cast<float>(normals->dot(&delta) * inverseLength);
+					float lambert = (float)(normals->dot(&delta) * inverseLength);
 
 					if (lambert > 0.0f) {
 						float value = lightColor._x * lambert + accumulators[0];
@@ -1166,7 +1166,7 @@ int Light::illuminateMeshOmni(Mesh *mesh, int mask, Matrix3 *matrix) {
 int Light::illuminateMeshSpotAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 	Vec3 *normals = reinterpret_cast<Vec3 *>(mesh->_normals);
 	Vec3 *vertices = reinterpret_cast<Vec3 *>(mesh->_vertices);
-	NormalInfo *normalInfo = static_cast<NormalInfo *>(mesh->_normalInfo);
+	NormalInfo *normalInfo = (NormalInfo *)mesh->_normalInfo;
 	float *accumulators = mesh->_lightAccumulators;
 	float *viewNormals = mesh->_viewNormals;
 	Vec3 scratch;
@@ -1259,19 +1259,19 @@ int Light::illuminateMeshSpotAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 			maskAccumulator(&accumulators[1], currentMask);
 			maskAccumulator(&accumulators[2], currentMask);
 
-			float squared = static_cast<float>(delta.dot(&delta));
+			float squared = (float)delta.dot(&delta);
 			float attenuated = 0.0f;
 
 			if (squared < cache._farSquared) {
 				if (squared > cache._nearSquared) {
-					float length = static_cast<float>(sqrt(squared));
+					float length = (float)sqrt(squared);
 
 					cache._invLengthCache = 1.0f / length;
 
-					float lambert = static_cast<float>(normals->dot(&delta) * cache._invLengthCache);
+					float lambert = (float)(normals->dot(&delta) * cache._invLengthCache);
 
 					if (lambert > 0.0f) {
-						float rangeFraction = (length - static_cast<float>(cache._nearRange)) * static_cast<float>(cache._invRange);
+						float rangeFraction = (length - (float)cache._nearRange) * (float)cache._invRange;
 
 						attenuated = lambert * (1.0f - rangeFraction);
 					}
@@ -1279,15 +1279,15 @@ int Light::illuminateMeshSpotAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 					float length = 1.0f;
 
 					if (squared != 0.0f)
-						length = static_cast<float>(sqrt(squared));
+						length = (float)sqrt(squared);
 
 					cache._invLengthCache = 1.0f / length;
-					attenuated = static_cast<float>(normals->dot(&delta) * cache._invLengthCache);
+					attenuated = (float)(normals->dot(&delta) * cache._invLengthCache);
 				}
 			}
 
 			if (attenuated > 0.0f) {
-				float cone = static_cast<float>(-delta.dot(&axis) * cache._invLengthCache);
+				float cone = (float)(-delta.dot(&axis) * cache._invLengthCache);
 				float factor = 0.0f;
 				bool shade = false;
 
@@ -1295,8 +1295,8 @@ int Light::illuminateMeshSpotAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 					factor = 1.0f;
 					shade = true;
 				} else if (cone >= cache._cosFall) {
-					float angleOffset = static_cast<float>(acos(static_cast<double>(cone)) - cache._hotHalfAngle);
-					float angleFraction = angleOffset * static_cast<float>(cache._invAngleDelta);
+					float angleOffset = (float)(acos((double)cone) - cache._hotHalfAngle);
+					float angleFraction = angleOffset * (float)cache._invAngleDelta;
 
 					factor = 1.0f - angleFraction;
 
@@ -1340,7 +1340,7 @@ int Light::illuminateMeshSpotAttenuated(Mesh *mesh, int mask, Matrix3 *matrix) {
 int Light::illuminateMeshSpot(Mesh *mesh, int mask, Matrix3 *matrix) {
 	Vec3 *normals = reinterpret_cast<Vec3 *>(mesh->_normals);
 	Vec3 *vertices = reinterpret_cast<Vec3 *>(mesh->_vertices);
-	NormalInfo *normalInfo = static_cast<NormalInfo *>(mesh->_normalInfo);
+	NormalInfo *normalInfo = (NormalInfo *)mesh->_normalInfo;
 	float *accumulators = mesh->_lightAccumulators;
 	float *viewNormals = mesh->_viewNormals;
 	Vec3 scratch;
@@ -1403,20 +1403,20 @@ int Light::illuminateMeshSpot(Mesh *mesh, int mask, Matrix3 *matrix) {
 			maskAccumulator(&accumulators[1], currentMask);
 			maskAccumulator(&accumulators[2], currentMask);
 
-			float squared = static_cast<float>(delta.dot(&delta));
+			float squared = (float)delta.dot(&delta);
 
 			if (squared < cache._farSquared) {
 				float length = 1.0f;
 
 				if (squared != 0.0f)
-					length = static_cast<float>(sqrt(squared));
+					length = (float)sqrt(squared);
 
 				cache._invLengthCache = 1.0f / length;
 
-				float lambert = static_cast<float>(normals->dot(&delta) * cache._invLengthCache);
+				float lambert = (float)(normals->dot(&delta) * cache._invLengthCache);
 
 				if (lambert > 0.0f) {
-					float cone = static_cast<float>(-delta.dot(&axis) * cache._invLengthCache);
+					float cone = (float)(-delta.dot(&axis) * cache._invLengthCache);
 					float factor = 0.0f;
 					bool shade = false;
 
@@ -1424,8 +1424,8 @@ int Light::illuminateMeshSpot(Mesh *mesh, int mask, Matrix3 *matrix) {
 						factor = 1.0f;
 						shade = true;
 					} else if (cone >= cache._cosFall) {
-						float angleOffset = static_cast<float>(acos(static_cast<double>(cone)) - cache._hotHalfAngle);
-						float angleFraction = angleOffset * static_cast<float>(cache._invAngleDelta);
+						float angleOffset = (float)(acos((double)cone) - cache._hotHalfAngle);
+						float angleFraction = angleOffset * (float)cache._invAngleDelta;
 
 						factor = 1.0f - angleFraction;
 
@@ -1484,7 +1484,7 @@ Light::~Light() {
 	iterator._valid = entry != nullptr;
 
 	while (entry) {
-		void **value = static_cast<void **>(entry[1]);
+		void **value = (void **)entry[1];
 
 		if (value)
 			operator delete(entry[1]);
@@ -1547,7 +1547,7 @@ Property *Light::findProperty(const char *propertyName) {
 	if (!_properties._count)
 		initProperties();
 
-	return static_cast<Property *>(_properties.find(propertyName, kListStringNoCase));
+	return (Property *)_properties.find(propertyName, kListStringNoCase);
 }
 
 int Light::initProperties() {
@@ -1564,7 +1564,7 @@ Property *Camera::findProperty(const char *propertyName) {
 	if (!_properties._count)
 		initProperties();
 
-	return static_cast<Property *>(_properties.find(propertyName, kListStringNoCase));
+	return (Property *)_properties.find(propertyName, kListStringNoCase);
 }
 
 void Camera::initProperties() {

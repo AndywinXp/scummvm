@@ -91,39 +91,39 @@ public:
 	ScriptVariable *getVariable() const;
 
 	char *getString() const {
-		return static_cast<char *>(_primary.pointer);
+		return (char *)_primary.pointer;
 	}
 
 	Character *getCharacter() const {
-		return static_cast<Character *>(_primary.pointer);
+		return (Character *)_primary.pointer;
 	}
 
 	Entity *getEntity() const {
-		return static_cast<Entity *>(_primary.pointer);
+		return (Entity *)_primary.pointer;
 	}
 
 	Room *getRoom() const {
-		return static_cast<Room *>(_primary.pointer);
+		return (Room *)_primary.pointer;
 	}
 
 	GameObject *getObject() const {
-		return static_cast<GameObject *>(_primary.pointer);
+		return (GameObject *)_primary.pointer;
 	}
 
 	Sound *getSample() const {
-		return static_cast<Sound *>(_primary.pointer);
+		return (Sound *)_primary.pointer;
 	}
 
 	ScriptInstruction *getLabel() const {
-		return static_cast<ScriptInstruction *>(_primary.pointer);
+		return (ScriptInstruction *)_primary.pointer;
 	}
 
 	ScriptArray *getArray() const {
-		return static_cast<ScriptArray *>(_primary.pointer);
+		return (ScriptArray *)_primary.pointer;
 	}
 
 	uint8 *getKey() const {
-		return static_cast<uint8 *>(_primary.pointer);
+		return (uint8 *)_primary.pointer;
 	}
 
 	int32 getInteger() const {

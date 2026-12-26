@@ -620,8 +620,8 @@ EnvSoundSet::EnvSoundSet() : _room(nullptr), _startPending(0), _musicVolume(100.
 void EnvSoundSet::clear() {
 	EnvSound *next;
 
-	for (EnvSound *current = static_cast<EnvSound *>(_envSounds._first); current; current = next) {
-		next = static_cast<EnvSound *>(current->_next);
+	for (EnvSound *current = (EnvSound *)_envSounds._first; current; current = next) {
+		next = (EnvSound *)current->_next;
 		delete current;
 	}
 
@@ -639,7 +639,7 @@ void EnvSoundSet::update(World *world) {
 
 	Sound::getListenerPosition(world, &position, &listener);
 
-	for (EnvSound *current = static_cast<EnvSound *>(_envSounds._first); current; current = static_cast<EnvSound *>(current->_next)) {
+	for (EnvSound *current = (EnvSound *)_envSounds._first; current; current = (EnvSound *)current->_next) {
 		current->update(listener, start);
 	}
 
@@ -647,7 +647,7 @@ void EnvSoundSet::update(World *world) {
 }
 
 EnvSound *EnvSoundSet::findEnvSound(const char *soundName) {
-	return static_cast<EnvSound *>(_envSounds.find(soundName));
+	return (EnvSound *)_envSounds.find(soundName);
 }
 
 int EnvSoundSet::parseKeyword(Room *owner, World *world, TextStream *stream, const char *keyword) {
@@ -738,7 +738,7 @@ int EnvSoundSet::activate() {
 		for (int i = 0; i < _chSoundCount; ++i) {
 			ChSoundEntry *entry = &_chSounds[i];
 			if (!entry->_character) {
-				entry->_character = static_cast<Character *>(_engine->_world._characters.find(entry->_name));
+				entry->_character = (Character *)_engine->_world._characters.find(entry->_name);
 			}
 
 			if (entry->_character) {

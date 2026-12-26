@@ -199,9 +199,9 @@ void *NamedList::addEntry(const char *name, void *payload) {
 }
 
 float ScriptInstructionArg::getNumber() const {
-	ScriptVariable *index = static_cast<ScriptVariable *>(_primary.pointer);
+	ScriptVariable *index = (ScriptVariable *)_primary.pointer;
 	if (index) {
-		ScriptVariable *base = static_cast<ScriptVariable *>(_secondary.pointer);
+		ScriptVariable *base = (ScriptVariable *)_secondary.pointer;
 		return base[(int64)index->_value]._value;
 	}
 
@@ -209,17 +209,17 @@ float ScriptInstructionArg::getNumber() const {
 }
 
 void ScriptInstructionArg::setNumber(float value) const {
-	ScriptVariable *index = static_cast<ScriptVariable *>(_primary.pointer);
+	ScriptVariable *index = (ScriptVariable *)_primary.pointer;
 	if (index) {
-		ScriptVariable *base = static_cast<ScriptVariable *>(_secondary.pointer);
+		ScriptVariable *base = (ScriptVariable *)_secondary.pointer;
 
 		base[(int64)index->_value]._value = value;
 	}
 }
 
 ScriptVariable *ScriptInstructionArg::getVariable() const {
-	ScriptVariable *index = static_cast<ScriptVariable *>(_primary.pointer);
-	ScriptVariable *base = static_cast<ScriptVariable *>(_secondary.pointer);
+	ScriptVariable *index = (ScriptVariable *)_primary.pointer;
+	ScriptVariable *base = (ScriptVariable *)_secondary.pointer;
 	return &base[(int64)index->_value];
 }
 
@@ -241,7 +241,7 @@ void ScriptInstruction::freeStringArgs() {
 		while (*letter && index < kMaxArguments) {
 			if (*letter == 's') {
 				if (_args[index]._primary.pointer) {
-					delete[] static_cast<char *>(_args[index]._primary.pointer);
+					delete[] (char *)_args[index]._primary.pointer;
 				}
 			}
 
@@ -252,13 +252,13 @@ void ScriptInstruction::freeStringArgs() {
 }
 
 void ScriptInstruction::takeStringArg(ScriptInstruction *instr, int index, char *destination, uint32 destinationSize) {
-	const char *source = static_cast<const char *>(instr->_args[index]._primary.pointer);
+	const char *source = (const char *)instr->_args[index]._primary.pointer;
 	if (strlen(source) >= destinationSize) {
 		warning("ScriptInstruction::takeStringArg(): string '%s' does not fit in %u bytes", source, destinationSize);
 	}
 
 	Common::strlcpy(destination, source, destinationSize);
-	delete[] static_cast<char *>(instr->_args[index]._primary.pointer);
+	delete[] (char *)instr->_args[index]._primary.pointer;
 	instr->_args[index]._primary.pointer = nullptr;
 }
 
@@ -340,7 +340,7 @@ int ScriptCode::compile(TextStream *stream, World *world, Character *character, 
 
 		key._name = token;
 
-		ScriptCommand **found = static_cast<ScriptCommand **>(bsearch(&keyPointer, scriptEngine->_commandTable, scriptEngine->_commandCount, sizeof(ScriptCommand *), ScriptCommand::compareByName));
+		ScriptCommand **found = (ScriptCommand **)bsearch(&keyPointer, scriptEngine->_commandTable, scriptEngine->_commandCount, sizeof(ScriptCommand *), ScriptCommand::compareByName);
 
 		if (found && *found) {
 			ScriptInstruction *instr = new ScriptInstruction();
@@ -426,8 +426,8 @@ ScriptCommand::ScriptCommand(const char *commandName, const char *commandSignatu
 }
 
 int ScriptCommand::compareByName(const void *firstEntry, const void *secondEntry) {
-	const ScriptCommand *const *first = static_cast<const ScriptCommand *const *>(firstEntry);
-	const ScriptCommand *const *second = static_cast<const ScriptCommand *const *>(secondEntry);
+	const ScriptCommand *const *first = (const ScriptCommand *const *)firstEntry;
+	const ScriptCommand *const *second = (const ScriptCommand *const *)secondEntry;
 	return scumm_stricmp((*first)->_name, (*second)->_name);
 }
 
@@ -547,7 +547,7 @@ int ScriptCommand::compileArguments(TextStream *stream, World *world, Character 
 						}
 					}
 
-					ScriptArray *array = static_cast<ScriptArray *>(globalWorld->_arrays.find(source));
+					ScriptArray *array = (ScriptArray *)globalWorld->_arrays.find(source);
 					if (!array) {
 						array = new ScriptArray(source, valueCount);
 						globalWorld->_arrays.append(array, nullptr);
@@ -709,24 +709,24 @@ int ScriptCommand::compileArguments(TextStream *stream, World *world, Character 
 				}
 
 				{
-					ScriptVariable *variable = static_cast<ScriptVariable *>(globalWorld->_variables.find(source));
+					ScriptVariable *variable = (ScriptVariable *)globalWorld->_variables.find(source);
 					if (variable) {
 						instr->_args[argIndex]._secondary.pointer = variable;
 						instr->_args[argIndex]._primary.pointer = &scriptEngine->_globalVariable2;
 					} else {
-						ScriptArray *firstArray = static_cast<ScriptArray *>(globalWorld->_arrays.find(source));
+						ScriptArray *firstArray = (ScriptArray *)globalWorld->_arrays.find(source);
 						if (firstArray) {
 							tokenResult = stream->getToken(source);
 							if (tokenResult < 0) {
 								return debugLog->logError("Errore nel parsing %d", tokenResult);
 							}
 
-							variable = static_cast<ScriptVariable *>(globalWorld->_variables.find(source));
+							variable = (ScriptVariable *)globalWorld->_variables.find(source);
 							if (variable) {
 								instr->_args[argIndex]._secondary.pointer = firstArray->_elements;
 								instr->_args[argIndex]._primary.pointer = variable;
 							} else {
-								ScriptArray *secondArray = static_cast<ScriptArray *>(globalWorld->_arrays.find(source));
+								ScriptArray *secondArray = (ScriptArray *)globalWorld->_arrays.find(source);
 								if (secondArray) {
 									tokenResult = stream->getToken(source);
 									if (tokenResult < 0) {
@@ -822,9 +822,9 @@ int ScriptCommand::resolveArguments(World *world, Character *character, ScriptIn
 					break;
 				}
 
-				const char *animSetName = static_cast<const char *>(instr->_args[argIndex - 1]._primary.pointer);
+				const char *animSetName = (const char *)instr->_args[argIndex - 1]._primary.pointer;
 
-				scriptEngine->_lastResolvedAnimSet = static_cast<AnimSet *>(character->_animSets.find(animSetName));
+				scriptEngine->_lastResolvedAnimSet = (AnimSet *)character->_animSets.find(animSetName);
 
 				if (!scriptEngine->_lastResolvedAnimSet) {
 					debugLog->logError("Cant find AnimSet %s in character %s", animSetName, character->_name);
@@ -1437,7 +1437,7 @@ int ScriptEngine::resolvePendingScripts(World *world) {
 	NamedNode *next;
 
 	for (NamedNode *node = _pendingScriptList._first; node; node = node->_next) {
-		ScriptCode *script = static_cast<ScriptCode *>(node->_payload);
+		ScriptCode *script = (ScriptCode *)node->_payload;
 		for (ScriptInstruction *instr = script->_first; instr; instr = instr->_next) {
 			instr->_command->resolveArguments(world, instr->_character, instr, script);
 		}

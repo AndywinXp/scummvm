@@ -139,7 +139,7 @@ int Film::updateSample() {
 		const Graphics::Surface *frame = _decoder->decodeNextFrame();
 		Graphics::Surface *target = _frameImage->_surface;
 		if (frame && frame->w == target->w && frame->h == target->h) {
-			Graphics::crossBlit(static_cast<byte *>(target->getBasePtr(0, 0)), static_cast<const byte *>(frame->getBasePtr(0, 0)), target->pitch, frame->pitch, frame->w, frame->h, target->format, frame->format);
+			Graphics::crossBlit((byte *)target->getBasePtr(0, 0), (const byte *)frame->getBasePtr(0, 0), target->pitch, frame->pitch, frame->w, frame->h, target->format, frame->format);
 		}
 	}
 
@@ -161,7 +161,7 @@ int Film::seek(int64 position) {
 
 int EntityFilm::filmCallback(E3d::SensorSet *sensor, void *other, void *userPointer) {
 	AudioManager *audio = g_engine->_audioManager;
-	EntityFilm *film = static_cast<EntityFilm *>(userPointer);
+	EntityFilm *film = (EntityFilm *)userPointer;
 	EntityFilm *otherFilm = nullptr;
 
 	if (!film) {
@@ -171,7 +171,7 @@ int EntityFilm::filmCallback(E3d::SensorSet *sensor, void *other, void *userPoin
 	}
 
 	if (other) {
-		otherFilm = static_cast<EntityFilm *>(static_cast<E3d::SensorSet *>(other)->_userPointer);
+		otherFilm = (EntityFilm *)((E3d::SensorSet *)other)->_userPointer;
 	}
 
 	if (film->_callback) {

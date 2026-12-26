@@ -50,7 +50,7 @@ Material *ObjectList::materialAtIndex(int index) {
 	int position = index % count;
 
 	if (indexTable)
-		return static_cast<Material *>(indexTable[position]);
+		return (Material *)indexTable[position];
 
 	ObjectNode *node = head;
 	int walked = 0;
@@ -66,7 +66,7 @@ Material *ObjectList::materialAtIndex(int index) {
 			return nullptr;
 	}
 
-	return static_cast<Material *>(node);
+	return (Material *)node;
 }
 
 Mesh::Mesh() : _properties(false, nullptr) {
@@ -150,7 +150,7 @@ bool Mesh::setBlend(Mesh *partnerA, Mesh *partnerB, double weight) {
 			return false;
 		}
 
-		_backupVertices = static_cast<float *>(malloc(byteCount));
+		_backupVertices = (float *)malloc(byteCount);
 		if (!_backupVertices)
 			return false;
 
@@ -252,7 +252,7 @@ uint32 *Mesh::setFlags(uint32 mask) {
 }
 
 char *Mesh::loadPayload(Scene *scene, void *payload) {
-	uint8 *data = static_cast<uint8 *>(payload);
+	uint8 *data = (uint8 *)payload;
 	float matrix[9];
 
 	_rotation.setIdentity();
@@ -355,7 +355,7 @@ char *Mesh::loadPayload(Scene *scene, void *payload) {
 	}
 
 	if ((_flags & 0x20000) != 0) {
-		SkinBone *skinBone = static_cast<SkinBone *>(_attachment);
+		SkinBone *skinBone = (SkinBone *)_attachment;
 		uint32 *weightWords = reinterpret_cast<uint32 *>(skinBone->_weights);
 
 		for (int i = 0; i < 2 * _vertexCount; i++)
@@ -373,7 +373,7 @@ char *Mesh::loadPayload(Scene *scene, void *payload) {
 
 		cursor += 6 * _faceCount;
 
-		MeshGroup *groupArray = static_cast<MeshGroup *>(_groups);
+		MeshGroup *groupArray = (MeshGroup *)_groups;
 
 		for (int i = 0; i < _groupCount; i++) {
 			Common::strlcpy(groupArray[i].materialName, reinterpret_cast<const char *>(cursor), sizeof(groupArray[i].materialName));
@@ -438,14 +438,14 @@ int Mesh::allocate(int newVertexCount, int newFaceCount, int newGroupCount) {
 		if (_vertices)
 			free(_vertices);
 
-		_vertices = static_cast<float *>(malloc(12 * vertexSlots));
+		_vertices = (float *)malloc(12 * vertexSlots);
 		if (!_vertices)
 			return 0;
 
 		if (_projectedVertices[0])
 			free(_projectedVertices[0]);
 
-		uint8 *projected = static_cast<uint8 *>(malloc(48 * vertexSlots));
+		uint8 *projected = (uint8 *)malloc(48 * vertexSlots);
 		if (!projected)
 			return 0;
 
@@ -464,7 +464,7 @@ int Mesh::allocate(int newVertexCount, int newFaceCount, int newGroupCount) {
 		if (_faceVertexIndices)
 			free(_faceVertexIndices);
 
-		_faceVertexIndices = static_cast<uint16 *>(malloc(6 * faceSlots));
+		_faceVertexIndices = (uint16 *)malloc(6 * faceSlots);
 		if (!_faceVertexIndices)
 			return 0;
 
@@ -472,7 +472,7 @@ int Mesh::allocate(int newVertexCount, int newFaceCount, int newGroupCount) {
 			if (_faceNormalIndices)
 				free(_faceNormalIndices);
 
-			_faceNormalIndices = static_cast<uint16 *>(malloc(6 * faceSlots));
+			_faceNormalIndices = (uint16 *)malloc(6 * faceSlots);
 			if (!_faceNormalIndices)
 				return 0;
 		} else {
@@ -482,7 +482,7 @@ int Mesh::allocate(int newVertexCount, int newFaceCount, int newGroupCount) {
 		if (_outcodes)
 			free(_outcodes);
 
-		_outcodes = static_cast<uint8 *>(malloc(3 * faceSlots));
+		_outcodes = (uint8 *)malloc(3 * faceSlots);
 		if (!_outcodes)
 			return 0;
 
@@ -492,7 +492,7 @@ int Mesh::allocate(int newVertexCount, int newFaceCount, int newGroupCount) {
 			if (_faceUvs)
 				free(_faceUvs);
 
-			_faceUvs = static_cast<float *>(malloc(24 * faceSlots));
+			_faceUvs = (float *)malloc(24 * faceSlots);
 			if (!_faceUvs)
 				return 0;
 		}
@@ -579,31 +579,31 @@ int Mesh::allocateNormalBuffers(int newVertexCount, int newNormalCount) {
 
 	uint32 normalBytes = 12 * slots;
 
-	_normals = static_cast<float *>(malloc(normalBytes));
+	_normals = (float *)malloc(normalBytes);
 
 	if (_viewNormals)
 		free(_viewNormals);
 
 	uint32 viewBytes = 16 * slots;
 
-	_viewNormals = static_cast<float *>(malloc(viewBytes));
+	_viewNormals = (float *)malloc(viewBytes);
 
 	if (_lightAccumulators)
 		free(_lightAccumulators);
 
-	_lightAccumulators = static_cast<float *>(malloc(16 * slots));
+	_lightAccumulators = (float *)malloc(16 * slots);
 
 	if ((_flags & 0x40) != 0) {
 		if (_vertexRunLengths)
 			free(_vertexRunLengths);
 
-		_vertexRunLengths = static_cast<uint8 *>(malloc(slots + 8));
+		_vertexRunLengths = (uint8 *)malloc(slots + 8);
 		if (!_vertexRunLengths)
 			return 0;
 	}
 
 	if ((_flags & 0x10000) != 0)
-		static_cast<Skin *>(_attachment)->_normalsCopy = static_cast<float *>(malloc(12 * slots));
+		((Skin *)_attachment)->_normalsCopy = (float *)malloc(12 * slots);
 
 	if (!_normalInfo || !_normals || !_viewNormals || !_lightAccumulators)
 		return 0;
@@ -631,9 +631,9 @@ int Mesh::buildNormalInfo(Scene *scene) {
 			return allocated;
 	}
 
-	MeshGroup *groupArray = static_cast<MeshGroup *>(_groups);
+	MeshGroup *groupArray = (MeshGroup *)_groups;
 	ObjectList *materials = &scene->_mainRenderInterface->_materials;
-	NormalInfo *info = static_cast<NormalInfo *>(_normalInfo);
+	NormalInfo *info = (NormalInfo *)_normalInfo;
 	uint16 *faceNormalCursor = _faceNormalIndices;
 
 	_lightingFlags = 0;
@@ -753,7 +753,7 @@ int Mesh::computeNormals() {
 		return 1;
 	}
 
-	NormalInfo *info = static_cast<NormalInfo *>(_normalInfo);
+	NormalInfo *info = (NormalInfo *)_normalInfo;
 
 	for (int k = 0; k < _vertexCount + 8; k++) {
 		_normals[3 * k] = info[k].inverseShareCount * _normals[3 * k];
@@ -771,10 +771,10 @@ int Mesh::prepare(Scene *scene) {
 		return 1;
 
 	if ((scene->_flags & 8) == 0) {
-		Mesh *other = static_cast<Mesh *>(scene->_meshes.head);
+		Mesh *other = (Mesh *)scene->_meshes.head;
 		while (other) {
 			if ((other->_flags & 0x20000) != 0) {
-				SkinBone *skinBone = static_cast<SkinBone *>(other->_attachment);
+				SkinBone *skinBone = (SkinBone *)other->_attachment;
 
 				skinBone->_flesh = scene->findMesh(skinBone->_name);
 				if (!skinBone->_flesh)
@@ -785,7 +785,7 @@ int Mesh::prepare(Scene *scene) {
 
 				Common::strlcpy(skinBone->_name, other->_name, sizeof(skinBone->_name));
 
-				Skin *skin = static_cast<Skin *>(skinBone->_flesh->_attachment);
+				Skin *skin = (Skin *)skinBone->_flesh->_attachment;
 				if (skin->_bones) {
 					skin->_lastBone->_next = skinBone;
 					skinBone->_prev = skin->_lastBone;
@@ -801,7 +801,7 @@ int Mesh::prepare(Scene *scene) {
 				}
 			}
 
-			other = static_cast<Mesh *>(other->_nextLink);
+			other = (Mesh *)other->_nextLink;
 		}
 
 		scene->_flags |= 8;
@@ -813,7 +813,7 @@ int Mesh::prepare(Scene *scene) {
 		return 1;
 	}
 
-	MeshGroup *groupArray = static_cast<MeshGroup *>(_groups);
+	MeshGroup *groupArray = (MeshGroup *)_groups;
 	uint32 normalFlag = 0;
 
 	for (int groupIndex = 0; groupIndex < _groupCount; groupIndex++) {
@@ -842,7 +842,7 @@ int Mesh::prepare(Scene *scene) {
 		while (candidate) {
 			if (!scumm_stricmp(groupArray[groupIndex].materialName, candidate->_name)) {
 				found = walked;
-				material = static_cast<Material *>(candidate);
+				material = (Material *)candidate;
 
 				break;
 			}
@@ -890,7 +890,7 @@ int Mesh::prepare(Scene *scene) {
 				return _api->_debugLog.error("errore allocando per il sorting");
 		}
 
-		TriangleSortRecord *records = static_cast<TriangleSortRecord *>(_triangleSortRecords);
+		TriangleSortRecord *records = (TriangleSortRecord *)_triangleSortRecords;
 		int faceIndex = 0;
 
 		for (int groupIndex = 0; groupIndex < _groupCount; groupIndex++) {
@@ -915,7 +915,7 @@ int Mesh::prepare(Scene *scene) {
 	}
 
 	if ((_flags & 0x10000) != 0) {
-		Skin *skin = static_cast<Skin *>(_attachment);
+		Skin *skin = (Skin *)_attachment;
 		SkinBone *firstBone = skin->_bones;
 		if (!firstBone) {
 			warning("Mesh::prepare(): skin %s has no bones", _name);
@@ -923,7 +923,7 @@ int Mesh::prepare(Scene *scene) {
 			return _api->_debugLog.error("Error preparing flesh&bones linking with body struct. %s", _name);
 		}
 
-		Body *body = static_cast<Body *>(scene->_bodies.head);
+		Body *body = (Body *)scene->_bodies.head;
 		if (!body)
 			return _api->_debugLog.error("Error preparing flesh&bones linking with body struct. %s", _name);
 
@@ -944,7 +944,7 @@ int Mesh::prepare(Scene *scene) {
 			if (linked)
 				break;
 
-			body = static_cast<Body *>(body->_nextLink);
+			body = (Body *)body->_nextLink;
 			if (!body)
 				return _api->_debugLog.error("Error preparing flesh&bones linking with body struct. %s", _name);
 		}
@@ -972,14 +972,14 @@ void Mesh::updateTransform(Scene *scene, Camera *camera) {
 	double depth;
 
 	if ((_flags & 0x10000) != 0)
-		static_cast<Skin *>(_attachment)->deform(scene, camera);
+		((Skin *)_attachment)->deform(scene, camera);
 
 	if (_currentPass == 2 || !camera) {
 		_workTranslation = _position;
 		memcpy(_workMatrix._m, _rotation._m, sizeof(_workMatrix._m));
 	} else {
 		if ((_flags & 0x40000) != 0) {
-			depth = static_cast<MeshSprite *>(_attachment)->update(scene, camera);
+			depth = ((MeshSprite *)_attachment)->update(scene, camera);
 			if (depth > camera->_farDepth)
 				camera->_farDepth = (float)depth;
 
@@ -1025,8 +1025,8 @@ double Mesh::projectBounds(Camera *camera) {
 
 	float *corners = &_vertices[3 * _vertexCount];
 	int32 cornerOffset = 16 * _vertexCount;
-	ProjectedVertex *worldCorners = reinterpret_cast<ProjectedVertex *>(static_cast<uint8 *>(_projectedVertices[2]) + cornerOffset);
-	ProjectedVertex *passCorners = reinterpret_cast<ProjectedVertex *>(static_cast<uint8 *>(_projectedVertices[_currentPass]) + cornerOffset);
+	ProjectedVertex *worldCorners = reinterpret_cast<ProjectedVertex *>((uint8 *)_projectedVertices[2] + cornerOffset);
+	ProjectedVertex *passCorners = reinterpret_cast<ProjectedVertex *>((uint8 *)_projectedVertices[_currentPass] + cornerOffset);
 	Vec3 screen;
 	float maxDepth = -9.9999999e36f;
 	float minDepth = 9.9999999e36f;
@@ -1148,7 +1148,7 @@ double Mesh::projectBounds(Camera *camera) {
 
 uint32 Mesh::transformVertices(Scene *scene, Camera *camera) {
 	if ((_flags & 0x10000) != 0) {
-		static_cast<Skin *>(_attachment)->updateNormals(scene, camera);
+		((Skin *)_attachment)->updateNormals(scene, camera);
 		_flags &= ~0x100000u;
 	}
 
@@ -1221,11 +1221,11 @@ uint32 Mesh::transformVertices(Scene *scene, Camera *camera) {
 
 int Mesh::collectSortedTriangles(int *count, void *records) {
 	uint8 *codes = _outcodes;
-	ProjectedVertex *projected = static_cast<ProjectedVertex *>(_currentProjectedVertices);
-	TriangleSortRecord *sortRecords = static_cast<TriangleSortRecord *>(_triangleSortRecords);
+	ProjectedVertex *projected = (ProjectedVertex *)_currentProjectedVertices;
+	TriangleSortRecord *sortRecords = (TriangleSortRecord *)_triangleSortRecords;
 	uint16 *indices = _faceVertexIndices;
 	int collected = *count;
-	TriangleSortRecord **list = static_cast<TriangleSortRecord **>(records) + collected;
+	TriangleSortRecord **list = (TriangleSortRecord **)records + collected;
 
 	for (int i = 0; i < _faceCount; i++) {
 		ProjectedVertex *first = &projected[indices[0]];
@@ -1275,7 +1275,7 @@ int MeshSprite::create(Mesh *source) {
 	uint16 *indices = _mesh->_faceVertexIndices;
 
 	if (!source->_faceUvs)
-		source->_faceUvs = static_cast<float *>(malloc(0x78));
+		source->_faceUvs = (float *)malloc(0x78);
 
 	float *uvs = source->_faceUvs;
 
@@ -1320,7 +1320,7 @@ int MeshSprite::create(Mesh *source) {
 	if (!source->_groups)
 		source->_groups = malloc(0x2C);
 
-	MeshGroup *groupArray = static_cast<MeshGroup *>(source->_groups);
+	MeshGroup *groupArray = (MeshGroup *)source->_groups;
 
 	groupArray[0].firstIndexOffset = 0;
 	groupArray[0].faceCount = 4;
@@ -1407,7 +1407,7 @@ bool SkinBone::allocateWeights(int32 count) {
 	if (_weights)
 		free(_weights);
 
-	_weights = static_cast<float *>(malloc(8 * count));
+	_weights = (float *)malloc(8 * count);
 
 	return _weights != nullptr;
 }
@@ -1493,7 +1493,7 @@ int Mesh::readProperties(Scene *scene, Tokenizer *tokenizer) {
 			tokenizer->readTypedValues(&_userData, 0);
 		} else if (!scumm_stricmp(token, "Material")) {
 			if (_groups) {
-				MeshGroup *groupArray = static_cast<MeshGroup *>(_groups);
+				MeshGroup *groupArray = (MeshGroup *)_groups;
 				char materialToken[1024];
 
 				tokenizer->getToken(0, materialToken);
@@ -1515,7 +1515,7 @@ int Mesh::readProperties(Scene *scene, Tokenizer *tokenizer) {
 		} else if (!scumm_stricmp(token, "nofake")) {
 			_flags &= 0xEFFFFFFF;
 		} else if ((_flags & 0x40000) != 0) {
-			MeshSprite *sprite = static_cast<MeshSprite *>(_attachment);
+			MeshSprite *sprite = (MeshSprite *)_attachment;
 
 			if (!scumm_stricmp(token, "Size")) {
 				if (tokenizer->readFloat(&sprite->_width, 0) && tokenizer->readFloat(&sprite->_height, 0))
@@ -1548,12 +1548,12 @@ int Mesh::computeFaceNormals() {
 		return 0;
 
 	if (!_faceNormals) {
-		_faceNormals = static_cast<float *>(malloc(12 * (_faceCount + 12)));
+		_faceNormals = (float *)malloc(12 * (_faceCount + 12));
 		if (!_faceNormals)
 			return 0;
 	}
 
-	ProjectedVertex *projected = static_cast<ProjectedVertex *>(_currentProjectedVertices);
+	ProjectedVertex *projected = (ProjectedVertex *)_currentProjectedVertices;
 
 	for (int i = 0; i < _faceCount + 12; i++) {
 		uint16 *indices = &_faceVertexIndices[3 * i];
@@ -1591,10 +1591,10 @@ Mesh::~Mesh() {
 	for (iterator._valid = entry != nullptr; entry; iterator._valid = entry != nullptr) {
 		void *value = entry[1];
 		if (value)
-			delete static_cast<Property *>(value);
+			delete (Property *)value;
 
 		if (entry != value && (_properties._flags & 2) == 0)
-			delete static_cast<ListNode *>(static_cast<void *>(entry));
+			delete (ListNode *)(void *)entry;
 
 		entry = (iterator.*(iterator._nextFunc))();
 	}
@@ -1698,14 +1698,14 @@ Mesh::~Mesh() {
 	}
 
 	if ((_flags & 0x20000) != 0) {
-		SkinBone *skinBone = static_cast<SkinBone *>(_attachment);
+		SkinBone *skinBone = (SkinBone *)_attachment;
 
 		skinBone->freeWeights();
 		delete skinBone;
 	}
 
 	if ((_flags & 0x10000) != 0) {
-		Skin *skin = static_cast<Skin *>(_attachment);
+		Skin *skin = (Skin *)_attachment;
 		if (skin->_normalsCopy) {
 			free(skin->_normalsCopy);
 			skin->_normalsCopy = nullptr;
@@ -1715,10 +1715,10 @@ Mesh::~Mesh() {
 	}
 
 	if ((_flags & 0x40000) != 0)
-		delete static_cast<MeshSprite *>(_attachment);
+		delete (MeshSprite *)_attachment;
 
 	if ((_flags2 & 0x80000000) != 0)
-		delete static_cast<SensorSphere *>(_attachment);
+		delete (SensorSphere *)_attachment;
 
 	_attachment = nullptr;
 }
@@ -1737,7 +1737,7 @@ Mesh *Mesh::clone(Scene *scene, const char *cloneName, char *prefix, Mesh *targe
 	result->_flags |= 0x100080;
 
 	if ((_flags & 0x20000) != 0) {
-		SkinBone *sourceBone = static_cast<SkinBone *>(_attachment);
+		SkinBone *sourceBone = (SkinBone *)_attachment;
 		SkinBone *newBone = new SkinBone();
 
 		result->_attachment = newBone;
@@ -1787,7 +1787,7 @@ Mesh *Mesh::clone(Scene *scene, const char *cloneName, char *prefix, Mesh *targe
 			return nullptr;
 		}
 
-		Skin *skin = static_cast<Skin *>(newBone->_flesh->_attachment);
+		Skin *skin = (Skin *)newBone->_flesh->_attachment;
 		if (skin->_bones) {
 			skin->_lastBone->_next = newBone;
 			newBone->_prev = skin->_lastBone;
@@ -1808,7 +1808,7 @@ Mesh *Mesh::clone(Scene *scene, const char *cloneName, char *prefix, Mesh *targe
 	}
 
 	int32 slots = _vertexCount + 8;
-	uint8 *projected = static_cast<uint8 *>(malloc(48 * slots));
+	uint8 *projected = (uint8 *)malloc(48 * slots);
 	if (!projected)
 		return nullptr;
 
@@ -1821,29 +1821,29 @@ Mesh *Mesh::clone(Scene *scene, const char *cloneName, char *prefix, Mesh *targe
 
 	uint32 normalBytes = 16 * (_normalCount + 8);
 
-	_viewNormals = static_cast<float *>(malloc(normalBytes));
-	_lightAccumulators = static_cast<float *>(malloc(normalBytes));
+	_viewNormals = (float *)malloc(normalBytes);
+	_lightAccumulators = (float *)malloc(normalBytes);
 
 	if ((_flags & 0x10000) != 0) {
 		Skin *skin = new Skin();
 
 		result->_attachment = skin;
 		skin->_flesh = result;
-		result->_vertices = static_cast<float *>(malloc(12 * (_vertexCount + 8)));
+		result->_vertices = (float *)malloc(12 * (_vertexCount + 8));
 		if (!result->_vertices)
 			return nullptr;
 
 		uint32 copyBytes = 12 * (_normalCount + 8);
 
-		skin->_normalsCopy = static_cast<float *>(malloc(copyBytes));
-		result->_normals = static_cast<float *>(malloc(copyBytes));
+		skin->_normalsCopy = (float *)malloc(copyBytes);
+		result->_normals = (float *)malloc(copyBytes);
 	}
 
 	if ((_flags & 0x40000) != 0) {
 		MeshSprite *sprite = new MeshSprite();
 
 		result->_attachment = sprite;
-		*sprite = *static_cast<MeshSprite *>(_attachment);
+		*sprite = *(MeshSprite *)_attachment;
 		sprite->_mesh = result;
 	}
 
@@ -1851,7 +1851,7 @@ Mesh *Mesh::clone(Scene *scene, const char *cloneName, char *prefix, Mesh *targe
 		SensorSphere *sphere = new SensorSphere();
 
 		result->_attachment = sphere;
-		*sphere = *static_cast<SensorSphere *>(_attachment);
+		*sphere = *(SensorSphere *)_attachment;
 		sphere->_mesh = result;
 		sphere->_centerPointer = nullptr;
 		sphere->_tickStamp = 0.0f;
@@ -1872,7 +1872,7 @@ MeshPart *Mesh::createPart(int kind, void *owner) {
 	part->_objectName = _name;
 
 	if ((_flags & 0x10000) != 0)
-		static_cast<Skin *>(_attachment)->_owner = owner;
+		((Skin *)_attachment)->_owner = owner;
 
 	return part;
 }
@@ -1924,7 +1924,7 @@ Property *Mesh::findProperty(const char *propertyName) {
 	if (!_properties._count)
 		initProperties();
 
-	return static_cast<Property *>(_properties.find(propertyName, 2));
+	return (Property *)_properties.find(propertyName, 2);
 }
 
 void *Mesh::initProperties() {

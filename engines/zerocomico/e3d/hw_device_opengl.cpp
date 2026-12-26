@@ -258,7 +258,7 @@ OpenGlDevice::OpenGlDevice() {
 OpenGlDevice::~OpenGlDevice() {
 	if (_surfacesCreated) {
 		for (uint32 i = 0; i < _textures.size(); i++) {
-			static_cast<OpenGlTexture *>(_textures[i])->releaseName();
+			((OpenGlTexture *)_textures[i])->releaseName();
 		}
 
 		if (_shadowTexture != 0) {
@@ -978,7 +978,7 @@ void OpenGlDevice::applyTexture(const HwStagePlan &plan, bool textured) {
 	bool bilinear = stage[kHwStageMagFilter] == kHwFilterLinear || stage[kHwStageMinFilter] == kHwFilterLinear;
 
 	glEnable(GL_TEXTURE_2D);
-	static_cast<OpenGlTexture *>(_texture)->bind(stage[kHwStageAddressU], stage[kHwStageAddressV], bilinear);
+	((OpenGlTexture *)_texture)->bind(stage[kHwStageAddressU], stage[kHwStageAddressV], bilinear);
 	glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_COMBINE);
 	applyCombine(false, plan.color);
 	applyCombine(true, plan.alpha);

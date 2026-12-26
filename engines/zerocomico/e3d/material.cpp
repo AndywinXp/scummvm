@@ -250,14 +250,14 @@ void FlcPlayer::filmTextureEffect(Texture *texture, int argument) {
 
 Font *Font::find(E3dApi *owner, const char *fontName) {
 	if (fontName) {
-		Font *font = static_cast<Font *>(owner->_fontList.head);
+		Font *font = (Font *)owner->_fontList.head;
 
 		if (!font) {
 			return nullptr;
 		}
 
 		while (scumm_stricmp(fontName, font->_name)) {
-			font = static_cast<Font *>(font->_nextLink);
+			font = (Font *)font->_nextLink;
 
 			if (!font) {
 				return nullptr;
@@ -274,10 +274,10 @@ Font *Font::find(E3dApi *owner, const char *fontName) {
 	int index = 0 % owner->_fontList.count;
 
 	if (owner->_fontList.indexTable) {
-		return static_cast<Font *>(owner->_fontList.indexTable[index]);
+		return (Font *)owner->_fontList.indexTable[index];
 	}
 
-	Font *font = static_cast<Font *>(owner->_fontList.head);
+	Font *font = (Font *)owner->_fontList.head;
 	int position = 0;
 
 	if (!font) {
@@ -285,7 +285,7 @@ Font *Font::find(E3dApi *owner, const char *fontName) {
 	}
 
 	while (index != position) {
-		font = static_cast<Font *>(font->_nextLink);
+		font = (Font *)font->_nextLink;
 		position++;
 
 		if (!font) {
@@ -2563,12 +2563,12 @@ int Texture::readProperties(Scene *scene, Tokenizer *tokenizer) {
 			tokenizer->readInt(&_subTextures->_rows, 0);
 		} else if (!scumm_stricmp(token, "UserEffect")) {
 			tokenizer->getToken(0, argument);
-			TextureEffect *effect = static_cast<TextureEffect *>(scene->_api->_textureEffects.head);
+			TextureEffect *effect = (TextureEffect *)scene->_api->_textureEffects.head;
 			int effectIndex = 0;
 
 			if (effect) {
 				while (scumm_stricmp(argument, effect->_name)) {
-					effect = static_cast<TextureEffect *>(effect->_nextLink);
+					effect = (TextureEffect *)effect->_nextLink;
 					effectIndex++;
 
 					if (!effect) {
@@ -2634,7 +2634,7 @@ Pixmap *Texture::createPixmap(Scene *scene, char *pixmapName, char flag) {
 		_pixmap = new TexturePixmap(_api);
 	}
 
-	TexturePixmap *texturePixmap = static_cast<TexturePixmap *>(_pixmap);
+	TexturePixmap *texturePixmap = (TexturePixmap *)_pixmap;
 	texturePixmap->_texture = this;
 
 	if (flag) {
@@ -2718,7 +2718,7 @@ int Material::update(Scene *scene, int flag) {
 			continue;
 		}
 
-		Material *other = static_cast<Material *>(table[sub->index]);
+		Material *other = (Material *)table[sub->index];
 		result |= other->update(scene, flag);
 	}
 
@@ -3320,7 +3320,7 @@ int invokeMaterialCallbacks(Mesh *mesh, Material *material, int first, int count
 			return result;
 		}
 
-		Material *other = static_cast<Material *>(node);
+		Material *other = (Material *)node;
 		result = other->_drawFunction(mesh, other, first, count);
 		sub = sub->next;
 	}
@@ -3401,7 +3401,7 @@ int SubTextures::createSubTextures(RenderInterfaceBase *renderInterface, Scene *
 	target->_subTextures = nullptr;
 	target->_width = 32;
 	target->_height = 32;
-	renderInterface->initTexture(scene, material, static_cast<RenderTexture *>(target));
+	renderInterface->initTexture(scene, material, (RenderTexture *)target);
 	uint32 shared = target->_flags & 0x2000;
 
 	if (shared && target->_subTextures) {
@@ -3443,7 +3443,7 @@ int SubTextures::createSubTextures(RenderInterfaceBase *renderInterface, Scene *
 		Common::sprintf_s(image->_name, "*sub_%s_%04d", stem, i);
 		image->_width = _subWidth;
 		image->_height = _subHeight;
-		renderInterface->initTexture(scene, material, static_cast<RenderTexture *>(image));
+		renderInterface->initTexture(scene, material, (RenderTexture *)image);
 		_images[i].texture = image;
 		char pixmapName[256];
 		Common::sprintf_s(pixmapName, "subpix_%s_%04d\t", stem, i);
@@ -3527,7 +3527,7 @@ Property *Material::findProperty(const char *propertyName) {
 		initProperties();
 	}
 
-	return static_cast<Property *>(_propertyList.find(propertyName, 2));
+	return (Property *)_propertyList.find(propertyName, 2);
 }
 
 void *Material::initProperties() {
@@ -4339,7 +4339,7 @@ PixelFormatList::~PixelFormatList() {
 
 	while (node) {
 		ListNode *next = node->_next;
-		PixelFormatEntry *entry = static_cast<PixelFormatEntry *>(node->_value);
+		PixelFormatEntry *entry = (PixelFormatEntry *)node->_value;
 
 		for (int i = 0; i < 8; i++) {
 			if (entry->_blitTables[i]._channelTable[0] && entry->_blitTables[i]._channelTable[0] != _multiplyTable) {
@@ -4901,7 +4901,7 @@ PixelFormatEntry *PixelFormatList::find(PixelFormat *format, Pixmap *pixmap) {
 	ListNode *node = _entryHead;
 
 	while (node) {
-		PixelFormatEntry *entry = static_cast<PixelFormatEntry *>(node->_value);
+		PixelFormatEntry *entry = (PixelFormatEntry *)node->_value;
 
 		if (format->sameFormat(&entry->_format)) {
 			return entry;
@@ -4922,11 +4922,11 @@ PixelFormatEntry *PixelFormatList::find(PixelFormat *format, Pixmap *pixmap) {
 
 void PixelFormatList::selectBlitTable() {
 	for (ListNode *outerNode = _entryHead; outerNode; outerNode = outerNode->_next) {
-		PixelFormatEntry *outer = static_cast<PixelFormatEntry *>(outerNode->_value);
+		PixelFormatEntry *outer = (PixelFormatEntry *)outerNode->_value;
 		int slot = 0;
 
 		for (ListNode *innerNode = _entryHead; innerNode; innerNode = innerNode->_next) {
-			PixelFormatEntry *inner = static_cast<PixelFormatEntry *>(innerNode->_value);
+			PixelFormatEntry *inner = (PixelFormatEntry *)innerNode->_value;
 
 			if (slot >= 8) {
 				warning("PixelFormatList::selectBlitTable(): more than eight pixel formats");
@@ -5002,7 +5002,7 @@ int Pixmap::convertTo16Bit(Pixmap *destination) {
 
 int Material::applyRenderStates(int mode) {
 	static const int fillModeTable[3] = { 3, 2, 1 };
-	RenderMaterial *renderMaterial = static_cast<RenderMaterial *>(this);
+	RenderMaterial *renderMaterial = (RenderMaterial *)this;
 	RenderStateCache &cache = _api->_displayFramework._renderGlobals.stateCache;
 	DisplayDevice *device = _api->_displayDevice;
 	HwDevice *hardware = device->_renderDevice;
@@ -5038,7 +5038,7 @@ int Material::applyRenderStates(int mode) {
 		}
 
 		cache.currentTextureFrameData = frame;
-		hardware->setTexture(0, static_cast<HwTexture *>(frame->_surface));
+		hardware->setTexture(0, (HwTexture *)frame->_surface);
 		hardware->setTextureStageState(0, kHwStageColorOp, frame->_stageOps[0]);
 		hardware->setTextureStageState(0, kHwStageColorArg1, frame->_stageOps[1]);
 		hardware->setTextureStageState(0, kHwStageColorArg2, frame->_stageOps[2]);

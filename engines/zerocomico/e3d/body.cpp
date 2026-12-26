@@ -35,11 +35,11 @@ static const int32 kChunkEnd = -4864;
 static const int32 kRangeMarker = -252702156;
 
 static int32 readInt32(const void *data) {
-	return (int32)READ_LE_UINT32(static_cast<const uint8 *>(data));
+	return (int32)READ_LE_UINT32((const uint8 *)data);
 }
 
 static float readFloat32(const void *data) {
-	uint32 bits = READ_LE_UINT32(static_cast<const uint8 *>(data));
+	uint32 bits = READ_LE_UINT32((const uint8 *)data);
 	float value;
 
 	memcpy(&value, &bits, sizeof(value));
@@ -57,7 +57,7 @@ Animation *Body::findAnimation(const char *animationName) {
 		if (!scumm_stricmp(animationName, animation->_name))
 			return animation;
 
-		animation = static_cast<Animation *>(animation->_nextLink);
+		animation = (Animation *)animation->_nextLink;
 	}
 
 	return nullptr;
@@ -131,7 +131,7 @@ float *ScalarTrack::load(int full, int count, float *data, int rebase, int first
 	if (!data)
 		return nullptr;
 
-	_keys = static_cast<float *>(malloc(28 * count));
+	_keys = (float *)malloc(28 * count);
 	if (!_keys)
 		return nullptr;
 
@@ -300,7 +300,7 @@ int ScalarTrack::evaluate(float *out, float step) {
 
 void *ScalarTrack::shareFrom(void *destination) {
 	memcpy(destination, this, sizeof(ScalarTrack));
-	static_cast<ScalarTrack *>(destination)->_flags |= 1;
+	((ScalarTrack *)destination)->_flags |= 1;
 
 	return destination;
 }
@@ -382,7 +382,7 @@ float *Vec3Track::load(int full, int count, float *data, int rebase, int firstFr
 		return nullptr;
 
 	_keyCount = count;
-	_keys = static_cast<float *>(malloc(52 * count));
+	_keys = (float *)malloc(52 * count);
 	if (!_keys)
 		return nullptr;
 
@@ -681,7 +681,7 @@ int Vec3Track::evaluate(float *out, float step) {
 
 void *Vec3Track::shareFrom(void *destination) {
 	memcpy(destination, this, sizeof(Vec3Track));
-	static_cast<Vec3Track *>(destination)->_flags |= 1;
+	((Vec3Track *)destination)->_flags |= 1;
 
 	return destination;
 }
@@ -835,7 +835,7 @@ void QuatTrack::freeKeys() {
 }
 
 void *QuatTrack::load(int full, int count, void *data, int firstFrame, int lastFrame) {
-	const uint8 *source = static_cast<const uint8 *>(data);
+	const uint8 *source = (const uint8 *)data;
 	const uint8 *start = source;
 
 	if (count <= 0)
@@ -845,7 +845,7 @@ void *QuatTrack::load(int full, int count, void *data, int firstFrame, int lastF
 		return nullptr;
 
 	_keyCount = count;
-	_keys = static_cast<float *>(malloc(80 * count));
+	_keys = (float *)malloc(80 * count);
 	_startFrame = firstFrame;
 	_startIndex = 0;
 
@@ -1126,7 +1126,7 @@ int QuatTrack::evaluate(float *out, float step) {
 
 void *QuatTrack::shareFrom(void *destination) {
 	memcpy(destination, this, sizeof(QuatTrack));
-	static_cast<QuatTrack *>(destination)->_flags |= 1;
+	((QuatTrack *)destination)->_flags |= 1;
 
 	return destination;
 }
@@ -1161,7 +1161,7 @@ Property *PropertyLink::resolveProperty(Scene *scene, List *properties, const ch
 
 	char *dot = strchr(full, '.');
 	if (!dot)
-		return static_cast<Property *>(properties->find(full, 2));
+		return (Property *)properties->find(full, 2);
 
 	*dot = 0;
 
@@ -1247,7 +1247,7 @@ bool PropertyLink::create(Scene *scene, List *properties, const char *targetName
 }
 
 int *Property::toBool(float low, float high) {
-	float *floatValue = static_cast<float *>(_value);
+	float *floatValue = (float *)_value;
 
 	if (_typeCode > 196612) {
 		if (_typeCode == 262156) {
@@ -1277,7 +1277,7 @@ int *Property::toBool(float low, float high) {
 	}
 
 	if (_typeCode == 196612) {
-		int32 intValue = *static_cast<int32 *>(_value);
+		int32 intValue = *(int32 *)_value;
 
 		_boolResult = intValue > (int64)low && intValue <= (int64)high;
 
@@ -1285,7 +1285,7 @@ int *Property::toBool(float low, float high) {
 	}
 
 	if (_typeCode == 65540)
-		return static_cast<int *>(_value);
+		return (int *)_value;
 
 	if (_typeCode != 131076)
 		return nullptr;
@@ -1299,7 +1299,7 @@ int *Property::toBool(float low, float high) {
 }
 
 float *Property::toFloat() {
-	float *floatValue = static_cast<float *>(_value);
+	float *floatValue = (float *)_value;
 
 	if (_typeCode > 196612) {
 		if (_typeCode == 262156) {
@@ -1318,11 +1318,11 @@ float *Property::toFloat() {
 			return &_floatResult;
 		}
 	} else if (_typeCode == 196612) {
-		_floatResult = (float)*static_cast<int32 *>(_value);
+		_floatResult = (float)*(int32 *)_value;
 
 		return &_floatResult;
 	} else if (_typeCode == 65540) {
-		if (*static_cast<int32 *>(_value))
+		if (*(int32 *)_value)
 			_floatResult = 1.0f;
 		else
 			_floatResult = 0.0f;
@@ -1334,7 +1334,7 @@ float *Property::toFloat() {
 }
 
 int *Property::toInt() {
-	float *floatValue = static_cast<float *>(_value);
+	float *floatValue = (float *)_value;
 
 	if (_typeCode > 196612) {
 		if (_typeCode == 262156) {
@@ -1354,7 +1354,7 @@ int *Property::toInt() {
 		}
 	} else if (_typeCode != 196612) {
 		if (_typeCode == 65540) {
-			_intResult = *static_cast<int32 *>(_value) != 0;
+			_intResult = *(int32 *)_value != 0;
 
 			return &_intResult;
 		}
@@ -1366,11 +1366,11 @@ int *Property::toInt() {
 		}
 	}
 
-	return static_cast<int *>(_value);
+	return (int *)_value;
 }
 
 Vec3 *Property::toVec3() {
-	Vec3 *result = static_cast<Vec3 *>(_value);
+	Vec3 *result = (Vec3 *)_value;
 	float scalar;
 
 	if (_typeCode > 196612) {
@@ -1379,7 +1379,7 @@ Vec3 *Property::toVec3() {
 			Vec3 rotated;
 
 			forward.set(0.0f, 0.0f, -1.0f);
-			forward.mulMat3To(&rotated, static_cast<Matrix3 *>(_value));
+			forward.mulMat3To(&rotated, (Matrix3 *)_value);
 			_vec3Result = rotated;
 
 			return &_vec3Result;
@@ -1390,17 +1390,17 @@ Vec3 *Property::toVec3() {
 
 	switch (_typeCode) {
 	case 196612:
-		scalar = (float)*static_cast<int32 *>(_value);
+		scalar = (float)*(int32 *)_value;
 		break;
 	case 65540:
-		if (*static_cast<int32 *>(_value))
+		if (*(int32 *)_value)
 			scalar = 1.0f;
 		else
 			scalar = 0.0f;
 
 		break;
 	case 131076:
-		scalar = *static_cast<float *>(_value);
+		scalar = *(float *)_value;
 		break;
 	default:
 		return result;
@@ -1414,7 +1414,7 @@ Vec3 *Property::toVec3() {
 }
 
 int *Property::toRotation() {
-	float *floatValue = static_cast<float *>(_value);
+	float *floatValue = (float *)_value;
 
 	if (_typeCode > 196612) {
 		if (_typeCode == 262156) {
@@ -1428,9 +1428,9 @@ int *Property::toRotation() {
 		}
 
 		if (_typeCode == 327716)
-			return static_cast<int *>(_value);
+			return (int *)_value;
 	} else if (_typeCode == 196612) {
-		float scalar = (float)*static_cast<int32 *>(_value);
+		float scalar = (float)*(int32 *)_value;
 
 		_matrixResult.setIdentity();
 
@@ -1439,7 +1439,7 @@ int *Property::toRotation() {
 
 		return reinterpret_cast<int *>(&_matrixResult);
 	} else if (_typeCode == 65540) {
-		if (*static_cast<int32 *>(_value))
+		if (*(int32 *)_value)
 			_matrixResult.setIdentity();
 		else
 			_matrixResult.setZero();
@@ -1499,7 +1499,7 @@ uint32 PropertyLink::step() {
 	if (_mode == 2) {
 		if (_typeCode > 262156) {
 			if (_typeCode == 327716) {
-				Matrix3 *matrix = static_cast<Matrix3 *>(_value);
+				Matrix3 *matrix = (Matrix3 *)_value;
 				float product[9];
 
 				matrix->product(product, reinterpret_cast<float *>(result));
@@ -1508,7 +1508,7 @@ uint32 PropertyLink::step() {
 		} else {
 			switch (_typeCode) {
 			case 262156: {
-				Vec3 *vector = static_cast<Vec3 *>(_value);
+				Vec3 *vector = (Vec3 *)_value;
 				Vec3 crossed;
 
 				vector->cross(&crossed, reinterpret_cast<Vec3 *>(result));
@@ -1517,11 +1517,11 @@ uint32 PropertyLink::step() {
 				break;
 			}
 			case 131076:
-				*static_cast<float *>(_value) = *static_cast<float *>(_value) * *reinterpret_cast<float *>(result);
+				*(float *)_value = *(float *)_value * *reinterpret_cast<float *>(result);
 
 				break;
 			case 196612:
-				*static_cast<int32 *>(_value) *= *result;
+				*(int32 *)_value *= *result;
 
 				break;
 			default:
@@ -1541,20 +1541,20 @@ uint32 PropertyLink::step() {
 	if (_typeCode <= 262156) {
 		if (_typeCode != 262156) {
 			if (_typeCode == 131076)
-				*static_cast<float *>(_value) = *static_cast<float *>(_value) + *reinterpret_cast<float *>(result);
+				*(float *)_value = *(float *)_value + *reinterpret_cast<float *>(result);
 			else if (_typeCode == 196612)
-				*static_cast<int32 *>(_value) += *result;
+				*(int32 *)_value += *result;
 
 			return 0;
 		}
 
-		Vec3 *vector = static_cast<Vec3 *>(_value);
+		Vec3 *vector = (Vec3 *)_value;
 		Vec3 sum;
 
 		vector->add(&sum, reinterpret_cast<Vec3 *>(result));
 		*vector = sum;
 	} else if (_typeCode == 327716) {
-		Matrix3 *matrix = static_cast<Matrix3 *>(_value);
+		Matrix3 *matrix = (Matrix3 *)_value;
 		float sum[9];
 
 		matrix->add(sum, reinterpret_cast<float *>(result));
@@ -1618,7 +1618,7 @@ int BodyPart::buildAnimationIndex() {
 			if (_animationTable)
 				free(_animationTable);
 
-			_animationTable = static_cast<PartAnimation **>(malloc(sizeof(PartAnimation *) * _animationCount));
+			_animationTable = (PartAnimation **)malloc(sizeof(PartAnimation *) * _animationCount);
 			_animationCapacity = _animationCount;
 		}
 
@@ -1627,7 +1627,7 @@ int BodyPart::buildAnimationIndex() {
 
 		while (animation) {
 			*entry = animation;
-			animation = static_cast<PartAnimation *>(animation->_nextLink);
+			animation = (PartAnimation *)animation->_nextLink;
 			entry++;
 		}
 	}
@@ -1669,7 +1669,7 @@ int MeshPart::buildAnimationIndex() {
 			if (_animationTable)
 				free(_animationTable);
 
-			_animationTable = static_cast<PartAnimation **>(malloc(sizeof(PartAnimation *) * _animationCount));
+			_animationTable = (PartAnimation **)malloc(sizeof(PartAnimation *) * _animationCount);
 			_animationCapacity = _animationCount;
 		}
 
@@ -1678,7 +1678,7 @@ int MeshPart::buildAnimationIndex() {
 
 		while (animation) {
 			*entry = animation;
-			animation = static_cast<PartAnimation *>(animation->_nextLink);
+			animation = (PartAnimation *)animation->_nextLink;
 			entry++;
 		}
 	}
@@ -1705,13 +1705,13 @@ int MeshPart::getAnimationInfo(int index, Animation *animation, float *scale) {
 		int position = index % _animationCount;
 
 		if (_animationTable) {
-			partAnimation = static_cast<MeshPartAnimation *>(_animationTable[position]);
+			partAnimation = (MeshPartAnimation *)_animationTable[position];
 		} else {
-			partAnimation = static_cast<MeshPartAnimation *>(_animationHead);
+			partAnimation = (MeshPartAnimation *)_animationHead;
 
 			int walked = 0;
 			while (partAnimation && position != walked) {
-				partAnimation = static_cast<MeshPartAnimation *>(partAnimation->_nextLink);
+				partAnimation = (MeshPartAnimation *)partAnimation->_nextLink;
 				walked++;
 			}
 		}
@@ -1764,7 +1764,7 @@ int MeshPart::getAnimationInfo(int index, Animation *animation, float *scale) {
 }
 
 int MeshPart::cloneInto(Scene *scene, const char *suffix) {
-	Mesh *mesh = static_cast<Mesh *>(_owner);
+	Mesh *mesh = (Mesh *)_owner;
 	char *cloneName = Scene::makeCloneName(_api, mesh->_name, suffix);
 	ObjectNode *existing = scene->_meshes.head;
 	while (existing) {
@@ -1799,9 +1799,9 @@ int MeshPart::cloneInto(Scene *scene, const char *suffix) {
 }
 
 int MeshPart::copyAnimations(BodyPart *destination) {
-	MeshPartAnimation *animation = static_cast<MeshPartAnimation *>(_animationHead);
+	MeshPartAnimation *animation = (MeshPartAnimation *)_animationHead;
 	while (animation) {
-		MeshPartAnimation *copy = static_cast<MeshPartAnimation *>(newAnimation());
+		MeshPartAnimation *copy = (MeshPartAnimation *)newAnimation();
 
 		animation->_position.shareFrom(&copy->_position);
 		animation->_scale.shareFrom(&copy->_scale);
@@ -1832,7 +1832,7 @@ int MeshPart::copyAnimations(BodyPart *destination) {
 			destination->_animationCount = 1;
 		}
 
-		animation = static_cast<MeshPartAnimation *>(animation->_nextLink);
+		animation = (MeshPartAnimation *)animation->_nextLink;
 	}
 
 	destination->buildAnimationIndex();
@@ -1841,14 +1841,14 @@ int MeshPart::copyAnimations(BodyPart *destination) {
 }
 
 int MeshPart::resetAnimation(int index, int flag) {
-	Mesh *mesh = static_cast<Mesh *>(_owner);
+	Mesh *mesh = (Mesh *)_owner;
 
 	mesh->_flags2 |= 0x40;
 
 	if (index >= _animationCount)
 		return 1;
 
-	MeshPartAnimation *animation = static_cast<MeshPartAnimation *>(_currentAnimationTable[index]);
+	MeshPartAnimation *animation = (MeshPartAnimation *)_currentAnimationTable[index];
 
 	animation->_position.reset();
 	animation->_scale.reset();
@@ -1869,7 +1869,7 @@ int MeshPart::resetAnimation(int index, int flag) {
 
 		if (!morphs->mesh) {
 			Scene *scene = _api->_currentScene;
-			MeshPartAnimation *other = static_cast<MeshPartAnimation *>(_animationHead);
+			MeshPartAnimation *other = (MeshPartAnimation *)_animationHead;
 			while (other) {
 				if (other->_morphs) {
 					for (int i = 0; i < other->_morphCount; i++) {
@@ -1879,7 +1879,7 @@ int MeshPart::resetAnimation(int index, int flag) {
 					}
 				}
 
-				other = static_cast<MeshPartAnimation *>(other->_nextLink);
+				other = (MeshPartAnimation *)other->_nextLink;
 			}
 		}
 	}
@@ -1890,7 +1890,7 @@ int MeshPart::resetAnimation(int index, int flag) {
 }
 
 int MeshPart::update(int index, int time, int frameCount, float step) {
-	Mesh *mesh = static_cast<Mesh *>(_owner);
+	Mesh *mesh = (Mesh *)_owner;
 	int animationIndex = index;
 	bool wrapped = false;
 
@@ -1910,7 +1910,7 @@ int MeshPart::update(int index, int time, int frameCount, float step) {
 		wrapped = true;
 	}
 
-	MeshPartAnimation *animation = static_cast<MeshPartAnimation *>(_currentAnimationTable[animationIndex]);
+	MeshPartAnimation *animation = (MeshPartAnimation *)_currentAnimationTable[animationIndex];
 	Vec3 translation;
 	Vec3 rotated;
 
@@ -2000,10 +2000,10 @@ int MeshPart::update(int index, int time, int frameCount, float step) {
 }
 
 char *MeshPart::load(void *animationObject, int frameCount, void *data, int rebase, int firstFrame, int lastFrame) {
-	MeshPartAnimation *animation = static_cast<MeshPartAnimation *>(animationObject);
-	Mesh *mesh = static_cast<Mesh *>(_owner);
+	MeshPartAnimation *animation = (MeshPartAnimation *)animationObject;
+	Mesh *mesh = (Mesh *)_owner;
 	int effectiveRebase = rebase;
-	const uint8 *cursor = static_cast<const uint8 *>(data);
+	const uint8 *cursor = (const uint8 *)data;
 
 	if (_parent)
 		effectiveRebase = 0;
@@ -2022,7 +2022,7 @@ char *MeshPart::load(void *animationObject, int frameCount, void *data, int reba
 
 		animation->_morphCount = count;
 		cursor += 4;
-		animation->_morphs = static_cast<Morph *>(malloc(count * sizeof(Morph)));
+		animation->_morphs = (Morph *)malloc(count * sizeof(Morph));
 
 		for (int i = 0; i < animation->_morphCount; i++) {
 			Morph *morph = &animation->_morphs[i];
@@ -2039,9 +2039,9 @@ char *MeshPart::load(void *animationObject, int frameCount, void *data, int reba
 			_api->_debugLog.error("%s/morph[%d] f: %f mesh: %s", mesh->_name, i, frame, morph->meshName);
 		}
 
-		cursor = static_cast<const uint8 *>(data) + 4 + 4 + 44 * animation->_morphCount;
+		cursor = (const uint8 *)data + 4 + 4 + 44 * animation->_morphCount;
 	} else {
-		cursor = static_cast<const uint8 *>(data);
+		cursor = (const uint8 *)data;
 	}
 
 	float *track = const_cast<float *>(reinterpret_cast<const float *>(cursor));
@@ -2061,7 +2061,7 @@ char *MeshPart::load(void *animationObject, int frameCount, void *data, int reba
 	full = readInt32(track);
 	count = readInt32(track + 1);
 
-	uint8 *rest = static_cast<uint8 *>(animation->_rotation.load(full, count, track + 2, firstFrame, lastFrame));
+	uint8 *rest = (uint8 *)animation->_rotation.load(full, count, track + 2, firstFrame, lastFrame);
 	if (!rest)
 		return nullptr;
 
@@ -2073,7 +2073,7 @@ char *MeshPart::load(void *animationObject, int frameCount, void *data, int reba
 		uint8 *listData = reinterpret_cast<uint8 *>(result) + 4;
 
 		animation->_visibilityCount = listCount;
-		animation->_visibilityFrames = static_cast<int *>(malloc(4 * listCount));
+		animation->_visibilityFrames = (int *)malloc(4 * listCount);
 
 		for (int i = 0; i < listCount; i++)
 			animation->_visibilityFrames[i] = readInt32(listData + 4 * i);
@@ -2087,9 +2087,9 @@ char *MeshPart::load(void *animationObject, int frameCount, void *data, int reba
 }
 
 void MeshPart::destroyAnimations() {
-	MeshPartAnimation *animation = static_cast<MeshPartAnimation *>(_animationHead);
+	MeshPartAnimation *animation = (MeshPartAnimation *)_animationHead;
 	while (animation) {
-		MeshPartAnimation *next = static_cast<MeshPartAnimation *>(animation->_nextLink);
+		MeshPartAnimation *next = (MeshPartAnimation *)animation->_nextLink;
 
 		animation->_position.freeKeys();
 		animation->_scale.freeKeys();
@@ -2120,7 +2120,7 @@ void MeshPart::destroyAnimations() {
 	_animationCapacity = 0;
 
 	if (_kindTag == kDummyPartTag && _owner)
-		delete static_cast<Mesh *>(_owner);
+		delete (Mesh *)_owner;
 
 	_owner = nullptr;
 }
@@ -2168,7 +2168,7 @@ int TargetPart::buildAnimationIndex() {
 			if (_animationTable)
 				free(_animationTable);
 
-			_animationTable = static_cast<PartAnimation **>(malloc(sizeof(PartAnimation *) * _animationCount));
+			_animationTable = (PartAnimation **)malloc(sizeof(PartAnimation *) * _animationCount);
 			_animationCapacity = _animationCount;
 		}
 
@@ -2177,7 +2177,7 @@ int TargetPart::buildAnimationIndex() {
 
 		while (animation) {
 			*entry = animation;
-			animation = static_cast<PartAnimation *>(animation->_nextLink);
+			animation = (PartAnimation *)animation->_nextLink;
 			entry++;
 		}
 	}
@@ -2188,9 +2188,9 @@ int TargetPart::buildAnimationIndex() {
 }
 
 int TargetPart::copyAnimations(BodyPart *destination) {
-	TargetPartAnimation *animation = static_cast<TargetPartAnimation *>(_animationHead);
+	TargetPartAnimation *animation = (TargetPartAnimation *)_animationHead;
 	while (animation) {
-		TargetPartAnimation *copy = static_cast<TargetPartAnimation *>(newAnimation());
+		TargetPartAnimation *copy = (TargetPartAnimation *)newAnimation();
 
 		animation->_position.shareFrom(&copy->_position);
 		Common::strlcpy(copy->_name, animation->_name, sizeof(copy->_name));
@@ -2209,7 +2209,7 @@ int TargetPart::copyAnimations(BodyPart *destination) {
 			destination->_animationCount = 1;
 		}
 
-		animation = static_cast<TargetPartAnimation *>(animation->_nextLink);
+		animation = (TargetPartAnimation *)animation->_nextLink;
 	}
 
 	destination->buildAnimationIndex();
@@ -2223,7 +2223,7 @@ int TargetPart::cloneInto(Scene *scene, const char *suffix) {
 
 int TargetPart::resetAnimation(int index, int flag) {
 	if (index < _animationCount) {
-		static_cast<TargetPartAnimation *>(_currentAnimationTable[index])->_position.reset();
+		((TargetPartAnimation *)_currentAnimationTable[index])->_position.reset();
 		_fractionalTime = 0.0f;
 	}
 
@@ -2245,7 +2245,7 @@ int TargetPart::update(int index, int time, int frameCount, float step) {
 			_fractionalTime = sum - 1.0f;
 	}
 
-	TargetPartAnimation *animation = static_cast<TargetPartAnimation *>(_currentAnimationTable[animationIndex]);
+	TargetPartAnimation *animation = (TargetPartAnimation *)_currentAnimationTable[animationIndex];
 
 	if (_parent) {
 		Vec3 translation;
@@ -2272,8 +2272,8 @@ int TargetPart::update(int index, int time, int frameCount, float step) {
 }
 
 char *TargetPart::load(void *animationObject, int frameCount, void *data, int rebase, int firstFrame, int lastFrame) {
-	TargetPartAnimation *animation = static_cast<TargetPartAnimation *>(animationObject);
-	float *track = static_cast<float *>(data);
+	TargetPartAnimation *animation = (TargetPartAnimation *)animationObject;
+	float *track = (float *)data;
 	int effectiveRebase = rebase;
 
 	if (_parent)
@@ -2283,9 +2283,9 @@ char *TargetPart::load(void *animationObject, int frameCount, void *data, int re
 }
 
 void TargetPart::destroyAnimations() {
-	TargetPartAnimation *animation = static_cast<TargetPartAnimation *>(_animationHead);
+	TargetPartAnimation *animation = (TargetPartAnimation *)_animationHead;
 	while (animation) {
-		TargetPartAnimation *next = static_cast<TargetPartAnimation *>(animation->_nextLink);
+		TargetPartAnimation *next = (TargetPartAnimation *)animation->_nextLink;
 
 		animation->_position.freeKeys();
 		delete animation;
@@ -2317,7 +2317,7 @@ int CameraPart::buildAnimationIndex() {
 			if (_animationTable)
 				free(_animationTable);
 
-			_animationTable = static_cast<PartAnimation **>(malloc(sizeof(PartAnimation *) * _animationCount));
+			_animationTable = (PartAnimation **)malloc(sizeof(PartAnimation *) * _animationCount);
 			_animationCapacity = _animationCount;
 		}
 
@@ -2326,7 +2326,7 @@ int CameraPart::buildAnimationIndex() {
 
 		while (animation) {
 			*entry = animation;
-			animation = static_cast<PartAnimation *>(animation->_nextLink);
+			animation = (PartAnimation *)animation->_nextLink;
 			entry++;
 		}
 	}
@@ -2337,9 +2337,9 @@ int CameraPart::buildAnimationIndex() {
 }
 
 int CameraPart::copyAnimations(BodyPart *destination) {
-	CameraPartAnimation *animation = static_cast<CameraPartAnimation *>(_animationHead);
+	CameraPartAnimation *animation = (CameraPartAnimation *)_animationHead;
 	while (animation) {
-		CameraPartAnimation *copy = static_cast<CameraPartAnimation *>(newAnimation());
+		CameraPartAnimation *copy = (CameraPartAnimation *)newAnimation();
 
 		animation->_position.shareFrom(&copy->_position);
 		animation->_fov.shareFrom(&copy->_fov);
@@ -2360,7 +2360,7 @@ int CameraPart::copyAnimations(BodyPart *destination) {
 			destination->_animationCount = 1;
 		}
 
-		animation = static_cast<CameraPartAnimation *>(animation->_nextLink);
+		animation = (CameraPartAnimation *)animation->_nextLink;
 	}
 
 	destination->buildAnimationIndex();
@@ -2369,7 +2369,7 @@ int CameraPart::copyAnimations(BodyPart *destination) {
 }
 
 int CameraPart::cloneInto(Scene *scene, const char *suffix) {
-	Camera *camera = static_cast<Camera *>(_owner);
+	Camera *camera = (Camera *)_owner;
 	char *cloneName = Scene::makeCloneName(_api, camera->_name, suffix);
 	ObjectNode *existing = scene->_cameras.head;
 	while (existing) {
@@ -2405,7 +2405,7 @@ int CameraPart::cloneInto(Scene *scene, const char *suffix) {
 
 int CameraPart::resetAnimation(int index, int flag) {
 	if (index < _animationCount) {
-		CameraPartAnimation *animation = static_cast<CameraPartAnimation *>(_currentAnimationTable[index]);
+		CameraPartAnimation *animation = (CameraPartAnimation *)_currentAnimationTable[index];
 		if (animation) {
 			animation->_position.reset();
 			animation->_fov.reset();
@@ -2418,7 +2418,7 @@ int CameraPart::resetAnimation(int index, int flag) {
 }
 
 int CameraPart::update(int index, int time, int frameCount, float step) {
-	Camera *camera = static_cast<Camera *>(_owner);
+	Camera *camera = (Camera *)_owner;
 	int animationIndex = index;
 
 	if (index >= _animationCount)
@@ -2433,7 +2433,7 @@ int CameraPart::update(int index, int time, int frameCount, float step) {
 			_fractionalTime = sum - 1.0f;
 	}
 
-	CameraPartAnimation *animation = static_cast<CameraPartAnimation *>(_currentAnimationTable[animationIndex]);
+	CameraPartAnimation *animation = (CameraPartAnimation *)_currentAnimationTable[animationIndex];
 
 	if (_parent) {
 		Vec3 translation;
@@ -2461,8 +2461,8 @@ int CameraPart::update(int index, int time, int frameCount, float step) {
 }
 
 char *CameraPart::load(void *animationObject, int frameCount, void *data, int rebase, int firstFrame, int lastFrame) {
-	CameraPartAnimation *animation = static_cast<CameraPartAnimation *>(animationObject);
-	float *track = static_cast<float *>(data);
+	CameraPartAnimation *animation = (CameraPartAnimation *)animationObject;
+	float *track = (float *)data;
 	int effectiveRebase = rebase;
 
 	if (_parent)
@@ -2480,9 +2480,9 @@ char *CameraPart::load(void *animationObject, int frameCount, void *data, int re
 }
 
 void CameraPart::destroyAnimations() {
-	CameraPartAnimation *animation = static_cast<CameraPartAnimation *>(_animationHead);
+	CameraPartAnimation *animation = (CameraPartAnimation *)_animationHead;
 	while (animation) {
-		CameraPartAnimation *next = static_cast<CameraPartAnimation *>(animation->_nextLink);
+		CameraPartAnimation *next = (CameraPartAnimation *)animation->_nextLink;
 
 		animation->_position.freeKeys();
 		animation->_fov.freeKeys();
@@ -2516,7 +2516,7 @@ int LightPart::buildAnimationIndex() {
 			if (_animationTable)
 				free(_animationTable);
 
-			_animationTable = static_cast<PartAnimation **>(malloc(sizeof(PartAnimation *) * _animationCount));
+			_animationTable = (PartAnimation **)malloc(sizeof(PartAnimation *) * _animationCount);
 			_animationCapacity = _animationCount;
 		}
 
@@ -2525,7 +2525,7 @@ int LightPart::buildAnimationIndex() {
 
 		while (animation) {
 			*entry = animation;
-			animation = static_cast<PartAnimation *>(animation->_nextLink);
+			animation = (PartAnimation *)animation->_nextLink;
 			entry++;
 		}
 	}
@@ -2536,9 +2536,9 @@ int LightPart::buildAnimationIndex() {
 }
 
 int LightPart::copyAnimations(BodyPart *destination) {
-	LightPartAnimation *animation = static_cast<LightPartAnimation *>(_animationHead);
+	LightPartAnimation *animation = (LightPartAnimation *)_animationHead;
 	while (animation) {
-		LightPartAnimation *copy = static_cast<LightPartAnimation *>(newAnimation());
+		LightPartAnimation *copy = (LightPartAnimation *)newAnimation();
 
 		animation->_position.shareFrom(&copy->_position);
 		animation->_color.shareFrom(&copy->_color);
@@ -2561,7 +2561,7 @@ int LightPart::copyAnimations(BodyPart *destination) {
 			destination->_animationCount = 1;
 		}
 
-		animation = static_cast<LightPartAnimation *>(animation->_nextLink);
+		animation = (LightPartAnimation *)animation->_nextLink;
 	}
 
 	destination->buildAnimationIndex();
@@ -2570,7 +2570,7 @@ int LightPart::copyAnimations(BodyPart *destination) {
 }
 
 int LightPart::cloneInto(Scene *scene, const char *suffix) {
-	Light *light = static_cast<Light *>(_owner);
+	Light *light = (Light *)_owner;
 	char *cloneName = Scene::makeCloneName(_api, light->_name, suffix);
 	ObjectNode *existing = scene->_lights.head;
 	while (existing) {
@@ -2608,12 +2608,12 @@ int LightPart::resetAnimation(int index, int flag) {
 	if (index >= _animationCount)
 		return 1;
 
-	LightPartAnimation *animation = static_cast<LightPartAnimation *>(_currentAnimationTable[index]);
+	LightPartAnimation *animation = (LightPartAnimation *)_currentAnimationTable[index];
 
 	animation->_position.reset();
 	animation->_color.reset();
 
-	if ((static_cast<Light *>(_owner)->_flags & 1) != 0) {
+	if ((((Light *)_owner)->_flags & 1) != 0) {
 		animation->_roll.reset();
 		animation->_falloff.reset();
 		animation->_hotspot.reset();
@@ -2625,7 +2625,7 @@ int LightPart::resetAnimation(int index, int flag) {
 }
 
 int LightPart::update(int index, int time, int frameCount, float step) {
-	Light *light = static_cast<Light *>(_owner);
+	Light *light = (Light *)_owner;
 	int animationIndex = index;
 
 	if (index >= _animationCount)
@@ -2640,7 +2640,7 @@ int LightPart::update(int index, int time, int frameCount, float step) {
 			_fractionalTime = sum - 1.0f;
 	}
 
-	LightPartAnimation *animation = static_cast<LightPartAnimation *>(_currentAnimationTable[animationIndex]);
+	LightPartAnimation *animation = (LightPartAnimation *)_currentAnimationTable[animationIndex];
 
 	if (_parent) {
 		Vec3 translation;
@@ -2716,8 +2716,8 @@ int LightPart::update(int index, int time, int frameCount, float step) {
 }
 
 char *LightPart::load(void *animationObject, int frameCount, void *data, int rebase, int firstFrame, int lastFrame) {
-	LightPartAnimation *animation = static_cast<LightPartAnimation *>(animationObject);
-	float *track = static_cast<float *>(data);
+	LightPartAnimation *animation = (LightPartAnimation *)animationObject;
+	float *track = (float *)data;
 	int effectiveRebase = rebase;
 
 	if (_parent)
@@ -2729,7 +2729,7 @@ char *LightPart::load(void *animationObject, int frameCount, void *data, int reb
 
 	track = animation->_color.load(readInt32(track), readInt32(track + 1), track + 2, 0, firstFrame, lastFrame);
 
-	if (static_cast<Light *>(_owner)->_flags & 1) {
+	if (((Light *)_owner)->_flags & 1) {
 		if (!track)
 			return nullptr;
 
@@ -2756,9 +2756,9 @@ char *LightPart::load(void *animationObject, int frameCount, void *data, int reb
 }
 
 void LightPart::destroyAnimations() {
-	LightPartAnimation *animation = static_cast<LightPartAnimation *>(_animationHead);
+	LightPartAnimation *animation = (LightPartAnimation *)_animationHead;
 	while (animation) {
-		LightPartAnimation *next = static_cast<LightPartAnimation *>(animation->_nextLink);
+		LightPartAnimation *next = (LightPartAnimation *)animation->_nextLink;
 
 		animation->_position.freeKeys();
 		animation->_color.freeKeys();
@@ -2784,7 +2784,7 @@ Property *Body::findProperty(const char *propertyName) {
 	if (!_properties._count)
 		initProperties();
 
-	return static_cast<Property *>(_properties.find(propertyName, 2));
+	return (Property *)_properties.find(propertyName, 2);
 }
 
 void *Body::initProperties() {
@@ -2820,7 +2820,7 @@ BodyPart *Body::createPart(Scene *scene, int dummy, float *firstTriple, float *s
 			return nullptr;
 		}
 
-		parentPart = static_cast<BodyPart *>(candidate);
+		parentPart = (BodyPart *)candidate;
 	}
 
 	char objectName[32];
@@ -2973,8 +2973,8 @@ char *Body::readAnimation(int index, char *data) {
 				return nullptr;
 			}
 
-			BodyPart *part = static_cast<BodyPart *>(candidate);
-			PartAnimation *partAnimation = static_cast<PartAnimation *>(part->newAnimation());
+			BodyPart *part = (BodyPart *)candidate;
+			PartAnimation *partAnimation = (PartAnimation *)part->newAnimation();
 
 			if (data)
 				Common::strlcpy(partAnimation->_name, data, sizeof(partAnimation->_name));
@@ -3002,7 +3002,7 @@ char *Body::readAnimation(int index, char *data) {
 		} while (separator != kChunkEnd);
 	}
 
-	BodyPart *firstPart = static_cast<BodyPart *>(_parts.head);
+	BodyPart *firstPart = (BodyPart *)_parts.head;
 	if (!firstPart) {
 		warning("Body::readAnimation(): body %s has no parts", _name);
 
@@ -3015,7 +3015,7 @@ char *Body::readAnimation(int index, char *data) {
 }
 
 int Body::computeAnimationInfo(float *scaleValues) {
-	BodyPart *firstPart = static_cast<BodyPart *>(_parts.head);
+	BodyPart *firstPart = (BodyPart *)_parts.head;
 	Animation *animation = _animationHead;
 	int result = 0;
 
@@ -3024,7 +3024,7 @@ int Body::computeAnimationInfo(float *scaleValues) {
 
 	for (int i = 0; animation; i++) {
 		result = firstPart->getAnimationInfo(i, animation, scaleValues);
-		animation = static_cast<Animation *>(animation->_nextLink);
+		animation = (Animation *)animation->_nextLink;
 	}
 
 	return result;
@@ -3036,7 +3036,7 @@ int Body::buildTables() {
 			if (_animationTable)
 				free(_animationTable);
 
-			_animationTable = static_cast<Animation **>(malloc(sizeof(Animation *) * _animationCount));
+			_animationTable = (Animation **)malloc(sizeof(Animation *) * _animationCount);
 			_animationCapacity = _animationCount;
 		}
 
@@ -3045,7 +3045,7 @@ int Body::buildTables() {
 
 		while (animation) {
 			*entry = animation;
-			animation = static_cast<Animation *>(animation->_nextLink);
+			animation = (Animation *)animation->_nextLink;
 			entry++;
 		}
 	}
@@ -3057,7 +3057,7 @@ int Body::buildTables() {
 			if (_sequenceTable)
 				free(_sequenceTable);
 
-			_sequenceTable = static_cast<Sequence **>(malloc(sizeof(Sequence *) * _sequenceCount));
+			_sequenceTable = (Sequence **)malloc(sizeof(Sequence *) * _sequenceCount);
 			_sequenceCapacity = _sequenceCount;
 		}
 
@@ -3066,7 +3066,7 @@ int Body::buildTables() {
 
 		while (sequence) {
 			*entry = sequence;
-			sequence = static_cast<Sequence *>(sequence->_nextLink);
+			sequence = (Sequence *)sequence->_nextLink;
 			entry++;
 		}
 
@@ -3078,7 +3078,7 @@ int Body::buildTables() {
 
 	ObjectNode *node = _parts.head;
 	while (node) {
-		BodyPart *part = static_cast<BodyPart *>(node);
+		BodyPart *part = (BodyPart *)node;
 		if (!part->buildAnimationIndex())
 			return 0;
 
@@ -3101,7 +3101,7 @@ int Body::playByName(char *animationName, float blend) {
 		if (!scumm_stricmp(animationName, animation->_name))
 			break;
 
-		animation = static_cast<Animation *>(animation->_nextLink);
+		animation = (Animation *)animation->_nextLink;
 		index++;
 	}
 
@@ -3131,7 +3131,7 @@ int Body::playByIndex(int index, float blend) {
 
 		int walked = 0;
 		while (animation && slot != walked) {
-			animation = static_cast<Animation *>(animation->_nextLink);
+			animation = (Animation *)animation->_nextLink;
 			walked++;
 		}
 	}
@@ -3158,7 +3158,7 @@ int Body::startAnimation(Animation *animation, float blend, int keepSequence) {
 
 	ObjectNode *node = _parts.head;
 	while (node) {
-		if (!static_cast<BodyPart *>(node)->resetAnimation(_currentAnimationIndex, -1))
+		if (!((BodyPart *)node)->resetAnimation(_currentAnimationIndex, -1))
 			return 0;
 
 		node = node->_nextLink;
@@ -3173,7 +3173,7 @@ int Body::startAnimation(Animation *animation, float blend, int keepSequence) {
 
 	node = _parts.head;
 	while (node) {
-		BodyPart *part = static_cast<BodyPart *>(node);
+		BodyPart *part = (BodyPart *)node;
 
 		if (animation) {
 			part->update(_currentAnimationIndex, 0, frameCount, blend);
@@ -3254,7 +3254,7 @@ int Body::queueSequenceByName(char *sequenceName, float *blend) {
 		if (!scumm_stricmp(sequenceName, sequence->_name))
 			break;
 
-		sequence = static_cast<Sequence *>(sequence->_nextLink);
+		sequence = (Sequence *)sequence->_nextLink;
 		index++;
 	}
 
@@ -3315,7 +3315,7 @@ int Body::runPathSequence(int index, float *points, int count) {
 
 			int walked = 0;
 			while (sequence && slot != walked) {
-				sequence = static_cast<Sequence *>(sequence->_nextLink);
+				sequence = (Sequence *)sequence->_nextLink;
 				walked++;
 			}
 		}
@@ -3520,7 +3520,7 @@ int Body::queueSequence(int index, float *blend) {
 
 			int walked = 0;
 			while (sequence && slot != walked) {
-				sequence = static_cast<Sequence *>(sequence->_nextLink);
+				sequence = (Sequence *)sequence->_nextLink;
 				walked++;
 			}
 		}
@@ -3718,7 +3718,7 @@ int Body::step(float stepTime, int tick) {
 
 	if (!_currentAnimation) {
 		if (_parts.head)
-			applyRootTransform(static_cast<BodyPart *>(_parts.head));
+			applyRootTransform((BodyPart *)_parts.head);
 		else
 			warning("Body::step(): body %s has no parts", _name);
 
@@ -3740,7 +3740,7 @@ int Body::step(float stepTime, int tick) {
 		if (remaining > 0.0f) {
 			ObjectNode *node = _parts.head;
 			while (node) {
-				BodyPart *part = static_cast<BodyPart *>(node);
+				BodyPart *part = (BodyPart *)node;
 
 				part->update(_currentAnimationIndex, (int)(int64)_time, _currentAnimation->_frameCount, remaining);
 
@@ -3786,7 +3786,7 @@ int Body::step(float stepTime, int tick) {
 	bool first = true;
 	ObjectNode *node = _parts.head;
 	while (node) {
-		BodyPart *part = static_cast<BodyPart *>(node);
+		BodyPart *part = (BodyPart *)node;
 
 		part->update(_currentAnimationIndex, (int)(int64)_time, _currentAnimation->_frameCount, stepTime);
 
@@ -3861,7 +3861,7 @@ int Body::readProperties(Scene *scene, Tokenizer *tokenizer) {
 				if (!scumm_stricmp(sequenceName, sequence->_name))
 					break;
 
-				sequence = static_cast<Sequence *>(sequence->_nextLink);
+				sequence = (Sequence *)sequence->_nextLink;
 			}
 
 			if (!sequence) {
@@ -3989,7 +3989,7 @@ int Sequence::readProperties(Body *body, Tokenizer *tokenizer) {
 			}
 		} else if (!scumm_stricmp(token, "table") || !scumm_stricmp(token, "blending")) {
 			tokenizer->skipUntil(0, "{");
-			_blendTable = static_cast<BlendEntry *>(malloc(sizeof(BlendEntry) * body->_animationCount));
+			_blendTable = (BlendEntry *)malloc(sizeof(BlendEntry) * body->_animationCount);
 			if (!_blendTable)
 				return _api->_debugLog.error("Cannot allocate Blend Table for Seq %s of body %s", _name, body->_name);
 
@@ -4179,10 +4179,10 @@ Body::~Body() {
 	for (iterator._valid = entry != nullptr; entry; iterator._valid = entry != nullptr) {
 		void *value = entry[1];
 		if (value)
-			delete static_cast<Property *>(value);
+			delete (Property *)value;
 
 		if (entry != value && (_properties._flags & 2) == 0)
-			delete static_cast<ListNode *>(static_cast<void *>(entry));
+			delete (ListNode *)(void *)entry;
 
 		entry = (iterator.*(iterator._nextFunc))();
 	}
@@ -4190,14 +4190,14 @@ Body::~Body() {
 	_properties.clear(false);
 
 	if (_parts.count) {
-		static_cast<BodyPart *>(_parts.head)->_parent = nullptr;
+		((BodyPart *)_parts.head)->_parent = nullptr;
 		_flags &= ~0x40u;
 	}
 
 	if ((_flags & 0x100) == 0) {
 		Sequence *sequence = _sequenceHead;
 		while (sequence) {
-			Sequence *next = static_cast<Sequence *>(sequence->_nextLink);
+			Sequence *next = (Sequence *)sequence->_nextLink;
 
 			sequence->freeTransitions();
 			sequence->_endList.clear();
@@ -4229,7 +4229,7 @@ Body::~Body() {
 
 		Animation *animation = _animationHead;
 		while (animation) {
-			Animation *next = static_cast<Animation *>(animation->_nextLink);
+			Animation *next = (Animation *)animation->_nextLink;
 
 			delete animation;
 			animation = next;
@@ -4249,7 +4249,7 @@ Body::~Body() {
 	ObjectNode *node = _parts.head;
 	while (node) {
 		ObjectNode *next = node->_nextLink;
-		BodyPart *part = static_cast<BodyPart *>(node);
+		BodyPart *part = (BodyPart *)node;
 
 		part->destroyAnimations();
 		delete part;
@@ -4268,7 +4268,7 @@ Body::~Body() {
 
 	NodeListEntry *sensorEntry = _sensorSets._head;
 	while (sensorEntry) {
-		SensorSet *item = static_cast<SensorSet *>(sensorEntry->item);
+		SensorSet *item = (SensorSet *)sensorEntry->item;
 		NodeListEntry *next = sensorEntry->next;
 
 		item->clearSpheres();
@@ -4356,13 +4356,13 @@ Body::Body() : _properties(false, nullptr) {
 int Body::hasVisibleMeshPart() {
 	ObjectNode *node = _parts.head;
 	while (node) {
-		BodyPart *part = static_cast<BodyPart *>(node);
+		BodyPart *part = (BodyPart *)node;
 		if (part->_kindTag == kMeshPartTag) {
-			Mesh *mesh = static_cast<Mesh *>(part->_object);
+			Mesh *mesh = (Mesh *)part->_object;
 			if ((mesh->_flags & 0x20000) == 0 && (int32)mesh->_flags2 >= 0)
 				return 1;
 
-			if ((mesh->_flags & 0x20000) != 0 && static_cast<SkinBone *>(mesh->_attachment)->_flesh)
+			if ((mesh->_flags & 0x20000) != 0 && ((SkinBone *)mesh->_attachment)->_flesh)
 				return 1;
 		}
 
@@ -4467,7 +4467,7 @@ int Body::cloneParts(Scene *scene, const char *suffix, Body *target) {
 		return 1;
 
 	while (node) {
-		BodyPart *part = static_cast<BodyPart *>(node);
+		BodyPart *part = (BodyPart *)node;
 		char partName[256];
 		char parentName[256];
 		int dummy = 0;
@@ -4477,7 +4477,7 @@ int Body::cloneParts(Scene *scene, const char *suffix, Body *target) {
 		parentName[0] = 0;
 
 		if (part->_kindTag == kDummyPartTag) {
-			Mesh *mesh = static_cast<Mesh *>(part->_object);
+			Mesh *mesh = (Mesh *)part->_object;
 			Vec3 delta;
 
 			dummy = kDummyPartTag;

@@ -745,7 +745,7 @@ void ZeroComicoEngine::rebuildDisplay(int32 width, int32 height) {
 	}
 
 	for (NamedNode *node = _imageList._first; node; node = node->_next) {
-		static_cast<GameImage *>(node)->resizeToDisplay(oldWidth, oldHeight);
+		((GameImage *)node)->resizeToDisplay(oldWidth, oldHeight);
 	}
 
 	GameImage *worldImages[3] = { _world._progressBarImage, _world._showImage, _world._cdWarningImage };
@@ -778,7 +778,7 @@ void ZeroComicoEngine::rebuildDisplay(int32 width, int32 height) {
 		_display->_captureSurface = nullptr;
 	}
 
-	for (Character *character = static_cast<Character *>(_world._characters._first); character; character = static_cast<Character *>(character->_next)) {
+	for (Character *character = (Character *)_world._characters._first; character; character = (Character *)character->_next) {
 		if (character->_sayTicks > 0 && character->_sayShownText) {
 			character->drawSayOverlay();
 		}
@@ -832,7 +832,7 @@ bool ZeroComicoEngine::runMainplaces() {
 		Character *secondary = nullptr;
 		bool failed = false;
 
-		for (Character *character = static_cast<Character *>(_world._characters._first); character; character = static_cast<Character *>(character->_next)) {
+		for (Character *character = (Character *)_world._characters._first; character; character = (Character *)character->_next) {
 			if (character->_controlType == kControlMain) {
 				if (_world._mainCharacter) {
 					_debugLog->showMessage("Can't define another main character (look at file char.esc)");
@@ -905,7 +905,7 @@ bool ZeroComicoEngine::runMainplaces() {
 		_world.runInitialScripts();
 		_world.clearAnimSetEntityFlags();
 
-		for (Character *character = static_cast<Character *>(_world._characters._first); character; character = static_cast<Character *>(character->_next)) {
+		for (Character *character = (Character *)_world._characters._first; character; character = (Character *)character->_next) {
 			if (character->_entity) {
 				character->_entity->playAnim(0, 1);
 				character->_entity->getVector(&character->_startPosition, 0);
@@ -915,9 +915,9 @@ bool ZeroComicoEngine::runMainplaces() {
 		_lucifer->stepSceneTimed(nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0);
 		++_progressCounter;
 
-		for (Room *room = static_cast<Room *>(_world._rooms._first); room; room = static_cast<Room *>(room->_next)) {
-			for (Portal *portal = static_cast<Portal *>(room->_portals._first); portal; portal = static_cast<Portal *>(portal->_next)) {
-				portal->_targetRoom = static_cast<Room *>(_world._rooms.find(portal->_targetRoomName));
+		for (Room *room = (Room *)_world._rooms._first; room; room = (Room *)room->_next) {
+			for (Portal *portal = (Portal *)room->_portals._first; portal; portal = (Portal *)portal->_next) {
+				portal->_targetRoom = (Room *)_world._rooms.find(portal->_targetRoomName);
 
 				if (!portal->_targetRoom) {
 					_debugLog->showMessage("Error in portal %s, can't find room %s", portal->_name, portal->_targetRoomName);
@@ -1005,8 +1005,8 @@ double ZeroComicoEngine::logTimer(const char *text) {
 }
 
 int ZeroComicoEngine::resetGlobals() {
-	for (TextTable *table = static_cast<TextTable *>(_textTableList._first); table;) {
-		TextTable *following = static_cast<TextTable *>(table->NamedNode::_next);
+	for (TextTable *table = (TextTable *)_textTableList._first; table;) {
+		TextTable *following = (TextTable *)table->NamedNode::_next;
 
 		table->freeLines();
 		delete table;
@@ -1090,7 +1090,7 @@ int ZeroComicoEngine::clear() {
 
 	for (NamedNode *node = _imageList._first; node;) {
 		NamedNode *following = node->_next;
-		GameImage *image = static_cast<GameImage *>(node);
+		GameImage *image = (GameImage *)node;
 
 		image->release();
 		delete image;
@@ -1156,7 +1156,7 @@ void ZeroComicoEngine::placeRandomObjects(uint32 seed) {
 	_crtRandom.seed(seed);
 
 	for (NamedNode *node = _world._mainCharacter->_objects._first; node; node = node->_next) {
-		GameObject *object = static_cast<GameObject *>(node);
+		GameObject *object = (GameObject *)node;
 
 		if ((object->_flags & 0x20) != 0) {
 			if (liveCount <= 0) {
@@ -1190,7 +1190,7 @@ void ZeroComicoEngine::placeRandomObjects(uint32 seed) {
 			object->_entity->setMatrix(3, &matrix);
 
 			const char *roomName = picked->getName() + 7;
-			Room *room = static_cast<Room *>(_world._rooms.find(roomName));
+			Room *room = (Room *)_world._rooms.find(roomName);
 
 			if (room) {
 				if (!room->_objectSet) {
@@ -1367,7 +1367,7 @@ void ZeroComicoEngine::shutdown() {
 	}
 
 	for (NamedNode *node = engine->_imageList._first; node; node = node->_next) {
-		static_cast<GameImage *>(node)->release();
+		((GameImage *)node)->release();
 	}
 
 	if (engine->_display->_captureSurface) {
@@ -1523,11 +1523,11 @@ int KeyInput::readKeys(uint8 *buffer, int mode) {
 			file->seek(_inputRecordFileOffset);
 			file->read(characterName, 32);
 
-			Character *character = static_cast<Character *>(_engine->_world._characters.find(characterName));
+			Character *character = (Character *)_engine->_world._characters.find(characterName);
 
 			file->read(mainPlaceName, 32);
 			file->read(roomName, 32);
-			character->_room = static_cast<Room *>(_engine->_world._rooms.find(roomName));
+			character->_room = (Room *)_engine->_world._rooms.find(roomName);
 			character->setPlace(character->_room);
 			_engine->_world.enterRoom(character->_room, 0);
 			_engine->_world._scene->setCamera(_engine->_world._currentRoom->_cameraEntity);
@@ -1645,7 +1645,7 @@ int KeyInput::readKeys(uint8 *buffer, int mode) {
 	case 7: {
 		Vec3 position;
 		Matrix3 matrix;
-		Character *character = static_cast<Character *>(_engine->_world._characters.find(_engine->_moveRecCharacterName));
+		Character *character = (Character *)_engine->_world._characters.find(_engine->_moveRecCharacterName);
 
 		character->_entity->getVector(&position, 0);
 		character->_entity->getMatrix(&matrix);

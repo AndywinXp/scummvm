@@ -227,7 +227,7 @@ char *TextTable::next() {
 		return line;
 	}
 
-	TextTable *redirect = static_cast<TextTable *>(g_engine->_textTableList.find(line + 1));
+	TextTable *redirect = (TextTable *)g_engine->_textTableList.find(line + 1);
 	if (redirect) {
 		return redirect->next();
 	}
@@ -442,7 +442,7 @@ DialogSentence::DialogSentence(World *world, char *nick, char *sentence, ZeroCom
 	_text = Dialog::collapseWhitespace(sentence, engine);
 	_textLength = (int32)strlen(_text);
 
-	for (Character *character = static_cast<Character *>(world->_characters._first); character; character = static_cast<Character *>(character->_next)) {
+	for (Character *character = (Character *)world->_characters._first; character; character = (Character *)character->_next) {
 		if (scumm_stricmp(nick, character->_nickname) == 0) {
 			_speaker = character;
 
@@ -481,7 +481,7 @@ void Dialog::freeLists() {
 	for (NamedNode *node = _sentences._first; node; node = following) {
 		following = node->_next;
 
-		delete static_cast<DialogSentence *>(node);
+		delete (DialogSentence *)node;
 	}
 
 	_sentences.clear();
@@ -489,7 +489,7 @@ void Dialog::freeLists() {
 	for (NamedNode *node = _answers._first; node; node = following) {
 		following = node->_next;
 
-		delete static_cast<DialogAnswer *>(node);
+		delete (DialogAnswer *)node;
 	}
 
 	_answers.clear();
@@ -1087,7 +1087,7 @@ int Interface::update(World *world, Character *character, int inventoryKeyDown, 
 	if (!_isOpen) {
 		if (inventoryKeyDown) {
 			if (!_engine->_interfaceDisabled) {
-				for (Character *other = static_cast<Character *>(world->_characters._first); other; other = static_cast<Character *>(other->_next)) {
+				for (Character *other = (Character *)world->_characters._first; other; other = (Character *)other->_next) {
 					other->clearSayQueue(0);
 				}
 
@@ -1493,9 +1493,9 @@ void InterfaceSpan::bindPanelSprites() {
 		panel->setVisible(0);
 
 		if (scumm_stricmp(panel->_characterName, "Default") != 0) {
-			Character *character = static_cast<Character *>(world->_characters.find(panel->_characterName));
+			Character *character = (Character *)world->_characters.find(panel->_characterName);
 			if (character) {
-				AnimSet *animSet = static_cast<AnimSet *>(character->_animSets.find(panel->_animSetName));
+				AnimSet *animSet = (AnimSet *)character->_animSets.find(panel->_animSetName);
 				if (animSet) {
 					animSet->_speechPanel = panel;
 				}
@@ -1506,9 +1506,9 @@ void InterfaceSpan::bindPanelSprites() {
 	}
 
 	if (defaultPanel) {
-		for (Character *character = static_cast<Character *>(world->_characters._first); character; character = static_cast<Character *>(character->_next)) {
+		for (Character *character = (Character *)world->_characters._first; character; character = (Character *)character->_next) {
 			for (NamedNode *node = character->_animSets._first; node; node = node->_next) {
-				AnimSet *animSet = static_cast<AnimSet *>(node);
+				AnimSet *animSet = (AnimSet *)node;
 				if (!animSet->_speechPanel) {
 					animSet->_speechPanel = defaultPanel;
 				}
@@ -1606,15 +1606,15 @@ void InterfaceSpan::bindIconSprites() {
 
 		if (scumm_stricmp(icon->_characterName, "Default") != 0) {
 			if (scumm_stricmp(icon->_animSetName, "Default") != 0) {
-				Character *character = static_cast<Character *>(world->_characters.find(icon->_characterName));
+				Character *character = (Character *)world->_characters.find(icon->_characterName);
 				if (character) {
-					AnimSet *animSet = static_cast<AnimSet *>(character->_animSets.find(icon->_animSetName));
+					AnimSet *animSet = (AnimSet *)character->_animSets.find(icon->_animSetName);
 					if (animSet) {
 						animSet->_speechIcon = icon;
 					}
 				}
 			} else {
-				Character *character = static_cast<Character *>(world->_characters.find(icon->_characterName));
+				Character *character = (Character *)world->_characters.find(icon->_characterName);
 				if (character) {
 					character->_speechIcon = icon;
 				}
@@ -1625,9 +1625,9 @@ void InterfaceSpan::bindIconSprites() {
 	}
 
 	if (defaultIcon) {
-		for (Character *character = static_cast<Character *>(world->_characters._first); character; character = static_cast<Character *>(character->_next)) {
+		for (Character *character = (Character *)world->_characters._first; character; character = (Character *)character->_next) {
 			for (NamedNode *node = character->_animSets._first; node; node = node->_next) {
-				AnimSet *animSet = static_cast<AnimSet *>(node);
+				AnimSet *animSet = (AnimSet *)node;
 				if (!animSet->_speechIcon) {
 					animSet->_speechIcon = defaultIcon;
 				}
@@ -2014,7 +2014,7 @@ void GameImage::resizeToDisplay(int oldWidth, int oldHeight) {
 }
 
 int GameImage::loadNamedImage(char *imageName) {
-	GameImage *image = static_cast<GameImage *>(g_engine->_imageList.find(imageName));
+	GameImage *image = (GameImage *)g_engine->_imageList.find(imageName);
 	if (image) {
 		image->release();
 
@@ -2028,7 +2028,7 @@ int GameImage::loadNamedImage(char *imageName) {
 }
 
 int GameImage::drawNamedImage(char *imageName) {
-	GameImage *image = static_cast<GameImage *>(g_engine->_imageList.find(imageName));
+	GameImage *image = (GameImage *)g_engine->_imageList.find(imageName);
 	if (!image) {
 		return 0;
 	}
@@ -2103,8 +2103,8 @@ int GameImage::drawBitmap(Graphics::Surface *destination, const Graphics::Surfac
 
 	for (int y = 0; y < destination->h; ++y) {
 		int sourceY = ySource + (int)((int64)y * sourceHeight / destination->h);
-		const byte *sourceRow = static_cast<const byte *>(converted->getBasePtr(0, sourceY));
-		byte *destinationRow = static_cast<byte *>(destination->getBasePtr(0, y));
+		const byte *sourceRow = (const byte *)converted->getBasePtr(0, sourceY);
+		byte *destinationRow = (byte *)destination->getBasePtr(0, y);
 
 		for (int x = 0; x < destination->w; ++x) {
 			int sourceX = xSource + (int)((int64)x * sourceWidth / destination->w);
@@ -2223,8 +2223,8 @@ int GameImage::blit(int keyed) {
 
 		for (int y = 0; y < destinationHeight; ++y) {
 			int sourceY = _sourceRect[1] + (int)((int64)y * sourceHeight / destinationHeight);
-			const byte *sourceRow = static_cast<const byte *>(_surface->getBasePtr(0, sourceY));
-			byte *destinationRow = static_cast<byte *>(target.getBasePtr(_destRect[0], _destRect[1] + y));
+			const byte *sourceRow = (const byte *)_surface->getBasePtr(0, sourceY);
+			byte *destinationRow = (byte *)target.getBasePtr(_destRect[0], _destRect[1] + y);
 
 			for (int x = 0; x < destinationWidth; ++x) {
 				int sourceX = _sourceRect[0] + (int)((int64)x * sourceWidth / destinationWidth);

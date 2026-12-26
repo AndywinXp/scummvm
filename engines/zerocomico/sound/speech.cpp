@@ -194,7 +194,7 @@ void Speech::updateTestMode() {
 	if (proceed) {
 		speaker = &_speakers[_testSpeaker];
 
-		Character *character = static_cast<Character *>(_engine->_world._characters.find(speaker->_name));
+		Character *character = (Character *)_engine->_world._characters.find(speaker->_name);
 		if (!character) {
 			warning("Speech::updateTestMode(): no character named '%s'", speaker->_name);
 

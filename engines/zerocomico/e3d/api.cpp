@@ -895,7 +895,7 @@ int E3dApi::processSceneCommand(Scene *scene, const char *command) {
 
 	if (!scumm_stricmp(command, "destroy")) {
 		for (ObjectNode *node = _sceneList.head; node; node = node->_nextLink) {
-			static_cast<Scene *>(node)->clear();
+			((Scene *)node)->clear();
 		}
 
 		_timing.resetClock();
@@ -1385,7 +1385,7 @@ bool E3dApi::resizePixmaps(int newWidth, int newHeight, int newPitch) {
 	bool result = true;
 
 	for (ObjectNode *node = _renderInterface->_pixmaps.head; node; node = node->_nextLink) {
-		if (!static_cast<Pixmap *>(node)->resizeToDisplay(newWidth, newHeight, newPitch)) {
+		if (!((Pixmap *)node)->resizeToDisplay(newWidth, newHeight, newPitch)) {
 			result = false;
 		}
 	}
@@ -1659,12 +1659,12 @@ Mesh *E3dApi::pickMeshPercent(Scene *scene, float x, float y, int mode, int *res
 }
 
 uint32 *E3dApi::setFlags(Body *body, uint32 mask) {
-	body->setFlags(static_cast<int>(mask), 1);
+	body->setFlags((int)mask, 1);
 	return &body->_flags;
 }
 
 uint32 *E3dApi::clearFlags(Body *body, uint32 mask) {
-	body->setFlags(static_cast<int>(mask), 0);
+	body->setFlags((int)mask, 0);
 	return &body->_flags;
 }
 
@@ -1836,7 +1836,7 @@ int E3dApi::callUserEffect(Texture *texture, int argument) {
 		int index = texture->_userEffectIndex % _textureEffects.count;
 
 		if (_textureEffects.indexTable) {
-			effect = static_cast<TextureEffect *>(_textureEffects.indexTable[index]);
+			effect = (TextureEffect *)_textureEffects.indexTable[index];
 		} else if (_textureEffects.head) {
 			ObjectNode *node = _textureEffects.head;
 			int walked = 0;
@@ -1849,7 +1849,7 @@ int E3dApi::callUserEffect(Texture *texture, int argument) {
 				}
 			}
 
-			effect = static_cast<TextureEffect *>(node);
+			effect = (TextureEffect *)node;
 		}
 	}
 
@@ -1872,14 +1872,14 @@ int E3dApi::rebuildSortLists(Scene *scene) {
 	scene->_meshesSorted.reset();
 
 	for (ObjectNode *node = scene->_meshes.head; node; node = node->_nextLink) {
-		Mesh *mesh = static_cast<Mesh *>(node);
+		Mesh *mesh = (Mesh *)node;
 		if (mesh->_flags & 0x200000) {
 			scene->_meshesSorted.addUnique(mesh);
 		}
 	}
 
 	for (ObjectNode *node = scene->_meshes.head; node; node = node->_nextLink) {
-		Mesh *mesh = static_cast<Mesh *>(node);
+		Mesh *mesh = (Mesh *)node;
 		if (!(mesh->_flags & 0x200000)) {
 			scene->_meshesSorted.addUnique(mesh);
 		}
@@ -1928,7 +1928,7 @@ Mesh *E3dApi::createMesh(Scene *scene, const char *name, int vertices, int trian
 	mesh->_flags2 |= 0x20;
 	mesh->allocate(vertices, triangles, groups);
 
-	MeshGroup *group = static_cast<MeshGroup *>(mesh->_groups);
+	MeshGroup *group = (MeshGroup *)mesh->_groups;
 	if (!group) {
 		warning("E3dApi::createMesh(): mesh '%s' has no group records", name);
 		return mesh;
@@ -2076,11 +2076,11 @@ int E3dApi::readTexturePixels(Texture *texture, char *destination, int destinati
 int E3dApi::releaseObject(Scene *scene, int tag, void *object) {
 	switch (tag) {
 	case kTagMesh:
-		scene->removeMesh(static_cast<Mesh *>(object));
+		scene->removeMesh((Mesh *)object);
 		return 1;
 
 	case kTagDummyPart: {
-		Mesh *mesh = static_cast<Mesh *>(object);
+		Mesh *mesh = (Mesh *)object;
 		if (!mesh) {
 			warning("E3dApi::releaseObject(): null mesh part object");
 			return 1;
@@ -2091,15 +2091,15 @@ int E3dApi::releaseObject(Scene *scene, int tag, void *object) {
 	}
 
 	case kTagLight:
-		scene->removeLight(static_cast<Light *>(object));
+		scene->removeLight((Light *)object);
 		return 1;
 
 	case kTagCamera:
-		scene->removeCamera(static_cast<Camera *>(object));
+		scene->removeCamera((Camera *)object);
 		return 1;
 
 	case kTagBody:
-		scene->removeBody(static_cast<Body *>(object));
+		scene->removeBody((Body *)object);
 		return 1;
 
 	default:
@@ -2112,14 +2112,14 @@ int E3dApi::releaseObject(Scene *scene, int tag, void *object) {
 int E3dApi::freeObject(int tag, void *object) {
 	switch (tag) {
 	case kTagMesh: {
-		Mesh *mesh = static_cast<Mesh *>(object);
+		Mesh *mesh = (Mesh *)object;
 
 		delete mesh;
 		break;
 	}
 
 	case kTagLight: {
-		Light *light = static_cast<Light *>(object);
+		Light *light = (Light *)object;
 		if (light) {
 			light->destroyMembers();
 			delete light;
@@ -2129,7 +2129,7 @@ int E3dApi::freeObject(int tag, void *object) {
 	}
 
 	case kTagCamera: {
-		Camera *camera = static_cast<Camera *>(object);
+		Camera *camera = (Camera *)object;
 		if (camera) {
 			camera->destroyMembers();
 			delete camera;
@@ -2139,7 +2139,7 @@ int E3dApi::freeObject(int tag, void *object) {
 	}
 
 	case kTagBody: {
-		Body *body = static_cast<Body *>(object);
+		Body *body = (Body *)object;
 		delete body;
 		break;
 	}
@@ -2304,7 +2304,7 @@ int E3dApi::stretchPixmap(Pixmap *destination, Pixmap *source, const float *rect
 }
 
 DeviceRecord *E3dApi::getDeviceList(int *count) {
-	return static_cast<DeviceRecord *>(get(1, 0, count));
+	return (DeviceRecord *)get(1, 0, count);
 }
 
 void *E3dApi::getPrimarySurface() {

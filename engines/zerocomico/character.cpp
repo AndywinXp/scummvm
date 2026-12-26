@@ -513,7 +513,7 @@ Character::~Character() {
 }
 
 int Character::parseFromText(void *engineWorld, const char *text) {
-	return parse(static_cast<World *>(engineWorld), const_cast<char *>(text), nullptr, 0, 1);
+	return parse((World *)engineWorld, const_cast<char *>(text), nullptr, 0, 1);
 }
 
 int Character::matchesFlagKeywords(const char *keywords) {
@@ -621,7 +621,7 @@ int Character::collidesWithCharacters() {
 
 	_entity->getVector(&ownPosition, 0);
 
-	for (Character *other = static_cast<Character *>(world->_characters._first); other; other = static_cast<Character *>(other->_next)) {
+	for (Character *other = (Character *)world->_characters._first; other; other = (Character *)other->_next) {
 		if (other->_state != 31 && other->_state != 88 && other != this && (other->_room == _room || (this == world->_mainCharacter && other->_inMainRoomZone)) && (other->_flags & kFlagAlive) != 0 && other->_state != 64 && other->_collisionRange != 0.0f && _collisionRange != 0.0f) {
 			Vec3 otherPosition;
 			Vec3 difference;
@@ -732,7 +732,7 @@ int Character::collide(int *blockedByRange) {
 		return 0;
 	}
 
-	AnimTableEntry *records = static_cast<AnimTableEntry *>(_animRecords);
+	AnimTableEntry *records = (AnimTableEntry *)_animRecords;
 	float stepLength = records[_entity->getCurrentAnimIndex()].distance;
 
 	if (stepLength == 0.0f && !_pushing && !_pushFrames) {
@@ -938,7 +938,7 @@ void Character::crossPortal(Character *character) {
 	movement.computeNormal();
 
 	for (NamedNode *node = world->_currentRoom->_portals._first; node; node = node->_next) {
-		Portal *portal = static_cast<Portal *>(node);
+		Portal *portal = (Portal *)node;
 		Vec3 middle;
 		Vec3 sum;
 		float halfSum[3];
@@ -973,7 +973,7 @@ void Character::crossPortal(Character *character) {
 
 				if (along >= 0.0 && along <= 1.0) {
 					if (portalSegment.isFront(&currentPoint, kWalkEpsilon)) {
-						Room *target = static_cast<Room *>(world->_rooms.find(portal->_targetRoomName));
+						Room *target = (Room *)world->_rooms.find(portal->_targetRoomName);
 
 						if (target) {
 							if (world->_mainCharacter == character) {
@@ -983,7 +983,7 @@ void Character::crossPortal(Character *character) {
 								world->enterRoom(target, 0);
 
 								for (NamedNode *other = world->_currentRoom->_portals._first; other; other = other->_next) {
-									static_cast<Portal *>(other)->_crossed = 0;
+									((Portal *)other)->_crossed = 0;
 								}
 
 								world->_mainCharacter->_room = target;
@@ -1072,7 +1072,7 @@ void Character::updateControl() {
 
 		--_morphCountdown;
 
-		MorphInfo *info = static_cast<MorphInfo *>(_animSet->_morphInfo);
+		MorphInfo *info = (MorphInfo *)_animSet->_morphInfo;
 
 		if (!info) {
 			warning("Character::updateControl(): character %s has a morph sequence without morph info", _name);
@@ -1110,11 +1110,11 @@ void Character::updateSensorSetVisibility(NamedList *events, int limit) {
 	}
 
 	for (NamedNode *node = events->_first; node; node = node->_next) {
-		SensorEvent *event = static_cast<SensorEvent *>(node);
+		SensorEvent *event = (SensorEvent *)node;
 
 		if (limit > event->_frame) {
 			SensorDef *definition = event->_sensorDef;
-			EntityFilm *film = static_cast<EntityFilm *>(definition->_film);
+			EntityFilm *film = (EntityFilm *)definition->_film;
 
 			if ((definition->_flags & 1) != 0 && event->_enabled == 1) {
 				film->setEnable(0, 1);
@@ -1135,10 +1135,10 @@ void Character::hideSensorSet(NamedList *events) {
 	}
 
 	for (NamedNode *node = events->_first; node; node = node->_next) {
-		SensorEvent *event = static_cast<SensorEvent *>(node);
+		SensorEvent *event = (SensorEvent *)node;
 		SensorDef *definition = event->_sensorDef;
 
-		static_cast<EntityFilm *>(definition->_film)->setEnable(0, 0);
+		((EntityFilm *)definition->_film)->setEnable(0, 0);
 		definition->_state &= ~1;
 		definition->_flags |= 1;
 	}
@@ -1419,7 +1419,7 @@ int Character::setPlace(Room *newRoom) {
 		debugLog->logError("Lista oggetti interessanti per %s in %s :", _name, newRoom ? newRoom->_name : "ROOM VUOTA");
 	}
 
-	for (GameObject *object = static_cast<GameObject *>(_objects._first); object; object = static_cast<GameObject *>(object->_next)) {
+	for (GameObject *object = (GameObject *)_objects._first; object; object = (GameObject *)object->_next) {
 		Entity *found = nullptr;
 
 		if (!newRoom) {
@@ -1459,9 +1459,9 @@ int Character::setPlace(Room *newRoom) {
 					_roomObjects = object;
 					object->_flags &= ~GameObject::kFlagInside;
 				} else {
-					for (Character *other = static_cast<Character *>(world->_characters._first); other; other = static_cast<Character *>(other->_next)) {
+					for (Character *other = (Character *)world->_characters._first; other; other = (Character *)other->_next) {
 						for (NamedNode *node = other->_animSets._first; node; node = node->_next) {
-							AnimSet *set = static_cast<AnimSet *>(node);
+							AnimSet *set = (AnimSet *)node;
 
 							if (set->_entity) {
 								if (scumm_stricmp(object->_name, set->_entity->getName()) == 0 && other->_room == newRoom) {
@@ -1534,7 +1534,7 @@ int Character::setPlace(Room *newRoom) {
 	}
 
 	if (this == world->_mainCharacter) {
-		for (Character *other = static_cast<Character *>(world->_characters._first); other; other = static_cast<Character *>(other->_next)) {
+		for (Character *other = (Character *)world->_characters._first; other; other = (Character *)other->_next) {
 			if (other != this) {
 				other->setPlace(other->_room);
 			}
@@ -1871,7 +1871,7 @@ int Character::say(char *text, int force, int keepObjectsActive) {
 		}
 
 		if (this == world->_mainCharacter) {
-			for (Character *other = static_cast<Character *>(world->_characters._first); other; other = static_cast<Character *>(other->_next)) {
+			for (Character *other = (Character *)world->_characters._first; other; other = (Character *)other->_next) {
 				if (other != this) {
 					other->clearSayQueue(0);
 				}
@@ -2109,7 +2109,7 @@ int Character::setAnimSet(AnimSet *newAnimSet) {
 	_entity->setVector(&currentPosition, 0);
 	_entity->setMatrix(3, &currentMatrix);
 	_slots = newAnimSet->_slots;
-	_animRecords = static_cast<AnimTableEntry *>(newAnimSet->_animRecords);
+	_animRecords = (AnimTableEntry *)newAnimSet->_animRecords;
 	setPlace(_room);
 	_animSet = newAnimSet;
 
@@ -2125,7 +2125,7 @@ int Character::setAnimSet(AnimSet *newAnimSet) {
 	world->enterRoom(_room, 1);
 
 	for (NamedNode *node = world->_currentRoom->_portals._first; node; node = node->_next) {
-		static_cast<Portal *>(node)->_crossed = 0;
+		((Portal *)node)->_crossed = 0;
 	}
 
 	_sensorAnimIndex = 0;
@@ -2448,8 +2448,8 @@ void Character::destroyOwnedObjects() {
 
 	AnimSet *nextSet;
 
-	for (AnimSet *set = static_cast<AnimSet *>(_animSets._first); set; set = nextSet) {
-		nextSet = static_cast<AnimSet *>(set->_next);
+	for (AnimSet *set = (AnimSet *)_animSets._first; set; set = nextSet) {
+		nextSet = (AnimSet *)set->_next;
 		delete set;
 	}
 
@@ -2457,8 +2457,8 @@ void Character::destroyOwnedObjects() {
 
 	GameObject *nextObject;
 
-	for (GameObject *object = static_cast<GameObject *>(_objects._first); object; object = nextObject) {
-		nextObject = static_cast<GameObject *>(object->_next);
+	for (GameObject *object = (GameObject *)_objects._first; object; object = nextObject) {
+		nextObject = (GameObject *)object->_next;
 		delete object;
 	}
 
@@ -2466,8 +2466,8 @@ void Character::destroyOwnedObjects() {
 
 	Dialog *nextDialog;
 
-	for (Dialog *dialog = static_cast<Dialog *>(_dialogs._first); dialog; dialog = nextDialog) {
-		nextDialog = static_cast<Dialog *>(dialog->_next);
+	for (Dialog *dialog = (Dialog *)_dialogs._first; dialog; dialog = nextDialog) {
+		nextDialog = (Dialog *)dialog->_next;
 		dialog->freeLists();
 		delete dialog;
 	}
@@ -2488,7 +2488,7 @@ int Character::startPushAway() {
 
 	_entity->getVector(&ownPosition, 0);
 
-	for (Character *other = static_cast<Character *>(world->_characters._first); other; other = static_cast<Character *>(other->_next)) {
+	for (Character *other = (Character *)world->_characters._first; other; other = (Character *)other->_next) {
 		if (_autoWalk && _state != 31 && _state != 88 && other != this && (other->_room == _room || (this == world->_mainCharacter && other->_inMainRoomZone)) && (_flags & kFlagAlive) != 0 && _state != 64 && other->_collisionRange != 0.0f && _collisionRange != 0.0f) {
 			Vec3 otherPosition;
 			Vec3 difference;
@@ -2527,20 +2527,20 @@ int Character::startPushAway() {
 }
 
 GameObject *Character::findObject(const char *objectName) {
-	return static_cast<GameObject *>(_objects.find(objectName));
+	return (GameObject *)_objects.find(objectName);
 }
 
 int Character::startDialog(char *dialogName) {
-	Dialog *dialog = static_cast<Dialog *>(_dialogs.find(dialogName));
+	Dialog *dialog = (Dialog *)_dialogs.find(dialogName);
 
 	if (dialog) {
 		_currentDialog = dialog;
 		_dialogTicksRef = &_sayTicks;
-		_currentSentence = static_cast<DialogSentence *>(_currentDialog->_sentences._first);
+		_currentSentence = (DialogSentence *)_currentDialog->_sentences._first;
 		_currentDialog->_otherSpeaker = nullptr;
 		_currentDialog->_lastAnswer = nullptr;
 
-		for (DialogSentence *sentence = _currentSentence; sentence && !_currentDialog->_otherSpeaker; sentence = static_cast<DialogSentence *>(sentence->_next)) {
+		for (DialogSentence *sentence = _currentSentence; sentence && !_currentDialog->_otherSpeaker; sentence = (DialogSentence *)sentence->_next) {
 			if (sentence->_speaker != this) {
 				_currentDialog->_otherSpeaker = sentence->_speaker;
 			}
@@ -2556,8 +2556,8 @@ int Character::startDialog(char *dialogName) {
 }
 
 int Character::setDialogTextFromTextTable(char *dialogName, int index, char *tableName, int line) {
-	Dialog *dialog = static_cast<Dialog *>(_dialogs.find(dialogName));
-	TextTable *table = static_cast<TextTable *>(_engine->_textTableList.find(tableName));
+	Dialog *dialog = (Dialog *)_dialogs.find(dialogName);
+	TextTable *table = (TextTable *)_engine->_textTableList.find(tableName);
 
 	if (!dialog) {
 		_engine->_debugLog->logError("Non trovo il dialog %s per il char %s", dialogName, _name);
@@ -2571,7 +2571,7 @@ int Character::setDialogTextFromTextTable(char *dialogName, int index, char *tab
 		return 0;
 	}
 
-	DialogSentence *sentence = static_cast<DialogSentence *>(dialog->_sentences.getWrapped(index));
+	DialogSentence *sentence = (DialogSentence *)dialog->_sentences.getWrapped(index);
 
 	if (!sentence) {
 		warning("Character::setDialogTextFromTextTable(): dialog %s has no sentences", dialogName);
@@ -2627,9 +2627,9 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 	}
 
 	if (fromMemory) {
-		stream->openMemory(static_cast<const char *>(source), -1);
+		stream->openMemory((const char *)source, -1);
 	} else {
-		stream = static_cast<TextStream *>(source);
+		stream = (TextStream *)source;
 	}
 
 	while (!finished) {
@@ -2683,7 +2683,7 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			Character *target = static_cast<Character *>(world->_characters.find(value));
+			Character *target = (Character *)world->_characters.find(value);
 
 			if (!target) {
 				return debugLog->logError("Can't find character %s to assign nick name", value);
@@ -2784,7 +2784,7 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			AnimSet *set = static_cast<AnimSet *>(_animSets.find(value));
+			AnimSet *set = (AnimSet *)_animSets.find(value);
 
 			if (!set) {
 				set = new AnimSet(value);
@@ -2807,7 +2807,7 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			AnimSet *set = static_cast<AnimSet *>(_animSets.find(value));
+			AnimSet *set = (AnimSet *)_animSets.find(value);
 
 			if (!set) {
 				return debugLog->logError("Can't find AnimSet %s", value);
@@ -2815,7 +2815,7 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 
 			_entity = set->_entity;
 			_slots = set->_slots;
-			_animRecords = static_cast<AnimTableEntry *>(set->_animRecords);
+			_animRecords = (AnimTableEntry *)set->_animRecords;
 			_animSet = set;
 		} else if (scumm_stricmp(token, "start:") == 0) {
 			result = stream->getToken(value);
@@ -2838,7 +2838,7 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 			if (index < 0 || index >= 16) {
 				warning("Character::parse(): sequence index %d of character %s is out of range", index, _name);
 			} else {
-				_faceSequences[index] = static_cast<GenericArray *>(world->_genericArrays.find(value));
+				_faceSequences[index] = (GenericArray *)world->_genericArrays.find(value);
 			}
 		} else if (scumm_stricmp(token, "MorphSequence:") == 0) {
 			int32 index;
@@ -2849,7 +2849,7 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 			if (index < 0 || index >= 16) {
 				warning("Character::parse(): sequence index %d of character %s is out of range", index, _name);
 			} else {
-				_morphSequences[index] = static_cast<GenericArray *>(world->_genericArrays.find(value));
+				_morphSequences[index] = (GenericArray *)world->_genericArrays.find(value);
 			}
 		} else if (scumm_stricmp(token, "TextureFILM:") == 0) {
 			int32 index;
@@ -2926,7 +2926,7 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 			}
 
 			for (NamedNode *node = world->_characters._first; node; node = node->_next) {
-				Character *other = static_cast<Character *>(node);
+				Character *other = (Character *)node;
 
 				if (object->_entity && object->_entity == other->_entity) {
 					object->_owner = other;
@@ -2988,7 +2988,7 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 				return debugLog->logError("Errore nel caricare il path polygon %d", result);
 			}
 
-			_pathPoly = static_cast<Polygon *>(world->_polygons.find(value));
+			_pathPoly = (Polygon *)world->_polygons.find(value);
 
 			if (!_pathPoly) {
 				debugLog->logError("Can't enum path polygon %s for character %s", value, _name);
@@ -3125,8 +3125,8 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 
 		if (_engine->_verboseParsing) {
 			for (NamedNode *node = _animSets._first; node; node = node->_next) {
-				AnimSet *set = static_cast<AnimSet *>(node);
-				AnimTableEntry *records = static_cast<AnimTableEntry *>(set->_animRecords);
+				AnimSet *set = (AnimSet *)node;
+				AnimTableEntry *records = (AnimTableEntry *)set->_animRecords;
 
 				if (!records) {
 					return 1;
@@ -3143,7 +3143,7 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 		}
 
 		if (_startAnimIndex >= 0) {
-			AnimTableEntry *record = &static_cast<AnimTableEntry *>(_animRecords)[_startAnimIndex];
+			AnimTableEntry *record = &((AnimTableEntry *)_animRecords)[_startAnimIndex];
 
 			_position._x = record->startPosition._x;
 			_position._y = record->startPosition._y;
@@ -3153,19 +3153,19 @@ int Character::parse(World *world, void *source, const char *characterName, int 
 		}
 
 		setPlace(_room);
-		combat->_textTableStandBy = static_cast<TextTable *>(_engine->_textTableList.find("STAND_BY"));
+		combat->_textTableStandBy = (TextTable *)_engine->_textTableList.find("STAND_BY");
 
 		if (combat->_textTableStandBy) {
 			combat->_textTableStandBy->rewind();
 		}
 
-		combat->_textTableNullExamineDo = static_cast<TextTable *>(_engine->_textTableList.find("NULLEXAMINEDO"));
+		combat->_textTableNullExamineDo = (TextTable *)_engine->_textTableList.find("NULLEXAMINEDO");
 
 		if (combat->_textTableNullExamineDo) {
 			combat->_textTableNullExamineDo->rewind();
 		}
 
-		combat->_textTableNullExamineWithObj = static_cast<TextTable *>(_engine->_textTableList.find("NULLEXAMINEWITHOBJ"));
+		combat->_textTableNullExamineWithObj = (TextTable *)_engine->_textTableList.find("NULLEXAMINEWITHOBJ");
 
 		if (combat->_textTableNullExamineWithObj) {
 			combat->_textTableNullExamineWithObj->rewind();
@@ -4185,7 +4185,7 @@ void Character::updatePlayer() {
 		_entity->getVector(&_tickStartPosition, 0);
 
 		{
-			AnimTableEntry *setRecords = static_cast<AnimTableEntry *>(_animSet->_animRecords);
+			AnimTableEntry *setRecords = (AnimTableEntry *)_animSet->_animRecords;
 			Vec3 scratch;
 
 			if (!isActionDown(kActionCombat)) {
@@ -4646,9 +4646,9 @@ void Character::updatePlayer() {
 				}
 
 				if (scumm_stricmp(_entity->getName(), "bas_dummybarby")) {
-					_pendingAnimSet = static_cast<AnimSet *>(_animSets.find("Sword"));
+					_pendingAnimSet = (AnimSet *)_animSets.find("Sword");
 				} else {
-					_pendingAnimSet = static_cast<AnimSet *>(_animSets.find("Walk"));
+					_pendingAnimSet = (AnimSet *)_animSets.find("Walk");
 				}
 
 				if (!_pendingAnimSet) {
@@ -4891,7 +4891,7 @@ Dialog *Character::runDialog() {
 				_engine->_scriptEngine->forkThread(&instruction, _engine->_scriptEngine->_normalThreads, _currentSentence->_code._last);
 			}
 
-			_currentSentence = static_cast<DialogSentence *>(_currentSentence->_next);
+			_currentSentence = (DialogSentence *)_currentSentence->_next;
 			combat->_dialogStartPending = 1;
 		}
 
@@ -4941,7 +4941,7 @@ Dialog *Character::runDialog() {
 		int visibleAnswers = 0;
 
 		for (NamedNode *node = _currentDialog->_answers._first; node; node = node->_next) {
-			if ((static_cast<DialogAnswer *>(node)->_flags & kDialogAnswerUsed) == 0) {
+			if ((((DialogAnswer *)node)->_flags & kDialogAnswerUsed) == 0) {
 				++visibleAnswers;
 			}
 		}
@@ -4975,7 +4975,7 @@ Dialog *Character::runDialog() {
 		textY = 100.0f;
 
 		for (NamedNode *node = _currentDialog->_answers._first; node; node = node->_next) {
-			DialogAnswer *answer = static_cast<DialogAnswer *>(node);
+			DialogAnswer *answer = (DialogAnswer *)node;
 
 			if ((answer->_flags & kDialogAnswerUsed) == 0 && answer->_text) {
 				uint32 textWidth;
@@ -4988,7 +4988,7 @@ Dialog *Character::runDialog() {
 		}
 
 		for (NamedNode *node = _currentDialog->_answers._first; node; node = node->_next) {
-			DialogAnswer *answer = static_cast<DialogAnswer *>(node);
+			DialogAnswer *answer = (DialogAnswer *)node;
 
 			if ((answer->_flags & kDialogAnswerUsed) == 0) {
 				int color = kDialogAnswerColor;

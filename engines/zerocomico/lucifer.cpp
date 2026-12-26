@@ -604,7 +604,7 @@ int Matrix3::transposeFrom(Matrix3 *source) {
 void *Matrix3::getIdentity(void *destination) {
 	Vec3 scratch;
 	float *rowResult = reinterpret_cast<Vec3 *>(&_m[0])->normalizeSnapped(&scratch);
-	float *output = static_cast<float *>(destination);
+	float *output = (float *)destination;
 
 	output[0] = rowResult[0];
 	output[1] = rowResult[1];
@@ -728,7 +728,7 @@ Entity::Entity(E3d::Body *body, EntitySet *set, ZeroComicoEngine *engine) {
 
 	_dllObject = body;
 	body->_shown = 0;
-	_firstChild = static_cast<E3d::BodyPart *>(_dllObject->_parts.head);
+	_firstChild = (E3d::BodyPart *)_dllObject->_parts.head;
 
 	if (!_firstChild) {
 		warning("Entity::Entity(): body '%s' has no part", body->_name);
@@ -753,7 +753,7 @@ Entity::Entity(E3d::Body *body, EntitySet *set, ZeroComicoEngine *engine) {
 	if (tag == E3d::kTagMesh || tag == E3d::kTagDummyPart) {
 		_kind = kEntityKindMesh;
 
-		if (_firstChild->_object && (static_cast<E3d::Mesh *>(_firstChild->_object)->_flags & 0x10000) != 0) {
+		if (_firstChild->_object && (((E3d::Mesh *)_firstChild->_object)->_flags & 0x10000) != 0) {
 			_flags |= 0x40;
 		}
 
@@ -799,7 +799,7 @@ char *Entity::getName() {
 
 void Entity::getVector(Vec3 *out, int mode) {
 	if (_kind == kEntityKindCamera) {
-		E3d::Camera *camera = static_cast<E3d::Camera *>(_firstChild->_object);
+		E3d::Camera *camera = (E3d::Camera *)_firstChild->_object;
 
 		switch (mode) {
 		case 0:
@@ -836,7 +836,7 @@ void Entity::getVector(Vec3 *out, int mode) {
 			break;
 		}
 	} else if (_kind == kEntityKindLight) {
-		E3d::Light *light = static_cast<E3d::Light *>(_firstChild->_object);
+		E3d::Light *light = (E3d::Light *)_firstChild->_object;
 
 		if (mode) {
 			out->_x = light->_view._target._x;
@@ -912,7 +912,7 @@ void Entity::getVector(Vec3 *out, int mode) {
 				warning("Entity::getVector(): part '%s' has no position", _firstChild->_name);
 			}
 		} else if (mode == 8) {
-			E3d::Mesh *mesh = static_cast<E3d::Mesh *>(_firstChild->_object);
+			E3d::Mesh *mesh = (E3d::Mesh *)_firstChild->_object;
 
 			out->_x = mesh->_scaledCenter._x;
 			out->_y = mesh->_scaledCenter._y;
@@ -923,10 +923,10 @@ void Entity::getVector(Vec3 *out, int mode) {
 
 int Entity::setBodyParams(int what, float x0, float y0, float x1, float y1) {
 	if (_kind == kEntityKindMesh) {
-		E3d::Mesh *mesh = static_cast<E3d::Mesh *>(_firstChild->_object);
+		E3d::Mesh *mesh = (E3d::Mesh *)_firstChild->_object;
 
 		if (what == 10) {
-			E3d::MeshSprite *sprite = static_cast<E3d::MeshSprite *>(mesh->_attachment);
+			E3d::MeshSprite *sprite = (E3d::MeshSprite *)mesh->_attachment;
 
 			if (sprite) {
 				sprite->_uvRect[0] = x0;
@@ -942,7 +942,7 @@ int Entity::setBodyParams(int what, float x0, float y0, float x1, float y1) {
 
 void Entity::setVectorRaw(float x, float y, float z, int mode) {
 	if (_kind == kEntityKindCamera) {
-		E3d::Camera *camera = static_cast<E3d::Camera *>(_firstChild->_object);
+		E3d::Camera *camera = (E3d::Camera *)_firstChild->_object;
 
 		switch (mode) {
 		case 0:
@@ -976,7 +976,7 @@ void Entity::setVectorRaw(float x, float y, float z, int mode) {
 			break;
 		}
 	} else if (_kind == kEntityKindLight) {
-		E3d::Light *light = static_cast<E3d::Light *>(_firstChild->_object);
+		E3d::Light *light = (E3d::Light *)_firstChild->_object;
 
 		switch (mode) {
 		case 0:
@@ -1134,7 +1134,7 @@ void Entity::getChildVector(const char *childName, Vec3 *out) {
 		}
 	}
 
-	E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
+	E3d::BodyPart *part = (E3d::BodyPart *)node;
 
 	if (part->_positionPointer) {
 		out->_x = part->_positionPointer[0];
@@ -1159,13 +1159,13 @@ int Entity::setChildFlags(const char *childName, int16 which, int enable) {
 		}
 	}
 
-	E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
+	E3d::BodyPart *part = (E3d::BodyPart *)node;
 
 	if ((which & 2) != 0 && part->_kindTag == E3d::kTagMesh) {
-		E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
+		E3d::Mesh *mesh = (E3d::Mesh *)part->_object;
 
 		if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
-			mesh = static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh;
+			mesh = ((E3d::SkinBone *)mesh->_attachment)->_flesh;
 		}
 
 		if (enable) {
@@ -1176,10 +1176,10 @@ int Entity::setChildFlags(const char *childName, int16 which, int enable) {
 	}
 
 	if ((which & 0x100) != 0 && part->_kindTag == E3d::kTagMesh) {
-		E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
+		E3d::Mesh *mesh = (E3d::Mesh *)part->_object;
 
 		if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
-			mesh = static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh;
+			mesh = ((E3d::SkinBone *)mesh->_attachment)->_flesh;
 		}
 
 		if (enable) {
@@ -1190,10 +1190,10 @@ int Entity::setChildFlags(const char *childName, int16 which, int enable) {
 	}
 
 	if ((which & 4) != 0 && part->_kindTag == E3d::kTagMesh) {
-		E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
+		E3d::Mesh *mesh = (E3d::Mesh *)part->_object;
 
 		if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
-			mesh = static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh;
+			mesh = ((E3d::SkinBone *)mesh->_attachment)->_flesh;
 		}
 
 		if (enable) {
@@ -1316,7 +1316,7 @@ int Entity::findAnimIndex(const char *animName) {
 	}
 
 	while (scumm_stricmp(animName, animation->_name) != 0) {
-		animation = static_cast<E3d::Animation *>(animation->_nextLink);
+		animation = (E3d::Animation *)animation->_nextLink;
 		index++;
 
 		if (!animation) {
@@ -1336,7 +1336,7 @@ int Entity::findSequenceIndex(const char *sequenceName) {
 	}
 
 	while (scumm_stricmp(sequenceName, sequence->_name) != 0) {
-		sequence = static_cast<E3d::Sequence *>(sequence->_nextLink);
+		sequence = (E3d::Sequence *)sequence->_nextLink;
 		index++;
 
 		if (!sequence) {
@@ -1435,7 +1435,7 @@ AnimTableEntry *Entity::buildAnimTable(AnimTableEntry *table, const char **names
 			forward.transformByRows(reinterpret_cast<Matrix3 *>(&animation->_startMatrix), &transformed);
 			entry->forward = transformed;
 			memcpy(entry->startMatrix._m, animation->_startMatrix._m, sizeof(entry->startMatrix._m));
-			animation = static_cast<E3d::Animation *>(animation->_nextLink);
+			animation = (E3d::Animation *)animation->_nextLink;
 			++entry;
 			++index;
 		}
@@ -1456,7 +1456,7 @@ AnimTableEntry *Entity::buildAnimTable(AnimTableEntry *table, const char **names
 		int32 foundIndex = 0;
 
 		while (found && scumm_stricmp(names[i], found->_name) != 0) {
-			found = static_cast<E3d::Animation *>(found->_nextLink);
+			found = (E3d::Animation *)found->_nextLink;
 			++foundIndex;
 		}
 
@@ -1486,7 +1486,7 @@ AnimTableEntry *Entity::buildAnimTable(AnimTableEntry *table, const char **names
 				int32 step = 0;
 
 				while (animation && position != step) {
-					animation = static_cast<E3d::Animation *>(animation->_nextLink);
+					animation = (E3d::Animation *)animation->_nextLink;
 					++step;
 				}
 			}
@@ -1532,10 +1532,10 @@ void Entity::setFlag(int flag, int enable) {
 			E3d::ObjectNode *node = _dllObject->_parts.head;
 
 			while (node) {
-				E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
+				E3d::BodyPart *part = (E3d::BodyPart *)node;
 
 				if (part->_kindTag == E3d::kTagMesh) {
-					E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
+					E3d::Mesh *mesh = (E3d::Mesh *)part->_object;
 
 					switch (selector) {
 					case 0x10000:
@@ -1549,7 +1549,7 @@ void Entity::setFlag(int flag, int enable) {
 
 					case 0x30000:
 						if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
-							mesh = static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh;
+							mesh = ((E3d::SkinBone *)mesh->_attachment)->_flesh;
 						}
 
 						if (enable) {
@@ -1562,7 +1562,7 @@ void Entity::setFlag(int flag, int enable) {
 
 					case 0x40000:
 						if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
-							mesh = static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh;
+							mesh = ((E3d::SkinBone *)mesh->_attachment)->_flesh;
 						}
 
 						if (enable) {
@@ -1579,7 +1579,7 @@ void Entity::setFlag(int flag, int enable) {
 				}
 
 				if (part->_kindTag == E3d::kTagCamera) {
-					E3d::Camera *camera = static_cast<E3d::Camera *>(part->_object);
+					E3d::Camera *camera = (E3d::Camera *)part->_object;
 
 					if (selector == 327680) {
 						if (enable) {
@@ -1597,7 +1597,7 @@ void Entity::setFlag(int flag, int enable) {
 				}
 
 				if (part->_kindTag == E3d::kTagLight) {
-					E3d::Light *light = static_cast<E3d::Light *>(part->_object);
+					E3d::Light *light = (E3d::Light *)part->_object;
 
 					if (selector == 0x20000) {
 						if (enable) {
@@ -1621,7 +1621,7 @@ void Entity::setFlag(int flag, int enable) {
 				_dllObject->_flags |= 0x10;
 			}
 		} else if (group == 0x2000000) {
-			E3d::BodyPart *part = static_cast<E3d::BodyPart *>(_dllObject->_parts.head);
+			E3d::BodyPart *part = (E3d::BodyPart *)_dllObject->_parts.head;
 
 			if (!part) {
 				warning("Entity::setFlag(): body '%s' has no part", _dllObject->_name);
@@ -1671,10 +1671,10 @@ int Entity::testFlag(int flag) {
 		E3d::ObjectNode *node = _dllObject->_parts.head;
 
 		while (node) {
-			E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
+			E3d::BodyPart *part = (E3d::BodyPart *)node;
 
 			if (part->_kindTag == E3d::kTagCamera) {
-				E3d::Camera *camera = static_cast<E3d::Camera *>(part->_object);
+				E3d::Camera *camera = (E3d::Camera *)part->_object;
 
 				if (selector == 327680) {
 					if ((camera->_flags & 0x400) != 0) {
@@ -1685,7 +1685,7 @@ int Entity::testFlag(int flag) {
 				}
 			}
 
-			if (part->_kindTag == E3d::kTagLight && selector == 0x20000 && (static_cast<E3d::Light *>(part->_object)->_flags & 2) == 0) {
+			if (part->_kindTag == E3d::kTagLight && selector == 0x20000 && (((E3d::Light *)part->_object)->_flags & 2) == 0) {
 				return 1;
 			}
 
@@ -1708,10 +1708,10 @@ int Entity::queryState(char which) {
 
 		if (node) {
 			while (node) {
-				E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
+				E3d::BodyPart *part = (E3d::BodyPart *)node;
 
 				if (part->_kindTag == E3d::kTagMesh) {
-					E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
+					E3d::Mesh *mesh = (E3d::Mesh *)part->_object;
 
 					mesh->_currentPass = 0;
 					mesh->_currentProjectedVertices = mesh->_projectedVertices[0];
@@ -1738,18 +1738,18 @@ int Entity::queryState(char which) {
 		}
 
 		while (true) {
-			E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
+			E3d::BodyPart *part = (E3d::BodyPart *)node;
 
 			if (part->_kindTag == E3d::kTagMesh) {
-				E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
+				E3d::Mesh *mesh = (E3d::Mesh *)part->_object;
 				uint32 meshFlags = mesh->_flags;
 
-				if ((meshFlags & 1) == 0 || ((meshFlags & kMeshFlagSkinBone) != 0 && (static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh->_flags & 1) == 0)) {
+				if ((meshFlags & 1) == 0 || ((meshFlags & kMeshFlagSkinBone) != 0 && (((E3d::SkinBone *)mesh->_attachment)->_flesh->_flags & 1) == 0)) {
 					break;
 				}
 			}
 
-			if (part->_kindTag == E3d::kTagLight && (static_cast<E3d::Light *>(part->_object)->_flags & 2) == 0) {
+			if (part->_kindTag == E3d::kTagLight && (((E3d::Light *)part->_object)->_flags & 2) == 0) {
 				break;
 			}
 
@@ -1767,18 +1767,18 @@ int Entity::queryState(char which) {
 		}
 
 		while (true) {
-			E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
+			E3d::BodyPart *part = (E3d::BodyPart *)node;
 
 			if (part->_kindTag == E3d::kTagMesh) {
-				E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
+				E3d::Mesh *mesh = (E3d::Mesh *)part->_object;
 				uint32 meshFlags = mesh->_flags;
 
-				if ((meshFlags & 0x10000000) == 0 || ((meshFlags & kMeshFlagSkinBone) != 0 && (static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh->_flags & 0x10000000) == 0)) {
+				if ((meshFlags & 0x10000000) == 0 || ((meshFlags & kMeshFlagSkinBone) != 0 && (((E3d::SkinBone *)mesh->_attachment)->_flesh->_flags & 0x10000000) == 0)) {
 					break;
 				}
 			}
 
-			if (part->_kindTag == E3d::kTagLight && (static_cast<E3d::Light *>(part->_object)->_flags & 0x1000) == 0) {
+			if (part->_kindTag == E3d::kTagLight && (((E3d::Light *)part->_object)->_flags & 0x1000) == 0) {
 				break;
 			}
 
@@ -1808,28 +1808,28 @@ int Entity::setVisibility(char which, int visible) {
 		E3d::ObjectNode *node = _dllObject->_parts.head;
 
 		while (node) {
-			E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
+			E3d::BodyPart *part = (E3d::BodyPart *)node;
 
 			if (part->_kindTag == E3d::kTagMesh) {
-				E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
+				E3d::Mesh *mesh = (E3d::Mesh *)part->_object;
 
 				if (visible) {
 					api->setMeshFlags(mesh, 1);
 
 					if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
-						api->setMeshFlags(static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh, 1);
+						api->setMeshFlags(((E3d::SkinBone *)mesh->_attachment)->_flesh, 1);
 					}
 				} else {
 					api->clearMeshFlags(mesh, 1);
 
 					if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
-						api->clearMeshFlags(static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh, 1);
+						api->clearMeshFlags(((E3d::SkinBone *)mesh->_attachment)->_flesh, 1);
 					}
 				}
 			}
 
 			if (part->_kindTag == E3d::kTagLight) {
-				E3d::Light *light = static_cast<E3d::Light *>(part->_object);
+				E3d::Light *light = (E3d::Light *)part->_object;
 
 				if (visible) {
 					light->_flags = light->_flags | 2;
@@ -1846,28 +1846,28 @@ int Entity::setVisibility(char which, int visible) {
 		E3d::ObjectNode *node = _dllObject->_parts.head;
 
 		while (node) {
-			E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
+			E3d::BodyPart *part = (E3d::BodyPart *)node;
 
 			if (part->_kindTag == E3d::kTagMesh) {
-				E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
+				E3d::Mesh *mesh = (E3d::Mesh *)part->_object;
 
 				if (visible) {
 					api->setMeshFlags(mesh, 0x10000000);
 
 					if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
-						api->setMeshFlags(static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh, 0x10000000);
+						api->setMeshFlags(((E3d::SkinBone *)mesh->_attachment)->_flesh, 0x10000000);
 					}
 				} else {
 					api->clearMeshFlags(mesh, 0x10000000);
 
 					if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
-						api->clearMeshFlags(static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh, 0x10000000);
+						api->clearMeshFlags(((E3d::SkinBone *)mesh->_attachment)->_flesh, 0x10000000);
 					}
 				}
 			}
 
 			if (part->_kindTag == E3d::kTagLight) {
-				E3d::Light *light = static_cast<E3d::Light *>(part->_object);
+				E3d::Light *light = (E3d::Light *)part->_object;
 
 				if (visible) {
 					light->_flags = light->_flags | 0x1000;
@@ -1910,12 +1910,12 @@ int Entity::isLinkedTo(Entity *other) {
 	E3d::ObjectNode *own = _firstChild->_object;
 
 	while (node) {
-		E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
+		E3d::BodyPart *part = (E3d::BodyPart *)node;
 
 		if (part->_kindTag == E3d::kTagMesh) {
-			E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
+			E3d::Mesh *mesh = (E3d::Mesh *)part->_object;
 
-			if ((mesh->_flags & kMeshFlagSkinBone) != 0 && static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh == own) {
+			if ((mesh->_flags & kMeshFlagSkinBone) != 0 && ((E3d::SkinBone *)mesh->_attachment)->_flesh == own) {
 				return 1;
 			}
 		}
@@ -1939,8 +1939,8 @@ LookAt *Entity::createLookAt(int mask, const char *childName, const char *option
 		return nullptr;
 	}
 
-	E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
-	LookAt *data = static_cast<LookAt *>(part->_lookAtData);
+	E3d::BodyPart *part = (E3d::BodyPart *)node;
+	LookAt *data = (LookAt *)part->_lookAtData;
 
 	if (!data) {
 		data = new LookAt();
@@ -2062,7 +2062,7 @@ void Entity::setChildHook(const char *childName, ChildHookCallback hook, void *u
 		}
 	}
 
-	E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
+	E3d::BodyPart *part = (E3d::BodyPart *)node;
 
 	if (hook) {
 		part->_hookFunction = reinterpret_cast<void *>(hook);
@@ -2081,7 +2081,7 @@ void Entity::clearChildHooks() {
 	E3d::ObjectNode *node = _dllObject->_parts.head;
 
 	while (node) {
-		E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
+		E3d::BodyPart *part = (E3d::BodyPart *)node;
 
 		part->_flags &= 0xFFFFFFEF;
 		part->_hookFunction = nullptr;
@@ -2110,7 +2110,7 @@ int Entity::linkBody(Entity *child, const char *partName) {
 		}
 	}
 
-	child->_firstChild->_parent = static_cast<E3d::BodyPart *>(node);
+	child->_firstChild->_parent = (E3d::BodyPart *)node;
 	child->_dllObject->_flags |= 0x40;
 
 	return 1;
@@ -2149,7 +2149,7 @@ int Entity::attachChild(Entity *child, const char *childPartName, const char *pa
 		}
 	}
 
-	static_cast<E3d::BodyPart *>(node)->copyLinks(static_cast<E3d::MeshPart *>(childNode));
+	((E3d::BodyPart *)node)->copyLinks((E3d::MeshPart *)childNode);
 
 	return 1;
 }
@@ -2187,7 +2187,7 @@ int Entity::reparentChild(Entity *child, const char *childPartName, const char *
 		}
 	}
 
-	static_cast<E3d::BodyPart *>(childNode)->_parent = static_cast<E3d::BodyPart *>(node);
+	((E3d::BodyPart *)childNode)->_parent = (E3d::BodyPart *)node;
 
 	return 1;
 }
@@ -2214,27 +2214,27 @@ E3d::Mesh *Entity::getChildPayload(const char *childName) {
 		}
 	}
 
-	return static_cast<E3d::Mesh *>(static_cast<E3d::BodyPart *>(node)->_object);
+	return (E3d::Mesh *)((E3d::BodyPart *)node)->_object;
 }
 
 EntityFilm *Entity::findFilm(const char *name) {
-	E3d::NodeListEntry *entry = static_cast<E3d::NodeListEntry *>(_dllObject->_sensorSets.findByName(name, E3d::kTagSensorSet));
+	E3d::NodeListEntry *entry = (E3d::NodeListEntry *)_dllObject->_sensorSets.findByName(name, E3d::kTagSensorSet);
 
 	if (entry) {
-		return static_cast<EntityFilm *>(static_cast<E3d::SensorSet *>(entry->item)->_userPointer);
+		return (EntityFilm *)((E3d::SensorSet *)entry->item)->_userPointer;
 	}
 
 	return nullptr;
 }
 
 EntityFilm *Entity::attachFilm(const char *name, EntityFilmCallback callback, void *userData) {
-	E3d::NodeListEntry *entry = static_cast<E3d::NodeListEntry *>(_dllObject->_sensorSets.findByName(name, E3d::kTagSensorSet));
+	E3d::NodeListEntry *entry = (E3d::NodeListEntry *)_dllObject->_sensorSets.findByName(name, E3d::kTagSensorSet);
 
 	if (!entry) {
 		return nullptr;
 	}
 
-	E3d::SensorSet *sensor = static_cast<E3d::SensorSet *>(entry->item);
+	E3d::SensorSet *sensor = (E3d::SensorSet *)entry->item;
 	EntityFilm *attached = new EntityFilm();
 
 	attached->_sensor = sensor;
@@ -2598,7 +2598,7 @@ Entity *BodyHandle::getEntity() {
 }
 
 E3d::MeshGroup *BodyHandle::getSubMesh(int index, uint32 *firstFace, int *faceCountOut) {
-	E3d::MeshGroup *group = &static_cast<E3d::MeshGroup *>(_body->_groups)[index];
+	E3d::MeshGroup *group = &((E3d::MeshGroup *)_body->_groups)[index];
 
 	if (firstFace) {
 		*firstFace = (uint32)group->firstIndexOffset / 6u;
@@ -2612,7 +2612,7 @@ E3d::MeshGroup *BodyHandle::getSubMesh(int index, uint32 *firstFace, int *faceCo
 }
 
 uint32 BodyHandle::setSubMesh(int index, const char *materialName, int firstFace, int faceCountIn) {
-	E3d::MeshGroup *group = &static_cast<E3d::MeshGroup *>(_body->_groups)[index];
+	E3d::MeshGroup *group = &((E3d::MeshGroup *)_body->_groups)[index];
 
 	group->firstIndexOffset = 6 * firstFace;
 	group->faceCount = faceCountIn;
@@ -2674,7 +2674,7 @@ Layer::Layer(void *layerObject, int layerKind, ZeroComicoEngine *engine) {
 	_frameCountdown = 0;
 
 	if (layerKind == 1) {
-		E3d::Texture *texture = static_cast<E3d::Material *>(layerObject)->_texture;
+		E3d::Texture *texture = ((E3d::Material *)layerObject)->_texture;
 
 		if (texture) {
 			_width = texture->_width;
@@ -2683,7 +2683,7 @@ Layer::Layer(void *layerObject, int layerKind, ZeroComicoEngine *engine) {
 			_bytesPerPixel = texture->_pixelFormat._bytesPerPixel;
 		}
 	} else if (layerKind == 3) {
-		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(layerObject);
+		E3d::Pixmap *pixmap = (E3d::Pixmap *)layerObject;
 
 		_width = pixmap->_width;
 		_height = pixmap->_height;
@@ -2694,7 +2694,7 @@ Layer::Layer(void *layerObject, int layerKind, ZeroComicoEngine *engine) {
 
 void Layer::refreshSize() {
 	if (_kind == 3) {
-		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(_object);
+		E3d::Pixmap *pixmap = (E3d::Pixmap *)_object;
 
 		_width = pixmap->_width;
 		_height = pixmap->_height;
@@ -2705,13 +2705,13 @@ void Layer::refreshSize() {
 void *Layer::lock() {
 	if (_kind != 1) {
 		if (_kind == 3) {
-			static_cast<E3d::Pixmap *>(_object)->getBuffer(0, -1);
+			((E3d::Pixmap *)_object)->getBuffer(0, -1);
 		}
 
 		return nullptr;
 	}
 
-	E3d::Texture *texture = static_cast<E3d::Material *>(_object)->_texture;
+	E3d::Texture *texture = ((E3d::Material *)_object)->_texture;
 
 	if (!texture) {
 		return nullptr;
@@ -2722,7 +2722,7 @@ void *Layer::lock() {
 
 int Layer::unlock() {
 	if (_kind == 1) {
-		E3d::Texture *texture = static_cast<E3d::Material *>(_object)->_texture;
+		E3d::Texture *texture = ((E3d::Material *)_object)->_texture;
 
 		if (texture) {
 			texture->unlock(0);
@@ -2732,7 +2732,7 @@ int Layer::unlock() {
 	}
 
 	if (_kind == 3) {
-		return static_cast<E3d::Pixmap *>(_object)->unlock(0, -1) ? 1 : 0;
+		return ((E3d::Pixmap *)_object)->unlock(0, -1) ? 1 : 0;
 	}
 
 	return _kind - 3;
@@ -2745,7 +2745,7 @@ int Layer::setColor(int color, int overlay) {
 	float blue = (float)((double)(color & 0xFF) * 0.00392156862745098);
 
 	if (_kind == 1) {
-		E3d::Material *material = static_cast<E3d::Material *>(_object);
+		E3d::Material *material = (E3d::Material *)_object;
 
 		material->_diffuse._r = red;
 		material->_diffuse._g = green;
@@ -2755,7 +2755,7 @@ int Layer::setColor(int color, int overlay) {
 	}
 
 	if (_kind == 3) {
-		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(_object);
+		E3d::Pixmap *pixmap = (E3d::Pixmap *)_object;
 
 		if (overlay) {
 			E3d::FontContext *context = pixmap->_fontContext;
@@ -2807,7 +2807,7 @@ E3d::FlcPlayer *Layer::loadTexture(const char *fileName, int loop, int delay) {
 	E3d::Texture *texture = nullptr;
 
 	if (_kind == 1) {
-		texture = static_cast<E3d::Material *>(_object)->_texture;
+		texture = ((E3d::Material *)_object)->_texture;
 	}
 
 	if (texture) {
@@ -2836,7 +2836,7 @@ int Layer::tick() {
 		int countdown = _frameCountdown;
 
 		if (countdown <= 0) {
-			uint8 *buffer = static_cast<uint8 *>(lock());
+			uint8 *buffer = (uint8 *)lock();
 
 			FlcPlayer::nextFrame(_player, buffer);
 			unlock();
@@ -2848,7 +2848,7 @@ int Layer::tick() {
 			if (remaining <= 0) {
 				_frameCountdown = _frameDelay;
 
-				uint8 *buffer = static_cast<uint8 *>(lock());
+				uint8 *buffer = (uint8 *)lock();
 
 				FlcPlayer::nextFrame(_player, buffer);
 				unlock();
@@ -2861,7 +2861,7 @@ int Layer::tick() {
 
 int Layer::savePixmap(const char *fileName) {
 	if (_kind == 3) {
-		return _engine->_lucifer->_api->savePixmap(static_cast<E3d::Pixmap *>(_object), fileName) ? 1 : 0;
+		return _engine->_lucifer->_api->savePixmap((E3d::Pixmap *)_object, fileName) ? 1 : 0;
 	}
 
 	return 0;
@@ -2869,7 +2869,7 @@ int Layer::savePixmap(const char *fileName) {
 
 int Layer::loadPixmap(const char *fileName) {
 	if (_kind == 3) {
-		return _engine->_lucifer->_api->loadPixmap(static_cast<E3d::Pixmap *>(_object), fileName) ? 1 : 0;
+		return _engine->_lucifer->_api->loadPixmap((E3d::Pixmap *)_object, fileName) ? 1 : 0;
 	}
 
 	return 0;
@@ -2879,16 +2879,16 @@ void Layer::copyFrom(Layer *source) {
 	if (_kind == 3 && source->_kind == 3) {
 		float rect[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
 
-		_engine->_lucifer->_api->stretchPixmap(static_cast<E3d::Pixmap *>(source->_object), static_cast<E3d::Pixmap *>(_object), rect);
+		_engine->_lucifer->_api->stretchPixmap((E3d::Pixmap *)source->_object, (E3d::Pixmap *)_object, rect);
 
 		return;
 	}
 
 	if (_width == source->_width && _height == source->_height && _bytesPerPixel == source->_bytesPerPixel) {
-		uint8 *destinationRow = static_cast<uint8 *>(lock());
+		uint8 *destinationRow = (uint8 *)lock();
 
 		if (destinationRow) {
-			uint8 *sourceRow = static_cast<uint8 *>(source->lock());
+			uint8 *sourceRow = (uint8 *)source->lock();
 
 			if (sourceRow) {
 				for (int y = 0; y < _height; y++) {
@@ -2909,7 +2909,7 @@ void Layer::copyFrom(Layer *source) {
 int Layer::setState(int which, int value) {
 	if (_kind == 1) {
 		if (which == 1) {
-			E3d::Texture *texture = static_cast<E3d::Material *>(_object)->_texture;
+			E3d::Texture *texture = ((E3d::Material *)_object)->_texture;
 
 			if (texture->_subTextures) {
 				return _engine->_lucifer->_api->setTextureFrame(texture, value);
@@ -2921,7 +2921,7 @@ int Layer::setState(int which, int value) {
 
 	if (_kind == 3) {
 		if (!which) {
-			E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(_object);
+			E3d::Pixmap *pixmap = (E3d::Pixmap *)_object;
 
 			pixmap->_flags = pixmap->_flags & 0xFFFFFFBF | ((value == 0) << 6);
 
@@ -2943,7 +2943,7 @@ bool Layer::setFont(const char *fontName, float scaleX, float scaleY) {
 		return false;
 	}
 
-	E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(_object);
+	E3d::Pixmap *pixmap = (E3d::Pixmap *)_object;
 
 	if (!pixmap->_fontContext) {
 		api->initTextContext(pixmap, _font);
@@ -2969,7 +2969,7 @@ int Layer::fillRect(float x0, float y0, float x1, float y1) {
 		rect[2] = x1 * 0.0099999998f;
 		rect[3] = y1 * 0.0099999998f;
 
-		return _engine->_lucifer->_api->clearPixmapRect(static_cast<E3d::Pixmap *>(_object), rect);
+		return _engine->_lucifer->_api->clearPixmapRect((E3d::Pixmap *)_object, rect);
 	}
 
 	return 0;
@@ -2977,7 +2977,7 @@ int Layer::fillRect(float x0, float y0, float x1, float y1) {
 
 int Layer::draw() {
 	if (_kind == 3) {
-		return _engine->_lucifer->_api->drawPixmap(static_cast<E3d::Pixmap *>(_object), _engine->_lucifer->_currentScene->_e3dScene);
+		return _engine->_lucifer->_api->drawPixmap((E3d::Pixmap *)_object, _engine->_lucifer->_currentScene->_e3dScene);
 	}
 
 	return 0;
@@ -2993,7 +2993,7 @@ double Layer::printfColored(Layer *layer, float x, float y, int color, const cha
 
 	if (layer->_kind == 3) {
 		E3d::Font *textFont = layer->_font;
-		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(layer->_object);
+		E3d::Pixmap *pixmap = (E3d::Pixmap *)layer->_object;
 
 		if (textFont) {
 			if (!pixmap->_fontContext) {
@@ -3022,7 +3022,7 @@ void Layer::printfAt(Layer *layer, float *x, float *y, const char *format, ...) 
 
 	if (layer->_kind == 3) {
 		E3d::Font *textFont = layer->_font;
-		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(layer->_object);
+		E3d::Pixmap *pixmap = (E3d::Pixmap *)layer->_object;
 
 		if (textFont) {
 			if (!pixmap->_fontContext) {
@@ -3041,7 +3041,7 @@ void Layer::printfAt(Layer *layer, float *x, float *y, const char *format, ...) 
 
 void Layer::setOrigin(float x, float y) {
 	if (_kind == 3) {
-		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(_object);
+		E3d::Pixmap *pixmap = (E3d::Pixmap *)_object;
 
 		if ((pixmap->_flags & 0x80) != 0) {
 			pixmap->layer.rectA._x = (float)((double)x * 0.01);
@@ -3052,7 +3052,7 @@ void Layer::setOrigin(float x, float y) {
 
 void Layer::setRect(char style, float x0, float y0, float x1, float y1) {
 	if (_kind == 3) {
-		E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(_object);
+		E3d::Pixmap *pixmap = (E3d::Pixmap *)_object;
 
 		if ((pixmap->_flags & 0x80) != 0) {
 			pixmap->layer.rectA._x = (float)((double)x0 * 0.01);
@@ -3171,7 +3171,7 @@ int Scene::load() {
 		E3d::ObjectNode *node = _e3dScene->_bodies.head;
 
 		while (node) {
-			Entity *entity = new Entity(static_cast<E3d::Body *>(node), &_entities, _engine);
+			Entity *entity = new Entity((E3d::Body *)node, &_entities, _engine);
 
 			_entities.add(entity);
 			node = node->_nextLink;
@@ -3270,7 +3270,7 @@ int Scene::resetTransient() {
 	E3d::ObjectNode *node = _e3dScene->_lights.head;
 
 	while (node) {
-		static_cast<E3d::Light *>(node)->_flags |= 2;
+		((E3d::Light *)node)->_flags |= 2;
 		node = node->_nextLink;
 	}
 
@@ -3315,17 +3315,17 @@ int Scene::show(Entity *entity, char alreadyShown) {
 	}
 
 	while (node) {
-		E3d::BodyPart *part = static_cast<E3d::BodyPart *>(node);
+		E3d::BodyPart *part = (E3d::BodyPart *)node;
 
 		if (part->_kindTag == E3d::kTagMesh) {
-			E3d::Mesh *mesh = static_cast<E3d::Mesh *>(part->_object);
+			E3d::Mesh *mesh = (E3d::Mesh *)part->_object;
 
 			if (!_shownBodies.find(mesh) && !_shownBodies.addUnique(mesh)) {
 				return _engine->_debugLog->logError("\n\nERROR NELLA ADDSINGLE\n\n");
 			}
 
 			if ((mesh->_flags & kMeshFlagSkinBone) != 0) {
-				mesh = static_cast<E3d::SkinBone *>(mesh->_attachment)->_flesh;
+				mesh = ((E3d::SkinBone *)mesh->_attachment)->_flesh;
 			}
 
 			if (!_shownBodies.find(mesh) && !_shownBodies.addUnique(mesh)) {
@@ -3334,7 +3334,7 @@ int Scene::show(Entity *entity, char alreadyShown) {
 		}
 
 		if (part->_kindTag == E3d::kTagLight) {
-			static_cast<E3d::Light *>(part->_object)->_flags &= ~2u;
+			((E3d::Light *)part->_object)->_flags &= ~2u;
 		}
 
 		node = part->_nextLink;
@@ -3380,7 +3380,7 @@ int Scene::hide(Entity *entity) {
 
 		for (E3d::NodeListEntry *entry = copy._head; entry; entry = entry->next) {
 			if (entry->item != entity->_dllObject) {
-				Entity *shown = _entities.find(static_cast<E3d::ObjectNode *>(entry->item)->_name);
+				Entity *shown = _entities.find(((E3d::ObjectNode *)entry->item)->_name);
 
 				show(shown, 1);
 			}
@@ -3508,7 +3508,7 @@ void Scene::setCamera(Entity *entity) {
 
 	while (node) {
 		if (scumm_stricmp(entityName, node->_name) == 0) {
-			camera = static_cast<E3d::Camera *>(node);
+			camera = (E3d::Camera *)node;
 			break;
 		}
 
@@ -3519,10 +3519,10 @@ void Scene::setCamera(Entity *entity) {
 		E3d::ObjectNode *partNode = entity->_dllObject->_parts.head;
 
 		while (partNode) {
-			E3d::BodyPart *part = static_cast<E3d::BodyPart *>(partNode);
+			E3d::BodyPart *part = (E3d::BodyPart *)partNode;
 
 			if (part->_kindTag == E3d::kTagCamera) {
-				camera = static_cast<E3d::Camera *>(part->_object);
+				camera = (E3d::Camera *)part->_object;
 			}
 
 			partNode = part->_nextLink;
@@ -3551,11 +3551,11 @@ E3d::ParticleSystem *Scene::findParticlesByName(const char *particleName) {
 		}
 	}
 
-	return static_cast<E3d::ParticleSystem *>(node);
+	return (E3d::ParticleSystem *)node;
 }
 
 E3d::Vec3 *Scene::findPhysicsForce(const char *forceName) {
-	E3d::Force *force = static_cast<E3d::Force *>(_e3dScene->_physicsEnv->_forces.find(forceName, E3d::kListString));
+	E3d::Force *force = (E3d::Force *)_e3dScene->_physicsEnv->_forces.find(forceName, E3d::kListString);
 
 	if (force) {
 		return &force->_position;
@@ -3760,7 +3760,7 @@ int Scene::getBodySizes(const char *meshName, int *vertices, int *triangles, int
 		}
 	}
 
-	E3d::Mesh *mesh = static_cast<E3d::Mesh *>(node);
+	E3d::Mesh *mesh = (E3d::Mesh *)node;
 
 	if (vertices) {
 		*vertices = mesh->_vertexCount;
@@ -3792,7 +3792,7 @@ BodyHandle *Scene::wrapBody(const char *meshName) {
 		}
 	}
 
-	E3d::Mesh *mesh = static_cast<E3d::Mesh *>(node);
+	E3d::Mesh *mesh = (E3d::Mesh *)node;
 
 	_entities.beginIterate(0, 0);
 

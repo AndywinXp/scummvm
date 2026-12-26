@@ -276,7 +276,7 @@ DeviceRecord *DeviceList::getRecords(int *count) {
 			}
 
 			written++;
-			_deviceRecordTable[i] = *static_cast<DeviceRecord *>(item[1]);
+			_deviceRecordTable[i] = *(DeviceRecord *)item[1];
 		}
 	}
 
@@ -382,8 +382,8 @@ DisplayModeRecord *DeviceList::findMode(int width, int height, int bits) {
 }
 
 int DeviceList::compareModes(const void *left, const void *right) {
-	const DisplayModeRecord *first = static_cast<const DisplayModeRecord *>(left);
-	const DisplayModeRecord *second = static_cast<const DisplayModeRecord *>(right);
+	const DisplayModeRecord *first = (const DisplayModeRecord *)left;
+	const DisplayModeRecord *second = (const DisplayModeRecord *)right;
 
 	if (first->width < second->width) {
 		return -1;
@@ -865,7 +865,7 @@ int DisplayFramework::getSurfaceInfoEx(void *surface, PixelFormat *format, int *
 		return 0;
 	}
 
-	static_cast<HwDevice *>(surface)->getBackBufferInfo(&surfaceWidth, &surfaceHeight, &surfacePitch, descriptor);
+	((HwDevice *)surface)->getBackBufferInfo(&surfaceWidth, &surfaceHeight, &surfacePitch, descriptor);
 
 	if (width) {
 		*width = surfaceWidth;

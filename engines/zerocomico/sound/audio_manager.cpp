@@ -151,10 +151,10 @@ Sound *AudioManager::findSample(const char *name, int second) {
 	const char *baseName = paths->getFileName(path);
 
 	if (second) {
-		return static_cast<Sound *>(_samplesSecond.find(baseName));
+		return (Sound *)_samplesSecond.find(baseName);
 	}
 
-	return static_cast<Sound *>(_samples.find(baseName));
+	return (Sound *)_samples.find(baseName);
 }
 
 int AudioManager::unloadSample(const char *name, int second) {
@@ -236,9 +236,9 @@ int AudioManager::saveState(Common::WriteStream *stream) {
 	char buffer[kPathBufferSize];
 
 	for (NamedNode *roomNode = _engine->_world._rooms._first; roomNode; roomNode = roomNode->_next) {
-		Room *room = static_cast<Room *>(roomNode);
+		Room *room = (Room *)roomNode;
 		for (NamedNode *soundNode = room->_soundSet._envSounds._first; soundNode; soundNode = soundNode->_next) {
-			if (!static_cast<EnvSound *>(soundNode)->_enabled) {
+			if (!((EnvSound *)soundNode)->_enabled) {
 				stream->writeString(Common::String::format("esnd_off: %s %s\n", room->_name, soundNode->_name));
 			}
 		}
@@ -281,8 +281,8 @@ int AudioManager::loadState(TextStream *stream) {
 	musicName[0] = 0;
 
 	for (NamedNode *roomNode = world->_rooms._first; roomNode; roomNode = roomNode->_next) {
-		for (NamedNode *soundNode = static_cast<Room *>(roomNode)->_soundSet._envSounds._first; soundNode; soundNode = soundNode->_next) {
-			static_cast<EnvSound *>(soundNode)->_enabled = 1;
+		for (NamedNode *soundNode = ((Room *)roomNode)->_soundSet._envSounds._first; soundNode; soundNode = soundNode->_next) {
+			((EnvSound *)soundNode)->_enabled = 1;
 		}
 	}
 
@@ -298,7 +298,7 @@ int AudioManager::loadState(TextStream *stream) {
 				return _engine->_debugLog->logError("Errore nel parsing %d", result);
 			}
 
-			Room *room = static_cast<Room *>(world->_rooms.find(roomName));
+			Room *room = (Room *)world->_rooms.find(roomName);
 			if (room) {
 				EnvSound *envSound = room->_soundSet.findEnvSound(soundName);
 				if (envSound) {
@@ -322,7 +322,7 @@ int AudioManager::loadState(TextStream *stream) {
 		}
 	}
 
-	Room *current = static_cast<Room *>(world->_rooms.find(setName));
+	Room *current = (Room *)world->_rooms.find(setName);
 	if (current) {
 		_currentEnvSoundSet = nullptr;
 		current->_soundSet.activate();
@@ -377,16 +377,16 @@ void AudioManager::reset() {
 
 	_engine->_debugLog->logError("AUDIO REF COUNTER PRIMA DELLA DISTRUZIONE: %d", _loadedSampleCount);
 
-	for (Sound *current = static_cast<Sound *>(_samples._first); current; current = next) {
-		next = static_cast<Sound *>(current->_next);
+	for (Sound *current = (Sound *)_samples._first; current; current = next) {
+		next = (Sound *)current->_next;
 		current->unload();
 		delete current;
 	}
 
 	_samples.clear();
 
-	for (Sound *current = static_cast<Sound *>(_samplesSecond._first); current; current = next) {
-		next = static_cast<Sound *>(current->_next);
+	for (Sound *current = (Sound *)_samplesSecond._first; current; current = next) {
+		next = (Sound *)current->_next;
 		current->unload();
 		delete current;
 	}

@@ -150,7 +150,7 @@ static void copyHeaderField(char *destination, size_t size, const char *source, 
 
 void World::refreshCharacterPositions() {
 	for (NamedNode *node = _characters._first; node; node = node->_next) {
-		Character *character = static_cast<Character *>(node);
+		Character *character = (Character *)node;
 		if (character->_animSet && character->_entity) {
 			Vec3 position;
 
@@ -421,7 +421,7 @@ int SaveGame::save(const char *fileName) {
 
 	bool complete = world->_currentCameraEntity && currentRoom->_spotCameraEntity;
 	for (NamedNode *node = world->_rooms._first; node && complete; node = node->_next) {
-		complete = static_cast<Room *>(node)->_cameraEntity != nullptr;
+		complete = ((Room *)node)->_cameraEntity != nullptr;
 	}
 
 	if (!complete) {
@@ -477,7 +477,7 @@ int SaveGame::save(const char *fileName) {
 	writeNewline();
 
 	for (NamedNode *node = world->_characters._first; node; node = node->_next) {
-		Character *character = static_cast<Character *>(node);
+		Character *character = (Character *)node;
 		int32 flagsValue = (int32)character->_flags;
 
 		writeToken("CharacterState:");
@@ -504,9 +504,9 @@ int SaveGame::save(const char *fileName) {
 	}
 
 	for (NamedNode *characterNode = world->_characters._first; characterNode; characterNode = characterNode->_next) {
-		Character *character = static_cast<Character *>(characterNode);
+		Character *character = (Character *)characterNode;
 		for (NamedNode *objectNode = character->_objects._first; objectNode; objectNode = objectNode->_next) {
-			GameObject *object = static_cast<GameObject *>(objectNode);
+			GameObject *object = (GameObject *)objectNode;
 			int32 objectFlags = (int32)object->_flags;
 
 			writeToken("Obj:");
@@ -519,11 +519,11 @@ int SaveGame::save(const char *fileName) {
 	}
 
 	for (NamedNode *characterNode = world->_characters._first; characterNode; characterNode = characterNode->_next) {
-		Character *character = static_cast<Character *>(characterNode);
+		Character *character = (Character *)characterNode;
 		for (NamedNode *dialogNode = character->_dialogs._first; dialogNode; dialogNode = dialogNode->_next) {
-			Dialog *dialog = static_cast<Dialog *>(dialogNode);
+			Dialog *dialog = (Dialog *)dialogNode;
 			for (NamedNode *answerNode = dialog->_answers._first; answerNode; answerNode = answerNode->_next) {
-				DialogAnswer *answer = static_cast<DialogAnswer *>(answerNode);
+				DialogAnswer *answer = (DialogAnswer *)answerNode;
 
 				writeToken("Dial:");
 				writeToken(character->_name);
@@ -536,7 +536,7 @@ int SaveGame::save(const char *fileName) {
 	}
 
 	for (NamedNode *node = world->_characters._first; node; node = node->_next) {
-		Character *character = static_cast<Character *>(node);
+		Character *character = (Character *)node;
 		if (character->_interfaceObject) {
 			for (int i = 0; i < character->_inventory._itemCount; ++i) {
 				GameObject *item = character->_inventory._items[i];
@@ -553,7 +553,7 @@ int SaveGame::save(const char *fileName) {
 	}
 
 	for (NamedNode *node = world->_characters._first; node; node = node->_next) {
-		Character *character = static_cast<Character *>(node);
+		Character *character = (Character *)node;
 		Interface *interfaceObject = character->_interfaceObject;
 		if (interfaceObject) {
 			writeToken("Interface:");
@@ -568,7 +568,7 @@ int SaveGame::save(const char *fileName) {
 	}
 
 	for (NamedNode *node = world->_rooms._first; node; node = node->_next) {
-		Room *room = static_cast<Room *>(node);
+		Room *room = (Room *)node;
 		if (room->_currentMap) {
 			int32 mapIndex = (int32)(room->_currentMap - room->_maps);
 
@@ -580,7 +580,7 @@ int SaveGame::save(const char *fileName) {
 	}
 
 	for (NamedNode *node = world->_rooms._first; node; node = node->_next) {
-		Room *room = static_cast<Room *>(node);
+		Room *room = (Room *)node;
 
 		writeToken("BackgroundSet:");
 		writeToken(room->_name);
@@ -602,9 +602,9 @@ int SaveGame::save(const char *fileName) {
 	}
 
 	for (NamedNode *roomNode = world->_rooms._first; roomNode; roomNode = roomNode->_next) {
-		Room *room = static_cast<Room *>(roomNode);
+		Room *room = (Room *)roomNode;
 		for (NamedNode *portalNode = room->_portals._first; portalNode; portalNode = portalNode->_next) {
-			Portal *portal = static_cast<Portal *>(portalNode);
+			Portal *portal = (Portal *)portalNode;
 
 			writeToken("PortalSet:");
 			writeToken(room->_name);
@@ -651,13 +651,13 @@ int SaveGame::save(const char *fileName) {
 		if (scumm_stricmp(prefix, "if_") != 0) {
 			writeToken("Var:");
 			writeToken(node->_name);
-			writeFloats(&static_cast<ScriptVariable *>(node)->_value, 1);
+			writeFloats(&((ScriptVariable *)node)->_value, 1);
 			writeNewline();
 		}
 	}
 
 	for (NamedNode *node = world->_arrays._first; node; node = node->_next) {
-		ScriptArray *array = static_cast<ScriptArray *>(node);
+		ScriptArray *array = (ScriptArray *)node;
 		int32 elementCount = array->_count;
 
 		writeToken("Array:");
@@ -754,7 +754,7 @@ int SaveGame::save(const char *fileName) {
 	writeNewline();
 
 	for (NamedNode *node = world->_characters._first; node; node = node->_next) {
-		Character *character = static_cast<Character *>(node);
+		Character *character = (Character *)node;
 
 		writeToken("CharacterY:");
 		writeToken(character->_name);
@@ -956,7 +956,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 				continue;
 			}
 
-			Room *room = static_cast<Room *>(world->_rooms.find(name));
+			Room *room = (Room *)world->_rooms.find(name);
 			if (!room) {
 				game->_debugLog->logError("Non trovo la room %s per caricare gioco", name);
 			} else {
@@ -999,7 +999,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 				continue;
 			}
 
-			Room *room = static_cast<Room *>(world->_rooms.find(name));
+			Room *room = (Room *)world->_rooms.find(name);
 			if (!room) {
 				game->_debugLog->logError("Non trovo la room %s per caricare gioco", name);
 			}
@@ -1012,7 +1012,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 			Portal *portal = nullptr;
 
 			if (room) {
-				portal = static_cast<Portal *>(room->_portals.find(name));
+				portal = (Portal *)room->_portals.find(name);
 				if (!portal) {
 					game->_debugLog->logError("Non trovo il portale %s nella room %s per caricare il gioco", name, room->_name);
 				}
@@ -1087,7 +1087,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 			game->_audioManager->loadState(&stream);
 		} else if (scumm_stricmp(token, "GmmeSaveGameFile") == 0) {
 			for (NamedNode *node = world->_characters._first; node; node = node->_next) {
-				Character *character = static_cast<Character *>(node);
+				Character *character = (Character *)node;
 				if (character->_interfaceObject) {
 					character->_inventory._itemCount = 0;
 					character->_inventory._selectedCount = 0;
@@ -1100,14 +1100,14 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 				continue;
 			}
 
-			Character *character = static_cast<Character *>(world->_characters.find(name));
+			Character *character = (Character *)world->_characters.find(name);
 
 			if (!readToken(&stream, name)) {
 				failed = true;
 				continue;
 			}
 
-			Room *room = static_cast<Room *>(world->_rooms.find(name));
+			Room *room = (Room *)world->_rooms.find(name);
 			Vec3 position;
 			Matrix3 matrix;
 			bool placed = character && room && character->_entity;
@@ -1145,7 +1145,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 				continue;
 			}
 
-			Character *character = static_cast<Character *>(world->_characters.find(name));
+			Character *character = (Character *)world->_characters.find(name);
 			float value = 0.0f;
 
 			stream.readFloat(&value, 0);
@@ -1165,7 +1165,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 				continue;
 			}
 
-			Character *character = static_cast<Character *>(world->_characters.find(name));
+			Character *character = (Character *)world->_characters.find(name);
 			if (!character) {
 				warning("SaveGame::load(): a CharacterState record names the missing character %s", name);
 			}
@@ -1176,7 +1176,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 			}
 
 			if (character && scumm_stricmp(name, "none") != 0) {
-				AnimSet *animSet = static_cast<AnimSet *>(character->_animSets.find(name));
+				AnimSet *animSet = (AnimSet *)character->_animSets.find(name);
 				if (animSet && animSet != character->_animSet) {
 					character->_lastStepKey = -1;
 					character->_entity->setStateFlag(1, 1);
@@ -1198,7 +1198,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 			}
 
 			if (scumm_stricmp(name, "none") != 0) {
-				Room *room = static_cast<Room *>(world->_rooms.find(name));
+				Room *room = (Room *)world->_rooms.find(name);
 				if (!room) {
 					game->_debugLog->logError("Non trovo la stanza %s per caricare gioco", name);
 				}
@@ -1263,7 +1263,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 				continue;
 			}
 
-			Character *character = static_cast<Character *>(world->_characters.find(name));
+			Character *character = (Character *)world->_characters.find(name);
 			if (!character) {
 				game->_debugLog->logError("Non trovo il character %s per caricare gioco", name);
 			} else {
@@ -1290,7 +1290,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 				continue;
 			}
 
-			Character *character = static_cast<Character *>(world->_characters.find(name));
+			Character *character = (Character *)world->_characters.find(name);
 			if (!character) {
 				game->_debugLog->logError("Non trovo il character %s per caricare gioco", name);
 			} else {
@@ -1374,7 +1374,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 				continue;
 			}
 
-			Character *character = static_cast<Character *>(world->_characters.find(name));
+			Character *character = (Character *)world->_characters.find(name);
 			if (!character) {
 				game->_debugLog->logError("Non trovo il character %s per caricare gioco", name);
 			} else {
@@ -1383,7 +1383,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 					continue;
 				}
 
-				Dialog *dialog = static_cast<Dialog *>(character->_dialogs.find(name));
+				Dialog *dialog = (Dialog *)character->_dialogs.find(name);
 				if (!dialog) {
 					game->_debugLog->logError("Cant Find dialog %s", name);
 				} else {
@@ -1392,7 +1392,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 						continue;
 					}
 
-					DialogAnswer *answer = static_cast<DialogAnswer *>(dialog->_answers.find(name));
+					DialogAnswer *answer = (DialogAnswer *)dialog->_answers.find(name);
 					if (!answer) {
 						game->_debugLog->logError("Cant find choise %s in dialog %s in character %s", name, dialog->_name, character->_name);
 					} else {
@@ -1409,7 +1409,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 				continue;
 			}
 
-			Character *character = static_cast<Character *>(world->_characters.find(name));
+			Character *character = (Character *)world->_characters.find(name);
 			if (!character) {
 				game->_debugLog->logError("Non trovo il character %s per caricare gioco", name);
 			} else {
@@ -1431,7 +1431,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 				continue;
 			}
 
-			Room *room = static_cast<Room *>(world->_rooms.find(name));
+			Room *room = (Room *)world->_rooms.find(name);
 			if (!room) {
 				game->_debugLog->logError("Non trovo la room %s per caricare gioco", name);
 			} else {
@@ -1451,7 +1451,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 				continue;
 			}
 
-			ScriptVariable *variable = static_cast<ScriptVariable *>(world->_variables.find(name));
+			ScriptVariable *variable = (ScriptVariable *)world->_variables.find(name);
 			float value = 0.0f;
 
 			stream.readFloat(&value, 0);
@@ -1466,7 +1466,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 				continue;
 			}
 
-			ScriptArray *array = static_cast<ScriptArray *>(world->_arrays.find(name));
+			ScriptArray *array = (ScriptArray *)world->_arrays.find(name);
 			int32 elementCount = 0;
 			float value = 0.0f;
 
@@ -1529,7 +1529,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 
 	if (world->_currentRoom) {
 		for (NamedNode *node = world->_currentRoom->_portals._first; node; node = node->_next) {
-			static_cast<Portal *>(node)->_crossed = 0;
+			((Portal *)node)->_crossed = 0;
 		}
 	}
 
@@ -1569,7 +1569,7 @@ int SaveGame::writeCompressed(uint32 size, const void *buffer, const char *fileN
 	}
 
 	JfxStream *encoder = new JfxStream();
-	uint32 written = encoder->writeFile(static_cast<const byte *>(buffer), size, size, file);
+	uint32 written = encoder->writeFile((const byte *)buffer, size, size, file);
 
 	delete encoder;
 	file->finalize();
@@ -1585,7 +1585,7 @@ bool SaveGame::saveSnapshot(Layer *layer, int slot) {
 		return false;
 	}
 
-	E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(layer->_object);
+	E3d::Pixmap *pixmap = (E3d::Pixmap *)layer->_object;
 	if (!pixmap->_format) {
 		warning("SaveGame::saveSnapshot(): the snapshot has no pixel format");
 
@@ -1598,7 +1598,7 @@ bool SaveGame::saveSnapshot(Layer *layer, int slot) {
 	uint32 width = pixmap->_width;
 	uint32 height = pixmap->_height;
 	uint32 pitch = pixmap->_pitch ? pixmap->_pitch : width * sourceFormat->_bytesPerPixel;
-	uint8 *pixels = static_cast<uint8 *>(pixmap->getBuffer(1, -1));
+	uint8 *pixels = (uint8 *)pixmap->getBuffer(1, -1);
 	if (!pixels) {
 		warning("SaveGame::saveSnapshot(): the snapshot has no pixel storage");
 
@@ -1681,7 +1681,7 @@ bool SaveGame::loadSnapshot(Layer *layer, int slot) {
 		return false;
 	}
 
-	E3d::Pixmap *pixmap = static_cast<E3d::Pixmap *>(layer->_object);
+	E3d::Pixmap *pixmap = (E3d::Pixmap *)layer->_object;
 	if (!pixmap->_format || !pixmap->_width || !pixmap->_height) {
 		return false;
 	}
@@ -1701,7 +1701,7 @@ bool SaveGame::loadSnapshot(Layer *layer, int slot) {
 	}
 
 	Graphics::Surface *converted = decoder.getSurface()->convertTo(Graphics::PixelFormat(4, 8, 8, 8, 8, 16, 8, 0, 24));
-	uint8 *pixels = static_cast<uint8 *>(pixmap->getBuffer(0, -1));
+	uint8 *pixels = (uint8 *)pixmap->getBuffer(0, -1);
 	if (!pixels) {
 		converted->free();
 		delete converted;
@@ -1712,7 +1712,7 @@ bool SaveGame::loadSnapshot(Layer *layer, int slot) {
 	uint32 pitch = pixmap->_pitch ? pixmap->_pitch : pixmap->_width * destinationFormat->_bytesPerPixel;
 
 	for (uint32 row = 0; row < pixmap->_height; ++row) {
-		const uint32 *sourceRow = static_cast<const uint32 *>(converted->getBasePtr(0, (int)((uint64)row * converted->h / pixmap->_height)));
+		const uint32 *sourceRow = (const uint32 *)converted->getBasePtr(0, (int)((uint64)row * converted->h / pixmap->_height));
 		for (uint32 column = 0; column < pixmap->_width; ++column) {
 			uint8 alpha;
 			uint8 red;

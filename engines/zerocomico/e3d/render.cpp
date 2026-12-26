@@ -53,13 +53,13 @@ TextureEffect *E3dApi::findTextureEffect(int index) {
 	}
 
 	if (_textureEffects.indexTable) {
-		return static_cast<TextureEffect *>(_textureEffects.indexTable[position]);
+		return (TextureEffect *)_textureEffects.indexTable[position];
 	}
 
-	TextureEffect *effect = static_cast<TextureEffect *>(_textureEffects.head);
+	TextureEffect *effect = (TextureEffect *)_textureEffects.head;
 
 	for (int32 i = 0; effect && i != position; i++) {
-		effect = static_cast<TextureEffect *>(effect->_nextLink);
+		effect = (TextureEffect *)effect->_nextLink;
 	}
 
 	return effect;
@@ -149,11 +149,11 @@ Texture *RenderTexture::clone(int flag) {
 }
 
 void *RenderTexture::lock(int flag) {
-	return _api->_displayFramework.lockSurface(static_cast<HwTexture *>(_surface), flag);
+	return _api->_displayFramework.lockSurface((HwTexture *)_surface, flag);
 }
 
 void RenderTexture::unlock(int flag) {
-	_api->_displayFramework.unlockSurface(static_cast<HwTexture *>(_surface));
+	_api->_displayFramework.unlockSurface((HwTexture *)_surface);
 }
 
 void RenderTexture::release() {
@@ -169,7 +169,7 @@ void RenderTexture::release() {
 	}
 
 	if (_surface) {
-		delete static_cast<HwTexture *>(_surface);
+		delete (HwTexture *)_surface;
 	}
 
 	ObjectList *list = &_api->_textures;
@@ -207,7 +207,7 @@ int RenderTexture::applyColorKey() {
 	uint32 low = (uint32)(((int64)_colorKeyLow._b) | ((((int64)_colorKeyLow._g) | ((uint32)(int64)_colorKeyLow._r << 8)) << 8));
 	uint32 high = (uint32)(((int64)_colorKeyHigh._b) | ((((int64)_colorKeyHigh._g) | ((uint32)(int64)_colorKeyHigh._r << 8)) << 8));
 
-	static_cast<HwTexture *>(_surface)->setColorKey(low, high);
+	((HwTexture *)_surface)->setColorKey(low, high);
 	return 0;
 }
 
@@ -384,7 +384,7 @@ int RenderInterface::prepare(Scene *scene) {
 	globals->triangleCapacity = 0;
 
 	for (ObjectNode *node = scene->_meshes.head; node; node = node->_nextLink) {
-		Mesh *mesh = static_cast<Mesh *>(node);
+		Mesh *mesh = (Mesh *)node;
 
 		if (maxVertices < mesh->_vertexCount) {
 			maxVertices = mesh->_vertexCount;
@@ -403,7 +403,7 @@ int RenderInterface::prepare(Scene *scene) {
 		free(globals->vertexBuffer);
 	}
 
-	globals->vertexBuffer = static_cast<HwVertex *>(malloc(sizeof(HwVertex) * (size_t)globals->vertexCapacity));
+	globals->vertexBuffer = (HwVertex *)malloc(sizeof(HwVertex) * (size_t)globals->vertexCapacity);
 
 	if (!globals->vertexBuffer) {
 		return _api->_debugLog.error("Error Allocating VertexBuffer DATA");
@@ -415,7 +415,7 @@ int RenderInterface::prepare(Scene *scene) {
 		free(globals->vertexBufferS);
 	}
 
-	globals->vertexBufferS = static_cast<uint8 *>(malloc(36 * (size_t)globals->vertexCapacity));
+	globals->vertexBufferS = (uint8 *)malloc(36 * (size_t)globals->vertexCapacity);
 
 	if (!globals->vertexBufferS) {
 		return _api->_debugLog.error("Error Allocating VertexBuffer_S DATA");
@@ -427,7 +427,7 @@ int RenderInterface::prepare(Scene *scene) {
 		free(globals->triangleBuffer);
 	}
 
-	globals->triangleBuffer = static_cast<uint8 *>(malloc(6 * (size_t)globals->triangleCapacity));
+	globals->triangleBuffer = (uint8 *)malloc(6 * (size_t)globals->triangleCapacity);
 
 	if (!globals->triangleBuffer) {
 		return _api->_debugLog.error("Error Allocating TriangleBuffer DATA");
@@ -647,7 +647,7 @@ int RenderInterface::endDefineMaterials(Scene *scene) {
 	}
 
 	for (ObjectNode *node = _materials.head; node; node = node->_nextLink) {
-		RenderMaterial *material = static_cast<RenderMaterial *>(node);
+		RenderMaterial *material = (RenderMaterial *)node;
 
 		if (_api->_verboseLogging) {
 			_api->_debugLog.error("dx_Working on: %s .%d %d...............", material->_name, material->_flagsD, material->_flagsC);
@@ -670,7 +670,7 @@ int RenderInterface::endDefineMaterials(Scene *scene) {
 RenderTexture *RenderInterface::findTexture(const char *textureName) {
 	for (ObjectNode *node = _api->_textures.head; node; node = node->_nextLink) {
 		if (!scumm_stricmp(textureName, node->_name)) {
-			return static_cast<RenderTexture *>(node);
+			return (RenderTexture *)node;
 		}
 	}
 
@@ -791,7 +791,7 @@ int RenderInterface::initTexture(Scene *scene, RenderMaterial *material, RenderT
 
 	for (ObjectNode *node = _api->_textures.head; node; node = node->_nextLink) {
 		if (!scumm_stricmp(texture->_name, node->_name)) {
-			existing = static_cast<RenderTexture *>(node);
+			existing = (RenderTexture *)node;
 			break;
 		}
 	}
@@ -927,7 +927,7 @@ int RenderInterface::initTexture(Scene *scene, RenderMaterial *material, RenderT
 	}
 
 	if (!existing || existing == texture || (texture->_surface && (texture->_flags & 0x2000) != 0)) {
-		HwTexture *surface = static_cast<HwTexture *>(texture->_surface);
+		HwTexture *surface = (HwTexture *)texture->_surface;
 		bool created = false;
 
 		if (!surface || (texture->_flags & 0x2000) != 0) {
@@ -978,7 +978,7 @@ int RenderInterface::initTexture(Scene *scene, RenderMaterial *material, RenderT
 			}
 		}
 
-		if (!_api->_displayFramework.getSurfaceDesc(static_cast<HwTexture *>(texture->_surface), nullptr, nullptr, nullptr, &texture->_pitch, nullptr)) {
+		if (!_api->_displayFramework.getSurfaceDesc((HwTexture *)texture->_surface, nullptr, nullptr, nullptr, &texture->_pitch, nullptr)) {
 			if ((texel.format._flags & 1) != 0 && texel.format._palette) {
 				free(texel.format._palette);
 			}
@@ -989,7 +989,7 @@ int RenderInterface::initTexture(Scene *scene, RenderMaterial *material, RenderT
 		const char *textureName = texture->_name;
 
 		if (texture->_name[0] == 42) {
-			uint8 *pixels = _api->_displayFramework.lockSurface(static_cast<HwTexture *>(texture->_surface), 0);
+			uint8 *pixels = _api->_displayFramework.lockSurface((HwTexture *)texture->_surface, 0);
 
 			if (pixels) {
 				for (int i = 0; i < texture->_height; i++) {
@@ -998,13 +998,13 @@ int RenderInterface::initTexture(Scene *scene, RenderMaterial *material, RenderT
 				}
 			}
 
-			_api->_displayFramework.unlockSurface(static_cast<HwTexture *>(texture->_surface));
+			_api->_displayFramework.unlockSurface((HwTexture *)texture->_surface);
 
 			if (_api->_verboseLogging) {
 				_api->_debugLog.error("DX:Texture New,image cleaned");
 			}
 		} else {
-			uint8 *pixels = _api->_displayFramework.lockSurface(static_cast<HwTexture *>(texture->_surface), 0);
+			uint8 *pixels = _api->_displayFramework.lockSurface((HwTexture *)texture->_surface, 0);
 
 			if (!pixels) {
 				int result = _api->_debugLog.error("Cant Lock the texture");
@@ -1054,7 +1054,7 @@ int RenderInterface::initTexture(Scene *scene, RenderMaterial *material, RenderT
 				_api->_debugLog.warning("rem not used! copy %s final", textureName);
 			}
 
-			_api->_displayFramework.unlockSurface(static_cast<HwTexture *>(texture->_surface));
+			_api->_displayFramework.unlockSurface((HwTexture *)texture->_surface);
 		}
 
 		if (created) {
@@ -1148,7 +1148,7 @@ int RenderInterface::defineMaterial(RenderInterface *renderInterface, Scene *sce
 	int result = 1;
 
 	if (textureType == 2) {
-		result = renderInterface->setupTexture(scene, material, static_cast<RenderTexture *>(material->_texture));
+		result = renderInterface->setupTexture(scene, material, (RenderTexture *)material->_texture);
 	}
 
 	if (textureType != 2 || result != 0) {
@@ -1420,7 +1420,7 @@ uint32 RenderInterface::buildModeStrings(DeviceRecord *record, const AdapterReco
 	}
 
 	size_t entrySize = sizeof(char *) + 64;
-	uint8 *block = static_cast<uint8 *>(malloc(entrySize * (size_t)record->modeCount));
+	uint8 *block = (uint8 *)malloc(entrySize * (size_t)record->modeCount);
 
 	record->modeStrings = reinterpret_cast<char **>(block);
 
@@ -1459,7 +1459,7 @@ DeviceRecord **RenderInterface::queryDevices(int *count) {
 
 	_api->_deviceList.getDevices(&adapters, &adapterCount);
 
-	DeviceRecord **result = static_cast<DeviceRecord **>(malloc(16 * sizeof(DeviceRecord *)));
+	DeviceRecord **result = (DeviceRecord **)malloc(16 * sizeof(DeviceRecord *));
 
 	if (_api->_displayDevice) {
 		_context.queryCaps(_api->_displayDevice->_renderDevice);
@@ -1656,7 +1656,7 @@ int RenderMesh::allocate(int newVertexCount, int newFaceCount, int newGroupCount
 		return result;
 	}
 
-	_vertexBuffer = static_cast<HwScreenVertex *>(calloc((size_t)_vertexCount + 8, sizeof(HwScreenVertex)));
+	_vertexBuffer = (HwScreenVertex *)calloc((size_t)_vertexCount + 8, sizeof(HwScreenVertex));
 
 	if (_vertexBuffer) {
 		return result;
@@ -1684,7 +1684,7 @@ uint32 RenderMesh::transformVertices(Scene *scene, Camera *camera) {
 	}
 
 	if ((_flags & 0x10000) != 0) {
-		static_cast<Skin *>(_attachment)->updateNormals(scene, camera);
+		((Skin *)_attachment)->updateNormals(scene, camera);
 	}
 
 	if ((_flags & 0x100000) != 0) {
@@ -1747,7 +1747,7 @@ uint32 RenderMesh::transformVertices(Scene *scene, Camera *camera) {
 
 		translation = *_position.sub(&offset, eye);
 
-		if ((_flags & 0x40000) != 0 && _attachment && static_cast<MeshSprite *>(_attachment)->_useUvRect) {
+		if ((_flags & 0x40000) != 0 && _attachment && ((MeshSprite *)_attachment)->_useUvRect) {
 			direction = *camera->_target.sub(&temporary, eye);
 
 			float lengthSquaredValue = direction._y * direction._y + direction._z * direction._z + direction._x * direction._x;
@@ -1874,7 +1874,7 @@ Material *RenderInterfaceBase::findMaterial(const char *materialName) {
 
 	for (ObjectNode *node = _materials.head; node; node = node->_nextLink) {
 		if (!scumm_stricmp(materialName, node->_name)) {
-			return static_cast<Material *>(node);
+			return (Material *)node;
 		}
 	}
 
@@ -1967,7 +1967,7 @@ DisplayBase *RenderInterfaceBase::openFullscreen(void *windowHandle, int width, 
 }
 
 void *RenderTexture::copyHeader(void *destination) {
-	RenderTexture *target = static_cast<RenderTexture *>(destination);
+	RenderTexture *target = (RenderTexture *)destination;
 
 	target->_flags = _flags;
 	target->_path = _path;
@@ -2287,7 +2287,7 @@ void RenderContext::queryTexelFormats() {
 			texelFormatCallback(descriptor);
 		}
 
-		_texelFormats = static_cast<TexelFormat *>(malloc(sizeof(TexelFormat) * (size_t)_texelFormatCount));
+		_texelFormats = (TexelFormat *)malloc(sizeof(TexelFormat) * (size_t)_texelFormatCount);
 
 		if (!_texelFormats) {
 			_api->_debugLog.fatalError("Cant alloc tftable");
@@ -2431,7 +2431,7 @@ int RenderInterfaceBase::destroy() {
 
 	if (_animatedTextures) {
 		for (NodeListEntry *entry = _animatedTextures->_head; entry; entry = entry->next) {
-			Texture *texture = static_cast<Texture *>(entry->item);
+			Texture *texture = (Texture *)entry->item;
 
 			if (!texture) {
 				break;
@@ -2451,7 +2451,7 @@ int RenderInterfaceBase::destroy() {
 
 	while (node) {
 		ObjectNode *following = node->_nextLink;
-		Material *material = static_cast<Material *>(node);
+		Material *material = (Material *)node;
 
 		material->release();
 		delete material;
@@ -2464,7 +2464,7 @@ int RenderInterfaceBase::destroy() {
 
 	while (node) {
 		ObjectNode *following = node->_nextLink;
-		Texture *texture = static_cast<Texture *>(node);
+		Texture *texture = (Texture *)node;
 
 		texture->release();
 
@@ -2484,7 +2484,7 @@ int RenderInterfaceBase::destroy() {
 	while (node) {
 		ObjectNode *following = node->_nextLink;
 
-		delete static_cast<Pixmap *>(node);
+		delete (Pixmap *)node;
 		node = following;
 	}
 
@@ -2536,7 +2536,7 @@ int RenderInterfaceBase::setupTexture(Scene *scene, RenderMaterial *material, Re
 	SubTextures *subTextureList = texture->_subTextures;
 
 	if (subTextureList) {
-		RenderInterface *self = static_cast<RenderInterface *>(this);
+		RenderInterface *self = (RenderInterface *)this;
 
 		if (subTextureList->createSubTextures(self, scene, material, texture) < 0) {
 			subTextureList->freeSubTextures();
@@ -2621,7 +2621,7 @@ int RenderInterfaceBase::renderingPipeline(Scene *scene) {
 	scene->_activeMeshList->sort(-268195141, RenderInterfaceBase::compareMeshDepth);
 
 	for (NodeListEntry *entry = scene->_activeMeshList->_head; entry; entry = entry->next) {
-		Mesh *item = static_cast<Mesh *>(entry->item);
+		Mesh *item = (Mesh *)entry->item;
 
 		if (!item) {
 			break;
@@ -2661,10 +2661,10 @@ int RenderInterfaceBase::renderingPipeline(Scene *scene) {
 			if ((itemFlags & 0x800) != 0) {
 				item->collectSortedTriangles(&scene->_sortedTriangleCount, scene->_triangleBuffer);
 			} else {
-				MeshGroup *group = static_cast<MeshGroup *>(item->_groups);
+				MeshGroup *group = (MeshGroup *)item->_groups;
 
 				for (int j = 0; j < item->_groupCount; j++, group++) {
-					Material *material = static_cast<Material *>(materialTable[group->materialIndex]);
+					Material *material = (Material *)materialTable[group->materialIndex];
 
 					if (!material) {
 						warning("RenderInterfaceBase::renderingPipeline(): mesh %s uses an undefined material", item->_name);
@@ -2672,7 +2672,7 @@ int RenderInterfaceBase::renderingPipeline(Scene *scene) {
 					}
 
 					if ((material->_flagsB & 0x4000) != 0) {
-						void **deferred = static_cast<void **>(scene->_deferredGroupBuffer);
+						void **deferred = (void **)scene->_deferredGroupBuffer;
 
 						deferred[2 * scene->_deferredGroupCount + 1] = item;
 						deferred[2 * scene->_deferredGroupCount] = group;
@@ -2688,12 +2688,12 @@ int RenderInterfaceBase::renderingPipeline(Scene *scene) {
 	int32 deferredCount = scene->_deferredGroupCount;
 
 	if (deferredCount) {
-		void **deferred = static_cast<void **>(scene->_deferredGroupBuffer);
+		void **deferred = (void **)scene->_deferredGroupBuffer;
 
 		for (int32 k = deferredCount - 1; k >= 0; k--) {
-			MeshGroup *group = static_cast<MeshGroup *>(deferred[2 * k]);
-			Mesh *item = static_cast<Mesh *>(deferred[2 * k + 1]);
-			Material *material = static_cast<Material *>(materialTable[group->materialIndex]);
+			MeshGroup *group = (MeshGroup *)deferred[2 * k];
+			Mesh *item = (Mesh *)deferred[2 * k + 1];
+			Material *material = (Material *)materialTable[group->materialIndex];
 
 			if (!material) {
 				warning("RenderInterfaceBase::renderingPipeline(): deferred group uses an undefined material");
@@ -2705,13 +2705,13 @@ int RenderInterfaceBase::renderingPipeline(Scene *scene) {
 	}
 
 	if (scene->_sortedTriangleCount) {
-		TriangleSortRecord **sortedList = static_cast<TriangleSortRecord **>(scene->_sortedTriangleBuffer);
+		TriangleSortRecord **sortedList = (TriangleSortRecord **)scene->_sortedTriangleBuffer;
 
-		RenderInterface::sortTrianglesByKey(_api, scene->_sortedTriangleCount, static_cast<TriangleSortRecord **>(scene->_triangleBuffer), sortedList);
+		RenderInterface::sortTrianglesByKey(_api, scene->_sortedTriangleCount, (TriangleSortRecord **)scene->_triangleBuffer, sortedList);
 
 		for (int32 sortedIndex = 0; sortedIndex < scene->_sortedTriangleCount; sortedIndex++) {
 			TriangleSortRecord *record = sortedList[sortedIndex];
-			Material *material = static_cast<Material *>(materialTable[record->materialIndex]);
+			Material *material = (Material *)materialTable[record->materialIndex];
 
 			if (!material) {
 				warning("RenderInterfaceBase::renderingPipeline(): sorted triangle uses an undefined material");
@@ -2729,7 +2729,7 @@ int RenderInterfaceBase::renderingPipeline(Scene *scene) {
 	if (_animatedTextures) {
 		if (scene->_currentPass != 1) {
 			for (NodeListEntry *entry = _animatedTextures->_head; entry; entry = entry->next) {
-				Texture *texture = static_cast<Texture *>(entry->item);
+				Texture *texture = (Texture *)entry->item;
 
 				if (!texture) {
 					return 1;
@@ -2746,10 +2746,10 @@ int RenderInterfaceBase::renderingPipeline(Scene *scene) {
 }
 
 int RenderInterfaceBase::compareMeshDepth(const void *left, const void *right) {
-	NodeListEntry *entryA = *static_cast<NodeListEntry *const *>(left);
-	NodeListEntry *entryB = *static_cast<NodeListEntry *const *>(right);
-	Mesh *meshA = static_cast<Mesh *>(entryA->item);
-	Mesh *meshB = static_cast<Mesh *>(entryB->item);
+	NodeListEntry *entryA = *(NodeListEntry *const *)left;
+	NodeListEntry *entryB = *(NodeListEntry *const *)right;
+	Mesh *meshA = (Mesh *)entryA->item;
+	Mesh *meshB = (Mesh *)entryB->item;
 	const float *depthA = &meshA->_maxZ._x;
 	const float *depthB = &meshB->_maxZ._x;
 	float difference = depthA[meshA->_currentPass] - depthB[meshB->_currentPass];
@@ -2792,7 +2792,7 @@ void RenderInterfaceBase::updateAnimation(int forceRebuild, float time) {
 		_animatedTextures->reset();
 
 		for (ObjectNode *node = _materials.head; node; node = node->_nextLink) {
-			Material *material = static_cast<Material *>(node);
+			Material *material = (Material *)node;
 			Texture *maps[3] = { material->_texture, material->_lightMap, material->_bumpMap };
 
 			for (int i = 0; i < 3; i++) {
@@ -2811,7 +2811,7 @@ void RenderInterfaceBase::updateAnimation(int forceRebuild, float time) {
 		int argument = forceRebuild != 0 ? 2 : 0;
 
 		for (NodeListEntry *entry = _animatedTextures->_head; entry; entry = entry->next) {
-			Texture *texture = static_cast<Texture *>(entry->item);
+			Texture *texture = (Texture *)entry->item;
 
 			if (!texture) {
 				break;
@@ -2827,7 +2827,7 @@ void RenderInterfaceBase::updateAnimation(int forceRebuild, float time) {
 
 	if (_animatedTextures) {
 		for (NodeListEntry *entry = _animatedTextures->_head; entry; entry = entry->next) {
-			Texture *texture = static_cast<Texture *>(entry->item);
+			Texture *texture = (Texture *)entry->item;
 
 			if (!texture) {
 				break;
@@ -2880,7 +2880,7 @@ int RenderInterfaceBase::prepareCamera(Scene *scene, Camera *camera) {
 	camera->_farDepth = -9.9999999e36f;
 
 	for (NodeListEntry *entry = scene->_activeMeshList->_head; entry; entry = entry->next) {
-		Mesh *mesh = static_cast<Mesh *>(entry->item);
+		Mesh *mesh = (Mesh *)entry->item;
 
 		if (!mesh) {
 			break;
@@ -2947,7 +2947,7 @@ int RenderInterfaceBase::transformMeshes(Scene *scene, Camera *camera) {
 	uint32 allPasses = scene->_flags & 0x100000;
 
 	for (NodeListEntry *entry = scene->_activeMeshList->_head; entry; entry = entry->next) {
-		Mesh *item = static_cast<Mesh *>(entry->item);
+		Mesh *item = (Mesh *)entry->item;
 
 		if (!item) {
 			break;
@@ -2971,7 +2971,7 @@ int RenderInterfaceBase::lightMeshes(Scene *scene, Camera *camera) {
 	Camera *view = camera;
 
 	if (!view) {
-		view = static_cast<Camera *>(scene->_cameras.head);
+		view = (Camera *)scene->_cameras.head;
 	}
 
 	_api->_sceneMasterColor = &scene->_masterColor;
@@ -2983,7 +2983,7 @@ int RenderInterfaceBase::lightMeshes(Scene *scene, Camera *camera) {
 		return 1;
 	}
 
-	for (Light *light = static_cast<Light *>(scene->_lights.head); light; light = static_cast<Light *>(light->_nextLink)) {
+	for (Light *light = (Light *)scene->_lights.head; light; light = (Light *)light->_nextLink) {
 		if ((light->_flags & 0x1022) != 0) {
 			continue;
 		}
@@ -2993,11 +2993,11 @@ int RenderInterfaceBase::lightMeshes(Scene *scene, Camera *camera) {
 				break;
 			}
 
-			static_cast<Mesh *>(entry->item)->setFlags(0x8000);
+			((Mesh *)entry->item)->setFlags(0x8000);
 		}
 
 		for (NodeListEntry *entry = scene->_activeMeshList->_head; entry; entry = entry->next) {
-			Mesh *item = static_cast<Mesh *>(entry->item);
+			Mesh *item = (Mesh *)entry->item;
 
 			if (!item) {
 				break;
@@ -3061,7 +3061,7 @@ int RenderInterfaceBase::lightMeshes(Scene *scene, Camera *camera) {
 	}
 
 	for (NodeListEntry *entry = scene->_activeMeshList->_head; entry; entry = entry->next) {
-		Mesh *item = static_cast<Mesh *>(entry->item);
+		Mesh *item = (Mesh *)entry->item;
 
 		if (!item) {
 			break;
@@ -3075,7 +3075,7 @@ int RenderInterfaceBase::lightMeshes(Scene *scene, Camera *camera) {
 	if (view) {
 		if ((view->_flags & 0x400) != 0) {
 			for (NodeListEntry *entry = scene->_activeMeshList->_head; entry; entry = entry->next) {
-				Mesh *item = static_cast<Mesh *>(entry->item);
+				Mesh *item = (Mesh *)entry->item;
 
 				if (!item) {
 					break;
@@ -3110,12 +3110,12 @@ int ScreenMap::blitSurface(void *destination, const uint32 *sourceFormat, int x0
 	destinationRect[2] = x1;
 	destinationRect[3] = y1;
 
-	return static_cast<HwDevice *>(destination)->blitMemory(destinationRect, source, sourceFormat, sourceWidth, sourceHeight, sourcePitch, sourceRect, colorKey, flag != 0);
+	return ((HwDevice *)destination)->blitMemory(destinationRect, source, sourceFormat, sourceWidth, sourceHeight, sourcePitch, sourceRect, colorKey, flag != 0);
 }
 
 bool ScreenMap::blitCopy(Pixmap *destination, int x0, int y0, int x1, int y1, Pixmap *source, int sourceX0, int sourceY0, int sourceX1, int sourceY1) {
-	ScreenMap *map = static_cast<ScreenMap *>(destination);
-	uint8 *buffer = static_cast<uint8 *>(source->getBuffer(1, -1));
+	ScreenMap *map = (ScreenMap *)destination;
+	uint8 *buffer = (uint8 *)source->getBuffer(1, -1);
 
 	blitSurface(map->_backBufferSurface, map->_surfaceFormat, x0, y0, x1, y1, buffer, source->_width, source->_height, sourceX0, sourceY0, sourceX1, sourceY1, source->_pitch, -1, 1);
 	source->unlock(0, -1);
@@ -3123,12 +3123,12 @@ bool ScreenMap::blitCopy(Pixmap *destination, int x0, int y0, int x1, int y1, Pi
 }
 
 bool ScreenMap::blitColorKey(Pixmap *destination, int x0, int y0, int x1, int y1, Pixmap *source, int sourceX0, int sourceY0, int sourceX1, int sourceY1) {
-	ScreenMap *map = static_cast<ScreenMap *>(destination);
+	ScreenMap *map = (ScreenMap *)destination;
 	uint8 keyRed = (uint8)(int64)(source->_colorKey._r * 255.0f);
 	uint8 keyGreen = (uint8)(int64)(source->_colorKey._g * 255.0f);
 	uint8 keyBlue = (uint8)(int64)(source->_colorKey._b * 255.0f);
 	int colorKey = (int)(((uint32)keyRed << 16) | ((uint32)keyGreen << 8) | keyBlue);
-	uint8 *buffer = static_cast<uint8 *>(source->getBuffer(1, -1));
+	uint8 *buffer = (uint8 *)source->getBuffer(1, -1);
 
 	blitSurface(map->_backBufferSurface, map->_surfaceFormat, x0, y0, x1, y1, buffer, source->_width, source->_height, sourceX0, sourceY0, sourceX1, sourceY1, source->_pitch, colorKey, 1);
 	source->unlock(0, -1);
@@ -3156,7 +3156,7 @@ Pixmap *RenderInterface::createPixmap(int type) {
 		int32 surfaceHeight;
 		int32 surfacePitch;
 
-		static_cast<HwDevice *>(surface)->getBackBufferInfo(&surfaceWidth, &surfaceHeight, &surfacePitch, map->_surfaceFormat);
+		((HwDevice *)surface)->getBackBufferInfo(&surfaceWidth, &surfaceHeight, &surfacePitch, map->_surfaceFormat);
 		map->_renderInterface = this;
 		map->_displayRelative = true;
 		return map;
@@ -3201,7 +3201,7 @@ bool RenderInterface::processVertices(E3dApi *api, HwScreenVertex **buffer, cons
 	DisplayDevice *device = api->_displayDevice;
 
 	if (!*buffer) {
-		*buffer = static_cast<HwScreenVertex *>(calloc((size_t)vertexCount + 8, sizeof(HwScreenVertex)));
+		*buffer = (HwScreenVertex *)calloc((size_t)vertexCount + 8, sizeof(HwScreenVertex));
 
 		if (!*buffer) {
 			api->_debugLog.showMessage("Error in vertex buffers!");
@@ -3283,7 +3283,7 @@ int RenderInterface::unlockVertexBuffer(HwScreenVertex *buffer) {
 int RenderInterface::drawMeshFaces(Mesh *mesh, Material *material, int first, int count) {
 	E3dApi *api = mesh->_api;
 	RenderGlobals *globals = &api->_displayFramework._renderGlobals;
-	RenderMesh *renderMesh = static_cast<RenderMesh *>(mesh);
+	RenderMesh *renderMesh = (RenderMesh *)mesh;
 	uint16 *faceVertexIndices = mesh->_faceVertexIndices;
 	uint16 *faceNormalIndices = mesh->_faceNormalIndices;
 	float *faceUvs = mesh->_faceUvs;
@@ -3379,7 +3379,7 @@ int RenderInterface::drawMeshFaces(Mesh *mesh, Material *material, int first, in
 
 	uint32 alphaShifted = (uint32)alpha << 8;
 	uint32 constantColor = (uint32)(int64)blue | ((((uint32)(int64)green) | (((alphaShifted | (uint32)(int64)red) << 8))) << 8);
-	bool spriteQuad = (mesh->_flags & 0x40000) != 0 && mesh->_attachment && static_cast<MeshSprite *>(mesh->_attachment)->_useUvRect;
+	bool spriteQuad = (mesh->_flags & 0x40000) != 0 && mesh->_attachment && ((MeshSprite *)mesh->_attachment)->_useUvRect;
 	HwScreenVertex spriteVertices[5];
 	HwScreenVertex *projected;
 
@@ -3511,7 +3511,7 @@ int RenderInterface::drawMeshFaces(Mesh *mesh, Material *material, int first, in
 int RenderInterface::drawParticleQuads(Mesh *mesh, Material *material, int first, int count) {
 	E3dApi *api = mesh->_api;
 	RenderGlobals *globals = &api->_displayFramework._renderGlobals;
-	RenderMesh *renderMesh = static_cast<RenderMesh *>(mesh);
+	RenderMesh *renderMesh = (RenderMesh *)mesh;
 	RenderContext *current = RenderContext::getCurrent(api);
 	Texture *texture = material->_texture;
 

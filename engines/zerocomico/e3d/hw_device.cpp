@@ -632,7 +632,7 @@ int32 HwDeviceBase::setTexture(int32 stage, HwTexture *texture) {
 	}
 
 	if (stage == 0) {
-		_texture = static_cast<HwTextureBase *>(texture);
+		_texture = (HwTextureBase *)texture;
 	}
 
 	return kHwOk;
