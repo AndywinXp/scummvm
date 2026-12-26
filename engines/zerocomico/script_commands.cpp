@@ -1324,8 +1324,14 @@ ScriptInstruction *ScriptCommands::cmdWaitTake(ScriptCode *script, ScriptInstruc
 			ScriptInstruction pickup;
 
 			pickup._args[0]._primary.pointer = character;
-			pickup._args[1]._primary.pointer = scriptEngine->_takeObjectSecond;
-			cmdAddobjininv(script, &pickup);
+
+			if (scriptEngine->_takeObjectSecond) {
+				pickup._args[1]._primary.pointer = scriptEngine->_takeObjectSecond->_name;
+				cmdAddobjininv(script, &pickup);
+			} else {
+				warning("ScriptCommands::cmdWaitTake(): the second object of the take command does not exist");
+			}
+
 			scriptEngine->_takeObjectFirst = nullptr;
 		}
 	}
