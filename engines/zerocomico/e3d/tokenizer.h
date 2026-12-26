@@ -129,6 +129,9 @@ public:
 	bool readFloat(float *value, int flag);
 	bool readFloatScaled(float *value, float scale, int flag);
 	bool stringOperator();
+	bool writeFormatted(const char *format, ...);
+	int readKeywordIndex(char *buffer, const char *firstKeyword, ...);
+	int readKeywordIndexAt(int mode, char *buffer, const char *firstKeyword, ...);
 };
 
 struct NameListNode {
@@ -211,9 +214,6 @@ bool compareWildcardIgnoreCase(char *pattern, char *text);
 bool compareWildcardList(const char *patternList, char *text);
 bool compareWildcardListIgnoreCase(const char *patternList, char *text);
 char *duplicateFormatted(const char *format, ...);
-bool writeFormatted(Tokenizer *tokenizer, const char *format, ...);
-int readKeywordIndex(Tokenizer *tokenizer, char *buffer, const char *firstKeyword, ...);
-int readKeywordIndexAt(Tokenizer *tokenizer, int mode, char *buffer, const char *firstKeyword, ...);
 
 } // End of namespace E3d
 } // End of namespace ZeroComico

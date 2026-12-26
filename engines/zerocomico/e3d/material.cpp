@@ -1093,14 +1093,14 @@ bool Pixmap::run(Scene *scene) {
 					_api->_debugLog.error("Can't find %s pixmap", scene->prefixName(text));
 				}
 			} else if (!scumm_stricmp(token, "exit_if_ri_isnot")) {
-				int which = readKeywordIndex(&tokenizer, text, (char *)"main_render", (char *)"shadow_render", (char *)"extra_render", (char *)nullptr);
+				int which = tokenizer.readKeywordIndex(text, (char *)"main_render", (char *)"shadow_render", (char *)"extra_render", (char *)nullptr);
 
 				if (which >= 0 && scene->getRenderInterface(which) != scene->_selectedRenderInterface) {
 					tokenizer.close();
 					return false;
 				}
 			} else if (!scumm_stricmp(token, "exit_if_ri_is")) {
-				int which = readKeywordIndex(&tokenizer, text, (char *)"main_render", (char *)"shadow_render", (char *)"extra_render", (char *)nullptr);
+				int which = tokenizer.readKeywordIndex(text, (char *)"main_render", (char *)"shadow_render", (char *)"extra_render", (char *)nullptr);
 
 				if (which >= 0 && scene->getRenderInterface(which) == scene->_selectedRenderInterface) {
 					tokenizer.close();
@@ -1138,7 +1138,7 @@ bool Pixmap::run(Scene *scene) {
 				tokenizer.getToken(0, text);
 
 				if (_api->_systemFont) {
-					printfAt(this, _api->_systemFont, x, y, "%s", text);
+					printfAt(_api->_systemFont, x, y, "%s", text);
 				}
 			} else if (!scumm_stricmp(token, "printfxy")) {
 				tokenizer.getToken(0, text);
@@ -1150,7 +1150,7 @@ bool Pixmap::run(Scene *scene) {
 				tokenizer.getToken(0, text);
 
 				if (font) {
-					printfAt(this, font, x, y, "%s", text);
+					printfAt(font, x, y, "%s", text);
 				}
 			} else if (!scumm_stricmp(token, "Off")) {
 				_flags |= 0x40;
@@ -1296,56 +1296,56 @@ bool Pixmap::setTextState(Font *font, int xBits, int yBits, float scaleX, float 
 	return result;
 }
 
-int printfAt(Pixmap *pixmap, Font *font, float x, float y, const char *format, ...) {
+int Pixmap::printfAt(Font *font, float x, float y, const char *format, ...) {
 	char buffer[2048];
 	int xBits;
 	int yBits;
 	memcpy(&xBits, &x, sizeof(xBits));
 	memcpy(&yBits, &y, sizeof(yBits));
-	pixmap->setTextState(font, xBits, yBits, -1.0f, -1.0f, nullptr, -1, -1);
+	setTextState(font, xBits, yBits, -1.0f, -1.0f, nullptr, -1, -1);
 	va_list arguments;
 	va_start(arguments, format);
 	int result = Common::vsprintf_s(buffer, format, arguments);
 	va_end(arguments);
 
 	if (font) {
-		return font->drawText(pixmap->_fontContext, buffer, 1);
+		return font->drawText(_fontContext, buffer, 1);
 	}
 
 	return result;
 }
 
-int printfAtDefault(Pixmap *pixmap, float x, float y, const char *format, ...) {
+int Pixmap::printfAtDefault(float x, float y, const char *format, ...) {
 	char buffer[2048];
 	int xBits;
 	int yBits;
 	memcpy(&xBits, &x, sizeof(xBits));
 	memcpy(&yBits, &y, sizeof(yBits));
-	pixmap->setTextState(nullptr, xBits, yBits, -1.0f, -1.0f, nullptr, -1, -1);
+	setTextState(nullptr, xBits, yBits, -1.0f, -1.0f, nullptr, -1, -1);
 	va_list arguments;
 	va_start(arguments, format);
 	int result = Common::vsprintf_s(buffer, format, arguments);
 	va_end(arguments);
-	Font *font = pixmap->_fontContext->_font;
+	Font *font = _fontContext->_font;
 
 	if (font) {
-		return font->drawText(pixmap->_fontContext, buffer, 1);
+		return font->drawText(_fontContext, buffer, 1);
 	}
 
 	return result;
 }
 
-int printfDefault(Pixmap *pixmap, const char *format, ...) {
+int Pixmap::printfDefault(const char *format, ...) {
 	char buffer[2048];
-	pixmap->setFontContext(nullptr);
+	setFontContext(nullptr);
 	va_list arguments;
 	va_start(arguments, format);
 	int result = Common::vsprintf_s(buffer, format, arguments);
 	va_end(arguments);
-	Font *font = pixmap->_fontContext->_font;
+	Font *font = _fontContext->_font;
 
 	if (font) {
-		return font->drawText(pixmap->_fontContext, buffer, 1);
+		return font->drawText(_fontContext, buffer, 1);
 	}
 
 	return result;
@@ -2029,7 +2029,7 @@ bool FontContext::readProperties(Scene *scene, Tokenizer *tokenizer) {
 		} else if (!scumm_stricmp(token, "InterLineMult")) {
 			tokenizer->readFloat(&_interLineMult, 0);
 		} else if (!scumm_stricmp(token, "align")) {
-			int index = readKeywordIndex(tokenizer, text, (char *)"none", (char *)"center", (char *)"left", (char *)"right", (char *)nullptr);
+			int index = tokenizer->readKeywordIndex(text, (char *)"none", (char *)"center", (char *)"left", (char *)"right", (char *)nullptr);
 
 			if (index >= 0) {
 				_flags = (_flags & 0xFFFFFF0F) | (16 * (index & 0xF));
@@ -3290,10 +3290,10 @@ int16 Material::prepareFlags() {
 	return result;
 }
 
-int invokeMaterialCallbacks(Mesh *mesh, Material *material, int first, int count) {
-	E3dApi *api = material->_api;
+int Material::invokeMaterialCallbacks(Mesh *mesh, int first, int count) {
+	E3dApi *api = _api;
 	int result = 0;
-	SubMaterial *sub = material->_subMaterialHead;
+	SubMaterial *sub = _subMaterialHead;
 
 	while (sub) {
 		ObjectList *list = api->_currentRenderInterfaceMaterials;
@@ -3316,7 +3316,7 @@ int invokeMaterialCallbacks(Mesh *mesh, Material *material, int first, int count
 		}
 
 		if (!node) {
-			warning("invokeMaterialCallbacks(): sub-material %s has no material", sub->name);
+			warning("Material::invokeMaterialCallbacks(): sub-material %s has no material", sub->name);
 			return result;
 		}
 
@@ -3913,10 +3913,10 @@ int PixelFormat::initDefaultFormats(E3dApi *api) {
 	return 0;
 }
 
-TexelConversion *createChannelTables(PixelFormat *format) {
+TexelConversion *PixelFormat::createChannelTables() {
 	TexelConversion *conversion = new TexelConversion();
 	memset((void *)conversion, 0, sizeof(TexelConversion));
-	conversion->_format = *format;
+	conversion->_format = *this;
 
 	for (int i = 0; i < 256; i++) {
 		float level = (float)i * 0.003921569f;
@@ -3926,20 +3926,20 @@ TexelConversion *createChannelTables(PixelFormat *format) {
 		float alpha[4] = { 0.0f, 0.0f, 0.0f, level };
 		uint8 packed[4];
 		memset(packed, 0, sizeof(packed));
-		format->packColor(packed, red);
+		packColor(packed, red);
 		conversion->_redTable[i] = READ_LE_UINT32(packed);
 		memset(packed, 0, sizeof(packed));
-		format->packColor(packed, green);
+		packColor(packed, green);
 		conversion->_greenTable[i] = READ_LE_UINT32(packed);
 		memset(packed, 0, sizeof(packed));
-		format->packColor(packed, blue);
+		packColor(packed, blue);
 		conversion->_blueTable[i] = READ_LE_UINT32(packed);
 		memset(packed, 0, sizeof(packed));
 
-		if (!(format->_flags & 1)) {
-			format->packColor(packed, alpha);
+		if (!(_flags & 1)) {
+			packColor(packed, alpha);
 		} else {
-			packed[0] = (uint8)format->nearestPaletteIndex(alpha, 1000000.0f);
+			packed[0] = (uint8)nearestPaletteIndex(alpha, 1000000.0f);
 		}
 
 		conversion->_alphaTable[i] = READ_LE_UINT32(packed);

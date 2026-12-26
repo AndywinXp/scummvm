@@ -413,6 +413,8 @@ public:
 	int setCursorVisible(int visible);
 	void resetFrameCounter();
 	int onFrame();
+	bool lockBuffer(Graphics::Surface *surface, bool primary);
+	void unlockBuffer();
 };
 
 class TextConsole {

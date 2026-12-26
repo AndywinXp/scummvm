@@ -3887,7 +3887,7 @@ int Body::readProperties(Scene *scene, Tokenizer *tokenizer) {
 			if (!sequence->readProperties(this, tokenizer))
 				return 0;
 		} else if (!scumm_stricmp(token, "object")) {
-			int kind = readKeywordIndex(tokenizer, kindToken, "dummy", "camera", "light", "mesh", (char *)nullptr);
+			int kind = tokenizer->readKeywordIndex(kindToken, "dummy", "camera", "light", "mesh", (char *)nullptr);
 			int dummy;
 
 			tokenizer->getToken(0, partName);

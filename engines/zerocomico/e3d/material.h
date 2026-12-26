@@ -49,6 +49,7 @@ class Pixmap;
 class PixelFormatEntry;
 class PixelFormatList;
 class Property;
+class TexelConversion;
 class RenderInterface;
 class RenderInterfaceBase;
 class RenderMaterial;
@@ -82,6 +83,7 @@ public:
 	int nearestPaletteIndex(float *color, float limit);
 	bool sameFormat(const PixelFormat *other) const;
 	bool isArgb32() const;
+	TexelConversion *createChannelTables();
 
 	static int initDefaultFormats(E3dApi *api);
 };
@@ -137,8 +139,6 @@ public:
 	char *copyOrStretch(char *source, int sourceWidth, int sourceHeight, int sourcePitch, char *destination, int destinationWidth, int destinationHeight, int destinationPitch, TexelConversion *conversion);
 	char *convert(uint8 *source, int sourceWidth, int sourceHeight, PixelFormat *sourceFormat, int sourcePitch, char *destination, int destinationWidth, int destinationHeight, PixelFormat *destinationFormat, int destinationPitch, int bilinear);
 };
-
-TexelConversion *createChannelTables(PixelFormat *format);
 
 class ImageLoader {
 public:
@@ -277,6 +277,9 @@ public:
 	bool setTextState(Font *font, int xBits, int yBits, float scaleX, float scaleY, const float *limits, int wrap, int align);
 	bool readBlitMode(Scene *scene, Tokenizer *tokenizer, char *word);
 	int convertTo16Bit(Pixmap *destination);
+	int printfAt(Font *font, float x, float y, const char *format, ...);
+	int printfAtDefault(float x, float y, const char *format, ...);
+	int printfDefault(const char *format, ...);
 
 	static bool blitConvert(Pixmap *destination, int x0, int y0, int x1, int y1, Pixmap *source, int sourceX0, int sourceY0, int sourceX1, int sourceY1);
 	static bool blitCopy4to4(Pixmap *destination, int x0, int y0, int x1, int y1, Pixmap *source, int sourceX0, int sourceY0, int sourceX1, int sourceY1);
@@ -436,6 +439,7 @@ public:
 	Property *findProperty(const char *name);
 	void *initProperties();
 	int applyRenderStates(int mode);
+	int invokeMaterialCallbacks(Mesh *mesh, int first, int count);
 };
 
 class TextureEffect : public ObjectNode {
@@ -483,11 +487,6 @@ public:
 	static int decodeFrame(FlcPlayer *player, uint8 *buffer);
 	static void filmTextureEffect(Texture *texture, int argument);
 };
-
-int invokeMaterialCallbacks(Mesh *mesh, Material *material, int first, int count);
-int printfAt(Pixmap *pixmap, Font *font, float x, float y, const char *format, ...);
-int printfAtDefault(Pixmap *pixmap, float x, float y, const char *format, ...);
-int printfDefault(Pixmap *pixmap, const char *format, ...);
 
 } // End of namespace E3d
 } // End of namespace ZeroComico

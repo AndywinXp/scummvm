@@ -86,28 +86,6 @@ static const int kBitmapFailure = -2147467259;
 static const float kPercentScale = 0.0099999998f;
 static const char kEmptyImageName[] = "._._Empty";
 
-static bool readToken(ZeroComicoEngine *engine, TextStream *stream, char *buffer) {
-	int32 result = stream->getToken(buffer);
-	if (result < 0) {
-		engine->_debugLog->logError("Errore nel parsing %d", DebugLog::parseErrorCode(result));
-
-		return false;
-	}
-
-	return true;
-}
-
-static bool readBoundedToken(ZeroComicoEngine *engine, TextStream *stream, char *destination, uint32 size, const char *what) {
-	char buffer[TextStream::kTokenBufferSize];
-
-	if (!readToken(engine, stream, buffer)) {
-		return false;
-	}
-
-	DebugLog::copyBounded(destination, size, buffer, what);
-	return true;
-}
-
 static float computeAngleStep(int32 slotCount) {
 	if (slotCount == 0) {
 		warning("Interface: the carousel has no slots");
@@ -132,8 +110,8 @@ void Interface::setSlotColor(int index, int color) {
 	_slotLayers[index]->setColor(color, 0);
 }
 
-static bool lockDisplayBuffer(ZeroComicoEngine *engine, Graphics::Surface *surface, bool primary) {
-	E3d::DisplayBase *displayObject = engine->_lucifer->_displayObject;
+bool Display::lockBuffer(Graphics::Surface *surface, bool primary) {
+	E3d::DisplayBase *displayObject = _engine->_lucifer->_displayObject;
 	if (!displayObject) {
 		return false;
 	}
@@ -147,8 +125,8 @@ static bool lockDisplayBuffer(ZeroComicoEngine *engine, Graphics::Surface *surfa
 	return true;
 }
 
-static void unlockDisplayBuffer(ZeroComicoEngine *engine) {
-	engine->_lucifer->_displayObject->unlock(0);
+void Display::unlockBuffer() {
+	_engine->_lucifer->_displayObject->unlock(0);
 }
 
 bool TextOverlay::initTextOverlay() {
@@ -684,7 +662,7 @@ int Interface::parse(World *world, Character *character, TextStream *stream) {
 		} else if (scumm_stricmp(token, "{") == 0) {
 			continue;
 		} else if (scumm_stricmp(token, "Interface:") == 0) {
-			if (!readToken(_engine, stream, value)) {
+			if (!stream->readTokenLogged(value)) {
 				return 0;
 			}
 
@@ -693,11 +671,11 @@ int Interface::parse(World *world, Character *character, TextStream *stream) {
 				return _engine->_debugLog->logError("Cant find iface object %s", value);
 			}
 		} else if (scumm_stricmp(token, "linked_to:") == 0) {
-			if (!readBoundedToken(_engine, stream, _linkedTo, sizeof(_linkedTo), "Interface::parse(): the link name")) {
+			if (!stream->readBoundedTokenLogged(_linkedTo, sizeof(_linkedTo), "Interface::parse(): the link name")) {
 				return 0;
 			}
 		} else if (scumm_stricmp(token, "Camera:") == 0) {
-			if (!readToken(_engine, stream, value)) {
+			if (!stream->readTokenLogged(value)) {
 				return 0;
 			}
 
@@ -706,7 +684,7 @@ int Interface::parse(World *world, Character *character, TextStream *stream) {
 				return _engine->_debugLog->logError("Cant find iface camera %s", value);
 			}
 		} else if (scumm_stricmp(token, "SlotHolder:") == 0) {
-			if (!readToken(_engine, stream, value)) {
+			if (!stream->readTokenLogged(value)) {
 				return 0;
 			}
 
@@ -715,13 +693,13 @@ int Interface::parse(World *world, Character *character, TextStream *stream) {
 				return _engine->_debugLog->logError("Cant find iface holder %s", value);
 			}
 		} else if (scumm_stricmp(token, "Data:") == 0) {
-			if (!readToken(_engine, stream, value)) {
+			if (!stream->readTokenLogged(value)) {
 				return 0;
 			}
 
 			_dataSet = world->_scene->newEntitySet(1, value, "createdset", 0, 0);
 		} else if (scumm_stricmp(token, "inventory_to_menu:") == 0) {
-			if (!readToken(_engine, stream, value)) {
+			if (!stream->readTokenLogged(value)) {
 				return 0;
 			}
 
@@ -732,7 +710,7 @@ int Interface::parse(World *world, Character *character, TextStream *stream) {
 				}
 			}
 		} else if (scumm_stricmp(token, "menu_to_inventory:") == 0) {
-			if (!readToken(_engine, stream, value)) {
+			if (!stream->readTokenLogged(value)) {
 				return 0;
 			}
 
@@ -743,7 +721,7 @@ int Interface::parse(World *world, Character *character, TextStream *stream) {
 				}
 			}
 		} else if (scumm_stricmp(token, "inventory_to_examine:") == 0) {
-			if (!readToken(_engine, stream, value)) {
+			if (!stream->readTokenLogged(value)) {
 				return 0;
 			}
 
@@ -754,7 +732,7 @@ int Interface::parse(World *world, Character *character, TextStream *stream) {
 				}
 			}
 		} else if (scumm_stricmp(token, "examine_to_inventory:") == 0) {
-			if (!readToken(_engine, stream, value)) {
+			if (!stream->readTokenLogged(value)) {
 				return 0;
 			}
 
@@ -765,7 +743,7 @@ int Interface::parse(World *world, Character *character, TextStream *stream) {
 				}
 			}
 		} else if (scumm_stricmp(token, "open:") == 0) {
-			if (!readToken(_engine, stream, value)) {
+			if (!stream->readTokenLogged(value)) {
 				return 0;
 			}
 
@@ -776,7 +754,7 @@ int Interface::parse(World *world, Character *character, TextStream *stream) {
 				}
 			}
 		} else if (scumm_stricmp(token, "close:") == 0) {
-			if (!readToken(_engine, stream, value)) {
+			if (!stream->readTokenLogged(value)) {
 				return 0;
 			}
 
@@ -791,11 +769,11 @@ int Interface::parse(World *world, Character *character, TextStream *stream) {
 		} else if (scumm_stricmp(token, "slot_name:") == 0) {
 			stream->readInt(&_slotCount, 0);
 
-			if (!readBoundedToken(_engine, stream, _itemSlotPrefix, sizeof(_itemSlotPrefix), "Interface::parse(): the slot name")) {
+			if (!stream->readBoundedTokenLogged(_itemSlotPrefix, sizeof(_itemSlotPrefix), "Interface::parse(): the slot name")) {
 				return 0;
 			}
 
-			if (!readBoundedToken(_engine, stream, _slotLayerPrefix, sizeof(_slotLayerPrefix), "Interface::parse(): the slot name")) {
+			if (!stream->readBoundedTokenLogged(_slotLayerPrefix, sizeof(_slotLayerPrefix), "Interface::parse(): the slot name")) {
 				return 0;
 			}
 
@@ -1846,12 +1824,12 @@ double TextOverlay::drawText(float x, float y, int color, const char *format, ..
 	}
 
 	Graphics::Surface surface;
-	bool locked = lockDisplayBuffer(_engine, &surface, _textOverlayPrimary != 0);
+	bool locked = _engine->_display->lockBuffer(&surface, _textOverlayPrimary != 0);
 
 	_textDrawY = _textOverlayFont->drawWrapped(locked ? &surface : nullptr, drawX, _textDrawY, _textOverlayWidth, buffer, 1);
 
 	if (locked) {
-		unlockDisplayBuffer(_engine);
+		_engine->_display->unlockBuffer();
 	}
 
 	if (_textDrawY > displayObject->_height) {
@@ -2204,7 +2182,7 @@ int GameImage::blit(int keyed) {
 		return -1;
 	}
 
-	if (!lockDisplayBuffer(_engine, &target, false)) {
+	if (!_engine->_display->lockBuffer(&target, false)) {
 		return -1;
 	}
 
@@ -2242,7 +2220,7 @@ int GameImage::blit(int keyed) {
 		}
 	}
 
-	unlockDisplayBuffer(_engine);
+	_engine->_display->unlockBuffer();
 	return result;
 }
 
@@ -2305,7 +2283,7 @@ Display::~Display() {
 int Display::captureFrame() {
 	Graphics::Surface source;
 
-	if (!lockDisplayBuffer(_engine, &source, false)) {
+	if (!lockBuffer(&source, false)) {
 		return 0;
 	}
 
@@ -2319,7 +2297,7 @@ int Display::captureFrame() {
 		memcpy(_captureSurface->getBasePtr(0, y), source.getBasePtr(0, y), MIN<int>(source.w, _captureSurface->w) * source.format.bytesPerPixel);
 	}
 
-	unlockDisplayBuffer(_engine);
+	unlockBuffer();
 	return 0;
 }
 
@@ -2337,7 +2315,7 @@ int Display::restoreFrame() {
 		device->_renderDevice->discardBackBuffer();
 	}
 
-	if (!lockDisplayBuffer(_engine, &target, false)) {
+	if (!lockBuffer(&target, false)) {
 		return 0;
 	}
 
@@ -2345,7 +2323,7 @@ int Display::restoreFrame() {
 		memcpy(target.getBasePtr(0, y), _captureSurface->getBasePtr(0, y), MIN<int>(target.w, _captureSurface->w) * target.format.bytesPerPixel);
 	}
 
-	unlockDisplayBuffer(_engine);
+	unlockBuffer();
 	return 0;
 }
 

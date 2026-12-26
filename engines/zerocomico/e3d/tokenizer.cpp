@@ -628,7 +628,7 @@ bool Tokenizer::readTypedValues(char ***values, int flag) {
 	return true;
 }
 
-bool writeFormatted(Tokenizer *tokenizer, const char *format, ...) {
+bool Tokenizer::writeFormatted(const char *format, ...) {
 	va_list arguments;
 
 	va_start(arguments, format);
@@ -636,7 +636,7 @@ bool writeFormatted(Tokenizer *tokenizer, const char *format, ...) {
 	Common::String text = Common::String::vformat(format, arguments);
 
 	va_end(arguments);
-	tokenizer->_writeFn(tokenizer, const_cast<char *>(text.c_str()), (uint32)text.size());
+	_writeFn(this, const_cast<char *>(text.c_str()), (uint32)text.size());
 	return true;
 }
 
@@ -768,10 +768,10 @@ bool Tokenizer::skipUntil(uint8 stopAtNewline, const char *pattern) {
 	return *position == 0;
 }
 
-int readKeywordIndexAt(Tokenizer *tokenizer, int mode, char *buffer, const char *firstKeyword, ...) {
+int Tokenizer::readKeywordIndexAt(int mode, char *buffer, const char *firstKeyword, ...) {
 	int32 index = 0;
 
-	if (tokenizer->getToken(mode, buffer) < 0)
+	if (getToken(mode, buffer) < 0)
 		return -1;
 
 	const char *keyword = firstKeyword;
@@ -796,10 +796,10 @@ int readKeywordIndexAt(Tokenizer *tokenizer, int mode, char *buffer, const char 
 	return result;
 }
 
-int readKeywordIndex(Tokenizer *tokenizer, char *buffer, const char *firstKeyword, ...) {
+int Tokenizer::readKeywordIndex(char *buffer, const char *firstKeyword, ...) {
 	int32 index = 0;
 
-	if (tokenizer->getToken(0, buffer) < 0)
+	if (getToken(0, buffer) < 0)
 		return -1;
 
 	const char *keyword = firstKeyword;

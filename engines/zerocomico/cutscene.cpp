@@ -96,18 +96,6 @@ static void copyEventText(char *destination, uint32 size, const char *source) {
 	Common::strlcpy(destination, source, size);
 }
 
-static bool readEventToken(ZeroComicoEngine *engine, TextStream *stream, char *buffer) {
-	int32 result = stream->getToken(buffer);
-
-	if (result < 0) {
-		engine->_debugLog->logError("Errore nel parsing %d", result);
-
-		return false;
-	}
-
-	return true;
-}
-
 CameraSystem::CameraSystem(ZeroComicoEngine *owner) : _engine(owner), _spotCameraPreviousValid(false), _orbitCameraAngle(0.0f) {
 }
 
@@ -373,7 +361,7 @@ int Cut::parseEvents(void *source, int fromMemory) {
 			event->_type = kEventPlayText;
 			stream->readInt(&event->_frame, 0);
 
-			if (!readEventToken(_engine, stream, event->_text) || !readEventToken(_engine, stream, value)) {
+			if (!stream->readTokenLoggedRaw(event->_text) || !stream->readTokenLoggedRaw(value)) {
 				return 0;
 			}
 
@@ -392,7 +380,7 @@ int Cut::parseEvents(void *source, int fromMemory) {
 			event->_type = kEventStopText;
 			stream->readInt(&event->_frame, 0);
 
-			if (!readEventToken(_engine, stream, event->_text)) {
+			if (!stream->readTokenLoggedRaw(event->_text)) {
 				return 0;
 			}
 
@@ -412,7 +400,7 @@ int Cut::parseEvents(void *source, int fromMemory) {
 			event->_type = kEventPlaySample;
 			stream->readInt(&event->_frame, 0);
 
-			if (!readEventToken(_engine, stream, event->_text)) {
+			if (!stream->readTokenLoggedRaw(event->_text)) {
 				return 0;
 			}
 
@@ -426,7 +414,7 @@ int Cut::parseEvents(void *source, int fromMemory) {
 			event->_type = kEventLoopSample;
 			stream->readInt(&event->_frame, 0);
 
-			if (!readEventToken(_engine, stream, event->_text)) {
+			if (!stream->readTokenLoggedRaw(event->_text)) {
 				return 0;
 			}
 
@@ -439,7 +427,7 @@ int Cut::parseEvents(void *source, int fromMemory) {
 			event->_type = kEventStopSample;
 			stream->readInt(&event->_frame, 0);
 
-			if (!readEventToken(_engine, stream, event->_text)) {
+			if (!stream->readTokenLoggedRaw(event->_text)) {
 				return 0;
 			}
 
@@ -448,7 +436,7 @@ int Cut::parseEvents(void *source, int fromMemory) {
 			event->_type = kEventPlayMusic;
 			stream->readInt(&event->_frame, 0);
 
-			if (!readEventToken(_engine, stream, value)) {
+			if (!stream->readTokenLoggedRaw(value)) {
 				return 0;
 			}
 
@@ -474,7 +462,7 @@ int Cut::parseEvents(void *source, int fromMemory) {
 			event->_type = kEventEnvSound;
 			stream->readInt(&event->_frame, 0);
 
-			if (!readEventToken(_engine, stream, event->_text) || !readEventToken(_engine, stream, &event->_text[32])) {
+			if (!stream->readTokenLoggedRaw(event->_text) || !stream->readTokenLoggedRaw(&event->_text[32])) {
 				return 0;
 			}
 

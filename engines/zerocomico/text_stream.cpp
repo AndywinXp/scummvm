@@ -22,6 +22,7 @@
 #include "zerocomico/text_stream.h"
 #include "common/str.h"
 #include "common/textconsole.h"
+#include "zerocomico/zerocomico.h"
 
 namespace ZeroComico {
 
@@ -874,6 +875,41 @@ bool TextStream::readHeaderToken(char *destination) {
 		return false;
 	}
 
+	return true;
+}
+
+bool TextStream::readTokenLogged(char *buffer) {
+	int32 result = getToken(buffer);
+
+	if (result < 0) {
+		g_engine->_debugLog->logError("Errore nel parsing %d", DebugLog::parseErrorCode(result));
+
+		return false;
+	}
+
+	return true;
+}
+
+bool TextStream::readTokenLoggedRaw(char *buffer) {
+	int32 result = getToken(buffer);
+
+	if (result < 0) {
+		g_engine->_debugLog->logError("Errore nel parsing %d", result);
+
+		return false;
+	}
+
+	return true;
+}
+
+bool TextStream::readBoundedTokenLogged(char *destination, uint32 size, const char *what) {
+	char buffer[kTokenBufferSize];
+
+	if (!readTokenLogged(buffer)) {
+		return false;
+	}
+
+	DebugLog::copyBounded(destination, size, buffer, what);
 	return true;
 }
 

@@ -467,7 +467,7 @@ double accumulateBoneVertices(int32 mode, float *matrix, float *translation, int
 	return (double)-1.0e37f;
 }
 
-void projectVerticesFromTriples(E3dApi *api, float *scale, int32 count, float *source, void *output) {
+void E3dApi::projectVerticesFromTriples(float *scale, int32 count, float *source, void *output) {
 	ProjectedVertex *out = (ProjectedVertex *)output;
 
 	while (count > 0) {
@@ -476,25 +476,25 @@ void projectVerticesFromTriples(E3dApi *api, float *scale, int32 count, float *s
 
 			out->w = inverse;
 
-			float px = inverse * scale[0] * source[0] + api->_viewport.centerX;
+			float px = inverse * scale[0] * source[0] + _viewport.centerX;
 
 			out->x = px;
 
-			float py = scale[1] * source[1] * out->w + api->_viewport.centerY;
+			float py = scale[1] * source[1] * out->w + _viewport.centerY;
 
 			out->outcode = 0;
 			out->y = py;
 
-			if (px < api->_viewport.x0)
+			if (px < _viewport.x0)
 				out->outcode |= 1;
 
-			if (px > api->_viewport.x1)
+			if (px > _viewport.x1)
 				out->outcode |= 2;
 
-			if (py < api->_viewport.y0)
+			if (py < _viewport.y0)
 				out->outcode |= 4;
 
-			if (py > api->_viewport.y1)
+			if (py > _viewport.y1)
 				out->outcode |= 8;
 		} else {
 			out->outcode = 16;
@@ -509,7 +509,7 @@ void projectVerticesFromTriples(E3dApi *api, float *scale, int32 count, float *s
 	}
 }
 
-void projectVerticesFromQuads(E3dApi *api, float *scale, int32 count, float *source, void *output) {
+void E3dApi::projectVerticesFromQuads(float *scale, int32 count, float *source, void *output) {
 	ProjectedVertex *out = (ProjectedVertex *)output;
 	float *point = source + 3;
 
@@ -519,25 +519,25 @@ void projectVerticesFromQuads(E3dApi *api, float *scale, int32 count, float *sou
 
 			out->w = inverse;
 
-			float px = inverse * (*(point - 2) * scale[0]) + api->_viewport.centerX;
+			float px = inverse * (*(point - 2) * scale[0]) + _viewport.centerX;
 
 			out->x = px;
 
-			float py = *(point - 1) * scale[1] * out->w + api->_viewport.centerY;
+			float py = *(point - 1) * scale[1] * out->w + _viewport.centerY;
 
 			out->outcode = 0;
 			out->y = py;
 
-			if (px < api->_viewport.x0)
+			if (px < _viewport.x0)
 				out->outcode |= 1;
 
-			if (px > api->_viewport.x1)
+			if (px > _viewport.x1)
 				out->outcode |= 2;
 
-			if (py < api->_viewport.y0)
+			if (py < _viewport.y0)
 				out->outcode |= 4;
 
-			if (py > api->_viewport.y1)
+			if (py > _viewport.y1)
 				out->outcode |= 8;
 		} else {
 			out->outcode = 16;

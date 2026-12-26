@@ -2341,7 +2341,7 @@ int RenderContext::texelFormatCallback(const uint32 *description) {
 		if (desc[3] < 0x10u) {
 			entry->channelTables = nullptr;
 		} else {
-			entry->channelTables = createChannelTables(&entry->format);
+			entry->channelTables = entry->format.createChannelTables();
 		}
 
 		++_texelFormatCount;
@@ -3502,7 +3502,7 @@ int RenderInterface::drawMeshFaces(Mesh *mesh, Material *material, int first, in
 	int result = api->_displayDevice->_renderDevice->drawPrimitive(kHwTriangleList, vertexBuffer, globals->vertexWriteIndex + 3, 1);
 
 	if ((material->_flagsB & 0x20) != 0) {
-		return invokeMaterialCallbacks(mesh, material, first, count);
+		return material->invokeMaterialCallbacks(mesh, first, count);
 	}
 
 	return result;
@@ -3685,7 +3685,7 @@ int RenderInterface::drawParticleQuads(Mesh *mesh, Material *material, int first
 	int result = api->_displayDevice->_renderDevice->drawPrimitive(kHwTriangleList, vertexBuffer, globals->vertexWriteIndex + 3, 1);
 
 	if ((material->_flagsB & 0x20) != 0) {
-		return invokeMaterialCallbacks(mesh, material, first, count);
+		return material->invokeMaterialCallbacks(mesh, first, count);
 	}
 
 	return result;

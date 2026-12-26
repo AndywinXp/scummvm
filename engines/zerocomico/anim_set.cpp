@@ -158,22 +158,10 @@ static const AttackKeyword kAttackKeywords[] = {
 	{ "Attack_Parata:", kSlotAttackParry, "Can't set over than %d anims for attack parata in animset %s in character %s", "Cant enum parata anim %s for character %s in animset %s" }
 };
 
-static bool readNextToken(ZeroComicoEngine *engine, TextStream *input, char *buffer) {
-	int32 result = input->getToken(buffer);
-
-	if (result < 0) {
-		engine->_debugLog->logError("Errore nel parsing %d", DebugLog::parseErrorCode(result));
-
-		return false;
-	}
-
-	return true;
-}
-
 bool AnimSet::assignAnimation(TextStream *input, Character *character, int slot, bool sequence, const char *errorFormat) {
 	char value[TextStream::kTokenBufferSize];
 
-	if (!readNextToken(_engine, input, value)) {
+	if (!input->readTokenLogged(value)) {
 		return false;
 	}
 
@@ -458,7 +446,7 @@ int SensorDef::parse(const char *sensorName, Character *character, AnimSet *anim
 				return debugLog->logError("Error Compiling Outcode for sensordef %s", _name);
 			}
 		} else if (scumm_stricmp(token, "SensorSet:") == 0) {
-			if (!readNextToken(_engine, input, value)) {
+			if (!input->readTokenLogged(value)) {
 				return 0;
 			}
 
@@ -510,7 +498,7 @@ int SensorEvent::parse(const char *eventName, AnimSet *animSet, void *stream, in
 
 	input->readInt(&_frame, 0);
 
-	if (!readNextToken(_engine, input, value)) {
+	if (!input->readTokenLogged(value)) {
 		return 0;
 	}
 
@@ -770,7 +758,7 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 					return debugLog->logError(kAttackKeywords[i].limitFormat, kMaxAttackSlotAnims, token, character->_name);
 				}
 
-				if (!readNextToken(_engine, input, value)) {
+				if (!input->readTokenLogged(value)) {
 					return 0;
 				}
 
@@ -812,7 +800,7 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 				return debugLog->logError("Events errati per character %s in animset %s", character->_name, _name);
 			}
 		} else if (scumm_stricmp(token, "special_standby:") == 0) {
-			if (!readNextToken(_engine, input, value)) {
+			if (!input->readTokenLogged(value)) {
 				return 0;
 			}
 
@@ -827,7 +815,7 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 				specialStandbyIndex = 0;
 			}
 		} else if (scumm_stricmp(token, "Attack:") == 0) {
-			if (!readNextToken(_engine, input, value)) {
+			if (!input->readTokenLogged(value)) {
 				return 0;
 			}
 
@@ -848,21 +836,21 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 				return debugLog->logError("Cant assign more than %d attack anims for character %s in animset at attack field definition", kMaxAttackAnims, character->_name);
 			}
 		} else if (scumm_stricmp(token, "take_low:") == 0) {
-			if (!readNextToken(_engine, input, value)) {
+			if (!input->readTokenLogged(value)) {
 				return 0;
 			}
 
 			_slots[kSlotTakeLow]._animIndex[0] = _entity->findAnimIndex(value);
 			input->readInt(&_takeLowFrame, 0);
 		} else if (scumm_stricmp(token, "take_mid:") == 0) {
-			if (!readNextToken(_engine, input, value)) {
+			if (!input->readTokenLogged(value)) {
 				return 0;
 			}
 
 			_slots[kSlotTakeMid]._animIndex[0] = _entity->findAnimIndex(value);
 			input->readInt(&_takeMidFrame, 0);
 		} else if (scumm_stricmp(token, "take_high:") == 0) {
-			if (!readNextToken(_engine, input, value)) {
+			if (!input->readTokenLogged(value)) {
 				return 0;
 			}
 
@@ -877,13 +865,13 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 		} else if (scumm_stricmp(token, "TurnSpeed_Back:") == 0) {
 			input->readFloat(&_turnSpeedBack, 0);
 		} else if (scumm_stricmp(token, "lookat:") == 0) {
-			if (!readNextToken(_engine, input, value)) {
+			if (!input->readTokenLogged(value)) {
 				return 0;
 			}
 
 			DebugLog::copyBounded(_lookAtName, sizeof(_lookAtName), value, "AnimSet::parse(): look at name");
 
-			if (!readNextToken(_engine, input, value)) {
+			if (!input->readTokenLogged(value)) {
 				return 0;
 			}
 
@@ -892,19 +880,19 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 				return debugLog->logError("Error creating SubAnim LookAt of %s", _name);
 			}
 		} else if (scumm_stricmp(token, "HideSubObject:") == 0) {
-			if (!readNextToken(_engine, input, value)) {
+			if (!input->readTokenLogged(value)) {
 				return 0;
 			}
 
 			DebugLog::copyBounded(_hideSubObject, sizeof(_hideSubObject), value, "AnimSet::parse(): hidden sub object name");
 		} else if (scumm_stricmp(token, "UnHideSubObject:") == 0) {
-			if (!readNextToken(_engine, input, value)) {
+			if (!input->readTokenLogged(value)) {
 				return 0;
 			}
 
 			DebugLog::copyBounded(_unhideSubObject, sizeof(_unhideSubObject), value, "AnimSet::parse(): shown sub object name");
 		} else if (scumm_stricmp(token, "Anim") == 0) {
-			if (!readNextToken(_engine, input, value)) {
+			if (!input->readTokenLogged(value)) {
 				return 0;
 			}
 
@@ -949,7 +937,7 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 				}
 			}
 		} else if (scumm_stricmp(token, "SensorDef") == 0) {
-			if (!readNextToken(_engine, input, value)) {
+			if (!input->readTokenLogged(value)) {
 				return 0;
 			}
 

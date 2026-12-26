@@ -294,6 +294,8 @@ public:
 	void *getPrimarySurface();
 	void *getBackSurface();
 	void *getWindowHandle();
+	void projectVerticesFromTriples(float *scale, int32 count, float *source, void *output);
+	void projectVerticesFromQuads(float *scale, int32 count, float *source, void *output);
 };
 
 } // End of namespace E3d

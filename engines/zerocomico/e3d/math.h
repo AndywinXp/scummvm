@@ -221,8 +221,6 @@ void makeRotationX(float *out, float angle);
 void makeRotationY(float *out, float angle);
 void makeRotationZ(float *out, float angle);
 double accumulateBoneVertices(int32 mode, float *matrix, float *translation, int32 count, const void *weights, float *source, float *destination);
-void projectVerticesFromTriples(E3dApi *api, float *scale, int32 count, float *source, void *output);
-void projectVerticesFromQuads(E3dApi *api, float *scale, int32 count, float *source, void *output);
 
 } // End of namespace E3d
 } // End of namespace ZeroComico
