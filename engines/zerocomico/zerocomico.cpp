@@ -1301,6 +1301,7 @@ int ZeroComicoEngine::writeConfig() {
 void ZeroComicoEngine::fatalExit() {
 	_fatalExitRequested = 1;
 	_gameFinished = 1;
+	ConfMan.setBool("confirm_exit", false, Common::ConfigManager::kTransientDomain);
 	quitGame();
 }
 
