@@ -24,7 +24,6 @@
 
 #include "common/scummsys.h"
 
-#include "zerocomico/audio_film.h"
 #include "zerocomico/interface.h"
 #include "zerocomico/lucifer.h"
 #include "zerocomico/script_engine.h"
@@ -43,6 +42,7 @@ class Sound;
 class TextStream;
 class World;
 class ZeroComicoEngine;
+struct SpeechEntry;
 
 class FighterBase {
 public:
@@ -345,6 +345,8 @@ private:
 	bool isActionDown(int action);
 	void placeDialogCamera(Vec3 *cameraPosition, Vec3 *lookPoint);
 	void setSpeechSpritesVisible(int visible);
+	void playStateAnim(int animIndex, int newState);
+	void playAttackAnim(int slotIndex, bool useByteList);
 };
 
 class CharacterCombat {

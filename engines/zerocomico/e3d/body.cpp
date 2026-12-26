@@ -51,8 +51,8 @@ static float readKeyFloat(const float *data, int index) {
 	return readFloat32(data + index);
 }
 
-static Animation *findAnimation(Body *body, const char *animationName) {
-	Animation *animation = body->_animationHead;
+Animation *Body::findAnimation(const char *animationName) {
+	Animation *animation = _animationHead;
 	while (animation) {
 		if (!scumm_stricmp(animationName, animation->_name))
 			return animation;
@@ -63,23 +63,23 @@ static Animation *findAnimation(Body *body, const char *animationName) {
 	return nullptr;
 }
 
-static SequenceNode *appendSequenceNode(LinkedList *list, Animation *animation) {
+SequenceNode *LinkedList::appendSequenceNode(Animation *animation) {
 	SequenceNode *node = new SequenceNode();
 
 	node->animation = animation;
 
-	if (list->_head) {
-		list->_tail->next = node;
-		node->prev = list->_tail;
+	if (_head) {
+		_tail->next = node;
+		node->prev = _tail;
 		node->next = nullptr;
-		list->_tail = node;
-		list->_count++;
+		_tail = node;
+		_count++;
 	} else {
-		list->_head = node;
-		list->_tail = node;
+		_head = node;
+		_tail = node;
 		node->next = nullptr;
 		node->prev = nullptr;
-		list->_count = 1;
+		_count = 1;
 	}
 
 	return node;
@@ -3937,44 +3937,44 @@ int Sequence::readProperties(Body *body, Tokenizer *tokenizer) {
 
 		if (!scumm_stricmp(token, "0>0") || !scumm_stricmp(token, "stop")) {
 			while (tokenizer->getToken(1, argument) >= 0) {
-				Animation *animation = findAnimation(body, argument);
+				Animation *animation = body->findAnimation(argument);
 				if (!animation)
 					return _api->_debugLog.showMessage("seq: Cant'find %s in 1>0 nella stop %s del body %s", argument, _name, body->_name);
 
-				appendSequenceNode(&_stopList, animation);
+				_stopList.appendSequenceNode(animation);
 			}
 
 			if (_api->_verboseLogging)
 				_api->_debugLog.error("Parse error in seq [%s] 1>0 \"%s\"", _name, argument);
 		} else if (!scumm_stricmp(token, "0>1") || !scumm_stricmp(token, "start")) {
 			while (tokenizer->getToken(1, argument) >= 0) {
-				Animation *animation = findAnimation(body, argument);
+				Animation *animation = body->findAnimation(argument);
 				if (!animation)
 					return _api->_debugLog.showMessage("seq: Cant'find %s in 0>1 nella start %s del body %s", argument, _name, body->_name);
 
-				appendSequenceNode(&_startList, animation);
+				_startList.appendSequenceNode(animation);
 			}
 
 			if (_api->_verboseLogging)
 				_api->_debugLog.error("Parse error in seq [%s] 0>1 \"%s\"", _name, argument);
 		} else if (!scumm_stricmp(token, "1>1") || !scumm_stricmp(token, "seq")) {
 			while (tokenizer->getToken(1, argument) >= 0) {
-				Animation *animation = findAnimation(body, argument);
+				Animation *animation = body->findAnimation(argument);
 				if (!animation)
 					return _api->_debugLog.showMessage("seq: Cant'find %s in 1>1 nella seq %s del body %s", argument, _name, body->_name);
 
-				appendSequenceNode(&_loopList, animation);
+				_loopList.appendSequenceNode(animation);
 			}
 
 			if (_api->_verboseLogging)
 				_api->_debugLog.error("Parse error in seq [%s] 1>1 \"%s\"", _name, argument);
 		} else if (!scumm_stricmp(token, "1>0") || !scumm_stricmp(token, "fromseq")) {
 			while (tokenizer->getToken(1, argument) >= 0) {
-				Animation *animation = findAnimation(body, argument);
+				Animation *animation = body->findAnimation(argument);
 				if (!animation)
 					return _api->_debugLog.showMessage("seq: Cant'find %s in 1>0 nella seq %s del body %s", argument, _name, body->_name);
 
-				appendSequenceNode(&_exitList, animation);
+				_exitList.appendSequenceNode(animation);
 			}
 
 			if (_api->_verboseLogging)
@@ -3983,9 +3983,9 @@ int Sequence::readProperties(Body *body, Tokenizer *tokenizer) {
 			tokenizer->skipUntil(0, "{");
 
 			while (tokenizer->getToken(0, argument) >= 0 && scumm_stricmp(argument, "}")) {
-				Animation *animation = findAnimation(body, argument);
+				Animation *animation = body->findAnimation(argument);
 				if (animation)
-					appendSequenceNode(&_endList, animation);
+					_endList.appendSequenceNode(animation);
 			}
 		} else if (!scumm_stricmp(token, "table") || !scumm_stricmp(token, "blending")) {
 			tokenizer->skipUntil(0, "{");
@@ -3996,7 +3996,7 @@ int Sequence::readProperties(Body *body, Tokenizer *tokenizer) {
 			memset((void *)_blendTable, 0, sizeof(BlendEntry) * body->_animationCount);
 
 			while (tokenizer->getToken(0, argument) >= 0 && scumm_stricmp(argument, "}")) {
-				Animation *from = findAnimation(body, argument);
+				Animation *from = body->findAnimation(argument);
 				if (!from) {
 					_api->_debugLog.fatalError("Error searching ani %s in body %s", argument, body->_name);
 
@@ -4010,7 +4010,7 @@ int Sequence::readProperties(Body *body, Tokenizer *tokenizer) {
 				if (tokenizer->getToken(0, argument) < 0)
 					break;
 
-				Animation *to = findAnimation(body, argument);
+				Animation *to = body->findAnimation(argument);
 
 				entry->to = to;
 
@@ -4023,7 +4023,7 @@ int Sequence::readProperties(Body *body, Tokenizer *tokenizer) {
 				if (tokenizer->getToken(0, argument) < 0)
 					break;
 
-				Animation *via = findAnimation(body, argument);
+				Animation *via = body->findAnimation(argument);
 				if (!via)
 					return _api->_debugLog.error("Error searching ani %s in body %s", argument, body->_name);
 

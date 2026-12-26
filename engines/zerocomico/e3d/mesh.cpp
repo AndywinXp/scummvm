@@ -43,16 +43,16 @@ static float readFloat32(const uint8 *data) {
 	return value;
 }
 
-static Material *materialAtIndex(ObjectList *materials, int index) {
-	if (!materials->count)
+Material *ObjectList::materialAtIndex(int index) {
+	if (!count)
 		return nullptr;
 
-	int position = index % materials->count;
+	int position = index % count;
 
-	if (materials->indexTable)
-		return static_cast<Material *>(materials->indexTable[position]);
+	if (indexTable)
+		return static_cast<Material *>(indexTable[position]);
 
-	ObjectNode *node = materials->head;
+	ObjectNode *node = head;
 	int walked = 0;
 
 	if (!node)
@@ -639,7 +639,7 @@ int Mesh::buildNormalInfo(Scene *scene) {
 	_lightingFlags = 0;
 
 	for (int groupIndex = 0; groupIndex < _groupCount; groupIndex++) {
-		Material *material = materialAtIndex(materials, groupArray[groupIndex].materialIndex);
+		Material *material = materials->materialAtIndex(groupArray[groupIndex].materialIndex);
 		if (!material) {
 			warning("Mesh::buildNormalInfo(): material %d of mesh %s not found", groupArray[groupIndex].materialIndex, _name);
 			faceNormalCursor += 3 * groupArray[groupIndex].faceCount;
@@ -651,7 +651,7 @@ int Mesh::buildNormalInfo(Scene *scene) {
 			int combined = 0;
 			SubMaterial *sub = material->_subMaterialHead;
 			while (sub) {
-				Material *subMaterial = materialAtIndex(materials, sub->index);
+				Material *subMaterial = materials->materialAtIndex(sub->index);
 
 				sub = sub->next;
 
@@ -866,7 +866,7 @@ int Mesh::prepare(Scene *scene) {
 
 		SubMaterial *sub = material->_subMaterialHead;
 		while (sub) {
-			Material *subMaterial = materialAtIndex(materials, sub->index);
+			Material *subMaterial = materials->materialAtIndex(sub->index);
 			if (!subMaterial) {
 				warning("Mesh::prepare(): submaterial of %s not found", material->_name);
 			} else {
@@ -895,7 +895,7 @@ int Mesh::prepare(Scene *scene) {
 
 		for (int groupIndex = 0; groupIndex < _groupCount; groupIndex++) {
 			int materialIndex = groupArray[groupIndex].materialIndex;
-			Material *material = materialAtIndex(materials, materialIndex);
+			Material *material = materials->materialAtIndex(materialIndex);
 			if (!material) {
 				warning("Mesh::prepare(): material %d of mesh %s not found", materialIndex, _name);
 

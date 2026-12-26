@@ -30,7 +30,6 @@
 #include "image/tga.h"
 
 #include "zerocomico/anim_set.h"
-#include "zerocomico/audio_film.h"
 #include "zerocomico/character.h"
 #include "zerocomico/cutscene.h"
 #include "zerocomico/e3d/api.h"
@@ -38,6 +37,7 @@
 #include "zerocomico/jfx_stream.h"
 #include "zerocomico/lucifer.h"
 #include "zerocomico/savegame.h"
+#include "zerocomico/sound/audio_manager.h"
 #include "zerocomico/text_stream.h"
 #include "zerocomico/world.h"
 #include "zerocomico/zerocomico.h"
@@ -57,7 +57,6 @@ static const char *const kMainplaceTitles[kMainplaceCount] = {
 
 static const float kPausedTimeScale = 0.0f;
 static const float kRunningTimeScale = 70.0f;
-static const int kStatusMessageFrames = 140;
 static const uint32 kMaxSaveTextSize = 64 * 1024 * 1024;
 static const int32 kMaxEntityTableSize = 1 << 20;
 static const uint32 kJfxHeaderSize = 12;
@@ -89,11 +88,6 @@ static const int kStatePathWalking = 88;
 
 static bool isFiniteNumber(float value) {
 	return value == value && value - value == 0.0f;
-}
-
-static void setStatusMessage(ZeroComicoEngine *game, const char *text) {
-	Common::strlcpy(game->_statusMessage, text, sizeof(game->_statusMessage));
-	game->_statusMessageFrames = kStatusMessageFrames;
 }
 
 static bool readSaveText(const char *fileName, Common::Array<byte> &text, uint32 *length) {
@@ -146,17 +140,6 @@ static bool readSaveText(const char *fileName, Common::Array<byte> &text, uint32
 	return true;
 }
 
-static bool readHeaderToken(TextStream *stream, char *destination) {
-	int32 result = stream->getToken(destination);
-	if (result < 0) {
-		warning("Errore nel parsing %d", result);
-
-		return false;
-	}
-
-	return true;
-}
-
 static void copyHeaderField(char *destination, size_t size, const char *source, const char *fieldName) {
 	if (strlen(source) >= size) {
 		warning("SaveGame::readHeader(): the %s field of the save is longer than %u characters", fieldName, (uint32)(size - 1));
@@ -165,8 +148,8 @@ static void copyHeaderField(char *destination, size_t size, const char *source, 
 	Common::strlcpy(destination, source, size);
 }
 
-static void refreshCharacterPositions(World *world) {
-	for (NamedNode *node = world->_characters._first; node; node = node->_next) {
+void World::refreshCharacterPositions() {
+	for (NamedNode *node = _characters._first; node; node = node->_next) {
 		Character *character = static_cast<Character *>(node);
 		if (character->_animSet && character->_entity) {
 			Vec3 position;
@@ -190,10 +173,10 @@ static Entity *findTableEntity(Entity **table, int32 count, int32 index) {
 	return table[index];
 }
 
-static void loadAndEnterRoom(ZeroComicoEngine *game, const char *fileName) {
-	World *world = &game->_world;
+void SaveManager::loadAndEnterRoom(const char *fileName) {
+	World *world = &_engine->_world;
 
-	game->_saveGame->load(fileName, 0);
+	_engine->_saveGame->load(fileName, 0);
 
 	if (!world->_mainCharacter || !world->_mainCharacter->_room) {
 		warning("SaveManager::update(): the loaded game has no room for the main character");
@@ -823,19 +806,19 @@ int SaveGame::readHeader(const char *fileName, SaveHeader *header, int fromMemor
 		} else if (scumm_stricmp(token, "GmmeSaveGameFile") == 0) {
 			header->_valid = 1;
 		} else if (scumm_stricmp(token, "MainPlace:") == 0) {
-			if (!readHeaderToken(&stream, value)) {
+			if (!stream.readHeaderToken(value)) {
 				return 0;
 			}
 
 			copyHeaderField(header->_mainPlace, sizeof(header->_mainPlace), value, "main place");
 		} else if (scumm_stricmp(token, "Image:") == 0) {
-			if (!readHeaderToken(&stream, value)) {
+			if (!stream.readHeaderToken(value)) {
 				return 0;
 			}
 
 			copyHeaderField(header->_image, sizeof(header->_image), value, "image");
 		} else if (scumm_stricmp(token, "Date:") == 0) {
-			if (!readHeaderToken(&stream, value)) {
+			if (!stream.readHeaderToken(value)) {
 				return 0;
 			}
 
@@ -1518,7 +1501,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 			}
 
 			if (!restoreThread(table, scriptId, instructionIndex, name)) {
-				setStatusMessage(game, "Error restoring ge_Script code: you load an old version of saving file");
+				game->setStatusMessage("Error restoring ge_Script code: you load an old version of saving file");
 			}
 		} else if (scumm_stricmp(token, "MainPlace:") == 0 || scumm_stricmp(token, "Image:") == 0 || scumm_stricmp(token, "Date:") == 0) {
 			if (!readToken(&stream, name)) {
@@ -1526,7 +1509,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 				continue;
 			}
 		} else if (scumm_stricmp(token, "InithCharacters") == 0) {
-			refreshCharacterPositions(world);
+			world->refreshCharacterPositions();
 			positionsRead = true;
 		}
 	}
@@ -1541,7 +1524,7 @@ int SaveGame::load(const char *fileName, int fromMemory) {
 	}
 
 	if (!positionsRead) {
-		refreshCharacterPositions(world);
+		world->refreshCharacterPositions();
 	}
 
 	if (world->_currentRoom) {
@@ -1768,20 +1751,20 @@ void SaveManager::update() {
 		saveGame->readHeader(fileName.c_str(), &header, 0);
 
 		if (!header._valid) {
-			setStatusMessage(game, "Not a valid save file!");
+			game->setStatusMessage("Not a valid save file!");
 		} else if (scumm_stricmp(header._mainPlace, game->_mainplaceName) != 0) {
 			game->_mainplaceChangePending = 1;
 			Common::strlcpy(game->_pendingMainplaceName, header._mainPlace, sizeof(game->_pendingMainplaceName));
 			game->_loadState = 1;
 		} else {
-			loadAndEnterRoom(game, fileName.c_str());
+			loadAndEnterRoom(fileName.c_str());
 		}
 	}
 
 	if (game->_namedSaveRequested) {
 		Common::String fileName = game->getSaveFileName(game->_pendingSaveFileName);
 		if (game->_busyThisTick) {
-			setStatusMessage(game, "Can't save now!");
+			game->setStatusMessage("Can't save now!");
 		} else {
 			saveGame->save(fileName.c_str());
 		}
@@ -1797,14 +1780,14 @@ void SaveManager::update() {
 			saveGame->readHeader(fileName.c_str(), &header, 0);
 
 			if (!header._valid) {
-				setStatusMessage(game, "Not a valid save file!");
+				game->setStatusMessage("Not a valid save file!");
 			} else if (scumm_stricmp(header._mainPlace, game->_mainplaceName) != 0) {
 				game->_mainplaceChangePending = 1;
 				Common::strlcpy(game->_pendingMainplaceName, header._mainPlace, sizeof(game->_pendingMainplaceName));
 				game->_loadState = 1;
 				Common::strlcpy(game->_pendingSaveFileName, SaveGame::slotName(game->_saveSlotIndex).c_str(), sizeof(game->_pendingSaveFileName));
 			} else {
-				loadAndEnterRoom(game, fileName.c_str());
+				loadAndEnterRoom(fileName.c_str());
 			}
 
 			game->_loadSlotRequested = 0;
@@ -1813,7 +1796,7 @@ void SaveManager::update() {
 		if (game->_saveSlotRequested) {
 			Common::String fileName = game->getSaveStateName(game->_saveSlotIndex);
 			if (game->_busyThisTick) {
-				setStatusMessage(game, "Can't to save now!");
+				game->setStatusMessage("Can't to save now!");
 			} else {
 				saveGame->save(fileName.c_str());
 			}
@@ -1920,7 +1903,7 @@ bool SaveManager::requestLoad(int slot) {
 	_engine->_saveGame->readHeader(_engine->getSaveStateName(slot).c_str(), &header, 0);
 
 	if (!header._valid) {
-		setStatusMessage(_engine, "Not a valid save file!");
+		_engine->setStatusMessage("Not a valid save file!");
 
 		return false;
 	}

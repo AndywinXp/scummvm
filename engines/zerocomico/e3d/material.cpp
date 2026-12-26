@@ -66,13 +66,13 @@ static const PixmapBlitFn blitTableConvert[4] = {
 	Pixmap::blitConvert
 };
 
-static bool sameFormat(const PixelFormat *first, const PixelFormat *second) {
-	if (first->_flags != second->_flags || first->_bitsPerPixel != second->_bitsPerPixel || first->_bytesPerPixel != second->_bytesPerPixel) {
+bool PixelFormat::sameFormat(const PixelFormat *other) const {
+	if (_flags != other->_flags || _bitsPerPixel != other->_bitsPerPixel || _bytesPerPixel != other->_bytesPerPixel) {
 		return false;
 	}
 
 	for (int i = 0; i < 4; i++) {
-		if (first->_bitCount[i] != second->_bitCount[i] || first->_mask[i] != second->_mask[i] || first->_shift[i] != second->_shift[i]) {
+		if (_bitCount[i] != other->_bitCount[i] || _mask[i] != other->_mask[i] || _shift[i] != other->_shift[i]) {
 			return false;
 		}
 	}
@@ -80,8 +80,8 @@ static bool sameFormat(const PixelFormat *first, const PixelFormat *second) {
 	return true;
 }
 
-static bool isArgb32(const PixelFormat *format) {
-	if (format->_flags != 0 || format->_bitsPerPixel != 32 || format->_bytesPerPixel != 4) {
+bool PixelFormat::isArgb32() const {
+	if (_flags != 0 || _bitsPerPixel != 32 || _bytesPerPixel != 4) {
 		return false;
 	}
 
@@ -90,7 +90,7 @@ static bool isArgb32(const PixelFormat *format) {
 	static const int expectedShift[4] = { 16, 8, 0, 24 };
 
 	for (int i = 0; i < 4; i++) {
-		if (format->_bitCount[i] != expectedCount[i] || format->_mask[i] != expectedMask[i] || format->_shift[i] != expectedShift[i]) {
+		if (_bitCount[i] != expectedCount[i] || _mask[i] != expectedMask[i] || _shift[i] != expectedShift[i]) {
 			return false;
 		}
 	}
@@ -125,7 +125,7 @@ static bool decodeFirstFlcFrame(Common::SeekableReadStream *stream, Graphics::Su
 	return true;
 }
 
-static Common::Path makeGamePath(E3dApi *api, const char *name) {
+Common::Path E3dApi::makeGamePath(const char *name) {
 	Common::String text(name);
 
 	for (uint i = 0; i < text.size(); i++) {
@@ -134,8 +134,8 @@ static Common::Path makeGamePath(E3dApi *api, const char *name) {
 		}
 	}
 
-	if (!api->_paths._currentDirectory.empty() && !text.empty() && text[0] != '/') {
-		Common::String directory(api->_paths._currentDirectory);
+	if (!_paths._currentDirectory.empty() && !text.empty() && text[0] != '/') {
+		Common::String directory(_paths._currentDirectory);
 
 		for (uint i = 0; i < directory.size(); i++) {
 			if (directory[i] == '\\') {
@@ -164,7 +164,7 @@ void FlcPlayer::filmTextureEffect(Texture *texture, int argument) {
 	FilmState *state = (FilmState *)texture->_userData;
 
 	if ((argument == 2 || argument == 4) && state) {
-		if (state->width != texture->_width || state->height != texture->_height || !sameFormat(&texture->_pixelFormat, &state->format) || argument == 4 ||
+		if (state->width != texture->_width || state->height != texture->_height || !texture->_pixelFormat.sameFormat(&state->format) || argument == 4 ||
 		    scumm_stricmp(texture->_name, state->path) || scumm_stricmp(texture->_userEffectArgs, state->arguments)) {
 			if (state->player) {
 				destroy(state->player);
@@ -2640,7 +2640,7 @@ Pixmap *Texture::createPixmap(Scene *scene, char *pixmapName, char flag) {
 	if (flag) {
 		_pixmap->_renderInterface = scene->_mainRenderInterface;
 
-		if (sameFormat(&_api->_pixelFormatArgb32, &_pixelFormat)) {
+		if (_api->_pixelFormatArgb32.sameFormat(&_pixelFormat)) {
 			texturePixmap->_sharedTextureBuffer = true;
 			void *data = lock(0);
 			_pixmap->create(&_pixelFormat, _width, _height, _pitch, nullptr, (uint8 *)data, 2, 1, 0);
@@ -3561,7 +3561,7 @@ void *Material::initProperties() {
 }
 
 FlcPlayer *FlcPlayer::create(E3dApi *api, int playerFlags, const char *path, PixelFormat *destinationFormat, int width, int height, int pitch, int delay) {
-	Common::Path gamePath = makeGamePath(api, path);
+	Common::Path gamePath = api->makeGamePath(path);
 	Common::SeekableReadStream *file = JfxStream::loadFile(gamePath);
 
 	if (!file) {
@@ -3995,7 +3995,7 @@ char *PixelFormatList::copyOrStretch(char *source, int sourceWidth, int sourceHe
 	}
 
 	if (sourceWidth == copyWidth && sourceHeight == copyHeight) {
-		if (isArgb32(&conversion->_format)) {
+		if (conversion->_format.isArgb32()) {
 			uint32 rowBytes = copyWidth * bytesPerPixel;
 			char *in = source;
 			char *out = output;
@@ -4120,7 +4120,7 @@ void TexelConversion::stretchToDword(void *source, int sourceWidth, int sourceHe
 
 char *PixelFormatList::convert(uint8 *source, int sourceWidth, int sourceHeight, PixelFormat *sourceFormat, int sourcePitch, char *destination, int destinationWidth, int destinationHeight, PixelFormat *destinationFormat, int destinationPitch, int bilinear) {
 	if (_convertFlag && destinationFormat) {
-		if (isArgb32(sourceFormat) && sameFormat(destinationFormat, &_convertFlag->_format)) {
+		if (sourceFormat->isArgb32() && destinationFormat->sameFormat(&_convertFlag->_format)) {
 			return copyOrStretch((char *)source, sourceWidth, sourceHeight, sourcePitch, destination, destinationWidth, destinationHeight, destinationPitch, _convertFlag);
 		}
 	}
@@ -4172,7 +4172,7 @@ char *PixelFormatList::convert(uint8 *source, int sourceWidth, int sourceHeight,
 	float color[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 
 	if (sourceWidth == width && sourceHeight == height) {
-		if (sameFormat(destinationFormat, sourceFormat)) {
+		if (destinationFormat->sameFormat(sourceFormat)) {
 			uint32 rowBytes = width * destinationFormat->_bytesPerPixel;
 			const uint8 *in = source;
 			char *out = output;
@@ -4903,7 +4903,7 @@ PixelFormatEntry *PixelFormatList::find(PixelFormat *format, Pixmap *pixmap) {
 	while (node) {
 		PixelFormatEntry *entry = static_cast<PixelFormatEntry *>(node->_value);
 
-		if (sameFormat(format, &entry->_format)) {
+		if (format->sameFormat(&entry->_format)) {
 			return entry;
 		}
 
@@ -4955,7 +4955,7 @@ void PixelFormatList::selectBlitTable() {
 				tables->init(this, &inner->_format, &outer->_format);
 				tables->_blitFunction = blitTable2to2;
 				slot++;
-			} else if (sameFormat(&outer->_format, &inner->_format)) {
+			} else if (outer->_format.sameFormat(&inner->_format)) {
 				tables->init(this, &inner->_format, &outer->_format);
 				tables->_blitFunction = outer->_defaultBlitTable;
 				slot++;
@@ -5117,7 +5117,7 @@ int Material::applyRenderStates(int mode) {
 }
 
 bool ImageLoader::probe(E3dApi *api, const char *path, int32 *width, int32 *height, PixelFormat *format) {
-	Common::SeekableReadStream *stream = JfxStream::loadFile(makeGamePath(api, path));
+	Common::SeekableReadStream *stream = JfxStream::loadFile(api->makeGamePath(path));
 
 	if (!stream) {
 		return false;
@@ -5213,7 +5213,7 @@ void *ImageLoader::loadConverted(E3dApi *api, const char *path, int width, int h
 		}
 	}
 
-	Common::SeekableReadStream *stream = JfxStream::loadFile(makeGamePath(api, path));
+	Common::SeekableReadStream *stream = JfxStream::loadFile(api->makeGamePath(path));
 	Graphics::Surface decoded;
 	bool loaded = false;
 	float *flcPalette = nullptr;

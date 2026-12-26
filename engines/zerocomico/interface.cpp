@@ -32,13 +32,15 @@
 #include "image/bmp.h"
 
 #include "zerocomico/anim_set.h"
-#include "zerocomico/audio_film.h"
 #include "zerocomico/character.h"
 #include "zerocomico/cutscene.h"
 #include "zerocomico/e3d/api.h"
 #include "zerocomico/engine_state.h"
 #include "zerocomico/interface.h"
 #include "zerocomico/jfx_stream.h"
+#include "zerocomico/sound/audio_manager.h"
+#include "zerocomico/sound/sfx.h"
+#include "zerocomico/sound/speech.h"
 #include "zerocomico/text_stream.h"
 #include "zerocomico/token_reader.h"
 #include "zerocomico/world.h"
@@ -120,14 +122,14 @@ static float computeAngleStep(int32 slotCount) {
 	return (float)(step / 180.0);
 }
 
-static void setSlotColor(Interface *carousel, int index, int color) {
-	if (!carousel->_slotLayers || index < 0 || index >= carousel->_slotCount || !carousel->_slotLayers[index]) {
+void Interface::setSlotColor(int index, int color) {
+	if (!_slotLayers || index < 0 || index >= _slotCount || !_slotLayers[index]) {
 		warning("Interface: slot %d has no layer", index);
 
 		return;
 	}
 
-	carousel->_slotLayers[index]->setColor(color, 0);
+	_slotLayers[index]->setColor(color, 0);
 }
 
 static bool lockDisplayBuffer(ZeroComicoEngine *engine, Graphics::Surface *surface, bool primary) {
@@ -149,30 +151,30 @@ static void unlockDisplayBuffer(ZeroComicoEngine *engine) {
 	engine->_lucifer->_displayObject->unlock(0);
 }
 
-static bool initTextOverlay(TextOverlay *overlay) {
-	E3d::DisplayBase *displayObject = overlay->_engine->_lucifer->_displayObject;
+bool TextOverlay::initTextOverlay() {
+	E3d::DisplayBase *displayObject = _engine->_lucifer->_displayObject;
 
-	if (overlay->_textOverlayReady) {
+	if (_textOverlayReady) {
 		return true;
 	}
 
-	overlay->_textOverlayPrimary = 0;
+	_textOverlayPrimary = 0;
 
 	float fontScale = (float)((double)displayObject->_height * 4.5);
 	int height = (int)(int64)(float)(fontScale * 0.01);
 
-	if (!overlay->_defaultTextStyle.create("times", height)) {
-		overlay->_textOverlayFailed = 1;
+	if (!_defaultTextStyle.create("times", height)) {
+		_textOverlayFailed = 1;
 
 		return false;
 	}
 
-	if (!overlay->_textOverlayFont) {
-		overlay->_textOverlayFont = &overlay->_defaultTextStyle;
+	if (!_textOverlayFont) {
+		_textOverlayFont = &_defaultTextStyle;
 	}
 
-	overlay->_textOverlayWidth = displayObject->_width;
-	overlay->_textOverlayReady = 1;
+	_textOverlayWidth = displayObject->_width;
+	_textOverlayReady = 1;
 	return true;
 }
 
@@ -929,13 +931,13 @@ int Interface::refreshSlots(int index, Inventory *inventory, int keepSelection) 
 	}
 
 	for (int i = 0; i < kVisibleSlots; ++i) {
-		setSlotColor(this, i, kSlotColor);
+		setSlotColor(i, kSlotColor);
 	}
 
 	for (int i = index - kCarouselReach; i < index + kCarouselReach; ++i) {
 		if (i >= 0 && inventory && i < inventory->_itemCount) {
 			if (inventory->isSelectedIndex(i)) {
-				setSlotColor(this, i % kVisibleSlots, kSelectedSlotColor);
+				setSlotColor(i % kVisibleSlots, kSelectedSlotColor);
 			}
 		}
 	}
@@ -1250,14 +1252,14 @@ int Interface::buildCarousel(Inventory *inventory) {
 
 	for (int i = _centerIndex - kCarouselReach; i < _centerIndex + kCarouselReach; ++i) {
 		if (i >= 0) {
-			setSlotColor(this, i % kVisibleSlots, kSlotColor);
+			setSlotColor(i % kVisibleSlots, kSlotColor);
 
 			if (inventory) {
 				if (i < inventory->_itemCount) {
-					setSlotColor(this, i % kVisibleSlots, kSlotColor);
+					setSlotColor(i % kVisibleSlots, kSlotColor);
 
 					if (inventory->isSelectedIndex(i)) {
-						setSlotColor(this, i % kVisibleSlots, kSelectedSlotColor);
+						setSlotColor(i % kVisibleSlots, kSelectedSlotColor);
 					}
 				}
 			}
@@ -1818,7 +1820,7 @@ double TextOverlay::drawText(float x, float y, int color, const char *format, ..
 		return 0.0;
 	}
 
-	if (!initTextOverlay(this)) {
+	if (!initTextOverlay()) {
 		return 0.0;
 	}
 
@@ -1876,7 +1878,7 @@ int TextOverlay::measureText(uint32 *width, float *height, const char *format, .
 		return _textOverlayFailed;
 	}
 
-	if (!initTextOverlay(this)) {
+	if (!initTextOverlay()) {
 		return _textOverlayFailed;
 	}
 

@@ -80,6 +80,8 @@ public:
 	void init(int16 formatFlags, char bits, char bytes, int redBits, int greenBits, int blueBits, int alphaBits, int redMask, int greenMask, int blueMask, int alphaMask, int redShift, int greenShift, int blueShift, int alphaShift, float *paletteData);
 	void freePalette();
 	int nearestPaletteIndex(float *color, float limit);
+	bool sameFormat(const PixelFormat *other) const;
+	bool isArgb32() const;
 
 	static int initDefaultFormats(E3dApi *api);
 };

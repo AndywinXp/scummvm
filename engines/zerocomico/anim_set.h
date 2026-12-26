@@ -158,6 +158,9 @@ public:
 	AnimSet(const char *setName);
 	~AnimSet() override;
 	int parse(const char *entityName, Character *character, void *stream, int fromMemory);
+
+private:
+	bool assignAnimation(TextStream *input, Character *character, int slot, bool sequence, const char *errorFormat);
 };
 
 class LookAt {

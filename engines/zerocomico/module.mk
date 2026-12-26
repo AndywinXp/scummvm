@@ -4,7 +4,6 @@ MODULE_OBJS = \
 	zerocomico.o \
 	console.o \
 	anim_set.o \
-	audio_film.o \
 	character.o \
 	cutscene.o \
 	interface.o \
@@ -14,11 +13,15 @@ MODULE_OBJS = \
 	script_engine.o \
 	world.o \
 	metaengine.o \
-	sound_driver.o \
 	jfx_stream.o \
 	jgf_image.o \
 	text_stream.o \
 	token_reader.o \
+	video.o \
+	sound/audio_manager.o \
+	sound/sfx.o \
+	sound/sound_driver.o \
+	sound/speech.o \
 	e3d/api.o \
 	e3d/body.o \
 	e3d/camera_light.o \

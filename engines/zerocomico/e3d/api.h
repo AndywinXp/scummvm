@@ -23,6 +23,7 @@
 #define ZEROCOMICO_E3D_API_H
 
 #include "common/events.h"
+#include "common/path.h"
 #include "common/scummsys.h"
 
 #include "zerocomico/e3d/body.h"
@@ -179,6 +180,9 @@ public:
 	int loadFile(Scene *scene, const char *path);
 	int processSceneCommand(Scene *scene, const char *command);
 	bool fileExists(const char *path);
+	Common::Path makeGamePath(const char *name);
+	TextureEffect *findTextureEffect(int index);
+	void callTextureEffect(Texture *texture, int argument);
 	bool isFlagZero();
 	void setShutdownCallback(void (*callback)());
 	void callShutdownHook();

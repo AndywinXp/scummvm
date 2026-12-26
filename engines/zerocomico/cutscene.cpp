@@ -26,13 +26,15 @@
 #include "common/util.h"
 
 #include "zerocomico/anim_set.h"
-#include "zerocomico/audio_film.h"
 #include "zerocomico/character.h"
 #include "zerocomico/cutscene.h"
 #include "zerocomico/e3d/body.h"
 #include "zerocomico/engine_state.h"
 #include "zerocomico/interface.h"
 #include "zerocomico/savegame.h"
+#include "zerocomico/sound/audio_manager.h"
+#include "zerocomico/sound/sfx.h"
+#include "zerocomico/sound/speech.h"
 #include "zerocomico/text_stream.h"
 #include "zerocomico/world.h"
 #include "zerocomico/zerocomico.h"
@@ -76,9 +78,9 @@ enum CutEventType {
 	kEventEnvSound = 13
 };
 
-static bool hasEventSlot(Cut *cut) {
-	if (cut->_eventCount >= Cut::kMaxEvents) {
-		warning("Cut::parseEvents(): cut %s has more than %d events", cut->_name, (int)Cut::kMaxEvents);
+bool Cut::hasEventSlot() const {
+	if (_eventCount >= kMaxEvents) {
+		warning("Cut::parseEvents(): cut %s has more than %d events", _name, (int)kMaxEvents);
 
 		return false;
 	}
@@ -92,10 +94,6 @@ static void copyEventText(char *destination, uint32 size, const char *source) {
 	}
 
 	Common::strlcpy(destination, source, size);
-}
-
-static int defaultMusicVolume(ZeroComicoEngine *engine) {
-	return (int)(int64)engine->_audioManager->_classVolumeDefault[0];
 }
 
 static bool readEventToken(ZeroComicoEngine *engine, TextStream *stream, char *buffer) {
@@ -364,7 +362,7 @@ int Cut::parseEvents(void *source, int fromMemory) {
 			continue;
 		}
 
-		if (!hasEventSlot(this)) {
+		if (!hasEventSlot()) {
 			return 0;
 		}
 
@@ -459,7 +457,7 @@ int Cut::parseEvents(void *source, int fromMemory) {
 			copyEventText(event->_text, sizeof(event->_text), path.c_str());
 
 			if (!stream->readInt(&event->_param, 1)) {
-				event->_param = defaultMusicVolume(_engine);
+				event->_param = _engine->_audioManager->defaultMusicVolume();
 			}
 
 			++_eventCount;
@@ -468,7 +466,7 @@ int Cut::parseEvents(void *source, int fromMemory) {
 			stream->readInt(&event->_frame, 0);
 
 			if (!stream->readInt(&event->_param, 1)) {
-				event->_param = defaultMusicVolume(_engine);
+				event->_param = _engine->_audioManager->defaultMusicVolume();
 			}
 
 			++_eventCount;

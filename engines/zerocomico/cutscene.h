@@ -24,14 +24,15 @@
 
 #include "common/scummsys.h"
 
-#include "zerocomico/audio_film.h"
 #include "zerocomico/lucifer.h"
 #include "zerocomico/script_engine.h"
 
 namespace ZeroComico {
 
+class Sound;
 class World;
 class ZeroComicoEngine;
+struct SpeechEntry;
 
 class CameraSystem {
 public:
@@ -100,6 +101,9 @@ public:
 	static void detachExtraLinks();
 	static void start(Cut *cut, ScriptInstruction *instr, int loop, int keepSpeech);
 	static ScriptInstruction *run(Cut *cut, ScriptInstruction *instr, int repeat, int forceEnd);
+
+private:
+	bool hasEventSlot() const;
 };
 
 class CutList {

@@ -38,8 +38,8 @@ static uint32 floatBits(float value) {
 	return bits;
 }
 
-static TextureEffect *findTextureEffect(E3dApi *api, int index) {
-	int32 count = api->_textureEffects.count;
+TextureEffect *E3dApi::findTextureEffect(int index) {
+	int32 count = _textureEffects.count;
 
 	if (!count) {
 		return nullptr;
@@ -52,11 +52,11 @@ static TextureEffect *findTextureEffect(E3dApi *api, int index) {
 		return nullptr;
 	}
 
-	if (api->_textureEffects.indexTable) {
-		return static_cast<TextureEffect *>(api->_textureEffects.indexTable[position]);
+	if (_textureEffects.indexTable) {
+		return static_cast<TextureEffect *>(_textureEffects.indexTable[position]);
 	}
 
-	TextureEffect *effect = static_cast<TextureEffect *>(api->_textureEffects.head);
+	TextureEffect *effect = static_cast<TextureEffect *>(_textureEffects.head);
 
 	for (int32 i = 0; effect && i != position; i++) {
 		effect = static_cast<TextureEffect *>(effect->_nextLink);
@@ -65,8 +65,8 @@ static TextureEffect *findTextureEffect(E3dApi *api, int index) {
 	return effect;
 }
 
-static void callTextureEffect(E3dApi *api, Texture *texture, int argument) {
-	TextureEffect *effect = findTextureEffect(api, texture->_userEffectIndex);
+void E3dApi::callTextureEffect(Texture *texture, int argument) {
+	TextureEffect *effect = findTextureEffect(texture->_userEffectIndex);
 
 	if (!effect) {
 		warning("callTextureEffect(): texture %s has no effect", texture->_name);
@@ -76,16 +76,16 @@ static void callTextureEffect(E3dApi *api, Texture *texture, int argument) {
 	effect->_callback(texture, argument);
 }
 
-static void freeObjectList(ObjectList *list) {
-	if (list->indexTable) {
-		free(list->indexTable);
-		list->indexTable = nullptr;
+void ObjectList::freeObjectList() {
+	if (indexTable) {
+		free(indexTable);
+		indexTable = nullptr;
 	}
 
-	list->head = nullptr;
-	list->tail = nullptr;
-	list->count = 0;
-	list->indexCapacity = 0;
+	head = nullptr;
+	tail = nullptr;
+	count = 0;
+	indexCapacity = 0;
 }
 
 RenderInterface::~RenderInterface() {
@@ -2438,7 +2438,7 @@ int RenderInterfaceBase::destroy() {
 			}
 
 			if ((texture->_flags & 0x4000) != 0) {
-				callTextureEffect(_api, texture, 4);
+				_api->callTextureEffect(texture, 4);
 			}
 		}
 
@@ -2458,7 +2458,7 @@ int RenderInterfaceBase::destroy() {
 		node = following;
 	}
 
-	freeObjectList(&_materials);
+	_materials.freeObjectList();
 
 	node = _textures.head;
 
@@ -2477,7 +2477,7 @@ int RenderInterfaceBase::destroy() {
 		node = following;
 	}
 
-	freeObjectList(&_textures);
+	_textures.freeObjectList();
 
 	node = _pixmaps.head;
 
@@ -2488,7 +2488,7 @@ int RenderInterfaceBase::destroy() {
 		node = following;
 	}
 
-	freeObjectList(&_pixmaps);
+	_pixmaps.freeObjectList();
 	return 0;
 }
 
@@ -2736,7 +2736,7 @@ int RenderInterfaceBase::renderingPipeline(Scene *scene) {
 				}
 
 				if ((texture->_flags & 0x4000) != 0 && texture->_userEffectState) {
-					callTextureEffect(_api, texture, 1);
+					_api->callTextureEffect(texture, 1);
 				}
 			}
 		}
@@ -2819,7 +2819,7 @@ void RenderInterfaceBase::updateAnimation(int forceRebuild, float time) {
 
 			if ((texture->_flags & 0x4000) != 0) {
 				if (texture->_userEffectState) {
-					callTextureEffect(_api, texture, argument);
+					_api->callTextureEffect(texture, argument);
 				}
 			}
 		}

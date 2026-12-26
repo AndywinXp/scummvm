@@ -25,12 +25,12 @@
 #include "common/util.h"
 
 #include "zerocomico/anim_set.h"
-#include "zerocomico/audio_film.h"
 #include "zerocomico/character.h"
 #include "zerocomico/e3d/body.h"
 #include "zerocomico/engine_state.h"
 #include "zerocomico/interface.h"
 #include "zerocomico/text_stream.h"
+#include "zerocomico/video.h"
 #include "zerocomico/world.h"
 #include "zerocomico/zerocomico.h"
 
@@ -170,25 +170,25 @@ static bool readNextToken(ZeroComicoEngine *engine, TextStream *input, char *buf
 	return true;
 }
 
-static bool assignAnimation(AnimSet *set, TextStream *input, Character *character, int slot, bool sequence, const char *errorFormat) {
+bool AnimSet::assignAnimation(TextStream *input, Character *character, int slot, bool sequence, const char *errorFormat) {
 	char value[TextStream::kTokenBufferSize];
 
-	if (!readNextToken(set->_engine, input, value)) {
+	if (!readNextToken(_engine, input, value)) {
 		return false;
 	}
 
 	int found;
 
 	if (sequence) {
-		found = set->_entity->findSequenceIndex(value);
+		found = _entity->findSequenceIndex(value);
 	} else {
-		found = set->_entity->findAnimIndex(value);
+		found = _entity->findAnimIndex(value);
 	}
 
-	set->_slots[slot]._animIndex[0] = found;
+	_slots[slot]._animIndex[0] = found;
 
 	if (found < 0) {
-		set->_engine->_debugLog->logError(errorFormat, value, character->_name, set->_name);
+		_engine->_debugLog->logError(errorFormat, value, character->_name, _name);
 
 		return false;
 	}
@@ -740,7 +740,7 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 			if (scumm_stricmp(token, kSlotKeywords[i].keyword) == 0) {
 				handled = true;
 
-				if (!assignAnimation(this, input, character, kSlotKeywords[i].slot, kSlotKeywords[i].sequence, kSlotKeywords[i].errorFormat)) {
+				if (!assignAnimation(input, character, kSlotKeywords[i].slot, kSlotKeywords[i].sequence, kSlotKeywords[i].errorFormat)) {
 					return 0;
 				}
 			}
@@ -750,11 +750,11 @@ int AnimSet::parse(const char *entityName, Character *character, void *stream, i
 			if (scumm_stricmp(token, kPairKeywords[i].keyword) == 0) {
 				handled = true;
 
-				if (!assignAnimation(this, input, character, kPairKeywords[i].firstSlot, false, kPairKeywords[i].firstFormat)) {
+				if (!assignAnimation(input, character, kPairKeywords[i].firstSlot, false, kPairKeywords[i].firstFormat)) {
 					return 0;
 				}
 
-				if (!assignAnimation(this, input, character, kPairKeywords[i].secondSlot, false, kPairKeywords[i].secondFormat)) {
+				if (!assignAnimation(input, character, kPairKeywords[i].secondSlot, false, kPairKeywords[i].secondFormat)) {
 					return 0;
 				}
 			}

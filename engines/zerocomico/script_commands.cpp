@@ -24,7 +24,6 @@
 #include "common/textconsole.h"
 
 #include "zerocomico/anim_set.h"
-#include "zerocomico/audio_film.h"
 #include "zerocomico/character.h"
 #include "zerocomico/cutscene.h"
 #include "zerocomico/e3d/physics.h"
@@ -32,6 +31,9 @@
 #include "zerocomico/interface.h"
 #include "zerocomico/savegame.h"
 #include "zerocomico/script_engine.h"
+#include "zerocomico/sound/audio_manager.h"
+#include "zerocomico/sound/sfx.h"
+#include "zerocomico/video.h"
 #include "zerocomico/world.h"
 #include "zerocomico/zerocomico.h"
 

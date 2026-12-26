@@ -702,6 +702,9 @@ struct HwClipVertex {
 	float z;
 	float w;
 	bool created;
+
+	void interpolateClipVertex(const HwClipVertex &second, float fraction, HwClipVertex *result) const;
+	float planeDistance(int32 plane) const;
 };
 
 static uint32 interpolateColor(uint32 first, uint32 second, float fraction) {
@@ -726,25 +729,25 @@ static uint32 interpolateColor(uint32 first, uint32 second, float fraction) {
 	return result;
 }
 
-static void interpolateClipVertex(const HwClipVertex &first, const HwClipVertex &second, float fraction, HwClipVertex *result) {
-	result->source = first.source;
-	result->source.diffuse = interpolateColor(first.source.diffuse, second.source.diffuse, fraction);
-	result->source.specular = interpolateColor(first.source.specular, second.source.specular, fraction);
-	result->source.u = first.source.u + (second.source.u - first.source.u) * fraction;
-	result->source.v = first.source.v + (second.source.v - first.source.v) * fraction;
-	result->x = first.x + (second.x - first.x) * fraction;
-	result->y = first.y + (second.y - first.y) * fraction;
-	result->z = first.z + (second.z - first.z) * fraction;
-	result->w = first.w + (second.w - first.w) * fraction;
+void HwClipVertex::interpolateClipVertex(const HwClipVertex &second, float fraction, HwClipVertex *result) const {
+	result->source = source;
+	result->source.diffuse = interpolateColor(source.diffuse, second.source.diffuse, fraction);
+	result->source.specular = interpolateColor(source.specular, second.source.specular, fraction);
+	result->source.u = source.u + (second.source.u - source.u) * fraction;
+	result->source.v = source.v + (second.source.v - source.v) * fraction;
+	result->x = x + (second.x - x) * fraction;
+	result->y = y + (second.y - y) * fraction;
+	result->z = z + (second.z - z) * fraction;
+	result->w = w + (second.w - w) * fraction;
 	result->created = true;
 }
 
-static float planeDistance(const HwClipVertex &vertex, int32 plane) {
+float HwClipVertex::planeDistance(int32 plane) const {
 	if (plane == 0) {
-		return vertex.z;
+		return z;
 	}
 
-	return vertex.w - vertex.z;
+	return w - z;
 }
 
 static int32 clipPolygon(const HwClipVertex *input, int32 count, int32 plane, HwClipVertex *output) {
@@ -753,8 +756,8 @@ static int32 clipPolygon(const HwClipVertex *input, int32 count, int32 plane, Hw
 	for (int32 i = 0; i < count; i++) {
 		const HwClipVertex &current = input[i];
 		const HwClipVertex &next = input[(i + 1) % count];
-		float currentDistance = planeDistance(current, plane);
-		float nextDistance = planeDistance(next, plane);
+		float currentDistance = current.planeDistance(plane);
+		float nextDistance = next.planeDistance(plane);
 		bool currentInside = currentDistance >= 0.0f;
 		bool nextInside = nextDistance >= 0.0f;
 
@@ -764,7 +767,7 @@ static int32 clipPolygon(const HwClipVertex *input, int32 count, int32 plane, Hw
 		}
 
 		if (currentInside != nextInside) {
-			interpolateClipVertex(current, next, currentDistance / (currentDistance - nextDistance), &output[written]);
+			current.interpolateClipVertex(next, currentDistance / (currentDistance - nextDistance), &output[written]);
 			written++;
 		}
 	}

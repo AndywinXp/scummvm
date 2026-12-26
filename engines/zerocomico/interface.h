@@ -224,6 +224,8 @@ public:
 
 private:
 	ZeroComicoEngine *_engine;
+
+	void setSlotColor(int index, int color);
 };
 
 class MenuInterface : public NamedNode {
@@ -351,6 +353,9 @@ public:
 	int measureText(uint32 *width, float *height, const char *format, ...);
 	int advanceLogRing(int force);
 	int drawLogLines();
+
+private:
+	bool initTextOverlay();
 };
 
 class GameImage : public NamedNode {

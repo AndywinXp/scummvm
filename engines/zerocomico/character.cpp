@@ -25,13 +25,16 @@
 #include "common/util.h"
 
 #include "zerocomico/anim_set.h"
-#include "zerocomico/audio_film.h"
 #include "zerocomico/character.h"
 #include "zerocomico/cutscene.h"
 #include "zerocomico/e3d/api.h"
 #include "zerocomico/engine_state.h"
 #include "zerocomico/interface.h"
+#include "zerocomico/sound/audio_manager.h"
+#include "zerocomico/sound/sfx.h"
+#include "zerocomico/sound/speech.h"
 #include "zerocomico/text_stream.h"
+#include "zerocomico/video.h"
 #include "zerocomico/world.h"
 #include "zerocomico/zerocomico.h"
 
@@ -96,20 +99,20 @@ bool Character::isActionDown(int action) {
 	return (keys->_keyState[keys->_actions[action]._scanCode] & kKeyDownMask) != 0;
 }
 
-static void playStateAnim(Character *character, int animIndex, int newState) {
+void Character::playStateAnim(int animIndex, int newState) {
 	Vec3 current;
 
-	character->_entity->playAnim(animIndex, 0);
-	character->_state = newState;
-	character->_lastStepKey = -1;
-	character->_entity->getVector(&current, 0);
-	current._y = character->_position._y + character->_combatVector._y;
-	character->_entity->setVector(&current, 0);
-	character->_lastPosition = current;
+	_entity->playAnim(animIndex, 0);
+	_state = newState;
+	_lastStepKey = -1;
+	_entity->getVector(&current, 0);
+	current._y = _position._y + _combatVector._y;
+	_entity->setVector(&current, 0);
+	_lastPosition = current;
 }
 
-static void playAttackAnim(Character *character, int slotIndex, bool useByteList) {
-	AnimSlot *slot = &character->_slots[slotIndex];
+void Character::playAttackAnim(int slotIndex, bool useByteList) {
+	AnimSlot *slot = &_slots[slotIndex];
 	int which;
 
 	if (useByteList && slot->_byteListLen) {
@@ -121,7 +124,7 @@ static void playAttackAnim(Character *character, int slotIndex, bool useByteList
 			which = 0;
 		}
 
-		playStateAnim(character, slot->_animIndex[which], slotIndex);
+		playStateAnim(slot->_animIndex[which], slotIndex);
 
 		if (slot->_byteListPos + 1 >= slot->_byteListLen) {
 			slot->_byteListPos = 0;
@@ -140,7 +143,7 @@ static void playAttackAnim(Character *character, int slotIndex, bool useByteList
 		which = 0;
 	}
 
-	playStateAnim(character, slot->_animIndex[which], slotIndex);
+	playStateAnim(slot->_animIndex[which], slotIndex);
 
 	if (slot->_current + 1 >= slot->_count) {
 		slot->_current = 0;
@@ -3219,7 +3222,7 @@ void Character::updateCpu() {
 
 	if (_inMainRoomZone) {
 		if (_state != 64 && _state != 31 && _entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		}
 
 		return;
@@ -3305,7 +3308,7 @@ void Character::updateCpu() {
 				if (attackIndex + 92 >= 100) {
 					warning("Character::updateCpu(): attack animation %d of character %s is out of range", attackIndex, _name);
 				} else {
-					playStateAnim(this, _slots[attackIndex + 92]._animIndex[0], attackIndex + 92);
+					playStateAnim(_slots[attackIndex + 92]._animIndex[0], attackIndex + 92);
 				}
 			}
 		}
@@ -3360,7 +3363,7 @@ void Character::updateCpu() {
 			if (_engine->metersToUnits(_attackRange) >= _distanceToMain) {
 				if (mainCharacter->_state == 64) {
 					if (_entity->getAnimStatus() != 2) {
-						playStateAnim(this, _slots->_animIndex[0], 0);
+						playStateAnim(_slots->_animIndex[0], 0);
 					}
 				} else {
 					Vec3 mainPosition;
@@ -3377,7 +3380,7 @@ void Character::updateCpu() {
 
 					if (_attackPauseCounter) {
 						if (_entity->getAnimStatus() != 2) {
-							playStateAnim(this, _slots->_animIndex[0], 0);
+							playStateAnim(_slots->_animIndex[0], 0);
 						}
 
 						if (--_attackPauseCounter < 0) {
@@ -3387,7 +3390,7 @@ void Character::updateCpu() {
 						int pause = (int)(int64)(float)(_engine->frand() * (double)(_attackPauseMax - _attackPauseMin)) + _attackPauseMin;
 
 						if (pause == _attackPauseMin) {
-							playStateAnim(this, _slots->_animIndex[0], 0);
+							playStateAnim(_slots->_animIndex[0], 0);
 							_attackPauseCounter = (int32)(int64)(float)(_engine->frand() * (double)(_attackPauseLengthMax - _attackPauseLengthMin)) + _attackPauseLengthMin;
 						} else {
 							int attackIndex = (int)(int64)(float)(_engine->frand() * (double)_animSet->_attackCount);
@@ -3397,7 +3400,7 @@ void Character::updateCpu() {
 							if (attackIndex + 92 >= 100) {
 								warning("Character::updateCpu(): attack animation %d of character %s is out of range", attackIndex, _name);
 							} else {
-								playStateAnim(this, _slots[attackIndex + 92]._animIndex[0], attackIndex + 92);
+								playStateAnim(_slots[attackIndex + 92]._animIndex[0], attackIndex + 92);
 							}
 
 							if (_baseJumpLength > 0.0f && !_noJump) {
@@ -3411,7 +3414,7 @@ void Character::updateCpu() {
 							}
 						}
 					} else if (_entity->getAnimStatus() != 2) {
-						playStateAnim(this, _slots->_animIndex[0], 0);
+						playStateAnim(_slots->_animIndex[0], 0);
 					}
 				}
 			}
@@ -3422,16 +3425,16 @@ void Character::updateCpu() {
 				_nextStandbyTime = (int)(int64)(float)(_engine->frand() * (double)_standbyTicksRange) + _standbyTicksMin;
 
 				if (_slots[_specialStandbyIndex + 12]._animIndex[0] == -1) {
-					playStateAnim(this, _slots->_animIndex[0], 0);
+					playStateAnim(_slots->_animIndex[0], 0);
 				} else {
-					playStateAnim(this, _slots[_specialStandbyIndex + 12]._animIndex[0], _specialStandbyIndex + 12);
+					playStateAnim(_slots[_specialStandbyIndex + 12]._animIndex[0], _specialStandbyIndex + 12);
 				}
 
 				if (++_specialStandbyIndex + 12 >= 28 || _slots[_specialStandbyIndex + 12]._animIndex[0] == -1) {
 					_specialStandbyIndex = 0;
 				}
 			} else if (_entity->getAnimStatus() != 2) {
-				playStateAnim(this, _slots->_animIndex[0], 0);
+				playStateAnim(_slots->_animIndex[0], 0);
 			}
 		}
 
@@ -3447,14 +3450,14 @@ void Character::updateCpu() {
 		turnTowardLimited(mainPosition._x, mainPosition._y, mainPosition._z, turnLimit);
 
 		if (!_seesMain) {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 
 			break;
 		}
 
 		if (_noJump || _jumpDelayCounter) {
 			if (_engine->metersToUnits(_attackRange) > _distanceToMain) {
-				playStateAnim(this, _slots->_animIndex[0], 0);
+				playStateAnim(_slots->_animIndex[0], 0);
 
 				break;
 			}
@@ -3478,7 +3481,7 @@ void Character::updateCpu() {
 				if (attackIndex + 92 >= 100) {
 					warning("Character::updateCpu(): attack animation %d of character %s is out of range", attackIndex, _name);
 				} else {
-					playStateAnim(this, _slots[attackIndex + 92]._animIndex[0], attackIndex + 92);
+					playStateAnim(_slots[attackIndex + 92]._animIndex[0], attackIndex + 92);
 				}
 
 				break;
@@ -3516,7 +3519,7 @@ void Character::updateCpu() {
 				_state = 0;
 			}
 		} else if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		}
 
 		break;
@@ -3541,10 +3544,10 @@ void Character::updateCpu() {
 	case 76:
 		if ((_flags & kFlagStayCombat) != 0) {
 			if (_entity->getAnimStatus() != 2) {
-				playStateAnim(this, _slots[39]._animIndex[0], 39);
+				playStateAnim(_slots[39]._animIndex[0], 39);
 			}
 		} else if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		}
 
 		break;
@@ -3565,7 +3568,7 @@ void Character::updateCpu() {
 
 	case 81:
 		if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots[82]._animIndex[0], 82);
+			playStateAnim(_slots[82]._animIndex[0], 82);
 		}
 
 		break;
@@ -3575,9 +3578,9 @@ void Character::updateCpu() {
 			int roll = (int)(int64)(float)(_engine->frand() * 3.0);
 
 			if (roll == 1) {
-				playStateAnim(this, _slots[83]._animIndex[0], 83);
+				playStateAnim(_slots[83]._animIndex[0], 83);
 			} else {
-				playStateAnim(this, _slots[82]._animIndex[0], 82);
+				playStateAnim(_slots[82]._animIndex[0], 82);
 			}
 		}
 
@@ -3585,7 +3588,7 @@ void Character::updateCpu() {
 
 	case 83:
 		if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		}
 
 		break;
@@ -3639,7 +3642,7 @@ void Character::updateCpu() {
 		_entity->startPathAnim(_slots[_walkSlot]._animIndex[0], nullptr, 1);
 
 		if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		}
 
 		break;
@@ -3658,7 +3661,7 @@ void Character::updateCpu() {
 
 	default:
 		if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		}
 
 		break;
@@ -3764,7 +3767,7 @@ void Character::updatePlayer() {
 
 	if (_currentDialog) {
 		if (_entity->getAnimStatus() != 4 && _entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		}
 
 		return;
@@ -3840,7 +3843,7 @@ void Character::updatePlayer() {
 				_state = 2;
 				_entity->getVector(&_lastPosition, 0);
 			} else if (_entity->getAnimStatus() != 2) {
-				playStateAnim(this, _slots->_animIndex[0], 0);
+				playStateAnim(_slots->_animIndex[0], 0);
 			}
 
 			if (isActionDown(kActionTurnRight)) {
@@ -3854,7 +3857,7 @@ void Character::updatePlayer() {
 			}
 		} else {
 			if (_entity->getAnimStatus() != 2) {
-				playStateAnim(this, _slots->_animIndex[0], 0);
+				playStateAnim(_slots->_animIndex[0], 0);
 			}
 
 			float step = 0.2f;
@@ -3864,7 +3867,7 @@ void Character::updatePlayer() {
 				_entity->rotate(2, 0.0f, step, 0.0f, 0.0f);
 			} else {
 				_entity->rotate(2, 0.0f, _backstep._y, 0.0f, 0.0f);
-				playStateAnim(this, _slots->_animIndex[0], 0);
+				playStateAnim(_slots->_animIndex[0], 0);
 			}
 
 			_backstep._y = _backstep._y - step;
@@ -3876,7 +3879,7 @@ void Character::updatePlayer() {
 		_idleTicks = 0;
 
 		if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		}
 
 		break;
@@ -3886,14 +3889,14 @@ void Character::updatePlayer() {
 		_entity->getVector(&_tickStartPosition, 0);
 
 		if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots[39]._animIndex[0], 39);
+			playStateAnim(_slots[39]._animIndex[0], 39);
 		}
 
 		break;
 
 	case 6:
 	case 30:
-		playStateAnim(this, _slots->_animIndex[0], 0);
+		playStateAnim(_slots->_animIndex[0], 0);
 
 		break;
 
@@ -3903,12 +3906,12 @@ void Character::updatePlayer() {
 
 		if (_slots[7]._animIndex[0] < 0) {
 			if (_entity->getAnimStatus() != 2) {
-				playStateAnim(this, _slots->_animIndex[0], 0);
+				playStateAnim(_slots->_animIndex[0], 0);
 			}
 
 			_state = 7;
 		} else if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots[7]._animIndex[0], 7);
+			playStateAnim(_slots[7]._animIndex[0], 7);
 		}
 
 		if (isActionDown(kActionTurnLeft)) {
@@ -3916,7 +3919,7 @@ void Character::updatePlayer() {
 
 			_entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 		} else {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		}
 
 		break;
@@ -3927,12 +3930,12 @@ void Character::updatePlayer() {
 
 		if (_slots[8]._animIndex[0] < 0) {
 			if (_entity->getAnimStatus() != 2) {
-				playStateAnim(this, _slots->_animIndex[0], 0);
+				playStateAnim(_slots->_animIndex[0], 0);
 			}
 
 			_state = 8;
 		} else if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots[8]._animIndex[0], 8);
+			playStateAnim(_slots[8]._animIndex[0], 8);
 		}
 
 		if (isActionDown(kActionTurnRight)) {
@@ -3940,7 +3943,7 @@ void Character::updatePlayer() {
 
 			_entity->rotate(2, 0.0f, turnAngle, 0.0f, 0.0f);
 		} else {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		}
 
 		break;
@@ -3959,7 +3962,7 @@ void Character::updatePlayer() {
 				_state = 10;
 				_entity->getVector(&_lastPosition, 0);
 			} else if (_entity->getAnimStatus() != 2) {
-				playStateAnim(this, _slots->_animIndex[0], 0);
+				playStateAnim(_slots->_animIndex[0], 0);
 			}
 
 			if (isActionDown(kActionTurnRight)) {
@@ -3982,7 +3985,7 @@ void Character::updatePlayer() {
 		if (isActionDown(kActionRun) || isActionDown(kActionRunOther) || !isActionDown(kActionWalk)) {
 			if ((isActionDown(kActionRun) || isActionDown(kActionRunOther)) && isActionDown(kActionWalk)) {
 				if (_pushing) {
-					playStateAnim(this, _slots[57]._animIndex[0], 57);
+					playStateAnim(_slots[57]._animIndex[0], 57);
 				} else {
 					_entity->playSequence(_slots[11]._animIndex[0], nullptr);
 					_state = 11;
@@ -3994,7 +3997,7 @@ void Character::updatePlayer() {
 					}
 				}
 			} else if (_entity->getAnimStatus() != 2) {
-				playStateAnim(this, _slots->_animIndex[0], 0);
+				playStateAnim(_slots->_animIndex[0], 0);
 			}
 		} else {
 			_entity->playSequence(_slots[10]._animIndex[0], nullptr);
@@ -4049,7 +4052,7 @@ void Character::updatePlayer() {
 				_specialStandbyIndex = 0;
 			}
 
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 			standbyBody = true;
 		}
 
@@ -4095,7 +4098,7 @@ void Character::updatePlayer() {
 		_idleTicks = 0;
 
 		if (!isActionDown(kActionCombat)) {
-			playStateAnim(this, _slots[38]._animIndex[0], 38);
+			playStateAnim(_slots[38]._animIndex[0], 38);
 
 			break;
 		}
@@ -4138,38 +4141,38 @@ void Character::updatePlayer() {
 						break;
 					}
 				} else if (_entity->getAnimStatus() != 2) {
-					playStateAnim(this, _slots[39]._animIndex[0], 39);
+					playStateAnim(_slots[39]._animIndex[0], 39);
 				}
 
 				if (attackKey == kActionAttackUp) {
-					playAttackAnim(this, 32, true);
+					playAttackAnim(32, true);
 					_entity->setVector(&_combatPosition, 0);
 				}
 
 				if (attackKey == kActionAttackMid) {
-					playAttackAnim(this, 33, false);
+					playAttackAnim(33, false);
 					_entity->setVector(&_combatPosition, 0);
 				}
 
 				if (attackKey == kActionAttackDown) {
-					playAttackAnim(this, 34, false);
+					playAttackAnim(34, false);
 					_entity->setVector(&_combatPosition, 0);
 				}
 			} else {
 				if (isActionDown(kActionStepFrontCombat)) {
-					playStateAnim(this, _slots[40]._animIndex[0], 40);
+					playStateAnim(_slots[40]._animIndex[0], 40);
 				}
 
 				if (isActionDown(kActionStepBackCombat)) {
-					playStateAnim(this, _slots[41]._animIndex[0], 41);
+					playStateAnim(_slots[41]._animIndex[0], 41);
 				}
 
 				if (isActionDown(kActionTurnRightCombat)) {
-					playStateAnim(this, _slots[43]._animIndex[0], 43);
+					playStateAnim(_slots[43]._animIndex[0], 43);
 				}
 
 				if (isActionDown(kActionTurnLeftCombat)) {
-					playStateAnim(this, _slots[42]._animIndex[0], 42);
+					playStateAnim(_slots[42]._animIndex[0], 42);
 				}
 			}
 		}
@@ -4189,14 +4192,14 @@ void Character::updatePlayer() {
 				AnimTableEntry *stanceRecord = &setRecords[_slots[37]._animIndex[0]];
 
 				_combatVector = *Vec3::scale(&scratch, stanceRecord->distance, &stanceRecord->direction);
-				playStateAnim(this, _slots[38]._animIndex[0], 38);
+				playStateAnim(_slots[38]._animIndex[0], 38);
 			}
 
 			if (_entity->getAnimStatus() != 2) {
 				AnimTableEntry *stanceRecord = &setRecords[_slots[37]._animIndex[0]];
 
 				_combatVector = *Vec3::scale(&scratch, stanceRecord->distance, &stanceRecord->direction);
-				playStateAnim(this, _slots[39]._animIndex[0], 39);
+				playStateAnim(_slots[39]._animIndex[0], 39);
 			}
 		}
 
@@ -4208,7 +4211,7 @@ void Character::updatePlayer() {
 		_entity->getVector(&_tickStartPosition, 0);
 
 		if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		}
 
 		break;
@@ -4255,42 +4258,42 @@ void Character::updatePlayer() {
 				}
 
 				if (attackKey == kActionAttackUp) {
-					playAttackAnim(this, 32, true);
+					playAttackAnim(32, true);
 				}
 
 				if (attackKey == kActionAttackMid) {
-					playAttackAnim(this, 33, false);
+					playAttackAnim(33, false);
 				}
 
 				if (attackKey == kActionAttackDown) {
-					playAttackAnim(this, 34, false);
+					playAttackAnim(34, false);
 				}
 			} else {
 				if (isActionDown(kActionStepFrontCombat)) {
-					playStateAnim(this, _slots[40]._animIndex[0], 40);
+					playStateAnim(_slots[40]._animIndex[0], 40);
 				}
 
 				if (isActionDown(kActionStepBackCombat)) {
-					playStateAnim(this, _slots[41]._animIndex[0], 41);
+					playStateAnim(_slots[41]._animIndex[0], 41);
 				}
 
 				if (isActionDown(kActionTurnRightCombat)) {
-					playStateAnim(this, _slots[43]._animIndex[0], 43);
+					playStateAnim(_slots[43]._animIndex[0], 43);
 				}
 
 				if (isActionDown(kActionTurnLeftCombat)) {
-					playStateAnim(this, _slots[42]._animIndex[0], 42);
+					playStateAnim(_slots[42]._animIndex[0], 42);
 				}
 			}
 
 			_entity->getVector(&_combatPosition, 0);
 		} else {
-			playStateAnim(this, _slots[38]._animIndex[0], 38);
+			playStateAnim(_slots[38]._animIndex[0], 38);
 		}
 
 		if (_state == 39) {
 			if (_entity->getAnimStatus() != 2) {
-				playStateAnim(this, _slots[39]._animIndex[0], 39);
+				playStateAnim(_slots[39]._animIndex[0], 39);
 			}
 		} else {
 			_flags &= ~kFlagCollision;
@@ -4305,7 +4308,7 @@ void Character::updatePlayer() {
 		_entity->getVector(&_tickStartPosition, 0);
 
 		if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots[39]._animIndex[0], 39);
+			playStateAnim(_slots[39]._animIndex[0], 39);
 		}
 
 		if (isActionDown(kActionTurnRightCombat)) {
@@ -4324,7 +4327,7 @@ void Character::updatePlayer() {
 
 	case 42:
 		if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots[39]._animIndex[0], 39);
+			playStateAnim(_slots[39]._animIndex[0], 39);
 		}
 
 		_entity->rotate(2, 0.0f, -0.030207621f, 0.0f, 0.0f);
@@ -4333,7 +4336,7 @@ void Character::updatePlayer() {
 
 	case 43:
 		if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots[39]._animIndex[0], 39);
+			playStateAnim(_slots[39]._animIndex[0], 39);
 		}
 
 		_entity->rotate(2, 0.0f, 0.030207621f, 0.0f, 0.0f);
@@ -4345,7 +4348,7 @@ void Character::updatePlayer() {
 		_idleTicks = 0;
 
 		if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		}
 
 		break;
@@ -4355,16 +4358,16 @@ void Character::updatePlayer() {
 		_entity->getVector(&_tickStartPosition, 0);
 
 		if (_pendingAnimSet == _animSet) {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		} else if (_slots[56]._animIndex[0] < 0 || _entity->getAnimStatus() != 2) {
 			if (!setAnimSet(_pendingAnimSet)) {
 				_engine->_debugLog->logError("Can't set new animset %s for character %s", _pendingAnimSet ? _pendingAnimSet->_name : "", _name);
 			}
 
 			if (_slots[55]._animIndex[0] < 0) {
-				playStateAnim(this, _slots->_animIndex[0], 0);
+				playStateAnim(_slots->_animIndex[0], 0);
 			} else {
-				playStateAnim(this, _slots[55]._animIndex[0], 55);
+				playStateAnim(_slots[55]._animIndex[0], 55);
 			}
 		}
 
@@ -4374,7 +4377,7 @@ void Character::updatePlayer() {
 		_idleTicks = 0;
 
 		if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		}
 
 		_pushing = 1;
@@ -4387,9 +4390,9 @@ void Character::updatePlayer() {
 
 		if (_entity->getAnimStatus() != 2) {
 			if (isActionDown(kActionStrafeLeft)) {
-				playStateAnim(this, _slots[59]._animIndex[0], 59);
+				playStateAnim(_slots[59]._animIndex[0], 59);
 			} else {
-				playStateAnim(this, _slots->_animIndex[0], 0);
+				playStateAnim(_slots->_animIndex[0], 0);
 			}
 		}
 
@@ -4401,9 +4404,9 @@ void Character::updatePlayer() {
 
 		if (_entity->getAnimStatus() != 2) {
 			if (isActionDown(kActionStrafeRight)) {
-				playStateAnim(this, _slots[60]._animIndex[0], 60);
+				playStateAnim(_slots[60]._animIndex[0], 60);
 			} else {
-				playStateAnim(this, _slots->_animIndex[0], 0);
+				playStateAnim(_slots->_animIndex[0], 0);
 			}
 		}
 
@@ -4415,9 +4418,9 @@ void Character::updatePlayer() {
 
 		if (_entity->getAnimStatus() != 2) {
 			if (isActionDown(kActionAdditionalStrafeLeft)) {
-				playStateAnim(this, _slots[61]._animIndex[0], 61);
+				playStateAnim(_slots[61]._animIndex[0], 61);
 			} else {
-				playStateAnim(this, _slots->_animIndex[0], 0);
+				playStateAnim(_slots->_animIndex[0], 0);
 			}
 		}
 
@@ -4429,9 +4432,9 @@ void Character::updatePlayer() {
 
 		if (_entity->getAnimStatus() != 2) {
 			if (isActionDown(kActionAdditionalStrafeRight)) {
-				playStateAnim(this, _slots[62]._animIndex[0], 62);
+				playStateAnim(_slots[62]._animIndex[0], 62);
 			} else {
-				playStateAnim(this, _slots->_animIndex[0], 0);
+				playStateAnim(_slots->_animIndex[0], 0);
 			}
 		}
 
@@ -4454,10 +4457,10 @@ void Character::updatePlayer() {
 
 		if ((_flags & kFlagStayCombat) != 0) {
 			if (_entity->getAnimStatus() != 2) {
-				playStateAnim(this, _slots[39]._animIndex[0], 39);
+				playStateAnim(_slots[39]._animIndex[0], 39);
 			}
 		} else if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		}
 
 		break;
@@ -4523,7 +4526,7 @@ void Character::updatePlayer() {
 
 		if (_entity->getAnimStatus() != 2) {
 			if (_nextState == -1) {
-				playStateAnim(this, _slots->_animIndex[0], 0);
+				playStateAnim(_slots->_animIndex[0], 0);
 			} else {
 				_state = _nextState;
 
@@ -4540,7 +4543,7 @@ void Character::updatePlayer() {
 
 	default:
 		if (_entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		}
 
 		break;
@@ -4603,7 +4606,7 @@ void Character::updatePlayer() {
 						_entity->setVector(&current, 0);
 						_lastPosition = current;
 					} else {
-						playStateAnim(this, _slots[7]._animIndex[0], 7);
+						playStateAnim(_slots[7]._animIndex[0], 7);
 					}
 				}
 
@@ -4619,27 +4622,27 @@ void Character::updatePlayer() {
 						_entity->setVector(&current, 0);
 						_lastPosition = current;
 					} else {
-						playStateAnim(this, _slots[8]._animIndex[0], 8);
+						playStateAnim(_slots[8]._animIndex[0], 8);
 					}
 				}
 
 				if (++_idleTicks > _nextStandbyTime) {
 					_nextStandbyTime = (int)(int64)(float)(_engine->frand() * (double)_standbyTicksRange) + _standbyTicksMin;
-					playStateAnim(this, _slots[_specialStandbyIndex + 12]._animIndex[0], _specialStandbyIndex + 12);
+					playStateAnim(_slots[_specialStandbyIndex + 12]._animIndex[0], _specialStandbyIndex + 12);
 				}
 
 				if ((uint32)_state > 1) {
 					_flags &= ~kFlagCollision;
 					_engine->_display->setCursorVisible(0);
 				} else if (_entity->getAnimStatus() != 2) {
-					playStateAnim(this, _slots->_animIndex[0], 0);
+					playStateAnim(_slots->_animIndex[0], 0);
 				}
 			} else if (scumm_stricmp(_entity->getName(), "bas_dummybarby") == 0 || scumm_stricmp(_entity->getName(), "ban_dummybarby") == 0) {
 				if (_slots[56]._animIndex[0] < 0) {
 					_state = 56;
 					_lastStepKey = -1;
 				} else {
-					playStateAnim(this, _slots[56]._animIndex[0], 56);
+					playStateAnim(_slots[56]._animIndex[0], 56);
 				}
 
 				if (scumm_stricmp(_entity->getName(), "bas_dummybarby")) {
@@ -4649,20 +4652,20 @@ void Character::updatePlayer() {
 				}
 
 				if (!_pendingAnimSet) {
-					playStateAnim(this, _slots->_animIndex[0], 0);
+					playStateAnim(_slots->_animIndex[0], 0);
 				}
 			}
 		} else {
-			playStateAnim(this, _slots[37]._animIndex[0], 37);
+			playStateAnim(_slots[37]._animIndex[0], 37);
 		}
 	}
 
 	if (_state == 1) {
 		if (_breath <= (double)_takeABreathStart && _entity->getAnimStatus() != 2) {
-			playStateAnim(this, _slots->_animIndex[0], 0);
+			playStateAnim(_slots->_animIndex[0], 0);
 		}
 	} else if (!_state && _breath > (double)_takeABreathStart) {
-		playStateAnim(this, _slots[1]._animIndex[0], 1);
+		playStateAnim(_slots[1]._animIndex[0], 1);
 	}
 
 	if (_state != 11 && _breath > 0.0f) {

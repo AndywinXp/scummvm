@@ -199,6 +199,7 @@ public:
 
 	void remove(SequenceNode *node);
 	void clear();
+	SequenceNode *appendSequenceNode(Animation *animation);
 };
 
 class Sequence : public ObjectNode {
@@ -374,6 +375,7 @@ public:
 	virtual Animation *cloneAnimation(const char *animationName);
 
 	static int rebuildTables(Body *body);
+	Animation *findAnimation(const char *animationName);
 	BodyPart *createPart(Scene *scene, int dummy, float *firstTriple, float *secondTriple, char *partName, char *parentName);
 	int *readParts(Scene *scene, int *data);
 	char *readAnimation(int index, char *data);

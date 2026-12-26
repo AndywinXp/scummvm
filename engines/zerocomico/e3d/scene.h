@@ -228,6 +228,8 @@ struct ObjectList {
 	ObjectNode *findByName(const char *objectName);
 	int buildIndex();
 	void release();
+	Material *materialAtIndex(int index);
+	void freeObjectList();
 };
 
 struct NodeListEntry {

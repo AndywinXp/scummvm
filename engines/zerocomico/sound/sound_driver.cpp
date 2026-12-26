@@ -24,7 +24,7 @@
 #include "common/textconsole.h"
 #include "common/util.h"
 
-#include "zerocomico/sound_driver.h"
+#include "zerocomico/sound/sound_driver.h"
 
 namespace ZeroComico {
 

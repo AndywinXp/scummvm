@@ -24,11 +24,12 @@
 #include "common/textconsole.h"
 
 #include "zerocomico/anim_set.h"
-#include "zerocomico/audio_film.h"
 #include "zerocomico/character.h"
 #include "zerocomico/engine_state.h"
 #include "zerocomico/interface.h"
 #include "zerocomico/script_engine.h"
+#include "zerocomico/sound/audio_manager.h"
+#include "zerocomico/sound/speech.h"
 #include "zerocomico/text_stream.h"
 #include "zerocomico/world.h"
 #include "zerocomico/zerocomico.h"

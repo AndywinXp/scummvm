@@ -48,14 +48,17 @@ namespace E3d {
 class HwDeviceFactory;
 }
 
+class AudioManager;
 class CameraSystem;
 class CharacterCombat;
 class Cut;
 class CutList;
+class Film;
 class GameTick;
 class SaveGame;
 class SaveManager;
 class SoundDriver;
+class Speech;
 class TextStreamContext;
 
 class ZeroComicoEngine : public Engine, public TextFileSource {
@@ -273,6 +276,7 @@ public:
 	int readConfig(const char *fileName, int fromMemory);
 	int writeConfig();
 	void fatalExit();
+	void setStatusMessage(const char *text);
 	int initEngine();
 	int initAudioAndMovie();
 	static void shutdown();

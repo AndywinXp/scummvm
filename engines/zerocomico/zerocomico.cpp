@@ -39,14 +39,16 @@
 #include "common/ustr.h"
 #include "gui/error.h"
 
-#include "zerocomico/audio_film.h"
 #include "zerocomico/character.h"
 #include "zerocomico/cutscene.h"
 #include "zerocomico/e3d/api.h"
 #include "zerocomico/e3d/hw_device.h"
 #include "zerocomico/jfx_stream.h"
 #include "zerocomico/savegame.h"
-#include "zerocomico/sound_driver.h"
+#include "zerocomico/sound/audio_manager.h"
+#include "zerocomico/sound/sound_driver.h"
+#include "zerocomico/sound/speech.h"
+#include "zerocomico/video.h"
 
 namespace ZeroComico {
 
@@ -66,6 +68,7 @@ static const int kResolutionNative = 3;
 static const int32 kNativeMinWidth = 640;
 static const int32 kNativeMinHeight = 480;
 static const uint32 kNativeResizeDelay = 150;
+static const int kStatusMessageFrames = 140;
 
 static const char *const mainplaceNames[] = { "Mp0", "Mp1", "Mp2", "Mp3", "Mp4", "Mp5", nullptr };
 static const char *const loadListSceneRoomChar[] = { "scene", "room", "char", nullptr };
@@ -1303,6 +1306,11 @@ void ZeroComicoEngine::fatalExit() {
 	_gameFinished = 1;
 	ConfMan.setBool("confirm_exit", false, Common::ConfigManager::kTransientDomain);
 	quitGame();
+}
+
+void ZeroComicoEngine::setStatusMessage(const char *text) {
+	Common::strlcpy(_statusMessage, text, sizeof(_statusMessage));
+	_statusMessageFrames = kStatusMessageFrames;
 }
 
 int ZeroComicoEngine::initEngine() {

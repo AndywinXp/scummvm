@@ -26,10 +26,10 @@
 #include "common/scummsys.h"
 #include "common/stream.h"
 
-#include "zerocomico/audio_film.h"
 #include "zerocomico/interface.h"
 #include "zerocomico/lucifer.h"
 #include "zerocomico/script_engine.h"
+#include "zerocomico/sound/sfx.h"
 
 namespace ZeroComico {
 
@@ -614,6 +614,7 @@ public:
 	int createLabialMaterials();
 	int bindInterfaceSpans();
 	Character *findCharacter(const char *name);
+	void refreshCharacterPositions();
 
 private:
 	ZeroComicoEngine *_engine;

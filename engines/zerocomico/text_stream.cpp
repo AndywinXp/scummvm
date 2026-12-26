@@ -866,6 +866,17 @@ int32 TextStream::getToken(char *dest) {
 	return getToken(0, dest);
 }
 
+bool TextStream::readHeaderToken(char *destination) {
+	int32 result = getToken(destination);
+	if (result < 0) {
+		warning("Errore nel parsing %d", result);
+
+		return false;
+	}
+
+	return true;
+}
+
 int32 TextStream::read(void *dest, int32 size) {
 	if (_readFn == nullptr) {
 		warning("TextStream::read(): the stream is not open");

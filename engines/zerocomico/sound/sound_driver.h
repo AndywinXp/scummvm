@@ -19,8 +19,8 @@
  *
  */
 
-#ifndef ZEROCOMICO_SOUND_DRIVER_H
-#define ZEROCOMICO_SOUND_DRIVER_H
+#ifndef ZEROCOMICO_SOUND_SOUND_DRIVER_H
+#define ZEROCOMICO_SOUND_SOUND_DRIVER_H
 
 #include "audio/audiostream.h"
 #include "audio/mixer.h"

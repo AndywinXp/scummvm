@@ -102,6 +102,8 @@ public:
 
 private:
 	ZeroComicoEngine *_engine;
+
+	void loadAndEnterRoom(const char *fileName);
 };
 
 } // End of namespace ZeroComico
