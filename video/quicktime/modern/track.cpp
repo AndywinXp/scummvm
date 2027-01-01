@@ -727,4 +727,9 @@ void ModernTrack::setError(int32 error) {
 	_movie.runtime().setError(error);
 }
 
+MediaHandler *ModernTrack::trackHandler(uint32 trackId) {
+	ModernTrack *other = _movie.trackById(trackId);
+	return other ? other->handler() : nullptr;
+}
+
 } // End of namespace QuickTimeModern

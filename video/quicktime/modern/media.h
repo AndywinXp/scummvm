@@ -166,6 +166,22 @@ public:
 
 	/** Record an error as SetMoviesError did. */
 	virtual void setError(int32 error) = 0;
+
+	/**
+	 * Say that the handler changes the matrices of other tracks while it plays
+	 * (a tween track does): the track is then tasked before the others and its
+	 * own area does not count in the box of the movie.
+	 */
+	virtual void setMatrixDirty(bool dirty) {}
+
+	/**
+	 * The handler of another track of the movie, as GetMediaHandler of the track
+	 * with an id answers.
+	 *
+	 * @return the handler, 0 when the movie has no such track or the track has no
+	 *         handler
+	 */
+	virtual MediaHandler *trackHandler(uint32 trackId) { return nullptr; }
 };
 
 /**
@@ -313,6 +329,21 @@ public:
 
 	/** A status for GetMovieStatus: 0 when all is well. */
 	virtual int32 status() const { return QuickTime::kNoErr; }
+
+	/**
+	 * Take the value that another track makes for an input of this track
+	 * (MediaSetNonPrimarySourceData): the track that modifies this one, a tween
+	 * track, hands it the value of a property for the time. The meaning of the
+	 * value is the type of the input in the input map of the media.
+	 *
+	 * @param inputIndex  The input, the one that the reference to the modifier
+	 *                    track has in the input map of the media.
+	 * @param data        The value, in the byte order of the host; 0 when the
+	 *                    modifier has no value any more and the property goes back
+	 *                    to its own.
+	 * @param size        The number of bytes of the value.
+	 */
+	virtual QuickTime::ComponentResult setInputData(int32 inputIndex, const byte *data, uint32 size) { return QuickTime::kNoErr; }
 
 	/**
 	 * The clock component that the handler offers to drive the movie

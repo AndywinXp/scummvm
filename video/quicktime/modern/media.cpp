@@ -27,7 +27,10 @@
 #include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/common/matrix.h"
 #include "video/quicktime/modern/errors.h"
+#include "video/quicktime/modern/music.h"
 #include "video/quicktime/modern/sound.h"
+#include "video/quicktime/modern/timecode.h"
+#include "video/quicktime/modern/tween.h"
 #include "video/quicktime/modern/video.h"
 
 namespace QuickTimeModern {
@@ -1052,9 +1055,9 @@ const MediaHandlerRegistration kBuiltinHandlers[] = {
 	{MKTAG('s', 'o', 'u', 'n'), "QT3 Sound Media", createSoundHandlerComponent, 0},
 	{MKTAG('t', 'e', 'x', 't'), "QT3 Text Media", nullptr, 0},
 	{MKTAG('s', 'p', 'r', 't'), "QT3 Sprite Media", nullptr, 0},
-	{MKTAG('t', 'w', 'e', 'n'), "QT3 Tween Media", nullptr, 0},
-	{MKTAG('t', 'm', 'c', 'd'), "QT3 Timecode Media", nullptr, 0},
-	{MKTAG('m', 'u', 's', 'i'), "QT3 Music Media", nullptr, 0},
+	{MKTAG('t', 'w', 'e', 'n'), "QT3 Tween Media", createTweenHandlerComponent, 0},
+	{MKTAG('t', 'm', 'c', 'd'), "QT3 Timecode Media", createTimecodeHandlerComponent, 0},
+	{MKTAG('m', 'u', 's', 'i'), "QT3 Music Media", createMusicHandlerComponent, 0},
 	{MKTAG('M', 'P', 'E', 'G'), "QT5 MPEG Media", nullptr, kCapMpegMedia}
 };
 

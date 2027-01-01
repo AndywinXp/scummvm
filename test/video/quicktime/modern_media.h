@@ -1043,8 +1043,13 @@ public:
 			QuickTimeModern::MediaServices services;
 			services.version = host._version;
 			services.capabilities = &host._capabilities;
-			// the rows that have a factory are the video and the sound handler: the others are slots
-			TS_ASSERT_EQUALS(QuickTimeModern::registerMediaHandlers(host._manager, services), 2u);
+			// the rows that have a factory are registered, the others are slots
+			uint built = 0;
+			for (uint i = 0; i < count; i++) {
+				if (rows[i].create)
+					built++;
+			}
+			TS_ASSERT_EQUALS(QuickTimeModern::registerMediaHandlers(host._manager, services), built);
 			TS_ASSERT_EQUALS(host._manager.count(QuickTimeModern::describeMediaHandler(MKTAG('v', 'i', 'd', 'e'))), 1u);
 			TS_ASSERT_EQUALS(host._manager.count(QuickTimeModern::describeMediaHandler(MKTAG('s', 'o', 'u', 'n'))), 1u);
 			TS_ASSERT_EQUALS(host._manager.count(QuickTimeModern::describeMediaHandler(MKTAG('M', 'P', 'E', 'G'))), 0u);

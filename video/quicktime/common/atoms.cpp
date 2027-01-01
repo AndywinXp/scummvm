@@ -47,6 +47,9 @@ const OSType kTagCrgn = MKTAG('c', 'r', 'g', 'n');
 const OSType kTagMatt = MKTAG('m', 'a', 't', 't');
 const OSType kTagLoad = MKTAG('l', 'o', 'a', 'd');
 const OSType kTagUdta = MKTAG('u', 'd', 't', 'a');
+const OSType kTagTref = MKTAG('t', 'r', 'e', 'f');
+const OSType kTagImap = MKTAG('i', 'm', 'a', 'p');
+const OSType kTagCode = MKTAG('c', 'o', 'd', 'e');
 const OSType kTagCtab = MKTAG('c', 't', 'a', 'b');
 const OSType kTagCmov = MKTAG('c', 'm', 'o', 'v');
 const OSType kTagDcom = MKTAG('d', 'c', 'o', 'm');
@@ -357,6 +360,15 @@ MovieInfo::MovieInfo() : timeScale(0), duration(0), creationTime(0), modificatio
 	matrix = identityMatrix();
 }
 
+const TrackReference *TrackInfo::reference(OSType type) const {
+	for (uint i = 0; i < references.size(); i++) {
+		if (references[i].type == type)
+			return &references[i];
+	}
+
+	return nullptr;
+}
+
 const TrackInfo *MovieInfo::trackById(uint32 id) const {
 	for (uint i = 0; i < tracks.size(); i++) {
 		if (tracks[i].id == id)
@@ -403,8 +415,8 @@ void SampleTable::finish() {
 	_timedSamples = samples;
 	_timedDuration = time;
 
-	// runs of chunks of equal size: a run lasts until the chunk where the next entry starts, entries that go backwards
-	// are skipped and the chunks beyond 'stco' do not exist
+	// runs of chunks of equal size: a run lasts until the chunk where the next entry starts,
+	// entries that go backwards are skipped and the chunks beyond 'stco' do not exist
 	_chunkCount = chunkOffsets.size();
 	_chunkRuns.clear();
 	uint64 covered = 0;
@@ -682,6 +694,7 @@ private:
 	void readEdts(const byte *data, uint32 size, TrackInfo &track);
 	void readElst(const byte *data, uint32 size, TrackInfo &track);
 	void readUserData(const byte *data, uint32 size, Common::Array<UserDataItem> &items);
+	void readTref(const byte *data, uint32 size, TrackInfo &track);
 	void readMdia(const byte *data, uint32 size, MediaInfo &media);
 	void readMdhd(const byte *data, uint32 size, MediaInfo &media);
 	void readHdlr(const byte *data, uint32 size, HandlerInfo &handler);
@@ -936,6 +949,9 @@ void MovieParser::readTrak(const byte *data, uint32 size) {
 		case kTagUdta:
 			readUserData(atom.data, atom.size, track.userData);
 			break;
+		case kTagTref:
+			readTref(atom.data, atom.size, track);
+			break;
 		case kTagMdia:
 			readMdia(atom.data, atom.size, track.media);
 			break;
@@ -1028,6 +1044,22 @@ void MovieParser::readUserData(const byte *data, uint32 size, Common::Array<User
 	}
 }
 
+void MovieParser::readTref(const byte *data, uint32 size, TrackInfo &track) {
+	Cursor c(data, size);
+	AtomRef atom;
+	while (nextAtom(c, atom)) {
+		TrackReference reference;
+		reference.type = atom.type;
+
+		// The ids are 32 bit numbers; what is left of the atom after the last whole one is ignored
+		Cursor ids(atom.data, atom.size);
+		for (uint32 count = atom.size / 4; count > 0; count--)
+			reference.trackIds.push_back(ids.u32());
+
+		track.references.push_back(reference);
+	}
+}
+
 void MovieParser::readMdia(const byte *data, uint32 size, MediaInfo &media) {
 	Cursor c(data, size);
 	AtomRef atom;
@@ -1046,8 +1078,12 @@ void MovieParser::readMdia(const byte *data, uint32 size, MediaInfo &media) {
 
 	Cursor again(data, size);
 	while (nextAtom(again, atom)) {
-		if (atom.type == kTagMinf)
+		if (atom.type == kTagMinf) {
 			readMinf(atom.data, atom.size, media);
+		} else if (atom.type == kTagImap) {
+			Cursor content(atom.data, atom.size);
+			content.take(atom.size, media.inputMap);
+		}
 	}
 }
 
@@ -1133,6 +1169,9 @@ void MovieParser::readMinf(const byte *data, uint32 size, MediaInfo &media) {
 		case kTagStbl:
 			readStbl(atom.data, atom.size, media);
 			break;
+		case kTagCode:
+			content.take(atom.size, media.propertyAtoms);
+			break;
 		default:
 			break;
 		}
@@ -1143,10 +1182,15 @@ void MovieParser::readGmhd(const byte *data, uint32 size, MediaInfo &media) {
 	Cursor c(data, size);
 	AtomRef atom;
 	while (nextAtom(c, atom)) {
-		if (atom.type != kTagGmin)
-			continue;
-
 		Cursor content(atom.data, atom.size);
+		if (atom.type != kTagGmin) {
+			UserDataItem item;
+			item.type = atom.type;
+			content.take(atom.size, item.data);
+			media.mediaInfoAtoms.push_back(item);
+			continue;
+		}
+
 		content.skip(4);
 		media.graphicsMode = content.u16();
 		for (int i = 0; i < 3; i++)

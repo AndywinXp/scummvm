@@ -267,7 +267,7 @@ public:
 	 * in the box (the dirty matrix of the original).
 	 */
 	bool matrixDirty() const { return _matrixDirty; }
-	void setMatrixDirty(bool dirty);
+	void setMatrixDirty(bool dirty) override;
 
 	/**
 	 * The bounds of the track in movie coordinates: its size through the matrix
@@ -406,6 +406,7 @@ public:
 	const QuickTime::Region *displayClip() const override;
 	int16 effectiveVolume() const override;
 	void setError(int32 error) override;
+	MediaHandler *trackHandler(uint32 trackId) override;
 
 private:
 	ModernMovie &_movie;

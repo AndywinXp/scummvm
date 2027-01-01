@@ -95,12 +95,19 @@ MODULE_OBJS += \
 	quicktime/modern/indexed_tables.o \
 	quicktime/modern/media.o \
 	quicktime/modern/movie.o \
+	quicktime/modern/music.o \
+	quicktime/modern/music_gm.o \
+	quicktime/modern/music_tune.o \
 	quicktime/modern/runtime.o \
 	quicktime/modern/samples.o \
 	quicktime/modern/sound.o \
 	quicktime/modern/timebase.o \
+	quicktime/modern/timecode.o \
 	quicktime/modern/track.o \
 	quicktime/modern/transfer.o \
+	quicktime/modern/tween.o \
+	quicktime/modern/tween_core.o \
+	quicktime/modern/tween_types.o \
 	quicktime/modern/video.o \
 	quicktime/resources.o \
 	quicktime/runtime.o \

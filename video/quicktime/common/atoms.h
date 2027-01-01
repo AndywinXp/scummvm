@@ -358,6 +358,17 @@ struct DataRefEntry {
 	bool selfContained() const { return (flags & 1) != 0; }
 };
 
+/**
+ * What a track refers to in other tracks (the 'tref' atom): one entry per kind
+ * of reference, such as 'tmcd' for the time code of a track or 'ssrc' for the
+ * track that modifies it.
+ */
+struct TrackReference {
+	OSType type;
+	Common::Array<uint32> trackIds;  // The tracks that are referred to, in the order of the file.
+	TrackReference() : type(0) {}
+};
+
 struct MediaInfo {
 	bool hasMdhd;
 	bool hasHdlr;
@@ -378,6 +389,26 @@ struct MediaInfo {
 
 	Common::Array<DataRefEntry> dataRefs;
 	SampleTable samples;
+
+	/**
+	 * The content of the 'imap' atom of the media: the inputs that other tracks
+	 * make to this one, as a QuickTime atom container.
+	 */
+	Common::Array<byte> inputMap;
+
+	/**
+	 * The content of the 'code' atom of the media information ('minf'): the
+	 * properties of the media as a QuickTime atom container. A sprite track keeps
+	 * its background colour and its other settings there.
+	 */
+	Common::Array<byte> propertyAtoms;
+
+	/**
+	 * The atoms of the generic media header ('gmhd') besides 'gmin': the
+	 * information that belongs to one kind of media, such as 'tmcd' for the
+	 * time code display of a time code track. The data is the atom's content.
+	 */
+	Common::Array<UserDataItem> mediaInfoAtoms;
 
 	MediaInfo();
 };
@@ -404,6 +435,7 @@ struct TrackInfo {
 	bool hasLoad;
 	LoadSettings load;
 	Common::Array<UserDataItem> userData;
+	Common::Array<TrackReference> references;  // The 'tref' atom.
 
 	MediaInfo media;
 
@@ -411,6 +443,13 @@ struct TrackInfo {
 
 	bool enabled() const { return (flags & kTrackEnabled) != 0; }
 	bool inMovie() const { return (flags & kTrackInMovie) != 0; }
+
+	/**
+	 * The references of one kind.
+	 *
+	 * @return the reference, or 0 when the track makes none of that kind.
+	 */
+	const TrackReference *reference(OSType type) const;
 };
 
 struct MovieInfo {
