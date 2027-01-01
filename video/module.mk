@@ -126,6 +126,7 @@ MODULE_OBJS += \
 	quicktime/modern/avi_import.o \
 	quicktime/modern/avi_media.o \
 	quicktime/modern/bank_locator.o \
+	quicktime/modern/bank_ssai.o \
 	quicktime/modern/capabilities.o \
 	quicktime/modern/clock.o \
 	quicktime/modern/codec_cinepak.o \
