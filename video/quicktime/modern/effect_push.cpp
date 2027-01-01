@@ -37,6 +37,10 @@ const OSType kTagAngle = MKTAG('a', 'n', 'g', 'l');
 const OSType kTagFrom = MKTAG('f', 'r', 'o', 'm');
 const OSType kTagData = MKTAG('d', 'a', 't', 'a');
 
+// The formats that the effects write, and the ones that they ask for when the destination is none of them
+const OSType kWrittenFormats[] = {kPixel16BE555, kPixel32ARGB, kPixel32BGRA, kPixel32ABGR, kPixel16LE555, kPixel16LE565, kPixel32RGBA, 0};
+const OSType kFallbackFormats[] = {kPixel16LE555, kPixel16LE565, kPixel32BGRA, kPixel32RGBA, kPixel32ABGR, kPixel16BE555, kPixel32ARGB, 0};
+
 const Fixed kDegrees90 = 0x005A0000;
 const Fixed kDegrees180 = 0x00B40000;
 const Fixed kDegrees270 = 0x010E0000;
@@ -90,12 +94,21 @@ public:
 
 protected:
 	ComponentResult render(const EffectFrame &frame) override;
+	void pixelFormats(OSType destination, Common::Array<OSType> &list) const override;
 
 private:
 	bool _slide;
 
 	static Fixed defaultAngle(const EffectFrame &frame);
+	static bool angleIsTween(const EffectFrame &frame);
 };
+
+// A slide whose angle changes over the effect moves the picture the length of the diagonal, whatever the angle is
+bool PushEffect::angleIsTween(const EffectFrame &frame) {
+	const AtomContainer &parameters = frame.parameters;
+	const AtomContainer::Atom atom = parameters.findChildById(0, kTagAngle, 1);
+	return atom && parameters.countChildren(atom, frame.version >= kVersion5_02 ? 0 : kTagData) > 0;
+}
 
 // The angle that the side of 'from' means; 'from' is a number of the sample, and a tween of it is none of the four
 Fixed PushEffect::defaultAngle(const EffectFrame &frame) {
@@ -127,6 +140,10 @@ Fixed PushEffect::defaultAngle(const EffectFrame &frame) {
 	}
 }
 
+void PushEffect::pixelFormats(OSType destination, Common::Array<OSType> &list) const {
+	effectPixelFormatList(version(), destination, kWrittenFormats, kFallbackFormats, list);
+}
+
 ComponentResult PushEffect::render(const EffectFrame &frame) {
 	Graphics::Surface &out = frame.destination;
 	const int32 width = out.w;
@@ -142,7 +159,9 @@ ComponentResult PushEffect::render(const EffectFrame &frame) {
 		Fixed sine, cosine;
 		sineAndCosine(angle, sine, cosine);
 		Fixed distance;
-		if (cosine > 0x1000 || cosine < -0x1000)
+		if (angleIsTween(frame))
+			distance = 2 * effectFracSqrt((uint32)(width * width + height * height));
+		else if (cosine > 0x1000 || cosine < -0x1000)
 			distance = fixDiv(height << 16, cosine);
 		else
 			distance = fixDiv(width << 16, sine);
@@ -170,6 +189,7 @@ ComponentResult PushEffect::render(const EffectFrame &frame) {
 	// What neither picture covers keeps what the buffer holds
 	const Graphics::Surface &one = *frame.sources[0];
 	const Graphics::Surface &two = *frame.sources[1];
+	const int pixelSize = out.format.bytesPerPixel;
 	for (int32 y = 0; y < height; y++) {
 		byte *row = static_cast<byte *>(out.getBasePtr(0, y));
 		const bool insideSecond = y >= second.y && y < second.y + height;
@@ -182,7 +202,7 @@ ComponentResult PushEffect::render(const EffectFrame &frame) {
 				pixel = static_cast<const byte *>(one.getBasePtr(x - first.x, y - first.y));
 
 			if (pixel)
-				memcpy(row + x * 4, pixel, 4);
+				memcpy(row + x * pixelSize, pixel, pixelSize);
 		}
 	}
 

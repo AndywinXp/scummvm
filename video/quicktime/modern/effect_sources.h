@@ -52,6 +52,8 @@ public:
 	// EffectContext
 	const EffectTime &frameTime() const override { return _time; }
 	const Graphics::Surface *source(QuickTime::OSType name, int width, int height) override;
+	const Graphics::Surface *sourceInFormat(QuickTime::OSType name, int width, int height, QuickTime::OSType format) override;
+	bool sourceFields(QuickTime::OSType name, EffectFields &fields) override;
 
 private:
 	struct Source {
@@ -63,11 +65,13 @@ private:
 		Layer *layer;
 		int width;
 		int height;
+		QuickTime::OSType format;    // The pixel format of the picture.
+		bool bigEndian;              // The words of a picture that is not converted were read as big endian ones.
 		Common::Array<byte> bytes;   // The data of a frame that 3.0 shows as it is, as the pixels of a picture.
 		Graphics::Surface view;      // The picture of those bytes.
 		bool unconverted;
 
-		Source() : name(0), trackId(0), description(nullptr), decoded(-1), layer(nullptr), width(0), height(0), unconverted(false) {}
+		Source() : name(0), trackId(0), description(nullptr), decoded(-1), layer(nullptr), width(0), height(0), format(0), bigEndian(false), unconverted(false) {}
 	};
 
 	MediaHost &_host;
@@ -75,9 +79,10 @@ private:
 	Common::Array<Source> _sources;
 
 	void release(Source &source);
-	QuickTime::ComponentResult decode(Source &source, FrameDataSource &frames, uint32 frame, int width, int height);
+	QuickTime::ComponentResult decode(Source &source, FrameDataSource &frames, uint32 frame, int width, int height, QuickTime::OSType format,
+		bool bigEndianWords);
 	QuickTime::ComponentResult showAsPixels(Source &source, const Common::Array<byte> &data, const QuickTime::SampleDescription &description,
-		int width, int height);
+		int width, int height, QuickTime::OSType format, bool bigEndianWords);
 };
 
 } // End of namespace QuickTimeModern

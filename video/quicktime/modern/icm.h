@@ -136,6 +136,7 @@ enum IcmCapability {
 	kIcmCanMatte = 1 << 2,            // It honours a matte.
 	kIcmCanTransform = 1 << 3,        // It handles any matrix, not only scales.
 	kIcmCanTransferMode = 1 << 4,     // It honours the transfer mode.
+	kIcmCanClipRectangular = 1 << 8,  // It clips to a mask that is a rectangle.
 	kIcmCanRemapColor = 1 << 9,       // It writes indices that are not the ones of the destination palette.
 	kIcmCanSrcExtract = 1 << 11,      // It decodes only the part of the image that the source rectangle names.
 	kIcmCanAsync = 1 << 13,           // It may finish a frame later.
@@ -242,16 +243,18 @@ struct IcmFrame {
 	const QuickTime::Region *mask;                   // 0 for none.
 	Graphics::Surface *destination;                  // Where to write, its first pixel being the corner of the image; 0 to decode without drawing.
 	PixelFormatTag destinationFormat;
+	PixelFormatTag displayFormat;                    // The format of the surface that the sequence draws into, whatever the codec writes.
 	const byte *palette;                             // The colour table of an indexed destination, red green blue bytes.
 	uint paletteSize;
 	int32 startLine;                                 // The rows of the band, stopLine being one past the last.
 	int32 stopLine;
 	ProgressSink *progress;                          // Where to report the progress; 0 for nowhere.
 	EffectContext *effect;                           // The sources and the time of a frame of an effect; 0 for any other codec.
+	bool toImageBuffer;                              // The destination is the codec's buffer at the scale of the image; the matrix is for the blit after it.
 
 	IcmFrame() : description(nullptr), data(nullptr), size(0), frameNumber(0), sequenceId(0), conditions(0), callerFlags(0), accuracy(0), mask(nullptr),
-		destination(nullptr), destinationFormat(kPixel32ARGB), palette(nullptr), paletteSize(0), startLine(0), stopLine(0), progress(nullptr),
-		effect(nullptr) {
+		destination(nullptr), destinationFormat(kPixel32ARGB), displayFormat(kPixel32ARGB), palette(nullptr), paletteSize(0), startLine(0), stopLine(0), progress(nullptr),
+		effect(nullptr), toImageBuffer(false) {
 		memset(&matrix, 0, sizeof(matrix));
 	}
 };
@@ -702,10 +705,13 @@ private:
 	QuickTime::ComponentResult negotiateWith(CodecCandidate &candidate, uint32 conditions, uint32 callerFlags, const byte *data, uint32 size);
 	bool decide();
 	bool goesDirect(uint32 frameFlags, int &matched) const;
+	/** Whether the buffer of the codec has the size of the picture on the destination: a codec that handles any matrix draws it there. */
+	bool buffersAtTarget() const { return (_wants.flags & kIcmCanTransform) != 0; }
 	QuickTime::ComponentResult ensureLayer();
 	QuickTime::ComponentResult decodeDirect(const byte *data, uint32 size, uint32 flags, Progress &progress, FrameOutcome &outcome);
 	QuickTime::ComponentResult decodeIntermediate(const byte *data, uint32 size, uint32 flags, Progress &progress, FrameOutcome &outcome);
 	QuickTime::ComponentResult drawLayer(FrameOutcome &outcome);
+	void copyDestinationToLayer();
 	QuickTime::ComponentResult callCodec(const IcmFrame &frame, uint16 &completion);
 	QuickTime::OSType destinationTag() const;
 	Common::Rect imageRect() const;

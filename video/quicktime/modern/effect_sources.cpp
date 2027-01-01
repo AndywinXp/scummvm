@@ -62,6 +62,8 @@ void EffectSources::release(Source &source) {
 	}
 
 	source.description = nullptr;
+	source.format = 0;
+	source.bigEndian = false;
 	source.decoded = -1;
 	source.bytes.clear();
 	source.view.setPixels(nullptr);
@@ -103,7 +105,7 @@ void EffectSources::rebuild() {
 	}
 }
 
-ComponentResult EffectSources::decode(Source &source, FrameDataSource &frames, uint32 frame, int width, int height) {
+ComponentResult EffectSources::decode(Source &source, FrameDataSource &frames, uint32 frame, int width, int height, OSType format, bool bigEndianWords) {
 	Common::Array<byte> data;
 	uint32 descriptionId = 0;
 	ComponentResult error = frames.readFrame(frame, data, descriptionId);
@@ -115,22 +117,31 @@ ComponentResult EffectSources::decode(Source &source, FrameDataSource &frames, u
 		return kBadImageDescription;
 
 	// 3.0 does not convert a 'raw ' picture that is not in 32 bits: the effect reads its bytes as the pixels of its own size
-	if (_host.version() < kVersion4_12 && description->format == MKTAG('r', 'a', 'w', ' ') && description->video.depth != 32)
-		return showAsPixels(source, data, *description, width, height);
+	if (_host.version() < kVersion4_12 && description->format == MKTAG('r', 'a', 'w', ' '))
+		return showAsPixels(source, data, *description, width, height, format, bigEndianWords);
 
-	// The picture is made again when the size of the effect or the description of the frame changed
-	if (!source.sequence || source.width != width || source.height != height || source.description != description) {
+	// The picture is made again when the size of the effect, the format or the description of the frame changed
+	if (!source.sequence || source.width != width || source.height != height || source.description != description || source.format != format) {
 		release(source);
 
-		Graphics::PixelFormat format;
-		pixelFormatOfTag(kPixel32BGRA, format);
-		source.layer = _host.compositor().newLayer(Common::Rect(width, height), format);
+		Graphics::PixelFormat surfaceFormat;
+		if (!pixelFormatOfTag((PixelFormatTag)format, surfaceFormat))
+			return kMemFullErr;
+
+		source.layer = _host.compositor().newLayer(Common::Rect(width, height), surfaceFormat);
 		if (!source.layer)
 			return kMemFullErr;
 
 		IcmDestination destination;
 		destination.surface = source.layer->surface().surfacePtr();
 		destination.rect = Common::Rect(width, height);
+		if (surfaceFormat.bytesPerPixel == 1) {
+			// A picture of 8 bits is in the colours of the display
+			source.layer->setPalette(_host.compositor().palette(), 256, 0);
+			destination.palette = source.layer->palette();
+			destination.paletteSize = 256;
+			destination.depth = 8;
+		}
 
 		// The picture of the source is stretched to the size of the effect
 		SequenceSetup setup;
@@ -149,6 +160,7 @@ ComponentResult EffectSources::decode(Source &source, FrameDataSource &frames, u
 		source.description = description;
 		source.width = width;
 		source.height = height;
+		source.format = format;
 		source.decoded = -1;
 	}
 
@@ -180,25 +192,57 @@ ComponentResult EffectSources::decode(Source &source, FrameDataSource &frames, u
 // The rows are as far apart as the data says, so that a row of pixels reaches into the next row of the picture and the last ones go past
 // the data, where there is nothing to read
 ComponentResult EffectSources::showAsPixels(Source &source, const Common::Array<byte> &data, const SampleDescription &description, int width,
-		int height) {
+		int height, OSType format, bool bigEndianWords) {
 	release(source);
 
 	const int pitch = (int)data.size() / height;
-	const uint32 needed = (uint32)(height - 1) * pitch + (uint32)width * 4;
-	source.bytes.resize(MAX<uint32>(needed, data.size()));
-	memcpy(source.bytes.data(), data.data(), data.size());
+	Graphics::PixelFormat surfaceFormat;
+	if (!pixelFormatOfTag(format == kPixel32BGRA ? kPixel32ARGB : (PixelFormatTag)format, surfaceFormat))
+		return kMemFullErr;
 
-	Graphics::PixelFormat format;
-	pixelFormatOfTag(kPixel32BGRA, format);
-	source.view.init(width, height, pitch, source.bytes.data(), format);
+	if (surfaceFormat.bytesPerPixel == 2) {
+		// The words of a 16 bit picture are big endian on a display of 16 bits: the bytes of the data are put in the order of the host
+		source.bytes.resize((uint32)width * height * 2);
+		for (int y = 0; y < height; y++) {
+			for (int x = 0; x < width; x++) {
+				const uint32 offset = (uint32)y * pitch + x * 2;
+				const byte high = offset < data.size() ? data[offset] : 0;
+				const byte low = offset + 1 < data.size() ? data[offset + 1] : 0;
+				WRITE_UINT16(&source.bytes[((uint32)y * width + x) * 2], (uint16)(bigEndianWords ? ((high << 8) | low) : ((low << 8) | high)));
+			}
+		}
+
+		source.view.init(width, height, width * 2, source.bytes.data(), surfaceFormat);
+	} else {
+		const uint32 needed = (uint32)(height - 1) * pitch + (uint32)width * 4;
+		source.bytes.resize(MAX<uint32>(needed, data.size()));
+		memcpy(source.bytes.data(), data.data(), data.size());
+
+		// The bytes are those of the file: alpha, red, green, blue. The effect reads them as the pixels of its own format
+		source.view.init(width, height, pitch, source.bytes.data(), surfaceFormat);
+	}
+
 	source.description = &description;
 	source.width = width;
 	source.height = height;
+	source.format = format;
+	source.bigEndian = bigEndianWords;
 	source.unconverted = true;
 	return kNoErr;
 }
 
 const Graphics::Surface *EffectSources::source(OSType name, int width, int height) {
+	return sourceInFormat(name, width, height, kPixel32BGRA);
+}
+
+const Graphics::Surface *EffectSources::sourceInFormat(OSType name, int width, int height, OSType format) {
+	// The names of the formats with big endian words only tell how a picture that is not converted is read; the words of a converted one are the ones of the host
+	const bool bigEndianWords = format == kPixel16BE555 || format == kPixel16BE565;
+	if (format == kPixel16BE555)
+		format = kPixel16LE555;
+	else if (format == kPixel16BE565)
+		format = kPixel16LE565;
+
 	for (uint i = 0; i < _sources.size(); i++) {
 		Source &source = _sources[i];
 		if (source.name != name)
@@ -213,8 +257,9 @@ const Graphics::Surface *EffectSources::source(OSType name, int width, int heigh
 		if (frame < 0)
 			return nullptr;
 
-		if (source.decoded != frame || (!source.layer && !source.unconverted) || source.width != width || source.height != height) {
-			if (decode(source, *frames, (uint32)frame, width, height) != kNoErr)
+		if (source.decoded != frame || (!source.layer && !source.unconverted) || source.width != width || source.height != height ||
+				source.format != format || source.bigEndian != bigEndianWords) {
+			if (decode(source, *frames, (uint32)frame, width, height, format, bigEndianWords) != kNoErr)
 				return nullptr;
 
 			source.decoded = frame;
@@ -224,6 +269,35 @@ const Graphics::Surface *EffectSources::source(OSType name, int width, int heigh
 	}
 
 	return nullptr;
+}
+
+bool EffectSources::sourceFields(OSType name, EffectFields &fields) {
+	for (uint i = 0; i < _sources.size(); i++) {
+		const Source &source = _sources[i];
+		if (source.name != name)
+			continue;
+
+		MediaHandler *handler = _host.trackHandler(source.trackId);
+		FrameDataSource *frames = handler ? handler->frameDataSource() : nullptr;
+		const int32 frame = frames ? frames->frameAtMovieTime(_time.value) : -1;
+		if (frame < 0 || !source.description)
+			return false;
+
+		// The extension of the description that tells how many fields a frame has and how they are ordered
+		fields = EffectFields();
+		for (uint j = 0; j < source.description->extensions.size(); j++) {
+			const DescExtension &atom = source.description->extensions[j];
+			if (atom.type == MKTAG('f', 'i', 'e', 'l') && atom.data.size() >= 2) {
+				fields.count = atom.data[0];
+				fields.detail = atom.data[1];
+			}
+		}
+
+		frames->frameDuration((uint32)frame, fields.duration, fields.scale);
+		return true;
+	}
+
+	return false;
 }
 
 } // End of namespace QuickTimeModern

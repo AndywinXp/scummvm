@@ -157,6 +157,8 @@ MODULE_OBJS += \
 	quicktime/modern/controller_actions.o \
 	quicktime/modern/controller_bar.o \
 	quicktime/modern/controller_events.o \
+	quicktime/modern/curve_gradient.o \
+	quicktime/modern/curve_transfer.o \
 	quicktime/modern/datahandler.o \
 	quicktime/modern/dls_articulation.o \
 	quicktime/modern/dls_collection.o \
@@ -175,12 +177,28 @@ MODULE_OBJS += \
 	quicktime/modern/dls_wave.o \
 	quicktime/modern/double_rows.o \
 	quicktime/modern/edits.o \
+	quicktime/modern/effect_alpha_compositor.o \
+	quicktime/modern/effect_alpha_gain.o \
+	quicktime/modern/effect_blit_noise.o \
 	quicktime/modern/effect_brightness.o \
+	quicktime/modern/effect_chroma.o \
+	quicktime/modern/effect_color_balance.o \
+	quicktime/modern/effect_convolve.o \
+	quicktime/modern/effect_convolve_cache.o \
 	quicktime/modern/effect_curve.o \
 	quicktime/modern/effect_dissolve.o \
+	quicktime/modern/effect_film_noise.o \
+	quicktime/modern/effect_film_noise_marks.o \
+	quicktime/modern/effect_gradient_wipe.o \
+	quicktime/modern/effect_implode.o \
+	quicktime/modern/effect_lens_flare.o \
 	quicktime/modern/effect_push.o \
+	quicktime/modern/effect_ripple.o \
+	quicktime/modern/effect_smpte.o \
 	quicktime/modern/effect_solarize.o \
 	quicktime/modern/effect_sources.o \
+	quicktime/modern/effect_trav_matte.o \
+	quicktime/modern/effect_zoom.o \
 	quicktime/modern/effects.o \
 	quicktime/modern/icm.o \
 	quicktime/modern/indexed.o \
@@ -197,6 +215,18 @@ MODULE_OBJS += \
 	quicktime/modern/music_tune.o \
 	quicktime/modern/runtime.o \
 	quicktime/modern/samples.o \
+	quicktime/modern/shape_clip.o \
+	quicktime/modern/shape_fill.o \
+	quicktime/modern/shape_raster.o \
+	quicktime/modern/shape_span16.o \
+	quicktime/modern/shape_span8.o \
+	quicktime/modern/shape_stroke.o \
+	quicktime/modern/smpte_wipes_bars.o \
+	quicktime/modern/smpte_wipes_clock.o \
+	quicktime/modern/smpte_wipes_iris.o \
+	quicktime/modern/smpte_wipes_math.o \
+	quicktime/modern/smpte_wipes_matrix.o \
+	quicktime/modern/smpte_wipes_spiral.o \
 	quicktime/modern/soft_synth5.o \
 	quicktime/modern/soft_synth5_bank.o \
 	quicktime/modern/soft_synth5_live.o \

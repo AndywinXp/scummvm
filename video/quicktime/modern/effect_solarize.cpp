@@ -21,6 +21,7 @@
 
 #include "video/quicktime/modern/effects.h"
 
+#include "video/quicktime/modern/effect_pixels.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/tween_types.h"
 
@@ -42,7 +43,16 @@ public:
 
 protected:
 	ComponentResult render(const EffectFrame &frame) override;
+	void pixelFormats(OSType destination, Common::Array<OSType> &list) const override;
 };
+
+// The formats that the effect writes, and the ones that it asks for when the destination is none of them
+const OSType kWrittenFormats[] = {kPixel32ARGB, kPixel16BE555, kPixel32BGRA, kPixel32ABGR, kPixel16LE555, kPixel16LE565, kPixel32RGBA, 0};
+const OSType kFallbackFormats[] = {kPixel16LE555, kPixel16LE565, kPixel32BGRA, kPixel32RGBA, kPixel32ABGR, kPixel16BE555, kPixel32ARGB, 0};
+
+void SolarizeEffect::pixelFormats(OSType destination, Common::Array<OSType> &list) const {
+	effectPixelFormatList(version(), destination, kWrittenFormats, kFallbackFormats, list);
+}
 
 ComponentResult SolarizeEffect::render(const EffectFrame &frame) {
 	const Graphics::Surface &source = *frame.sources[0];
@@ -50,11 +60,21 @@ ComponentResult SolarizeEffect::render(const EffectFrame &frame) {
 	const int width = MIN(source.w, out.w);
 	const int height = MIN(source.h, out.h);
 
-	const int32 level = effectNumberParameter(frame, kTagLevel, kTweenLong, 1, 1);
-	const int32 pivot = effectNumberParameter(frame, kTagThreshold, kTweenLong, 0x80, 0x80);
-	const int32 posterize = effectNumberParameter(frame, kTagPosterize, kTweenLong, 0, 0);
+	// A parameter that is not a number stops the reading of the others and nothing is drawn, unless it is the last one
+	const EffectNumber levelParameter = effectNumberParameterChecked(frame, kTagLevel, kTweenLong, 1, 1);
+	if (!levelParameter.valid)
+		return kCodecBadDataErr;
 
-	const int32 scale = 255;
+	const EffectNumber pivotParameter = effectNumberParameterChecked(frame, kTagThreshold, kTweenLong, 0x80, 0x80);
+	if (!pivotParameter.valid)
+		return kCodecBadDataErr;
+
+	const int32 level = levelParameter.value;
+	const int32 pivot = pivotParameter.value;
+	const int32 posterize = effectNumberParameterChecked(frame, kTagPosterize, kTweenLong, 0, 0).value;
+
+	const EffectLevels levels(out);
+	const int32 scale = levels.scale;
 	const int32 threshold = scale + scale * pivot / -255 + 1;
 	const int32 doubleScaleLevel = level * scale;
 	int32 step = 8 * scale * posterize / 255 - 1;
@@ -86,11 +106,9 @@ ComponentResult SolarizeEffect::render(const EffectFrame &frame) {
 	for (int y = 0; y < height; y++) {
 		const byte *from = static_cast<const byte *>(source.getBasePtr(0, y));
 		byte *to = static_cast<byte *>(out.getBasePtr(0, y));
-		for (int x = 0; x < width; x++) {
-			to[x * 4 + 3] = from[x * 4 + 3];
-			to[x * 4 + 2] = table[from[x * 4 + 2]];
-			to[x * 4 + 1] = table[from[x * 4 + 1]];
-			to[x * 4] = table[from[x * 4]];
+		for (int x = 0; x < width; x++, from += levels.bytes, to += levels.bytes) {
+			const EffectChannels pixel = effectUnpack(from, levels);
+			effectPack(to, table[pixel.red], table[pixel.green], table[pixel.blue], pixel.kept, levels);
 		}
 	}
 

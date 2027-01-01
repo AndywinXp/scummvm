@@ -21,6 +21,8 @@
 
 #include "common/util.h"
 
+#include "graphics/blit.h"
+
 #include "video/quicktime/common/matrix.h"
 #include "video/quicktime/modern/codec_formats.h"
 #include "video/quicktime/modern/effects.h"
@@ -270,6 +272,7 @@ void DecompressionSequence::fillFrame(IcmFrame &frame, uint32 conditions) const 
 	frame.mode = _mode;
 	frame.mask = _mask;
 	frame.destinationFormat = (PixelFormatTag)destinationTag();
+	frame.displayFormat = (PixelFormatTag)destinationTag();
 	frame.palette = _destination.palette;
 	frame.paletteSize = _destination.paletteSize;
 	frame.effect = _effect;
@@ -343,7 +346,10 @@ ComponentResult DecompressionSequence::negotiateWith(CodecCandidate &candidate, 
 			if (!pixelFormatConvertible(_formats[i], _manager.version()))
 				continue;
 
-			if (pass == 1 || (pixelFormatOfTag((PixelFormatTag)_formats[i], format) && format.bytesPerPixel > 1))
+			// 3.0: a codec that draws at the size of the target, to an indexed display, draws in the colours of the display
+			const bool indexedBuffer = _manager.version() < kVersion4_12 && buffersAtTarget() && _formats[i] == kPixel8Indexed &&
+				_destination.surface->format.bytesPerPixel == 1;
+			if (pass == 1 || indexedBuffer || (pixelFormatOfTag((PixelFormatTag)_formats[i], format) && format.bytesPerPixel > 1))
 				_bufferFormat = _formats[i];
 		}
 	}
@@ -400,7 +406,11 @@ bool DecompressionSequence::goesDirect(uint32 frameFlags, int &matched) const {
 	if (!_mode.isCopy() && !(wants.flags & kIcmCanTransferMode))
 		return false;
 
-	if (_mask && !(wants.flags & kIcmCanMask))
+	// A mask is drawn through a buffer where the codec draws the picture at its size, white at the start, even when the codec clips to a rectangle
+	if (_mask && buffersAtTarget())
+		return false;
+
+	if (_mask && !(wants.flags & kIcmCanMask) && !((wants.flags & kIcmCanClipRectangular) && _mask->isRect()))
 		return false;
 
 	// an indexed destination has its own colour table: data that holds indexes must be written in
@@ -435,7 +445,13 @@ ComponentResult DecompressionSequence::ensureLayer() {
 	if (!pixelFormatOfTag((PixelFormatTag)_bufferFormat, format))
 		return kMemFullErr;
 
-	const Common::Rect bounds(_description->video.width + _wants.extendWidth, _description->video.height + _wants.extendHeight);
+	Common::Rect bounds(_description->video.width + _wants.extendWidth, _description->video.height + _wants.extendHeight);
+	if (buffersAtTarget()) {
+		const Common::Rect target = dispatchRect();
+		if (target.isValidRect() && !target.isEmpty())
+			bounds = Common::Rect(target.width(), target.height());
+	}
+
 	if (_layer && _layer->bounds() == bounds && _layer->surface().format == format && _layerFormat == _bufferFormat)
 		return kNoErr;
 
@@ -452,7 +468,11 @@ ComponentResult DecompressionSequence::ensureLayer() {
 	// the data of an indexed picture means what the colour table of the description says
 	_layerColors = 0;
 	DescriptionPalette palette;
-	if (format.bytesPerPixel == 1 && layerPalette(*_description, _bufferFormat, palette)) {
+	if (format.bytesPerPixel == 1 && (isEffect() || buffersAtTarget()) && _destination.palette && _destination.paletteSize) {
+		// the picture of an effect is made in the colours of the display
+		_layer->setPalette(_destination.palette, _destination.paletteSize, 0);
+		_layerColors = _destination.paletteSize;
+	} else if (format.bytesPerPixel == 1 && layerPalette(*_description, _bufferFormat, palette)) {
 		_layer->setPalette(palette.rgb, palette.colors, _description->video.colorTable.seed);
 		_layerColors = palette.colors;
 	}
@@ -571,6 +591,20 @@ ComponentResult DecompressionSequence::decodeIntermediate(const byte *data, uint
 		return result;
 
 	outcome.usedImageBuffer = true;
+	if (buffersAtTarget()) {
+		// The buffer of the picture that a codec draws where it lands starts white, whatever the codec asks for
+		Graphics::Surface &image = *_layer->surface().surfacePtr();
+		uint32 white = image.format.ARGBToColor(255, 255, 255, 255);
+		if (image.format.bytesPerPixel == 1 && _layerColors) {
+			IndexedDevice device(_manager.version());
+			device.setPalette(8, _layer->palette(), _layerColors);
+			white = device.nearest(255, 255, 255);
+		}
+
+		image.fillRect(Common::Rect(image.w, image.h), white);
+	} else if (_wants.flags & kIcmWantsDestinationPixels) {
+		copyDestinationToLayer();
+	}
 
 	IcmFrame frame;
 	fillFrame(frame, _pending | _newBuffer | kConditionFirstBand | kConditionLastBand | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame) |
@@ -581,6 +615,11 @@ ComponentResult DecompressionSequence::decodeIntermediate(const byte *data, uint
 	frame.destination = _layer->surface().surfacePtr();
 	frame.destinationFormat = (PixelFormatTag)_bufferFormat;
 	frame.destinationRect = Common::Rect(_layer->surface().w, _layer->surface().h);
+
+	// A codec that handles the matrix draws the picture where it lands, in a buffer of that size; the mask is for the blit that follows
+	if (!buffersAtTarget())
+		frame.toImageBuffer = true;
+
 	frame.palette = _layerColors ? _layer->palette() : nullptr;
 	frame.paletteSize = _layerColors;
 	frame.progress = &progress;
@@ -601,6 +640,33 @@ ComponentResult DecompressionSequence::decodeIntermediate(const byte *data, uint
 		return kNoErr;
 
 	return drawLayer(outcome);
+}
+
+// A codec that works on the pixels of the destination gets them as the start of its picture
+void DecompressionSequence::copyDestinationToLayer() {
+	Graphics::Surface &image = *_layer->surface().surfacePtr();
+	const Graphics::Surface &destination = *_destination.surface;
+	const Common::Rect target = dispatchRect();
+	if (target.width() != image.w || target.height() != image.h)
+		return;
+
+	Common::Rect visible = target;
+	visible.clip(Common::Rect(destination.w, destination.h));
+	if (visible.isEmpty())
+		return;
+
+	if (image.format == destination.format) {
+		image.copyRectToSurface(destination, visible.left - target.left, visible.top - target.top, visible);
+		return;
+	}
+
+	// A layer in another format of direct colour gets the pixels converted
+	if (image.format.bytesPerPixel == 1 || destination.format.bytesPerPixel == 1)
+		return;
+
+	Graphics::crossBlit(static_cast<byte *>(image.getBasePtr(visible.left - target.left, visible.top - target.top)),
+		static_cast<const byte *>(destination.getBasePtr(visible.left, visible.top)), image.pitch, destination.pitch, visible.width(), visible.height(),
+		image.format, destination.format);
 }
 
 ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
@@ -634,7 +700,8 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 			colors = remapped;
 		}
 
-		source = TransferSource(image, MAX<uint>(descriptionDataDepth(_description->video.depth), 1), colors, _layerColors);
+		const uint sourceDepth = isEffect() || buffersAtTarget() ? 8 : MAX<uint>(descriptionDataDepth(_description->video.depth), 1);
+		source = TransferSource(image, sourceDepth, colors, _layerColors);
 	}
 
 	TransferTarget target(*_destination.surface);
@@ -658,7 +725,8 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 		options.clip = &clip;
 	}
 
-	const Common::Rect wanted = wantedRect();
+	const bool atTarget = buffersAtTarget();
+	const Common::Rect wanted = atTarget ? Common::Rect(image.w, image.h) : wantedRect();
 
 	// The exact doubling, as the rectangles tell it, is smoothed by the converters unless the codec
 	// makes it itself
@@ -698,7 +766,7 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 		}
 	}
 
-	if (isSimpleMatrix(_matrix) && (matrixType(_matrix) <= kMatrixTranslate || !surface.contains(dispatchRect()))) {
+	if (atTarget || (isSimpleMatrix(_matrix) && (matrixType(_matrix) <= kMatrixTranslate || !surface.contains(dispatchRect())))) {
 		const Common::Rect target2 = dispatchRect();
 
 		// the window of the original has its 24 bit pixels in the order of a Windows bitmap

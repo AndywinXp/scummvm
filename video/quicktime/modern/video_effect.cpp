@@ -51,6 +51,16 @@ bool VideoMediaHandler::FrameSource::keyFrameAtOrBefore(uint32 frame, uint32 &ke
 	return _handler.host().samples().syncAtOrBefore(frame, key);
 }
 
+bool VideoMediaHandler::FrameSource::frameDuration(uint32 frame, TimeValue &duration, TimeScale &scale) const {
+	const SampleSource &samples = _handler.host().samples();
+	TimeValue start = 0;
+	if (!samples.sampleTiming(frame, start, duration))
+		return false;
+
+	scale = samples.timeScale();
+	return true;
+}
+
 // A track whose sample descriptions name an effect is the track of one
 bool VideoMediaHandler::findEffect(MediaHost &host) const {
 	const SampleTable &table = host.samples().table();

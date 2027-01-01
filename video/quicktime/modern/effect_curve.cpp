@@ -22,10 +22,17 @@
 #include "video/quicktime/modern/effects.h"
 
 #include "common/endian.h"
+#include "common/ptr.h"
 #include "common/util.h"
 
-#include "video/quicktime/common/fixmath.h"
+#include "video/quicktime/common/matrix.h"
+#include "video/quicktime/modern/curve_gradient.h"
+#include "video/quicktime/modern/curve_transfer.h"
 #include "video/quicktime/modern/errors.h"
+#include "video/quicktime/modern/indexed.h"
+#include "video/quicktime/modern/shape_fill.h"
+#include "video/quicktime/modern/shape_span8.h"
+#include "video/quicktime/modern/shape_span16.h"
 
 namespace QuickTimeModern {
 
@@ -34,842 +41,169 @@ using namespace QuickTime;
 namespace {
 
 // The format of the vector pictures ('path' video tracks, the curve codec): a stream of chunks, each a size, a tag and data, all big endian and
-// padded to four bytes, ended by a size of 0. The chunks set the colour ('argb'), the anti-aliasing ('anti') and the kind of fill ('fill') for the
-// shapes ('path') that follow. A path is a count of contours; a contour is a count of points, bits that say which points are off the curve (one
-// word for each 32 points, the first point being the top bit) and the points as pairs of 16.16 numbers. Three kinds of fill are made: the shape
-// filled with the even-odd rule (3, the default) and with the non-zero rule (4).
-const OSType kTagColor = MKTAG('a', 'r', 'g', 'b');
+// padded to four bytes, ended by a size of 0. The chunks set the colour ('argb'), the anti-aliasing ('anti'), the kind of fill ('fill'), the pen
+// ('pent', 'mitr', 'join', 'cap '), a gradient ('grad', 'grdt', 'angl', 'radi', 'cent') and a transfer mode ('xfer') for the shapes ('path') that
+// follow. A path is a count of contours; a contour is a count of points, bits that say which points are off the curve (one word for each 32
+// points, the first point being the top bit) and the points as pairs of 16.16 numbers.
+const OSType kTagAngle = MKTAG('a', 'n', 'g', 'l');
 const OSType kTagAntialias = MKTAG('a', 'n', 't', 'i');
+const OSType kTagColor = MKTAG('a', 'r', 'g', 'b');
+const OSType kTagCap = MKTAG('c', 'a', 'p', ' ');
+const OSType kTagCenter = MKTAG('c', 'e', 'n', 't');
+const OSType kTagDepthHint = MKTAG('m', 'i', 'n', 'd');
 const OSType kTagFill = MKTAG('f', 'i', 'l', 'l');
+const OSType kTagGradient = MKTAG('g', 'r', 'a', 'd');
+const OSType kTagGradientType = MKTAG('g', 'r', 'd', 't');
+const OSType kTagJoin = MKTAG('j', 'o', 'i', 'n');
+const OSType kTagMiter = MKTAG('m', 'i', 't', 'r');
 const OSType kTagPath = MKTAG('p', 'a', 't', 'h');
+const OSType kTagPen = MKTAG('p', 'e', 'n', 't');
+const OSType kTagRadius = MKTAG('r', 'a', 'd', 'i');
+const OSType kTagTransfer = MKTAG('x', 'f', 'e', 'r');
 
-const int32 kFillEvenOdd = 3;
-const int32 kFillWinding = 4;
+// The size of the record of a transfer mode, with the 8 bytes of the header of its chunk
+const uint32 kTransferChunkSize = 0x140;
 
-// The arithmetic of the shape code: 16.16 numbers that round to the nearest and divide with the half of the divisor added
-int32 fixedMultiply(int32 first, int32 second) {
-	return (int32)(((int64)first * second + 0x8000) >> 16);
-}
-
-int32 wideDivide(int64 dividend, int32 divisor) {
-	const bool negative = (dividend < 0) != (divisor < 0);
-	const uint64 magnitude = dividend < 0 ? (uint64)(-dividend) : (uint64)dividend;
-	const uint64 by = divisor < 0 ? (uint64)(-(int64)divisor) : (uint64)divisor;
-	if (by == 0)
-		return negative ? (int32)0x80000000u : 0x7FFFFFFF;
-
-	const uint64 quotient = (magnitude + (by >> 1)) / by;
-	if (quotient > 0x7FFFFFFFu)
-		return negative ? (int32)0x80000000u : 0x7FFFFFFF;
-
-	return negative ? -(int32)quotient : (int32)quotient;
-}
-
-int32 fixedDivide(int32 dividend, int32 divisor) {
-	return wideDivide((int64)dividend << 16, divisor);
-}
-
-int32 multiplyDivide(int32 first, int32 second, int32 divisor) {
-	return wideDivide((int64)first * second, divisor);
-}
-
-int32 fractMultiply(int32 first, int32 second) {
-	return (int32)(((int64)first * second + 0x20000000) >> 30);
-}
-
-int32 fractDivide(int32 dividend, int32 divisor) {
-	return wideDivide(((int64)dividend << 30), divisor);
-}
-
-int32 midpoint(int32 first, int32 second) {
-	return (first >> 1) + (int32)(first & second & 1) + (second >> 1);
-}
-
-int32 evaluateCurve(int32 p0, int32 p1, int32 p2, int32 t) {
-	const int32 first = (int32)((uint32)p1 - (uint32)p0);
-	const int32 second = (int32)((uint32)p2 - (uint32)p1);
-	const int32 doubled = (int32)((uint32)first + (uint32)first);
-	const int32 curvature = (int32)((uint32)second - (uint32)first);
-
-	if (t == 0)
-		return p0;
-
-	if (t == 0x40000000)
-		return p2;
-
-	return p0 + fractMultiply(t, doubled + fractMultiply(t, curvature));
-}
-
-// A line, or a curve with a control point, going down the picture, with what the scan needs to follow it from row to row
-struct Edge {
-	Edge *next;
-	int16 direction;      // 1 when the original went down, -1 when it went up
-	int16 shift;          // the shift of the differences of a curve
-	int32 x0, y0, controlX, controlY, x2, y2;
-	int32 slope;          // The change of x from a row to the next
-	int32 scanX;          // x at the row that is being made
-	int32 previousScanX;
-	int32 secondDeltaX, secondDeltaY, doubleSecondX, doubleSecondY;
-	int32 forwardX, forwardY, deltaX, deltaY;
-	bool isLine;
-
-	Edge() : next(nullptr), direction(0), shift(0), x0(0), y0(0), controlX(0), controlY(0), x2(0), y2(0), slope(0), scanX(0), previousScanX(0),
-		secondDeltaX(0), secondDeltaY(0), doubleSecondX(0), doubleSecondY(0), forwardX(0), forwardY(0), deltaX(0), deltaY(0), isLine(false) {}
-};
-
-class ShapeFiller {
+// The picture that the shapes are drawn into: 32 bit pixels, or 16 bit ones that are drawn in pairs. The shapes may set a gradient and a
+// transfer mode for the pixels.
+class CurvePainter : public ShapeFiller {
 public:
-	ShapeFiller(Graphics::Surface &surface, Version version) : _surface(surface), _version(version) {}
+	CurvePainter(Version version, Graphics::Surface &surface, const Common::Rect &clip, bool is565, int32 origin, const IndexedDevice *device) :
+			ShapeFiller(version, clip), _surface(surface), _device(device), _transfer(nullptr), _stops(nullptr), _firstStop(0), _gradientKind(0),
+			_lastColor(0), _lastIndex(0), _haveIndex(false) {
+		setPastRight(true);
+		if (surface.format.bytesPerPixel == 2)
+			_pairs.reset(new Span16Writer(surface, is565, origin));
+		else if (surface.format.bytesPerPixel == 1 && device)
+			_bytes.reset(new Span8Writer(surface, *device, origin, version < kVersion4_12));
+	}
 
-	// Fill a path (the data of a 'path' chunk) with a colour
-	void fill(const byte *path, uint32 size, uint32 pattern, bool antialias, int32 kind, int32 scaleX, int32 scaleY);
+	// The mode that the pixels are made with; none for the colour of the shape as it is
+	void setTransfer(const CurveTransfer *transfer) { _transfer = transfer; }
+
+	// The ramp that the colours of the pixels are taken from; none for the colour of the shape
+	void setGradient(const Common::Array<RampStop> *stops, uint first, int32 kind) {
+		_stops = stops;
+		_firstStop = first;
+		_gradientKind = kind;
+	}
+
+protected:
+	bool paintSpan(const SpanRow &span, uint32 pattern, bool antialias) override {
+		// A pixel of 8 bits is an entry of the colour table of the display, and a transfer mode does not reach it
+		if (_bytes) {
+			_bytes->setGradient(_stops ? &_gradient : nullptr);
+			_bytes->draw(span, indexOf(pattern), antialias);
+			return true;
+		}
+
+		if (!_pairs)
+			return false;
+
+		_pairs->setTransfer(_transfer && _transfer->changesColors() ? _transfer : nullptr);
+		_pairs->setGradient(_stops ? &_gradient : nullptr);
+		_pairs->draw(span, Span16Writer::pairOfColor(pattern), antialias);
+		return true;
+	}
+
+	uint32 read(int32 x, int32 y) const override {
+		if (_bytes)
+			return _bytes->read(x, y);
+
+		return wrap(x, y) ? *static_cast<const uint32 *>(_surface.getBasePtr(x, y)) : 0;
+	}
+
+	void write(int32 x, int32 y, uint32 value) override {
+		if (_bytes) {
+			_bytes->write(x, y, value);
+			return;
+		}
+
+		if (wrap(x, y))
+			*static_cast<uint32 *>(_surface.getBasePtr(x, y)) = value;
+	}
+
+	void beginSpan(int32 row, int32 column) override {
+		if (_stops)
+			_gradient.beginSpan(row, column);
+	}
+
+	uint32 shade(uint32 color, uint32 destination) override {
+		if (_stops)
+			color = _gradient.next();
+
+		if (_transfer && _transfer->changesColors())
+			color = _transfer->match(destination, color);
+
+		return color;
+	}
+
+	void startShape(const GradientPlace &place) override {
+		if (_stops)
+			_gradient.setup(_version, _gradientKind, *_stops, _firstStop, place.radius, place.centerX, place.centerY, place.bounds);
+	}
 
 private:
 	Graphics::Surface &_surface;
-	Version _version;
-	Common::Array<Edge> _edges;
-	bool _allLines;
+	Common::ScopedPtr<Span16Writer> _pairs;
+	Common::ScopedPtr<Span8Writer> _bytes;
+	const IndexedDevice *_device;
+	const CurveTransfer *_transfer;
+	const Common::Array<RampStop> *_stops;
+	uint _firstStop;
+	int32 _gradientKind;
+	CurveGradient _gradient;
+	uint32 _lastColor;
+	byte _lastIndex;
+	bool _haveIndex;
 
-	struct Cursor {
-		uint32 offset;
-		uint32 size;
-		const byte *data;
-
-		bool read(int32 &value) {
-			if (offset + 4 > size)
-				return false;
-
-			value = (int32)READ_BE_UINT32(data + offset);
-			offset += 4;
-			return true;
+	// The entry of the colour table that is nearest to a colour
+	byte indexOf(uint32 color) {
+		if (!_haveIndex || color != _lastColor) {
+			_lastIndex = _device->nearest((byte)(color >> 16), (byte)(color >> 8), (byte)color);
+			_lastColor = color;
+			_haveIndex = true;
 		}
-	};
 
-	struct Contour {
-		Common::Array<int32> x;
-		Common::Array<int32> y;
-		Common::Array<bool> off;
-	};
+		return _lastIndex;
+	}
 
-	struct Segment {
-		bool curve;
-		int32 p[6];   // the start, the control point and the end; a line has the start and the end in the first four
-	};
+	// The row is followed by the next one in memory
+	bool wrap(int32 &x, int32 &y) const {
+		if (x >= _surface.w) {
+			y += x / _surface.w;
+			x %= _surface.w;
+		}
 
-	bool addEdge(const int32 *points, bool isLine, int16 direction);
-	void addLine(int32 x0, int32 y0, int32 x1, int32 y1, int32 scaleX, int32 scaleY);
-	void addCurve(const int32 *points, int32 scaleX, int32 scaleY);
-	void addSegments(const Contour &contour, int32 scaleX, int32 scaleY);
-	static bool splitAtVerticalExtremum(int32 curve[6], int32 secondHalf[6]);
-	void sortEdges(Common::Array<Edge *> &order);
-	static Edge *reinsert(Edge *edge, Edge **head);
-	void scan(Edge *head, uint32 pattern, bool antialias, bool winding, int32 left, int32 right);
-	void blendRow(int32 y, int32 start, int32 end, uint32 pattern, bool antialias, int32 leftPixels, int32 leftCoverage, int32 rightPixels,
-		int32 rightCoverage);
-	uint32 blendPixel(uint32 destination, uint32 color, int32 alpha) const;
-	void put(int32 x, int32 y, uint32 value);
-	uint32 get(int32 x, int32 y) const;
+		return x >= 0 && y >= 0 && y < _surface.h;
+	}
 };
 
-uint32 ShapeFiller::get(int32 x, int32 y) const {
-	return *static_cast<const uint32 *>(_surface.getBasePtr(x, y));
-}
+// What the chunks of the stream have set for the shapes after them
+struct ShapeState {
+	uint32 color;
+	bool antialias;
+	int32 kind;
+	int32 angle;
+	int32 radius;
+	int32 penSize;
+	int32 miterLimit;
+	int32 join;
+	int32 centerX, centerY;
+	int32 gradientType;
+	Common::Array<RampStop> stops;
+	uint firstStop;
 
-void ShapeFiller::put(int32 x, int32 y, uint32 value) {
-	if (x < 0 || y < 0 || x >= _surface.w || y >= _surface.h)
-		return;
+	ShapeState() : color(0), antialias(true), kind(kShapeEvenOdd), angle(0), radius(0), penSize(0x10000), miterLimit(0x10000), join(0), centerX(0),
+		centerY(0), gradientType(0), firstStop(0) {}
+};
 
-	*static_cast<uint32 *>(_surface.getBasePtr(x, y)) = value;
-}
-
-// The weight of the colour is a part of 0x10000; each of the four bytes goes from the destination to the colour by it
-uint32 ShapeFiller::blendPixel(uint32 destination, uint32 color, int32 alpha) const {
-	if (alpha == 0x10000)
-		return color;
-
-	const int32 weight = (int16)((int32)((uint32)alpha + 128u) >> 8);
-	uint32 result = 0;
-	for (int shift = 0; shift < 32; shift += 8) {
-		const int32 d = (destination >> shift) & 0xFF;
-		const int32 c = (color >> shift) & 0xFF;
-		result |= (uint32)((((d << 8) + weight * (c - d)) >> 8) & 0xFF) << shift;
-	}
-
-	return result;
-}
-
-bool ShapeFiller::addEdge(const int32 *points, bool isLine, int16 direction) {
-	Edge edge;
-	int32 y0 = points[1];
-	int32 x1 = points[2] + 0x8000;
-	int32 x0 = points[0] + 0x8000;
-	int32 y1 = points[3];
-	int32 y2, x2;
-
-	if (isLine) {
-		edge.direction = 1;
-		if (y1 < y0) {
-			SWAP(y0, y1);
-			SWAP(x0, x1);
-			edge.direction = -1;
-		}
-
-		y2 = y1;
-		x2 = x1;
-	} else {
-		edge.direction = direction;
-		y2 = points[5];
-		x2 = points[4] + 0x8000;
-		if (x2 == x1 && y1 == y2) {
-			isLine = true;
-		} else if ((int16)((uint32)x1 >> 16) == (int16)((uint32)x0 >> 16) && (int16)((uint32)x2 >> 16) == (int16)((uint32)x0 >> 16)) {
-			x1 = x2;
-			y1 = y2;
-			isLine = true;
-		} else {
-			_allLines = false;
-		}
-	}
-
-	if (((uint32)(y2 + 0x8000)) >> 16 == ((uint32)(y0 + 0x8000)) >> 16)
+bool readNumber(const byte *body, uint32 bodySize, int32 &value) {
+	if (bodySize < 4)
 		return false;
 
-	edge.x0 = x0;
-	edge.y0 = y0;
-	edge.controlX = x1;
-	edge.controlY = y1;
-	edge.x2 = x2;
-	edge.y2 = y2;
-	edge.isLine = isLine;
-
-	if (isLine) {
-		if (x1 != x0) {
-			const int32 deltaX = x1 - x0;
-			const int32 deltaY = y1 - y0;
-			edge.slope = fixedDivide(deltaX, deltaY);
-			edge.x0 = multiplyDivide((int32)((uint16)(0x7FFF - y0) + 1u), deltaX, deltaY) + x0;
-		} else {
-			// A vertical line joins the one before it when that is a vertical line at the same place that touches or overlaps it
-			edge.slope = 0;
-			if (!_edges.empty()) {
-				Edge &previous = _edges.back();
-				bool merged = false;
-				if (previous.isLine && !previous.slope && previous.x0 == x0) {
-					if (previous.direction == edge.direction) {
-						if (edge.direction == 1) {
-							if (previous.y2 == y0) {
-								previous.y2 = y2;
-								merged = true;
-							}
-						} else if (previous.y0 == y2) {
-							previous.y0 = y0;
-							merged = true;
-						}
-					} else if (edge.direction == 1) {
-						if (previous.y0 == y0) {
-							const int32 bottom = previous.y2;
-							if (y2 >= bottom) {
-								previous.y0 = bottom;
-								previous.y2 = y2;
-								previous.direction = 1;
-							} else {
-								previous.y0 = y2;
-							}
-
-							merged = true;
-						}
-					} else if (previous.y2 == y2) {
-						const int32 top = previous.y0;
-						if (y0 <= top) {
-							previous.y2 = top;
-							previous.y0 = y0;
-							previous.direction = -1;
-						} else {
-							previous.y2 = y0;
-						}
-
-						merged = true;
-					}
-				}
-
-				if (merged) {
-					previous.controlY = previous.y2;
-					if (((uint32)(previous.y0 + 0x8000)) >> 16 == ((uint32)(previous.y2 + 0x8000)) >> 16)
-						_edges.pop_back();
-
-					return false;
-				}
-			}
-		}
-	}
-
-	_edges.push_back(edge);
+	value = (int32)READ_BE_UINT32(body);
 	return true;
-}
-
-void ShapeFiller::addLine(int32 x0, int32 y0, int32 x1, int32 y1, int32 scaleX, int32 scaleY) {
-	int32 line[4] = {fixedMultiply(x0, scaleX), fixedMultiply(y0, scaleY), fixedMultiply(x1, scaleX), fixedMultiply(y1, scaleY)};
-	addEdge(line, true, 0);
-}
-
-// Cut a curve where it turns back in y, so that each part goes one way; the first part is left in the curve
-bool ShapeFiller::splitAtVerticalExtremum(int32 curve[6], int32 secondHalf[6]) {
-	int32 startY = curve[1];
-	int32 endY = curve[5];
-	const int32 controlY = curve[3];
-
-	if (endY < startY) {
-		SWAP(curve[0], curve[4]);
-		curve[1] = endY;
-		curve[5] = startY;
-		SWAP(startY, endY);
-	}
-
-	if (controlY >= startY && endY >= controlY)
-		return false;
-
-	const int32 span = (startY + endY) - (controlY + controlY);
-	const int32 parameter = fractDivide(startY - controlY, span);
-	const int32 extremumX = evaluateCurve(curve[0], curve[2], curve[4], parameter);
-	int32 term;
-	if (parameter > 0x20000000) {
-		term = multiplyDivide(endY - controlY, endY - controlY, span);
-	} else {
-		endY = startY;
-		term = fractMultiply(startY - controlY, parameter);
-	}
-
-	const int32 extremumY = endY - term;
-	secondHalf[2] = fractMultiply(curve[2] - curve[0], parameter) + curve[0];
-	secondHalf[3] = extremumY;
-	const int32 control = fractMultiply(curve[2] - curve[4], 0x40000000 - parameter) + curve[4];
-	curve[3] = extremumY;
-	curve[2] = control;
-
-	if (controlY >= startY) {
-		SWAP(secondHalf[2], curve[2]);
-		secondHalf[0] = curve[4];
-		secondHalf[1] = curve[5];
-		secondHalf[4] = extremumX;
-		secondHalf[5] = extremumY;
-		curve[4] = extremumX;
-		curve[5] = extremumY;
-	} else {
-		secondHalf[0] = extremumX;
-		secondHalf[1] = extremumY;
-		secondHalf[4] = curve[0];
-		secondHalf[5] = curve[1];
-		curve[0] = extremumX;
-		curve[1] = extremumY;
-	}
-
-	return true;
-}
-
-void ShapeFiller::addCurve(const int32 *points, int32 scaleX, int32 scaleY) {
-	int32 curve[6];
-	int32 second[6];
-	for (int i = 0; i < 3; i++) {
-		curve[i * 2] = fixedMultiply(points[i * 2], scaleX);
-		curve[i * 2 + 1] = fixedMultiply(points[i * 2 + 1], scaleY);
-	}
-
-	int16 winding = curve[5] >= curve[1] ? 1 : -1;
-	const bool split = splitAtVerticalExtremum(curve, second);
-	addEdge(curve, false, winding);
-	if (split)
-		addEdge(second, false, (int16)-winding);
-}
-
-// The segments of a closed contour, as the shape code walks them: a contour that starts off the curve starts at the last point or, when that is off the
-// curve too, at the middle of the two; two points off the curve in a row have the point on the curve between them
-void ShapeFiller::addSegments(const Contour &contour, int32 scaleX, int32 scaleY) {
-	const int32 count = (int32)contour.x.size();
-	if (count <= 2)
-		return;
-
-	int32 current[2];
-	int32 start[2];
-	int32 index = 0;
-	bool closeIt = true;
-
-	if (!contour.off[0]) {
-		current[0] = contour.x[0];
-		current[1] = contour.y[0];
-		index = 1;
-		closeIt = !contour.off[count - 1];
-	} else if (!contour.off[count - 1]) {
-		current[0] = contour.x[count - 1];
-		current[1] = contour.y[count - 1];
-		closeIt = false;
-	} else {
-		current[0] = midpoint(contour.x[count - 1], contour.x[0]);
-		current[1] = midpoint(contour.y[count - 1], contour.y[0]);
-		closeIt = false;
-	}
-
-	start[0] = current[0];
-	start[1] = current[1];
-
-	while (index < count) {
-		const int32 x1 = contour.x[index];
-		const int32 y1 = contour.y[index];
-		const bool off = contour.off[index];
-		index++;
-		if (!off) {
-			addLine(current[0], current[1], x1, y1, scaleX, scaleY);
-			current[0] = x1;
-			current[1] = y1;
-			continue;
-		}
-
-		int32 curve[6] = {current[0], current[1], x1, y1, 0, 0};
-		if (index < count) {
-			const int32 x2 = contour.x[index];
-			const int32 y2 = contour.y[index];
-			if (!contour.off[index]) {
-				curve[4] = x2;
-				curve[5] = y2;
-				index++;
-			} else {
-				curve[4] = midpoint(x2, x1);
-				curve[5] = midpoint(y2, y1);
-			}
-		} else {
-			curve[4] = start[0];
-			curve[5] = start[1];
-		}
-
-		addCurve(curve, scaleX, scaleY);
-		current[0] = curve[4];
-		current[1] = curve[5];
-	}
-
-	if (closeIt)
-		addLine(current[0], current[1], start[0], start[1], scaleX, scaleY);
-}
-
-// The edges in the order of the top, then the left; the curves get the differences that follow them row by row
-void ShapeFiller::sortEdges(Common::Array<Edge *> &order) {
-	for (uint i = 0; i < _edges.size(); i++) {
-		Edge &edge = _edges[i];
-		int32 scanX;
-		if (edge.isLine) {
-			scanX = edge.x0;
-		} else {
-			const int32 controlX = edge.controlX >> 12;
-			const int32 firstX = (edge.x0 >> 12) - controlX;
-			const int32 secondX = (edge.x2 >> 12) - controlX + firstX;
-			const int32 controlY = edge.controlY >> 12;
-			const int32 firstY = (edge.y0 >> 12) - controlY;
-			const int32 secondY = (edge.y2 >> 12) - controlY + firstY;
-			const int32 absX = secondX < 0 ? -secondX : secondX;
-			const int32 absY = secondY < 0 ? -secondY : secondY;
-			const int32 largest = absY <= absX ? absX : absY;
-			int32 measure = absY + largest + absX;
-			int32 levels;
-			for (levels = 1; measure > 85; ++levels)
-				measure >>= 2;
-
-			if (levels > 6)
-				levels = 6;
-
-			const int32 shift = levels + 1;
-			edge.shift = (int16)(2 * levels);
-			edge.secondDeltaX = secondX - (firstX << shift);
-			edge.doubleSecondX = 2 * secondX;
-			edge.secondDeltaY = secondY - (firstY << shift);
-			edge.doubleSecondY = 2 * secondY;
-			edge.forwardX = (edge.x0 >> 12) << edge.shift;
-			edge.forwardY = (edge.y0 >> 12) << edge.shift;
-			edge.deltaX = edge.secondDeltaX;
-			edge.deltaY = edge.secondDeltaY;
-			edge.shift = (int16)(12 - edge.shift);
-			const int32 firstScanY = (int32)((((uint32)edge.y0 + 0x8000u) & 0xFFFF0000u) + 0x8000u);
-
-			if (firstScanY > (int32)((uint32)edge.forwardY << edge.shift)) {
-				do {
-					edge.forwardX += edge.deltaX;
-					edge.deltaX += edge.doubleSecondX;
-					edge.forwardY += edge.deltaY;
-					edge.deltaY += edge.doubleSecondY;
-				} while ((int32)((uint32)edge.forwardY << edge.shift) < firstScanY);
-
-				const int32 slopeDivisor = edge.deltaY - edge.doubleSecondY;
-				const int32 slopeNumerator = edge.deltaX - edge.doubleSecondX;
-				edge.slope = fixedDivide(slopeNumerator, slopeDivisor);
-				scanX = (int32)((uint32)(edge.forwardX - slopeNumerator) << edge.shift) +
-					multiplyDivide(firstScanY + (int32)((uint32)(slopeDivisor - edge.forwardY) << edge.shift), slopeNumerator, slopeDivisor);
-			} else {
-				scanX = edge.x0;
-			}
-		}
-
-		edge.scanX = scanX;
-		order.push_back(&edge);
-	}
-
-	// By the top, then the start, then the end
-	for (uint i = 1; i < order.size(); i++) {
-		Edge *item = order[i];
-		uint j = i;
-		while (j > 0) {
-			const Edge *before = order[j - 1];
-			const bool sameTop = before->y0 == item->y0;
-			const bool later = before->y0 > item->y0 || (sameTop && (before->x0 > item->x0 || (before->x0 == item->x0 && before->x2 > item->x2)));
-			if (!later)
-				break;
-
-			order[j] = order[j - 1];
-			j--;
-		}
-
-		order[j] = item;
-	}
-}
-
-// Put an edge that is out of order back where its place is in the list that is sorted by x
-Edge *ShapeFiller::reinsert(Edge *edge, Edge **head) {
-	const int32 position = edge->scanX >> 16;
-	Edge *cursor = *head;
-	Edge *following = edge->next;
-	Edge *previous = nullptr;
-
-	if ((uint16)((uint32)cursor->scanX >> 16) < (uint16)position) {
-		do {
-			previous = cursor;
-			cursor = cursor->next;
-		} while ((uint16)((uint32)cursor->scanX >> 16) < (uint16)position);
-	}
-
-	if (cursor == *head)
-		*head = edge;
-	else
-		previous->next = edge;
-
-	Edge *result = edge;
-	edge->next = cursor;
-	for (; cursor != edge; cursor = cursor->next)
-		result = cursor;
-
-	result->next = following;
-	return result;
-}
-
-int32 crossedPixels(const Edge *edge) {
-	int32 distance = (int16)((uint32)(edge->previousScanX - edge->scanX + 0x8000) >> 16);
-	return distance < 0 ? -distance : distance;
-}
-
-int32 slopePixels(const Edge *edge) {
-	int32 slope = edge->slope;
-	if (slope < 0)
-		slope = -slope;
-
-	return (int32)((slope >> 1) + 0x8000) >> 16;
-}
-
-// One row of one span, from the pixel start to the pixel end, with the pixels that fade in on the left and out on the right
-void ShapeFiller::blendRow(int32 y, int32 start, int32 end, uint32 pattern, bool antialias, int32 leftPixels, int32 leftCoverage, int32 rightPixels,
-		int32 rightCoverage) {
-	if (!antialias) {
-		for (int32 x = start; x < end; x++)
-			put(x, y, pattern);
-
-		return;
-	}
-
-	// A span of no width is not drawn from 5.02 on
-	if (_version >= kVersion5_02 && end == start)
-		return;
-
-	int32 cursor = start;
-	int16 count = (int16)(leftPixels + 1);
-	int32 step = 0;
-	int32 coverage;
-	if (count > 0) {
-		cursor -= leftPixels;
-		step = fixedDivide(leftCoverage, count << 16);
-		coverage = step;
-	} else {
-		count = 0;
-		coverage = 0x10000;
-	}
-
-	for (int16 i = 0; i < count; i++) {
-		if (cursor >= 0 && cursor < _surface.w && y >= 0 && y < _surface.h)
-			put(cursor, y, blendPixel(get(cursor, y), pattern, coverage));
-
-		cursor++;
-		coverage += step;
-	}
-
-	const int32 width = end - start;
-	if (width - 2 >= 0) {
-		for (int32 i = 0; i < width - 1; i++)
-			put(cursor + i, y, pattern);
-
-		cursor += width - 1;
-	}
-
-	if (rightPixels) {
-		int32 fading = rightCoverage;
-		const int32 fadeStep = fixedDivide(fading, rightPixels << 16);
-		for (int16 i = 0; i < rightPixels; i++) {
-			if (cursor >= 0 && cursor < _surface.w && y >= 0 && y < _surface.h)
-				put(cursor, y, blendPixel(get(cursor, y), pattern, fading));
-
-			cursor++;
-			fading -= fadeStep;
-		}
-	}
-}
-
-void ShapeFiller::scan(Edge *head, uint32 pattern, bool antialias, bool winding, int32 left, int32 right) {
-	const int32 windingMask = winding ? -1 : 1;
-	const int32 leftLimit = left;
-	int32 scanline = (int32)(((uint32)(head->y0 + 0x8000) & 0xFFFF0000u) + 0x8000u);
-	int32 row = (int16)((uint32)scanline >> 16);
-
-	while (head) {
-		// The edges that cross this row, in the order of x
-		Edge *edge = head;
-		Edge **link = &head;
-		Edge *following = nullptr;
-		uint16 lastPosition = 0;
-		int32 activeCount = 0;
-		int32 earliestEnd = 0x7FFFFFFF;
-		bool allVertical = true;
-
-		if (edge->y0 < scanline) {
-			do {
-				following = edge->next;
-				const int32 endY = edge->y2;
-				if (scanline <= endY) {
-					activeCount++;
-					if (endY < earliestEnd)
-						earliestEnd = endY;
-
-					if (!edge->isLine || edge->slope)
-						allVertical = false;
-
-					int32 position = edge->scanX >> 16;
-					if ((uint16)position < lastPosition) {
-						edge = reinsert(edge, &head);
-						following = edge->next;
-						position = edge->scanX >> 16;
-					}
-
-					lastPosition = (uint16)position;
-					link = &edge->next;
-				} else {
-					*link = following;
-				}
-
-				edge = following;
-			} while (following && edge->y0 < scanline);
-		}
-
-		if (following) {
-			const int32 nextStartY = edge->y0;
-			if (earliestEnd > nextStartY)
-				earliestEnd = nextStartY;
-		}
-
-		if (!activeCount) {
-			if (!head)
-				return;
-
-			// A gap with no edges: the rows go by with nothing drawn
-			scanline = (int32)(((uint32)(head->y0 + 0x8000) & 0xFFFF0000u) + 0x8000u);
-			row = (int16)((uint32)scanline >> 16);
-			continue;
-		}
-
-		do {
-			Edge *pair = head;
-			int32 count = activeCount;
-			int32 leftCoverage = 0x10000;
-			int32 rightCoverage = 0;
-			int32 leftPixels = 0;
-			int32 rightPixels = 0;
-			bool morePairs = true;
-
-			while (morePairs) {
-				int32 scanX = pair->scanX;
-				const int32 spanStart = (int16)((uint32)scanX >> 16);
-				if (antialias) {
-					const int32 distance = crossedPixels(pair);
-					leftCoverage = 0x10000 - (uint16)scanX;
-					leftPixels = (int16)slopePixels(pair);
-					if (leftPixels > distance)
-						leftPixels = (int16)distance;
-				}
-
-				int32 sum = pair->direction;
-				do {
-					pair = pair->next;
-					--count;
-					sum += pair->direction;
-				} while ((sum & windingMask) != 0);
-
-				scanX = pair->scanX;
-				const int32 spanEnd = (int16)((uint32)scanX >> 16);
-				if (antialias) {
-					const int32 width = crossedPixels(pair) + 1;
-					rightCoverage = (uint16)scanX;
-					rightPixels = (int16)(slopePixels(pair) + 1);
-					if (rightPixels > width)
-						rightPixels = (int16)width;
-				}
-
-				if (antialias) {
-					const int32 width = spanEnd - spanStart;
-					if (spanStart - leftPixels < left)
-						leftPixels = (int16)(spanStart - left);
-
-					if (spanEnd + rightPixels > right)
-						rightPixels = (int16)(right - spanEnd);
-
-					if (leftPixels > width)
-						leftPixels = (int16)width;
-
-					if (rightPixels > width)
-						rightPixels = (int16)width;
-
-					if (leftLimit >= spanEnd)
-						rightPixels = 0;
-
-					if (leftLimit >= spanStart)
-						leftPixels = -1;
-
-					if (leftPixels > 1 && leftCoverage < 0x8000)
-						leftCoverage += 0x8000;
-
-					if (rightPixels > 1 && rightCoverage < 0x8000)
-						rightCoverage += 0x8000;
-				}
-
-				blendRow(row, spanStart, spanEnd, pattern, antialias, leftPixels, leftCoverage, rightPixels, rightCoverage);
-
-				if (--count > 0)
-					pair = pair->next;
-				else
-					morePairs = false;
-			}
-
-			row++;
-			scanline += 0x10000;
-
-			if (!allVertical) {
-				Edge *advance = head;
-				for (int32 i = activeCount - 1; i >= 0; --i) {
-					if (advance->y2 >= scanline) {
-						advance->previousScanX = advance->scanX;
-						if (advance->isLine || (int32)((uint32)advance->forwardY << advance->shift) >= scanline) {
-							advance->scanX += advance->slope;
-						} else {
-							int32 forwardX = advance->forwardX;
-							int32 forwardY = advance->forwardY;
-							int32 deltaX = advance->deltaX;
-							int32 deltaY = advance->deltaY;
-							const int32 secondX = advance->doubleSecondX;
-							const int32 secondY = advance->doubleSecondY;
-
-							do {
-								forwardX += deltaX;
-								forwardY += deltaY;
-								deltaX += secondX;
-								deltaY += secondY;
-							} while ((int32)((uint32)forwardY << advance->shift) < scanline);
-
-							advance->forwardX = forwardX;
-							advance->deltaX = deltaX;
-							const int32 slopeNumerator = deltaX - secondX;
-							advance->forwardY = forwardY;
-							advance->deltaY = deltaY;
-							const int32 slopeDenominator = deltaY - secondY;
-							advance->slope = fixedDivide(slopeNumerator, slopeDenominator);
-							const int32 interpolated = multiplyDivide(scanline + (int32)((uint32)(slopeDenominator - forwardY) << advance->shift),
-								slopeNumerator, slopeDenominator);
-							advance->scanX = (int32)((uint32)(forwardX - slopeNumerator) << advance->shift) + interpolated;
-						}
-					}
-
-					advance = advance->next;
-				}
-
-				if (scanline <= earliestEnd) {
-					uint16 sorted = 0;
-					Edge *check = head;
-					for (int32 i = activeCount - 1; i >= 0; --i) {
-						int32 position = check->scanX >> 16;
-						if ((uint16)position < sorted) {
-							check = reinsert(check, &head);
-							position = check->scanX >> 16;
-						}
-
-						sorted = (uint16)position;
-						check = check->next;
-					}
-				}
-			}
-		} while (scanline <= earliestEnd);
-	}
-}
-
-void ShapeFiller::fill(const byte *path, uint32 size, uint32 pattern, bool antialias, int32 kind, int32 scaleX, int32 scaleY) {
-	_edges.clear();
-	_allLines = true;
-
-	Cursor cursor;
-	cursor.data = path;
-	cursor.size = size;
-	cursor.offset = 0;
-	int32 contours = 0;
-	if (!cursor.read(contours))
-		return;
-
-	for (int32 c = 0; c < contours; c++) {
-		int32 count = 0;
-		if (!cursor.read(count) || count < 0 || (uint32)count > size)
-			return;
-
-		const uint32 flagWords = ((uint32)count + 31) / 32;
-		Contour contour;
-		Common::Array<uint32> flags;
-		for (uint32 i = 0; i < flagWords; i++) {
-			int32 word = 0;
-			if (!cursor.read(word))
-				return;
-
-			flags.push_back((uint32)word);
-		}
-
-		for (int32 i = 0; i < count; i++) {
-			int32 x = 0, y = 0;
-			if (!cursor.read(x) || !cursor.read(y))
-				return;
-
-			contour.x.push_back(x);
-			contour.y.push_back(y);
-			contour.off.push_back((flags[i / 32] & (0x80000000u >> (i % 32))) != 0);
-		}
-
-		addSegments(contour, scaleX, scaleY);
-	}
-
-	if (_edges.empty())
-		return;
-
-	// The edges are in an array whose places do not move now
-	Common::Array<Edge *> order;
-	sortEdges(order);
-	for (uint i = 0; i + 1 < order.size(); i++)
-		order[i]->next = order[i + 1];
-
-	order.back()->next = nullptr;
-	scan(order[0], pattern, antialias, kind == kFillWinding, 0, _surface.w);
 }
 
 class CurveCodec : public ImageCodec {
@@ -880,8 +214,18 @@ public:
 	ComponentResult preDecompress(ComponentInstance *instance, const IcmFrame &frame, CodecWants &wants) override;
 	ComponentResult bandDecompress(ComponentInstance *instance, const IcmFrame &frame, uint16 &completion) override;
 
+	bool hitTest(const byte *data, uint32 size, int32 x, int32 y) const;
+
 private:
 	Version _version;
+
+	static bool readDepthHint(const IcmFrame &frame, uint &depth, bool &offscreen);
+	void pixelFormats(const IcmFrame &frame, Common::Array<OSType> &formats) const;
+	static Matrix surfaceMatrix(const IcmFrame &frame, Common::Rect &placed);
+	void drawPath(CurvePainter &painter, const ShapeState &state, const Matrix &matrix, const int32 *clip, const Common::Rect &picture,
+		const byte *body, uint32 bodySize) const;
+	void render(CurvePainter &painter, const byte *data, uint32 size, const Matrix &matrix, const int32 *clip, const Common::Rect &picture,
+		bool hitTest) const;
 };
 
 ComponentResult CurveCodec::getCodecInfo(ComponentInstance *instance, CodecInfo &info) {
@@ -892,19 +236,164 @@ ComponentResult CurveCodec::getCodecInfo(ComponentInstance *instance, CodecInfo 
 	return kNoErr;
 }
 
+// The first chunk of a stream may be a hint, 'mind': the depth of the pixels that the shapes need, and in the top bit whether the picture has
+// to be made in a buffer of its own
+bool CurveCodec::readDepthHint(const IcmFrame &frame, uint &depth, bool &offscreen) {
+	depth = 0;
+	offscreen = false;
+	if (!frame.data || frame.size < 12 || !READ_BE_UINT32(frame.data) || READ_BE_UINT32(frame.data + 4) != kTagDepthHint)
+		return false;
+
+	const uint32 value = READ_BE_UINT32(frame.data + 8);
+	depth = value & 0x7FFFFFFFu;
+	offscreen = (value & 0x80000000u) != 0;
+	return true;
+}
+
+// The formats that the shapes can be drawn in, best first
+void CurveCodec::pixelFormats(const IcmFrame &frame, Common::Array<OSType> &formats) const {
+	const OSType destination = frame.destinationFormat;
+	Common::Array<OSType> wanted;
+	if (_version >= kVersion4_12) {
+		// One format: the one of the destination, made greater by the hint or by the accuracy and the mode of the transfer
+		OSType format = destination;
+		uint depth;
+		bool offscreen;
+		if (readDepthHint(frame, depth, offscreen) && pixelFormatDepth(format, _version) < depth) {
+			if (depth == 16)
+				format = kPixel16LE555;
+			else if (depth == 32)
+				format = kPixel32BGRA;
+			else
+				format = depth;
+		}
+
+		if (frame.accuracy > 0x200 && format != kPixel16LE555 && format != kPixel32BGRA)
+			format = kPixel16LE555;
+
+		const uint16 mode = frame.mode.mode & 0xFFBF;
+		if (mode >= kModeStraightAlpha && mode <= kModeStraightAlphaBlend)
+			format = kPixel32BGRA;
+
+		wanted.push_back(format);
+	} else {
+		// The formats of the destination first, then the other direct ones
+		switch (destination) {
+		case kPixel16BE555:
+		case kPixel16LE555:
+		case kPixel16LE565:
+			buildRgbFormatList(16, destination, wanted);
+			buildRgbFormatList(32, 0, wanted);
+			break;
+		case kPixel32ARGB:
+		case kPixel32ABGR:
+		case kPixel32BGRA:
+		case kPixel32RGBA:
+			buildRgbFormatList(32, destination, wanted);
+			buildRgbFormatList(16, 0, wanted);
+			break;
+		case kPixel8Indexed:
+			wanted.push_back(kPixel8Indexed);
+			buildRgbFormatList(32, 0, wanted);
+			buildRgbFormatList(16, 0, wanted);
+			break;
+		default:
+			buildRgbFormatList(32, 0, wanted);
+			buildRgbFormatList(16, 0, wanted);
+			break;
+		}
+	}
+
+	// The shapes are drawn into 32 bit pixels of the order BGRA and 16 bit pixels of the host
+	// and in the entries of the colour table of a display of 8 bits
+	const bool indexed = frame.palette && frame.paletteSize;
+	for (uint i = 0; i < wanted.size(); i++) {
+		if (wanted[i] == kPixel32BGRA || wanted[i] == kPixel16LE555 || wanted[i] == kPixel16LE565 || (wanted[i] == kPixel8Indexed && indexed))
+			formats.push_back(wanted[i]);
+	}
+
+	if (formats.empty())
+		formats.push_back(kPixel32BGRA);
+}
+
 ComponentResult CurveCodec::preDecompress(ComponentInstance *instance, const IcmFrame &frame, CodecWants &wants) {
-	// The picture is drawn into the destination, at any size that its matrix gives, in 32 bit pixels
+	// The picture is drawn into the destination, at any size that its matrix gives
 	wants = CodecWants();
 	wants.extendWidth = 0;
 	wants.extendHeight = 0;
 	wants.bandMin = 1;
 	wants.bandInc = 1;
 	wants.flags = kIcmCanScale | kIcmCanTransform | kIcmCanRemapColor | kIcmCanShift | kIcmWantsDestinationPixels;
-	if (_version >= kVersion4_12)
-		wants.flags |= kIcmCanSrcExtract;
+	if (_version >= kVersion4_12) {
+		wants.flags |= kIcmCanSrcExtract | kIcmCanClipRectangular;
 
-	wants.pixelFormats.push_back(kPixel32BGRA);
+		// A mask that is a rectangle is a clip of the shapes
+		if (frame.mask && frame.mask->isRect())
+			wants.flags |= kIcmCanMask;
+	} else if (frame.mask && frame.mask->isRect() && frame.sourceRect.top == 0 && frame.sourceRect.left == 0) {
+		// Up to 3.0 only a rectangular clip is known, and only for a picture drawn from its first pixel
+		wants.flags |= kIcmCanClipRectangular;
+	}
+
+	uint depth;
+	bool offscreen;
+	if (readDepthHint(frame, depth, offscreen) && offscreen)
+		wants.flags |= kIcmRequiresOffscreen;
+
+	pixelFormats(frame, wants.pixelFormats);
 	return kNoErr;
+}
+
+// The matrix of the frame takes the path to the pixels of the port; the destination starts where the image lands in it. A buffer
+// of the codec holds the image as it is: the matrix is for the blit that follows.
+Matrix CurveCodec::surfaceMatrix(const IcmFrame &frame, Common::Rect &placed) {
+	Matrix matrix = frame.matrix;
+
+	// A frame that has no matrix draws the path as it is
+	if (frame.toImageBuffer || (!matrix.m[0][0] && !matrix.m[1][1] && !matrix.m[2][2])) {
+		matrixIdentity(matrix);
+		placed = Common::Rect();
+		return matrix;
+	}
+
+	placed = frame.sourceRect;
+	if (placed.isEmpty())
+		placed = Common::Rect(frame.description->video.width, frame.description->video.height);
+
+	transformRect(matrix, placed);
+	matrix.m[2][0] -= (Fixed)((uint32)placed.left << 16);
+	matrix.m[2][1] -= (Fixed)((uint32)placed.top << 16);
+	return matrix;
+}
+
+void CurveCodec::drawPath(CurvePainter &painter, const ShapeState &state, const Matrix &matrix, const int32 *clip, const Common::Rect &picture,
+		const byte *body, uint32 bodySize) const {
+	Common::Array<int32> words;
+	for (uint32 i = 0; i + 4 <= bodySize; i += 4)
+		words.push_back((int32)READ_BE_UINT32(body + i));
+
+	ShapeFill shape;
+	shape.path = words.data();
+	shape.words = words.size();
+	shape.kind = state.kind;
+	shape.matrix = &matrix;
+	shape.clip = clip;
+	shape.picture = picture;
+	shape.color = state.color;
+	shape.antialias = state.antialias;
+	shape.penSize = state.penSize;
+	shape.miterLimit = state.miterLimit;
+	shape.join = state.join;
+	shape.gradientType = state.gradientType;
+	shape.gradientValue = state.gradientType ? state.radius : state.angle;
+	shape.centerX = state.centerX;
+	shape.centerY = state.centerY;
+
+	// A gradient needs the two stops of a ramp at least
+	const bool gradient = state.stops.size() >= state.firstStop + 2;
+	shape.hasGradient = gradient;
+	painter.setGradient(gradient ? &state.stops : nullptr, state.firstStop, state.gradientType);
+	painter.fillShape(shape);
 }
 
 ComponentResult CurveCodec::bandDecompress(ComponentInstance *instance, const IcmFrame &frame, uint16 &completion) {
@@ -912,30 +401,59 @@ ComponentResult CurveCodec::bandDecompress(ComponentInstance *instance, const Ic
 		return kParamErr;
 
 	Graphics::Surface &surface = *frame.destination;
-	const int imageWidth = frame.description->video.width;
-	const int imageHeight = frame.description->video.height;
+	Common::Rect placed;
+	const Matrix matrix = surfaceMatrix(frame, placed);
 
-	// The stream is in the space of the image: it is scaled to the picture that the destination holds
-	int32 scaleX = 0x10000;
-	int32 scaleY = 0x10000;
-	if (surface.w != imageWidth || surface.h != imageHeight) {
-		scaleX = frame.matrix.m[0][0];
-		scaleY = frame.matrix.m[1][1];
+	// The shapes are cut to the destination, or to the rectangle of the mask
+	Common::Rect picture(surface.w, surface.h);
+	int32 clipBox[4];
+	const int32 *clip = nullptr;
+	if (frame.mask && frame.mask->isRect() && !frame.toImageBuffer) {
+		Common::Rect box = frame.mask->bounds();
+		box.translate(-placed.left, -placed.top);
+		const int extend = _version >= kVersion4_12 ? 0 : 1;
+		clipBox[0] = (int32)((uint32)box.left << 16);
+		clipBox[1] = (int32)((uint32)box.top << 16);
+		clipBox[2] = (int32)((uint32)(box.right - extend) << 16);
+		clipBox[3] = (int32)((uint32)(box.bottom - extend) << 16);
+		clip = clipBox;
+		picture = Common::Rect(box.left, box.top, MAX<int>(box.right - extend, box.left), MAX<int>(box.bottom - extend, box.top));
 	}
 
-	ShapeFiller filler(surface, _version);
-	const byte *data = frame.data;
-	const uint32 size = frame.size;
-	uint32 offset = 0;
-	uint32 pattern = 0;
-	bool antialias = true;
-	int32 kind = kFillEvenOdd;
+	// The pairs of 16 bit pixels are counted from the left of the surface that the picture is a part of
+	const int32 origin = frame.toImageBuffer ? 0 : frame.destinationRect.left;
+	IndexedDevice device(_version);
+	const bool indexed = surface.format.bytesPerPixel == 1 && frame.palette && frame.paletteSize;
+	if (indexed)
+		device.setPalette(8, frame.palette, frame.paletteSize);
 
+	CurvePainter painter(_version, surface, picture, frame.destinationFormat == kPixel16LE565, origin, indexed ? &device : nullptr);
+
+	// The edges of the shapes of a stream are kept in one buffer: each shape finds in its edges the columns that the shape before it left
+	Common::Array<int32> edgeMemory;
+	painter.setEdgeMemory(&edgeMemory);
+	render(painter, frame.data, frame.size, matrix, clip, picture, false);
+	completion = 3;
+	return kNoErr;
+}
+
+// Draw the shapes of a stream; the chunks that set the colours, the gradient, the transfer mode and the fading of the border are not read by a
+// test of a point
+void CurveCodec::render(CurvePainter &painter, const byte *data, uint32 size, const Matrix &matrix, const int32 *clip, const Common::Rect &picture,
+		bool hitTest) const {
+	CurveTransfer transfer(_version);
+
+	// Up to 3.0 a transfer mode is there from the start, but it changes nothing until a chunk sets it; later releases have none until a chunk of
+	// the full size sets it
+	bool hasTransfer = _version < kVersion4_12;
+	ShapeState state;
+	state.antialias = !hitTest;
 	Graphics::PixelFormat format;
 	pixelFormatOfTag(kPixel32BGRA, format);
 
+	uint32 offset = 0;
 	while (offset + 4 <= size) {
-		uint32 chunk = READ_BE_UINT32(data + offset);
+		const uint32 chunk = READ_BE_UINT32(data + offset);
 		offset += 4;
 		if (chunk < 8 || offset + 4 > size)
 			break;
@@ -947,47 +465,152 @@ ComponentResult CurveCodec::bandDecompress(ComponentInstance *instance, const Ic
 		if (offset + bodySize > size)
 			break;
 
+		int32 value = 0;
 		switch (tag) {
 		case kTagAntialias:
-			if (bodySize >= 4)
-				antialias = READ_BE_UINT32(body) != 0;
+			if (!hitTest && readNumber(body, bodySize, value))
+				state.antialias = value != 0;
+
+			break;
+		case kTagAngle:
+			if (!hitTest && readNumber(body, bodySize, value))
+				state.angle = value;
 
 			break;
 		case kTagColor:
-			if (bodySize >= 8) {
-				const uint32 alpha = READ_BE_UINT16(body) >> 8;
-				pattern = format.ARGBToColor((byte)alpha, (byte)(READ_BE_UINT16(body + 2) >> 8), (byte)(READ_BE_UINT16(body + 4) >> 8),
-					(byte)(READ_BE_UINT16(body + 6) >> 8));
+			if (!hitTest && bodySize >= 8) {
+				state.color = format.ARGBToColor((byte)(READ_BE_UINT16(body) >> 8), (byte)(READ_BE_UINT16(body + 2) >> 8),
+					(byte)(READ_BE_UINT16(body + 4) >> 8), (byte)(READ_BE_UINT16(body + 6) >> 8));
+			}
+
+			break;
+		case kTagCap:
+			// The ends of the pen are always flat
+			break;
+		case kTagCenter:
+			if (!hitTest && bodySize >= 8) {
+				state.centerX = (int32)READ_BE_UINT32(body);
+				state.centerY = (int32)READ_BE_UINT32(body + 4);
 			}
 
 			break;
 		case kTagFill:
-			if (bodySize >= 4)
-				kind = (int32)READ_BE_UINT32(body);
+			if (readNumber(body, bodySize, value))
+				state.kind = value;
+
+			break;
+		case kTagGradient:
+			// A chunk of a size that cannot hold a ramp takes the gradient away
+			if (hitTest)
+				break;
+
+			if (chunk <= 0xC)
+				state.stops.clear();
+			else
+				state.firstStop = readRampStops(_version, body, bodySize, state.stops);
+
+			break;
+		case kTagGradientType:
+			if (!hitTest && readNumber(body, bodySize, value))
+				state.gradientType = value;
+
+			break;
+		case kTagJoin:
+			if (readNumber(body, bodySize, value))
+				state.join = value;
+
+			break;
+		case kTagMiter:
+			if (readNumber(body, bodySize, value))
+				state.miterLimit = value;
 
 			break;
 		case kTagPath:
-			// Only the fills of a shape are made: the outlines of a pen are not
-			if (kind == kFillEvenOdd || kind == kFillWinding)
-				filler.fill(body, bodySize, pattern, antialias, kind, scaleX, scaleY);
+			painter.setTransfer(hasTransfer ? &transfer : nullptr);
+			drawPath(painter, state, matrix, clip, picture, body, bodySize);
+			break;
+		case kTagPen:
+			if (readNumber(body, bodySize, value))
+				state.penSize = value;
+
+			break;
+		case kTagRadius:
+			if (!hitTest && readNumber(body, bodySize, value))
+				state.radius = value;
+
+			break;
+		case kTagTransfer:
+			if (_version < kVersion4_12) {
+				// The record is read to its full size whatever the chunk holds
+				if (!hitTest)
+					transfer.setup(body, size - offset);
+			} else if (hitTest || chunk < kTransferChunkSize) {
+				hasTransfer = false;
+			} else {
+				transfer.setup(body, size - offset);
+				hasTransfer = true;
+			}
 
 			break;
 		default:
 			break;
 		}
 
-		offset += (chunk + 3) & ~3u;
-		offset -= 8;
+		offset += (chunk - 8 + 3) & ~3u;
 	}
+}
 
-	completion = 3;
-	return kNoErr;
+// Whether a point of the picture is on a shape: the shapes are drawn into one pixel that starts as a colour that none of them has,
+// with the point at its corner, and the point is on a shape if a shape changes the pixel
+bool CurveCodec::hitTest(const byte *data, uint32 size, int32 x, int32 y) const {
+	Graphics::PixelFormat format;
+	pixelFormatOfTag(kPixel32BGRA, format);
+	Graphics::Surface pixel;
+	pixel.create(1, 1, format);
+	*static_cast<uint32 *>(pixel.getBasePtr(0, 0)) = 0xFFFFFFFFu;
+
+	Matrix matrix;
+	matrixIdentity(matrix);
+	matrix.m[2][0] = (Fixed)((uint32)(-x) << 16);
+	matrix.m[2][1] = (Fixed)((uint32)(-y) << 16);
+
+	CurvePainter painter(_version, pixel, Common::Rect(1, 1), false, 0, nullptr);
+	render(painter, data, size, matrix, nullptr, Common::Rect(1, 1), true);
+	const bool hit = *static_cast<uint32 *>(pixel.getBasePtr(0, 0)) != 0xFFFFFFFFu;
+	pixel.free();
+	return hit;
 }
 
 } // End of anonymous namespace
 
 ImageCodec *createCurveCodec(Version version) {
 	return new CurveCodec(version);
+}
+
+void curveHitPixels(Version version, int width, int height, const byte *data, uint32 size, Common::Array<byte> &alpha) {
+	alpha.clear();
+	if (width <= 0 || height <= 0)
+		return;
+
+	CurveCodec codec(version);
+	Common::Array<byte> hits;
+	hits.resize((uint)(width * height));
+	bool all = true;
+	for (int y = 0; y < height; y++) {
+		for (int x = 0; x < width; x++) {
+			const bool hit = codec.hitTest(data, size, x, y);
+			hits[(uint)(y * width + x)] = hit ? 255 : 0;
+			all = all && hit;
+		}
+	}
+
+	if (!all)
+		alpha = hits;
+}
+
+bool curveHitTest(Version version, const byte *data, uint32 size, int32 x, int32 y) {
+	CurveCodec codec(version);
+	return codec.hitTest(data, size, x, y);
 }
 
 } // End of namespace QuickTimeModern

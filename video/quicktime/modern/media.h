@@ -213,6 +213,15 @@ public:
 
 	/** The key frame at or before a frame; false when there is none. */
 	virtual bool keyFrameAtOrBefore(uint32 frame, uint32 &key) const = 0;
+
+	/**
+	 * How long a frame lasts.
+	 *
+	 * @param duration  Receives the length, in the time scale of the media.
+	 * @param scale     Receives that time scale.
+	 * @return false when the source does not know
+	 */
+	virtual bool frameDuration(uint32 frame, QuickTime::TimeValue &duration, QuickTime::TimeScale &scale) const { return false; }
 };
 
 /**

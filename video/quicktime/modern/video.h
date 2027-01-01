@@ -96,6 +96,11 @@ public:
 	virtual bool temporalCodec() const { return true; }
 
 	/**
+	 * Set the accuracy of the decoding, 512 being the normal one and 1024 the high one.
+	 */
+	virtual void setAccuracy(uint32 accuracy) {}
+
+	/**
 	 * Forget what was decoded: the next frame is decoded as the first of a
 	 * sequence.
 	 */
@@ -197,6 +202,7 @@ private:
 		QuickTime::ComponentResult readFrame(uint32 frame, Common::Array<byte> &data, uint32 &descriptionId) override;
 		const QuickTime::SampleDescription *frameDescription(uint32 descriptionId) const override;
 		bool keyFrameAtOrBefore(uint32 frame, uint32 &key) const override;
+		bool frameDuration(uint32 frame, QuickTime::TimeValue &duration, QuickTime::TimeScale &scale) const override;
 
 	private:
 		VideoMediaHandler &_handler;

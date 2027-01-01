@@ -25,6 +25,7 @@
 
 #include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/common/matrix.h"
+#include "video/quicktime/modern/effects.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/sprite_coverage.h"
 #include "video/quicktime/modern/sprite_format.h"
@@ -356,6 +357,11 @@ void SpriteMediaHandler::readImages() {
 				memcpy(image->data.data(), picture + descriptionSize, payload - descriptionSize);
 
 			buildImageCoverage(image->description, image->data.data(), image->data.size(), image->coverage, image->shape);
+			if (image->description.format == MKTAG('p', 'a', 't', 'h')) {
+				curveHitPixels(host().version(), image->description.video.width, image->description.video.height, image->data.data(), image->data.size(),
+					image->shape.alpha);
+			}
+
 			image->ready = true;
 		}
 

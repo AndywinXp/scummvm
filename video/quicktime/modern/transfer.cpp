@@ -30,6 +30,7 @@
 #include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/modern/double_rows.h"
 #include "video/quicktime/modern/indexed.h"
+#include "video/quicktime/modern/indexed_tables.h"
 
 namespace QuickTimeModern {
 
@@ -161,6 +162,66 @@ inline int roundedBlend(int alpha, int source, int destination) {
 inline uint32 roundedScale(uint32 inverseAlpha, uint32 channel) {
 	uint32 product = inverseAlpha * channel;
 	return ((product >> 8) + product + 128) >> 8;
+}
+
+// A pixel with alpha over a colour of a device of indexed colours, by the mode of the track. 4.1.2 mixes in 8 bit channels (the
+// premultiplied modes borrow between the channels of the source word, as for a 16 bit device); 3.0 in channels of 5 bits.
+inline void indexedAlphaMix(Version version, uint16 mode, const Color &c, const byte *there, const uint16 *opColor, int mixed[3]) {
+	if (mode == kModeStraightAlphaBlend) {
+		// the weight of every channel is the alpha scaled by the opcolor
+		const int source[3] = {(int)c.red, (int)c.green, (int)c.blue};
+
+		for (int k = 0; k < 3; k++) {
+			const int scale = opColor[k] >> 8;
+			int weight;
+			if (version >= kVersion4_12) {
+				const uint32 accumulator = (uint32)(c.alpha * scale);
+				weight = (int)(((accumulator >> 8) + accumulator + 128) >> 8);
+				mixed[k] = roundedBlend(weight, source[k], there[k]);
+			} else {
+				weight = (c.alpha * scale) / 255;
+				mixed[k] = ((255 - weight) * there[k] + weight * source[k]) / 255;
+			}
+		}
+
+		return;
+	}
+
+	const int alpha = c.alpha;
+	const int inverse = 255 - alpha;
+	const int source[3] = {(int)c.red, (int)c.green, (int)c.blue};
+
+	if (version >= kVersion4_12) {
+		if (mode == kModePreWhiteAlpha || mode == kModePreBlackAlpha) {
+			uint32 word = (uint32)c.alpha | ((uint32)c.red << 8) | ((uint32)c.green << 16) | ((uint32)c.blue << 24);
+			if (mode == kModePreWhiteAlpha)
+				word -= (uint32)inverse * 0x01010100u;
+
+			mixed[0] = (int)((((word >> 8) & 0xFF) + roundedScale((uint32)inverse, there[0])) & 0xFF);
+			mixed[1] = (int)((((word >> 16) & 0xFF) + roundedScale((uint32)inverse, there[1])) & 0xFF);
+			mixed[2] = (int)(((word >> 24) + roundedScale((uint32)inverse, there[2])) & 0xFF);
+			return;
+		}
+
+		for (int k = 0; k < 3; k++)
+			mixed[k] = roundedBlend(alpha, source[k], there[k]);
+
+		return;
+	}
+
+	for (int k = 0; k < 3; k++) {
+		int channel;
+		if (mode == kModePreWhiteAlpha) {
+			const int remaining = MAX(0, 255 * (source[k] - inverse));
+			channel = (inverse * there[k] + remaining) / 2047;
+		} else if (mode == kModePreBlackAlpha) {
+			channel = MIN(inverse * there[k] + 255 * source[k], 63457) / 2047;
+		} else {
+			channel = (alpha * (source[k] >> 3) + inverse * (there[k] >> 3)) / 255;
+		}
+
+		mixed[k] = channel << 3;
+	}
 }
 
 // The paint of one pixel of a direct destination: the conversion of the colour of the source to the
@@ -1700,10 +1761,11 @@ private:
 // entries of a cell of 2 by 2 pixels (or four samples for the pictures that have 8 bits per
 // channel), and the position of the pixel in its row and column says which of them.
 byte ditheredEntry(const IndexedDevice &device, const SourcePlane &plane, const Sampler &sampler, const Color &c, int column, int row, int width, int height,
-		int wholeGroups) {
+		int wholeGroups, bool alphaMixed) {
 	const byte r = (byte)c.red, g = (byte)c.green, b = (byte)c.blue;
 
-	if (plane.hasAlphaChannel() || plane.isDirect16()) {
+	// a picture whose alpha channel was mixed with the colours of the device is dithered as one that has none
+	if ((plane.hasAlphaChannel() && !alphaMixed) || plane.isDirect16()) {
 		// a 32 bit source and a 16 bit one take two of the four entries of a cell: the row says
 		// which pair, the column which of the two
 		uint32 entry = device.ditherLookup()[IndexedDevice::cell(r, g, b)];
@@ -1722,7 +1784,7 @@ byte ditheredEntry(const IndexedDevice &device, const SourcePlane &plane, const 
 		return (byte)(entry >> (((row & 1) ? 16 : 0) + (parity ? 0 : 8)));
 	}
 
-	return device.dithered(r, g, b, width - 1 - column, sampler.countsRowsDown() ? height - 1 - row : row + 1);
+	return device.dithered(r, g, b, width - 1 - column, sampler.countsRowsDown() || alphaMixed ? height - 1 - row : row + 1);
 }
 
 // Draw into a device of 1, 2, 4 or 8 bits.
@@ -1744,6 +1806,10 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 		mode.mode = (mode.mode & kModeDitherCopy) | kOneBitModes[requested - kModeBlend];
 	}
 
+	// The composition mode has no procedure for the colours of a device: the picture is copied as it is, its alpha left out
+	if (requested == kModeComposition)
+		mode.mode = kModeSrcCopy;
+
 	TransferFamily family = transferFamily(mode);
 	uint16 number = mode.mode & ~kModeDitherCopy;
 	bool lowDepth = target.depth < 8;
@@ -1752,17 +1818,43 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 	// a Boolean transfer with the dither flag takes the entries of the dither lookup of the device,
 	// whatever its depth, and combines them with what is there
 	const bool ditherBoolean = family == kFamilyBoolean && (mode.mode & kModeDitherCopy) != 0 && !plane.isIndexed();
-	bool dither = ditherTransparent || (copy && (mode.mode & kModeDitherCopy) != 0 && (lowDepth || plane.isWideDirect() || plane.isDirect16()));
+	bool dither = ditherTransparent || (copy && (mode.mode & kModeDitherCopy) != 0 && (lowDepth || plane.isWideDirect() || plane.isDirect16())) ||
+		(family == kFamilyAlpha && plane.hasAlphaChannel());
 	uint pixelMask = (1u << target.depth) - 1;
 	int width = area.width();
 	int wholeGroups = width & ~3;
 	LowDepthDitherer ditherer(device, width, ditherBoolean);
+	IndexedDevice device8(version);
+	device8.setPalette(8, defaultIndexedPalette(8), 256);
 	IndexedArithmetic arithmetic(device, options, plane, width, version);
 
 	// the pixel that a transparent transfer leaves alone is the one of the colour that the opcolor
 	// stands for
 	const bool paletteSource = plane.isIndexed();
 	byte key = lookUp(device, plane, (byte)(options.mode.opColor[0] >> 8), (byte)(options.mode.opColor[1] >> 8), (byte)(options.mode.opColor[2] >> 8));
+
+	// The colours that are there are copied to the picture of 8 bits first, with the dither that a copy to a device of 8 colours has
+	Common::Array<byte> readback;
+	if (family == kFamilyAlpha && plane.hasAlphaChannel() && lowDepth && number != kModeStraightAlphaBlend) {
+		readback.resize((uint)(width * area.height()));
+		LowDepthDitherer copier(device8, width, false);
+
+		for (int y = area.top; y < area.bottom; y++) {
+			const bool reversed = copier.beginRow();
+
+			for (int i = 0; i < width; i++) {
+				const int x = reversed ? area.right - 1 - i : area.left + i;
+				const int column = x - area.left;
+				const byte *colour = device.palette() + *(const byte *)out.getBasePtr(x, y) * 3;
+				Color shown;
+				shown.alpha = 255;
+				shown.red = colour[0];
+				shown.green = colour[1];
+				shown.blue = colour[2];
+				readback[(y - area.top) * width + column] = copier.pixel(column, shown);
+			}
+		}
+	}
 
 	for (int y = area.top; y < area.bottom; y++) {
 		bool reverse = (lowDepth && dither) || ditherBoolean ? ditherer.beginRow() : false;
@@ -1787,8 +1879,58 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 			}
 
 			Color c = sampler.mix(plane, x, y);
-			byte r = (byte)c.red, g = (byte)c.green, b = (byte)c.blue;
 			byte *pixel = (byte *)out.getBasePtr(x, y);
+
+			// A picture with an alpha channel is mixed with the colour that is there before it goes to the colours of the device
+			if (family == kFamilyAlpha && plane.hasAlphaChannel() && lowDepth) {
+				// A device of less than 8 bits is drawn in two steps: the picture goes over the colours that are there in a picture of
+				// 8 bits, as it does on a device of 8 bits, and that picture is then copied to the device with the dither
+				const byte *there = number == kModeStraightAlphaBlend ? device.palette() + *pixel * 3 :
+					device8.palette() + readback[row * width + column] * 3;
+
+				if (c.alpha == 0 && number != kModeStraightAlphaBlend) {
+					c.red = there[0];
+					c.green = there[1];
+					c.blue = there[2];
+				} else {
+					if (c.alpha != 255 || number == kModeStraightAlphaBlend) {
+						int mixed[3];
+						indexedAlphaMix(version, number, c, there, options.mode.opColor, mixed);
+						c.red = mixed[0];
+						c.green = mixed[1];
+						c.blue = mixed[2];
+					}
+
+					// the blend with the opcolor goes to the dither as it is mixed
+					if (number != kModeStraightAlphaBlend) {
+						const byte entry = device8.dithered((byte)c.red, (byte)c.green, (byte)c.blue, width - 1 - column, area.height() - 1 - row);
+						c.red = device8.palette()[entry * 3];
+						c.green = device8.palette()[entry * 3 + 1];
+						c.blue = device8.palette()[entry * 3 + 2];
+					}
+				}
+
+				c.alpha = 255;
+			} else if (family == kFamilyAlpha && plane.hasAlphaChannel()) {
+				if (c.alpha == 0 && number != kModeStraightAlphaBlend) {
+					if (ditherBoolean)
+						ditherer.skip(column);
+
+					continue;
+				}
+
+				if (c.alpha != 255 || number == kModeStraightAlphaBlend) {
+					const byte *there = device.palette() + *pixel * 3;
+					int mixed[3];
+					indexedAlphaMix(version, number, c, there, options.mode.opColor, mixed);
+					c.red = mixed[0];
+					c.green = mixed[1];
+					c.blue = mixed[2];
+					c.alpha = 255;
+				}
+			}
+
+			byte r = (byte)c.red, g = (byte)c.green, b = (byte)c.blue;
 			byte index;
 
 			if (family == kFamilyBoolean) {
@@ -1850,7 +1992,7 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 			} else if (!dither) {
 				index = paletteSource ? device.quantizeEntry(r, g, b) : device.plain(r, g, b);
 			} else {
-				index = ditheredEntry(device, plane, sampler, c, column, row, width, area.height(), wholeGroups);
+				index = ditheredEntry(device, plane, sampler, c, column, row, width, area.height(), wholeGroups, family == kFamilyAlpha && number != kModeStraightAlphaBlend);
 			}
 
 			*pixel = index;

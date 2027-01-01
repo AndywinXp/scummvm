@@ -40,6 +40,10 @@ namespace {
 const uint kMaxPictureSide = 32767;
 const uint32 kMaxPicturePixels = 64 * 1024 * 1024;
 
+// The accuracy of a sequence that the movie asks to play at normal or high quality
+const uint32 kNormalAccuracy = 512;
+const uint32 kHighAccuracy = 1024;
+
 // The frames of a sequence that keep their interlaced fields apart
 const uint32 kFrameInterlaceUpdate = 1 << 11;
 
@@ -93,6 +97,8 @@ public:
 	ComponentResult redrawFrame(uint32 flags, Layer *target) override;
 	bool temporalCodec() const override { return _temporal; }
 	void reset() override;
+
+	void setAccuracy(uint32 accuracy) override;
 
 private:
 	struct DrawState {
@@ -291,6 +297,9 @@ VideoMediaHandler::IcmDecoder::Slot *VideoMediaHandler::IcmDecoder::slotFor(uint
 		return nullptr;
 
 	slot->sequence.reset(sequence);
+	if (_handler.playHints() & kHintHighQuality)
+		sequence->setAccuracy(kHighAccuracy);
+
 	slot->applied = state;
 	slot->appliedMatrix = matrix;
 	_slots.push_back(slot);
@@ -300,6 +309,11 @@ VideoMediaHandler::IcmDecoder::Slot *VideoMediaHandler::IcmDecoder::slotFor(uint
 	entry.slot = slot;
 	_entries.push_back(entry);
 	return slot.get();
+}
+
+void VideoMediaHandler::IcmDecoder::setAccuracy(uint32 accuracy) {
+	for (uint i = 0; i < _slots.size(); i++)
+		_slots[i]->sequence->setAccuracy(accuracy);
 }
 
 // Tell a sequence what it draws with, when that is not what it had for the frame before
@@ -630,6 +644,9 @@ void VideoMediaHandler::setPlayHints(uint32 hints, uint32 mask) {
 
 	// Another quality is another picture
 	if (mask & kHintHighQuality) {
+		if (_decoder)
+			_decoder->setAccuracy((merged & kHintHighQuality) ? kHighAccuracy : kNormalAccuracy);
+
 		_drawnSample = 0;
 		_referenceSample = 0;
 	}
