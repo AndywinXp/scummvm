@@ -1,0 +1,187 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "video/quicktime/modern/runtime.h"
+
+#include "common/system.h"
+#include "common/textconsole.h"
+#include "common/util.h"
+
+#include "video/quicktime/common/atoms.h"
+#include "video/quicktime/modern/controller.h"
+#include "video/quicktime/modern/errors.h"
+#include "video/quicktime/modern/media.h"
+#include "video/quicktime/modern/movie.h"
+#include "video/quicktime/modern/sound.h"
+
+namespace QuickTimeModern {
+
+using namespace QuickTime;
+
+namespace {
+
+class HostClock : public QuickTime::Clock {
+public:
+	uint32 millis() override {
+		return g_system->getMillis();
+	}
+};
+
+} // End of anonymous namespace
+
+ModernRuntime::ModernRuntime(Version version, const Options &options) : Runtime(version, options), _clock(options.timeSource),
+		_capabilities(ModernCapabilities::forVersion(version)), _components(new QuickTimeModern::ComponentManager(_version)), _systemClock(nullptr),
+		_soundClock(nullptr), _taskCursor(0), _error(0), _stickyError(0) {
+	if (!_clock) {
+		_ownClock.reset(new HostClock());
+		_clock = _ownClock.get();
+	}
+
+	registerBuiltIns();
+	_timeBases.reset(new TimeBaseSet(*_components, _version));
+	_icm.reset(new ImageCodecManager(*_components, _version, _capabilities));
+}
+
+ModernRuntime::~ModernRuntime() {
+	for (uint i = 0; i < _movies.size(); i++)
+		delete _movies[i];
+}
+
+void ModernRuntime::registerBuiltIns() {
+	const RuntimeClocks clocks = registerClocks(*_components, *_clock);
+	_systemClock = clocks.systemClock;
+	_soundClock = clocks.soundClock;
+
+	registerDataHandlers(*_components, _streams, _options.dataRefs);
+
+	MediaServices services;
+	services.version = _version;
+	services.capabilities = &_capabilities;
+	services.soundClock = _soundClock;
+	registerMediaHandlers(*_components, services);
+
+	registerModernCodecs(*_components, _version);
+}
+
+QuickTime::Movie *ModernRuntime::openMovie(Common::SeekableReadStream *stream, DisposeAfterUse::Flag dispose) {
+	if (!stream) {
+		setError(kInvalidMovie);
+		return nullptr;
+	}
+
+	Common::SharedPtr<MovieInfo> info(new MovieInfo());
+	if (stream->size() < 8 || !QuickTime::parse(stream, version(), *info)) {
+		setError(stream->size() < 8 ? kInvalidMovie : kNoMovieFound);
+		if (dispose == DisposeAfterUse::YES)
+			delete stream;
+
+		return nullptr;
+	}
+
+	// From here the table owns the stream and deletes it with the movie when the flag says so
+	const uint32 streamId = _streams.add(stream, dispose);
+	ModernMovie *movie = new ModernMovie(*this, info, StreamTable::referenceTo(streamId), streamId);
+	const ComponentResult error = movie->assemble();
+	if (error != kNoErr) {
+		setError(error);
+		delete movie;
+		return nullptr;
+	}
+
+	_movies.push_back(movie);
+	return movie;
+}
+
+void ModernRuntime::closeMovie(QuickTime::Movie *movie) {
+	for (uint i = 0; i < _movies.size(); i++) {
+		if (_movies[i] == movie) {
+			_movies.remove_at(i);
+			delete static_cast<ModernMovie *>(movie);
+			return;
+		}
+	}
+}
+
+void ModernRuntime::task() {
+	// Every reader of the call sees the same instant, unless the host wants the frames that are late
+	if (!_options.dropLateFrames)
+		_systemClock->hold(_clock->millis());
+
+	_timeBases->poll();
+
+	for (uint i = 0; i < _movies.size(); i++) {
+		if (_movies[i]->isActive())
+			taskMovie(_movies[i]);
+	}
+
+	// A pass that was not cut short starts again at the first movie
+	_taskCursor = 0;
+
+	if (!_options.dropLateFrames)
+		_systemClock->release();
+}
+
+void ModernRuntime::taskMovie(ModernMovie *movie) {
+	_timeBases->poll();
+
+	if (movie->isActive())
+		movie->taskMovie(0);
+}
+
+int32 ModernRuntime::getMoviesError() {
+	const int32 error = _error;
+	_error = 0;
+	return error;
+}
+
+int32 ModernRuntime::getMoviesStickyError() {
+	return _stickyError;
+}
+
+void ModernRuntime::clearMoviesStickyError() {
+	_stickyError = 0;
+}
+
+uint32 ModernRuntime::budgetMs() const {
+	return _options.taskBudgetMs ? _options.taskBudgetMs : (_version == kVersion1_1 ? 50 : (_version < kVersion3_0 ? 35 : 0));
+}
+
+void ModernRuntime::setError(int32 error) {
+	if (error == kNoErr)
+		return;
+
+	if (_error == 0)
+		_error = error;
+
+	if (_stickyError == 0)
+		_stickyError = error;
+}
+
+QuickTime::Runtime *createRuntime(Version version, const Options &options) {
+	if (version != kVersion3_0 && version != kVersion4_12 && version != kVersion5_02) {
+		warning("QuickTimeModern: no modern runtime for version %d", (int)version);
+		return nullptr;
+	}
+
+	return new ModernRuntime(version, options);
+}
+
+} // End of namespace QuickTimeModern

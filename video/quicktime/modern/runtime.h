@@ -1,0 +1,153 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef VIDEO_QUICKTIME_MODERN_RUNTIME_H
+#define VIDEO_QUICKTIME_MODERN_RUNTIME_H
+
+#include "common/array.h"
+#include "common/ptr.h"
+
+#include "video/quicktime/component/modern_manager.h"
+#include "video/quicktime/modern/capabilities.h"
+#include "video/quicktime/modern/clock.h"
+#include "video/quicktime/modern/datahandler.h"
+#include "video/quicktime/modern/icm.h"
+#include "video/quicktime/modern/timebase.h"
+#include "video/quicktime/runtime.h"
+
+namespace QuickTimeModern {
+
+class ModernMovie;
+
+/**
+ * The runtime of QuickTime 3.0, 4.1.2 and 5.02: one object for each session
+ * of a host.
+ *
+ * It owns the modern component manager with the components of the release
+ * registered, the clocks, the time bases, the image compression manager, the
+ * table of the streams of the movies that were opened and the movies
+ * themselves. It borrows the clock and the data reference resolver of the
+ * options. Nothing is global: several runtimes of different releases may live
+ * side by side.
+ *
+ * The components that it registers when it is made, in this order: the
+ * system clock {'clok', 'micr'} and the sound clock {'clok', 'soun'}; the data
+ * handlers of the streams {'dhlr', 'strm'} and, for the references of the
+ * options' resolver, {'dhlr', 'alis'}, {'dhlr', 'url '} and {'dhlr', 'rsrc'};
+ * the media handlers of the table in media.h whose capability the release has;
+ * the image codecs {'imdc', fourcc} of the built-in profiles; and, from phase
+ * M2, the standard controller {'play', 'std\0'}. Games register theirs
+ * after, through components().
+ *
+ * openMovie(): a movie that cannot be built answers 0 and records the error; a
+ * stream given with DisposeAfterUse::YES is deleted then too. The new movie is
+ * inactive and at rate 0: start() or setActive() makes it run.
+ */
+class ModernRuntime : public QuickTime::Runtime {
+public:
+	ModernRuntime(QuickTime::Version version, const QuickTime::Options &options);
+	~ModernRuntime() override;
+
+	QuickTime::ComponentManager &components() override { return *_components; }
+	QuickTime::Movie *openMovie(Common::SeekableReadStream *stream, DisposeAfterUse::Flag dispose) override;
+	void closeMovie(QuickTime::Movie *movie) override;
+
+	/**
+	 * MoviesTask over every active movie, with the budget of the release or of
+	 * the host.
+	 *
+	 * One reading of the clock is taken and the system clock is held at it
+	 * unless the options say that frames may be late. The pending callbacks of
+	 * the time bases run first, then the movies in the order that they were
+	 * opened, starting after the one where the last call stopped at its
+	 * deadline (the cursor of the original, kept in the runtime). A budget of 0,
+	 * which is the default of the modern releases, never stops early. The
+	 * original's cursor also skips the first movie on the very first call; that
+	 * is not reproduced.
+	 */
+	void task() override;
+
+	int32 getMoviesError() override;
+	int32 getMoviesStickyError() override;
+	void clearMoviesStickyError() override;
+
+	// Services for the movies and the handlers
+
+	const ModernCapabilities &capabilities() const { return _capabilities; }
+
+	/** The clock of the options, or the system one when the host gave none. */
+	QuickTime::Clock &timeSource() { return *_clock; }
+
+	SystemClockComponent &systemClock() { return *_systemClock; }
+	SoundClockComponent &soundClock() { return *_soundClock; }
+	TimeBaseSet &timeBases() { return *_timeBases; }
+	ImageCodecManager &icm() { return *_icm; }
+	StreamTable &streams() { return _streams; }
+
+	/**
+	 * The longest MoviesTask spends, in ms: the option, or else the value of the release (0
+	 * for the modern releases).
+	 */
+	uint32 budgetMs() const;
+
+	uint movieCount() const { return _movies.size(); }
+
+	/**
+	 * MoviesTask with one movie: the pending callbacks of the time bases run,
+	 * then the movie is tasked if it is active. A host that drives its movies
+	 * one by one calls this instead of task().
+	 */
+	void taskMovie(ModernMovie *movie);
+
+	/**
+	 * Record the error of a toolbox call (SetMoviesError): the first error since
+	 * it was read is kept, and the first since the sticky error was cleared.
+	 */
+	void setError(int32 error);
+
+private:
+	void registerBuiltIns();
+
+	Common::ScopedPtr<QuickTime::Clock> _ownClock;
+	QuickTime::Clock *_clock;
+	ModernCapabilities _capabilities;
+	StreamTable _streams;
+	Common::ScopedPtr<QuickTimeModern::ComponentManager> _components;
+	SystemClockComponent *_systemClock;   // Owned by the component manager.
+	SoundClockComponent *_soundClock;     // Owned by the component manager.
+	Common::ScopedPtr<TimeBaseSet> _timeBases;
+	Common::ScopedPtr<ImageCodecManager> _icm;
+	Common::Array<ModernMovie *> _movies; // Owned.
+	uint16 _taskCursor;
+	int32 _error;
+	int32 _stickyError;
+};
+
+/**
+ * What Runtime::create calls for the versions 300, 412 and 502.
+ *
+ * @return the runtime; 0 for a version that is not one of the three
+ */
+QuickTime::Runtime *createRuntime(QuickTime::Version version, const QuickTime::Options &options);
+
+} // End of namespace QuickTimeModern
+
+#endif

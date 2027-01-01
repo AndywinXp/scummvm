@@ -48,6 +48,21 @@ MODULE_OBJS += \
 	quicktime/legacy/timebase.o \
 	quicktime/legacy/timeline.o \
 	quicktime/legacy/track.o \
+	quicktime/modern/capabilities.o \
+	quicktime/modern/clock.o \
+	quicktime/modern/compositor.o \
+	quicktime/modern/controller.o \
+	quicktime/modern/datahandler.o \
+	quicktime/modern/edits.o \
+	quicktime/modern/icm.o \
+	quicktime/modern/media.o \
+	quicktime/modern/movie.o \
+	quicktime/modern/runtime.o \
+	quicktime/modern/samples.o \
+	quicktime/modern/sound.o \
+	quicktime/modern/timebase.o \
+	quicktime/modern/track.o \
+	quicktime/modern/video.o \
 	quicktime/resources.o \
 	quicktime/runtime.o \
 

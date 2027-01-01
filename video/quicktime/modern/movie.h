@@ -1,0 +1,394 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef VIDEO_QUICKTIME_MODERN_MOVIE_H
+#define VIDEO_QUICKTIME_MODERN_MOVIE_H
+
+#include "common/array.h"
+#include "common/ptr.h"
+
+#include "video/quicktime/modern/compositor.h"
+#include "video/quicktime/modern/controller.h"
+#include "video/quicktime/modern/sound.h"
+#include "video/quicktime/modern/timebase.h"
+#include "video/quicktime/modern/track.h"
+#include "video/quicktime/runtime.h"
+
+namespace QuickTimeModern {
+
+class ModernRuntime;
+
+/**
+ * The play hints of SetMoviePlayHints (Movies.h of the SDK); the movie hands
+ * them to the handlers of its tracks.
+ */
+enum PlayHint {
+	kHintScrubMode = 1 << 0,
+	kHintLoop = 1 << 1,
+	kHintUseScreenBuffer = 1 << 5,
+	kHintAllowInterlace = 1 << 6,
+	kHintUseSoundInterp = 1 << 7,
+	kHintHighQuality = 1 << 8,
+	kHintPalindrome = 1 << 9,
+	kHintInactive = 1 << 11,
+	kHintOffscreen = 1 << 12,
+	kHintDontDraw = 1 << 13,
+	kHintAllowBlacklining = 1 << 14
+};
+
+/**
+ * The flags a movie task is given (TaskMovie): they are passed on to the media
+ * handlers with the task flags of media.h that the movie adds.
+ */
+enum MovieTaskFlag {
+	kMovieTaskSkipActions = 0x0200,
+	kMovieTaskScreenLocked = 0x0400
+};
+
+/**
+ * A movie of the modern engine: the movie record of the toolbox, its time
+ * base, its tracks and the picture they make.
+ *
+ * Time. The movie has a time base; its clock is the system clock, or the
+ * sound clock of the first track whose handler offers one. The rate of the
+ * movie is the rate of the time base, the time of the movie its time, the end
+ * of the active segment its stop time. The movie watches its time base with
+ * two callbacks that re-arm themselves: when the rate changes it tells every
+ * enabled handler the new effective rate and marks the tracks for evaluation if
+ * the direction turned; when the time is set it tells every handler that the
+ * time jumped. SetMovieRate prerolls the handlers first when the rate goes from
+ * 0 to something else and the rate was not prepared (a rate of the preroll
+ * that equals the new rate counts as prepared once), stores the rate in the
+ * time base and lets the callbacks do the rest. Start makes the movie active,
+ * prepares the handlers at the current time with the preferred rate and sets
+ * that rate; stop only sets the rate to 0 (the movie stays active).
+ *
+ * Tracks. The tracks that show media at the movie time are the active ones, in
+ * a list sorted by layer from the highest number (at the back) to the lowest,
+ * tracks of one layer in file order. The movie works the list out again when
+ * a track, the layer, the usage or an edit changed (trackEvaluationDirty) or
+ * when the movie time passes the earliest time at which a track starts or stops
+ * showing media (nextTrackTaskTime): a track that stops showing media has the
+ * area it covered erased with the background (the uncovering), one that starts
+ * is primed first.
+ *
+ * Task. task() of the runtime calls taskMovie() of each active movie. It reads
+ * the time base, clips the time to the duration, adds the at-end flag when the
+ * time is at the end of the active segment, evaluates the tracks, and calls
+ * the task of the handler of every active track from the back to the front;
+ * the pictures go to the movie surface of the compositor (to its composite when
+ * overlapping tracks are not all opaque, which is then copied in with the
+ * region of the visible tracks). Whether any track drew tells the host that
+ * the picture changed (needsRender). After the task the loop policy acts if the
+ * movie ran out of its range.
+ *
+ * It is not re-entrant: from 4.1.2 a task that is asked for while the movie is in one
+ * does nothing, 3.0 would run it again.
+ */
+class ModernMovie : public QuickTime::Movie {
+public:
+	/**
+	 * @param runtime  The owner.
+	 * @param info     The parsed movie; the movie keeps it and the tracks
+	 *                 borrow what it holds.
+	 * @param dataRef  The reference of the movie's own data, kStreamDataRefType.
+	 * @param streamId The entry of the StreamTable that the reference names; the
+	 *                 movie removes it when it goes.
+	 */
+	ModernMovie(ModernRuntime &runtime, const Common::SharedPtr<QuickTime::MovieInfo> &info, const QuickTime::DataRef &dataRef, uint32 streamId);
+	~ModernMovie() override;
+
+	/**
+	 * Build the movie from its parsed atoms, as the loader of the toolbox does:
+	 * the tracks in file order, each with its edits, clip, matte and media; the
+	 * data source and the handler of every media; the alternates; the master
+	 * clock; the box; the first evaluation of the tracks.
+	 *
+	 * A track whose media or handler cannot be opened is disabled and left in
+	 * the movie, as the original does (the error is recorded). A movie that
+	 * ends up with no track that can play is not an error.
+	 *
+	 * @return kNoErr, or the error that makes the movie unusable
+	 */
+	QuickTime::ComponentResult assemble();
+
+	// Geometry and composition
+
+	/**
+	 * The box of the movie: the union of the bounds of the tracks that show
+	 * media now, through the movie matrix (GetMovieBox). The surface of the
+	 * compositor has this box: the movie resizes it when an evaluation of the
+	 * tracks changes the box.
+	 */
+	Common::Rect box() const override;
+
+	/**
+	 * SetMovieBox: the matrix of the movie is rewritten so that the box that
+	 * the movie has now maps onto the new one (the scale and the translation of
+	 * a matrix that is not rotated; a rotated matrix is reset first).
+	 */
+	void setBox(const Common::Rect &box) override;
+
+	/**
+	 * SetMovieMatrix: every track is evaluated again and the picture is
+	 * damaged.
+	 */
+	void setMatrix(const QuickTime::Matrix &matrix) override;
+
+	const QuickTime::Matrix &matrix() const { return _matrix; }
+
+	/**
+	 * The bounds of the movie before any matrix (GetMovieNaturalBoundsRect).
+	 */
+	Common::Rect naturalBounds() const;
+
+	// Time
+
+	QuickTime::TimeScale timeScale() const override { return _info->timeScale; }
+	QuickTime::TimeValue duration() const override { return (QuickTime::TimeValue)_info->duration; }
+	QuickTime::TimeValue getCurrentTime() const override;
+
+	/**
+	 * SetMovieTime: the time base is set and the handlers are told that the
+	 * time jumped.
+	 */
+	void setCurrentTime(QuickTime::TimeValue time) override;
+	QuickTime::Fixed rate() const override;
+
+	/** SetMovieRate, in the order described for the class. */
+	void setRate(QuickTime::Fixed rate) override;
+
+	/** StartMovie. */
+	void start() override;
+
+	/** StopMovie: the rate becomes 0. */
+	void stop() override;
+
+	/**
+	 * IsMovieDone: the time base is past its stop time, or before its start time
+	 * when it plays backwards).
+	 */
+	bool isDone() const override;
+
+	/** Set the loop mode of the standard controller: see LoopPolicy. */
+	void setLoop(QuickTime::LoopMode mode) override;
+
+	/**
+	 * SetMovieActiveSegment: the start and the stop time of the time base, and
+	 * the handlers; a start of -1 is the whole movie.
+	 */
+	void setActiveSegment(QuickTime::TimeValue start, QuickTime::TimeValue duration) override;
+
+	/**
+	 * PrerollMovie: updateTrackMediaTimes with the rate; a rate of 1 (the
+	 * integer) counts as 0, as in the original.
+	 */
+	void preroll(QuickTime::TimeValue time, QuickTime::Fixed rate) override;
+
+	/**
+	 * Move by interesting times that are frames (GetMovieNextInterestingTime
+	 * with nextTimeStep over the visual tracks), the sign giving the direction.
+	 */
+	void step(int32 frames) override;
+
+	/**
+	 * GetMovieNextInterestingTime over the tracks that are enabled and visual
+	 * (the characteristic 'eyes'); the nearest answer in the direction of the
+	 * rate wins.
+	 */
+	QuickTime::TimeValue nextInterestingTime(uint32 flags, QuickTime::TimeValue from, QuickTime::Fixed rate, QuickTime::TimeValue *duration) const override;
+
+	/** SetMoviePlayHints: kept in the movie and handed to every handler. */
+	void setPlayHints(uint32 flags, uint32 mask) override;
+
+	// Activity, selection and status
+
+	/**
+	 * SetMovieActive: handlers are primed or released; only an active movie is
+	 * tasked.
+	 */
+	void setActive(bool active) override;
+	bool isActive() const override { return _active; }
+
+	/** GetMovieStatus: the first error of the handlers. */
+	int32 status() const override;
+
+	// Sound
+
+	int16 volume() const override { return _volume; }
+
+	/**
+	 * SetMovieVolume: every sound handler is given the volume of the movie
+	 * times the one of its track divided by 255.
+	 */
+	void setVolume(int16 volume) override;
+
+	/** The mix of the sound tracks, 0 for a movie without sound. */
+	Audio::AudioStream *audioStream() override;
+
+	// Tracks
+
+	uint trackCount() const override { return _tracks.size(); }
+	QuickTime::Track *track(uint index) override;
+
+	/** The track with an id, 0 for none (GetMovieTrack). */
+	ModernTrack *trackById(uint32 id);
+
+	// Output
+
+	bool needsRender() const override;
+
+	/**
+	 * The picture of the movie at its time.
+	 *
+	 * A movie that is playing is drawn by task(): render() hands out the surface
+	 * and clears the damage. A movie that is not playing and whose state changed
+	 * since the last picture (a new time, a new box, an update) is settled
+	 * first: the handlers are primed for the time with the rate of 1.0, the movie
+	 * is tasked until nothing is due (at most settleLimit() passes) and the
+	 * movie is updated, which is what the original does before it takes a frame.
+	 */
+	const Graphics::Surface *render() override;
+	bool paletteChanged() const override;
+	const byte *palette() const override;
+
+	/** The most task passes that render() makes to settle a frame. */
+	static uint settleLimit() { return 256; }
+
+	// Controller: phase M2
+
+	void setControllerVisible(bool visible) override {}
+	bool controllerVisible() const override { return false; }
+	Common::Rect controllerRect() const override { return Common::Rect(); }
+	bool handleEvent(const Common::Event &event) override { return false; }
+
+	// The toolbox calls beyond the Movie interface
+
+	const QuickTime::MovieInfo &info() const { return *_info; }
+	ModernRuntime &runtime() { return _runtime; }
+	const ModernRuntime &runtime() const { return _runtime; }
+	TimeBase &timeBase() { return *_timeBase; }
+	Compositor &compositor() { return *_compositor; }
+
+	/**
+	 * The 16.16 preferred rate of the header (GetMoviePreferredRate); 1.0 when
+	 * the header holds 0.
+	 */
+	QuickTime::Fixed preferredRate() const;
+
+	/** The poster time of the header (GetMoviePosterTime). */
+	QuickTime::TimeValue posterTime() const { return (QuickTime::TimeValue)_info->posterTime; }
+
+	uint32 playHints() const { return _hints; }
+
+	/** The active segment: a start of -1 is the whole movie. */
+	void activeSegment(QuickTime::TimeValue &start, QuickTime::TimeValue &end) const;
+
+	LoopPolicy &loopPolicy() { return _loop; }
+
+	/**
+	 * TaskMovie: one task of the movie in the order described for the class.
+	 *
+	 * @param flags  MovieTaskFlag bits.
+	 * @return whether a picture was drawn
+	 */
+	bool taskMovie(uint32 flags);
+
+	/** UpdateMovie: the whole picture is drawn again at the next task. */
+	void updateMovie();
+
+	/**
+	 * InvalidateMovieRegion: the part of the picture is drawn again at the next
+	 * task; 0 for all of it.
+	 */
+	void invalidateRegion(const QuickTime::Region *region);
+
+	/**
+	 * Movie_UpdateTrackMediaTimes: what PrerollMovie and StartMovie run: every
+	 * enabled handler is told the time and the rate (preroll), the tracks are
+	 * evaluated at the time, and the prepared time and rate are remembered.
+	 *
+	 * @param rate       The rate to prepare; 0 prepares for the preferred rate.
+	 */
+	QuickTime::ComponentResult updateTrackMediaTimes(QuickTime::TimeValue movieTime, QuickTime::Fixed rate);
+
+	/**
+	 * SelectMovieAlternates: of each alternate group one track plays, by
+	 * language, the depth of the display and the speed.
+	 */
+	void selectAlternates();
+
+	/** SetMovieLanguage. */
+	void setLanguage(int32 language);
+
+	// What the tracks tell the movie
+
+	/**
+	 * A property of a track changed: the movie evaluates its tracks again at
+	 * the next task.
+	 */
+	void trackChanged(ModernTrack *track);
+
+	/**
+	 * The usage of a track changed: the movie applies it before its next task,
+	 * as a deferred edit.
+	 */
+	void trackUsageChanged(ModernTrack *track);
+
+	/**
+	 * The movie lost its master clock or has a new one: the track whose handler
+	 * gives the clock.
+	 */
+	void selectMasterClock();
+
+private:
+	ModernRuntime &_runtime;
+	Common::SharedPtr<QuickTime::MovieInfo> _info;
+	QuickTime::DataRef _dataRef;
+	uint32 _streamId;
+	TimeBase *_timeBase;                        // Owned by the runtime's TimeBaseSet.
+	Common::ScopedPtr<Compositor> _compositor;
+	Common::Array<ModernTrack *> _tracks;      // Owned, in file order.
+	Common::Array<ModernTrack *> _activeTracks; // Not owned, back to front.
+	MovieAudio _audio;
+	LoopPolicy _loop;
+	QuickTime::Matrix _matrix;
+	int16 _volume;
+	bool _active;
+	uint32 _hints;
+	QuickTime::TimeValue _activeStart;         // -1: the whole movie.
+	QuickTime::TimeValue _activeEnd;
+	QuickTime::Fixed _rate;
+	QuickTime::Fixed _preparedRate;
+	QuickTime::TimeValue _preparedTime;
+	bool _trackEvaluationDirty;
+	QuickTime::TimeValue _nextTrackTaskTime;
+	bool _deferredEditsPending;
+	bool _inTask;
+	bool _stale;
+	int32 _language;
+	CallBack *_rateCallBack;
+	CallBack *_timeCallBack;
+};
+
+} // End of namespace QuickTimeModern
+
+#endif

@@ -1,0 +1,296 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef VIDEO_QUICKTIME_MODERN_COMPOSITOR_H
+#define VIDEO_QUICKTIME_MODERN_COMPOSITOR_H
+
+#include "common/array.h"
+#include "common/rect.h"
+#include "graphics/managed_surface.h"
+#include "graphics/pixelformat.h"
+
+#include "video/quicktime/common/matrix.h"
+#include "video/quicktime/common/region.h"
+#include "video/quicktime/display.h"
+
+namespace QuickTimeModern {
+
+/**
+ * The transfer modes of QuickDraw and the graphics modes of QuickTime that a
+ * track can ask for (the modes of ImageCompression.h and QuickDraw.h).
+ */
+enum GraphicsModeId {
+	kModeSrcCopy = 0,
+	kModeSrcOr = 1,
+	kModeSrcXor = 2,
+	kModeSrcBic = 3,
+	kModeNotSrcCopy = 4,
+	kModeNotSrcOr = 5,
+	kModeNotSrcXor = 6,
+	kModeNotSrcBic = 7,
+	kModeBlend = 32,           // The opcolor is the weight of the source.
+	kModeAddPin = 33,
+	kModeAddOver = 34,
+	kModeSubPin = 35,
+	kModeTransparent = 36,     // Source pixels equal to the opcolor are not drawn.
+	kModeAddMax = 37,
+	kModeSubOver = 38,
+	kModeAdMin = 39,
+	kModeDitherCopy = 64,      // Also a flag: a mode with this bit dithers when it converts.
+	kModeStraightAlpha = 256,
+	kModePreWhiteAlpha = 257,
+	kModePreBlackAlpha = 258,
+	kModeComposition = 259,
+	kModeStraightAlphaBlend = 260
+};
+
+/**
+ * A graphics mode and its opcolor, the pair that a track has (the 'vmhd' and
+ * 'gmin' atoms) and that a transfer takes.
+ */
+struct GraphicsMode {
+	uint16 mode;        // A GraphicsModeId, possibly with kModeDitherCopy added.
+	uint16 opColor[3];  // Red, green and blue, 16 bits each.
+
+	GraphicsMode() : mode(kModeSrcCopy) {
+		opColor[0] = opColor[1] = opColor[2] = 0;
+	}
+
+	/**
+	 * Whether the mode reads an alpha channel of the source (the modes from
+	 * kModeStraightAlpha).
+	 */
+	bool usesAlpha() const { return (mode & 0x3F) == 0 && mode >= kModeStraightAlpha; }
+
+	/** Whether the mode is a plain copy that may dither. */
+	bool isCopy() const { return (mode & ~kModeDitherCopy) == kModeSrcCopy; }
+};
+
+/**
+ * The matte of a track: a mask of 8 bit alpha values that the track is seen
+ * through, decoded from the compressed matte that the 'matt' atom holds.
+ * ImageCodecManager::decodeMatte builds it.
+ */
+class Matte {
+public:
+	Matte() {}
+
+	/** The area that the mask covers, in the coordinates of the track. */
+	Common::Rect bounds;
+
+	/**
+	 * One byte for each pixel of the bounds, rows from the top: 255 shows the
+	 * track, 0 hides it.
+	 */
+	Common::Array<byte> alpha;
+
+	bool isEmpty() const { return alpha.empty(); }
+};
+
+/**
+ * An offscreen picture: the image of a track before it is drawn into the
+ * movie, or the composite that overlapping tracks are drawn into first.
+ *
+ * Its pixel format is the one of the display model, or 32 bits with alpha
+ * where a track needs an alpha channel; indexed layers have a palette.
+ */
+class Layer {
+public:
+	/**
+	 * @param bounds  The area it covers, in movie coordinates.
+	 * @param format  The pixel format; CLUT8 for the indexed display models.
+	 */
+	Layer(const Common::Rect &bounds, const Graphics::PixelFormat &format);
+
+	const Common::Rect &bounds() const { return _bounds; }
+	Graphics::ManagedSurface &surface() { return _surface; }
+	const Graphics::ManagedSurface &surface() const { return _surface; }
+
+	/**
+	 * The palette of an indexed layer, 256 colours of red, green and blue
+	 * bytes.
+	 */
+	const byte *palette() const { return _palette; }
+
+	/** Set the palette, with the seed that says which colour table it is. */
+	void setPalette(const byte *rgb, uint colors, uint32 seed);
+
+	/**
+	 * The seed of the palette; a changed seed makes the converters start over.
+	 */
+	uint32 paletteSeed() const { return _seed; }
+
+private:
+	Common::Rect _bounds;
+	Graphics::ManagedSurface _surface;
+	byte _palette[256 * 3];
+	uint32 _seed;
+};
+
+/**
+ * The picture of a movie and what draws into it: QuickDraw of the original as
+ * far as the composition of tracks needs it, and nothing more.
+ *
+ * It owns the surface of the movie box in the pixel format of the display
+ * model, its palette at the indexed depths, the layers that tracks draw into,
+ * the damage since the host last rendered, and the transfers: a source layer
+ * into a destination under a matrix, a clip region, a matte and a graphics
+ * mode (CopyBits and DecompressImage of the original). The kernels are
+ * parametric over the pixel format, the mode and the display model: direct
+ * depths convert with the rules of common/pixel (the same pixels as the
+ * legacy engine at 15 to 32 bits, checked), the indexed depths follow the
+ * dithered colour lookup of the modern ICM, which is not the four-phase table
+ * of the legacy engine and has its own kernels.
+ *
+ * A movie draws its tracks from the back to the front into the surface, or
+ * into the composite when some track is not opaque and tracks overlap, and
+ * copies the composite to the surface with kModeDitherCopy through the region
+ * of the visible tracks.
+ */
+class Compositor {
+public:
+	/**
+	 * @param display  The display model; it must outlive the compositor.
+	 */
+	Compositor(const QuickTime::DisplayModel &display, QuickTime::Version version);
+	~Compositor();
+
+	const QuickTime::DisplayModel &display() const { return _display; }
+	QuickTime::Version version() const { return _version; }
+
+	/**
+	 * Set the box of the movie and size the surface to it.
+	 *
+	 * The surface is new, filled with the background, and all of it is
+	 * damaged. An empty or inverted box leaves the surface empty.
+	 */
+	void setBox(const Common::Rect &box);
+	const Common::Rect &box() const { return _box; }
+
+	/**
+	 * The picture of the movie box, the first pixel being the top left corner
+	 * of the box.
+	 */
+	Graphics::ManagedSurface &surface() { return _surface; }
+	const Graphics::ManagedSurface &surface() const { return _surface; }
+
+	/** The colour behind the tracks, in the display format. */
+	uint32 background() const { return _background; }
+	void setBackground(uint32 color) { _background = color; }
+
+	/**
+	 * The palette of the picture at the indexed depths: the palette of the
+	 * model, or the one of the movie when the model follows it.
+	 */
+	const byte *palette() const { return _palette; }
+
+	/**
+	 * Whether the palette changed since the host last asked (cleared by
+	 * clearDamage).
+	 */
+	bool paletteChanged() const { return _paletteChanged; }
+
+	/** Set the palette of the picture from a colour table of the movie. */
+	void setPalette(const byte *rgb, uint colors, uint32 seed);
+
+	/** Mark an area, in movie coordinates, as changed. */
+	void damage(const Common::Rect &area);
+
+	/** Whether something was drawn or erased since the last clearDamage(). */
+	bool needsRender() const { return _damaged; }
+
+	/** The union of the damaged areas. */
+	const Common::Rect &damagedArea() const { return _damagedArea; }
+
+	/**
+	 * The host has taken the picture: forget the damage and the palette flag.
+	 */
+	void clearDamage();
+
+	/**
+	 * Make an offscreen picture.
+	 *
+	 * @return the layer; the compositor keeps it until releaseLayer or until it
+	 *         goes itself
+	 */
+	Layer *newLayer(const Common::Rect &bounds, const Graphics::PixelFormat &format);
+
+	void releaseLayer(Layer *layer);
+
+	/**
+	 * The layer that overlapping tracks draw into, 0 while it is not needed.
+	 *
+	 * It covers the movie box and is in the pixel format of the display.
+	 */
+	Layer *composite() const { return _composite; }
+
+	/**
+	 * Make the composite (a movie with a track that is not opaque) or drop it.
+	 */
+	void setCompositeNeeded(bool needed);
+
+	/**
+	 * Fill the area with the background and damage it (the uncovering of a
+	 * track that went).
+	 */
+	void erase(const QuickTime::Region &area);
+
+	/**
+	 * Draw a picture into another one.
+	 *
+	 * The source rectangle goes through the matrix to the destination, is cut by
+	 * the clip region and the matte, and combines with what is there as the mode
+	 * says. A matrix that only moves is a copy at an offset, one that scales
+	 * resamples with the stepping of the original, any other one maps every
+	 * destination pixel back to the source. The destination is damaged.
+	 *
+	 * @param sourceRect  The part of it, in its own coordinates.
+	 * @param matrix      From source to destination coordinates.
+	 * @param clip        The region of the destination that may change; 0 for all.
+	 * @param matte       The mask; 0 for none.
+	 * @param destination The layer to draw into; 0 for the movie surface.
+	 */
+	void draw(const Layer &source, const Common::Rect &sourceRect, const QuickTime::Matrix &matrix, const QuickTime::Region *clip, const Matte *matte,
+		const GraphicsMode &mode, Layer *destination = nullptr);
+
+	/**
+	 * Copy the composite into the movie surface through the region with
+	 * kModeDitherCopy, the way a movie shows what its tracks drew together.
+	 */
+	void flushComposite(const QuickTime::Region &mask);
+
+private:
+	const QuickTime::DisplayModel &_display;
+	QuickTime::Version _version;
+	Common::Rect _box;
+	Graphics::ManagedSurface _surface;
+	uint32 _background;
+	byte _palette[256 * 3];
+	bool _paletteChanged;
+	bool _damaged;
+	Common::Rect _damagedArea;
+	Common::Array<Layer *> _layers;
+	Layer *_composite;
+};
+
+} // End of namespace QuickTimeModern
+
+#endif
