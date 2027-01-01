@@ -30,10 +30,12 @@
 #include "test/video/quicktime/modern_icm_support.h"
 #include "test/video/quicktime/modern_movie_fakes.h"
 
-// The pictures of the AVI files of the corpus against the output of the original QuickTime engine for the same file (the md5 of the PPM of
-// frames_412.tsv and frames_502.tsv in QUICKTIME_REFERENCE_DIR), shown by the handlers of the engine: the file is made into a movie by the importer, its
-// frames are decoded by the codec of its description and drawn. A picture that differs has a reason that this test lists, so that it fails when a
-// picture that should differ is equal (the list is out of date) as well as when one that should be equal is not.
+// The pictures of the AVI files of the corpus against the output of the original QuickTime engine
+// for the same file (the md5 of the PPM of frames_412.tsv and frames_502.tsv in
+// QUICKTIME_REFERENCE_DIR), shown by the handlers of the engine: the file is made into a movie by
+// the importer, its frames are decoded by the codec of its description and drawn. A picture that
+// differs has a reason that this test lists, so that it fails when a picture that should differ is
+// equal (the list is out of date) as well as when one that should be equal is not.
 class QuickTimeModernAviFramesTestSuite : public CxxTest::TestSuite {
 	typedef QuickTimeModern::ModernMovie ModernMovie;
 	typedef QuickTimeModernMovieTest::Rig Rig;
@@ -68,10 +70,6 @@ class QuickTimeModernAviFramesTestSuite : public CxxTest::TestSuite {
 	// What this library does not draw as the original does, and why
 	static const char *noDecoder() { return "its video is Microsoft run length coded and no decoder of the library reads that format"; }
 
-	static const char *whiteBackground() {
-		return "the original draws no picture for it and leaves the white of its surface, this library the black of the background of its movie";
-	}
-
 	struct Known {
 		const char *name;
 		const char *why;
@@ -82,10 +80,7 @@ class QuickTimeModernAviFramesTestSuite : public CxxTest::TestSuite {
 			{"avi/audio_adpcm_ima_wav.avi", noDecoder()},
 			{"avi/audio_adpcm_ms.avi", noDecoder()},
 			{"avi/audio_ulaw.avi", noDecoder()},
-			{"avi/msrle_8bit.avi", noDecoder()},
-			{"avi/mjpeg.avi", whiteBackground()},
-			{"avi/msvc_cram16.avi", whiteBackground()},
-			{"avi/video_only.avi", whiteBackground()}
+			{"avi/msrle_8bit.avi", noDecoder()}
 		};
 		count = ARRAYSIZE(list);
 		return list;

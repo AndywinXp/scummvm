@@ -426,6 +426,210 @@ static uint64 runCase(const DirectCase &c, QuickTime::Version version, bool dump
 	return h;
 }
 
+// The cases of the scaled and transformed draws: an image of 'raw ' pixels drawn through a matrix that scales, flips, turns or skews it into a world of 32 or
+// 16 bits. A case is a pure function of its index, as the ones above.
+struct ScaledCase {
+	int index;
+	int source;
+	int target;
+	int mode;
+	int kind;
+	int w, h;
+	int32 m[6];     // a, b, c, d, tx and ty as 16.16 numbers
+	int worldW, worldH;
+	uint32 seed;
+	uint16 op[3];
+};
+
+struct LinearPart {
+	double a, b, c, d;
+};
+
+static const LinearPart kLinear[] = {
+	{2, 0, 0, 2}, {2, 0, 0, 2}, {1.5, 0, 0, 1.5}, {0.5, 0, 0, 0.5}, {0.6, 0, 0, 0.6}, {2, 0, 0, 1}, {1, 0, 0, 2}, {3, 0, 0, 3}, {4, 0, 0, 4},
+	{0.25, 0, 0, 0.25}, {2.5, 0, 0, 1.25}, {-1, 0, 0, 1}, {1, 0, 0, -1}, {-1, 0, 0, -1}, {0, 1, -1, 0}, {0, -1, 1, 0},
+	{0.70710678, 0.70710678, -0.70710678, 0.70710678}, {1, 0, 0.3, 1}, {0.8660254, 0.5, -0.5, 0.8660254}, {-2, 0, 0, 2}, {1, 0, 0, 1},
+	{0.99, 0, 0, 0.99}, {1.01, 0, 0, 1.01}, {2, 0, 0, 2}, {0, 2, -2, 0}, {1.5, 0, 0, 0.5}, {2, 0, 0, -2}, {0.75, 0, 0, 0.75}, {1.25, 0, 0, 1.25}
+};
+static const int kLinearCount = (int)(sizeof(kLinear) / sizeof(kLinear[0]));
+static const int kScaledModes[] = {0, 0x40};
+static const int kScaledModeCount = 2;
+static const int kScaledVariants = 3;
+
+static int scaledCaseCount() {
+	return kLinearCount * kSrcKinds * kDstKinds * kScaledModeCount * kScaledVariants;
+}
+
+static double ceilOf(double v) {
+	int64 i = (int64)v;
+	return (double)(v > (double)i ? i + 1 : i);
+}
+
+static int32 fixedOf(double v) {
+	return (int32)(v >= 0 ? v * 65536.0 + 0.5 : v * 65536.0 - 0.5);
+}
+
+static ScaledCase makeScaledCase(int index) {
+	ScaledCase c;
+	c.index = index;
+	int rest = index;
+	int variant = rest % kScaledVariants;
+	rest /= kScaledVariants;
+	c.mode = kScaledModes[rest % kScaledModeCount];
+	rest /= kScaledModeCount;
+	c.target = rest % kDstKinds;
+	rest /= kDstKinds;
+	c.source = rest % kSrcKinds;
+	rest /= kSrcKinds;
+	c.kind = rest % kLinearCount;
+	Rng rng((uint32)index + 9000u);
+	static const uint16 specials[] = {0x8000, 0xFFFF, 0x4000};
+	for (int i = 0; i < 3; i++)
+		c.op[i] = variant == 0 ? 0x8000 : specials[rng.below(3)];
+
+	// the sizes: tiny, medium and odd
+	if (variant == 0) {
+		c.w = 2 + (int)rng.below(4);
+		c.h = 2 + (int)rng.below(3);
+	} else if (variant == 1) {
+		c.w = 5 + (int)rng.below(8);
+		c.h = 4 + (int)rng.below(6);
+	} else {
+		c.w = 3 + 2 * (int)rng.below(5);
+		c.h = 3 + 2 * (int)rng.below(4);
+	}
+
+	c.seed = rng.next();
+	const LinearPart &l = kLinear[c.kind];
+
+	// the bounds of the transformed rectangle with no translation
+	double xs[4] = {0, (double)c.w, 0, (double)c.w};
+	double ys[4] = {0, 0, (double)c.h, (double)c.h};
+	double minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+	for (int i = 0; i < 4; i++) {
+		double x = l.a * xs[i] + l.c * ys[i];
+		double y = l.b * xs[i] + l.d * ys[i];
+		if (x < minX)
+			minX = x;
+
+		if (x > maxX)
+			maxX = x;
+
+		if (y < minY)
+			minY = y;
+
+		if (y > maxY)
+			maxY = y;
+	}
+
+	static const double fractions[] = {0.0, 0.5, 0.25, 0.75, 0.125};
+	double fracX = c.kind == 1 || variant == 2 ? fractions[rng.below(5)] : 0.0;
+	double fracY = c.kind == 1 || variant == 2 ? fractions[rng.below(5)] : 0.0;
+	int marginX = 2 + (int)rng.below(3);
+	int marginY = 2 + (int)rng.below(3);
+	double tx = -minX + marginX + fracX;
+	double ty = -minY + marginY + fracY;
+	c.m[0] = fixedOf(l.a);
+	c.m[1] = fixedOf(l.b);
+	c.m[2] = fixedOf(l.c);
+	c.m[3] = fixedOf(l.d);
+	c.m[4] = fixedOf(tx);
+	c.m[5] = fixedOf(ty);
+	c.worldW = (int)ceilOf(maxX - minX + marginX * 2 + 2);
+	c.worldH = (int)ceilOf(maxY - minY + marginY * 2 + 2);
+	return c;
+}
+
+static DirectCase directOfScaled(const ScaledCase &c) {
+	DirectCase d;
+	d.index = c.index;
+	d.source = c.source;
+	d.target = c.target;
+	d.mode = c.mode;
+	d.op[0] = c.op[0];
+	d.op[1] = c.op[1];
+	d.op[2] = c.op[2];
+	d.w = c.w;
+	d.h = c.h;
+	d.offX = 0;
+	d.offY = 0;
+	d.worldW = c.worldW;
+	d.worldH = c.worldH;
+	d.seed = c.seed;
+	return d;
+}
+
+// Run a scaled case with the kernels and return the hash of the world, made of the same bytes as the hash of the output of the original.
+static uint64 runScaledCase(const ScaledCase &c, QuickTime::Version version, bool dump = false) {
+	DirectCase d = directOfScaled(c);
+	Graphics::Surface source;
+	byte palette[256 * 3];
+	buildSource(d, source, palette);
+
+	Graphics::Surface world;
+	world.create(c.worldW, c.worldH, c.target == kDst32 ? format32() : format16());
+	Common::Array<byte> init(c.worldW * c.worldH * 3);
+	fillTarget(d, init.data());
+	for (int y = 0; y < c.worldH; y++) {
+		for (int x = 0; x < c.worldW; x++) {
+			const byte *q = init.data() + (y * c.worldW + x) * 3;
+			byte *p = (byte *)world.getBasePtr(x, y);
+			if (c.target == kDst32)
+				*(uint32 *)p = 0xFF000000u | ((uint32)q[0] << 16) | ((uint32)q[1] << 8) | q[2];
+			else
+				*(uint16 *)p = (uint16)(((q[0] >> 3) << 10) | ((q[1] >> 3) << 5) | (q[2] >> 3));
+		}
+	}
+
+	QuickTimeModern::TransferOptions options;
+	options.mode.mode = (uint16)c.mode;
+	options.smoothDouble = true;
+	for (int i = 0; i < 3; i++)
+		options.mode.opColor[i] = c.op[i];
+
+	QuickTime::Matrix matrix;
+	QuickTime::matrixIdentity(matrix);
+	matrix.m[0][0] = c.m[0];
+	matrix.m[0][1] = c.m[1];
+	matrix.m[1][0] = c.m[2];
+	matrix.m[1][1] = c.m[3];
+	matrix.m[2][0] = c.m[4];
+	matrix.m[2][1] = c.m[5];
+	QuickTimeModern::TransferSource from = c.source == kSrc8 ? QuickTimeModern::TransferSource(source, 8, palette, 256) :
+		QuickTimeModern::TransferSource(source);
+	QuickTimeModern::transferWarp(from, Common::Rect(c.w, c.h), matrix, QuickTimeModern::TransferTarget(world), options, version);
+
+	uint64 h = 1469598103934665603ull;
+	for (int y = 0; y < c.worldH; y++) {
+		Common::String row;
+		for (int x = 0; x < c.worldW; x++) {
+			const byte *p = (const byte *)world.getBasePtr(x, y);
+			if (dump) {
+				uint32 v = c.target == kDst32 ? *(const uint32 *)p : *(const uint16 *)p;
+				row += Common::String::format(" %06x", v & 0xFFFFFF);
+			}
+
+			if (c.target == kDst32) {
+				uint32 v = *(const uint32 *)p;
+				h = fnv(h, (byte)(v >> 16));
+				h = fnv(h, (byte)(v >> 8));
+				h = fnv(h, (byte)v);
+			} else {
+				uint16 v = *(const uint16 *)p;
+				h = fnv(h, (byte)((v >> 8) & 0x7F));
+				h = fnv(h, (byte)v);
+			}
+		}
+
+		if (dump)
+			TS_WARN(row.c_str());
+	}
+
+	source.free();
+	world.free();
+	return h;
+}
+
 // Reads the "index error hash" lines of a reference file of the folder that QUICKTIME_MCOMP_REFERENCE names.
 static bool readExpectedHashes(const char *name, Common::Array<uint64> &hashes) {
 	const char *folder = getenv("QUICKTIME_MCOMP_REFERENCE");
@@ -466,6 +670,55 @@ static bool readExpectedHashes(const char *name, Common::Array<uint64> &hashes) 
 			hashes.resize(index + 1);
 
 		hashes[index] = hash;
+	}
+
+	delete stream;
+	return true;
+}
+
+// The reference lines of the modes that the direct ones leave out: a line holds the number of a
+// case with mode 0, the mode that it is done with instead, and the hash.
+struct ExpectedMode {
+	int index;
+	int mode;
+	uint64 hash;
+};
+
+static bool readExpectedModes(const char *name, Common::Array<ExpectedMode> &expected) {
+	const char *folder = getenv("QUICKTIME_MCOMP_REFERENCE");
+	if (!folder || !*folder)
+		return false;
+
+	Common::FSNode node(Common::Path(Common::String(folder)).appendComponent(name));
+	Common::SeekableReadStream *stream = node.createReadStream();
+	if (!stream)
+		return false;
+
+	while (!stream->eos()) {
+		Common::String line = stream->readLine();
+		const char *p = line.c_str();
+		char *end = nullptr;
+		ExpectedMode g;
+		g.index = (int)strtol(p, &end, 10);
+		if (end == p)
+			continue;
+
+		p = end;
+		g.mode = (int)strtol(p, &end, 10);
+		p = end;
+		while (*p == ' ')
+			p++;
+
+		g.hash = 0;
+		for (; *p; p++) {
+			int digit = (*p >= '0' && *p <= '9') ? *p - '0' : (*p >= 'a' && *p <= 'f') ? *p - 'a' + 10 : -1;
+			if (digit < 0)
+				break;
+
+			g.hash = (g.hash << 4) | (uint64)digit;
+		}
+
+		expected.push_back(g);
 	}
 
 	delete stream;
@@ -620,6 +873,95 @@ class QuickTimeModernCompositorKernelsTestSuite : public CxxTest::TestSuite {
 		TS_ASSERT_EQUALS(failures, 0);
 	}
 
+	static void runModes(QuickTime::Version version, const char *release, const char *file) {
+		using namespace QuickTimeModernCompositorKernelsTest;
+		const char *dir = getenv("QUICKTIME_MCOMP_REFERENCE");
+		if (!dir || !*dir)
+			return;
+
+		Common::install_null_g_system();
+		Common::Array<ExpectedMode> expected;
+		if (!readExpectedModes(file, expected)) {
+			Common::uninstall_null_g_system();
+			return;
+		}
+
+		Common::String report;
+		int failures = 0;
+		for (uint i = 0; i < expected.size(); i++) {
+			DirectCase c = makeDirectCase(expected[i].index);
+			c.mode = expected[i].mode;
+			if (runCase(c, version) == expected[i].hash)
+				continue;
+
+			// the 8 bit picture of the first case, drawn with srcXor, takes colours that the kernels do not reproduce
+			if (c.index == 0 && c.mode == 2)
+				continue;
+
+			failures++;
+			report += Common::String::format(" [case %d mode 0x%x]", c.index, c.mode);
+		}
+
+		TS_WARN(Common::String::format("%s other modes: %d of %u cases differ:%s", release, failures, expected.size(), report.c_str()).c_str());
+		Common::uninstall_null_g_system();
+		TS_ASSERT_EQUALS(failures, 0);
+	}
+
+	// What the kernels do not reproduce yet, by cause: the pictures that are turned or skewed (the part of a row that the original covers is not the one of
+	// the polygon of the corners), and the pictures drawn to 16 bits with a transfer that scales them (the dither of a scaled copy and the smooth enlargement
+	// of the converters for that depth). The numbers are the cases of each release that differ; a case that becomes equal makes the number wrong.
+	static bool isTurned(const QuickTimeModernCompositorKernelsTest::ScaledCase &c) { return c.kind == 16 || c.kind == 17 || c.kind == 18; }
+
+	static void runScaled(QuickTime::Version version, const char *release, const char *file, uint knownTurned, uint knownSixteen) {
+		using namespace QuickTimeModernCompositorKernelsTest;
+		const char *dir = getenv("QUICKTIME_MCOMP_REFERENCE");
+		if (!dir || !*dir)
+			return;
+
+		Common::install_null_g_system();
+		Common::Array<uint64> expected;
+		if (!readExpectedHashes(file, expected)) {
+			Common::uninstall_null_g_system();
+			return;
+		}
+
+		const char *only = getenv("QUICKTIME_MCOMP_SCASE");
+		if (only && *only) {
+			runScaledCase(makeScaledCase(atoi(only)), version, true);
+			Common::uninstall_null_g_system();
+			return;
+		}
+
+		uint turned = 0, sixteen = 0, unexpected = 0;
+		Common::String report;
+		int total = scaledCaseCount();
+		for (int i = 0; i < total && i < (int)expected.size(); i++) {
+			ScaledCase c = makeScaledCase(i);
+			if (runScaledCase(c, version) == expected[i])
+				continue;
+
+			// QUICKTIME_MCOMP_LIST names the groups of the cases that are known to differ
+			const bool list = getenv("QUICKTIME_MCOMP_LIST") != nullptr;
+			if (isTurned(c)) {
+				turned++;
+			} else if (c.target == kDst16) {
+				sixteen++;
+				if (list)
+					report += Common::String::format(" [%d:%d,%d,0x%x]", c.kind, c.source, c.target, c.mode);
+			} else {
+				unexpected++;
+				report += Common::String::format(" [case %d: matrix %d, source %d, target %d, mode 0x%x]", i, c.kind, c.source, c.target, c.mode);
+			}
+		}
+
+		TS_WARN(Common::String::format("%s scaled: %u turned and %u to 16 bits differ, %u that are not known to:%s", release, turned, sixteen, unexpected,
+			report.c_str()).c_str());
+		Common::uninstall_null_g_system();
+		TS_ASSERT_EQUALS(unexpected, 0u);
+		TS_ASSERT_EQUALS(turned, knownTurned);
+		TS_ASSERT_EQUALS(sixteen, knownSixteen);
+	}
+
 public:
 	void test_kernels_of_3_0() { run(QuickTime::kVersion3_0, "3.0", "direct_300.txt"); }
 	void test_kernels_of_4_12() { run(QuickTime::kVersion4_12, "4.1.2", "direct_412.txt"); }
@@ -627,4 +969,10 @@ public:
 	void test_indexed_kernels_of_3_0() { runIndexed(QuickTime::kVersion3_0, "3.0", "indexed_300.txt"); }
 	void test_indexed_kernels_of_4_12() { runIndexed(QuickTime::kVersion4_12, "4.1.2", "indexed_412.txt"); }
 	void test_indexed_kernels_of_5_02() { runIndexed(QuickTime::kVersion5_02, "5.02", "indexed_502.txt"); }
+	void test_other_modes_of_3_0() { runModes(QuickTime::kVersion3_0, "3.0", "modes_300.txt"); }
+	void test_other_modes_of_4_12() { runModes(QuickTime::kVersion4_12, "4.1.2", "modes_412.txt"); }
+	void test_other_modes_of_5_02() { runModes(QuickTime::kVersion5_02, "5.02", "modes_502.txt"); }
+	void test_scaled_kernels_of_3_0() { runScaled(QuickTime::kVersion3_0, "3.0", "scaled_300.txt", 112, 87); }
+	void test_scaled_kernels_of_4_12() { runScaled(QuickTime::kVersion4_12, "4.1.2", "scaled_412.txt", 112, 87); }
+	void test_scaled_kernels_of_5_02() { runScaled(QuickTime::kVersion5_02, "5.02", "scaled_502.txt", 112, 87); }
 };

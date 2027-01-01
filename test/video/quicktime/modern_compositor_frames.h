@@ -105,8 +105,7 @@ static bool rectRegion(const Common::Array<byte> &bytes, Common::Rect &rect) {
 }
 
 // The matte of a track of the corpus: a 'kmat' atom that holds the description of an 8 bit gray image and its run length encoded data (four pixels in a unit).
-// The reference output reads the picture of the matte as if it was one row shorter than it is: the row of the matte that a row of the picture gets is
-// floor((2 * row + 1) * (height - 1) / (2 * height)), so the matte is built here the way that the reference output shows it used.
+// The data of such an image are indices into the gray table, which has white first: the track shows where the matte is dark, so the index is the alpha.
 static bool decodeMatte(const Common::Array<byte> &atom, QuickTimeModern::Matte &matte) {
 	if (atom.size() < 8 + 4 + 86 || READ_BE_UINT32(atom.data() + 4) != MKTAG('k', 'm', 'a', 't'))
 		return false;
@@ -164,11 +163,10 @@ static bool decodeMatte(const Common::Array<byte> &atom, QuickTimeModern::Matte 
 	}
 
 	matte.bounds = Common::Rect(width, height);
+	matte.shortRows = true;
 	matte.alpha.resize((uint)(width * height));
-	for (int y = 0; y < height; y++) {
-		int source = ((2 * y + 1) * (height - 1)) / (2 * height);
-		memcpy(matte.alpha.data() + y * width, image.data() + source * rowBytes, width);
-	}
+	for (int y = 0; y < height; y++)
+		memcpy(matte.alpha.data() + y * width, image.data() + y * rowBytes, width);
 
 	return true;
 }

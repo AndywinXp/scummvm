@@ -76,14 +76,10 @@ inline bool versionOfRelease(int release, QuickTime::Version &version) {
 /** What is known to differ from the original engine, and why. */
 static const char *const kUnderstood[] = {
 	"video_codecs/h263_*.mov|*|*|no decoder of the format is registered yet",
-	"video_codecs/mjpa_*.mov|*|*|the stream is not one of Motion-JPEG A, so no codec can draw it: the original leaves the white of its window "
-		"where this engine shows the black of the movie background",
 	"video_codecs/svq1.mov|4,5|16|a picture of 15 bits: the converter of the display of 4.1.2 and 5.02 adds a pattern of noise to the luma before it cuts the "
 		"colours to 5 bits, where the transfer kernels cut them as they are (one level of a component in 60 percent of the pixels)",
 	"video_codecs/rpza_odd_161x121.mov|*|24|a picture whose width is not a multiple of 4 goes through the picture of the sequence, and the transfer of "
-		"its 15 bit pixels to 24 bits makes a component of 5 bits 8 bits by repeating its top bits, where the original shifts it",
-	"video_codecs/cvid_odd_162x122.mov|*|16|the picture of 164 by 124 is scaled to the track of 162 by 122 and drawn to 16 bits with dithering: the "
-		"last column has the other phase of the pattern (98 pixels of 19764, by at most 9 levels of a component)"
+		"its 15 bit pixels to 24 bits makes a component of 5 bits 8 bits by repeating its top bits, where the original shifts it"
 };
 
 /**

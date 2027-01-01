@@ -277,6 +277,115 @@ public:
 		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 3, 1), kWhite);
 	}
 
+	void test_the_matte_of_a_track_is_read_as_if_its_picture_was_one_row_shorter() {
+		Fixture f;
+		f.compositor.setBox(Common::Rect(0, 0, 1, 4));
+		QuickTimeModern::Layer *layer = f.compositor.newLayer(Common::Rect(1, 4), f.compositor.display().frameFormat());
+		for (int y = 0; y < 4; y++)
+			*(uint32 *)layer->surface().getBasePtr(0, y) = kBlack;
+
+		// the rows of the picture 0, 1, 2 and 3 take the rows 0, 1, 1 and 2 of a matte of four rows
+		QuickTimeModern::Matte matte;
+		matte.bounds = Common::Rect(1, 4);
+		matte.shortRows = true;
+		static const byte alpha[4] = {255, 0, 255, 0};
+		for (int i = 0; i < 4; i++)
+			matte.alpha.push_back(alpha[i]);
+
+		f.compositor.draw(*layer, Common::Rect(1, 4), translation(0, 0), nullptr, &matte, QuickTimeModern::GraphicsMode());
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 0), kBlack);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 1), kWhite);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 2), kWhite);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 3), kBlack);
+	}
+
+	// A layer of 3 by 2 grays, 0, 100 and 200 over 40, 140 and 240
+	static QuickTimeModern::Layer *grayLayer(QuickTimeModern::Compositor &compositor) {
+		QuickTimeModern::Layer *layer = compositor.newLayer(Common::Rect(3, 2), compositor.display().frameFormat());
+		static const byte levels[6] = {0, 100, 200, 40, 140, 240};
+		for (int i = 0; i < 6; i++)
+			*(uint32 *)layer->surface().getBasePtr(i % 3, i / 3) = kBlack | ((uint32)levels[i] << 16) | ((uint32)levels[i] << 8) | levels[i];
+
+		return layer;
+	}
+
+	static QuickTime::Matrix doubleScale() {
+		QuickTime::Matrix matrix;
+		QuickTime::matrixIdentity(matrix);
+		matrix.m[0][0] = 0x20000;
+		matrix.m[1][1] = 0x20000;
+		return matrix;
+	}
+
+	static uint gray(const Graphics::ManagedSurface &surface, int x, int y) { return pixel(surface, x, y) & 0xFF; }
+
+	void test_an_image_drawn_at_twice_its_size_is_smooth_and_in_3_0_mixes_the_diagonal_pair() {
+		Fixture f(QuickTime::kVersion3_0);
+		f.compositor.setBox(Common::Rect(0, 0, 6, 4));
+		QuickTimeModern::Layer *layer = grayLayer(f.compositor);
+		f.compositor.drawImage(*layer, Common::Rect(3, 2), doubleScale(), nullptr, nullptr, QuickTimeModern::GraphicsMode());
+		const Graphics::ManagedSurface &out = f.compositor.surface();
+
+		// the pixel at its place, the mean of it and the next one, the one below and the one on the diagonal
+		TS_ASSERT_EQUALS(gray(out, 0, 0), 0u);
+		TS_ASSERT_EQUALS(gray(out, 1, 0), 50u);
+		TS_ASSERT_EQUALS(gray(out, 0, 1), 20u);
+		TS_ASSERT_EQUALS(gray(out, 1, 1), 70u);
+		TS_ASSERT_EQUALS(gray(out, 3, 1), 170u);
+
+		// the last column and the last row are repeated
+		TS_ASSERT_EQUALS(gray(out, 4, 0), 200u);
+		TS_ASSERT_EQUALS(gray(out, 5, 1), 200u);
+		TS_ASSERT_EQUALS(gray(out, 1, 2), 40u);
+		TS_ASSERT_EQUALS(gray(out, 3, 3), 140u);
+	}
+
+	void test_an_image_drawn_at_twice_its_size_in_4_1_2_mixes_the_four_pixels_around_a_new_one() {
+		Fixture f(QuickTime::kVersion4_12);
+		f.compositor.setBox(Common::Rect(0, 0, 6, 4));
+		QuickTimeModern::Layer *layer = grayLayer(f.compositor);
+		f.compositor.drawImage(*layer, Common::Rect(3, 2), doubleScale(), nullptr, nullptr, QuickTimeModern::GraphicsMode());
+		const Graphics::ManagedSurface &out = f.compositor.surface();
+
+		TS_ASSERT_EQUALS(gray(out, 1, 0), 50u);
+		TS_ASSERT_EQUALS(gray(out, 0, 1), 20u);
+		TS_ASSERT_EQUALS(gray(out, 1, 1), 70u);
+		TS_ASSERT_EQUALS(gray(out, 3, 1), 170u);
+
+		// the border has no pixel beyond it: the pixel is mixed with itself
+		TS_ASSERT_EQUALS(gray(out, 5, 0), 200u);
+		TS_ASSERT_EQUALS(gray(out, 4, 1), 220u);
+		TS_ASSERT_EQUALS(gray(out, 5, 1), 220u);
+		TS_ASSERT_EQUALS(gray(out, 1, 2), 90u);
+		TS_ASSERT_EQUALS(gray(out, 0, 3), 40u);
+	}
+
+	void test_the_draw_that_copies_an_offscreen_picture_does_not_smooth_the_enlargement() {
+		Fixture f(QuickTime::kVersion3_0);
+		f.compositor.setBox(Common::Rect(0, 0, 6, 4));
+		QuickTimeModern::Layer *layer = grayLayer(f.compositor);
+		f.compositor.draw(*layer, Common::Rect(3, 2), doubleScale(), nullptr, nullptr, QuickTimeModern::GraphicsMode());
+		const Graphics::ManagedSurface &out = f.compositor.surface();
+		TS_ASSERT_EQUALS(gray(out, 1, 0), 0u);
+		TS_ASSERT_EQUALS(gray(out, 3, 1), 100u);
+	}
+
+	void test_a_picture_that_is_flipped_takes_the_pixel_before_the_start_of_the_walk() {
+		Fixture f;
+		f.compositor.setBox(Common::Rect(0, 0, 3, 2));
+		QuickTimeModern::Layer *layer = grayLayer(f.compositor);
+		QuickTime::Matrix matrix;
+		QuickTime::matrixIdentity(matrix);
+		matrix.m[0][0] = -0x10000;
+		matrix.m[2][0] = 3 << 16;
+		f.compositor.drawImage(*layer, Common::Rect(3, 2), matrix, nullptr, nullptr, QuickTimeModern::GraphicsMode());
+		const Graphics::ManagedSurface &out = f.compositor.surface();
+		TS_ASSERT_EQUALS(gray(out, 0, 0), 200u);
+		TS_ASSERT_EQUALS(gray(out, 1, 0), 100u);
+		TS_ASSERT_EQUALS(gray(out, 2, 0), 0u);
+		TS_ASSERT_EQUALS(gray(out, 0, 1), 240u);
+	}
+
 	void test_an_indexed_display_starts_with_the_default_colour_table_of_its_depth() {
 		QuickTime::Version version = QuickTime::kVersion4_12;
 		static const uint depths[4] = {1, 2, 4, 8};

@@ -86,8 +86,10 @@ struct TransferOptions {
 	const QuickTime::Region *clip;     // The part of the target that may change, in its coordinates; 0 for all.
 	const Matte *matte;                // The mask that the source is seen through; 0 for none.
 	Common::Point matteOffset;         // Added to the coordinates of a pixel of the source surface to find it in the coordinates of the matte bounds.
+	TransferPath path;                 // Who scales, flips and turns the picture.
+	bool smoothDouble;                 // A picture at exactly twice its size is made smooth, as the converters for raw pictures do.
 
-	TransferOptions() : clip(nullptr), matte(nullptr) {}
+	TransferOptions() : clip(nullptr), matte(nullptr), path(kPathImageCodec), smoothDouble(false) {}
 };
 
 /**

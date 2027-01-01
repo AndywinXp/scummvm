@@ -173,6 +173,16 @@ void Compositor::erase(const Region &area) {
 
 void Compositor::draw(const Layer &source, const Common::Rect &sourceRect, const Matrix &matrix, const Region *clip, const Matte *matte,
 		const GraphicsMode &mode, Layer *destination) {
+	drawThrough(source, sourceRect, matrix, clip, matte, mode, destination, kPathCopyBits);
+}
+
+void Compositor::drawImage(const Layer &source, const Common::Rect &sourceRect, const Matrix &matrix, const Region *clip, const Matte *matte,
+		const GraphicsMode &mode, Layer *destination) {
+	drawThrough(source, sourceRect, matrix, clip, matte, mode, destination, kPathImageCodec);
+}
+
+void Compositor::drawThrough(const Layer &source, const Common::Rect &sourceRect, const Matrix &matrix, const Region *clip, const Matte *matte,
+		const GraphicsMode &mode, Layer *destination, TransferPath path) {
 	Graphics::ManagedSurface &out = destination ? destination->surface() : _surface;
 
 	if (!out.w || !out.h || !source.surface().w || !source.surface().h)
@@ -189,6 +199,8 @@ void Compositor::draw(const Layer &source, const Common::Rect &sourceRect, const
 	TransferOptions options;
 	options.mode = mode;
 	options.matte = matte;
+	options.path = path;
+	options.smoothDouble = path == kPathImageCodec;
 
 	if (clip) {
 		clipped = *clip;

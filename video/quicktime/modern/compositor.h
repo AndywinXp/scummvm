@@ -85,22 +85,44 @@ struct GraphicsMode {
 };
 
 /**
- * The matte of a track: a mask of 8 bit alpha values that the track is seen
- * through, decoded from the compressed matte that the 'matt' atom holds.
- * ImageCodecManager::decodeMatte builds it.
+ * Who draws a picture that is scaled, flipped or turned.
+ *
+ * The image codec of the compression manager has its own converters for these
+ * draws: the picture that is exactly twice as large is made smooth, the other
+ * scales step through the source, a turned one is mapped pixel by pixel. What
+ * has no converter, and the draws that QuickDraw makes itself, step through the
+ * source as CopyBits does.
+ */
+enum TransferPath {
+	kPathImageCodec,  // The picture of a decompression sequence, and the images that a sprite world draws.
+	kPathCopyBits     // A picture that a handler copies from an offscreen picture.
+};
+
+/**
+ * A mask of 8 bit alpha values that a picture is seen through: the matte of a
+ * track, decoded from the compressed matte that the 'matt' atom holds, or the
+ * mask of the pixels of a text. ImageCodecManager::decodeMatte builds the
+ * first.
  */
 class Matte {
 public:
-	Matte() {}
+	Matte() : shortRows(false) {}
 
-	/** The area that the mask covers, in the coordinates of the track. */
+	/** The area that the mask covers, in the coordinates of the picture. */
 	Common::Rect bounds;
 
 	/**
 	 * One byte for each pixel of the bounds, rows from the top: 255 shows the
-	 * track, 0 hides it.
+	 * picture, 0 hides it.
 	 */
 	Common::Array<byte> alpha;
+
+	/**
+	 * Whether the matte of a track is read as if its picture had one row less
+	 * than it has: the row of the matte that a row of the picture gets is the one
+	 * that a stretch from the height less one to the height gives.
+	 */
+	bool shortRows;
 
 	bool isEmpty() const { return alpha.empty(); }
 };
@@ -280,12 +302,25 @@ public:
 		const GraphicsMode &mode, Layer *destination = nullptr);
 
 	/**
+	 * Draw a picture as the image codec of the original does.
+	 *
+	 * The same as draw(), except for the way that a picture is scaled, flipped
+	 * or turned: a picture drawn at exactly twice its size is smooth, a turned
+	 * one is mapped pixel by pixel, as the converters of the codec do. draw()
+	 * scales as CopyBits does.
+	 */
+	void drawImage(const Layer &source, const Common::Rect &sourceRect, const QuickTime::Matrix &matrix, const QuickTime::Region *clip, const Matte *matte,
+		const GraphicsMode &mode, Layer *destination = nullptr);
+
+	/**
 	 * Copy the composite into the movie surface through the region with
 	 * kModeDitherCopy, the way a movie shows what its tracks drew together.
 	 */
 	void flushComposite(const QuickTime::Region &mask);
 
 private:
+	void drawThrough(const Layer &source, const Common::Rect &sourceRect, const QuickTime::Matrix &matrix, const QuickTime::Region *clip, const Matte *matte,
+		const GraphicsMode &mode, Layer *destination, TransferPath path);
 	void fillSurface(Graphics::ManagedSurface &surface);
 	void eraseSurface(Graphics::ManagedSurface &surface, const QuickTime::Region &area, int originX, int originY);
 

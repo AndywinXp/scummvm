@@ -135,10 +135,16 @@ ComponentResult ModernMovie::assemble() {
 
 		if (!trackInfo.matte.empty()) {
 			Matte *matte = new Matte();
-			if (_runtime.icm().decodeMatte(trackInfo.matte, *matte) == kNoErr)
+			if (_runtime.icm().decodeMatte(trackInfo.matte, *matte) == kNoErr) {
+				// the picture of the matte holds its light, and the track shows where it is dark
+				for (uint k = 0; k < matte->alpha.size(); k++)
+					matte->alpha[k] = (byte)(255 - matte->alpha[k]);
+
+				matte->shortRows = true;
 				track->setMatte(matte);
-			else
+			} else {
 				delete matte;
+			}
 		}
 
 		ComponentResult error = track->media().openData(manager, _dataRef, _runtime.options().dataRefs);
@@ -197,24 +203,25 @@ ComponentResult ModernMovie::assemble() {
 }
 
 void ModernMovie::setBackground() {
+	// What no track covers is white, the colour that the window of a movie is erased with
 	const DisplayModel &display = _runtime.options().display;
 	if (!display.isIndexed()) {
-		_compositor->setBackground(display.frameFormat().RGBToColor(0, 0, 0));
+		_compositor->setBackground(display.frameFormat().RGBToColor(255, 255, 255));
 		return;
 	}
 
-	// The darkest colour of the palette
-	uint darkest = 0;
-	uint lowest = 0xFFFFFF;
+	const byte *palette = _compositor->palette();
+	uint lightest = 0;
+	int highest = -1;
 	for (uint i = 0; i < display.paletteSize(); i++) {
-		const uint level = display.palette[i * 3] + display.palette[i * 3 + 1] + display.palette[i * 3 + 2];
-		if (level < lowest) {
-			lowest = level;
-			darkest = i;
+		const int level = palette[i * 3] + palette[i * 3 + 1] + palette[i * 3 + 2];
+		if (level > highest) {
+			highest = level;
+			lightest = i;
 		}
 	}
 
-	_compositor->setBackground(darkest);
+	_compositor->setBackground(lightest);
 }
 
 void ModernMovie::recomputeDuration() {
