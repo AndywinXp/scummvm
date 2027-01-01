@@ -27,7 +27,14 @@
 
 #include "video/quicktime/types.h"
 
+namespace QuickTime {
+class AtomContainer;
+}
+
 namespace QuickTimeModern {
+
+class ModernTrack;
+struct WiredNumberRules;
 
 /** A time as the actions take it: a value in a time scale. */
 struct ControllerTime {
@@ -72,6 +79,53 @@ struct ControllerRestart {
 	QuickTime::Fixed rate;           // The rate to start with; 0 for the rate that the movie had.
 
 	ControllerRestart() : startTime(0), rate(0) {}
+};
+
+/**
+ * The parameter of the actions that run the wired actions of an event: all the actions of the event
+ * (one that has them as children) or one action. The track and the object are the ones that the
+ * actions are for when they name none.
+ */
+struct ControllerActionEvent {
+	const QuickTime::AtomContainer *container;
+	uint32 atom;
+	ModernTrack *track;
+	int32 objectId;
+
+	ControllerActionEvent() : container(nullptr), atom(0), track(nullptr), objectId(0) {}
+};
+
+/** The parameter of the action that runs the actions that are the children of an atom. */
+struct ControllerPerformActionList {
+	const QuickTime::AtomContainer *container;
+	uint32 actionList;
+
+	ControllerPerformActionList() : container(nullptr), actionList(0) {}
+};
+
+/** The parameter of the action that works an expression out. */
+struct ControllerEvaluateExpression {
+	const QuickTime::AtomContainer *container;
+	uint32 expression;
+	float *outValue;
+
+	ControllerEvaluateExpression() : container(nullptr), expression(0), outValue(nullptr) {}
+};
+
+/**
+ * The parameter of the action that reads a parameter of an action atom as a type of value: the
+ * types are the numbers 1 (a byte), 2 (a 16 bit number), 3 (a 32 bit number), 7 (a Pascal string of
+ * 256 bytes), 8 (a float), 12 (a 16.16 number) and 13 (an 8.8 number).
+ */
+struct ControllerFetchParameter {
+	const QuickTime::AtomContainer *container;
+	uint32 parentAtom;
+	int32 parameterId;
+	int32 valueType;
+	const WiredNumberRules *rules;   // The flags that are allowed and the values that go with them; 0 for none.
+	void *outValue;
+
+	ControllerFetchParameter() : container(nullptr), parentAtom(0), parameterId(0), valueType(0), rules(nullptr), outValue(nullptr) {}
 };
 
 /** The parameters of the call by selector that does an action. */

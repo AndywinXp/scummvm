@@ -360,6 +360,8 @@ private:
 	void goToTime(const ControllerTime &time);
 	void step(int16 steps);
 	void setSelection(const ControllerTime &time, bool begin);
+	void runWiredEvent(int16 action, const ControllerActionEvent *event);
+	void runWiredRequest(int16 action, void *parameter);
 	void getPlayableRange(QuickTime::TimeValue &start, QuickTime::TimeValue &end) const;
 	void applyActiveSegment();
 	void setLooping(bool looping, bool palindrome);

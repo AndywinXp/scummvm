@@ -52,7 +52,7 @@ public:
 
 ModernRuntime::ModernRuntime(Version version, const Options &options) : Runtime(version, options), _clock(options.timeSource),
 		_capabilities(ModernCapabilities::forVersion(version)), _components(new QuickTimeModern::ComponentManager(_version)), _systemClock(nullptr),
-		_soundClock(nullptr), _taskCursor(0), _error(0), _stickyError(0), _errorProc(nullptr), _errorRefCon(nullptr) {
+		_soundClock(nullptr), _taskCursor(0), _error(0), _stickyError(0), _errorProc(nullptr), _errorRefCon(nullptr), _wiredHost(nullptr) {
 	if (!_clock) {
 		_ownClock.reset(new HostClock());
 		_clock = _ownClock.get();

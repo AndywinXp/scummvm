@@ -37,6 +37,7 @@
 namespace QuickTimeModern {
 
 class ModernMovie;
+class WiredHost;
 
 /**
  * The runtime of QuickTime 3.0, 4.1.2 and 5.02: the one object that a host
@@ -148,6 +149,15 @@ public:
 	 */
 	ModernMovie *movieAt(uint index) const { return index < _movies.size() ? _movies[index] : nullptr; }
 
+	/**
+	 * What the actions of the movies that leave the movie (opening a URL, a line of status or
+	 * of debugging) are handed to. The host owns it and keeps it for as long as the runtime has movies
+	 * that run wired actions; with none, those actions do nothing. A movie takes the host when its
+	 * engine of wired actions is made.
+	 */
+	void setWiredHost(WiredHost *host) { _wiredHost = host; }
+	WiredHost *wiredHost() const { return _wiredHost; }
+
 private:
 	void registerBuiltIns();
 
@@ -176,6 +186,7 @@ private:
 	int32 _stickyError;
 	ErrorProc _errorProc;
 	void *_errorRefCon;
+	WiredHost *_wiredHost;
 };
 
 /**

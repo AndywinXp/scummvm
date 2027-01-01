@@ -77,11 +77,12 @@ ModernMovie::ModernMovie(ModernRuntime &runtime, const Common::SharedPtr<MovieIn
 
 ModernMovie::~ModernMovie() {
 	// The actions go first: they act on the controller, the player and the tracks
-	_wired.reset();
+	enableWiredActions(false);
 
 	// The player and what it reads go before the tracks that it reads from
 	_controller.reset();
 	_standardController = nullptr;
+	_hiddenController.reset();
 	_vr.reset();
 
 	_loop.release(*this);
@@ -1240,140 +1241,170 @@ uint32 ModernMovie::runTask(uint32 taskFlags) {
 	if (_active && _timeBase) {
 		processDeferredEdits();
 
-		TimeValue movieTime = getCurrentTime();
-		rememberTaskTime(movieTime);
-		if (movieTime > _duration)
-			movieTime = _duration;
+		TimeValue movieTime = 0;
+		uint32 flagsIn = 0;
+		taskTimeAndFlags(taskFlags, movieTime, flagsIn);
 
-		// The task of the tracks knows that the movie is at the end of its segment and that
-		// somebody waits for the drawing
-		const TimeValue segmentEnd = _activeStart < 0 ? _duration : _activeEnd;
-		uint32 flagsIn = taskFlags | (movieTime < segmentEnd ? 0 : kTaskAtEnd);
-		if (_drawingCompleteProc)
-			flagsIn |= kTaskVisible;
-
-		// The tracks that move by themselves are first
-		for (uint i = 0; i < _activeTracks.size() && _activeTracks[i]->matrixDirty(); i++) {
-			uint32 ignored = 0;
-			_activeTracks[i]->handler()->task(flagsIn, movieTime, ignored);
+		// The tracks that move by themselves are first; a track that has idle actions to run says so
+		bool idleActionsPending = false;
+		uint selfMoving = 0;
+		while (selfMoving < _activeTracks.size() && _activeTracks[selfMoving]->matrixDirty()) {
+			uint32 trackResult = 0;
+			_activeTracks[selfMoving]->handler()->task(flagsIn, movieTime, trackResult);
+			idleActionsPending = idleActionsPending || (trackResult & kResultActions) != 0;
+			selfMoving++;
 		}
 
-		bool displayStateChanged = _trackEvaluationDirty;
-		_uncovered.clear();
-		evaluateTracks(movieTime);
-
-		if (_activationChangesPending && !screenLock) {
-			displayStateChanged = true;
-			handleActivationChanges();
-		}
-
-		bool direct = _hasActiveVisualMedia;
-		Common::Rect dirtyRect;
-
-		if (_hasActiveVisualMedia) {
-			const Common::Rect movieBounds = _hasCompositeArea ? _compositeArea.bounds() : _movieBox;
-
-			if (_regionInvalidated || displayStateChanged) {
-				dirtyRect = movieBounds;
-				direct = false;
-			} else {
-				// A track that is drawn through the composite and has a frame due makes the whole
-				// composite area draw again
-				for (uint i = 0; i < _activeTracks.size(); i++) {
-					ModernTrack *track = _activeTracks[i];
-					if (!track->needsComposite() || !track->width() || !track->height())
+		// From 4.1.2 a task that is asked to skip the actions does no more than that
+		const bool skipRest = _runtime.version() >= kVersion4_12 && (taskFlags & kMovieTaskSkipActions);
+		if (!skipRest) {
+			// The idle actions that the tracks queued run before the tracks are looked at, unless the movie is a
+			// movie of a track: each track that has actions is asked whether it has some, without drawing
+			if (_wired && _runtime.version() >= kVersion4_12 && !(taskFlags & kMovieTaskChildMovie)) {
+				bool actionsRan = false;
+				for (uint i = 0; i < _tracks.size(); i++) {
+					MediaHandler *handler = _tracks[i]->handler();
+					if (!handler || !handler->hasCharacteristic(MKTAG('a', 'c', 't', 'n')))
 						continue;
 
-					uint32 dirtyFlags = 0;
-					track->handler()->task(flagsIn | kTaskReportOnly | kTaskVisible, movieTime, dirtyFlags);
-
-					const Common::Rect trackBounds = track->visibleRegion().bounds();
-					if ((dirtyFlags & kResultDue) || (!dirtyRect.isEmpty() && dirtyRect.intersects(trackBounds))) {
-						direct = false;
-						dirtyRect = movieBounds;
-						break;
+					uint32 trackResult = 0;
+					handler->task(flagsIn | kTaskNoDraw | kTaskReportOnly, movieTime, trackResult);
+					if (trackResult & kResultActions) {
+						handler->doIdleActions();
+						actionsRan = true;
 					}
 				}
+
+				// The actions may have moved the movie
+				if (actionsRan)
+					taskTimeAndFlags(taskFlags, movieTime, flagsIn);
 			}
 
-			// The area of the pictures that hide nothing starts again from the background
-			if (!direct && _hasCompositeArea) {
-				Region area = _compositeArea;
-				area.intersectRect(dirtyRect);
+			bool displayStateChanged = _trackEvaluationDirty;
+			_uncovered.clear();
+			evaluateTracks(movieTime);
 
-				// A picture seen through a matte is drawn with QuickDraw, which erases what is under it as well
-				bool matted = false;
-				for (uint i = 0; i < _activeTracks.size(); i++)
-					matted = matted || (_activeTracks[i]->needsComposite() && _activeTracks[i]->matte());
-
-				eraseRegion(area, matted);
+			if (_activationChangesPending && !screenLock) {
+				displayStateChanged = true;
+				handleActivationChanges();
 			}
-		} else {
-			direct = false;
-		}
 
-		if (displayStateChanged && !direct) {
+			bool direct = _hasActiveVisualMedia;
+			Common::Rect dirtyRect;
+
+			if (_hasActiveVisualMedia) {
+				const Common::Rect movieBounds = _hasCompositeArea ? _compositeArea.bounds() : _movieBox;
+
+				if (_regionInvalidated || displayStateChanged) {
+					dirtyRect = movieBounds;
+					direct = false;
+				} else {
+					// A track that is drawn through the composite and has a frame due makes the whole
+					// composite area draw again
+					for (uint i = 0; i < _activeTracks.size(); i++) {
+						ModernTrack *track = _activeTracks[i];
+						if (!track->needsComposite() || !track->width() || !track->height())
+							continue;
+
+						uint32 dirtyFlags = 0;
+						track->handler()->task(flagsIn | kTaskReportOnly | kTaskVisible, movieTime, dirtyFlags);
+
+						const Common::Rect trackBounds = track->visibleRegion().bounds();
+						if ((dirtyFlags & kResultDue) || (!dirtyRect.isEmpty() && dirtyRect.intersects(trackBounds))) {
+							direct = false;
+							dirtyRect = movieBounds;
+							break;
+						}
+					}
+				}
+
+				// The area of the pictures that hide nothing starts again from the background
+				if (!direct && _hasCompositeArea) {
+					Region area = _compositeArea;
+					area.intersectRect(dirtyRect);
+
+					// A picture seen through a matte is drawn with QuickDraw, which erases what is under it as well
+					bool matted = false;
+					for (uint i = 0; i < _activeTracks.size(); i++)
+						matted = matted || (_activeTracks[i]->needsComposite() && _activeTracks[i]->matte());
+
+					eraseRegion(area, matted);
+				}
+			} else {
+				direct = false;
+			}
+
+			if (displayStateChanged && !direct) {
+				for (uint i = 0; i < _activeTracks.size(); i++) {
+					ModernTrack *track = _activeTracks[i];
+					if (track->width() && track->height())
+						track->applyDisplayState(track->displayStateDirty(), displayStateChanged);
+				}
+
+				displayStateChanged = false;
+			}
+
 			for (uint i = 0; i < _activeTracks.size(); i++) {
 				ModernTrack *track = _activeTracks[i];
-				if (track->width() && track->height())
-					track->applyDisplayState(track->displayStateDirty(), displayStateChanged);
-			}
+				MediaHandler *handler = track->handler();
+				bool taskTrack = true;
 
-			displayStateChanged = false;
-		}
-
-		for (uint i = 0; i < _activeTracks.size(); i++) {
-			ModernTrack *track = _activeTracks[i];
-			MediaHandler *handler = track->handler();
-			bool taskTrack = true;
-
-			if (track->width() && track->height()) {
-				if (!screenLock || handler->hasCharacteristic(kAudioCharacteristic)) {
-					const bool update = track->displayStateDirty() || displayStateChanged;
-					if (update && direct)
+				if (track->width() && track->height()) {
+					if (!screenLock || handler->hasCharacteristic(kAudioCharacteristic)) {
+						const bool update = track->displayStateDirty() || displayStateChanged;
+						if (update && direct)
+							taskTrack = false;
+						else if (update)
+							track->applyDisplayState(track->displayStateDirty(), displayStateChanged);
+					} else {
 						taskTrack = false;
-					else if (update)
-						track->applyDisplayState(track->displayStateDirty(), displayStateChanged);
-				} else {
-					taskTrack = false;
+					}
 				}
-			}
 
-			if (!taskTrack)
-				continue;
+				if (!taskTrack)
+					continue;
 
-			uint32 trackFlags = flagsIn;
-			if (track->boundsDirty() && _rate == 0)
-				trackFlags |= kTaskForce;
-
-			const bool inComposite = track->needsComposite();
-			if (inComposite) {
-				trackFlags |= kTaskVisible;
-				if (drewVisualFrame || (!dirtyRect.isEmpty() && dirtyRect.intersects(track->visibleRegion().bounds())))
+				uint32 trackFlags = flagsIn;
+				if (track->boundsDirty() && _rate == 0)
 					trackFlags |= kTaskForce;
+
+				const bool inComposite = track->needsComposite();
+				if (inComposite) {
+					trackFlags |= kTaskVisible;
+					if (drewVisualFrame || (!dirtyRect.isEmpty() && dirtyRect.intersects(track->visibleRegion().bounds())))
+						trackFlags |= kTaskForce;
+				}
+
+				uint32 handlerFlags = 0;
+				handler->task(trackFlags, movieTime, handlerFlags);
+
+				if (handlerFlags & kResultDrew) {
+					drewFrame = true;
+					if (inComposite)
+						drewVisualFrame = true;
+				} else if (!track->usesComposite() && track->hasVisibleRegion() && (trackFlags & kTaskForce) && !_screenLocked &&
+						!(_runtime.version() >= kVersion5_02 && (handlerFlags & kResultOutside))) {
+					// The track was asked to draw and shows nothing: its area shows the background
+					eraseRegion(track->visibleRegion());
+				}
+
+				result |= handlerFlags & (kResultDrew | kResultDue);
+				idleActionsPending = idleActionsPending || (handlerFlags & kResultActions) != 0;
+				track->setBoundsDirty(false);
 			}
 
-			uint32 handlerFlags = 0;
-			handler->task(trackFlags, movieTime, handlerFlags);
+			if (_drawingCompleteProc && (drewFrame || (_drawingCompleteFlags & 1)))
+				_drawingCompleteProc(*this, _drawingCompleteRefCon);
 
-			if (handlerFlags & kResultDrew) {
-				drewFrame = true;
-				if (inComposite)
-					drewVisualFrame = true;
-			} else if (!track->usesComposite() && track->hasVisibleRegion() && (trackFlags & kTaskForce) && !_screenLocked &&
-					!(_runtime.version() >= kVersion5_02 && (handlerFlags & kResultOutside))) {
-				// The track was asked to draw and shows nothing: its area shows the background
-				eraseRegion(track->visibleRegion());
+			_regionInvalidated = false;
+
+			// The idle actions that the tracks queued while they were tasked run now, for the tracks that
+			// are not driven by their own matrix
+			if (idleActionsPending && _runtime.version() >= kVersion4_12) {
+				for (uint i = selfMoving; i < _activeTracks.size(); i++)
+					_activeTracks[i]->handler()->doIdleActions();
 			}
-
-			result |= handlerFlags & (kResultDrew | kResultDue);
-			track->setBoundsDirty(false);
 		}
-
-		if (_drawingCompleteProc && (drewFrame || (_drawingCompleteFlags & 1)))
-			_drawingCompleteProc(*this, _drawingCompleteRefCon);
-
-		_regionInvalidated = false;
 
 		_loop.handleEnd(*this);
 
@@ -1384,6 +1415,20 @@ uint32 ModernMovie::runTask(uint32 taskFlags) {
 
 	_inTask = false;
 	return result;
+}
+
+void ModernMovie::taskTimeAndFlags(uint32 taskFlags, TimeValue &movieTime, uint32 &flagsIn) {
+	movieTime = getCurrentTime();
+	rememberTaskTime(movieTime);
+	if (movieTime > _duration)
+		movieTime = _duration;
+
+	// The task of the tracks knows that the movie is at the end of its segment and that
+	// somebody waits for the drawing
+	const TimeValue segmentEnd = _activeStart < 0 ? _duration : _activeEnd;
+	flagsIn = taskFlags | (movieTime < segmentEnd ? 0 : kTaskAtEnd);
+	if (_drawingCompleteProc)
+		flagsIn |= kTaskVisible;
 }
 
 void ModernMovie::updateMovie() {
@@ -1665,7 +1710,9 @@ void ModernMovie::setControllerVisible(bool visible) {
 		if (!visible)
 			return;
 
-		_standardController = new StandardController(*this);
+		// The controller that the wired actions use takes the place of a new one, so that the movie has one
+		// controller whose state they and the host share
+		_standardController = _hiddenController ? _hiddenController.release() : new StandardController(*this);
 		_controller.reset(_standardController);
 		_controller->setPopupInSurface(_popupInSurface);
 
@@ -1748,12 +1795,38 @@ QuickTimeVr::Player *ModernMovie::vr() {
 
 void ModernMovie::enableWiredActions(bool enable) {
 	if (!enable) {
+		// The handlers stop sending their events before the engine is gone
+		if (_wired)
+			attachWiredSinks(nullptr);
+
 		_wired.reset();
 		return;
 	}
 
-	if (!_wired)
-		_wired.reset(new WiredEngine(*this, nullptr));
+	if (_wired)
+		return;
+
+	_wired.reset(new WiredEngine(*this, _runtime.wiredHost()));
+	attachWiredSinks(_wired.get());
+}
+
+void ModernMovie::attachWiredSinks(WiredEventSink *sink) {
+	// The tracks that are enabled and carry actions send their events to the engine
+	for (uint i = 0; i < _tracks.size(); i++) {
+		MediaHandler *handler = _tracks[i]->handler();
+		if (handler && (!sink || _tracks[i]->enabled()) && handler->hasCharacteristic(MKTAG('a', 'c', 't', 'n')))
+			handler->setWiredSink(sink);
+	}
+}
+
+StandardController *ModernMovie::wiredController() {
+	if (_standardController)
+		return _standardController;
+
+	if (!_hiddenController)
+		_hiddenController.reset(new StandardController(*this));
+
+	return _hiddenController.get();
 }
 
 } // End of namespace QuickTimeModern

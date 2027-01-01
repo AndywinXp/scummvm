@@ -152,6 +152,15 @@ public:
 	 */
 	int spriteIndexOf(int32 spriteId) const;
 
+	/**
+	 * The name of a sprite, a Pascal string that the sprite has in the key sample; empty when it has
+	 * none.
+	 *
+	 * @param name  Receives the string, 256 bytes; it is not touched for a sprite that the track does not have.
+	 * @return kNoErr, or kParamErr for no sprite or a name that does not fit
+	 */
+	QuickTime::ComponentResult spriteName(int32 spriteId, byte *name) const;
+
 	// The properties of a sprite. The answer is kInvalidSpriteId for a sprite that the track does
 	// not have.
 

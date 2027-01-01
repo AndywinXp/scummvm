@@ -25,6 +25,7 @@
 
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/runtime.h"
+#include "video/quicktime/modern/wired.h"
 
 namespace QuickTimeModern {
 
@@ -252,13 +253,18 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 		}
 
 		break;
+	case kActionExecuteAllActionsForQTEvent:
+	case kActionExecuteOneActionForQTEvent:
+		runWiredEvent(action, static_cast<const ControllerActionEvent *>(parameter));
+		break;
 	case kActionPerformActionList:
 	case kActionEvaluateExpression:
 	case kActionFetchParameterAs:
-		// The movies that these are for have action lists and expressions; the controller does not
-		// run them
-		if (_version >= kVersion4_12)
+		// A movie that has no engine of wired actions has nothing to run them with
+		if (_version >= kVersion4_12) {
+			runWiredRequest(action, parameter);
 			handled = 1;
+		}
 
 		break;
 	case kActionRestartAtTime:
@@ -299,6 +305,83 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 		updatePlayState();
 
 	return handled;
+}
+
+void StandardController::runWiredEvent(int16 action, const ControllerActionEvent *event) {
+	WiredEngine *engine = _movie->wired();
+	if (!engine || !event || !event->container)
+		return;
+
+	WiredActionList list;
+	list.container = event->container;
+	list.parent = event->atom;
+
+	WiredTarget target;
+	target.track = event->track;
+	target.objectId = event->objectId;
+
+	if (action == kActionExecuteAllActionsForQTEvent) {
+		engine->runActions(list, target, nullptr);
+		return;
+	}
+
+	WiredContext context(*engine, nullptr, target);
+	engine->runAction(context, list, event->atom);
+}
+
+void StandardController::runWiredRequest(int16 action, void *parameter) {
+	WiredEngine *engine = _movie->wired();
+	if (!engine || !parameter)
+		return;
+
+	WiredContext context(*engine, nullptr, WiredTarget());
+	WiredActionList list;
+
+	if (action == kActionPerformActionList) {
+		const ControllerPerformActionList *request = static_cast<const ControllerPerformActionList *>(parameter);
+		list.container = request->container;
+		list.parent = request->actionList;
+		engine->runActions(list, WiredTarget(), nullptr);
+	} else if (action == kActionEvaluateExpression) {
+		const ControllerEvaluateExpression *request = static_cast<const ControllerEvaluateExpression *>(parameter);
+		list.container = request->container;
+		if (list.container && request->outValue)
+			context.evaluate(list, request->expression, *request->outValue);
+	} else {
+		const ControllerFetchParameter *request = static_cast<const ControllerFetchParameter *>(parameter);
+		list.container = request->container;
+		list.parent = request->parentAtom;
+		if (!list.container || !request->outValue)
+			return;
+
+		WiredParameters parameters(context, list, request->parentAtom);
+		const uint index = (uint)request->parameterId;
+		switch (request->valueType) {
+		case 1:
+			parameters.readByte(index, *static_cast<byte *>(request->outValue), request->rules);
+			break;
+		case 2:
+			parameters.readShort(index, *static_cast<int16 *>(request->outValue), request->rules);
+			break;
+		case 3:
+			parameters.readLong(index, *static_cast<int32 *>(request->outValue), request->rules);
+			break;
+		case 7:
+			parameters.readPascalString(index, static_cast<byte *>(request->outValue));
+			break;
+		case 8:
+			parameters.readFloat(index, *static_cast<float *>(request->outValue), request->rules);
+			break;
+		case 12:
+			parameters.readFixed(index, *static_cast<Fixed *>(request->outValue), request->rules);
+			break;
+		case 13:
+			parameters.readFixed88(index, *static_cast<int32 *>(request->outValue), request->rules);
+			break;
+		default:
+			break;
+		}
+	}
 }
 
 void StandardController::getPlayableRange(TimeValue &start, TimeValue &end) const {

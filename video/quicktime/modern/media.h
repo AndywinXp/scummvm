@@ -77,7 +77,8 @@ enum MediaTaskFlag {
 	kTaskReportOnly = 0x0020,   // Draw nothing; say whether a frame is due (kResultDue).
 	kTaskVisible = 0x0040,      // The track is not covered by opaque tracks: its pictures matter.
 	kTaskSkipActions = 0x0200,  // 4.1.2: the movie has no idle actions to run.
-	kTaskScreenLocked = 0x0400  // 4.1.2: nothing may be drawn to the screen.
+	kTaskScreenLocked = 0x0400, // 4.1.2: nothing may be drawn to the screen.
+	kTaskNoDraw = 0x0800        // 4.1.2: bring the samples and their events up to date and draw nothing: the movie asks for the idle actions.
 };
 
 enum MediaTaskResult {

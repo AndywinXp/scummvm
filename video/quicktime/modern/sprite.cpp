@@ -551,6 +551,22 @@ int SpriteMediaHandler::spriteIndexOf(int32 spriteId) const {
 	return -1;
 }
 
+ComponentResult SpriteMediaHandler::spriteName(int32 spriteId, byte *name) const {
+	if (!spriteId || !name)
+		return kParamErr;
+
+	if (!findRecord(spriteId))
+		return kNoErr;
+
+	name[0] = 0;
+	const AtomContainer::Atom sprite = _key.findChildById(0, SpriteFormat::kTagSprite, spriteId);
+	const AtomContainer::Atom atom = _key.findChild(sprite, MKTAG('n', 'a', 'm', 'e'), 1);
+	if (!atom)
+		return kNoErr;
+
+	return _key.copyData(atom, name, 256, true) < 0 ? (ComponentResult)kParamErr : (ComponentResult)kNoErr;
+}
+
 ComponentResult SpriteMediaHandler::spriteMatrix(int32 spriteId, Matrix &matrix) const {
 	const SpriteRecord *record = findRecord(spriteId);
 	if (!record)

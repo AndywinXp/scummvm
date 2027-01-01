@@ -37,6 +37,7 @@ namespace QuickTimeModern {
 class ModernRuntime;
 class VrSupport;
 class WiredEngine;
+class WiredEventSink;
 
 /**
  * The play hints of SetMoviePlayHints (Movies.h of the SDK); the movie hands
@@ -62,7 +63,8 @@ enum PlayHint {
  */
 enum MovieTaskFlag {
 	kMovieTaskSkipActions = 0x0200,
-	kMovieTaskScreenLocked = 0x0400
+	kMovieTaskScreenLocked = 0x0400,
+	kMovieTaskChildMovie = 0x1000   // A movie that plays in a track of another one: it does not run the idle actions first.
 };
 
 /**
@@ -377,9 +379,20 @@ public:
 
 	/**
 	 * Make the engine of the wired actions, or take it away. A movie has none until the
-	 * host asks for one.
+	 * host asks for one. The engine takes the host of the actions that leave the movie from
+	 * the runtime (ModernRuntime::setWiredHost), and the media handlers of the tracks that
+	 * have actions are told to send their events to it.
 	 */
 	void enableWiredActions(bool enable);
+
+	/**
+	 * The controller that the actions of the movie that control it (the rate, the time, the
+	 * selection, the volume) go through. A movie that has the standard controller uses it; a movie
+	 * that has none, or has the controller of a QuickTime VR movie, gets a standard controller that
+	 * is never shown, which the movie hands over to the host when it shows the controller
+	 * (setControllerVisible()).
+	 */
+	StandardController *wiredController();
 
 	// The toolbox calls beyond the Movie interface
 
@@ -554,6 +567,8 @@ private:
 	void forgetTaskTime() { _taskTimeKnown = false; }
 	void timeChanged(bool fromCallBack);
 	void armCallBacks();
+	void taskTimeAndFlags(uint32 taskFlags, QuickTime::TimeValue &movieTime, uint32 &flagsIn);
+	void attachWiredSinks(WiredEventSink *sink);
 	void recomputeDuration();
 	void processDeferredEdits();
 	QuickTime::ComponentResult activate(bool active);
@@ -582,6 +597,7 @@ private:
 	bool _manageCursor;                        // The VR player sets the cursor of the system itself.
 	bool _popupInSurface;                      // The controller draws the slider of the volume into the picture.
 	StandardController *_standardController;   // The controller when it is the standard one, otherwise 0.
+	Common::ScopedPtr<StandardController> _hiddenController;   // The controller that the actions use when the movie has no standard one; never shown.
 	Common::ScopedPtr<VrSupport> _vr;          // What a QuickTime VR movie adds to the movie: the player and its glue.
 	Common::ScopedPtr<WiredEngine> _wired;     // Runs the wired actions; 0 until they are enabled.
 	Common::Array<ModernTrack *> _tracks;      // Owned, in file order.
