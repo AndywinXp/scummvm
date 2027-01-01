@@ -28,12 +28,10 @@
 #include "video/quicktime/common/atoms.h"
 #include "video/quicktime/types.h"
 
-namespace Audio {
-class Codec;
-}
-
 namespace QuickTimeModern {
 
+class Mp3Decoder;
+class Qdm2Codec;
 class QdmcDecoder;
 class PureVoiceDecoder;
 class MaceDecoder;
@@ -55,6 +53,8 @@ enum SoundFormat {
 	kSoundFormatQdm2 = MKTAG('Q', 'D', 'M', '2'),   // QDesign Music 2.
 	kSoundFormatQdmc = MKTAG('Q', 'D', 'M', 'C'),   // QDesign Music, the first version.
 	kSoundFormatQclp = MKTAG('Q', 'c', 'l', 'p'),   // Qualcomm PureVoice.
+	kSoundFormatMp3 = MKTAG('m', 's', 0, 0x55),     // MPEG audio Layer III, the Windows format 0x55.
+	kSoundFormatMp3Dot = MKTAG('.', 'm', 'p', '3'), // The same, as the files of other makers call it.
 	kSoundFormatMsAdpcm = MKTAG('m', 's', 0, 0x02),  // Microsoft ADPCM, the blocks of a Windows sound.
 	kSoundFormatImaWav = MKTAG('m', 's', 0, 0x11)    // IMA ADPCM in the blocks of a Windows sound.
 };
@@ -77,9 +77,11 @@ struct SoundLayout {
 	uint32 rate16;             // The sample rate, 16.16.
 	uint32 framesPerPacket;
 	uint32 packetBytes;        // The bytes of a packet of every channel.
+	bool variablePackets;      // The samples of the tables are packets of any size, each of framesPerPacket frames.
+	bool grouped;              // A sample of the tables is a group of packets, with a duration in frames.
 	Common::Array<byte> extraData;  // What the description keeps for the decoder of the format (the 'wave' extension), if it needs it.
 
-	SoundLayout() : format(0), channels(0), sampleBits(0), rate16(0), framesPerPacket(1), packetBytes(0) {}
+	SoundLayout() : format(0), channels(0), sampleBits(0), rate16(0), framesPerPacket(1), packetBytes(0), variablePackets(false), grouped(false) {}
 
 	/**
 	 * Read the layout of a sound description.
@@ -99,6 +101,9 @@ struct SoundLayout {
 	 * Whether the format is MACE, 3:1 or 6:1, which expands to 8 bit samples.
 	 */
 	bool isMace() const { return format == kSoundFormatMace3 || format == kSoundFormatMace6; }
+
+	/** Whether the format is MPEG audio. */
+	bool isMp3() const { return format == kSoundFormatMp3 || format == kSoundFormatMp3Dot; }
 
 	/**
 	 * The size of the samples that decoding gives: 8 for the 8 bit formats,
@@ -150,6 +155,15 @@ public:
 	 */
 	void decode(const byte *data, uint32 frames, Common::Array<int16> &out);
 
+	/**
+	 * Decode samples that are packets of any size, one after the other (the layout says
+	 * variablePackets).
+	 *
+	 * @param size  The bytes of the packets.
+	 * @param out   Receives the frames that the bytes complete after what it holds.
+	 */
+	void decodePackets(const byte *data, uint32 size, Common::Array<int16> &out);
+
 private:
 	struct ChannelState {
 		int32 predictor;
@@ -159,14 +173,16 @@ private:
 	SoundLayout _layout;
 	uint32 _callFrames;
 	ChannelState _ima[2];
-	Common::SharedPtr<Audio::Codec> _codec;  // The decoder of a format that has one of its own; it keeps its state between the calls.
+	Common::SharedPtr<Qdm2Codec> _qdm2;
+	Common::SharedPtr<Mp3Decoder> _mp3;
 	Common::SharedPtr<QdmcDecoder> _qdmc;
 	Common::SharedPtr<PureVoiceDecoder> _pureVoice;
 	Common::SharedPtr<MaceDecoder> _mace;
 
 	void decodeIma4(const byte *data, uint32 packets, Common::Array<int16> &out);
 	void decodeBlocks(const byte *data, uint32 packets, Common::Array<int16> &out);
-	void decodeCodec(const byte *data, uint32 packets, Common::Array<int16> &out);
+	void decodeQdm2(const byte *data, uint32 size, Common::Array<int16> &out);
+	void decodeMp3Packets(const byte *data, uint32 packets, Common::Array<int16> &out);
 	void decodeQdmc(const byte *data, uint32 packets, Common::Array<int16> &out);
 	void decodePureVoice(const byte *data, uint32 packets, Common::Array<int16> &out);
 	void decodeMace(const byte *data, uint32 packets, Common::Array<int16> &out);

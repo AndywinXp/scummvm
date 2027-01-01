@@ -21,13 +21,14 @@
 
 #include "video/quicktime/modern/sound_convert.h"
 #include "video/quicktime/modern/sound_mace.h"
+#include "video/quicktime/modern/sound_mp3.h"
+#include "video/quicktime/modern/sound_mp3_stream.h"
+#include "video/quicktime/modern/sound_qdm2.h"
 #include "video/quicktime/modern/sound_purevoice.h"
 #include "video/quicktime/modern/sound_qdmc.h"
 
 #include "audio/audiostream.h"
 #include "audio/decoders/adpcm.h"
-#include "audio/decoders/codec.h"
-#include "audio/decoders/qdm2.h"
 #include "common/endian.h"
 #include "common/memstream.h"
 #include "common/util.h"
@@ -96,6 +97,8 @@ bool SoundLayout::setFromDescription(const SampleDescription &description) {
 	rate16 = sound.sampleRate;
 	framesPerPacket = 1;
 	packetBytes = 0;
+	variablePackets = false;
+	grouped = isMace() && sound.compressionId == -2;
 	extraData.clear();
 
 	if (channels == 0 || channels > 2 || rate16 == 0)
@@ -137,22 +140,35 @@ bool SoundLayout::setFromDescription(const SampleDescription &description) {
 		framesPerPacket = 0;
 		packetBytes = 0;
 		break;
-	case kSoundFormatQdm2:
-		// the decoder is made from the extension of the description, which has to start with the
-		// format of the sound
-		framesPerPacket = 0;
-		packetBytes = 0;
+	case kSoundFormatQdm2: {
+		// The numbers of the stream are in the extension. Its packets are the samples of the table, and the
+		// decoder says how many frames each holds, unless the description gives the packet size itself
 		extraData.clear();
 		for (uint i = 0; i < description.extensions.size(); i++) {
 			if (description.extensions[i].type == MKTAG('w', 'a', 'v', 'e'))
 				extraData = description.extensions[i].data;
 		}
 
-		if (extraData.size() < 20 || READ_BE_UINT32(extraData.data()) != 12 || READ_BE_UINT32(extraData.data() + 4) != MKTAG('f', 'r', 'm', 'a') ||
-				READ_BE_UINT32(extraData.data() + 8) != kSoundFormatQdm2)
+		Qdm2Parameters parameters;
+		uint32 frames, bytes;
+		if (!qdm2ParametersFromExtension(extraData.data(), extraData.size(), parameters) || parameters.channels != channels ||
+				!qdm2PacketSize(parameters, frames, bytes))
 			return false;
 
-		break;
+		if (sound.compressionId == -2) {
+			framesPerPacket = frames;
+			variablePackets = true;
+			return true;
+		}
+
+		// Packets of one size: the description has to say them
+		if (sound.version < 1 || sound.samplesPerPacket == 0 || sound.bytesPerFrame == 0)
+			return false;
+
+		framesPerPacket = sound.samplesPerPacket;
+		packetBytes = sound.bytesPerFrame;
+		return true;
+	}
 	case kSoundFormatQdmc: {
 		// The numbers of the stream are in the extension, and they say how long a packet is
 		extraData.clear();
@@ -169,6 +185,34 @@ bool SoundLayout::setFromDescription(const SampleDescription &description) {
 
 		framesPerPacket = frames;
 		packetBytes = bytes;
+		return true;
+	}
+	case kSoundFormatMp3:
+	case kSoundFormatMp3Dot: {
+		// The stream is described by the extension. Its frames are the samples of the table, of the sizes that
+		// the table gives, or packets of one size that the description states
+		extraData.clear();
+		for (uint i = 0; i < description.extensions.size(); i++) {
+			if (description.extensions[i].type == MKTAG('w', 'a', 'v', 'e'))
+				extraData = description.extensions[i].data;
+		}
+
+		Mp3WaveFormat wave;
+		Mp3PacketInfo info;
+		if (!mp3WaveFormatFromExtension(extraData.data(), extraData.size(), format, wave) || !mp3PacketInfo(wave, info))
+			return false;
+
+		if (sound.compressionId == -2) {
+			framesPerPacket = wave.samplesPerFrame();
+			variablePackets = true;
+			return true;
+		}
+
+		if (sound.version < 1 || sound.samplesPerPacket == 0 || sound.bytesPerFrame == 0)
+			return false;
+
+		framesPerPacket = sound.samplesPerPacket;
+		packetBytes = sound.bytesPerFrame;
 		return true;
 	}
 	case kSoundFormatQclp:
@@ -271,7 +315,12 @@ void SoundDecoder::restart() {
 		_ima[i].stepIndex = 0;
 	}
 
-	_codec.reset();
+	if (_mp3)
+		_mp3->reset();
+
+	if (_qdm2)
+		_qdm2->restart();
+
 	if (_qdmc)
 		_qdmc->restart();
 
@@ -356,13 +405,18 @@ void SoundDecoder::decode(const byte *data, uint32 frames, Common::Array<int16> 
 		out.resize(first);
 		decodeBlocks(data, frames / _layout.framesPerPacket, out);
 		break;
-	case kSoundFormatQdm2:
-		out.resize(first);
-		decodeCodec(data, frames / _layout.framesPerPacket, out);
-		break;
 	case kSoundFormatQdmc:
 		out.resize(first);
 		decodeQdmc(data, frames / _layout.framesPerPacket, out);
+		break;
+	case kSoundFormatQdm2:
+		out.resize(first);
+		decodeQdm2(data, _layout.framesToBytes(frames), out);
+		break;
+	case kSoundFormatMp3:
+	case kSoundFormatMp3Dot:
+		out.resize(first);
+		decodeMp3Packets(data, frames / _layout.framesPerPacket, out);
 		break;
 	case kSoundFormatQclp:
 		out.resize(first);
@@ -453,36 +507,6 @@ void SoundDecoder::decodeBlocks(const byte *data, uint32 packets, Common::Array<
 		destination[got] = 0;
 }
 
-void SoundDecoder::decodeCodec(const byte *data, uint32 packets, Common::Array<int16> &out) {
-	const uint32 wanted = packets * _layout.framesPerPacket * _layout.channels;
-	const uint32 first = out.size();
-	out.resize(first + wanted);
-	int16 *destination = out.data() + first;
-	uint32 got = 0;
-
-#ifdef USE_QDM2
-	if (!_codec && _layout.format == kSoundFormatQdm2) {
-		Common::MemoryReadStream extra(_layout.extraData.data(), _layout.extraData.size());
-		_codec.reset(Audio::makeQDM2Decoder(&extra));
-	}
-
-	if (_codec && packets) {
-		Common::MemoryReadStream stream(data, packets * _layout.packetBytes);
-		Common::ScopedPtr<Audio::AudioStream> decoded(_codec->decodeFrame(stream));
-		while (decoded && got < wanted) {
-			const int made = decoded->readBuffer(destination + got, (int)(wanted - got));
-			if (made <= 0)
-				break;
-
-			got += (uint32)made;
-		}
-	}
-#endif
-
-	for (; got < wanted; got++)
-		destination[got] = 0;
-}
-
 // Whole packets are decoded in calls of a few at a time. A call looks at the header of its first
 // packet only, to start again when the step index differs or the predictor is far from the one that
 // the decoder reached; the packets after it go on from the state of the one before.
@@ -556,6 +580,72 @@ void SoundDecoder::decodeIma4(const byte *data, uint32 packets, Common::Array<in
 			state.predictor = predictor;
 			state.stepIndex = stepIndex;
 		}
+	}
+}
+
+void SoundDecoder::decodePackets(const byte *data, uint32 size, Common::Array<int16> &out) {
+	if (_layout.format == kSoundFormatQdm2) {
+		decodeQdm2(data, size, out);
+		return;
+	}
+
+	if (!_mp3)
+		_mp3.reset(new Mp3Decoder());
+
+	_mp3->decodeBytes(data, size, out);
+}
+
+// The packets of an MPEG audio stream of fixed packets. A stream that says variable bit rate has its
+// bytes fed whole; any other has the decoder fed one packet at a time, in the blocks of its format.
+void SoundDecoder::decodeMp3Packets(const byte *data, uint32 packets, Common::Array<int16> &out) {
+	Mp3WaveFormat wave;
+	Mp3PacketInfo info;
+	if (!mp3WaveFormatFromExtension(_layout.extraData.data(), _layout.extraData.size(), _layout.format, wave) || !mp3PacketInfo(wave, info))
+		return;
+
+	if (!_mp3)
+		_mp3.reset(new Mp3Decoder());
+
+	if (info.variable) {
+		_mp3->decodeBytes(data, packets * _layout.packetBytes, out);
+		return;
+	}
+
+	Mp3Decoder::PacketFormat format;
+	format.blockBytes = info.bytesPerPacket;
+	format.framesPerBlock = wave.framesPerBlock;
+	format.samplesPerPacket = info.samplesPerPacket;
+	format.sampleRate = _layout.rate16 >> 16;
+	format.channels = _layout.channels;
+	for (uint32 i = 0; i < packets; i++)
+		_mp3->decodePacket(data + i * _layout.packetBytes, _layout.packetBytes, format, out);
+}
+
+// The packets of a QDesign Music 2 stream, one after the other; the decoder carries the end of one into the start
+// of the next
+void SoundDecoder::decodeQdm2(const byte *data, uint32 size, Common::Array<int16> &out) {
+	if (!_qdm2) {
+		Qdm2Parameters parameters;
+		_qdm2.reset(new Qdm2Codec());
+		if (!qdm2ParametersFromExtension(_layout.extraData.data(), _layout.extraData.size(), parameters) || !_qdm2->configure(parameters))
+			_qdm2.reset();
+	}
+
+	if (!_qdm2)
+		return;
+
+	// What a damaged packet reads past its end is zero
+	Common::Array<byte> padded;
+	padded.resize(size + Qdm2Codec::kPadding);
+	memcpy(padded.data(), data, size);
+	memset(padded.data() + size, 0, Qdm2Codec::kPadding);
+
+	const uint32 packetBytes = _qdm2->packetBytes();
+	const uint32 samplesPerPacket = _qdm2->framesPerPacket() * _layout.channels;
+	for (uint32 at = 0; at + packetBytes <= size; at += packetBytes) {
+		const uint32 first = out.size();
+		out.resize(first + samplesPerPacket);
+		_qdm2->decodePacket(padded.data() + at, out.data() + first);
 	}
 }
 

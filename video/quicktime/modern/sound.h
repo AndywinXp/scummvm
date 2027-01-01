@@ -394,6 +394,19 @@ private:
 		QuickTime::TimeValue &mediaTime, QuickTime::TimeValue &mediaSpan, QuickTime::Fixed &rate) const;
 	bool locateSample(QuickTime::TimeValue mediaTime, uint32 &sample, QuickTime::ChunkInfo &chunk) const;
 	bool chunkLayout(uint32 index, QuickTime::ChunkInfo &chunk, SoundLayout &layout) const;
+	bool framesOfGroups(QuickTime::ChunkInfo &chunk) const;
+
+	/**
+	 * The packets of a chunk with packets of any size that a stretch of its
+	 * frames covers, whole.
+	 */
+	struct PacketRange {
+		uint32 byteOffset; // From the start of the chunk.
+		uint32 byteCount;
+		uint32 frames;     // The frames of those packets.
+	};
+
+	bool packetRange(const QuickTime::ChunkInfo &chunk, uint32 offset, uint32 count, PacketRange &range) const;
 	QuickTime::TimeValue runEndTime(const QuickTime::ChunkInfo &chunk, uint32 offset, uint32 count) const;
 	void appendEntry(const QuickTime::ChunkInfo &chunk, uint32 offset, uint32 count, QuickTime::TimeValue start, QuickTime::TimeValue end, bool deferred);
 

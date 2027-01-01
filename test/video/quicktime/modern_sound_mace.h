@@ -113,7 +113,7 @@ class QuickTimeModernSoundMaceTestSuite : public CxxTest::TestSuite {
 
 	// The movie holds the packets of vector 3 at the rate of the sound hardware of the release, so
 	// that the frames of the movie are the frames of the expansion; the track of variable
-	// compression has samples that are groups of packets, which is not played
+	// compression has samples that are groups of packets, which 3.0 does not play
 	static Common::Array<int16> playMovie(QuickTime::Version version, uint32 rate, int16 compressionId) {
 		QuickTimeModernSoundTest::SoundSpec spec;
 		spec.format = "MAC6";
@@ -293,13 +293,16 @@ public:
 		TS_ASSERT(playsTheExpansion(playMovie(QuickTime::kVersion5_02, 44100, 0)));
 	}
 
-	void test_a_track_of_variable_compression_is_not_played() {
-		const Common::Array<int16> out = playMovie(QuickTime::kVersion4_12, 44100, -2);
-		for (uint i = 0; i < out.size(); i++) {
-			if (out[i] != 0) {
+	void test_a_track_of_variable_compression_is_played_from_4_1_2_only() {
+		const Common::Array<int16> before = playMovie(QuickTime::kVersion3_0, 22050, -2);
+		for (uint i = 0; i < before.size(); i++) {
+			if (before[i] != 0) {
 				TS_FAIL("a sample is not silent");
 				break;
 			}
 		}
+
+		TS_ASSERT(playsTheExpansion(playMovie(QuickTime::kVersion4_12, 44100, -2)));
+		TS_ASSERT(playsTheExpansion(playMovie(QuickTime::kVersion5_02, 44100, -2)));
 	}
 };

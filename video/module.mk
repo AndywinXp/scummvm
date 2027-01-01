@@ -200,6 +200,19 @@ MODULE_OBJS += \
 	quicktime/modern/sound_filter.o \
 	quicktime/modern/sound_mace.o \
 	quicktime/modern/sound_mace_tables.o \
+	quicktime/modern/sound_mp3.o \
+	quicktime/modern/sound_mp3_bits.o \
+	quicktime/modern/sound_mp3_conceal.o \
+	quicktime/modern/sound_mp3_frame.o \
+	quicktime/modern/sound_mp3_huffman_tables.o \
+	quicktime/modern/sound_mp3_hybrid.o \
+	quicktime/modern/sound_mp3_layer.o \
+	quicktime/modern/sound_mp3_sideinfo.o \
+	quicktime/modern/sound_mp3_spectrum.o \
+	quicktime/modern/sound_mp3_stereo.o \
+	quicktime/modern/sound_mp3_stream.o \
+	quicktime/modern/sound_mp3_synth.o \
+	quicktime/modern/sound_mp3_tables.o \
 	quicktime/modern/sound_output.o \
 	quicktime/modern/sound_purevoice.o \
 	quicktime/modern/sound_purevoice_erasure.o \
@@ -209,6 +222,20 @@ MODULE_OBJS += \
 	quicktime/modern/sound_purevoice_lsptables.o \
 	quicktime/modern/sound_purevoice_synth.o \
 	quicktime/modern/sound_purevoice_tables.o \
+	quicktime/modern/sound_qdm2.o \
+	quicktime/modern/sound_qdm2_bits.o \
+	quicktime/modern/sound_qdm2_coding.o \
+	quicktime/modern/sound_qdm2_decoder.o \
+	quicktime/modern/sound_qdm2_fft.o \
+	quicktime/modern/sound_qdm2_harmonic.o \
+	quicktime/modern/sound_qdm2_huffman.o \
+	quicktime/modern/sound_qdm2_levels.o \
+	quicktime/modern/sound_qdm2_noise.o \
+	quicktime/modern/sound_qdm2_subband.o \
+	quicktime/modern/sound_qdm2_superblock.o \
+	quicktime/modern/sound_qdm2_synth.o \
+	quicktime/modern/sound_qdm2_tables.o \
+	quicktime/modern/sound_qdm2_tones.o \
 	quicktime/modern/sound_qdmc.o \
 	quicktime/modern/sound_qdmc_events.o \
 	quicktime/modern/sound_qdmc_fft.o \

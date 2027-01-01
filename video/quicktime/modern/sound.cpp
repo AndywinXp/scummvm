@@ -573,14 +573,46 @@ bool SoundMediaHandler::chunkLayout(uint32 index, ChunkInfo &chunk, SoundLayout 
 	if ((layout.format == kSoundFormatMsAdpcm || layout.format == kSoundFormatImaWav) && host().version() < kVersion4_12)
 		return false;
 
-	if (layout.format == kSoundFormatQdm2 && host().version() < kVersion4_12)
+	if ((layout.format == kSoundFormatQdm2 || layout.isMp3()) && host().version() < kVersion4_12)
 		return false;
 
-	// The samples of a track with variable compression are groups of packets, and the sample tables
-	// here count frames
-	if (layout.isMace() && descriptions[chunk.descriptionId - 1].sound.compressionId == -2)
+	// The samples of a track with variable compression are groups of packets (or packets of any
+	// size), which 4.1.2 and 5.02 play and 3.0 does not
+	if (layout.grouped || layout.variablePackets) {
+		if (host().version() < kVersion4_12)
+			return false;
+
+		return framesOfGroups(chunk);
+	}
+
+	return true;
+}
+
+// The sample tables of a track with variable compression count groups of packets and give the
+// duration of each in frames. The chunk is turned into a chunk of frames: it starts at the media
+// time of its first group and has the frames that the durations of its groups add up to.
+bool SoundMediaHandler::framesOfGroups(ChunkInfo &chunk) const {
+	SampleSource &samples = host().samples();
+	const uint32 last = MIN<uint32>(chunk.firstSample + chunk.sampleCount, samples.sampleCount());
+	TimeValue start = 0;
+	TimeValue duration = 0;
+	if (last <= chunk.firstSample || !samples.sampleTiming(chunk.firstSample, start, duration))
 		return false;
 
+	TimeValue end = start;
+	if (samples.sampleTiming(last, end, duration)) {
+		// the time of the group after the chunk
+	} else if (samples.sampleTiming(last - 1, end, duration)) {
+		end += duration;
+	} else {
+		return false;
+	}
+
+	if (end <= start)
+		return false;
+
+	chunk.firstSample = (uint32)start;
+	chunk.sampleCount = (uint32)(end - start);
 	return true;
 }
 
@@ -600,6 +632,14 @@ bool SoundMediaHandler::locateSample(TimeValue mediaTime, uint32 &sample, ChunkI
 	if (!chunkLayout(holder.index, holder, layout))
 		return false;
 
+	if (layout.grouped || layout.variablePackets) {
+		// the position is a frame of the chunk, taken back to the start of its packet
+		chunk = holder;
+		const uint32 inChunk = (uint32)mediaTime - holder.firstSample;
+		sample = holder.firstSample + inChunk - inChunk % layout.framesPerPacket;
+		return (uint32)mediaTime >= holder.firstSample && inChunk < holder.sampleCount;
+	}
+
 	if (layout.framesPerPacket > 1)
 		found -= found % layout.framesPerPacket;
 
@@ -614,6 +654,13 @@ bool SoundMediaHandler::locateSample(TimeValue mediaTime, uint32 &sample, ChunkI
 // where the last frame of the media starts when there is none
 TimeValue SoundMediaHandler::runEndTime(const ChunkInfo &chunk, uint32 offset, uint32 count) const {
 	SampleSource &samples = host().samples();
+
+	// the frames of a chunk of groups are media times
+	ChunkInfo same;
+	SoundLayout layout;
+	if (chunkLayout(chunk.index, same, layout) && (layout.grouped || layout.variablePackets))
+		return (TimeValue)(chunk.firstSample + offset + count);
+
 	const uint32 after = chunk.firstSample + offset + count;
 	TimeValue start = 0;
 	TimeValue duration = 0;
@@ -938,6 +985,38 @@ void SoundMediaHandler::scheduleBackward(TimeValue mediaStart, TimeValue duratio
 
 // The sound reaches the output
 
+// The packets of a chunk with packets of any size that cover a stretch of its frames: from the one
+// that holds the first frame to the one that holds the last, with their bytes counted from the
+// start of the chunk
+bool SoundMediaHandler::packetRange(const ChunkInfo &chunk, uint32 offset, uint32 count, PacketRange &range) const {
+	SampleSource &samples = host().samples();
+	ChunkInfo raw;
+	if (!samples.chunk(chunk.index, raw))
+		return false;
+
+	const TimeValue chunkStart = (TimeValue)chunk.firstSample;
+	uint32 first = 0;
+	uint32 last = 0;
+	TimeValue firstStart = 0;
+	TimeValue lastStart = 0;
+	TimeValue lastDuration = 0;
+	if (!samples.sampleAtTime(chunkStart + (TimeValue)offset, first, &firstStart) ||
+			!samples.sampleAtTime(chunkStart + (TimeValue)(offset + count - 1), last, &lastStart, &lastDuration) || last < first || first < raw.firstSample ||
+			last >= raw.firstSample + raw.sampleCount)
+		return false;
+
+	range.byteOffset = 0;
+	for (uint32 i = raw.firstSample; i < first; i++)
+		range.byteOffset += samples.sampleSize(i);
+
+	range.byteCount = 0;
+	for (uint32 i = first; i <= last; i++)
+		range.byteCount += samples.sampleSize(i);
+
+	range.frames = (uint32)(lastStart + lastDuration - firstStart);
+	return true;
+}
+
 // Turn a stretch of an entry into a piece of the output: decode it and give it the rate that it
 // plays at
 bool SoundMediaHandler::buildPiece(const Entry &entry, uint32 offset, uint32 count, SoundPiece &piece) {
@@ -947,7 +1026,8 @@ bool SoundMediaHandler::buildPiece(const Entry &entry, uint32 offset, uint32 cou
 		return false;
 
 	const bool packets = layout.framesPerPacket > 1;
-	const uint32 frames = packets ? count - count % layout.framesPerPacket : count;
+	const bool ofAnySize = layout.variablePackets || layout.grouped;
+	const uint32 frames = packets && !ofAnySize ? count - count % layout.framesPerPacket : count;
 	if (frames == 0)
 		return false;
 
@@ -956,7 +1036,40 @@ bool SoundMediaHandler::buildPiece(const Entry &entry, uint32 offset, uint32 cou
 
 	SoundDecoder *decoder = decoderFor(chunk.descriptionId, layout);
 	Common::Array<int16> pcm;
-	if (_forward) {
+	if (ofAnySize) {
+		// The packets that hold the frames, from the one that the first frame is in to the one that
+		// holds the last, whole. A sound that is turned around has its bytes turned in the chunk
+		// as a whole (only MACE), and the packets are found in the table of the chunk as it was
+		// before.
+		PacketRange range;
+		if (!packetRange(chunk, offset, frames, range))
+			return false;
+
+		const bool turned = !_forward && layout.isMace();
+		if (turned) {
+			ChunkInfo raw;
+			if (!samples.chunk(chunk.index, raw))
+				return false;
+
+			uint32 chunkBytes = 0;
+			for (uint32 i = 0; i < raw.sampleCount; i++)
+				chunkBytes += samples.sampleSize(raw.firstSample + i);
+
+			if (samples.readChunkBytes(chunk.index, 0, chunkBytes, bytes) != kNoErr || range.byteOffset + range.byteCount > bytes.size())
+				return false;
+
+			reverseChunk(bytes, layout);
+			decoder->decode(bytes.data() + range.byteOffset, range.frames, pcm);
+		} else {
+			if (samples.readChunkBytes(chunk.index, range.byteOffset, range.byteCount, bytes) != kNoErr || bytes.size() != range.byteCount)
+				return false;
+
+			if (layout.variablePackets)
+				decoder->decodePackets(bytes.data(), bytes.size(), pcm);
+			else
+				decoder->decode(bytes.data(), range.frames, pcm);
+		}
+	} else if (_forward) {
 		const uint32 byteOffset = layout.framesToBytes(offset);
 		const uint32 byteCount = layout.framesToBytes(frames);
 		if (samples.readChunkBytes(chunk.index, byteOffset, byteCount, bytes) != kNoErr)
@@ -980,8 +1093,17 @@ bool SoundMediaHandler::buildPiece(const Entry &entry, uint32 offset, uint32 cou
 	if (!entryRates(entry.editRate, _rateAbs, layout.rate16, rates))
 		return false;
 
+	// The expansion of a track of variable compression leaves as 16 bit numbers: the signed byte
+	// in both halves of the word
+	if (layout.grouped) {
+		for (uint i = 0; i < pcm.size(); i++) {
+			const uint8 signedByte = (uint8)(pcm[i] ^ 0x80);
+			pcm[i] = (int16)(uint16)((signedByte << 8) | signedByte);
+		}
+	}
+
 	piece.channels = layout.channels;
-	piece.sampleBits = layout.decodedBits();
+	piece.sampleBits = layout.grouped ? 16 : layout.decodedBits();
 	piece.pcm.swap(pcm);
 	piece.rate16 = rates.rate16;
 	piece.rate = rates.rate16 >> 16;

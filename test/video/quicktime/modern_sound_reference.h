@@ -46,8 +46,6 @@
 // pass at once.
 //
 // What the library does not reproduce, and the test reports for the movies that match no reference:
-//  - audio/snd_mace6_extracted.mov in 4.1.2 and 5.02: its track has variable compression, which the
-//    sound handler does not play;
 //  - the movies of 8 kHz that 4.1.2 and 5.02 convert to 44100 Hz: the filter of the original reads
 //    one frame past the end of every block of sound that it is given, where it finds 0, and the
 //    blocks of the original do not end where those of the library do; a few frames of some 50000
@@ -273,13 +271,13 @@ public:
 	}
 
 	void test_the_pcm_of_4_1_2_is_the_one_of_the_original() {
-		static const char *const knownMisses[] = {"audio/snd_alaw_mono_8k.mov", "audio/snd_mace6_extracted.mov", "audio/snd_ulaw_mono_8k.mov",
+		static const char *const knownMisses[] = {"audio/snd_alaw_mono_8k.mov", "audio/snd_ulaw_mono_8k.mov",
 			"real_content/real_smc_alaw_8k.mov", "structure/edit_many_segments.mov", "structure/edit_rate_zero_freeze.mov"};
 		check(QuickTime::kVersion4_12, "pcm_412.tsv", "refs_412.tsv", knownMisses, ARRAYSIZE(knownMisses));
 	}
 
 	void test_the_pcm_of_5_02_is_the_one_of_the_original() {
-		static const char *const knownMisses[] = {"audio/snd_alaw_mono_8k.mov", "audio/snd_mace6_extracted.mov", "audio/snd_ulaw_mono_8k.mov",
+		static const char *const knownMisses[] = {"audio/snd_alaw_mono_8k.mov", "audio/snd_ulaw_mono_8k.mov",
 			"real_content/real_smc_alaw_8k.mov", "structure/edit_many_segments.mov", "structure/edit_rate_zero_freeze.mov"};
 		check(QuickTime::kVersion5_02, "pcm_502.tsv", "refs_502.tsv", knownMisses, ARRAYSIZE(knownMisses));
 	}
