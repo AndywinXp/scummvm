@@ -65,10 +65,6 @@ enum HandlerCapability {
 	kHandlerWantsDestinationPixels = 1 << 11
 };
 
-/**
- * The flags a task of a media handler is given, as the movie and the generic
- * handler use the bits (the private selector 2 of the original).
- */
 enum MediaTaskFlag {
 	kTaskForce = 0x0008,        // Draw even if the sample is the one on show, and start the queue again.
 	kTaskAtEnd = 0x0010,        // The time is at or after the end of the active segment: look one tick back.
@@ -81,6 +77,7 @@ enum MediaTaskFlag {
 enum MediaTaskResult {
 	kResultDrew = 0x0001,       // A picture was drawn: the movie tells the host that it changed.
 	kResultDue = 0x0004,        // A frame is due but was not drawn: an update is needed.
+	kResultAgain = 0x0008,      // The handler changed what it needs while it drew: it is served once more.
 	kResultOwnRegion = 0x0010,  // The area drawn is the handler's own, not the region of the track.
 	kResultActions = 0x0020     // There are idle actions to run.
 };
@@ -92,10 +89,7 @@ enum MediaTaskResult {
 static const QuickTime::OSType kVisualCharacteristic = MKTAG('e', 'y', 'e', 's');
 static const QuickTime::OSType kAudioCharacteristic = MKTAG('e', 'a', 'r', 's');
 
-/**
- * What a media handler is told when it starts (the GetMovieComplete record of
- * the original).
- */
+/** What a media handler is told when it starts. */
 struct MediaInit {
 	QuickTime::TimeScale movieTimeScale;
 	QuickTime::TimeScale mediaTimeScale;
@@ -176,8 +170,7 @@ public:
 
 /**
  * The protocol of a media handler: what the movie calls on the handler of
- * every track, in the typed form of the selectors of the original
- * (MediaHandlers.h and the private selectors of the toolbox).
+ * every track, as typed calls where QuickTime has component selectors.
  *
  * Every call comes from the thread of the host. The defaults answer what a
  * handler that has nothing to do would answer. A handler never calls the
@@ -261,8 +254,8 @@ public:
 	virtual void trackEdited() {}
 
 	/**
-	 * The task of the handler (the private selector 2 of the toolbox): make
-	 * the media show what the movie time asks for.
+	 * The task of the handler: make the media show what the movie time asks
+	 * for.
 	 *
 	 * @param flags      MediaTaskFlag bits.
 	 * @param result     Receives MediaTaskResult bits.
@@ -270,8 +263,15 @@ public:
 	virtual QuickTime::ComponentResult task(uint32 flags, QuickTime::TimeValue movieTime, uint32 &result) = 0;
 
 	/**
-	 * Draw the media again at a time whatever was cached (the private selector
-	 * 3, ForceUpdate), as UpdateMovie and a new destination ask.
+	 * The time of the track is past its media. The generic handler calls it once
+	 * when a task finds no media at its time, and again only after a task found
+	 * media.
+	 */
+	virtual void endOfMedia() {}
+
+	/**
+	 * Draw the media again at a time whatever was cached, as UpdateMovie and a new
+	 * destination ask.
 	 */
 	virtual QuickTime::ComponentResult forceUpdate(QuickTime::TimeValue mediaTime, QuickTime::TimeValue movieTime) { return QuickTime::kNoErr; }
 
@@ -287,7 +287,7 @@ public:
 
 	/**
 	 * The movie time of the next change the handler wants a task for, -1 when
-	 * it wants none besides the edit boundaries (GetNextTaskTime, selector 66).
+	 * it wants none besides the edit boundaries.
 	 */
 	virtual QuickTime::TimeValue nextTaskTime() const { return -1; }
 
@@ -326,6 +326,43 @@ public:
 };
 
 /**
+ * The facts that decide whether a track is drawn through a layer of its own.
+ */
+struct CompositionFacts {
+	uint32 capabilities;    // The HandlerCapability bits of the handler.
+	bool matrixIsGeneral;   // The matrix of the track flips an axis, rotates, skews or has a perspective part.
+	bool hasMatte;          // The track is seen through a matte.
+	uint16 graphicsMode;    // The graphics mode of the track, possibly with kModeDitherCopy added.
+
+	CompositionFacts() : capabilities(0), matrixIsGeneral(false), hasMatte(false), graphicsMode(kModeSrcCopy) {}
+};
+
+/**
+ * Whether a matrix is more than a scale and a move: it flips an axis, rotates,
+ * skews or has a perspective part, so that only a handler that draws through
+ * any matrix can draw it directly.
+ */
+bool matrixNeedsGeneralTransform(const QuickTime::Matrix &matrix);
+
+/**
+ * Whether the pictures of a track hide what is below them: there is no matte and
+ * the mode is srcCopy or notSrcCopy, with or without the dither flag.
+ */
+bool isTrackOpaque(const GraphicsMode &mode, bool hasMatte);
+
+/**
+ * The decision of the generic handler about composition: whether the pictures of
+ * the track are made in a layer of the handler and put into the movie by the
+ * compositor, or drawn straight into the movie.
+ *
+ * A track with no picture has no layer. A handler that always needs a buffer, or
+ * that cannot draw the matrix of the track, has one. Otherwise an opaque track is
+ * drawn directly, and so is a track whose mode the handler can draw (or that is a
+ * plain copy) and whose matte it can honour.
+ */
+bool needsOffscreenLayer(const CompositionFacts &facts);
+
+/**
  * The generic behaviour of the media handlers: what the generic handler
  * ('mhlr'/'gnrc') does for the specialised ones, which derive from it and
  * implement idle().
@@ -341,10 +378,17 @@ public:
  * draws straight into the movie, any other draws into a layer of the compositor
  * and the generic handler puts the layer into the movie with the matrix, the
  * clip, the matte and the graphics mode of the track.
+ *
+ * What the calls of the movie do to the cache of the handler: a seek
+ * (timeJumped()) makes the next task look at the sample again without
+ * forgetting what is on show, so a seek inside the sample on show draws nothing;
+ * a change of matrix, clip, graphics mode or edits, and the activation, make the
+ * next task serve its sample again.
  */
 class GenericMediaHandler : public MediaHandler {
 public:
 	GenericMediaHandler();
+	~GenericMediaHandler() override;
 
 	QuickTime::ComponentResult initialize(MediaHost &host, const MediaInit &init) override;
 	QuickTime::ComponentResult setActive(bool active) override;
@@ -357,6 +401,27 @@ public:
 	void trackEdited() override;
 	QuickTime::ComponentResult task(uint32 flags, QuickTime::TimeValue movieTime, uint32 &result) override;
 	QuickTime::ComponentResult forceUpdate(QuickTime::TimeValue mediaTime, QuickTime::TimeValue movieTime) override;
+
+	/**
+	 * The pictures of the track hide what is below them when isTrackOpaque() says
+	 * so; the handler never composes by itself.
+	 */
+	void getTrackOpaque(bool &opaque, bool &usesComposite) const override;
+
+	/**
+	 * The media has pictures (kVisualCharacteristic) when the handler declared
+	 * kHandlerHasSpatial.
+	 */
+	bool hasCharacteristic(QuickTime::OSType characteristic) const override;
+
+	/**
+	 * The next interesting time of the media as the media storage finds it:
+	 * the sample starts (kNextTimeMediaSample, and kNextTimeStep which
+	 * the generic handler cannot tell from it), the key frames (kNextTimeSyncSample)
+	 * and the changes of the sample description (kNextTimeMediaEdit). A search
+	 * that finds nothing, a time outside the media and flags that the media does
+	 * not know answer -1.
+	 */
 	QuickTime::TimeValue nextInterestingTime(uint32 flags, QuickTime::TimeValue mediaTime, QuickTime::Fixed rate,
 		QuickTime::TimeValue *duration) const override;
 
@@ -365,18 +430,35 @@ protected:
 	 * Serve a media time: the MediaIdle of the specialised handler.
 	 *
 	 * @param flags      The flags of the task.
-	 * @param target     The layer to draw into, or 0 when the handler has no picture.
+	 * @param target     Where to draw: the layer of the track when it needs one
+	 *                   (its own coordinates, see drawMatrix()), otherwise the
+	 *                   layer that the tracks of the movie share (the composite of
+	 *                   the compositor), or 0 for the surface of the movie itself.
+	 *                   A handler without kHandlerHasSpatial is given 0 and has no
+	 *                   picture. Without a layer the clip of the track is the
+	 *                   handler's to honour (displayClip of the host).
 	 * @param result     Receives MediaTaskResult bits.
 	 */
 	virtual QuickTime::ComponentResult idle(QuickTime::TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) = 0;
 
 	/**
-	 * The sample that a media time is in (MediaTimeToSampleNum): the unit of
-	 * the comparison with what is on show. The default asks the SampleSource.
+	 * The sample that a media time is in: the unit of the comparison with what
+	 * is on show. The default asks the SampleSource.
 	 *
 	 * @return the sample counted from 0, or -1 for a media with none
 	 */
 	virtual int32 sampleAt(QuickTime::TimeValue mediaTime) const;
+
+	/**
+	 * Put the layer of the track into the movie, which follows the idle of a
+	 * handler that draws into a layer. The default asks the compositor to draw it
+	 * through the matrix, the clip, the matte and the graphics mode of the track;
+	 * a test overrides it to see the call.
+	 *
+	 * @param matrix       From the coordinates of the layer to those of the movie.
+	 * @param destination  The layer to draw into, 0 for the surface of the movie.
+	 */
+	virtual void composeLayer(const Layer &layer, const QuickTime::Matrix &matrix, const GraphicsMode &mode, Layer *destination);
 
 	/** The capabilities that the handler declared (SetHandlerCapabilities). */
 	uint32 capabilities() const { return _capabilities; }
@@ -395,14 +477,50 @@ protected:
 	bool isActive() const { return _active; }
 	QuickTime::Fixed rate() const { return _rate; }
 	uint32 playHints() const { return _hints; }
+
+	/** The start of the active segment of the track, -1 for none. */
 	QuickTime::TimeValue activeStart() const { return _activeStart; }
+
+	/** The end of the active segment of the track, -1 for none. */
 	QuickTime::TimeValue activeEnd() const { return _activeEnd; }
+
+	/**
+	 * The matrix that idle() draws the track through: the matrix of the track
+	 * when it draws into the movie, the one that takes the track into its layer
+	 * otherwise (the identity when the layer has the size of the track).
+	 */
+	const QuickTime::Matrix &drawMatrix() const { return _drawMatrix; }
+
+	/**
+	 * The surface that a target of idle() stands for: the one of the layer, or the
+	 * surface of the movie for 0.
+	 */
+	Graphics::ManagedSurface &surfaceOf(Layer *target) const;
+
+	/**
+	 * The area of the movie that a target of idle() covers: the bounds of the
+	 * layer, or the box of the movie for 0.
+	 */
+	Common::Rect boundsOf(const Layer *target) const;
 
 	/** Forget what is on show: the next task serves its sample again. */
 	void invalidate();
 
+	/**
+	 * The next movie time at which the track shows another sample, in the
+	 * direction of the rate, through the edits of the track.
+	 *
+	 * @param startTime  The movie time to start from.
+	 * @param rate       The direction: negative looks back.
+	 * @param duration   Receives how long the sample before that time lasts when the
+	 *                   rate is negative; 0 otherwise.
+	 * @return the movie time, or -1 when the track does not change again
+	 */
+	QuickTime::TimeValue nextSampleChange(QuickTime::TimeValue startTime, QuickTime::Fixed rate, QuickTime::TimeValue *duration) const;
+
 private:
 	MediaHost *_host;
+	MediaInit _init;
 	bool _active;
 	QuickTime::Fixed _rate;
 	uint32 _hints;
@@ -414,6 +532,23 @@ private:
 	QuickTime::TimeValue _nextInterestingTime;
 	bool _needsUpdate;
 	bool _endOfMediaNotified;
+	Layer *_layer;                   // The layer of the track, 0 when it is drawn straight into the movie.
+	Common::Rect _layerArea;         // The area of the movie that the layer is drawn onto.
+	int32 _layerSample;              // The sample that the layer shows, -1 for none.
+	bool _layerIdentity;             // The layer has the size of the track and is put into the movie through the whole matrix.
+	QuickTime::Matrix _drawMatrix;
+	QuickTime::Matrix _composeMatrix;
+
+	void calculateNextInterestingTime(QuickTime::TimeValue trackTime);
+	void refreshActiveSegment();
+	void updateLayer();
+	void dropLayer();
+	void prefillLayer(Layer *destination);
+	QuickTime::ComponentResult serviceMedia(QuickTime::TimeValue mediaTime, uint32 flags, int32 sample, uint32 &result);
+	QuickTime::TimeValue storageNextTime(uint32 flags, QuickTime::TimeValue startTime, QuickTime::Fixed rate, QuickTime::TimeValue endTime, bool &known) const;
+	QuickTime::TimeValue nextInEdits(QuickTime::TimeValue startTime, QuickTime::Fixed rate, QuickTime::TimeValue comparisonTime) const;
+	bool syncRange(uint32 sampleNumber, bool next, int32 &rangeStart, int32 &rangeEnd, bool &exact) const;
+	int32 descriptionBoundary(uint32 sample, uint32 descriptionId, bool forward) const;
 };
 
 /**
@@ -426,8 +561,8 @@ private:
  * game can register a handler for a media type of its own, or replace a
  * built-in one by registering a better match, and so that CanDo and the
  * registry answer for the handlers as they do for every other component.
- * The raw selector protocol (the 0x05xx selectors of MediaHandlers.h) reaches
- * the handler through dispatch().
+ * The raw selector calls of the component interface are not decoded:
+ * dispatch() answers that the selector is bad.
  */
 class MediaHandlerComponent : public QuickTime::Component {
 public:
@@ -459,9 +594,7 @@ struct MediaServices {
 
 /**
  * A built-in media handler: the row of the table that registerMediaHandlers
- * walks. A row whose factory is 0 is a slot for a handler that a later phase
- * writes (text, sprite, tween, timecode, music in M2, MPEG in M3): the row
- * stays, the registration skips it.
+ * walks. A row whose factory is 0 is skipped by the registration.
  */
 struct MediaHandlerRegistration {
 	QuickTime::OSType mediaType;

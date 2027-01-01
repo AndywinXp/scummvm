@@ -150,7 +150,7 @@ uint registerDataHandlers(QuickTime::ComponentManager &manager, StreamTable &str
  * It holds an instance of a data handler component that was bound to the
  * reference and opened for reading, and reads through the typed protocol, so
  * a handler that a game registered is used the same way as the built-in ones.
- * Reads are synchronous: the original scheduled them and finished them later;
+ * Reads are synchronous: QuickTime scheduled them and finished them later;
  * here a read is complete when the call returns, which is what the media
  * handlers see once the data is in memory.
  */
@@ -170,7 +170,8 @@ public:
 	 * Find, open and bind the data handler of a reference.
 	 *
 	 * The components {'dhlr', ref.type} are tried in registry order and the first
-	 * that can use the reference and opens wins.
+	 * that can use the reference, is given it and opens for reading wins; a
+	 * reference without a type has no handler.
 	 *
 	 * @param error    Receives kNoDataHandler when no component takes the
 	 *                 reference, or the error of the one that failed.
@@ -179,13 +180,18 @@ public:
 	static DataSource *open(QuickTime::ComponentManager &manager, const QuickTime::DataRef &ref, QuickTime::ComponentResult &error);
 
 	/**
-	 * Read bytes (DataHGetData).
+	 * Read bytes (DataHGetData). The read is complete when the call returns.
 	 *
-	 * @return kNoErr, or kEndOfDataReached when fewer bytes are there
+	 * @return kNoErr, kEndOfDataReached when fewer bytes are there, kParamErr for
+	 *         a negative offset or size, or the error of the handler
 	 */
 	QuickTime::ComponentResult read(void *buffer, int32 offset, int32 size);
 
-	/** The size of the data in bytes (DataHGetFileSize); 0 when unknown. */
+	/**
+	 * The size of the data in bytes (DataHGetFileSize); 0 when unknown, and at
+	 * most 2147483647: the data handlers name offsets and sizes with 32 bit
+	 * numbers, and the built-in handlers warn when they open more than that.
+	 */
 	int32 size();
 
 private:

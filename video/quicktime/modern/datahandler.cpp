@@ -30,6 +30,73 @@ namespace QuickTimeModern {
 
 using namespace QuickTime;
 
+namespace {
+
+const int64 kLargestOffset = 0x7FFFFFFF;
+
+struct Binding {
+	Common::SeekableReadStream *stream;
+	bool owned;
+	bool open;
+	DataRef reference;
+
+	Binding() : stream(nullptr), owned(false), open(false) {}
+	~Binding() {
+		release();
+	}
+
+	void release() {
+		if (owned)
+			delete stream;
+
+		stream = nullptr;
+		owned = false;
+		open = false;
+	}
+};
+
+Binding *bindingOf(ComponentInstance *instance) {
+	return static_cast<Binding *>(Component::storage(instance));
+}
+
+// The offsets and the sizes of a data handler are 32 bit numbers: the data beyond 2 GB cannot be
+// named
+void warnIfTooLarge(const Binding &binding) {
+	if (binding.stream && binding.stream->size() > kLargestOffset)
+		warning("QuickTimeModern: the data is larger than 2 GB, what lies beyond the first 2147483647 bytes cannot be read");
+}
+
+ComponentResult fileSizeOf(const Binding *binding, int32 &size) {
+	size = 0;
+	if (!binding || !binding->stream)
+		return kInvalidDataRef;
+
+	size = (int32)MIN<int64>(binding->stream->size(), kLargestOffset);
+	return kNoErr;
+}
+
+ComponentResult readFrom(const Binding *binding, void *buffer, int32 offset, int32 size) {
+	if (!binding || !binding->stream)
+		return kInvalidDataRef;
+
+	if (!binding->open)
+		return kDataNotOpenForRead;
+
+	if (offset < 0 || size < 0 || (size != 0 && !buffer))
+		return kParamErr;
+
+	if (size == 0)
+		return kNoErr;
+
+	// Streams are shared between instances, so every read finds its place first
+	if (!binding->stream->seek(offset, SEEK_SET))
+		return kEndOfDataReached;
+
+	return binding->stream->read(buffer, size) == (uint32)size ? kNoErr : kEndOfDataReached;
+}
+
+} // End of anonymous namespace
+
 uint registerDataHandlers(QuickTime::ComponentManager &manager, StreamTable &streams, DataRefResolver *resolver) {
 	uint registered = 0;
 	ComponentInfo info;
@@ -104,32 +171,50 @@ uint32 StreamTable::idOf(const DataRef &reference) {
 }
 
 ComponentResult StreamDataHandler::open(ComponentInstance *instance) {
+	setStorage(instance, new Binding());
 	return kNoErr;
 }
 
 void StreamDataHandler::close(ComponentInstance *instance) {
+	delete bindingOf(instance);
+	setStorage(instance, nullptr);
 }
 
 ComponentResult StreamDataHandler::setDataRef(ComponentInstance *instance, const DataRef &ref) {
-	return _streams.get(StreamTable::idOf(ref)) ? kNoErr : kInvalidDataRef;
+	Binding *binding = bindingOf(instance);
+	Common::SeekableReadStream *stream = _streams.get(StreamTable::idOf(ref));
+	if (!binding || !stream)
+		return kInvalidDataRef;
+
+	binding->stream = stream;
+	binding->reference = ref;
+	return kNoErr;
 }
 
 ComponentResult StreamDataHandler::openForRead(ComponentInstance *instance) {
+	Binding *binding = bindingOf(instance);
+	if (!binding || !binding->stream)
+		return kInvalidDataRef;
+
+	warnIfTooLarge(*binding);
+	binding->open = true;
 	return kNoErr;
 }
 
 ComponentResult StreamDataHandler::closeForRead(ComponentInstance *instance) {
+	Binding *binding = bindingOf(instance);
+	if (binding)
+		binding->open = false;
+
 	return kNoErr;
 }
 
 ComponentResult StreamDataHandler::getFileSize(ComponentInstance *instance, int32 &size) {
-	size = 0;
-	return kNoErr;
+	return fileSizeOf(bindingOf(instance), size);
 }
 
 ComponentResult StreamDataHandler::getData(ComponentInstance *instance, void *buffer, int32 offset, int32 size) {
-	warning("QuickTimeModern: the stream data handler does not read yet");
-	return kDataNotOpenForRead;
+	return readFrom(bindingOf(instance), buffer, offset, size);
 }
 
 bool StreamDataHandler::canUseDataRef(const DataRef &ref) {
@@ -137,32 +222,58 @@ bool StreamDataHandler::canUseDataRef(const DataRef &ref) {
 }
 
 ComponentResult ResolverDataHandler::open(ComponentInstance *instance) {
+	setStorage(instance, new Binding());
 	return kNoErr;
 }
 
 void ResolverDataHandler::close(ComponentInstance *instance) {
+	delete bindingOf(instance);
+	setStorage(instance, nullptr);
 }
 
 ComponentResult ResolverDataHandler::setDataRef(ComponentInstance *instance, const DataRef &ref) {
-	return _resolver ? kNoErr : kCouldNotResolveDataRef;
+	Binding *binding = bindingOf(instance);
+	if (!_resolver || !binding)
+		return kCouldNotResolveDataRef;
+
+	// A new reference is resolved when the instance is opened again
+	binding->release();
+	binding->reference = ref;
+	return kNoErr;
 }
 
 ComponentResult ResolverDataHandler::openForRead(ComponentInstance *instance) {
+	Binding *binding = bindingOf(instance);
+	if (!_resolver || !binding || binding->reference.type == 0)
+		return kCouldNotResolveDataRef;
+
+	if (!binding->stream) {
+		binding->stream = _resolver->open(binding->reference);
+		if (!binding->stream)
+			return kCouldNotResolveDataRef;
+
+		binding->owned = true;
+	}
+
+	warnIfTooLarge(*binding);
+	binding->open = true;
 	return kNoErr;
 }
 
 ComponentResult ResolverDataHandler::closeForRead(ComponentInstance *instance) {
+	Binding *binding = bindingOf(instance);
+	if (binding)
+		binding->open = false;
+
 	return kNoErr;
 }
 
 ComponentResult ResolverDataHandler::getFileSize(ComponentInstance *instance, int32 &size) {
-	size = 0;
-	return kNoErr;
+	return fileSizeOf(bindingOf(instance), size);
 }
 
 ComponentResult ResolverDataHandler::getData(ComponentInstance *instance, void *buffer, int32 offset, int32 size) {
-	warning("QuickTimeModern: the resolver data handler does not read yet");
-	return kDataNotOpenForRead;
+	return readFrom(bindingOf(instance), buffer, offset, size);
 }
 
 bool ResolverDataHandler::canUseDataRef(const DataRef &ref) {
@@ -181,6 +292,40 @@ DataSource::~DataSource() {
 
 DataSource *DataSource::open(QuickTime::ComponentManager &manager, const DataRef &ref, ComponentResult &error) {
 	error = kNoDataHandler;
+
+	// A reference without a type would match every data handler
+	if (ref.type == 0)
+		return nullptr;
+
+	const ComponentDescription criteria(kDataHandlerComponentType, ref.type, 0);
+	for (ComponentID id = manager.findNext(0, criteria); id != 0; id = manager.findNext(id, criteria)) {
+		ComponentInstance *instance = nullptr;
+		ComponentResult result = manager.openComponent(id, instance);
+		if (result != kNoErr) {
+			error = result;
+			continue;
+		}
+
+		DataRef reference = ref;
+		if (manager.call(instance, kDataHandlerCanUseDataRef, &reference) != 1) {
+			manager.close(instance);
+			continue;
+		}
+
+		result = manager.call(instance, kDataHandlerSetDataRef, &reference);
+		if (result == kNoErr)
+			result = manager.call(instance, kDataHandlerOpenForRead, nullptr);
+
+		if (result != kNoErr) {
+			error = result;
+			manager.close(instance);
+			continue;
+		}
+
+		error = kNoErr;
+		return new DataSource(manager, instance);
+	}
+
 	return nullptr;
 }
 
