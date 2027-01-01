@@ -160,6 +160,7 @@ MODULE_OBJS += \
 	quicktime/vr/numerics.o \
 	quicktime/vr/object.o \
 	quicktime/vr/panorama.o \
+	quicktime/vr/panorama_model.o \
 	quicktime/vr/player.o \
 	quicktime/vr/source.o \
 	quicktime/vr/tiles.o \

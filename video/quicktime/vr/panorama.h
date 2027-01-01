@@ -24,6 +24,7 @@
 
 #include "common/ptr.h"
 
+#include "video/quicktime/vr/panorama_model.h"
 #include "video/quicktime/vr/tiles.h"
 #include "video/quicktime/vr/view.h"
 #include "video/quicktime/vr/warp.h"
@@ -40,6 +41,12 @@ namespace QuickTimeVr {
  * The releases differ in how the limits are derived, in the layout of the canvas
  * and in the warp; the view compares the release for those and works the same way
  * otherwise.
+ *
+ * A view is made from a node, given a size, and set up: setUp() works out the
+ * scales and the limits and puts the view at the start of the node, as the
+ * original did when it entered a node. load() decodes the images and sets up.
+ * The angle that a caller sets before that is kept and applied then in the
+ * place of the default of the node.
  */
 class PanoramaView : public NodeView {
 public:
@@ -71,15 +78,119 @@ public:
 	void resetToDefaults() override;
 	ViewState viewState() const override { return _state; }
 
+	/**
+	 * Work out the scales and the limits of the node and put the view where the
+	 * node starts, or where the angles that were set before it say. load() calls
+	 * it once the size of the picture is known; a caller that has no images (a
+	 * test, a tool that only needs the angles) calls it by itself.
+	 *
+	 * @return false when the size or the geometry of the images is missing
+	 */
+	bool setUp();
+
+	/** Whether setUp() has worked. */
+	bool isSetUp() const { return _ready; }
+
+	/**
+	 * Go to the node with the view that a link asks for.
+	 *
+	 * The parts that the mask names are taken from @p view, the others from the
+	 * node; the field of view, the tilt and the pan are set in that order, each
+	 * inside the limits that the one before leaves.
+	 *
+	 * @param validMask  1 pan, 2 tilt, 4 field of view.
+	 * @param view       The view that the link gives, in radians.
+	 */
+	void enterNode(uint32 validMask, const ViewState &view);
+
+	int32 setPan(float pan) override;
+	int32 setTilt(float tilt) override;
+	int32 setFieldOfView(float fieldOfView) override;
+	int32 getLimits(ViewKind kind, float &minimum, float &maximum) const override;
+	int32 getConstraints(ViewKind kind, float &minimum, float &maximum) const override;
+	int32 setConstraints(ViewKind kind, float minimum, float maximum) override;
+	int32 wrapAndConstrain(ViewKind kind, float value, float &result) const override;
+	uint32 constraintStatus() const override;
+	bool pointToAngles(const Common::Point &point, float &pan, float &tilt) const override;
+	bool anglesToPoint(float pan, float tilt, Common::Point &point) const override;
+	uint32 hotSpotAt(const Common::Point &point) override;
+	void visibleHotSpots(Common::Array<uint32> &ids) override;
+	bool hotSpotRegion(uint32 id, QuickTime::Region &region) override;
+	void setImaging(ImagingMode mode, ImagingProperty property, uint32 value) override;
+	bool needsDraw() const override { return _dirty; }
+	bool draw(Graphics::ManagedSurface &target, const Common::Rect &area, ImagingMode mode) override;
+
+	/**
+	 * Where a direction is in the unrolled panorama, in pixels of the stored image
+	 * and not of the picture.
+	 *
+	 * @return false before setUp()
+	 */
+	bool anglesToCoord(float pan, float tilt, float &x, float &y) const;
+
+	/**
+	 * The direction of a position in the unrolled panorama: the opposite of
+	 * anglesToCoord().
+	 *
+	 * @return false before setUp()
+	 */
+	bool coordToAngles(float x, float y, float &pan, float &tilt) const;
+
+	/** The view before the last call that moved each part of it. */
+	ViewState previousViewState() const;
+
+	/** The horizontal field of view of the picture, in radians. */
+	float horizontalFieldOfView() const;
+
+	/** The kind of correction in force: 0 none, 1 partial, 2 full. */
+	int correction() const;
+
+	/**
+	 * The quality that the warp is given for a mode, after the raise of the
+	 * release.
+	 */
+	uint32 imagingQuality(ImagingMode mode) const;
+
+	/**
+	 * The state of the view, for a caller that has to work with its numbers.
+	 */
+	const PanoramaModel *model() const { return _model.get(); }
+
 private:
+	struct ImagingSlot {
+		int correction;
+		uint32 quality;
+		uint32 directDraw;
+	};
+
 	QuickTime::Version _version;
 	PanoramaSample _sample;
 	ViewState _state;
 	int _width;
 	int _height;
+	bool _ready;
+	bool _dirty;
+	bool _hotDirty;
+	uint32 _pendingMask;
+	ViewState _pending;
+	ImagingSlot _imaging[2];
+	uint32 _quality;
 	TileCanvas _scene;
 	TileCanvas _hotSpots;
 	Common::ScopedPtr<WarpEngine> _warp;
+	Common::ScopedPtr<WarpEngine> _hotWarp;
+	Common::ScopedPtr<PanoramaModel> _model;
+	Common::ScopedPtr<PanoramaModel> _hotModel;
+	Graphics::ManagedSurface _hotPicture;
+
+	void sync();
+	void touch();
+	void applyImaging(ImagingMode mode);
+	bool makeHotModel();
+	bool renderHotPicture();
+	void fillPacket(const PanoramaModel &model, const TileCanvas &canvas, uint32 quality, PanoWarpPacket &packet) const;
+	int32 tryValue(ViewKind kind, float value, float &result);
+	int32 statusFor(uint32 bits) const;
 };
 
 } // End of namespace QuickTimeVr
