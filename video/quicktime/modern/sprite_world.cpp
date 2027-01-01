@@ -713,6 +713,26 @@ bool SpriteWorld::hitsSprite(const Sprite *sprite, Fixed x, Fixed y, uint32 flag
 	return image.shape.alpha[(uint)(py * image.description.video.width + px)] != 0;
 }
 
+bool SpriteWorld::testWithCodec(const Sprite *sprite, Fixed x, Fixed y, uint32 flags, bool &hit) const {
+	hit = false;
+	if (!sprite->_image || !sprite->_sequence)
+		return false;
+
+	Matrix inverse;
+	matrixInverse(sprite->_matrix, inverse);
+
+	Fixed point[2] = {x, y};
+	transformPoints(inverse, point, 1);
+
+	const SpriteImage &image = *sprite->_image;
+	const int px = fixRound(point[0]);
+	const int py = fixRound(point[1]);
+	if (px < 0 || px >= image.description.video.width || py < 0 || py >= image.description.video.height)
+		return false;
+
+	return sprite->_sequence->hitTestData(px, py, flags, hit) == kNoErr;
+}
+
 Sprite *SpriteWorld::hitTest(Fixed x, Fixed y, uint32 flags) {
 	if (!_orderValid)
 		rebuildOrder();

@@ -1012,6 +1012,12 @@ ComponentResult SpriteMediaHandler::hitTestSprite(int32 spriteId, int x, int y, 
 	}
 
 	hit = _world->hitsSprite(record->sprite, point[0], point[1], flags);
+
+	// The codec that draws the image tests it too, and what it answers is the answer
+	bool answer = false;
+	if (hit && (flags & kSpriteHitImage) && _world->testWithCodec(record->sprite, point[0], point[1], flags, answer))
+		hit = answer;
+
 	return kNoErr;
 }
 

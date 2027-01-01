@@ -330,6 +330,15 @@ public:
 	bool hitsSprite(const Sprite *sprite, QuickTime::Fixed x, QuickTime::Fixed y, uint32 flags) const;
 
 	/**
+	 * Let the codec that draws the image of a sprite test a point, with the flags of the test, as it
+	 * does when the image is tested: a codec that reacts to a click does it there.
+	 *
+	 * @param hit  What the codec answers, when it does.
+	 * @return     Whether the codec answered.
+	 */
+	bool testWithCodec(const Sprite *sprite, QuickTime::Fixed x, QuickTime::Fixed y, uint32 flags, bool &hit) const;
+
+	/**
 	 * Whether the world keeps a picture for sprites of the background layer.
 	 */
 	bool hasBackgroundPicture() const { return _backgroundPicture != nullptr; }

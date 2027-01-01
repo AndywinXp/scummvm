@@ -668,6 +668,20 @@ ComponentResult DecompressionSequence::setMatte(const Matte *matte) {
 	return kNoErr;
 }
 
+ComponentResult DecompressionSequence::hitTestData(int x, int y, uint32 hitFlags, bool &hit) {
+	hit = false;
+	if (!_instance)
+		return kBadComponentInstance;
+
+	ImageCodecHitTestParams params;
+	params.x = x;
+	params.y = y;
+	params.flags = hitFlags;
+	const ComponentResult result = _manager.components().call(_instance, kImageCodecHitTestDataWithFlags, &params);
+	hit = params.hit;
+	return result;
+}
+
 ComponentResult DecompressionSequence::setTransferMode(const GraphicsMode &mode) {
 	_mode = mode;
 	invalidate(kConditionNewTransferMode);

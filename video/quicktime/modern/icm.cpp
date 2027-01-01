@@ -58,6 +58,10 @@ ComponentResult ImageCodec::dispatch(ComponentInstance *instance, int16 selector
 		ImageCodecBandParams *block = static_cast<ImageCodecBandParams *>(params);
 		return bandDecompress(instance, *block->frame, block->completion);
 	}
+	case kImageCodecHitTestDataWithFlags: {
+		ImageCodecHitTestParams *block = static_cast<ImageCodecHitTestParams *>(params);
+		return hitTestData(instance, block->x, block->y, block->flags, block->hit);
+	}
 	case kImageCodecBusy:
 		return busy(instance);
 	case kImageCodecFlush:

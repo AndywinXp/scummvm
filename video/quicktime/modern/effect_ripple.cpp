@@ -19,6 +19,8 @@
  *
  */
 
+#pragma STDC FP_CONTRACT OFF
+
 #include "common/array.h"
 #include "common/endian.h"
 #include "common/util.h"
@@ -51,6 +53,7 @@ public:
 	ComponentResult getCodecInfo(ComponentInstance *instance, CodecInfo &info) override;
 	ComponentResult preDecompress(ComponentInstance *instance, const IcmFrame &frame, CodecWants &wants) override;
 	ComponentResult bandDecompress(ComponentInstance *instance, const IcmFrame &frame, uint16 &completion) override;
+	ComponentResult hitTestData(ComponentInstance *instance, int x, int y, uint32 hitFlags, bool &hit) override;
 
 private:
 	// The state of a sequence
@@ -61,7 +64,15 @@ private:
 		// Make the next frame of the ripple into the pixels of the surface
 		void render(Graphics::Surface &surface, const byte *mask, uint32 maskSize);
 
+		// A drop falls at a point of the picture, which starts a wave that runs out
+		void addDrop(int x, int y);
+
 	private:
+		static const int kDropCapacity = 30;
+		static const int kProfileCount = 60;
+		static const int kWindowWidth = 180;
+		static const int kWindowHeight = 60;
+
 		int _width;
 		int _height;
 		int _halfWidth;
@@ -75,12 +86,33 @@ private:
 		Common::Array<int32> _displacement;       // For each pixel, the number of the pixel of the copy to take.
 		Common::Array<uint32> _copy;
 
+		// The drops: the frame at which each fell and where, as the fractions of the size of the picture
+		float _dropX[kDropCapacity];
+		float _dropY[kDropCapacity];
+		int32 _dropFrame[kDropCapacity];
+		int _dropNext;
+
+		// The wave of a drop at each age, found when the first frame is made
+		bool _wavesBuilt;
+		float _waveTimeStep;
+		float _radiusScale;
+		int32 _profileLength;
+		Common::Array<int32> _radius;              // For each pixel of the window of a wave, its distance from the centre.
+		Common::Array<float> _radiusFraction;
+		Common::Array<float> _profiles;            // One profile for each age, one after the other.
+		int32 _profileRadiusX[kProfileCount];      // How far each profile reaches in the window, across and down.
+		int32 _profileRadiusY[kProfileCount];
+
 		void buildSineTable();
 		int32 phaseOffset() const;
 		void fillHeights();
 		void fillHeightsFromRelease3();
 		void fillHeightsFromRelease4();
 		void buildDisplacement();
+		void buildWaves();
+		void buildWaveProfile(int timeStep, float *profile, int32 &radiusX, int32 &radiusY) const;
+		void addDropsToHeights();
+		void applyDrop(float dropX, float dropY, const float *profile, int32 radiusX, int32 radiusY);
 		void copyFrom(const Graphics::Surface &surface);
 		void drawAll(Graphics::Surface &surface) const;
 		void drawMasked(Graphics::Surface &surface, const byte *mask, uint32 maskSize) const;
@@ -104,7 +136,17 @@ float floatFromBits(uint32 bits) {
 }
 
 RippleCodec::Ripple::Ripple(int width, int height, Version version) : _width(width), _height(height), _halfWidth((width + 1) >> 1),
-		_halfHeight((height + 1) >> 1), _version(version), _frame(0) {
+		_halfHeight((height + 1) >> 1), _version(version), _frame(0), _dropNext(0), _wavesBuilt(false), _waveTimeStep(floatFromBits(0x40000000)),
+		_radiusScale(floatFromBits(0x40400000)), _profileLength(0) {
+	for (int i = 0; i < kDropCapacity; i++) {
+		_dropX[i] = 0.0f;
+		_dropY[i] = 0.0f;
+		_dropFrame[i] = -1000000;
+	}
+
+	for (int i = 0; i < kProfileCount; i++)
+		_profileRadiusX[i] = _profileRadiusY[i] = 0;
+
 	_sine.resize(256);
 	_heights.resize(_halfWidth * _halfHeight);
 	_sourceColumns.resize(_halfWidth * _halfHeight);
@@ -250,6 +292,198 @@ void RippleCodec::Ripple::buildDisplacement() {
 			previousX = currentX;
 		}
 	}
+}
+
+// The bits of a number of 32 bits
+int32 bitsOf(float value) {
+	int32 bits;
+	memcpy(&bits, &value, sizeof(bits));
+	return bits;
+}
+
+// The waves of the drops are found once: the distance of each pixel of the window of a wave from its centre, and the profile of the wave at each
+// age, the height of the water by the distance from the centre
+void RippleCodec::Ripple::buildWaves() {
+	_wavesBuilt = true;
+	_profileLength = truncated(sqrt(64800.0)) / 2 + 8;
+	_radius.resize(kWindowWidth * kWindowHeight);
+	_radiusFraction.resize(kWindowWidth * kWindowHeight);
+
+	int index = 0;
+	for (int y = 0; y < kWindowHeight; y++) {
+		const int32 scaledY = truncated((double)(y - kWindowHeight / 2) * (double)_radiusScale);
+		const int32 scaledYSquared = (int32)((uint32)scaledY * (uint32)scaledY);
+		for (int x = 0; x < kWindowWidth; x++) {
+			const int32 dx = x - kWindowWidth / 2;
+			const int32 squaredDistance = (int32)((uint32)(dx * dx) + (uint32)scaledYSquared);
+			const double distance = sqrt((double)squaredDistance);
+			_radius[index] = truncated(floor(distance));
+			_radiusFraction[index] = (float)(distance - floor(distance));
+			index++;
+		}
+	}
+
+	_profiles.resize(kProfileCount * _profileLength);
+	for (int step = 0; step < kProfileCount; step++)
+		buildWaveProfile(step, &_profiles[step * _profileLength], _profileRadiusX[step], _profileRadiusY[step]);
+}
+
+// The wave that a drop makes when it is timeStep steps old: a ring that runs out from its centre, lower and wider as it goes. The first
+// release keeps more of the numbers as floats.
+void RippleCodec::Ripple::buildWaveProfile(int timeStep, float *profile, int32 &radiusX, int32 &radiusY) const {
+	const double elapsed = (double)timeStep * (double)_waveTimeStep;
+	const float elapsedFloat = (float)elapsed;
+	const float position = (float)(elapsed + 1.0);
+	int32 lastNonZero = 0;
+
+	if (_version >= kVersion4_12) {
+		const double widthValue = (double)kWindowWidth;
+		double fadeValue = 1.0 - ((double)position / (widthValue * 0.5));
+		if (!(fadeValue >= 0.0))
+			fadeValue = 0.0;
+
+		const float spread = (float)(sqrt(widthValue / (double)position) * fadeValue);
+		const double falloffRoot = sqrt((double)position / widthValue) * 15.0 + 1.0;
+		const float falloff = (float)(1.0 / (falloffRoot + falloffRoot));
+		const float frequency = (float)((100.5309648 / widthValue) * 0.5);
+		const float amplitude = (float)((widthValue * 419430.4) * 0.1);
+
+		for (int32 index = 0; index < _profileLength; index++) {
+			double distance = ((double)index - (double)position) * (double)falloff;
+			if (distance < 0.0 || distance != distance)
+				distance = -distance;
+
+			if (distance > 1.0)
+				distance = 1.0;
+
+			const double distanceTerm = 1.0 - distance;
+			double height = distanceTerm * ((((double)amplitude * (double)falloff) * (double)spread) * distanceTerm);
+			if (height < 0.0 || height != height)
+				height = 0.0;
+
+			if (!(height > 0.0)) {
+				profile[index] = 0.0f;
+			} else {
+				lastNonZero = index;
+				profile[index] = (float)(sin(((double)index - (double)elapsedFloat * 1.2) * (double)frequency) * height);
+			}
+		}
+	} else {
+		const float widthFloat = (float)kWindowWidth;
+		const double widthValue = (double)widthFloat;
+		const double fadeValue = 1.0 - ((double)position / (widthValue * 0.5));
+		float fade = (float)fadeValue;
+		if (!(fadeValue >= 0.0))
+			fade = 0.0f;
+
+		const float spread = (float)(sqrt(widthValue / (double)position) * (double)fade);
+		const float falloff = (float)(1.0 / ((sqrt((double)position / widthValue) * 15.0 + 1.0) * 2.0));
+		const float frequency = (float)((100.5309648 / widthValue) * 0.5);
+		const float amplitude = (float)((widthValue * 419430.4) * 0.1);
+
+		for (int32 index = 0; index < _profileLength; index++) {
+			const double rawDistance = ((double)index - (double)position) * (double)falloff;
+			float distance = (float)rawDistance;
+			if (rawDistance < 0.0)
+				distance = -distance;
+
+			if (bitsOf(distance) > 0x3F800000)
+				distance = 1.0f;
+
+			const double distanceTerm = 1.0 - (double)distance;
+			double envelope = distanceTerm * distanceTerm;
+			envelope = envelope * (double)spread;
+			envelope = envelope * (double)amplitude;
+			envelope = envelope * (double)falloff;
+			float height = (float)envelope;
+			if (envelope < 0.0)
+				height = 0.0f;
+
+			if (!((double)height > 0.0)) {
+				profile[index] = 0.0f;
+			} else {
+				lastNonZero = index;
+				profile[index] = (float)(sin((((double)elapsedFloat * -1.2) + (double)index) * (double)frequency) * (double)height);
+			}
+		}
+	}
+
+	radiusX = lastNonZero;
+	radiusY = truncated(((double)lastNonZero / (double)_radiusScale) + 1.0);
+	if (radiusX > kWindowWidth / 2)
+		radiusX = kWindowWidth / 2;
+
+	if (radiusY > kWindowHeight / 2)
+		radiusY = kWindowHeight / 2;
+}
+
+// The waves of the drops that are still running are added to the heights that the frame has
+void RippleCodec::Ripple::addDropsToHeights() {
+	if (!_wavesBuilt)
+		buildWaves();
+
+	for (int drop = 0; drop < kDropCapacity; drop++) {
+		const int32 age = _frame - _dropFrame[drop];
+		if (age >= 0 && age < kProfileCount)
+			applyDrop(_dropX[drop], _dropY[drop], &_profiles[age * _profileLength], _profileRadiusX[age], _profileRadiusY[age]);
+	}
+}
+
+// Add the wave of a drop to the heights of the half size field, round the place where it fell
+void RippleCodec::Ripple::applyDrop(float dropX, float dropY, const float *profile, int32 radiusX, int32 radiusY) {
+	const int32 centerX = truncated((double)_halfWidth * (double)dropX);
+	const int32 centerY = truncated((double)_halfHeight * (double)dropY);
+	const int32 windowLeft = centerX - kWindowWidth / 2;
+	const int32 windowTop = centerY - kWindowHeight / 2;
+	int32 left = centerX - radiusX;
+	int32 right = centerX + radiusX;
+	int32 top = centerY - radiusY;
+	int32 bottom = radiusY + centerY;
+
+	if (left < 0)
+		left = 0;
+
+	if (right >= _halfWidth)
+		right = _halfWidth - 1;
+
+	if (top < 0)
+		top = 0;
+
+	if (bottom >= _halfHeight)
+		bottom = _halfHeight - 1;
+
+	if (bottom <= top || right <= left)
+		return;
+
+	for (int32 y = top; y < bottom; y++) {
+		int32 windowIndex = (y - windowTop) * kWindowWidth - windowLeft + left;
+		int32 *height = &_heights[y * _halfWidth + left];
+		for (int32 x = left; x < right; x++) {
+			const float *ring = profile + _radius[windowIndex];
+			const float inner = ring[0];
+			const float outer = ring[1];
+			if (!(outer < inner) && !(outer > inner)) {
+				double value = (double)*height;
+				value = value + (double)inner;
+				*height = truncated(value);
+			} else {
+				double value = ((double)outer - (double)inner) * (double)_radiusFraction[windowIndex];
+				value = value + (double)*height;
+				value = value + (double)inner;
+				*height = truncated(value);
+			}
+
+			windowIndex++;
+			height++;
+		}
+	}
+}
+
+void RippleCodec::Ripple::addDrop(int x, int y) {
+	_dropFrame[_dropNext] = _frame;
+	_dropX[_dropNext] = (float)((double)x / (double)_width);
+	_dropY[_dropNext] = (float)((double)y / (double)_height);
+	_dropNext = (_dropNext + 1) % kDropCapacity;
 }
 
 // A pixel of the picture: 8, 16 or 32 bits
@@ -408,6 +642,7 @@ void RippleCodec::Ripple::drawMasked(Graphics::Surface &surface, const byte *mas
 
 void RippleCodec::Ripple::render(Graphics::Surface &surface, const byte *mask, uint32 maskSize) {
 	fillHeights();
+	addDropsToHeights();
 	_frame++;
 	buildDisplacement();
 	copyFrom(surface);
@@ -489,6 +724,16 @@ ComponentResult RippleCodec::bandDecompress(ComponentInstance *instance, const I
 	if (_version >= kVersion4_12)
 		completion |= kCompletionUpdateOnNextIdle;
 
+	return kNoErr;
+}
+
+// Every point of the picture is a hit; a click also lets a drop fall there
+ComponentResult RippleCodec::hitTestData(ComponentInstance *instance, int x, int y, uint32 hitFlags, bool &hit) {
+	Ripple *ripple = static_cast<Ripple *>(storage(instance));
+	if (ripple && (hitFlags & 8))
+		ripple->addDrop(x, y);
+
+	hit = true;
 	return kNoErr;
 }
 

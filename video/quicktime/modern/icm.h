@@ -53,7 +53,8 @@ enum ImageCodecSelector {
 	kImageCodecFlush = 0x000E,              // no params: the next frame is a key frame or a seek
 	kImageCodecIsImageDescriptionEquivalent = 0x0010, // params: ImageCodecEquivalentParams *
 	kImageCodecSetTimeBase = 0x0017,        // params: the time base of the sequence
-	kImageCodecFlushFrame = 0x0019          // params: the index of the frame
+	kImageCodecFlushFrame = 0x0019,         // params: the index of the frame
+	kImageCodecHitTestDataWithFlags = 0x0023 // params: ImageCodecHitTestParams *
 };
 
 /**
@@ -279,6 +280,16 @@ struct ImageCodecBandParams {
 	ImageCodecBandParams() : frame(nullptr), completion(0) {}
 };
 
+/** The parameter block of kImageCodecHitTestDataWithFlags. */
+struct ImageCodecHitTestParams {
+	int x;          // The point, in the coordinates of the image.
+	int y;
+	uint32 flags;   // The flags of the test: 8 says that the point is a click.
+	bool hit;
+
+	ImageCodecHitTestParams() : x(0), y(0), flags(0), hit(false) {}
+};
+
 /** The parameter block of kImageCodecIsImageDescriptionEquivalent. */
 struct ImageCodecEquivalentParams {
 	const QuickTime::SampleDescription *first;
@@ -334,6 +345,14 @@ public:
 	 * not.
 	 */
 	virtual QuickTime::ComponentResult busy(QuickTime::ComponentInstance *instance) { return QuickTime::kNoErr; }
+
+	/**
+	 * Test a point of the image, which a codec that reacts to a click answers for the flags of the
+	 * test; kBadComponentSelector for a codec that leaves it to the picture.
+	 */
+	virtual QuickTime::ComponentResult hitTestData(QuickTime::ComponentInstance *instance, int x, int y, uint32 hitFlags, bool &hit) {
+		return QuickTime::kBadComponentSelector;
+	}
 
 	/**
 	 * Whether the same codec instance decodes the samples of two descriptions.
@@ -633,6 +652,12 @@ public:
 	QuickTime::ComponentResult setMatte(const Matte *matte);
 
 	QuickTime::ComponentResult setTransferMode(const GraphicsMode &mode);
+
+	/**
+	 * Let the codec test a point of the image, in the coordinates of the image. The answer is in
+	 * hit when the result is kNoErr; kBadComponentSelector for a codec that does not test it.
+	 */
+	QuickTime::ComponentResult hitTestData(int x, int y, uint32 hitFlags, bool &hit);
 
 	/**
 	 * Set the part of the image that is drawn; an empty

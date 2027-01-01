@@ -224,6 +224,83 @@ public:
 		original.free();
 	}
 
+	// Draw the frames of a run from the same picture each time, so that only the heights of the water differ
+	static void drawFrames(QuickTimeModernEffectsRippleTest::Run &run, int count) {
+		using namespace QuickTimeModernEffectsRippleTest;
+
+		for (int i = 0; i < count; i++) {
+			fillPicture(run.picture);
+			run.draw(frameData(Common::Array<byte>()));
+		}
+	}
+
+	static int differences(const QuickTimeModernEffectsRippleTest::Run &first, const QuickTimeModernEffectsRippleTest::Run &second) {
+		int different = 0;
+		for (int y = 0; y < QuickTimeModernEffectsRippleTest::kHeight; y++) {
+			for (int x = 0; x < QuickTimeModernEffectsRippleTest::kWidth; x++) {
+				if (first.pixel(x, y) != second.pixel(x, y))
+					different++;
+			}
+		}
+
+		return different;
+	}
+
+	// A click that is passed to the codec lets a drop fall where it is: the next frame has its wave. A test without the flag of a click finds
+	// the picture and changes nothing.
+	void test_a_click_on_the_picture_lets_a_drop_fall() {
+		using namespace QuickTimeModernEffectsRippleTest;
+
+		const QuickTime::Version versions[] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
+		for (uint i = 0; i < ARRAYSIZE(versions); i++) {
+			Run plain(versions[i]);
+			Run clicked(versions[i]);
+			Run touched(versions[i]);
+			drawFrames(plain, 1);
+			drawFrames(clicked, 1);
+			drawFrames(touched, 1);
+
+			bool hit = false;
+			TS_ASSERT_EQUALS(clicked.codec->hitTestData(&clicked.instance, 20, 15, 8, hit), QuickTime::kNoErr);
+			TS_ASSERT(hit);
+			hit = false;
+			TS_ASSERT_EQUALS(touched.codec->hitTestData(&touched.instance, 20, 15, 2, hit), QuickTime::kNoErr);
+			TS_ASSERT(hit);
+
+			drawFrames(plain, 1);
+			drawFrames(clicked, 1);
+			drawFrames(touched, 1);
+			TS_ASSERT(differences(plain, clicked) > 0);
+			TS_ASSERT_EQUALS(differences(plain, touched), 0);
+		}
+	}
+
+	// The wave of a drop has run out when the drop is 45 steps old: the heights that a profile gives are 0 from the step at which the position
+	// of the wave, twice the step plus one, is past the half width of its window (90)
+	void test_the_wave_of_a_drop_runs_out() {
+		using namespace QuickTimeModernEffectsRippleTest;
+
+		const QuickTime::Version versions[] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12};
+		for (uint i = 0; i < ARRAYSIZE(versions); i++) {
+			Run plain(versions[i]);
+			Run clicked(versions[i]);
+			drawFrames(plain, 1);
+			drawFrames(clicked, 1);
+
+			bool hit = false;
+			clicked.codec->hitTestData(&clicked.instance, 10, 10, 8, hit);
+
+			// The frame that is made as the drop falls, and the one 46 frames after it
+			drawFrames(plain, 1);
+			drawFrames(clicked, 1);
+			TS_ASSERT(differences(plain, clicked) > 0);
+
+			drawFrames(plain, 45);
+			drawFrames(clicked, 45);
+			TS_ASSERT_EQUALS(differences(plain, clicked), 0);
+		}
+	}
+
 	void test_the_ripple_is_there_from_the_first_release_and_is_not_an_effect() {
 		const QuickTime::Version versions[] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
 		for (uint i = 0; i < ARRAYSIZE(versions); i++) {
