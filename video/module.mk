@@ -326,6 +326,10 @@ MODULE_OBJS += \
 	quicktime/modern/vr_source.o \
 	quicktime/modern/vr_support.o \
 	quicktime/modern/vr_tiles.o \
+	quicktime/modern/wired_expression.o \
+	quicktime/modern/wired_numbers.o \
+	quicktime/modern/wired_operands.o \
+	quicktime/modern/wired_params.o \
 	quicktime/modern/wired_register.o \
 	quicktime/modern/wired_types.o \
 	quicktime/resources.o \
