@@ -152,6 +152,13 @@ public:
 	virtual void command(const SynthCommand &command) = 0;
 
 	/**
+	 * Get ready for a command that is going to be given: the instrument that it asks for is read
+	 * from the bank now, so that the thread of the mixer never reads the file. It is called from
+	 * the thread that makes the commands, and may run while the mixer renders.
+	 */
+	virtual void prepare(const SynthCommand &command) {}
+
+	/**
 	 * Make the samples of a slice.
 	 *
 	 * @param out     Interleaved left and right samples.

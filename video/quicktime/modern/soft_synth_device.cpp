@@ -60,6 +60,7 @@ void SoftSynthDevice::post(SynthCommand::Op op, uint32 channel, int32 a, int32 b
 	command.channel = channel;
 	command.a = a;
 	command.b = b;
+	_renderer->prepare(command);
 	_stream.post(command);
 }
 
@@ -73,6 +74,7 @@ uint32 SoftSynthDevice::openChannel(const TuneNoteRequest &request) {
 		command.op = SynthCommand::kOpenChannel;
 		command.channel = i + 1;
 		command.request = request;
+		_renderer->prepare(command);
 		_stream.post(command);
 		return i + 1;
 	}

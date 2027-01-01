@@ -28,6 +28,7 @@
 #include "video/quicktime/modern/media.h"
 #include "video/quicktime/modern/music_gm.h"
 #include "video/quicktime/modern/music_output.h"
+#include "video/quicktime/modern/soft_synth5_bank.h"
 #include "video/quicktime/modern/soft_synth_device.h"
 #include "video/quicktime/modern/synth_renderer.h"
 
@@ -38,12 +39,14 @@ namespace {
 // The key of the configuration that names the instrument bank: a file or the folder that holds it
 const char *const kInstrumentsKey = "quicktime_instruments";
 
-// The synthesizer of the instruments of QuickTime 3.0 and 4.1.2 is in the library; the one of the
-// DLS collection of 5.0.2 is not yet
+// The wavetable synthesizer is the one of QuickTime 3.0 and 4.1.2, with their instruments; the
+// synthesizer of QuickTime 5.0.2 plays the DLS collection of its file through the audio units
 SynthBackends makeBuiltBackends() {
 	SynthBackends backends;
 	backends.ssai.openBank = openSsaiSynthBank;
 	backends.ssai.createRenderer = createSoftwareSynthRenderer;
+	backends.dls.openBank = openDLSSynthBank;
+	backends.dls.createRenderer = createSoftSynth5LiveRenderer;
 	return backends;
 }
 

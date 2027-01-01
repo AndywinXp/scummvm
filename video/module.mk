@@ -123,6 +123,12 @@ MODULE_OBJS += \
 	quicktime/legacy/video_description.o \
 	quicktime/legacy/vr_movie.o \
 	quicktime/legacy/vr_tiles.o \
+	quicktime/modern/audio_graph.o \
+	quicktime/modern/audio_unit.o \
+	quicktime/modern/audio_unit_limiter.o \
+	quicktime/modern/audio_unit_mixer.o \
+	quicktime/modern/audio_unit_output.o \
+	quicktime/modern/audio_unit_reverb.o \
 	quicktime/modern/avi_import.o \
 	quicktime/modern/avi_media.o \
 	quicktime/modern/bank_locator.o \
@@ -142,6 +148,21 @@ MODULE_OBJS += \
 	quicktime/modern/controller_bar.o \
 	quicktime/modern/controller_events.o \
 	quicktime/modern/datahandler.o \
+	quicktime/modern/dls_articulation.o \
+	quicktime/modern/dls_collection.o \
+	quicktime/modern/dls_device.o \
+	quicktime/modern/dls_device_channels.o \
+	quicktime/modern/dls_device_source.o \
+	quicktime/modern/dls_envelope.o \
+	quicktime/modern/dls_instrument.o \
+	quicktime/modern/dls_lfo.o \
+	quicktime/modern/dls_resource.o \
+	quicktime/modern/dls_riff.o \
+	quicktime/modern/dls_voice.o \
+	quicktime/modern/dls_voice_layer.o \
+	quicktime/modern/dls_voice_manager.o \
+	quicktime/modern/dls_voice_math.o \
+	quicktime/modern/dls_wave.o \
 	quicktime/modern/double_rows.o \
 	quicktime/modern/edits.o \
 	quicktime/modern/icm.o \
@@ -159,6 +180,11 @@ MODULE_OBJS += \
 	quicktime/modern/music_tune.o \
 	quicktime/modern/runtime.o \
 	quicktime/modern/samples.o \
+	quicktime/modern/soft_synth5.o \
+	quicktime/modern/soft_synth5_bank.o \
+	quicktime/modern/soft_synth5_live.o \
+	quicktime/modern/soft_synth5_renderer.o \
+	quicktime/modern/soft_synth5_reverb.o \
 	quicktime/modern/soft_synth_device.o \
 	quicktime/modern/soft_synth_stream.o \
 	quicktime/modern/sound.o \
@@ -195,6 +221,7 @@ MODULE_OBJS += \
 	quicktime/modern/synth_output.o \
 	quicktime/modern/synth_parts.o \
 	quicktime/modern/synth_renderer.o \
+	quicktime/modern/synth_scheduler.o \
 	quicktime/modern/synth_voices.o \
 	quicktime/modern/synth_wave.o \
 	quicktime/modern/text.o \

@@ -86,6 +86,7 @@ public:
 	uint sliceFrames() const override { return SynthEngine::kSliceFrames; }
 	uint channelLimit() const override { return kSynthPartCount; }
 	void command(const SynthCommand &command) override;
+	void prepare(const SynthCommand &command) override;
 	void render(int16 *out, uint frames) override;
 
 	SynthEngine &engine() { return _engine; }

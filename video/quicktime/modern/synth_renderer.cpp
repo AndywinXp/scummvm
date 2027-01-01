@@ -81,6 +81,18 @@ int32 SoftwareSynthRenderer::libraryNumberFor(const TuneNoteRequest &request) co
 	return SynthInstrumentCache::kLibraryBase + (int32)_bank->findBest(tone);
 }
 
+// The instrument of a command that is going to be given is read from the bank now, on the thread
+// that makes the commands
+void SoftwareSynthRenderer::prepare(const SynthCommand &command) {
+	if (command.op == SynthCommand::kOpenChannel) {
+		int32 library = libraryNumberFor(command.request);
+		if (library >= 0)
+			_engine.prepareInstrument(library);
+	} else if (command.op == SynthCommand::kSetInstrument) {
+		_engine.prepareInstrument(command.a);
+	}
+}
+
 void SoftwareSynthRenderer::command(const SynthCommand &command) {
 	const uint channel = command.channel;
 

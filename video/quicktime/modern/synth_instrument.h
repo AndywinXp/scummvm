@@ -23,6 +23,7 @@
 #define VIDEO_QUICKTIME_MODERN_SYNTH_INSTRUMENT_H
 
 #include "common/array.h"
+#include "common/mutex.h"
 #include "common/ptr.h"
 
 #include "video/quicktime/modern/bank_ssai.h"
@@ -58,6 +59,12 @@ public:
 	int32 resolve(int32 number, int32 &resolved) const;
 
 	/**
+	 * Read the instrument that a number names from the bank, so that acquire() finds it ready. It
+	 * can be called from any thread; the bank is read under a lock.
+	 */
+	void prepare(int32 number);
+
+	/**
 	 * Find the instrument of a library number, or take it from the bank.
 	 *
 	 * @param error  Receives 0 or the error.
@@ -86,12 +93,20 @@ private:
 		Common::SharedPtr<SynthWave> wave;
 	};
 
+	struct Prepared {
+		int32 resolved;
+		SynthInstrumentPtr instrument;
+	};
+
 	SsaiBank *_bank;
 	uint32 _outputRate;
+	Common::Mutex _lock;                // Guards the bank and the instruments that were read ahead.
+	Common::Array<Prepared> _prepared;
 	Common::Array<Entry> _entries;   // Entry 0 is none.
 	Common::Array<WaveEntry> _waves;
 
 	Common::SharedPtr<SynthWave> waveFor(const SynthSample *sample);
+	SynthInstrumentPtr loadFromBank(int32 resolved);
 };
 
 } // End of namespace QuickTimeModern

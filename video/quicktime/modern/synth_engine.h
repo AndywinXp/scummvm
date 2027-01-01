@@ -163,6 +163,12 @@ public:
 	int32 setMasterTune(uint16 masterTune);
 	int32 getMasterTune() const { return _masterTune; }
 
+	/**
+	 * Read the instrument that a number names from the bank ahead of its use;
+	 * any thread.
+	 */
+	void prepareInstrument(int32 number) { _cache.prepare(number); }
+
 	/** Make the next slice: kSliceFrames frames of left and right samples. */
 	void renderSlice(int16 *out);
 

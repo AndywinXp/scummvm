@@ -91,6 +91,42 @@ Common::SharedPtr<SynthWave> SynthInstrumentCache::waveFor(const SynthSample *sa
 	return wave;
 }
 
+// The instrument that a library number is, from what was read ahead or else from the bank
+SynthInstrumentPtr SynthInstrumentCache::loadFromBank(int32 resolved) {
+	Common::StackLock lock(_lock);
+
+	for (uint i = 0; i < _prepared.size(); i++) {
+		if (_prepared[i].resolved == resolved)
+			return _prepared[i].instrument;
+	}
+
+	SynthTone tone;
+	tone.instrumentNumber = (uint32)resolved;
+	return _bank->loadTone(tone);
+}
+
+void SynthInstrumentCache::prepare(int32 number) {
+	int32 resolved;
+	if (resolve(number, resolved) || resolved < kLibraryBase)
+		return;
+
+	Common::StackLock lock(_lock);
+
+	for (uint i = 0; i < _prepared.size(); i++) {
+		if (_prepared[i].resolved == resolved)
+			return;
+	}
+
+	SynthTone tone;
+	tone.instrumentNumber = (uint32)resolved;
+
+	Prepared entry;
+	entry.resolved = resolved;
+	entry.instrument = _bank->loadTone(tone);
+	if (entry.instrument)
+		_prepared.push_back(entry);
+}
+
 int32 SynthInstrumentCache::acquire(int32 resolved, int32 &error) {
 	error = 0;
 
@@ -103,9 +139,7 @@ int32 SynthInstrumentCache::acquire(int32 resolved, int32 &error) {
 	if (!_bank || resolved < kLibraryBase)
 		return 0;
 
-	SynthTone tone;
-	tone.instrumentNumber = (uint32)resolved;
-	SynthInstrumentPtr instrument = _bank->loadTone(tone);
+	SynthInstrumentPtr instrument = loadFromBank(resolved);
 	if (!instrument)
 		return 0;
 
