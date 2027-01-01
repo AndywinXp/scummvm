@@ -84,6 +84,12 @@ public:
 
 	/** Set the balance of the channel, -128 left to 128 right. */
 	virtual void setBalance(uint32 channel, int32 balance) = 0;
+
+	/**
+	 * Set a knob of the instrument of the channel: the number of the knob and its value. A device
+	 * that has no knobs takes no notice.
+	 */
+	virtual void setKnob(uint32 channel, int32 knob, int32 value) {}
 };
 
 enum TunePlayFlag {
@@ -201,6 +207,7 @@ private:
 	// What the event queue holds; the key is the time and the entries of one time are in the order
 	// that they were queued
 	enum QueuedKind {
+		kQueuedKnob = 4,
 		kQueuedNoteOff = 5,
 		kQueuedContinue = 6,
 		kQueuedPartChange = 8,
@@ -213,6 +220,7 @@ private:
 		uint8 kind;
 		int32 subject;
 		int32 value;
+		int32 second;     // The value of a knob, of which value is the number.
 	};
 
 	struct Loop {
@@ -238,7 +246,7 @@ private:
 	QuickTime::Fixed _volume;
 	int32 _balance;
 
-	void insertEvent(QuickTime::TimeValue key, uint8 kind, int32 subject, int32 value);
+	void insertEvent(QuickTime::TimeValue key, uint8 kind, int32 subject, int32 value, int32 second = 0);
 	uint32 channelOf(uint32 partIndex) const;
 	void selectInstrument(uint32 partIndex, uint32 channel);
 	void applyPartVolume(uint32 partIndex);

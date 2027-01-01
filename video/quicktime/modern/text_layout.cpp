@@ -359,19 +359,21 @@ void TextLayout::rangeRects(uint32 start, uint32 end, Common::Array<Common::Rect
 	}
 }
 
-void TextLayout::splitIntoPieces(const TextLine &line, Common::Array<Piece> &pieces) const {
+void TextLayout::splitIntoPieces(const TextLine &line, const TextPaint &paint, Common::Array<Piece> &pieces) const {
 	pieces.clear();
 	uint32 start = line.start;
 	while (start < line.end) {
 		const uint style = styleAt(start);
+		const bool recolored = paint.colorRange && start >= paint.colorStart && start < paint.colorEnd;
 		uint32 end = start + 1;
-		while (end < line.end && styleAt(end) == style)
+		while (end < line.end && styleAt(end) == style && (paint.colorRange && end >= paint.colorStart && end < paint.colorEnd) == recolored)
 			end++;
 
 		Piece piece;
 		piece.start = start;
 		piece.end = end;
 		piece.style = style;
+		piece.recolored = recolored;
 		pieces.push_back(piece);
 		start = end;
 	}
@@ -392,7 +394,7 @@ void TextLayout::paint(const TextPaint &paint) const {
 	Common::Array<Piece> pieces;
 	for (uint i = 0; i < _lines.size(); i++) {
 		const TextLine &line = _lines[i];
-		splitIntoPieces(line, pieces);
+		splitIntoPieces(line, paint, pieces);
 
 		int x = originX + line.left;
 		const int baseline = originY + line.top + line.ascent;
@@ -404,7 +406,8 @@ void TextLayout::paint(const TextPaint &paint) const {
 			const int y = baseline - ascentOf(font);
 			const Common::U32String run(_text.c_str() + piece.start, piece.end - piece.start);
 
-			const uint32 color = paint.pixels->pixel(paint.overrideColor ? paint.color : style.color);
+			const TextColor &wanted = paint.overrideColor ? paint.color : (piece.recolored ? paint.rangeColor : style.color);
+			const uint32 color = paint.pixels->pixel(wanted);
 			font->drawString(&image, run, x, y, width + 16, color, Graphics::kTextAlignLeft);
 			if (mask)
 				font->drawString(mask.get(), run, x, y, width + 16, 255, Graphics::kTextAlignLeft);
@@ -455,6 +458,85 @@ void TextLayout::paintRange(const TextPaint &paint, uint32 start, uint32 end, co
 				else
 					*(uint16 *)where = (uint16)paint.pixels->invert(*(uint16 *)where);
 			}
+		}
+	}
+}
+
+namespace {
+
+uint32 readPixel(const Graphics::ManagedSurface &image, int x, int y) {
+	const void *where = image.getBasePtr(x, y);
+	if (image.format.bytesPerPixel == 1)
+		return *(const byte *)where;
+
+	return image.format.bytesPerPixel == 4 ? *(const uint32 *)where : *(const uint16 *)where;
+}
+
+void writePixel(Graphics::ManagedSurface &image, int x, int y, uint32 value) {
+	void *where = image.getBasePtr(x, y);
+	if (image.format.bytesPerPixel == 1)
+		*(byte *)where = (byte)value;
+	else if (image.format.bytesPerPixel == 4)
+		*(uint32 *)where = value;
+	else
+		*(uint16 *)where = (uint16)value;
+}
+
+// The rectangles, cut to the clip, and the smallest rectangle that holds them all
+Common::Rect cutRects(const Common::Array<Common::Rect> &rects, const Common::Rect &clip, Common::Array<Common::Rect> &cut) {
+	Common::Rect bounds;
+	for (uint i = 0; i < rects.size(); i++) {
+		Common::Rect rect = rects[i];
+		rect.clip(clip);
+		if (rect.isEmpty())
+			continue;
+
+		if (cut.empty())
+			bounds = rect;
+		else
+			bounds.extend(rect);
+
+		cut.push_back(rect);
+	}
+
+	return bounds;
+}
+
+bool insideAny(const Common::Array<Common::Rect> &rects, int x, int y) {
+	for (uint i = 0; i < rects.size(); i++) {
+		if (rects[i].contains(x, y))
+			return true;
+	}
+
+	return false;
+}
+
+} // End of anonymous namespace
+
+void hiliteRects(Graphics::ManagedSurface &image, const Common::Array<Common::Rect> &rects, const Common::Rect &clip, uint32 background, uint32 highlight) {
+	Common::Array<Common::Rect> cut;
+	const Common::Rect bounds = cutRects(rects, clip, cut);
+	for (int y = bounds.top; y < bounds.bottom; y++) {
+		for (int x = bounds.left; x < bounds.right; x++) {
+			if (!insideAny(cut, x, y))
+				continue;
+
+			const uint32 pixel = readPixel(image, x, y);
+			if (pixel == background)
+				writePixel(image, x, y, highlight);
+			else if (pixel == highlight)
+				writePixel(image, x, y, background);
+		}
+	}
+}
+
+void invertRects(Graphics::ManagedSurface &image, const Common::Array<Common::Rect> &rects, const Common::Rect &clip, const TextPixels &pixels) {
+	Common::Array<Common::Rect> cut;
+	const Common::Rect bounds = cutRects(rects, clip, cut);
+	for (int y = bounds.top; y < bounds.bottom; y++) {
+		for (int x = bounds.left; x < bounds.right; x++) {
+			if (insideAny(cut, x, y))
+				writePixel(image, x, y, pixels.invert(readPixel(image, x, y)));
 		}
 	}
 }

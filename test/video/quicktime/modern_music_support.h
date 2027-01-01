@@ -169,6 +169,11 @@ public:
 			record('B', channel, balance, 0);
 	}
 
+	void setKnob(uint32 channel, int32 knob, int32 value) override {
+		if (channel)
+			record('K', channel, knob, value);
+	}
+
 	// The volumes and the balances that were set, a line for each
 	Common::String volumes() const { return lines('V'); }
 	Common::String balances() const { return lines('B'); }

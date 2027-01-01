@@ -25,7 +25,10 @@
 
 #include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/common/matrix.h"
+#include "video/quicktime/common/atoms.h"
+#include "video/quicktime/modern/datahandler.h"
 #include "video/quicktime/modern/effects.h"
+#include "video/quicktime/modern/image_import.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/indexed.h"
 #include "video/quicktime/modern/sprite_coverage.h"
@@ -45,75 +48,28 @@ const OSType kTagInputType = 0x7479;   // 'ty'
 const OSType kTagObjectId = MKTAG('o', 'b', 'i', 'd');
 const OSType kTagImageNumber = 100;   // The atom that names the image that a video track makes
 
-// The size of an image description without a colour table
-const uint32 kDescriptionFixedSize = 86;
+// The data of an image is there: find the pixels that it writes and make the image ready
+void prepareImage(SpriteImage &image, Version version) {
+	buildImageCoverage(image.description, image.data.data(), image.data.size(), image.coverage, image.shape);
 
-uint16 readTable16(const byte *at, bool fileOrder) {
-	return fileOrder ? READ_BE_UINT16(at) : READ_LE_UINT16(at);
-}
-
-// Read the image description that an image atom holds, at the start of the data, and say where the
-// picture starts. The numbers of the colour table are read the way the file has them, or the way
-// that a machine of the time held them when the release does not turn them round.
-bool readImageDescription(const byte *data, uint32 available, bool tableInFileOrder, SampleDescription &description, uint32 &size) {
-	if (available < kDescriptionFixedSize)
-		return false;
-
-	size = READ_BE_UINT32(data);
-	if (size < kDescriptionFixedSize || size > available)
-		return false;
-
-	description.kind = kMediaVideo;
-	description.format = READ_BE_UINT32(data + 4);
-	description.dataRefIndex = READ_BE_UINT16(data + 14);
-	description.video.version = READ_BE_UINT16(data + 16);
-	description.video.revision = READ_BE_UINT16(data + 18);
-	description.video.vendor = READ_BE_UINT32(data + 20);
-	description.video.temporalQuality = READ_BE_UINT32(data + 24);
-	description.video.spatialQuality = READ_BE_UINT32(data + 28);
-	description.video.width = READ_BE_UINT16(data + 32);
-	description.video.height = READ_BE_UINT16(data + 34);
-	description.video.hRes = (Fixed)READ_BE_UINT32(data + 36);
-	description.video.vRes = (Fixed)READ_BE_UINT32(data + 40);
-	description.video.dataSize = READ_BE_UINT32(data + 44);
-	description.video.frameCount = READ_BE_UINT16(data + 48);
-	description.video.depth = READ_BE_UINT16(data + 82);
-	description.video.clutId = (int16)READ_BE_UINT16(data + 84);
-
-	description.data.resize(size - 16);
-	memcpy(description.data.data(), data + 16, size - 16);
-
-	// a table of its own follows the fixed part: the seed, the flags, the number of entries less
-	// one and the entries
-	if (description.video.clutId == 0 && size >= kDescriptionFixedSize + 8) {
-		const byte *table = data + kDescriptionFixedSize;
-		ColorTable &colors = description.video.colorTable;
-		colors.seed = tableInFileOrder ? READ_BE_UINT32(table) : READ_LE_UINT32(table);
-		colors.flags = readTable16(table + 4, tableInFileOrder);
-		const uint32 count = (uint32)readTable16(table + 6, tableInFileOrder) + 1;
-		if (kDescriptionFixedSize + 8 + count * 8 > size) {
-			// Microsoft Video 1 does not look at the table: the data is drawn with the table of the depth
-			if (description.format != MKTAG('m', 's', 'v', 'c'))
-				return false;
-
-			description.video.clutId = -1;
-			colors.entries.clear();
-			return true;
-		}
-
-		for (uint32 i = 0; i < count; i++) {
-			ColorTableEntry entry;
-			entry.value = readTable16(table + 8 + i * 8, tableInFileOrder);
-			entry.red = readTable16(table + 8 + i * 8 + 2, tableInFileOrder);
-			entry.green = readTable16(table + 8 + i * 8 + 4, tableInFileOrder);
-			entry.blue = readTable16(table + 8 + i * 8 + 6, tableInFileOrder);
-			colors.entries.push_back(entry);
-		}
-
-		description.video.hasColorTable = true;
+	// The vector pictures have a test for each pixel, which takes long: it is made when a test asks for it
+	if (image.description.format == MKTAG('p', 'a', 't', 'h')) {
+		image.shapePending = true;
+		image.version = version;
 	}
 
-	return true;
+	image.ready = true;
+}
+
+// The name of the file that a path ends in
+Common::String fileNameOf(const Common::String &path) {
+	uint start = 0;
+	for (uint i = 0; i < path.size(); i++) {
+		if (path[i] == '/' || path[i] == ':' || path[i] == '\\')
+			start = i + 1;
+	}
+
+	return Common::String(path.c_str() + start);
 }
 
 class SpriteHandlerComponent : public MediaHandlerComponent {
@@ -414,6 +370,99 @@ bool SpriteMediaHandler::isReady(int16 imageIndex) const {
 	return imageIndex > 0 && (uint)imageIndex < _images.size() && _images[imageIndex] && _images[imageIndex]->ready;
 }
 
+// The variables that the key sample gives the track: from 4.1.2 on, the texts and then the numbers of
+// its variables atom are set as the actions set them
+void SpriteMediaHandler::readActionVariables() {
+	if (host().version() < kVersion4_12)
+		return;
+
+	const QuickTime::AtomContainer::Atom shared = _key.findChild(0, kTagShared, 1);
+	const QuickTime::AtomContainer::Atom variables = _key.findChild(shared, kTagVariables, 1);
+	if (!variables)
+		return;
+
+	const uint texts = _key.countChildren(variables, kTagTextVariable);
+	for (uint i = 1; i <= texts; i++) {
+		int32 id = 0;
+		const QuickTime::AtomContainer::Atom atom = _key.findChild(variables, kTagTextVariable, i, &id);
+		uint32 size = 0;
+		const byte *data = _key.dataOf(atom, size);
+
+		// The text ends at the first 0 byte, or where the data ends
+		uint32 length = 0;
+		while (data && length < size && data[length])
+			length++;
+
+		setActionVariableToText(id, Common::String(reinterpret_cast<const char *>(data), length));
+	}
+
+	const uint numbers = _key.countChildren(variables, kTagNumberVariable);
+	for (uint i = 1; i <= numbers; i++) {
+		int32 id = 0;
+		const QuickTime::AtomContainer::Atom atom = _key.findChild(variables, kTagNumberVariable, i, &id);
+		byte raw[4];
+		if (_key.copyData(atom, raw, 4) != 4)
+			continue;
+
+		// The float is stored as its bits in big endian order
+		const uint32 bits = READ_BE_UINT32(raw);
+		float value;
+		memcpy(&value, &bits, sizeof(value));
+		setActionVariable(id, value);
+	}
+}
+
+// An image that is a file of its own: the data reference names the file, and the importer of its
+// kind tells what the picture is. The file is read at once, where the original reads it while the
+// movie plays, so the image is ready when the sprites are made. A file that cannot be read or that
+// no importer takes leaves the image not ready.
+void SpriteMediaHandler::readReferencedImage(QuickTime::AtomContainer::Atom atom, SpriteImage &image) {
+	const QuickTime::AtomContainer::Atom reference = _key.findChild(atom, kTagImageReference, 1);
+	const QuickTime::AtomContainer::Atom referenceType = _key.findChild(atom, kTagImageReferenceType, 1);
+	byte raw[4];
+	if (!reference || !referenceType || _key.copyData(referenceType, raw, 4) != 4)
+		return;
+
+	uint32 size = 0;
+	const byte *bytes = _key.dataOf(reference, size);
+	DataRefEntry entry;
+	entry.type = READ_BE_UINT32(raw);
+	if (bytes && size) {
+		entry.data.resize(size);
+		memcpy(entry.data.data(), bytes, size);
+	}
+
+	DataRef dataRef;
+	dataRef.type = entry.type;
+	dataRef.path = dataRefPath(entry);
+
+	ComponentResult error = kNoErr;
+	Common::ScopedPtr<DataSource> source(DataSource::open(host().components(), dataRef, error));
+	if (!source)
+		return;
+
+	const int32 fileSize = source->size();
+	if (fileSize <= 0)
+		return;
+
+	Common::Array<byte> file(fileSize);
+	if (source->read(file.data(), 0, fileSize) != kNoErr)
+		return;
+
+	ImportedImage imported;
+	uint32 descriptionSize = 0;
+	if (!importPictureFile(fileNameOf(dataRef.path), file, host().version(), imported) ||
+			!readImageDescription(imported.description.data(), imported.description.size(), true, image.description, descriptionSize))
+		return;
+
+	if (imported.dataOffset > file.size() || imported.dataSize > file.size() - imported.dataOffset)
+		return;
+
+	image.data.resize(imported.dataSize);
+	memcpy(image.data.data(), file.data() + imported.dataOffset, imported.dataSize);
+	prepareImage(image, host().version());
+}
+
 void SpriteMediaHandler::readImages() {
 	_images.clear();
 	_images.push_back(SpriteImagePtr());
@@ -435,14 +484,9 @@ void SpriteMediaHandler::readImages() {
 			if (payload > descriptionSize)
 				memcpy(image->data.data(), picture + descriptionSize, payload - descriptionSize);
 
-			buildImageCoverage(image->description, image->data.data(), image->data.size(), image->coverage, image->shape);
-			// The vector pictures have a test for each pixel, which takes long: it is made when a test asks for it
-			if (image->description.format == MKTAG('p', 'a', 't', 'h')) {
-				image->shapePending = true;
-				image->version = host().version();
-			}
-
-			image->ready = true;
+			prepareImage(*image, host().version());
+		} else if (!pictureAtom && host().version() >= kVersion4_12) {
+			readReferencedImage(atom, *image);
 		}
 
 		byte raw[8];

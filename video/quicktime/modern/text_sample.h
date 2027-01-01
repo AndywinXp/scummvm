@@ -54,6 +54,9 @@ enum TextDisplayFlag {
 
 static const uint32 kTextScrollMask = kTextScrollIn | kTextScrollOut;
 
+// The number of the font that a name that the fonts do not have gives way to
+static const int16 kApplicationFont = 1;
+
 static const uint32 kTextNotOpaqueMask = kTextDropShadow | kTextAntiAlias | kTextKeyedText;
 
 enum TextJustification {
@@ -113,8 +116,10 @@ struct TextDescription {
 	Common::Rect defaultBox;   // The text box of the samples that do not have their own; empty for the whole track.
 	TextStyle defaultStyle;
 	Common::String fontName;   // The name of the default font, empty when the description has none.
+	bool hasImage;             // An 'idsc' atom after the name holds the description of a picture that the samples draw instead of their text.
+	Common::Array<byte> imageDescription;   // The image description of that atom, from after its header to the end of the description.
 
-	TextDescription() : displayFlags(0), justification(kTextJustifyCenter) {}
+	TextDescription() : displayFlags(0), justification(kTextJustifyCenter), hasImage(false) {}
 
 	/**
 	 * Read the fields of a description of the 'text' format.
@@ -166,6 +171,32 @@ struct TextLink {
 	TextLink() : start(0), end(0), hasFace(false), face(0), hasColor(false) {}
 };
 
+/** A line of the metrics of a text that was made into a picture: the fields are the four words of the line table. */
+struct TextMetricLine {
+	int16 firstChar;
+	int16 origin;            // Where the line starts across the direction of the text.
+	int16 horizontalExtent;
+	int16 verticalExtent;
+
+	TextMetricLine() : firstChar(0), origin(0), horizontalExtent(0), verticalExtent(0) {}
+};
+
+/**
+ * The 'metr' atom of a sample: the lines and the places of the characters of a text that the sample
+ * carries as a picture, for the highlight to be drawn over the picture.
+ */
+struct TextMetrics {
+	bool present;                       // The atom has a line table and a table of places.
+	TextColor background;               // The colour of the picture under the text.
+	uint32 characterCount;
+	int16 layoutDirection;              // 2 for a text that runs down the page.
+	int16 textLength;                   // The bytes of the text of the sample.
+	Common::Array<TextMetricLine> lines;
+	Common::Array<int16> positions;     // The place of each character along its line.
+
+	TextMetrics() : present(false), characterCount(0), layoutDirection(0), textLength(0) {}
+};
+
 /**
  * What the extension atoms of a text sample say, as typed values.
  *
@@ -185,6 +216,7 @@ struct TextSample {
 		Common::String name;
 	};
 	Common::Array<FontName> fonts;     // The 'ftab' table.
+	Common::Array<Common::String> alternateFonts;   // The names of the 'altf' atom, for a description whose font the host has not.
 
 	bool hasTextBox;                   // A 'tbox' atom gave a box of its own.
 	Common::Rect textBox;
@@ -208,9 +240,11 @@ struct TextSample {
 	Common::Array<byte> eventActions;        // The atom container of 'evnt': the actions of the events of the whole text (5.02).
 	Common::Array<byte> frameLoadedActions;  // The atom container of 'fram': the actions of the frame loaded event (5.02).
 
-	bool hasImage;                     // An 'imag' atom holds a picture that is drawn under the text.
-	Common::Array<byte> imageDescription;
+	bool hasExtensions;                // The sample has atoms after its text.
+	bool hasImage;                     // An 'imag' atom gave the description of a picture that is drawn in the place of the text.
+	Common::Array<byte> imageDescription;   // From the header of the 'idsc' atom, as the record that the description is read from.
 	Common::Array<byte> imageData;
+	TextMetrics metrics;
 
 	TextSample();
 
@@ -222,15 +256,20 @@ struct TextSample {
 	 * @param withHyper  Read the hypertext atoms ('wtxt' and 'htxt').
 	 * @param withOrig   Read the 'orig' atom that keeps the text of the author's computer.
 	 * @param defaultShadow  The offset of the shadow of a sample that has no 'drpo' atom.
+	 * @param withAlternateFonts  Read the 'altf' atom with the names of the fonts to try.
 	 * @return false for a sample that is shorter than the text it declares
 	 */
-	bool parse(const Common::Array<byte> &bytes, QuickTime::OSType format, bool withHyper, bool withOrig, int16 defaultShadow);
+	bool parse(const Common::Array<byte> &bytes, QuickTime::OSType format, bool withHyper, bool withOrig, int16 defaultShadow, bool withAlternateFonts = false);
 
 	/**
 	 * The text as characters: the bytes of 'orig' when the sample has them, else
 	 * the text, in the encoding that goes with them.
 	 */
 	Common::U32String textUnicode() const;
+
+private:
+	void readImage(const byte *payload, uint32 payloadSize);
+	void readMetrics(const byte *payload, uint32 payloadSize, uint32 textLength);
 };
 
 bool parseHyperText(const Common::Array<byte> &container, Common::Array<TextLink> &links);

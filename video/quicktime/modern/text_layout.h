@@ -59,6 +59,12 @@ public:
 	 * source lives; it never answers 0.
 	 */
 	virtual const Graphics::Font *font(const TextFontRequest &request) const = 0;
+
+	/**
+	 * Whether the source has a font of that name. A sample names the fonts to try in its
+	 * description; a source that cannot tell takes every name.
+	 */
+	virtual bool hasFont(const Common::String &name) const { return true; }
 };
 
 /**
@@ -120,8 +126,13 @@ struct TextPaint {
 	int originY;
 	bool overrideColor;                     // Every character takes the colour below instead of its own.
 	TextColor color;
+	bool colorRange;                        // The characters from colorStart up to colorEnd take the colour rangeColor instead of their own.
+	uint32 colorStart;
+	uint32 colorEnd;
+	TextColor rangeColor;
 
-	TextPaint() : image(nullptr), mask(nullptr), pixels(nullptr), originX(0), originY(0), overrideColor(false) {}
+	TextPaint() : image(nullptr), mask(nullptr), pixels(nullptr), originX(0), originY(0), overrideColor(false), colorRange(false), colorStart(0),
+			colorEnd(0) {}
 };
 
 /**
@@ -162,6 +173,12 @@ public:
 	uint lineOf(uint32 offset) const;
 
 	/**
+	 * The left edge of the character at an offset of a given line, from the left of the box; an offset
+	 * that the line does not hold is the end of the line.
+	 */
+	int edgeOn(uint line, uint32 offset) const { return advanceTo(_lines[line], offset); }
+
+	/**
 	 * The place of a character: the left edge of it and the bottom of its line,
 	 * from the top left of the text. A character past the end is at the end of
 	 * the text.
@@ -189,6 +206,7 @@ private:
 		uint32 start;
 		uint32 end;
 		uint style;
+		bool recolored;   // The characters of the piece take the colour of the range of the paint.
 	};
 
 	Common::U32String _text;
@@ -205,9 +223,19 @@ private:
 	int measure(uint32 start, uint32 end) const;
 	void addLine(uint32 start, uint32 end);
 	void wrapParagraph(uint32 start, uint32 end);
-	void splitIntoPieces(const TextLine &line, Common::Array<Piece> &pieces) const;
+	void splitIntoPieces(const TextLine &line, const TextPaint &paint, Common::Array<Piece> &pieces) const;
 	int advanceTo(const TextLine &line, uint32 offset) const;
 };
+
+/**
+ * Draw over the pixels of rectangles the way QuickDraw does, each pixel of the union of the rectangles once.
+ * The hilite mode swaps two colours: the pixels that are the background take the highlight and the pixels that are
+ * the highlight take the background; all the others stay. Inverting takes the opposite colour of every pixel.
+ *
+ * @param clip  Nothing outside it changes.
+ */
+void hiliteRects(Graphics::ManagedSurface &image, const Common::Array<Common::Rect> &rects, const Common::Rect &clip, uint32 background, uint32 highlight);
+void invertRects(Graphics::ManagedSurface &image, const Common::Array<Common::Rect> &rects, const Common::Rect &clip, const TextPixels &pixels);
 
 } // End of namespace QuickTimeModern
 

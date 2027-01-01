@@ -48,6 +48,7 @@ enum GeneralEvent {
 	kGeneralDifference = 5,
 	kGeneralPartKey = 4,
 	kGeneralAtomicInstrument = 6,
+	kGeneralKnob = 7,
 	kGeneralMidiChannel = 8,
 	kGeneralPartChange = 9,
 	kGeneralPartMix = 12,
@@ -275,12 +276,13 @@ QuickTime::TimeValue TunePlayer::queueTime() const {
 	return (TimeValue)total;
 }
 
-void TunePlayer::insertEvent(TimeValue key, uint8 kind, int32 subject, int32 value) {
+void TunePlayer::insertEvent(TimeValue key, uint8 kind, int32 subject, int32 value, int32 second) {
 	QueuedEvent event;
 	event.key = key;
 	event.kind = kind;
 	event.subject = subject;
 	event.value = value;
+	event.second = second;
 
 	// After the entries of the same time
 	uint place = _events.size();
@@ -517,9 +519,12 @@ int32 TunePlayer::dispatchQueued() {
 	while (!_events.empty() && _events[0].key == _currentTime) {
 		const QueuedEvent event = _events[0];
 		_events.remove_at(0);
-		const uint32 channel = event.kind == kQueuedNoteOff || event.kind == kQueuedPartChange ? channelOf(event.subject) : 0;
+		const uint32 channel = event.kind == kQueuedNoteOff || event.kind == kQueuedPartChange || event.kind == kQueuedKnob ? channelOf(event.subject) : 0;
 
 		switch (event.kind) {
+		case kQueuedKnob:
+			_sink->setKnob(channel, event.value, event.second);
+			break;
 		case kQueuedNoteOff:
 			_sink->playNote(channel, event.value, 0);
 			break;
@@ -718,6 +723,16 @@ int32 TunePlayer::scheduleEvents(TimeValue time, const byte *&position, const by
 			_sink->setController(channelOf(partIndex), (int32)controller, (int32)(first & 0xFFFF));
 			break;
 		}
+		case kEventKnob:
+			if (!skipping && partIndex) {
+				// The number of the knob is in the last word, as the kind of a general event is, and
+				// the value is in the low halves of the two words
+				const int32 knob = (int32)(((last >> 24) & 0x3F) << 8 | ((last >> 16) & 0xFF));
+				const int32 value = (int32)(((first & 0xFFFF) << 16) | (last & 0xFFFF));
+				insertEvent(time, kQueuedKnob, (int32)partIndex, knob, value);
+			}
+
+			break;
 		case kEventMarker:
 			if (first == kEndMarker) {
 				position = next;
@@ -732,6 +747,19 @@ int32 TunePlayer::scheduleEvents(TimeValue time, const byte *&position, const by
 					const uint32 newPart = READ_BE_UINT32(event + 4);
 					const uint32 newIndex = newPart < kPartNumbers && _partIndexByNumber.size() ? _partIndexByNumber[newPart] : 0;
 					insertEvent(time, kQueuedPartChange, (int32)partIndex, (int32)newIndex);
+				}
+
+				break;
+			case kGeneralKnob:
+				// The words between the first and the last are pairs of a knob and its value
+				if (!skipping && partIndex && words > 3) {
+					uint32 pair = 1;
+					do {
+						const int32 knob = (int32)READ_BE_UINT32(event + 4 * pair);
+						const int32 value = (int32)READ_BE_UINT32(event + 4 * (pair + 1));
+						insertEvent(time, kQueuedKnob, (int32)partIndex, knob, value);
+						pair += 2;
+					} while (pair + 2 < words);
 				}
 
 				break;

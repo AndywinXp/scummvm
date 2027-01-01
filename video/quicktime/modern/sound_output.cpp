@@ -86,7 +86,7 @@ const uint32 kMixBlock = 1024;
 SoundOutput::SoundOutput(SoundClockComponent *soundClock) : _clock(soundClock), _lock(g_system ? new Common::Mutex() : nullptr), _rate(22050),
 		_filtered(false), _lastBits(16), _lastChannels(1), _volume(0x100), _balance(0), _leftVolume(kUnityVolume),
 		_rightVolume(kUnityVolume), _framesOut(0), _loopMarked(false), _oldFrames(0), _origin(0), _timelineSet(false), _currentEditRate(0x10000),
-		_currentSourceRate16(0), _currentRate16(0), _toneAvailable(false), _heldFirst(0), _heldRate16(0), _heldBits(16), _heldChannels(1) {
+		_currentSourceRate16(0), _currentRate16(0), _toneAvailable(false), _meterOn(false), _peakLeft(0), _peakRight(0), _heldFirst(0), _heldRate16(0), _heldBits(16), _heldChannels(1) {
 	makeConverter();
 }
 
@@ -120,6 +120,81 @@ void SoundOutput::setToneRelease(QuickTime::Version version) {
 	ScopedLock lock(_lock);
 	_toneAvailable = version >= QuickTime::kVersion4_12;
 	_tone.setVersion(version);
+	_spectrum.setVersion(version);
+}
+
+void SoundOutput::setSpectrumOn(bool on) {
+	ScopedLock lock(_lock);
+	if (_toneAvailable)
+		_spectrum.setOn(on);
+}
+
+bool SoundOutput::spectrumOn() const {
+	ScopedLock lock(_lock);
+	return _spectrum.isOn();
+}
+
+int32 SoundOutput::setSpectrumBands(int16 count, const uint32 *frequencies) {
+	ScopedLock lock(_lock);
+	return _spectrum.setBands(count, frequencies);
+}
+
+int32 SoundOutput::spectrumBands(Common::Array<uint32> &frequencies) const {
+	ScopedLock lock(_lock);
+	return _spectrum.bands(frequencies);
+}
+
+int32 SoundOutput::spectrumLevels(Common::Array<uint8> &levels) {
+	ScopedLock lock(_lock);
+	return _spectrum.levels(levels);
+}
+
+void SoundOutput::setLevelMeter(bool on) {
+	ScopedLock lock(_lock);
+	if (_toneAvailable)
+		_meterOn = on;
+}
+
+bool SoundOutput::levelMeter() const {
+	ScopedLock lock(_lock);
+	return _meterOn;
+}
+
+// The mixer keeps the largest sample of what it took from the stream, and a sound that does not play has no levels
+int32 SoundOutput::levelMeterInfo(LevelMeter &meter) const {
+	ScopedLock lock(_lock);
+	if (queuedFramesLocked() == 0)
+		return -211;
+
+	uint8 left;
+	uint8 right;
+	if (_lastBits == 8) {
+		left = (uint8)(2 * ((uint8)_peakLeft ^ 0x80));
+		right = (uint8)(2 * ((uint8)_peakRight ^ 0x80));
+	} else {
+		left = (uint8)(_peakLeft >> 7);
+		right = (uint8)(_peakRight >> 7);
+	}
+
+	meter.channels = 2;
+	if (_lastChannels == 1) {
+		right = left;
+		if (_leftVolume == _rightVolume)
+			meter.channels = 1;
+	}
+
+	// The volume of the channel scales the levels, unless the result would not fit
+	uint32 scaled = (uint32)((int32)_leftVolume * left);
+	if (scaled <= 0xFF00u)
+		left = (uint8)(scaled >> 8);
+
+	scaled = (uint32)((int32)_rightVolume * right);
+	if (scaled <= 0xFF00u)
+		right = (uint8)(scaled >> 8);
+
+	meter.left = left;
+	meter.right = right;
+	return 0;
 }
 
 void SoundOutput::setToneControls(int16 bass, int16 treble) {
@@ -157,6 +232,7 @@ void SoundOutput::flush() {
 	ScopedLock lock(_lock);
 	_waiting.clear();
 	_converter->flush();
+	_spectrum.clear();
 	_held.clear();
 	_heldFirst = 0;
 	_framesOut = 0;
@@ -180,6 +256,7 @@ void SoundOutput::appendToConverter(const SoundPiece &piece) {
 		_heldBits = piece.sampleBits;
 		_heldChannels = piece.channels;
 		_tone.startSound(rate16);
+		_spectrum.startSound(rate16);
 		feedHeld();
 	} else {
 		_converter->append(piece.pcm.data(), piece.frames(), parameters);
@@ -201,9 +278,19 @@ bool SoundOutput::feedHeld() {
 	const int16 *first = _held.data() + _heldFirst * _heldChannels;
 	if (_tone.isOn()) {
 		_block.resize(frames * _heldChannels);
-		_tone.process(first, _block.data(), frames, _heldBits, _heldChannels);
+		if (_spectrum.isOn()) {
+			_toneBlock.resize(frames * _heldChannels);
+			_tone.process(first, _block.data(), frames, _heldBits, _heldChannels, _toneBlock.data());
+			_spectrum.append(_toneBlock.data(), frames, _heldChannels);
+		} else {
+			_tone.process(first, _block.data(), frames, _heldBits, _heldChannels);
+		}
+
 		_converter->append(_block.data(), frames, _heldParameters);
 	} else {
+		if (_spectrum.isOn())
+			_spectrum.store(first, _heldBits, _heldChannels, total - _heldFirst, frames);
+
 		_converter->append(first, frames, _heldParameters);
 	}
 
@@ -341,6 +428,11 @@ void SoundOutput::addFrames(int32 *accumulator, const int16 *samples, uint32 fra
 		for (uint32 i = 0; i < frames; i++) {
 			const int32 first = samples[stereo ? 2 * i : i];
 			const int32 second = stereo ? samples[2 * i + 1] : first;
+			if (_meterOn) {
+				_peakLeft = MAX(_peakLeft, first);
+				_peakRight = MAX(_peakRight, second);
+			}
+
 			accumulator[2 * i] += scaled ? (first * _leftVolume) >> 8 : first;
 			accumulator[2 * i + 1] += scaled ? (second * _rightVolume) >> 8 : second;
 		}
@@ -351,6 +443,11 @@ void SoundOutput::addFrames(int32 *accumulator, const int16 *samples, uint32 fra
 	for (uint32 i = 0; i < frames; i++) {
 		uint8 left = (uint8)samples[stereo ? 2 * i : i];
 		uint8 right = stereo ? (uint8)samples[2 * i + 1] : left;
+		if (_meterOn) {
+			_peakLeft = MAX<int32>(_peakLeft, left);
+			_peakRight = MAX<int32>(_peakRight, right);
+		}
+
 		if (scaled) {
 			left = scaleByte(left, _leftVolume);
 			right = scaleByte(right, _rightVolume);
@@ -382,6 +479,12 @@ uint32 SoundOutput::convert(int32 *accumulator, uint32 frames) {
 void SoundOutput::mixLocked(int32 *accumulator, uint32 frames) {
 	uint32 done = 0;
 
+	// The meter shows the frames of the last mixing
+	if (_meterOn) {
+		_peakLeft = 0;
+		_peakRight = 0;
+	}
+
 	while (done < frames) {
 		const uint32 wanted = frames - done;
 
@@ -404,7 +507,8 @@ void SoundOutput::mixLocked(int32 *accumulator, uint32 frames) {
 		}
 
 		if (_waiting.empty()) {
-			// Nothing to play: silence for what was asked
+			// Nothing to play: silence for what was asked, and the chain has no frames for the analysis
+			_spectrum.clear();
 			_framesOut += wanted;
 			done += wanted;
 			break;

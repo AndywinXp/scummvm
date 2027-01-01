@@ -81,7 +81,8 @@ struct SynthCommand {
 		kSetInstrument,   // a: instrument number
 		kResetChannel,
 		kSetVolume,       // a: volume, 1.0 is 0x10000
-		kSetBalance       // a: balance, -128 to 128
+		kSetBalance,      // a: balance, -128 to 128
+		kSetKnob          // a: knob, b: value
 	};
 
 	Op op;

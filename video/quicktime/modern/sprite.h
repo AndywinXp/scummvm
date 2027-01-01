@@ -494,6 +494,8 @@ private:
 	QuickTime::ComponentResult rebuildWorld();
 	bool createWorld();
 	void readImages();
+	void readActionVariables();
+	void readReferencedImage(QuickTime::AtomContainer::Atom atom, SpriteImage &image);
 	QuickTime::ComponentResult createSprites();
 	void disposeSprites();
 	void disposeWorld();

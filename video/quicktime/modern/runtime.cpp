@@ -21,11 +21,13 @@
 
 #include "video/quicktime/modern/runtime.h"
 
+#include "common/memstream.h"
 #include "common/system.h"
 #include "common/textconsole.h"
 #include "common/util.h"
 
 #include "video/quicktime/common/atoms.h"
+#include "video/quicktime/common/resource_fork.h"
 #include "video/quicktime/modern/avi_import.h"
 #include "video/quicktime/modern/codec_transcode.h"
 #include "video/quicktime/modern/controller.h"
@@ -35,6 +37,7 @@
 #include "video/quicktime/modern/media.h"
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/mpeg_import.h"
+#include "video/quicktime/modern/reference_movie.h"
 #include "video/quicktime/modern/sound.h"
 
 namespace QuickTimeModern {
@@ -42,6 +45,9 @@ namespace QuickTimeModern {
 using namespace QuickTime;
 
 namespace {
+
+// How many references may lead from one file to the next
+const int kMaxReferenceDepth = 8;
 
 class HostClock : public QuickTime::Clock {
 public:
@@ -109,12 +115,58 @@ QuickTime::Movie *ModernRuntime::openMovie(Common::SeekableReadStream *stream, D
 		return nullptr;
 	}
 
+	ComponentResult error = kNoErr;
+	QuickTime::Movie *movie = openStream(stream, dispose, 0, error);
+	if (!movie)
+		setError(error);
+
+	return movie;
+}
+
+QuickTime::Movie *ModernRuntime::openMovieFromForks(Common::SeekableReadStream *dataFork, Common::SeekableReadStream *resourceFork, DisposeAfterUse::Flag dispose) {
+	if (!dataFork) {
+		if (resourceFork && dispose == DisposeAfterUse::YES)
+			delete resourceFork;
+
+		setError(kInvalidMovie);
+		return nullptr;
+	}
+
+	Common::Array<byte> header;
+	const bool hasResource = resourceFork && readMovieResource(*resourceFork, header);
+	if (resourceFork && dispose == DisposeAfterUse::YES)
+		delete resourceFork;
+
+	if (!hasResource)
+		return openMovie(dataFork, dispose);
+
+	// The resource holds a whole 'moov' atom, which is read as the atom of a file is
+	Common::MemoryReadStream headerStream(header.data(), header.size());
 	Common::SharedPtr<MovieInfo> info(new MovieInfo());
-	if (stream->size() < 8 || !QuickTime::parse(stream, version(), *info)) {
+	ComponentResult error = kNoErr;
+	QuickTime::Movie *movie = nullptr;
+	if (header.size() < 8 || !QuickTime::parseMovieOrReference(&headerStream, version(), *info)) {
+		error = kBadPublicMovieAtom;
+		if (dispose == DisposeAfterUse::YES)
+			delete dataFork;
+	} else {
+		movie = buildMovie(info, dataFork, dispose, 0, error);
+	}
+
+	if (!movie)
+		setError(error);
+
+	return movie;
+}
+
+QuickTime::Movie *ModernRuntime::openStream(Common::SeekableReadStream *stream, DisposeAfterUse::Flag dispose, int depth, ComponentResult &error) {
+	error = kNoErr;
+
+	Common::SharedPtr<MovieInfo> info(new MovieInfo());
+	if (stream->size() < 8 || !QuickTime::parseMovieOrReference(stream, version(), *info)) {
 		info.reset(new MovieInfo());
-		const ComponentResult error = importMovie(stream, *info);
+		error = importMovie(stream, *info);
 		if (error != kNoErr) {
-			setError(error);
 			if (dispose == DisposeAfterUse::YES)
 				delete stream;
 
@@ -122,18 +174,88 @@ QuickTime::Movie *ModernRuntime::openMovie(Common::SeekableReadStream *stream, D
 		}
 	}
 
+	return buildMovie(info, stream, dispose, depth, error);
+}
+
+QuickTime::Movie *ModernRuntime::buildMovie(const Common::SharedPtr<MovieInfo> &info, Common::SeekableReadStream *stream, DisposeAfterUse::Flag dispose,
+		int depth, ComponentResult &error) {
+	error = kNoErr;
+
+	// The file only says where the movie is: the movie that it names takes its place and the file is
+	// not read again
+	if (info->isReference()) {
+		QuickTime::Movie *referenced = openReferencedMovie(*info, depth, error);
+		if (dispose == DisposeAfterUse::YES)
+			delete stream;
+
+		return referenced;
+	}
+
 	// From here the table owns the stream and deletes it with the movie when the flag says so
 	const uint32 streamId = _streams.add(stream, dispose);
 	ModernMovie *movie = new ModernMovie(*this, info, StreamTable::referenceTo(streamId), streamId);
-	const ComponentResult error = movie->assemble();
+	error = movie->assemble();
 	if (error != kNoErr) {
-		setError(error);
 		delete movie;
 		return nullptr;
 	}
 
 	_movies.push_back(movie);
 	return movie;
+}
+
+QuickTime::Movie *ModernRuntime::openReferencedMovie(const MovieInfo &info, int depth, ComponentResult &error) {
+	error = kNoErr;
+
+	if (info.hasShortcut)
+		return openDataReference(info.shortcut, depth, error);
+
+	ReferenceChooser chooser(info, version(), _options.reference, *_components);
+	ComponentResult lastError = kNoErr;
+
+	for (;;) {
+		const DataRefEntry *target = nullptr;
+		const ReferenceChooser::Choice choice = chooser.next(target);
+
+		if (choice == ReferenceChooser::kSelfReference) {
+			error = kBadPublicMovieAtom;
+			return nullptr;
+		}
+
+		if (choice == ReferenceChooser::kNoChoice) {
+			// 5.02 leaves the movie without a header when nothing was tried; the older releases say that no place could be found
+			error = lastError != kNoErr ? lastError : (version() >= kVersion5_02 ? kBadPublicMovieAtom : kCouldNotResolveDataRef);
+			return nullptr;
+		}
+
+		QuickTime::Movie *movie = openDataReference(*target, depth, error);
+		if (movie)
+			return movie;
+
+		lastError = error;
+	}
+}
+
+QuickTime::Movie *ModernRuntime::openDataReference(const DataRefEntry &entry, int depth, ComponentResult &error) {
+	error = kNoErr;
+
+	// A reference that leads back to a movie that was opened on the way would go on for ever
+	if (depth >= kMaxReferenceDepth || !_options.dataRefs) {
+		error = kCouldNotResolveDataRef;
+		return nullptr;
+	}
+
+	DataRef reference;
+	reference.type = entry.type;
+	reference.path = dataRefPath(entry);
+
+	Common::SeekableReadStream *stream = _options.dataRefs->open(reference);
+	if (!stream) {
+		error = kCouldNotResolveDataRef;
+		return nullptr;
+	}
+
+	return openStream(stream, DisposeAfterUse::YES, depth + 1, error);
 }
 
 ComponentResult ModernRuntime::importMovie(Common::SeekableReadStream *stream, MovieInfo &info) {

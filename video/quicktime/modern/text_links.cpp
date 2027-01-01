@@ -307,7 +307,8 @@ ComponentResult TextMediaHandler::setKeyFocus(int32 objectId, bool focused) {
 	if (host().version() < kVersion5_02)
 		return kBadComponentSelector;
 
-	_keyFocus = focused;
+	activateEditor(focused);
+	invalidate();
 	return kNoErr;
 }
 

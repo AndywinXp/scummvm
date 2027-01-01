@@ -64,6 +64,9 @@ const uint kDescriptionBox = 14;
 const uint kDescriptionStyle = 22;
 const uint kDescriptionName = 42;
 
+// The bytes of the description that come before its fields
+const uint32 kDescriptionHeaderSize = 16;
+
 // An atom container: a header of 12 bytes, then atoms whose header of 20 bytes has the size, the
 // type, the id and the number of children
 class AtomContainer {
@@ -173,14 +176,34 @@ bool TextDescription::parse(const SampleDescription &description) {
 			fontName += (char)description.data[kDescriptionName + 1 + i];
 	}
 
+	// The atoms of the description follow the name; the one that holds a picture gives the picture that the samples show
+	hasImage = false;
+	imageDescription.clear();
+	if (description.data.size() > kDescriptionName) {
+		uint32 cursor = kDescriptionName + 1 + description.data[kDescriptionName];
+		const uint32 size = description.data.size();
+		while (cursor + 8 <= size) {
+			const uint32 atomSize = READ_BE_UINT32(&description.data[cursor]);
+			if ((int32)atomSize <= 0 || atomSize > size + kDescriptionHeaderSize)
+				break;
+
+			if (READ_BE_UINT32(&description.data[cursor + 4]) == MKTAG('i', 'd', 's', 'c')) {
+				hasImage = true;
+				imageDescription.assign(description.data.begin() + cursor + 8, description.data.end());
+			}
+
+			cursor += atomSize;
+		}
+	}
+
 	return true;
 }
 
 TextSample::TextSample() : hasLength(true), encoding(0), hasOriginal(false), originalEncoding(0), hasTextBox(false), highlightStart(-1), highlightEnd(-1),
-		hasHighlightColor(false), shadowOffsetV(1), shadowOffsetH(1), shadowTranslucency(127), scrollDelay(0), hasKaraoke(false), hasImage(false) {
+		hasHighlightColor(false), shadowOffsetV(1), shadowOffsetH(1), shadowTranslucency(127), scrollDelay(0), hasKaraoke(false), hasExtensions(false), hasImage(false) {
 }
 
-bool TextSample::parse(const Common::Array<byte> &bytes, OSType format, bool withHyper, bool withOrig, int16 defaultShadow) {
+bool TextSample::parse(const Common::Array<byte> &bytes, OSType format, bool withHyper, bool withOrig, int16 defaultShadow, bool withAlternateFonts) {
 	if (format != kTextFormat && format != kTextNoLengthFormat)
 		return false;
 
@@ -208,6 +231,7 @@ bool TextSample::parse(const Common::Array<byte> &bytes, OSType format, bool wit
 	if (!hasLength || textOffset + textLength >= size)
 		return true;
 
+	hasExtensions = true;
 	uint32 cursor = textOffset + textLength;
 	while (cursor + 8 <= size) {
 		const uint32 atomSize = READ_BE_UINT32(&bytes[cursor]);
@@ -220,6 +244,22 @@ bool TextSample::parse(const Common::Array<byte> &bytes, OSType format, bool wit
 		const uint32 payloadSize = atomBytes > 8 ? atomBytes - 8 : 0;
 
 		switch (type) {
+		case MKTAG('a', 'l', 't', 'f'):
+			if (withAlternateFonts) {
+				// Pascal strings one after the other; the last atom of the sample is the one that counts
+				alternateFonts.clear();
+				uint offset = 0;
+				while (offset < payloadSize && (int8)payload[offset] >= 0) {
+					const uint length = payload[offset];
+					if (offset + 1 + length > payloadSize)
+						break;
+
+					alternateFonts.push_back(Common::String((const char *)payload + offset + 1, length));
+					offset += 1 + length;
+				}
+			}
+
+			break;
 		case MKTAG('d', 'l', 'a', 'y'):
 			if (payloadSize >= 4)
 				scrollDelay = READ_BE_UINT32(payload);
@@ -282,26 +322,9 @@ bool TextSample::parse(const Common::Array<byte> &bytes, OSType format, bool wit
 			}
 
 			break;
-		case MKTAG('i', 'm', 'a', 'g'): {
-			uint offset = 0;
-			while (offset + 8 <= payloadSize) {
-				const uint32 innerSize = READ_BE_UINT32(payload + offset);
-				const OSType innerType = READ_BE_UINT32(payload + offset + 4);
-				if (innerSize < 8 || offset + innerSize > payloadSize)
-					break;
-
-				if (innerType == MKTAG('i', 'd', 's', 'c')) {
-					imageDescription.assign(payload + offset + 8, payload + offset + innerSize);
-					hasImage = true;
-				} else if (innerType == MKTAG('i', 'd', 'a', 't')) {
-					imageData.assign(payload + offset + 8, payload + offset + innerSize);
-				}
-
-				offset += innerSize;
-			}
-
+		case MKTAG('i', 'm', 'a', 'g'):
+			readImage(payload, payloadSize);
 			break;
-		}
 		case MKTAG('k', 'r', 'o', 'k'):
 			if (payloadSize >= 4) {
 				karaoke.clear();
@@ -317,6 +340,9 @@ bool TextSample::parse(const Common::Array<byte> &bytes, OSType format, bool wit
 				hasKaraoke = true;
 			}
 
+			break;
+		case MKTAG('m', 'e', 't', 'r'):
+			readMetrics(payload, payloadSize, textLength);
 			break;
 		case MKTAG('o', 'r', 'i', 'g'):
 			if (withOrig && payloadSize >= 4) {
@@ -374,6 +400,79 @@ bool TextSample::parse(const Common::Array<byte> &bytes, OSType format, bool wit
 		parseHyperText(hyperText, links);
 
 	return true;
+}
+
+// The atom that holds a picture. When it starts with an 'idsc' atom, the bytes of that atom are the record that the
+// description is read from, and the atom of the data follows it; otherwise the data is the first atom and the description
+// is the one of the description of the samples.
+void TextSample::readImage(const byte *payload, uint32 payloadSize) {
+	uint32 dataAtom = 0;
+	if (payloadSize >= 8 && READ_BE_UINT32(payload + 4) == MKTAG('i', 'd', 's', 'c')) {
+		const uint32 recordSize = READ_BE_UINT32(payload);
+		imageDescription.assign(payload, payload + MIN<uint32>(recordSize, payloadSize));
+		hasImage = true;
+		dataAtom = recordSize;
+	}
+
+	if (dataAtom > payloadSize || payloadSize - dataAtom < 8 || READ_BE_UINT32(payload + dataAtom + 4) != MKTAG('i', 'd', 'a', 't'))
+		return;
+
+	const uint32 atomSize = READ_BE_UINT32(payload + dataAtom);
+	if (atomSize < 8 || atomSize > payloadSize - dataAtom)
+		return;
+
+	imageData.assign(payload + dataAtom + 8, payload + dataAtom + atomSize);
+}
+
+// The metrics of a sample that carries its text as a picture: a header of twelve bytes with the colour of the picture, the
+// number of characters and the direction, then the atom of the lines and the atom of the places of the characters.
+void TextSample::readMetrics(const byte *payload, uint32 payloadSize, uint32 textLength) {
+	const uint32 headerSize = 12;
+	if (payloadSize < headerSize + 8 || READ_BE_UINT32(payload + headerSize + 4) != MKTAG('L', 'd', 'a', 't'))
+		return;
+
+	const uint32 lineAtomSize = READ_BE_UINT32(payload + headerSize);
+	if (lineAtomSize < 8 || lineAtomSize > payloadSize - headerSize || payloadSize - headerSize - lineAtomSize < 8)
+		return;
+
+	const byte *placeAtom = payload + headerSize + lineAtomSize;
+	if (READ_BE_UINT32(placeAtom + 4) != MKTAG('c', 'd', 'a', 't'))
+		return;
+
+	const uint32 placeAtomSize = READ_BE_UINT32(placeAtom);
+	if (placeAtomSize < 8 || placeAtomSize > payloadSize - headerSize - lineAtomSize)
+		return;
+
+	TextMetrics made;
+	made.present = true;
+	made.background = TextColor(READ_BE_UINT16(payload), READ_BE_UINT16(payload + 2), READ_BE_UINT16(payload + 4));
+	made.characterCount = READ_BE_UINT32(payload + 6);
+	made.layoutDirection = (int16)READ_BE_UINT16(payload + 10);
+
+	// The table of lines starts with its count, then four words for each line
+	const byte *lineBytes = payload + headerSize + 8;
+	const uint32 lineBytesSize = lineAtomSize - 8;
+	if (lineBytesSize >= 2) {
+		const uint32 declared = READ_BE_UINT16(lineBytes);
+		const uint32 count = MIN<uint32>(declared, (lineBytesSize - 2) / 8);
+		for (uint32 i = 0; i < count; i++) {
+			TextMetricLine line;
+			line.firstChar = (int16)READ_BE_UINT16(lineBytes + 2 + i * 8);
+			line.origin = (int16)READ_BE_UINT16(lineBytes + 4 + i * 8);
+			line.horizontalExtent = (int16)READ_BE_UINT16(lineBytes + 6 + i * 8);
+			line.verticalExtent = (int16)READ_BE_UINT16(lineBytes + 8 + i * 8);
+			made.lines.push_back(line);
+		}
+	}
+
+	// The places of the characters start with a word that is not a place
+	const byte *placeBytes = placeAtom + 8;
+	const uint32 words = (placeAtomSize - 8) / 2;
+	for (uint32 i = 1; i < words; i++)
+		made.positions.push_back((int16)READ_BE_UINT16(placeBytes + i * 2));
+
+	made.textLength = (int16)textLength;
+	metrics = made;
 }
 
 Common::U32String TextSample::textUnicode() const {

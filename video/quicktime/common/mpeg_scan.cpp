@@ -162,6 +162,15 @@ const uint32 kLastAudioId = 0xDF;
 const uint32 kFirstVideoId = 0xE0;
 const uint32 kLastVideoId = 0xEF;
 
+bool hasId(const Common::Array<byte> &ids, uint32 id) {
+	for (uint i = 0; i < ids.size(); i++) {
+		if (ids[i] == id)
+			return true;
+	}
+
+	return false;
+}
+
 class PacketReader {
 public:
 	PacketReader(Common::SeekableReadStream *stream, uint64 start) : _window(stream), _position(start) {}
@@ -511,7 +520,7 @@ int64 MpegStreamInfo::lastPictureTime() const {
 int64 MpegStreamInfo::firstFrameTime() const { return frames.empty() ? 0 : frames[0].time; }
 int64 MpegStreamInfo::lastFrameTime() const { return frames.empty() ? 0 : frames.back().time; }
 
-bool scanMpegStream(Common::SeekableReadStream *stream, uint64 start, MpegStreamKind kind, MpegStreamInfo &info) {
+bool scanMpegStream(Common::SeekableReadStream *stream, uint64 start, MpegStreamKind kind, MpegStreamInfo &info, int videoStreamId, int audioStreamId) {
 	info = MpegStreamInfo();
 	info.kind = kind;
 	info.start = start;
@@ -530,11 +539,17 @@ bool scanMpegStream(Common::SeekableReadStream *stream, uint64 start, MpegStream
 			const bool isVideo = packet.streamId >= kFirstVideoId && packet.streamId <= kLastVideoId;
 			const bool isAudio = packet.streamId >= kFirstAudioId && packet.streamId <= kLastAudioId;
 
-			if (isVideo && (!videoSeen || packet.streamId == video.id)) {
+			if (isVideo && !hasId(info.videoStreamIds, packet.streamId))
+				info.videoStreamIds.push_back((byte)packet.streamId);
+
+			if (isAudio && !hasId(info.audioStreamIds, packet.streamId))
+				info.audioStreamIds.push_back((byte)packet.streamId);
+
+			if (isVideo && (videoStreamId >= 0 ? (int)packet.streamId == videoStreamId : (!videoSeen || packet.streamId == video.id))) {
 				videoSeen = true;
 				video.id = packet.streamId;
 				video.add(packet);
-			} else if (isAudio && (!audioSeen || packet.streamId == audio.id)) {
+			} else if (isAudio && (audioStreamId >= 0 ? (int)packet.streamId == audioStreamId : (!audioSeen || packet.streamId == audio.id))) {
 				audioSeen = true;
 				audio.id = packet.streamId;
 				audio.add(packet);

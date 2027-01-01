@@ -87,7 +87,7 @@ private:
 } // End of anonymous namespace
 
 SoundMediaHandler::SoundMediaHandler(SoundClockComponent *soundClock) : _clock(soundClock), _output(new SoundOutput(soundClock)), _movieScale(0),
-		_mediaScale(0), _volume(0x100), _balance(0), _bass(0), _treble(0), _propertyVolume(0x100), _hasLocalizationBalance(false), _localizationBalance(0), _rateAbs(0),
+		_mediaScale(0), _volume(0x100), _balance(0), _bass(0), _treble(0), _levelMeter(false), _propertyVolume(0x100), _hasLocalizationBalance(false), _localizationBalance(0), _rateAbs(0),
 		_lastRate(0), _forward(true), _segmentStart(-1), _segmentEnd(0), _boundsStart(0),
 		_boundsEnd(0), _preferredQueue(0), _lookahead(0), _nextBufferStart(0), _nextBufferEnd(0), _taskTime(0), _requested(-1), _schedulingReady(false),
 		_clockTaken(false), _started(false), _anchor(0), _lastEnd(0), _haveLast(false), _allowLoop(false), _callbackState(0), _deferredStart(0),
@@ -323,6 +323,10 @@ ComponentResult SoundMediaHandler::initialize(MediaHost &host, const MediaInit &
 	_output->setFilteredConversion(host.version() >= kVersion4_12);
 	_output->setToneRelease(host.version());
 	_output->setToneControls(_bass, _treble);
+	if (!_bandFrequencies.empty()) {
+		_output->setSpectrumOn(true);
+		_output->setSpectrumBands((int16)_bandFrequencies.size(), _bandFrequencies.data());
+	}
 
 	_movieScale = init.movieTimeScale;
 	_mediaScale = init.mediaTimeScale;
@@ -411,6 +415,88 @@ void SoundMediaHandler::trackReferencesChanged() {
 		_hasLocalizationBalance = false;
 		updateVolume();
 	}
+}
+
+// The spectrum and the level meter of the track exist in 4.1.2 and 5.02. The bands that the handler was given stay with it,
+// and the channel gets them when it is there; a channel that is given no bands has no analysis.
+ComponentResult SoundMediaHandler::setSoundEqualizerBands(const uint32 *frequencies, int16 count) {
+	if (host().version() < kVersion4_12)
+		return kBadComponentSelector;
+
+	_bandFrequencies.clear();
+	if (frequencies && count > 0) {
+		for (int16 i = 0; i < count; i++)
+			_bandFrequencies.push_back(frequencies[i]);
+	}
+
+	if (frequencies && count != 0) {
+		_output->setSpectrumOn(true);
+		_output->setSpectrumBands(count, frequencies);
+		return kNoErr;
+	}
+
+	_output->setSpectrumOn(false);
+	return kNoErr;
+}
+
+ComponentResult SoundMediaHandler::getSoundEqualizerBands(int16 &count, uint32 *frequencies) {
+	if (host().version() < kVersion4_12)
+		return kBadComponentSelector;
+
+	if (!_output->spectrumOn()) {
+		count = 0;
+		return kNoErr;
+	}
+
+	Common::Array<uint32> bands;
+	const int32 error = _output->spectrumBands(bands);
+	if (error != 0)
+		return error;
+
+	const int16 room = count;
+	count = (int16)bands.size();
+	if (room < count)
+		return kParamErr;
+
+	for (uint i = 0; i < bands.size(); i++)
+		frequencies[i] = bands[i];
+
+	return kNoErr;
+}
+
+ComponentResult SoundMediaHandler::getSoundEqualizerBandLevels(Common::Array<uint8> &levels) {
+	levels.clear();
+	if (host().version() < kVersion4_12)
+		return kBadComponentSelector;
+
+	return _output->spectrumLevels(levels);
+}
+
+ComponentResult SoundMediaHandler::setSoundLevelMeteringEnabled(bool enabled) {
+	if (host().version() < kVersion4_12)
+		return kBadComponentSelector;
+
+	if (_levelMeter == enabled)
+		return kNoErr;
+
+	_levelMeter = enabled;
+	_output->setLevelMeter(enabled);
+	return kNoErr;
+}
+
+ComponentResult SoundMediaHandler::getSoundLevelMeteringEnabled(bool &enabled) const {
+	if (host().version() < kVersion4_12)
+		return kBadComponentSelector;
+
+	enabled = _levelMeter;
+	return kNoErr;
+}
+
+ComponentResult SoundMediaHandler::getSoundLevelMeterInfo(SoundOutput::LevelMeter &info) {
+	if (host().version() < kVersion4_12)
+		return kBadComponentSelector;
+
+	return _output->levelMeterInfo(info);
 }
 
 ComponentResult SoundMediaHandler::setInputData(int32 inputIndex, const byte *data, uint32 size) {

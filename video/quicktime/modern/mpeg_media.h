@@ -36,6 +36,22 @@ namespace QuickTimeModern {
 
 class MpegSampleStream;
 
+/** A stream of a system stream as the list of the streams names it. */
+struct MpegStreamEntry {
+	int32 atomId;
+	Common::String name;
+
+	MpegStreamEntry() : atomId(0) {}
+};
+
+/** The stream that plays: the kind of the stream and its number among the streams of the same kind. */
+struct MpegStreamChoice {
+	QuickTime::OSType subType;
+	int32 streamId;
+
+	MpegStreamChoice() : subType(0), streamId(-1) {}
+};
+
 /**
  * The media handler of the tracks that the MPEG importer makes: a whole MPEG
  * stream as one sample, whose pictures and sound the handler finds itself.
@@ -90,6 +106,29 @@ public:
 	 */
 	const QuickTime::MpegStreamInfo &streamInfo() const { return _info; }
 
+	/**
+	 * The video streams of a system stream (QuickTime 5.02): a list with the number that the
+	 * description of the media gives each one, and the one that plays. A stream with no
+	 * video, and the releases before 5.02, have no list.
+	 *
+	 * @return kNoErr, or kBadComponentSelector for a release that has no list
+	 */
+	QuickTime::ComponentResult videoStreamList(Common::Array<MpegStreamEntry> &list, MpegStreamChoice &selected) const;
+
+	/** The same for the audio streams. */
+	QuickTime::ComponentResult audioStreamList(Common::Array<MpegStreamEntry> &list, MpegStreamChoice &selected) const;
+
+	/**
+	 * Play another stream of the system stream. Its sound or its pictures take the place of the ones
+	 * that played; the time of the movie stays.
+	 *
+	 * @param audio   True for the audio stream, false for the video stream.
+	 * @param choice  The stream: its number is one of the list.
+	 * @return kNoErr, kBadComponentSelector for a release before 5.02, kParamErr for a stream that the
+	 *         stream does not have, kInvalidMedia when the stream cannot be played
+	 */
+	QuickTime::ComponentResult selectStream(bool audio, const MpegStreamChoice &choice);
+
 protected:
 	QuickTime::ComponentResult idle(QuickTime::TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) override;
 	int32 sampleAt(QuickTime::TimeValue mediaTime) const override;
@@ -113,6 +152,13 @@ private:
 	uint _skipSamples;              // The samples at the start of that frame that the time has gone past.
 	int64 _queuedUntil;             // The time on the 90 kHz clock of the stream up to which sound is queued.
 
+	int _videoStreamId;             // The id of the packets of the video stream that plays, -1 for the first.
+	int _audioStreamId;             // The same for the audio.
+	uint64 _streamStart;            // Where the stream starts in the sample.
+	QuickTime::MpegStreamKind _streamKind;
+
+	QuickTime::ComponentResult streamList(bool audio, Common::Array<MpegStreamEntry> &list, MpegStreamChoice &selected) const;
+	void openDecoders();
 	int32 pictureAt(QuickTime::TimeValue mediaTime) const;
 	QuickTime::TimeValue pictureStart(uint index) const;
 	QuickTime::TimeValue pictureLength(uint index) const;

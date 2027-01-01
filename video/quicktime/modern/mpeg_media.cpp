@@ -44,6 +44,12 @@ const int64 kLookahead = 90000;
 
 const int64 kClockRate = 90000;
 
+// The number of the atom of the first stream of a kind in the description of the media, and the kinds of
+// the streams that the fork has: MPEG 1 video and audio
+const int32 kStreamAtomIdBase = 1024;
+const OSType kMpegSubTypeVideo = MKTAG('m', '1', 'v', ' ');
+const OSType kMpegSubTypeAudio = MKTAG('m', '1', 'a', ' ');
+
 // A track whose header names no graphics mode and no opcolor copies with dithering and the opcolor
 // at half
 GraphicsMode defaultMode(const GraphicsMode &track) {
@@ -135,7 +141,8 @@ uint32 MpegSampleStream::read(void *buffer, uint32 count) {
 }
 
 MpegMediaHandler::MpegMediaHandler(OSType mediaType, SoundClockComponent *soundClock) : _mediaType(mediaType), _clock(soundClock), _image(nullptr),
-		_movieScale(0), _volume(0x100), _balance(0), _frameRate(0), _audioStarted(false), _nextFrame(0), _skipSamples(0), _queuedUntil(0) {
+		_movieScale(0), _volume(0x100), _balance(0), _frameRate(0), _audioStarted(false), _nextFrame(0), _skipSamples(0), _queuedUntil(0),
+		_videoStreamId(-1), _audioStreamId(-1), _streamStart(0), _streamKind(kMpegNoStream) {
 }
 
 MpegMediaHandler::~MpegMediaHandler() {
@@ -152,19 +159,11 @@ ComponentResult MpegMediaHandler::initialize(MediaHost &host, const MediaInit &i
 	if (detection.kind == kMpegNoStream || !scanMpegStream(_source.get(), detection.start, detection.kind, _info))
 		return kInvalidMedia;
 
-	if (_info.hasVideo) {
-		_video.reset(new MpegVideoDecoder(_info, new MpegSegmentStream(_source.get(), _info.videoSegments)));
-		if (!_video->isOpen())
-			_video.reset();
-	}
-
-	if (_info.hasAudio) {
-		_audio.reset(new MpegAudioDecoder(_info, new MpegSegmentStream(_source.get(), _info.audioSegments)));
-		if (_audio->isOpen())
-			_output.reset(new SoundOutput(_clock));
-		else
-			_audio.reset();
-	}
+	_streamStart = detection.start;
+	_streamKind = detection.kind;
+	openDecoders();
+	if (_audio)
+		_output.reset(new SoundOutput(_clock));
 
 	uint32 capabilities = 0;
 	if (_video)
@@ -190,6 +189,93 @@ ComponentResult MpegMediaHandler::initialize(MediaHost &host, const MediaInit &i
 		_output->setVolume(_volume, _balance);
 	}
 
+	return kNoErr;
+}
+
+// The decoders of the pictures and of the sound that the scan found
+void MpegMediaHandler::openDecoders() {
+	_video.reset();
+	_audio.reset();
+
+	if (_info.hasVideo) {
+		_video.reset(new MpegVideoDecoder(_info, new MpegSegmentStream(_source.get(), _info.videoSegments)));
+		if (!_video->isOpen())
+			_video.reset();
+	}
+
+	if (_info.hasAudio) {
+		_audio.reset(new MpegAudioDecoder(_info, new MpegSegmentStream(_source.get(), _info.audioSegments)));
+		if (!_audio->isOpen())
+			_audio.reset();
+	}
+}
+
+// The streams of the system stream: each one has the number 1024 and its place among the streams of
+// its kind (the last bits of the id of its packets), which is also the name that the list gives it as
+// a number. The one that plays is the first, unless another was chosen; its kind is MPEG 1 video or
+// audio.
+ComponentResult MpegMediaHandler::streamList(bool audio, Common::Array<MpegStreamEntry> &list, MpegStreamChoice &selected) const {
+	if (!isInitialized() || host().version() < kVersion5_02)
+		return kBadComponentSelector;
+
+	const Common::Array<byte> &ids = audio ? _info.audioStreamIds : _info.videoStreamIds;
+	const int first = audio ? 0xC0 : 0xE0;
+	list.clear();
+	for (uint i = 0; i < ids.size(); i++) {
+		MpegStreamEntry entry;
+		entry.atomId = kStreamAtomIdBase + ((int)ids[i] - first);
+		entry.name = Common::String::format("%d", entry.atomId);
+		list.push_back(entry);
+	}
+
+	selected = MpegStreamChoice();
+	const int wanted = audio ? _audioStreamId : _videoStreamId;
+	if (!ids.empty()) {
+		selected.streamId = (wanted >= 0 ? wanted : (int)ids[0]) - first;
+		selected.subType = audio ? kMpegSubTypeAudio : kMpegSubTypeVideo;
+	}
+
+	return kNoErr;
+}
+
+ComponentResult MpegMediaHandler::videoStreamList(Common::Array<MpegStreamEntry> &list, MpegStreamChoice &selected) const {
+	return streamList(false, list, selected);
+}
+
+ComponentResult MpegMediaHandler::audioStreamList(Common::Array<MpegStreamEntry> &list, MpegStreamChoice &selected) const {
+	return streamList(true, list, selected);
+}
+
+ComponentResult MpegMediaHandler::selectStream(bool audio, const MpegStreamChoice &choice) {
+	if (!isInitialized() || host().version() < kVersion5_02)
+		return kBadComponentSelector;
+
+	const Common::Array<byte> &ids = audio ? _info.audioStreamIds : _info.videoStreamIds;
+	const int first = audio ? 0xC0 : 0xE0;
+	const int id = first + choice.streamId;
+	bool listed = false;
+	for (uint i = 0; i < ids.size(); i++)
+		listed = listed || (choice.streamId >= 0 && ids[i] == id);
+
+	if (!listed)
+		return kParamErr;
+
+	// The stream is scanned again for the one that is asked for; what the track has of time stays
+	const int videoId = audio ? _videoStreamId : id;
+	const int audioId = audio ? id : _audioStreamId;
+	MpegStreamInfo scanned;
+	if (!scanMpegStream(_source.get(), _streamStart, _streamKind, scanned, videoId, audioId) || (audio ? !scanned.hasAudio : !scanned.hasVideo))
+		return kInvalidMedia;
+
+	scanned.firstTime = _info.firstTime;
+	scanned.lastTime = _info.lastTime;
+	_info = scanned;
+	_videoStreamId = videoId;
+	_audioStreamId = audioId;
+	openDecoders();
+	_frameRate = _audio ? _audio->rate() : 0;
+	flushSound();
+	invalidate();
 	return kNoErr;
 }
 
@@ -448,7 +534,7 @@ void MpegMediaHandler::flushSound() {
 
 // Queue the sound for the time of the movie, a second ahead
 void MpegMediaHandler::feedSound() {
-	if (!_output || !isInitialized() || !isActive() || rate() <= 0 || _volume <= 0)
+	if (!_output || !_audio || !isInitialized() || !isActive() || rate() <= 0 || _volume <= 0)
 		return;
 
 	const TimeValue movieNow = host().timeBase().getTime(_movieScale);

@@ -213,23 +213,23 @@ void SoundToneFilter::updateCoefficients() {
 	}
 }
 
-void SoundToneFilter::process(const int16 *source, int16 *destination, uint32 frames, uint8 bits, uint16 channels) {
+void SoundToneFilter::process(const int16 *source, int16 *destination, uint32 frames, uint8 bits, uint16 channels, int16 *filtered) {
 	if (_changed) {
 		updateCoefficients();
 		_changed = false;
 	}
 
 	if (bits == 8)
-		processBytes(source, destination, frames, channels);
+		processBytes(source, destination, frames, channels, filtered);
 	else
-		processWords(source, destination, frames, channels);
+		processWords(source, destination, frames, channels, filtered);
 }
 
 // A sound of unsigned bytes goes through the filters as 16 bit numbers: the byte written in both
 // halves of the word, turned to signed. The mono sound feeds its treble shelf with the byte
 // itself, shifted, and keeps the new output of that shelf as its older one; the stereo sound does
 // neither.
-void SoundToneFilter::processBytes(const int16 *source, int16 *destination, uint32 frames, uint16 channels) {
+void SoundToneFilter::processBytes(const int16 *source, int16 *destination, uint32 frames, uint16 channels, int16 *filtered) {
 	const bool mono = channels == 1;
 	const uint16 count = mono ? 1 : 2;
 
@@ -263,18 +263,26 @@ void SoundToneFilter::processBytes(const int16 *source, int16 *destination, uint
 			history.treble.in1 = trebleInput;
 
 			const int32 mixed = (int32)(trebleSum + bassSum + 1024u) >> 11;
-			if (mixed > 0x7FFF)
+			int16 kept;
+			if (mixed > 0x7FFF) {
 				destination[i * count + c] = 0xFF;
-			else if (mixed > -32768)
+				kept = 0x7FFF;
+			} else if (mixed > -32768) {
 				destination[i * count + c] = (int16)(uint8)((mixed + 0x8000) >> 8);
-			else
+				kept = (int16)mixed;
+			} else {
 				destination[i * count + c] = 0;
+				kept = (int16)0x8000;
+			}
+
+			if (filtered)
+				filtered[i * count + c] = kept;
 		}
 	}
 }
 
 // The mono sound of 4.1.2 keeps the new output of the treble shelf as its older one
-void SoundToneFilter::processWords(const int16 *source, int16 *destination, uint32 frames, uint16 channels) {
+void SoundToneFilter::processWords(const int16 *source, int16 *destination, uint32 frames, uint16 channels, int16 *filtered) {
 	const bool mono = channels == 1;
 	const uint16 count = mono ? 1 : 2;
 	const bool lateOlderOutput = mono && _version < QuickTime::kVersion5_02;
@@ -308,6 +316,8 @@ void SoundToneFilter::processWords(const int16 *source, int16 *destination, uint
 
 			const int32 mixed = (int32)(trebleSum + bassSum + 1024u) >> 11;
 			destination[i * count + c] = (int16)CLIP<int32>(mixed, -32768, 32767);
+			if (filtered)
+				filtered[i * count + c] = destination[i * count + c];
 		}
 	}
 }

@@ -92,6 +92,7 @@ MODULE_OBJS += \
 	quicktime/common/pixel/yuv_video_range.o \
 	quicktime/common/pixel/yvu9_rgb.o \
 	quicktime/common/region.o \
+	quicktime/common/resource_fork.o \
 	quicktime/common/timemap.o \
 	quicktime/component/builtin.o \
 	quicktime/component/component.o \
@@ -212,6 +213,7 @@ MODULE_OBJS += \
 	quicktime/modern/effect_zoom.o \
 	quicktime/modern/effects.o \
 	quicktime/modern/icm.o \
+	quicktime/modern/image_import.o \
 	quicktime/modern/indexed.o \
 	quicktime/modern/indexed_tables.o \
 	quicktime/modern/matte.o \
@@ -225,6 +227,7 @@ MODULE_OBJS += \
 	quicktime/modern/music_gm.o \
 	quicktime/modern/music_synth.o \
 	quicktime/modern/music_tune.o \
+	quicktime/modern/reference_movie.o \
 	quicktime/modern/runtime.o \
 	quicktime/modern/samples.o \
 	quicktime/modern/shape_clip.o \
@@ -294,6 +297,8 @@ MODULE_OBJS += \
 	quicktime/modern/sound_qdmc_synth.o \
 	quicktime/modern/sound_qdmc_tables.o \
 	quicktime/modern/sound_rate.o \
+	quicktime/modern/sound_spectrum.o \
+	quicktime/modern/sound_spectrum_tables.o \
 	quicktime/modern/sound_tone.o \
 	quicktime/modern/sprite.o \
 	quicktime/modern/sprite_coverage.o \
@@ -317,6 +322,7 @@ MODULE_OBJS += \
 	quicktime/modern/text_find.o \
 	quicktime/modern/text_layout.o \
 	quicktime/modern/text_links.o \
+	quicktime/modern/text_picture.o \
 	quicktime/modern/text_sample.o \
 	quicktime/modern/text_scroll.o \
 	quicktime/modern/timebase.o \

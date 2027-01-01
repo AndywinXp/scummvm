@@ -391,6 +391,14 @@ struct MediaInfo {
 	SampleTable samples;
 
 	/**
+	 * A cloned media ('clon' in the 'mdia' of 5.02): the id of the track whose sample table and
+	 * data references this media shares, 0 for a media of its own, and the flags of the atom.
+	 * The parser has already given this media the tables of that track.
+	 */
+	uint32 cloneSourceTrackId;
+	uint32 cloneFlags;
+
+	/**
 	 * The content of the 'imap' atom of the media: the inputs that other tracks
 	 * make to this one, as a QuickTime atom container.
 	 */
@@ -431,7 +439,13 @@ struct TrackInfo {
 	Common::Array<EditEntry> edits;
 
 	Common::Array<byte> clip;   // The 'crgn' of 'clip': a QuickDraw region.
-	Common::Array<byte> matte;  // The content of 'matt', not decoded.
+
+	/**
+	 * The matte of the track, not decoded: a 'kmat' atom, which holds a version and flags word, the
+	 * image description and the compressed picture. It is the content of the 'matt' atom, or the
+	 * 'cmat' atom of the 'clip' atom made into the same form.
+	 */
+	Common::Array<byte> matte;
 	bool hasLoad;
 	LoadSettings load;
 	Common::Array<UserDataItem> userData;
@@ -450,6 +464,51 @@ struct TrackInfo {
 	 * @return the reference, or 0 when the track makes none of that kind.
 	 */
 	const TrackReference *reference(OSType type) const;
+};
+
+/**
+ * One check that a target of a reference movie asks of the machine: the 'rmvc', 'rmcd' and
+ * 'rmcr' atoms, in the order of the file.
+ */
+struct ReferenceCheck {
+	enum Kind {
+		kVersion,   // 'rmvc': a value of the system information
+		kComponent, // 'rmcd': a component that has to be there
+		kCpuRating  // 'rmcr': the rating of the processor
+	};
+
+	Kind kind;
+	OSType selector;      // kVersion: the selector of the system information
+	uint32 value;         // kVersion
+	uint32 mask;          // kVersion
+	int16 checkType;      // kVersion: 0 at least the value, 1 the masked bits equal the value
+	OSType type;          // kComponent: the description of the component and its least version
+	OSType subType;
+	OSType manufacturer;
+	uint32 flags;         // kComponent; kCpuRating: the flags that the machine must not have
+	uint32 flagsMask;
+	uint32 minimumVersion;
+	uint16 rating;        // kCpuRating
+	ReferenceCheck() : kind(kVersion), selector(0), value(0), mask(0), checkType(0), type(0), subType(0), manufacturer(0), flags(0),
+		flagsMask(0), minimumVersion(0), rating(0) {}
+};
+
+/**
+ * One 'rmda' atom of a reference movie ('rmra'): a place where the movie can be found and what
+ * the machine has to be like for the place to be used.
+ */
+struct ReferenceMovieEntry {
+	bool hasTarget;       // the 'rdrf' atom was there
+	DataRefEntry target;  // its flags (bit 0: the movie is the file itself), type and data reference
+	bool hasDataRate;     // 'rmdr'
+	uint32 dataRate;      // bytes per second
+	uint32 quality;       // 'rmqu'
+	uint16 language;      // 'rmla', 0xFFFF for any
+	uint16 cpuSpeed;      // 'rmcs', 0 for any
+	bool hasNetworkTypes; // 'rnet' (5.02)
+	Common::Array<uint32> networkTypes;
+	Common::Array<ReferenceCheck> checks;
+	ReferenceMovieEntry() : hasTarget(false), hasDataRate(false), dataRate(0), quality(0), language(0xFFFF), cpuSpeed(0), hasNetworkTypes(false) {}
 };
 
 struct MovieInfo {
@@ -475,9 +534,25 @@ struct MovieInfo {
 	Common::Array<UserDataItem> userData;
 	Common::Array<TrackInfo> tracks;
 
+	/**
+	 * The places that a reference movie ('rmra') names, in the order of the file; empty for a
+	 * movie that holds its header. Only parseMovieOrReference() reads them.
+	 */
+	Common::Array<ReferenceMovieEntry> references;
+
+	/**
+	 * The place that a shortcut movie ('mdra' with its 'dref') names. Only
+	 * parseMovieOrReference() reads it.
+	 */
+	bool hasShortcut;
+	DataRefEntry shortcut;
+
 	MovieInfo();
 
 	const TrackInfo *trackById(uint32 id) const;
+
+	/** Whether this is a movie that only says where another movie is. */
+	bool isReference() const { return timeScale == 0 && (hasShortcut || !references.empty()); }
 };
 
 /**
@@ -498,6 +573,16 @@ struct MovieInfo {
  *         'mvhd' or a movie time scale of 0.
  */
 bool parse(Common::SeekableReadStream *stream, Version version, MovieInfo &info);
+
+/**
+ * Read the movie header of a file, or what a reference movie or a shortcut movie says about where
+ * the movie is.
+ *
+ * Like parse(), but a file whose header is only a reference ('rmra') or a shortcut ('mdra')
+ * answers true and gives the places in MovieInfo::references or MovieInfo::shortcut, with no
+ * tracks: isReference() is then true. Only for the releases from 3.0.
+ */
+bool parseMovieOrReference(Common::SeekableReadStream *stream, Version version, MovieInfo &info);
 
 /**
  * The tracks of a movie that a legacy release uses, as indexes into

@@ -25,6 +25,7 @@
 
 #include "common/memstream.h"
 
+#include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/mpeg_media.h"
 
 #include "test/system/null_osystem.h"
@@ -494,5 +495,101 @@ public:
 			// library plays from the sample of the time
 			TSM_ASSERT_EQUALS(files[f].movie, bestShift, 1152);
 		}
+	}
+	// The streams of a system stream (5.02): the list with the streams and the one that plays
+
+	static QuickTimeModern::MpegMediaHandler *mpegHandlerOf(ModernMovie *movie) {
+		return movie && movie->trackAt(0) ? static_cast<QuickTimeModern::MpegMediaHandler *>(movie->trackAt(0)->handler()) : nullptr;
+	}
+
+	// Two streams of sound that start at different times, and one of pictures
+	static Bytes twoAudioStreams() {
+		using namespace QuickTimeMpegTest;
+		SystemBuilder system;
+		system.pack();
+		system.packet(0xE0, flatVideo(), 90000);
+		system.packet(0xC0, sineAudio(), 90000);
+		system.packet(0xC1, sineAudio(), 270000);
+		system.end();
+		return system.bytes();
+	}
+
+	void test_the_list_of_the_streams_of_a_system_stream_names_the_streams_and_the_one_that_plays() {
+		QuickTimeModernSoundTest::Player player(QuickTime::kVersion5_02);
+		TS_ASSERT(player.open(twoAudioStreams()));
+		QuickTimeModern::MpegMediaHandler *handler = mpegHandlerOf(player.movie);
+		TS_ASSERT(handler != nullptr);
+		if (!handler)
+			return;
+
+		Common::Array<QuickTimeModern::MpegStreamEntry> list;
+		QuickTimeModern::MpegStreamChoice selected;
+		TS_ASSERT_EQUALS(handler->audioStreamList(list, selected), QuickTime::kNoErr);
+		TS_ASSERT_EQUALS(list.size(), 2u);
+		TS_ASSERT_EQUALS(list[0].atomId, 1024);
+		TS_ASSERT_EQUALS(list[0].name, "1024");
+		TS_ASSERT_EQUALS(list[1].atomId, 1025);
+		TS_ASSERT_EQUALS(list[1].name, "1025");
+		TS_ASSERT_EQUALS(selected.streamId, 0);
+		TS_ASSERT_EQUALS(selected.subType, (uint32)MKTAG('m', '1', 'a', ' '));
+
+		TS_ASSERT_EQUALS(handler->videoStreamList(list, selected), QuickTime::kNoErr);
+		TS_ASSERT_EQUALS(list.size(), 1u);
+		TS_ASSERT_EQUALS(list[0].atomId, 1024);
+		TS_ASSERT_EQUALS(selected.streamId, 0);
+		TS_ASSERT_EQUALS(selected.subType, (uint32)MKTAG('m', '1', 'v', ' '));
+	}
+
+	void test_the_sound_of_the_stream_that_is_chosen_plays_in_place_of_the_first() {
+		QuickTimeModernSoundTest::Player player(QuickTime::kVersion5_02);
+		TS_ASSERT(player.open(twoAudioStreams()));
+		QuickTimeModern::MpegMediaHandler *handler = mpegHandlerOf(player.movie);
+		TS_ASSERT(handler != nullptr);
+		if (!handler)
+			return;
+
+		TS_ASSERT_EQUALS(handler->streamInfo().frames[0].time, 90000);
+
+		QuickTimeModern::MpegStreamChoice choice;
+		choice.subType = MKTAG('m', '1', 'a', ' ');
+		choice.streamId = 1;
+		TS_ASSERT_EQUALS(handler->selectStream(true, choice), QuickTime::kNoErr);
+		TS_ASSERT_EQUALS(handler->streamInfo().frames[0].time, 270000);
+
+		Common::Array<QuickTimeModern::MpegStreamEntry> list;
+		QuickTimeModern::MpegStreamChoice selected;
+		TS_ASSERT_EQUALS(handler->audioStreamList(list, selected), QuickTime::kNoErr);
+		TS_ASSERT_EQUALS(selected.streamId, 1);
+
+		// The picture is the one of the video stream still, and the sound plays
+		player.movie->setCurrentTime(48);
+		const Graphics::Surface *surface = player.movie->render();
+		TS_ASSERT(surface != nullptr);
+		if (surface) {
+			uint8 red, green, blue;
+			rgbAt(*surface, 8, 8, red, green, blue);
+			TS_ASSERT_EQUALS((int)red, 176);
+		}
+
+		// A stream that the stream does not have is refused, and the one that plays stays
+		choice.streamId = 5;
+		TS_ASSERT_EQUALS(handler->selectStream(true, choice), (QuickTime::ComponentResult)QuickTimeModern::kParamErr);
+		TS_ASSERT_EQUALS(handler->audioStreamList(list, selected), QuickTime::kNoErr);
+		TS_ASSERT_EQUALS(selected.streamId, 1);
+	}
+
+	void test_the_releases_before_5_02_have_no_list_of_the_streams() {
+		QuickTimeModernSoundTest::Player player(QuickTime::kVersion4_12);
+		if (!player.open(twoAudioStreams()))
+			return;
+
+		QuickTimeModern::MpegMediaHandler *handler = mpegHandlerOf(player.movie);
+		if (!handler)
+			return;
+
+		Common::Array<QuickTimeModern::MpegStreamEntry> list;
+		QuickTimeModern::MpegStreamChoice selected;
+		TS_ASSERT_EQUALS(handler->audioStreamList(list, selected), QuickTime::kBadComponentSelector);
+		TS_ASSERT_EQUALS(handler->selectStream(true, selected), QuickTime::kBadComponentSelector);
 	}
 };

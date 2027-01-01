@@ -25,6 +25,7 @@
 
 #include "video/quicktime/common/matrix.h"
 #include "video/quicktime/modern/errors.h"
+#include "video/quicktime/modern/image_import.h"
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/timebase.h"
 #include "video/quicktime/modern/transfer.h"
@@ -91,7 +92,7 @@ TextState::TextState() : sampleNumber(-1), sampleTime(-1), sampleDuration(-1), s
 
 TextMediaHandler::TextMediaHandler(const TextFontSource *fonts) : _fonts(fonts), _width(0), _height(0), _forceUpdate(true), _hasExtraSource(false),
 		_extraValue(0), _hasSample(false), _keyed(false), _hasOpaqueImage(false), _karaokeNext(-1), _defaultHighlight(0x3333, 0xFFFF, 0xFFFF), _image(nullptr),
-		_selectionStart(0), _selectionEnd(0), _editState(0), _hasActions(false), _keyEntryEnabled(false), _keyFocus(false), _geometryChanged(false), _idleFrequency(-1), _nextIdleTime(0),
+		_selectionStart(0), _selectionEnd(0), _editState(0), _hasActions(false), _keyEntryEnabled(false), _keyFocus(false), _caretVisible(false), _caretTime(0), _geometryChanged(false), _idleFrequency(-1), _nextIdleTime(0),
 		_inIdleEvent(false), _redrawRequested(false), _hasOverrides(false), _overrideFlags(0), _overrideHiliteStart(0), _overrideHiliteEnd(0),
 		_hiliteSample(-1), _hiliteStart(-1), _hiliteEnd(-1), _hasHiliteColor(false), _hiliteSeed(false), _hasLinkBehaviors(false), _linkBehaviorFlags(0),
 		_clickedLink(0), _activeLink(0), _activeBehaviorLink(0), _linkMouseInside(false), _linkMouseDown(false), _wiredSink(nullptr) {
@@ -138,6 +139,8 @@ ComponentResult TextMediaHandler::initialize(MediaHost &host, const MediaInit &i
 	_hasActions = false;
 	_keyEntryEnabled = false;
 	_keyFocus = false;
+	_caretVisible = false;
+	_caretTime = 0;
 	_geometryChanged = false;
 	_idleFrequency = -1;
 	_nextIdleTime = 0;
@@ -284,6 +287,35 @@ Common::Rect TextMediaHandler::textBoxOf(const TextSample &sample, const TextDes
 	return box;
 }
 
+// The font of the text that has no styles of its own, when the description names one: that name if
+// the fonts have it, else the first of the alternate names of the sample that they have, and the
+// font of the application when none is there
+void TextMediaHandler::chooseDefaultFont(const TextSample &sample, const TextDescription &description, TextStyle &style,
+		Common::Array<TextSample::FontName> &names) const {
+	if (description.fontName.empty())
+		return;
+
+	Common::String chosen;
+	if (_fonts->hasFont(description.fontName)) {
+		chosen = description.fontName;
+	} else {
+		for (uint i = 0; i < sample.alternateFonts.size() && chosen.empty(); i++) {
+			if (_fonts->hasFont(sample.alternateFonts[i]))
+				chosen = sample.alternateFonts[i];
+		}
+	}
+
+	if (chosen.empty()) {
+		style.font = kApplicationFont;
+		return;
+	}
+
+	TextSample::FontName name;
+	name.id = style.font;
+	name.name = chosen;
+	names.push_back(name);
+}
+
 void TextMediaHandler::buildStyles(const TextSample &sample, const TextDescription &description, Common::Array<TextStyle> &styles,
 		Common::Array<TextSample::FontName> &names) const {
 	styles = sample.styles;
@@ -293,13 +325,8 @@ void TextMediaHandler::buildStyles(const TextSample &sample, const TextDescripti
 		// The style of the description applies to all the text
 		TextStyle style = description.defaultStyle;
 		style.startChar = 0;
+		chooseDefaultFont(sample, description, style, names);
 		styles.push_back(style);
-		if (!description.fontName.empty()) {
-			TextSample::FontName name;
-			name.id = style.font;
-			name.name = description.fontName;
-			names.push_back(name);
-		}
 	}
 
 	for (uint i = 0; i < styles.size(); i++) {
@@ -376,7 +403,32 @@ bool TextMediaHandler::loadSample(int32 sample, TextSample &parsed, TextDescript
 	if (shadow <= 1)
 		shadow = 1;
 
-	return parsed.parse(bytes, entry->format, withHyper, host().version() >= kVersion4_12, shadow);
+	if (!parsed.parse(bytes, entry->format, withHyper, host().version() >= kVersion4_12, shadow, host().version() >= kVersion5_02))
+		return false;
+
+	// A sample that has atoms takes the picture of its description when it brings only the data of one
+	if (parsed.hasExtensions && !parsed.hasImage && description.hasImage) {
+		parsed.hasImage = true;
+		parsed.imageDescription = description.imageDescription;
+	}
+
+	return true;
+}
+
+// The description of the picture that a sample carries in the place of its text, when it has one. The picture is there when
+// the sample has its data, and the flag of the description does not say that the text is over the picture.
+bool TextMediaHandler::preparePicture(const TextDescription &description) {
+	_hasOpaqueImage = false;
+	_pictureDescription = SampleDescription();
+	if (!_sample.hasExtensions || !_sample.hasImage)
+		return true;
+
+	uint32 recordSize = 0;
+	if (!readImageDescription(_sample.imageDescription.data(), _sample.imageDescription.size(), true, _pictureDescription, recordSize))
+		return false;
+
+	_hasOpaqueImage = !_sample.imageData.empty() && !(description.displayFlags & 0x20000000u);
+	return true;
 }
 
 ComponentResult TextMediaHandler::prepare(TimeValue mediaTime, int32 sample) {
@@ -447,7 +499,9 @@ ComponentResult TextMediaHandler::prepare(TimeValue mediaTime, int32 sample) {
 		_description = description;
 		_sample = base;
 		_keyed = (description.displayFlags & kTextKeyedText) != 0;
-		_hasOpaqueImage = _sample.hasImage && !_sample.imageData.empty() && !(description.displayFlags & 0x20000000u);
+		if (!preparePicture(description))
+			return kMemFullErr;
+
 		_state.displayFlags = description.displayFlags;
 		_state.scrollsVertically = description.scrollsVertically();
 		_state.scrollsSideways = description.scrollsSideways();
@@ -470,6 +524,7 @@ ComponentResult TextMediaHandler::prepare(TimeValue mediaTime, int32 sample) {
 		if (host().version() >= kVersion5_02) {
 			_editState = _keyEntryEnabled ? 1 : 0;
 			_linkBehaviorActions.clear();
+			activateEditor(false);
 		}
 
 		relayout();
@@ -696,13 +751,30 @@ void TextMediaHandler::paintSample(const TextPixels &pixels, const TextLayout &l
 	int32 highlightStart = primary ? _state.highlightStart : -1;
 	int32 highlightEnd = primary ? _state.highlightEnd : -1;
 	TextColor highlightColor = _state.hasHighlightColor ? _state.highlightColor : _defaultHighlight;
-	if (primary)
-		highlightRange(highlightStart, highlightEnd, highlightColor);
+	bool highlighted;
+	if (primary && (description.displayFlags & kTextColorHighlight)) {
+		// The highlight changes the colour of the characters and leaves nothing under them
+		int32 rangeStart = 0;
+		int32 rangeEnd = 0;
+		TextColor rangeColor;
+		if (colorHighlightRange((description.displayFlags & kTextContinuousKaraoke) != 0, rangeStart, rangeEnd, rangeColor)) {
+			paint.colorRange = true;
+			paint.colorStart = (uint32)rangeStart;
+			paint.colorEnd = (uint32)rangeEnd;
+			paint.rangeColor = rangeColor;
+		}
 
-	if (description.displayFlags & kTextContinuousKaraoke)
-		highlightStart = 0;
+		highlighted = false;
+	} else {
+		if (primary)
+			highlightRange(highlightStart, highlightEnd, highlightColor);
 
-	const bool highlighted = primary && highlightStart != -1 && highlightEnd != highlightStart;
+		if (description.displayFlags & kTextContinuousKaraoke)
+			highlightStart = 0;
+
+		highlighted = primary && highlightStart != -1 && highlightEnd != highlightStart;
+	}
+
 	const bool inverse = (description.displayFlags & kTextInverseHighlight) != 0;
 	if (highlighted && !inverse)
 		layout.paintRange(paint, highlightStart, highlightEnd, highlightColor, false);
@@ -734,6 +806,12 @@ void TextMediaHandler::render(const TextPixels &pixels, int32 offsetVertical, in
 		_mask.clear(0);
 	}
 
+	// A sample that carries its text as a picture shows the picture alone, with its highlight
+	if (_hasOpaqueImage) {
+		drawPicture(pixels);
+		return;
+	}
+
 	const Common::Rect box = _state.textBounds;
 	const int originX = box.left + offsetHorizontal;
 	const int originY = box.top + offsetVertical;
@@ -750,6 +828,9 @@ void TextMediaHandler::render(const TextPixels &pixels, int32 offsetVertical, in
 		const int y = _state.scrollsVertically ? box.top + offsetVertical - distance : box.top;
 		paintSample(pixels, history.layout, history.sample, history.description, box, x, y, false);
 	}
+
+	if (host().version() >= kVersion5_02 && _keyFocus)
+		drawEditor(pixels, originX, originY);
 }
 
 bool TextMediaHandler::draw(TimeValue mediaTime, Layer *target) {
@@ -858,9 +939,17 @@ ComponentResult TextMediaHandler::idle(TimeValue mediaTime, uint32 flags, Layer 
 ComponentResult TextMediaHandler::idleDraw(TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result, bool &reachedEnd) {
 	bool redraw = (flags & kTaskForce) != 0 || _redrawRequested;
 
-	// A movie that stands only draws what it was told to draw again
-	if (!redraw && rate() == 0)
+	// A movie that stands only draws what it was told to draw again. The editor of a text that takes keys goes on, and
+	// says that a frame is due
+	const bool edits = host().version() >= kVersion5_02 && _hasActions && (_editState & 1);
+	if (!redraw && rate() == 0) {
+		if (edits) {
+			idleEditor();
+			result |= kResultDue;
+		}
+
 		return kNoErr;
+	}
 
 	if (mediaTime < 0) {
 		reachedEnd = false;
@@ -908,14 +997,20 @@ ComponentResult TextMediaHandler::idleDraw(TimeValue mediaTime, uint32 flags, La
 	if (updateKaraoke(mediaTime))
 		redraw = true;
 
-	if (!sampleChanged && !redraw)
-		return kNoErr;
+	if (sampleChanged || redraw) {
+		if (_hasSample && draw(mediaTime, target))
+			result |= kResultDrew;
 
-	if (_hasSample && draw(mediaTime, target))
-		result |= kResultDrew;
+		_forceUpdate = false;
+		_redrawRequested = false;
+	}
 
-	_forceUpdate = false;
-	_redrawRequested = false;
+	// The editor of a text that takes keys has its turn after the drawing, and wants the next task
+	if (_hasActions && (_editState & 1) && host().version() >= kVersion5_02) {
+		idleEditor();
+		setCapabilities(kHandlerWantsTime, kHandlerWantsTime);
+	}
+
 	return kNoErr;
 }
 

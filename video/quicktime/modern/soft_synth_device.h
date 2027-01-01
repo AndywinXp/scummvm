@@ -57,6 +57,7 @@ public:
 	void resetChannel(uint32 channel) override;
 	void setVolume(uint32 channel, QuickTime::Fixed volume) override;
 	void setBalance(uint32 channel, int32 balance) override;
+	void setKnob(uint32 channel, int32 knob, int32 value) override;
 
 	SoftSynthStream &stream() { return _stream; }
 	SynthRenderer *renderer() const { return _renderer.get(); }

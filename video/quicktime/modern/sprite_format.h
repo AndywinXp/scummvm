@@ -48,6 +48,14 @@ const OSType kTagImageData = MKTAG('i', 'm', 'd', 'a');
 const OSType kTagRegistration = MKTAG('i', 'm', 'r', 'g');
 const OSType kTagGroup = MKTAG('i', 'm', 'g', 'r');
 const OSType kTagDefaultImage = MKTAG('d', 'e', 'f', 'i');
+// The data reference of an image that is a file of its own, and the type of that reference
+const OSType kTagImageReference = MKTAG('i', 'm', 'r', 'e');
+const OSType kTagImageReferenceType = MKTAG('i', 'm', 'r', 't');
+// The variables that a key sample starts the track with: texts and numbers, each named by the id
+// of its atom
+const OSType kTagVariables = MKTAG('v', 'a', 'r', 's');
+const OSType kTagTextVariable = MKTAG('s', 't', 'r', 'v');
+const OSType kTagNumberVariable = MKTAG('f', 'l', 'o', 'v');
 // The graphics mode of the pictures that carry an alpha of their colour, after the ones that the
 // compositor names
 const uint16 kModeColorAlpha = 261;

@@ -120,6 +120,11 @@ void SoftSynthDevice::setBalance(uint32 channel, int32 balance) {
 		post(SynthCommand::kSetBalance, channel, balance, 0);
 }
 
+void SoftSynthDevice::setKnob(uint32 channel, int32 knob, int32 value) {
+	if (isOpen(channel))
+		post(SynthCommand::kSetKnob, channel, knob, value);
+}
+
 SilentSynthRenderer::SilentSynthRenderer(uint rate, uint sliceFrames, uint channelLimit, uint commandLimit) : _rate(rate), _sliceFrames(sliceFrames),
 		_channelLimit(channelLimit), _commandLimit(commandLimit), _rendered(0) {
 }

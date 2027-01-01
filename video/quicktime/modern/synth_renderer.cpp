@@ -165,6 +165,12 @@ void SoftwareSynthRenderer::command(const SynthCommand &command) {
 		_levels[part - 1].balance = command.a;
 		sendLevels(part, true);
 		break;
+	case SynthCommand::kSetKnob:
+		// A knob that the part does not have is tried as a knob of the synthesizer
+		if (_engine.setPartKnob(part, command.a, command.b) != 0 && (command.a & 0xFF000000) != 0)
+			_engine.setKnob(command.a, command.b);
+
+		break;
 	case SynthCommand::kOpenChannel:
 		break;
 	}

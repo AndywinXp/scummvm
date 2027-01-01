@@ -236,6 +236,9 @@ public:
 	uint64 size;                         // The bytes from start on.
 	bool isSystem;                       // The video and the audio are in packets.
 
+	Common::Array<byte> videoStreamIds;  // The ids of the packets of each video stream of a system stream, in the order that they start.
+	Common::Array<byte> audioStreamIds;  // The same for the audio streams.
+
 	bool hasVideo;
 	MpegSequenceHeader sequence;
 	Common::Array<MpegSegment> videoSegments;
@@ -277,15 +280,18 @@ public:
  * the temporal reference and the rate of the stream; every frame of sound gets
  * the time of the packet that it starts in, or the time of the frame before it
  * plus the time that a frame lasts. The first video stream and the first audio
- * stream of a system stream are the ones that are listed.
+ * stream of a system stream are the ones that are listed, unless the ids of
+ * others are asked for.
  *
  * @param stream  The file; its position is not kept.
  * @param start   Where the stream starts in the file, as detectMpegStream() said.
  * @param info    Receives the result.
+ * @param videoStreamId  The id of the packets of the video stream that is wanted, -1 for the first.
+ * @param audioStreamId  The same for the audio stream.
  * @return false when the file holds no stream that can be played: a video
  *         stream without a sequence header, or none of video and audio
  */
-bool scanMpegStream(Common::SeekableReadStream *stream, uint64 start, MpegStreamKind kind, MpegStreamInfo &info);
+bool scanMpegStream(Common::SeekableReadStream *stream, uint64 start, MpegStreamKind kind, MpegStreamInfo &info, int videoStreamId = -1, int audioStreamId = -1);
 
 /**
  * An elementary stream as a stream of bytes: the pieces of a file read one

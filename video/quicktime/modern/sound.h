@@ -31,6 +31,7 @@
 #include "video/quicktime/modern/media.h"
 #include "video/quicktime/modern/sound_convert.h"
 #include "video/quicktime/modern/sound_rate.h"
+#include "video/quicktime/modern/sound_spectrum.h"
 #include "video/quicktime/modern/sound_tone.h"
 
 namespace QuickTimeModern {
@@ -142,6 +143,44 @@ public:
 	 */
 	void setToneControls(int16 bass, int16 treble);
 
+	/**
+	 * The analysis of the spectrum of the sound (4.1.2 and 5.02): switched on with the bands that a new
+	 * analysis has, and the bands set to the frequencies that are asked for. Before 4.1.2 there is none.
+	 */
+	void setSpectrumOn(bool on);
+	bool spectrumOn() const;
+
+	/** @return 0, or -50 when the analysis is off or there are more bands than the release takes. */
+	int32 setSpectrumBands(int16 count, const uint32 *frequencies);
+	int32 spectrumBands(Common::Array<uint32> &frequencies) const;
+
+	/**
+	 * The level of each band, from 0 to 255, of the last 512 frames that the chain took, or the levels
+	 * of the last analysis until that many came.
+	 *
+	 * @return 0, or -50 when the analysis is off
+	 */
+	int32 spectrumLevels(Common::Array<uint8> &levels);
+
+	/** The level of what the mixer takes from the stream (4.1.2 and 5.02). */
+	struct LevelMeter {
+		int16 channels;     // 1 or 2.
+		uint8 left;         // 0 to 255, with the volume of the channel.
+		uint8 right;
+
+		LevelMeter() : channels(0), left(0), right(0) {}
+	};
+
+	void setLevelMeter(bool on);
+	bool levelMeter() const;
+
+	/**
+	 * The levels of the frames that the mixer took last.
+	 *
+	 * @return 0, or -211 when no sound is playing
+	 */
+	int32 levelMeterInfo(LevelMeter &meter) const;
+
 	/** The frames handed out since the last flush, silence included. */
 	uint64 framesOut() const;
 
@@ -200,6 +239,11 @@ private:
 	// chain takes the sound: what has not been given yet waits here
 	SoundToneFilter _tone;
 	bool _toneAvailable;
+	SoundSpectrum _spectrum;
+	Common::Array<int16> _toneBlock;    // The 16 bit frames of a block that the tone filter made, for the analysis.
+	bool _meterOn;
+	int32 _peakLeft;                    // The largest sample of the last mixing, counted on the samples that the mixer takes.
+	int32 _peakRight;
 	Common::Array<int16> _held;         // The frames of the piece in progress, interleaved.
 	uint32 _heldFirst;                  // The first frame of `_held` that was not given to the conversion.
 	RateParameters _heldParameters;
@@ -323,6 +367,28 @@ public:
 		return QuickTime::kNoErr;
 	}
 
+	/**
+	 * The bands of frequency of the spectrum that the track reports (4.1.2 and 5.02; the release before
+	 * answers with a bad selector). The bands are the 16.16 frequencies in Hz, at most 8 for 4.1.2 and 64
+	 * for 5.02; no bands switches the analysis off.
+	 */
+	QuickTime::ComponentResult setSoundEqualizerBands(const uint32 *frequencies, int16 count);
+
+	/**
+	 * @param count        The room that the caller has; receives the number of bands.
+	 * @param frequencies  Receives the frequencies when there is room for them (-50 otherwise).
+	 */
+	QuickTime::ComponentResult getSoundEqualizerBands(int16 &count, uint32 *frequencies);
+
+	/** The level of each band, 0 to 255; nothing while the analysis is off. */
+	QuickTime::ComponentResult getSoundEqualizerBandLevels(Common::Array<uint8> &levels);
+
+	QuickTime::ComponentResult setSoundLevelMeteringEnabled(bool enabled);
+	QuickTime::ComponentResult getSoundLevelMeteringEnabled(bool &enabled) const;
+
+	/** The levels of the sound that plays: two channels of 0 to 255, or 0 channels while nothing plays. */
+	QuickTime::ComponentResult getSoundLevelMeterInfo(SoundOutput::LevelMeter &info);
+
 	/** The stream of this track, owned by the handler. */
 	SoundOutput &output() { return *_output; }
 	SoundOutput *soundOutput() override { return _output.get(); }
@@ -400,6 +466,8 @@ private:
 	int16 _balance;
 	int16 _bass;                           // The tone controls that an action set, 0 for none.
 	int16 _treble;
+	Common::Array<uint32> _bandFrequencies;   // The bands that the handler was given.
+	bool _levelMeter;
 	int16 _propertyVolume;                 // The scale that a modifier puts on the volume, 8.8.
 	bool _hasLocalizationBalance;          // A modifier gives the balance, which counts in place of the one of the track.
 	int16 _localizationBalance;

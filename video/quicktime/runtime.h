@@ -117,6 +117,25 @@ struct IniValues {
 	IniValues();
 };
 
+/**
+ * What a reference movie asks of the machine when it names several places for the same movie
+ * (connection speed, language, processor, network). The defaults are those of an ordinary machine
+ * of the release.
+ */
+struct ReferenceSettings {
+	uint32 connectionSpeed;      // bytes per second of the connection; 0: the default of the release (2800 in 3.0 and 4.1.2, 5600 in 5.02)
+	uint16 preferredLanguage;    // the QuickTime language code that the user chose, 0xFFFF: none
+	uint16 systemLanguage;       // the language code of the system, used when no language was chosen
+	uint16 cpuRating;            // the rating of the processor (the original's default is 6)
+	uint16 cpuRatingFlags;       // the features of the processor that reference movies may exclude
+	int16 speedRating;           // the speed of the machine decompressing pictures, 100 to 1000
+	bool networkKnown;           // whether networkType is the kind of the network of the machine
+	int32 networkType;
+	uint32 quickTimeVersion;     // the answer to the movies' question about the version of QuickTime (major version in the first byte); 0: that of the release
+	ReferenceSettings() : connectionSpeed(0), preferredLanguage(0xFFFF), systemLanguage(0), cpuRating(6), cpuRatingFlags(0), speedRating(1000),
+		networkKnown(false), networkType(0), quickTimeVersion(0) {}
+};
+
 struct Options {
 	DisplayModel display;
 	Clock *timeSource;           // 0: system clock
@@ -129,6 +148,7 @@ struct Options {
 	Audio::Mixer *mixer;         // where the software synthesizer plays; 0: music goes to midi only
 	Common::Path moviePath;      // the movie or its folder: the instrument bank is also looked for there and above it
 	IniValues ini;
+	ReferenceSettings reference;
 	Options() : timeSource(0), dataRefs(0), dropLateFrames(false), taskBudgetMs(0), resources(0), midi(nullptr), mixer(nullptr) {}
 };
 
@@ -348,8 +368,29 @@ public:
 	 */
 	virtual ComponentManager &components() = 0;
 
-	/** The stream stays owned by the caller unless the flag says otherwise. */
+	/**
+	 * The stream stays owned by the caller unless the flag says otherwise.
+	 *
+	 * A reference movie or a shortcut movie opens the movie that it names, through the data
+	 * reference resolver of the options (releases from 3.0).
+	 */
 	virtual Movie *openMovie(Common::SeekableReadStream *stream, DisposeAfterUse::Flag dispose) = 0;
+
+	/**
+	 * Open a movie that a Macintosh made in two parts: the header is the 'moov' resource of the
+	 * resource fork and the samples are in the data fork. A resource fork without a 'moov'
+	 * resource is not looked at further and the data fork opens as openMovie() does. A release
+	 * that has no such movies opens the data fork only.
+	 *
+	 * Both streams stay owned by the caller unless the flag says otherwise; the resource fork is
+	 * not read after this call returns.
+	 */
+	virtual Movie *openMovieFromForks(Common::SeekableReadStream *dataFork, Common::SeekableReadStream *resourceFork, DisposeAfterUse::Flag dispose) {
+		if (resourceFork && dispose == DisposeAfterUse::YES)
+			delete resourceFork;
+
+		return openMovie(dataFork, dispose);
+	}
 	virtual void closeMovie(Movie *movie) = 0;
 
 	/**

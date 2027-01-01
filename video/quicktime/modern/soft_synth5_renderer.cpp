@@ -240,6 +240,9 @@ void SoftSynth5Channels::command(const SynthCommand &command) {
 	case SynthCommand::kSetBalance:
 		setBalance(channel, command.a);
 		break;
+	case SynthCommand::kSetKnob:
+		_synth->setPartKnob(channel.part, command.a, command.b);
+		break;
 	case SynthCommand::kOpenChannel:
 		break;
 	}

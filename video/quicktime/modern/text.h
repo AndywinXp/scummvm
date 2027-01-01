@@ -238,7 +238,8 @@ private:
 	int16 _extraValue;
 	bool _hasSample;                        // A sample was read and laid out.
 	bool _keyed;
-	bool _hasOpaqueImage;
+	bool _hasOpaqueImage;                   // The sample carries its text as a picture: the picture is drawn and the text is not.
+	QuickTime::SampleDescription _pictureDescription;   // The description of that picture.
 	int32 _karaokeNext;
 	TextColor _defaultHighlight;
 	Layer *_image;                          // The picture of the track before it is put into the movie.
@@ -251,7 +252,9 @@ private:
 	uint16 _editState;                      // Bit 0: the text takes keys and clicks; bit 1: the text may be changed (5.02).
 	bool _hasActions;                       // The track property that says that the text has actions (5.02).
 	bool _keyEntryEnabled;                  // It has actions and takes keys.
-	bool _keyFocus;                         // The keyboard is on the text (5.02); the caret of the editor is not drawn.
+	bool _keyFocus;                         // The editor of the text is active (5.02): the keyboard is on it, and it shows a caret or its selection.
+	bool _caretVisible;                     // The caret is in the phase of its blink that shows it.
+	uint32 _caretTime;                      // The tick of the last change of the caret.
 	bool _geometryChanged;                  // The matrix changed (5.02): the next task places the text again and does not read it again.
 	int32 _idleFrequency;                   // The ticks between two idle events, -1 for none.
 	uint32 _nextIdleTime;                   // The tick of the next idle event, 0 for none scheduled.
@@ -325,6 +328,8 @@ private:
 	bool typeKey(int16 key);
 	void clickAt(const Common::Point &where);
 	bool highlightRange(int32 &start, int32 &end, TextColor &color);
+	bool colorHighlightRange(bool continuous, int32 &start, int32 &end, TextColor &color);
+	void chooseDefaultFont(const TextSample &sample, const TextDescription &description, TextStyle &style, Common::Array<TextSample::FontName> &names) const;
 
 	// The links and their events
 	bool loadHyperText(QuickTime::AtomContainer &container) const;
@@ -355,6 +360,18 @@ private:
 		int originX, int originY, bool primary);
 	void ensureImage();
 	void releaseImage();
+
+	// The text as a picture, and the editor (5.02)
+	bool preparePicture(const TextDescription &description);
+	void drawPicture(const TextPixels &pixels);
+	void drawPictureHighlight(const TextPixels &pixels);
+	void drawEditor(const TextPixels &pixels, int originX, int originY);
+	void showCaret();
+	void activateEditor(bool active);
+	void idleEditor();
+	int editorLineEnd(uint line) const;
+	void highlightEditorLine(Common::Array<Common::Rect> &rects, uint line, int rangeStart, int rangeEnd, int originX, int originY,
+		const Common::Rect &view) const;
 	Common::Rect trackRect() const { return Common::Rect(0, 0, _width, _height); }
 };
 

@@ -89,6 +89,7 @@ ComponentResult SpriteMediaHandler::loadKeySample(uint32 sample) {
 	_keySample = (int32)sample;
 	_hasDelta = false;
 	_clickedSpriteId = 0;
+	readActionVariables();
 	readImages();
 	applyVideoImages();
 

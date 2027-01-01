@@ -52,6 +52,9 @@ const int32 kToTheEnd = 0x7FFF;
 // The size of the text of a description that gives none
 const int16 kDefaultSize = 12;
 
+// The ticks between two changes of the caret
+const uint32 kCaretTicks = 32;
+
 // Whether the release has the text property calls, and which properties it sets: 4.1.2 the first fourteen, 5.02 the rest
 bool setsProperty(Version version, int32 property) {
 	if (version >= kVersion5_02)
@@ -81,13 +84,8 @@ void TextMediaHandler::ensureStyles() {
 	if (style.size <= 0)
 		style.size = kDefaultSize;
 
+	chooseDefaultFont(_sample, _description, style, _sample.fonts);
 	_sample.styles.push_back(style);
-	if (!_description.fontName.empty()) {
-		TextSample::FontName name;
-		name.id = style.font;
-		name.name = _description.fontName;
-		_sample.fonts.push_back(name);
-	}
 }
 
 // The style of the character where the selection starts
@@ -276,6 +274,7 @@ bool TextMediaHandler::typeKey(int16 key) {
 		break;
 	}
 
+	showCaret();
 	textChanged();
 	return true;
 }
@@ -288,6 +287,7 @@ void TextMediaHandler::clickAt(const Common::Point &where) {
 
 	const uint32 offset = _layout.offsetAt(textPoint(local));
 	setSelection((int32)offset, (int32)offset);
+	showCaret();
 }
 
 // A change of the text is laid out and drawn at the next task
@@ -327,6 +327,38 @@ bool TextMediaHandler::highlightRange(int32 &start, int32 &end, TextColor &color
 		color = _overrideHiliteColor;
 	}
 
+	_hiliteSeed = true;
+	return true;
+}
+
+// The characters that a text that highlights by colour draws in the colour of the highlight: the
+// ones that the handler highlighted, or else the ones of the sample or of the karaoke step. A
+// highlight that was drawn goes when the sample changes, as for the highlight that is a bar.
+bool TextMediaHandler::colorHighlightRange(bool continuous, int32 &start, int32 &end, TextColor &color) {
+	if (_hiliteSeed && _hiliteSample != _state.sampleNumber) {
+		_hiliteSeed = false;
+		_hasHiliteColor = false;
+		_hiliteSample = -1;
+	}
+
+	const bool sampleActive = _state.highlightStart != -1 && (_state.highlightStart != _state.highlightEnd || (_state.highlightEnd > 0 && continuous));
+	const bool handlerActive = _hiliteSample == _state.sampleNumber && _hiliteStart != -1 && _hiliteEnd != _hiliteStart;
+	if (!sampleActive && !handlerActive)
+		return false;
+
+	if (handlerActive) {
+		start = _hiliteStart;
+		end = _hiliteEnd;
+	} else {
+		start = _state.highlightStart;
+		end = _state.highlightEnd;
+	}
+
+	// A karaoke that goes on highlights from the first character
+	if (_sample.hasKaraoke && continuous)
+		start = 0;
+
+	color = _hasHiliteColor ? _hiliteColor : TextColor(0xFFFF, 0, 0xFFFF);
 	_hiliteSeed = true;
 	return true;
 }
@@ -633,6 +665,126 @@ ComponentResult TextMediaHandler::getTextProperty(int32 property, TextPropertyDa
 	default:
 		return kNoErr;
 	}
+}
+
+// The caret of the editor is shown after a click and after a key, when the editor is active and nothing is selected
+void TextMediaHandler::showCaret() {
+	if (_keyFocus && _selectionStart == _selectionEnd)
+		_caretVisible = true;
+}
+
+// The editor becomes active or stops being: an active editor with nothing selected shows its caret, with a selection it
+// shows the selection, and one that is not active shows neither
+void TextMediaHandler::activateEditor(bool active) {
+	if (active == _keyFocus)
+		return;
+
+	_keyFocus = active;
+	_caretVisible = active && _selectionStart == _selectionEnd;
+	_redrawRequested = true;
+}
+
+// A task of a text that takes keys: the caret blinks when the time of a blink has gone by since the last change
+void TextMediaHandler::idleEditor() {
+	if (!_keyFocus || _selectionStart != _selectionEnd)
+		return;
+
+	const uint32 now = eventTicks();
+	if (_caretTime + kCaretTicks >= now)
+		return;
+
+	_caretVisible = !_caretVisible;
+	_caretTime = now;
+	_redrawRequested = true;
+}
+
+// The end of a line the way the editor counts it: where the next line starts, so that the character that breaks the line
+// belongs to it
+int TextMediaHandler::editorLineEnd(uint line) const {
+	return line + 1 < _layout.lineCount() ? (int)_layout.line(line + 1).start : (int)_layout.length();
+}
+
+// What the editor shows over the text: the caret, a column of pixels turned to the opposite colour at the edge of the
+// character where the selection is, or the selected characters with the colours of the text and of the highlight swapped
+void TextMediaHandler::drawEditor(const TextPixels &pixels, int originX, int originY) {
+	if (_layout.lineCount() == 0)
+		return;
+
+	Graphics::ManagedSurface &surface = _image->surface();
+	Common::Array<Common::Rect> rects;
+	if (_selectionStart == _selectionEnd) {
+		if (!_caretVisible)
+			return;
+
+		const uint line = _layout.lineOf(_selectionStart);
+		const TextLine &row = _layout.line(line);
+		const int column = originX + _layout.pointOf(_selectionStart).x;
+		const int top = originY + row.top;
+		if (_description.justification == kTextJustifyRight)
+			rects.push_back(Common::Rect(column, top, column + 1, top + row.height));
+		else
+			rects.push_back(Common::Rect(column - 1, top, column, top + row.height));
+
+		invertRects(surface, rects, trackRect(), pixels);
+		return;
+	}
+
+	int rangeStart = _selectionStart;
+	int rangeEnd = MIN(_selectionEnd, textSize());
+	const uint firstLine = _layout.lineOf(rangeStart);
+	uint lastLine = MAX(_layout.lineOf(rangeEnd), firstLine);
+	if ((int)_layout.line(lastLine).start == rangeEnd && lastLine > firstLine)
+		lastLine--;
+
+	const Common::Rect box = _state.textBounds;
+	const Common::Rect view = trackRect();
+	const uint count = lastLine - firstLine + 1;
+
+	highlightEditorLine(rects, firstLine, rangeStart, MIN(editorLineEnd(firstLine), rangeEnd), originX, originY, view);
+	if (count > 1) {
+		if (count > 2) {
+			// The lines between are highlighted as one block, as wide as the box of the text
+			const TextLine &top = _layout.line(firstLine + 1);
+			const TextLine &bottom = _layout.line(count > 3 ? lastLine - 1 : firstLine + 1);
+			rects.push_back(Common::Rect(box.left, originY + top.top, box.right, originY + bottom.top + bottom.height));
+		}
+
+		highlightEditorLine(rects, lastLine, _layout.line(lastLine).start, rangeEnd, originX, originY, view);
+	}
+
+	hiliteRects(surface, rects, view, pixels.pixel(_description.background), pixels.pixel(_defaultHighlight));
+}
+
+// The rectangle that the characters of a range of a line take. A line of one character, with its line break, is highlighted
+// across; a rectangle that reaches the start or the end of the line goes on to the edge of the track.
+void TextMediaHandler::highlightEditorLine(Common::Array<Common::Rect> &rects, uint line, int rangeStart, int rangeEnd, int originX, int originY,
+		const Common::Rect &view) const {
+	const TextLine &row = _layout.line(line);
+	Common::Rect rect(0, originY + row.top, 0, originY + row.top + row.height);
+	if (editorLineEnd(line) - (int)row.start == 1) {
+		rect.left = view.left;
+		rect.right = view.right;
+		rects.push_back(rect);
+		return;
+	}
+
+	const int lineLeft = originX + row.left;
+	const int lineRight = lineLeft + row.width;
+	rect.left = originX + _layout.edgeOn(line, rangeStart);
+	rect.right = originX + _layout.edgeOn(line, rangeEnd);
+	if (rect.left == rect.right)
+		return;
+
+	if (rect.left > rect.right)
+		SWAP(rect.left, rect.right);
+
+	if (rect.left <= lineLeft)
+		rect.left = view.left;
+
+	if (rect.right >= lineRight)
+		rect.right = view.right;
+
+	rects.push_back(rect);
 }
 
 } // End of namespace QuickTimeModern

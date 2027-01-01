@@ -119,6 +119,7 @@ struct DescSpec {
 	int16 size;
 	TextColor color;
 	Common::String fontName;
+	Bytes atoms;         // The atoms that follow the name of the font in the description.
 
 	DescSpec() : flags(0), justification(1), background(0xFFFF, 0xFFFF, 0xFFFF), top(0), left(0), bottom(48), right(160), font(1), face(0), size(12) {}
 
@@ -134,6 +135,10 @@ struct DescSpec {
 		w.u16(color.red).u16(color.green).u16(color.blue);
 		if (!fontName.empty())
 			w.pascal(fontName.c_str(), fontName.size() + 1);
+		else if (!atoms.empty())
+			w.u8(0);
+
+		w.bytes(atoms);
 
 		QuickTime::SampleDescription description;
 		description.kind = QuickTime::kMediaText;

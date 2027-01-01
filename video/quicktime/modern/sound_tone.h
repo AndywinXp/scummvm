@@ -74,8 +74,9 @@ public:
 	 * @param destination  Receives as many elements; may be the source.
 	 * @param bits         8 or 16.
 	 * @param channels     1 or 2.
+	 * @param filtered     Receives the same frames as 16 bit numbers, whatever the size of the sound; 0 for none.
 	 */
-	void process(const int16 *source, int16 *destination, uint32 frames, uint8 bits, uint16 channels);
+	void process(const int16 *source, int16 *destination, uint32 frames, uint8 bits, uint16 channels, int16 *filtered = nullptr);
 
 	float bassGain() const { return _bassGain; }
 	float trebleGain() const { return _trebleGain; }
@@ -102,8 +103,8 @@ private:
 	ChannelHistory _channel[2];
 
 	void updateCoefficients();
-	void processBytes(const int16 *source, int16 *destination, uint32 frames, uint16 channels);
-	void processWords(const int16 *source, int16 *destination, uint32 frames, uint16 channels);
+	void processBytes(const int16 *source, int16 *destination, uint32 frames, uint16 channels, int16 *filtered);
+	void processWords(const int16 *source, int16 *destination, uint32 frames, uint16 channels, int16 *filtered);
 };
 
 } // End of namespace QuickTimeModern

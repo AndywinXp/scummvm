@@ -69,6 +69,14 @@ public:
 
 	QuickTime::ComponentManager &components() override { return *_components; }
 	QuickTime::Movie *openMovie(Common::SeekableReadStream *stream, DisposeAfterUse::Flag dispose) override;
+
+	/**
+	 * A movie of two forks: the header is the first 'moov' resource of the resource fork and the
+	 * samples are read from the data fork as for any self contained movie. A fork without a
+	 * 'moov' resource leaves the movie to the data fork. The resource fork is read and, when the
+	 * flag says so, deleted before the call returns.
+	 */
+	QuickTime::Movie *openMovieFromForks(Common::SeekableReadStream *dataFork, Common::SeekableReadStream *resourceFork, DisposeAfterUse::Flag dispose) override;
 	void closeMovie(QuickTime::Movie *movie) override;
 
 	/**
@@ -169,6 +177,24 @@ private:
 	 *         importer knows
 	 */
 	QuickTime::ComponentResult importMovie(Common::SeekableReadStream *stream, QuickTime::MovieInfo &info);
+
+	/**
+	 * Make the movie of a parsed header over a stream that holds its samples. The stream is
+	 * deleted, on every path, when the flag says so.
+	 *
+	 * A header that only names other movies (a reference movie or a shortcut) opens the place that
+	 * it names and gives that movie; `depth` counts the references followed.
+	 */
+	QuickTime::Movie *buildMovie(const Common::SharedPtr<QuickTime::MovieInfo> &info, Common::SeekableReadStream *stream,
+			DisposeAfterUse::Flag dispose, int depth, QuickTime::ComponentResult &error);
+
+	/** Open what the places of a reference movie or a shortcut name, best first, until one opens. */
+	QuickTime::Movie *openReferencedMovie(const QuickTime::MovieInfo &info, int depth, QuickTime::ComponentResult &error);
+
+	/** Open the movie that a data reference names through the resolver of the options. */
+	QuickTime::Movie *openDataReference(const QuickTime::DataRefEntry &reference, int depth, QuickTime::ComponentResult &error);
+
+	QuickTime::Movie *openStream(Common::SeekableReadStream *stream, DisposeAfterUse::Flag dispose, int depth, QuickTime::ComponentResult &error);
 
 	Common::ScopedPtr<QuickTime::Clock> _ownClock;
 	QuickTime::Clock *_clock;

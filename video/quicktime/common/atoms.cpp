@@ -61,6 +61,21 @@ const OSType kTagZlib = MKTAG('z', 'l', 'i', 'b');
 const OSType kTagAdec = MKTAG('a', 'd', 'e', 'c');
 const OSType kTagMdra = MKTAG('m', 'd', 'r', 'a');
 const OSType kTagRmra = MKTAG('r', 'm', 'r', 'a');
+const OSType kTagRmda = MKTAG('r', 'm', 'd', 'a');
+const OSType kTagRdrf = MKTAG('r', 'd', 'r', 'f');
+const OSType kTagRmvc = MKTAG('r', 'm', 'v', 'c');
+const OSType kTagRmcd = MKTAG('r', 'm', 'c', 'd');
+const OSType kTagRmdr = MKTAG('r', 'm', 'd', 'r');
+const OSType kTagRmqu = MKTAG('r', 'm', 'q', 'u');
+const OSType kTagRmla = MKTAG('r', 'm', 'l', 'a');
+const OSType kTagRmcs = MKTAG('r', 'm', 'c', 's');
+const OSType kTagRmcr = MKTAG('r', 'm', 'c', 'r');
+const OSType kTagRnet = MKTAG('r', 'n', 'e', 't');
+const OSType kTagClon = MKTAG('c', 'l', 'o', 'n');
+const OSType kTagCmat = MKTAG('c', 'm', 'a', 't');
+const OSType kTagKmat = MKTAG('k', 'm', 'a', 't');
+const OSType kTagMtid = MKTAG('m', 't', 'i', 'd');
+const OSType kTagMtda = MKTAG('m', 't', 'd', 'a');
 const OSType kTagMdia = MKTAG('m', 'd', 'i', 'a');
 const OSType kTagMdhd = MKTAG('m', 'd', 'h', 'd');
 const OSType kTagHdlr = MKTAG('h', 'd', 'l', 'r');
@@ -355,7 +370,7 @@ static Matrix identityMatrix() {
 }
 
 MediaInfo::MediaInfo() : hasMdhd(false), hasHdlr(false), timeScale(0), duration(0), language(0), quality(0),
-	creationTime(0), modificationTime(0), type(0), kind(kMediaOther), graphicsMode(0), balance(0) {
+	creationTime(0), modificationTime(0), type(0), kind(kMediaOther), graphicsMode(0), balance(0), cloneSourceTrackId(0), cloneFlags(0) {
 	opColor[0] = opColor[1] = opColor[2] = 0;
 }
 
@@ -366,7 +381,7 @@ TrackInfo::TrackInfo() : hasTkhd(false), id(0), flags(0), creationTime(0), modif
 
 MovieInfo::MovieInfo() : timeScale(0), duration(0), creationTime(0), modificationTime(0), preferredRate(0x10000),
 	preferredVolume(0x100), previewTime(0), previewDuration(0), posterTime(0), selectionTime(0), selectionDuration(0),
-	currentTime(0), nextTrackId(0), headerWasCompressed(false), hasColorTable(false) {
+	currentTime(0), nextTrackId(0), headerWasCompressed(false), hasColorTable(false), hasShortcut(false) {
 	matrix = identityMatrix();
 }
 
@@ -688,7 +703,8 @@ Common::String readFixedString(Cursor &c, uint32 size) {
 
 class MovieParser {
 public:
-	MovieParser(Version version, MovieInfo &info) : _version(version), _info(info), _refused(false) {}
+	MovieParser(Version version, MovieInfo &info, bool allowReference = false) : _version(version), _info(info), _refused(false),
+			_allowReference(allowReference), _nativeMatte(false) {}
 
 	bool findMovie(Common::SeekableReadStream *stream, int depth);
 
@@ -696,12 +712,19 @@ private:
 	Version _version;
 	MovieInfo &_info;
 	bool _refused;
+	bool _allowReference;  // a header that only names another movie counts as a movie
+	bool _nativeMatte;     // the movie header has the version byte that makes the mattes 'mtid' and 'mtda'
 
 	bool readMoov(const byte *data, uint32 size, int depth);
 	bool readCmov(const byte *data, uint32 size, int depth);
 	bool readExpandedMoov(const byte *data, uint32 size, int depth);
 	bool readMvhd(const byte *data, uint32 size);
 	void readTrak(const byte *data, uint32 size);
+	bool readReferenceMovie(const byte *data, uint32 size);
+	bool readReferenceEntry(const byte *data, uint32 size, ReferenceMovieEntry &entry);
+	bool readShortcut(const byte *data, uint32 size);
+	int shareCloneTables(uint index);
+	bool readMatte(const byte *data, uint32 size, Common::Array<byte> &matte);
 	void readTkhd(const byte *data, uint32 size, TrackInfo &track);
 	void readEdts(const byte *data, uint32 size, TrackInfo &track);
 	void readElst(const byte *data, uint32 size, TrackInfo &track);
@@ -773,6 +796,7 @@ bool MovieParser::findMovie(Common::SeekableReadStream *stream, int depth) {
 				}
 
 				_info = MovieInfo();
+				_nativeMatte = false;
 				if (readMoov(buffer.data(), buffer.size(), depth))
 					return true;
 
@@ -801,6 +825,8 @@ bool MovieParser::readMoov(const byte *data, uint32 size, int depth) {
 	bool sawLegacyCompressed = false;
 	OSType seen[16];
 	uint seenCount = 0;
+	// 5.02: the tracks whose media clones one that is further on in the header
+	Common::Array<uint> pendingClones;
 
 	// the atoms of an expanded header are taken as the original takes them: one that does not fit its
 	// parent is not read, nor are the ones after it
@@ -828,6 +854,14 @@ bool MovieParser::readMoov(const byte *data, uint32 size, int depth) {
 			break;
 		case kTagTrak:
 			readTrak(atom.data, atom.size);
+			if (_version >= kVersion5_02 && _info.tracks.back().media.cloneSourceTrackId != 0) {
+				const int shared = shareCloneTables(_info.tracks.size() - 1);
+				if (shared < 0)
+					return false;
+
+				if (shared == 0)
+					pendingClones.push_back(_info.tracks.size() - 1);
+			}
 			break;
 		case kTagClip: {
 			Cursor inner(atom.data, atom.size);
@@ -858,10 +892,15 @@ bool MovieParser::readMoov(const byte *data, uint32 size, int depth) {
 					return false;
 
 				sawDataReference = true;
+				if (_allowReference && !readShortcut(atom.data, atom.size))
+					return false;
 			}
 			break;
 		case kTagRmra:
 			if (!isLegacy(_version) && (sawHeader || sawCompressed))
+				return false;
+
+			if (!isLegacy(_version) && _allowReference && !readReferenceMovie(atom.data, atom.size))
 				return false;
 			break;
 		case kTagCmov:
@@ -901,7 +940,17 @@ bool MovieParser::readMoov(const byte *data, uint32 size, int depth) {
 			return false;
 	}
 
-	return haveHeader || sawCompressed;
+	const bool usable = haveHeader || sawCompressed || (_allowReference && (_info.hasShortcut || !_info.references.empty()));
+	if (!usable)
+		return false;
+
+	// a clone that names a track that the header does not have is a header that is not usable
+	for (uint i = 0; i < pendingClones.size(); i++) {
+		if (shareCloneTables(pendingClones[i]) != 1)
+			return false;
+	}
+
+	return true;
 }
 
 // The expanded header is a 'moov' atom that is whole in the bytes; what follows it is not looked at.
@@ -997,10 +1046,263 @@ bool MovieParser::readCmov(const byte *data, uint32 size, int depth) {
 	return sawCompressor && sawData;
 }
 
+// The 'rmra' atom of a reference movie: one 'rmda' atom for each place where the movie can be.
+// A header that is not well formed is refused as a whole.
+bool MovieParser::readReferenceMovie(const byte *data, uint32 size) {
+	if (size == 0)
+		return true;
+
+	Cursor c(data, size);
+	AtomRef atom;
+	while (nextAtom(c, atom, true)) {
+		if (atom.type != kTagRmda)
+			continue;
+
+		ReferenceMovieEntry entry;
+		if (!readReferenceEntry(atom.data, atom.size, entry))
+			return false;
+
+		_info.references.push_back(entry);
+	}
+
+	// from 4.1.2 the atom has to hold at least one 'rmda'
+	return _version < kVersion4_12 || !_info.references.empty();
+}
+
+bool MovieParser::readReferenceEntry(const byte *data, uint32 size, ReferenceMovieEntry &entry) {
+	if (size == 0)
+		return true;
+
+	Cursor c(data, size);
+	AtomRef atom;
+	OSType seen[8];
+	uint seenCount = 0;
+
+	while (nextAtom(c, atom, true)) {
+		Cursor content(atom.data, atom.size);
+
+		// these atoms may be there once, the ones of the releases that read them
+		if (atom.type == kTagRdrf || atom.type == kTagRmdr || atom.type == kTagRmqu ||
+				(_version >= kVersion4_12 && (atom.type == kTagRmla || atom.type == kTagRmcs || atom.type == kTagRmcr)) ||
+				(_version >= kVersion5_02 && atom.type == kTagRnet)) {
+			for (uint i = 0; i < seenCount; i++) {
+				if (seen[i] == atom.type)
+					return false;
+			}
+
+			seen[seenCount++] = atom.type;
+		}
+
+		switch (atom.type) {
+		case kTagRdrf: {
+			// the flags, the type of the data reference and its size, then the data reference
+			entry.target.flags = content.u32();
+			entry.target.type = content.u32();
+			const uint32 referenceSize = content.u32();
+			if (content.bad())
+				return false;
+
+			content.take(MIN<uint32>(referenceSize, content.remaining()), entry.target.data);
+			entry.hasTarget = true;
+			break;
+		}
+		case kTagRmvc: {
+			ReferenceCheck check;
+			check.kind = ReferenceCheck::kVersion;
+			content.skip(4);
+			check.selector = content.u32();
+			check.value = content.u32();
+			check.mask = content.u32();
+			check.checkType = (int16)content.u16();
+			entry.checks.push_back(check);
+			break;
+		}
+		case kTagRmcd: {
+			ReferenceCheck check;
+			check.kind = ReferenceCheck::kComponent;
+			content.skip(4);
+			check.type = content.u32();
+			check.subType = content.u32();
+			check.manufacturer = content.u32();
+			check.flags = content.u32();
+			check.flagsMask = content.u32();
+			check.minimumVersion = content.u32();
+			entry.checks.push_back(check);
+			break;
+		}
+		case kTagRmdr:
+			content.skip(4);
+			entry.dataRate = content.u32();
+			entry.hasDataRate = true;
+			break;
+		case kTagRmqu:
+			// 3.0 takes the first two bytes of the word as the quality
+			entry.quality = _version >= kVersion4_12 ? content.u32() : content.u16();
+			break;
+		case kTagRmla:
+			if (_version >= kVersion4_12) {
+				content.skip(4);
+				entry.language = content.u16();
+			}
+			break;
+		case kTagRmcs:
+			if (_version >= kVersion4_12) {
+				content.skip(4);
+				entry.cpuSpeed = content.u16();
+			}
+			break;
+		case kTagRmcr:
+			if (_version >= kVersion4_12) {
+				ReferenceCheck check;
+				check.kind = ReferenceCheck::kCpuRating;
+				content.skip(4);
+				check.flags = content.u32();
+				check.rating = content.u16();
+				entry.checks.push_back(check);
+			}
+			break;
+		case kTagRnet:
+			if (_version >= kVersion5_02) {
+				// the flags, the number of types and the types
+				content.skip(4);
+				const int32 typeCount = (int32)content.u32();
+				for (int32 i = 0; i < typeCount && content.remaining() >= 4; i++)
+					entry.networkTypes.push_back(content.u32());
+
+				entry.hasNetworkTypes = true;
+			}
+			break;
+		default:
+			break;
+		}
+	}
+
+	// every place has its data reference
+	return entry.hasTarget;
+}
+
+// The 'mdra' atom of a shortcut movie: a 'dref' atom with the type of the data reference and then
+// the data reference.
+bool MovieParser::readShortcut(const byte *data, uint32 size) {
+	if (size == 0)
+		return true;
+
+	Cursor c(data, size);
+	AtomRef atom;
+	bool sawReference = false;
+	while (nextAtom(c, atom, true)) {
+		if (atom.type != kTagDref)
+			continue;
+
+		if (sawReference || atom.size < 4)
+			return false;
+
+		sawReference = true;
+		Cursor content(atom.data, atom.size);
+		_info.shortcut.type = content.u32();
+		_info.shortcut.flags = 0;
+		content.take(content.remaining(), _info.shortcut.data);
+		_info.hasShortcut = true;
+	}
+
+	return sawReference;
+}
+
+// The fields of an image description that the movie holds as the host of the original stored them,
+// least significant byte first, turned into the order of a movie file. The colour table after the
+// fixed part is turned too.
+void nativeDescriptionToFileOrder(const byte *description, uint32 size, Common::Array<byte> &out) {
+	static const byte kWords[] = {12, 14, 16, 18, 32, 34, 48, 82, 84};
+	static const byte kLongs[] = {0, 4, 8, 20, 24, 28, 36, 40, 44};
+	const uint32 kFixedSize = 86;
+
+	out.resize(size);
+	for (uint32 i = 0; i < size; i++)
+		out[i] = description[i];
+
+	for (uint i = 0; i < ARRAYSIZE(kWords); i++) {
+		if (kWords[i] + 2u <= size)
+			WRITE_BE_UINT16(out.data() + kWords[i], READ_LE_UINT16(description + kWords[i]));
+	}
+
+	for (uint i = 0; i < ARRAYSIZE(kLongs); i++) {
+		if (kLongs[i] + 4u <= size)
+			WRITE_BE_UINT32(out.data() + kLongs[i], READ_LE_UINT32(description + kLongs[i]));
+	}
+
+	// a table of its own: the seed, the flags, the number of entries less one, and the entries
+	if (size >= kFixedSize + 8 && READ_LE_UINT16(description + 84) == 0) {
+		WRITE_BE_UINT32(out.data() + kFixedSize, READ_LE_UINT32(description + kFixedSize));
+		WRITE_BE_UINT16(out.data() + kFixedSize + 4, READ_LE_UINT16(description + kFixedSize + 4));
+		WRITE_BE_UINT16(out.data() + kFixedSize + 6, READ_LE_UINT16(description + kFixedSize + 6));
+
+		const uint32 entries = (uint32)READ_LE_UINT16(description + kFixedSize + 6) + 1;
+		for (uint32 i = 0; i < entries * 4 && kFixedSize + 8 + i * 2 + 2 <= size; i++)
+			WRITE_BE_UINT16(out.data() + kFixedSize + 8 + i * 2, READ_LE_UINT16(description + kFixedSize + 8 + i * 2));
+	}
+}
+
+// The content of a 'cmat' atom, or of a 'kmat' atom of a 'matt' atom: the picture of the matte.
+// It is either a version and flags word (0 in the first byte) followed by the image description
+// and the compressed picture, or, in a movie whose header has the version byte of the old
+// writer, an 'mtid' atom with the image description and an 'mtda' atom with the picture. The matte
+// is made into a 'kmat' atom of the first kind.
+bool MovieParser::readMatte(const byte *data, uint32 size, Common::Array<byte> &matte) {
+	Common::Array<byte> body;
+
+	if (_nativeMatte) {
+		Cursor c(data, size);
+		AtomRef atom;
+		AtomRef description, picture;
+		bool sawDescription = false;
+		bool sawPicture = false;
+
+		while (nextAtom(c, atom)) {
+			if (atom.type == kTagMtid) {
+				description = atom;
+				sawDescription = true;
+			} else if (atom.type == kTagMtda) {
+				picture = atom;
+				sawPicture = true;
+			}
+		}
+
+		if (!sawDescription || !sawPicture)
+			return false;
+
+		body.resize(4);
+		WRITE_BE_UINT32(body.data(), 0);
+
+		Common::Array<byte> converted;
+		nativeDescriptionToFileOrder(description.data, description.size, converted);
+		for (uint i = 0; i < converted.size(); i++)
+			body.push_back(converted[i]);
+
+		for (uint32 i = 0; i < picture.size; i++)
+			body.push_back(picture.data[i]);
+	} else {
+		if (size < 4 || (READ_BE_UINT32(data) >> 24) != 0)
+			return false;
+
+		body.resize(size);
+		for (uint32 i = 0; i < size; i++)
+			body[i] = data[i];
+	}
+
+	matte.resize(8 + body.size());
+	WRITE_BE_UINT32(matte.data(), 8 + body.size());
+	WRITE_BE_UINT32(matte.data() + 4, kTagKmat);
+	for (uint i = 0; i < body.size(); i++)
+		matte[8 + i] = body[i];
+
+	return true;
+}
+
 bool MovieParser::readMvhd(const byte *data, uint32 size) {
 	Cursor c(data, size);
 	uint32 versionFlags = c.u32();
 	bool wide = (versionFlags >> 24) == 1;
+	_nativeMatte = (versionFlags >> 24) == 0xFF;
 
 	MovieInfo header;
 	header.creationTime = wide ? clampTo32(c.u64()) : c.u32();
@@ -1060,19 +1362,40 @@ void MovieParser::readTrak(const byte *data, uint32 size) {
 			readEdts(atom.data, atom.size, track);
 			break;
 		case kTagClip: {
+			// The atom gives the region and the matte of the track, each of them nothing when it is
+			// not there, even if a 'matt' atom came before
+			track.clip.clear();
+			track.matte.clear();
+
 			Cursor inner(atom.data, atom.size);
 			AtomRef region;
 			while (nextAtom(inner, region)) {
 				if (region.type == kTagCrgn) {
 					Cursor content(region.data, region.size);
 					content.take(region.size, track.clip);
+				} else if (region.type == kTagCmat) {
+					if (!readMatte(region.data, region.size, track.matte))
+						track.matte.clear();
 				}
 			}
 			break;
 		}
 		case kTagMatt: {
-			Cursor content(atom.data, atom.size);
-			content.take(atom.size, track.matte);
+			// A track that has a matte keeps it
+			if (!track.matte.empty())
+				break;
+
+			if (_nativeMatte) {
+				Cursor inner(atom.data, atom.size);
+				AtomRef child;
+				while (nextAtom(inner, child)) {
+					if (child.type == kTagKmat && !readMatte(child.data, child.size, track.matte))
+						track.matte.clear();
+				}
+			} else {
+				Cursor content(atom.data, atom.size);
+				content.take(atom.size, track.matte);
+			}
 			break;
 		}
 		case kTagLoad: {
@@ -1221,8 +1544,42 @@ void MovieParser::readMdia(const byte *data, uint32 size, MediaInfo &media) {
 		} else if (atom.type == kTagImap) {
 			Cursor content(atom.data, atom.size);
 			content.take(atom.size, media.inputMap);
+		} else if (atom.type == kTagClon && _version >= kVersion5_02) {
+			// the flags, then the id of the track whose sample table this media uses
+			Cursor content(atom.data, atom.size);
+			const uint32 flags = content.u32();
+			const uint32 sourceId = content.u32();
+			if (!content.bad()) {
+				media.cloneFlags = flags;
+				media.cloneSourceTrackId = sourceId;
+			}
 		}
 	}
+}
+
+// Make the media of a track that clones another one use the sample table, the data references and
+// the duration of the media that it names. The track is found by its id among the others.
+// Answers 1 when it shares them, 0 when no other track has the id, and -1 when the media has no
+// handler that could share them.
+int MovieParser::shareCloneTables(uint index) {
+	MediaInfo &clone = _info.tracks[index].media;
+	const MediaInfo *source = nullptr;
+
+	for (uint i = 0; i < _info.tracks.size() && !source; i++) {
+		if (i != index && _info.tracks[i].id == clone.cloneSourceTrackId)
+			source = &_info.tracks[i].media;
+	}
+
+	if (!source)
+		return 0;
+
+	if (clone.type == 0)
+		return -1;
+
+	clone.samples = source->samples;
+	clone.dataRefs = source->dataRefs;
+	clone.duration = source->duration;
+	return 1;
 }
 
 void MovieParser::readMdhd(const byte *data, uint32 size, MediaInfo &media) {
@@ -1582,6 +1939,19 @@ bool parse(Common::SeekableReadStream *stream, Version version, MovieInfo &info)
 		return false;
 
 	MovieParser parser(version, info);
+	if (parser.findMovie(stream, 0))
+		return true;
+
+	info = MovieInfo();
+	return false;
+}
+
+bool parseMovieOrReference(Common::SeekableReadStream *stream, Version version, MovieInfo &info) {
+	info = MovieInfo();
+	if (!stream)
+		return false;
+
+	MovieParser parser(version, info, !isLegacy(version));
 	if (parser.findMovie(stream, 0))
 		return true;
 
