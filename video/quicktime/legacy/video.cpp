@@ -458,6 +458,7 @@ ComponentResult VideoMedia::renderSample(uint32 sampleId) {
 
 ComponentResult VideoMedia::setUpDecoder() {
 	VideoDescription &description = *_description;
+	Version version = _host.version();
 	const QuickTime::DisplayModel &display = _host.output().display();
 	const int width = description.width();
 	const int height = description.height();
@@ -467,7 +468,7 @@ ComponentResult VideoMedia::setUpDecoder() {
 	if (width == 0 || height == 0)
 		return kInternalQuickTimeError;
 
-	const uint8 bitmapType = bitmapTypeOf(display, _host.version());
+	const uint8 bitmapType = bitmapTypeOf(display, version);
 	Fixed scale = kScaleOne;
 	if (_scalingType == 2)
 		scale = kScaleTwo;
@@ -487,7 +488,7 @@ ComponentResult VideoMedia::setUpDecoder() {
 	query.paletteSize = (uint16)description.paletteSize();
 	query.sourceRect = Common::Rect(width, height);
 	query.destRect = Common::Rect(boxWidth, boxHeight);
-	query.matrix = (_host.version() >= QuickTime::kVersion2_12 || _scalingType == 2) ? &_scale : nullptr;
+	query.matrix = (version >= QuickTime::kVersion2_12 || _scalingType == 2) ? &_scale : nullptr;
 	query.bitmapType = bitmapType;
 	query.outputType = _scalingType == 3 ? QuickTime::kOutputRaw : QuickTime::kOutputBitmap;
 	query.converter = _converter.get();
@@ -495,7 +496,7 @@ ComponentResult VideoMedia::setUpDecoder() {
 	query.sequenceId = _descriptionId;
 
 	QuickTime::DecompressorChoice &choice = description.choice();
-	const ComponentResult result = QuickTime::findBestDecompressor(_host.components(), _host.version(), description.codec(), bitmapType,
+	const ComponentResult result = QuickTime::findBestDecompressor(_host.components(), version, description.codec(), bitmapType,
 			query, choice);
 	if (choice.stickyError != QuickTime::kNoErr)
 		_host.setError(choice.stickyError);

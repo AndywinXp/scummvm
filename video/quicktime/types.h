@@ -73,6 +73,25 @@ struct Matrix {
 	Fixed m[3][3];
 };
 
+/** The look and the geometry of the bar under a QuickTime VR movie. */
+enum BarLayout {
+	kBarWhiteIcons, // 3.0: white icons on the cells of the standard controller, buttons 16 pixels apart, numbered from 1.
+	kBarGreyRound,  // 4.1.2: bevelled grey round buttons, 15 pixels apart, numbered from 1.
+	kBarPicture     // 5.02: every part is cut from one picture, buttons 16 pixels apart, numbered from 0.
+};
+
+/** How the pictures of the tiles lie in the canvas that the warp reads. */
+enum CanvasLayout {
+	kCanvasRotated, // As stored in the file: a row of the canvas is a column of the panorama.
+	kCanvasUpright  // Every tile is turned when it is decoded: a row of the canvas is a row of the panorama.
+};
+
+/** How the limits of the tilt and of the field of view are derived. */
+enum ConstraintModel {
+	kConstraintsPlain, // The limits of the node, cut by the tilt that the field of view leaves.
+	kConstraintsInset  // The limits are moved in by about one source pixel and the corners of the view are kept inside.
+};
+
 /**
  * How the bar of the standard movie controller looks and how it measures.
  */
@@ -80,6 +99,27 @@ enum ControllerChrome {
 	kChromeFlat,    // QuickTime 3.0: flat buttons, a recessed time track and a square thumb.
 	kChromeRounded, // QuickTime 4.1.2: round buttons, a grooved track and an oval thumb.
 	kChromeImage    // QuickTime 5.0.2: every part is cut from one picture.
+};
+
+/**
+ * How the hot spots that the pointer is over are shown when the user asks to
+ * see them.
+ */
+enum HotSpotOverlay {
+	kOverlayRegions,       // 3.0: the region of every hot spot is blended with a colour and framed.
+	kOverlayPicture,       // 4.1.2: the picture of the hot spot ids is shaded pixel by pixel, with a white and a black edge.
+	kOverlayPictureShaded  // 5.02: the same with a stronger shade and a different rule at the right edge.
+};
+
+/**
+ * The algorithm that draws a cylindrical panorama. Each release has one; they
+ * do not give the same pixels.
+ */
+enum PanoramaWarp {
+	kWarpNone,   // The release has no panorama player.
+	kWarpLegacy, // QuickTime 2.12: columns of a 10 bit map and a blit for every display layout.
+	kWarpColumn, // QuickTime 3.0: a pass over the columns and a pass over the rows, in 16.16.
+	kWarpQuad    // QuickTime 4.1.2 and 5.02: every pixel from a piecewise quadratic fit of the projection.
 };
 
 static const uint32 kMaxDescriptions = 0x8000;

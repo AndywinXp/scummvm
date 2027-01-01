@@ -1,0 +1,358 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef VIDEO_QUICKTIME_VR_PLAYER_H
+#define VIDEO_QUICKTIME_VR_PLAYER_H
+
+#include "common/array.h"
+#include "common/events.h"
+#include "common/rect.h"
+#include "common/str.h"
+#include "graphics/managed_surface.h"
+
+#include "video/quicktime/common/region.h"
+#include "video/quicktime/runtime.h"
+#include "video/quicktime/vr/object.h"
+#include "video/quicktime/vr/source.h"
+#include "video/quicktime/vr/tiles.h"
+#include "video/quicktime/vr/types.h"
+#include "video/quicktime/vr/world.h"
+
+/**
+ * @file
+ * The interface of QuickTime VR for a host: a movie, its nodes, the view, the
+ * hot spots, the mouse and the keys. It is the same for every release; the
+ * engine behind it is the one that the release had. The glue of an engine makes
+ * a player when it opens a movie that holds QuickTime VR, and a game or the
+ * testbed drives it through this class.
+ */
+
+namespace QuickTimeVr {
+
+/** What happens to a hot spot under the pointer, as the callback is told. */
+enum HotSpotEvent {
+	kHotSpotEnter = 0,
+	kHotSpotWithin = 1,
+	kHotSpotLeave = 2
+};
+
+/**
+ * The directions of a nudge, in degrees counted counter-clockwise from the
+ * right.
+ */
+enum NudgeDirection {
+	kNudgeRight = 0,
+	kNudgeUp = 90,
+	kNudgeLeft = 180,
+	kNudgeDown = 270
+};
+
+/**
+ * A cursor of the original, by the id that its resource had; the glue looks it
+ * up in the resource pack and shows it.
+ */
+struct CursorRef {
+	int32 resourceId;
+	bool arrow;         // The host shows its ordinary arrow; resourceId is not used.
+
+	CursorRef() : resourceId(0), arrow(true) {}
+};
+
+/**
+ * What a player asks of its host and tells it: the clock, the keys that are held
+ * and the things that happen to the view.
+ *
+ * Every call comes from the thread that drives the player. A host that does not
+ * care about an event leaves the default.
+ */
+class PlayerHost {
+public:
+	virtual ~PlayerHost() {}
+
+	/** The time in sixtieths of a second. */
+	virtual uint32 ticks() const = 0;
+
+	/** The time in microseconds, for the speed of a drag. */
+	virtual uint64 microseconds() const = 0;
+
+	/**
+	 * The modifier keys that are held now, as Common::KBD_SHIFT and the others.
+	 */
+	virtual int modifiers() const { return 0; }
+
+	/**
+	 * The view is about to leave a node. A host that answers false cancels the
+	 * move; the call that asked for it then answers kErrUserCanceled or -1 as the
+	 * release does (a refusal is a cancel from 4.1.2 on).
+	 */
+	virtual bool leavingNode(uint32 fromId, uint32 toId) { return true; }
+
+	/**
+	 * The view entered a node; the first node is entered when the player is
+	 * made.
+	 */
+	virtual void enteringNode(uint32 nodeId) {}
+
+	/** The pointer entered, moved within, or left a hot spot. */
+	virtual void mouseOverHotSpot(uint32 id, HotSpotEvent event) {}
+
+	/**
+	 * A hot spot of the type 'url ' was triggered: the host opens the address.
+	 */
+	virtual void openUrl(const Common::String &url) {}
+
+	/**
+	 * The text that the bar shows: the name of the hot spot under the pointer,
+	 * or empty.
+	 */
+	virtual void statusText(const Common::String &text) {}
+
+	virtual void cursorChanged(const CursorRef &cursor) {}
+
+	/** The picture is out of date: draw() when convenient. */
+	virtual void viewChanged() {}
+
+	/** An object node shows another frame: the movie has to go there. */
+	virtual void showObjectFrame(const ObjectFrame &frame) {}
+};
+
+/** What the host decides when it makes a player. */
+struct PlayerOptions {
+	QuickTime::Version version;          // The release that the player follows.
+	MovieSource *source;                      // The movie; must outlive the player.
+	TileDecoder *tiles;                       // Decodes the image tracks; must outlive the player.
+	PlayerHost *host;                         // Must outlive the player.
+	const QuickTime::DisplayModel *display;   // The display that the pictures are made for; must outlive the player.
+	QuickTime::ResourcePack *resources;       // Cursors and bar art; 0: the ordinary arrow and no bar.
+	QuickTime::IniValues ini;                 // The resolution and the cache size of the first generation.
+	Common::Rect viewRect;                    // Where the picture lies in the picture of the movie.
+
+	PlayerOptions() : version(QuickTime::kVersion1_1), source(nullptr), tiles(nullptr), host(nullptr), display(nullptr), resources(nullptr) {}
+};
+
+/**
+ * The player of a QuickTime VR movie.
+ *
+ * Angles are in the units of setAngularUnits(): degrees by default, and a value
+ * that is read back is rounded down to 1/65536 of a degree. Calls answer 0 or a
+ * value of Error. Points are in the coordinates of the picture of the movie.
+ */
+class Player {
+public:
+	virtual ~Player() {}
+
+	/** @name The movie and its nodes */
+	//@{
+	virtual MovieFormat format() const = 0;
+	virtual uint nodeCount() const = 0;
+
+	/**
+	 * The id of the node at a place of the table, counted from 0; 0 for none.
+	 */
+	virtual uint32 nodeIdAt(uint index) const = 0;
+
+	/** The id of the node that the view is in. */
+	virtual uint32 nodeId() const = 0;
+
+	/**
+	 * The type of a node: kNodePanorama or kNodeObject; 0 for an id that is not
+	 * a node.
+	 */
+	virtual QuickTime::OSType nodeType(uint32 id) const = 0;
+
+	/** The node that the view is in: its name and its hot spots. */
+	virtual const NodeData *node() const = 0;
+
+	/**
+	 * Go to a node.
+	 *
+	 * @param id         A node id, or kNodeIdBack, kNodeIdDefault, kNodeIdCurrent.
+	 * @param validMask  Which parts of @p view to use for the new view: 1 pan, 2 tilt,
+	 *                   4 field of view, 8 centre. The rest is the default of the node.
+	 * @param view       The view, in radians; may be 0 when validMask is 0.
+	 * @return kErrNone, kErrNodeNotFound, kErrUserCanceled, kErrBadNodeData
+	 */
+	virtual int32 goToNode(uint32 id, uint32 validMask, const ViewState *view) = 0;
+	//@}
+
+	/** @name The view */
+	//@{
+	virtual void setAngularUnits(AngularUnits units) = 0;
+	virtual AngularUnits angularUnits() const = 0;
+	virtual int32 setPan(float pan) = 0;
+	virtual int32 setTilt(float tilt) = 0;
+	virtual int32 setFieldOfView(float fieldOfView) = 0;
+	virtual int32 setViewCenter(float x, float y) = 0;
+	virtual float pan() const = 0;
+	virtual float tilt() const = 0;
+	virtual float fieldOfView() const = 0;
+	virtual void getViewCenter(float &x, float &y) const = 0;
+	virtual int32 showDefaultView() = 0;
+
+	/** The limits of the node of a ViewKind. */
+	virtual int32 getLimits(ViewKind kind, float &minimum, float &maximum) const = 0;
+
+	/** The constraints of the view now, which are inside the limits. */
+	virtual int32 getConstraints(ViewKind kind, float &minimum, float &maximum) const = 0;
+	virtual int32 setConstraints(ViewKind kind, float minimum, float maximum) = 0;
+
+	/** Bring a value inside the constraints, wrapping a pan that wraps. */
+	virtual int32 wrapAndConstrain(ViewKind kind, float value, float &result) const = 0;
+
+	/** The ConstraintBits of the limits that the view is at. */
+	virtual uint32 constraintStatus() const = 0;
+
+	/**
+	 * Move the view by one step of the keys in a direction.
+	 *
+	 * @param direction  A NudgeDirection or any other angle in degrees.
+	 */
+	virtual int32 nudge(int direction) = 0;
+
+	virtual bool pointToAngles(const Common::Point &point, float &pan, float &tilt) const = 0;
+	virtual bool anglesToPoint(float pan, float tilt, Common::Point &point) const = 0;
+	//@}
+
+	/** @name Hot spots */
+	//@{
+	virtual uint32 hotSpotAt(const Common::Point &point) = 0;
+	virtual QuickTime::OSType hotSpotType(uint32 id) const = 0;
+	virtual int32 visibleHotSpots(Common::Array<uint32> &ids) = 0;
+	virtual int32 hotSpotRegion(uint32 id, QuickTime::Region &region) = 0;
+
+	/**
+	 * Enable or disable hot spots.
+	 *
+	 * @param kind    0 one id, 1 every hot spot of a type, 2 all of them.
+	 * @param value   The id or the type, for kinds 0 and 1.
+	 * @param enable  Whether they answer the pointer.
+	 */
+	virtual int32 enableHotSpot(uint32 kind, uint32 value, bool enable) = 0;
+
+	/**
+	 * Do what the hot spot does: go to the node of a link, hand an address to
+	 * the host.
+	 */
+	virtual int32 triggerHotSpot(uint32 id) = 0;
+	//@}
+
+	/** @name Drawing */
+	//@{
+	/**
+	 * Ask for the picture to be made again; the host gets viewChanged().
+	 *
+	 * @param mode  kImagingStatic or kImagingMotion.
+	 */
+	virtual int32 update(ImagingMode mode) = 0;
+	virtual int32 setImagingProperty(ImagingMode mode, ImagingProperty property, int32 value) = 0;
+
+	virtual bool needsDraw() const = 0;
+
+	/**
+	 * Draw the picture of the node. An object node draws nothing: its picture
+	 * is a frame of the movie, which objectFrame() describes.
+	 *
+	 * @param target  The surface of the picture of the movie.
+	 * @return false when nothing was drawn
+	 */
+	virtual bool draw(Graphics::ManagedSurface &target) = 0;
+
+	/**
+	 * The frame that an object node shows.
+	 *
+	 * @return false for a panorama
+	 */
+	virtual bool objectFrame(ObjectFrame &frame) const = 0;
+	//@}
+
+	/** @name The mouse and the keys */
+	//@{
+	/**
+	 * Handle a mouse or key event. The mouse positions are in the coordinates of
+	 * the picture of the movie.
+	 *
+	 * @return whether the player used the event
+	 */
+	virtual bool handleEvent(const Common::Event &event) = 0;
+
+	/**
+	 * Let the player act between two events: a drag, a held zoom key, the
+	 * pointer over a hot spot.
+	 */
+	virtual void idle() = 0;
+
+	/** Switch the keys on or off; they are off when the player is made. */
+	virtual void setKeysEnabled(bool enabled) = 0;
+
+	/** The cursor that is over the view now. */
+	virtual CursorRef cursor() const = 0;
+
+	/**
+	 * @param property  An InteractionProperty, with kInteractionRestoreDefault
+	 * added to restore it.
+	 */
+	virtual int32 setInteractionProperty(uint32 property, double value) = 0;
+	virtual int32 getInteractionProperty(uint32 property, double &value) const = 0;
+	//@}
+};
+
+enum PlayerKind {
+	kPlayerNone,              // The movie has none: it is an ordinary movie.
+	kPlayerVr2,               // The library of the second file format (3.0 and later).
+	kPlayerLegacyPanorama,    // The player of panoramas of the first format (2.12).
+	kPlayerLegacyObject,      // The player of objects of the first format (2.12).
+	kPlayerNavigation         // The navigation controller of the movies that carry a navigation atom (2.01, 2.12).
+};
+
+/**
+ * Choose the player that a release gives a movie.
+ *
+ * The releases before 3.0 choose by the 'ctyp' atom of the movie, as the
+ * original did: 'STpn' and 'stna' need the player of that name, and a movie that
+ * has no 'ctyp' but has a 'NAVG' atom goes to the navigation controller; a name
+ * that the release does not have gives no player and the standard controller
+ * plays the movie. From 3.0 on the movie is a VR movie when detectFormat()
+ * says so, whichever format it has.
+ *
+ * @param info    The parsed movie.
+ */
+PlayerKind choosePlayerKind(QuickTime::Version version, const QuickTime::MovieInfo &info);
+
+/**
+ * Make the player of a movie.
+ *
+ * @param options  What the host decided; the release, the source, the decoder and
+ *                 the host are needed.
+ * @return the player, 0 when the movie needs none or cannot be played
+ */
+Player *createPlayer(const PlayerOptions &options);
+
+/**
+ * Make the player of the library of the second file format: the world, the view
+ * of the current node and the controller of the release.
+ *
+ * @return the player, 0 when the movie cannot be played
+ */
+Player *createVr2Player(const PlayerOptions &options);
+
+} // End of namespace QuickTimeVr
+
+#endif
