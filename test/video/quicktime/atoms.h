@@ -603,36 +603,42 @@ public:
 		Bytes cmov = atom("cmov", join(atom("dcom", Writer().tag("zlib").data()), atom("cmvd", cmvd)));
 		Bytes file = join(atom("mdat", Bytes()), atom("moov", cmov));
 
+		const QuickTime::Version modern = QuickTime::kVersion3_0;
 		QuickTime::MovieInfo info;
-		TS_ASSERT(parseBytes(file, info));
+		TS_ASSERT(parseBytes(file, info, modern));
 		TS_ASSERT(info.headerWasCompressed);
 		TS_ASSERT_EQUALS(info.timeScale, 600);
 		TS_ASSERT_EQUALS(info.tracks.size(), 1u);
 		TS_ASSERT_EQUALS(info.tracks[0].media.samples.sampleCount(), 10u);
 
-		// other compressions, a wrong size and a size that no zlib stream can reach are refused
+		// other compressions and a size that is too small are refused
 		Bytes other = atom("cmov", join(atom("dcom", Writer().tag("bzip").data()), atom("cmvd", cmvd)));
-		TS_ASSERT(!parseBytes(atom("moov", other), info));
+		TS_ASSERT(!parseBytes(atom("moov", other), info, modern));
 
 		// a size that is too small cannot hold the data, one that is too large is harmless
 		Bytes tooSmall = Writer().u32(moovAtom.size() - 10).bytes(zlibStored(moovAtom)).data();
-		TS_ASSERT(!parseBytes(atom("moov", atom("cmov", join(atom("dcom", Writer().tag("zlib").data()), atom("cmvd", tooSmall)))), info));
+		TS_ASSERT(!parseBytes(atom("moov", atom("cmov", join(atom("dcom", Writer().tag("zlib").data()), atom("cmvd", tooSmall)))), info, modern));
 		Bytes tooLarge = Writer().u32(moovAtom.size() + 100).bytes(zlibStored(moovAtom)).data();
-		TS_ASSERT(parseBytes(atom("moov", atom("cmov", join(atom("dcom", Writer().tag("zlib").data()), atom("cmvd", tooLarge)))), info));
+		TS_ASSERT(parseBytes(atom("moov", atom("cmov", join(atom("dcom", Writer().tag("zlib").data()), atom("cmvd", tooLarge)))), info, modern));
 		TS_ASSERT_EQUALS(info.tracks.size(), 1u);
 
-		Bytes bomb = Writer().u32(0x10000000).bytes(zlibStored(moovAtom)).data();
-		TS_ASSERT(!parseBytes(atom("moov", atom("cmov", join(atom("dcom", Writer().tag("zlib").data()), atom("cmvd", bomb)))), info));
+		// the room that the header names is not made before the data are expanded: a large one is
+		// read, one that no memory has room for is refused
+		Bytes large = Writer().u32(0x10000000).bytes(zlibStored(moovAtom)).data();
+		TS_ASSERT(parseBytes(atom("moov", atom("cmov", join(atom("dcom", Writer().tag("zlib").data()), atom("cmvd", large)))), info, modern));
+		Bytes bomb = Writer().u32(0x60000000).bytes(zlibStored(moovAtom)).data();
+		TS_ASSERT(!parseBytes(atom("moov", atom("cmov", join(atom("dcom", Writer().tag("zlib").data()), atom("cmvd", bomb)))), info, modern));
 
-		// a compressed header inside a compressed header is read, three levels are not
+		// a compressed header inside a compressed header is read, as deep as the data go
 		Bytes level1 = atom("moov", cmov);
 		Bytes dcom = atom("dcom", Writer().tag("zlib").data());
 		Bytes wrap1 = atom("moov", atom("cmov", join(dcom, atom("cmvd", Writer().u32(level1.size()).bytes(zlibStored(level1)).data()))));
-		TS_ASSERT(parseBytes(wrap1, info));
+		TS_ASSERT(parseBytes(wrap1, info, modern));
 		TS_ASSERT_EQUALS(info.tracks.size(), 1u);
 
 		Bytes wrap2 = atom("moov", atom("cmov", join(dcom, atom("cmvd", Writer().u32(wrap1.size()).bytes(zlibStored(wrap1)).data()))));
-		TS_ASSERT(!parseBytes(wrap2, info));
+		TS_ASSERT(parseBytes(wrap2, info, modern));
+		TS_ASSERT_EQUALS(info.tracks.size(), 1u);
 	}
 
 	void test_movie_level_atoms() {

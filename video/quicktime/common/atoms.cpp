@@ -27,13 +27,16 @@
 #include "common/util.h"
 
 #include "video/quicktime/common/atoms.h"
+#include "video/quicktime/common/mlz_decoder.h"
 
 namespace QuickTime {
 
 namespace {
 
 const uint32 kMaxMoovSize = 1 << 28;
-const int kMaxCompressionDepth = 2;
+// the largest size that a compressed header may say it expands to; a larger one has no room in memory
+const uint32 kMaxExpandedHeader = 0x60000000;
+const int kMaxCompressionDepth = 32;
 const uint64 kTimeLimit = (uint64)1 << 62;
 
 const OSType kTagMoov = MKTAG('m', 'o', 'o', 'v');
@@ -55,6 +58,9 @@ const OSType kTagCmov = MKTAG('c', 'm', 'o', 'v');
 const OSType kTagDcom = MKTAG('d', 'c', 'o', 'm');
 const OSType kTagCmvd = MKTAG('c', 'm', 'v', 'd');
 const OSType kTagZlib = MKTAG('z', 'l', 'i', 'b');
+const OSType kTagAdec = MKTAG('a', 'd', 'e', 'c');
+const OSType kTagMdra = MKTAG('m', 'd', 'r', 'a');
+const OSType kTagRmra = MKTAG('r', 'm', 'r', 'a');
 const OSType kTagMdia = MKTAG('m', 'd', 'i', 'a');
 const OSType kTagMdhd = MKTAG('m', 'd', 'h', 'd');
 const OSType kTagHdlr = MKTAG('h', 'd', 'l', 'r');
@@ -157,8 +163,9 @@ struct AtomRef {
 	uint32 size;  // of the content
 };
 
-// The next child of a container; an atom that claims more than is left is cut to what is left.
-bool nextAtom(Cursor &parent, AtomRef &atom) {
+// The next child of a container; an atom that claims more than is left is cut to what is left, or
+// ends the walk when the walk is strict.
+bool nextAtom(Cursor &parent, AtomRef &atom, bool strict = false) {
 	if (parent.remaining() < 8)
 		return false;
 
@@ -184,6 +191,9 @@ bool nextAtom(Cursor &parent, AtomRef &atom) {
 	uint64 content = total - header;
 	if (content > parent.remaining()) {
 		warning("QuickTime: atom '%s' is larger than its parent", tag2str(type));
+		if (strict)
+			return false;
+
 		content = parent.remaining();
 	}
 
@@ -678,16 +688,18 @@ Common::String readFixedString(Cursor &c, uint32 size) {
 
 class MovieParser {
 public:
-	MovieParser(Version version, MovieInfo &info) : _version(version), _info(info) {}
+	MovieParser(Version version, MovieInfo &info) : _version(version), _info(info), _refused(false) {}
 
 	bool findMovie(Common::SeekableReadStream *stream, int depth);
 
 private:
 	Version _version;
 	MovieInfo &_info;
+	bool _refused;
 
 	bool readMoov(const byte *data, uint32 size, int depth);
 	bool readCmov(const byte *data, uint32 size, int depth);
+	bool readExpandedMoov(const byte *data, uint32 size, int depth);
 	bool readMvhd(const byte *data, uint32 size);
 	void readTrak(const byte *data, uint32 size);
 	void readTkhd(const byte *data, uint32 size, TrackInfo &track);
@@ -763,6 +775,11 @@ bool MovieParser::findMovie(Common::SeekableReadStream *stream, int depth) {
 				_info = MovieInfo();
 				if (readMoov(buffer.data(), buffer.size(), depth))
 					return true;
+
+				// 2.01 and 2.12 give up on a file when its first movie header has a compressed header and
+				// no header of its own
+				if (_refused)
+					return false;
 			}
 		}
 
@@ -778,10 +795,34 @@ bool MovieParser::readMoov(const byte *data, uint32 size, int depth) {
 	Cursor c(data, size);
 	AtomRef atom;
 	bool haveHeader = false;
+	bool sawHeader = false;
+	bool sawDataReference = false;
+	bool sawCompressed = false;
+	bool sawLegacyCompressed = false;
+	OSType seen[16];
+	uint seenCount = 0;
 
-	while (nextAtom(c, atom)) {
+	// the atoms of an expanded header are taken as the original takes them: one that does not fit its
+	// parent is not read, nor are the ones after it
+	while (nextAtom(c, atom, depth > 0)) {
+		// these atoms may be there once
+		if (!isLegacy(_version) && (atom.type == kTagMvhd || atom.type == kTagClip || atom.type == kTagUdta || atom.type == kTagCtab ||
+				atom.type == kTagMdra || atom.type == kTagCmov || atom.type == kTagRmra || (atom.type == kTagCode && _version >= kVersion4_12))) {
+			for (uint i = 0; i < seenCount; i++) {
+				if (seen[i] == atom.type)
+					return false;
+			}
+
+			seen[seenCount++] = atom.type;
+		}
+
 		switch (atom.type) {
 		case kTagMvhd:
+			// a header after the data reference or the compressed header is refused
+			if (!isLegacy(_version) && (sawDataReference || sawCompressed))
+				return false;
+
+			sawHeader = true;
 			if (!haveHeader)
 				haveHeader = readMvhd(atom.data, atom.size);
 			break;
@@ -800,18 +841,70 @@ bool MovieParser::readMoov(const byte *data, uint32 size, int depth) {
 		case kTagUdta:
 			readUserData(atom.data, atom.size, _info.userData);
 			break;
-		case kTagCmov:
-			if (!haveHeader && readCmov(atom.data, atom.size, depth)) {
-				_info.headerWasCompressed = true;
-				return true;
+		case kTagMdra:
+			if (!isLegacy(_version)) {
+				if (sawHeader || sawCompressed)
+					return false;
+
+				sawDataReference = true;
 			}
+			break;
+		case kTagRmra:
+			if (!isLegacy(_version) && (sawHeader || sawCompressed))
+				return false;
+			break;
+		case kTagCmov:
+			// The compressed header comes before the movie header and is there once; after the
+			// data reference it is refused from 4.1.2 on. Its expanded atoms add to the movie
+			// that is read.
+			if (isLegacy(_version)) {
+				sawLegacyCompressed = _version >= kVersion2_01;
+				break;
+			}
+
+			if (sawCompressed || sawHeader || (_version >= kVersion4_12 && sawDataReference))
+				return false;
+
+			sawCompressed = true;
+			if (!readCmov(atom.data, atom.size, depth))
+				return false;
+
+			_info.headerWasCompressed = true;
 			break;
 		default:
 			break;
 		}
 	}
 
-	return haveHeader;
+	if (!haveHeader && !sawCompressed && sawLegacyCompressed)
+		_refused = true;
+
+	// bytes after the last atom that are not an atom header are refused, and so is a header whose size
+	// is less than its own
+	if (!isLegacy(_version) && c.remaining() > 0) {
+		if (c.remaining() < 8)
+			return false;
+
+		const uint32 next = READ_BE_UINT32(c.pointer());
+		if (next >= 2 && next < 8)
+			return false;
+	}
+
+	return haveHeader || sawCompressed;
+}
+
+// The expanded header is a 'moov' atom that is whole in the bytes; what follows it is not looked at.
+bool MovieParser::readExpandedMoov(const byte *data, uint32 size, int depth) {
+	if (size < 8 || READ_BE_UINT32(data + 4) != kTagMoov)
+		return false;
+
+	const uint32 atomSize = READ_BE_UINT32(data);
+	if (atomSize < 8 || atomSize > size) {
+		warning("QuickTime: the expanded movie header does not fit its atom");
+		return false;
+	}
+
+	return readMoov(data + 8, atomSize - 8, depth + 1);
 }
 
 bool MovieParser::readCmov(const byte *data, uint32 size, int depth) {
@@ -822,41 +915,75 @@ bool MovieParser::readCmov(const byte *data, uint32 size, int depth) {
 
 	Cursor c(data, size);
 	AtomRef atom;
-	bool zlib = false;
-	const byte *compressed = nullptr;
-	uint32 compressedSize = 0;
-	uint32 uncompressedSize = 0;
+	OSType compressor = 0;
+	bool sawCompressor = false;
+	bool sawData = false;
 
+	// The atoms are taken in order: the data are expanded and read where they stand, so the
+	// compressor must have been named before, and each atom may be there once
 	while (nextAtom(c, atom)) {
-		Cursor content(atom.data, atom.size);
 		if (atom.type == kTagDcom) {
-			zlib = content.u32() == kTagZlib;
-			if (!zlib)
-				warning("QuickTime: unknown compression of the movie header");
+			if (sawCompressor || atom.size < 4)
+				return false;
+
+			sawCompressor = true;
+			compressor = READ_BE_UINT32(atom.data);
 		} else if (atom.type == kTagCmvd) {
-			uncompressedSize = content.u32();
-			compressed = content.pointer();
-			compressedSize = content.remaining();
+			if (sawData || compressor == 0 || atom.size < 4)
+				return false;
+
+			sawData = true;
+			if (compressor != kTagZlib && compressor != kTagAdec) {
+				warning("QuickTime: unknown compression of the movie header");
+				return false;
+			}
+
+			const uint32 uncompressedSize = READ_BE_UINT32(atom.data);
+			const byte *compressed = atom.data + 4;
+			const uint32 compressedSize = atom.size - 4;
+			if (uncompressedSize == 0 || uncompressedSize >= kMaxExpandedHeader) {
+				warning("QuickTime: unusable compressed movie header");
+				return false;
+			}
+
+			// The size that the header gives is room for the data, which may be more than they need.
+			// The room is not made up front: it grows with what the data expand to.
+			Common::Array<byte> buffer;
+			if (compressor == kTagZlib) {
+				uint64 capacity = MIN<uint64>(uncompressedSize, 4096 + (uint64)compressedSize * 4);
+				for (;;) {
+					buffer.resize((uint32)capacity);
+					unsigned long length = (unsigned long)capacity;
+					if (Common::inflateZlib(buffer.data(), &length, compressed, compressedSize))
+						break;
+
+					if (capacity >= uncompressedSize) {
+						warning("QuickTime: cannot uncompress the movie header");
+						return false;
+					}
+
+					capacity = MIN<uint64>(uncompressedSize, capacity * 4);
+				}
+			} else {
+				// no stream makes more than MlzDecoder::kMaxExpansion bytes of one
+				if (uncompressedSize > kMaxMoovSize || (uint64)uncompressedSize > (uint64)compressedSize * MlzDecoder::kMaxExpansion) {
+					warning("QuickTime: unusable compressed movie header");
+					return false;
+				}
+
+				buffer.resize(uncompressedSize);
+				if (!MlzDecoder::decompress(compressed, compressedSize, buffer.data(), uncompressedSize)) {
+					warning("QuickTime: cannot expand the movie header");
+					return false;
+				}
+			}
+
+			if (!readExpandedMoov(buffer.data(), buffer.size(), depth))
+				return false;
 		}
 	}
 
-	// zlib shrinks by 1032 at most
-	if (!zlib || !compressed || uncompressedSize == 0 || uncompressedSize > kMaxMoovSize ||
-			(uint64)uncompressedSize > (uint64)compressedSize * 1032 + 1024) {
-		warning("QuickTime: unusable compressed movie header");
-		return false;
-	}
-
-	Common::Array<byte> buffer;
-	buffer.resize(uncompressedSize);
-	unsigned long length = uncompressedSize;
-	if (!Common::inflateZlib(buffer.data(), &length, compressed, compressedSize)) {
-		warning("QuickTime: cannot uncompress the movie header");
-		return false;
-	}
-
-	Common::MemoryReadStream memory(buffer.data(), (uint32)length);
-	return findMovie(&memory, depth + 1);
+	return sawCompressor && sawData;
 }
 
 bool MovieParser::readMvhd(const byte *data, uint32 size) {

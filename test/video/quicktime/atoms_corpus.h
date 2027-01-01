@@ -38,6 +38,44 @@ namespace QuickTimeAtomsCorpus {
 
 typedef Common::Array<Common::String> Lines;
 
+// A stream over a block of memory whose position never leaves the block. The memory stream of the
+// library of ScummVM keeps its pointer past the end after a seek there, so the parser of the
+// reference, fed a table that does not fit, went on reading from outside the file.
+class ReferenceStream : public Common::SeekableReadStream {
+public:
+	ReferenceStream(const byte *data, uint32 size) : _data(data), _size(size), _pos(0), _eos(false) {}
+
+	uint32 read(void *buffer, uint32 count) override {
+		const uint32 available = _size - _pos;
+		if (count > available) {
+			count = available;
+			_eos = true;
+		}
+
+		memcpy(buffer, _data + _pos, count);
+		_pos += count;
+		return count;
+	}
+
+	bool eos() const override { return _eos; }
+	void clearErr() override { _eos = false; }
+	int64 pos() const override { return _pos; }
+	int64 size() const override { return _size; }
+
+	bool seek(int64 offset, int whence = SEEK_SET) override {
+		int64 target = whence == SEEK_END ? (int64)_size + offset : whence == SEEK_CUR ? (int64)_pos + offset : offset;
+		_pos = target < 0 ? 0 : target > (int64)_size ? _size : (uint32)target;
+		_eos = false;
+		return true;
+	}
+
+private:
+	const byte *_data;
+	uint32 _size;
+	uint32 _pos;
+	bool _eos;
+};
+
 class ReferenceParser : public Common::QuickTimeParser {
 public:
 	struct Description : public SampleDesc {
@@ -71,11 +109,11 @@ public:
 			d->depth = _fd->readUint16BE();
 			d->clutId = _fd->readUint16BE();
 
-			// the colour table is read the way the video decoder reads it, so the atoms that follow
-			// are found
+			// The description holds a colour table only when its table id is 0 (the other ids name
+			// the grey ramps and the default tables), and the atoms that follow start after it.
 			byte colorDepth = d->depth & 0x1F;
 			bool grey = (d->depth & 0x20) != 0;
-			if ((colorDepth == 2 || colorDepth == 4 || colorDepth == 8) && !grey && !(d->clutId & 0x08)) {
+			if ((colorDepth == 2 || colorDepth == 4 || colorDepth == 8) && !grey && d->clutId == 0) {
 				uint32 colorStart = _fd->readUint32BE();
 				_fd->readUint16BE();
 				uint16 colorEnd = _fd->readUint16BE();
@@ -296,6 +334,8 @@ public:
 			{"robustness/stsz_count_too_large.mov", "the reference refuses",
 					"'stsz' declares 5 million entries: the atom reader keeps the entries that are there"},
 			{"robustness/mvhd_timescale_zero.mov", "the atom reader refuses", "a movie time scale of 0 is refused (the original refuses it too)"},
+			{"structure/layout_cmov_zlib.mov", "the atom reader refuses",
+					"the original of 2.12 opens no compressed movie header, which the reference reads"},
 			{"structure/co64_offsets.mov", "track 0 chunk count", "the reference does not read 'co64'"},
 			{"structure/layout_mdat64.mov", "the reference refuses", "the reference does not read 64 bit atom sizes"}
 		};
@@ -349,7 +389,7 @@ public:
 			}
 
 			QuickTimeAtomsCorpus::ReferenceParser reference;
-			Common::MemoryReadStream referenceStream(bytes.data(), bytes.size());
+			QuickTimeAtomsCorpus::ReferenceStream referenceStream(bytes.data(), bytes.size());
 			bool referenceOk = reference.parseStream(&referenceStream, DisposeAfterUse::NO);
 
 			QuickTimeAtomsCorpus::Lines differences;

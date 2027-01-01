@@ -71,6 +71,7 @@ MODULE_OBJS += \
 	quicktime/common/fixmath.o \
 	quicktime/common/importer.o \
 	quicktime/common/matrix.o \
+	quicktime/common/mlz_decoder.o \
 	quicktime/common/mpeg.o \
 	quicktime/common/mpeg_audio.o \
 	quicktime/common/mpeg_detect.o \

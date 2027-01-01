@@ -105,7 +105,6 @@ static const Known kKnown[] = {
 	{"robustness/stsz_count_too_large.mov", kModernReleases, kCheckOpen, kCauseDamagedKept},
 	{"structure/co64_offsets.mov", kLegacyReleases | kRelease30, kCheckOpen, kCause64Bit},
 	{"structure/layout_mdat64.mov", kRelease30, kCheckOpen, kCause64Bit},
-	{"structure/layout_cmov_zlib.mov", kLegacyReleases, kCheckOpen, "the original does not read a compressed movie atom, this library does"},
 	{"handlers/hint_track_rtp.mov", kModernReleases, kCheckOpen, kCauseNoHintHandler},
 	{"structure/ext_dataref_alias.mov", kLaterReleases, kCheckOpen, kCauseAliasUnresolved},
 	{"robustness/mvhd_timescale_zero.mov", kModernReleases, kCheckOpen, "the atom reader refuses a movie time scale of 0, the original keeps the movie"},
