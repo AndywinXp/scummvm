@@ -53,6 +53,43 @@ MovieFormat detectFormat(const QuickTime::MovieInfo &info);
 const QuickTime::UserDataItem *findUserData(const QuickTime::MovieInfo &info, QuickTime::OSType type);
 
 /**
+ * The time of the media of a track that shows at a movie time, through the
+ * edits of the track. The last instant of the media answers for any time after
+ * its end.
+ *
+ * @param movieTime  In the time scale of the movie.
+ * @return the time in the time scale of the media, -1 when no edit of the track
+ *         shows the time
+ */
+QuickTime::TimeValue movieTimeToMediaTime(const QuickTime::MovieInfo &info, const QuickTime::TrackInfo &track, QuickTime::TimeValue movieTime);
+
+/**
+ * The first movie time at which a time of the media of a track shows.
+ *
+ * @param mediaTime  In the time scale of the media.
+ * @return the time in the time scale of the movie, -1 when no edit shows it
+ */
+QuickTime::TimeValue mediaTimeToMovieTime(const QuickTime::MovieInfo &info, const QuickTime::TrackInfo &track, QuickTime::TimeValue mediaTime);
+
+/**
+ * The sample of a track that shows at a movie time.
+ *
+ * @param movieTime  In the time scale of the movie.
+ * @param sample     Receives the sample, counted from 0.
+ * @return false when no edit of the track shows the time or the track has no
+ *         samples
+ */
+bool sampleAtMovieTime(const QuickTime::MovieInfo &info, const QuickTime::TrackInfo &track, QuickTime::TimeValue movieTime, uint32 &sample);
+
+/**
+ * The movie times at which the sync samples of a track start to show, in the
+ * order of the samples. A sample that no edit shows is left out.
+ *
+ * @param times  Receives the times in the time scale of the movie.
+ */
+void syncSampleMovieTimes(const QuickTime::MovieInfo &info, const QuickTime::TrackInfo &track, Common::Array<QuickTime::TimeValue> &times);
+
+/**
  * What the QuickTime VR code reads of a movie: the parsed tables and the bytes
  * of the samples. The engines make one over their own way of reading data; the
  * VR code never opens a file.

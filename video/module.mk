@@ -146,6 +146,9 @@ MODULE_OBJS += \
 	quicktime/vr/tiles.o \
 	quicktime/vr/warp.o \
 	quicktime/vr/world.o \
+	quicktime/vr/world_shared.o \
+	quicktime/vr/world_vr1.o \
+	quicktime/vr/world_vr2.o
 
 # The code of the QuickTime VR views and warps does arithmetic that has to give the same last bit on every compiler: no fused multiply and add
 $(MODULE)/quicktime/vr/%.o: CXXFLAGS += -ffp-contract=off

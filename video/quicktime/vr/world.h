@@ -23,6 +23,7 @@
 #define VIDEO_QUICKTIME_VR_WORLD_H
 
 #include "common/array.h"
+#include "common/ptr.h"
 #include "common/rect.h"
 #include "common/str.h"
 
@@ -40,12 +41,16 @@
 
 namespace QuickTimeVr {
 
+class WorldLoader;
+
 /**
  * Where the pieces of one image are: a run of samples of an image track, one
  * sample for each tile.
  *
  * The image is stored turned by a quarter: its width is the extent of the
  * scene from top to bottom and its height is the extent around the pan.
+ * A cube has no such image: its tiles are the faces, which are as many tiles
+ * across and one down.
  */
 struct TileSetInfo {
 	uint32 trackId;        // The track whose samples are the tiles; 0 when the node has no such image.
@@ -56,7 +61,7 @@ struct TileSetInfo {
 	uint16 tileHeight;
 	uint16 tilesAcross;    // How many tiles make the width of the image.
 	uint16 tilesDown;      // How many make its height.
-	bool verticalLayout;   // The tiles are numbered down the columns of the image; false: along its rows.
+	bool verticalLayout;   // True: stored turned by a quarter, tiles numbered along the rows; false: stored upright, numbered down the columns.
 
 	TileSetInfo() : trackId(0), firstSample(0), imageWidth(0), imageHeight(0), tileWidth(0), tileHeight(0), tilesAcross(0), tilesDown(0),
 		verticalLayout(true) {}
@@ -85,7 +90,7 @@ struct HotSpot {
 	float bestFieldOfView;
 	float bestCenterX;
 	float bestCenterY;
-	Common::Rect bounds;       // Nodes without a hot spot image: its rectangle in the image.
+	Common::Rect bounds;       // Its rectangle in the image, as the file writes it: left may be greater than right when it crosses the seam.
 	uint32 flags;
 	LinkTarget link;           // For a link.
 	Common::String url;        // For an address.
@@ -274,6 +279,17 @@ public:
 	 */
 	static World *open(MovieSource &source, QuickTime::Version version);
 
+	/**
+	 * Read the world of a movie and tell why it was refused.
+	 *
+	 * @param source  The movie; it must outlive the world.
+	 * @param error   Receives kErrNone, or kErrBadVersion for a world that a
+	 *                later version of the format wrote, or kErrBadNodeData for a
+	 *                world that is damaged or lacks what a node needs.
+	 * @return the world, 0 when it was refused
+	 */
+	static World *tryOpen(MovieSource &source, QuickTime::Version version, int32 &error);
+
 	MovieFormat format() const { return _format; }
 
 	QuickTime::Version version() const { return _version; }
@@ -311,15 +327,15 @@ public:
 	int32 loadNode(uint32 id, NodeData &data);
 
 private:
-	World(MovieSource &source, QuickTime::Version version, MovieFormat format);
+	World(QuickTime::Version version, MovieFormat format);
 
-	MovieSource &_source;
 	QuickTime::Version _version;
 	MovieFormat _format;
 	uint32 _defaultNodeId;
 	Common::Array<NodeEntry> _nodes;
 	ImagingSettings _static;
 	ImagingSettings _motion;
+	Common::ScopedPtr<WorldLoader> _loader;
 };
 
 } // End of namespace QuickTimeVr

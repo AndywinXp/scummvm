@@ -71,6 +71,42 @@ float degreesToRadians(float degrees, bool folded);
  */
 float radiansToDegrees(float radians, bool folded);
 
+/**
+ * The same conversion as degreesToRadians() for an angle that has not been
+ * rounded to a float yet, such as a 16.16 number of a file.
+ *
+ * @return the angle as a double; the caller rounds it where the original
+ *         stored a float
+ */
+double degreesToRadiansExact(double degrees, bool folded);
+
+/**
+ * The conversion that the targets of the links use: a product with the
+ * constant of the release, or with pi and then a division by 180.
+ *
+ * @param folded   As for degreesToRadians().
+ */
+float linkDegreesToRadians(float degrees, bool folded);
+
+/** A 16.16 number as a double. */
+inline double fixedToDouble(int32 fixed) {
+	return (double)fixed * 1.52587890625e-05;
+}
+
+/** A 16.16 number as a float. */
+inline float fixedToFloat(int32 fixed) {
+	return (float)fixedToDouble(fixed);
+}
+
+/**
+ * The float whose bytes are those of another float in the opposite order.
+ *
+ * The original does this to some values that are already in the order of the
+ * host, which gives numbers that mean nothing; the loaders keep that where a
+ * file can reach it.
+ */
+float swapFloatBytes(float value);
+
 } // End of namespace QuickTimeVr
 
 #endif

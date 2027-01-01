@@ -68,6 +68,18 @@ int bytesPerPixel(PixelKind kind);
 PixelKind pixelKindOf(const Graphics::PixelFormat &format);
 
 /**
+ * The pixel format that describes the pixels of a layout as the host reads
+ * them.
+ *
+ * The layouts of 16-bit words that are not in the order of the host are
+ * described by the format of the same colours in the order of the host: their
+ * pixels are the bytes of those words swapped.
+ *
+ * @return the format, a format with no bytes for kPixelNone
+ */
+Graphics::PixelFormat pixelFormatOf(PixelKind kind);
+
+/**
  * Decodes the tiles of an image. The engines implement it over their own way of
  * decoding video, so that a tile has the pixels that a frame of the same track
  * would have; the VR code never opens a codec.

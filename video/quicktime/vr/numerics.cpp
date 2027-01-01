@@ -19,15 +19,38 @@
  *
  */
 
+#pragma STDC FP_CONTRACT OFF
+
 #include "video/quicktime/vr/numerics.h"
+
+#include "common/endian.h"
 
 namespace QuickTimeVr {
 
-float degreesToRadians(float degrees, bool folded) {
-	if (folded)
-		return (float)((double)degrees * 0.017453292519943334);
+namespace {
 
-	return (float)((double)degrees * 3.1415926535898 * 0.005555555555555556);
+const double kPi = 3.1415926535898;
+const double kRadiansPerDegreeFolded = 0.017453292519943334;
+const double kOneOver180 = 0.005555555555555556;
+
+} // End of anonymous namespace
+
+double degreesToRadiansExact(double degrees, bool folded) {
+	if (folded)
+		return degrees * kRadiansPerDegreeFolded;
+
+	return degrees * kPi * kOneOver180;
+}
+
+float degreesToRadians(float degrees, bool folded) {
+	return (float)degreesToRadiansExact((double)degrees, folded);
+}
+
+float linkDegreesToRadians(float degrees, bool folded) {
+	if (folded)
+		return (float)((double)degrees * kRadiansPerDegreeFolded);
+
+	return (float)((double)degrees * kPi / 180.0);
 }
 
 float radiansToDegrees(float radians, bool folded) {
@@ -39,6 +62,14 @@ float radiansToDegrees(float radians, bool folded) {
 		fixed = ftol32((double)radians * 0.31830988618378997 * 180.0 * 65536.0);
 
 	return (float)((double)fixed * (double)1.52587890625e-05f);
+}
+
+float swapFloatBytes(float value) {
+	uint32 bits;
+	memcpy(&bits, &value, sizeof(bits));
+	bits = SWAP_BYTES_32(bits);
+	memcpy(&value, &bits, sizeof(bits));
+	return value;
 }
 
 } // End of namespace QuickTimeVr

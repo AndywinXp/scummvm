@@ -21,6 +21,8 @@
 
 #include "video/quicktime/vr/source.h"
 
+#include "video/quicktime/common/timemap.h"
+
 namespace QuickTimeVr {
 
 static const QuickTime::OSType kMediaVr = MKTAG('q', 't', 'v', 'r');
@@ -62,6 +64,106 @@ MovieFormat detectFormat(const QuickTime::MovieInfo &info) {
 		return kFormatObject1;
 
 	return kFormatNone;
+}
+
+namespace {
+
+// value * multiplier / divisor with a 64 bit product, rounded to the nearest
+int64 scaleTime(int64 value, int64 multiplier, int64 divisor) {
+	if (divisor <= 0)
+		return 0;
+
+	int64 product = value * multiplier;
+	int64 half = divisor / 2;
+	return product >= 0 ? (product + half) / divisor : -((-product + half) / divisor);
+}
+
+void editsOfTrack(const QuickTime::MovieInfo &info, const QuickTime::TrackInfo &track, Common::Array<QuickTime::EditSegment> &segments) {
+	QuickTime::TimeValue whole = track.duration ? (QuickTime::TimeValue)track.duration : (QuickTime::TimeValue)info.duration;
+	QuickTime::makeEditSegments(track.edits, track.hasEditList, whole, segments);
+}
+
+} // End of anonymous namespace
+
+QuickTime::TimeValue movieTimeToMediaTime(const QuickTime::MovieInfo &info, const QuickTime::TrackInfo &track, QuickTime::TimeValue movieTime) {
+	if (movieTime < 0 || info.timeScale <= 0)
+		return -1;
+
+	Common::Array<QuickTime::EditSegment> segments;
+	editsOfTrack(info, track, segments);
+
+	for (uint i = 0; i < segments.size(); i++) {
+		const QuickTime::EditSegment &edit = segments[i];
+		if (movieTime < edit.movieStart || movieTime >= edit.movieStart + edit.duration)
+			continue;
+
+		if (edit.mediaTime < 0)
+			return -1;
+
+		int64 offset = scaleTime(movieTime - edit.movieStart, track.media.timeScale, info.timeScale);
+		offset = scaleTime(offset, edit.rate, 0x10000);
+
+		int64 mediaTime = edit.mediaTime + offset;
+		if (mediaTime >= (int64)track.media.duration)
+			mediaTime = (int64)track.media.duration - 1;
+
+		return mediaTime < 0 ? -1 : (QuickTime::TimeValue)mediaTime;
+	}
+
+	return -1;
+}
+
+QuickTime::TimeValue mediaTimeToMovieTime(const QuickTime::MovieInfo &info, const QuickTime::TrackInfo &track, QuickTime::TimeValue mediaTime) {
+	if (mediaTime < 0 || track.media.timeScale <= 0)
+		return -1;
+
+	Common::Array<QuickTime::EditSegment> segments;
+	editsOfTrack(info, track, segments);
+
+	for (uint i = 0; i < segments.size(); i++) {
+		const QuickTime::EditSegment &edit = segments[i];
+		if (edit.mediaTime < 0 || edit.rate <= 0)
+			continue;
+
+		// the media time that the edit covers, from its start to the start of the next sample after
+		// it
+		int64 covered = scaleTime(scaleTime(edit.duration, edit.rate, 0x10000), track.media.timeScale, info.timeScale);
+		if (mediaTime < edit.mediaTime || mediaTime >= (int64)edit.mediaTime + covered)
+			continue;
+
+		int64 offset = scaleTime(mediaTime - edit.mediaTime, 0x10000, edit.rate);
+		return edit.movieStart + (QuickTime::TimeValue)scaleTime(offset, info.timeScale, track.media.timeScale);
+	}
+
+	return -1;
+}
+
+bool sampleAtMovieTime(const QuickTime::MovieInfo &info, const QuickTime::TrackInfo &track, QuickTime::TimeValue movieTime, uint32 &sample) {
+	if (track.media.samples.sampleCount() == 0)
+		return false;
+
+	QuickTime::TimeValue mediaTime = movieTimeToMediaTime(info, track, movieTime);
+	if (mediaTime < 0)
+		return false;
+
+	sample = track.media.samples.sampleAtTime(mediaTime);
+	return true;
+}
+
+void syncSampleMovieTimes(const QuickTime::MovieInfo &info, const QuickTime::TrackInfo &track, Common::Array<QuickTime::TimeValue> &times) {
+	times.clear();
+
+	const QuickTime::SampleTable &samples = track.media.samples;
+	for (uint32 sample = 0; sample < samples.sampleCount(); sample++) {
+		uint64 start = 0;
+		uint32 duration = 0;
+		if (!samples.isSyncSample(sample) || !samples.sampleTiming(sample, start, duration))
+			continue;
+
+		QuickTime::TimeValue time = mediaTimeToMovieTime(info, track, (QuickTime::TimeValue)start);
+		if (time >= 0)
+			times.push_back(time);
+	}
 }
 
 const QuickTime::TrackInfo *MovieSource::findTrack(QuickTime::OSType mediaType, uint nth) const {

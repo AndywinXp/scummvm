@@ -21,18 +21,75 @@
 
 #include "video/quicktime/vr/world.h"
 
+#include "video/quicktime/vr/world_loader.h"
+
 namespace QuickTimeVr {
 
-World::World(MovieSource &source, QuickTime::Version version, MovieFormat format) : _source(source), _version(version), _format(format),
-	_defaultNodeId(0) {
+namespace {
+
+// Which formats a release reads: the second format only from 3.0 on, the first one with the library
+// of the second format or with the players that the older releases had for it.
+bool releaseReadsFormat(MovieFormat format, QuickTime::Version version) {
+	switch (format) {
+	case kFormatVr2:
+		return version >= QuickTime::kVersion3_0;
+	case kFormatPanorama1:
+		return version >= QuickTime::kVersion3_0 || version == QuickTime::kVersion2_12;
+	case kFormatObject1:
+		return version >= QuickTime::kVersion3_0 || version == QuickTime::kVersion2_12 || version == QuickTime::kVersion2_01 ||
+				version == QuickTime::kVersion2_12;
+	default:
+		return false;
+	}
+}
+
+WorldLoader *createLoader(MovieFormat format, MovieSource &source, QuickTime::Version version) {
+	switch (format) {
+	case kFormatVr2:
+		return createVr2Loader(source, version);
+	case kFormatPanorama1:
+		return createPanorama1Loader(source, version);
+	case kFormatObject1:
+		return createObject1Loader(source, version);
+	default:
+		return nullptr;
+	}
+}
+
+} // End of anonymous namespace
+
+World::World(QuickTime::Version version, MovieFormat format) : _version(version), _format(format), _defaultNodeId(0) {
 }
 
 World::~World() {
 }
 
 World *World::open(MovieSource &source, QuickTime::Version version) {
-	// Reading the world is the work of the data package; until it is done no movie opens.
-	return nullptr;
+	int32 error;
+	return tryOpen(source, version, error);
+}
+
+World *World::tryOpen(MovieSource &source, QuickTime::Version version, int32 &error) {
+	error = kErrNone;
+
+	MovieFormat format = detectFormat(source.info());
+	if (!releaseReadsFormat(format, version)) {
+		error = kErrNoObjectPlayer;
+		return nullptr;
+	}
+
+	Common::ScopedPtr<World> world(new World(version, format));
+	world->_loader.reset(createLoader(format, source, version));
+
+	WorldHeader header;
+	if (!world->_loader->readWorld(header, error))
+		return nullptr;
+
+	world->_defaultNodeId = header.defaultNodeId;
+	world->_nodes = header.nodes;
+	world->_static = header.staticImaging;
+	world->_motion = header.motionImaging;
+	return world.release();
 }
 
 const NodeEntry *World::findNode(uint32 id) const {
@@ -52,12 +109,9 @@ int32 World::loadNode(uint32 id, NodeData &data) {
 	if (entry->type != kNodePanorama && entry->type != kNodeObject)
 		return kErrInvalidNodeType;
 
+	data = NodeData();
 	data.entry = *entry;
-	if (!_source.findTrack(entry->type))
-		return kErrBadNodeData;
-
-	// The sample of the node is read by the data package; until it is done a node has no data.
-	return kErrBadNodeData;
+	return _loader->loadNode(*entry, data);
 }
 
 } // End of namespace QuickTimeVr
