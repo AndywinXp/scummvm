@@ -30,6 +30,7 @@
 #include "video/quicktime/modern/runtime.h"
 #include "video/quicktime/modern/sound.h"
 #include "video/quicktime/modern/sprite.h"
+#include "video/quicktime/modern/text.h"
 #include "video/quicktime/modern/track.h"
 #include "video/quicktime/modern/wired_actions_track.h"
 #include "video/quicktime/modern/wired_expression.h"
@@ -445,6 +446,11 @@ ComponentResult wiredSetTrackBassAndTreble(ModernTrack &track, int32 bass, int32
 
 ComponentResult wiredTrackIdleFrequency(ModernTrack &track, int32 &frequency) {
 	MediaHandler *handler = track.handler();
+	if (handler && handler->mediaType() == kTextMediaType) {
+		frequency = static_cast<TextMediaHandler *>(handler)->idleFrequency();
+		return QuickTime::kNoErr;
+	}
+
 	if (!handler || handler->mediaType() != kSpriteMediaType)
 		return kBadSelector;
 
@@ -454,6 +460,11 @@ ComponentResult wiredTrackIdleFrequency(ModernTrack &track, int32 &frequency) {
 
 ComponentResult wiredSetTrackIdleFrequency(ModernTrack &track, int32 frequency, uint32 now) {
 	MediaHandler *handler = track.handler();
+	if (handler && handler->mediaType() == kTextMediaType) {
+		static_cast<TextMediaHandler *>(handler)->setIdleFrequency((uint32)frequency, now);
+		return QuickTime::kNoErr;
+	}
+
 	if (!handler || handler->mediaType() != kSpriteMediaType)
 		return kBadSelector;
 
