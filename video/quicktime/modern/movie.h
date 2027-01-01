@@ -386,7 +386,7 @@ public:
 	 * the runtime (ModernRuntime::setWiredHost), and the media handlers of the tracks that
 	 * have actions are told to send their events to it.
 	 */
-	void enableWiredActions(bool enable);
+	void enableWiredActions(bool enable) override;
 
 	/**
 	 * The controller that the actions of the movie that control it (the rate, the time, the

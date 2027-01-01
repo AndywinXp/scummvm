@@ -32,6 +32,7 @@
 #include "video/quicktime/modern/transfer.h"
 #include "video/quicktime/modern/vr_support.h"
 #include "video/quicktime/modern/wired.h"
+#include "video/quicktime/modern/wired_actions_track.h"
 #include "video/quicktime/modern/wired_events.h"
 
 namespace QuickTimeModern {
@@ -1808,6 +1809,13 @@ void ModernMovie::setManageCursor(bool manage) {
 	_manageCursor = manage;
 	if (_vr)
 		_vr->setManageCursor(manage);
+
+	// The cursors that the wired actions of the tracks set follow the same rule
+	if (_wired) {
+		WiredActionCursor *cursor = wiredActionCursor(*_wired);
+		if (cursor)
+			cursor->setManaged(manage);
+	}
 }
 
 bool ModernMovie::handleEvent(const Common::Event &event) {
@@ -1846,6 +1854,10 @@ void ModernMovie::enableWiredActions(bool enable) {
 
 	_wired.reset(new WiredEngine(*this, _runtime.wiredHost()));
 	attachWiredSinks(_wired.get());
+
+	WiredActionCursor *cursor = wiredActionCursor(*_wired);
+	if (cursor)
+		cursor->setManaged(_manageCursor);
 
 	// The first node of a QuickTime VR movie was entered before the engine was there
 	if (_vr)

@@ -253,6 +253,15 @@ public:
 	virtual void setManageCursor(bool manage) {}
 
 	/**
+	 * Whether the wired actions of the movie run: the actions that the sprites, the tracks and the
+	 * scripts of a QuickTime VR node carry and that the controller and the events of the host start.
+	 * They are off when the movie is opened; a host that wants them on switches them on before it
+	 * renders or hands events over. The clicks, the pointer and the keys that the host gives to
+	 * handleEvent() reach them first.
+	 */
+	virtual void enableWiredActions(bool enable) {}
+
+	/**
 	 * The player of a QuickTime VR movie: its nodes, its view and its hot spots.
 	 * A movie that holds no QuickTime VR answers 0. The player belongs to the
 	 * movie and goes with it.
