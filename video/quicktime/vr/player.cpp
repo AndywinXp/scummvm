@@ -19,8 +19,16 @@
  *
  */
 
+#include "common/ptr.h"
+
+#include "video/quicktime/display.h"
+#include "video/quicktime/vr/cubic.h"
 #include "video/quicktime/vr/legacy.h"
+#include "video/quicktime/vr/nodes.h"
+#include "video/quicktime/vr/object.h"
+#include "video/quicktime/vr/panorama.h"
 #include "video/quicktime/vr/player.h"
+#include "video/quicktime/vr/player_vr2.h"
 
 namespace QuickTimeVr {
 
@@ -68,9 +76,137 @@ Player *createPlayer(const PlayerOptions &options) {
 	return createLegacyPlayer(options, kind);
 }
 
+namespace {
+
+/**
+ * Makes the three kinds of view and answers what depends on which kind a view
+ * is: the panorama of a cylinder, a cube and an object.
+ */
+class RealViewFactory : public ViewFactory {
+public:
+	RealViewFactory(QuickTime::Version version, TileDecoder &decoder, const Graphics::PixelFormat &format, const Common::Rect &viewRect)
+		: _version(version), _decoder(decoder), _format(format), _viewRect(viewRect), _cube(nullptr) {}
+
+	NodeView *createView(const NodeData &node) override {
+		_cube = nullptr;
+
+		if (node.entry.type == kNodeObject)
+			return new ObjectView(_version, node, node.entry.startTime);
+
+		if (node.panorama.cubic) {
+			Common::ScopedPtr<CubicView> cube(new CubicView(_version, node));
+
+			if (!cube->load(_decoder, _format))
+				return nullptr;
+
+			_cube = cube.get();
+			return cube.release();
+		}
+
+		Common::ScopedPtr<PanoramaView> panorama(new PanoramaView(_version, node));
+		if (!panorama->load(_decoder, _format))
+			return nullptr;
+
+		return panorama.release();
+	}
+
+	float horizontalFieldOfView(NodeView &view) override {
+		if (view.type() != kNodePanorama)
+			return 0.0f;
+
+		// A cube, and the panoramas of the later releases, are as wide as the picture is.
+		if (&view == _cube || _version >= QuickTime::kVersion4_12) {
+			if (_viewRect.height() == 0)
+				return 0.0f;
+
+			return (float)((double)view.viewState().fieldOfView * (double)_viewRect.width() / (double)_viewRect.height());
+		}
+
+		PanoWarpPacket packet;
+		if (!static_cast<PanoramaView &>(view).buildPacket(packet))
+			return 0.0f;
+
+		return (float)((double)packet.halfHorizontalFieldOfView * 2.0);
+	}
+
+	bool previousViewState(NodeView &view, ViewState &state) override {
+		if (view.type() != kNodePanorama || &view == _cube)
+			return false;
+
+		state = static_cast<PanoramaView &>(view).previousViewState();
+		return true;
+	}
+
+	bool objectFrame(NodeView &view, const Common::Rect &box, ObjectFrame &frame) override {
+		if (view.type() != kNodeObject)
+			return false;
+
+		static_cast<ObjectView &>(view).frame(box, frame);
+		return true;
+	}
+
+	void objectCell(NodeView &view, float pan, float tilt, int &row, int &column) override {
+		row = column = 0;
+
+		if (view.type() == kNodeObject)
+			static_cast<ObjectView &>(view).anglesToIndex(pan, tilt, row, column);
+	}
+
+	void objectAngles(NodeView &view, int row, int column, float &pan, float &tilt) override {
+		pan = tilt = 0.0f;
+
+		if (view.type() == kNodeObject)
+			static_cast<ObjectView &>(view).indexToAngles(row, column, pan, tilt);
+	}
+
+private:
+	QuickTime::Version _version;
+	TileDecoder &_decoder;
+	Graphics::PixelFormat _format;
+	Common::Rect _viewRect;
+	const NodeView *_cube;
+};
+
+/**
+ * Where the picture of the movie lies when the host does not say: the size of the
+ * track that the nodes are in.
+ */
+Common::Rect defaultViewRect(const MovieSource &source) {
+	static const QuickTime::OSType kTrackTypes[] = {MKTAG('q', 't', 'v', 'r'), MKTAG('p', 'a', 'n', 'o'), MKTAG('S', 'T', 'p', 'n'), MKTAG('v', 'i', 'd', 'e')};
+
+	for (uint i = 0; i < ARRAYSIZE(kTrackTypes); i++) {
+		const QuickTime::TrackInfo *track = source.findTrack(kTrackTypes[i]);
+
+		if (track && (track->width >> 16) > 0 && (track->height >> 16) > 0)
+			return Common::Rect(0, 0, track->width >> 16, track->height >> 16);
+	}
+
+	return Common::Rect();
+}
+
+} // End of anonymous namespace
+
 Player *createVr2Player(const PlayerOptions &options) {
-	// The player of the second format is the work of the controller package.
-	return nullptr;
+	if (!options.source || !options.tiles || !options.host)
+		return nullptr;
+
+	World *world = World::open(*options.source, options.version);
+	if (!world)
+		return nullptr;
+
+	PlayerOptions made = options;
+	if (made.viewRect.isEmpty())
+		made.viewRect = defaultViewRect(*options.source);
+
+	const QuickTime::DisplayModel fallback = QuickTime::DisplayModel::forDepth(32);
+	const Graphics::PixelFormat format = options.display ? options.display->frameFormat() : fallback.frameFormat();
+	ViewFactory *views = new RealViewFactory(options.version, *options.tiles, format, made.viewRect);
+	Common::ScopedPtr<Vr2Player> player(new Vr2Player(made, new WorldNodes(world), views));
+
+	if (player->start() != kErrNone)
+		return nullptr;
+
+	return player.release();
 }
 
 } // End of namespace QuickTimeVr

@@ -156,12 +156,20 @@ MODULE_OBJS += \
 	quicktime/vr/cubic_math.o \
 	quicktime/vr/cubic_scan.o \
 	quicktime/vr/cubic_span.o \
+	quicktime/vr/cursors.o \
+	quicktime/vr/hotspots.o \
+	quicktime/vr/input.o \
+	quicktime/vr/input_object.o \
 	quicktime/vr/legacy.o \
+	quicktime/vr/nodes.o \
 	quicktime/vr/numerics.o \
 	quicktime/vr/object.o \
 	quicktime/vr/panorama.o \
 	quicktime/vr/panorama_model.o \
 	quicktime/vr/player.o \
+	quicktime/vr/player_events.o \
+	quicktime/vr/player_settings.o \
+	quicktime/vr/player_vr2.o \
 	quicktime/vr/source.o \
 	quicktime/vr/tiles.o \
 	quicktime/vr/warp.o \

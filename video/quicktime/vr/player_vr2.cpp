@@ -1,0 +1,685 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "video/quicktime/vr/numerics.h"
+#include "video/quicktime/vr/player_vr2.h"
+
+namespace QuickTimeVr {
+
+// The default view of a node is shown with all four parts of the view of a link or of a node that is returned to.
+static const uint32 kAllViewParts = 1 | 2 | 4 | 8;
+
+class Vr2Player::Services : public ControlHost, public HotSpotHost {
+public:
+	explicit Services(Vr2Player &player) : _player(player) {}
+
+	NodeView &view() override { return *_player._view; }
+	QuickTime::Version version() const override { return _player._version; }
+	uint32 ticks() const override { return _player._host->ticks(); }
+	uint64 microseconds() const override { return _player._host->microseconds(); }
+	uint32 keyFlags() const override { return _player.keyFlags(); }
+	bool translateKeyHeld() const override { return _player.translateKeyHeld(); }
+	Common::Rect viewRect() const override { return _player._viewRect; }
+	const NodeData &node() const override { return _player._node; }
+
+	float horizontalFieldOfView() override {
+		return _player._views->horizontalFieldOfView(*_player._view);
+	}
+
+	void updateView(ImagingMode mode) override { _player.drawAgain(mode); }
+	void setDrawMode(ImagingMode mode) override { _player._drawMode = mode; }
+	uint32 hotSpotAt(const Common::Point &point) override { return _player.hotSpotAt(point); }
+	bool hotSpotOver(uint32 id) override { return _player._hotSpots.pointerOver(id); }
+	bool hotSpotPressed(uint32 id) override { return _player._hotSpots.pointerPressed(id); }
+	bool hotSpotReleased(uint32 id) override { return _player._hotSpots.pointerReleased(id); }
+	void showCursor(const CursorRef &cursor) override { _player.showCursor(cursor, true); }
+
+	void objectCell(float pan, float tilt, int &row, int &column) override {
+		_player._views->objectCell(*_player._view, pan, tilt, row, column);
+	}
+
+	void objectAngles(int row, int column, float &pan, float &tilt) override {
+		_player._views->objectAngles(*_player._view, row, column, pan, tilt);
+	}
+
+	void setObjectViewState(uint16 state) override { _player._views->setObjectViewState(*_player._view, state); }
+	void stopViewAnimation() override {}
+
+	const HotSpot *findHotSpot(uint32 id) const override {
+		for (uint i = 0; i < _player._node.hotSpots.size(); i++) {
+			if (_player._node.hotSpots[i].id == id)
+				return &_player._node.hotSpots[i];
+		}
+
+		return nullptr;
+	}
+
+	void tellMouseOver(uint32 id, HotSpotEvent event) override { _player._host->mouseOverHotSpot(id, event); }
+	void showStatus(const Common::String &text) override { _player._host->statusText(text); }
+	int32 activate(const HotSpot &hotSpot) override { return _player.activateHotSpot(hotSpot); }
+
+private:
+	Vr2Player &_player;
+};
+
+Vr2Player::Swing::Swing() : done(true), stepIndex(0), stepCount(0) {
+	for (int i = 0; i < 3; i++)
+		start[i] = target[i] = delta[i] = current[i] = stepSize[i] = 0.0f;
+}
+
+Vr2Player::Vr2Player(const PlayerOptions &options, NodeSource *nodes, ViewFactory *views)
+	: _options(options), _version(options.version), _nodes(nodes), _views(views), _host(options.host), _viewRect(options.viewRect),
+	  _services(new Services(*this)), _nodeId(0), _hotSpots(*_services), _units(kUnitsDegrees), _keysEnabled(false), _active(true),
+	  _cursorSettingEnabled(true), _mouseOverTracking(true), _drawMode(kImagingStatic), _redraw(false), _waiting(false), _beforeKnown(false),
+	  _pendingParts(0), _beforeStatus(0), _panoramaPointer(*_services, _panoramaTuning),
+	  _objectPointer(new ObjectPointer(*_services, _objectTuning)), _mouseKnown(false),
+	  _mouseWasOver(false), _overContent(false), _pressed(false), _pressInView(false), _requestedKeyFlags(0), _overlayVisible(false), _transitionEnabled(false),
+	  _transitionStep(0.034906585f), _transitionDirection(-1) {
+	for (int i = 0; i < 3; i++)
+		_pending[i] = 0.0f;
+
+	// What a user starts with: a picture at rest is drawn at 768 and one that is being moved at 256.
+	_imaging[kImagingStatic].quality = 768;
+	_imaging[kImagingMotion].quality = 256;
+	_imagingDefaults[kImagingStatic] = _imaging[kImagingStatic];
+	_imagingDefaults[kImagingMotion] = _imaging[kImagingMotion];
+
+	_panoramaDefaults = _panoramaTuning;
+	_objectDefaults = _objectTuning;
+}
+
+Vr2Player::~Vr2Player() {
+}
+
+MovieFormat Vr2Player::format() const {
+	return _nodes->format();
+}
+
+uint Vr2Player::nodeCount() const {
+	return _nodes->nodeCount();
+}
+
+uint32 Vr2Player::nodeIdAt(uint index) const {
+	return index < _nodes->nodeCount() ? _nodes->nodeAt(index).id : 0;
+}
+
+QuickTime::OSType Vr2Player::nodeType(uint32 id) const {
+	const NodeEntry *entry = _nodes->findNode(id == kNodeIdCurrent ? _nodeId : id);
+	return entry ? entry->type : 0;
+}
+
+bool Vr2Player::worldHas(QuickTime::OSType type) const {
+	for (uint i = 0; i < _nodes->nodeCount(); i++) {
+		if (_nodes->nodeAt(i).type == type)
+			return true;
+	}
+
+	return false;
+}
+
+int32 Vr2Player::start() {
+	return enterNode(kNodeIdDefault, 0, nullptr, false);
+}
+
+int32 Vr2Player::goToNode(uint32 id, uint32 validMask, const ViewState *view) {
+	return enterNode(id, validMask, view, true);
+}
+
+int32 Vr2Player::enterNode(uint32 id, uint32 validMask, const ViewState *view, bool announceLeaving) {
+	const bool goingBack = id == kNodeIdBack;
+	const bool askAfterLookup = _version >= QuickTime::kVersion4_12;
+	ViewSnapshot destination;
+	bool popped = false;
+
+	if (goingBack) {
+		if (_history.empty())
+			return kErrNone;
+
+		_history.pop(destination);
+		popped = true;
+		id = destination.nodeId;
+	}
+
+	// The first releases ask the host before they look for the node, and a refusal is -1; the later ones after, and it is a cancel.
+	if (announceLeaving && !askAfterLookup && !_host->leavingNode(_nodeId, id)) {
+		if (popped)
+			_history.push(destination.nodeId, destination.view);
+
+		return -1;
+	}
+
+	if (id == kNodeIdDefault)
+		id = _nodes->defaultNodeId();
+	else if (id == kNodeIdCurrent)
+		id = _nodeId != 0 ? _nodeId : _nodes->defaultNodeId();
+
+	if (!_nodes->findNode(id))
+		return kErrNodeNotFound;
+
+	if (announceLeaving && askAfterLookup && !_host->leavingNode(_nodeId, id)) {
+		if (popped)
+			_history.push(destination.nodeId, destination.view);
+
+		return kErrUserCanceled;
+	}
+
+	NodeData data;
+	int32 error = _nodes->loadNode(id, data);
+	if (error != kErrNone)
+		return error;
+
+	NodeView *fresh = _views->createView(data);
+	if (!fresh)
+		return kErrBadNodeData;
+
+	const uint32 previousNode = _nodeId;
+
+	// The angles that the host reads while a node is entered are the ones that the view shows, or the ones that it will show; what a panorama
+	// that is left shows is also what the next one continues from when it keeps a part.
+	const ViewState previousView = reportedView();
+	if (_view && isPanorama() && !_waiting) {
+		_pending[0] = previousView.pan;
+		_pending[1] = previousView.tilt;
+		_pending[2] = previousView.fieldOfView;
+		_before = previousView;
+		_beforeStatus = _view->constraintStatus();
+		_beforeKnown = true;
+	}
+
+	_view.reset(fresh);
+	_node = data;
+	_nodeId = id;
+	_view->setViewSize(_viewRect.width(), _viewRect.height());
+
+	setUpWaitingView();
+
+	_drawn = _view->viewState();
+
+	// The imaging settings of the node count from its start, and the new view is given all of them.
+	applyImagingOfWorld();
+	pushImaging(kImagingStatic);
+	pushImaging(kImagingMotion);
+
+	_drawMode = kImagingStatic;
+	_swing.done = true;
+	if (_view->type() == kNodeObject) {
+		// An object that is entered starts from the defaults of its settings, with the turn across the picture that its node names.
+		_objectDefaults.mouseMotionScale = (float)((double)degreesToRadians(_node.object.mouseMotionScale, _version >= QuickTime::kVersion5_02));
+		_objectTuning = _objectDefaults;
+	}
+
+	_objectPointer->refresh();
+
+	if (goingBack) {
+		applyView(kAllViewParts, destination.view);
+	} else {
+		_history.push(previousNode, previousView);
+
+		if (validMask != 0 && view)
+			applyView(validMask, *view);
+	}
+
+	_hotSpots.enables().reset();
+	_overContent = false;
+	_host->enteringNode(id);
+	_host->statusText(Common::String());
+	invalidate();
+	return kErrNone;
+}
+
+// A panorama that is entered starts from the values of its node for the parts that were never set while a node was waiting.
+void Vr2Player::setUpWaitingView() {
+	_waiting = isPanorama();
+
+	if (!_waiting)
+		return;
+
+	const ViewState fresh = _view->viewState();
+
+	if ((_pendingParts & 1) == 0)
+		_pending[0] = fresh.pan;
+
+	if ((_pendingParts & 2) == 0)
+		_pending[1] = fresh.tilt;
+
+	if ((_pendingParts & 4) == 0)
+		_pending[2] = fresh.fieldOfView;
+
+	if (!_beforeKnown)
+		_before = fresh;
+}
+
+// The first draw of a panorama gives its view the values that were kept for it, in the order field of view, tilt, pan.
+void Vr2Player::activate() {
+	if (!_waiting)
+		return;
+
+	_waiting = false;
+	_view->setFieldOfView(_pending[2]);
+	_view->setTilt(_pending[1]);
+	_view->setPan(_pending[0]);
+	invalidate();
+}
+
+// What the host reads: the view, or while a panorama waits what the release answers for it.
+ViewState Vr2Player::reportedView() const {
+	ViewState state = _view ? _view->viewState() : ViewState();
+
+	if (_waiting) {
+		const ViewState &source = _version == QuickTime::kVersion3_0 && _beforeKnown ? _before : state;
+
+		if (_version == QuickTime::kVersion3_0 && _beforeKnown) {
+			state.pan = source.pan;
+			state.tilt = source.tilt;
+			state.fieldOfView = source.fieldOfView;
+		} else {
+			state.pan = _pending[0];
+			state.tilt = _pending[1];
+			state.fieldOfView = _pending[2];
+		}
+	}
+
+	return state;
+}
+
+// Part 0 is the pan, 1 the tilt and 2 the field of view, in radians.
+void Vr2Player::setPart(int part, float radians) {
+	if (_waiting) {
+		_pending[part] = radians;
+		_pendingParts |= 1u << part;
+		return;
+	}
+
+	if (part == 0)
+		_view->setPan(radians);
+	else if (part == 1)
+		_view->setTilt(radians);
+	else
+		_view->setFieldOfView(radians);
+}
+
+int32 Vr2Player::applyView(uint32 validMask, const ViewState &view) {
+	if ((validMask & 4) != 0)
+		setPart(2, view.fieldOfView);
+
+	if ((validMask & 1) != 0)
+		setPart(0, view.pan);
+
+	if ((validMask & 2) != 0)
+		setPart(1, view.tilt);
+
+	if ((validMask & 8) != 0)
+		_view->setViewCenter(view.centerX, view.centerY);
+
+	return kErrNone;
+}
+
+void Vr2Player::applyImagingOfWorld() {
+	for (int mode = kImagingStatic; mode <= kImagingMotion; mode++) {
+		const ImagingSettings &settings = _nodes->imaging((ImagingMode)mode);
+
+		if (!settings.present)
+			continue;
+
+		if ((settings.validFlags & 1) != 0)
+			_imaging[mode].correction = (uint16)settings.correction;
+
+		if ((settings.validFlags & 2) != 0)
+			_imaging[mode].quality = settings.quality;
+
+		if ((settings.validFlags & 4) != 0)
+			_imaging[mode].directDraw = settings.directDraw == 0 ? 1 : 3;
+	}
+}
+
+void Vr2Player::pushImaging(ImagingMode mode) {
+	_view->setImaging(mode, kPropertyCorrection, _imaging[mode].correction);
+	_view->setImaging(mode, kPropertyQuality, _imaging[mode].quality);
+	_view->setImaging(mode, kPropertyDirectDraw, _imaging[mode].directDraw);
+}
+
+void Vr2Player::invalidate() {
+	_redraw = true;
+	_host->viewChanged();
+}
+
+void Vr2Player::drawAgain(ImagingMode mode) {
+	_drawMode = mode;
+	invalidate();
+}
+
+float Vr2Player::toRadians(float value) const {
+	return _units == kUnitsDegrees ? degreesToRadians(value, _version >= QuickTime::kVersion5_02) : value;
+}
+
+float Vr2Player::toUnits(float radians) const {
+	return _units == kUnitsDegrees ? radiansToDegrees(radians, _version >= QuickTime::kVersion5_02) : radians;
+}
+
+bool Vr2Player::convertsKind(ViewKind kind) const {
+	return kind == kViewPan || kind == kViewTilt || kind == kViewFieldOfView;
+}
+
+int32 Vr2Player::setPan(float pan) {
+	if (!_view)
+		return kErrParam;
+
+	if (_waiting) {
+		setPart(0, toRadians(pan));
+		return kErrNone;
+	}
+
+	const int32 error = _view->setPan(toRadians(pan));
+	if (error == kErrNone || error == kErrConstrained)
+		invalidate();
+
+	return error;
+}
+
+int32 Vr2Player::setTilt(float tilt) {
+	if (!_view)
+		return kErrParam;
+
+	if (_waiting) {
+		setPart(1, toRadians(tilt));
+		return kErrNone;
+	}
+
+	const int32 error = _view->setTilt(toRadians(tilt));
+	if (error == kErrNone || error == kErrConstrained)
+		invalidate();
+
+	return error;
+}
+
+int32 Vr2Player::setFieldOfView(float fieldOfView) {
+	if (!_view)
+		return kErrParam;
+
+	if (_waiting) {
+		setPart(2, toRadians(fieldOfView));
+		return kErrNone;
+	}
+
+	const int32 error = _view->setFieldOfView(toRadians(fieldOfView));
+	if (error == kErrNone || error == kErrConstrained)
+		invalidate();
+
+	return error;
+}
+
+int32 Vr2Player::setViewCenter(float x, float y) {
+	if (!_view)
+		return kErrParam;
+
+	const int32 error = _view->setViewCenter(x, y);
+	if (error == kErrNone || error == kErrConstrained)
+		invalidate();
+
+	return error;
+}
+
+float Vr2Player::pan() const {
+	return _view ? toUnits(reportedView().pan) : 0.0f;
+}
+
+float Vr2Player::tilt() const {
+	return _view ? toUnits(reportedView().tilt) : 0.0f;
+}
+
+float Vr2Player::fieldOfView() const {
+	return _view ? toUnits(reportedView().fieldOfView) : 0.0f;
+}
+
+void Vr2Player::getViewCenter(float &x, float &y) const {
+	const ViewState state = _view ? _view->viewState() : ViewState();
+	x = state.centerX;
+	y = state.centerY;
+}
+
+int32 Vr2Player::showDefaultView() {
+	if (!_view)
+		return kErrParam;
+
+	_view->resetToDefaults();
+	invalidate();
+	return isObject() ? (_version == QuickTime::kVersion3_0 ? -50 : 0) : kErrNone;
+}
+
+int32 Vr2Player::getLimits(ViewKind kind, float &minimum, float &maximum) const {
+	if (!_view)
+		return kErrParam;
+
+	if (!convertsKind(kind))
+		return _version >= QuickTime::kVersion4_12 ? -30542 : -50;
+
+	const int32 error = _view->getLimits(kind, minimum, maximum);
+	if (error == kErrNone) {
+		minimum = toUnits(minimum);
+		maximum = toUnits(maximum);
+	}
+
+	return error;
+}
+
+int32 Vr2Player::getConstraints(ViewKind kind, float &minimum, float &maximum) const {
+	if (!_view)
+		return kErrParam;
+
+	if (!convertsKind(kind))
+		return _version >= QuickTime::kVersion4_12 ? -30542 : -50;
+
+	const int32 error = _view->getConstraints(kind, minimum, maximum);
+	if (error == kErrNone) {
+		minimum = toUnits(minimum);
+		maximum = toUnits(maximum);
+	}
+
+	return error;
+}
+
+int32 Vr2Player::setConstraints(ViewKind kind, float minimum, float maximum) {
+	if (!_view)
+		return kErrParam;
+
+	if (!convertsKind(kind))
+		return _version >= QuickTime::kVersion4_12 ? -30542 : -50;
+
+	return _view->setConstraints(kind, toRadians(minimum), toRadians(maximum));
+}
+
+int32 Vr2Player::wrapAndConstrain(ViewKind kind, float value, float &result) const {
+	if (!_view)
+		return kErrParam;
+
+	if (!convertsKind(kind) && kind != kViewCenterH && kind != kViewCenterV)
+		return _version >= QuickTime::kVersion4_12 ? -30542 : -50;
+
+	const bool converts = convertsKind(kind);
+	const int32 error = _view->wrapAndConstrain(kind, converts ? toRadians(value) : value, result);
+
+	if (converts && (error == kErrNone || error == kErrConstrained))
+		result = toUnits(result);
+
+	return error;
+}
+
+uint32 Vr2Player::constraintStatus() const {
+	if (!_view)
+		return 0;
+
+	// A panorama that waits to be set up has no limits of its own to report: the node that was left answers.
+	return _waiting && _beforeKnown ? _beforeStatus : _view->constraintStatus();
+}
+
+int32 Vr2Player::nudge(int direction) {
+	if (!_view)
+		return kErrParam;
+
+	if (isPanorama()) {
+		// A view that is at its limit does not move and that is no error.
+		_panoramaPointer.nudge(direction);
+		return kErrNone;
+	}
+
+	const bool folded = _version >= QuickTime::kVersion5_02;
+	const float angle = degreesToRadians((float)(uint32)direction, folded);
+	const int32 error = _objectPointer->nudge(angle, 1.0f, 0);
+
+	if (error == kErrNone)
+		invalidate();
+
+	return error;
+}
+
+Common::Point Vr2Player::inView(const Common::Point &point) const {
+	return Common::Point(point.x - _viewRect.left, point.y - _viewRect.top);
+}
+
+bool Vr2Player::pointToAngles(const Common::Point &point, float &pan, float &tilt) const {
+	if (!_view || !_view->pointToAngles(inView(point), pan, tilt))
+		return false;
+
+	pan = toUnits(pan);
+	tilt = toUnits(tilt);
+	return true;
+}
+
+bool Vr2Player::anglesToPoint(float pan, float tilt, Common::Point &point) const {
+	Common::Point local;
+
+	if (!_view || !_view->anglesToPoint(toRadians(pan), toRadians(tilt), local))
+		return false;
+
+	point = Common::Point(local.x + _viewRect.left, local.y + _viewRect.top);
+	return true;
+}
+
+uint32 Vr2Player::hotSpotAt(const Common::Point &point) {
+	return _view ? _view->hotSpotAt(inView(point)) : 0;
+}
+
+QuickTime::OSType Vr2Player::hotSpotType(uint32 id) const {
+	return _hotSpots.typeOf(id);
+}
+
+int32 Vr2Player::visibleHotSpots(Common::Array<uint32> &ids) {
+	ids.clear();
+
+	if (!_view)
+		return kErrParam;
+
+	_view->visibleHotSpots(ids);
+	return kErrNone;
+}
+
+int32 Vr2Player::hotSpotRegion(uint32 id, QuickTime::Region &region) {
+	if (!_view)
+		return kErrParam;
+
+	if (!_view->hotSpotRegion(id, region))
+		return kErrBadHotSpot;
+
+	// The region is in the picture of the view; what the host gets is the part of it that is in the picture of the movie.
+	region.offset(_viewRect.left, _viewRect.top);
+	region.intersectRect(_viewRect);
+	return kErrNone;
+}
+
+int32 Vr2Player::enableHotSpot(uint32 kind, uint32 value, bool enable) {
+	if (kind == 0) {
+		// A hot spot with no id is not one: nothing is switched.
+		if (value == 0)
+			return kErrNone;
+
+		_hotSpots.enables().set(kind, value, _hotSpots.typeOf(value), enable);
+	} else {
+		_hotSpots.enables().set(kind, value, 0, enable);
+	}
+
+	return kErrNone;
+}
+
+int32 Vr2Player::activateHotSpot(const HotSpot &hotSpot) {
+	const QuickTime::OSType type = hotSpot.type;
+
+	if (type == kHotSpotLink) {
+		LinkTarget link = hotSpot.link;
+		uint32 mask = link.validMask;
+		ViewState target;
+
+		// A link without a field of view of its own keeps the one that the view has.
+		if (link.fieldOfView == 0.0f) {
+			link.fieldOfView = _view ? reportedView().fieldOfView : 0.0f;
+			mask |= 4;
+		}
+
+		target.pan = link.pan;
+		target.tilt = link.tilt;
+		target.fieldOfView = link.fieldOfView;
+		target.centerX = link.centerX;
+		target.centerY = link.centerY;
+		return enterNode(link.nodeId, mask, &target, true);
+	}
+
+	if (type == kHotSpotUrl) {
+		const Common::String url = hotSpot.url;
+		_host->openUrl(url);
+	}
+
+	return kErrNone;
+}
+
+int32 Vr2Player::triggerHotSpot(uint32 id) {
+	const HotSpot *found = _services->findHotSpot(id);
+	if (!found)
+		return kErrBadHotSpot;
+
+	// A hot spot is a part of the node that may be replaced by the call, so the call gets a copy.
+	const HotSpot hotSpot = *found;
+	return activateHotSpot(hotSpot);
+}
+
+bool Vr2Player::needsDraw() const {
+	return _view && (_redraw || _view->needsDraw());
+}
+
+bool Vr2Player::draw(Graphics::ManagedSurface &target) {
+	activate();
+
+	if (!_view || !_view->drawsItself())
+		return false;
+
+	const bool drawn = _view->draw(target, _viewRect, _drawMode);
+
+	if (drawn) {
+		_redraw = false;
+		_drawn = _view->viewState();
+	}
+
+	return drawn;
+}
+
+bool Vr2Player::objectFrame(ObjectFrame &frame) const {
+	return _view && isObject() && _views->objectFrame(*_view, _viewRect, frame);
+}
+
+} // End of namespace QuickTimeVr

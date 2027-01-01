@@ -65,6 +65,12 @@ enum NudgeDirection {
 	kNudgeDown = 270
 };
 
+/** The properties of the swing of a panorama. */
+enum TransitionProperty {
+	kTransitionSpeed = 1,
+	kTransitionDirection = 2
+};
+
 /**
  * A cursor of the original, by the id that its resource had; the glue looks it
  * up in the resource pack and shows it.
@@ -311,6 +317,55 @@ public:
 	 */
 	virtual int32 setInteractionProperty(uint32 property, double value) = 0;
 	virtual int32 getInteractionProperty(uint32 property, double &value) const = 0;
+
+	/**
+	 * Tell the player whether its movie has the focus of the user. The cursor of
+	 * some releases changes only while it has; a player is active when it is
+	 * made.
+	 */
+	virtual void setActive(bool active) {}
+	//@}
+
+	/** @name Transitions and the view by number */
+	//@{
+	/**
+	 * Switch the swing of a panorama on or off. With the swing on, a view that
+	 * update() brings about is reached by turning through the views in between,
+	 * one step at every idle, instead of at once.
+	 */
+	virtual int32 enableTransition(bool enable) { return kErrUnimplemented; }
+
+	/**
+	 * @param property  A TransitionProperty.
+	 * @param value     The speed, 1 to 10; or the direction, 0 or 180 for the way
+	 *                  that the swing turns, and -1 for the shorter one.
+	 */
+	virtual int32 setTransitionProperty(uint32 property, int32 value) { return kErrUnimplemented; }
+
+	/**
+	 * Set a parameter of the view by its number (QuickTime 5.02 and later).
+	 *
+	 * The angles are in radians, as the call of the original takes them.
+	 *
+	 * @param parameter  A ViewParameter.
+	 * @param x          The value; for the centre its first coordinate; for the
+	 *                   hot spots, 0 hides them and anything else shows them.
+	 * @param y          The second coordinate of the centre.
+	 * @param flags      ViewParameterFlags.
+	 */
+	virtual int32 setViewParameter(uint32 parameter, float x, float y, uint32 flags) { return kErrUnimplemented; }
+
+	/**
+	 * Read a parameter of the view by its number.
+	 *
+	 * @param parameter  A ViewParameter.
+	 * @param flags      What is asked for, as for setViewParameter().
+	 * @param x          Receives the value.
+	 * @param y          Receives the second coordinate of the centre.
+	 * @param flagsOut   Receives what the answer is: 0, or kParameterUserPreference
+	 *                   for a value that the user's choice stands for.
+	 */
+	virtual int32 getViewParameter(uint32 parameter, uint32 flags, float &x, float &y, uint32 &flagsOut) { return kErrUnimplemented; }
 	//@}
 };
 
