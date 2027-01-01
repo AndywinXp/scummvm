@@ -41,6 +41,9 @@ namespace QuickTimeModern {
 
 class MediaHandler;
 class SoundOutput;
+class WiredEventSink;
+struct WiredActionList;
+struct WiredEvent;
 
 /**
  * The type of the media handler components ('mhlr'); the subtype is the media
@@ -500,6 +503,46 @@ public:
 	 * (HasCharacteristic).
 	 */
 	virtual bool hasCharacteristic(QuickTime::OSType characteristic) const { return false; }
+
+	/**
+	 * Where the handler sends the events of its objects that can have wired actions
+	 * (MediaSetActionsCallback). The sink is not owned and stays until it is replaced
+	 * by another or by 0, which takes it away.
+	 */
+	virtual void setWiredSink(WiredEventSink *sink) {}
+
+	/**
+	 * The actions that an event has for an object of the track
+	 * (MediaGetActionsForQTEvent).
+	 *
+	 * @param event       The event.
+	 * @param objectId    The object the event is for: the sprite of a sprite track.
+	 * @param list        Receives the list of actions: the container and the atom whose
+	 *                    children are the actions of the event.
+	 * @param notHandled  Receives whether the track does not take the event at all, which is
+	 *                    different from taking it and having no actions.
+	 * @return 0 or an error
+	 */
+	virtual QuickTime::ComponentResult actionsForEvent(const WiredEvent &event, int32 objectId, WiredActionList &list, bool &notHandled) { return QuickTime::kNoErr; }
+
+	/**
+	 * Which object of the track is under a point (the hit test of wired actions).
+	 *
+	 * @param where     The point in the coordinates of the movie.
+	 * @param flags     The flags of the event.
+	 * @param objectId  Receives the object, the sprite of a sprite track.
+	 * @return whether an object is there
+	 */
+	virtual bool hitTestTarget(const Common::Point &where, uint32 flags, int32 &objectId) { return false; }
+
+	/** Whether a point is on a given object of the track. */
+	virtual bool hitTestObject(int32 objectId, const Common::Point &where, uint32 flags) { return false; }
+
+	/**
+	 * Run the actions that the handler queued while it worked (MediaDoIdleActions): the movie
+	 * calls it for the tracks that said at their task that they have some.
+	 */
+	virtual QuickTime::ComponentResult doIdleActions() { return QuickTime::kNoErr; }
 
 	/** A status for GetMovieStatus: 0 when all is well. */
 	virtual int32 status() const { return QuickTime::kNoErr; }

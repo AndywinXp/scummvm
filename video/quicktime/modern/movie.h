@@ -36,6 +36,7 @@ namespace QuickTimeModern {
 
 class ModernRuntime;
 class VrSupport;
+class WiredEngine;
 
 /**
  * The play hints of SetMoviePlayHints (Movies.h of the SDK); the movie hands
@@ -368,6 +369,18 @@ public:
 	 */
 	QuickTimeVr::Player *vr() override;
 
+	/**
+	 * The engine that runs the wired actions of the movie, 0 when the movie does not
+	 * run any.
+	 */
+	WiredEngine *wired() const { return _wired.get(); }
+
+	/**
+	 * Make the engine of the wired actions, or take it away. A movie has none until the
+	 * host asks for one.
+	 */
+	void enableWiredActions(bool enable);
+
 	// The toolbox calls beyond the Movie interface
 
 	const QuickTime::MovieInfo &info() const { return *_info; }
@@ -570,6 +583,7 @@ private:
 	bool _popupInSurface;                      // The controller draws the slider of the volume into the picture.
 	StandardController *_standardController;   // The controller when it is the standard one, otherwise 0.
 	Common::ScopedPtr<VrSupport> _vr;          // What a QuickTime VR movie adds to the movie: the player and its glue.
+	Common::ScopedPtr<WiredEngine> _wired;     // Runs the wired actions; 0 until they are enabled.
 	Common::Array<ModernTrack *> _tracks;      // Owned, in file order.
 	Common::Array<ModernTrack *> _activeTracks; // Not owned, back to front.
 	MovieAudio _audio;

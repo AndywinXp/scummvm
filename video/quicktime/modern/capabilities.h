@@ -45,7 +45,10 @@ enum Capability {
 	kCapMpegMedia = 1 << 4,           // The MPEG media handler and its importer (5.02).
 	kCapSvq3Codec = 1 << 5,           // The Sorenson Video 3 decompressor (5.02).
 	kCapCubicVr = 1 << 6,             // Cubic QuickTime VR panoramas (5.02).
-	kCapWiredActions = 1 << 7,        // Movie actions and the idle actions of the media (4.1.2).
+	// The 4.1.2 overlay of wired actions: the idle actions that the media queue and the movie task run, the key, move and
+	// load events, and the 25 actions that 3.0 does not have. The engine of wired actions is in 3.0 too, so this bit does
+	// not say whether a movie has it.
+	kCapWiredActions = 1 << 7,
 	kCapAviImport = 1 << 8,           // The importer that opens AVI files (4.1.2); 3.0 refuses them.
 	kCapIndeo3Codec = 1 << 9          // The Indeo 3 decompressor (4.1.2); 3.0 has none.
 };

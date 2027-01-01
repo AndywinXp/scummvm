@@ -31,6 +31,7 @@
 #include "video/quicktime/modern/runtime.h"
 #include "video/quicktime/modern/transfer.h"
 #include "video/quicktime/modern/vr_support.h"
+#include "video/quicktime/modern/wired.h"
 
 namespace QuickTimeModern {
 
@@ -75,6 +76,9 @@ ModernMovie::ModernMovie(ModernRuntime &runtime, const Common::SharedPtr<MovieIn
 }
 
 ModernMovie::~ModernMovie() {
+	// The actions go first: they act on the controller, the player and the tracks
+	_wired.reset();
+
 	// The player and what it reads go before the tracks that it reads from
 	_controller.reset();
 	_standardController = nullptr;
@@ -1740,6 +1744,16 @@ QuickTimeVr::Player *ModernMovie::vr() {
 		_vr->attach();
 
 	return _vr ? _vr->player() : nullptr;
+}
+
+void ModernMovie::enableWiredActions(bool enable) {
+	if (!enable) {
+		_wired.reset();
+		return;
+	}
+
+	if (!_wired)
+		_wired.reset(new WiredEngine(*this, nullptr));
 }
 
 } // End of namespace QuickTimeModern

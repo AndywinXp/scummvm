@@ -23,11 +23,13 @@
 #define VIDEO_QUICKTIME_MODERN_SPRITE_H
 
 #include "common/array.h"
+#include "common/hashmap.h"
 #include "common/ptr.h"
 
 #include "video/quicktime/modern/media.h"
 #include "video/quicktime/common/atom_container.h"
 #include "video/quicktime/modern/sprite_world.h"
+#include "video/quicktime/modern/wired.h"
 
 namespace QuickTimeModern {
 
@@ -316,6 +318,8 @@ private:
 	Common::ScopedPtr<SpriteWorld> _world;
 	Common::Point _origin;            // Where the picture of the world starts in the movie, for a track whose sprites follow its matrix.
 	QuickTime::Matrix _builtWith;     // The matrix of the track that the world was made for.
+	Common::Array<WiredQueuedEvent> _events;           // The events that wait for the idle actions of the movie, in the order they came.
+	Common::HashMap<int32, WiredValue> _variables;     // The variables of the sprites of the track, by the id of the variable.
 
 	QuickTime::ComponentResult serviceSample(QuickTime::TimeValue mediaTime);
 	QuickTime::ComponentResult readSample(uint32 sample, Common::Array<byte> &bytes);
