@@ -33,7 +33,7 @@ namespace QuickTimeModern {
 
 using namespace QuickTime;
 
-Layer::Layer(const Common::Rect &bounds, const Graphics::PixelFormat &format) : _bounds(bounds), _seed(0) {
+Layer::Layer(const Common::Rect &bounds, const Graphics::PixelFormat &format) : _bounds(bounds), _seed(0), _displayOrder(false) {
 	if (!bounds.isEmpty())
 		_surface.create(bounds.width(), bounds.height(), format);
 
@@ -225,6 +225,7 @@ void Compositor::drawThrough(const Layer &source, const Common::Rect &sourceRect
 	options.path = path;
 	options.smoothDouble = path == kPathImageCodec;
 	options.raster = matte != nullptr;
+	options.displayOrder = path == kPathImageCodec && source.isDisplayOrder();
 
 	if (clip) {
 		clipped = *clip;

@@ -21,6 +21,7 @@
 
 #include <cxxtest/TestSuite.h>
 
+#include "video/quicktime/common/matrix.h"
 #include "video/quicktime/modern/indexed_tables.h"
 #include "video/quicktime/modern/transfer.h"
 
@@ -411,6 +412,81 @@ public:
 		*(uint16 *)source.getBasePtr(0, 0) = (0 << 10) | (2 << 5) | 31;
 		TS_ASSERT_EQUALS(drawIndexedPixel(source, 2, QuickTimeModern::kModeSrcCopy, 0), 2);
 		source.free();
+	}
+
+	// A diamond of 32 pixels (white edge, green inside) turned by 45 degrees and drawn through the
+	// matte of the pixels that its data writes: what the original shows at the left and at the
+	// bottom of the square that comes out is the black of the pixels that the data does not write,
+	// where the turned matte reaches them, and nothing at the top and at the right.
+	void test_a_turned_picture_shows_the_pixels_that_its_matte_reaches_outside_the_ones_that_are_written() {
+		using namespace QuickTimeModern;
+		Graphics::Surface source;
+		Graphics::Surface target;
+		source.create(32, 32, format32());
+		target.create(160, 120, format32());
+		target.fillRect(Common::Rect(160, 120), 0xFF0000FFu);
+
+		Matte matte;
+		matte.bounds = Common::Rect(32, 32);
+		matte.alpha.resize(32 * 32);
+
+		for (int y = 0; y < 32; y++) {
+			for (int x = 0; x < 32; x++) {
+				const double d = (x + 0.5 > 16 ? x + 0.5 - 16 : 16 - x - 0.5) + (y + 0.5 > 16 ? y + 0.5 - 16 : 16 - y - 0.5);
+				const bool written = d <= 16;
+				matte.alpha[(uint)(y * 32 + x)] = written ? 255 : 0;
+				*(uint32 *)source.getBasePtr(x, y) = !written ? 0xFF000000u : (d > 13 ? 0xFFFFFFFFu : 0xFF40FF40u);
+			}
+		}
+
+		QuickTime::Matrix matrix;
+		QuickTime::matrixIdentity(matrix);
+		matrix.m[0][0] = matrix.m[0][1] = (QuickTime::Fixed)(0.7071 * 65536);
+		matrix.m[1][1] = (QuickTime::Fixed)(0.7071 * 65536);
+		matrix.m[1][0] = (QuickTime::Fixed)(-0.7071 * 65536);
+		matrix.m[2][0] = 50 << 16;
+		matrix.m[2][1] = 70 << 16;
+
+		TransferOptions options;
+		options.matte = &matte;
+		options.raster = true;
+		transferWarp(TransferSource(source), Common::Rect(32, 32), matrix, TransferTarget(target), options, QuickTime::kVersion3_0);
+
+		TS_ASSERT_EQUALS(*(uint32 *)target.getBasePtr(38, 83), 0xFF000000u);
+		TS_ASSERT_EQUALS(*(uint32 *)target.getBasePtr(39, 83), 0xFFFFFFFFu);
+		TS_ASSERT_EQUALS(*(uint32 *)target.getBasePtr(38, 90), 0xFF000000u);
+		TS_ASSERT_EQUALS(*(uint32 *)target.getBasePtr(40, 105), 0xFF000000u);
+		TS_ASSERT_EQUALS(*(uint32 *)target.getBasePtr(41, 81), 0xFF0000FFu);
+		TS_ASSERT_EQUALS(*(uint32 *)target.getBasePtr(62, 84), 0xFF0000FFu);
+		TS_ASSERT_EQUALS(*(uint32 *)target.getBasePtr(45, 90), 0xFF40FF40u);
+
+		source.free();
+		target.free();
+	}
+
+	// 4.1.2 draws the picture of a sprite world, which is in the order of the display, with a converter that takes the inverse alpha off the blue, green and
+	// red bytes in one subtraction: the blue of 0x40 and the alpha of 1 borrow from the green and the red
+	void test_a_picture_in_the_order_of_the_display_borrows_between_its_channels_in_premultiplied_white() {
+		using namespace QuickTimeModern;
+		Graphics::Surface from, to;
+		from.create(1, 1, format32());
+		to.create(1, 1, format32());
+		*(uint32 *)from.getBasePtr(0, 0) = 0x01FFC040u;
+		*(uint32 *)to.getBasePtr(0, 0) = 0x000060C0u;
+
+		TransferOptions options;
+		options.mode.mode = kModePreWhiteAlpha;
+		options.displayOrder = true;
+		transferRect(TransferSource(from), Common::Rect(1, 1), TransferTarget(to), Common::Rect(1, 1), options, QuickTime::kVersion4_12);
+		TS_ASSERT_EQUALS(*(uint32 *)to.getBasePtr(0, 0) & 0xFFFFFF, 0x012201u);
+
+		*(uint32 *)to.getBasePtr(0, 0) = 0x000060C0u;
+		options.displayOrder = false;
+		transferRect(TransferSource(from), Common::Rect(1, 1), TransferTarget(to), Common::Rect(1, 1), options, QuickTime::kVersion4_12);
+		TS_ASSERT_DIFFERS(*(uint32 *)to.getBasePtr(0, 0) & 0xFFFFFF, 0x012201u);
+
+		from.free();
+		to.free();
 	}
 
 	void test_a_gray_palette_goes_from_white_to_black() {

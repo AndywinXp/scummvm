@@ -237,7 +237,7 @@ public:
 	DirectPainter(const Graphics::PixelFormat &format, const GraphicsMode &mode, const SourcePlane &source, int width, Version version,
 			bool resampled = false, bool raster = false) : _format(format),
 			_bytes(format.bytesPerPixel), _family(transferFamily(mode)), _mode(mode.mode & ~kModeDitherCopy), _source(source),
-			_version(version), _reverse(true), _raster(raster) {
+			_version(version), _reverse(true), _raster(raster), _displayOrder(false), _plain32(false) {
 		_bits[0] = 8 - format.rLoss;
 		_bits[1] = 8 - format.gLoss;
 		_bits[2] = 8 - format.bLoss;
@@ -325,6 +325,15 @@ public:
 		}
 	}
 
+	// The picture is in the order of the display: the premultiplied alpha modes of 4.1.2 take the
+	// inverse alpha off the blue, green and red bytes of the word, not off the ones of a picture
+	// that starts with alpha.
+	void setDisplayOrder(bool displayOrder) { _displayOrder = displayOrder; }
+
+	// The target is a picture of the plain 32 bit format, whose converters (4.1.2 and later) take the
+	// pixel as a word with alpha in the low byte and leave that byte zero.
+	void setPlain32(bool plain32) { _plain32 = plain32; }
+
 	// Whether the painter copies a colour as it is: no mode, no dither, no diffused error.
 	bool copiesPlain() const { return _family == kFamilyCopy && !_diffuse && !_dither; }
 
@@ -355,6 +364,8 @@ private:
 	bool _diffuse;
 	bool _reverse;
 	bool _raster;
+	bool _displayOrder;
+	bool _plain32;
 	Common::Array<int> _errorRight;
 	Common::Array<int> _errorDown;
 	uint32 _weight[3];
@@ -473,8 +484,9 @@ private:
 				same = false;
 
 			// The key is compared with the whole word of the source, whose alpha byte is part of
-			// it: a pixel with an alpha is never the key.
-			if (_source.hasAlphaChannel() && c.alpha != 0 && _bits[0] == 8)
+			// it: a pixel with an alpha is never the key. The converter of two pictures of the plain
+			// 32 bit format compares the colour alone.
+			if (_source.hasAlphaChannel() && c.alpha != 0 && _bits[0] == 8 && !_plain32)
 				same = false;
 
 			// QuickDraw writes back the pixel that it does not draw
@@ -575,6 +587,11 @@ private:
 		if (alpha == 0)
 			return;
 
+		if (_plain32 && _version >= kVersion4_12 && _bytes == 4 && _mode != kModeComposition) {
+			blendPlain32(pixel, c, old);
+			return;
+		}
+
 		if (alpha == 255) {
 			writePixel(pixel, _bytes, _version >= kVersion4_12 ? _format.ARGBToColor(255, (byte)c.red, (byte)c.green, (byte)c.blue) :
 				storeColor(c.red, c.green, c.blue, 255));
@@ -609,6 +626,39 @@ private:
 		}
 
 		writeColor(pixel, out);
+	}
+
+	// The converters of the plain 32 bit format: the word has alpha in the low byte and then red, green and
+	// blue, the premultiplied modes take the inverse alpha off the three colour bytes in one modular
+	// subtraction and add the weighted destination in one sum, so a carry reaches the next byte, and the
+	// low byte of the result is zero.
+	void blendPlain32(byte *pixel, const Color &c, uint32 old) const {
+		const uint32 source = (uint32)c.alpha | ((uint32)c.red << 8) | ((uint32)c.green << 16) | ((uint32)c.blue << 24);
+		byte oa, dr, dg, db;
+		_format.colorToARGB(old, oa, dr, dg, db);
+		uint32 word;
+
+		if (c.alpha == 255) {
+			word = source & 0xFFFFFF00u;
+		} else {
+			const int inverse = 255 - c.alpha;
+
+			if (_mode == kModeStraightAlpha) {
+				word = ((uint32)roundedBlend(c.alpha, c.red, dr) << 8) | ((uint32)roundedBlend(c.alpha, c.green, dg) << 16) |
+					((uint32)roundedBlend(c.alpha, c.blue, db) << 24);
+			} else {
+				const uint32 destination = (uint32)oa | ((uint32)dr << 8) | ((uint32)dg << 16) | ((uint32)db << 24);
+				uint32 term = 0;
+
+				for (int shift = 0; shift < 32; shift += 8)
+					term |= roundedScale((uint32)inverse, (destination >> shift) & 0xFF) << shift;
+
+				const uint32 base = _mode == kModePreWhiteAlpha ? source - (uint32)inverse * 0x01010100u : source;
+				word = (base + term) & 0xFFFFFF00u;
+			}
+		}
+
+		writePixel(pixel, _bytes, ((word & 0xFF) << 24) | (((word >> 8) & 0xFF) << 16) | (((word >> 16) & 0xFF) << 8) | (word >> 24));
 	}
 
 	// 4.1.2 reads the green of a 16 bit destination through a sign extended load of the word that
@@ -668,6 +718,15 @@ private:
 
 			break;
 		case kModePreWhiteAlpha: {
+			if (_displayOrder) {
+				const uint32 word = ((uint32)c.alpha << 24) | ((uint32)c.red << 16) | ((uint32)c.green << 8) | (uint32)c.blue;
+				const uint32 reduced = word - (uint32)inverse * 0x010101u;
+				out[0] = (((reduced >> 16) & 0xFF) + roundedScale((uint32)inverse, (uint32)dest[0])) & 0xFF;
+				out[1] = (((reduced >> 8) & 0xFF) + roundedScale((uint32)inverse, (uint32)dest[1])) & 0xFF;
+				out[2] = ((reduced & 0xFF) + roundedScale((uint32)inverse, (uint32)dest[2])) & 0xFF;
+				break;
+			}
+
 			uint32 word = (uint32)c.alpha | ((uint32)c.red << 8) | ((uint32)c.green << 16) | ((uint32)c.blue << 24);
 			uint32 reduced = word - (uint32)inverse * 0x01010100u;
 			out[0] = (((reduced >> 8) & 0xFF) + roundedScale((uint32)inverse, (uint32)dest[0])) & 0xFF;
@@ -705,7 +764,7 @@ private:
 			term |= roundedScale((uint32)inverse, (destinationWord >> shift) & 0xFF) << shift;
 
 		if (_mode == kModePreWhiteAlpha)
-			reversed -= (uint32)inverse * 0x01010100u;
+			reversed -= (uint32)inverse * (_displayOrder ? 0x010101u : 0x01010100u);
 
 		uint32 sum = (reversed + term) & 0xFFFFFF;
 		out[0] = (sum >> 16) & 0xFF;
@@ -942,6 +1001,10 @@ public:
 	// Whether the picture is copied by the stretch of QuickDraw and not by a converter.
 	virtual bool resamples() const { return false; }
 
+	// Whether the converter that does the copy is the one for a flip or a turn, which counts the
+	// rows and the columns of its dither down from the size of the picture.
+	virtual bool dithersDown() const { return false; }
+
 	// The colour of a pixel of the target: the one of its source pixel, or a mean of several for
 	// the samplers that smooth.
 	virtual Color mix(const SourcePlane &plane, int x, int y) const {
@@ -1140,6 +1203,8 @@ public:
 	}
 
 	bool span(int y, int &left, int &right) const override { return _outline.span(y, left, right); }
+
+	bool dithersDown() const override { return true; }
 
 	// the pattern of the dither goes by the pixels that the row has converted so far, which are the
 	// ones of its span
@@ -1379,6 +1444,8 @@ public:
 		right = _destination.right;
 		return y >= _destination.top && y < _destination.bottom;
 	}
+
+	bool dithersDown() const override { return true; }
 
 	// the pattern of the dither is walked by the pixels that are fetched from the source: every
 	// pixel when the steps are a pixel or more
@@ -1890,7 +1957,7 @@ private:
 // entries of a cell of 2 by 2 pixels (or four samples for the pictures that have 8 bits per
 // channel), and the position of the pixel in its row and column says which of them.
 byte ditheredEntry(const IndexedDevice &device, const SourcePlane &plane, const Sampler &sampler, const Color &c, int column, int row, int width, int height,
-		int wholeGroups, bool alphaMixed) {
+		int wholeGroups, bool alphaMixed, bool maskedConverter) {
 	const byte r = (byte)c.red, g = (byte)c.green, b = (byte)c.blue;
 
 	// a picture whose alpha channel was mixed with the colours of the device is dithered as one that has none
@@ -1898,6 +1965,14 @@ byte ditheredEntry(const IndexedDevice &device, const SourcePlane &plane, const 
 		// a 32 bit source and a 16 bit one take two of the four entries of a cell: the row says
 		// which pair, the column which of the two
 		uint32 entry = device.ditherLookup()[IndexedDevice::cell(r, g, b)];
+
+		// the converters of a flip and of a turn count the rows and the columns down
+		if (sampler.dithersDown() && plane.hasAlphaChannel())
+			return (byte)(entry >> (((height - row) & 1 ? 0 : 16) + ((width - column) & 1 ? 8 : 0)));
+
+		// the converter that draws through a mask counts the columns down from the width, and the rows up from the first one
+		if (maskedConverter)
+			return (byte)(entry >> (((row & 1) ? 16 : 0) + (((width - column) & 1) ? 8 : 0)));
 
 		if (sampler.countsRowsDown()) {
 			// the converters that stretch: the pixels of 32 bits go by the number of pixels that
@@ -2121,7 +2196,8 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 			} else if (!dither) {
 				index = paletteSource ? device.quantizeEntry(r, g, b) : device.plain(r, g, b);
 			} else {
-				index = ditheredEntry(device, plane, sampler, c, column, row, width, area.height(), wholeGroups, family == kFamilyAlpha && number != kModeStraightAlphaBlend);
+				index = ditheredEntry(device, plane, sampler, c, column, row, width, area.height(), wholeGroups, family == kFamilyAlpha && number != kModeStraightAlphaBlend,
+					options.maskedDither);
 			}
 
 			*pixel = index;
@@ -2243,6 +2319,8 @@ void drawSampled(const TransferSource &source, const TransferTarget &target, con
 	// 4.1.2 has no converter for the pictures of 1, 2 and 4 bits
 	const bool raster = sampler.resamples() || options.diffuse || options.raster || (version >= kVersion4_12 && source.isIndexed() && source.depth < 8);
 	DirectPainter painter(out.format, painted, plane, area.width(), version, sampler.resamples() || options.diffuse, raster);
+	painter.setDisplayOrder(options.displayOrder);
+	painter.setPlain32(options.plain32Target);
 	MatteMask mask(options.matte, options.matteOffset, destination, sampler);
 
 	// A stretch that QuickDraw makes to a device of 16 bits is written by words
@@ -2362,6 +2440,127 @@ bool canDouble(const Matrix &matrix, const TransferSource &source, const Transfe
 	return bytes == 2 || bytes == 4;
 }
 
+// The pixels of the destination that the matte of a turned or skewed picture lets through. The
+// pixels that the matte shows are a region of the source; every pixel of the box that the turned
+// region covers looks up the source pixel that the inverse matrix gives for it, one sample at the
+// corner of the pixel plus the fraction by which the box starts inside it, and is shown when that
+// pixel is in the region. A sample that falls outside the box of the region shows nothing, and the
+// last column and the last row of the box, which the whole numbers of the box leave out, show
+// nothing either.
+void turnedMatteRegion(const Matrix &matrix, const Common::Rect &sourceRect, const Matte &matte, const Common::Point &offset, Region &shown) {
+	shown.clear();
+
+	Common::Rect box;
+	bool any = false;
+
+	for (int y = sourceRect.top; y < sourceRect.bottom; y++) {
+		for (int x = sourceRect.left; x < sourceRect.right; x++) {
+			if (matteAlpha(&matte, x + offset.x, y + offset.y) == 0)
+				continue;
+
+			if (!any) {
+				box = Common::Rect(x, y, x + 1, y + 1);
+				any = true;
+			} else {
+				box.extend(Common::Rect(x, y, x + 1, y + 1));
+			}
+		}
+	}
+
+	if (!any)
+		return;
+
+	Fixed corners[4][2] = {{(Fixed)((uint32)box.left << 16), (Fixed)((uint32)box.top << 16)},
+		{(Fixed)((uint32)box.right << 16), (Fixed)((uint32)box.top << 16)},
+		{(Fixed)((uint32)box.left << 16), (Fixed)((uint32)box.bottom << 16)},
+		{(Fixed)((uint32)box.right << 16), (Fixed)((uint32)box.bottom << 16)}};
+
+	for (int i = 0; i < 4; i++)
+		transformPoints(matrix, corners[i], 1);
+
+	Fixed minX = corners[0][0], maxX = corners[0][0], minY = corners[0][1], maxY = corners[0][1];
+
+	for (int i = 1; i < 4; i++) {
+		minX = MIN(minX, corners[i][0]);
+		maxX = MAX(maxX, corners[i][0]);
+		minY = MIN(minY, corners[i][1]);
+		maxY = MAX(maxY, corners[i][1]);
+	}
+
+	const Common::Rect bounds((int16)(minX >> 16), (int16)(minY >> 16), (int16)(maxX >> 16), (int16)(maxY >> 16));
+
+	if (bounds.width() <= 0 || bounds.height() <= 0)
+		return;
+
+	const Fixed fractionX = (Fixed)((uint32)minX - ((uint32)bounds.left << 16));
+	const Fixed fractionY = (Fixed)((uint32)minY - ((uint32)bounds.top << 16));
+
+	// The map from the corner of the box in the destination to the corner of the box in the source
+	Matrix local = matrix;
+	matrixTranslate(local, (Fixed)(0u - ((uint32)bounds.left << 16)), (Fixed)(0u - ((uint32)bounds.top << 16)));
+
+	Matrix inverse;
+	matrixInverse(local, inverse);
+	matrixTranslate(inverse, (Fixed)(0u - ((uint32)box.left << 16)), (Fixed)(0u - ((uint32)box.top << 16)));
+
+	const Fixed columnX = inverse.m[0][0];
+	const Fixed columnY = inverse.m[0][1];
+	const Fixed rowX = inverse.m[1][0];
+	const Fixed rowY = inverse.m[1][1];
+	const Fixed columnW = (Fixed)(((int32)inverse.m[0][2] + 0x2000) >> 14);
+	const Fixed rowW = (Fixed)(((int32)inverse.m[1][2] + 0x2000) >> 14);
+	Fixed startX = fixMul(rowX, fractionY) + fixMul(columnX, fractionX) + inverse.m[2][0];
+	Fixed startY = fixMul(rowY, fractionY) + fixMul(columnY, fractionX) + inverse.m[2][1];
+	Fixed startW = fixMul(rowW, fractionY) + fixMul(columnW, fractionX) + (Fixed)(((int32)inverse.m[2][2] + 0x2000) >> 14);
+
+	// A step of a whole pixel backwards starts one pixel earlier
+	if (rowY < 0 || columnY < 0)
+		startY += MIN(rowY, columnY);
+
+	if (columnX < 0 || rowX < 0)
+		startX += MIN(columnX, rowX);
+
+	const Common::Rect local0(0, 0, box.width(), box.height());
+
+	for (int y = bounds.top; y < bounds.bottom; y++) {
+		Fixed accumulatedX = startX, accumulatedY = startY, divisor = startW;
+		int runStart = -1;
+
+		for (int x = bounds.left; x < bounds.right; x++) {
+			Fixed mappedX = accumulatedX, mappedY = accumulatedY;
+
+			if (divisor != 0x10000) {
+				mappedX = fixDiv(mappedX, divisor);
+				mappedY = fixDiv(mappedY, divisor);
+			}
+
+			const int sourceX = (int16)(mappedX >> 16);
+			const int sourceY = (int16)(mappedY >> 16);
+			const bool inside = local0.contains(sourceX, sourceY) &&
+				matteAlpha(&matte, box.left + sourceX + offset.x, box.top + sourceY + offset.y) != 0;
+
+			if (inside && runStart < 0)
+				runStart = x;
+
+			if (!inside && runStart >= 0) {
+				shown.unionRect(Common::Rect(runStart, y, x, y + 1));
+				runStart = -1;
+			}
+
+			accumulatedX += columnX;
+			accumulatedY += columnY;
+			divisor += columnW;
+		}
+
+		if (runStart >= 0)
+			shown.unionRect(Common::Rect(runStart, y, bounds.right, y + 1));
+
+		startX += rowX;
+		startY += rowY;
+		startW += rowW;
+	}
+}
+
 } // End of anonymous namespace
 
 void transferRect(const TransferSource &source, const Common::Rect &sourceRect, const TransferTarget &target, const Common::Rect &targetRect,
@@ -2385,6 +2584,21 @@ void transferWarp(const TransferSource &source, const Common::Rect &sourceRect, 
 		return;
 
 	MatrixType type = matrixType(matrix);
+
+	// The matte of a turned picture is turned into a mask of the destination first
+	if (options.matte && !options.matte->shortRows && options.matte->colors.empty() && type >= kMatrixRotate) {
+		Region shown;
+		turnedMatteRegion(matrix, sourceRect, *options.matte, options.matteOffset, shown);
+
+		if (options.clip)
+			shown.intersectWith(*options.clip);
+
+		TransferOptions through = options;
+		through.matte = nullptr;
+		through.clip = &shown;
+		transferWarp(source, sourceRect, matrix, target, through, version);
+		return;
+	}
 
 	Fixed quad[8];
 	Common::Rect destination = sourceRect;

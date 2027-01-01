@@ -204,7 +204,8 @@ Sprite::Sprite() : _visible(false), _background(false), _imageChanged(true), _tr
 SpriteWorld::SpriteWorld(Compositor &compositor, ImageCodecManager &icm, int width, int height, const uint16 *background, bool hasBackgroundSprites,
 		bool widePicture)
 		: _compositor(compositor), _icm(icm), _width(width), _height(height), _picture(nullptr), _backgroundPicture(nullptr), _orderValid(false),
-		  _dirty(false), _invisible(false), _hitNeedsCodec(false), _hitTrueColor(true), _indexed(compositor.display().isIndexed() && !widePicture) {
+		  _dirty(false), _invisible(false), _hitNeedsCodec(false), _hitTrueColor(true),
+		  _plain32(widePicture && compositor.display().depth != 32), _indexed(compositor.display().isIndexed() && !widePicture) {
 	_background[0] = background[0];
 	_background[1] = background[1];
 	_background[2] = background[2];
@@ -212,6 +213,7 @@ SpriteWorld::SpriteWorld(Compositor &compositor, ImageCodecManager &icm, int wid
 	const Common::Rect bounds(MAX(width, 0), MAX(height, 0));
 	const Graphics::PixelFormat format = widePicture ? DisplayModel::truecolor32().frameFormat() : compositor.display().frameFormat();
 	_picture = compositor.newLayer(bounds, format);
+	_picture->setDisplayOrder(!widePicture);
 	if (_indexed)
 		_picture->setPalette(compositor.palette(), 256, 0);
 
@@ -239,6 +241,7 @@ SpriteWorld::~SpriteWorld() {
 
 IcmDestination SpriteWorld::destinationOf(Layer *layer) const {
 	IcmDestination destination;
+	destination.plain32 = _plain32;
 	destination.surface = layer->surface().surfacePtr();
 	destination.rect = Common::Rect(_width, _height);
 

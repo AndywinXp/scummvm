@@ -121,6 +121,22 @@ bool stretchedByQuickDraw(Version version, const GraphicsMode &mode, const Matri
 	return drawsThroughMask(mask, surface, dispatch) && !hasMaskedConverter(version, sourceFormat, destinationFormat, indexedDestination);
 }
 
+// The converters that draw a picture of a sequence of high accuracy leave a reduction to CopyBits,
+// and the dither for a display of 256 colours or fewer, whose stretch is smoother. The alpha
+// modes and the matrices that turn or flip a picture keep the converters.
+bool leftToQuickDraw(uint32 accuracy, const GraphicsMode &mode, const Matrix &matrix, const Common::Rect &source, const Common::Rect &destination,
+		bool targetIsIndexed, uint targetDepth) {
+	if (accuracy <= 0x200 || matrixType(matrix) < kMatrixScale || matrixType(matrix) > kMatrixScaleTranslate || matrix.m[0][0] < 0 || matrix.m[1][1] < 0)
+		return false;
+
+	const uint16 number = mode.mode & ~kModeDitherCopy;
+	if (number == kModeStraightAlpha || number == kModeStraightAlpha + 1 || number == kModeStraightAlpha + 2 || number == kModeStraightAlphaBlend)
+		return false;
+
+	const bool dithers = (mode.mode & ~kModeDitherCopy) == kModeSrcCopy && (mode.mode & kModeDitherCopy) != 0;
+	return (dithers && targetIsIndexed && targetDepth <= 8) || destination.width() < source.width() || destination.height() < source.height();
+}
+
 // The decoder of 16 bit run length pictures that draws through a mask opens it at the first pixel of
 // the first row of the picture with the pixel still hidden when the row starts visible: the pattern
 // of that row comes out one pixel to the right, so that its first pixel is left as it was and the
@@ -765,8 +781,32 @@ ComponentResult DecompressionSequence::decodeIntermediate(const byte *data, uint
 		image.fillRect(Common::Rect(image.w, image.h), clear);
 	}
 
+	// The run length codec of 32 bit data asks for no format list when the destination has 16 bits or fewer, and the buffer that the ICM
+	// makes then, of a numbered pixel format, is erased to white when it is made. The codec leaves the pixels that its data skips as they are:
+	// the part of the picture that the matte of a turned picture reaches without the data writing it is white
+	Graphics::Surface kept;
+	const bool keepsSkipped = !buffersAtTarget() && _destination.surface->format.bytesPerPixel <= 2 && _matte && !_matte->shortRows &&
+		_description->format == MKTAG('r', 'l', 'e', ' ') && descriptionDataDepth(_description->video.depth) == 32;
+	if (keepsSkipped) {
+		Graphics::Surface &image = *_layer->surface().surfacePtr();
+
+		if (!_layerValid) {
+			uint32 white = image.format.ARGBToColor(0, 255, 255, 255);
+			if (image.format.bytesPerPixel == 1 && _layerColors) {
+				IndexedDevice device(_manager.version());
+				device.setPalette(8, _layer->palette(), _layerColors);
+				white = device.nearest(255, 255, 255);
+			}
+
+			image.fillRect(Common::Rect(image.w, image.h), white);
+		}
+
+		kept.copyFrom(image);
+	}
+
 	// A picture that a codec draws where it lands, into the buffer of the sequence for later, does not read the destination
-	if ((_wants.flags & kIcmWantsDestinationPixels) && !(buffersAtTarget() && (flags & kFrameUseImageBuffer)))
+	// A codec that does the transfer mode itself blends into the picture that is under it, so that picture is read into the buffer first
+	if (((_wants.flags & kIcmWantsDestinationPixels) && !(buffersAtTarget() && (flags & kFrameUseImageBuffer))) || appliesModeItself())
 		copyDestinationToLayer();
 
 	IcmFrame frame;
@@ -806,8 +846,25 @@ ComponentResult DecompressionSequence::decodeIntermediate(const byte *data, uint
 	result = callCodec(frame, completion);
 	outcome.completion = completion;
 	outcome.dropped = (completion & kCompletionDropped) != 0;
-	if (result != kNoErr || outcome.dropped)
+	if (result != kNoErr || outcome.dropped) {
+		kept.free();
 		return result;
+	}
+
+	if (keepsSkipped) {
+		Graphics::Surface &image = *_layer->surface().surfacePtr();
+		const int bytes = image.format.bytesPerPixel;
+
+		for (int y = 0; y < image.h && y < kept.h; y++) {
+			for (int x = 0; x < image.w && x < kept.w; x++) {
+				if (!_matte->isEmpty() && x >= _matte->bounds.left && x < _matte->bounds.right && y >= _matte->bounds.top && y < _matte->bounds.bottom &&
+					_matte->alpha[(uint)((y - _matte->bounds.top) * _matte->bounds.width() + (x - _matte->bounds.left))] == 0)
+					memcpy(image.getBasePtr(x, y), kept.getBasePtr(x, y), bytes);
+			}
+		}
+
+		kept.free();
+	}
 
 	_layerValid = true;
 	if (flags & kFrameNoScreenUpdate)
@@ -954,6 +1011,15 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 	options.matte = _matte;
 	options.raster = _matte != nullptr;
 
+	// The mask of what the data writes makes the converter of a mask draw the picture of a device of 256 colours
+	options.maskedDither = _matte && !_matte->shortRows && !_matte->isEmpty() && target.isIndexed();
+
+	// What the effect has blended is copied as it is
+	if (appliesModeItself())
+		options.mode.mode = kModeDitherCopy;
+
+	options.plain32Target = _destination.plain32 && formatOfPicture() == kPixel32ARGB;
+
 	// Sorenson Video 3 keeps its picture in a buffer of its own, which the original draws without
 	// the dither flag
 	if (_description->format == MKTAG('S', 'V', 'Q', '3'))
@@ -1030,10 +1096,12 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 			hasMaskedConverter(_manager.version(), pictureFormat, destinationFormat, target.isIndexed()))
 		options.maskedConverter = true;
 
+	const bool byAccuracy = !atTarget && simple && leftToQuickDraw(_accuracy, _mode, _matrix, wanted, landed, target.isIndexed(), target.depth);
+
 	if (atTarget || (simple && (matrixType(_matrix) <= kMatrixTranslate || byQuickDraw || (_mask && !surface.contains(dispatchRect()))))) {
 		const Common::Rect target2 = landed;
 
-		if (byQuickDraw)
+		if (byQuickDraw || byAccuracy)
 			options.path = kPathCopyBits;
 
 		// a run length picture of 16 bits that goes through a mask
@@ -1061,8 +1129,8 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 	} else {
 		// the devices of 1, 2 and 4 bits have no converters of the image compression manager: a
 		// scale is drawn by CopyBits
-		if (target.isIndexed() && target.depth < 8 && isSimpleMatrix(_matrix) && matrixType(_matrix) >= kMatrixScale &&
-			(_mode.mode & ~kModeDitherCopy) == kModeSrcCopy)
+		if ((target.isIndexed() && target.depth < 8 && isSimpleMatrix(_matrix) && matrixType(_matrix) >= kMatrixScale &&
+			(_mode.mode & ~kModeDitherCopy) == kModeSrcCopy) || byAccuracy)
 			options.path = kPathCopyBits;
 
 		// every pixel of the destination takes the pixel that the inverse of the matrix names
@@ -1165,6 +1233,10 @@ ComponentResult DecompressionSequence::decompressFrame(const byte *data, uint32 
 		return kCodecCantWhenErr;
 
 	return decompressFrame(data, size, flags, outcome);
+}
+
+bool DecompressionSequence::appliesModeItself() const {
+	return (_wants.flags & kIcmCanTransferMode) && !_mode.isCopy() && !buffersAtTarget();
 }
 
 bool DecompressionSequence::isEffect() const {

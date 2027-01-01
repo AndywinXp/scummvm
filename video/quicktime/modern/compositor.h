@@ -166,11 +166,20 @@ public:
 	 */
 	uint32 paletteSeed() const { return _seed; }
 
+	/**
+	 * Whether the 32 bit pixels of the layer are in the order of the display, blue, green, red
+	 * and alpha in memory, which the converters of 4.1.2 read as a picture of that format. The
+	 * layers that have an alpha channel of their own are not.
+	 */
+	bool isDisplayOrder() const { return _displayOrder; }
+	void setDisplayOrder(bool displayOrder) { _displayOrder = displayOrder; }
+
 private:
 	Common::Rect _bounds;
 	Graphics::ManagedSurface _surface;
 	byte _palette[256 * 3];
 	uint32 _seed;
+	bool _displayOrder;
 };
 
 /**

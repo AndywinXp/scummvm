@@ -441,8 +441,9 @@ struct IcmDestination {
 	uint paletteSize;
 	uint8 depth;                 // The bits of the data of an indexed surface (1, 2, 4 or 8); 0 for the depth of the format.
 	bool offscreen;              // The surface is the picture of a track that gives it to others, not a window.
+	bool plain32;                // The 32 bit pixels are of the plain 32 bit format, alpha first in memory, which the converters read as a word with alpha in the low byte.
 
-	IcmDestination() : surface(nullptr), palette(nullptr), paletteSize(0), depth(0), offscreen(false) {}
+	IcmDestination() : surface(nullptr), palette(nullptr), paletteSize(0), depth(0), offscreen(false), plain32(false) {}
 };
 
 /**
@@ -675,6 +676,12 @@ public:
 	 * pictures of other tracks.
 	 */
 	bool isEffect() const;
+
+	/**
+	 * Whether the codec does the transfer mode itself, blending into a buffer that holds the
+	 * picture under it, which is then copied as it is.
+	 */
+	bool appliesModeItself() const;
 
 	/**
 	 * Give the codec of an effect the sources and the time of the frames that

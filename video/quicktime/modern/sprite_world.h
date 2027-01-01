@@ -331,6 +331,7 @@ private:
 	bool _invisible;
 	bool _hitNeedsCodec;
 	bool _hitTrueColor;
+	bool _plain32;                      // The picture of 32 bits is not in the order of the display: a display that is not of 32 bits has none.
 	bool _indexed;                      // The picture is of indexes into the palette of the display.
 
 	void markDirty(const Sprite *sprite);

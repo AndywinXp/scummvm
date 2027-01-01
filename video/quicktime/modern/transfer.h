@@ -91,8 +91,11 @@ struct TransferOptions {
 	bool raster;                       // QuickDraw writes the pixels, which it does for a picture drawn through the bits of a matte.
 	bool maskedConverter;              // The converter of a picture that is drawn through a mask or cut by the destination: its rows end one pixel short.
 	bool diffuse;                      // A copy that dithers at the size of the picture is made by the stretch of QuickDraw, which diffuses the error.
+	bool plain32Target;                // The 32 bit target is a picture of the plain 32 bit format: its converters work on a word with alpha in the low byte.
+	bool maskedDither;                 // The converter that dithers for a device of 256 colours draws through a mask: it counts the columns down from the width.
+	bool displayOrder;                 // The 32 bit source is a picture in the order of the display (blue, green, red, alpha): 4.1.2 has converters for that order.
 
-	TransferOptions() : clip(nullptr), matte(nullptr), path(kPathImageCodec), smoothDouble(false), raster(false), maskedConverter(false), diffuse(false) {}
+	TransferOptions() : clip(nullptr), matte(nullptr), path(kPathImageCodec), smoothDouble(false), raster(false), maskedConverter(false), diffuse(false), plain32Target(false), displayOrder(false), maskedDither(false) {}
 };
 
 /**
