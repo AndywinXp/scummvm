@@ -330,6 +330,7 @@ MODULE_OBJS += \
 	quicktime/modern/wired_actions_music.o \
 	quicktime/modern/wired_actions_sprite.o \
 	quicktime/modern/wired_actions_system.o \
+	quicktime/modern/wired_actions_track.o \
 	quicktime/modern/wired_actions_vr.o \
 	quicktime/modern/wired_engine.o \
 	quicktime/modern/wired_expression.o \
@@ -337,6 +338,7 @@ MODULE_OBJS += \
 	quicktime/modern/wired_operands.o \
 	quicktime/modern/wired_operands_movie.o \
 	quicktime/modern/wired_operands_sprite.o \
+	quicktime/modern/wired_operands_track.o \
 	quicktime/modern/wired_operands_typed.o \
 	quicktime/modern/wired_operands_vr.o \
 	quicktime/modern/wired_params.o \

@@ -136,6 +136,21 @@ public:
 	 */
 	void setTrackProperties(const SpriteTrackProperties &properties);
 
+	/** The number of ticks between two idle events, -1 for never. */
+	int32 idleFrequency() const { return _properties.idleFrequency; }
+
+	/**
+	 * Change the number of ticks between two idle events (0xFFFFFFFF for never). The period that is
+	 * running goes on from where it started, unless the new one is over already: the next idle event
+	 * then comes at once.
+	 *
+	 * @param now  The ticks of the clock, 60 in a second.
+	 */
+	QuickTime::ComponentResult setIdleFrequency(uint32 frequency, uint32 now);
+
+	/** The tick at which the next idle event is due, 0 when it is due at once. */
+	uint32 nextIdleTick() const { return _nextIdleTick; }
+
 	/** The sample on show, counted from 0; -1 before the first one. */
 	int32 displayedSample() const { return _displayedSample; }
 
@@ -392,6 +407,7 @@ private:
 	};
 
 	SpriteTrackProperties _properties;
+	uint32 _nextIdleTick;             // The tick of the next idle event, 0 for none scheduled.
 	QuickTime::Fixed _width;
 	QuickTime::Fixed _height;
 

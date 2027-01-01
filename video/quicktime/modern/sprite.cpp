@@ -162,7 +162,7 @@ void SpriteTrackProperties::load(const QuickTime::AtomContainer &atoms) {
 		idleFrequency = (int32)READ_BE_UINT32(raw);
 }
 
-SpriteMediaHandler::SpriteMediaHandler() : _width(0), _height(0), _hasDelta(false), _keySample(-1), _displayedSample(-1), _lastMediaTime(-1) {
+SpriteMediaHandler::SpriteMediaHandler() : _nextIdleTick(0), _width(0), _height(0), _hasDelta(false), _keySample(-1), _displayedSample(-1), _lastMediaTime(-1) {
 	matrixIdentity(_builtWith);
 	_images.push_back(SpriteImagePtr());
 }
@@ -197,6 +197,22 @@ ComponentResult SpriteMediaHandler::initialize(MediaHost &host, const MediaInit 
 void SpriteMediaHandler::setTrackProperties(const SpriteTrackProperties &properties) {
 	_properties = properties;
 	disposeWorld();
+}
+
+ComponentResult SpriteMediaHandler::setIdleFrequency(uint32 frequency, uint32 now) {
+	const uint32 previous = (uint32)_properties.idleFrequency;
+	if (frequency == previous)
+		return kNoErr;
+
+	// A period that is running started one period before its end
+	const uint32 periodStart = _nextIdleTick ? _nextIdleTick - previous : 0;
+	_properties.idleFrequency = (int32)frequency;
+	if (frequency == 0xFFFFFFFFu || now - periodStart >= frequency)
+		_nextIdleTick = 0;
+	else
+		_nextIdleTick = periodStart + frequency;
+
+	return kNoErr;
 }
 
 // The input map of the media says what each input of the track drives: the kind of the input and

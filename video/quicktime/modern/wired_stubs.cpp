@@ -50,11 +50,6 @@ const QuickTime::ComponentResult kNotImplemented = -4;
 // Track actions and track operands
 // ---------------------------------------------------------------------------------------------
 
-void createWiredTrackActions(WiredEngine &engine) {
-}
-
-void createWiredTrackOperands(WiredEngine &engine) {
-}
 
 
 // ---------------------------------------------------------------------------------------------
