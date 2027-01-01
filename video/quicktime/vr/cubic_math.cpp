@@ -20,12 +20,8 @@
  */
 
 // Every sum of products is taken in doubles and cut to a float at the end, as the original did.
-#if defined(__clang__)
-#pragma STDC FP_CONTRACT OFF
-#elif defined(_MSC_VER)
+#ifdef _MSC_VER
 #pragma fp_contract(off)
-#elif defined(__GNUC__)
-#pragma GCC optimize("fp-contract=off")
 #endif
 
 #include "common/util.h"

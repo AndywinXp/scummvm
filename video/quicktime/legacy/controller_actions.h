@@ -35,7 +35,7 @@ namespace QuickTimeLegacy {
  * parameter of an action is a value (a rate, a volume, a flag), a pointer to
  * something that the action fills in (the Get actions) or a pointer to a record.
  */
-enum ControllerAction {
+enum ControllerAction : uint32 {
 	kActionIdle = 1,
 	kActionDraw = 2,
 	kActionActivate = 3,

@@ -32,8 +32,6 @@
 
 #ifdef _MSC_VER
 #pragma fp_contract(off)
-#else
-#pragma STDC FP_CONTRACT OFF
 #endif
 
 namespace QuickTimeVrWarpScene {

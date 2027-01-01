@@ -24,8 +24,6 @@
 #include "common/util.h"
 
 // The sums of the transforms are rounded after every operation, as the processor of the original did
-#pragma STDC FP_CONTRACT OFF
-
 namespace QuickTimeModern {
 
 namespace {

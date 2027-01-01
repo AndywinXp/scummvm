@@ -265,6 +265,7 @@ public:
 	SegmentWalker(const Contour &contour, bool closed) : _contour(contour), _closed(closed), _next(0), _lastOff(false), _secondOff(false),
 			_finished(contour.size() < 2) {
 		_p0[0] = _p0[1] = _p1[0] = _p1[1] = _p2[0] = _p2[1] = 0;
+		_start[0] = _start[1] = 0;
 		const uint n = contour.size();
 		if (n < 2)
 			return;

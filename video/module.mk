@@ -432,6 +432,21 @@ MODULE_OBJS += \
 # The code of the QuickTime VR views and warps does arithmetic that has to give the same last bit on every compiler: no fused multiply and add
 $(MODULE)/quicktime/vr/%.o: CXXFLAGS += -ffp-contract=off
 
+# The audio units, the synthesizers, the filters and the ripple effect work in doubles that the original rounds before each sum: no fused multiply and add there either
+$(MODULE)/quicktime/modern/audio_unit_limiter.o: CXXFLAGS += -ffp-contract=off
+$(MODULE)/quicktime/modern/audio_unit_reverb.o: CXXFLAGS += -ffp-contract=off
+$(MODULE)/quicktime/modern/dls_envelope.o: CXXFLAGS += -ffp-contract=off
+$(MODULE)/quicktime/modern/dls_lfo.o: CXXFLAGS += -ffp-contract=off
+$(MODULE)/quicktime/modern/dls_voice.o: CXXFLAGS += -ffp-contract=off
+$(MODULE)/quicktime/modern/dls_voice_layer.o: CXXFLAGS += -ffp-contract=off
+$(MODULE)/quicktime/modern/dls_voice_manager.o: CXXFLAGS += -ffp-contract=off
+$(MODULE)/quicktime/modern/dls_voice_math.o: CXXFLAGS += -ffp-contract=off
+$(MODULE)/quicktime/modern/effect_ripple.o: CXXFLAGS += -ffp-contract=off
+$(MODULE)/quicktime/modern/soft_synth5.o: CXXFLAGS += -ffp-contract=off
+$(MODULE)/quicktime/modern/sound_filter.o: CXXFLAGS += -ffp-contract=off
+$(MODULE)/quicktime/modern/sound_qdm2_fft.o: CXXFLAGS += -ffp-contract=off
+$(MODULE)/quicktime/modern/sound_tone.o: CXXFLAGS += -ffp-contract=off
+
 ifdef USE_BINK
 MODULE_OBJS += \
 	bink_decoder.o \

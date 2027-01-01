@@ -92,7 +92,7 @@ ComponentResult readFrom(const Binding *binding, void *buffer, int32 offset, int
 	if (!binding->stream->seek(offset, SEEK_SET))
 		return kEndOfDataReached;
 
-	return binding->stream->read(buffer, size) == (uint32)size ? kNoErr : kEndOfDataReached;
+	return binding->stream->read(buffer, size) == (uint32)size ? (ComponentResult)kNoErr : (ComponentResult)kEndOfDataReached;
 }
 
 } // End of anonymous namespace

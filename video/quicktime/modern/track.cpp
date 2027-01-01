@@ -1072,7 +1072,7 @@ ComponentResult ModernTrack::mediaSample(TimeValue mediaTime, bool withData, Med
 	uint32 number = 0;
 	TimeValue start = 0;
 	TimeValue duration = 0;
-	SampleLocation where;
+	SampleLocation where = SampleLocation();
 
 	if (!source)
 		result = kInvalidMedia;

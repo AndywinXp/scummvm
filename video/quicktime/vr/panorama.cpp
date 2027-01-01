@@ -20,12 +20,8 @@
  */
 
 // The hit test and the packet work in doubles that are stored as floats, as the original did.
-#if defined(__clang__)
-#pragma STDC FP_CONTRACT OFF
-#elif defined(_MSC_VER)
+#ifdef _MSC_VER
 #pragma fp_contract(off)
-#elif defined(__GNUC__)
-#pragma GCC optimize("fp-contract=off")
 #endif
 
 #include "video/quicktime/vr/panorama.h"

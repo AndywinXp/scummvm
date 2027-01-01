@@ -473,7 +473,7 @@ ComponentResult WiredContext::resolveMovie(const WiredActionList &actions, Wired
 
 	const WiredMovieTarget target = resolveWiredMovieTarget(*this, actions, atom, 0);
 	movie = target.movie;
-	return movie ? kNoErr : kInvalidMovie;
+	return movie ? (ComponentResult)kNoErr : (ComponentResult)kInvalidMovie;
 }
 
 ModernTrack *WiredContext::resolveTrack(const WiredActionList &actions, WiredAtom atom, WiredAtom *targetAtom) {

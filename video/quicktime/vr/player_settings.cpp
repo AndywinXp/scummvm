@@ -20,8 +20,6 @@
  */
 
 // The speeds of the properties are worked out in the order and with the roundings of the original.
-#pragma STDC FP_CONTRACT OFF
-
 #include "video/quicktime/vr/numerics.h"
 
 #include "video/quicktime/vr/player_vr2.h"

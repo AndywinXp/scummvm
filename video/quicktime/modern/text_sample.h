@@ -32,7 +32,7 @@
 
 namespace QuickTimeModern {
 
-enum TextDisplayFlag {
+enum TextDisplayFlag : uint32 {
 	kTextDontDisplay = 0x00000001,         // Nothing is written, the box is only filled.
 	kTextDontAutoScale = 0x00000002,       // The text does not grow and shrink with the track.
 	kTextClipToTextBox = 0x00000004,       // With kTextShrinkBoxToFit the track is only its box.

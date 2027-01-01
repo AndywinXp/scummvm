@@ -19,8 +19,6 @@
  *
  */
 
-#pragma STDC FP_CONTRACT OFF
-
 #include "video/quicktime/modern/dls_device.h"
 
 #include "video/quicktime/modern/dls_voice_manager.h"

@@ -1255,7 +1255,7 @@ bool MovieParser::readMatte(const byte *data, uint32 size, Common::Array<byte> &
 	if (_nativeMatte) {
 		Cursor c(data, size);
 		AtomRef atom;
-		AtomRef description, picture;
+		AtomRef description = AtomRef(), picture = AtomRef();
 		bool sawDescription = false;
 		bool sawPicture = false;
 

@@ -218,7 +218,7 @@ ComponentResult IndeoComponent::preDecompress(const DecompressRequest &request, 
 	state.bitmapType = request.bitmapType;
 	state.scale = scale == 0 ? 1 : scale;
 	state.needsSetUp = true;
-	return outputType == request.outputType ? kNoErr : kCodecConditionErr;
+	return outputType == request.outputType ? (ComponentResult)kNoErr : (ComponentResult)kCodecConditionErr;
 }
 
 // Makes what a frame is decoded into and converted from: the strips for the size of the image, the

@@ -67,7 +67,7 @@ private:
  * tell the severity: 00 and 01 are successes, 10 means that the caller has to
  * wait for bytes or to resynchronise, 11 is an error.
  */
-enum Mp3Status {
+enum Mp3Status : uint32 {
 	kMp3FrameFound = 0,
 	kMp3Searching = 0x81010001u,
 	kMp3LostSync = 0x81010002u,

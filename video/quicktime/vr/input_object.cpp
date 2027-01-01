@@ -21,8 +21,6 @@
 
 // The set-up arithmetic below follows the order and the roundings of the original: every product is
 // rounded before it is added.
-#pragma STDC FP_CONTRACT OFF
-
 #include "video/quicktime/vr/input.h"
 
 #include "video/quicktime/vr/numerics.h"
@@ -552,11 +550,11 @@ void ObjectPointer::updateRegionCursor(int region) {
 		return;
 	}
 
-	float panMin, panMax, tiltMin, tiltMax;
+	float panMin = 0.0f, panMax = 0.0f, tiltMin = 0.0f, tiltMax = 0.0f;
 	view.getConstraints(kViewPan, panMin, panMax);
 	view.getConstraints(kViewTilt, tiltMin, tiltMax);
 
-	int maxRow, maxColumn, minRow, minColumn, probeRow, probeColumn;
+	int maxRow = 0, maxColumn = 0, minRow = 0, minColumn = 0, probeRow = 0, probeColumn = 0;
 	_host.objectCell(panMax, tiltMax, maxRow, maxColumn);
 	_host.objectCell(panMin, tiltMin, minRow, minColumn);
 
@@ -809,7 +807,7 @@ void ObjectPointer::absoluteStillDown() {
 
 	const int rowDenominator = swapped() ? width : height;
 	const int columnDenominator = swapped() ? height : width;
-	float panMin, panMax, tiltMin, tiltMax;
+	float panMin = 0.0f, panMax = 0.0f, tiltMin = 0.0f, tiltMax = 0.0f;
 
 	view.getConstraints(kViewPan, panMin, panMax);
 	view.getConstraints(kViewTilt, tiltMin, tiltMax);
@@ -889,7 +887,7 @@ bool ObjectPointer::stepZoom() {
 
 	_lastZoomStep = now;
 
-	float constraintMin, constraintMax;
+	float constraintMin = 0.0f, constraintMax = 0.0f;
 	view.getConstraints(kViewFieldOfView, constraintMin, constraintMax);
 	const double step = (double)(100 / _tuning.zoomSpeed);
 	const bool translating = _tuning.translateOnMouseDown || _host.translateKeyHeld();

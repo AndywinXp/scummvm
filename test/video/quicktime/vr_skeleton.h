@@ -130,7 +130,6 @@ public:
 	// The tables of the warps need every product rounded before it is added: a toolchain that fuses
 	// them fails here.
 	void testNoFusedMultiplyAdd() {
-#pragma STDC FP_CONTRACT OFF
 		volatile double a = 1.0 + 1.0 / 1073741824.0;
 		volatile double b = a;
 		volatile double c = -(1.0 + 1.0 / 536870912.0);

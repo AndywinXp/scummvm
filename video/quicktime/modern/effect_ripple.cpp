@@ -19,8 +19,6 @@
  *
  */
 
-#pragma STDC FP_CONTRACT OFF
-
 #include "common/array.h"
 #include "common/endian.h"
 #include "common/util.h"

@@ -94,7 +94,7 @@ void PureVoiceDecoder::restart() {
 
 void PureVoiceDecoder::decodePacket(const byte *packet, uint32 size, int16 *out) {
 	// The rate byte and the bytes that its rate has
-	int rate = size ? packet[0] : kRateErased;
+	int rate = size ? packet[0] : (int)kRateErased;
 	if (rate > kRateFull && rate != kRateErased)
 		rate = kRateErased;
 
@@ -103,7 +103,7 @@ void PureVoiceDecoder::decodePacket(const byte *packet, uint32 size, int16 *out)
 	for (uint32 i = 0; i < dataBytes; i++)
 		_frame.bytes[1 + i] = 1 + i < size ? packet[1 + i] : 0;
 
-	float output[kFrameSamples];
+	float output[kFrameSamples] = {};
 	decodeFrame(output);
 	for (int i = 0; i < kFrameSamples; i++)
 		out[i] = toSample(output[i]);

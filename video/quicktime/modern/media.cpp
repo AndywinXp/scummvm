@@ -1269,7 +1269,7 @@ int32 GenericMediaHandler::descriptionBoundary(uint32 sample, uint32 description
 	if (runs.empty())
 		return forward ? (int32)sampleCount + 1 : 0;
 
-	SampleLocation where;
+	SampleLocation where = SampleLocation();
 	if (!table.sampleLocation(sample, where))
 		return forward ? (int32)sampleCount + 1 : 0;
 

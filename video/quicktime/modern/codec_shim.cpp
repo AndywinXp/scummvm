@@ -665,7 +665,7 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	const bool cutByRegion = frame.mask != nullptr;
 	const bool scalesPlanes = rule == kRuleSvq1 && _version >= kVersion4_12 && reduced && !cutByRegion &&
 		matrixType(frame.matrix) <= kMatrixScaleTranslate && frame.matrix.m[0][0] > 0 && frame.matrix.m[1][1] > 0 &&
-		(frame.destinationFormat == tag32() || frame.destinationFormat == kPixel32ARGB || frame.destinationFormat == kPixel32ABGR ||
+		((OSType)frame.destinationFormat == tag32() || frame.destinationFormat == kPixel32ARGB || frame.destinationFormat == kPixel32ABGR ||
 			frame.destinationFormat == kPixel32RGBA || frame.destinationFormat == kPixel24BGR || frame.destinationFormat == kPixel16LE555 ||
 			frame.destinationFormat == kPixel16LE565);
 	if (scalesPlanes) {
@@ -679,7 +679,7 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	if ((rule == kRuleYuv2 || (rule == kRuleSvq1 && _version < kVersion4_12)) && frame.accuracy < kAccuracyBest && frame.destinationFormat != kPixel8Indexed &&
 			matrixType(frame.matrix) <= kMatrixScaleTranslate &&
 			frame.matrix.m[0][0] > 0 && frame.matrix.m[1][1] > 0 &&
-			(frame.destinationFormat == tag32() || frame.destinationFormat == kPixel32ARGB ||
+			((OSType)frame.destinationFormat == tag32() || frame.destinationFormat == kPixel32ARGB ||
 				(rule == kRuleYuv2 && (frame.destinationFormat == kPixel24BGR || frame.destinationFormat == kPixel16LE555 || frame.destinationFormat == kPixel16LE565)))) {
 		shim->scaledYuv = true;
 		wants.flags &= ~(uint32)kIcmRequiresOffscreen;
@@ -958,7 +958,7 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 		draw.yScale = frame.matrix.m[1][1];
 		draw.dataSize = description.video.dataSize;
 		Common::MemoryReadStream stream(frame.data, frame.size);
-		return shim->scaledWriter->drawScaled(stream, draw, *frame.destination) ? kNoErr : kCodecBadDataErr;
+		return shim->scaledWriter->drawScaled(stream, draw, *frame.destination) ? (ComponentResult)kNoErr : (ComponentResult)kCodecBadDataErr;
 	}
 
 	if (shim->writesRleEntries && frame.destination && frame.destination->format.bytesPerPixel == 1 && frame.palette) {
@@ -966,7 +966,7 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 			return kNoErr;
 
 		const bool dither = (frame.mode.mode & kModeDitherCopy) != 0;
-		return decodeRleIndexed(frame.data, frame.size, request.depth, dither, *frame.destination, deviceOf(shim, frame), frame.destinationColumn) ? kNoErr : kCodecBadDataErr;
+		return decodeRleIndexed(frame.data, frame.size, request.depth, dither, *frame.destination, deviceOf(shim, frame), frame.destinationColumn) ? (ComponentResult)kNoErr : (ComponentResult)kCodecBadDataErr;
 	}
 
 	if (rule == kRuleRpza && (OSType)frame.destinationFormat == tag32())
@@ -978,7 +978,7 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 
 		const SampleDescription &description = *frame.description;
 		return decodeRpzaIndexed(frame.data, frame.size, description.video.width, description.video.height, *frame.destination, deviceOf(shim, frame)) ?
-			kNoErr : kCodecBadDataErr;
+			(ComponentResult)kNoErr : (ComponentResult)kCodecBadDataErr;
 	}
 
 	// a decoder that converts to the destination decodes into a picture of its own first

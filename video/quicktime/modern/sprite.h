@@ -51,7 +51,7 @@ enum SpriteSampleFormat {
 };
 
 /** What a source track can drive in a sprite track. */
-enum SpriteInputKind {
+enum SpriteInputKind : uint32 {
 	kSpriteInputMatrix = 6,
 	kSpriteInputGraphicsMode = 7,   // Its graphics mode and opcolor.
 	kSpriteInputImageIndex = 11,

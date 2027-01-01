@@ -825,7 +825,7 @@ ComponentResult AviReader::readMovieListHeader(uint64 position, int32 &size) {
 	if (!_file.readTag(position + 8, tag))
 		return kAviEndOfFile;
 
-	return tag == kAviMovieList || tag == kAviRecordList ? kNoErr : kAviBadFile;
+	return tag == kAviMovieList || tag == kAviRecordList ? (ComponentResult)kNoErr : (ComponentResult)kAviBadFile;
 }
 
 ComponentResult AviReader::readMovieListEntry(uint64 position, ChunkEntry &entry) {

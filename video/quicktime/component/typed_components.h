@@ -145,7 +145,7 @@ private:
 };
 
 /** The subtypes and flags of 'clok' (QuickTimeComponents.h). */
-enum ClockSubType {
+enum ClockSubType : uint32 {
 	kClockTick = MKTAG('t', 'i', 'c', 'k'),         // 60ths since boot
 	kClockSecond = MKTAG('s', 'e', 'c', 'o'),       // seconds since 1904
 	kClockMillisecond = MKTAG('m', 'i', 'l', 'l'),  // 1000ths since boot

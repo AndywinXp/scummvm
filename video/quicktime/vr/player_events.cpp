@@ -20,8 +20,6 @@
  */
 
 // The swing and the keys work out their steps in the order and with the roundings of the original.
-#pragma STDC FP_CONTRACT OFF
-
 #include "common/keyboard.h"
 
 #include "video/quicktime/vr/numerics.h"

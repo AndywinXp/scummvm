@@ -130,7 +130,7 @@ const SampleDescription *SampleSource::description(uint32 sample) const {
 }
 
 uint32 SampleSource::descriptionId(uint32 sample) const {
-	SampleLocation where;
+	SampleLocation where = SampleLocation();
 	return _media.samples.sampleLocation(sample, where) ? where.descriptionId : 0;
 }
 
@@ -172,7 +172,7 @@ ComponentResult SampleSource::readBytes(uint32 sample, uint64 offset, uint64 siz
 }
 
 ComponentResult SampleSource::read(uint32 sample, Common::Array<byte> &bytes) {
-	SampleLocation where;
+	SampleLocation where = SampleLocation();
 	if (!_media.samples.sampleLocation(sample, where)) {
 		bytes.clear();
 		return kInvalidSampleNum;
@@ -195,7 +195,7 @@ ComponentResult SampleSource::readRun(uint32 first, uint32 count, Common::Array<
 	read = 0;
 	bytes.clear();
 
-	SampleLocation where;
+	SampleLocation where = SampleLocation();
 	ChunkInfo chunkInfo;
 	if (!_media.samples.sampleLocation(first, where) || !_media.samples.chunk(where.chunk, chunkInfo))
 		return kInvalidSampleNum;

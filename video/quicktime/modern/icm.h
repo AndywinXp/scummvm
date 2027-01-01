@@ -61,7 +61,7 @@ enum ImageCodecSelector {
  * The pixel formats that codecs and the ICM name: the depth for the indexed and
  * the classic big endian formats, a four character code for the others.
  */
-enum PixelFormatTag {
+enum PixelFormatTag : uint32 {
 	kPixel1Mono = 0x00000001,
 	kPixel2Indexed = 0x00000002,
 	kPixel4Indexed = 0x00000004,

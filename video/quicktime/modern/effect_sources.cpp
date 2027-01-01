@@ -265,7 +265,10 @@ const Graphics::Surface *EffectSources::sourceInFormat(OSType name, int width, i
 			source.decoded = frame;
 		}
 
-		return source.unconverted ? &source.view : source.layer->surface().surfacePtr();
+		if (source.unconverted)
+			return &source.view;
+
+		return source.layer ? source.layer->surface().surfacePtr() : nullptr;
 	}
 
 	return nullptr;

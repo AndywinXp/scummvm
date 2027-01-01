@@ -21,12 +21,8 @@
 
 // The filter is built with the doubles of the original, and a product that is added to another
 // number must not be fused with it.
-#if defined(__clang__)
-#pragma STDC FP_CONTRACT OFF
-#elif defined(_MSC_VER)
+#ifdef _MSC_VER
 #pragma fp_contract(off)
-#elif defined(__GNUC__)
-#pragma GCC optimize("fp-contract=off")
 #endif
 
 #include "video/quicktime/modern/sound_filter.h"

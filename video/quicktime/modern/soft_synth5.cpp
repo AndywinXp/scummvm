@@ -19,8 +19,6 @@
  *
  */
 
-#pragma STDC FP_CONTRACT OFF
-
 #include "common/util.h"
 
 #include "video/quicktime/modern/dls_voice_math.h"

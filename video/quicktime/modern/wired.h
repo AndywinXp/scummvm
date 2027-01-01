@@ -55,7 +55,7 @@ typedef QuickTime::AtomContainer::Atom WiredAtom;
 // this file register.
 
 /** The QT event types of wired actions. */
-enum WiredEventType {
+enum WiredEventType : uint32 {
 	kWiredEventClick = MKTAG('c', 'l', 'i', 'k'),
 	kWiredEventClickEnd = MKTAG('c', 'e', 'n', 'd'),
 	kWiredEventClickEndTrigger = MKTAG('t', 'r', 'i', 'g'),

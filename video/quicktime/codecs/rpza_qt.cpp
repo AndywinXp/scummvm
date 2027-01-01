@@ -293,7 +293,7 @@ void RpzaQt::decode(const Sample &sample, bool runDefect) {
 	const uint16 wordMask = _indexedDisplay ? 0x7FFF : 0xFFFF;
 	uint32 cursor = 0;
 	int64 blockRowStart = 0;
-	byte heads[4][4];
+	byte heads[4][4] = {{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}};
 
 	for (uint32 blockRow = 0; blockRow < blockRows; blockRow++) {
 		int64 out = blockRowStart;

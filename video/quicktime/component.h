@@ -234,7 +234,7 @@ public:
 	 */
 	virtual ComponentResult openComponent(ComponentID id, ComponentInstance *&instance) {
 		instance = open(id);
-		return instance ? kNoErr : kCantOpenHandler;
+		return instance ? (ComponentResult)kNoErr : (ComponentResult)kCantOpenHandler;
 	}
 
 	/**

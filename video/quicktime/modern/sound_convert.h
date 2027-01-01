@@ -37,7 +37,7 @@ class PureVoiceDecoder;
 class MaceDecoder;
 
 /** The sample formats of a sound description that the sound handler plays. */
-enum SoundFormat {
+enum SoundFormat : uint32 {
 	kSoundFormatRaw = MKTAG('r', 'a', 'w', ' '),   // Unsigned 8 bit.
 	kSoundFormatTwos = MKTAG('t', 'w', 'o', 's'),  // Signed, big endian.
 	kSoundFormatSowt = MKTAG('s', 'o', 'w', 't'),  // Signed, little endian.

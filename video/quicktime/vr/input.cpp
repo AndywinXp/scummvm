@@ -21,8 +21,6 @@
 
 // The set-up arithmetic below follows the order and the roundings of the original: every product is
 // rounded before it is added.
-#pragma STDC FP_CONTRACT OFF
-
 #include "common/util.h"
 
 #include "video/quicktime/vr/input.h"

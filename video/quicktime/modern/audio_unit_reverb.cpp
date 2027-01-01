@@ -21,12 +21,8 @@
 
 // The sums of products are taken in double precision without fused multiply-add, in the order
 // of the original.
-#if defined(__clang__)
-#pragma STDC FP_CONTRACT OFF
-#elif defined(_MSC_VER)
+#ifdef _MSC_VER
 #pragma fp_contract(off)
-#elif defined(__GNUC__)
-#pragma GCC optimize("fp-contract=off")
 #endif
 
 #include "video/quicktime/modern/audio_unit_reverb.h"

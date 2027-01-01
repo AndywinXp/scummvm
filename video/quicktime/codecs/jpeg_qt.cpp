@@ -1400,7 +1400,7 @@ JpegQt::ScanResult JpegQt::decodeScan(Frame &frame) {
 	memset(_dcPredictor, 0, sizeof(_dcPredictor));
 
 	int16 coefficients[12][64];
-	int16 samples[12][64];
+	int16 samples[12][64] = {};
 	byte rows[12];
 	for (int y = 0; y < _decodeRows; y += mcuHeight) {
 		for (int x = 0; x < alignedWidth; x += mcuWidth) {
@@ -1494,7 +1494,7 @@ JpegQt::ScanResult JpegQt::decodeProgressive(Frame &frame) {
 		return kScanRefused;
 
 	int16 coefficients[12][64];
-	int16 samples[12][64];
+	int16 samples[12][64] = {};
 	int mcu = 0;
 	for (int y = 0; y < _decodeRows; y += mcuHeight) {
 		for (int x = 0; x < layout.mcuColumns * mcuWidth; x += mcuWidth, mcu++) {

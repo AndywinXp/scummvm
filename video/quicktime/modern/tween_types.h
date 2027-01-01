@@ -35,7 +35,7 @@ namespace QuickTimeModern {
  * QuickTime headers; the types after 12 are four character codes, and each is
  * the type of a tweener that keeps data of its own.
  */
-enum TweenType {
+enum TweenType : uint32 {
 	kTweenShort = 1,                // A 16 bit number.
 	kTweenLong = 2,                 // A 32 bit number.
 	kTweenFixed = 3,                // A 16.16 number.

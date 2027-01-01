@@ -219,7 +219,7 @@ ComponentResult CodecAdapter::negotiate(State &state, const DecompressRequest &r
 		caps.extendHeight = rawOnlyDepth ? _profile.rawOnlyExtendHeight : _profile.extendHeight;
 		state.size = kSizeNone;
 		state.outputType = kOutputRaw;
-		return requested == kOutputRaw ? kNoErr : kCodecConditionErr;
+		return requested == kOutputRaw ? (ComponentResult)kNoErr : (ComponentResult)kCodecConditionErr;
 	}
 
 	caps.flags = kCodecCanScale;
@@ -252,7 +252,7 @@ ComponentResult CodecAdapter::negotiate(State &state, const DecompressRequest &r
 			caps.outputType = kOutputRaw;
 			state.size = kSizeNone;
 			state.outputType = kOutputRaw;
-			return requested == kOutputRaw ? kNoErr : kCodecConditionErr;
+			return requested == kOutputRaw ? (ComponentResult)kNoErr : (ComponentResult)kCodecConditionErr;
 		}
 
 		state.size = size;
@@ -284,7 +284,7 @@ ComponentResult CodecAdapter::negotiate(State &state, const DecompressRequest &r
 			state.outputType = kOutputBitmap;
 			state.bitmapType = type;
 			state.rowsPerSegment = segmentRows(state.width, pixelBytes, caps.extendWidth, caps.extendHeight, _version < kVersion2_12);
-			return requested == kOutputBitmap ? kNoErr : kCodecConditionErr;
+			return requested == kOutputBitmap ? (ComponentResult)kNoErr : (ComponentResult)kCodecConditionErr;
 		}
 	}
 
@@ -292,7 +292,7 @@ ComponentResult CodecAdapter::negotiate(State &state, const DecompressRequest &r
 	caps.extendWidth = _profile.extendWidth;
 	caps.extendHeight = _profile.extendHeight;
 	state.outputType = kOutputRaw;
-	return requested == kOutputRaw ? kNoErr : kCodecConditionErr;
+	return requested == kOutputRaw ? (ComponentResult)kNoErr : (ComponentResult)kCodecConditionErr;
 }
 
 ComponentResult CodecAdapter::preDecompress(const DecompressRequest &request, CodecCapabilities &capabilities) {

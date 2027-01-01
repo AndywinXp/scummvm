@@ -1370,7 +1370,7 @@ ComponentResult SpriteMediaHandler::hitTestSprite(int32 spriteId, int x, int y, 
 
 	const SpriteRecord *record = findRecord(spriteId);
 	if (!record || !_world)
-		return record ? kNoErr : kInvalidSpriteId;
+		return record ? (ComponentResult)kNoErr : (ComponentResult)kInvalidSpriteId;
 
 	Fixed point[2] = {(Fixed)((uint32)x << 16), (Fixed)((uint32)y << 16)};
 	if (flags & kSpriteHitInDisplayCoordinates) {

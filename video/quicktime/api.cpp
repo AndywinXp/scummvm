@@ -486,7 +486,8 @@ void Api::getMovieSelection(Movie *theMovie, TimeValue *selectionTime, TimeValue
 	if (noMovie(_runtime, theMovie))
 		return;
 
-	TimeValue start, duration;
+	TimeValue start = 0;
+	TimeValue duration = 0;
 	theMovie->getSelection(start, duration);
 	if (selectionTime)
 		*selectionTime = start;
@@ -1287,7 +1288,7 @@ ComponentResult Api::mcRemoveAMovie(ComponentInstance *mc, Movie *movie) {
 }
 
 ComponentResult Api::mcRemoveMovie(ComponentInstance *mc) {
-	return _runtime.components().call(mc, isLegacy(_runtime.version()) ? kControllerRemoveMovie : kMCRemoveAllMoviesSelect, nullptr);
+	return _runtime.components().call(mc, isLegacy(_runtime.version()) ? (int16)kControllerRemoveMovie : (int16)kMCRemoveAllMoviesSelect, nullptr);
 }
 
 ComponentResult Api::mcIsPlayerEvent(ComponentInstance *mc, const Common::Event &event) {
@@ -1402,11 +1403,11 @@ ComponentResult Api::mcDoAction(ComponentInstance *mc, int16 action, void *param
 }
 
 ComponentResult Api::mcSetVisible(ComponentInstance *mc, bool visible) {
-	return _runtime.components().call(mc, isLegacy(_runtime.version()) ? kControllerSetVisible : kMCSetVisibleSelect, &visible);
+	return _runtime.components().call(mc, isLegacy(_runtime.version()) ? (int16)kControllerSetVisible : (int16)kMCSetVisibleSelect, &visible);
 }
 
 ComponentResult Api::mcGetVisible(ComponentInstance *mc) {
-	return _runtime.components().call(mc, isLegacy(_runtime.version()) ? kControllerGetVisible : kMCGetVisibleSelect, nullptr);
+	return _runtime.components().call(mc, isLegacy(_runtime.version()) ? (int16)kControllerGetVisible : (int16)kMCGetVisibleSelect, nullptr);
 }
 
 ComponentResult Api::mcMovieChanged(ComponentInstance *mc, Movie *movie) {
@@ -1434,11 +1435,11 @@ TimeValue Api::mcGetCurrentTime(ComponentInstance *mc, TimeScale *scale) {
 }
 
 ComponentResult Api::mcActivate(ComponentInstance *mc, bool activate) {
-	return _runtime.components().call(mc, isLegacy(_runtime.version()) ? kControllerActivate : kMCActivateSelect, &activate);
+	return _runtime.components().call(mc, isLegacy(_runtime.version()) ? (int16)kControllerActivate : (int16)kMCActivateSelect, &activate);
 }
 
 ComponentResult Api::mcIdle(ComponentInstance *mc) {
-	return _runtime.components().call(mc, isLegacy(_runtime.version()) ? kControllerIdle : kMCIdleSelect, nullptr);
+	return _runtime.components().call(mc, isLegacy(_runtime.version()) ? (int16)kControllerIdle : (int16)kMCIdleSelect, nullptr);
 }
 
 ComponentResult Api::mcKey(ComponentInstance *mc, int32 key, int32 modifiers) {
@@ -1472,7 +1473,7 @@ ComponentResult Api::mcClick(ComponentInstance *mc, const Common::Point &where, 
 }
 
 ComponentResult Api::mcGetControllerInfo(ComponentInstance *mc, int32 *mcInfoFlags) {
-	return _runtime.components().call(mc, isLegacy(_runtime.version()) ? kControllerGetControllerInfo : kMCGetControllerInfoSelect, mcInfoFlags);
+	return _runtime.components().call(mc, isLegacy(_runtime.version()) ? (int16)kControllerGetControllerInfo : (int16)kMCGetControllerInfoSelect, mcInfoFlags);
 }
 
 ComponentResult Api::mcPtInController(ComponentInstance *mc, const Common::Point &point, bool *inController) {
@@ -1717,7 +1718,7 @@ OSErr Api::findCodec(OSType cType, ComponentID specCodec, ComponentID *compresso
 			return kNoErr;
 	}
 
-	return (!compressor || compressorMissing) ? QuickTimeModern::kNoCodecErr : kNoErr;
+	return (!compressor || compressorMissing) ? (ComponentResult)QuickTimeModern::kNoCodecErr : (ComponentResult)kNoErr;
 }
 
 int16 Api::qtGetPixelSize(OSType pixelFormat) {
@@ -1904,7 +1905,7 @@ ComponentResult Api::tuneGetIndexedNoteChannel(QuickTimeModern::TunePlayer *tp, 
 
 ComponentResult Api::tuneQueue(QuickTimeModern::TunePlayer *tp, const byte *tune, Fixed tuneRate, uint32 tuneStartPosition, uint32 tuneStopPosition, uint32 queueFlags) {
 	const uint32 size = tune ? QuickTimeModern::tuneSize(tune, kTuneLimit) : 0;
-	return tp->queue(tune, size, tuneRate, tuneStartPosition, tuneStopPosition, queueFlags) ? kNoErr : kTunePlayerFullErr;
+	return tp->queue(tune, size, tuneRate, tuneStartPosition, tuneStopPosition, queueFlags) ? (ComponentResult)kNoErr : (ComponentResult)kTunePlayerFullErr;
 }
 
 ComponentResult Api::tuneGetStatus(QuickTimeModern::TunePlayer *tp, TuneStatus *status) {
@@ -1935,7 +1936,7 @@ ComponentResult Api::tuneSetBalance(QuickTimeModern::TunePlayer *tp, int32 balan
 }
 
 ComponentResult Api::tuneSetHeaderWithSize(QuickTimeModern::TunePlayer *tp, const byte *header, uint32 size) {
-	return tp->setHeader(header, size) ? kNoErr : kTuneParseErr;
+	return tp->setHeader(header, size) ? (ComponentResult)kNoErr : (ComponentResult)kTuneParseErr;
 }
 
 // ---- QuickTimeVR.h: QuickTime VR
@@ -2084,6 +2085,9 @@ OSErr Api::qtvrGetViewParameter(QuickTimeVr::Player *qtvr, uint32 viewParameter,
 	// Only an object has a centre of the view.
 	if (viewParameter == QuickTimeVr::kParameterCenter && qtvr->nodeType(QuickTimeVr::kNodeIdCurrent) != QuickTimeVr::kNodeObject)
 		return (OSErr)QuickTimeVr::kErrUnimplemented;
+
+	if (!value)
+		return kNoErr;
 
 	if (viewParameter == QuickTimeVr::kParameterCenter) {
 		((QTVRFloatPoint *)value)->x = x;

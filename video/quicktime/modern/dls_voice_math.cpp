@@ -21,8 +21,6 @@
 
 // The arithmetic of the synthesizer keeps the order and the width of the operations of the
 // original, so that no multiply is fused into the add that follows it.
-#pragma STDC FP_CONTRACT OFF
-
 #include "video/quicktime/modern/dls_voice_math.h"
 
 namespace QuickTimeModern {

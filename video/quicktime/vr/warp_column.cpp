@@ -22,8 +22,6 @@
 // The tables keep the products and sums apart: a compiler must not fuse them into one rounding.
 #ifdef _MSC_VER
 #pragma fp_contract(off)
-#else
-#pragma STDC FP_CONTRACT OFF
 #endif
 
 #include "video/quicktime/vr/numerics.h"

@@ -123,7 +123,7 @@ class DateOperands : public WiredOperandProvider {
 public:
 	ComponentResult evaluate(WiredContext &context, int32 operand, const WiredActionList &actions, WiredAtom valueAtom, WiredValue &value) override {
 		// The host only tells the local time, so the universal operands give it too
-		TimeDate date;
+		TimeDate date = TimeDate();
 		if (g_system)
 			g_system->getTimeAndDate(date);
 

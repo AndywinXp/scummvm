@@ -21,12 +21,8 @@
 
 // The view works out every number in doubles and stores it in a float, as the original did; a
 // product that is added to another number must not be fused with it.
-#if defined(__clang__)
-#pragma STDC FP_CONTRACT OFF
-#elif defined(_MSC_VER)
+#ifdef _MSC_VER
 #pragma fp_contract(off)
-#elif defined(__GNUC__)
-#pragma GCC optimize("fp-contract=off")
 #endif
 
 #include "video/quicktime/vr/panorama_model.h"

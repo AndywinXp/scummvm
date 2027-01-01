@@ -139,7 +139,7 @@ ComponentResult answerForUnknownCode(Version version, Route route) {
 	case kRouteVr:
 		return kParamErr;
 	case kRouteSpriteTrack:
-		return version >= kVersion4_12 ? kParamErr : kNoErr;
+		return version >= kVersion4_12 ? (ComponentResult)kParamErr : (ComponentResult)kNoErr;
 	case kRouteMedia:
 	case kRouteOther:
 		return kWiredUnimplemented;

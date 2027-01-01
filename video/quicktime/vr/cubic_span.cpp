@@ -21,12 +21,8 @@
 
 // The positions are integers of 32 bits that wrap, and the lengths that divide a run are worked out
 // in doubles.
-#if defined(__clang__)
-#pragma STDC FP_CONTRACT OFF
-#elif defined(_MSC_VER)
+#ifdef _MSC_VER
 #pragma fp_contract(off)
-#elif defined(__GNUC__)
-#pragma GCC optimize("fp-contract=off")
 #endif
 
 #include "common/endian.h"

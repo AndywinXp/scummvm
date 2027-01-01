@@ -19,8 +19,6 @@
  *
  */
 
-#pragma STDC FP_CONTRACT OFF
-
 #include "common/algorithm.h"
 #include "common/scummsys.h"
 #include "common/str-enc.h"

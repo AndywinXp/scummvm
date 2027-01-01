@@ -246,7 +246,7 @@ ComponentResult Tween::findSequenceEntry(Fixed percent, Atom &tweenAtom, Atom &d
 		return kParamErr;
 
 	dataAtom = _container.findChildById(tweenAtom, kTagData, dataAtomId);
-	return dataAtom ? kNoErr : kParamErr;
+	return dataAtom ? (ComponentResult)kNoErr : (ComponentResult)kParamErr;
 }
 
 // Make the atoms that the tween runs on the current ones: what is read from the atom of the tween,
