@@ -235,8 +235,23 @@ public:
 	 * The picture of the movie box, the first pixel being the top left corner
 	 * of the box.
 	 */
-	Graphics::ManagedSurface &surface() { return _surface; }
+	Graphics::ManagedSurface &surface() {
+		stopDeferring();
+		return _surface;
+	}
+
+	/** The picture for a reader; the copies that are held back are made while the movie settles, so it is never asked for then. */
 	const Graphics::ManagedSurface &surface() const { return _surface; }
+
+	/**
+	 * Start to hold back the plain copies of pictures into the surface: a copy that the next one, made the same way, draws over
+	 * again is not made. Whatever else touches the surface makes the copy that is held, so the surface is as it would be
+	 * without the holding back; endDeferral() makes it too.
+	 */
+	void beginDeferral();
+
+	/** Make the copy that is held back and go on as before. */
+	void endDeferral();
 
 	/** The colour behind the tracks, in the display format. */
 	uint32 background() const { return _background; }
@@ -351,7 +366,33 @@ public:
 	void flushComposite(const QuickTime::Region &mask);
 
 private:
+	/** The copy of a picture into the surface that is held back, with the picture as it was when the copy was asked for. */
+	struct Deferred {
+		Deferred() : active(false), layer(nullptr), hasClip(false), path(kPathImageCodec), moved(false), displayOrder(false), seed(0) {}
+
+		bool active;
+		Layer *layer;
+		Common::Rect sourceRect;
+		QuickTime::Matrix matrix;
+		bool hasClip;
+		QuickTime::Region clip;
+		GraphicsMode mode;
+		TransferPath path;
+		bool moved;
+		bool displayOrder;
+		uint32 seed;
+	};
+
+	bool canDefer(const Layer &source, const Matte *matte, const GraphicsMode &mode, Layer *destination) const;
+	bool sameAsDeferred(const Layer &source, const Common::Rect &sourceRect, const QuickTime::Matrix &matrix, const QuickTime::Region *clip,
+		const GraphicsMode &mode, TransferPath path, bool moved) const;
+	void defer(const Layer &source, const Common::Rect &sourceRect, const QuickTime::Matrix &matrix, const QuickTime::Region *clip, const GraphicsMode &mode,
+		TransferPath path, bool moved);
+	void flushDeferred();
+	void stopDeferring();
 	void drawThrough(const Layer &source, const Common::Rect &sourceRect, const QuickTime::Matrix &matrix, const QuickTime::Region *clip, const Matte *matte,
+		const GraphicsMode &mode, Layer *destination, TransferPath path, bool moved);
+	void drawNow(const Layer &source, const Common::Rect &sourceRect, const QuickTime::Matrix &matrix, const QuickTime::Region *clip, const Matte *matte,
 		const GraphicsMode &mode, Layer *destination, TransferPath path, bool moved);
 	void fillSurface(Graphics::ManagedSurface &surface);
 	uint32 eraseColor(const Graphics::PixelFormat &format) const;
@@ -368,6 +409,8 @@ private:
 	Common::Rect _damagedArea;
 	Common::Array<Layer *> _layers;
 	Layer *_composite;
+	bool _deferring;
+	Deferred _deferred;
 };
 
 } // End of namespace QuickTimeModern

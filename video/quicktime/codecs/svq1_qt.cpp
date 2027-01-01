@@ -226,6 +226,16 @@ void Svq1Qt::quietWordBlocks() {
 	}
 }
 
+// The green of a pixel; a format of 8 bits for each channel holds it as it is
+uint8 greenOf(const Graphics::PixelFormat &format, uint32 pixel) {
+	if (format.gBits() == 8)
+		return (uint8)((pixel >> format.gShift) & 0xFF);
+
+	uint8 red, green, blue;
+	format.colorToRGB(pixel, red, green, blue);
+	return green;
+}
+
 // The display of one bit gets the levels of grey of the luma as the indices of a table of greys that
 // starts with white, which the converter writes eight at a time as one floating point number. The move of
 // 5.0.2 sets the first bit of the fraction of a number that is not a number: the seventh index of a block,
@@ -243,11 +253,19 @@ void Svq1Qt::quietGreyBlocks() {
 		for (int i = 0; i < blocks; i++) {
 			const int x = head + 8 * i;
 			uint8 grey[8];
-			for (int k = 0; k < 8; k++) {
-				uint8 red, green, blue;
-				_surface.format.colorToRGB(_surface.getPixel(x + k, y), red, green, blue);
-				grey[k] = 255 - green;
-			}
+
+			// In the original the levels go through the store of a quadword that sets its mark only when the high double word has an exponent
+			// of all ones and a clear quiet bit, (high & 0x7FF80000) == 0x7FF00000. Only the last two levels make that word, so the others
+			// are read when the block passes
+			for (int k = 6; k < 8; k++)
+				grey[k] = 255 - greenOf(_surface.format, _surface.getPixel(x + k, y));
+
+			const uint32 tail = ((uint32)grey[6] << 16) | ((uint32)grey[7] << 24);
+			if ((tail & 0x7FF80000u) != 0x7FF00000u)
+				continue;
+
+			for (int k = 0; k < 6; k++)
+				grey[k] = 255 - greenOf(_surface.format, _surface.getPixel(x + k, y));
 
 			const uint32 low = (uint32)grey[0] | ((uint32)grey[1] << 8) | ((uint32)grey[2] << 16) | ((uint32)grey[3] << 24);
 			const uint32 high = (uint32)grey[4] | ((uint32)grey[5] << 8) | ((uint32)grey[6] << 16) | ((uint32)grey[7] << 24);

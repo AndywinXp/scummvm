@@ -154,8 +154,13 @@ public:
 	 */
 	byte mappedFiveBits(byte red, byte green, byte blue) const;
 
-	/** The entry that is nearest to a colour, through the inverse table. */
-	byte nearest(byte red, byte green, byte blue) const;
+	/** The inverse table: the entry that is nearest to a colour by the top four bits of its channels. */
+	const byte *inverseTable() const { return _inverse.data(); }
+
+	/** The entry that is nearest to a colour, through the inverse table; the original reads the table in line too. */
+	byte nearest(byte red, byte green, byte blue) const {
+		return _inverse[((uint)(red >> 4) << 8) | ((uint)(green >> 4) << 4) | (uint)(blue >> 4)];
+	}
 
 	/**
 	 * The entry that stands for a colour as the colour tables of QuickDraw give it: the one of the

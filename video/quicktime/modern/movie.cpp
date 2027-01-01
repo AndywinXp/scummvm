@@ -1621,13 +1621,16 @@ void ModernMovie::settle() {
 	preroll((TimeValue)convertTimeScale(unpinned.value, unpinned.scale, timeScale()), 0x10000);
 
 	// A frame that was due and not drawn is asked for again, until nothing is due
+	// The original makes every copy of every pass; see Compositor::canDefer()
 	_settling = true;
+	_compositor->beginDeferral();
 	for (uint pass = 0; pass < settleLimit(); pass++) {
 		const uint32 result = runTask(0);
 		if (!(result & (kResultDrew | kResultDue)))
 			break;
 	}
 
+	_compositor->endDeferral();
 	_settling = false;
 	updateMovie();
 }

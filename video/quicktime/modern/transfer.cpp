@@ -1882,7 +1882,7 @@ public:
 
 	// The index of the pixel at a column of the rectangle.
 	byte pixel(int column, const Color &c) {
-		int *error = &_errors[column * 3];
+		int *error = _errors.data() + column * 3;
 
 		if (_kind == kColor)
 			return colorPixel(error, c);
@@ -1905,6 +1905,54 @@ public:
 		_carry[0] = value >> 1;
 		error[0] = value - (value >> 1);
 		return index;
+	}
+
+	// The original writes a row to the device with one routine that is chosen once for the device and the mode (colour, grey or black and
+	// white): it adds the error of the three channels to the pixel, cuts the result to a byte and takes the entry through the inverse
+	// table, all in locals. colorRow() takes the same steps in the same order for the colour kind, for a whole row.
+	// Whether the pixels go through the colours of the device with the error of the three channels
+	bool isColor() const { return _kind == kColor && !_mapped; }
+
+	// The pixels of a row that a source gives by its columns, in the order of the row: the same as pixel() for each of them, and skip()
+	// for the ones that are not allowed
+	void colorRow(byte *row, int left, int count, bool reverse, int origin, const byte *allowed, const int *sourceX, int sourceY, const SourcePlane &plane) {
+		const byte *palette = _device.palette();
+		const byte *inverse = _device.inverseTable();
+		int *errors = _errors.data();
+		int carry0 = _carry[0], carry1 = _carry[1], carry2 = _carry[2];
+
+		for (int i = 0; i < count; i++) {
+			const int x = reverse ? left + count - 1 - i : left + i;
+			const int column = x - origin;
+			int *error = errors + column * 3;
+
+			if (!allowed[column]) {
+				carry0 = carry1 = carry2 = 0;
+				error[0] = error[1] = error[2] = 0;
+				continue;
+			}
+
+			const Color c = plane.color(sourceX[column], sourceY);
+			const int level0 = clampLevel(carry0 + error[0] + c.red);
+			const int level1 = clampLevel(carry1 + error[1] + c.green);
+			const int level2 = clampLevel(carry2 + error[2] + c.blue);
+			const byte index = inverse[((uint)(level0 >> 4) << 8) | ((uint)(level1 >> 4) << 4) | (uint)(level2 >> 4)];
+			const byte *entry = palette + index * 3;
+			const int difference0 = level0 - entry[0];
+			const int difference1 = level1 - entry[1];
+			const int difference2 = level2 - entry[2];
+			carry0 = difference0 >> 1;
+			carry1 = difference1 >> 1;
+			carry2 = difference2 >> 1;
+			error[0] = (int8)(difference0 - carry0);
+			error[1] = (int8)(difference1 - carry1);
+			error[2] = (int8)(difference2 - carry2);
+			row[x] = index;
+		}
+
+		_carry[0] = carry0;
+		_carry[1] = carry1;
+		_carry[2] = carry2;
 	}
 
 	// A pixel that the clip leaves out: the error that was to go into it is forgotten.
@@ -2378,6 +2426,14 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 			} else {
 				memset(&allowed[0], 1, allowed.size());
 			}
+		}
+
+		// A copy of colours to a device of 1, 2 or 4 bits with the dither takes the pixels of the row in the order that the error goes
+		if (separable && family == kFamilyCopy && lowDepth && dither && !throughPicture8 && ditherer.isColor()) {
+			if (right > left)
+				ditherer.colorRow((byte *)out.getBasePtr(0, y), left, right - left, reverse, area.left, allowed.data(), sourceX.data(), sourceY, plane);
+
+			continue;
 		}
 
 		for (int i = 0; i < right - left; i++) {

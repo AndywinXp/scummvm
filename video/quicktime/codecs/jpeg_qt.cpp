@@ -490,7 +490,19 @@ private:
 
 	static void inverseTransform(const int16 *coefficients, int rows, int16 *samples);
 	void convertMcu(const Frame &frame, const int16 samples[12][64], byte *rgb) const;
-	void convertFineColors(const Frame &frame, int luma, int cb, int cr, byte *pixel) const;
+
+	// The original chooses the routine that writes the pixels and the record of the sampling once for the frame, before it converts the
+	// blocks, so nothing about the sampling is decided for each pixel. Here that choice is made once for the frame and, for the place of
+	// each column and row, once for the block.
+	// How the colour of a pixel is made, which depends on the frame and not on the pixel
+	struct FineMode {
+		bool grey;        // a frame of one component
+		bool fromTables;  // the contribution of the chroma comes from the tables
+		int rounding;
+	};
+
+	FineMode fineModeOf(const Frame &frame) const;
+	void convertFineColors(const FineMode &mode, int luma, int cb, int cr, byte *pixel) const;
 	void buildFineColorTables();
 	static void scaleFineQuantTable(int16 *table);
 	int colorEntry(int table, int index) const;
@@ -615,24 +627,38 @@ void JpegQt::buildFineColorTables() {
 // its shift and its rounding added first. A picture of 4:2:0, and one of 4:2:2 for a display of 16
 // bits, takes the contribution of the chroma from the tables, the others work it out. From 4.1.2 on
 // the 4:2:0 pictures of a display of 32 bits get their levels from a table that rounds once more.
-void JpegQt::convertFineColors(const Frame &frame, int luma, int cb, int cr, byte *pixel) const {
-	if (frame.components == 1) {
+JpegQt::FineMode JpegQt::fineModeOf(const Frame &frame) const {
+	FineMode mode;
+	mode.grey = frame.components == 1;
+	mode.fromTables = false;
+	mode.rounding = 0;
+	if (mode.grey)
+		return mode;
+
+	const bool is420 = frame.sampling[0] == 0x22 && frame.sampling[1] == 0x11 && frame.sampling[2] == 0x11;
+	const bool is422 = frame.sampling[0] == 0x21 && frame.sampling[1] == 0x11 && frame.sampling[2] == 0x11;
+	if (is420 || (is422 && _sixteenBitOutput)) {
+		mode.fromTables = true;
+		if (is420 && !_sixteenBitOutput && _extraRounding420)
+			mode.rounding = 4;
+	}
+
+	return mode;
+}
+
+void JpegQt::convertFineColors(const FineMode &mode, int luma, int cb, int cr, byte *pixel) const {
+	if (mode.grey) {
 		pixel[0] = pixel[1] = pixel[2] = clampSample(((luma + 4) >> 3));
 		return;
 	}
 
-	const bool is420 = frame.sampling[0] == 0x22 && frame.sampling[1] == 0x11 && frame.sampling[2] == 0x11;
-	const bool is422 = frame.sampling[0] == 0x21 && frame.sampling[1] == 0x11 && frame.sampling[2] == 0x11;
 	int redOffset, greenOffset, blueOffset;
-	int rounding = 0;
-	if (is420 || (is422 && _sixteenBitOutput)) {
+	if (mode.fromTables) {
 		const int cbIndex = CLIP<int>(((cb + 4) >> 3) + kColorOrigin, 0, kColorEntries - 1);
 		const int crIndex = CLIP<int>(((cr + 4) >> 3) + kColorOrigin, 0, kColorEntries - 1);
 		redOffset = _fineChroma[3][crIndex];
 		greenOffset = _fineChroma[0][cbIndex] + _fineChroma[1][crIndex];
 		blueOffset = _fineChroma[2][cbIndex];
-		if (is420 && !_sixteenBitOutput && _extraRounding420)
-			rounding = 4;
 	} else {
 		redOffset = (22970 * cr + 0x2000) >> 14;
 		greenOffset = (0x8000 - 22525 * cb - 46812 * cr) >> 16;
@@ -640,9 +666,9 @@ void JpegQt::convertFineColors(const Frame &frame, int luma, int cb, int cr, byt
 	}
 
 	const int base = luma + 1028;
-	pixel[0] = (byte)CLIP<int>((base + redOffset + rounding) >> 3, 0, 255);
-	pixel[1] = (byte)CLIP<int>((base + greenOffset + rounding) >> 3, 0, 255);
-	pixel[2] = (byte)CLIP<int>((base + blueOffset + rounding) >> 3, 0, 255);
+	pixel[0] = (byte)CLIP<int>((base + redOffset + mode.rounding) >> 3, 0, 255);
+	pixel[1] = (byte)CLIP<int>((base + greenOffset + mode.rounding) >> 3, 0, 255);
+	pixel[2] = (byte)CLIP<int>((base + blueOffset + mode.rounding) >> 3, 0, 255);
 }
 
 int JpegQt::colorEntry(int table, int index) const {
@@ -1335,21 +1361,38 @@ void JpegQt::convertMcu(const Frame &frame, const int16 samples[12][64], byte *r
 	const int height = maxV * 8;
 	int firstBlock[3] = {0, frame.blocks[0], frame.blocks[0] + frame.blocks[1]};
 
-	for (int y = 0; y < height; y++) {
-		for (int x = 0; x < width; x++) {
-			int value[3] = {0, 0, 0};
-			for (int c = 0; c < frame.components; c++) {
-				const int h = frame.sampling[c] >> 4;
-				const int v = frame.sampling[c] & 15;
-				const int sx = x * h / maxH;
-				const int sy = y * v / maxV;
-				const int block = firstBlock[c] + (sy >> 3) * h + (sx >> 3);
-				value[c] = samples[block][(sy & 7) * 8 + (sx & 7)];
-			}
+	// The original decodes the blocks of an MCU and hands them to one output routine that was chosen for the frame. Here the place that
+	// every component takes the sample of a pixel from is worked out once for each column and each row: they do not depend on each other
+	int columnBlock[3][kMaxMcuSide], columnPlace[3][kMaxMcuSide];
+	int rowBlock[3][kMaxMcuSide], rowPlace[3][kMaxMcuSide];
+	for (int c = 0; c < frame.components; c++) {
+		const int h = frame.sampling[c] >> 4;
+		const int v = frame.sampling[c] & 15;
 
-			byte *pixel = rgb + (y * kMaxMcuSide + x) * 3;
+		for (int x = 0; x < width; x++) {
+			const int sx = x * h / maxH;
+			columnBlock[c][x] = firstBlock[c] + (sx >> 3);
+			columnPlace[c][x] = sx & 7;
+		}
+
+		for (int y = 0; y < height; y++) {
+			const int sy = y * v / maxV;
+			rowBlock[c][y] = (sy >> 3) * h;
+			rowPlace[c][y] = (sy & 7) * 8;
+		}
+	}
+
+	const FineMode mode = fineModeOf(frame);
+
+	for (int y = 0; y < height; y++) {
+		byte *pixel = rgb + y * kMaxMcuSide * 3;
+		for (int x = 0; x < width; x++, pixel += 3) {
+			int value[3] = {0, 0, 0};
+			for (int c = 0; c < frame.components; c++)
+				value[c] = samples[columnBlock[c][x] + rowBlock[c][y]][rowPlace[c][y] + columnPlace[c][x]];
+
 			if (_fineColor) {
-				convertFineColors(frame, value[0], value[1], value[2], pixel);
+				convertFineColors(mode, value[0], value[1], value[2], pixel);
 				continue;
 			}
 

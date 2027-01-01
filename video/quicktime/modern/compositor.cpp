@@ -47,7 +47,7 @@ void Layer::setPalette(const byte *rgb, uint colors, uint32 seed) {
 }
 
 Compositor::Compositor(const DisplayModel &display, Version version) : _display(display), _version(version), _background(0), _paletteChanged(false),
-		_damaged(false), _composite(nullptr) {
+		_damaged(false), _composite(nullptr), _deferring(false) {
 	memset(_palette, 0, sizeof(_palette));
 
 	if (!display.isIndexed())
@@ -68,9 +68,12 @@ Compositor::Compositor(const DisplayModel &display, Version version) : _display(
 Compositor::~Compositor() {
 	for (uint i = 0; i < _layers.size(); i++)
 		delete _layers[i];
+
+	delete _deferred.layer;
 }
 
 void Compositor::setBox(const Common::Rect &box) {
+	flushDeferred();
 	_box = box;
 	_surface.free();
 
@@ -83,6 +86,7 @@ void Compositor::setBox(const Common::Rect &box) {
 }
 
 void Compositor::setPalette(const byte *rgb, uint colors, uint32 seed) {
+	flushDeferred();
 	memcpy(_palette, rgb, MIN<uint>(colors, 256) * 3);
 	_paletteChanged = true;
 }
@@ -181,6 +185,7 @@ void Compositor::erase(const Region &area, bool quickDraw) {
 	if (area.isEmpty())
 		return;
 
+	flushDeferred();
 	eraseSurface(_surface, area, _box.left, _box.top, quickDraw);
 
 	if (_composite)
@@ -204,7 +209,110 @@ void Compositor::drawMoved(const Layer &source, const Common::Rect &sourceRect, 
 	drawThrough(source, sourceRect, matrix, clip, matte, mode, destination, kPathImageCodec, true);
 }
 
+void Compositor::beginDeferral() {
+	_deferring = true;
+}
+
+void Compositor::endDeferral() {
+	flushDeferred();
+	_deferring = false;
+}
+
+void Compositor::stopDeferring() {
+	flushDeferred();
+	_deferring = false;
+}
+
+// The original holds nothing back: every task that finds the sprite world changed draws its dirty sprites and copies the picture of the
+// world into the movie, and the next task does it again over the same area, so only the last copy of a picture that settles is seen.
+// Here the copies that a later one draws over are not made.
+// A plain copy of a picture into the surface writes every pixel that it reaches from the pixels of the picture alone, so the copy that
+// the next one draws over again, with the same rectangle, matrix, clip and mode, leaves nothing of its own.
+bool Compositor::canDefer(const Layer &source, const Matte *matte, const GraphicsMode &mode, Layer *destination) const {
+	return _deferring && !destination && !matte && mode.isCopy() && source.surface().rawSurface().format.bytesPerPixel != 0;
+}
+
+bool Compositor::sameAsDeferred(const Layer &source, const Common::Rect &sourceRect, const Matrix &matrix, const Region *clip, const GraphicsMode &mode,
+		TransferPath path, bool moved) const {
+	if (!_deferred.active || !_deferred.layer)
+		return false;
+
+	const Layer &held = *_deferred.layer;
+	if (sourceRect != _deferred.sourceRect || !matrixEqual(matrix, _deferred.matrix) || (clip != nullptr) != _deferred.hasClip ||
+		(clip && !(*clip == _deferred.clip)) || mode.mode != _deferred.mode.mode || mode.opColor[0] != _deferred.mode.opColor[0] ||
+		mode.opColor[1] != _deferred.mode.opColor[1] || mode.opColor[2] != _deferred.mode.opColor[2] || path != _deferred.path || moved != _deferred.moved)
+		return false;
+
+	const Graphics::ManagedSurface &now = source.surface();
+	const Graphics::ManagedSurface &there = held.surface();
+	return now.w == there.w && now.h == there.h && now.format == there.format && source.paletteColors() == held.paletteColors() &&
+		source.isDisplayOrder() == held.isDisplayOrder() && source.paletteSeed() == held.paletteSeed() && source.bounds() == held.bounds();
+}
+
+void Compositor::defer(const Layer &source, const Common::Rect &sourceRect, const Matrix &matrix, const Region *clip, const GraphicsMode &mode,
+		TransferPath path, bool moved) {
+	const Graphics::ManagedSurface &now = source.surface();
+
+	// The picture is kept as it is now: the next copy is asked for when the layer that it comes from has changed
+	if (!_deferred.layer || _deferred.layer->bounds() != source.bounds() || _deferred.layer->surface().w != now.w || _deferred.layer->surface().h != now.h ||
+		!(_deferred.layer->surface().format == now.format)) {
+		delete _deferred.layer;
+		_deferred.layer = new Layer(source.bounds(), now.format);
+	}
+
+	Layer &held = *_deferred.layer;
+	const int rowBytes = now.w * now.format.bytesPerPixel;
+	for (int y = 0; y < now.h; y++)
+		memcpy(held.surface().getBasePtr(0, y), now.getBasePtr(0, y), rowBytes);
+
+	held.setPalette(source.palette(), source.paletteColors(), source.paletteSeed());
+	held.setDisplayOrder(source.isDisplayOrder());
+
+	_deferred.active = true;
+	_deferred.sourceRect = sourceRect;
+	_deferred.matrix = matrix;
+	_deferred.hasClip = clip != nullptr;
+	if (clip)
+		_deferred.clip = *clip;
+
+	_deferred.mode = mode;
+	_deferred.path = path;
+	_deferred.moved = moved;
+}
+
+void Compositor::flushDeferred() {
+	if (!_deferred.active)
+		return;
+
+	_deferred.active = false;
+	drawNow(*_deferred.layer, _deferred.sourceRect, _deferred.matrix, _deferred.hasClip ? &_deferred.clip : nullptr, nullptr, _deferred.mode, nullptr,
+		_deferred.path, _deferred.moved);
+}
+
 void Compositor::drawThrough(const Layer &source, const Common::Rect &sourceRect, const Matrix &matrix, const Region *clip, const Matte *matte,
+		const GraphicsMode &mode, Layer *destination, TransferPath path, bool moved) {
+	if (!destination) {
+		Graphics::ManagedSurface &target = _surface;
+		if (target.w && target.h && source.surface().w && source.surface().h && canDefer(source, matte, mode, destination)) {
+			// The copy that is held back and is the same as this one is made again by this one
+			if (!sameAsDeferred(source, sourceRect, matrix, clip, mode, path, moved))
+				flushDeferred();
+
+			defer(source, sourceRect, matrix, clip, mode, path, moved);
+
+			Common::Rect area = sourceRect;
+			transformRect(matrix, area);
+			damage(area);
+			return;
+		}
+
+		flushDeferred();
+	}
+
+	drawNow(source, sourceRect, matrix, clip, matte, mode, destination, path, moved);
+}
+
+void Compositor::drawNow(const Layer &source, const Common::Rect &sourceRect, const Matrix &matrix, const Region *clip, const Matte *matte,
 		const GraphicsMode &mode, Layer *destination, TransferPath path, bool moved) {
 	Graphics::ManagedSurface &out = destination ? destination->surface() : _surface;
 
@@ -287,6 +395,8 @@ void Compositor::drawThrough(const Layer &source, const Common::Rect &sourceRect
 }
 
 void Compositor::flushComposite(const Region &mask) {
+	flushDeferred();
+
 	if (!_composite || mask.isEmpty() || !_surface.w || !_composite->surface().w)
 		return;
 

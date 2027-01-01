@@ -355,6 +355,8 @@ private:
 	State *currentState();
 	ComponentResult negotiate(State &state, const DecompressRequest &request, CodecCapabilities &caps) const;
 	ComponentResult decodeFrame(State &state, const DecompressRequest &request);
+	bool isLastFrame(const State &state, const DecompressRequest &request) const;
+	void rememberFrame(State &state, const DecompressRequest &request) const;
 	ComponentResult writeRows(State &state, const DecompressRequest &request);
 
 	CodecProfile _profile;

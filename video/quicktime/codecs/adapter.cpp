@@ -129,8 +129,25 @@ struct CodecAdapter::State {
 	const Graphics::Surface *frame; // the last decoded frame, owned by the codec
 	uint rowsPerSegment;            // the rows of the segments of 64 KiB that the bitmap of the display is written in
 
+	// What the decoder of the last frame was given, for a decoder that keeps nothing from one frame to the next: a frame that comes
+	// again with the same bytes and the same settings is the picture that is already there
+	bool lastKept;
+	Common::Array<byte> lastData;
+	Common::Array<byte> lastPalette;
+	uint32 lastAccuracy;
+	bool lastLowDepthDisplay;
+	OutputType lastOutputType;
+	uint8 lastBitmapType;
+	uint lastRowsPerSegment;
+	uint16 lastPaletteSize;
+	uint16 lastWantedPixelSize;
+	const ColorTable *lastColorTable;
+	bool lastHasPalette;
+
 	State(ComponentInstance *i) : instance(i), codec(0), ownsCodec(false), width(0), height(0), depth(0), outputType(kOutputRaw),
-		bitmapType(0), size(kSizeFull), half(false), frame(0), rowsPerSegment(0) {}
+		bitmapType(0), size(kSizeFull), half(false), frame(0), rowsPerSegment(0), lastKept(false), lastAccuracy(0), lastLowDepthDisplay(false),
+		lastOutputType(kOutputRaw), lastBitmapType(0), lastRowsPerSegment(0), lastPaletteSize(0), lastWantedPixelSize(0), lastColorTable(0),
+		lastHasPalette(false) {}
 	~State() {
 		if (ownsCodec)
 			delete codec;
@@ -378,13 +395,60 @@ ComponentResult CodecAdapter::decodeFrame(State &state, const DecompressRequest 
 	if (state.half)
 		((CinepakHalfCodec *)state.codec)->setDitherTable(request.dither);
 
+	// The original decodes a frame again every time that it is asked for one and keeps no picture of the last frame. The decoder of JPEG
+	// pictures keeps nothing from a frame for the next, so the same bytes with the same settings make the picture that it holds already
+	const bool keepsNothing = state.ownsCodec && !state.half && _profile.fourcc == MKTAG('j', 'p', 'e', 'g');
+	if (keepsNothing && state.lastKept && state.frame && isLastFrame(state, request))
+		return kNoErr;
+
 	Common::MemoryReadStream stream(request.compressed, request.compressedSize);
 	const Graphics::Surface *frame = state.codec->decodeFrame(stream);
+	state.lastKept = false;
 	if (!frame)
 		return kCodecInvalidMedia;
 
 	state.frame = frame;
+	if (keepsNothing)
+		rememberFrame(state, request);
+
 	return kNoErr;
+}
+
+bool CodecAdapter::isLastFrame(const State &state, const DecompressRequest &request) const {
+	if (request.compressedSize != state.lastData.size() || request.accuracy != state.lastAccuracy || request.lowDepthDisplay != state.lastLowDepthDisplay ||
+		request.outputType != state.lastOutputType || request.bitmapType != state.lastBitmapType || state.rowsPerSegment != state.lastRowsPerSegment ||
+		request.paletteSize != state.lastPaletteSize || request.wantedPixelSize != state.lastWantedPixelSize || request.colorTable != state.lastColorTable ||
+		(request.palette != 0) != state.lastHasPalette)
+		return false;
+
+	if (request.palette && memcmp(request.palette, state.lastPalette.data(), state.lastPalette.size()) != 0)
+		return false;
+
+	return request.compressedSize == 0 || memcmp(request.compressed, state.lastData.data(), request.compressedSize) == 0;
+}
+
+void CodecAdapter::rememberFrame(State &state, const DecompressRequest &request) const {
+	state.lastData.resize(request.compressedSize);
+	if (request.compressedSize)
+		memcpy(state.lastData.data(), request.compressed, request.compressedSize);
+
+	state.lastHasPalette = request.palette != 0;
+	state.lastPalette.clear();
+	if (request.palette) {
+		// the decoder is given the colours of the table: as many as the request counts, or all of the depth
+		state.lastPalette.resize((request.paletteSize ? request.paletteSize : 256) * 3);
+		memcpy(state.lastPalette.data(), request.palette, state.lastPalette.size());
+	}
+
+	state.lastAccuracy = request.accuracy;
+	state.lastLowDepthDisplay = request.lowDepthDisplay;
+	state.lastOutputType = request.outputType;
+	state.lastBitmapType = request.bitmapType;
+	state.lastRowsPerSegment = state.rowsPerSegment;
+	state.lastPaletteSize = request.paletteSize;
+	state.lastWantedPixelSize = request.wantedPixelSize;
+	state.lastColorTable = request.colorTable;
+	state.lastKept = true;
 }
 
 ComponentResult CodecAdapter::writeRows(State &state, const DecompressRequest &request) {

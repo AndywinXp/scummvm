@@ -592,20 +592,34 @@ bool convertDirectPixels(byte *dst, uint dstPitch, const Graphics::PixelFormat &
 		channel[i].init(srcFormat, i);
 
 	// the pixel of a colour is made of the words of its channels, which the format stores apart
+	const bool alpha = srcFormat.aBits() != 0;
 	uint32 words[4][256];
 	for (uint v = 0; v < 256; v++) {
-		words[0][v] = dstFormat.ARGBToColor((uint8)v, 0, 0, 0);
+		// the alpha comes from the source only when it has some
+		words[0][v] = alpha || v == 255 ? dstFormat.ARGBToColor((uint8)v, 0, 0, 0) : 0;
 		words[1][v] = dstFormat.ARGBToColor(0, (uint8)v, 0, 0);
 		words[2][v] = dstFormat.ARGBToColor(0, 0, (uint8)v, 0);
 		words[3][v] = dstFormat.ARGBToColor(0, 0, 0, (uint8)v);
 	}
 
-	const bool alpha = srcFormat.aBits() != 0;
 	const uint32 opaque = words[0][255];
 
 	for (uint y = 0; y < height; y++) {
 		const byte *in = src + (size_t)y * srcPitch;
 		byte *out = dst + (size_t)y * dstPitch;
+
+		// The original copies pixels of 32 bits to pixels of 32 bits with a loop over the rows and the columns that has no test of the
+		// pixel size in it, which the swizzles of the decoders use the most. The channel tables are the same as below
+		if (srcBytes == 4 && dstBytes == 4) {
+			for (uint x = 0; x < width; x++) {
+				const uint32 value = READ_UINT32(in + x * 4);
+				const uint32 word = words[1][channel[1].of(value)] | words[2][channel[2].of(value)] | words[3][channel[3].of(value)] |
+					(alpha ? words[0][channel[0].of(value)] : opaque);
+				WRITE_UINT32(out + x * 4, word);
+			}
+
+			continue;
+		}
 
 		for (uint x = 0; x < width; x++) {
 			const uint32 value = readPixel(in + x * srcBytes, srcBytes);

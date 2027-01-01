@@ -351,10 +351,6 @@ byte IndexedDevice::entryOf(byte red, byte green, byte blue) const {
 	return best;
 }
 
-byte IndexedDevice::nearest(byte red, byte green, byte blue) const {
-	return _inverse[((uint)(red >> 4) << 8) | ((uint)(green >> 4) << 4) | (uint)(blue >> 4)];
-}
-
 byte IndexedDevice::quantize(byte red, byte green, byte blue) const {
 	if (_gray)
 		return _grayLinks[(9 * green + 5 * red + 2 * blue) >> 4];

@@ -131,10 +131,21 @@ struct Buffer {
 	byte *at(int x, int y) const { return pixels + (int32)y * rowBytes + (int32)x * bytes; }
 
 	void fill(const Common::Rect &area, const byte *color) const {
+		uint32 word = 0;
+		if (bytes == 4)
+			memcpy(&word, color, 4);
+
 		for (int y = area.top; y < area.bottom; y++) {
 			byte *row = at(area.left, y);
-			for (int x = area.left; x < area.right; x++, row += bytes)
-				memcpy(row, color, bytes);
+			if (bytes == 1) {
+				memset(row, color[0], (size_t)(area.right - area.left));
+			} else if (bytes == 4) {
+				for (int x = area.left; x < area.right; x++, row += 4)
+					memcpy(row, &word, 4);
+			} else {
+				for (int x = area.left; x < area.right; x++, row += bytes)
+					memcpy(row, color, bytes);
+			}
 		}
 	}
 };
@@ -222,6 +233,16 @@ void placeTile(const Buffer &buffer, const Graphics::ManagedSurface &tile, const
 
 	for (int row = 0; row < rows; row++) {
 		const byte *source = (const byte *)tile.getBasePtr(0, row);
+
+		// The original keeps the tiles in the slots of a cache of samples and decodes them when a view asks for them. Every tile is decoded
+		// here at the start; a tile that is not turned lands as rows of the canvas
+		if (!turned && !(swapWords && bytes == 2)) {
+			if (columns > 0)
+				memcpy(buffer.at(area.left, area.top + row), source, (size_t)columns * bytes);
+
+			continue;
+		}
+
 		for (int column = 0; column < columns; column++, source += bytes) {
 			// Turned, a column of the picture becomes a row of the canvas, and its rows are counted
 			// from the bottom
@@ -368,7 +389,6 @@ bool TileCanvas::load(const TileSetInfo &set, PixelKind kind, QuickTime::CanvasL
 
 	// A few bytes after the last row are the room that the readers of the pixels may go over
 	_pixels.resize((uint32)total + kSlackBytes);
-	memset(_pixels.data(), 0, _pixels.size());
 	_rowBytes = (int)rowBytes;
 	_width = (int)width;
 	_height = (int)height;
@@ -382,7 +402,14 @@ bool TileCanvas::load(const TileSetInfo &set, PixelKind kind, QuickTime::CanvasL
 
 	byte black[4] = {0, 0, 0, 0};
 	makeColor(kind, 0, 0, 0, black);
-	buffer.fill(Common::Rect(0, 0, _width, _height), black);
+
+	// The canvas is cleared already, by the resize of the array: black that is made of zero bytes is there
+	bool blackIsZero = true;
+	for (int i = 0; i < bytes; i++)
+		blackIsZero = blackIsZero && black[i] == 0;
+
+	if (!blackIsZero)
+		buffer.fill(Common::Rect(0, 0, _width, _height), black);
 
 	// Ask for the colours of the layout in the order of the host, and put the bytes of a 16-bit
 	// word right afterwards when the layout has them the other way round

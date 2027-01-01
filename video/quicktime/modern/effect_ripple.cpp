@@ -244,14 +244,33 @@ void RippleCodec::Ripple::fillHeightsFromRelease3() {
 // For every pixel of the half size field, where its four pixels of the picture are taken from: the
 // place that the slope of the height points to, kept inside the picture. The pixel between two of
 // them takes the middle of the places of the two.
+// The original fills the source tables from the slope of the heights, with the edge rows and columns held to the nearest ones, and then
+// takes the middle of two source places for the rows of the displacement. The numbers are the same; the tests of the row are made once
+// for each row and not for each pixel.
 void RippleCodec::Ripple::buildDisplacement() {
 	const int rowInts = 2 * _halfWidth;
+	const int32 *heights = _heights.data();
+	int32 *sourceColumns = _sourceColumns.data();
+	int32 *sourceRows = _sourceRows.data();
+
 	for (int row = 0; row < _halfHeight; row++) {
+		const int32 *line = heights + row * _halfWidth;
+		int32 *columnsOut = sourceColumns + row * _halfWidth;
+		int32 *rowsOut = sourceRows + row * _halfWidth;
+
+		// The rows above the last look down, the last one looks at the row above it
+		const bool below = row < _halfHeight - 1;
+		const int32 *other = below ? line + _halfWidth : (row > 0 ? line - _halfWidth : line);
+
 		for (int column = 0; column < _halfWidth; column++) {
-			const int index = row * _halfWidth + column;
-			const int32 center = _heights[index];
-			const int32 deltaY = row < _halfHeight - 1 ? _heights[index + _halfWidth] - center : center - _heights[row > 0 ? index - _halfWidth : index];
-			const int32 deltaX = column < _halfWidth - 1 ? _heights[index + 1] - center : center - _heights[column > 0 ? index - 1 : index];
+			const int32 center = line[column];
+			const int32 deltaY = below ? other[column] - center : center - other[column];
+			int32 deltaX;
+			if (column < _halfWidth - 1)
+				deltaX = line[column + 1] - center;
+			else
+				deltaX = center - line[column > 0 ? column - 1 : column];
+
 			int32 sourceX = 2 * column - (deltaX >> 15);
 			int32 sourceY = 2 * row - (deltaY >> 15);
 			if (sourceX < 0)
@@ -266,21 +285,23 @@ void RippleCodec::Ripple::buildDisplacement() {
 			if (!(_height > sourceY))
 				sourceY = _height - 1;
 
-			_sourceColumns[index] = sourceX;
-			_sourceRows[index] = sourceY;
+			columnsOut[column] = sourceX;
+			rowsOut[column] = sourceY;
 		}
 	}
 
 	for (int row = 0; row < _halfHeight; row++) {
 		int32 *upper = &_displacement[row * 2 * rowInts];
 		int32 *lower = upper + rowInts;
-		int32 previousX = _sourceColumns[row * _halfWidth];
+		const int32 *columnsIn = sourceColumns + row * _halfWidth;
+		const int32 *rowsIn = sourceRows + row * _halfWidth;
+		const int32 *rowsAbove = row > 0 ? rowsIn - _halfWidth : rowsIn;
+		int32 previousX = columnsIn[0];
 		for (int column = 0; column < _halfWidth; column++) {
-			const int index = row * _halfWidth + column;
-			const int32 currentX = _sourceColumns[index];
+			const int32 currentX = columnsIn[column];
 			const int32 middleX = (currentX + previousX) >> 1;
-			const int32 previousRowY = row > 0 ? _sourceRows[index - _halfWidth] : _sourceRows[index];
-			const int32 currentY = _sourceRows[index];
+			const int32 previousRowY = rowsAbove[column];
+			const int32 currentY = rowsIn[column];
 			const int32 upperStart = (((currentY + previousRowY) & -2) >> 1) * _width;
 			const int32 lowerStart = currentY * _width;
 			upper[2 * column] = middleX + upperStart;
@@ -485,13 +506,6 @@ void RippleCodec::Ripple::addDrop(int x, int y) {
 }
 
 // A pixel of the picture: 8, 16 or 32 bits
-uint32 readPixel(const byte *pixel, int pixelBytes) {
-	if (pixelBytes == 1)
-		return *pixel;
-
-	return pixelBytes == 2 ? READ_UINT16(pixel) : READ_UINT32(pixel);
-}
-
 void writePixel(byte *pixel, int pixelBytes, uint32 value) {
 	if (pixelBytes == 1)
 		*pixel = (byte)value;
@@ -501,14 +515,25 @@ void writePixel(byte *pixel, int pixelBytes, uint32 value) {
 		WRITE_UINT32(pixel, value);
 }
 
+// The original takes the pixel size of the destination once (8, 16 or 32 bits) and runs a loop of its own for each, with no test of the
+// size for each pixel. The two loops that follow have the same shape.
 void RippleCodec::Ripple::copyFrom(const Graphics::Surface &surface) {
 	const int width = MIN(_width, (int)surface.w);
 	const int height = MIN(_height, (int)surface.h);
 	const int pixelBytes = surface.format.bytesPerPixel;
 	for (int y = 0; y < height; y++) {
 		const byte *from = (const byte *)surface.getBasePtr(0, y);
-		for (int x = 0; x < width; x++)
-			_copy[y * _width + x] = readPixel(from + pixelBytes * x, pixelBytes);
+		uint32 *to = &_copy[y * _width];
+		if (pixelBytes == 1) {
+			for (int x = 0; x < width; x++)
+				to[x] = from[x];
+		} else if (pixelBytes == 2) {
+			for (int x = 0; x < width; x++)
+				to[x] = READ_UINT16(from + 2 * x);
+		} else {
+			for (int x = 0; x < width; x++)
+				to[x] = READ_UINT32(from + pixelBytes * x);
+		}
 	}
 }
 
@@ -517,11 +542,20 @@ void RippleCodec::Ripple::drawAll(Graphics::Surface &surface) const {
 	const int rowInts = 2 * _halfWidth;
 	const int width = MIN(_width, (int)surface.w);
 	const int height = MIN(_height, (int)surface.h);
+	const uint32 *copy = _copy.data();
 	for (int y = 0; y < height; y++) {
 		byte *to = (byte *)surface.getBasePtr(0, y);
 		const int32 *table = &_displacement[y * rowInts];
-		for (int x = 0; x < width; x++)
-			writePixel(to + pixelBytes * x, pixelBytes, _copy[table[x]]);
+		if (pixelBytes == 1) {
+			for (int x = 0; x < width; x++)
+				to[x] = (byte)copy[table[x]];
+		} else if (pixelBytes == 2) {
+			for (int x = 0; x < width; x++)
+				WRITE_UINT16(to + 2 * x, (uint16)copy[table[x]]);
+		} else {
+			for (int x = 0; x < width; x++)
+				WRITE_UINT32(to + pixelBytes * x, copy[table[x]]);
+		}
 	}
 }
 
