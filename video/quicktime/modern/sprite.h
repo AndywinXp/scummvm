@@ -1,0 +1,337 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef VIDEO_QUICKTIME_MODERN_SPRITE_H
+#define VIDEO_QUICKTIME_MODERN_SPRITE_H
+
+#include "common/array.h"
+#include "common/ptr.h"
+
+#include "video/quicktime/modern/media.h"
+#include "video/quicktime/modern/sprite_atoms.h"
+#include "video/quicktime/modern/sprite_world.h"
+
+namespace QuickTimeModern {
+
+static const QuickTime::OSType kSpriteMediaType = MKTAG('s', 'p', 'r', 't');
+
+/** The properties of a sprite that a host can read and change. */
+enum SpriteProperty {
+	kSpritePropertyMatrix = 1,
+	kSpritePropertyVisible = 4,
+	kSpritePropertyLayer = 5,
+	kSpritePropertyGraphicsMode = 6,
+	kSpritePropertyImageIndex = 100
+};
+
+/** How the samples of a track are built on the key sample. */
+enum SpriteSampleFormat {
+	kKeyFrameAndSingleOverride = 2,   // Each sample changes the key sample.
+	kKeyFrameAndAllOverrides = 4      // Each sample changes what the samples before it left.
+};
+
+/** What a source track can drive in a sprite track. */
+enum SpriteInputKind {
+	kSpriteInputMatrix = 6,
+	kSpriteInputGraphicsMode = 7,   // Its graphics mode and opcolor.
+	kSpriteInputImageIndex = 11,
+	kSpriteInputLayer = 12,
+	kSpriteInputVisible = 13
+};
+
+/** The errors that the sprite calls answer, as the SDK numbers them. */
+enum SpriteError {
+	kInvalidSpriteProperty = -2065,
+	kInvalidSpriteIndex = -2067,
+	kInvalidImageIndex = -2068,
+	kInvalidSpriteId = -2069,
+	kDuplicateSpriteId = -2105
+};
+
+/**
+ * The properties of a sprite track: what its property atoms say (the background
+ * colour, the depth of the picture and so on), with the values of a track that
+ * has none.
+ */
+struct SpriteTrackProperties {
+	int32 sampleFormat;          // SpriteSampleFormat.
+	uint16 backgroundColor[3];   // Red, green and blue, 16 bits each.
+	int16 offscreenDepth;        // The depth of the picture of the sprites, 0 for the one of the display.
+	bool scaleSprites;           // The sprites go through the matrix of the track, instead of the whole picture.
+	bool hasActions;             // The sprites have actions: they are not carried out.
+	bool visible;
+	int32 idleFrequency;         // How often the idle event is sent, -1 for never.
+
+	SpriteTrackProperties();
+
+	/**
+	 * Read the property atoms of a track: the atom container of the 'code' atom of
+	 * the media information. A property that is not there, or whose atom has the
+	 * wrong size, keeps its value.
+	 */
+	void load(const SpriteAtomContainer &atoms);
+};
+
+/**
+ * The sprite media handler, {'mhlr', 'sprt', 'appl'}: a track of sprites, the
+ * pictures that move and change over a background.
+ *
+ * The first sample of the track, and each one that the track marks as a key
+ * sample, holds the shared images of the track and the sprites with their
+ * properties. The samples after it change the properties of the sprites by
+ * time: with kKeyFrameAndSingleOverride each of them is the key sample with
+ * some properties changed, with kKeyFrameAndAllOverrides each one changes the
+ * sample before it, and a time that is not the one after the sample on show is
+ * reached by applying the samples in between. The samples may be compressed.
+ *
+ * The properties are the matrix, the image, the layer, the visibility and the
+ * graphics mode of a sprite; the matrix places the registration point of the
+ * image of the sprite. A host, or a track that is its source, can change them
+ * too; what it sets lasts until the next key sample.
+ *
+ * Drawing is by a SpriteWorld, which draws the sprites into a picture of the
+ * track and the cells of it that changed into the movie. The actions of the
+ * sprites are read and not carried out, images that are not in the key sample
+ * are not loaded, and a picture that a video track gives a sprite is not
+ * drawn.
+ */
+class SpriteMediaHandler : public GenericMediaHandler {
+public:
+	SpriteMediaHandler();
+	~SpriteMediaHandler() override;
+
+	QuickTime::OSType mediaType() const override { return kSpriteMediaType; }
+	QuickTime::ComponentResult initialize(MediaHost &host, const MediaInit &init) override;
+	void displayStateChanged(bool matrix, bool clip) override;
+	void getTrackOpaque(bool &opaque, bool &usesComposite) const override;
+	bool hasCharacteristic(QuickTime::OSType characteristic) const override;
+
+	const SpriteTrackProperties &trackProperties() const { return _properties; }
+
+	/**
+	 * Take other properties than the ones that the media of the track has. They
+	 * are read from the media when the handler starts; a host that changes them
+	 * does it before the first task.
+	 */
+	void setTrackProperties(const SpriteTrackProperties &properties);
+
+	/** The sample on show, counted from 0; -1 before the first one. */
+	int32 displayedSample() const { return _displayedSample; }
+
+	/** The number of images of the key sample. */
+	uint imageCount() const { return _images.empty() ? 0 : _images.size() - 1; }
+
+	uint spriteCount() const { return _records.size(); }
+
+	/** The id of the sprite at a place, counted from 0, 0 for none. */
+	int32 spriteIdAt(uint index) const;
+
+	/**
+	 * The place of a sprite, counted from 0; -1 when there is no such sprite.
+	 */
+	int spriteIndexOf(int32 spriteId) const;
+
+	// The properties of a sprite. The answer is kInvalidSpriteId for a sprite that the track does not have.
+
+	QuickTime::ComponentResult spriteMatrix(int32 spriteId, QuickTime::Matrix &matrix) const;
+	QuickTime::ComponentResult spriteImageIndex(int32 spriteId, int16 &imageIndex) const;
+	QuickTime::ComponentResult spriteVisible(int32 spriteId, bool &visible) const;
+	QuickTime::ComponentResult spriteLayer(int32 spriteId, int16 &layer) const;
+	QuickTime::ComponentResult spriteGraphicsMode(int32 spriteId, GraphicsMode &mode) const;
+
+	/**
+	 * Change a property of a sprite and keep it so until the next key sample, whatever
+	 * the samples in between say.
+	 *
+	 * @return kNoErr, kInvalidSpriteId, or kParamErr for an image that the track does not have
+	 */
+	QuickTime::ComponentResult setSpriteMatrix(int32 spriteId, const QuickTime::Matrix &matrix);
+	QuickTime::ComponentResult setSpriteImageIndex(int32 spriteId, int16 imageIndex);
+	QuickTime::ComponentResult setSpriteVisible(int32 spriteId, bool visible);
+	QuickTime::ComponentResult setSpriteLayer(int32 spriteId, int16 layer);
+	QuickTime::ComponentResult setSpriteGraphicsMode(int32 spriteId, const GraphicsMode &mode);
+
+	/**
+	 * The registration point of an image.
+	 *
+	 * @param imageIndex  Counted from 1.
+	 * @return kNoErr, or kParamErr for an image that the track does not have
+	 */
+	QuickTime::ComponentResult imageRegistrationPoint(int16 imageIndex, QuickTime::Fixed &x, QuickTime::Fixed &y) const;
+
+	/**
+	 * The sprite at a point, the one in front when there are several.
+	 *
+	 * @param x         The point, in the coordinates of the movie.
+	 * @param y
+	 * @param flags     SpriteHitFlag bits, at least one of kSpriteHitBounds and kSpriteHitImage.
+	 * @param spriteId  Receives the id of the sprite, 0 for none.
+	 * @return kNoErr, or kParamErr when no flag says what to test
+	 */
+	QuickTime::ComponentResult hitTestSprites(int x, int y, uint32 flags, int32 &spriteId);
+
+	/**
+	 * Whether a point is on a sprite.
+	 *
+	 * @param flags  SpriteHitFlag bits, at least one of kSpriteHitBounds and
+	 *               kSpriteHitImage; kSpriteHitInDisplayCoordinates says that the
+	 *               point is in the coordinates of the movie and not those of the track.
+	 * @return kNoErr, kInvalidSpriteId, or kParamErr when no flag says what to test
+	 */
+	QuickTime::ComponentResult hitTestSprite(int32 spriteId, int x, int y, uint32 flags, bool &hit);
+
+	// What a track that is a source gives to the sprites (a tween track, for example): the input map of the
+	// track says which input drives which property of which sprite, and the source then says what the value is.
+	// A value stays until the source takes it back, and a key sample does not end it.
+
+	/**
+	 * The kind of an input and the sprite that it drives. The input map of the media
+	 * defines the inputs when the handler starts.
+	 */
+	void defineInput(uint32 input, SpriteInputKind kind, int32 spriteId);
+
+	/**
+	 * Give an input a value; the sprite takes it as a property that a host set.
+	 *
+	 * @param input  The number of the input, counted from 1.
+	 * @param value  The value; 0 takes it back and the sprite goes back to what the
+	 *               samples say.
+	 * @return kNoErr, or kInvalidSpriteId when there is no input of that number
+	 */
+	QuickTime::ComponentResult setInputMatrix(uint32 input, const QuickTime::Matrix *value);
+	QuickTime::ComponentResult setInputGraphicsMode(uint32 input, const GraphicsMode *value);
+	QuickTime::ComponentResult setInputValue(uint32 input, const int16 *value);
+
+	/**
+	 * Give an input the value that a track that modifies this one made (a tween track), as bytes
+	 * in the byte order of the host. What they hold depends on the kind of the input: a matrix is
+	 * nine 32 bit numbers, a graphics mode is a 32 bit number and the three 16 bit numbers of its
+	 * colour, any other kind is a 16 bit number. No data takes the value back.
+	 *
+	 * @return kNoErr, kInvalidSpriteId when there is no input of that number, or kParamErr for a
+	 *         value that is too short
+	 */
+	QuickTime::ComponentResult setInputData(int32 inputIndex, const byte *data, uint32 size) override;
+
+protected:
+	QuickTime::ComponentResult idle(QuickTime::TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) override;
+
+private:
+	// The properties of a sprite that the samples and the host set; the numbers are the place of a bit in the flags
+	enum Property {
+		kPropMatrix,
+		kPropImage,
+		kPropVisible,
+		kPropLayer,
+		kPropMode,
+		kPropertyCount
+	};
+
+	struct SpriteRecord {
+		int32 id;
+		int16 imageIndex;                   // The image that the sprite was given.
+		int16 shownImage;                   // The image that it shows: the same, or its default image when the data of it is not there; 0 for none.
+		bool visible;
+		int16 layer;
+		GraphicsMode mode;
+		QuickTime::Matrix matrix;           // The matrix of the sprite as it was given, before the registration point and the scale of the track.
+		uint32 flags;                       // For each property, a bit that says a sample after the key sample set it and one that says the host did.
+		int16 overrideImage;                // What the host set, for the properties that it set.
+		int16 overrideVisible;
+		int16 overrideLayer;
+		QuickTime::Matrix overrideMatrix;
+		GraphicsMode overrideMode;
+		Sprite *sprite;
+	};
+
+	struct InputValue {
+		SpriteInputKind kind;
+		int32 spriteId;
+		QuickTime::Matrix matrix;
+		GraphicsMode mode;
+		int16 value;
+	};
+
+	struct InputDefinition {
+		uint32 input;
+		SpriteInputKind kind;
+		int32 spriteId;
+	};
+
+	SpriteTrackProperties _properties;
+	QuickTime::Fixed _width;
+	QuickTime::Fixed _height;
+
+	SpriteAtomContainer _key;
+	SpriteAtomContainer _delta;
+	bool _hasDelta;
+	int32 _keySample;                 // The key sample that the sprites are made from, -1 for none.
+	int32 _displayedSample;
+	QuickTime::TimeValue _lastMediaTime;
+	Common::Array<SpriteImagePtr> _images;   // Counted from 1; the first place is empty.
+	Common::Array<SpriteRecord> _records;
+	Common::Array<InputDefinition> _inputs;
+	Common::Array<InputValue> _inputValues;
+	Common::ScopedPtr<SpriteWorld> _world;
+	Common::Point _origin;            // Where the picture of the world starts in the movie, for a track whose sprites follow its matrix.
+	QuickTime::Matrix _builtWith;     // The matrix of the track that the world was made for.
+
+	QuickTime::ComponentResult serviceSample(QuickTime::TimeValue mediaTime);
+	QuickTime::ComponentResult readSample(uint32 sample, Common::Array<byte> &bytes);
+	QuickTime::ComponentResult loadKeySample(uint32 sample);
+	QuickTime::ComponentResult loadDeltaSample(uint32 sample, QuickTime::TimeValue mediaTime);
+	QuickTime::ComponentResult applySampleProperties();
+	QuickTime::ComponentResult applySampleRange(int32 first, int32 last, QuickTime::TimeValue mediaTime);
+	QuickTime::ComponentResult applyProperty(SpriteRecord &record, Property property, bool excludeKey, bool filterUnchanged, bool overrideOnly);
+	QuickTime::ComponentResult restoreOverrides();
+	QuickTime::ComponentResult rebuildWorld();
+	bool createWorld();
+	void readImages();
+	QuickTime::ComponentResult createSprites();
+	void disposeSprites();
+	void disposeWorld();
+	bool hasBackgroundSprites() const;
+	QuickTime::Matrix drawMatrixOf(const SpriteRecord &record, const QuickTime::Matrix &matrix) const;
+	void pushMatrix(SpriteRecord &record);
+	QuickTime::ComponentResult setRecordImage(SpriteRecord &record, int16 imageIndex, bool keepOverride);
+	QuickTime::ComponentResult setProperty(SpriteRecord &record, Property property, bool keepOverride, const QuickTime::Matrix *matrix, int16 value,
+		const GraphicsMode *mode);
+	QuickTime::ComponentResult setInput(uint32 input, bool present, const QuickTime::Matrix *matrix, const GraphicsMode *mode, int16 value);
+	QuickTime::ComponentResult removeOverride(SpriteRecord &record, Property property);
+	SpriteRecord *findRecord(int32 spriteId);
+	const SpriteRecord *findRecord(int32 spriteId) const;
+	const InputValue *inputValueFor(SpriteInputKind kind, int32 spriteId) const;
+	QuickTime::Matrix worldMatrix() const;
+	bool isReady(int16 imageIndex) const;
+	void readInputMap();
+	static QuickTime::OSType atomTypeOf(Property property);
+};
+
+/**
+ * The component of the sprite handler.
+ *
+ * @return the component; the caller registers it
+ */
+MediaHandlerComponent *createSpriteHandlerComponent(const MediaServices &services);
+
+} // End of namespace QuickTimeModern
+
+#endif

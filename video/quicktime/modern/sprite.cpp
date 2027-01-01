@@ -1,0 +1,899 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "video/quicktime/modern/sprite.h"
+
+#include "common/endian.h"
+
+#include "video/quicktime/common/fixmath.h"
+#include "video/quicktime/common/matrix.h"
+#include "video/quicktime/modern/errors.h"
+#include "video/quicktime/modern/sprite_coverage.h"
+#include "video/quicktime/modern/sprite_format.h"
+
+namespace QuickTimeModern {
+
+using namespace QuickTime;
+using namespace SpriteFormat;
+
+namespace {
+
+const OSType kTagInput = 0x696E;       // 'in'
+const OSType kTagInputType = 0x7479;   // 'ty'
+const OSType kTagObjectId = MKTAG('o', 'b', 'i', 'd');
+
+// The size of an image description without a colour table
+const uint32 kDescriptionFixedSize = 86;
+
+uint16 readTable16(const byte *at, bool fileOrder) {
+	return fileOrder ? READ_BE_UINT16(at) : READ_LE_UINT16(at);
+}
+
+// Read the image description that an image atom holds, at the start of the data, and say where the picture starts. The numbers of the colour
+// table are read the way the file has them, or the way that a machine of the time held them when the release does not turn them round.
+bool readImageDescription(const byte *data, uint32 available, bool tableInFileOrder, SampleDescription &description, uint32 &size) {
+	if (available < kDescriptionFixedSize)
+		return false;
+
+	size = READ_BE_UINT32(data);
+	if (size < kDescriptionFixedSize || size > available)
+		return false;
+
+	description.kind = kMediaVideo;
+	description.format = READ_BE_UINT32(data + 4);
+	description.dataRefIndex = READ_BE_UINT16(data + 14);
+	description.video.version = READ_BE_UINT16(data + 16);
+	description.video.revision = READ_BE_UINT16(data + 18);
+	description.video.vendor = READ_BE_UINT32(data + 20);
+	description.video.temporalQuality = READ_BE_UINT32(data + 24);
+	description.video.spatialQuality = READ_BE_UINT32(data + 28);
+	description.video.width = READ_BE_UINT16(data + 32);
+	description.video.height = READ_BE_UINT16(data + 34);
+	description.video.hRes = (Fixed)READ_BE_UINT32(data + 36);
+	description.video.vRes = (Fixed)READ_BE_UINT32(data + 40);
+	description.video.dataSize = READ_BE_UINT32(data + 44);
+	description.video.frameCount = READ_BE_UINT16(data + 48);
+	description.video.depth = READ_BE_UINT16(data + 82);
+	description.video.clutId = (int16)READ_BE_UINT16(data + 84);
+
+	description.data.resize(size - 16);
+	memcpy(description.data.data(), data + 16, size - 16);
+
+	// a table of its own follows the fixed part: the seed, the flags, the number of entries less one and the entries
+	if (description.video.clutId == 0 && size >= kDescriptionFixedSize + 8) {
+		const byte *table = data + kDescriptionFixedSize;
+		ColorTable &colors = description.video.colorTable;
+		colors.seed = tableInFileOrder ? READ_BE_UINT32(table) : READ_LE_UINT32(table);
+		colors.flags = readTable16(table + 4, tableInFileOrder);
+		const uint32 count = (uint32)readTable16(table + 6, tableInFileOrder) + 1;
+		if (kDescriptionFixedSize + 8 + count * 8 > size)
+			return false;
+
+		for (uint32 i = 0; i < count; i++) {
+			ColorTableEntry entry;
+			entry.value = readTable16(table + 8 + i * 8, tableInFileOrder);
+			entry.red = readTable16(table + 8 + i * 8 + 2, tableInFileOrder);
+			entry.green = readTable16(table + 8 + i * 8 + 4, tableInFileOrder);
+			entry.blue = readTable16(table + 8 + i * 8 + 6, tableInFileOrder);
+			colors.entries.push_back(entry);
+		}
+
+		description.video.hasColorTable = true;
+	}
+
+	return true;
+}
+
+class SpriteHandlerComponent : public MediaHandlerComponent {
+public:
+	MediaHandler *createHandler() override { return new SpriteMediaHandler(); }
+};
+
+} // End of anonymous namespace
+
+SpriteTrackProperties::SpriteTrackProperties() : sampleFormat(kKeyFrameAndSingleOverride), offscreenDepth(0), scaleSprites(false), hasActions(false),
+		visible(true), idleFrequency(-1) {
+	backgroundColor[0] = backgroundColor[1] = backgroundColor[2] = 0;
+}
+
+void SpriteTrackProperties::load(const SpriteAtomContainer &atoms) {
+	byte raw[6];
+
+	SpriteAtomContainer::Atom atom = atoms.findChild(0, kAtomBackgroundColor, 1);
+	if (atom && atoms.copyData(atom, raw, 6) == 6) {
+		for (uint i = 0; i < 3; i++)
+			backgroundColor[i] = READ_BE_UINT16(raw + i * 2);
+	}
+
+	atom = atoms.findChild(0, kAtomOffscreenDepth, 1);
+	if (atom && atoms.copyData(atom, raw, 2) == 2)
+		offscreenDepth = (int16)READ_BE_UINT16(raw);
+
+	atom = atoms.findChild(0, kAtomSampleFormat, 1);
+	if (atom && atoms.copyData(atom, raw, 4) == 4)
+		sampleFormat = (int32)READ_BE_UINT32(raw);
+
+	atom = atoms.findChild(0, kAtomScaleSprites, 1);
+	if (atom && atoms.copyData(atom, raw, 1) == 1)
+		scaleSprites = raw[0] != 0;
+
+	atom = atoms.findChild(0, kAtomHasActions, 1);
+	if (atom && atoms.copyData(atom, raw, 1) == 1)
+		hasActions = raw[0] != 0;
+
+	atom = atoms.findChild(0, kAtomTrackVisible, 1);
+	if (atom && atoms.copyData(atom, raw, 1) == 1)
+		visible = raw[0] != 0;
+
+	atom = atoms.findChild(0, kAtomIdleFrequency, 1);
+	if (atom && atoms.copyData(atom, raw, 4) == 4)
+		idleFrequency = (int32)READ_BE_UINT32(raw);
+}
+
+SpriteMediaHandler::SpriteMediaHandler() : _width(0), _height(0), _hasDelta(false), _keySample(-1), _displayedSample(-1), _lastMediaTime(-1) {
+	matrixIdentity(_builtWith);
+	_images.push_back(SpriteImagePtr());
+}
+
+SpriteMediaHandler::~SpriteMediaHandler() {
+	// the sprites hold sequences of the codecs, which go before the world and the pictures do
+	disposeWorld();
+}
+
+ComponentResult SpriteMediaHandler::initialize(MediaHost &host, const MediaInit &init) {
+	setCapabilities(kHandlerHasSpatial | kHandlerCanClip | kHandlerCanTransferMode | kHandlerNoScheduler | kHandlerWantsTime | kHandlerCanHandleComplexMatrix,
+		0xFFFFFFFFu);
+
+	const ComponentResult error = GenericMediaHandler::initialize(host, init);
+	if (error != kNoErr)
+		return error;
+
+	_width = init.width;
+	_height = init.height;
+
+	const MediaInfo &media = host.trackInfo().media;
+	if (!media.propertyAtoms.empty()) {
+		SpriteAtomContainer atoms;
+		if (atoms.load(media.propertyAtoms.data(), media.propertyAtoms.size()))
+			_properties.load(atoms);
+	}
+
+	readInputMap();
+	return kNoErr;
+}
+
+void SpriteMediaHandler::setTrackProperties(const SpriteTrackProperties &properties) {
+	_properties = properties;
+	disposeWorld();
+}
+
+// The input map of the media says what each input of the track drives: the kind of the input and the sprite
+void SpriteMediaHandler::readInputMap() {
+	_inputs.clear();
+
+	const Common::Array<byte> &bytes = host().trackInfo().media.inputMap;
+	SpriteAtomContainer map;
+	if (bytes.empty() || !map.load(bytes.data(), bytes.size()))
+		return;
+
+	for (SpriteAtomContainer::Atom input = map.firstChild(0); input; input = map.nextSibling(input)) {
+		if (map.typeOf(input) != kTagInput)
+			continue;
+
+		byte raw[4];
+		const SpriteAtomContainer::Atom typeAtom = map.findChildById(input, kTagInputType, 1);
+		if (!typeAtom || map.copyData(typeAtom, raw, 4) != 4)
+			continue;
+
+		const OSType kind = READ_BE_UINT32(raw);
+		if (kind != kSpriteInputMatrix && kind != kSpriteInputGraphicsMode && kind != kSpriteInputImageIndex && kind != kSpriteInputLayer &&
+				kind != kSpriteInputVisible)
+			continue;
+
+		const SpriteAtomContainer::Atom objectAtom = map.findChildById(input, kTagObjectId, 1);
+		if (!objectAtom || map.copyData(objectAtom, raw, 4) != 4)
+			continue;
+
+		defineInput((uint32)map.idOf(input), (SpriteInputKind)kind, (int32)READ_BE_UINT32(raw));
+	}
+}
+
+OSType SpriteMediaHandler::atomTypeOf(Property property) {
+	switch (property) {
+	case kPropMatrix:
+		return kAtomMatrix;
+	case kPropImage:
+		return kAtomImageIndex;
+	case kPropVisible:
+		return kAtomVisible;
+	case kPropLayer:
+		return kAtomLayer;
+	default:
+		return kAtomGraphicsMode;
+	}
+}
+
+void SpriteMediaHandler::getTrackOpaque(bool &opaque, bool &usesComposite) const {
+	GenericMediaHandler::getTrackOpaque(opaque, usesComposite);
+
+	// A track that does not show its sprites is not drawn by the movie: it composes for itself
+	if (!_properties.visible)
+		usesComposite = true;
+}
+
+bool SpriteMediaHandler::hasCharacteristic(OSType characteristic) const {
+	if (characteristic == kActionsCharacteristic && _properties.hasActions)
+		return true;
+
+	return GenericMediaHandler::hasCharacteristic(characteristic);
+}
+
+// The sprites and the world
+
+bool SpriteMediaHandler::hasBackgroundSprites() const {
+	const uint count = _key.countChildren(0, kTagSprite);
+	for (uint i = 1; i <= count; i++) {
+		const SpriteAtomContainer::Atom sprite = _key.findChild(0, kTagSprite, i);
+		const SpriteAtomContainer::Atom layer = _key.findChild(sprite, kAtomLayer, 1);
+		int16 value = 0;
+		if (layer && readInt16(_key, layer, value) && value == kBackgroundSpriteLayer)
+			return true;
+	}
+
+	return false;
+}
+
+bool SpriteMediaHandler::createWorld() {
+	disposeWorld();
+
+	// The picture is the size of the track, or the area that the track covers when its sprites follow the matrix
+	Common::Rect bounds(0, 0, fixRound(_width), fixRound(_height));
+	_origin = Common::Point();
+	if (_properties.scaleSprites) {
+		transformRect(host().displayMatrix(), bounds);
+		_origin = Common::Point(bounds.left, bounds.top);
+		bounds.translate(-bounds.left, -bounds.top);
+	}
+
+	if (bounds.isEmpty() || !bounds.isValidRect())
+		return false;
+
+	_builtWith = host().displayMatrix();
+	// the picture is in 32 bits with alpha when the track asks for 32 bits, or does not say and draws with a mode that has alpha
+	bool wide = false;
+	if (host().version() >= kVersion5_02) {
+		const uint16 mode = host().graphicsMode().mode;
+		const bool alphaMode = mode == kModeStraightAlpha || mode == kModePreWhiteAlpha || mode == kModePreBlackAlpha || mode == kModeStraightAlphaBlend ||
+			mode == kModeColorAlpha;
+		wide = _properties.offscreenDepth == 32 || (!_properties.offscreenDepth && alphaMode);
+	}
+
+	_world.reset(new SpriteWorld(host().compositor(), host().icm(), bounds.width(), bounds.height(), _properties.backgroundColor, hasBackgroundSprites(),
+		wide));
+	_world->setHitRules(host().version() >= kVersion4_12, host().version() >= kVersion4_12);
+	_world->setInvisible(!_properties.visible);
+	return true;
+}
+
+void SpriteMediaHandler::disposeSprites() {
+	for (uint i = 0; i < _records.size(); i++) {
+		if (_records[i].sprite && _world)
+			_world->disposeSprite(_records[i].sprite);
+	}
+
+	_records.clear();
+}
+
+void SpriteMediaHandler::disposeWorld() {
+	// the sprites go with the world
+	_records.clear();
+	_world.reset();
+}
+
+// The key sample is the same and the world is not: make the world and its sprites again from what the sprites are now
+ComponentResult SpriteMediaHandler::rebuildWorld() {
+	Common::Array<SpriteRecord> kept = _records;
+	if (!createWorld())
+		return kNoErr;
+
+	_records = kept;
+	for (uint i = 0; i < _records.size(); i++) {
+		SpriteRecord &record = _records[i];
+		SpriteImagePtr image = isReady(record.shownImage) ? _images[record.shownImage] : SpriteImagePtr();
+		record.sprite = _world->newSprite(image, drawMatrixOf(record, record.matrix), record.visible, record.layer, record.mode);
+	}
+
+	return kNoErr;
+}
+
+bool SpriteMediaHandler::isReady(int16 imageIndex) const {
+	return imageIndex > 0 && (uint)imageIndex < _images.size() && _images[imageIndex] && _images[imageIndex]->ready;
+}
+
+void SpriteMediaHandler::readImages() {
+	_images.clear();
+	_images.push_back(SpriteImagePtr());
+
+	const SpriteAtomContainer::Atom shared = _key.findChild(0, kTagShared, 1);
+	const SpriteAtomContainer::Atom container = _key.findChild(shared, kTagImages, 1);
+	const uint count = _key.countChildren(container, kTagImage);
+
+	for (uint i = 1; i <= count; i++) {
+		const SpriteAtomContainer::Atom atom = _key.findChild(container, kTagImage, i);
+		SpriteImagePtr image(new SpriteImage());
+
+		const SpriteAtomContainer::Atom pictureAtom = _key.findChild(atom, kTagImageData, 1);
+		uint32 payload = 0;
+		const byte *picture = pictureAtom ? _key.dataOf(pictureAtom, payload) : nullptr;
+		uint32 descriptionSize = 0;
+		if (picture && readImageDescription(picture, payload, host().version() >= kVersion4_12, image->description, descriptionSize)) {
+			image->data.resize(payload - descriptionSize);
+			if (payload > descriptionSize)
+				memcpy(image->data.data(), picture + descriptionSize, payload - descriptionSize);
+
+			buildImageCoverage(image->description, image->data.data(), image->data.size(), image->coverage, image->shape);
+			image->ready = true;
+		}
+
+		byte raw[8];
+		const SpriteAtomContainer::Atom registration = _key.findChild(atom, kTagRegistration, 1);
+		if (registration && _key.copyData(registration, raw, 8, true) == 8) {
+			image->registrationX = (Fixed)READ_BE_UINT32(raw);
+			image->registrationY = (Fixed)READ_BE_UINT32(raw + 4);
+		}
+
+		const SpriteAtomContainer::Atom group = _key.findChild(atom, kTagGroup, 1);
+		if (group && _key.copyData(group, raw, 4) == 4)
+			image->flags = READ_BE_UINT32(raw);
+
+		const SpriteAtomContainer::Atom defaultImage = _key.findChild(atom, kTagDefaultImage, 1);
+		int16 value = 0;
+		if (defaultImage && readInt16(_key, defaultImage, value))
+			image->defaultImage = value;
+
+		_images.push_back(image);
+	}
+}
+
+// The matrix that draws a sprite: the matrix that it was given, moved so that the registration point of its image is the one that it places, and
+// through the matrix of the track when the sprites follow it
+Matrix SpriteMediaHandler::drawMatrixOf(const SpriteRecord &record, const Matrix &given) const {
+	Matrix matrix;
+	matrixIdentity(matrix);
+
+	if (record.imageIndex > 0 && (uint)record.imageIndex < _images.size() && _images[record.imageIndex])
+		matrixTranslate(matrix, -_images[record.imageIndex]->registrationX, -_images[record.imageIndex]->registrationY);
+
+	matrixConcat(given, matrix);
+
+	if (_properties.scaleSprites) {
+		matrixConcat(host().displayMatrix(), matrix);
+		matrixTranslate(matrix, -(Fixed)((uint32)_origin.x << 16), -(Fixed)((uint32)_origin.y << 16));
+	}
+
+	return matrix;
+}
+
+void SpriteMediaHandler::pushMatrix(SpriteRecord &record) {
+	_world->setMatrix(record.sprite, drawMatrixOf(record, record.matrix));
+}
+
+ComponentResult SpriteMediaHandler::createSprites() {
+	_records.clear();
+
+	const uint count = _key.countChildren(0, kTagSprite);
+	for (uint index = 1; index <= count; index++) {
+		int32 id = 0;
+		const SpriteAtomContainer::Atom owner = _key.findChild(0, kTagSprite, index, &id);
+
+		SpriteRecord record;
+		record.id = id;
+		record.imageIndex = 0;
+		record.shownImage = 0;
+		record.flags = 0;
+		record.visible = false;
+		record.layer = 0;
+		record.mode.mode = kDefaultMode;
+		record.overrideImage = 0;
+		record.overrideVisible = 0;
+		record.overrideLayer = 0;
+		matrixIdentity(record.matrix);
+		matrixIdentity(record.overrideMatrix);
+		record.overrideMode.mode = kDefaultMode;
+		record.sprite = nullptr;
+
+		// The value that a source gives counts before the one in the sample, and stays as if the host had set it
+		const InputValue *input = inputValueFor(kSpriteInputVisible, id);
+		SpriteAtomContainer::Atom atom = _key.findChild(owner, kAtomVisible, 1);
+		if (input) {
+			record.visible = (input->value & 0xFF) != 0;
+			record.overrideVisible = input->value;
+			record.flags |= overrideBit(kPropVisible);
+		} else if (atom) {
+			int16 value = 0;
+			if (readInt16(_key, atom, value))
+				record.visible = (value & 0xFF) != 0;
+		}
+
+		input = inputValueFor(kSpriteInputLayer, id);
+		atom = _key.findChild(owner, kAtomLayer, 1);
+		if (input) {
+			record.layer = input->value;
+			record.overrideLayer = input->value;
+			record.flags |= overrideBit(kPropLayer);
+		} else if (atom) {
+			readInt16(_key, atom, record.layer);
+		}
+
+		input = inputValueFor(kSpriteInputGraphicsMode, id);
+		atom = _key.findChild(owner, kAtomGraphicsMode, 1);
+		if (input) {
+			record.mode = input->mode;
+			record.overrideMode = input->mode;
+			record.flags |= overrideBit(kPropMode);
+		} else if (atom) {
+			readMode(_key, atom, record.mode);
+		}
+
+		input = inputValueFor(kSpriteInputImageIndex, id);
+		atom = _key.findChild(owner, kAtomImageIndex, 1);
+		int16 imageIndex = 0;
+		if (input) {
+			imageIndex = input->value;
+			record.overrideImage = input->value;
+			record.flags |= overrideBit(kPropImage);
+		} else if (atom) {
+			readInt16(_key, atom, imageIndex);
+		}
+
+		record.imageIndex = imageIndex;
+		record.shownImage = isReady(imageIndex) ? imageIndex : 0;
+
+		input = inputValueFor(kSpriteInputMatrix, id);
+		atom = _key.findChild(owner, kAtomMatrix, 1);
+		if (input) {
+			record.matrix = input->matrix;
+			record.overrideMatrix = input->matrix;
+			record.flags |= overrideBit(kPropMatrix);
+		} else if (atom) {
+			readMatrix(_key, atom, record.matrix);
+		}
+
+		const SpriteImagePtr image = record.shownImage ? _images[record.shownImage] : SpriteImagePtr();
+		record.sprite = _world->newSprite(image, drawMatrixOf(record, record.matrix), record.visible, record.layer, record.mode);
+		_records.push_back(record);
+	}
+
+	return kNoErr;
+}
+
+SpriteMediaHandler::SpriteRecord *SpriteMediaHandler::findRecord(int32 spriteId) {
+	for (uint i = 0; i < _records.size(); i++) {
+		if (_records[i].id == spriteId)
+			return &_records[i];
+	}
+
+	return nullptr;
+}
+
+const SpriteMediaHandler::SpriteRecord *SpriteMediaHandler::findRecord(int32 spriteId) const {
+	for (uint i = 0; i < _records.size(); i++) {
+		if (_records[i].id == spriteId)
+			return &_records[i];
+	}
+
+	return nullptr;
+}
+
+int32 SpriteMediaHandler::spriteIdAt(uint index) const {
+	return index < _records.size() ? _records[index].id : 0;
+}
+
+int SpriteMediaHandler::spriteIndexOf(int32 spriteId) const {
+	for (uint i = 0; i < _records.size(); i++) {
+		if (_records[i].id == spriteId)
+			return (int)i;
+	}
+
+	return -1;
+}
+
+ComponentResult SpriteMediaHandler::spriteMatrix(int32 spriteId, Matrix &matrix) const {
+	const SpriteRecord *record = findRecord(spriteId);
+	if (!record)
+		return kInvalidSpriteId;
+
+	matrix = record->matrix;
+	return kNoErr;
+}
+
+ComponentResult SpriteMediaHandler::spriteImageIndex(int32 spriteId, int16 &imageIndex) const {
+	const SpriteRecord *record = findRecord(spriteId);
+	if (!record)
+		return kInvalidSpriteId;
+
+	imageIndex = record->imageIndex;
+	return kNoErr;
+}
+
+ComponentResult SpriteMediaHandler::spriteVisible(int32 spriteId, bool &visible) const {
+	const SpriteRecord *record = findRecord(spriteId);
+	if (!record)
+		return kInvalidSpriteId;
+
+	visible = record->visible;
+	return kNoErr;
+}
+
+ComponentResult SpriteMediaHandler::spriteLayer(int32 spriteId, int16 &layer) const {
+	const SpriteRecord *record = findRecord(spriteId);
+	if (!record)
+		return kInvalidSpriteId;
+
+	layer = record->layer;
+	return kNoErr;
+}
+
+ComponentResult SpriteMediaHandler::spriteGraphicsMode(int32 spriteId, GraphicsMode &mode) const {
+	const SpriteRecord *record = findRecord(spriteId);
+	if (!record)
+		return kInvalidSpriteId;
+
+	mode = record->mode;
+	return kNoErr;
+}
+
+ComponentResult SpriteMediaHandler::setSpriteMatrix(int32 spriteId, const Matrix &matrix) {
+	SpriteRecord *record = findRecord(spriteId);
+	if (!record || !_world)
+		return kInvalidSpriteId;
+
+	return setProperty(*record, kPropMatrix, true, &matrix, 0, nullptr);
+}
+
+ComponentResult SpriteMediaHandler::setSpriteImageIndex(int32 spriteId, int16 imageIndex) {
+	SpriteRecord *record = findRecord(spriteId);
+	if (!record || !_world)
+		return kInvalidSpriteId;
+
+	return setProperty(*record, kPropImage, true, nullptr, imageIndex, nullptr);
+}
+
+ComponentResult SpriteMediaHandler::setSpriteVisible(int32 spriteId, bool visible) {
+	SpriteRecord *record = findRecord(spriteId);
+	if (!record || !_world)
+		return kInvalidSpriteId;
+
+	return setProperty(*record, kPropVisible, true, nullptr, visible ? 1 : 0, nullptr);
+}
+
+ComponentResult SpriteMediaHandler::setSpriteLayer(int32 spriteId, int16 layer) {
+	SpriteRecord *record = findRecord(spriteId);
+	if (!record || !_world)
+		return kInvalidSpriteId;
+
+	return setProperty(*record, kPropLayer, true, nullptr, layer, nullptr);
+}
+
+ComponentResult SpriteMediaHandler::setSpriteGraphicsMode(int32 spriteId, const GraphicsMode &mode) {
+	SpriteRecord *record = findRecord(spriteId);
+	if (!record || !_world)
+		return kInvalidSpriteId;
+
+	return setProperty(*record, kPropMode, true, nullptr, 0, &mode);
+}
+
+ComponentResult SpriteMediaHandler::imageRegistrationPoint(int16 imageIndex, Fixed &x, Fixed &y) const {
+	if (imageIndex < 1 || (uint)imageIndex >= _images.size())
+		return kParamErr;
+
+	x = _images[imageIndex]->registrationX;
+	y = _images[imageIndex]->registrationY;
+	return kNoErr;
+}
+
+// The inputs
+
+void SpriteMediaHandler::defineInput(uint32 input, SpriteInputKind kind, int32 spriteId) {
+	for (uint i = 0; i < _inputs.size(); i++) {
+		if (_inputs[i].input == input) {
+			_inputs[i].kind = kind;
+			_inputs[i].spriteId = spriteId;
+			return;
+		}
+	}
+
+	InputDefinition definition;
+	definition.input = input;
+	definition.kind = kind;
+	definition.spriteId = spriteId;
+	_inputs.push_back(definition);
+}
+
+const SpriteMediaHandler::InputValue *SpriteMediaHandler::inputValueFor(SpriteInputKind kind, int32 spriteId) const {
+	for (uint i = 0; i < _inputValues.size(); i++) {
+		if (_inputValues[i].kind == kind && _inputValues[i].spriteId == spriteId)
+			return &_inputValues[i];
+	}
+
+	return nullptr;
+}
+
+ComponentResult SpriteMediaHandler::setInput(uint32 input, bool present, const Matrix *matrix, const GraphicsMode *mode, int16 value) {
+	const InputDefinition *definition = nullptr;
+	for (uint i = 0; i < _inputs.size(); i++) {
+		if (_inputs[i].input == input)
+			definition = &_inputs[i];
+	}
+
+	if (!definition)
+		return kInvalidSpriteId;
+
+	const SpriteInputKind kind = definition->kind;
+	const int32 spriteId = definition->spriteId;
+
+	// The value is kept for the sprites that a later key sample makes
+	uint place = _inputValues.size();
+	for (uint i = 0; i < _inputValues.size(); i++) {
+		if (_inputValues[i].kind == kind && _inputValues[i].spriteId == spriteId)
+			place = i;
+	}
+
+	if (present) {
+		InputValue stored;
+		stored.kind = kind;
+		stored.spriteId = spriteId;
+		matrixIdentity(stored.matrix);
+		stored.value = value;
+		if (matrix)
+			stored.matrix = *matrix;
+
+		if (mode)
+			stored.mode = *mode;
+
+		if (place < _inputValues.size())
+			_inputValues[place] = stored;
+		else
+			_inputValues.push_back(stored);
+	} else if (place < _inputValues.size()) {
+		_inputValues.remove_at(place);
+	}
+
+	SpriteRecord *record = findRecord(spriteId);
+	if (!record || !_world)
+		return kNoErr;
+
+	Property property;
+	switch (kind) {
+	case kSpriteInputMatrix:
+		property = kPropMatrix;
+		break;
+	case kSpriteInputGraphicsMode:
+		property = kPropMode;
+		break;
+	case kSpriteInputImageIndex:
+		property = kPropImage;
+		break;
+	case kSpriteInputLayer:
+		property = kPropLayer;
+		break;
+	default:
+		property = kPropVisible;
+		break;
+	}
+
+	if (present)
+		return setProperty(*record, property, true, matrix, value, mode);
+
+	return removeOverride(*record, property);
+}
+
+ComponentResult SpriteMediaHandler::setInputMatrix(uint32 input, const Matrix *value) {
+	return setInput(input, value != nullptr, value, nullptr, 0);
+}
+
+ComponentResult SpriteMediaHandler::setInputGraphicsMode(uint32 input, const GraphicsMode *value) {
+	return setInput(input, value != nullptr, nullptr, value, 0);
+}
+
+ComponentResult SpriteMediaHandler::setInputValue(uint32 input, const int16 *value) {
+	return setInput(input, value != nullptr, nullptr, nullptr, value ? *value : 0);
+}
+
+ComponentResult SpriteMediaHandler::setInputData(int32 inputIndex, const byte *data, uint32 size) {
+	const uint32 input = (uint32)inputIndex;
+	if (!data)
+		return setInput(input, false, nullptr, nullptr, 0);
+
+	SpriteInputKind kind = kSpriteInputVisible;
+	bool known = false;
+	for (uint i = 0; i < _inputs.size(); i++) {
+		if (_inputs[i].input == input) {
+			kind = _inputs[i].kind;
+			known = true;
+		}
+	}
+
+	if (!known)
+		return kInvalidSpriteId;
+
+	if (kind == kSpriteInputMatrix) {
+		if (size < sizeof(Matrix))
+			return kParamErr;
+
+		Matrix matrix;
+		memcpy(&matrix, data, sizeof(Matrix));
+		return setInput(input, true, &matrix, nullptr, 0);
+	}
+
+	if (kind == kSpriteInputGraphicsMode) {
+		if (size < 10)
+			return kParamErr;
+
+		int32 mode;
+		uint16 color[3];
+		memcpy(&mode, data, 4);
+		memcpy(color, data + 4, sizeof(color));
+
+		GraphicsMode value;
+		value.mode = (uint16)mode;
+		for (uint i = 0; i < 3; i++)
+			value.opColor[i] = color[i];
+
+		return setInput(input, true, nullptr, &value, 0);
+	}
+
+	if (size < 2)
+		return kParamErr;
+
+	int16 value;
+	memcpy(&value, data, 2);
+	return setInput(input, true, nullptr, nullptr, value);
+}
+
+// Hit tests
+
+Matrix SpriteMediaHandler::worldMatrix() const {
+	if (!_properties.scaleSprites)
+		return drawMatrix();
+
+	// The sprites made their own way through the matrix: the picture is where the track is
+	Matrix matrix;
+	matrixIdentity(matrix);
+	matrixTranslate(matrix, (Fixed)((uint32)_origin.x << 16), (Fixed)((uint32)_origin.y << 16));
+	return matrix;
+}
+
+ComponentResult SpriteMediaHandler::hitTestSprites(int x, int y, uint32 flags, int32 &spriteId) {
+	spriteId = 0;
+	if (!(flags & (kSpriteHitBounds | kSpriteHitImage)))
+		return kParamErr;
+
+	if (!_world)
+		return kNoErr;
+
+	// the points of the movie are what the world is asked about, whatever the flags
+	Fixed point[2] = {(Fixed)((uint32)x << 16), (Fixed)((uint32)y << 16)};
+	Matrix inverse;
+	matrixInverse(_properties.scaleSprites ? worldMatrix() : host().displayMatrix(), inverse);
+	transformPoints(inverse, point, 1);
+
+	Sprite *hit = _world->hitTest(point[0], point[1], flags);
+	if (!hit)
+		return kNoErr;
+
+	for (uint i = 0; i < _records.size(); i++) {
+		if (_records[i].sprite == hit)
+			spriteId = _records[i].id;
+	}
+
+	return kNoErr;
+}
+
+ComponentResult SpriteMediaHandler::hitTestSprite(int32 spriteId, int x, int y, uint32 flags, bool &hit) {
+	hit = false;
+	if (!(flags & (kSpriteHitBounds | kSpriteHitImage)))
+		return kParamErr;
+
+	const SpriteRecord *record = findRecord(spriteId);
+	if (!record || !_world)
+		return record ? kNoErr : kInvalidSpriteId;
+
+	Fixed point[2] = {(Fixed)((uint32)x << 16), (Fixed)((uint32)y << 16)};
+	if (flags & kSpriteHitInDisplayCoordinates) {
+		Matrix inverse;
+		matrixInverse(_properties.scaleSprites ? worldMatrix() : host().displayMatrix(), inverse);
+		transformPoints(inverse, point, 1);
+	}
+
+	hit = _world->hitsSprite(record->sprite, point[0], point[1], flags);
+	return kNoErr;
+}
+
+// The display of the track
+
+void SpriteMediaHandler::displayStateChanged(bool matrix, bool clip) {
+	GenericMediaHandler::displayStateChanged(matrix, clip);
+
+	if (!_world)
+		return;
+
+	// The sprites of a track that follows its matrix were made through it
+	if (matrix && _properties.scaleSprites && !matrixEqual(_builtWith, host().displayMatrix())) {
+		Common::Array<SpriteRecord> kept = _records;
+		disposeWorld();
+		_records = kept;
+		for (uint i = 0; i < _records.size(); i++)
+			_records[i].sprite = nullptr;
+
+		return;
+	}
+
+	_world->invalidate();
+}
+
+ComponentResult SpriteMediaHandler::idle(TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) {
+	result = 0;
+
+	if (mediaTime == -1) {
+		// There is no sample at this time: the sprites go until there is one
+		if (_world && !_records.empty())
+			disposeSprites();
+
+		_displayedSample = -1;
+		_lastMediaTime = -1;
+		_keySample = -1;
+		_hasDelta = false;
+		return kNoErr;
+	}
+
+	const ComponentResult error = serviceSample(mediaTime);
+	if (error != kNoErr)
+		return error;
+
+	if (!_world)
+		return kNoErr;
+
+	if (flags & kTaskForce)
+		_world->invalidate();
+
+	if (flags & kTaskReportOnly) {
+		if (_world->isDirty())
+			result |= kResultDue;
+
+		return kNoErr;
+	}
+
+	if (_world->render()) {
+		// A track that has a layer of its own is drawn plain into it; the layer is put into the movie with the mode and the clip of the track
+		const bool ownLayer = target && target != host().compositor().composite();
+		_world->compose(worldMatrix(), ownLayer ? nullptr : host().displayClip(), ownLayer ? GraphicsMode() : host().graphicsMode(), target);
+		result |= kResultDrew;
+	}
+
+	return kNoErr;
+}
+
+MediaHandlerComponent *createSpriteHandlerComponent(const MediaServices &services) {
+	return new SpriteHandlerComponent();
+}
+
+} // End of namespace QuickTimeModern

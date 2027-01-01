@@ -101,6 +101,10 @@ MODULE_OBJS += \
 	quicktime/modern/runtime.o \
 	quicktime/modern/samples.o \
 	quicktime/modern/sound.o \
+	quicktime/modern/sprite.o \
+	quicktime/modern/sprite_coverage.o \
+	quicktime/modern/sprite_samples.o \
+	quicktime/modern/sprite_world.o \
 	quicktime/modern/text.o \
 	quicktime/modern/text_layout.o \
 	quicktime/modern/text_sample.o \
