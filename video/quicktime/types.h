@@ -27,9 +27,9 @@
 namespace QuickTime {
 
 /**
- * The release of QuickTime that the runtime reproduces.
- * Numeric and ordered, so a check is a comparison; the macro engine is chosen from it once.
- * The value is major * 100 + minor * 10 + patch: 2.01 is 2.0.1, 2.12 is 2.1.2, 4.12 is 4.1.2, 5.02 is 5.0.2.
+ * The release of QuickTime that the runtime reproduces. Numeric and ordered, so a check is a
+ * comparison; the macro engine is chosen from it once. The value is major * 100 + minor * 10 +
+ * patch: 2.01 is 2.0.1, 2.12 is 2.1.2, 4.12 is 4.1.2, 5.02 is 5.0.2.
  */
 enum Version {
 	kVersion1_1 = 110,  // 16-bit
@@ -99,6 +99,15 @@ enum ControllerChrome {
 	kChromeFlat,    // QuickTime 3.0: flat buttons, a recessed time track and a square thumb.
 	kChromeRounded, // QuickTime 4.1.2: round buttons, a grooved track and an oval thumb.
 	kChromeImage    // QuickTime 5.0.2: every part is cut from one picture.
+};
+
+/**
+ * How the standard movie controller answers a mouse press on the movie that
+ * the host hands to it.
+ */
+enum ControllerMovieClick {
+	kMovieClickStopsOnly,   // 1.1: a click stops a movie that plays; a double click starts it again.
+	kMovieClickToggles      // 2.01 and 2.12: a click starts or stops the movie, a double click plays it at its own rate.
 };
 
 /**

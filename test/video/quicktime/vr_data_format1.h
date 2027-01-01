@@ -19,8 +19,9 @@
  *
  */
 
-// The panoramas of the first file format: the nodes that the information atom of the track lists, the geometry in the sample description, the
-// views, hot spots and links in the sample of every node.
+// The panoramas of the first file format: the nodes that the information atom of the track lists,
+// the geometry in the sample description, the views, hot spots and links in the sample of every
+// node.
 
 #include <cxxtest/TestSuite.h>
 
@@ -78,7 +79,8 @@ class QuickTimeVrDataFormat1TestSuite : public CxxTest::TestSuite {
 		}
 	};
 
-	// The movie of one or more nodes. Tracks: 1 pictures, 2 half size pictures, 3 hot spot pictures (not enabled), 4 the track of the panorama.
+	// The movie of one or more nodes. Tracks: 1 pictures, 2 half size pictures, 3 hot spot pictures
+	// (not enabled), 4 the track of the panorama.
 	struct OldPanorama {
 		QuickTimeVrDataTest::Movie movie;
 		Bytes description;           // what follows the 16 bytes of the header of the sample description
@@ -137,7 +139,8 @@ class QuickTimeVrDataFormat1TestSuite : public CxxTest::TestSuite {
 		}
 	};
 
-	// The information atom of the track: an atom 'pInf' with a name, the default node and the nodes with their times
+	// The information atom of the track: an atom 'pInf' with a name, the default node and the nodes
+	// with their times
 	static Bytes trackInformation(uint32 defaultNode, const uint32 *ids, const int32 *times, uint count) {
 		Writer w;
 		w.u32(56 + 8 * count).tag("pInf").pascal("Place", 32).u32(defaultNode).u32(0).zeros(6).u16(count);
@@ -215,7 +218,8 @@ public:
 		TS_ASSERT(!world->imaging(QuickTimeVr::kImagingStatic).present);
 	}
 
-	// The nodes follow each other in the order of their times, whatever the order of the list; they take the times of the samples in turn
+	// The nodes follow each other in the order of their times, whatever the order of the list; they
+	// take the times of the samples in turn
 	void testTheNodesAreInTheOrderOfTheirTimes() {
 		OldPanorama fixture;
 		fixture.nodes.push_back(HeaderSpec().chunkBytes());
@@ -349,7 +353,8 @@ public:
 		TS_ASSERT_EQUALS(data.panorama.panoramaType, 0u);
 	}
 
-	// The tilt that the description gives backwards is swapped, and a panorama that spans more than 180 degrees of tilt is refused
+	// The tilt that the description gives backwards is swapped, and a panorama that spans more than
+	// 180 degrees of tilt is refused
 	void testTheTiltOfTheDescription() {
 		OldPanorama swapped;
 		put32(swapped.description, 100 - 16, fixed(-20.0));
@@ -424,7 +429,8 @@ public:
 		TS_ASSERT_EQUALS(sample.maxTilt, radians(30.0f, QuickTime::kVersion3_0));
 	}
 
-	// A range of which only some limits are given still narrows its axis; the others stay the range of the sample
+	// A range of which only some limits are given still narrows its axis; the others stay the range
+	// of the sample
 	void testOnlyTheRangesThatTheNodeGivesNarrowTheLimits() {
 		OldPanorama fixture;
 		HeaderSpec header;
@@ -440,7 +446,8 @@ public:
 		TS_ASSERT_EQUALS(data.panorama.constraintMax[1], radians(15.0f, QuickTime::kVersion4_12));
 	}
 
-	// A field of view limit that has no end is worked out from numbers that mean nothing, as the original works it out: it is tiny
+	// A field of view limit that has no end is worked out from numbers that mean nothing, as the
+	// original works it out: it is tiny
 	void testAFieldOfViewLimitWithoutAnEnd() {
 		OldPanorama fixture;
 		HeaderSpec header;
@@ -453,14 +460,16 @@ public:
 		TS_ASSERT_DELTA(data.panorama.constraintMax[2], 0.0f, 0.000001f);
 	}
 
-	// The default field of view that the node does not give is made from the largest of the description, byte swapped: with a largest of 0 it is 0
+	// The default field of view that the node does not give is made from the largest of the
+	// description, byte swapped: with a largest of 0 it is 0
 	void testTheDefaultFieldOfViewOfANodeThatGivesNone() {
 		OldPanorama zero;
 		QuickTimeVr::NodeData data;
 		TS_ASSERT_EQUALS(load(zero, QuickTime::kVersion3_0, 1, data), (int32)QuickTimeVr::kErrNone);
 		TS_ASSERT_EQUALS(data.panorama.defaultFieldOfView, radians((float)(60.0 * (double)0.75f), QuickTime::kVersion3_0));
 
-		// with a largest that is not 0 the product is a number so small that the default falls to the smallest field of view
+		// with a largest that is not 0 the product is a number so small that the default falls to
+		// the smallest field of view
 		OldPanorama given;
 		put32(given.description, 112 - 16, fixed(60.0));
 		TS_ASSERT_EQUALS(load(given, QuickTime::kVersion3_0, 1, data), (int32)QuickTimeVr::kErrNone);
@@ -489,10 +498,11 @@ public:
 
 	// Hot spots, the links that they refer to, and the strings of their names
 	Bytes sampleWithHotSpots(uint32 nameOffsetOfNode) {
-		Writer strings;
-		strings.u8(0).pascal("Hall", 5).pascal("The Door", 9).pascal("Window", 7);
+		Writer nameBytes;
+		nameBytes.u8(0).pascal("Hall", 5).pascal("The Door", 9).pascal("Window", 7);
 
-		// offsets from the start of the chunk: its 8 bytes of header, then a zero byte, then the strings
+		// offsets from the start of the chunk: its 8 bytes of header, then a zero byte, then the
+		// nameBytes
 		Common::Array<Bytes> spots;
 		spots.push_back(hotSpotEntry(10, "link", 3, 12.5, -3.0, 40.0, 20, 30, 120, 230, 130, 131, 132, 14));
 		spots.push_back(hotSpotEntry(11, "navg", 4, 0.0, 0.0, 0.0, 1, 2, 3, 4, 0, 0, 0, 0));
@@ -508,7 +518,7 @@ public:
 		Bytes sample = header.chunkBytes();
 		sample = join(sample, entries("pHot", spots));
 		sample = join(sample, entries("pLnk", links));
-		return join(sample, chunk("strT", strings.data()));
+		return join(sample, chunk("strT", nameBytes.data()));
 	}
 
 	void testTheHotSpotsAndTheirLinks() {
@@ -520,7 +530,8 @@ public:
 		if (data.hotSpots.size() != 4)
 			return;
 
-		// the library of the second format lists them the other way round: the last one of the file is the first
+		// the library of the second format lists them the other way round: the last one of the file
+		// is the first
 		TS_ASSERT_EQUALS(data.hotSpots[0].id, 13u);
 		TS_ASSERT_EQUALS(data.hotSpots[1].id, 12u);
 		TS_ASSERT_EQUALS(data.hotSpots[2].id, 11u);
@@ -535,7 +546,8 @@ public:
 		TS_ASSERT_EQUALS(door.bestTilt, QuickTimeVr::degreesToRadians(-3.0f, false));
 		TS_ASSERT_EQUALS(door.bestFieldOfView, QuickTimeVr::degreesToRadians(40.0f, false));
 
-		// the link: node 2, the view that it gives; no field of view in the record, so it keeps the one of the view and sets it
+		// the link: node 2, the view that it gives; no field of view in the record, so it keeps the
+		// one of the view and sets it
 		TS_ASSERT_EQUALS(door.link.nodeId, 2u);
 		TS_ASSERT_EQUALS(door.link.validMask, 7u);
 		TS_ASSERT_EQUALS(door.link.pan, QuickTimeVr::linkDegreesToRadians(270.0f, false));
@@ -582,7 +594,8 @@ public:
 		TS_ASSERT_EQUALS(data.hotSpots[0].bounds.bottom, 460);
 	}
 
-	// The library of the second format drops the names of the hot spots of a movie of the first; the older releases keep them. The node is named in both.
+	// The library of the second format drops the names of the hot spots of a movie of the first;
+	// the older releases keep them. The node is named in both.
 	void testTheNamesOfTheHotSpotsDependOnTheRelease() {
 		OldPanorama later;
 		later.nodes[0] = sampleWithHotSpots(9);
@@ -609,7 +622,8 @@ public:
 		TS_ASSERT(data.name.empty());
 	}
 
-	// The 2.12 release reads this format with its own player: the world is the same, the movie is read for that release
+	// The 2.12 release reads this format with its own player: the world is the same, the movie is
+	// read for that release
 	void testWhichReleasesReadAnOldPanorama() {
 		static const struct {
 			QuickTime::Version version;

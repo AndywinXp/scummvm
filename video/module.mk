@@ -77,6 +77,10 @@ MODULE_OBJS += \
 	quicktime/decoder.o \
 	quicktime/display.o \
 	quicktime/legacy/avi_import.o \
+	quicktime/legacy/controller.o \
+	quicktime/legacy/controller_actions.o \
+	quicktime/legacy/controller_bar.o \
+	quicktime/legacy/controller_events.o \
 	quicktime/legacy/fixmath.o \
 	quicktime/legacy/geometry.o \
 	quicktime/legacy/media.o \

@@ -329,8 +329,8 @@ public:
 	void test_the_loop_goes_back_to_the_beginning_with_the_calls_of_the_controller_of_the_release() {
 		const char *expected[] = {
 			"video.update(), sound.update(), video.restart(0), sound.restart(0), video.update(), sound.update(), sound.preroll(0, 65536)",
-			"video.update(), sound.update(), video.restart(0), sound.restart(0), sound.preroll(0, 65536), video.update(), sound.update(), "
-			"sound.preroll(0, 65536)",
+			("video.update(), sound.update(), video.restart(0), sound.restart(0), sound.preroll(0, 65536), video.update(), sound.update(), "
+			"sound.preroll(0, 65536)"),
 			"video.update(), sound.update(), video.restart(0), sound.restart(0), video.update(), sound.update()"
 		};
 

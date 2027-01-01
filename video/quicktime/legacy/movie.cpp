@@ -324,6 +324,10 @@ void LegacyMovie::setBox(const Common::Rect &box) {
 			videos[i]->setBox(box);
 	}
 
+	// The bar is as wide as the box and under it
+	if (_controller)
+		_controller->layoutChanged();
+
 	_stale = true;
 }
 
@@ -418,6 +422,14 @@ void LegacyMovie::setLoop(QuickTime::LoopMode mode) {
 }
 
 void LegacyMovie::handleEndOfSegment() {
+	wrapAtEnd();
+
+	// The controller stops a movie that played to its end and brings its bar up to date
+	if (_controller)
+		_controller->idleAfterTask();
+}
+
+void LegacyMovie::wrapAtEnd() {
 	if (_loop == QuickTime::kLoopNone || _time.rate() == 0 || !isDone())
 		return;
 
@@ -619,22 +631,44 @@ const Graphics::Surface *LegacyMovie::render() {
 	_output.clearPaletteChanged();
 	_stale = false;
 	_output.clearDamage();
+
+	if (_controller && _controller->isVisible())
+		return _controller->compose(_output);
+
 	return &_output.surface().rawSurface();
 }
 
 void LegacyMovie::setControllerVisible(bool visible) {
+	if (!_controller) {
+		if (!visible)
+			return;
+
+		_controller.reset(new StandardController(*this));
+
+		// A player has no grow box in a picture it does not own, takes the keys and runs the movie
+		Common::Rect noGrowBox;
+		_controller->doAction(kActionSetGrowBoxBounds, &noGrowBox);
+		_controller->doAction(kActionSetKeysEnabled, (intptr)1);
+		setActive(true);
+	}
+
+	if (_controller->isVisible() == visible)
+		return;
+
+	_controller->setVisible(visible);
+	_stale = true;
 }
 
 bool LegacyMovie::controllerVisible() const {
-	return false;
+	return _controller && _controller->isVisible();
 }
 
 Common::Rect LegacyMovie::controllerRect() const {
-	return Common::Rect();
+	return _controller ? _controller->barRect() : Common::Rect();
 }
 
 bool LegacyMovie::handleEvent(const Common::Event &event) {
-	return false;
+	return _controller && _controller->handleEvent(event);
 }
 
 void LegacyMovie::setActive(bool active) {

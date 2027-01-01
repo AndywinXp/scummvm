@@ -26,6 +26,7 @@
 #include "common/ptr.h"
 #include "common/stream.h"
 
+#include "video/quicktime/legacy/controller.h"
 #include "video/quicktime/legacy/geometry.h"
 #include "video/quicktime/legacy/media.h"
 #include "video/quicktime/legacy/output.h"
@@ -232,7 +233,7 @@ public:
 
 	// Output
 
-	bool needsRender() const override { return _output.needsRender() || _stale; }
+	bool needsRender() const override { return _output.needsRender() || _stale || (_controller && _controller->needsDraw()); }
 
 	/**
 	 * Hands the surface out and clears the damage. A movie that is not
@@ -253,12 +254,34 @@ public:
 	bool paletteChanged() const override { return _paletteReported; }
 	const byte *palette() const override { return _output.palette(); }
 
-	// Controller: a later phase, neutral answers until then
+	// The standard controller
 
+	/**
+	 * Show or hide the standard controller. A visible controller adds its bar
+	 * under the picture that render() hands out. The controller is made when it
+	 * is shown for the first time; the movie then becomes active, as it is for a
+	 * player, and the controller takes the keyboard and has no grow box.
+	 */
 	void setControllerVisible(bool visible) override;
 	bool controllerVisible() const override;
+
+	/**
+	 * The rectangle of the bar in the picture that render() hands out; empty
+	 * while the controller is hidden.
+	 */
 	Common::Rect controllerRect() const override;
+
+	/**
+	 * Mouse and key events for the controller; positions are in the coordinates
+	 * of the picture.
+	 */
 	bool handleEvent(const Common::Event &event) override;
+
+	/**
+	 * The standard controller of the movie, 0 until it was shown for the first
+	 * time.
+	 */
+	StandardController *controller() { return _controller.get(); }
 
 	// Additions of the legacy toolbox to the public Movie
 
@@ -362,7 +385,9 @@ public:
 
 	/**
 	 * What the controller of the release does after a task when the movie ran
-	 * past the active segment: loop, or turn around (setLoop).
+	 * past the active segment: loop, or turn around (setLoop). A movie that has a
+	 * standard controller lets the controller idle too: it brings the bar up to
+	 * date and stops a movie that played to its end.
 	 */
 	void handleEndOfSegment();
 
@@ -398,6 +423,7 @@ private:
 	void placeTracks(const Common::Rect &box);
 	void applyActiveSegment();
 	void goToTime(TimeValue time);
+	void wrapAtEnd();
 	void linkSoundTracks();
 	bool hasVisualTrack() const;
 	LegacyTrack *visualTrack(uint32 bit) const;
@@ -427,6 +453,7 @@ private:
 	uint32 _enabledMask;
 	RectFractions _otherBoxes[16];        // The movie box at loading, by enabled mask.
 	Common::Array<Common::Rect> _covered; // Boxes of the enabled tracks at the last SetMovieBox.
+	Common::ScopedPtr<StandardController> _controller;
 };
 
 } // End of namespace QuickTimeLegacy
