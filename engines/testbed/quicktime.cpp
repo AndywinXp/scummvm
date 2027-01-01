@@ -239,8 +239,23 @@ QuickTime::Runtime *createRuntime(QuickTime::Version version, const QuickTime::O
 	return runtime;
 }
 
+// The resource pack of the library, which ScummVM keeps with its data files: the pictures of the
+// controller and the tables of the wavetable synthesizer of the music; 0 when it is not there
+QuickTime::ResourcePack *resourcePack() {
+	static Common::ScopedPtr<QuickTime::ResourcePack> pack;
+	static bool tried = false;
+
+	if (!tried) {
+		tried = true;
+		pack.reset(QuickTime::ResourcePack::open(Common::Path("quicktime.dat")));
+	}
+
+	return pack.get();
+}
+
 QuickTime::Options chosenOptions(const QuickTime::DisplayModel &model) {
 	QuickTime::Options options;
+	options.resources = resourcePack();
 	options.display = model;
 	options.ini.soundDisableAutoRateAdjust = choices().noAutoRateAdjust;
 	options.mixer = g_system->getMixer();
@@ -287,6 +302,18 @@ private:
 // A picture with no pixels is what a release gives for a movie that it cannot show
 bool hasPixels(const Graphics::Surface *surface) {
 	return surface && surface->w > 0 && surface->h > 0 && surface->getPixels() != nullptr;
+}
+
+// A movie without a picture plays when it has a track that makes sound or music
+bool playsSound(QuickTime::Movie *movie) {
+	for (uint i = 0; i < movie->trackCount(); i++) {
+		const QuickTime::OSType type = movie->track(i)->mediaType();
+
+		if (type == MKTAG('s', 'o', 'u', 'n') || type == MKTAG('m', 'u', 's', 'i'))
+			return true;
+	}
+
+	return false;
 }
 
 /**
@@ -376,6 +403,7 @@ public:
 
 		drawButtons(font);
 		drawActions();
+		drawNote();
 		return true;
 	}
 
@@ -397,6 +425,7 @@ public:
 			g_system->fillScreen(Common::Rect(0, 0, _width, _height - _bottom), _format.RGBToColor(0, 0, 0));
 			_lastWidth = surface->w;
 			_lastHeight = surface->h;
+			drawNote();
 		}
 
 		const Common::Point corner = position(surface);
@@ -419,6 +448,21 @@ public:
 	}
 
 	Common::Point lastPosition() const { return _lastPosition; }
+
+	// A line over the middle of the picture area, for a movie that has no picture; it is drawn when
+	// the screen is opened or cleared
+	void setNote(const Common::String &text) { _note = text; }
+
+	// Takes the picture off the screen
+	void clearPicture() {
+		if (!_ready || (_lastWidth == 0 && _lastHeight == 0))
+			return;
+
+		g_system->fillScreen(Common::Rect(0, 0, _width, _height - _bottom), _format.RGBToColor(0, 0, 0));
+		_lastWidth = 0;
+		_lastHeight = 0;
+		drawNote();
+	}
 
 	// The text of the status line; a notice that is still on hides it
 	void status(const Common::String &text) {
@@ -465,6 +509,7 @@ public:
 		_lastHeight = 0;
 		drawButtons(*FontMan.getFontByUsage(Graphics::FontManager::kConsoleFont));
 		drawActions();
+		drawNote();
 	}
 
 	// A message in the middle of the picture area
@@ -523,6 +568,15 @@ private:
 		const int left = gap + (int)(index % kActionColumns) * (width + gap);
 		const int top = _height - _bottom + _actionTop + (int)(index / kActionColumns) * (_actionHeight + 3);
 		return Common::Rect(left, top, left + width, top + _actionHeight);
+	}
+
+	// Over the middle of the picture area, where the bar of the controller of a movie without a
+	// picture is
+	void drawNote() {
+		if (!_ready || _note.empty())
+			return;
+
+		Testsuite::writeOnScreen(_note, Common::Point(0, (_height - _bottom) / 2 - 2 * _lineHeight), kWriteRGBColors);
 	}
 
 	void drawActions() {
@@ -640,6 +694,7 @@ private:
 	Common::String _value[kButtons];
 	bool _enabled[kButtons];
 	Common::String _notice;
+	Common::String _note;
 	Common::StringArray _actions;
 	Common::Array<bool> _actionOn;
 	Common::Point _lastPosition;
@@ -676,27 +731,6 @@ public:
 private:
 	Audio::SoundHandle _handle;
 };
-
-// The resource pack of the library, which ScummVM keeps with its data files; 0 when it is not there
-QuickTime::ResourcePack *resourcePack() {
-	static Common::ScopedPtr<QuickTime::ResourcePack> pack;
-	static bool tried = false;
-
-	if (!tried) {
-		tried = true;
-		pack.reset(QuickTime::ResourcePack::open(Common::Path("quicktime.dat")));
-	}
-
-	return pack.get();
-}
-
-// The options of a run with QuickTime VR: the pictures of the bar and the cursors come from the
-// resource pack when it is there
-QuickTime::Options vrOptions(const QuickTime::DisplayModel &model) {
-	QuickTime::Options options = chosenOptions(model);
-	options.resources = resourcePack();
-	return options;
-}
 
 /** A runtime with a movie, played directly or through a decoder. */
 struct Playing {
@@ -738,7 +772,7 @@ public:
 
 	// withBar: a bar of the controller or of QuickTime VR lies under the picture
 	explicit Session(Player player, bool withBar = false) : _player(player), _withBar(withBar), _fixedPlayer(false),
-			_keepScreen(false), _popupUp(false), _emptyFrame(false),
+			_keepScreen(false), _popupUp(false), _emptyFrame(false), _audioOnly(false),
 			_scaleNumerator(1), _scaleDenominator(1), _held(false), _heldRate(0), _generation(0) {
 		memset(_palette, 0, sizeof(_palette));
 	}
@@ -754,6 +788,9 @@ public:
 	void keepScreen() { _keepScreen = true; }
 
 	bool isOpen() const { return _playing; }
+
+	// The movie has no picture: the screen shows its controller, if it has one, and the time
+	bool audioOnly() const { return _audioOnly; }
 
 	// The picture is shown at this fraction of the size of the movie
 	void setScale(int numerator, int denominator) {
@@ -781,13 +818,18 @@ public:
 		} else {
 			box = next->movie->box();
 
-			if (_scaleNumerator != _scaleDenominator) {
+			if (_scaleNumerator != _scaleDenominator && !box.isEmpty()) {
 				box = Common::Rect(0, 0, box.width() * _scaleNumerator / _scaleDenominator, box.height() * _scaleNumerator / _scaleDenominator);
 				next->movie->setBox(box);
 			}
 		}
 
 		setButtons();
+
+		// A movie without a picture gets the screen at its least size, where the bar of the controller
+		// lies in the middle
+		const bool audioOnly = box.isEmpty();
+		_presenter.setNote(audioOnly ? "Audio only movie" : "");
 
 		// The bar of the controller lies under the picture, with a few more lines for it
 		if (!_presenter.open(box.width(), box.height() + (hasBar() ? 20 : 0))) {
@@ -798,6 +840,7 @@ public:
 		// The sound of the old movie has to stop before the movie closes
 		_sound.stop();
 		_playing.reset(next.release());
+		_audioOnly = audioOnly;
 		memcpy(_palette, _playing->model.palette, sizeof(_palette));
 		_held = false;
 		_popupUp = false;
@@ -841,10 +884,15 @@ public:
 		if (playing->paletteChanged() && playing->palette())
 			memcpy(_palette, playing->palette(), sizeof(_palette));
 
-		_emptyFrame = frame && !hasPixels(frame);
+		// A movie without a picture has nothing to draw when its controller is hidden
+		_emptyFrame = frame && !hasPixels(frame) && !_audioOnly;
 
-		if (!hasPixels(frame))
+		if (!hasPixels(frame)) {
+			if (_audioOnly)
+				_presenter.clearPicture();
+
 			return nullptr;
+		}
 
 		_presenter.show(frame, _palette);
 		return frame;
@@ -972,6 +1020,7 @@ private:
 	void showFailure() {
 		setButtons();
 		_presenter.setActions(Common::StringArray(), Common::Array<bool>());
+		_presenter.setNote("");
 
 		if (_presenter.open(0, 0))
 			_presenter.showMessage("This QuickTime version does not open this movie, try changing the runtime version");
@@ -979,7 +1028,7 @@ private:
 
 	OpenResult openPlaying(Playing &next) {
 		next.model = display();
-		QuickTime::Options options = hasBar() ? vrOptions(next.model) : chosenOptions(next.model);
+		QuickTime::Options options = chosenOptions(next.model);
 		next.resolver.reset(new QuickTimeLegacy::FileDataRefResolver(choices().movie.getParent()));
 		options.dataRefs = next.resolver.get();
 		options.midi = _midi.driver();
@@ -1009,7 +1058,7 @@ private:
 			if (next.movie && hasBar())
 				next.movie->setPopupInSurface(false);
 
-			if (next.movie && !next.movie->box().isEmpty())
+			if (next.movie && (!next.movie->box().isEmpty() || playsSound(next.movie)))
 				return kOpened;
 		}
 
@@ -1053,6 +1102,7 @@ private:
 	bool _keepScreen;
 	bool _popupUp;
 	bool _emptyFrame;
+	bool _audioOnly;
 	Common::Rect _popupRect;
 	int _scaleNumerator;
 	int _scaleDenominator;
@@ -1145,11 +1195,12 @@ PlayResult playWithRuntime(Session &session, uint32 maxMillis) {
 
 		session.runtime()->task();
 
-		if (movie->needsRender()) {
+		if (movie->needsRender() || session.audioOnly()) {
 			if (session.renderMovie())
 				shown++;
 
-			session.status(Common::String::format("Time %d of %d", (int)movie->getCurrentTime(), (int)movie->duration()));
+			session.status(Common::String::format("%sTime %d of %d", session.audioOnly() ? "Audio only movie, " : "", (int)movie->getCurrentTime(),
+			                                      (int)movie->duration()));
 		}
 
 		if (done)
@@ -1161,7 +1212,8 @@ PlayResult playWithRuntime(Session &session, uint32 maxMillis) {
 		g_system->delayMillis(5);
 	}
 
-	return shown == 0 ? kPlayUnavailable : kPlayFinished;
+	// A movie without a picture shows none, and it plays
+	return shown == 0 && !session.audioOnly() ? kPlayUnavailable : kPlayFinished;
 }
 
 /**
@@ -2102,7 +2154,7 @@ void showActions(Session &session, const PlayerState &state, const Common::Array
 	session.presenter().setActions(labels, on);
 }
 
-Common::String playerStatus(Session &session, const PlayerState &state) {
+Common::String playerStatusText(Session &session, const PlayerState &state) {
 	const char *segment = state.segment ? "on" : "off";
 
 	if (QuickTime::Decoder *decoder = session.decoder()) {
@@ -2124,6 +2176,10 @@ Common::String playerStatus(Session &session, const PlayerState &state) {
 
 	return Common::String::format("Runtime, %s, time %d of %d, %s, segment %s, volume %d%%%s", rate.c_str(), (int)movie->getCurrentTime(),
 	                              (int)movie->duration(), loopName(state.loop), segment, volume, movie->controllerVisible() ? "" : ", controller hidden");
+}
+
+Common::String playerStatus(Session &session, const PlayerState &state) {
+	return (session.audioOnly() ? Common::String("Audio only movie, ") : Common::String()) + playerStatusText(session, state);
 }
 
 } // End of anonymous namespace
