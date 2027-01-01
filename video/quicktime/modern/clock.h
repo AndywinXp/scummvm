@@ -22,6 +22,8 @@
 #ifndef VIDEO_QUICKTIME_MODERN_CLOCK_H
 #define VIDEO_QUICKTIME_MODERN_CLOCK_H
 
+#include "common/mutex.h"
+
 #include "video/quicktime/component.h"
 #include "video/quicktime/component/typed_components.h"
 #include "video/quicktime/runtime.h"
@@ -76,6 +78,7 @@ struct SoundClockProgress {
 class SystemClockComponent : public QuickTime::ClockComponent {
 public:
 	explicit SystemClockComponent(QuickTime::Clock &host);
+	~SystemClockComponent() override;
 
 	/**
 	 * Read the clock.
@@ -83,6 +86,13 @@ public:
 	 * @return the microseconds since the first reading, never going back
 	 */
 	int64 microseconds();
+
+	/**
+	 * Read the clock of the host now, whatever is held: what the audio thread
+	 * needs to say when it pulled its frames. The origin is the one of
+	 * microseconds().
+	 */
+	int64 liveMicroseconds();
 
 	/**
 	 * Freeze the reading until release(): the host time of a task.
@@ -97,9 +107,11 @@ public:
 	QuickTime::ComponentResult getTime(QuickTime::ComponentInstance *instance, QuickTime::ClockTime &time) override;
 
 private:
+	int64 reading(uint32 millis);
+
 	QuickTime::Clock &_host;
-	uint32 _lastMillis;
-	uint32 _wraps;
+	Common::Mutex *_lock;   // 0 where there is no system: the tests of the pure parts.
+	int64 _total;           // The last reading of the host, unwrapped to 64 bits (milliseconds).
 	uint32 _firstMillis;
 	bool _started;
 	bool _held;
@@ -123,9 +135,16 @@ private:
 class SoundClockComponent : public QuickTime::ClockComponent {
 public:
 	explicit SoundClockComponent(SystemClockComponent &system);
+	~SoundClockComponent() override;
 
 	/**
 	 * The output consumed frames.
+	 *
+	 * The reports that add up to about a second of sound make one entry of the
+	 * ring of fifty; each entry knows how much sound it covers and how much
+	 * host time it took, and the difference, averaged over the ring, is the
+	 * correction that the clock works toward during the next second. The first
+	 * report after a reset only anchors the clock.
 	 *
 	 * @param frames  Frames pulled by the mixer since the last report; 0 asks
 	 *                for a first anchor.
@@ -133,7 +152,11 @@ public:
 	 */
 	void recordOutputProgress(uint32 frames, QuickTime::Fixed rate);
 
-	/** Forget the history and anchor the clock at the system time. */
+	/**
+	 * Forget the history of the reports: the next report starts a new ring and
+	 * applies at once what was still to be corrected. The time of the clock does
+	 * not jump.
+	 */
 	void reset();
 
 	QuickTime::ComponentResult getTime(QuickTime::ComponentInstance *instance, QuickTime::ClockTime &time) override;
@@ -141,10 +164,40 @@ public:
 	QuickTime::ComponentResult dispatch(QuickTime::ComponentInstance *instance, int16 selector, void *params) override;
 
 private:
+	// What the output reported for a stretch of about a second
+	struct Progress {
+		int64 hostTime;     // The host time at which the entry was opened.
+		uint32 elapsedHost; // The host time that it really took.
+		uint32 duration;    // The sound that it covers.
+
+		Progress() : hostTime(0), elapsedHost(0), duration(0) {}
+	};
+
+	static const uint kProgressCount = 50;
+
+	uint32 progressDuration(uint32 frames, QuickTime::Fixed rate);
+	void applyCorrection(int64 host, int32 correction);
+	void startHistory(int64 host);
+	void convergeCorrection(int64 host);
+	void advanceRing(int64 host);
+
 	SystemClockComponent &_system;
-	int64 _anchorHost;
-	int64 _anchorClock;
+	Common::Mutex *_lock;           // 0 where there is no system: the tests of the pure parts.
+	int64 _anchorHost;              // The host time at the last anchor.
+	int64 _anchorClock;             // The time of the clock at the last anchor.
 	int64 _lastReturned;
+	int64 _correctionHost;          // The host time at which the correction was requested.
+	int32 _requested;               // The correction to make, microseconds.
+	int32 _applied;                 // The part of it that the anchor has moved by already.
+	Progress _ring[kProgressCount];
+	uint _write;
+	uint _oldest;
+	bool _resetPending;
+	bool _firstPending;
+	uint32 _quantum;                // The sound that makes an entry, microseconds.
+	QuickTime::Fixed _cachedRate;
+	uint32 _cachedFrames;
+	uint32 _cachedDuration;
 };
 
 /**
@@ -203,6 +256,11 @@ public:
 
 	/** The rate of the clock, 16.16; 1.0 when it does not say. */
 	QuickTime::Fixed rate() const;
+
+	/**
+	 * Tell the clock which time base follows it; 0 when none does any more.
+	 */
+	void attach(void *timeBase) const;
 
 private:
 	QuickTime::ComponentManager &_manager;

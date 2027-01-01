@@ -36,7 +36,7 @@ struct Edit {
 	QuickTime::TimeValue movieStart; // Movie time scale: the durations of the edits before it.
 	QuickTime::TimeValue duration;   // Movie time scale.
 	QuickTime::TimeValue mediaTime;  // Media time scale, -1 for an empty edit.
-	QuickTime::Fixed rate;           // 16.16: media time per movie time; 0 freezes the image.
+	QuickTime::Fixed rate;           // 16.16: media time per movie time; the mapping takes 0 as 1.0.
 
 	/** An empty edit shows nothing for its duration. */
 	bool isEmpty() const { return mediaTime < 0; }
@@ -44,14 +44,17 @@ struct Edit {
 
 /**
  * The edit list of a track and the mapping of the movie time to the media
- * time through it (the Track functions of the toolbox: TrackTimeToMediaTime,
- * GetTrackEditRate, TrackEdit_GetEditInfo...).
+ * time through it.
  *
  * The arithmetic is the modern one: the time scale conversions of
- * convertTimeScale (timebase.h) and 64 bit products, not the legacy rounding
- * of common/timemap.h, which stays with the legacy engine. A track without an
- * edit list gets one edit that starts at media time 0 and lasts the shorter
- * of its media (in the movie scale) and the duration of its header.
+ * convertTimeScale (timebase.h) and 64 bit products, not the rounding of
+ * common/timemap.h, which stays with the engine of the earlier releases.
+ *
+ * The edits of the list are kept as the file has them. The duration of the
+ * track is the one of its header, which may differ from the sum of the edits:
+ * a time after the last edit and before the end of the track is in that edit,
+ * which goes on. A track that has no edit (no list, or an empty one) gets
+ * one that plays the whole of its media in the time of the track: see build().
  */
 class EditMap {
 public:
@@ -60,9 +63,16 @@ public:
 	/**
 	 * Make the map of a track.
 	 *
+	 * With edits the map has them as they are. Without, the loader of the
+	 * toolbox makes one edit that plays the whole media in the shorter of the
+	 * media (in the movie scale) and the duration of the header: its media rate
+	 * is the media divided by the media time that the track covers, so that a
+	 * media longer than its track is played faster, and its duration is that of
+	 * the media at that rate. A media with no duration gives no edit.
+	 *
 	 * @param entries        The edits of the 'elst' atom.
 	 * @param hasEditList    Whether the track has an 'elst' atom; one that is
-	 *                       there and empty stays empty.
+	 *                       there and empty counts as none.
 	 * @param headerDuration The duration of the track header, movie scale.
 	 * @param mediaDuration  The duration of the media, media scale.
 	 */
@@ -73,19 +83,23 @@ public:
 
 	const Edit &edit(uint index) const { return _edits[index]; }
 
-	/** The duration of the track: the sum of its edits, movie scale. */
+	/**
+	 * The duration of the track, movie scale: the header's, or the edit made
+	 * for a track without edits.
+	 */
 	QuickTime::TimeValue duration() const { return _duration; }
 
 	/**
-	 * The edit that a movie time is in (TrackEdit_MovieTimeToEditIndex).
+	 * The edit that a movie time is in: the first one whose end is past the time,
+	 * or the last one for a time that its end does not reach.
 	 *
 	 * @return its index counted from 0, or -1 for a time that is negative or
-	 *         at or after the duration of the track
+	 *         at or after the duration of the track, and for a track with no edit
 	 */
 	int editIndexAt(QuickTime::TimeValue movieTime) const;
 
 	/**
-	 * Map a movie time to the media time, as TrackTimeToMediaTime does.
+	 * Map a movie time to the media time.
 	 *
 	 * The media time of the edit plus the time since the edit started,
 	 * converted to the media scale and multiplied by the rate of the edit; a
@@ -96,20 +110,15 @@ public:
 	 */
 	QuickTime::TimeValue mediaTimeAt(QuickTime::TimeValue movieTime) const;
 
-	/** The rate of the edit that a time is in (GetTrackEditRate); 0 outside. */
+	/** The rate of the edit that a time is in; 0 outside. */
 	QuickTime::Fixed rateAt(QuickTime::TimeValue movieTime) const;
 
 	/**
-	 * Convert a stretch of movie time to media time at a rate
-	 * (ConvertTrackDurationToMediaDurationWithRate): scaled to the media scale
-	 * and multiplied by the rate unless it is 0 or 1.0.
+	 * Convert a stretch of movie time to media time at a rate: scaled to the
+	 * media scale and multiplied by the rate unless it is 0 or 1.0.
 	 */
 	QuickTime::TimeValue movieToMediaDuration(QuickTime::TimeValue movieDelta, QuickTime::Fixed rate) const;
 
-	/**
-	 * Convert a stretch of media time to movie time at a rate
-	 * (ConvertMediaDeltaToMovieScaleWithRate).
-	 */
 	QuickTime::TimeValue mediaToMovieDuration(QuickTime::TimeValue mediaDelta, QuickTime::Fixed rate) const;
 
 	/**
@@ -117,15 +126,38 @@ public:
 	 * (an edit of the other kind starts), the time the movie evaluates its
 	 * tracks again.
 	 *
+	 * Going forward from inside the track it is the start of the next edit that
+	 * is not of the kind of the one the time is in, or the end of the track when
+	 * it comes before the end of the movie. Going backward it is the start of
+	 * the run of edits of the kind the time is in (the toolbox counts it from the
+	 * durations of the edits as it walks back, which is not the start of the run
+	 * when the edits of the run last differently, and so does this); from past
+	 * the end of the track the end of the track when the last edit shows media.
+	 * Outside the track going forward there is none.
+	 *
 	 * @param movieTime  Where to start.
 	 * @param forward    The direction of play.
 	 * @return the movie time, or -1 when the track does not change again
 	 */
-	QuickTime::TimeValue nextActivityChange(QuickTime::TimeValue movieTime, bool forward) const;
+	QuickTime::TimeValue nextActivityChange(QuickTime::TimeValue movieTime, bool forward) const {
+		return nextChange(movieTime, forward, -1);
+	}
 
 	/**
-	 * The movie time of the media time at the first edit that shows it
-	 * (the inverse of mediaTimeAt, for the interesting times of a media).
+	 * The same, for a movie that ends at a time: an end of the track at or
+	 * after it is no change.
+	 *
+	 * @param movieEnd   The duration of the movie, or -1 when it is not known.
+	 */
+	QuickTime::TimeValue nextChange(QuickTime::TimeValue movieTime, bool forward, QuickTime::TimeValue movieEnd) const;
+
+	/**
+	 * The movie time at which a media time is shown, at the first edit that
+	 * shows it in the direction of play from a time: the start of the edit plus
+	 * the media time since the edit's media time, converted back to the movie
+	 * scale at the rate of the edit (the inverse of mediaTimeAt, for the
+	 * interesting times of a media). The edit that the time is in counts when
+	 * the media time is shown at or after (before, going backward) that time.
 	 *
 	 * @param from       The movie time to start looking from.
 	 * @param forward    The direction of play.
