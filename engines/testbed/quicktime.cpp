@@ -1154,10 +1154,16 @@ private:
 			next.decoder.reset(new QuickTime::Decoder(next.runtime.get()));
 
 			// The decoder takes the stream, also when the movie does not open
-			if (next.decoder->loadStream(stream))
+			if (next.decoder->loadStream(stream)) {
+				if (next.decoder->movie())
+					next.decoder->movie()->enableWiredActions(true);
+
 				return kOpened;
+			}
 		} else {
 			next.movie = next.runtime->openMovie(stream, DisposeAfterUse::YES);
+			if (next.movie)
+				next.movie->enableWiredActions(true);
 
 			// The slider of the volume of the controller is drawn over the screen by the host
 			if (next.movie && hasBar())
