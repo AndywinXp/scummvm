@@ -216,6 +216,7 @@ void GenericMediaHandler::setModifierGraphicsModeInput(const byte *data) {
 
 void GenericMediaHandler::findConsumers() {
 	const bool fedImages = _feedsImages;
+	const bool hadConsumers = !_consumers.empty();
 	_consumers.clear();
 	_feedsImages = false;
 
@@ -270,8 +271,11 @@ void GenericMediaHandler::findConsumers() {
 	if (_feedsImages != fedImages)
 		invalidate();
 
-	// A track that gives values to others is tasked before them and shows nothing by itself
-	host().setMatrixDirty(!_consumers.empty());
+	// A track that gives values to others is tasked before them and shows nothing by itself; the other tracks
+	// leave the flag of the matrix as it is
+	if (hadConsumers || !_consumers.empty())
+		host().setMatrixDirty(!_consumers.empty());
+
 	_consumerSample = 0;
 }
 
