@@ -101,6 +101,10 @@ MODULE_OBJS += \
 	quicktime/modern/runtime.o \
 	quicktime/modern/samples.o \
 	quicktime/modern/sound.o \
+	quicktime/modern/text.o \
+	quicktime/modern/text_layout.o \
+	quicktime/modern/text_sample.o \
+	quicktime/modern/text_scroll.o \
 	quicktime/modern/timebase.o \
 	quicktime/modern/timecode.o \
 	quicktime/modern/track.o \

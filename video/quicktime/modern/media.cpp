@@ -29,6 +29,7 @@
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/music.h"
 #include "video/quicktime/modern/sound.h"
+#include "video/quicktime/modern/text.h"
 #include "video/quicktime/modern/timecode.h"
 #include "video/quicktime/modern/tween.h"
 #include "video/quicktime/modern/video.h"
@@ -1053,7 +1054,7 @@ namespace {
 const MediaHandlerRegistration kBuiltinHandlers[] = {
 	{MKTAG('v', 'i', 'd', 'e'), "QT3 Video Media", createVideoHandlerComponent, 0},
 	{MKTAG('s', 'o', 'u', 'n'), "QT3 Sound Media", createSoundHandlerComponent, 0},
-	{MKTAG('t', 'e', 'x', 't'), "QT3 Text Media", nullptr, 0},
+	{MKTAG('t', 'e', 'x', 't'), "QT3 Text Media", createTextHandlerComponent, 0},
 	{MKTAG('s', 'p', 'r', 't'), "QT3 Sprite Media", nullptr, 0},
 	{MKTAG('t', 'w', 'e', 'n'), "QT3 Tween Media", createTweenHandlerComponent, 0},
 	{MKTAG('t', 'm', 'c', 'd'), "QT3 Timecode Media", createTimecodeHandlerComponent, 0},
