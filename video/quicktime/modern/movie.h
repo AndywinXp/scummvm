@@ -255,6 +255,17 @@ public:
 	 */
 	QuickTime::TimeValue nextInterestingTime(uint32 flags, QuickTime::TimeValue from, QuickTime::Fixed rate, QuickTime::TimeValue *duration) const override;
 
+	/**
+	 * GetMovieNextInterestingTime: the search of nextInterestingTime() over the tracks that are
+	 * enabled and are of one of the media types, or have one of the characteristics, in the list;
+	 * an empty list takes every enabled track.
+	 */
+	QuickTime::TimeValue nextInterestingTimeOfTypes(uint32 flags, QuickTime::TimeValue from, QuickTime::Fixed rate, QuickTime::TimeValue *duration,
+		const QuickTime::OSType *types, int16 typeCount) const;
+
+	/** Whether a track is one that the list of media types and characteristics asks for. */
+	bool hasTrackOfTypes(const QuickTime::OSType *types, int16 typeCount) const;
+
 	/** SetMoviePlayHints: kept in the movie and handed to every handler. */
 	void setPlayHints(uint32 flags, uint32 mask) override;
 
@@ -269,6 +280,12 @@ public:
 
 	/** GetMovieStatus: the first error of the handlers. */
 	int32 status() const override;
+
+	/**
+	 * GetMovieStatus with the track: the first answer that is not 0 of the enabled tracks, and the
+	 * track that gave it.
+	 */
+	int32 statusWithTrack(QuickTime::Track **firstProblem) const;
 
 	// Sound
 
@@ -718,9 +735,18 @@ private:
 	void settle();
 	void eraseRegion(const QuickTime::Region &area, bool quickDraw = true);
 	void setBackground();
+	// The tracks that a search for interesting times looks at
+	struct TrackFilter {
+		const QuickTime::OSType *types;
+		int16 typeCount;
+
+		TrackFilter(const QuickTime::OSType *t, int16 count) : types(t), typeCount(count) {}
+		bool wants(const ModernTrack &track) const;
+	};
+
 	QuickTime::TimeValue nearestInterestingTime(uint32 flags, QuickTime::TimeValue searchTime, QuickTime::Fixed rate,
-		QuickTime::TimeValue comparisonTime) const;
-	bool picturesChange(uint32 flags, QuickTime::TimeValue startTime, QuickTime::TimeValue foundTime) const;
+		QuickTime::TimeValue comparisonTime, const TrackFilter &filter) const;
+	bool picturesChange(uint32 flags, QuickTime::TimeValue startTime, QuickTime::TimeValue foundTime, const TrackFilter &filter) const;
 
 	ModernRuntime &_runtime;
 	Common::SharedPtr<QuickTime::MovieInfo> _info;

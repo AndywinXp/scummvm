@@ -50,6 +50,9 @@ public:
 	UserDataView() : _items(nullptr), _version(kVersion3_0) {}
 	UserDataView(const Common::Array<UserDataItem> *items, Version version) : _items(items), _version(version) {}
 
+	/** Whether the view is of a movie or a track: a default view is the user data that is not there. */
+	bool valid() const { return _items != nullptr; }
+
 	/**
 	 * The number of items of a type (CountUserDataType).
 	 *

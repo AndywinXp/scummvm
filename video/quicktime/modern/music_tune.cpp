@@ -810,4 +810,21 @@ int32 TunePlayer::scheduleEvents(TimeValue time, const byte *&position, const by
 	return result;
 }
 
+uint32 tuneSize(const byte *tune, uint32 limit) {
+	const byte *end = tune + limit;
+	const byte *event = tune;
+	while (event + 4 <= end) {
+		const uint32 words = eventWords(event, end);
+		if (!words)
+			break;
+
+		const bool last = READ_BE_UINT32(event) == kEndMarker;
+		event += 4 * words;
+		if (last)
+			break;
+	}
+
+	return (uint32)(event - tune);
+}
+
 } // End of namespace QuickTimeModern

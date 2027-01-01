@@ -21,6 +21,7 @@ MODULE_OBJS := \
 
 # The QuickTime runtime
 MODULE_OBJS += \
+	quicktime/api.o \
 	quicktime/codecs/adapter.o \
 	quicktime/codecs/bmp_qt.o \
 	quicktime/codecs/cinepak_half.o \

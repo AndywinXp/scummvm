@@ -49,6 +49,7 @@ class Player;
 
 namespace QuickTime {
 
+class Api;
 class Runtime;
 class Movie;
 class Region;
@@ -213,6 +214,9 @@ public:
 		height = 0;
 	}
 
+	/** SetTrackDimensions, 16.16. */
+	virtual void setDimensions(Fixed width, Fixed height) {}
+
 	/** GetTrackUsage and SetTrackUsage: the TrackUsageBit flags. */
 	virtual uint32 trackUsage() const { return 0; }
 	virtual void setTrackUsage(uint32 usage) {}
@@ -274,8 +278,24 @@ public:
 	/** SampleNumToMediaTime. */
 	virtual ComponentResult sampleToMediaTime(int32 sample, TimeValue &start, TimeValue &duration) const { return kBadComponentSelector; }
 
+	/** GetMediaSampleCount: the number of samples. */
+	virtual int32 sampleCount() const { return 0; }
+
 	/** GetMediaSyncSampleCount: the number of key frames. */
 	virtual int32 syncSampleCount() const { return 0; }
+
+	/**
+	 * GetTrackReference: the track that a reference of a kind names, the index counted from 1.
+	 *
+	 * @return the track, 0 for none
+	 */
+	virtual Track *trackReference(OSType type, int32 index) { return nullptr; }
+
+	/** GetNextTrackReferenceType: the kind of reference after a kind, the first one for a kind of 0; 0 at the end. */
+	virtual OSType nextTrackReferenceType(OSType type) const { return 0; }
+
+	/** GetTrackReferenceCount: the number of tracks that the references of a kind name. */
+	virtual int32 trackReferenceCount(OSType type) { return 0; }
 
 	/**
 	 * GetTrackPict: the picture that the track alone makes at a movie time, in the coordinates of
@@ -562,10 +582,16 @@ public:
 	 * 1, 2, 4, 8, 15, 16, 24 and 32 bits in every release, and at no other depth.
 	 */
 	static bool supportsDepth(Version version, uint depth);
-	virtual ~Runtime() {}
+	virtual ~Runtime();
 
 	Version version() const { return _version; }
 	const Options &options() const { return _options; }
+
+	/**
+	 * The calls of the QuickTime SDK under their names (video/quicktime/api.h). The runtime makes it
+	 * when it is first asked for and keeps it until it is destroyed.
+	 */
+	Api &api();
 
 	/**
 	 * Registration of components that a game reimplemented (a codec, a data
@@ -620,10 +646,13 @@ public:
 	virtual void clearMoviesStickyError() {}
 
 protected:
-	Runtime(Version version, const Options &options) : _version(version), _options(options) {}
+	Runtime(Version version, const Options &options) : _version(version), _options(options), _api(nullptr) {}
 
 	Version _version;
 	Options _options;
+
+private:
+	Api *_api;
 };
 
 } // End of namespace QuickTime

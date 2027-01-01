@@ -1012,8 +1012,8 @@ TimeValue ModernTrack::offset() const {
 }
 
 void ModernTrack::dimensions(Fixed &width, Fixed &height) const {
-	width = _info.width;
-	height = _info.height;
+	width = _width;
+	height = _height;
 }
 
 Track *ModernTrack::alternate() {
@@ -1142,10 +1142,58 @@ ComponentResult ModernTrack::sampleToMediaTime(int32 sample, TimeValue &start, T
 	return result;
 }
 
+int32 ModernTrack::sampleCount() const {
+	return (int32)_info.media.samples.sampleCount();
+}
+
 int32 ModernTrack::syncSampleCount() const {
 	// A media with no table of key frames counts all of its samples
 	const uint32 count = (uint32)_info.media.samples.syncSamples.size();
 	return (int32)(count ? count : _info.media.samples.sampleCount());
+}
+
+Track *ModernTrack::trackReference(OSType type, int32 index) {
+	// A track without references answers nothing and raises no error, whatever the arguments
+	if (_info.references.empty())
+		return nullptr;
+
+	if (!type || !index) {
+		_movie.runtime().setError(kParamErr);
+		return nullptr;
+	}
+
+	const TrackReference *reference = _info.reference(type);
+	if (!reference || index < 1 || index > (int32)reference->trackIds.size())
+		return nullptr;
+
+	return _movie.trackById(reference->trackIds[index - 1]);
+}
+
+OSType ModernTrack::nextTrackReferenceType(OSType type) const {
+	const Common::Array<TrackReference> &references = _info.references;
+	uint next = 0;
+
+	if (type) {
+		while (next < references.size() && references[next].type != type)
+			next++;
+
+		if (next == references.size())
+			return 0;
+
+		next++;
+	}
+
+	return next < references.size() ? references[next].type : 0;
+}
+
+int32 ModernTrack::trackReferenceCount(OSType type) {
+	if (!type) {
+		_movie.runtime().setError(kParamErr);
+		return 0;
+	}
+
+	const TrackReference *reference = _info.reference(type);
+	return reference ? (int32)reference->trackIds.size() : 0;
 }
 
 Graphics::Surface *ModernTrack::pictureAt(TimeValue movieTime, int32 &error) {

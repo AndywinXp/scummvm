@@ -245,6 +245,7 @@ public:
 	 */
 	QuickTime::TimeValue offset() const override;
 	void dimensions(QuickTime::Fixed &width, QuickTime::Fixed &height) const override;
+	void setDimensions(QuickTime::Fixed width, QuickTime::Fixed height) override { setSize(width, height); }
 
 	/** GetTrackUsage, SetTrackUsage: the usage bits without the enabled flag. */
 	uint32 trackUsage() const override { return _usage & 0xE; }
@@ -277,7 +278,11 @@ public:
 	const QuickTime::SampleDescription *sampleDescription(int32 index) const override;
 	QuickTime::ComponentResult mediaTimeToSample(QuickTime::TimeValue mediaTime, int32 &sample, QuickTime::TimeValue *start, QuickTime::TimeValue *duration) const override;
 	QuickTime::ComponentResult sampleToMediaTime(int32 sample, QuickTime::TimeValue &start, QuickTime::TimeValue &duration) const override;
+	int32 sampleCount() const override;
 	int32 syncSampleCount() const override;
+	QuickTime::Track *trackReference(QuickTime::OSType type, int32 index) override;
+	QuickTime::OSType nextTrackReferenceType(QuickTime::OSType type) const override;
+	int32 trackReferenceCount(QuickTime::OSType type) override;
 	Graphics::Surface *pictureAt(QuickTime::TimeValue movieTime, int32 &error) override;
 
 	ModernMedia &media() { return _media; }

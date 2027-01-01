@@ -24,6 +24,7 @@
 #include "common/textconsole.h"
 #include "common/util.h"
 
+#include "video/quicktime/api.h"
 #include "video/quicktime/legacy/runtime.h"
 #include "video/quicktime/modern/runtime.h"
 
@@ -31,6 +32,17 @@ namespace QuickTime {
 
 IniValues::IniValues() : videoOptimize(false), soundForceMono(false), soundDisableAutoRateAdjust(false), soundRateAlgorithm(0),
 		vrResolution(0), vrMaxCacheRows(0), mpegSearchForHeaders(false) {
+}
+
+Runtime::~Runtime() {
+	delete _api;
+}
+
+Api &Runtime::api() {
+	if (!_api)
+		_api = new Api(*this);
+
+	return *_api;
 }
 
 bool Runtime::supportsDepth(Version version, uint depth) {

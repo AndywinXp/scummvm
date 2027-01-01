@@ -131,6 +131,9 @@ public:
 
 	uint32 partCount() const { return _parts.size() ? _parts.size() - 1 : 0; }
 
+	/** The channel of the sink that a part plays on, the parts counted from 1; 0 for none. */
+	uint32 partChannel(uint32 part) const { return channelOf(part); }
+
 	/**
 	 * Queue a piece of a tune. A piece with the start flag stops what plays and
 	 * starts at once, the others play when the ones before them are done.
@@ -259,6 +262,14 @@ private:
 	int32 prescan(const byte *&position, const byte *end, QuickTime::TimeValue startPosition, QuickTime::TimeValue stopPosition, bool difference);
 	int32 scheduleEvents(QuickTime::TimeValue time, const byte *&position, const byte *end, QuickTime::TimeValue windowStart, QuickTime::TimeValue windowEnd);
 };
+
+/**
+ * The size in bytes of a tune whose length is not given: its events up to and with the end marker.
+ * A tune that has no end marker within the limit ends at its last whole event.
+ *
+ * @param limit  The most bytes that are looked at.
+ */
+uint32 tuneSize(const byte *tune, uint32 limit);
 
 } // End of namespace QuickTimeModern
 

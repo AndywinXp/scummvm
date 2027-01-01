@@ -691,13 +691,24 @@ void ModernMovie::setActive(bool active) {
 }
 
 int32 ModernMovie::status() const {
+	return statusWithTrack(nullptr);
+}
+
+int32 ModernMovie::statusWithTrack(Track **firstProblem) const {
+	if (firstProblem)
+		*firstProblem = nullptr;
+
 	for (uint i = 0; i < _tracks.size(); i++) {
 		if (!_tracks[i]->enabled() || !_tracks[i]->handler())
 			continue;
 
 		const int32 answer = _tracks[i]->handler()->status();
-		if (answer != kNoErr)
+		if (answer != kNoErr) {
+			if (firstProblem)
+				*firstProblem = _tracks[i];
+
 			return answer;
+		}
 	}
 
 	return kNoErr;
@@ -1631,16 +1642,16 @@ const byte *ModernMovie::palette() const {
 
 // Interesting times
 
-// The nearest time of the movie that any of its tracks with pictures has, in the direction of the
-// rate. A track that ends before the search starts has its end as the time going backward, and the
+// The nearest time of the movie that any of the tracks that the filter wants has, in the direction of
+// the rate. A track that ends before the search starts has its end as the time going backward, and the
 // end of the movie going forward.
-TimeValue ModernMovie::nearestInterestingTime(uint32 flags, TimeValue searchTime, Fixed rate, TimeValue comparisonTime) const {
+TimeValue ModernMovie::nearestInterestingTime(uint32 flags, TimeValue searchTime, Fixed rate, TimeValue comparisonTime, const TrackFilter &filter) const {
 	const bool forward = rate >= 0;
 	TimeValue nearest = -1;
 
 	for (uint i = 0; i < _tracks.size(); i++) {
 		const ModernTrack *track = _tracks[i];
-		if (!track->hasPictures())
+		if (!filter.wants(*track))
 			continue;
 
 		TimeValue candidate = track->duration();
@@ -1660,12 +1671,12 @@ TimeValue ModernMovie::nearestInterestingTime(uint32 flags, TimeValue searchTime
 // time that the search started from: a track that shows the same sample at both has not changed.
 // A search for key frames asks for the same key frame too, and one for edges of tracks only wants
 // a time that is not the one it started from.
-bool ModernMovie::picturesChange(uint32 flags, TimeValue startTime, TimeValue foundTime) const {
+bool ModernMovie::picturesChange(uint32 flags, TimeValue startTime, TimeValue foundTime, const TrackFilter &filter) const {
 	const uint32 sampleSearch = kNextTimeMediaSample | kNextTimeMediaEdit | kNextTimeSyncSample | kNextTimeStep;
 
 	for (uint i = 0; i < _tracks.size(); i++) {
 		const ModernTrack *track = _tracks[i];
-		if (!track->hasPictures())
+		if (!filter.wants(*track))
 			continue;
 
 		if (flags & sampleSearch) {
@@ -1684,7 +1695,41 @@ bool ModernMovie::picturesChange(uint32 flags, TimeValue startTime, TimeValue fo
 	return false;
 }
 
+// The tracks that a search looks at: the ones that are enabled and have a handler, and of those the
+// ones of one of the media types or with one of the characteristics, or all of them when none is asked for.
+bool ModernMovie::TrackFilter::wants(const ModernTrack &track) const {
+	const MediaHandler *playing = track.handler();
+	if (!track.enabled() || !playing)
+		return false;
+
+	if (!types || typeCount <= 0)
+		return true;
+
+	for (int16 i = 0; i < typeCount; i++) {
+		if (types[i] == playing->mediaType() || playing->hasCharacteristic(types[i]))
+			return true;
+	}
+
+	return false;
+}
+
+bool ModernMovie::hasTrackOfTypes(const OSType *types, int16 typeCount) const {
+	const TrackFilter filter(types, typeCount);
+	for (uint i = 0; i < _tracks.size(); i++) {
+		if (filter.wants(*_tracks[i]))
+			return true;
+	}
+
+	return false;
+}
+
 TimeValue ModernMovie::nextInterestingTime(uint32 flags, TimeValue from, Fixed rate, TimeValue *duration) const {
+	const OSType visual = kVisualCharacteristic;
+	return nextInterestingTimeOfTypes(flags, from, rate, duration, &visual, 1);
+}
+
+TimeValue ModernMovie::nextInterestingTimeOfTypes(uint32 flags, TimeValue from, Fixed rate, TimeValue *duration, const OSType *types, int16 typeCount) const {
+	const TrackFilter filter(types, typeCount);
 	if (duration)
 		*duration = 0;
 
@@ -1709,14 +1754,14 @@ TimeValue ModernMovie::nextInterestingTime(uint32 flags, TimeValue from, Fixed r
 		}
 
 		const uint32 edgeFlags = searchFlags | kNextTimeEdgeOK;
-		found = nearestInterestingTime(edgeFlags, searchTime, rate, from);
+		found = nearestInterestingTime(edgeFlags, searchTime, rate, from, filter);
 		if (found == -1)
 			break;
 
 		// Without the edge, the time that the search started from is not an answer, and neither is
 		// one where nothing changes
-		if (!(searchFlags & kNextTimeEdgeOK) && !picturesChange(searchFlags, from, found)) {
-			found = nearestInterestingTime(searchFlags, searchTime, rate, from);
+		if (!(searchFlags & kNextTimeEdgeOK) && !picturesChange(searchFlags, from, found, filter)) {
+			found = nearestInterestingTime(searchFlags, searchTime, rate, from, filter);
 			if (found == -1)
 				break;
 		}
@@ -1726,7 +1771,7 @@ TimeValue ModernMovie::nextInterestingTime(uint32 flags, TimeValue from, Fixed r
 
 		// How long it lasts: until the next one in the same direction, or until the end of the
 		// movie or of the active segment
-		TimeValue adjacent = nearestInterestingTime(edgeFlags, found + beyond, rate, found);
+		TimeValue adjacent = nearestInterestingTime(edgeFlags, found + beyond, rate, found, filter);
 		if (adjacent == -1) {
 			TimeValue lowest = 0;
 			adjacent = _duration;
@@ -1745,7 +1790,7 @@ TimeValue ModernMovie::nextInterestingTime(uint32 flags, TimeValue from, Fixed r
 
 		bool inSegment = false;
 		for (uint i = 0; i < _tracks.size() && !inSegment; i++) {
-			if (_tracks[i]->hasPictures())
+			if (filter.wants(*_tracks[i]))
 				inSegment = _tracks[i]->hasInterestingTimeWithin(searchFlags, found, length, rate);
 		}
 
