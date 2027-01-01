@@ -21,6 +21,7 @@
 
 #include "video/quicktime/legacy/music.h"
 
+#include "common/debug.h"
 #include "common/endian.h"
 #include "common/util.h"
 
@@ -1223,12 +1224,29 @@ int32 MusicMedia::status() const {
 }
 
 MediaPlayer *createMusicMedia(MediaHost &host, const QuickTime::MovieInfo &movie, const QuickTime::TrackInfo &track, QuickTime::MusicOutput *output) {
+	// Without an output of the caller the music goes to the MIDI device of the host
+	QuickTime::MusicOutput *own = nullptr;
+	const QuickTime::Options &options = host.options();
+
+	if (!output && options.midi) {
+		own = new QuickTime::MidiDriverOutput(options.midi);
+		output = own;
+	}
+
 	MusicMedia *player = new MusicMedia(host, movie, track, output);
 
 	if (!player->usable()) {
 		delete player;
+		delete own;
 		return nullptr;
 	}
+
+	player->ownOutput(own);
+
+	if (!output)
+		warning("QuickTime music: no MIDI device, the music of this movie is silent");
+	else if (own)
+		warning("QuickTime music: MIDI device %s", options.midiName.empty() ? "of the host" : options.midiName.c_str());
 
 	return player;
 }

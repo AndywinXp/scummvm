@@ -79,7 +79,7 @@ MusicDevice *createSoftwareDevice(const MusicDeviceSetup &setup, const SynthBack
 		return nullptr;
 	}
 
-	debug(1, "QuickTime music: software synthesizer with the bank %s", location.origin.c_str());
+	warning("QuickTime music: software synthesizer with the bank %s", location.origin.c_str());
 	return new SoftSynthDevice(setup.mixer, bank, renderer);
 }
 
@@ -109,9 +109,12 @@ MusicDevice *createMusicDevice(const MusicDeviceSetup &setup) {
 			return device;
 	}
 
-	if (setup.midi)
+	if (setup.midi) {
+		warning("QuickTime music: MIDI device %s", setup.midiName.empty() ? "of the host" : setup.midiName.c_str());
 		return new GeneralMidiSynth(new MidiDriverOutput(setup.midi), DisposeAfterUse::YES);
+	}
 
+	warning("QuickTime music: no instrument bank and no MIDI device, a music track plays silently");
 	return nullptr;
 }
 
@@ -119,6 +122,7 @@ MusicDevice *createMusicDevice(const MediaServices &services, QuickTime::Version
 	MusicDeviceSetup setup;
 	setup.version = version;
 	setup.midi = services.midi;
+	setup.midiName = services.midiName;
 	setup.mixer = services.mixer;
 	setup.resources = services.resources;
 	setup.search.moviePath = services.moviePath;

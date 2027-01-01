@@ -25,6 +25,7 @@
 
 #include "common/array.h"
 #include "common/list.h"
+#include "common/ptr.h"
 
 #include "video/quicktime/common/music_output.h"
 #include "video/quicktime/legacy/media.h"
@@ -111,6 +112,9 @@ public:
 	 */
 	void setChannelGroups(MusicChannelGroups groups) { _channelGroups = groups; }
 
+	/** The player sends to this output and deletes it with itself. */
+	void ownOutput(QuickTime::MusicOutput *output) { _ownedOutput.reset(output); }
+
 	/** The device is open: the movie plays and the track has a volume. */
 	bool deviceOpen() const { return _deviceOpen; }
 
@@ -151,6 +155,7 @@ private:
 
 	MediaHost &_host;
 	QuickTime::MusicOutput *_out;
+	Common::ScopedPtr<QuickTime::MusicOutput> _ownedOutput;
 	bool _usable;
 
 	Common::Array<Sample> _samples;

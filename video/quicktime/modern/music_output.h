@@ -34,17 +34,7 @@ struct MediaServices;
 
 using QuickTime::MusicOutput;
 
-class MidiDriverOutput : public MusicOutput {
-public:
-	/** @param driver  An open driver; it must outlive the output. */
-	explicit MidiDriverOutput(MidiDriver_BASE *driver) : _driver(driver) {}
-
-	void send(uint32 message) override;
-	void sysEx(const byte *data, uint16 length) override;
-
-private:
-	MidiDriver_BASE *_driver;
-};
+using QuickTime::MidiDriverOutput;
 
 /**
  * Choose where the music of the runtime goes.

@@ -125,6 +125,7 @@ struct Options {
 	uint16 taskBudgetMs;         // 0: the release's own value
 	ResourcePack *resources;     // graphics of the controller bar; 0: a plain bar
 	MidiDriver_BASE *midi;       // General MIDI device for music when no instrument bank is found, 0: none; the host closes it
+	Common::String midiName;     // the name of that device, written to the log when the music starts
 	Audio::Mixer *mixer;         // where the software synthesizer plays; 0: music goes to midi only
 	Common::Path moviePath;      // the movie or its folder: the instrument bank is also looked for there and above it
 	IniValues ini;

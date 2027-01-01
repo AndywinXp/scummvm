@@ -76,14 +76,6 @@ int32 mapRange(int32 value, int32 sourceStart, int32 sourceEnd, int32 destinatio
 
 } // End of anonymous namespace
 
-void MidiDriverOutput::send(uint32 message) {
-	_driver->send(message);
-}
-
-void MidiDriverOutput::sysEx(const byte *data, uint16 length) {
-	_driver->sysEx(data, length);
-}
-
 MusicMediaHandler::MusicMediaHandler(const Common::SharedPtr<MusicDevice> &device) : _synth(device), _movieScale(0), _mediaScale(0), _rate(0),
 		_prerollWindow(0), _volume(0), _balance(0), _active(false), _queued(false), _segmentsDirty(true), _descriptionsDirty(true), _playTime(0) {
 }

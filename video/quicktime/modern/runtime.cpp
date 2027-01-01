@@ -82,6 +82,7 @@ void ModernRuntime::registerBuiltIns() {
 	services.soundClock = _soundClock;
 	services.version = version();
 	services.midi = _options.midi;
+	services.midiName = _options.midiName;
 	services.mixer = _options.mixer;
 	services.moviePath = _options.moviePath;
 	services.resources = _options.resources;

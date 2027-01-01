@@ -25,6 +25,8 @@
 
 #include "common/scummsys.h"
 
+class MidiDriver_BASE;
+
 namespace QuickTime {
 
 /**
@@ -54,6 +56,26 @@ public:
 	 *                bytes, which are not in it.
 	 */
 	virtual void sysEx(const byte *data, uint16 length) = 0;
+};
+
+/**
+ * The music output that sends to a MIDI driver of the host.
+ *
+ * The first note that goes through it is written to the log, so that a
+ * session that stays silent can be told from one that sends its notes to a
+ * device that does not play them.
+ */
+class MidiDriverOutput : public MusicOutput {
+public:
+	/** @param driver  An open driver; it must outlive the output. */
+	explicit MidiDriverOutput(MidiDriver_BASE *driver) : _driver(driver), _noteLogged(false) {}
+
+	void send(uint32 message) override;
+	void sysEx(const byte *data, uint16 length) override;
+
+private:
+	MidiDriver_BASE *_driver;
+	bool _noteLogged;
 };
 
 } // End of namespace QuickTime

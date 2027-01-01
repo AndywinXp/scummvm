@@ -208,6 +208,7 @@ const SynthBackends &builtSynthBackends();
 struct MusicDeviceSetup {
 	QuickTime::Version version;
 	MidiDriver_BASE *midi;       // The General MIDI device of the host, 0 for none.
+	Common::String midiName;     // Its name, for the log.
 	Audio::Mixer *mixer;         // Where the software synthesizer plays, 0 for none.
 	const QuickTime::ResourcePack *resources;   // The tables of the synthesizers, 0 for none.
 	BankSearch search;

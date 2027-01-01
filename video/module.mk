@@ -80,6 +80,7 @@ MODULE_OBJS += \
 	quicktime/common/mpeg_scan.o \
 	quicktime/common/mpeg_video.o \
 	quicktime/common/mpeg_yuv.o \
+	quicktime/common/music_output.o \
 	quicktime/common/pixel/converter.o \
 	quicktime/common/pixel/dither.o \
 	quicktime/common/pixel/dither_noise.o \
