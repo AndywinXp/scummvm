@@ -84,7 +84,28 @@ const BuiltinEntry kBuiltinCodecs[] = {
 	{{MKTAG('S', 'V', 'Q', '3'), "Sorenson Video 3", 3, kRelease5_02, kRelease5_02, 1, 0, 350, 8, 2,
 	  Graphics::PixelFormat::createFormatARGB32(), kProfileWrapped, 0x2060, {0x400, 0x400}, 32, 0, 0, 0, 0, 0, 0, 0,
 	  0, 0, false, true},
-	 createSvq3Codec}
+	 createSvq3Codec},
+	// The codecs that only the modern releases have, which registerBuiltinCodecs never registers either. Microsoft Video 1 writes 8 bit
+	// indices or 15 bit colours in the size of its picture rounded up to whole blocks of 4 pixels.
+	{{MKTAG('m', 's', 'v', 'c'), "Microsoft Video 1", 3, kRelease5_02, kRelease5_02, 1, 0, 199, 4, 4,
+	  Graphics::PixelFormat(2, 5, 5, 5, 0, 10, 5, 0, 0), kProfileWrapped, 0x18, {0x18, 0x18}, 0, (1ull << 8) | (1ull << 16), 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createMsvcCodec},
+	// Autodesk Animator (FLI and FLC) writes the pixel format of its destination, from a picture that is 24 bits deep in its description.
+	{{MKTAG('f', 'l', 'i', 'c'), "Apple FLC", 3, kRelease5_02, kRelease5_02, 1, 0, 200, 0, 0,
+	  Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0), kProfileWrapped, 0x40, {0x30, 0x30}, 0, 1ull << 24, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createFlicCodec},
+	// Component video: packed 4:2:2 pictures of 16 or 24 bits in their description, which leave as red, green and blue.
+	{{MKTAG('y', 'u', 'v', '2'), "Apple Component Video - YUV", 3, kRelease5_02, kRelease5_02, 1, 0, 200, 0, 0,
+	  Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0), kProfileWrapped, 0x40, {0x4379F8, 0x4379F8}, 0, (1ull << 16) | (1ull << 24), 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createYuv2Codec},
+	// Photo-JPEG of the modern releases: pictures of 24 bits (colour), 32 bits (colour with an alpha plane) or 40 bits (grey) in their description.
+	{{MKTAG('j', 'p', 'e', 'g'), "Apple Photo - JPEG", 3, kRelease5_02, kRelease5_02, 1, 0, 400, 0, 0,
+	  Graphics::PixelFormat::createFormatRGB24(), kProfileWrapped, 0x440, {0x400028, 0x400028}, 0, (1ull << 24) | (1ull << 32) | (1ull << 40), 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createJpegCodec}
 };
 
 struct ComponentEntry {

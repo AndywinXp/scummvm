@@ -67,7 +67,11 @@ enum OutputRule {
 	kRuleNone,
 	kRuleCinepak16,    // Cinepak writes 16 bit words with a checkerboard of rounding and truncating, unless the mode is plain srcCopy.
 	kRuleRpza,         // RPZA writes 32 bits with a decoder of its own and 24 bits by shifting its 5 bit colours: 31 becomes 248.
-	kRuleSvq3          // Sorenson Video 3 writes 32 bit pixels only; every other destination is made from them by the ICM.
+	kRuleSvq3,         // Sorenson Video 3 writes 32 bit pixels only; every other destination is made from them by the ICM.
+	kRuleMsvc,         // Microsoft Video 1 writes 8 bit indices or 15 bit colours in whole blocks of 4 pixels and nothing else.
+	kRuleFlic,         // Autodesk Animator writes the pixels of the destination in the formats that it knows, else 32 bit pixels.
+	kRuleYuv2,         // Component video writes 32 bit and 16 bit pixels and 24 bit ones in blue, green, red order, else 15 bit words.
+	kRuleJpeg          // JPEG writes 32 bit pixels, or 15 and 16 bit words for a display of 16 bits.
 };
 
 OutputRule ruleOf(OSType fourcc) {
@@ -78,6 +82,14 @@ OutputRule ruleOf(OSType fourcc) {
 		return kRuleRpza;
 	case MKTAG('S', 'V', 'Q', '3'):
 		return kRuleSvq3;
+	case MKTAG('m', 's', 'v', 'c'):
+		return kRuleMsvc;
+	case MKTAG('f', 'l', 'i', 'c'):
+		return kRuleFlic;
+	case MKTAG('y', 'u', 'v', '2'):
+		return kRuleYuv2;
+	case MKTAG('j', 'p', 'e', 'g'):
+		return kRuleJpeg;
 	default:
 		return kRuleNone;
 	}
@@ -285,7 +297,7 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	// these decoders work on blocks of four pixels and ask for the room to write the ones that stick out of the picture, which keeps them from
 	// drawing straight into a destination
 	const OutputRule rule = ruleOf(_profile.fourcc);
-	if (rule == kRuleCinepak16 || rule == kRuleRpza) {
+	if (rule == kRuleCinepak16 || rule == kRuleRpza || rule == kRuleMsvc) {
 		wants.extendWidth = (uint16)((4 - (request.width & 3)) & 3);
 		wants.extendHeight = (uint16)((4 - (request.height & 3)) & 3);
 	}
@@ -302,6 +314,41 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	// Sorenson Video 3 writes 32 bit pixels, with the alpha plane of the stream when it has one, and nothing else
 	if (rule == kRuleSvq3) {
 		wants.pixelFormats.push_back(tag32());
+		return kNoErr;
+	}
+
+	// Microsoft Video 1 has no writer of 32 bit pixels either: it names the 15 bit words that it decodes and the ICM converts them
+	if (rule == kRuleMsvc) {
+		wants.pixelFormats.push_back(pixelFormatTagOf(raw, 0));
+		return kNoErr;
+	}
+
+	// Autodesk Animator writes the destination itself when it is of a format that it knows: it keeps the pixels of the picture in the destination,
+	// whose colours it has taken from its table when it drew them. Any other destination gets 32 bit pixels, which the ICM converts.
+	if (rule == kRuleFlic) {
+		const OSType requested = frame.destinationFormat;
+		const bool known = requested == tag32() || requested == kPixel32ARGB || requested == kPixel24RGB || requested == kPixel24BGR ||
+			requested == kPixel16LE555 || requested == kPixel16LE565;
+		wants.pixelFormats.push_back(known ? requested : tag32());
+		return kNoErr;
+	}
+
+	// JPEG writes the pixel format of a display of 32 or 16 bits, and 32 bit pixels for any other
+	if (rule == kRuleJpeg) {
+		const OSType requested = frame.destinationFormat;
+		const bool known = requested == tag32() || requested == kPixel32ARGB || requested == kPixel32ABGR || requested == kPixel32RGBA ||
+			requested == kPixel16LE555 || requested == kPixel16LE565;
+		wants.pixelFormats.push_back(known ? requested : tag32());
+		return kNoErr;
+	}
+
+	// Component video converts to the formats that it lists as direct ones, the 24 bit pictures of the display among them; the others get
+	// 15 bit words, which the ICM converts
+	if (rule == kRuleYuv2) {
+		const OSType requested = frame.destinationFormat;
+		const bool known = requested == tag32() || requested == kPixel32ARGB || requested == kPixel32ABGR || requested == kPixel32RGBA ||
+			requested == kPixel24RGB || requested == kPixel24BGR || requested == kPixel16LE555 || requested == kPixel16LE565;
+		wants.pixelFormats.push_back(known ? requested : kPixel16LE555);
 		return kNoErr;
 	}
 
@@ -371,6 +418,11 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 	completion = 0;
 
 	const OutputRule rule = ruleOf(_profile.fourcc);
+
+	// a JPEG picture is converted differently for a display of 16 bits, which the decoder is told with the bitmap type it knows
+	if (rule == kRuleJpeg)
+		request.bitmapType = frame.destination && frame.destination->format.bytesPerPixel == 2 ? kBitmapRgb555 : kBitmapArgb32;
+
 	if (rule == kRuleRpza && (OSType)frame.destinationFormat == tag32())
 		return decodeRpza32(shim, frame);
 
@@ -492,6 +544,10 @@ const BuiltinCodec kBuiltinCodecs[] = {
 	{MKTAG('r', 'l', 'e', ' '), createRleCodec, MKTAG('a', 'p', 'p', 'l'), 0},
 	{MKTAG('s', 'm', 'c', ' '), createSmcCodec, MKTAG('a', 'p', 'p', 'l'), 0},
 	{MKTAG('r', 'a', 'w', ' '), createRawCodec, MKTAG('a', 'p', 'p', 'l'), 0},
+	{MKTAG('m', 's', 'v', 'c'), createMsvcCodec, MKTAG('a', 'p', 'p', 'l'), 0},
+	{MKTAG('f', 'l', 'i', 'c'), createFlicCodec, MKTAG('a', 'p', 'p', 'l'), 0},
+	{MKTAG('y', 'u', 'v', '2'), createYuv2Codec, MKTAG('a', 'p', 'p', 'l'), 0},
+	{MKTAG('j', 'p', 'e', 'g'), createJpegCodec, MKTAG('a', 'p', 'p', 'l'), 0},
 	{MKTAG('S', 'V', 'Q', '3'), createSvq3Codec, MKTAG('S', 'M', 'I', ' '), kCapSvq3Codec}
 };
 

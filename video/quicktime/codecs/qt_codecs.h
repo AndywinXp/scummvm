@@ -83,6 +83,9 @@ Image::Codec *createRleCodec(const CodecProfile &profile, uint16 width, uint16 h
 Image::Codec *createSmcCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createRawCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createJpegCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
+Image::Codec *createMsvcCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
+Image::Codec *createFlicCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
+Image::Codec *createYuv2Codec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 //@}
 
 /**

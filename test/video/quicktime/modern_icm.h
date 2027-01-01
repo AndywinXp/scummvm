@@ -26,17 +26,17 @@
 
 class QuickTimeModernIcmTestSuite : public CxxTest::TestSuite {
 public:
-	void test_the_five_decoders_are_registered_as_image_codecs() {
+	void test_the_decoders_of_every_release_are_registered_as_image_codecs() {
 		using namespace QuickTimeModernIcmTest;
 		IcmEnv env(kVersion3_0);
-		TS_ASSERT_EQUALS(registerModernCodecs(env.components, env.version), 5u);
-		TS_ASSERT_EQUALS(env.components.count(ComponentDescription(kImageCodecComponentType, 0, 0)), 5u);
+		TS_ASSERT_EQUALS(registerModernCodecs(env.components, env.version), 9u);
+		TS_ASSERT_EQUALS(env.components.count(ComponentDescription(kImageCodecComponentType, 0, 0)), 9u);
 		TS_ASSERT_EQUALS(env.components.count(ComponentDescription(MKTAG('d', 'c', 'm', 'p'), 0, 0)), 0u);
 
-		const OSType formats[5] = {MKTAG('c', 'v', 'i', 'd'), MKTAG('r', 'p', 'z', 'a'), MKTAG('r', 'l', 'e', ' '), MKTAG('s', 'm', 'c', ' '),
-			MKTAG('r', 'a', 'w', ' ')};
-		const uint16 speeds[5] = {186, 117, 269, 72, 392};
-		for (uint i = 0; i < 5; i++) {
+		const OSType formats[9] = {MKTAG('c', 'v', 'i', 'd'), MKTAG('r', 'p', 'z', 'a'), MKTAG('r', 'l', 'e', ' '), MKTAG('s', 'm', 'c', ' '),
+			MKTAG('r', 'a', 'w', ' '), MKTAG('m', 's', 'v', 'c'), MKTAG('f', 'l', 'i', 'c'), MKTAG('y', 'u', 'v', '2'), MKTAG('j', 'p', 'e', 'g')};
+		const uint16 speeds[9] = {186, 117, 269, 72, 392, 199, 200, 200, 400};
+		for (uint i = 0; i < 9; i++) {
 			CodecCandidate candidate;
 			TS_ASSERT_EQUALS(env.icm.selectCodec(formats[i], 0, candidate), kNoErr);
 			TS_ASSERT_EQUALS(candidate.score, (uint32)speeds[i]);

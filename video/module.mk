@@ -24,11 +24,13 @@ MODULE_OBJS += \
 	quicktime/codecs/adapter.o \
 	quicktime/codecs/cinepak_qt.o \
 	quicktime/codecs/decompressor.o \
+	quicktime/codecs/flic_qt.o \
 	quicktime/codecs/indeo3_convert.o \
 	quicktime/codecs/indeo3_planes.o \
 	quicktime/codecs/indeo3_qt.o \
 	quicktime/codecs/indeo3_tables.o \
 	quicktime/codecs/jpeg_qt.o \
+	quicktime/codecs/msvc_qt.o \
 	quicktime/codecs/profiles.o \
 	quicktime/codecs/raw_qt.o \
 	quicktime/codecs/rle_qt.o \
@@ -42,6 +44,7 @@ MODULE_OBJS += \
 	quicktime/codecs/svq3_qt.o \
 	quicktime/codecs/svq3_residual.o \
 	quicktime/codecs/svq3_tables.o \
+	quicktime/codecs/yuv2_qt.o \
 	quicktime/codecs/yvu9.o \
 	quicktime/codecs/yvu9_tables.o \
 	quicktime/common/atom_container.o \
@@ -50,6 +53,7 @@ MODULE_OBJS += \
 	quicktime/common/matrix.o \
 	quicktime/common/pixel/converter.o \
 	quicktime/common/pixel/dither.o \
+	quicktime/common/pixel/yuv.o \
 	quicktime/common/region.o \
 	quicktime/common/timemap.o \
 	quicktime/component/builtin.o \

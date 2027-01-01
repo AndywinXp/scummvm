@@ -818,18 +818,18 @@ public:
 			const ComponentResult found = env.icm.buildCandidates(svq3, list);
 
 			if (versions[i] == kVersion5_02) {
-				TS_ASSERT_EQUALS(registered, 6u);
+				TS_ASSERT_EQUALS(registered, 10u);
 				TS_ASSERT_EQUALS(found, kNoErr);
 				TS_ASSERT_EQUALS(list.size(), 1u);
 			} else {
-				TS_ASSERT_EQUALS(registered, 5u);
+				TS_ASSERT_EQUALS(registered, 9u);
 				TS_ASSERT_EQUALS(found, kNoCodecErr);
 			}
 		}
 
-		// without the capabilities of the release there are the five codecs that every release has
+		// without the capabilities of the release there are the nine codecs that every release has
 		IcmEnv env(kVersion5_02);
-		TS_ASSERT_EQUALS(registerModernCodecs(env.components, env.version), 5u);
+		TS_ASSERT_EQUALS(registerModernCodecs(env.components, env.version), 9u);
 	}
 
 	void test_sorenson_video_3_writes_32_bit_pixels_and_is_told_the_atoms_of_the_description() {

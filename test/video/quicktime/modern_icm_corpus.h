@@ -31,6 +31,7 @@
 #include "common/tokenizer.h"
 
 #include "test/video/quicktime/modern_icm_support.h"
+#include "video/quicktime/common/matrix.h"
 
 namespace QuickTimeModernIcmCorpusTest {
 
@@ -196,6 +197,11 @@ public:
 			}
 
 			_sequence->setTransferMode(mode);
+
+			// the picture of a description is scaled to the size of the track, as the video media of a movie does
+			Matrix matrix;
+			matrixFromRects(matrix, Common::Rect(description->video.width, description->video.height), Common::Rect(_width, _height));
+			_sequence->setMatrix(matrix);
 
 			_sequenceDescription = location.descriptionId;
 		}

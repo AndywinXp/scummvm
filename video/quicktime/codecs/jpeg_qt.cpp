@@ -299,6 +299,9 @@ public:
 	const Graphics::Surface *decodeFrame(Common::SeekableReadStream &stream) override;
 	Graphics::PixelFormat getPixelFormat() const override { return Graphics::PixelFormat::createFormatRGB24(); }
 
+	// The modern releases convert a 4:2:2 picture one way for a display of 16 bits and another for the rest
+	void setOutput(OutputType type, uint8 bitmapType) override { _sixteenBitOutput = bitmapType == kBitmapRgb555 || bitmapType == kBitmapRgb565; }
+
 private:
 	struct Frame {
 		int components;
@@ -327,10 +330,16 @@ private:
 
 	static void inverseTransform(const int16 *coefficients, int rows, int16 *samples);
 	void convertMcu(const Frame &frame, const int16 samples[12][64], byte *rgb) const;
+	void convertFineColors(const Frame &frame, int luma, int cb, int cr, byte *pixel) const;
+	void buildFineColorTables();
+	static void scaleFineQuantTable(int16 *table);
 	int colorEntry(int table, int index) const;
 	static byte clampSample(int value);
 
 	const bool _rawHeaders;
+	const bool _fineColor;
+	const bool _extraRounding420;
+	bool _sixteenBitOutput;
 	const uint16 _width;
 	const uint16 _height;
 	Graphics::Surface _surface;
@@ -344,15 +353,17 @@ private:
 	HuffmanTable _dcTables[2];
 	HuffmanTable _acTables[2];
 	int16 _color[4][kColorEntries];
+	int16 _fineChroma[4][kColorEntries];   // the contributions of the chroma levels, in eighths of a level, of the modern releases
 };
 
-JpegQt::JpegQt(uint16 width, uint16 height, Version version) : _rawHeaders(version >= kVersion2_12), _width(width), _height(height),
-		_restartCountdown(0) {
+JpegQt::JpegQt(uint16 width, uint16 height, Version version) : _rawHeaders(version >= kVersion2_12), _fineColor(version >= kVersion3_0),
+		_extraRounding420(version >= kVersion4_12), _sixteenBitOutput(false), _width(width), _height(height), _restartCountdown(0) {
 	_surface.create(width, height, getPixelFormat());
 	memset(_surface.getPixels(), 0, (size_t)_surface.pitch * height);
 	memset(_dcPredictor, 0, sizeof(_dcPredictor));
 	memset(_quant, 0, sizeof(_quant));
 	buildColorTables();
+	buildFineColorTables();
 }
 
 JpegQt::~JpegQt() {
@@ -367,6 +378,69 @@ void JpegQt::buildColorTables() {
 			value += kColorStep[table];
 		}
 	}
+}
+
+// The modern releases fold the scale of the transform into a table in two steps, one for the row of an entry and one for its column, and round
+// after each of them; the result is kept between 0 and 32767.
+void JpegQt::scaleFineQuantTable(int16 *table) {
+	static const int32 kScale[8] = {741455, 1028428, 968758, 871859, 741455, 582558, 401273, 204567};
+	for (int column = 0; column < 8; column++) {
+		const uint32 columnScale = (uint32)(kScale[column] >> 1);
+		for (int row = 0; row < 8; row++) {
+			int32 value = (int32)((uint32)(int32)table[8 * row + column] * (uint32)kScale[row]);
+			value = (int32)((uint32)value + 0x8000u) >> 16;
+			value = (int32)((uint32)value * columnScale);
+			value = (int32)((uint32)value + 0x8000u) >> 16;
+			table[8 * row + column] = (int16)CLIP<int32>(value, 0, 0x7FFF);
+		}
+	}
+}
+
+// The tables of the modern releases have an entry for each chroma level, 256 either side of zero: the green gets its contribution from two of them,
+// the blue and the red from one each. A contribution is a number of eighths of a level, rounded when it is made.
+void JpegQt::buildFineColorTables() {
+	// the steps of a level of the blue chroma and of the red chroma towards green, of the blue, and of the red chroma towards red
+	static const int32 kSteps[4] = {5631, 11703, 29000, 22970};
+	for (int i = 0; i < kColorEntries; i++) {
+		const int32 level = i - kColorOrigin;
+		_fineChroma[0][i] = (int16)((-kSteps[0] * level + 2048) >> 11);
+		_fineChroma[1][i] = (int16)((-kSteps[1] * level + 2048) >> 11);
+		_fineChroma[2][i] = (int16)((kSteps[2] * level + 2048) >> 11);
+		_fineChroma[3][i] = (int16)((kSteps[3] * level + 2048) >> 11);
+	}
+}
+
+// The colour of a pixel from its samples, which are eight times a level. The level of the luma has its shift and its rounding added first.
+// A picture of 4:2:0, and one of 4:2:2 for a display of 16 bits, takes the contribution of the chroma from the tables, the others work it out. From
+// 4.1.2 on the 4:2:0 pictures of a display of 32 bits get their levels from a table that rounds once more.
+void JpegQt::convertFineColors(const Frame &frame, int luma, int cb, int cr, byte *pixel) const {
+	if (frame.components == 1) {
+		pixel[0] = pixel[1] = pixel[2] = clampSample(((luma + 4) >> 3));
+		return;
+	}
+
+	const bool is420 = frame.sampling[0] == 0x22 && frame.sampling[1] == 0x11 && frame.sampling[2] == 0x11;
+	const bool is422 = frame.sampling[0] == 0x21 && frame.sampling[1] == 0x11 && frame.sampling[2] == 0x11;
+	int redOffset, greenOffset, blueOffset;
+	int rounding = 0;
+	if (is420 || (is422 && _sixteenBitOutput)) {
+		const int cbIndex = CLIP<int>(((cb + 4) >> 3) + kColorOrigin, 0, kColorEntries - 1);
+		const int crIndex = CLIP<int>(((cr + 4) >> 3) + kColorOrigin, 0, kColorEntries - 1);
+		redOffset = _fineChroma[3][crIndex];
+		greenOffset = _fineChroma[0][cbIndex] + _fineChroma[1][crIndex];
+		blueOffset = _fineChroma[2][cbIndex];
+		if (is420 && !_sixteenBitOutput && _extraRounding420)
+			rounding = 4;
+	} else {
+		redOffset = (22970 * cr + 0x2000) >> 14;
+		greenOffset = (0x8000 - 22525 * cb - 46812 * cr) >> 16;
+		blueOffset = (28999 * cb + 0x2000) >> 14;
+	}
+
+	const int base = luma + 1028;
+	pixel[0] = (byte)CLIP<int>((base + redOffset + rounding) >> 3, 0, 255);
+	pixel[1] = (byte)CLIP<int>((base + greenOffset + rounding) >> 3, 0, 255);
+	pixel[2] = (byte)CLIP<int>((base + blueOffset + rounding) >> 3, 0, 255);
 }
 
 int JpegQt::colorEntry(int table, int index) const {
@@ -427,9 +501,13 @@ int JpegQt::parseQuantTables() {
 		}
 
 		// the scale of the transform is part of the table, to the nearest
-		for (int i = 0; i < 64; i++) {
-			const uint32 scaled = (uint32)(int32)table[i] * kQuantScale[kQuantScaleIndex[i]];
-			table[i] = (int16)((scaled + 0x8000u) >> 16);
+		if (_fineColor) {
+			scaleFineQuantTable(table);
+		} else {
+			for (int i = 0; i < 64; i++) {
+				const uint32 scaled = (uint32)(int32)table[i] * kQuantScale[kQuantScaleIndex[i]];
+				table[i] = (int16)((scaled + 0x8000u) >> 16);
+			}
 		}
 
 		if (remaining <= 0)
@@ -713,6 +791,7 @@ int JpegQt::decodeBlock(Frame &frame, int component, int16 *coefficients) {
 
 	uint position = 1;
 	int last = 0;
+	int highest = 0;
 	for (;;) {
 		symbol = frame.ac[component]->decode(cursor);
 		if (symbol < 0)
@@ -727,6 +806,7 @@ int JpegQt::decodeBlock(Frame &frame, int component, int16 *coefficients) {
 		if ((symbol & 0x0F) != 0) {
 			const int32 value = cursor.readSigned(symbol & 0x0F);
 			last = kZigZagToNatural[position];
+			highest = MAX(highest, last);
 			coefficients[last] = dequantize(value, quant[last]);
 		} else if (symbol == 0) {
 			break;
@@ -737,7 +817,9 @@ int JpegQt::decodeBlock(Frame &frame, int component, int16 *coefficients) {
 	}
 
 	_cursor = cursor;
-	return last;
+
+	// the modern releases go by the highest position that the block has, not by the one that came last
+	return _fineColor ? highest : last;
 }
 
 bool JpegQt::decodeMcu(Frame &frame, int16 coefficients[12][64], byte rows[12]) {
@@ -749,7 +831,7 @@ bool JpegQt::decodeMcu(Frame &frame, int16 coefficients[12][64], byte rows[12]) 
 			if (last < 0)
 				return false;
 
-			rows[block] = kRowsToTransform[last];
+			rows[block] = _fineColor ? (byte)((last >> 3) + 1) : kRowsToTransform[last];
 			block++;
 		}
 	}
@@ -840,6 +922,11 @@ void JpegQt::convertMcu(const Frame &frame, const int16 samples[12][64], byte *r
 			}
 
 			byte *pixel = rgb + (y * kMaxMcuSide + x) * 3;
+			if (_fineColor) {
+				convertFineColors(frame, value[0], value[1], value[2], pixel);
+				continue;
+			}
+
 			const int luma = value[0] >> 3;
 			if (frame.components == 1) {
 				pixel[0] = pixel[1] = pixel[2] = clampSample(luma);

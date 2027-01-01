@@ -75,14 +75,10 @@ inline bool versionOfRelease(int release, QuickTime::Version &version) {
 
 /** What is known to differ from the original engine, and why. */
 static const char *const kUnderstood[] = {
-	"video_codecs/flc_*.mov|*|*|no decoder of the format is registered yet",
 	"video_codecs/h263_*.mov|*|*|no decoder of the format is registered yet",
-	"video_codecs/jpeg_*.mov|*|*|no decoder of the format is registered yet",
-	"video_codecs/mjpa_*.mov|*|*|no decoder of the format is registered yet",
-	"video_codecs/msvc_*.mov|*|*|no decoder of the format is registered yet",
+	"video_codecs/mjpa_*.mov|*|*|the stream is not one of Motion-JPEG A, so no codec can draw it: the original leaves the white of its window "
+		"where this engine shows the black of the movie background",
 	"video_codecs/svq1.mov|*|*|no decoder of the format is registered yet",
-	"video_codecs/yuv2.mov|*|*|no decoder of the format is registered yet",
-	"real_content/real_jpeg_*.mov|*|*|no decoder of the format is registered yet",
 	"video_codecs/rpza_odd_161x121.mov|*|24|a picture whose width is not a multiple of 4 goes through the picture of the sequence, and the transfer of "
 		"its 15 bit pixels to 24 bits makes a component of 5 bits 8 bits by repeating its top bits, where the original shifts it",
 	"video_codecs/cvid_odd_162x122.mov|*|16|the picture of 164 by 124 is scaled to the track of 162 by 122 and drawn to 16 bits with dithering: the "
