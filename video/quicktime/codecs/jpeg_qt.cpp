@@ -1,0 +1,988 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "video/quicktime/codecs/qt_codecs.h"
+
+#include "common/array.h"
+#include "common/stream.h"
+#include "common/util.h"
+
+namespace QuickTime {
+
+namespace {
+
+// The position of a coefficient in the block (row by row) for every position of the zigzag scan.
+const byte kZigZagToNatural[64] = {
+	0x00, 0x01, 0x08, 0x10, 0x09, 0x02, 0x03, 0x0A, 0x11, 0x18, 0x20, 0x19, 0x12, 0x0B, 0x04, 0x05,
+	0x0C, 0x13, 0x1A, 0x21, 0x28, 0x30, 0x29, 0x22, 0x1B, 0x14, 0x0D, 0x06, 0x07, 0x0E, 0x15, 0x1C,
+	0x23, 0x2A, 0x31, 0x38, 0x39, 0x32, 0x2B, 0x24, 0x1D, 0x16, 0x0F, 0x17, 0x1E, 0x25, 0x2C, 0x33,
+	0x3A, 0x3B, 0x34, 0x2D, 0x26, 0x1F, 0x27, 0x2E, 0x35, 0x3C, 0x3D, 0x36, 0x2F, 0x37, 0x3E, 0x3F};
+
+// The inverse transform folds a scale of its rows and columns into the quantisation table: 28 distinct 16.16 factors, and
+// the one that each position of a block takes.
+const uint32 kQuantScale[28] = {
+	0x007B20D8, 0x0073FBFC, 0x006D413D, 0x00686214, 0x006253A6, 0x00587DE3, 0x0058C543, 0x00539EBA, 0x004B418C, 0x00400000,
+	0x0045BF1F, 0x0041B328, 0x003B20D8, 0x003248D4, 0x0027821D, 0x00300AD3, 0x002D413D, 0x0028BA70, 0x0022A2F5, 0x001B36B9,
+	0x0012BEC3, 0x00187DE3, 0x0017121A, 0x0014C35A, 0x0011A856, 0x000DDF9B, 0x00098E63, 0x0004DF28};
+
+const byte kQuantScaleIndex[64] = {
+	0x09, 0x06, 0x07, 0x08, 0x09, 0x0D, 0x12, 0x18, 0x06, 0x00, 0x01, 0x03, 0x06, 0x0A, 0x0F, 0x15,
+	0x07, 0x01, 0x02, 0x04, 0x07, 0x0B, 0x10, 0x16, 0x08, 0x03, 0x04, 0x05, 0x08, 0x0C, 0x11, 0x17,
+	0x09, 0x06, 0x07, 0x08, 0x09, 0x0D, 0x12, 0x18, 0x0D, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x13, 0x19,
+	0x12, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x1A, 0x18, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B};
+
+// How many rows of a block the first pass of the inverse transform works on, by the position in the block of the last
+// coefficient that the stream gave. The rows after them are taken as zero.
+const byte kRowsToTransform[64] = {
+	0x01, 0x01, 0x02, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x04, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05,
+	0x05, 0x05, 0x05, 0x05, 0x06, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+	0x07, 0x07, 0x07, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08,
+	0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08};
+
+// Fixed point (13 bits) factors of the inverse transform.
+const int32 kCos4 = 0x2D41;
+const int32 kSin6 = 0x539F;
+const int32 kSin2 = 0x22A3;
+const int32 kCos6 = 0x187E;
+
+// The four colour difference tables: the first value and the step of the 16.16 fixed point sequence of each.
+const int32 kColorStart[4] = {5766400, 11983872, -29695744, -23342336};
+const int32 kColorStep[4] = {-22525, -46812, 115999, 91181};
+
+enum ColorTable {
+	kCbToGreen,
+	kCrToGreen,
+	kCbToBlue,
+	kCrToRed
+};
+
+const int kColorOrigin = 256;
+const int kColorEntries = 512;
+const int kMaxMcuSide = 16;
+
+/**
+ * The bits of the entropy coded data, through a window of 32 bits.
+ *
+ * A byte that is 0xFF is followed by a stuffed zero byte that is not data. The window is filled only when a symbol is
+ * going to be read, so a symbol of a long code followed by a long value reads bits that are not in the window yet:
+ * they are zeros. The data past the end of the sample reads as zeros too, and is counted.
+ */
+class BitCursor {
+public:
+	BitCursor() : _data(nullptr), _size(0), _pos(0), _window(0), _consumed(32), _overrun(0) {}
+
+	void start(const byte *data, uint32 size, uint32 pos) {
+		_data = data;
+		_size = size;
+		_pos = pos;
+		_window = 0;
+		_consumed = 32;
+		_overrun = 0;
+	}
+
+	uint32 overrun() const { return _overrun; }
+	uint32 position() const { return _pos; }
+
+	byte nextByte() {
+		if (_pos < _size)
+			return _data[_pos++];
+
+		_overrun++;
+		return 0;
+	}
+
+	byte peekByte() const { return _pos < _size ? _data[_pos] : 0; }
+
+	void refill(bool stuffed) {
+		while (_consumed >= 8) {
+			const byte value = nextByte();
+			if (stuffed && value == 0xFF && peekByte() == 0 && _pos < _size)
+				_pos++;
+
+			_window = (_window << 8) | value;
+			_consumed -= 8;
+		}
+	}
+
+	uint32 peek(int count) const { return (_window << (_consumed & 31)) >> (32 - count); }
+	void skip(int count) { _consumed += count; }
+
+	// The next byte boundary of the bit position, then a byte through the window
+	void alignToByte() { _consumed += (-_consumed) & 7; }
+
+	byte readByte(bool stuffed) {
+		refill(stuffed);
+		const byte value = (byte)peek(8);
+		_consumed += 8;
+		return value;
+	}
+
+	// A value of size bits: a leading one is the number itself, a leading zero makes the number minus (2^size - 1)
+	int32 readSigned(int size) {
+		const uint32 shifted = _window << (_consumed & 31);
+		int32 value;
+		if ((int32)shifted < 0)
+			value = (int32)(shifted >> (32 - size));
+		else
+			value = -(int32)((~shifted) >> (32 - size));
+
+		_consumed += size;
+		return value;
+	}
+
+private:
+	const byte *_data;
+	uint32 _size;
+	uint32 _pos;
+	uint32 _window;
+	int _consumed;
+	uint32 _overrun;
+};
+
+/**
+ * The Huffman code of one table of the stream, in the two levels that the module reads it in.
+ *
+ * The first level is indexed by the first bits of the window, as many as the table has, up to 12, and gives the length
+ * and the symbol of a code that fits in them. The codes that are longer all begin with the same few one bits: the
+ * entry of those prefixes says to go on with the second level, which is indexed by the bits after them. The window is
+ * filled again between the two, which is what makes a long code differ from a short one for the reading of the value
+ * bits that follow it.
+ */
+class HuffmanTable {
+public:
+	HuffmanTable() : _defined(false), _primaryBits(0), _secondaryBits(0), _skipBits(0) {}
+
+	bool defined() const { return _defined; }
+
+	void define(const byte counts[17], const byte *values, int primaryBits) {
+		_defined = false;
+		int longest = 16;
+		if (counts[16] == 0) {
+			do
+				longest--;
+			while (longest > 0 && counts[longest] == 0);
+		}
+
+		if (longest == 0)
+			return;
+
+		_primaryBits = MIN(primaryBits, longest);
+		_primary.clear();
+		_secondary.clear();
+		_primary.resize((uint)1 << _primaryBits);
+		uint16 code = 0;
+		const int next = fillLevel(_primary, 1, _primaryBits, counts, values, 0, _primaryBits, &_skipBits, code);
+		_secondaryBits = longest - _skipBits;
+		if (_primaryBits < longest) {
+			if (_secondaryBits < 1 || _secondaryBits > 16)
+				return;
+
+			_secondary.resize((uint)1 << _secondaryBits);
+			fillLevel(_secondary, _primaryBits + 1, longest, counts, values, next, _secondaryBits, nullptr, code);
+		}
+
+		_defined = true;
+	}
+
+	/**
+	 * Reads one symbol.
+	 *
+	 * @return The symbol, or -1 when no code of the table starts at the cursor.
+	 */
+	int decode(BitCursor &cursor) const {
+		cursor.refill(true);
+		int16 entry = (int16)_primary[cursor.peek(_primaryBits)];
+		if (entry < 0) {
+			if (_secondary.empty())
+				return -1;
+
+			cursor.skip(_skipBits);
+			cursor.refill(true);
+			entry = (int16)_secondary[cursor.peek(_secondaryBits)];
+			if (entry < 0)
+				return -1;
+		}
+
+		cursor.skip((entry >> 8) & 0xFF);
+		return entry & 0xFF;
+	}
+
+private:
+	// Fills the entries of the codes of the lengths firstLength to lastLength: each code takes as many entries as the bits of
+	// the level that it does not use, the entries that no code takes say so. Answers the index of the next symbol.
+	static int fillLevel(Common::Array<uint16> &table, int firstLength, int lastLength, const byte *counts, const byte *values,
+			int valueIndex, int levelBits, int *skipBits, uint16 &code) {
+		const uint entryCount = (uint)1 << levelBits;
+		uint written = 0;
+		uint16 running = code;
+		uint slot = 0;
+		for (int length = firstLength; length <= lastLength; length++) {
+			for (int remaining = counts[length]; remaining != 0; remaining--) {
+				written++;
+				running++;
+				const uint16 entry = (uint16)(((length + levelBits - lastLength) << 8) | values[valueIndex++ & 0xFF]);
+				if (slot < entryCount)
+					table[slot] = entry;
+
+				slot++;
+				const uint nextStart = ((1u << levelBits) - 1) & (uint)(running << (lastLength - length));
+				if (written < nextStart) {
+					for (uint i = written; i < nextStart; i++) {
+						if (slot < entryCount)
+							table[slot] = entry;
+
+						slot++;
+					}
+
+					written = nextStart;
+				}
+			}
+
+			running = (uint16)(running * 2);
+		}
+
+		code = running;
+		if (skipBits) {
+			int leadingOnes = 0;
+			for (uint16 bit = (uint16)(1 << levelBits); (bit & running) != 0; bit >>= 1)
+				leadingOnes++;
+
+			*skipBits = leadingOnes;
+		}
+
+		for (; slot < entryCount; slot++)
+			table[slot] = 0xFFFF;
+
+		return valueIndex;
+	}
+
+	bool _defined;
+	int _primaryBits;
+	int _secondaryBits;
+	int _skipBits;
+	Common::Array<uint16> _primary;
+	Common::Array<uint16> _secondary;
+};
+
+/**
+ * Baseline JPEG as the Photo-JPEG module of the legacy releases decodes it.
+ *
+ * It is the module's own decoder, not a reading of the standard that libjpeg is: the inverse transform is a fixed point
+ * one with the scale folded into the quantisation tables, the chroma planes are repeated and not interpolated, and the
+ * colour conversion goes through tables of 16.16 numbers. The size of the image is the one of the sample description, the
+ * size in the stream is not looked at. A block that cannot be decoded leaves its pixels as the frame before had them.
+ *
+ * The tables of Huffman codes and of quantisation stay with the decoder from one frame to the next, so a frame may leave
+ * out the ones it shares with the frame before.
+ */
+class JpegQt : public QtCodec {
+public:
+	JpegQt(uint16 width, uint16 height, Version version);
+	~JpegQt() override;
+
+	const Graphics::Surface *decodeFrame(Common::SeekableReadStream &stream) override;
+	Graphics::PixelFormat getPixelFormat() const override { return Graphics::PixelFormat::createFormatRGB24(); }
+
+private:
+	struct Frame {
+		int components;
+		byte blocks[3];       // the blocks of each component in a unit of the image
+		uint16 sampling[3];   // as the stream has them: horizontal factor on top
+		uint16 maxSampling;
+		int quantIndex[3];
+		const HuffmanTable *dc[3];
+		const HuffmanTable *ac[3];
+		uint16 restartInterval;
+		bool samplingValid;
+	};
+
+	void buildColorTables();
+	bool parseHeader(Frame &frame);
+	int parseQuantTables();
+	int parseHuffmanTables();
+	byte headerByte();
+	uint32 headerBits(int count);
+
+	bool decodeScan(Frame &frame);
+	bool restartMarker();
+	bool decodeMcu(Frame &frame, int16 coefficients[12][64], byte rows[12]);
+	int decodeBlock(Frame &frame, int component, int16 *coefficients);
+	static int16 dequantize(int32 value, int16 quant);
+
+	static void inverseTransform(const int16 *coefficients, int rows, int16 *samples);
+	void convertMcu(const Frame &frame, const int16 samples[12][64], byte *rgb) const;
+	int colorEntry(int table, int index) const;
+	static byte clampSample(int value);
+
+	const bool _rawHeaders;
+	const uint16 _width;
+	const uint16 _height;
+	Graphics::Surface _surface;
+
+	Common::Array<byte> _data;
+	BitCursor _cursor;
+	int32 _dcPredictor[3];
+	int _restartCountdown;
+
+	int16 _quant[4][64];
+	HuffmanTable _dcTables[2];
+	HuffmanTable _acTables[2];
+	int16 _color[4][kColorEntries];
+};
+
+JpegQt::JpegQt(uint16 width, uint16 height, Version version) : _rawHeaders(version >= kVersion2_12), _width(width), _height(height),
+		_restartCountdown(0) {
+	_surface.create(width, height, getPixelFormat());
+	memset(_surface.getPixels(), 0, (size_t)_surface.pitch * height);
+	memset(_dcPredictor, 0, sizeof(_dcPredictor));
+	memset(_quant, 0, sizeof(_quant));
+	buildColorTables();
+}
+
+JpegQt::~JpegQt() {
+	_surface.free();
+}
+
+void JpegQt::buildColorTables() {
+	for (int table = 0; table < 4; table++) {
+		int32 value = kColorStart[table];
+		for (int i = 0; i < kColorEntries; i++) {
+			_color[table][i] = (int16)((uint32)(value + 0x8000) >> 16);
+			value += kColorStep[table];
+		}
+	}
+}
+
+int JpegQt::colorEntry(int table, int index) const {
+	index += kColorOrigin;
+	return _color[table][CLIP<int>(index, 0, kColorEntries - 1)];
+}
+
+// The samples are centred on zero: the result is the sample plus 128, within a byte
+byte JpegQt::clampSample(int value) {
+	return (byte)CLIP<int>(value + 128, 0, 255);
+}
+
+// The bytes of the header. The older releases read them with the rule of the data, which takes a zero byte after a 0xFF byte for
+// stuffing even there; the newest reads them as they are.
+byte JpegQt::headerByte() {
+	byte value = _cursor.nextByte();
+	if (!_rawHeaders && value == 0xFF && _cursor.peekByte() == 0)
+		_cursor.nextByte();
+
+	return value;
+}
+
+// Four bits are a nibble of a byte: the bits of the header are read in the order of the stream
+uint32 JpegQt::headerBits(int count) {
+	uint32 value = 0;
+	for (int i = 0; i < count / 8; i++)
+		value = (value << 8) | headerByte();
+
+	return value;
+}
+
+// Answers 0 when the segment is understood, or the number of what is wrong
+int JpegQt::parseQuantTables() {
+	int32 remaining = (int16)headerBits(16) - 2;
+	if (remaining <= 0)
+		return 0;
+
+	for (;;) {
+		const byte precisionAndNumber = headerByte();
+		const int precision = precisionAndNumber >> 4;
+		const int number = precisionAndNumber & 15;
+		if (precision != 0 && precision != 1)
+			return 200;
+
+		remaining -= 1;
+		if (number > 3)
+			return 201;
+
+		int16 *table = _quant[number];
+		if (precision != 0) {
+			remaining -= 128;
+			for (int i = 0; i < 64; i++)
+				table[kZigZagToNatural[i]] = (int16)headerBits(16);
+		} else {
+			remaining -= 64;
+			for (int i = 0; i < 64; i++)
+				table[kZigZagToNatural[i]] = (int16)headerBits(8);
+		}
+
+		// the scale of the transform is part of the table, to the nearest
+		for (int i = 0; i < 64; i++) {
+			const uint32 scaled = (uint32)(int32)table[i] * kQuantScale[kQuantScaleIndex[i]];
+			table[i] = (int16)((scaled + 0x8000u) >> 16);
+		}
+
+		if (remaining <= 0)
+			return 0;
+	}
+}
+
+int JpegQt::parseHuffmanTables() {
+	int32 remaining = (int16)headerBits(16) - 2;
+	if (remaining <= 0)
+		return 0;
+
+	for (;;) {
+		const byte tableClass = headerByte();
+		remaining -= 1;
+		if (tableClass >= 2 && tableClass != 16 && tableClass != 17)
+			return 300;
+
+		byte counts[17];
+		byte values[256];
+		uint total = 0;
+		counts[0] = 0;
+		memset(values, 0, sizeof(values));
+		remaining -= 16;
+		for (int length = 1; length <= 16; length++) {
+			counts[length] = headerByte();
+			total += counts[length];
+		}
+
+		total &= 0xFF;
+		remaining -= (int32)total;
+		for (uint i = 0; i < total; i++)
+			values[i] = headerByte();
+
+		// the codes of the DC coefficients are short: five bits for the first level, twelve for the AC ones
+		HuffmanTable &table = tableClass < 2 ? _dcTables[tableClass] : _acTables[tableClass - 16];
+		table.define(counts, values, tableClass < 2 ? 5 : 12);
+		if (remaining <= 0)
+			return 0;
+	}
+}
+
+// Reads the markers up to the start of the scan and sets up the tables that the scan uses. Answers false when the stream is not
+// a baseline image that the decoder takes.
+bool JpegQt::parseHeader(Frame &frame) {
+	int error = 0;
+	int idLuma = 0, idCb = 0, idCr = 0;
+	int frameComponents = 0;
+	frame.restartInterval = 0;
+	frame.samplingValid = true;
+	frame.components = 0;
+	for (int i = 0; i < 3; i++) {
+		frame.quantIndex[i] = i == 0 ? 0 : 1;
+		frame.dc[i] = nullptr;
+		frame.ac[i] = nullptr;
+	}
+
+	byte marker = headerByte();
+	if (marker == 0xDA)
+		return false;
+
+	for (;;) {
+		if (marker != 0xFF) {
+			// whatever is between the segments is skipped up to the next marker
+			while (headerByte() != 0xFF) {
+				if (_cursor.overrun() > 8)
+					return false;
+			}
+		}
+
+		do {
+			marker = headerByte();
+			if (_cursor.overrun() > 8)
+				return false;
+		} while (marker == 0xFF);
+
+		if (marker == 0)
+			return false;
+
+		if (marker == 0xC0) {
+			headerBits(16);
+			if (headerByte() != 8)
+				error = 2;
+
+			headerBits(16);  // the height and the width of the stream are not used
+			headerBits(16);
+			frameComponents = headerByte();
+			if (frameComponents == 1) {
+				idLuma = headerByte();
+				headerByte();
+				const int quant = headerByte();
+				if (quant > 3)
+					error = 10;
+				else
+					frame.quantIndex[0] = quant;
+
+				frame.components = 1;
+				frame.blocks[0] = 1;
+				frame.blocks[1] = frame.blocks[2] = 0;
+				frame.maxSampling = 0x11;
+				frame.sampling[0] = 0x11;
+			} else if (frameComponents == 3) {
+				frame.components = 3;
+				int quants[3];
+				uint16 samplings[3];
+				int ids[3];
+				for (int c = 0; c < 3; c++) {
+					ids[c] = headerByte();
+					samplings[c] = headerByte();
+					quants[c] = headerByte();
+				}
+
+				idLuma = ids[0];
+				idCb = ids[1];
+				idCr = ids[2];
+				for (int c = 0; c < 3; c++) {
+					if (quants[c] > 3)
+						error = 10 + c;
+					else
+						frame.quantIndex[c] = quants[c];
+				}
+
+				int maxH = 0, maxV = 0;
+				for (int c = 0; c < 3; c++) {
+					frame.sampling[c] = samplings[c];
+					const int h = samplings[c] >> 4;
+					const int v = samplings[c] & 15;
+					const bool known = samplings[c] == 0x11 || samplings[c] == 0x12 || samplings[c] == 0x21 || samplings[c] == 0x22;
+					if (!known) {
+						error = 15 + c;
+						frame.samplingValid = false;
+						continue;
+					}
+
+					frame.blocks[c] = (byte)(h * v);
+					maxH = MAX(maxH, h);
+					maxV = MAX(maxV, v);
+				}
+
+				frame.maxSampling = (uint16)((maxH << 4) | maxV);
+			} else {
+				error = 3;
+			}
+		}
+
+		if (marker == 0xDA)
+			break;
+
+		if (marker == 0xDB) {
+			error = parseQuantTables();
+			if (error != 0)
+				return false;
+		} else if (marker == 0xC4) {
+			error = parseHuffmanTables();
+			if (error != 0)
+				return false;
+		} else if (marker < 0xD0 || marker > 0xD7) {
+			if (marker == 0xDD) {
+				headerBits(16);
+				frame.restartInterval = (uint16)headerBits(16);
+				_restartCountdown = frame.restartInterval + 1;
+			} else if (marker == 0xDC) {
+				headerBits(16);
+				headerBits(16);
+			} else if (marker == 0xFE || (marker >= 0xE0 && marker <= 0xEF)) {
+				const int32 skip = (int16)headerBits(16) - 2;
+				for (int32 i = 0; i < skip && _cursor.overrun() <= 8; i++)
+					headerByte();
+			} else {
+				// the other frame types of the standard are not decoded
+				if ((marker >= 0xC1 && marker <= 0xCF) || marker == 0xDE || marker == 0xDF)
+					return false;
+
+				if (marker < 0xF0 || marker > 0xFD) {
+					if (marker != 0xD8 && marker != 0xD9 && marker >= 2 && marker <= 0xBF)
+						return false;
+				} else {
+					const int32 skip = (int16)headerBits(16) - 2;
+					for (int32 i = 0; i < skip && _cursor.overrun() <= 8; i++)
+						headerByte();
+				}
+			}
+		}
+
+		if (_cursor.overrun() > 8)
+			return false;
+	}
+
+	// the scan header: which table codes each component, as the numbers of the components of the frame say
+	headerBits(16);
+	const int scanComponents = headerByte();
+	if (scanComponents != frameComponents)
+		return false;
+
+	byte selectors[3] = {0xFF, 0xFF, 0xFF};
+	for (int scanned = 0; scanned < scanComponents; scanned++) {
+		const int id = headerByte();
+		const byte selector = headerByte();
+		if (id == idLuma) {
+			selectors[0] = selector;
+		} else if (id == idCb) {
+			selectors[1] = selector;
+		} else if (id == idCr) {
+			selectors[2] = selector;
+		} else {
+			error = 29;
+			break;
+		}
+	}
+
+	// the low nibble picks the table of the AC coefficients and the high nibble the one of the DC coefficient, 15 leaves what is there
+	for (int c = 0; c < 3; c++) {
+		const int ac = selectors[c] & 0x0F;
+		if (ac == 0)
+			frame.ac[c] = &_acTables[0];
+		else if (ac == 1)
+			frame.ac[c] = &_acTables[1];
+		else if (ac != 15)
+			error = 33;
+
+		const int dc = selectors[c] & 0xF0;
+		if (dc == 0)
+			frame.dc[c] = &_dcTables[0];
+		else if (dc == 16)
+			frame.dc[c] = &_dcTables[1];
+		else if (dc != 240)
+			error = 34;
+	}
+
+	if (headerByte() != 0)
+		error = 18;
+
+	if (headerByte() != 63)
+		error = 19;
+
+	if (headerByte() != 0)
+		error = 20;
+
+	if (!frame.dc[0])
+		error = 40;
+
+	if (!frame.ac[0])
+		error = 41;
+
+	if (scanComponents > 1 && (!frame.dc[1] || !frame.dc[2] || !frame.ac[1] || !frame.ac[2]))
+		error = 42;
+
+	// a table that no segment of the stream or of a frame before it defined cannot code anything
+	for (int c = 0; c < frame.components; c++) {
+		if ((frame.dc[c] && !frame.dc[c]->defined()) || (frame.ac[c] && !frame.ac[c]->defined()))
+			error = 44;
+	}
+
+	if (_cursor.overrun() > 8)
+		return false;
+
+	return error == 0;
+}
+
+// A coefficient times its entry of the table, a quarter of it, to the nearest
+int16 JpegQt::dequantize(int32 value, int16 quant) {
+	const int32 product = (int32)((uint32)value * (uint32)(int32)quant);
+	return (int16)((product >> 2) + ((product >> 1) & 1));
+}
+
+// One block of coefficients. Answers the position in the block of the last coefficient, or a negative number when the
+// block is damaged. The bits that were read by a block that is not complete are given back, the prediction of the
+// DC coefficient is not.
+int JpegQt::decodeBlock(Frame &frame, int component, int16 *coefficients) {
+	BitCursor cursor = _cursor;
+	int symbol = frame.dc[component]->decode(cursor);
+	if (symbol < 0)
+		return -3;
+
+	const int dcSize = symbol & 0x0F;
+	if (dcSize != 0)
+		_dcPredictor[component] += cursor.readSigned(dcSize);
+
+	const int16 *quant = _quant[frame.quantIndex[component]];
+	coefficients[0] = dequantize(_dcPredictor[component], quant[0]);
+
+	uint position = 1;
+	int last = 0;
+	for (;;) {
+		symbol = frame.ac[component]->decode(cursor);
+		if (symbol < 0)
+			return -3;
+
+		if ((symbol & 0xF0) != 0) {
+			position += (uint)symbol >> 4;
+			if (position >= 64)
+				return -1;
+		}
+
+		if ((symbol & 0x0F) != 0) {
+			const int32 value = cursor.readSigned(symbol & 0x0F);
+			last = kZigZagToNatural[position];
+			coefficients[last] = dequantize(value, quant[last]);
+		} else if (symbol == 0) {
+			break;
+		}
+
+		if (++position >= 64)
+			break;
+	}
+
+	_cursor = cursor;
+	return last;
+}
+
+bool JpegQt::decodeMcu(Frame &frame, int16 coefficients[12][64], byte rows[12]) {
+	memset(coefficients, 0, 12 * 64 * sizeof(int16));
+	int block = 0;
+	for (int component = 0; component < 3; component++) {
+		for (int i = 0; i < frame.blocks[component]; i++) {
+			const int last = decodeBlock(frame, component, coefficients[block]);
+			if (last < 0)
+				return false;
+
+			rows[block] = kRowsToTransform[last];
+			block++;
+		}
+	}
+
+	return true;
+}
+
+// The two passes of the inverse transform of a row or of a column of eight values; the second adds the rounding of its shift
+// of four bits to the first value and gives samples that are eight times the level.
+static void transformLine(const int32 in[8], int32 out[8]) {
+	const int32 diff53 = in[5] - in[3];
+	const int32 sum53 = in[3] + in[5];
+	const int32 diff17 = in[1] - in[7];
+	const int32 sum17 = in[1] + in[7];
+	const int32 rotate = (kCos6 * (diff53 - diff17)) >> 13;
+	const int32 odd0 = sum17 + sum53;
+	const int32 odd1 = ((kSin2 * diff17) >> 13) - rotate - odd0;
+	const int32 odd2 = ((kCos4 * (sum17 - sum53)) >> 13) - odd1;
+	const int32 odd3 = ((kSin6 * diff53) >> 13) - odd2 - rotate;
+	const int32 even0 = in[2] + in[6];
+	const int32 even1 = ((kCos4 * (in[2] - in[6])) >> 13) - even0;
+	const int32 even2 = in[0] - in[4];
+	const int32 even3 = in[0] + in[4];
+	const int32 sumA = even3 + even0;
+	const int32 diffA = even3 - even0;
+	const int32 sumB = even2 + even1;
+	const int32 diffB = even2 - even1;
+	out[0] = sumA + odd0;
+	out[1] = sumB + odd1;
+	out[2] = diffB + odd2;
+	out[3] = diffA + odd3;
+	out[4] = diffA - odd3;
+	out[5] = diffB - odd2;
+	out[6] = sumB - odd1;
+	out[7] = sumA - odd0;
+}
+
+void JpegQt::inverseTransform(const int16 *coefficients, int rows, int16 *samples) {
+	int16 columns[8][8];
+	for (int row = 0; row < 8; row++) {
+		if (row >= rows) {
+			for (int k = 0; k < 8; k++)
+				columns[k][row] = 0;
+
+			continue;
+		}
+
+		int32 in[8], out[8];
+		for (int k = 0; k < 8; k++)
+			in[k] = coefficients[row * 8 + k];
+
+		transformLine(in, out);
+		for (int k = 0; k < 8; k++)
+			columns[k][row] = (int16)out[k];
+	}
+
+	for (int k = 0; k < 8; k++) {
+		int32 in[8], out[8];
+		for (int row = 0; row < 8; row++)
+			in[row] = columns[k][row];
+
+		in[0] += 8;
+		transformLine(in, out);
+		for (int row = 0; row < 8; row++)
+			samples[row * 8 + k] = (int16)(out[row] >> 4);
+	}
+}
+
+// The pixels of an MCU: the samples of every component taken at the place of the pixel, so a component that has fewer samples
+// than the image repeats them. A grey image has one component.
+void JpegQt::convertMcu(const Frame &frame, const int16 samples[12][64], byte *rgb) const {
+	const int maxH = frame.maxSampling >> 4;
+	const int maxV = frame.maxSampling & 15;
+	const int width = maxH * 8;
+	const int height = maxV * 8;
+	int firstBlock[3] = {0, frame.blocks[0], frame.blocks[0] + frame.blocks[1]};
+
+	for (int y = 0; y < height; y++) {
+		for (int x = 0; x < width; x++) {
+			int value[3] = {0, 0, 0};
+			for (int c = 0; c < frame.components; c++) {
+				const int h = frame.sampling[c] >> 4;
+				const int v = frame.sampling[c] & 15;
+				const int sx = x * h / maxH;
+				const int sy = y * v / maxV;
+				const int block = firstBlock[c] + (sy >> 3) * h + (sx >> 3);
+				value[c] = samples[block][(sy & 7) * 8 + (sx & 7)];
+			}
+
+			byte *pixel = rgb + (y * kMaxMcuSide + x) * 3;
+			const int luma = value[0] >> 3;
+			if (frame.components == 1) {
+				pixel[0] = pixel[1] = pixel[2] = clampSample(luma);
+				continue;
+			}
+
+			const int cb = value[1] >> 3;
+			const int cr = value[2] >> 3;
+			pixel[0] = clampSample(luma + colorEntry(kCrToRed, cr));
+			pixel[1] = clampSample(luma + colorEntry(kCbToGreen, cb) + colorEntry(kCrToGreen, cr));
+			pixel[2] = clampSample(luma + colorEntry(kCbToBlue, cb));
+		}
+	}
+}
+
+// Before the first MCU after a restart interval the data goes on at a byte boundary with a restart marker. Answers false when
+// there is something else, which is where the MCU is not decoded.
+bool JpegQt::restartMarker() {
+	_cursor.alignToByte();
+	byte marker = _cursor.readByte(true);
+	while (marker == 0xFF)
+		marker = _cursor.readByte(!_rawHeaders);
+
+	return (marker & 0xF8) == 0xD0;
+}
+
+bool JpegQt::decodeScan(Frame &frame) {
+	const int maxH = frame.maxSampling >> 4;
+	const int maxV = frame.maxSampling & 15;
+	if (!frame.samplingValid || maxH < 1 || maxH > 2 || maxV < 1 || maxV > 2)
+		return false;
+
+	if (frame.components == 3) {
+		for (int c = 0; c < 3; c++) {
+			if (frame.blocks[c] == 0)
+				return false;
+		}
+	}
+
+	const int mcuWidth = maxH * 8;
+	const int mcuHeight = maxV * 8;
+	const int alignedWidth = (_width + mcuWidth - 1) / mcuWidth * mcuWidth;
+	memset(_dcPredictor, 0, sizeof(_dcPredictor));
+
+	int16 coefficients[12][64];
+	int16 samples[12][64];
+	byte rows[12];
+	byte rgb[kMaxMcuSide * kMaxMcuSide * 3];
+	for (int y = 0; y < _height; y += mcuHeight) {
+		for (int x = 0; x < alignedWidth; x += mcuWidth) {
+			if (_cursor.overrun() > 4)
+				return true;
+
+			if (frame.restartInterval != 0) {
+				_restartCountdown--;
+				if (_restartCountdown <= 0) {
+					if (!restartMarker())
+						continue;
+
+					memset(_dcPredictor, 0, sizeof(_dcPredictor));
+					_restartCountdown = frame.restartInterval;
+				}
+			}
+
+			if (!decodeMcu(frame, coefficients, rows))
+				continue;
+
+			int block = 0;
+			for (int c = 0; c < 3; c++) {
+				for (int i = 0; i < frame.blocks[c]; i++, block++)
+					inverseTransform(coefficients[block], rows[block], samples[block]);
+			}
+
+			convertMcu(frame, samples, rgb);
+			const int columns = MIN<int>(mcuWidth, _width - x);
+			const int lines = MIN<int>(mcuHeight, _height - y);
+			for (int line = 0; line < lines; line++)
+				memcpy(_surface.getBasePtr(x, y + line), rgb + line * kMaxMcuSide * 3, (size_t)columns * 3);
+		}
+	}
+
+	return true;
+}
+
+const Graphics::Surface *JpegQt::decodeFrame(Common::SeekableReadStream &stream) {
+	const uint32 size = stream.size() - stream.pos();
+	if (size == 0)
+		return nullptr;
+
+	_data.resize(size);
+	if (stream.read(_data.data(), size) != size)
+		return nullptr;
+
+	_cursor.start(_data.data(), size, 0);
+	Frame frame;
+	memset(&frame, 0, sizeof(frame));
+	if (!parseHeader(frame))
+		return nullptr;
+
+	// the data of the scan goes on where the header ends; the bytes that a window of the header held are read again
+	const uint32 scanStart = _cursor.position();
+	_cursor.start(_data.data(), size, scanStart);
+	if (!decodeScan(frame))
+		return nullptr;
+
+	return &_surface;
+}
+
+/**
+ * The Photo-JPEG module has one band per 16 rows and a smallest band of 32, whatever the height of the image.
+ *
+ * It starts a frame on the call that is flagged as the first band. QuickTime decodes an image that is not taller than the
+ * smallest band with a single call that carries no such flag, so the module never starts a frame there and the call fails.
+ */
+class JpegAdapter : public CodecAdapter {
+public:
+	JpegAdapter(const CodecProfile &profile, CodecFactory factory, Version version) : CodecAdapter(profile, factory, version) {}
+
+	ComponentResult preDecompress(const DecompressRequest &request, CodecCapabilities &capabilities) override {
+		const ComponentResult result = CodecAdapter::preDecompress(request, capabilities);
+		capabilities.bandMinimum = 32;
+		capabilities.bandIncrement = 16;
+		return result;
+	}
+
+	ComponentResult decompressBand(const DecompressRequest &request) override {
+		if (!request.firstBand && request.startRow == 0)
+			return kCodecInvalidMedia;
+
+		return CodecAdapter::decompressBand(request);
+	}
+};
+
+} // End of anonymous namespace
+
+Image::Codec *createJpegCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version) {
+	return new JpegQt(width, height, version);
+}
+
+Component *createJpegComponent(const CodecProfile &profile, Version version) {
+	return new JpegAdapter(profile, createJpegCodec, version);
+}
+
+} // End of namespace QuickTime

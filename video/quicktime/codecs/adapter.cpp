@@ -325,6 +325,10 @@ ComponentResult CodecAdapter::decodeFrame(State &state, const DecompressRequest 
 
 		if (!state.codec)
 			return kCodecParamErr;
+
+		// the decoders that keep the parameters of the stream in the description get them before the first frame
+		if (request.extensions && (_profile.releaseMask & kProfileWrapped))
+			static_cast<QtCodec *>(state.codec)->setDescriptionExtensions(request.extensions, request.extensionsSize);
 	}
 
 	// SMC of 2.12 does not decode raw output of a scaled size

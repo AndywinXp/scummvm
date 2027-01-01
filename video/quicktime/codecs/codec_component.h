@@ -104,8 +104,10 @@ struct CodecInfo {
 	uint32 formatFlags;
 	uint16 minimumWidth;
 	uint16 minimumHeight;
+	uint16 revisionLevel;      // The revision of the codec, in its own numbering.
 
-	CodecInfo() : version(0), vendor(0), decompressFlags(0), decompressionSpeed(0), formatFlags(0), minimumWidth(0), minimumHeight(0) {}
+	CodecInfo() : version(0), vendor(0), decompressFlags(0), decompressionSpeed(0), formatFlags(0), minimumWidth(0), minimumHeight(0),
+		revisionLevel(0) {}
 };
 
 /** What PreDecompress fills in: how the codec wants to be called. */
@@ -157,10 +159,12 @@ struct DecompressRequest {
 	const byte *palette;       // Colour table of the description as RGB triplets, 0 for none.
 	uint16 paletteSize;        // Entries of the colour table, 0 for every entry of the depth.
 	bool firstBand;            // False for the later bands of a frame that is already decoded.
+	const byte *extensions;    // The atoms of the description after its fixed part, as in the file; 0 for none.
+	uint32 extensionsSize;     // Their size in bytes.
 
 	DecompressRequest() : compressed(0), compressedSize(0), frameNumber(0), startRow(0), stopRow(0), matrix(0), bitmapType(0),
 		outputType(kOutputRaw), destination(0), converter(0), dither(0), sequenceId(0), width(0), height(0), depth(0), palette(0),
-		paletteSize(0), firstBand(true) {}
+		paletteSize(0), firstBand(true), extensions(0), extensionsSize(0) {}
 };
 
 /**
@@ -392,6 +396,26 @@ const CodecProfile *findBuiltinProfile(OSType fourcc);
  * @return How many decompressors were registered.
  */
 uint registerBuiltinCodecs(ComponentManager &manager, Version version);
+
+/**
+ * Creates the component of a decompressor of the Photo-JPEG and Indeo modules.
+ *
+ * @param format  'jpeg', 'IV31', 'IV32', 'iv31', 'iv32' or 'YVU9'.
+ * @return The component, for the caller to register, or 0 for any other format.
+ */
+Component *createIndeoJpegComponent(OSType format, Version version);
+
+/**
+ * Registers the Photo-JPEG and Indeo decompressors of a release.
+ *
+ * The descriptors, names and versions are the ones of the built-in set of the release
+ * (component/builtin.h). Indeo 3 has four of them, one for each spelling of its format, and the raw
+ * Indeo module exists in the first two releases only. The component manager owns what is
+ * registered.
+ *
+ * @return How many decompressors were registered.
+ */
+uint registerIndeoJpegCodecs(ComponentManager &manager, Version version);
 
 } // End of namespace QuickTime
 

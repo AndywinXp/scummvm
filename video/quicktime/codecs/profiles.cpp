@@ -25,6 +25,7 @@
 #include "common/util.h"
 
 #include "video/quicktime/codecs/qt_codecs.h"
+#include "video/quicktime/component/builtin.h"
 #include "video/quicktime/runtime.h"
 
 namespace QuickTime {
@@ -44,7 +45,8 @@ const uint64 kRawOnlyDepths = (1ull << 1) | (1ull << 2) | (1ull << 4) | (1ull <<
 enum {
 	kRelease1_1 = 0,
 	kRelease2_01 = 1,
-	kRelease2_12 = 2
+	kRelease2_12 = 2,
+	kRelease5_02 = 3  // after the legacy releases: the rows with it are not registered for them
 };
 
 struct BuiltinEntry {
@@ -76,7 +78,48 @@ const BuiltinEntry kBuiltinCodecs[] = {
 	{{MKTAG('r', 'a', 'w', ' '), "Apple Raw", 3, kRelease1_1, kRelease2_12, 1, 0, 392, 3, 1,
 	  Graphics::PixelFormat::createFormatRGB24(), kProfileWrapped | kProfileRawCopyLimit, 6015, {0, 0x1C}, 0, 0, 0, 0, 0, 0, 0, 0,
 	  0, 0, false, true},
-	 createRawCodec}
+	 createRawCodec},
+	// Sorenson Video 3 first shipped with QuickTime 5. The modern engine takes its settings from this row, and
+	// registerBuiltinCodecs, which serves the legacy releases only, never registers it.
+	{{MKTAG('S', 'V', 'Q', '3'), "Sorenson Video 3", 3, kRelease5_02, kRelease5_02, 1, 0, 350, 8, 2,
+	  Graphics::PixelFormat::createFormatARGB32(), kProfileWrapped, 0x2060, {0x400, 0x400}, 32, 0, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createSvq3Codec}
+};
+
+struct ComponentEntry {
+	CodecProfile profile;
+	Component *(*create)(const CodecProfile &profile, Version version);
+};
+
+// The Photo-JPEG and Indeo modules. Their negotiation is not the data driven one of the first five: Photo-JPEG answers raw
+// output with the band sizes of its module, and the Indeo modules answer for every display from their own rules, so the
+// rows keep what the descriptor and the codec info of the module say and the component does the rest.
+const ComponentEntry kIndeoJpegCodecs[] = {
+	{{MKTAG('j', 'p', 'e', 'g'), "Apple JPEG", 3, kRelease1_1, kRelease2_12, 1, 0, 397, 8, 4,
+	  Graphics::PixelFormat::createFormatRGB24(), kProfileWrapped, 0x2420, {0, 0x10}, 24, 0, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createJpegComponent},
+	{{MKTAG('i', 'v', '3', '1'), "Intel Indeo R3.2", 3, kRelease1_1, kRelease2_12, 3, kScaleDouble, 62, 9, 4,
+	  Graphics::PixelFormat::createFormatRGB24(), 0, 0x2038, {0x0C5C, 0x0C5C}, 24, 0, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, false},
+	 createIndeo3Component},
+	{{MKTAG('I', 'V', '3', '1'), "Intel Indeo R3.2", 3, kRelease1_1, kRelease2_12, 3, kScaleDouble, 62, 9, 4,
+	  Graphics::PixelFormat::createFormatRGB24(), 0, 0x2038, {0x0C5C, 0x0C5C}, 24, 0, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, false},
+	 createIndeo3Component},
+	{{MKTAG('i', 'v', '3', '2'), "Intel Indeo R3.2", 3, kRelease1_1, kRelease2_12, 3, kScaleDouble, 62, 9, 4,
+	  Graphics::PixelFormat::createFormatRGB24(), 0, 0x2038, {0x0C5C, 0x0C5C}, 24, 0, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, false},
+	 createIndeo3Component},
+	{{MKTAG('I', 'V', '3', '2'), "Intel Indeo R3.2", 3, kRelease1_1, kRelease2_12, 3, kScaleDouble, 62, 9, 4,
+	  Graphics::PixelFormat::createFormatRGB24(), 0, 0x2038, {0x0C5C, 0x0C5C}, 24, 0, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, false},
+	 createIndeo3Component},
+	{{MKTAG('Y', 'V', 'U', '9'), "Intel Indeo Raw", 3, kRelease1_1, kRelease2_01, 3, kScaleDouble, 124, 9, 4,
+	  Graphics::PixelFormat::createFormatRGB24(), 0, 0x2038, {0x0C5C, 0}, 24, 0, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, false},
+	 createYvu9Component}
 };
 
 uint releaseIndex(Version version) {
@@ -97,6 +140,11 @@ const CodecProfile *findBuiltinProfile(OSType fourcc) {
 	for (uint i = 0; i < ARRAYSIZE(kBuiltinCodecs); i++) {
 		if (kBuiltinCodecs[i].profile.fourcc == fourcc)
 			return &kBuiltinCodecs[i].profile;
+	}
+
+	for (uint i = 0; i < ARRAYSIZE(kIndeoJpegCodecs); i++) {
+		if (kIndeoJpegCodecs[i].profile.fourcc == fourcc)
+			return &kIndeoJpegCodecs[i].profile;
 	}
 
 	return 0;
@@ -142,6 +190,42 @@ uint registerBuiltinCodecs(ComponentManager &manager, Version version) {
 	}
 
 	return registered;
+}
+
+Component *createIndeoJpegComponent(OSType format, Version version) {
+	for (uint i = 0; i < ARRAYSIZE(kIndeoJpegCodecs); i++) {
+		if (kIndeoJpegCodecs[i].profile.fourcc == format)
+			return kIndeoJpegCodecs[i].create(kIndeoJpegCodecs[i].profile, version);
+	}
+
+	return 0;
+}
+
+namespace {
+
+// The hook of the built-in rows of these modules: the component is created for the format of the row
+ComponentID registerIndeoJpegRow(ComponentManager &manager, const BuiltinComponent &component, void *context) {
+	const Version version = (Version)reinterpret_cast<uintptr>(context);
+	Component *implementation = createIndeoJpegComponent(component.description.subType, version);
+	if (!implementation)
+		return 0;
+
+	const ComponentID id = registerBuiltinComponent(manager, component, implementation, kRegisterOwned);
+	if (!id)
+		delete implementation;
+
+	return id;
+}
+
+} // End of anonymous namespace
+
+uint registerIndeoJpegCodecs(ComponentManager &manager, Version version) {
+	BuiltinHooks hooks;
+	hooks.context = reinterpret_cast<void *>((uintptr)version);
+	hooks.hooks[kBuiltinJpeg] = registerIndeoJpegRow;
+	hooks.hooks[kBuiltinIndeo3] = registerIndeoJpegRow;
+	hooks.hooks[kBuiltinIndeoYvu9] = registerIndeoJpegRow;
+	return registerBuiltinComponents(manager, version, hooks);
 }
 
 } // End of namespace QuickTime

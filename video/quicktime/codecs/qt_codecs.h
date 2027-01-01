@@ -54,6 +54,16 @@ public:
 	 * differently from the shared kernels.
 	 */
 	virtual void adjustDisplay(Graphics::Surface &display, int top, int bottom) {}
+
+	/**
+	 * Gives the decoder the extension atoms of the sample description, before the first frame.
+	 *
+	 * Some formats keep the parameters of the stream there. An atom is a 32 bit
+	 * size that includes its own eight bytes, a four character type and the data.
+	 *
+	 * @param extensions  The atoms that follow the fixed part of the description.
+	 */
+	virtual void setDescriptionExtensions(const byte *extensions, uint32 size) {}
 };
 
 /**
@@ -72,7 +82,30 @@ Image::Codec *createRpzaCodec(const CodecProfile &profile, uint16 width, uint16 
 Image::Codec *createRleCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createSmcCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createRawCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
+Image::Codec *createJpegCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 //@}
+
+/**
+ * @name Components of the Photo-JPEG and Indeo modules
+ *
+ * The Photo-JPEG module is a codec adapter over a decoder of its own, with the band sizes of the module. The Indeo
+ * modules have a component of their own: for some displays they write the pixels of the display with tables of
+ * their own, which the protocol of the adapter has no room for.
+ */
+//@{
+Component *createJpegComponent(const CodecProfile &profile, Version version);
+Component *createIndeo3Component(const CodecProfile &profile, Version version);
+Component *createYvu9Component(const CodecProfile &profile, Version version);
+//@}
+
+/**
+ * The decoder of Sorenson Video 3, a codec of QuickTime 5.
+ *
+ * It makes 32 bit pixels. The stream needs the sequence header of the sample
+ * description, which the decoder takes from the extension atoms
+ * (QtCodec::setDescriptionExtensions) before the first frame.
+ */
+Image::Codec *createSvq3Codec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 
 } // End of namespace QuickTime
 
