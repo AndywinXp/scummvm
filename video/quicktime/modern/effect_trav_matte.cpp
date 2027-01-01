@@ -152,10 +152,10 @@ uint32 mixPixels(const byte *first, const byte *second, int weight) {
 void blendRows(const Graphics::Surface &first, const Graphics::Surface &second, const Graphics::Surface &matte, Graphics::Surface &out,
 		int width, int height, const byte *weights) {
 	for (int y = 0; y < height; y++) {
-		const byte *from = static_cast<const byte *>(first.getBasePtr(0, y));
-		const byte *other = static_cast<const byte *>(second.getBasePtr(0, y));
-		const byte *level = static_cast<const byte *>(matte.getBasePtr(0, y));
-		byte *to = static_cast<byte *>(out.getBasePtr(0, y));
+		const byte *from = (const byte *)first.getBasePtr(0, y);
+		const byte *other = (const byte *)second.getBasePtr(0, y);
+		const byte *level = (const byte *)matte.getBasePtr(0, y);
+		byte *to = (byte *)out.getBasePtr(0, y);
 		for (int x = 0; x < width; x++) {
 			const int weight = weights[matteLevel(level + x * 4)];
 			uint32 pixel;

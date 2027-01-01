@@ -75,7 +75,7 @@ public:
 		return codec->bandDecompress(&instance, frame(data), completion);
 	}
 
-	uint32 pixel(int x, int y) const { return *static_cast<const uint32 *>(picture.getBasePtr(x, y)); }
+	uint32 pixel(int x, int y) const { return *(const uint32 *)picture.getBasePtr(x, y); }
 
 	QuickTimeModern::ImageCodec *codec;
 	QuickTime::ComponentInstance instance;

@@ -55,13 +55,13 @@ class QuickTimeModernCurveFramesTestSuite : public CxxTest::TestSuite {
 			for (int x = 0; x < surface.w; x++) {
 				uint8 red, green, blue;
 				if (surface.format.bytesPerPixel == 1 && palette) {
-					const byte index = *static_cast<const byte *>(surface.getBasePtr(x, y));
+					const byte index = *(const byte *)surface.getBasePtr(x, y);
 					red = palette[index * 3];
 					green = palette[index * 3 + 1];
 					blue = palette[index * 3 + 2];
 				} else {
-					const uint32 pixel = surface.format.bytesPerPixel == 4 ? *static_cast<const uint32 *>(surface.getBasePtr(x, y)) :
-						*static_cast<const uint16 *>(surface.getBasePtr(x, y));
+					const uint32 pixel = surface.format.bytesPerPixel == 4 ? *(const uint32 *)surface.getBasePtr(x, y) :
+						*(const uint16 *)surface.getBasePtr(x, y);
 					surface.format.colorToRGB(pixel, red, green, blue);
 				}
 

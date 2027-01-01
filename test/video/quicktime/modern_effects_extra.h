@@ -247,7 +247,7 @@ private:
 	Graphics::Surface _second;
 
 	void put(Graphics::Surface &surface, int x, int y, uint32 value) {
-		byte *pixel = static_cast<byte *>(surface.getBasePtr(x, y));
+		byte *pixel = (byte *)surface.getBasePtr(x, y);
 		if (surface.format.bytesPerPixel == 2)
 			WRITE_UINT16(pixel, (uint16)value);
 		else
@@ -258,7 +258,7 @@ private:
 		for (int y = 0; y < _height; y++) {
 			for (int x = 0; x < _width; x++) {
 				const int index = y * _width + x;
-				put(surface, x, y, surface.format.bytesPerPixel == 2 ? static_cast<const uint16 *>(pixels)[index] : static_cast<const uint32 *>(pixels)[index]);
+				put(surface, x, y, surface.format.bytesPerPixel == 2 ? ((const uint16 *)pixels)[index] : ((const uint32 *)pixels)[index]);
 			}
 		}
 	}
@@ -322,7 +322,7 @@ QuickTime::ComponentResult render(QuickTimeModern::EffectCodec &codec, Pictures 
 	pixels.clear();
 	for (int y = 0; y < height; y++) {
 		for (int x = 0; x < width; x++) {
-			const byte *pixel = static_cast<const byte *>(picture.getBasePtr(x, y));
+			const byte *pixel = (const byte *)picture.getBasePtr(x, y);
 			pixels.push_back(picture.format.bytesPerPixel == 2 ? READ_UINT16(pixel) : READ_UINT32(pixel));
 		}
 	}
@@ -365,7 +365,7 @@ bool zoomMatches(const ZoomCase &test, uint32 accuracy, const void *expected, Co
 
 	const bool wide = test.format == QuickTimeModern::kPixel32BGRA;
 	for (uint i = 0; i < pixels.size(); i++) {
-		const uint32 want = wide ? static_cast<const uint32 *>(expected)[i] : static_cast<const uint16 *>(expected)[i];
+		const uint32 want = wide ? ((const uint32 *)expected)[i] : ((const uint16 *)expected)[i];
 		// The effect makes the alpha byte of a 32 bit picture opaque
 		if ((wide ? (want | 0xFF000000u) : want) != pixels[i])
 			return false;

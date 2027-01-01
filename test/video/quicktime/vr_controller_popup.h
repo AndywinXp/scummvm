@@ -28,6 +28,7 @@
 
 #include "common/md5.h"
 #include "common/memstream.h"
+
 #include "test/video/quicktime/vr_glue_support.h"
 #include "video/quicktime/modern/controller_bar.h"
 #include "video/quicktime/modern/media.h"

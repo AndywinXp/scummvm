@@ -28,13 +28,13 @@
 #include "common/memstream.h"
 #include "common/tokenizer.h"
 #include "graphics/surface.h"
-#include "video/quicktime/common/atoms.h"
-#include "video/quicktime/common/mlz_decoder.h"
-#include "video/quicktime/decoder.h"
 
 #include "test/video/quicktime/atoms_builder.h"
 #include "test/video/quicktime/atoms_files.h"
 #include "test/video/quicktime/decoder_corpus_support.h"
+#include "video/quicktime/common/atoms.h"
+#include "video/quicktime/common/mlz_decoder.h"
+#include "video/quicktime/decoder.h"
 
 // The data decompressor 'adec' of the movie headers that a 'cmov' atom compresses. The streams are
 // made by hand from the description of the packets. The movies of QUICKTIME_ORIGINAL_MOVIES are

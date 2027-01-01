@@ -28,7 +28,6 @@
 #include "common/ptr.h"
 
 #include "test/video/quicktime/vr_data_support.h"
-
 #include "video/quicktime/vr/numerics.h"
 #include "video/quicktime/vr/world.h"
 

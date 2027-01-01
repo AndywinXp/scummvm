@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_text_support.h"
 #include "video/quicktime/modern/text.h"
 
@@ -69,7 +70,7 @@ class QuickTimeModernTextEditorTestSuite : public CxxTest::TestSuite {
 			host._track.media.propertyAtoms = properties();
 			host._options.timeSource = &host._clock;
 			component.setFontSource(&fonts);
-			handler = static_cast<QuickTimeModern::TextMediaHandler *>(component.createHandler());
+			handler = (QuickTimeModern::TextMediaHandler *)component.createHandler();
 			handler->initialize(host, host.makeInit());
 			handler->setActive(true);
 		}

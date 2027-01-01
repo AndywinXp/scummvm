@@ -20,6 +20,7 @@
  */
 
 #include "video/quicktime/legacy/errors.h"
+
 #include "video/quicktime/legacy/fixmath.h"
 #include "video/quicktime/legacy/movie.h"
 #include "video/quicktime/legacy/sound.h"

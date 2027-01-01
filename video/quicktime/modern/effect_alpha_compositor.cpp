@@ -83,7 +83,7 @@ BlendParameters readParameters(const AtomContainer &parameters) {
 // A pixel of a source in the layout of its own surface; the sources of the releases that do not convert a picture are the bytes of the file
 Pixel readPixel(const Graphics::Surface &surface, int x, int y) {
 	uint32 word;
-	memcpy(&word, static_cast<const byte *>(surface.getBasePtr(x, y)), 4);
+	memcpy(&word, (const byte *)surface.getBasePtr(x, y), 4);
 	byte a, r, g, b;
 	surface.format.colorToARGB(word, a, r, g, b);
 	Pixel pixel = {a, r, g, b};
@@ -92,7 +92,7 @@ Pixel readPixel(const Graphics::Surface &surface, int x, int y) {
 
 void writePixel(const Graphics::Surface &surface, int x, int y, int red, int green, int blue) {
 	const uint32 word = surface.format.ARGBToColor(0xFF, (byte)red, (byte)green, (byte)blue);
-	memcpy(const_cast<byte *>(static_cast<const byte *>(surface.getBasePtr(x, y))), &word, 4);
+	memcpy(const_cast<byte *>((const byte *)surface.getBasePtr(x, y)), &word, 4);
 }
 
 // The first over the second: each channel is weighed by the alpha and what is left of it, with a shift by 8 instead of a division by 255

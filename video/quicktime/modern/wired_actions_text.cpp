@@ -122,7 +122,7 @@ public:
 		if (!handler || handler->mediaType() != kTextMediaType)
 			return kMediaTypesDontMatch;
 
-		TextMediaHandler &text = *static_cast<TextMediaHandler *>(handler);
+		TextMediaHandler &text = *(TextMediaHandler *)handler;
 
 		// The time of the text that the action is for: now, or the last tick of a movie that is at its end
 		ModernMovie &movie = context.movie();

@@ -36,13 +36,12 @@
 #include "common/system.h"
 #include "graphics/managed_surface.h"
 #include "image/codecs/codec.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_files.h"
 #include "test/video/quicktime/vr_bar_pixels_data.h"
 #include "test/video/quicktime/vr_bar_support.h"
 #include "test/video/quicktime/vr_overlay_movies_data.h"
-
 #include "video/quicktime/common/atoms.h"
 #include "video/quicktime/display.h"
 #include "video/quicktime/resources.h"

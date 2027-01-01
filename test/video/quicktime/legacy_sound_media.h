@@ -23,6 +23,7 @@
 
 #include "common/memstream.h"
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/legacy_sound_host.h"
 
 class QuickTimeLegacySoundMediaTestSuite : public CxxTest::TestSuite {

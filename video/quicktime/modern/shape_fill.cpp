@@ -24,8 +24,8 @@
 #include "common/util.h"
 
 #include "video/quicktime/common/matrix.h"
-#include "video/quicktime/modern/shape_math.h"
 #include "video/quicktime/modern/shape_clip.h"
+#include "video/quicktime/modern/shape_math.h"
 #include "video/quicktime/modern/shape_stroke.h"
 
 namespace QuickTimeModern {

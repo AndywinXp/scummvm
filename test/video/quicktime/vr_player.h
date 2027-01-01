@@ -27,7 +27,6 @@
 #include "common/events.h"
 
 #include "test/video/quicktime/vr_player_support.h"
-
 #include "video/quicktime/vr/numerics.h"
 
 // The player of the second file format over fake nodes and views: the order and the answers of a

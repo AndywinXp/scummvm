@@ -166,10 +166,10 @@ public:
 			if (!movie)
 				continue;
 
-			QuickTimeLegacy::LegacyMovie *legacy = static_cast<QuickTimeLegacy::LegacyMovie *>(movie);
+			QuickTimeLegacy::LegacyMovie *legacy = (QuickTimeLegacy::LegacyMovie *)movie;
 			QuickTimeLegacy::SoundMedia *sound = nullptr;
 			for (uint i = 0; i < legacy->trackCount() && !sound; i++)
-				sound = static_cast<QuickTimeLegacy::LegacyTrack *>(legacy->track(i))->sound();
+				sound = ((QuickTimeLegacy::LegacyTrack *)legacy->track(i))->sound();
 
 			TS_ASSERT(sound != nullptr);
 			if (!sound) {

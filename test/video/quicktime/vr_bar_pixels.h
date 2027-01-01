@@ -29,8 +29,8 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/memstream.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_files.h"
 #include "test/video/quicktime/vr_bar_pixels_data.h"
 #include "test/video/quicktime/vr_bar_support.h"

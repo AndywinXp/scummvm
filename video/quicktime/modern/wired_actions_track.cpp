@@ -423,7 +423,7 @@ void WiredActionCursor::setArrow() {
 }
 
 WiredActionCursor *wiredActionCursor(WiredEngine &engine) {
-	TrackActions *actions = static_cast<TrackActions *>(engine.findActionHandler(kActionTrackCursor));
+	TrackActions *actions = (TrackActions *)engine.findActionHandler(kActionTrackCursor);
 	return actions ? &actions->cursor() : nullptr;
 }
 
@@ -432,7 +432,7 @@ ComponentResult wiredTrackBassAndTreble(ModernTrack &track, int16 &bass, int16 &
 	if (!handler || handler->mediaType() != kSoundMediaType)
 		return kBadSelector;
 
-	static_cast<SoundMediaHandler *>(handler)->bassAndTreble(bass, treble);
+	((SoundMediaHandler *)handler)->bassAndTreble(bass, treble);
 	return QuickTime::kNoErr;
 }
 
@@ -441,34 +441,34 @@ ComponentResult wiredSetTrackBassAndTreble(ModernTrack &track, int32 bass, int32
 	if (!handler || handler->mediaType() != kSoundMediaType)
 		return kBadSelector;
 
-	return static_cast<SoundMediaHandler *>(handler)->setBassAndTreble((int16)bass, (int16)treble);
+	return ((SoundMediaHandler *)handler)->setBassAndTreble((int16)bass, (int16)treble);
 }
 
 ComponentResult wiredTrackIdleFrequency(ModernTrack &track, int32 &frequency) {
 	MediaHandler *handler = track.handler();
 	if (handler && handler->mediaType() == kTextMediaType) {
-		frequency = static_cast<TextMediaHandler *>(handler)->idleFrequency();
+		frequency = ((TextMediaHandler *)handler)->idleFrequency();
 		return QuickTime::kNoErr;
 	}
 
 	if (!handler || handler->mediaType() != kSpriteMediaType)
 		return kBadSelector;
 
-	frequency = static_cast<SpriteMediaHandler *>(handler)->idleFrequency();
+	frequency = ((SpriteMediaHandler *)handler)->idleFrequency();
 	return QuickTime::kNoErr;
 }
 
 ComponentResult wiredSetTrackIdleFrequency(ModernTrack &track, int32 frequency, uint32 now) {
 	MediaHandler *handler = track.handler();
 	if (handler && handler->mediaType() == kTextMediaType) {
-		static_cast<TextMediaHandler *>(handler)->setIdleFrequency((uint32)frequency, now);
+		((TextMediaHandler *)handler)->setIdleFrequency((uint32)frequency, now);
 		return QuickTime::kNoErr;
 	}
 
 	if (!handler || handler->mediaType() != kSpriteMediaType)
 		return kBadSelector;
 
-	return static_cast<SpriteMediaHandler *>(handler)->setIdleFrequency((uint32)frequency, now);
+	return ((SpriteMediaHandler *)handler)->setIdleFrequency((uint32)frequency, now);
 }
 
 void createWiredTrackActions(WiredEngine &engine) {

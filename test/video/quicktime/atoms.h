@@ -21,8 +21,8 @@
 
 #include <cxxtest/TestSuite.h>
 
-#include "video/quicktime/common/atoms.h"
 #include "test/video/quicktime/atoms_builder.h"
+#include "video/quicktime/common/atoms.h"
 
 class QuickTimeAtomsParseTestSuite : public CxxTest::TestSuite {
 public:

@@ -27,8 +27,8 @@
 #include "common/path.h"
 #include "common/rational.h"
 #include "common/rect.h"
-#include "common/stream.h"
 #include "common/str.h"
+#include "common/stream.h"
 #include "graphics/surface.h"
 
 #include "video/quicktime/common/user_data.h"

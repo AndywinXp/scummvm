@@ -128,7 +128,7 @@ private:
 	}
 
 	static void proc(QuickTimeModern::CallBack *callBack, void *refCon) {
-		Context *context = static_cast<Context *>(refCon);
+		Context *context = (Context *)refCon;
 		Script *script = context->script;
 		QuickTimeModern::TimeBase *base = script->_timeBases[script->_owner[context->id]];
 		script->print(Common::String::format("fire %d tb%d %lld r=%d", context->id, script->_owner[context->id], (long long)base->getTime64(0),

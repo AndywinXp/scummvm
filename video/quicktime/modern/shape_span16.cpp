@@ -86,7 +86,7 @@ uint16 *Span16Writer::pixelAt(int32 index) const {
 	if (y >= _surface.h || x >= _surface.pitch / 2)
 		return nullptr;
 
-	return reinterpret_cast<uint16 *>(static_cast<byte *>(_surface.getBasePtr(0, y)) + 2 * (x - _origin));
+	return reinterpret_cast<uint16 *>((byte *)_surface.getBasePtr(0, y) + 2 * (x - _origin));
 }
 
 // The pair of the given number, counted from the first pair of the first row

@@ -1846,7 +1846,7 @@ void TimeBase::setOffsetTimeBasesRate(Fixed rate) {
 }
 
 void TimeBase::deferredRateProc(CallBack *callback, void *refCon) {
-	TimeBase *timeBase = static_cast<TimeBase *>(refCon);
+	TimeBase *timeBase = (TimeBase *)refCon;
 	timeBase->setRateNow(timeBase->_deferredRate);
 	timeBase->_deferredRatePending = false;
 }

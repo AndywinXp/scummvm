@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/memstream.h"
+
 #include "video/quicktime/resources.h"
 
 // A small pack with compressed blocks, as the generator of quicktime.dat writes them; the bytes

@@ -20,6 +20,7 @@
  */
 
 #include "video/quicktime/modern/dls_device_source.h"
+
 #include "video/quicktime/modern/dls_voice_math.h"
 
 namespace QuickTimeModern {

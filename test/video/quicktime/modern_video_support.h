@@ -494,7 +494,7 @@ struct HandlerRig {
 		services.capabilities = &host._capabilities;
 		services.version = version;
 		Common::ScopedPtr<QuickTimeModern::MediaHandlerComponent> component(QuickTimeModern::createVideoHandlerComponent(services));
-		handler = static_cast<QuickTimeModern::VideoMediaHandler *>(component->createHandler());
+		handler = (QuickTimeModern::VideoMediaHandler *)component->createHandler();
 		handler->setFrameDecoder(decoder);
 		handler->initialize(host, host.makeInit());
 		handler->setActive(true);
@@ -553,7 +553,7 @@ public:
 	}
 
 	void close(QuickTime::ComponentInstance *instance) override {
-		delete static_cast<State *>(storage(instance));
+		delete (State *)storage(instance);
 		setStorage(instance, nullptr);
 		_closed++;
 	}
@@ -585,7 +585,7 @@ public:
 
 	QuickTime::ComponentResult bandDecompress(QuickTime::ComponentInstance *instance, const QuickTimeModern::IcmFrame &frame,
 			uint16 &completion) override {
-		State *state = static_cast<State *>(storage(instance));
+		State *state = (State *)storage(instance);
 		completion = 0;
 		if (!frame.data || frame.size < 4)
 			return QuickTimeModern::kCodecBadDataErr;

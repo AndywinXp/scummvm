@@ -28,11 +28,10 @@
 #include "common/memstream.h"
 #include "common/str.h"
 #include "common/textconsole.h"
-
-#include "video/quicktime/legacy/avi_import.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/legacy_sound_host.h"
+#include "video/quicktime/legacy/avi_import.h"
 
 // getenv is poisoned by common/forbidden.h unless it was first included here
 #undef getenv

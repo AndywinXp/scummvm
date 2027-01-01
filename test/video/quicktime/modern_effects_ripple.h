@@ -37,7 +37,7 @@ const int kHeight = 30;
 void fillPicture(Graphics::Surface &picture) {
 	for (int y = 0; y < kHeight; y++) {
 		for (int x = 0; x < kWidth; x++)
-			*static_cast<uint32 *>(picture.getBasePtr(x, y)) =
+			*(uint32 *)picture.getBasePtr(x, y) =
 				0xFF000000u | ((uint32)(y * 6) << 16) | ((uint32)(x * 6) << 8) | (uint32)(x + y);
 	}
 }
@@ -108,7 +108,7 @@ public:
 		return codec->bandDecompress(&instance, frame, completion);
 	}
 
-	uint32 pixel(int x, int y) const { return *static_cast<const uint32 *>(picture.getBasePtr(x, y)); }
+	uint32 pixel(int x, int y) const { return *(const uint32 *)picture.getBasePtr(x, y); }
 
 	QuickTimeModern::ImageCodec *codec;
 	QuickTime::ComponentInstance instance;
@@ -127,7 +127,7 @@ public:
 			Run run(release ? QuickTime::kVersion4_12 : QuickTime::kVersion3_0);
 			for (int y = 0; y < kHeight; y++) {
 				for (int x = 0; x < kWidth; x++)
-					*static_cast<uint32 *>(run.picture.getBasePtr(x, y)) = 0xFF336699u;
+					*(uint32 *)run.picture.getBasePtr(x, y) = 0xFF336699u;
 			}
 
 			TS_ASSERT_EQUALS(run.draw(frameData(Common::Array<byte>())), QuickTime::kNoErr);
@@ -156,12 +156,12 @@ public:
 					for (int dx = -2; dx <= 2 && !found; dx++) {
 						const int sx = x + dx;
 						const int sy = y + dy;
-						found = sx >= 0 && sx < kWidth && sy >= 0 && sy < kHeight && *static_cast<const uint32 *>(original.getBasePtr(sx, sy)) == pixel;
+						found = sx >= 0 && sx < kWidth && sy >= 0 && sy < kHeight && *(const uint32 *)original.getBasePtr(sx, sy) == pixel;
 					}
 				}
 
 				TS_ASSERT(found);
-				if (pixel != *static_cast<const uint32 *>(original.getBasePtr(x, y)))
+				if (pixel != *(const uint32 *)original.getBasePtr(x, y))
 					moved++;
 			}
 		}
@@ -217,7 +217,7 @@ public:
 		for (int y = 0; y < kHeight; y++) {
 			for (int x = 0; x < kWidth; x++) {
 				TS_ASSERT_EQUALS(all.pixel(x, y), plain.pixel(x, y));
-				TS_ASSERT_EQUALS(none.pixel(x, y), *static_cast<const uint32 *>(original.getBasePtr(x, y)));
+				TS_ASSERT_EQUALS(none.pixel(x, y), *(const uint32 *)original.getBasePtr(x, y));
 			}
 		}
 

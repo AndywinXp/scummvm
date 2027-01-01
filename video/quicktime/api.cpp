@@ -90,9 +90,9 @@ void setMoviesError(Runtime &runtime, int32 error) {
 		return;
 
 	if (isLegacy(runtime.version()))
-		static_cast<QuickTimeLegacy::LegacyRuntime &>(runtime).setError(error);
+		((QuickTimeLegacy::LegacyRuntime &)runtime).setError(error);
 	else
-		static_cast<QuickTimeModern::ModernRuntime &>(runtime).setError(error);
+		((QuickTimeModern::ModernRuntime &)runtime).setError(error);
 }
 
 // A call on a movie that is not there: the releases from 3.0 record an invalid movie
@@ -109,7 +109,7 @@ bool noMovie(Runtime &runtime, const Movie *movie) {
 // The releases before 3.0 record the error of every user data call, a success too, as the last error
 ComponentResult userDataError(Runtime &runtime, ComponentResult error) {
 	if (isLegacy(runtime.version()))
-		static_cast<QuickTimeLegacy::LegacyRuntime &>(runtime).setError(error);
+		((QuickTimeLegacy::LegacyRuntime &)runtime).setError(error);
 	else
 		setMoviesError(runtime, error);
 
@@ -147,11 +147,11 @@ void fromModernTime(const QuickTimeModern::TimeRecord &time, TimeRecord *record)
 
 // The movie of a modern release is always a ModernMovie
 QuickTimeModern::ModernMovie &modernMovie(Movie *movie) {
-	return *static_cast<QuickTimeModern::ModernMovie *>(movie);
+	return *(QuickTimeModern::ModernMovie *)movie;
 }
 
 bool runModernFilter(QuickTimeModern::StandardController &controller, int16 &action, void *params, void *refCon) {
-	McFilterBinding *binding = static_cast<McFilterBinding *>(refCon);
+	McFilterBinding *binding = (McFilterBinding *)refCon;
 	if (binding->action)
 		return binding->action(binding->mc, &action, params);
 
@@ -159,7 +159,7 @@ bool runModernFilter(QuickTimeModern::StandardController &controller, int16 &act
 }
 
 bool runLegacyFilter(QuickTimeLegacy::StandardController &controller, int16 action, void *params, void *refCon) {
-	McFilterBinding *binding = static_cast<McFilterBinding *>(refCon);
+	McFilterBinding *binding = (McFilterBinding *)refCon;
 	return binding->withRefCon(binding->mc, action, params, binding->refCon);
 }
 
@@ -342,7 +342,7 @@ OSErr Api::updateMovie(Movie *theMovie) {
 		return kNoErr;
 	}
 
-	QuickTimeLegacy::LegacyMovie *legacy = static_cast<QuickTimeLegacy::LegacyRuntime &>(_runtime).findMovie(theMovie);
+	QuickTimeLegacy::LegacyMovie *legacy = ((QuickTimeLegacy::LegacyRuntime &)_runtime).findMovie(theMovie);
 	if (legacy)
 		legacy->invalidate();
 
@@ -2038,8 +2038,8 @@ OSErr Api::qtvrSetViewParameter(QuickTimeVr::Player *qtvr, uint32 viewParameter,
 		if (!value)
 			return kMissingValue;
 
-		x = static_cast<const QTVRFloatPoint *>(value)->x;
-		y = static_cast<const QTVRFloatPoint *>(value)->y;
+		x = ((const QTVRFloatPoint *)value)->x;
+		y = ((const QTVRFloatPoint *)value)->y;
 		break;
 	case QuickTimeVr::kParameterPan:
 	case QuickTimeVr::kParameterTilt:
@@ -2047,7 +2047,7 @@ OSErr Api::qtvrSetViewParameter(QuickTimeVr::Player *qtvr, uint32 viewParameter,
 		if (!value)
 			return kMissingValue;
 
-		x = *static_cast<const float *>(value);
+		x = *(const float *)value;
 		break;
 	case QuickTimeVr::kParameterHotSpotsVisible:
 		// The flag is the value itself, not a pointer to it.
@@ -2086,12 +2086,12 @@ OSErr Api::qtvrGetViewParameter(QuickTimeVr::Player *qtvr, uint32 viewParameter,
 		return (OSErr)QuickTimeVr::kErrUnimplemented;
 
 	if (viewParameter == QuickTimeVr::kParameterCenter) {
-		static_cast<QTVRFloatPoint *>(value)->x = x;
-		static_cast<QTVRFloatPoint *>(value)->y = y;
+		((QTVRFloatPoint *)value)->x = x;
+		((QTVRFloatPoint *)value)->y = y;
 	} else if (viewParameter == QuickTimeVr::kParameterHotSpotsVisible) {
-		*static_cast<byte *>(value) = x != 0.0f ? 1 : 0;
+		*(byte *)value = x != 0.0f ? 1 : 0;
 	} else {
-		*static_cast<float *>(value) = x;
+		*(float *)value = x;
 	}
 
 	return kNoErr;
@@ -2299,7 +2299,7 @@ OSErr Api::qtvrSetImagingProperty(QuickTimeVr::Player *qtvr, uint32 imagingMode,
 	if (!qtvr)
 		return kInvalidInstance;
 
-	return (OSErr)qtvr->setImagingProperty(toImagingMode(imagingMode), static_cast<QuickTimeVr::ImagingProperty>(imagingProperty), propertyValue);
+	return (OSErr)qtvr->setImagingProperty(toImagingMode(imagingMode), (QuickTimeVr::ImagingProperty)imagingProperty, propertyValue);
 }
 
 OSErr Api::qtvrUpdate(QuickTimeVr::Player *qtvr, uint32 imagingMode) {
@@ -2385,7 +2385,7 @@ OSErr Api::qtvrSetInteractionProperty(QuickTimeVr::Player *qtvr, uint32 property
 		if (!value)
 			return kBadParameter;
 
-		number = *static_cast<const float *>(value);
+		number = *(const float *)value;
 	} else if (kind == QuickTimeVr::kInteractionClickTimeout) {
 		number = (uint32)(uintptr)value;
 	} else {
@@ -2412,19 +2412,19 @@ OSErr Api::qtvrGetInteractionProperty(QuickTimeVr::Player *qtvr, uint32 property
 
 	switch (kind) {
 	case QuickTimeVr::kInteractionHysteresis:
-		*static_cast<int16 *>(value) = (int16)number;
+		*(int16 *)value = (int16)number;
 		break;
 	case QuickTimeVr::kInteractionClickTimeout:
-		*static_cast<uint32 *>(value) = (uint32)number;
+		*(uint32 *)value = (uint32)number;
 		break;
 	case QuickTimeVr::kInteractionTranslateOnMouseDown:
-		*static_cast<byte *>(value) = number != 0.0 ? 1 : 0;
+		*(byte *)value = number != 0.0 ? 1 : 0;
 		break;
 	case QuickTimeVr::kInteractionMouseMotionScale:
-		*static_cast<float *>(value) = (float)number;
+		*(float *)value = (float)number;
 		break;
 	default:
-		*static_cast<int32 *>(value) = (int32)number;
+		*(int32 *)value = (int32)number;
 		break;
 	}
 

@@ -25,10 +25,9 @@
 
 #include "common/array.h"
 #include "common/fs.h"
-#include "graphics/surface.h"
 #include "common/str.h"
 #include "common/stream.h"
-
+#include "graphics/surface.h"
 #include "test/system/null_osystem.h"
 
 #include "video/quicktime/modern/indexed.h"

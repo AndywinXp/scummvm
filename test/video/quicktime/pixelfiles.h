@@ -28,7 +28,6 @@
 #define FORBIDDEN_SYMBOL_EXCEPTION_getenv
 
 #include "common/str.h"
-
 #include "test/system/null_osystem.h"
 
 // forbidden.h hides getenv unless this header was the first to include it

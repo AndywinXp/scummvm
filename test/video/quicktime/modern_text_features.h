@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_text_support.h"
 
 // The parts of the text handler that a corpus movie does not have: the links of a hypertext, the

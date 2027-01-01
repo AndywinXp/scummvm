@@ -20,6 +20,7 @@
  */
 
 #include "video/quicktime/component/instance.h"
+
 #include "video/quicktime/component/registry.h"
 
 namespace QuickTime {

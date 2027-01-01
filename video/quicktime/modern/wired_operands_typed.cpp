@@ -19,8 +19,6 @@
  *
  */
 
-#include <math.h>
-
 #include "common/util.h"
 
 #include "video/quicktime/modern/errors.h"

@@ -31,7 +31,6 @@
 
 #include "test/video/quicktime/vr_object_baseline.h"
 #include "test/video/quicktime/vr_object_scripts.h"
-
 #include "video/quicktime/vr/numerics.h"
 #include "video/quicktime/vr/object.h"
 

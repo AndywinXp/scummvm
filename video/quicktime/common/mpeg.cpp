@@ -190,7 +190,7 @@ bool MpegSegmentStream::seek(int64 offset, int whence) {
 }
 
 uint32 MpegSegmentStream::read(void *buffer, uint32 count) {
-	byte *out = static_cast<byte *>(buffer);
+	byte *out = (byte *)buffer;
 	uint32 done = 0;
 
 	// the piece that holds the position

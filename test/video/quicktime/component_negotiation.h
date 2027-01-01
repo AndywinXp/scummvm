@@ -21,11 +21,10 @@
 
 #include <cxxtest/TestSuite.h>
 
+#include "test/video/quicktime/component_helpers.h"
 #include "video/quicktime/component/legacy_manager.h"
 #include "video/quicktime/component/modern_manager.h"
 #include "video/quicktime/component/negotiation.h"
-
-#include "test/video/quicktime/component_helpers.h"
 
 
 namespace QuickTimeTestComponent {

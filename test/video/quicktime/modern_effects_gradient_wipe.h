@@ -136,8 +136,8 @@ public:
 		_first.create(8, 1, format);
 		_second.create(8, 1, format);
 		for (int x = 0; x < 8; x++) {
-			byte *a = static_cast<byte *>(_first.getBasePtr(x, 0));
-			byte *b = static_cast<byte *>(_second.getBasePtr(x, 0));
+			byte *a = (byte *)_first.getBasePtr(x, 0);
+			byte *b = (byte *)_second.getBasePtr(x, 0);
 			a[0] = 200;
 			a[1] = 0;
 			a[2] = 0;
@@ -223,7 +223,7 @@ Common::String showing(Context &context, QuickTime::Version version, const Commo
 
 	Common::String text;
 	for (int x = 0; x < 8; x++) {
-		const byte *pixel = static_cast<const byte *>(picture.getBasePtr(x, 0));
+		const byte *pixel = (const byte *)picture.getBasePtr(x, 0);
 		text += pixel[0] == 200 ? 'F' : pixel[2] == 100 ? 'S' : 'M';
 	}
 

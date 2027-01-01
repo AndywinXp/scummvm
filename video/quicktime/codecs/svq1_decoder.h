@@ -26,8 +26,8 @@
 #include "common/noncopyable.h"
 #include "common/scummsys.h"
 
-#include "video/quicktime/codecs/svq1_watermark.h"
 #include "video/quicktime/codecs/svq1_tables.h"
+#include "video/quicktime/codecs/svq1_watermark.h"
 
 namespace QuickTime {
 

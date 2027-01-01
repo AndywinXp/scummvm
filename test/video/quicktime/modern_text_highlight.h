@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_text_support.h"
 
 // A highlight that changes the colour of the characters, in the text of squares of the other tests of

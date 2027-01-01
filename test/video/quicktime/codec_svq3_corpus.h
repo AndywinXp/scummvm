@@ -333,7 +333,7 @@ private:
 		memset(&profile, 0, sizeof(profile));
 		const QuickTime::Version version = QuickTime::kVersion5_02;
 		Common::ScopedPtr<Image::Codec> codec(QuickTime::createSvq3Codec(profile, width, height, 24, version));
-		QuickTime::QtCodec *qtCodec = static_cast<QuickTime::QtCodec *>(codec.get());
+		QuickTime::QtCodec *qtCodec = (QuickTime::QtCodec *)codec.get();
 		qtCodec->setDescriptionExtensions(atoms.data(), atoms.size());
 
 		uint different = 0;

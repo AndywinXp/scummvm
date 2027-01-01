@@ -417,8 +417,7 @@ public:
 			QuickTime::Options options;
 			options.timeSource = &clock;
 			Common::ScopedPtr<QuickTime::Runtime> runtime(QuickTime::Runtime::create(versions[v], options));
-			QuickTimeModern::ModernMovie *movie = static_cast<QuickTimeModern::ModernMovie *>(
-				runtime->openMovie(new Common::MemoryReadStream(file.data(), file.size()), DisposeAfterUse::YES));
+			QuickTimeModern::ModernMovie *movie = (QuickTimeModern::ModernMovie *)runtime->openMovie(new Common::MemoryReadStream(file.data(), file.size()), DisposeAfterUse::YES);
 			TS_ASSERT(movie != nullptr);
 			if (!movie)
 				continue;
@@ -427,7 +426,7 @@ public:
 			for (uint i = 0; i < movie->trackCount() && !handler; i++) {
 				QuickTimeModern::MediaHandler *candidate = movie->trackAt(i)->handler();
 				if (candidate && candidate->mediaType() == QuickTimeModern::kTweenMediaType)
-					handler = static_cast<TweenMediaHandler *>(candidate);
+					handler = (TweenMediaHandler *)candidate;
 			}
 
 			TS_ASSERT(handler != nullptr);

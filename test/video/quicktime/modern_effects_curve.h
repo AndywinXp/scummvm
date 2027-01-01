@@ -23,7 +23,6 @@
 
 #include "common/array.h"
 #include "common/str.h"
-
 #include "graphics/managed_surface.h"
 
 #include "test/video/quicktime/modern_sprite_support.h"
@@ -33,8 +32,8 @@
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/indexed.h"
 #include "video/quicktime/modern/indexed_tables.h"
-#include "video/quicktime/modern/shape_span16.h"
 #include "video/quicktime/modern/shape_raster.h"
+#include "video/quicktime/modern/shape_span16.h"
 #include "video/quicktime/modern/shape_span8.h"
 
 // The curve codec ('path' video tracks): the shapes of a stream of vector shapes drawn into a small picture, with the pen, the gradients,
@@ -136,8 +135,8 @@ public:
 	~Picture() { surface.free(); }
 
 	void clear(uint32 value) { surface.fillRect(Common::Rect(kWidth, kHeight), value); }
-	uint32 pixel(int x, int y) const { return *static_cast<const uint32 *>(surface.getBasePtr(x, y)); }
-	void set(int x, int y, uint32 value) { *static_cast<uint32 *>(surface.getBasePtr(x, y)) = value; }
+	uint32 pixel(int x, int y) const { return *(const uint32 *)surface.getBasePtr(x, y); }
+	void set(int x, int y, uint32 value) { *(uint32 *)surface.getBasePtr(x, y) = value; }
 
 	// The pixels that are not what the picture started as, a letter for each, a row at a time
 	Common::String shape() const {
@@ -307,8 +306,8 @@ public:
 
 	~Picture16() { surface.free(); }
 
-	uint16 pixel(int x, int y) const { return *static_cast<const uint16 *>(surface.getBasePtr(x, y)); }
-	void set(int x, int y, uint16 value) { *static_cast<uint16 *>(surface.getBasePtr(x, y)) = value; }
+	uint16 pixel(int x, int y) const { return *(const uint16 *)surface.getBasePtr(x, y); }
+	void set(int x, int y, uint16 value) { *(uint16 *)surface.getBasePtr(x, y) = value; }
 
 	// The pixels that are not what the picture started as
 	Common::String shape() const {
@@ -1127,7 +1126,7 @@ public:
 		span.rightCoverage = 0x8000;
 		writer.draw(span, 77, true);
 
-		const byte *row = static_cast<const byte *>(surface.getBasePtr(0, 1));
+		const byte *row = (const byte *)surface.getBasePtr(0, 1);
 		for (int x = 0; x < 16; x++) {
 			if (x == 3 || x == 11) {
 				TS_ASSERT(row[x] != 0 && row[x] != 77);
@@ -1139,7 +1138,7 @@ public:
 		}
 
 		// The first row was not touched
-		TS_ASSERT_EQUALS(*static_cast<const byte *>(surface.getBasePtr(5, 0)), 0);
+		TS_ASSERT_EQUALS(*(const byte *)surface.getBasePtr(5, 0), 0);
 	}
 
 	void test_a_span_at_8_bits_without_soft_edges_has_no_faded_pixel() {
@@ -1160,7 +1159,7 @@ public:
 		span.rightCoverage = 0;
 		writer.draw(span, 33, false);
 
-		const byte *row = static_cast<const byte *>(surface.getBasePtr(0, 0));
+		const byte *row = (const byte *)surface.getBasePtr(0, 0);
 		for (int x = 0; x < 16; x++)
 			TS_ASSERT_EQUALS(row[x], (x >= 2 && x < 9) ? 33 : 0);
 	}

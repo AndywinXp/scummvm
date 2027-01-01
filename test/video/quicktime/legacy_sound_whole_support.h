@@ -28,8 +28,8 @@
 // every 20 ms of a clock that only the test moves while the output takes what it plays in that
 // time, until the movie is over and nothing more comes for a while.
 
-#include "common/memstream.h"
 #include "common/md5.h"
+#include "common/memstream.h"
 #include "common/str.h"
 
 #include "test/video/quicktime/decoder_corpus_support.h"
@@ -105,10 +105,10 @@ inline Played play(QuickTime::Version version, const Bytes &file, QuickTime::Tim
 		return played;
 
 	played.opened = true;
-	QuickTimeLegacy::LegacyMovie *legacy = static_cast<QuickTimeLegacy::LegacyMovie *>(movie);
+	QuickTimeLegacy::LegacyMovie *legacy = (QuickTimeLegacy::LegacyMovie *)movie;
 	QuickTimeLegacy::SoundMedia *sound = nullptr;
 	for (uint i = 0; i < legacy->trackCount() && !sound; i++) {
-		QuickTimeLegacy::LegacyTrack *track = static_cast<QuickTimeLegacy::LegacyTrack *>(legacy->track(i));
+		QuickTimeLegacy::LegacyTrack *track = (QuickTimeLegacy::LegacyTrack *)legacy->track(i);
 		if (track->sound() && track->enabled())
 			sound = track->sound();
 	}
@@ -220,9 +220,9 @@ inline QuickTime::TimeValue readAhead(QuickTime::Version version, const Bytes &f
 		return -1;
 
 	QuickTime::TimeValue amount = -1;
-	QuickTimeLegacy::LegacyMovie *legacy = static_cast<QuickTimeLegacy::LegacyMovie *>(movie);
+	QuickTimeLegacy::LegacyMovie *legacy = (QuickTimeLegacy::LegacyMovie *)movie;
 	for (uint i = 0; i < legacy->trackCount() && amount < 0; i++) {
-		QuickTimeLegacy::LegacyTrack *track = static_cast<QuickTimeLegacy::LegacyTrack *>(legacy->track(i));
+		QuickTimeLegacy::LegacyTrack *track = (QuickTimeLegacy::LegacyTrack *)legacy->track(i);
 		if (track->sound() && track->enabled())
 			amount = track->sound()->preloadTime();
 	}

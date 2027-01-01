@@ -25,6 +25,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/legacy_movie_fakes.h"
 #include "video/quicktime/legacy/runtime.h"
 #include "video/quicktime/legacy/video_description.h"
@@ -52,7 +53,7 @@ public:
 		if (!runtime)
 			return;
 
-		QuickTimeLegacy::LegacyRuntime &legacy = static_cast<QuickTimeLegacy::LegacyRuntime &>(*runtime);
+		QuickTimeLegacy::LegacyRuntime &legacy = (QuickTimeLegacy::LegacyRuntime &)(*runtime);
 		QuickTime::SampleDescription entry;
 		entry.kind = QuickTime::kMediaVideo;
 		entry.format = MKTAG('r', 'l', 'e', ' ');

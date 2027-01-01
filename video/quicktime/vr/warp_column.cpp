@@ -27,6 +27,7 @@
 #endif
 
 #include "video/quicktime/vr/numerics.h"
+
 #include "video/quicktime/vr/warp_column.h"
 
 namespace QuickTimeVr {

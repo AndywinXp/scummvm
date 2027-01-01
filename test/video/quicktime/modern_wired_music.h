@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_music_support.h"
 #include "test/video/quicktime/modern_wired_world.h"
 #include "video/quicktime/modern/music.h"
@@ -130,7 +131,7 @@ class QuickTimeModernWiredMusicTestSuite : public CxxTest::TestSuite {
 			QuickTimeModern::TunePlayer *found = nullptr;
 			QuickTimeModern::MediaHandler *handler = movie->trackAt(1)->handler();
 			if (handler && handler->mediaType() == QuickTimeModern::kMusicMediaType)
-				static_cast<QuickTimeModern::MusicMediaHandler *>(handler)->tunePlayerFor(1, found);
+				((QuickTimeModern::MusicMediaHandler *)handler)->tunePlayerFor(1, found);
 
 			return found;
 		}
@@ -361,7 +362,7 @@ public:
 		if (!handler)
 			return;
 
-		QuickTimeModern::MusicMediaHandler *music = static_cast<QuickTimeModern::MusicMediaHandler *>(handler);
+		QuickTimeModern::MusicMediaHandler *music = (QuickTimeModern::MusicMediaHandler *)handler;
 		QuickTimeModern::TunePlayer *first = nullptr;
 		QuickTimeModern::TunePlayer *second = nullptr;
 		QuickTimeModern::TunePlayer *none = nullptr;

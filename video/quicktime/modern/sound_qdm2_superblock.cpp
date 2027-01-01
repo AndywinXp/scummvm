@@ -39,7 +39,7 @@ Qdm2SubPacketNode *qdm2FindSubPacketByType(Qdm2Decoder *decoder, Qdm2SubPacketNo
 		node = node->next;
 	} while (node);
 
-	return NULL;
+	return nullptr;
 }
 
 int32 qdm2SortChunksAndDecodeFftPackets(Qdm2Decoder *decoder) {
@@ -79,7 +79,7 @@ int32 qdm2SortChunksAndDecodeFftPackets(Qdm2Decoder *decoder) {
 				sorted[sortedCount - 1].next = &sorted[sortedCount];
 
 			sorted[sortedCount].packet = decoder->fftPackets[best].packet;
-			sorted[sortedCount].next = NULL;
+			sorted[sortedCount].next = nullptr;
 			++sortedCount;
 		}
 
@@ -205,7 +205,7 @@ int32 qdm2ProcessToneLevelChunks(Qdm2Decoder *decoder, Qdm2SubPacketNode *list) 
 int32 qdm2ProcessSubPacket10(Qdm2Decoder *decoder, Qdm2SubPacketNode *node, int32 bitCount) {
 	Qdm2BitReader reader;
 
-	reader.data = node ? node->packet->data : NULL;
+	reader.data = node ? node->packet->data : nullptr;
 	reader.bytePosition = 0;
 	reader.bitBuffer = 0;
 	reader.bitCount = 0;
@@ -222,7 +222,7 @@ void qdm2ProcessSubPacket12(Qdm2Decoder *decoder, Qdm2SubPacketNode *node, int32
 	Qdm2BitReader reader;
 	int32 lastGroup;
 
-	reader.data = node ? node->packet->data : NULL;
+	reader.data = node ? node->packet->data : nullptr;
 	reader.bytePosition = 0;
 	reader.bitBuffer = 0;
 	reader.bitCount = 0;
@@ -412,7 +412,7 @@ void qdm2DecodeSuperBlock(Qdm2Decoder *decoder) {
 
 	finished = 0;
 	packetCount = 0;
-	decoder->allPackets[0].next = NULL;
+	decoder->allPackets[0].next = nullptr;
 	nodeCursor = &decoder->allPackets[0];
 	packet = &decoder->subPackets[0];
 
@@ -450,18 +450,18 @@ void qdm2DecodeSuperBlock(Qdm2Decoder *decoder) {
 		nodeCursor->next = nodeCursor + 1;
 		reader.bytePosition = chunkEnd;
 		++nodeCursor;
-		nodeCursor->next = NULL;
+		nodeCursor->next = nullptr;
 		reader.data = header.data;
 		reader.bitBuffer = 0;
 		reader.bitCount = 0;
 		reader.end = decoder->inputEnd;
 	} while (!finished);
 
-	decoder->harmonicPackets[0].packet = NULL;
-	toneNodes[0].packet = NULL;
-	decoder->synthesisPackets[0].packet = NULL;
-	decoder->fftPackets[0].packet = NULL;
-	fftLevelNodes[0].packet = NULL;
+	decoder->harmonicPackets[0].packet = nullptr;
+	toneNodes[0].packet = nullptr;
+	decoder->synthesisPackets[0].packet = nullptr;
+	decoder->fftPackets[0].packet = nullptr;
+	fftLevelNodes[0].packet = nullptr;
 
 	for (index = 0; index < packetCount; ++index) {
 		packet = &decoder->subPackets[index];
@@ -473,7 +473,7 @@ void qdm2DecodeSuperBlock(Qdm2Decoder *decoder) {
 				toneNodes[toneCount - 1].next = &toneNodes[toneCount];
 
 			toneNodes[toneCount].packet = packet;
-			toneNodes[toneCount].next = NULL;
+			toneNodes[toneCount].next = nullptr;
 			++toneCount;
 			break;
 		case 9:
@@ -493,7 +493,7 @@ void qdm2DecodeSuperBlock(Qdm2Decoder *decoder) {
 				decoder->synthesisPackets[synthesisCount - 1].next = &decoder->synthesisPackets[synthesisCount];
 
 			decoder->synthesisPackets[synthesisCount].packet = packet;
-			decoder->synthesisPackets[synthesisCount].next = NULL;
+			decoder->synthesisPackets[synthesisCount].next = nullptr;
 			++synthesisCount;
 			break;
 		case 13:
@@ -502,7 +502,7 @@ void qdm2DecodeSuperBlock(Qdm2Decoder *decoder) {
 				fftLevelNodes[fftLevelCount - 1].next = &fftLevelNodes[fftLevelCount];
 
 			fftLevelNodes[fftLevelCount].packet = packet;
-			fftLevelNodes[fftLevelCount].next = NULL;
+			fftLevelNodes[fftLevelCount].next = nullptr;
 			++fftLevelCount;
 			break;
 		case 15:
@@ -510,7 +510,7 @@ void qdm2DecodeSuperBlock(Qdm2Decoder *decoder) {
 				decoder->harmonicPackets[harmonicCount - 1].next = &decoder->harmonicPackets[harmonicCount];
 
 			decoder->harmonicPackets[harmonicCount].packet = packet;
-			decoder->harmonicPackets[harmonicCount].next = NULL;
+			decoder->harmonicPackets[harmonicCount].next = nullptr;
 			++harmonicCount;
 			break;
 		case 16:
@@ -537,7 +537,7 @@ void qdm2DecodeSuperBlock(Qdm2Decoder *decoder) {
 				decoder->fftPackets[count - 1].next = &decoder->fftPackets[count];
 
 			decoder->fftPackets[decoder->fftPacketCount].packet = packet;
-			decoder->fftPackets[decoder->fftPacketCount].next = NULL;
+			decoder->fftPackets[decoder->fftPacketCount].next = nullptr;
 			++decoder->fftPacketCount;
 			break;
 		default:
@@ -568,19 +568,19 @@ void qdm2DecodeSuperBlock(Qdm2Decoder *decoder) {
 		qdm2ProcessSynthesisSubPackets(decoder, &decoder->synthesisPackets[0]);
 
 		if (!seen10)
-			qdm2ProcessSubPacket10(decoder, NULL, 0);
+			qdm2ProcessSubPacket10(decoder, nullptr, 0);
 
 		if (!seen11 || !seen9 || !seen10)
-			qdm2ProcessSubPacket11(decoder, NULL, 0);
+			qdm2ProcessSubPacket11(decoder, nullptr, 0);
 
 		if (!seen12 || !seen9 || !seen10)
-			qdm2ProcessSubPacket12(decoder, NULL, 0);
+			qdm2ProcessSubPacket12(decoder, nullptr, 0);
 
 		decoder->hasSynthesis = 1;
 	} else if (decoder->hasSynthesis) {
-		qdm2ProcessSubPacket10(decoder, NULL, 0);
-		qdm2ProcessSubPacket11(decoder, NULL, 0);
-		qdm2ProcessSubPacket12(decoder, NULL, 0);
+		qdm2ProcessSubPacket10(decoder, nullptr, 0);
+		qdm2ProcessSubPacket11(decoder, nullptr, 0);
+		qdm2ProcessSubPacket12(decoder, nullptr, 0);
 	}
 }
 

@@ -70,7 +70,7 @@ class QuickTimeModernEffectsTestSuite : public CxxTest::TestSuite {
 			picture.create(4, 2, format);
 			for (int y = 0; y < 2; y++) {
 				for (int x = 0; x < 4; x++) {
-					byte *pixel = static_cast<byte *>(picture.getBasePtr(x, y));
+					byte *pixel = (byte *)picture.getBasePtr(x, y);
 					pixel[0] = blue;
 					pixel[1] = green;
 					pixel[2] = red;
@@ -119,7 +119,7 @@ class QuickTimeModernEffectsTestSuite : public CxxTest::TestSuite {
 
 		uint16 completion = 0;
 		result = codec.bandDecompress(nullptr, frame, completion);
-		const uint32 pixel = *static_cast<const uint32 *>(picture.getBasePtr(x, y));
+		const uint32 pixel = *(const uint32 *)picture.getBasePtr(x, y);
 		picture.free();
 		return pixel;
 	}
@@ -368,7 +368,7 @@ public:
 		for (int y = 0; y < 6; y++) {
 			for (int x = 0; x < 8; x++) {
 				const bool inside = x >= 2 && x < 6 && y >= 1 && y < 5;
-				TS_ASSERT_EQUALS(*static_cast<const uint32 *>(picture.getBasePtr(x, y)), inside ? 0xFFFF0000u : 0xFFFFFFFFu);
+				TS_ASSERT_EQUALS(*(const uint32 *)picture.getBasePtr(x, y), inside ? 0xFFFF0000u : 0xFFFFFFFFu);
 			}
 		}
 

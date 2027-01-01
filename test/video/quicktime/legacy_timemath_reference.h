@@ -32,7 +32,6 @@
 #include "common/fs.h"
 #include "common/str.h"
 #include "common/stream.h"
-
 #include "test/system/null_osystem.h"
 
 // forbidden.h hides getenv unless this header was the first to include it

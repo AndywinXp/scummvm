@@ -154,7 +154,7 @@ void MovieMediaHandler::sendGoToUrl(const Common::String &url) {
 // The controller of a movie that plays in the track reports to the track what it is told to do: a movie that follows the
 // time of the track does not play by itself, the track is asked to
 bool MovieMediaHandler::childControllerFilter(StandardController &controller, int16 &action, void *parameter, void *refCon) {
-	MovieChild *child = static_cast<MovieChild *>(refCon);
+	MovieChild *child = (MovieChild *)refCon;
 	return child->owner->childAction(*child, action, parameter);
 }
 
@@ -187,14 +187,14 @@ bool MovieMediaHandler::childAction(MovieChild &child, int16 &action, void *para
 	}
 	case kActionLinkToURL:
 		if (&child == _child.get() && parameter) {
-			sendGoToUrl(*static_cast<Common::String *>(parameter));
+			sendGoToUrl(*(Common::String *)parameter);
 			return true;
 		}
 
 		break;
 	case kActionRestartAtTime:
 		if (&child == _child.get() && child.followsParentTime && parameter) {
-			const ControllerRestart *restart = static_cast<const ControllerRestart *>(parameter);
+			const ControllerRestart *restart = (const ControllerRestart *)parameter;
 			_childPlaysItself = true;
 			sendRestartAtTime(childToParentTime(child, restart->startTime), restart->rate);
 			return true;

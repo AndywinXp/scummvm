@@ -87,7 +87,7 @@ public:
 	GreyFactory() : grey(100) {}
 
 	QuickTimeVr::NodeView *createView(const QuickTimeVr::NodeData &node) override {
-		QuickTimeVrPlayerTest::FakeView *base = static_cast<QuickTimeVrPlayerTest::FakeView *>(FakeFactory::createView(node));
+		QuickTimeVrPlayerTest::FakeView *base = (QuickTimeVrPlayerTest::FakeView *)FakeFactory::createView(node);
 		GreyView *view = new GreyView(node.entry.type, grey);
 
 		view->minPan = base->minPan;

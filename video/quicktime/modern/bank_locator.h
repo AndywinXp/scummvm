@@ -24,8 +24,8 @@
 
 #include "common/path.h"
 #include "common/ptr.h"
-#include "common/stream.h"
 #include "common/str.h"
+#include "common/stream.h"
 
 #include "video/quicktime/types.h"
 

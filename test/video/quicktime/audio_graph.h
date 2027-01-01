@@ -32,10 +32,10 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/endian.h"
-#include "common/util.h"
 #include "common/stream.h"
-
+#include "common/util.h"
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_files.h"
 #include "video/quicktime/modern/audio_graph.h"
 #include "video/quicktime/modern/audio_graph_renderer.h"

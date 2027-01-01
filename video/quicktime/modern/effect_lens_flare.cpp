@@ -775,8 +775,8 @@ ComponentResult LensFlareEffect::render(const EffectFrame &frame) {
 	Common::Array<Light> row;
 	row.resize(picture.width);
 	for (int y = 0; y < picture.height; y++) {
-		const byte *from = static_cast<const byte *>(source.getBasePtr(0, y));
-		byte *to = static_cast<byte *>(out.getBasePtr(0, y));
+		const byte *from = (const byte *)source.getBasePtr(0, y);
+		byte *to = (byte *)out.getBasePtr(0, y);
 		if (!startRow(elements, y, picture.width)) {
 			memcpy(to, from, picture.width * (words ? 2 : 4));
 			continue;

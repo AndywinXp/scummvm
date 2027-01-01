@@ -25,8 +25,8 @@
 
 #include "common/fs.h"
 #include "common/ptr.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_builder.h"
 #include "test/video/quicktime/legacy_music_support.h"
 #include "test/video/quicktime/legacy_video_support.h"

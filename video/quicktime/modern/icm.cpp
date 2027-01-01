@@ -49,17 +49,17 @@ bool ImageCodec::canDo(int16 selector) const {
 ComponentResult ImageCodec::dispatch(ComponentInstance *instance, int16 selector, void *params) {
 	switch (selector) {
 	case kImageCodecGetCodecInfo:
-		return getCodecInfo(instance, *static_cast<CodecInfo *>(params));
+		return getCodecInfo(instance, *(CodecInfo *)params);
 	case kImageCodecPreDecompress: {
-		const ImageCodecPreDecompressParams *block = static_cast<const ImageCodecPreDecompressParams *>(params);
+		const ImageCodecPreDecompressParams *block = (const ImageCodecPreDecompressParams *)params;
 		return preDecompress(instance, *block->frame, *block->wants);
 	}
 	case kImageCodecBandDecompress: {
-		ImageCodecBandParams *block = static_cast<ImageCodecBandParams *>(params);
+		ImageCodecBandParams *block = (ImageCodecBandParams *)params;
 		return bandDecompress(instance, *block->frame, block->completion);
 	}
 	case kImageCodecHitTestDataWithFlags: {
-		ImageCodecHitTestParams *block = static_cast<ImageCodecHitTestParams *>(params);
+		ImageCodecHitTestParams *block = (ImageCodecHitTestParams *)params;
 		return hitTestData(instance, block->x, block->y, block->flags, block->hit);
 	}
 	case kImageCodecBusy:
@@ -67,7 +67,7 @@ ComponentResult ImageCodec::dispatch(ComponentInstance *instance, int16 selector
 	case kImageCodecFlush:
 		return flush(instance);
 	case kImageCodecIsImageDescriptionEquivalent: {
-		ImageCodecEquivalentParams *block = static_cast<ImageCodecEquivalentParams *>(params);
+		ImageCodecEquivalentParams *block = (ImageCodecEquivalentParams *)params;
 		block->equivalent = isDescriptionEquivalent(instance, *block->first, *block->second);
 		return kNoErr;
 	}

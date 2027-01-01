@@ -42,7 +42,7 @@ using namespace QuickTime;
 namespace {
 
 const OSType kChapterReference = MKTAG('c', 'h', 'a', 'p');
-const OSType kChapterUserData = MKTAG((char)0xA9, 'c', 'h', 'p');
+const OSType kChapterUserData = 0xA9636870;
 const OSType kChapterModeUserData = MKTAG('c', 'h', 'm', 'd');
 
 // The text of a sample that has no length in front of it

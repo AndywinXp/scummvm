@@ -24,13 +24,12 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/memstream.h"
-
-#include "video/quicktime/modern/avi_import.h"
-#include "video/quicktime/modern/errors.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_files.h"
 #include "test/video/quicktime/avi_support.h"
+#include "video/quicktime/modern/avi_import.h"
+#include "video/quicktime/modern/errors.h"
 
 // The AVI importer of QuickTime 4.1.2 and 5.02: the movie that it makes of the streams and chunks
 // of a file. The expected values of the small files are worked out from the rules of the original;

@@ -22,7 +22,6 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/video/quicktime/modern_icm_support.h"
-
 #include "video/quicktime/common/matrix.h"
 
 namespace QuickTimeModernIcmSequenceTest {

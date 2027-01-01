@@ -47,7 +47,7 @@ public:
 		_picture.create(4, 2, format);
 		for (int y = 0; y < 2; y++) {
 			for (int x = 0; x < 4; x++) {
-				byte *pixel = static_cast<byte *>(_picture.getBasePtr(x, y));
+				byte *pixel = (byte *)_picture.getBasePtr(x, y);
 				pixel[0] = pixel[1] = pixel[2] = x < 2 ? 64 : 192;
 				pixel[3] = 0xFF;
 			}
@@ -105,8 +105,8 @@ bool render(const Common::Array<Bytes> &parameters, int &low, int &high) {
 
 	uint16 completion = 0;
 	const bool done = codec->bandDecompress(nullptr, frame, completion) == QuickTime::kNoErr;
-	low = *static_cast<const byte *>(picture.getBasePtr(0, 0));
-	high = *static_cast<const byte *>(picture.getBasePtr(3, 1));
+	low = *(const byte *)picture.getBasePtr(0, 0);
+	high = *(const byte *)picture.getBasePtr(3, 1);
 	picture.free();
 	return done;
 }

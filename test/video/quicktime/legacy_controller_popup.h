@@ -25,6 +25,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/legacy_controller_script.h"
 
 // The slider of the volume that pops up while the speaker of the standard controller of 1.1, 2.01

@@ -30,6 +30,7 @@
 #include "common/md5.h"
 #include "common/memstream.h"
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_files.h"
 #include "test/video/quicktime/modern_controller.h"
 

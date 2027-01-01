@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_movie_fakes.h"
 #include "video/quicktime/common/matrix.h"
 
@@ -499,7 +500,7 @@ public:
 		TS_ASSERT_EQUALS(rig.env.log.only("t1.task"), "t1.task(512, 100)");
 
 		struct Counter {
-			static void done(ModernMovie &, void *refCon) { ++*static_cast<uint *>(refCon); }
+			static void done(ModernMovie &, void *refCon) { ++*(uint *)refCon; }
 		};
 
 		uint called = 0;
@@ -1440,7 +1441,7 @@ public:
 		TS_ASSERT_EQUALS(movie->trackCount(), 2u);
 		TS_ASSERT(movie->track(0) != nullptr);
 		TS_ASSERT(movie->track(2) == nullptr);
-		TS_ASSERT_EQUALS(movie->trackById(9), static_cast<ModernTrack *>(movie->track(1)));
+		TS_ASSERT_EQUALS(movie->trackById(9), (ModernTrack *)movie->track(1));
 		TS_ASSERT(movie->trackById(8) == nullptr);
 		TS_ASSERT_EQUALS(movie->trackById(7)->id(), 7u);
 		TS_ASSERT_EQUALS(movie->trackById(7)->index(), 0u);

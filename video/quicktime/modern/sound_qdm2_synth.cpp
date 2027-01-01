@@ -39,7 +39,7 @@ int32 qdm2SynthReset(Qdm2Synth *synth) {
 int32 qdm2SynthCreate(Qdm2Synth **synth) {
 	Qdm2Synth *record;
 
-	record = static_cast<Qdm2Synth *>(malloc(sizeof(Qdm2Synth)));
+	record = (Qdm2Synth *)malloc(sizeof(Qdm2Synth));
 	*synth = record;
 	if (!record)
 		return -17;
@@ -56,7 +56,7 @@ int32 qdm2SynthDestroy(Qdm2Synth **synth) {
 
 	(*synth)->magic = 0;
 	free(*synth);
-	*synth = NULL;
+	*synth = nullptr;
 
 	return 0;
 }

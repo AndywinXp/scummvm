@@ -23,10 +23,9 @@
 
 #include "common/ptr.h"
 
+#include "test/video/quicktime/modern_icm_support.h"
 #include "video/quicktime/common/pixel/yuv_video_range.h"
 #include "video/quicktime/common/pixel/yvu9_rgb.h"
-
-#include "test/video/quicktime/modern_icm_support.h"
 
 // The Indeo decoders of the modern releases: the conversion of their pictures to red, green and
 // blue, which each pixel size of the display has its own way to do, and what a release registers

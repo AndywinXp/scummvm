@@ -21,9 +21,8 @@
 
 #include <cxxtest/TestSuite.h>
 
-#include "video/quicktime/component/builtin.h"
-
 #include "test/video/quicktime/component_helpers.h"
+#include "video/quicktime/component/builtin.h"
 
 
 namespace QuickTimeTestComponent {
@@ -62,7 +61,7 @@ inline OSType tagOrZero(const char *s) {
 
 // the hook of a test: every component is a recording one that the manager owns
 inline ComponentID recordingHook(ComponentManager &manager, const BuiltinComponent &component, void *context) {
-	Common::Array<BuiltinKind> *kinds = static_cast<Common::Array<BuiltinKind> *>(context);
+	Common::Array<BuiltinKind> *kinds = (Common::Array<BuiltinKind> *)context;
 	if (kinds)
 		kinds->push_back(component.kind);
 

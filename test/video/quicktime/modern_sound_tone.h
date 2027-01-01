@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "video/quicktime/modern/sound.h"
 #include "video/quicktime/modern/sound_tone.h"
 

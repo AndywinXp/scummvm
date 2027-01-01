@@ -20,6 +20,7 @@
  */
 
 #include "video/quicktime/modern/dls_device.h"
+
 #include "video/quicktime/modern/dls_device_channels.h"
 
 namespace QuickTimeModern {

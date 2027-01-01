@@ -26,7 +26,6 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/video/quicktime/vr_data_support.h"
-
 #include "video/quicktime/vr/tiles.h"
 
 class QuickTimeVrDataTilesTestSuite : public CxxTest::TestSuite {

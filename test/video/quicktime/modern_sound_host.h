@@ -23,8 +23,8 @@
 
 #include "audio/mixer.h"
 #include "audio/mixer_intern.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_sound_support.h"
 
 // The sound of a movie as a host with its own loop plays it: the stream of the movie is given to a

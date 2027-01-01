@@ -61,7 +61,7 @@ class LegacyPanoramaRenderer {
 public:
 	/**
 	 * @param width         The size of the picture.
-	 * @param height
+	 * @param height        The size of the picture.
 	 * @param layout        The layout of the pixels of the tiles and of the picture.
 	 * @param rowAlignment  The rows of the picture are padded to a multiple of this
 	 *                      many bytes.

@@ -58,7 +58,7 @@ public:
 		return true;
 	}
 	uint32 read(void *dataPtr, uint32 dataSize) override {
-		byte *bytes = static_cast<byte *>(dataPtr);
+		byte *bytes = (byte *)dataPtr;
 		for (uint32 i = 0; i < dataSize; i++)
 			bytes[i] = (byte)(_pos + i);
 
@@ -106,7 +106,7 @@ public:
 	}
 	QuickTime::ComponentResult getData(QuickTime::ComponentInstance *instance, void *buffer, int32 offset, int32 size) override {
 		_reads++;
-		byte *bytes = static_cast<byte *>(buffer);
+		byte *bytes = (byte *)buffer;
 		for (int32 i = 0; i < size; i++)
 			bytes[i] = (byte)(offset + i);
 

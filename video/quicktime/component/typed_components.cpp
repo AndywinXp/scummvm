@@ -40,7 +40,7 @@ bool DataHandlerComponent::canDo(int16 selector) const {
 ComponentResult DataHandlerComponent::dispatch(ComponentInstance *instance, int16 selector, void *params) {
 	switch (selector) {
 	case kDataHandlerGetData: {
-		const DataHandlerRead *read = static_cast<const DataHandlerRead *>(params);
+		const DataHandlerRead *read = (const DataHandlerRead *)params;
 		return getData(instance, read->buffer, read->offset, read->size);
 	}
 	case kDataHandlerOpenForRead:
@@ -48,11 +48,11 @@ ComponentResult DataHandlerComponent::dispatch(ComponentInstance *instance, int1
 	case kDataHandlerCloseForRead:
 		return closeForRead(instance);
 	case kDataHandlerSetDataRef:
-		return setDataRef(instance, *static_cast<const DataRef *>(params));
+		return setDataRef(instance, *(const DataRef *)params);
 	case kDataHandlerGetFileSize:
-		return getFileSize(instance, *static_cast<int32 *>(params));
+		return getFileSize(instance, *(int32 *)params);
 	case kDataHandlerCanUseDataRef:
-		return canUseDataRef(*static_cast<const DataRef *>(params)) ? 1 : 0;
+		return canUseDataRef(*(const DataRef *)params) ? 1 : 0;
 	default:
 		return kBadComponentSelector;
 	}
@@ -86,7 +86,7 @@ bool ClockComponent::canDo(int16 selector) const {
 ComponentResult ClockComponent::dispatch(ComponentInstance *instance, int16 selector, void *params) {
 	switch (selector) {
 	case kClockGetTime:
-		return getTime(instance, *static_cast<ClockTime *>(params));
+		return getTime(instance, *(ClockTime *)params);
 	case kClockRateChanged:
 		return rateChanged(instance);
 	case kClockTimeChanged:
@@ -94,11 +94,11 @@ ComponentResult ClockComponent::dispatch(ComponentInstance *instance, int16 sele
 	case kClockSetTimeBase:
 		return setTimeBase(instance, params);
 	case kClockStartStopChanged: {
-		const ClockStartStop *change = static_cast<const ClockStartStop *>(params);
+		const ClockStartStop *change = (const ClockStartStop *)params;
 		return startStopChanged(instance, change->startChanged, change->stopChanged);
 	}
 	case kClockGetRate:
-		return getRate(instance, *static_cast<Fixed *>(params));
+		return getRate(instance, *(Fixed *)params);
 	default:
 		return kBadComponentSelector;
 	}

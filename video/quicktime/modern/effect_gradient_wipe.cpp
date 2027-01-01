@@ -84,7 +84,7 @@ void drawPicture(const Common::Array<byte> &picture, int width, int height, Comm
 		for (int x = 0; x < width; x++) {
 			const int sourceX = x * image->w / width;
 			byte red = 0, green = 0, blue = 0;
-			const byte *pixel = static_cast<const byte *>(image->getBasePtr(sourceX, sourceY));
+			const byte *pixel = (const byte *)image->getBasePtr(sourceX, sourceY);
 			if (image->format.bytesPerPixel == 1) {
 				// The channels of a colour table are 16 bit numbers that the picture decoder cuts to a byte
 				palette.get(*pixel, red, green, blue);
@@ -221,9 +221,9 @@ ComponentResult GradientWipeEffect::render(const EffectFrame &frame) {
 
 	const int pixelSize = out.format.bytesPerPixel;
 	for (int y = 0; y < height; y++) {
-		const byte *from = static_cast<const byte *>(first.getBasePtr(0, y));
-		const byte *other = static_cast<const byte *>(second.getBasePtr(0, y));
-		byte *to = static_cast<byte *>(out.getBasePtr(0, y));
+		const byte *from = (const byte *)first.getBasePtr(0, y);
+		const byte *other = (const byte *)second.getBasePtr(0, y);
+		byte *to = (byte *)out.getBasePtr(0, y);
 		if (pixelSize == 2)
 			wipeRow16(from, other, &matte[y * out.w], weights, to, width, out.format.gBits() == 6);
 		else if (pixelSize == 3)

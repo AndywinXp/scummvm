@@ -72,9 +72,9 @@ void keyColors(const Graphics::Surface &first, const Graphics::Surface &second, 
 	const int pixelSize = out.format.bytesPerPixel;
 
 	for (int y = 0; y < height; y++) {
-		const byte *from = static_cast<const byte *>(first.getBasePtr(0, y));
-		const byte *other = static_cast<const byte *>(second.getBasePtr(0, y));
-		byte *to = static_cast<byte *>(out.getBasePtr(0, y));
+		const byte *from = (const byte *)first.getBasePtr(0, y);
+		const byte *other = (const byte *)second.getBasePtr(0, y);
+		byte *to = (byte *)out.getBasePtr(0, y);
 		for (int x = 0; x < width; x++) {
 			const byte *pixel = (READ_LE_UINT32(from + x * 4) & mask) == key ? other + x * 4 : from + x * 4;
 			if (pixelSize == 4)
@@ -91,9 +91,9 @@ void keyWords(const Graphics::Surface &first, const Graphics::Surface &second, G
 	const int height = MIN(MIN(first.h, second.h), out.h);
 
 	for (int y = 0; y < height; y++) {
-		const uint16 *from = static_cast<const uint16 *>(first.getBasePtr(0, y));
-		const uint16 *other = static_cast<const uint16 *>(second.getBasePtr(0, y));
-		uint16 *to = static_cast<uint16 *>(out.getBasePtr(0, y));
+		const uint16 *from = (const uint16 *)first.getBasePtr(0, y);
+		const uint16 *other = (const uint16 *)second.getBasePtr(0, y);
+		uint16 *to = (uint16 *)out.getBasePtr(0, y);
 		for (int x = 0; x < width; x++)
 			to[x] = from[x] == key ? other[x] : from[x];
 	}

@@ -23,8 +23,8 @@
 
 #include "common/util.h"
 
-#include "video/quicktime/modern/shape_math.h"
 #include "video/quicktime/modern/shape_clip.h"
+#include "video/quicktime/modern/shape_math.h"
 
 namespace QuickTimeModern {
 

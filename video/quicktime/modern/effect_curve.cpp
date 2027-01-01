@@ -31,8 +31,8 @@
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/indexed.h"
 #include "video/quicktime/modern/shape_fill.h"
-#include "video/quicktime/modern/shape_span8.h"
 #include "video/quicktime/modern/shape_span16.h"
+#include "video/quicktime/modern/shape_span8.h"
 
 namespace QuickTimeModern {
 
@@ -118,7 +118,7 @@ protected:
 		if (_bytes)
 			return _bytes->read(x, y);
 
-		return wrap(x, y) ? *static_cast<const uint32 *>(_surface.getBasePtr(x, y)) : 0;
+		return wrap(x, y) ? *(const uint32 *)_surface.getBasePtr(x, y) : 0;
 	}
 
 	void write(int32 x, int32 y, uint32 value) override {
@@ -128,7 +128,7 @@ protected:
 		}
 
 		if (wrap(x, y))
-			*static_cast<uint32 *>(_surface.getBasePtr(x, y)) = value;
+			*(uint32 *)_surface.getBasePtr(x, y) = value;
 	}
 
 	void beginSpan(int32 row, int32 column) override {
@@ -250,7 +250,7 @@ ComponentResult CurveCodec::open(ComponentInstance *instance) {
 }
 
 void CurveCodec::close(ComponentInstance *instance) {
-	delete static_cast<CurveInstance *>(storage(instance));
+	delete (CurveInstance *)storage(instance);
 	setStorage(instance, nullptr);
 }
 
@@ -461,7 +461,7 @@ ComponentResult CurveCodec::bandDecompress(ComponentInstance *instance, const Ic
 	painter.setRowOrigin(rowOrigin);
 
 	// The edges of the shapes of a stream are kept in one buffer: each shape finds in its edges the columns that the shape before it left
-	CurveInstance *kept = static_cast<CurveInstance *>(storage(instance));
+	CurveInstance *kept = (CurveInstance *)storage(instance);
 	Common::Array<int32> edgeMemory;
 	painter.setEdgeMemory(kept ? &kept->edgeMemory : &edgeMemory);
 	render(painter, frame.data, frame.size, matrix, clip, picture, false);
@@ -599,7 +599,7 @@ bool CurveCodec::hitTest(const byte *data, uint32 size, int32 x, int32 y) const 
 	pixelFormatOfTag(kPixel32BGRA, format);
 	Graphics::Surface pixel;
 	pixel.create(1, 1, format);
-	*static_cast<uint32 *>(pixel.getBasePtr(0, 0)) = 0xFFFFFFFFu;
+	*(uint32 *)pixel.getBasePtr(0, 0) = 0xFFFFFFFFu;
 
 	Matrix matrix;
 	matrixIdentity(matrix);
@@ -608,7 +608,7 @@ bool CurveCodec::hitTest(const byte *data, uint32 size, int32 x, int32 y) const 
 
 	CurvePainter painter(_version, pixel, Common::Rect(1, 1), false, 0, nullptr);
 	render(painter, data, size, matrix, nullptr, Common::Rect(1, 1), true);
-	const bool hit = *static_cast<uint32 *>(pixel.getBasePtr(0, 0)) != 0xFFFFFFFFu;
+	const bool hit = *(uint32 *)pixel.getBasePtr(0, 0) != 0xFFFFFFFFu;
 	pixel.free();
 	return hit;
 }

@@ -28,8 +28,8 @@
 #include "common/fs.h"
 
 #include "test/video/quicktime/vr_glue_support.h"
-#include "video/quicktime/modern/bank_locator.h"
 #include "video/quicktime/decoder.h"
+#include "video/quicktime/modern/bank_locator.h"
 #include "video/quicktime/resources.h"
 #include "video/quicktime/runtime.h"
 

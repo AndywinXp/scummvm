@@ -164,7 +164,7 @@ int32 qdm2ReadChunkHeader(Qdm2BitReader *reader, Qdm2SubPacket *packet) {
 	}
 
 	packet->size = 0;
-	packet->data = NULL;
+	packet->data = nullptr;
 	return 0;
 }
 

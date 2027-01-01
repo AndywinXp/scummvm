@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_wired_builder.h"
 
 // The expressions of wired actions: the seventeen operators, the way an expression is read from its

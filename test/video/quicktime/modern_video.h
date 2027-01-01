@@ -26,9 +26,8 @@
 
 #include <cxxtest/TestSuite.h>
 
-#include "video/quicktime/modern/movie.h"
-
 #include "test/video/quicktime/modern_video_support.h"
+#include "video/quicktime/modern/movie.h"
 
 class QuickTimeModernVideoTestSuite : public CxxTest::TestSuite {
 	typedef QuickTimeModernVideoTest::HandlerRig Rig;

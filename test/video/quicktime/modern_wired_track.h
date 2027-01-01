@@ -25,8 +25,8 @@
 #include "common/ptr.h"
 #include "common/system.h"
 #include "graphics/cursorman.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_wired_world.h"
 #include "video/quicktime/common/atom_container.h"
 #include "video/quicktime/common/matrix.h"
@@ -634,7 +634,7 @@ public:
 			return;
 		}
 
-		QuickTimeModern::SpriteMediaHandler *sprites = static_cast<QuickTimeModern::SpriteMediaHandler *>(handler);
+		QuickTimeModern::SpriteMediaHandler *sprites = (QuickTimeModern::SpriteMediaHandler *)handler;
 		Actions a;
 		Atom thirty = a.action(kIdleFrequency);
 		a.parameterLong(thirty, 30);

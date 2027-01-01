@@ -29,12 +29,11 @@
 #include "common/str.h"
 #include "common/textconsole.h"
 
+#include "test/video/quicktime/decoder_corpus_support.h"
 #include "video/quicktime/legacy/movie.h"
 #include "video/quicktime/legacy/picture.h"
 #include "video/quicktime/legacy/picture_source.h"
 #include "video/quicktime/legacy/runtime.h"
-
-#include "test/video/quicktime/decoder_corpus_support.h"
 
 namespace QuickTimeLegacyPictureTest {
 
@@ -136,7 +135,7 @@ private:
 
 // The pixel of a window as its red, green and blue.
 inline uint32 rgbAt(const Graphics::Surface &window, int x, int y) {
-	const byte *p = static_cast<const byte *>(window.getBasePtr(x, y));
+	const byte *p = (const byte *)window.getBasePtr(x, y);
 	uint32 pixel;
 	switch (window.format.bytesPerPixel) {
 	case 2:
@@ -727,7 +726,7 @@ public:
 			if (!opened)
 				continue;
 
-			QuickTimeLegacy::LegacyMovie *movie = static_cast<QuickTimeLegacy::LegacyMovie *>(opened);
+			QuickTimeLegacy::LegacyMovie *movie = (QuickTimeLegacy::LegacyMovie *)opened;
 			int32 error = 0;
 			const bool poster = Common::String(when) == "poster";
 			Common::ScopedPtr<QuickTimeLegacy::Picture> picture(poster ? movie->posterPicture(error) : movie->moviePicture(atoi(when), error));

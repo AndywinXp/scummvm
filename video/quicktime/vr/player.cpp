@@ -123,7 +123,7 @@ public:
 		}
 
 		PanoWarpPacket packet;
-		if (!static_cast<PanoramaView &>(view).buildPacket(packet))
+		if (!((PanoramaView &)view).buildPacket(packet))
 			return 0.0f;
 
 		return (float)((double)packet.halfHorizontalFieldOfView * 2.0);
@@ -133,7 +133,7 @@ public:
 		if (view.type() != kNodePanorama || &view == _cube)
 			return false;
 
-		state = static_cast<PanoramaView &>(view).previousViewState();
+		state = ((PanoramaView &)view).previousViewState();
 		return true;
 	}
 
@@ -141,31 +141,31 @@ public:
 		if (view.type() != kNodeObject)
 			return false;
 
-		static_cast<ObjectView &>(view).frame(box, frame);
+		((ObjectView &)view).frame(box, frame);
 		return true;
 	}
 
 	void setObjectBox(NodeView &view, const Common::Rect &box) override {
 		if (view.type() == kNodeObject)
-			static_cast<ObjectView &>(view).setTrackBox(box);
+			((ObjectView &)view).setTrackBox(box);
 	}
 
 	ObjectView *objectView(NodeView &view) override {
-		return view.type() == kNodeObject ? static_cast<ObjectView *>(&view) : nullptr;
+		return view.type() == kNodeObject ? (ObjectView *)(&view) : nullptr;
 	}
 
 	void objectCell(NodeView &view, float pan, float tilt, int &row, int &column) override {
 		row = column = 0;
 
 		if (view.type() == kNodeObject)
-			static_cast<ObjectView &>(view).anglesToIndex(pan, tilt, row, column);
+			((ObjectView &)view).anglesToIndex(pan, tilt, row, column);
 	}
 
 	void objectAngles(NodeView &view, int row, int column, float &pan, float &tilt) override {
 		pan = tilt = 0.0f;
 
 		if (view.type() == kNodeObject)
-			static_cast<ObjectView &>(view).indexToAngles(row, column, pan, tilt);
+			((ObjectView &)view).indexToAngles(row, column, pan, tilt);
 	}
 
 private:

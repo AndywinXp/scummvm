@@ -77,7 +77,7 @@ void LoopPolicy::release(ModernMovie &movie) {
 }
 
 void LoopPolicy::extremesCallBack(CallBack *callback, void *refCon) {
-	ModernMovie *movie = static_cast<ModernMovie *>(refCon);
+	ModernMovie *movie = (ModernMovie *)refCon;
 	LoopPolicy &policy = movie->loopPolicy();
 
 	policy.wrap(*movie);
@@ -785,13 +785,13 @@ bool StandardController::answers(int16 selector) {
 ComponentResult StandardController::controllerCall(ComponentInstance *instance, int16 selector, void *params) {
 	switch (selector) {
 	case kSelectorGetMovie:
-		static_cast<ControllerCallMovie *>(params)->movie = _movie;
+		((ControllerCallMovie *)params)->movie = _movie;
 		return kNoErr;
 	case kSelectorIsPlayerEvent:
 		// The event goes through the movie, which gives it to the objects of the tracks first
-		return _movie && _movie->handleEvent(*static_cast<const Common::Event *>(params)) ? 1 : 0;
+		return _movie && _movie->handleEvent(*(const Common::Event *)params) ? 1 : 0;
 	case kSelectorDoAction: {
-		ControllerCallAction *call = static_cast<ControllerCallAction *>(params);
+		ControllerCallAction *call = (ControllerCallAction *)params;
 		return doAction(call->action, call->parameter);
 	}
 	case kSelectorMovieChanged:
@@ -804,23 +804,23 @@ ComponentResult StandardController::controllerCall(ComponentInstance *instance, 
 
 		return kNoErr;
 	case kSelectorGetCurrentTime: {
-		ControllerCallTime *call = static_cast<ControllerCallTime *>(params);
+		ControllerCallTime *call = (ControllerCallTime *)params;
 		if (call->scale)
 			*call->scale = _movie ? _movie->timeScale() : 0;
 
 		return _movie ? _movie->getCurrentTime() : 0;
 	}
 	case kSelectorActivate:
-		return doAction(*static_cast<const bool *>(params) ? kActionActivate : kActionDeactivate, (intptr)0);
+		return doAction(*(const bool *)params ? kActionActivate : kActionDeactivate, (intptr)0);
 	case kSelectorKey: {
-		const ControllerCallKey *call = static_cast<const ControllerCallKey *>(params);
+		const ControllerCallKey *call = (const ControllerCallKey *)params;
 		ControllerEvent event;
 		event.key = call->key;
 		event.modifiers = call->modifiers;
 		return doAction(kActionKey, &event);
 	}
 	case kSelectorClick: {
-		const ControllerCallClick *call = static_cast<const ControllerCallClick *>(params);
+		const ControllerCallClick *call = (const ControllerCallClick *)params;
 		ControllerEvent event;
 		event.where = call->where;
 		event.modifiers = call->modifiers;
@@ -828,29 +828,29 @@ ComponentResult StandardController::controllerCall(ComponentInstance *instance, 
 		return doAction(kActionMouseDown, &event);
 	}
 	case kSelectorPtInController:
-		return _visible && _layout.bar().contains(*static_cast<const Common::Point *>(params)) ? 1 : 0;
+		return _visible && _layout.bar().contains(*(const Common::Point *)params) ? 1 : 0;
 	case kSelectorIdle:
 		idle();
 		return kNoErr;
 	case kSelectorSetVisible:
 		// The movie makes room for the bar
 		if (_movie)
-			_movie->setControllerVisible(*static_cast<const bool *>(params));
+			_movie->setControllerVisible(*(const bool *)params);
 		else
-			setVisible(*static_cast<const bool *>(params));
+			setVisible(*(const bool *)params);
 
 		return kNoErr;
 	case kSelectorGetVisible:
 		return _visible ? 1 : 0;
 	case kSelectorGetControllerInfo:
-		*static_cast<uint32 *>(params) = info();
+		*(uint32 *)params = info();
 		return kNoErr;
 	case kSelectorGetControllerBoundsRect:
-		*static_cast<Common::Rect *>(params) = _visible ? _layout.bar() : Common::Rect();
+		*(Common::Rect *)params = _visible ? _layout.bar() : Common::Rect();
 		return kNoErr;
 	case kSelectorSetActionFilter:
 	case kSelectorSetActionFilterWithRefCon: {
-		ControllerCallFilter *call = static_cast<ControllerCallFilter *>(params);
+		ControllerCallFilter *call = (ControllerCallFilter *)params;
 		setActionFilter(call->filter, call->refCon);
 		return kNoErr;
 	}

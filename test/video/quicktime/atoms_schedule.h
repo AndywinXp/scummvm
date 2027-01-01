@@ -32,8 +32,8 @@
 
 #include "common/memstream.h"
 #include "common/tokenizer.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_files.h"
 #include "video/quicktime/common/timemap.h"
 

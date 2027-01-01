@@ -94,12 +94,12 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 		break;
 	}
 	case kActionMouseDown: {
-		const ControllerEvent *event = static_cast<const ControllerEvent *>(parameter);
+		const ControllerEvent *event = (const ControllerEvent *)parameter;
 		handled = mouseDown(event->where, event->modifiers, event->when) ? 1 : 0;
 		break;
 	}
 	case kActionKey:
-		handled = keyAction(*static_cast<const ControllerEvent *>(parameter)) ? 1 : 0;
+		handled = keyAction(*(const ControllerEvent *)parameter) ? 1 : 0;
 		break;
 	case kActionPlay:
 	case kActionPrerollAndPlay: {
@@ -123,13 +123,13 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 		break;
 	}
 	case kActionGoToTime:
-		goToTime(*static_cast<const ControllerTime *>(parameter));
+		goToTime(*(const ControllerTime *)parameter);
 		break;
 	case kActionSetVolume:
 		setVolume((int16)intValue(parameter));
 		break;
 	case kActionGetVolume:
-		*static_cast<int16 *>(parameter) = movie.volume();
+		*(int16 *)parameter = movie.volume();
 		break;
 	case kActionStep:
 		step((int16)intValue(parameter));
@@ -138,23 +138,23 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 		setLooping(intValue(parameter) != 0, _palindrome);
 		break;
 	case kActionGetLooping:
-		*static_cast<byte *>(parameter) = _looping;
+		*(byte *)parameter = _looping;
 		break;
 	case kActionSetLoopIsPalindrome:
 		setLooping(_looping, (intValue(parameter) & 0xFF) != 0);
 		break;
 	case kActionGetLoopIsPalindrome:
-		*static_cast<byte *>(parameter) = _palindrome;
+		*(byte *)parameter = _palindrome;
 		break;
 	case kActionSetGrowBoxBounds:
-		_growBox = *static_cast<const Common::Rect *>(parameter);
+		_growBox = *(const Common::Rect *)parameter;
 		refreshLayout();
 		break;
 	case kActionControllerSizeChanged:
 		break;
 	case kActionSetSelectionBegin:
 	case kActionSetSelectionDuration:
-		setSelection(*static_cast<const ControllerTime *>(parameter), action == kActionSetSelectionBegin);
+		setSelection(*(const ControllerTime *)parameter, action == kActionSetSelectionBegin);
 		if (action == kActionSetSelectionDuration)
 			_thumbValid = false;
 
@@ -163,21 +163,21 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 		_keysEnabled = (intValue(parameter) & 0xFF) != 0;
 		break;
 	case kActionGetKeysEnabled:
-		*static_cast<byte *>(parameter) = _keysEnabled;
+		*(byte *)parameter = _keysEnabled;
 		break;
 	case kActionSetPlaySelection:
 		_playSelection = (intValue(parameter) & 0xFF) != 0;
 		applyActiveSegment();
 		break;
 	case kActionGetPlaySelection:
-		*static_cast<byte *>(parameter) = _playSelection;
+		*(byte *)parameter = _playSelection;
 		break;
 	case kActionSetUseBadge:
 		_useBadge = (intValue(parameter) & 0xFF) != 0;
 		updateBadge();
 		break;
 	case kActionGetUseBadge:
-		*static_cast<byte *>(parameter) = _useBadge;
+		*(byte *)parameter = _useBadge;
 		break;
 	case kActionSetFlags: {
 		const uint32 changed = _flags ^ (uint32)intValue(parameter);
@@ -189,7 +189,7 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 		break;
 	}
 	case kActionGetFlags:
-		*static_cast<uint32 *>(parameter) = _flags;
+		*(uint32 *)parameter = _flags;
 		break;
 	case kActionSetPlayEveryFrame:
 		if (_playEveryFrame != ((intValue(parameter) & 0xFF) != 0)) {
@@ -199,10 +199,10 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 
 		break;
 	case kActionGetPlayEveryFrame:
-		*static_cast<byte *>(parameter) = _playEveryFrame;
+		*(byte *)parameter = _playEveryFrame;
 		break;
 	case kActionGetPlayRate:
-		*static_cast<Fixed *>(parameter) = _playRate;
+		*(Fixed *)parameter = _playRate;
 		break;
 	case kActionSetControllerKeysEnabled:
 		_controllerKeysEnabled = (intValue(parameter) & 0xFF) != 0;
@@ -213,12 +213,12 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 		const int inset = (_version >= kVersion5_02 ? 13 : (_version >= kVersion4_12 ? 12 : 10)) / 2;
 		rect.left += inset;
 		rect.right -= inset;
-		*static_cast<Common::Rect *>(parameter) = rect;
+		*(Common::Rect *)parameter = rect;
 		handled = 1;
 		break;
 	}
 	case kActionGetDragEnabled:
-		*static_cast<byte *>(parameter) = _dragEnabled;
+		*(byte *)parameter = _dragEnabled;
 		handled = 1;
 		break;
 	case kActionSetDragEnabled:
@@ -227,20 +227,20 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 		break;
 	case kActionGetSelectionBegin:
 	case kActionGetSelectionDuration: {
-		ControllerTime *time = static_cast<ControllerTime *>(parameter);
+		ControllerTime *time = (ControllerTime *)parameter;
 		time->value = action == kActionGetSelectionBegin ? _selectionStart : _selectionDuration;
 		time->scale = movie.timeScale();
 		handled = 1;
 		break;
 	}
 	case kActionSetControllerTimeLimits:
-		_maxLoadedTime = static_cast<const TimeValue *>(parameter)[1];
+		_maxLoadedTime = ((const TimeValue *)parameter)[1];
 		_thumbValid = false;
 		applyActiveSegment();
 		handled = 1;
 		break;
 	case kActionUseTrackForTimeTable: {
-		ControllerTrackUse *use = static_cast<ControllerTrackUse *>(parameter);
+		ControllerTrackUse *use = (ControllerTrackUse *)parameter;
 		const ModernTrack *track = movie.trackById((uint32)use->trackID);
 		use->useIt = track && track->enabled();
 		handled = 1;
@@ -249,7 +249,7 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 	case kActionGetChapterTime:
 		if (_version >= kVersion4_12) {
 			// A movie that has no chapter by that name starts none of them
-			ControllerChapterTime *request = static_cast<ControllerChapterTime *>(parameter);
+			ControllerChapterTime *request = (ControllerChapterTime *)parameter;
 			request->start = ControllerTime(-1, 0);
 			const int chapter = findChapter(request->chapterName);
 			if (chapter)
@@ -261,7 +261,7 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 		break;
 	case kActionExecuteAllActionsForQTEvent:
 	case kActionExecuteOneActionForQTEvent:
-		runWiredEvent(action, static_cast<const ControllerActionEvent *>(parameter));
+		runWiredEvent(action, (const ControllerActionEvent *)parameter);
 		break;
 	case kActionPerformActionList:
 	case kActionEvaluateExpression:
@@ -283,7 +283,7 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 		break;
 	case kActionRestartAtTime:
 		if (_version >= kVersion4_12) {
-			const ControllerRestart *request = static_cast<const ControllerRestart *>(parameter);
+			const ControllerRestart *request = (const ControllerRestart *)parameter;
 			const Fixed previousRate = movie.rate();
 
 			doAction(kActionPlay, (intptr)0);
@@ -297,7 +297,7 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 	case kActionGetIndChapter:
 		if (_version >= kVersion4_12) {
 			// A movie without chapters has none to give
-			ControllerChapter *request = static_cast<ControllerChapter *>(parameter);
+			ControllerChapter *request = (ControllerChapter *)parameter;
 			request->start = -1;
 			request->name[0] = 0;
 
@@ -315,17 +315,17 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 	case kActionGetMovieActive:
 		// The movie is active while the controller is in front and not suspended
 		if (_version >= kVersion5_02)
-			*static_cast<byte *>(parameter) = _active && !_suspended;
+			*(byte *)parameter = _active && !_suspended;
 
 		break;
 	case kActionLinkToURL:
 		if (parameter)
-			linkToURL(*static_cast<const Common::String *>(parameter));
+			linkToURL(*(const Common::String *)parameter);
 
 		break;
 	case kActionLinkToURLExtended:
 		if (_version >= kVersion4_12 && parameter)
-			linkToURLExtended(*static_cast<const ControllerLinkExtended *>(parameter));
+			linkToURLExtended(*(const ControllerLinkExtended *)parameter);
 
 		break;
 	case kActionAdjustCursor:
@@ -376,12 +376,12 @@ void StandardController::runWiredRequest(int16 action, void *parameter) {
 	WiredActionList list;
 
 	if (action == kActionPerformActionList) {
-		const ControllerPerformActionList *request = static_cast<const ControllerPerformActionList *>(parameter);
+		const ControllerPerformActionList *request = (const ControllerPerformActionList *)parameter;
 		list.container = request->container;
 		list.parent = request->actionList;
 		engine->runActions(list, WiredTarget(), nullptr);
 	} else if (action == kActionEvaluateExpressionWithType) {
-		const ControllerEvaluateTyped *request = static_cast<const ControllerEvaluateTyped *>(parameter);
+		const ControllerEvaluateTyped *request = (const ControllerEvaluateTyped *)parameter;
 		list.container = request->container;
 		if (list.container) {
 			WiredValue value;
@@ -393,12 +393,12 @@ void StandardController::runWiredRequest(int16 action, void *parameter) {
 				*request->outText = value.text;
 		}
 	} else if (action == kActionEvaluateExpression) {
-		const ControllerEvaluateExpression *request = static_cast<const ControllerEvaluateExpression *>(parameter);
+		const ControllerEvaluateExpression *request = (const ControllerEvaluateExpression *)parameter;
 		list.container = request->container;
 		if (list.container && request->outValue)
 			context.evaluate(list, request->expression, *request->outValue);
 	} else {
-		const ControllerFetchParameter *request = static_cast<const ControllerFetchParameter *>(parameter);
+		const ControllerFetchParameter *request = (const ControllerFetchParameter *)parameter;
 		list.container = request->container;
 		list.parent = request->parentAtom;
 		if (!list.container || !request->outValue)
@@ -408,25 +408,25 @@ void StandardController::runWiredRequest(int16 action, void *parameter) {
 		const uint index = (uint)request->parameterId;
 		switch (request->valueType) {
 		case 1:
-			parameters.readByte(index, *static_cast<byte *>(request->outValue), request->rules);
+			parameters.readByte(index, *(byte *)request->outValue, request->rules);
 			break;
 		case 2:
-			parameters.readShort(index, *static_cast<int16 *>(request->outValue), request->rules);
+			parameters.readShort(index, *(int16 *)request->outValue, request->rules);
 			break;
 		case 3:
-			parameters.readLong(index, *static_cast<int32 *>(request->outValue), request->rules);
+			parameters.readLong(index, *(int32 *)request->outValue, request->rules);
 			break;
 		case 7:
-			parameters.readPascalString(index, static_cast<byte *>(request->outValue));
+			parameters.readPascalString(index, (byte *)request->outValue);
 			break;
 		case 8:
-			parameters.readFloat(index, *static_cast<float *>(request->outValue), request->rules);
+			parameters.readFloat(index, *(float *)request->outValue, request->rules);
 			break;
 		case 12:
-			parameters.readFixed(index, *static_cast<Fixed *>(request->outValue), request->rules);
+			parameters.readFixed(index, *(Fixed *)request->outValue, request->rules);
 			break;
 		case 13:
-			parameters.readFixed88(index, *static_cast<int32 *>(request->outValue), request->rules);
+			parameters.readFixed88(index, *(int32 *)request->outValue, request->rules);
 			break;
 		default:
 			break;

@@ -29,7 +29,6 @@
 #include "common/str.h"
 
 #include "test/video/quicktime/vr_panorama_baseline.h"
-
 #include "video/quicktime/display.h"
 #include "video/quicktime/vr/numerics.h"
 #include "video/quicktime/vr/panorama.h"

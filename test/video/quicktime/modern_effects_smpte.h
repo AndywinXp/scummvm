@@ -78,7 +78,7 @@ private:
 		picture.create(kWidth, kHeight, format);
 		for (int y = 0; y < kHeight; y++) {
 			for (int x = 0; x < kWidth; x++)
-				*static_cast<uint32 *>(picture.getBasePtr(x, y)) = 0xFF000000u | ((uint32)level << 16) | ((uint32)level << 8) | level;
+				*(uint32 *)picture.getBasePtr(x, y) = 0xFF000000u | ((uint32)level << 16) | ((uint32)level << 8) | level;
 		}
 	}
 };
@@ -126,7 +126,7 @@ QuickTime::ComponentResult render(QuickTimeModern::EffectCodec &codec, Context &
 	pixels.clear();
 	for (int y = 0; y < kHeight; y++) {
 		for (int x = 0; x < kWidth; x++)
-			pixels.push_back(*static_cast<const uint32 *>(picture.getBasePtr(x, y)));
+			pixels.push_back(*(const uint32 *)picture.getBasePtr(x, y));
 	}
 
 	picture.free();
@@ -194,7 +194,7 @@ QuickTime::ComponentResult renderThrough(QuickTime::ComponentManager &manager, Q
 	pixels.clear();
 	for (int y = 0; y < kHeight; y++) {
 		for (int x = 0; x < kWidth; x++)
-			pixels.push_back(*static_cast<const uint32 *>(picture.getBasePtr(x, y)));
+			pixels.push_back(*(const uint32 *)picture.getBasePtr(x, y));
 	}
 
 	picture.free();

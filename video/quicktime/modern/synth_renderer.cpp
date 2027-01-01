@@ -203,7 +203,7 @@ SynthRenderer *createSoftwareSynthRenderer(SynthBank *bank, QuickTime::Version v
 	if (!bank || bank->kind() != kBankSsai)
 		return nullptr;
 
-	return new SoftwareSynthRenderer(data.release(), static_cast<SsaiSynthBank *>(bank)->reader(), 44100, version);
+	return new SoftwareSynthRenderer(data.release(), ((SsaiSynthBank *)bank)->reader(), 44100, version);
 }
 
 SsaiSynthBank::SsaiSynthBank(Common::SeekableReadStream *stream, SsaiBank *bank) : _stream(stream), _bank(bank) {

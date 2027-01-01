@@ -223,7 +223,7 @@ ComponentResult TextMediaHandler::doIdleActions() {
 	if (!_pendingEvents.empty()) {
 		const Common::Array<WiredEvent> events = _pendingEvents;
 		if (_wiredSink) {
-			ModernTrack &track = static_cast<ModernTrack &>(host());
+			ModernTrack &track = (ModernTrack &)host();
 			for (uint i = 0; i < events.size(); i++)
 				_wiredSink->deliver(track, kTextWholeTrackObject, events[i]);
 		}

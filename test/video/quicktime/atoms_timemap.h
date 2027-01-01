@@ -21,8 +21,8 @@
 
 #include <cxxtest/TestSuite.h>
 
-#include "video/quicktime/common/timemap.h"
 #include "test/video/quicktime/atoms_builder.h"
+#include "video/quicktime/common/timemap.h"
 
 namespace QuickTimeTimeMapRef {
 

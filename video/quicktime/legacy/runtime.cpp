@@ -72,7 +72,7 @@ QuickTime::CodecFactory codecFactoryOf(QuickTime::OSType format) {
 // The hook of the decompressor rows of the built-in set: the component is a codec adapter that the
 // manager owns.
 QuickTime::ComponentID registerCodec(QuickTime::ComponentManager &manager, const QuickTime::BuiltinComponent &component, void *context) {
-	const LegacyRuntime *runtime = static_cast<const LegacyRuntime *>(context);
+	const LegacyRuntime *runtime = (const LegacyRuntime *)context;
 
 	// Photo-JPEG and the two Indeo modules have components of their own
 	QuickTime::Component *own = QuickTime::createIndeoJpegComponent(component.description.subType, runtime->version());
@@ -100,7 +100,7 @@ QuickTime::ComponentID registerCodec(QuickTime::ComponentManager &manager, const
 // The hook of the movie controller row of the built-in set: the component opens controllers for the
 // movies of the runtime.
 QuickTime::ComponentID registerController(QuickTime::ComponentManager &manager, const QuickTime::BuiltinComponent &component, void *context) {
-	ControllerProxy *proxy = new ControllerProxy(*static_cast<LegacyRuntime *>(context));
+	ControllerProxy *proxy = new ControllerProxy(*(LegacyRuntime *)context);
 	QuickTime::ComponentID id = QuickTime::registerBuiltinComponent(manager, component, proxy, QuickTime::kRegisterOwned);
 	if (!id)
 		delete proxy;
@@ -265,9 +265,9 @@ QuickTime::Movie *LegacyRuntime::openMovie(Common::SeekableReadStream *stream, D
 			track->setSize(trackInfo.width, trackInfo.height);
 			track->setInfo(&trackInfo);
 			if (kind == kPlayerVideo)
-				track->setVideo(static_cast<VideoMedia *>(player));
+				track->setVideo((VideoMedia *)player);
 			else if (kind == kPlayerSound)
-				track->setSound(static_cast<SoundMedia *>(player));
+				track->setSound((SoundMedia *)player);
 
 			movie->addTrack(track);
 			built++;

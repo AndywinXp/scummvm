@@ -31,7 +31,6 @@
 #include "common/memstream.h"
 
 #include "test/video/quicktime/modern_movie_fakes.h"
-
 #include "video/quicktime/common/atoms.h"
 
 namespace QuickTimeModernReferenceTest {
@@ -83,7 +82,7 @@ public:
 		options.dataRefs = &resolver;
 		options.display = QuickTime::DisplayModel::forDepth(32);
 		options.reference = settings;
-		runtime = static_cast<QuickTimeModern::ModernRuntime *>(QuickTime::Runtime::create(version, options));
+		runtime = (QuickTimeModern::ModernRuntime *)QuickTime::Runtime::create(version, options);
 
 		QuickTime::ComponentInfo info;
 		info.name = "Fake media handler";

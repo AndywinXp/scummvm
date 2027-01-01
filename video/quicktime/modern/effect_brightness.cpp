@@ -102,7 +102,7 @@ void adjust32(const Graphics::Surface &source, Graphics::Surface &out, int width
 	uint32 count[3][256];
 	memset(count, 0, sizeof(count));
 	for (int y = 0; y < height; y++) {
-		const byte *pixel = static_cast<const byte *>(source.getBasePtr(0, y));
+		const byte *pixel = (const byte *)source.getBasePtr(0, y);
 		for (int x = 0; x < width; x++, pixel += 4) {
 			count[0][pixel[2]]++;
 			count[1][pixel[1]]++;
@@ -115,8 +115,8 @@ void adjust32(const Graphics::Surface &source, Graphics::Surface &out, int width
 		buildTable(tables[channel], meanLevel(count[channel], 256), (int16)brightness, (int16)contrast, contrast >= 0, 255);
 
 	for (int y = 0; y < height; y++) {
-		const byte *from = static_cast<const byte *>(source.getBasePtr(0, y));
-		byte *to = static_cast<byte *>(out.getBasePtr(0, y));
+		const byte *from = (const byte *)source.getBasePtr(0, y);
+		byte *to = (byte *)out.getBasePtr(0, y);
 		for (int x = 0; x < width; x++) {
 			to[x * 4 + 3] = from[x * 4 + 3];
 			to[x * 4 + 2] = tables[0][from[x * 4 + 2]];
@@ -132,7 +132,7 @@ void adjust16(const Graphics::Surface &source, Graphics::Surface &out, int width
 	uint32 count[3][32];
 	memset(count, 0, sizeof(count));
 	for (int y = 0; y < height; y++) {
-		const uint16 *pixel = static_cast<const uint16 *>(source.getBasePtr(0, y));
+		const uint16 *pixel = (const uint16 *)source.getBasePtr(0, y);
 		for (int x = 0; x < width; x++) {
 			const uint32 reduced = green6 ? (uint32)((pixel[x] & 0x1F) | ((pixel[x] >> 1) & 0x7FE0)) : pixel[x];
 			count[0][(reduced >> 10) & 0x1F]++;
@@ -146,8 +146,8 @@ void adjust16(const Graphics::Surface &source, Graphics::Surface &out, int width
 		buildTable(tables[channel], meanLevel(count[channel], 32), (int16)brightness, (int16)contrast, contrast >= 0, 31);
 
 	for (int y = 0; y < height; y++) {
-		const uint16 *from = static_cast<const uint16 *>(source.getBasePtr(0, y));
-		uint16 *to = static_cast<uint16 *>(out.getBasePtr(0, y));
+		const uint16 *from = (const uint16 *)source.getBasePtr(0, y);
+		uint16 *to = (uint16 *)out.getBasePtr(0, y);
 		for (int x = 0; x < width; x++) {
 			const uint32 reduced = green6 ? (uint32)((from[x] & 0x1F) | ((from[x] >> 1) & 0x7FE0)) : from[x];
 			const uint32 red = tables[0][(reduced >> 10) & 0x1F];

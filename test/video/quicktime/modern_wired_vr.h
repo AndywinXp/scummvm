@@ -25,8 +25,8 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/events.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_wired_builder.h"
 #include "test/video/quicktime/vr_player_support.h"
 #include "video/quicktime/modern/wired_vr.h"

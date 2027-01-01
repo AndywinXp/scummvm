@@ -309,7 +309,7 @@ CodecShim::~CodecShim() {
 }
 
 CodecShim::Instance *CodecShim::instanceOf(ComponentInstance *instance) const {
-	return static_cast<Instance *>(storage(instance));
+	return (Instance *)storage(instance);
 }
 
 ComponentResult CodecShim::open(ComponentInstance *instance) {
@@ -343,13 +343,13 @@ namespace {
 QtCodec *entryWriterOf(OutputRule rule, const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version) {
 	switch (rule) {
 	case kRuleFlic:
-		return static_cast<QtCodec *>(createFlicCodec(profile, width, height, depth, version));
+		return (QtCodec *)createFlicCodec(profile, width, height, depth, version);
 	case kRuleYuv2:
-		return static_cast<QtCodec *>(createYuv2Codec(profile, width, height, depth, version));
+		return (QtCodec *)createYuv2Codec(profile, width, height, depth, version);
 	case kRuleSvq1:
-		return static_cast<QtCodec *>(createSvq1Codec(profile, width, height, depth, version));
+		return (QtCodec *)createSvq1Codec(profile, width, height, depth, version);
 	case kRuleH263:
-		return static_cast<QtCodec *>(createH263Codec(profile, width, height, depth, version));
+		return (QtCodec *)createH263Codec(profile, width, height, depth, version);
 	default:
 		return nullptr;
 	}
@@ -433,8 +433,8 @@ void convertBand(OutputRule rule, const Graphics::Surface &image, Graphics::Surf
 	const uint destinationBytes = destination.format.bytesPerPixel;
 
 	for (int y = top; y < bottom; y++) {
-		const byte *in = static_cast<const byte *>(image.getBasePtr(0, y));
-		byte *out = static_cast<byte *>(destination.getBasePtr(0, y));
+		const byte *in = (const byte *)image.getBasePtr(0, y);
+		byte *out = (byte *)destination.getBasePtr(0, y);
 
 		for (int x = 0; x < width; x++, in += sourceBytes, out += destinationBytes) {
 			const uint32 pixel = pixelWordAt(in, sourceBytes);

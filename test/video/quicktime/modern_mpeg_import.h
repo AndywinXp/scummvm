@@ -24,13 +24,12 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/memstream.h"
-
-#include "video/quicktime/modern/errors.h"
-#include "video/quicktime/modern/mpeg_import.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_files.h"
 #include "test/video/quicktime/mpeg_support.h"
+#include "video/quicktime/modern/errors.h"
+#include "video/quicktime/modern/mpeg_import.h"
 
 // The importer of MPEG-1 streams of QuickTime 5.02: the movie that it makes of a system stream, a
 // video stream or an audio stream. The expected values of the streams that the test puts together

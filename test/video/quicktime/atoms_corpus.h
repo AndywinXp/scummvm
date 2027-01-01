@@ -29,8 +29,8 @@
 
 #include "common/formats/quicktime.h"
 #include "common/memstream.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_files.h"
 #include "video/quicktime/common/atoms.h"
 
@@ -262,7 +262,7 @@ private:
 		if (table.descriptions.size() == ref.sampleDescs.size()) {
 			for (uint i = 0; i < table.descriptions.size(); i++) {
 				const QuickTime::SampleDescription &d = table.descriptions[i];
-				const Description *r = static_cast<const Description *>(ref.sampleDescs[i]);
+				const Description *r = (const Description *)ref.sampleDescs[i];
 				if (!r)
 					continue;
 

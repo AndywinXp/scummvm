@@ -23,8 +23,8 @@
 #define VIDEO_QUICKTIME_LEGACY_DATA_HANDLER_H
 
 #include "common/array.h"
-#include "common/stream.h"
 #include "common/str.h"
+#include "common/stream.h"
 
 #include "video/quicktime/runtime.h"
 

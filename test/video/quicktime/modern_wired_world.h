@@ -50,7 +50,7 @@ public:
 		options.timeSource = &clock;
 		options.display = QuickTime::DisplayModel::forDepth(32);
 		options.resources = resources;
-		runtime = static_cast<QuickTimeModern::ModernRuntime *>(QuickTime::Runtime::create(version, options));
+		runtime = (QuickTimeModern::ModernRuntime *)QuickTime::Runtime::create(version, options);
 
 		QuickTime::ComponentInfo info;
 		info.name = "Fake media handler";
@@ -64,7 +64,7 @@ public:
 	QuickTimeModern::ModernMovie *open(const Tracks &tracks, uint32 duration = 1200) {
 		files.push_back(Common::SharedPtr<Bytes>(new Bytes(QuickTimeModernMovieTest::Rig::file(tracks, duration))));
 		Common::SeekableReadStream *stream = new Common::MemoryReadStream(files.back()->data(), files.back()->size());
-		QuickTimeModern::ModernMovie *opened = static_cast<QuickTimeModern::ModernMovie *>(runtime->openMovie(stream, DisposeAfterUse::YES));
+		QuickTimeModern::ModernMovie *opened = (QuickTimeModern::ModernMovie *)runtime->openMovie(stream, DisposeAfterUse::YES);
 		if (opened)
 			opened->enableWiredActions(true);
 
@@ -75,7 +75,7 @@ public:
 	QuickTimeModern::ModernMovie *openFile(const Bytes &bytes) {
 		files.push_back(Common::SharedPtr<Bytes>(new Bytes(bytes)));
 		Common::SeekableReadStream *stream = new Common::MemoryReadStream(files.back()->data(), files.back()->size());
-		QuickTimeModern::ModernMovie *opened = static_cast<QuickTimeModern::ModernMovie *>(runtime->openMovie(stream, DisposeAfterUse::YES));
+		QuickTimeModern::ModernMovie *opened = (QuickTimeModern::ModernMovie *)runtime->openMovie(stream, DisposeAfterUse::YES);
 		if (opened)
 			opened->enableWiredActions(true);
 

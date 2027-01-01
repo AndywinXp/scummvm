@@ -28,7 +28,6 @@
 #include "common/memstream.h"
 #include "common/stream.h"
 #include "common/tokenizer.h"
-
 #include "graphics/managed_surface.h"
 
 #include "test/video/quicktime/atoms_files.h"
@@ -206,7 +205,7 @@ public:
 	explicit MovieShower(QuickTime::Version version) : _runtime(nullptr) {
 		_options.timeSource = &_clock;
 		_options.display = QuickTime::DisplayModel::forDepth(16);
-		_runtime = static_cast<QuickTimeModern::ModernRuntime *>(QuickTime::Runtime::create(version, _options));
+		_runtime = (QuickTimeModern::ModernRuntime *)QuickTime::Runtime::create(version, _options);
 	}
 
 	~MovieShower() { delete _runtime; }

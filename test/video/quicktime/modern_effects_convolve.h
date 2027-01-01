@@ -69,7 +69,7 @@ public:
 			_picture.create(kWidth, kHeight, format);
 			for (int y = 0; y < kHeight; y++) {
 				for (int x = 0; x < kWidth; x++)
-					*static_cast<uint32 *>(_picture.getBasePtr(x, y)) = flat ? 0xFF4080C0u : sourcePixel(x, y);
+					*(uint32 *)_picture.getBasePtr(x, y) = flat ? 0xFF4080C0u : sourcePixel(x, y);
 			}
 		}
 
@@ -112,7 +112,7 @@ public:
 		_picture.free();
 	}
 
-	uint32 pixel(int x, int y) const { return *static_cast<const uint32 *>(_picture.getBasePtr(x, y)); }
+	uint32 pixel(int x, int y) const { return *(const uint32 *)_picture.getBasePtr(x, y); }
 
 	QuickTime::ComponentResult result;
 

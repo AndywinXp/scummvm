@@ -46,7 +46,7 @@ public:
 		_picture.create(4, 1, format);
 		const byte alphas[4] = {0, 64, 128, 255};
 		for (int x = 0; x < 4; x++) {
-			byte *pixel = static_cast<byte *>(_picture.getBasePtr(x, 0));
+			byte *pixel = (byte *)_picture.getBasePtr(x, 0);
 			pixel[0] = 0x11;
 			pixel[1] = 0x22;
 			pixel[2] = 0x33;
@@ -113,7 +113,7 @@ Common::Array<byte> alphasAfter(Context &context, const Common::Array<Bytes> &ex
 
 	Common::Array<byte> alphas;
 	for (int x = 0; x < 4; x++) {
-		const byte *pixel = static_cast<const byte *>(picture.getBasePtr(x, 0));
+		const byte *pixel = (const byte *)picture.getBasePtr(x, 0);
 		alphas.push_back(pixel[3]);
 		if (result == QuickTime::kNoErr && (pixel[0] != 0x11 || pixel[1] != 0x22 || pixel[2] != 0x33))
 			alphas.push_back(0xEE); // a colour byte that was touched

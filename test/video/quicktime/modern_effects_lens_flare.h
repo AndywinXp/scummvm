@@ -48,7 +48,7 @@ public:
 		_picture.create(kSize, kSize, format);
 		for (int y = 0; y < kSize; y++) {
 			for (int x = 0; x < kSize; x++) {
-				byte *pixel = static_cast<byte *>(_picture.getBasePtr(x, y));
+				byte *pixel = (byte *)_picture.getBasePtr(x, y);
 				pixel[0] = blue;
 				pixel[1] = green;
 				pixel[2] = red;
@@ -146,7 +146,7 @@ public:
 	}
 
 	// The channels of a pixel: blue, green, red
-	const byte *pixel(int x, int y) const { return static_cast<const byte *>(_picture.getBasePtr(x, y)); }
+	const byte *pixel(int x, int y) const { return (const byte *)_picture.getBasePtr(x, y); }
 
 private:
 	Graphics::Surface _picture;

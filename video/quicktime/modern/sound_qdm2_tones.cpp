@@ -47,7 +47,7 @@ int32 qdm2FftAddNoiseSpectrum(Qdm2Decoder *decoder, int32 groupIndex, float *sam
 	if (groupIndex % 2 == 0) {
 		if (decoder->outputChannels == decoder->codedChannels) {
 			for (channel = 0; channel < decoder->codedChannels; ++channel) {
-				qdm2SynthesizeNoise(decoder, channel, decoder->bandLevels[channel][band], NULL, samplesIm + 256 * channel, samplesRe + 256 * channel);
+				qdm2SynthesizeNoise(decoder, channel, decoder->bandLevels[channel][band], nullptr, samplesIm + 256 * channel, samplesRe + 256 * channel);
 				result = decoder->codedChannels;
 			}
 		} else {
@@ -459,7 +459,7 @@ void qdm2DecodeFftPacketList(Qdm2Decoder *decoder, Qdm2SubPacketNode *list) {
 		node = node->next;
 	}
 
-	previousLimit = NULL;
+	previousLimit = nullptr;
 
 	for (index = 0; index < 5; ++index) {
 		if (decoder->fftCoefficientFirst[index] >= 0) {

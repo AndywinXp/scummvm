@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_clock_support.h"
 #include "test/video/quicktime/modern_sound_support.h"
 

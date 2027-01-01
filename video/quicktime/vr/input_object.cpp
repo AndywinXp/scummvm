@@ -24,6 +24,7 @@
 #pragma STDC FP_CONTRACT OFF
 
 #include "video/quicktime/vr/input.h"
+
 #include "video/quicktime/vr/numerics.h"
 
 namespace QuickTimeVr {

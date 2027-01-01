@@ -338,7 +338,7 @@ public:
 		_options.dropLateFrames = dropLateFrames;
 		_options.taskBudgetMs = taskBudgetMs;
 		_options.display = QuickTime::DisplayModel::forDepth(depth);
-		_runtime = static_cast<QuickTimeModern::ModernRuntime *>(QuickTime::Runtime::create(version, _options));
+		_runtime = (QuickTimeModern::ModernRuntime *)QuickTime::Runtime::create(version, _options);
 
 		QuickTime::ComponentInfo info;
 		info.name = "Fake media handler";
@@ -384,7 +384,7 @@ public:
 	QuickTimeModern::ModernMovie *openFile(const Bytes &bytes) {
 		_files.push_back(Common::SharedPtr<Bytes>(new Bytes(bytes)));
 		Common::SeekableReadStream *stream = new Common::MemoryReadStream(_files.back()->data(), _files.back()->size());
-		return static_cast<QuickTimeModern::ModernMovie *>(_runtime->openMovie(stream, DisposeAfterUse::YES));
+		return (QuickTimeModern::ModernMovie *)_runtime->openMovie(stream, DisposeAfterUse::YES);
 	}
 
 	QuickTimeModern::ModernMovie *openOne(uint32 duration = 1200) {

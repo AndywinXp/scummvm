@@ -77,7 +77,7 @@ TimeValue trackOffset(const ModernTrack &track) {
 
 ComponentResult TextMediaHandler::findText(const Common::Array<byte> &text, int32 flags, TimeValue startTime, TimeValue &foundTime, int32 &foundOffset) {
 	const Version version = host().version();
-	ModernTrack &track = static_cast<ModernTrack &>(host());
+	ModernTrack &track = (ModernTrack &)host();
 	const bool backwards = (flags & kSearchBackwards) != 0;
 
 	int32 initialOffset = 0;

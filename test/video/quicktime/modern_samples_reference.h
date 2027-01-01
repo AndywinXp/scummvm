@@ -31,6 +31,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_media_reference_support.h"
 
 class QuickTimeModernSamplesReferenceTestSuite : public CxxTest::TestSuite {

@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/str.h"
+
 #include "test/video/quicktime/legacy_sound_vectors.h"
 #include "video/quicktime/legacy/sound_convert.h"
 

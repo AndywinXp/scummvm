@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_text_support.h"
 
 // The font that a text has when its description names one: the name if the fonts have it, and from

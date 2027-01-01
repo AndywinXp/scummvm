@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_movie_fakes.h"
 #include "video/quicktime/modern/wired.h"
 

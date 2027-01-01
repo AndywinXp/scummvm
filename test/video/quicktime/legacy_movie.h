@@ -22,7 +22,6 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/video/quicktime/legacy_movie_fakes.h"
-
 #include "video/quicktime/legacy/errors.h"
 
 // The movie model against players that write down the calls they get. Every expected sequence is
@@ -248,7 +247,7 @@ public:
 		SlowClock clock;
 		QuickTime::Options options;
 		options.timeSource = &clock;
-		QuickTimeLegacy::LegacyRuntime *runtime = static_cast<QuickTimeLegacy::LegacyRuntime *>(QuickTime::Runtime::create(QuickTime::kVersion2_12, options));
+		QuickTimeLegacy::LegacyRuntime *runtime = (QuickTimeLegacy::LegacyRuntime *)QuickTime::Runtime::create(QuickTime::kVersion2_12, options);
 		Common::SharedPtr<QuickTime::MovieInfo> info(new QuickTime::MovieInfo());
 		info->timeScale = 600;
 		info->duration = 2400;
@@ -818,7 +817,7 @@ public:
 			QuickTime::Options options;
 			options.timeSource = &clock;
 			QuickTimeLegacy::LegacyRuntime *runtime =
-				static_cast<QuickTimeLegacy::LegacyRuntime *>(QuickTime::Runtime::create(QuickTime::kVersion2_12, options));
+				(QuickTimeLegacy::LegacyRuntime *)QuickTime::Runtime::create(QuickTime::kVersion2_12, options);
 			Common::SharedPtr<QuickTime::MovieInfo> info(new QuickTime::MovieInfo());
 			QuickTimeLegacy::LegacyMovie *movie = new QuickTimeLegacy::LegacyMovie(*runtime, nullptr, DisposeAfterUse::NO, info);
 			QuickTime::Matrix identity;

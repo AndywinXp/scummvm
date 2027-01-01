@@ -33,7 +33,6 @@
 
 #include "test/video/quicktime/vr_legacy_movies.h"
 #include "test/video/quicktime/vr_legacy_support.h"
-
 #include "video/quicktime/vr/legacy.h"
 #include "video/quicktime/vr/legacy_object.h"
 

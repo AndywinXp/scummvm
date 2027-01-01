@@ -60,8 +60,8 @@ struct BitStream {
 
 	// takes the top bit without asking whether it is the marker: the end of the buffer reads as a
 	// one
-	unsigned shiftBit() {
-		const unsigned bit = bits >> 7;
+	uint shiftBit() {
+		const uint bit = bits >> 7;
 		bits = (byte)(bits << 1);
 		return bit;
 	}
@@ -69,14 +69,14 @@ struct BitStream {
 	// loads the next byte behind a bit that was taken as a one: the marker takes its place and the
 	// first data bit of the byte is dropped
 	void reload() {
-		const unsigned value = *data++;
+		const uint value = *data++;
 		bits = (byte)((value << 1) | 1);
 	}
 
-	unsigned readBit() {
-		unsigned bit = shiftBit();
+	uint readBit() {
+		uint bit = shiftBit();
 		if (bit && bits == 0) {
-			const unsigned value = *data++;
+			const uint value = *data++;
 			bits = (byte)((value << 1) | 1);
 			bit = value >> 7;
 		}
@@ -144,10 +144,10 @@ private:
 		bool trapped;           // the data holds a code that has no meaning
 	};
 
-	bool decodeLeaf(unsigned columnNode, unsigned rowNode, bool hasMotion, uint32 motion);
+	bool decodeLeaf(uint columnNode, uint rowNode, bool hasMotion, uint32 motion);
 	bool decodeBlocks(Cell &c);
 	bool blockLines(Cell &c, int firstLine, bool checkFirst, const byte *base, uint32 left, uint32 right);
-	bool blockEscape(Cell &c, int line, unsigned code, const byte *base, uint32 left, uint32 right);
+	bool blockEscape(Cell &c, int line, uint code, const byte *base, uint32 left, uint32 right);
 	void codedLine(Cell &c, int line, const byte **base, uint32 &left, uint32 &right);
 	void fillLines(Cell &c, int from, int to, uint32 left, uint32 right);
 	bool solidBlock(Cell &c);
@@ -157,7 +157,7 @@ private:
 	void markSolid(Cell &c);
 	void markCell(const Cell &c, int32 rows);
 	void loadPredictor(const Cell &c, uint32 &left, uint32 &right);
-	void filterLineAbove(const Cell &c, unsigned table);
+	void filterLineAbove(const Cell &c, uint table);
 
 	static int blockUnits(const Cell &c) { return c.family == kBlocks8x8 ? 2 : 1; }
 	static byte *rowOf(const Cell &c, int row) { return c.dst + kRow * row; }
@@ -326,7 +326,7 @@ void Indeo3PlaneDecoder::codedLine(Cell &c, int line, const byte **base, uint32 
 		if (c.inter) {
 			byte *rowA = rowOf(c, 2 * line);
 			byte *rowB = rowOf(c, 2 * line + 1);
-			unsigned leftCode = code[0];
+			uint leftCode = code[0];
 			const uint32 deltaRight = auxSecondary[leftCode];
 			uint32 b = load32(rowB + 4) + deltaRight;
 			uint32 a = deltaRight + load32(rowA + 4);
@@ -343,7 +343,7 @@ void Indeo3PlaneDecoder::codedLine(Cell &c, int line, const byte **base, uint32 
 			store32(rowA, load32(rowA) + deltaLeft);
 			store32(rowB, load32(rowB) + deltaLeft);
 		} else {
-			unsigned leftCode = code[0];
+			uint leftCode = code[0];
 			uint32 r = right + auxSecondary[leftCode];
 			dyad = (int32)r < 0;
 			if (dyad) {
@@ -425,7 +425,7 @@ void Indeo3PlaneDecoder::fillLines(Cell &c, int from, int to, uint32 left, uint3
 // past the end of the row: a stream that does that has no meaning.
 bool Indeo3PlaneDecoder::solidBlock(Cell &c) {
 	BitStream &s = _bits;
-	unsigned value = s.data[1];
+	uint value = s.data[1];
 	if (c.family == kBlocks8x8) {
 		c.pairPending = !c.pairPending;
 		if (value >= 0x80) {
@@ -475,7 +475,7 @@ bool Indeo3PlaneDecoder::solidBlock(Cell &c) {
 bool Indeo3PlaneDecoder::runBlocks(Cell &c) {
 	BitStream &s = _bits;
 	int8 count = (int8)s.data[1];
-	const unsigned klass = kIndeo3RunClass[(byte)count] >> 2;
+	const uint klass = kIndeo3RunClass[(byte)count] >> 2;
 	s.data += 2;
 	if (klass == 0 || klass == 3) {
 		c.trapped = true;
@@ -538,7 +538,7 @@ bool Indeo3PlaneDecoder::runBlocks(Cell &c) {
 // when the cell is complete or the data is not valid.
 bool Indeo3PlaneDecoder::blockLines(Cell &c, int firstLine, bool checkFirst, const byte *base, uint32 left, uint32 right) {
 	for (int line = firstLine; line < 4; line++) {
-		const unsigned code = base[line];
+		const uint code = base[line];
 		if (code >= 0xF8 && (line != firstLine || checkFirst))
 			return blockEscape(c, line, code, base, left, right);
 
@@ -549,7 +549,7 @@ bool Indeo3PlaneDecoder::blockLines(Cell &c, int firstLine, bool checkFirst, con
 	return nextBlock(c);
 }
 
-bool Indeo3PlaneDecoder::blockEscape(Cell &c, int line, unsigned code, const byte *base, uint32 left, uint32 right) {
+bool Indeo3PlaneDecoder::blockEscape(Cell &c, int line, uint code, const byte *base, uint32 left, uint32 right) {
 	BitStream &s = _bits;
 	if (line == 0 && code == 0xF8) {
 		s.data = base;
@@ -624,7 +624,7 @@ bool Indeo3PlaneDecoder::decodeBlocks(Cell &c) {
 
 // The line above a cell, translated before the cell uses it: the cells whose table number has bit 3
 // set ask for it
-void Indeo3PlaneDecoder::filterLineAbove(const Cell &c, unsigned table) {
+void Indeo3PlaneDecoder::filterLineAbove(const Cell &c, uint table) {
 	byte *above = c.dst - kRow;
 	const byte *filter = kIndeo3BorderFilter + ((table & 7) << 7);
 	for (int x = 4 * c.width - 1; x >= 0; x--)
@@ -651,7 +651,7 @@ bool Indeo3PlaneDecoder::insideArena(const IndeoStrip &strip, const byte *p, int
 }
 
 // `motion` is the offset in the plane of the vector of the cell, when it has one.
-bool Indeo3PlaneDecoder::decodeLeaf(unsigned columnNode, unsigned rowNode, bool hasMotion, uint32 motion) {
+bool Indeo3PlaneDecoder::decodeLeaf(uint columnNode, uint rowNode, bool hasMotion, uint32 motion) {
 	const uint stripIndex = _geometry.columnStrip[columnNode];
 	if (stripIndex >= _strips.count())
 		return false;
@@ -752,9 +752,9 @@ bool Indeo3PlaneDecoder::decodeLeaf(unsigned columnNode, unsigned rowNode, bool 
 
 	// a cell with data: the byte of the descriptor holds the mode (high nibble) and the number of
 	// the delta table (low nibble)
-	const unsigned descriptor = *s.data++;
-	const unsigned mode = descriptor >> 4;
-	const unsigned table = descriptor & 0xF;
+	const uint descriptor = *s.data++;
+	const uint mode = descriptor >> 4;
+	const uint table = descriptor & 0xF;
 	const Indeo3Planes::DeltaTable *codebookTable = _owner._codebook + table;
 	const Indeo3Planes::DeltaTable *frameTable = &_owner._frameTables[table];
 	switch (mode) {
@@ -860,8 +860,8 @@ bool Indeo3PlaneDecoder::decode(const byte *stream, const byte *end) {
 
 	uint32 path = 1; // the splits that are open: two bits each, 2 is a split of the rows and 0 one of the columns, with a one under the root
 	uint32 treeFlag = 0; // 0 in the tree of the motion vectors, a power of two (the depth) in a tree of cells
-	unsigned columnNode = 1;
-	unsigned rowNode = 1;
+	uint columnNode = 1;
+	uint rowNode = 1;
 	bool hasMotion = false;
 	uint32 motion = 0;
 	bool planeDone = false;

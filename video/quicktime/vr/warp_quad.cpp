@@ -27,6 +27,7 @@
 #endif
 
 #include "video/quicktime/vr/numerics.h"
+
 #include "video/quicktime/vr/warp_quad.h"
 
 namespace QuickTimeVr {

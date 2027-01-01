@@ -25,8 +25,8 @@
 #include "common/array.h"
 #include "common/str.h"
 #include "common/stream.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_files.h"
 #include "test/video/quicktime/modern_sound_script_player.h"
 

@@ -28,6 +28,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_media_support.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/sound.h"

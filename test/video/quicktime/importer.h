@@ -23,16 +23,15 @@
 
 #include "common/memstream.h"
 #include "common/ptr.h"
+#include "test/system/null_osystem.h"
 
+#include "test/video/quicktime/avi_support.h"
 #include "video/quicktime/common/importer.h"
 #include "video/quicktime/legacy/errors.h"
 #include "video/quicktime/legacy/runtime.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/runtime.h"
 #include "video/quicktime/runtime.h"
-
-#include "test/system/null_osystem.h"
-#include "test/video/quicktime/avi_support.h"
 
 namespace QuickTimeImporterTest {
 
@@ -213,7 +212,7 @@ public:
 		options.timeSource = &clock;
 		const Bytes file = QuickTimeAviTest::filled(64, 'Z');
 
-		QuickTimeLegacy::LegacyRuntime *legacy = static_cast<QuickTimeLegacy::LegacyRuntime *>(QuickTime::Runtime::create(QuickTime::kVersion2_12, options));
+		QuickTimeLegacy::LegacyRuntime *legacy = (QuickTimeLegacy::LegacyRuntime *)QuickTime::Runtime::create(QuickTime::kVersion2_12, options);
 		int imported = 0;
 		legacy->importers().add(new FakeImporter('Z', -77, nullptr, &imported));
 		TS_ASSERT(legacy->openMovie(streamOf(file), DisposeAfterUse::YES) == nullptr);
@@ -221,7 +220,7 @@ public:
 		TS_ASSERT_EQUALS(imported, 1);
 		delete legacy;
 
-		QuickTimeModern::ModernRuntime *modern = static_cast<QuickTimeModern::ModernRuntime *>(QuickTime::Runtime::create(QuickTime::kVersion4_12, options));
+		QuickTimeModern::ModernRuntime *modern = (QuickTimeModern::ModernRuntime *)QuickTime::Runtime::create(QuickTime::kVersion4_12, options);
 		modern->importers().add(new FakeImporter('Z', -77, nullptr, &imported));
 		TS_ASSERT(modern->openMovie(streamOf(file), DisposeAfterUse::YES) == nullptr);
 		TS_ASSERT_EQUALS(modern->getMoviesError(), -77);
@@ -246,7 +245,7 @@ public:
 		};
 
 		Common::ScopedPtr<QuickTime::Runtime> runtime(QuickTime::Runtime::create(QuickTime::kVersion4_12, options));
-		static_cast<QuickTimeModern::ModernRuntime *>(runtime.get())->importers().add(new FakeImporter('Z', -77, nullptr, nullptr));
+		((QuickTimeModern::ModernRuntime *)runtime.get())->importers().add(new FakeImporter('Z', -77, nullptr, nullptr));
 		TS_ASSERT(runtime->openMovie(new Counted(file.data(), file.size(), &deleted), DisposeAfterUse::YES) == nullptr);
 		TS_ASSERT_EQUALS(deleted, 1);
 

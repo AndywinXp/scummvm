@@ -20,6 +20,7 @@
  */
 
 #include "video/quicktime/modern/errors.h"
+
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/text.h"
 #include "video/quicktime/modern/track.h"
@@ -68,7 +69,7 @@ public:
 			return kTrackNotInMovie;
 
 		MediaHandler *handler = track->handler();
-		TextMediaHandler *text = handler && handler->mediaType() == kTextMediaType ? static_cast<TextMediaHandler *>(handler) : nullptr;
+		TextMediaHandler *text = handler && handler->mediaType() == kTextMediaType ? (TextMediaHandler *)handler : nullptr;
 
 		switch (operand) {
 		case kOperandTextEditable:

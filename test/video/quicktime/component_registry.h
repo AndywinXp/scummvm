@@ -21,9 +21,8 @@
 
 #include <cxxtest/TestSuite.h>
 
-#include "video/quicktime/component/registry.h"
-
 #include "test/video/quicktime/component_helpers.h"
+#include "video/quicktime/component/registry.h"
 
 namespace QuickTimeTestComponent {
 

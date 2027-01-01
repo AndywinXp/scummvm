@@ -26,8 +26,8 @@
 #include "common/hashmap.h"
 #include "common/macresman.h"
 #include "common/ptr.h"
-#include "common/stream.h"
 #include "common/str.h"
+#include "common/stream.h"
 
 #include "video/quicktime/common/atom_container.h"
 

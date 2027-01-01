@@ -264,7 +264,7 @@ int32 qdm2BuildHuffmanTables(Qdm2HuffmanBuildNode **trees, Qdm2VlcNode *decodeTa
 
 	failed = 0;
 	for (tree = 0; tree < kQdm2HuffmanTreeCount; ++tree) {
-		trees[tree] = static_cast<Qdm2HuffmanBuildNode *>(malloc(sizeof(Qdm2HuffmanBuildNode) * kQdm2HuffmanNodeCount));
+		trees[tree] = (Qdm2HuffmanBuildNode *)malloc(sizeof(Qdm2HuffmanBuildNode) * kQdm2HuffmanNodeCount);
 		if (!trees[tree])
 			failed = -1;
 	}

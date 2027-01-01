@@ -91,7 +91,7 @@ private:
 		if (!handler || handler->mediaType() != kMusicMediaType)
 			return kNoMediaHandler;
 
-		return static_cast<MusicMediaHandler *>(handler)->tunePlayerFor(sampleDescription, player);
+		return ((MusicMediaHandler *)handler)->tunePlayerFor(sampleDescription, player);
 	}
 
 	ComponentResult playNote(WiredContext &context, const WiredActionList &actions, WiredAtom action, ModernTrack &track) {

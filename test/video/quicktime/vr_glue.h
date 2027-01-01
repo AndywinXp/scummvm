@@ -585,7 +585,7 @@ public:
 			const Graphics::Surface *zoomed = QuickTimeVrGlueTest::show(rig, movie);
 			TS_ASSERT_EQUALS(image->matrix().m[0][0], 0x20000);
 
-			QuickTimeModern::ModernMovie *modern = static_cast<QuickTimeModern::ModernMovie *>(movie);
+			QuickTimeModern::ModernMovie *modern = (QuickTimeModern::ModernMovie *)movie;
 			const uint32 imageId = player->node()->object.imageTrackId;
 			TS_ASSERT(modern->trackById(imageId)->clip() != nullptr);
 

@@ -20,6 +20,7 @@
  */
 
 #include "video/quicktime/modern/errors.h"
+
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/movie_media.h"
 #include "video/quicktime/modern/runtime.h"
@@ -56,7 +57,7 @@ public:
 		if (!handler)
 			return kNoMediaHandler;
 
-		MovieMediaHandler &movies = *static_cast<MovieMediaHandler *>(handler);
+		MovieMediaHandler &movies = *(MovieMediaHandler *)handler;
 		int32 id = 0;
 
 		WiredParameters parameters(context, actions, action);

@@ -21,10 +21,9 @@
 
 #include <cxxtest/TestSuite.h>
 
+#include "test/video/quicktime/modern_timebase_support.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/timebase.h"
-
-#include "test/video/quicktime/modern_timebase_support.h"
 
 // The callbacks of the time bases of the modern engine, one fact at a time. The numbers are worked
 // out by hand; the answers of the original QuickTime engine to the same calls are checked in
@@ -237,7 +236,7 @@ public:
 		using namespace QuickTimeModernTimeBaseTest;
 		struct Periodic {
 			static void proc(QuickTimeModern::CallBack *callback, void *refCon) {
-				Periodic *self = static_cast<Periodic *>(refCon);
+				Periodic *self = (Periodic *)refCon;
 				self->log.add(1, self->base->getTime64(0));
 				self->next += 20000;
 				if (self->next <= 100000)
@@ -489,12 +488,12 @@ public:
 		using namespace QuickTimeModernTimeBaseTest;
 		struct Suicide {
 			static void disposeCallBack(QuickTimeModern::CallBack *callback, void *refCon) {
-				static_cast<Suicide *>(refCon)->ran++;
+				((Suicide *)refCon)->ran++;
 				callback->timeBase().disposeCallBack(callback);
 			}
 
 			static void disposeTimeBase(QuickTimeModern::CallBack *callback, void *refCon) {
-				Suicide *self = static_cast<Suicide *>(refCon);
+				Suicide *self = (Suicide *)refCon;
 				self->ran++;
 				self->fixture->set().dispose(&callback->timeBase());
 			}

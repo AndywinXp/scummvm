@@ -27,8 +27,8 @@
 #include "common/md5.h"
 #include "common/memstream.h"
 #include "common/str.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/legacy_sound_host.h"
 
 // getenv is poisoned by common/forbidden.h unless it was first included here
@@ -67,7 +67,7 @@ class QuickTimeLegacySoundSequenceTestSuite : public CxxTest::TestSuite {
 				_stretches.push_back(Words());
 				_open = true;
 			}
-			_stretches.back().push_back(Common::String::format("%u:%08x", size, fnv(static_cast<const byte *>(data), size)));
+			_stretches.back().push_back(Common::String::format("%u:%08x", size, fnv((const byte *)data, size)));
 			return size;
 		}
 

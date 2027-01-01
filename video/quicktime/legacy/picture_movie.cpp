@@ -20,6 +20,7 @@
  */
 
 #include "video/quicktime/legacy/errors.h"
+
 #include "video/quicktime/legacy/movie.h"
 #include "video/quicktime/legacy/picture.h"
 #include "video/quicktime/legacy/picture_decode.h"
@@ -61,7 +62,7 @@ void packRows(const Graphics::Surface &image, uint16 width, uint16 height, uint1
 
 	for (uint16 y = 0; y < height; y++) {
 		byte *row = out + (uint32)y * rowBytes;
-		const byte *source = static_cast<const byte *>(image.getBasePtr(0, y));
+		const byte *source = (const byte *)image.getBasePtr(0, y);
 		for (uint16 x = 0; x < width; x++) {
 			switch (bits) {
 			case 16: {

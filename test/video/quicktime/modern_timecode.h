@@ -452,8 +452,7 @@ private:
 		if (!runtime)
 			return;
 
-		QuickTimeModern::ModernMovie *movie = static_cast<QuickTimeModern::ModernMovie *>(
-			runtime->openMovie(new Common::MemoryReadStream(file.data(), file.size()), DisposeAfterUse::YES));
+		QuickTimeModern::ModernMovie *movie = (QuickTimeModern::ModernMovie *)runtime->openMovie(new Common::MemoryReadStream(file.data(), file.size()), DisposeAfterUse::YES);
 		TS_ASSERT(movie);
 		if (!movie)
 			return;

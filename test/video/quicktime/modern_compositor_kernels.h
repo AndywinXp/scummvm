@@ -28,7 +28,6 @@
 #include "common/str.h"
 #include "common/stream.h"
 #include "common/textconsole.h"
-
 #include "test/system/null_osystem.h"
 
 #include "video/quicktime/modern/indexed_tables.h"
@@ -167,7 +166,7 @@ static void fillSource(const DirectCase &c, byte *data, byte *palette) {
 				p[0] = (byte)(pick < 4 ? (pick == 0 ? 0 : rng.below(256)) : rng.below(256));
 				break;
 			case kSrc16: {
-				unsigned v = ((unsigned)(r >> 3) << 10) | ((unsigned)(g >> 3) << 5) | (unsigned)(b >> 3);
+				uint v = ((uint)(r >> 3) << 10) | ((uint)(g >> 3) << 5) | (uint)(b >> 3);
 				p[0] = (byte)(v >> 8);
 				p[1] = (byte)v;
 				break;

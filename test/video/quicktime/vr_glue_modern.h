@@ -91,7 +91,7 @@ public:
 			// It has the standard controller, which stands for the bar of a movie that plays
 			movie->setControllerVisible(true);
 			TS_ASSERT(movie->controllerVisible());
-			TS_ASSERT(static_cast<QuickTimeModern::ModernMovie *>(movie)->controller() != nullptr);
+			TS_ASSERT(((QuickTimeModern::ModernMovie *)movie)->controller() != nullptr);
 			TS_ASSERT(!movie->controllerRect().isEmpty());
 		}
 	}
@@ -115,7 +115,7 @@ public:
 			TS_ASSERT_EQUALS(player->nodeType(QuickTimeVr::kNodeIdCurrent), QuickTimeVr::kNodeObject);
 
 			// The controller of the movie is the one of the player, not the standard one
-			TS_ASSERT(static_cast<QuickTimeModern::ModernMovie *>(movie)->controller() == nullptr);
+			TS_ASSERT(((QuickTimeModern::ModernMovie *)movie)->controller() == nullptr);
 			TS_ASSERT_EQUALS(movie->box(), Common::Rect(QuickTimeVrGlueTest::kObjectFrameWidth, QuickTimeVrGlueTest::kObjectFrameHeight));
 		}
 	}
@@ -172,7 +172,7 @@ public:
 			if (!movie)
 				return;
 
-			QuickTimeModern::ModernMovie *modern = static_cast<QuickTimeModern::ModernMovie *>(movie);
+			QuickTimeModern::ModernMovie *modern = (QuickTimeModern::ModernMovie *)movie;
 			QuickTimeVr::Player *player = movie->vr();
 			movie->setControllerVisible(true);
 			QuickTimeVrGlueTest::show(rig, movie);

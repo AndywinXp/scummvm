@@ -189,7 +189,7 @@ private:
 			return nullptr;
 		}
 
-		const Description *description(Track *track) const { return static_cast<const Description *>(track->sampleDescs[0]); }
+		const Description *description(Track *track) const { return (const Description *)track->sampleDescs[0]; }
 
 		uint sampleAt(Track *track, uint32 movieTime) const {
 			uint64 mediaTime = (uint64)movieTime * track->timeScale / _timeScale;

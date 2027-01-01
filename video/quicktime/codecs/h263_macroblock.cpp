@@ -20,9 +20,10 @@
  */
 
 #include "video/quicktime/codecs/h263_decoder.h"
-#include "video/quicktime/codecs/h263_idct.h"
 
 #include "common/util.h"
+
+#include "video/quicktime/codecs/h263_idct.h"
 
 namespace QuickTime {
 

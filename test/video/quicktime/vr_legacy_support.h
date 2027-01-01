@@ -36,8 +36,8 @@
 #include "common/str.h"
 #include "common/stream.h"
 #include "common/system.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_files.h"
 
 namespace QuickTimeVrLegacyTest {

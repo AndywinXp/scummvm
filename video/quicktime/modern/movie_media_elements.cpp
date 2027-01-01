@@ -477,7 +477,7 @@ ComponentResult MovieMediaHandler::refreshTimingAndElements(bool notifyMedia) {
 		for (uint i = 0; i < owner->trackCount(); i++) {
 			ModernTrack *track = owner->trackAt(i);
 			if (track->mediaType() == kMovieMediaType && track->handler())
-				static_cast<MovieMediaHandler *>(track->handler())->refreshTiming();
+				((MovieMediaHandler *)track->handler())->refreshTiming();
 		}
 	}
 

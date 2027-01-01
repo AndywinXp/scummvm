@@ -30,8 +30,8 @@
 #include "common/memstream.h"
 #include "common/ptr.h"
 #include "common/util.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_files.h"
 #include "video/quicktime/common/atoms.h"
 #include "video/quicktime/component/modern_manager.h"

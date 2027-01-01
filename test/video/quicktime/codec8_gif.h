@@ -245,7 +245,7 @@ class QuickTimeCodec8GifTest : public CxxTest::TestSuite {
 	static QuickTime::QtCodec *make(uint16 width, uint16 height, uint16 wanted, const Bytes &table, QuickTime::Version version) {
 		const QuickTime::CodecProfile *profile = QuickTime::findBuiltinProfile(MKTAG('g', 'i', 'f', ' '));
 		TS_ASSERT(profile != nullptr);
-		QuickTime::QtCodec *codec = static_cast<QuickTime::QtCodec *>(QuickTime::createGifCodec(*profile, width, height, 8, version));
+		QuickTime::QtCodec *codec = (QuickTime::QtCodec *)QuickTime::createGifCodec(*profile, width, height, 8, version);
 		codec->setDescriptionPalette(table.data(), table.size() / 3);
 		codec->setWantedPixelSize(wanted);
 		return codec;

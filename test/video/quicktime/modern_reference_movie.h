@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_reference_support.h"
 
 // Reference movies and shortcut movies: the header names the places where the movie is.

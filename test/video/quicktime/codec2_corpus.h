@@ -35,8 +35,8 @@
 #include "common/stream.h"
 #include "common/system.h"
 #include "test/system/null_osystem.h"
-
 #include "video/qt_data.h"
+
 #include "video/quicktime/codecs/codec_component.h"
 #include "video/quicktime/component/legacy_manager.h"
 #include "video/quicktime/component/negotiation.h"

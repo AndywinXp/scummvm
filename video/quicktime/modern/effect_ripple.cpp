@@ -508,7 +508,7 @@ void RippleCodec::Ripple::copyFrom(const Graphics::Surface &surface) {
 	const int height = MIN(_height, (int)surface.h);
 	const int pixelBytes = surface.format.bytesPerPixel;
 	for (int y = 0; y < height; y++) {
-		const byte *from = static_cast<const byte *>(surface.getBasePtr(0, y));
+		const byte *from = (const byte *)surface.getBasePtr(0, y);
 		for (int x = 0; x < width; x++)
 			_copy[y * _width + x] = readPixel(from + pixelBytes * x, pixelBytes);
 	}
@@ -520,7 +520,7 @@ void RippleCodec::Ripple::drawAll(Graphics::Surface &surface) const {
 	const int width = MIN(_width, (int)surface.w);
 	const int height = MIN(_height, (int)surface.h);
 	for (int y = 0; y < height; y++) {
-		byte *to = static_cast<byte *>(surface.getBasePtr(0, y));
+		byte *to = (byte *)surface.getBasePtr(0, y);
 		const int32 *table = &_displacement[y * rowInts];
 		for (int x = 0; x < width; x++)
 			writePixel(to + pixelBytes * x, pixelBytes, _copy[table[x]]);
@@ -579,7 +579,7 @@ void RippleCodec::Ripple::drawMasked(Graphics::Surface &surface, const byte *mas
 		if (token == 0)
 			return;
 
-		byte *to = static_cast<byte *>(surface.getBasePtr(0, y));
+		byte *to = (byte *)surface.getBasePtr(0, y);
 		const int32 *table = &_displacement[y * rowInts];
 		int column = 0;
 
@@ -658,7 +658,7 @@ ComponentResult RippleCodec::open(ComponentInstance *instance) {
 }
 
 void RippleCodec::close(ComponentInstance *instance) {
-	delete static_cast<Ripple *>(storage(instance));
+	delete (Ripple *)storage(instance);
 	setStorage(instance, nullptr);
 }
 
@@ -711,7 +711,7 @@ ComponentResult RippleCodec::bandDecompress(ComponentInstance *instance, const I
 	if (width <= 0 || height <= 0)
 		return kNoErr;
 
-	Ripple *ripple = static_cast<Ripple *>(storage(instance));
+	Ripple *ripple = (Ripple *)storage(instance);
 	if (!ripple) {
 		ripple = new Ripple(width, height, _version);
 		setStorage(instance, ripple);
@@ -729,7 +729,7 @@ ComponentResult RippleCodec::bandDecompress(ComponentInstance *instance, const I
 
 // Every point of the picture is a hit; a click also lets a drop fall there
 ComponentResult RippleCodec::hitTestData(ComponentInstance *instance, int x, int y, uint32 hitFlags, bool &hit) {
-	Ripple *ripple = static_cast<Ripple *>(storage(instance));
+	Ripple *ripple = (Ripple *)storage(instance);
 	if (ripple && (hitFlags & 8))
 		ripple->addDrop(x, y);
 

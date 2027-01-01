@@ -23,8 +23,8 @@
 #define VIDEO_QUICKTIME_COMMON_ATOMS_H
 
 #include "common/array.h"
-#include "common/stream.h"
 #include "common/str.h"
+#include "common/stream.h"
 
 #include "video/quicktime/types.h"
 

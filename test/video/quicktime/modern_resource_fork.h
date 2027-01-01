@@ -22,8 +22,8 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
-#include "test/video/quicktime/modern_reference_support.h"
 
+#include "test/video/quicktime/modern_reference_support.h"
 #include "video/quicktime/common/resource_fork.h"
 
 // Movies whose header is a resource of a Macintosh resource fork and whose samples are in the

@@ -25,6 +25,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_movie_fakes.h"
 #include "video/quicktime/common/region.h"
 
@@ -91,7 +92,7 @@ struct Preview {
 	Preview() : ticker(nullptr), movie(nullptr), calls(0), stopAfter(0), previewing(false), firstTime(-1) {}
 
 	static bool callOut(void *refCon) {
-		Preview *self = static_cast<Preview *>(refCon);
+		Preview *self = (Preview *)refCon;
 		if (!self->calls) {
 			self->firstTime = self->movie->getCurrentTime();
 			self->previewing = self->movie->getPreviewMode();

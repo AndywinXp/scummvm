@@ -21,11 +21,10 @@
 
 #include <cxxtest/TestSuite.h>
 
+#include "test/video/quicktime/modern_clock_support.h"
 #include "video/quicktime/component/modern_manager.h"
 #include "video/quicktime/modern/clock.h"
 #include "video/quicktime/modern/timebase.h"
-
-#include "test/video/quicktime/modern_clock_support.h"
 
 // The clocks of the modern engine. The sound clock tests follow an output that reports 4410 frames
 // at 44100 Hz (0.1 s of sound, 100000 microseconds) at a steady pace: ten reports fill one entry of

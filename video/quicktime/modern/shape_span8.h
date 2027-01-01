@@ -23,7 +23,6 @@
 #define VIDEO_QUICKTIME_MODERN_SHAPE_SPAN8_H
 
 #include "common/scummsys.h"
-
 #include "graphics/surface.h"
 
 #include "video/quicktime/modern/shape_raster.h"

@@ -22,6 +22,7 @@
 #pragma STDC FP_CONTRACT OFF
 
 #include "video/quicktime/vr/numerics.h"
+
 #include "video/quicktime/vr/world_loader.h"
 #include "video/quicktime/vr/world_reader.h"
 

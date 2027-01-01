@@ -231,13 +231,13 @@ ComponentResult ComponentManagerBase::call(ComponentInstance *instance, int16 se
 		if (!params)
 			return kBadComponentSelector;
 
-		return component->canDo(*static_cast<const int16 *>(params)) ? 1 : 0;
+		return component->canDo(*(const int16 *)params) ? 1 : 0;
 	case kComponentVersionSelect:
 		return (ComponentResult)entry->info.version;
 	case kComponentRegisterSelect:
 		return component->onRegister(entry->id);
 	case kComponentTargetSelect: {
-		ComponentInstance *target = static_cast<ComponentInstance *>(params);
+		ComponentInstance *target = (ComponentInstance *)params;
 		if (keepsTarget())
 			instance->_target = target;
 

@@ -475,7 +475,7 @@ struct HandlerRig {
 		if (fonts)
 			component.setFontSource(fonts);
 
-		handler = static_cast<QuickTimeModern::TextMediaHandler *>(component.createHandler());
+		handler = (QuickTimeModern::TextMediaHandler *)component.createHandler();
 		handler->initialize(host, host.makeInit());
 		handler->setActive(true);
 	}

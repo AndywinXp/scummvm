@@ -34,6 +34,7 @@
 
 #include "common/fs.h"
 #include "test/system/null_osystem.h"
+
 #include "video/quicktime/resources.h"
 
 // forbidden.h hides getenv unless this header was the first to include it; the file comes from the

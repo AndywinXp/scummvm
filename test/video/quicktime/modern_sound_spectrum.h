@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_sound_support.h"
 #include "video/quicktime/modern/sound.h"
 
@@ -325,7 +326,7 @@ public:
 			QuickTimeModernSoundTest::SoundSpec spec = QuickTimeModernSoundTest::countingSound(88200, 2, 44100, 11025);
 			QuickTimeModernSoundTest::Player player(versions[v]);
 			TS_ASSERT(player.open(QuickTimeModernSoundTest::soundMovie(spec)));
-			SoundMediaHandler *handler = static_cast<SoundMediaHandler *>(player.movie->trackAt(0)->handler());
+			SoundMediaHandler *handler = (SoundMediaHandler *)player.movie->trackAt(0)->handler();
 
 			// there are no bands to start with
 			uint32 frequencies[4] = {300u << 16, 1000u << 16, 4000u << 16, 9000u << 16};
@@ -368,7 +369,7 @@ public:
 		QuickTimeModernSoundTest::SoundSpec spec = QuickTimeModernSoundTest::countingSound(88200, 2, 44100, 11025);
 		QuickTimeModernSoundTest::Player player(QuickTime::kVersion4_12);
 		TS_ASSERT(player.open(QuickTimeModernSoundTest::soundMovie(spec)));
-		SoundMediaHandler *handler = static_cast<SoundMediaHandler *>(player.movie->trackAt(0)->handler());
+		SoundMediaHandler *handler = (SoundMediaHandler *)player.movie->trackAt(0)->handler();
 
 		bool enabled = true;
 		TS_ASSERT_EQUALS(handler->getSoundLevelMeteringEnabled(enabled), 0);
@@ -390,7 +391,7 @@ public:
 		QuickTimeModernSoundTest::SoundSpec spec = QuickTimeModernSoundTest::countingSound(22050, 2, 22050, 5512);
 		QuickTimeModernSoundTest::Player player(QuickTime::kVersion3_0);
 		TS_ASSERT(player.open(QuickTimeModernSoundTest::soundMovie(spec)));
-		SoundMediaHandler *handler = static_cast<SoundMediaHandler *>(player.movie->trackAt(0)->handler());
+		SoundMediaHandler *handler = (SoundMediaHandler *)player.movie->trackAt(0)->handler();
 
 		uint32 frequencies[2] = {300u << 16, 1000u << 16};
 		int16 count = 2;

@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_reference_support.h"
 
 // The matte that a track keeps in its 'clip' atom.

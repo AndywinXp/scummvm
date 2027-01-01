@@ -331,7 +331,7 @@ private:
 	}
 
 	static uint32 getPixel(const Graphics::Surface &surface, int x, int y) {
-		const byte *p = static_cast<const byte *>(surface.getBasePtr(x, y));
+		const byte *p = (const byte *)surface.getBasePtr(x, y);
 		switch (surface.format.bytesPerPixel) {
 		case 1:
 			return *p;
@@ -345,7 +345,7 @@ private:
 	}
 
 	void put(int x, int y, uint32 color) {
-		byte *p = static_cast<byte *>(_window.getBasePtr(x, y));
+		byte *p = (byte *)_window.getBasePtr(x, y);
 		switch (_window.format.bytesPerPixel) {
 		case 1:
 			*p = (byte)color;

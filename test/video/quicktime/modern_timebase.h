@@ -23,10 +23,9 @@
 
 #include "common/ptr.h"
 
+#include "test/video/quicktime/modern_timebase_support.h"
 #include "video/quicktime/component/modern_manager.h"
 #include "video/quicktime/modern/timebase.h"
-
-#include "test/video/quicktime/modern_timebase_support.h"
 
 // The time bases of the modern engine, one fact at a time. The numbers are worked out by hand; the
 // answers of the original QuickTime engine to the same calls are checked in

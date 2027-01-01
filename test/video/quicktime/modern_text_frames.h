@@ -21,11 +21,11 @@
 
 #include <cxxtest/TestSuite.h>
 
-#include "common/hashmap.h"
-#include "common/hash-str.h"
 #include "common/compression/deflate.h"
-
+#include "common/hash-str.h"
+#include "common/hashmap.h"
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_movie_fakes.h"
 #include "test/video/quicktime/modern_text_refs.h"
 #include "video/quicktime/modern/text.h"
@@ -204,7 +204,7 @@ public:
 					if (!surface || mine.width != original.width || mine.height != original.height) {
 						problem = Common::String::format(" size %dx%d (%dx%d)", mine.width, mine.height, original.width, original.height);
 					} else {
-						const QuickTimeModern::TextState &state = static_cast<QuickTimeModern::TextMediaHandler *>(track->handler())->state();
+						const QuickTimeModern::TextState &state = ((QuickTimeModern::TextMediaHandler *)track->handler())->state();
 						Common::Rect rect = track->displayBounds();
 						rect.clip(Common::Rect(mine.width, mine.height));
 						const bool keyed = (state.displayFlags & QuickTimeModern::kTextKeyedText) != 0;

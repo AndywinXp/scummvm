@@ -25,8 +25,8 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/events.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_controller.h"
 #include "test/video/quicktime/modern_controller_click.h"
 #include "video/quicktime/modern/controller_component.h"

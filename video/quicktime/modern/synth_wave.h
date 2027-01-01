@@ -26,7 +26,6 @@
 #include "common/endian.h"
 
 #include "video/quicktime/modern/bank_ssai.h"
-
 #include "video/quicktime/types.h"
 
 namespace QuickTimeModern {

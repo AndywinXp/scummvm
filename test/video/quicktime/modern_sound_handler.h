@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_sound_support.h"
 
 // The sound handler as a movie drives it: movies of sound that are built from samples in memory,
@@ -49,7 +50,7 @@ class QuickTimeModernSoundHandlerTestSuite : public CxxTest::TestSuite {
 	}
 
 	static SoundMediaHandler *handlerOf(Player &player) {
-		return static_cast<SoundMediaHandler *>(player.movie->trackAt(0)->handler());
+		return (SoundMediaHandler *)player.movie->trackAt(0)->handler();
 	}
 
 	static uint silentFrames(const Common::Array<int16> &out, uint from, uint count) {

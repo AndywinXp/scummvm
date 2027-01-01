@@ -25,6 +25,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_wired_world.h"
 #include "video/quicktime/modern/controller.h"
 

@@ -243,7 +243,7 @@ int32 decodeNode(PictureHost &host, PictureNode &node, DecodedImage &image, bool
 
 // A pixel of a decoded direct image as blue, green and red.
 void bgrOf(const Graphics::Surface &surface, int x, int y, byte *out) {
-	const byte *p = static_cast<const byte *>(surface.getBasePtr(x, y));
+	const byte *p = (const byte *)surface.getBasePtr(x, y);
 	uint32 pixel;
 	switch (surface.format.bytesPerPixel) {
 	case 2:
@@ -319,7 +319,7 @@ void writeDirectRows(const Graphics::Surface &image, int width, int height, byte
 void writeIndexedRows(const Graphics::Surface &image, int width, int height, uint bits, byte *out, uint32 stride) {
 	for (int y = 0; y < height; y++) {
 		byte *row = out + (uint32)(height - 1 - y) * stride;
-		const byte *source = static_cast<const byte *>(image.getBasePtr(0, y));
+		const byte *source = (const byte *)image.getBasePtr(0, y);
 		for (int x = 0; x < width; x++) {
 			switch (bits) {
 			case 8:

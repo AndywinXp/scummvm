@@ -529,7 +529,7 @@ ComponentResult MovieMediaHandler::setBassAndTreble(int16 bass, int16 treble) {
 		for (uint i = 0; i < _child->movie->trackCount(); i++) {
 			MediaHandler *handler = _child->movie->trackAt(i)->handler();
 			if (handler && handler->mediaType() == kSoundMediaType)
-				static_cast<SoundMediaHandler *>(handler)->setBassAndTreble(bass, treble);
+				((SoundMediaHandler *)handler)->setBassAndTreble(bass, treble);
 		}
 	}
 
@@ -549,7 +549,7 @@ ComponentResult MovieMediaHandler::setLevelMetering(bool enabled) {
 		for (uint i = 0; i < _child->movie->trackCount(); i++) {
 			MediaHandler *handler = _child->movie->trackAt(i)->handler();
 			if (handler && handler->mediaType() == kSoundMediaType)
-				static_cast<SoundMediaHandler *>(handler)->setSoundLevelMeteringEnabled(enabled);
+				((SoundMediaHandler *)handler)->setSoundLevelMeteringEnabled(enabled);
 		}
 	}
 
@@ -579,7 +579,7 @@ ComponentResult MovieMediaHandler::levelMeterInfo(SoundOutput::LevelMeter &info)
 				continue;
 
 			SoundOutput::LevelMeter track;
-			if (static_cast<SoundMediaHandler *>(handler)->getSoundLevelMeterInfo(track) != kNoErr)
+			if (((SoundMediaHandler *)handler)->getSoundLevelMeterInfo(track) != kNoErr)
 				continue;
 
 			answered++;
@@ -603,7 +603,7 @@ ComponentResult MovieMediaHandler::setEqualizerBands(const Common::Array<uint32>
 		for (uint i = 0; i < _child->movie->trackCount(); i++) {
 			MediaHandler *handler = _child->movie->trackAt(i)->handler();
 			if (handler && handler->mediaType() == kSoundMediaType)
-				static_cast<SoundMediaHandler *>(handler)->setSoundEqualizerBands(frequencies.empty() ? nullptr : frequencies.data(), (int16)frequencies.size());
+				((SoundMediaHandler *)handler)->setSoundEqualizerBands(frequencies.empty() ? nullptr : frequencies.data(), (int16)frequencies.size());
 		}
 	}
 
@@ -633,7 +633,7 @@ ComponentResult MovieMediaHandler::equalizerBandLevels(Common::Array<uint8> &lev
 			continue;
 
 		Common::Array<uint8> trackLevels;
-		if (static_cast<SoundMediaHandler *>(handler)->getSoundEqualizerBandLevels(trackLevels) != kNoErr)
+		if (((SoundMediaHandler *)handler)->getSoundEqualizerBandLevels(trackLevels) != kNoErr)
 			continue;
 
 		for (uint band = 0; band < _bands.size() && band < trackLevels.size(); band++)

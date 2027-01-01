@@ -21,7 +21,6 @@
 
 #include "video/quicktime/modern/video.h"
 
-
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/timebase.h"
 

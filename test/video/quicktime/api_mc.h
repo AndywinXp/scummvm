@@ -25,8 +25,8 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/events.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/legacy_controller.h"
 #include "test/video/quicktime/modern_controller.h"
 #include "video/quicktime/api.h"
@@ -76,8 +76,8 @@ public:
 			const bool legacy = r >= 3;
 			ModernWorld *modern = legacy ? nullptr : new ModernWorld(QuickTimeApiMcTest::kModern[r]);
 			LegacyWorld *old = legacy ? new LegacyWorld(QuickTimeApiMcTest::kLegacy[r - 3]) : nullptr;
-			QuickTime::Runtime &runtime = legacy ? static_cast<QuickTime::Runtime &>(old->runtime()) : static_cast<QuickTime::Runtime &>(modern->runtime());
-			QuickTime::Movie *movie = legacy ? static_cast<QuickTime::Movie *>(&old->movie()) : static_cast<QuickTime::Movie *>(&modern->movie());
+			QuickTime::Runtime &runtime = legacy ? (QuickTime::Runtime &)old->runtime() : (QuickTime::Runtime &)modern->runtime();
+			QuickTime::Movie *movie = legacy ? (QuickTime::Movie *)(&old->movie()) : (QuickTime::Movie *)(&modern->movie());
 			QuickTime::Api &api = runtime.api();
 
 			QuickTime::ComponentInstance *mc = QuickTimeApiMcTest::openController(runtime);
@@ -117,8 +117,8 @@ public:
 			ModernWorld *otherModern = legacy ? nullptr : new ModernWorld(QuickTimeApiMcTest::kModern[r]);
 			LegacyWorld *old = legacy ? new LegacyWorld(QuickTimeApiMcTest::kLegacy[r - 3]) : nullptr;
 			LegacyWorld *otherOld = legacy ? new LegacyWorld(QuickTimeApiMcTest::kLegacy[r - 3]) : nullptr;
-			QuickTime::Runtime &runtime = legacy ? static_cast<QuickTime::Runtime &>(old->runtime()) : static_cast<QuickTime::Runtime &>(modern->runtime());
-			QuickTime::Movie *stranger = legacy ? static_cast<QuickTime::Movie *>(&otherOld->movie()) : static_cast<QuickTime::Movie *>(&otherModern->movie());
+			QuickTime::Runtime &runtime = legacy ? (QuickTime::Runtime &)old->runtime() : (QuickTime::Runtime &)modern->runtime();
+			QuickTime::Movie *stranger = legacy ? (QuickTime::Movie *)(&otherOld->movie()) : (QuickTime::Movie *)(&otherModern->movie());
 			QuickTime::Api &api = runtime.api();
 
 			QuickTime::ComponentInstance *mc = QuickTimeApiMcTest::openController(runtime);
@@ -146,8 +146,8 @@ public:
 			const bool legacy = r >= 3;
 			ModernWorld *modern = legacy ? nullptr : new ModernWorld(QuickTimeApiMcTest::kModern[r]);
 			LegacyWorld *old = legacy ? new LegacyWorld(QuickTimeApiMcTest::kLegacy[r - 3]) : nullptr;
-			QuickTime::Runtime &runtime = legacy ? static_cast<QuickTime::Runtime &>(old->runtime()) : static_cast<QuickTime::Runtime &>(modern->runtime());
-			QuickTime::Movie *movie = legacy ? static_cast<QuickTime::Movie *>(&old->movie()) : static_cast<QuickTime::Movie *>(&modern->movie());
+			QuickTime::Runtime &runtime = legacy ? (QuickTime::Runtime &)old->runtime() : (QuickTime::Runtime &)modern->runtime();
+			QuickTime::Movie *movie = legacy ? (QuickTime::Movie *)(&old->movie()) : (QuickTime::Movie *)(&modern->movie());
 			QuickTime::Api &api = runtime.api();
 
 			QuickTime::ComponentInstance *mc = QuickTimeApiMcTest::openController(runtime);
@@ -272,8 +272,8 @@ public:
 			const bool legacy = r >= 3;
 			ModernWorld *modern = legacy ? nullptr : new ModernWorld(QuickTimeApiMcTest::kModern[r]);
 			LegacyWorld *old = legacy ? new LegacyWorld(QuickTimeApiMcTest::kLegacy[r - 3]) : nullptr;
-			QuickTime::Runtime &runtime = legacy ? static_cast<QuickTime::Runtime &>(old->runtime()) : static_cast<QuickTime::Runtime &>(modern->runtime());
-			QuickTime::Movie *movie = legacy ? static_cast<QuickTime::Movie *>(&old->movie()) : static_cast<QuickTime::Movie *>(&modern->movie());
+			QuickTime::Runtime &runtime = legacy ? (QuickTime::Runtime &)old->runtime() : (QuickTime::Runtime &)modern->runtime();
+			QuickTime::Movie *movie = legacy ? (QuickTime::Movie *)(&old->movie()) : (QuickTime::Movie *)(&modern->movie());
 			QuickTime::Api &api = runtime.api();
 
 			QuickTime::ComponentInstance *mc = QuickTimeApiMcTest::openController(runtime);
@@ -304,8 +304,8 @@ public:
 			const bool legacy = r >= 3;
 			ModernWorld *modern = legacy ? nullptr : new ModernWorld(QuickTimeApiMcTest::kModern[r]);
 			LegacyWorld *old = legacy ? new LegacyWorld(QuickTimeApiMcTest::kLegacy[r - 3]) : nullptr;
-			QuickTime::Runtime &runtime = legacy ? static_cast<QuickTime::Runtime &>(old->runtime()) : static_cast<QuickTime::Runtime &>(modern->runtime());
-			QuickTime::Movie *movie = legacy ? static_cast<QuickTime::Movie *>(&old->movie()) : static_cast<QuickTime::Movie *>(&modern->movie());
+			QuickTime::Runtime &runtime = legacy ? (QuickTime::Runtime &)old->runtime() : (QuickTime::Runtime &)modern->runtime();
+			QuickTime::Movie *movie = legacy ? (QuickTime::Movie *)(&old->movie()) : (QuickTime::Movie *)(&modern->movie());
 			QuickTime::Api &api = runtime.api();
 
 			QuickTime::ComponentInstance *mc = QuickTimeApiMcTest::openController(runtime);
@@ -345,8 +345,8 @@ public:
 			const bool legacy = r >= 3;
 			ModernWorld *modern = legacy ? nullptr : new ModernWorld(QuickTimeApiMcTest::kModern[r]);
 			LegacyWorld *old = legacy ? new LegacyWorld(QuickTimeApiMcTest::kLegacy[r - 3]) : nullptr;
-			QuickTime::Runtime &runtime = legacy ? static_cast<QuickTime::Runtime &>(old->runtime()) : static_cast<QuickTime::Runtime &>(modern->runtime());
-			QuickTime::Movie *movie = legacy ? static_cast<QuickTime::Movie *>(&old->movie()) : static_cast<QuickTime::Movie *>(&modern->movie());
+			QuickTime::Runtime &runtime = legacy ? (QuickTime::Runtime &)old->runtime() : (QuickTime::Runtime &)modern->runtime();
+			QuickTime::Movie *movie = legacy ? (QuickTime::Movie *)(&old->movie()) : (QuickTime::Movie *)(&modern->movie());
 			QuickTime::Api &api = runtime.api();
 
 			QuickTime::ComponentInstance *mc = QuickTimeApiMcTest::openController(runtime);
@@ -387,9 +387,9 @@ public:
 			ModernWorld *otherModern = legacy ? nullptr : new ModernWorld(QuickTimeApiMcTest::kModern[r]);
 			LegacyWorld *old = legacy ? new LegacyWorld(QuickTimeApiMcTest::kLegacy[r - 3]) : nullptr;
 			LegacyWorld *otherOld = legacy ? new LegacyWorld(QuickTimeApiMcTest::kLegacy[r - 3]) : nullptr;
-			QuickTime::Runtime &runtime = legacy ? static_cast<QuickTime::Runtime &>(old->runtime()) : static_cast<QuickTime::Runtime &>(modern->runtime());
-			QuickTime::Movie *movie = legacy ? static_cast<QuickTime::Movie *>(&old->movie()) : static_cast<QuickTime::Movie *>(&modern->movie());
-			QuickTime::Movie *stranger = legacy ? static_cast<QuickTime::Movie *>(&otherOld->movie()) : static_cast<QuickTime::Movie *>(&otherModern->movie());
+			QuickTime::Runtime &runtime = legacy ? (QuickTime::Runtime &)old->runtime() : (QuickTime::Runtime &)modern->runtime();
+			QuickTime::Movie *movie = legacy ? (QuickTime::Movie *)(&old->movie()) : (QuickTime::Movie *)(&modern->movie());
+			QuickTime::Movie *stranger = legacy ? (QuickTime::Movie *)(&otherOld->movie()) : (QuickTime::Movie *)(&otherModern->movie());
 			QuickTime::Api &api = runtime.api();
 
 			QuickTime::ComponentInstance *mc = QuickTimeApiMcTest::openController(runtime);
@@ -484,8 +484,8 @@ public:
 			const bool legacy = r >= 3;
 			ModernWorld *modern = legacy ? nullptr : new ModernWorld(QuickTimeApiMcTest::kModern[r]);
 			LegacyWorld *old = legacy ? new LegacyWorld(QuickTimeApiMcTest::kLegacy[r - 3]) : nullptr;
-			QuickTime::Runtime &runtime = legacy ? static_cast<QuickTime::Runtime &>(old->runtime()) : static_cast<QuickTime::Runtime &>(modern->runtime());
-			QuickTime::Movie *movie = legacy ? static_cast<QuickTime::Movie *>(&old->movie()) : static_cast<QuickTime::Movie *>(&modern->movie());
+			QuickTime::Runtime &runtime = legacy ? (QuickTime::Runtime &)old->runtime() : (QuickTime::Runtime &)modern->runtime();
+			QuickTime::Movie *movie = legacy ? (QuickTime::Movie *)(&old->movie()) : (QuickTime::Movie *)(&modern->movie());
 			QuickTime::Api &api = runtime.api();
 
 			QuickTime::ComponentInstance *mc = QuickTimeApiMcTest::openController(runtime);

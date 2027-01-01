@@ -272,7 +272,7 @@ void ModernRuntime::closeMovie(QuickTime::Movie *movie) {
 			continue;
 
 		_movies.remove_at(i);
-		delete static_cast<ModernMovie *>(movie);
+		delete (ModernMovie *)movie;
 		return;
 	}
 
@@ -285,7 +285,7 @@ ModernMovie *ModernRuntime::openChildMovie(const DataRefEntry &reference, Compon
 		return nullptr;
 
 	// The track that plays the movie tasks it: the list that task() walks does not hold it
-	ModernMovie *child = static_cast<ModernMovie *>(movie);
+	ModernMovie *child = (ModernMovie *)movie;
 	for (uint i = _movies.size(); i > 0; i--) {
 		if (_movies[i - 1] == child) {
 			_movies.remove_at(i - 1);
@@ -350,7 +350,7 @@ void ModernRuntime::taskMovie(QuickTime::Movie *movie) {
 
 	_timeBases->poll();
 
-	ModernMovie *modernMovie = static_cast<ModernMovie *>(movie);
+	ModernMovie *modernMovie = (ModernMovie *)movie;
 	if (modernMovie->isActive())
 		modernMovie->taskMovie(0);
 

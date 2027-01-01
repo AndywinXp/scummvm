@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/memstream.h"
+
 #include "video/quicktime/resources.h"
 
 namespace QuickTimeResourcesTest {

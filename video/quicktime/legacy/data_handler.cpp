@@ -684,10 +684,10 @@ int32 DataReader::read(void *buffer, int32 offset, int32 count) {
 	}
 
 	if (_pool._version >= QuickTime::kVersion2_01)
-		return directRead(static_cast<byte *>(buffer), offset, count);
+		return directRead((byte *)buffer, offset, count);
 
 	FileRecord &file = *_file;
-	byte *destination = static_cast<byte *>(buffer);
+	byte *destination = (byte *)buffer;
 	_lastPosition = _position;
 	if (offset >= 0)
 		_position = offset;

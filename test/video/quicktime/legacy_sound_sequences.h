@@ -20,7 +20,6 @@
  */
 
 #define FORBIDDEN_SYMBOL_EXCEPTION_getenv
-#define FORBIDDEN_SYMBOL_EXCEPTION_strtoul
 
 #include <cxxtest/TestSuite.h>
 
@@ -28,8 +27,8 @@
 #include "common/md5.h"
 #include "common/memstream.h"
 #include "common/str.h"
-#include "common/tokenizer.h"
 #include "common/textconsole.h"
+#include "common/tokenizer.h"
 
 #include "test/video/quicktime/legacy_sound_whole_support.h"
 
@@ -159,10 +158,10 @@ class QuickTimeLegacySoundScriptsTestSuite : public CxxTest::TestSuite {
 			return output;
 
 		output.opened = true;
-		QuickTimeLegacy::LegacyMovie *legacy = static_cast<QuickTimeLegacy::LegacyMovie *>(movie);
+		QuickTimeLegacy::LegacyMovie *legacy = (QuickTimeLegacy::LegacyMovie *)movie;
 		QuickTimeLegacy::SoundMedia *sound = nullptr;
 		for (uint i = 0; i < legacy->trackCount() && !sound; i++) {
-			QuickTimeLegacy::LegacyTrack *track = static_cast<QuickTimeLegacy::LegacyTrack *>(legacy->track(i));
+			QuickTimeLegacy::LegacyTrack *track = (QuickTimeLegacy::LegacyTrack *)legacy->track(i);
 			if (track->sound() && track->enabled())
 				sound = track->sound();
 		}

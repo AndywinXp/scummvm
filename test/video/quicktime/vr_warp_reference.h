@@ -30,7 +30,6 @@
 #include "common/str.h"
 #include "common/stream.h"
 #include "graphics/managed_surface.h"
-
 #include "test/system/null_osystem.h"
 
 // forbidden.h hides getenv unless this header was the first to include it
@@ -252,7 +251,7 @@ class QuickTimeVrWarpReferenceTestSuite : public CxxTest::TestSuite {
 			return;
 
 		const bool rotated = version < QuickTime::kVersion4_12;
-		QuickTimeVr::QuadWarp *quadEngine = rotated ? nullptr : static_cast<QuickTimeVr::QuadWarp *>(engine.get());
+		QuickTimeVr::QuadWarp *quadEngine = rotated ? nullptr : (QuickTimeVr::QuadWarp *)engine.get();
 
 		for (uint i = 0; i < lines.size(); i++) {
 			// release layout quality seed answer md5 md5-without-the-last-row

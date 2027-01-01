@@ -25,6 +25,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/legacy_controller.h"
 #include "test/video/quicktime/legacy_toolbox_api.h"
 #include "test/video/quicktime/modern_toolbox_api.h"
@@ -632,9 +633,9 @@ public:
 			QuickTime::Movie *movie = runtime->openMovie(new Common::MemoryReadStream(bytes.data(), bytes.size()), DisposeAfterUse::NO);
 			TS_ASSERT(movie != nullptr);
 			if (movie) {
-				TS_ASSERT_EQUALS(static_cast<QuickTimeLegacy::LegacyRuntime *>(runtime)->movieCount(), 1u);
+				TS_ASSERT_EQUALS(((QuickTimeLegacy::LegacyRuntime *)runtime)->movieCount(), 1u);
 				runtime->api().disposeMovie(movie);
-				TS_ASSERT_EQUALS(static_cast<QuickTimeLegacy::LegacyRuntime *>(runtime)->movieCount(), 0u);
+				TS_ASSERT_EQUALS(((QuickTimeLegacy::LegacyRuntime *)runtime)->movieCount(), 0u);
 			}
 
 			delete runtime;

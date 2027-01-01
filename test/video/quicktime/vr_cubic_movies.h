@@ -24,12 +24,11 @@
 #include "common/array.h"
 #include "common/memstream.h"
 #include "graphics/managed_surface.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_files.h"
 #include "test/video/quicktime/vr_cubic_reference_support.h"
 #include "test/video/quicktime/vr_cubic_refs.h"
-
 #include "video/quicktime/common/atom_container.h"
 #include "video/quicktime/vr/cubic.h"
 #include "video/quicktime/vr/numerics.h"

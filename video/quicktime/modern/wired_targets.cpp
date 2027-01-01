@@ -266,7 +266,7 @@ ModernMovie *findChildMovie(ModernMovie &movie, const AtomContainer &container, 
 		if (track->mediaType() != kMovieMediaType || !track->enabled() || !track->handler())
 			continue;
 
-		ModernMovie *child = static_cast<MovieMediaHandler *>(track->handler())->childMovie();
+		ModernMovie *child = ((MovieMediaHandler *)track->handler())->childMovie();
 		if (!child)
 			continue;
 
@@ -432,7 +432,7 @@ WiredMovieTarget resolveWiredMovieTarget(WiredContext &context, const WiredActio
 
 			// The movie that a track of movies plays; a track that plays no movies does not name one
 			if (named && track) {
-				MovieMediaHandler *movies = track->mediaType() == kMovieMediaType ? static_cast<MovieMediaHandler *>(track->handler()) : nullptr;
+				MovieMediaHandler *movies = track->mediaType() == kMovieMediaType ? (MovieMediaHandler *)track->handler() : nullptr;
 				target.movie = movies ? movies->childMovie() : nullptr;
 				movieIsGone = target.movie == nullptr;
 				movieDecided = true;
@@ -566,7 +566,7 @@ int32 WiredContext::resolveObjectId(const WiredActionList &actions, WiredAtom at
 		if (!spriteTrack)
 			return 0;
 
-		SpriteMediaHandler *sprites = static_cast<SpriteMediaHandler *>(spriteTrack->handler());
+		SpriteMediaHandler *sprites = (SpriteMediaHandler *)spriteTrack->handler();
 		for (uint i = 0; i < sprites->spriteCount(); i++) {
 			const int32 spriteId = sprites->spriteIdAt(i);
 			byte name[256];
@@ -619,7 +619,7 @@ int32 WiredContext::resolveObjectId(const WiredActionList &actions, WiredAtom at
 		if (!spriteTrack || place < 1)
 			return 0;
 
-		return static_cast<SpriteMediaHandler *>(spriteTrack->handler())->spriteIdAt((uint)(place - 1));
+		return ((SpriteMediaHandler *)spriteTrack->handler())->spriteIdAt((uint)(place - 1));
 	}
 
 	return _target.objectId;

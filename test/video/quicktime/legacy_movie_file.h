@@ -23,9 +23,9 @@
 
 #include "common/memstream.h"
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_builder.h"
 #include "test/video/quicktime/legacy_movie_fakes.h"
-
 #include "video/quicktime/legacy/errors.h"
 #include "video/quicktime/legacy/movie_file.h"
 #include "video/quicktime/legacy/runtime.h"
@@ -208,7 +208,7 @@ public:
 		ManualClock clock;
 		QuickTime::Options options;
 		options.timeSource = &clock;
-		QuickTimeLegacy::LegacyRuntime *runtime = static_cast<QuickTimeLegacy::LegacyRuntime *>(QuickTime::Runtime::create(version, options));
+		QuickTimeLegacy::LegacyRuntime *runtime = (QuickTimeLegacy::LegacyRuntime *)QuickTime::Runtime::create(version, options);
 		Common::MemoryReadStream stream(file.data(), file.size());
 		QuickTime::Movie *opened = runtime->openMovie(&stream, DisposeAfterUse::NO);
 		int32 error = opened ? 0 : runtime->getMoviesError();
@@ -261,7 +261,7 @@ public:
 			ManualClock clock;
 			QuickTime::Options options;
 			options.timeSource = &clock;
-			QuickTimeLegacy::LegacyRuntime *runtime = static_cast<QuickTimeLegacy::LegacyRuntime *>(QuickTime::Runtime::create(releases()[r], options));
+			QuickTimeLegacy::LegacyRuntime *runtime = (QuickTimeLegacy::LegacyRuntime *)QuickTime::Runtime::create(releases()[r], options);
 
 			Bytes damaged = withSizeAt(movie(), kMoov, movie().size() - kMoov + 100);
 			Common::MemoryReadStream stream(damaged.data(), damaged.size());

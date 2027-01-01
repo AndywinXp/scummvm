@@ -33,10 +33,9 @@
 #include "common/system.h"
 #include "graphics/managed_surface.h"
 #include "image/codecs/codec.h"
-
 #include "test/system/null_osystem.h"
-#include "test/video/quicktime/atoms_files.h"
 
+#include "test/video/quicktime/atoms_files.h"
 #include "video/quicktime/vr/numerics.h"
 #include "video/quicktime/vr/source.h"
 #include "video/quicktime/vr/tiles.h"
@@ -260,13 +259,13 @@ class QuickTimeVrDataCorpusTestSuite : public CxxTest::TestSuite {
 			QuickTimeVr::NodeData data;
 			int32 result = world->loadNode(world->nodeAt(i).id, data);
 			if (result != QuickTimeVr::kErrNone) {
-				problems += Common::String::format(" node %u: %d;", (unsigned)world->nodeAt(i).id, (int)result);
+				problems += Common::String::format(" node %u: %d;", (uint)world->nodeAt(i).id, (int)result);
 				continue;
 			}
 
 			Common::String found = world->nodeAt(i).type == QuickTimeVr::kNodePanorama ? checkPanorama(movie, data) : checkObject(movie, data);
 			if (!found.empty())
-				problems += Common::String::format(" node %u:%s;", (unsigned)world->nodeAt(i).id, found.c_str());
+				problems += Common::String::format(" node %u:%s;", (uint)world->nodeAt(i).id, found.c_str());
 
 			nodes++;
 		}
@@ -309,7 +308,7 @@ class QuickTimeVrDataCorpusTestSuite : public CxxTest::TestSuite {
 
 			QuickTimeVr::NodeData data;
 			if (world->loadNode(world->nodeAt(i).id, data) != QuickTimeVr::kErrNone) {
-				problems += Common::String::format(" node %u not loaded;", (unsigned)world->nodeAt(i).id);
+				problems += Common::String::format(" node %u not loaded;", (uint)world->nodeAt(i).id);
 				continue;
 			}
 
@@ -323,7 +322,7 @@ class QuickTimeVrDataCorpusTestSuite : public CxxTest::TestSuite {
 			}
 
 			if (!loaded || canvas.decodedTiles() != tiles)
-				problems += Common::String::format(" node %u: %u of %u tiles;", (unsigned)world->nodeAt(i).id, (unsigned)canvas.decodedTiles(), tiles);
+				problems += Common::String::format(" node %u: %u of %u tiles;", (uint)world->nodeAt(i).id, (uint)canvas.decodedTiles(), tiles);
 
 			tilesDecoded += canvas.decodedTiles();
 			if (sample.hotSpots.trackId == 0)
@@ -333,8 +332,8 @@ class QuickTimeVrDataCorpusTestSuite : public CxxTest::TestSuite {
 			uint hotSpotTiles = (uint)sample.hotSpots.tilesAcross * sample.hotSpots.tilesDown;
 			loaded = hotSpotCanvas.load(sample.hotSpots, QuickTimeVr::kPixelIndexed8, layout, decoder);
 			if (!decoder.missingCodec() && (!loaded || hotSpotCanvas.decodedTiles() != hotSpotTiles))
-				problems += Common::String::format(" node %u: %u of %u hot spot tiles;", (unsigned)world->nodeAt(i).id,
-					(unsigned)hotSpotCanvas.decodedTiles(), hotSpotTiles);
+				problems += Common::String::format(" node %u: %u of %u hot spot tiles;", (uint)world->nodeAt(i).id,
+					(uint)hotSpotCanvas.decodedTiles(), hotSpotTiles);
 		}
 
 		return problems;
@@ -658,8 +657,8 @@ public:
 			for (Common::HashMap<uint32, uint32>::const_iterator it = used.begin(); it != used.end(); ++it) {
 				const QuickTime::TrackInfo *track = movie.info.trackById(it->_key);
 				if (track && track->media.samples.sampleCount() != it->_value)
-					failures += Common::String::format("%s: track %u has %u samples, the nodes use %u\n", nameOf(paths[i]).c_str(), (unsigned)it->_key,
-						(unsigned)track->media.samples.sampleCount(), (unsigned)it->_value);
+					failures += Common::String::format("%s: track %u has %u samples, the nodes use %u\n", nameOf(paths[i]).c_str(), (uint)it->_key,
+						(uint)track->media.samples.sampleCount(), (uint)it->_value);
 			}
 		}
 

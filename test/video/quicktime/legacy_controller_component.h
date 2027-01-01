@@ -25,8 +25,8 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
-#include "test/video/quicktime/legacy_controller.h"
 
+#include "test/video/quicktime/legacy_controller.h"
 #include "video/quicktime/legacy/controller_component.h"
 
 // The actions that a host gives a movie through Movie::doAction() and the standard controller as a

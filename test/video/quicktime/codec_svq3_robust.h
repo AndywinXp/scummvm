@@ -653,7 +653,7 @@ public:
 		memset(&profile, 0, sizeof(profile));
 		const QuickTime::Version version = QuickTime::kVersion5_02;
 		Common::ScopedPtr<Image::Codec> codec(QuickTime::createSvq3Codec(profile, 48, 32, 24, version));
-		QuickTime::QtCodec *qt = static_cast<QuickTime::QtCodec *>(codec.get());
+		QuickTime::QtCodec *qt = (QuickTime::QtCodec *)codec.get();
 		FrameMaker maker(3, 2, 4);
 		const Common::Array<byte> frame = maker.intra(0, true);
 
@@ -701,7 +701,7 @@ public:
 		memset(&profile, 0, sizeof(profile));
 		const QuickTime::Version version = QuickTime::kVersion5_02;
 		Common::ScopedPtr<Image::Codec> codec(QuickTime::createSvq3Codec(profile, 48, 32, 24, version));
-		QuickTime::QtCodec *qt = static_cast<QuickTime::QtCodec *>(codec.get());
+		QuickTime::QtCodec *qt = (QuickTime::QtCodec *)codec.get();
 		const Common::Array<byte> atoms = extensionOf(sequenceRecord(48, 32, true, true));
 		qt->setDescriptionExtensions(atoms.data(), atoms.size());
 		qt->setDescriptionExtensions(nullptr, 0);

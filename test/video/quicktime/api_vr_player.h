@@ -104,7 +104,7 @@ public:
 	}
 
 	QuickTimeVr::ObjectView *objectView(QuickTimeVr::NodeView &view) override {
-		return view.type() == QuickTimeVr::kNodeObject ? static_cast<QuickTimeVr::ObjectView *>(&view) : nullptr;
+		return view.type() == QuickTimeVr::kNodeObject ? (QuickTimeVr::ObjectView *)(&view) : nullptr;
 	}
 
 private:

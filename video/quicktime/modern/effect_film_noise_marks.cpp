@@ -42,7 +42,7 @@ uint32 greyPixel(byte shade, const Graphics::Surface &out) {
 }
 
 void putPixel(Graphics::Surface &out, int x, int y, uint32 color) {
-	byte *pixel = static_cast<byte *>(out.getBasePtr(x, y));
+	byte *pixel = (byte *)out.getBasePtr(x, y);
 	if (out.format.bytesPerPixel == 2)
 		WRITE_UINT16(pixel, (uint16)color);
 	else
@@ -245,7 +245,7 @@ void FilmNoiseState::drawScratch(Graphics::Surface &out, int width, int height, 
 			const uint32 weight = column != 0 ? (0xFFFFu - distance) >> 8 : (distance & 0xFF00u) >> 8;
 			if (levels5) {
 				// The colours have 5 bits: a pixel of 565 is taken as a 555 one and the mix goes back to it
-				const uint32 word = READ_UINT16(static_cast<const byte *>(out.getBasePtr(x, row)));
+				const uint32 word = READ_UINT16((const byte *)out.getBasePtr(x, row));
 				const uint32 present = green6 ? ((word & 0x1F) | ((word >> 1) & 0x7FE0)) : word;
 				const uint32 inverse = 255 - weight;
 				const uint32 shade = scratch.shade;
@@ -256,7 +256,7 @@ void FilmNoiseState::drawScratch(Graphics::Surface &out, int width, int height, 
 				continue;
 			}
 
-			const uint32 existing = READ_LE_UINT32(static_cast<const byte *>(out.getBasePtr(x, row)));
+			const uint32 existing = READ_LE_UINT32((const byte *)out.getBasePtr(x, row));
 
 			uint32 blended = existing & 0xFF000000u;
 			for (int shift = 0; shift < 24; shift += 8) {

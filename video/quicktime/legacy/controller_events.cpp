@@ -183,7 +183,7 @@ void StandardController::movieClick(const Common::Point &where, bool doubleClick
 	}
 
 	if (!_playing && _active && movieBox().contains(where) && (int32)(kDoubleClickMillis + _lastStopClickTime) < (int32)now) {
-		doActionNow(kActionPlay, reinterpret_cast<void *>(static_cast<intptr>(_movie.timeBase().preferredRate())), true);
+		doActionNow(kActionPlay, reinterpret_cast<void *>((intptr)_movie.timeBase().preferredRate()), true);
 		_lastStopClickTime = 0;
 	}
 }
@@ -333,7 +333,7 @@ void StandardController::playDown() {
 
 	setCapture(kPartPlay);
 	const int32 rate = _playing ? 0 : _movie.timeBase().preferredRate();
-	doActionNow(kActionPlay, reinterpret_cast<void *>(static_cast<intptr>(rate)), true);
+	doActionNow(kActionPlay, reinterpret_cast<void *>((intptr)rate), true);
 }
 
 void StandardController::playUp() {
@@ -349,7 +349,7 @@ void StandardController::stepDown(int part, bool repeat) {
 		setCapture(part);
 
 	_stepPart = part;
-	doActionNow(kActionStep, reinterpret_cast<void *>(static_cast<intptr>(part == kPartStepForward ? 1 : -1)), true);
+	doActionNow(kActionStep, reinterpret_cast<void *>((intptr)(part == kPartStepForward ? 1 : -1)), true);
 
 	// The delay before the repeat starts again at every step; the repeat timer takes over from the
 	// first of them
@@ -482,7 +482,7 @@ void StandardController::faderMove(const Common::Point &local) {
 	else
 		volume = (int16)faderVolumeAt(y);
 
-	doActionNow(kActionSetVolume, reinterpret_cast<void *>(static_cast<intptr>(volume)), true);
+	doActionNow(kActionSetVolume, reinterpret_cast<void *>((intptr)volume), true);
 	_faderVolume = volume;
 }
 
@@ -607,7 +607,7 @@ void StandardController::sliderUp() {
 	releaseCapture();
 	_dragging = false;
 	_movie.setPlayHints(0, _version >= kVersion2_12 ? 1 : 2);
-	doActionNow(kActionPlay, reinterpret_cast<void *>(static_cast<intptr>(_savedPlayRate)), true);
+	doActionNow(kActionPlay, reinterpret_cast<void *>((intptr)_savedPlayRate), true);
 	_savedPlayRate = 0;
 
 	if (_selectionDuration == 0) {

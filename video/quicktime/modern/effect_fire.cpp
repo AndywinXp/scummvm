@@ -441,7 +441,7 @@ void Flames::paint(Graphics::Surface &surface) const {
 	const int rows = MIN(_height, (int)surface.h);
 	const int columns = MIN(_width, (int)surface.w);
 	for (int y = 0; y < rows; y++) {
-		byte *pixel = static_cast<byte *>(surface.getBasePtr(0, y));
+		byte *pixel = (byte *)surface.getBasePtr(0, y);
 		const byte *heat = &_map[(uint)(y * _width)];
 		for (int x = 0; x < columns; x++, pixel += bytes) {
 			if (_blend)
@@ -595,7 +595,7 @@ ComponentResult FireCodec::open(ComponentInstance *instance) {
 }
 
 void FireCodec::close(ComponentInstance *instance) {
-	delete static_cast<FireInstance *>(storage(instance));
+	delete (FireInstance *)storage(instance);
 	setStorage(instance, nullptr);
 }
 
@@ -671,7 +671,7 @@ ComponentResult FireCodec::bandDecompress(ComponentInstance *instance, const Icm
 
 	const OSType format = frame.destinationFormat;
 	const bool blend = (frame.mode.mode & 0xFFBF) == kModeStraightAlpha;
-	FireInstance *state = static_cast<FireInstance *>(storage(instance));
+	FireInstance *state = (FireInstance *)storage(instance);
 
 	// The flames start again when the picture they are painted into changes
 	if (state->flames && (state->flames->width() != width || state->flames->height() != height || state->flames->format() != format ||

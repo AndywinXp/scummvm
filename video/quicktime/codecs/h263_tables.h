@@ -71,7 +71,7 @@ public:
 	 * not a code.
 	 *
 	 * @param first  The first and the last of the windows of bits.
-	 * @param last
+	 * @param last   The first and the last of the windows of bits.
 	 */
 	void setInvalidLength(uint first, uint last, uint bits) {
 		for (uint i = first; i <= last; i++)

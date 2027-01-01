@@ -50,7 +50,7 @@ public:
 	/**
 	 * Tell a decoder of Photo-JPEG what kind of display the picture goes to.
 	 */
-	void setDisplay(uint8 bitmapType) { static_cast<QtCodec *>(_codec.get())->setOutput(kOutputRaw, bitmapType); }
+	void setDisplay(uint8 bitmapType) { ((QtCodec *)_codec.get())->setOutput(kOutputRaw, bitmapType); }
 
 	const Graphics::Surface *decode(const byte *data, uint32 size) {
 		Common::MemoryReadStream stream(data, size);
@@ -62,7 +62,7 @@ public:
 	 */
 	const Graphics::Surface *decodeIndexed(const byte *data, uint32 size, const DisplayEntries &display) {
 		Common::MemoryReadStream stream(data, size);
-		return static_cast<QtCodec *>(_codec.get())->decodeIndexed(stream, display);
+		return ((QtCodec *)_codec.get())->decodeIndexed(stream, display);
 	}
 
 private:

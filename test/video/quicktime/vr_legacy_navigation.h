@@ -26,10 +26,9 @@
 
 #include <cxxtest/TestSuite.h>
 
-#include "test/video/quicktime/vr_legacy_support.h"
-
 #include "common/memstream.h"
 
+#include "test/video/quicktime/vr_legacy_support.h"
 #include "video/quicktime/resources.h"
 #include "video/quicktime/vr/legacy.h"
 #include "video/quicktime/vr/legacy_navigation.h"

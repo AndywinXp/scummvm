@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_wired_builder.h"
 #include "video/quicktime/modern/wired_numbers.h"
 

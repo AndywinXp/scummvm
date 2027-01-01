@@ -56,7 +56,7 @@ struct Binding {
 };
 
 Binding *bindingOf(ComponentInstance *instance) {
-	return static_cast<Binding *>(Component::storage(instance));
+	return (Binding *)Component::storage(instance);
 }
 
 // The offsets and the sizes of a data handler are 32 bit numbers: the data beyond 2 GB cannot be

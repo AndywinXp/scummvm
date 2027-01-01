@@ -34,7 +34,6 @@
 
 #include "test/video/quicktime/vr_legacy_movies.h"
 #include "test/video/quicktime/vr_legacy_support.h"
-
 #include "video/quicktime/vr/legacy.h"
 #include "video/quicktime/vr/player.h"
 
@@ -161,7 +160,7 @@ class QuickTimeVrLegacyPanoramaTestSuite : public CxxTest::TestSuite {
 			}
 		}
 
-		return Common::String::format("%08x", (unsigned)hash);
+		return Common::String::format("%08x", (uint)hash);
 	}
 
 	static void colorAt(const Graphics::ManagedSurface &surface, int x, int y, byte &red, byte &green, byte &blue) {
@@ -937,9 +936,9 @@ public:
 
 			Common::Array<Common::String> digests;
 			runScript(capped, ops, kMd5Rgb, digests);
-			TSM_ASSERT_EQUALS(Common::String::format("%u rows", (unsigned)rows[i]).c_str(), digests.size(), expected.size());
+			TSM_ASSERT_EQUALS(Common::String::format("%u rows", (uint)rows[i]).c_str(), digests.size(), expected.size());
 			for (uint k = 0; k < digests.size() && k < expected.size(); k++)
-				TSM_ASSERT_EQUALS(Common::String::format("%u rows", (unsigned)rows[i]).c_str(), digests[k], expected[k]);
+				TSM_ASSERT_EQUALS(Common::String::format("%u rows", (uint)rows[i]).c_str(), digests[k], expected[k]);
 		}
 
 		Rig lower(moviePath("QTVR/CORRIDOR.MOV"), 32, 3, 0);

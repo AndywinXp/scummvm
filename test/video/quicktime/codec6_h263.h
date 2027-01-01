@@ -708,7 +708,7 @@ inline void playSequence(QuickTime::Version version, const char *drawn, Common::
 	QuickTime::CodecProfile profile;
 	memset(&profile, 0, sizeof(profile));
 	Common::ScopedPtr<Image::Codec> codec(QuickTime::createH263Codec(profile, 128, 96, 24, version));
-	QuickTime::QtCodec *qt = static_cast<QuickTime::QtCodec *>(codec.get());
+	QuickTime::QtCodec *qt = (QuickTime::QtCodec *)codec.get();
 	for (uint i = 0; i < 5; i++) {
 		qt->setOutput(QuickTime::kOutputRaw, drawn[i] == '1' ? (uint8)QuickTime::kBitmapArgb32 : 0);
 		Common::MemoryReadStream stream(frames[i].data(), frames[i].size());
@@ -843,7 +843,7 @@ class QuickTimeCodec6H263TestSuite : public CxxTest::TestSuite {
 			// the picture is drawn, and the one before it was drawn too
 			{
 				Common::ScopedPtr<Image::Codec> codec(QuickTime::createH263Codec(profile, 128, 96, 24, version));
-				QuickTime::QtCodec *qt = static_cast<QuickTime::QtCodec *>(codec.get());
+				QuickTime::QtCodec *qt = (QuickTime::QtCodec *)codec.get();
 				qt->setOutput(QuickTime::kOutputRaw, QuickTime::kBitmapArgb32);
 				Common::MemoryReadStream one(first.data(), first.size());
 				const Graphics::Surface *surface = codec->decodeFrame(one);
@@ -858,7 +858,7 @@ class QuickTimeCodec6H263TestSuite : public CxxTest::TestSuite {
 			// the picture before it was only decoded
 			{
 				Common::ScopedPtr<Image::Codec> codec(QuickTime::createH263Codec(profile, 128, 96, 24, version));
-				QuickTime::QtCodec *qt = static_cast<QuickTime::QtCodec *>(codec.get());
+				QuickTime::QtCodec *qt = (QuickTime::QtCodec *)codec.get();
 				qt->setOutput(QuickTime::kOutputRaw, 0);
 				Common::MemoryReadStream one(first.data(), first.size());
 				codec->decodeFrame(one);

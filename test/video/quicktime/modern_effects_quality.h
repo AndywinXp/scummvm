@@ -28,8 +28,8 @@
 #include "common/hashmap.h"
 #include "common/md5.h"
 #include "common/memstream.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_movie_fakes.h"
 #include "video/quicktime/modern/movie.h"
 

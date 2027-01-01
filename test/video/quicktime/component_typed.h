@@ -23,9 +23,8 @@
 
 #include "common/memstream.h"
 
-#include "video/quicktime/component/typed_components.h"
-
 #include "test/video/quicktime/component_helpers.h"
+#include "video/quicktime/component/typed_components.h"
 
 
 namespace QuickTimeTestComponent {
@@ -52,16 +51,16 @@ public:
 	}
 
 	void close(ComponentInstance *instance) override {
-		delete static_cast<State *>(storage(instance));
+		delete (State *)storage(instance);
 	}
 
 	ComponentResult setDataRef(ComponentInstance *instance, const DataRef &ref) override {
-		static_cast<State *>(storage(instance))->path = ref.path;
+		((State *)storage(instance))->path = ref.path;
 		return kNoErr;
 	}
 
 	ComponentResult openForRead(ComponentInstance *instance) override {
-		State *state = static_cast<State *>(storage(instance));
+		State *state = (State *)storage(instance);
 		if (state->path.empty())
 			return -2013; // dataNoDataRef
 		state->open = true;
@@ -69,7 +68,7 @@ public:
 	}
 
 	ComponentResult closeForRead(ComponentInstance *instance) override {
-		static_cast<State *>(storage(instance))->open = false;
+		((State *)storage(instance))->open = false;
 		return kNoErr;
 	}
 
@@ -79,7 +78,7 @@ public:
 	}
 
 	ComponentResult getData(ComponentInstance *instance, void *buffer, int32 offset, int32 size) override {
-		if (!static_cast<State *>(storage(instance))->open)
+		if (!((State *)storage(instance))->open)
 			return -2014;
 		if (offset < 0 || size < 0 || offset + size > (int32)sizeof(_data))
 			return -39; // eofErr

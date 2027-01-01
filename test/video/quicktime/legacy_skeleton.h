@@ -69,7 +69,7 @@ class QuickTimeLegacySkeletonTestSuite : public CxxTest::TestSuite {
 	};
 
 	static QuickTimeLegacy::LegacyRuntime *createLegacy(QuickTime::Version version, const QuickTime::Options &options) {
-		return static_cast<QuickTimeLegacy::LegacyRuntime *>(QuickTime::Runtime::create(version, options));
+		return (QuickTimeLegacy::LegacyRuntime *)QuickTime::Runtime::create(version, options);
 	}
 
 	static void addTrack(QuickTimeLegacy::LegacyMovie &movie, QuickTimeLegacy::PlayerKind kind, bool enabled, uint32 id) {

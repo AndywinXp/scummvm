@@ -104,8 +104,8 @@ ComponentResult SolarizeEffect::render(const EffectFrame &frame) {
 	}
 
 	for (int y = 0; y < height; y++) {
-		const byte *from = static_cast<const byte *>(source.getBasePtr(0, y));
-		byte *to = static_cast<byte *>(out.getBasePtr(0, y));
+		const byte *from = (const byte *)source.getBasePtr(0, y);
+		byte *to = (byte *)out.getBasePtr(0, y);
 		for (int x = 0; x < width; x++, from += levels.bytes, to += levels.bytes) {
 			const EffectChannels pixel = effectUnpack(from, levels);
 			effectPack(to, table[pixel.red], table[pixel.green], table[pixel.blue], pixel.kept, levels);

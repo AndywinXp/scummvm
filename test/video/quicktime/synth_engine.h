@@ -33,12 +33,12 @@
 
 #include <cxxtest/TestSuite.h>
 
-#include "common/fs.h"
 #include "common/file.h"
+#include "common/fs.h"
 #include "common/md5.h"
 #include "common/memstream.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_files.h"
 #include "video/quicktime/modern/bank_ssai.h"
 #include "video/quicktime/modern/music_synth.h"

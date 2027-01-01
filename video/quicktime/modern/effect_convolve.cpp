@@ -336,11 +336,11 @@ void ConvolveEffect::convolve(const Graphics::Surface &source, Graphics::Surface
 	Common::Array<bool> bordered(width);
 
 	for (int y = 0; y < height; y++) {
-		byte *to = static_cast<byte *>(out.getBasePtr(0, y));
+		byte *to = (byte *)out.getBasePtr(0, y);
 		borderedPixels(bordered.data(), width, y, height);
 
 		for (int x = 0; x < width; x++) {
-			const uint32 centre = READ_LE_UINT32(static_cast<const byte *>(source.getBasePtr(x, y)));
+			const uint32 centre = READ_LE_UINT32((const byte *)source.getBasePtr(x, y));
 			uint32 luminanceSum = 0;
 			uint32 channelSum[4] = {0, 0, 0, 0};
 
@@ -356,7 +356,7 @@ void ConvolveEffect::convolve(const Graphics::Surface &source, Graphics::Surface
 					if (bordered[x] && (sampleX < 0 || sampleY < 0 || sampleX >= width || sampleY >= height))
 						sample = centre;
 					else
-						sample = READ_LE_UINT32(static_cast<const byte *>(source.getBasePtr(0, sampleY)) + sampleX * 4);
+						sample = READ_LE_UINT32((const byte *)source.getBasePtr(0, sampleY) + sampleX * 4);
 
 					if (_luminance) {
 						luminanceSum += (uint32)weight * (uint32)luminanceOfPixel(sample);
@@ -390,11 +390,11 @@ void ConvolveEffect::convolve16(const Graphics::Surface &source, Graphics::Surfa
 	Common::Array<bool> bordered(width);
 
 	for (int y = 0; y < height; y++) {
-		uint16 *to = static_cast<uint16 *>(out.getBasePtr(0, y));
+		uint16 *to = (uint16 *)out.getBasePtr(0, y);
 		borderedPixels(bordered.data(), width, y, height);
 
 		for (int x = 0; x < width; x++) {
-			const uint32 centre = narrowed(READ_UINT16(static_cast<const byte *>(source.getBasePtr(x, y))), green6);
+			const uint32 centre = narrowed(READ_UINT16((const byte *)source.getBasePtr(x, y)), green6);
 			const uint32 alphaBit = green6 ? 0 : (centre & 0x8000);
 			uint32 luminanceSum = 0;
 			uint32 channelSum[3] = {0, 0, 0};
@@ -411,7 +411,7 @@ void ConvolveEffect::convolve16(const Graphics::Surface &source, Graphics::Surfa
 					if (bordered[x] && (sampleX < 0 || sampleY < 0 || sampleX >= width || sampleY >= height))
 						sample = centre;
 					else
-						sample = narrowed(READ_UINT16(static_cast<const byte *>(source.getBasePtr(0, sampleY)) + sampleX * 2), green6);
+						sample = narrowed(READ_UINT16((const byte *)source.getBasePtr(0, sampleY) + sampleX * 2), green6);
 
 					if (_luminance) {
 						luminanceSum += (uint32)weight * (((7497 * (sample & 0x1F)) >> 16) + ((38443 * ((sample & 0x3E0) >> 5)) >> 16) +

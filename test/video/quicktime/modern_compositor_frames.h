@@ -31,7 +31,6 @@
 #include "common/str.h"
 #include "common/stream.h"
 #include "common/textconsole.h"
-
 #include "test/system/null_osystem.h"
 
 #include "video/quicktime/common/atoms.h"

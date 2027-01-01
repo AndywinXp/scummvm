@@ -20,6 +20,7 @@
  */
 
 #include "video/quicktime/vr/warp.h"
+
 #include "video/quicktime/vr/warp_column.h"
 #include "video/quicktime/vr/warp_quad.h"
 

@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_movie_fakes.h"
 
 // The runtime of the modern engine: the movies that it opens, closes and tasks, and the errors that
@@ -75,7 +76,7 @@ class QuickTimeModernRuntimeTestSuite : public CxxTest::TestSuite {
 	};
 
 	struct ErrorLog {
-		static void record(int32 error, void *refCon) { static_cast<Common::Array<int32> *>(refCon)->push_back(error); }
+		static void record(int32 error, void *refCon) { ((Common::Array<int32> *)refCon)->push_back(error); }
 	};
 
 	// Three movies of one track each, tracks 1, 2 and 3, active and prepared
@@ -181,7 +182,7 @@ public:
 		const Bytes file = Rig::file(tracks, 1200);
 		int deleted = 0;
 
-		ModernMovie *movie = static_cast<ModernMovie *>(rig.runtime().openMovie(new CountedStream(file, &deleted), DisposeAfterUse::YES));
+		ModernMovie *movie = (ModernMovie *)rig.runtime().openMovie(new CountedStream(file, &deleted), DisposeAfterUse::YES);
 		TS_ASSERT(movie != nullptr);
 		TS_ASSERT_EQUALS(rig.runtime().movieCount(), 1u);
 		TS_ASSERT_EQUALS(deleted, 0);

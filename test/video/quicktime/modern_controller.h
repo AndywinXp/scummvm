@@ -26,8 +26,8 @@
 
 #include "common/events.h"
 #include "common/memstream.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_movie_fakes.h"
 #include "video/quicktime/modern/controller.h"
 #include "video/quicktime/modern/media.h"
@@ -90,7 +90,7 @@ public:
 		_options.dropLateFrames = false;
 		_options.display = QuickTime::DisplayModel::forDepth(depth);
 		_options.resources = pack;
-		_runtime = static_cast<QuickTimeModern::ModernRuntime *>(QuickTime::Runtime::create(version, _options));
+		_runtime = (QuickTimeModern::ModernRuntime *)QuickTime::Runtime::create(version, _options);
 
 		QuickTime::ComponentInfo info;
 		info.name = "Fake media handler";
@@ -116,7 +116,7 @@ public:
 
 		_file = QuickTimeModernMovieTest::Rig::file(tracks, duration, 0x10000, volume);
 		Common::SeekableReadStream *stream = new Common::MemoryReadStream(_file.data(), _file.size());
-		_movie = static_cast<ModernMovie *>(_runtime->openMovie(stream, DisposeAfterUse::YES));
+		_movie = (ModernMovie *)_runtime->openMovie(stream, DisposeAfterUse::YES);
 		if (_movie)
 			_movie->setControllerVisible(true);
 	}
@@ -502,7 +502,7 @@ public:
 		World world;
 		struct Filter {
 			static bool take(QuickTimeModern::StandardController &, int16 &action, void *, void *refCon) {
-				int *count = static_cast<int *>(refCon);
+				int *count = (int *)refCon;
 				(*count)++;
 				return action == QuickTimeModern::kActionSetVolume;
 			}

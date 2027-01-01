@@ -620,7 +620,7 @@ struct HandlerRig {
 		services.version = host._version;
 		services.capabilities = &host._capabilities;
 		Common::ScopedPtr<QuickTimeModern::MediaHandlerComponent> component(QuickTimeModern::createSpriteHandlerComponent(services));
-		handler = static_cast<QuickTimeModern::SpriteMediaHandler *>(component->createHandler());
+		handler = (QuickTimeModern::SpriteMediaHandler *)component->createHandler();
 		handler->initialize(host, host.makeInit());
 		handler->setActive(true);
 	}

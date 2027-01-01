@@ -21,8 +21,8 @@
 
 #include "video/quicktime/modern/wired_system.h"
 
-#include "common/endian.h"
 #include "common/compression/deflate.h"
+#include "common/endian.h"
 
 #include "video/quicktime/modern/controller.h"
 #include "video/quicktime/modern/errors.h"
@@ -643,7 +643,7 @@ ComponentResult WiredSystemActions::setFocusTarget(WiredContext &context, const 
 
 WiredSystemActions *wiredSystemActions(WiredEngine &engine) {
 	// The actions of the engine that are all kept by one handler; Case is the first of them
-	return static_cast<WiredSystemActions *>(engine.findActionHandler(kWiredCase));
+	return (WiredSystemActions *)engine.findActionHandler(kWiredCase);
 }
 
 void createWiredSystemActions(WiredEngine &engine) {

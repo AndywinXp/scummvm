@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_builder.h"
 #include "test/video/quicktime/modern_sprite_support.h"
 #include "test/video/quicktime/modern_wired_builder.h"
@@ -166,7 +167,7 @@ class QuickTimeModernWiredSpriteTestSuite : public CxxTest::TestSuite {
 			movie->taskMovie(0);
 			track = movie->trackAt(0);
 			other = withOtherTrack ? movie->trackAt(1) : nullptr;
-			sprites = track ? static_cast<Handler *>(track->handler()) : nullptr;
+			sprites = track ? (Handler *)track->handler() : nullptr;
 			target.track = track;
 			target.objectId = 1;
 		}

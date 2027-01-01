@@ -170,7 +170,7 @@ public:
 		_options.timeSource = &clock;
 		_options.dropLateFrames = dropLateFrames;
 		_options.display = QuickTime::DisplayModel::forDepth(displayDepth);
-		_runtime = static_cast<QuickTimeLegacy::LegacyRuntime *>(QuickTime::Runtime::create(version, _options));
+		_runtime = (QuickTimeLegacy::LegacyRuntime *)QuickTime::Runtime::create(version, _options);
 
 		_info.reset(new QuickTime::MovieInfo());
 		_info->timeScale = 600;

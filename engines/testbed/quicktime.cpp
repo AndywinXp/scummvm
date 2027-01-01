@@ -38,6 +38,7 @@
 #include "gui/dialog.h"
 #include "gui/widget.h"
 #include "gui/widgets/list.h"
+#include "testbed/quicktime.h"
 
 #include "video/quicktime/api.h"
 #include "video/quicktime/common/pixel/converter.h"
@@ -46,8 +47,6 @@
 #include "video/quicktime/resources.h"
 #include "video/quicktime/runtime.h"
 #include "video/quicktime/vr/player.h"
-
-#include "testbed/quicktime.h"
 
 namespace Testbed {
 
@@ -1892,8 +1891,8 @@ Common::String vrStatus(Session &session) {
 	const char *kind = api.qtvrGetNodeType(player, QuickTimeVr::kNodeIdCurrent) == QuickTimeVr::kNodeObject ? "object" : "panorama";
 	const Common::String pointer = cursor.arrow ? Common::String("the arrow") : Common::String::format("cursor %d", (int)cursor.resourceId);
 
-	return Common::String::format("node %u (%s of %u), pan %.1f, tilt %.1f, field of view %.1f, %s", (unsigned)api.qtvrGetCurrentNodeID(player), kind,
-	                              (unsigned)player->nodeCount(), api.qtvrGetPanAngle(player), api.qtvrGetTiltAngle(player),
+	return Common::String::format("node %u (%s of %u), pan %.1f, tilt %.1f, field of view %.1f, %s", (uint)api.qtvrGetCurrentNodeID(player), kind,
+	                              (uint)player->nodeCount(), api.qtvrGetPanAngle(player), api.qtvrGetTiltAngle(player),
 	                              api.qtvrGetFieldOfView(player), pointer.c_str());
 }
 
@@ -2328,14 +2327,14 @@ void notePass(PassTimes *ring, uint &count, const PassTimes &pass, bool wrapped,
 		}
 
 		Testsuite::logDetailedPrintf("Info! wrap: time %d -> %d, rate %.2f, the longest of the last 10 passes %u ms (task %u, render %u, show %u, status %u), "
-		                             "the pass of the wrap itself %u ms\n", timeBefore, timeAfter, rate / 65536.0, (unsigned)longest->total,
-		                             (unsigned)longest->task, (unsigned)longest->render, (unsigned)longest->show, (unsigned)longest->status,
-		                             (unsigned)pass.total);
+		                             "the pass of the wrap itself %u ms\n", timeBefore, timeAfter, rate / 65536.0, (uint)longest->total,
+		                             (uint)longest->task, (uint)longest->render, (uint)longest->show, (uint)longest->status,
+		                             (uint)pass.total);
 	}
 
 	if (pass.total > kSlowPass)
-		Testsuite::logDetailedPrintf("Info! slow pass: %u ms (task %u, render %u, show %u, status %u)\n", (unsigned)pass.total, (unsigned)pass.task,
-		                             (unsigned)pass.render, (unsigned)pass.show, (unsigned)pass.status);
+		Testsuite::logDetailedPrintf("Info! slow pass: %u ms (task %u, render %u, show %u, status %u)\n", (uint)pass.total, (uint)pass.task,
+		                             (uint)pass.render, (uint)pass.show, (uint)pass.status);
 }
 
 QuickTime::Fixed playerRate(Session &session) {

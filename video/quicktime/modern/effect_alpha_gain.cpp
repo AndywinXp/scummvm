@@ -101,7 +101,7 @@ ComponentResult AlphaGainEffect::render(const EffectFrame &frame) {
 	const GainParameters values = readParameters(frame.parameters);
 
 	for (int y = 0; y < height; y++)
-		gainRow(static_cast<const byte *>(source.getBasePtr(0, y)), static_cast<byte *>(out.getBasePtr(0, y)), width, values);
+		gainRow((const byte *)source.getBasePtr(0, y), (byte *)out.getBasePtr(0, y), width, values);
 
 	return kNoErr;
 }

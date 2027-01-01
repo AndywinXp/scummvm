@@ -24,9 +24,9 @@
 
 #include "common/endian.h"
 
+#include "video/quicktime/common/atom_container.h"
 #include "video/quicktime/common/matrix.h"
 #include "video/quicktime/modern/compositor.h"
-#include "video/quicktime/common/atom_container.h"
 
 namespace QuickTimeModern {
 

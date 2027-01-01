@@ -26,8 +26,8 @@
 #include "common/hashmap.h"
 #include "common/ptr.h"
 
-#include "video/quicktime/modern/media.h"
 #include "video/quicktime/common/atom_container.h"
+#include "video/quicktime/modern/media.h"
 #include "video/quicktime/modern/sprite_world.h"
 #include "video/quicktime/modern/wired.h"
 
@@ -281,7 +281,7 @@ public:
 	 * The sprite at a point, the one in front when there are several.
 	 *
 	 * @param x         The point, in the coordinates of the movie.
-	 * @param y
+	 * @param y         The point, in the coordinates of the movie.
 	 * @param flags     SpriteHitFlag bits, at least one of kSpriteHitBounds and kSpriteHitImage.
 	 * @param spriteId  Receives the id of the sprite, 0 for none.
 	 * @return kNoErr, or kParamErr when no flag says what to test

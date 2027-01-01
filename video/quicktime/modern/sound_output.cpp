@@ -20,11 +20,12 @@
  */
 
 #include "video/quicktime/modern/sound.h"
-#include "video/quicktime/modern/sound_filter.h"
 
 #include "common/noncopyable.h"
 #include "common/system.h"
 #include "common/util.h"
+
+#include "video/quicktime/modern/sound_filter.h"
 
 namespace QuickTimeModern {
 

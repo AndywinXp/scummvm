@@ -508,11 +508,11 @@ void ModernMovie::armCallBacks() {
 }
 
 void ModernMovie::rateCallBack(CallBack *callback, void *refCon) {
-	static_cast<ModernMovie *>(refCon)->rateChanged(callback);
+	((ModernMovie *)refCon)->rateChanged(callback);
 }
 
 void ModernMovie::timeCallBack(CallBack *callback, void *refCon) {
-	static_cast<ModernMovie *>(refCon)->timeChanged(true);
+	((ModernMovie *)refCon)->timeChanged(true);
 }
 
 void ModernMovie::start() {

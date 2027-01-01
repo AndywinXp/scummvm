@@ -91,7 +91,7 @@ VrViewHandler *VrViewHandler::from(MediaHandler *handler) {
 	if (!handler || (handler->mediaType() != kVrPanoramaMediaType && handler->mediaType() != kVrPanorama1MediaType))
 		return nullptr;
 
-	return static_cast<VrViewHandler *>(handler);
+	return (VrViewHandler *)handler;
 }
 
 void VrViewHandler::attach(QuickTimeVr::Player *player, const Common::Rect &view, const Graphics::PixelFormat &format) {

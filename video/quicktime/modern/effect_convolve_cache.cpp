@@ -322,8 +322,8 @@ void ConvolveFilter::sharpen(const Graphics::Surface &source, Graphics::Surface 
 	// The unused byte, or the top bit, of a pixel is the one of the pixel that was made before it
 	uint32 previous = wide ? (version >= kVersion5_02 ? 0xFF000000u : 0) : (version >= kVersion5_02 ? 0x8000u : 0);
 	for (int y = 0; y < height; y++) {
-		const byte *from = static_cast<const byte *>(source.getBasePtr(0, y));
-		byte *to = static_cast<byte *>(out.getBasePtr(0, y));
+		const byte *from = (const byte *)source.getBasePtr(0, y);
+		byte *to = (byte *)out.getBasePtr(0, y);
 		filterLine(from, width, pixelBytes, filtered.data(), pixelBytes, scratch, pixelBytes, green6);
 
 		for (int x = 0; x < width; x++) {
@@ -382,11 +382,11 @@ void ConvolveFilter::apply(const Graphics::Surface &source, Graphics::Surface &o
 	Common::Array<byte> columns(width * height * pixelBytes);
 	const int rowBytes = width * pixelBytes;
 	for (int x = 0; x < width; x++)
-		filterLine(static_cast<const byte *>(source.getBasePtr(x, 0)), height, source.pitch, columns.data() + x * pixelBytes, rowBytes, scratch, pixelBytes,
+		filterLine((const byte *)source.getBasePtr(x, 0), height, source.pitch, columns.data() + x * pixelBytes, rowBytes, scratch, pixelBytes,
 			green6);
 
 	for (int y = 0; y < height; y++)
-		filterLine(columns.data() + y * rowBytes, width, pixelBytes, static_cast<byte *>(out.getBasePtr(0, y)), pixelBytes, scratch, pixelBytes, green6);
+		filterLine(columns.data() + y * rowBytes, width, pixelBytes, (byte *)out.getBasePtr(0, y), pixelBytes, scratch, pixelBytes, green6);
 }
 
 } // End of namespace QuickTimeModern

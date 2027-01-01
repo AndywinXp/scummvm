@@ -27,6 +27,7 @@
 #include "backends/modular-backend.h"
 #include "backends/mutex/null/null-mutex.h"
 #include "common/memstream.h"
+
 #include "video/quicktime/component/legacy_manager.h"
 #include "video/quicktime/decoder.h"
 
@@ -69,7 +70,7 @@ public:
 	 */
 	void playFrames(uint frames, Common::Array<int16> &output) {
 		output.resize(frames * 2);
-		static_cast<Audio::MixerImpl *>(getMixer())->mixCallback((byte *)&output[0], frames * 4);
+		((Audio::MixerImpl *)getMixer())->mixCallback((byte *)&output[0], frames * 4);
 	}
 
 private:

@@ -23,13 +23,13 @@
 
 #include "common/endian.h"
 
+#include "video/quicktime/common/atoms.h"
 #include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/common/matrix.h"
-#include "video/quicktime/common/atoms.h"
 #include "video/quicktime/modern/datahandler.h"
 #include "video/quicktime/modern/effects.h"
-#include "video/quicktime/modern/image_import.h"
 #include "video/quicktime/modern/errors.h"
+#include "video/quicktime/modern/image_import.h"
 #include "video/quicktime/modern/indexed.h"
 #include "video/quicktime/modern/sprite_coverage.h"
 #include "video/quicktime/modern/sprite_format.h"

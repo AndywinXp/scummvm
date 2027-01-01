@@ -20,8 +20,6 @@
  */
 
 #define FORBIDDEN_SYMBOL_EXCEPTION_getenv
-#define FORBIDDEN_SYMBOL_EXCEPTION_strtoul
-#define FORBIDDEN_SYMBOL_EXCEPTION_atoi
 
 #include <cxxtest/TestSuite.h>
 

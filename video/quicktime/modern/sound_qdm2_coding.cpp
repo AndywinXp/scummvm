@@ -29,7 +29,7 @@ void qdm2ProcessSubPacket11(Qdm2Decoder *decoder, Qdm2SubPacketNode *node, int32
 	Qdm2BitReader reader;
 	int32 budget;
 
-	reader.data = node ? node->packet->data : NULL;
+	reader.data = node ? node->packet->data : nullptr;
 	reader.bytePosition = 0;
 	reader.bitBuffer = 0;
 	reader.bitCount = 0;

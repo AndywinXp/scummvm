@@ -72,7 +72,7 @@ public:
 	 * Makes the plane.
 	 *
 	 * @param width   The picture.
-	 * @param height
+	 * @param height  The picture.
 	 * @param border  The samples around it.
 	 * @param fill    The value of every sample.
 	 */
@@ -91,9 +91,9 @@ public:
 	 * Whether a rectangle lies in the memory of the plane.
 	 *
 	 * @param x       The corner of the rectangle, from the corner of the picture.
-	 * @param y
-	 * @param width
-	 * @param height
+	 * @param y       The corner of the rectangle, from the corner of the picture.
+	 * @param width   The size of the rectangle.
+	 * @param height  The size of the rectangle.
 	 */
 	bool holds(int x, int y, int width, int height) const;
 
@@ -151,7 +151,7 @@ public:
 	 *
 	 * @param width      The width of the video, from which the size of the
 	 *                   pictures follows.
-	 * @param height
+	 * @param height     The height of the video.
 	 */
 	H263Decoder(int width, int height, const H263Behaviour &behaviour);
 

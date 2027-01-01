@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_text_support.h"
 
 // The text handler over a track of samples that the tests write: which sample is on show at a time,

@@ -24,13 +24,12 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/memstream.h"
-
-#include "video/quicktime/legacy/avi_import.h"
-#include "video/quicktime/legacy/errors.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_files.h"
 #include "test/video/quicktime/avi_support.h"
+#include "video/quicktime/legacy/avi_import.h"
+#include "video/quicktime/legacy/errors.h"
 
 // The AVI importer of QuickTime 2.01 and 2.12. The expected values of the small files are worked
 // out from the rules of the original; the files of the corpus and the damaged ones are compared

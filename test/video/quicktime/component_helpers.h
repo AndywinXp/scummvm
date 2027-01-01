@@ -141,11 +141,11 @@ public:
 		switch (selector) {
 		case kSelectorGetCodecInfo:
 			++infoCalls;
-			*static_cast<CodecInfo *>(params) = info;
+			*(CodecInfo *)params = info;
 			return infoResult;
 		case kSelectorPreDecompress: {
 			++preCalls;
-			PreDecompressParams *block = static_cast<PreDecompressParams *>(params);
+			PreDecompressParams *block = (PreDecompressParams *)params;
 			lastRequest = *block->request;
 			*block->capabilities = capabilities;
 			return preResult;

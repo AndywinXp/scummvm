@@ -55,7 +55,7 @@ public:
 	/**
 	 * @param width   The part of the pictures that is shown: a multiple of 8, at most the width of
 	 *                the pictures.
-	 * @param height
+	 * @param height  The height of the part of the pictures that is shown, as for the width.
 	 */
 	H263Output(H263OutputStyle style, int width, int height);
 	~H263Output();

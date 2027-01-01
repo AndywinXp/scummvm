@@ -25,8 +25,8 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/events.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_text_support.h"
 #include "test/video/quicktime/modern_wired_support.h"
 #include "test/video/quicktime/modern_wired_world.h"
@@ -70,7 +70,7 @@ struct Seen {
 };
 
 static bool watch(StandardController &controller, int16 &action, void *parameter, void *refCon) {
-	Seen *seen = static_cast<Seen *>(refCon);
+	Seen *seen = (Seen *)refCon;
 	switch (action) {
 	case QuickTimeModern::kActionMovieClick:
 		seen->movieClicks++;
@@ -78,14 +78,14 @@ static bool watch(StandardController &controller, int16 &action, void *parameter
 	case QuickTimeModern::kActionGetNextURL:
 		seen->nextUrls++;
 		if (seen->replace)
-			*static_cast<Common::String *>(parameter) = seen->replaceNext;
+			*(Common::String *)parameter = seen->replaceNext;
 
 		break;
 	case QuickTimeModern::kActionEndOfMovie:
 		seen->endNotices++;
 		break;
 	case QuickTimeModern::kActionLinkToURLExtended: {
-		const QuickTimeModern::ControllerLinkExtended *link = static_cast<const QuickTimeModern::ControllerLinkExtended *>(parameter);
+		const QuickTimeModern::ControllerLinkExtended *link = (const QuickTimeModern::ControllerLinkExtended *)parameter;
 		seen->extended++;
 		seen->extendedText = link->text;
 		seen->hasClick = link->hasClick;

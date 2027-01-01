@@ -71,11 +71,11 @@ struct ColorValue {
 // Pixel kernels. The pixels are 32 bit words with the blue byte first in memory.
 
 byte *pixelRow(Graphics::Surface &surface, int y) {
-	return static_cast<byte *>(surface.getBasePtr(0, y));
+	return (byte *)surface.getBasePtr(0, y);
 }
 
 const byte *pixelRow(const Graphics::Surface &surface, int y) {
-	return static_cast<const byte *>(surface.getBasePtr(0, y));
+	return (const byte *)surface.getBasePtr(0, y);
 }
 
 // Every channel goes through the table of its own. With byLuminance the tables are all indexed by

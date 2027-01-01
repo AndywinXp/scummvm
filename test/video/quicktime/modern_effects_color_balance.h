@@ -44,7 +44,7 @@ public:
 		_picture.create(4, 2, format);
 		for (int y = 0; y < 2; y++) {
 			for (int x = 0; x < 4; x++) {
-				byte *pixel = static_cast<byte *>(_picture.getBasePtr(x, y));
+				byte *pixel = (byte *)_picture.getBasePtr(x, y);
 				pixel[0] = 0x10;
 				pixel[1] = 0x20;
 				pixel[2] = 0xF0;
@@ -105,7 +105,7 @@ uint32 render(QuickTimeModern::EffectCodec &codec, Context &context, const Bytes
 
 	uint16 completion = 0;
 	result = codec.bandDecompress(nullptr, frame, completion);
-	const uint32 pixel = *static_cast<const uint32 *>(picture.getBasePtr(1, 1));
+	const uint32 pixel = *(const uint32 *)picture.getBasePtr(1, 1);
 	picture.free();
 	return pixel;
 }

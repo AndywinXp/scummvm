@@ -51,7 +51,7 @@ public:
 			_pictures[i].create(kSize, kSize, format);
 			for (int y = 0; y < kSize; y++) {
 				for (int x = 0; x < kSize; x++) {
-					byte *pixel = static_cast<byte *>(_pictures[i].getBasePtr(x, y));
+					byte *pixel = (byte *)_pictures[i].getBasePtr(x, y);
 					pixel[0] = pixel[1] = pixel[2] = levels[i];
 					pixel[3] = 0xFF;
 				}
@@ -138,7 +138,7 @@ int render(Context &context, const Bytes &data, QuickTime::ComponentResult &resu
 
 	uint16 completion = 0;
 	result = codec->bandDecompress(nullptr, frame, completion);
-	const int level = result == QuickTime::kNoErr ? *static_cast<const byte *>(picture.getBasePtr(1, 1)) : -1;
+	const int level = result == QuickTime::kNoErr ? *(const byte *)picture.getBasePtr(1, 1) : -1;
 	picture.free();
 	return level;
 }

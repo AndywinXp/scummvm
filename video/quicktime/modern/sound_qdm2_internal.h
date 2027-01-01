@@ -238,9 +238,9 @@ struct Qdm2Decoder {
 	Qdm2VlcNode vlcTables[kQdm2HuffmanTreeCount][kQdm2VlcNodeCount];
 	int32 fftMode;                                         // cleared by the configuration
 	int32 fftSplit;                                        // cleared by the configuration
-	Qdm2SubPacketNode harmonicPackets[kQdm2SubPacketCapacity];  
-	Qdm2SubPacketNode synthesisPackets[kQdm2SubPacketCapacity]; 
-	Qdm2Synth *synth;                                
+	Qdm2SubPacketNode harmonicPackets[kQdm2SubPacketCapacity];
+	Qdm2SubPacketNode synthesisPackets[kQdm2SubPacketCapacity];
+	Qdm2Synth *synth;
 	struct {
 		float subbandSamples[2][30][128]; // 30 sub bands of 128 samples per channel, read by qdm2SynthesisFilter
 		struct {

@@ -191,15 +191,15 @@ ComponentResult PushEffect::render(const EffectFrame &frame) {
 	const Graphics::Surface &two = *frame.sources[1];
 	const int pixelSize = out.format.bytesPerPixel;
 	for (int32 y = 0; y < height; y++) {
-		byte *row = static_cast<byte *>(out.getBasePtr(0, y));
+		byte *row = (byte *)out.getBasePtr(0, y);
 		const bool insideSecond = y >= second.y && y < second.y + height;
 		const bool insideFirst = y >= first.y && y < first.y + height;
 		for (int32 x = 0; x < width; x++) {
 			const byte *pixel = nullptr;
 			if (insideSecond && x >= second.x && x < second.x + width)
-				pixel = static_cast<const byte *>(two.getBasePtr(x - second.x, y - second.y));
+				pixel = (const byte *)two.getBasePtr(x - second.x, y - second.y);
 			else if (insideFirst && x >= first.x && x < first.x + width)
-				pixel = static_cast<const byte *>(one.getBasePtr(x - first.x, y - first.y));
+				pixel = (const byte *)one.getBasePtr(x - first.x, y - first.y);
 
 			if (pixel)
 				memcpy(row + x * pixelSize, pixel, pixelSize);

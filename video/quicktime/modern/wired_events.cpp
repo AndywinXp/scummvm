@@ -147,7 +147,7 @@ private:
 WiredPointer &pointerOf(WiredEngine &engine) {
 	WiredActionHandler *found = engine.findActionHandler(kPointerStateCode);
 	if (found)
-		return *static_cast<WiredPointer *>(found);
+		return *(WiredPointer *)found;
 
 	WiredPointer *made = new WiredPointer(engine);
 	engine.adoptActionHandler(made);
@@ -602,7 +602,7 @@ void wiredPointerIdle(ModernMovie &movie) {
 
 	WiredActionHandler *found = engine->findActionHandler(kPointerStateCode);
 	if (found)
-		static_cast<WiredPointer *>(found)->poll();
+		((WiredPointer *)found)->poll();
 }
 
 } // End of namespace QuickTimeModern

@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/array.h"
+
 #include "video/quicktime/modern/shape_raster.h"
 
 namespace QuickTimeModernEffectsIterTest {

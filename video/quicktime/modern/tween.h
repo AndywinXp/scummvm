@@ -25,8 +25,8 @@
 #include "common/array.h"
 #include "common/ptr.h"
 
-#include "video/quicktime/modern/media.h"
 #include "video/quicktime/common/atom_container.h"
+#include "video/quicktime/modern/media.h"
 #include "video/quicktime/modern/tween_core.h"
 
 namespace QuickTimeModern {

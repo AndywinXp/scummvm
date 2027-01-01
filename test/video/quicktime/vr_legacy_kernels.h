@@ -28,7 +28,6 @@
 #include "common/endian.h"
 
 #include "test/video/quicktime/vr_legacy_support.h"
-
 #include "video/quicktime/display.h"
 #include "video/quicktime/vr/legacy_blit.h"
 #include "video/quicktime/vr/legacy_palette.h"

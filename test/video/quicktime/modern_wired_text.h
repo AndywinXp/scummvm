@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_text_support.h"
 #include "test/video/quicktime/modern_wired_world.h"
 #include "video/quicktime/modern/text.h"
@@ -65,7 +66,7 @@ class QuickTimeModernWiredTextTestSuite : public CxxTest::TestSuite {
 			host.build(descriptions, samples, 160, 48);
 			host._track.media.propertyAtoms = properties;
 			component.setFontSource(&fonts);
-			handler = static_cast<QuickTimeModern::TextMediaHandler *>(component.createHandler());
+			handler = (QuickTimeModern::TextMediaHandler *)component.createHandler();
 			handler->initialize(host, host.makeInit());
 			handler->setActive(true);
 		}
@@ -950,7 +951,7 @@ public:
 	}
 
 	static QuickTimeModern::TextMediaHandler *textHandler(QuickTimeModern::ModernMovie *movie) {
-		return static_cast<QuickTimeModern::TextMediaHandler *>(movie->trackAt(0)->handler());
+		return (QuickTimeModern::TextMediaHandler *)movie->trackAt(0)->handler();
 	}
 
 	static Bytes cString(const char *text) {

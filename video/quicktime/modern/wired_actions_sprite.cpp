@@ -51,7 +51,7 @@ SpriteMediaHandler *spriteHandlerOf(ModernTrack *track) {
 	if (!handler || handler->mediaType() != kSpriteMediaType)
 		return nullptr;
 
-	return static_cast<SpriteMediaHandler *>(handler);
+	return (SpriteMediaHandler *)handler;
 }
 
 double fixedToDouble(Fixed value) {

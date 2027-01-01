@@ -23,11 +23,10 @@
 
 #include "common/ptr.h"
 
+#include "test/video/quicktime/modern_icm_support.h"
 #include "video/quicktime/codecs/svq1_decoder.h"
 #include "video/quicktime/codecs/svq1_tables.h"
 #include "video/quicktime/common/pixel/yuv9.h"
-
-#include "test/video/quicktime/modern_icm_support.h"
 
 // Sorenson Video 1: the codes of its tables, the frames of a stream made by hand, the converters of
 // its pictures to red, green and blue and the way that a release draws them. The frames were

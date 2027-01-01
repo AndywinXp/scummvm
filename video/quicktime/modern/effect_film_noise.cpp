@@ -213,8 +213,8 @@ void FilmNoiseState::tone(const Graphics::Surface &source, Graphics::Surface &ou
 	channels.red = channels.green = channels.blue = _version >= kVersion4_12 ? 0 : (int16)_fadeMatrix[0];
 
 	for (int y = 0; y < height; y++) {
-		const byte *from = static_cast<const byte *>(source.getBasePtr(0, y));
-		byte *to = static_cast<byte *>(out.getBasePtr(0, y));
+		const byte *from = (const byte *)source.getBasePtr(0, y);
+		byte *to = (byte *)out.getBasePtr(0, y);
 		for (int x = 0; x < width; x++) {
 			const uint32 pixel = READ_LE_UINT32(from + x * 4);
 			switch (fade) {
@@ -270,8 +270,8 @@ void FilmNoiseState::tone16(const Graphics::Surface &source, Graphics::Surface &
 	}
 
 	for (int y = 0; y < height; y++) {
-		const uint16 *from = static_cast<const uint16 *>(source.getBasePtr(0, y));
-		uint16 *to = static_cast<uint16 *>(out.getBasePtr(0, y));
+		const uint16 *from = (const uint16 *)source.getBasePtr(0, y);
+		uint16 *to = (uint16 *)out.getBasePtr(0, y);
 		for (int x = 0; x < width; x++) {
 			if (fade == kFadeNone) {
 				to[x] = from[x];

@@ -20,6 +20,7 @@
  */
 
 #include "video/quicktime/common/fixmath.h"
+
 #include "video/quicktime/common/matrix.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/sprite.h"
@@ -64,7 +65,7 @@ SpriteMediaHandler *spriteHandlerOf(ModernTrack *track) {
 	if (!handler || handler->mediaType() != kSpriteMediaType)
 		return nullptr;
 
-	return static_cast<SpriteMediaHandler *>(handler);
+	return (SpriteMediaHandler *)handler;
 }
 
 float fixedToFloat(Fixed value) {

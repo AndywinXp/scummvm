@@ -72,19 +72,6 @@ bool isPlainScale(const Matrix &matrix) {
 		matrix.m[2][1] == 0 && matrix.m[1][1] == matrix.m[0][0];
 }
 
-uint32 readPixel(const byte *p, uint bytes) {
-	switch (bytes) {
-	case 1:
-		return *p;
-	case 2:
-		return READ_UINT16(p);
-	case 3:
-		return READ_UINT24(p);
-	default:
-		return READ_UINT32(p);
-	}
-}
-
 void writePixel(byte *p, uint bytes, uint32 value) {
 	switch (bytes) {
 	case 1:
@@ -367,7 +354,7 @@ ComponentResult CodecAdapter::decodeFrame(State &state, const DecompressRequest 
 		// the decoders that keep the parameters of the stream in the description get them before
 		// the first frame
 		if (request.extensions && (_profile.releaseMask & kProfileWrapped))
-			static_cast<QtCodec *>(state.codec)->setDescriptionExtensions(request.extensions, request.extensionsSize);
+			((QtCodec *)state.codec)->setDescriptionExtensions(request.extensions, request.extensionsSize);
 	}
 
 	// SMC of 2.12 does not decode raw output of a scaled size
@@ -378,7 +365,7 @@ ComponentResult CodecAdapter::decodeFrame(State &state, const DecompressRequest 
 		return kCodecParamErr;
 
 	if (_profile.releaseMask & kProfileWrapped) {
-		QtCodec *wrapped = static_cast<QtCodec *>(state.codec);
+		QtCodec *wrapped = (QtCodec *)state.codec;
 		wrapped->setAccuracy(request.accuracy);
 		wrapped->setLowDepthDisplay(request.lowDepthDisplay);
 		wrapped->setOutput(request.outputType, request.bitmapType);
@@ -389,7 +376,7 @@ ComponentResult CodecAdapter::decodeFrame(State &state, const DecompressRequest 
 	}
 
 	if (state.half)
-		static_cast<CinepakHalfCodec *>(state.codec)->setDitherTable(request.dither);
+		((CinepakHalfCodec *)state.codec)->setDitherTable(request.dither);
 
 	Common::MemoryReadStream stream(request.compressed, request.compressedSize);
 	const Graphics::Surface *frame = state.codec->decodeFrame(stream);
@@ -415,7 +402,7 @@ ComponentResult CodecAdapter::writeRows(State &state, const DecompressRequest &r
 	// from QuickTime 3 on a sample that is shorter than its picture leaves the destination as it is
 	// below the rows that it reaches
 	if (_version >= kVersion3_0 && !state.half && (_profile.releaseMask & kProfileWrapped)) {
-		const int decoded = static_cast<QtCodec *>(state.codec)->rowsDecoded();
+		const int decoded = ((QtCodec *)state.codec)->rowsDecoded();
 		if (decoded >= 0)
 			bottom = MIN(bottom, decoded);
 	}
@@ -444,7 +431,7 @@ ComponentResult CodecAdapter::writeRows(State &state, const DecompressRequest &r
 		if (state.size == kSizeFull || state.size == kSizeNone) {
 			request.converter->convert(image, info, destination, top, bottom);
 			if (_profile.releaseMask & kProfileWrapped)
-				static_cast<QtCodec *>(state.codec)->adjustDisplay(destination, frame, info, *request.converter, top, bottom);
+				((QtCodec *)state.codec)->adjustDisplay(destination, frame, info, *request.converter, top, bottom);
 
 			return kNoErr;
 		}

@@ -20,10 +20,11 @@
  */
 
 #include "video/quicktime/modern/sound_qdm2.h"
-#include "video/quicktime/modern/sound_qdm2_internal.h"
 
 #include "common/endian.h"
 #include "common/util.h"
+
+#include "video/quicktime/modern/sound_qdm2_internal.h"
 
 namespace QuickTimeModern {
 
@@ -31,7 +32,7 @@ namespace {
 
 // One block of the packet as 16 bit samples
 void decodeToPcm16(Qdm2Decoder *decoder, const Qdm2BlockDesc *input, Qdm2BlockDesc *output) {
-	decoder->inputData = static_cast<const uint8 *>(input->data);
+	decoder->inputData = (const uint8 *)input->data;
 	decoder->inputSize = input->size;
 	decoder->inputEnd = decoder->inputData + input->size + Qdm2Codec::kPadding;
 	const float *samples = qdm2DecodeBlock(decoder);
@@ -39,7 +40,7 @@ void decodeToPcm16(Qdm2Decoder *decoder, const Qdm2BlockDesc *input, Qdm2BlockDe
 	if (output->size > maxSize)
 		output->size = maxSize;
 
-	qdm2ConvertFloatsToPcm16(samples, static_cast<int16 *>(output->data), output->size / 2);
+	qdm2ConvertFloatsToPcm16(samples, (int16 *)output->data, output->size / 2);
 }
 
 } // End of anonymous namespace

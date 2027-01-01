@@ -36,10 +36,9 @@
 #include "common/system.h"
 #include "graphics/managed_surface.h"
 #include "image/codecs/codec.h"
-
 #include "test/system/null_osystem.h"
-#include "test/video/quicktime/atoms_files.h"
 
+#include "test/video/quicktime/atoms_files.h"
 #include "video/quicktime/display.h"
 #include "video/quicktime/vr/numerics.h"
 #include "video/quicktime/vr/panorama.h"

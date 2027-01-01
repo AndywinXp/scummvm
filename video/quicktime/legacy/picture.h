@@ -24,8 +24,8 @@
 
 #include "common/array.h"
 #include "common/ptr.h"
-#include "common/stream.h"
 #include "common/str.h"
+#include "common/stream.h"
 #include "graphics/surface.h"
 
 #include "video/quicktime/component.h"

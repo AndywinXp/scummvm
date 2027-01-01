@@ -81,7 +81,7 @@ struct IcmRig {
 			services.capabilities = &host._capabilities;
 			services.version = version;
 			Common::ScopedPtr<QuickTimeModern::MediaHandlerComponent> component(QuickTimeModern::createVideoHandlerComponent(services));
-			handler = static_cast<QuickTimeModern::VideoMediaHandler *>(component->createHandler());
+			handler = (QuickTimeModern::VideoMediaHandler *)component->createHandler();
 		}
 
 		handler->initialize(host, host.makeInit());
@@ -110,7 +110,7 @@ public:
 			_codec(new QuickTimeModernVideoTest::SumCodec()) {
 		_options.timeSource = &clock;
 		_options.display = QuickTime::DisplayModel::forDepth(depth);
-		_runtime = static_cast<QuickTimeModern::ModernRuntime *>(QuickTime::Runtime::create(version, _options));
+		_runtime = (QuickTimeModern::ModernRuntime *)QuickTime::Runtime::create(version, _options);
 
 		QuickTime::ComponentInfo info;
 		info.name = "Sum";
@@ -744,7 +744,7 @@ public:
 		if (!rig.movie())
 			return;
 
-		QuickTimeModern::ModernMovie *movie = static_cast<QuickTimeModern::ModernMovie *>(rig.movie());
+		QuickTimeModern::ModernMovie *movie = (QuickTimeModern::ModernMovie *)rig.movie();
 		movie->setCurrentTime(0);
 		movie->start();
 		rig.runtime().taskMovie(movie);

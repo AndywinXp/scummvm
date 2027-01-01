@@ -75,7 +75,7 @@ public:
 		_options.dropLateFrames = false;
 		_options.display = QuickTime::DisplayModel::forDepth(depth);
 		_options.resources = pack;
-		_runtime = static_cast<QuickTimeLegacy::LegacyRuntime *>(QuickTime::Runtime::create(version, _options));
+		_runtime = (QuickTimeLegacy::LegacyRuntime *)QuickTime::Runtime::create(version, _options);
 	}
 
 	~World() { delete _runtime; }
@@ -86,7 +86,7 @@ public:
 		if (!stream)
 			return false;
 
-		_movie = static_cast<QuickTimeLegacy::LegacyMovie *>(_runtime->openMovie(stream, DisposeAfterUse::YES));
+		_movie = (QuickTimeLegacy::LegacyMovie *)_runtime->openMovie(stream, DisposeAfterUse::YES);
 		if (!_movie)
 			return false;
 
@@ -251,7 +251,7 @@ inline Common::String play(World &world, const Common::String &script, bool mask
 			output += Common::String::format("cando %d -> %d\n", selector, controller.canDo((int16)selector) ? 1 : 0);
 		} else if (name == "call") {
 			const int selector = atoi(rest.c_str());
-			output += Common::String::format("call %d -> 0x%x\n", selector, (unsigned)controller.dispatch(nullptr, (int16)selector, nullptr));
+			output += Common::String::format("call %d -> 0x%x\n", selector, (uint)controller.dispatch(nullptr, (int16)selector, nullptr));
 		} else if (name == "act") {
 			int action = 0, length = 0;
 			char kind[8] = "";
@@ -303,7 +303,7 @@ inline Common::String play(World &world, const Common::String &script, bool mask
 			const QuickTime::ComponentResult result = controller.key((uint16)key, (int32)flags);
 			output += Common::String::format("key 0x%x mods=0x%x -> %d\n", key, flags, (int)result);
 		} else if (name == "msg") {
-			unsigned message = 0, wParam = 0, lParam = 0;
+			uint message = 0, wParam = 0, lParam = 0;
 			sscanf(rest.c_str(), "%i %i %i", &message, &wParam, &lParam);
 			if (message >= 0xC000u)
 				message = QuickTimeLegacy::StandardController::kPlayerMessageIdle;
@@ -312,7 +312,7 @@ inline Common::String play(World &world, const Common::String &script, bool mask
 			output += Common::String::format("msg 0x%x 0x%x 0x%x -> %d\n", message, wParam, lParam, (int)result);
 		} else if (name == "mcclick") {
 			int x = 0, y = 0, flags = 0;
-			unsigned when = 0;
+			uint when = 0;
 			sscanf(rest.c_str(), "%d %d %i %u", &x, &y, &flags, &when);
 			const QuickTime::ComponentResult result = controller.click(Common::Point(x, y), when, (uint16)flags);
 			// The original answers a number for a selector that the release does not have; any

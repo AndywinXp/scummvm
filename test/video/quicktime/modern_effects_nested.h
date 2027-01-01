@@ -49,7 +49,7 @@ public:
 		for (int i = 0; i < 2; i++) {
 			for (int y = 0; y < 2; y++) {
 				for (int x = 0; x < 2; x++) {
-					byte *pixel = static_cast<byte *>(_pictures[i].getBasePtr(x, y));
+					byte *pixel = (byte *)_pictures[i].getBasePtr(x, y);
 					pixel[0] = pixel[1] = pixel[2] = i ? 200 : 40;
 					pixel[3] = 0xFF;
 				}
@@ -115,7 +115,7 @@ QuickTime::ComponentResult render(const Bytes &data, int &level) {
 
 	uint16 completion = 0;
 	const QuickTime::ComponentResult result = codec->bandDecompress(nullptr, frame, completion);
-	level = *static_cast<const byte *>(picture.getBasePtr(0, 0));
+	level = *(const byte *)picture.getBasePtr(0, 0);
 	picture.free();
 	return result;
 }

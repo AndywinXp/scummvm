@@ -64,8 +64,8 @@ public:
 			_pictureB.create(_width, _height, surfaceFormat);
 			for (int y = 0; y < _height; y++) {
 				for (int x = 0; x < _width; x++) {
-					*static_cast<uint16 *>(_pictureA.getBasePtr(x, y)) = _first;
-					*static_cast<uint16 *>(_pictureB.getBasePtr(x, y)) = _second;
+					*(uint16 *)_pictureA.getBasePtr(x, y) = _first;
+					*(uint16 *)_pictureB.getBasePtr(x, y) = _second;
 				}
 			}
 
@@ -136,7 +136,7 @@ public:
 		return codec.bandDecompress(nullptr, frame, completion);
 	}
 
-	uint16 pixel(int x, int y) const { return *static_cast<const uint16 *>(_picture.getBasePtr(x, y)); }
+	uint16 pixel(int x, int y) const { return *(const uint16 *)_picture.getBasePtr(x, y); }
 
 private:
 	QuickTimeModern::PixelFormatTag _tag;

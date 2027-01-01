@@ -45,8 +45,8 @@ class QuickTimeVrPlayerRealTestSuite : public CxxTest::TestSuite {
 	}
 
 	static Common::String state(Rig &rig, int32 error) {
-		return Common::String::format("%d/%u/%.9g/%.9g/%.9g/%u", (int)error, (unsigned)rig.player->nodeId(), (double)rig.player->pan(),
-		                              (double)rig.player->tilt(), (double)rig.player->fieldOfView(), (unsigned)rig.player->constraintStatus());
+		return Common::String::format("%d/%u/%.9g/%.9g/%.9g/%u", (int)error, (uint)rig.player->nodeId(), (double)rig.player->pan(),
+		                              (double)rig.player->tilt(), (double)rig.player->fieldOfView(), (uint)rig.player->constraintStatus());
 	}
 
 	// The state after each step of the script that gives one.

@@ -161,14 +161,14 @@ protected:
 	uint32 read(int32 x, int32 y) const override {
 		int32 px = x;
 		int32 py = y;
-		return wrap(px, py) ? *static_cast<const byte *>(_picture.getBasePtr(px, py)) : 0;
+		return wrap(px, py) ? *(const byte *)_picture.getBasePtr(px, py) : 0;
 	}
 
 	void write(int32 x, int32 y, uint32 value) override {
 		int32 px = x;
 		int32 py = y;
 		if (wrap(px, py))
-			*static_cast<byte *>(_picture.getBasePtr(px, py)) = (byte)value;
+			*(byte *)_picture.getBasePtr(px, py) = (byte)value;
 	}
 
 	uint32 blend(uint32 destination, uint32 color, int32 alpha) const override {
@@ -335,12 +335,12 @@ ComponentResult SmpteEffect::open(ComponentInstance *instance) {
 }
 
 void SmpteEffect::close(ComponentInstance *instance) {
-	delete static_cast<State *>(storage(instance));
+	delete (State *)storage(instance);
 	setStorage(instance, nullptr);
 }
 
 ComponentResult SmpteEffect::bandDecompress(ComponentInstance *instance, const IcmFrame &frame, uint16 &completion) {
-	_state = static_cast<State *>(storage(instance));
+	_state = (State *)storage(instance);
 	if (!_state)
 		_state = &_fallback;
 
@@ -522,9 +522,9 @@ void SmpteEffect::compose(Version version, const Graphics::Surface &first, const
 	const int height = MIN(MIN(first.h, second.h), out.h);
 	const int pixelBytes = out.format.bytesPerPixel;
 	for (int y = 0; y < height; y++) {
-		const byte *one = static_cast<const byte *>(first.getBasePtr(0, y));
-		const byte *two = static_cast<const byte *>(second.getBasePtr(0, y));
-		byte *row = static_cast<byte *>(out.getBasePtr(0, y));
+		const byte *one = (const byte *)first.getBasePtr(0, y);
+		const byte *two = (const byte *)second.getBasePtr(0, y);
+		byte *row = (byte *)out.getBasePtr(0, y);
 		for (int x = 0; x < width; x++) {
 			// Before 4.1.2 a pair of 16 bit pixels where the mask changes takes both pixels from the left one of the pair
 			const bool useSecond = mask[y * maskStride + x] != 0;

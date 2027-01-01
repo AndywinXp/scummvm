@@ -21,12 +21,12 @@
 
 #include "video/quicktime/legacy/movie_file.h"
 
-#include "video/quicktime/legacy/errors.h"
-
 #include "common/array.h"
 #include "common/endian.h"
 #include "common/stream.h"
 #include "common/util.h"
+
+#include "video/quicktime/legacy/errors.h"
 
 namespace QuickTimeLegacy {
 

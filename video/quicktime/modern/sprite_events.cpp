@@ -103,7 +103,7 @@ uint32 SpriteMediaHandler::eventTicks() const {
 
 // The movie gives a sink only to the handlers of its own tracks, whose host is the track
 ModernTrack &SpriteMediaHandler::wiredTrack() const {
-	return static_cast<ModernTrack &>(host());
+	return (ModernTrack &)host();
 }
 
 void SpriteMediaHandler::queueEvent(int32 objectId, OSType type) {

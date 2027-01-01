@@ -239,7 +239,7 @@ void StandardController::clearSelectionBounds() {
 
 	int32 begin, duration;
 	_lastDisplayedTime = movieDuration();
-	doActionNow(kActionPlay, reinterpret_cast<void *>(static_cast<intptr>(_movie.rate())), true);
+	doActionNow(kActionPlay, reinterpret_cast<void *>((intptr)_movie.rate()), true);
 
 	TimeValue start = 0, length = 0;
 	_movie.getSelection(start, length);
@@ -642,21 +642,21 @@ ComponentResult StandardController::dispatch(ComponentInstance *instance, int16 
 ComponentResult StandardController::controllerCall(ComponentInstance *instance, int16 selector, void *params) {
 	switch (selector) {
 	case kControllerActivate:
-		return activate(*static_cast<const bool *>(params));
+		return activate(*(const bool *)params);
 	case kControllerDoAction: {
-		ControllerCallAction *call = static_cast<ControllerCallAction *>(params);
+		ControllerCallAction *call = (ControllerCallAction *)params;
 		return doAction(call->action, call->parameter);
 	}
 	case kControllerDraw:
 		return draw();
 	case kControllerGetControllerBoundsRect:
-		*static_cast<Common::Rect *>(params) = controllerBounds();
+		*(Common::Rect *)params = controllerBounds();
 		return kNoErr;
 	case kControllerGetControllerInfo:
-		*static_cast<uint32 *>(params) = info();
+		*(uint32 *)params = info();
 		return kNoErr;
 	case kControllerGetCurrentTime: {
-		ControllerCallTime *call = static_cast<ControllerCallTime *>(params);
+		ControllerCallTime *call = (ControllerCallTime *)params;
 		return currentTime(call->scale);
 	}
 	case kControllerGetVisible:
@@ -667,27 +667,27 @@ ComponentResult StandardController::controllerCall(ComponentInstance *instance, 
 	case kControllerIsControllerAttached:
 		return 1;
 	case kControllerIsPlayerMessage: {
-		const ControllerCallMessage *call = static_cast<const ControllerCallMessage *>(params);
+		const ControllerCallMessage *call = (const ControllerCallMessage *)params;
 		return isPlayerMessage(call->message, call->wParam, call->lParam);
 	}
 	case kControllerKey: {
-		const ControllerCallKey *call = static_cast<const ControllerCallKey *>(params);
+		const ControllerCallKey *call = (const ControllerCallKey *)params;
 		return key(call->code, call->flags);
 	}
 	case kControllerSetActionFilter: {
-		ControllerCallFilter *call = static_cast<ControllerCallFilter *>(params);
+		ControllerCallFilter *call = (ControllerCallFilter *)params;
 		setActionFilter(call->filter, call->refCon);
 		return kNoErr;
 	}
 	case kControllerSetControllerBoundsRect:
-		return setControllerBounds(*static_cast<const Common::Rect *>(params));
+		return setControllerBounds(*(const Common::Rect *)params);
 	case kControllerSetVisible:
-		setVisible(*static_cast<const bool *>(params));
+		setVisible(*(const bool *)params);
 		return kNoErr;
 	case kControllerMovieChanged:
 		return movieChanged();
 	case kControllerClick: {
-		const ControllerCallClick *call = static_cast<const ControllerCallClick *>(params);
+		const ControllerCallClick *call = (const ControllerCallClick *)params;
 		return click(call->where, call->when, call->modifiers);
 	}
 	default:

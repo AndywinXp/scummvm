@@ -126,7 +126,7 @@ uint32 pixelAt(const Graphics::Surface &surface, int32 row, int32 column) {
 	if (offset < 0 || offset + pixelBytes > (int64)surface.pitch * surface.h)
 		return 0;
 
-	const byte *pixel = static_cast<const byte *>(surface.getPixels()) + offset;
+	const byte *pixel = (const byte *)surface.getPixels() + offset;
 	return pixelBytes == 2 ? READ_UINT16(pixel) : READ_UINT32(pixel);
 }
 
@@ -255,7 +255,7 @@ void smoothBackgroundSpan(const ZoomSetup &setup, int32 backgroundRow, int32 nex
 
 void composeRows(const ZoomSetup &setup, Graphics::Surface &out) {
 	for (int row = 0; row < setup.height; row++) {
-		byte *to = static_cast<byte *>(out.getBasePtr(0, row));
+		byte *to = (byte *)out.getBasePtr(0, row);
 		int32 head = setup.width;
 		int32 middle = 0;
 		int32 tail = 0;

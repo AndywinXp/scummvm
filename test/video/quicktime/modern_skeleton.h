@@ -23,7 +23,6 @@
 
 #include "common/endian.h"
 #include "common/memstream.h"
-
 #include "test/system/null_osystem.h"
 
 #include "video/quicktime/codecs/codec_component.h"
@@ -64,7 +63,7 @@ class QuickTimeModernSkeletonTestSuite : public CxxTest::TestSuite {
 	static const QuickTime::Version kModernVersions[3];
 
 	static QuickTimeModern::ModernRuntime *create(QuickTime::Version version, const QuickTime::Options &options = QuickTime::Options()) {
-		return static_cast<QuickTimeModern::ModernRuntime *>(QuickTimeModern::createRuntime(version, options));
+		return (QuickTimeModern::ModernRuntime *)QuickTimeModern::createRuntime(version, options);
 	}
 
 	static uint count(QuickTime::Runtime *runtime, QuickTime::OSType type, QuickTime::OSType subType) {

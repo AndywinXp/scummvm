@@ -27,14 +27,12 @@
 // of nodes. None of them reads a movie.
 
 #include "common/array.h"
-#include "common/str.h"
-
 #include "common/memstream.h"
 #include "common/ptr.h"
-
+#include "common/str.h"
 #include "test/system/null_osystem.h"
-#include "test/video/quicktime/atoms_files.h"
 
+#include "test/video/quicktime/atoms_files.h"
 #include "video/quicktime/common/atoms.h"
 #include "video/quicktime/vr/nodes.h"
 #include "video/quicktime/vr/player_vr2.h"
@@ -417,7 +415,7 @@ public:
 		return view;
 	}
 
-	float horizontalFieldOfView(QuickTimeVr::NodeView &view) override { return static_cast<FakeView &>(view).horizontal; }
+	float horizontalFieldOfView(QuickTimeVr::NodeView &view) override { return ((FakeView &)view).horizontal; }
 
 	// The grid of an object has its rows and columns at every ten degrees from zero.
 	void objectCell(QuickTimeVr::NodeView &view, float pan, float tilt, int &row, int &column) override {

@@ -67,7 +67,7 @@ class QuickTimeVrPlayerNodesTestSuite : public CxxTest::TestSuite {
 				end++;
 
 			const Common::String entry(log.c_str() + start, end - start);
-			unsigned from, to;
+			uint from, to;
 			if (sscanf(entry.c_str(), "leave %u>%u", &from, &to) == 2)
 				lines += Common::String::format("callback leaving %u > %u\n", from, to);
 			else if (sscanf(entry.c_str(), "enter %u", &from) == 1)
@@ -80,7 +80,7 @@ class QuickTimeVrPlayerNodesTestSuite : public CxxTest::TestSuite {
 	}
 
 	static Common::String line(Rig &rig, const char *what, int error) {
-		return Common::String::format("%s error %d node %u ", what, error, (unsigned)rig.player->nodeId()) +
+		return Common::String::format("%s error %d node %u ", what, error, (uint)rig.player->nodeId()) +
 		       numbers(rig.player->pan(), rig.player->tilt(), rig.player->fieldOfView()) + "\n";
 	}
 

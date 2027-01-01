@@ -620,7 +620,7 @@ private:
 			if (!first)
 				result = result == count ? count : -1;
 
-			line += Common::String::format(" %d hash=%08x", (int)result, (unsigned)(result > 0 ? hashOf(buffer, result > count ? count : result) : 0));
+			line += Common::String::format(" %d hash=%08x", (int)result, (uint)(result > 0 ? hashOf(buffer, result > count ? count : result) : 0));
 			break;
 		}
 		case 's': {
@@ -677,7 +677,7 @@ private:
 			if (first) {
 				line += " res=[";
 				for (uint i = 0; i < state.reservedOffsets.size(); i++)
-					line += Common::String::format("%s%d@%u", i ? "," : "", (int)state.reservedOffsets[i], (unsigned)(state.reservedTimes[i] - _start));
+					line += Common::String::format("%s%d@%u", i ? "," : "", (int)state.reservedOffsets[i], (uint)(state.reservedTimes[i] - _start));
 
 				line += "]";
 			}
@@ -688,7 +688,7 @@ private:
 		}
 
 		line += Common::String::format(" size=%d bs=%d xfer=%d seek=%d cache=%d drive=%u", (int)state.fileSize, (int)state.blockSize, (int)state.transferRate,
-				(int)state.seekTime, (int)state.cacheSize, (unsigned)state.drive);
+				(int)state.seekTime, (int)state.cacheSize, (uint)state.drive);
 		return line;
 	}
 

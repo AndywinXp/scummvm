@@ -25,6 +25,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/legacy_controller_script.h"
 
 // The bar of the standard controller of the legacy releases against the original QuickTime engine:

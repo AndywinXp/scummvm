@@ -149,7 +149,7 @@ SilentSynthDevice::SilentSynthDevice(Audio::Mixer *mixer, uint commandLimit)
 }
 
 const Common::Array<SilentSynthRenderer::Logged> &SilentSynthDevice::log() const {
-	return static_cast<SilentSynthRenderer *>(renderer())->log();
+	return ((SilentSynthRenderer *)renderer())->log();
 }
 
 } // End of namespace QuickTimeModern

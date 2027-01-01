@@ -32,7 +32,6 @@
 
 #include "test/video/quicktime/legacy_video_support.h"
 #include "test/video/quicktime/vr_legacy_support.h"
-
 #include "video/quicktime/common/timemap.h"
 #include "video/quicktime/vr/source.h"
 #include "video/quicktime/vr/tiles.h"

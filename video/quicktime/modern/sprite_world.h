@@ -196,7 +196,7 @@ public:
 	/**
 	 * @param icm          The codecs of the images.
 	 * @param width        The size of the picture, in pixels.
-	 * @param height
+	 * @param height       The size of the picture, in pixels.
 	 * @param background   The colour behind the sprites, 16 bits of red, green
 	 *                     and blue.
 	 * @param hasBackgroundSprites  The world has sprites of the background layer,
@@ -309,7 +309,7 @@ public:
 	 * The sprite at a point, the one in front when sprites overlap.
 	 *
 	 * @param x      The point in the pixels of the picture, as 16.16 numbers.
-	 * @param y
+	 * @param y      The point in the pixels of the picture, as 16.16 numbers.
 	 * @param flags  SpriteHitFlag bits; see hitsSprite().
 	 * @return the sprite, 0 for none
 	 */
@@ -323,7 +323,7 @@ public:
 	 * cannot the point counts.
 	 *
 	 * @param x      The point in the pixels of the picture, as 16.16 numbers.
-	 * @param y
+	 * @param y      The point in the pixels of the picture, as 16.16 numbers.
 	 * @param flags  SpriteHitFlag bits: a sprite that is not shown is only found
 	 *               with kSpriteHitInvisible.
 	 */

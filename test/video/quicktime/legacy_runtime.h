@@ -25,11 +25,11 @@
 #include "common/md5.h"
 #include "common/memstream.h"
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_builder.h"
 #include "test/video/quicktime/atoms_files.h"
 #include "test/video/quicktime/legacy_movie_fakes.h"
 #include "test/video/quicktime/legacy_video_support.h"
-
 #include "video/quicktime/component.h"
 #include "video/quicktime/legacy/errors.h"
 
@@ -62,7 +62,7 @@ class QuickTimeLegacyRuntimeTestSuite : public CxxTest::TestSuite {
 	static QuickTimeLegacy::LegacyRuntime *makeRuntime(QuickTime::Version version, ManualClock &clock) {
 		QuickTime::Options options;
 		options.timeSource = &clock;
-		return static_cast<QuickTimeLegacy::LegacyRuntime *>(QuickTime::Runtime::create(version, options));
+		return (QuickTimeLegacy::LegacyRuntime *)QuickTime::Runtime::create(version, options);
 	}
 
 	static TrackSpec video(uint32 id, int layer = 0, uint32 frames = 10, uint32 frameDuration = 40) {
@@ -92,7 +92,7 @@ class QuickTimeLegacyRuntimeTestSuite : public CxxTest::TestSuite {
 	static Common::Array<QuickTimeLegacy::LegacyTrack *> tracksOf(QuickTime::Movie *movie) {
 		Common::Array<QuickTimeLegacy::LegacyTrack *> result;
 		for (uint i = 0; i < movie->trackCount(); i++)
-			result.push_back(static_cast<QuickTimeLegacy::LegacyTrack *>(movie->track(i)));
+			result.push_back((QuickTimeLegacy::LegacyTrack *)movie->track(i));
 		return result;
 	}
 
@@ -452,7 +452,7 @@ public:
 			TS_ASSERT(opened != nullptr);
 			if (opened) {
 				// 1.1 does not look at the flag and takes the track with the higher id
-				QuickTimeLegacy::LegacyTrack *kept = static_cast<QuickTimeLegacy::LegacyTrack *>(opened->track(0));
+				QuickTimeLegacy::LegacyTrack *kept = (QuickTimeLegacy::LegacyTrack *)opened->track(0);
 				TS_ASSERT_EQUALS(opened->trackCount(), 1u);
 				TS_ASSERT_EQUALS(kept->id(), releases()[r] == QuickTime::kVersion1_1 ? 2u : 1u);
 				runtime->closeMovie(opened);
@@ -547,12 +547,12 @@ public:
 			opened->setCurrentTime(0);
 			opened->start();
 			runtime->task();
-			TS_ASSERT_EQUALS(runtime->scheduler().alarm(static_cast<QuickTimeLegacy::LegacyMovie *>(opened)), 1034u);
+			TS_ASSERT_EQUALS(runtime->scheduler().alarm((QuickTimeLegacy::LegacyMovie *)opened), 1034u);
 
 			// the third frame starts at 40 units, 66 ms
 			clock.set(1034);
 			runtime->task();
-			TS_ASSERT_EQUALS(runtime->scheduler().alarm(static_cast<QuickTimeLegacy::LegacyMovie *>(opened)), 1067u);
+			TS_ASSERT_EQUALS(runtime->scheduler().alarm((QuickTimeLegacy::LegacyMovie *)opened), 1067u);
 
 			runtime->closeMovie(opened);
 			delete runtime;
@@ -752,7 +752,7 @@ public:
 					for (int pass = 0; pass < 8; pass++)
 						runtime->task();
 
-					static_cast<QuickTimeLegacy::LegacyMovie *>(movie)->invalidate();
+					((QuickTimeLegacy::LegacyMovie *)movie)->invalidate();
 					runtime->task();
 				} else {
 					movie->setCurrentTime(time);

@@ -31,9 +31,9 @@
 
 #include "test/video/quicktime/atoms_files.h"
 #include "test/video/quicktime/modern_video_support.h"
+#include "video/quicktime/codecs/qt_codecs.h"
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/runtime.h"
-#include "video/quicktime/codecs/qt_codecs.h"
 
 // The decompressor of Windows bitmaps ('WRLE'): the pixel sizes that it asks for and the depths that
 // it takes in each release, the descriptions that it can go on with, and the pixel maps that it writes
@@ -222,7 +222,7 @@ public:
 			uint colors = 0) : _codec(nullptr) {
 		const CodecProfile *profile = findBuiltinProfile(MKTAG('W', 'R', 'L', 'E'));
 		if (profile)
-			_codec.reset(static_cast<QtCodec *>(createBmpCodec(*profile, width, height, depth, version)));
+			_codec.reset((QtCodec *)createBmpCodec(*profile, width, height, depth, version));
 
 		if (_codec) {
 			if (!extensions.empty())

@@ -63,7 +63,7 @@ public:
 	 * @param u            The blue chroma plane.
 	 * @param chromaPitch  The bytes from a row of a chroma plane to the next.
 	 * @param width        The size of the picture in pixels.
-	 * @param height
+	 * @param height       The size of the picture in pixels.
 	 * @param destination  A surface of the pixel size of the output, at least as large as the
 	 *                     picture.
 	 */

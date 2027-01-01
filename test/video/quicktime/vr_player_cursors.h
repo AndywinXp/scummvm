@@ -26,7 +26,6 @@
 
 #include "test/video/quicktime/vr_bar_support.h"
 #include "test/video/quicktime/vr_player_support.h"
-
 #include "video/quicktime/vr/cursors.h"
 
 // The cursors that the movie stores for its hot spots.

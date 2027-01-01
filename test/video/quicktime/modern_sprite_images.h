@@ -22,8 +22,8 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/memstream.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_sprite_support.h"
 #include "video/quicktime/modern/datahandler.h"
 #include "video/quicktime/modern/errors.h"

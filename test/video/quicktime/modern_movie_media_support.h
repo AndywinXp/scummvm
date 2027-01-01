@@ -350,7 +350,7 @@ public:
 		options.timeSource = &clock;
 		options.dataRefs = &resolver;
 		options.display = QuickTime::DisplayModel::forDepth(32);
-		runtime = static_cast<QuickTimeModern::ModernRuntime *>(QuickTime::Runtime::create(version, options));
+		runtime = (QuickTimeModern::ModernRuntime *)QuickTime::Runtime::create(version, options);
 
 		QuickTime::ComponentInfo info;
 		info.name = "Fake media handler";
@@ -366,7 +366,7 @@ public:
 	QuickTimeModern::ModernMovie *open(const Bytes &bytes, bool wired = false) {
 		files.push_back(Common::SharedPtr<Bytes>(new Bytes(bytes)));
 		Common::SeekableReadStream *stream = new Common::MemoryReadStream(files.back()->data(), files.back()->size());
-		QuickTimeModern::ModernMovie *opened = static_cast<QuickTimeModern::ModernMovie *>(runtime->openMovie(stream, DisposeAfterUse::YES));
+		QuickTimeModern::ModernMovie *opened = (QuickTimeModern::ModernMovie *)runtime->openMovie(stream, DisposeAfterUse::YES);
 		if (opened && wired)
 			opened->enableWiredActions(true);
 
@@ -376,7 +376,7 @@ public:
 	/** The handler of the first track of a movie, which is the track of movies. */
 	static QuickTimeModern::MovieMediaHandler *handlerOf(QuickTimeModern::ModernMovie &movie) {
 		QuickTimeModern::ModernTrack *track = movie.trackAt(0);
-		return track && track->handler() && track->mediaType() == MKTAG('m', 'o', 'o', 'v') ? static_cast<QuickTimeModern::MovieMediaHandler *>(track->handler()) : nullptr;
+		return track && track->handler() && track->mediaType() == MKTAG('m', 'o', 'o', 'v') ? (QuickTimeModern::MovieMediaHandler *)track->handler() : nullptr;
 	}
 
 	/** Make the movie task as it does when it plays: active, and one task. */

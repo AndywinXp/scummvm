@@ -25,6 +25,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/legacy_controller.h"
 #include "video/quicktime/legacy/errors.h"
 

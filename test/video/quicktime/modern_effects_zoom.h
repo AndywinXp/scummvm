@@ -66,7 +66,7 @@ private:
 		picture.create(8, 4, format);
 		for (int y = 0; y < 4; y++) {
 			for (int x = 0; x < 8; x++) {
-				byte *pixel = static_cast<byte *>(picture.getBasePtr(x, y));
+				byte *pixel = (byte *)picture.getBasePtr(x, y);
 				pixel[0] = blue;
 				pixel[1] = green;
 				pixel[2] = red;
@@ -117,7 +117,7 @@ uint32 render(QuickTimeModern::EffectCodec &codec, Context &context, const Bytes
 
 	uint16 completion = 0;
 	result = codec.bandDecompress(nullptr, frame, completion);
-	const uint32 pixel = *static_cast<const uint32 *>(picture.getBasePtr(0, 0));
+	const uint32 pixel = *(const uint32 *)picture.getBasePtr(0, 0);
 	picture.free();
 	return pixel;
 }

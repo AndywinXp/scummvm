@@ -25,6 +25,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/legacy_controller.h"
 #include "test/video/quicktime/legacy_controller_script.h"
 
@@ -48,14 +49,14 @@ struct Seen {
 };
 
 static bool watch(StandardController &controller, int16 action, void *parameter, void *refCon) {
-	Seen *seen = static_cast<Seen *>(refCon);
+	Seen *seen = (Seen *)refCon;
 	if (action == QuickTimeLegacy::kActionBadgeClick) {
 		seen->badgeClicks++;
 		if (seen->refuse && parameter) {
 			if (seen->wide)
-				*static_cast<int32 *>(parameter) = 0;
+				*(int32 *)parameter = 0;
 			else
-				*static_cast<int16 *>(parameter) = 0;
+				*(int16 *)parameter = 0;
 		}
 	}
 

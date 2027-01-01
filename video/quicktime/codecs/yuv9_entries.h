@@ -60,7 +60,7 @@ public:
 	 * @param v              The red chroma plane.
 	 * @param chromaPitch    The bytes from a row of a chroma plane to the next.
 	 * @param width          The size of the picture.
-	 * @param height
+	 * @param height         The size of the picture.
 	 * @param destination    The entries.
 	 * @param misalignment   The address of the first pixel of the picture in memory, modulo 8;
 	 *                       the rows are 4 bytes apart at least.

@@ -74,7 +74,7 @@ ComponentResult ControllerProxy::controllerCall(ComponentInstance *instance, int
 	switch (selector) {
 	case kSelectorSetMovie: {
 		// A movie of the runtime has a standard controller, hidden until it is shown
-		const Movie *wanted = static_cast<ControllerCallMovie *>(params)->movie;
+		const Movie *wanted = ((ControllerCallMovie *)params)->movie;
 		for (uint i = 0; i < _runtime.movieCount(); i++) {
 			if (_runtime.movieAt(i) == wanted) {
 				setStorage(instance, _runtime.movieAt(i));
@@ -92,7 +92,7 @@ ComponentResult ControllerProxy::controllerCall(ComponentInstance *instance, int
 		break;
 	}
 
-	ModernMovie *movie = static_cast<ModernMovie *>(storage(instance));
+	ModernMovie *movie = (ModernMovie *)storage(instance);
 	if (!movie)
 		return kBadComponentInstance;
 

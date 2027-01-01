@@ -94,9 +94,9 @@ void blend32(const Graphics::Surface &first, const Graphics::Surface *second, Gr
 	const int height = MIN(first.h, out.h);
 
 	for (int y = 0; y < height; y++) {
-		const byte *from = static_cast<const byte *>(first.getBasePtr(0, y));
-		const byte *to = second ? static_cast<const byte *>(second->getBasePtr(0, y)) : nullptr;
-		byte *row = static_cast<byte *>(out.getBasePtr(0, y));
+		const byte *from = (const byte *)first.getBasePtr(0, y);
+		const byte *to = second ? (const byte *)second->getBasePtr(0, y) : nullptr;
+		byte *row = (byte *)out.getBasePtr(0, y);
 		for (int i = 0; i < width * 4; i++) {
 			if (weight == 0)
 				row[i] = from[i];
@@ -115,9 +115,9 @@ void blend24(const Graphics::Surface &first, const Graphics::Surface *second, Gr
 	const int height = MIN(first.h, out.h);
 
 	for (int y = 0; y < height; y++) {
-		const byte *from = static_cast<const byte *>(first.getBasePtr(0, y));
-		const byte *to = second ? static_cast<const byte *>(second->getBasePtr(0, y)) : nullptr;
-		byte *row = static_cast<byte *>(out.getBasePtr(0, y));
+		const byte *from = (const byte *)first.getBasePtr(0, y);
+		const byte *to = second ? (const byte *)second->getBasePtr(0, y) : nullptr;
+		byte *row = (byte *)out.getBasePtr(0, y);
 		for (int x = 0; x < width; x++) {
 			for (int i = 0; i < 3; i++) {
 				if (weight == 0)
@@ -139,9 +139,9 @@ void blend16Noise(const Graphics::Surface &first, const Graphics::Surface *secon
 	const int height = MIN(first.h, out.h);
 
 	for (int y = 0; y < height; y++) {
-		const byte *from = static_cast<const byte *>(first.getBasePtr(0, y));
-		const byte *to = second ? static_cast<const byte *>(second->getBasePtr(0, y)) : nullptr;
-		byte *row = static_cast<byte *>(out.getBasePtr(0, y));
+		const byte *from = (const byte *)first.getBasePtr(0, y);
+		const byte *to = second ? (const byte *)second->getBasePtr(0, y) : nullptr;
+		byte *row = (byte *)out.getBasePtr(0, y);
 
 		for (int x = 0; x < width; x++) {
 			if (blendValue == 0) {
@@ -167,9 +167,9 @@ void blend16Pattern(const Graphics::Surface &first, const Graphics::Surface *sec
 	int inverse = 0;
 
 	for (int y = 0; y < height; y++) {
-		const byte *from = static_cast<const byte *>(first.getBasePtr(0, y));
-		const byte *to = second ? static_cast<const byte *>(second->getBasePtr(0, y)) : nullptr;
-		byte *row = static_cast<byte *>(out.getBasePtr(0, y));
+		const byte *from = (const byte *)first.getBasePtr(0, y);
+		const byte *to = second ? (const byte *)second->getBasePtr(0, y) : nullptr;
+		byte *row = (byte *)out.getBasePtr(0, y);
 		const int rowsLeft = height - 1 - y;
 		const int pattern = 4 * (rowsLeft & 1);
 

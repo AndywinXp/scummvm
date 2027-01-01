@@ -25,8 +25,8 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/events.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_controller.h"
 #include "test/video/quicktime/modern_controller_events.h"
 #include "video/quicktime/modern/runtime.h"
@@ -53,9 +53,9 @@ struct Seen {
 };
 
 static bool watch(StandardController &controller, int16 &action, void *parameter, void *refCon) {
-	Seen *seen = static_cast<Seen *>(refCon);
+	Seen *seen = (Seen *)refCon;
 	if (action == QuickTimeModern::kActionMovieClick) {
-		const QuickTimeModern::ControllerEvent *event = static_cast<const QuickTimeModern::ControllerEvent *>(parameter);
+		const QuickTimeModern::ControllerEvent *event = (const QuickTimeModern::ControllerEvent *)parameter;
 		seen->movieClicks++;
 		seen->where = event->where;
 		seen->modifiers = event->modifiers;
@@ -65,7 +65,7 @@ static bool watch(StandardController &controller, int16 &action, void *parameter
 	if (action == QuickTimeModern::kActionBadgeClick) {
 		seen->badgeClicks++;
 		if (seen->refuseBadge)
-			*static_cast<byte *>(parameter) = 0;
+			*(byte *)parameter = 0;
 	}
 
 	return false;

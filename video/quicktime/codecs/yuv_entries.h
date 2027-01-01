@@ -79,17 +79,20 @@ public:
 	/**
 	 * The sampling of a picture that a display asks for.
 	 *
-	 * @param imageWidth, imageHeight  The size of the whole picture.
+	 * @param imageWidth  The size of the whole picture.
+	 * @param imageHeight  The size of the whole picture.
 	 */
 	static Sampling of(const DisplayEntries &display, int imageWidth, int imageHeight);
 
 	/**
 	 * The sampling of a part of a picture that is drawn larger or smaller.
 	 *
-	 * @param xScale, yScale  The factors of the matrix, 16.16 numbers.
+	 * @param xScale  The factors of the matrix, 16.16 numbers.
+	 * @param yScale  The factors of the matrix, 16.16 numbers.
 	 * @param source          The part of the picture that is drawn.
 	 * @param imageWidth      The size of the whole picture.
-	 * @param columns, rows   The size of the rectangle that it is drawn in.
+	 * @param columns   The size of the rectangle that it is drawn in.
+	 * @param rows   The size of the rectangle that it is drawn in.
 	 */
 	static Sampling scaled(int32 xScale, int32 yScale, const Common::Rect &source, int imageWidth, int imageHeight, int columns, int rows);
 

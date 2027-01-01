@@ -28,8 +28,8 @@
 #include "common/memstream.h"
 #include "common/str.h"
 #include "common/system.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/legacy_sound_host.h"
 #include "video/quicktime/display.h"
 #include "video/quicktime/runtime.h"

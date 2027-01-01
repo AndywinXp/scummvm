@@ -61,7 +61,7 @@ public:
 			_picture.create(kWidth, kHeight, format);
 			for (int y = 0; y < kHeight; y++) {
 				for (int x = 0; x < kWidth; x++)
-					*static_cast<uint32 *>(_picture.getBasePtr(x, y)) = _color;
+					*(uint32 *)_picture.getBasePtr(x, y) = _color;
 			}
 		}
 
@@ -133,7 +133,7 @@ public:
 		_picture.free();
 	}
 
-	uint32 pixel(int x, int y) const { return *static_cast<const uint32 *>(_picture.getBasePtr(x, y)); }
+	uint32 pixel(int x, int y) const { return *(const uint32 *)_picture.getBasePtr(x, y); }
 
 	// The number of pixels that are not as the source had them
 	int changed(uint32 color) const {

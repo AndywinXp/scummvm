@@ -50,12 +50,12 @@ bool Span8Writer::place(int32 &x, int32 &y) const {
 }
 
 uint32 Span8Writer::read(int32 x, int32 y) const {
-	return place(x, y) ? *static_cast<const byte *>(_surface.getBasePtr(x, y)) : 0;
+	return place(x, y) ? *(const byte *)_surface.getBasePtr(x, y) : 0;
 }
 
 void Span8Writer::write(int32 x, int32 y, uint32 value) {
 	if (place(x, y))
-		*static_cast<byte *>(_surface.getBasePtr(x, y)) = (byte)value;
+		*(byte *)_surface.getBasePtr(x, y) = (byte)value;
 }
 
 byte Span8Writer::blend(byte destination, byte color, int32 alpha) const {

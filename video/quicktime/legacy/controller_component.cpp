@@ -49,7 +49,7 @@ ComponentResult ControllerProxy::controllerCall(ComponentInstance *instance, int
 	case kControllerSetMovie:
 	case kControllerNewMovieController: {
 		// The movie that the runtime holds gets its standard controller, which stays hidden until it is shown
-		LegacyMovie *movie = _runtime.findMovie(static_cast<ControllerCallMovie *>(params)->movie);
+		LegacyMovie *movie = _runtime.findMovie(((ControllerCallMovie *)params)->movie);
 		if (!movie)
 			return kBadComponentInstance;
 
@@ -67,9 +67,9 @@ ComponentResult ControllerProxy::controllerCall(ComponentInstance *instance, int
 	}
 
 	// The other selectors are the controller's
-	StandardController *controller = static_cast<StandardController *>(storage(instance));
+	StandardController *controller = (StandardController *)storage(instance);
 	if (selector == kControllerGetMovie) {
-		static_cast<ControllerCallMovie *>(params)->movie = controller ? controller->movie() : nullptr;
+		((ControllerCallMovie *)params)->movie = controller ? controller->movie() : nullptr;
 		return kNoErr;
 	}
 

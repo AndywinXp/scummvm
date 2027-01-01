@@ -67,7 +67,7 @@ class QuickTimeLegacySchedulerTestSuite : public CxxTest::TestSuite {
 			QuickTimeLegacy::LegacyTrack *video =
 				new QuickTimeLegacy::LegacyTrack(*_movie, new FakePlayer(rig.log, kPlayerVideo, videoName), 1, true, 0, matrix);
 			video->setSize(64 << 16, 48 << 16);
-			static_cast<FakePlayer *>(video->player())->visual = true;
+			((FakePlayer *)video->player())->visual = true;
 			_movie->addTrack(video);
 			_movie->addTrack(new QuickTimeLegacy::LegacyTrack(*_movie, new FakePlayer(rig.log, kPlayerSound, soundName), 2, true, 0, matrix));
 			_movie->finishAssembly(0);
@@ -176,7 +176,7 @@ public:
 		ManualClock clock;
 		options.timeSource = &clock;
 		options.taskBudgetMs = 20;
-		QuickTimeLegacy::LegacyRuntime *runtime = static_cast<QuickTimeLegacy::LegacyRuntime *>(QuickTime::Runtime::create(QuickTime::kVersion2_12, options));
+		QuickTimeLegacy::LegacyRuntime *runtime = (QuickTimeLegacy::LegacyRuntime *)QuickTime::Runtime::create(QuickTime::kVersion2_12, options);
 		Common::SharedPtr<QuickTime::MovieInfo> info(new QuickTime::MovieInfo());
 		info->timeScale = 600;
 		info->duration = 2400;
@@ -483,7 +483,7 @@ public:
 		CountingClock clock;
 		QuickTime::Options options;
 		options.timeSource = &clock;
-		QuickTimeLegacy::LegacyRuntime *runtime = static_cast<QuickTimeLegacy::LegacyRuntime *>(QuickTime::Runtime::create(QuickTime::kVersion2_12, options));
+		QuickTimeLegacy::LegacyRuntime *runtime = (QuickTimeLegacy::LegacyRuntime *)QuickTime::Runtime::create(QuickTime::kVersion2_12, options);
 		Common::SharedPtr<QuickTime::MovieInfo> info(new QuickTime::MovieInfo());
 		info->timeScale = 600;
 		info->duration = 2400;
@@ -519,7 +519,7 @@ public:
 			options.timeSource = &clock;
 			options.dropLateFrames = drop != 0;
 			QuickTimeLegacy::LegacyRuntime *runtime =
-				static_cast<QuickTimeLegacy::LegacyRuntime *>(QuickTime::Runtime::create(QuickTime::kVersion2_12, options));
+				(QuickTimeLegacy::LegacyRuntime *)QuickTime::Runtime::create(QuickTime::kVersion2_12, options);
 			Common::SharedPtr<QuickTime::MovieInfo> info(new QuickTime::MovieInfo());
 			info->timeScale = 600;
 			info->duration = 2400;

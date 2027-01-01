@@ -368,7 +368,7 @@ void Yuv9Scaler::buildEnlargedColumns(int step, int start, int count, int minimu
 	int source = start >> 16;
 
 	while (count > 0) {
-		unsigned run = 0;
+		uint run = 0;
 		int next;
 
 		do {
@@ -377,10 +377,10 @@ void Yuv9Scaler::buildEnlargedColumns(int step, int start, int count, int minimu
 			run++;
 		} while (next == source);
 
-		unsigned firstRepeat = run >> 1;
-		unsigned secondRepeat = run >> 1;
-		unsigned firstAdvance = run >> 1;
-		unsigned secondAdvance = run >> 1;
+		uint firstRepeat = run >> 1;
+		uint secondRepeat = run >> 1;
+		uint firstAdvance = run >> 1;
+		uint secondAdvance = run >> 1;
 
 		if (run & 1) {
 			if (toggle) {
@@ -413,22 +413,22 @@ void Yuv9Scaler::buildEnlargedColumns(int step, int start, int count, int minimu
 
 		const int here = clampCoordinate((uint32)source, (uint32)minimum, (uint32)maximum) << 1;
 		const int there = clampCoordinate((uint32)next, (uint32)minimum, (uint32)maximum) << 1;
-		for (unsigned i = 0; i < firstRepeat && firstIndex < count; i++, firstIndex++) {
+		for (uint i = 0; i < firstRepeat && firstIndex < count; i++, firstIndex++) {
 			_firstColumns[firstIndex].first = here;
 			_firstColumns[firstIndex].second = here;
 		}
 
-		for (unsigned i = 0; i < secondRepeat && secondIndex < count; i++, secondIndex++) {
+		for (uint i = 0; i < secondRepeat && secondIndex < count; i++, secondIndex++) {
 			_secondColumns[secondIndex].first = here;
 			_secondColumns[secondIndex].second = here;
 		}
 
-		for (unsigned i = 0; i < firstAdvance && firstIndex < count; i++, firstIndex++) {
+		for (uint i = 0; i < firstAdvance && firstIndex < count; i++, firstIndex++) {
 			_firstColumns[firstIndex].first = here;
 			_firstColumns[firstIndex].second = there;
 		}
 
-		for (unsigned i = 0; i < secondAdvance && secondIndex < count; i++, secondIndex++) {
+		for (uint i = 0; i < secondAdvance && secondIndex < count; i++, secondIndex++) {
 			_secondColumns[secondIndex].first = here;
 			_secondColumns[secondIndex].second = there;
 		}
@@ -489,7 +489,7 @@ void Yuv9Scaler::buildRows(int step, int start, int count, int minimum, int maxi
 		int index = 0;
 
 		while (count > 0) {
-			unsigned run = 0;
+			uint run = 0;
 			int next;
 
 			do {
@@ -498,8 +498,8 @@ void Yuv9Scaler::buildRows(int step, int start, int count, int minimum, int maxi
 				run++;
 			} while (next == source);
 
-			unsigned repeatRows = run >> 1;
-			unsigned advanceRows = run >> 1;
+			uint repeatRows = run >> 1;
+			uint advanceRows = run >> 1;
 			if (run & 1) {
 				if (toggle)
 					repeatRows++;
@@ -521,12 +521,12 @@ void Yuv9Scaler::buildRows(int step, int start, int count, int minimum, int maxi
 
 			const int here = (uint16)clampCoordinate((uint32)source, (uint32)minimum, (uint32)maximum);
 			const int there = (uint16)clampCoordinate((uint32)next, (uint32)minimum, (uint32)maximum);
-			for (unsigned i = 0; i < repeatRows && index < count; i++, index++) {
+			for (uint i = 0; i < repeatRows && index < count; i++, index++) {
 				_rowTable[index].first = here;
 				_rowTable[index].second = here;
 			}
 
-			for (unsigned i = 0; i < advanceRows && index < count; i++, index++) {
+			for (uint i = 0; i < advanceRows && index < count; i++, index++) {
 				_rowTable[index].first = here;
 				_rowTable[index].second = there;
 			}

@@ -23,9 +23,8 @@
 
 #include "common/memstream.h"
 
-#include "video/quicktime/common/mpeg.h"
-
 #include "test/video/quicktime/mpeg_support.h"
+#include "video/quicktime/common/mpeg.h"
 
 // The reading of MPEG-1 streams: the headers, the detection of what a file holds and the scan that
 // lists its pictures and frames of sound with the times that the streams give them. The streams are

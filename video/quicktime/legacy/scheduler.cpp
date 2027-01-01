@@ -134,7 +134,7 @@ void LegacyScheduler::moviesTask(LegacyMovie *movie, uint32 now) {
 			bool soundPlaying = false;
 			for (uint i = 0; i < updated.size(); i++) {
 				if (updated[i]->kind() == kPlayerSound)
-					soundPlaying = soundPlaying || static_cast<SoundMedia *>(updated[i])->isPlaying();
+					soundPlaying = soundPlaying || ((SoundMedia *)updated[i])->isPlaying();
 				else
 					updated[i]->update();
 			}

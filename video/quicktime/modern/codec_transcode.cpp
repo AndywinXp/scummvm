@@ -37,15 +37,15 @@ bool ImageTranscoder::canDo(int16 selector) const {
 ComponentResult ImageTranscoder::dispatch(ComponentInstance *instance, int16 selector, void *params) {
 	switch (selector) {
 	case kImageTranscoderConvertDescription: {
-		ImageTranscoderDescriptionParams *block = static_cast<ImageTranscoderDescriptionParams *>(params);
+		ImageTranscoderDescriptionParams *block = (ImageTranscoderDescriptionParams *)params;
 		return convertDescription(instance, *block->source, *block->destination, block->data, block->size);
 	}
 	case kImageTranscoderTranscodeFrame: {
-		ImageTranscoderFrameParams *block = static_cast<ImageTranscoderFrameParams *>(params);
+		ImageTranscoderFrameParams *block = (ImageTranscoderFrameParams *)params;
 		return transcodeFrame(instance, block->data, block->size, block->result, block->resultSize);
 	}
 	case kImageTranscoderDisposeFrame:
-		disposeFrame(instance, static_cast<byte *>(params));
+		disposeFrame(instance, (byte *)params);
 		return kNoErr;
 	case kImageTranscoderFlush:
 		flush(instance);
@@ -156,7 +156,7 @@ private:
 		Picture() : height(0), width(0), depth(0) {}
 	};
 
-	static Picture *pictureOf(ComponentInstance *instance) { return static_cast<Picture *>(storage(instance)); }
+	static Picture *pictureOf(ComponentInstance *instance) { return (Picture *)storage(instance); }
 };
 
 ComponentResult RgbUpsideDownTranscoder::convertDescription(ComponentInstance *instance, const SampleDescription &source, SampleDescription &destination,

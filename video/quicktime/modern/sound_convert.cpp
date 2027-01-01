@@ -20,18 +20,19 @@
  */
 
 #include "video/quicktime/modern/sound_convert.h"
-#include "video/quicktime/modern/sound_mace.h"
-#include "video/quicktime/modern/sound_mp3.h"
-#include "video/quicktime/modern/sound_mp3_stream.h"
-#include "video/quicktime/modern/sound_qdm2.h"
-#include "video/quicktime/modern/sound_purevoice.h"
-#include "video/quicktime/modern/sound_qdmc.h"
 
 #include "audio/audiostream.h"
 #include "audio/decoders/adpcm.h"
 #include "common/endian.h"
 #include "common/memstream.h"
 #include "common/util.h"
+
+#include "video/quicktime/modern/sound_mace.h"
+#include "video/quicktime/modern/sound_mp3.h"
+#include "video/quicktime/modern/sound_mp3_stream.h"
+#include "video/quicktime/modern/sound_purevoice.h"
+#include "video/quicktime/modern/sound_qdm2.h"
+#include "video/quicktime/modern/sound_qdmc.h"
 
 namespace QuickTimeModern {
 

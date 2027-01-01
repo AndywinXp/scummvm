@@ -289,7 +289,7 @@ bool SoundClockComponent::canDo(int16 selector) const {
 ComponentResult SoundClockComponent::dispatch(ComponentInstance *instance, int16 selector, void *params) {
 	switch (selector) {
 	case kSoundClockRecordOutputProgress: {
-		const SoundClockProgress *progress = static_cast<const SoundClockProgress *>(params);
+		const SoundClockProgress *progress = (const SoundClockProgress *)params;
 		recordOutputProgress(progress->frames, progress->rate);
 		return kNoErr;
 	}

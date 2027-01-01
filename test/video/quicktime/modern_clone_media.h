@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_reference_support.h"
 
 // The cloned media of 5.02: a track whose media shares the tables of another one.

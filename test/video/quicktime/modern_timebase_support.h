@@ -114,7 +114,7 @@ struct Ping {
 };
 
 inline void logProc(QuickTimeModern::CallBack *callback, void *refCon) {
-	Ping *ping = static_cast<Ping *>(refCon);
+	Ping *ping = (Ping *)refCon;
 	ping->log->add(ping->id, ping->timeBase ? ping->timeBase->getTime64(0) : 0);
 }
 

@@ -478,7 +478,7 @@ public:
 		QuickTimeModern::MusicHandlerComponent component(device);
 		TS_ASSERT_EQUALS(component.device(), device);
 
-		QuickTimeModern::MusicHandlerComponent none(static_cast<QuickTimeModern::MusicDevice *>(nullptr));
+		QuickTimeModern::MusicHandlerComponent none((QuickTimeModern::MusicDevice *)nullptr);
 		TS_ASSERT(none.device() == nullptr);
 	}
 };

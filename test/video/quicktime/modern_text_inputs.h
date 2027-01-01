@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_text_support.h"
 
 // The two kinds of input that a text track of QuickTime 5 takes besides the ones of every track:

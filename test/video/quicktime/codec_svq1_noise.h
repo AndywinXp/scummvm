@@ -188,7 +188,7 @@ Common::String ppmDigest(const Graphics::Surface &surface) {
 Common::String decodedDigest(QuickTime::Version version, uint8 bitmapType, uint *bytesPerPixel = nullptr, int width = 160, int height = 120) {
 	const QuickTime::CodecProfile *profile = QuickTime::findBuiltinProfile(kSvq1);
 	Common::ScopedPtr<Image::Codec> codec(QuickTime::createSvq1Codec(*profile, width, height, 24, version));
-	QuickTime::QtCodec *decoder = static_cast<QuickTime::QtCodec *>(codec.get());
+	QuickTime::QtCodec *decoder = (QuickTime::QtCodec *)codec.get();
 	if (bitmapType)
 		decoder->setOutput(QuickTime::kOutputRaw, bitmapType);
 

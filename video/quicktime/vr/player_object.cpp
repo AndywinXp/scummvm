@@ -20,6 +20,7 @@
  */
 
 #include "video/quicktime/vr/bar.h"
+
 #include "video/quicktime/vr/player_vr2.h"
 
 namespace QuickTimeVr {

@@ -206,7 +206,7 @@ TimecodeMediaHandler *TimecodeMediaHandler::from(MediaHandler *handler) {
 	if (!handler || handler->mediaType() != kTimecodeMediaType)
 		return nullptr;
 
-	return static_cast<TimecodeMediaHandler *>(handler);
+	return (TimecodeMediaHandler *)handler;
 }
 
 ComponentResult TimecodeMediaHandler::initialize(MediaHost &host, const MediaInit &init) {

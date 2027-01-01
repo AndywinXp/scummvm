@@ -62,7 +62,7 @@ public:
 	 * @param v            The red chroma plane.
 	 * @param chromaPitch  The bytes from a row of a chroma plane to the next.
 	 * @param width        The size of the picture in pixels.
-	 * @param height
+	 * @param height       The size of the picture in pixels.
 	 * @param destination  The pixels, of any format with 8 bit components; the surface has to be at
 	 *                     least as large as the picture.
 	 */

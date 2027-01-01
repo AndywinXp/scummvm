@@ -165,7 +165,7 @@ public:
 	Shower(QuickTime::Version version, uint depth) : _runtime(nullptr) {
 		_options.timeSource = &_clock;
 		_options.display = QuickTime::DisplayModel::forDepth(depth);
-		_runtime = static_cast<QuickTimeModern::ModernRuntime *>(QuickTime::Runtime::create(version, _options));
+		_runtime = (QuickTimeModern::ModernRuntime *)QuickTime::Runtime::create(version, _options);
 	}
 
 	~Shower() { delete _runtime; }

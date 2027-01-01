@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_movie_fakes.h"
 #include "test/video/quicktime/modern_text_refs.h"
 #include "video/quicktime/modern/text.h"
@@ -43,7 +44,7 @@ class QuickTimeModernTextCorpusTestSuite : public CxxTest::TestSuite {
 		for (uint i = 0; i < movie->trackCount(); i++) {
 			QuickTimeModern::ModernTrack *track = movie->trackAt(i);
 			if (track && track->mediaType() == MKTAG('t', 'e', 'x', 't') && track->handler())
-				return static_cast<QuickTimeModern::TextMediaHandler *>(track->handler());
+				return (QuickTimeModern::TextMediaHandler *)track->handler();
 		}
 
 		return nullptr;

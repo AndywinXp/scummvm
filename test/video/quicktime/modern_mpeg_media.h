@@ -24,15 +24,14 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/memstream.h"
-
-#include "video/quicktime/modern/errors.h"
-#include "video/quicktime/modern/mpeg_media.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_files.h"
 #include "test/video/quicktime/modern_movie_fakes.h"
 #include "test/video/quicktime/modern_sound_support.h"
 #include "test/video/quicktime/mpeg_support.h"
+#include "video/quicktime/modern/errors.h"
+#include "video/quicktime/modern/mpeg_media.h"
 
 namespace {
 
@@ -499,7 +498,7 @@ public:
 	// The streams of a system stream (5.02): the list with the streams and the one that plays
 
 	static QuickTimeModern::MpegMediaHandler *mpegHandlerOf(ModernMovie *movie) {
-		return movie && movie->trackAt(0) ? static_cast<QuickTimeModern::MpegMediaHandler *>(movie->trackAt(0)->handler()) : nullptr;
+		return movie && movie->trackAt(0) ? (QuickTimeModern::MpegMediaHandler *)movie->trackAt(0)->handler() : nullptr;
 	}
 
 	// Two streams of sound that start at different times, and one of pictures

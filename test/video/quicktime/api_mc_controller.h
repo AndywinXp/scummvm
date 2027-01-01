@@ -25,8 +25,8 @@
 #include <cxxtest/TestSuite.h>
 
 #include "common/events.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/api_mc.h"
 #include "video/quicktime/modern/errors.h"
 
@@ -53,8 +53,8 @@ public:
 	}
 
 	bool legacy() const { return _legacy != nullptr; }
-	QuickTime::Runtime &runtime() { return _legacy ? static_cast<QuickTime::Runtime &>(_legacy->runtime()) : static_cast<QuickTime::Runtime &>(_modern->runtime()); }
-	QuickTime::Movie *movie() { return _legacy ? static_cast<QuickTime::Movie *>(&_legacy->movie()) : static_cast<QuickTime::Movie *>(&_modern->movie()); }
+	QuickTime::Runtime &runtime() { return _legacy ? (QuickTime::Runtime &)_legacy->runtime() : (QuickTime::Runtime &)_modern->runtime(); }
+	QuickTime::Movie *movie() { return _legacy ? (QuickTime::Movie *)(&_legacy->movie()) : (QuickTime::Movie *)(&_modern->movie()); }
 	QuickTime::Api &api() { return runtime().api(); }
 
 private:
@@ -68,14 +68,15 @@ struct Seen {
 	QuickTime::ComponentInstance *mc;
 	void *refCon;
 	bool take;
+	int16 lastAction;
 
-	Seen() : plays(0), mc(nullptr), refCon(nullptr), take(false) {}
+	Seen() : plays(0), mc(nullptr), refCon(nullptr), take(false), lastAction(0) {}
 };
 
 static Seen gOldSeen;
 
 static bool takePlay(QuickTime::ComponentInstance *mc, int16 action, void *params, void *refCon) {
-	Seen *seen = static_cast<Seen *>(refCon);
+	Seen *seen = (Seen *)refCon;
 	if (action != QuickTime::Api::kMcActionPlay)
 		return false;
 
@@ -96,10 +97,10 @@ static bool changeVolumeToIdle(QuickTime::ComponentInstance *mc, int16 *action, 
 	return false;
 }
 
-// The same change, tried by a filter that gets the action by value
+// The same change, tried by a filter that gets the action by value: it can only look at the action
 static bool tryToChangeVolume(QuickTime::ComponentInstance *mc, int16 action, void *params, void *refCon) {
-	static_cast<Seen *>(refCon)->plays++;
-	action = QuickTime::Api::kMcActionIdle;
+	((Seen *)refCon)->plays++;
+	((Seen *)refCon)->lastAction = action;
 	return false;
 }
 
@@ -451,6 +452,7 @@ public:
 			api.mcDoAction(mc, QuickTime::Api::kMcActionSetVolume, (void *)(intptr)100);
 			TS_ASSERT_EQUALS(QuickTimeApiMcControllerTest::gOldSeen.plays, 1);
 			TS_ASSERT(seen.plays > 0);
+			TS_ASSERT_EQUALS(seen.lastAction, QuickTime::Api::kMcActionSetVolume);
 			TS_ASSERT_EQUALS(movie->volume(), 100);
 
 			api.disposeMovieController(mc);

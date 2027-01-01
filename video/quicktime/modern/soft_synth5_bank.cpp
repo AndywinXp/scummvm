@@ -20,6 +20,7 @@
  */
 
 #include "video/quicktime/modern/soft_synth5.h"
+
 #include "video/quicktime/modern/soft_synth5_bank.h"
 #include "video/quicktime/modern/soft_synth5_live.h"
 #include "video/quicktime/modern/soft_synth5_renderer.h"
@@ -93,14 +94,14 @@ SynthRenderer *createSoftSynth5Renderer(SynthBank *bank, QuickTime::Version vers
 	if (!bank || bank->kind() != kBankDls)
 		return nullptr;
 
-	return new SoftSynth5Renderer(&static_cast<DLSSynthBank *>(bank)->collection(), makeMatrixReverbEffect, kSampleRate);
+	return new SoftSynth5Renderer(&((DLSSynthBank *)bank)->collection(), makeMatrixReverbEffect, kSampleRate);
 }
 
 SynthRenderer *createSoftSynth5LiveRenderer(SynthBank *bank, QuickTime::Version version, const QuickTime::ResourcePack *resources) {
 	if (!bank || bank->kind() != kBankDls)
 		return nullptr;
 
-	return new SoftSynth5LiveRenderer(&static_cast<DLSSynthBank *>(bank)->collection(), kLiveSampleRate);
+	return new SoftSynth5LiveRenderer(&((DLSSynthBank *)bank)->collection(), kLiveSampleRate);
 }
 
 } // End of namespace QuickTimeModern

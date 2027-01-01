@@ -331,7 +331,7 @@ public:
 			factory = createAvrCodec;
 
 		_codec.reset(factory(*_profile, kPictureWidth, kPictureHeight, 24, _version));
-		QtCodec *codec = static_cast<QtCodec *>(_codec.get());
+		QtCodec *codec = (QtCodec *)_codec.get();
 		if (!extensions.empty())
 			codec->setDescriptionExtensions(extensions.data(), extensions.size());
 

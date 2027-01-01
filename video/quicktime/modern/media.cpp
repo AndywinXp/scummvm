@@ -1322,7 +1322,7 @@ ComponentResult MediaHandlerComponent::dispatch(ComponentInstance *instance, int
 }
 
 MediaHandler *MediaHandlerComponent::handlerOf(ComponentInstance *instance) {
-	return static_cast<MediaHandler *>(storage(instance));
+	return (MediaHandler *)storage(instance);
 }
 
 ComponentDescription describeMediaHandler(OSType mediaType) {

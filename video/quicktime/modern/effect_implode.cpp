@@ -146,12 +146,12 @@ uint32 interpolate(uint32 c00, uint32 c10, uint32 c01, uint32 c11, uint32 fracti
 }
 
 uint32 pixelAt(const Graphics::Surface &surface, int x, int y) {
-	const byte *pixel = static_cast<const byte *>(surface.getBasePtr(x, y));
+	const byte *pixel = (const byte *)surface.getBasePtr(x, y);
 	return surface.format.bytesPerPixel == 2 ? READ_UINT16(pixel) : READ_LE_UINT32(pixel);
 }
 
 void putPixel(Graphics::Surface &surface, int x, int y, uint32 value) {
-	byte *pixel = static_cast<byte *>(surface.getBasePtr(x, y));
+	byte *pixel = (byte *)surface.getBasePtr(x, y);
 	if (surface.format.bytesPerPixel == 2)
 		WRITE_UINT16(pixel, (uint16)value);
 	else

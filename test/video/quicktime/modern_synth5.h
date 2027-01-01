@@ -27,7 +27,6 @@
 #include "common/array.h"
 #include "common/fs.h"
 #include "common/tokenizer.h"
-
 #include "test/system/null_osystem.h"
 
 #undef getenv
@@ -639,7 +638,7 @@ public:
 				continue;
 			}
 
-			QuickTimeModern::SoftSynthDevice &software = *static_cast<QuickTimeModern::SoftSynthDevice *>(device.get());
+			QuickTimeModern::SoftSynthDevice &software = *(QuickTimeModern::SoftSynthDevice *)device.get();
 			software.stream().setLatency(0);
 			TS_ASSERT_EQUALS(software.stream().getRate(), 44100);
 
@@ -707,11 +706,11 @@ public:
 			return;
 		}
 
-		QuickTimeModern::SoftSynthDevice &software = *static_cast<QuickTimeModern::SoftSynthDevice *>(device.get());
+		QuickTimeModern::SoftSynthDevice &software = *(QuickTimeModern::SoftSynthDevice *)device.get();
 		software.stream().setLatency(0);
 		TS_ASSERT_EQUALS(software.stream().getRate(), 22050);
 
-		QuickTimeModern::SoftSynth5LiveRenderer *renderer = static_cast<QuickTimeModern::SoftSynth5LiveRenderer *>(software.renderer());
+		QuickTimeModern::SoftSynth5LiveRenderer *renderer = (QuickTimeModern::SoftSynth5LiveRenderer *)software.renderer();
 		TS_ASSERT(renderer);
 		if (!renderer)
 			return;

@@ -28,8 +28,8 @@
 #include "common/md5.h"
 #include "common/memstream.h"
 #include "common/ptr.h"
-
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_movie_fakes.h"
 #include "video/quicktime/modern/movie.h"
 
@@ -202,12 +202,12 @@ Common::String sumOf(const Graphics::Surface &surface, const byte *palette) {
 			byte *out = &rgb[(y * surface.w + x) * 3];
 			if (surface.format.bytesPerPixel == 1) {
 				// The pixels of a display with a palette are the entries of the palette of the movie
-				const byte index = *static_cast<const byte *>(surface.getBasePtr(x, y));
+				const byte index = *(const byte *)surface.getBasePtr(x, y);
 				memcpy(out, palette + index * 3, 3);
 				continue;
 			}
 
-			const byte *raw = static_cast<const byte *>(surface.getBasePtr(x, y));
+			const byte *raw = (const byte *)surface.getBasePtr(x, y);
 			const uint32 pixel = surface.format.bytesPerPixel == 4 ? *(const uint32 *)raw :
 				surface.format.bytesPerPixel == 3 ? ((uint32)raw[0] | ((uint32)raw[1] << 8) | ((uint32)raw[2] << 16)) : *(const uint16 *)raw;
 			surface.format.colorToRGB(pixel, out[0], out[1], out[2]);

@@ -29,9 +29,9 @@
 #include "image/codecs/codec.h"
 
 #include "video/quicktime/common/atoms.h"
-#include "video/quicktime/component.h"
 #include "video/quicktime/common/pixel/converter.h"
 #include "video/quicktime/common/pixel/dither.h"
+#include "video/quicktime/component.h"
 #include "video/quicktime/display.h"
 
 namespace QuickTime {

@@ -35,15 +35,15 @@ ComponentResult DecompressorComponent::dispatch(ComponentInstance *instance, int
 	ComponentResult result = kBadComponentSelector;
 	switch (selector) {
 	case kSelectorGetCodecInfo:
-		result = getCodecInfo(*static_cast<CodecInfo *>(params));
+		result = getCodecInfo(*(CodecInfo *)params);
 		break;
 	case kSelectorPreDecompress: {
-		PreDecompressParams *call = static_cast<PreDecompressParams *>(params);
+		PreDecompressParams *call = (PreDecompressParams *)params;
 		result = preDecompress(*call->request, *call->capabilities);
 		break;
 	}
 	case kSelectorDecompressBand:
-		result = decompressBand(*static_cast<const DecompressRequest *>(params));
+		result = decompressBand(*(const DecompressRequest *)params);
 		break;
 	case kSelectorBusy:
 		result = busy();

@@ -25,7 +25,6 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/video/quicktime/vr_legacy_support.h"
-
 #include "video/quicktime/vr/legacy_cache.h"
 #include "video/quicktime/vr/legacy_movie.h"
 

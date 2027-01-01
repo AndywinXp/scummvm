@@ -28,10 +28,10 @@
 #include "common/md5.h"
 #include "common/memstream.h"
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_builder.h"
 #include "test/video/quicktime/legacy_movie_fakes.h"
 #include "test/video/quicktime/legacy_video_support.h"
-
 #include "video/quicktime/legacy/data_reference.h"
 #include "video/quicktime/legacy/errors.h"
 #include "video/quicktime/legacy/movie.h"

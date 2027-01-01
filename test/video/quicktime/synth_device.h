@@ -96,7 +96,7 @@ inline bool makePack(const Common::String &refs, Common::Array<byte> &pack) {
 }
 
 inline QuickTimeModern::SoftSynthDevice *asSoftware(QuickTimeModern::MusicDevice *device) {
-	return static_cast<QuickTimeModern::SoftSynthDevice *>(device);
+	return (QuickTimeModern::SoftSynthDevice *)device;
 }
 
 // Read slices of the stream: the original makes the slices for a call that has the time of the

@@ -139,7 +139,7 @@ Common::Array<byte> render(Context &context, QuickTime::Version version, const C
 
 	Common::Array<byte> colours;
 	for (int x = 0; x < 2; x++) {
-		const byte *pixel = static_cast<const byte *>(picture.getBasePtr(x, 0));
+		const byte *pixel = (const byte *)picture.getBasePtr(x, 0);
 		colours.push_back(pixel[2]);
 		colours.push_back(pixel[1]);
 		colours.push_back(pixel[0]);

@@ -161,7 +161,7 @@ bool firstTileSize(const QuickTime::TrackInfo &track, uint32 firstSample, uint16
  * a tile, which is the size of the picture of the first sample.
  *
  * @param imageWidth    The size of the whole image as it is stored.
- * @param imageHeight
+ * @param imageHeight   The size of the whole image as it is stored.
  * @param verticalFile  Whether the file stores the image turned by a quarter.
  * @return false when the track is not a video track, has no such sample or its
  *         pictures have no size

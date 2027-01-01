@@ -163,7 +163,7 @@ ComponentResult EffectCodec::bandDecompress(ComponentInstance *instance, const I
 	Graphics::Surface &picture = *frame.destination;
 	const bool hasAlphaByte = picture.format.bytesPerPixel == 4;
 	for (int y = 0; y < height && y < picture.h && hasAlphaByte && !writesAlpha(); y++) {
-		byte *row = static_cast<byte *>(picture.getBasePtr(0, y));
+		byte *row = (byte *)picture.getBasePtr(0, y);
 		for (int x = 0; x < width && x < picture.w; x++)
 			row[x * 4 + 3] = 0xFF;
 	}

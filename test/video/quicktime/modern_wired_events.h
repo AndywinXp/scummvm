@@ -22,6 +22,7 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/modern_movie_fakes.h"
 #include "test/video/quicktime/modern_sprite_support.h"
 #include "video/quicktime/modern/controller.h"
@@ -270,7 +271,7 @@ struct SpriteRig {
 		if (!movie)
 			return;
 
-		handler = static_cast<SpriteMediaHandler *>(movie->trackById(1)->handler());
+		handler = (SpriteMediaHandler *)movie->trackById(1)->handler();
 		handler->setActive(true);
 		if (setSink)
 			handler->setWiredSink(&sink);
@@ -910,7 +911,7 @@ public:
 
 	static PointerHandler *ofTrack(const ModernTrack *track) {
 		for (uint i = 0; i < all().size(); i++) {
-			if (&all()[i]->host() == static_cast<const QuickTimeModern::MediaHost *>(track))
+			if (&all()[i]->host() == (const QuickTimeModern::MediaHost *)track)
 				return all()[i];
 		}
 

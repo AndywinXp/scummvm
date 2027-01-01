@@ -20,7 +20,6 @@
  */
 
 #include "common/util.h"
-
 #include "graphics/blit.h"
 
 #include "video/quicktime/common/matrix.h"
@@ -1041,8 +1040,8 @@ void DecompressionSequence::copyDestinationToLayer() {
 	if (image.format.bytesPerPixel == 1 || destination.format.bytesPerPixel == 1)
 		return;
 
-	byte *to = static_cast<byte *>(image.getBasePtr(visible.left - target.left, visible.top - target.top));
-	const byte *from = static_cast<const byte *>(destination.getBasePtr(visible.left, visible.top));
+	byte *to = (byte *)image.getBasePtr(visible.left - target.left, visible.top - target.top);
+	const byte *from = (const byte *)destination.getBasePtr(visible.left, visible.top);
 
 	// The pixels that no fast conversion of the library knows are looked up by their channels
 	if (visible.width() * visible.height() >= 256 && !Graphics::getFastBlitFunc(image.format, destination.format) &&

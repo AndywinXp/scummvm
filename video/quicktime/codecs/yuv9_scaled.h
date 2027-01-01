@@ -55,7 +55,7 @@ public:
 	 * @param v              The red chroma plane.
 	 * @param chromaPitch    The bytes from a row of a chroma plane to the next.
 	 * @param width          The size of the picture in pixels.
-	 * @param height
+	 * @param height         The size of the picture in pixels.
 	 * @param source         The part of the picture that is drawn.
 	 * @param target         The rectangle that the part is drawn in.
 	 * @param visible        The part of the target that is written.

@@ -95,9 +95,9 @@ bool StandardController::controlDown() const {
 void StandardController::answerFlag(void *parameter, bool value) const {
 	// 2.12 answers with a 32 bit value, the older releases with a 16 bit one
 	if (_version >= kVersion2_12)
-		*static_cast<uint32 *>(parameter) = value ? 1 : 0;
+		*(uint32 *)parameter = value ? 1 : 0;
 	else
-		*static_cast<int16 *>(parameter) = value ? 1 : 0;
+		*(int16 *)parameter = value ? 1 : 0;
 }
 
 ComponentResult StandardController::doAction(int16 action, void *parameter) {
@@ -138,23 +138,23 @@ ComponentResult StandardController::doActionNow(int16 action, void *parameter, b
 		return result;
 	case kActionMouseDown:
 		if (_version >= kVersion2_01)
-			return actionMouseDown(*static_cast<const ControllerMouseDown *>(parameter));
+			return actionMouseDown(*(const ControllerMouseDown *)parameter);
 
 		return result;
 	case kActionKey:
-		actionKey(*static_cast<const ControllerKey *>(parameter));
+		actionKey(*(const ControllerKey *)parameter);
 		return result;
 	case kActionPlay:
 		actionPlay((int32)reinterpret_cast<intptr>(parameter), internal);
 		return result;
 	case kActionGoToTime:
-		actionGoToTime(*static_cast<const ControllerTime *>(parameter), result);
+		actionGoToTime(*(const ControllerTime *)parameter, result);
 		return result;
 	case kActionSetVolume:
 		_movie.setVolume((int16)reinterpret_cast<intptr>(parameter));
 		return result;
 	case kActionGetVolume:
-		*static_cast<int16 *>(parameter) = movieVolume();
+		*(int16 *)parameter = movieVolume();
 		return result;
 	case kActionStep:
 		actionStep((int32)reinterpret_cast<intptr>(parameter), internal);
@@ -175,14 +175,14 @@ ComponentResult StandardController::doActionNow(int16 action, void *parameter, b
 		answerFlag(parameter, _palindrome);
 		return result;
 	case kActionSetGrowBoxBounds:
-		_growBoxBounds = *static_cast<const Common::Rect *>(parameter);
+		_growBoxBounds = *(const Common::Rect *)parameter;
 		layoutChanged();
 		return result;
 	case kActionSetSelectionBegin:
-		setSelectionBegin(*static_cast<const ControllerTime *>(parameter), result);
+		setSelectionBegin(*(const ControllerTime *)parameter, result);
 		return result;
 	case kActionSetSelectionDuration:
-		setSelectionDuration(*static_cast<const ControllerTime *>(parameter), result);
+		setSelectionDuration(*(const ControllerTime *)parameter, result);
 		return result;
 	case kActionSetKeysEnabled:
 		_keysEnabled = reinterpret_cast<intptr>(parameter) != 0;
@@ -209,7 +209,7 @@ ComponentResult StandardController::doActionNow(int16 action, void *parameter, b
 		layoutChanged();
 		return result;
 	case kActionGetFlags:
-		*static_cast<uint32 *>(parameter) = _controllerFlags;
+		*(uint32 *)parameter = _controllerFlags;
 		return result;
 	case kActionSetPlayEveryFrame:
 		setPlayEveryFrame(reinterpret_cast<intptr>(parameter) != 0, result);
@@ -218,7 +218,7 @@ ComponentResult StandardController::doActionNow(int16 action, void *parameter, b
 		answerFlag(parameter, _playEveryFrame);
 		return result;
 	case kActionGetPlayRate:
-		*static_cast<int32 *>(parameter) = _playEveryFrame ? _playRate : _movie.rate();
+		*(int32 *)parameter = _playEveryFrame ? _playRate : _movie.rate();
 		return result;
 	case kActionGetTimeSliderRect:
 		if (_version >= kVersion2_01) {
@@ -228,7 +228,7 @@ ComponentResult StandardController::doActionNow(int16 action, void *parameter, b
 			const Common::Rect slider = _layout.client(kPartSlider);
 			const Common::Rect bar = barInMovie();
 			rect.translate(bar.left + slider.left, bar.top + slider.top);
-			*static_cast<Common::Rect *>(parameter) = rect;
+			*(Common::Rect *)parameter = rect;
 		}
 
 		return result;
@@ -701,7 +701,7 @@ ComponentResult StandardController::actionMouseDown(const ControllerMouseDown &e
 			if (event.modifiers & 0x200)
 				rate = -rate;
 
-			doActionNow(kActionPlay, reinterpret_cast<void *>(static_cast<intptr>(rate)), true);
+			doActionNow(kActionPlay, reinterpret_cast<void *>((intptr)rate), true);
 		}
 	} else {
 		// The first press stops the movie; the time of a press on a standing movie is kept for the
@@ -726,7 +726,7 @@ void StandardController::actionKey(const ControllerKey &key) {
 		if (_playing)
 			doActionNow(kActionPlay, nullptr, true);
 		else
-			doActionNow(kActionPlay, reinterpret_cast<void *>(static_cast<intptr>(_movie.timeBase().preferredRate())), true);
+			doActionNow(kActionPlay, reinterpret_cast<void *>((intptr)_movie.timeBase().preferredRate()), true);
 
 		break;
 	case kVkShift: {
@@ -802,16 +802,16 @@ void StandardController::actionKey(const ControllerKey &key) {
 		break;
 	case kVkLeft:
 		if (controlDown())
-			doActionNow(kActionPlay, reinterpret_cast<void *>(static_cast<intptr>(-_movie.timeBase().preferredRate())), true);
+			doActionNow(kActionPlay, reinterpret_cast<void *>((intptr)-_movie.timeBase().preferredRate()), true);
 		else
-			doActionNow(kActionStep, reinterpret_cast<void *>(static_cast<intptr>(-1)), true);
+			doActionNow(kActionStep, reinterpret_cast<void *>((intptr)(-1)), true);
 
 		break;
 	case kVkRight:
 		if (controlDown())
-			doActionNow(kActionPlay, reinterpret_cast<void *>(static_cast<intptr>(_movie.timeBase().preferredRate())), true);
+			doActionNow(kActionPlay, reinterpret_cast<void *>((intptr)_movie.timeBase().preferredRate()), true);
 		else
-			doActionNow(kActionStep, reinterpret_cast<void *>(static_cast<intptr>(1)), true);
+			doActionNow(kActionStep, reinterpret_cast<void *>((intptr)1), true);
 
 		break;
 	case kVkUp: {
@@ -821,7 +821,7 @@ void StandardController::actionKey(const ControllerKey &key) {
 		else
 			volume = 0;
 
-		doActionNow(kActionSetVolume, reinterpret_cast<void *>(static_cast<intptr>(volume)), true);
+		doActionNow(kActionSetVolume, reinterpret_cast<void *>((intptr)volume), true);
 		break;
 	}
 	case kVkDown:
@@ -832,7 +832,7 @@ void StandardController::actionKey(const ControllerKey &key) {
 			else
 				volume = 0;
 
-			doActionNow(kActionSetVolume, reinterpret_cast<void *>(static_cast<intptr>(volume)), true);
+			doActionNow(kActionSetVolume, reinterpret_cast<void *>((intptr)volume), true);
 		} else {
 			// Shift and down clear the selection; the movie keeps playing
 			const bool wasPlaying = _playing;

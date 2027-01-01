@@ -52,15 +52,13 @@
 // Disable symbol overrides so that we can use system headers.
 #define FORBIDDEN_SYMBOL_ALLOW_ALL
 
+#include <map>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include <map>
 #include <string>
 #include <vector>
-
 #include <zlib.h>
 
 #include "common/scummsys.h"

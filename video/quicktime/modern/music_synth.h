@@ -24,8 +24,8 @@
 
 #include "common/array.h"
 #include "common/path.h"
-#include "common/stream.h"
 #include "common/str.h"
+#include "common/stream.h"
 
 #include "video/quicktime/modern/bank_locator.h"
 #include "video/quicktime/modern/music_tune.h"

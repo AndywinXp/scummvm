@@ -177,7 +177,7 @@ public:
 	int resumeAudio() override { return 0; }
 	bool isNullDevice() const override { return true; }
 
-	RecordingMixer *recording() { return static_cast<RecordingMixer *>(_mixer); }
+	RecordingMixer *recording() { return (RecordingMixer *)_mixer; }
 
 	static const uint kOutputRate = 22050;
 };
@@ -214,7 +214,7 @@ public:
 	void quit() override {}
 	void logMessage(LogMessageType::Type type, const char *message) override {}
 
-	RecordingMixer *recordingMixer() { return static_cast<RecordingMixerManager *>(_mixerManager)->recording(); }
+	RecordingMixer *recordingMixer() { return ((RecordingMixerManager *)_mixerManager)->recording(); }
 
 	/**
 	 * What the audio device does while time passes: the clock moves and the mixer is asked for the

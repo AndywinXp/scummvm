@@ -141,7 +141,7 @@ int32 qdm2Create(Qdm2Decoder **decoder) {
 	Qdm2Decoder *context;
 
 	result = 0;
-	context = static_cast<Qdm2Decoder *>(malloc(sizeof(Qdm2Decoder)));
+	context = (Qdm2Decoder *)malloc(sizeof(Qdm2Decoder));
 	*decoder = context;
 
 	if (!context)
@@ -168,7 +168,7 @@ int32 qdm2Create(Qdm2Decoder **decoder) {
 	if (qdm2BuildHuffmanTables(context->huffmanTrees, &context->vlcTables[0][0], &kQdm2HuffmanWeights[0][0]))
 		result = -1;
 
-	context->binAmplitude = static_cast<float *>(malloc(4 * (size_t)context->groupSizeCopy));
+	context->binAmplitude = (float *)malloc(4 * (size_t)context->groupSizeCopy);
 	if (!context->binAmplitude)
 		result = -1;
 
@@ -196,7 +196,7 @@ void qdm2Destroy(Qdm2Decoder **decoder) {
 
 		qdm2FreeHuffmanTables(context->huffmanTrees);
 		free(*decoder);
-		*decoder = NULL;
+		*decoder = nullptr;
 	}
 }
 

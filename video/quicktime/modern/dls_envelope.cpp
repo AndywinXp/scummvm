@@ -22,6 +22,7 @@
 #pragma STDC FP_CONTRACT OFF
 
 #include "video/quicktime/modern/dls_envelope.h"
+
 #include "video/quicktime/modern/dls_voice_math.h"
 
 namespace QuickTimeModern {

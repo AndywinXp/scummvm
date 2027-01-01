@@ -152,7 +152,7 @@ public:
 				if (!player)
 					continue;
 
-				MiniMovie model(host, *static_cast<QuickTimeLegacy::MusicMedia *>(player.get()), movie.info);
+				MiniMovie model(host, *(QuickTimeLegacy::MusicMedia *)player.get(), movie.info);
 				model.start();
 				model.run(1500, 5);
 			}
@@ -182,10 +182,10 @@ public:
 		if (!player)
 			return;
 
-		MiniMovie model(host, *static_cast<QuickTimeLegacy::MusicMedia *>(player.get()), movie.info);
+		MiniMovie model(host, *(QuickTimeLegacy::MusicMedia *)player.get(), movie.info);
 		model.start();
 		model.run(1000, 5);
-		TS_ASSERT(static_cast<QuickTimeLegacy::MusicMedia *>(player.get())->deviceOpen());
+		TS_ASSERT(((QuickTimeLegacy::MusicMedia *)player.get())->deviceOpen());
 	}
 
 	// The movie of the file, started as the test of a host starts it: the program changes and the

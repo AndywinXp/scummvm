@@ -28,6 +28,7 @@
 // with what the original engine handed to its wave device.
 
 #include "common/md5.h"
+
 #include "test/video/quicktime/decoder_corpus_survey.h"
 
 namespace QuickTimeDecoderCorpusTest {

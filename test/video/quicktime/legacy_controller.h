@@ -27,13 +27,13 @@
 #include "common/events.h"
 #include "common/memstream.h"
 #include "test/system/null_osystem.h"
+
 #include "test/video/quicktime/atoms_builder.h"
 #include "test/video/quicktime/legacy_movie_fakes.h"
-
 #include "video/quicktime/legacy/controller.h"
-#include "video/quicktime/resources.h"
 #include "video/quicktime/legacy/movie.h"
 #include "video/quicktime/legacy/runtime.h"
+#include "video/quicktime/resources.h"
 
 // The standard movie controller of QuickTime 1.1, 2.01 and 2.12: where the parts of the bar are,
 // what the actions answer, what the mouse and the keys do and how the three releases differ. The
@@ -60,7 +60,7 @@ public:
 		_options.resources = pack;
 		_options.dropLateFrames = false;
 		_options.display = QuickTime::DisplayModel::forDepth(depth);
-		_runtime = static_cast<QuickTimeLegacy::LegacyRuntime *>(QuickTime::Runtime::create(version, _options));
+		_runtime = (QuickTimeLegacy::LegacyRuntime *)QuickTime::Runtime::create(version, _options);
 
 		Common::Array<TrackSpec> tracks;
 		if (picture) {
@@ -80,7 +80,7 @@ public:
 		}
 
 		_file = movieFile(600, duration, tracks, 20000);
-		_movie = static_cast<LegacyMovie *>(_runtime->openMovie(new Common::MemoryReadStream(_file.data(), _file.size()), DisposeAfterUse::NO));
+		_movie = (LegacyMovie *)_runtime->openMovie(new Common::MemoryReadStream(_file.data(), _file.size()), DisposeAfterUse::NO);
 		if (_movie) {
 			// The header of the file has a current time and a selection; the tests start from the
 			// beginning
@@ -972,7 +972,7 @@ public:
 	}
 
 	static bool takeSetVolume(QuickTimeLegacy::StandardController &controller, int16 action, void *parameter, void *refCon) {
-		++*static_cast<int *>(refCon);
+		++*(int *)refCon;
 		return action == QuickTimeLegacy::kActionSetVolume;
 	}
 

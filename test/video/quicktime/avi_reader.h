@@ -23,9 +23,8 @@
 
 #include "common/memstream.h"
 
-#include "video/quicktime/common/avi.h"
-
 #include "test/video/quicktime/avi_support.h"
+#include "video/quicktime/common/avi.h"
 
 // The reading of the structure of an AVI file: the parsers of the headers and the search for chunks
 // and lists. The expected values are worked out from the format and from the way that the importers

@@ -27,7 +27,6 @@
 #include "common/events.h"
 
 #include "test/video/quicktime/vr_player_support.h"
-
 #include "video/quicktime/vr/cursors.h"
 #include "video/quicktime/vr/input.h"
 #include "video/quicktime/vr/numerics.h"

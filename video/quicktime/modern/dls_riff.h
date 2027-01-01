@@ -23,8 +23,8 @@
 #define VIDEO_QUICKTIME_MODERN_DLS_RIFF_H
 
 #include "common/array.h"
-#include "common/stream.h"
 #include "common/str.h"
+#include "common/stream.h"
 
 namespace QuickTimeModern {
 
