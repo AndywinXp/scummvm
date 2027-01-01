@@ -161,6 +161,15 @@ MODULE_OBJS += \
 	quicktime/vr/input.o \
 	quicktime/vr/input_object.o \
 	quicktime/vr/legacy.o \
+	quicktime/vr/legacy_blit.o \
+	quicktime/vr/legacy_cache.o \
+	quicktime/vr/legacy_movie.o \
+	quicktime/vr/legacy_navigation.o \
+	quicktime/vr/legacy_object.o \
+	quicktime/vr/legacy_palette.o \
+	quicktime/vr/legacy_panorama.o \
+	quicktime/vr/legacy_player.o \
+	quicktime/vr/legacy_renderer.o \
 	quicktime/vr/nodes.o \
 	quicktime/vr/numerics.o \
 	quicktime/vr/object.o \

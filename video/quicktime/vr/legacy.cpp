@@ -21,11 +21,26 @@
 
 #include "video/quicktime/vr/legacy.h"
 
+#include "video/quicktime/vr/legacy_navigation.h"
+#include "video/quicktime/vr/legacy_object.h"
+#include "video/quicktime/vr/legacy_panorama.h"
+
 namespace QuickTimeVr {
 
 Player *createLegacyPlayer(const PlayerOptions &options, PlayerKind kind) {
-	// The players of the first generation are the work of the legacy package.
-	return nullptr;
+	// A release makes the players that it had.
+
+	switch (kind) {
+	case kPlayerLegacyPanorama:
+		return options.version == QuickTime::kVersion2_12 ? LegacyPanoramaPlayer::create(options) : nullptr;
+	case kPlayerLegacyObject:
+		return options.version == QuickTime::kVersion2_12 ? LegacyObjectPlayer::create(options) : nullptr;
+	case kPlayerNavigation:
+		return (options.version == QuickTime::kVersion2_01 || options.version == QuickTime::kVersion2_12) ? LegacyNavigationPlayer::create(options) :
+				nullptr;
+	default:
+		return nullptr;
+	}
 }
 
 } // End of namespace QuickTimeVr
