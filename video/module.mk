@@ -48,6 +48,8 @@ MODULE_OBJS += \
 	quicktime/legacy/timebase.o \
 	quicktime/legacy/timeline.o \
 	quicktime/legacy/track.o \
+	quicktime/legacy/video.o \
+	quicktime/legacy/video_description.o \
 	quicktime/modern/capabilities.o \
 	quicktime/modern/clock.o \
 	quicktime/modern/compositor.o \
