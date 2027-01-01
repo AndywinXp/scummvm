@@ -46,7 +46,8 @@ enum Capability {
 	kCapSvq3Codec = 1 << 5,           // The Sorenson Video 3 decompressor (5.02).
 	kCapCubicVr = 1 << 6,             // Cubic QuickTime VR panoramas (5.02).
 	kCapWiredActions = 1 << 7,        // Movie actions and the idle actions of the media (4.1.2).
-	kCapAviImport = 1 << 8            // The importer that opens AVI files (4.1.2); 3.0 refuses them.
+	kCapAviImport = 1 << 8,           // The importer that opens AVI files (4.1.2); 3.0 refuses them.
+	kCapIndeo3Codec = 1 << 9          // The Indeo 3 decompressor (4.1.2); 3.0 has none.
 };
 
 /**

@@ -71,7 +71,10 @@ enum OutputRule {
 	kRuleMsvc,         // Microsoft Video 1 writes 8 bit indices or 15 bit colours in whole blocks of 4 pixels and nothing else.
 	kRuleFlic,         // Autodesk Animator writes the pixels of the destination in the formats that it knows, else 32 bit pixels.
 	kRuleYuv2,         // Component video writes 32 bit and 16 bit pixels and 24 bit ones in blue, green, red order, else 15 bit words.
-	kRuleJpeg          // JPEG writes 32 bit pixels, or 15 and 16 bit words for a display of 16 bits.
+	kRuleJpeg,         // JPEG writes 32 bit pixels, or 15 and 16 bit words for a display of 16 bits.
+	kRuleSvq1,         // Sorenson Video 1 is converted from its planes like component video: the formats that it lists, else 15 bit words.
+	kRuleIndeo3,       // Indeo 3 writes component video, which is converted like that of Sorenson Video 1.
+	kRuleIndeo4        // Indeo 4 writes the pixels of the display in the formats that it knows, else 15 bit words.
 };
 
 OutputRule ruleOf(OSType fourcc) {
@@ -90,6 +93,15 @@ OutputRule ruleOf(OSType fourcc) {
 		return kRuleYuv2;
 	case MKTAG('j', 'p', 'e', 'g'):
 		return kRuleJpeg;
+	case MKTAG('S', 'V', 'Q', '1'):
+		return kRuleSvq1;
+	case MKTAG('I', 'V', '3', '1'):
+	case MKTAG('I', 'V', '3', '2'):
+	case MKTAG('i', 'v', '3', '1'):
+	case MKTAG('i', 'v', '3', '2'):
+		return kRuleIndeo3;
+	case MKTAG('I', 'V', '4', '1'):
+		return kRuleIndeo4;
 	default:
 		return kRuleNone;
 	}
@@ -297,7 +309,7 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	// these decoders work on blocks of four pixels and ask for the room to write the ones that stick out of the picture, which keeps them from
 	// drawing straight into a destination
 	const OutputRule rule = ruleOf(_profile.fourcc);
-	if (rule == kRuleCinepak16 || rule == kRuleRpza || rule == kRuleMsvc) {
+	if (rule == kRuleCinepak16 || rule == kRuleRpza || rule == kRuleMsvc || rule == kRuleSvq1 || rule == kRuleIndeo4) {
 		wants.extendWidth = (uint16)((4 - (request.width & 3)) & 3);
 		wants.extendHeight = (uint16)((4 - (request.height & 3)) & 3);
 	}
@@ -342,9 +354,19 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 		return kNoErr;
 	}
 
+	// Indeo 4 writes the 32 bit formats, 24 bit pixels with blue first and the two 16 bit formats of the display; a 24 bit display with red first
+	// is given blue first and the others 15 bit words, which the ICM converts
+	if (rule == kRuleIndeo4) {
+		const OSType requested = frame.destinationFormat;
+		const bool known = requested == tag32() || requested == kPixel32ARGB || requested == kPixel32ABGR || requested == kPixel32RGBA ||
+			requested == kPixel24BGR || requested == kPixel16LE555 || requested == kPixel16LE565;
+		wants.pixelFormats.push_back(known ? requested : (requested == kPixel24RGB ? (OSType)kPixel24BGR : (OSType)kPixel16LE555));
+		return kNoErr;
+	}
+
 	// Component video converts to the formats that it lists as direct ones, the 24 bit pictures of the display among them; the others get
 	// 15 bit words, which the ICM converts
-	if (rule == kRuleYuv2) {
+	if (rule == kRuleYuv2 || rule == kRuleSvq1 || rule == kRuleIndeo3) {
 		const OSType requested = frame.destinationFormat;
 		const bool known = requested == tag32() || requested == kPixel32ARGB || requested == kPixel32ABGR || requested == kPixel32RGBA ||
 			requested == kPixel24RGB || requested == kPixel24BGR || requested == kPixel16LE555 || requested == kPixel16LE565;
@@ -422,6 +444,17 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 	// a JPEG picture is converted differently for a display of 16 bits, which the decoder is told with the bitmap type it knows
 	if (rule == kRuleJpeg)
 		request.bitmapType = frame.destination && frame.destination->format.bytesPerPixel == 2 ? kBitmapRgb555 : kBitmapArgb32;
+
+	// Indeo 4 converts with the tables of the pixel size of the display, which it is told with the bitmap type it knows
+	if (rule == kRuleIndeo4 && frame.destination) {
+		const Graphics::PixelFormat &format = frame.destination->format;
+		if (format.bytesPerPixel == 2)
+			request.bitmapType = format == kFormat565 ? kBitmapRgb565 : kBitmapRgb555;
+		else if (format.bytesPerPixel == 3)
+			request.bitmapType = kBitmapBgr888;
+		else
+			request.bitmapType = kBitmapArgb32;
+	}
 
 	if (rule == kRuleRpza && (OSType)frame.destinationFormat == tag32())
 		return decodeRpza32(shim, frame);
@@ -548,7 +581,13 @@ const BuiltinCodec kBuiltinCodecs[] = {
 	{MKTAG('f', 'l', 'i', 'c'), createFlicCodec, MKTAG('a', 'p', 'p', 'l'), 0},
 	{MKTAG('y', 'u', 'v', '2'), createYuv2Codec, MKTAG('a', 'p', 'p', 'l'), 0},
 	{MKTAG('j', 'p', 'e', 'g'), createJpegCodec, MKTAG('a', 'p', 'p', 'l'), 0},
-	{MKTAG('S', 'V', 'Q', '3'), createSvq3Codec, MKTAG('S', 'M', 'I', ' '), kCapSvq3Codec}
+	{MKTAG('S', 'V', 'Q', '3'), createSvq3Codec, MKTAG('S', 'M', 'I', ' '), kCapSvq3Codec},
+	{MKTAG('S', 'V', 'Q', '1'), createSvq1Codec, MKTAG('S', 'V', 'i', 's'), 0},
+	{MKTAG('I', 'V', '3', '2'), createIndeo3Codec, MKTAG('i', 'n', 't', 'l'), kCapIndeo3Codec},
+	{MKTAG('I', 'V', '3', '1'), createIndeo3Codec, MKTAG('i', 'n', 't', 'l'), kCapIndeo3Codec},
+	{MKTAG('i', 'v', '3', '2'), createIndeo3Codec, MKTAG('i', 'n', 't', 'l'), kCapIndeo3Codec},
+	{MKTAG('i', 'v', '3', '1'), createIndeo3Codec, MKTAG('i', 'n', 't', 'l'), kCapIndeo3Codec},
+	{MKTAG('I', 'V', '4', '1'), createIndeo4Codec, MKTAG('i', 'n', 't', 'l'), 0}
 };
 
 } // End of anonymous namespace

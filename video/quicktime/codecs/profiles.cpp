@@ -105,7 +105,34 @@ const BuiltinEntry kBuiltinCodecs[] = {
 	{{MKTAG('j', 'p', 'e', 'g'), "Apple Photo - JPEG", 3, kRelease5_02, kRelease5_02, 1, 0, 400, 0, 0,
 	  Graphics::PixelFormat::createFormatRGB24(), kProfileWrapped, 0x440, {0x400028, 0x400028}, 0, (1ull << 24) | (1ull << 32) | (1ull << 40), 0, 0, 0, 0, 0, 0,
 	  0, 0, false, true},
-	 createJpegCodec}
+	 createJpegCodec},
+	// Indeo 3 of the modern releases, in each of the spellings of its format: 7 bit planes that leave as red, green and blue.
+	{{MKTAG('I', 'V', '3', '2'), "Intel Indeo(TM) Video R3.2", 3, kRelease5_02, kRelease5_02, 1, 0, 0, 0, 0,
+	  Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0), kProfileWrapped, 0x2040, {0x838, 0x838}, 32, 0, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createIndeo3Codec},
+	{{MKTAG('I', 'V', '3', '1'), "Intel Indeo(TM) Video R3.2", 3, kRelease5_02, kRelease5_02, 1, 0, 0, 0, 0,
+	  Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0), kProfileWrapped, 0x2040, {0x838, 0x838}, 32, 0, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createIndeo3Codec},
+	{{MKTAG('i', 'v', '3', '2'), "Intel Indeo(TM) Video R3.2", 3, kRelease5_02, kRelease5_02, 1, 0, 0, 0, 0,
+	  Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0), kProfileWrapped, 0x2040, {0x838, 0x838}, 32, 0, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createIndeo3Codec},
+	{{MKTAG('i', 'v', '3', '1'), "Intel Indeo(TM) Video R3.2", 3, kRelease5_02, kRelease5_02, 1, 0, 0, 0, 0,
+	  Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0), kProfileWrapped, 0x2040, {0x838, 0x838}, 32, 0, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createIndeo3Codec},
+	// Intel Indeo Video 4: pictures of any depth in their description, written as red, green and blue in the format of the display.
+	{{MKTAG('I', 'V', '4', '1'), "Intel Indeo(R) Video 4.4", 3, kRelease5_02, kRelease5_02, 1, 0, 100, 0, 0,
+	  Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0), kProfileWrapped, 0x20, {0x2C78, 0x2C78}, 32, 0, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createIndeo4Codec},
+	// Sorenson Video 1: it decodes whatever depth the description says to 4:1:0 pictures, which leave as red, green and blue.
+	{{MKTAG('S', 'V', 'Q', '1'), "Sorenson Video", 3, kRelease5_02, kRelease5_02, 1, 0, 350, 0, 0,
+	  Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0), kProfileWrapped, 0x2040, {0x400, 0x400}, 32, 0, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createSvq1Codec}
 };
 
 struct ComponentEntry {
