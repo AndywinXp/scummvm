@@ -109,6 +109,10 @@ MODULE_OBJS += \
 	quicktime/modern/runtime.o \
 	quicktime/modern/samples.o \
 	quicktime/modern/sound.o \
+	quicktime/modern/sound_convert.o \
+	quicktime/modern/sound_filter.o \
+	quicktime/modern/sound_output.o \
+	quicktime/modern/sound_rate.o \
 	quicktime/modern/sprite.o \
 	quicktime/modern/sprite_coverage.o \
 	quicktime/modern/sprite_samples.o \

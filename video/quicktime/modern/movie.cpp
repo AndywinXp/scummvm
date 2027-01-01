@@ -62,7 +62,7 @@ SoundOutput *soundOutputOf(ModernTrack *track) {
 ModernMovie::ModernMovie(ModernRuntime &runtime, const Common::SharedPtr<MovieInfo> &info, const DataRef &dataRef, uint32 streamId) :
 		_runtime(runtime), _info(info), _dataRef(dataRef), _streamId(streamId), _timeBase(runtime.timeBases().create()),
 		_compositor(new Compositor(runtime.options().display, runtime.version())), _matrix(info->matrix), _volume(info->preferredVolume),
-				_active(false),
+		_soundVolume(runtime.version() >= kVersion4_12 ? info->preferredVolume : 255), _active(false),
 		_hints(0), _previewState(kUsageInMovie), _duration((TimeValue)info->duration), _activeStart(-1), _activeEnd(0), _rate(0), _effectiveRate(0),
 		_preparedRate(0), _preparedTime(0), _trackEvaluationDirty(true), _nextTrackTaskTime(-1), _deferredEditsPending(false), _inTask(false),
 		_screenLocked(false), _stale(true), _language(0), _rateCallBack(nullptr), _timeCallBack(nullptr), _masterClockTrack(nullptr),
@@ -271,8 +271,8 @@ void ModernMovie::setBox(const Common::Rect &box) {
 	else
 		verticalScale = fixDiv(box.bottom - box.top, oldBox.bottom - oldBox.top);
 
-	matrixScale(_matrix, horizontalScale, verticalScale, (Fixed)((int32)oldBox.left << 16), (Fixed)((int32)oldBox.top << 16));
-	matrixTranslate(_matrix, (Fixed)((int32)(box.left - oldBox.left) << 16), (Fixed)((int32)(box.top - oldBox.top) << 16));
+	matrixScale(_matrix, horizontalScale, verticalScale, (Fixed)((int32)oldBox.left * 65536), (Fixed)((int32)oldBox.top * 65536));
+	matrixTranslate(_matrix, (Fixed)((int32)(box.left - oldBox.left) * 65536), (Fixed)((int32)(box.top - oldBox.top) * 65536));
 	invalidateDisplay();
 
 	// A movie that shows nothing has no box to scale: the matrix keeps a size
@@ -597,6 +597,7 @@ int32 ModernMovie::status() const {
 
 void ModernMovie::setVolume(int16 volume) {
 	_volume = volume;
+	_soundVolume = volume;
 
 	for (uint i = 0; i < _tracks.size(); i++)
 		_tracks[i]->applyEffectiveVolume();

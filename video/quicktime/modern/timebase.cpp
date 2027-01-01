@@ -40,16 +40,19 @@ const int64 kTimeMax = (int64)(((uint64)1 << 63) - 1);
 // A chain of time bases is at most this deep, the time base itself included
 const uint kMaxChainDepth = 10;
 
-// The type of the callbacks that the deferred rate of 5.02 arms: at time, at interrupt time and deferred
+// The type of the callbacks that the deferred rate of 5.02 arms: at time, at interrupt time and
+// deferred
 const uint16 kDeferredRateType = 0xC001;
 
-// The time scale of the moment at which a deferred rate takes effect, as the latency time base counts it
+// The time scale of the moment at which a deferred rate takes effect, as the latency time base
+// counts it
 const TimeScale kDeferredRateScale = 100000;
 
 // The deepest turns of a loop inside one another that are followed
 const int kMaxFoldDepth = 32;
 
-// The most timers that one poll fires: a callback that arms itself at a time that has passed would go on for ever
+// The most timers that one poll fires: a callback that arms itself at a time that has passed would
+// go on for ever
 const uint kMaxTimerRounds = 100000;
 
 int64 wrapAdd(int64 a, int64 b) {
@@ -64,8 +67,9 @@ int64 wrapNeg(int64 a) {
 	return (int64)((uint64)0 - (uint64)a);
 }
 
-// The wide arithmetic of QuickTime: 64 bit numbers as a high and a low word, divided and scaled in 32 bit words as the
-// original does. Its rounding at the ends of the range is part of its answers, so it is kept.
+// The wide arithmetic of QuickTime: 64 bit numbers as a high and a low word, divided and scaled in
+// 32 bit words as the original does. Its rounding at the ends of the range is part of its answers,
+// so it is kept.
 struct Wide {
 	int32 hi;
 	uint32 lo;
@@ -102,7 +106,8 @@ Wide wideMultiply(int32 a, int32 b) {
 	return toWide((int64)a * b);
 }
 
-// Shift to the right by count bits and round to the nearest, half up; a count of 0 or less shifts to the left
+// Shift to the right by count bits and round to the nearest, half up; a count of 0 or less shifts
+// to the left
 void wideShiftRounded(Wide &wide, int16 count) {
 	const int32 high = wide.hi;
 	const uint32 low = wide.lo;
@@ -154,8 +159,9 @@ void wideShiftRounded(Wide &wide, int16 count) {
 	}
 }
 
-// numerator / denominator: rounded to the nearest, or with the remainder when one is asked for. A quotient that does
-// not fit in 31 bits is the largest (or smallest) number, and the remainder then 0x80000000.
+// numerator / denominator: rounded to the nearest, or with the remainder when one is asked for. A
+// quotient that does not fit in 31 bits is the largest (or smallest) number, and the remainder then
+// 0x80000000.
 int32 compDivide(const Wide &numerator, int32 denominator, int32 *remainder) {
 	uint32 high = (uint32)numerator.hi;
 	uint32 low = numerator.lo;
@@ -241,9 +247,9 @@ int32 unsignedMulDivide(uint32 multiplicand, uint32 multiplier, uint32 divisor) 
 	return 0x7FFFFFFF;
 }
 
-// The product of a wide number and a 32 bit factor, divided by a 32 bit divisor in two steps: the high part of the
-// product first, then the low part with what was left. Without round the quotient is cut and the remainder given; with
-// it the division rounds to the nearest.
+// The product of a wide number and a 32 bit factor, divided by a 32 bit divisor in two steps: the
+// high part of the product first, then the low part with what was left. Without round the quotient
+// is cut and the remainder given; with it the division rounds to the nearest.
 void wideProductDivide(Wide &value, int32 multiplier, int32 divisor, bool round, int32 *remainder) {
 	Wide high = wideMultiply(value.hi, multiplier);
 	Wide low = wideMultiply((int32)value.lo, multiplier);
@@ -261,12 +267,13 @@ void wideProductDivide(Wide &value, int32 multiplier, int32 divisor, bool round,
 	uint32 probe = ((int32)low.lo < 0 ? 1u : 0u) + (uint32)low.hi;
 	probe += probe;
 	if (probe >= (uint32)divisor) {
-		// The rest does not fit one division: half of it is divided, and the part that this leaves is added
+		// The rest does not fit one division: half of it is divided, and the part that this leaves
+		// is added
 		const uint32 oddBit = low.lo & 1u;
 		wideShiftRounded(low, 1);
 		int32 halfRemainder = 0;
 		const int32 halfQuotient = compDivide(low, divisor, &halfRemainder);
-		value.lo = (uint32)(halfQuotient + halfQuotient);
+		value.lo = (uint32)halfQuotient + (uint32)halfQuotient;
 		const uint32 combined = oddBit + (uint32)halfRemainder * 2u;
 		if (round) {
 			carry.lo = combined;
@@ -382,9 +389,7 @@ int64 mulDivTimeValue(int64 value, Fixed rate) {
 		return 0;
 
 	const Wide wide = toWide(value);
-	int32 high = wide.hi;
-	if ((int32)wide.lo < 0)
-		high++;
+	const int32 high = (int32)((uint32)wide.hi + ((int32)wide.lo < 0 ? 1u : 0u));
 
 	Wide result = wideMultiply((int32)wide.lo, rate);
 	wideShiftRounded(result, 16);
@@ -538,10 +543,11 @@ void CallBack::refreshBounds(bool start, bool stop) {
 		_stopTime = _timeBase->_stopTime;
 }
 
-// The delay of the timer of a callback in microseconds: the distance of the time from the target divided by the rate. The
-// original counts it in microseconds when they fit in 31 bits and in milliseconds beyond. The delay is rounded the way that
-// the arithmetic of the time bases rounds, so a timer can go off a microsecond before or after the exact moment, and the
-// procedure sees the time base a little off its target.
+// The delay of the timer of a callback in microseconds: the distance of the time from the target
+// divided by the rate. The original counts it in microseconds when they fit in 31 bits and in
+// milliseconds beyond. The delay is rounded the way that the arithmetic of the time bases rounds,
+// so a timer can go off a microsecond before or after the exact moment, and the procedure sees the
+// time base a little off its target.
 int64 CallBack::timerDelay(int64 current, Fixed rate) const {
 	int64 value = wideScale(wrapSub(current, _target), 0x10000, rate);
 	value = convertTimeScale(value, _timeBase->_timeScale, kClockTimeScale);
@@ -555,10 +561,11 @@ int64 CallBack::timerDelay(int64 current, Fixed rate) const {
 	return milliseconds < 0 ? -(int64)milliseconds : (int64)milliseconds * 1000;
 }
 
-// A callback that waits for a time is a timer: the moment of the clock at which the time base reaches the target. A poll
-// fires the timers that the clock has passed. Nothing is set when the rate is 0, when the target is behind the time in the
-// direction of play, or when the trigger does not ask for that direction. A target that has passed already in the direction
-// that the trigger asks for goes off at once: at the time of the clock that the callback was armed.
+// A callback that waits for a time is a timer: the moment of the clock at which the time base
+// reaches the target. A poll fires the timers that the clock has passed. Nothing is set when the
+// rate is 0, when the target is behind the time in the direction of play, or when the trigger does
+// not ask for that direction. A target that has passed already in the direction that the trigger
+// asks for goes off at once: at the time of the clock that the callback was armed.
 void CallBack::schedule() {
 	_timer = false;
 	if (!_clockArmed)
@@ -659,8 +666,8 @@ void CallBack::boundsChanged(bool start, bool stop) {
 	schedule();
 }
 
-// The rate callback fires when the rate that the time base has now compares to the rate that the callback was armed with
-// the way the trigger says
+// The rate callback fires when the rate that the time base has now compares to the rate that the
+// callback was armed with the way the trigger says
 void CallBack::evaluateRate() {
 	if (!_clockArmed)
 		return;
@@ -697,8 +704,8 @@ void CallBack::evaluateRate() {
 		execute();
 }
 
-// A callback of the interrupt type runs its procedure now, unless its time base is being updated; any other waits
-// in the queue of the set for the next dispatch
+// A callback of the interrupt type runs its procedure now, unless its time base is being updated;
+// any other waits in the queue of the set for the next dispatch
 void CallBack::execute() {
 	if (!_armed)
 		return;
@@ -714,8 +721,9 @@ void CallBack::execute() {
 	_proc(this, _refCon);
 }
 
-// The procedure of a callback that waits for the disposal of its time base runs now, whatever its type says. The original
-// queues one that is not of the interrupt type, and then waits for ever for the queue to be emptied.
+// The procedure of a callback that waits for the disposal of its time base runs now, whatever its
+// type says. The original queues one that is not of the interrupt type, and then waits for ever for
+// the queue to be emptied.
 void CallBack::runAtDispose() {
 	CallBackProc proc = _proc;
 	void *refCon = _refCon;
@@ -770,8 +778,8 @@ bool TimeBase::readRootClock(int64 &microseconds) const {
 	return true;
 }
 
-// What the master says: the time of its time base (the one it hands out, or the unpinned one when the release chains
-// them), or the reading of the clock. Reading a time base refreshes it.
+// What the master says: the time of its time base (the one it hands out, or the unpinned one when
+// the release chains them), or the reading of the clock. Reading a time base refreshes it.
 bool TimeBase::readMaster(Reading &reading, bool unpinned) {
 	if (!_master) {
 		ClockTime time;
@@ -796,8 +804,9 @@ bool TimeBase::readMaster(Reading &reading, bool unpinned) {
 	return true;
 }
 
-// The time of the time base at the clock of now: the master's time times the rate plus the anchor, cut by the range or
-// folded into it by the loop flags. Nothing is changed here; applyFold() makes what a fold needs.
+// The time of the time base at the clock of now: the master's time times the rate plus the anchor,
+// cut by the range or folded into it by the loop flags. Nothing is changed here; applyFold() makes
+// what a fold needs.
 bool TimeBase::evaluate(Evaluation &evaluation, bool unpinned) {
 	Reading master;
 	if (!readMaster(master, unpinned))
@@ -853,8 +862,8 @@ bool TimeBase::evaluate(Evaluation &evaluation, bool unpinned) {
 	return true;
 }
 
-// The loop moved the time: the anchor follows, the callbacks are told that the time jumped, and a palindrome turns
-// the rate around. 5.02 turns the rate first.
+// The loop moved the time: the anchor follows, the callbacks are told that the time jumped, and a
+// palindrome turns the rate around. 5.02 turns the rate first.
 void TimeBase::applyFold(const Evaluation &evaluation) {
 	if (_set.version() >= kVersion5_02 && evaluation.reflected) {
 		_rate = (Fixed)((uint32)0 - (uint32)_rate);
@@ -887,10 +896,11 @@ int16 TimeBase::refresh(TimeRecord *unpinned) {
 	_timeScale = evaluation.scale;
 	_masterAnchor = evaluation.masterValue;
 
-	// Turning the time around reads the time base again, and a read can find it out of its range once more (the master that
-	// it follows hands out another time then), so the turns go inside one another. A palindrome that is turned exactly at
-	// its end finds itself out of range every time, which the original follows until it runs out of stack: here the turns
-	// stop at a depth, and the time is where the last one put it.
+	// Turning the time around reads the time base again, and a read can find it out of its range
+	// once more (the master that it follows hands out another time then), so the turns go inside
+	// one another. A palindrome that is turned exactly at its end finds itself out of range every
+	// time, which the original follows until it runs out of stack: here the turns stop at a depth,
+	// and the time is where the last one put it.
 	if (evaluation.folded && !_foldLimit) {
 		if (_foldDepth >= kMaxFoldDepth) {
 			_foldLimit = true;
@@ -916,7 +926,8 @@ void TimeBase::anchorAt(int64 masterValue, int64 current) {
 	_localAnchor = wrapSub(current, mulDivTimeValue(masterValue, _rate));
 }
 
-// Make `current` the time now: the anchor is worked out from the master's time, and every callback is told
+// Make `current` the time now: the anchor is worked out from the master's time, and every callback
+// is told
 void TimeBase::setAnchor(int64 current) {
 	adjustUpdateDepth(1);
 
@@ -958,9 +969,10 @@ TimeValue TimeBase::buildRecord(int64 value, TimeScale scale, TimeRecord *record
 	return clampTime(value);
 }
 
-// The time of the time base now. One that stands still (its own rate is 0) is read once and then answers the same until
-// something that can change it clears the answer: the time it is in does not depend on its master, so the master is not read
-// again, which would turn the master's loop one more time.
+// The time of the time base now. One that stands still (its own rate is 0) is read once and then
+// answers the same until something that can change it clears the answer: the time it is in does not
+// depend on its master, so the master is not read again, which would turn the master's loop one
+// more time.
 int64 TimeBase::readTime() {
 	if (_cacheValid && _rate == 0)
 		return _cacheRoot;
@@ -1018,7 +1030,8 @@ void TimeBase::setTime(const TimeRecord &record) {
 	}
 }
 
-// The chain of masters from a time base up: how deep it is, and the clock component of the time base at its end
+// The chain of masters from a time base up: how deep it is, and the clock component of the time
+// base at its end
 TimeBase::ChainEnd TimeBase::chainEnd() const {
 	ChainEnd end;
 	const TimeBase *root = this;
@@ -1031,8 +1044,8 @@ TimeBase::ChainEnd TimeBase::chainEnd() const {
 	return end;
 }
 
-// The rate and the offset that take a time of the master `depth` levels up to the time of this time base:
-// time = rate * master time + offset
+// The rate and the offset that take a time of the master `depth` levels up to the time of this time
+// base: time = rate * master time + offset
 void TimeBase::accumulateChain(uint depth, Fixed &rate, int64 &offset) const {
 	offset = 0;
 	rate = 0x10000;
@@ -1154,7 +1167,8 @@ void TimeBase::setRate(Fixed rate) {
 	}
 }
 
-// The rate changes now, without the offset time bases of 5.02: the time is read first so that it does not jump
+// The rate changes now, without the offset time bases of 5.02: the time is read first so that it
+// does not jump
 void TimeBase::setRateNow(Fixed rate) {
 	if (rate == _rate)
 		return;
@@ -1229,7 +1243,8 @@ void TimeBase::setStopTime(const TimeRecord &record) {
 		TimeBase *offset = _offsets[i];
 		TimeRecord stop = record;
 		if (offset->_offsetValue < 0) {
-			// The stop time of the master is the stop time of the offset time base seen from its own clock
+			// The stop time of the master is the stop time of the offset time base seen from its
+			// own clock
 			stop.value = wrapAdd(stop.value, convertTimeScale(wrapNeg(offset->_offsetValue), offset->_offsetScale, stop.scale));
 		}
 
@@ -1252,7 +1267,8 @@ void TimeBase::setFlags(uint16 flags) {
 int16 TimeBase::status(TimeRecord *unpinned) {
 	int16 result = refresh(unpinned);
 
-	// A time base that waits for its deferred rate has not reached its stop time until the rate it will run at gets there
+	// A time base that waits for its deferred rate has not reached its stop time until the rate it
+	// will run at gets there
 	if (_set.version() >= kVersion5_02 && (result & kTimeBaseAfterStopTime) && _deferredRatePending) {
 		ClockTime now;
 		if (readClock(now)) {
@@ -1274,8 +1290,9 @@ const TimeBase *TimeBase::clockOwner() const {
 	return nullptr;
 }
 
-// The master changed: the scale is the one of the clock at the end of the chain, the range follows it, and the anchor is
-// chosen so that the time of the master at `slaveZero` is the time 0 of this time base
+// The master changed: the scale is the one of the clock at the end of the chain, the range follows
+// it, and the anchor is chosen so that the time of the master at `slaveZero` is the time 0 of this
+// time base
 void TimeBase::rebase(const TimeRecord *slaveZero) {
 	_cacheValid = false;
 	const TimeScale oldScale = _timeScale;
@@ -1333,7 +1350,8 @@ void TimeBase::setMasterTimeBase(TimeBase *master, const TimeRecord *slaveZero) 
 	if (!master)
 		return;
 
-	// The new master may not be this time base or follow it, and the chain may not get deeper than ten
+	// The new master may not be this time base or follow it, and the chain may not get deeper than
+	// ten
 	int depth = kMaxChainDepth;
 	const TimeBase *cursor = master;
 	while (cursor != this) {
@@ -1473,8 +1491,8 @@ void TimeBase::notifyCallBacksBounds(bool start, bool stop) {
 	}
 }
 
-// The callbacks of the time base and of the ones that follow it are told that the rate changed: the callbacks that
-// fire wait in the queue until the update is over
+// The callbacks of the time base and of the ones that follow it are told that the rate changed: the
+// callbacks that fire wait in the queue until the update is over
 void TimeBase::notifyRateChanged() {
 	_cacheValid = false;
 	_updateDepth++;
@@ -1531,7 +1549,8 @@ void TimeBase::refreshHierarchyAndDispatch() {
 	_set.dispatchPending(1);
 }
 
-// A master that changes takes the armed callbacks off the clock; they are armed again once it is in place
+// A master that changes takes the armed callbacks off the clock; they are armed again once it is in
+// place
 void TimeBase::detachCallBacks() {
 	for (uint i = 0; i < _callbacks.size(); i++) {
 		CallBack *callback = _callbacks[i];
@@ -1571,8 +1590,8 @@ void TimeBase::reattachHierarchyCallBacks() {
 		children[i]->reattachHierarchyCallBacks();
 }
 
-// The timed callbacks that have come due at the clock of now. How late each one is (microseconds of the clock) says in
-// which order their timers went off.
+// The timed callbacks that have come due at the clock of now. How late each one is (microseconds of
+// the clock) says in which order their timers went off.
 void TimeBase::collectDue(Common::Array<Due> &due) {
 	bool timed = false;
 	for (uint i = 0; i < _callbacks.size(); i++)
@@ -1599,8 +1618,8 @@ void TimeBase::poll() {
 	_set.runTimers(this);
 }
 
-// DisposeTimeBase: the time bases that follow this one are left without a master, the callbacks go, and in 4.1.2
-// the ones that wait for this moment run first
+// DisposeTimeBase: the time bases that follow this one are left without a master, the callbacks go,
+// and in 4.1.2 the ones that wait for this moment run first
 void TimeBase::dispose() {
 	while (!_children.empty())
 		_children[0]->detachFromMaster();
@@ -1679,7 +1698,8 @@ ComponentResult TimeBase::setOffsetTimeBase(TimeBase *master, const TimeRecord &
 	if (master) {
 		_offsetMaster = master;
 		if (!master->_latency) {
-			// The latency time base runs on its own clock at +1 or -1 and tells when the offsets are over
+			// The latency time base runs on its own clock at +1 or -1 and tells when the offsets
+			// are over
 			TimeBase *latency = _set.create();
 			if (!latency)
 				return kMemFullErr;
@@ -1739,8 +1759,8 @@ TimeBase *TimeBase::smallestOffsetTimeBase() {
 	return smallest;
 }
 
-// A time base whose offset is larger than the one of the latency time base waits for the latency time base to
-// pass the difference and takes the rate then
+// A time base whose offset is larger than the one of the latency time base waits for the latency
+// time base to pass the difference and takes the rate then
 void TimeBase::deferRate(TimeBase *latency, TimeBase *target, int64 offset, TimeScale offsetScale, Fixed rate) {
 	const int64 difference = wrapSub(convertTimeScale(offset, offsetScale, latency->_offsetScale), latency->_offsetValue);
 	if (difference == 0)
@@ -1934,9 +1954,10 @@ void TimeBaseSet::masterChanged(TimeBase &timeBase) {
 		_observer->masterChanged(timeBase);
 }
 
-// The callbacks of the class 0 go at the start of a task, the ones that the update of a time base held back (the
-// interrupt class) right after it, and the deferred ones from the timer that the update asked for. Only the callbacks
-// that waited when the dispatch started run in it; what its procedures queue goes to the next one.
+// The callbacks of the class 0 go at the start of a task, the ones that the update of a time base
+// held back (the interrupt class) right after it, and the deferred ones from the timer that the
+// update asked for. Only the callbacks that waited when the dispatch started run in it; what its
+// procedures queue goes to the next one.
 void TimeBaseSet::dispatchPending(uint8 dispatchClass) {
 	uint16 wanted = 0;
 	if (dispatchClass & 1)
@@ -1982,8 +2003,9 @@ void TimeBaseSet::dispatchPending(uint8 dispatchClass) {
 	emptyGraveyard();
 }
 
-// Timers go off in the order of their due times, whatever the time base, and in the order in which they were set when two
-// are due together. A callback that a procedure arms again can be due at once: the search starts over after every timer.
+// Timers go off in the order of their due times, whatever the time base, and in the order in which
+// they were set when two are due together. A callback that a procedure arms again can be due at
+// once: the search starts over after every timer.
 void TimeBaseSet::runTimers(TimeBase *only) {
 	_busy++;
 	for (uint round = 0; round < kMaxTimerRounds; round++) {

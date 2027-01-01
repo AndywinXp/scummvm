@@ -74,9 +74,11 @@ public:
 	void test_the_release_of_the_runtime_drives_the_registration_rules() {
 		QUICKTIME_COMPONENT_TEST_SCOPE;
 		for (uint r = 0; r < kTestedReleases; ++r) {
+			// the components outlive the runtime: it closes the instances that are still open when
+			// it goes
+			RecordingComponent first, second;
 			ManagerRuntime owner(kTestedVersions[r]);
 			Runtime &runtime = owner;
-			RecordingComponent first, second;
 			ComponentDescription description(tag("dcmp"), tag("cvid"), tag("appl"));
 
 			ComponentID a = runtime.components().registerComponent(description, ComponentInfo(), &first);
@@ -89,9 +91,11 @@ public:
 	void test_the_manager_is_the_flavour_of_the_engine() {
 		QUICKTIME_COMPONENT_TEST_SCOPE;
 		for (uint r = 0; r < kTestedReleases; ++r) {
+			// the components outlive the runtime: it closes the instances that are still open when
+			// it goes
+			RecordingComponent top, base;
 			ManagerRuntime owner(kTestedVersions[r]);
 			Runtime &runtime = owner;
-			RecordingComponent top, base;
 			ComponentInstance *topInstance = runtime.components().open(runtime.components().registerComponent(
 				ComponentDescription(tag("play"), tag("std "), tag("appl")), ComponentInfo(), &top));
 			ComponentInstance *baseInstance = runtime.components().open(runtime.components().registerComponent(

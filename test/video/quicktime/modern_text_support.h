@@ -59,8 +59,9 @@ public:
 };
 
 /**
- * A font of squares for the tests that need to know where the characters are: every character is 6 wide and 10 high (the large size, from 18
- * points, 8 by 14), and a letter is a solid block of 5 by 8 with the baseline at 8 (11 for the large one). A space draws nothing.
+ * A font of squares for the tests that need to know where the characters are: every character is 6
+ * wide and 10 high (the large size, from 18 points, 8 by 14), and a letter is a solid block of 5 by
+ * 8 with the baseline at 8 (11 for the large one). A space draws nothing.
  */
 class BlockFont : public Graphics::Font {
 public:
@@ -83,7 +84,7 @@ public:
 					if (dst->format.bytesPerPixel == 1)
 						*(byte *)dst->getBasePtr(px, py) = (byte)color;
 					else
-						*(uint32 *)dst->getBasePtr(px, py) = color;
+						memcpy(dst->getBasePtr(px, py), &color, sizeof(color));
 				}
 			}
 		}
@@ -279,8 +280,8 @@ struct SampleSpec {
 };
 
 /**
- * What the track of a movie shows the text handler: a release, the compositor, the tables over a file of the samples that a test
- * lists, the edits and the settings that the movie keeps.
+ * What the track of a movie shows the text handler: a release, the compositor, the tables over a
+ * file of the samples that a test lists, the edits and the settings that the movie keeps.
  */
 class TextHost : public QuickTimeModern::MediaHost {
 public:
@@ -452,8 +453,9 @@ public:
 };
 
 /**
- * A text handler over a host of a release, that a test drives with tasks of the movie time. The handler is active and its movie is stopped (the
- * rate is 0) until a test plays it; a task of a stopped movie draws only when it is forced, as the movie forces it after a seek.
+ * A text handler over a host of a release, that a test drives with tasks of the movie time. The
+ * handler is active and its movie is stopped (the rate is 0) until a test plays it; a task of a
+ * stopped movie draws only when it is forced, as the movie forces it after a seek.
  */
 struct HandlerRig {
 	TextHost host;

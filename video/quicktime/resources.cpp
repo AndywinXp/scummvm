@@ -52,18 +52,18 @@ struct ResourcePack::Index {
 
 	bool parse();
 	const Entry *find(Version version, const char *module, Kind kind, uint16 id) const;
-	static Common::String key(Version version, const char *module, Kind kind, uint16 id);
+	static Common::String key(int release, const char *module, Kind kind, uint16 id);
 
 	// The bytes of a block. A compressed block is expanded into `storage`.
 	bool readBlock(const Entry &entry, Common::Array<byte> &storage, const byte *&data, uint32 &size) const;
 };
 
-Common::String ResourcePack::Index::key(Version version, const char *module, Kind kind, uint16 id) {
-	return Common::String::format("%d/%s/%d/%d", (int)version, module, (int)kind, (int)id);
+Common::String ResourcePack::Index::key(int release, const char *module, Kind kind, uint16 id) {
+	return Common::String::format("%d/%s/%d/%d", release, module, (int)kind, (int)id);
 }
 
 const ResourcePack::Index::Entry *ResourcePack::Index::find(Version version, const char *module, Kind kind, uint16 id) const {
-	Common::HashMap<Common::String, Entry>::const_iterator it = entries.find(key(version, module, kind, id));
+	Common::HashMap<Common::String, Entry>::const_iterator it = entries.find(key((int)version, module, kind, id));
 	return it == entries.end() ? 0 : &it->_value;
 }
 
@@ -125,7 +125,7 @@ bool ResourcePack::Index::parse() {
 			return false;
 		}
 
-		keys.push_back(key((Version)release, module, (Kind)kind, id));
+		keys.push_back(key((int)release, module, (Kind)kind, id));
 		found.push_back(entry);
 	}
 

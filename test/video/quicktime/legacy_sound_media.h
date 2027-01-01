@@ -397,7 +397,7 @@ public:
 		int16 samples[16];
 		TS_ASSERT_EQUALS(stream->readBuffer(samples, 16), 16);
 		for (int i = 0; i < 16; i++)
-			TS_ASSERT_EQUALS(samples[i], (int16)(((i % 256) - 128) << 8));
+			TS_ASSERT_EQUALS(samples[i], (int16)(((i % 256) - 128) * 256));
 
 		Rig wide(QuickTime::kVersion2_12, mono16(11025));
 		wide.movie->start();

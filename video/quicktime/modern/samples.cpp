@@ -34,7 +34,8 @@ namespace {
 // The data handlers name offsets and sizes with 32 bit numbers
 const uint64 kLargestOffset = 0x7FFFFFFF;
 
-// When a data handler does not know the size of its data, a read still may not ask for more than this
+// When a data handler does not know the size of its data, a read still may not ask for more than
+// this
 const uint64 kLargestUnboundedRead = 256 * 1024 * 1024;
 
 } // End of anonymous namespace
@@ -72,7 +73,8 @@ bool SampleSource::sampleAtTime(TimeValue mediaTime, uint32 &sample, TimeValue *
 	if (mediaTime < 0 || (uint64)mediaTime >= _timedDuration)
 		return false;
 
-	// The last run that starts at or before the time: the runs that are empty start where the next one does
+	// The last run that starts at or before the time: the runs that are empty start where the next
+	// one does
 	uint low = 0;
 	uint high = _runs.size();
 	while (high - low > 1) {
@@ -177,6 +179,16 @@ ComponentResult SampleSource::read(uint32 sample, Common::Array<byte> &bytes) {
 	}
 
 	return readBytes(sample, where.offset, where.size, bytes);
+}
+
+ComponentResult SampleSource::readChunkBytes(uint32 chunk, uint32 offset, uint32 size, Common::Array<byte> &bytes) {
+	bytes.clear();
+
+	ChunkInfo info;
+	if (!_media.samples.chunk(chunk, info))
+		return kInvalidChunkNum;
+
+	return readBytes(info.firstSample, info.offset + offset, size, bytes);
 }
 
 ComponentResult SampleSource::readRun(uint32 first, uint32 count, Common::Array<byte> &bytes, uint32 &read) {

@@ -97,7 +97,7 @@ class QuickTimeModernMediaTestSuite : public CxxTest::TestSuite {
 	static QuickTime::Matrix translation(int h, int v) {
 		QuickTime::Matrix matrix;
 		QuickTime::matrixIdentity(matrix);
-		QuickTime::matrixTranslate(matrix, h << 16, v << 16);
+		QuickTime::matrixTranslate(matrix, h * 65536, v * 65536);
 		return matrix;
 	}
 

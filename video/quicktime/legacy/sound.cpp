@@ -59,7 +59,7 @@ int SoundStream::readBuffer(int16 *buffer, const int numSamples) {
 		const int samples = (int)(_media.readOutput(chunk, wanted * bytesPerSample) / bytesPerSample);
 
 		for (int i = 0; i < samples; i++)
-			buffer[done + i] = bytesPerSample == 2 ? (int16)READ_LE_UINT16(chunk + 2 * i) : (int16)((chunk[i] - 128) << 8);
+			buffer[done + i] = bytesPerSample == 2 ? (int16)READ_LE_UINT16(chunk + 2 * i) : (int16)((chunk[i] - 128) * 256);
 
 		done += samples;
 		if (samples < wanted)

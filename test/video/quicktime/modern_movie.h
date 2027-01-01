@@ -121,8 +121,9 @@ public:
 		TS_ASSERT_EQUALS(movie->getCurrentTime(), 0);
 		TS_ASSERT_EQUALS(movie->box(), Common::Rect(0, 0, 64, 48));
 
-		// the volume of the movie times the one of the track over 255, the size as a fixed number, the segment of the whole movie
-		TS_ASSERT_EQUALS(rig.env.log.text(), initLine(1, "600/600 1200/1200/1200 rate=0 volume=257 64x48 at 0,0") + ", t1.setActiveSegment(0, 1200)");
+		// the sound volume of the movie (full in QuickTime 3.0, whatever the header says) times the one of the track over 255, the size as a
+		// fixed number, the segment of the whole movie
+		TS_ASSERT_EQUALS(rig.env.log.text(), initLine(1, "600/600 1200/1200/1200 rate=0 volume=256 64x48 at 0,0") + ", t1.setActiveSegment(0, 1200)");
 	}
 
 	void test_a_movie_starts_at_the_current_time_of_its_header() {

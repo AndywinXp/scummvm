@@ -251,6 +251,13 @@ public:
 	int16 volume() const override { return _volume; }
 
 	/**
+	 * The volume that the sound handlers are given: the one of the movie header
+	 * when the release passes it on, full until the first SetMovieVolume when it
+	 * does not.
+	 */
+	int16 soundVolume() const { return _soundVolume; }
+
+	/**
 	 * SetMovieVolume: every sound handler is given the volume of the movie
 	 * times the one of its track divided by 255.
 	 */
@@ -504,6 +511,7 @@ private:
 	LoopPolicy _loop;
 	QuickTime::Matrix _matrix;
 	int16 _volume;
+	int16 _soundVolume;
 	bool _active;
 	uint32 _hints;
 	uint32 _previewState;

@@ -717,10 +717,10 @@ const Region *ModernTrack::displayClip() const {
 }
 
 int16 ModernTrack::effectiveVolume() const {
-	if (_movie.volume() <= 0 || _volume <= 0)
+	if (_movie.soundVolume() <= 0 || _volume <= 0)
 		return 0;
 
-	return (int16)((int32)_movie.volume() * _volume / 255);
+	return (int16)((int32)_movie.soundVolume() * _volume / 255);
 }
 
 void ModernTrack::setError(int32 error) {

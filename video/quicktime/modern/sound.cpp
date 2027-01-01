@@ -22,7 +22,9 @@
 #include "video/quicktime/modern/sound.h"
 
 #include "common/textconsole.h"
+#include "common/util.h"
 
+#include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/modern/errors.h"
 
 namespace QuickTimeModern {
@@ -30,6 +32,58 @@ namespace QuickTimeModern {
 using namespace QuickTime;
 
 namespace {
+
+// The least that the handler keeps queued ahead of the movie, milliseconds
+const int32 kPreferredQueueMillis = 2100;
+
+// The stretch of the sound that a start prepares at once: 2.0625 seconds of movie time at the rate of play (16.16)
+const Fixed kPrimingSeconds = 0x21000;
+
+// A frame rate times a rate, both 16.16, as a 16.16 number (the product is unsigned and may use all 32 bits of the result)
+uint32 fixedMulDivToInt(uint32 a, uint32 b) {
+	return (uint32)(((uint64)a * b) >> 16);
+}
+
+// A quotient rounded to the nearest, halves away from zero; what does not fit in 32 bits is held to the ends
+int32 divideRounded(int64 numerator, int32 divisor) {
+	const bool negative = (numerator < 0) != (divisor < 0);
+	const uint64 magnitude = numerator < 0 ? (uint64)0 - (uint64)numerator : (uint64)numerator;
+	const uint64 step = divisor < 0 ? (uint64)0 - (uint64)(int64)divisor : (uint64)divisor;
+	if (step == 0)
+		return negative ? INT32_MIN : INT32_MAX;
+
+	const uint64 quotient = (magnitude + (step >> 1)) / step;
+	if (quotient >= 0x80000000u)
+		return negative ? INT32_MIN : INT32_MAX;
+
+	return negative ? -(int32)quotient : (int32)quotient;
+}
+
+// a * b / c cut toward zero with a product of 64 bits; a zero divisor gives the largest number
+int32 multiplyDivide(int32 a, int32 b, int32 c) {
+	if (c == 0)
+		return INT32_MAX;
+
+	const int64 quotient = (int64)a * b / c;
+	return (int32)CLIP<int64>(quotient, INT32_MIN, INT32_MAX);
+}
+
+// How the data of a chunk is turned around to play it backward: the original swaps the bytes of a sound that has a byte for a
+// frame, and the 16 bit units of one that has two or four bytes for a frame (so a 16 bit stereo sound has its sides exchanged);
+// it leaves every other layout as it is
+void reverseChunk(Common::Array<byte> &bytes, uint32 frameBytes) {
+	if (frameBytes == 1) {
+		const uint32 count = bytes.size();
+		for (uint32 i = 0; i < count / 2; i++)
+			SWAP(bytes[i], bytes[count - 1 - i]);
+	} else if (frameBytes == 2 || frameBytes == 4) {
+		const uint32 units = bytes.size() / 2;
+		for (uint32 i = 0; i < units / 2; i++) {
+			SWAP(bytes[2 * i], bytes[2 * (units - 1 - i)]);
+			SWAP(bytes[2 * i + 1], bytes[2 * (units - 1 - i) + 1]);
+		}
+	}
+}
 
 class SoundHandlerComponent : public MediaHandlerComponent {
 public:
@@ -45,103 +99,274 @@ private:
 
 } // End of anonymous namespace
 
-SoundOutput::SoundOutput(SoundClockComponent *soundClock) : _clock(soundClock), _rate(22050), _channels(2), _volume(0x100), _balance(0), _framesOut(0) {
-}
-
-SoundOutput::~SoundOutput() {
-}
-
-void SoundOutput::queue(const SoundPiece &piece) {
-	_pieces.push_back(piece);
-}
-
-void SoundOutput::flush() {
-	_pieces.clear();
-	_framesOut = 0;
-}
-
-uint SoundOutput::queuedFrames() const {
-	uint frames = 0;
-	for (uint i = 0; i < _pieces.size(); i++)
-		frames += _pieces[i].frames();
-
-	return frames;
-}
-
-void SoundOutput::setVolume(int16 volume, int16 balance) {
-	_volume = volume;
-	_balance = balance;
-}
-
-int SoundOutput::readBuffer(int16 *buffer, const int numSamples) {
-	// The pieces are not played yet: the stream answers that nothing is there
-	return 0;
-}
-
-MovieAudio::MovieAudio() {
-}
-
-MovieAudio::~MovieAudio() {
-}
-
-void MovieAudio::addSource(SoundOutput *source) {
-	_sources.push_back(source);
-}
-
-void MovieAudio::removeSource(SoundOutput *source) {
-	for (uint i = 0; i < _sources.size(); i++) {
-		if (_sources[i] == source) {
-			_sources.remove_at(i);
-			return;
-		}
-	}
-}
-
-int MovieAudio::readBuffer(int16 *buffer, const int numSamples) {
-	return 0;
-}
-
-int MovieAudio::getRate() const {
-	return _sources.empty() ? 22050 : _sources[0]->getRate();
-}
-
-SoundMediaHandler::SoundMediaHandler(SoundClockComponent *soundClock) : _clock(soundClock), _output(new SoundOutput(soundClock)), _queuedUntil(0),
-		_volume(0x100), _balance(0) {
+SoundMediaHandler::SoundMediaHandler(SoundClockComponent *soundClock) : _clock(soundClock), _output(new SoundOutput(soundClock)), _movieScale(0),
+		_mediaScale(0), _volume(0x100), _balance(0), _rateAbs(0), _lastRate(0), _forward(true), _segmentStart(-1), _segmentEnd(0), _boundsStart(0),
+		_boundsEnd(0), _preferredQueue(0), _lookahead(0), _nextBufferStart(0), _nextBufferEnd(0), _taskTime(0), _requested(-1), _schedulingReady(false),
+		_clockTaken(false), _started(false), _anchor(0), _lastEnd(0), _haveLast(false) {
+	memset(&_cursor, 0, sizeof(_cursor));
+	_cursor.chunk = -1;
+	_cursor.lastSampleEnd = -1;
 }
 
 SoundMediaHandler::~SoundMediaHandler() {
 }
 
-ComponentResult SoundMediaHandler::initialize(MediaHost &host, const MediaInit &init) {
-	return GenericMediaHandler::initialize(host, init);
+// Time
+
+TimeValue SoundMediaHandler::pinnedTime() const {
+	return host().timeBase().getTime(_movieScale);
 }
 
-ComponentResult SoundMediaHandler::setActive(bool active) {
-	if (!active)
-		_output->flush();
-
-	return GenericMediaHandler::setActive(active);
+// The time that the clock gives, before the start and the stop of the time base cut it
+TimeValue SoundMediaHandler::unpinnedTime() const {
+	TimeRecord record;
+	host().timeBase().status(&record);
+	return clampTime(convertTimeScale(record.value, record.scale, _movieScale));
 }
 
-ComponentResult SoundMediaHandler::setRate(Fixed rate) {
+// A time of the movie as the time of the sound: going backward it is counted back from the end of the track
+TimeValue SoundMediaHandler::playTime(TimeValue movieTime) const {
+	return _forward ? movieTime : _segmentEnd - movieTime;
+}
+
+// The movie time that a stretch of the media takes at the rate of the edit being walked
+TimeValue SoundMediaHandler::sampleDeltaToMovie(TimeValue delta) const {
+	const int32 mediaTicks = divideRounded((int64)delta * _movieScale, _mediaScale);
+	return multiplyDivide(mediaTicks, 0x10000, _cursor.editRate ? _cursor.editRate : 0x10000);
+}
+
+// The media time that a stretch of the movie time takes at the rate of the edit being walked
+TimeValue SoundMediaHandler::movieDeltaToMedia(TimeValue delta) const {
+	const int64 mediaTicks = mulDivTimeValue((int64)delta * _mediaScale, _cursor.editRate);
+	return divideRounded(mediaTicks, _movieScale);
+}
+
+// The microseconds that a stretch of movie time takes to play at the rate of play
+int64 SoundMediaHandler::microsOf(TimeValue delta) const {
+	if (_movieScale == 0 || _rateAbs == 0)
+		return 0;
+
+	return (int64)delta * 1000000 * 65536 / ((int64)_movieScale * _rateAbs);
+}
+
+// The part of the track that plays
+
+// The first and the last time of the movie that the track shows media at inside the active segment of the movie
+void SoundMediaHandler::trackSegment(TimeValue &start, TimeValue &end) const {
+	start = -1;
+	end = -1;
+	if (!isInitialized() || !isActive())
+		return;
+
+	const EditMap &edits = host().edits();
+	const TimeValue trackDuration = edits.duration();
+	TimeValue activeStart = 0;
+	TimeValue activeEnd = trackDuration;
+	host().activeSegment(activeStart, activeEnd);
+	if (activeStart < 0) {
+		activeStart = 0;
+		activeEnd = trackDuration;
+	}
+
+	if (activeEnd > trackDuration)
+		activeEnd = trackDuration;
+
+	if (activeEnd < activeStart)
+		return;
+
+	TimeValue editStart = 0;
+	for (uint i = 0; i < edits.count(); i++) {
+		const Edit &edit = edits.edit(i);
+		TimeValue editDuration = edit.duration;
+		if (editStart >= activeEnd)
+			break;
+
+		if (!edit.isEmpty() && !(start < 0 && editStart + editDuration <= activeStart)) {
+			if (start < 0) {
+				if (editStart < activeStart) {
+					editDuration = editStart + editDuration - activeStart;
+					editStart = activeStart;
+				}
+
+				start = editStart;
+			}
+
+			end = editDuration + editStart;
+			if (end >= activeEnd) {
+				end = activeEnd;
+				break;
+			}
+		}
+
+		editStart += editDuration;
+	}
+}
+
+// Whether an edit that shows media starts or goes on inside a stretch of the movie time
+bool SoundMediaHandler::hasPlayableEdit(TimeValue time, TimeValue duration) const {
+	const EditMap &edits = host().edits();
+	TimeValue endTime = (TimeValue)((uint32)time + (uint32)duration);
+
+	TimeValue activeStart = 0;
+	TimeValue activeEnd = 0;
+	host().activeSegment(activeStart, activeEnd);
+	if (activeStart >= 0) {
+		if (time < activeStart)
+			time = activeStart;
+
+		if (endTime > activeEnd)
+			endTime = activeEnd;
+	}
+
+	const TimeValue trackDuration = edits.duration();
+	if (time == trackDuration) {
+		if (host().movieDuration() != time)
+			return false;
+	} else if (!(time < trackDuration)) {
+		return false;
+	}
+
+	if (endTime >= trackDuration) {
+		if (endTime == time)
+			time = trackDuration - 1;
+
+		endTime = trackDuration - 1;
+	}
+
+	if (endTime != time)
+		endTime--;
+
+	const int first = edits.editIndexAt(time);
+	const int last = edits.editIndexAt(endTime);
+	if (first < 0 || last < 0)
+		return false;
+
+	for (int i = first; i <= last; i++) {
+		if (!edits.edit(i).isEmpty())
+			return true;
+	}
+
+	return false;
+}
+
+void SoundMediaHandler::recomputeBounds() {
+	if (_forward) {
+		_boundsStart = _segmentStart - _lookahead;
+		_boundsEnd = _segmentEnd;
+	} else {
+		_boundsStart = _segmentStart;
+		_boundsEnd = _segmentEnd + _lookahead;
+	}
+}
+
+// What plays of the track changed: what was prepared goes when the part that plays starts elsewhere or got shorter
+void SoundMediaHandler::refreshSegment() {
+	TimeValue start, end;
+	trackSegment(start, end);
+
+	TimeValue duration = start < 0 ? 0 : end - start;
+	if (duration)
+		duration += start;
+	else
+		start = -1;
+
+	if (_segmentStart != start || _segmentEnd > duration)
+		flushAll();
+
+	_segmentStart = start;
+	_segmentEnd = duration;
+	recomputeBounds();
+
+	if (_segmentStart < 0)
+		flushAll();
+}
+
+// Drop what was prepared and what the output holds, and start the walk of the edits again
+void SoundMediaHandler::flushAll() {
 	_output->flush();
-	_queuedUntil = 0;
-	return GenericMediaHandler::setRate(rate);
+	_plan.clear();
+	_started = false;
+	_haveLast = false;
+	_nextBufferStart = isInitialized() ? host().edits().duration() : 0;
+	_nextBufferEnd = 0;
+	_cursor.editIndex = 0;
+	restartDecoders();
 }
 
-ComponentResult SoundMediaHandler::preroll(TimeValue movieTime, Fixed rate) {
+void SoundMediaHandler::restartDecoders() {
+	for (uint i = 0; i < _decoders.size(); i++)
+		_decoders[i].decoder.restart();
+}
+
+SoundDecoder *SoundMediaHandler::decoderFor(uint32 descriptionId, const SoundLayout &layout) {
+	for (uint i = 0; i < _decoders.size(); i++) {
+		if (_decoders[i].id == descriptionId)
+			return &_decoders[i].decoder;
+	}
+
+	_decoders.push_back(DecoderSlot(descriptionId, layout, host().version() >= kVersion4_12 ? 1024 : 704));
+	return &_decoders.back().decoder;
+}
+
+// The calls of the movie
+
+ComponentResult SoundMediaHandler::initialize(MediaHost &host, const MediaInit &init) {
+	const ComponentResult error = GenericMediaHandler::initialize(host, init);
+	if (error != kNoErr)
+		return error;
+
+	// The sound is prepared at every task, whatever the time of the media is
+	setCapabilities(kHandlerNoScheduler, kHandlerNoScheduler);
+
+	_output->setOutputRate(host.version() >= kVersion4_12 ? 44100 : 22050);
+	_output->setFilteredConversion(host.version() >= kVersion4_12);
+
+	_movieScale = init.movieTimeScale;
+	_mediaScale = init.mediaTimeScale;
+	_volume = init.volume;
+	_balance = host.balance();
+	_forward = init.effectiveRate >= 0;
+	_rateAbs = _forward ? init.effectiveRate : -init.effectiveRate;
+	_preferredQueue = clampTime(convertTimeScale(kPreferredQueueMillis, 1000, _movieScale));
+	_lookahead = _preferredQueue;
+	_output->setVolume(_volume, _balance);
+	flushAll();
 	return kNoErr;
 }
 
-void SoundMediaHandler::timeJumped() {
-	_output->flush();
-	_queuedUntil = 0;
-	GenericMediaHandler::timeJumped();
+ComponentResult SoundMediaHandler::setActive(bool active) {
+	const ComponentResult error = GenericMediaHandler::setActive(active);
+	if (!active)
+		flushAll();
+
+	refreshSegment();
+	return error;
+}
+
+void SoundMediaHandler::setActiveSegment(TimeValue start, TimeValue end) {
+	GenericMediaHandler::setActiveSegment(start, end);
+	if (isInitialized())
+		refreshSegment();
+}
+
+void SoundMediaHandler::trackEdited() {
+	GenericMediaHandler::trackEdited();
+	if (!isInitialized())
+		return;
+
+	_cursor.lastSampleEnd = -1;
+	refreshSegment();
+	flushAll();
 }
 
 void SoundMediaHandler::setVolume(int16 volume) {
+	const int16 before = _volume;
 	_volume = volume;
 	_output->setVolume(_volume, _balance);
+
+	// A volume of 0 or less prepares nothing: what was prepared goes
+	if (volume <= 0 && before > 0)
+		flushAll();
 }
 
 void SoundMediaHandler::setBalance(int16 balance) {
@@ -149,16 +374,81 @@ void SoundMediaHandler::setBalance(int16 balance) {
 	_output->setVolume(_volume, _balance);
 }
 
-void SoundMediaHandler::trackEdited() {
-	_output->flush();
-	_queuedUntil = 0;
-	GenericMediaHandler::trackEdited();
+ComponentResult SoundMediaHandler::preroll(TimeValue movieTime, Fixed rate) {
+	const ComponentResult error = startAtMediaTime(movieTime, rate);
+
+	// From 4.1.2 the movie takes the clock of the sound after the first preparation, and a change of the time base closes the channel
+	// of a sound that is not playing: what was prepared is dropped, and the first task of the movie prepares the sound again
+	if (!_clockTaken && host().version() >= kVersion4_12) {
+		const bool prepared = _schedulingReady;
+		flushAll();
+		_schedulingReady = prepared;
+	}
+
+	_clockTaken = true;
+	return error;
 }
 
-ComponentResult SoundMediaHandler::idle(TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) {
-	warning("QuickTimeModern: the sound handler does not prepare sound yet");
-	result = 0;
-	return kNoErr;
+// The movie was set to another time: the sound starts again there when it plays
+void SoundMediaHandler::timeJumped() {
+	GenericMediaHandler::timeJumped();
+	if (!isInitialized())
+		return;
+
+	flushAll();
+	if (_rateAbs)
+		startAtMediaTime(pinnedTime(), _forward ? _rateAbs : -_rateAbs);
+}
+
+ComponentResult SoundMediaHandler::setRate(Fixed rate) {
+	const ComponentResult error = GenericMediaHandler::setRate(rate);
+	if (!isInitialized())
+		return error;
+
+	// 5.02: the same rate again changes nothing
+	if (host().capabilities().has(kCapOffsetTimeBases)) {
+		if (_lastRate == rate)
+			return error;
+
+		_lastRate = rate;
+	}
+
+	const Fixed rateAbs = rate < 0 ? -rate : rate;
+	const bool forward = rate >= 0;
+
+	// A turn of the direction and a stop drop what is queued. Another rate while the sound plays does the same here, where the
+	// original changes the pitch of the sound that plays: the queue is made again at the time of the movie.
+	if (!(_forward == forward && rateAbs) || (_started && _rateAbs != rateAbs))
+		flushAll();
+
+	_forward = forward;
+	recomputeBounds();
+	_lookahead = fixMul(rateAbs ? rateAbs : 0x10000, _preferredQueue);
+
+	// 4.1.2: the sound starts only while the time of the clock is in the range of the segment. The original compares the upper
+	// half of the 64 bit time with the start of the range and the lower half with its end.
+	bool insideSegment = true;
+	if (host().capabilities().has(kCapSoundQueueV4)) {
+		TimeRecord record;
+		host().timeBase().status(&record);
+		const int64 time = convertTimeScale(record.value, record.scale, _movieScale);
+		const int32 high = (int32)(time >> 32);
+		const uint32 low = (uint32)time;
+		insideSegment = high >= _boundsStart && low <= (uint32)_boundsEnd;
+	}
+
+	if (insideSegment && !_rateAbs && rateAbs && !_schedulingReady) {
+		_rateAbs = rateAbs;
+		startAtMediaTime(pinnedTime(), forward ? rateAbs : -rateAbs);
+	}
+
+	_rateAbs = rateAbs;
+	return error;
+}
+
+ComponentResult SoundMediaHandler::task(uint32 flags, TimeValue movieTime, uint32 &result) {
+	_taskTime = movieTime;
+	return GenericMediaHandler::task(flags, movieTime, result);
 }
 
 ComponentID SoundMediaHandler::offeredClock() const {
@@ -166,6 +456,559 @@ ComponentID SoundMediaHandler::offeredClock() const {
 		return 0;
 
 	return host().components().findNext(0, ComponentDescription(kClockComponentType, kClockSound, 0));
+}
+
+ComponentResult SoundMediaHandler::startAtMediaTime(TimeValue mediaTime, Fixed rate) {
+	if (_segmentStart < 0 || _volume <= 0) {
+		flushAll();
+		_requested = -1;
+		return kNoErr;
+	}
+
+	flushAll();
+	_requested = mediaTime;
+	_forward = rate >= 0;
+	if (_requested < _segmentStart)
+		_requested = _segmentStart;
+
+	if (_requested > _segmentEnd)
+		_requested = _segmentEnd;
+
+	const Fixed ticksPerSecond = fixMul(_movieScale, rate);
+	const Fixed signedRate = _forward ? ticksPerSecond : -ticksPerSecond;
+	const TimeValue scheduleDuration = fixMul(signedRate, kPrimingSeconds);
+
+	TimeValue rangeStart = mediaTime;
+	TimeValue rangeEnd;
+	if (rate < 0) {
+		rangeStart = mediaTime - scheduleDuration;
+		if (rangeStart < 0)
+			rangeStart = 0;
+
+		rangeEnd = mediaTime;
+	} else {
+		rangeEnd = scheduleDuration + mediaTime;
+		if (rangeEnd > _segmentEnd)
+			rangeEnd = _segmentEnd;
+	}
+
+	if (hasPlayableEdit(rangeStart, rangeEnd - rangeStart))
+		scheduleSamples(_requested, scheduleDuration);
+	else
+		_requested = -1;
+
+	_schedulingReady = true;
+	return kNoErr;
+}
+
+// The walk of the edits
+
+// The edit that a movie time is in, counted from 1, and what it plays
+bool SoundMediaHandler::findEdit(TimeValue movieTime, int &index, TimeValue &editStart, TimeValue &editDuration, TimeValue &mediaTime, TimeValue &mediaSpan,
+		Fixed &rate) const {
+	const EditMap &edits = host().edits();
+	const int found = edits.editIndexAt(movieTime);
+	if (found < 0)
+		return false;
+
+	const Edit &edit = edits.edit(found);
+	index = found + 1;
+	editStart = edit.movieStart;
+	editDuration = edit.duration;
+	mediaTime = edit.mediaTime;
+	mediaSpan = edits.movieToMediaDuration(edit.duration, edit.rate);
+	rate = edit.rate;
+	return true;
+}
+
+bool SoundMediaHandler::chunkLayout(uint32 index, ChunkInfo &chunk, SoundLayout &layout) const {
+	SampleSource &samples = host().samples();
+	if (!samples.chunk(index, chunk))
+		return false;
+
+	const Common::Array<SampleDescription> &descriptions = samples.table().descriptions;
+	if (chunk.descriptionId < 1 || chunk.descriptionId > descriptions.size())
+		return false;
+
+	return layout.setFromDescription(descriptions[chunk.descriptionId - 1]);
+}
+
+// The sample that a media time is in, taken back to the start of its packet, and the chunk that holds it
+bool SoundMediaHandler::locateSample(TimeValue mediaTime, uint32 &sample, ChunkInfo &chunk) const {
+	SampleSource &samples = host().samples();
+	uint32 found = 0;
+	if (!samples.sampleAtTime(mediaTime, found))
+		return false;
+
+	ChunkInfo holder;
+	if (!samples.chunkOfSample(found, holder))
+		return false;
+
+	SoundLayout layout;
+	if (!chunkLayout(holder.index, holder, layout))
+		return false;
+
+	if (layout.framesPerPacket > 1)
+		found -= found % layout.framesPerPacket;
+
+	if (!samples.chunkOfSample(found, chunk))
+		return false;
+
+	sample = found;
+	return true;
+}
+
+// The media time at which a run of frames of a chunk ends: where the frame after it starts, and where the last frame
+// of the media starts when there is none
+TimeValue SoundMediaHandler::runEndTime(const ChunkInfo &chunk, uint32 offset, uint32 count) const {
+	SampleSource &samples = host().samples();
+	const uint32 after = chunk.firstSample + offset + count;
+	TimeValue start = 0;
+	TimeValue duration = 0;
+	if (!samples.sampleTiming(after, start, duration) && after > 0)
+		samples.sampleTiming(after - 1, start, duration);
+
+	return start;
+}
+
+void SoundMediaHandler::appendEntry(const ChunkInfo &chunk, uint32 offset, uint32 count, TimeValue start, TimeValue end) {
+	Entry entry;
+	entry.start = start;
+	entry.end = end;
+	entry.chunk = chunk.index;
+	entry.offset = _forward ? offset : chunk.sampleCount - count - offset;
+	entry.count = count;
+	entry.editRate = _cursor.editRate;
+	_plan.push_back(entry);
+
+	_nextBufferEnd = end;
+	if (_nextBufferStart > start)
+		_nextBufferStart = start;
+}
+
+void SoundMediaHandler::scheduleSamples(TimeValue mediaStart, TimeValue duration) {
+	if (!duration)
+		return;
+
+	if (_forward)
+		scheduleForward(mediaStart, duration);
+	else
+		scheduleBackward(mediaStart, duration);
+}
+
+// Walk the edits forward from a time for a stretch of time: one entry for the part of every chunk that plays
+void SoundMediaHandler::scheduleForward(TimeValue mediaStart, TimeValue duration) {
+	TimeValue endTime = mediaStart + duration;
+	bool followsFirstChunk;
+	uint32 sampleOffset = 0;
+	uint32 sampleCount = 0;
+	SampleSource &samples = host().samples();
+
+	if (_cursor.editIndex) {
+		followsFirstChunk = true;
+	} else {
+		followsFirstChunk = false;
+		if (_segmentEnd <= mediaStart || _segmentStart - _lookahead > mediaStart)
+			return;
+
+		int index = 0;
+		TimeValue editStart = 0;
+		TimeValue editDuration = 0;
+		TimeValue editMedia = 0;
+		TimeValue mediaSpan = 0;
+		Fixed rate = 0;
+
+		// The edits that show nothing are stepped over while the window reaches past them
+		if (endTime > mediaStart) {
+			do {
+				if (!findEdit(mediaStart, index, editStart, editDuration, editMedia, mediaSpan, rate))
+					return;
+
+				_cursor.editIndex = index;
+				_cursor.editRate = rate;
+				if (editMedia != -1)
+					break;
+
+				mediaStart = editStart + editDuration;
+			} while (endTime > editStart + editDuration);
+		}
+
+		if (editMedia == -1) {
+			_nextBufferEnd = editStart + editDuration;
+			_cursor.editIndex = 0;
+			return;
+		}
+
+		if (editStart + editDuration > _segmentEnd) {
+			const TimeValue overshoot = editDuration - _segmentEnd + editStart;
+			editDuration -= overshoot;
+			mediaSpan -= movieDeltaToMedia(overshoot);
+		}
+
+		_cursor.editMovieEnd = editStart + editDuration;
+		_cursor.editMovieStart = editStart;
+		_cursor.editMediaStart = editMedia;
+		const TimeValue mapped = movieDeltaToMedia(mediaStart - editStart);
+		editMedia += mapped;
+
+		if (_cursor.lastSampleEnd == mediaStart && _cursor.previousEditIndex == _cursor.editIndex)
+			editMedia = _cursor.resumeSample;
+
+		_cursor.samplesRemaining = mediaSpan - mapped;
+
+		uint32 sample = 0;
+		ChunkInfo chunk;
+		if (!locateSample(editMedia, sample, chunk))
+			return;
+
+		sampleOffset = sample - chunk.firstSample;
+		sampleCount = chunk.sampleCount - sampleOffset;
+		_cursor.chunk = (int32)chunk.index - 1;
+	}
+
+	while (_cursor.samplesRemaining > 0) {
+		ChunkInfo chunk;
+		SoundLayout layout;
+		_cursor.chunk++;
+		if (!samples.chunk((uint32)_cursor.chunk, chunk)) {
+			_cursor.chunk--;
+			return;
+		}
+
+		if (!chunkLayout(chunk.index, chunk, layout)) {
+			_cursor.chunk--;
+			return;
+		}
+
+		if (followsFirstChunk) {
+			sampleOffset = 0;
+			sampleCount = chunk.sampleCount;
+		}
+
+		const uint32 samplesPerPacket = layout.framesPerPacket;
+		bool alignToPacket = false;
+		if ((int32)sampleCount > _cursor.samplesRemaining) {
+			if ((int32)samplesPerPacket > _cursor.samplesRemaining) {
+				_cursor.samplesRemaining = (int32)samplesPerPacket;
+				alignToPacket = true;
+			}
+
+			sampleCount = (uint32)_cursor.samplesRemaining;
+		}
+
+		if (samplesPerPacket > 1) {
+			const uint32 partialPacket = sampleCount % samplesPerPacket;
+			if (partialPacket) {
+				sampleCount -= partialPacket;
+				_cursor.samplesRemaining -= (int32)partialPacket;
+				alignToPacket = true;
+			}
+		}
+
+		const bool runEndsEdit = (uint32)_cursor.samplesRemaining == sampleCount;
+		_cursor.samplesRemaining -= (int32)sampleCount;
+
+		TimeValue mappedEnd;
+		if (!runEndsEdit || alignToPacket) {
+			const TimeValue runEnd = runEndTime(chunk, sampleOffset, sampleCount);
+			mappedEnd = sampleDeltaToMovie(runEnd - _cursor.editMediaStart) + _cursor.editMovieStart;
+			_cursor.lastSampleEnd = mappedEnd;
+			_cursor.resumeSample = runEnd;
+			_cursor.previousEditIndex = _cursor.editIndex;
+		} else {
+			_cursor.lastSampleEnd = -1;
+			mappedEnd = _cursor.editMovieEnd;
+		}
+
+		if (!_cursor.samplesRemaining)
+			_cursor.editIndex = 0;
+
+		appendEntry(chunk, sampleOffset, sampleCount, mediaStart, mappedEnd);
+
+		if (endTime <= mappedEnd)
+			return;
+
+		followsFirstChunk = true;
+		mediaStart = mappedEnd;
+	}
+
+	_cursor.editIndex = 0;
+}
+
+// The same backward: the times are counted back from the end of the track and the chunks are taken from the last to the first
+void SoundMediaHandler::scheduleBackward(TimeValue mediaStart, TimeValue duration) {
+	const TimeValue endTime = mediaStart - duration;
+	bool followsFirstChunk;
+	uint32 sampleOffset = 0;
+	uint32 sampleCount = 0;
+	SampleSource &samples = host().samples();
+
+	if (_cursor.editIndex == 0) {
+		followsFirstChunk = false;
+		if (_segmentStart >= mediaStart || _segmentEnd + _lookahead < mediaStart)
+			return;
+
+		int index = 0;
+		TimeValue editStart = 0;
+		TimeValue editDuration = 0;
+		TimeValue editMedia = 0;
+		TimeValue mediaSpan = 0;
+		Fixed rate = 0;
+		if (!findEdit(mediaStart - 1, index, editStart, editDuration, editMedia, mediaSpan, rate))
+			return;
+
+		_cursor.editIndex = index;
+		_cursor.editRate = rate;
+		if (editMedia == -1) {
+			_cursor.editIndex = 0;
+			_nextBufferEnd = _segmentEnd - editStart;
+			return;
+		}
+
+		editStart += editDuration;
+		editMedia += mediaSpan;
+		if (editStart - editDuration < _segmentStart) {
+			const TimeValue clipped = editDuration - editStart + _segmentStart;
+			editDuration -= clipped;
+			mediaSpan -= movieDeltaToMedia(clipped);
+		}
+
+		_cursor.editMovieEnd = editStart - editDuration;
+		const TimeValue mapped = movieDeltaToMedia(editStart - mediaStart + 1);
+		editMedia -= mapped;
+		_cursor.samplesRemaining = mediaSpan - mapped;
+
+		uint32 sample = 0;
+		ChunkInfo chunk;
+		if (!locateSample(editMedia, sample, chunk))
+			return;
+
+		sampleOffset = 0;
+		sampleCount = sample - chunk.firstSample;
+		_cursor.chunk = (int32)chunk.index + 1;
+	} else {
+		followsFirstChunk = true;
+	}
+
+	while (_cursor.samplesRemaining > 0) {
+		ChunkInfo chunk;
+		SoundLayout layout;
+		_cursor.chunk--;
+		if (_cursor.chunk < 0 || !samples.chunk((uint32)_cursor.chunk, chunk)) {
+			_cursor.chunk++;
+			return;
+		}
+
+		if (!chunkLayout(chunk.index, chunk, layout)) {
+			_cursor.chunk++;
+			return;
+		}
+
+		if (followsFirstChunk) {
+			sampleOffset = 0;
+			sampleCount = chunk.sampleCount;
+		}
+
+		const int32 remaining = _cursor.samplesRemaining;
+		if (remaining < (int32)sampleCount) {
+			sampleOffset = sampleCount - (uint32)remaining;
+			sampleCount = (uint32)remaining;
+		}
+
+		_cursor.samplesRemaining = remaining - (int32)sampleCount;
+
+		TimeValue mappedEnd;
+		if (_cursor.samplesRemaining) {
+			mappedEnd = mediaStart - sampleDeltaToMovie((TimeValue)sampleCount);
+		} else {
+			mappedEnd = _cursor.editMovieEnd;
+			_cursor.editIndex = 0;
+		}
+
+		appendEntry(chunk, sampleOffset, sampleCount, _segmentEnd - mediaStart, _segmentEnd - mappedEnd);
+
+		if (endTime >= mappedEnd)
+			return;
+
+		followsFirstChunk = true;
+		mediaStart = mappedEnd;
+	}
+
+	_cursor.editIndex = 0;
+}
+
+// The sound reaches the output
+
+// Turn a stretch of an entry into a piece of the output: decode it and give it the rate that it plays at
+bool SoundMediaHandler::buildPiece(const Entry &entry, uint32 offset, uint32 count, SoundPiece &piece) {
+	ChunkInfo chunk;
+	SoundLayout layout;
+	if (!chunkLayout(entry.chunk, chunk, layout) || count == 0)
+		return false;
+
+	const bool packets = layout.framesPerPacket > 1;
+	const uint32 frames = packets ? count - count % layout.framesPerPacket : count;
+	if (frames == 0)
+		return false;
+
+	SampleSource &samples = host().samples();
+	Common::Array<byte> bytes;
+
+	SoundDecoder *decoder = decoderFor(chunk.descriptionId, layout);
+	Common::Array<int16> pcm;
+	if (_forward) {
+		const uint32 byteOffset = layout.framesToBytes(offset);
+		const uint32 byteCount = layout.framesToBytes(frames);
+		if (samples.readChunkBytes(chunk.index, byteOffset, byteCount, bytes) != kNoErr)
+			return false;
+
+		decoder->decode(bytes.data(), frames, pcm);
+	} else {
+		// The chunk is turned around as a whole, and the frames of the entry are counted in the turned data
+		const uint32 chunkBytes = layout.framesToBytes(chunk.sampleCount);
+		if (samples.readChunkBytes(chunk.index, 0, chunkBytes, bytes) != kNoErr)
+			return false;
+
+		reverseChunk(bytes, layout.packetBytes / (layout.framesPerPacket ? layout.framesPerPacket : 1));
+		decoder->decode(bytes.data() + layout.framesToBytes(offset), frames, pcm);
+	}
+
+	// The rate of the sound at the output: the rate of the edit times the rate of play, applied to the frame rate of the
+	// description. A frame rate that does not fit in 16.16 numbers as a signed value is halved and the rate doubled.
+	int32 rate = (int32)fixedMulDivToInt((uint32)entry.editRate, (uint32)_rateAbs);
+	int32 sourceRate = (int32)layout.rate16;
+	if (sourceRate < 0) {
+		sourceRate = (int32)((uint32)sourceRate >> 1);
+		rate *= 2;
+	}
+
+	// A rate above 2.0 is halved as often as it takes, and the sound channel plays the pitch back up by an octave each time
+	int baseFrequency = 60;
+	while (rate > 0x20000) {
+		rate >>= 1;
+		baseFrequency -= 12;
+		if (baseFrequency < 0)
+			baseFrequency = 0;
+	}
+
+	const uint32 outputRate = fixedMulDivToInt((uint32)rate, (uint32)sourceRate);
+	if (outputRate == 0)
+		return false;
+
+	piece.channels = layout.channels;
+	piece.sampleBits = layout.decodedBits();
+	piece.pcm.swap(pcm);
+	piece.rate16 = outputRate;
+	piece.rate = outputRate >> 16;
+	piece.rateMultiplier = (Fixed)(0x10000 << ((60 - baseFrequency) / 12));
+	return true;
+}
+
+void SoundMediaHandler::giveToOutput(const Entry &entry, uint32 offset, uint32 count, TimeValue start, bool contiguous) {
+	SoundPiece piece;
+	if (!buildPiece(entry, offset, count, piece))
+		return;
+
+	piece.contiguous = contiguous;
+	piece.startMicros = contiguous ? 0 : microsOf(start - _anchor);
+	_output->queue(piece);
+}
+
+// Hand the entries that wait to the output. The first one of a sound waits for the time of the movie to reach its start;
+// when that time is past (the movie started a few ticks ago) the frames of the time that went by are cut from its start.
+void SoundMediaHandler::feedOutput(TimeValue now) {
+	if (!_started) {
+		// What is over is not played
+		while (!_plan.empty() && _plan[0].end <= now && _plan[0].start != now)
+			_plan.remove_at(0);
+
+		if (_plan.empty()) {
+			_nextBufferStart = _segmentEnd;
+			return;
+		}
+
+		const Entry head = _plan[0];
+		_plan.remove_at(0);
+
+		uint32 offset = head.offset;
+		uint32 count = head.count;
+		TimeValue start = head.start;
+		if (now > head.start) {
+			ChunkInfo chunk;
+			SoundLayout layout;
+			if (chunkLayout(head.chunk, chunk, layout)) {
+				const TimeScale soundScale = (TimeScale)fixedMulDivToInt(layout.rate16 >> 16, (uint32)head.editRate);
+				const int64 left = convertTimeScale(head.end - now, _movieScale, soundScale);
+				const uint32 remaining = (uint32)CLIP<int64>(left, 0, count);
+				offset += count - remaining;
+				count = remaining;
+			}
+
+			start = now;
+		}
+
+		_anchor = now;
+		_started = true;
+		_haveLast = true;
+		_lastEnd = head.end;
+		giveToOutput(head, offset, count, start, false);
+	}
+
+	for (uint i = 0; i < _plan.size(); i++) {
+		const Entry &entry = _plan[i];
+		const bool contiguous = _haveLast && entry.start == _lastEnd;
+		giveToOutput(entry, entry.offset, entry.count, entry.start, contiguous);
+		_haveLast = true;
+		_lastEnd = entry.end;
+	}
+
+	_plan.clear();
+}
+
+// What the movie asks of the handler at every task: keep the sound queued ahead of the time
+ComponentResult SoundMediaHandler::idle(TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) {
+	result = 0;
+
+	const bool live = host().version() >= kVersion4_12;
+	const TimeValue taskNow = live ? unpinnedTime() : _taskTime;
+	if (_segmentStart < 0)
+		return kNoErr;
+
+	if (!(_volume > 0 && _rateAbs && taskNow >= _boundsStart && taskNow <= _boundsEnd))
+		return kNoErr;
+
+	_schedulingReady = false;
+	TimeValue now = playTime(live ? unpinnedTime() : pinnedTime());
+
+	// The time base has to be in its range for the sound to start (4.1.2)
+	const int16 outOfRange = kTimeBaseBeforeStartTime | kTimeBaseAfterStopTime;
+	const bool timeBaseRunning = !host().capabilities().has(kCapSoundQueueV4) || !(host().timeBase().status() & outOfRange);
+
+	if (!_started && now >= _nextBufferStart && timeBaseRunning)
+		feedOutput(now);
+
+	TimeValue queuedEnd = _nextBufferEnd;
+	TimeValue window = _lookahead;
+	if (now < queuedEnd - window)
+		return kNoErr;
+
+	if (now > queuedEnd) {
+		_cursor.editIndex = 0;
+	} else {
+		window += now - queuedEnd;
+		now = _nextBufferEnd;
+	}
+
+	scheduleSamples(_forward ? now : _segmentEnd - now, window);
+
+	if (_started) {
+		feedOutput(now);
+	} else if (timeBaseRunning) {
+		const TimeValue timeNow = playTime(pinnedTime());
+		feedOutput(timeNow);
+	}
+
+	return kNoErr;
 }
 
 MediaHandlerComponent *createSoundHandlerComponent(const MediaServices &services) {

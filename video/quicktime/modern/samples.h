@@ -178,6 +178,19 @@ public:
 	 */
 	QuickTime::ComponentResult readRun(uint32 first, uint32 count, Common::Array<byte> &bytes, uint32 &read);
 
+	/**
+	 * Read bytes of the data of a chunk, whatever the sizes of its samples say. A
+	 * sound that is compressed in packets counts its samples in frames, so that
+	 * the bytes of a stretch of it are the business of the sound handler.
+	 *
+	 * @param chunk   The chunk, counted from 0.
+	 * @param offset  The first byte, counted from the start of the chunk.
+	 * @param bytes   Receives them; empty after an error.
+	 * @return kNoErr, kInvalidChunkNum for a chunk that does not exist, or what
+	 *         read() answers for a range that the data cannot hold
+	 */
+	QuickTime::ComponentResult readChunkBytes(uint32 chunk, uint32 offset, uint32 size, Common::Array<byte> &bytes);
+
 private:
 	struct ExtraSource {
 		uint32 dataRefIndex;
