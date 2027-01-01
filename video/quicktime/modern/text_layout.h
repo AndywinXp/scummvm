@@ -169,6 +169,12 @@ public:
 	Common::Point pointOf(uint32 offset) const;
 
 	/**
+	 * The character edge that is nearest to a place of the text, from its top left: the offset
+	 * that a click there puts the caret at.
+	 */
+	uint32 offsetAt(const Common::Point &point) const;
+
+	/**
 	 * The rectangles that a range of characters covers, one for each line it
 	 * touches, from the top left of the text.
 	 */

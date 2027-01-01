@@ -305,7 +305,10 @@ MODULE_OBJS += \
 	quicktime/modern/synth_voices.o \
 	quicktime/modern/synth_wave.o \
 	quicktime/modern/text.o \
+	quicktime/modern/text_edit.o \
+	quicktime/modern/text_find.o \
 	quicktime/modern/text_layout.o \
+	quicktime/modern/text_links.o \
 	quicktime/modern/text_sample.o \
 	quicktime/modern/text_scroll.o \
 	quicktime/modern/timebase.o \

@@ -26,14 +26,23 @@
 #include "common/ptr.h"
 #include "common/rect.h"
 
+#include "video/quicktime/common/atom_container.h"
 #include "video/quicktime/modern/media.h"
 #include "video/quicktime/modern/text_layout.h"
+#include "video/quicktime/modern/text_properties.h"
 #include "video/quicktime/modern/text_sample.h"
 #include "video/quicktime/modern/text_scroll.h"
+#include "video/quicktime/modern/wired.h"
 
 namespace QuickTimeModern {
 
 static const QuickTime::OSType kTextMediaType = MKTAG('t', 'e', 'x', 't');
+
+/**
+ * The object of the whole text in the events of wired actions (5.02): the links of a text
+ * are its objects from 1, and the text as a whole is this one.
+ */
+static const int32 kTextWholeTrackObject = -1;
 
 /**
  * What the text handler knows about the text on show, for hosts and tests to
@@ -156,6 +165,54 @@ public:
 	/** The colour that a highlight has when the sample gives none. */
 	void setDefaultHighlightColor(const TextColor &color) { _defaultHighlight = color; }
 
+	/**
+	 * Change a property of the text on show, as the actions of a text track do. The text is the
+	 * one of the sample with the changes, until another sample comes. The release 4.1.2 knows
+	 * the first fourteen properties, 5.02 twenty one.
+	 *
+	 * @param mediaTime  The time of the sample that the change is for, in the time scale of the media.
+	 */
+	QuickTime::ComponentResult setTextProperty(QuickTime::TimeValue mediaTime, int32 property, const TextPropertyData &data);
+
+	/** Read a property (5.02 only). */
+	QuickTime::ComponentResult getTextProperty(int32 property, TextPropertyData &data) const;
+
+	/**
+	 * Look for a text in the samples of the track, from a time (the search is the one of the text
+	 * handler of the original: it walks the samples that start a text, in the movie time of the track).
+	 *
+	 * @param flags        The flags of the search: 1 look at the start time first, 2 the case counts,
+	 *                     4 backwards, 8 wrap around, 0x10 from the offset that foundOffset holds.
+	 * @param foundTime    Receives the time of the sample, -1 when the text is not found.
+	 * @param foundOffset  Receives the offset of the text in the sample, -1 when it is not found.
+	 */
+	QuickTime::ComponentResult findText(const Common::Array<byte> &text, int32 flags, QuickTime::TimeValue startTime, QuickTime::TimeValue &foundTime,
+		int32 &foundOffset);
+
+	/**
+	 * Highlight some characters of the sample that is on show at a movie time, in a colour or in
+	 * the colour of the sample.
+	 */
+	QuickTime::ComponentResult hiliteTextSample(QuickTime::TimeValue sampleTime, int16 start, int16 end, const TextColor *color);
+
+	// The wired actions of the text: the events of the links and of the text as a whole
+	bool hitTestTarget(const Common::Point &where, uint32 flags, int32 &objectId) override;
+	bool hitTestObject(int32 objectId, const Common::Point &where, uint32 flags) override;
+	QuickTime::ComponentResult actionsForEvent(const WiredEvent &event, int32 objectId, WiredActionList &list, bool &notHandled) override;
+	void setWiredSink(WiredEventSink *sink) override;
+	QuickTime::ComponentResult doIdleActions() override;
+
+	/** The number of ticks between two idle events of the text, -1 for none (5.02). */
+	int32 idleFrequency() const { return _idleFrequency; }
+
+	/**
+	 * Change the number of ticks between two idle events of the text, keeping the start of the
+	 * period that is going on.
+	 *
+	 * @param now  The ticks of the clock, 60 in a second.
+	 */
+	void setIdleFrequency(uint32 frequency, uint32 now);
+
 protected:
 	QuickTime::ComponentResult idle(QuickTime::TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) override;
 
@@ -182,6 +239,45 @@ private:
 	Layer *_image;                          // The picture of the track before it is put into the movie.
 	Graphics::ManagedSurface _mask;         // Where a keyed text shows: 255 for the pixels that the characters cover.
 
+	// What the actions of a text track change and read. The text that is edited is the one of the sample (its bytes, its runs
+	// of style, its box and its links), which the next sample replaces.
+	int32 _selectionStart;                  // In bytes of the text of the sample.
+	int32 _selectionEnd;
+	uint16 _editState;                      // Bit 0: the text takes keys and clicks; bit 1: the text may be changed (5.02).
+	bool _hasActions;                       // The track property that says that the text has actions (5.02).
+	bool _keyEntryEnabled;                  // It has actions and takes keys.
+	int32 _idleFrequency;                   // The ticks between two idle events, -1 for none.
+	uint32 _nextIdleTime;                   // The tick of the next idle event, 0 for none scheduled.
+	bool _inIdleEvent;
+	bool _redrawRequested;                  // The text was changed: it is laid out and drawn again at the next task.
+
+	// The settings that stay when the sample changes
+	bool _hasOverrides;                     // A highlight or the display flags were set by a property.
+	uint32 _overrideFlags;
+	int32 _overrideHiliteStart;
+	int32 _overrideHiliteEnd;
+	TextColor _overrideHiliteColor;
+	int32 _hiliteSample;                    // The sample that the highlight of hiliteTextSample() is for, -1 for none.
+	int32 _hiliteStart;
+	int32 _hiliteEnd;
+	bool _hasHiliteColor;
+	TextColor _hiliteColor;
+	bool _hiliteSeed;                       // The highlight was drawn: it goes when the sample changes.
+
+	// The behaviors of the links (5.02)
+	bool _hasLinkBehaviors;
+	int32 _linkBehaviorFlags;
+	int32 _clickedLink;                     // The link of the last click, 0 after its end.
+	int32 _activeLink;                      // The link whose behavior is on.
+	int32 _activeBehaviorLink;              // The link whose behavior atom is the active one, 0 for none.
+	bool _linkMouseInside;
+	bool _linkMouseDown;
+	QuickTime::AtomContainer _linkBehaviorActions;
+
+	WiredEventSink *_wiredSink;             // Where the events go, 0 for nowhere; not owned.
+	Common::Array<WiredEvent> _pendingEvents;
+	Common::Array<Common::SharedPtr<QuickTime::AtomContainer> > _eventLists;   // The lists that actionsForEvent made, the last ones.
+
 	/** The fields of the layout of the sample before it scrolled in. */
 	struct History {
 		TextSample sample;
@@ -203,6 +299,47 @@ private:
 		const Common::Array<TextSample::FontName> &names, TextLayout &layout, Common::Rect &box) const;
 	Common::Rect textBoxOf(const TextSample &sample, const TextDescription &description) const;
 	bool updateKaraoke(QuickTime::TimeValue mediaTime);
+	void relayout();
+
+	// The text being edited
+	int32 textSize() const { return (int32)_sample.text.size(); }
+	void setSelection(int32 start, int32 end);
+	void deleteSelection();
+	void insertBytes(const byte *data, uint32 size);
+	void ensureStyles();
+	TextStyle styleAtSelection() const;
+	void splitStyles(int32 offset);
+	void applyStyle(int mode, const TextStyle &style);
+	void textChanged();
+	QuickTime::ComponentResult setRelativeScroll(const TextPropertyData &data, bool &moved);
+	QuickTime::ComponentResult setHyperTextStyle(int32 property, const TextPropertyData &data);
+	QuickTime::ComponentResult getHyperTextStyle(int32 property, TextPropertyData &data) const;
+	QuickTime::ComponentResult getActiveLinkText(TextPropertyData &data) const;
+	bool typeKey(int16 key);
+	void clickAt(const Common::Point &where);
+	bool highlightRange(int32 &start, int32 &end, TextColor &color);
+
+	// The links and their events
+	bool loadHyperText(QuickTime::AtomContainer &container) const;
+	bool trackPoint(const Common::Point &where, Common::Point &local) const;
+	int linkAtTrackPoint(const Common::Point &point) const;
+	uint32 eventTicks() const;
+	void queueEvent(QuickTime::OSType type);
+	QuickTime::ComponentResult actionsForEvent412(const WiredEvent &event, int32 objectId, WiredActionList &list);
+	QuickTime::ComponentResult actionsForEvent502(const WiredEvent &event, int32 objectId, WiredActionList &list);
+	void keepList(QuickTime::AtomContainer *made, WiredActionList &list);
+	QuickTime::ComponentResult copyEventActions(const QuickTime::AtomContainer &source, QuickTime::AtomContainer::Atom atom, WiredActionList &list);
+	QuickTime::ComponentResult switchActiveLink(const QuickTime::AtomContainer &hyper, QuickTime::AtomContainer::Atom behaviorList,
+		QuickTime::AtomContainer &actions, QuickTime::AtomContainer::Atom eventAtom, QuickTime::AtomContainer::Atom behaviorAtom);
+	Common::Point textPoint(const Common::Point &point) const;
+	void loadLinkBehaviors();
+	QuickTime::ComponentResult addLinkBehaviorActions(const QuickTime::AtomContainer &hyper, int32 linkNumber, QuickTime::AtomContainer &actions,
+		QuickTime::AtomContainer::Atom eventAtom, const WiredEvent &event);
+	QuickTime::ComponentResult addLinkStyleActions(QuickTime::AtomContainer &actions, QuickTime::AtomContainer::Atom parent,
+		const QuickTime::AtomContainer &hyper, QuickTime::AtomContainer::Atom behaviorList, int32 linkNumber, int32 styleIndex);
+	QuickTime::ComponentResult idleDraw(QuickTime::TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result, bool &reachedEnd);
+	void idleEvents(uint32 &result);
+	void loadTrackProperties();
 	int32 scrollOffsetAt(QuickTime::TimeValue mediaTime) const;
 	void loadHistory(QuickTime::TimeValue mediaTime);
 	bool draw(QuickTime::TimeValue mediaTime, Layer *target);

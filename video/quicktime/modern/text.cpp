@@ -90,7 +90,11 @@ TextState::TextState() : sampleNumber(-1), sampleTime(-1), sampleDuration(-1), s
 }
 
 TextMediaHandler::TextMediaHandler(const TextFontSource *fonts) : _fonts(fonts), _width(0), _height(0), _forceUpdate(true), _hasExtraSource(false),
-		_extraValue(0), _hasSample(false), _keyed(false), _hasOpaqueImage(false), _karaokeNext(-1), _defaultHighlight(0x3333, 0xFFFF, 0xFFFF), _image(nullptr) {
+		_extraValue(0), _hasSample(false), _keyed(false), _hasOpaqueImage(false), _karaokeNext(-1), _defaultHighlight(0x3333, 0xFFFF, 0xFFFF), _image(nullptr),
+		_selectionStart(0), _selectionEnd(0), _editState(0), _hasActions(false), _keyEntryEnabled(false), _idleFrequency(-1), _nextIdleTime(0),
+		_inIdleEvent(false), _redrawRequested(false), _hasOverrides(false), _overrideFlags(0), _overrideHiliteStart(0), _overrideHiliteEnd(0),
+		_hiliteSample(-1), _hiliteStart(-1), _hiliteEnd(-1), _hasHiliteColor(false), _hiliteSeed(false), _hasLinkBehaviors(false), _linkBehaviorFlags(0),
+		_clickedLink(0), _activeLink(0), _activeBehaviorLink(0), _linkMouseInside(false), _linkMouseDown(false), _wiredSink(nullptr) {
 }
 
 TextMediaHandler::~TextMediaHandler() {
@@ -128,6 +132,33 @@ ComponentResult TextMediaHandler::initialize(MediaHost &host, const MediaInit &i
 	_hasOpaqueImage = false;
 	_karaokeNext = -1;
 	_history.clear();
+
+	_selectionStart = _selectionEnd = 0;
+	_editState = 0;
+	_hasActions = false;
+	_keyEntryEnabled = false;
+	_idleFrequency = -1;
+	_nextIdleTime = 0;
+	_inIdleEvent = false;
+	_redrawRequested = false;
+	_hasOverrides = false;
+	_overrideFlags = 0;
+	_overrideHiliteStart = _overrideHiliteEnd = 0;
+	_overrideHiliteColor = TextColor();
+	_hiliteSample = -1;
+	_hiliteStart = _hiliteEnd = -1;
+	_hasHiliteColor = false;
+	_hiliteSeed = false;
+	_hasLinkBehaviors = false;
+	_linkBehaviorFlags = 0;
+	_clickedLink = _activeLink = _activeBehaviorLink = 0;
+	_linkMouseInside = _linkMouseDown = false;
+	_pendingEvents.clear();
+	_eventLists.clear();
+
+	if (host.version() >= kVersion5_02)
+		loadTrackProperties();
+
 	return kNoErr;
 }
 
@@ -190,7 +221,10 @@ void TextMediaHandler::getTrackOpaque(bool &opaque, bool &usesComposite) const {
 	// not ask again until the next sample, so the description of the sample at the time of the
 	// movie speaks for the text that is about to show. A track that shrinks to its box does not
 	// cover the rest of its area: what is behind it is drawn there.
-	const uint32 flags = _hasSample ? _state.displayFlags : displayFlagsNow();
+	uint32 flags = _hasSample ? _state.displayFlags : displayFlagsNow();
+	if (host().version() >= kVersion4_12 && _hasOverrides)
+		flags = _overrideFlags;
+
 	opaque = !shrinksToBox(flags) && ((_hasSample && _hasOpaqueImage) || (flags & kTextNotOpaqueMask) == 0);
 }
 
@@ -214,9 +248,13 @@ bool TextMediaHandler::hasCharacteristic(OSType characteristic) const {
 	if (characteristic == MKTAG('t', 'e', 'x', 't'))
 		return true;
 
-	// The text that has links can be acted on
+	// The text that has links can be acted on, and from 5.02 the text that has actions of its own; a text that takes keys can be given
+	// the focus of the keyboard
 	if (characteristic == MKTAG('a', 'c', 't', 'n') && host().version() >= kVersion4_12)
-		return !_sample.hyperText.empty();
+		return !_sample.hyperText.empty() || (host().version() >= kVersion5_02 && _hasActions);
+
+	if (characteristic == MKTAG('k', 'e', 'y', 'f') && host().version() >= kVersion5_02 && _hasActions && (_editState & 1))
+		return true;
 
 	return GenericMediaHandler::hasCharacteristic(characteristic);
 }
@@ -412,13 +450,22 @@ ComponentResult TextMediaHandler::prepare(TimeValue mediaTime, int32 sample) {
 		_state.trackBounds = trackRect();
 		_hasSample = true;
 
-		buildStyles(_sample, _description, _styles, _fontNames);
-		Common::Rect box;
-		lay(_sample, _description, _styles, _fontNames, _layout, box);
-		_state.textBounds = box;
-		_state.textHeight = _layout.height();
-		_state.textWidth = description.scrollsSideways() ? _layout.widestLine() + kSidewaysMargin : box.width();
-		_state.linkCount = _sample.links.size();
+		// The text is a new one: what the actions did to the text before is gone
+		_selectionStart = _selectionEnd = 0;
+		_hasLinkBehaviors = false;
+		_linkBehaviorFlags = 0;
+		_clickedLink = 0;
+		_activeBehaviorLink = 0;
+		_linkMouseDown = false;
+		_linkMouseInside = false;
+		if (host().version() >= kVersion5_02) {
+			_editState = _keyEntryEnabled ? 1 : 0;
+			_linkBehaviorActions.clear();
+		}
+
+		relayout();
+		if (host().version() >= kVersion5_02)
+			loadLinkBehaviors();
 
 		if (_sample.hasKaraoke) {
 			_state.karaokeCount = _sample.karaoke.size();
@@ -482,6 +529,9 @@ ComponentResult TextMediaHandler::prepare(TimeValue mediaTime, int32 sample) {
 				buildStyles(_sample, _description, _styles, _fontNames);
 				lay(_sample, _description, _styles, _fontNames, _layout, box);
 			}
+
+			if (host().version() >= kVersion5_02)
+				loadLinkBehaviors();
 		}
 
 		_state.highlightStart = _sample.highlightStart;
@@ -515,6 +565,17 @@ bool TextMediaHandler::updateKaraoke(TimeValue mediaTime) {
 	_state.highlightEnd = inside ? _sample.karaoke[step].endChar : 0;
 	_state.karaokeIndex = step;
 	return true;
+}
+
+// Lay out the text of the sample again: after the text, its styles, its box or its links changed
+void TextMediaHandler::relayout() {
+	buildStyles(_sample, _description, _styles, _fontNames);
+	Common::Rect box;
+	lay(_sample, _description, _styles, _fontNames, _layout, box);
+	_state.textBounds = box;
+	_state.textHeight = _layout.height();
+	_state.textWidth = _description.scrollsSideways() ? _layout.widestLine() + kSidewaysMargin : box.width();
+	_state.linkCount = _sample.links.size();
 }
 
 int32 TextMediaHandler::scrollOffsetAt(TimeValue mediaTime) const {
@@ -625,12 +686,15 @@ void TextMediaHandler::paintSample(const TextPixels &pixels, const TextLayout &l
 
 	int32 highlightStart = primary ? _state.highlightStart : -1;
 	int32 highlightEnd = primary ? _state.highlightEnd : -1;
+	TextColor highlightColor = _state.hasHighlightColor ? _state.highlightColor : _defaultHighlight;
+	if (primary)
+		highlightRange(highlightStart, highlightEnd, highlightColor);
+
 	if (description.displayFlags & kTextContinuousKaraoke)
 		highlightStart = 0;
 
 	const bool highlighted = primary && highlightStart != -1 && highlightEnd != highlightStart;
 	const bool inverse = (description.displayFlags & kTextInverseHighlight) != 0;
-	const TextColor highlightColor = _state.hasHighlightColor ? _state.highlightColor : _defaultHighlight;
 	if (highlighted && !inverse)
 		layout.paintRange(paint, highlightStart, highlightEnd, highlightColor, false);
 
@@ -766,17 +830,37 @@ bool TextMediaHandler::draw(TimeValue mediaTime, Layer *target) {
 
 ComponentResult TextMediaHandler::idle(TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) {
 	result = 0;
-	bool redraw = (flags & kTaskForce) != 0;
+	const bool hasEvents = host().version() >= kVersion5_02;
+
+	// 5.02 can be asked to bring the events up to date and to draw nothing
+	bool reachedEnd = true;
+	ComponentResult error = kNoErr;
+	if (!hasEvents || !(flags & kTaskNoDraw))
+		error = idleDraw(mediaTime, flags, target, result, reachedEnd);
+
+	if (reachedEnd && hasEvents)
+		idleEvents(result);
+
+	return error;
+}
+
+// The drawing part of a task. reachedEnd says whether the events that the text has to make come after it: a task
+// that leaves early (a time before the media, a task that only reports, an error) does not make them.
+ComponentResult TextMediaHandler::idleDraw(TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result, bool &reachedEnd) {
+	bool redraw = (flags & kTaskForce) != 0 || _redrawRequested;
 
 	// A movie that stands only draws what it was told to draw again
 	if (!redraw && rate() == 0)
 		return kNoErr;
 
-	if (mediaTime < 0)
+	if (mediaTime < 0) {
+		reachedEnd = false;
 		return kNoErr;
+	}
 
 	if (flags & kTaskReportOnly) {
 		result |= kResultDue;
+		reachedEnd = false;
 		return kNoErr;
 	}
 
@@ -791,8 +875,14 @@ ComponentResult TextMediaHandler::idle(TimeValue mediaTime, uint32 flags, Layer 
 	if (_forceUpdate || _state.sampleNumber != sample) {
 		redraw = true;
 		const ComponentResult error = prepare(mediaTime, sample);
-		if (error != kNoErr)
+		if (error != kNoErr) {
+			reachedEnd = false;
 			return error;
+		}
+
+		// A text that has actions for the frame, or links that have behaviors, is told that a new sample is on show
+		if (host().version() >= kVersion5_02 && (!_sample.frameLoadedActions.empty() || _hasLinkBehaviors))
+			queueEvent(kWiredEventFrame);
 
 		sampleChanged = true;
 	}
@@ -807,6 +897,7 @@ ComponentResult TextMediaHandler::idle(TimeValue mediaTime, uint32 flags, Layer 
 		result |= kResultDrew;
 
 	_forceUpdate = false;
+	_redrawRequested = false;
 	return kNoErr;
 }
 

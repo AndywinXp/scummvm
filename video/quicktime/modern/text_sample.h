@@ -205,6 +205,9 @@ struct TextSample {
 	Common::Array<byte> hyperText;     // The atom container of 'wtxt'.
 	Common::Array<TextLink> links;
 
+	Common::Array<byte> eventActions;        // The atom container of 'evnt': the actions of the events of the whole text (5.02).
+	Common::Array<byte> frameLoadedActions;  // The atom container of 'fram': the actions of the frame loaded event (5.02).
+
 	bool hasImage;                     // An 'imag' atom holds a picture that is drawn under the text.
 	Common::Array<byte> imageDescription;
 	Common::Array<byte> imageData;

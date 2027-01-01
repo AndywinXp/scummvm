@@ -242,6 +242,12 @@ bool TextSample::parse(const Common::Array<byte> &bytes, OSType format, bool wit
 				encoding = READ_BE_UINT32(payload);
 
 			break;
+		case MKTAG('e', 'v', 'n', 't'):
+			eventActions.assign(payload, payload + payloadSize);
+			break;
+		case MKTAG('f', 'r', 'a', 'm'):
+			frameLoadedActions.assign(payload, payload + payloadSize);
+			break;
 		case MKTAG('f', 't', 'a', 'b'): {
 			// Pairs of a number and a Pascal string
 			uint offset = 0;

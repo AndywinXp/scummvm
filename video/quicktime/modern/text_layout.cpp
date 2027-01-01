@@ -318,6 +318,31 @@ Common::Point TextLayout::pointOf(uint32 offset) const {
 	return Common::Point(advanceTo(line, offset), line.top + line.height);
 }
 
+uint32 TextLayout::offsetAt(const Common::Point &point) const {
+	if (_lines.empty())
+		return 0;
+
+	// The line is the last one that starts above the place; a place above the text is on the first line
+	uint index = 0;
+	for (uint i = 0; i < _lines.size(); i++) {
+		if (_lines[i].top <= point.y)
+			index = i;
+	}
+
+	const TextLine &line = _lines[index];
+	int edge = line.left;
+	uint32 offset = line.start;
+	for (uint32 i = line.start; i < line.end && i < _advance.size(); i++) {
+		if (point.x < edge + _advance[i] / 2)
+			break;
+
+		edge += _advance[i];
+		offset = i + 1;
+	}
+
+	return offset;
+}
+
 void TextLayout::rangeRects(uint32 start, uint32 end, Common::Array<Common::Rect> &rects) const {
 	rects.clear();
 	if (start >= end)
