@@ -45,7 +45,7 @@ enum Capability {
 	kCapMpegMedia = 1 << 4,           // The MPEG media handler and its importer (5.02).
 	kCapSvq3Codec = 1 << 5,           // The Sorenson Video 3 decompressor (5.02).
 	kCapCubicVr = 1 << 6,             // Cubic QuickTime VR panoramas (5.02).
-	kCapWiredActions = 1 << 7         // Movie actions and the idle actions of the media (4.1.2, later phase).
+	kCapWiredActions = 1 << 7         // Movie actions and the idle actions of the media (4.1.2).
 };
 
 /**

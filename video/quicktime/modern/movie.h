@@ -83,28 +83,38 @@ enum MovieTaskFlag {
  *
  * Tracks. The tracks that show media at the movie time are the active ones, in
  * a list sorted by layer from the highest number (at the back) to the lowest,
- * tracks of one layer in file order. The movie works the list out again when
- * a track, the layer, the usage or an edit changed (trackEvaluationDirty) or
- * when the movie time passes the earliest time at which a track starts or stops
- * showing media (nextTrackTaskTime): a track that stops showing media has the
- * area it covered erased with the background (the uncovering), one that starts
- * is primed first.
+ * tracks of one layer in file order; the tracks that change their own matrix
+ * come before the others. The movie works the list out again when a track, the
+ * layer, the usage or an edit changed (trackEvaluationDirty) or when the movie
+ * time passes the earliest time at which a track starts or stops showing media
+ * (nextTrackTaskTime): a track that stops showing media has the area it
+ * covered erased with the background (the uncovering), one that starts is
+ * primed first.
+ *
+ * Pictures. The movie draws straight into the surface of its compositor: the
+ * handlers of the tracks draw into it from the back to the front. A track
+ * whose pictures hide nothing (a blend or transparent mode, a matte, alpha)
+ * makes the area it covers a composite area: before the tracks that meet a
+ * changed part of it draw again, the part is erased with the background, and
+ * every track that is not drawn straight over opaque ones is told to draw
+ * again (the flag kTaskVisible). The composite layer of the compositor is not
+ * used.
  *
  * Task. task() of the runtime calls taskMovie() of each active movie. It reads
  * the time base, clips the time to the duration, adds the at-end flag when the
  * time is at the end of the active segment, evaluates the tracks, and calls
- * the task of the handler of every active track from the back to the front;
- * the pictures go to the movie surface of the compositor (to its composite when
- * overlapping tracks are not all opaque, which is then copied in with the
- * region of the visible tracks). Whether any track drew tells the host that
- * the picture changed (needsRender). After the task the loop policy acts if the
- * movie ran out of its range.
+ * the task of the handler of every active track from the back to the front.
+ * Whether any track drew tells the host that the picture changed
+ * (needsRender). After the task the loop policy acts if the movie ran out of
+ * its range.
  *
  * It is not re-entrant: from 4.1.2 a task that is asked for while the movie is in one
  * does nothing, 3.0 would run it again.
  */
 class ModernMovie : public QuickTime::Movie {
 public:
+	typedef void (*DrawingCompleteProc)(ModernMovie &movie, void *refCon);
+
 	/**
 	 * @param runtime  The owner.
 	 * @param info     The parsed movie; the movie keeps it and the tracks
@@ -163,7 +173,12 @@ public:
 	// Time
 
 	QuickTime::TimeScale timeScale() const override { return _info->timeScale; }
-	QuickTime::TimeValue duration() const override { return (QuickTime::TimeValue)_info->duration; }
+
+	/**
+	 * The duration of the movie: the longest of its tracks (the duration of the
+	 * header for a movie without tracks).
+	 */
+	QuickTime::TimeValue duration() const override { return _duration; }
 	QuickTime::TimeValue getCurrentTime() const override;
 
 	/**
@@ -252,6 +267,13 @@ public:
 	/** The track with an id, 0 for none (GetMovieTrack). */
 	ModernTrack *trackById(uint32 id);
 
+	/** A track by its place in the movie, 0 for none. */
+	ModernTrack *trackAt(uint index) const { return index < _tracks.size() ? _tracks[index] : nullptr; }
+
+	/** The tracks that show media, back to front. */
+	uint activeTrackCount() const { return _activeTracks.size(); }
+	ModernTrack *activeTrack(uint index) const { return _activeTracks[index]; }
+
 	// Output
 
 	bool needsRender() const override;
@@ -264,7 +286,8 @@ public:
 	 * since the last picture (a new time, a new box, an update) is settled
 	 * first: the handlers are primed for the time with the rate of 1.0, the movie
 	 * is tasked until nothing is due (at most settleLimit() passes) and the
-	 * movie is updated, which is what the original does before it takes a frame.
+	 * movie is updated, as a host that wants a single picture of a movie that
+	 * stands would do.
 	 */
 	const Graphics::Surface *render() override;
 	bool paletteChanged() const override;
@@ -273,7 +296,7 @@ public:
 	/** The most task passes that render() makes to settle a frame. */
 	static uint settleLimit() { return 256; }
 
-	// Controller: phase M2
+	// Controller: the movie has none yet
 
 	void setControllerVisible(bool visible) override {}
 	bool controllerVisible() const override { return false; }
@@ -305,12 +328,34 @@ public:
 	LoopPolicy &loopPolicy() { return _loop; }
 
 	/**
+	 * The rate of the time base times the rates of its masters and of its clock,
+	 * as the rate callback of the movie last saw it.
+	 */
+	QuickTime::Fixed effectiveRate() const { return _effectiveRate; }
+
+	/**
+	 * The usage that a track needs to take part: kUsageInMovie unless the movie
+	 * previews.
+	 */
+	uint32 previewState() const { return _previewState; }
+
+	/** The language of the movie (SetMovieLanguage). */
+	int32 language() const { return _language; }
+
+	/**
 	 * TaskMovie: one task of the movie in the order described for the class.
 	 *
 	 * @param flags  MovieTaskFlag bits.
 	 * @return whether a picture was drawn
 	 */
 	bool taskMovie(uint32 flags);
+
+	/**
+	 * TaskMovie, answering what it did: the MediaTaskResult bits of the tracks,
+	 * kResultDrew when a picture was drawn and kResultDue when a frame was due
+	 * and not drawn.
+	 */
+	uint32 runTask(uint32 flags);
 
 	/** UpdateMovie: the whole picture is drawn again at the next task. */
 	void updateMovie();
@@ -322,13 +367,23 @@ public:
 	void invalidateRegion(const QuickTime::Region *region);
 
 	/**
-	 * Movie_UpdateTrackMediaTimes: what PrerollMovie and StartMovie run: every
-	 * enabled handler is told the time and the rate (preroll), the tracks are
-	 * evaluated at the time, and the prepared time and rate are remembered.
+	 * What PrerollMovie and StartMovie run: every enabled handler is told the
+	 * time and the rate (preroll), the tracks are evaluated at the time, and the
+	 * prepared time and rate are remembered.
 	 *
 	 * @param rate       The rate to prepare; 0 prepares for the preferred rate.
 	 */
 	QuickTime::ComponentResult updateTrackMediaTimes(QuickTime::TimeValue movieTime, QuickTime::Fixed rate);
+
+	/**
+	 * Work out which tracks show media at a time and when to look again. Only a
+	 * movie that is marked dirty, or whose time passed the next time that a track asked to be looked
+	 * at, evaluates its tracks; the regions that the tracks cover and the box of
+	 * the movie are made again after an evaluation.
+	 *
+	 * @param requestedTime  The movie time, -1 for the time of the time base.
+	 */
+	void evaluateTracks(QuickTime::TimeValue requestedTime);
 
 	/**
 	 * SelectMovieAlternates: of each alternate group one track plays, by
@@ -338,6 +393,12 @@ public:
 
 	/** SetMovieLanguage. */
 	void setLanguage(int32 language);
+
+	/**
+	 * SetMovieDrawingCompleteProc: called after a task that drew (or always,
+	 * with flag 1).
+	 */
+	void setDrawingCompleteProc(DrawingCompleteProc proc, void *refCon, uint32 flags);
 
 	// What the tracks tell the movie
 
@@ -354,12 +415,60 @@ public:
 	void trackUsageChanged(ModernTrack *track);
 
 	/**
+	 * The layer, the usage or the matrix of the tracks changed: the list of the
+	 * tracks that show media is made again.
+	 */
+	void rebuildActiveList();
+
+	/**
+	 * Everything that depends on the matrices, clips and sizes of the tracks is
+	 * worked out again at the next evaluation.
+	 */
+	void invalidateDisplay();
+
+	/** Add or take away the stream of a sound track of the mix of the movie. */
+	void updateAudioSource(ModernTrack *track);
+
+	/**
 	 * The movie lost its master clock or has a new one: the track whose handler
 	 * gives the clock.
 	 */
 	void selectMasterClock();
 
+	/** The part of the picture that shows tracks, in movie coordinates. */
+	const QuickTime::Region &visibleRegion() const { return _visible; }
+
+	/**
+	 * The part of the picture that the last task uncovered, which the movie
+	 * erased with the background: what showed a track before and shows none
+	 * now.
+	 */
+	const QuickTime::Region &uncoveredRegion() const { return _uncovered; }
+
+	/** The area of the tracks that hide nothing; empty when there are none. */
+	const QuickTime::Region &compositeRegion() const { return _compositeArea; }
+	bool hasCompositeArea() const { return _hasCompositeArea; }
+
 private:
+	static void rateCallBack(CallBack *callback, void *refCon);
+	static void timeCallBack(CallBack *callback, void *refCon);
+
+	void rateChanged(CallBack *callback);
+	void timeChanged(bool fromCallBack);
+	void armCallBacks();
+	void recomputeDuration();
+	void processDeferredEdits();
+	QuickTime::ComponentResult activate(bool active);
+	void selectAlternatesBy(bool requireLanguageMatch);
+	void ensureBox() const;
+	void buildDisplayRegions(QuickTime::TimeValue movieTime);
+	void saveVisibleRegion(const QuickTime::Region &current);
+	void handleActivationChanges();
+	void updateCompositor(const Common::Rect &newBox);
+	void settle();
+	void eraseRegion(const QuickTime::Region &area);
+	void setBackground();
+
 	ModernRuntime &_runtime;
 	Common::SharedPtr<QuickTime::MovieInfo> _info;
 	QuickTime::DataRef _dataRef;
@@ -374,19 +483,42 @@ private:
 	int16 _volume;
 	bool _active;
 	uint32 _hints;
+	uint32 _previewState;
+	QuickTime::TimeValue _duration;
 	QuickTime::TimeValue _activeStart;         // -1: the whole movie.
 	QuickTime::TimeValue _activeEnd;
 	QuickTime::Fixed _rate;
+	QuickTime::Fixed _effectiveRate;
 	QuickTime::Fixed _preparedRate;
 	QuickTime::TimeValue _preparedTime;
 	bool _trackEvaluationDirty;
 	QuickTime::TimeValue _nextTrackTaskTime;
 	bool _deferredEditsPending;
 	bool _inTask;
+	bool _screenLocked;
 	bool _stale;
 	int32 _language;
 	CallBack *_rateCallBack;
 	CallBack *_timeCallBack;
+	ModernTrack *_masterClockTrack;
+	DrawingCompleteProc _drawingCompleteProc;
+	void *_drawingCompleteRefCon;
+	uint32 _drawingCompleteFlags;
+
+	// The picture
+	mutable bool _boxValid;
+	mutable Common::Rect _movieBox;
+	mutable Common::Rect _naturalBox;
+	QuickTime::Region _visible;                // The union of the visible regions of the tracks now.
+	QuickTime::Region _previousVisible;        // The same at the evaluation before.
+	QuickTime::Region _pendingUncover;         // What was visible before the evaluation that has not been erased yet.
+	QuickTime::Region _uncovered;              // What the last uncovering erased.
+	bool _hasPendingUncover;
+	QuickTime::Region _compositeArea;
+	bool _hasCompositeArea;
+	bool _hasActiveVisualMedia;                // Some track hides nothing and has a visible region.
+	bool _activationChangesPending;
+	bool _regionInvalidated;
 };
 
 } // End of namespace QuickTimeModern

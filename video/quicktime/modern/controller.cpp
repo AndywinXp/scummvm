@@ -31,10 +31,73 @@ using namespace QuickTime;
 
 void LoopPolicy::setMode(ModernMovie &movie, LoopMode mode) {
 	_mode = mode;
+
+	// The handlers prepare across the wrap when they hear of the loop; the time base is not told
+	uint32 hints = 0;
+	if (mode == kLoopNormal)
+		hints = kHintLoop;
+	else if (mode == kLoopPalindrome)
+		hints = kHintLoop | kHintPalindrome;
+
+	movie.setPlayHints(hints, kHintLoop | kHintPalindrome);
+
+	if (mode == kLoopNone) {
+		if (_callBack) {
+			movie.timeBase().disposeCallBack(_callBack);
+			_callBack = nullptr;
+		}
+
+		return;
+	}
+
+	if (_callBack)
+		_callBack->cancel();
+	else
+		_callBack = movie.timeBase().newCallBack(kCallBackAtExtremes);
+
+	if (_callBack)
+		_callBack->callMeWhen(extremesCallBack, &movie, kTriggerAtStart | kTriggerAtStop, 0, 0);
 }
 
 bool LoopPolicy::handleEnd(ModernMovie &movie) {
-	return false;
+	if (_mode == kLoopNone || movie.rate() == 0 || !movie.isDone())
+		return false;
+
+	return wrap(movie);
+}
+
+void LoopPolicy::release(ModernMovie &movie) {
+	if (_callBack) {
+		movie.timeBase().disposeCallBack(_callBack);
+		_callBack = nullptr;
+	}
+}
+
+void LoopPolicy::extremesCallBack(CallBack *callback, void *refCon) {
+	ModernMovie *movie = static_cast<ModernMovie *>(refCon);
+	LoopPolicy &policy = movie->loopPolicy();
+
+	policy.wrap(*movie);
+
+	// The callback is disarmed when it fires: it is armed again for the next end
+	if (policy._mode != kLoopNone && !callback->isArmed())
+		callback->callMeWhen(extremesCallBack, refCon, kTriggerAtStart | kTriggerAtStop, 0, 0);
+}
+
+bool LoopPolicy::wrap(ModernMovie &movie) {
+	const Fixed rate = movie.rate();
+	if (_mode == kLoopNone || rate == 0)
+		return false;
+
+	if (_mode == kLoopPalindrome) {
+		movie.setRate(-rate);
+		return true;
+	}
+
+	TimeValue start, end;
+	movie.activeSegment(start, end);
+	movie.setCurrentTime(rate < 0 ? end : (start < 0 ? 0 : start));
+	return true;
 }
 
 StandardController::StandardController() : ControllerComponent(0) {

@@ -23,6 +23,7 @@
 #define VIDEO_QUICKTIME_MODERN_CONTROLLER_H
 
 #include "video/quicktime/component/typed_components.h"
+#include "video/quicktime/modern/timebase.h"
 #include "video/quicktime/runtime.h"
 
 namespace QuickTimeModern {
@@ -33,7 +34,7 @@ class ModernMovie;
  * The actions of MCDoAction that the standard movie controller of the modern
  * releases takes (Movies.h of the SDK). Only the ones that a host of the
  * movie API can reach are listed; the rest of the 68 actions come with the
- * controller in phase M2.
+ * visible controller.
  */
 enum ControllerAction {
 	kActionIdle = 1,
@@ -63,7 +64,7 @@ enum ControllerAction {
 /**
  * What the standard controller does to a movie that loops: the looping of a
  * movie is not a call of the toolbox but logic of the controller, which the
- * movie runs by itself until the visible controller of phase M2 takes over.
+ * movie runs by itself until the visible controller takes over.
  *
  * Setting a mode sets the play hints of the movie (loop, 2, and palindrome,
  * 0x200, under the mask 0x202) so that the handlers prepare across the wrap,
@@ -76,7 +77,7 @@ enum ControllerAction {
  */
 class LoopPolicy {
 public:
-	LoopPolicy() : _mode(QuickTime::kLoopNone) {}
+	LoopPolicy() : _mode(QuickTime::kLoopNone), _callBack(nullptr) {}
 
 	QuickTime::LoopMode mode() const { return _mode; }
 
@@ -89,19 +90,31 @@ public:
 	 */
 	bool handleEnd(ModernMovie &movie);
 
+	/**
+	 * The movie goes: drop the callback of the time base. Called before the time
+	 * base is given back.
+	 */
+	void release(ModernMovie &movie);
+
 private:
+	static void extremesCallBack(CallBack *callback, void *refCon);
+
+	/** Wrap or turn around a movie that plays; the callback is armed again. */
+	bool wrap(ModernMovie &movie);
+
 	QuickTime::LoopMode _mode;
+	CallBack *_callBack;
 };
 
 /**
  * The standard movie controller of the modern releases, {'play', 'std\0',
- * 'appl'} (phase M2): the logic of the actions, the mouse and the keys, and
- * the bar drawn with the look of the original from the resource pack.
+ * 'appl'}: the logic of the actions, the mouse and the keys, and the bar drawn
+ * with the look of the original from the resource pack.
  *
  * It is a component of the movie controller type that wraps a movie; the VR
- * controllers target it and delegate what they do not handle. Phase M1 only
- * declares it, so that the registry and the interface are in place: every
- * call answers a bad selector until M2 writes it.
+ * controllers target it and delegate what they do not handle. For now it is
+ * only declared, so that the registry and the interface are in place: every
+ * call answers a bad selector until the controller is written.
  */
 class StandardController : public QuickTime::ControllerComponent {
 public:

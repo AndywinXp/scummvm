@@ -38,8 +38,8 @@ namespace QuickTimeModern {
 class ModernMovie;
 
 /**
- * The runtime of QuickTime 3.0, 4.1.2 and 5.02: one object for each session
- * of a host.
+ * The runtime of QuickTime 3.0, 4.1.2 and 5.02: the one object that a host
+ * creates to open and play movies.
  *
  * It owns the modern component manager with the components of the release
  * registered, the clocks, the time bases, the image compression manager, the
@@ -53,9 +53,8 @@ class ModernMovie;
  * handlers of the streams {'dhlr', 'strm'} and, for the references of the
  * options' resolver, {'dhlr', 'alis'}, {'dhlr', 'url '} and {'dhlr', 'rsrc'};
  * the media handlers of the table in media.h whose capability the release has;
- * the image codecs {'imdc', fourcc} of the built-in profiles; and, from phase
- * M2, the standard controller {'play', 'std\0'}. Games register theirs
- * after, through components().
+ * and the image codecs {'imdc', fourcc} of the built-in profiles. Games
+ * register theirs after, through components().
  *
  * openMovie(): a movie that cannot be built answers 0 and records the error; a
  * stream given with DisposeAfterUse::YES is deleted then too. The new movie is
@@ -79,9 +78,9 @@ public:
 	 * the time bases run first, then the movies in the order that they were
 	 * opened, starting after the one where the last call stopped at its
 	 * deadline (the cursor of the original, kept in the runtime). A budget of 0,
-	 * which is the default of the modern releases, never stops early. The
-	 * original's cursor also skips the first movie on the very first call; that
-	 * is not reproduced.
+	 * which is the default of the modern releases, never stops early; the
+	 * deadline is read on the clock of the options. The original's cursor also
+	 * skips the first movie on the very first call; that is not reproduced.
 	 */
 	void task() override;
 
@@ -103,8 +102,8 @@ public:
 	StreamTable &streams() { return _streams; }
 
 	/**
-	 * The longest MoviesTask spends, in ms: the option, or else the value of the release (0
-	 * for the modern releases).
+	 * The longest MoviesTask spends, in ms: the option, or else the default of
+	 * the release (0, no limit, for the modern releases).
 	 */
 	uint32 budgetMs() const;
 
@@ -119,9 +118,20 @@ public:
 
 	/**
 	 * Record the error of a toolbox call (SetMoviesError): the first error since
-	 * it was read is kept, and the first since the sticky error was cleared.
+	 * it was read is kept, and the first since the sticky error was cleared. The
+	 * error procedure is called for every error, not only for the first.
 	 */
 	void setError(int32 error);
+
+	typedef void (*ErrorProc)(int32 error, void *refCon);
+
+	/** Set the procedure that is called with every error; 0 removes it. */
+	void setErrorProc(ErrorProc proc, void *refCon);
+
+	/**
+	 * The movie at a place of the list, in the order in which they were opened.
+	 */
+	ModernMovie *movieAt(uint index) const { return index < _movies.size() ? _movies[index] : nullptr; }
 
 private:
 	void registerBuiltIns();
@@ -136,9 +146,11 @@ private:
 	Common::ScopedPtr<TimeBaseSet> _timeBases;
 	Common::ScopedPtr<ImageCodecManager> _icm;
 	Common::Array<ModernMovie *> _movies; // Owned.
-	uint16 _taskCursor;
+	uint _taskCursor;
 	int32 _error;
 	int32 _stickyError;
+	ErrorProc _errorProc;
+	void *_errorRefCon;
 };
 
 /**

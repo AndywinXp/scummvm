@@ -36,6 +36,14 @@ namespace QuickTimeModern {
 class ModernMovie;
 
 /**
+ * Put a region through a matrix as the image compression manager does: a
+ * rectangle that goes through a matrix that only moves and scales stays the
+ * rectangle of the transformed bounds, a region of any other shape and
+ * anything that a matrix turns is mapped pixel by pixel.
+ */
+QuickTime::Region transformRegion(const QuickTime::Region &source, const QuickTime::Matrix &matrix);
+
+/**
  * The usage flags of a track (SetTrackUsage, the flags of the 'tkhd' atom):
  * a track plays when it is enabled and has the usage that the movie asks for,
  * which is kUsageInMovie for a movie that plays.
@@ -69,9 +77,9 @@ struct TrackEvaluation {
  *
  * The data of a media is a data reference: the media's own reference when it
  * has one, otherwise the one of the movie, which is the stream it was opened
- * from. The handler is found by the component manager as the best match of
- * {'mhlr', media type}. The media owns the sample source, the data source and
- * the handler instance; the handler object belongs to the instance.
+ * from. The handler is found by the component manager as the first component
+ * of {'mhlr', media type}. The media owns the sample source, the data source
+ * and the handler instance; the handler object belongs to the instance.
  */
 class ModernMedia {
 public:
@@ -91,22 +99,27 @@ public:
 	/**
 	 * Open the data of the media.
 	 *
+	 * The reference is the one of the first sample description (its data
+	 * reference index counts from 1); a media with no reference table, or one
+	 * whose entry says that the data is in the movie file itself, reads the
+	 * reference of the movie.
+	 *
 	 * @param movieRef    The data reference of the movie itself.
-	 * @param resolver    The reference of the options' resolver, for media whose
-	 *                    data is in another file; 0 for none.
+	 * @param resolver    The resolver of the options, for media whose data is
+	 *                    in another file; 0 for none.
 	 * @return kNoErr, kCouldNotResolveDataRef when the data is elsewhere and
 	 *         cannot be found, or the error of the data handler
 	 */
 	QuickTime::ComponentResult openData(QuickTime::ComponentManager &manager, const QuickTime::DataRef &movieRef, QuickTime::DataRefResolver *resolver);
 
 	/**
-	 * Find and open the handler of the media and start it
-	 * (Media_OpenAndInstallHandler).
+	 * Find and open the handler of the media and start it.
 	 *
 	 * @param host     The track, the handler's view of it.
 	 * @param init     What the handler is told at the start.
-	 * @return kNoErr, kNoMediaHandler when no component handles the type, or
-	 *         the error of the handler; the track is then disabled
+	 * @return kNoErr, kCantFindHandler when no component handles the type,
+	 *         kCantOpenHandler, or the error of the handler; the track is then
+	 *         disabled
 	 */
 	QuickTime::ComponentResult openHandler(QuickTime::ComponentManager &manager, MediaHost &host, const MediaInit &init);
 
@@ -136,6 +149,10 @@ private:
  * at the next task (the matrix and the clip reach the handler as a display
  * state change; the layer re-sorts the movie's tracks; the usage is applied by
  * the movie as a deferred edit before its task).
+ *
+ * A track whose media or handler could not be started stays in the movie
+ * disabled and unusable: no call reaches its handler any more and it cannot be
+ * enabled (SetTrackEnabled answers kCantEnableTrack).
  */
 class ModernTrack : public QuickTime::Track, public MediaHost {
 public:
@@ -167,7 +184,9 @@ public:
 	uint32 usage() const { return _usage; }
 
 	/**
-	 * Change the usage bits of the mask (SetTrackUsage); the movie applies it
+	 * Change the usage bits of the mask (SetTrackUsage): the active list of
+	 * the movie is worked out again, a handler of a movie that is active is
+	 * told that its track started or stopped, and the movie applies the edit
 	 * before its next task.
 	 */
 	void setUsage(uint32 flags, uint32 mask);
@@ -208,9 +227,17 @@ public:
 	/** The duration of the track: the sum of its edits, movie scale. */
 	QuickTime::TimeValue duration() const { return _edits.duration(); }
 
+	/** The handler of the media, 0 when none was started. */
+	MediaHandler *handler() const { return _unusable ? nullptr : _media.handler(); }
+
+	/** Whether the handler of the track started. */
+	bool usable() const { return !_unusable; }
+
+	/** The handler could not start: the track is disabled for good. */
+	void markUnusable();
+
 	/**
-	 * Work out whether the track shows media at a time and when to look again
-	 * (Movie_UpdateCurrentTime_TrackCallback).
+	 * Work out whether the track shows media at a time and when to look again.
 	 *
 	 * A track that is not enabled, has no size or lacks the usage is not active
 	 * and opaque. Otherwise the next time at which it starts or stops showing
@@ -226,32 +253,139 @@ public:
 	/** Whether the pictures of the track hide what is below them. */
 	bool isOpaque() const { return _opaque; }
 
+	/** Whether the handler draws by itself what is below its pictures. */
+	bool usesComposite() const { return _usesComposite; }
+
 	/**
 	 * The time at which the movie has to look at this track again; -1 for none.
 	 */
 	QuickTime::TimeValue nextTaskTime() const { return _nextTaskTime; }
 
 	/**
-	 * The bounds of the track in movie coordinates at a time: its size
-	 * through the matrix of the track and the one of the movie
-	 * (Track_BuildDisplayRegion).
+	 * The handler changes the matrix of the track by itself while it plays: the
+	 * track is tasked before the others and the movie does not count its area
+	 * in the box (the dirty matrix of the original).
+	 */
+	bool matrixDirty() const { return _matrixDirty; }
+	void setMatrixDirty(bool dirty);
+
+	/**
+	 * The bounds of the track in movie coordinates: its size through the matrix
+	 * of the track and the one of the movie cut by
+	 * the clip of the track.
 	 */
 	Common::Rect displayBounds() const;
 
 	/**
-	 * The region of the movie that the track covers: its bounds cut by its clip
-	 * and the movie's.
+	 * The region of the movie that the track covers: its bounds cut by its
+	 * clip, in movie coordinates.
 	 */
 	QuickTime::Region displayRegion() const;
+
+	/**
+	 * The size of the track as a region in the coordinates of the track, cut
+	 * by the clip; empty for a track without size or with a dirty matrix.
+	 *
+	 * @param bounds  Receives the bounding box of the region.
+	 */
+	QuickTime::Region ownRegion(Common::Rect &bounds) const;
+
+	/**
+	 * The next movie time, in the direction of the rate, at which the track has
+	 * something interesting (GetTrackNextInterestingTime): an edit that starts
+	 * or ends, or what its handler finds in its media (a sample, a key frame,
+	 * a step).
+	 *
+	 * @param flags  InterestingFlags.
+	 * @return the time, -1 for none
+	 */
+	QuickTime::TimeValue nextInterestingTime(uint32 flags, QuickTime::TimeValue from, QuickTime::Fixed rate) const;
+
+	/**
+	 * Whether an edit of the track that is not empty is at a time
+	 *
+	 * @param usageMask  The usage that the track needs, besides being enabled.
+	 */
+	bool hasPlayableEdit(uint32 usageMask, QuickTime::TimeValue movieTime) const;
+
+	/**
+	 * The part of the picture that shows the track, in movie coordinates: its
+	 * display region without what the opaque tracks in front of it cover. Made
+	 * by the movie at every evaluation.
+	 */
+	const QuickTime::Region &visibleRegion() const { return _visible; }
+	bool hasVisibleRegion() const { return _hasVisible; }
+
+	/**
+	 * Whether the track is drawn through the composite of the movie: some
+	 * track in front of it, or it itself, has pictures that hide nothing and
+	 * meet its visible region.
+	 */
+	bool needsComposite() const { return _needsComposite; }
+
+	/** The movie made a new visible region of the track at an evaluation. */
+	void setVisible(const QuickTime::Region &region, bool needsComposite);
+
+	/** The track shows nothing any more. */
+	void dropVisible();
+
+	/**
+	 * The track has to be drawn again at the next task of a movie that does not
+	 * move (the bounds of the original were invalidated).
+	 */
+	bool boundsDirty() const { return _boundsDirty; }
+	void setBoundsDirty(bool dirty) { _boundsDirty = dirty; }
 
 	/** Whether the matrix or the clip changed since the handler was told. */
 	bool displayStateDirty() const { return _displayDirty; }
 
 	/**
-	 * Tell the handler what changed (Media_UpdateTrackDisplayState) and clear
+	 * The surface that the track draws into was made again: the handler is told
+	 * about the display and draws again at the next task, without the movie
+	 * working out its tracks again.
+	 */
+	void requestRedraw() {
+		_displayDirty = true;
+		_boundsDirty = true;
+	}
+
+	/**
+	 * Whether the stream of the sound of the track is in the mix of the movie.
+	 */
+	bool inMix() const { return _inMix; }
+	void setInMix(bool inMix) { _inMix = inMix; }
+
+	/**
+	 * Forget what the movie worked out of the display state of the track; the
+	 * handler is told at the next task.
+	 */
+	void invalidateDisplay();
+
+	/**
+	 * Make the matrix that the picture of the track goes through: the one of
+	 * the track times the one of the movie.
+	 */
+	void updateDisplayMatrix();
+
+	/** Whether the display matrix is the one of the movie as it is now. */
+	bool displayMatrixValid() const { return _displayValid; }
+
+	/**
+	 * Tell the handler what changed and clear
 	 * the flag.
 	 */
 	void applyDisplayState();
+
+	/**
+	 * Tell the handler what changed: the matrix when it did, the clip when the
+	 * movie says so.
+	 */
+	void applyDisplayState(bool matrix, bool clip);
+
+	/**
+	 * Give the handler the volume of the movie times the one of the track
+	 */
+	void applyEffectiveVolume();
 
 	// MediaHost
 	QuickTime::Version version() const override;
@@ -288,9 +422,18 @@ private:
 	Common::ScopedPtr<Matte> _matte;
 	EditMap _edits;
 	ModernMedia _media;
+	QuickTime::Region _visible;
+	bool _hasVisible;
+	bool _needsComposite;
+	bool _unusable;
 	bool _active;
 	bool _opaque;
+	bool _usesComposite;
+	bool _matrixDirty;
+	bool _boundsDirty;
 	bool _displayDirty;
+	bool _displayValid;
+	bool _inMix;
 	QuickTime::TimeValue _nextTaskTime;
 };
 

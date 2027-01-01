@@ -21,8 +21,12 @@
 
 #include "video/quicktime/modern/track.h"
 
+#include "common/endian.h"
 #include "common/textconsole.h"
+#include "common/util.h"
 
+#include "video/quicktime/common/fixmath.h"
+#include "video/quicktime/common/matrix.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/runtime.h"
@@ -30,6 +34,141 @@
 namespace QuickTimeModern {
 
 using namespace QuickTime;
+
+namespace {
+
+// The marker that ends the lists of a QuickDraw region
+const int16 kRegionEnd = 0x7FFF;
+
+void toggleBoundary(Common::Array<int16> &row, int16 value) {
+	for (uint i = 0; i < row.size(); i++) {
+		if (row[i] == value) {
+			row.remove_at(i);
+			return;
+		}
+
+		if (row[i] > value) {
+			row.insert_at(i, value);
+			return;
+		}
+	}
+
+	row.push_back(value);
+}
+
+// The QuickDraw region of a 'crgn' atom: its size, its bounds and then the rows of the scan line form,
+// each a vertical position and the horizontal positions where the pixels of the row differ from the row above
+bool decodeQuickDrawRegion(const Common::Array<byte> &bytes, Region &region) {
+	region.clear();
+	if (bytes.size() < 10)
+		return false;
+
+	const int size = (int)READ_BE_UINT16(bytes.data());
+	const int top = READ_BE_INT16(bytes.data() + 2);
+	const int left = READ_BE_INT16(bytes.data() + 4);
+	const int bottom = READ_BE_INT16(bytes.data() + 6);
+	const int right = READ_BE_INT16(bytes.data() + 8);
+	const Common::Rect bounds(left, top, right, bottom);
+	if (right <= left || bottom <= top || !bounds.isValidRect())
+		return false;
+
+	const uint available = MIN<uint>((uint)size, bytes.size());
+	if (size <= 10 || available < 12) {
+		region.setRect(bounds);
+		return true;
+	}
+
+	Common::Array<int16> row;
+	int rowTop = top;
+	uint position = 10;
+
+	while (position + 2 <= available) {
+		const int16 vertical = READ_BE_INT16(bytes.data() + position);
+		position += 2;
+		if (vertical == kRegionEnd)
+			break;
+
+		// What the previous row showed lasts until this one
+		for (uint i = 0; i + 1 < row.size() && vertical > rowTop; i += 2)
+			region.unionRect(Common::Rect(row[i], rowTop, row[i + 1], vertical));
+
+		while (position + 2 <= available) {
+			const int16 horizontal = READ_BE_INT16(bytes.data() + position);
+			position += 2;
+			if (horizontal == kRegionEnd)
+				break;
+
+			toggleBoundary(row, horizontal);
+		}
+
+		rowTop = vertical;
+	}
+
+	region.intersectRect(bounds);
+	return !region.isEmpty();
+}
+
+// Whether a matrix turns, skews or flips: the case in which the ICM does not just map a rectangle
+bool isRotating(const Matrix &matrix) {
+	return matrixType(matrix) >= kMatrixRotate || matrix.m[0][0] < 0 || matrix.m[1][1] < 0;
+}
+
+// The region of the pixels of the target that the matrix takes from the source: every target pixel is
+// mapped back and kept when it lands in the source
+Region mapBack(const Region &source, const Common::Rect &target, const Matrix &matrix) {
+	Region result;
+	Matrix inverse;
+	if (!matrixInverse(matrix, inverse))
+		return Region(target);
+
+	const Common::Rect sourceBounds = source.bounds();
+
+	for (int y = target.top; y < target.bottom; y++) {
+		int runStart = 0;
+		bool inside = false;
+
+		for (int x = target.left; x <= target.right; x++) {
+			bool hit = false;
+			if (x < target.right) {
+				Fixed point[2] = {(Fixed)((x << 16) + 0x8000), (Fixed)((y << 16) + 0x8000)};
+				transformPoints(inverse, point, 1);
+				const int sourceX = point[0] >> 16;
+				const int sourceY = point[1] >> 16;
+				hit = sourceBounds.contains(sourceX, sourceY) && source.contains(sourceX, sourceY);
+			}
+
+			if (hit && !inside) {
+				runStart = x;
+				inside = true;
+			} else if (!hit && inside) {
+				result.unionRect(Common::Rect(runStart, y, x, y + 1));
+				inside = false;
+			}
+		}
+	}
+
+	return result;
+}
+
+} // End of anonymous namespace
+
+Region transformRegion(const Region &source, const Matrix &matrix) {
+	if (source.isEmpty())
+		return Region();
+
+	if (matrixType(matrix) == kMatrixIdentity)
+		return source;
+
+	Common::Rect target = source.bounds();
+	transformRect(matrix, target);
+	if (target.isEmpty() || !target.isValidRect())
+		return Region();
+
+	if (isRotating(matrix) || !source.isRect())
+		return mapBack(source, target, matrix);
+
+	return Region(target);
+}
 
 ModernMedia::ModernMedia(const MediaInfo &info) : _info(info), _manager(nullptr), _handlerInstance(nullptr), _handler(nullptr) {
 }
@@ -40,19 +179,49 @@ ModernMedia::~ModernMedia() {
 }
 
 ComponentResult ModernMedia::openData(QuickTime::ComponentManager &manager, const DataRef &movieRef, DataRefResolver *resolver) {
+	DataRef reference = movieRef;
+	bool external = false;
+
+	// The entry that the first sample description names; a media without a table reads the movie
+	if (!_info.dataRefs.empty()) {
+		uint index = 1;
+		if (!_info.samples.descriptions.empty()) {
+			const uint named = _info.samples.descriptions[0].dataRefIndex;
+			if (named >= 1 && named <= _info.dataRefs.size())
+				index = named;
+		}
+
+		const DataRefEntry &entry = _info.dataRefs[index - 1];
+		if (!entry.selfContained()) {
+			if (!resolver)
+				return kCouldNotResolveDataRef;
+
+			reference.type = entry.type;
+			reference.path = dataRefPath(entry);
+			external = true;
+		}
+	}
+
 	ComponentResult error = kNoErr;
-	_data.reset(DataSource::open(manager, movieRef, error));
+	_data.reset(DataSource::open(manager, reference, error));
 	if (!_data)
-		return error;
+		return external ? kCouldNotResolveDataRef : error;
 
 	_samples.reset(new SampleSource(_info, *_data));
 	return kNoErr;
 }
 
 ComponentResult ModernMedia::openHandler(QuickTime::ComponentManager &manager, MediaHost &host, const MediaInit &init) {
-	const ComponentID id = manager.findNext(0, describeMediaHandler(_info.type));
+	if (_handlerInstance && _manager) {
+		_manager->close(_handlerInstance);
+		_handlerInstance = nullptr;
+		_handler = nullptr;
+	}
+
+	// The first component of the type that is registered for the media type, whoever made it
+	const ComponentID id = manager.findNext(0, ComponentDescription(kMediaHandlerComponentType, _info.type, 0));
 	if (!id)
-		return kNoMediaHandler;
+		return kCantFindHandler;
 
 	ComponentInstance *instance = manager.open(id);
 	MediaHandler *handler = instance ? MediaHandlerComponent::handlerOf(instance) : nullptr;
@@ -71,76 +240,418 @@ ComponentResult ModernMedia::openHandler(QuickTime::ComponentManager &manager, M
 
 ModernTrack::ModernTrack(ModernMovie &movie, const TrackInfo &info, uint index) : _movie(movie), _info(info), _index(index), _usage(info.flags & 0x0F),
 		_layer(info.layer), _volume(info.volume), _balance(info.media.balance), _matrix(info.matrix), _displayMatrix(info.matrix), _media(info.media),
-		_active(false), _opaque(true), _displayDirty(true), _nextTaskTime(-1) {
+		_hasVisible(false), _needsComposite(false), _unusable(false), _active(false), _opaque(true), _usesComposite(false), _matrixDirty(false),
+		_boundsDirty(false), _displayDirty(true), _displayValid(false), _inMix(false), _nextTaskTime(-1) {
 	_graphicsMode.mode = info.media.graphicsMode;
 	for (uint i = 0; i < 3; i++)
 		_graphicsMode.opColor[i] = info.media.opColor[i];
 
 	_edits.build(info.edits, info.hasEditList, (TimeValue)info.duration, movie.timeScale(), info.media.timeScale, (TimeValue)info.media.duration);
+
+	if (!info.clip.empty()) {
+		Region clip;
+		if (decodeQuickDrawRegion(info.clip, clip))
+			_clip.reset(new Region(clip));
+	}
+
+	updateDisplayMatrix();
 }
 
 ModernTrack::~ModernTrack() {
 }
 
 void ModernTrack::setEnabled(bool enabled) {
+	if (_unusable) {
+		if (enabled)
+			_movie.runtime().setError(kCantEnableTrack);
+
+		return;
+	}
+
 	setUsage(enabled ? kUsageEnabled : 0, kUsageEnabled);
 }
 
 void ModernTrack::setLayer(int16 layer) {
+	if (_layer == layer)
+		return;
+
 	_layer = layer;
-	_movie.trackChanged(this);
+	_movie.rebuildActiveList();
 }
 
 void ModernTrack::setMatrix(const Matrix &matrix) {
+	if (matrixEqual(matrix, _matrix))
+		return;
+
 	_matrix = matrix;
-	_displayDirty = true;
-	_movie.trackChanged(this);
+	invalidateDisplay();
 }
 
 void ModernTrack::setVolume(int16 volume) {
+	if (_volume == volume)
+		return;
+
 	_volume = volume;
+	applyEffectiveVolume();
 }
 
 void ModernTrack::setUsage(uint32 flags, uint32 mask) {
-	_usage = (_usage & ~mask) | (flags & mask);
+	const uint32 before = _usage;
+	const uint32 after = (flags & mask) | (before & ~mask);
+	if (after == before)
+		return;
+
+	_usage = after;
+	_movie.rebuildActiveList();
+
+	if (!((after ^ before) & kUsageEnabled))
+		return;
+
+	const bool on = (after & kUsageEnabled) != 0;
+	MediaHandler *playing = handler();
+
+	if (playing && _movie.isActive()) {
+		if (on)
+			playing->setRate(_movie.effectiveRate());
+
+		playing->setActive(on);
+	}
+
+	if (!on)
+		dropVisible();
+
+	_movie.updateAudioSource(this);
 	_movie.trackUsageChanged(this);
 }
 
+void ModernTrack::markUnusable() {
+	setUsage(0, kUsageEnabled);
+	_unusable = true;
+}
+
 void ModernTrack::setClip(const Region *clip) {
+	if (!clip && !_clip)
+		return;
+
+	if (clip && _clip && *clip == *_clip)
+		return;
+
 	_clip.reset(clip ? new Region(*clip) : nullptr);
-	_displayDirty = true;
-	_movie.trackChanged(this);
+	invalidateDisplay();
 }
 
 void ModernTrack::setGraphicsMode(const GraphicsMode &mode) {
 	_graphicsMode = mode;
 	_movie.trackChanged(this);
+
+	if (handler())
+		handler()->graphicsModeChanged();
 }
 
 void ModernTrack::setMatte(Matte *matte) {
 	_matte.reset(matte);
+	_movie.trackChanged(this);
+
+	if (handler())
+		handler()->graphicsModeChanged();
 }
 
 void ModernTrack::setBalance(int16 balance) {
 	_balance = balance;
+
+	if (handler())
+		handler()->setBalance(balance);
+}
+
+void ModernTrack::setMatrixDirty(bool dirty) {
+	if (_matrixDirty == dirty)
+		return;
+
+	_matrixDirty = dirty;
+	_movie.rebuildActiveList();
+	invalidateDisplay();
+}
+
+void ModernTrack::invalidateDisplay() {
+	_displayDirty = true;
+	_displayValid = false;
+	_movie.trackChanged(this);
+}
+
+void ModernTrack::updateDisplayMatrix() {
+	_displayMatrix = _matrix;
+	matrixConcat(_movie.matrix(), _displayMatrix);
+	_displayValid = true;
 }
 
 void ModernTrack::evaluate(TrackEvaluation &evaluation) {
-	_active = false;
-	_opaque = true;
-	_nextTaskTime = -1;
+	if (!enabled() || !_info.width || !_info.height || (_usage & evaluation.usageMask) != evaluation.usageMask) {
+		_opaque = true;
+		_active = false;
+		_nextTaskTime = -1;
+		return;
+	}
+
+	const int editCount = (int)_edits.count();
+	int editIndex = _edits.editIndexAt(evaluation.movieTime) + 1; // counted from 1, 0 for a time outside the track
+	TimeValue edgeStart = -1;
+	TimeValue edgeDuration = 0;
+	bool nonEmpty = false;
+	bool search = true;
+
+	if (editIndex) {
+		edgeStart = _edits.edit(editIndex - 1).movieStart;
+		nonEmpty = !_edits.edit(editIndex - 1).isEmpty();
+	} else if (evaluation.rate >= 0) {
+		search = false;
+	} else {
+		// Playing backwards from beyond the end: start at the last edit
+		editIndex = editCount;
+		edgeStart = duration();
+	}
+
+	// The next time at which an edit of the other kind (empty or not) starts, in the direction of play
+	if (search) {
+		bool haveBoundary = false;
+
+		if (evaluation.rate < 0) {
+			while (editIndex > 0) {
+				const Edit &edit = _edits.edit(editIndex - 1);
+				if (edit.isEmpty() == nonEmpty) {
+					edgeStart += edgeDuration;
+					haveBoundary = true;
+					break;
+				}
+
+				edgeDuration = edit.duration;
+				edgeStart -= edit.duration;
+				editIndex--;
+			}
+
+			if (!haveBoundary)
+				edgeStart = -1;
+		} else {
+			bool pastLastEdit = true;
+
+			while (editIndex >= 1 && editIndex <= editCount) {
+				const Edit &edit = _edits.edit(editIndex - 1);
+				edgeDuration = edit.duration;
+				if (edit.isEmpty() == nonEmpty) {
+					pastLastEdit = false;
+					break;
+				}
+
+				editIndex++;
+				edgeStart += edgeDuration;
+			}
+
+			if (pastLastEdit && evaluation.activeEnd <= edgeStart)
+				edgeStart = -1;
+			else
+				haveBoundary = true;
+		}
+
+		if (haveBoundary) {
+			if (evaluation.nextTaskTime < 0)
+				evaluation.nextTaskTime = edgeStart;
+			else if (evaluation.rate >= 0)
+				evaluation.nextTaskTime = MIN(evaluation.nextTaskTime, edgeStart);
+			else
+				evaluation.nextTaskTime = MAX(evaluation.nextTaskTime, edgeStart);
+		}
+	}
+
+	MediaHandler *playing = handler();
+	const TimeValue handlerTime = playing ? playing->nextTaskTime() : -1;
+	if (handlerTime != -1) {
+		const bool earlier = evaluation.rate < 0 ? evaluation.nextTaskTime < handlerTime
+			: (evaluation.nextTaskTime < 0 || handlerTime < evaluation.nextTaskTime);
+		if (earlier) {
+			edgeStart = handlerTime;
+			evaluation.nextTaskTime = handlerTime;
+		}
+	}
+
+	if (nonEmpty && playing) {
+		bool opaque = true;
+		bool composes = false;
+		playing->getTrackOpaque(opaque, composes);
+		_opaque = opaque;
+		_usesComposite = composes;
+
+		if (!opaque)
+			evaluation.hasNonOpaqueTrack = true;
+	} else {
+		_opaque = true;
+	}
+
+	_active = nonEmpty;
+
+	// A track that shows media with nothing to change before the end looks again at the end of its direction
+	if (edgeStart == -1 && nonEmpty)
+		_nextTaskTime = evaluation.rate < 0 ? 0 : evaluation.activeEnd;
+	else
+		_nextTaskTime = edgeStart;
+}
+
+Region ModernTrack::ownRegion(Common::Rect &bounds) const {
+	bounds = Common::Rect();
+	if (!_info.width || !_info.height || _matrixDirty)
+		return Region();
+
+	Common::Rect rect(0, 0, fixRound(_info.width), fixRound(_info.height));
+	if (rect.isEmpty() || !rect.isValidRect())
+		return Region();
+
+	Region region(rect);
+	bounds = rect;
+
+	if (_clip) {
+		region.intersectWith(*_clip);
+		const Common::Rect clipBounds = _clip->bounds();
+		if (!clipBounds.isEmpty() && bounds.intersects(clipBounds))
+			bounds.clip(clipBounds);
+		else
+			bounds = Common::Rect();
+	}
+
+	return region;
 }
 
 Common::Rect ModernTrack::displayBounds() const {
-	return Common::Rect();
+	Common::Rect bounds;
+	ownRegion(bounds);
+	if (bounds.isEmpty())
+		return bounds;
+
+	Matrix matrix = _matrix;
+	matrixConcat(_movie.matrix(), matrix);
+	transformRect(matrix, bounds);
+	return bounds;
 }
 
 Region ModernTrack::displayRegion() const {
-	return Region();
+	Common::Rect bounds;
+	const Region own = ownRegion(bounds);
+	Matrix matrix = _matrix;
+	matrixConcat(_movie.matrix(), matrix);
+	return transformRegion(own, matrix);
+}
+
+TimeValue ModernTrack::nextInterestingTime(uint32 flags, TimeValue from, Fixed rate) const {
+	const bool forward = rate >= 0;
+	TimeValue best = -1;
+
+	// An edit that starts or ends
+	if (flags & (kNextTimeMediaEdit | kNextTimeTrackEdit))
+		best = _edits.nextActivityChange(from, forward);
+
+	// What the handler finds in the media, brought back to the time of the movie
+	const uint32 mediaFlags = kNextTimeMediaSample | kNextTimeSyncSample | kNextTimeStep;
+	MediaHandler *playing = handler();
+	if (playing && (flags & mediaFlags)) {
+		TimeValue searchFrom = from;
+		TimeValue mediaFrom = _edits.mediaTimeAt(from);
+		uint32 searchFlags = flags & (mediaFlags | kNextTimeEdgeOK);
+
+		// From inside an empty edit the search starts where the next edit shows media, and what starts there counts
+		if (mediaFrom < 0) {
+			searchFrom = _edits.nextActivityChange(from, forward);
+			mediaFrom = searchFrom >= 0 ? _edits.mediaTimeAt(searchFrom) : -1;
+			searchFlags |= kNextTimeEdgeOK;
+		}
+
+		if (mediaFrom >= 0) {
+			const TimeValue mediaTime = playing->nextInterestingTime(searchFlags, mediaFrom, rate, nullptr);
+			const TimeValue found = mediaTime >= 0 ? _edits.movieTimeOfMediaTime(mediaTime, searchFrom, forward) : -1;
+
+			if (found >= 0 && (best < 0 || (forward ? found < best : found > best)))
+				best = found;
+		}
+	}
+
+	return best;
+}
+
+bool ModernTrack::hasPlayableEdit(uint32 usageMask, TimeValue movieTime) const {
+	if ((_usage & usageMask) != usageMask)
+		return false;
+
+	TimeValue time = movieTime;
+	TimeValue endTime = time;
+	TimeValue segmentStart, segmentEnd;
+	_movie.activeSegment(segmentStart, segmentEnd);
+
+	if (segmentStart >= 0) {
+		if (time < segmentStart)
+			time = segmentStart;
+
+		if (endTime > segmentEnd)
+			endTime = segmentEnd;
+	}
+
+	const TimeValue length = duration();
+	if (time == length) {
+		if (_movie.duration() != time)
+			return false;
+	} else if (!(time < length)) {
+		return false;
+	}
+
+	if (endTime >= length) {
+		if (endTime == time)
+			time = length - 1;
+
+		endTime = length - 1;
+	}
+
+	if (endTime != time)
+		endTime--;
+
+	const int first = _edits.editIndexAt(time) + 1;
+	const int last = _edits.editIndexAt(endTime) + 1;
+
+	// An index of 0 stands for a slot that is not an edit; the original counts it as one that shows media
+	for (int index = first; index <= last; index++) {
+		if (index == 0 || !_edits.edit(index - 1).isEmpty())
+			return true;
+	}
+
+	return false;
+}
+
+void ModernTrack::setVisible(const Region &region, bool needsComposite) {
+	_visible = region;
+	_hasVisible = true;
+	_needsComposite = needsComposite;
+}
+
+void ModernTrack::dropVisible() {
+	_visible.clear();
+	_hasVisible = false;
 }
 
 void ModernTrack::applyDisplayState() {
-	_displayDirty = false;
+	applyDisplayState(true, true);
+}
+
+void ModernTrack::applyDisplayState(bool matrix, bool clip) {
+	MediaHandler *playing = handler();
+	if (!playing)
+		return;
+
+	if (matrix && !_displayValid)
+		updateDisplayMatrix();
+
+	playing->displayStateChanged(matrix, clip);
+
+	if (matrix)
+		_displayDirty = false;
+}
+
+void ModernTrack::applyEffectiveVolume() {
+	if (handler())
+		handler()->setVolume(effectiveVolume());
 }
 
 Version ModernTrack::version() const {
@@ -201,7 +712,8 @@ TimeValue ModernTrack::movieToMediaTime(TimeValue movieTime) const {
 }
 
 const Region *ModernTrack::displayClip() const {
-	return _clip.get();
+	// A track that moves by itself has no limit; the others are limited to what shows them
+	return _hasVisible && !_matrixDirty ? &_visible : nullptr;
 }
 
 int16 ModernTrack::effectiveVolume() const {

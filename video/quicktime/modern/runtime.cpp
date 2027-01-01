@@ -49,7 +49,7 @@ public:
 
 ModernRuntime::ModernRuntime(Version version, const Options &options) : Runtime(version, options), _clock(options.timeSource),
 		_capabilities(ModernCapabilities::forVersion(version)), _components(new QuickTimeModern::ComponentManager(_version)), _systemClock(nullptr),
-		_soundClock(nullptr), _taskCursor(0), _error(0), _stickyError(0) {
+		_soundClock(nullptr), _taskCursor(0), _error(0), _stickyError(0), _errorProc(nullptr), _errorRefCon(nullptr) {
 	if (!_clock) {
 		_ownClock.reset(new HostClock());
 		_clock = _ownClock.get();
@@ -61,6 +61,7 @@ ModernRuntime::ModernRuntime(Version version, const Options &options) : Runtime(
 }
 
 ModernRuntime::~ModernRuntime() {
+	// The movies close their handlers through the manager, so they go first
 	for (uint i = 0; i < _movies.size(); i++)
 		delete _movies[i];
 }
@@ -112,38 +113,67 @@ QuickTime::Movie *ModernRuntime::openMovie(Common::SeekableReadStream *stream, D
 
 void ModernRuntime::closeMovie(QuickTime::Movie *movie) {
 	for (uint i = 0; i < _movies.size(); i++) {
-		if (_movies[i] == movie) {
-			_movies.remove_at(i);
-			delete static_cast<ModernMovie *>(movie);
-			return;
-		}
+		if (_movies[i] != movie)
+			continue;
+
+		_movies.remove_at(i);
+
+		// A task that stopped at its deadline resumes at the movie after the one it stopped at
+		if (i < _taskCursor)
+			_taskCursor--;
+
+		delete static_cast<ModernMovie *>(movie);
+		return;
 	}
+
+	warning("QuickTimeModern: closeMovie of a movie this runtime does not hold");
 }
 
 void ModernRuntime::task() {
 	// Every reader of the call sees the same instant, unless the host wants the frames that are late
-	if (!_options.dropLateFrames)
+	const bool held = !_options.dropLateFrames;
+	if (held)
 		_systemClock->hold(_clock->millis());
 
 	_timeBases->poll();
 
-	for (uint i = 0; i < _movies.size(); i++) {
-		if (_movies[i]->isActive())
-			taskMovie(_movies[i]);
+	const uint32 budget = budgetMs();
+	const uint32 start = _clock->millis();
+	uint index = _taskCursor < _movies.size() ? _taskCursor : 0;
+	bool finished = true;
+
+	while (index < _movies.size()) {
+		ModernMovie *movie = _movies[index++];
+		if (!movie->isActive())
+			continue;
+
+		movie->taskMovie(0);
+
+		if (budget && (uint32)(_clock->millis() - start) >= budget) {
+			finished = index >= _movies.size();
+			break;
+		}
 	}
 
-	// A pass that was not cut short starts again at the first movie
-	_taskCursor = 0;
+	// A pass that ran to its end starts again at the first movie
+	_taskCursor = finished ? 0 : index;
 
-	if (!_options.dropLateFrames)
+	if (held)
 		_systemClock->release();
 }
 
 void ModernRuntime::taskMovie(ModernMovie *movie) {
+	const bool held = !_options.dropLateFrames;
+	if (held)
+		_systemClock->hold(_clock->millis());
+
 	_timeBases->poll();
 
 	if (movie->isActive())
 		movie->taskMovie(0);
+
+	if (held)
+		_systemClock->release();
 }
 
 int32 ModernRuntime::getMoviesError() {
@@ -173,6 +203,14 @@ void ModernRuntime::setError(int32 error) {
 
 	if (_stickyError == 0)
 		_stickyError = error;
+
+	if (_errorProc)
+		_errorProc(error, _errorRefCon);
+}
+
+void ModernRuntime::setErrorProc(ErrorProc proc, void *refCon) {
+	_errorProc = proc;
+	_errorRefCon = refCon;
 }
 
 QuickTime::Runtime *createRuntime(Version version, const Options &options) {

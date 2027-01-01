@@ -22,7 +22,10 @@
 #include "video/quicktime/modern/movie.h"
 
 #include "common/textconsole.h"
+#include "common/util.h"
 
+#include "video/quicktime/common/fixmath.h"
+#include "video/quicktime/common/matrix.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/runtime.h"
 
@@ -30,20 +33,66 @@ namespace QuickTimeModern {
 
 using namespace QuickTime;
 
+namespace {
+
+// The depth that the quality bits of a media are compared with: a 24 bit display is a 32 bit one for the toolbox
+int displayDepthOf(const DisplayModel &display) {
+	switch (display.depth) {
+	case 15:
+		return 16;
+	case 24:
+		return 32;
+	default:
+		return display.depth;
+	}
+}
+
+// The stream of the sound of a track, 0 when the track has none. A handler of the type 'soun' is a SoundMediaHandler: its
+// output is what joins the mix of the movie.
+SoundOutput *soundOutputOf(ModernTrack *track) {
+	MediaHandler *handler = track->handler();
+	if (!handler || handler->mediaType() != kSoundMediaType)
+		return nullptr;
+
+	return &static_cast<SoundMediaHandler *>(handler)->output();
+}
+
+} // End of anonymous namespace
+
 ModernMovie::ModernMovie(ModernRuntime &runtime, const Common::SharedPtr<MovieInfo> &info, const DataRef &dataRef, uint32 streamId) :
 		_runtime(runtime), _info(info), _dataRef(dataRef), _streamId(streamId), _timeBase(runtime.timeBases().create()),
 		_compositor(new Compositor(runtime.options().display, runtime.version())), _matrix(info->matrix), _volume(info->preferredVolume),
 				_active(false),
-		_hints(0), _activeStart(-1), _activeEnd(0), _rate(0), _preparedRate(0), _preparedTime(0), _trackEvaluationDirty(true), _nextTrackTaskTime(-1),
-		_deferredEditsPending(false), _inTask(false), _stale(true), _language(0), _rateCallBack(nullptr), _timeCallBack(nullptr) {
+		_hints(0), _previewState(kUsageInMovie), _duration((TimeValue)info->duration), _activeStart(-1), _activeEnd(0), _rate(0), _effectiveRate(0),
+		_preparedRate(0), _preparedTime(0), _trackEvaluationDirty(true), _nextTrackTaskTime(-1), _deferredEditsPending(false), _inTask(false),
+		_screenLocked(false), _stale(true), _language(0), _rateCallBack(nullptr), _timeCallBack(nullptr), _masterClockTrack(nullptr),
+		_drawingCompleteProc(nullptr), _drawingCompleteRefCon(nullptr), _drawingCompleteFlags(0), _boxValid(false), _hasPendingUncover(false),
+		_hasCompositeArea(false), _hasActiveVisualMedia(false), _activationChangesPending(false), _regionInvalidated(false) {
+	if (_duration < 0)
+		_duration = 0;
 }
 
 ModernMovie::~ModernMovie() {
+	_loop.release(*this);
+
+	// The streams of the sound tracks leave the mix before the handlers that own them go
+	for (uint i = 0; i < _tracks.size(); i++) {
+		ModernTrack *track = _tracks[i];
+		if (!track->inMix())
+			continue;
+
+		SoundOutput *output = soundOutputOf(track);
+		if (output)
+			_audio.removeSource(output);
+
+		track->setInMix(false);
+	}
+
 	for (uint i = 0; i < _tracks.size(); i++)
 		delete _tracks[i];
 
 	if (_timeBase) {
-		// The callbacks belong to the time base; the movie gives them back before it goes
+		// The callbacks belong to the time base; the movie gives them back before it gives the time base back
 		if (_rateCallBack)
 			_timeBase->disposeCallBack(_rateCallBack);
 
@@ -57,36 +106,252 @@ ModernMovie::~ModernMovie() {
 }
 
 ComponentResult ModernMovie::assemble() {
-	warning("QuickTimeModern: the loader of the movie is not written yet");
+	if (!_timeBase)
+		return kMemFullErr;
+
+	const TimeScale scale = timeScale();
+	if (scale <= 0)
+		return kBadPublicMovieAtom;
+
+	_timeBase->setStartTime(TimeRecord(0, scale));
+	_timeBase->setStopTime(TimeRecord(_duration, scale));
+	_timeBase->setValue((TimeValue)_info->currentTime, scale);
+
+	setBackground();
+
+	for (uint i = 0; i < _info->tracks.size(); i++)
+		_tracks.push_back(new ModernTrack(*this, _info->tracks[i], i));
+
+	recomputeDuration();
+
+	// Each media gets its data and its handler; the handler is told what the movie is like
+	QuickTime::ComponentManager &manager = _runtime.components();
+	for (uint i = 0; i < _tracks.size(); i++) {
+		ModernTrack *track = _tracks[i];
+		const TrackInfo &trackInfo = _info->tracks[i];
+
+		if (!trackInfo.matte.empty()) {
+			Matte *matte = new Matte();
+			if (_runtime.icm().decodeMatte(trackInfo.matte, *matte) == kNoErr)
+				track->setMatte(matte);
+			else
+				delete matte;
+		}
+
+		ComponentResult error = track->media().openData(manager, _dataRef, _runtime.options().dataRefs);
+
+		if (error == kNoErr) {
+			MediaInit init;
+			init.movieTimeScale = scale;
+			init.mediaTimeScale = track->media().timeScale();
+			init.movieDuration = _duration;
+			init.trackDuration = track->duration();
+			init.mediaDuration = track->media().duration();
+			init.effectiveRate = _effectiveRate;
+			init.volume = track->effectiveVolume();
+			init.width = track->width();
+			init.height = track->height();
+			track->updateDisplayMatrix();
+			init.displayMatrix = track->displayMatrix();
+
+			error = track->media().openHandler(manager, *track, init);
+			if (error == kNoErr) {
+				TimeValue start, end;
+				activeSegment(start, end);
+				track->handler()->setActiveSegment(start < 0 ? 0 : start, end);
+				updateAudioSource(track);
+			}
+		}
+
+		if (error != kNoErr) {
+			// The track stays, disabled; a reference that cannot be resolved is not reported
+			track->markUnusable();
+			if (error != kCouldNotResolveDataRef)
+				_runtime.setError(error);
+		}
+	}
+
+	armCallBacks();
+	rebuildActiveList();
+	selectAlternates();
+	selectMasterClock();
+
+	// The first evaluation makes the box and the pictures of the tracks
+	_trackEvaluationDirty = true;
+	_boxValid = false;
+	evaluateTracks(-1);
 	return kNoErr;
 }
 
+void ModernMovie::setBackground() {
+	const DisplayModel &display = _runtime.options().display;
+	if (!display.isIndexed()) {
+		_compositor->setBackground(display.frameFormat().RGBToColor(0, 0, 0));
+		return;
+	}
+
+	// The darkest colour of the palette
+	uint darkest = 0;
+	uint lowest = 0xFFFFFF;
+	for (uint i = 0; i < display.paletteSize(); i++) {
+		const uint level = display.palette[i * 3] + display.palette[i * 3 + 1] + display.palette[i * 3 + 2];
+		if (level < lowest) {
+			lowest = level;
+			darkest = i;
+		}
+	}
+
+	_compositor->setBackground(darkest);
+}
+
+void ModernMovie::recomputeDuration() {
+	TimeValue longest = 0;
+	for (uint i = 0; i < _tracks.size(); i++)
+		longest = MAX(longest, _tracks[i]->duration());
+
+	// A movie without tracks keeps the duration of its header
+	if (longest == 0 && (TimeValue)_info->duration > 0)
+		longest = (TimeValue)_info->duration;
+
+	_duration = longest;
+	const TimeValue stop = _activeStart >= 0 && longest > _activeEnd ? _activeEnd : longest;
+	if (_timeBase)
+		_timeBase->setStopTime(TimeRecord(stop, timeScale()));
+}
+
+// Geometry
+
 Common::Rect ModernMovie::box() const {
-	return _compositor->box();
+	ensureBox();
+	return _movieBox;
 }
 
-void ModernMovie::setBox(const Common::Rect &box) {
-	_compositor->setBox(box);
-}
+void ModernMovie::ensureBox() const {
+	if (_boxValid)
+		return;
 
-void ModernMovie::setMatrix(const Matrix &matrix) {
-	_matrix = matrix;
-	_trackEvaluationDirty = true;
+	ModernMovie *self = const_cast<ModernMovie *>(this);
+	self->_trackEvaluationDirty = true;
+	self->evaluateTracks(-1);
 }
 
 Common::Rect ModernMovie::naturalBounds() const {
-	return Common::Rect();
+	ensureBox();
+	return _naturalBox;
 }
+
+void ModernMovie::setBox(const Common::Rect &box) {
+	if (!box.isValidRect()) {
+		_runtime.setError(kInvalidRect);
+		return;
+	}
+
+	// A matrix that is not turned is made again from the natural box, keeping the flips
+	if (matrixType(_matrix) < kMatrixRotate) {
+		const int32 horizontalSign = _matrix.m[0][0] < 0 ? -1 : 1;
+		const int32 verticalSign = _matrix.m[1][1] < 0 ? -1 : 1;
+		matrixIdentity(_matrix);
+		_matrix.m[0][0] *= horizontalSign;
+		_matrix.m[1][1] *= verticalSign;
+		invalidateDisplay();
+	}
+
+	const Common::Rect oldBox = this->box();
+	const bool noPicture = _naturalBox.isEmpty();
+	Fixed horizontalScale = 0x10000;
+	Fixed verticalScale = 0x10000;
+
+	if (oldBox.right == oldBox.left)
+		_matrix.m[0][0] = 0;
+	else
+		horizontalScale = fixDiv(box.right - box.left, oldBox.right - oldBox.left);
+
+	if (oldBox.bottom == oldBox.top)
+		_matrix.m[1][1] = 0;
+	else
+		verticalScale = fixDiv(box.bottom - box.top, oldBox.bottom - oldBox.top);
+
+	matrixScale(_matrix, horizontalScale, verticalScale, (Fixed)((int32)oldBox.left << 16), (Fixed)((int32)oldBox.top << 16));
+	matrixTranslate(_matrix, (Fixed)((int32)(box.left - oldBox.left) << 16), (Fixed)((int32)(box.top - oldBox.top) << 16));
+	invalidateDisplay();
+
+	// A movie that shows nothing has no box to scale: the matrix keeps a size
+	if (noPicture) {
+		if (_matrix.m[0][0] == 0)
+			_matrix.m[0][0] = 0x10000;
+
+		if (_matrix.m[1][1] == 0)
+			_matrix.m[1][1] = 0x10000;
+
+		invalidateDisplay();
+	}
+
+	selectAlternates();
+	_stale = true;
+}
+
+void ModernMovie::setMatrix(const Matrix &matrix) {
+	if (matrixEqual(matrix, _matrix))
+		return;
+
+	_matrix = matrix;
+	invalidateDisplay();
+	_stale = true;
+}
+
+void ModernMovie::invalidateDisplay() {
+	_trackEvaluationDirty = true;
+	_boxValid = false;
+
+	// What was shown before cannot be compared with what will be: nothing is uncovered
+	_hasPendingUncover = false;
+	_pendingUncover.clear();
+	_previousVisible.clear();
+
+	for (uint i = 0; i < _tracks.size(); i++)
+		_tracks[i]->invalidateDisplay();
+}
+
+// Time
 
 TimeValue ModernMovie::getCurrentTime() const {
 	return _timeBase ? _timeBase->getTime(timeScale()) : 0;
 }
 
 void ModernMovie::setCurrentTime(TimeValue time) {
-	if (_timeBase)
-		_timeBase->setValue(time, timeScale());
+	if (!_timeBase)
+		return;
 
+	if (_timeCallBack)
+		_timeCallBack->cancel();
+
+	const TimeValue oldTime = getCurrentTime();
+	if (_preparedRate && _preparedTime != oldTime)
+		_preparedRate = 0;
+
+	_timeBase->setValue(time, timeScale());
+
+	// A time that moved against the direction of play puts the tracks that ended back in play
+	const TimeValue newTime = getCurrentTime();
+	if (_effectiveRate >= 0 ? newTime < oldTime : newTime > oldTime)
+		_trackEvaluationDirty = true;
+
+	timeChanged(false);
 	_stale = true;
+}
+
+void ModernMovie::timeChanged(bool fromCallBack) {
+	if (fromCallBack)
+		_trackEvaluationDirty = true;
+
+	for (uint i = 0; i < _tracks.size(); i++) {
+		ModernTrack *track = _tracks[i];
+		if (track->enabled() && track->handler())
+			track->handler()->timeJumped();
+	}
+
+	if (_timeCallBack && !_timeCallBack->isArmed())
+		_timeCallBack->callMeWhen(timeCallBack, this, 0, 0, 0);
 }
 
 Fixed ModernMovie::rate() const {
@@ -94,15 +359,78 @@ Fixed ModernMovie::rate() const {
 }
 
 void ModernMovie::setRate(Fixed rate) {
-	_rate = rate;
-	if (_timeBase)
-		_timeBase->setRate(rate);
+	if (_rate == rate || !_timeBase)
+		return;
+
+	CallBack *callback = _rateCallBack;
+
+	// Going from a stop to a play prepares the handlers first, unless that was done for this rate
+	if (rate && !_rate) {
+		if (!_preparedRate || rate != _preparedRate)
+			preroll(getCurrentTime(), rate);
+
+		_preparedRate = 0;
+	}
+
+	if (callback)
+		callback->cancel();
+
+	_timeBase->setRate(rate);
+	rateChanged(callback);
+}
+
+void ModernMovie::rateChanged(CallBack *callback) {
+	_rate = _timeBase->rate();
+	const Fixed effective = _timeBase->effectiveRate();
+
+	// A turn of the direction puts the tracks that ended in the other direction back in play
+	if ((_effectiveRate < 0) != (effective < 0))
+		_trackEvaluationDirty = true;
+
+	_effectiveRate = effective;
+
+	for (uint i = 0; i < _tracks.size(); i++) {
+		ModernTrack *track = _tracks[i];
+		if (track->enabled() && track->handler())
+			track->handler()->setRate(effective);
+	}
+
+	if (callback)
+		callback->callMeWhen(rateCallBack, this, kTriggerRateChange, 0, 0);
+}
+
+void ModernMovie::armCallBacks() {
+	if (!_timeBase || _rateCallBack)
+		return;
+
+	_effectiveRate = _timeBase->effectiveRate();
+	_rateCallBack = _timeBase->newCallBack(kCallBackAtRate);
+	if (_rateCallBack)
+		_rateCallBack->callMeWhen(rateCallBack, this, kTriggerRateChange, 0, 0);
+
+	_timeCallBack = _timeBase->newCallBack(kCallBackAtTimeJump);
+	if (_timeCallBack)
+		_timeCallBack->callMeWhen(timeCallBack, this, 0, 0, 0);
+}
+
+void ModernMovie::rateCallBack(CallBack *callback, void *refCon) {
+	static_cast<ModernMovie *>(refCon)->rateChanged(callback);
+}
+
+void ModernMovie::timeCallBack(CallBack *callback, void *refCon) {
+	static_cast<ModernMovie *>(refCon)->timeChanged(true);
 }
 
 void ModernMovie::start() {
-	if (!_active)
-		setActive(true);
+	if (!_active) {
+		const ComponentResult error = activate(true);
+		if (error != kNoErr) {
+			_runtime.setError(error);
+			return;
+		}
+	}
 
+	updateTrackMediaTimes(getCurrentTime(), 0);
 	setRate(preferredRate());
 }
 
@@ -111,7 +439,11 @@ void ModernMovie::stop() {
 }
 
 bool ModernMovie::isDone() const {
-	return false;
+	if (!_timeBase)
+		return false;
+
+	const int16 status = _timeBase->status();
+	return _rate < 0 ? (status & kTimeBaseBeforeStartTime) != 0 : (status & kTimeBaseAfterStopTime) != 0;
 }
 
 void ModernMovie::setLoop(LoopMode mode) {
@@ -119,40 +451,170 @@ void ModernMovie::setLoop(LoopMode mode) {
 }
 
 void ModernMovie::setActiveSegment(TimeValue start, TimeValue duration) {
-	_activeStart = start;
-	_activeEnd = start < 0 ? 0 : start + duration;
+	if (!_timeBase)
+		return;
+
+	// The same segment as before changes nothing
+	if ((start < 0) == (_activeStart < 0)) {
+		if (_activeStart < 0)
+			return;
+
+		if (start == _activeStart && _activeEnd - duration == _activeStart)
+			return;
+	}
+
+	TimeValue segmentStart = start;
+	TimeValue segmentEnd = start + duration;
+	if (start < 0) {
+		segmentStart = 0;
+		segmentEnd = _duration;
+	}
+
+	if (segmentEnd > _duration)
+		segmentEnd = _duration;
+
+	if (start >= 0) {
+		_activeStart = segmentStart;
+		_activeEnd = segmentEnd;
+	} else {
+		_activeStart = -1;
+	}
+
+	_timeBase->setStartTime(TimeRecord(segmentStart, timeScale()));
+	_timeBase->setStopTime(TimeRecord(segmentEnd, timeScale()));
+
+	for (uint i = 0; i < _tracks.size(); i++) {
+		if (_tracks[i]->handler())
+			_tracks[i]->handler()->setActiveSegment(segmentStart, segmentEnd);
+	}
+}
+
+void ModernMovie::activeSegment(TimeValue &start, TimeValue &end) const {
+	start = _activeStart;
+	end = _activeStart < 0 ? _duration : _activeEnd;
 }
 
 void ModernMovie::preroll(TimeValue time, Fixed rate) {
 	updateTrackMediaTimes(time, rate == 1 ? 0 : rate);
 }
 
-void ModernMovie::step(int32 frames) {
-}
+ComponentResult ModernMovie::updateTrackMediaTimes(TimeValue movieTime, Fixed rate) {
+	const Fixed effective = rate ? rate : preferredRate();
+	evaluateTracks(movieTime);
 
-TimeValue ModernMovie::nextInterestingTime(uint32 flags, TimeValue from, Fixed rate, TimeValue *duration) const {
-	return -1;
+	ComponentResult first = kNoErr;
+	for (uint i = 0; i < _tracks.size(); i++) {
+		ModernTrack *track = _tracks[i];
+		if (!track->enabled() || !track->handler())
+			continue;
+
+		if (_trackEvaluationDirty || track->displayStateDirty())
+			track->applyDisplayState(track->displayStateDirty(), _trackEvaluationDirty);
+
+		const ComponentResult error = track->handler()->preroll(movieTime, effective);
+		if (error != kNoErr && first == kNoErr)
+			first = error;
+	}
+
+	_trackEvaluationDirty = false;
+	_preparedRate = effective;
+	_preparedTime = movieTime;
+	_runtime.setError(first);
+	return first;
 }
 
 void ModernMovie::setPlayHints(uint32 flags, uint32 mask) {
 	_hints = (_hints & ~mask) | (flags & mask);
+
+	for (uint i = 0; i < _tracks.size(); i++) {
+		if (_tracks[i]->handler())
+			_tracks[i]->handler()->setPlayHints(flags, mask);
+	}
+}
+
+Fixed ModernMovie::preferredRate() const {
+	return _info->preferredRate ? _info->preferredRate : 0x10000;
+}
+
+// Activity, selection and status
+
+ComponentResult ModernMovie::activate(bool active) {
+	if (_active == active)
+		return kNoErr;
+
+	_active = active;
+
+	if (!active) {
+		// What was worked out for a movie that played is not kept
+		_trackEvaluationDirty = true;
+		_preparedRate = 0;
+		_visible.clear();
+		_previousVisible.clear();
+		_compositeArea.clear();
+		_hasCompositeArea = false;
+		_hasPendingUncover = false;
+		_pendingUncover.clear();
+	}
+
+	ComponentResult first = kNoErr;
+	for (uint i = 0; i < _tracks.size(); i++) {
+		ModernTrack *track = _tracks[i];
+		if (!track->enabled() || !track->handler())
+			continue;
+
+		const ComponentResult error = track->handler()->setActive(active);
+		if (error != kNoErr && first == kNoErr)
+			first = error;
+	}
+
+	return first;
 }
 
 void ModernMovie::setActive(bool active) {
-	_active = active;
+	_runtime.setError(activate(active));
 }
 
 int32 ModernMovie::status() const {
+	for (uint i = 0; i < _tracks.size(); i++) {
+		if (!_tracks[i]->handler())
+			continue;
+
+		const int32 answer = _tracks[i]->handler()->status();
+		if (answer != kNoErr)
+			return answer;
+	}
+
 	return kNoErr;
 }
 
+// Sound
+
 void ModernMovie::setVolume(int16 volume) {
 	_volume = volume;
+
+	for (uint i = 0; i < _tracks.size(); i++)
+		_tracks[i]->applyEffectiveVolume();
 }
 
 Audio::AudioStream *ModernMovie::audioStream() {
 	return _audio.sourceCount() ? &_audio : nullptr;
 }
+
+void ModernMovie::updateAudioSource(ModernTrack *track) {
+	SoundOutput *output = soundOutputOf(track);
+	if (!output)
+		return;
+
+	const bool wanted = track->enabled() && track->usable();
+	if (wanted && !track->inMix())
+		_audio.addSource(output);
+	else if (!wanted && track->inMix())
+		_audio.removeSource(output);
+
+	track->setInMix(wanted);
+}
+
+// Tracks
 
 QuickTime::Track *ModernMovie::track(uint index) {
 	return index < _tracks.size() ? _tracks[index] : nullptr;
@@ -167,15 +629,633 @@ ModernTrack *ModernMovie::trackById(uint32 id) {
 	return nullptr;
 }
 
+void ModernMovie::trackChanged(ModernTrack *track) {
+	_trackEvaluationDirty = true;
+	_nextTrackTaskTime = -1;
+	_boxValid = false;
+}
+
+void ModernMovie::trackUsageChanged(ModernTrack *track) {
+	_deferredEditsPending = true;
+	_trackEvaluationDirty = true;
+}
+
+void ModernMovie::processDeferredEdits() {
+	if (!_deferredEditsPending)
+		return;
+
+	_deferredEditsPending = false;
+	for (uint i = 0; i < _tracks.size(); i++) {
+		if (_tracks[i]->handler())
+			_tracks[i]->handler()->trackEdited();
+	}
+}
+
+void ModernMovie::rebuildActiveList() {
+	_trackEvaluationDirty = true;
+	_boxValid = false;
+
+	// Highest layer first (it is drawn first, at the back), tracks of a layer in file order; the tracks that
+	// change their own matrix come before the others
+	Common::Array<ModernTrack *> moving;
+	Common::Array<ModernTrack *> still;
+
+	for (uint i = 0; i < _tracks.size(); i++) {
+		ModernTrack *track = _tracks[i];
+		if (!track->enabled() || !(_previewState & track->usage()) || !track->handler())
+			continue;
+
+		Common::Array<ModernTrack *> &list = track->matrixDirty() ? moving : still;
+		uint place = 0;
+		while (place < list.size() && list[place]->layer() >= track->layer())
+			place++;
+
+		list.insert_at(place, track);
+	}
+
+	_activeTracks = moving;
+	for (uint i = 0; i < still.size(); i++)
+		_activeTracks.push_back(still[i]);
+}
+
+void ModernMovie::selectAlternates() {
+	selectAlternatesBy(false);
+}
+
+void ModernMovie::setLanguage(int32 language) {
+	_language = language;
+	selectAlternatesBy(true);
+}
+
+void ModernMovie::selectAlternatesBy(bool requireLanguageMatch) {
+	const int effectiveDepth = displayDepthOf(_runtime.options().display);
+	uint32 previous = 0;
+
+	for (;;) {
+		// The next group, in increasing order, that has a track that can play
+		uint32 group = 0;
+		for (uint i = 0; i < _tracks.size(); i++) {
+			const uint32 candidate = _tracks[i]->alternateGroup();
+			if (_tracks[i]->usable() && candidate > previous && (candidate < group || !group))
+				group = candidate;
+		}
+
+		if (!group)
+			return;
+
+		previous = group;
+
+		Common::Array<ModernTrack *> members;
+		for (uint i = 0; i < _tracks.size(); i++) {
+			if (_tracks[i]->usable() && (uint32)_tracks[i]->alternateGroup() == group)
+				members.push_back(_tracks[i]);
+		}
+
+		ModernTrack *firstEnabled = nullptr;
+		ModernTrack *languageTrack = nullptr;
+		uint languageCount = 0;
+		for (uint i = 0; i < members.size(); i++) {
+			if (!firstEnabled && members[i]->enabled())
+				firstEnabled = members[i];
+
+			if ((int32)members[i]->media().info().language == _language) {
+				languageCount++;
+				languageTrack = members[i];
+			}
+		}
+
+		ModernTrack *selected = nullptr;
+		if (firstEnabled && (languageCount || !requireLanguageMatch)) {
+			int32 selectedLanguage;
+			if (languageTrack) {
+				selected = languageTrack;
+				selectedLanguage = _language;
+			} else {
+				selected = firstEnabled;
+				selectedLanguage = firstEnabled->media().info().language;
+			}
+
+			// More than one candidate of the language: the one whose depths fit the display best
+			if (languageCount != 1) {
+				int selectedDepth = 0;
+				ModernTrack *depthFallback = nullptr;
+
+				for (uint i = 0; i < members.size(); i++) {
+					const MediaInfo &media = members[i]->media().info();
+					if ((int32)media.language != selectedLanguage)
+						continue;
+
+					const int depthFlags = media.quality & 0x3F;
+					for (int bit = 0; bit <= 5 && depthFlags; bit++) {
+						const int depth = depthFlags & (1 << bit);
+						if (!depth)
+							continue;
+
+						depthFallback = members[i];
+						if (selectedDepth < depth && depth <= effectiveDepth) {
+							selectedDepth = depth;
+							selected = members[i];
+						}
+					}
+				}
+
+				if (!selectedDepth)
+					selected = depthFallback;
+			}
+		}
+
+		if (selected) {
+			selected->setUsage(kUsageEnabled, kUsageEnabled);
+			for (uint i = 0; i < members.size(); i++) {
+				if (members[i] != selected)
+					members[i]->setUsage(0, kUsageEnabled);
+			}
+		}
+	}
+}
+
+void ModernMovie::selectMasterClock() {
+	QuickTime::ComponentManager &manager = _runtime.components();
+	ModernTrack *offering = nullptr;
+	ComponentID clockId = 0;
+
+	for (uint i = 0; i < _tracks.size() && !clockId; i++) {
+		MediaHandler *handler = _tracks[i]->handler();
+		if (!handler)
+			continue;
+
+		clockId = handler->offeredClock();
+		if (clockId)
+			offering = _tracks[i];
+	}
+
+	if (clockId && _timeBase) {
+		ComponentInstance *instance = manager.open(clockId);
+		if (instance) {
+			_masterClockTrack = offering;
+			_timeBase->setMasterClock(new ClockSource(manager, instance), nullptr);
+			return;
+		}
+	}
+
+	// The track that gave the clock is gone: back to the clock of the system
+	if (_masterClockTrack && _timeBase) {
+		_timeBase->setMasterClock(ClockSource::openDefault(manager), nullptr);
+		_masterClockTrack = nullptr;
+	}
+}
+
+void ModernMovie::setDrawingCompleteProc(DrawingCompleteProc proc, void *refCon, uint32 flags) {
+	_drawingCompleteProc = proc;
+	_drawingCompleteRefCon = refCon;
+	_drawingCompleteFlags = flags;
+}
+
+// Evaluation of the tracks
+
+void ModernMovie::evaluateTracks(TimeValue requestedTime) {
+	if (!_timeBase)
+		return;
+
+	TimeValue movieTime = requestedTime == -1 ? getCurrentTime() : requestedTime;
+
+	// The last tick shows the last picture
+	if (_duration == movieTime)
+		movieTime--;
+
+	TrackEvaluation evaluation;
+	evaluation.rate = _rate;
+	evaluation.movieTime = movieTime;
+	evaluation.activeEnd = _duration;
+	evaluation.usageMask = _previewState;
+	evaluation.hasNonOpaqueTrack = _hasActiveVisualMedia;
+
+	bool evaluated = false;
+
+	if (_trackEvaluationDirty) {
+		evaluated = true;
+		evaluation.hasNonOpaqueTrack = false;
+		for (uint i = 0; i < _tracks.size(); i++)
+			_tracks[i]->evaluate(evaluation);
+
+		_nextTrackTaskTime = evaluation.nextTaskTime;
+	} else if (_nextTrackTaskTime >= 0) {
+		// Only the tracks that asked to be looked at again, when the time has come, are evaluated again
+		const bool backwards = _rate < 0;
+		bool due;
+		if (backwards) {
+			due = movieTime < _nextTrackTaskTime;
+		} else if (movieTime >= _nextTrackTaskTime) {
+			const bool atEnd = _activeStart < 0 ? movieTime >= _duration && _duration == _nextTrackTaskTime : _activeEnd <= movieTime;
+			due = !atEnd;
+		} else {
+			due = false;
+		}
+
+		if (due) {
+			evaluated = true;
+			evaluation.hasNonOpaqueTrack = false;
+
+			for (uint i = 0; i < _activeTracks.size(); i++) {
+				ModernTrack *track = _activeTracks[i];
+				const TimeValue next = track->nextTaskTime();
+
+				if (next >= 0) {
+					const bool waiting = backwards ? movieTime >= next : movieTime < next;
+					if (!waiting)
+						track->evaluate(evaluation);
+					else if (evaluation.nextTaskTime < 0 || (backwards ? next > evaluation.nextTaskTime : next < evaluation.nextTaskTime))
+						evaluation.nextTaskTime = next;
+				}
+
+				evaluation.hasNonOpaqueTrack = evaluation.hasNonOpaqueTrack || !track->isOpaque();
+			}
+		}
+	}
+
+	if (!evaluated)
+		return;
+
+	_nextTrackTaskTime = evaluation.nextTaskTime;
+	buildDisplayRegions(movieTime);
+	_trackEvaluationDirty = false;
+	_activationChangesPending = true;
+
+	// Pictures that hide nothing need the area that they cover erased before they draw again
+	if (!_hasCompositeArea)
+		evaluation.hasNonOpaqueTrack = false;
+
+	if (evaluation.hasNonOpaqueTrack) {
+		_hasActiveVisualMedia = true;
+	} else if (_hasActiveVisualMedia) {
+		_hasActiveVisualMedia = false;
+		_compositeArea.clear();
+		_hasCompositeArea = false;
+	}
+}
+
+void ModernMovie::buildDisplayRegions(TimeValue movieTime) {
+	processDeferredEdits();
+
+	// The box starts as the point where the movie matrix puts the origin
+	const int originX = fixRound(_matrix.m[2][0]);
+	const int originY = fixRound(_matrix.m[2][1]);
+	Common::Rect movieBounds(originX, originY, originX, originY);
+	Common::Rect naturalBounds;
+
+	Region opaqueCoverage;
+	Region result;
+	Region composite;
+	bool haveComposite = false;
+	uint compositeTracks = 0;
+	const uint32 usage = _previewState | kUsageEnabled;
+	const int count = (int)_activeTracks.size();
+
+	// From the front to the back: what an opaque track covers is not visible in the tracks behind it
+	for (int i = count - 1; i >= 0; i--) {
+		ModernTrack *track = _activeTracks[i];
+		if (!track->displayMatrixValid())
+			track->updateDisplayMatrix();
+
+		const Matrix &matrix = track->displayMatrix();
+		Common::Rect bounds;
+		Region region = track->ownRegion(bounds);
+
+		if (!bounds.isEmpty()) {
+			if (!_boxValid && track->enabled() && (_previewState & track->usage())) {
+				Common::Rect natural = bounds;
+				Common::Rect inMovie = bounds;
+				transformRect(track->matrix(), natural);
+				transformRect(matrix, inMovie);
+
+				if (movieBounds.isEmpty())
+					movieBounds = inMovie;
+				else
+					movieBounds.extend(inMovie);
+
+				if (naturalBounds.isEmpty())
+					naturalBounds = natural;
+				else
+					naturalBounds.extend(natural);
+			}
+
+			if (!track->hasPlayableEdit(usage, movieTime)) {
+				region.clear();
+			} else {
+				region = transformRegion(region, matrix);
+				region.subtract(opaqueCoverage);
+
+				if (!region.isEmpty() && !track->isOpaque())
+					haveComposite = true;
+
+				if (track->isOpaque() && !track->usesComposite())
+					opaqueCoverage.unionWith(region);
+
+				result.unionWith(region);
+			}
+		} else {
+			region.clear();
+		}
+
+		// A track is drawn through the composite when a track in front of it, or itself, hides nothing over its picture
+		bool needsComposite = false;
+		if (haveComposite) {
+			for (int j = i; j < count && !needsComposite; j++) {
+				const ModernTrack *front = _activeTracks[j];
+				if (front->isOpaque())
+					continue;
+
+				Region common = region;
+				common.intersectWith(j == i ? region : front->visibleRegion());
+				needsComposite = !common.isEmpty();
+			}
+
+			if (!needsComposite) {
+				composite.subtract(region);
+			} else {
+				compositeTracks++;
+				composite.unionWith(region);
+				if (compositeTracks == 1)
+					composite.subtract(opaqueCoverage);
+			}
+		}
+
+		track->setVisible(region, needsComposite);
+	}
+
+	if (!_boxValid) {
+		_movieBox = movieBounds;
+		_naturalBox = naturalBounds;
+		_boxValid = true;
+		updateCompositor(movieBounds);
+	}
+
+	_compositeArea = composite;
+	_hasCompositeArea = haveComposite;
+	saveVisibleRegion(result);
+}
+
+void ModernMovie::saveVisibleRegion(const Region &current) {
+	// What was shown before this evaluation stays until the uncovered part of it has been erased
+	if (!_hasPendingUncover && !_previousVisible.isEmpty()) {
+		_pendingUncover = _previousVisible;
+		_hasPendingUncover = true;
+	}
+
+	_visible = current;
+	_previousVisible = current;
+}
+
+void ModernMovie::handleActivationChanges() {
+	_activationChangesPending = false;
+	if (!_hasPendingUncover)
+		return;
+
+	Region uncovered = _pendingUncover;
+	_pendingUncover.clear();
+	_hasPendingUncover = false;
+
+	// What was visible and is not any more shows the background
+	uncovered.subtract(_previousVisible);
+	_uncovered = uncovered;
+	if (!uncovered.isEmpty())
+		eraseRegion(uncovered);
+}
+
+void ModernMovie::eraseRegion(const Region &area) {
+	if (area.isEmpty() || _compositor->box().isEmpty())
+		return;
+
+	_compositor->erase(area);
+}
+
+void ModernMovie::updateCompositor(const Common::Rect &newBox) {
+	if (newBox == _compositor->box())
+		return;
+
+	// A new surface is empty: every track draws again
+	_compositor->setBox(newBox);
+	_regionInvalidated = true;
+	_stale = true;
+	for (uint i = 0; i < _tracks.size(); i++)
+		_tracks[i]->requestRedraw();
+}
+
+// Task
+
+bool ModernMovie::taskMovie(uint32 flags) {
+	return (runTask(flags) & kResultDrew) != 0;
+}
+
+uint32 ModernMovie::runTask(uint32 taskFlags) {
+	if (_inTask && _runtime.version() >= kVersion4_12)
+		return 0;
+
+	_inTask = true;
+	const bool screenLock = (taskFlags & kMovieTaskScreenLocked) != 0;
+	_screenLocked = screenLock;
+
+	if (!screenLock)
+		_runtime.timeBases().dispatchPending(0);
+
+	uint32 result = 0;
+	bool drewFrame = false;
+	bool drewVisualFrame = false;
+
+	if (_active && _timeBase) {
+		processDeferredEdits();
+
+		TimeValue movieTime = getCurrentTime();
+		if (movieTime > _duration)
+			movieTime = _duration;
+
+		// The task of the tracks knows that the movie is at the end of its segment and that somebody waits for the drawing
+		const TimeValue segmentEnd = _activeStart < 0 ? _duration : _activeEnd;
+		uint32 flagsIn = taskFlags | (movieTime < segmentEnd ? 0 : kTaskAtEnd);
+		if (_drawingCompleteProc)
+			flagsIn |= kTaskVisible;
+
+		// The tracks that move by themselves are first
+		for (uint i = 0; i < _activeTracks.size() && _activeTracks[i]->matrixDirty(); i++) {
+			uint32 ignored = 0;
+			_activeTracks[i]->handler()->task(flagsIn, movieTime, ignored);
+		}
+
+		bool displayStateChanged = _trackEvaluationDirty;
+		_uncovered.clear();
+		evaluateTracks(movieTime);
+
+		if (_activationChangesPending && !screenLock) {
+			displayStateChanged = true;
+			handleActivationChanges();
+		}
+
+		bool direct = _hasActiveVisualMedia;
+		Common::Rect dirtyRect;
+
+		if (_hasActiveVisualMedia) {
+			const Common::Rect movieBounds = _hasCompositeArea ? _compositeArea.bounds() : _movieBox;
+
+			if (_regionInvalidated || displayStateChanged) {
+				dirtyRect = movieBounds;
+				direct = false;
+			} else {
+				// A track that is drawn through the composite and has a frame due makes the whole composite area draw again
+				for (uint i = 0; i < _activeTracks.size(); i++) {
+					ModernTrack *track = _activeTracks[i];
+					if (!track->needsComposite() || !track->width() || !track->height())
+						continue;
+
+					uint32 dirtyFlags = 0;
+					track->handler()->task(flagsIn | kTaskReportOnly | kTaskVisible, movieTime, dirtyFlags);
+
+					const Common::Rect trackBounds = track->visibleRegion().bounds();
+					if ((dirtyFlags & kResultDue) || (!dirtyRect.isEmpty() && dirtyRect.intersects(trackBounds))) {
+						direct = false;
+						dirtyRect = movieBounds;
+						break;
+					}
+				}
+			}
+
+			// The area of the pictures that hide nothing starts again from the background
+			if (!direct && _hasCompositeArea) {
+				Region area = _compositeArea;
+				area.intersectRect(dirtyRect);
+				eraseRegion(area);
+			}
+		} else {
+			direct = false;
+		}
+
+		if (displayStateChanged && !direct) {
+			for (uint i = 0; i < _activeTracks.size(); i++) {
+				ModernTrack *track = _activeTracks[i];
+				if (track->width() && track->height())
+					track->applyDisplayState(track->displayStateDirty(), displayStateChanged);
+			}
+
+			displayStateChanged = false;
+		}
+
+		for (uint i = 0; i < _activeTracks.size(); i++) {
+			ModernTrack *track = _activeTracks[i];
+			MediaHandler *handler = track->handler();
+			bool taskTrack = true;
+
+			if (track->width() && track->height()) {
+				if (!screenLock || handler->hasCharacteristic(kAudioCharacteristic)) {
+					const bool update = track->displayStateDirty() || displayStateChanged;
+					if (update && direct)
+						taskTrack = false;
+					else if (update)
+						track->applyDisplayState(track->displayStateDirty(), displayStateChanged);
+				} else {
+					taskTrack = false;
+				}
+			}
+
+			if (!taskTrack)
+				continue;
+
+			uint32 trackFlags = flagsIn;
+			if (track->boundsDirty() && _rate == 0)
+				trackFlags |= kTaskForce;
+
+			const bool inComposite = track->needsComposite();
+			if (inComposite) {
+				trackFlags |= kTaskVisible;
+				if (drewVisualFrame || (!dirtyRect.isEmpty() && dirtyRect.intersects(track->visibleRegion().bounds())))
+					trackFlags |= kTaskForce;
+			}
+
+			uint32 handlerFlags = 0;
+			handler->task(trackFlags, movieTime, handlerFlags);
+
+			if (handlerFlags & kResultDrew) {
+				drewFrame = true;
+				if (inComposite)
+					drewVisualFrame = true;
+			} else if (!track->usesComposite() && track->hasVisibleRegion() && (trackFlags & kTaskForce) && !_screenLocked) {
+				// The track was asked to draw and shows nothing: its area shows the background
+				eraseRegion(track->visibleRegion());
+			}
+
+			result |= handlerFlags & (kResultDrew | kResultDue);
+			track->setBoundsDirty(false);
+		}
+
+		if (_drawingCompleteProc && (drewFrame || (_drawingCompleteFlags & 1)))
+			_drawingCompleteProc(*this, _drawingCompleteRefCon);
+
+		_regionInvalidated = false;
+
+		_loop.handleEnd(*this);
+	}
+
+	_inTask = false;
+	return result;
+}
+
+void ModernMovie::updateMovie() {
+	invalidateRegion(nullptr);
+}
+
+void ModernMovie::invalidateRegion(const Region *region) {
+	bool invalidate = true;
+
+	// A part that none of the tracks shows needs no new picture
+	if (region && !_trackEvaluationDirty) {
+		Region shown = *region;
+		shown.intersectWith(_previousVisible);
+		invalidate = !shown.isEmpty();
+	}
+
+	if (invalidate) {
+		_regionInvalidated = true;
+
+		for (uint i = 0; i < _tracks.size(); i++) {
+			ModernTrack *track = _tracks[i];
+			if (!track->enabled() || track->needsComposite())
+				continue;
+
+			if (!region || !track->hasVisibleRegion() || region->bounds().intersects(track->visibleRegion().bounds()))
+				track->setBoundsDirty(true);
+		}
+	}
+
+	_stale = true;
+}
+
+// Output
+
 bool ModernMovie::needsRender() const {
 	return _compositor->needsRender() || _stale;
 }
 
 const Graphics::Surface *ModernMovie::render() {
-	warning("QuickTimeModern: the movie does not draw yet");
+	if (_stale && _rate == 0)
+		settle();
+
 	_stale = false;
 	_compositor->clearDamage();
 	return &_compositor->surface().rawSurface();
+}
+
+void ModernMovie::settle() {
+	if (!_active)
+		setActive(true);
+
+	preroll(getCurrentTime(), 0x10000);
+
+	// A frame that was due and not drawn is asked for again, until nothing is due
+	for (uint pass = 0; pass < settleLimit(); pass++) {
+		const uint32 result = runTask(0);
+		if (!(result & (kResultDrew | kResultDue)))
+			break;
+	}
+
+	updateMovie();
 }
 
 bool ModernMovie::paletteChanged() const {
@@ -186,57 +1266,56 @@ const byte *ModernMovie::palette() const {
 	return runtime().options().display.isIndexed() ? _compositor->palette() : nullptr;
 }
 
-Fixed ModernMovie::preferredRate() const {
-	return _info->preferredRate ? _info->preferredRate : 0x10000;
+// Interesting times
+
+TimeValue ModernMovie::nextInterestingTime(uint32 flags, TimeValue from, Fixed rate, TimeValue *duration) const {
+	if (duration)
+		*duration = 0;
+
+	const bool forward = rate >= 0;
+	TimeValue best = -1;
+
+	for (uint i = 0; i < _tracks.size(); i++) {
+		const ModernTrack *track = _tracks[i];
+		if (!track->enabled() || !track->handler() || !track->handler()->hasCharacteristic(kVisualCharacteristic))
+			continue;
+
+		const TimeValue candidate = track->nextInterestingTime(flags, from, rate);
+		if (candidate >= 0 && (best < 0 || (forward ? candidate < best : candidate > best)))
+			best = candidate;
+	}
+
+	if (best < 0)
+		return -1;
+
+	if (!(flags & kNextTimeIgnoreActiveSegment) && _activeStart >= 0 && (best < _activeStart || best >= _activeEnd))
+		return -1;
+
+	if (duration) {
+		// How long it lasts: until the next one in the same direction, or until the end
+		const TimeValue after = nextInterestingTime(flags & ~kNextTimeEdgeOK, best, rate, nullptr);
+		*duration = after >= 0 ? ABS(after - best) : (forward ? _duration - best : best);
+	}
+
+	return best;
 }
 
-void ModernMovie::activeSegment(TimeValue &start, TimeValue &end) const {
-	start = _activeStart;
-	end = _activeStart < 0 ? duration() : _activeEnd;
-}
+void ModernMovie::step(int32 frames) {
+	if (frames == 0)
+		return;
 
-bool ModernMovie::taskMovie(uint32 flags) {
-	if (_inTask && _runtime.version() >= kVersion4_12)
-		return false;
+	TimeValue time = getCurrentTime();
+	const Fixed direction = frames < 0 ? -0x10000 : 0x10000;
 
-	_inTask = true;
-	_inTask = false;
-	return false;
-}
+	for (int32 left = ABS(frames); left > 0; left--) {
+		const TimeValue next = nextInterestingTime(kNextTimeStep | kNextTimeIgnoreActiveSegment, time, direction, nullptr);
+		if (next < 0)
+			break;
 
-void ModernMovie::updateMovie() {
-	_stale = true;
-}
+		time = next;
+	}
 
-void ModernMovie::invalidateRegion(const Region *region) {
-	_stale = true;
-}
-
-ComponentResult ModernMovie::updateTrackMediaTimes(TimeValue movieTime, Fixed rate) {
-	_preparedTime = movieTime;
-	_preparedRate = rate ? rate : preferredRate();
-	return kNoErr;
-}
-
-void ModernMovie::selectAlternates() {
-}
-
-void ModernMovie::setLanguage(int32 language) {
-	_language = language;
-	selectAlternates();
-}
-
-void ModernMovie::trackChanged(ModernTrack *track) {
-	_trackEvaluationDirty = true;
-	_nextTrackTaskTime = -1;
-}
-
-void ModernMovie::trackUsageChanged(ModernTrack *track) {
-	_deferredEditsPending = true;
-	_trackEvaluationDirty = true;
-}
-
-void ModernMovie::selectMasterClock() {
+	setCurrentTime(time);
 }
 
 } // End of namespace QuickTimeModern

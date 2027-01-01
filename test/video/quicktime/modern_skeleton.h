@@ -24,6 +24,8 @@
 #include "common/endian.h"
 #include "common/memstream.h"
 
+#include "test/system/null_osystem.h"
+
 #include "video/quicktime/codecs/codec_component.h"
 #include "video/quicktime/modern/capabilities.h"
 #include "video/quicktime/modern/edits.h"
@@ -69,6 +71,15 @@ class QuickTimeModernSkeletonTestSuite : public CxxTest::TestSuite {
 	}
 
 public:
+	void setUp() {
+		// the system clock of a runtime reads the system of the host when the options give no clock
+		Common::install_null_g_system();
+	}
+
+	void tearDown() {
+		Common::uninstall_null_g_system();
+	}
+
 	void test_the_three_modern_releases_create_a_runtime() {
 		for (uint i = 0; i < 3; i++) {
 			QuickTime::Runtime *runtime = QuickTimeModern::createRuntime(kModernVersions[i], QuickTime::Options());
@@ -151,7 +162,7 @@ public:
 			TS_ASSERT_EQUALS(count(runtime, MKTAG('d', 'h', 'l', 'r'), 0), 4u);
 			TS_ASSERT_EQUALS(count(runtime, MKTAG('m', 'h', 'l', 'r'), MKTAG('v', 'i', 'd', 'e')), 1u);
 			TS_ASSERT_EQUALS(count(runtime, MKTAG('m', 'h', 'l', 'r'), MKTAG('s', 'o', 'u', 'n')), 1u);
-			// the slots of the later phases are not registered
+			// the media types that have no handler yet are not registered
 			TS_ASSERT_EQUALS(count(runtime, MKTAG('m', 'h', 'l', 'r'), MKTAG('t', 'e', 'x', 't')), 0u);
 			TS_ASSERT_EQUALS(count(runtime, MKTAG('m', 'h', 'l', 'r'), MKTAG('M', 'P', 'E', 'G')), 0u);
 			TS_ASSERT_EQUALS(count(runtime, MKTAG('i', 'm', 'd', 'c'), 0), 5u);
@@ -233,13 +244,24 @@ public:
 	void test_the_edit_map_of_a_track_without_an_edit_list() {
 		QuickTimeModern::EditMap edits;
 		Common::Array<QuickTime::EditEntry> none;
-		// a media of 3000 ticks at 1000 a second in a movie of 600 a second, and a header that says 1500
+		// a media of 3000 ticks at 1000 a second (1800 in a movie of 600 a second) and a header that says 1500: the one edit plays all the
+		// media in the time of the track, so a bit faster than normal (3000 ticks in the 2500 that the track covers is 1.2, 78643 in 16.16)
 		edits.build(none, false, 1500, 600, 1000, 3000);
 		TS_ASSERT_EQUALS(edits.count(), 1u);
 		TS_ASSERT_EQUALS(edits.duration(), 1500);
 		TS_ASSERT_EQUALS(edits.mediaTimeAt(0), 0);
-		TS_ASSERT_EQUALS(edits.mediaTimeAt(600), 1000);
+		TS_ASSERT_EQUALS(edits.rateAt(0), 78643);
+		TS_ASSERT_EQUALS(edits.mediaTimeAt(600), 1199);
 		TS_ASSERT_EQUALS(edits.mediaTimeAt(1500), -1);
+
+		// a media that is shorter than the header plays at the normal rate and the track ends with it
+		QuickTimeModern::EditMap shorter;
+		shorter.build(none, false, 1500, 600, 1000, 1000);
+		TS_ASSERT_EQUALS(shorter.count(), 1u);
+		TS_ASSERT_EQUALS(shorter.duration(), 600);
+		TS_ASSERT_EQUALS(shorter.rateAt(0), 0x10000);
+		TS_ASSERT_EQUALS(shorter.mediaTimeAt(300), 500);
+		TS_ASSERT_EQUALS(shorter.mediaTimeAt(600), -1);
 	}
 
 	void test_the_edit_map_maps_through_empty_edits_and_rates() {
@@ -303,7 +325,7 @@ public:
 		TS_ASSERT_EQUALS(handler.shownSample(), -1);
 	}
 
-	void test_the_table_of_the_media_handlers_has_slots_for_the_later_phases() {
+	void test_the_table_of_the_media_handlers_has_slots_for_the_media_types_without_a_handler_yet() {
 		uint count = 0;
 		const QuickTimeModern::MediaHandlerRegistration *rows = QuickTimeModern::builtinMediaHandlers(count);
 		uint built = 0, slots = 0;

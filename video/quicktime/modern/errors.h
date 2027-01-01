@@ -58,6 +58,7 @@ enum ModernError {
 	kTimeNotInMedia = -2032,
 	kBadEditIndex = -2033,
 	kInternalQuickTimeError = -2034,
+	kCantEnableTrack = -2035,
 	kInvalidRect = -2036,
 	kInvalidSampleNum = -2037,
 	kInvalidChunkNum = -2038,
@@ -74,7 +75,9 @@ enum ModernError {
 	kCodecUnimpErr = -8962,
 	kCodecSizeErr = -8963,
 	kCodecBadDataErr = -8969,
-	kCodecCantWhenErr = -8974
+	kCodecCantWhenErr = -8974,
+	kCodecAbortErr = -8967,
+	kCodecWouldOffscreenErr = -8968
 };
 
 } // End of namespace QuickTimeModern
