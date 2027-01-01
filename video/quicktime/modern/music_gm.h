@@ -23,8 +23,10 @@
 #define VIDEO_QUICKTIME_MODERN_MUSIC_GM_H
 
 #include "common/array.h"
+#include "common/ptr.h"
 
 #include "video/quicktime/modern/music_output.h"
+#include "video/quicktime/modern/music_synth.h"
 #include "video/quicktime/modern/music_tune.h"
 
 namespace QuickTimeModern {
@@ -42,13 +44,23 @@ namespace QuickTimeModern {
  * channel scale the controllers 7 and 10, and the notes that come with a fraction of
  * a semitone go out with a pitch bend.
  */
-class GeneralMidiSynth : public TuneSink {
+class GeneralMidiSynth : public MusicDevice {
 public:
 	/**
-	 * @param output  Where the messages go; it must outlive the synthesizer.
+	 * @param output   Where the messages go.
+	 * @param dispose  YES: the synthesizer deletes the output after it has given its channels back;
+	 *                 NO: the output must outlive the synthesizer.
 	 */
-	explicit GeneralMidiSynth(MusicOutput *output);
+	explicit GeneralMidiSynth(MusicOutput *output, DisposeAfterUse::Flag dispose = DisposeAfterUse::NO);
 	~GeneralMidiSynth() override;
+
+	Kind kind() const override { return kGeneralMidi; }
+
+	/**
+	 * The device of QuickTime 4.1.2 and later ends the notes of a part that is
+	 * reset.
+	 */
+	void setRelease(QuickTime::Version version) override { _resetEndsNotes = version >= QuickTime::kVersion4_12; }
 
 	uint32 openChannel(const TuneNoteRequest &request) override;
 	void closeChannel(uint32 channel) override;
@@ -114,6 +126,7 @@ private:
 		void resetRequested();
 	};
 
+	Common::ScopedPtr<MusicOutput> _ownedOutput;   // Declared first: it is deleted after the channels are closed.
 	MusicOutput *_output;
 	Common::Array<Part> _parts;
 	Common::Array<Channel> _channels;

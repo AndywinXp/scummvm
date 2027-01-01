@@ -761,8 +761,11 @@ struct MediaServices {
 	const ModernCapabilities *capabilities;
 	SoundClockComponent *soundClock;   // The clock that the sound handler offers to its movie.
 	QuickTime::Version version;        // The release, for a handler whose work differs between them.
+	MidiDriver_BASE *midi;             // The host's MIDI device for the music handler, 0 for none.
+	Audio::Mixer *mixer;               // Where the software synthesizer of the music plays, 0 for none.
+	Common::Path moviePath;            // The movie or its folder, where the instrument bank is looked for.
 
-	MediaServices() : capabilities(nullptr), soundClock(nullptr), version(QuickTime::kVersion3_0) {}
+	MediaServices() : capabilities(nullptr), soundClock(nullptr), version(QuickTime::kVersion3_0), midi(nullptr), mixer(nullptr) {}
 };
 
 /**

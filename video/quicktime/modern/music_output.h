@@ -28,6 +28,8 @@ class MidiDriver_BASE;
 
 namespace QuickTimeModern {
 
+struct MediaServices;
+
 /**
  * Where the music of a movie goes: a General MIDI device.
  *
@@ -68,6 +70,13 @@ public:
 private:
 	MidiDriver_BASE *_driver;
 };
+
+/**
+ * Choose where the music of the runtime goes.
+ *
+ * @return a new output that the caller owns, 0 when there is none
+ */
+MusicOutput *createMusicOutput(const MediaServices &services);
 
 } // End of namespace QuickTimeModern
 

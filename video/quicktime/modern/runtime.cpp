@@ -80,6 +80,9 @@ void ModernRuntime::registerBuiltIns() {
 	services.capabilities = &_capabilities;
 	services.soundClock = _soundClock;
 	services.version = version();
+	services.midi = _options.midi;
+	services.mixer = _options.mixer;
+	services.moviePath = _options.moviePath;
 	registerMediaHandlers(*_components, services);
 
 	registerModernCodecs(*_components, _version, _capabilities);

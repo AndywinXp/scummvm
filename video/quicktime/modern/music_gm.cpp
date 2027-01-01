@@ -68,7 +68,9 @@ void GeneralMidiSynth::Channel::resetRequested() {
 	requested[11] = 0x7FFF;
 }
 
-GeneralMidiSynth::GeneralMidiSynth(MusicOutput *output) : _output(output), _melodicInUse(0), _drumsInUse(0), _reset(false), _resetEndsNotes(false) {
+GeneralMidiSynth::GeneralMidiSynth(MusicOutput *output, DisposeAfterUse::Flag dispose)
+		: _ownedOutput(dispose == DisposeAfterUse::YES ? output : nullptr), _output(output), _melodicInUse(0), _drumsInUse(0), _reset(false),
+		_resetEndsNotes(false) {
 	_parts.resize(kMelodicParts + kDrumParts);
 	memset(_channelInUse, 0, sizeof(_channelInUse));
 }

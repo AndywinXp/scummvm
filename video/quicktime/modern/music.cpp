@@ -84,7 +84,7 @@ void MidiDriverOutput::sysEx(const byte *data, uint16 length) {
 	_driver->sysEx(data, length);
 }
 
-MusicMediaHandler::MusicMediaHandler(const Common::SharedPtr<GeneralMidiSynth> &synth) : _synth(synth), _movieScale(0), _mediaScale(0), _rate(0),
+MusicMediaHandler::MusicMediaHandler(const Common::SharedPtr<MusicDevice> &device) : _synth(device), _movieScale(0), _mediaScale(0), _rate(0),
 		_prerollWindow(0), _volume(0), _balance(0), _active(false), _queued(false), _segmentsDirty(true), _descriptionsDirty(true), _playTime(0) {
 }
 
@@ -104,7 +104,7 @@ ComponentResult MusicMediaHandler::initialize(MediaHost &host, const MediaInit &
 	_movieScale = init.movieTimeScale;
 	_mediaScale = init.mediaTimeScale;
 	if (_synth)
-		_synth->setResetEndsNotes(host.version() >= kVersion4_12);
+		_synth->setRelease(host.version());
 
 	updatePrerollWindow(init.effectiveRate);
 	_segmentsDirty = true;
@@ -537,9 +537,20 @@ void MusicMediaHandler::setBalance(int16 balance) {
 	}
 }
 
-MusicHandlerComponent::MusicHandlerComponent(MusicOutput *output) {
+MusicHandlerComponent::MusicHandlerComponent(MusicOutput *output, DisposeAfterUse::Flag dispose) {
 	if (output)
-		_synth.reset(new GeneralMidiSynth(output));
+		_synth.reset(new GeneralMidiSynth(output, dispose));
+}
+
+MusicHandlerComponent::MusicHandlerComponent(MusicDevice *device) : _synth(device) {
+}
+
+// The one place that picks the output: the host's MIDI device, or none.
+MusicOutput *createMusicOutput(const MediaServices &services) {
+	if (services.midi)
+		return new MidiDriverOutput(services.midi);
+
+	return nullptr;
 }
 
 MediaHandler *MusicHandlerComponent::createHandler() {
@@ -547,7 +558,7 @@ MediaHandler *MusicHandlerComponent::createHandler() {
 }
 
 MediaHandlerComponent *createMusicHandlerComponent(const MediaServices &services) {
-	return new MusicHandlerComponent(nullptr);
+	return new MusicHandlerComponent(createMusicDevice(services, services.version));
 }
 
 } // End of namespace QuickTimeModern

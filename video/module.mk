@@ -122,6 +122,7 @@ MODULE_OBJS += \
 	quicktime/legacy/vr_tiles.o \
 	quicktime/modern/avi_import.o \
 	quicktime/modern/avi_media.o \
+	quicktime/modern/bank_locator.o \
 	quicktime/modern/capabilities.o \
 	quicktime/modern/clock.o \
 	quicktime/modern/codec_cinepak.o \
@@ -150,9 +151,12 @@ MODULE_OBJS += \
 	quicktime/modern/mpeg_media.o \
 	quicktime/modern/music.o \
 	quicktime/modern/music_gm.o \
+	quicktime/modern/music_synth.o \
 	quicktime/modern/music_tune.o \
 	quicktime/modern/runtime.o \
 	quicktime/modern/samples.o \
+	quicktime/modern/soft_synth_device.o \
+	quicktime/modern/soft_synth_stream.o \
 	quicktime/modern/sound.o \
 	quicktime/modern/sound_convert.o \
 	quicktime/modern/sound_filter.o \

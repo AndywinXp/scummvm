@@ -24,6 +24,7 @@
 
 #include "common/array.h"
 #include "common/events.h"
+#include "common/path.h"
 #include "common/rational.h"
 #include "common/rect.h"
 #include "common/stream.h"
@@ -34,8 +35,11 @@
 #include "video/quicktime/display.h"
 #include "video/quicktime/types.h"
 
+class MidiDriver_BASE;
+
 namespace Audio {
 class AudioStream;
+class Mixer;
 }
 
 namespace QuickTimeVr {
@@ -120,8 +124,11 @@ struct Options {
 	bool dropLateFrames;         // false: ideal CPU, the clock does not move during a task (the default); true: a task reads the live clock
 	uint16 taskBudgetMs;         // 0: the release's own value
 	ResourcePack *resources;     // graphics of the controller bar; 0: a plain bar
+	MidiDriver_BASE *midi;       // General MIDI device for music when no instrument bank is found, 0: none; the host closes it
+	Audio::Mixer *mixer;         // where the software synthesizer plays; 0: music goes to midi only
+	Common::Path moviePath;      // the movie or its folder: the instrument bank is also looked for there and above it
 	IniValues ini;
-	Options() : timeSource(0), dataRefs(0), dropLateFrames(false), taskBudgetMs(0), resources(0) {}
+	Options() : timeSource(0), dataRefs(0), dropLateFrames(false), taskBudgetMs(0), resources(0), midi(nullptr), mixer(nullptr) {}
 };
 
 /** A track of a movie, as much as a host needs. */

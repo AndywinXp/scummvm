@@ -28,6 +28,7 @@
 #include "video/quicktime/modern/media.h"
 #include "video/quicktime/modern/music_gm.h"
 #include "video/quicktime/modern/music_output.h"
+#include "video/quicktime/modern/music_synth.h"
 #include "video/quicktime/modern/music_tune.h"
 
 namespace QuickTimeModern {
@@ -36,7 +37,7 @@ static const QuickTime::OSType kMusicMediaType = MKTAG('m', 'u', 's', 'i');
 
 /**
  * The music media handler, {'mhlr', 'musi', 'appl'}: plays the notes of a music
- * track on a General MIDI device.
+ * track on a music device: the software synthesizer or a General MIDI device.
  *
  * The samples of a music track are tunes, streams of events of the QuickTime
  * Music Architecture; the sample description holds the header of the tune, which
@@ -47,9 +48,9 @@ static const QuickTime::OSType kMusicMediaType = MKTAG('m', 'u', 's', 'i');
  * others play silence. A tune player is given the time that goes by in the movie
  * and sends what is due to the device.
  *
- * Without a device (the built-in handler has none) the track is silent and costs
- * nothing. A host that has a MIDI driver registers a MusicHandlerComponent with
- * an output as the default component of the media type.
+ * Without a device the track is silent and costs nothing. A host that has a MIDI
+ * driver registers a MusicHandlerComponent with an output as the default
+ * component of the media type.
  *
  * The track plays forward only: a movie that runs backward is silent.
  */
@@ -71,8 +72,8 @@ public:
 		bool queued;
 	};
 
-	/** @param synth  The device; 0 for none. */
-	explicit MusicMediaHandler(const Common::SharedPtr<GeneralMidiSynth> &synth);
+	/** @param device  The device; 0 for none. */
+	explicit MusicMediaHandler(const Common::SharedPtr<MusicDevice> &device);
 	~MusicMediaHandler() override;
 
 	QuickTime::OSType mediaType() const override { return kMusicMediaType; }
@@ -111,7 +112,7 @@ private:
 		Common::SharedPtr<Common::Array<byte> > data;
 	};
 
-	Common::SharedPtr<GeneralMidiSynth> _synth;
+	Common::SharedPtr<MusicDevice> _synth;
 	QuickTime::TimeScale _movieScale;
 	QuickTime::TimeScale _mediaScale;
 	QuickTime::Fixed _rate;
@@ -142,29 +143,35 @@ private:
 };
 
 /**
- * The component of the music handler. With an output it plays on a General MIDI
- * device that sends to it.
+ * The component of the music handler. It plays on a device: a General MIDI
+ * device that sends to an output, or the one that the host chose.
  */
 class MusicHandlerComponent : public MediaHandlerComponent {
 public:
 	/**
-	 * @param output  Where the music goes, 0 for none; it must outlive the
-	 *                component and the movies that play on it.
+	 * @param output   Where the music goes, 0 for none; it must outlive the
+	 *                 component and the movies that play on it.
+	 * @param dispose  YES: the component deletes the output after its device.
 	 */
-	explicit MusicHandlerComponent(MusicOutput *output);
+	explicit MusicHandlerComponent(MusicOutput *output, DisposeAfterUse::Flag dispose = DisposeAfterUse::NO);
+
+	/**
+	 * @param device  Where the music goes, 0 for none; the component owns it.
+	 */
+	explicit MusicHandlerComponent(MusicDevice *device);
 
 	MediaHandler *createHandler() override;
 
-	/** The device of the component, 0 when it has no output. */
-	GeneralMidiSynth *synthesizer() const { return _synth.get(); }
+	/** The device of the component, 0 when it has none. */
+	MusicDevice *device() const { return _synth.get(); }
 
 private:
-	Common::SharedPtr<GeneralMidiSynth> _synth;
+	Common::SharedPtr<MusicDevice> _synth;
 };
 
 /**
- * The component of the built-in music handler: it has no output, and a track
- * plays silently.
+ * The component of the built-in music handler: its device is the one that
+ * createMusicDevice chooses, and a track plays silently when there is none.
  *
  * @return the component; the caller registers it
  */
