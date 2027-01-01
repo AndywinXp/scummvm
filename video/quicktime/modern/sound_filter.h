@@ -43,7 +43,8 @@ namespace QuickTimeModern {
  * come out as the filter fills, and the last ones stay in it until more sound
  * is appended. A stretch with the rates of the output as they are, or one whose
  * factor is above 1.0, is not filtered: it is copied or interpolated like the
- * sound of 3.0.
+ * sound of 3.0. A stretch with rates of its own waits until the one before it
+ * has been converted, and then starts a filter of its own.
  */
 class FilteredRateConverter : public RateConverter {
 public:
@@ -75,6 +76,15 @@ private:
 		kOutputBlock = 1024
 	};
 
+	/**
+	 * A stretch with rates of its own that was appended while an earlier one
+	 * was still being converted.
+	 */
+	struct LaterStretch {
+		RateParameters parameters;
+		Common::Array<int16> samples;  // The frames, interleaved.
+	};
+
 	int _filterLength;
 	uint8 _bits;
 	uint16 _channels;
@@ -82,6 +92,7 @@ private:
 	bool _hasParameters;
 	bool _filtered;                    // The stretch in progress goes through the filter.
 	LinearRateConverter _plain;        // For a stretch that is not filtered.
+	Common::Array<LaterStretch> _later;  // The stretches behind the one in progress, which start when it has run out.
 
 	Common::Array<int16> _pending;     // Source frames that were appended, interleaved; the first ones may be taken already.
 	uint32 _pendingFirst;              // The first frame of `_pending` that the filter did not take.
@@ -107,6 +118,9 @@ private:
 	Common::Array<int16> _history[2];
 
 	void startStretch(const RateParameters &parameters);
+	void feed(const int16 *samples, uint32 frames);
+	bool startNextStretch();
+	uint32 generateStretch(int16 *out, uint32 frames);
 	bool designFilter(double ratio);
 	void runKernel(uint32 sourceFrames);
 	bool convertMore();

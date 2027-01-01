@@ -207,10 +207,15 @@ public:
 			TS_ASSERT_EQUALS(out[i], expected[i]);
 	}
 
-	void test_a_stretch_with_other_rates_starts_a_filter_of_its_own() {
+	void test_a_stretch_with_other_rates_waits_for_the_one_before_it_and_then_starts_a_filter_of_its_own() {
 		Common::Array<int16> source;
 		for (int i = 0; i < 200; i++)
 			source.push_back((int16)(((i * 7919) % 20000) - 10000));
+
+		FilteredRateConverter first(60);
+		first.setFormat(16, 1);
+		first.append(source.data(), 100, RateParameters(11025u << 16, 0x10000, k44100));
+		const Common::Array<int16> firstOut = convert(first, 1000);
 
 		FilteredRateConverter fresh(60);
 		fresh.setFormat(16, 1);
@@ -220,12 +225,16 @@ public:
 		FilteredRateConverter converter(60);
 		converter.setFormat(16, 1);
 		converter.append(source.data(), 100, RateParameters(11025u << 16, 0x10000, k44100));
-		convert(converter, 50);
+		const Common::Array<int16> head = convert(converter, 50);
 		converter.append(source.data(), 200, RateParameters(k22050, 0x10000, k44100));
-		const Common::Array<int16> out = convert(converter, 1000);
-		TS_ASSERT_EQUALS(out.size(), expected.size());
-		for (uint i = 0; i < out.size() && i < expected.size(); i++) {
-			if (out[i] != expected[i]) {
+		const Common::Array<int16> out = convert(converter, 2000);
+
+		// what the first stretch still had is heard, then the second one from a filter of its own
+		TS_ASSERT_EQUALS(head.size(), 50u);
+		TS_ASSERT_EQUALS(out.size() + head.size(), firstOut.size() + expected.size());
+		for (uint i = 0; i < out.size(); i++) {
+			const int16 want = head.size() + i < firstOut.size() ? firstOut[head.size() + i] : expected[head.size() + i - firstOut.size()];
+			if (out[i] != want) {
 				TS_FAIL(Common::String::format("frame %u differs", i).c_str());
 				break;
 			}

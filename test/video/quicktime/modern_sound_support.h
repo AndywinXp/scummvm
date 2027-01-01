@@ -168,7 +168,9 @@ inline Bytes soundTrak(const SoundSpec &spec) {
 		body = join(body, atom("edts", elst(t.edits)));
 
 	Bytes dref = atom("dref", Writer().u32(0).u32(1).u32(12).tag("alis").u32(1).data());
-	Bytes minf = join(hdlr("dhlr", "alis", "Handler"), atom("dinf", dref), atom("stbl", table));
+	// the sound media header comes first, as in the files of the original: a movie without it does not open there
+	Bytes smhd = atom("smhd", Writer().u32(0).u16(0).u16(0).data());
+	Bytes minf = join(smhd, hdlr("dhlr", "alis", "Handler"), atom("dinf", dref), atom("stbl", table));
 	Bytes mdia = atom("mdia", join(mdhd(t), hdlr("mhlr", t.mediaType, "Media"), atom("minf", minf)));
 	return atom("trak", join(body, mdia));
 }

@@ -233,6 +233,7 @@ void FilteredRateConverter::setFormat(uint8 bits, uint16 channels) {
 
 void FilteredRateConverter::reset() {
 	_plain.reset();
+	_later.clear();
 	_pending.clear();
 	_pendingFirst = 0;
 	_ready.clear();
@@ -249,10 +250,14 @@ void FilteredRateConverter::reset() {
 }
 
 uint32 FilteredRateConverter::pendingFrames() const {
-	if (!_filtered)
-		return _plain.pendingFrames();
+	uint32 frames = 0;
+	for (uint i = 0; i < _later.size(); i++)
+		frames += (uint32)(_later[i].samples.size() / _channels);
 
-	return (uint32)(_pending.size() / _channels - _pendingFirst) + (uint32)(_ready.size() / _channels - _readyFirst);
+	if (!_filtered)
+		return frames + _plain.pendingFrames();
+
+	return frames + (uint32)(_pending.size() / _channels - _pendingFirst) + (uint32)(_ready.size() / _channels - _readyFirst);
 }
 
 // The design of the filter for a ratio of rates (the output rate over the rate of the sound and the factor): the sinc of the cut that
@@ -548,14 +553,41 @@ void FilteredRateConverter::append(const int16 *samples, uint32 frames, const Ra
 	if (frames == 0)
 		return;
 
-	if (!_hasParameters || !(parameters == _parameters)) {
-		// What the filter held of the sound before goes: the new stretch starts a filter of its own
+	if (!_hasParameters) {
+		startStretch(parameters);
+	} else if (!_later.empty()) {
+		// The stretches go on in the order they were appended
+		if (!(_later.back().parameters == parameters)) {
+			_later.push_back(LaterStretch());
+			_later.back().parameters = parameters;
+		}
+
+		Common::Array<int16> &queued = _later.back().samples;
+		const uint first = queued.size();
+		queued.resize(first + frames * _channels);
+		memcpy(queued.data() + first, samples, frames * _channels * sizeof(int16));
+		return;
+	} else if (!(parameters == _parameters)) {
+		// A stretch with other rates plays after what the one before it still has to give; what the filter held of the sound of
+		// the one before goes when the new stretch starts a filter of its own
+		if (pendingFrames() != 0) {
+			_later.push_back(LaterStretch());
+			_later.back().parameters = parameters;
+			_later.back().samples.resize(frames * _channels);
+			memcpy(_later.back().samples.data(), samples, frames * _channels * sizeof(int16));
+			return;
+		}
+
 		_plain.reset();
 		startStretch(parameters);
 	}
 
+	feed(samples, frames);
+}
+
+void FilteredRateConverter::feed(const int16 *samples, uint32 frames) {
 	if (!_filtered) {
-		_plain.append(samples, frames, parameters);
+		_plain.append(samples, frames, _parameters);
 		return;
 	}
 
@@ -567,6 +599,19 @@ void FilteredRateConverter::append(const int16 *samples, uint32 frames, const Ra
 	const uint first = _pending.size();
 	_pending.resize(first + frames * _channels);
 	memcpy(_pending.data() + first, samples, frames * _channels * sizeof(int16));
+}
+
+// The stretch in progress has given all it had: the next one takes its place; false when there is none
+bool FilteredRateConverter::startNextStretch() {
+	if (_later.empty())
+		return false;
+
+	LaterStretch next = _later[0];
+	_later.remove_at(0);
+	_plain.reset();
+	startStretch(next.parameters);
+	feed(next.samples.data(), (uint32)(next.samples.size() / _channels));
+	return true;
 }
 
 // The history of the filter holds the frames as 16 bit numbers; a byte is made one
@@ -724,6 +769,17 @@ bool FilteredRateConverter::convertMore() {
 }
 
 uint32 FilteredRateConverter::generate(int16 *out, uint32 frames) {
+	uint32 made = 0;
+	for (;;) {
+		made += generateStretch(out + made * _channels, frames - made);
+		if (made >= frames || !startNextStretch())
+			break;
+	}
+
+	return made;
+}
+
+uint32 FilteredRateConverter::generateStretch(int16 *out, uint32 frames) {
 	if (!_filtered)
 		return _plain.generate(out, frames);
 

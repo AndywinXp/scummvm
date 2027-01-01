@@ -271,6 +271,44 @@ public:
 		}
 	}
 
+	void test_edits_of_other_rates_play_one_after_the_other_to_the_end_at_every_release() {
+		// a half second at the rate 1.0, a second of media at 2.0 (two seconds of it) and a quarter of a second at 0.5: the movie lasts 2 s
+		const QuickTime::Version versions[3] = {k30, k412, k502};
+		for (int v = 0; v < 3; v++) {
+			const uint32 rate = v == 0 ? 22050 : 44100;
+			SoundSpec spec = QuickTimeModernSoundTest::countingSound(rate * 3, 2, rate, rate / 4);
+			Common::Array<EditSpec> edits;
+			edits.push_back(EditSpec(300, 0, 0x10000));
+			edits.push_back(EditSpec(600, (int32)(rate / 2), 0x20000));
+			edits.push_back(EditSpec(300, (int32)(rate * 2), 0x8000));
+			Player player(versions[v]);
+			TS_ASSERT(player.open(QuickTimeModernSoundTest::soundMovie(spec, edits)));
+			player.start();
+			const Common::Array<int16> out = player.run(2400, 2);
+
+			// the first half second is the media itself, and the sound goes on to the end of the last edit: no stretch of the sound is
+			// lost when the rate changes
+			uint last = 0;
+			for (uint i = 0; i < out.size() / 2; i++) {
+				if (out[2 * i] != 0 || out[2 * i + 1] != 0)
+					last = i;
+			}
+
+			TS_ASSERT(last > rate * 2 - rate / 20);
+			TS_ASSERT(last < rate * 2 + rate / 20);
+
+			// the late first task cuts a few frames of the start: the first frame of the output is one of the media
+			const uint skipped = (uint)(out[0] / 2);
+			TS_ASSERT(skipped < 100);
+			for (uint i = 0; i < rate / 2 - 100; i++) {
+				if (out[2 * i] != left(i + skipped) || out[2 * i + 1] != right(i + skipped)) {
+					TS_FAIL(Common::String::format("release %d, frame %u differs", v, i).c_str());
+					break;
+				}
+			}
+		}
+	}
+
 	void test_a_track_played_backward_gives_the_frames_from_a_tick_before_the_end_going_down() {
 		SoundSpec spec = QuickTimeModernSoundTest::countingSound(22050, 1, 22050);
 		Player player(k30);
@@ -407,6 +445,69 @@ public:
 				TS_FAIL(Common::String::format("frame %u differs", i).c_str());
 				break;
 			}
+		}
+	}
+
+	void test_ima4_of_two_channels_played_backward_keeps_its_packets_whole_and_takes_the_chunks_from_the_last() {
+		// every packet is a level (the predictor of its header, with codes that do not move it), far from the one of its neighbours
+		const uint32 packets = 40;
+		int16 levels[40];
+		SoundSpec spec;
+		spec.format = "ima4";
+		spec.channels = 2;
+		spec.bits = 16;
+		spec.rate = 44100;
+		spec.version = 1;
+		spec.frames = 64 * packets;
+		spec.framesPerChunk = 64;
+		spec.chunkBytes = 68;
+		spec.data.resize(68 * packets);
+		for (uint32 p = 0; p < packets; p++) {
+			const uint32 level = (((p * 7) % 16) + 1) * 1920;
+			levels[p] = (int16)(level & 0xFF80);
+			for (uint32 c = 0; c < 2; c++) {
+				spec.data[68 * p + 34 * c] = (byte)((level >> 8) & 0xFF);
+				spec.data[68 * p + 34 * c + 1] = (byte)(level & 0x80);
+			}
+		}
+
+		const QuickTime::Version versions[2] = {k412, k502};
+		for (int v = 0; v < 2; v++) {
+			Player player(versions[v]);
+			TS_ASSERT(player.open(QuickTimeModernSoundTest::soundMovie(spec)));
+			player.movie->setCurrentTime(player.movie->duration());
+			player.start(-0x10000);
+			const Common::Array<int16> out = player.run(40);
+
+			// a level is held for most of the 64 frames of its packet (the frame after a header is in between); the levels that are heard go
+			// from a packet near the end to the first, whatever they are made of
+			Common::Array<int16> heard;
+			int16 level = 0;
+			uint held = 0;
+			for (uint i = 0; 2 * i + 1 < out.size(); i++) {
+				const int16 value = out[2 * i];
+				if (value == level) {
+					held++;
+					continue;
+				}
+
+				if (held >= 8 && level != 0)
+					heard.push_back(level);
+
+				level = value;
+				held = 1;
+			}
+
+			TS_ASSERT(heard.size() >= 8);
+			uint start = packets;
+			for (uint p = 0; p < packets; p++) {
+				if (!heard.empty() && levels[p] == heard[0])
+					start = p;
+			}
+
+			TS_ASSERT(start < packets);
+			for (uint i = 1; i < heard.size() && i <= start; i++)
+				TS_ASSERT_EQUALS(heard[i], levels[start - i]);
 		}
 	}
 

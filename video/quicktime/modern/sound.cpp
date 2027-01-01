@@ -68,9 +68,8 @@ int32 multiplyDivide(int32 a, int32 b, int32 c) {
 	return (int32)CLIP<int64>(quotient, INT32_MIN, INT32_MAX);
 }
 
-// How the data of a chunk is turned around to play it backward: the original swaps the bytes of a sound that has a byte for a
-// frame, and the 16 bit units of one that has two or four bytes for a frame (so a 16 bit stereo sound has its sides exchanged);
-// it leaves every other layout as it is
+// A chunk played backward is turned around in place by the bytes of one packet of every channel: 1 swaps bytes, 2 or 4 swap 16 bit units
+// (so a stereo 16 bit sound has its sides exchanged), other sizes (compressed packets) stay as they are
 void reverseChunk(Common::Array<byte> &bytes, uint32 frameBytes) {
 	if (frameBytes == 1) {
 		const uint32 count = bytes.size();
@@ -869,7 +868,7 @@ bool SoundMediaHandler::buildPiece(const Entry &entry, uint32 offset, uint32 cou
 		if (samples.readChunkBytes(chunk.index, 0, chunkBytes, bytes) != kNoErr)
 			return false;
 
-		reverseChunk(bytes, layout.packetBytes / (layout.framesPerPacket ? layout.framesPerPacket : 1));
+		reverseChunk(bytes, layout.packetBytes);
 		decoder->decode(bytes.data() + layout.framesToBytes(offset), frames, pcm);
 	}
 
