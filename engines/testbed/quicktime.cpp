@@ -28,6 +28,7 @@
 #include "common/tokenizer.h"
 #include "engines/engine.h"
 #include "engines/util.h"
+#include "graphics/cursorman.h"
 #include "graphics/paletteman.h"
 #include "gui/browser.h"
 #include "gui/dialog.h"
@@ -36,7 +37,9 @@
 #include "video/qt_decoder.h"
 
 #include "video/quicktime/decoder.h"
+#include "video/quicktime/resources.h"
 #include "video/quicktime/runtime.h"
+#include "video/quicktime/vr/player.h"
 
 #include "testbed/quicktime.h"
 
@@ -308,16 +311,26 @@ public:
 			surface = converted;
 		}
 
-		int x = MAX<int>((_width - surface->w) / 2, 0);
-		int y = MAX<int>((_height - 40 - surface->h) / 2, 0);
+		const Common::Point corner = position(surface);
+		int x = corner.x;
+		int y = corner.y;
 		g_system->copyRectToScreen(surface->getPixels(), surface->pitch, x, y, MIN<int>(surface->w, _width - x), MIN<int>(surface->h, _height - 40 - y));
 		g_system->updateScreen();
+
+		_lastPosition = corner;
 
 		if (converted) {
 			converted->free();
 			delete converted;
 		}
 	}
+
+	// Where the top left corner of a picture is on the screen when it is shown
+	Common::Point position(const Graphics::Surface *frame) const {
+		return Common::Point(MAX<int>((_width - frame->w) / 2, 0), MAX<int>((_height - 40 - frame->h) / 2, 0));
+	}
+
+	Common::Point lastPosition() const { return _lastPosition; }
 
 	void status(const Common::String &text) {
 		Testsuite::writeOnScreen(text, Common::Point(0, _height - 20), kWriteRGBColors);
@@ -327,6 +340,7 @@ private:
 	bool _ready;
 	int _width;
 	int _height;
+	Common::Point _lastPosition;
 	Graphics::PixelFormat _format;
 	byte _savedPalette[256 * 3];
 };
@@ -1609,6 +1623,366 @@ TestExitStatus QuickTimetests::testReferencePack() {
 	return tally.passed == 0 ? kTestSkipped : kTestPassed;
 }
 
+namespace {
+
+// The resource pack of the library, which ScummVM keeps with its data files; 0 when it is not there
+QuickTime::ResourcePack *resourcePack() {
+	static Common::ScopedPtr<QuickTime::ResourcePack> pack;
+	static bool tried = false;
+
+	if (!tried) {
+		tried = true;
+		pack.reset(QuickTime::ResourcePack::open(Common::Path("quicktime.dat")));
+	}
+
+	return pack.get();
+}
+
+// The options of a run with QuickTime VR: the pictures of the bar and the cursors come from the resource pack when it is there
+QuickTime::Options vrOptions(const QuickTime::DisplayModel &model) {
+	QuickTime::Options options = chosenOptions(model);
+	options.resources = resourcePack();
+	return options;
+}
+
+Common::String vrStatus(QuickTime::Movie *movie) {
+	QuickTimeVr::Player *player = movie->vr();
+	QuickTimeVr::CursorRef cursor = player->cursor();
+	const char *kind = player->nodeType(QuickTimeVr::kNodeIdCurrent) == QuickTimeVr::kNodeObject ? "object" : "panorama";
+	const Common::String pointer = cursor.arrow ? Common::String("the arrow") : Common::String::format("cursor %d", (int)cursor.resourceId);
+
+	return Common::String::format("node %u (%s of %u), pan %.1f, tilt %.1f, field of view %.1f, %s", (unsigned)player->nodeId(), kind,
+	                              (unsigned)player->nodeCount(), player->pan(), player->tilt(), player->fieldOfView(), pointer.c_str());
+}
+
+// Go to a node by its place in the table of the nodes; the view of the node is shown when it is entered
+void vrGoToNode(QuickTimeVr::Player *player, int step) {
+	if (player->nodeCount() == 0)
+		return;
+
+	uint current = 0;
+	for (uint i = 0; i < player->nodeCount(); i++) {
+		if (player->nodeIdAt(i) == player->nodeId())
+			current = i;
+	}
+
+	const uint next = (current + player->nodeCount() + step) % player->nodeCount();
+	player->goToNode(player->nodeIdAt(next), 0, nullptr);
+	player->update(QuickTimeVr::kImagingStatic);
+}
+
+// The keys of the test that are not for the movie
+bool vrTestKey(QuickTime::Movie *movie, const Common::KeyState &key) {
+	QuickTimeVr::Player *player = movie->vr();
+
+	switch (key.keycode) {
+	case Common::KEYCODE_n:
+		vrGoToNode(player, 1);
+		return true;
+	case Common::KEYCODE_p:
+		vrGoToNode(player, -1);
+		return true;
+	case Common::KEYCODE_b:
+		player->goToNode(QuickTimeVr::kNodeIdBack, 0, nullptr);
+		player->update(QuickTimeVr::kImagingStatic);
+		return true;
+	case Common::KEYCODE_d:
+		player->showDefaultView();
+		player->update(QuickTimeVr::kImagingStatic);
+		return true;
+	case Common::KEYCODE_h:
+		movie->setControllerVisible(!movie->controllerVisible());
+		return true;
+	default:
+		return false;
+	}
+}
+
+// The cursor that the player says the pointer has over its view, shown for as long as it is not the ordinary arrow
+class VrCursor {
+public:
+	VrCursor() : _pushed(false), _shown(nullptr) {}
+
+	~VrCursor() {
+		restore();
+	}
+
+	void update(QuickTimeVr::Player *player) {
+		const QuickTimeVr::CursorRef cursor = player->cursor();
+		const Graphics::Cursor *image = cursor.arrow ? nullptr : player->cursorImage(cursor);
+
+		if (image == _shown)
+			return;
+
+		if (!image) {
+			restore();
+			return;
+		}
+
+		if (!_pushed) {
+			CursorMan.pushCursor(nullptr, 0, 0, 0, 0, 0);
+			_pushed = true;
+		}
+
+		CursorMan.replaceCursor(image);
+		_shown = image;
+	}
+
+	void restore() {
+		if (_pushed)
+			CursorMan.popCursor();
+
+		_pushed = false;
+		_shown = nullptr;
+	}
+
+private:
+	bool _pushed;
+	const Graphics::Cursor *_shown;
+};
+
+} // End of anonymous namespace
+
+TestExitStatus QuickTimetests::testVr() {
+	if (!askSession("Testing QuickTime VR", "The movie is played as a QuickTime VR movie. The mouse turns the view, Shift and Ctrl zoom it,\n"
+	                "the arrow keys move it, N and P go to the next and the previous node, B back, D to the view that the node\n"
+	                "starts in, H shows or hides the bar, Esc ends the test."))
+		return kTestSkipped;
+
+	Common::ScopedPtr<QuickTime::Runtime> runtime(createRuntime(release().version, vrOptions(display())));
+	if (!runtime)
+		return kTestSkipped;
+
+	Common::SeekableReadStream *stream = choices().movie.createReadStream();
+	QuickTime::Movie *movie = stream ? runtime->openMovie(stream, DisposeAfterUse::YES) : 0;
+	if (!movie) {
+		Testsuite::logPrintf("Info! Skipping test : testVr, the library does not open this movie yet\n");
+		return kTestSkipped;
+	}
+
+	if (!movie->vr()) {
+		Testsuite::logPrintf("Info! Skipping test : testVr, %s does not play this movie as QuickTime VR\n", release().name);
+		runtime->closeMovie(movie);
+		return kTestSkipped;
+	}
+
+	// The bar of the player lies under the picture, with a few more lines for it
+	Presenter presenter;
+	if (!presenter.open(movie->box().width(), movie->box().height() + 20)) {
+		runtime->closeMovie(movie);
+		return kTestSkipped;
+	}
+
+	byte palette[256 * 3];
+	memcpy(palette, display().palette, sizeof(palette));
+
+	// Showing the controller switches the keys on
+	movie->setControllerVisible(true);
+	movie->setActive(true);
+	VrCursor cursor;
+	bool done = false;
+
+	while (!done && !Engine::shouldQuit()) {
+		runtime->task();
+		cursor.update(movie->vr());
+
+		if (movie->needsRender()) {
+			const Graphics::Surface *frame = movie->render();
+
+			if (movie->paletteChanged() && movie->palette())
+				memcpy(palette, movie->palette(), sizeof(palette));
+
+			presenter.show(frame, palette);
+		}
+
+		presenter.status(vrStatus(movie));
+
+		Common::Event event;
+		while (g_system->getEventManager()->pollEvent(event)) {
+			switch (event.type) {
+			case Common::EVENT_MOUSEMOVE:
+			case Common::EVENT_LBUTTONDOWN:
+			case Common::EVENT_LBUTTONUP:
+				// The mouse of the screen is in the coordinates of the screen, the one of the movie in the ones of its picture
+				event.mouse = Common::Point(event.mouse.x - presenter.lastPosition().x, event.mouse.y - presenter.lastPosition().y);
+				movie->handleEvent(event);
+				break;
+			case Common::EVENT_KEYDOWN:
+				if (event.kbd.keycode == Common::KEYCODE_ESCAPE)
+					done = true;
+				else if (!vrTestKey(movie, event.kbd))
+					movie->handleEvent(event);
+
+				break;
+			case Common::EVENT_KEYUP:
+				movie->handleEvent(event);
+				break;
+			default:
+				break;
+			}
+		}
+
+		g_system->delayMillis(5);
+	}
+
+	cursor.restore();
+	runtime->closeMovie(movie);
+
+	if (!Testsuite::handleInteractiveInput("Did the view, the nodes and the mouse do what they should?", "Yes", "No", kOptionLeft)) {
+		Testsuite::logDetailedPrintf("QuickTime VR failed with %s\n", release().name);
+		return kTestFailed;
+	}
+
+	return kTestPassed;
+}
+
+namespace {
+
+void collectMovies(const Common::FSNode &folder, uint depth, Common::Array<Common::FSNode> &movies) {
+	Common::FSList children;
+	if (!folder.getChildren(children, Common::FSNode::kListAll))
+		return;
+
+	for (uint i = 0; i < children.size(); i++) {
+		if (children[i].isDirectory()) {
+			if (depth < 3)
+				collectMovies(children[i], depth + 1, movies);
+		} else if (children[i].getName().hasSuffixIgnoreCase(".mov")) {
+			movies.push_back(children[i]);
+		}
+	}
+}
+
+// The folder whose movies the automatic test of QuickTime VR plays: the one of the movie of the session, or the one that the user names
+bool vrFolder(Common::FSNode &folder) {
+	if (choices().movie.exists()) {
+		folder = choices().movie.getParent();
+		return true;
+	}
+
+	if (!ConfParams.isSessionInteractive())
+		return false;
+
+	GUI::BrowserDialog browser(Common::U32String("Select the folder of the QuickTime VR movies"), true);
+	if (browser.runModal() <= 0)
+		return false;
+
+	folder = browser.getResult();
+	return true;
+}
+
+struct VrTally {
+	uint movies;      // the movies that were looked at
+	uint played;      // the movies that a release plays as QuickTime VR, each counted once for every release
+	uint missing;     // movies that the latest release plays as QuickTime VR and an earlier one of the modern releases does not
+	uint nodes;       // the nodes that were entered
+	uint blank;       // the nodes whose picture has one colour
+	uint failed;      // the nodes that could not be entered
+
+	VrTally() : movies(0), played(0), missing(0), nodes(0), blank(0), failed(0) {}
+};
+
+// Visit the nodes of a movie that a release plays as QuickTime VR, as far as the first few go
+void visitVrNodes(QuickTime::Runtime *runtime, QuickTime::Movie *movie, const Common::String &name, VrTally &tally) {
+	QuickTimeVr::Player *player = movie->vr();
+	const uint nodes = MIN<uint>(player->nodeCount(), 6);
+	movie->setActive(true);
+
+	for (uint i = 0; i < nodes; i++) {
+		tally.nodes++;
+
+		if (player->goToNode(player->nodeIdAt(i), 0, nullptr) != QuickTimeVr::kErrNone) {
+			tally.failed++;
+			Testsuite::logPrintf("Info! %s: node %u cannot be entered\n", name.c_str(), (unsigned)player->nodeIdAt(i));
+			continue;
+		}
+
+		player->update(QuickTimeVr::kImagingStatic);
+		runtime->task();
+		const Graphics::Surface *frame = movie->render();
+
+		bool blank = true;
+		for (int y = 0; frame && blank && y < frame->h; y += 3) {
+			for (int x = 0; x < frame->w && blank; x += 3)
+				blank = frame->getPixel(x, y) == frame->getPixel(0, 0);
+		}
+
+		if (blank) {
+			tally.blank++;
+			Testsuite::logPrintf("Info! %s: the picture of node %u has one colour\n", name.c_str(), (unsigned)player->nodeIdAt(i));
+		}
+	}
+}
+
+} // End of anonymous namespace
+
+TestExitStatus QuickTimetests::testVrMovies() {
+	Common::FSNode folder;
+	if (!vrFolder(folder)) {
+		Testsuite::logPrintf("Info! Skipping test : testVrMovies, there is no folder of movies to play\n");
+		return kTestSkipped;
+	}
+
+	Common::Array<Common::FSNode> movies;
+	collectMovies(folder, 0, movies);
+
+	// The six releases, the latest first: a movie that it plays as QuickTime VR is played so by the other two of the modern releases as well, and the
+	// legacy ones play only what they have a player for
+	static const struct {
+		QuickTime::Version version;
+		bool modern;
+	} versions[] = {
+		{QuickTime::kVersion5_02, true}, {QuickTime::kVersion4_12, true}, {QuickTime::kVersion3_0, true},
+		{QuickTime::kVersion2_12, false}, {QuickTime::kVersion2_01, false}, {QuickTime::kVersion1_1, false}
+	};
+
+	VrTally tally;
+
+	for (uint m = 0; m < movies.size() && !Engine::shouldQuit(); m++) {
+		bool vrAtLatest = false;
+		tally.movies++;
+
+		for (uint v = 0; v < ARRAYSIZE(versions); v++) {
+			Common::ScopedPtr<QuickTime::Runtime> runtime(createRuntime(versions[v].version, chosenOptions(QuickTime::DisplayModel::truecolor32())));
+			if (!runtime)
+				continue;
+
+			Common::SeekableReadStream *stream = movies[m].createReadStream();
+			QuickTime::Movie *movie = stream ? runtime->openMovie(stream, DisposeAfterUse::YES) : 0;
+			if (!movie)
+				continue;
+
+			const Common::String name = Common::String::format("%s at release %d", movies[m].getName().c_str(), (int)versions[v].version);
+
+			if (!movie->vr()) {
+				if (versions[v].modern && vrAtLatest) {
+					tally.missing++;
+					Testsuite::logPrintf("Info! %s: it is not played as QuickTime VR\n", name.c_str());
+				}
+
+				runtime->closeMovie(movie);
+				continue;
+			}
+
+			vrAtLatest = vrAtLatest || v == 0;
+			tally.played++;
+			visitVrNodes(runtime.get(), movie, name, tally);
+			runtime->closeMovie(movie);
+		}
+	}
+
+	Testsuite::logPrintf("Info! QuickTime VR: %u movies, %u plays as QuickTime VR, %u nodes entered, %u with one colour, %u that failed,"
+	                     " %u not played by the earlier releases\n",
+	                     tally.movies, tally.played, tally.nodes, tally.blank, tally.failed, tally.missing);
+
+	if (tally.played == 0) {
+		Testsuite::logPrintf("Info! Skipping test : testVrMovies, the library plays none of the movies as QuickTime VR yet\n");
+		return kTestSkipped;
+	}
+
+	return tally.failed == 0 && tally.missing == 0 ? kTestPassed : kTestFailed;
+}
+
 QuickTimeTestSuite::QuickTimeTestSuite() {
 	_isTsEnabled = false;
 	addTest("testReleases", &QuickTimetests::testReleases, false);
@@ -1622,6 +1996,8 @@ QuickTimeTestSuite::QuickTimeTestSuite() {
 	addTest("testAgainstScummVMDecoder", &QuickTimetests::testAgainstScummVMDecoder, false);
 	addTest("testReferencePack", &QuickTimetests::testReferencePack, false);
 	addTest("testOldAgainstNew", &QuickTimetests::testOldAgainstNew, false);
+	addTest("testVr", &QuickTimetests::testVr, true);
+	addTest("testVrMovies", &QuickTimetests::testVrMovies, false);
 }
 
 } // End of namespace Testbed

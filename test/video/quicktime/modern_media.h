@@ -1027,15 +1027,16 @@ public:
 	void test_the_table_of_the_built_in_handlers_and_the_ones_that_a_release_registers() {
 		uint count = 0;
 		const QuickTimeModern::MediaHandlerRegistration *rows = QuickTimeModern::builtinMediaHandlers(count);
-		TS_ASSERT_EQUALS(count, 10u);
-		const QuickTime::OSType order[10] = {MKTAG('v', 'i', 'd', 'e'), MKTAG('s', 'o', 'u', 'n'), MKTAG('t', 'e', 'x', 't'), MKTAG('s', 'p', 'r', 't'),
-			MKTAG('t', 'w', 'e', 'n'), MKTAG('t', 'm', 'c', 'd'), MKTAG('m', 'u', 's', 'i'), MKTAG('M', 'P', 'E', 'G'), MKTAG('m', '1', 'v', ' '), MKTAG('m', '1', 'a', ' ')};
-		for (uint i = 0; i < count && i < 10; i++)
+		TS_ASSERT_EQUALS(count, 14u);
+		const QuickTime::OSType order[14] = {MKTAG('v', 'i', 'd', 'e'), MKTAG('s', 'o', 'u', 'n'), MKTAG('t', 'e', 'x', 't'), MKTAG('s', 'p', 'r', 't'),
+			MKTAG('t', 'w', 'e', 'n'), MKTAG('t', 'm', 'c', 'd'), MKTAG('m', 'u', 's', 'i'), MKTAG('q', 't', 'v', 'r'), MKTAG('o', 'b', 'j', 'e'),
+			MKTAG('p', 'a', 'n', 'o'), MKTAG('S', 'T', 'p', 'n'), MKTAG('M', 'P', 'E', 'G'), MKTAG('m', '1', 'v', ' '), MKTAG('m', '1', 'a', ' ')};
+		for (uint i = 0; i < count && i < 14; i++)
 			TS_ASSERT_EQUALS(rows[i].mediaType, order[i]);
 
 		// only the MPEG rows are gated by a capability
 		for (uint i = 0; i < count; i++)
-			TS_ASSERT_EQUALS(rows[i].capability != 0, i >= 7);
+			TS_ASSERT_EQUALS(rows[i].capability != 0, i >= 11);
 
 		const QuickTime::Version versions[3] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
 		for (uint v = 0; v < 3; v++) {

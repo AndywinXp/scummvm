@@ -45,6 +45,8 @@ TestExitStatus testComponents();
 TestExitStatus testAgainstScummVMDecoder();
 TestExitStatus testReferencePack();
 TestExitStatus testOldAgainstNew();
+TestExitStatus testVr();
+TestExitStatus testVrMovies();
 
 } // End of namespace QuickTimetests
 

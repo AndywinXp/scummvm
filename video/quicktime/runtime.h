@@ -38,6 +38,10 @@ namespace Audio {
 class AudioStream;
 }
 
+namespace QuickTimeVr {
+class Player;
+}
+
 namespace QuickTime {
 
 class Runtime;
@@ -182,6 +186,20 @@ public:
 	virtual bool controllerVisible() const = 0;
 	virtual Common::Rect controllerRect() const = 0;
 	virtual bool handleEvent(const Common::Event &event) = 0; // mouse and keys for the controller; true if it used the event
+
+	/**
+	 * The player of a QuickTime VR movie: its nodes, its view and its hot spots.
+	 * A movie that holds no QuickTime VR answers 0. The player belongs to the
+	 * movie and goes with it.
+	 *
+	 * The movie shows the view that the player has. The player acts while the
+	 * runtime does its task() (a drag goes on, the pointer is over a hot spot)
+	 * for a movie that is active, so a host that lets the user turn the view
+	 * calls setActive(true), passes the mouse and the keys to handleEvent(),
+	 * calls task() at every pass of its loop and takes the picture with render().
+	 * The keys work once the controller has been shown.
+	 */
+	virtual QuickTimeVr::Player *vr() { return nullptr; }
 };
 
 /**

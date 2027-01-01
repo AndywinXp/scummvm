@@ -28,6 +28,7 @@
 #include "video/quicktime/common/matrix.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/runtime.h"
+#include "video/quicktime/modern/vr_support.h"
 
 namespace QuickTimeModern {
 
@@ -57,11 +58,11 @@ SoundOutput *soundOutputOf(ModernTrack *track) {
 
 ModernMovie::ModernMovie(ModernRuntime &runtime, const Common::SharedPtr<MovieInfo> &info, const DataRef &dataRef, uint32 streamId) :
 		_runtime(runtime), _info(info), _dataRef(dataRef), _streamId(streamId), _timeBase(runtime.timeBases().create()),
-		_compositor(new Compositor(runtime.options().display, runtime.version())), _matrix(info->matrix), _volume(info->preferredVolume),
-		_soundVolume(runtime.version() >= kVersion4_12 ? info->preferredVolume : 255), _active(false),
+		_compositor(new Compositor(runtime.options().display, runtime.version())), _standardController(nullptr), _matrix(info->matrix),
+		_volume(info->preferredVolume), _soundVolume(runtime.version() >= kVersion4_12 ? info->preferredVolume : 255), _active(false),
 		_hints(0), _previewState(kUsageInMovie), _duration((TimeValue)info->duration), _activeStart(-1), _activeEnd(0), _rate(0), _effectiveRate(0),
 		_preparedRate(0), _preparedTime(0), _trackEvaluationDirty(true), _nextTrackTaskTime(-1), _deferredEditsPending(false), _taskTime(0),
-		_taskHostMillis(0), _taskTimeKnown(false), _inTask(false), _screenLocked(false), _stale(true), _language(0), _rateCallBack(nullptr),
+		_taskHostMillis(0), _taskTimeKnown(false), _inTask(false), _settling(false), _screenLocked(false), _stale(true), _language(0), _rateCallBack(nullptr),
 		_timeCallBack(nullptr), _masterClockTrack(nullptr), _drawingCompleteProc(nullptr), _drawingCompleteRefCon(nullptr),
 		_drawingCompleteFlags(0), _boxValid(false), _hasPendingUncover(false), _hasCompositeArea(false), _hasActiveVisualMedia(false),
 		_activationChangesPending(false), _regionInvalidated(false) {
@@ -70,6 +71,11 @@ ModernMovie::ModernMovie(ModernRuntime &runtime, const Common::SharedPtr<MovieIn
 }
 
 ModernMovie::~ModernMovie() {
+	// The player and what it reads go before the tracks that it reads from
+	_controller.reset();
+	_standardController = nullptr;
+	_vr.reset();
+
 	_loop.release(*this);
 
 	// The streams of the sound tracks leave the mix before the handlers that own them go
@@ -173,10 +179,20 @@ ComponentResult ModernMovie::assemble() {
 	selectAlternates();
 	selectMasterClock();
 
+	// A QuickTime VR movie has a player, which the handlers of its tracks and its controller work with
+	_vr.reset(VrSupport::create(*this));
+	if (_vr)
+		_controller.reset(_vr->makeController());
+
 	// The first evaluation makes the box and the pictures of the tracks
 	_trackEvaluationDirty = true;
 	_boxValid = false;
 	evaluateTracks(-1);
+
+	// The view starts in a node, and the movie shows what that node is made of
+	if (_vr)
+		_vr->movieAssembled();
+
 	return kNoErr;
 }
 
@@ -1063,9 +1079,9 @@ Common::Rect ModernMovie::pictureBox(const Common::Rect &movieBox) const {
 
 	// The bar hangs under the movie; a movie without a picture is the bar alone
 	if (movieBox.isEmpty())
-		return Common::Rect(0, 0, StandardController::defaultBarWidth(), StandardController::barHeight());
+		return Common::Rect(0, 0, _controller->widthWithoutPicture(), _controller->extraHeight());
 
-	return Common::Rect(movieBox.left, movieBox.top, movieBox.right, movieBox.bottom + StandardController::barHeight());
+	return Common::Rect(movieBox.left, movieBox.top, movieBox.right, movieBox.bottom + _controller->extraHeight());
 }
 
 void ModernMovie::updateCompositor(const Common::Rect &movieBox) {
@@ -1303,12 +1319,14 @@ void ModernMovie::settle() {
 	preroll(getCurrentTime(), 0x10000);
 
 	// A frame that was due and not drawn is asked for again, until nothing is due
+	_settling = true;
 	for (uint pass = 0; pass < settleLimit(); pass++) {
 		const uint32 result = runTask(0);
 		if (!(result & (kResultDrew | kResultDue)))
 			break;
 	}
 
+	_settling = false;
 	updateMovie();
 }
 
@@ -1482,10 +1500,11 @@ void ModernMovie::setControllerVisible(bool visible) {
 		if (!visible)
 			return;
 
-		_controller.reset(new StandardController(*this));
+		_standardController = new StandardController(*this);
+		_controller.reset(_standardController);
 
 		// A host that shows the controller of its movie wants the keyboard to work, as a player does when it activates its window
-		_controller->doAction(kActionSetKeysEnabled, (intptr)1);
+		_standardController->doAction(kActionSetKeysEnabled, (intptr)1);
 	}
 
 	if (_controller->isVisible() == visible)
@@ -1507,6 +1526,10 @@ Common::Rect ModernMovie::controllerRect() const {
 
 bool ModernMovie::handleEvent(const Common::Event &event) {
 	return _controller && _controller->handleEvent(event);
+}
+
+QuickTimeVr::Player *ModernMovie::vr() {
+	return _vr ? _vr->player() : nullptr;
 }
 
 } // End of namespace QuickTimeModern

@@ -1,0 +1,137 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef VIDEO_QUICKTIME_MODERN_VR_SUPPORT_H
+#define VIDEO_QUICKTIME_MODERN_VR_SUPPORT_H
+
+#include "common/ptr.h"
+#include "common/rect.h"
+#include "graphics/pixelformat.h"
+
+#include "video/quicktime/display.h"
+#include "video/quicktime/modern/movie_controller.h"
+#include "video/quicktime/vr/player.h"
+
+namespace QuickTimeModern {
+
+class ModernMovie;
+class ModernTrack;
+class VrMovieSource;
+class VrTileDecoder;
+
+/**
+ * What a QuickTime VR movie adds to a movie of the modern engine: the player of
+ * its nodes, and the glue between the player and the movie.
+ *
+ * The player reads the movie through a source over its tracks and decodes the
+ * tiles of its images with the codecs of the engine. The handler of the track
+ * of a panorama draws the picture of the view into the picture of the movie. An
+ * object has no picture of its own: its view is a frame of a video track, and
+ * the support moves the movie to the time of that frame and the track to the
+ * matrix that zooms it. The movie also goes to the time of the node that the
+ * view enters, so that the tracks of the node are the ones that show.
+ *
+ * It is made when the movie has opened its tracks and goes before them.
+ */
+class VrSupport {
+public:
+	/**
+	 * Make the support of a movie.
+	 *
+	 * @param movie  The movie, whose tracks are open.
+	 * @return the support, 0 when the movie holds no QuickTime VR or its player
+	 *         cannot be made
+	 */
+	static VrSupport *create(ModernMovie &movie);
+	~VrSupport();
+
+	QuickTimeVr::Player *player() const { return _player.get(); }
+
+	/** The pixel format of the pictures that the view draws. */
+	const Graphics::PixelFormat &canvasFormat() const { return _canvasFormat; }
+
+	/** Where the view lies in the coordinates of its track. */
+	const Common::Rect &viewRect() const { return _viewRect; }
+
+	/**
+	 * The controller of the movie: it answers the mouse and the keys with the
+	 * player. The caller takes it.
+	 */
+	MovieController *makeController();
+
+	/**
+	 * The movie has evaluated its tracks: it goes to the time of the node that
+	 * the view starts in.
+	 */
+	void movieAssembled();
+
+	/**
+	 * A point of the picture of the movie in the coordinates of the view.
+	 *
+	 * The picture of the movie starts at the corner of its box; the view lies
+	 * in the track that the movie put there, which the matrix of the track and
+	 * the one of the movie may have moved and scaled.
+	 */
+	Common::Point toView(const Common::Point &point) const;
+
+	/** The modifier keys that are held, as Common::KBD_SHIFT and the others. */
+	void setModifiers(int flags) { _modifiers = flags; }
+
+	/** The time that the host reads, in sixtieths of a second. */
+	uint32 ticks() const;
+
+	/**
+	 * Whether the movie has an enabled track of sound, so that the bar has a
+	 * volume button.
+	 */
+	bool hasSound() const;
+
+	ModernMovie &movie() { return _movie; }
+
+private:
+	class Host;
+	friend class Host;
+
+	explicit VrSupport(ModernMovie &movie);
+
+	bool makePlayer();
+	void findView();
+	void attachHandlers();
+	void nodeEntered();
+	void viewChanged();
+	void applyObjectFrame(const QuickTimeVr::ObjectFrame &frame);
+
+	ModernMovie &_movie;
+	Common::ScopedPtr<VrMovieSource> _source;
+	Common::ScopedPtr<VrTileDecoder> _tiles;
+	Common::ScopedPtr<Host> _host;
+	QuickTime::DisplayModel _canvasDisplay;
+	Graphics::PixelFormat _canvasFormat;
+	Common::Rect _viewRect;
+	ModernTrack *_viewTrack;
+	int _modifiers;
+	bool _clipApplied;   // The clip of the image track of an object is one that the view made.
+	Common::ScopedPtr<QuickTimeVr::Player> _player;
+};
+
+} // End of namespace QuickTimeModern
+
+#endif

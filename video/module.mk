@@ -103,6 +103,8 @@ MODULE_OBJS += \
 	quicktime/legacy/track.o \
 	quicktime/legacy/video.o \
 	quicktime/legacy/video_description.o \
+	quicktime/legacy/vr_movie.o \
+	quicktime/legacy/vr_tiles.o \
 	quicktime/modern/avi_import.o \
 	quicktime/modern/avi_media.o \
 	quicktime/modern/capabilities.o \
@@ -154,6 +156,11 @@ MODULE_OBJS += \
 	quicktime/modern/tween_core.o \
 	quicktime/modern/tween_types.o \
 	quicktime/modern/video.o \
+	quicktime/modern/vr_controller.o \
+	quicktime/modern/vr_handler.o \
+	quicktime/modern/vr_source.o \
+	quicktime/modern/vr_support.o \
+	quicktime/modern/vr_tiles.o \
 	quicktime/resources.o \
 	quicktime/runtime.o \
 	quicktime/vr/bar.o \

@@ -35,6 +35,7 @@
 namespace QuickTimeModern {
 
 class ModernRuntime;
+class VrSupport;
 
 /**
  * The play hints of SetMoviePlayHints (Movies.h of the SDK); the movie hands
@@ -339,9 +340,16 @@ public:
 
 	/**
 	 * The standard controller of the movie, 0 until it was shown for the first
-	 * time.
+	 * time; a movie of QuickTime VR has the controller of its player instead.
 	 */
-	StandardController *controller() { return _controller.get(); }
+	StandardController *controller() { return _standardController; }
+
+	/**
+	 * The player of a QuickTime VR movie, 0 for any other movie. The movie makes
+	 * it when its tracks are open and answers the mouse and the keys of the host
+	 * through it.
+	 */
+	QuickTimeVr::Player *vr() override;
 
 	// The toolbox calls beyond the Movie interface
 
@@ -475,6 +483,15 @@ public:
 	 */
 	void selectMasterClock();
 
+	bool inTask() const { return _inTask; }
+
+	/**
+	 * Whether render() is making the picture of a movie that stands: the tasks that
+	 * it runs are not the ones of the host, so nothing that depends on the passing
+	 * of time moves.
+	 */
+	bool settling() const { return _settling; }
+
 	/** The part of the picture that shows tracks, in movie coordinates. */
 	const QuickTime::Region &visibleRegion() const { return _visible; }
 
@@ -521,7 +538,9 @@ private:
 	uint32 _streamId;
 	TimeBase *_timeBase;                        // Owned by the runtime's TimeBaseSet.
 	Common::ScopedPtr<Compositor> _compositor;
-	Common::ScopedPtr<StandardController> _controller;
+	Common::ScopedPtr<MovieController> _controller;
+	StandardController *_standardController;   // The controller when it is the standard one, otherwise 0.
+	Common::ScopedPtr<VrSupport> _vr;          // What a QuickTime VR movie adds to the movie: the player and its glue.
 	Common::Array<ModernTrack *> _tracks;      // Owned, in file order.
 	Common::Array<ModernTrack *> _activeTracks; // Not owned, back to front.
 	MovieAudio _audio;
@@ -546,6 +565,7 @@ private:
 	uint32 _taskHostMillis;                    // The reading of the clock of the host at that task.
 	bool _taskTimeKnown;                       // Nothing has set the time or the rate since that task.
 	bool _inTask;
+	bool _settling;
 	bool _screenLocked;
 	bool _stale;
 	int32 _language;

@@ -65,6 +65,9 @@ TEST_LDFLAGS := $(LDFLAGS) $(LIBS)
 TEST_CXXFLAGS  := $(filter-out -Wglobal-constructors,$(CXXFLAGS))
 TEST_CXXFLAGS += -Wno-self-assign-overloaded
 
+# The tests of the QuickTime VR warps compare the last bit of floating point results, which a fused multiply and add would change
+TEST_CXXFLAGS += -ffp-contract=off
+
 ifdef WIN32
 TEST_LDFLAGS := $(filter-out -mwindows,$(TEST_LDFLAGS))
 endif

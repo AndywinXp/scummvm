@@ -36,6 +36,8 @@
 #include "video/quicktime/legacy/movie.h"
 #include "video/quicktime/legacy/sound.h"
 #include "video/quicktime/legacy/video.h"
+#include "video/quicktime/legacy/vr_movie.h"
+#include "video/quicktime/vr/player.h"
 
 namespace QuickTimeLegacy {
 
@@ -115,6 +117,10 @@ LegacyRuntime::LegacyRuntime(QuickTime::Version version, const QuickTime::Option
 }
 
 LegacyRuntime::~LegacyRuntime() {
+	// The players lie over the movies that play their frames
+	for (uint i = 0; i < _vrMovies.size(); i++)
+		delete _vrMovies[i];
+
 	for (uint i = 0; i < _movies.size(); i++)
 		delete _movies[i];
 }
@@ -152,6 +158,17 @@ QuickTime::Movie *LegacyRuntime::openMovie(Common::SeekableReadStream *stream, D
 			if (dispose == DisposeAfterUse::YES)
 				delete stream;
 			return nullptr;
+		}
+	}
+
+	// A movie of QuickTime VR is played by its player. The tracks of a panorama hold the tiles of its image, which the player
+	// decodes, so the panorama has no movie of its own to play; the frames of an object are played by the movie that is made below
+	const QuickTimeVr::PlayerKind vrKind = QuickTimeVr::choosePlayerKind(version(), *info);
+	if (vrKind == QuickTimeVr::kPlayerLegacyPanorama) {
+		VrLegacyMovie *panorama = VrLegacyMovie::openPanorama(*this, stream, dispose, info);
+		if (panorama) {
+			_vrMovies.push_back(panorama);
+			return panorama;
 		}
 	}
 
@@ -229,6 +246,16 @@ QuickTime::Movie *LegacyRuntime::openMovie(Common::SeekableReadStream *stream, D
 
 	movie->finishAssembly(info->currentTime);
 	_movies.push_back(movie);
+
+	// The player of an object, or of the navigation controller, lies over the movie that plays the frames
+	if (vrKind == QuickTimeVr::kPlayerLegacyObject || vrKind == QuickTimeVr::kPlayerNavigation) {
+		VrLegacyMovie *object = VrLegacyMovie::openObject(*this, *movie, info, vrKind);
+		if (object) {
+			_vrMovies.push_back(object);
+			return object;
+		}
+	}
+
 	return movie;
 }
 
@@ -241,6 +268,22 @@ QuickTime::ComponentResult LegacyRuntime::importMovie(Common::SeekableReadStream
 }
 
 void LegacyRuntime::closeMovie(QuickTime::Movie *movie) {
+	// The movie of QuickTime VR goes first, and the movie that played its frames with it
+	for (uint i = 0; i < _vrMovies.size(); i++) {
+		if (_vrMovies[i] != movie)
+			continue;
+
+		VrLegacyMovie *vr = _vrMovies[i];
+		LegacyMovie *frames = vr->frames();
+		_vrMovies.remove_at(i);
+		delete vr;
+
+		if (frames)
+			closeMovie(frames);
+
+		return;
+	}
+
 	for (uint i = 0; i < _movies.size(); i++) {
 		if (_movies[i] == movie) {
 			_scheduler.remove(_movies[i]);
@@ -254,6 +297,9 @@ void LegacyRuntime::closeMovie(QuickTime::Movie *movie) {
 
 void LegacyRuntime::task() {
 	_scheduler.task();
+
+	for (uint i = 0; i < _vrMovies.size(); i++)
+		_vrMovies[i]->task();
 }
 
 int32 LegacyRuntime::getMoviesError() {

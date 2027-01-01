@@ -29,6 +29,7 @@
 #include "video/quicktime/component/typed_components.h"
 #include "video/quicktime/modern/controller_actions.h"
 #include "video/quicktime/modern/controller_bar.h"
+#include "video/quicktime/modern/movie_controller.h"
 #include "video/quicktime/modern/timebase.h"
 #include "video/quicktime/runtime.h"
 
@@ -170,7 +171,7 @@ private:
  * state is what the user last saw: the thumb moves when the controller is told
  * to idle and half a second has passed (30 ticks), not with every frame.
  */
-class StandardController : public QuickTime::ControllerComponent {
+class StandardController : public QuickTime::ControllerComponent, public MovieController {
 public:
 	/**
 	 * The filter of the actions (MCSetActionFilterWithRefCon): it sees every
@@ -193,32 +194,34 @@ public:
 	 * Show or hide the bar. A bar that is shown is drawn under the picture of the
 	 * movie: the host makes the picture that tall.
 	 */
-	void setVisible(bool visible);
-	bool isVisible() const { return _visible; }
+	void setVisible(bool visible) override;
+	bool isVisible() const override { return _visible; }
 
 	/**
 	 * The rectangle of the bar in the coordinates of the picture of the movie, or
 	 * an empty one when the bar is hidden.
 	 */
-	Common::Rect barRect() const;
+	Common::Rect barRect() const override;
 
 	/** The height that the bar adds to the picture of the movie. */
 	static int barHeight() { return kControllerBarHeight; }
+	int extraHeight() const override { return kControllerBarHeight; }
 
 	/** The width of the bar of a movie that has no picture. */
 	static int defaultBarWidth() { return 160; }
+	int widthWithoutPicture() const override { return defaultBarWidth(); }
 
 	/**
 	 * Whether the bar would look different from the last time it was drawn: the
 	 * host draws the picture again.
 	 */
-	bool needsDraw() const;
+	bool needsDraw() const override;
 
 	/**
 	 * The movie moved or changed its rate without the controller: the thumb
 	 * follows at the next idle and the play button shows what the movie does.
 	 */
-	void movieChanged();
+	void movieChanged() override;
 
 	/**
 	 * Handle a mouse or key event.
@@ -229,16 +232,16 @@ public:
 	 *
 	 * @return whether the controller used the event
 	 */
-	bool handleEvent(const Common::Event &event);
+	bool handleEvent(const Common::Event &event) override;
 
-	void drawBar(Graphics::ManagedSurface &surface);
+	void drawBar(Graphics::ManagedSurface &surface) override;
 
 	/**
 	 * What the controller does between two events (MCIdle): it stops a movie that
 	 * played to its end, brings the play button and the thumb up to date, and
 	 * repeats a step button that is held.
 	 */
-	void idle();
+	void idle() override;
 
 	// The action protocol
 
@@ -293,7 +296,7 @@ public:
 	const ControllerBar &bar() const { return *_bar; }
 
 	/** Make the layout again: the movie box or the flags changed. */
-	void layoutChanged();
+	void layoutChanged() override;
 
 protected:
 	QuickTime::ComponentResult controllerCall(QuickTime::ComponentInstance *instance, int16 selector, void *params) override;

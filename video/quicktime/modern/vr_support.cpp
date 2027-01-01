@@ -1,0 +1,263 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "video/quicktime/modern/vr_support.h"
+
+#include "common/util.h"
+
+#include "video/quicktime/common/fixmath.h"
+#include "video/quicktime/common/matrix.h"
+#include "video/quicktime/common/region.h"
+#include "video/quicktime/modern/movie.h"
+#include "video/quicktime/modern/runtime.h"
+#include "video/quicktime/modern/vr_controller.h"
+#include "video/quicktime/modern/vr_handler.h"
+#include "video/quicktime/modern/vr_source.h"
+#include "video/quicktime/modern/vr_tiles.h"
+
+namespace QuickTimeModern {
+
+using namespace QuickTime;
+
+class VrSupport::Host : public QuickTimeVr::PlayerHost {
+public:
+	explicit Host(VrSupport &support) : _support(support) {}
+
+	uint32 ticks() const override { return _support.ticks(); }
+	uint64 microseconds() const override { return (uint64)_support._movie.runtime().timeSource().millis() * 1000; }
+	int modifiers() const override { return _support._modifiers; }
+	void enteringNode(uint32 nodeId) override { _support.nodeEntered(); }
+	void viewChanged() override { _support.viewChanged(); }
+	void showObjectFrame(const QuickTimeVr::ObjectFrame &frame) override { _support.applyObjectFrame(frame); }
+	bool hasSound() const override { return _support.hasSound(); }
+	int volume() const override { return _support._movie.volume(); }
+	void setVolume(int volume) override { _support._movie.setVolume((int16)volume); }
+
+private:
+	VrSupport &_support;
+};
+
+VrSupport::VrSupport(ModernMovie &movie) : _movie(movie), _viewTrack(nullptr), _modifiers(0), _clipApplied(false) {
+}
+
+VrSupport::~VrSupport() {
+	// The handlers outlive the player that they were given
+	for (uint i = 0; i < _movie.trackCount(); i++) {
+		VrViewHandler *view = VrViewHandler::from(_movie.trackAt(i)->handler());
+		if (view)
+			view->detach();
+	}
+}
+
+VrSupport *VrSupport::create(ModernMovie &movie) {
+	if (QuickTimeVr::choosePlayerKind(movie.runtime().version(), movie.info()) == QuickTimeVr::kPlayerNone)
+		return nullptr;
+
+	Common::ScopedPtr<VrSupport> support(new VrSupport(movie));
+	if (!support->makePlayer())
+		return nullptr;
+
+	support->attachHandlers();
+	return support.release();
+}
+
+// The view lies in the track that holds the world of the movie, or in the one that the movies of
+// the first format have instead
+void VrSupport::findView() {
+	static const OSType kTypes[] = {MKTAG('q', 't', 'v', 'r'), MKTAG('p', 'a', 'n', 'o'), MKTAG('S', 'T', 'p', 'n'), MKTAG('v', 'i', 'd', 'e')};
+
+	for (uint t = 0; t < ARRAYSIZE(kTypes) && !_viewTrack; t++) {
+		for (uint i = 0; i < _movie.trackCount(); i++) {
+			ModernTrack *track = _movie.trackAt(i);
+			const int width = track->width() >> 16;
+			const int height = track->height() >> 16;
+
+			if (track->mediaType() != kTypes[t] || width <= 0 || height <= 0)
+				continue;
+
+			_viewTrack = track;
+			_viewRect = Common::Rect(width, height);
+			break;
+		}
+	}
+}
+
+bool VrSupport::makePlayer() {
+	findView();
+	if (!_viewTrack)
+		return false;
+
+	// A view is drawn in colours: a display with a palette has the picture converted by the
+	// compositor
+	const DisplayModel &display = _movie.runtime().options().display;
+	_canvasDisplay = display.isIndexed() ? DisplayModel::truecolor32() : display;
+	_canvasFormat = _canvasDisplay.frameFormat();
+
+	_source.reset(new VrMovieSource(_movie));
+	_tiles.reset(new VrTileDecoder(_movie));
+	_host.reset(new Host(*this));
+
+	const Options &runtimeOptions = _movie.runtime().options();
+	QuickTimeVr::PlayerOptions options;
+	options.version = _movie.runtime().version();
+	options.source = _source.get();
+	options.tiles = _tiles.get();
+	options.host = _host.get();
+	options.display = &_canvasDisplay;
+	options.resources = runtimeOptions.resources;
+	options.ini = runtimeOptions.ini;
+	options.viewRect = _viewRect;
+
+	_player.reset(QuickTimeVr::createPlayer(options));
+	return _player.get() != nullptr;
+}
+
+void VrSupport::attachHandlers() {
+	for (uint i = 0; i < _movie.trackCount(); i++) {
+		VrViewHandler *view = VrViewHandler::from(_movie.trackAt(i)->handler());
+		if (view)
+			view->attach(_player.get(), _viewRect, _canvasFormat);
+	}
+}
+
+MovieController *VrSupport::makeController() {
+	return new VrController(*this);
+}
+
+uint32 VrSupport::ticks() const {
+	return (uint32)((uint64)_movie.runtime().timeSource().millis() * 60 / 1000);
+}
+
+bool VrSupport::hasSound() const {
+	for (uint i = 0; i < _movie.trackCount(); i++) {
+		const ModernTrack *track = _movie.trackAt(i);
+
+		if (track->mediaType() == MKTAG('s', 'o', 'u', 'n') && track->enabled())
+			return true;
+	}
+
+	return false;
+}
+
+Common::Point VrSupport::toView(const Common::Point &point) const {
+	const Common::Rect box = _movie.box();
+	const Common::Point inMovie(point.x + box.left, point.y + box.top);
+
+	if (!_viewTrack)
+		return inMovie;
+
+	// What lies under the box is the bar of the player, which is drawn as it is and not scaled with
+	// the movie
+	if (point.y >= box.height())
+		return Common::Point(point.x, _viewRect.bottom + point.y - box.height());
+
+	if (!_viewTrack->displayMatrixValid())
+		_viewTrack->updateDisplayMatrix();
+
+	Matrix inverse;
+	if (!matrixInverse(_viewTrack->displayMatrix(), inverse))
+		return inMovie;
+
+	Fixed coordinates[2] = {(Fixed)((uint32)inMovie.x << 16), (Fixed)((uint32)inMovie.y << 16)};
+	if (transformPoints(inverse, coordinates, 1) != 0)
+		return inMovie;
+
+	return Common::Point(fix2Long(coordinates[0]), fix2Long(coordinates[1]));
+}
+
+void VrSupport::movieAssembled() {
+	nodeEntered();
+}
+
+// The movie goes to the time at which the node starts, or for an object to the time of its frame,
+// so that the tracks that the node is made of are the ones that show
+void VrSupport::nodeEntered() {
+	if (!_player)
+		return;
+
+	const QuickTimeVr::NodeData *node = _player->node();
+	if (!node)
+		return;
+
+	QuickTimeVr::ObjectFrame frame;
+	if (_player->objectFrame(frame)) {
+		applyObjectFrame(frame);
+		return;
+	}
+
+	if (_movie.getCurrentTime() != node->entry.startTime)
+		_movie.setCurrentTime(node->entry.startTime);
+
+	if (!_movie.inTask())
+		_movie.updateMovie();
+}
+
+void VrSupport::viewChanged() {
+	// The player that is still being made has entered its first node and tells nobody yet
+	if (!_player)
+		return;
+
+	QuickTimeVr::ObjectFrame frame;
+	if (_player->objectFrame(frame)) {
+		applyObjectFrame(frame);
+		return;
+	}
+
+	// The next task of the movie draws the view again; a movie that stands is told that its picture
+	// is out of date
+	if (!_movie.inTask())
+		_movie.updateMovie();
+}
+
+// The picture of an object is the frame of the image track at the time of the view, zoomed by the
+// matrix and cut by the clip that the view asks for
+void VrSupport::applyObjectFrame(const QuickTimeVr::ObjectFrame &frame) {
+	if (!_player)
+		return;
+
+	const QuickTimeVr::NodeData *node = _player->node();
+	ModernTrack *image = node ? _movie.trackById(node->object.imageTrackId) : nullptr;
+
+	if (image) {
+		if (!matrixEqual(image->matrix(), frame.matrix))
+			image->setMatrix(frame.matrix);
+
+		const Common::Rect whole(0, 0, fix2Long(image->width()), fix2Long(image->height()));
+		if (!frame.clip.isEmpty() && frame.clip != whole) {
+			const Region region(frame.clip);
+			if (!image->clip() || *image->clip() != region)
+				image->setClip(&region);
+
+			_clipApplied = true;
+		} else if (_clipApplied) {
+			image->setClip(nullptr);
+			_clipApplied = false;
+		}
+	}
+
+	if (_movie.getCurrentTime() != frame.movieTime)
+		_movie.setCurrentTime(frame.movieTime);
+
+	if (!_movie.inTask())
+		_movie.updateMovie();
+}
+
+} // End of namespace QuickTimeModern

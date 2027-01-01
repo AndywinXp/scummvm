@@ -33,6 +33,7 @@
 namespace QuickTimeLegacy {
 
 class LegacyMovie;
+class VrLegacyMovie;
 
 /**
  * The runtime of QuickTime 1.1, 2.01 and 2.12. One object per host session.
@@ -49,6 +50,11 @@ class LegacyMovie;
  * built answers 0 and records the error; a stream passed with
  * DisposeAfterUse::YES is deleted in that case too. The new movie is not
  * active: Movie::start() or setActive() makes it run.
+ *
+ * A movie of QuickTime VR that the release has a player for is a VrLegacyMovie:
+ * a panorama is the picture of its view, and an object lies over the movie that
+ * plays its frames. task() lets the player of every such movie that is active
+ * act once.
  *
  * The components that the manager owns (the built-in decompressors are
  * registered with kRegisterOwned) are deleted when it is destroyed, after it
@@ -119,6 +125,7 @@ private:
 	Common::ScopedPtr<QuickTime::ComponentManager> _components; // The legacy flavour (component/legacy_manager.h).
 	LegacyScheduler _scheduler;
 	Common::Array<LegacyMovie *> _movies;                       // Owned.
+	Common::Array<VrLegacyMovie *> _vrMovies;                   // Owned: the movies of QuickTime VR, which lie over the ones above.
 	int32 _error;
 	int32 _stickyError;
 };

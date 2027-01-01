@@ -35,6 +35,7 @@
 #include "video/quicktime/modern/timecode.h"
 #include "video/quicktime/modern/tween.h"
 #include "video/quicktime/modern/video.h"
+#include "video/quicktime/modern/vr_handler.h"
 
 namespace QuickTimeModern {
 
@@ -1208,6 +1209,10 @@ const MediaHandlerRegistration kBuiltinHandlers[] = {
 	{MKTAG('t', 'w', 'e', 'n'), "QT3 Tween Media", createTweenHandlerComponent, 0},
 	{MKTAG('t', 'm', 'c', 'd'), "QT3 Timecode Media", createTimecodeHandlerComponent, 0},
 	{MKTAG('m', 'u', 's', 'i'), "QT3 Music Media", createMusicHandlerComponent, 0},
+	{MKTAG('q', 't', 'v', 'r'), "QT3 QuickTime VR Media", createVrWorldHandlerComponent, 0},
+	{MKTAG('o', 'b', 'j', 'e'), "QT3 QuickTime VR Object Media", createVrObjectHandlerComponent, 0},
+	{MKTAG('p', 'a', 'n', 'o'), "QT3 QuickTime VR Panorama Media", createVrPanoramaHandlerComponent, 0},
+	{MKTAG('S', 'T', 'p', 'n'), "QT3 QuickTime VR Panorama Media (first format)", createVrFirstFormatHandlerComponent, 0},
 	{MKTAG('M', 'P', 'E', 'G'), "QT5 MPEG Media", createMpegSystemHandlerComponent, kCapMpegMedia},
 	{MKTAG('m', '1', 'v', ' '), "QT5 MPEG Video Media", createMpegVideoHandlerComponent, kCapMpegMedia},
 	{MKTAG('m', '1', 'a', ' '), "QT5 MPEG Audio Media", createMpegAudioHandlerComponent, kCapMpegMedia}
