@@ -165,6 +165,16 @@ uint32 dropFrames(ResampleState &state, byte *data, uint32 size, SampleLayout la
 	return kept;
 }
 
+bool keepFirstFrameAfterEmptyDrop(ResampleState &state, int32 ratio) {
+	if (state.accumulator < ratio) {
+		state.accumulator += kUnity - ratio;
+		return true;
+	}
+
+	state.accumulator -= ratio;
+	return false;
+}
+
 namespace {
 
 /**
@@ -224,9 +234,10 @@ int32 addFrames(ResampleState &state, const byte *in, int32 frames, SampleLayout
 	if (accumulator == -1)
 		accumulator = growth;
 
-	// 16 bit stereo averages with the frame read before; the other layouts smooth over the frames they added.
-	// Before the first frame of a piece is read, the first added frame uses the last frame of the piece before
-	// and the next ones the two words that precede the data in the block of the original (16 and 0).
+	// 16 bit stereo averages with the frame read before; the other layouts smooth over the frames
+	// they added. Before the first frame of a piece is read, the first added frame uses the last
+	// frame of the piece before and the next ones the two words that precede the data in the block
+	// of the original (16 and 0).
 	uint32 last = state.last;
 	uint32 previousInput = state.last;
 	uint extrasBeforeInput = 0;

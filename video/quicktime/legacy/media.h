@@ -169,6 +169,12 @@ public:
 	 * runtime its sticky copy.
 	 */
 	virtual void setError(int32 error) = 0;
+
+	/**
+	 * Gives the sound a turn: the picture asks for it after each sample it
+	 * decodes on the way to the wanted one. 1.1 gives none.
+	 */
+	virtual void updateSound() {}
 };
 
 /**

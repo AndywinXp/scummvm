@@ -175,9 +175,84 @@ public:
 			TSM_ASSERT_EQUALS(Common::String::format("release %d: bytes", (int)versions[r]).c_str(), output.size(), 88200u);
 			const Common::String message = Common::String::format("release %d: the PCM is the data, little endian", (int)versions[r]);
 			TSM_ASSERT(message.c_str(), sameBytes(output, littleEndian16(rig.spec)));
-			TS_ASSERT(rig.player->finished());
-			TS_ASSERT(rig.player->stream()->endOfStream());
+
+			// the device of the original stays open when the sound is over: the stream is empty,
+			// and it goes on being the sound of the movie
+			TS_ASSERT(!rig.player->finished());
+			TS_ASSERT(!rig.player->stream()->endOfStream());
+			TS_ASSERT(rig.player->stream()->endOfData());
 		}
+	}
+
+	void test_a_stream_that_was_given_to_the_mixer_once_plays_again_after_the_sound_ran_out_in_both_directions() {
+		Rig rig(QuickTime::kVersion2_12, mono16(44100 * 3));
+		Audio::AudioStream *stream = rig.player->stream();
+
+		rig.movie->start();
+		Bytes output;
+		rig.run(400, output);
+		TS_ASSERT(!stream->endOfStream());
+
+		rig.movie->setRate(-0x10000);
+		output.clear();
+		rig.run(400, output);
+		TS_ASSERT(output.size() > 0);
+		TS_ASSERT(!stream->endOfStream());
+
+		rig.movie->setRate(0x10000);
+		output.clear();
+		rig.run(200, output);
+		TS_ASSERT(output.size() > 0);
+		TS_ASSERT(!stream->endOfStream());
+	}
+
+	void test_the_gain_of_the_device_follows_the_table_of_the_original() {
+		// 2.01 and 2.12 set the device from a table of 256 steps, 1.1 in proportion; the sign is
+		// not used and the steps stop at 255
+		TS_ASSERT_EQUALS(QuickTimeLegacy::deviceGain(0, true), 0u);
+		TS_ASSERT_EQUALS(QuickTimeLegacy::deviceGain(1, true), 8191u);
+		TS_ASSERT_EQUALS(QuickTimeLegacy::deviceGain(15, true), 32767u);
+		TS_ASSERT_EQUALS(QuickTimeLegacy::deviceGain(255, true), 65535u);
+		TS_ASSERT_EQUALS(QuickTimeLegacy::deviceGain(256, true), 65535u);
+		TS_ASSERT_EQUALS(QuickTimeLegacy::deviceGain(-15, true), 32767u);
+		TS_ASSERT_EQUALS(QuickTimeLegacy::deviceGain(128, false), 128u * 0x101u);
+		TS_ASSERT_EQUALS(QuickTimeLegacy::deviceGain(256, false), 65535u);
+	}
+
+	void test_the_stream_gives_the_mixer_the_sound_at_the_volume_of_the_movie() {
+		uint count = 0;
+		const QuickTime::Version *versions = releases(count);
+		for (uint r = 0; r < count; r++) {
+			Rig rig(versions[r], mono16(22050));
+			rig.movie->setVolume(0x80);
+			rig.movie->start();
+			rig.host->advance(20);
+			rig.movie->task();
+
+			const bool stepped = versions[r] != QuickTime::kVersion1_1;
+			const int32 gain = (int32)QuickTimeLegacy::deviceGain(0x80, stepped);
+			TSM_ASSERT_EQUALS(Common::String::format("release %d: gain", (int)versions[r]).c_str(), gain, stepped ? 57435 : 128 * 0x101);
+
+			int16 samples[2000];
+			const int got = rig.player->stream()->readBuffer(samples, ARRAYSIZE(samples));
+			TSM_ASSERT_EQUALS(Common::String::format("release %d: samples", (int)versions[r]).c_str(), got, (int)ARRAYSIZE(samples));
+
+			bool scaled = true;
+			for (int i = 0; scaled && i < got; i++)
+				scaled = samples[i] == (int16)((int32)(int16)(i * 3 + 1) * gain / 0xFFFF);
+			TSM_ASSERT(Common::String::format("release %d: the samples are scaled by the gain", (int)versions[r]).c_str(), scaled);
+		}
+
+		// at the full volume the stream gives the data as it is
+		Rig rig(QuickTime::kVersion2_12, mono16(22050));
+		rig.movie->setVolume(0x100);
+		rig.movie->start();
+		rig.host->advance(20);
+		rig.movie->task();
+		int16 samples[100];
+		TS_ASSERT_EQUALS(rig.player->stream()->readBuffer(samples, ARRAYSIZE(samples)), (int)ARRAYSIZE(samples));
+		TS_ASSERT_EQUALS(samples[0], 1);
+		TS_ASSERT_EQUALS(samples[99], 298);
 	}
 
 	void test_the_pieces_are_cut_where_the_release_cuts_them() {
@@ -263,8 +338,9 @@ public:
 		Bytes output;
 		rig.run(200, output);
 
-		// half a second of silence, then the data; the last piece starts less than an eighth of a second before the end
-		// of the track and is never prepared, as in the original: 2210 of the 22050 frames are missing
+		// half a second of silence, then the data; the last piece starts less than an eighth of a
+		// second before the end of the track and is never prepared, as in the original: 2210 of the
+		// 22050 frames are missing
 		TS_ASSERT_EQUALS(output.size(), (11025u + 22050u - 2210u) * 2);
 		bool silent = true;
 		for (uint i = 0; i < 11025 * 2 && i < output.size(); i++)
@@ -314,7 +390,8 @@ public:
 		Bytes output;
 		rig.run(100, output);
 
-		// the movie time of the start is rounded to ticks: the first frames of the reversed data may be missing
+		// the movie time of the start is rounded to ticks: the first frames of the reversed data
+		// may be missing
 		const Bytes forward = littleEndian16(spec);
 		TS_ASSERT(output.size() <= forward.size() && output.size() + 64 >= forward.size());
 		const uint frames = output.size() / 2;
@@ -330,7 +407,8 @@ public:
 		Rig rig(QuickTime::kVersion2_12, mono16(88200));
 		Audio::AudioStream *stream = rig.player->stream();
 
-		// before the movie starts there is nothing to read, and nothing to say that there will not be
+		// before the movie starts there is nothing to read, and nothing to say that there will not
+		// be
 		TS_ASSERT(stream->endOfData());
 		TS_ASSERT(!stream->endOfStream());
 
@@ -489,7 +567,8 @@ public:
 		Bytes output;
 		current.run(100, output);
 
-		// 8192 frames of 16 bits, decoded by the decoder of the original: the header of a packet counts only at the start of a piece
+		// 8192 frames of 16 bits, decoded by the decoder of the original: the header of a packet
+		// counts only at the start of a piece
 		TS_ASSERT_EQUALS(output.size(), 8192u * 2);
 		QuickTimeLegacy::Ima4Decoder decoder(true);
 		Bytes expected(8192 * 2);
@@ -566,11 +645,26 @@ public:
 					break;
 				wanted -= count;
 			}
+
+			// a device that knows its position reports what it played
+			rig.player->noteConsumed(frames, rig.host->now());
 		}
 
 		TS_ASSERT(rig.player->deviceRate16() != (QuickTime::Fixed)(22050u << 16));
 		const uint32 rate = (uint32)rig.player->deviceRate16() >> 16;
 		TS_ASSERT(rate < 22050 && rate > 21700);
+
+		// a mixer that only pulls is not a device that knows its position: it does not move the
+		// rate
+		Rig pulled(QuickTime::kVersion2_12, spec);
+		pulled.movie->start();
+		for (uint step = 0; step < 4000; step++) {
+			pulled.host->advance(20);
+			pulled.movie->task();
+			byte buffer[4096];
+			pulled.player->readOutput(buffer, sizeof(buffer));
+		}
+		TS_ASSERT(pulled.player->deviceRate16() == (QuickTime::Fixed)(22050u << 16));
 
 		// and the release that has no adjustment does not move it
 		Rig old(QuickTime::kVersion2_01, spec);

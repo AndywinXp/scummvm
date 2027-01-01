@@ -59,10 +59,12 @@ struct SoundOutputFormat {
  * another track changes the stream (hosts ask Movie::audioStream() again).
  * Owned by its SoundMedia; readBuffer() runs on the audio thread.
  *
- * endOfData() is an underrun: nothing can be read now, the mixer keeps the
- * stream and asks again. endOfStream() ends the stream: the track has no
- * more sound to give, because its movie is closed or because the end of the
- * active segment was reached with nothing left to play.
+ * endOfData() is an underrun: nothing can be read now (the movie is stopped,
+ * the sound ran dry or reached an end), the mixer keeps the stream and asks
+ * again. The device of the original stays open for as long as its movie does
+ * and plays again whenever the rate changes, so endOfStream() ends the
+ * stream only when the movie is closed: a host that gave the stream to the
+ * mixer once keeps the sound after the movie reached its end or its start.
  */
 class SoundStream : public Audio::AudioStream {
 public:
@@ -90,10 +92,11 @@ private:
  * segment discard what was queued and start again at the movie time.
  *
  * The audio thread drains the queue (readOutput()). The movie clock stays
- * the clock of the host: the automatic rate adjustment of 2.12 measures what
- * the mixer took against it and moves the device rate estimate, which
- * changes the ratio of the pieces prepared afterwards. Owned by its
- * LegacyTrack; of several sound tracks the enabled one owns the output.
+ * the clock of the host. The automatic rate adjustment of 2.12 moves the
+ * device rate estimate, and with it the ratio of the pieces prepared
+ * afterwards, only from the positions that a consumer reports with
+ * noteConsumed(). Owned by its LegacyTrack; of several sound tracks the
+ * enabled one owns the output.
  */
 class SoundMedia : public MediaPlayer {
 public:
@@ -148,8 +151,14 @@ public:
 	uint32 queuedBytes() const;
 
 	/**
-	 * True when the track has no more sound: it was closed, or it played to
-	 * the end of its active segment and nothing is queued.
+	 * The gain that the output device gives to what it plays, from 0 to 65535
+	 * (the original sets the volume of its wave device from the volume of the
+	 * movie): the stream applies it to what it hands to the mixer.
+	 */
+	uint32 outputGain() const;
+
+	/**
+	 * True when the track was closed with its movie.
 	 */
 	bool finished() const;
 
@@ -164,13 +173,17 @@ public:
 	void setCapture(Common::WriteStream *capture);
 
 	/**
-	 * Records what the device took at a given time, for the automatic rate
-	 * adjustment. readOutput() records its own deliveries at the clock of the
-	 * host; a consumer that knows better when its buffer was played reports
-	 * it here. It touches nothing but the counters of the output.
+	 * Records what the device played at a given time, for the automatic rate
+	 * adjustment of 2.12. The adjustment compares the bytes that the device has
+	 * played with the clock, as the original does with the position of its wave
+	 * device; what a mixer pulls through readOutput() is not that position (it
+	 * comes in blocks, ahead of the sound that is heard), so the pulls are not
+	 * counted and the rate stays where the device was opened unless a consumer
+	 * that knows the position of its device reports it here. It touches nothing
+	 * but the counters of the output.
 	 *
-	 * @param frames   Frames taken since the last call.
-	 * @param clockMs  The clock of the host when they were taken.
+	 * @param frames   Frames played since the last call.
+	 * @param clockMs  The clock of the host when they were played.
 	 */
 	void noteConsumed(uint32 frames, uint32 clockMs);
 
@@ -178,6 +191,12 @@ public:
 
 	/** The output is open: the track holds the device. */
 	bool outputOpen() const { return _outputOpen; }
+
+	/** The output is held back until its first pieces are written (2.12). */
+	bool outputPaused() const { return _paused; }
+
+	/** How many times the output was released after being held back (2.12). */
+	uint32 outputReleases() const { return _releases; }
 
 	/**
 	 * The device rate the next pieces are resampled to, 16.16 (2.12); 0 for the
@@ -187,6 +206,12 @@ public:
 
 	/** The loop play hint was set (2.12). */
 	bool wantsLoop() const { return _wantsLoop; }
+
+	/**
+	 * How far ahead of the movie time the track prepares its pieces, in the time
+	 * scale of the movie.
+	 */
+	TimeValue preloadTime() const { return _preload; }
 
 	/**
 	 * Pieces written to the output that the mixer has not finished, -1 after a
@@ -214,8 +239,11 @@ private:
 		uint32 skip;               // bytes at the start that have already played
 		TimeValue start;           // movie time the piece starts at
 		int32 frames;              // frames of the piece after the converters
+		bool emptied;              // dropping left no frame: the original drops again when it writes the piece
+		bool convertFrame;         // the conversion that the piece gets when it is written after all
+		ConvertFlags convert;
 
-		Prepared() : skip(0), start(0), frames(0) {}
+		Prepared() : skip(0), start(0), frames(0), emptied(false), convertFrame(false) {}
 	};
 
 	// the track
@@ -242,6 +270,7 @@ private:
 	bool _closed;
 	bool _wantsLoop;
 	bool _paused;
+	uint32 _releases;
 	int16 _volume;
 	Fixed _rate;
 	TimeValue _activeStart;
@@ -255,7 +284,6 @@ private:
 	int32 _currentPiece;
 	TimeValue _currentPieceTime;
 	int32 _elapsedFrames;
-	bool _exhausted;
 
 	// rates
 	bool _outputOpen;
@@ -277,15 +305,23 @@ private:
 	uint64 _queuedTotal;
 	uint64 _takenTotal;
 	int _chunks;
+	int _lostHeaders; // pieces whose data could not be read: their header never comes back to the pool
+	int64 _lowestRead; // first byte of the lowest block of the file that the pieces have read into the read cache
 	uint32 _playedBytes;
 	uint32 _noteClock;
 	bool _noted;
-	bool _ended;
 	Common::WriteStream *_capture;
 	Common::ScopedPtr<SoundStream> _stream;
 
 	bool validate(const QuickTime::MovieInfo &movie, const QuickTime::TrackInfo &track);
 	TimeValue computePreload() const;
+
+	/**
+	 * A movie with a picture and sound of 5 seconds or more reads its sound ahead
+	 * by an amount that comes from the layout of the data in the file (see
+	 * QuickTime::audioPreloadAmount()); it replaces the amount of the track.
+	 */
+	void adoptMoviePreload(const QuickTime::MovieInfo &movie, const QuickTime::TrackInfo &track);
 
 	bool openOutput();
 	bool deviceBusy() const;
@@ -293,8 +329,8 @@ private:
 	void flushDevice();
 	void dropPrepared();
 	void pause();
+	void keepVolume(int16 volume);
 	void unpause();
-	void publishEnd();
 	void notePlayed(uint32 bytes, uint32 clockMs);
 	bool playable() const;
 	void startOutput();
@@ -317,7 +353,6 @@ private:
 	void setupForPlayback();
 	void fetch();
 	void fetchPieces();
-	void updateExhausted();
 	bool headerFree() const;
 	void movePiece();
 	bool makePiece(const QuickTime::AudioPiece &piece, Prepared &out);
@@ -326,6 +361,7 @@ private:
 	uint32 alignedSkip(uint32 skip, uint32 size, uint32 sizeBefore) const;
 	void send();
 	void writeToOutput();
+	bool dropAgain(Prepared &piece);
 	void adjustRate();
 	void append(const byte *data, uint32 size);
 };

@@ -356,6 +356,29 @@ uint32 audioPieceAtTime(const Common::Array<AudioPiece> &pieces, TimeValue time)
  */
 int32 audioFramesInto(const AudioPiece &piece, TimeValue time, const AudioFormat &format, Version version);
 
+/**
+ * Get how far ahead the sound of a movie with a picture is read.
+ *
+ * The amount comes from the way the data of the two kinds is laid out in the
+ * file. At the first and at the last quarter of the movie (from 2 seconds to
+ * the end less a quarter, or 6 seconds) the file offsets that the sound and the
+ * picture have reached say how many bytes each of them uses in a second and
+ * where each is half way, and the amount is the average of how early the sound
+ * has to be read for the picture and how late the picture is for the sound at
+ * the two ends.
+ *
+ * A movie that lasts less than 5 seconds, one whose window is shorter than a
+ * second and one whose offsets are missing at both ends (a time in silence, past
+ * the track or without a sample) keep the amount of their sound track, and so
+ * does a negative average.
+ *
+ * @param pieces         The pieces of the sound track that the offsets are taken from.
+ * @param soundDuration  Duration of that sound track in movie time.
+ * @return the amount in milliseconds, or -1 when the sound track keeps its own.
+ */
+int32 audioPreloadAmount(const Common::Array<AudioPiece> &pieces, TimeValue soundDuration, const FrameSchedule &video, const SampleTable &videoSamples,
+		TimeValue movieDuration, TimeScale movieTimeScale, Version version);
+
 } // End of namespace QuickTime
 
 #endif

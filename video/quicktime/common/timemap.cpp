@@ -49,9 +49,9 @@ uint32 endOfRun(const int32 *start, uint32 count, uint32 index) {
 	return index;
 }
 
-// The record of a sorted table of start times that is current at a time: the last record that starts at or before
-// it, the last real one (count - 2) for times from its start on, and of equal starts the last. The count includes
-// the closing record.
+// The record of a sorted table of start times that is current at a time: the last record that
+// starts at or before it, the last real one (count - 2) for times from its start on, and of equal
+// starts the last. The count includes the closing record.
 uint32 findRecord(const int32 *start, uint32 count, int32 time) {
 	if (count < 2)
 		return 0;
@@ -285,7 +285,8 @@ bool FrameSchedule::build(const SampleTable &samples, const Common::Array<EditSe
 			if (use.last < use.first)
 				use.last = use.first;
 
-			// an edit that ends before the movie does gives up the samples that start at or after its end
+			// an edit that ends before the movie does gives up the samples that start at or after
+			// its end
 			TimeValue editEnd = add32(movieTime, edit.duration);
 			if (editEnd < movieDuration) {
 				while (use.first < use.last) {
@@ -639,7 +640,8 @@ bool findChunk(const SampleTable &samples, uint32 frame, ChunkInfo &chunk) {
 	return samples.chunk(low, chunk);
 }
 
-// Bytes from the start of a chunk to a frame of an 'ima4' chunk: the packet that holds the frame, whole, 34 bytes a channel.
+// Bytes from the start of a chunk to a frame of an 'ima4' chunk: the packet that holds the frame,
+// whole, 34 bytes a channel.
 int64 ima4Bytes(uint32 frames, uint32 channels) {
 	uint32 packetFrames = (frames & ~0x3Fu) + 63;
 	uint32 perChannel = ((packetFrames & ~0x3Eu) >> 1) + ((packetFrames & ~0x20u) >> 5);
@@ -778,6 +780,169 @@ uint32 audioPieceAtTime(const Common::Array<AudioPiece> &pieces, TimeValue time)
 
 int32 audioFramesInto(const AudioPiece &piece, TimeValue time, const AudioFormat &format, Version version) {
 	return legacyMulDiv(sub32(time, piece.movieTime), (int32)format.editRate, format.movieTimeScale, version >= kVersion2_01);
+}
+
+namespace {
+
+// The first piece that starts after a time is found by the search of the original, which narrows a
+// range whose ends move in steps of one; it answers the file offset of the piece before it. A
+// silent piece and a time past the end of the track have none.
+int32 soundOffsetAt(const Common::Array<AudioPiece> &pieces, TimeValue soundDuration, TimeValue time) {
+	if ((uint32)soundDuration < (uint32)time || pieces.size() < 2)
+		return -1;
+
+	int32 low = 1;
+	int32 high = (int32)pieces.size();
+	int32 id = high / 2;
+
+	do {
+		if ((uint32)time >= (uint32)pieces[id].movieTime) {
+			if (id == low)
+				++low;
+			else
+				low = id;
+		} else {
+			if ((uint32)pieces[id - 1].movieTime <= (uint32)time)
+				break;
+
+			high = id;
+		}
+
+		id = low + (high - low) / 2;
+	} while (high != low);
+
+	return (int32)pieces[id - 1].offset;
+}
+
+// The same for the picture: the file offset of the sample that starts at or before the time, and
+// none for a time after the last record or a record that has no sample.
+int32 pictureOffsetAt(const FrameSchedule &video, const SampleTable &samples, TimeValue time) {
+	const int32 count = (int32)video.count();
+	if (count < 2)
+		return -1;
+
+	int32 low = 1;
+	int32 high = count;
+	int32 id = high / 2;
+
+	do {
+		if (video.record(id).start <= time) {
+			if (id == low)
+				++low;
+			else
+				low = id;
+		} else {
+			if (video.record(id - 1).start <= time)
+				break;
+
+			high = id;
+		}
+
+		id = low + (high - low) / 2;
+	} while (high != low);
+
+	if (video.record(count - 1).start < time)
+		return -1;
+
+	const FrameSchedule::Record &record = video.record(id - 1);
+	SampleLocation location;
+	if (record.sample == FrameSchedule::kNoSample || !samples.sampleLocation(record.sample, location))
+		return -1;
+
+	return (int32)location.offset;
+}
+
+} // End of anonymous namespace
+
+int32 audioPreloadAmount(const Common::Array<AudioPiece> &pieces, TimeValue soundDuration, const FrameSchedule &video, const SampleTable &videoSamples,
+		TimeValue movieDuration, TimeScale movieTimeScale, Version version) {
+	const bool rounds = version >= kVersion2_01;
+	const int32 movieMs = legacyMulDiv((int32)movieDuration, 1000, movieTimeScale, rounds);
+	if (movieMs < 5000)
+		return -1;
+
+	// the window is the middle half of the movie, at least from 2 to 6 seconds
+	int32 quarterPoint = movieMs >> 2;
+	int32 lastPoint = movieMs - (movieMs >> 2);
+	if (quarterPoint <= 2000)
+		quarterPoint = 2000;
+	if (lastPoint <= 6000)
+		lastPoint = 6000;
+
+	const int32 window = lastPoint - quarterPoint;
+	const int32 halfWindow = window >> 1;
+	if (window < 1000 || lastPoint > movieMs)
+		return -1;
+
+	const TimeValue quarterTime = legacyMulDiv(quarterPoint, movieTimeScale, 1000, rounds);
+	const TimeValue lastTime = legacyMulDiv(lastPoint, movieTimeScale, 1000, rounds);
+
+	const int32 soundAtQuarter = soundOffsetAt(pieces, soundDuration, quarterTime);
+	const int32 soundAtLast = soundOffsetAt(pieces, soundDuration, lastTime);
+	if (soundAtQuarter == -1 && soundAtLast == -1)
+		return -1;
+
+	// how many bytes of the file each kind has read in a second, and where it is half way
+	int32 soundRate = -1;
+	int32 soundMiddle = -1;
+	if (soundAtQuarter != -1 && soundAtLast != -1) {
+		soundRate = legacyMulDiv(sub32(soundAtLast, soundAtQuarter), 1000, window, rounds);
+		soundMiddle = soundAtQuarter / 2 + soundAtLast / 2;
+	}
+
+	const int32 pictureAtQuarter = pictureOffsetAt(video, videoSamples, quarterTime);
+	const int32 pictureAtLast = pictureOffsetAt(video, videoSamples, lastTime);
+	if (pictureAtQuarter == -1 && pictureAtLast == -1)
+		return -1;
+
+	int32 pictureRate = -1;
+	int32 pictureMiddle = -1;
+	if (pictureAtQuarter != -1 && pictureAtLast != -1) {
+		pictureRate = legacyMulDiv(sub32(pictureAtLast, pictureAtQuarter), 1000, window, rounds);
+		pictureMiddle = pictureAtLast / 2 + pictureAtQuarter / 2;
+	}
+
+	if (pictureRate == -1 && soundRate == -1)
+		return -1;
+
+	// how early the sound has to be read for the picture, and how late the picture is for the
+	// sound, at both ends of the window
+	int32 soundFirst = -1;
+	int32 soundLast = -1;
+	int32 pictureFirst = -1;
+	int32 pictureLast = -1;
+
+	if (pictureRate != -1) {
+		if (soundAtQuarter != -1)
+			soundFirst = sub32(legacyMulDiv(sub32(pictureMiddle, soundAtQuarter), 1000, pictureRate, rounds), halfWindow);
+		if (soundAtLast != -1)
+			soundLast = sub32(halfWindow, legacyMulDiv(sub32(soundAtLast, pictureMiddle), 1000, pictureRate, rounds));
+	}
+
+	if (soundRate != -1) {
+		if (pictureAtQuarter != -1)
+			pictureFirst = sub32(halfWindow, legacyMulDiv(sub32(soundMiddle, pictureAtQuarter), 1000, soundRate, rounds));
+		if (pictureAtLast != -1)
+			pictureLast = sub32(legacyMulDiv(sub32(pictureAtLast, soundMiddle), 1000, soundRate, rounds), halfWindow);
+	}
+
+	// a measure that happens to be -1 does not count
+	int32 measures = 0;
+	int32 sum = 0;
+	const int32 measure[4] = {pictureFirst, pictureLast, soundFirst, soundLast};
+	for (uint i = 0; i < ARRAYSIZE(measure); i++) {
+		if (measure[i] != -1) {
+			measures++;
+			sum = add32(sum, measure[i]);
+		}
+	}
+
+	if (measures == 0)
+		return -1;
+
+	// a negative average leaves the amount of the sound track as it is
+	const int32 amount = sum / measures;
+	return amount >= 0 ? amount : -1;
 }
 
 } // End of namespace QuickTime

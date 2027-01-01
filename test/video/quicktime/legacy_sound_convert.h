@@ -150,4 +150,22 @@ public:
 			assertBytes(out, v.out, v.bits == 16 && v.channels == 2 ? "add (16 bit stereo)" : "add", (int)i);
 		}
 	}
+
+	void test_a_drop_that_leaves_nothing_keeps_the_first_frame_only_when_the_state_allows() {
+		// the original drops again over the empty piece when it writes it: one pass of the loop of
+		// the drop, which copies a frame while the accumulator is below the ratio and skips one
+		// when it is not
+		QuickTimeLegacy::ResampleState state;
+		const int32 half = 0x800000;
+		state.accumulator = 0;
+		TS_ASSERT(QuickTimeLegacy::keepFirstFrameAfterEmptyDrop(state, half));
+		TS_ASSERT_EQUALS(state.accumulator, 0x800000);
+
+		TS_ASSERT(!QuickTimeLegacy::keepFirstFrameAfterEmptyDrop(state, half));
+		TS_ASSERT_EQUALS(state.accumulator, 0);
+
+		state.accumulator = -1;
+		TS_ASSERT(QuickTimeLegacy::keepFirstFrameAfterEmptyDrop(state, half));
+		TS_ASSERT_EQUALS(state.accumulator, 0x7FFFFF);
+	}
 };

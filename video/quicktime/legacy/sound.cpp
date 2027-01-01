@@ -37,10 +37,39 @@ const uint32 kMaxPieceBytes = 1 << 24;     // a piece that would grow beyond thi
 const int16 kMaxVolume = 0x100;
 const uint32 kIma4PacketFrames = 64;
 const uint32 kIma4PacketBytes = 34;
+const int64 kNothingRead = 0x4000000000000000;   // no block of the file has been read yet
 
 // bytes of the 'ima4' packets that hold a number of frames
 uint32 ima4Bytes(uint32 frames, uint channels) {
 	return ((frames + kIma4PacketFrames - 1) / kIma4PacketFrames) * kIma4PacketBytes * channels;
+}
+
+// A read that crosses the end of the file is completed with the bytes that the buffers of the read
+// cache held before: those of the place one cache size earlier, and when that is past the end too,
+// the place one more cache size earlier. Bytes of a place that was never read into the cache,
+// before the lowest block that was read, are zero.
+void fillPastEnd(Common::SeekableReadStream *stream, int64 position, byte *destination, uint32 size, uint32 cacheBytes, int64 lowest) {
+	const int64 fileSize = stream->size();
+
+	while (size > 0) {
+		int64 source = position;
+		if (source >= fileSize)
+			source -= ((source - fileSize) / cacheBytes + 1) * cacheBytes;
+
+		uint32 count = size;
+		if (source < lowest) {
+			count = (uint32)MIN<int64>(count, lowest - source);
+			memset(destination, 0, count);
+		} else {
+			count = (uint32)MIN<int64>(count, fileSize - source);
+			if (!stream->seek(source) || stream->read(destination, count) != count)
+				memset(destination, 0, count);
+		}
+
+		position += count;
+		destination += count;
+		size -= count;
+	}
 }
 
 } // End of anonymous namespace
@@ -53,14 +82,19 @@ int SoundStream::readBuffer(int16 *buffer, const int numSamples) {
 	if (bytesPerSample == 0)
 		return 0;
 
+	const int32 gain = (int32)_media.outputGain();
 	byte chunk[4096];
 	int done = 0;
 	while (done < numSamples) {
 		const int wanted = MIN<int>(numSamples - done, ARRAYSIZE(chunk) / bytesPerSample);
 		const int samples = (int)(_media.readOutput(chunk, wanted * bytesPerSample) / bytesPerSample);
 
-		for (int i = 0; i < samples; i++)
-			buffer[done + i] = bytesPerSample == 2 ? (int16)READ_LE_UINT16(chunk + 2 * i) : (int16)((chunk[i] - 128) * 256);
+		for (int i = 0; i < samples; i++) {
+			int32 sample = bytesPerSample == 2 ? (int16)READ_LE_UINT16(chunk + 2 * i) : (int16)((chunk[i] - 128) * 256);
+			if (gain != 0xFFFF)
+				sample = sample * gain / 0xFFFF;
+			buffer[done + i] = (int16)sample;
+		}
 
 		done += samples;
 		if (samples < wanted)
@@ -87,16 +121,18 @@ bool SoundStream::endOfStream() const {
 
 SoundMedia::SoundMedia(MediaHost &host, const QuickTime::MovieInfo &movie, const QuickTime::TrackInfo &track) : _usable(false), _bits(0),
 		_sampleRate16(0), _dataKind(kDataRaw), _trackDuration((TimeValue)track.duration), _preload(0), _host(host), _version(host.version()),
-		_next(nullptr), _previous(nullptr), _enabled(true), _active(false), _forward(true), _closed(false), _wantsLoop(false), _paused(false),
+		_next(nullptr), _previous(nullptr), _enabled(true), _active(false), _forward(true), _closed(false), _wantsLoop(false), _paused(false), _releases(0),
 		_volume(movie.preferredVolume), _rate(0), _activeStart(0), _activeEnd((TimeValue)track.duration), _prerollDone(false), _prerolledTime(0),
-		_prerollMovieTime(0), _prerollRate(0), _currentPiece(0), _currentPieceTime(0), _elapsedFrames(0), _exhausted(false), _outputOpen(false),
+		_prerollMovieTime(0), _prerollRate(0), _currentPiece(0), _currentPieceTime(0), _elapsedFrames(0), _outputOpen(false),
 		_ratio(0), _absRatio(0), _device16(0), _pieceRate(kUnityRate), _convertedRate(0), _ima4(host.version() >= QuickTime::kVersion2_12),
-		_adjuster(host.math()), _queueStart(0), _queuedTotal(0), _takenTotal(0), _chunks(-1), _playedBytes(0), _noteClock(0), _noted(false),
-		_ended(false), _capture(nullptr) {
+		_adjuster(host.math()), _queueStart(0), _queuedTotal(0), _takenTotal(0), _chunks(-1), _lostHeaders(0), _lowestRead(kNothingRead), _playedBytes(0),
+		_noteClock(0), _noted(false), _capture(nullptr) {
 	_stream.reset(new SoundStream(*this));
 	_usable = validate(movie, track);
-	if (_usable)
+	if (_usable) {
 		_preload = computePreload();
+		adoptMoviePreload(movie, track);
+	}
 }
 
 SoundMedia::~SoundMedia() {
@@ -150,8 +186,8 @@ bool SoundMedia::validate(const QuickTime::MovieInfo &movie, const QuickTime::Tr
 }
 
 TimeValue SoundMedia::computePreload() const {
-	// the original reads 2 seconds ahead; from 2.01 on 2 seconds when the first data of the track plays on for more
-	// than 1.25 seconds, else half a second
+	// the original reads 2 seconds ahead; from 2.01 on 2 seconds when the first data of the track
+	// plays on for more than 1.25 seconds, else half a second
 	uint32 milliseconds = 2000;
 	const uint count = _pieces.size();
 
@@ -170,7 +206,8 @@ TimeValue SoundMedia::computePreload() const {
 					if (piece.offset != expected || (uint32)piece.movieTime > (uint32)(2 * _audio.movieTimeScale))
 						break;
 
-					// the original counts the bytes of an 'ima4' piece wrongly, so its runs end after one piece
+					// the original counts the bytes of an 'ima4' piece wrongly, so its runs end
+					// after one piece
 					expected = _dataKind == kDataIma4 ? -2 : expected + ((int64)piece.frames << _audio.frameShift);
 				}
 
@@ -181,6 +218,36 @@ TimeValue SoundMedia::computePreload() const {
 		}
 	}
 	return _host.math().mulDiv((int32)milliseconds, _audio.movieTimeScale, 1000);
+}
+
+void SoundMedia::adoptMoviePreload(const QuickTime::MovieInfo &movie, const QuickTime::TrackInfo &track) {
+	if (_version < QuickTime::kVersion2_01)
+		return;
+
+	QuickTime::SelectionHints hints;
+	hints.displayBits = _host.options().display.depth;
+	QuickTime::TrackSelection selection;
+	QuickTime::selectTracks(movie, _version, hints, selection);
+	if (selection.video < 0 || selection.sound.empty())
+		return;
+
+	QuickTime::FrameSchedule video;
+	const QuickTime::TrackInfo &picture = movie.tracks[selection.video];
+	if (!video.build(movie, picture, _version))
+		return;
+
+	// the offsets are those of the sound track that heads the list of the movie, which is the first
+	// one of the file
+	const QuickTime::TrackInfo &head = movie.tracks[selection.sound.front()];
+	Common::Array<QuickTime::AudioPiece> headPieces;
+	const bool own = &head == &track;
+	if (!own && !QuickTime::buildAudioPieces(movie, head, _version, headPieces))
+		return;
+
+	const int32 amount = QuickTime::audioPreloadAmount(own ? _pieces : headPieces, (TimeValue)head.duration, video, picture.media.samples,
+		(TimeValue)movie.duration, movie.timeScale, _version);
+	if (amount >= 0)
+		_preload = _host.math().mulDiv(amount, _audio.movieTimeScale, 1000);
 }
 
 OSType SoundMedia::mediaType() const {
@@ -283,6 +350,7 @@ void SoundMedia::unpause() {
 		return;
 
 	_paused = false;
+	_releases++;
 	if (_host.options().ini.soundDisableAutoRateAdjust)
 		return;
 
@@ -300,11 +368,6 @@ bool SoundMedia::playable() const {
 	return _enabled && _active && _rate != 0 && _volume > 0;
 }
 
-void SoundMedia::publishEnd() {
-	Common::StackLock lock(_lock);
-	_ended = _closed || (_exhausted && _rate != 0 && _outputOpen && _prepared.empty());
-}
-
 int SoundMedia::chunksOutstanding() const {
 	Common::StackLock lock(_lock);
 	return _chunks;
@@ -315,9 +378,19 @@ uint32 SoundMedia::queuedBytes() const {
 	return _queue.size() - _queueStart;
 }
 
+uint32 SoundMedia::outputGain() const {
+	Common::StackLock lock(_lock);
+	return deviceGain(_volume, _version >= QuickTime::kVersion2_01);
+}
+
+void SoundMedia::keepVolume(int16 volume) {
+	Common::StackLock lock(_lock);
+	_volume = volume;
+}
+
 bool SoundMedia::finished() const {
 	Common::StackLock lock(_lock);
-	return _ended && (_closed || _queue.size() == _queueStart);
+	return _closed;
 }
 
 void SoundMedia::notePlayed(uint32 bytes, uint32 clockMs) {
@@ -352,8 +425,6 @@ uint32 SoundMedia::readOutput(byte *buffer, uint32 size) {
 			_chunks--;
 	}
 
-	if (count != 0)
-		notePlayed(count, _host.timeSource().millis());
 	return count;
 }
 
@@ -395,7 +466,6 @@ void SoundMedia::reposition(TimeValue timeArgument) {
 		_elapsedFrames = QuickTime::audioFramesInto(_pieces[index], time, _audio, _version);
 	}
 	_resample.accumulator = -1;
-	_exhausted = false;
 }
 
 void SoundMedia::updatePieceRate() {
@@ -410,8 +480,13 @@ void SoundMedia::updatePieceRate() {
 
 void SoundMedia::updateAbsoluteRate() {
 	Fixed rate = _rate;
-	if (rate == kUnityRate || rate == -kUnityRate)
+	// The original has a bug here: when the rate comes back to 1 it keeps the ratio
+	// of the last other rate, so the sound stays slowed down or sped up until the
+	// output is opened again. The plain device ratio is put back at once instead.
+	if (rate == kUnityRate || rate == -kUnityRate) {
+		_absRatio = _ratio;
 		return;
+	}
 
 	if (rate < 0)
 		rate = -rate;
@@ -446,12 +521,11 @@ bool SoundMedia::headerFree() const {
 		Common::StackLock lock(_lock);
 		pending = (int)_pieceEnds.size();
 	}
-	return pending + (int)_prepared.size() < (int)(_version < QuickTime::kVersion2_01 ? 16 : 64);
+	return pending + (int)_prepared.size() + _lostHeaders < (int)(_version < QuickTime::kVersion2_01 ? 16 : 64);
 }
 
 void SoundMedia::fetch() {
 	fetchPieces();
-	updateExhausted();
 }
 
 void SoundMedia::fetchPieces() {
@@ -502,18 +576,6 @@ void SoundMedia::fetchPieces() {
 	} while ((uint32)_currentPieceTime > (uint32)start);
 }
 
-void SoundMedia::updateExhausted() {
-	const int32 count = (int32)_pieces.size();
-	if (_forward) {
-		uint32 end = (uint32)_trackDuration;
-		if ((uint32)_activeEnd < end)
-			end = (uint32)_activeEnd;
-		_exhausted = _currentPiece >= count || (uint32)_currentPieceTime >= end;
-	} else {
-		_exhausted = _currentPiece < 0 || (uint32)_currentPieceTime <= (uint32)MAX<TimeValue>(_activeStart, 0);
-	}
-}
-
 void SoundMedia::movePiece() {
 	const int32 last = (int32)_pieces.size() - 1;
 	const QuickTime::AudioPiece piece = _pieces[CLIP<int32>(_currentPiece, 0, last)];
@@ -556,10 +618,28 @@ bool SoundMedia::makePiece(const QuickTime::AudioPiece &piece, Prepared &out) {
 		fillSilence(data.data(), sourceBytes, layout);
 	} else {
 		Common::SeekableReadStream *stream = _host.dataStream();
-		if (!stream || !stream->seek((int64)piece.offset) || stream->read(data.data(), sourceBytes) != sourceBytes) {
+		if (!stream || piece.offset > stream->size() || !stream->seek((int64)piece.offset)) {
 			if (_version >= QuickTime::kVersion2_01)
 				_host.setError(kEndOfDataReached);
+			_lostHeaders++;
 			return false;
+		}
+
+		if (_version == QuickTime::kVersion1_1)
+			_lowestRead = MIN<int64>(_lowestRead, (int64)piece.offset - (int64)piece.offset % (_version < QuickTime::kVersion2_01 ? 16384 : 0));
+
+		const uint32 got = stream->read(data.data(), sourceBytes);
+		if (got != sourceBytes) {
+			// 1.1 reads through the blocks of its cache: what lies past the end of the file is
+			// whatever the block held
+			if (_version >= QuickTime::kVersion2_01) {
+				_host.setError(kEndOfDataReached);
+				_lostHeaders++;
+				return false;
+			}
+
+			fillPastEnd(stream, (int64)piece.offset + got, data.data() + got, sourceBytes - got, _version < QuickTime::kVersion2_01 ? 131072 : 0,
+					_lowestRead);
 		}
 	}
 
@@ -570,12 +650,6 @@ bool SoundMedia::makePiece(const QuickTime::AudioPiece &piece, Prepared &out) {
 		_ima4.decode(data.data(), decoded.data(), packets, channels == 2, true);
 		data = decoded;
 		sizeBefore = data.size();
-	}
-
-	if (_convertedRate < kUnityRatio) {
-		data.resize(dropFrames(_resample, data.data(), data.size(), layout, _convertedRate, frames));
-		if (data.empty())
-			return false;
 	}
 
 	// from 2.01 on the converter runs for every piece (the byte swap), before only for signed data
@@ -589,12 +663,35 @@ bool SoundMedia::makePiece(const QuickTime::AudioPiece &piece, Prepared &out) {
 	if (_dataKind == kDataLittle)
 		flags = 0;
 
-	if (flags != 0) {
-		ConvertFlags convert;
-		convert.signedToUnsigned = (flags & 1) != 0;
-		convert.swapBytes = _version < QuickTime::kVersion2_12 || (flags & 4) != 0;
-		convertLayout(data.data(), data.size(), layout, layout, convert);
+	ConvertFlags convert;
+	convert.signedToUnsigned = (flags & 1) != 0;
+	convert.swapBytes = _version < QuickTime::kVersion2_12 || (flags & 4) != 0;
+
+	if (_convertedRate < kUnityRatio) {
+		const uint frameBytes = frameBytesOf(layout);
+		byte firstFrame[4] = {0, 0, 0, 0};
+		memcpy(firstFrame, data.data(), MIN<uint32>(frameBytes, data.size()));
+
+		data.resize(dropFrames(_resample, data.data(), data.size(), layout, _convertedRate, frames));
+		if (data.empty()) {
+			// 1.1 writes nothing for it; 2.x queues the piece anyway and drops again over it when
+			// it writes it: the first frame can come out then
+			if (_version < QuickTime::kVersion2_01)
+				return false;
+
+			data.resize(frameBytes);
+			memcpy(data.data(), firstFrame, frameBytes);
+			out.data = data;
+			out.frames = 1;
+			out.emptied = true;
+			out.convertFrame = flags != 0;
+			out.convert = convert;
+			return true;
+		}
 	}
+
+	if (flags != 0)
+		convertLayout(data.data(), data.size(), layout, layout, convert);
 
 	if (!_forward)
 		reverseFrames(data.data(), data.size(), frameBytesOf(layout));
@@ -624,7 +721,8 @@ uint32 SoundMedia::alignedSkip(uint32 skip, uint32 size, uint32 sizeBefore) cons
 	if (skip == 0)
 		return 0;
 
-	// the bytes to skip were counted in the data as it was read: a piece that changed its size changes them in proportion
+	// the bytes to skip were counted in the data as it was read: a piece that changed its size
+	// changes them in proportion
 	if (size != sizeBefore)
 		skip = (uint32)_host.math().mulDiv((int32)skip, (int32)size, (int32)sizeBefore);
 
@@ -642,9 +740,26 @@ void SoundMedia::send() {
 		writeToOutput();
 }
 
+bool SoundMedia::dropAgain(Prepared &piece) {
+	piece.emptied = false;
+	if (_convertedRate >= kUnityRatio || !keepFirstFrameAfterEmptyDrop(_resample, _convertedRate))
+		return false;
+
+	if (piece.convertFrame) {
+		const SampleLayout layout = layoutOf(_format.bits, _format.channels);
+		convertLayout(piece.data.data(), piece.data.size(), layout, layout, piece.convert);
+	}
+	return true;
+}
+
 void SoundMedia::writeToOutput() {
 	Prepared &piece = _prepared.front();
 	adjustRate();
+
+	if (piece.emptied && !dropAgain(piece)) {
+		_prepared.pop_front();
+		return;
+	}
 
 	const uint32 size = piece.data.size();
 	uint32 skip = piece.skip;
@@ -653,7 +768,8 @@ void SoundMedia::writeToOutput() {
 	if (_version >= QuickTime::kVersion2_01) {
 		skip = alignedSkip(piece.skip, size, size);
 
-		// the first piece after the output started, or after it ran dry, is cut to where the movie is by now
+		// the first piece after the output started, or after it ran dry, is cut to where the movie
+		// is by now
 		if (_forward && chunksOutstanding() <= 0) {
 			const TimeValue time = soundTime();
 			if ((uint32)time > (uint32)piece.start) {
@@ -723,7 +839,6 @@ void SoundMedia::setActive(bool active) {
 		setActive1(active);
 	else
 		setActive2(active);
-	publishEnd();
 }
 
 void SoundMedia::setActive2(bool active) {
@@ -783,7 +898,6 @@ void SoundMedia::restart(TimeValue time) {
 		restart1(time);
 	else
 		restart2(time);
-	publishEnd();
 }
 
 void SoundMedia::restart2(TimeValue time) {
@@ -831,7 +945,6 @@ void SoundMedia::setRate(Fixed rate) {
 		setRate1(rate);
 	else
 		setRate2(rate);
-	publishEnd();
 }
 
 void SoundMedia::setRate2(Fixed rate) {
@@ -907,7 +1020,6 @@ void SoundMedia::setRate1(Fixed rate) {
 
 ComponentResult SoundMedia::preroll(TimeValue time, Fixed rate) {
 	const ComponentResult result = _version < QuickTime::kVersion2_01 ? preroll1(time, rate) : preroll2(time, rate);
-	publishEnd();
 	return result;
 }
 
@@ -972,7 +1084,6 @@ void SoundMedia::update() {
 	fetch();
 	send();
 	unpause();
-	publishEnd();
 }
 
 void SoundMedia::setVolume(int16 volume) {
@@ -981,7 +1092,6 @@ void SoundMedia::setVolume(int16 volume) {
 		setVolume1(volume);
 	else
 		setVolume2(volume);
-	publishEnd();
 }
 
 void SoundMedia::setVolume2(int16 volume) {
@@ -991,7 +1101,7 @@ void SoundMedia::setVolume2(int16 volume) {
 			dropPrepared();
 			closeOutput();
 		}
-		_volume = volume;
+		keepVolume(volume);
 		return;
 	}
 
@@ -1003,7 +1113,7 @@ void SoundMedia::setVolume2(int16 volume) {
 		resume = true;
 	}
 
-	_volume = volume;
+	keepVolume(volume);
 	if (_rate != 0 && _enabled && _active && resume && _outputOpen)
 		startOutput();
 }
@@ -1015,7 +1125,7 @@ void SoundMedia::setVolume1(int16 volume) {
 			dropPrepared();
 			closeOutput();
 		}
-		_volume = volume;
+		keepVolume(volume);
 		return;
 	}
 
@@ -1027,7 +1137,7 @@ void SoundMedia::setVolume1(int16 volume) {
 		resume = true;
 	}
 
-	_volume = volume;
+	keepVolume(volume);
 	if (_active && resume && _outputOpen) {
 		reposition(-1);
 		fetch();
@@ -1046,7 +1156,6 @@ void SoundMedia::setEnabled(bool enabled) {
 				other->flushDevice();
 				other->dropPrepared();
 				other->closeOutput();
-				other->publishEnd();
 			}
 		}
 
@@ -1061,13 +1170,11 @@ void SoundMedia::setEnabled(bool enabled) {
 			if (other->_enabled) {
 				if (other->_active && other->_rate != 0 && other->_volume > 0 && !other->_outputOpen) {
 					other->openAndStart();
-					other->publishEnd();
 				}
 				break;
 			}
 		}
 	}
-	publishEnd();
 }
 
 void SoundMedia::flush() {
@@ -1077,8 +1184,9 @@ void SoundMedia::flush() {
 	}
 	_prepared.clear();
 	_prerollDone = false;
+
+	Common::StackLock lock(_lock);
 	_closed = true;
-	publishEnd();
 }
 
 void SoundMedia::setActiveSegment(TimeValue start, TimeValue end) {

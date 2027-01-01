@@ -39,6 +39,18 @@ using QuickTime::Fixed;
  */
 uint32 roundOutputRate(uint32 rate);
 
+/**
+ * The gain of the output device for the volume of a movie, from 0 to 65535, as
+ * the original sets the volume of its wave device (the volume of the device is
+ * a 16 bit number for each channel).
+ *
+ * @param volume   The volume of the movie; 256 is the full volume and the sign is
+ *                 not used.
+ * @param stepped  The release sets the device from a table of 256 steps (2.01 and
+ *                 2.12); 1.1 sets it in proportion to the volume.
+ */
+uint32 deviceGain(int16 volume, bool stepped);
+
 /** The rates the original works out when it opens the output. */
 struct OutputRates {
 	uint32 rate;    // device rate in Hz

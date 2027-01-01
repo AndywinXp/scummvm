@@ -885,4 +885,13 @@ void LegacyMovie::setError(int32 error) {
 	_runtime.setError(error);
 }
 
+void LegacyMovie::updateSound() {
+	if (_runtime.version() < QuickTime::kVersion2_01)
+		return;
+
+	LegacyTrack *track = firstEnabledSoundTrack();
+	if (track)
+		track->player()->update();
+}
+
 } // End of namespace QuickTimeLegacy

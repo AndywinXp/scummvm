@@ -408,6 +408,7 @@ public:
 	PlayState playState() const override;
 	const MovieTimeBase &timeBase() const override { return _time; }
 	void setError(int32 error) override;
+	void updateSound() override;
 
 private:
 	enum {

@@ -102,6 +102,17 @@ struct ResampleState {
 uint32 dropFrames(ResampleState &state, byte *data, uint32 size, SampleLayout layout, int32 ratio, int32 &frames);
 
 /**
+ * What the original does with a piece that dropping left without a frame: it
+ * still queues the piece and drops again over the empty piece when it writes
+ * it. That loop runs once and keeps the first frame of the piece when the
+ * state of the track allows it. Call it when dropFrames() left nothing.
+ *
+ * @param ratio  Output frames per input frame, 8.24, below 1.0.
+ * @return       True when the first frame of the piece is kept.
+ */
+bool keepFirstFrameAfterEmptyDrop(ResampleState &state, int32 ratio);
+
+/**
  * Adds frames to a piece, for a track whose output rate is above the rate of
  * its data.
  *

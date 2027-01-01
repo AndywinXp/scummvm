@@ -443,6 +443,9 @@ ComponentResult VideoMedia::renderSample(uint32 sampleId) {
 		if (target)
 			break;
 
+		// a long catch-up must not starve the output
+		_host.updateSound();
+
 		// a host that drops late frames gives up the catching up when the next key frame is due
 		if (_host.options().dropLateFrames && state.rate > 0) {
 			if (deadline == 0)
