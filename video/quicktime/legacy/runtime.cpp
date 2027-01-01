@@ -68,6 +68,17 @@ QuickTime::CodecFactory codecFactoryOf(QuickTime::OSType format) {
 // manager owns.
 QuickTime::ComponentID registerCodec(QuickTime::ComponentManager &manager, const QuickTime::BuiltinComponent &component, void *context) {
 	const LegacyRuntime *runtime = static_cast<const LegacyRuntime *>(context);
+
+	// Photo-JPEG and the two Indeo modules have components of their own
+	QuickTime::Component *own = QuickTime::createIndeoJpegComponent(component.description.subType, runtime->version());
+	if (own) {
+		QuickTime::ComponentID ownId = QuickTime::registerBuiltinComponent(manager, component, own, QuickTime::kRegisterOwned);
+		if (!ownId)
+			delete own;
+
+		return ownId;
+	}
+
 	const QuickTime::CodecProfile *profile = QuickTime::findBuiltinProfile(component.description.subType);
 	QuickTime::CodecFactory factory = codecFactoryOf(component.description.subType);
 	if (!profile || !factory)
@@ -113,7 +124,8 @@ void LegacyRuntime::registerBuiltIns() {
 
 	// Only the decompressors have a hook; the rows of the other kinds stay unregistered
 	const QuickTime::BuiltinKind decompressors[] = {
-		QuickTime::kBuiltinRle, QuickTime::kBuiltinSmc, QuickTime::kBuiltinRaw, QuickTime::kBuiltinCinepak, QuickTime::kBuiltinRpza
+		QuickTime::kBuiltinRle, QuickTime::kBuiltinSmc, QuickTime::kBuiltinRaw, QuickTime::kBuiltinCinepak, QuickTime::kBuiltinRpza,
+		QuickTime::kBuiltinJpeg, QuickTime::kBuiltinIndeo3, QuickTime::kBuiltinIndeoYvu9
 	};
 	for (uint i = 0; i < ARRAYSIZE(decompressors); i++)
 		hooks.hooks[decompressors[i]] = registerCodec;

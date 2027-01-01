@@ -39,10 +39,11 @@ const uint32 kTagJpeg = MKTAG('j', 'p', 'e', 'g');
 /**
  * What PreDecompress of Photo-JPEG answered in the original QuickTime engine.
  *
- * Every row is one question: a description of the size of the table, a display that asked for the bitmap type, and a matrix of the
- * given scale (1, 2, or 4 for half size). The answer is the output type, the pixel size and the extends. QuickTime 1.1 has no rows of
- * a scale other than 1: the tool that collected the rows does not apply the matrix for that release. QuickTime 2.01 has no rows for
- * the display of 8 bits, which the tool cannot run in that release.
+ * Every row is one question: a description of the size of the table, a display that asked for the
+ * bitmap type, and a matrix of the given scale (1, 2, or 4 for half size). The answer is the output
+ * type, the pixel size and the extends. QuickTime 1.1 has no rows of a scale other than 1: the tool
+ * that collected the rows does not apply the matrix for that release. QuickTime 2.01 has no rows
+ * for the display of 8 bits, which the tool cannot run in that release.
  */
 struct ExpectedRow {
 	uint16 release;
@@ -147,9 +148,10 @@ const ExpectedRow kRows640x480[] = {
 };
 
 /**
- * Photo-JPEG streams that were made for the tests (cjpeg, from pictures that a program drew) and the md5 sums of the pictures that the
- * original engine showed for them in the three releases: 1.1, 2.01, and 2.12. The release 2.12 reads the bytes of the headers as they
- * are, so a comment with stuffed bytes ahead of the tables decodes differently there.
+ * Photo-JPEG streams that were made for the tests (cjpeg, from pictures that a program drew) and
+ * the md5 sums of the pictures that the original engine showed for them in the three releases: 1.1,
+ * 2.01, and 2.12. The release 2.12 reads the bytes of the headers as they are, so a comment with
+ * stuffed bytes ahead of the tables decodes differently there.
  */
 struct Stream {
 	const char *name;
@@ -337,7 +339,9 @@ QuickTime::Matrix scaleMatrix(int scale) {
 	return matrix;
 }
 
-/** A release of the legacy engine with the built-in decompressors registered. */
+/**
+ * A release of the legacy engine with the built-in decompressors registered.
+ */
 struct Release {
 	QuickTime::Version version;
 	QuickTimeLegacy::ComponentManager manager;
@@ -355,7 +359,8 @@ struct Release {
 /**
  * One sample description of a movie: what the player keeps between the frames.
  *
- * It negotiates the way the player does and gives the picture of the last frame as the md5 sum of the red, green and blue samples.
+ * It negotiates the way the player does and gives the picture of the last frame as the md5 sum of
+ * the red, green and blue samples.
  */
 class Session {
 public:
@@ -424,7 +429,10 @@ private:
 	int _frames = 0;
 };
 
-/** A small generator of numbers, so that the damage to the streams is the same in every run. */
+/**
+ * A small generator of numbers, so that the damage to the streams is the same
+ * in every run.
+ */
 class NumberSource {
 public:
 	explicit NumberSource(uint32 seed) : _state(seed) {}
@@ -515,7 +523,8 @@ public:
 
 	void test_a_later_band_of_the_first_row_is_refused() {
 		using namespace QuickTimeCodec2Jpeg;
-		// the module starts a picture on the first band only: a call that is not the first and begins at the top finds no picture to continue
+		// the module starts a picture on the first band only: a call that is not the first and
+		// begins at the top finds no picture to continue
 		Release engine(versionOf(1));
 		Session session(engine, kStreams[1].width, kStreams[1].height);
 		const Common::Array<byte> data = dataOf(kStreams[1]);
@@ -526,7 +535,8 @@ public:
 
 	void test_the_size_of_the_picture_is_the_one_of_the_description() {
 		using namespace QuickTimeCodec2Jpeg;
-		// a description that is smaller than the stream shows the part that it covers; one that is larger or odd does not crash
+		// a description that is smaller than the stream shows the part that it covers; one that is
+		// larger or odd does not crash
 		static const uint16 kSizes[][2] = {{8, 8}, {16, 16}, {31, 17}, {33, 49}, {48, 48}, {49, 49}, {64, 64}, {200, 100}, {640, 480}};
 		static const int kReleases[] = {1, 212};
 		for (uint r = 0; r < ARRAYSIZE(kReleases); r++) {
@@ -648,7 +658,8 @@ private:
 				TSM_ASSERT_EQUALS(what.c_str(), caps.wantedPixelSize, row.wanted);
 				TSM_ASSERT_EQUALS(what.c_str(), caps.extendWidth, row.extendWidth);
 				TSM_ASSERT_EQUALS(what.c_str(), caps.extendHeight, row.extendHeight);
-				// the codec answers codecConditionErr when it settled on another output type than the one asked for
+				// the codec answers codecConditionErr when it settled on another output type than
+				// the one asked for
 				TSM_ASSERT_EQUALS(what.c_str(), result, row.outputType == QuickTime::kOutputBitmap ? QuickTime::kNoErr : (int)QuickTime::kCodecConditionErr);
 			}
 

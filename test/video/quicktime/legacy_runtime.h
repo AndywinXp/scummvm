@@ -128,14 +128,17 @@ public:
 	}
 
 	void test_every_release_registers_each_built_in_decompressor_once() {
-		const char *formats[] = {"cvid", "rpza", "rle ", "smc ", "raw "};
+		const char *formats[] = {"cvid", "rpza", "rle ", "smc ", "raw ", "jpeg", "IV31", "IV32", "iv31", "iv32"};
 
 		for (int r = 0; r < 3; r++) {
 			ManualClock clock;
 			QuickTimeLegacy::LegacyRuntime *runtime = makeRuntime(releases()[r], clock);
 			const QuickTime::OSType decompressor = MKTAG('d', 'c', 'm', 'p');
 
-			TS_ASSERT_EQUALS(runtime->components().count(QuickTime::ComponentDescription(decompressor, 0, 0)), 5u);
+			// the raw Indeo module exists in the first two releases only
+			const uint yvu9 = r == 2 ? 0u : 1u;
+			TS_ASSERT_EQUALS(runtime->components().count(QuickTime::ComponentDescription(decompressor, 0, 0)), ARRAYSIZE(formats) + yvu9);
+			TS_ASSERT_EQUALS(runtime->components().count(QuickTime::ComponentDescription(decompressor, MKTAG('Y', 'V', 'U', '9'), 0)), yvu9);
 			for (uint i = 0; i < ARRAYSIZE(formats); i++) {
 				QuickTime::OSType format = MKTAG(formats[i][0], formats[i][1], formats[i][2], formats[i][3]);
 				TS_ASSERT_EQUALS(runtime->components().count(QuickTime::ComponentDescription(decompressor, format, 0)), 1u);

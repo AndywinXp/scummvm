@@ -40,9 +40,10 @@ const int kBadDataError = -8960;
 /**
  * What PreDecompress of Indeo Raw answered in the original QuickTime engine.
  *
- * Every row is one question: a description of the size of the table, a display that asked for the bitmap type, and a matrix of the
- * given scale (1, 2, or 4 for half size). The answer is the output type, the pixel size and the extends. QuickTime 1.1 has no rows of
- * a scale other than 1: the tool that collected the rows does not apply the matrix for that release.
+ * Every row is one question: a description of the size of the table, a display that asked for the
+ * bitmap type, and a matrix of the given scale (1, 2, or 4 for half size). The answer is the output
+ * type, the pixel size and the extends. QuickTime 1.1 has no rows of a scale other than 1: the tool
+ * that collected the rows does not apply the matrix for that release.
  */
 struct ExpectedRow {
 	uint16 release;
@@ -134,7 +135,9 @@ QuickTime::Matrix scaleMatrix(int scale) {
 	return matrix;
 }
 
-/** A release of the legacy engine with the built-in decompressors registered. */
+/**
+ * A release of the legacy engine with the built-in decompressors registered.
+ */
 struct Release {
 	QuickTime::Version version;
 	QuickTimeLegacy::ComponentManager manager;
@@ -152,8 +155,8 @@ struct Release {
 /**
  * The planes of a frame of Indeo Raw: luma, then V, then U at a fourth of the size each way.
  *
- * The values come from a formula, so the frame needs no data file. The md5 sums below are those of the pictures that the original
- * engine showed for the same planes.
+ * The values come from a formula, so the frame needs no data file. The md5 sums below are those of
+ * the pictures that the original engine showed for the same planes.
  */
 Common::Array<byte> makeFrame(uint width, uint height, int frame) {
 	Common::Array<byte> data;
@@ -178,7 +181,8 @@ Common::Array<byte> makeFrame(uint width, uint height, int frame) {
 /**
  * One sample description of a movie: what the player keeps between the frames.
  *
- * It negotiates the way the player does and gives the picture of the last frame as the md5 sum of the red, green and blue samples.
+ * It negotiates the way the player does and gives the picture of the last frame as the md5 sum of
+ * the red, green and blue samples.
  */
 class Session {
 public:
@@ -225,7 +229,10 @@ public:
 		return QuickTime::callDecompressBand(_release.manager, _instance, request);
 	}
 
-	/** The red, green and blue samples of the image as the codec wrote it (twice the size for a bitmap of the double scale). */
+	/**
+	 * The red, green and blue samples of the image as the codec wrote it (twice
+	 * the size for a bitmap of the double scale).
+	 */
 	Common::Array<byte> samples() const {
 		const uint factor = _capabilities.outputType == QuickTime::kOutputRaw ? 1 : _scale;
 		Common::Array<byte> rgb;
@@ -472,7 +479,8 @@ public:
 
 	void test_any_data_is_a_picture() {
 		using namespace QuickTimeCodec2Yvu9;
-		// raw planes have no codes that can be wrong: every sample of every size and kind of output decodes
+		// raw planes have no codes that can be wrong: every sample of every size and kind of output
+		// decodes
 		static const uint16 kSizes[][2] = {{16, 16}, {20, 24}, {36, 32}, {160, 120}, {164, 124}, {320, 16}, {16, 480}, {640, 480}};
 		uint32 seed = 1;
 		for (uint i = 0; i < ARRAYSIZE(kSizes); i++) {
@@ -526,7 +534,8 @@ private:
 				TSM_ASSERT_EQUALS(what.c_str(), caps.wantedPixelSize, row.wanted);
 				TSM_ASSERT_EQUALS(what.c_str(), caps.extendWidth, row.extendWidth);
 				TSM_ASSERT_EQUALS(what.c_str(), caps.extendHeight, row.extendHeight);
-				// the codec answers codecConditionErr when it settled on another output type than the one asked for
+				// the codec answers codecConditionErr when it settled on another output type than
+				// the one asked for
 				TSM_ASSERT_EQUALS(what.c_str(), result, row.outputType == QuickTime::kOutputBitmap ? QuickTime::kNoErr : (int)QuickTime::kCodecConditionErr);
 			}
 

@@ -165,7 +165,10 @@ public:
 			// the media types that have no handler yet are not registered
 			TS_ASSERT_EQUALS(count(runtime, MKTAG('m', 'h', 'l', 'r'), MKTAG('t', 'e', 'x', 't')), 0u);
 			TS_ASSERT_EQUALS(count(runtime, MKTAG('m', 'h', 'l', 'r'), MKTAG('M', 'P', 'E', 'G')), 0u);
-			TS_ASSERT_EQUALS(count(runtime, MKTAG('i', 'm', 'd', 'c'), 0), 5u);
+			// Sorenson Video 3 is a codec of QuickTime 5 only
+			const uint svq3 = kModernVersions[i] >= QuickTime::kVersion5_02 ? 1u : 0u;
+			TS_ASSERT_EQUALS(count(runtime, MKTAG('i', 'm', 'd', 'c'), 0), 5u + svq3);
+			TS_ASSERT_EQUALS(count(runtime, MKTAG('i', 'm', 'd', 'c'), MKTAG('S', 'V', 'Q', '3')), svq3);
 			TS_ASSERT_EQUALS(count(runtime, MKTAG('i', 'm', 'd', 'c'), MKTAG('c', 'v', 'i', 'd')), 1u);
 			// no component of the legacy decompressor type exists in the modern runtime
 			TS_ASSERT_EQUALS(count(runtime, MKTAG('d', 'c', 'm', 'p'), 0), 0u);

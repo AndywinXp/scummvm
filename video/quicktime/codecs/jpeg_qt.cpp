@@ -202,11 +202,9 @@ public:
 		_defined = true;
 	}
 
-	/**
-	 * Reads one symbol.
-	 *
-	 * @return The symbol, or -1 when no code of the table starts at the cursor.
-	 */
+	// Reads one symbol.
+	//
+	// @return The symbol, or -1 when no code of the table starts at the cursor.
 	int decode(BitCursor &cursor) const {
 		cursor.refill(true);
 		int16 entry = (int16)_primary[cursor.peek(_primaryBits)];

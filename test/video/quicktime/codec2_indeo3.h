@@ -25,11 +25,14 @@
 #include "common/endian.h"
 #include "common/md5.h"
 #include "common/memstream.h"
+#include "common/ptr.h"
 #include "common/util.h"
 #include "graphics/surface.h"
 
 #include "video/quicktime/codecs/codec_component.h"
+#include "video/quicktime/common/pixel/converter.h"
 #include "video/quicktime/component/legacy_manager.h"
+#include "video/quicktime/display.h"
 
 namespace QuickTimeCodec2Indeo3 {
 
@@ -43,10 +46,11 @@ const int kBadDataError = -8960;
 /**
  * What PreDecompress of Indeo 3 answered in the original QuickTime engine.
  *
- * Every row is one question: a description of the size of the table, a display that asked for the bitmap type, and a matrix of the
- * given scale (1, 2, or 4 for half size). The answer is the output type, the pixel size and the extends. QuickTime 1.1 has no rows of
- * a scale other than 1: the tool that collected the rows does not apply the matrix for that release. QuickTime 2.01 has no rows for
- * the display of 8 bits, which the tool cannot run in that release.
+ * Every row is one question: a description of the size of the table, a display that asked for the
+ * bitmap type, and a matrix of the given scale (1, 2, or 4 for half size). The answer is the output
+ * type, the pixel size and the extends. QuickTime 1.1 has no rows of a scale other than 1: the tool
+ * that collected the rows does not apply the matrix for that release. QuickTime 2.01 has no rows
+ * for the display of 8 bits, which the tool cannot run in that release.
  */
 struct ExpectedRow {
 	uint16 release;
@@ -175,10 +179,12 @@ const ExpectedRow kRows640x480[] = {
 };
 
 /**
- * Five frames of 32 by 32 pixels that were made for the tests (they come from no movie). The first is a key frame of blocks of one
- * value. The second uses the other set of planes with vectors, skipped blocks, runs and a null cell. The third has blocks of 4 by 8
- * samples with coded lines and a cell of the 4 by 8 family that is predicted from the second frame. The fourth has blocks of 8 by 8
- * samples and blocks that serve in pairs, and the fifth is intra again, with pairs of blocks, a run and a null cell.
+ * Five frames of 32 by 32 pixels that were made for the tests (they come from no movie). The first
+ * is a key frame of blocks of one value. The second uses the other set of planes with vectors,
+ * skipped blocks, runs and a null cell. The third has blocks of 4 by 8 samples with coded lines and
+ * a cell of the 4 by 8 family that is predicted from the second frame. The fourth has blocks of 8
+ * by 8 samples and blocks that serve in pairs, and the fifth is intra again, with pairs of blocks,
+ * a run and a null cell.
  */
 const byte kFrame1[226] = {
 	0x01, 0x00, 0x01, 0x00, 0x07, 0x00, 0x00, 0x00, 0x4F, 0x4D, 0x09, 0x1C, 0x01, 0x00, 0x5A, 0x5A,
@@ -262,7 +268,9 @@ QuickTime::Matrix scaleMatrix(int scale) {
 	return matrix;
 }
 
-/** A release of the legacy engine with the built-in decompressors registered. */
+/**
+ * A release of the legacy engine with the built-in decompressors registered.
+ */
 struct Release {
 	QuickTime::Version version;
 	QuickTimeLegacy::ComponentManager manager;
@@ -290,7 +298,8 @@ Common::Array<byte> frameOf(int number) {
 /**
  * One sample description of a movie: what the player keeps between the frames.
  *
- * It negotiates the way the player does and gives the picture of the last frame as the red, green and blue samples (or as their md5 sum).
+ * It negotiates the way the player does and gives the picture of the last frame as the red, green
+ * and blue samples (or as their md5 sum).
  */
 class Session {
 public:
@@ -311,10 +320,20 @@ public:
 		_query.bitmapType = bitmapType;
 		_query.outputType = outputType;
 		_query.matrix = scale == 1 ? nullptr : &_matrix;
+		if (bitmapType == QuickTime::kBitmapIndex8) {
+			// the display of 8 bits gives the module its table of the dithering
+			_converter.reset(new QuickTime::FrameConverter(QuickTime::DisplayModel::forDepth(8), release.version));
+			_query.converter = _converter.get();
+			_query.dither = _converter->ditherTable();
+		}
+
 		_result = QuickTime::callPreDecompress(_release.manager, _instance, _query, _capabilities);
 		const bool raw = _capabilities.outputType == QuickTime::kOutputRaw;
 		const bool sixteen = !raw && bitmapType != QuickTime::kBitmapBgr888 && bitmapType != QuickTime::kBitmapIndex8;
-		const Graphics::PixelFormat format = sixteen ? Graphics::PixelFormat(2, 5, 5, 5, 0, 10, 5, 0, 0) : Graphics::PixelFormat::createFormatRGB24();
+		Graphics::PixelFormat format = sixteen ? Graphics::PixelFormat(2, 5, 5, 5, 0, 10, 5, 0, 0) : Graphics::PixelFormat::createFormatRGB24();
+		if (!raw && bitmapType == QuickTime::kBitmapIndex8)
+			format = Graphics::PixelFormat::createFormatCLUT8();
+
 		const int factor = raw ? 1 : scale;
 		_surface.create(width * factor + _capabilities.extendWidth, height * factor + _capabilities.extendHeight, format);
 	}
@@ -342,7 +361,10 @@ public:
 
 	QuickTime::ComponentResult decode(const Common::Array<byte> &frame, bool show = true) { return decode(frame.data(), frame.size(), show); }
 
-	/** The red, green and blue samples of the image (twice the size for a bitmap of the double scale). */
+	/**
+	 * The red, green and blue samples of the image (twice the size for a bitmap
+	 * of the double scale).
+	 */
 	Common::Array<byte> samples() const {
 		const bool raw = _capabilities.outputType == QuickTime::kOutputRaw;
 		const uint factor = raw ? 1 : _scale;
@@ -355,6 +377,8 @@ public:
 					r = p[0];
 					g = p[1];
 					b = p[2];
+				} else if (_bitmapType == QuickTime::kBitmapIndex8) {
+					r = g = b = p[0];
 				} else if (_bitmapType == QuickTime::kBitmapBgr888) {
 					b = p[0];
 					g = p[1];
@@ -387,13 +411,17 @@ private:
 	int _scale;
 	QuickTime::ComponentResult _result;
 	QuickTime::Matrix _matrix;
+	Common::ScopedPtr<QuickTime::FrameConverter> _converter;
 	QuickTime::DecompressRequest _query;
 	QuickTime::CodecCapabilities _capabilities;
 	Graphics::Surface _surface;
 	int _frames;
 };
 
-/** A small generator of numbers, so that the damage to the frames is the same in every run. */
+/**
+ * A small generator of numbers, so that the damage to the frames is the same in
+ * every run.
+ */
 class NumberSource {
 public:
 	explicit NumberSource(uint32 seed) : _state(seed) {}
@@ -488,7 +516,8 @@ public:
 			Release engine(versionOf(kReleases[r]));
 			Session session(engine, kTagIv32, 160, 120, QuickTime::kOutputBitmap, QuickTime::kBitmapBgr888);
 			if (kReleases[r] == 212) {
-				// the output type of 2.12 is raw, so the call answers that it settled on another one
+				// the output type of 2.12 is raw, so the call answers that it settled on another
+				// one
 				TS_ASSERT_EQUALS(session.negotiated(), QuickTime::kCodecConditionErr);
 				TS_ASSERT_EQUALS(session.capabilities().outputType, QuickTime::kOutputRaw);
 			} else {
@@ -561,7 +590,8 @@ public:
 				TS_ASSERT_EQUALS(bitmap.decode(frame), QuickTime::kNoErr);
 				TS_ASSERT_EQUALS(bitmap.picture(), kPictures[number - 1].bitmap);
 
-				// the first release does not write at twice the size (the tool of the original does not ask for it)
+				// the first release does not write at twice the size (the tool of the original does
+				// not ask for it)
 				if (kReleases[r] != 1) {
 					TS_ASSERT_EQUALS(doubled.decode(frame), QuickTime::kNoErr);
 					TS_ASSERT_EQUALS(doubled.picture(), kPictures[number - 1].doubled);
@@ -608,8 +638,9 @@ public:
 
 	void test_the_bitmap_of_24_bits_is_close_to_the_raw_output() {
 		using namespace QuickTimeCodec2Indeo3;
-		// the bitmap of the older releases has the colours of the raw output, blue first, rounded a little differently; the display of
-		// the original engine never asks for it, so there is no picture of it to compare with
+		// the bitmap of the older releases has the colours of the raw output, blue first, rounded a
+		// little differently; the display of the original engine never asks for it, so there is no
+		// picture of it to compare with
 		static const int kReleases[] = {1, 2};
 		for (uint r = 0; r < ARRAYSIZE(kReleases); r++) {
 			Release engine(versionOf(kReleases[r]));
@@ -632,6 +663,40 @@ public:
 		}
 	}
 
+	void test_every_kind_of_output_decodes_the_frames() {
+		using namespace QuickTimeCodec2Indeo3;
+		static const struct {
+			QuickTime::OutputType type;
+			uint8 bitmap;
+			int scale;
+			bool olderOnly;
+		} kOutputs[] = {
+			{QuickTime::kOutputRaw, QuickTime::kBitmapRgb888, 1, false},
+			{QuickTime::kOutputBitmap, QuickTime::kBitmapIndex8, 1, false},
+			{QuickTime::kOutputBitmap, QuickTime::kBitmapRgb555, 1, false},
+			{QuickTime::kOutputBitmap, QuickTime::kBitmapRgb565, 1, false},
+			{QuickTime::kOutputBitmap, QuickTime::kBitmapBgr888, 1, true},
+			{QuickTime::kOutputBitmap, QuickTime::kBitmapIndex8, 2, false},
+			{QuickTime::kOutputBitmap, QuickTime::kBitmapRgb555, 2, false},
+			{QuickTime::kOutputBitmap, QuickTime::kBitmapRgb565, 2, false},
+			{QuickTime::kOutputBitmap, QuickTime::kBitmapBgr888, 2, true}
+		};
+
+		static const int kReleases[] = {1, 2, 212};
+		for (uint r = 0; r < ARRAYSIZE(kReleases); r++) {
+			for (uint k = 0; k < ARRAYSIZE(kOutputs); k++) {
+				if (kOutputs[k].olderOnly && kReleases[r] == 212)
+					continue;
+
+				Release engine(versionOf(kReleases[r]));
+				Session session(engine, kTagIv32, 32, 32, kOutputs[k].type, kOutputs[k].bitmap, kOutputs[k].scale);
+				TSM_ASSERT("negotiated", session.negotiated() == QuickTime::kNoErr);
+				for (int number = 1; number <= 5; number++)
+					TSM_ASSERT_EQUALS("frame", session.decode(frameOf(number)), QuickTime::kNoErr);
+			}
+		}
+	}
+
 	void test_headers_that_the_decoder_refuses() {
 		using namespace QuickTimeCodec2Indeo3;
 		static const int kReleases[] = {1, 2, 212};
@@ -641,7 +706,8 @@ public:
 			TS_ASSERT_EQUALS(session.decode(frameOf(1)), QuickTime::kNoErr);
 			const Common::String before = session.picture();
 
-			// what the header holds: the version (word at 16), the flags (18), the checksum (the words at 0, 4, 8 and 12)
+			// what the header holds: the version (word at 16), the flags (18), the checksum (the
+			// words at 0, 4, 8 and 12)
 			static const struct {
 				uint offset;
 				byte change;
@@ -668,7 +734,8 @@ public:
 			TS_ASSERT_EQUALS(session.decode(frameOf(1)), QuickTime::kNoErr);
 			const Common::String before = session.picture();
 
-			// a plane that starts far behind the frame, more vectors than a plane can have, a mode that no cell has
+			// a plane that starts far behind the frame, more vectors than a plane can have, a mode
+			// that no cell has
 			Common::Array<byte> offset = frameOf(1);
 			WRITE_LE_UINT32(&offset[32], 0x7000);
 			TS_ASSERT_EQUALS(session.decode(offset), kBadDataError);
@@ -687,8 +754,8 @@ public:
 
 	void test_the_codebook_that_the_frame_names() {
 		using namespace QuickTimeCodec2Indeo3;
-		// the frames name the first of sixteen tables out of the 24 of the module and the 24 of the blocks of 8 by 8; a codebook that
-		// leaves the 48 tables is refused
+		// the frames name the first of sixteen tables out of the 24 of the module and the 24 of the
+		// blocks of 8 by 8; a codebook that leaves the 48 tables is refused
 		Release engine(versionOf(2));
 		Session session(engine, kTagIv32, 32, 32, QuickTime::kOutputRaw, QuickTime::kBitmapRgb888);
 		for (int offset = -128; offset < 128; offset++) {
@@ -739,6 +806,9 @@ public:
 			Release engine(versionOf(kReleases[r]));
 			Session raw(engine, kTagIv32, 32, 32, QuickTime::kOutputRaw, QuickTime::kBitmapRgb888);
 			Session bitmap(engine, kTagIv32, 32, 32, QuickTime::kOutputBitmap, QuickTime::kBitmapRgb555, kReleases[r] == 1 ? 1 : 2);
+			Session indexed(engine, kTagIv32, 32, 32, QuickTime::kOutputBitmap, QuickTime::kBitmapIndex8, kReleases[r] == 2 ? 1 : 2);
+			Session high(engine, kTagIv32, 32, 32, QuickTime::kOutputBitmap, QuickTime::kBitmapRgb565);
+			Session blueFirst(engine, kTagIv32, 32, 32, QuickTime::kOutputBitmap, QuickTime::kBitmapBgr888, kReleases[r] == 1 ? 2 : 1);
 			for (int round = 0; round < 1500; round++) {
 				Common::Array<byte> frame = frameOf(1 + round % 5);
 				const uint changes = 1 + numbers.next() % 6;
@@ -751,14 +821,18 @@ public:
 
 				raw.decode(frame);
 				bitmap.decode(frame);
+				indexed.decode(frame);
+				high.decode(frame);
+				blueFirst.decode(frame);
 			}
 		}
 	}
 
 	void test_images_of_every_shape_take_the_same_frames() {
 		using namespace QuickTimeCodec2Indeo3;
-		// the frames are the data of an image of 32 by 32, so the planes of the other sizes are not the ones that they describe: the
-		// decoder has to cope with cells that do not fit, and with strips of every width
+		// the frames are the data of an image of 32 by 32, so the planes of the other sizes are not
+		// the ones that they describe: the decoder has to cope with cells that do not fit, and with
+		// strips of every width
 		static const uint16 kSizes[][2] = {{16, 16}, {20, 28}, {32, 32}, {36, 32}, {161, 121}, {160, 120}, {164, 124}, {200, 36}, {320, 240},
 			{321, 32}, {400, 48}, {480, 48}, {484, 48}, {640, 480}, {640, 16}, {16, 480}};
 		static const int kReleases[] = {1, 2, 212};
@@ -806,7 +880,8 @@ private:
 				TSM_ASSERT_EQUALS(what.c_str(), caps.wantedPixelSize, row.wanted);
 				TSM_ASSERT_EQUALS(what.c_str(), caps.extendWidth, row.extendWidth);
 				TSM_ASSERT_EQUALS(what.c_str(), caps.extendHeight, row.extendHeight);
-				// the codec answers codecConditionErr when it settled on another output type than the one asked for
+				// the codec answers codecConditionErr when it settled on another output type than
+				// the one asked for
 				TSM_ASSERT_EQUALS(what.c_str(), result, row.outputType == QuickTime::kOutputBitmap ? QuickTime::kNoErr : (int)QuickTime::kCodecConditionErr);
 			}
 
