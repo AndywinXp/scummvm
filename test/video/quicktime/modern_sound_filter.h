@@ -210,17 +210,17 @@ public:
 	void test_a_stretch_with_other_rates_waits_for_the_one_before_it_and_then_starts_a_filter_of_its_own() {
 		Common::Array<int16> source;
 		for (int i = 0; i < 200; i++)
-			source.push_back((int16)(((i * 7919) % 20000) - 10000));
+			source.push_back(1000);
 
 		FilteredRateConverter first(60);
 		first.setFormat(16, 1);
 		first.append(source.data(), 100, RateParameters(11025u << 16, 0x10000, k44100));
 		const Common::Array<int16> firstOut = convert(first, 1000);
 
-		FilteredRateConverter fresh(60);
-		fresh.setFormat(16, 1);
-		fresh.append(source.data(), 200, RateParameters(k22050, 0x10000, k44100));
-		const Common::Array<int16> expected = convert(fresh, 1000);
+		FilteredRateConverter second(60);
+		second.setFormat(16, 1);
+		second.append(source.data(), 200, RateParameters(k22050, 0x10000, k44100));
+		const Common::Array<int16> secondOut = convert(second, 1000);
 
 		FilteredRateConverter converter(60);
 		converter.setFormat(16, 1);
@@ -229,13 +229,135 @@ public:
 		converter.append(source.data(), 200, RateParameters(k22050, 0x10000, k44100));
 		const Common::Array<int16> out = convert(converter, 2000);
 
-		// what the first stretch still had is heard, then the second one from a filter of its own
+		// what the first stretch still had is heard, then the second one from a filter of its own: the sound that came before it is in its
+		// history, so the constant goes on at the change (the frames between the ones of the sound are a little above it)
 		TS_ASSERT_EQUALS(head.size(), 50u);
-		TS_ASSERT_EQUALS(out.size() + head.size(), firstOut.size() + expected.size());
+		TS_ASSERT_EQUALS(out.size() + head.size(), firstOut.size() + secondOut.size());
 		for (uint i = 0; i < out.size(); i++) {
-			const int16 want = head.size() + i < firstOut.size() ? firstOut[head.size() + i] : expected[head.size() + i - firstOut.size()];
-			if (out[i] != want) {
-				TS_FAIL(Common::String::format("frame %u differs", i).c_str());
+			if (out[i] < 975 || out[i] > 1025) {
+				TS_FAIL(Common::String::format("frame %u is %d", i, out[i]).c_str());
+				break;
+			}
+		}
+	}
+
+	void test_a_stretch_that_starts_with_no_sound_before_it_starts_from_silence() {
+		Common::Array<int16> source;
+		for (int i = 0; i < 200; i++)
+			source.push_back(1000);
+
+		FilteredRateConverter converter(60);
+		converter.setFormat(16, 1);
+		converter.append(source.data(), 200, RateParameters(k22050, 0x10000, k44100));
+		const Common::Array<int16> out = convert(converter, 300);
+
+		// the filter fills: the first frames are not the constant
+		int largest = 0;
+		for (uint i = 0; i < 20 && i < out.size(); i++)
+			largest = MAX<int>(largest, ABS((int)out[i] - 1000));
+
+		TS_ASSERT(largest > 50);
+	}
+
+	// A sine of 441 Hz at 22050 Hz
+	static Common::Array<int16> sineSource(uint frames) {
+		Common::Array<int16> source;
+		for (uint i = 0; i < frames; i++)
+			source.push_back((int16)(10000.0 * sin(2.0 * 3.14159265358979 * (double)i / 50.0)));
+
+		return source;
+	}
+
+	static int maxStep(const Common::Array<int16> &frames, uint from, uint to) {
+		int largest = 0;
+		for (uint i = from + 1; i < to && i < frames.size(); i++)
+			largest = MAX<int>(largest, ABS((int)frames[i] - (int)frames[i - 1]));
+
+		return largest;
+	}
+
+	void test_a_filtered_stretch_that_is_retuned_goes_on_as_one_sound_with_another_pitch() {
+		const Common::Array<int16> source = sineSource(6000);
+		FilteredRateConverter converter(60);
+		converter.setFormat(16, 1);
+		converter.append(source.data(), 6000, RateParameters(k22050, 0x10000, k44100));
+		Common::Array<int16> out = convert(converter, 3000);
+		TS_ASSERT_EQUALS(out.size(), 3000u);
+
+		// from half to three quarters of the rate: still a filter, made again for the ratio
+		converter.retune(RateParameters(k22050, 0xC000, k44100));
+		const Common::Array<int16> rest = convert(converter, 20000);
+		for (uint i = 0; i < rest.size(); i++)
+			out.push_back(rest[i]);
+
+		// the sine is not broken at the change: a step of the sine at either pitch is at most about 630 for its amplitude
+		TS_ASSERT(maxStep(out, 200, out.size()) < 700);
+
+		// and the pitch is lower after it: about 100 frames to a period before, about 133 after
+		int firstCrossing = -1;
+		int lastCrossing = -1;
+		int crossings = 0;
+		for (uint i = 6000; i + 1 < out.size() && i < 14000; i++) {
+			if (out[i] < 0 && out[i + 1] >= 0) {
+				if (firstCrossing < 0)
+					firstCrossing = (int)i;
+
+				lastCrossing = (int)i;
+				crossings++;
+			}
+		}
+
+		TS_ASSERT(crossings > 20);
+		const int period = (lastCrossing - firstCrossing) / (crossings - 1);
+		TS_ASSERT(period >= 130 && period <= 136);
+	}
+
+	void test_a_filtered_stretch_that_comes_to_play_faster_than_it_was_made_goes_on_without_the_filter() {
+		Common::Array<int16> source;
+		for (int i = 0; i < 4000; i++)
+			source.push_back((int16)(i * 3));
+
+		FilteredRateConverter converter(60);
+		converter.setFormat(16, 1);
+		converter.append(source.data(), 4000, RateParameters(k22050, 0x10000, k44100));
+		convert(converter, 1024);
+
+		// twice the rate, from the next block: the sound is at the rate of the output, and what the filter did not take goes through as it is
+		converter.retune(RateParameters(k22050, 0x20000, k44100));
+		const Common::Array<int16> out = convert(converter, 5000);
+		TS_ASSERT(out.size() > 1000u);
+		for (uint i = 1; i < out.size(); i++) {
+			if (out[i] != out[i - 1] + 3) {
+				TS_FAIL(Common::String::format("frame %u is not the one after the one before it", i).c_str());
+				break;
+			}
+		}
+
+		TS_ASSERT_EQUALS(out[out.size() - 1], (int16)(3 * 3999));
+	}
+
+	void test_a_stretch_that_is_not_filtered_and_comes_to_play_slower_hands_the_frames_that_are_left_to_the_filter() {
+		Common::Array<int16> source;
+		for (int i = 0; i < 4000; i++)
+			source.push_back(10000);
+
+		FilteredRateConverter converter(60);
+		converter.setFormat(16, 1);
+		converter.append(source.data(), 4000, RateParameters(k44100, 0x10000, k44100));
+		Common::Array<int16> out = convert(converter, 1000);
+		TS_ASSERT_EQUALS(out.size(), 1000u);
+
+		converter.retune(RateParameters(k44100, 0x8000, k44100));
+		const Common::Array<int16> rest = convert(converter, 20000);
+		for (uint i = 0; i < rest.size(); i++)
+			out.push_back(rest[i]);
+
+		// 3000 frames are left at half the speed: about 6000 come out, and a constant stays constant once the filter filled (the frames
+		// between the ones of the sound are a little above it)
+		TS_ASSERT(out.size() > 6900u && out.size() < 7100u);
+		for (uint i = 1200; i < 6800; i++) {
+			if (out[i] < 9975 || out[i] > 10025) {
+				TS_FAIL(Common::String::format("frame %u is %d", i, out[i]).c_str());
 				break;
 			}
 		}

@@ -43,6 +43,33 @@ static const uint32 kLargestRateStep = 0x3FFFC0;
 uint32 rateStepFor(uint32 sourceRate16, QuickTime::Fixed rateMultiplier, uint32 outputRate16);
 
 /**
+ * The rates that a stretch of sound plays at for a rate of play: the frame rate of its description times the rate of its edit and the rate of
+ * play. A rate above 2.0 is halved as often as it takes, and the converter takes the pitch back up by an octave for each halving.
+ */
+struct EntryRates {
+	uint32 rate16;                    // The frame rate that the sound is handed over with, 16.16.
+	QuickTime::Fixed multiplier;      // The factor of the converter, 16.16.
+};
+
+/**
+ * Work out the rates of a stretch.
+ *
+ * @param editRate      The rate of the edit that the stretch comes from, 16.16.
+ * @param rateAbs       The rate of play without its sign, 16.16.
+ * @param sourceRate16  The frame rate of the description, 16.16; a number with the top bit set is halved and the rate doubled.
+ * @return false when the rate that comes out is 0
+ */
+bool entryRates(QuickTime::Fixed editRate, QuickTime::Fixed rateAbs, uint32 sourceRate16, EntryRates &rates);
+
+/**
+ * The factor that the converter takes when the rate of play changes while a stretch is being converted: the rate that the stretch comes to
+ * over the rate that it was handed over with.
+ *
+ * @param headerRate16  The rate that the stretch was handed over with, 16.16.
+ */
+QuickTime::Fixed retunedMultiplier(QuickTime::Fixed editRate, QuickTime::Fixed rateAbs, uint32 sourceRate16, uint32 headerRate16);
+
+/**
  * The rates of a stretch of sound: its frame rate times a factor (an octave that the pitch of the sound channel takes back) on an output
  * of another rate.
  */
@@ -103,6 +130,11 @@ public:
 
 	/** The source frames that are appended and not used up. */
 	virtual uint32 pendingFrames() const = 0;
+
+	/**
+	 * The stretch in progress goes on from where it is with other rates: the sound that plays changes its pitch, nothing is dropped.
+	 */
+	virtual void retune(const RateParameters &parameters) = 0;
 };
 
 /**
@@ -126,6 +158,19 @@ public:
 	void append(const int16 *samples, uint32 frames, const RateParameters &parameters) override;
 	uint32 generate(int16 *out, uint32 frames) override;
 	uint32 pendingFrames() const override;
+	void retune(const RateParameters &parameters) override;
+
+	/**
+	 * Give up the frames that were appended and not used up, from the one that the position is at: a stretch that goes on with another
+	 * conversion takes them over.
+	 */
+	void takeUnused(Common::Array<int16> &frames);
+
+	/**
+	 * The frames that the position has passed, as many as are held up to
+	 * `count`, the last one before the position at the end.
+	 */
+	void passedFrames(Common::Array<int16> &frames, uint32 count) const;
 
 private:
 	struct Stretch {

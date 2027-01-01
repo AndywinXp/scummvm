@@ -25,9 +25,11 @@
 #include "test/video/quicktime/modern_clock_support.h"
 #include "test/video/quicktime/modern_sound_support.h"
 
-// The stream that a sound track gives the mixer: pieces on a timeline of the frames that were pulled, the volume and the balance of the
-// channel, the mix of the tracks of a movie and the report of the frames to the sound clock. The numbers of the volumes are those that the
-// original sound channel makes of them (the channel volume packs both sides in one word, a negative one fills the upper half with ones).
+// The stream that a sound track gives the mixer: pieces on a timeline of the frames that were
+// pulled, the volume and the balance of the channel, the mix of the tracks of a movie and the
+// report of the frames to the sound clock. The numbers of the volumes are those that the original
+// sound channel makes of them (the channel volume packs both sides in one word, a negative one
+// fills the upper half with ones).
 
 class QuickTimeModernSoundOutputTestSuite : public CxxTest::TestSuite {
 	typedef QuickTimeModern::SoundOutput SoundOutput;
@@ -123,7 +125,8 @@ public:
 		output.setOutputRate(44100);
 		TS_ASSERT_EQUALS(output.getRate(), 44100);
 
-		// a piece at half the rate of the output: the frames between are halfway, and the start is flat for as long as the position stays in the first frame
+		// a piece at half the rate of the output: the frames between are halfway, and the start is
+		// flat for as long as the position stays in the first frame
 		const int16 samples[3] = {100, 300, 500};
 		output.queue(piece(samples, 3, 1, 22050));
 		const Common::Array<int16> out = pullFrames(output, 7);
@@ -201,7 +204,8 @@ public:
 		for (int i = 0; i < 2000; i++)
 			ramp.push_back((int16)(i + 1));
 
-		// the first piece starts the timeline, the second is due at 10 ms (221 frames) and is queued when 1000 frames were pulled
+		// the first piece starts the timeline, the second is due at 10 ms (221 frames) and is
+		// queued when 1000 frames were pulled
 		const int16 one[1] = {7};
 		output.queue(piece(one, 1, 1, 22050));
 		pullFrames(output, 1000);
@@ -274,7 +278,8 @@ public:
 	}
 
 	void test_a_balance_of_a_whole_unit_makes_the_volume_of_a_side_negative_and_the_channel_wraps_it() {
-		// measured on the channel of the original: volume 255 with a balance of +256 gives 3 for the left side and 257 for the right one
+		// measured on the channel of the original: volume 255 with a balance of +256 gives 3 for
+		// the left side and 257 for the right one
 		SoundOutput output(nullptr);
 		output.setVolume(255, 256);
 		TS_ASSERT_EQUALS(output.leftVolume(), 3);
@@ -392,6 +397,64 @@ public:
 		}
 
 		TS_ASSERT_EQUALS(pulled.read(), reported.read());
+	}
+
+	void test_a_change_of_rate_changes_the_pitch_of_what_plays_and_works_out_what_waits_for_the_new_rate() {
+		SoundOutput output(nullptr);
+
+		// three pieces made for the rate of 1: two that follow each other, and one that waits half
+		// a second
+		SoundPiece first = constant(1000, 2205, 1, 22050);
+		SoundPiece second = follow(constant(2000, 2205, 1, 22050));
+		SoundPiece third = constant(3000, 441, 1, 22050);
+		third.startMicros = 500000;
+		first.sourceRate16 = second.sourceRate16 = third.sourceRate16 = 22050u << 16;
+		output.queue(first);
+		output.queue(second);
+		output.queue(third);
+		pullFrames(output, 441);
+
+		// twice the rate, with 441 frames played: the rest of the first piece is played at the step
+		// of two, the second one is made for it when it comes, and the third one comes at half the
+		// time that it was waiting for
+		output.retune(0x10000, 0x20000);
+		const Common::Array<int16> out = pullFrames(output, 6500);
+		uint firstEnd = 0;
+		uint secondEnd = 0;
+		uint thirdStart = 0;
+		uint thirdFrames = 0;
+		for (uint i = 0; i < 6500; i++) {
+			const int16 value = out[2 * i];
+			if (value == 1000)
+				firstEnd = i + 1;
+			else if (value == 2000)
+				secondEnd = i + 1;
+			else if (value == 3000) {
+				if (!thirdStart)
+					thirdStart = i;
+
+				thirdFrames++;
+			}
+		}
+
+		TS_ASSERT(firstEnd >= 881 && firstEnd <= 885);
+		TS_ASSERT(secondEnd >= 1100 + firstEnd && secondEnd <= 1106 + firstEnd);
+		TS_ASSERT(thirdStart >= 5289 && thirdStart <= 5295);
+		TS_ASSERT(thirdFrames >= 219 && thirdFrames <= 223);
+	}
+
+	void test_a_piece_that_follows_is_taken_when_the_one_before_it_has_given_all_it_had() {
+		SoundOutput output(nullptr);
+		const int16 samples[3] = {100, 200, 300};
+		const int16 more[2] = {400, 500};
+		output.queue(piece(samples, 3, 1, 22050));
+		output.queue(follow(piece(more, 2, 1, 22050)));
+		TS_ASSERT_EQUALS(output.queuedFrames(), 5u);
+
+		const Common::Array<int16> out = pullFrames(output, 6);
+		const int16 expected[6] = {100, 200, 300, 400, 500, 0};
+		for (uint i = 0; i < 6; i++)
+			TS_ASSERT_EQUALS(out[2 * i], expected[i]);
 	}
 
 	void test_the_frames_that_wait_are_counted_in_frames_of_the_output() {

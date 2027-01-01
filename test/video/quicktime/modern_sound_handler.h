@@ -327,6 +327,35 @@ public:
 		}
 	}
 
+	// A reverse play that starts in an empty edit, 200 ticks before the edit that plays
+	static void playBackwardFromAnEmptyEdit(Player &player) {
+		SoundSpec spec = QuickTimeModernSoundTest::countingSound(22050, 1, 22050);
+		Common::Array<EditSpec> edits;
+		edits.push_back(EditSpec(300, 0, 0x10000));
+		edits.push_back(EditSpec(300, -1, 0x10000));
+		edits.push_back(EditSpec(300, 11025, 0x10000));
+		TS_ASSERT(player.open(QuickTimeModernSoundTest::soundMovie(spec, edits)));
+		player.movie->setCurrentTime(500);
+		player.start(-0x10000);
+		player.run(100);
+	}
+
+	void test_3_0_prepares_nothing_while_a_reverse_play_is_in_the_empty_edit_before_the_edit_that_plays() {
+		Player player(k30);
+		playBackwardFromAnEmptyEdit(player);
+		TS_ASSERT_EQUALS(handlerOf(player)->output().queuedFrames(), 0u);
+
+		// the edit that plays is 200 ticks away, a third of a second
+		const Common::Array<int16> out = player.run(500);
+		TS_ASSERT(silentFrames(out, 0, 11025) < 11025u);
+	}
+
+	void test_4_1_2_prepares_the_edit_that_plays_while_a_reverse_play_is_still_in_the_empty_edit_before_it() {
+		Player player(k412);
+		playBackwardFromAnEmptyEdit(player);
+		TS_ASSERT(handlerOf(player)->output().queuedFrames() > 0);
+	}
+
 	void test_an_edit_that_changes_drops_what_was_queued_and_the_sound_goes_on_from_the_time_of_the_movie() {
 		SoundSpec spec = QuickTimeModernSoundTest::countingSound(44100, 2, 22050);
 		Player player(k30);

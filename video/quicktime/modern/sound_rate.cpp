@@ -23,7 +23,61 @@
 
 #include "common/util.h"
 
+#include "video/quicktime/common/fixmath.h"
+
 namespace QuickTimeModern {
+
+namespace {
+
+// The rate of 22254.54 Hz that the rate command of the sound channel counts in, 16.16
+const uint32 kChannelRate = 0x56EE8BA3;
+
+// A 16.16 product as 32 bit arithmetic gives it, cut off
+uint32 mulFixedTruncated(uint32 a, uint32 b) {
+	return (uint32)(((uint64)a * b) >> 16);
+}
+
+// A number of 32 unsigned bits over a rate, as a 16.16 quotient: a number with the top bit set is divided in two parts that fit
+QuickTime::Fixed unsignedQuotient(uint32 value, uint32 divisor) {
+	if ((int32)value >= 0)
+		return QuickTime::fixDiv((int32)value, (int32)divisor);
+
+	const QuickTime::Fixed rest = QuickTime::fixDiv((int32)(value - 0x7FFF0000u), (int32)divisor);
+	return (QuickTime::Fixed)((uint32)rest + (uint32)QuickTime::fixDiv(0x7FFF0000, (int32)divisor));
+}
+
+} // End of anonymous namespace
+
+bool entryRates(QuickTime::Fixed editRate, QuickTime::Fixed rateAbs, uint32 sourceRate16, EntryRates &rates) {
+	int32 rate = (int32)mulFixedTruncated((uint32)editRate, (uint32)rateAbs);
+	int32 sourceRate = (int32)sourceRate16;
+	if (sourceRate < 0) {
+		sourceRate = (int32)((uint32)sourceRate >> 1);
+		rate *= 2;
+	}
+
+	int baseFrequency = 60;
+	while (rate > 0x20000) {
+		rate >>= 1;
+		baseFrequency -= 12;
+		if (baseFrequency < 0)
+			baseFrequency = 0;
+	}
+
+	rates.rate16 = mulFixedTruncated((uint32)rate, (uint32)sourceRate);
+	rates.multiplier = (QuickTime::Fixed)(0x10000 << ((60 - baseFrequency) / 12));
+	return rates.rate16 != 0;
+}
+
+QuickTime::Fixed retunedMultiplier(QuickTime::Fixed editRate, QuickTime::Fixed rateAbs, uint32 sourceRate16, uint32 headerRate16) {
+	const uint32 normalized = mulFixedTruncated((uint32)unsignedQuotient(sourceRate16, kChannelRate), (uint32)editRate);
+	const uint32 wanted = mulFixedTruncated((uint32)rateAbs, normalized);
+	if (headerRate16 == 0)
+		return 0x10000;
+
+	const uint64 product = (uint64)wanted * kChannelRate;
+	return (QuickTime::Fixed)((uint32)(product >> 32) < headerRate16 ? (uint32)(product / headerRate16) : 0x7FFFFFFFu);
+}
 
 uint32 rateStepFor(uint32 sourceRate16, QuickTime::Fixed rateMultiplier, uint32 outputRate16) {
 	if (outputRate16 == 0)
@@ -79,6 +133,32 @@ uint32 LinearRateConverter::pendingFrames() const {
 	return _position < total ? (uint32)(total - _position) : 0;
 }
 
+void LinearRateConverter::retune(const RateParameters &parameters) {
+	stepAt(_position);
+	if (!_stretches.empty())
+		_stretches[0].step16 = parameters.step();
+}
+
+void LinearRateConverter::takeUnused(Common::Array<int16> &frames) {
+	const uint64 total = totalFrames();
+	frames.clear();
+	if (_position < total) {
+		const uint32 first = (uint32)(_position - _firstFrame) * _channels;
+		frames.resize(_data.size() - first);
+		memcpy(frames.data(), _data.data() + first, frames.size() * sizeof(int16));
+	}
+
+	reset();
+}
+
+void LinearRateConverter::passedFrames(Common::Array<int16> &frames, uint32 count) const {
+	const uint32 held = (uint32)(_position > _firstFrame ? _position - _firstFrame : 0);
+	const uint32 taken = MIN<uint32>(count, held);
+	frames.resize(taken * _channels);
+	if (taken)
+		memcpy(frames.data(), _data.data() + (held - taken) * _channels, taken * _channels * sizeof(int16));
+}
+
 uint32 LinearRateConverter::stepAt(uint64 position) {
 	while (_stretches.size() > 1 && _stretches[1].first <= position)
 		_stretches.remove_at(0);
@@ -86,12 +166,14 @@ uint32 LinearRateConverter::stepAt(uint64 position) {
 	return _stretches.empty() ? 0x10000 : _stretches[0].step16;
 }
 
-// What the position has passed is not needed again, but the frame before it is
+// What the position has passed is not needed again, but the frame before it is, and the last frames that it passed are what a filter that
+// takes the sound over starts from
 void LinearRateConverter::dropPlayed() {
-	if (_position <= _firstFrame + 1)
+	const uint64 kept = 512;
+	if (_position <= _firstFrame + kept)
 		return;
 
-	const uint64 keep = _position - 1;
+	const uint64 keep = _position - kept;
 	const uint32 drop = (uint32)(keep - _firstFrame);
 	if (drop < 4096)
 		return;

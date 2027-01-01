@@ -208,7 +208,8 @@ const Window kWindowShort = {0.928576521, 0.81468882138602};
 } // End of anonymous namespace
 
 FilteredRateConverter::FilteredRateConverter(int filterLength) : _filterLength(filterLength), _bits(16), _channels(1), _hasParameters(false),
-		_filtered(false), _pendingFirst(0), _readyFirst(0), _maxFactor(0), _halfLength(0), _sourceFramesNeeded(0), _interpolationFactor(1.0),
+		_retunePending(false), _filtered(false), _pendingFirst(0), _readyFirst(0), _maxFactor(0), _halfLength(0), _sourceFramesNeeded(0),
+		_interpolationFactor(1.0),
 		_decimationFactor(1.0), _factorQuotient(1.0), _phase(0.0), _phaseFraction(0.0), _phaseOffset(0) {
 	_rows.resize(kPhaseRows * kRowWords);
 	for (int i = 0; i < kPhaseRows; i++) {
@@ -234,11 +235,14 @@ void FilteredRateConverter::setFormat(uint8 bits, uint16 channels) {
 void FilteredRateConverter::reset() {
 	_plain.reset();
 	_later.clear();
+	_tail.clear();
+	_before.clear();
 	_pending.clear();
 	_pendingFirst = 0;
 	_ready.clear();
 	_readyFirst = 0;
 	_hasParameters = false;
+	_retunePending = false;
 	_filtered = false;
 	_phaseOffset = 0;
 	_phase = 0.0;
@@ -261,8 +265,9 @@ uint32 FilteredRateConverter::pendingFrames() const {
 }
 
 // The design of the filter for a ratio of rates (the output rate over the rate of the sound and the factor): the sinc of the cut that
-// the lower rate allows, windowed, cut in the taps of every phase. Answers false when no filter comes out.
-bool FilteredRateConverter::designFilter(double ratio) {
+// the lower rate allows, windowed, cut in the taps of every phase. Answers false when no filter comes out. A filter that is made again
+// for a stretch that goes on keeps the frames that the history holds.
+bool FilteredRateConverter::designFilter(double ratio, bool startOver) {
 	// The fraction that the ratio is made of, and the number of phases of the filter
 	int32 numerator = 0;
 	int32 denominator = 1;
@@ -520,22 +525,57 @@ bool FilteredRateConverter::designFilter(double ratio) {
 
 	_phaseFraction = initialPhaseFraction;
 	_phase = initialPhase;
-	_phaseOffset = -(wholeFrames - _halfLength + 1);
+	if (startOver)
+		_phaseOffset = -(wholeFrames - _halfLength + 1);
+
 	return true;
+}
+
+// The sound that is at the rate of the output is not touched, and nor is one that plays faster than it was made
+static bool goesThroughFilter(const RateParameters &parameters) {
+	return parameters.step() != 0x10000 && parameters.multiplier <= 0x10000 && parameters.sourceRate16 != 0 && parameters.outputRate16 != 0;
+}
+
+static double filterRatio(const RateParameters &parameters) {
+	return ((double)parameters.outputRate16 * 0.0000152587890625) / ((double)parameters.sourceRate16 * 0.0000152587890625) /
+		((double)(uint32)parameters.multiplier * 0.0000152587890625);
+}
+
+// The history of the filter holds the frames as 16 bit numbers; a byte is made one
+static inline int16 historySample(int16 value, uint8 bits) {
+	if (bits == 8) {
+		const uint8 flipped = (uint8)(value ^ 0x80);
+		return (int16)(uint16)((flipped << 8) | flipped);
+	}
+
+	return value;
+}
+
+// A filter that goes on with a sound has the frames that came before the first one it is given in its history, so that the first frames
+// that it makes are made from the sound and not from silence. The frames are the ones before it, the last one at the end.
+void FilteredRateConverter::preloadHistory(const int16 *frames, uint32 count) {
+	const int32 kept = _phaseOffset;
+	for (uint c = 0; c < _channels && c < 2; c++) {
+		int16 *history = _history[c].data() + _halfLength;
+		for (uint32 j = 0; j < count; j++) {
+			const int32 index = kept - 1 - (int32)j;
+			if (index < -_halfLength)
+				break;
+
+			history[index] = historySample(frames[(count - 1 - j) * _channels + c], _bits);
+		}
+	}
 }
 
 // A new stretch of sound with its own rates: the filter is made for them, or the stretch is left to the interpolation
 void FilteredRateConverter::startStretch(const RateParameters &parameters) {
 	_parameters = parameters;
 	_hasParameters = true;
+	_retunePending = false;
+	_before = _tail;
 
-	const uint32 step = parameters.step();
 	_filtered = false;
-
-	// The sound that is at the rate of the output is not touched, and nor is one that plays faster than it was made
-	if (step != 0x10000 && parameters.multiplier <= 0x10000 && parameters.sourceRate16 != 0 && parameters.outputRate16 != 0) {
-		const double ratio = ((double)parameters.outputRate16 * 0.0000152587890625) / ((double)parameters.sourceRate16 * 0.0000152587890625) /
-			((double)(uint32)parameters.multiplier * 0.0000152587890625);
+	if (goesThroughFilter(parameters)) {
 		_pending.clear();
 		_pendingFirst = 0;
 		_ready.clear();
@@ -545,8 +585,93 @@ void FilteredRateConverter::startStretch(const RateParameters &parameters) {
 				_history[c][i] = 0;
 		}
 
-		_filtered = designFilter(ratio);
+		_filtered = designFilter(filterRatio(parameters), true);
+		if (_filtered)
+			preloadHistory(_tail.data(), (uint32)(_tail.size() / _channels));
 	}
+}
+
+void FilteredRateConverter::retune(const RateParameters &parameters) {
+	if (!_hasParameters)
+		return;
+
+	_retuned = parameters;
+	_retunePending = true;
+
+	// A stretch that is not filtered has no block of frames that are made already
+	if (!_filtered)
+		applyRetune();
+}
+
+void FilteredRateConverter::applyRetune() {
+	const RateParameters parameters = _retuned;
+	const bool through = goesThroughFilter(parameters);
+	_retunePending = false;
+	_parameters = parameters;
+
+	if (_filtered && through) {
+		// The frames that the history holds stay where they are counted from the first one that the filter is given
+		const int32 before = _halfLength;
+		if (designFilter(filterRatio(parameters), false)) {
+			const int32 lower = MIN(before, _halfLength);
+			if (before != _halfLength && _phaseOffset > 0) {
+				for (uint c = 0; c < _channels && c < 2; c++)
+					memmove(_history[c].data() + _halfLength - lower, _history[c].data() + before - lower, (uint)(_phaseOffset + lower) * sizeof(int16));
+			}
+
+			return;
+		}
+	}
+
+	Common::Array<int16> rest;
+	if (_filtered) {
+		// The frames that the filter did not take go on with the interpolation
+		const uint first = _pendingFirst * _channels;
+		if (first < _pending.size()) {
+			rest.resize(_pending.size() - first);
+			memcpy(rest.data(), _pending.data() + first, rest.size() * sizeof(int16));
+		}
+
+		_pending.clear();
+		_pendingFirst = 0;
+		_ready.clear();
+		_readyFirst = 0;
+		_filtered = false;
+		_plain.reset();
+		if (!rest.empty())
+			_plain.append(rest.data(), (uint32)(rest.size() / _channels), parameters);
+
+		return;
+	}
+
+	if (through) {
+		// The frames that the interpolation did not use go through the filter
+		Common::Array<int16> passed;
+		_plain.passedFrames(passed, kTailFrames);
+		_plain.takeUnused(rest);
+		_filtered = designFilter(filterRatio(parameters), false);
+		if (_filtered) {
+			_pending = rest;
+			_pendingFirst = 0;
+			_ready.clear();
+			_readyFirst = 0;
+
+			// What came before the frames that are left: what the interpolation passed, and before that what came before the stretch
+			Common::Array<int16> context(_before);
+			context.reserve(context.size() + passed.size());
+			for (uint i = 0; i < passed.size(); i++)
+				context.push_back(passed[i]);
+
+			const uint32 contextFrames = MIN<uint32>((uint32)(context.size() / _channels), kTailFrames);
+			preloadHistory(context.data() + (context.size() - contextFrames * _channels), contextFrames);
+		} else if (!rest.empty()) {
+			_plain.append(rest.data(), (uint32)(rest.size() / _channels), parameters);
+		}
+
+		return;
+	}
+
+	_plain.retune(parameters);
 }
 
 void FilteredRateConverter::append(const int16 *samples, uint32 frames, const RateParameters &parameters) {
@@ -586,6 +711,13 @@ void FilteredRateConverter::append(const int16 *samples, uint32 frames, const Ra
 }
 
 void FilteredRateConverter::feed(const int16 *samples, uint32 frames) {
+	const uint kept = kTailFrames * _channels;
+	const uint tailFirst = _tail.size();
+	_tail.resize(tailFirst + frames * _channels);
+	memcpy(_tail.data() + tailFirst, samples, frames * _channels * sizeof(int16));
+	if (_tail.size() > kept)
+		_tail.erase(_tail.begin(), _tail.begin() + (_tail.size() - kept));
+
 	if (!_filtered) {
 		_plain.append(samples, frames, _parameters);
 		return;
@@ -612,16 +744,6 @@ bool FilteredRateConverter::startNextStretch() {
 	startStretch(next.parameters);
 	feed(next.samples.data(), (uint32)(next.samples.size() / _channels));
 	return true;
-}
-
-// The history of the filter holds the frames as 16 bit numbers; a byte is made one
-static inline int16 historySample(int16 value, uint8 bits) {
-	if (bits == 8) {
-		const uint8 flipped = (uint8)(value ^ 0x80);
-		return (int16)(uint16)((flipped << 8) | flipped);
-	}
-
-	return value;
 }
 
 // Run the filter over source frames that are taken from the frames that wait: as many output frames as it can make (at most a block) go
@@ -789,6 +911,12 @@ uint32 FilteredRateConverter::generateStretch(int16 *out, uint32 frames) {
 		if (ready == 0) {
 			_ready.clear();
 			_readyFirst = 0;
+			if (_retunePending) {
+				applyRetune();
+				if (!_filtered)
+					return made + _plain.generate(out + made * _channels, frames - made);
+			}
+
 			if (!convertMore())
 				break;
 

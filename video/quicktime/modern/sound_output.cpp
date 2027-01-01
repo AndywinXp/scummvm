@@ -83,8 +83,9 @@ const uint32 kMixBlock = 1024;
 } // End of anonymous namespace
 
 SoundOutput::SoundOutput(SoundClockComponent *soundClock) : _clock(soundClock), _lock(g_system ? new Common::Mutex() : nullptr), _rate(22050),
-		_filtered(false), _running(false), _lastBits(16), _lastChannels(1), _volume(0x100), _balance(0), _leftVolume(kUnityVolume),
-		_rightVolume(kUnityVolume), _framesOut(0), _origin(0), _timelineSet(false) {
+		_filtered(false), _lastBits(16), _lastChannels(1), _volume(0x100), _balance(0), _leftVolume(kUnityVolume),
+		_rightVolume(kUnityVolume), _framesOut(0), _loopMarked(false), _oldFrames(0), _origin(0), _timelineSet(false), _currentEditRate(0x10000),
+		_currentSourceRate16(0), _currentRate16(0) {
 	makeConverter();
 }
 
@@ -98,8 +99,6 @@ void SoundOutput::makeConverter() {
 		_converter.reset(new FilteredRateConverter(60));
 	else
 		_converter.reset(new LinearRateConverter(true));
-
-	_running = false;
 }
 
 void SoundOutput::setOutputRate(uint32 rate) {
@@ -130,21 +129,23 @@ void SoundOutput::queue(const SoundPiece &piece) {
 		_timelineSet = true;
 	}
 
-	// A piece that goes on from the one before joins it at once; the first piece of a sound has nothing to join
-	if (piece.contiguous && _waiting.empty() && _running)
-		appendToConverter(piece);
-	else
-		_waiting.push_back(piece);
+	if (piece.afterLoop && !_loopMarked) {
+		_oldFrames = queuedFramesLocked();
+		_loopMarked = true;
+	}
+
+	_waiting.push_back(piece);
 }
 
 void SoundOutput::flush() {
 	ScopedLock lock(_lock);
 	_waiting.clear();
 	_converter->reset();
-	_running = false;
 	_framesOut = 0;
 	_origin = 0;
 	_timelineSet = false;
+	_loopMarked = false;
+	_oldFrames = 0;
 }
 
 void SoundOutput::appendToConverter(const SoundPiece &piece) {
@@ -153,13 +154,72 @@ void SoundOutput::appendToConverter(const SoundPiece &piece) {
 	_lastBits = piece.sampleBits;
 	_lastChannels = piece.channels;
 	_converter->append(piece.pcm.data(), piece.frames(), RateParameters(rate16, piece.rateMultiplier, _rate << 16));
-	_running = true;
+	_currentEditRate = piece.editRate;
+	_currentSourceRate16 = piece.sourceRate16;
+	_currentRate16 = rate16;
+}
+
+bool SoundOutput::appendNextContiguous() {
+	if (_waiting.empty() || !_waiting[0].contiguous)
+		return false;
+
+	appendToConverter(_waiting[0]);
+	_waiting.remove_at(0);
+	return true;
+}
+
+int64 SoundOutput::retune(QuickTime::Fixed previousRate, QuickTime::Fixed rate) {
+	ScopedLock lock(_lock);
+	if (rate == 0 || previousRate == rate)
+		return 0;
+
+	// The sound that is being converted takes the pitch of the new rate from the next block; it keeps the rate that it was handed over with
+	if (_currentSourceRate16 != 0 && _converter->pendingFrames() > 0)
+		_converter->retune(RateParameters(_currentRate16, retunedMultiplier(_currentEditRate, rate, _currentSourceRate16, _currentRate16), _rate << 16));
+
+	// What waits is worked out for the new rate, and the times that it waits for count from here
+	for (uint i = 0; i < _waiting.size(); i++) {
+		SoundPiece &piece = _waiting[i];
+		EntryRates rates;
+		if (piece.sourceRate16 != 0 && entryRates(piece.editRate, rate, piece.sourceRate16, rates)) {
+			piece.rate16 = rates.rate16;
+			piece.rate = rates.rate16 >> 16;
+			piece.rateMultiplier = rates.multiplier;
+		}
+
+		if (piece.contiguous)
+			continue;
+
+		const int64 startFrame = (int64)_origin + (piece.startMicros * (int64)_rate + 500000) / 1000000;
+		int64 remaining = startFrame - (int64)_framesOut;
+		if (remaining > 0)
+			remaining = (remaining * (int64)previousRate + (int64)rate / 2) / (int64)rate;
+
+		piece.startMicros = remaining * 1000000 / (int64)_rate;
+	}
+
+	const int64 elapsed = ((int64)_framesOut - (int64)_origin) * 1000000 / (int64)_rate;
+	_origin = _framesOut;
+	return elapsed;
 }
 
 uint SoundOutput::queuedFrames() const {
 	ScopedLock lock(_lock);
+	return (uint)queuedFramesLocked();
+}
 
-	// In frames of the output, as far as the rates tell
+uint SoundOutput::oldFramesLeft() const {
+	ScopedLock lock(_lock);
+	return _loopMarked ? (uint)_oldFrames : 0;
+}
+
+void SoundOutput::playedFrames(uint32 frames) {
+	if (_loopMarked)
+		_oldFrames = _oldFrames > frames ? _oldFrames - frames : 0;
+}
+
+// In frames of the output, as far as the rates tell
+uint64 SoundOutput::queuedFramesLocked() const {
 	uint64 frames = _converter->pendingFrames();
 	for (uint i = 0; i < _waiting.size(); i++) {
 		const SoundPiece &piece = _waiting[i];
@@ -168,7 +228,7 @@ uint SoundOutput::queuedFrames() const {
 		frames += step ? ((uint64)piece.frames() << 16) / step : piece.frames();
 	}
 
-	return (uint)frames;
+	return frames;
 }
 
 // The handler gives its channel the volume of the track (8.8) and the balance; the left volume of the channel is the right
@@ -232,6 +292,7 @@ uint32 SoundOutput::convert(int32 *accumulator, uint32 frames) {
 	_scratch.resize(frames * _lastChannels);
 	const uint32 made = _converter->generate(_scratch.data(), frames);
 	addFrames(accumulator, _scratch.data(), made);
+	playedFrames(made);
 	return made;
 }
 
@@ -243,16 +304,19 @@ void SoundOutput::mixLocked(int32 *accumulator, uint32 frames) {
 
 		if (_converter->pendingFrames() > 0) {
 			const uint32 made = convert(accumulator + 2 * done, wanted);
-			if (made == 0) {
-				// What is left cannot make a frame yet: the next frames are silence
-				_framesOut += wanted;
-				done += wanted;
-				break;
+			if (made > 0) {
+				_framesOut += made;
+				done += made;
+				continue;
 			}
 
-			_framesOut += made;
-			done += made;
-			continue;
+			// What is left cannot make a frame yet: the piece that goes on from it gives it the rest, or the next frames are silence
+			if (appendNextContiguous())
+				continue;
+
+			_framesOut += wanted;
+			done += wanted;
+			break;
 		}
 
 		if (_waiting.empty()) {
@@ -277,18 +341,19 @@ void SoundOutput::mixLocked(int32 *accumulator, uint32 frames) {
 
 		appendToConverter(_waiting[0]);
 		_waiting.remove_at(0);
-		while (!_waiting.empty() && _waiting[0].contiguous) {
-			appendToConverter(_waiting[0]);
-			_waiting.remove_at(0);
-		}
 
 		while (late > 0 && _converter->pendingFrames() > 0) {
 			const uint32 chunk = (uint32)MIN<uint64>(late, kMixBlock);
 			_scratch.resize(chunk * _lastChannels);
 			const uint32 skipped = _converter->generate(_scratch.data(), chunk);
-			if (skipped == 0)
-				break;
+			if (skipped == 0) {
+				if (appendNextContiguous())
+					continue;
 
+				break;
+			}
+
+			playedFrames(skipped);
 			late -= skipped;
 		}
 	}

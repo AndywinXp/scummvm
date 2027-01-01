@@ -217,6 +217,118 @@ public:
 		TS_ASSERT_EQUALS(QuickTimeModern::rateStepFor(hz22050, 0x20000, hz22050), 0x20000u);
 	}
 
+	void test_a_stretch_plays_at_the_rate_of_the_description_times_the_rate_of_the_edit_and_of_play() {
+		QuickTimeModern::EntryRates rates;
+		TS_ASSERT(QuickTimeModern::entryRates(0x10000, 0x10000, 22050u << 16, rates));
+		TS_ASSERT_EQUALS(rates.rate16, 22050u << 16);
+		TS_ASSERT_EQUALS(rates.multiplier, 0x10000);
+
+		// an edit that plays twice as fast, at half the rate of play
+		TS_ASSERT(QuickTimeModern::entryRates(0x20000, 0x8000, 22050u << 16, rates));
+		TS_ASSERT_EQUALS(rates.rate16, 22050u << 16);
+		TS_ASSERT_EQUALS(rates.multiplier, 0x10000);
+
+		TS_ASSERT(QuickTimeModern::entryRates(0x10000, 0x18000, 22050u << 16, rates));
+		TS_ASSERT_EQUALS(rates.rate16, 33075u << 16);
+		TS_ASSERT_EQUALS(rates.multiplier, 0x10000);
+	}
+
+	void test_a_rate_that_does_not_fit_16_16_as_a_signed_number_is_halved_and_the_rate_doubled() {
+		QuickTimeModern::EntryRates rates;
+		TS_ASSERT(QuickTimeModern::entryRates(0x10000, 0x10000, 44100u << 16, rates));
+		TS_ASSERT_EQUALS(rates.rate16, 44100u << 16);
+		TS_ASSERT_EQUALS(rates.multiplier, 0x10000);
+
+		// 2.0 doubled is 4.0: halved once the rate is 2.0 and the channel brings the octave back
+		TS_ASSERT(QuickTimeModern::entryRates(0x10000, 0x20000, 44100u << 16, rates));
+		TS_ASSERT_EQUALS(rates.rate16, 44100u << 16);
+		TS_ASSERT_EQUALS(rates.multiplier, 0x20000);
+	}
+
+	void test_a_rate_above_two_is_halved_as_often_as_it_takes_and_the_pitch_comes_back_by_octaves() {
+		QuickTimeModern::EntryRates rates;
+		TS_ASSERT(QuickTimeModern::entryRates(0x10000, 0x30000, 22050u << 16, rates));
+		TS_ASSERT_EQUALS(rates.rate16, 33075u << 16);
+		TS_ASSERT_EQUALS(rates.multiplier, 0x20000);
+
+		TS_ASSERT(QuickTimeModern::entryRates(0x10000, 0x50000, 22050u << 16, rates));
+		TS_ASSERT_EQUALS(rates.multiplier, 0x40000);
+		TS_ASSERT(QuickTimeModern::entryRates(0x10000, 0x90000, 22050u << 16, rates));
+		TS_ASSERT_EQUALS(rates.multiplier, 0x80000);
+		TS_ASSERT(!QuickTimeModern::entryRates(0x10000, 0, 22050u << 16, rates));
+	}
+
+	void test_a_retuned_stretch_takes_the_rate_that_it_comes_to_over_the_rate_it_was_handed_over_with() {
+		// the rate command of the sound channel counts in 22254.54 Hz: the numbers are what its arithmetic makes of the rates
+		TS_ASSERT_EQUALS(QuickTimeModern::retunedMultiplier(0x10000, 0x20000, 22050u << 16, 22050u << 16), 0x1FFFE);
+		TS_ASSERT_EQUALS(QuickTimeModern::retunedMultiplier(0x10000, 0x8000, 22050u << 16, 22050u << 16), 0x7FFF);
+		TS_ASSERT_EQUALS(QuickTimeModern::retunedMultiplier(0x10000, 0x20000, 44100u << 16, 44100u << 16), 0x1FFFF);
+		TS_ASSERT_EQUALS(QuickTimeModern::retunedMultiplier(0x20000, 0x18000, 22050u << 16, 44100u << 16), 0x17FFF);
+
+		// a stretch that was handed over halved: the new rate is over the rate of its header
+		TS_ASSERT_EQUALS(QuickTimeModern::retunedMultiplier(0x10000, 0x40000, 22050u << 16, 33075u << 16), 0x2AAA8);
+		TS_ASSERT_EQUALS(QuickTimeModern::retunedMultiplier(0x10000, 0x10000, 22050u << 16, 0), 0x10000);
+	}
+
+	void test_a_retuned_stretch_goes_on_from_the_position_with_the_new_step() {
+		int16 input[20];
+		for (int i = 0; i < 20; i++)
+			input[i] = (int16)(100 * i);
+
+		LinearRateConverter converter;
+		converter.setFormat(16, 1);
+		converter.append(input, 20, stepOf(0x10000));
+		Common::Array<int16> out = convert(converter, 5);
+		converter.retune(stepOf(0x20000));
+		const Common::Array<int16> rest = convert(converter, 100);
+		for (uint i = 0; i < rest.size(); i++)
+			out.push_back(rest[i]);
+
+		// frames 0 to 4 at the step of one, then every second frame from the 5th
+		const int16 expected[13] = {0, 100, 200, 300, 400, 500, 700, 900, 1100, 1300, 1500, 1700, 1900};
+		TS_ASSERT_EQUALS(out.size(), 5u + 8u);
+		for (uint i = 0; i < 13; i++)
+			TS_ASSERT_EQUALS(out[i], expected[i]);
+	}
+
+	void test_a_retune_keeps_the_fraction_of_the_position() {
+		const int16 input[10] = {0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000};
+		LinearRateConverter converter;
+		converter.setFormat(16, 1);
+		converter.append(input, 10, stepOf(0x8000));
+		Common::Array<int16> out = convert(converter, 3);
+
+		// the position is half a frame past the second one, and the new step takes it on from there
+		converter.retune(stepOf(0x18000));
+		const Common::Array<int16> rest = convert(converter, 4);
+		for (uint i = 0; i < rest.size(); i++)
+			out.push_back(rest[i]);
+
+		const int16 expected[7] = {0, 0, 0, 500, 2000, 3500, 5000};
+		TS_ASSERT_EQUALS(out.size(), 7u);
+		for (uint i = 0; i < 7; i++)
+			TS_ASSERT_EQUALS(out[i], expected[i]);
+	}
+
+	void test_the_frames_that_were_not_used_up_can_be_taken_over() {
+		int16 input[10];
+		for (int i = 0; i < 10; i++)
+			input[i] = (int16)(i + 1);
+
+		LinearRateConverter converter;
+		converter.setFormat(16, 1);
+		converter.append(input, 10, stepOf(0x10000));
+		convert(converter, 4);
+
+		Common::Array<int16> unused;
+		converter.takeUnused(unused);
+		TS_ASSERT_EQUALS(unused.size(), 6u);
+		for (uint i = 0; i < unused.size(); i++)
+			TS_ASSERT_EQUALS(unused[i], (int16)(i + 5));
+
+		TS_ASSERT_EQUALS(converter.pendingFrames(), 0u);
+	}
+
 	void test_a_step_that_is_too_large_is_held_to_the_largest() {
 		const uint32 hz22050 = 22050u << 16;
 		TS_ASSERT_EQUALS(QuickTimeModern::rateStepFor(48000u << 16, 0x10000 << 5, 1u << 16), QuickTimeModern::kLargestRateStep);

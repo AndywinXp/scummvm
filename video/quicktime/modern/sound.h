@@ -51,8 +51,12 @@ struct SoundPiece {
 	QuickTime::Fixed rateMultiplier; // A factor of the rate that the converter applies, 16.16.
 	uint8 sampleBits;            // 16, or 8 for a sound whose samples are the unsigned bytes in the elements of `pcm`.
 	bool contiguous;             // The piece goes on where the one before it ended: no gap, and it starts at once.
+	bool afterLoop;              // The piece is the next turn of a loop, queued before the end of the one that plays.
+	QuickTime::Fixed editRate;   // The rate of the edit that the piece comes from, 16.16.
+	uint32 sourceRate16;         // The frame rate of the description, 16.16; 0 for a piece whose rates are not worked out again.
 
-	SoundPiece() : startMicros(0), rate(0), channels(0), rate16(0), rateMultiplier(0x10000), sampleBits(16), contiguous(false) {}
+	SoundPiece() : startMicros(0), rate(0), channels(0), rate16(0), rateMultiplier(0x10000), sampleBits(16), contiguous(false), afterLoop(false),
+			editRate(0x10000), sourceRate16(0) {}
 
 	uint frames() const { return channels ? pcm.size() / channels : 0; }
 };
@@ -73,7 +77,7 @@ struct SoundPiece {
  * recordOutputProgress, which is how the time of a movie with sound follows the
  * sound card. The queue is guarded by a lock; nothing else of the handler is
  * touched from the audio thread. flush() drops what was not heard yet (a stop,
- * a seek, a change of rate or of volume) and starts the timeline again.
+ * a seek, a turn of the direction) and starts the timeline again.
  */
 class SoundOutput : public Audio::AudioStream {
 public:
@@ -88,6 +92,17 @@ public:
 
 	/** Drop every piece that was not heard yet and start the timeline again. */
 	void flush();
+
+	/**
+	 * The rate of play changed without a change of direction while the sound plays: the sound that is being converted changes its pitch and
+	 * the pieces that wait are worked out again for the new rate, nothing is dropped. The timeline starts again from the frame that the
+	 * output is at.
+	 *
+	 * @param previousRate  The rate of play that the pieces were prepared for, 16.16, without sign.
+	 * @param rate          The new one.
+	 * @return the microseconds that the output went on since its timeline started, up to the frame that it starts again from
+	 */
+	int64 retune(QuickTime::Fixed previousRate, QuickTime::Fixed rate);
 
 	/** The clock the output reports to; 0 when there is none. */
 	SoundClockComponent *soundClock() const { return _clock; }
@@ -114,6 +129,12 @@ public:
 
 	/** The frames handed out since the last flush, silence included. */
 	uint64 framesOut() const;
+
+	/**
+	 * The frames of the sound before the first piece of the next turn of a loop
+	 * that are not played yet.
+	 */
+	uint oldFramesLeft() const;
 
 	/**
 	 * The volumes of the two channels of the mixer, 8.8: what the volume and
@@ -143,7 +164,6 @@ private:
 	Common::Array<SoundPiece> _waiting;
 	Common::ScopedPtr<RateConverter> _converter;
 	bool _filtered;
-	bool _running;                      // Frames of this sound were given to the converter since the last flush.
 	uint8 _lastBits;                    // The format of the frames that the converter holds.
 	uint16 _lastChannels;
 	int16 _volume;
@@ -151,15 +171,23 @@ private:
 	int16 _leftVolume;
 	int16 _rightVolume;
 	uint64 _framesOut;
+	bool _loopMarked;                   // A piece of the next turn of a loop is queued.
+	uint64 _oldFrames;                  // What was queued before it and is not played yet.
 	uint64 _origin;                     // The frame of the stream at which the timeline of the pieces starts.
 	bool _timelineSet;
+	QuickTime::Fixed _currentEditRate;  // What the piece that is being converted was made from.
+	uint32 _currentSourceRate16;
+	uint32 _currentRate16;
 	Common::Array<int16> _scratch;
 	Common::Array<int32> _sums;
 
 	void makeConverter();
 	void appendToConverter(const SoundPiece &piece);
+	bool appendNextContiguous();
 	uint32 convert(int32 *accumulator, uint32 frames);
 	void mixLocked(int32 *accumulator, uint32 frames);
+	uint64 queuedFramesLocked() const;
+	void playedFrames(uint32 frames);
 	void addFrames(int32 *accumulator, const int16 *samples, uint32 frames);
 };
 
@@ -208,9 +236,10 @@ private:
  * which the first frame is due. A rate of 0, an inactive movie or a volume
  * of 0 prepare nothing and queue nothing new.
  *
- * Whatever changes what was prepared (a stop, a new rate,
- * a seek, an edit, the volume reaching 0) drops it, and the sound starts again
- * at the time of the movie.
+ * Whatever changes what was prepared (a stop, a turn of
+ * the direction, a seek, an edit) drops it, and the sound starts again at the
+ * time of the movie; another rate in the same direction only changes the pitch
+ * of what plays and what waits.
  *
  * It offers the sound clock to the movie (GetClock) so that the time base
  * follows the sound: the movie takes the clock of the first track whose handler
@@ -232,6 +261,7 @@ public:
 	QuickTime::ComponentResult preroll(QuickTime::TimeValue movieTime, QuickTime::Fixed rate) override;
 	void timeJumped() override;
 	void setActiveSegment(QuickTime::TimeValue start, QuickTime::TimeValue end) override;
+	void setPlayHints(uint32 hints, uint32 mask) override;
 	void setVolume(int16 volume) override;
 	void setBalance(int16 balance) override;
 	void trackEdited() override;
@@ -282,6 +312,7 @@ private:
 		uint32 offset;                     // The first frame to play, counted in the order of play.
 		uint32 count;
 		QuickTime::Fixed editRate;         // The rate of the edit the samples come from, 16.16.
+		bool deferred;                     // The sound of the next turn of a loop: it waits for the movie to start over.
 	};
 
 	/** Where the walk of the edits is. */
@@ -333,6 +364,11 @@ private:
 	QuickTime::TimeValue _anchor;          // The time of the sound that the timeline of the output starts at.
 	QuickTime::TimeValue _lastEnd;         // The end of the last entry that was given to the output.
 	bool _haveLast;
+	bool _allowLoop;                       // The movie loops without turning around: the sound is prepared across the end.
+	QuickTime::TimeValue _callbackState;   // Where the sound prepared across the end stops, 0 for none.
+	QuickTime::TimeValue _deferredStart;   // The part of the next turn that is queued: from here to _deferredEnd, 0 and 0 for none.
+	QuickTime::TimeValue _deferredEnd;
+	QuickTime::TimeValue _loopShift;       // The time that the turns of the loop that went by add to the times of the output.
 	Common::Array<DecoderSlot> _decoders;
 
 	QuickTime::TimeValue pinnedTime() const;
@@ -341,6 +377,7 @@ private:
 	QuickTime::TimeValue sampleDeltaToMovie(QuickTime::TimeValue delta) const;
 	QuickTime::TimeValue movieDeltaToMedia(QuickTime::TimeValue delta) const;
 	int64 microsOf(QuickTime::TimeValue delta) const;
+	QuickTime::TimeValue ticksOf(int64 micros) const;
 
 	void trackSegment(QuickTime::TimeValue &start, QuickTime::TimeValue &end) const;
 	bool hasPlayableEdit(QuickTime::TimeValue time, QuickTime::TimeValue duration) const;
@@ -357,7 +394,7 @@ private:
 	bool locateSample(QuickTime::TimeValue mediaTime, uint32 &sample, QuickTime::ChunkInfo &chunk) const;
 	bool chunkLayout(uint32 index, QuickTime::ChunkInfo &chunk, SoundLayout &layout) const;
 	QuickTime::TimeValue runEndTime(const QuickTime::ChunkInfo &chunk, uint32 offset, uint32 count) const;
-	void appendEntry(const QuickTime::ChunkInfo &chunk, uint32 offset, uint32 count, QuickTime::TimeValue start, QuickTime::TimeValue end);
+	void appendEntry(const QuickTime::ChunkInfo &chunk, uint32 offset, uint32 count, QuickTime::TimeValue start, QuickTime::TimeValue end, bool deferred);
 
 	void feedOutput(QuickTime::TimeValue now);
 	void giveToOutput(const Entry &entry, uint32 offset, uint32 count, QuickTime::TimeValue start, bool contiguous);

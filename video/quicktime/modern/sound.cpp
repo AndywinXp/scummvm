@@ -26,6 +26,7 @@
 
 #include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/modern/errors.h"
+#include "video/quicktime/modern/movie.h"
 
 namespace QuickTimeModern {
 
@@ -101,7 +102,8 @@ private:
 SoundMediaHandler::SoundMediaHandler(SoundClockComponent *soundClock) : _clock(soundClock), _output(new SoundOutput(soundClock)), _movieScale(0),
 		_mediaScale(0), _volume(0x100), _balance(0), _rateAbs(0), _lastRate(0), _forward(true), _segmentStart(-1), _segmentEnd(0), _boundsStart(0),
 		_boundsEnd(0), _preferredQueue(0), _lookahead(0), _nextBufferStart(0), _nextBufferEnd(0), _taskTime(0), _requested(-1), _schedulingReady(false),
-		_clockTaken(false), _started(false), _anchor(0), _lastEnd(0), _haveLast(false) {
+		_clockTaken(false), _started(false), _anchor(0), _lastEnd(0), _haveLast(false), _allowLoop(false), _callbackState(0), _deferredStart(0),
+		_deferredEnd(0), _loopShift(0) {
 	memset(&_cursor, 0, sizeof(_cursor));
 	_cursor.chunk = -1;
 	_cursor.lastSampleEnd = -1;
@@ -146,6 +148,11 @@ int64 SoundMediaHandler::microsOf(TimeValue delta) const {
 		return 0;
 
 	return (int64)delta * 1000000 * 65536 / ((int64)_movieScale * _rateAbs);
+}
+
+// The movie time that a stretch of the time of the output takes at the rate of play
+TimeValue SoundMediaHandler::ticksOf(int64 micros) const {
+	return (TimeValue)(micros * _rateAbs * _movieScale / ((int64)1000000 * 65536));
 }
 
 // The part of the track that plays
@@ -289,6 +296,10 @@ void SoundMediaHandler::flushAll() {
 	_nextBufferStart = isInitialized() ? host().edits().duration() : 0;
 	_nextBufferEnd = 0;
 	_cursor.editIndex = 0;
+	_callbackState = 0;
+	_deferredStart = 0;
+	_deferredEnd = 0;
+	_loopShift = 0;
 	restartDecoders();
 }
 
@@ -348,6 +359,17 @@ void SoundMediaHandler::setActiveSegment(TimeValue start, TimeValue end) {
 		refreshSegment();
 }
 
+// A loop that does not turn around is prepared across its end
+void SoundMediaHandler::setPlayHints(uint32 hints, uint32 mask) {
+	GenericMediaHandler::setPlayHints(hints, mask);
+
+	const bool allow = (playHints() & kHintLoop) != 0 && (playHints() & kHintPalindrome) == 0;
+	if (_allowLoop && !allow && _deferredEnd != 0)
+		flushAll();
+
+	_allowLoop = allow;
+}
+
 void SoundMediaHandler::trackEdited() {
 	GenericMediaHandler::trackEdited();
 	if (!isInitialized())
@@ -359,13 +381,8 @@ void SoundMediaHandler::trackEdited() {
 }
 
 void SoundMediaHandler::setVolume(int16 volume) {
-	const int16 before = _volume;
 	_volume = volume;
 	_output->setVolume(_volume, _balance);
-
-	// A volume of 0 or less prepares nothing: what was prepared goes
-	if (volume <= 0 && before > 0)
-		flushAll();
 }
 
 void SoundMediaHandler::setBalance(int16 balance) {
@@ -394,8 +411,28 @@ void SoundMediaHandler::timeJumped() {
 	if (!isInitialized())
 		return;
 
+	_callbackState = 0;
+
+	// A loop that starts over goes on with the sound prepared across its end, unless the jump is a seek
+	if (_allowLoop && _forward && _rateAbs && _deferredEnd != 0 && _output->oldFramesLeft() <= (uint)_output->getRate() / 20) {
+		_loopShift = _started ? _loopShift + _segmentEnd - host().timeBase().getStartTime(_movieScale) : 0;
+		_nextBufferStart = _deferredStart;
+		_nextBufferEnd = _deferredEnd;
+		_deferredStart = 0;
+		_deferredEnd = 0;
+		for (uint i = 0; i < _plan.size(); i++)
+			_plan[i].deferred = false;
+
+		if (!_started)
+			feedOutput(playTime(pinnedTime()));
+
+		return;
+	}
+
 	flushAll();
-	if (_rateAbs)
+
+	// 4.1.2 and later start the sound again at the next task
+	if (_rateAbs && !host().capabilities().has(kCapSoundQueueV4))
 		startAtMediaTime(pinnedTime(), _forward ? _rateAbs : -_rateAbs);
 }
 
@@ -415,10 +452,13 @@ ComponentResult SoundMediaHandler::setRate(Fixed rate) {
 	const Fixed rateAbs = rate < 0 ? -rate : rate;
 	const bool forward = rate >= 0;
 
-	// A turn of the direction and a stop drop what is queued. Another rate while the sound plays does the same here, where the
-	// original changes the pitch of the sound that plays: the queue is made again at the time of the movie.
-	if (!(_forward == forward && rateAbs) || (_started && _rateAbs != rateAbs))
+	// A turn of the direction and a stop drop what is queued. Another rate in the same direction changes the pitch of the sound that
+	// plays, and the sound that waits is made for it when it comes due.
+	if (!(_forward == forward && rateAbs)) {
 		flushAll();
+	} else if (_started && _rateAbs != rateAbs) {
+		_anchor += ticksOf(_output->retune(_rateAbs, rateAbs));
+	}
 
 	_forward = forward;
 	recomputeBounds();
@@ -580,7 +620,7 @@ TimeValue SoundMediaHandler::runEndTime(const ChunkInfo &chunk, uint32 offset, u
 	return start;
 }
 
-void SoundMediaHandler::appendEntry(const ChunkInfo &chunk, uint32 offset, uint32 count, TimeValue start, TimeValue end) {
+void SoundMediaHandler::appendEntry(const ChunkInfo &chunk, uint32 offset, uint32 count, TimeValue start, TimeValue end, bool deferred) {
 	Entry entry;
 	entry.start = start;
 	entry.end = end;
@@ -588,7 +628,16 @@ void SoundMediaHandler::appendEntry(const ChunkInfo &chunk, uint32 offset, uint3
 	entry.offset = _forward ? offset : chunk.sampleCount - count - offset;
 	entry.count = count;
 	entry.editRate = _cursor.editRate;
+	entry.deferred = deferred;
 	_plan.push_back(entry);
+
+	if (deferred) {
+		if (_deferredEnd == 0)
+			_deferredStart = start;
+
+		_deferredEnd = end;
+		return;
+	}
 
 	_nextBufferEnd = end;
 	if (_nextBufferStart > start)
@@ -609,16 +658,39 @@ void SoundMediaHandler::scheduleSamples(TimeValue mediaStart, TimeValue duration
 void SoundMediaHandler::scheduleForward(TimeValue mediaStart, TimeValue duration) {
 	TimeValue endTime = mediaStart + duration;
 	bool followsFirstChunk;
+	bool deferred = false;
 	uint32 sampleOffset = 0;
 	uint32 sampleCount = 0;
 	SampleSource &samples = host().samples();
+
+	// What is prepared across the end of a loop goes on from where it stopped, one chunk at a time
+	if (_callbackState) {
+		if (_callbackState >= mediaStart)
+			return;
+
+		mediaStart = _callbackState;
+		deferred = true;
+		endTime = duration + host().timeBase().getStartTime(_movieScale);
+		if (mediaStart >= endTime)
+			return;
+
+		if (endTime > _callbackState)
+			endTime = _callbackState;
+	}
 
 	if (_cursor.editIndex) {
 		followsFirstChunk = true;
 	} else {
 		followsFirstChunk = false;
-		if (_segmentEnd <= mediaStart || _segmentStart - _lookahead > mediaStart)
-			return;
+		if (_segmentEnd <= mediaStart || _segmentStart - _lookahead > mediaStart) {
+			if (!_allowLoop || _segmentEnd > mediaStart)
+				return;
+
+			// Past the end of a loop the sound of its next turn is prepared, from the start of the time base
+			deferred = true;
+			mediaStart = host().timeBase().getStartTime(_movieScale);
+			endTime = mediaStart + 1;
+		}
 
 		int index = 0;
 		TimeValue editStart = 0;
@@ -643,7 +715,11 @@ void SoundMediaHandler::scheduleForward(TimeValue mediaStart, TimeValue duration
 		}
 
 		if (editMedia == -1) {
-			_nextBufferEnd = editStart + editDuration;
+			if (deferred)
+				_callbackState = editStart + editDuration;
+			else
+				_nextBufferEnd = editStart + editDuration;
+
 			_cursor.editIndex = 0;
 			return;
 		}
@@ -732,7 +808,9 @@ void SoundMediaHandler::scheduleForward(TimeValue mediaStart, TimeValue duration
 		if (!_cursor.samplesRemaining)
 			_cursor.editIndex = 0;
 
-		appendEntry(chunk, sampleOffset, sampleCount, mediaStart, mappedEnd);
+		appendEntry(chunk, sampleOffset, sampleCount, mediaStart, mappedEnd, deferred);
+		if (deferred)
+			_callbackState = mappedEnd;
 
 		if (endTime <= mappedEnd)
 			return;
@@ -770,7 +848,13 @@ void SoundMediaHandler::scheduleBackward(TimeValue mediaStart, TimeValue duratio
 		_cursor.editRate = rate;
 		if (editMedia == -1) {
 			_cursor.editIndex = 0;
-			_nextBufferEnd = _segmentEnd - editStart;
+
+			// 3.0 moves the start of the next stretch, later versions its end
+			if (host().capabilities().has(kCapSoundQueueV4))
+				_nextBufferEnd = _segmentEnd - editStart;
+			else
+				_nextBufferStart = _segmentEnd - editStart;
+
 			return;
 		}
 
@@ -834,7 +918,7 @@ void SoundMediaHandler::scheduleBackward(TimeValue mediaStart, TimeValue duratio
 			_cursor.editIndex = 0;
 		}
 
-		appendEntry(chunk, sampleOffset, sampleCount, _segmentEnd - mediaStart, _segmentEnd - mappedEnd);
+		appendEntry(chunk, sampleOffset, sampleCount, _segmentEnd - mediaStart, _segmentEnd - mappedEnd, false);
 
 		if (endTime >= mappedEnd)
 			return;
@@ -882,34 +966,19 @@ bool SoundMediaHandler::buildPiece(const Entry &entry, uint32 offset, uint32 cou
 		decoder->decode(bytes.data() + layout.framesToBytes(offset), frames, pcm);
 	}
 
-	// The rate of the sound at the output: the rate of the edit times the rate of play, applied to the frame rate of the
-	// description. A frame rate that does not fit in 16.16 numbers as a signed value is halved and the rate doubled.
-	int32 rate = (int32)fixedMulDivToInt((uint32)entry.editRate, (uint32)_rateAbs);
-	int32 sourceRate = (int32)layout.rate16;
-	if (sourceRate < 0) {
-		sourceRate = (int32)((uint32)sourceRate >> 1);
-		rate *= 2;
-	}
-
-	// A rate above 2.0 is halved as often as it takes, and the sound channel plays the pitch back up by an octave each time
-	int baseFrequency = 60;
-	while (rate > 0x20000) {
-		rate >>= 1;
-		baseFrequency -= 12;
-		if (baseFrequency < 0)
-			baseFrequency = 0;
-	}
-
-	const uint32 outputRate = fixedMulDivToInt((uint32)rate, (uint32)sourceRate);
-	if (outputRate == 0)
+	// The rate of the sound at the output: the rate of the edit times the rate of play, applied to the frame rate of the description
+	EntryRates rates;
+	if (!entryRates(entry.editRate, _rateAbs, layout.rate16, rates))
 		return false;
 
 	piece.channels = layout.channels;
 	piece.sampleBits = layout.decodedBits();
 	piece.pcm.swap(pcm);
-	piece.rate16 = outputRate;
-	piece.rate = outputRate >> 16;
-	piece.rateMultiplier = (Fixed)(0x10000 << ((60 - baseFrequency) / 12));
+	piece.rate16 = rates.rate16;
+	piece.rate = rates.rate16 >> 16;
+	piece.rateMultiplier = rates.multiplier;
+	piece.editRate = entry.editRate;
+	piece.sourceRate16 = layout.rate16;
 	return true;
 }
 
@@ -919,7 +988,8 @@ void SoundMediaHandler::giveToOutput(const Entry &entry, uint32 offset, uint32 c
 		return;
 
 	piece.contiguous = contiguous;
-	piece.startMicros = contiguous ? 0 : microsOf(start - _anchor);
+	piece.afterLoop = entry.deferred;
+	piece.startMicros = contiguous ? 0 : microsOf(start + _loopShift - _anchor);
 	_output->queue(piece);
 }
 
@@ -927,14 +997,17 @@ void SoundMediaHandler::giveToOutput(const Entry &entry, uint32 offset, uint32 c
 // when that time is past (the movie started a few ticks ago) the frames of the time that went by are cut from its start.
 void SoundMediaHandler::feedOutput(TimeValue now) {
 	if (!_started) {
-		// What is over is not played
-		while (!_plan.empty() && _plan[0].end <= now && _plan[0].start != now)
+		// What is over is not played, and the next turn of a loop waits for the movie to start over
+		while (!_plan.empty() && !_plan[0].deferred && _plan[0].end <= now && _plan[0].start != now)
 			_plan.remove_at(0);
 
 		if (_plan.empty()) {
 			_nextBufferStart = _segmentEnd;
 			return;
 		}
+
+		if (_plan[0].deferred)
+			return;
 
 		const Entry head = _plan[0];
 		_plan.remove_at(0);
@@ -965,7 +1038,8 @@ void SoundMediaHandler::feedOutput(TimeValue now) {
 
 	for (uint i = 0; i < _plan.size(); i++) {
 		const Entry &entry = _plan[i];
-		const bool contiguous = _haveLast && entry.start == _lastEnd;
+		// The next turn of a loop goes on from the end of the sound that plays
+		const bool contiguous = _haveLast && (entry.start == _lastEnd || entry.deferred);
 		giveToOutput(entry, entry.offset, entry.count, entry.start, contiguous);
 		_haveLast = true;
 		_lastEnd = entry.end;
