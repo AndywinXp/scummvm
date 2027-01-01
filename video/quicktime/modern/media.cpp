@@ -76,11 +76,15 @@ bool keepsWordsOf15Bits(OSType format) {
 Graphics::PixelFormat feedFormat(const Compositor &compositor, const SampleDescription *description, bool keyFramesOnly) {
 	Graphics::PixelFormat format = compositor.display().frameFormat();
 
-	// A display of 256 colours gets the words of the pictures of 16 bits as they are, and the
-	// indices of the others
+	// A display of 256 colours gets the words of the pictures of 16 bits as they are, the words that
+	// the codecs that keep them in words give, and the indices of the others
 	if (compositor.display().isIndexed()) {
-		if (description && description->kind == kMediaVideo && description->video.depth == 16)
-			pixelFormatOfTag(kPixel16LE555, format);
+		if (description && description->kind == kMediaVideo) {
+			const uint16 depth = description->video.depth;
+			const bool indexedWords = description->format == MKTAG('s', 'm', 'c', ' ') || description->format == MKTAG('f', 'l', 'i', 'c');
+			if (depth == 16 || (!keyFramesOnly && keepsWordsOf15Bits(description->format) && (depth > 8 || indexedWords)))
+				pixelFormatOfTag(kPixel16LE555, format);
+		}
 
 		return format;
 	}

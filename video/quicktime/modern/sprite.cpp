@@ -292,17 +292,28 @@ bool SpriteMediaHandler::createWorld() {
 
 	_builtWith = host().displayMatrix();
 	// the picture is in 32 bits with alpha when the track asks for 32 bits, or does not say and
-	// draws with a mode that has alpha
+	// draws with a mode that has alpha: a track that asks for 32 bits has pixels of 32 bits unless the display has them already; one that asks for 16 bits has
+	// words of 16 bits on a display of fewer
 	bool wide = false;
+	bool highColor = false;
 	if (host().version() >= kVersion5_02) {
 		const uint16 mode = host().graphicsMode().mode;
 		const bool alphaMode = mode == kModeStraightAlpha || mode == kModePreWhiteAlpha || mode == kModePreBlackAlpha || mode == kModeStraightAlphaBlend ||
 			mode == kModeColorAlpha;
-		wide = _properties.offscreenDepth == 32 || (!_properties.offscreenDepth && alphaMode);
+		const uint depth = host().compositor().display().depth;
+		wide = (_properties.offscreenDepth == 32 && depth != 24 && depth != 32) || (!_properties.offscreenDepth && alphaMode);
+		highColor = _properties.offscreenDepth == 16 && depth < 16;
 	}
 
+	// a track that asks for a depth of its own on a display of fewer than 8 bits has a picture of the depth of the display; 5.02 gives
+	// the depths of 8, 16 and 32 bits a format of their own
+	const bool deepDepth = host().version() >= kVersion5_02 && (_properties.offscreenDepth == 8 || _properties.offscreenDepth == 16 || _properties.offscreenDepth == 32);
+	const bool atDisplayDepth = _properties.offscreenDepth != 0 && host().compositor().display().depth < 8 && !deepDepth;
+
+	const bool displayColors = _properties.offscreenDepth == 8 && deepDepth && host().compositor().display().depth < 8;
+
 	_world.reset(new SpriteWorld(host().compositor(), host().icm(), bounds.width(), bounds.height(), _properties.backgroundColor, hasBackgroundSprites(),
-		wide));
+		wide, highColor, atDisplayDepth, displayColors));
 	_world->setHitRules(host().version() >= kVersion4_12, host().version() >= kVersion4_12);
 	_world->setInvisible(!_properties.visible);
 	return true;
@@ -1067,7 +1078,13 @@ ComponentResult SpriteMediaHandler::idle(TimeValue mediaTime, uint32 flags, Laye
 		// A track that has a layer of its own is drawn plain into it; the layer is put into the
 		// movie with the mode and the clip of the track
 		const bool ownLayer = target && target != host().compositor().composite();
-		_world->compose(worldMatrix(), ownLayer ? nullptr : host().displayClip(), ownLayer ? GraphicsMode() : host().graphicsMode(), target);
+		const GraphicsMode mode = ownLayer ? GraphicsMode() : host().graphicsMode();
+		if (_world->drawsFirstPictureAgain(worldMatrix(), mode)) {
+			_world->invalidate();
+			_world->render();
+		}
+
+		_world->compose(worldMatrix(), ownLayer ? nullptr : host().displayClip(), mode, target);
 		result |= kResultDrew;
 	}
 

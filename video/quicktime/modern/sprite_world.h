@@ -203,9 +203,13 @@ public:
 	 *                     so it keeps a picture for them.
 	 * @param widePicture  The picture is of 32 bits with an alpha channel, not in the
 	 *                     pixel format of the display.
+	 * @param highColorPicture  The picture is of 16 bits (5-5-5 words) on a display of fewer.
+	 * @param atDisplayDepth  The track asks for a depth of its own on a display of fewer than 8 bits: the picture
+	 *                     has the depth and the colours of the display, and the copy of it to the display draws nothing.
+	 * @param displayColors  The picture is of indexes of 8 bits into the colours of a display of fewer than 8 bits.
 	 */
 	SpriteWorld(Compositor &compositor, ImageCodecManager &icm, int width, int height, const uint16 *background, bool hasBackgroundSprites,
-		bool widePicture = false);
+		bool widePicture = false, bool highColorPicture = false, bool atDisplayDepth = false, bool displayColors = false);
 	~SpriteWorld();
 
 	int width() const { return _width; }
@@ -261,9 +265,25 @@ public:
 	bool render();
 
 	/**
+	 * Whether the first picture that the world gives the movie has to be drawn twice.
+	 *
+	 * A world whose picture goes through a buffer on its way to the movie (see compose()) is not copied the
+	 * first time it is asked to: the sprites are drawn once more and the copy follows. The answer is yes once.
+	 *
+	 * @param matrix  From the picture of the world to the destination.
+	 * @param mode    The graphics mode of the track.
+	 */
+	bool drawsFirstPictureAgain(const QuickTime::Matrix &matrix, const GraphicsMode &mode);
+
+	/**
 	 * Put the cells that were drawn into a picture of the movie, and forget that they
 	 * were dirty. The picture goes through the matrix and the clip and is drawn
 	 * with the mode of the track.
+	 *
+	 * The cells that changed are copied, except when the picture goes through a buffer: the pixels of the picture
+	 * are not in the format of the display, or the track draws them with a mode other than copy or through a matrix
+	 * that scales or turns. The buffer holds the picture and the sprites that changed are drawn into it, but
+	 * everything that is in it goes to the movie each time.
 	 *
 	 * @param matrix       From the picture of the world to the destination.
 	 * @param clip         The part of the destination that may change, 0 for all.
@@ -332,8 +352,15 @@ private:
 	bool _hitNeedsCodec;
 	bool _hitTrueColor;
 	bool _plain32;                      // The picture of 32 bits is not in the order of the display: a display that is not of 32 bits has none.
-	bool _indexed;                      // The picture is of indexes into the palette of the display.
+	bool _indexed;                      // The picture is of indexes into a palette.
+	bool _systemColors;                 // The palette is the one of 256 colours of the system, because the display has fewer than 8 bits.
+	bool _copiesNothing;                // The picture has the depth of a display of fewer than 8 bits, which the copy to the display leaves as it is.
+	bool _pictureCopied;                // The picture was copied to the movie once.
+	byte _systemPalette[256 * 3];
+	uint _worldColors;                  // The colours of the palette of the picture.
+	uint _worldDepth;                   // The bits of the indexes of the picture.
 
+	bool goesThroughBuffer(const QuickTime::Matrix &matrix, const GraphicsMode &mode) const;
 	void markDirty(const Sprite *sprite);
 	void rebuildOrder();
 	bool openSequence(Sprite *sprite);

@@ -98,8 +98,30 @@ public:
 		_alpha = !_indexed && _bytes == 4 && _format.aBits() != 0;
 		_direct565 = !_indexed && _bytes == 2 && _format.gBits() == 6;
 
-		if (_indexed)
+		if (_indexed) {
+			// The entries that the colour table leaves out of the range of the pixels are greys that rise towards the first
+			// of them, handed out from the last entry down
+			const uint entries = source.depth <= 8 ? 1u << source.depth : 256;
+			memset(_rampGray, 0, sizeof(_rampGray));
+
+			if (_paletteSize < entries) {
+				const int unfilled = (int)entries - (int)_paletteSize - 1;
+				uint32 gray = 0x8000;
+				const uint32 step = unfilled <= 0 ? 8 : 0xFFFF0000u / (uint32)unfilled;
+				uint cursor = entries;
+
+				for (int remaining = unfilled; remaining >= 0; remaining--) {
+					do {
+						cursor--;
+					} while (cursor < _paletteSize);
+
+					_rampGray[cursor] = (byte)(gray >> 24);
+					gray += step;
+				}
+			}
+
 			return;
+		}
 
 		// The channels of a pixel through tables that the format itself fills in
 		for (int i = 0; i < 4; i++)
@@ -123,13 +145,18 @@ public:
 
 	// The entry of the colour table that an indexed pixel holds.
 	uint index(int x, int y) const {
-		const uint entry = *(const byte *)_surface.getBasePtr(x, y);
-		return entry >= _paletteSize ? 0 : entry;
+		return *(const byte *)_surface.getBasePtr(x, y);
 	}
 
 	Color colorOf(uint index) const {
 		Color c;
 		c.alpha = 255;
+
+		if (index >= _paletteSize) {
+			c.red = c.green = c.blue = _rampGray[index];
+			return c;
+		}
+
 		c.red = _palette[index * 3];
 		c.green = _palette[index * 3 + 1];
 		c.blue = _palette[index * 3 + 2];
@@ -165,6 +192,7 @@ private:
 	uint _bytes;
 	bool _alpha;
 	bool _direct565;
+	byte _rampGray[256];
 	PixelChannel _channel[4];
 };
 
@@ -2202,8 +2230,13 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 	const bool blendedThroughBuffer = number == kModeStraightAlphaBlend && plane.isIndexed() && !plane.hasAlphaChannel() && !lowDepth && version < kVersion5_02;
 	// CopyBits takes the entry of a colour of a copy without the dither flag from the inverse table of the device, the converters from the first entry of its cell
 	const bool byQuickDraw = options.path == kPathCopyBits && copy;
+	// An alpha mode that draws a picture of 16 bits, which has no alpha channel, is made a copy with the dither
+	const bool alphaModeOfWords = family == kFamilyAlpha && !plane.hasAlphaChannel() && plane.isDirect16();
+	// 5.0.2 draws that picture on a display of fewer than 8 bits in a picture of 8 bits with the colours of a device of 256, and that picture is
+	// then copied to the display with the dither of CopyBits
+	const bool throughPicture8 = alphaModeOfWords && lowDepth && version >= kVersion5_02;
 	bool dither = ditherTransparent || (copy && (mode.mode & kModeDitherCopy) != 0 && (lowDepth || plane.isWideDirect() || plane.isDirect16())) ||
-		(family == kFamilyAlpha && plane.hasAlphaChannel()) || blendedThroughBuffer;
+		(family == kFamilyAlpha && plane.hasAlphaChannel()) || blendedThroughBuffer || alphaModeOfWords;
 	uint pixelMask = (1u << target.depth) - 1;
 	int width = area.width();
 	int wholeGroups = width & ~3;
@@ -2462,7 +2495,16 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 			} else if (diffused8) {
 				index = ditherer.pixel(column, c);
 			} else if (lowDepth) {
-				if (dither)
+				if (throughPicture8) {
+					const byte entry = ditheredEntry(device8, plane, countsRows, dithersDown, mapsPixels, c, x - converterArea.left, y - converterArea.top, converterArea.width(),
+						converterArea.height(), wholeGroups, false, options.maskedDither, false);
+					Color shown;
+					shown.alpha = 255;
+					shown.red = device8.palette()[entry * 3];
+					shown.green = device8.palette()[entry * 3 + 1];
+					shown.blue = device8.palette()[entry * 3 + 2];
+					index = ditherer.pixel(column, shown);
+				} else if (dither)
 					index = ditherer.pixel(column, c);
 				else if (paletteSource)
 					index = device.quantizeEntry(r, g, b);
@@ -3015,8 +3057,10 @@ void transferWarp(const TransferSource &source, const Common::Rect &sourceRect, 
 	bool flipped = matrix.m[0][0] < 0 || matrix.m[1][1] < 0;
 	const bool stretched = type <= kMatrixScaleTranslate && !flipped;
 
-	// a picture of fewer than 8 bits has no converter of the image compression manager that scales: CopyBits stretches it
-	const bool stretchedByCopyBits = stretched && type != kMatrixIdentity && type != kMatrixTranslate && source.isIndexed() && source.depth < 8;
+	// a picture of fewer than 8 bits has no converter of the image compression manager that scales, and neither has any picture
+	// for a device of fewer than 8 bits: CopyBits stretches it
+	const bool stretchedByCopyBits = stretched && type != kMatrixIdentity && type != kMatrixTranslate && source.isIndexed() &&
+		(source.depth < 8 || (target.isIndexed() && target.depth < 8));
 	if (options.path == kPathImageCodec && !stretchedByCopyBits) {
 		// the converters of 8 bit pictures are the ones of 3.0 in every release
 		const bool mixesFour = version >= kVersion4_12 && !source.isIndexed();

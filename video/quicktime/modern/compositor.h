@@ -162,6 +162,11 @@ public:
 	void setPalette(const byte *rgb, uint colors, uint32 seed);
 
 	/**
+	 * The number of entries that the colour table has: the pixels may hold more indexes than that.
+	 */
+	uint paletteColors() const { return _colors; }
+
+	/**
 	 * The seed of the palette; a changed seed makes the converters start over.
 	 */
 	uint32 paletteSeed() const { return _seed; }
@@ -178,6 +183,7 @@ private:
 	Common::Rect _bounds;
 	Graphics::ManagedSurface _surface;
 	byte _palette[256 * 3];
+	uint _colors;
 	uint32 _seed;
 	bool _displayOrder;
 };

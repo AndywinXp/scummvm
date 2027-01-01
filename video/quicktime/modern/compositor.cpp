@@ -33,7 +33,7 @@ namespace QuickTimeModern {
 
 using namespace QuickTime;
 
-Layer::Layer(const Common::Rect &bounds, const Graphics::PixelFormat &format) : _bounds(bounds), _seed(0), _displayOrder(false) {
+Layer::Layer(const Common::Rect &bounds, const Graphics::PixelFormat &format) : _bounds(bounds), _colors(256), _seed(0), _displayOrder(false) {
 	if (!bounds.isEmpty())
 		_surface.create(bounds.width(), bounds.height(), format);
 
@@ -41,7 +41,8 @@ Layer::Layer(const Common::Rect &bounds, const Graphics::PixelFormat &format) : 
 }
 
 void Layer::setPalette(const byte *rgb, uint colors, uint32 seed) {
-	memcpy(_palette, rgb, MIN<uint>(colors, 256) * 3);
+	_colors = MIN<uint>(colors, 256);
+	memcpy(_palette, rgb, _colors * 3);
 	_seed = seed;
 }
 
@@ -234,12 +235,18 @@ void Compositor::drawThrough(const Layer &source, const Common::Rect &sourceRect
 	}
 
 	const Graphics::Surface &sourcePixels = source.surface().rawSurface();
-	TransferSource from = sourcePixels.format.bytesPerPixel == 1 ? TransferSource(sourcePixels, 8, source.palette(), 256) : TransferSource(sourcePixels);
+	TransferSource from = sourcePixels.format.bytesPerPixel == 1 ? TransferSource(sourcePixels, 8, source.palette(), source.paletteColors()) : TransferSource(sourcePixels);
 	TransferTarget to(*out.surfacePtr());
 
-	if (out.format.bytesPerPixel == 1)
-		to = TransferTarget(*out.surfacePtr(), destination ? 8 : _display.depth, destination ? destination->palette() : _palette,
-			destination ? 256 : _display.paletteSize());
+	if (out.format.bytesPerPixel == 1) {
+		// A layer of an indexed display holds the indices of the display, in its depth and with its palette; the layer of an indexed
+		// track on a display of full colour holds the indices of the track
+		if (destination && !_display.isIndexed())
+			to = TransferTarget(*out.surfacePtr(), 8, destination->palette(), 256);
+		else
+			to = TransferTarget(*out.surfacePtr(), _display.depth, destination && destination != _composite ? destination->palette() : _palette,
+				_display.paletteSize());
+	}
 
 	// The matte of a track is dithered where the clip lets the picture through and the picture is
 	// copied through the bits of it
@@ -287,7 +294,7 @@ void Compositor::flushComposite(const Region &mask) {
 	local.offset(-_box.left, -_box.top);
 
 	const Graphics::Surface &compositePixels = _composite->surface().rawSurface();
-	TransferSource from = compositePixels.format.bytesPerPixel == 1 ? TransferSource(compositePixels, 8, _composite->palette(), 256) :
+	TransferSource from = compositePixels.format.bytesPerPixel == 1 ? TransferSource(compositePixels, 8, _composite->palette(), _composite->paletteColors()) :
 		TransferSource(compositePixels);
 	TransferTarget to(*_surface.surfacePtr());
 

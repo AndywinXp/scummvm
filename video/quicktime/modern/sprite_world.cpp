@@ -25,6 +25,7 @@
 
 #include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/modern/effects.h"
+#include "video/quicktime/modern/indexed_tables.h"
 #include "video/quicktime/modern/transfer.h"
 
 namespace QuickTimeModern {
@@ -202,25 +203,37 @@ Sprite::Sprite() : _visible(false), _background(false), _imageChanged(true), _tr
 }
 
 SpriteWorld::SpriteWorld(Compositor &compositor, ImageCodecManager &icm, int width, int height, const uint16 *background, bool hasBackgroundSprites,
-		bool widePicture)
+		bool widePicture, bool highColorPicture, bool atDisplayDepth, bool displayColors)
 		: _compositor(compositor), _icm(icm), _width(width), _height(height), _picture(nullptr), _backgroundPicture(nullptr), _orderValid(false),
 		  _dirty(false), _invisible(false), _hitNeedsCodec(false), _hitTrueColor(true),
-		  _plain32(widePicture && compositor.display().depth != 32), _indexed(compositor.display().isIndexed() && !widePicture) {
+		  _plain32(widePicture && compositor.display().depth != 32), _indexed(compositor.display().isIndexed() && !widePicture && !highColorPicture),
+		  _systemColors(_indexed && compositor.display().depth < 8 && !atDisplayDepth && !displayColors), _copiesNothing(_indexed && atDisplayDepth),
+		  _pictureCopied(false), _worldColors(0), _worldDepth(0) {
+	// A display of fewer than 8 bits has the pictures of its sprites in indexes of 8 bits into the palette of 256 colours of the system
+	if (_systemColors)
+		memcpy(_systemPalette, defaultIndexedPalette(8), sizeof(_systemPalette));
+
+	_worldColors = _systemColors ? 256 : compositor.display().paletteSize();
+	_worldDepth = _systemColors || (_indexed && displayColors) ? 8 : compositor.display().depth;
+
 	_background[0] = background[0];
 	_background[1] = background[1];
 	_background[2] = background[2];
 
 	const Common::Rect bounds(MAX(width, 0), MAX(height, 0));
-	const Graphics::PixelFormat format = widePicture ? DisplayModel::truecolor32().frameFormat() : compositor.display().frameFormat();
+	// a display of 24 bits has the pictures of its sprites in pixels of 32 bits
+	const bool pixels32 = widePicture || compositor.display().depth == 24;
+	const Graphics::PixelFormat format = pixels32 ? DisplayModel::truecolor32().frameFormat() :
+		highColorPicture ? DisplayModel::forDepth(15).frameFormat() : compositor.display().frameFormat();
 	_picture = compositor.newLayer(bounds, format);
 	_picture->setDisplayOrder(!widePicture);
 	if (_indexed)
-		_picture->setPalette(compositor.palette(), 256, 0);
+		_picture->setPalette(_systemColors ? _systemPalette : compositor.palette(), _worldColors, 0);
 
 	if (hasBackgroundSprites) {
 		_backgroundPicture = compositor.newLayer(bounds, format);
 		if (_indexed)
-			_backgroundPicture->setPalette(compositor.palette(), 256, 0);
+			_backgroundPicture->setPalette(_systemColors ? _systemPalette : compositor.palette(), _worldColors, 0);
 
 		paintBackground(_backgroundPicture, bounds);
 	}
@@ -247,8 +260,8 @@ IcmDestination SpriteWorld::destinationOf(Layer *layer) const {
 
 	if (_indexed) {
 		destination.palette = layer->palette();
-		destination.paletteSize = _compositor.display().paletteSize();
-		destination.depth = _compositor.display().depth;
+		destination.paletteSize = _worldColors;
+		destination.depth = _worldDepth;
 	}
 
 	return destination;
@@ -263,7 +276,7 @@ void SpriteWorld::paintBackground(Layer *layer, const Common::Rect &area) {
 	const Graphics::PixelFormat &format = layer->surface().format;
 	uint32 color;
 	if (format.bytesPerPixel == 1)
-		color = nearestIndex(layer->palette(), _compositor.display().paletteSize(), _background);
+		color = nearestIndex(layer->palette(), _worldColors, _background);
 	else
 		color = format.RGBToColor((byte)(_background[0] >> 8), (byte)(_background[1] >> 8), (byte)(_background[2] >> 8));
 
@@ -570,19 +583,79 @@ bool SpriteWorld::render() {
 	return true;
 }
 
-void SpriteWorld::compose(const Matrix &matrix, const Region *clip, const GraphicsMode &mode, Layer *destination) {
+bool SpriteWorld::goesThroughBuffer(const Matrix &matrix, const GraphicsMode &mode) const {
+	const int displayDepth = _compositor.display().depth;
+	bool inDisplayFormat;
+	if (_indexed)
+		inDisplayFormat = _worldDepth == (uint)displayDepth;
+	else if (_plain32)
+		inDisplayFormat = false;
+	else
+		inDisplayFormat = _picture->surface().format.bytesPerPixel != 2 || displayDepth == 15 || displayDepth == 16;
+
+	return !inDisplayFormat || !mode.isCopy() || matrixType(matrix) >= kMatrixScale;
+}
+
+bool SpriteWorld::drawsFirstPictureAgain(const Matrix &matrix, const GraphicsMode &mode) {
+	if (_pictureCopied)
+		return false;
+
+	_pictureCopied = true;
+	return goesThroughBuffer(matrix, mode);
+}
+
+void SpriteWorld::compose(const Matrix &matrix, const Region *clip, const GraphicsMode &trackMode, Layer *destination) {
+	// A picture of indexes that is drawn with a mode that mixes by alpha has no alpha channel to mix with: it is
+	// copied with the dither
+	GraphicsMode mode = trackMode;
+	const uint16 number = mode.mode & ~kModeDitherCopy;
+	if (_indexed && (number == kModeStraightAlpha || number == kModePreWhiteAlpha || number == kModePreBlackAlpha || number == kModeStraightAlphaBlend)) {
+		// QuickDraw draws it with the straight alpha blend through a picture of 32 bits in the releases before 5.0.2 on a display of 256 colours:
+		// the colours of the indexes go back to the display with the dither of the colours of 32 bits
+		const bool throughBuffer = number == kModeStraightAlphaBlend && _icm.version() < kVersion5_02 && _compositor.display().depth == 8;
+		if (!throughBuffer)
+			mode.mode = kModeDitherCopy;
+	}
+
+	const bool wholePicture = goesThroughBuffer(matrix, trackMode);
 	Common::Array<Common::Rect> cells;
 	_map.rectangles(cells);
 
-	if (!cells.empty()) {
+	if (!cells.empty() && _copiesNothing && !destination) {
+		Common::Rect bounds(_width, _height);
+		transformRect(matrix, bounds);
+		Region area(bounds);
+		if (clip)
+			area.intersectWith(*clip);
+
+		_compositor.erase(area, true);
+	}
+
+	if (!cells.empty() && !_copiesNothing) {
 		if (matrixType(matrix) <= kMatrixTranslate) {
-			for (uint i = 0; i < cells.size(); i++)
-				_compositor.drawImage(*_picture, cells[i], matrix, clip, nullptr, mode, destination);
+			// The whole picture is drawn through the cells that changed, so the rows of a dither start at the top of the picture;
+			// a picture that goes through a buffer is drawn whole
+			Region changed;
+			if (wholePicture) {
+				changed.unionRect(Common::Rect(_width, _height));
+			} else {
+				for (uint i = 0; i < cells.size(); i++)
+					changed.unionRect(cells[i]);
+			}
+
+			changed.offset((int)(matrix.m[2][0] >> 16), (int)(matrix.m[2][1] >> 16));
+			if (clip)
+				changed.intersectWith(*clip);
+
+			_compositor.drawImage(*_picture, Common::Rect(_width, _height), matrix, &changed, nullptr, mode, destination);
 		} else {
 			// A matrix that scales or turns draws the cells together, so that the cells do not show
 			Common::Rect all = cells[0];
 			for (uint i = 1; i < cells.size(); i++)
 				all.extend(cells[i]);
+
+			if (wholePicture)
+				all = Common::Rect(_width, _height);
 
 			_compositor.drawImage(*_picture, all, matrix, clip, nullptr, mode, destination);
 		}

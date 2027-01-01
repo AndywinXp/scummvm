@@ -133,24 +133,15 @@ void buildInverseTable(const byte *rgb, uint colors, bool skipsBit6, byte *inver
 		inverse[i] = (byte)(cells[i] < 0 ? 0 : cells[i]);
 }
 
-// The nearest entry to the centre of every cell
-void buildGrayInverse(const byte *rgb, uint colors, byte *inverse) {
-	for (uint cell = 0; cell < 4096; cell++) {
-		int r = (int)(cell >> 8) * 16 + 8, g = (int)((cell >> 4) & 15) * 16 + 8, b = (int)(cell & 15) * 16 + 8;
-		uint best = 0;
-		int bestDistance = 0x7FFFFFFF;
-
-		for (uint i = 0; i < colors; i++) {
-			int dr = r - rgb[i * 3], dg = g - rgb[i * 3 + 1], db = b - rgb[i * 3 + 2];
-			int distance = dr * dr + dg * dg + db * db;
-
-			if (distance < bestDistance) {
-				bestDistance = distance;
-				best = i;
-			}
+// The entry that stands for every cell of the inverse table of a grey colour table: the cell takes the
+// entry of the grey that its channels give, weighted as the luminance of a colour is (5 for red, 9 for
+// green and 2 for blue, the channels counted in cells).
+void buildGrayInverse(const byte *grayLinks, byte *inverse) {
+	for (uint red = 0; red < 16; red++) {
+		for (uint green = 0; green < 16; green++) {
+			for (uint blue = 0; blue < 16; blue++)
+				inverse[(red << 8) | (green << 4) | blue] = grayLinks[5 * red + 9 * green + 2 * blue];
 		}
-
-		inverse[cell] = (byte)best;
 	}
 }
 
@@ -322,7 +313,7 @@ void IndexedDevice::setPalette(uint depth, const byte *rgb, uint colors) {
 		byte scratch[4096];
 		buildInverseTable(_palette, _colors, _version < QuickTime::kVersion4_12, scratch, _links, _collisions);
 	} else if (_gray) {
-		buildGrayInverse(_palette, _colors, _inverse.data());
+		buildGrayInverse(_grayLinks, _inverse.data());
 	} else {
 		buildInverseTable(_palette, _colors, _version < QuickTime::kVersion4_12, _inverse.data(), _links, _collisions);
 	}
