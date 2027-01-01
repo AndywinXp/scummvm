@@ -35,7 +35,13 @@ namespace QuickTimeLegacy {
  */
 class VideoDescription {
 public:
-	VideoDescription(QuickTime::ComponentManager &manager, const QuickTime::SampleDescription &entry);
+	/**
+	 * @param movieTable  The colour table of the movie ('ctab') for the releases that use it, or 0. It
+	 *                    is the table of the images of the grey depths and of the colour depths whose
+	 *                    description names one of the standard tables; a description that carries a
+	 *                    table of its own keeps it.
+	 */
+	VideoDescription(QuickTime::ComponentManager &manager, const QuickTime::SampleDescription &entry, const QuickTime::ColorTable *movieTable);
 	~VideoDescription();
 
 	/**

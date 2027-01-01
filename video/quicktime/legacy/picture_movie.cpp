@@ -270,4 +270,35 @@ Picture *LegacyMovie::posterPicture(int32 &error) {
 	return moviePicture(_info ? _info->posterTime : 0, error);
 }
 
+// The pixels of a picture in the display of the movie, as the picture draws them into a window of its own size
+static Graphics::Surface *drawnPicture(const Picture &picture, const QuickTime::DisplayModel &display, int32 &error) {
+	PictureInfo info;
+	error = picture.info(info);
+	if (error != 0)
+		return nullptr;
+
+	Graphics::Surface *surface = new Graphics::Surface();
+	surface->create(info.width, info.height, display.frameFormat());
+	memset(surface->getPixels(), 0, (size_t)surface->pitch * surface->h);
+
+	error = picture.draw(*surface, display, PictureRect(0, 0, info.width, info.height));
+	if (error != 0) {
+		surface->free();
+		delete surface;
+		return nullptr;
+	}
+
+	return surface;
+}
+
+Graphics::Surface *LegacyMovie::pictureAt(TimeValue time, int32 &error) {
+	Common::ScopedPtr<Picture> picture(moviePicture(time, error));
+	return picture ? drawnPicture(*picture, options().display, error) : nullptr;
+}
+
+Graphics::Surface *LegacyMovie::posterImage(int32 &error) {
+	Common::ScopedPtr<Picture> picture(posterPicture(error));
+	return picture ? drawnPicture(*picture, options().display, error) : nullptr;
+}
+
 } // End of namespace QuickTimeLegacy

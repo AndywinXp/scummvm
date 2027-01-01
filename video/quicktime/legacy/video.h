@@ -137,6 +137,17 @@ public:
 	 */
 	int32 pictureNode(PictureHost &host, TimeValue time, PictureNode &node);
 
+	/**
+	 * GetMediaSample and GetMediaSampleInfo: the sample that the track shows at a media time, with
+	 * what the toolbox says of it. A stretch of the track that shows nothing answers a sample of one
+	 * byte that holds a zero, with no description and no place in the file.
+	 *
+	 * @param mediaTime  In the time scale of the media
+	 * @param withData   Read the bytes too
+	 * @return kNoErr, or the error that the call records
+	 */
+	ComponentResult mediaSample(TimeValue mediaTime, bool withData, QuickTime::MediaSample &out);
+
 protected:
 	enum OutputPath {
 		kPathNone,  // the decoder is not set up

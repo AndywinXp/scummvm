@@ -49,7 +49,8 @@ enum MediaKind {
 	kMediaSprite,   // 'sprt'
 	kMediaMusic,    // 'musi'
 	kMediaMpeg,     // 'MPEG'
-	kMediaTimecode  // 'tmcd'
+	kMediaTimecode, // 'tmcd'
+	kMediaMovie     // 'moov': a track whose samples name movies that play in it
 };
 
 MediaKind mediaKindOf(OSType handlerSubType);

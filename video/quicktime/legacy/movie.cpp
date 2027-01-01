@@ -816,6 +816,95 @@ int32 LegacyMovie::setSelection(TimeValue start, TimeValue duration) {
 	return QuickTime::kNoErr;
 }
 
+bool LegacyMovie::containsPoint(const Common::Point &where) const {
+	return _output.box().contains(where.x, where.y);
+}
+
+// The loader takes an hour off the times of the header and moves them to the epoch of the releases
+uint32 LegacyMovie::getCreationTime() const {
+	return _info ? _info->creationTime - 3600u + 126230400u : 0;
+}
+
+uint32 LegacyMovie::getModificationTime() const {
+	return _info ? _info->modificationTime - 3600u + 126230400u : 0;
+}
+
+void LegacyMovie::getActiveSegment(TimeValue &start, TimeValue &duration) const {
+	// A movie that is active as a whole writes the start only
+	if (_time.entireMovieActive()) {
+		start = -1;
+		return;
+	}
+
+	start = _time.activeStart();
+	duration = _time.activeEnd() - _time.activeStart();
+}
+
+QuickTime::UserDataView LegacyMovie::userData() const {
+	return _info ? QuickTime::UserDataView(&_info->userData, version()) : QuickTime::UserDataView();
+}
+
+QuickTime::Track *LegacyMovie::trackOfType(int32 index, OSType type, uint32 flags) {
+	enum {
+		kByMediaType = 1,
+		kByCharacteristic = 2,
+		kEnabledOnly = 4
+	};
+
+	// The releases from 2.01 have the call
+	if (version() < QuickTime::kVersion2_01)
+		return nullptr;
+
+	// Only the choice by the type of the media, a type that is a sound has a list of tracks and the others one track
+	const uint8 selection = (uint8)flags;
+	if (!((selection & kByMediaType) && !(selection & kByCharacteristic) && index >= 1 && (type == MKTAG('s', 'o', 'u', 'n') || index <= 1))) {
+		setError(kParamErr);
+		return nullptr;
+	}
+
+	PlayerKind kind;
+	if (type == MKTAG('v', 'i', 'd', 'e'))
+		kind = kPlayerVideo;
+	else if (type == MKTAG('m', 'p', 'e', 'g'))
+		kind = kPlayerMpeg;
+	else if (type == MKTAG('m', 'u', 's', 'i'))
+		kind = kPlayerMusic;
+	else if (type == MKTAG('s', 'o', 'u', 'n'))
+		kind = kPlayerSound;
+	else if (type == MKTAG('s', 'p', 'r', 't'))
+		kind = kPlayerSprite;
+	else if (type == MKTAG('t', 'e', 'x', 't'))
+		kind = kPlayerText;
+	else
+		return nullptr;
+
+	int32 remaining = index;
+	for (uint i = 0; i < _tracks.size(); i++) {
+		LegacyTrack *track = _tracks[i];
+		if (track->kind() != kind)
+			continue;
+
+		if (kind == kPlayerSound) {
+			if ((selection & kEnabledOnly) && !track->enabled())
+				continue;
+
+			if (remaining == 1)
+				return track;
+
+			remaining--;
+			continue;
+		}
+
+		// A track of a visual kind that is not enabled is not one to ask for
+		if ((selection & kEnabledOnly) && kind != kPlayerMusic && !track->enabled())
+			return nullptr;
+
+		return track;
+	}
+
+	return nullptr;
+}
+
 int32 LegacyMovie::status() const {
 	PlayerList asked = players(kOpStatus);
 

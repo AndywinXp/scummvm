@@ -28,7 +28,7 @@ ModernCapabilities ModernCapabilities::forVersion(QuickTime::Version version) {
 	capabilities._version = version;
 
 	if (version >= QuickTime::kVersion4_12)
-		capabilities._bits |= kCapAsyncVideoQueue | kCapSoundQueueV4 | kCapWiredActions | kCapAviImport | kCapIndeo3Codec;
+		capabilities._bits |= kCapAsyncVideoQueue | kCapSoundQueueV4 | kCapWiredActions | kCapAviImport | kCapIndeo3Codec | kCapMovieMedia;
 
 	if (version >= QuickTime::kVersion5_02)
 		capabilities._bits |= kCapOffsetTimeBases | kCapUserPreferredCodecs | kCapMpegMedia | kCapSvq3Codec | kCapCubicVr;

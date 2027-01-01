@@ -314,9 +314,11 @@ public:
 			movie.stop();
 			TS_ASSERT(movie.isActive());
 			TS_ASSERT_EQUALS(movie.rate(), 0);
-			// the movie of the toolbox has no selection, unlike the 2.x releases
-			QuickTime::TimeValue start = 0, length = 0;
-			TS_ASSERT_EQUALS(movie.getSelection(start, length), QuickTime::kBadComponentSelector);
+			// the movie of the toolbox has the selection of its header
+			QuickTime::TimeValue start = -1, length = -1;
+			TS_ASSERT_EQUALS(movie.getSelection(start, length), QuickTime::kNoErr);
+			TS_ASSERT_EQUALS(start, 0);
+			TS_ASSERT_EQUALS(length, 0);
 		}
 		delete runtime;
 	}

@@ -279,6 +279,27 @@ void ModernRuntime::closeMovie(QuickTime::Movie *movie) {
 	warning("QuickTimeModern: closeMovie of a movie this runtime does not hold");
 }
 
+ModernMovie *ModernRuntime::openChildMovie(const DataRefEntry &reference, ComponentResult &error) {
+	QuickTime::Movie *movie = openDataReference(reference, 0, error);
+	if (!movie)
+		return nullptr;
+
+	// The track that plays the movie tasks it: the list that task() walks does not hold it
+	ModernMovie *child = static_cast<ModernMovie *>(movie);
+	for (uint i = _movies.size(); i > 0; i--) {
+		if (_movies[i - 1] == child) {
+			_movies.remove_at(i - 1);
+			break;
+		}
+	}
+
+	return child;
+}
+
+void ModernRuntime::closeChildMovie(ModernMovie *movie) {
+	delete movie;
+}
+
 void ModernRuntime::task() {
 	// Every reader of the call sees the same instant, unless the host wants the frames that are
 	// late

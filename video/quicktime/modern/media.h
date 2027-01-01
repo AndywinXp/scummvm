@@ -40,6 +40,8 @@
 namespace QuickTimeModern {
 
 class MediaHandler;
+class ModernMovie;
+class ModernTrack;
 class SoundOutput;
 class WiredEventSink;
 struct WiredActionList;
@@ -251,6 +253,41 @@ public:
 	 *         handler
 	 */
 	virtual MediaHandler *trackHandler(uint32 trackId) { return nullptr; }
+
+	/**
+	 * The movie and the track that a handler belongs to, for a handler that works on other tracks of
+	 * its movie or on movies of its own (the media of movies in a track); 0 for a host that has none.
+	 */
+	virtual ModernMovie *ownerMovie() { return nullptr; }
+	virtual ModernTrack *ownerTrack() { return nullptr; }
+
+	/**
+	 * The size of the track as it is now, 16.16 (GetTrackDimensions): it is the size of the header
+	 * until a handler changes it with setTrackSize().
+	 */
+	virtual QuickTime::Fixed trackWidth() const { return trackInfo().width; }
+	virtual QuickTime::Fixed trackHeight() const { return trackInfo().height; }
+
+	/** Change the size of the track (SetTrackDimensions); the movie looks at its tracks again. */
+	virtual void setTrackSize(QuickTime::Fixed width, QuickTime::Fixed height) {}
+
+	/** The matrix of the track alone, without the one of the movie (GetTrackMatrix). */
+	virtual const QuickTime::Matrix &trackMatrix() const { return displayMatrix(); }
+
+	/** Change the matrix of the track (SetTrackMatrix). */
+	virtual void setTrackMatrix(const QuickTime::Matrix &matrix) {}
+
+	/** Change the clip region of the track (SetTrackClipRgn); 0 takes it away. */
+	virtual void setTrackClip(const QuickTime::Region *clip) {}
+
+	/**
+	 * The next time of the movie at which the track has something interesting (GetTrackNextInterestingTime): what the
+	 * edits of the track and its active segment leave, and -1 for none. The end of the track is a time only when the
+	 * flags ask for the edits of the track.
+	 *
+	 * @param flags  InterestingFlags.
+	 */
+	virtual QuickTime::TimeValue trackNextInterestingTime(uint32 flags, QuickTime::TimeValue from, QuickTime::Fixed rate) const { return -1; }
 };
 
 /**
@@ -535,6 +572,17 @@ public:
 	 * @return whether an object is there
 	 */
 	virtual bool hitTestTarget(const Common::Point &where, uint32 flags, int32 &objectId) { return false; }
+
+	/**
+	 * Offer an event of the host to the handler before the controller of the movie has it
+	 * (MediaMCIsPlayerEvent): a handler that plays movies in its track hands it to the controller
+	 * of the movie that is on show.
+	 *
+	 * @param event  The event; its position is in the coordinates of the picture of the movie.
+	 * @param where  The same position in the coordinates of the movie.
+	 * @return whether the handler took the event
+	 */
+	virtual bool handleHostEvent(const Common::Event &event, const Common::Point &where) { return false; }
 
 	/** Whether a point is on a given object of the track. */
 	virtual bool hitTestObject(int32 objectId, const Common::Point &where, uint32 flags) { return false; }

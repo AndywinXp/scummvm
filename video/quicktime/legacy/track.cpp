@@ -20,16 +20,87 @@
  */
 
 #include "video/quicktime/legacy/errors.h"
+#include "video/quicktime/legacy/fixmath.h"
 #include "video/quicktime/legacy/movie.h"
+#include "video/quicktime/legacy/sound.h"
+#include "video/quicktime/legacy/video.h"
 
 namespace QuickTimeLegacy {
 
 LegacyTrack::LegacyTrack(LegacyMovie &movie, MediaPlayer *player, uint32 trackId, bool enabled, int16 layer, const QuickTime::Matrix &matrix)
-		: _movie(movie), _player(player), _trackId(trackId), _enabled(enabled), _layer(layer), _matrix(matrix), _width(0), _height(0),
+		: _movie(movie), _player(player), _trackId(trackId), _info(nullptr), _enabled(enabled), _layer(layer), _matrix(matrix), _width(0), _height(0),
 		_video(nullptr), _sound(nullptr) {
 }
 
 LegacyTrack::~LegacyTrack() {
+}
+
+void LegacyTrack::dimensions(Fixed &width, Fixed &height) const {
+	// Both dimensions are set to 0, as the call does
+	width = 0;
+	height = 0;
+}
+
+TimeScale LegacyTrack::mediaTimeScale() const {
+	return _movie.version() >= QuickTime::kVersion2_01 && _info ? (TimeScale)_info->media.timeScale : 0;
+}
+
+int16 LegacyTrack::mediaLanguage() const {
+	return _movie.version() >= QuickTime::kVersion2_01 && _info ? (int16)_info->media.language : 0;
+}
+
+TimeValue LegacyTrack::trackTimeToMediaTime(TimeValue movieTime) const {
+	if (_movie.version() < QuickTime::kVersion2_01 || !_info)
+		return -1;
+
+	return _movie.math().mulDiv(movieTime, (int32)_info->media.timeScale, _movie.timeScale());
+}
+
+ComponentResult LegacyTrack::mediaSample(TimeValue mediaTime, bool withData, QuickTime::MediaSample &sample) {
+	// The releases from 2.01 have the calls
+	if (_movie.version() < QuickTime::kVersion2_01 || !_info)
+		return QuickTime::kBadComponentSelector;
+
+	// The time is one of the movie, at least of its first tick and before its end
+	const TimeValue movieTime = _movie.math().mulDiv(mediaTime, _movie.timeScale(), (int32)_info->media.timeScale);
+	const bool inside = _movie.version() < QuickTime::kVersion2_12 ? (uint32)movieTime < (uint32)_movie.duration() : movieTime < _movie.duration();
+	if (movieTime < 0 || !inside) {
+		_movie.setError(kInvalidTime);
+		return kInvalidTime;
+	}
+
+	// The samples of a track of music are not given by this library
+	if (_video)
+		return _video->mediaSample(mediaTime, withData, sample);
+
+	if (_sound)
+		return _sound->mediaSample(mediaTime, withData, sample);
+
+	_movie.setError(kFeatureUnsupported);
+	return kFeatureUnsupported;
+}
+
+const QuickTime::SampleDescription *LegacyTrack::sampleDescription(int32 index) const {
+	if (_movie.version() < QuickTime::kVersion2_01 || !_info)
+		return nullptr;
+
+	// A track of sound and one of music have the one description
+	const bool single = kind() == kPlayerSound || kind() == kPlayerMusic;
+	if (index < 1 || (single && index != 1))
+		return nullptr;
+
+	return _info->media.samples.description((uint32)index);
+}
+
+Graphics::Surface *LegacyTrack::pictureAt(TimeValue movieTime, int32 &error) {
+	// The picture of a track is made for the tracks of video, text and MPEG; the others are no track for it
+	if (kind() != kPlayerVideo) {
+		error = kInvalidTrack;
+		_movie.setError(error);
+		return nullptr;
+	}
+
+	return _movie.pictureAt(movieTime, error);
 }
 
 OSType LegacyTrack::mediaType() const {

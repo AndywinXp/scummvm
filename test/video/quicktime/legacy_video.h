@@ -78,8 +78,12 @@ public:
 	class Rig {
 	public:
 		Rig(QuickTime::Version version, uint depth, const MovieBuilder &builder, const Common::Rect &box = Common::Rect(16, 12),
-				QuickTime::DisplayModel::PaletteMode paletteMode = QuickTime::DisplayModel::kPaletteSystem) :
+				QuickTime::DisplayModel::PaletteMode paletteMode = QuickTime::DisplayModel::kPaletteSystem,
+				const QuickTime::ColorTable *movieTable = nullptr) :
 				movie(builder.build(), version), host(version, depth, paletteMode), video(nullptr), version(version) {
+			if (movieTable)
+				movie.setColorTable(*movieTable);
+
 			host.components().registerComponent(toyCodec(), QuickTime::ComponentInfo(), &codec);
 			host.setStream(movie.stream());
 			host.setBox(box);
@@ -1544,6 +1548,39 @@ public:
 			TS_ASSERT_EQUALS(rig.host.output().paletteSeed(), (uint16)(seed + 2));
 			TS_ASSERT_EQUALS(rig.codec.probes.size(), 2u);
 		}
+	}
+
+	// The releases from 2.01 realize the table of the movie in place of the standard table that a description names
+	void test_a_display_whose_palette_follows_the_movie_takes_the_color_table_of_the_movie_for_a_standard_table() {
+		QuickTime::ColorTable table;
+		for (uint i = 0; i < 2; i++) {
+			QuickTime::ColorTableEntry entry;
+			entry.value = (uint16)i;
+			entry.red = i ? 0xAB00 : 0xFF00;
+			entry.green = i ? 0xCD00 : 0x0000;
+			entry.blue = i ? 0xEF00 : 0x8000;
+			table.entries.push_back(entry);
+		}
+
+		for (uint v = 0; v < 3; v++) {
+			MovieBuilder builder;
+			builder.addDescription("tst1", 8, -1);
+			builder.addSample('K', 1);
+			Rig rig(releases()[v], 8, builder, Common::Rect(16, 12), QuickTime::DisplayModel::kPaletteMovie, &table);
+			rig.at(0);
+			TS_ASSERT_EQUALS(rig.host.reported.size(), 0u);
+			const byte *palette = rig.host.output().palette();
+			const bool taken = palette[3] == 0xAB && palette[4] == 0xCD && palette[5] == 0xEF;
+			TS_ASSERT_EQUALS(taken, v > 0);
+		}
+
+		// A display with a palette of its own does not take it, whatever the release
+		MovieBuilder builder;
+		builder.addDescription("tst1", 8, -1);
+		builder.addSample('K', 1);
+		Rig other(QuickTime::kVersion2_12, 8, builder, Common::Rect(16, 12), QuickTime::DisplayModel::kPaletteSystem, &table);
+		other.at(0);
+		TS_ASSERT(memcmp(other.host.output().palette(), other.host.display().palette, 256 * 3) == 0);
 	}
 
 	void test_a_display_with_its_own_palette_keeps_it() {

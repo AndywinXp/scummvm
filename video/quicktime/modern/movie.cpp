@@ -65,13 +65,13 @@ SoundOutput *soundOutputOf(ModernTrack *track) {
 ModernMovie::ModernMovie(ModernRuntime &runtime, const Common::SharedPtr<MovieInfo> &info, const DataRef &dataRef, uint32 streamId) :
 		_runtime(runtime), _info(info), _dataRef(dataRef), _streamId(streamId), _timeBase(runtime.timeBases().create()),
 		_compositor(new Compositor(runtime.options().display, runtime.version())), _manageCursor(true), _popupInSurface(true),
-		_standardController(nullptr), _matrix(info->matrix), _hasClip(false),
+		_standardController(nullptr), _matrix(info->matrix), _hasClip(false), _hasDisplayClip(false), _autoAlternates(true),
 		_volume(info->preferredVolume), _soundVolume(runtime.version() >= kVersion4_12 ? info->preferredVolume : 255), _active(false),
 		_hints(0), _previewState(kUsageInMovie), _duration((TimeValue)info->duration), _activeStart(-1), _activeEnd(0), _rate(0), _effectiveRate(0),
 		_preparedRate(0), _preparedTime(0), _trackEvaluationDirty(true), _nextTrackTaskTime(-1), _deferredEditsPending(false), _taskTime(0),
 		_taskTimeKnown(false), _inTask(false), _settling(false), _screenLocked(false), _stale(true), _paletteReported(false), _language(0),
 		_rateCallBack(nullptr), _timeCallBack(nullptr), _masterClockTrack(nullptr), _drawingCompleteProc(nullptr), _drawingCompleteRefCon(nullptr),
-		_drawingCompleteFlags(0), _boxValid(false), _hasPendingUncover(false), _hasCompositeArea(false), _hasActiveVisualMedia(false),
+		_drawingCompleteFlags(0), _parentTrack(nullptr), _boxValid(false), _hasPendingUncover(false), _hasCompositeArea(false), _hasActiveVisualMedia(false),
 		_activationChangesPending(false), _regionInvalidated(false) {
 	if (_duration < 0)
 		_duration = 0;
@@ -354,7 +354,9 @@ void ModernMovie::setBox(const Common::Rect &box) {
 		invalidateDisplay();
 	}
 
-	selectAlternates();
+	if (_autoAlternates)
+		selectAlternates();
+
 	_stale = true;
 }
 
@@ -745,6 +747,12 @@ ModernTrack *ModernMovie::trackById(uint32 id) {
 }
 
 void ModernMovie::trackChanged(ModernTrack *track) {
+	_trackEvaluationDirty = true;
+	_boxValid = false;
+}
+
+void ModernMovie::trackEditsChanged(ModernTrack *track) {
+	recomputeDuration();
 	_trackEvaluationDirty = true;
 	_boxValid = false;
 }
@@ -1152,6 +1160,10 @@ void ModernMovie::buildDisplayRegions(TimeValue movieTime) {
 			}
 		}
 
+		// What the display clip of the movie leaves out is not drawn, though it still hides what lies behind it
+		if (_hasDisplayClip)
+			region.intersectWith(_displayClip);
+
 		track->setVisible(region, needsComposite);
 	}
 
@@ -1171,6 +1183,11 @@ void ModernMovie::buildDisplayRegions(TimeValue movieTime) {
 		_naturalBox = naturalBounds;
 		_boxValid = true;
 		updateCompositor(movieBounds);
+	}
+
+	if (_hasDisplayClip) {
+		composite.intersectWith(_displayClip);
+		result.intersectWith(_displayClip);
 	}
 
 	_compositeArea = composite;
@@ -1868,11 +1885,44 @@ bool ModernMovie::handleEvent(const Common::Event &event) {
 	if (wiredHandleHostEvent(*this, event))
 		return true;
 
+	// The tracks that play movies give the pointer to the movie that they show
+	if (handleTrackEvent(event))
+		return true;
+
 	if (_controller)
 		return _controller->handleEvent(event);
 
 	// A movie whose bar was never shown has a controller that is hidden
 	return wiredController()->handleEvent(event);
+}
+
+// The tracks that take the events of the mouse themselves are asked from the front to the back. Only the releases that have
+// them (4.1.2 and later) ask.
+bool ModernMovie::handleTrackEvent(const Common::Event &event) {
+	if (_runtime.version() < kVersion4_12)
+		return false;
+
+	switch (event.type) {
+	case Common::EVENT_LBUTTONDOWN:
+	case Common::EVENT_LBUTTONUP:
+	case Common::EVENT_RBUTTONDOWN:
+	case Common::EVENT_RBUTTONUP:
+	case Common::EVENT_MOUSEMOVE:
+		break;
+	default:
+		return false;
+	}
+
+	// The pointer is in the picture; the tracks work in the coordinates of the movie
+	const Common::Rect movieBox = box();
+	const Common::Point where(event.mouse.x + movieBox.left, event.mouse.y + movieBox.top);
+	for (uint i = _activeTracks.size(); i > 0; i--) {
+		MediaHandler *handler = _activeTracks[i - 1]->handler();
+		if (handler && handler->handleHostEvent(event, where))
+			return true;
+	}
+
+	return false;
 }
 
 bool ModernMovie::linkPressed(const Common::Event &event) {
@@ -1921,7 +1971,8 @@ void ModernMovie::attachWiredSinks(WiredEventSink *sink) {
 	// The tracks that are enabled and carry actions send their events to the engine
 	for (uint i = 0; i < _tracks.size(); i++) {
 		MediaHandler *handler = _tracks[i]->handler();
-		if (handler && (!sink || _tracks[i]->enabled()) && handler->hasCharacteristic(MKTAG('a', 'c', 't', 'n')))
+		// A track of movies has actions once its movie is on show, which it may not be yet
+		if (handler && (!sink || _tracks[i]->enabled()) && (handler->hasCharacteristic(MKTAG('a', 'c', 't', 'n')) || handler->mediaType() == MKTAG('m', 'o', 'o', 'v')))
 			handler->setWiredSink(sink);
 	}
 }
@@ -1932,11 +1983,21 @@ void ModernMovie::setPreviewMode(bool preview) {
 		return;
 
 	_previewState = state;
+
+	// The movie plays the preview segment of its header while it previews, and the whole of itself otherwise
+	if (preview)
+		setActiveSegment(_info->previewTime, _info->previewDuration);
+	else
+		setActiveSegment(-1, -1);
+
 	rebuildActiveList();
 	controllerMovieChanged();
 }
 
 bool ModernMovie::containsPoint(const Common::Point &where) const {
+	if (_hasDisplayClip && !_displayClip.contains(where.x, where.y))
+		return false;
+
 	for (uint i = 0; i < _activeTracks.size(); i++) {
 		const ModernTrack *track = _activeTracks[i];
 		if (track->width() && track->height() && track->displayRegion().contains(where.x, where.y))
@@ -1954,6 +2015,333 @@ bool ModernMovie::hasTracksWith(OSType characteristic) const {
 	}
 
 	return false;
+}
+
+UserDataView ModernMovie::userData() const {
+	return UserDataView(&_info->userData, _runtime.version());
+}
+
+Track *ModernMovie::trackWithId(uint32 id) {
+	ModernTrack *found = trackById(id);
+	if (!found)
+		_runtime.setError(kTrackIDNotFound);
+
+	return found;
+}
+
+Track *ModernMovie::trackOfType(int32 index, OSType type, uint32 flags) {
+	enum {
+		kByMediaType = 1,
+		kByCharacteristic = 2,
+		kEnabledOnly = 4
+	};
+
+	// One way of choosing is asked for, by the type or by the characteristic
+	if (!index || !type || !flags || ((flags & kByCharacteristic) && (flags & kByMediaType))) {
+		_runtime.setError(kParamErr);
+		return nullptr;
+	}
+
+	for (uint i = 0; i < _tracks.size(); i++) {
+		ModernTrack *track = _tracks[i];
+		if ((flags & kEnabledOnly) && !track->enabled())
+			continue;
+
+		if (!(_previewState & track->usage()))
+			continue;
+
+		if (flags & kByMediaType) {
+			if (track->media().type() == type)
+				index--;
+		} else if (flags & kByCharacteristic) {
+			if (track->handler() && track->handler()->hasCharacteristic(type))
+				index--;
+		}
+
+		if (!index)
+			return track;
+	}
+
+	return nullptr;
+}
+
+void ModernMovie::getPreviewTime(TimeValue &start, TimeValue &duration) const {
+	start = _info->previewTime;
+	duration = _info->previewDuration;
+}
+
+void ModernMovie::setPreviewTime(TimeValue start, TimeValue duration) {
+	_info->previewTime = start;
+	_info->previewDuration = duration;
+
+	if (previewMode())
+		setActiveSegment(start, duration);
+
+	// The slider of the controller follows the segment
+	controllerMovieChanged();
+}
+
+void ModernMovie::getActiveSegment(TimeValue &start, TimeValue &duration) const {
+	start = _activeStart;
+	duration = _activeStart >= 0 ? _activeEnd - _activeStart : -1;
+}
+
+int32 ModernMovie::getSelection(TimeValue &start, TimeValue &duration) const {
+	start = _info->selectionTime;
+	duration = _info->selectionDuration;
+	return kNoErr;
+}
+
+int32 ModernMovie::setSelection(TimeValue start, TimeValue duration) {
+	int32 result = kNoErr;
+
+	if (start < 0 || start > _duration) {
+		result = kInvalidTime;
+	} else if (duration < 0) {
+		result = kInvalidDuration;
+	} else {
+		if (start + duration > _duration)
+			duration = _duration - start;
+
+		_info->selectionTime = start;
+		_info->selectionDuration = duration;
+	}
+
+	_runtime.setError(result);
+	return result;
+}
+
+void ModernMovie::setClip(const Region *clip) {
+	const bool same = clip ? (_hasClip && *clip == _clip) : !_hasClip;
+	if (same)
+		return;
+
+	_hasClip = clip != nullptr;
+	if (clip)
+		_clip = *clip;
+	else
+		_clip.clear();
+
+	invalidateDisplay();
+	_stale = true;
+}
+
+void ModernMovie::setDisplayClip(const Region *clip) {
+	const bool same = clip ? (_hasDisplayClip && *clip == _displayClip) : !_hasDisplayClip;
+	if (same)
+		return;
+
+	_hasDisplayClip = clip != nullptr;
+	if (clip)
+		_displayClip = *clip;
+	else
+		_displayClip.clear();
+
+	_trackEvaluationDirty = true;
+	for (uint i = 0; i < _tracks.size(); i++)
+		_tracks[i]->invalidateDisplay();
+
+	_stale = true;
+}
+
+void ModernMovie::setAutoAlternates(bool enable) {
+	_autoAlternates = enable;
+	if (enable)
+		selectAlternates();
+}
+
+void ModernMovie::playPreview(bool (*callOut)(void *refCon), void *refCon) {
+	const bool wasPreviewing = previewMode();
+	const TimeValue time = getCurrentTime();
+	const Fixed rate = _rate;
+	TimeValue segmentStart, segmentDuration;
+	getActiveSegment(segmentStart, segmentDuration);
+
+	setPreviewMode(true);
+
+	// From the start of the time base, at the normal rate, until the movie is done or the procedure says enough
+	if (_timeBase)
+		setCurrentTime(_timeBase->getStartTime(timeScale()));
+
+	setRate(0x10000);
+
+	bool stop = false;
+	do {
+		taskMovie(0);
+		stop = isDone();
+		if (stop)
+			break;
+
+		if (callOut)
+			stop = callOut(refCon);
+	} while (!stop);
+
+	if (rate)
+		setCurrentTime(time);
+
+	setRate(rate);
+	setPreviewMode(wasPreviewing);
+	setActiveSegment(segmentStart, segmentDuration);
+}
+
+// Pictures
+
+void ModernMovie::setPreviewState(uint32 state) {
+	if (state == _previewState)
+		return;
+
+	_previewState = state;
+	rebuildActiveList();
+	invalidateDisplay();
+}
+
+void ModernMovie::beginCapture(Capture &capture, uint32 previewState) {
+	capture.active = _active;
+	capture.rate = _rate;
+	capture.time = getCurrentTime();
+	capture.segmentStart = _activeStart;
+	capture.segmentDuration = _activeStart >= 0 ? _activeEnd - _activeStart : -1;
+	capture.previewState = _previewState;
+
+	// The picture of the time that is asked for is drawn with the movie standing, over the whole of it
+	if (_rate)
+		setRate(0);
+
+	setActiveSegment(-1, -1);
+	setPreviewState(previewState);
+}
+
+void ModernMovie::drawAt(TimeValue time) {
+	// The end of the movie is the last tick that shows something
+	TimeValue at = time;
+	if (_duration && _duration == at)
+		at = time - 1;
+
+	setCurrentTime(at);
+	settle();
+}
+
+void ModernMovie::endCapture(const Capture &capture) {
+	setActiveSegment(capture.segmentStart, capture.segmentDuration);
+	setPreviewState(capture.previewState);
+	setCurrentTime(capture.time);
+	activate(capture.active);
+
+	if (capture.rate)
+		setRate(capture.rate);
+
+	// The surface holds the picture that was asked for: the movie draws its own again
+	updateMovie();
+	_stale = true;
+}
+
+Graphics::Surface *ModernMovie::copyPicture(const Common::Rect &area) {
+	const Graphics::ManagedSurface &source = _compositor->surface();
+	Graphics::Surface *picture = new Graphics::Surface();
+	picture->create(MAX<int16>(area.width(), 0), MAX<int16>(area.height(), 0), source.format);
+
+	// The surface starts at the corner of the box of the compositor
+	const Common::Rect box = _compositor->box();
+	const Common::Rect wanted(area.left - box.left, area.top - box.top, area.right - box.left, area.bottom - box.top);
+	const Common::Rect inside(0, 0, source.w, source.h);
+	Common::Rect part = wanted;
+	part.clip(inside);
+
+	if (part.isEmpty())
+		return picture;
+
+	const int bytes = source.format.bytesPerPixel;
+	for (int y = part.top; y < part.bottom; y++) {
+		const byte *from = (const byte *)source.getBasePtr(part.left, y);
+		byte *to = (byte *)picture->getBasePtr(part.left - wanted.left, y - wanted.top);
+		memcpy(to, from, part.width() * bytes);
+	}
+
+	return picture;
+}
+
+Graphics::Surface *ModernMovie::pictureAt(TimeValue time, int32 &error) {
+	Capture capture;
+	beginCapture(capture, _previewState);
+	drawAt(time);
+
+	Graphics::Surface *result = copyPicture(box());
+	endCapture(capture);
+
+	error = kNoErr;
+	return result;
+}
+
+Graphics::Surface *ModernMovie::posterImage(int32 &error) {
+	// The tracks that are for the poster play, and nothing else does
+	Capture capture;
+	beginCapture(capture, kUsageInPoster | kUsageEnabled);
+	drawAt(_info->posterTime);
+
+	Graphics::Surface *result = copyPicture(box());
+	endCapture(capture);
+
+	error = kNoErr;
+	return result;
+}
+
+void ModernMovie::showPoster() {
+	Capture capture;
+	beginCapture(capture, kUsageInPoster);
+	drawAt(_info->posterTime);
+	endCapture(capture);
+
+	// The poster stays on the picture until the movie draws again
+	_stale = false;
+}
+
+Graphics::Surface *ModernMovie::trackPicture(ModernTrack &track, TimeValue time, int32 &error) {
+	if (time < 0 || track.duration() < time) {
+		error = kInvalidTime;
+		_runtime.setError(error);
+		return nullptr;
+	}
+
+	TimeValue pictureTime = time;
+	if (track.duration() && track.duration() == time)
+		pictureTime = time - 1;
+
+	// The place that the track has in the movie
+	const Common::Rect area = track.displayBounds();
+
+	// The track draws alone, besides the ones that move by themselves
+	Common::Array<ModernTrack *> silenced;
+	for (uint i = 0; i < _tracks.size(); i++) {
+		ModernTrack *other = _tracks[i];
+		if (other != &track && other->enabled() && !other->matrixDirty())
+			silenced.push_back(other);
+	}
+
+	// The usage that the track has is the one that the movie asks for, and the track is enabled
+	const uint32 before = track.usage();
+	uint32 state = before & (kUsageInMovie | kUsageInPreview | kUsageInPoster);
+	if (!state)
+		state = kUsageInMovie;
+
+	Capture capture;
+	beginCapture(capture, state);
+
+	for (uint i = 0; i < silenced.size(); i++)
+		silenced[i]->setUsage(0, kUsageEnabled);
+
+	track.setUsage(state | kUsageEnabled, state | kUsageEnabled);
+	drawAt(pictureTime);
+
+	Graphics::Surface *result = copyPicture(area);
+
+	track.setUsage(before, state | kUsageEnabled);
+	for (uint i = 0; i < silenced.size(); i++)
+		silenced[i]->setUsage(kUsageEnabled, kUsageEnabled);
+
+	endCapture(capture);
+
+	error = kNoErr;
+	return result;
 }
 
 ComponentResult ModernMovie::doAction(int16 action, void *parameter) {

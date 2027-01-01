@@ -153,7 +153,7 @@ bool defaultClut(PictureHost &host, int clutId, Lookup lookup, uint &count) {
 	entry.kind = QuickTime::kMediaVideo;
 	entry.video.depth = clutId > 32 ? (uint16)clutId : 2;
 	entry.video.clutId = clutId > 32 ? 0 : (int16)clutId;
-	VideoDescription description(host.components(), entry);
+	VideoDescription description(host.components(), entry, nullptr);
 	if (!description.isValid() || !description.palette())
 		return false;
 

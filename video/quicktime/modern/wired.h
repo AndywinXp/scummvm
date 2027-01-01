@@ -32,6 +32,10 @@
 #include "video/quicktime/common/region.h"
 #include "video/quicktime/types.h"
 
+namespace Graphics {
+class ManagedSurface;
+}
+
 namespace QuickTimeModern {
 
 class ModernMovie;
@@ -163,6 +167,22 @@ public:
 	virtual void openMovieUrl(const Common::String &url) { openUrl(url); }
 	virtual void statusText(const Common::String &text, uint32 flags) {}
 	virtual void debugText(const Common::String &text) {}
+
+	/**
+	 * Draw the text of the message box that a track of movies shows for a movie that cannot be opened or is not loaded yet.
+	 * The box is drawn (its frames and its colour); the host draws the line of text in the area that is left, in the system
+	 * font of 12 points, in black over the colour of the box, and the animation of the icon in its area: the pictures of
+	 * the animation are 24 by 24 pixels, and the frame is a number from 0 to 7, or 8 for no icon.
+	 *
+	 * @param surface          The picture of the box.
+	 * @param textArea         Where the line goes.
+	 * @param iconArea         Where the icon goes.
+	 * @param text             The text.
+	 * @param backgroundColor  The colour of the box, as a pixel of the surface.
+	 * @param frame            The picture of the animation of the icon.
+	 */
+	virtual void drawStatusBox(Graphics::ManagedSurface &surface, const Common::Rect &textArea, const Common::Rect &iconArea, const Common::String &text,
+		uint32 backgroundColor, int16 frame) {}
 };
 
 /** A media handler sends its events here (the original's actions callback). */
@@ -267,6 +287,7 @@ inline ModernMovie &WiredContext::movie() {
  *   createWiredMusicActions           actions 5120-5121
  *   createWiredVrActions              actions 4096-4103
  *   createWiredTextActions            actions 12288-12310
+ *   createWiredChildMovieActions      actions 11264-11266
  *   createWiredGeneralOperands        operands 1-6, 19-30, 5120-5125, 8192-8201, 10240-10243
  *   createWiredDateOperands           operands 7-18
  *   createWiredMovieOperands          operands 1024-1037
@@ -283,6 +304,7 @@ void createWiredSpriteTrackActions(WiredEngine &engine);
 void createWiredMusicActions(WiredEngine &engine);
 void createWiredVrActions(WiredEngine &engine);
 void createWiredTextActions(WiredEngine &engine);
+void createWiredChildMovieActions(WiredEngine &engine);
 void createWiredGeneralOperands(WiredEngine &engine);
 void createWiredDateOperands(WiredEngine &engine);
 void createWiredMovieOperands(WiredEngine &engine);

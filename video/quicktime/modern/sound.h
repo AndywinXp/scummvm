@@ -203,7 +203,7 @@ public:
 	 *
 	 * @param accumulator  frames * 2 numbers that the frames are added to.
 	 */
-	void mixInto(int32 *accumulator, uint32 frames);
+	virtual void mixInto(int32 *accumulator, uint32 frames);
 
 	int readBuffer(int16 *buffer, const int numSamples) override;
 	bool isStereo() const override { return true; }

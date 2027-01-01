@@ -28,6 +28,7 @@
 #include "video/quicktime/common/matrix.h"
 #include "video/quicktime/modern/codec_formats.h"
 #include "video/quicktime/modern/errors.h"
+#include "video/quicktime/modern/movie_media.h"
 #include "video/quicktime/modern/mpeg_media.h"
 #include "video/quicktime/modern/music.h"
 #include "video/quicktime/modern/sound.h"
@@ -1344,7 +1345,8 @@ const MediaHandlerRegistration kBuiltinHandlers[] = {
 	{MKTAG('S', 'T', 'p', 'n'), "QT3 QuickTime VR Panorama Media (first format)", createVrFirstFormatHandlerComponent, 0},
 	{MKTAG('M', 'P', 'E', 'G'), "QT5 MPEG Media", createMpegSystemHandlerComponent, kCapMpegMedia},
 	{MKTAG('m', '1', 'v', ' '), "QT5 MPEG Video Media", createMpegVideoHandlerComponent, kCapMpegMedia},
-	{MKTAG('m', '1', 'a', ' '), "QT5 MPEG Audio Media", createMpegAudioHandlerComponent, kCapMpegMedia}
+	{MKTAG('m', '1', 'a', ' '), "QT5 MPEG Audio Media", createMpegAudioHandlerComponent, kCapMpegMedia},
+	{MKTAG('m', 'o', 'o', 'v'), "QT4 Movie Media", createMovieHandlerComponent, kCapMovieMedia}
 };
 
 } // End of anonymous namespace

@@ -56,10 +56,14 @@ struct WiredMovieTarget {
 
 /**
  * The movie that a `targ` atom names (or the movie of the event when there is none). A target atom
- * is given, or else the one that the action atom holds. Only the movie of the engine can be named:
- * a movie that another controller owns, a parent or a movie inside a track is not there.
+ * is given, or else the one that the action atom holds. The movie of the engine, a movie that a track of
+ * movies plays (named by the track, or by the name or the ID that the movie gives itself) and the
+ * movie that plays the movie of the engine, or the one above it, can be named; a movie that another
+ * controller owns is not there.
+ *
+ * @param searchMovie  The movie that the names are looked for in; 0 for the movie of the engine.
  */
-WiredMovieTarget resolveWiredMovieTarget(WiredContext &context, const WiredActionList &actions, WiredAtom atom, WiredAtom targetAtom);
+WiredMovieTarget resolveWiredMovieTarget(WiredContext &context, const WiredActionList &actions, WiredAtom atom, WiredAtom targetAtom, ModernMovie *searchMovie = nullptr);
 
 /** Read the four bytes of an atom as a big endian number. */
 QuickTime::ComponentResult wiredReadLong(const QuickTime::AtomContainer &container, WiredAtom atom, int32 &value);

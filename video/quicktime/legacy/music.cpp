@@ -25,6 +25,8 @@
 #include "common/endian.h"
 #include "common/util.h"
 
+#include "video/quicktime/legacy/errors.h"
+
 namespace QuickTimeLegacy {
 
 namespace {
@@ -1220,7 +1222,8 @@ void MusicMedia::setVolume(int16 volume) {
 }
 
 int32 MusicMedia::status() const {
-	return QuickTime::kNoErr;
+	// Without a device that plays the music the answer is that sound is not supported
+	return _out ? (int32)QuickTime::kNoErr : (int32)kSoundSupportNotAvailable;
 }
 
 MediaPlayer *createMusicMedia(MediaHost &host, const QuickTime::MovieInfo &movie, const QuickTime::TrackInfo &track, QuickTime::MusicOutput *output) {

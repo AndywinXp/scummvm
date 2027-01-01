@@ -550,6 +550,9 @@ void StandardController::setSelection(const ControllerTime &time, bool begin) {
 
 	_selectionDuration = (TimeValue)value;
 	_playSelection = _selectionDuration != 0;
+
+	// The selection is the movie's too: the header is what GetMovieSelection answers
+	movie.setSelection(_selectionStart, _selectionDuration);
 	applyActiveSegment();
 }
 

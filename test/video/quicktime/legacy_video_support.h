@@ -533,6 +533,12 @@ public:
 	const QuickTime::MovieInfo &info() const { return _info; }
 	const QuickTime::TrackInfo &track() const { return _info.tracks[0]; }
 
+	/** Give the movie the colour table of its 'ctab' atom. */
+	void setColorTable(const QuickTime::ColorTable &table) {
+		_info.hasColorTable = true;
+		_info.colorTable = table;
+	}
+
 private:
 	QuickTimeTestAtoms::Bytes _bytes;
 	Common::MemoryReadStream _stream;

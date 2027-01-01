@@ -95,7 +95,7 @@ int32 RawNodeDecoder::open(const PictureNode &node) {
 	const Version version = _host.version();
 
 	describeNode(node, _entry);
-	_description.reset(new VideoDescription(_host.components(), _entry));
+	_description.reset(new VideoDescription(_host.components(), _entry, nullptr));
 	if (!_description->isValid() || node.width == 0 || node.height == 0)
 		return kInternalQuickTimeError;
 

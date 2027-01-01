@@ -31,6 +31,7 @@
 #include "common/str.h"
 #include "graphics/surface.h"
 
+#include "video/quicktime/common/user_data.h"
 #include "video/quicktime/component.h"
 #include "video/quicktime/display.h"
 #include "video/quicktime/types.h"
@@ -50,7 +51,9 @@ namespace QuickTime {
 
 class Runtime;
 class Movie;
+class Region;
 class ResourcePack;
+struct SampleDescription;
 
 /**
  * The slider of the volume that pops up while the speaker of the controller is held down. The
@@ -152,7 +155,36 @@ struct Options {
 	Options() : timeSource(0), dataRefs(0), dropLateFrames(false), taskBudgetMs(0), resources(0), midi(nullptr), mixer(nullptr) {}
 };
 
-/** A track of a movie, as much as a host needs. */
+/**
+ * The usage bits of a track (GetTrackUsage): what the track is for. The bit of the enabled flag is
+ * not part of the usage.
+ */
+enum TrackUsageBit {
+	kTrackUsageInMovie = 2,
+	kTrackUsageInPreview = 4,
+	kTrackUsageInPoster = 8
+};
+
+/**
+ * What GetMediaSample and GetMediaSampleInfo answer for the samples that a media time is in.
+ */
+struct MediaSample {
+	Common::Array<byte> data; // The bytes; only when they were asked for.
+	int32 fileOffset;         // Where they are in the file, -1 when the sample has no bytes in it.
+	int32 dataSize;
+	TimeValue startTime;      // The start of the samples, media time scale.
+	TimeValue duration;       // The duration of one sample.
+	int32 descriptionIndex;   // Counted from 1.
+	int32 sampleCount;
+	int16 flags;              // 1: the sample is not a key frame.
+	MediaSample() : fileOffset(-1), dataSize(0), startTime(0), duration(0), descriptionIndex(0), sampleCount(0), flags(0) {}
+};
+
+/**
+ * A track of a movie, as much as a host needs. The calls after the setters are the questions that
+ * the original answers about a track and its media; what a release does not offer answers as the
+ * default here does.
+ */
 class Track {
 public:
 	virtual ~Track() {}
@@ -165,6 +197,97 @@ public:
 	virtual void setMatrix(const Matrix &matrix) = 0;
 	virtual int16 volume() const = 0;  // 8.8
 	virtual void setVolume(int16 volume) = 0;
+
+	/** GetTrackID. */
+	virtual uint32 id() const { return 0; }
+
+	/** GetTrackDuration: the movie time that the track covers. */
+	virtual TimeValue duration() const { return 0; }
+
+	/** GetTrackOffset: where the track starts in the movie, the length of an empty edit in front. */
+	virtual TimeValue offset() const { return 0; }
+
+	/** GetTrackDimensions, 16.16. */
+	virtual void dimensions(Fixed &width, Fixed &height) const {
+		width = 0;
+		height = 0;
+	}
+
+	/** GetTrackUsage and SetTrackUsage: the TrackUsageBit flags. */
+	virtual uint32 trackUsage() const { return 0; }
+	virtual void setTrackUsage(uint32 usage) {}
+
+	/** GetTrackAlternate: the next track of the alternate group, the track itself when it has no group. */
+	virtual Track *alternate() { return this; }
+
+	/** PtInTrack: whether a point of the movie is in the part of the movie that the track shows. */
+	virtual bool containsPoint(const Common::Point &where) const { return false; }
+
+	/**
+	 * The clip of the track in the coordinates of the track (GetTrackClipRgn, SetTrackClipRgn); a
+	 * track with none answers 0, and 0 takes the clip away.
+	 */
+	virtual const Region *clip() const { return nullptr; }
+	virtual void setClip(const Region *clip) {}
+
+	/**
+	 * The matte of the track (GetTrackMatte): its area and one byte for each pixel of it, 255 to show
+	 * the picture and 0 to hide it.
+	 *
+	 * @return whether the track has a matte
+	 */
+	virtual bool getTrackMatte(Common::Rect &bounds, Common::Array<byte> &alpha) const { return false; }
+
+	/** SetTrackMatte: an empty array takes the matte away. */
+	virtual void setTrackMatte(const Common::Rect &bounds, const Common::Array<byte> &alpha) {}
+
+	/** The time scale, duration, language and quality of the media (GetMediaTimeScale and the like). */
+	virtual TimeScale mediaTimeScale() const { return 0; }
+	virtual TimeValue mediaDuration() const { return 0; }
+	virtual int16 mediaLanguage() const { return 0; }
+	virtual int16 mediaQuality() const { return 0; }
+
+	/** TrackTimeToMediaTime: -1 for a time in which the track has no media. */
+	virtual TimeValue trackTimeToMediaTime(TimeValue movieTime) const { return -1; }
+
+	/** GetTrackUserData. */
+	virtual UserDataView userData() const { return UserDataView(); }
+
+	/**
+	 * GetMediaSample and GetMediaSampleInfo for the sample that a media time is in.
+	 *
+	 * @param withData  Read the bytes into sample.data; without, only where they are.
+	 * @return kNoErr or the error of the call
+	 */
+	virtual ComponentResult mediaSample(TimeValue mediaTime, bool withData, MediaSample &sample) { return kBadComponentSelector; }
+
+	/**
+	 * GetMediaSampleDescription: a description of the media, counted from 1.
+	 *
+	 * @return it, or 0 for an index that there is none of; the track owns it
+	 */
+	virtual const SampleDescription *sampleDescription(int32 index) const { return nullptr; }
+
+	/** MediaTimeToSampleNum: the number of the sample that a media time is in, counted from 1, and its start and duration. */
+	virtual ComponentResult mediaTimeToSample(TimeValue mediaTime, int32 &sample, TimeValue *start, TimeValue *duration) const { return kBadComponentSelector; }
+
+	/** SampleNumToMediaTime. */
+	virtual ComponentResult sampleToMediaTime(int32 sample, TimeValue &start, TimeValue &duration) const { return kBadComponentSelector; }
+
+	/** GetMediaSyncSampleCount: the number of key frames. */
+	virtual int32 syncSampleCount() const { return 0; }
+
+	/**
+	 * GetTrackPict: the picture that the track alone makes at a movie time, in the coordinates of
+	 * the movie. The movie is put back as it was.
+	 *
+	 * @param error  Receives kNoErr or the error
+	 * @return the picture, in the display model of the movie, which the caller frees and deletes
+	 */
+	virtual Graphics::Surface *pictureAt(TimeValue movieTime, int32 &error) {
+		error = kBadComponentSelector;
+		return nullptr;
+	}
 };
 
 enum InterestingFlags {
@@ -260,6 +383,88 @@ public:
 	// tracks
 	virtual uint trackCount() const = 0;
 	virtual Track *track(uint index) = 0;
+
+	/** GetMovieTrack: the track with an id; 0 when there is none. */
+	virtual Track *trackWithId(uint32 id) { return nullptr; }
+
+	/**
+	 * GetMovieIndTrackType: the track of a media type that comes at an index (from 1), or the
+	 * one that has a characteristic.
+	 *
+	 * @param flags  1: by media type, 2: by characteristic, 4: only the tracks that are enabled
+	 */
+	virtual Track *trackOfType(int32 index, OSType type, uint32 flags) { return nullptr; }
+
+	/** PtInMovie: whether a point, in the coordinates of the movie, is in the movie. */
+	virtual bool containsPoint(const Common::Point &where) const { return false; }
+
+	// the header of the movie
+	virtual uint32 getCreationTime() const { return 0; }
+	virtual uint32 getModificationTime() const { return 0; }
+	virtual Fixed getPreferredRate() const { return 0; }
+	virtual void setPreferredRate(Fixed rate) {}
+	virtual int16 getPreferredVolume() const { return 0; } // 8.8
+	virtual void setPreferredVolume(int16 volume) {}
+	virtual TimeValue getPosterTime() const { return 0; }
+	virtual void setPosterTime(TimeValue time) {}
+	virtual void getPreviewTime(TimeValue &start, TimeValue &duration) const {
+		start = 0;
+		duration = 0;
+	}
+	virtual void setPreviewTime(TimeValue start, TimeValue duration) {}
+
+	/** GetMovieActiveSegment: a start of -1 is the whole movie. */
+	virtual void getActiveSegment(TimeValue &start, TimeValue &duration) const {
+		start = -1;
+		duration = 0;
+	}
+
+	/** GetMoviePreviewMode, SetMoviePreviewMode: whether the tracks for the preview play in place of those for the movie. */
+	virtual bool getPreviewMode() const { return false; }
+	virtual void setPreviewMode(bool preview) {}
+
+	/**
+	 * PlayMoviePreview: play the preview segment from its start to its end, calling a procedure
+	 * between the tasks, and put the movie back as it was.
+	 *
+	 * @param callOut  It answers true to stop; 0 for none
+	 */
+	virtual void playPreview(bool (*callOut)(void *refCon), void *refCon) {}
+
+	/** The clip of the movie (GetMovieClipRgn, SetMovieClipRgn) and the one of its display (SetMovieDisplayClipRgn). */
+	virtual const Region *clip() const { return nullptr; }
+	virtual void setClip(const Region *clip) {}
+	virtual const Region *displayClip() const { return nullptr; }
+	virtual void setDisplayClip(const Region *clip) {}
+
+	/** SetAutoTrackAlternatesEnabled: whether the movie chooses its alternate tracks by itself. */
+	virtual void setAutoAlternates(bool enable) {}
+
+	/** SetMovieLanguage: chooses the alternate tracks of the language. */
+	virtual void setLanguage(int32 language) {}
+
+	/** GetMovieUserData. */
+	virtual UserDataView userData() const { return UserDataView(); }
+
+	/**
+	 * GetMoviePict: the picture of the movie at a time, in the display model of the movie.
+	 *
+	 * @param error  Receives kNoErr or the error
+	 * @return the picture, which the caller frees and deletes
+	 */
+	virtual Graphics::Surface *pictureAt(TimeValue time, int32 &error) {
+		error = kBadComponentSelector;
+		return nullptr;
+	}
+
+	/** GetMoviePosterPict: the picture of the tracks that are in the poster at the poster time. */
+	virtual Graphics::Surface *posterImage(int32 &error) {
+		error = kBadComponentSelector;
+		return nullptr;
+	}
+
+	/** ShowMoviePoster: the picture that render() gives is the poster until the movie draws again. */
+	virtual void showPoster() {}
 
 	// output
 	virtual bool needsRender() const = 0;

@@ -176,7 +176,60 @@ public:
 	 */
 	QuickTime::TimeValue movieTimeOfMediaTime(QuickTime::TimeValue mediaTime, QuickTime::TimeValue from, bool forward) const;
 
+	// Editing the list: what the calls of the toolbox that cut and move a track do to its edits. Each answers whether
+	// the edits changed; the track that owns the map tells the movie and the handler.
+
+	/**
+	 * The offset of the track (GetTrackOffset): the duration of the empty edit that the list starts with,
+	 * 0 when it does not.
+	 */
+	QuickTime::TimeValue offset() const;
+
+	/**
+	 * Move the start of the track (SetTrackOffset): the empty edit at the front is made as long as the offset,
+	 * or taken away for an offset of 0; a track that has no such edit gets one.
+	 *
+	 * @param alwaysWork  Whether a call that sets the offset that the track has goes on (the releases before
+	 *                    4.1.2 do).
+	 */
+	bool setOffset(QuickTime::TimeValue offset, bool alwaysWork);
+
+	/**
+	 * Take a stretch of the track out (DeleteTrackSegment): the edits after it move up and the track is that
+	 * much shorter.
+	 */
+	bool deleteSegment(QuickTime::TimeValue start, QuickTime::TimeValue duration);
+
+	/**
+	 * Make a stretch of the track last another time (ScaleTrackSegment): the rate of the edits in it is scaled.
+	 */
+	bool scaleSegment(QuickTime::TimeValue start, QuickTime::TimeValue oldDuration, QuickTime::TimeValue newDuration);
+
+	/**
+	 * Put a stretch of media into the track at a time (InsertMediaIntoTrack): the edits from the time on move
+	 * later by its length, and a time past the end of the track gets an empty edit up to it.
+	 *
+	 * @param trackStart  Where in the track, movie scale.
+	 * @param mediaTime   Where in the media the stretch starts.
+	 * @param duration    How long it is in the track.
+	 * @param rate        The rate at which the media plays, 16.16.
+	 */
+	bool insertMedia(QuickTime::TimeValue trackStart, QuickTime::TimeValue mediaTime, QuickTime::TimeValue duration, QuickTime::Fixed rate);
+
 private:
+	void refreshStarts();
+
+	/**
+	 * Cut the edit that a time is in at the time (TrackEdit_SplitEditAtMovieTime): a time past the end of the
+	 * track gets an empty edit up to it first.
+	 *
+	 * @return the edit that starts at the time, counted from 1
+	 */
+	int splitAt(QuickTime::TimeValue movieTime);
+
+	/** Drop the edits of no length, join the neighbours that are one run of media, and drop an empty edit at the end. */
+	void compact();
+
 	QuickTime::TimeScale _movieScale;
 	QuickTime::TimeScale _mediaScale;
 	QuickTime::TimeValue _mediaDuration;

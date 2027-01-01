@@ -79,7 +79,35 @@ public:
 
 	MediaPlayer *player() const { return _player.get(); }
 	PlayerKind kind() const { return _player->kind(); }
-	uint32 id() const { return _trackId; }
+	uint32 id() const override { return _trackId; }
+
+	/**
+	 * The track of the parsed movie that this one plays: what the questions about the media (its time
+	 * scale, its language, its descriptions) are answered from. Set by the runtime.
+	 */
+	void setInfo(const QuickTime::TrackInfo *info) { _info = info; }
+	const QuickTime::TrackInfo *info() const { return _info; }
+
+	// The questions of the toolbox of 2.01 and 2.12 about a track and its media. 1.1 has none of them.
+
+	/** GetTrackDimensions: 2.01 and 2.12 answer 0 and 0 for every track. */
+	void dimensions(Fixed &width, Fixed &height) const override;
+
+	/** PtInTrack: the releases that have it never find the point in the track. */
+	bool containsPoint(const Common::Point &where) const override { return false; }
+
+	TimeScale mediaTimeScale() const override;
+	int16 mediaLanguage() const override;
+
+	/** TrackTimeToMediaTime: the movie time scaled to the time scale of the media. */
+	TimeValue trackTimeToMediaTime(TimeValue movieTime) const override;
+
+	/** GetMediaSample and GetMediaSampleInfo for the video and the sound tracks. */
+	ComponentResult mediaSample(TimeValue mediaTime, bool withData, QuickTime::MediaSample &sample) override;
+	const QuickTime::SampleDescription *sampleDescription(int32 index) const override;
+
+	/** GetTrackPict: the video track makes the picture of the movie; another kind of track has none. */
+	Graphics::Surface *pictureAt(TimeValue movieTime, int32 &error) override;
 
 	/**
 	 * The size of the track header, 16.16. With the matrix of the track and
@@ -113,6 +141,7 @@ private:
 	LegacyMovie &_movie;
 	Common::ScopedPtr<MediaPlayer> _player;
 	uint32 _trackId;
+	const QuickTime::TrackInfo *_info;
 	bool _enabled;
 	int16 _layer;
 	QuickTime::Matrix _matrix;
@@ -239,6 +268,27 @@ public:
 
 	/** The stream of the first enabled sound track, 0 when there is none. */
 	Audio::AudioStream *audioStream() override;
+
+	// What the toolbox answers about the movie
+
+	/** PtInMovie: the box of the movie holds the point. */
+	bool containsPoint(const Common::Point &where) const override;
+
+	/** The times of the header; the releases add the hour that the loader takes away and the years that it moves the epoch by. */
+	uint32 getCreationTime() const override;
+	uint32 getModificationTime() const override;
+	Fixed getPreferredRate() const override { return _info ? _info->preferredRate : 0; }
+	int16 getPreferredVolume() const override { return _info ? _info->preferredVolume : 0; }
+	TimeValue getPosterTime() const override { return _info ? _info->posterTime : 0; }
+
+	/** GetMovieActiveSegment: a movie that is active as a whole answers a start of -1. */
+	void getActiveSegment(TimeValue &start, TimeValue &duration) const override;
+	QuickTime::UserDataView userData() const override;
+	QuickTime::Track *trackOfType(int32 index, OSType type, uint32 flags) override;
+
+	/** GetMoviePict and GetMoviePosterPict as pictures of the display of the movie. */
+	Graphics::Surface *pictureAt(TimeValue time, int32 &error) override;
+	Graphics::Surface *posterImage(int32 &error) override;
 
 	// Tracks
 

@@ -254,7 +254,7 @@ ComponentResult ModernMedia::openHandler(QuickTime::ComponentManager &manager, M
 
 ModernTrack::ModernTrack(ModernMovie &movie, const TrackInfo &info, uint index) : _movie(movie), _info(info), _index(index), _usage(info.flags & 0x0F),
 		_layer(info.layer), _volume(info.volume), _balance(info.media.balance), _matrix(info.matrix), _displayMatrix(info.matrix),
-		_compositeMatrix(info.matrix), _mediaGeneration(0), _hasModifierMode(false), _volumeScale(0x100), _media(info.media),
+		_compositeMatrix(info.matrix), _mediaGeneration(0), _width(info.width), _height(info.height), _hasModifierMode(false), _volumeScale(0x100), _media(info.media),
 		_hasVisible(false), _needsComposite(false), _unusable(false), _active(false), _opaque(true), _usesComposite(false), _drawsOver(false),
 		_matrixDirty(false), _boundsDirty(false), _displayDirty(true), _displayValid(false), _inMix(false), _nextTaskTime(-1) {
 	_graphicsMode.mode = info.media.graphicsMode;
@@ -300,6 +300,21 @@ void ModernTrack::setMatrix(const Matrix &matrix) {
 
 	_matrix = matrix;
 	invalidateDisplay();
+}
+
+void ModernTrack::setSize(Fixed width, Fixed height) {
+	if (width == _width && height == _height)
+		return;
+
+	_width = width;
+	_height = height;
+	invalidateDisplay();
+}
+
+void ModernTrack::editsChanged() {
+	_movie.trackEditsChanged(this);
+	if (handler())
+		handler()->trackEdited();
 }
 
 void ModernTrack::setVolume(int16 volume) {
@@ -458,7 +473,7 @@ bool ModernTrack::modifierRegion(TimeValue movieTime, Region &region) const {
 }
 
 void ModernTrack::evaluate(TrackEvaluation &evaluation) {
-	if (!enabled() || !_info.width || !_info.height || (_usage & evaluation.usageMask) != evaluation.usageMask) {
+	if (!enabled() || !_width || !_height || (_usage & evaluation.usageMask) != evaluation.usageMask) {
 		_opaque = true;
 		_drawsOver = false;
 		_active = false;
@@ -582,10 +597,10 @@ Region ModernTrack::ownRegion(Common::Rect &bounds, const Region *modifier) cons
 
 Region ModernTrack::sizeRegion(Common::Rect &bounds, const Region *modifier) const {
 	bounds = Common::Rect();
-	if (!_info.width || !_info.height)
+	if (!_width || !_height)
 		return Region();
 
-	Common::Rect rect(0, 0, fixRound(_info.width), fixRound(_info.height));
+	Common::Rect rect(0, 0, fixRound(_width), fixRound(_height));
 	if (rect.isEmpty() || !rect.isValidRect())
 		return Region();
 
@@ -724,6 +739,112 @@ bool ModernTrack::hasInterestingTimeWithin(uint32 flags, TimeValue &time, TimeVa
 	distance = rangeEnd - rangeStart;
 	time = forward ? rangeStart : rangeStart + distance;
 	return inSegment;
+}
+
+// What GetTrackNextInterestingTime finds: the edits of the track are searched from the time on, the part that the active
+// segment of the movie leaves of what is found is kept, and a search that found nothing in the direction of the rate goes
+// the other way. The end of the track is a time when the flags ask for the edits of the track.
+TimeValue ModernTrack::trackNextInterestingTime(uint32 flags, TimeValue startTime, Fixed rate) const {
+	TimeValue result = -1;
+	TimeValue duration = 0;
+	TimeValue searchTime = startTime;
+	const TimeValue trackDuration = _edits.duration();
+	bool reversedSearch = false;
+
+	if (startTime >= 0 && startTime <= trackDuration && handler()) {
+		bool finishReversedSearch = false;
+
+		for (;;) {
+			if (!(flags & kNextTimeEdgeOK)) {
+				if ((rate < 0 && searchTime == 0) || (rate >= 0 && searchTime == trackDuration)) {
+					result = -1;
+					break;
+				}
+			}
+
+			result = nextInterestingTimeCompared(flags, searchTime, rate, startTime);
+			if (result == -1)
+				break;
+
+			const bool ignoreActiveSegment = (flags & kNextTimeIgnoreActiveSegment) != 0;
+			if (!ignoreActiveSegment) {
+				TimeValue adjustedTime = searchTime;
+				TimeValue distance = rate < 0 ? searchTime - result : result - searchTime;
+				hasInterestingTimeWithin(flags, adjustedTime, distance, rate);
+
+				if (adjustedTime == -1) {
+					result = -1;
+					break;
+				}
+
+				result = rate < 0 ? adjustedTime - distance : adjustedTime + distance;
+			}
+
+			// The distance to the time on the other side is how long the picture lasts
+			TimeValue adjacent = nextInterestingTimeCompared(flags & ~(uint32)kNextTimeEdgeOK, result, rate, result);
+			if (adjacent == -1) {
+				TimeValue editStart;
+				TimeValue editEnd;
+				const int index = _edits.editIndexAt(result);
+				if (index >= 0) {
+					editStart = _edits.edit((uint)index).movieStart;
+					editEnd = editStart + _edits.edit((uint)index).duration;
+				} else {
+					editStart = _edits.offset();
+					editEnd = trackDuration;
+				}
+
+				adjacent = rate < 0 ? editStart : editEnd;
+			}
+
+			duration = (TimeValue)((uint32)result - (uint32)adjacent);
+			if (duration < 0)
+				duration = (TimeValue)(0u - (uint32)duration);
+
+			if (ignoreActiveSegment)
+				break;
+
+			searchTime = result;
+			if (!hasInterestingTimeWithin(flags, result, duration, rate)) {
+				if (reversedSearch) {
+					result = -1;
+					finishReversedSearch = true;
+					break;
+				}
+
+				flags |= kNextTimeEdgeOK;
+				searchTime = result + (rate < 0 ? -1 : 1);
+				continue;
+			}
+
+			if (result != -1 || reversedSearch) {
+				finishReversedSearch = true;
+				break;
+			}
+
+			result = searchTime;
+			reversedSearch = true;
+			flags |= kNextTimeEdgeOK;
+			rate = rate < 0 ? 1 : -1;
+		}
+
+		if (finishReversedSearch && reversedSearch) {
+			duration = 0;
+			if (rate < 0) {
+				if (result < startTime)
+					result = -1;
+			} else if (result > startTime) {
+				result = -1;
+			}
+		}
+	} else {
+		result = -1;
+	}
+
+	if (result == trackDuration && !(flags & kNextTimeTrackEdit))
+		result = -1;
+
+	return result;
 }
 
 bool ModernTrack::hasPlayableEdit(uint32 usageMask, TimeValue movieTime) const {
@@ -881,6 +1002,154 @@ int16 ModernTrack::effectiveVolume() const {
 
 void ModernTrack::setError(int32 error) {
 	_movie.runtime().setError(error);
+}
+
+TimeValue ModernTrack::offset() const {
+	if (_edits.count() && _edits.edit(0).isGap())
+		return _edits.edit(0).duration;
+
+	return 0;
+}
+
+void ModernTrack::dimensions(Fixed &width, Fixed &height) const {
+	width = _info.width;
+	height = _info.height;
+}
+
+Track *ModernTrack::alternate() {
+	const uint16 group = _info.alternateGroup;
+	if (!group)
+		return this;
+
+	// The next track of the group after this one, counting on from the last track to the first
+	const uint count = _movie.trackCount();
+	uint index = _index;
+	ModernTrack *candidate;
+	do {
+		index = index + 1 == count ? 0 : index + 1;
+		candidate = _movie.trackAt(index);
+	} while (candidate->alternateGroup() != (int16)group && candidate != this);
+
+	return candidate;
+}
+
+bool ModernTrack::containsPoint(const Common::Point &where) const {
+	const Region *displayClip = _movie.displayClip();
+	if (displayClip && !displayClip->contains(where.x, where.y))
+		return false;
+
+	return _active && _info.width && _info.height && displayRegion().contains(where.x, where.y);
+}
+
+bool ModernTrack::getTrackMatte(Common::Rect &bounds, Common::Array<byte> &alpha) const {
+	if (!_matte || _matte->isEmpty())
+		return false;
+
+	bounds = _matte->bounds;
+	alpha = _matte->alpha;
+	return true;
+}
+
+void ModernTrack::setTrackMatte(const Common::Rect &bounds, const Common::Array<byte> &alpha) {
+	if (alpha.empty()) {
+		setMatte(nullptr);
+		return;
+	}
+
+	Matte *matte = new Matte();
+	matte->bounds = bounds;
+	matte->alpha = alpha;
+	setMatte(matte);
+}
+
+UserDataView ModernTrack::userData() const {
+	return UserDataView(&_info.userData, _movie.runtime().version());
+}
+
+ComponentResult ModernTrack::mediaSample(TimeValue mediaTime, bool withData, MediaSample &out) {
+	ComponentResult result = kNoErr;
+	SampleSource *source = _media.samples();
+	uint32 number = 0;
+	TimeValue start = 0;
+	TimeValue duration = 0;
+	SampleLocation where;
+
+	if (!source)
+		result = kInvalidMedia;
+	else if (!source->sampleAtTime(mediaTime, number, &start, &duration))
+		result = kInvalidTime;
+	else if (!source->location(number, where))
+		result = kInvalidSampleNum;
+
+	out = MediaSample();
+	if (result == kNoErr) {
+		out.fileOffset = (int32)where.offset;
+		out.dataSize = (int32)where.size;
+		out.startTime = start;
+		out.duration = duration;
+		out.descriptionIndex = (int32)where.descriptionId;
+		out.sampleCount = 1;
+		out.flags = source->isSync(number) ? 0 : 1;
+
+		if (withData)
+			result = source->read(number, out.data);
+	}
+
+	_movie.runtime().setError(result);
+	return result;
+}
+
+const SampleDescription *ModernTrack::sampleDescription(int32 index) const {
+	return index < 1 ? nullptr : _info.media.samples.description((uint32)index);
+}
+
+ComponentResult ModernTrack::mediaTimeToSample(TimeValue mediaTime, int32 &sample, TimeValue *start, TimeValue *duration) const {
+	SampleSource *source = _media.samples();
+	uint32 number = 0;
+	TimeValue found = 0;
+	TimeValue length = 0;
+	ComponentResult result = kNoErr;
+
+	sample = 0;
+	if (!source)
+		result = kInvalidMedia;
+	else if (!source->sampleAtTime(mediaTime, number, &found, &length))
+		result = kInvalidTime;
+
+	if (result == kNoErr) {
+		sample = (int32)number + 1;
+		if (start)
+			*start = found;
+
+		if (duration)
+			*duration = length;
+	}
+
+	_movie.runtime().setError(result);
+	return result;
+}
+
+ComponentResult ModernTrack::sampleToMediaTime(int32 sample, TimeValue &start, TimeValue &duration) const {
+	SampleSource *source = _media.samples();
+	ComponentResult result = kNoErr;
+
+	if (!source)
+		result = kInvalidMedia;
+	else if (sample < 1 || !source->sampleTiming((uint32)sample - 1, start, duration))
+		result = kInvalidSampleNum;
+
+	_movie.runtime().setError(result);
+	return result;
+}
+
+int32 ModernTrack::syncSampleCount() const {
+	// A media with no table of key frames counts all of its samples
+	const uint32 count = (uint32)_info.media.samples.syncSamples.size();
+	return (int32)(count ? count : _info.media.samples.sampleCount());
+}
+
+Graphics::Surface *ModernTrack::pictureAt(TimeValue movieTime, int32 &error) {
+	return _movie.trackPicture(*this, movieTime, error);
 }
 
 MediaHandler *ModernTrack::trackHandler(uint32 trackId) {

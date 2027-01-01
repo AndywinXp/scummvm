@@ -190,6 +190,16 @@ public:
 	uint pieceCount() const { return _pieces.size(); }
 
 	/**
+	 * GetMediaSample and GetMediaSampleInfo: the frames of the piece of the track that a time is in,
+	 * from that time to the end of the piece.
+	 *
+	 * @param time      In frames of the sound, the time scale of the media
+	 * @param withData  Read the bytes too; a piece of silence is filled with the silence of its format
+	 * @return kNoErr, or the error that the call records
+	 */
+	ComponentResult mediaSample(int32 time, bool withData, QuickTime::MediaSample &out);
+
+	/**
 	 * Whether the track is playing: it is active, the volume of the movie is above 0 and the
 	 * output is open. 1.1 does not let its data handler read ahead while the sound plays.
 	 */

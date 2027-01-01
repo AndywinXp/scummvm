@@ -263,6 +263,7 @@ QuickTime::Movie *LegacyRuntime::openMovie(Common::SeekableReadStream *stream, D
 			const bool enabled = kind == kPlayerSound || kind == kPlayerMusic || version() < QuickTime::kVersion2_01 || trackInfo.enabled();
 			LegacyTrack *track = new LegacyTrack(*movie, player, trackInfo.id, enabled, trackInfo.layer, trackInfo.matrix);
 			track->setSize(trackInfo.width, trackInfo.height);
+			track->setInfo(&trackInfo);
 			if (kind == kPlayerVideo)
 				track->setVideo(static_cast<VideoMedia *>(player));
 			else if (kind == kPlayerSound)

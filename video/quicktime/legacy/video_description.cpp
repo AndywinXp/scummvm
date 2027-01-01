@@ -131,7 +131,7 @@ void tableFromDescription(const QuickTime::ColorTable &table, byte *palette, uin
 
 } // End of anonymous namespace
 
-VideoDescription::VideoDescription(QuickTime::ComponentManager &manager, const QuickTime::SampleDescription &entry)
+VideoDescription::VideoDescription(QuickTime::ComponentManager &manager, const QuickTime::SampleDescription &entry, const QuickTime::ColorTable *movieTable)
 		: _manager(manager), _entry(entry), _valid(true), _dataDepth(0), _paletteSize(0) {
 	memset(_palette, 0, sizeof(_palette));
 
@@ -163,7 +163,9 @@ VideoDescription::VideoDescription(QuickTime::ComponentManager &manager, const Q
 	// the grey depths name their table themselves; a colour depth looks at the id of the
 	// description
 	const int16 clutId = entry.video.clutId;
-	if (depth > 32) {
+	if (movieTable && (depth > 32 || clutId > 0 || clutId == -1)) {
+		tableFromDescription(*movieTable, _palette, _paletteSize);
+	} else if (depth > 32) {
 		_valid = defaultTable(depth, _palette, _paletteSize);
 	} else if (clutId > 0 || clutId == -1) {
 		_valid = defaultTable(clutId == -1 ? depth : clutId, _palette, _paletteSize);

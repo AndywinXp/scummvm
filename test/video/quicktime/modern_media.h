@@ -1098,14 +1098,15 @@ public:
 	void test_the_table_of_the_built_in_handlers_and_the_ones_that_a_release_registers() {
 		uint count = 0;
 		const QuickTimeModern::MediaHandlerRegistration *rows = QuickTimeModern::builtinMediaHandlers(count);
-		TS_ASSERT_EQUALS(count, 14u);
-		const QuickTime::OSType order[14] = {MKTAG('v', 'i', 'd', 'e'), MKTAG('s', 'o', 'u', 'n'), MKTAG('t', 'e', 'x', 't'), MKTAG('s', 'p', 'r', 't'),
+		TS_ASSERT_EQUALS(count, 15u);
+		const QuickTime::OSType order[15] = {MKTAG('v', 'i', 'd', 'e'), MKTAG('s', 'o', 'u', 'n'), MKTAG('t', 'e', 'x', 't'), MKTAG('s', 'p', 'r', 't'),
 			MKTAG('t', 'w', 'e', 'n'), MKTAG('t', 'm', 'c', 'd'), MKTAG('m', 'u', 's', 'i'), MKTAG('q', 't', 'v', 'r'), MKTAG('o', 'b', 'j', 'e'),
-			MKTAG('p', 'a', 'n', 'o'), MKTAG('S', 'T', 'p', 'n'), MKTAG('M', 'P', 'E', 'G'), MKTAG('m', '1', 'v', ' '), MKTAG('m', '1', 'a', ' ')};
-		for (uint i = 0; i < count && i < 14; i++)
+			MKTAG('p', 'a', 'n', 'o'), MKTAG('S', 'T', 'p', 'n'), MKTAG('M', 'P', 'E', 'G'), MKTAG('m', '1', 'v', ' '), MKTAG('m', '1', 'a', ' '),
+			MKTAG('m', 'o', 'o', 'v')};
+		for (uint i = 0; i < count && i < 15; i++)
 			TS_ASSERT_EQUALS(rows[i].mediaType, order[i]);
 
-		// only the MPEG rows are gated by a capability
+		// only the MPEG rows and the row of movies in a track are gated by a capability
 		for (uint i = 0; i < count; i++)
 			TS_ASSERT_EQUALS(rows[i].capability != 0, i >= 11);
 
@@ -1127,6 +1128,8 @@ public:
 			TS_ASSERT_EQUALS(host._manager.count(QuickTimeModern::describeMediaHandler(MKTAG('s', 'o', 'u', 'n'))), 1u);
 			const uint mpeg = versions[v] == QuickTime::kVersion5_02 ? 1u : 0u;
 			TS_ASSERT_EQUALS(host._manager.count(QuickTimeModern::describeMediaHandler(MKTAG('M', 'P', 'E', 'G'))), mpeg);
+			const uint movies = versions[v] == QuickTime::kVersion3_0 ? 0u : 1u;
+			TS_ASSERT_EQUALS(host._manager.count(QuickTimeModern::describeMediaHandler(MKTAG('m', 'o', 'o', 'v'))), movies);
 		}
 	}
 };

@@ -82,6 +82,7 @@ void registerWiredPackages(WiredEngine &engine) {
 	createWiredMusicActions(engine);
 	createWiredVrActions(engine);
 	createWiredTextActions(engine);
+	createWiredChildMovieActions(engine);
 
 	createWiredGeneralOperands(engine);
 	createWiredDateOperands(engine);

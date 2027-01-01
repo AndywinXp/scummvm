@@ -50,7 +50,8 @@ enum Capability {
 	// not say whether a movie has it.
 	kCapWiredActions = 1 << 7,
 	kCapAviImport = 1 << 8,           // The importer that opens AVI files (4.1.2); 3.0 refuses them.
-	kCapIndeo3Codec = 1 << 9          // The Indeo 3 decompressor (4.1.2); 3.0 has none.
+	kCapIndeo3Codec = 1 << 9,         // The Indeo 3 decompressor (4.1.2); 3.0 has none.
+	kCapMovieMedia = 1 << 10          // The media handler of movies in a track (4.1.2); 3.0 has none.
 };
 
 /**

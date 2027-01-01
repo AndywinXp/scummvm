@@ -599,7 +599,7 @@ int32 PictureDrawer::drawImage(const PictureNode &node, const PictureRect &targe
 	QuickTime::SampleDescription entry;
 	describeNode(node, entry);
 
-	VideoDescription description(_host.components(), entry);
+	VideoDescription description(_host.components(), entry, nullptr);
 	allocated = description.isValid() && node.width != 0 && node.height != 0;
 	if (!allocated)
 		return kInternalQuickTimeError;

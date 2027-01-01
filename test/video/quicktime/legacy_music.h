@@ -30,6 +30,7 @@
 #include "test/video/quicktime/atoms_builder.h"
 #include "test/video/quicktime/legacy_music_support.h"
 #include "test/video/quicktime/legacy_video_support.h"
+#include "video/quicktime/legacy/errors.h"
 
 class QuickTimeLegacyMusicTestSuite : public CxxTest::TestSuite {
 	typedef QuickTimeMusicTest::Words Words;
@@ -134,6 +135,20 @@ public:
 		TS_ASSERT(player.deviceOpen());
 		model.setActive(false);
 		TS_ASSERT(!player.deviceOpen());
+	}
+
+	// A player that has no device to play the music on answers what the toolbox answers to the question of the status of the movie
+	void testStatusWithoutADevice() {
+		using namespace QuickTimeMusicTest;
+
+		TuneMovie movie(plainTune());
+		Host host(QuickTime::kVersion2_12, movie.file);
+		QuickTimeLegacy::MusicMedia without(host, movie.info, movie.track, nullptr);
+		TS_ASSERT_EQUALS(without.status(), (int32)QuickTimeLegacy::kSoundSupportNotAvailable);
+
+		RecordingOutput output(host._clock);
+		QuickTimeLegacy::MusicMedia with(host, movie.info, movie.track, &output);
+		TS_ASSERT_EQUALS(with.status(), QuickTime::kNoErr);
 	}
 
 	// The device is open only while the movie plays forward with a volume

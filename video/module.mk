@@ -94,6 +94,7 @@ MODULE_OBJS += \
 	quicktime/common/region.o \
 	quicktime/common/resource_fork.o \
 	quicktime/common/timemap.o \
+	quicktime/common/user_data.o \
 	quicktime/component/builtin.o \
 	quicktime/component/component.o \
 	quicktime/component/legacy_manager.o \
@@ -126,6 +127,7 @@ MODULE_OBJS += \
 	quicktime/legacy/picture_movie.o \
 	quicktime/legacy/picture_source.o \
 	quicktime/legacy/runtime.o \
+	quicktime/legacy/sample_access.o \
 	quicktime/legacy/scheduler.o \
 	quicktime/legacy/sound.o \
 	quicktime/legacy/sound_convert.o \
@@ -188,6 +190,7 @@ MODULE_OBJS += \
 	quicktime/modern/dls_wave.o \
 	quicktime/modern/double_rows.o \
 	quicktime/modern/edits.o \
+	quicktime/modern/edits_edit.o \
 	quicktime/modern/effect_alpha_compositor.o \
 	quicktime/modern/effect_alpha_gain.o \
 	quicktime/modern/effect_blit_noise.o \
@@ -221,6 +224,13 @@ MODULE_OBJS += \
 	quicktime/modern/media_input.o \
 	quicktime/modern/movie.o \
 	quicktime/modern/movie_controller.o \
+	quicktime/modern/movie_media.o \
+	quicktime/modern/movie_media_actions.o \
+	quicktime/modern/movie_media_child.o \
+	quicktime/modern/movie_media_elements.o \
+	quicktime/modern/movie_media_layout.o \
+	quicktime/modern/movie_media_status.o \
+	quicktime/modern/movie_media_time.o \
 	quicktime/modern/mpeg_import.o \
 	quicktime/modern/mpeg_media.o \
 	quicktime/modern/music.o \
@@ -346,6 +356,7 @@ MODULE_OBJS += \
 	quicktime/modern/vr_support.o \
 	quicktime/modern/vr_tiles.o \
 	quicktime/modern/wired_actions_movie.o \
+	quicktime/modern/wired_actions_movie_media.o \
 	quicktime/modern/wired_actions_music.o \
 	quicktime/modern/wired_actions_sprite.o \
 	quicktime/modern/wired_actions_system.o \

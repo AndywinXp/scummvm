@@ -80,6 +80,17 @@ public:
 	void closeMovie(QuickTime::Movie *movie) override;
 
 	/**
+	 * Open the movie that a data reference names for a track that plays it (the media of movies in a
+	 * track): the resolver of the options opens the reference. The movie belongs to the caller: the
+	 * runtime does not task it and does not delete it, closeChildMovie() does.
+	 *
+	 * @param error  Receives kNoErr or what made the movie fail to open.
+	 * @return the movie, 0 when it could not be opened
+	 */
+	ModernMovie *openChildMovie(const QuickTime::DataRefEntry &reference, QuickTime::ComponentResult &error);
+	void closeChildMovie(ModernMovie *movie);
+
+	/**
 	 * MoviesTask over every active movie, with the budget of the release or of
 	 * the host.
 	 *

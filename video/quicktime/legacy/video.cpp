@@ -106,10 +106,16 @@ VideoMedia::VideoMedia(MediaHost &host, const QuickTime::MovieInfo &movie, const
 	if (entries.empty())
 		return;
 
+	// The releases from 2.01 realize the colour table of the movie as the palette of a display that follows the movie,
+	// in place of the standard table that an image names
+	const QuickTime::DisplayModel &display = host.output().display();
+	const bool followsMovie = display.depth == 8 && display.paletteMode == QuickTime::DisplayModel::kPaletteMovie;
+	const QuickTime::ColorTable *movieTable = host.version() >= QuickTime::kVersion2_01 && followsMovie && movie.hasColorTable ? &movie.colorTable : nullptr;
+
 	_converter.reset(new QuickTime::FrameConverter(host.output().display(), host.version()));
 	_valid = true;
 	for (uint i = 0; i < entries.size(); i++) {
-		VideoDescription *description = new VideoDescription(host.components(), entries[i]);
+		VideoDescription *description = new VideoDescription(host.components(), entries[i], movieTable);
 		_descriptions.push_back(description);
 		if (!description->isValid())
 			_valid = false;

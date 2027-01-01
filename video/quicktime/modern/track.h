@@ -183,7 +183,7 @@ public:
 	int16 volume() const override { return _volume; }
 	void setVolume(int16 volume) override;
 
-	uint32 id() const { return _info.id; }
+	uint32 id() const override { return _info.id; }
 
 	/** The place in the movie, counted from 0. */
 	uint index() const { return _index; }
@@ -202,18 +202,24 @@ public:
 	/** The alternate group, 0 for none: one track of a group plays. */
 	int16 alternateGroup() const { return _info.alternateGroup; }
 
-	/** The size of the track, 16.16. */
-	QuickTime::Fixed width() const { return _info.width; }
-	QuickTime::Fixed height() const { return _info.height; }
+	/** The size of the track, 16.16: the one of the header until setSize() changes it. */
+	QuickTime::Fixed width() const { return _width; }
+	QuickTime::Fixed height() const { return _height; }
+
+	/**
+	 * SetTrackDimensions: a size that differs from the one the track has makes the movie work out its
+	 * tracks and its box again.
+	 */
+	void setSize(QuickTime::Fixed width, QuickTime::Fixed height);
 
 	/**
 	 * The clip region of the track in track coordinates (the 'clip' atom); 0
 	 * for none.
 	 */
-	const QuickTime::Region *clip() const { return _clip.get(); }
+	const QuickTime::Region *clip() const override { return _clip.get(); }
 
 	/** Set the clip region; the track takes a copy. 0 removes it. */
-	void setClip(const QuickTime::Region *clip);
+	void setClip(const QuickTime::Region *clip) override;
 
 	/**
 	 * The mode that the pictures are drawn with: the one that a modifier gave, or
@@ -233,11 +239,64 @@ public:
 	void setBalance(int16 balance);
 	int16 balance() const override { return _balance; }
 
+	/**
+	 * GetTrackOffset: the length of the empty edit that the track starts with, movie time scale; 0 for
+	 * a track that starts with media.
+	 */
+	QuickTime::TimeValue offset() const override;
+	void dimensions(QuickTime::Fixed &width, QuickTime::Fixed &height) const override;
+
+	/** GetTrackUsage, SetTrackUsage: the usage bits without the enabled flag. */
+	uint32 trackUsage() const override { return _usage & 0xE; }
+	void setTrackUsage(uint32 usage) override { setUsage(usage, 0xE); }
+
+	/** GetTrackAlternate: the next track of the alternate group, counting from the end back to the first. */
+	QuickTime::Track *alternate() override;
+
+	/**
+	 * PtInTrack: whether a point of the movie is where the track shows something, for a point that
+	 * the display clip of the movie leaves in.
+	 */
+	bool containsPoint(const Common::Point &where) const override;
+
+	bool getTrackMatte(Common::Rect &bounds, Common::Array<byte> &alpha) const override;
+	void setTrackMatte(const Common::Rect &bounds, const Common::Array<byte> &alpha) override;
+
+	QuickTime::TimeScale mediaTimeScale() const override { return _info.media.timeScale; }
+	QuickTime::TimeValue mediaDuration() const override { return (QuickTime::TimeValue)_info.media.duration; }
+	int16 mediaLanguage() const override { return (int16)_info.media.language; }
+	int16 mediaQuality() const override { return (int16)_info.media.quality; }
+	QuickTime::TimeValue trackTimeToMediaTime(QuickTime::TimeValue movieTime) const override { return movieToMediaTime(movieTime); }
+	QuickTime::UserDataView userData() const override;
+
+	/**
+	 * GetMediaSample and GetMediaSampleInfo: the sample that a media time is in, as one sample (the
+	 * table of samples gives the samples that a run holds one at a time).
+	 */
+	QuickTime::ComponentResult mediaSample(QuickTime::TimeValue mediaTime, bool withData, QuickTime::MediaSample &sample) override;
+	const QuickTime::SampleDescription *sampleDescription(int32 index) const override;
+	QuickTime::ComponentResult mediaTimeToSample(QuickTime::TimeValue mediaTime, int32 &sample, QuickTime::TimeValue *start, QuickTime::TimeValue *duration) const override;
+	QuickTime::ComponentResult sampleToMediaTime(int32 sample, QuickTime::TimeValue &start, QuickTime::TimeValue &duration) const override;
+	int32 syncSampleCount() const override;
+	Graphics::Surface *pictureAt(QuickTime::TimeValue movieTime, int32 &error) override;
+
 	ModernMedia &media() { return _media; }
 	const EditMap &edits() const override { return _edits; }
 
+	/**
+	 * The edits of the track, for the calls that edit the track (SetTrackOffset and the segments). The
+	 * caller tells the track with editsChanged() when it has changed them.
+	 */
+	EditMap &editList() { return _edits; }
+
+	/**
+	 * The edits of the track were changed: the duration of the movie is worked out again, the movie
+	 * looks at its tracks again and the handler is told (TrackEdit_NotifyMediaTimeMappingChanged).
+	 */
+	void editsChanged();
+
 	/** The duration of the track: the sum of its edits, movie scale. */
-	QuickTime::TimeValue duration() const { return _edits.duration(); }
+	QuickTime::TimeValue duration() const override { return _edits.duration(); }
 
 	/** The handler of the media, 0 when none was started. */
 	MediaHandler *handler() const { return _unusable ? nullptr : _media.handler(); }
@@ -515,6 +574,15 @@ public:
 	void setModifierGraphicsMode(const GraphicsMode *mode) override;
 	void setVolumeScale(int16 scale) override;
 	MediaHandler *trackHandler(uint32 trackId) override;
+	QuickTime::TimeValue trackNextInterestingTime(uint32 flags, QuickTime::TimeValue from, QuickTime::Fixed rate) const override;
+	ModernMovie *ownerMovie() override { return &_movie; }
+	ModernTrack *ownerTrack() override { return this; }
+	QuickTime::Fixed trackWidth() const override { return _width; }
+	QuickTime::Fixed trackHeight() const override { return _height; }
+	void setTrackSize(QuickTime::Fixed width, QuickTime::Fixed height) override { setSize(width, height); }
+	const QuickTime::Matrix &trackMatrix() const override { return _matrix; }
+	void setTrackMatrix(const QuickTime::Matrix &matrix) override { setMatrix(matrix); }
+	void setTrackClip(const QuickTime::Region *clip) override { setClip(clip); }
 
 private:
 	ModernMovie &_movie;
@@ -528,6 +596,8 @@ private:
 	QuickTime::Matrix _displayMatrix;
 	QuickTime::Matrix _compositeMatrix;
 	uint32 _mediaGeneration;
+	QuickTime::Fixed _width;
+	QuickTime::Fixed _height;
 	GraphicsMode _graphicsMode;
 	GraphicsMode _modifierMode;
 	bool _hasModifierMode;

@@ -25,6 +25,7 @@
 
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/movie.h"
+#include "video/quicktime/modern/movie_media.h"
 #include "video/quicktime/modern/runtime.h"
 #include "video/quicktime/modern/sprite.h"
 #include "video/quicktime/modern/track.h"
@@ -62,6 +63,7 @@ const OSType kSpriteById = MKTAG('s', 'p', 'i', 'd');
 const OSType kSpriteByIndex = MKTAG('s', 'p', 'i', 'n');
 
 const OSType kTrackNameItem = MKTAG('n', 'a', 'm', 'e');
+const OSType kPlugItem = MKTAG('p', 'l', 'u', 'g');
 
 // The most that a name can hold: a Pascal string
 const uint kNameSize = 256;
@@ -207,6 +209,92 @@ ModernTrack *firstTrackBefore412(WiredContext &context, const WiredActionList &a
 	return nullptr;
 }
 
+/**
+ * The text that a movie gives itself in an item 'plug' of its user data that starts with a prefix ("moviename=" or
+ * "movieid="), compared without regard to the case.
+ *
+ * @return false when no item starts with the prefix
+ */
+bool plugValue(const MovieInfo &info, const char *prefix, Common::String &value) {
+	const uint length = strlen(prefix);
+	for (uint i = 0; i < info.userData.size(); i++) {
+		const UserDataItem &item = info.userData[i];
+		if (item.type != kPlugItem || item.data.size() < length)
+			continue;
+
+		const Common::String head((const char *)item.data.data(), length);
+		if (!head.equalsIgnoreCase(prefix))
+			continue;
+
+		value = Common::String((const char *)item.data.data() + length, item.data.size() - length);
+		return true;
+	}
+
+	return false;
+}
+
+/** The number that a text starts with; the digits end it. */
+uint32 parseNumber(const Common::String &text) {
+	uint32 value = 0;
+	for (uint i = 0; i < text.size() && text[i] >= '0' && text[i] <= '9'; i++)
+		value = value * 10 + (uint32)(text[i] - '0');
+
+	return value;
+}
+
+/**
+ * The movie that a track of movies of a movie plays and that has a name or an ID: the tracks of movies that are enabled are
+ * asked in turn for the movie that they show, and the first that is the one is it.
+ */
+ModernMovie *findChildMovie(ModernMovie &movie, const AtomContainer &container, WiredAtom nameAtom, WiredAtom idAtom, Version version) {
+	byte wanted[256];
+	uint32 requestedId = 0;
+
+	if (nameAtom) {
+		if (!readPascalString(container, nameAtom, wanted))
+			return nullptr;
+	} else {
+		int32 value = 0;
+		if (wiredReadLong(container, idAtom, value) != kNoErr)
+			return nullptr;
+
+		requestedId = (uint32)value;
+	}
+
+	for (uint i = 0; i < movie.trackCount(); i++) {
+		ModernTrack *track = movie.trackAt(i);
+		if (track->mediaType() != kMovieMediaType || !track->enabled() || !track->handler())
+			continue;
+
+		ModernMovie *child = static_cast<MovieMediaHandler *>(track->handler())->childMovie();
+		if (!child)
+			continue;
+
+		Common::String value;
+		if (nameAtom) {
+			byte name[256];
+			name[0] = 0;
+			if (plugValue(child->info(), "moviename=", value)) {
+				const uint size = MIN<uint>(value.size(), 255);
+				name[0] = (byte)size;
+				memcpy(name + 1, value.c_str(), size);
+			}
+
+			if (wiredNamesMatch(version, wanted, name))
+				return child;
+		} else {
+			uint32 id = 0;
+			if (plugValue(child->info(), "movieid=", value))
+				id = parseNumber(value);
+
+			if (id == requestedId)
+				return child;
+		}
+	}
+
+	return nullptr;
+}
+
 ModernTrack *spriteTrackOf(ModernTrack *track) {
 	if (!track || !track->handler() || track->handler()->mediaType() != kSpriteMediaType)
 		return nullptr;
@@ -286,9 +374,10 @@ void wiredTrackName(ModernMovie &movie, const ModernTrack &track, byte name[256]
 	}
 }
 
-WiredMovieTarget resolveWiredMovieTarget(WiredContext &context, const WiredActionList &actions, WiredAtom atom, WiredAtom targetAtom) {
+WiredMovieTarget resolveWiredMovieTarget(WiredContext &context, const WiredActionList &actions, WiredAtom atom, WiredAtom targetAtom, ModernMovie *searchFrom) {
+	ModernMovie &searchMovie = searchFrom ? *searchFrom : context.movie();
 	WiredMovieTarget target;
-	target.movie = &context.movie();
+	target.movie = &searchMovie;
 
 	const AtomContainer &container = *actions.container;
 	const Version version = context.movie().runtime().version();
@@ -300,7 +389,7 @@ WiredMovieTarget resolveWiredMovieTarget(WiredContext &context, const WiredActio
 		target.targetAtom = targetAtom;
 
 		bool movieIsGone = false;
-		bool movieFromTrack = false;
+		bool movieDecided = false;
 		const WiredAtom byName = container.findChild(targetAtom, kMovieByName, 1);
 		const WiredAtom byId = container.findChild(targetAtom, kMovieById, 1);
 
@@ -316,26 +405,49 @@ WiredMovieTarget resolveWiredMovieTarget(WiredContext &context, const WiredActio
 			target.external = version >= kVersion5_02;
 			movieIsGone = true;
 		} else if (container.findChild(targetAtom, kParentMovie, 1)) {
-			// The movie has no parent
-			movieIsGone = true;
+			// The movie that plays this one
+			ModernTrack *parent = searchMovie.parentTrack();
+			if (parent) {
+				target.movie = parent->ownerMovie();
+				movieDecided = true;
+			} else {
+				movieIsGone = true;
+			}
 		} else if (container.findChild(targetAtom, kRootMovie, 1)) {
-			// Before 5.02 the root of a movie that has no parent is not found; from then on it is the movie itself
-			movieIsGone = version < kVersion5_02;
+			// The movie that nothing plays, above this one. A movie that is played by none has no root before 5.02; from then
+			// on it is the movie itself
+			ModernMovie *root = &searchMovie;
+			while (root->parentTrack())
+				root = root->parentTrack()->ownerMovie();
+
+			if (root != &searchMovie) {
+				target.movie = root;
+				movieDecided = true;
+			} else {
+				movieIsGone = version < kVersion5_02;
+			}
 		} else {
 			bool named = false;
-			ModernTrack *track = trackNamedBy(context, actions, context.movie(), targetAtom, kTrackOfMovieByName, kTrackOfMovieById, kTrackOfMovieByIndex, named);
+			ModernTrack *track = trackNamedBy(context, actions, searchMovie, targetAtom, kTrackOfMovieByName, kTrackOfMovieById, kTrackOfMovieByIndex, named);
 
-			// The movie of a track that plays a movie is not carried out here; a track that is no movie track
-			// does not name a movie either
+			// The movie that a track of movies plays; a track that plays no movies does not name one
 			if (named && track) {
-				movieIsGone = true;
-				movieFromTrack = true;
+				MovieMediaHandler *movies = track->mediaType() == kMovieMediaType ? static_cast<MovieMediaHandler *>(track->handler()) : nullptr;
+				target.movie = movies ? movies->childMovie() : nullptr;
+				movieIsGone = target.movie == nullptr;
+				movieDecided = true;
 			}
 		}
 
-		// A movie that a movie names by its name or ID inside a track is not found
-		if (!movieFromTrack && (container.findChild(targetAtom, kChildMovieByName, 1) || container.findChild(targetAtom, kChildMovieById, 1)))
-			movieIsGone = true;
+		// A movie that a track of movies plays, named by the name or the ID that it gives itself
+		if (!movieIsGone && !movieDecided) {
+			const WiredAtom childByName = container.findChild(targetAtom, kChildMovieByName, 1);
+			const WiredAtom childById = container.findChild(targetAtom, kChildMovieById, 1);
+			if (childByName || childById) {
+				target.movie = findChildMovie(searchMovie, container, childByName, childById, version);
+				movieIsGone = target.movie == nullptr;
+			}
+		}
 
 		if (movieIsGone) {
 			target.movie = nullptr;
@@ -347,7 +459,7 @@ WiredMovieTarget resolveWiredMovieTarget(WiredContext &context, const WiredActio
 	const WiredAtom nested = container.findChild(targetAtom, kTargetAtom, 1);
 	if (nested) {
 		const bool external = target.external;
-		target = resolveWiredMovieTarget(context, actions, atom, nested);
+		target = resolveWiredMovieTarget(context, actions, atom, nested, target.movie);
 		target.external = target.external || external;
 	}
 

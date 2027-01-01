@@ -174,7 +174,7 @@ public:
 	 *
 	 * @return the region, or 0 when the movie has none
 	 */
-	const QuickTime::Region *clip() const { return _hasClip ? &_clip : nullptr; }
+	const QuickTime::Region *clip() const override { return _hasClip ? &_clip : nullptr; }
 
 	/**
 	 * The bounds of the movie before any matrix (GetMovieNaturalBoundsRect).
@@ -298,6 +298,15 @@ public:
 	/** The track with an id, 0 for none (GetMovieTrack). */
 	ModernTrack *trackById(uint32 id);
 
+	/** GetMovieTrack for a host: the track with an id, or the error that the original records. */
+	QuickTime::Track *trackWithId(uint32 id) override;
+
+	/**
+	 * GetMovieIndTrackType: the tracks that are for the preview state of the movie are counted, and
+	 * the ones of the type that come at the index win.
+	 */
+	QuickTime::Track *trackOfType(int32 index, QuickTime::OSType type, uint32 flags) override;
+
 	/** A track by its place in the movie, 0 for none. */
 	ModernTrack *trackAt(uint index) const { return index < _tracks.size() ? _tracks[index] : nullptr; }
 
@@ -307,12 +316,53 @@ public:
 
 	/**
 	 * Whether a point, in the coordinates of the movie, is over a track that shows something
-	 * (PtInMovie).
+	 * (PtInMovie); a point that the display clip of the movie leaves out is not.
 	 */
-	bool containsPoint(const Common::Point &where) const;
+	bool containsPoint(const Common::Point &where) const override;
 
 	/** Whether an enabled track has a characteristic (GetMovieIndTrackType by characteristic). */
 	bool hasTracksWith(QuickTime::OSType characteristic) const;
+
+	// The header of the movie
+
+	uint32 getCreationTime() const override { return _info->creationTime; }
+	uint32 getModificationTime() const override { return _info->modificationTime; }
+	QuickTime::Fixed getPreferredRate() const override { return _info->preferredRate; }
+	void setPreferredRate(QuickTime::Fixed rate) override { _info->preferredRate = rate; }
+	int16 getPreferredVolume() const override { return _info->preferredVolume; }
+	void setPreferredVolume(int16 volume) override { _info->preferredVolume = volume; }
+	QuickTime::TimeValue getPosterTime() const override { return _info->posterTime; }
+	void setPosterTime(QuickTime::TimeValue time) override { _info->posterTime = time; }
+	void getPreviewTime(QuickTime::TimeValue &start, QuickTime::TimeValue &duration) const override;
+
+	/**
+	 * SetMoviePreviewTime: the segment is kept, and a movie that previews has it as its active
+	 * segment at once.
+	 */
+	void setPreviewTime(QuickTime::TimeValue start, QuickTime::TimeValue duration) override;
+	void getActiveSegment(QuickTime::TimeValue &start, QuickTime::TimeValue &duration) const override;
+
+	/** GetMovieSelection, SetMovieSelection: the selection that the header carries. */
+	int32 getSelection(QuickTime::TimeValue &start, QuickTime::TimeValue &duration) const override;
+	int32 setSelection(QuickTime::TimeValue start, QuickTime::TimeValue duration) override;
+
+	void setClip(const QuickTime::Region *clip) override;
+	const QuickTime::Region *displayClip() const override { return _hasDisplayClip ? &_displayClip : nullptr; }
+	void setDisplayClip(const QuickTime::Region *clip) override;
+	void setAutoAlternates(bool enable) override;
+	QuickTime::UserDataView userData() const override;
+
+	// Pictures
+
+	Graphics::Surface *pictureAt(QuickTime::TimeValue time, int32 &error) override;
+	Graphics::Surface *posterImage(int32 &error) override;
+	void showPoster() override;
+
+	/**
+	 * GetTrackPict: the picture that one track makes at a movie time, in the coordinates of the
+	 * movie; the other tracks do not draw, except those that move by themselves.
+	 */
+	Graphics::Surface *trackPicture(ModernTrack &track, QuickTime::TimeValue time, int32 &error);
 
 	// Output
 
@@ -458,7 +508,15 @@ public:
 	 * told that the movie changed, which makes it keep the preview interval of the header as what the slider and the play
 	 * stand for.
 	 */
-	void setPreviewMode(bool preview);
+	void setPreviewMode(bool preview) override;
+
+	bool getPreviewMode() const override { return previewMode(); }
+
+	/**
+	 * PlayMoviePreview: the movie previews, from the start of the preview segment at the rate 1.0
+	 * until it is done or the procedure stops it, and is put back as it was.
+	 */
+	void playPreview(bool (*callOut)(void *refCon), void *refCon) override;
 
 	/** The language of the movie (SetMovieLanguage). */
 	int32 language() const { return _language; }
@@ -513,7 +571,7 @@ public:
 	void selectAlternates();
 
 	/** SetMovieLanguage. */
-	void setLanguage(int32 language);
+	void setLanguage(int32 language) override;
 
 	/**
 	 * SetMovieDrawingCompleteProc: called after a task that drew (or always,
@@ -528,6 +586,12 @@ public:
 	 * the next task.
 	 */
 	void trackChanged(ModernTrack *track);
+
+	/**
+	 * The edits of a track were changed by a call that edits it: the duration of the movie and what
+	 * the tracks show are worked out again.
+	 */
+	void trackEditsChanged(ModernTrack *track);
 
 	/**
 	 * A modifier changed what a track shows or how: the tracks are looked at again at
@@ -571,6 +635,13 @@ public:
 	bool inTask() const { return _inTask; }
 
 	/**
+	 * The track of another movie that plays this one (the media of movies in a track); 0 for a
+	 * movie that is not played by one. The track that plays it sets it and takes it away.
+	 */
+	ModernTrack *parentTrack() const { return _parentTrack; }
+	void setParentTrack(ModernTrack *track) { _parentTrack = track; }
+
+	/**
 	 * Move the movie to a time that the next task draws: the picture that stands is not made again at once.
 	 */
 	void setCurrentTimeForNextTask(QuickTime::TimeValue time);
@@ -611,12 +682,31 @@ private:
 	void taskTimeAndFlags(uint32 taskFlags, QuickTime::TimeValue &movieTime, uint32 &flagsIn);
 	void attachWiredSinks(WiredEventSink *sink);
 
+	/** A press or a move of the pointer that a track takes for the movie that it plays. */
+	bool handleTrackEvent(const Common::Event &event);
+
 	/** A press on a link in the user data of the movie or of a track: see StandardController::linkPress(). */
 	bool linkPressed(const Common::Event &event);
 	void recomputeDuration();
 	void processDeferredEdits();
 	QuickTime::ComponentResult activate(bool active);
 	void selectAlternatesBy(bool requireLanguageMatch);
+
+	// What a picture of the movie saves and gives back
+	struct Capture {
+		bool active;
+		QuickTime::Fixed rate;
+		QuickTime::TimeValue time;
+		QuickTime::TimeValue segmentStart;
+		QuickTime::TimeValue segmentDuration;
+		uint32 previewState;
+	};
+
+	void beginCapture(Capture &capture, uint32 previewState);
+	void drawAt(QuickTime::TimeValue time);
+	void endCapture(const Capture &capture);
+	void setPreviewState(uint32 state);
+	Graphics::Surface *copyPicture(const Common::Rect &area);
 	void ensureBox() const;
 	void buildDisplayRegions(QuickTime::TimeValue movieTime);
 	void saveVisibleRegion(const QuickTime::Region &current);
@@ -652,6 +742,9 @@ private:
 	QuickTime::Matrix _matrix;
 	QuickTime::Region _clip;
 	bool _hasClip;
+	QuickTime::Region _displayClip;            // SetMovieDisplayClipRgn: in the coordinates of the picture.
+	bool _hasDisplayClip;
+	bool _autoAlternates;                      // SetAutoTrackAlternatesEnabled.
 	int16 _volume;
 	int16 _soundVolume;
 	bool _active;
@@ -681,6 +774,7 @@ private:
 	DrawingCompleteProc _drawingCompleteProc;
 	void *_drawingCompleteRefCon;
 	uint32 _drawingCompleteFlags;
+	ModernTrack *_parentTrack;
 
 	// The picture
 	mutable bool _boxValid;

@@ -53,6 +53,7 @@ enum ModernError {
 	kBadEditList = -2017,
 	kMovieToolboxUninitialized = -2020,
 	kBadTrackIndex = -2028,
+	kTrackIDNotFound = -2029,
 	kTrackNotInMovie = -2030,
 	kTimeNotInTrack = -2031,
 	kTimeNotInMedia = -2032,

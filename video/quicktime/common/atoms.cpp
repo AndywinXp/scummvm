@@ -353,6 +353,8 @@ MediaKind mediaKindOf(OSType handlerSubType) {
 		return kMediaMpeg;
 	case MKTAG('t', 'm', 'c', 'd'):
 		return kMediaTimecode;
+	case MKTAG('m', 'o', 'o', 'v'):
+		return kMediaMovie;
 	default:
 		return kMediaOther;
 	}
