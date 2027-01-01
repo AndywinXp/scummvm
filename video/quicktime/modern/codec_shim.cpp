@@ -624,9 +624,13 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	shim->scaledYuv = false;
 
 	// 4.1.2 and 5.02 convert the planes of Sorenson Video 1 to the rectangle that a picture that is made
-	// smaller goes to in one step, for the displays of 15, 16 and 32 bits; a picture that is made
-	// larger is converted whole and then scaled
-	const bool scalesPlanes = rule == kRuleSvq1 && _version >= kVersion4_12 && frame.matrix.m[0][0] < 0x10000 && frame.matrix.m[1][1] < 0x10000 &&
+	// smaller goes to in one step, for the displays of 15, 16 and 32 bits. The image compression
+	// manager hands the scaling to that converter only when the picture is reduced (not made larger
+	// in either direction) and nothing cuts it, not even a rectangle, as when it lands partly outside
+	// the destination: the other pictures are converted whole and then scaled and cut
+	const bool reduced = (frame.matrix.m[0][0] < 0x10000 || frame.matrix.m[1][1] < 0x10000) && frame.matrix.m[0][0] <= 0x10000 && frame.matrix.m[1][1] <= 0x10000;
+	const bool cutByRegion = frame.mask != nullptr;
+	const bool scalesPlanes = rule == kRuleSvq1 && _version >= kVersion4_12 && reduced && !cutByRegion &&
 		matrixType(frame.matrix) <= kMatrixScaleTranslate && frame.matrix.m[0][0] > 0 && frame.matrix.m[1][1] > 0 &&
 		(frame.destinationFormat == tag32() || frame.destinationFormat == kPixel32ARGB || frame.destinationFormat == kPixel32ABGR ||
 			frame.destinationFormat == kPixel32RGBA || frame.destinationFormat == kPixel16LE555 || frame.destinationFormat == kPixel16LE565);

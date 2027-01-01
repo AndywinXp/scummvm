@@ -85,8 +85,8 @@ struct Sample {
  */
 class Yuv9Scaler::Row {
 public:
-	Row(const Tables &tables, const Graphics::PixelFormat &format, bool scaled, bool quietsNumbers) :
-			_tables(tables), _format(format), _sixteen(format.bytesPerPixel == 2), _scaled(scaled), _pairLayout(0), _rows(nullptr) {
+	Row(const Tables &tables, const Graphics::PixelFormat &format, bool quietsNumbers) :
+			_tables(tables), _format(format), _sixteen(format.bytesPerPixel == 2), _pairLayout(0), _rows(nullptr) {
 		if (quietsNumbers && format.bytesPerPixel == 4 && format.rShift == 8 && format.gShift == 16 && format.bShift == 24)
 			_pairLayout = 1;
 		else if (quietsNumbers && format.bytesPerPixel == 4 && format.bShift == 8 && format.gShift == 16 && format.rShift == 24)
@@ -107,18 +107,16 @@ private:
 		sample.luma = _rows->luma[column.first >> 1];
 		sample.blue = _rows->blue[column.first >> 2];
 		sample.red = _rows->red[column.first >> 2];
-		if (_scaled) {
-			const int middle = (column.first + column.second) >> 3;
-			sample.luma += _rows->lumaSecond[column.second >> 1];
-			sample.blue += _rows->blue[middle];
-			sample.red += _rows->red[middle];
-		}
+		const int middle = (column.first + column.second) >> 3;
+		sample.luma += _rows->lumaSecond[column.second >> 1];
+		sample.blue += _rows->blue[middle];
+		sample.red += _rows->red[middle];
 
 		return sample;
 	}
 
 	int lumaAt(const Position &column) const {
-		return _rows->luma[column.first >> 1] + (_scaled ? _rows->lumaSecond[column.second >> 1] : 0);
+		return _rows->luma[column.first >> 1] + _rows->lumaSecond[column.second >> 1];
 	}
 
 	int level(int index) const {
@@ -144,8 +142,7 @@ private:
 		int head = count;
 		int blocks = 0;
 
-		// a picture that is converted by the unscaled kernel takes the samples pixel by pixel
-		if (count > 6 && _scaled) {
+		if (count > 6) {
 			head = (int)((0u - (uint32)((uintptr)out / 2)) & 3);
 			blocks = (count - head) / 4;
 		}
@@ -187,7 +184,7 @@ private:
 	void convertPixels(byte *out, int count, const Position *columns) {
 		int head = count;
 		int blocks = 0;
-		if (count > 2 && _scaled) {
+		if (count > 2) {
 			head = (int)((0u - (uint32)((uintptr)out / 4)) & 1);
 			blocks = (count - head) / 2;
 		}
@@ -231,13 +228,11 @@ private:
 	const Tables &_tables;
 	const Graphics::PixelFormat &_format;
 	const bool _sixteen;
-	const bool _scaled;
 	int _pairLayout;
 	const Rows *_rows;
 };
 
-Yuv9Scaler::Yuv9Scaler() : _singleNoise(4), _doubleNoise(8) {
-	buildTables(_single, 0);
+Yuv9Scaler::Yuv9Scaler() : _doubleNoise(8) {
 	buildTables(_double, 1);
 }
 
@@ -512,13 +507,11 @@ bool Yuv9Scaler::convert(const byte *luma, int lumaPitch, const byte *u, const b
 
 	// a picture that is made much larger takes its columns for the rows of odd place from a table of its own
 	const bool separate = fixedPointQuotient(0x10000, xScale) <= 0x6000;
-	const bool scaled = xScale <= 0x8000;
 
 	const int columnCount = target.width() + (target.width() & 1);
 	const int rowCount = (target.height() + 3) & ~3;
-	// the columns of the pictures that take two samples for a pixel are those of the middle of the
-	// pixel, the ones of the pictures that take one are those of its start
-	buildColumns(xStep, (int32)((uint32)source.left << 16), columnCount, bounds.left, bounds.right - 1, separate, scaled ? 0x7FFF : 0);
+	// two samples are taken for each pixel: the columns are those of the middle of the pixel
+	buildColumns(xStep, (int32)((uint32)source.left << 16), columnCount, bounds.left, bounds.right - 1, separate, 0x7FFF);
 	buildRows(yStep, (int32)((uint32)source.top << 16), rowCount, bounds.top, bounds.bottom - 1);
 
 	const int chromaColumns = (width + 3) / 4;
@@ -527,9 +520,8 @@ bool Yuv9Scaler::convert(const byte *luma, int lumaPitch, const byte *u, const b
 	widen(v, chromaPitch, chromaColumns, chromaRows, _widenedV);
 	const int widenedPitch = chromaColumns * 2;
 
-	const Tables &tables = scaled ? _double : _single;
-	const int8 *noiseTable = (scaled ? _doubleNoise : _singleNoise).offsets();
-	Row row(tables, destination.format, scaled, quietsNumbers);
+	const int8 *noiseTable = _doubleNoise.offsets();
+	Row row(_double, destination.format, quietsNumbers);
 
 	// the rows of even place are converted first and then the ones of odd place, and each pass takes
 	// the offsets of the noise from a place of its own

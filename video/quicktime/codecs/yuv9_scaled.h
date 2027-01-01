@@ -41,9 +41,6 @@ namespace QuickTime {
  * as those of a picture that is not scaled. The positions of the columns and the rows are tables made
  * for the rectangle: a picture that is made larger repeats samples, one that is made smaller skips
  * them.
- *
- * A picture that is made smaller to more than half of its width takes one sample of the luma and of
- * the chroma for each pixel, at the start of the pixel, and no sharing of the chroma between pixels.
  */
 class Yuv9Scaler {
 public:
@@ -108,9 +105,7 @@ private:
 	void buildRows(int step, int start, int count, int minimum, int maximum);
 	void widen(const byte *plane, int pitch, int columns, int rows, Common::Array<byte> &widened) const;
 
-	Tables _single;      // for the sums of one sample
 	Tables _double;      // for the sums of two samples
-	LumaNoise _singleNoise;
 	LumaNoise _doubleNoise;
 	Common::Array<Position> _firstColumns;
 	Common::Array<Position> _secondColumns;
