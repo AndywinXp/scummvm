@@ -24,6 +24,7 @@
 #include "common/textconsole.h"
 #include "common/util.h"
 
+#include "video/quicktime/modern/indexed_tables.h"
 #include "video/quicktime/modern/transfer.h"
 
 namespace QuickTimeModern {
@@ -45,8 +46,16 @@ void Layer::setPalette(const byte *rgb, uint colors, uint32 seed) {
 Compositor::Compositor(const DisplayModel &display, Version version) : _display(display), _version(version), _background(0), _paletteChanged(false),
 		_damaged(false), _composite(nullptr) {
 	memset(_palette, 0, sizeof(_palette));
-	if (display.isIndexed())
+
+	if (!display.isIndexed())
+		return;
+
+	// the modern releases show the default colour table of the depth, with white first, where the display model of a depth has the one of the drivers of
+	// the older engines; a palette that the host has set is the display's own
+	if (display.paletteMode == DisplayModel::kPaletteCustom)
 		memcpy(_palette, display.palette, sizeof(_palette));
+	else
+		memcpy(_palette, defaultIndexedPalette(display.depth), display.paletteSize() * 3);
 }
 
 Compositor::~Compositor() {

@@ -1,0 +1,682 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "common/util.h"
+
+#include "video/quicktime/common/matrix.h"
+#include "video/quicktime/modern/codec_formats.h"
+#include "video/quicktime/modern/errors.h"
+#include "video/quicktime/modern/icm.h"
+#include "video/quicktime/modern/indexed.h"
+#include "video/quicktime/modern/transfer.h"
+
+namespace QuickTimeModern {
+
+using namespace QuickTime;
+
+namespace {
+
+// The bits that a codec answers when a frame is finished: it is done with the source data and with the destination.
+const uint16 kCompletionDone = 3;
+const uint16 kCompletionDropped = 1 << 6;
+
+// A matrix that scales to nothing leaves nothing to draw (the scale of a rotation is not in the diagonal).
+bool hasNothingToDraw(const Matrix &matrix) {
+	return matrixType(matrix) < kMatrixRotate && (matrix.m[0][0] == 0 || matrix.m[1][1] == 0);
+}
+
+// A matrix that scales and moves by positive factors: what a rectangle copy does and a codec that scales may be given.
+bool isSimpleMatrix(const Matrix &matrix) {
+	return matrixType(matrix) < kMatrixRotate && matrix.m[0][0] > 0 && matrix.m[1][1] > 0;
+}
+
+} // End of anonymous namespace
+
+/**
+ * Carries the progress of a codec to the observer of the sequence and
+ * remembers that the observer asked for the frame to be abandoned.
+ */
+class DecompressionSequence::Progress : public ProgressSink {
+public:
+	explicit Progress(FrameObserver *observer) : _observer(observer), _aborted(false) {}
+
+	bool update(uint32 done, uint32 total) override {
+		if (_observer && !_observer->frameProgress(done, total))
+			_aborted = true;
+
+		return !_aborted;
+	}
+
+	bool aborted() const { return _aborted; }
+
+private:
+	FrameObserver *_observer;
+	bool _aborted;
+};
+
+DecompressionSequence::DecompressionSequence(ImageCodecManager &manager, Compositor &compositor, const SampleDescription &description) :
+		_manager(manager), _compositor(compositor), _description(&description), _explicitCodec(0), _instance(nullptr), _mask(nullptr), _matte(nullptr),
+		_accuracy(512), _decodeFormat(0), _bufferFormat(0), _layerFormat(0), _layerColors(0), _path(kPathDirect), _sequenceId(0), _frameNumber(0),
+		_pending(kConditionAll | kConditionFirstFrame), _negotiated(false), _hasDecoded(false), _layerValid(false), _layer(nullptr), _observer(nullptr) {
+	static uint32 sequenceCounter = 0;
+	_sequenceId = ++sequenceCounter;
+	matrixIdentity(_matrix);
+}
+
+DecompressionSequence::~DecompressionSequence() {
+	releaseLayer();
+	closeCodec();
+}
+
+void DecompressionSequence::closeCodec() {
+	if (_instance) {
+		_manager.components().close(_instance);
+		_instance = nullptr;
+	}
+
+	_codec = CodecCandidate();
+}
+
+void DecompressionSequence::releaseLayer() {
+	if (_layer) {
+		_compositor.releaseLayer(_layer);
+		_layer = nullptr;
+	}
+}
+
+ComponentResult DecompressionSequence::start(const IcmDestination &destination, ComponentID explicitCodec) {
+	if (!destination.surface)
+		return kParamErr;
+
+	if (_description->kind != kMediaVideo || _description->video.width == 0 || _description->video.height == 0)
+		return kBadImageDescription;
+
+	_destination = destination;
+	_sourceRect = Common::Rect();
+	_explicitCodec = explicitCodec;
+
+	if (explicitCodec) {
+		// the caller names the codec: it is the only candidate, whatever its speed and flags
+		ComponentDescription named;
+		ComponentInfo info;
+		if (!_manager.components().describe(explicitCodec, named, info) || named.type != kImageCodecComponentType)
+			return kNoCodecErr;
+
+		if (named.subType != _description->format)
+			return kNoCodecErr;
+
+		CodecCandidate candidate;
+		ComponentInstance *probe = _manager.components().open(explicitCodec);
+		if (!probe)
+			return kCantOpenHandler;
+
+		const ComponentResult answer = _manager.components().call(probe, kImageCodecGetCodecInfo, &candidate.info);
+		_manager.components().close(probe);
+		if (answer != kNoErr)
+			return answer;
+
+		candidate.component = explicitCodec;
+		candidate.componentFlags = named.flags;
+		candidate.score = candidate.info.decompressionSpeed;
+		_candidates.push_back(candidate);
+	} else {
+		const ComponentResult built = _manager.buildCandidates(_description->format, _candidates);
+		if (built != kNoErr)
+			return built;
+	}
+
+	return negotiate(_pending);
+}
+
+ComponentResult DecompressionSequence::openCandidate(const CodecCandidate &candidate) {
+	ComponentInstance *instance = nullptr;
+	const ComponentResult result = _manager.components().openComponent(candidate.component, instance);
+	if (result != kNoErr || !instance)
+		return result != kNoErr ? result : (ComponentResult)kCantOpenHandler;
+
+	_instance = instance;
+	_codec = candidate;
+	return kNoErr;
+}
+
+OSType DecompressionSequence::destinationTag() const {
+	return pixelFormatTagOf(_destination.surface->format, _destination.depth);
+}
+
+Common::Rect DecompressionSequence::imageRect() const {
+	return Common::Rect(_description->video.width, _description->video.height);
+}
+
+Common::Rect DecompressionSequence::wantedRect() const {
+	const Common::Rect whole = imageRect();
+	if (_sourceRect.isEmpty())
+		return whole;
+
+	Common::Rect wanted = _sourceRect;
+	wanted.clip(whole);
+	return wanted;
+}
+
+Common::Rect DecompressionSequence::dispatchRect() const {
+	// Where the wanted part of the image lands, in the coordinates of the destination surface
+	Common::Rect rect = wantedRect();
+	transformRect(_matrix, rect);
+	rect.translate(-_destination.rect.left, -_destination.rect.top);
+	return rect;
+}
+
+void DecompressionSequence::fillFrame(IcmFrame &frame, uint32 conditions) const {
+	frame.description = _description;
+	frame.sequenceId = _sequenceId;
+	frame.frameNumber = _frameNumber;
+	frame.conditions = conditions;
+	frame.accuracy = _accuracy;
+	frame.sourceRect = wantedRect();
+	frame.destinationRect = dispatchRect();
+	frame.matrix = _matrix;
+	frame.mode = _mode;
+	frame.mask = _mask;
+	frame.destinationFormat = (PixelFormatTag)destinationTag();
+	frame.palette = _destination.palette;
+	frame.paletteSize = _destination.paletteSize;
+}
+
+ComponentResult DecompressionSequence::negotiate(uint32 conditions) {
+	ComponentResult last = kNoCodecErr;
+	Common::Array<ComponentID> noPreference;
+
+	for (;;) {
+		uint winner = 0;
+		if (_manager.selectFromList(_candidates, 0, 0, _preferred.empty() ? noPreference : _preferred, winner) != kNoErr)
+			return last;
+
+		CodecCandidate &candidate = _candidates[winner];
+		if (!_instance || _codec.component != candidate.component) {
+			closeCodec();
+			const ComponentResult opened = openCandidate(candidate);
+			if (opened != kNoErr) {
+				last = opened;
+				candidate.rejected = true;
+				if (_explicitCodec)
+					return opened;
+
+				continue;
+			}
+		}
+
+		last = negotiateWith(candidate, conditions);
+		if (last == kNoErr)
+			return kNoErr;
+
+		// the only candidate has nothing to give way to; the others are passed over until the list is made again
+		if (_candidates.size() == 1)
+			return last;
+
+		candidate.rejected = true;
+		closeCodec();
+	}
+}
+
+ComponentResult DecompressionSequence::negotiateWith(CodecCandidate &candidate, uint32 conditions) {
+	IcmFrame frame;
+	fillFrame(frame, conditions);
+
+	CodecWants wants;
+	ImageCodecPreDecompressParams params;
+	params.frame = &frame;
+	params.wants = &wants;
+	const ComponentResult result = _manager.components().call(_instance, kImageCodecPreDecompress, &params);
+	if (result != kNoErr)
+		return result;
+
+	_wants = wants;
+	collectFormats(_wants, _formats);
+	sortFormatsBySpeed(_formats, _manager.version());
+	// the picture of the codec is in the first format of its list that the ICM can convert; a format of indexes is the one of the destination
+	// itself, so a codec that offers full colour as well is decoded to that
+	_bufferFormat = 0;
+	for (uint pass = 0; pass < 2 && !_bufferFormat; pass++) {
+		for (uint i = 0; i < _formats.size() && !_bufferFormat; i++) {
+			Graphics::PixelFormat format;
+			if (!pixelFormatConvertible(_formats[i], _manager.version()))
+				continue;
+
+			if (pass == 1 || (pixelFormatOfTag((PixelFormatTag)_formats[i], format) && format.bytesPerPixel > 1))
+				_bufferFormat = _formats[i];
+		}
+	}
+
+	if (!decide())
+		return kMemFullErr;
+
+	_negotiated = true;
+	return kNoErr;
+}
+
+bool DecompressionSequence::goesDirect(uint32 frameFlags, int &matched) const {
+	const CodecWants &wants = _wants;
+	matched = findFormat(_formats, destinationTag());
+
+	if (matched < 0)
+		return false;
+
+	// the frame must be drawn as it is decoded
+	if (frameFlags & (kFrameNoScreenUpdate | kFrameUseImageBuffer | kFrameOnlyScreenUpdate))
+		return false;
+
+	if (wants.flags & kIcmRequiresOffscreen)
+		return false;
+
+	// no room for the codec to write blocks beyond the image
+	if (wants.extendWidth || wants.extendHeight)
+		return false;
+
+	if (wants.flags & kIcmWantsSpecialScaling)
+		return false;
+
+	const Common::Rect wanted = wantedRect();
+	const Common::Rect target = dispatchRect();
+	const bool simple = isSimpleMatrix(_matrix);
+	if (!simple) {
+		if (!(wants.flags & kIcmCanTransform))
+			return false;
+	} else if (target.width() != wanted.width() || target.height() != wanted.height()) {
+		if (!(wants.flags & kIcmCanScale))
+			return false;
+	}
+
+	// the codec writes straight into the surface: the image must land inside it, whole
+	if (!Common::Rect(_destination.surface->w, _destination.surface->h).contains(target))
+		return false;
+
+	if (wanted != imageRect() && !(wants.flags & kIcmCanSrcExtract))
+		return false;
+
+	if (_matte && !(wants.flags & kIcmCanMatte))
+		return false;
+
+	if (!_mode.isCopy() && !(wants.flags & kIcmCanTransferMode))
+		return false;
+
+	if (_mask && !(wants.flags & kIcmCanMask))
+		return false;
+
+	// an indexed destination has its own colour table: data that holds indexes must be written in terms of it
+	if (_destination.surface->format.bytesPerPixel == 1 && descriptionDataDepth(_description->video.depth) <= 8 && !(wants.flags & kIcmCanRemapColor)) {
+		DescriptionPalette palette;
+		if (!descriptionPalette(*_description, palette) || palette.colors != _destination.paletteSize || !_destination.palette ||
+				memcmp(palette.rgb, _destination.palette, palette.colors * 3) != 0)
+			return false;
+	}
+
+	return true;
+}
+
+bool DecompressionSequence::decide() {
+	int matched = -1;
+	if (goesDirect(0, matched)) {
+		_path = kPathDirect;
+		_decodeFormat = _formats[matched];
+		return true;
+	}
+
+	// the codec decodes into a picture of its own: the first format of its list that the ICM can convert
+	_path = kPathIntermediate;
+	_decodeFormat = _bufferFormat;
+	return _bufferFormat != 0;
+}
+
+ComponentResult DecompressionSequence::ensureLayer() {
+	Graphics::PixelFormat format;
+	if (!pixelFormatOfTag((PixelFormatTag)_bufferFormat, format))
+		return kMemFullErr;
+
+	const Common::Rect bounds(_description->video.width + _wants.extendWidth, _description->video.height + _wants.extendHeight);
+	if (_layer && _layer->bounds() == bounds && _layer->surface().format == format && _layerFormat == _bufferFormat)
+		return kNoErr;
+
+	releaseLayer();
+	_layer = _compositor.newLayer(bounds, format);
+	if (!_layer || _layer->surface().w != bounds.width() || _layer->surface().h != bounds.height()) {
+		releaseLayer();
+		return kMemFullErr;
+	}
+
+	_layerFormat = _bufferFormat;
+	_layerValid = false;
+
+	// the data of an indexed picture means what the colour table of the description says
+	_layerColors = 0;
+	DescriptionPalette palette;
+	if (format.bytesPerPixel == 1 && layerPalette(*_description, _bufferFormat, palette)) {
+		_layer->setPalette(palette.rgb, palette.colors, _description->video.colorTable.seed);
+		_layerColors = palette.colors;
+	}
+
+	return kNoErr;
+}
+
+ComponentResult DecompressionSequence::setDestination(const IcmDestination &destination) {
+	if (!destination.surface)
+		return kParamErr;
+
+	uint32 changed = kConditionNewDestination;
+	if (!_destination.surface || destination.surface->format != _destination.surface->format || destination.depth != _destination.depth)
+		changed |= kConditionNewDepth;
+
+	if (destination.palette != _destination.palette || destination.paletteSize != _destination.paletteSize)
+		changed |= kConditionNewClut;
+
+	_destination = destination;
+	invalidate(changed);
+	return kNoErr;
+}
+
+ComponentResult DecompressionSequence::setMatrix(const Matrix &matrix) {
+	if (matrixEqual(matrix, _matrix))
+		return kNoErr;
+
+	_matrix = matrix;
+	invalidate(kConditionNewTransform);
+	return kNoErr;
+}
+
+ComponentResult DecompressionSequence::setMask(const Region *mask) {
+	_mask = mask;
+	invalidate(kConditionNewMask);
+	return kNoErr;
+}
+
+ComponentResult DecompressionSequence::setMatte(const Matte *matte) {
+	_matte = matte;
+	invalidate(kConditionNewMatte);
+	return kNoErr;
+}
+
+ComponentResult DecompressionSequence::setTransferMode(const GraphicsMode &mode) {
+	_mode = mode;
+	invalidate(kConditionNewTransferMode);
+	return kNoErr;
+}
+
+ComponentResult DecompressionSequence::setSourceRect(const Common::Rect &rect) {
+	_sourceRect = rect;
+	invalidate(kConditionNewSourceRect);
+	return kNoErr;
+}
+
+void DecompressionSequence::setAccuracy(uint32 accuracy) {
+	if (accuracy == _accuracy)
+		return;
+
+	_accuracy = accuracy;
+	invalidate(kConditionNewAccuracy);
+}
+
+void DecompressionSequence::setPreferredCodecs(const Common::Array<ComponentID> &codecs) {
+	_preferred = codecs;
+	invalidate(0);
+}
+
+void DecompressionSequence::invalidate(uint32 conditions) {
+	_pending |= conditions;
+	_negotiated = false;
+}
+
+ComponentResult DecompressionSequence::callCodec(const IcmFrame &frame, uint16 &completion) {
+	ImageCodecBandParams params;
+	params.frame = &frame;
+	const ComponentResult result = _manager.components().call(_instance, kImageCodecBandDecompress, &params);
+	completion = params.completion;
+	return result;
+}
+
+ComponentResult DecompressionSequence::decodeDirect(const byte *data, uint32 size, uint32 flags, Progress &progress, FrameOutcome &outcome) {
+	const Common::Rect target = dispatchRect();
+	Graphics::Surface view = _destination.surface->getSubArea(target);
+
+	IcmFrame frame;
+	fillFrame(frame, _pending | kConditionFirstBand | kConditionLastBand | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame));
+	frame.data = data;
+	frame.size = size;
+	frame.callerFlags = flags;
+	frame.destination = &view;
+	frame.progress = &progress;
+
+	// the band starts at a multiple of the smallest band, and the codec may write blocks beyond the image
+	const int32 minimum = MAX<int32>(_wants.bandMin, 1);
+	frame.startLine = frame.sourceRect.top - frame.sourceRect.top % minimum;
+	frame.stopLine = frame.sourceRect.bottom + _wants.extendHeight;
+
+	uint16 completion = 0;
+	const ComponentResult result = callCodec(frame, completion);
+	outcome.completion = completion;
+	outcome.dropped = (completion & kCompletionDropped) != 0;
+	if (result == kNoErr && !outcome.dropped) {
+		outcome.drew = true;
+		outcome.changed = target;
+	}
+
+	return result;
+}
+
+ComponentResult DecompressionSequence::decodeIntermediate(const byte *data, uint32 size, uint32 flags, Progress &progress, FrameOutcome &outcome) {
+	ComponentResult result = ensureLayer();
+	if (result != kNoErr)
+		return result;
+
+	outcome.usedImageBuffer = true;
+
+	IcmFrame frame;
+	fillFrame(frame, _pending | kConditionFirstBand | kConditionLastBand | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame));
+	frame.data = data;
+	frame.size = size;
+	frame.callerFlags = flags;
+	frame.destination = _layer->surface().surfacePtr();
+	frame.destinationFormat = (PixelFormatTag)_bufferFormat;
+	frame.destinationRect = Common::Rect(_layer->surface().w, _layer->surface().h);
+	frame.palette = _layerColors ? _layer->palette() : nullptr;
+	frame.paletteSize = _layerColors;
+	frame.progress = &progress;
+
+	const int32 minimum = MAX<int32>(_wants.bandMin, 1);
+	frame.startLine = frame.sourceRect.top - frame.sourceRect.top % minimum;
+	frame.stopLine = frame.sourceRect.bottom + _wants.extendHeight;
+
+	uint16 completion = 0;
+	result = callCodec(frame, completion);
+	outcome.completion = completion;
+	outcome.dropped = (completion & kCompletionDropped) != 0;
+	if (result != kNoErr || outcome.dropped)
+		return result;
+
+	_layerValid = true;
+	if (flags & kFrameNoScreenUpdate)
+		return kNoErr;
+
+	return drawLayer(outcome);
+}
+
+ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
+	if (!_layer || !_layerValid)
+		return kCodecNothingToBlitErr;
+
+	Graphics::Surface &image = *_layer->surface().surfacePtr();
+
+	TransferSource source(image);
+	byte remapped[256 * 3];
+	if (image.format.bytesPerPixel == 1) {
+		const byte *colors = _layer->palette();
+
+		// 3.0: the 8 bit run length and Apple Graphics codecs map their colour table to a device of four greys through the inverse table of the
+		// device, not by the luminance of its colours; the entries of the table are replaced by the colours that the inverse table gives them
+		const OSType format = _description->format;
+		const bool rle8 = format == MKTAG('r', 'l', 'e', ' ') && descriptionDataDepth(_description->video.depth) == 8;
+		const bool codecOfTable = format == MKTAG('s', 'm', 'c', ' ') || rle8;
+		const bool tableByInverse = _manager.version() < kVersion4_12 && _destination.surface->format.bytesPerPixel == 1 &&
+			_destination.depth == 2 && _layerColors && codecOfTable;
+		if (tableByInverse) {
+			IndexedDevice device(_manager.version());
+			device.setPalette(2, _destination.palette, 4);
+
+			for (uint i = 0; i < _layerColors && i < 256; i++) {
+				const byte entry = device.nearest(colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]);
+				memcpy(remapped + i * 3, device.palette() + entry * 3, 3);
+			}
+
+			colors = remapped;
+		}
+
+		source = TransferSource(image, MAX<uint>(descriptionDataDepth(_description->video.depth), 1), colors, _layerColors);
+	}
+
+	TransferTarget target(*_destination.surface);
+	if (_destination.surface->format.bytesPerPixel == 1)
+		target = TransferTarget(*_destination.surface, _destination.depth ? _destination.depth : 8, _destination.palette, _destination.paletteSize);
+
+	// the mask is given in the coordinates of the port, the kernels want the ones of the surface
+	Region clip;
+	TransferOptions options;
+	options.mode = _mode;
+	options.matte = _matte;
+
+	// Sorenson Video 3 keeps its picture in a buffer of its own, which the original draws without the dither flag
+	if (_description->format == MKTAG('S', 'V', 'Q', '3'))
+		options.mode.mode &= ~kModeDitherCopy;
+
+	if (_mask) {
+		clip = *_mask;
+		clip.offset(-_destination.rect.left, -_destination.rect.top);
+		options.clip = &clip;
+	}
+
+	const Common::Rect wanted = wantedRect();
+	if (isSimpleMatrix(_matrix)) {
+		const Common::Rect target2 = dispatchRect();
+		transferRect(source, wanted, target, target2, options, _manager.version());
+		outcome.changed = target2;
+	} else {
+		// every pixel of the destination takes the pixel that the inverse of the matrix names
+		Matrix moved = _matrix;
+		matrixTranslate(moved, (Fixed)(-_destination.rect.left * 0x10000), (Fixed)(-_destination.rect.top * 0x10000));
+		transferWarp(source, wanted, moved, target, options, _manager.version());
+		Common::Rect bounds = wanted;
+		transformRect(moved, bounds);
+		outcome.changed = bounds;
+	}
+
+	outcome.drew = true;
+	return kNoErr;
+}
+
+ComponentResult DecompressionSequence::decompressFrame(const byte *data, uint32 size, uint32 flags, FrameOutcome &outcome) {
+	outcome = FrameOutcome();
+
+	if (!_instance)
+		return kBadComponentInstance;
+
+	if (hasNothingToDraw(_matrix))
+		return kCodecNothingToBlitErr;
+
+	Progress progress(_observer);
+	ComponentResult result = kNoErr;
+
+	if (flags & kFrameOnlyScreenUpdate) {
+		// the picture is decoded already: draw it again
+		result = drawLayer(outcome);
+	} else {
+		// a frame that must not be drawn or that goes to the image buffer decodes through the buffer, whatever the path of the sequence
+		if (!_negotiated)
+			result = negotiate(_pending | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame));
+
+		if (result == kNoErr) {
+			int matched = -1;
+			const bool direct = _path == kPathDirect && goesDirect(flags, matched);
+			if (direct) {
+				result = decodeDirect(data, size, flags, progress, outcome);
+			} else if (!_bufferFormat) {
+				result = (flags & kFrameDontOffscreen) ? (ComponentResult)kCodecWouldOffscreenErr : (ComponentResult)kMemFullErr;
+			} else if (flags & kFrameDontOffscreen) {
+				result = kCodecWouldOffscreenErr;
+			} else {
+				result = decodeIntermediate(data, size, flags, progress, outcome);
+			}
+
+			// what changed has been told to the codec
+			if (result == kNoErr)
+				_pending = 0;
+		}
+
+		_frameNumber++;
+		if (result == kNoErr)
+			_hasDecoded = true;
+	}
+
+	if (progress.aborted() && result == kNoErr)
+		result = kCodecAbortErr;
+
+	if (_observer)
+		_observer->frameCompleted(result, outcome.completion ? outcome.completion : kCompletionDone);
+
+	return result;
+}
+
+ComponentResult DecompressionSequence::decompressFrame(const byte *data, uint32 size, uint32 flags, const FrameTime &when, FrameOutcome &outcome) {
+	outcome = FrameOutcome();
+
+	if (!(_wants.flags & (kIcmCanAsync | kIcmCanAsyncWhen)))
+		return kCodecCantWhenErr;
+
+	return decompressFrame(data, size, flags, outcome);
+}
+
+ComponentResult DecompressionSequence::flush() {
+	if (!_instance)
+		return kBadComponentInstance;
+
+	const ComponentResult result = _manager.components().call(_instance, kImageCodecFlush, nullptr);
+	_hasDecoded = false;
+	_pending |= kConditionFirstFrame;
+	_layerValid = false;
+	return result;
+}
+
+bool DecompressionSequence::isEquivalent(const SampleDescription &other) {
+	if (!_instance)
+		return false;
+
+	ImageCodecEquivalentParams params;
+	params.first = _description;
+	params.second = &other;
+	if (_manager.components().call(_instance, kImageCodecIsImageDescriptionEquivalent, &params) != kNoErr || !params.equivalent)
+		return false;
+
+	// the colours of the data are part of the image
+	DescriptionPalette first, second;
+	const bool hasFirst = descriptionPalette(*_description, first);
+	const bool hasSecond = descriptionPalette(other, second);
+	if (hasFirst != hasSecond)
+		return false;
+
+	return !hasFirst || (first.colors == second.colors && memcmp(first.rgb, second.rgb, first.colors * 3) == 0);
+}
+
+} // End of namespace QuickTimeModern

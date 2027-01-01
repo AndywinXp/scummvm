@@ -25,6 +25,7 @@
 #include "video/quicktime/common/region.h"
 #include "video/quicktime/display.h"
 #include "video/quicktime/modern/compositor.h"
+#include "video/quicktime/modern/indexed_tables.h"
 
 class QuickTimeModernCompositorTestSuite : public CxxTest::TestSuite {
 	static const uint32 kWhite = 0xFFFFFFFFu;
@@ -274,6 +275,51 @@ public:
 		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 1, 1), kBlack);
 		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 2, 1), kWhite);
 		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 3, 1), kWhite);
+	}
+
+	void test_an_indexed_display_starts_with_the_default_colour_table_of_its_depth() {
+		QuickTime::Version version = QuickTime::kVersion4_12;
+		static const uint depths[4] = {1, 2, 4, 8};
+
+		for (uint i = 0; i < 4; i++) {
+			QuickTime::DisplayModel model = QuickTime::DisplayModel::forDepth(depths[i]);
+			QuickTimeModern::Compositor compositor(model, version);
+			const byte *table = QuickTimeModern::defaultIndexedPalette(depths[i]);
+			TS_ASSERT_EQUALS(memcmp(compositor.palette(), table, (1u << depths[i]) * 3), 0);
+
+			// white first and black last, where the display model of the older engines has black first at 2 bits
+			TS_ASSERT_EQUALS(compositor.palette()[0], 255);
+			TS_ASSERT_EQUALS(compositor.palette()[((1u << depths[i]) - 1) * 3], 0);
+		}
+	}
+
+	void test_a_display_with_a_palette_of_its_own_keeps_it() {
+		QuickTime::Version version = QuickTime::kVersion4_12;
+		QuickTime::DisplayModel model = QuickTime::DisplayModel::forDepth(2);
+		model.paletteMode = QuickTime::DisplayModel::kPaletteCustom;
+		model.palette[0] = 1;
+		model.palette[1] = 2;
+		model.palette[2] = 3;
+		QuickTimeModern::Compositor compositor(model, version);
+		TS_ASSERT_EQUALS(compositor.palette()[0], 1);
+		TS_ASSERT_EQUALS(compositor.palette()[2], 3);
+	}
+
+	void test_a_picture_on_the_four_grey_display_uses_the_colour_table_with_white_first() {
+		QuickTime::Version version = QuickTime::kVersion4_12;
+		QuickTime::DisplayModel model = QuickTime::DisplayModel::forDepth(2);
+		QuickTimeModern::Compositor compositor(model, version);
+		compositor.setBackground(0);
+		compositor.setBox(Common::Rect(0, 0, 2, 1));
+		QuickTimeModern::Layer *layer = compositor.newLayer(Common::Rect(2, 1), Graphics::PixelFormat::createFormatRGB24());
+		byte *pixels = (byte *)layer->surface().getBasePtr(0, 0);
+		pixels[0] = pixels[1] = pixels[2] = 255;
+		pixels[3] = pixels[4] = pixels[5] = 0;
+		compositor.draw(*layer, Common::Rect(2, 1), translation(0, 0), nullptr, nullptr, QuickTimeModern::GraphicsMode());
+
+		// white is the first entry of the table and black the last
+		TS_ASSERT_EQUALS(*(const byte *)compositor.surface().getBasePtr(0, 0), 0);
+		TS_ASSERT_EQUALS(*(const byte *)compositor.surface().getBasePtr(1, 0), 3);
 	}
 
 	void test_a_released_layer_is_gone() {

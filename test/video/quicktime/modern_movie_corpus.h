@@ -25,8 +25,8 @@
 
 #include "common/stream.h"
 
-#include "test/system/null_osystem.h"
 #include "test/video/quicktime/atoms_files.h"
+#include "test/video/quicktime/modern_icm_support.h"
 #include "test/video/quicktime/modern_movie_fakes.h"
 
 // The movies of the corpus against the output of the original QuickTime engine for the same movie: the time scale,
@@ -208,13 +208,17 @@ class QuickTimeModernMovieCorpusTestSuite : public CxxTest::TestSuite {
 		}
 	}
 
+	// Cinepak asks the system for the screen format when its decoder is made
+	QuickTimeModernIcmTest::IcmWorld *_world;
+
 public:
 	void setUp() {
-		Common::install_null_g_system();
+		_world = new QuickTimeModernIcmTest::IcmWorld();
 	}
 
 	void tearDown() {
-		Common::uninstall_null_g_system();
+		delete _world;
+		_world = nullptr;
 	}
 
 	void test_the_corpus_movies_open_with_the_time_scale_duration_box_and_tracks_of_the_reference_tool() {

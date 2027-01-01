@@ -222,6 +222,20 @@ byte IndexedDevice::quantize(byte red, byte green, byte blue) const {
 	return nearest(red, green, blue);
 }
 
+byte IndexedDevice::quantizeEntry(byte red, byte green, byte blue) const {
+	if (!_gray)
+		return nearest(red, green, blue);
+
+	// the components of a colour table have 16 bits: 257 times the byte
+	const uint sum = 257u * (9u * green + 5u * red + 2u * blue);
+
+	// the black and white device has white first and black last
+	if (_depth == 1 && _standard)
+		return (byte)(1 - (sum >> 19));
+
+	return _grayLinks[sum >> 12];
+}
+
 byte IndexedDevice::mapped(byte red, byte green, byte blue) const {
 	if (_depth == 1 && _standard)
 		return _grayLinks[(9 * green + 5 * red + 2 * blue) >> 4];

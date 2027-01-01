@@ -38,8 +38,8 @@
 #undef getenv
 
 class QuickTimeModernIndexedTestSuite : public CxxTest::TestSuite {
-	// The hash of a lookup as the output of the original QuickTime engine for the same table was reduced to it: the bytes of every entry, the lowest
-	// first.
+	// The hash of a lookup as the output of the original QuickTime engine for the same table was
+	// reduced to it: the bytes of every entry, the lowest first.
 	static uint64 hashOf(const uint32 *entries) {
 		uint64 h = 1469598103934665603ull;
 		for (uint i = 0; i < QuickTimeModern::kDitherLookupCells; i++) {
@@ -115,6 +115,28 @@ public:
 		TS_ASSERT_EQUALS(greys.mapped(255, 0, 0), greys.nearest(255, 0, 0));
 	}
 
+	void test_the_colours_of_a_colour_table_have_16_bit_components_on_the_grey_devices() {
+		QuickTime::Version version = QuickTime::kVersion4_12;
+		QuickTimeModern::IndexedDevice mono(version), greys(version);
+		mono.setPalette(1, QuickTimeModern::defaultIndexedPalette(1), 2);
+		greys.setPalette(2, QuickTimeModern::defaultIndexedPalette(2), 4);
+
+		// 9 green + 5 red + 2 blue is 2041: 127 of 255 in the pixels of a direct picture, which is
+		// black, and just over half in a colour table, which is white
+		TS_ASSERT_EQUALS(mono.quantize(1, 226, 1), 1);
+		TS_ASSERT_EQUALS(mono.quantizeEntry(1, 226, 1), 0);
+
+		// 3411 is 213 of 255 for a pixel and just over 214 for a colour of a table, where the entry
+		// of 172 gives way to the white one
+		TS_ASSERT_EQUALS(greys.quantize(222, 255, 3), 1);
+		TS_ASSERT_EQUALS(greys.quantizeEntry(222, 255, 3), 0);
+
+		// the colour devices go by the inverse table in both cases
+		QuickTimeModern::IndexedDevice colors(version);
+		colors.setPalette(4, QuickTimeModern::defaultIndexedPalette(4), 16);
+		TS_ASSERT_EQUALS(colors.quantizeEntry(200, 30, 90), colors.quantize(200, 30, 90));
+	}
+
 	void test_the_dither_of_the_two_colour_device_is_a_halftone() {
 		QuickTime::Version version = QuickTime::kVersion4_12;
 		QuickTimeModern::IndexedDevice device(version);
@@ -164,8 +186,9 @@ public:
 		TS_ASSERT(hashOf(first.ditherLookup()) != hashOf(second.ditherLookup()));
 	}
 
-	// The lookups of the four default devices, built for the three releases, equal the output of the original (file lookups.txt of the folder that
-	// QUICKTIME_MCOMP_REFERENCE names: release, depth, hash).
+	// The lookups of the four default devices, built for the three releases, equal the output of
+	// the original (file lookups.txt of the folder that QUICKTIME_MCOMP_REFERENCE names: release,
+	// depth, hash).
 	void test_the_lookups_of_the_default_devices_equal_the_reference_output() {
 		const char *folder = getenv("QUICKTIME_MCOMP_REFERENCE");
 		if (!folder || !*folder)
@@ -198,7 +221,8 @@ public:
 		TS_ASSERT_EQUALS(compared, 12u);
 		delete stream;
 
-		// the table that stands for the grey levels of the black and white device and of the four grey device
+		// the table that stands for the grey levels of the black and white device and of the four
+		// grey device
 		Common::FSNode linksNode(Common::Path(Common::String(folder)).appendComponent("links.txt"));
 		Common::SeekableReadStream *links = linksNode.createReadStream();
 		TS_ASSERT(links != nullptr);

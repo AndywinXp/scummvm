@@ -222,8 +222,10 @@ static const int kIndexedDepths[4] = {1, 2, 4, 8};
 static const int kIndexedModes[16] = {0, 0x40, 1, 3, 4, 5, 6, 7, 0x20, 0x24, 33, 34, 35, 37, 38, 39};
 static const int kIndexedVariants = 6;
 
+static const int kIndexedSources[3] = {kSrc24, kSrc32, kSrc8};
+
 static int indexedCaseCount() {
-	return 2 * 4 * 16 * kIndexedVariants;
+	return 3 * 4 * 16 * kIndexedVariants;
 }
 
 static IndexedCase makeIndexedCase(int index) {
@@ -236,7 +238,7 @@ static IndexedCase makeIndexedCase(int index) {
 	rest /= 16;
 	c.depth = kIndexedDepths[rest & 3];
 	rest >>= 2;
-	c.source = (rest & 1) ? kSrc32 : kSrc24;
+	c.source = kIndexedSources[rest % 3];
 	Rng rng((uint32)index + 5000u);
 	c.w = 1 + (int)rng.below(variant < 3 ? 4 : 19);
 	c.h = 1 + (int)rng.below(variant < 3 ? 3 : 9);
@@ -320,8 +322,8 @@ static void buildSource(const DirectCase &c, Graphics::Surface &source, byte *pa
 static uint64 runIndexedCase(const IndexedCase &c, QuickTime::Version version, bool dump = false) {
 	DirectCase d = directOfIndexed(c);
 	Graphics::Surface source;
-	byte unused[256 * 3];
-	buildSource(d, source, unused);
+	byte sourcePalette[256 * 3];
+	buildSource(d, source, sourcePalette);
 
 	Graphics::Surface world;
 	world.create(c.worldW, c.worldH, Graphics::PixelFormat::createFormatCLUT8());
@@ -337,8 +339,9 @@ static uint64 runIndexedCase(const IndexedCase &c, QuickTime::Version version, b
 		options.mode.opColor[i] = c.op[i];
 
 	const byte *palette = QuickTimeModern::defaultIndexedPalette(c.depth);
-	QuickTimeModern::transferRect(QuickTimeModern::TransferSource(source), Common::Rect(c.w, c.h),
-		QuickTimeModern::TransferTarget(world, c.depth, palette, 1u << c.depth),
+	QuickTimeModern::TransferSource from = c.source == kSrc8 ? QuickTimeModern::TransferSource(source, 8, sourcePalette, 256) :
+		QuickTimeModern::TransferSource(source);
+	QuickTimeModern::transferRect(from, Common::Rect(c.w, c.h), QuickTimeModern::TransferTarget(world, c.depth, palette, 1u << c.depth),
 		Common::Rect(c.offX, c.offY, c.offX + c.w, c.offY + c.h), options, version);
 
 	uint64 h = 1469598103934665603ull;
@@ -573,8 +576,10 @@ class QuickTimeModernCompositorKernelsTestSuite : public CxxTest::TestSuite {
 		int failures = 0;
 		int notYet = 0;
 		int total = indexedCaseCount();
-		int perCombo[4][2][16];
+		int perCombo[4][3][16];
+		int unexpected[4][3][16];
 		memset(perCombo, 0, sizeof(perCombo));
+		memset(unexpected, 0, sizeof(unexpected));
 		for (int i = 0; i < total && i < (int)expected.size(); i++) {
 			if (runIndexedCase(makeIndexedCase(i), version) != expected[i]) {
 				IndexedCase c = makeIndexedCase(i);
@@ -583,24 +588,28 @@ class QuickTimeModernCompositorKernelsTestSuite : public CxxTest::TestSuite {
 				while (kIndexedModes[modeIndex] != c.mode)
 					modeIndex++;
 
-				perCombo[depthIndex][c.source == kSrc32 ? 1 : 0][modeIndex]++;
+				perCombo[depthIndex][c.source == kSrc32 ? 1 : (c.source == kSrc8 ? 2 : 0)][modeIndex]++;
 
-				// the arithmetic and transparent modes of the black and white device and the transparent mode of the four grey device are not reproduced yet
-				bool known = (c.depth == 1 && c.mode >= 0x20 && c.mode != 39) || (c.depth == 2 && c.mode == 0x24);
-				if (known)
+				// the arithmetic and transparent modes of the black and white device, the transparent mode of the four grey device and the arithmetic modes
+				// of a colour table on that device are not reproduced yet
+				bool known = (c.depth == 1 && c.mode >= 0x20 && c.mode != 39) || (c.depth == 2 && c.mode == 0x24) ||
+					(c.depth == 2 && c.source == kSrc8 && c.mode >= 0x20);
+				if (known) {
 					notYet++;
-				else
+				} else {
 					failures++;
+					unexpected[depthIndex][c.source == kSrc32 ? 1 : (c.source == kSrc8 ? 2 : 0)][modeIndex]++;
+				}
 			}
 		}
 
 		for (int d = 0; d < 4; d++) {
-			for (int s = 0; s < 2; s++) {
+			for (int s = 0; s < 3; s++) {
 				for (int m = 0; m < 16; m++) {
-					int n = perCombo[d][s][m];
+					int n = unexpected[d][s][m];
 					if (n)
-						report += Common::String::format(" [%d bit, %d bit source, mode 0x%x: %d of %d]", kIndexedDepths[d], s ? 32 : 24, kIndexedModes[m], n,
-							kIndexedVariants);
+						report += Common::String::format(" [%d bit, %d bit source, mode 0x%x: %d of %d]", kIndexedDepths[d], s == 1 ? 32 : (s == 2 ? 8 : 24),
+							kIndexedModes[m], n, kIndexedVariants);
 				}
 			}
 		}

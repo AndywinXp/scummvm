@@ -40,7 +40,9 @@ namespace QuickTimeModern {
  * the 15 and 16 bit formats of QuickTime are X1R5G5B5 and R5G6B5 words, the
  * 24 bit one red, green and blue bytes and the 32 bit one alpha, red, green and
  * blue. An indexed surface is CLUT8: one index per byte whatever the depth of
- * the data, 1, 2, 4 or 8.
+ * the data, 1, 2, 4 or 8. The colours of its table are looked up in an indexed
+ * target as the system looks up a picture that has a colour table: the grey
+ * devices work out the luminance from the 16 bit components of the table.
  */
 struct TransferSource {
 	const Graphics::Surface *surface;

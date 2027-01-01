@@ -1,0 +1,519 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "common/textconsole.h"
+#include "common/util.h"
+
+#include "video/quicktime/codecs/qt_codecs.h"
+#include "video/quicktime/modern/codec_cinepak.h"
+#include "video/quicktime/modern/codec_formats.h"
+#include "video/quicktime/modern/codec_rpza.h"
+#include "video/quicktime/modern/errors.h"
+#include "video/quicktime/modern/icm.h"
+#include "video/quicktime/modern/indexed.h"
+
+namespace QuickTimeModern {
+
+using namespace QuickTime;
+
+namespace {
+
+// The layout that the adapter writes for a depth that the codec wants: indices, X1R5G5B5 words, red, green, blue or alpha, red, green, blue.
+Graphics::PixelFormat rawFormatOf(uint16 wantedPixelSize) {
+	switch (wantedPixelSize) {
+	case 16:
+		return Graphics::PixelFormat(2, 5, 5, 5, 0, 10, 5, 0, 0);
+	case 24:
+		return Graphics::PixelFormat::createFormatRGB24();
+	case 32:
+		return Graphics::PixelFormat::createFormatARGB32();
+	default:
+		return Graphics::PixelFormat::createFormatCLUT8();
+	}
+}
+
+// The adapters answer with the codes of the legacy protocol; the ICM knows the ones of the codec interface.
+ComponentResult codecError(ComponentResult result) {
+	return result == kCodecInvalidMedia ? (ComponentResult)kCodecBadDataErr : result;
+}
+
+// The accuracy that the codecs take for a normal request: they write pixels of a device of 256 colours themselves up to it.
+const uint32 kAccuracyNormal = 0x200;
+
+const Graphics::PixelFormat kFormat555(2, 5, 5, 5, 0, 10, 5, 0, 0);
+const Graphics::PixelFormat kFormat565(2, 5, 6, 5, 0, 11, 5, 0, 0);
+
+// The conversions that a decoder does itself when it writes a destination of another depth than the one of its data. The ICM converts
+// every other pair of formats the same way for all the codecs.
+enum OutputRule {
+	kRuleNone,
+	kRuleCinepak16,    // Cinepak writes 16 bit words with a checkerboard of rounding and truncating, unless the mode is plain srcCopy.
+	kRuleRpza,         // RPZA writes 32 bits with a decoder of its own and 24 bits by shifting its 5 bit colours: 31 becomes 248.
+	kRuleSvq3          // Sorenson Video 3 writes 32 bit pixels only; every other destination is made from them by the ICM.
+};
+
+OutputRule ruleOf(OSType fourcc) {
+	switch (fourcc) {
+	case MKTAG('c', 'v', 'i', 'd'):
+		return kRuleCinepak16;
+	case MKTAG('r', 'p', 'z', 'a'):
+		return kRuleRpza;
+	case MKTAG('S', 'V', 'Q', '3'):
+		return kRuleSvq3;
+	default:
+		return kRuleNone;
+	}
+}
+
+// The tag of the 32 bit format of the display (blue first in memory, then green, red and alpha): the pixels of the decoders that write 32 bits
+// themselves.
+OSType tag32() {
+	return pixelFormatTagOf(Graphics::PixelFormat::createFormatBGRA32(), 0);
+}
+
+// Whether a rule applies to a destination: the formats that the codec writes itself.
+bool ruleApplies(OutputRule rule, OSType tag, const Graphics::PixelFormat &destination) {
+	switch (rule) {
+	case kRuleCinepak16:
+		return destination == kFormat555 || destination == kFormat565 || tag == kPixel8Indexed;
+	case kRuleRpza:
+		return tag == tag32() || destination.bytesPerPixel == 3;
+	default:
+		return false;
+	}
+}
+
+// Keep the marks of the blocks of a Cinepak picture up to date with the sample that was just decoded.
+void followBlocks(Common::ScopedPtr<CinepakBlocks> &blocks, const IcmFrame &frame) {
+	if (!frame.data || !frame.description || !(frame.conditions & kConditionFirstBand))
+		return;
+
+	if (!blocks)
+		blocks.reset(new CinepakBlocks(frame.description->video.width, frame.description->video.height));
+
+	blocks->update(frame.data, frame.size);
+}
+
+} // End of anonymous namespace
+
+// What an instance of the shim has besides the adapter's: the picture of the frame in the layout of the decoder, for the codecs that convert.
+struct CodecShim::Instance {
+	ComponentInstance *inner;
+	Graphics::Surface scratch;
+	uint16 wanted;       // The depth that the adapter said it writes.
+	Common::ScopedPtr<RpzaDecoder32> rpza32;
+	Common::ScopedPtr<CinepakBlocks> cinepak;
+	Common::ScopedPtr<IndexedDevice> device;   // The lookup of the colour table of an indexed destination.
+	byte devicePalette[256 * 3];
+	uint deviceColors;
+	Common::Array<byte> extensions;            // The atoms of the description after its fixed part, as the decoders read them.
+	const SampleDescription *extensionsOf;     // The description that they were made from.
+
+	Instance() : inner(nullptr), wanted(0), deviceColors(0), extensionsOf(nullptr) {
+		memset(devicePalette, 0, sizeof(devicePalette));
+	}
+	~Instance() { scratch.free(); }
+};
+
+CodecShim::CodecShim(const CodecProfile &profile, CodecFactory factory, Version version) : _profile(profile), _version(version),
+		_inner(new QuickTimeModern::ComponentManager(version)), _adapter(0) {
+	// The defects of the raw output belong to the module of 2.12; the decoders of the modern releases are others
+	_profile.releaseMask &= ~(kProfileRle32RawRuns | kProfileRpzaRawRuns | kProfileSmcSizeFactor);
+
+	CodecAdapter *adapter = new CodecAdapter(_profile, factory, _version);
+	ComponentInfo info;
+	info.name = profile.name;
+	_adapter = _inner->registerComponent(ComponentDescription(MKTAG('d', 'c', 'm', 'p'), profile.fourcc, MKTAG('a', 'p', 'p', 'l')), info, adapter,
+		kRegisterOwned);
+	if (!_adapter)
+		delete adapter;
+}
+
+CodecShim::~CodecShim() {
+}
+
+CodecShim::Instance *CodecShim::instanceOf(ComponentInstance *instance) const {
+	return static_cast<Instance *>(storage(instance));
+}
+
+ComponentResult CodecShim::open(ComponentInstance *instance) {
+	ComponentInstance *inner = _adapter ? _inner->open(_adapter) : nullptr;
+	if (!inner)
+		return kCantOpenHandler;
+
+	Instance *shim = new Instance();
+	shim->inner = inner;
+	setStorage(instance, shim);
+	return kNoErr;
+}
+
+void CodecShim::close(ComponentInstance *instance) {
+	Instance *shim = instanceOf(instance);
+	if (shim) {
+		_inner->close(shim->inner);
+		delete shim;
+	}
+
+	setStorage(instance, nullptr);
+}
+
+ComponentResult CodecShim::getCodecInfo(ComponentInstance *instance, CodecInfo &info) {
+	return callGetCodecInfo(*_inner, instanceOf(instance)->inner, info);
+}
+
+namespace {
+
+void appendUint32(Common::Array<byte> &bytes, uint32 value) {
+	bytes.push_back((byte)(value >> 24));
+	bytes.push_back((byte)(value >> 16));
+	bytes.push_back((byte)(value >> 8));
+	bytes.push_back((byte)value);
+}
+
+// The atoms that follow the fixed part of a description, as the file has them: the size, which counts its own eight bytes, the type and the data.
+void serializeExtensions(const SampleDescription &description, Common::Array<byte> &bytes) {
+	bytes.clear();
+	for (uint i = 0; i < description.extensions.size(); i++) {
+		const DescExtension &atom = description.extensions[i];
+		appendUint32(bytes, 8 + atom.data.size());
+		appendUint32(bytes, atom.type);
+		for (uint j = 0; j < atom.data.size(); j++)
+			bytes.push_back(atom.data[j]);
+	}
+}
+
+void fillRequest(const IcmFrame &frame, DescriptionPalette &palette, const Common::Array<byte> &extensions, DecompressRequest &request) {
+	const SampleDescription &description = *frame.description;
+
+	request.width = description.video.width;
+	request.height = description.video.height;
+	request.depth = description.video.depth;
+	request.sourceRect = Common::Rect(request.width, request.height);
+	request.destRect = request.sourceRect;
+	request.outputType = kOutputRaw;
+	request.sequenceId = (int32)frame.sequenceId;
+	if (descriptionPalette(description, palette)) {
+		request.palette = palette.rgb;
+		request.paletteSize = (uint16)palette.colors;
+	}
+
+	if (!extensions.empty()) {
+		request.extensions = extensions.data();
+		request.extensionsSize = extensions.size();
+	}
+}
+
+// Convert the rows of a band from the picture of the decoder to the destination the way the decoder does it.
+void convertBand(OutputRule rule, const Graphics::Surface &image, Graphics::Surface &destination, const IcmFrame &frame, const CinepakBlocks *blocks) {
+	const int top = MAX<int>(frame.startLine, 0);
+	const int bottom = MIN<int>(MIN<int>(frame.stopLine, image.h), destination.h);
+	const int width = MIN<int>(image.w, destination.w);
+	const bool wide565 = destination.format == kFormat565;
+	// the rounding that Cinepak does at 16 bits is off for a plain copy and on for every other mode
+	const bool dither = frame.mode.mode != kModeSrcCopy;
+
+	for (int y = top; y < bottom; y++) {
+		for (int x = 0; x < width; x++) {
+			byte red, green, blue;
+			image.format.colorToRGB(image.getPixel(x, y), red, green, blue);
+
+			if (rule == kRuleCinepak16) {
+				// a pixel is truncated when its column and row have the same parity and rounded when they differ, but for the pixels
+				// of the blocks that the walk of the frame found
+				bool rounded = ((x + y) & 1) != 0;
+				if (blocks && blocks->swapsRounding(x, y))
+					rounded = !rounded;
+
+				uint32 word = (dither && rounded) ? rgb555Rounded(red, green, blue) : rgb555Truncated(red, green, blue);
+				if (wide565)
+					word = rgb565From555(word);
+
+				destination.setPixel(x, y, word);
+			} else {
+				// the five bits of a component are the top ones of its eight
+				const uint32 word = rgb555Truncated(red, green, blue);
+				destination.setPixel(x, y, destination.format.RGBToColor((byte)(((word >> 10) & 0x1F) << 3), (byte)(((word >> 5) & 0x1F) << 3),
+					(byte)((word & 0x1F) << 3)));
+			}
+		}
+	}
+}
+
+} // End of anonymous namespace
+
+ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmFrame &frame, CodecWants &wants) {
+	Instance *shim = instanceOf(instance);
+	DescriptionPalette palette;
+	DecompressRequest request;
+	serializeExtensions(*frame.description, shim->extensions);
+	shim->extensionsOf = frame.description;
+	fillRequest(frame, palette, shim->extensions, request);
+
+	CodecCapabilities capabilities;
+	const ComponentResult result = callPreDecompress(*_inner, shim->inner, request, capabilities);
+	if (result != kNoErr)
+		return codecError(result);
+
+	shim->wanted = capabilities.wantedPixelSize;
+
+	// The adapter writes the layout of the depth that it wants without scaling, masking or blending: the ICM has to do all of that. It also
+	// writes to any direct destination, which is how the codec shows up with the 32 bit format of the display.
+	wants = CodecWants();
+	wants.extendWidth = 0;
+	wants.extendHeight = 0;
+	wants.bandMin = (uint16)request.height;
+	wants.bandInc = (uint16)request.height;
+
+	// these decoders work on blocks of four pixels and ask for the room to write the ones that stick out of the picture, which keeps them from
+	// drawing straight into a destination
+	const OutputRule rule = ruleOf(_profile.fourcc);
+	if (rule == kRuleCinepak16 || rule == kRuleRpza) {
+		wants.extendWidth = (uint16)((4 - (request.width & 3)) & 3);
+		wants.extendHeight = (uint16)((4 - (request.height & 3)) & 3);
+	}
+
+	const Graphics::PixelFormat raw = rawFormatOf(capabilities.wantedPixelSize);
+	if (raw.bytesPerPixel == 1) {
+		// the layout is the one of the data; grey data has the tag of its grey depth, which the run length codec of 3.0 does not ask for
+		const uint bits = descriptionDataDepth(request.depth);
+		const bool plain = _profile.fourcc == MKTAG('r', 'l', 'e', ' ') && _version < kVersion4_12 && bits < 8;
+		wants.pixelFormats.push_back(descriptionIsGrey(request.depth) && !plain ? (OSType)(0x20 + bits) : (OSType)(bits ? bits : 8));
+		return kNoErr;
+	}
+
+	// Sorenson Video 3 writes 32 bit pixels, with the alpha plane of the stream when it has one, and nothing else
+	if (rule == kRuleSvq3) {
+		wants.pixelFormats.push_back(tag32());
+		return kNoErr;
+	}
+
+	// the decoder of 32 bits writes every picture of the sequence, so that it keeps the state of the frames; a device of 24 bits has no converter
+	// from 15 bit words, so the codec offers 32 bit pixels first for it, as the original does, and the picture has the shifted colours of the decoder
+	const bool decodesIn32 = (OSType)frame.destinationFormat == tag32() || frame.destinationFormat == kPixel24RGB || frame.destinationFormat == kPixel24BGR;
+	if (rule == kRuleRpza && decodesIn32) {
+		wants.pixelFormats.push_back(tag32());
+		return kNoErr;
+	}
+
+	// a device of 256 colours, at the size of the picture, is also written by the decoder itself, which dithers for it; the formats of full colour
+	// come first, for the frames that go through a picture of the codec
+	const bool dithersItself = rule == kRuleRpza && frame.destinationFormat == kPixel8Indexed && matrixType(frame.matrix) <= kMatrixTranslate;
+
+	// Cinepak writes the format of the destination when it is one that it knows, and otherwise 15 bit words, which the ICM converts: the
+	// picture of a device of 1, 2 or 4 bits carries the rounding of the 15 bit words
+	if (rule == kRuleCinepak16) {
+		const OSType requested = frame.destinationFormat;
+		if (requested == tag32() || requested == kPixel24RGB || requested == kPixel16LE555 || requested == kPixel16LE565) {
+			wants.pixelFormats.push_back(requested);
+		} else if (requested == kPixel8Indexed && frame.mode.mode == kModeDitherCopy && frame.accuracy <= kAccuracyNormal &&
+				matrixType(frame.matrix) <= kMatrixTranslate) {
+			// a device of 256 colours that the picture is dithered for, at its own size: the decoder dithers the pixels itself
+			wants.pixelFormats.push_back(requested);
+		} else {
+			wants.pixelFormats.push_back(kPixel16LE555);
+			wants.pixelFormats.push_back(tag32());
+		}
+
+		return kNoErr;
+	}
+
+	wants.pixelFormats.push_back(pixelFormatTagOf(raw, 0));
+	if (wants.pixelFormats[0] != tag32())
+		wants.pixelFormats.push_back(tag32());
+
+	// the destinations that this decoder converts to itself
+	if (rule == kRuleRpza)
+		wants.pixelFormats.push_back(pixelFormatTagOf(Graphics::PixelFormat::createFormatRGB24(), 0));
+
+	if (dithersItself)
+		wants.pixelFormats.push_back(kPixel8Indexed);
+
+	return kNoErr;
+}
+
+ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const IcmFrame &frame, uint16 &completion) {
+	Instance *shim = instanceOf(instance);
+
+	DescriptionPalette palette;
+	DecompressRequest request;
+	if (shim->extensionsOf != frame.description) {
+		serializeExtensions(*frame.description, shim->extensions);
+		shim->extensionsOf = frame.description;
+	}
+
+	fillRequest(frame, palette, shim->extensions, request);
+	request.compressed = frame.data;
+	request.compressedSize = frame.size;
+	request.frameNumber = frame.frameNumber;
+	request.startRow = frame.startLine;
+	request.stopRow = frame.stopLine;
+	request.firstBand = (frame.conditions & kConditionFirstBand) != 0;
+	request.destination = frame.destination;
+
+	completion = 0;
+
+	const OutputRule rule = ruleOf(_profile.fourcc);
+	if (rule == kRuleRpza && (OSType)frame.destinationFormat == tag32())
+		return decodeRpza32(shim, frame);
+
+	if (rule == kRuleRpza && frame.destinationFormat == kPixel8Indexed && frame.destination && frame.palette) {
+		if (!(frame.conditions & kConditionFirstBand))
+			return kNoErr;
+
+		const SampleDescription &description = *frame.description;
+		return decodeRpzaIndexed(frame.data, frame.size, description.video.width, description.video.height, *frame.destination, deviceOf(shim, frame)) ?
+			kNoErr : kCodecBadDataErr;
+	}
+
+	// a decoder that converts to the destination decodes into a picture of its own first
+	const bool converts = frame.destination && ruleApplies(rule, frame.destinationFormat, frame.destination->format);
+	if (!converts) {
+		const ComponentResult plain = codecError(callDecompressBand(*_inner, shim->inner, request));
+		if (plain == kNoErr && rule == kRuleCinepak16)
+			followBlocks(shim->cinepak, frame);
+
+		return plain;
+	}
+
+	const Graphics::PixelFormat raw = rawFormatOf(shim->wanted);
+	if (shim->scratch.w != request.width || shim->scratch.h != request.height || shim->scratch.format != raw) {
+		shim->scratch.free();
+		shim->scratch.create(request.width, request.height, raw);
+	}
+
+	request.destination = &shim->scratch;
+	const ComponentResult result = codecError(callDecompressBand(*_inner, shim->inner, request));
+	if (result != kNoErr)
+		return result;
+
+	if (rule == kRuleCinepak16)
+		followBlocks(shim->cinepak, frame);
+
+	if (frame.destination->format.bytesPerPixel == 1) {
+		shim->cinepak->writeIndexed(shim->scratch, *frame.destination, frame.startLine, frame.stopLine, deviceOf(shim, frame));
+		return kNoErr;
+	}
+
+	convertBand(rule, shim->scratch, *frame.destination, frame, shim->cinepak.get());
+	return kNoErr;
+}
+
+const IndexedDevice &CodecShim::deviceOf(Instance *shim, const IcmFrame &frame) const {
+	// the lookup follows the colour table of the destination
+	if (!shim->device || shim->deviceColors != frame.paletteSize || memcmp(shim->devicePalette, frame.palette, frame.paletteSize * 3) != 0) {
+		shim->deviceColors = MIN<uint>(frame.paletteSize, 256);
+		memcpy(shim->devicePalette, frame.palette, shim->deviceColors * 3);
+		shim->device.reset(new IndexedDevice(_version));
+		shim->device->setPalette(frame.destinationFormat, shim->devicePalette, shim->deviceColors);
+	}
+
+	return *shim->device;
+}
+
+ComponentResult CodecShim::decodeRpza32(Instance *shim, const IcmFrame &frame) const {
+	const SampleDescription &description = *frame.description;
+	if (!shim->rpza32)
+		shim->rpza32.reset(new RpzaDecoder32(description.video.width, description.video.height));
+
+	// only the first band of a frame carries the sample
+	if ((frame.conditions & kConditionFirstBand) && !shim->rpza32->decode(frame.data, frame.size))
+		return kCodecBadDataErr;
+
+	if (!frame.destination)
+		return kNoErr;
+
+	const Graphics::Surface &picture = shim->rpza32->picture();
+	const int top = MAX<int>(frame.startLine, 0);
+	const int bottom = MIN<int>(MIN<int>(frame.stopLine, description.video.height), frame.destination->h);
+	const int width = MIN<int>(description.video.width, frame.destination->w);
+	for (int y = top; y < bottom; y++) {
+		if (frame.destination->format == picture.format) {
+			memcpy(frame.destination->getBasePtr(0, y), picture.getBasePtr(0, y), (size_t)width * 4);
+			continue;
+		}
+
+		for (int x = 0; x < width; x++) {
+			byte red, green, blue;
+			picture.format.colorToRGB(picture.getPixel(x, y), red, green, blue);
+			frame.destination->setPixel(x, y, frame.destination->format.RGBToColor(red, green, blue));
+		}
+	}
+
+	return kNoErr;
+}
+
+ComponentResult CodecShim::flush(ComponentInstance *instance) {
+	return kNoErr;
+}
+
+ComponentID registerModernCodec(QuickTime::ComponentManager &manager, Version version, const CodecProfile &profile, CodecFactory factory,
+		OSType manufacturer) {
+	CodecShim *shim = new CodecShim(profile, factory, version);
+	ComponentInfo info;
+	info.name = profile.name;
+	const ComponentID id = manager.registerComponent(ComponentDescription(kImageCodecComponentType, profile.fourcc, manufacturer), info, shim, kRegisterOwned);
+	if (!id)
+		delete shim;
+
+	return id;
+}
+
+namespace {
+
+struct BuiltinCodec {
+	OSType fourcc;
+	CodecFactory factory;
+	OSType manufacturer;
+	uint32 capability;   // The capability that a release needs to have the codec; 0 for every release.
+};
+
+// The decoders of the modern engine, behind the 'imdc' shim
+const BuiltinCodec kBuiltinCodecs[] = {
+	{MKTAG('c', 'v', 'i', 'd'), createCinepakCodec, MKTAG('a', 'p', 'p', 'l'), 0},
+	{MKTAG('r', 'p', 'z', 'a'), createRpzaCodec, MKTAG('a', 'p', 'p', 'l'), 0},
+	{MKTAG('r', 'l', 'e', ' '), createRleCodec, MKTAG('a', 'p', 'p', 'l'), 0},
+	{MKTAG('s', 'm', 'c', ' '), createSmcCodec, MKTAG('a', 'p', 'p', 'l'), 0},
+	{MKTAG('r', 'a', 'w', ' '), createRawCodec, MKTAG('a', 'p', 'p', 'l'), 0},
+	{MKTAG('S', 'V', 'Q', '3'), createSvq3Codec, MKTAG('S', 'M', 'I', ' '), kCapSvq3Codec}
+};
+
+} // End of anonymous namespace
+
+uint registerModernCodecs(QuickTime::ComponentManager &manager, Version version, const ModernCapabilities &capabilities) {
+	uint registered = 0;
+
+	for (uint i = 0; i < ARRAYSIZE(kBuiltinCodecs); i++) {
+		if (kBuiltinCodecs[i].capability && !capabilities.has((Capability)kBuiltinCodecs[i].capability))
+			continue;
+
+		const CodecProfile *profile = findBuiltinProfile(kBuiltinCodecs[i].fourcc);
+		if (profile && registerModernCodec(manager, version, *profile, kBuiltinCodecs[i].factory, kBuiltinCodecs[i].manufacturer))
+			registered++;
+	}
+
+	return registered;
+}
+
+uint registerModernCodecs(QuickTime::ComponentManager &manager, Version version) {
+	return registerModernCodecs(manager, version, ModernCapabilities());
+}
+
+} // End of namespace QuickTimeModern

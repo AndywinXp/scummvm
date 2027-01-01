@@ -121,6 +121,14 @@ public:
 	byte quantize(byte red, byte green, byte blue) const;
 
 	/**
+	 * The entry that stands for a colour of a colour table (the colour that an
+	 * indexed picture says its data means): the same as quantize() except that
+	 * the grey devices work out the luminance from the 16 bit components of the
+	 * table, where the pixels of a direct picture have 8 bits.
+	 */
+	byte quantizeEntry(byte red, byte green, byte blue) const;
+
+	/**
 	 * The entry that stands for a colour when a transfer mode combines it with
 	 * what is there: the nearest entry through the inverse table, except for the
 	 * black and white device, which goes by luminance.

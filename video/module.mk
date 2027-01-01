@@ -79,6 +79,13 @@ MODULE_OBJS += \
 	quicktime/legacy/video_description.o \
 	quicktime/modern/capabilities.o \
 	quicktime/modern/clock.o \
+	quicktime/modern/codec_cinepak.o \
+	quicktime/modern/codec_formats.o \
+	quicktime/modern/codec_matte.o \
+	quicktime/modern/codec_rpza.o \
+	quicktime/modern/codec_select.o \
+	quicktime/modern/codec_sequence.o \
+	quicktime/modern/codec_shim.o \
 	quicktime/modern/compositor.o \
 	quicktime/modern/controller.o \
 	quicktime/modern/datahandler.o \

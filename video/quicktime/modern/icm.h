@@ -35,12 +35,14 @@
 
 namespace QuickTimeModern {
 
+class IndexedDevice;
+
 /** The type of the codec components of the modern engine ('imdc'). */
 static const QuickTime::OSType kImageCodecComponentType = MKTAG('i', 'm', 'd', 'c');
 
 /**
- * The selectors of the image codec components that the ICM calls
- * (ImageCodec.h of the SDK); the standard selectors are below zero.
+ * The selectors of the image codec components that the ICM calls; the standard
+ * selectors are below zero.
  */
 enum ImageCodecSelector {
 	kImageCodecGetCodecInfo = 0x0000,       // params: QuickTime::CodecInfo *
@@ -54,9 +56,8 @@ enum ImageCodecSelector {
 };
 
 /**
- * The pixel formats that codecs and the ICM name (QuickDraw.h of the SDK): the
- * depth for the indexed and the classic big endian formats, a four character
- * code for the others.
+ * The pixel formats that codecs and the ICM name: the depth for the indexed and
+ * the classic big endian formats, a four character code for the others.
  */
 enum PixelFormatTag {
 	kPixel1Mono = 0x00000001,
@@ -66,18 +67,22 @@ enum PixelFormatTag {
 	kPixel16BE555 = 0x00000010,
 	kPixel24RGB = 0x00000018,
 	kPixel32ARGB = 0x00000020,
+	kPixel1Gray = 0x00000021,
 	kPixel2Gray = 0x00000022,
 	kPixel4Gray = 0x00000024,
 	kPixel8Gray = 0x00000028,
 	kPixel16LE555 = MKTAG('L', '5', '5', '5'),
 	kPixel16BE565 = MKTAG('B', '5', '6', '5'),
 	kPixel16LE565 = MKTAG('L', '5', '6', '5'),
+	kPixel16BE5551 = MKTAG('5', '5', '5', '1'),
 	kPixel24BGR = MKTAG('2', '4', 'B', 'G'),
 	kPixel32BGRA = MKTAG('B', 'G', 'R', 'A'),
 	kPixel32ABGR = MKTAG('A', 'B', 'G', 'R'),
 	kPixel32RGBA = MKTAG('R', 'G', 'B', 'A'),
+	kPixel32Cmyk = MKTAG('c', 'm', 'y', 'k'),
 	kPixelYuvs = MKTAG('y', 'u', 'v', 's'),
 	kPixelYuvu = MKTAG('y', 'u', 'v', 'u'),
+	kPixel2vuy = MKTAG('2', 'v', 'u', 'y'),
 	kPixelYvu9 = MKTAG('Y', 'V', 'U', '9'),
 	kPixelUyvy = MKTAG('U', 'Y', 'V', 'Y')
 };
@@ -92,7 +97,37 @@ enum PixelFormatTag {
 bool pixelFormatOfTag(PixelFormatTag tag, Graphics::PixelFormat &format);
 
 /**
- * The bits of the capabilities that a codec reports (codecCan... of the SDK).
+ * The tag that names a surface to a codec: the depth of an indexed surface
+ * (CLUT8 holds the data of 1, 2, 4 and 8 bits), the host order words of the
+ * 15 and 16 bit formats, and the byte order of the 24 and 32 bit ones.
+ *
+ * @param indexedBits  The bits of the data of an indexed surface; 0 for 8.
+ * @return the tag, 0 for a format that no tag names
+ */
+QuickTime::OSType pixelFormatTagOf(const Graphics::PixelFormat &format, uint indexedBits);
+
+/**
+ * The bits per pixel of a pixel format that the release knows: 3.0 knows 'cmyk'
+ * and not '2vuy' and '5551', 4.1.2 and 5.02 the other way round.
+ *
+ * @param tag  A PixelFormatTag or the depth of a classic format.
+ * @return the depth, 0 for a format that is not registered
+ */
+uint pixelFormatDepth(QuickTime::OSType tag, QuickTime::Version version);
+
+/**
+ * The formats that a codec lists for a depth of RGB output and its preferred
+ * format, in the order the codecs of QuickTime list them: the preferred one
+ * first, then the others of the family.
+ *
+ * @param bitsPerPixel  8, 16, 24 or 32.
+ * @param preferred     The format of the destination, 0 for none.
+ * @param list          The formats are appended.
+ */
+void buildRgbFormatList(uint bitsPerPixel, QuickTime::OSType preferred, Common::Array<QuickTime::OSType> &list);
+
+/**
+ * The bits of the capabilities that a codec reports.
  */
 enum IcmCapability {
 	kIcmCanScale = 1 << 0,            // The codec scales by itself: the matrix is given to it.
@@ -100,7 +135,11 @@ enum IcmCapability {
 	kIcmCanMatte = 1 << 2,            // It honours a matte.
 	kIcmCanTransform = 1 << 3,        // It handles any matrix, not only scales.
 	kIcmCanTransferMode = 1 << 4,     // It honours the transfer mode.
+	kIcmCanRemapColor = 1 << 9,       // It writes indices that are not the ones of the destination palette.
+	kIcmCanSrcExtract = 1 << 11,      // It decodes only the part of the image that the source rectangle names.
 	kIcmCanAsync = 1 << 13,           // It may finish a frame later.
+	kIcmCanShift = 1 << 15,           // It writes at any pixel position of a destination.
+	kIcmCanAsyncWhen = 1 << 16,       // It may show a frame at a time that it is given.
 	kIcmWantsRegionMask = 1 << 20,
 	kIcmWantsDestinationPixels = 1 << 22,
 	kIcmWantsSpecialScaling = 1 << 23,
@@ -109,9 +148,39 @@ enum IcmCapability {
 };
 
 /**
- * What a codec answers to PreDecompress: how it wants to be called (the
- * CodecCapabilities of the original with the list of destination pixel
- * formats that came in QuickTime 2.5).
+ * The reasons that a call of a codec names: why the codec is being asked again,
+ * so that it keeps what it can.
+ */
+enum IcmCondition {
+	kConditionFirstBand = 1 << 0,
+	kConditionLastBand = 1 << 1,
+	kConditionFirstFrame = 1 << 2,
+	kConditionNewDepth = 1 << 3,
+	kConditionNewTransform = 1 << 4,
+	kConditionNewSourceRect = 1 << 5,
+	kConditionNewMask = 1 << 6,
+	kConditionNewMatte = 1 << 7,
+	kConditionNewTransferMode = 1 << 8,
+	kConditionNewClut = 1 << 9,
+	kConditionNewAccuracy = 1 << 10,
+	kConditionNewDestination = 1 << 11,
+	kConditionAll = 0xFFF
+};
+
+/**
+ * The flags of the call that decompresses a frame that change what the ICM does.
+ */
+enum IcmFrameFlag {
+	kFrameUseImageBuffer = 1 << 0,
+	kFrameUseScreenBuffer = 1 << 1,
+	kFrameNoScreenUpdate = 1 << 3,      // Decode without drawing: the frame only builds the state of the next one.
+	kFrameDontOffscreen = 1 << 5,       // The codec must draw into the destination itself.
+	kFrameOnlyScreenUpdate = 1 << 8     // The pixels are decoded already: draw them again.
+};
+
+/**
+ * What a codec answers when it is asked how it wants to be called: its
+ * capabilities and the list of destination pixel formats that it can write.
  */
 struct CodecWants {
 	uint32 flags;                                  // IcmCapability bits.
@@ -126,8 +195,26 @@ struct CodecWants {
 };
 
 /**
- * One frame as the ICM hands it to a codec: the typed form of
- * CodecDecompressParams of the original.
+ * Where a codec tells how far it is with a frame; the ICM hands it to the
+ * codec with the frame.
+ */
+class ProgressSink {
+public:
+	virtual ~ProgressSink() {}
+
+	/**
+	 * The share of the frame that is done.
+	 *
+	 * @param done   Rows or bytes done, in the units of total.
+	 * @param total  The whole frame in the same units.
+	 * @return false when the caller wants the frame abandoned
+	 */
+	virtual bool update(uint32 done, uint32 total) = 0;
+};
+
+/**
+ * One frame as the ICM hands it to a codec: the parameters of the call in
+ * typed form.
  */
 struct IcmFrame {
 	const QuickTime::SampleDescription *description; // The image description of the sample.
@@ -135,23 +222,24 @@ struct IcmFrame {
 	uint32 size;
 	int32 frameNumber;
 	uint32 sequenceId;
-	uint32 conditions;                               // codecCondition... bits: first band, new transform, new mask...
-	uint32 callerFlags;                              // codecFlag... bits of the call.
+	uint32 conditions;                               // IcmCondition bits: first band, new transform, new mask...
+	uint32 callerFlags;                              // IcmFrameFlag bits of the call.
 	uint32 accuracy;
 	Common::Rect sourceRect;                         // The part of the image that is wanted.
 	Common::Rect destinationRect;                    // Where it goes, for the matrices that only scale and move.
 	QuickTime::Matrix matrix;
 	GraphicsMode mode;
 	const QuickTime::Region *mask;                   // 0 for none.
-	Graphics::Surface *destination;                  // Where to write; 0 to decode without drawing.
+	Graphics::Surface *destination;                  // Where to write, its first pixel being the corner of the image; 0 to decode without drawing.
 	PixelFormatTag destinationFormat;
 	const byte *palette;                             // The colour table of an indexed destination, red green blue bytes.
 	uint paletteSize;
 	int32 startLine;                                 // The rows of the band, stopLine being one past the last.
 	int32 stopLine;
+	ProgressSink *progress;                          // Where to report the progress; 0 for nowhere.
 
 	IcmFrame() : description(nullptr), data(nullptr), size(0), frameNumber(0), sequenceId(0), conditions(0), callerFlags(0), accuracy(0), mask(nullptr),
-		destination(nullptr), destinationFormat(kPixel32ARGB), palette(nullptr), paletteSize(0), startLine(0), stopLine(0) {
+		destination(nullptr), destinationFormat(kPixel32ARGB), palette(nullptr), paletteSize(0), startLine(0), stopLine(0), progress(nullptr) {
 		memset(&matrix, 0, sizeof(matrix));
 	}
 };
@@ -201,15 +289,15 @@ public:
 	virtual QuickTime::ComponentResult getCodecInfo(QuickTime::ComponentInstance *instance, QuickTime::CodecInfo &info) = 0;
 
 	/**
-	 * Tell what the codec wants for a frame (PreDecompress). Called when a
+	 * Tell what the codec wants for a frame. Called when a
 	 * sequence starts and whenever its destination, matrix or mask changes.
 	 */
 	virtual QuickTime::ComponentResult preDecompress(QuickTime::ComponentInstance *instance, const IcmFrame &frame, CodecWants &wants) = 0;
 
 	/**
-	 * Decode the rows [startLine, stopLine) of a frame into the destination
-	 * (BandDecompress). A codec that does not work in bands decodes the frame
-	 * on the first call and serves the rows from it.
+	 * Decode the rows [startLine, stopLine) of a frame into the destination. A
+	 * codec that does not work in bands decodes the frame on the first call and
+	 * serves the rows from it.
 	 *
 	 * @return kNoErr, kCodecBadDataErr for a damaged frame (the previous image
 	 *         stays), or another codec error
@@ -218,19 +306,18 @@ public:
 
 	/**
 	 * Forget the previous frame: the next frame is not a delta of what was
-	 * decoded (Flush).
+	 * decoded.
 	 */
 	virtual QuickTime::ComponentResult flush(QuickTime::ComponentInstance *instance) { return QuickTime::kNoErr; }
 
 	/**
-	 * Whether the codec still works on a frame (Busy); the ICM waits until it
-	 * does not.
+	 * Whether the codec still works on a frame; the ICM waits until it does
+	 * not.
 	 */
 	virtual QuickTime::ComponentResult busy(QuickTime::ComponentInstance *instance) { return QuickTime::kNoErr; }
 
 	/**
-	 * Whether two descriptions need no new sequence
-	 * (IsImageDescriptionEquivalent).
+	 * Whether the same codec instance decodes the samples of two descriptions.
 	 */
 	virtual bool isDescriptionEquivalent(QuickTime::ComponentInstance *instance, const QuickTime::SampleDescription &first,
 		const QuickTime::SampleDescription &second);
@@ -268,19 +355,31 @@ public:
 	QuickTime::ComponentResult flush(QuickTime::ComponentInstance *instance) override;
 
 private:
+	struct Instance;
+
+	Instance *instanceOf(QuickTime::ComponentInstance *instance) const;
+	QuickTime::ComponentResult decodeRpza32(Instance *shim, const IcmFrame &frame) const;
+	const IndexedDevice &deviceOf(Instance *shim, const IcmFrame &frame) const;
+
 	QuickTime::CodecProfile _profile;
+	QuickTime::Version _version;
 	Common::ScopedPtr<QuickTimeModern::ComponentManager> _inner;
 	QuickTime::ComponentID _adapter;
 };
 
 /**
- * Register the decoders of codecs/ that exist so far, each behind a CodecShim:
- * Cinepak, RPZA, Animation, Graphics and Raw. The set grows with codecs/ (the
- * list of the release is a row of capabilities.cpp when it differs).
+ * Register the decoders of codecs/, each behind a CodecShim. A codec that a
+ * release added (Sorenson Video 3 in 5.02, Indeo 3 in 4.1.2) is registered
+ * only when the capabilities of the release say so.
  *
  * @param manager  The manager; it owns the shims.
- * @param version  The release.
  * @return how many codecs were registered
+ */
+uint registerModernCodecs(QuickTime::ComponentManager &manager, QuickTime::Version version, const ModernCapabilities &capabilities);
+
+/**
+ * Register the decoders that every release has, as for a release with no
+ * capability bit set.
  */
 uint registerModernCodecs(QuickTime::ComponentManager &manager, QuickTime::Version version);
 
@@ -301,10 +400,15 @@ QuickTime::ComponentID registerModernCodec(QuickTime::ComponentManager &manager,
 struct CodecCandidate {
 	QuickTime::ComponentID component;
 	QuickTime::CodecInfo info;
-	uint32 score;         // decompressionSpeed: the lowest wins.
-	bool rejected;        // A sequence found that it cannot use it: it is skipped until the list is reset.
+	uint32 componentFlags; // The flags of the component description.
+	uint32 score;          // decompressionSpeed: the lowest wins.
+	bool rejected;         // A sequence found that it cannot use it: it is skipped until the list is reset.
 
-	CodecCandidate() : component(0), score(0), rejected(false) {}
+	CodecCandidate() : component(0), componentFlags(0), score(0), rejected(false) {}
+};
+
+enum SelectionFlag {
+	kSelectResetRejected = 2    // The codecs that were rejected are candidates again.
 };
 
 /**
@@ -312,20 +416,63 @@ struct CodecCandidate {
  */
 struct IcmDestination {
 	Graphics::Surface *surface;  // The picture to draw into.
-	Common::Rect rect;           // The area of it that the image goes to (movie coordinates of the surface).
+	Common::Rect rect;           // The coordinates of the first pixel of the surface: the area of the movie that the surface covers.
 	const byte *palette;         // The colour table of an indexed surface; 0 otherwise.
 	uint paletteSize;
+	uint8 depth;                 // The bits of the data of an indexed surface (1, 2, 4 or 8); 0 for the depth of the format.
 
-	IcmDestination() : surface(nullptr), palette(nullptr), paletteSize(0) {}
+	IcmDestination() : surface(nullptr), palette(nullptr), paletteSize(0), depth(0) {}
 };
 
 /** What a frame did (the out flags of CDSequenceDecompressFrame). */
 struct FrameOutcome {
-	bool drew;        // Pixels of the destination changed.
-	bool dropped;     // The codec chose to drop the frame (codecCompletionDropped).
+	bool drew;              // Pixels of the destination changed.
+	bool dropped;           // The codec chose to drop the frame (codecCompletionDropped).
+	bool usedImageBuffer;   // The frame went through the picture of the codec (the intermediate path).
 	uint16 completion;
+	Common::Rect changed;   // The part of the destination surface that was drawn, in its pixels.
 
-	FrameOutcome() : drew(false), dropped(false), completion(0) {}
+	FrameOutcome() : drew(false), dropped(false), usedImageBuffer(false), completion(0) {}
+};
+
+/**
+ * What a caller can ask to be told about the frames of a sequence: that a
+ * frame is finished and how far it is.
+ */
+class FrameObserver {
+public:
+	virtual ~FrameObserver() {}
+
+	/**
+	 * A frame is finished: its pixels are in the destination (a codec that is
+	 * not asynchronous finishes before the call returns).
+	 *
+	 * @param completion  The codecCompletion bits: source and destination are
+	 *                    free.
+	 */
+	virtual void frameCompleted(QuickTime::ComponentResult result, uint16 completion) {}
+
+	/**
+	 * The share of a frame that is done.
+	 *
+	 * @param done   Rows done.
+	 * @param total  Rows of the frame.
+	 * @return false to abandon the frame
+	 */
+	virtual bool frameProgress(uint32 done, uint32 total) { return true; }
+};
+
+/**
+ * The time at which a frame is to appear: only a codec that can show a frame at
+ * a time takes it.
+ */
+struct FrameTime {
+	int64 value;                    // When, in the time scale of the time base.
+	QuickTime::TimeScale scale;
+	QuickTime::TimeValue duration;
+	QuickTime::Fixed rate;
+
+	FrameTime() : value(0), scale(0), duration(0), rate(0x10000) {}
 };
 
 class ImageCodecManager;
@@ -343,15 +490,21 @@ class ImageCodecManager;
  *    codec can scale): the codec draws into the destination;
  *  - intermediate: the codec decodes to a layer of its own at the size of the
  *    image, in the first pixel format of its list that the ICM can convert, and
- *    the compositor draws that layer into the destination through the matrix,
- *    the mask and the mode. A matrix that scales is applied by the compositor
- *    with the stepping of the original, any other matrix by mapping the pixels
- *    back.
+ *    the transfer kernels draw that layer into the destination through the
+ *    matrix, the mask and the mode. A matrix that scales is applied with the
+ *    stepping that QuickTime's own copy uses, any other matrix by mapping the
+ *    pixels back.
  * Frames of a temporal codec depend on the ones before: the sequence keeps the
  * state in the codec instance and flush() makes the next frame stand alone.
  */
 class DecompressionSequence {
 public:
+	/** Which of the two ways a frame reaches the destination. */
+	enum Path {
+		kPathDirect,
+		kPathIntermediate
+	};
+
 	~DecompressionSequence();
 
 	/** The description the sequence was begun with. */
@@ -371,32 +524,63 @@ public:
 	/** The number of the next frame of the sequence, counted from 0. */
 	int32 frameNumber() const { return _frameNumber; }
 
+	Path path() const { return _path; }
+
+	/**
+	 * The pixel format that the codec writes in the present path: the one of
+	 * the destination in the direct path, the first usable of its list in the
+	 * intermediate one.
+	 */
+	QuickTime::OSType decodeFormat() const { return _decodeFormat; }
+
+	/**
+	 * What the codec answered at the last negotiation, with the list of its
+	 * pixel formats sorted by the speed of their conversion.
+	 */
+	const CodecWants &wants() const { return _wants; }
+
 	/** Draw into another place; the codec is asked again what it wants. */
 	QuickTime::ComponentResult setDestination(const IcmDestination &destination);
 
-	/** Set the matrix of the sequence (SetDSequenceMatrix). */
+	/** Set the matrix that takes the image to the destination. */
 	QuickTime::ComponentResult setMatrix(const QuickTime::Matrix &matrix);
 
-	/** Set the mask region; 0 clears it (SetDSequenceMask). */
+	/** Set the mask region; 0 clears it. */
 	QuickTime::ComponentResult setMask(const QuickTime::Region *mask);
 
-	/** Set the matte of the track; 0 clears it (SetDSequenceMatte). */
+	/** Set the matte of the track; 0 clears it. */
 	QuickTime::ComponentResult setMatte(const Matte *matte);
 
-	/** Set the transfer mode and its opcolor (SetDSequenceTransferMode). */
 	QuickTime::ComponentResult setTransferMode(const GraphicsMode &mode);
 
 	/**
-	 * Set the accuracy of the decode (SetDSequenceAccuracy): 0 to 1024, 768
-	 * being normal.
+	 * Set the part of the image that is drawn; an empty
+	 * rectangle is the whole image.
+	 */
+	QuickTime::ComponentResult setSourceRect(const Common::Rect &rect);
+
+	/**
+	 * Set the accuracy of the decode, from 0 to 1024; a sequence starts with 512,
+	 * which is normal. Codecs that decode in more than one way take the faster
+	 * one up to it.
 	 */
 	void setAccuracy(uint32 accuracy);
 
 	/**
-	 * Decompress a frame (DecompressSequenceFrame).
+	 * The codecs that the user prefers, in order, for the releases that honour
+	 * them (kCapUserPreferredCodecs); the next negotiation takes them into
+	 * account.
+	 */
+	void setPreferredCodecs(const Common::Array<QuickTime::ComponentID> &codecs);
+
+	/** Tell the sequence who wants to hear of the completion and progress. */
+	void setObserver(FrameObserver *observer) { _observer = observer; }
+
+	/**
+	 * Decompress a frame.
 	 *
 	 * @param data     The compressed bytes of the sample.
-	 * @param flags    codecFlag... bits.
+	 * @param flags    IcmFrameFlag bits.
 	 * @return kNoErr, kCodecBadDataErr (the destination keeps the previous
 	 *         image), kCodecNothingToBlitErr (the frame changed nothing that is
 	 *         visible; callers treat it as success), or another error
@@ -404,51 +588,94 @@ public:
 	QuickTime::ComponentResult decompressFrame(const byte *data, uint32 size, uint32 flags, FrameOutcome &outcome);
 
 	/**
-	 * Make the next frame stand alone (CDSequenceFlush): after a seek or a
-	 * change of rate.
+	 * Decompress a frame that is to appear at a given time.
+	 *
+	 * @param when  The time. Only a codec that shows frames at a time takes
+	 *              it; the others answer kCodecCantWhenErr.
 	 */
+	QuickTime::ComponentResult decompressFrame(const byte *data, uint32 size, uint32 flags, const FrameTime &when, FrameOutcome &outcome);
+
+	/** Make the next frame stand alone: after a seek or a change of rate. */
 	QuickTime::ComponentResult flush();
 
 	/**
-	 * Whether another description can use this sequence
-	 * (CDSequenceEquivalentImageDescription): the same codec, size, depth and
-	 * colour table.
+	 * Whether another description can use this sequence: the same codec, size,
+	 * depth and colour table.
 	 */
 	bool isEquivalent(const QuickTime::SampleDescription &other);
 
 private:
 	friend class ImageCodecManager;
 
+	class Progress;
+
 	DecompressionSequence(ImageCodecManager &manager, Compositor &compositor, const QuickTime::SampleDescription &description);
+
+	QuickTime::ComponentResult start(const IcmDestination &destination, QuickTime::ComponentID explicitCodec);
+	QuickTime::ComponentResult openCandidate(const CodecCandidate &candidate);
+	QuickTime::ComponentResult negotiate(uint32 conditions);
+	QuickTime::ComponentResult negotiateWith(CodecCandidate &candidate, uint32 conditions);
+	bool decide();
+	bool goesDirect(uint32 frameFlags, int &matched) const;
+	QuickTime::ComponentResult ensureLayer();
+	QuickTime::ComponentResult decodeDirect(const byte *data, uint32 size, uint32 flags, Progress &progress, FrameOutcome &outcome);
+	QuickTime::ComponentResult decodeIntermediate(const byte *data, uint32 size, uint32 flags, Progress &progress, FrameOutcome &outcome);
+	QuickTime::ComponentResult drawLayer(FrameOutcome &outcome);
+	QuickTime::ComponentResult callCodec(const IcmFrame &frame, uint16 &completion);
+	QuickTime::OSType destinationTag() const;
+	Common::Rect imageRect() const;
+	Common::Rect wantedRect() const;
+	Common::Rect dispatchRect() const;
+	void fillFrame(IcmFrame &frame, uint32 conditions) const;
+	void releaseLayer();
+	void invalidate(uint32 conditions);
+	void closeCodec();
 
 	ImageCodecManager &_manager;
 	Compositor &_compositor;
 	const QuickTime::SampleDescription *_description;
+	Common::Array<CodecCandidate> _candidates;
 	CodecCandidate _codec;
+	QuickTime::ComponentID _explicitCodec;
+	Common::Array<QuickTime::ComponentID> _preferred;
 	QuickTime::ComponentInstance *_instance;
 	IcmDestination _destination;
 	QuickTime::Matrix _matrix;
+	Common::Rect _sourceRect;
 	const QuickTime::Region *_mask;
 	const Matte *_matte;
 	GraphicsMode _mode;
 	uint32 _accuracy;
 	CodecWants _wants;
+	Common::Array<QuickTime::OSType> _formats;
+	QuickTime::OSType _decodeFormat;
+	QuickTime::OSType _bufferFormat;   // The first format of the list that the ICM converts; 0 when there is none.
+	QuickTime::OSType _layerFormat;
+	uint _layerColors;
+	Path _path;
 	uint32 _sequenceId;
 	int32 _frameNumber;
+	uint32 _pending;                   // The IcmCondition bits that the next call of the codec reports.
+	bool _negotiated;
+	bool _hasDecoded;
+	bool _layerValid;                  // The layer holds a decoded picture.
+	Layer *_layer;                     // The picture of the intermediate path, owned by the compositor.
+	FrameObserver *_observer;
 };
 
 /**
  * The image compression manager of the modern engine: the choice of the
  * codec, the sequences that decompress with it, and the decoding of mattes.
  *
- * Choosing the codec is the rule of the original, which is not the legacy
- * negotiation: the candidates are the components {'imdc', format} in registry
- * order that answer GetCodecInfo; the one with the lowest decompressionSpeed
- * wins and, of equal speeds, the first; a candidate whose flags lack the
- * required ones, or that a sequence rejected, is passed over; with the
- * capability kCapUserPreferredCodecs the codecs the user prefers, in their
- * order, beat the fastest. The list is made again when a component of the type
- * is registered or captured (the manager's seed changes).
+ * Choosing the codec is not the negotiation of the legacy engine: the
+ * candidates are the components {'imdc', format} in registry order that answer
+ * GetCodecInfo; the one with the lowest decompressionSpeed
+ * wins and, of equal speeds, the first; a candidate whose flags share no bit
+ * with the ones that the caller asks for, or that a sequence rejected, is
+ * passed over; with the capability kCapUserPreferredCodecs the codecs the user
+ * prefers, in their order, beat the fastest. The list is made again when a
+ * component of the type is registered or captured (the manager's seed
+ * changes).
  */
 class ImageCodecManager {
 public:
@@ -460,16 +687,44 @@ public:
 
 	QuickTime::ComponentManager &components() { return _components; }
 	QuickTime::Version version() const { return _version; }
+	const ModernCapabilities &capabilities() const { return _capabilities; }
 
 	/**
-	 * Choose the codec of a format (ICM_SelectBestCodecComponent).
+	 * Choose the codec of a format.
 	 *
 	 * @param format         The compressor fourcc of the image description.
-	 * @param requiredFlags  Bits that the component flags must all have; 0 for none.
+	 * @param requiredFlags  A component qualifies when its flags have at least
+	 *                       one of these bits; 0 for any component.
 	 * @param candidate      Receives the winner.
 	 * @return kNoErr, or kNoCodecErr when nothing qualifies
 	 */
 	QuickTime::ComponentResult selectCodec(QuickTime::OSType format, uint32 requiredFlags, CodecCandidate &candidate);
+
+	/**
+	 * Make the list of the candidates of a format: the components
+	 * {'imdc', format} in registry order that answer GetCodecInfo.
+	 *
+	 * @param format  The compressor fourcc of the image description.
+	 * @param list    Receives the candidates; what it held is dropped.
+	 * @return kNoErr, or kNoCodecErr when the list is empty
+	 */
+	QuickTime::ComponentResult buildCandidates(QuickTime::OSType format, Common::Array<CodecCandidate> &list);
+
+	/**
+	 * Choose among the candidates of a list that keeps its state from one call
+	 * to the next, which is how a sequence passes over the codecs that it
+	 * rejected.
+	 *
+	 * @param list            The candidates of buildCandidates().
+	 * @param requiredFlags   As selectCodec().
+	 * @param selectionFlags  SelectionFlag bits.
+	 * @param preferred       The codecs the user prefers, in order; they count
+	 *                        for the releases with kCapUserPreferredCodecs.
+	 * @param winner          Receives the index into the list.
+	 * @return kNoErr, or kNoCodecErr when nothing qualifies
+	 */
+	QuickTime::ComponentResult selectFromList(Common::Array<CodecCandidate> &list, uint32 requiredFlags, uint selectionFlags,
+		const Common::Array<QuickTime::ComponentID> &preferred, uint &winner);
 
 	/**
 	 * Begin a sequence.
@@ -487,6 +742,16 @@ public:
 	 */
 	DecompressionSequence *beginSequence(const QuickTime::SampleDescription &description, const IcmDestination &destination, Compositor &compositor,
 		QuickTime::ComponentResult &error);
+
+	/**
+	 * Begin a sequence with the codec that the caller names, whatever the
+	 * ranking says.
+	 *
+	 * @param codec  A component {'imdc', format}; 0 selects as the other
+	 *               overload does.
+	 */
+	DecompressionSequence *beginSequence(const QuickTime::SampleDescription &description, const IcmDestination &destination, Compositor &compositor,
+		QuickTime::ComponentID codec, QuickTime::ComponentResult &error);
 
 	/**
 	 * Decode the matte of a track.

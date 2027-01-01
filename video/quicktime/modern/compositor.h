@@ -168,7 +168,10 @@ private:
 class Compositor {
 public:
 	/**
-	 * @param display  The display model; it must outlive the compositor.
+	 * @param display  The display model; it must outlive the compositor. An
+	 *                 indexed model with the system palette is shown with the
+	 *                 default colour table of its depth, which is what the
+	 *                 modern releases do; one with a custom palette keeps it.
 	 */
 	Compositor(const QuickTime::DisplayModel &display, QuickTime::Version version);
 	~Compositor();
@@ -197,8 +200,10 @@ public:
 	void setBackground(uint32 color) { _background = color; }
 
 	/**
-	 * The palette of the picture at the indexed depths: the palette of the
-	 * model, or the one of the movie when the model follows it.
+	 * The palette of the picture at the indexed depths: the default colour table
+	 * of the depth that the modern releases show (white first, black last), the
+	 * palette of the model when the host has set one, or the one of the movie
+	 * when the model follows it.
 	 */
 	const byte *palette() const { return _palette; }
 

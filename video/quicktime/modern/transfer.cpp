@@ -1011,22 +1011,42 @@ byte booleanIndex(uint16 number, byte source, byte old, uint mask) {
 	}
 }
 
+// The entry that stands for a colour of a picture when a transfer mode combines it with what is there. A colour table is looked up the way a grey device
+// looks colours up, everything else through the inverse table.
+byte lookUp(const IndexedDevice &device, bool paletteSource, int red, int green, int blue) {
+	if (paletteSource)
+		return device.quantizeEntry((byte)red, (byte)green, (byte)blue);
+
+	return device.mapped((byte)red, (byte)green, (byte)blue);
+}
+
 // The index that an arithmetic transfer leaves in a device: the colour of the source and the colour of the entry that is there are combined as in a direct
-// colour device, and the result is looked up again.
+// colour device, and the result is looked up again. The colours of a colour table have been looked up in the device before: the arithmetic is done on the
+// colour of the entry that stands for them, and the result is looked up the way they were.
 class IndexedArithmetic {
 public:
 	IndexedArithmetic(const IndexedDevice &device, const TransferOptions &options, const SourcePlane &plane, int width, Version version) :
 			_device(device),
-			_painter(wideFormat(), options.mode, plane, width, version) {
+			_paletteSource(plane.isIndexed()), _painter(wideFormat(), options.mode, plane, width, version) {
 	}
 
 	byte pixel(const Color &c, byte old, int column, int row) {
 		const byte *entry = _device.palette() + old * 3;
 		byte word[4];
 		WRITE_UINT32(word, 0xFF000000u | ((uint32)entry[0] << 16) | ((uint32)entry[1] << 8) | entry[2]);
-		_painter.paint(word, c, column, row);
+		Color source = c;
+
+		if (_paletteSource) {
+			const byte *stands = _device.palette() + _device.quantizeEntry((byte)c.red, (byte)c.green, (byte)c.blue) * 3;
+			source.red = stands[0];
+			source.green = stands[1];
+			source.blue = stands[2];
+		}
+
+		_painter.paint(word, source, column, row);
 		uint32 result = READ_UINT32(word);
-		return _device.mapped((byte)(result >> 16), (byte)(result >> 8), (byte)result);
+		byte red = (byte)(result >> 16), green = (byte)(result >> 8), blue = (byte)result;
+		return _paletteSource ? _device.quantize(red, green, blue) : _device.mapped(red, green, blue);
 	}
 
 private:
@@ -1035,6 +1055,7 @@ private:
 	}
 
 	const IndexedDevice &_device;
+	bool _paletteSource;
 	DirectPainter _painter;
 };
 
@@ -1056,7 +1077,8 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 	IndexedArithmetic arithmetic(device, options, plane, width, version);
 
 	// the pixel that a transparent transfer leaves alone is the one of the colour that the opcolor stands for
-	byte key = device.mapped((byte)(options.mode.opColor[0] >> 8), (byte)(options.mode.opColor[1] >> 8), (byte)(options.mode.opColor[2] >> 8));
+	const bool paletteSource = plane.isIndexed();
+	byte key = lookUp(device, paletteSource, (byte)(options.mode.opColor[0] >> 8), (byte)(options.mode.opColor[1] >> 8), (byte)(options.mode.opColor[2] >> 8));
 
 	for (int y = area.top; y < area.bottom; y++) {
 		bool reverse = lowDepth && dither ? ditherer.beginRow() : false;
@@ -1089,20 +1111,20 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 
 			if (family == kFamilyBoolean) {
 				if (number == kModeNotSrcCopy)
-					index = device.mapped(255 - r, 255 - g, 255 - b);
+					index = lookUp(device, paletteSource, 255 - r, 255 - g, 255 - b);
 				else
-					index = booleanIndex(number, device.mapped(r, g, b), *pixel, pixelMask);
+					index = booleanIndex(number, lookUp(device, paletteSource, r, g, b), *pixel, pixelMask);
 			} else if (family == kFamilyArithmetic) {
 				index = arithmetic.pixel(c, *pixel, column, row);
 			} else if (family == kFamilyTransparent) {
-				index = device.mapped(r, g, b);
+				index = lookUp(device, paletteSource, r, g, b);
 
 				if (index == key)
 					index = *pixel;
 			} else if (lowDepth) {
-				index = dither ? ditherer.pixel(column, c) : device.quantize(r, g, b);
+				index = dither ? ditherer.pixel(column, c) : (paletteSource ? device.quantizeEntry(r, g, b) : device.quantize(r, g, b));
 			} else if (!dither) {
-				index = device.plain(r, g, b);
+				index = paletteSource ? device.quantizeEntry(r, g, b) : device.plain(r, g, b);
 			} else if (plane.hasAlphaChannel()) {
 				// a 32 bit source takes two of the four entries of a cell: the row says which pair, the column which of the two
 				int parity = column < wholeGroups ? column & 1 : (width - 1 - column) & 1;

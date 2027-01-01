@@ -79,7 +79,7 @@ void ModernRuntime::registerBuiltIns() {
 	services.soundClock = _soundClock;
 	registerMediaHandlers(*_components, services);
 
-	registerModernCodecs(*_components, _version);
+	registerModernCodecs(*_components, _version, _capabilities);
 }
 
 QuickTime::Movie *ModernRuntime::openMovie(Common::SeekableReadStream *stream, DisposeAfterUse::Flag dispose) {
