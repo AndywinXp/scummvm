@@ -137,6 +137,13 @@ MODULE_OBJS += \
 	quicktime/resources.o \
 	quicktime/runtime.o \
 	quicktime/vr/cubic.o \
+	quicktime/vr/cubic_camera.o \
+	quicktime/vr/cubic_clip.o \
+	quicktime/vr/cubic_edges.o \
+	quicktime/vr/cubic_faces.o \
+	quicktime/vr/cubic_math.o \
+	quicktime/vr/cubic_scan.o \
+	quicktime/vr/cubic_span.o \
 	quicktime/vr/legacy.o \
 	quicktime/vr/numerics.o \
 	quicktime/vr/object.o \
