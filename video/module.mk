@@ -44,6 +44,7 @@ MODULE_OBJS += \
 	quicktime/codecs/svq3_tables.o \
 	quicktime/codecs/yvu9.o \
 	quicktime/codecs/yvu9_tables.o \
+	quicktime/common/atom_container.o \
 	quicktime/common/atoms.o \
 	quicktime/common/fixmath.o \
 	quicktime/common/matrix.o \

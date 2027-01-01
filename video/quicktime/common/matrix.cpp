@@ -472,7 +472,7 @@ void matrixConcat(const Matrix &source, Matrix &destination) {
 		destination = saved;
 	} else if (sourceType < kMatrixPerspective) {
 		// The source rotates (and perhaps moves)
-		Matrix work;
+		Matrix work = destination;
 		bool overflowed = false;
 		for (int row = 2; row >= 0 && !overflowed; row--) {
 			work.m[row][2] = destination.m[row][2];

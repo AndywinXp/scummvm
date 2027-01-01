@@ -35,7 +35,7 @@ using namespace QuickTime;
 
 namespace {
 
-typedef SpriteAtomContainer::Atom Atom;
+typedef QuickTime::AtomContainer::Atom Atom;
 
 const OSType kTagSequenceEntry = MKTAG('s', 'e', 'q', 'e');
 const OSType kTagTween = MKTAG('t', 'w', 'e', 'n');
@@ -50,11 +50,12 @@ const OSType kTagMinimum = MKTAG('o', 'm', 'i', 'n');
 // The error of an atom that has children when its data is asked for
 const ComponentResult kAtomHasChildren = -2102;
 
-// The duration that the tweens of a product of matrices have: their time is the percent of the whole
+// The duration that the tweens of a product of matrices have: their time is the percent of the
+// whole
 const TimeValue kUnitDuration = 0x10000;
 
 // The number in an atom of 4 bytes; false when the atom is not that
-bool readNumber(const SpriteAtomContainer &container, Atom atom, bool bigEndian, uint32 &value) {
+bool readNumber(const QuickTime::AtomContainer &container, Atom atom, bool bigEndian, uint32 &value) {
 	uint32 size = 0;
 	const byte *data = atom ? container.dataOf(atom, size) : nullptr;
 	if (!data || size != 4)
@@ -64,7 +65,8 @@ bool readNumber(const SpriteAtomContainer &container, Atom atom, bool bigEndian,
 	return true;
 }
 
-// A floating point number turned into a whole one the way the CPU does, for the numbers that are too large to fit
+// A floating point number turned into a whole one the way the CPU does, for the numbers that are
+// too large to fit
 int64 wholeNumber(double value) {
 	if (value != value)
 		return 0;
@@ -79,13 +81,14 @@ int64 wholeNumber(double value) {
 }
 
 /**
- * The 'mulm' tween: the product of the matrices that the tweens of its data make, each of them run on the percent as if it were its time.
+ * The 'mulm' tween: the product of the matrices that the tweens of its data make, each of them run
+ * on the percent as if it were its time.
  */
 class MultiMatrixTweener : public Tweener {
 public:
 	explicit MultiMatrixTweener(Version version) : _version(version) {}
 
-	ComponentResult initialize(const SpriteAtomContainer &container, Atom tweenAtom, Atom dataAtom) override {
+	ComponentResult initialize(const QuickTime::AtomContainer &container, Atom tweenAtom, Atom dataAtom) override {
 		_tweens.clear();
 		if (!dataAtom)
 			return kParamErr;
@@ -141,7 +144,7 @@ Fixed tweenPercent(TimeValue elapsed, TimeValue duration) {
 	return 0x10000;
 }
 
-Tween::Tween(const SpriteAtomContainer &container, Version version) : _container(container), _version(version), _type(0),
+Tween::Tween(const QuickTime::AtomContainer &container, Version version) : _container(container), _version(version), _type(0),
 		_rootTweenAtom(0), _tweenAtom(0), _dataAtom(0), _sequenceAtom(0), _startTime(0), _duration(0), _sequenceLowerPercent(0),
 		_sequenceUpperPercent(0), _timeScale(0), _timeOffset(0), _currentInterpolationId(0) {
 }
@@ -197,8 +200,9 @@ ComponentResult Tween::init(Atom tweenAtom, TimeValue maxTime) {
 	return setCurrentAtoms(parentAtom, dataAtom, maxTime, true);
 }
 
-// The entry of the sequence that a percent is in: the entries end at the percent that each holds, and the first whose end is not before the percent is
-// the one; a percent past the end of the last takes the last
+// The entry of the sequence that a percent is in: the entries end at the percent that each holds,
+// and the first whose end is not before the percent is the one; a percent past the end of the last
+// takes the last
 ComponentResult Tween::findSequenceEntry(Fixed percent, Atom &tweenAtom, Atom &dataAtom) {
 	_sequenceUpperPercent = 0;
 	_sequenceLowerPercent = 0;
@@ -231,14 +235,16 @@ ComponentResult Tween::findSequenceEntry(Fixed percent, Atom &tweenAtom, Atom &d
 	return dataAtom ? kNoErr : kParamErr;
 }
 
-// Make the atoms that the tween runs on the current ones: what is read from the atom of the tween, and the data of the kind of value
+// Make the atoms that the tween runs on the current ones: what is read from the atom of the tween,
+// and the data of the kind of value
 ComponentResult Tween::setCurrentAtoms(Atom tweenAtom, Atom dataAtom, TimeValue maxTime, bool initialize) {
 	const Atom previousDataAtom = _dataAtom;
 	if (dataAtom == previousDataAtom)
 		return kNoErr;
 
-	// The interpolation that is looked for is the one named after the data atom that the tween had, the first time the one of the root of the container
-	const int32 previousId = _container.idOf(previousDataAtom ? previousDataAtom : SpriteAtomContainer::kRoot);
+	// The interpolation that is looked for is the one named after the data atom that the tween had,
+	// the first time the one of the root of the container
+	const int32 previousId = _container.idOf(previousDataAtom ? previousDataAtom : QuickTime::AtomContainer::kRoot);
 	const bool tweenAtomChanged = _tweenAtom != tweenAtom;
 	_tweenAtom = tweenAtom;
 	_dataAtom = dataAtom;
@@ -272,8 +278,9 @@ ComponentResult Tween::setCurrentAtoms(Atom tweenAtom, Atom dataAtom, TimeValue 
 	return makeTimeTween(tweenAtom, previousId);
 }
 
-// The tween that gives the time of this one, when the tween atom has an 'intr' atom for the id: its atom holds the id of a tween inside the root tween.
-// The numbers of the atoms 'intr', 'omax' and 'omin' are not swapped: they are what a little endian host reads from the bytes
+// The tween that gives the time of this one, when the tween atom has an 'intr' atom for the id: its
+// atom holds the id of a tween inside the root tween. The numbers of the atoms 'intr', 'omax' and
+// 'omin' are not swapped: they are what a little endian host reads from the bytes
 ComponentResult Tween::makeTimeTween(Atom tweenAtom, int32 id) {
 	const Atom interpolation = _container.findChildById(tweenAtom, kTagInterpolation, id);
 	if (!interpolation) {
@@ -339,7 +346,8 @@ ComponentResult Tween::doTween(TimeValue atTime, TweenOutput &output) {
 	Fixed percent = tweenPercent(tweenTime - _startTime, _duration);
 
 	if (_sequenceAtom) {
-		// The percent leaves the entry that the tween was in: the entry that it is in now is made current
+		// The percent leaves the entry that the tween was in: the entry that it is in now is made
+		// current
 		if (_sequenceLowerPercent >= percent || _sequenceUpperPercent < percent) {
 			Atom entryTween = 0;
 			Atom entryData = 0;

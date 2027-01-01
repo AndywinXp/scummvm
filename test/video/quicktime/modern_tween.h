@@ -26,12 +26,13 @@
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/tween_core.h"
 
-// The tweens, against the output of QuickTime: a few scenarios are written out in modern_tween_vectors.h, and all of them (the
-// kinds of value, lists, rotations, products of matrices, sequences of entries, time bent by another tween, damaged atoms, in the three releases) are
-// in the files of the folder that QUICKTIME_MTWEEN_REFS names.
+// The tweens, against the output of QuickTime: a few scenarios are written out in
+// modern_tween_vectors.h, and all of them (the kinds of value, lists, rotations, products of
+// matrices, sequences of entries, time bent by another tween, damaged atoms, in the three releases)
+// are in the files of the folder that QUICKTIME_MTWEEN_REFS names.
 
 class QuickTimeModernTweenTestSuite : public CxxTest::TestSuite {
-	typedef QuickTimeModern::SpriteAtomContainer Container;
+	typedef QuickTime::AtomContainer Container;
 	typedef QuickTimeModern::Tween Tween;
 	typedef QuickTimeModern::TweenOutput TweenOutput;
 	typedef QuickTimeModernTweenTest::AtomBuilder AtomBuilder;
@@ -52,8 +53,9 @@ private:
 		return text;
 	}
 
-	// QuickTime answers from bytes that are not in the atom when the data is shorter than the kind of value needs, and QuickTime 3.0 puts into a
-	// product of matrices the bytes of a tween that made no matrix: nothing to compare with
+	// QuickTime answers from bytes that are not in the atom when the data is shorter than the kind
+	// of value needs, and QuickTime 3.0 puts into a product of matrices the bytes of a tween that
+	// made no matrix: nothing to compare with
 	static bool readsPastTheData(const Common::String &name, QuickTime::Version version) {
 		return name == "short_data" || name == "short_matrix" || (name == "mulm_with_short" && version == QuickTime::kVersion3_0);
 	}
@@ -114,7 +116,8 @@ private:
 	}
 
 public:
-	// The percent of the way of a tween: the quotient of the time that has passed by the duration, a 16.16 number whose last four bits are clear
+	// The percent of the way of a tween: the quotient of the time that has passed by the duration,
+	// a 16.16 number whose last four bits are clear
 	void testPercent() {
 		using QuickTimeModern::tweenPercent;
 		TS_ASSERT_EQUALS(tweenPercent(-1, 100), 0);
@@ -128,7 +131,8 @@ public:
 		TS_ASSERT_EQUALS(tweenPercent(-5, 0), 0);
 	}
 
-	// The scenarios that are written out, in the three releases (QuickTime gives the same answers for them)
+	// The scenarios that are written out, in the three releases (QuickTime gives the same answers
+	// for them)
 	void testScenariosOfQuickTime() {
 		using namespace QuickTimeModernTweenVectors;
 		static const QuickTime::Version versions[] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
@@ -161,7 +165,8 @@ public:
 		compareFile(folder + "/tweens_5.txt", QuickTime::kVersion5_02);
 	}
 
-	// A floating point value: the releases before 4.1.2 turn the numbers into whole numbers before they interpolate; the later ones interpolate the numbers
+	// A floating point value: the releases before 4.1.2 turn the numbers into whole numbers before
+	// they interpolate; the later ones interpolate the numbers
 	void testFloatValues() {
 		Bytes data;
 		data.u32(0x3F800000).u32(0x42C80000);   // 1.0 and 100.0

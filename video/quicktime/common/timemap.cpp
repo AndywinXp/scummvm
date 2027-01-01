@@ -672,7 +672,7 @@ bool buildAudioPieces(const SampleTable &samples, const Common::Array<EditSegmen
 		int32 used = 0;
 		TimeValue position = edit.movieStart;
 		uint32 previousChunk = 0xFFFFFFFFu;
-		ChunkInfo chunk;
+		ChunkInfo chunk = ChunkInfo();
 
 		while (editFrames != 0) {
 			int32 available;

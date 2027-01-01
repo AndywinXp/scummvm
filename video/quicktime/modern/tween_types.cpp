@@ -34,7 +34,7 @@ using namespace QuickTime;
 
 namespace {
 
-typedef SpriteAtomContainer::Atom Atom;
+typedef QuickTime::AtomContainer::Atom Atom;
 
 // The error of an atom that has children when its data is asked for
 const ComponentResult kAtomHasChildren = -2102;
@@ -61,7 +61,8 @@ int32 readInt32(const byte *data, uint32 offset) {
 	return (int32)READ_BE_UINT32(data + offset);
 }
 
-// The start of a value plus the part of the way to its end that the percent says, in the number of the kind
+// The start of a value plus the part of the way to its end that the percent says, in the number of
+// the kind
 int16 interpolate(int16 start, int16 end, Fixed percent) {
 	return (int16)(start + fixMul((int32)end - (int32)start, percent));
 }
@@ -107,8 +108,9 @@ ComponentResult tweenFloat(const byte *data, uint32 size, Fixed percent, Version
 
 	const double fraction = percentAsDouble(percent);
 	if (version < kVersion4_12) {
-		// The numbers are not read as the floating point numbers that the file holds: the bytes are taken as a number of the host, turned into
-		// a whole number, swapped, and the whole numbers are interpolated
+		// The numbers are not read as the floating point numbers that the file holds: the bytes are
+		// taken as a number of the host, turned into a whole number, swapped, and the whole numbers
+		// are interpolated
 		const uint32 startBits = (uint32)READ_LE_UINT32(data);
 		const uint32 endBits = (uint32)READ_LE_UINT32(data + 4);
 		const uint32 start = SWAP_BYTES_32((uint32)(int32)(int64)floatFromBits(startBits));
@@ -192,7 +194,8 @@ ComponentResult tweenGraphicsMode(const byte *data, uint32 size, Fixed percent, 
 	if (size < 2 * kGraphicsModeSize)
 		return kParamErr;
 
-	// The mode and the red, green and blue that follow it, in the same bytes as QuickTime handed them on
+	// The mode and the red, green and blue that follow it, in the same bytes as QuickTime handed
+	// them on
 	byte value[kGraphicsModeSize];
 	const uint32 mode = READ_BE_UINT32(data);
 	memcpy(value, &mode, 4);
@@ -218,8 +221,9 @@ ComponentResult tweenMatrix(const byte *data, uint32 size, Fixed percent, TweenO
 }
 
 
-// The sine and the cosine of an angle in radians (16.16) as 2.30 numbers, the way the Toolbox makes them: the part of the angle in its
-// eighth of the circle goes through a polynomial that is added to a power of two, so that the bits of the sum hold the number
+// The sine and the cosine of an angle in radians (16.16) as 2.30 numbers, the way the Toolbox makes
+// them: the part of the angle in its eighth of the circle goes through a polynomial that is added
+// to a power of two, so that the bits of the sum hold the number
 uint64 sumBits(bool sineLike, uint32 octant, uint32 remainder) {
 	volatile double argument = (octant & 1u) ? (double)(int32)(0x19220u - remainder) : (double)(int32)remainder;
 	argument = argument * 7.62939453125e-06;
@@ -263,7 +267,8 @@ Fract fracSine(Fixed radians) {
 		remainder = (uint32)(radians % 0x19220);
 	}
 
-	// The sine is the first polynomial in the octants 0, 3, 4 and 7 and the second in the others, and it is negative in the second half
+	// The sine is the first polynomial in the octants 0, 3, 4 and 7 and the second in the others,
+	// and it is negative in the second half
 	const bool sineLike = octant == 0 || octant == 3 || octant == 4 || octant == 7;
 	const uint32 bits = (uint32)sumBits(sineLike, octant, remainder);
 	return octant >= 4 ? (Fract)(0u - bits) : (Fract)bits;
@@ -280,8 +285,8 @@ Fract fracCosine(Fixed radians) {
 	return octant >= 2 && octant <= 5 ? (Fract)(0u - bits) : (Fract)bits;
 }
 
-// The quotient of a product by a number, rounded to the nearest and away from 0 at the half, with the answer of the Toolbox for a result
-// that does not fit in 32 bits
+// The quotient of a product by a number, rounded to the nearest and away from 0 at the half, with
+// the answer of the Toolbox for a result that does not fit in 32 bits
 int32 mulDivRounded(int32 value, int32 multiplier, int32 divisor) {
 	if (divisor == 0)
 		return ((int64)value * multiplier) < 0 ? (int32)0x80000000 : 0x7FFFFFFF;
@@ -315,12 +320,13 @@ void rotateMatrix(Matrix &matrix, Fixed degrees) {
 	}
 }
 
-// The 'spin' tween: a rotation about the origin; the data hold the angle at the start and the number of turns, both in full turns (16.16)
+// The 'spin' tween: a rotation about the origin; the data hold the angle at the start and the
+// number of turns, both in full turns (16.16)
 class SpinTweener : public Tweener {
 public:
 	SpinTweener() : _startAngle(0), _rotations(0) {}
 
-	ComponentResult initialize(const SpriteAtomContainer &container, Atom tweenAtom, Atom dataAtom) override {
+	ComponentResult initialize(const QuickTime::AtomContainer &container, Atom tweenAtom, Atom dataAtom) override {
 		uint32 size = 0;
 		const byte *data = container.dataOf(dataAtom, size);
 		if (!data || size != 8) {
@@ -349,14 +355,15 @@ private:
 	Fixed _rotations;
 };
 
-// The 'atom' tween: the data atom holds a number of atoms of one type, and the percent picks one of them. The atom 'type' of the data names the
-// type of the atoms of the list and 'daty' the kind of value that each holds (a tween type); the value goes out as it was read, swapped to the byte
+// The 'atom' tween: the data atom holds a number of atoms of one type, and the percent picks one of
+// them. The atom 'type' of the data names the type of the atoms of the list and 'daty' the kind of
+// value that each holds (a tween type); the value goes out as it was read, swapped to the byte
 // order of the host
 class ListTweener : public Tweener {
 public:
 	ListTweener() : _container(nullptr), _dataAtom(0), _atomType(0), _valueType(0), _count(0) {}
 
-	ComponentResult initialize(const SpriteAtomContainer &container, Atom tweenAtom, Atom dataAtom) override {
+	ComponentResult initialize(const QuickTime::AtomContainer &container, Atom tweenAtom, Atom dataAtom) override {
 		_container = nullptr;
 		_dataAtom = dataAtom;
 		if (!dataAtom)
@@ -383,7 +390,8 @@ public:
 		if (!_container)
 			return kParamErr;
 
-		// The percent of the number of values, in whole values; a part of a value that is more than the lowest bit moves on to the next
+		// The percent of the number of values, in whole values; a part of a value that is more than
+		// the lowest bit moves on to the next
 		const Fixed position = fixMul(percent, long2Fix(_count));
 		int16 index = (int16)(position >> 16);
 		if ((position & 0xFFFE) != 0)
@@ -410,7 +418,7 @@ public:
 	}
 
 private:
-	const SpriteAtomContainer *_container;
+	const QuickTime::AtomContainer *_container;
 	Atom _dataAtom;
 	OSType _atomType;
 	uint32 _valueType;
@@ -418,7 +426,7 @@ private:
 	Common::Array<uint8> _swapped;   // For each value of a list of matrices, whether the last answer left it swapped in the atom.
 
 	// A number of exactly 4 bytes in an atom that holds no atoms
-	static ComponentResult readNumber(const SpriteAtomContainer &container, Atom atom, uint32 &value) {
+	static ComponentResult readNumber(const QuickTime::AtomContainer &container, Atom atom, uint32 &value) {
 		uint32 size = 0;
 		const byte *data = atom ? container.dataOf(atom, size) : nullptr;
 		if (!data)
@@ -557,8 +565,9 @@ private:
 		return kNoErr;
 	}
 
-	// The matrix of a list is turned to the byte order of the host in the atom, where it stays, and not in the answer: the answer is the
-	// bytes as the atom has them, which are the ones of the file the first time and the ones of the host the next, and so on
+	// The matrix of a list is turned to the byte order of the host in the atom, where it stays, and
+	// not in the answer: the answer is the bytes as the atom has them, which are the ones of the
+	// file the first time and the ones of the host the next, and so on
 	void matrixAnswer(int16 index, Common::Array<byte> &value) {
 		if (_swapped.empty())
 			_swapped.resize(_count + 1u);

@@ -19,14 +19,12 @@
  *
  */
 
-#include "video/quicktime/modern/sprite_atoms.h"
+#include "video/quicktime/common/atom_container.h"
 
 #include "common/endian.h"
 #include "common/util.h"
 
-namespace QuickTimeModern {
-
-using namespace QuickTime;
+namespace QuickTime {
 
 namespace {
 
@@ -39,15 +37,15 @@ const uint kMaxDepth = 12;
 
 } // End of anonymous namespace
 
-SpriteAtomContainer::SpriteAtomContainer() {
+AtomContainer::AtomContainer() {
 }
 
-void SpriteAtomContainer::clear() {
+void AtomContainer::clear() {
 	_bytes.clear();
 	_atoms.clear();
 }
 
-bool SpriteAtomContainer::load(const byte *data, uint32 size) {
+bool AtomContainer::load(const byte *data, uint32 size) {
 	clear();
 
 	if (!data || size < kContainerHeaderSize + kAtomHeaderSize)
@@ -65,7 +63,7 @@ bool SpriteAtomContainer::load(const byte *data, uint32 size) {
 	return true;
 }
 
-bool SpriteAtomContainer::readAtom(uint32 offset, uint32 limit, Atom parent, uint depth, Atom &made) {
+bool AtomContainer::readAtom(uint32 offset, uint32 limit, Atom parent, uint depth, Atom &made) {
 	if (depth > kMaxDepth || offset > limit || limit - offset < kAtomHeaderSize)
 		return false;
 
@@ -110,11 +108,11 @@ bool SpriteAtomContainer::readAtom(uint32 offset, uint32 limit, Atom parent, uin
 	return true;
 }
 
-const SpriteAtomContainer::Node *SpriteAtomContainer::node(Atom atom) const {
+const AtomContainer::Node *AtomContainer::node(Atom atom) const {
 	return atom >= 1 && atom <= _atoms.size() ? &_atoms[atom - 1] : nullptr;
 }
 
-SpriteAtomContainer::Atom SpriteAtomContainer::findChild(Atom parent, OSType type, uint index, int32 *id) const {
+AtomContainer::Atom AtomContainer::findChild(Atom parent, OSType type, uint index, int32 *id) const {
 	if (!index)
 		return 0;
 
@@ -138,7 +136,7 @@ SpriteAtomContainer::Atom SpriteAtomContainer::findChild(Atom parent, OSType typ
 	return 0;
 }
 
-SpriteAtomContainer::Atom SpriteAtomContainer::findChildById(Atom parent, OSType type, int32 id) const {
+AtomContainer::Atom AtomContainer::findChildById(Atom parent, OSType type, int32 id) const {
 	const Node *owner = node(parent ? parent : kRoot);
 	if (!owner)
 		return 0;
@@ -151,7 +149,7 @@ SpriteAtomContainer::Atom SpriteAtomContainer::findChildById(Atom parent, OSType
 	return 0;
 }
 
-uint SpriteAtomContainer::countChildren(Atom parent, OSType type) const {
+uint AtomContainer::countChildren(Atom parent, OSType type) const {
 	const Node *owner = node(parent ? parent : kRoot);
 	if (!owner)
 		return 0;
@@ -168,27 +166,27 @@ uint SpriteAtomContainer::countChildren(Atom parent, OSType type) const {
 	return count;
 }
 
-SpriteAtomContainer::Atom SpriteAtomContainer::firstChild(Atom parent) const {
+AtomContainer::Atom AtomContainer::firstChild(Atom parent) const {
 	const Node *owner = node(parent ? parent : kRoot);
 	return owner ? owner->firstChild : 0;
 }
 
-SpriteAtomContainer::Atom SpriteAtomContainer::nextSibling(Atom atom) const {
+AtomContainer::Atom AtomContainer::nextSibling(Atom atom) const {
 	const Node *found = node(atom);
 	return found ? found->nextSibling : 0;
 }
 
-OSType SpriteAtomContainer::typeOf(Atom atom) const {
+OSType AtomContainer::typeOf(Atom atom) const {
 	const Node *found = node(atom);
 	return found ? found->type : 0;
 }
 
-int32 SpriteAtomContainer::idOf(Atom atom) const {
+int32 AtomContainer::idOf(Atom atom) const {
 	const Node *found = node(atom);
 	return found ? found->id : 0;
 }
 
-const byte *SpriteAtomContainer::dataOf(Atom atom, uint32 &size) const {
+const byte *AtomContainer::dataOf(Atom atom, uint32 &size) const {
 	size = 0;
 	const Node *found = node(atom);
 	if (!found || found->childCount)
@@ -198,7 +196,7 @@ const byte *SpriteAtomContainer::dataOf(Atom atom, uint32 &size) const {
 	return _bytes.data() + found->dataOffset;
 }
 
-int SpriteAtomContainer::copyData(Atom atom, void *buffer, uint32 size, bool mayBeShorter) const {
+int AtomContainer::copyData(Atom atom, void *buffer, uint32 size, bool mayBeShorter) const {
 	uint32 held = 0;
 	const byte *data = dataOf(atom, held);
 	if (!data || held > size || (held < size && !mayBeShorter))
@@ -208,4 +206,4 @@ int SpriteAtomContainer::copyData(Atom atom, void *buffer, uint32 size, bool may
 	return (int)held;
 }
 
-} // End of namespace QuickTimeModern
+} // End of namespace QuickTime

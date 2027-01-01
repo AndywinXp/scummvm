@@ -53,12 +53,12 @@ QuickTime::Fixed tweenPercent(QuickTime::TimeValue elapsed, QuickTime::TimeValue
  */
 class Tween {
 public:
-	typedef SpriteAtomContainer::Atom Atom;
+	typedef QuickTime::AtomContainer::Atom Atom;
 
 	/**
 	 * @param container  The atoms of the sample.
 	 */
-	Tween(const SpriteAtomContainer &container, QuickTime::Version version);
+	Tween(const QuickTime::AtomContainer &container, QuickTime::Version version);
 	~Tween();
 
 	/**
@@ -88,7 +88,7 @@ public:
 	QuickTime::TimeValue duration() const { return _duration; }
 
 private:
-	const SpriteAtomContainer &_container;
+	const QuickTime::AtomContainer &_container;
 	QuickTime::Version _version;
 	uint32 _type;
 	Atom _rootTweenAtom;

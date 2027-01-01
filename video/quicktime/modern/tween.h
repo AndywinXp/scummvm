@@ -26,7 +26,7 @@
 #include "common/ptr.h"
 
 #include "video/quicktime/modern/media.h"
-#include "video/quicktime/modern/sprite_atoms.h"
+#include "video/quicktime/common/atom_container.h"
 #include "video/quicktime/modern/tween_core.h"
 
 namespace QuickTimeModern {
@@ -124,7 +124,7 @@ private:
 	bool _haveSample;
 	QuickTime::TimeValue _sampleTime;
 	QuickTime::TimeValue _sampleDuration;
-	SpriteAtomContainer _atoms;
+	QuickTime::AtomContainer _atoms;
 	QuickTime::TimeValue _segmentEnd;
 	QuickTime::TimeScale _mediaTimeScale;
 	QuickTime::TimeValue _mediaDuration;

@@ -26,7 +26,7 @@
 #include "common/ptr.h"
 
 #include "video/quicktime/modern/media.h"
-#include "video/quicktime/modern/sprite_atoms.h"
+#include "video/quicktime/common/atom_container.h"
 #include "video/quicktime/modern/sprite_world.h"
 
 namespace QuickTimeModern {
@@ -87,7 +87,7 @@ struct SpriteTrackProperties {
 	 * the media information. A property that is not there, or whose atom has the
 	 * wrong size, keeps its value.
 	 */
-	void load(const SpriteAtomContainer &atoms);
+	void load(const QuickTime::AtomContainer &atoms);
 };
 
 /**
@@ -149,7 +149,8 @@ public:
 	 */
 	int spriteIndexOf(int32 spriteId) const;
 
-	// The properties of a sprite. The answer is kInvalidSpriteId for a sprite that the track does not have.
+	// The properties of a sprite. The answer is kInvalidSpriteId for a sprite that the track does
+	// not have.
 
 	QuickTime::ComponentResult spriteMatrix(int32 spriteId, QuickTime::Matrix &matrix) const;
 	QuickTime::ComponentResult spriteImageIndex(int32 spriteId, int16 &imageIndex) const;
@@ -198,9 +199,10 @@ public:
 	 */
 	QuickTime::ComponentResult hitTestSprite(int32 spriteId, int x, int y, uint32 flags, bool &hit);
 
-	// What a track that is a source gives to the sprites (a tween track, for example): the input map of the
-	// track says which input drives which property of which sprite, and the source then says what the value is.
-	// A value stays until the source takes it back, and a key sample does not end it.
+	// What a track that is a source gives to the sprites (a tween track, for example): the input
+	// map of the track says which input drives which property of which sprite, and the source then
+	// says what the value is. A value stays until the source takes it back, and a key sample does
+	// not end it.
 
 	/**
 	 * The kind of an input and the sprite that it drives. The input map of the media
@@ -235,7 +237,8 @@ protected:
 	QuickTime::ComponentResult idle(QuickTime::TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) override;
 
 private:
-	// The properties of a sprite that the samples and the host set; the numbers are the place of a bit in the flags
+	// The properties of a sprite that the samples and the host set; the numbers are the place of a
+	// bit in the flags
 	enum Property {
 		kPropMatrix,
 		kPropImage,
@@ -280,8 +283,8 @@ private:
 	QuickTime::Fixed _width;
 	QuickTime::Fixed _height;
 
-	SpriteAtomContainer _key;
-	SpriteAtomContainer _delta;
+	QuickTime::AtomContainer _key;
+	QuickTime::AtomContainer _delta;
 	bool _hasDelta;
 	int32 _keySample;                 // The key sample that the sprites are made from, -1 for none.
 	int32 _displayedSample;

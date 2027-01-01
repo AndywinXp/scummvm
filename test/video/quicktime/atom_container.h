@@ -22,13 +22,14 @@
 #include <cxxtest/TestSuite.h>
 
 #include "test/video/quicktime/modern_sprite_support.h"
-#include "video/quicktime/modern/sprite_atoms.h"
+#include "video/quicktime/common/atom_container.h"
 
-// The reader of the atom containers that the samples and the property atoms of a sprite track are made of.
+// The reader of the atom containers that the samples of the sprite and tween tracks and the
+// property atoms of a media are made of.
 
-class QuickTimeModernSpriteAtomsTestSuite : public CxxTest::TestSuite {
+class QuickTimeAtomContainerTestSuite : public CxxTest::TestSuite {
 	typedef QuickTimeModernSpriteTest::Bytes Bytes;
-	typedef QuickTimeModern::SpriteAtomContainer Container;
+	typedef QuickTime::AtomContainer Container;
 
 	static Bytes sampleContainer() {
 		using namespace QuickTimeModernSpriteTest;

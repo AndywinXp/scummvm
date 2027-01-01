@@ -19,18 +19,18 @@
  *
  */
 
-#ifndef VIDEO_QUICKTIME_MODERN_SPRITE_ATOMS_H
-#define VIDEO_QUICKTIME_MODERN_SPRITE_ATOMS_H
+#ifndef VIDEO_QUICKTIME_COMMON_ATOM_CONTAINER_H
+#define VIDEO_QUICKTIME_COMMON_ATOM_CONTAINER_H
 
 #include "common/array.h"
 
 #include "video/quicktime/types.h"
 
-namespace QuickTimeModern {
+namespace QuickTime {
 
 /**
- * A QT atom container, read-only: the nested atoms that the samples and the
- * property atoms of a sprite track are made of.
+ * A QT atom container, read-only: the nested atoms that the samples of the
+ * sprite and tween tracks and the property atoms of a media are made of.
  *
  * The container is the image that a sample holds: twelve bytes of header, then
  * the root atom. An atom has a 20 byte header (size, type, id, a count of
@@ -41,13 +41,13 @@ namespace QuickTimeModern {
  * answer, 0 meaning none. A container that is damaged (an atom that overruns
  * its parent, a count of children that does not fit) is not read at all.
  */
-class SpriteAtomContainer {
+class AtomContainer {
 public:
 	typedef uint32 Atom;
 
 	static const Atom kRoot = 1;
 
-	SpriteAtomContainer();
+	AtomContainer();
 
 	/**
 	 * Read a container image. The bytes are copied.
@@ -130,6 +130,6 @@ private:
 	const Node *node(Atom atom) const;
 };
 
-} // End of namespace QuickTimeModern
+} // End of namespace QuickTime
 
 #endif

@@ -24,7 +24,7 @@
 
 #include "common/array.h"
 
-#include "video/quicktime/modern/sprite_atoms.h"
+#include "video/quicktime/common/atom_container.h"
 #include "video/quicktime/types.h"
 
 namespace QuickTimeModern {
@@ -97,8 +97,8 @@ public:
 	 * @return kNoErr, or kParamErr for data that is not there or not as long as
 	 *         the kind needs
 	 */
-	virtual QuickTime::ComponentResult initialize(const SpriteAtomContainer &container, SpriteAtomContainer::Atom tweenAtom,
-		SpriteAtomContainer::Atom dataAtom) = 0;
+	virtual QuickTime::ComponentResult initialize(const QuickTime::AtomContainer &container, QuickTime::AtomContainer::Atom tweenAtom,
+		QuickTime::AtomContainer::Atom dataAtom) = 0;
 
 	/**
 	 * Make the value at a percent of the way.

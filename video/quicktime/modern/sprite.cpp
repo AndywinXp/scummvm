@@ -114,10 +114,10 @@ SpriteTrackProperties::SpriteTrackProperties() : sampleFormat(kKeyFrameAndSingle
 	backgroundColor[0] = backgroundColor[1] = backgroundColor[2] = 0;
 }
 
-void SpriteTrackProperties::load(const SpriteAtomContainer &atoms) {
+void SpriteTrackProperties::load(const QuickTime::AtomContainer &atoms) {
 	byte raw[6];
 
-	SpriteAtomContainer::Atom atom = atoms.findChild(0, kAtomBackgroundColor, 1);
+	QuickTime::AtomContainer::Atom atom = atoms.findChild(0, kAtomBackgroundColor, 1);
 	if (atom && atoms.copyData(atom, raw, 6) == 6) {
 		for (uint i = 0; i < 3; i++)
 			backgroundColor[i] = READ_BE_UINT16(raw + i * 2);
@@ -171,7 +171,7 @@ ComponentResult SpriteMediaHandler::initialize(MediaHost &host, const MediaInit 
 
 	const MediaInfo &media = host.trackInfo().media;
 	if (!media.propertyAtoms.empty()) {
-		SpriteAtomContainer atoms;
+		QuickTime::AtomContainer atoms;
 		if (atoms.load(media.propertyAtoms.data(), media.propertyAtoms.size()))
 			_properties.load(atoms);
 	}
@@ -190,16 +190,16 @@ void SpriteMediaHandler::readInputMap() {
 	_inputs.clear();
 
 	const Common::Array<byte> &bytes = host().trackInfo().media.inputMap;
-	SpriteAtomContainer map;
+	QuickTime::AtomContainer map;
 	if (bytes.empty() || !map.load(bytes.data(), bytes.size()))
 		return;
 
-	for (SpriteAtomContainer::Atom input = map.firstChild(0); input; input = map.nextSibling(input)) {
+	for (QuickTime::AtomContainer::Atom input = map.firstChild(0); input; input = map.nextSibling(input)) {
 		if (map.typeOf(input) != kTagInput)
 			continue;
 
 		byte raw[4];
-		const SpriteAtomContainer::Atom typeAtom = map.findChildById(input, kTagInputType, 1);
+		const QuickTime::AtomContainer::Atom typeAtom = map.findChildById(input, kTagInputType, 1);
 		if (!typeAtom || map.copyData(typeAtom, raw, 4) != 4)
 			continue;
 
@@ -208,7 +208,7 @@ void SpriteMediaHandler::readInputMap() {
 				kind != kSpriteInputVisible)
 			continue;
 
-		const SpriteAtomContainer::Atom objectAtom = map.findChildById(input, kTagObjectId, 1);
+		const QuickTime::AtomContainer::Atom objectAtom = map.findChildById(input, kTagObjectId, 1);
 		if (!objectAtom || map.copyData(objectAtom, raw, 4) != 4)
 			continue;
 
@@ -251,8 +251,8 @@ bool SpriteMediaHandler::hasCharacteristic(OSType characteristic) const {
 bool SpriteMediaHandler::hasBackgroundSprites() const {
 	const uint count = _key.countChildren(0, kTagSprite);
 	for (uint i = 1; i <= count; i++) {
-		const SpriteAtomContainer::Atom sprite = _key.findChild(0, kTagSprite, i);
-		const SpriteAtomContainer::Atom layer = _key.findChild(sprite, kAtomLayer, 1);
+		const QuickTime::AtomContainer::Atom sprite = _key.findChild(0, kTagSprite, i);
+		const QuickTime::AtomContainer::Atom layer = _key.findChild(sprite, kAtomLayer, 1);
 		int16 value = 0;
 		if (layer && readInt16(_key, layer, value) && value == kBackgroundSpriteLayer)
 			return true;
@@ -332,15 +332,15 @@ void SpriteMediaHandler::readImages() {
 	_images.clear();
 	_images.push_back(SpriteImagePtr());
 
-	const SpriteAtomContainer::Atom shared = _key.findChild(0, kTagShared, 1);
-	const SpriteAtomContainer::Atom container = _key.findChild(shared, kTagImages, 1);
+	const QuickTime::AtomContainer::Atom shared = _key.findChild(0, kTagShared, 1);
+	const QuickTime::AtomContainer::Atom container = _key.findChild(shared, kTagImages, 1);
 	const uint count = _key.countChildren(container, kTagImage);
 
 	for (uint i = 1; i <= count; i++) {
-		const SpriteAtomContainer::Atom atom = _key.findChild(container, kTagImage, i);
+		const QuickTime::AtomContainer::Atom atom = _key.findChild(container, kTagImage, i);
 		SpriteImagePtr image(new SpriteImage());
 
-		const SpriteAtomContainer::Atom pictureAtom = _key.findChild(atom, kTagImageData, 1);
+		const QuickTime::AtomContainer::Atom pictureAtom = _key.findChild(atom, kTagImageData, 1);
 		uint32 payload = 0;
 		const byte *picture = pictureAtom ? _key.dataOf(pictureAtom, payload) : nullptr;
 		uint32 descriptionSize = 0;
@@ -354,17 +354,17 @@ void SpriteMediaHandler::readImages() {
 		}
 
 		byte raw[8];
-		const SpriteAtomContainer::Atom registration = _key.findChild(atom, kTagRegistration, 1);
+		const QuickTime::AtomContainer::Atom registration = _key.findChild(atom, kTagRegistration, 1);
 		if (registration && _key.copyData(registration, raw, 8, true) == 8) {
 			image->registrationX = (Fixed)READ_BE_UINT32(raw);
 			image->registrationY = (Fixed)READ_BE_UINT32(raw + 4);
 		}
 
-		const SpriteAtomContainer::Atom group = _key.findChild(atom, kTagGroup, 1);
+		const QuickTime::AtomContainer::Atom group = _key.findChild(atom, kTagGroup, 1);
 		if (group && _key.copyData(group, raw, 4) == 4)
 			image->flags = READ_BE_UINT32(raw);
 
-		const SpriteAtomContainer::Atom defaultImage = _key.findChild(atom, kTagDefaultImage, 1);
+		const QuickTime::AtomContainer::Atom defaultImage = _key.findChild(atom, kTagDefaultImage, 1);
 		int16 value = 0;
 		if (defaultImage && readInt16(_key, defaultImage, value))
 			image->defaultImage = value;
@@ -402,7 +402,7 @@ ComponentResult SpriteMediaHandler::createSprites() {
 	const uint count = _key.countChildren(0, kTagSprite);
 	for (uint index = 1; index <= count; index++) {
 		int32 id = 0;
-		const SpriteAtomContainer::Atom owner = _key.findChild(0, kTagSprite, index, &id);
+		const QuickTime::AtomContainer::Atom owner = _key.findChild(0, kTagSprite, index, &id);
 
 		SpriteRecord record;
 		record.id = id;
@@ -422,7 +422,7 @@ ComponentResult SpriteMediaHandler::createSprites() {
 
 		// The value that a source gives counts before the one in the sample, and stays as if the host had set it
 		const InputValue *input = inputValueFor(kSpriteInputVisible, id);
-		SpriteAtomContainer::Atom atom = _key.findChild(owner, kAtomVisible, 1);
+		QuickTime::AtomContainer::Atom atom = _key.findChild(owner, kAtomVisible, 1);
 		if (input) {
 			record.visible = (input->value & 0xFF) != 0;
 			record.overrideVisible = input->value;

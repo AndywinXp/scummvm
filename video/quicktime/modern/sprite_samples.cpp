@@ -49,7 +49,8 @@ ComponentResult SpriteMediaHandler::readSample(uint32 sample, Common::Array<byte
 	if (error != kNoErr)
 		return error;
 
-	// The description of the samples can name a data compressor: the sample is then the size of what it holds and the packed bytes
+	// The description of the samples can name a data compressor: the sample is then the size of
+	// what it holds and the packed bytes
 	const SampleDescription *description = host().samples().description(sample);
 	const OSType compressor = description && description->data.size() >= 8 ? READ_BE_UINT32(description->data.data() + 4) : 0;
 	if (!compressor) {
@@ -89,7 +90,8 @@ ComponentResult SpriteMediaHandler::loadKeySample(uint32 sample) {
 	_hasDelta = false;
 	readImages();
 
-	// A new key sample makes new sprites; they are made in the world that the old one had when it has the same kind of background
+	// A new key sample makes new sprites; they are made in the world that the old one had when it
+	// has the same kind of background
 	const bool background = hasBackgroundSprites();
 	if (_world && (background != (_world->hasBackgroundPicture())))
 		disposeWorld();
@@ -106,7 +108,8 @@ ComponentResult SpriteMediaHandler::loadDeltaSample(uint32 sample, TimeValue med
 	_lastMediaTime = mediaTime;
 	_displayedSample = (int32)sample;
 
-	// 5.02 does not read the key sample again as a sample that changes it: the key sample is the state to go back to
+	// 5.02 does not read the key sample again as a sample that changes it: the key sample is the
+	// state to go back to
 	if (host().version() >= kVersion5_02 && (int32)sample == _keySample) {
 		_hasDelta = false;
 		return kNoErr;
@@ -212,8 +215,8 @@ ComponentResult SpriteMediaHandler::applySampleRange(int32 first, int32 last, Ti
 	return kNoErr;
 }
 
-// Make every property of every sprite what the sample on show says: the sample's own, or the key sample's when it says nothing and the
-// property was changed before
+// Make every property of every sprite what the sample on show says: the sample's own, or the key
+// sample's when it says nothing and the property was changed before
 ComponentResult SpriteMediaHandler::applySampleProperties() {
 	for (uint i = 0; i < _records.size(); i++) {
 		SpriteRecord &record = _records[i];
@@ -234,7 +237,8 @@ ComponentResult SpriteMediaHandler::applySampleProperties() {
 	return kNoErr;
 }
 
-// What the host or a source set stays set: it is given to the sprites again, as a world that was made again has them
+// What the host or a source set stays set: it is given to the sprites again, as a world that was
+// made again has them
 ComponentResult SpriteMediaHandler::restoreOverrides() {
 	for (uint i = 0; i < _records.size(); i++) {
 		SpriteRecord &record = _records[i];
@@ -255,22 +259,24 @@ ComponentResult SpriteMediaHandler::restoreOverrides() {
 	return kNoErr;
 }
 
-// Set one property of a sprite from the atoms that name it, or from what the host set. The sprite atom of the sample on show has it first, the one
-// of the key sample after it; a property that neither of them names goes back to its default.
+// Set one property of a sprite from the atoms that name it, or from what the host set. The sprite
+// atom of the sample on show has it first, the one of the key sample after it; a property that
+// neither of them names goes back to its default.
 //
-// excludeKey: the key sample's atoms do not count (the properties of a sample that changes the one before it)
-// filterUnchanged: a property that the key sample names is only set when a later sample changed it, to put it back
-// overrideOnly: the value is the one that the host set, and nothing else counts
+// excludeKey: the key sample's atoms do not count (the properties of a sample that changes the one
+// before it) filterUnchanged: a property that the key sample names is only set when a later sample
+// changed it, to put it back overrideOnly: the value is the one that the host set, and nothing else
+// counts
 ComponentResult SpriteMediaHandler::applyProperty(SpriteRecord &record, Property property, bool excludeKey, bool filterUnchanged, bool overrideOnly) {
-	const SpriteAtomContainer *container = nullptr;
-	SpriteAtomContainer::Atom atom = 0;
+	const QuickTime::AtomContainer *container = nullptr;
+	QuickTime::AtomContainer::Atom atom = 0;
 
 	if (overrideOnly) {
 		if (!(record.flags & overrideBit(property)))
 			return kNoErr;
 	} else {
 		if (_hasDelta) {
-			const SpriteAtomContainer::Atom owner = _delta.findChildById(0, kTagSprite, record.id);
+			const QuickTime::AtomContainer::Atom owner = _delta.findChildById(0, kTagSprite, record.id);
 			if (owner) {
 				atom = _delta.findChild(owner, atomTypeOf(property), 1);
 				if (atom)
@@ -279,7 +285,7 @@ ComponentResult SpriteMediaHandler::applyProperty(SpriteRecord &record, Property
 		}
 
 		if (!container) {
-			const SpriteAtomContainer::Atom owner = _key.findChildById(0, kTagSprite, record.id);
+			const QuickTime::AtomContainer::Atom owner = _key.findChildById(0, kTagSprite, record.id);
 			atom = owner ? _key.findChild(owner, atomTypeOf(property), 1) : 0;
 			if (atom)
 				container = &_key;
@@ -383,7 +389,8 @@ ComponentResult SpriteMediaHandler::applyProperty(SpriteRecord &record, Property
 	return kNoErr;
 }
 
-// Show an image of the track in a sprite, or the default image of it when its data is not there, or none
+// Show an image of the track in a sprite, or the default image of it when its data is not there, or
+// none
 ComponentResult SpriteMediaHandler::setRecordImage(SpriteRecord &record, int16 imageIndex, bool keepOverride) {
 	const bool emptyAllowed = host().version() >= kVersion4_12;
 	if (imageIndex < 0 || (uint)imageIndex >= _images.size() || (imageIndex == 0 && !emptyAllowed))
@@ -409,7 +416,8 @@ ComponentResult SpriteMediaHandler::setRecordImage(SpriteRecord &record, int16 i
 		}
 	}
 
-	// A image with another registration point moves the sprite: the place that the matrix names is that of the point
+	// A image with another registration point moves the sprite: the place that the matrix names is
+	// that of the point
 	const SpriteImage *old = record.imageIndex > 0 && (uint)record.imageIndex < _images.size() ? _images[record.imageIndex].get() : nullptr;
 	const SpriteImage *next = _images[source].get();
 	const bool moves = (old ? old->registrationX : 0) != next->registrationX || (old ? old->registrationY : 0) != next->registrationY;

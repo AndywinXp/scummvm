@@ -26,7 +26,7 @@
 
 #include "video/quicktime/common/matrix.h"
 #include "video/quicktime/modern/compositor.h"
-#include "video/quicktime/modern/sprite_atoms.h"
+#include "video/quicktime/common/atom_container.h"
 
 namespace QuickTimeModern {
 
@@ -48,7 +48,8 @@ const OSType kTagImageData = MKTAG('i', 'm', 'd', 'a');
 const OSType kTagRegistration = MKTAG('i', 'm', 'r', 'g');
 const OSType kTagGroup = MKTAG('i', 'm', 'g', 'r');
 const OSType kTagDefaultImage = MKTAG('d', 'e', 'f', 'i');
-// The graphics mode of the pictures that carry an alpha of their colour, after the ones that the compositor names
+// The graphics mode of the pictures that carry an alpha of their colour, after the ones that the
+// compositor names
 const uint16 kModeColorAlpha = 261;
 
 // The numbers of the atoms of the properties of a sprite
@@ -73,11 +74,12 @@ const OSType kZlibCompressor = MKTAG('z', 'l', 'i', 'b');
 // A sprite that nothing says anything of is not shown, has no matrix, is in layer 0 and copies
 const uint16 kDefaultMode = kModeDitherCopy;
 
-// The bits of the flags of a record: a property was set by a sample after the key sample, or by the host
+// The bits of the flags of a record: a property was set by a sample after the key sample, or by the
+// host
 inline uint32 deltaBit(int property) { return 1u << property; }
 inline uint32 overrideBit(int property) { return 1u << (property + 8); }
 
-inline bool readMatrix(const SpriteAtomContainer &atoms, SpriteAtomContainer::Atom atom, Matrix &matrix) {
+inline bool readMatrix(const QuickTime::AtomContainer &atoms, QuickTime::AtomContainer::Atom atom, Matrix &matrix) {
 	byte raw[36];
 	if (atoms.copyData(atom, raw, sizeof(raw)) != (int)sizeof(raw))
 		return false;
@@ -88,7 +90,7 @@ inline bool readMatrix(const SpriteAtomContainer &atoms, SpriteAtomContainer::At
 	return true;
 }
 
-inline bool readInt16(const SpriteAtomContainer &atoms, SpriteAtomContainer::Atom atom, int16 &value) {
+inline bool readInt16(const QuickTime::AtomContainer &atoms, QuickTime::AtomContainer::Atom atom, int16 &value) {
 	byte raw[2];
 	if (atoms.copyData(atom, raw, sizeof(raw)) != (int)sizeof(raw))
 		return false;
@@ -97,7 +99,7 @@ inline bool readInt16(const SpriteAtomContainer &atoms, SpriteAtomContainer::Ato
 	return true;
 }
 
-inline bool readMode(const SpriteAtomContainer &atoms, SpriteAtomContainer::Atom atom, GraphicsMode &mode) {
+inline bool readMode(const QuickTime::AtomContainer &atoms, QuickTime::AtomContainer::Atom atom, GraphicsMode &mode) {
 	byte raw[10];
 	if (atoms.copyData(atom, raw, sizeof(raw)) != (int)sizeof(raw))
 		return false;

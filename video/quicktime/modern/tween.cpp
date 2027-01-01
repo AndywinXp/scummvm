@@ -32,7 +32,7 @@ using namespace QuickTime;
 
 namespace {
 
-typedef SpriteAtomContainer::Atom Atom;
+typedef QuickTime::AtomContainer::Atom Atom;
 
 const OSType kTagInput = 0x0000696E;        // '\0\0in', an input of the input map
 const OSType kTagSubInput = MKTAG('s', 'u', 'b', 'i');
@@ -59,7 +59,7 @@ public:
 };
 
 // The id of the tween of an input: the sub input atom holds it as a 32 bit number
-int32 tweenIdOfInput(const SpriteAtomContainer &inputs, Atom subInput) {
+int32 tweenIdOfInput(const QuickTime::AtomContainer &inputs, Atom subInput) {
 	uint32 size = 0;
 	const byte *data = inputs.dataOf(subInput, size);
 	return data && size >= 4 ? (int32)READ_BE_UINT32(data) : 0;
@@ -180,7 +180,7 @@ void TweenMediaHandler::rebuildInputMap() {
 					continue;
 
 				// The inputs are those of the track that refers to this one, in the container that its media keeps
-				SpriteAtomContainer inputs;
+				QuickTime::AtomContainer inputs;
 				if (!inputs.load(other.media.inputMap.data(), other.media.inputMap.size()))
 					continue;
 
