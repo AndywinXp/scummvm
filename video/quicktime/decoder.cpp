@@ -269,6 +269,22 @@ Audio::Timestamp Decoder::VideoTrackHandler::getFrameTime(uint frame) const {
 }
 
 /**
+ * What the decoder plays for a movie whose only sound is music: the notes go to the music device of
+ * the runtime, and this stream of silence keeps the movie running and gives it a clock.
+ */
+class Decoder::SilentStream : public Audio::AudioStream {
+public:
+	int readBuffer(int16 *buffer, const int numSamples) override {
+		memset(buffer, 0, numSamples * sizeof(int16));
+		return numSamples;
+	}
+
+	bool isStereo() const override { return false; }
+	int getRate() const override { return 22050; }
+	bool endOfData() const override { return false; }
+};
+
+/**
  * The sound of the movie: the stream stays owned by the movie, which has to outlive the track.
  */
 class Decoder::AudioTrackHandler : public Video::VideoDecoder::AudioTrack {
@@ -307,8 +323,17 @@ private:
 	Audio::AudioStream *_stream;
 };
 
-Decoder::Decoder(Runtime *runtime) : _runtime(runtime), _movie(0), _stream(0), _video(0), _hasSound(false), _running(false), _stopped(false), _runningRate(0),
-		_taskDue(0) {
+static bool hasMusicTrack(Movie *movie) {
+	for (uint i = 0; i < movie->trackCount(); i++) {
+		if (movie->track(i)->mediaType() == MKTAG('m', 'u', 's', 'i'))
+			return true;
+	}
+
+	return false;
+}
+
+Decoder::Decoder(Runtime *runtime) : _runtime(runtime), _movie(0), _stream(0), _video(0), _silence(0), _hasSound(false), _running(false), _stopped(false),
+		_runningRate(0), _taskDue(0) {
 }
 
 Decoder::~Decoder() {
@@ -345,6 +370,11 @@ bool Decoder::loadStream(Common::SeekableReadStream *stream) {
 		}
 
 		Audio::AudioStream *sound = _movie->audioStream();
+		if (!sound && hasMusicTrack(_movie)) {
+			_silence = new SilentStream();
+			sound = _silence;
+		}
+
 		if (sound) {
 			_hasSound = true;
 			addTrack(new AudioTrackHandler(this, _movie, sound, getSoundType()));
@@ -363,6 +393,8 @@ bool Decoder::loadStream(Common::SeekableReadStream *stream) {
 void Decoder::close() {
 	// The tracks and the sound that the mixer plays go first, the movie owns what they use
 	VideoDecoder::close();
+	delete _silence;
+	_silence = 0;
 	_video = 0;
 	_hasSound = false;
 	_running = false;

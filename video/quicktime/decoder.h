@@ -37,6 +37,10 @@ namespace QuickTime {
  * (Movie::nextInterestingTime with kNextTimeMediaSample, which has to report the visual tracks
  * only).
  *
+ * A movie whose only sound is music has no stream to give to the mixer: the decoder plays a stream
+ * of silence in its place, so that the movie runs as one with sound does while its music plays on
+ * the music device of the runtime.
+ *
  * A movie without sound is never started: decoding a frame sets the time of the movie and renders
  * it, so every frame comes out in order whatever the host does.
  *
@@ -76,6 +80,7 @@ protected:
 private:
 	class VideoTrackHandler;
 	class AudioTrackHandler;
+	class SilentStream;
 
 	/**
 	 * Starts, stops or changes the rate of the movie as the playback state of
@@ -87,6 +92,7 @@ private:
 	Movie *_movie;
 	Common::SeekableReadStream *_stream;
 	VideoTrackHandler *_video; // owned by the base class with the other tracks
+	Audio::AudioStream *_silence; // the sound of a movie that has music only, owned by the decoder
 	bool _hasSound;
 	bool _running;
 	bool _stopped; // the movie was stopped by syncMovie() and has not been started since

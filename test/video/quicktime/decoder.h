@@ -129,9 +129,10 @@ struct QuickTimeDecoderTestSpec {
 	bool runaway;      // the movie never stops reporting frames
 	bool refuseOpen;
 	bool followsSound; // the movie that runs takes its time from the sound that was read, as a movie with sound does
+	bool music;        // the movie has a music track, which makes no stream
 
 	QuickTimeDecoderTestSpec() : scale(600), duration(400), width(32), height(16), sound(false), soundFrames(22050), paletteEvery(3),
-			runaway(false), refuseOpen(false), followsSound(false) {
+			runaway(false), refuseOpen(false), followsSound(false), music(false) {
 		// Frames of different length: the times come from the movie, not from a frame rate
 		const QuickTime::TimeValue times[] = {0, 25, 50, 125, 150, 175, 300, 325, 350, 375};
 		for (uint i = 0; i < ARRAYSIZE(times); i++)
@@ -140,6 +141,26 @@ struct QuickTimeDecoderTestSpec {
 
 	uint32 frameMilliseconds(uint frame) const { return (uint32)((int64)frameTimes[frame] * 1000 / scale); }
 	uint32 durationMilliseconds() const { return (uint32)((int64)duration * 1000 / scale); }
+};
+
+class QuickTimeDecoderTestTrack : public QuickTime::Track {
+public:
+	QuickTimeDecoderTestTrack() : _layer(0), _volume(0x100) {}
+
+	QuickTime::OSType mediaType() const override { return MKTAG('m', 'u', 's', 'i'); }
+	bool enabled() const override { return true; }
+	void setEnabled(bool enabled) override {}
+	int16 layer() const override { return _layer; }
+	void setLayer(int16 layer) override { _layer = layer; }
+	const QuickTime::Matrix &matrix() const override { return _matrix; }
+	void setMatrix(const QuickTime::Matrix &matrix) override { _matrix = matrix; }
+	int16 volume() const override { return _volume; }
+	void setVolume(int16 volume) override { _volume = volume; }
+
+private:
+	int16 _layer;
+	int16 _volume;
+	QuickTime::Matrix _matrix;
 };
 
 class QuickTimeDecoderTestMovie : public QuickTime::Movie {
@@ -227,8 +248,8 @@ public:
 	Audio::AudioStream *audioStream() override { return sound; }
 
 	// tracks
-	uint trackCount() const override { return 0; }
-	QuickTime::Track *track(uint index) override { return 0; }
+	uint trackCount() const override { return _spec.music ? 1 : 0; }
+	QuickTime::Track *track(uint index) override { return _spec.music && index == 0 ? &_musicTrack : 0; }
 
 	// output
 	bool needsRender() const override { return true; }
@@ -291,6 +312,7 @@ private:
 		_clock = now;
 	}
 
+	QuickTimeDecoderTestTrack _musicTrack;
 	Graphics::PixelFormat _format;
 	bool _indexed;
 	Graphics::Surface _surface;
@@ -1159,6 +1181,61 @@ public:
 		TS_ASSERT(!scenario.decoder.decodeNextFrame());
 		TS_ASSERT_EQUALS(scenario.runtime.lastMovie->rate(), 0x10000);
 		TS_ASSERT(scenario.runtime.tasks > 0);
+	}
+
+	// The notes of the music go to the music device, so the decoder has no stream to give the mixer
+	// and plays silence in its place to keep the movie running
+	void test_movie_with_music_only_runs() {
+		QuickTimeDecoderTestWorld world;
+		QuickTimeDecoderTestScenario scenario(QuickTimeDecoderTestScenario::truecolor());
+		scenario.runtime.spec.frameTimes.clear();
+		scenario.runtime.spec.width = 0;
+		scenario.runtime.spec.height = 0;
+		scenario.runtime.spec.music = true;
+		TS_ASSERT(scenario.load());
+		QuickTimeDecoderTestMovie *movie = scenario.runtime.lastMovie;
+
+		TS_ASSERT(scenario.decoder.isVideoLoaded());
+		TS_ASSERT_EQUALS(scenario.decoder.getWidth(), 0);
+		TS_ASSERT_EQUALS(scenario.decoder.getFrameCount(), 0u);
+		TS_ASSERT_EQUALS(scenario.decoder.getDuration().msecs(), (int)scenario.runtime.spec.durationMilliseconds());
+
+		TS_ASSERT(scenario.decoder.seek(Audio::Timestamp(500, 1000)));
+		TS_ASSERT_EQUALS(movie->getCurrentTime(), 300);
+		TS_ASSERT(scenario.decoder.rewind());
+		TS_ASSERT_EQUALS(movie->getCurrentTime(), 0);
+
+		TS_ASSERT_EQUALS(movie->rateCalls, 0);
+		scenario.decoder.start();
+		TS_ASSERT_EQUALS(movie->rate(), 0x10000);
+		TS_ASSERT(movie->isActive());
+		TS_ASSERT(g_system->getMixer()->hasActiveChannelOfType(Audio::Mixer::kPlainSoundType));
+		TS_ASSERT(!scenario.decoder.decodeNextFrame());
+		TS_ASSERT(scenario.runtime.tasks > 0);
+
+		// The stream is silent
+		Common::Array<int16> output;
+		world.os->playFrames(1000, output);
+		for (uint i = 0; i < output.size(); i++)
+			TS_ASSERT_EQUALS(output[i], 0);
+
+		scenario.decoder.stop();
+		TS_ASSERT_EQUALS(movie->rate(), 0);
+		scenario.decoder.close();
+		TS_ASSERT(!g_system->getMixer()->hasActiveChannelOfType(Audio::Mixer::kPlainSoundType));
+		TS_ASSERT_EQUALS(scenario.runtime.closed, 1);
+	}
+
+	// A movie with neither picture, sound nor music has nothing to play
+	void test_movie_with_a_track_that_makes_no_sound_is_refused() {
+		QuickTimeDecoderTestWorld world;
+		QuickTimeDecoderTestScenario scenario(QuickTimeDecoderTestScenario::truecolor());
+		scenario.runtime.spec.frameTimes.clear();
+		scenario.runtime.spec.width = 0;
+		scenario.runtime.spec.height = 0;
+
+		TS_ASSERT(!scenario.load());
+		TS_ASSERT(!scenario.decoder.isVideoLoaded());
 	}
 
 	void test_reverse_is_not_possible_with_sound() {
