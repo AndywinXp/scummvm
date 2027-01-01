@@ -45,6 +45,10 @@ MODULE_OBJS += \
 	quicktime/legacy/output.o \
 	quicktime/legacy/runtime.o \
 	quicktime/legacy/scheduler.o \
+	quicktime/legacy/sound.o \
+	quicktime/legacy/sound_convert.o \
+	quicktime/legacy/sound_device.o \
+	quicktime/legacy/sound_ima4.o \
 	quicktime/legacy/timebase.o \
 	quicktime/legacy/timeline.o \
 	quicktime/legacy/track.o \

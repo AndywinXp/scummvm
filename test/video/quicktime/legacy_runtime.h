@@ -915,7 +915,7 @@ public:
 	}
 
 	// The frames that a movie shows, as the original engine lists them (the records of its video
-	// that are not hidden), against the times that nextInterestingTime() walks through, and the
+	// table that are not hidden), against the times that nextInterestingTime() walks through, and the
 	// frame step from each of them.
 	void test_the_frames_of_the_corpus_are_the_ones_of_the_reference() {
 		const Common::String corpus = QuickTimeAtomsFiles::corpusFolder();
