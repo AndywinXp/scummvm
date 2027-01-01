@@ -658,11 +658,15 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 
 	// the decoder that writes the entries of a display of 256 colours keeps their picture
 	if (shim->writesEntries && frame.destinationFormat == kPixel8Indexed && shim->displayColors) {
+		const bool hadWriter = shim->entryWriter.get() != nullptr;
 		if (!shim->entryWriter)
 			shim->entryWriter.reset(entryWriterOf(rule, _profile, request.width, request.height, request.depth, _version));
 
 		if (!shim->entryWriter)
 			return kCodecParamErr;
+
+		if (!shim->extensions.empty() && !hadWriter)
+			shim->entryWriter->setDescriptionExtensions(shim->extensions.data(), shim->extensions.size());
 
 		// the lookup is the one of the colour table of the display, whatever picture the band goes
 		// to

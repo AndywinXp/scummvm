@@ -26,6 +26,7 @@
 #include "common/noncopyable.h"
 #include "common/scummsys.h"
 
+#include "video/quicktime/codecs/svq1_watermark.h"
 #include "video/quicktime/codecs/svq1_tables.h"
 
 namespace QuickTime {
@@ -66,8 +67,9 @@ struct Svq1Picture {
  * reference picture like the others but are not kept as a reference.
  *
  * Streams that carry an access key are refused, as are the pictures whose
- * checksums do not match. The logos that the encoders of the free version of
- * the codec draw over the picture are not drawn.
+ * checksums do not match. The watermark that the sample description may carry
+ * is checked (see setWatermark()) but not drawn, and neither are the built-in
+ * logos of the free version of the codec.
  */
 class Svq1Decoder : public Common::NonCopyable {
 public:
@@ -89,6 +91,22 @@ public:
 	 * @return Whether there is a new picture; see picture().
 	 */
 	bool decodeFrame(const byte *data, uint32 size);
+
+	/**
+	 * Gives the decoder the watermark of the sample description, before the first frame.
+	 *
+	 * Key frames with the watermark code repeat the checksum of the payload. QuickTime 3.0 draws
+	 * the watermark on every frame once the description has one; the later releases draw it on the
+	 * frames with the watermark code only, and refuse a predicted frame with that code when the
+	 * description has none. The decoder keeps these rules about which frames it accepts, but does
+	 * not draw the watermark.
+	 *
+	 * @param payload    The expanded watermark, see Svq1Watermark::load().
+	 * @param size       Its size.
+	 * @param everyFrame Whether the original draws the watermark on every frame.
+	 * @return Whether the payload is usable.
+	 */
+	bool setWatermark(const byte *payload, uint32 size, bool everyFrame);
 
 	bool hasPicture() const { return _hasPicture; }
 
@@ -132,7 +150,7 @@ private:
 		uint32 height;
 	};
 
-	bool readHeader(Svq1BitReader &bits, Header &header) const;
+	bool readHeader(Svq1BitReader &bits, Header &header);
 	bool decodePlane(int index, int frameType, Svq1BitReader &bits);
 	bool decodeMacroblock(int index, int column, int row, Svq1BitReader &bits);
 	bool decodeVectors(byte *block, int pitch, bool intra, Svq1BitReader &bits);
@@ -152,6 +170,9 @@ private:
 	int _output;         // The frame that the last good picture is in.
 	bool _hasPicture;
 	int _frameType;
+	Svq1Watermark _watermark;
+	bool _watermarkUsable;   // The watermark is there and no key frame has contradicted it.
+	bool _watermarkEveryFrame;
 	Common::Array<byte> _stream;
 };
 

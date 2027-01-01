@@ -34,6 +34,10 @@ const uint32 kFrameCodePlain = 0x20;
 const uint32 kFrameCodeFirst = 0x30;
 const uint32 kFrameCodeLast = 0x70;
 
+// The frame code of the streams with a watermark; the others that are not plain have the logo of
+// the free version (0x30), an access key (0x40) or both (0x60, 0x70).
+const uint32 kFrameCodeWatermark = 0x50;
+
 // The sizes that the size code of a key frame can name; the code 7 is followed by the size.
 const uint16 kStandardSizes[7][2] = {{160, 120}, {128, 96}, {176, 144}, {352, 288}, {704, 576}, {240, 180}, {320, 240}};
 
@@ -80,7 +84,8 @@ void makeCrcTable(uint16 *table) {
 
 } // End of anonymous namespace
 
-Svq1Decoder::Svq1Decoder(uint16 width, uint16 height) : _width(0), _height(0), _current(0), _output(0), _hasPicture(false), _frameType(0) {
+Svq1Decoder::Svq1Decoder(uint16 width, uint16 height) : _width(0), _height(0), _current(0), _output(0), _hasPicture(false), _frameType(0),
+		_watermarkUsable(false), _watermarkEveryFrame(false) {
 	_width = (uint16)((width + 3) & ~3);
 	_height = (uint16)((height + 3) & ~3);
 
@@ -124,20 +129,38 @@ Svq1Picture Svq1Decoder::picture() const {
 	return picture;
 }
 
-bool Svq1Decoder::readHeader(Svq1BitReader &bits, Header &header) const {
+bool Svq1Decoder::setWatermark(const byte *payload, uint32 size, bool everyFrame) {
+	_watermarkEveryFrame = everyFrame;
+	_watermarkUsable = _watermark.load(payload, size, _planes[0].width, _planes[0].height);
+	return _watermarkUsable;
+}
+
+bool Svq1Decoder::readHeader(Svq1BitReader &bits, Header &header) {
 	bits.skip(8); // the temporal reference
 	header.frameType = (int)bits.getBits(2);
 	if (header.frameType == 3)
 		return false;
 
-	// A stream with an access key is refused: there is no key to give it. The key frames of the
-	// codes that carry the checksum of a logo are refused too: the logo is the one of the free
-	// version.
+	// A stream with an access key is refused: there is no key to give it
 	const uint32 code = header.frameCode;
-	if (code == 0x40 || code == 0x50 || code == 0x60 || code == 0x70)
+	if (code == 0x40 || code == 0x60 || code == 0x70)
+		return false;
+
+	if (code == kFrameCodeWatermark && header.frameType != 0 && !_watermarkUsable && !_watermarkEveryFrame)
 		return false;
 
 	if (header.frameType == 0) {
+		if (code == kFrameCodeWatermark) {
+			// the checksum shows that the watermark is the one of the description
+			const uint32 stored = bits.getBits(16);
+			if (!_watermarkUsable || stored != _watermark.checksum()) {
+				if (!_watermarkEveryFrame)
+					_watermarkUsable = false;
+
+				return false;
+			}
+		}
+
 		// five bits that every key frame has the same: 0, 1 and 0
 		if (bits.getBits(2) != 0 || bits.getBits(2) != 1 || bits.getBit() != 0)
 			return false;
@@ -226,6 +249,10 @@ bool Svq1Decoder::decodeFrame(const byte *data, uint32 size) {
 	_output = _current;
 	_frameType = header.frameType;
 	_hasPicture = true;
+
+	// The original blends the 8 bit watermark picture into the luma of the picture it shows, at its
+	// position and with its opacity percent: on every frame at 3.0, and on the frames with the
+	// watermark code at 4.1.2 and 5.02. The library leaves it out on purpose.
 
 	// a droppable frame is not kept: the next one is predicted from the reference that this one
 	// used

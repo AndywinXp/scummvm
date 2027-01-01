@@ -22,6 +22,7 @@
 #include "video/quicktime/codecs/qt_codecs.h"
 
 #include "common/array.h"
+#include "common/compression/deflate.h"
 #include "common/ptr.h"
 #include "common/stream.h"
 #include "common/util.h"
@@ -35,6 +36,9 @@
 namespace QuickTime {
 
 namespace {
+
+// The largest watermark that is taken: a picture of 4096 by 4096 pixels and its header.
+const unsigned long kMaxWatermarkPayload = 4096 * 4096 + 24;
 
 /**
  * Sorenson Video 1 as a codec of the built-in set.
@@ -62,6 +66,7 @@ public:
 
 	const Graphics::Surface *decodeFrame(Common::SeekableReadStream &stream) override;
 	const Graphics::Surface *decodeIndexed(Common::SeekableReadStream &stream, const DisplayEntries &display) override;
+	void setDescriptionExtensions(const byte *extensions, uint32 size) override;
 	Graphics::PixelFormat getPixelFormat() const override { return _surface.format; }
 	void setOutput(OutputType type, uint8 bitmapType) override;
 
@@ -144,6 +149,34 @@ void Svq1Qt::convertPacked(const Svq1Picture &picture) {
 			_component.convert(luma[x], (int)blue[x >> 2] - 128, (int)red[x >> 2] - 128, r, g, b);
 			out[x] = _surface.format.RGBToColor(r, g, b);
 		}
+	}
+}
+
+void Svq1Qt::setDescriptionExtensions(const byte *extensions, uint32 size) {
+	// The watermark is the data of an atom of type 'SVQ1': the number 1, the size of the payload
+	// plus 8 and the payload compressed with zlib, the numbers little endian.
+	uint32 pos = 0;
+	while (extensions && pos + 8 <= size) {
+		const uint32 atomSize = READ_BE_UINT32(extensions + pos);
+		if (atomSize < 8 || atomSize > size - pos)
+			break;
+
+		const byte *data = extensions + pos + 8;
+		const uint32 dataSize = atomSize - 8;
+		if (READ_BE_UINT32(extensions + pos + 4) == MKTAG('S', 'V', 'Q', '1') && dataSize >= 8 && READ_LE_UINT32(data) == 1) {
+			unsigned long length = READ_LE_UINT32(data + 4) - 8;
+			if (length == 0 || length > kMaxWatermarkPayload)
+				return;
+
+			Common::Array<byte> payload;
+			payload.resize((uint)length);
+			if (Common::inflateZlib(payload.data(), &length, data + 8, dataSize - 8))
+				_decoder.setWatermark(payload.data(), (uint32)length, _version < kVersion4_12);
+
+			return;
+		}
+
+		pos += atomSize;
 	}
 }
 

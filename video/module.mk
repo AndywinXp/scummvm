@@ -50,6 +50,7 @@ MODULE_OBJS += \
 	quicktime/codecs/svq1_decoder.o \
 	quicktime/codecs/svq1_qt.o \
 	quicktime/codecs/svq1_tables.o \
+	quicktime/codecs/svq1_watermark.o \
 	quicktime/codecs/svq3_decoder.o \
 	quicktime/codecs/svq3_dsp.o \
 	quicktime/codecs/svq3_header.o \
