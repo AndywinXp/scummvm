@@ -316,7 +316,7 @@ private:
 			}
 
 			_box = Common::Rect(width, height);
-			QuickTime::registerBuiltinCodecs(_host.components(), version, _host.version());
+			QuickTime::registerBuiltinCodecs(_host.components(), version);
 			_host.setStream(movie.stream());
 			_host.setBox(_box);
 			_host.setSegment(0, _duration, _duration);
@@ -433,8 +433,8 @@ private:
 	}
 
 	/**
-	 * The series of a movie at a release, a depth and a box (and the images of a scan, named by their
-	 * prefix) that a frame belongs to.
+	 * The series of a movie at a release, a depth and a box (and the images of a scan, named by
+	 * their prefix) that a frame belongs to.
 	 */
 	Group &groupOf(Results &results, const Common::String &movie, int release, int depth, const Common::String &box, const Common::String &scan) {
 		Common::String label = Common::String::format("%s r%d d%d", movie.c_str(), release, depth);
@@ -538,8 +538,8 @@ private:
 		return Common::String();
 	}
 
-	// The original made no image of the case (it cannot open the movie, or it stops): the case is played
-	// all the same, to see that the player gets through it
+	// The original made no image of the case (it cannot open the movie, or it stops): the case is
+	// played all the same, to see that the player gets through it
 	void exercise(const Common::Array<Common::String> &f, Results &results) {
 		if (f.size() < 9)
 			return;

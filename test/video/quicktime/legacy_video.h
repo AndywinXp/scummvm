@@ -103,7 +103,7 @@ public:
 		 * The decompressors of the release: Cinepak, RPZA, RLE, SMC and raw.
 		 */
 		void useBuiltinCodecs() {
-			QuickTime::registerBuiltinCodecs(host.components(), version, host.version());
+			QuickTime::registerBuiltinCodecs(host.components(), version);
 		}
 
 		uint32 pixel(int x, int y) { return colorAt(host.output().surface().rawSurface(), host.display(), x, y); }

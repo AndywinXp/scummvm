@@ -21,6 +21,14 @@ MODULE_OBJS := \
 
 # The QuickTime runtime
 MODULE_OBJS += \
+	quicktime/codecs/adapter.o \
+	quicktime/codecs/cinepak_qt.o \
+	quicktime/codecs/decompressor.o \
+	quicktime/codecs/profiles.o \
+	quicktime/codecs/raw_qt.o \
+	quicktime/codecs/rle_qt.o \
+	quicktime/codecs/rpza_qt.o \
+	quicktime/codecs/smc_qt.o \
 	quicktime/common/atoms.o \
 	quicktime/common/fixmath.o \
 	quicktime/common/matrix.o \
