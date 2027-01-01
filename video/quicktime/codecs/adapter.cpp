@@ -25,6 +25,7 @@
 #include "common/memstream.h"
 #include "common/util.h"
 
+#include "video/quicktime/codecs/cinepak_half.h"
 #include "video/quicktime/codecs/qt_codecs.h"
 
 namespace QuickTime {
@@ -121,10 +122,11 @@ struct CodecAdapter::State {
 	OutputType outputType;
 	uint8 bitmapType;
 	Size size;
+	bool half;                      // the codec writes the picture at half size itself
 	const Graphics::Surface *frame; // the last decoded frame, owned by the codec
 
 	State(ComponentInstance *i) : instance(i), codec(0), ownsCodec(false), width(0), height(0), depth(0), outputType(kOutputRaw),
-		bitmapType(0), size(kSizeFull), frame(0) {}
+		bitmapType(0), size(kSizeFull), half(false), frame(0) {}
 	~State() {
 		if (ownsCodec)
 			delete codec;
@@ -311,12 +313,30 @@ ComponentResult CodecAdapter::preDecompress(const DecompressRequest &request, Co
 		state->frame = 0;
 	}
 
-	return negotiate(*state, request, capabilities);
+	const ComponentResult result = negotiate(*state, request, capabilities);
+
+	// The pictures of half size come from a decoder of their own, whose codebooks hold pixels of
+	// the display, and what the decoder of the other sizes drew is of no use to it
+	const bool half = _factory && _profile.fourcc == MKTAG('c', 'v', 'i', 'd') && state->outputType == kOutputBitmap && state->size == kSizeHalf;
+	if (half != state->half) {
+		if (state->ownsCodec)
+			delete state->codec;
+
+		state->codec = 0;
+		state->ownsCodec = false;
+		state->frame = 0;
+		state->half = half;
+	}
+
+	return result;
 }
 
 ComponentResult CodecAdapter::decodeFrame(State &state, const DecompressRequest &request) {
 	if (!state.codec) {
-		if (_sharedCodec) {
+		if (state.half) {
+			state.codec = new CinepakHalfCodec(state.width, state.height);
+			state.ownsCodec = true;
+		} else if (_sharedCodec) {
 			state.codec = _sharedCodec;
 		} else if (_factory) {
 			state.codec = _factory(_profile, state.width, state.height, state.depth, _version);
@@ -326,7 +346,8 @@ ComponentResult CodecAdapter::decodeFrame(State &state, const DecompressRequest 
 		if (!state.codec)
 			return kCodecParamErr;
 
-		// the decoders that keep the parameters of the stream in the description get them before the first frame
+		// the decoders that keep the parameters of the stream in the description get them before
+		// the first frame
 		if (request.extensions && (_profile.releaseMask & kProfileWrapped))
 			static_cast<QtCodec *>(state.codec)->setDescriptionExtensions(request.extensions, request.extensionsSize);
 	}
@@ -340,6 +361,9 @@ ComponentResult CodecAdapter::decodeFrame(State &state, const DecompressRequest 
 
 	if (_profile.releaseMask & kProfileWrapped)
 		static_cast<QtCodec *>(state.codec)->setOutput(request.outputType, request.bitmapType);
+
+	if (state.half)
+		static_cast<CinepakHalfCodec *>(state.codec)->setDitherTable(request.dither);
 
 	Common::MemoryReadStream stream(request.compressed, request.compressedSize);
 	const Graphics::Surface *frame = state.codec->decodeFrame(stream);
@@ -367,7 +391,8 @@ ComponentResult CodecAdapter::writeRows(State &state, const DecompressRequest &r
 		palette = greyColours;
 	}
 
-	if (request.outputType == kOutputBitmap) {
+	// the picture that the decoder of half size made is in the layout of the display already
+	if (request.outputType == kOutputBitmap && !state.half) {
 		if (!request.converter)
 			return kCodecParamErr;
 

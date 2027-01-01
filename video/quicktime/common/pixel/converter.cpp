@@ -106,6 +106,11 @@ inline uint16 oneBitCell(uint bit) {
 	return bit ? kBlackCell : kWhiteCell;
 }
 
+// Data of 16 bits is a word of 5-5-5 colours and a top bit that the colour does not use
+inline bool isWordData(const Graphics::PixelFormat &format) {
+	return format.bytesPerPixel == 2 && format.rBits() == 5 && format.gBits() == 5 && format.bBits() == 5;
+}
+
 } // End of anonymous namespace
 
 FrameConverter::FrameConverter(const DisplayModel &display, Version version) :
@@ -329,11 +334,17 @@ void FrameConverter::convertMonoRow(const byte *in, byte *out, int y, int width,
 	} else {
 		// The pattern of the level of grey of the pixel, row by row
 		uint bytesPerPixel = src.format.bytesPerPixel;
+		bool wordKey = isLegacy(_version) && isWordData(src.format);
 		for (int x = 0; x < width; x++) {
 			byte red, green, blue;
-			src.format.colorToRGB(readPixel(in + x * bytesPerPixel, bytesPerPixel), red, green, blue);
+			uint32 value = readPixel(in + x * bytesPerPixel, bytesPerPixel);
+			src.format.colorToRGB(value, red, green, blue);
 			uint level = monoLevel(DitherTable::cell(red, green, blue));
-			bool white = (kMonoPatterns[level][kMonoPatternRow[y & 3]] >> (7 - (x & 3))) & 1;
+
+			// The top bit of a word reaches into the patterns of the next row, and the last row has
+			// none after it
+			uint row = (y & 3) + (wordKey ? (value >> 15) & 1 : 0);
+			bool white = row < 4 && ((kMonoPatterns[level][kMonoPatternRow[row]] >> (7 - (x & 3))) & 1);
 
 			if (_display.dither == DisplayModel::kDitherOff)
 				white = level >= 8;
@@ -375,12 +386,15 @@ void FrameConverter::convertDitheredRow(const byte *in, byte *out, int y, int wi
 	// opposite order, so their phases are exchanged
 	bool swapPairs = _display.depth == 4 && indexed && (info.depth == 2 || info.depth == 4);
 	uint bytesPerPixel = src.format.bytesPerPixel;
+	bool wordKey = isLegacy(_version) && isWordData(src.format);
 
 	for (int x = 0; x < width; x++) {
 		uint phase = dither ? DitherTable::plane(y, swapPairs ? (x ^ 1) : x) : 0;
 
 		if (indexed) {
 			out[x] = _phaseTable[phase][in[x]];
+		} else if (wordKey) {
+			out[x] = _dither->lookupWordKey(phase, readPixel(in + x * bytesPerPixel, bytesPerPixel) >> 1);
 		} else {
 			byte red, green, blue;
 			src.format.colorToRGB(readPixel(in + x * bytesPerPixel, bytesPerPixel), red, green, blue);

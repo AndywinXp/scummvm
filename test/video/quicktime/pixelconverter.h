@@ -206,6 +206,106 @@ public:
 		}
 	}
 
+	void test_the_top_bit_of_a_16_bit_word_reaches_into_the_table_of_the_next_phase() {
+		const Graphics::PixelFormat format555(2, 5, 5, 5, 0, 10, 5, 0, 0);
+		for (int depth = 4; depth <= 8; depth += 4) {
+			QuickTime::Version version = QuickTime::kVersion2_12;
+			QuickTime::DisplayModel display = QuickTime::DisplayModel::forDepth(depth);
+			QuickTime::FrameConverter converter(display, version);
+			const QuickTime::DitherTable *table = converter.ditherTable();
+
+			// a colour whose entry is not the same in all four phases
+			uint16 colour = 0;
+			for (uint16 word = 0x0421; word < 0x7FFF; word += 0x0111) {
+				const uint key = word >> 1;
+				if (table->lookup(0, key) != table->lookup(1, key) && table->lookup(1, key) != table->lookup(2, key) &&
+						table->lookup(2, key) != table->lookup(3, key)) {
+					colour = word;
+					break;
+				}
+			}
+
+			TS_ASSERT(colour != 0);
+			Graphics::Surface src, withBit;
+			src.create(4, 4, format555);
+			withBit.create(4, 4, format555);
+			for (int y = 0; y < 4; y++) {
+				for (int x = 0; x < 4; x++) {
+					src.setPixel(x, y, colour);
+					withBit.setPixel(x, y, colour | 0x8000);
+				}
+			}
+
+			Graphics::Surface plain, high;
+			plain.create(4, 4, display.frameFormat());
+			high.create(4, 4, display.frameFormat());
+			converter.convert(src, (const byte *)0, plain, 0, 4);
+			converter.convert(withBit, (const byte *)0, high, 0, 4);
+			for (int y = 0; y < 4; y++) {
+				for (int x = 0; x < 4; x++) {
+					const uint phase = QuickTime::DitherTable::plane(y, x);
+					TS_ASSERT_EQUALS(plain.getPixel(x, y), table->lookup(phase, colour >> 1));
+
+					// the bit selects the table of the next phase, and there is none after the last
+					// one
+					TS_ASSERT_EQUALS(high.getPixel(x, y), phase < 3 ? table->lookup(phase + 1, colour >> 1) : 0u);
+				}
+			}
+
+			// a release without the converters of the original takes the word without its top bit
+			QuickTime::FrameConverter ignoring(display, QuickTime::kVersion3_0);
+			ignoring.convert(withBit, (const byte *)0, high, 0, 4);
+			for (int y = 0; y < 4; y++) {
+				for (int x = 0; x < 4; x++)
+					TS_ASSERT_EQUALS(high.getPixel(x, y), plain.getPixel(x, y));
+			}
+
+			high.free();
+			plain.free();
+			withBit.free();
+			src.free();
+		}
+	}
+
+	void test_the_top_bit_of_a_16_bit_word_picks_the_pattern_of_the_next_row_on_a_one_bit_display() {
+		const Graphics::PixelFormat format555(2, 5, 5, 5, 0, 10, 5, 0, 0);
+		QuickTime::Version version = QuickTime::kVersion2_12;
+		QuickTime::DisplayModel display = QuickTime::DisplayModel::forDepth(1);
+		QuickTime::FrameConverter converter(display, version);
+
+		// a mid grey, which has a different pattern in every row
+		Graphics::Surface src, withBit;
+		src.create(4, 8, format555);
+		withBit.create(4, 8, format555);
+		for (int y = 0; y < 8; y++) {
+			for (int x = 0; x < 4; x++) {
+				src.setPixel(x, y, 0x3DEF);
+				withBit.setPixel(x, y, 0x3DEF | 0x8000);
+			}
+		}
+
+		Graphics::Surface plain, high;
+		plain.create(4, 8, display.frameFormat());
+		high.create(4, 8, display.frameFormat());
+		converter.convert(src, (const byte *)0, plain, 0, 8);
+		converter.convert(withBit, (const byte *)0, high, 0, 8);
+
+		bool different = false;
+		for (int y = 0; y < 8; y++) {
+			for (int x = 0; x < 4; x++) {
+				const uint32 expected = (y & 3) < 3 ? plain.getPixel(x, y + 1) : 0u;
+				TS_ASSERT_EQUALS(high.getPixel(x, y), expected);
+				different = different || high.getPixel(x, y) != plain.getPixel(x, y);
+			}
+		}
+
+		TS_ASSERT(different);
+		high.free();
+		plain.free();
+		withBit.free();
+		src.free();
+	}
+
 	void test_the_movie_palette_passes_the_indices_through() {
 		static const byte palette[9] = { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
 		Graphics::Surface src;
@@ -234,7 +334,8 @@ public:
 	}
 
 	void test_four_bit_data_loses_the_last_group_of_even_rows_on_a_one_bit_display() {
-		// Two rows of 20 black pixels: the group of 16 that is not full is stored with its bytes exchanged
+		// Two rows of 20 black pixels: the group of 16 that is not full is stored with its bytes
+		// exchanged
 		static const byte palette[6] = { 0, 0, 0, 255, 255, 255 };
 		Graphics::Surface src;
 		src.create(20, 2, Graphics::PixelFormat::createFormatCLUT8());
@@ -269,7 +370,8 @@ public:
 	}
 
 	void test_one_bit_data_keeps_its_set_pixels_when_it_shrinks() {
-		// Four pixels with the second one set shrink to two: the second pixel merges the columns 1 and 2
+		// Four pixels with the second one set shrink to two: the second pixel merges the columns 1
+		// and 2
 		Graphics::Surface src;
 		src.create(4, 1, Graphics::PixelFormat::createFormatCLUT8());
 		src.fillRect(Common::Rect(4, 1), 0);
@@ -295,7 +397,8 @@ public:
 	}
 
 	void test_one_bit_data_on_a_24_bit_display_has_the_defects_of_the_original() {
-		// One set bit in a group of 32: the red of the first pixel of the bytes 1 to 3 follows the bit before it
+		// One set bit in a group of 32: the red of the first pixel of the bytes 1 to 3 follows the
+		// bit before it
 		Graphics::Surface src = oneBitRow(7);
 		QuickTime::SourceInfo info;
 		info.depth = 1;
@@ -318,7 +421,8 @@ public:
 	}
 
 	void test_one_bit_data_on_a_32_bit_display_of_2_12_turns_black() {
-		// Of a group with set and clear bits only the pixel 24 is right in 2.12; 2.01 converts every pixel
+		// Of a group with set and clear bits only the pixel 24 is right in 2.12; 2.01 converts
+		// every pixel
 		Graphics::Surface src = oneBitRow(7);
 		QuickTime::SourceInfo info;
 		info.depth = 1;

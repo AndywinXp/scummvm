@@ -28,18 +28,11 @@
 #include "common/stream.h"
 #include "image/codecs/cinepak.h"
 
+#include "video/quicktime/codecs/cinepak_half.h"
+
 namespace QuickTime {
 
 namespace {
-
-const uint kMaxStrips = 3;
-const uint kFrameHeaderSize = 10;
-const uint kStripHeaderSize = 12;
-const uint kChunkHeaderSize = 4;
-
-uint32 readUint24(const byte *p) {
-	return ((uint32)p[0] << 16) | ((uint32)p[1] << 8) | p[2];
-}
 
 void writeUint24(byte *p, uint32 value) {
 	p[0] = (byte)(value >> 16);
@@ -50,18 +43,16 @@ void writeUint24(byte *p, uint32 value) {
 /**
  * Cinepak through the ScummVM decoder, with the frame structure the module accepts.
  *
- * The leading blocks that are not frames are skipped, the strips of other kinds
- * and the chunks of unknown kinds are left out, the height of a strip is its
- * bottom minus its top, and a frame the module refuses is refused here. The
- * strip array of the ScummVM decoder is sized by the first frame, so a priming
- * frame sizes it for the largest frame the module takes before the first real
- * one.
+ * The sample is cut into the frame that the module accepts, and a frame the
+ * module refuses is refused here. The strip array of the ScummVM decoder is
+ * sized by the first frame, so a priming frame sizes it for the largest frame
+ * the module takes before the first real one.
  */
 class CinepakQt : public QtCodec {
 public:
 	CinepakQt(uint16 width, uint16 height, uint16 depth) : _width(width), _height(height), _surfaceWidth(0), _surfaceHeight(0), _primed(false), _last(nullptr) {
-		// The indexes of a palette video go through the colour table of the description. The codebooks
-		// of the grey depth (40) hold the luminance, which is the grey level itself.
+		// The indexes of a palette video go through the colour table of the description. The
+		// codebooks of the grey depth (40) hold the luminance, which is the grey level itself.
 		const bool indexed = depth == 8;
 		_decoder.reset(new Image::CinepakDecoder(indexed ? 8 : 24));
 		if (!indexed)
@@ -73,7 +64,6 @@ public:
 	bool setOutputPixelFormat(const Graphics::PixelFormat &format) override { return _decoder->setOutputPixelFormat(format); }
 
 private:
-	bool buildFrame(const byte *data, uint32 size, Common::Array<byte> &frame, uint &rows);
 	void prime(uint width, uint rows);
 
 	Common::ScopedPtr<Image::CinepakDecoder> _decoder;
@@ -85,158 +75,21 @@ private:
 	const Graphics::Surface *_last;
 };
 
-// Finds the frame inside the sample and copies it in the canonical form. rows gets the rows the strips cover.
-bool CinepakQt::buildFrame(const byte *data, uint32 size, Common::Array<byte> &frame, uint &rows) {
-	// Blocks whose first byte is above 1 are not frames: they are skipped by their size.
-	uint32 offset = 0;
-	uint32 frameSize = 0;
-	byte flags = 0;
-	for (;;) {
-		if (size - offset < 4)
-			return false;
-
-		flags = data[offset];
-		frameSize = readUint24(data + offset + 1);
-		if (frameSize > size - offset)
-			return false;
-
-		if (flags > 1) {
-			// the module never leaves a block of size 0: it would loop on it for ever
-			if (frameSize == 0)
-				return false;
-
-			offset += frameSize;
-			if (offset < size)
-				continue;
-
-			return false;
-		}
-
-		break;
-	}
-
-	if (frameSize < kFrameHeaderSize)
-		return false;
-
-	const byte *header = data + offset;
-	const int16 blocksWidth = (int16)READ_BE_UINT16(header + 4);
-	const int16 stripCount = (int16)READ_BE_UINT16(header + 8);
-	if (stripCount > (int)kMaxStrips)
-		return false;
-
-	if ((int16)(_width + 3) / 4 != blocksWidth / 4)
-		return false;
-
-	frame.clear();
-	frame.resize(kFrameHeaderSize);
-	memcpy(frame.data(), header, kFrameHeaderSize);
-	rows = 0;
-	if (stripCount <= 0)
-		return true;
-
-	// the blocks of a row are those of the description; ScummVM needs a width that is a multiple of four
-	const uint16 codedWidth = (uint16)((_width + 3u) & ~3u);
-
-	int32 remaining = (int32)frameSize;
-	const byte *strip = header + kFrameHeaderSize;
-	const byte *end = data + size;
-	uint stripsKept = 0;
-	uint totalRows = 0;
-	while (remaining > 0) {
-		if (end - strip < (int)kStripHeaderSize)
-			return false;
-
-		const byte id = strip[0];
-		const uint32 stripSize = readUint24(strip + 1);
-		// the frame length counts its own header: a strip must also end inside the sample
-		if (stripSize > (uint32)remaining || stripSize < kStripHeaderSize || stripSize > (uint32)(end - strip))
-			return false;
-
-		if (id == 0x10 || id == 0x11) {
-			const int16 top = (int16)READ_BE_UINT16(strip + 4);
-			const int16 left = (int16)READ_BE_UINT16(strip + 6);
-			const int16 bottom = (int16)READ_BE_UINT16(strip + 8);
-			const int16 right = (int16)READ_BE_UINT16(strip + 10);
-			if (right - blocksWidth != left)
-				return false;
-
-			const int stripRows = (uint16)(bottom - top);
-			if (stripRows % 4 != 0)
-				return false;
-
-			// the chunks: the unknown kinds are left out, a chunk that is too big for its strip refuses the frame
-			Common::Array<byte> chunks;
-			uint32 chunkOffset = kStripHeaderSize;
-			while (chunkOffset < stripSize) {
-				if (stripSize - chunkOffset < kChunkHeaderSize)
-					return false;
-
-				const byte chunkId = strip[chunkOffset];
-				const uint32 chunkSize = readUint24(strip + chunkOffset + 1);
-				if (chunkSize < kChunkHeaderSize || chunkSize > stripSize - chunkOffset)
-					return false;
-
-				if ((chunkId >= 0x20 && chunkId <= 0x27) || (chunkId >= 0x30 && chunkId <= 0x32)) {
-					const uint32 at = chunks.size();
-					chunks.resize(at + chunkSize);
-					memcpy(chunks.data() + at, strip + chunkOffset, chunkSize);
-				}
-
-				chunkOffset += chunkSize;
-			}
-
-			const uint32 newSize = kStripHeaderSize + chunks.size();
-			const uint32 at = frame.size();
-			frame.resize(at + kStripHeaderSize);
-			byte *out = frame.data() + at;
-			out[0] = id;
-			writeUint24(out + 1, newSize);
-			WRITE_BE_UINT16(out + 4, 0);
-			WRITE_BE_UINT16(out + 6, 0);
-			WRITE_BE_UINT16(out + 8, (uint16)stripRows);
-			WRITE_BE_UINT16(out + 10, codedWidth);
-			// ScummVM reads the strip length in 16 bits after a two byte id
-			out[1] = 0;
-			WRITE_BE_UINT16(out + 2, (uint16)MIN<uint32>(newSize, 0xFFFF));
-			frame.resize(frame.size() + chunks.size());
-			if (!chunks.empty())
-				memcpy(frame.data() + at + kStripHeaderSize, chunks.data(), chunks.size());
-
-			stripsKept++;
-			totalRows += stripRows;
-
-			// the strips of a frame never cover more rows than the image has: the module would write past its buffer
-			if (totalRows > ((_height + 3u) & ~3u))
-				return false;
-		}
-
-		strip += stripSize;
-		remaining -= (int32)stripSize;
-		if (stripsKept >= (uint)stripCount)
-			break;
-	}
-
-	WRITE_BE_UINT16(frame.data() + 8, (uint16)stripsKept);
-	writeUint24(frame.data() + 1, frame.size());
-	WRITE_BE_UINT16(frame.data() + 4, codedWidth);
-	rows = totalRows;
-	return true;
-}
-
-// A frame that sizes the strip array for the most strips the module takes and the surface for the frame.
+// A frame that sizes the strip array for the most strips the module takes and the surface for the
+// frame.
 void CinepakQt::prime(uint width, uint rows) {
 	Common::Array<byte> frame;
-	frame.resize(kFrameHeaderSize + kMaxStrips * kStripHeaderSize);
+	frame.resize(kCinepakFrameHeaderSize + kCinepakMaxStrips * kCinepakStripHeaderSize);
 	byte *p = frame.data();
 	memset(p, 0, frame.size());
 	writeUint24(p + 1, frame.size());
 	WRITE_BE_UINT16(p + 4, (uint16)width);
 	WRITE_BE_UINT16(p + 6, (uint16)rows);
-	WRITE_BE_UINT16(p + 8, (uint16)kMaxStrips);
-	for (uint i = 0; i < kMaxStrips; i++) {
-		byte *strip = p + kFrameHeaderSize + i * kStripHeaderSize;
+	WRITE_BE_UINT16(p + 8, (uint16)kCinepakMaxStrips);
+	for (uint i = 0; i < kCinepakMaxStrips; i++) {
+		byte *strip = p + kCinepakFrameHeaderSize + i * kCinepakStripHeaderSize;
 		strip[0] = 0x10;
-		WRITE_BE_UINT16(strip + 2, kStripHeaderSize);
+		WRITE_BE_UINT16(strip + 2, kCinepakStripHeaderSize);
 		WRITE_BE_UINT16(strip + 10, (uint16)width);
 	}
 
@@ -256,11 +109,11 @@ const Graphics::Surface *CinepakQt::decodeFrame(Common::SeekableReadStream &stre
 
 	Common::Array<byte> frame;
 	uint rows = 0;
-	if (!buildFrame(sample.data(), size, frame, rows))
+	if (!cutCinepakFrame(sample.data(), size, _width, _height, frame, nullptr, rows))
 		return nullptr;
 
 	const uint width = READ_BE_UINT16(frame.data() + 4);
-	if (frame.size() == kFrameHeaderSize) {
+	if (frame.size() == kCinepakFrameHeaderSize) {
 		// no strips: nothing is drawn
 		return _primed ? _last : nullptr;
 	}

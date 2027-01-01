@@ -123,7 +123,7 @@ struct CodecSequence {
 			uint8 bitmapType = QuickTime::kBitmapRgb555)
 		: release(r), instance(r.open(tag)) {
 		memset(&matrix, 0, sizeof(matrix));
-		matrix.m[0][0] = matrix.m[1][1] = scale == 2 ? 0x20000 : 0x10000;
+		matrix.m[0][0] = matrix.m[1][1] = scale == 2 ? 0x20000 : (scale == 4 ? 0x8000 : 0x10000);
 		matrix.m[2][2] = 0x40000000;
 		request.width = width;
 		request.height = height;
@@ -143,6 +143,7 @@ struct CodecSequence {
 		call.compressedSize = sample.size();
 		call.destination = destination;
 		call.converter = converter;
+		call.dither = converter ? converter->ditherTable() : 0;
 		return QuickTime::callDecompressBand(release.manager, instance, call);
 	}
 };
@@ -201,6 +202,38 @@ void codecCinepakStrip(Common::Array<byte> &frame, byte id, uint rows, uint widt
 	frame[start + 1] = (byte)((frame.size() - start) >> 16);
 	frame[start + 2] = (byte)((frame.size() - start) >> 8);
 	frame[start + 3] = (byte)(frame.size() - start);
+}
+
+/**
+ * Appends a chunk of a Cinepak strip: its id, its size, which counts the
+ * header, and its bytes.
+ */
+void codecCinepakChunk(Common::Array<byte> &chunks, byte id, const byte *bytes, uint count) {
+	chunks.push_back(id);
+	codecPut24(chunks, 4 + count);
+	codecPutBytes(chunks, bytes, count);
+}
+
+/**
+ * A Cinepak frame of an image of 8 by 8 pixels, with one strip that holds the
+ * chunks.
+ */
+Common::Array<byte> codecCinepakSmallFrame(bool key, const Common::Array<byte> &chunks) {
+	Common::Array<byte> frame;
+	frame.push_back(key ? 0 : 1);
+	codecPut24(frame, 0);
+	codecPut16(frame, 8);
+	codecPut16(frame, 8);
+	codecPut16(frame, 1);
+	frame.push_back(key ? 0x10 : 0x11);
+	codecPut24(frame, 12 + chunks.size());
+	codecPut16(frame, 0);
+	codecPut16(frame, 0);
+	codecPut16(frame, 8);
+	codecPut16(frame, 8);
+	codecPutBytes(frame, chunks.data(), chunks.size());
+	codecSetLength24(frame, 0);
+	return frame;
 }
 
 } // End of namespace QuickTimeCodecAdapterTest
@@ -797,6 +830,179 @@ public:
 			}
 
 			shown.free();
+		}
+	}
+
+	// Apple Video: a colour word of a block or a fill loses its top bit for a display of 256 colours, the raw output keeps it
+	void test_rpza_top_bit_of_a_colour_word() {
+		using namespace QuickTimeCodecAdapterTest;
+		CodecRelease engine(QuickTime::kVersion2_12);
+		const QuickTime::DisplayModel display = QuickTime::DisplayModel::forDepth(8);
+		QuickTime::FrameConverter converter(display, engine.version);
+		const QuickTime::DitherTable *table = converter.ditherTable();
+
+		// a colour whose entry is not the same in all four phases
+		uint colour = 0;
+		for (uint word = 0x0421; word < 0x7FFF; word += 0x0111) {
+			if (table->lookup(0, word >> 1) != table->lookup(1, word >> 1) && table->lookup(1, word >> 1) != table->lookup(2, word >> 1) &&
+					table->lookup(2, word >> 1) != table->lookup(3, word >> 1)) {
+				colour = word;
+				break;
+			}
+		}
+
+		TS_ASSERT(colour != 0);
+
+		// one block of sixteen colours, the sixth with the top bit set
+		Common::Array<byte> sample;
+		sample.push_back(0xE1);
+		codecPut24(sample, 0);
+		for (uint i = 0; i < 16; i++)
+			codecPut16(sample, i == 5 ? colour | 0x8000 : colour);
+
+		codecSetLength24(sample, 0);
+
+		const Graphics::PixelFormat format555(2, 5, 5, 5, 0, 10, 5, 0, 0);
+		CodecSequence raw(engine, kCodecTagRpza, 4, 4, 16, QuickTime::kOutputRaw);
+		Graphics::Surface image;
+		image.create(4, 4, format555);
+		TS_ASSERT_EQUALS(raw.decode(sample, &image), QuickTime::kNoErr);
+		TS_ASSERT_EQUALS(image.getPixel(1, 1), colour | 0x8000);
+		TS_ASSERT_EQUALS(image.getPixel(0, 0), colour);
+		image.free();
+
+		CodecSequence bitmap(engine, kCodecTagRpza, 4, 4, 16, QuickTime::kOutputBitmap, 1, QuickTime::kBitmapIndex8);
+		TS_ASSERT_EQUALS((int)bitmap.capabilities.outputType, (int)QuickTime::kOutputBitmap);
+		Graphics::Surface shown;
+		shown.create(4, 4, display.frameFormat());
+		TS_ASSERT_EQUALS(bitmap.decode(sample, &shown, &converter), QuickTime::kNoErr);
+		for (int y = 0; y < 4; y++) {
+			for (int x = 0; x < 4; x++)
+				TS_ASSERT_EQUALS(shown.getPixel(x, y), table->lookup(QuickTime::DitherTable::plane(y, x), colour >> 1));
+		}
+
+		shown.free();
+	}
+
+	// Cinepak of 2.12 writes the picture at half size itself, from the entries of the codebooks: a vector of the smaller codebook
+	// is one pixel of the average of the four luminance values of its entry, a vector of the larger codebook one pixel for each
+	void test_cinepak_half_size_pictures_come_from_the_codebooks() {
+		using namespace QuickTimeCodecAdapterTest;
+		// an image of 8 by 8 pixels of four blocks: the first and the last are of the smaller codebook, which has an entry of the
+		// luminance 0, 40, 80, 120 (average 60) and one of 200, the others of the larger codebook, which has an entry of 10, 20, 30, 40
+		static const byte small[] = {0, 40, 80, 120, 0, 0, 200, 200, 200, 200, 0, 0};
+		static const byte large[] = {10, 20, 30, 40, 0, 0};
+		static const byte vectors[] = {0x90, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1};
+		Common::Array<byte> chunks;
+		codecCinepakChunk(chunks, 0x20, small, sizeof(small));
+		codecCinepakChunk(chunks, 0x22, large, sizeof(large));
+		codecCinepakChunk(chunks, 0x30, vectors, sizeof(vectors));
+		const Common::Array<byte> key = codecCinepakSmallFrame(true, chunks);
+
+		// the second frame skips all the blocks but the second, which takes four vectors of the smaller codebook
+		static const byte update[] = {0x60, 0, 0, 0, 1, 0, 1, 0};
+		Common::Array<byte> changes;
+		codecCinepakChunk(changes, 0x31, update, sizeof(update));
+		const Common::Array<byte> delta = codecCinepakSmallFrame(false, changes);
+
+		// the luminance of the pixel at x, y of the picture of 4 by 4 pixels, which has no colour
+		static const byte grey[4][4] = {{60, 200, 10, 20}, {60, 200, 30, 40}, {10, 20, 200, 200}, {30, 40, 200, 200}};
+
+		CodecRelease engine(QuickTime::kVersion2_12);
+		for (int display = 0; display < 3; display++) {
+			const QuickTime::DisplayModel model = QuickTime::DisplayModel::forDepth(display == 0 ? 15 : (display == 1 ? 24 : 8));
+			const uint8 bitmapType = display == 0 ? QuickTime::kBitmapRgb555 : (display == 1 ? QuickTime::kBitmapRgb888 : QuickTime::kBitmapIndex8);
+			QuickTime::FrameConverter converter(model, engine.version);
+			CodecSequence sequence(engine, kCodecTagCvid, 8, 8, 24, QuickTime::kOutputBitmap, 4, bitmapType);
+			TS_ASSERT_EQUALS((int)sequence.capabilities.outputType, (int)QuickTime::kOutputBitmap);
+
+			Graphics::Surface shown;
+			shown.create(4, 4, model.frameFormat());
+			TS_ASSERT_EQUALS(sequence.decode(key, &shown, &converter), QuickTime::kNoErr);
+			for (int y = 0; y < 4; y++) {
+				for (int x = 0; x < 4; x++) {
+					const byte level = grey[y][x];
+					uint32 expected;
+					if (display == 0) {
+						expected = (uint32)(level >> 3) * 0x421;
+					} else if (display == 1) {
+						// the writer of red, green and blue makes the blue of the first pixel of a block of the larger codebook
+						// from its second luminance value
+						const bool first = (x == 2 && y == 0) || (x == 0 && y == 2);
+						expected = model.format.RGBToColor(level, level, first ? 20 : level);
+					} else {
+						expected = converter.ditherTable()->lookup(QuickTime::DitherTable::plane(y, x), QuickTime::DitherTable::cell(level, level, level));
+					}
+
+					const Common::String what = Common::String::format("display %d, pixel %d, %d", display, x, y);
+					TSM_ASSERT_EQUALS(what.c_str(), shown.getPixel(x, y), expected);
+				}
+			}
+
+			if (display == 0) {
+				// the blocks that a frame skips stay as they were
+				TS_ASSERT_EQUALS(sequence.decode(delta, &shown, &converter), QuickTime::kNoErr);
+				static const byte after[4] = {200, 60, 200, 60};
+				for (int y = 0; y < 4; y++) {
+					for (int x = 0; x < 4; x++) {
+						const byte level = x >= 2 && y < 2 ? after[(y << 1) | (x & 1)] : grey[y][x];
+						const Common::String what = Common::String::format("second frame, pixel %d, %d", x, y);
+						TSM_ASSERT_EQUALS(what.c_str(), shown.getPixel(x, y), (uint32)(level >> 3) * 0x421);
+					}
+				}
+			}
+
+			shown.free();
+		}
+
+		// the other releases leave the half size to the display
+		for (int release = 0; release < 2; release++) {
+			CodecRelease older(release == 0 ? QuickTime::kVersion1_1 : QuickTime::kVersion2_01);
+			CodecSequence sequence(older, kCodecTagCvid, 8, 8, 24, QuickTime::kOutputBitmap, 4, QuickTime::kBitmapRgb555);
+			TS_ASSERT_EQUALS((int)sequence.capabilities.outputType, (int)QuickTime::kOutputRaw);
+		}
+	}
+
+	// The pictures of half size, which have a decoder of their own, are made from damaged samples or refused as well
+	void test_damaged_cinepak_samples_at_half_size() {
+		using namespace QuickTimeCodecAdapterTest;
+		static const byte small[] = {0, 40, 80, 120, 0, 0, 200, 200, 200, 200, 0, 0};
+		static const byte large[] = {10, 20, 30, 40, 0, 0};
+		static const byte vectors[] = {0x90, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1};
+		static const byte update[] = {0x60, 0, 0, 0, 1, 0, 1, 0};
+		Common::Array<byte> chunks, changes;
+		codecCinepakChunk(chunks, 0x20, small, sizeof(small));
+		codecCinepakChunk(chunks, 0x22, large, sizeof(large));
+		codecCinepakChunk(chunks, 0x30, vectors, sizeof(vectors));
+		codecCinepakChunk(changes, 0x31, update, sizeof(update));
+		const Common::Array<byte> key = codecCinepakSmallFrame(true, chunks);
+		const Common::Array<byte> delta = codecCinepakSmallFrame(false, changes);
+
+		Common::RandomSource source("halfdamage");
+		CodecRelease engine(QuickTime::kVersion2_12);
+		for (int variant = 0; variant < 2; variant++) {
+			// an image of a width that is not a multiple of four has blocks that cross the end of a row
+			const uint16 width = variant == 0 ? 8 : 5;
+			const uint16 height = variant == 0 ? 8 : 7;
+			for (int mode = 0; mode < 3; mode++) {
+				const QuickTime::DisplayModel display = QuickTime::DisplayModel::forDepth(mode == 0 ? 15 : (mode == 1 ? 24 : 8));
+				const uint8 bitmapType = mode == 0 ? QuickTime::kBitmapRgb555 : (mode == 1 ? QuickTime::kBitmapRgb888 : QuickTime::kBitmapIndex8);
+				QuickTime::FrameConverter converter(display, engine.version);
+				CodecSequence sequence(engine, kCodecTagCvid, width, height, 24, QuickTime::kOutputBitmap, 4, bitmapType);
+				TS_ASSERT_EQUALS((int)sequence.capabilities.outputType, (int)QuickTime::kOutputBitmap);
+
+				Graphics::Surface destination;
+				destination.create(width + sequence.capabilities.extendWidth, height + sequence.capabilities.extendHeight, display.frameFormat());
+				for (int round = 0; round < 600; round++) {
+					Common::Array<byte> sample = round % 3 == 0 ? delta : key;
+					damage(source, sample);
+					const QuickTime::ComponentResult result = sequence.decode(sample, &destination, &converter);
+					const Common::String what = Common::String::format("size %dx%d, display %d, round %d", width, height, mode, round);
+					TSM_ASSERT(what.c_str(), result == QuickTime::kNoErr || result == QuickTime::kCodecInvalidMedia);
+				}
+
+				destination.free();
+			}
 		}
 	}
 

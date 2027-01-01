@@ -184,7 +184,8 @@ void RpzaQt::markBlended(int64 out, uint32 column, uint32 row, uint32 value) {
 }
 
 void RpzaQt::putBlock(int64 out, const uint16 pixels[16], const uint32 *blended, bool bottomUp) {
-	// the four colour blocks are written bottom up: the order matters where the rows of a block overlap
+	// the four colour blocks are written bottom up: the order matters where the rows of a block
+	// overlap
 	for (int i = 0; i < 4; i++) {
 		const int r = bottomUp ? 3 - i : i;
 		for (int c = 0; c < 4; c++) {
@@ -216,7 +217,8 @@ void RpzaQt::adjustDisplay(Graphics::Surface &display, int top, int bottom) {
 	}
 }
 
-// Walks the blocks the way the decoder does and says whether they stay inside the data and the image.
+// Walks the blocks the way the decoder does and says whether they stay inside the data and the
+// image.
 bool RpzaQt::isSafe(const Sample &sample) const {
 	const uint32 blocksPerRow = ((uint32)_width + 3u) >> 2;
 	const uint32 blockRows = ((uint32)_height + 3u) >> 2;
@@ -263,7 +265,8 @@ bool RpzaQt::isSafe(const Sample &sample) const {
 				if (pos + 5 + 4 * (uint32)run > sample.size || pastTheImage)
 					return false;
 
-				// the display of 256 colours indexes its table with the colour: it has to be below 0x8000
+				// the display of 256 colours indexes its table with the colour: it has to be below
+				// 0x8000
 				if (_indexedDisplay && (sample.data[pos + 1] & 0x80u))
 					return false;
 
@@ -284,6 +287,10 @@ void RpzaQt::decode(const Sample &sample, bool runDefect) {
 	const uint32 blocksPerRow = ((uint32)_width + 3u) >> 2;
 	const uint32 blockRows = ((uint32)_height + 3u) >> 2;
 	const bool rowOverrun = (_width & 3u) != 0;
+	// The writers of a display of 256 colours take a colour word of a block or a fill without its
+	// top bit (the colours of a four colour run are refused when they have it); the other outputs
+	// keep the word
+	const uint16 wordMask = _indexedDisplay ? 0x7FFF : 0xFFFF;
 	uint32 cursor = 0;
 	int64 blockRowStart = 0;
 	byte heads[4][4];
@@ -295,7 +302,8 @@ void RpzaQt::decode(const Sample &sample, bool runDefect) {
 		do {
 			const byte opcode = sample.at(cursor);
 			if ((opcode >> 5) < 4) {
-				// one block: the last block of a row may reach into the rows below, whose first pixels are put back
+				// one block: the last block of a row may reach into the rows below, whose first
+				// pixels are put back
 				if (blocksLeft <= 1 && rowOverrun)
 					saveHeads(blockRowStart, heads);
 
@@ -317,7 +325,7 @@ void RpzaQt::decode(const Sample &sample, bool runDefect) {
 					cursor += 8;
 				} else {
 					for (uint i = 0; i < 16; i++)
-						pixels[i] = sample.word(cursor + 2 * i);
+						pixels[i] = sample.word(cursor + 2 * i) & wordMask;
 
 					putBlock(out, pixels, nullptr, false);
 					cursor += 32;
@@ -339,7 +347,7 @@ void RpzaQt::decode(const Sample &sample, bool runDefect) {
 				advance = run;
 				break;
 			case 5: // one colour
-				fill(out, sample.word(cursor + 1), run);
+				fill(out, sample.word(cursor + 1) & wordMask, run);
 				cursor += 3;
 				advance = run;
 				break;

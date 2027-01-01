@@ -212,10 +212,11 @@ struct CorpusPpm {
 /**
  * The red, green and blue bytes of a display bitmap.
  *
- * For some of the modules the tool of the original dumps displays of 8, 15, 16 and 24 bits from a buffer laid out in
- * segments of 64 KB that hold a whole number of groups of @p lineGroup rows, with rows of an even number of bytes.
- * When @p lineGroup is not 0, the rows are read from the flat bitmap the way the tool reads them, which skips the unused
- * end of every segment. Pixels that fall beyond the bitmap are marked as not valid.
+ * For some of the modules the tool of the original dumps displays of 8, 15, 16 and 24 bits from a
+ * buffer laid out in segments of 64 KB that hold a whole number of groups of @p lineGroup rows,
+ * with rows of an even number of bytes. When @p lineGroup is not 0, the rows are read from the flat
+ * bitmap the way the tool reads them, which skips the unused end of every segment. Pixels that fall
+ * beyond the bitmap are marked as not valid.
  */
 void readDisplay(const Graphics::Surface &bitmap, const byte *palette, uint lineGroup, Common::Array<byte> &rgb, Common::Array<byte> &valid) {
 	const int width = bitmap.w;
@@ -351,7 +352,8 @@ public:
 				}
 			}
 
-			// the last two fields are optional: the matrix scale (1, 2 or 4 for half size) and the display depth (15, 24 or 32)
+			// the last two fields are optional: the matrix scale (1, 2 or 4 for half size) and the
+			// display depth (15, 24 or 32)
 			if (fields.size() >= 5) {
 				const int scale = fields.size() > 5 ? atoi(fields[5].c_str()) : 1;
 				const int depth = fields.size() > 6 ? atoi(fields[6].c_str()) : 32;
@@ -362,10 +364,11 @@ public:
 	}
 
 	/**
-	 * Decodes the frames of corpus movies through the adapter, as raw output in the native format, and through the stock
-	 * decoder of ScummVM, and counts the frames that are identical. The stock decoders are expected to agree where the
-	 * movie has no content they draw differently from the module; the other counts are only reported. QUICKTIME_TEST_MOVIES
-	 * names the folder of the corpus; without the variable the test does nothing.
+	 * Decodes the frames of corpus movies through the adapter, as raw output in the native format,
+	 * and through the stock decoder of ScummVM, and counts the frames that are identical. The stock
+	 * decoders are expected to agree where the movie has no content they draw differently from the
+	 * module; the other counts are only reported. QUICKTIME_TEST_MOVIES names the folder of the
+	 * corpus; without the variable the test does nothing.
 	 */
 	void test_frames_against_the_stock_decoders() {
 		using namespace QuickTime;
@@ -483,7 +486,8 @@ public:
 private:
 	NullGraphicsManager *_graphics;
 
-	// What the engine keeps for a sample description: the codec that won the negotiation and the buffer it writes to.
+	// What the engine keeps for a sample description: the codec that won the negotiation and the
+	// buffer it writes to.
 	struct Instance {
 		QuickTime::DecompressorChoice choice;
 		Graphics::Surface raw;
@@ -512,7 +516,8 @@ private:
 		QuickTimeLegacy::ComponentManager manager(version);
 		TS_ASSERT_EQUALS(registerBuiltinCodecs(manager, version), 5u);
 
-		// the bitmap type that the display of the original reports: the 16-bit releases fall back to a bitmap that no codec writes at 32 bits
+		// the bitmap type that the display of the original reports: the 16-bit releases fall back
+		// to a bitmap that no codec writes at 32 bits
 		uint8 bitmapType = kBitmapDib;
 		if (depth == 8)
 			bitmapType = kBitmapIndex8;
@@ -561,6 +566,7 @@ private:
 			query.sourceRect = Common::Rect(descWidth, descHeight);
 			query.destRect = Common::Rect(width, height);
 			query.matrix = scale == 1 ? nullptr : &matrix;
+			query.dither = converter.ditherTable();
 
 			if (!instance.ready) {
 				TS_ASSERT_EQUALS(findBestDecompressor(manager, version, description->getCodecTag(), bitmapType, query, instance.choice), kNoErr);
@@ -636,8 +642,8 @@ private:
 				continue;
 			}
 
-			// the original lays displays of more than 64 KB out in segments for some of the modules: a frame is also
-			// accepted when it is the clean frame read that way
+			// the original lays displays of more than 64 KB out in segments for some of the
+			// modules: a frame is also accepted when it is the clean frame read that way
 			uint differing = 0, level = 0;
 			bool segmentedLayout = false;
 			static const uint kLineGroups[] = {0, 1, 2, 4, 8};

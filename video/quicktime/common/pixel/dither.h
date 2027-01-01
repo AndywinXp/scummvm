@@ -56,6 +56,24 @@ public:
 	void build(const byte *palette, uint colorCount, Version version);
 
 	byte lookup(uint phase, uint16 rgb554) const { return _data[phase * kCells + rgb554]; }
+
+	/**
+	 * Look up the entry that the original finds for a 16 bit word.
+	 *
+	 * The converters of the original index the table with the word shifted down
+	 * by one bit and never take the top bit of the word away, so a word that has
+	 * it set reaches into the table of the next phase. The table of the last
+	 * phase reaches past its end: what the original reads there belongs to
+	 * whatever the allocator placed after the table, and is taken as 0 here.
+	 *
+	 * @param phase  The phase of the pixel, 0 to 3.
+	 * @param key    The word shifted down by one bit, 0 to 0x7FFF.
+	 */
+	byte lookupWordKey(uint phase, uint key) const {
+		const uint index = phase * kCells + key;
+		return index < kPhases * kCells ? _data[index] : 0;
+	}
+
 	const byte *data() const { return _data; }
 
 	/**

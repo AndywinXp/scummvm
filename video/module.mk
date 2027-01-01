@@ -22,6 +22,7 @@ MODULE_OBJS := \
 # The QuickTime runtime
 MODULE_OBJS += \
 	quicktime/codecs/adapter.o \
+	quicktime/codecs/cinepak_half.o \
 	quicktime/codecs/cinepak_qt.o \
 	quicktime/codecs/decompressor.o \
 	quicktime/codecs/flic_qt.o \

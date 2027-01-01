@@ -1206,15 +1206,18 @@ public:
 			TS_ASSERT_EQUALS(doubled.pixel(0, 16), 0xC8C8C8u);
 			TS_ASSERT_EQUALS(doubled.pixel(31, 23), 0xC8C8C8u);
 
-			// half the size: the decompressor of 2.12 writes it, the others leave it to the display
-			Rig halved(releases()[v], 32, cinepakMovie(), Common::Rect(8, 6));
-			halved.useBuiltinCodecs();
-			halved.at(40);
-			TS_ASSERT_EQUALS(halved.host.reported.size(), 0u);
-			TS_ASSERT_EQUALS(halved.pixel(0, 0), 0x646464u);
-			TS_ASSERT_EQUALS(halved.pixel(7, 3), 0x646464u);
-			TS_ASSERT_EQUALS(halved.pixel(0, 4), 0xC8C8C8u);
-			TS_ASSERT_EQUALS(halved.pixel(7, 5), 0xC8C8C8u);
+			// half the size: the decompressor of 2.12 writes it, the others leave it to the display; a display of 24 bits
+			// has a writer in 2.12, a display of 32 bits has none
+			for (uint depth = 24; depth <= 32; depth += 8) {
+				Rig halved(releases()[v], depth, cinepakMovie(), Common::Rect(8, 6));
+				halved.useBuiltinCodecs();
+				halved.at(40);
+				TS_ASSERT_EQUALS(halved.host.reported.size(), 0u);
+				TS_ASSERT_EQUALS(halved.pixel(0, 0), 0x646464u);
+				TS_ASSERT_EQUALS(halved.pixel(7, 3), 0x646464u);
+				TS_ASSERT_EQUALS(halved.pixel(0, 4), 0xC8C8C8u);
+				TS_ASSERT_EQUALS(halved.pixel(7, 5), 0xC8C8C8u);
+			}
 		}
 	}
 
