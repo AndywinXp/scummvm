@@ -22,10 +22,13 @@
 #ifndef VIDEO_QUICKTIME_MODERN_VR_SUPPORT_H
 #define VIDEO_QUICKTIME_MODERN_VR_SUPPORT_H
 
+#include "common/array.h"
 #include "common/ptr.h"
 #include "common/rect.h"
 #include "graphics/pixelformat.h"
 
+#include "video/quicktime/common/matrix.h"
+#include "video/quicktime/common/region.h"
 #include "video/quicktime/display.h"
 #include "video/quicktime/modern/movie_controller.h"
 #include "video/quicktime/vr/host_cursor.h"
@@ -46,9 +49,17 @@ class VrTileDecoder;
  * tiles of its images with the codecs of the engine. The handler of the track
  * of a panorama draws the picture of the view into the picture of the movie. An
  * object has no picture of its own: its view is a frame of a video track, and
- * the support moves the movie to the time of that frame and the track to the
- * matrix that zooms it. The movie also goes to the time of the node that the
- * view enters, so that the tracks of the node are the ones that show.
+ * the support moves the movie to the time of that frame and, when the view is
+ * zoomed, the track to the matrix and the clip that zoom it. A view that shows
+ * the track as it is leaves the matrix and the clip that the file gave the
+ * track. The movie also goes to the time of the node that the view enters, so
+ * that the tracks of the node are the ones that show.
+ *
+ * An object movie that nobody has used as a QuickTime VR movie yet is a movie
+ * of plain tracks, as it is when it is opened without the controller of its
+ * view: its tracks keep the matrix, the clip and the time that the file gave
+ * them. The view takes the tracks over, with attach(), when the host asks for
+ * the player, sends it an event or shows the bar.
  *
  * It is made when the movie has opened its tracks and goes before them.
  */
@@ -83,6 +94,14 @@ public:
 	 * the view starts in.
 	 */
 	void movieAssembled();
+
+	/**
+	 * The host uses the player: an object movie goes to the frame of its view.
+	 */
+	void attach();
+
+	/** Whether the view of an object has taken the tracks of the movie over. */
+	bool attached() const { return _attached; }
 
 	/**
 	 * A point of the picture of the movie in the coordinates of the view.
@@ -131,6 +150,22 @@ private:
 	void cursorChanged(const QuickTimeVr::CursorRef &cursor);
 	void applyObjectFrame(const QuickTimeVr::ObjectFrame &frame);
 
+	/**
+	 * What the file gave an image track, kept to put it back when the view
+	 * stops zooming.
+	 */
+	struct SavedImage {
+		uint32 trackId;
+		QuickTime::Matrix matrix;
+		bool hasClip;
+		QuickTime::Region clip;
+		bool clipApplied;   // The clip of the track is one that the view made.
+
+		SavedImage() : trackId(0), hasClip(false), clipApplied(false) { QuickTime::matrixIdentity(matrix); }
+	};
+
+	SavedImage &savedImage(const ModernTrack &track);
+
 	ModernMovie &_movie;
 	Common::ScopedPtr<VrMovieSource> _source;
 	Common::ScopedPtr<VrTileDecoder> _tiles;
@@ -142,7 +177,8 @@ private:
 	Common::Rect _viewRect;
 	ModernTrack *_viewTrack;
 	int _modifiers;
-	bool _clipApplied;   // The clip of the image track of an object is one that the view made.
+	bool _attached;
+	Common::Array<SavedImage> _savedImages;
 	Common::ScopedPtr<QuickTimeVr::Player> _player;
 };
 

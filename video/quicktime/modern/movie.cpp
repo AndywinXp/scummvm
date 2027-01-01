@@ -29,6 +29,7 @@
 #include "video/quicktime/modern/codec_formats.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/runtime.h"
+#include "video/quicktime/modern/transfer.h"
 #include "video/quicktime/modern/vr_support.h"
 
 namespace QuickTimeModern {
@@ -126,8 +127,7 @@ ComponentResult ModernMovie::assemble() {
 
 	setBackground();
 
-	// A clip that is a plain rectangle is the box that the movie was made for: it takes nothing away
-	_hasClip = !_info->clip.empty() && decodeQuickDrawRegion(_info->clip, _clip) && !_clip.isRect();
+	_hasClip = !_info->clip.empty() && decodeQuickDrawRegion(_info->clip, _clip);
 
 	for (uint i = 0; i < _info->tracks.size(); i++)
 		_tracks.push_back(new ModernTrack(*this, _info->tracks[i], i));
@@ -1005,6 +1005,12 @@ void ModernMovie::buildDisplayRegions(TimeValue movieTime) {
 
 	// From the front to the back: what an opaque track covers is not visible in the tracks behind
 	// it
+	// The clip of the movie is placed by the matrix of the movie, and it limits what the tracks show and the box
+	Region clipPlaced;
+	Region tracksUnion;
+	if (_hasClip)
+		clipPlaced = transformRegion(_clip, _matrix);
+
 	for (int i = count - 1; i >= 0; i--) {
 		ModernTrack *track = _activeTracks[i];
 		track->refreshModifierMatrix();
@@ -1015,6 +1021,32 @@ void ModernMovie::buildDisplayRegions(TimeValue movieTime) {
 		Common::Rect bounds;
 		Region modifier;
 		Region region = track->ownRegion(bounds, track->modifierRegion(movieTime, modifier) ? &modifier : nullptr);
+
+		// A track with nothing to draw has no picture, but its size is part of the box of the movie
+		// and of what the clip of the movie leaves of the tracks
+		if (bounds.isEmpty() && track->matrixDirty() && track->handler()->drawsNothing()) {
+			Common::Rect sizeBounds;
+			Region size = track->sizeRegion(sizeBounds);
+
+			if (!sizeBounds.isEmpty() && !_boxValid && track->enabled() && (_previewState & track->usage())) {
+				Common::Rect natural = sizeBounds;
+				Common::Rect inMovie = sizeBounds;
+				transformRect(track->matrix(), natural);
+				transformRect(track->compositeMatrix(), inMovie);
+				if (movieBounds.isEmpty())
+					movieBounds = inMovie;
+				else
+					movieBounds.extend(inMovie);
+
+				if (naturalBounds.isEmpty())
+					naturalBounds = natural;
+				else
+					naturalBounds.extend(natural);
+			}
+
+			if (!sizeBounds.isEmpty() && !_boxValid && (track->usage() & usage) == usage)
+				tracksUnion.unionWith(transformRegion(size, track->compositeMatrix()));
+		}
 
 		if (!bounds.isEmpty()) {
 			if (!_boxValid && track->enabled() && (_previewState & track->usage())) {
@@ -1034,6 +1066,14 @@ void ModernMovie::buildDisplayRegions(TimeValue movieTime) {
 					naturalBounds.extend(natural);
 			}
 
+			// The clip of the movie cuts the tracks as they are, without what a modifier makes of them,
+			// placed by the matrices of the track and of the movie; a track counts when it has every
+			// usage bit that the movie asks for
+			if (!_boxValid && (track->usage() & usage) == usage) {
+				Common::Rect plainBounds;
+				tracksUnion.unionWith(transformRegion(track->ownRegion(plainBounds, nullptr), track->compositeMatrix()));
+			}
+
 			if (!track->hasPlayableEdit(usage, movieTime)) {
 				region.clear();
 			} else {
@@ -1041,7 +1081,7 @@ void ModernMovie::buildDisplayRegions(TimeValue movieTime) {
 
 				// What the clip of the movie leaves out is not shown
 				if (_hasClip)
-					region.intersectWith(_clip);
+					region.intersectWith(clipPlaced);
 
 				region.subtract(hidden);
 
@@ -1088,6 +1128,17 @@ void ModernMovie::buildDisplayRegions(TimeValue movieTime) {
 	}
 
 	if (!_boxValid) {
+		// What the clip leaves of the tracks limits the box, and the clip as it is limits the natural one
+		if (_hasClip) {
+			Region limit = tracksUnion;
+			limit.intersectWith(clipPlaced);
+			if (!movieBounds.isEmpty())
+				movieBounds.clip(limit.bounds());
+
+			if (!naturalBounds.isEmpty())
+				naturalBounds.clip(_clip.bounds());
+		}
+
 		_movieBox = movieBounds;
 		_naturalBox = naturalBounds;
 		_boxValid = true;
@@ -1375,11 +1426,48 @@ const Graphics::Surface *ModernMovie::render() {
 
 	// The bar is drawn over the rows that the tracks never touch
 	if (_controller && _controller->isVisible())
-		_controller->drawBar(_compositor->surface());
+		drawControllerBar();
 
 	_paletteReported = _compositor->paletteChanged();
 	_compositor->clearDamage();
 	return &_compositor->surface().rawSurface();
+}
+
+void ModernMovie::drawControllerBar() {
+	Graphics::ManagedSurface &surface = _compositor->surface();
+	const DisplayModel &display = _compositor->display();
+	if (!display.isIndexed()) {
+		_controller->drawBar(surface);
+		return;
+	}
+
+	// The bar is drawn in colours and goes to a display of indexes through the table of its colours, as
+	// QuickDraw copies a picture to a device of 256 colours or fewer
+	Graphics::ManagedSurface work(surface.w, surface.h, Graphics::PixelFormat::createFormatRGBA32());
+	const byte *palette = _compositor->palette();
+	Common::Rect areas[2];
+	areas[0] = _controller->barRect().findIntersectingRect(Common::Rect(surface.w, surface.h));
+	if (_standardController && _popupInSurface)
+		areas[1] = _standardController->volumePopupArea().findIntersectingRect(Common::Rect(surface.w, surface.h));
+
+	for (int i = 0; i < 2; i++) {
+		for (int y = areas[i].top; y < areas[i].bottom; y++) {
+			for (int x = areas[i].left; x < areas[i].right; x++) {
+				const byte index = *(const byte *)surface.getBasePtr(x, y);
+				work.setPixel(x, y, work.format.RGBToColor(palette[index * 3], palette[index * 3 + 1], palette[index * 3 + 2]));
+			}
+		}
+	}
+
+	_controller->drawBar(work);
+
+	TransferOptions options;
+	options.path = kPathCopyBits;
+	for (int i = 0; i < 2; i++) {
+		if (!areas[i].isEmpty())
+			transferRect(TransferSource(*work.surfacePtr()), areas[i], TransferTarget(*surface.surfacePtr(), display.depth, palette, display.paletteSize()), areas[i],
+				options, _runtime.version());
+	}
 }
 
 void ModernMovie::settle() {
@@ -1600,7 +1688,35 @@ Common::Rect ModernMovie::controllerRect() const {
 }
 
 bool ModernMovie::popupImage(QuickTime::PopupImage &image) {
-	return _controller && _controller->popupImage(image);
+	if (!_controller || !_controller->popupImage(image))
+		return false;
+
+	// On a display of indexes the slider has the colours that the table of the display makes of it
+	const DisplayModel &display = _compositor->display();
+	const int width = image.rect.width();
+	const int height = image.rect.height();
+	if (!display.isIndexed() || width <= 0 || height <= 0)
+		return true;
+
+	Graphics::ManagedSurface colours(width, height, Graphics::PixelFormat::createFormatRGBA32());
+	memcpy(colours.getBasePtr(0, 0), image.pixels.data(), image.pixels.size() * sizeof(uint32));
+
+	Graphics::ManagedSurface indexes(width, height, Graphics::PixelFormat::createFormatCLUT8());
+	const byte *palette = _compositor->palette();
+	TransferOptions options;
+	options.path = kPathCopyBits;
+	const Common::Rect all(0, 0, width, height);
+	transferRect(TransferSource(*colours.surfacePtr()), all, TransferTarget(*indexes.surfacePtr(), display.depth, palette, display.paletteSize()), all, options,
+		_runtime.version());
+
+	for (int y = 0; y < height; y++) {
+		for (int x = 0; x < width; x++) {
+			const byte index = *(const byte *)indexes.getBasePtr(x, y);
+			image.pixels[y * width + x] = colours.format.RGBToColor(palette[index * 3], palette[index * 3 + 1], palette[index * 3 + 2]);
+		}
+	}
+
+	return true;
 }
 
 void ModernMovie::setPopupInSurface(bool inSurface) {
@@ -1620,6 +1736,9 @@ bool ModernMovie::handleEvent(const Common::Event &event) {
 }
 
 QuickTimeVr::Player *ModernMovie::vr() {
+	if (_vr)
+		_vr->attach();
+
 	return _vr ? _vr->player() : nullptr;
 }
 

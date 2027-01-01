@@ -255,6 +255,7 @@ private:
 	// The task (video_task.cpp)
 	QuickTime::ComponentResult runTask(uint32 flags, QuickTime::TimeValue movieTime, uint32 &result);
 	bool timeOutsideTrack();
+	bool keepsLastPictureReady();
 	bool clockOutsideTrack() override { return _version >= QuickTime::kVersion4_12 && timeOutsideTrack(); }
 	void imagesTakenBack() override;
 	bool pictureChangesByItself() const;

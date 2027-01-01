@@ -306,6 +306,12 @@ public:
 	QuickTime::Region ownRegion(Common::Rect &bounds, const QuickTime::Region *modifier = nullptr) const;
 
 	/**
+	 * The same as ownRegion() for a track whose matrix is dirty too: the area that the size of the
+	 * track takes, which a track that has nothing to draw gives the box of the movie.
+	 */
+	QuickTime::Region sizeRegion(Common::Rect &bounds, const QuickTime::Region *modifier = nullptr) const;
+
+	/**
 	 * Take the matrix that a modifier gave the handler into the matrix of the display when it
 	 * changed since the last time.
 	 */

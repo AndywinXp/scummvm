@@ -433,6 +433,12 @@ public:
 	virtual bool drawsOver() const { return false; }
 
 	/**
+	 * Whether the track has nothing to draw. Its size is part of the box of the movie, but it
+	 * takes no part in what is shown: it hides no track and it is not drawn.
+	 */
+	virtual bool drawsNothing() const { return false; }
+
+	/**
 	 * The movie time of the next change the handler wants a task for, -1 when
 	 * it wants none besides the edit boundaries.
 	 */

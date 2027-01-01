@@ -574,7 +574,15 @@ void ModernTrack::evaluate(TrackEvaluation &evaluation) {
 
 Region ModernTrack::ownRegion(Common::Rect &bounds, const Region *modifier) const {
 	bounds = Common::Rect();
-	if (!_info.width || !_info.height || _matrixDirty)
+	if (_matrixDirty)
+		return Region();
+
+	return sizeRegion(bounds, modifier);
+}
+
+Region ModernTrack::sizeRegion(Common::Rect &bounds, const Region *modifier) const {
+	bounds = Common::Rect();
+	if (!_info.width || !_info.height)
 		return Region();
 
 	Common::Rect rect(0, 0, fixRound(_info.width), fixRound(_info.height));

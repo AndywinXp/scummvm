@@ -551,6 +551,7 @@ private:
 	Common::Rect pictureBox(const Common::Rect &movieBox) const;
 	void handleActivationChanges();
 	void updateCompositor(const Common::Rect &newBox);
+	void drawControllerBar();
 	void settle();
 	void eraseRegion(const QuickTime::Region &area, bool quickDraw = true);
 	void setBackground();

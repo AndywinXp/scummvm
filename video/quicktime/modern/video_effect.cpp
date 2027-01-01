@@ -29,7 +29,23 @@ namespace QuickTimeModern {
 
 using namespace QuickTime;
 
+// From 5.0.2, the track that gives its pictures to an effect and plays backwards keeps its last
+// picture ready while the clock is still beyond its end, closer to it than the look-ahead of the
+// queue: the pictures are taken at the last time of the track
+bool VideoMediaHandler::keepsLastPictureReady() {
+	if (_version < kVersion5_02 || rate() >= 0 || (activeStart() >= 0 && !timeOutsideTrack()))
+		return false;
+
+	TimeRecord unpinned;
+	host().timeBase().status(&unpinned);
+	const int32 time = (int32)convertTimeScale(unpinned.value, unpinned.scale, host().movieTimeScale());
+	return (uint32)host().edits().duration() > (uint32)time - (uint32)_queueLead;
+}
+
 int32 VideoMediaHandler::FrameSource::frameAtMovieTime(TimeValue movieTime) const {
+	if (_handler.keepsLastPictureReady())
+		movieTime = _handler.host().edits().duration() - 1;
+
 	const TimeValue mediaTime = _handler.host().movieToMediaTime(movieTime);
 	if (mediaTime < 0)
 		return -1;

@@ -46,6 +46,8 @@ VrController::VrController(VrSupport &support) : _support(support), _visible(fal
 
 void VrController::setVisible(bool visible) {
 	_visible = visible;
+	if (visible)
+		_support.attach();
 
 	if (visible && !_keysSwitchedOn) {
 		_keysSwitchedOn = true;
@@ -175,6 +177,7 @@ void VrController::checkPopup() {
 
 bool VrController::handleEvent(const Common::Event &event) {
 	Common::Event mapped = event;
+	_support.attach();
 
 	// The slider that is drawn into the picture is kept inside it
 	const Common::Rect bar = barRect();
@@ -201,7 +204,7 @@ bool VrController::handleEvent(const Common::Event &event) {
 }
 
 void VrController::idle() {
-	if (_support.movie().settling())
+	if (_support.movie().settling() || !_support.attached())
 		return;
 
 	_support.player()->idle();

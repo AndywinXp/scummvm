@@ -47,7 +47,10 @@ public:
 	void enteringNode(uint32 nodeId) override { _support.nodeEntered(); }
 	void viewChanged() override { _support.viewChanged(); }
 	void cursorChanged(const QuickTimeVr::CursorRef &cursor) override { _support.cursorChanged(cursor); }
-	void showObjectFrame(const QuickTimeVr::ObjectFrame &frame) override { _support.applyObjectFrame(frame); }
+	void showObjectFrame(const QuickTimeVr::ObjectFrame &frame) override {
+		if (_support._attached)
+			_support.applyObjectFrame(frame);
+	}
 	bool hasSound() const override { return _support.hasSound(); }
 	int volume() const override { return _support._movie.volume(); }
 	void setVolume(int volume) override { _support._movie.setVolume((int16)volume); }
@@ -56,7 +59,7 @@ private:
 	VrSupport &_support;
 };
 
-VrSupport::VrSupport(ModernMovie &movie) : _movie(movie), _viewTrack(nullptr), _modifiers(0), _clipApplied(false) {
+VrSupport::VrSupport(ModernMovie &movie) : _movie(movie), _viewTrack(nullptr), _modifiers(0), _attached(false) {
 }
 
 VrSupport::~VrSupport() {
@@ -208,6 +211,19 @@ void VrSupport::movieAssembled() {
 	nodeEntered();
 }
 
+void VrSupport::attach() {
+	if (_attached)
+		return;
+
+	_attached = true;
+	if (!_player)
+		return;
+
+	QuickTimeVr::ObjectFrame frame;
+	if (_player->objectFrame(frame))
+		applyObjectFrame(frame);
+}
+
 // The movie goes to the time at which the node starts, or for an object to the time of its frame,
 // so that the tracks that the node is made of are the ones that show
 void VrSupport::nodeEntered() {
@@ -218,9 +234,12 @@ void VrSupport::nodeEntered() {
 	if (!node)
 		return;
 
+	// The frames of an object are shown by its view, which takes the tracks over when it is used
 	QuickTimeVr::ObjectFrame frame;
 	if (_player->objectFrame(frame)) {
-		applyObjectFrame(frame);
+		if (_attached)
+			applyObjectFrame(frame);
+
 		return;
 	}
 
@@ -238,7 +257,9 @@ void VrSupport::viewChanged() {
 
 	QuickTimeVr::ObjectFrame frame;
 	if (_player->objectFrame(frame)) {
-		applyObjectFrame(frame);
+		if (_attached)
+			applyObjectFrame(frame);
+
 		return;
 	}
 
@@ -248,8 +269,28 @@ void VrSupport::viewChanged() {
 		_movie.updateMovie();
 }
 
-// The picture of an object is the frame of the image track at the time of the view, zoomed by the
-// matrix and cut by the clip that the view asks for
+// What the file gave an image track is kept the first time the view touches it
+VrSupport::SavedImage &VrSupport::savedImage(const ModernTrack &track) {
+	for (uint i = 0; i < _savedImages.size(); i++) {
+		if (_savedImages[i].trackId == track.id())
+			return _savedImages[i];
+	}
+
+	SavedImage saved;
+	saved.trackId = track.id();
+	saved.matrix = track.matrix();
+	saved.hasClip = track.clip() != nullptr;
+	if (saved.hasClip)
+		saved.clip = *track.clip();
+
+	_savedImages.push_back(saved);
+	return _savedImages.back();
+}
+
+// The picture of an object is the frame of the image track at the time of the view. A view that is
+// zoomed gives the track the matrix and the clip that it asks for; a view that shows the track as
+// it is leaves the matrix and the clip of the file (a track that the file moved or scaled stays
+// where the file put it).
 void VrSupport::applyObjectFrame(const QuickTimeVr::ObjectFrame &frame) {
 	if (!_player)
 		return;
@@ -258,19 +299,24 @@ void VrSupport::applyObjectFrame(const QuickTimeVr::ObjectFrame &frame) {
 	ModernTrack *image = node ? _movie.trackById(node->object.imageTrackId) : nullptr;
 
 	if (image) {
-		if (!matrixEqual(image->matrix(), frame.matrix))
-			image->setMatrix(frame.matrix);
-
+		SavedImage &saved = savedImage(*image);
 		const Common::Rect whole(0, 0, fix2Long(image->width()), fix2Long(image->height()));
-		if (!frame.clip.isEmpty() && frame.clip != whole) {
+		const bool clipped = !frame.clip.isEmpty() && frame.clip != whole;
+		const bool zoomed = clipped || matrixType(frame.matrix) != kMatrixIdentity;
+		const Matrix &wanted = zoomed ? frame.matrix : saved.matrix;
+
+		if (!matrixEqual(image->matrix(), wanted))
+			image->setMatrix(wanted);
+
+		if (clipped) {
 			const Region region(frame.clip);
 			if (!image->clip() || *image->clip() != region)
 				image->setClip(&region);
 
-			_clipApplied = true;
-		} else if (_clipApplied) {
-			image->setClip(nullptr);
-			_clipApplied = false;
+			saved.clipApplied = true;
+		} else if (saved.clipApplied) {
+			image->setClip(saved.hasClip ? &saved.clip : nullptr);
+			saved.clipApplied = false;
 		}
 	}
 

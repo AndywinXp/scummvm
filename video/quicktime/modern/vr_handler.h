@@ -43,7 +43,9 @@ static const QuickTime::OSType kVrPanorama1MediaType = MKTAG('S', 'T', 'p', 'n')
  * The handler of a track that has nothing to draw: the world of a QuickTime VR
  * movie ('qtvr') and the nodes of its objects ('obje'). The tracks hold the
  * data of the nodes, which the player reads itself; the track is there so that
- * the movie has a place in its time for every node.
+ * the movie has a place in its time for every node. Like any track of the size
+ * of the view it is part of the box of the movie, but nothing is drawn into it
+ * and it hides none of the tracks behind it.
  */
 class VrShellHandler : public GenericMediaHandler {
 public:
@@ -51,6 +53,7 @@ public:
 
 	QuickTime::OSType mediaType() const override { return _mediaType; }
 	QuickTime::ComponentResult initialize(MediaHost &host, const MediaInit &init) override;
+	bool drawsNothing() const override { return true; }
 
 protected:
 	QuickTime::ComponentResult idle(QuickTime::TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) override;

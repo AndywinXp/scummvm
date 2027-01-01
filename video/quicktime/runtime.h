@@ -263,6 +263,10 @@ public:
 	 * calls setActive(true), passes the mouse and the keys to handleEvent(),
 	 * calls task() at every pass of its loop and takes the picture with render().
 	 * The keys work once the controller has been shown.
+	 *
+	 * An object movie shows the tracks as the file gives them until the host asks
+	 * for the player, sends it an event or shows the controller: from then on its
+	 * view moves the movie to the frame of the view.
 	 */
 	virtual QuickTimeVr::Player *vr() { return nullptr; }
 };

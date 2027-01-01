@@ -60,9 +60,9 @@ ComponentResult VrShellHandler::initialize(MediaHost &host, const MediaInit &ini
 	if (error != kNoErr)
 		return error;
 
-	// The track has the size of the view but no picture: its area is not part of the box of the
-	// movie and does not hide the tracks behind it, which is how the movie treats a track that is
-	// not drawn where its size says
+	// The track has the size of the view but no picture: its area does not hide the tracks behind
+	// it, which is how the movie treats a track that is not drawn where its size says; the movie
+	// counts its size for the box through drawsNothing()
 	host.setMatrixDirty(true);
 	return kNoErr;
 }
