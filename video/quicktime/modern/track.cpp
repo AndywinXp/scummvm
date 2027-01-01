@@ -30,6 +30,7 @@
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/runtime.h"
+#include "video/quicktime/modern/transfer.h"
 
 namespace QuickTimeModern {
 
@@ -163,6 +164,13 @@ Region transformRegion(const Region &source, const Matrix &matrix) {
 	transformRect(matrix, target);
 	if (target.isEmpty() || !target.isValidRect())
 		return Region();
+
+	// The original makes the region of a turned rectangle from the lines between its four rounded corners
+	if (source.isRect() && isRotating(matrix)) {
+		Region outline;
+		outlineRegion(matrix, source.bounds(), outline);
+		return outline;
+	}
 
 	if (isRotating(matrix) || !source.isRect())
 		return mapBack(source, target, matrix);

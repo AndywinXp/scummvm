@@ -553,14 +553,14 @@ void SpriteWorld::compose(const Matrix &matrix, const Region *clip, const Graphi
 	if (!cells.empty()) {
 		if (matrixType(matrix) <= kMatrixTranslate) {
 			for (uint i = 0; i < cells.size(); i++)
-				_compositor.draw(*_picture, cells[i], matrix, clip, nullptr, mode, destination);
+				_compositor.drawImage(*_picture, cells[i], matrix, clip, nullptr, mode, destination);
 		} else {
 			// A matrix that scales or turns draws the cells together, so that the cells do not show
 			Common::Rect all = cells[0];
 			for (uint i = 1; i < cells.size(); i++)
 				all.extend(cells[i]);
 
-			_compositor.draw(*_picture, all, matrix, clip, nullptr, mode, destination);
+			_compositor.drawImage(*_picture, all, matrix, clip, nullptr, mode, destination);
 		}
 	}
 

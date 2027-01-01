@@ -569,7 +569,11 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 	}
 
 	const Common::Rect wanted = wantedRect();
-	if (isSimpleMatrix(_matrix)) {
+
+	// A scale that lands whole in the destination goes through the warp with the matrix as it is, where a matrix made again from the two
+	// rectangles is a step off at some sizes; a picture that the destination cuts is drawn through the rectangles
+	const Common::Rect surface(_destination.surface->w, _destination.surface->h);
+	if (isSimpleMatrix(_matrix) && (matrixType(_matrix) <= kMatrixTranslate || !surface.contains(dispatchRect()))) {
 		const Common::Rect target2 = dispatchRect();
 		transferRect(source, wanted, target, target2, options, _manager.version());
 		outcome.changed = target2;

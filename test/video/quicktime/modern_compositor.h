@@ -26,6 +26,7 @@
 #include "video/quicktime/display.h"
 #include "video/quicktime/modern/compositor.h"
 #include "video/quicktime/modern/indexed_tables.h"
+#include "video/quicktime/modern/transfer.h"
 
 class QuickTimeModernCompositorTestSuite : public CxxTest::TestSuite {
 	static const uint32 kWhite = 0xFFFFFFFFu;
@@ -384,6 +385,57 @@ public:
 		TS_ASSERT_EQUALS(gray(out, 1, 0), 100u);
 		TS_ASSERT_EQUALS(gray(out, 2, 0), 0u);
 		TS_ASSERT_EQUALS(gray(out, 0, 1), 240u);
+	}
+
+	// The rows that the original covers when it draws a rectangle through a matrix that turns or skews it: the row, the first pixel and the end of its pixels
+	struct CoveredRow {
+		int row;
+		int left;
+		int right;
+	};
+
+	static void checkOutline(const QuickTime::Matrix &matrix, int width, int height, const CoveredRow *rows, uint count) {
+		QuickTime::Region region;
+		QuickTimeModern::outlineRegion(matrix, Common::Rect(width, height), region);
+		const Common::Rect bounds = region.bounds();
+		TS_ASSERT_EQUALS(bounds.top, rows[0].row);
+		TS_ASSERT_EQUALS(bounds.bottom, rows[count - 1].row + 1);
+
+		for (uint i = 0; i < count; i++) {
+			for (int x = bounds.left - 1; x <= bounds.right; x++)
+				TS_ASSERT_EQUALS(region.contains(x, rows[i].row), x >= rows[i].left && x < rows[i].right);
+		}
+	}
+
+	static QuickTime::Matrix turnedMatrix(double a, double b, double c, double d, double tx, double ty) {
+		QuickTime::Matrix matrix;
+		QuickTime::matrixIdentity(matrix);
+		const double values[6] = {a, b, c, d, tx, ty};
+		QuickTime::Fixed *fields[6] = {&matrix.m[0][0], &matrix.m[0][1], &matrix.m[1][0], &matrix.m[1][1], &matrix.m[2][0], &matrix.m[2][1]};
+		for (int i = 0; i < 6; i++)
+			*fields[i] = (QuickTime::Fixed)(values[i] >= 0 ? values[i] * 65536.0 + 0.5 : values[i] * 65536.0 - 0.5);
+
+		return matrix;
+	}
+
+	void test_a_rectangle_turned_by_45_degrees_covers_the_rows_that_the_outline_of_its_corners_makes() {
+		static const CoveredRow centred[] = {{4, 7, 8}, {5, 6, 9}, {6, 5, 10}, {7, 4, 11}, {8, 4, 11}, {9, 5, 10}, {10, 6, 9}, {11, 7, 8}};
+		checkOutline(turnedMatrix(0.70710678, 0.70710678, -0.70710678, 0.70710678, 6.5355, 4.0), 6, 5, centred, ARRAYSIZE(centred));
+
+		// a corner of the outline that is on the half of a pixel is rounded up, a side that is steeper than a pixel for a row starts a pixel on
+		static const CoveredRow steep[] = {{2, 8, 9}, {3, 7, 10}, {4, 6, 11}, {5, 5, 12}, {6, 4, 13}, {7, 5, 13}, {8, 6, 13}, {9, 7, 12}, {10, 8, 11},
+			{11, 9, 10}};
+		checkOutline(turnedMatrix(0.70710678, 0.70710678, -0.70710678, 0.70710678, 7.5, 2.0), 8, 6, steep, ARRAYSIZE(steep));
+	}
+
+	void test_a_rectangle_turned_by_30_degrees_covers_the_rows_that_the_outline_of_its_corners_makes() {
+		static const CoveredRow rows[] = {{3, 5, 6}, {4, 4, 7}, {5, 4, 9}, {6, 3, 11}, {7, 4, 12}, {8, 6, 13}, {9, 8, 12}, {10, 10, 11}};
+		checkOutline(turnedMatrix(0.8660254, 0.5, -0.5, 0.8660254, 5.125, 3.25), 9, 4, rows, ARRAYSIZE(rows));
+	}
+
+	void test_a_skewed_rectangle_covers_the_rows_that_the_outline_of_its_corners_makes() {
+		static const CoveredRow rows[] = {{3, 3, 11}, {4, 4, 12}, {5, 4, 12}, {6, 4, 12}, {7, 5, 13}, {8, 5, 13}};
+		checkOutline(turnedMatrix(1, 0, 0.3, 1, 3.125, 3.0), 8, 6, rows, ARRAYSIZE(rows));
 	}
 
 	void test_an_indexed_display_starts_with_the_default_colour_table_of_its_depth() {

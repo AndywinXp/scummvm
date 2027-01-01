@@ -907,9 +907,11 @@ class QuickTimeModernCompositorKernelsTestSuite : public CxxTest::TestSuite {
 		TS_ASSERT_EQUALS(failures, 0);
 	}
 
-	// What the kernels do not reproduce yet, by cause: the pictures that are turned or skewed (the part of a row that the original covers is not the one of
-	// the polygon of the corners), and the pictures drawn to 16 bits with a transfer that scales them (the dither of a scaled copy and the smooth enlargement
-	// of the converters for that depth). The numbers are the cases of each release that differ; a case that becomes equal makes the number wrong.
+	// What the kernels do not reproduce yet, by cause: the pictures that are turned or skewed and drawn to 16 bits with the dither (the rows that they
+	// cover are the original's, the dither pattern of a picture that goes through a matrix is not), and the pictures drawn to 16 bits at twice their size:
+	// the enlargement of a picture of 24 bits with a start between two pixels, and for the later releases the one of a picture of 32 bits, which the
+	// converters write with the pixel after the end of a row, a bit that spills into the next pixel and a pair that moves when the row starts in the middle
+	// of one. The numbers are the cases of each release that differ; a case that becomes equal makes the number wrong.
 	static bool isTurned(const QuickTimeModernCompositorKernelsTest::ScaledCase &c) { return c.kind == 16 || c.kind == 17 || c.kind == 18; }
 
 	static void runScaled(QuickTime::Version version, const char *release, const char *file, uint knownTurned, uint knownSixteen) {
@@ -944,10 +946,21 @@ class QuickTimeModernCompositorKernelsTestSuite : public CxxTest::TestSuite {
 			const bool list = getenv("QUICKTIME_MCOMP_LIST") != nullptr;
 			if (isTurned(c)) {
 				turned++;
+				if (list)
+					report += Common::String::format(" [turned %d: matrix %d, source %d, target %d, mode 0x%x]", i, c.kind, c.source, c.target, c.mode);
 			} else if (c.target == kDst16) {
 				sixteen++;
-				if (list)
-					report += Common::String::format(" [%d:%d,%d,0x%x]", c.kind, c.source, c.target, c.mode);
+				if (list) {
+					// the cases of a group are told once, with how many there are
+					const Common::String group = Common::String::format(" [%d:%d,%d,0x%x", c.kind, c.source, c.target, c.mode);
+					const int at = report.find(group + " x");
+					if (at == -1) {
+						report += group + " x1]";
+					} else {
+						const int digit = at + group.size() + 2;
+						report.setChar((char)(report[digit] + 1), digit);
+					}
+				}
 			} else {
 				unexpected++;
 				report += Common::String::format(" [case %d: matrix %d, source %d, target %d, mode 0x%x]", i, c.kind, c.source, c.target, c.mode);
@@ -972,7 +985,7 @@ public:
 	void test_other_modes_of_3_0() { runModes(QuickTime::kVersion3_0, "3.0", "modes_300.txt"); }
 	void test_other_modes_of_4_12() { runModes(QuickTime::kVersion4_12, "4.1.2", "modes_412.txt"); }
 	void test_other_modes_of_5_02() { runModes(QuickTime::kVersion5_02, "5.02", "modes_502.txt"); }
-	void test_scaled_kernels_of_3_0() { runScaled(QuickTime::kVersion3_0, "3.0", "scaled_300.txt", 112, 87); }
-	void test_scaled_kernels_of_4_12() { runScaled(QuickTime::kVersion4_12, "4.1.2", "scaled_412.txt", 112, 87); }
-	void test_scaled_kernels_of_5_02() { runScaled(QuickTime::kVersion5_02, "5.02", "scaled_502.txt", 112, 87); }
+	void test_scaled_kernels_of_3_0() { runScaled(QuickTime::kVersion3_0, "3.0", "scaled_300.txt", 17, 3); }
+	void test_scaled_kernels_of_4_12() { runScaled(QuickTime::kVersion4_12, "4.1.2", "scaled_412.txt", 17, 21); }
+	void test_scaled_kernels_of_5_02() { runScaled(QuickTime::kVersion5_02, "5.02", "scaled_502.txt", 17, 21); }
 };

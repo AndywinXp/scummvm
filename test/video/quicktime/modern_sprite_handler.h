@@ -566,12 +566,15 @@ public:
 		rig.host.setMatrix(QuickTimeModernSpriteTest::scaling(2, 1));
 		rig.task(0);
 
-		// the red sprite at 10, 10 of 20 by 20 is at 20, 20 and 40 by 40 in the movie
-		TS_ASSERT_EQUALS(rig.pixel(19, 19), (uint32)kBlack);
+		// the red sprite at 10, 10 of 20 by 20 is at 20, 20 and 40 by 40 in the movie; the enlargement to twice the size is smooth at 3.0, so that the
+		// pixel before the corner of the red and the last pixel of the red are halfway between black and red
+		TS_ASSERT_EQUALS(rig.pixel(18, 18), (uint32)kBlack);
+		TS_ASSERT_EQUALS(rig.pixel(19, 19), (uint32)0x7F0000);
 		TS_ASSERT_EQUALS(rig.pixel(20, 20), (uint32)kRed);
 		TS_ASSERT_EQUALS(rig.pixel(35, 35), (uint32)kGreen);
 		TS_ASSERT_EQUALS(rig.pixel(55, 55), (uint32)kRed);
-		TS_ASSERT_EQUALS(rig.pixel(59, 59), (uint32)kRed);
+		TS_ASSERT_EQUALS(rig.pixel(58, 58), (uint32)kRed);
+		TS_ASSERT_EQUALS(rig.pixel(59, 59), (uint32)0x7F0000);
 		TS_ASSERT_EQUALS(rig.pixel(60, 60), (uint32)kBlack);
 	}
 

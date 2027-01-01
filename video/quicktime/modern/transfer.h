@@ -152,6 +152,16 @@ void transferWarp(const TransferSource &source, const Common::Rect &sourceRect, 
 	const TransferOptions &options, QuickTime::Version version);
 
 /**
+ * The pixels that a rectangle covers when a matrix that turns or skews it draws
+ * it: the area inside the outline of its four corners, each rounded to a whole
+ * pixel, as the outline of a rectangle is made into a region. The transfer
+ * kernels draw exactly these pixels through such a matrix.
+ *
+ * @param matrix  From the coordinates of the rectangle to those of the target.
+ */
+void outlineRegion(const QuickTime::Matrix &matrix, const Common::Rect &rect, QuickTime::Region &region);
+
+/**
  * Fill a rectangle of a picture with a colour of the display (the erase of the
  * movie background); the colour is a pixel value of the target.
  */
