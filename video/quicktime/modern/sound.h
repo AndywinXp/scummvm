@@ -266,6 +266,13 @@ public:
 	void setVolume(int16 volume) override;
 	void setBalance(int16 balance) override;
 	void trackEdited() override;
+	void trackReferencesChanged() override;
+
+	/**
+	 * The inputs of a sound track: a scale of the volume, a balance that counts instead of the
+	 * one of the track, and the localization of the sound (which is not made).
+	 */
+	QuickTime::ComponentResult setInputData(int32 inputIndex, const byte *data, uint32 size) override;
 	QuickTime::ComponentResult task(uint32 flags, QuickTime::TimeValue movieTime, uint32 &result) override;
 	bool hasCharacteristic(QuickTime::OSType characteristic) const override { return characteristic == kAudioCharacteristic; }
 	QuickTime::ComponentID offeredClock() const override;
@@ -298,6 +305,7 @@ protected:
 	QuickTime::ComponentResult idle(QuickTime::TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) override;
 
 private:
+	void updateVolume();
 	/**
 	 * A stretch of a chunk that the walk of the edits made and that is not in
 	 * the output yet.
@@ -344,6 +352,9 @@ private:
 	QuickTime::TimeScale _mediaScale;
 	int16 _volume;
 	int16 _balance;
+	int16 _propertyVolume;                 // The scale that a modifier puts on the volume, 8.8.
+	bool _hasLocalizationBalance;          // A modifier gives the balance, which counts in place of the one of the track.
+	int16 _localizationBalance;
 	QuickTime::Fixed _rateAbs;             // The rate of play, without its sign.
 	QuickTime::Fixed _lastRate;            // The last rate that was set, where a rate that is set again is ignored.
 	bool _forward;

@@ -69,6 +69,25 @@ Fixed long2Fix(int32 value);
  */
 int32 mulDiv(int32 value, int32 multiplier, int32 divisor, bool round);
 
+/**
+ * A 64 bit numerator divided by a 32 bit denominator, rounded to the nearest, halves up (the
+ * remainder is not asked for). A quotient that does not fit, or a denominator of 0, gives the
+ * largest or the smallest number according to the signs.
+ */
+int32 divideWide(int64 numerator, int32 denominator);
+
+/**
+ * The square root of an unsigned 64 bit number, rounded to the nearest whole
+ * number.
+ */
+uint32 squareRootWide(uint64 value);
+
+/**
+ * The length of the vector (x, y): the root of the sum of the squares, rounded. A vector along an
+ * axis has the magnitude of the other component, and the values are not checked for overflow.
+ */
+uint32 hypotenuse(int32 x, int32 y);
+
 /** (a * b + 0x8000) >> 16 */
 Fixed mulFixed16(Fixed a, Fixed b);
 

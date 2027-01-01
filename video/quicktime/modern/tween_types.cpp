@@ -584,6 +584,10 @@ private:
 
 } // End of anonymous namespace
 
+void rotateMatrixByDegrees(Matrix &matrix, Fixed degrees) {
+	rotateMatrix(matrix, degrees);
+}
+
 void TweenOutput::set(const void *data, uint32 size) {
 	_bytes.resize(size);
 	if (size)

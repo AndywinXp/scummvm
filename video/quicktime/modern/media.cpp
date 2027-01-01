@@ -338,9 +338,12 @@ TimeValue findNextInterestingMovieTime(const EditMap &edits, const MediaHandler 
 
 GenericMediaHandler::GenericMediaHandler() : _host(nullptr), _active(false), _rate(0), _hints(0), _capabilities(0), _activeStart(-1), _activeEnd(0),
 		_taskTime(-1), _shownSample(-1), _lastTaskTime(-1), _nextInterestingTime(-1), _needsUpdate(false), _endOfMediaNotified(false), _layer(nullptr),
-		_layerSample(-1), _layerIdentity(false) {
+		_layerSample(-1), _layerIdentity(false), _feedsImages(false), _consumerSample(0), _imageSeed(0), _imageWidth(0), _imageHeight(0),
+		_hasModifierGraphics(false), _inputMapLoaded(false), _hasModifierMatrix(false), _modifierGeneration(0), _hasModifierClip(false),
+		_hasModifierBalance(false), _modifierBalance(0) {
 	matrixIdentity(_drawMatrix);
 	matrixIdentity(_composeMatrix);
+	matrixIdentity(_modifierMatrix);
 }
 
 GenericMediaHandler::~GenericMediaHandler() {
@@ -363,8 +366,10 @@ ComponentResult GenericMediaHandler::setActive(bool active) {
 		if (_capabilities & kHandlerHasSpatial)
 			_needsUpdate = true;
 
-		if (_host)
+		if (_host) {
 			refreshActiveSegment();
+			findConsumers();
+		}
 	}
 
 	return kNoErr;
@@ -641,6 +646,10 @@ ComponentResult GenericMediaHandler::forceUpdate(TimeValue mediaTime, TimeValue 
 }
 
 ComponentResult GenericMediaHandler::serviceMedia(TimeValue mediaTime, uint32 flags, int32 sample, uint32 &result) {
+	// A track that gives values to other tracks gives them its samples in place of showing them
+	if (!_consumers.empty() && serveConsumers(mediaTime))
+		return kNoErr;
+
 	updateLayer();
 	if (!_active || (_capabilities & kHandlerNoIdle))
 		return kNoErr;
@@ -658,18 +667,27 @@ ComponentResult GenericMediaHandler::serviceMedia(TimeValue mediaTime, uint32 fl
 		if (!_layer) {
 			error = idle(mediaTime, flags, (_capabilities & kHandlerHasSpatial) ? shared : nullptr, result);
 		} else {
+			bool redrawn = false;
 			if (_layerSample != sample || (_capabilities & kHandlerNoScheduler)) {
 				if (!(flags & kTaskReportOnly))
 					prefillLayer(shared);
 
 				error = idle(mediaTime, flags, _layer, result);
+				redrawn = (result & kResultDrew) != 0;
 			} else {
 				// What the layer shows is still right: only put it into the movie again
 				result = kResultDrew;
 			}
 
 			if (!(result & kResultAgain)) {
-				if (error == kNoErr && ((flags & kTaskForce) || (result & kResultDrew))) {
+				if (error == kNoErr && _feedsImages) {
+					// The pictures go to the sprites that show them; the track is not put into the movie
+					if ((flags & kTaskForce) || (result & kResultDrew)) {
+						feedImage(sampleAt(mediaTime), redrawn);
+						if (!(flags & kTaskReportOnly))
+							_layerSample = (_capabilities & (kHandlerNoScheduler | kHandlerWantsTime)) ? -1 : sample;
+					}
+				} else if (error == kNoErr && ((flags & kTaskForce) || (result & kResultDrew))) {
 					GraphicsMode mode = _host->graphicsMode();
 					if (_layerIdentity && (_capabilities & kHandlerCanTransferMode))
 						mode.mode = kModeDitherCopy;
@@ -725,7 +743,9 @@ void GenericMediaHandler::updateLayer() {
 
 	_drawMatrix = display;
 	_layerIdentity = false;
-	if (!needsOffscreenLayer(facts)) {
+
+	// A track that gives its pictures to the sprites of another draws by itself, whatever it is
+	if (!needsOffscreenLayer(facts) && !(_feedsImages && (_capabilities & kHandlerHasSpatial))) {
 		dropLayer();
 		return;
 	}
@@ -737,7 +757,7 @@ void GenericMediaHandler::updateLayer() {
 	Common::Rect natural = original;
 	transformRect(display, natural);
 	const bool cannotDrawMatrix = facts.matrixIsGeneral && !(_capabilities & kHandlerCanHandleComplexMatrix);
-	_layerIdentity = cannotDrawMatrix || facts.hasMatte;
+	_layerIdentity = cannotDrawMatrix || facts.hasMatte || _feedsImages;
 
 	Matrix drawMatrix;
 	Matrix composeMatrix;

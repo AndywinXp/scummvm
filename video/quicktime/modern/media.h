@@ -25,7 +25,9 @@
 #include "common/array.h"
 #include "common/rect.h"
 
+#include "video/quicktime/common/atom_container.h"
 #include "video/quicktime/common/atoms.h"
+#include "video/quicktime/common/region.h"
 #include "video/quicktime/component.h"
 #include "video/quicktime/modern/capabilities.h"
 #include "video/quicktime/modern/compositor.h"
@@ -89,6 +91,37 @@ enum MediaTaskResult {
  */
 static const QuickTime::OSType kVisualCharacteristic = MKTAG('e', 'y', 'e', 's');
 static const QuickTime::OSType kAudioCharacteristic = MKTAG('e', 'a', 'r', 's');
+
+/**
+ * What an input of a track is for: the type that the input map of the media
+ * gives each input ('\0\0ty' of the input). The generic handler takes the types
+ * that belong to every track, which are these; a handler that has inputs of its
+ * own (the sprite track) takes those before.
+ */
+enum TrackInputType {
+	kInputMatrix = 1,          // A matrix that is put on the matrix of the track.
+	kInputClip = 2,            // A region that the track is cut to.
+	kInputVolume = 3,          // A scale of the volume, 8.8.
+	kInputBalance = 4,         // The balance of the track, 8.8.
+	kInputGraphicsMode = 5,    // A graphics mode and its colour.
+	kInputSoundLocalization = 10, // The settings of the localization of the sound.
+	kInput3dMatrix = 8,        // A 4x4 matrix of a 3D track.
+	kInputCameraData = 9,
+	kInputSpriteMatrix = 6,    // The inputs of the sprites of a sprite track.
+	kInputSpriteGraphicsMode = 7,
+	kInputSpriteImageIndex = 11,
+	kInputSpriteLayer = 12,
+	kInputSpriteVisible = 13
+};
+
+/**
+ * The type of the input of a track whose pictures come from a video track: 'vide'. The value that
+ * the video track gives is a header of three 32 bit numbers (the width and the height of the
+ * picture and a number that changes whenever the size does) and the rows of the picture, each
+ * pixel the four bytes A, R, G and B.
+ */
+static const uint32 kInputImage = MKTAG('v', 'i', 'd', 'e');
+static const uint32 kImageHeaderSize = 12;
 
 /** What a media handler is told when it starts. */
 struct MediaInit {
@@ -174,6 +207,26 @@ public:
 	 * own area does not count in the box of the movie.
 	 */
 	virtual void setMatrixDirty(bool dirty) {}
+
+	/**
+	 * Say that something that the movie works out from its tracks changed (a
+	 * modifier gave the track a matrix or a region, or a mode that makes its
+	 * pictures hide something else): the movie looks at its tracks again at the
+	 * next task.
+	 */
+	virtual void invalidateTracks() {}
+
+	/**
+	 * The graphics mode that a modifier gives the track in place of its own; 0
+	 * takes it back.
+	 */
+	virtual void setModifierGraphicsMode(const GraphicsMode *mode) {}
+
+	/**
+	 * The factor that a modifier puts on the volume of the track, 8.8; 0x100 is
+	 * none. The handler is told the volume again.
+	 */
+	virtual void setVolumeScale(int16 scale) {}
 
 	/**
 	 * The handler of another track of the movie, as GetMediaHandler of the track
@@ -444,6 +497,34 @@ public:
 	virtual QuickTime::ComponentResult setInputData(int32 inputIndex, const byte *data, uint32 size) { return QuickTime::kNoErr; }
 
 	/**
+	 * Whether the handler takes the pictures of a video track as an input (the images of
+	 * the sprites). A video track that such an input names is a source of pictures: the
+	 * movie does not show it by itself.
+	 */
+	virtual bool takesImageInput() const { return false; }
+
+	/**
+	 * The matrix that a modifier gave the track (the matrix of the media): the movie puts
+	 * it before the matrix of the track when it works out where the track is shown.
+	 *
+	 * @param generation  Receives a number that changes whenever the answer does.
+	 * @param matrix      Receives the matrix when there is one.
+	 * @return whether a modifier gives a matrix
+	 */
+	virtual bool modifierMatrix(uint32 &generation, QuickTime::Matrix &matrix) const {
+		generation = 0;
+		return false;
+	}
+
+	/**
+	 * The region that a modifier cuts the track to, in the coordinates of the track;
+	 * the part of the track that the media shows is cut with it.
+	 *
+	 * @return whether a modifier gives a region
+	 */
+	virtual bool modifierClip(QuickTime::Region &region) const { return false; }
+
+	/**
 	 * The clock component that the handler offers to drive the movie
 	 * (MediaGetClock): the sound clock for a track with sound to play. The
 	 * movie takes the offer of the first track that makes one and binds its
@@ -566,6 +647,25 @@ public:
 	QuickTime::ComponentResult forceUpdate(QuickTime::TimeValue mediaTime, QuickTime::TimeValue movieTime) override;
 
 	/**
+	 * Take what a modifier of the track makes. The input map of the media says what the input
+	 * is for: a matrix, a region, a scale of the volume, a balance, a graphics mode or the
+	 * settings of the localization of the sound. A handler that knows other kinds of input
+	 * answers them and gives the rest to this one.
+	 */
+	QuickTime::ComponentResult setInputData(int32 inputIndex, const byte *data, uint32 size) override;
+	bool modifierMatrix(uint32 &generation, QuickTime::Matrix &matrix) const override;
+	bool modifierClip(QuickTime::Region &region) const override;
+
+	/**
+	 * Find the tracks that this one is a modifier of: those that refer to it by a 'ssrc'
+	 * reference with an input in their input map. A track that is a modifier hands its
+	 * samples to them in place of showing them; a video track that gives the images of a
+	 * sprite track hands over its pictures. The inputs of this track that modifiers made
+	 * are taken back.
+	 */
+	void trackReferencesChanged() override;
+
+	/**
 	 * The pictures of the track hide what is below them when isTrackOpaque() says
 	 * so; the handler never composes by itself.
 	 */
@@ -650,6 +750,18 @@ protected:
 	 * @param destination  The layer to draw into, 0 for the surface of the movie.
 	 */
 	virtual void composeLayer(const Layer &layer, const QuickTime::Matrix &matrix, const GraphicsMode &mode, Layer *destination);
+
+	/**
+	 * The kind of an input of the track (a TrackInputType, or a type of its own that a handler
+	 * knows), from the input map of its media; 0 for an input that the map does not have.
+	 */
+	uint32 inputKindOf(int32 input);
+
+	/**
+	 * Whether the samples of the track are values that it gives to the inputs of other tracks.
+	 * A video track gives none: its pictures go to the images of the sprites and to nothing else.
+	 */
+	virtual bool givesSamples() const { return true; }
 
 	/** The capabilities that the handler declared (SetHandlerCapabilities). */
 	uint32 capabilities() const { return _capabilities; }
@@ -758,6 +870,49 @@ private:
 	bool _layerIdentity;             // The layer has the size of the track and is put into the movie through the whole matrix.
 	QuickTime::Matrix _drawMatrix;
 	QuickTime::Matrix _composeMatrix;
+
+	// What the modifiers of the track give it
+	struct InputKind {
+		int32 input;
+		uint32 type;
+	};
+
+	// The tracks that this one gives values to
+	struct Consumer {
+		uint32 trackId;
+		int32 input;
+		uint32 type;
+	};
+
+	Common::Array<Consumer> _consumers;
+	bool _feedsImages;                  // One of them takes the pictures of the track as its images.
+	int32 _consumerSample;              // The sample that the consumers were last given, 0 for none.
+	Common::Array<byte> _consumerBytes;
+	uint32 _imageSeed;
+	int32 _imageWidth;
+	int32 _imageHeight;
+	bool _hasModifierGraphics;
+
+	QuickTime::AtomContainer _inputMap;
+	bool _inputMapLoaded;
+	Common::Array<InputKind> _inputKinds;     // The kind of each input that was used, from the input map.
+	QuickTime::Matrix _modifierMatrix;
+	bool _hasModifierMatrix;
+	uint32 _modifierGeneration;
+	QuickTime::Region _modifierClip;
+	bool _hasModifierClip;
+	bool _hasModifierBalance;
+	int16 _modifierBalance;
+
+	void setModifierMatrixInput(const byte *data);
+	void setModifierClipInput(const byte *data, uint32 size);
+	void setModifierBalanceInput(const byte *data);
+	void setModifierGraphicsModeInput(const byte *data);
+	void findConsumers();
+	bool serveConsumers(QuickTime::TimeValue mediaTime);
+	void feedImage(int32 sample, bool redrawn);
+	void clearImage();
+	static uint32 swapModifierSample(uint32 type, Common::Array<byte> &bytes);
 
 	void calculateNextInterestingTime(QuickTime::TimeValue trackTime);
 	void refreshActiveSegment();

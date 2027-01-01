@@ -57,6 +57,8 @@ void toggleBoundary(Common::Array<int16> &row, int16 value) {
 	row.push_back(value);
 }
 
+} // End of anonymous namespace
+
 // The QuickDraw region of a 'crgn' atom: its size, its bounds and then the rows of the scan line
 // form, each a vertical position and the horizontal positions where the pixels of the row differ
 // from the row above
@@ -109,6 +111,8 @@ bool decodeQuickDrawRegion(const Common::Array<byte> &bytes, Region &region) {
 	region.intersectRect(bounds);
 	return !region.isEmpty();
 }
+
+namespace {
 
 // Whether a matrix turns, skews or flips: the case in which the ICM does not just map a rectangle
 bool isRotating(const Matrix &matrix) {
@@ -249,7 +253,8 @@ ComponentResult ModernMedia::openHandler(QuickTime::ComponentManager &manager, M
 }
 
 ModernTrack::ModernTrack(ModernMovie &movie, const TrackInfo &info, uint index) : _movie(movie), _info(info), _index(index), _usage(info.flags & 0x0F),
-		_layer(info.layer), _volume(info.volume), _balance(info.media.balance), _matrix(info.matrix), _displayMatrix(info.matrix), _media(info.media),
+		_layer(info.layer), _volume(info.volume), _balance(info.media.balance), _matrix(info.matrix), _displayMatrix(info.matrix),
+		_compositeMatrix(info.matrix), _mediaGeneration(0), _hasModifierMode(false), _volumeScale(0x100), _media(info.media),
 		_hasVisible(false), _needsComposite(false), _unusable(false), _active(false), _opaque(true), _usesComposite(false), _matrixDirty(false),
 		_boundsDirty(false), _displayDirty(true), _displayValid(false), _inMix(false), _nextTaskTime(-1) {
 	_graphicsMode.mode = info.media.graphicsMode;
@@ -366,6 +371,34 @@ void ModernTrack::setMatte(Matte *matte) {
 		handler()->graphicsModeChanged();
 }
 
+void ModernTrack::setModifierGraphicsMode(const GraphicsMode *mode) {
+	const bool matte = _matte && !_matte->isEmpty();
+	const bool wasOpaque = isTrackOpaque(graphicsMode(), matte);
+
+	_hasModifierMode = mode != nullptr;
+	if (mode)
+		_modifierMode = *mode;
+
+	// A track that comes to hide what is below it, or stops doing it, changes the display
+	if (isTrackOpaque(graphicsMode(), matte) != wasOpaque)
+		_movie.invalidateEvaluation();
+
+	if (handler())
+		handler()->graphicsModeChanged();
+}
+
+void ModernTrack::setVolumeScale(int16 scale) {
+	if (_volumeScale == scale)
+		return;
+
+	_volumeScale = scale;
+	applyEffectiveVolume();
+}
+
+void ModernTrack::invalidateTracks() {
+	_movie.invalidateEvaluation();
+}
+
 void ModernTrack::setBalance(int16 balance) {
 	_balance = balance;
 
@@ -389,9 +422,39 @@ void ModernTrack::invalidateDisplay() {
 }
 
 void ModernTrack::updateDisplayMatrix() {
-	_displayMatrix = _matrix;
-	matrixConcat(_movie.matrix(), _displayMatrix);
+	_compositeMatrix = _matrix;
+	matrixConcat(_movie.matrix(), _compositeMatrix);
+	_displayMatrix = _compositeMatrix;
+
+	// A matrix that a modifier gave comes before the matrix of the track
+	Matrix modifier;
+	uint32 generation = _mediaGeneration;
+	if (handler() && handler()->modifierMatrix(generation, modifier)) {
+		_displayMatrix = modifier;
+		matrixConcat(_matrix, _displayMatrix);
+		matrixConcat(_movie.matrix(), _displayMatrix);
+	}
+
 	_displayValid = true;
+}
+
+void ModernTrack::refreshModifierMatrix() {
+	Matrix ignored;
+	uint32 generation = _mediaGeneration;
+	if (handler())
+		handler()->modifierMatrix(generation, ignored);
+
+	if (generation == _mediaGeneration)
+		return;
+
+	_mediaGeneration = generation;
+	_displayValid = false;
+	_displayDirty = true;
+}
+
+bool ModernTrack::modifierRegion(TimeValue movieTime, Region &region) const {
+	MediaHandler *playing = handler();
+	return playing && _edits.mediaTimeAt(movieTime) != -1 && playing->modifierClip(region);
 }
 
 void ModernTrack::evaluate(TrackEvaluation &evaluation) {
@@ -506,7 +569,7 @@ void ModernTrack::evaluate(TrackEvaluation &evaluation) {
 		_nextTaskTime = edgeStart;
 }
 
-Region ModernTrack::ownRegion(Common::Rect &bounds) const {
+Region ModernTrack::ownRegion(Common::Rect &bounds, const Region *modifier) const {
 	bounds = Common::Rect();
 	if (!_info.width || !_info.height || _matrixDirty)
 		return Region();
@@ -517,6 +580,12 @@ Region ModernTrack::ownRegion(Common::Rect &bounds) const {
 
 	Region region(rect);
 	bounds = rect;
+
+	// The region of a modifier replaces the whole size, but never goes out of it
+	if (modifier) {
+		region = *modifier;
+		region.intersectRect(rect);
+	}
 
 	if (_clip) {
 		region.intersectWith(*_clip);
@@ -784,7 +853,9 @@ int16 ModernTrack::effectiveVolume() const {
 	if (_movie.soundVolume() <= 0 || _volume <= 0)
 		return 0;
 
-	return (int16)((int32)_movie.soundVolume() * _volume / 255);
+	// A modifier scales the volume that the movie and the track make
+	const int32 volume = (int32)_movie.soundVolume() * _volume / 255;
+	return (int16)(volume * _volumeScale / 256);
 }
 
 void ModernTrack::setError(int32 error) {

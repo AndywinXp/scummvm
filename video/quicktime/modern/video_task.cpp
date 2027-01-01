@@ -60,7 +60,8 @@ ComponentResult VideoMediaHandler::task(uint32 flags, TimeValue movieTime, uint3
 	_inTask = true;
 	_taskFlags = flags;
 	_taskTime = movieTime;
-	const ComponentResult error = serviceMedia(movieTime, flags, (int32)(++_serviceSerial & 0x7FFFFFFF), result);
+	const TimeValue mediaTime = host().movieToMediaTime(movieTime - ((flags & kTaskAtEnd) ? 1 : 0));
+	const ComponentResult error = serviceMedia(mediaTime, flags, (int32)(++_serviceSerial & 0x7FFFFFFF), result);
 	_inTask = false;
 	return error;
 }

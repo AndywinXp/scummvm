@@ -87,7 +87,8 @@ private:
 } // End of anonymous namespace
 
 SoundMediaHandler::SoundMediaHandler(SoundClockComponent *soundClock) : _clock(soundClock), _output(new SoundOutput(soundClock)), _movieScale(0),
-		_mediaScale(0), _volume(0x100), _balance(0), _rateAbs(0), _lastRate(0), _forward(true), _segmentStart(-1), _segmentEnd(0), _boundsStart(0),
+		_mediaScale(0), _volume(0x100), _balance(0), _propertyVolume(0x100), _hasLocalizationBalance(false), _localizationBalance(0), _rateAbs(0),
+		_lastRate(0), _forward(true), _segmentStart(-1), _segmentEnd(0), _boundsStart(0),
 		_boundsEnd(0), _preferredQueue(0), _lookahead(0), _nextBufferStart(0), _nextBufferEnd(0), _taskTime(0), _requested(-1), _schedulingReady(false),
 		_clockTaken(false), _started(false), _anchor(0), _lastEnd(0), _haveLast(false), _allowLoop(false), _callbackState(0), _deferredStart(0),
 		_deferredEnd(0), _loopShift(0) {
@@ -370,9 +371,20 @@ void SoundMediaHandler::trackEdited() {
 	flushAll();
 }
 
+// The volume that the output gets is the one of the movie and the track, scaled by what a modifier
+// says and held to the range of the sound channel; a balance that a modifier gives counts in place
+// of the one of the track
+void SoundMediaHandler::updateVolume() {
+	int32 volume = _volume;
+	if (_propertyVolume != 0x100)
+		volume = CLIP<int32>((int32)_volume * _propertyVolume / 256, -255, 255);
+
+	_output->setVolume((int16)volume, _hasLocalizationBalance ? _localizationBalance : _balance);
+}
+
 void SoundMediaHandler::setVolume(int16 volume) {
 	_volume = volume;
-	_output->setVolume(_volume, _balance);
+	updateVolume();
 }
 
 void SoundMediaHandler::setBalance(int16 balance) {
@@ -380,7 +392,61 @@ void SoundMediaHandler::setBalance(int16 balance) {
 		return;
 
 	_balance = balance;
-	_output->setVolume(_volume, _balance);
+	updateVolume();
+}
+
+// The modifiers that a sound track has are taken back when its references change; they give their
+// values again
+void SoundMediaHandler::trackReferencesChanged() {
+	GenericMediaHandler::trackReferencesChanged();
+
+	if (_propertyVolume != 0x100) {
+		_propertyVolume = 0x100;
+		updateVolume();
+	}
+
+	if (_hasLocalizationBalance) {
+		_hasLocalizationBalance = false;
+		updateVolume();
+	}
+}
+
+ComponentResult SoundMediaHandler::setInputData(int32 inputIndex, const byte *data, uint32 size) {
+	switch (inputKindOf(inputIndex)) {
+	case kInputVolume: {
+		int16 volume = 0x100;
+		if (data && size >= sizeof(volume))
+			memcpy(&volume, data, sizeof(volume));
+
+		if (_propertyVolume != volume) {
+			_propertyVolume = volume;
+			updateVolume();
+		}
+
+		break;
+	}
+	case kInputBalance:
+		if (data && size >= sizeof(int16)) {
+			int16 balance;
+			memcpy(&balance, data, sizeof(balance));
+
+			// A value of 0 that follows another one is not applied
+			const bool applied = !_hasLocalizationBalance || balance != 0;
+			_localizationBalance = balance;
+			_hasLocalizationBalance = true;
+			if (applied)
+				updateVolume();
+		} else if (_hasLocalizationBalance) {
+			_hasLocalizationBalance = false;
+			updateVolume();
+		}
+
+		break;
+	default:
+		break;
+	}
+
+	return kNoErr;
 }
 
 ComponentResult SoundMediaHandler::preroll(TimeValue movieTime, Fixed rate) {

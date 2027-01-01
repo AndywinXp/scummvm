@@ -25,6 +25,7 @@
 #include "common/array.h"
 
 #include "video/quicktime/common/atom_container.h"
+#include "video/quicktime/common/matrix.h"
 #include "video/quicktime/types.h"
 
 namespace QuickTimeModern {
@@ -49,7 +50,14 @@ enum TweenType {
 	kTweenFixedPoint = 12,          // Two 16.16 numbers.
 	kTweenList = 0x61746F6D,        // 'atom': one of the values of a list, by the percent.
 	kTweenSpin = 0x7370696E,        // 'spin': a rotation matrix.
-	kTweenMultiMatrix = 0x6D756C6D  // 'mulm': the product of the matrices of other tweens.
+	kTweenMultiMatrix = 0x6D756C6D, // 'mulm': the product of the matrices of other tweens.
+	kTweenPolygon = 0x706F6C79,     // 'poly': the matrix that takes a polygon to another one.
+	kTweenPathPoint = 0x67786670,   // 'gxfp': the point that moves along a path.
+	kTweenPathMatrixTranslationRotation = 0x67786D72, // 'gxmr': the matrix that moves and turns along a path.
+	kTweenPathMatrixTranslation = 0x67786D74, // 'gxmt': the matrix that moves along a path.
+	kTweenPathMatrixRotation = 0x67787072, // 'gxpr': the matrix that turns along a path.
+	kTweenPathXToY = 0x67787879,    // 'gxxy': the y of the path at a given x.
+	kTweenPathYToX = 0x67787978     // 'gxyx': the x of the path at a given y.
 };
 
 /**
@@ -132,6 +140,33 @@ Tweener *createListTweener();
  * 'spin').
  */
 Tweener *createSpinTweener();
+
+/**
+ * The tweener of a polygon that moves from one place to another (the type 'poly'): its value is
+ * the matrix that takes the base polygon to the polygon at that percent.
+ */
+Tweener *createPolygonTweener(QuickTime::Version version);
+
+/**
+ * The tweener of a region (the type 6, as the region is the kind of value): the region of the tween
+ * atom moved and scaled from one rectangle to another. Its value is the rectangles that make the
+ * region, as a number of them and then the left, top, right and bottom of each, 32 bit numbers.
+ */
+Tweener *createRegionTweener();
+
+/**
+ * The tweener of a path (the types 'gxfp', 'gxmr', 'gxmt', 'gxpr', 'gxxy' and 'gxyx'): a position that moves
+ * along a QuickDraw GX path. Its value is a point (two 32 bit numbers), a matrix, or for the
+ * last two one 32 bit coordinate of the path.
+ */
+Tweener *createPathTweener(QuickTime::OSType type, QuickTime::Version version);
+
+/**
+ * Turn a matrix by an angle about the origin.
+ *
+ * @param degrees  The angle, a 16.16 number of degrees.
+ */
+void rotateMatrixByDegrees(QuickTime::Matrix &matrix, QuickTime::Fixed degrees);
 
 } // End of namespace QuickTimeModern
 

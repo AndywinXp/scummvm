@@ -56,6 +56,15 @@ void Region::setRect(const Common::Rect &rect) {
 	append(rect.top, rect.bottom, spans);
 }
 
+void Region::rects(Common::Array<Common::Rect> &list) const {
+	list.clear();
+	for (uint b = 0; b < _bands.size(); b++) {
+		const Band &band = _bands[b];
+		for (uint i = 0; i + 1 < band.spans.size(); i += 2)
+			list.push_back(Common::Rect(band.spans[i], band.top, band.spans[i + 1], band.bottom));
+	}
+}
+
 Common::Rect Region::bounds() const {
 	if (_bands.empty())
 		return Common::Rect();

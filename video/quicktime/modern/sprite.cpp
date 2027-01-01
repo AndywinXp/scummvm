@@ -40,6 +40,7 @@ namespace {
 const OSType kTagInput = 0x696E;       // 'in'
 const OSType kTagInputType = 0x7479;   // 'ty'
 const OSType kTagObjectId = MKTAG('o', 'b', 'i', 'd');
+const OSType kTagImageNumber = 100;   // The atom that names the image that a video track makes
 
 // The size of an image description without a colour table
 const uint32 kDescriptionFixedSize = 86;
@@ -209,10 +210,10 @@ void SpriteMediaHandler::readInputMap() {
 
 		const OSType kind = READ_BE_UINT32(raw);
 		if (kind != kSpriteInputMatrix && kind != kSpriteInputGraphicsMode && kind != kSpriteInputImageIndex && kind != kSpriteInputLayer &&
-				kind != kSpriteInputVisible)
+				kind != kSpriteInputVisible && kind != kSpriteInputImage)
 			continue;
 
-		const QuickTime::AtomContainer::Atom objectAtom = map.findChildById(input, kTagObjectId, 1);
+		const QuickTime::AtomContainer::Atom objectAtom = map.findChildById(input, kind == kSpriteInputImage ? kTagImageNumber : kTagObjectId, 1);
 		if (!objectAtom || map.copyData(objectAtom, raw, 4) != 4)
 			continue;
 
@@ -734,8 +735,6 @@ ComponentResult SpriteMediaHandler::setInputValue(uint32 input, const int16 *val
 
 ComponentResult SpriteMediaHandler::setInputData(int32 inputIndex, const byte *data, uint32 size) {
 	const uint32 input = (uint32)inputIndex;
-	if (!data)
-		return setInput(input, false, nullptr, nullptr, 0);
 
 	SpriteInputKind kind = kSpriteInputVisible;
 	bool known = false;
@@ -746,8 +745,15 @@ ComponentResult SpriteMediaHandler::setInputData(int32 inputIndex, const byte *d
 		}
 	}
 
+	// The inputs that are not of the sprites are the ones of every track
 	if (!known)
-		return kInvalidSpriteId;
+		return GenericMediaHandler::setInputData(inputIndex, data, size);
+
+	if (kind == kSpriteInputImage)
+		return setVideoInput(input, data, size);
+
+	if (!data)
+		return setInput(input, false, nullptr, nullptr, 0);
 
 	if (kind == kSpriteInputMatrix) {
 		if (size < sizeof(Matrix))
@@ -781,6 +787,116 @@ ComponentResult SpriteMediaHandler::setInputData(int32 inputIndex, const byte *d
 	int16 value;
 	memcpy(&value, data, 2);
 	return setInput(input, true, nullptr, nullptr, value);
+}
+
+// The pictures that a video track gives are the image of the number that the input names: the
+// sprites that show it are given the new picture, and go back to the image of the sample when the
+// track gives none
+ComponentResult SpriteMediaHandler::setVideoInput(uint32 input, const byte *data, uint32 size) {
+	int16 imageIndex = 0;
+	for (uint i = 0; i < _inputs.size(); i++) {
+		if (_inputs[i].input == input)
+			imageIndex = (int16)_inputs[i].spriteId;
+	}
+
+	VideoImage *entry = nullptr;
+	for (uint i = 0; i < _videoImages.size(); i++) {
+		if (_videoImages[i].input == input)
+			entry = &_videoImages[i];
+	}
+
+	if (!entry) {
+		VideoImage added;
+		added.input = input;
+		added.imageIndex = imageIndex;
+		_videoImages.push_back(added);
+		entry = &_videoImages.back();
+	}
+
+	if (!data) {
+		if (entry->active) {
+			entry->active = false;
+			entry->latest.reset();
+			useVideoImage(*entry, entry->own);
+		}
+
+		return kNoErr;
+	}
+
+	if (size < kImageHeaderSize)
+		return kParamErr;
+
+	uint32 header[3];
+	memcpy(header, data, sizeof(header));
+	if (!header[0] || !header[1] || header[0] > 0x4000 || header[1] > 0x4000 || size < kImageHeaderSize + header[0] * header[1] * 4)
+		return kParamErr;
+
+	if (imageIndex < 1)
+		return kInvalidImageIndex;
+
+	if ((uint)imageIndex >= _images.size())
+		_images.resize((uint)imageIndex + 1);
+
+	SpriteImagePtr image(new SpriteImage());
+	image->description.kind = kMediaVideo;
+	image->description.format = MKTAG('r', 'a', 'w', ' ');
+	image->description.video.width = (uint16)header[0];
+	image->description.video.height = (uint16)header[1];
+	image->description.video.depth = 32;
+	image->description.video.hRes = 0x480000;
+	image->description.video.vRes = 0x480000;
+	image->description.video.frameCount = 1;
+	image->data.resize(header[0] * header[1] * 4);
+	memcpy(image->data.data(), data + kImageHeaderSize, image->data.size());
+	image->ready = true;
+
+	// What the sample says of the image stays: where its registration point is
+	if (!entry->active)
+		entry->own = _images[imageIndex];
+
+	if (entry->own) {
+		image->registrationX = entry->own->registrationX;
+		image->registrationY = entry->own->registrationY;
+		image->flags = entry->own->flags;
+		image->defaultImage = entry->own->defaultImage;
+	}
+
+	entry->active = true;
+	entry->latest = image;
+	useVideoImage(*entry, image);
+	return kNoErr;
+}
+
+// Put an image in the place of the one of the input, and give it to the sprites that show it
+void SpriteMediaHandler::useVideoImage(VideoImage &entry, const SpriteImagePtr &image) {
+	if ((uint)entry.imageIndex >= _images.size())
+		return;
+
+	_images[entry.imageIndex] = image;
+	if (!_world)
+		return;
+
+	for (uint i = 0; i < _records.size(); i++) {
+		if (_records[i].imageIndex == entry.imageIndex && _records[i].sprite)
+			setRecordImage(_records[i], entry.imageIndex, true);
+	}
+}
+
+// A key sample brings its own images: the ones that video tracks make are put back
+void SpriteMediaHandler::applyVideoImages() {
+	for (uint i = 0; i < _videoImages.size(); i++) {
+		VideoImage &entry = _videoImages[i];
+		if (!entry.active || !entry.latest || (uint)entry.imageIndex >= _images.size())
+			continue;
+
+		entry.own = _images[entry.imageIndex];
+		if (entry.own) {
+			entry.latest->registrationX = entry.own->registrationX;
+			entry.latest->registrationY = entry.own->registrationY;
+		}
+
+		_images[entry.imageIndex] = entry.latest;
+	}
 }
 
 // Hit tests

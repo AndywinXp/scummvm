@@ -709,4 +709,106 @@ bool transformRect(const Matrix &matrix, Common::Rect &rect, Fixed *quad) {
 	return exact;
 }
 
+namespace {
+
+// The arithmetic of the corners wraps around like the 32 bit numbers of the original
+Fixed subtractWrapped(Fixed left, Fixed right) {
+	return (Fixed)((uint32)left - (uint32)right);
+}
+
+Fixed addWrapped(Fixed left, Fixed right) {
+	return (Fixed)((uint32)left + (uint32)right);
+}
+
+// Whether the vector (left, right) is longer along its first axis, the comparison being made on
+// magnitudes that wrap
+bool magnitudeGreater(Fixed left, Fixed right) {
+	if (left <= 0) {
+		if (right <= 0)
+			return left < right;
+
+		return subtractWrapped(0, left) > right;
+	}
+
+	if (right <= 0)
+		return left > subtractWrapped(0, right);
+
+	return left > right;
+}
+
+int32 wideMulDiv(int32 left, int32 right, int32 divisor) {
+	return divideWide((int64)left * right, divisor);
+}
+
+// The matrix of the unit square onto the quadrilateral of the points, its columns divided by the
+// scales so that both quadrilaterals of a mapping use the same unit
+void unitFrameProjective(const Fixed *points, Matrix &matrix, Fixed horizontalScale, Fixed verticalScale) {
+	const int32 diagonalX = subtractWrapped(points[4], points[0]);
+	const int32 diagonalY = subtractWrapped(points[5], points[1]);
+	const int32 firstX = subtractWrapped(points[4], points[2]);
+	const int32 firstY = subtractWrapped(points[5], points[3]);
+	const int32 secondX = subtractWrapped(points[4], points[6]);
+	const int32 secondY = subtractWrapped(points[5], points[7]);
+	Fract perspectiveX = 0;
+	Fract perspectiveY = 0;
+
+	// The system is solved along the axis of larger magnitude; a term stays 0 when its divisor is 0
+	if (magnitudeGreater(secondX, secondY)) {
+		const int32 denominator = subtractWrapped(wideMulDiv(firstX, secondY, secondX), firstY);
+		if (denominator != 0) {
+			const int32 term = wideMulDiv(subtractWrapped(diagonalX, firstX), secondY, secondX);
+			perspectiveX = fracDiv(addWrapped(subtractWrapped(firstY, diagonalY), term), denominator);
+		}
+	} else {
+		const int32 denominator = subtractWrapped(firstX, wideMulDiv(firstY, secondX, secondY));
+		if (denominator != 0) {
+			const int32 term = wideMulDiv(subtractWrapped(diagonalY, firstY), secondX, secondY);
+			perspectiveX = fracDiv(subtractWrapped(subtractWrapped(diagonalX, firstX), term), denominator);
+		}
+	}
+
+	if (!magnitudeGreater(firstX, firstY)) {
+		const int32 denominator = subtractWrapped(wideMulDiv(secondY, firstX, firstY), secondX);
+		if (denominator != 0) {
+			const int32 term = wideMulDiv(subtractWrapped(diagonalY, secondY), firstX, firstY);
+			perspectiveY = fracDiv(addWrapped(subtractWrapped(secondX, diagonalX), term), denominator);
+		}
+	} else {
+		const int32 denominator = subtractWrapped(secondY, wideMulDiv(secondX, firstY, firstX));
+		if (denominator != 0) {
+			const int32 term = wideMulDiv(subtractWrapped(diagonalX, secondX), firstY, firstX);
+			perspectiveY = fracDiv(subtractWrapped(subtractWrapped(diagonalY, secondY), term), denominator);
+		}
+	}
+
+	matrix.m[0][0] = fixDiv(addWrapped(fracMul(perspectiveY, points[6]), subtractWrapped(points[6], points[0])), horizontalScale);
+	matrix.m[0][1] = fixDiv(addWrapped(fracMul(perspectiveY, points[7]), subtractWrapped(points[7], points[1])), horizontalScale);
+	matrix.m[0][2] = fixDiv(perspectiveY, horizontalScale);
+	matrix.m[1][0] = fixDiv(addWrapped(fracMul(perspectiveX, points[2]), subtractWrapped(points[2], points[0])), verticalScale);
+	matrix.m[1][1] = fixDiv(addWrapped(fracMul(perspectiveX, points[3]), subtractWrapped(points[3], points[1])), verticalScale);
+	matrix.m[1][2] = fixDiv(perspectiveX, verticalScale);
+	matrix.m[2][0] = points[0];
+	matrix.m[2][1] = points[1];
+	matrix.m[2][2] = kFractOne;
+}
+
+} // End of anonymous namespace
+
+void matrixFromQuads(Matrix &matrix, const Fixed source[8], const Fixed destination[8]) {
+	// The scale factors of the edges of the source: the length of the first edge, and how far the
+	// third corner is from it
+	const int32 edgeX = subtractWrapped(source[2], source[0]);
+	const int32 edgeY = subtractWrapped(source[3], source[1]);
+	const Fixed length = (Fixed)hypotenuse(edgeX, edgeY);
+	const int32 otherX = subtractWrapped(source[1], source[7]);
+	const int32 otherY = subtractWrapped(source[6], source[0]);
+	const Fixed width = divideWide((int64)edgeX * otherX + (int64)edgeY * otherY, length);
+
+	Matrix frame;
+	unitFrameProjective(source, frame, width, length);
+	matrixInverse(frame, matrix);
+	unitFrameProjective(destination, frame, width, length);
+	matrixConcat(frame, matrix);
+}
+
 } // End of namespace QuickTime

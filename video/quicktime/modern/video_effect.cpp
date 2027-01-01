@@ -104,7 +104,9 @@ bool VideoMediaHandler::findEffectSource(MediaHost &host) const {
 			refers = references->trackIds[r] == mine;
 
 		for (uint d = 0; refers && d < other.media.samples.descriptions.size(); d++) {
-			if (host.icm().isEffectFormat(other.media.samples.descriptions[d].format))
+			// Only a track of pictures can be an effect
+			const SampleDescription &description = other.media.samples.descriptions[d];
+			if (description.kind == kMediaVideo && host.icm().isEffectFormat(description.format))
 				return true;
 		}
 	}
@@ -113,6 +115,8 @@ bool VideoMediaHandler::findEffectSource(MediaHost &host) const {
 }
 
 void VideoMediaHandler::trackReferencesChanged() {
+	GenericMediaHandler::trackReferencesChanged();
+
 	if (isInitialized())
 		_isEffectSource = findEffectSource(host());
 

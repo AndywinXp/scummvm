@@ -467,6 +467,12 @@ public:
 	void trackChanged(ModernTrack *track);
 
 	/**
+	 * A modifier changed what a track shows or how: the tracks are looked at again at
+	 * the next task, and nothing else is worked out again.
+	 */
+	void invalidateEvaluation() { _trackEvaluationDirty = true; }
+
+	/**
 	 * The usage of a track changed: the movie applies it before its next task,
 	 * as a deferred edit.
 	 */

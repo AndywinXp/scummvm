@@ -985,19 +985,21 @@ void ModernMovie::buildDisplayRegions(TimeValue movieTime) {
 	// it
 	for (int i = count - 1; i >= 0; i--) {
 		ModernTrack *track = _activeTracks[i];
+		track->refreshModifierMatrix();
 		if (!track->displayMatrixValid())
 			track->updateDisplayMatrix();
 
 		const Matrix &matrix = track->displayMatrix();
 		Common::Rect bounds;
-		Region region = track->ownRegion(bounds);
+		Region modifier;
+		Region region = track->ownRegion(bounds, track->modifierRegion(movieTime, modifier) ? &modifier : nullptr);
 
 		if (!bounds.isEmpty()) {
 			if (!_boxValid && track->enabled() && (_previewState & track->usage())) {
 				Common::Rect natural = bounds;
 				Common::Rect inMovie = bounds;
 				transformRect(track->matrix(), natural);
-				transformRect(matrix, inMovie);
+				transformRect(track->compositeMatrix(), inMovie);
 
 				if (movieBounds.isEmpty())
 					movieBounds = inMovie;

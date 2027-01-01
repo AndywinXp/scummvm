@@ -54,7 +54,8 @@ enum SpriteInputKind {
 	kSpriteInputGraphicsMode = 7,   // Its graphics mode and opcolor.
 	kSpriteInputImageIndex = 11,
 	kSpriteInputLayer = 12,
-	kSpriteInputVisible = 13
+	kSpriteInputVisible = 13,
+	kSpriteInputImage = 0x76696465   // 'vide': the pictures of a video track are an image.
 };
 
 /** The errors that the sprite calls answer, as the SDK numbers them. */
@@ -233,6 +234,12 @@ public:
 	 */
 	QuickTime::ComponentResult setInputData(int32 inputIndex, const byte *data, uint32 size) override;
 
+	/**
+	 * A sprite track shows the pictures of the video tracks that its inputs
+	 * name.
+	 */
+	bool takesImageInput() const override { return true; }
+
 protected:
 	QuickTime::ComponentResult idle(QuickTime::TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) override;
 
@@ -276,7 +283,19 @@ private:
 	struct InputDefinition {
 		uint32 input;
 		SpriteInputKind kind;
-		int32 spriteId;
+		int32 spriteId;           // The sprite, or the image for the pictures of a video track.
+	};
+
+	// An image that a video track makes: the picture that it gave last, and the image that the key
+	// sample has in its place
+	struct VideoImage {
+		uint32 input;
+		int16 imageIndex;
+		bool active;
+		SpriteImagePtr own;
+		SpriteImagePtr latest;
+
+		VideoImage() : input(0), imageIndex(0), active(false) {}
 	};
 
 	SpriteTrackProperties _properties;
@@ -293,6 +312,7 @@ private:
 	Common::Array<SpriteRecord> _records;
 	Common::Array<InputDefinition> _inputs;
 	Common::Array<InputValue> _inputValues;
+	Common::Array<VideoImage> _videoImages;
 	Common::ScopedPtr<SpriteWorld> _world;
 	Common::Point _origin;            // Where the picture of the world starts in the movie, for a track whose sprites follow its matrix.
 	QuickTime::Matrix _builtWith;     // The matrix of the track that the world was made for.
@@ -325,6 +345,9 @@ private:
 	QuickTime::Matrix worldMatrix() const;
 	bool isReady(int16 imageIndex) const;
 	void readInputMap();
+	QuickTime::ComponentResult setVideoInput(uint32 input, const byte *data, uint32 size);
+	void applyVideoImages();
+	void useVideoImage(VideoImage &entry, const SpriteImagePtr &image);
 	static QuickTime::OSType atomTypeOf(Property property);
 };
 

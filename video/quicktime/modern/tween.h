@@ -34,21 +34,6 @@ namespace QuickTimeModern {
 static const QuickTime::OSType kTweenMediaType = MKTAG('t', 'w', 'e', 'n');
 
 /**
- * What an input of a track is for: the type that the input map of the media
- * gives each input ('\0\0ty' of the input). The handler of the track that
- * takes the value knows what to do with it; the types that belong to every
- * track are these.
- */
-enum TrackInputType {
-	kInputMatrix = 1,          // A matrix that is put on the matrix of the track.
-	kInputClip = 2,            // A region that the track is cut to.
-	kInputVolume = 3,          // A scale of the volume, 8.8.
-	kInputBalance = 4,         // The balance of the track, 8.8.
-	kInputGraphicsMode = 5,    // A graphics mode and its colour.
-	kInputSoundLocalization = 10
-};
-
-/**
  * The tween media handler, {'mhlr', 'twen', 'appl'}: makes values that change
  * with time and hands them to the tracks that they modify.
  *
@@ -67,9 +52,9 @@ enum TrackInputType {
  * compressor ('zlib'), and the sample is the size that it has once expanded and
  * the compressed bytes.
  *
- * The types of value that are made are the ones of the TweenType enumeration. The
- * paths ('gxmt' and the like), the polygons, the regions and the three
- * dimensional kinds are not: a tween of one of those makes no value.
+ * The types of value that are made are the ones of the TweenType enumeration, the
+ * polygons and the regions among them. The paths ('gxmt' and the like) and the
+ * three dimensional kinds are not: a tween of one of those makes no value.
  */
 class TweenMediaHandler : public GenericMediaHandler {
 public:

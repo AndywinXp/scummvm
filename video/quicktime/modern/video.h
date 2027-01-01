@@ -161,6 +161,7 @@ public:
 	bool hasCharacteristic(QuickTime::OSType characteristic) const override { return characteristic == kVisualCharacteristic; }
 	FrameDataSource *frameDataSource() override { return &_frames; }
 	void trackReferencesChanged() override;
+	bool givesSamples() const override { return false; }
 	void getTrackOpaque(bool &opaque, bool &usesComposite) const override;
 
 	/**

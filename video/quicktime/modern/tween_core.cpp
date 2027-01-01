@@ -190,8 +190,22 @@ ComponentResult Tween::init(Atom tweenAtom, TimeValue maxTime) {
 	case kTweenMultiMatrix:
 		_tweener.reset(new MultiMatrixTweener(_version));
 		break;
+	case kTweenPolygon:
+		_tweener.reset(createPolygonTweener(_version));
+		break;
+	case kTweenRegion:
+		_tweener.reset(createRegionTweener());
+		break;
+	case kTweenPathPoint:
+	case kTweenPathMatrixTranslationRotation:
+	case kTweenPathMatrixTranslation:
+	case kTweenPathMatrixRotation:
+	case kTweenPathXToY:
+	case kTweenPathYToX:
+		_tweener.reset(createPathTweener(_type, _version));
+		break;
 	default:
-		if (_type < kTweenShort || _type > kTweenFixedPoint || _type == kTweenRegion)
+		if (_type < kTweenShort || _type > kTweenFixedPoint)
 			warning("QuickTime: the tween type %08x is not made", _type);
 
 		break;
@@ -368,7 +382,7 @@ ComponentResult Tween::makeValue(Atom dataAtom, Fixed percent, TweenOutput &outp
 	if (_tweener)
 		return _tweener->doTween(percent, output);
 
-	if (_type < kTweenShort || _type > kTweenFixedPoint || _type == kTweenRegion)
+	if (_type < kTweenShort || _type > kTweenFixedPoint)
 		return kNoErr;
 
 	uint32 size = 0;

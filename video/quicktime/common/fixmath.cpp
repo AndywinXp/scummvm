@@ -231,6 +231,58 @@ int32 mulDiv(int32 value, int32 multiplier, int32 divisor, bool round) {
 	return (negatives & 1) ? (int32)~quotient : (int32)quotient;
 }
 
+int32 divideWide(int64 numerator, int32 denominator) {
+	bool negative = numerator < 0;
+	uint64 magnitude = negative ? 0 - (uint64)numerator : (uint64)numerator;
+	uint32 divisor = (uint32)denominator;
+	if (denominator < 0) {
+		negative = !negative;
+		divisor = negate(divisor);
+	}
+
+	// The rounding half is added before the test of the range
+	magnitude += divisor >> 1;
+	if (magnitude >= ((uint64)divisor << 31))
+		return negative ? (int32)kMinInt32 : 0x7FFFFFFF;
+
+	const uint32 quotient = (uint32)(magnitude / divisor);
+	return negative ? (int32)negate(quotient) : (int32)quotient;
+}
+
+uint32 squareRootWide(uint64 value) {
+	uint64 root = 0;
+	uint64 remainder = 0;
+	uint64 bits = value;
+
+	// The digit by digit method, two bits of the number at a time
+	for (int i = 0; i < 32; i++) {
+		remainder = (remainder << 2) | (bits >> 62);
+		bits <<= 2;
+		root <<= 1;
+
+		const uint64 trial = root * 2 + 1;
+		if (trial <= remainder) {
+			remainder -= trial;
+			root++;
+		}
+	}
+
+	if (remainder > root && root != 0xFFFFFFFFu)
+		root++;
+
+	return (uint32)root;
+}
+
+uint32 hypotenuse(int32 x, int32 y) {
+	if (x == 0)
+		return y < 0 ? negate((uint32)y) : (uint32)y;
+
+	if (y == 0)
+		return x < 0 ? negate((uint32)x) : (uint32)x;
+
+	return squareRootWide((uint64)((int64)x * x) + (uint64)((int64)y * y));
+}
+
 Fixed mulFixed16(Fixed a, Fixed b) {
 	int64 product = (int64)a * (int64)b;
 	return (Fixed)(uint32)((product + 0x8000) >> 16);

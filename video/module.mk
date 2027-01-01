@@ -71,6 +71,7 @@ MODULE_OBJS += \
 	quicktime/common/atoms.o \
 	quicktime/common/avi.o \
 	quicktime/common/fixmath.o \
+	quicktime/common/gx_path.o \
 	quicktime/common/importer.o \
 	quicktime/common/matrix.o \
 	quicktime/common/mlz_decoder.o \
@@ -205,6 +206,7 @@ MODULE_OBJS += \
 	quicktime/modern/indexed_tables.o \
 	quicktime/modern/matte.o \
 	quicktime/modern/media.o \
+	quicktime/modern/media_input.o \
 	quicktime/modern/movie.o \
 	quicktime/modern/movie_controller.o \
 	quicktime/modern/mpeg_import.o \
@@ -308,6 +310,9 @@ MODULE_OBJS += \
 	quicktime/modern/transfer.o \
 	quicktime/modern/tween.o \
 	quicktime/modern/tween_core.o \
+	quicktime/modern/tween_path.o \
+	quicktime/modern/tween_polygon.o \
+	quicktime/modern/tween_region.o \
 	quicktime/modern/tween_types.o \
 	quicktime/modern/video.o \
 	quicktime/modern/video_effect.o \

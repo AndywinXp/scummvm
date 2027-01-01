@@ -46,6 +46,12 @@ public:
 	/** The smallest rectangle that holds the region. */
 	Common::Rect bounds() const;
 
+	/**
+	 * The rectangles that the region is made of, from the top, left to right in a
+	 * row of them.
+	 */
+	void rects(Common::Array<Common::Rect> &list) const;
+
 	void clear() { _bands.clear(); }
 	void setRect(const Common::Rect &rect);
 	void offset(int dx, int dy);

@@ -36,6 +36,14 @@ namespace QuickTimeModern {
 class ModernMovie;
 
 /**
+ * Make the region of a QuickDraw region as a file holds it (big endian): its size, its bounds
+ * and then the rows of the scan line form.
+ *
+ * @return false for a region that holds no pixel
+ */
+bool decodeQuickDrawRegion(const Common::Array<byte> &bytes, QuickTime::Region &region);
+
+/**
  * Put a region through a matrix as the image compression manager does: a
  * rectangle that goes through a matrix that only moves and scales stays the
  * rectangle of the transformed bounds, a region of any other shape and
@@ -207,7 +215,11 @@ public:
 	/** Set the clip region; the track takes a copy. 0 removes it. */
 	void setClip(const QuickTime::Region *clip);
 
-	const GraphicsMode &graphicsMode() const override { return _graphicsMode; }
+	/**
+	 * The mode that the pictures are drawn with: the one that a modifier gave, or
+	 * the own one.
+	 */
+	const GraphicsMode &graphicsMode() const override { return _hasModifierMode ? _modifierMode : _graphicsMode; }
 
 	void setGraphicsMode(const GraphicsMode &mode);
 
@@ -286,9 +298,23 @@ public:
 	 * The size of the track as a region in the coordinates of the track, cut
 	 * by the clip; empty for a track without size or with a dirty matrix.
 	 *
-	 * @param bounds  Receives the bounding box of the region.
+	 * @param bounds    Receives the bounding box of the region.
+	 * @param modifier  The region that a modifier cuts the track to, 0 for none; it
+	 *                  takes the place of the whole size, within the size.
 	 */
-	QuickTime::Region ownRegion(Common::Rect &bounds) const;
+	QuickTime::Region ownRegion(Common::Rect &bounds, const QuickTime::Region *modifier = nullptr) const;
+
+	/**
+	 * Take the matrix that a modifier gave the handler into the matrix of the display when it
+	 * changed since the last time.
+	 */
+	void refreshModifierMatrix();
+
+	/**
+	 * The region of the track that the handler is cut to by a modifier at a movie time,
+	 * when it has one and the track shows media then.
+	 */
+	bool modifierRegion(QuickTime::TimeValue movieTime, QuickTime::Region &region) const;
 
 	/**
 	 * Find the next movie time, in the direction of the rate, at which the track
@@ -428,10 +454,16 @@ public:
 	void invalidateDisplay();
 
 	/**
-	 * Make the matrix that the picture of the track goes through: the one of
-	 * the track times the one of the movie.
+	 * Make the matrix that the picture of the track goes through: the one that a modifier
+	 * gave, when there is one, times the one of the track times the one of the movie.
 	 */
 	void updateDisplayMatrix();
+
+	/**
+	 * The matrix of the track times the one of the movie, without what a modifier made of
+	 * it: the matrix that the box and the natural size of the movie are worked out with.
+	 */
+	const QuickTime::Matrix &compositeMatrix() const { return _compositeMatrix; }
 
 	/** Whether the display matrix is the one of the movie as it is now. */
 	bool displayMatrixValid() const { return _displayValid; }
@@ -472,6 +504,9 @@ public:
 	const QuickTime::Region *displayClip() const override;
 	int16 effectiveVolume() const override;
 	void setError(int32 error) override;
+	void invalidateTracks() override;
+	void setModifierGraphicsMode(const GraphicsMode *mode) override;
+	void setVolumeScale(int16 scale) override;
 	MediaHandler *trackHandler(uint32 trackId) override;
 
 private:
@@ -484,7 +519,12 @@ private:
 	int16 _balance;
 	QuickTime::Matrix _matrix;
 	QuickTime::Matrix _displayMatrix;
+	QuickTime::Matrix _compositeMatrix;
+	uint32 _mediaGeneration;
 	GraphicsMode _graphicsMode;
+	GraphicsMode _modifierMode;
+	bool _hasModifierMode;
+	int16 _volumeScale;
 	Common::ScopedPtr<QuickTime::Region> _clip;
 	Common::ScopedPtr<Matte> _matte;
 	EditMap _edits;

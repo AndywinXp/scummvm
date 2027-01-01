@@ -98,6 +98,16 @@ void matrixMultiply(Matrix &out, const Matrix &first, const Matrix &second);
 int matrixInverse(const Matrix &source, Matrix &inverse);
 
 /**
+ * Build the matrix that takes the corners of a quadrilateral to the corners of another one.
+ *
+ * Each quadrilateral is four points, eight 16.16 numbers (x and y of each). The matrix is the
+ * product of the inverse of the matrix that maps the unit square onto the first and the one that
+ * maps it onto the second, so it has a perspective part when the quadrilaterals are not
+ * parallelograms.
+ */
+void matrixFromQuads(Matrix &matrix, const Fixed source[8], const Fixed destination[8]);
+
+/**
  * Transform points in place.
  *
  * @param points  Pairs of 16.16 numbers.

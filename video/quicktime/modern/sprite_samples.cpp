@@ -89,6 +89,7 @@ ComponentResult SpriteMediaHandler::loadKeySample(uint32 sample) {
 	_keySample = (int32)sample;
 	_hasDelta = false;
 	readImages();
+	applyVideoImages();
 
 	// A new key sample makes new sprites; they are made in the world that the old one had when it
 	// has the same kind of background
