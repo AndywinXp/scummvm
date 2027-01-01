@@ -24,6 +24,8 @@
 #include "common/textconsole.h"
 #include "common/util.h"
 
+#include "video/quicktime/modern/transfer.h"
+
 namespace QuickTimeModern {
 
 using namespace QuickTime;
@@ -56,10 +58,12 @@ void Compositor::setBox(const Common::Rect &box) {
 	_box = box;
 	_surface.free();
 
-	if (!box.isEmpty() && box.isValidRect())
+	if (!box.isEmpty() && box.isValidRect()) {
 		_surface.create(box.width(), box.height(), _display.frameFormat());
+		fillSurface(_surface);
+	}
 
-	damage(Common::Rect(box.width(), box.height()));
+	damage(box);
 }
 
 void Compositor::setPalette(const byte *rgb, uint colors, uint32 seed) {
@@ -68,14 +72,17 @@ void Compositor::setPalette(const byte *rgb, uint colors, uint32 seed) {
 }
 
 void Compositor::damage(const Common::Rect &area) {
-	if (area.isEmpty())
+	Common::Rect local = area;
+	local.translate(-_box.left, -_box.top);
+
+	if (local.isEmpty())
 		return;
 
 	if (!_damaged) {
-		_damagedArea = area;
+		_damagedArea = local;
 		_damaged = true;
 	} else {
-		_damagedArea.extend(area);
+		_damagedArea.extend(local);
 	}
 }
 
@@ -105,23 +112,119 @@ void Compositor::releaseLayer(Layer *layer) {
 }
 
 void Compositor::setCompositeNeeded(bool needed) {
-	if (needed && !_composite)
-		_composite = newLayer(Common::Rect(_box.width(), _box.height()), _display.frameFormat());
-	else if (!needed && _composite)
+	if (needed && !_composite) {
+		_composite = newLayer(_box, _display.frameFormat());
+		fillSurface(_composite->surface());
+	} else if (!needed && _composite) {
 		releaseLayer(_composite);
+	}
+}
+
+void Compositor::fillSurface(Graphics::ManagedSurface &surface) {
+	if (!surface.w || !surface.h)
+		return;
+
+	fillRect(TransferTarget(*surface.surfacePtr()), Common::Rect(surface.w, surface.h), _background);
+}
+
+void Compositor::eraseSurface(Graphics::ManagedSurface &surface, const Region &area, int originX, int originY) {
+	if (!surface.w || !surface.h)
+		return;
+
+	TransferTarget target(*surface.surfacePtr());
+	Common::Rect bounds = area.bounds();
+	bounds.translate(-originX, -originY);
+
+	if (area.isRect()) {
+		fillRect(target, bounds, _background);
+		return;
+	}
+
+	bounds.clip(Common::Rect(surface.w, surface.h));
+
+	for (int y = bounds.top; y < bounds.bottom; y++) {
+		for (int x = bounds.left; x < bounds.right; x++) {
+			if (area.contains(x + originX, y + originY))
+				fillRect(target, Common::Rect(x, y, x + 1, y + 1), _background);
+		}
+	}
 }
 
 void Compositor::erase(const Region &area) {
-	warning("QuickTimeModern: the compositor does not erase yet");
+	if (area.isEmpty())
+		return;
+
+	eraseSurface(_surface, area, _box.left, _box.top);
+
+	if (_composite)
+		eraseSurface(_composite->surface(), area, _composite->bounds().left, _composite->bounds().top);
+
+	damage(area.bounds());
 }
 
 void Compositor::draw(const Layer &source, const Common::Rect &sourceRect, const Matrix &matrix, const Region *clip, const Matte *matte,
 		const GraphicsMode &mode, Layer *destination) {
-	warning("QuickTimeModern: the compositor does not draw yet");
+	Graphics::ManagedSurface &out = destination ? destination->surface() : _surface;
+
+	if (!out.w || !out.h || !source.surface().w || !source.surface().h)
+		return;
+
+	// The surfaces start at the top left corner of their area; the matrix and the clip are in movie coordinates
+	int originX = destination ? destination->bounds().left : _box.left;
+	int originY = destination ? destination->bounds().top : _box.top;
+	Matrix local = matrix;
+	local.m[2][0] -= (Fixed)((uint32)originX << 16);
+	local.m[2][1] -= (Fixed)((uint32)originY << 16);
+
+	Region clipped;
+	TransferOptions options;
+	options.mode = mode;
+	options.matte = matte;
+
+	if (clip) {
+		clipped = *clip;
+		clipped.offset(-originX, -originY);
+		options.clip = &clipped;
+	}
+
+	const Graphics::Surface &sourcePixels = source.surface().rawSurface();
+	TransferSource from = sourcePixels.format.bytesPerPixel == 1 ? TransferSource(sourcePixels, 8, source.palette(), 256) : TransferSource(sourcePixels);
+	TransferTarget to(*out.surfacePtr());
+
+	if (out.format.bytesPerPixel == 1)
+		to = TransferTarget(*out.surfacePtr(), destination ? 8 : _display.depth, destination ? destination->palette() : _palette,
+			destination ? 256 : _display.paletteSize());
+
+	transferWarp(from, sourceRect, local, to, options, _version);
+
+	if (!destination) {
+		Common::Rect area = sourceRect;
+		transformRect(matrix, area);
+		damage(area);
+	}
 }
 
 void Compositor::flushComposite(const Region &mask) {
-	warning("QuickTimeModern: the compositor does not flush the composite yet");
+	if (!_composite || mask.isEmpty() || !_surface.w || !_composite->surface().w)
+		return;
+
+	Region local = mask;
+	local.offset(-_box.left, -_box.top);
+
+	const Graphics::Surface &compositePixels = _composite->surface().rawSurface();
+	TransferSource from = compositePixels.format.bytesPerPixel == 1 ? TransferSource(compositePixels, 8, _composite->palette(), 256) :
+		TransferSource(compositePixels);
+	TransferTarget to(*_surface.surfacePtr());
+
+	if (_surface.format.bytesPerPixel == 1)
+		to = TransferTarget(*_surface.surfacePtr(), _display.depth, _palette, _display.paletteSize());
+
+	TransferOptions options;
+	options.mode.mode = kModeDitherCopy;
+	options.clip = &local;
+
+	transferRect(from, Common::Rect(compositePixels.w, compositePixels.h), to, Common::Rect(_surface.w, _surface.h), options, _version);
+	damage(mask.bounds());
 }
 
 } // End of namespace QuickTimeModern

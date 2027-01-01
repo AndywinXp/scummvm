@@ -1,0 +1,1244 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "video/quicktime/modern/transfer.h"
+
+#include "common/array.h"
+#include "common/endian.h"
+#include "common/textconsole.h"
+#include "common/util.h"
+
+#include "video/quicktime/common/fixmath.h"
+#include "video/quicktime/modern/indexed.h"
+
+namespace QuickTimeModern {
+
+using namespace QuickTime;
+
+namespace {
+
+inline uint32 readPixel(const byte *p, uint bytesPerPixel) {
+	switch (bytesPerPixel) {
+	case 1:
+		return *p;
+	case 2:
+		return READ_UINT16(p);
+	case 3:
+		return READ_UINT24(p);
+	default:
+		return READ_UINT32(p);
+	}
+}
+
+inline void writePixel(byte *p, uint bytesPerPixel, uint32 value) {
+	switch (bytesPerPixel) {
+	case 1:
+		*p = (byte)value;
+		break;
+	case 2:
+		WRITE_UINT16(p, value);
+		break;
+	case 3:
+		WRITE_UINT24(p, value);
+		break;
+	default:
+		WRITE_UINT32(p, value);
+		break;
+	}
+}
+
+// The ordered dither that a copy to 16 bits adds to the three channels of a 24 or 32 bit source before it cuts them to five bits; the row of the
+// pattern is the row of the destination rectangle modulo 4, and so is the column.
+const byte kOrderedDither[4][4] = {
+	{ 5, 1, 4, 0 },
+	{ 3, 7, 2, 6 },
+	{ 4, 0, 5, 1 },
+	{ 2, 6, 3, 7 }
+};
+
+// A colour as the kernels handle it: 8 bit channels and the alpha of the source.
+struct Color {
+	int alpha;
+	int red;
+	int green;
+	int blue;
+};
+
+// What a transfer reads: the pixels of the source in a form that the loops can index without asking the format at every pixel.
+class SourcePlane {
+public:
+	explicit SourcePlane(const TransferSource &source) : _surface(*source.surface), _format(source.surface->format), _indexed(source.isIndexed()),
+			_palette(source.palette), _paletteSize(source.paletteSize), _bytes(source.surface->format.bytesPerPixel) {
+	}
+
+	int width() const { return _surface.w; }
+	int height() const { return _surface.h; }
+	bool isIndexed() const { return _indexed; }
+
+	// Whether the source has a channel that can hold an alpha: only the 32 bit direct sources do.
+	bool hasAlphaChannel() const { return !_indexed && _bytes == 4 && _format.aBits() != 0; }
+
+	bool isDirect16() const { return !_indexed && _bytes == 2; }
+
+	// Whether the source is direct with 8 bit channels: the sources that the 16 bit destinations
+	// dither.
+	bool isWideDirect() const { return !_indexed && _bytes >= 3; }
+
+	Color color(int x, int y) const {
+		const byte *p = (const byte *)_surface.getBasePtr(x, y);
+		Color c;
+
+		if (_indexed) {
+			uint index = *p;
+
+			if (index >= _paletteSize)
+				index = 0;
+
+			c.alpha = 255;
+			c.red = _palette[index * 3];
+			c.green = _palette[index * 3 + 1];
+			c.blue = _palette[index * 3 + 2];
+			return c;
+		}
+
+		byte a, r, g, b;
+		_format.colorToARGB(readPixel(p, _bytes), a, r, g, b);
+		c.alpha = hasAlphaChannel() ? a : 255;
+		c.red = r;
+		c.green = g;
+		c.blue = b;
+		return c;
+	}
+
+private:
+	const Graphics::Surface &_surface;
+	Graphics::PixelFormat _format;
+	bool _indexed;
+	const byte *_palette;
+	uint _paletteSize;
+	uint _bytes;
+};
+
+inline int clampByte(int value) {
+	return value > 255 ? 255 : value;
+}
+
+// The rounded 8 bit multiply of 4.1.2: destination + alpha * (source - destination) / 255, with the sum of the product and its high byte.
+inline int roundedBlend(int alpha, int source, int destination) {
+	int product = alpha * (source - destination);
+	return destination + ((product + (product >> 8) + 128) >> 8);
+}
+
+// destination * inverseAlpha / 255 as 4.1.2 rounds it
+inline uint32 roundedScale(uint32 inverseAlpha, uint32 channel) {
+	uint32 product = inverseAlpha * channel;
+	return ((product >> 8) + product + 128) >> 8;
+}
+
+// The paint of one pixel of a direct destination: the conversion of the colour of the source to the format of the target, the dither of a copy to 16
+// bits and the transfer mode.
+class DirectPainter {
+public:
+	DirectPainter(const Graphics::PixelFormat &format, const GraphicsMode &mode, const SourcePlane &source, int width, Version version) :
+			_format(format),
+			_bytes(format.bytesPerPixel), _family(transferFamily(mode)), _mode(mode.mode & ~kModeDitherCopy), _source(source),
+			_version(version), _reverse(true) {
+		_bits[0] = 8 - format.rLoss;
+		_bits[1] = 8 - format.gLoss;
+		_bits[2] = 8 - format.bLoss;
+
+		for (int i = 0; i < 3; i++)
+			_op[i] = mode.opColor[i];
+
+		bool flag = (mode.mode & kModeDitherCopy) != 0;
+		bool alphaMode = _family == kFamilyAlpha;
+
+		// The composition mode is a copy; an alpha mode of a source without alpha is a copy that dithers (the sources of 8 bits or less never do)
+		if (_mode == kModeComposition) {
+			alphaMode = false;
+			_family = kFamilyCopy;
+		}
+
+		_alpha = alphaMode && source.hasAlphaChannel();
+		_dither = flag || (alphaMode && !source.hasAlphaChannel());
+
+		// The copy goes through the converters, any other mode through the transfer of the raster, which diffuses the error of the 16 bit quantisation
+		_diffuse = flag && _bits[0] < 8 && _family != kFamilyCopy && _family != kFamilyAlpha;
+
+		// A 16 bit source is requantised only by 3.0, and not when the mode is the transparent one
+		if (_diffuse && source.isDirect16() && (_version >= kVersion4_12 || _family == kFamilyTransparent))
+			_diffuse = false;
+
+		// The straight alpha blend is made in a 32 bit picture whatever the source is: the sources without alpha are expanded to it first, and so are dithered
+		bool wide = source.isWideDirect() || _mode == kModeStraightAlphaBlend;
+		_dither = _dither && wide && _bits[0] < 8;
+
+		if (alphaMode && !_alpha)
+			_family = kFamilyCopy;
+
+		if (_diffuse) {
+			_errorRight.resize(3);
+			_errorDown.resize(width * 3);
+		}
+
+		prepareWeights();
+	}
+
+	// Start a row: the rows that diffuse their error go to and fro, the first from left to right;
+	// true when this one goes from right to left.
+	bool beginRow() {
+		if (!_diffuse)
+			return false;
+
+		_reverse = !_reverse;
+		_errorRight[0] = _errorRight[1] = _errorRight[2] = 0;
+		return _reverse;
+	}
+
+	void paint(byte *pixel, const Color &c, int column, int row) {
+		uint32 old = readPixel(pixel, _bytes);
+
+		switch (_family) {
+		case kFamilyCopy:
+			copy(pixel, c, column, row);
+			break;
+		case kFamilyBoolean:
+		case kFamilyArithmetic:
+		case kFamilyTransparent:
+			combine(pixel, c, old, column);
+			break;
+		case kFamilyAlpha:
+			blendAlpha(pixel, c, old, column, row);
+			break;
+		default:
+			break;
+		}
+	}
+
+	// A pixel the clip leaves out: the error that was to be diffused into it is forgotten.
+	void skip(int column) {
+		if (!_diffuse)
+			return;
+
+		_errorRight[0] = _errorRight[1] = _errorRight[2] = 0;
+		for (int i = 0; i < 3; i++)
+			_errorDown[column * 3 + i] = 0;
+	}
+
+private:
+	Graphics::PixelFormat _format;
+	uint _bytes;
+	TransferFamily _family;
+	uint16 _mode;
+	const SourcePlane &_source;
+	Version _version;
+	int _bits[3];
+	uint16 _op[3];
+	bool _alpha;
+	bool _dither;
+	bool _diffuse;
+	bool _reverse;
+	Common::Array<int> _errorRight;
+	Common::Array<int> _errorDown;
+	uint32 _weight[3];
+	uint32 _limit[3];
+	bool _halfBlend;
+
+	uint32 maxOf(int channel) const { return (1u << _bits[channel]) - 1; }
+
+	void prepareWeights() {
+		_halfBlend = true;
+
+		for (int i = 0; i < 3; i++) {
+			uint32 w = _op[i] ? _op[i] : 1;
+			_weight[i] = w;
+			_limit[i] = w >> (16 - _bits[i]);
+
+			if (_op[i] < 0x7F80 || _op[i] > 0x807F)
+				_halfBlend = false;
+		}
+	}
+
+	uint32 storeColor(int r, int g, int b, int a) const {
+		return _format.ARGBToColor((byte)a, (byte)r, (byte)g, (byte)b);
+	}
+
+	void copy(byte *pixel, const Color &c, int column, int row) const {
+		int r = c.red, g = c.green, b = c.blue;
+
+		if (_dither) {
+			int d = kOrderedDither[row & 3][column & 3];
+			r = clampByte(r + d);
+			g = clampByte(g + d);
+			b = clampByte(b + d);
+		}
+
+		writePixel(pixel, _bytes, storeColor(r, g, b, _source.hasAlphaChannel() ? c.alpha : 255));
+	}
+
+	void readChannels(uint32 value, uint32 *channel) const {
+		byte a, r, g, b;
+		_format.colorToARGB(value, a, r, g, b);
+		channel[0] = (uint32)r >> (8 - _bits[0]);
+		channel[1] = (uint32)g >> (8 - _bits[1]);
+		channel[2] = (uint32)b >> (8 - _bits[2]);
+	}
+
+	void writeChannels(byte *pixel, const uint32 *channel) const {
+		int r = (int)(channel[0] << (8 - _bits[0]));
+		int g = (int)(channel[1] << (8 - _bits[1]));
+		int b = (int)(channel[2] << (8 - _bits[2]));
+		// the format cuts the low bits: give it the 8 bit value that has the channel in its high bits
+		writePixel(pixel, _bytes, storeColor(r | (r >> _bits[0]), g | (g >> _bits[1]), b | (b >> _bits[2]), 255));
+	}
+
+	// The channels of the colour of the source in the space of the target: cut to the bits of the format, or, for the transfers that diffuse their error,
+	// quantised with the error that the neighbours left.
+	void sourceChannels(const Color &c, int column, uint32 *channel) {
+		int value[3] = {c.red, c.green, c.blue};
+
+		if (!_diffuse) {
+			for (int i = 0; i < 3; i++)
+				channel[i] = (uint32)value[i] >> (8 - _bits[i]);
+
+			return;
+		}
+
+		for (int i = 0; i < 3; i++) {
+			int v = value[i] + _errorRight[i] + _errorDown[column * 3 + i];
+			v = v < 0 ? 0 : (v > 255 ? 255 : v);
+			int quantised = v & ~((1 << (8 - _bits[i])) - 1);
+			channel[i] = (uint32)v >> (8 - _bits[i]);
+			int difference = v - quantised;
+			_errorRight[i] = difference >> 1;
+			_errorDown[column * 3 + i] = difference - _errorRight[i];
+		}
+	}
+
+	void combine(byte *pixel, const Color &c, uint32 old, int column) {
+		uint32 s[3], d[3], r[3];
+		sourceChannels(c, column, s);
+		readChannels(old, d);
+
+		if (_family == kFamilyTransparent) {
+			uint32 key[3] = {(uint32)(_op[0] >> 8) >> (8 - _bits[0]), (uint32)(_op[1] >> 8) >> (8 - _bits[1]), (uint32)(_op[2] >> 8) >> (8 - _bits[2])};
+			bool same = s[0] == key[0] && s[1] == key[1] && s[2] == key[2];
+
+			// The key is compared with the whole word of the source, whose alpha byte is part of it: a pixel with an alpha is never the key.
+			if (_source.hasAlphaChannel() && c.alpha != 0 && _bits[0] == 8)
+				same = false;
+
+			if (same)
+				return;
+
+			writeChannels(pixel, s);
+			return;
+		}
+
+		for (int i = 0; i < 3; i++) {
+			uint32 mask = maxOf(i);
+
+			switch (_mode) {
+			case kModeSrcOr:
+				r[i] = s[i] & d[i];
+				break;
+			case kModeSrcXor:
+				r[i] = d[i];
+				break;
+			case kModeSrcBic:
+				r[i] = (~s[i] | d[i]) & mask;
+				break;
+			case kModeNotSrcCopy:
+				r[i] = ~s[i] & mask;
+				break;
+			case kModeNotSrcOr:
+				r[i] = d[i] & ~s[i] & mask;
+				break;
+			case kModeNotSrcXor:
+				r[i] = (s[i] ^ d[i]) & mask;
+				break;
+			case kModeNotSrcBic:
+				r[i] = (s[i] | d[i]) & mask;
+				break;
+			case kModeBlend:
+				r[i] = blendChannel(i, s[i], d[i]);
+				break;
+			case kModeAddPin:
+				r[i] = MIN<uint32>(s[i] + d[i], _limit[i]);
+				break;
+			case kModeAddOver:
+				r[i] = (s[i] + d[i]) & mask;
+				break;
+			case kModeSubPin: {
+				int diff = (int)d[i] - (int)s[i];
+				r[i] = (uint32)MAX<int>(diff, (int)_limit[i]);
+				break;
+			}
+			case kModeAddMax:
+				r[i] = MAX(s[i], d[i]);
+				break;
+			case kModeSubOver:
+				r[i] = (d[i] - s[i]) & mask;
+				break;
+			case kModeAdMin:
+				r[i] = MIN(s[i], d[i]);
+				break;
+			default:
+				r[i] = s[i];
+				break;
+			}
+		}
+
+		writeChannels(pixel, r);
+	}
+
+	uint32 blendChannel(int i, uint32 s, uint32 d) const {
+		if (_halfBlend)
+			return (s + d) >> 1;
+
+		uint32 w = _weight[i];
+		uint32 sum = w * s + (0x10000 - w) * d;
+
+		if (_version >= kVersion4_12)
+			sum += 0x8000;
+
+		return sum >> 16;
+	}
+
+	// The alpha modes of a source with an alpha channel. 3.0 divides by 255 (by 2047 in the five bit channels of a 16 bit target, whose result is five bits);
+	// 4.1.2 works with the rounded multiply in 8 bit channels, and its premultiplied modes add and subtract on whole words, so a carry or a borrow of a
+	// channel reaches the next one.
+	void blendAlpha(byte *pixel, const Color &c, uint32 old, int column, int row) const {
+		if (_mode == kModeStraightAlphaBlend) {
+			blendScaled(pixel, c, old, column, row);
+			return;
+		}
+
+		int alpha = c.alpha;
+
+		if (alpha == 0)
+			return;
+
+		if (alpha == 255) {
+			writePixel(pixel, _bytes, storeColor(c.red, c.green, c.blue, 255));
+			return;
+		}
+
+		int inverse = 255 - alpha;
+		byte oa, dr, dg, db;
+		_format.colorToARGB(old, oa, dr, dg, db);
+		uint32 out[3];
+
+		if (_version >= kVersion4_12 && _bytes == 2 && _bits[0] == 5 && _bits[1] == 5)
+			readSignExtended(old, dr, dg, db);
+
+		if (_version >= kVersion4_12) {
+			if (_bits[0] == 8)
+				roundedWord(c, inverse, old, out);
+			else
+				roundedChannels(c, inverse, dr, dg, db, out);
+		} else if (_bits[0] == 8) {
+			truncated(c, inverse, dr, dg, db, 255, 255, out);
+		} else {
+			// five bit channels: the destination is the channel shifted up three bits and the divisor is 2047
+			truncated(c, inverse, dr & 0xF8, dg & 0xF8, db & 0xF8, 2047, 2047, out);
+			uint32 word = out[2] | (out[1] << 5) | (out[0] << 10);
+			out[0] = (word >> 10) & 0x1F;
+			out[1] = (word >> 5) & 0x1F;
+			out[2] = word & 0x1F;
+			writeChannels(pixel, out);
+			return;
+		}
+
+		writeColor(pixel, out);
+	}
+
+	// 4.1.2 reads the green of a 16 bit destination through a sign extended load of the word that the big endian pixel makes in a little endian register, so a
+	// pixel whose green has the bit 2 set reads its two high green bits as set.
+	static void readSignExtended(uint32 pixel, byte &red, byte &green, byte &blue) {
+		uint32 word = (uint32)(((pixel & 0xFF) << 8) | ((pixel >> 8) & 0xFF));
+		uint32 duplicated = (uint32)(int32)(int16)word | (word << 16);
+		uint32 r = (duplicated >> 2) & 0x1F;
+		uint32 g = (duplicated >> 13) & 0x1F;
+		uint32 b = (duplicated >> 8) & 0x1F;
+		red = (byte)((r << 3) | (r >> 2));
+		green = (byte)((g << 3) | (g >> 2));
+		blue = (byte)((b << 3) | (b >> 2));
+	}
+
+	void truncated(const Color &c, int inverse, int dr, int dg, int db, int divisor, int unused, uint32 *out) const {
+		int source[3] = {c.red, c.green, c.blue};
+		int dest[3] = {dr, dg, db};
+
+		for (int i = 0; i < 3; i++) {
+			switch (_mode) {
+			case kModeStraightAlpha:
+				out[i] = (uint32)((inverse * dest[i] + c.alpha * source[i]) / divisor);
+				break;
+			case kModePreWhiteAlpha: {
+				int remaining = 255 * (source[i] - inverse);
+				out[i] = (uint32)((inverse * dest[i] + (remaining < 0 ? 0 : remaining)) / divisor);
+				break;
+			}
+			default:
+				out[i] = (uint32)((inverse * dest[i] + 255 * source[i]) / divisor);
+				break;
+			}
+		}
+
+		// the three channels are put together with an or: a channel that overflowed its byte spills into the next
+		if (divisor == 255) {
+			uint32 word = (out[0] << 16) | (out[1] << 8) | out[2];
+			out[0] = (word >> 16) & 0xFF;
+			out[1] = (word >> 8) & 0xFF;
+			out[2] = word & 0xFF;
+		}
+	}
+
+	// 4.1.2 in 8 bit channels of a 16 bit target; the premultiplied modes borrow and carry between the channels of the source word
+	void roundedChannels(const Color &c, int inverse, int dr, int dg, int db, uint32 *out) const {
+		int dest[3] = {dr, dg, db};
+		int source[3] = {c.red, c.green, c.blue};
+
+		switch (_mode) {
+		case kModeStraightAlpha:
+			for (int i = 0; i < 3; i++)
+				out[i] = (uint32)roundedBlend(c.alpha, source[i], dest[i]);
+
+			break;
+		case kModePreWhiteAlpha: {
+			uint32 word = (uint32)c.alpha | ((uint32)c.red << 8) | ((uint32)c.green << 16) | ((uint32)c.blue << 24);
+			uint32 reduced = word - (uint32)inverse * 0x01010100u;
+			out[0] = (((reduced >> 8) & 0xFF) + roundedScale((uint32)inverse, (uint32)dest[0])) & 0xFF;
+			out[1] = (((reduced >> 16) & 0xFF) + roundedScale((uint32)inverse, (uint32)dest[1])) & 0xFF;
+			out[2] = ((reduced >> 24) + roundedScale((uint32)inverse, (uint32)dest[2])) & 0xFF;
+			break;
+		}
+		default:
+			for (int i = 0; i < 3; i++)
+				out[i] = ((uint32)source[i] + roundedScale((uint32)inverse, (uint32)dest[i])) & 0xFF;
+
+			break;
+		}
+	}
+
+	// 4.1.2 into a 32 bit target: one modular sum on the word 0xAARRGGBB
+	void roundedWord(const Color &c, int inverse, uint32 old, uint32 *out) const {
+		byte oa, dr, dg, db;
+		_format.colorToARGB(old, oa, dr, dg, db);
+		int dest[3] = {dr, dg, db};
+		int source[3] = {c.red, c.green, c.blue};
+
+		if (_mode == kModeStraightAlpha) {
+			for (int i = 0; i < 3; i++)
+				out[i] = (uint32)roundedBlend(c.alpha, source[i], dest[i]);
+
+			return;
+		}
+
+		uint32 reversed = ((uint32)c.alpha << 24) | ((uint32)c.red << 16) | ((uint32)c.green << 8) | (uint32)c.blue;
+		uint32 destinationWord = ((uint32)oa << 24) | ((uint32)dr << 16) | ((uint32)dg << 8) | (uint32)db;
+		uint32 term = 0;
+
+		for (int shift = 0; shift < 32; shift += 8)
+			term |= roundedScale((uint32)inverse, (destinationWord >> shift) & 0xFF) << shift;
+
+		if (_mode == kModePreWhiteAlpha)
+			reversed -= (uint32)inverse * 0x01010100u;
+
+		uint32 sum = (reversed + term) & 0xFFFFFF;
+		out[0] = (sum >> 16) & 0xFF;
+		out[1] = (sum >> 8) & 0xFF;
+		out[2] = sum & 0xFF;
+	}
+
+	void blendScaled(byte *pixel, const Color &c, uint32 old, int column, int row) const {
+		byte oa, dr, dg, db;
+		_format.colorToARGB(old, oa, dr, dg, db);
+		uint32 out[3];
+		int dest[3] = {dr, dg, db};
+		int source[3] = {c.red, c.green, c.blue};
+		bool uniform = (_op[0] >> 8) == (_op[1] >> 8) && (_op[0] >> 8) == (_op[2] >> 8);
+
+		for (int i = 0; i < 3; i++) {
+			int scale = _op[i] >> 8;
+			int alpha;
+
+			if (_version >= kVersion4_12) {
+				uint32 accumulator = (uint32)(c.alpha * scale);
+				alpha = (int)(((accumulator >> 8) + accumulator + 128) >> 8);
+			} else {
+				alpha = (c.alpha * scale) / 255;
+			}
+
+			if (uniform && alpha == 0) {
+				out[i] = (uint32)dest[i];
+			} else if (_version >= kVersion4_12) {
+				out[i] = (uint32)roundedBlend(alpha, source[i], dest[i]);
+			} else {
+				out[i] = (uint32)(((255 - alpha) * dest[i] + alpha * source[i]) / 255);
+			}
+		}
+
+		if (_bits[0] < 8) {
+			// a 16 bit destination is blended in a 32 bit picture and copied back with the dither
+			int d = kOrderedDither[row & 3][column & 3];
+			writePixel(pixel, _bytes, storeColor(clampByte((int)out[0] + d), clampByte((int)out[1] + d), clampByte((int)out[2] + d), 255));
+			return;
+		}
+
+		writeColor(pixel, out);
+	}
+
+	void writeColor(byte *pixel, const uint32 *channel) const {
+		writePixel(pixel, _bytes, storeColor((int)(channel[0] & 0xFF), (int)(channel[1] & 0xFF), (int)(channel[2] & 0xFF), 255));
+	}
+};
+
+// Where a pixel of the target takes its colour from. The stretch of QuickDraw steps through the source in 16.16 numbers from the place that the inverse
+// matrix gives for the first pixel; a matrix that is not a plain scale (a flip, a rotation, a skew) maps each pixel of the bounding box back with the inverse
+// matrix, and the area that the transformed rectangle covers is the polygon of its corners.
+// ceil(numerator / denominator) for a positive denominator
+inline int64 ceilDivide(int64 numerator, int64 denominator) {
+	return numerator >= 0 ? (numerator + denominator - 1) / denominator : -((-numerator) / denominator);
+}
+
+class Sampler {
+public:
+	virtual ~Sampler() {}
+
+	// The source pixel of a target pixel, clamped to the source rectangle.
+	virtual void sample(int x, int y, int &sourceX, int &sourceY) const = 0;
+
+	// The part of a row that is covered: [left, right); false for none.
+	virtual bool span(int y, int &left, int &right) const = 0;
+};
+
+// A copy at an offset: every target pixel takes the source pixel at the same place.
+class OffsetSampler : public Sampler {
+public:
+	OffsetSampler(const Common::Rect &source, const Common::Rect &destination) : _source(source), _destination(destination) {}
+
+	void sample(int x, int y, int &sourceX, int &sourceY) const override {
+		sourceX = _source.left + (x - _destination.left);
+		sourceY = _source.top + (y - _destination.top);
+	}
+
+	bool span(int y, int &left, int &right) const override {
+		left = _destination.left;
+		right = _destination.right;
+		return y >= _destination.top && y < _destination.bottom;
+	}
+
+private:
+	Common::Rect _source;
+	Common::Rect _destination;
+};
+
+class StretchSampler : public Sampler {
+public:
+	StretchSampler(const Matrix &matrix, const Common::Rect &source, const Common::Rect &destination, const Fixed *quad) : _source(source),
+			_destination(destination) {
+		Matrix inverse;
+		matrixInverse(matrix, inverse);
+		Fixed points[6] = {quad[0], quad[1], quad[0] + 0x10000, quad[1], quad[0], quad[1] + 0x10000};
+		transformPoints(inverse, points, 3);
+		_stepX = points[2] - points[0];
+		_stepY = points[5] - points[1];
+		_startX = points[0] - ((Fixed)source.left << 16);
+		_startY = points[1] - ((Fixed)source.top << 16);
+
+		if (_startX < 0)
+			_startX = 0;
+
+		if (_startY < 0)
+			_startY = 0;
+	}
+
+	void sample(int x, int y, int &sourceX, int &sourceY) const override {
+		sourceX = _source.left + (int)(((int64)_startX + (int64)(x - _destination.left) * _stepX) >> 16);
+		sourceY = _source.top + (int)(((int64)_startY + (int64)(y - _destination.top) * _stepY) >> 16);
+		sourceX = CLIP<int>(sourceX, _source.left, _source.right - 1);
+		sourceY = CLIP<int>(sourceY, _source.top, _source.bottom - 1);
+	}
+
+	bool span(int y, int &left, int &right) const override {
+		left = _destination.left;
+		right = _destination.right;
+		return y >= _destination.top && y < _destination.bottom;
+	}
+
+private:
+	Common::Rect _source;
+	Common::Rect _destination;
+	Fixed _startX, _startY, _stepX, _stepY;
+};
+
+class TransformedSampler : public Sampler {
+public:
+	TransformedSampler(const Matrix &matrix, const Common::Rect &source, const Common::Rect &destination, const Fixed *quad) : _source(source),
+			_destination(destination) {
+		Matrix inverse;
+		matrixInverse(matrix, inverse);
+		Fixed minX = quad[0], maxX = quad[0], minY = quad[1], maxY = quad[1];
+
+		for (int i = 1; i < 4; i++) {
+			minX = MIN(minX, quad[i * 2]);
+			maxX = MAX(maxX, quad[i * 2]);
+			minY = MIN(minY, quad[i * 2 + 1]);
+			maxY = MAX(maxY, quad[i * 2 + 1]);
+		}
+
+		_columnStepX = inverse.m[0][0];
+		_columnStepY = inverse.m[0][1];
+		_rowStepX = inverse.m[1][0];
+		_rowStepY = inverse.m[1][1];
+		_startX = inverse.m[2][0] + fixMul(_columnStepX, minX) + fixMul(_rowStepX, minY);
+		_startY = inverse.m[2][1] + fixMul(_columnStepY, minX) + fixMul(_rowStepY, minY);
+
+		// A step of a whole pixel backwards starts one pixel earlier: the pixel that is sampled is the one before the edge.
+		if (_rowStepY < 0 || _columnStepY < 0) {
+			Fixed smaller = MIN(_rowStepY, _columnStepY);
+			if (smaller <= -0x10000)
+				_startY += smaller;
+		}
+
+		if (_columnStepX < 0 || _rowStepX < 0) {
+			Fixed smaller = MIN(_rowStepX, _columnStepX);
+			if (smaller <= -0x10000)
+				_startX += smaller;
+		}
+
+		// The first row and the first column of the bounding box that the destination holds: the samples are taken a pixel apart from the corner of the box
+		_firstColumn = MAX<int>(0, (int)(((int64)destination.left * 65536 - minX + 65535) >> 16));
+		_firstRow = MAX<int>(0, (int)(((int64)destination.top * 65536 - minY + 65535) >> 16));
+
+		// The polygon of the corners, rounded to whole pixels
+		for (int i = 0; i < 4; i++) {
+			_polygonX[i] = (int)(((int64)quad[i * 2] + 0x8000) >> 16);
+			_polygonY[i] = (int)(((int64)quad[i * 2 + 1] + 0x8000) >> 16);
+		}
+	}
+
+	void sample(int x, int y, int &sourceX, int &sourceY) const override {
+		int64 column = _firstColumn + (x - _destination.left);
+		int64 row = _firstRow + (y - _destination.top);
+		int64 mappedX = (int64)(uint32)_startX + row * _rowStepX + column * _columnStepX;
+		int64 mappedY = (int64)(uint32)_startY + row * _rowStepY + column * _columnStepY;
+		int32 fixedX = (int32)(uint32)mappedX - ((int32)_source.left << 16);
+		int32 fixedY = (int32)(uint32)mappedY - ((int32)_source.top << 16);
+		sourceX = _source.left + (fixedX >> 16);
+		sourceY = _source.top + (fixedY >> 16);
+		sourceX = CLIP<int>(sourceX, _source.left, _source.right - 1);
+		sourceY = CLIP<int>(sourceY, _source.top, _source.bottom - 1);
+	}
+
+	bool span(int y, int &left, int &right) const override {
+		bool found = false;
+		left = right = 0;
+
+		for (int i = 0; i < 4; i++) {
+			int j = (i + 1) & 3;
+			int y0 = _polygonY[i], y1 = _polygonY[j];
+
+			if (y0 == y1 || y < MIN(y0, y1) || y >= MAX(y0, y1))
+				continue;
+
+			// the crossing of the edge with the top of the row, rounded up
+			int64 numerator = (int64)_polygonX[i] * (y1 - y0) + (int64)(y - y0) * (_polygonX[j] - _polygonX[i]);
+			int64 denominator = y1 - y0;
+
+			if (denominator < 0) {
+				numerator = -numerator;
+				denominator = -denominator;
+			}
+
+			int crossing = (int)ceilDivide(numerator, denominator);
+
+			if (!found) {
+				left = right = crossing;
+				found = true;
+			} else {
+				left = MIN(left, crossing);
+				right = MAX(right, crossing);
+			}
+		}
+
+		return found && right > left;
+	}
+
+private:
+	Common::Rect _source;
+	Common::Rect _destination;
+	Fixed _startX, _startY;
+	Fixed _columnStepX, _columnStepY, _rowStepX, _rowStepY;
+	int _firstColumn, _firstRow;
+	int _polygonX[4], _polygonY[4];
+};
+
+} // End of anonymous namespace
+
+TransferFamily transferFamily(const GraphicsMode &mode) {
+	uint16 number = mode.mode & ~kModeDitherCopy;
+
+	if (number >= kModeStraightAlpha && number <= kModeStraightAlphaBlend)
+		return kFamilyAlpha;
+
+	if (number == kModeSrcCopy)
+		return kFamilyCopy;
+
+	if (number <= kModeNotSrcBic)
+		return kFamilyBoolean;
+
+	if (number == kModeTransparent)
+		return kFamilyTransparent;
+
+	if (number >= kModeBlend && number <= kModeAdMin)
+		return kFamilyArithmetic;
+
+	return kFamilyUnknown;
+}
+
+uint32 indexedTransferMode(uint16 mode, Version version) {
+	return (uint32)mode & (version >= kVersion4_12 ? 0xFFFFFF97u : 0xFFFFFFB7u);
+}
+
+namespace {
+
+// How much of the picture the matte shows at a pixel of the source: 255 all of it, 0 none; a pixel
+// outside the matte shows nothing, and with no matte every pixel shows all of it.
+int matteAlpha(const Matte *matte, int x, int y) {
+	if (!matte || matte->isEmpty())
+		return 255;
+
+	int left = matte->bounds.left, top = matte->bounds.top;
+
+	if (x < left || x >= matte->bounds.right || y < top || y >= matte->bounds.bottom)
+		return 0;
+
+	return matte->alpha[(uint)((y - top) * matte->bounds.width() + (x - left))];
+}
+
+// Error diffusion into a device of 1, 2 or 4 bits, as the system draws a picture with the dither flag into such a device. The rows go to and fro, the first
+// from left to right; half of the error of a pixel goes on to the next pixel of the row and the other half to the pixel below it.
+class LowDepthDitherer {
+public:
+	LowDepthDitherer(const IndexedDevice &device, int width) : _device(device), _reverse(true), _errors(width * 3, 0) {
+		if (device.depth() == 1 && device.isStandard())
+			_kind = kBlackAndWhite;
+		else if (device.isGray())
+			_kind = kGray;
+		else
+			_kind = kColor;
+
+		_carry[0] = _carry[1] = _carry[2] = 0;
+	}
+
+	// Start a row; true when it goes from right to left.
+	bool beginRow() {
+		_reverse = !_reverse;
+		_carry[0] = _carry[1] = _carry[2] = 0;
+		return _reverse;
+	}
+
+	// The index of the pixel at a column of the rectangle.
+	byte pixel(int column, const Color &c) {
+		int *error = &_errors[column * 3];
+
+		if (_kind == kColor)
+			return colorPixel(error, c);
+
+		int value = clampLevel(_carry[0] + error[0] + ((5 * c.red + 9 * c.green + 2 * c.blue) >> 4));
+		byte index;
+
+		if (_kind == kBlackAndWhite) {
+			if (value < 128) {
+				index = 1;
+			} else {
+				index = 0;
+				value -= 255;
+			}
+		} else {
+			index = _device.grayEntry(value);
+			value -= _device.palette()[index * 3 + 2];
+		}
+
+		_carry[0] = value >> 1;
+		error[0] = value - (value >> 1);
+		return index;
+	}
+
+	// A pixel that the clip leaves out: the error that was to go into it is forgotten.
+	void skip(int column) {
+		_carry[0] = _carry[1] = _carry[2] = 0;
+
+		for (int i = 0; i < 3; i++)
+			_errors[column * 3 + i] = 0;
+	}
+
+private:
+	enum Kind {
+		kBlackAndWhite,
+		kGray,
+		kColor
+	};
+
+	static int clampLevel(int value) {
+		return value < 0 ? 0 : (value > 255 ? 255 : value);
+	}
+
+	byte colorPixel(int *error, const Color &c) {
+		int wanted[3] = {c.red, c.green, c.blue};
+		int level[3];
+
+		for (int i = 0; i < 3; i++)
+			level[i] = clampLevel(_carry[i] + error[i] + wanted[i]);
+
+		byte index = _device.nearest((byte)level[0], (byte)level[1], (byte)level[2]);
+		const byte *entry = _device.palette() + index * 3;
+
+		for (int i = 0; i < 3; i++) {
+			int difference = level[i] - entry[i];
+			_carry[i] = difference >> 1;
+			// the error that goes down is kept in a byte, as the system keeps it
+			error[i] = (int8)(difference - _carry[i]);
+		}
+
+		return index;
+	}
+
+	const IndexedDevice &_device;
+	Kind _kind;
+	bool _reverse;
+	int _carry[3];
+	Common::Array<int> _errors;
+};
+
+// The mask that a matte makes of a picture: the alpha of the matte is turned into black and white pixels by error diffusion over the rectangle that the
+// picture is drawn into, the rows to and fro, the first from left to right, and the picture is drawn where the result is black, so that the density of the
+// drawn pixels follows the alpha. A pixel that the sampler does not cover has no alpha.
+class MatteMask {
+public:
+	MatteMask(const Matte *matte, const Common::Point &offset, const Common::Rect &destination, const Sampler &sampler) : _area(destination) {
+		if (!matte || matte->isEmpty())
+			return;
+
+		int width = destination.width();
+		int height = destination.height();
+		_bits.resize((uint)(width * height));
+		Common::Array<int> error(width, 0);
+
+		for (int row = 0; row < height; row++) {
+			int y = destination.top + row;
+			int left = 0, right = 0;
+			bool covered = sampler.span(y, left, right);
+			bool reverse = (row & 1) != 0;
+			int carry = 0;
+
+			for (int i = 0; i < width; i++) {
+				int column = reverse ? width - 1 - i : i;
+				int x = destination.left + column;
+				int alpha = 0;
+
+				if (covered && x >= left && x < right) {
+					int sx, sy;
+					sampler.sample(x, y, sx, sy);
+					alpha = matteAlpha(matte, sx + offset.x, sy + offset.y);
+				}
+
+				int value = 255 - alpha + carry + error[column];
+				value = value < 0 ? 0 : (value > 255 ? 255 : value);
+				byte bit = 0;
+
+				if (value < 128)
+					bit = 1;
+				else
+					value -= 255;
+
+				carry = value >> 1;
+				error[column] = value - carry;
+				_bits[(uint)(row * width + column)] = bit;
+			}
+		}
+	}
+
+	bool visible(int x, int y) const {
+		if (_bits.empty())
+			return true;
+
+		return _bits[(uint)((y - _area.top) * _area.width() + (x - _area.left))] != 0;
+	}
+
+private:
+	Common::Rect _area;
+	Common::Array<byte> _bits;
+};
+
+// The index that a Boolean transfer leaves in a device: the operation works on the bits of the indices of the source and of the pixel that is there.
+byte booleanIndex(uint16 number, byte source, byte old, uint mask) {
+	switch (number) {
+	case kModeSrcOr:
+		return (byte)((source | old) & mask);
+	case kModeSrcBic:
+		return (byte)(~(source | old) & mask);
+	case kModeNotSrcOr:
+		return (byte)((old | ~source) & mask);
+	case kModeNotSrcXor:
+		return (byte)(~(source ^ old) & mask);
+	case kModeNotSrcBic:
+		return (byte)(source & ~old & mask);
+	default:
+		// srcXor inverts what is there, but the state that tells how is not kept between calls
+		return old;
+	}
+}
+
+// The index that an arithmetic transfer leaves in a device: the colour of the source and the colour of the entry that is there are combined as in a direct
+// colour device, and the result is looked up again.
+class IndexedArithmetic {
+public:
+	IndexedArithmetic(const IndexedDevice &device, const TransferOptions &options, const SourcePlane &plane, int width, Version version) :
+			_device(device),
+			_painter(wideFormat(), options.mode, plane, width, version) {
+	}
+
+	byte pixel(const Color &c, byte old, int column, int row) {
+		const byte *entry = _device.palette() + old * 3;
+		byte word[4];
+		WRITE_UINT32(word, 0xFF000000u | ((uint32)entry[0] << 16) | ((uint32)entry[1] << 8) | entry[2]);
+		_painter.paint(word, c, column, row);
+		uint32 result = READ_UINT32(word);
+		return _device.mapped((byte)(result >> 16), (byte)(result >> 8), (byte)result);
+	}
+
+private:
+	static Graphics::PixelFormat wideFormat() {
+		return Graphics::PixelFormat(4, 8, 8, 8, 8, 16, 8, 0, 24);
+	}
+
+	const IndexedDevice &_device;
+	DirectPainter _painter;
+};
+
+// Draw into a device of 1, 2, 4 or 8 bits.
+void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const Common::Rect &area, const Sampler &sampler, const TransferOptions &options,
+		Version version, const MatteMask &mask) {
+	Graphics::Surface &out = *target.surface;
+	IndexedDevice device(version);
+	device.setPalette(target.depth, target.palette, target.paletteSize);
+	TransferFamily family = transferFamily(options.mode);
+	uint16 number = options.mode.mode & ~kModeDitherCopy;
+	bool lowDepth = target.depth < 8;
+	bool copy = family == kFamilyCopy;
+	bool dither = copy && (options.mode.mode & kModeDitherCopy) != 0 && (lowDepth || plane.isWideDirect());
+	uint pixelMask = (1u << target.depth) - 1;
+	int width = area.width();
+	int wholeGroups = width & ~3;
+	LowDepthDitherer ditherer(device, width);
+	IndexedArithmetic arithmetic(device, options, plane, width, version);
+
+	// the pixel that a transparent transfer leaves alone is the one of the colour that the opcolor stands for
+	byte key = device.mapped((byte)(options.mode.opColor[0] >> 8), (byte)(options.mode.opColor[1] >> 8), (byte)(options.mode.opColor[2] >> 8));
+
+	for (int y = area.top; y < area.bottom; y++) {
+		bool reverse = lowDepth && dither ? ditherer.beginRow() : false;
+		int left, right;
+
+		if (!sampler.span(y, left, right))
+			continue;
+
+		left = MAX<int>(left, area.left);
+		right = MIN<int>(right, area.right);
+
+		for (int i = 0; i < right - left; i++) {
+			int x = reverse ? right - 1 - i : left + i;
+			int column = x - area.left;
+			int row = y - area.top;
+
+			if ((options.clip && !options.clip->contains(x, y)) || !mask.visible(x, y)) {
+				if (lowDepth && dither)
+					ditherer.skip(column);
+
+				continue;
+			}
+
+			int sx, sy;
+			sampler.sample(x, y, sx, sy);
+			Color c = plane.color(sx, sy);
+			byte r = (byte)c.red, g = (byte)c.green, b = (byte)c.blue;
+			byte *pixel = (byte *)out.getBasePtr(x, y);
+			byte index;
+
+			if (family == kFamilyBoolean) {
+				if (number == kModeNotSrcCopy)
+					index = device.mapped(255 - r, 255 - g, 255 - b);
+				else
+					index = booleanIndex(number, device.mapped(r, g, b), *pixel, pixelMask);
+			} else if (family == kFamilyArithmetic) {
+				index = arithmetic.pixel(c, *pixel, column, row);
+			} else if (family == kFamilyTransparent) {
+				index = device.mapped(r, g, b);
+
+				if (index == key)
+					index = *pixel;
+			} else if (lowDepth) {
+				index = dither ? ditherer.pixel(column, c) : device.quantize(r, g, b);
+			} else if (!dither) {
+				index = device.plain(r, g, b);
+			} else if (plane.hasAlphaChannel()) {
+				// a 32 bit source takes two of the four entries of a cell: the row says which pair, the column which of the two
+				int parity = column < wholeGroups ? column & 1 : (width - 1 - column) & 1;
+				uint32 entry = device.ditherLookup()[IndexedDevice::cell(r, g, b)];
+				index = (byte)(entry >> (((row & 1) ? 16 : 0) + (parity ? 0 : 8)));
+			} else {
+				index = device.dithered(r, g, b, width - 1 - column, row + 1);
+			}
+
+			*pixel = index;
+		}
+	}
+}
+
+// Draw the part of a destination rectangle that the sampler covers.
+void drawSampled(const TransferSource &source, const TransferTarget &target, const Common::Rect &destination, const Sampler &sampler,
+		const TransferOptions &options, Version version) {
+	Graphics::Surface &out = *target.surface;
+	Common::Rect area = destination;
+	area.clip(Common::Rect(out.w, out.h));
+
+	if (options.clip) {
+		Common::Rect bounds = options.clip->bounds();
+		area.clip(bounds);
+	}
+
+	if (area.isEmpty())
+		return;
+
+	SourcePlane plane(source);
+
+	if (target.isIndexed()) {
+		MatteMask indexedMask(options.matte, options.matteOffset, destination, sampler);
+		drawIndexed(plane, target, area, sampler, options, version, indexedMask);
+		return;
+	}
+
+	DirectPainter painter(out.format, options.mode, plane, area.width(), version);
+	MatteMask mask(options.matte, options.matteOffset, destination, sampler);
+
+	for (int y = area.top; y < area.bottom; y++) {
+		bool reverse = painter.beginRow();
+		int left, right;
+
+		if (!sampler.span(y, left, right))
+			continue;
+
+		left = MAX<int>(left, area.left);
+		right = MIN<int>(right, area.right);
+
+		for (int i = 0; i < right - left; i++) {
+			int x = reverse ? right - 1 - i : left + i;
+
+			if (options.clip && !options.clip->contains(x, y)) {
+				painter.skip(x - area.left);
+				continue;
+			}
+
+			if (!mask.visible(x, y)) {
+				painter.skip(x - area.left);
+				continue;
+			}
+
+			int sx, sy;
+			sampler.sample(x, y, sx, sy);
+			painter.paint((byte *)out.getBasePtr(x, y), plane.color(sx, sy), x - destination.left, y - destination.top);
+		}
+	}
+}
+
+} // End of anonymous namespace
+
+void transferRect(const TransferSource &source, const Common::Rect &sourceRect, const TransferTarget &target, const Common::Rect &targetRect,
+		const TransferOptions &options, Version version) {
+	if (!source.surface || !target.surface || sourceRect.isEmpty() || targetRect.isEmpty())
+		return;
+
+	if (sourceRect.width() == targetRect.width() && sourceRect.height() == targetRect.height()) {
+		drawSampled(source, target, targetRect, OffsetSampler(sourceRect, targetRect), options, version);
+		return;
+	}
+
+	Matrix matrix;
+	matrixFromRects(matrix, sourceRect, targetRect);
+	transferWarp(source, sourceRect, matrix, target, options, version);
+}
+
+void transferWarp(const TransferSource &source, const Common::Rect &sourceRect, const Matrix &matrix, const TransferTarget &target,
+		const TransferOptions &options, Version version) {
+	if (!source.surface || !target.surface || sourceRect.isEmpty())
+		return;
+
+	MatrixType type = matrixType(matrix);
+
+	if (type == kMatrixPerspective) {
+		warning("QuickTimeModern: the transfer kernels do not draw through a perspective matrix");
+		return;
+	}
+
+	Fixed quad[8];
+	Common::Rect destination = sourceRect;
+	transformRect(matrix, destination, quad);
+
+	if (destination.isEmpty())
+		return;
+
+	// A plain scale or move is a stretch; a flip, a rotation or a skew maps every pixel back
+	bool flipped = matrix.m[0][0] < 0 || matrix.m[1][1] < 0;
+
+	if (type <= kMatrixScaleTranslate && !flipped) {
+		drawSampled(source, target, destination, StretchSampler(matrix, sourceRect, destination, quad), options, version);
+	} else {
+		drawSampled(source, target, destination, TransformedSampler(matrix, sourceRect, destination, quad), options, version);
+	}
+}
+
+void fillRect(const TransferTarget &target, const Common::Rect &rect, uint32 color) {
+	if (!target.surface)
+		return;
+
+	Common::Rect area = rect;
+	area.clip(Common::Rect(target.surface->w, target.surface->h));
+
+	for (int y = area.top; y < area.bottom; y++) {
+		for (int x = area.left; x < area.right; x++)
+			writePixel((byte *)target.surface->getBasePtr(x, y), target.surface->format.bytesPerPixel, color);
+	}
+}
+
+void grayPalette(uint depth, byte *rgb) {
+	uint count = 1u << depth;
+
+	for (uint i = 0; i < count; i++) {
+		byte level = (byte)(255 - i * 255 / (count - 1));
+		rgb[i * 3] = rgb[i * 3 + 1] = rgb[i * 3 + 2] = level;
+	}
+}
+
+} // End of namespace QuickTimeModern

@@ -1,0 +1,307 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include <cxxtest/TestSuite.h>
+
+#include "video/quicktime/common/matrix.h"
+#include "video/quicktime/common/region.h"
+#include "video/quicktime/display.h"
+#include "video/quicktime/modern/compositor.h"
+
+class QuickTimeModernCompositorTestSuite : public CxxTest::TestSuite {
+	static const uint32 kWhite = 0xFFFFFFFFu;
+	static const uint32 kBlack = 0xFF000000u;
+
+	struct Fixture {
+		QuickTime::Version version;
+		QuickTime::DisplayModel display;
+		QuickTimeModern::Compositor compositor;
+
+		explicit Fixture(QuickTime::Version version = QuickTime::kVersion4_12) : version(version),
+				display(QuickTime::DisplayModel::forDepth(32)), compositor(display, version) {
+			compositor.setBackground(kWhite);
+		}
+	};
+
+	// A layer of 32 bit pixels with a different colour in every pixel: 0xFF000000 plus the column in blue, the row in green
+	static QuickTimeModern::Layer *makeLayer(QuickTimeModern::Compositor &compositor, int w, int h) {
+		QuickTimeModern::Layer *layer = compositor.newLayer(Common::Rect(w, h), compositor.display().frameFormat());
+		for (int y = 0; y < h; y++) {
+			for (int x = 0; x < w; x++)
+				*(uint32 *)layer->surface().getBasePtr(x, y) = kBlack | ((uint32)(y * 16) << 8) | (uint32)(x * 16);
+		}
+
+		return layer;
+	}
+
+	static uint32 pixel(const Graphics::ManagedSurface &surface, int x, int y) {
+		return *(const uint32 *)surface.getBasePtr(x, y);
+	}
+
+	static QuickTime::Matrix translation(int dx, int dy) {
+		QuickTime::Matrix matrix;
+		QuickTime::matrixIdentity(matrix);
+		matrix.m[2][0] = (QuickTime::Fixed)((uint32)dx << 16);
+		matrix.m[2][1] = (QuickTime::Fixed)((uint32)dy << 16);
+		return matrix;
+	}
+
+public:
+	void test_a_new_box_is_filled_with_the_background_and_damaged() {
+		Fixture f;
+		f.compositor.setBox(Common::Rect(10, 20, 14, 23));
+		TS_ASSERT_EQUALS(f.compositor.surface().w, 4);
+		TS_ASSERT_EQUALS(f.compositor.surface().h, 3);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 0), kWhite);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 3, 2), kWhite);
+		TS_ASSERT(f.compositor.needsRender());
+		TS_ASSERT(f.compositor.damagedArea() == Common::Rect(4, 3));
+
+		f.compositor.clearDamage();
+		TS_ASSERT(!f.compositor.needsRender());
+	}
+
+	void test_an_empty_box_leaves_the_surface_empty() {
+		Fixture f;
+		f.compositor.setBox(Common::Rect(5, 5, 5, 9));
+		TS_ASSERT_EQUALS(f.compositor.surface().w, 0);
+	}
+
+	void test_a_layer_drawn_with_a_translation_lands_at_the_offset() {
+		Fixture f;
+		f.compositor.setBox(Common::Rect(0, 0, 8, 8));
+		QuickTimeModern::Layer *layer = makeLayer(f.compositor, 3, 2);
+		f.compositor.clearDamage();
+		f.compositor.draw(*layer, Common::Rect(3, 2), translation(4, 5), nullptr, nullptr, QuickTimeModern::GraphicsMode());
+
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 4, 5), kBlack);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 6, 6), kBlack | (16u << 8) | 32u);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 3, 5), kWhite);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 7, 5), kWhite);
+		TS_ASSERT(f.compositor.damagedArea() == Common::Rect(4, 5, 7, 7));
+	}
+
+	void test_the_origin_of_the_box_is_taken_from_movie_coordinates() {
+		Fixture f;
+		f.compositor.setBox(Common::Rect(100, 50, 108, 58));
+		QuickTimeModern::Layer *layer = makeLayer(f.compositor, 2, 2);
+		f.compositor.draw(*layer, Common::Rect(2, 2), translation(101, 52), nullptr, nullptr, QuickTimeModern::GraphicsMode());
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 1, 2), kBlack);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 0), kWhite);
+	}
+
+	void test_a_clip_region_keeps_the_rest_of_the_picture() {
+		Fixture f;
+		f.compositor.setBox(Common::Rect(0, 0, 6, 4));
+		QuickTimeModern::Layer *layer = makeLayer(f.compositor, 6, 4);
+		QuickTime::Region clip(Common::Rect(2, 1, 4, 3));
+		f.compositor.draw(*layer, Common::Rect(6, 4), translation(0, 0), &clip, nullptr, QuickTimeModern::GraphicsMode());
+
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 2, 1), pixel(layer->surface(), 2, 1));
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 3, 2), pixel(layer->surface(), 3, 2));
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 1, 1), kWhite);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 4, 2), kWhite);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 2, 3), kWhite);
+	}
+
+	void test_a_double_scale_repeats_every_pixel() {
+		Fixture f;
+		f.compositor.setBox(Common::Rect(0, 0, 8, 4));
+		QuickTimeModern::Layer *layer = makeLayer(f.compositor, 4, 2);
+		QuickTime::Matrix matrix;
+		QuickTime::matrixIdentity(matrix);
+		matrix.m[0][0] = 0x20000;
+		matrix.m[1][1] = 0x20000;
+		f.compositor.draw(*layer, Common::Rect(4, 2), matrix, nullptr, nullptr, QuickTimeModern::GraphicsMode());
+
+		for (int y = 0; y < 4; y++) {
+			for (int x = 0; x < 8; x++)
+				TS_ASSERT_EQUALS(pixel(f.compositor.surface(), x, y), pixel(layer->surface(), x / 2, y / 2));
+		}
+	}
+
+	void test_a_half_scale_takes_every_other_pixel() {
+		Fixture f;
+		f.compositor.setBox(Common::Rect(0, 0, 2, 2));
+		QuickTimeModern::Layer *layer = makeLayer(f.compositor, 4, 4);
+		QuickTime::Matrix matrix;
+		QuickTime::matrixIdentity(matrix);
+		matrix.m[0][0] = 0x8000;
+		matrix.m[1][1] = 0x8000;
+		f.compositor.draw(*layer, Common::Rect(4, 4), matrix, nullptr, nullptr, QuickTimeModern::GraphicsMode());
+
+		for (int y = 0; y < 2; y++) {
+			for (int x = 0; x < 2; x++)
+				TS_ASSERT_EQUALS(pixel(f.compositor.surface(), x, y), pixel(layer->surface(), x * 2, y * 2));
+		}
+	}
+
+	void test_a_horizontal_flip_mirrors_the_picture() {
+		Fixture f;
+		f.compositor.setBox(Common::Rect(0, 0, 4, 2));
+		QuickTimeModern::Layer *layer = makeLayer(f.compositor, 4, 2);
+		QuickTime::Matrix matrix;
+		QuickTime::matrixIdentity(matrix);
+		matrix.m[0][0] = -0x10000;
+		matrix.m[2][0] = 4 << 16;
+		f.compositor.draw(*layer, Common::Rect(4, 2), matrix, nullptr, nullptr, QuickTimeModern::GraphicsMode());
+
+		for (int y = 0; y < 2; y++) {
+			for (int x = 0; x < 4; x++)
+				TS_ASSERT_EQUALS(pixel(f.compositor.surface(), x, y), pixel(layer->surface(), 3 - x, y));
+		}
+	}
+
+	void test_a_quarter_turn_rotates_the_picture() {
+		Fixture f;
+		f.compositor.setBox(Common::Rect(0, 0, 2, 3));
+		QuickTimeModern::Layer *layer = makeLayer(f.compositor, 3, 2);
+		// (x, y) goes to (2 - y, x)
+		QuickTime::Matrix matrix;
+		QuickTime::matrixIdentity(matrix);
+		matrix.m[0][0] = 0;
+		matrix.m[0][1] = 0x10000;
+		matrix.m[1][0] = -0x10000;
+		matrix.m[1][1] = 0;
+		matrix.m[2][0] = 2 << 16;
+		f.compositor.draw(*layer, Common::Rect(3, 2), matrix, nullptr, nullptr, QuickTimeModern::GraphicsMode());
+
+		for (int y = 0; y < 2; y++) {
+			for (int x = 0; x < 3; x++)
+				TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 1 - y, x), pixel(layer->surface(), x, y));
+		}
+	}
+
+	void test_erase_fills_a_region_with_the_background() {
+		Fixture f;
+		f.compositor.setBox(Common::Rect(0, 0, 4, 4));
+		QuickTimeModern::Layer *layer = makeLayer(f.compositor, 4, 4);
+		f.compositor.draw(*layer, Common::Rect(4, 4), translation(0, 0), nullptr, nullptr, QuickTimeModern::GraphicsMode());
+		f.compositor.clearDamage();
+
+		QuickTime::Region area(Common::Rect(1, 1, 3, 3));
+		f.compositor.erase(area);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 1, 1), kWhite);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 2, 2), kWhite);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 0), pixel(layer->surface(), 0, 0));
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 3, 3), pixel(layer->surface(), 3, 3));
+		TS_ASSERT(f.compositor.damagedArea() == Common::Rect(1, 1, 3, 3));
+	}
+
+	void test_erase_of_an_area_that_is_not_a_rectangle_keeps_the_corners() {
+		Fixture f;
+		f.compositor.setBox(Common::Rect(0, 0, 4, 4));
+		QuickTimeModern::Layer *layer = makeLayer(f.compositor, 4, 4);
+		f.compositor.draw(*layer, Common::Rect(4, 4), translation(0, 0), nullptr, nullptr, QuickTimeModern::GraphicsMode());
+
+		QuickTime::Region area(Common::Rect(0, 0, 4, 4));
+		QuickTime::Region hole(Common::Rect(1, 1, 3, 3));
+		area.subtract(hole);
+		f.compositor.erase(area);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 0), kWhite);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 3, 1), kWhite);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 1, 1), pixel(layer->surface(), 1, 1));
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 2, 2), pixel(layer->surface(), 2, 2));
+	}
+
+	void test_the_composite_reaches_the_picture_only_through_the_mask() {
+		Fixture f;
+		f.compositor.setBox(Common::Rect(0, 0, 4, 2));
+		f.compositor.setCompositeNeeded(true);
+		TS_ASSERT(f.compositor.composite() != nullptr);
+
+		QuickTimeModern::Layer *layer = makeLayer(f.compositor, 4, 2);
+		f.compositor.draw(*layer, Common::Rect(4, 2), translation(0, 0), nullptr, nullptr, QuickTimeModern::GraphicsMode(), f.compositor.composite());
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 1, 0), kWhite);
+		TS_ASSERT_EQUALS(pixel(f.compositor.composite()->surface(), 1, 0), pixel(layer->surface(), 1, 0));
+
+		QuickTime::Region mask(Common::Rect(1, 0, 3, 2));
+		f.compositor.flushComposite(mask);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 1, 0), pixel(layer->surface(), 1, 0));
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 2, 1), pixel(layer->surface(), 2, 1));
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 0), kWhite);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 3, 1), kWhite);
+
+		f.compositor.setCompositeNeeded(false);
+		TS_ASSERT(f.compositor.composite() == nullptr);
+	}
+
+	void test_a_matte_draws_the_picture_where_the_diffused_alpha_is_dark() {
+		Fixture f;
+		f.compositor.setBox(Common::Rect(0, 0, 4, 2));
+		QuickTimeModern::Layer *layer = f.compositor.newLayer(Common::Rect(4, 2), f.compositor.display().frameFormat());
+		for (int y = 0; y < 2; y++) {
+			for (int x = 0; x < 4; x++)
+				*(uint32 *)layer->surface().getBasePtr(x, y) = kBlack;
+		}
+
+		// opaque, clear, and two values in the middle that the error of the pixel before decides
+		QuickTimeModern::Matte matte;
+		matte.bounds = Common::Rect(4, 2);
+		static const byte alpha[8] = {255, 0, 129, 128, 255, 255, 0, 0};
+		for (int i = 0; i < 8; i++)
+			matte.alpha.push_back(alpha[i]);
+
+		f.compositor.draw(*layer, Common::Rect(4, 2), translation(0, 0), nullptr, &matte, QuickTimeModern::GraphicsMode());
+
+		// first row, left to right: 255 is drawn and 0 is not; the 129 is drawn and passes half of what it left out of its pixel on, which is enough to keep
+		// the 128 after it clear
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 0), kBlack);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 1, 0), kWhite);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 2, 0), kBlack);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 3, 0), kWhite);
+
+		// second row, right to left: the two clear pixels on the right stay clear, the opaque ones on the left are drawn
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 1), kBlack);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 1, 1), kBlack);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 2, 1), kWhite);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 3, 1), kWhite);
+	}
+
+	void test_a_released_layer_is_gone() {
+		Fixture f;
+		f.compositor.setBox(Common::Rect(0, 0, 2, 2));
+		f.compositor.setCompositeNeeded(true);
+		QuickTimeModern::Layer *composite = f.compositor.composite();
+		f.compositor.releaseLayer(composite);
+		TS_ASSERT(f.compositor.composite() == nullptr);
+	}
+
+	void test_the_blend_mode_weights_the_source_by_the_opcolor() {
+		Fixture f(QuickTime::kVersion3_0);
+		f.compositor.setBox(Common::Rect(0, 0, 1, 1));
+		QuickTimeModern::Layer *layer = f.compositor.newLayer(Common::Rect(1, 1), f.compositor.display().frameFormat());
+		*(uint32 *)layer->surface().getBasePtr(0, 0) = kBlack | 0x400000u | 0x008000u | 0x0000C0u;
+
+		QuickTimeModern::GraphicsMode mode;
+		mode.mode = QuickTimeModern::kModeBlend;
+		mode.opColor[0] = 0x4000;
+		mode.opColor[1] = 0x4000;
+		mode.opColor[2] = 0x4000;
+		f.compositor.draw(*layer, Common::Rect(1, 1), translation(0, 0), nullptr, nullptr, mode);
+
+		// a quarter of the source over three quarters of white
+		uint32 result = pixel(f.compositor.surface(), 0, 0);
+		TS_ASSERT_EQUALS((result >> 16) & 0xFF, (0x40u * 0x4000 + 255u * 0xC000) >> 16);
+		TS_ASSERT_EQUALS((result >> 8) & 0xFF, (0x80u * 0x4000 + 255u * 0xC000) >> 16);
+		TS_ASSERT_EQUALS(result & 0xFF, (0xC0u * 0x4000 + 255u * 0xC000) >> 16);
+	}
+};

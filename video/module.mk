@@ -69,6 +69,8 @@ MODULE_OBJS += \
 	quicktime/modern/datahandler.o \
 	quicktime/modern/edits.o \
 	quicktime/modern/icm.o \
+	quicktime/modern/indexed.o \
+	quicktime/modern/indexed_tables.o \
 	quicktime/modern/media.o \
 	quicktime/modern/movie.o \
 	quicktime/modern/runtime.o \
@@ -76,6 +78,7 @@ MODULE_OBJS += \
 	quicktime/modern/sound.o \
 	quicktime/modern/timebase.o \
 	quicktime/modern/track.o \
+	quicktime/modern/transfer.o \
 	quicktime/modern/video.o \
 	quicktime/resources.o \
 	quicktime/runtime.o \

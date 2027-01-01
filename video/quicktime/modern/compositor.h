@@ -146,19 +146,19 @@ private:
 };
 
 /**
- * The picture of a movie and what draws into it: QuickDraw of the original as
- * far as the composition of tracks needs it, and nothing more.
+ * The picture of a movie and what draws into it: the part of QuickDraw that the
+ * composition of tracks needs, and nothing more.
  *
  * It owns the surface of the movie box in the pixel format of the display
  * model, its palette at the indexed depths, the layers that tracks draw into,
  * the damage since the host last rendered, and the transfers: a source layer
  * into a destination under a matrix, a clip region, a matte and a graphics
- * mode (CopyBits and DecompressImage of the original). The kernels are
- * parametric over the pixel format, the mode and the display model: direct
+ * mode (what CopyBits and DecompressImage do in QuickTime 3 to 5). The kernels
+ * are parametric over the pixel format, the mode and the display model: direct
  * depths convert with the rules of common/pixel (the same pixels as the
  * legacy engine at 15 to 32 bits, checked), the indexed depths follow the
- * dithered colour lookup of the modern ICM, which is not the four-phase table
- * of the legacy engine and has its own kernels.
+ * dithered colour lookup of the modern ICM, which is not the table of four
+ * patterns of the legacy engine and has its own kernels.
  *
  * A movie draws its tracks from the back to the front into the surface, or
  * into the composite when some track is not opaque and tracks overlap, and
@@ -211,7 +211,10 @@ public:
 	/** Set the palette of the picture from a colour table of the movie. */
 	void setPalette(const byte *rgb, uint colors, uint32 seed);
 
-	/** Mark an area, in movie coordinates, as changed. */
+	/**
+	 * Mark an area, in movie coordinates, as changed; damagedArea() answers it in
+	 * the coordinates of the surface.
+	 */
 	void damage(const Common::Rect &area);
 
 	/** Whether something was drawn or erased since the last clearDamage(). */
@@ -259,7 +262,7 @@ public:
 	 * The source rectangle goes through the matrix to the destination, is cut by
 	 * the clip region and the matte, and combines with what is there as the mode
 	 * says. A matrix that only moves is a copy at an offset, one that scales
-	 * resamples with the stepping of the original, any other one maps every
+	 * resamples with the stepping that QuickDraw uses, any other one maps every
 	 * destination pixel back to the source. The destination is damaged.
 	 *
 	 * @param sourceRect  The part of it, in its own coordinates.
@@ -278,6 +281,9 @@ public:
 	void flushComposite(const QuickTime::Region &mask);
 
 private:
+	void fillSurface(Graphics::ManagedSurface &surface);
+	void eraseSurface(Graphics::ManagedSurface &surface, const QuickTime::Region &area, int originX, int originY);
+
 	const QuickTime::DisplayModel &_display;
 	QuickTime::Version _version;
 	Common::Rect _box;
