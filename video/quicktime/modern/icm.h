@@ -35,6 +35,7 @@
 
 namespace QuickTimeModern {
 
+class EffectContext;
 class IndexedDevice;
 
 /** The type of the codec components of the modern engine ('imdc'). */
@@ -246,9 +247,11 @@ struct IcmFrame {
 	int32 startLine;                                 // The rows of the band, stopLine being one past the last.
 	int32 stopLine;
 	ProgressSink *progress;                          // Where to report the progress; 0 for nowhere.
+	EffectContext *effect;                           // The sources and the time of a frame of an effect; 0 for any other codec.
 
 	IcmFrame() : description(nullptr), data(nullptr), size(0), frameNumber(0), sequenceId(0), conditions(0), callerFlags(0), accuracy(0), mask(nullptr),
-		destination(nullptr), destinationFormat(kPixel32ARGB), palette(nullptr), paletteSize(0), startLine(0), stopLine(0), progress(nullptr) {
+		destination(nullptr), destinationFormat(kPixel32ARGB), palette(nullptr), paletteSize(0), startLine(0), stopLine(0), progress(nullptr),
+		effect(nullptr) {
 		memset(&matrix, 0, sizeof(matrix));
 	}
 };
@@ -637,6 +640,18 @@ public:
 	void setObserver(FrameObserver *observer) { _observer = observer; }
 
 	/**
+	 * Whether the codec of the sequence is an effect: its frames are made of the
+	 * pictures of other tracks.
+	 */
+	bool isEffect() const;
+
+	/**
+	 * Give the codec of an effect the sources and the time of the frames that
+	 * follow; the context must outlive the frames.
+	 */
+	void setEffectContext(EffectContext *effect) { _effect = effect; }
+
+	/**
 	 * Decompress a frame.
 	 *
 	 * @param data     The compressed bytes of the sample.
@@ -733,6 +748,7 @@ private:
 	bool _lastDirect;                  // The last frame was decoded straight into the destination.
 	Layer *_layer;                     // The picture of the intermediate path, owned by the compositor.
 	FrameObserver *_observer;
+	EffectContext *_effect;
 };
 
 /**
@@ -781,6 +797,18 @@ public:
 	 * @return kNoErr, or kNoCodecErr when the list is empty
 	 */
 	QuickTime::ComponentResult buildCandidates(QuickTime::OSType format, Common::Array<CodecCandidate> &list);
+
+	/**
+	 * Whether a format is an effect: the codecs of the format make their pictures from
+	 * other tracks.
+	 */
+	bool isEffectFormat(QuickTime::OSType format);
+
+	/**
+	 * Whether a codec of a format has one of the bits of the format flags that
+	 * it reports.
+	 */
+	bool formatHasFlag(QuickTime::OSType format, uint32 flag);
 
 	/**
 	 * Choose among the candidates of a list that keeps its state from one call

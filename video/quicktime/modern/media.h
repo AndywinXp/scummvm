@@ -186,6 +186,36 @@ public:
 };
 
 /**
+ * The frames of a media as the track of an effect takes them for a source: the
+ * compressed samples with their descriptions, found by the time of the movie.
+ * A handler that has frames offers it through MediaHandler::frameDataSource().
+ */
+class FrameDataSource {
+public:
+	virtual ~FrameDataSource() {}
+
+	/**
+	 * The frame that the track shows at a movie time through its edits.
+	 *
+	 * @return the frame counted from 0, -1 where the track shows none
+	 */
+	virtual int32 frameAtMovieTime(QuickTime::TimeValue movieTime) const = 0;
+
+	/**
+	 * Read a frame.
+	 *
+	 * @param descriptionId  Receives the description of the frame, counted from 1.
+	 */
+	virtual QuickTime::ComponentResult readFrame(uint32 frame, Common::Array<byte> &data, uint32 &descriptionId) = 0;
+
+	/** The description of a frame, counted from 1. */
+	virtual const QuickTime::SampleDescription *frameDescription(uint32 descriptionId) const = 0;
+
+	/** The key frame at or before a frame; false when there is none. */
+	virtual bool keyFrameAtOrBefore(uint32 frame, uint32 &key) const = 0;
+};
+
+/**
  * The protocol of a media handler: what the movie calls on the handler of
  * every track, as typed calls where QuickTime has component selectors.
  *
@@ -208,6 +238,12 @@ public:
 
 	/** The media type that the handler plays ('vide', 'soun', ...). */
 	virtual QuickTime::OSType mediaType() const = 0;
+
+	/**
+	 * The frames that an effect can take as a source from this track; 0 for a
+	 * handler that has none.
+	 */
+	virtual FrameDataSource *frameDataSource() { return nullptr; }
 
 	/**
 	 * Start the handler (MediaInitialize).

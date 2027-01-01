@@ -22,6 +22,7 @@
 #include "common/ptr.h"
 #include "common/util.h"
 
+#include "video/quicktime/modern/effects.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/icm.h"
 
@@ -64,6 +65,23 @@ ComponentResult ImageCodecManager::buildCandidates(OSType format, Common::Array<
 	}
 
 	return list.empty() ? (ComponentResult)kNoCodecErr : (ComponentResult)kNoErr;
+}
+
+bool ImageCodecManager::formatHasFlag(OSType format, uint32 flag) {
+	Common::Array<CodecCandidate> list;
+	if (buildCandidates(format, list) != kNoErr)
+		return false;
+
+	for (uint i = 0; i < list.size(); i++) {
+		if (list[i].info.formatFlags & flag)
+			return true;
+	}
+
+	return false;
+}
+
+bool ImageCodecManager::isEffectFormat(OSType format) {
+	return formatHasFlag(format, kCodecFormatEffect);
 }
 
 ComponentResult ImageCodecManager::selectFromList(Common::Array<CodecCandidate> &list, uint32 requiredFlags, uint selectionFlags,

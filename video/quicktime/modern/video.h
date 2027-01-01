@@ -25,6 +25,7 @@
 #include "common/array.h"
 #include "common/ptr.h"
 
+#include "video/quicktime/modern/effect_sources.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/icm.h"
 #include "video/quicktime/modern/media.h"
@@ -153,6 +154,9 @@ public:
 	void trackEdited() override;
 	QuickTime::ComponentResult task(uint32 flags, QuickTime::TimeValue movieTime, uint32 &result) override;
 	bool hasCharacteristic(QuickTime::OSType characteristic) const override { return characteristic == kVisualCharacteristic; }
+	FrameDataSource *frameDataSource() override { return &_frames; }
+	void trackReferencesChanged() override;
+	void getTrackOpaque(bool &opaque, bool &usesComposite) const override;
 
 	/**
 	 * Decode through another decoder than the one of the ICM (a test seam); the
@@ -183,6 +187,20 @@ protected:
 
 private:
 	class IcmDecoder;
+
+	/** What an effect on another track takes of the frames of this one. */
+	class FrameSource : public FrameDataSource {
+	public:
+		explicit FrameSource(VideoMediaHandler &handler) : _handler(handler) {}
+
+		int32 frameAtMovieTime(QuickTime::TimeValue movieTime) const override;
+		QuickTime::ComponentResult readFrame(uint32 frame, Common::Array<byte> &data, uint32 &descriptionId) override;
+		const QuickTime::SampleDescription *frameDescription(uint32 descriptionId) const override;
+		bool keyFrameAtOrBefore(uint32 frame, uint32 &key) const override;
+
+	private:
+		VideoMediaHandler &_handler;
+	};
 
 	/**
 	 * A sample of the queue: when it is shown and what the decoder has done
@@ -257,6 +275,14 @@ private:
 	void cacheEdit(const EditSpan &span);
 	static QuickTime::Fixed invertRate(QuickTime::Fixed rate);
 
+	// The track of an effect (video_effect.cpp)
+	bool findEffect(MediaHost &host) const;
+	bool findEffectSource(MediaHost &host) const;
+	bool findDrawsOver(MediaHost &host) const;
+	void effectPass(TaskPass &pass);
+	bool effectTime(QuickTime::TimeValue movieTime, int32 sample, EffectTime &time) const;
+	QuickTime::ComponentResult drawEffect(int32 sample, const EffectTime &time);
+
 	// What the media says; the samples are counted from 1 here
 	int32 sampleNumberAt(QuickTime::TimeValue mediaTime) const;
 	bool sampleTime(int32 sample, QuickTime::TimeValue &start, QuickTime::TimeValue &duration) const;
@@ -305,6 +331,14 @@ private:
 	QuickTime::TimeValue _queuedTime;       // The movie time that the queue reaches, -1 for none.
 	QuickTime::TimeValue _queuedMediaTime;  // The media time where it goes on, -1 for none.
 	EditSpan _edit;                         // The edit of the last fetch.
+
+	// The track is an effect: its picture is made from the pictures of its sources at the time of the movie
+	bool _isEffect;
+	bool _drawsOver;                       // The codec draws only what it shows, so the picture of the track hides nothing.
+	bool _isEffectSource;                  // An effect takes its pictures from this track, which is not shown by itself.
+	FrameSource _frames;
+	Common::ScopedPtr<EffectSources> _effectSources;
+	QuickTime::TimeValue _effectTime;      // The time of the movie that the picture on show was made for, -1 for none.
 
 	// The task that is running (the movie asks the handler for one at a time)
 	bool _inTask;

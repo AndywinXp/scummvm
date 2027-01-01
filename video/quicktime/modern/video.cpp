@@ -346,6 +346,8 @@ ComponentResult VideoMediaHandler::IcmDecoder::decodeFrame(uint32 sample, uint32
 
 	configure(*slot, state);
 	_temporal = slot->sequence->isTemporal();
+	if (slot->sequence->isEffect())
+		slot->sequence->setEffectContext(_handler._effectSources.get());
 
 	// The first frame that goes through the picture of a sequence that drew nothing yet, after its
 	// picture was drawn again, makes the picture again: it is not the one that the sequence drew
@@ -433,7 +435,7 @@ VideoMediaHandler::VideoMediaHandler(Version version) : _version(version), _targ
 		_stoppedAfterForward(false), _taskRate(0),
 		_lastTaskTime(0), _forward(true), _frameStep(0), _decodeLead(0), _serviceMode(1), _queueLead(0), _allKeyFrames(false), _codecFlags(0),
 		_prerollRate(0), _prerolling(false), _prerollTime(0), _primedTime(-1), _poolSize(30), _nextId(0), _queuedTime(-1), _queuedMediaTime(-1),
-		_inTask(false), _taskFlags(0), _taskTime(0), _serviceSerial(0) {
+		_isEffect(false), _drawsOver(false), _isEffectSource(false), _frames(*this), _effectTime(-1), _inTask(false), _taskFlags(0), _taskTime(0), _serviceSerial(0) {
 	_edit.index = -1;
 	_edit.start = -1;
 	_edit.end = -1;
@@ -443,8 +445,16 @@ VideoMediaHandler::~VideoMediaHandler() {
 }
 
 ComponentResult VideoMediaHandler::initialize(MediaHost &host, const MediaInit &init) {
-	const uint32 capabilities = kHandlerHasSpatial | kHandlerCanClip | kHandlerCanMatte | kHandlerCanTransferMode | kHandlerCanHandleComplexMatrix;
-	setCapabilities(capabilities, capabilities);
+	uint32 capabilities = kHandlerHasSpatial | kHandlerCanClip | kHandlerCanMatte | kHandlerCanTransferMode | kHandlerCanHandleComplexMatrix;
+
+	// The picture of an effect changes with the time of the movie whatever the sample is
+	_isEffect = findEffect(host);
+	_isEffectSource = findEffectSource(host);
+	_drawsOver = findDrawsOver(host);
+	if (_isEffect)
+		capabilities |= kHandlerWantsTime;
+
+	setCapabilities(capabilities, capabilities | kHandlerWantsTime);
 
 	const ComponentResult error = GenericMediaHandler::initialize(host, init);
 	if (error != kNoErr)
@@ -672,7 +682,7 @@ void VideoMediaHandler::forgetEdit() {
 
 ComponentResult VideoMediaHandler::idle(TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) {
 	result = 0;
-	if (!_decoder)
+	if (!_decoder || _isEffectSource)
 		return kNoErr;
 
 	_target = target;
@@ -698,6 +708,19 @@ ComponentResult VideoMediaHandler::updateSample(TimeValue mediaTime, Layer *targ
 	const int32 sample = sampleNumberAt(mediaTime);
 	if (!sample)
 		return kNoErr;
+
+	// The picture of an effect is made again for the time of the movie
+	if (_isEffect) {
+		EffectTime time;
+		if (!effectTime(host().timeBase().getTime(host().movieTimeScale()), sample, time))
+			return kNoErr;
+
+		const ComponentResult error = drawEffect(sample, time);
+		if (error == kNoErr)
+			result |= kResultDrew;
+
+		return error;
+	}
 
 	SampleSource &samples = host().samples();
 	uint32 key = 0;

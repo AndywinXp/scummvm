@@ -174,6 +174,13 @@ MODULE_OBJS += \
 	quicktime/modern/dls_wave.o \
 	quicktime/modern/double_rows.o \
 	quicktime/modern/edits.o \
+	quicktime/modern/effect_brightness.o \
+	quicktime/modern/effect_curve.o \
+	quicktime/modern/effect_dissolve.o \
+	quicktime/modern/effect_push.o \
+	quicktime/modern/effect_solarize.o \
+	quicktime/modern/effect_sources.o \
+	quicktime/modern/effects.o \
 	quicktime/modern/icm.o \
 	quicktime/modern/indexed.o \
 	quicktime/modern/indexed_tables.o \
@@ -272,6 +279,7 @@ MODULE_OBJS += \
 	quicktime/modern/tween_core.o \
 	quicktime/modern/tween_types.o \
 	quicktime/modern/video.o \
+	quicktime/modern/video_effect.o \
 	quicktime/modern/video_queue.o \
 	quicktime/modern/video_task.o \
 	quicktime/modern/vr_controller.o \

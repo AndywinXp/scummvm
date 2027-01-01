@@ -51,6 +51,10 @@ ComponentResult VideoMediaHandler::task(uint32 flags, TimeValue movieTime, uint3
 	if (!isInitialized() || !_decoder)
 		return kNoErr;
 
+	// The pictures that an effect takes from a track are not shown by the track itself
+	if (_isEffectSource)
+		return kNoErr;
+
 	// The handler serves every task and decides by itself what is due: the sample that the generic
 	// handler compares is not looked at
 	_inTask = true;
@@ -74,7 +78,10 @@ ComponentResult VideoMediaHandler::runTask(uint32 flags, TimeValue movieTime, ui
 	pass.error = kNoErr;
 
 	if (activeStart() >= 0) {
-		taskPass(pass);
+		if (_isEffect)
+			effectPass(pass);
+		else
+			taskPass(pass);
 
 		if (pass.error == kNoErr) {
 			// What is queued ahead for the next tasks: an eighth of the lookahead after a frame was

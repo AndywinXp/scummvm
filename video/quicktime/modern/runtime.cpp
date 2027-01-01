@@ -28,6 +28,7 @@
 #include "video/quicktime/common/atoms.h"
 #include "video/quicktime/modern/avi_import.h"
 #include "video/quicktime/modern/controller.h"
+#include "video/quicktime/modern/effects.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/media.h"
 #include "video/quicktime/modern/movie.h"
@@ -87,6 +88,7 @@ void ModernRuntime::registerBuiltIns() {
 	registerMediaHandlers(*_components, services);
 
 	registerModernCodecs(*_components, _version, _capabilities);
+	registerEffectCodecs(*_components, _version);
 
 	if (_capabilities.has(kCapAviImport))
 		_importers.add(createAviImporter(_version));

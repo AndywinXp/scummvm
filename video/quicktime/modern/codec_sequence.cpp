@@ -23,6 +23,7 @@
 
 #include "video/quicktime/common/matrix.h"
 #include "video/quicktime/modern/codec_formats.h"
+#include "video/quicktime/modern/effects.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/icm.h"
 #include "video/quicktime/modern/indexed.h"
@@ -139,7 +140,7 @@ DecompressionSequence::DecompressionSequence(ImageCodecManager &manager, Composi
 		_manager(manager), _compositor(compositor), _description(&description), _explicitCodec(0), _instance(nullptr), _mask(nullptr), _matte(nullptr),
 		_accuracy(512), _decodeFormat(0), _bufferFormat(0), _layerFormat(0), _layerColors(0), _path(kPathDirect), _sequenceId(0), _frameNumber(0),
 		_pending(kConditionAll | kConditionFirstFrame), _negotiated(false), _hasDecoded(false), _newBuffer(0), _layerValid(false), _lastDirect(false),
-		_layer(nullptr), _observer(nullptr) {
+		_layer(nullptr), _observer(nullptr), _effect(nullptr) {
 	static uint32 sequenceCounter = 0;
 	_sequenceId = ++sequenceCounter;
 	matrixIdentity(_matrix);
@@ -271,6 +272,7 @@ void DecompressionSequence::fillFrame(IcmFrame &frame, uint32 conditions) const 
 	frame.destinationFormat = (PixelFormatTag)destinationTag();
 	frame.palette = _destination.palette;
 	frame.paletteSize = _destination.paletteSize;
+	frame.effect = _effect;
 }
 
 ComponentResult DecompressionSequence::negotiate(uint32 conditions, uint32 callerFlags, const byte *data, uint32 size) {
@@ -814,6 +816,10 @@ ComponentResult DecompressionSequence::decompressFrame(const byte *data, uint32 
 		return kCodecCantWhenErr;
 
 	return decompressFrame(data, size, flags, outcome);
+}
+
+bool DecompressionSequence::isEffect() const {
+	return (_codec.info.formatFlags & kCodecFormatEffect) != 0;
 }
 
 bool DecompressionSequence::decodesDirect(uint32 frameFlags) const {
