@@ -26,7 +26,8 @@
 // The layout of the samples of a sound description and the decoders of the formats that the sound handler plays. The vectors of the
 // companded formats come from the Python audioop module (the standard tables of G.711); the ones of IMA4 from a model of the decoder
 // of the original that was written apart from this one (the packets are decoded in calls of eleven, and the header of the first packet of a
-// call is taken when it differs from what the decoder has).
+// call is taken when it differs from what the decoder has). The blocks of the ADPCM of Windows were computed with a model of the standard
+// algorithms; the movies of the corpus that carry them give the same samples as the original.
 
 class QuickTimeModernSoundConvertTestSuite : public CxxTest::TestSuite {
 	typedef QuickTimeModern::SoundLayout SoundLayout;
@@ -308,5 +309,88 @@ public:
 		second.decode(data.data(), 64, again);
 		for (uint i = 0; i < 64; i++)
 			TS_ASSERT_EQUALS(again[i], whole[i]);
+	}
+
+	// A description of a Windows format: the format of the packet is stated by the description
+	static SoundLayout windowsLayout(uint32 format, uint channels, uint rate, uint samplesPerBlock, uint blockBytes) {
+		QuickTime::SampleDescription d;
+		d.kind = QuickTime::kMediaSound;
+		d.format = format;
+		d.sound.version = 1;
+		d.sound.channels = (uint16)channels;
+		d.sound.sampleSize = 16;
+		d.sound.sampleRate = rate << 16;
+		d.sound.samplesPerPacket = samplesPerBlock;
+		d.sound.bytesPerFrame = blockBytes;
+		d.sound.bytesPerPacket = blockBytes / channels;
+		d.sound.bytesPerSample = 2;
+		SoundLayout layout;
+		TS_ASSERT(layout.setFromDescription(d));
+		return layout;
+	}
+
+	void test_the_adpcm_of_windows_has_the_blocks_that_the_description_states() {
+		SoundLayout layout = windowsLayout(QuickTimeModern::kSoundFormatImaWav, 2, 22050, 2041, 2048);
+		TS_ASSERT_EQUALS(layout.framesPerPacket, 2041u);
+		TS_ASSERT_EQUALS(layout.packetBytes, 2048u);
+		TS_ASSERT_EQUALS(layout.framesToBytes(2041 * 3), 3u * 2048);
+		TS_ASSERT_EQUALS(layout.decodedBits(), 16);
+
+		// without the numbers of a description of version 1 the format has none of its own
+		QuickTime::SampleDescription d = description("ms\0\x11", 1, 16, 22050);
+		d.format = QuickTimeModern::kSoundFormatImaWav;
+		SoundLayout none;
+		TS_ASSERT(!none.setFromDescription(d));
+	}
+
+	void test_ima_blocks_of_windows_start_at_the_predictor_and_take_the_nibbles_low_first() {
+		static const byte block[12] = {0x2E, 0xFB, 0x14, 0x00, 0x29, 0x48, 0x47, 0x99, 0xE8, 0xF0, 0xF9, 0xE1};
+		static const int16 expected[17] = {-1234, -1252, -1225, -1230, -1189, -1106, -997, -1040, -1079, -1091, -1234, -1215, -1481, -1595, -2116,
+			-1893, -2777};
+		SoundDecoder decoder(windowsLayout(QuickTimeModern::kSoundFormatImaWav, 1, 22050, 17, 12));
+		Common::Array<int16> out;
+		decoder.decode(block, 17, out);
+		TS_ASSERT_EQUALS(out.size(), 17u);
+		for (uint i = 0; i < 17 && i < out.size(); i++)
+			TS_ASSERT_EQUALS(out[i], expected[i]);
+
+		// the next block does not need the one before
+		Bytes two;
+		for (uint i = 0; i < 24; i++)
+			two.push_back(block[i % 12]);
+
+		Common::Array<int16> both;
+		SoundDecoder again(windowsLayout(QuickTimeModern::kSoundFormatImaWav, 1, 22050, 17, 12));
+		again.decode(two.data(), 34, both);
+		TS_ASSERT_EQUALS(both.size(), 34u);
+		for (uint i = 0; i < 34 && i < both.size(); i++)
+			TS_ASSERT_EQUALS(both[i], expected[i % 17]);
+	}
+
+	void test_ima_blocks_of_windows_with_two_channels_take_turns_in_groups_of_four_bytes() {
+		static const byte block[24] = {0xF4, 0x01, 0x05, 0x00, 0x30, 0xF8, 0x3C, 0x00, 0x52, 0xF5, 0x78, 0x0A, 0xD8, 0xC9, 0x1D, 0xB2, 0x57, 0x87, 0xD4, 0x95,
+			0x7D, 0x61, 0x9F, 0x47};
+		static const int16 left[17] = {500, 507, 521, 543, 502, 496, 579, 519, 530, 680, 917, 1390, 1322, 1877, 1056, 2260, 1780};
+		static const int16 right[17] = {-2000, -2284, -5124, -6258, -9350, -13923, -12098, -9331, -12853, -17885, -7840, -3534, 13434, -21253, -32768,
+			23095, 32767};
+		SoundDecoder decoder(windowsLayout(QuickTimeModern::kSoundFormatImaWav, 2, 22050, 17, 24));
+		Common::Array<int16> out;
+		decoder.decode(block, 17, out);
+		TS_ASSERT_EQUALS(out.size(), 34u);
+		for (uint i = 0; i < 17 && 2 * i + 1 < out.size(); i++) {
+			TS_ASSERT_EQUALS(out[2 * i], left[i]);
+			TS_ASSERT_EQUALS(out[2 * i + 1], right[i]);
+		}
+	}
+
+	void test_a_block_of_ms_adpcm_starts_with_its_two_samples_and_adapts_its_step() {
+		static const byte block[12] = {0x03, 0x2C, 0x01, 0xE8, 0x03, 0xE0, 0xFC, 0xEB, 0x0E, 0xD3, 0x6C, 0x78};
+		static const int16 expected[12] = {-800, 1000, -50, -1133, -862, -1699, -2524, -1390, -11, -2571, 2717, -11341};
+		SoundDecoder decoder(windowsLayout(QuickTimeModern::kSoundFormatMsAdpcm, 1, 22050, 12, 12));
+		Common::Array<int16> out;
+		decoder.decode(block, 12, out);
+		TS_ASSERT_EQUALS(out.size(), 12u);
+		for (uint i = 0; i < 12 && i < out.size(); i++)
+			TS_ASSERT_EQUALS(out[i], expected[i]);
 	}
 };

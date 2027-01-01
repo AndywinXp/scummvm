@@ -23,9 +23,14 @@
 #define VIDEO_QUICKTIME_MODERN_SOUND_CONVERT_H
 
 #include "common/array.h"
+#include "common/ptr.h"
 
 #include "video/quicktime/common/atoms.h"
 #include "video/quicktime/types.h"
+
+namespace Audio {
+class Codec;
+}
 
 namespace QuickTimeModern {
 
@@ -42,7 +47,10 @@ enum SoundFormat {
 	kSoundFormatALaw = MKTAG('a', 'l', 'a', 'w'),
 	kSoundFormatIma4 = MKTAG('i', 'm', 'a', '4'),  // Apple IMA 4:1 ADPCM.
 	kSoundFormatMace3 = MKTAG('M', 'A', 'C', '3'),
-	kSoundFormatMace6 = MKTAG('M', 'A', 'C', '6')
+	kSoundFormatMace6 = MKTAG('M', 'A', 'C', '6'),
+	kSoundFormatQdm2 = MKTAG('Q', 'D', 'M', '2'),   // QDesign Music 2.
+	kSoundFormatMsAdpcm = MKTAG('m', 's', 0, 0x02),  // Microsoft ADPCM, the blocks of a Windows sound.
+	kSoundFormatImaWav = MKTAG('m', 's', 0, 0x11)    // IMA ADPCM in the blocks of a Windows sound.
 };
 
 /**
@@ -51,9 +59,10 @@ enum SoundFormat {
  * of every channel.
  *
  * The plain formats have a packet of one frame. IMA4 has packets of 64 frames
- * that take 34 bytes of each channel, MACE packets of 6 frames. A description
- * of version 1 gives the numbers; a description of version 0 gets those that
- * the format has.
+ * that take 34 bytes of each channel, MACE packets of 6 frames, the ADPCM of
+ * Windows a block of the size that its format states. A description of
+ * version 1 gives the numbers; a description of version 0 gets those that the
+ * format has.
  */
 struct SoundLayout {
 	QuickTime::OSType format;
@@ -62,6 +71,7 @@ struct SoundLayout {
 	uint32 rate16;             // The sample rate, 16.16.
 	uint32 framesPerPacket;
 	uint32 packetBytes;        // The bytes of a packet of every channel.
+	Common::Array<byte> extraData;  // What the description keeps for the decoder of the format (the 'wave' extension), if it needs it.
 
 	SoundLayout() : format(0), channels(0), sampleBits(0), rate16(0), framesPerPacket(1), packetBytes(0) {}
 
@@ -130,8 +140,11 @@ private:
 	SoundLayout _layout;
 	uint32 _callFrames;
 	ChannelState _ima[2];
+	Common::SharedPtr<Audio::Codec> _codec;  // The decoder of a format that has one of its own; it keeps its state between the calls.
 
 	void decodeIma4(const byte *data, uint32 packets, Common::Array<int16> &out);
+	void decodeBlocks(const byte *data, uint32 packets, Common::Array<int16> &out);
+	void decodeCodec(const byte *data, uint32 packets, Common::Array<int16> &out);
 };
 
 } // End of namespace QuickTimeModern

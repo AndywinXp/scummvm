@@ -529,7 +529,17 @@ bool SoundMediaHandler::chunkLayout(uint32 index, ChunkInfo &chunk, SoundLayout 
 	if (chunk.descriptionId < 1 || chunk.descriptionId > descriptions.size())
 		return false;
 
-	return layout.setFromDescription(descriptions[chunk.descriptionId - 1]);
+	if (!layout.setFromDescription(descriptions[chunk.descriptionId - 1]))
+		return false;
+
+	// What a release has no decompressor for is not played
+	if ((layout.format == kSoundFormatMsAdpcm || layout.format == kSoundFormatImaWav) && host().version() < kVersion4_12)
+		return false;
+
+	if (layout.format == kSoundFormatQdm2 && host().version() < kVersion4_12)
+		return false;
+
+	return true;
 }
 
 // The sample that a media time is in, taken back to the start of its packet, and the chunk that holds it

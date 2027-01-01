@@ -511,6 +511,48 @@ public:
 		}
 	}
 
+	void test_the_adpcm_blocks_of_windows_are_played_from_4_1_2_on() {
+		// forty blocks of 1024 bytes, 2041 frames each: headers that the decoder takes, codes at random
+		const uint32 blocks = 40;
+		SoundSpec spec;
+		spec.format = "twos";
+		spec.channels = 1;
+		spec.bits = 16;
+		spec.rate = 44100;
+		spec.version = 1;
+		spec.frames = blocks * 2041;
+		spec.framesPerChunk = 2041 * 4;
+		spec.chunkBytes = 1024 * 4;
+		spec.data = QuickTimeModernSoundTest::lcgBytes(blocks * 1024, 31);
+		for (uint32 b = 0; b < blocks; b++) {
+			spec.data[b * 1024 + 2] = (byte)(spec.data[b * 1024 + 2] % 60);
+			spec.data[b * 1024 + 3] = 0;
+		}
+
+		spec.description = QuickTimeModernSoundTest::packetDescription(QuickTimeModern::kSoundFormatImaWav, 1, 44100, 2041, 1024);
+
+		// 40 blocks are 81640 frames: 1.85 s
+		const QuickTime::Version versions[3] = {k30, k412, k502};
+		for (int v = 0; v < 3; v++) {
+			Player player(versions[v]);
+			TS_ASSERT(player.open(QuickTimeModernSoundTest::soundMovie(spec)));
+			player.start();
+			const Common::Array<int16> out = player.run(1000, 2);
+			uint loud = 0;
+			for (uint i = 0; i < out.size(); i++) {
+				if (out[i] != 0)
+					loud++;
+			}
+
+			// 3.0 has no decompressor for the format of Windows and plays nothing
+			if (v == 0) {
+				TS_ASSERT_EQUALS(loud, 0u);
+			} else {
+				TS_ASSERT(loud > out.size() / 2);
+			}
+		}
+	}
+
 	void test_the_handler_offers_the_sound_clock_and_has_the_audio_characteristic() {
 		SoundSpec spec = QuickTimeModernSoundTest::countingSound(22050, 2, 22050);
 		Player player(k30);

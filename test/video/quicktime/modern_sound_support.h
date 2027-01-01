@@ -83,6 +83,7 @@ struct SoundSpec {
 	uint32 chunkBytes;        // The bytes of a chunk that is full.
 	uint32 trackVolume;       // 8.8.
 	uint32 movieVolume;       // 8.8, in the header of the movie.
+	Bytes description;        // The whole entry of the sample description when `format` cannot say it (a format that has no four characters).
 	QuickTimeTestAtoms::TrackSpec track;
 
 	SoundSpec() : format("twos"), channels(1), bits(16), rate(22050), version(0), frames(0), framesPerChunk(0), chunkBytes(0), trackVolume(255),
@@ -105,7 +106,8 @@ inline void describeTrack(SoundSpec &spec, const Common::Array<QuickTimeTestAtom
 	t.mediaDuration = spec.frames;
 	t.volume = (int)spec.trackVolume;
 	t.duration = (uint32)((uint64)spec.frames * 600 / spec.rate);
-	t.descriptions.push_back(soundDescription(spec.format, spec.channels, spec.bits, spec.rate, spec.version));
+	t.descriptions.push_back(spec.description.empty() ? soundDescription(spec.format, spec.channels, spec.bits, spec.rate, spec.version) :
+		spec.description);
 	t.times.push_back(RunSpec(spec.frames, 1));
 	t.chunks.push_back(ChunkSpec(1, spec.framesPerChunk, 1));
 
@@ -127,6 +129,21 @@ inline void describeTrack(SoundSpec &spec, const Common::Array<QuickTimeTestAtom
 
 		t.duration = total;
 	}
+}
+
+/**
+ * The sample description of a format with packets of its own: version 1 with the numbers of the packets. The format is a number so that the
+ * Windows formats, whose second and third characters are not text, can be given.
+ */
+inline Bytes packetDescription(uint32 format, uint32 channels, uint32 rate, uint32 samplesPerPacket, uint32 bytesPerFrame) {
+	using namespace QuickTimeTestAtoms;
+
+	Writer w;
+	w.u32(52).u32(format).zeros(6).u16(1);
+	w.u16(1).u16(0).tag("test");
+	w.u16(channels).u16(16).u16(0).u16(0).u32(rate << 16);
+	w.u32(samplesPerPacket).u32(bytesPerFrame / channels).u32(bytesPerFrame).u32(2);
+	return w.data();
 }
 
 /**
