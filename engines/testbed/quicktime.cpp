@@ -29,6 +29,7 @@
 #include "common/str-array.h"
 #include "engines/engine.h"
 #include "engines/util.h"
+#include "graphics/blit.h"
 #include "graphics/cursorman.h"
 #include "graphics/font.h"
 #include "graphics/fontman.h"
@@ -38,6 +39,7 @@
 #include "gui/widget.h"
 #include "gui/widgets/list.h"
 
+#include "video/quicktime/common/pixel/converter.h"
 #include "video/quicktime/decoder.h"
 #include "video/quicktime/legacy/data_reference.h"
 #include "video/quicktime/resources.h"
@@ -370,7 +372,7 @@ public:
 	};
 
 	Presenter() : _ready(false), _width(0), _height(0), _bottom(0), _lineHeight(0), _buttonTop(0), _buttonHeight(0), _actionTop(0), _actionHeight(0),
-			_statusTop(0), _lastWidth(0), _lastHeight(0), _noticeEnd(0), _mouseWasVisible(false) {
+			_statusTop(0), _lastWidth(0), _lastHeight(0), _noticeEnd(0), _mouseWasVisible(false), _screenWidth(0), _screenHeight(0), _pending(false) {
 		for (int i = 0; i < kButtons; i++)
 			_enabled[i] = true;
 
@@ -386,6 +388,7 @@ public:
 		CursorMan.showMouse(_mouseWasVisible);
 		initGraphics(320, 200);
 		g_system->getPaletteManager()->setPalette(_savedPalette, 0, 256);
+		_converted.free();
 	}
 
 	// Sets what a button says: the caption and the value that is chosen. A button that is not
@@ -400,17 +403,29 @@ public:
 	// buttons are drawn as they were set)
 	bool open(int width, int height) {
 		const Common::List<Graphics::PixelFormat> formats = g_system->getSupportedFormats();
+		Graphics::PixelFormat format;
 		bool found = false;
+
+		// A 32 bit format when the backend has one: the frames of the 32 bit display need no
+		// conversion then
+		for (Common::List<Graphics::PixelFormat>::const_iterator it = formats.begin(); it != formats.end() && !found; ++it) {
+			if (it->bytesPerPixel == 4) {
+				format = *it;
+				found = true;
+			}
+		}
 
 		for (Common::List<Graphics::PixelFormat>::const_iterator it = formats.begin(); it != formats.end() && !found; ++it) {
 			if (it->bytesPerPixel > 1) {
-				_format = *it;
+				format = *it;
 				found = true;
 			}
 		}
 
 		if (!found)
 			return false;
+
+		_format = format;
 
 		// Under the picture there are the line of the status of the test, the buttons and the
 		// controls of the test
@@ -424,7 +439,15 @@ public:
 		_width = MAX(width, 640);
 		_bottom = _statusTop + _lineHeight + 4;
 		_height = MAX(height + _bottom, 400);
-		initGraphics(_width, _height, &_format);
+
+		// The backend sets its screen up again at every call, which takes long on some of them: it
+		// is only called when the size or the format changed
+		if (!_ready || _screenWidth != _width || _screenHeight != _height || _screenFormat != _format) {
+			initGraphics(_width, _height, &_format);
+			_screenWidth = _width;
+			_screenHeight = _height;
+			_screenFormat = _format;
+		}
 
 		const bool first = !_ready;
 		_ready = true;
@@ -446,13 +469,7 @@ public:
 		if (!hasPixels(frame))
 			return;
 
-		const Graphics::Surface *surface = frame;
-		Graphics::Surface *converted = 0;
-
-		if (frame->format != _format) {
-			converted = frame->convertTo(_format, palette, 256);
-			surface = converted;
-		}
+		const Graphics::Surface *surface = convert(frame, palette);
 
 		// A picture of another size (the controller was shown or hidden) is centred in another
 		// place, and the one before has to go from the screen
@@ -467,14 +484,18 @@ public:
 		int x = corner.x;
 		int y = corner.y;
 		g_system->copyRectToScreen(surface->getPixels(), surface->pitch, x, y, MIN<int>(surface->w, _width - x), MIN<int>(surface->h, _height - _bottom - y));
-		g_system->updateScreen();
-
+		_pending = true;
 		_lastPosition = corner;
+	}
 
-		if (converted) {
-			converted->free();
-			delete converted;
-		}
+	// Shows what show() and status() drew; they leave it to the loop of the test, which presents
+	// the screen once for each picture
+	void present() {
+		if (!_pending)
+			return;
+
+		_pending = false;
+		g_system->updateScreen();
 	}
 
 	// Where the top left corner of a picture is on the screen when it is shown
@@ -501,7 +522,17 @@ public:
 
 	// The text of the status line; a notice that is still on hides it
 	void status(const Common::String &text) {
-		Testsuite::writeOnScreen(g_system->getMillis() < _noticeEnd ? _notice : text, Common::Point(0, _height - _bottom + _statusTop), kWriteRGBColors);
+		if (!_ready)
+			return;
+
+		const Graphics::Font &font = *FontMan.getFontByUsage(Graphics::FontManager::kConsoleFont);
+		const Common::String &line = g_system->getMillis() < _noticeEnd ? _notice : text;
+		const Common::Rect rect(0, _height - _bottom + _statusTop, _width, _height - _bottom + _statusTop + font.getFontHeight());
+		g_system->fillScreen(rect, _format.RGBToColor(0, 0, 0));
+		Graphics::Surface *screen = g_system->lockScreen();
+		font.drawString(screen, line, rect.left, rect.top, screen->w, _format.RGBToColor(255, 255, 255), Graphics::kTextAlignCenter);
+		g_system->unlockScreen();
+		_pending = true;
 	}
 
 	// Puts a message on the status line for a few seconds
@@ -509,6 +540,7 @@ public:
 		_notice = text;
 		_noticeEnd = g_system->getMillis() + 5000;
 		status(text);
+		present();
 	}
 
 	// An image that the movie leaves to the host, at a place given from the corner of the picture:
@@ -597,6 +629,31 @@ public:
 	}
 
 private:
+	// The frame in the format of the screen; a frame in another format goes through one surface
+	// that stays between the frames
+	const Graphics::Surface *convert(const Graphics::Surface *frame, const byte *palette) {
+		if (frame->format == _format)
+			return frame;
+
+		if (_converted.w != frame->w || _converted.h != frame->h || _converted.format != _format) {
+			_converted.free();
+			_converted.create(frame->w, frame->h, _format);
+		}
+
+		if (frame->format.bytesPerPixel == 1) {
+			uint32 map[256];
+			Graphics::convertPaletteToMap(map, palette, 256, _format);
+			Graphics::crossBlitMap((byte *)_converted.getPixels(), (const byte *)frame->getPixels(), _converted.pitch, frame->pitch, frame->w, frame->h,
+			                       _format.bytesPerPixel, map);
+		} else if (!QuickTime::convertDirectPixels((byte *)_converted.getPixels(), _converted.pitch, _format, (const byte *)frame->getPixels(), frame->pitch, frame->format,
+				frame->w, frame->h)) {
+			Graphics::crossBlit((byte *)_converted.getPixels(), (const byte *)frame->getPixels(), _converted.pitch, frame->pitch, frame->w, frame->h, _format,
+			                    frame->format);
+		}
+
+		return &_converted;
+	}
+
 	Common::Rect actionRect(uint index) const {
 		const int gap = 8;
 		const int width = (_width - 2 * gap - (kActionColumns - 1) * gap) / kActionColumns;
@@ -734,6 +791,11 @@ private:
 	Common::Array<bool> _actionOn;
 	Common::Point _lastPosition;
 	Graphics::PixelFormat _format;
+	int _screenWidth;  // what the backend was last set up with
+	int _screenHeight;
+	Graphics::PixelFormat _screenFormat;
+	bool _pending;     // something was drawn that the screen does not show yet
+	Graphics::Surface _converted;
 	byte _savedPalette[256 * 3];
 };
 
@@ -837,6 +899,10 @@ public:
 	// a movie that is played directly. When it is open already, the new movie takes its place only
 	// if it opens; otherwise nothing changes
 	OpenResult open() {
+		// The release and the movie are made while the event loop waits
+		_presenter.status("Opening the movie...");
+		_presenter.present();
+
 		Common::ScopedPtr<Playing> next(new Playing());
 		const OpenResult opened = openPlaying(*next);
 
@@ -910,6 +976,9 @@ public:
 	}
 
 	void status(const Common::String &text) { _presenter.status(text); }
+
+	// Shows what the last picture and status line drew
+	void present() { _presenter.present(); }
 
 	// Draws the picture that the movie has now; it is 0 when there is none
 	const Graphics::Surface *renderMovie() {
@@ -1241,6 +1310,8 @@ PlayResult playWithRuntime(Session &session, uint32 maxMillis) {
 
 		if (done)
 			session.status("The movie has ended. Esc goes on; a button plays it again with another choice");
+
+		session.present();
 
 		if (maxMillis && g_system->getMillis() - begin > maxMillis)
 			break;
@@ -2294,6 +2365,7 @@ TestExitStatus QuickTimetests::testMovieController() {
 		}
 
 		if (!session.isOpen()) {
+			g_system->updateScreen();
 			g_system->delayMillis(20);
 			continue;
 		}
@@ -2361,6 +2433,8 @@ TestExitStatus QuickTimetests::testMovieController() {
 			session.showPopup();
 			pass.show = lap(mark);
 		}
+
+		session.present();
 
 		// A decoder that has ended has no next frame to wait for
 		if (decoder && !ended)
