@@ -80,7 +80,11 @@ inline bool versionOfRelease(int release, QuickTime::Version &version) {
 /** What is known to differ from the original engine, and why. */
 static const char *const kUnderstood[] = {
 	"video_codecs/rpza_odd_161x121.mov|*|24|a picture whose width is not a multiple of 4 goes through the picture of the sequence, and the transfer of "
-		"its 15 bit pixels to 24 bits makes a component of 5 bits 8 bits by repeating its top bits, where the original shifts it"
+		"its 15 bit pixels to 24 bits makes a component of 5 bits 8 bits by repeating its top bits, where the original shifts it",
+	"video_codecs/wrle24_short_sample.mov|3,5|*|the sample is shorter than its picture and the original reads on into the memory after it, which holds "
+		"other bytes from run to run at these releases (zeros at 4.1.2 on displays of 16 bits and more, where the pictures are equal)",
+	"video_codecs/wrle24_short_sample.mov|4|8,4,2,1|the same, and on a display of 256 colours or fewer the pictures of the original are not the "
+		"same from one run to the next at 4.1.2 either"
 };
 
 /**

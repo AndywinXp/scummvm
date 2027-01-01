@@ -33,9 +33,7 @@
 // The pictures of the AVI files of the corpus against the output of the original QuickTime engine
 // for the same file (the md5 of the PPM of frames_412.tsv and frames_502.tsv in
 // QUICKTIME_REFERENCE_DIR), shown by the handlers of the engine: the file is made into a movie by
-// the importer, its frames are decoded by the codec of its description and drawn. A picture that
-// differs has a reason that this test lists, so that it fails when a picture that should differ is
-// equal (the list is out of date) as well as when one that should be equal is not.
+// the importer, its frames are decoded by the codec of its description and drawn.
 class QuickTimeModernAviFramesTestSuite : public CxxTest::TestSuite {
 	typedef QuickTimeModern::ModernMovie ModernMovie;
 	typedef QuickTimeModernMovieTest::Rig Rig;
@@ -67,36 +65,6 @@ class QuickTimeModernAviFramesTestSuite : public CxxTest::TestSuite {
 		return Common::computeStreamMD5AsString(stream);
 	}
 
-	// What this library does not draw as the original does, and why
-	static const char *noDecoder() { return "its video is Microsoft run length coded and no decoder of the library reads that format"; }
-
-	struct Known {
-		const char *name;
-		const char *why;
-	};
-
-	static const Known *known(uint &count) {
-		static const Known list[] = {
-			{"avi/audio_adpcm_ima_wav.avi", noDecoder()},
-			{"avi/audio_adpcm_ms.avi", noDecoder()},
-			{"avi/audio_ulaw.avi", noDecoder()},
-			{"avi/msrle_8bit.avi", noDecoder()}
-		};
-		count = ARRAYSIZE(list);
-		return list;
-	}
-
-	static const char *explained(const Common::String &name) {
-		uint count = 0;
-		const Known *list = known(count);
-		for (uint i = 0; i < count; i++) {
-			if (name == list[i].name)
-				return list[i].why;
-		}
-
-		return nullptr;
-	}
-
 	// Cinepak asks the system for the screen format when its decoder is made
 	QuickTimeModernIcmTest::IcmWorld *_world;
 
@@ -110,7 +78,7 @@ public:
 		_world = nullptr;
 	}
 
-	void test_the_pictures_of_the_avi_files_are_those_of_the_original_or_have_a_reason_not_to_be() {
+	void test_the_pictures_of_the_avi_files_are_those_of_the_original() {
 		const Common::String corpus = QuickTimeAtomsFiles::corpusFolder();
 		const Common::String references = QuickTimeAtomsFiles::environmentValue("QUICKTIME_REFERENCE_DIR");
 		if (corpus.empty() || references.empty())
@@ -122,7 +90,7 @@ public:
 		} releases[] = {{"frames_412.tsv", QuickTime::kVersion4_12}, {"frames_502.tsv", QuickTime::kVersion5_02}};
 
 		Common::String report;
-		uint compared = 0, equal = 0, wronglyEqual = 0, wronglyDifferent = 0;
+		uint compared = 0, equal = 0, different = 0;
 
 		for (int r = 0; r < 2; r++) {
 			Common::Array<byte> bytes;
@@ -168,16 +136,10 @@ public:
 				compared++;
 
 				const bool same = surface && surface->w == width && surface->h == height && ppmDigest(*surface) == md5;
-				const char *why = explained(name);
-				if (same)
+				if (same) {
 					equal++;
-
-				if (same && why) {
-					wronglyEqual++;
-					report += Common::String::format("  %s release %d depth %d time %d: equal to the original, so the reason is out of date\n", name,
-						(int)releases[r].version, depth, time);
-				} else if (!same && !why) {
-					wronglyDifferent++;
+				} else {
+					different++;
 					report += Common::String::format("  %s release %d depth %d time %d: another picture\n", name, (int)releases[r].version, depth, time);
 				}
 
@@ -187,7 +149,6 @@ public:
 
 		TS_WARN(Common::String::format("%u pictures of AVI files compared: %u equal\n%s", compared, equal, report.c_str()).c_str());
 		TS_ASSERT(compared > 0u);
-		TS_ASSERT_EQUALS(wronglyEqual, 0u);
-		TS_ASSERT_EQUALS(wronglyDifferent, 0u);
+		TS_ASSERT_EQUALS(different, 0u);
 	}
 };

@@ -96,7 +96,8 @@ enum OutputRule {
 	kRuleSvq1,         // Sorenson Video 1 is converted from its planes like component video: the formats that it lists, else 15 bit words.
 	kRuleIndeo3,       // Indeo 3 writes component video, which is converted like that of Sorenson Video 1.
 	kRuleIndeo4,       // Indeo 4 writes the pixels of the display in the formats that it knows, else 15 bit words.
-	kRuleH263          // H.263 writes 32 bit pixels; in 3.0 component video converts them like it does for its own pictures.
+	kRuleH263,         // H.263 writes 32 bit pixels; in 3.0 component video converts them like it does for its own pictures.
+	kRuleBmp           // Windows bitmaps write indices, 15 bit words or 32 bit pixels in the pixel size that they ask for, and nothing else.
 };
 
 bool isMotionJpeg(OSType fourcc) {
@@ -132,6 +133,8 @@ OutputRule ruleOf(OSType fourcc) {
 		return kRuleIndeo4;
 	case MKTAG('h', '2', '6', '3'):
 		return kRuleH263;
+	case MKTAG('W', 'R', 'L', 'E'):
+		return kRuleBmp;
 	default:
 		return kRuleNone;
 	}
@@ -347,6 +350,9 @@ void fillRequest(const IcmFrame &frame, DescriptionPalette &palette, const Commo
 		request.paletteSize = (uint16)palette.colors;
 	}
 
+	if (description.video.clutId == 0 && description.video.hasColorTable)
+		request.colorTable = &description.video.colorTable;
+
 	if (!extensions.empty()) {
 		request.extensions = extensions.data();
 		request.extensionsSize = extensions.size();
@@ -407,10 +413,19 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 
 	fillRequest(frame, palette, shim->extensions, request);
 
+	// a bitmap of a depth that the release does not know is refused
+	const bool bmp = _profile.fourcc == MKTAG('W', 'R', 'L', 'E');
+	if (bmp && !bmpAcceptsDepth(request.depth, _version))
+		return kCodecBadDataErr;
+
 	CodecCapabilities capabilities;
 	const ComponentResult result = callPreDecompress(*_inner, shim->inner, request, capabilities);
 	if (result != kNoErr)
 		return codecError(result);
+
+	// the grey tables of a bitmap are named by the id of the colour table, not by the depth
+	if (bmp)
+		capabilities.wantedPixelSize = bmpWantedPixelSize(request.depth, frame.description->video.clutId, _version);
 
 	shim->wanted = capabilities.wantedPixelSize;
 
@@ -459,9 +474,17 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	if (raw.bytesPerPixel == 1 && rule != kRuleJpeg) {
 		// the layout is the one of the data; grey data has the tag of its grey depth, which the run
 		// length codec of 3.0 does not ask for
-		const uint bits = descriptionDataDepth(request.depth);
+		const bool grey = rule == kRuleBmp ? capabilities.wantedPixelSize > 32 : descriptionIsGrey(request.depth);
+		const uint bits = rule == kRuleBmp ? capabilities.wantedPixelSize & 31 : descriptionDataDepth(request.depth);
 		const bool plain = _profile.fourcc == MKTAG('r', 'l', 'e', ' ') && _version < kVersion4_12 && bits < 8;
-		wants.pixelFormats.push_back(descriptionIsGrey(request.depth) && !plain ? (OSType)(0x20 + bits) : (OSType)(bits ? bits : 8));
+		wants.pixelFormats.push_back(grey && !plain ? (OSType)(0x20 + bits) : (OSType)(bits ? bits : 8));
+		return kNoErr;
+	}
+
+	// a bitmap writes the pixel map of the size that it asked for: 15 bit words, or the 32 bit
+	// pixels of the display
+	if (rule == kRuleBmp) {
+		wants.pixelFormats.push_back(capabilities.wantedPixelSize == 32 ? tag32() : pixelFormatTagOf(raw, 0));
 		return kNoErr;
 	}
 
@@ -813,6 +836,13 @@ ComponentResult CodecShim::flush(ComponentInstance *instance) {
 	return kNoErr;
 }
 
+bool CodecShim::isDescriptionEquivalent(ComponentInstance *instance, const SampleDescription &first, const SampleDescription &second) {
+	if (!ImageCodec::isDescriptionEquivalent(instance, first, second))
+		return false;
+
+	return _profile.fourcc != MKTAG('W', 'R', 'L', 'E') || bmpDescriptionsEquivalent(first, second, _version);
+}
+
 ComponentID registerModernCodec(QuickTime::ComponentManager &manager, Version version, const CodecProfile &profile, CodecFactory factory,
 		OSType manufacturer) {
 	CodecShim *shim = new CodecShim(profile, factory, version);
@@ -854,7 +884,8 @@ const BuiltinCodec kBuiltinCodecs[] = {
 	{MKTAG('i', 'v', '3', '2'), createIndeo3Codec, MKTAG('i', 'n', 't', 'l'), kCapIndeo3Codec},
 	{MKTAG('i', 'v', '3', '1'), createIndeo3Codec, MKTAG('i', 'n', 't', 'l'), kCapIndeo3Codec},
 	{MKTAG('I', 'V', '4', '1'), createIndeo4Codec, MKTAG('i', 'n', 't', 'l'), 0},
-	{MKTAG('h', '2', '6', '3'), createH263Codec, MKTAG('a', 'p', 'p', 'l'), 0}
+	{MKTAG('h', '2', '6', '3'), createH263Codec, MKTAG('a', 'p', 'p', 'l'), 0},
+	{MKTAG('W', 'R', 'L', 'E'), createBmpCodec, MKTAG('a', 'p', 'p', 'l'), 0}
 };
 
 } // End of anonymous namespace

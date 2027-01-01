@@ -146,6 +146,12 @@ const BuiltinEntry kBuiltinCodecs[] = {
 	  Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0), kProfileWrapped, 0x20, {0x2C78, 0x2C78}, 32, 0, 0, 0, 0, 0, 0, 0,
 	  0, 0, false, true},
 	 createIndeo4Codec},
+	// Windows bitmaps, plain or run length coded: pictures of 1 to 32 bits in their description,
+	// of which each release takes some.
+	{{MKTAG('W', 'R', 'L', 'E'), "Apple BMP", 3, kRelease5_02, kRelease5_02, 1, 0, 200, 0, 0,
+	  Graphics::PixelFormat::createFormatARGB32(), kProfileWrapped, 0x2D, {0x2D, 0x2D}, 0, 0, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createBmpCodec},
 	// Sorenson Video 1: it decodes whatever depth the description says to 4:1:0 pictures, which
 	// leave as red, green and blue.
 	{{MKTAG('S', 'V', 'Q', '1'), "Sorenson Video", 3, kRelease5_02, kRelease5_02, 1, 0, 350, 0, 0,

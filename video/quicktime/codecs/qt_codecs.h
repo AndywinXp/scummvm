@@ -25,6 +25,7 @@
 #include "image/codecs/codec.h"
 
 #include "video/quicktime/codecs/codec_component.h"
+#include "video/quicktime/common/atoms.h"
 
 namespace QuickTime {
 
@@ -86,6 +87,23 @@ public:
 	virtual void setDescriptionExtensions(const byte *extensions, uint32 size) {}
 
 	/**
+	 * Gives the decoder the colour table of the sample description, before every frame.
+	 *
+	 * @param palette  Red, green and blue bytes of the entries, null for a description without
+	 *                 a table.
+	 * @param colors   The number of entries.
+	 */
+	virtual void setDescriptionPalette(const byte *palette, uint colors) {}
+
+	/**
+	 * Gives the decoder the colour table that the sample description holds, with its 16 bit components,
+	 * before every frame.
+	 *
+	 * @param table  The table, null for a description that holds none.
+	 */
+	virtual void setDescriptionColorTable(const ColorTable *table) {}
+
+	/**
 	 * The number of rows of the last frame that its sample reached.
 	 *
 	 * A sample that is shorter than its picture converts only the rows that it covers, and the
@@ -135,7 +153,31 @@ Image::Codec *createSvq1Codec(const CodecProfile &profile, uint16 width, uint16 
 Image::Codec *createIndeo3Codec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createIndeo4Codec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createH263Codec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
+Image::Codec *createBmpCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 //@}
+
+/**
+ * The pixel size that the Windows bitmap decompressor of a release asks for.
+ *
+ * A bitmap of 1, 4 or 8 bits with the colour table 33, 36 or 40 is a grey one, which the pixel
+ * size says by adding 32; a bitmap of 24 bits is drawn at 32.
+ */
+uint16 bmpWantedPixelSize(uint16 depth, int clutId, Version version);
+
+/**
+ * Whether the Windows bitmap decompressor of a release takes a description of
+ * this depth.
+ */
+bool bmpAcceptsDepth(uint16 depth, Version version);
+
+/**
+ * Whether the Windows bitmap decompressor can go on with the samples of a second description
+ * after those of the first.
+ *
+ * Release 5.02 asks for the same depth, colour table and way of coding; the earlier ones do not
+ * ask the decompressor.
+ */
+bool bmpDescriptionsEquivalent(const SampleDescription &first, const SampleDescription &second, Version version);
 
 /**
  * @name Components of the Photo-JPEG and Indeo modules

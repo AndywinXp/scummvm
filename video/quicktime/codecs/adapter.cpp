@@ -359,8 +359,12 @@ ComponentResult CodecAdapter::decodeFrame(State &state, const DecompressRequest 
 	if (!request.compressed)
 		return kCodecParamErr;
 
-	if (_profile.releaseMask & kProfileWrapped)
-		static_cast<QtCodec *>(state.codec)->setOutput(request.outputType, request.bitmapType);
+	if (_profile.releaseMask & kProfileWrapped) {
+		QtCodec *wrapped = static_cast<QtCodec *>(state.codec);
+		wrapped->setOutput(request.outputType, request.bitmapType);
+		wrapped->setDescriptionPalette(request.palette, request.paletteSize ? request.paletteSize : 256);
+		wrapped->setDescriptionColorTable(request.colorTable);
+	}
 
 	if (state.half)
 		static_cast<CinepakHalfCodec *>(state.codec)->setDitherTable(request.dither);

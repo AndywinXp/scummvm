@@ -360,7 +360,7 @@ public:
 		using namespace QuickTimeCodec5MjpegTest;
 		for (uint f = 0; f < 2; f++) {
 			for (uint v = 0; v < 3; v++) {
-				Decoder decoder(kFormats[f], kVersions[v], makeExtensions(true, false, false));
+				QuickTimeCodec5MjpegTest::Decoder decoder(kFormats[f], kVersions[v], makeExtensions(true, false, false));
 				TS_ASSERT(decoder.ready());
 				if (!decoder.ready())
 					return;
@@ -377,7 +377,7 @@ public:
 		using namespace QuickTimeCodec5MjpegTest;
 		for (uint f = 0; f < 2; f++) {
 			for (uint v = 0; v < 3; v++) {
-				Decoder decoder(kFormats[f], kVersions[v], makeExtensions(true, true, false));
+				QuickTimeCodec5MjpegTest::Decoder decoder(kFormats[f], kVersions[v], makeExtensions(true, true, false));
 				TS_ASSERT(decoder.ready());
 				if (!decoder.ready())
 					return;
@@ -405,7 +405,7 @@ public:
 	void test_the_fields_decode_the_same_in_a_display_of_16_bits_with_the_colours_of_that_display() {
 		using namespace QuickTimeCodec5MjpegTest;
 		for (uint f = 0; f < 2; f++) {
-			Decoder decoder(kFormats[f], kVersion3_0, makeExtensions(true, false, false), true);
+			QuickTimeCodec5MjpegTest::Decoder decoder(kFormats[f], kVersion3_0, makeExtensions(true, false, false), true);
 			TS_ASSERT(decoder.ready());
 			if (!decoder.ready())
 				return;
@@ -436,7 +436,7 @@ public:
 		bare.tables = false;
 		for (uint f = 0; f < 2; f++) {
 			for (uint v = 0; v < 3; v++) {
-				Decoder decoder(kFormats[f], kVersions[v], makeExtensions(true, false, true));
+				QuickTimeCodec5MjpegTest::Decoder decoder(kFormats[f], kVersions[v], makeExtensions(true, false, true));
 				TS_ASSERT(decoder.ready());
 				if (!decoder.ready())
 					return;
@@ -454,7 +454,7 @@ public:
 		FieldOptions standard;
 		standard.huffman = false;
 		for (uint v = 0; v < 3; v++) {
-			Decoder decoder(kMjpb, kVersions[v], makeExtensions(true, false, false));
+			QuickTimeCodec5MjpegTest::Decoder decoder(kMjpb, kVersions[v], makeExtensions(true, false, false));
 			TS_ASSERT(decoder.ready());
 			if (!decoder.ready())
 				return;
@@ -470,7 +470,7 @@ public:
 		using namespace QuickTimeCodec5MjpegTest;
 		FieldOptions bare;
 		bare.tables = false;
-		Decoder decoder(kMjpb, kVersion4_12, makeExtensions(true, false, false));
+		QuickTimeCodec5MjpegTest::Decoder decoder(kMjpb, kVersion4_12, makeExtensions(true, false, false));
 		TS_ASSERT(decoder.ready());
 		if (!decoder.ready())
 			return;
@@ -484,7 +484,7 @@ public:
 		// a plain JPEG image tagged as Motion-JPEG A
 		FieldOptions plain;
 		plain.header = false;
-		Decoder a(kMjpa, kVersion3_0, makeExtensions(true, false, false));
+		QuickTimeCodec5MjpegTest::Decoder a(kMjpa, kVersion3_0, makeExtensions(true, false, false));
 		TS_ASSERT(a.ready());
 		if (a.ready())
 			TS_ASSERT(a.decode(makeSample(kMjpa, kTop, kBottom, plain, plain)) == nullptr);
@@ -492,7 +492,7 @@ public:
 		// and a field of Motion-JPEG B whose header has another tag
 		FieldOptions wrong;
 		wrong.badTag = true;
-		Decoder b(kMjpb, kVersion3_0, makeExtensions(true, false, false));
+		QuickTimeCodec5MjpegTest::Decoder b(kMjpb, kVersion3_0, makeExtensions(true, false, false));
 		TS_ASSERT(b.ready());
 		if (b.ready())
 			TS_ASSERT(b.decode(makeSample(kMjpb, kTop, kBottom, wrong, wrong)) == nullptr);
@@ -501,7 +501,7 @@ public:
 	void test_the_second_field_is_where_the_header_of_the_first_says_and_the_first_again_when_it_says_nothing() {
 		using namespace QuickTimeCodec5MjpegTest;
 		for (uint f = 0; f < 2; f++) {
-			Decoder decoder(kFormats[f], kVersion4_12, makeExtensions(true, false, false));
+			QuickTimeCodec5MjpegTest::Decoder decoder(kFormats[f], kVersion4_12, makeExtensions(true, false, false));
 			TS_ASSERT(decoder.ready());
 			if (!decoder.ready())
 				return;
@@ -531,7 +531,7 @@ public:
 	void test_a_sample_that_has_only_its_first_field_draws_the_rows_of_that_field_and_leaves_white_between() {
 		using namespace QuickTimeCodec5MjpegTest;
 		for (uint f = 0; f < 2; f++) {
-			Decoder decoder(kFormats[f], kVersion5_02, makeExtensions(true, false, false));
+			QuickTimeCodec5MjpegTest::Decoder decoder(kFormats[f], kVersion5_02, makeExtensions(true, false, false));
 			TS_ASSERT(decoder.ready());
 			if (!decoder.ready())
 				return;
@@ -569,7 +569,7 @@ public:
 	void test_a_description_without_the_field_atom_has_one_field_that_has_all_the_rows() {
 		using namespace QuickTimeCodec5MjpegTest;
 		for (uint f = 0; f < 2; f++) {
-			Decoder decoder(kFormats[f], kVersion3_0, Common::Array<byte>());
+			QuickTimeCodec5MjpegTest::Decoder decoder(kFormats[f], kVersion3_0, Common::Array<byte>());
 			TS_ASSERT(decoder.ready());
 			if (!decoder.ready())
 				return;
@@ -610,7 +610,7 @@ public:
 		FieldOptions shifted;
 		shifted.dataShift = 3;
 		for (uint v = 0; v < 3; v++) {
-			Decoder decoder(kMjpa, kVersions[v], makeExtensions(true, false, false));
+			QuickTimeCodec5MjpegTest::Decoder decoder(kMjpa, kVersions[v], makeExtensions(true, false, false));
 			TS_ASSERT(decoder.ready());
 			if (!decoder.ready())
 				return;
@@ -628,7 +628,7 @@ public:
 
 			// and a header that says another place: 3.0 draws the picture, the others read bytes
 			// that are not data and draw nothing
-			Decoder other(kMjpa, kVersions[v], makeExtensions(true, false, false));
+			QuickTimeCodec5MjpegTest::Decoder other(kMjpa, kVersions[v], makeExtensions(true, false, false));
 			picture = other.decode(makeSample(kMjpa, kTop, kBottom, shifted, shifted));
 			TS_ASSERT(picture != nullptr);
 			if (picture && kVersions[v] == kVersion3_0)
@@ -640,7 +640,7 @@ public:
 
 	void test_a_sample_that_cannot_be_read_leaves_the_picture_as_it_was() {
 		using namespace QuickTimeCodec5MjpegTest;
-		Decoder decoder(kMjpa, kVersion4_12, makeExtensions(true, false, false));
+		QuickTimeCodec5MjpegTest::Decoder decoder(kMjpa, kVersion4_12, makeExtensions(true, false, false));
 		TS_ASSERT(decoder.ready());
 		if (!decoder.ready())
 			return;
@@ -665,7 +665,7 @@ public:
 		uint32 seed = 987;
 		for (uint f = 0; f < 2; f++) {
 			for (uint v = 0; v < 3; v++) {
-				Decoder decoder(kFormats[f], kVersions[v], makeExtensions(true, v == 1, v == 2));
+				QuickTimeCodec5MjpegTest::Decoder decoder(kFormats[f], kVersions[v], makeExtensions(true, v == 1, v == 2));
 				TS_ASSERT(decoder.ready());
 				if (!decoder.ready())
 					return;

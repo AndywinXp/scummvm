@@ -28,6 +28,7 @@
 #include "graphics/surface.h"
 #include "image/codecs/codec.h"
 
+#include "video/quicktime/common/atoms.h"
 #include "video/quicktime/component.h"
 #include "video/quicktime/common/pixel/converter.h"
 #include "video/quicktime/common/pixel/dither.h"
@@ -157,6 +158,7 @@ struct DecompressRequest {
 	uint16 height;
 	uint16 depth;
 	const byte *palette;       // Colour table of the description as RGB triplets, 0 for none.
+	const ColorTable *colorTable; // The table that the description holds, with its 16 bit components; 0 when it holds none.
 	uint16 paletteSize;        // Entries of the colour table, 0 for every entry of the depth.
 	bool firstBand;            // False for the later bands of a frame that is already decoded.
 	const byte *extensions;    // The atoms of the description after its fixed part, as in the file; 0 for none.
@@ -164,7 +166,7 @@ struct DecompressRequest {
 
 	DecompressRequest() : compressed(0), compressedSize(0), frameNumber(0), startRow(0), stopRow(0), matrix(0), bitmapType(0),
 		outputType(kOutputRaw), destination(0), converter(0), dither(0), sequenceId(0), width(0), height(0), depth(0), palette(0),
-		paletteSize(0), firstBand(true), extensions(0), extensionsSize(0) {}
+		colorTable(0), paletteSize(0), firstBand(true), extensions(0), extensionsSize(0) {}
 };
 
 /**

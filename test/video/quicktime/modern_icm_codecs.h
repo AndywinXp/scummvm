@@ -879,20 +879,20 @@ public:
 			const ComponentResult found = env.icm.buildCandidates(svq3, list);
 
 			if (versions[i] == kVersion5_02) {
-				TS_ASSERT_EQUALS(registered, 19u);
+				TS_ASSERT_EQUALS(registered, 20u);
 				TS_ASSERT_EQUALS(found, kNoErr);
 				TS_ASSERT_EQUALS(list.size(), 1u);
 			} else {
 				// the four spellings of Indeo 3 are there from 4.1.2 on
-				TS_ASSERT_EQUALS(registered, versions[i] == kVersion4_12 ? 18u : 14u);
+				TS_ASSERT_EQUALS(registered, versions[i] == kVersion4_12 ? 19u : 15u);
 				TS_ASSERT_EQUALS(found, kNoCodecErr);
 			}
 		}
 
-		// without the capabilities of the release there are the fourteen codecs that every release
+		// without the capabilities of the release there are the fifteen codecs that every release
 		// has
 		IcmEnv env(kVersion5_02);
-		TS_ASSERT_EQUALS(registerModernCodecs(env.components, env.version), 14u);
+		TS_ASSERT_EQUALS(registerModernCodecs(env.components, env.version), 15u);
 	}
 
 	void test_sorenson_video_3_writes_32_bit_pixels_and_is_told_the_atoms_of_the_description() {

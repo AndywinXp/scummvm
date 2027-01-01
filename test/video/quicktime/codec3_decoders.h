@@ -81,7 +81,7 @@ class QuickTimeCodec3DecodersTestSuite : public CxxTest::TestSuite {
 public:
 	void test_microsoft_video_1_draws_the_blocks_of_8_bit_pictures_from_the_bottom_left() {
 		using namespace QuickTimeCodec3DecodersTest;
-		Decoder decoder(MKTAG('m', 's', 'v', 'c'), createMsvcCodec, 8, 8, 8);
+		QuickTimeCodec3DecodersTest::Decoder decoder(MKTAG('m', 's', 'v', 'c'), createMsvcCodec, 8, 8, 8);
 		TS_ASSERT(decoder.ready());
 		if (!decoder.ready())
 			return;
@@ -102,7 +102,7 @@ public:
 
 	void test_microsoft_video_1_draws_15_bit_colours_and_ignores_the_top_bit() {
 		using namespace QuickTimeCodec3DecodersTest;
-		Decoder decoder(MKTAG('m', 's', 'v', 'c'), createMsvcCodec, 8, 8, 16);
+		QuickTimeCodec3DecodersTest::Decoder decoder(MKTAG('m', 's', 'v', 'c'), createMsvcCodec, 8, 8, 16);
 		TS_ASSERT(decoder.ready());
 		if (!decoder.ready())
 			return;
@@ -121,7 +121,7 @@ public:
 
 	void test_microsoft_video_1_keeps_the_picture_where_a_run_of_blocks_is_skipped() {
 		using namespace QuickTimeCodec3DecodersTest;
-		Decoder decoder(MKTAG('m', 's', 'v', 'c'), createMsvcCodec, 8, 8, 8);
+		QuickTimeCodec3DecodersTest::Decoder decoder(MKTAG('m', 's', 'v', 'c'), createMsvcCodec, 8, 8, 8);
 		TS_ASSERT(decoder.ready());
 		if (!decoder.ready())
 			return;
@@ -143,7 +143,7 @@ public:
 
 	void test_microsoft_video_1_makes_room_for_the_blocks_that_stick_out_of_the_picture() {
 		using namespace QuickTimeCodec3DecodersTest;
-		Decoder decoder(MKTAG('m', 's', 'v', 'c'), createMsvcCodec, 6, 6, 8);
+		QuickTimeCodec3DecodersTest::Decoder decoder(MKTAG('m', 's', 'v', 'c'), createMsvcCodec, 6, 6, 8);
 		TS_ASSERT(decoder.ready());
 		if (!decoder.ready())
 			return;
@@ -170,7 +170,7 @@ public:
 
 	void test_autodesk_animator_makes_colours_of_the_table_and_keeps_them_where_it_does_not_draw() {
 		using namespace QuickTimeCodec3DecodersTest;
-		Decoder decoder(MKTAG('f', 'l', 'i', 'c'), createFlicCodec, 8, 4, 24);
+		QuickTimeCodec3DecodersTest::Decoder decoder(MKTAG('f', 'l', 'i', 'c'), createFlicCodec, 8, 4, 24);
 		TS_ASSERT(decoder.ready());
 		if (!decoder.ready())
 			return;
@@ -226,7 +226,7 @@ public:
 		uint32 seed = 12345;
 		for (uint v = 0; v < ARRAYSIZE(kVersions); v++) {
 			for (uint f = 0; f < 2; f++) {
-				Decoder decoder(MKTAG('f', 'l', 'i', 'c'), createFlicCodec, 8, 4, 24, kVersions[v]);
+				QuickTimeCodec3DecodersTest::Decoder decoder(MKTAG('f', 'l', 'i', 'c'), createFlicCodec, 8, 4, 24, kVersions[v]);
 				TS_ASSERT(decoder.ready());
 				if (!decoder.ready())
 					return;
@@ -255,7 +255,7 @@ public:
 
 	void test_autodesk_animator_stops_at_a_frame_that_ends_too_soon_and_keeps_what_it_has() {
 		using namespace QuickTimeCodec3DecodersTest;
-		Decoder decoder(MKTAG('f', 'l', 'i', 'c'), createFlicCodec, 8, 4, 24);
+		QuickTimeCodec3DecodersTest::Decoder decoder(MKTAG('f', 'l', 'i', 'c'), createFlicCodec, 8, 4, 24);
 		TS_ASSERT(decoder.ready());
 		if (!decoder.ready())
 			return;
@@ -279,7 +279,7 @@ public:
 
 	void test_component_video_converts_with_signed_chroma_and_a_gamma_table_that_lowers_some_levels() {
 		using namespace QuickTimeCodec3DecodersTest;
-		Decoder decoder(MKTAG('y', 'u', 'v', '2'), createYuv2Codec, 4, 4, 24);
+		QuickTimeCodec3DecodersTest::Decoder decoder(MKTAG('y', 'u', 'v', '2'), createYuv2Codec, 4, 4, 24);
 		TS_ASSERT(decoder.ready());
 		if (!decoder.ready())
 			return;
@@ -356,7 +356,7 @@ public:
 
 	void test_photo_jpeg_of_3_0_takes_the_colours_of_420_pictures_from_tables() {
 		using namespace QuickTimeCodec3DecodersTest;
-		Decoder decoder(MKTAG('j', 'p', 'e', 'g'), createJpegCodec, 16, 16, 24, kVersion3_0);
+		QuickTimeCodec3DecodersTest::Decoder decoder(MKTAG('j', 'p', 'e', 'g'), createJpegCodec, 16, 16, 24, kVersion3_0);
 		TS_ASSERT(decoder.ready());
 		if (!decoder.ready())
 			return;
@@ -374,7 +374,7 @@ public:
 		using namespace QuickTimeCodec3DecodersTest;
 		static const Version kVersions[2] = {kVersion4_12, kVersion5_02};
 		for (uint v = 0; v < ARRAYSIZE(kVersions); v++) {
-			Decoder decoder(MKTAG('j', 'p', 'e', 'g'), createJpegCodec, 16, 16, 24, kVersions[v]);
+			QuickTimeCodec3DecodersTest::Decoder decoder(MKTAG('j', 'p', 'e', 'g'), createJpegCodec, 16, 16, 24, kVersions[v]);
 			TS_ASSERT(decoder.ready());
 			if (!decoder.ready())
 				return;
@@ -386,7 +386,7 @@ public:
 				check420(*picture, kJpeg420Rows4);
 
 			// a display of 16 bits has the tables of 3.0 in every release
-			Decoder sixteen(MKTAG('j', 'p', 'e', 'g'), createJpegCodec, 16, 16, 24, kVersions[v]);
+			QuickTimeCodec3DecodersTest::Decoder sixteen(MKTAG('j', 'p', 'e', 'g'), createJpegCodec, 16, 16, 24, kVersions[v]);
 			sixteen.setDisplay(kBitmapRgb555);
 			picture = sixteen.decode(kJpeg420, sizeof(kJpeg420));
 			TS_ASSERT(picture != nullptr);
@@ -399,7 +399,7 @@ public:
 		using namespace QuickTimeCodec3DecodersTest;
 		static const Version kVersions[3] = {kVersion3_0, kVersion4_12, kVersion5_02};
 		for (uint v = 0; v < ARRAYSIZE(kVersions); v++) {
-			Decoder decoder(MKTAG('j', 'p', 'e', 'g'), createJpegCodec, 8, 8, 24, kVersions[v]);
+			QuickTimeCodec3DecodersTest::Decoder decoder(MKTAG('j', 'p', 'e', 'g'), createJpegCodec, 8, 8, 24, kVersions[v]);
 			TS_ASSERT(decoder.ready());
 			if (!decoder.ready())
 				return;
@@ -424,7 +424,7 @@ public:
 
 	void test_photo_jpeg_makes_grey_pictures_from_the_luma_alone() {
 		using namespace QuickTimeCodec3DecodersTest;
-		Decoder decoder(MKTAG('j', 'p', 'e', 'g'), createJpegCodec, 8, 8, 40, kVersion3_0);
+		QuickTimeCodec3DecodersTest::Decoder decoder(MKTAG('j', 'p', 'e', 'g'), createJpegCodec, 8, 8, 40, kVersion3_0);
 		TS_ASSERT(decoder.ready());
 		if (!decoder.ready())
 			return;
@@ -447,7 +447,7 @@ public:
 
 	void test_photo_jpeg_gives_nothing_for_a_sample_that_is_not_a_picture() {
 		using namespace QuickTimeCodec3DecodersTest;
-		Decoder decoder(MKTAG('j', 'p', 'e', 'g'), createJpegCodec, 16, 16, 24, kVersion4_12);
+		QuickTimeCodec3DecodersTest::Decoder decoder(MKTAG('j', 'p', 'e', 'g'), createJpegCodec, 16, 16, 24, kVersion4_12);
 		TS_ASSERT(decoder.ready());
 		if (!decoder.ready())
 			return;
@@ -479,7 +479,7 @@ public:
 
 		uint32 seed = 12345;
 		for (uint i = 0; i < ARRAYSIZE(kSamples); i++) {
-			Decoder decoder(kSamples[i].format, kSamples[i].factory, kSamples[i].width, kSamples[i].height, kSamples[i].depth, kVersion4_12);
+			QuickTimeCodec3DecodersTest::Decoder decoder(kSamples[i].format, kSamples[i].factory, kSamples[i].width, kSamples[i].height, kSamples[i].depth, kVersion4_12);
 			TS_ASSERT(decoder.ready());
 			if (!decoder.ready())
 				return;

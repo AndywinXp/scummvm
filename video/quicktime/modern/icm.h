@@ -362,6 +362,8 @@ public:
 	QuickTime::ComponentResult preDecompress(QuickTime::ComponentInstance *instance, const IcmFrame &frame, CodecWants &wants) override;
 	QuickTime::ComponentResult bandDecompress(QuickTime::ComponentInstance *instance, const IcmFrame &frame, uint16 &completion) override;
 	QuickTime::ComponentResult flush(QuickTime::ComponentInstance *instance) override;
+	bool isDescriptionEquivalent(QuickTime::ComponentInstance *instance, const QuickTime::SampleDescription &first,
+		const QuickTime::SampleDescription &second) override;
 
 private:
 	struct Instance;
