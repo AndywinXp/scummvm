@@ -470,7 +470,9 @@ public:
 		TS_ASSERT(sum > 0);
 	}
 
-	void testUnsupportedDisplays() {
+	// The original draws the picture as a bitmap of true colour and leaves the reduction to the
+	// colours of the display to the device, so a display of 1, 2 or 4 bits has a player too
+	void testDisplaysOfTheLowDepths() {
 		if (QuickTimeAtomsFiles::environmentValue("QUICKTIME_VR_MOVIES").empty())
 			return;
 
@@ -478,7 +480,9 @@ public:
 		for (uint depth = 1; depth <= 4; depth *= 2) {
 			Rig rig(moviePath("QTVR/CORRIDOR.MOV"), depth);
 			TS_ASSERT(rig.file.ok());
-			TS_ASSERT(!rig.player);
+			TS_ASSERT(rig.ok());
+			if (rig.ok())
+				TS_ASSERT(rig.player->draw(rig.surface));
 		}
 	}
 

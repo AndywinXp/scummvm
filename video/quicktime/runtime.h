@@ -265,7 +265,19 @@ public:
  */
 class Runtime {
 public:
+	/**
+	 * Make the runtime of a release.
+	 *
+	 * @return the runtime, or 0 when the release is not known or does not work at the depth of
+	 *         options.display (see supportsDepth())
+	 */
 	static Runtime *create(Version version, const Options &options);
+
+	/**
+	 * Whether a release works at a display depth: the movies of the original open and draw at
+	 * 1, 2, 4, 8, 15, 16, 24 and 32 bits in every release, and at no other depth.
+	 */
+	static bool supportsDepth(Version version, uint depth);
 	virtual ~Runtime() {}
 
 	Version version() const { return _version; }

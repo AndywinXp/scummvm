@@ -27,12 +27,15 @@
 // QUICKTIME_VR_VECTORS names the folder of the vector files; without it the tests that read them
 // pass at once.
 
+#include "backends/graphics/null/null-graphics.h"
+#include "backends/modular-backend.h"
 #include "common/array.h"
 #include "common/endian.h"
 #include "common/events.h"
 #include "common/keyboard.h"
 #include "common/str.h"
 #include "common/stream.h"
+#include "common/system.h"
 
 #include "test/system/null_osystem.h"
 #include "test/video/quicktime/atoms_files.h"
@@ -145,25 +148,43 @@ private:
 	uint _position;
 };
 
-// The files are read through the file system of the host, which needs a system object.
+// Reaches the graphics manager of the null system of the tests: Cinepak asks the screen format of
+// the system when it is created
+class SystemGraphicsSlot : public ModularGraphicsBackend {
+public:
+	static GraphicsManager *&slot(ModularGraphicsBackend *backend) { return backend->*(&SystemGraphicsSlot::_graphicsManager); }
+};
+
+// The files are read through the file system of the host, which needs a system object, and the
+// codecs of the tiles ask it for the screen format.
 class SystemGuard {
 public:
-	SystemGuard() : _installed(false) {
+	SystemGuard() : _installed(false), _graphics(nullptr) {
 #if NULL_OSYSTEM_IS_AVAILABLE
 		Common::install_null_g_system();
 		_installed = true;
+		_graphics = new NullGraphicsManager();
+
+		const Graphics::PixelFormat format = Graphics::PixelFormat::createFormatRGBA32();
+
+		_graphics->initSize(16, 16, &format);
+		SystemGraphicsSlot::slot(dynamic_cast<ModularGraphicsBackend *>(g_system)) = _graphics;
 #endif
 	}
 
 	~SystemGuard() {
 #if NULL_OSYSTEM_IS_AVAILABLE
-		if (_installed)
+		if (_installed) {
+			SystemGraphicsSlot::slot(dynamic_cast<ModularGraphicsBackend *>(g_system)) = nullptr;
+			delete _graphics;
 			Common::uninstall_null_g_system();
+		}
 #endif
 	}
 
 private:
 	bool _installed;
+	NullGraphicsManager *_graphics;
 };
 
 inline Common::Event mouseEvent(Common::EventType type, int x, int y) {

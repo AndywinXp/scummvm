@@ -22,6 +22,7 @@
 #include "video/quicktime/runtime.h"
 
 #include "common/textconsole.h"
+#include "common/util.h"
 
 #include "video/quicktime/legacy/runtime.h"
 #include "video/quicktime/modern/runtime.h"
@@ -32,7 +33,27 @@ IniValues::IniValues() : videoOptimize(false), soundForceMono(false), soundDisab
 		vrResolution(0), vrMaxCacheRows(0), mpegSearchForHeaders(false) {
 }
 
+bool Runtime::supportsDepth(Version version, uint depth) {
+	static const uint kDepths[] = {1, 2, 4, 8, 15, 16, 24, 32};
+	static const Version kVersions[] = {kVersion1_1, kVersion2_01, kVersion2_12, kVersion3_0, kVersion4_12, kVersion5_02};
+	bool knownVersion = false;
+	bool knownDepth = false;
+
+	for (uint i = 0; i < ARRAYSIZE(kVersions); i++)
+		knownVersion = knownVersion || kVersions[i] == version;
+
+	for (uint i = 0; i < ARRAYSIZE(kDepths); i++)
+		knownDepth = knownDepth || kDepths[i] == depth;
+
+	return knownVersion && knownDepth;
+}
+
 Runtime *Runtime::create(Version version, const Options &options) {
+	if (!supportsDepth(version, options.display.depth)) {
+		warning("QuickTime: release %d does not work at %d bits", (int)version, (int)options.display.depth);
+		return nullptr;
+	}
+
 	if (version == kVersion1_1 || version == kVersion2_01 || version == kVersion2_12)
 		return QuickTimeLegacy::createRuntime(version, options);
 

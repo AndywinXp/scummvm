@@ -153,7 +153,8 @@ LegacyPanoramaPlayer *LegacyPanoramaPlayer::create(const PlayerOptions &options)
 
 // The picture is made in the layout of the display: 5-5-5 words for a display of 15 bits and for
 // the 256 colours (which it then dithers), 5-6-5 words for 16 bits, three bytes for the true colour
-// displays.
+// displays. A display of 1, 2 or 4 bits gets the picture of a true colour one, which the display
+// reduces to its colours as it does for any bitmap.
 bool LegacyPanoramaPlayer::chooseOutput() {
 	const QuickTime::DisplayModel &display = *_options.display;
 
@@ -185,6 +186,15 @@ bool LegacyPanoramaPlayer::chooseOutput() {
 		_layout = kLegacyLayout24;
 		_redFirst = false;
 		_rowAlignment = 4;
+		return true;
+	case 1:
+	case 2:
+	case 4:
+		_output = kOutputDevice;
+		_layout = kLegacyLayout24;
+		_redFirst = false;
+		_rowAlignment = 4;
+		_converter.reset(new QuickTime::FrameConverter(display, _options.version));
 		return true;
 	default:
 		return false;
@@ -873,21 +883,31 @@ bool LegacyPanoramaPlayer::draw(Graphics::ManagedSurface &target) {
 	int rowBytes = _renderer->frameRowBytes();
 	int width = _renderer->width();
 	int height = _renderer->height();
-	const Graphics::PixelFormat &format = target.format;
+
+	// The reduction to the colours of the display is made on the whole picture afterwards
+	Graphics::ManagedSurface *canvas = &target;
+	if (_output == kOutputDevice) {
+		if (_canvas.w != target.w || _canvas.h != target.h)
+			_canvas.create(target.w, target.h, QuickTime::DisplayModel::truecolor32().frameFormat());
+
+		canvas = &_canvas;
+	}
+
+	const Graphics::PixelFormat &format = canvas->format;
 	int bytesPerPixel = format.bytesPerPixel;
 
 	for (int y = 0; y < height; y++) {
 		int targetY = _viewRect.top + y;
-		if (targetY < 0 || targetY >= target.h)
+		if (targetY < 0 || targetY >= canvas->h)
 			continue;
 
 		const byte *source = frame + y * rowBytes;
 		for (int x = 0; x < width; x++) {
 			int targetX = _viewRect.left + x;
-			if (targetX < 0 || targetX >= target.w)
+			if (targetX < 0 || targetX >= canvas->w)
 				continue;
 
-			byte *destination = (byte *)target.getBasePtr(targetX, targetY);
+			byte *destination = (byte *)canvas->getBasePtr(targetX, targetY);
 			byte red, green, blue;
 
 			switch (_output) {
@@ -943,6 +963,13 @@ bool LegacyPanoramaPlayer::draw(Graphics::ManagedSurface &target) {
 
 			storeColor(destination, bytesPerPixel, format.RGBToColor(red, green, blue));
 		}
+	}
+
+	if (_output == kOutputDevice) {
+		const int top = MAX(0, (int)_viewRect.top);
+		const int bottom = MIN((int)target.h, (int)_viewRect.top + height);
+		if (top < bottom)
+			_converter->convert(_canvas.rawSurface(), (const byte *)nullptr, *target.surfacePtr(), top, bottom);
 	}
 
 	_needsDraw = false;

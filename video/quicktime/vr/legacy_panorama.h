@@ -24,6 +24,7 @@
 
 #include "common/ptr.h"
 
+#include "video/quicktime/common/pixel/converter.h"
 #include "video/quicktime/vr/legacy_cache.h"
 #include "video/quicktime/vr/legacy_movie.h"
 #include "video/quicktime/vr/legacy_palette.h"
@@ -101,7 +102,8 @@ private:
 		kOutput555,
 		kOutput565,
 		kOutputRgb24,      // Bytes of red, green and blue.
-		kOutputBgr24       // Bytes of blue, green and red, in rows of a multiple of four bytes.
+		kOutputBgr24,      // Bytes of blue, green and red, in rows of a multiple of four bytes.
+		kOutputDevice      // As kOutputBgr24; the display (1, 2 or 4 bits) converts the picture.
 	};
 
 	enum MouseMessage {
@@ -166,6 +168,8 @@ private:
 	bool _redFirst;
 	int _rowAlignment;
 	LegacyDitherTables _tables;
+	Common::ScopedPtr<QuickTime::FrameConverter> _converter; // kOutputDevice
+	Graphics::ManagedSurface _canvas;                         // kOutputDevice: the picture before the conversion
 
 	Common::ScopedPtr<LegacyPanoramaMovie> _movie;
 	Common::ScopedPtr<LegacyTileCache> _cache;
