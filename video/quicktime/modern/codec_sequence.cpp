@@ -24,6 +24,7 @@
 #include "graphics/blit.h"
 
 #include "video/quicktime/common/matrix.h"
+#include "video/quicktime/common/pixel/converter.h"
 #include "video/quicktime/modern/codec_formats.h"
 #include "video/quicktime/modern/effects.h"
 #include "video/quicktime/modern/errors.h"
@@ -960,9 +961,15 @@ void DecompressionSequence::copyDestinationToLayer() {
 	if (image.format.bytesPerPixel == 1 || destination.format.bytesPerPixel == 1)
 		return;
 
-	Graphics::crossBlit(static_cast<byte *>(image.getBasePtr(visible.left - target.left, visible.top - target.top)),
-		static_cast<const byte *>(destination.getBasePtr(visible.left, visible.top)), image.pitch, destination.pitch, visible.width(), visible.height(),
-		image.format, destination.format);
+	byte *to = static_cast<byte *>(image.getBasePtr(visible.left - target.left, visible.top - target.top));
+	const byte *from = static_cast<const byte *>(destination.getBasePtr(visible.left, visible.top));
+
+	// The pixels that no fast conversion of the library knows are looked up by their channels
+	if (visible.width() * visible.height() >= 256 && !Graphics::getFastBlitFunc(image.format, destination.format) &&
+		convertDirectPixels(to, image.pitch, image.format, from, destination.pitch, destination.format, visible.width(), visible.height()))
+		return;
+
+	Graphics::crossBlit(to, from, image.pitch, destination.pitch, visible.width(), visible.height(), image.format, destination.format);
 }
 
 ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {

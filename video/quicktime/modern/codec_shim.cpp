@@ -24,6 +24,7 @@
 #include "common/util.h"
 
 #include "video/quicktime/codecs/qt_codecs.h"
+#include "video/quicktime/common/pixel/converter.h"
 #include "video/quicktime/modern/codec_cinepak.h"
 #include "video/quicktime/modern/codec_formats.h"
 #include "video/quicktime/modern/codec_rpza.h"
@@ -384,10 +385,24 @@ void convertBand(OutputRule rule, const Graphics::Surface &image, Graphics::Surf
 	// the rounding that Cinepak does at 16 bits is off for a plain copy and on for every other mode
 	const bool dither = frame.mode.mode != kModeSrcCopy;
 
+	PixelChannel channel[3];
+	for (int i = 0; i < 3; i++)
+		channel[i].init(image.format, i + 1);
+
+	const uint sourceBytes = image.format.bytesPerPixel;
+	const uint destinationBytes = destination.format.bytesPerPixel;
+
 	for (int y = top; y < bottom; y++) {
-		for (int x = 0; x < width; x++) {
-			byte red, green, blue;
-			image.format.colorToRGB(image.getPixel(x, y), red, green, blue);
+		const byte *in = static_cast<const byte *>(image.getBasePtr(0, y));
+		byte *out = static_cast<byte *>(destination.getBasePtr(0, y));
+
+		for (int x = 0; x < width; x++, in += sourceBytes, out += destinationBytes) {
+			const uint32 pixel = pixelWordAt(in, sourceBytes);
+
+			const byte red = (byte)channel[0].of(pixel);
+			const byte green = (byte)channel[1].of(pixel);
+			const byte blue = (byte)channel[2].of(pixel);
+			uint32 word;
 
 			if (rule == kRuleCinepak16) {
 				// a pixel is truncated when its column and row have the same parity and rounded
@@ -397,22 +412,19 @@ void convertBand(OutputRule rule, const Graphics::Surface &image, Graphics::Surf
 				if (blocks && blocks->swapsRounding(x, y))
 					rounded = !rounded;
 
-				uint32 word = (dither && rounded) ? rgb555Rounded(red, green, blue) : rgb555Truncated(red, green, blue);
+				word = (dither && rounded) ? rgb555Rounded(red, green, blue) : rgb555Truncated(red, green, blue);
 				if (wide565)
 					word = rgb565From555(word);
-
-				destination.setPixel(x, y, word);
 			} else {
 				// the five bits of a component are the top ones of its eight
-				const uint32 word = rgb555Truncated(red, green, blue);
-				if (wide565) {
-					destination.setPixel(x, y, rgb565From555(word));
-					continue;
-				}
-
-				destination.setPixel(x, y, destination.format.RGBToColor((byte)(((word >> 10) & 0x1F) << 3), (byte)(((word >> 5) & 0x1F) << 3),
-					(byte)((word & 0x1F) << 3)));
+				word = rgb555Truncated(red, green, blue);
+				if (wide565)
+					word = rgb565From555(word);
+				else
+					word = destination.format.RGBToColor((byte)(((word >> 10) & 0x1F) << 3), (byte)(((word >> 5) & 0x1F) << 3), (byte)((word & 0x1F) << 3));
 			}
+
+			setPixelWordAt(out, destinationBytes, word);
 		}
 	}
 }

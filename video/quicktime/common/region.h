@@ -89,6 +89,14 @@ public:
 
 	bool contains(int x, int y) const;
 
+	/**
+	 * The spans of one row: pairs of left and right edges, from the left, as many numbers as two
+	 * for each span. The numbers belong to the region and are valid until it changes.
+	 *
+	 * @param count  Receives how many numbers there are; none for a row the region does not touch.
+	 */
+	const int *spansAt(int y, uint &count) const;
+
 	/** True when at least one pixel of the rectangle is in the region. */
 	bool intersects(const Common::Rect &rect) const;
 

@@ -27,6 +27,7 @@
 
 #include "video/quicktime/codecs/cinepak_half.h"
 #include "video/quicktime/codecs/qt_codecs.h"
+#include "video/quicktime/common/pixel/converter.h"
 
 namespace QuickTime {
 
@@ -436,40 +437,60 @@ ComponentResult CodecAdapter::writeRows(State &state, const DecompressRequest &r
 	const Graphics::PixelFormat &from = frame.format;
 	const Graphics::PixelFormat &to = destination.format;
 	const int columns = MIN<int>(width, destination.w);
-	for (int y = top; y < bottom && y < destination.h; y++) {
-		const byte *src = (const byte *)frame.getBasePtr(0, y);
-		byte *dst = (byte *)destination.getBasePtr(0, y);
-		if (from == to) {
-			memcpy(dst, src, (size_t)columns * from.bytesPerPixel);
-			continue;
-		}
+	const int end = MIN<int>(bottom, destination.h);
 
-		if (to.bytesPerPixel == 1)
-			return kCodecParamErr;
+	if (top >= end)
+		return kNoErr;
 
-		for (int x = 0; x < columns; x++) {
-			byte a = 0xFF, r, g, b;
-			if (from.bytesPerPixel == 1) {
-				const uint index = src[x];
-				r = palette[index * 3];
-				g = palette[index * 3 + 1];
-				b = palette[index * 3 + 2];
-			} else {
-				from.colorToARGB(readPixel(src + x * from.bytesPerPixel, from.bytesPerPixel), a, r, g, b);
-			}
+	if (from == to) {
+		for (int y = top; y < end; y++)
+			memcpy(destination.getBasePtr(0, y), frame.getBasePtr(0, y), (size_t)columns * from.bytesPerPixel);
 
-			// the words of 15 bits go to a display of 5-6-5 words with the lowest bit of green repeated
-			if (from.bytesPerPixel == 2 && from.gBits() == 5 && to.bytesPerPixel == 2 && to.gBits() == 6) {
-				const uint32 word = READ_UINT16(src + x * 2);
-				writePixel(dst + x * 2, 2, ((word & 0x7FE0) << 1) | (word & 0x3F));
-				continue;
-			}
-
-			writePixel(dst + x * to.bytesPerPixel, to.bytesPerPixel, to.ARGBToColor(a, r, g, b));
-		}
+		return kNoErr;
 	}
 
-	return kNoErr;
+	if (to.bytesPerPixel == 1)
+		return kCodecParamErr;
+
+	// the words of 15 bits go to a display of 5-6-5 words with the lowest bit of green repeated
+	const bool widen = from.bytesPerPixel == 2 && from.gBits() == 5 && to.bytesPerPixel == 2 && to.gBits() == 6;
+
+	if (from.bytesPerPixel == 1) {
+		// the word of every entry of the palette
+		uint32 words[256];
+		for (uint i = 0; i < 256; i++)
+			words[i] = to.ARGBToColor(0xFF, palette[i * 3], palette[i * 3 + 1], palette[i * 3 + 2]);
+
+		for (int y = top; y < end; y++) {
+			const byte *src = (const byte *)frame.getBasePtr(0, y);
+			byte *dst = (byte *)destination.getBasePtr(0, y);
+
+			for (int x = 0; x < columns; x++)
+				writePixel(dst + x * to.bytesPerPixel, to.bytesPerPixel, words[src[x]]);
+		}
+
+		return kNoErr;
+	}
+
+	if (widen) {
+		for (int y = top; y < end; y++) {
+			const byte *src = (const byte *)frame.getBasePtr(0, y);
+			byte *dst = (byte *)destination.getBasePtr(0, y);
+
+			for (int x = 0; x < columns; x++) {
+				const uint32 word = READ_UINT16(src + x * 2);
+				writePixel(dst + x * 2, 2, ((word & 0x7FE0) << 1) | (word & 0x3F));
+			}
+		}
+
+		return kNoErr;
+	}
+
+	if (convertDirectPixels((byte *)destination.getBasePtr(0, top), destination.pitch, to, (const byte *)frame.getBasePtr(0, top), frame.pitch, from, columns,
+			end - top))
+		return kNoErr;
+
+	return kCodecParamErr;
 }
 
 ComponentResult CodecAdapter::decompressBand(const DecompressRequest &request) {

@@ -23,6 +23,7 @@
 #define VIDEO_QUICKTIME_COMMON_PIXEL_CONVERTER_H
 
 #include "common/array.h"
+#include "common/endian.h"
 #include "common/noncopyable.h"
 #include "common/rect.h"
 #include "graphics/surface.h"
@@ -45,6 +46,77 @@ struct SourceInfo {
 
 	SourceInfo() : palette(0), paletteSize(256), depth(8) {}
 };
+
+/**
+ * One channel of the pixels of a direct format, looked up in a table that the format itself fills,
+ * so that a loop does not ask the format for every pixel.
+ */
+struct PixelChannel {
+	uint8 shift;
+	uint8 bits;
+	uint8 table[128];
+
+	/**
+	 * @param which  0 for the alpha, 1 for the red, 2 for the green, 3 for the blue.
+	 */
+	void init(const Graphics::PixelFormat &format, int which);
+
+	/** The 8 bit value of the channel in a pixel word. */
+	uint of(uint32 pixel) const {
+		const uint32 field = pixel >> shift;
+		return bits >= 8 ? (field & 255) : table[field & ((1u << bits) - 1)];
+	}
+};
+
+/**
+ * The word of a pixel the way Graphics::Surface::getPixel reads it, from a pointer to the pixel.
+ */
+inline uint32 pixelWordAt(const byte *pixel, uint bytesPerPixel) {
+	switch (bytesPerPixel) {
+	case 1:
+		return *pixel;
+	case 2:
+		return *reinterpret_cast<const uint16 *>(pixel);
+	case 3:
+		return READ_UINT24(pixel);
+	case 4:
+		return *reinterpret_cast<const uint32 *>(pixel);
+	default:
+		return 0;
+	}
+}
+
+/**
+ * Store the word of a pixel the way Graphics::Surface::setPixel does.
+ */
+inline void setPixelWordAt(byte *pixel, uint bytesPerPixel, uint32 word) {
+	switch (bytesPerPixel) {
+	case 1:
+		*pixel = (byte)word;
+		break;
+	case 2:
+		*reinterpret_cast<uint16 *>(pixel) = (uint16)word;
+		break;
+	case 3:
+		WRITE_UINT24(pixel, word);
+		break;
+	case 4:
+		*reinterpret_cast<uint32 *>(pixel) = word;
+		break;
+	default:
+		break;
+	}
+}
+
+/**
+ * Convert a rectangle of pixels from one direct format to another, the way Graphics::crossBlit
+ * does for two different formats of different pixel words, with the words of the channels
+ * looked up. The two rectangles must not overlap.
+ *
+ * @return false when either format is not a direct one
+ */
+bool convertDirectPixels(byte *dst, uint dstPitch, const Graphics::PixelFormat &dstFormat, const byte *src, uint srcPitch, const Graphics::PixelFormat &srcFormat,
+	uint width, uint height);
 
 /**
  * Converts the frames of a movie to the display of a DisplayModel.

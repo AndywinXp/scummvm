@@ -26,6 +26,22 @@
 
 namespace QuickTime {
 
+void PixelChannel::init(const Graphics::PixelFormat &format, int which) {
+	const uint8 shiftOf[4] = {format.aShift, format.rShift, format.gShift, format.bShift};
+	const uint bitsOf[4] = {format.aBits(), format.rBits(), format.gBits(), format.bBits()};
+	shift = shiftOf[which];
+	bits = (uint8)bitsOf[which];
+
+	if (bits >= 8)
+		return;
+
+	for (uint v = 0; v < (1u << bits); v++) {
+		byte a, r, g, b;
+		format.colorToARGB((uint32)v << shift, a, r, g, b);
+		table[v] = which == 0 ? a : (which == 1 ? r : (which == 2 ? g : b));
+	}
+}
+
 namespace {
 
 const uint16 kBlackCell = 0;
@@ -561,6 +577,45 @@ void FrameConverter::convertScaled(const Graphics::Surface &src, const Common::R
 	Graphics::Surface view = dst.getSubArea(target);
 	convert(visible, info, view, 0, visible.h);
 	stretched.free();
+}
+
+bool convertDirectPixels(byte *dst, uint dstPitch, const Graphics::PixelFormat &dstFormat, const byte *src, uint srcPitch, const Graphics::PixelFormat &srcFormat,
+		uint width, uint height) {
+	const uint dstBytes = dstFormat.bytesPerPixel;
+	const uint srcBytes = srcFormat.bytesPerPixel;
+
+	if (srcBytes < 2 || dstBytes < 2)
+		return false;
+
+	PixelChannel channel[4];
+	for (int i = 0; i < 4; i++)
+		channel[i].init(srcFormat, i);
+
+	// the pixel of a colour is made of the words of its channels, which the format stores apart
+	uint32 words[4][256];
+	for (uint v = 0; v < 256; v++) {
+		words[0][v] = dstFormat.ARGBToColor((uint8)v, 0, 0, 0);
+		words[1][v] = dstFormat.ARGBToColor(0, (uint8)v, 0, 0);
+		words[2][v] = dstFormat.ARGBToColor(0, 0, (uint8)v, 0);
+		words[3][v] = dstFormat.ARGBToColor(0, 0, 0, (uint8)v);
+	}
+
+	const bool alpha = srcFormat.aBits() != 0;
+	const uint32 opaque = words[0][255];
+
+	for (uint y = 0; y < height; y++) {
+		const byte *in = src + (size_t)y * srcPitch;
+		byte *out = dst + (size_t)y * dstPitch;
+
+		for (uint x = 0; x < width; x++) {
+			const uint32 value = readPixel(in + x * srcBytes, srcBytes);
+			const uint32 word = words[1][channel[1].of(value)] | words[2][channel[2].of(value)] | words[3][channel[3].of(value)] |
+				(alpha ? words[0][channel[0].of(value)] : opaque);
+			writePixel(out + x * dstBytes, dstBytes, word);
+		}
+	}
+
+	return true;
 }
 
 } // End of namespace QuickTime

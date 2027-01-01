@@ -24,6 +24,7 @@
 #include "common/endian.h"
 #include "common/util.h"
 
+#include "video/quicktime/common/pixel/converter.h"
 #include "video/quicktime/modern/indexed.h"
 
 namespace QuickTimeModern {
@@ -138,11 +139,21 @@ void CinepakBlocks::writeIndexed(const Graphics::Surface &image, Graphics::Surfa
 	const int width = MIN<int>(image.w, destination.w);
 	const int last = MIN<int>(bottom, MIN<int>(image.h, destination.h));
 
+	QuickTime::PixelChannel channel[3];
+	for (int i = 0; i < 3; i++)
+		channel[i].init(image.format, i + 1);
+
+	const uint bytes = image.format.bytesPerPixel;
+
 	for (int y = MAX<int>(top, 0); y < last; y++) {
 		byte *out = (byte *)destination.getBasePtr(0, y);
-		for (int x = 0; x < width; x++) {
-			byte red, green, blue;
-			image.format.colorToRGB(image.getPixel(x, y), red, green, blue);
+		const byte *in = (const byte *)image.getBasePtr(0, y);
+		for (int x = 0; x < width; x++, in += bytes) {
+			const uint32 pixel = QuickTime::pixelWordAt(in, bytes);
+
+			const byte red = (byte)channel[0].of(pixel);
+			const byte green = (byte)channel[1].of(pixel);
+			const byte blue = (byte)channel[2].of(pixel);
 
 			const BlockKind kind = kindAt(x, y);
 			const uint lane = kind == kBlockOneVector || kind == kBlockOneVectorDelta ? kLanesOneVector[y & 3][x & 3] : kLanesFourVectors[y & 1][x & 1];

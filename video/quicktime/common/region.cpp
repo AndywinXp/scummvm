@@ -211,6 +211,17 @@ bool Region::contains(int x, int y) const {
 	return false;
 }
 
+const int *Region::spansAt(int y, uint &count) const {
+	const Band *band = bandAt(y);
+	if (!band) {
+		count = 0;
+		return nullptr;
+	}
+
+	count = band->spans.size();
+	return band->spans.data();
+}
+
 bool Region::intersects(const Common::Rect &rect) const {
 	if (rect.isEmpty())
 		return false;
