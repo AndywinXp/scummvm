@@ -248,6 +248,7 @@ struct CodecShim::Instance {
 	Common::Array<byte> extensions;            // The atoms of the description after its fixed part, as the decoders read them.
 	const SampleDescription *extensionsOf;     // The description that they were made from.
 	OSType display;                            // The format of the display that the sequence draws to.
+	bool offscreen;                            // The destination is the picture of a track that gives it to sprites, not a window.
 	byte displayPalette[256 * 3];              // The colour table of that display, when it is indexed.
 	uint displayColors;
 	bool writesEntries;                        // The codec was asked to pick the entries of the display itself.
@@ -425,6 +426,7 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	serializeExtensions(*frame.description, shim->extensions);
 	shim->extensionsOf = frame.description;
 	shim->display = frame.destinationFormat;
+	shim->offscreen = frame.offscreen;
 	shim->writesEntries = false;
 	shim->displayColors = frame.palette ? MIN<uint>(frame.paletteSize, 256) : 0;
 	if (shim->displayColors)
@@ -612,7 +614,7 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 
 		// component video and Sorenson Video 1 leave the 24 bit pictures in the order of the memory
 		// to the converters
-		const bool writesRgb24 = rule != kRuleYuv2 && rule != kRuleSvq1;
+		const bool writesRgb24 = !frame.offscreen || (rule != kRuleYuv2 && rule != kRuleSvq1);
 		const bool known = requested == tag32() || requested == kPixel32ARGB || requested == kPixel32ABGR || requested == kPixel32RGBA ||
 			(writesRgb24 && requested == kPixel24RGB) || requested == kPixel24BGR || requested == kPixel16LE555 || requested == kPixel16LE565;
 		wants.pixelFormats.push_back(known ? requested : kPixel16LE555);
@@ -708,7 +710,7 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 	// Sorenson Video 1 adds noise to the luma of a picture that it writes to a display of 15 or 16
 	// bits, which it is told with the bitmap type it knows; the picture that a display of fewer
 	// colours is made from has none
-	if (rule == kRuleSvq1 && (shim->display == kPixel16LE555 || shim->display == kPixel16LE565 || shim->display == kPixel24RGB))
+	if (rule == kRuleSvq1 && (shim->display == kPixel16LE555 || shim->display == kPixel16LE565 || (shim->offscreen && shim->display == kPixel24RGB)))
 		request.bitmapType = shim->display == kPixel16LE565 ? kBitmapRgb565 : kBitmapRgb555;
 
 	// Indeo 4 converts with the tables of the pixel size of the display, which it is told with the

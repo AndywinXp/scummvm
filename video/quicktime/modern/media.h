@@ -780,6 +780,11 @@ protected:
 	virtual bool givesSamples() const { return true; }
 
 	/**
+	 * Whether the pictures of the track go to the sprites that take them as their images.
+	 */
+	bool feedsImages() const { return _feedsImages; }
+
+	/**
 	 * Whether the values that the track gives are its samples as the file holds them, big endian
 	 * and not turned into numbers (a video track gives them as they are).
 	 */

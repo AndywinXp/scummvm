@@ -88,7 +88,7 @@ class QuickTimeModernImapFramesTestSuite : public CxxTest::TestSuite {
 	}
 
 	// The md5 of the PPM: P6, the size, 255, then red, green and blue of each pixel
-	static Common::String ppmDigest(const Graphics::Surface &surface) {
+	static Common::String ppmDigest(const Graphics::Surface &surface, const byte *palette) {
 		Common::Array<byte> ppm;
 		const Common::String header = Common::String::format("P6\n%d %d\n255\n", surface.w, surface.h);
 		for (uint i = 0; i < header.size(); i++)
@@ -97,6 +97,14 @@ class QuickTimeModernImapFramesTestSuite : public CxxTest::TestSuite {
 		for (int y = 0; y < surface.h; y++) {
 			for (int x = 0; x < surface.w; x++) {
 				uint32 pixel = 0;
+				if (surface.format.bytesPerPixel == 1 && palette) {
+					const byte index = *(const byte *)surface.getBasePtr(x, y);
+					ppm.push_back(palette[index * 3]);
+					ppm.push_back(palette[index * 3 + 1]);
+					ppm.push_back(palette[index * 3 + 2]);
+					continue;
+				}
+
 				if (surface.format.bytesPerPixel == 4)
 					pixel = *(const uint32 *)surface.getBasePtr(x, y);
 				else
@@ -217,7 +225,7 @@ public:
 				const Graphics::Surface *surface = movie->render();
 				compared++;
 
-				const bool same = surface && surface->w == width && surface->h == height && ppmDigest(*surface) == md5;
+				const bool same = surface && surface->w == width && surface->h == height && ppmDigest(*surface, movie->palette()) == md5;
 				const char *known = knownReason(movieName, releases[r].release);
 				if (known) {
 					uint place = 0;

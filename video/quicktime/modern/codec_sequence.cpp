@@ -74,7 +74,7 @@ bool hasMaskedConverter(Version version, uint32 source, uint32 destination, bool
 	case kPixel16LE565:
 		return indexedDestination || destination == kPixel16BE555 || destination == kPixel16LE555 || destination == kPixel16LE565;
 	case kPixel24RGB:
-		return indexedDestination || destination != kPixel24BGR;
+		return indexedDestination || destination != kPixel24BGR || version >= kVersion4_12;
 	case kPixel32ARGB:
 		return true;
 	case kPixel32BGRA:
@@ -363,6 +363,7 @@ void DecompressionSequence::fillFrame(IcmFrame &frame, uint32 conditions) const 
 	frame.displayFormat = (PixelFormatTag)destinationTag();
 	frame.palette = _destination.palette;
 	frame.paletteSize = _destination.paletteSize;
+	frame.offscreen = _destination.offscreen;
 	frame.effect = _effect;
 }
 
@@ -548,7 +549,7 @@ uint32 DecompressionSequence::formatOfPicture() const {
 	case MKTAG('c', 'v', 'i', 'd'):
 	case MKTAG('r', 'p', 'z', 'a'):
 	case MKTAG('s', 'm', 'c', ' '):
-		return kPixel32BGRA;
+		return _destination.surface->format.bytesPerPixel == 4 ? (uint32)kPixel32BGRA : _bufferFormat;
 	default:
 		return _bufferFormat;
 	}
@@ -687,7 +688,7 @@ ComponentResult DecompressionSequence::decodeDirect(const byte *data, uint32 siz
 	const bool cut = buffersAtTarget() && !surfaceRect.contains(target);
 	Common::Rect visible = target;
 	visible.clip(surfaceRect);
-	if (!cut && _mask && _mask->isRect() && (_wants.flags & kIcmCanClipRectangular)) {
+	if (!buffersAtTarget() && _mask && _mask->isRect() && (_wants.flags & kIcmCanClipRectangular)) {
 		Common::Rect shown = _mask->bounds();
 		shown.translate(-_destination.rect.left, -_destination.rect.top);
 		visible.clip(shown);
@@ -700,7 +701,7 @@ ComponentResult DecompressionSequence::decodeDirect(const byte *data, uint32 siz
 
 	IcmFrame frame;
 	fillFrame(frame, _pending | kConditionFirstBand | kConditionLastBand | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame) | catchUpCondition(flags));
-	if (!cut && visible != target)
+	if (!buffersAtTarget() && visible != target)
 		frame.visibleRect = visible;
 
 	frame.data = data;
@@ -1029,7 +1030,7 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 			hasMaskedConverter(_manager.version(), pictureFormat, destinationFormat, target.isIndexed()))
 		options.maskedConverter = true;
 
-	if (atTarget || (simple && (matrixType(_matrix) <= kMatrixTranslate || byQuickDraw))) {
+	if (atTarget || (simple && (matrixType(_matrix) <= kMatrixTranslate || byQuickDraw || (_mask && !surface.contains(dispatchRect()))))) {
 		const Common::Rect target2 = landed;
 
 		if (byQuickDraw)

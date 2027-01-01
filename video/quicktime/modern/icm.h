@@ -253,10 +253,11 @@ struct IcmFrame {
 	ProgressSink *progress;                          // Where to report the progress; 0 for nowhere.
 	EffectContext *effect;                           // The sources and the time of a frame of an effect; 0 for any other codec.
 	bool toImageBuffer;                              // The destination is the codec's buffer at the scale of the image; the matrix is for the blit after it.
+	bool offscreen;                                  // The destination is the picture of a track that gives it to others, not a window.
 
 	IcmFrame() : description(nullptr), data(nullptr), size(0), frameNumber(0), sequenceId(0), conditions(0), callerFlags(0), accuracy(0), mask(nullptr),
 		destination(nullptr), destinationFormat(kPixel32ARGB), displayFormat(kPixel32ARGB), palette(nullptr), paletteSize(0), startLine(0), stopLine(0), progress(nullptr),
-		effect(nullptr), toImageBuffer(false) {
+		effect(nullptr), toImageBuffer(false), offscreen(false) {
 		memset(&matrix, 0, sizeof(matrix));
 	}
 };
@@ -439,8 +440,9 @@ struct IcmDestination {
 	const byte *palette;         // The colour table of an indexed surface; 0 otherwise.
 	uint paletteSize;
 	uint8 depth;                 // The bits of the data of an indexed surface (1, 2, 4 or 8); 0 for the depth of the format.
+	bool offscreen;              // The surface is the picture of a track that gives it to others, not a window.
 
-	IcmDestination() : surface(nullptr), palette(nullptr), paletteSize(0), depth(0) {}
+	IcmDestination() : surface(nullptr), palette(nullptr), paletteSize(0), depth(0), offscreen(false) {}
 };
 
 /**

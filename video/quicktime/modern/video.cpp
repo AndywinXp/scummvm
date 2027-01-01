@@ -116,10 +116,12 @@ private:
 		Region mask;
 		const Matte *matte;
 		GraphicsMode mode;
+		bool offscreen;          // The layer is the picture that the track gives to sprites.
 		uint16 extraColumns;     // The columns and rows that the layer holds past the picture of the track.
 		uint16 extraRows;
 
-		DrawState() : surface(nullptr), width(0), height(0), palette(nullptr), paletteSize(0), depth(0), hasMask(false), matte(nullptr), extraColumns(0),
+		DrawState() : surface(nullptr), width(0), height(0), palette(nullptr), paletteSize(0), depth(0), hasMask(false), matte(nullptr),
+				offscreen(false), extraColumns(0),
 				extraRows(0) {
 			matrixIdentity(matrix);
 		}
@@ -170,6 +172,7 @@ bool VideoMediaHandler::IcmDecoder::describe(Layer *target, DrawState &state) {
 	// and the mode of the track when it is put into the movie; the movie and the layer that the
 	// tracks share are drawn into at once
 	const bool ownLayer = target && target != compositor.composite();
+	state.offscreen = ownLayer && _handler.feedsImages();
 
 	state.surface = surface.surfacePtr();
 	state.width = surface.w;
@@ -219,12 +222,14 @@ IcmDestination VideoMediaHandler::IcmDecoder::destinationOf(const DrawState &sta
 	destination.palette = state.palette;
 	destination.paletteSize = state.paletteSize;
 	destination.depth = state.depth;
+	destination.offscreen = state.offscreen;
 	return destination;
 }
 
 bool VideoMediaHandler::IcmDecoder::sameDestination(const DrawState &first, const DrawState &second) {
 	return first.surface == second.surface && first.width == second.width && first.height == second.height && first.format == second.format &&
-		first.rect == second.rect && first.palette == second.palette && first.paletteSize == second.paletteSize && first.depth == second.depth;
+		first.rect == second.rect && first.palette == second.palette && first.paletteSize == second.paletteSize && first.depth == second.depth &&
+		first.offscreen == second.offscreen;
 }
 
 // The picture of a sample goes to the rectangle of the track, and the track goes where its matrix

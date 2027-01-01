@@ -126,7 +126,8 @@ ComponentResult ModernMovie::assemble() {
 
 	setBackground();
 
-	_hasClip = !_info->clip.empty() && decodeQuickDrawRegion(_info->clip, _clip);
+	// A clip that is a plain rectangle is the box that the movie was made for: it takes nothing away
+	_hasClip = !_info->clip.empty() && decodeQuickDrawRegion(_info->clip, _clip) && !_clip.isRect();
 
 	for (uint i = 0; i < _info->tracks.size(); i++)
 		_tracks.push_back(new ModernTrack(*this, _info->tracks[i], i));
