@@ -155,6 +155,18 @@ public:
 
 	uint32 overrun() const { return _overrun; }
 	uint32 position() const { return _pos; }
+	int consumedBits() const { return _consumed; }
+
+	// Starts the window again where the data that the window took in but the scan did not use
+	// begins. A negative count goes forward.
+	void giveBack(int bytes) {
+		const int32 end = (int32)(_pos + _overrun) - bytes;
+		const uint32 at = end < 0 ? 0 : (uint32)end;
+		_pos = MIN(at, _size);
+		_overrun = at - _pos;
+		_window = 0;
+		_consumed = 32;
+	}
 
 	byte nextByte() {
 		if (_pos < _size)
@@ -390,6 +402,28 @@ private:
 		bool samplingValid;
 		uint16 streamWidth;   // the size that the frame header names
 		uint16 streamHeight;
+		bool progressive;
+		int componentIds[3];  // the numbers that the scans of a progressive frame name its components by
+	};
+
+	// The scan of a progressive frame that is being decoded
+	struct ProgressiveScan {
+		int componentCount;
+		int component[3];     // the component of the frame that each component of the scan is
+		const HuffmanTable *dc[3];
+		const HuffmanTable *ac[3];
+		int spectralStart;
+		int spectralEnd;
+		int approxHigh;
+		int approxLow;
+	};
+
+	// How the blocks of the components of a progressive frame are laid out in their planes
+	struct ProgressiveLayout {
+		int mcuColumns;
+		int mcuRows;
+		int oddColumn[3];     // 1 when the last column of blocks of the component is half an MCU
+		int oddRow[3];
 	};
 
 	struct HeaderState {
@@ -406,8 +440,17 @@ private:
 		kScanDone
 	};
 
+	// What a scan of a progressive frame brings: the first bits of the DC or the AC coefficients of
+	// its blocks, or one more bit of the ones that were given before
+	enum ProgressiveKind {
+		kDcFirst,
+		kDcRefine,
+		kAcFirst,
+		kAcRefine
+	};
+
 	void buildColorTables();
-	bool parseHeader(Frame &frame);
+	bool parseHeader(Frame &frame, bool progressiveAllowed);
 	void parseStartOfFrame(Frame &frame, HeaderState &header);
 	bool parseStartOfScan(Frame &frame, HeaderState &header);
 	bool parseOffsetHeader(Frame &frame, uint32 start, MjpegFieldHeader &fieldHeader, uint32 &scanStart);
@@ -421,11 +464,25 @@ private:
 	uint32 headerBits(int count);
 
 	ScanResult decodeScan(Frame &frame);
+	void storeMcu(const Frame &frame, const int16 samples[12][64], int x, int y, int mcuWidth, int mcuHeight);
 	bool restartMarker();
 	bool decodeMcu(Frame &frame, int16 coefficients[12][64], byte rows[12]);
 	int decodeBlock(Frame &frame, int component, int16 *coefficients);
 	static int32 dequantize(int32 value, int16 quant);
 	bool coefficientFits(int32 scaled) const;
+
+	ScanResult decodeProgressive(Frame &frame);
+	bool parseProgressiveMarkers(Frame &frame, const ProgressiveLayout &layout);
+	bool parseProgressiveScanHeader(Frame &frame, const ProgressiveLayout &layout);
+	int decodeProgressiveScan(const Frame &frame, const ProgressiveScan &scan, const ProgressiveLayout &layout);
+	void progressiveRestart(const Frame &frame);
+	int decodeProgressiveBlock(ProgressiveKind kind, const ProgressiveScan &scan, int component, int16 *coefficients);
+	int decodeDcFirst(const ProgressiveScan &scan, int component, int16 *coefficients);
+	int decodeDcRefine(const ProgressiveScan &scan, int16 *coefficients);
+	int decodeAcFirst(const ProgressiveScan &scan, int component, int16 *coefficients);
+	int decodeAcRefine(const ProgressiveScan &scan, int component, int16 *coefficients);
+	bool fetchProgressiveMcu(const Frame &frame, const ProgressiveLayout &layout, int mcu, int16 coefficients[12][64]);
+	void skipSegment();
 
 	static void inverseTransform(const int16 *coefficients, int rows, int16 *samples);
 	void convertMcu(const Frame &frame, const int16 samples[12][64], byte *rgb) const;
@@ -439,6 +496,9 @@ private:
 	const bool _fineColor;
 	const bool _extraRounding420;
 	const bool _fieldDataOffset;
+	const bool _progressiveSupported;
+	const bool _sof1AsBaseline;
+	const bool _stuffedZeroGivenBack;
 	bool _sixteenBitOutput;
 	const uint16 _width;
 	const uint16 _height;
@@ -464,19 +524,26 @@ private:
 	int32 _fieldHeaderAt;
 
 	int16 _quant[4][64];
-	HuffmanTable _dcTables[2];
-	HuffmanTable _acTables[2];
+	HuffmanTable _dcTables[4];
+	HuffmanTable _acTables[4];
+
+	// The blocks of a progressive frame, 64 coefficients each in zigzag order, MCU after MCU
+	Common::Array<int16> _planes[3];
+	int32 _progressivePredictor[3];
+	int _eobRun;
 	int16 _color[4][kColorEntries];
 	int16 _fineChroma[4][kColorEntries];   // the contributions of the chroma levels, in eighths of a level, of the modern releases
 };
 
 JpegQt::JpegQt(uint16 width, uint16 height, Version version) : _rawHeaders(version >= kVersion2_12), _fineColor(version >= kVersion3_0),
-		_extraRounding420(version >= kVersion4_12), _fieldDataOffset(version >= kVersion4_12), _sixteenBitOutput(false), _width(width),
+		_extraRounding420(version >= kVersion4_12), _fieldDataOffset(version >= kVersion4_12), _progressiveSupported(version >= kVersion3_0), _sof1AsBaseline(version >= kVersion4_12),
+		_stuffedZeroGivenBack(version >= kVersion4_12), _sixteenBitOutput(false), _width(width),
 		_height(height), _restartCountdown(0), _decodeWidth(width), _decodeRows(height), _firstRow(0), _rowStep(1), _stopAtBadBlock(false),
-		_fieldHeaderAt(-1) {
+		_fieldHeaderAt(-1), _eobRun(0) {
 	_surface.create(width, height, getPixelFormat());
 	memset(_surface.getPixels(), 0, (size_t)_surface.pitch * height);
 	memset(_dcPredictor, 0, sizeof(_dcPredictor));
+	memset(_progressivePredictor, 0, sizeof(_progressivePredictor));
 	memset(_quant, 0, sizeof(_quant));
 	buildColorTables();
 	buildFineColorTables();
@@ -643,7 +710,7 @@ int JpegQt::parseHuffmanTables() {
 	for (;;) {
 		const byte tableClass = headerByte();
 		remaining -= 1;
-		if (tableClass >= 2 && tableClass != 16 && tableClass != 17)
+		if (tableClass >= 4 && (tableClass < 16 || tableClass > 19))
 			return 300;
 
 		byte counts[17];
@@ -664,8 +731,8 @@ int JpegQt::parseHuffmanTables() {
 
 		// the codes of the DC coefficients are short: five bits for the first level, twelve for the
 		// AC ones
-		HuffmanTable &table = tableClass < 2 ? _dcTables[tableClass] : _acTables[tableClass - 16];
-		table.define(counts, values, tableClass < 2 ? 5 : 12);
+		HuffmanTable &table = tableClass < 4 ? _dcTables[tableClass] : _acTables[tableClass - 16];
+		table.define(counts, values, tableClass < 4 ? 5 : 12);
 		if (remaining <= 0)
 			return 0;
 	}
@@ -673,13 +740,14 @@ int JpegQt::parseHuffmanTables() {
 
 // Reads the markers up to the start of the scan and sets up the tables that the scan uses. Answers
 // false when the stream is not a baseline image that the decoder takes.
-bool JpegQt::parseHeader(Frame &frame) {
+bool JpegQt::parseHeader(Frame &frame, bool progressiveAllowed) {
 	HeaderState header;
 	bool quantSeen = false;
 	bool huffmanSeen = false;
 	frame.restartInterval = 0;
 	frame.samplingValid = true;
 	frame.components = 0;
+	frame.progressive = false;
 	for (int i = 0; i < 3; i++) {
 		frame.quantIndex[i] = i == 0 ? 0 : 1;
 		frame.dc[i] = nullptr;
@@ -708,8 +776,23 @@ bool JpegQt::parseHeader(Frame &frame) {
 		if (marker == 0)
 			return false;
 
-		if (marker == 0xC0)
+		// the extended sequential frame is read as a baseline one from 4.1.2 on
+		if (marker == 0xC0 || (marker == 0xC1 && _sof1AsBaseline))
 			parseStartOfFrame(frame, header);
+
+		// a progressive frame has its scans after the frame header, the tables and the scans
+		// are read as they come
+		if (marker == 0xC2 && progressiveAllowed && _progressiveSupported) {
+			parseStartOfFrame(frame, header);
+			if (header.error != 0)
+				return false;
+
+			frame.progressive = true;
+			frame.componentIds[0] = header.idLuma;
+			frame.componentIds[1] = header.idCb;
+			frame.componentIds[2] = header.idCr;
+			return true;
+		}
 
 		if (marker == 0xDA)
 			break;
@@ -743,7 +826,7 @@ bool JpegQt::parseHeader(Frame &frame) {
 					headerByte();
 			} else {
 				// the other frame types of the standard are not decoded
-				if ((marker >= 0xC1 && marker <= 0xCF) || marker == 0xDE || marker == 0xDF)
+				if ((marker >= 0xC1 && marker <= 0xCF && !(marker == 0xC1 && _sof1AsBaseline)) || marker == 0xDE || marker == 0xDF)
 					return false;
 
 				if (marker < 0xF0 || marker > 0xFD) {
@@ -1239,7 +1322,6 @@ JpegQt::ScanResult JpegQt::decodeScan(Frame &frame) {
 	int16 coefficients[12][64];
 	int16 samples[12][64];
 	byte rows[12];
-	byte rgb[kMaxMcuSide * kMaxMcuSide * 3];
 	for (int y = 0; y < _decodeRows; y += mcuHeight) {
 		for (int x = 0; x < alignedWidth; x += mcuWidth) {
 			if (_cursor.overrun() > 4)
@@ -1269,18 +1351,509 @@ JpegQt::ScanResult JpegQt::decodeScan(Frame &frame) {
 					inverseTransform(coefficients[block], rows[block], samples[block]);
 			}
 
-			convertMcu(frame, samples, rgb);
-			const int columns = MIN<int>(MIN<int>(mcuWidth, _decodeWidth - x), _surface.w - x);
-			const int lines = MIN<int>(mcuHeight, _decodeRows - y);
-			for (int line = 0; line < lines && columns > 0; line++) {
-				const int row = _firstRow + (y + line) * _rowStep;
-				if (row < _surface.h)
-					memcpy(_surface.getBasePtr(x, row), rgb + line * kMaxMcuSide * 3, (size_t)columns * 3);
-			}
+			storeMcu(frame, samples, x, y, mcuWidth, mcuHeight);
 		}
 	}
 
 	return kScanDone;
+}
+
+// The pixels of an MCU go to the picture, the part of them that is inside the rows and the width
+// that are decoded
+void JpegQt::storeMcu(const Frame &frame, const int16 samples[12][64], int x, int y, int mcuWidth, int mcuHeight) {
+	byte rgb[kMaxMcuSide * kMaxMcuSide * 3];
+	convertMcu(frame, samples, rgb);
+	const int columns = MIN<int>(MIN<int>(mcuWidth, _decodeWidth - x), _surface.w - x);
+	const int lines = MIN<int>(mcuHeight, _decodeRows - y);
+	for (int line = 0; line < lines && columns > 0; line++) {
+		const int row = _firstRow + (y + line) * _rowStep;
+		if (row < _surface.h)
+			memcpy(_surface.getBasePtr(x, row), rgb + line * kMaxMcuSide * 3, (size_t)columns * 3);
+	}
+}
+
+// A progressive frame has all its scans decoded into planes of coefficients first, and only then
+// are its MCUs converted, one after the other the way those of a baseline scan are. The width of the
+// rows is the one of the frame header.
+JpegQt::ScanResult JpegQt::decodeProgressive(Frame &frame) {
+	const int maxH = frame.maxSampling >> 4;
+	const int maxV = frame.maxSampling & 15;
+	if (!frame.samplingValid || maxH < 1 || maxH > 2 || maxV < 1 || maxV > 2)
+		return kScanRefused;
+
+	_decodeWidth = frame.streamWidth;
+	const int mcuWidth = maxH * 8;
+	const int mcuHeight = maxV * 8;
+	ProgressiveLayout layout;
+	layout.mcuColumns = (_decodeWidth + mcuWidth - 1) / mcuWidth;
+	layout.mcuRows = (_decodeRows + mcuHeight - 1) / mcuHeight;
+	for (int c = 0; c < 3; c++) {
+		layout.oddColumn[c] = 0;
+		layout.oddRow[c] = 0;
+		_planes[c].clear();
+		if (c >= frame.components)
+			continue;
+
+		const int h = frame.sampling[c] >> 4;
+		const int v = frame.sampling[c] & 15;
+		if ((h != 1 && h != 2) || (v != 1 && v != 2))
+			return kScanRefused;
+
+		// a component that is twice as wide as the smallest has a last column of one block when
+		// the width has an odd number of blocks
+		if (h == 2)
+			layout.oddColumn[c] = (_decodeWidth + 7) / 8 % 2;
+
+		if (v == 2)
+			layout.oddRow[c] = (_decodeRows + 7) / 8 % 2;
+
+		_planes[c].resize((uint)frame.blocks[c] * layout.mcuRows * layout.mcuColumns * 64);
+	}
+
+	if (!parseProgressiveMarkers(frame, layout))
+		return kScanRefused;
+
+	int16 coefficients[12][64];
+	int16 samples[12][64];
+	int mcu = 0;
+	for (int y = 0; y < _decodeRows; y += mcuHeight) {
+		for (int x = 0; x < layout.mcuColumns * mcuWidth; x += mcuWidth, mcu++) {
+			if (!fetchProgressiveMcu(frame, layout, mcu, coefficients))
+				return kScanBroken;
+
+			int block = 0;
+			for (int c = 0; c < 3; c++) {
+				for (int i = 0; i < frame.blocks[c]; i++, block++)
+					inverseTransform(coefficients[block], 8, samples[block]);
+			}
+
+			storeMcu(frame, samples, x, y, mcuWidth, mcuHeight);
+		}
+	}
+
+	return kScanDone;
+}
+
+// The blocks of an MCU with their coefficients in the order of the block, scaled by the quantisation
+// table as they are now. Answers false when one does not fit a word.
+bool JpegQt::fetchProgressiveMcu(const Frame &frame, const ProgressiveLayout &layout, int mcu, int16 coefficients[12][64]) {
+	int block = 0;
+	for (int c = 0; c < frame.components; c++) {
+		const int16 *quant = _quant[frame.quantIndex[c]];
+		for (int i = 0; i < frame.blocks[c]; i++, block++) {
+			const int16 *source = &_planes[c][((uint)mcu * frame.blocks[c] + i) * 64];
+			for (int k = 0; k < 64; k++) {
+				const int natural = kZigZagToNatural[k];
+				const int32 scaled = dequantize(source[k], quant[natural]);
+				if (!coefficientFits(scaled))
+					return false;
+
+				coefficients[block][natural] = (int16)scaled;
+			}
+		}
+	}
+
+	return true;
+}
+
+void JpegQt::skipSegment() {
+	const int32 skip = (int16)headerBits(16) - 2;
+	for (int32 i = 0; i < skip && _cursor.overrun() <= 8; i++)
+		headerByte();
+}
+
+// The markers after the frame header of a progressive frame: the scans, and the tables and the
+// restart interval that come between them. Answers true when the end of the image was found.
+bool JpegQt::parseProgressiveMarkers(Frame &frame, const ProgressiveLayout &layout) {
+	frame.restartInterval = 0;
+	byte marker = headerByte();
+	while (marker != 0xD9) {
+		if (marker != 0xFF) {
+			// whatever is between the segments is skipped up to the next marker
+			while (headerByte() != 0xFF) {
+				if (_cursor.overrun() > 8)
+					return false;
+			}
+		}
+
+		do {
+			marker = headerByte();
+			if (_cursor.overrun() > 8)
+				return false;
+		} while (marker == 0xFF);
+
+		if (marker == 0 || marker == 0xC0 || marker == 0xC2)
+			return false;
+
+		if (marker == 0xDA) {
+			if (!parseProgressiveScanHeader(frame, layout))
+				return false;
+
+			marker = headerByte();
+		} else if (marker == 0xDB) {
+			if (parseQuantTables() != 0)
+				return false;
+		} else if (marker == 0xC4) {
+			if (parseHuffmanTables() != 0)
+				return false;
+		} else if (marker < 0xD0 || marker > 0xD7) {
+			if (marker == 0xDD) {
+				headerBits(16);
+				frame.restartInterval = (uint16)headerBits(16);
+				_restartCountdown = frame.restartInterval + 1;
+			} else if (marker == 0xDC) {
+				headerBits(16);
+				headerBits(16);
+			} else if (marker == 0xFE || (marker >= 0xE0 && marker <= 0xEF)) {
+				skipSegment();
+			} else if ((marker >= 0xC1 && marker <= 0xCF) || marker == 0xDE || marker == 0xDF) {
+				return false;
+			} else if (marker < 0xF0) {
+				if (marker == 0xD8)
+					return false;
+
+				if (marker == 0xD9)
+					return true;
+
+				if (marker >= 2)
+					return false;
+			} else {
+				skipSegment();
+			}
+		}
+	}
+
+	return false;
+}
+
+// The header of a scan, then the scan: its data are read through the window of bits and the bytes
+// that the window did not use are given back for the markers after it.
+bool JpegQt::parseProgressiveScanHeader(Frame &frame, const ProgressiveLayout &layout) {
+	ProgressiveScan scan;
+	memset(&scan, 0, sizeof(scan));
+	headerBits(16);
+	scan.componentCount = headerByte();
+	if (frame.components < scan.componentCount)
+		return false;
+
+	for (int i = 0; i < scan.componentCount; i++) {
+		const int id = headerByte();
+		const int selector = headerByte();
+		int component = 0;
+		while (component < frame.components && frame.componentIds[component] != id)
+			component++;
+
+		if (component >= frame.components)
+			return false;
+
+		scan.component[i] = component;
+		if ((selector & 0x0F) > 3)
+			return false;
+
+		scan.ac[component] = &_acTables[selector & 0x0F];
+		if ((selector & 0xF0) > 0x30)
+			return false;
+
+		scan.dc[component] = &_dcTables[selector >> 4];
+	}
+
+	scan.spectralStart = headerByte();
+	scan.spectralEnd = headerByte();
+	const int approximation = headerByte();
+	scan.approxHigh = approximation >> 4;
+	scan.approxLow = approximation & 15;
+	if (_cursor.overrun() > 8)
+		return false;
+
+	memset(_progressivePredictor, 0, sizeof(_progressivePredictor));
+	_cursor.start(_data.data(), _data.size(), _cursor.position());
+	return decodeProgressiveScan(frame, scan, layout) == 0;
+}
+
+// Before the next block a restart marker may be due: the data goes on at a byte boundary after it,
+// with the predictions of the DC coefficients back at zero.
+void JpegQt::progressiveRestart(const Frame &frame) {
+	if (frame.restartInterval == 0)
+		return;
+
+	_restartCountdown--;
+	if (_restartCountdown > 0)
+		return;
+
+	_cursor.alignToByte();
+	while (_cursor.readByte(true) == 0xFF) {
+	}
+
+	memset(_progressivePredictor, 0, sizeof(_progressivePredictor));
+	_restartCountdown = frame.restartInterval;
+}
+
+// One scan of a progressive frame: its blocks in the order of the stream, into the planes of the
+// components. Answers 0, or a number for what is wrong.
+int JpegQt::decodeProgressiveScan(const Frame &frame, const ProgressiveScan &scan, const ProgressiveLayout &layout) {
+	ProgressiveKind kind;
+	if (scan.spectralStart != 0) {
+		kind = scan.approxHigh != 0 ? kAcRefine : kAcFirst;
+	} else {
+		if (scan.spectralEnd != 0)
+			return 101;
+
+		kind = scan.approxHigh != 0 ? kDcRefine : kDcFirst;
+	}
+
+	// a refinement gives one more bit
+	if (scan.approxHigh != 0 && scan.approxHigh - scan.approxLow != 1)
+		return 102;
+
+	if (scan.spectralEnd > 63)
+		return 103;
+
+	_eobRun = 0;
+	if (scan.componentCount == 1) {
+		// the blocks of one component, row by row, and in the plane they are kept per MCU
+		const int component = scan.component[0];
+		const int sampling = frame.sampling[component];
+		const int horizontal = sampling >> 4;
+		const int vertical = sampling & 15;
+		const int rowCount = vertical * layout.mcuRows - layout.oddRow[component];
+		const int columnCount = horizontal * layout.mcuColumns - layout.oddColumn[component];
+		int16 *plane = _planes[component].data();
+		int16 *block = plane;
+		for (int row = 0; row < rowCount; row++) {
+			for (int column = 0; column < columnCount; column++) {
+				progressiveRestart(frame);
+				if (sampling != 0x11) {
+					const int mcu = (column / horizontal) + layout.mcuColumns * (row / vertical);
+					block = plane + (((column % horizontal) + horizontal * ((row % vertical) + vertical * mcu)) << 6);
+				}
+
+				const int result = decodeProgressiveBlock(kind, scan, component, block);
+				if (result != 0)
+					return result;
+
+				if (sampling == 0x11)
+					block += 64;
+			}
+		}
+	} else {
+		int16 *next[3];
+		for (int c = 0; c < 3; c++)
+			next[c] = _planes[c].data();
+
+		for (int row = 0; row < layout.mcuRows; row++) {
+			for (int column = 0; column < layout.mcuColumns; column++) {
+				progressiveRestart(frame);
+				for (int slot = 0; slot < scan.componentCount; slot++) {
+					const int component = scan.component[slot];
+					for (int i = 0; i < frame.blocks[component]; i++) {
+						// a component that the scan names twice would go past its plane
+						if (next[component] + 64 > _planes[component].data() + _planes[component].size())
+							return -1;
+
+						const int result = decodeProgressiveBlock(kind, scan, component, next[component]);
+						if (result != 0)
+							return result;
+
+						next[component] += 64;
+					}
+				}
+			}
+		}
+	}
+
+	// the bytes that the window took in and the scan did not use are given back, with the zero that
+	// stuffs a byte of 0xFF when that is the last the scan read
+	int unused = (32 - _cursor.consumedBits()) >> 3;
+	if (_stuffedZeroGivenBack && _cursor.overrun() == 0) {
+		const uint32 position = _cursor.position();
+		if (position >= 2 && _data[position - 1] == 0 && _data[position - 2] == 0xFF)
+			unused++;
+	}
+
+	_cursor.giveBack(unused);
+	return 0;
+}
+
+int JpegQt::decodeProgressiveBlock(ProgressiveKind kind, const ProgressiveScan &scan, int component, int16 *coefficients) {
+	switch (kind) {
+	case kDcFirst:
+		return decodeDcFirst(scan, component, coefficients);
+	case kDcRefine:
+		return decodeDcRefine(scan, coefficients);
+	case kAcFirst:
+		return decodeAcFirst(scan, component, coefficients);
+	default:
+		return decodeAcRefine(scan, component, coefficients);
+	}
+}
+
+// The DC coefficient of a block, as the difference to the one of the block before of its component,
+// shifted to its place
+int JpegQt::decodeDcFirst(const ProgressiveScan &scan, int component, int16 *coefficients) {
+	const HuffmanTable *table = scan.dc[component];
+	if (!table->defined())
+		return -1;
+
+	const int symbol = table->decode(_cursor);
+	if (symbol < 0)
+		return -1;
+
+	const int size = symbol & 0x0F;
+	if (size != 0) {
+		_cursor.refill(true);
+		_progressivePredictor[component] = (int32)((uint32)_progressivePredictor[component] + (uint32)_cursor.readSigned(size));
+	}
+
+	coefficients[0] = (int16)((uint32)_progressivePredictor[component] << scan.approxLow);
+	return 0;
+}
+
+// The next bit of the DC coefficient is one bit, which is set in it when it is one
+int JpegQt::decodeDcRefine(const ProgressiveScan &scan, int16 *coefficients) {
+	_cursor.refill(true);
+	const uint32 bit = _cursor.peek(1);
+	_cursor.skip(1);
+	if (bit != 0)
+		coefficients[0] |= (int16)(1 << scan.approxLow);
+
+	return 0;
+}
+
+// The AC coefficients of a block in the band of the scan. A block that has none left says it with a
+// count of blocks that are all empty in the band, which the following blocks take off.
+int JpegQt::decodeAcFirst(const ProgressiveScan &scan, int component, int16 *coefficients) {
+	if (_eobRun > 0) {
+		_eobRun--;
+		return 0;
+	}
+
+	const HuffmanTable *table = scan.ac[component];
+	if (!table->defined())
+		return -1;
+
+	int index = 0;
+	for (int k = scan.spectralStart; k <= scan.spectralEnd; k = index + 1) {
+		const int symbol = table->decode(_cursor);
+		if (symbol < 0)
+			return -3;
+
+		const int size = symbol & 0x0F;
+		const int run = symbol >> 4;
+		if (size == 0) {
+			if (run == 15) {
+				index = k + 15;
+				continue;
+			}
+
+			int blocks = 1 << run;
+			if (run != 0) {
+				_cursor.refill(true);
+				blocks += (int)_cursor.peek(run);
+				_cursor.skip(run);
+			}
+
+			_eobRun = blocks - 1;
+			break;
+		}
+
+		index = run + k;
+		if (index > 63)
+			return -5;
+
+		_cursor.refill(true);
+		coefficients[index] = (int16)((uint32)_cursor.readSigned(size) << scan.approxLow);
+	}
+
+	return 0;
+}
+
+// One more bit of the AC coefficients of a block: the ones that are not zero yet take a bit each,
+// the new ones of the symbols that come between them are one and minus one.
+int JpegQt::decodeAcRefine(const ProgressiveScan &scan, int component, int16 *coefficients) {
+	const HuffmanTable *table = scan.ac[component];
+	if (!table->defined())
+		return -1;
+
+	const int16 one = (int16)(1 << scan.approxLow);
+	const int16 minusOne = (int16)((uint32)-1 << scan.approxLow);
+	const int end = scan.spectralEnd;
+	int eobRun = _eobRun;
+	int k = scan.spectralStart;
+	if (eobRun == 0 && end >= k) {
+		for (;;) {
+			const int symbol = table->decode(_cursor);
+			if (symbol < 0)
+				return -4;
+
+			int run = symbol >> 4;
+			const int size = symbol & 0x0F;
+			int16 newValue = 0;
+			bool hasValue = false;
+			if (size == 0) {
+				if (run != 15) {
+					eobRun = 1 << run;
+					if (run != 0) {
+						_cursor.refill(true);
+						eobRun += (int)_cursor.peek(run);
+						_cursor.skip(run);
+					}
+
+					break;
+				}
+			} else {
+				if (size != 1)
+					return -1;
+
+				_cursor.refill(true);
+				newValue = _cursor.peek(1) != 0 ? one : minusOne;
+				_cursor.skip(1);
+				hasValue = true;
+			}
+
+			do {
+				const int16 current = coefficients[k];
+				if (current != 0) {
+					_cursor.refill(true);
+					if (_cursor.peek(1) != 0)
+						coefficients[k] = (int16)(current + (current < 0 ? minusOne : one));
+
+					_cursor.skip(1);
+				} else if (--run < 0) {
+					break;
+				}
+
+				k++;
+			} while (k <= end);
+
+			if (hasValue) {
+				if (k > end)
+					return -1;
+
+				coefficients[k] = newValue;
+			}
+
+			if (++k > end)
+				break;
+		}
+	}
+
+	if (eobRun > 0) {
+		for (; k <= end; k++) {
+			const int16 current = coefficients[k];
+			if (current != 0) {
+				_cursor.refill(true);
+				if (_cursor.peek(1) != 0)
+					coefficients[k] = (int16)(current + (current < 0 ? minusOne : one));
+
+				_cursor.skip(1);
+			}
+		}
+
+		eobRun--;
+	}
+
+	_eobRun = eobRun;
+	return 0;
 }
 
 const Graphics::Surface *JpegQt::decodeFrame(Common::SeekableReadStream &stream) {
@@ -1295,18 +1868,21 @@ const Graphics::Surface *JpegQt::decodeFrame(Common::SeekableReadStream &stream)
 	_cursor.start(_data.data(), size, 0);
 	Frame frame;
 	memset(&frame, 0, sizeof(frame));
-	if (!parseHeader(frame))
+	if (!parseHeader(frame, true))
 		return nullptr;
+
+	_decodeRows = _height;
+	_firstRow = 0;
+	_rowStep = 1;
+	_stopAtBadBlock = false;
+	if (frame.progressive)
+		return decodeProgressive(frame) == kScanRefused ? nullptr : &_surface;
 
 	// the data of the scan goes on where the header ends; the bytes that a window of the header
 	// held are read again
 	const uint32 scanStart = _cursor.position();
 	_cursor.start(_data.data(), size, scanStart);
 	_decodeWidth = _width;
-	_decodeRows = _height;
-	_firstRow = 0;
-	_rowStep = 1;
-	_stopAtBadBlock = false;
 	if (decodeScan(frame) == kScanRefused)
 		return nullptr;
 
@@ -1355,7 +1931,7 @@ MjpegFieldDecoder::Result JpegQt::decodeField(uint32 start, Layout layout, const
 	} else {
 		// the release may go to the data that the header names, else it goes on where the scan
 		// header ends
-		if (!parseHeader(frame) || _fieldHeaderAt < 0 || !readFieldHeader((uint32)_fieldHeaderAt, header))
+		if (!parseHeader(frame, false) || _fieldHeaderAt < 0 || !readFieldHeader((uint32)_fieldHeaderAt, header))
 			return kRefused;
 
 		scanStart = _cursor.position();

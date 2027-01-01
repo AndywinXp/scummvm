@@ -228,12 +228,14 @@ void H263Output::update(const H263Decoder &decoder, bool all) {
 			memcpy(&_planes[i][y * planeWidth], picture.plane[i].at(0, y), planeWidth);
 	}
 
-	if (_style == kH263Filtered)
-		filterLuma(_planes[0].data(), _width, _height, width, decoder);
+	if (_style != kH263Direct) {
+		if (_style == kH263Filtered)
+			filterLuma(_planes[0].data(), _width, _height, width, decoder);
 
-	smoothPlane(_planes[0].data(), width, height, width, decoder, 4);
-	for (int i = 1; i < 3; i++)
-		smoothPlane(_planes[i].data(), width / 2, height / 2, width / 2, decoder, 3);
+		smoothPlane(_planes[0].data(), width, height, width, decoder, 4);
+		for (int i = 1; i < 3; i++)
+			smoothPlane(_planes[i].data(), width / 2, height / 2, width / 2, decoder, 3);
+	}
 
 	convertBlocks(decoder, all);
 }

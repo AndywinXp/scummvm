@@ -29,6 +29,7 @@
 
 #include "video/quicktime/codecs/svq1_decoder.h"
 #include "video/quicktime/codecs/yuv9_entries.h"
+#include "video/quicktime/codecs/yuv9_scaled.h"
 #include "video/quicktime/codecs/yuv_entries.h"
 #include "video/quicktime/common/pixel/yuv.h"
 #include "video/quicktime/common/pixel/yuv9.h"
@@ -54,7 +55,8 @@ const unsigned long kMaxWatermarkPayload = 4096 * 4096 + 24;
 class Svq1Qt : public QtCodec {
 public:
 	Svq1Qt(uint16 width, uint16 height, Version version) : _decoder(width, height), _version(version), _imageWidth(width),
-			_imageHeight(height), _planarOutput(version >= kVersion4_12), _lumaNoise(version >= kVersion4_12), _output(kOutput32),
+			_imageHeight(height), _planarOutput(version >= kVersion4_12), _lumaNoise(version >= kVersion4_12),
+			_quietsDoubles(version >= kVersion5_02), _wordLayout(0), _output(kOutput32),
 			_component(1.0) {
 		makeSurface();
 	}
@@ -81,6 +83,7 @@ private:
 	static Graphics::PixelFormat formatOf(Output output);
 	void makeSurface();
 	void convertPacked(const Svq1Picture &picture);
+	void quietWordPairs();
 
 	Svq1Decoder _decoder;
 	Version _version;
@@ -88,9 +91,12 @@ private:
 	int _imageHeight;
 	bool _planarOutput;
 	bool _lumaNoise;
+	bool _quietsDoubles;
+	uint8 _wordLayout;
 	Output _output;
 	YuvToRgb _component;
 	Yuv9ToRgb _planar;
+	Yuv9Scaler _scaler;
 	Graphics::Surface _surface;
 	Graphics::Surface _indices;
 	Common::ScopedPtr<YuvEntries> _entries;
@@ -120,6 +126,8 @@ void Svq1Qt::makeSurface() {
 }
 
 void Svq1Qt::setOutput(OutputType type, uint8 bitmapType) {
+	_wordLayout = bitmapType;
+
 	// only the display of 15 and 16 bits takes words from the planes
 	Output output = kOutput32;
 	if (_planarOutput && _lumaNoise) {
@@ -135,6 +143,39 @@ void Svq1Qt::setOutput(OutputType type, uint8 bitmapType) {
 	// the picture is made again from the planes at the next frame
 	_output = output;
 	makeSurface();
+}
+
+// 5.0.2 moves the pixels of the formats of 32 bits that have the alpha in front two at a time, as the
+// 64 bits of a floating point number. A number that is not a number comes out of the move with the
+// first bit of its fraction set, which changes the second pixel of a pair when the exponent bits of
+// the 64 bits are all ones and the fraction is not empty. The pairs are cut from the row as the
+// converter does: a pixel up to an address of a multiple of 8 bytes, the pairs, and the rest, which is
+// written one by one.
+void Svq1Qt::quietWordPairs() {
+	const bool blueFirst = _wordLayout == kBitmapArgb32;
+	if (!_quietsDoubles || (_wordLayout != kBitmapArgb32 && _wordLayout != kBitmapAbgr32) || _imageWidth <= 2)
+		return;
+
+	for (int y = 0; y < _surface.h; y++) {
+		uint32 *row = (uint32 *)_surface.getBasePtr(0, y);
+		const int head = (int)((0u - (uint32)((uintptr)row / 4)) & 1);
+		const int pairs = (_imageWidth - head) / 2;
+		for (int i = 0; i < pairs; i++) {
+			uint32 *pixel = row + head + 2 * i;
+			uint8 red, green, blue;
+			uint32 words[2];
+			for (int k = 0; k < 2; k++) {
+				_surface.format.colorToRGB(pixel[k], red, green, blue);
+				words[k] = blueFirst ? (((uint32)red << 8) | ((uint32)green << 16) | ((uint32)blue << 24)) :
+					(((uint32)blue << 8) | ((uint32)green << 16) | ((uint32)red << 24));
+			}
+
+			if ((words[1] & 0x7FF80000u) == 0x7FF00000u && ((words[1] & 0x000FFFFFu) | words[0]) != 0) {
+				_surface.format.colorToRGB(pixel[1], red, green, blue);
+				pixel[1] = _surface.format.RGBToColor(red, (uint8)(green | 0x08), blue);
+			}
+		}
+	}
 }
 
 void Svq1Qt::convertPacked(const Svq1Picture &picture) {
@@ -215,9 +256,6 @@ private:
 } // End of anonymous namespace
 
 bool Svq1Qt::drawScaled(Common::SeekableReadStream &stream, const ScaledDraw &draw, Graphics::Surface &destination) {
-	if (_planarOutput)
-		return false;
-
 	const uint32 size = stream.size() - stream.pos();
 	_sample.resize(size);
 	if (size == 0 || stream.read(_sample.data(), size) != size)
@@ -227,6 +265,13 @@ bool Svq1Qt::drawScaled(Common::SeekableReadStream &stream, const ScaledDraw &dr
 		return false;
 
 	const Svq1Picture picture = _decoder.picture();
+
+	// the later releases convert the planes to the rectangle in one step
+	if (_planarOutput) {
+		return _scaler.convert(picture.y, picture.lumaPitch, picture.u, picture.v, picture.chromaPitch, picture.width, picture.height, draw.source,
+			draw.target, draw.visible, draw.xScale, draw.yScale, _quietsDoubles, destination);
+	}
+
 	return drawYuvScaled(Svq1Samples(picture), (uint16)_imageWidth, (uint16)_imageHeight, draw.source, draw.target, draw.visible, draw.xScale, draw.yScale,
 		destination);
 }
@@ -243,9 +288,10 @@ const Graphics::Surface *Svq1Qt::decodeFrame(Common::SeekableReadStream &stream)
 	const Svq1Picture picture = _decoder.picture();
 	if (_output != kOutput32)
 		_planar.convertDithered(picture.y, picture.lumaPitch, picture.u, picture.v, picture.chromaPitch, _imageWidth, _imageHeight, _surface);
-	else if (_planarOutput)
+	else if (_planarOutput) {
 		_planar.convert(picture.y, picture.lumaPitch, picture.u, picture.v, picture.chromaPitch, picture.width, picture.height, _surface);
-	else
+		quietWordPairs();
+	} else
 		convertPacked(picture);
 
 	return &_surface;

@@ -583,6 +583,22 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	// Component video of 24 bits draws a picture that goes to a display of 32 bits scaled and cut by
 	// itself, at the normal accuracy
 	shim->scaledYuv = false;
+
+	// 4.1.2 and 5.02 convert the planes of Sorenson Video 1 to the rectangle that a picture that is made
+	// smaller goes to in one step, for the displays of 15, 16 and 32 bits; a picture that is made
+	// larger is converted whole and then scaled
+	const bool scalesPlanes = rule == kRuleSvq1 && _version >= kVersion4_12 && frame.matrix.m[0][0] < 0x10000 && frame.matrix.m[1][1] < 0x10000 &&
+		matrixType(frame.matrix) <= kMatrixScaleTranslate && frame.matrix.m[0][0] > 0 && frame.matrix.m[1][1] > 0 &&
+		(frame.destinationFormat == tag32() || frame.destinationFormat == kPixel32ARGB || frame.destinationFormat == kPixel32ABGR ||
+			frame.destinationFormat == kPixel32RGBA || frame.destinationFormat == kPixel16LE555 || frame.destinationFormat == kPixel16LE565);
+	if (scalesPlanes) {
+		shim->scaledYuv = true;
+		wants.flags &= ~(uint32)kIcmRequiresOffscreen;
+		wants.flags |= kIcmCanScale | kIcmCanSrcExtract | kIcmCanClipRectangular;
+		wants.pixelFormats.push_back(frame.destinationFormat);
+		return kNoErr;
+	}
+
 	if ((rule == kRuleYuv2 || (rule == kRuleSvq1 && _version < kVersion4_12)) && frame.accuracy < kAccuracyBest && frame.destinationFormat != kPixel8Indexed &&
 			matrixType(frame.matrix) <= kMatrixScaleTranslate &&
 			frame.matrix.m[0][0] > 0 && frame.matrix.m[1][1] > 0 && (frame.destinationFormat == tag32() || frame.destinationFormat == kPixel32ARGB)) {
@@ -703,15 +719,34 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 		request.bitmapType = frame.destination && frame.destination->format.bytesPerPixel == 2 ? kBitmapRgb555 : kBitmapArgb32;
 
 	// H.263 converts the frames that are drawn and only decodes the ones that catch up; the bitmap
-	// type, which is none for a frame that no display gets, tells it which is which
-	if (rule == kRuleH263)
-		request.bitmapType = (frame.destination && !(frame.callerFlags & kFrameCatchUp)) ? (uint8)kBitmapArgb32 : 0;
+	// type, which is none for a frame that no display gets, tells it which is which. 3.0 lists the
+	// packed formats that component video converts and, last, the pixel size of the destination: a
+	// destination in the format of that size, drawn as it is, gets the pixels of the decoder, and
+	// the bitmap type then names the format that it writes.
+	if (rule == kRuleH263) {
+		const bool drawn = frame.destination && !(frame.callerFlags & kFrameCatchUp);
+		const bool formatWanted = frame.destinationFormat == kPixel24RGB || frame.destinationFormat == kPixel32ARGB;
+		const bool direct = _version >= kVersion4_12 ||
+			(formatWanted && matrixType(frame.matrix) <= kMatrixTranslate && !frame.mask && !frame.toImageBuffer);
+		const bool decoderConverts = _version < kVersion4_12 && direct;
+		const uint8 converted = frame.destinationFormat == kPixel24RGB ? (uint8)kBitmapRgb888 : (uint8)kBitmapRgba32;
+		request.bitmapType = !drawn ? 0 : (decoderConverts ? converted : (uint8)kBitmapArgb32);
+	}
 
 	// Sorenson Video 1 adds noise to the luma of a picture that it writes to a display of 15 or 16
 	// bits, which it is told with the bitmap type it knows; the picture that a display of fewer
 	// colours is made from has none
 	if (rule == kRuleSvq1 && (shim->display == kPixel16LE555 || shim->display == kPixel16LE565 || (shim->offscreen && shim->display == kPixel24RGB)))
 		request.bitmapType = shim->display == kPixel16LE565 ? kBitmapRgb565 : kBitmapRgb555;
+
+	// 5.0.2 moves the pixels of the 32 bit formats that have the alpha in front of the others as
+	// floating point numbers, which changes some of them: the decoder is told the format
+	if (rule == kRuleSvq1 && _version >= kVersion5_02) {
+		if (shim->display == kPixel32ARGB)
+			request.bitmapType = kBitmapArgb32;
+		else if (shim->display == kPixel32ABGR)
+			request.bitmapType = kBitmapAbgr32;
+	}
 
 	// Indeo 4 converts with the tables of the pixel size of the display, which it is told with the
 	// bitmap type it knows

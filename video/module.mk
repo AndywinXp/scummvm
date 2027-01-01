@@ -62,6 +62,7 @@ MODULE_OBJS += \
 	quicktime/codecs/svq3_tables.o \
 	quicktime/codecs/yuv2_qt.o \
 	quicktime/codecs/yuv9_entries.o \
+	quicktime/codecs/yuv9_scaled.o \
 	quicktime/codecs/yuv_entries.o \
 	quicktime/codecs/yuv_inverse.o \
 	quicktime/codecs/yuv_noise.o \

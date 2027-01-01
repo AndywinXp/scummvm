@@ -178,6 +178,10 @@ int32 sampleStep(int32 scale, int32 length, int32 margin) {
 
 } // End of anonymous namespace
 
+int32 fixedPointQuotient(int32 numerator, int32 denominator) {
+	return divideFixed(numerator, denominator);
+}
+
 bool drawYuvScaled(const YuvSamples &samples, uint16 width, uint16 height, const Common::Rect &source, const Common::Rect &target,
 		const Common::Rect &visible, Fixed xScale, Fixed yScale, Graphics::Surface &destination) {
 	if (destination.format.bytesPerPixel != 4 || xScale <= 0 || yScale <= 0 || visible.isEmpty() || height == 0)

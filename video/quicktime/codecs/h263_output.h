@@ -38,6 +38,7 @@ namespace QuickTime {
  */
 enum H263OutputStyle {
 	kH263ComponentVideo,   // The planes go to the converter of packed component video of the engine, as they are.
+	kH263Direct,           // The planes go to the converter of the decoder as they are, which skips the blocks that the picture did not code.
 	kH263Deblocked,        // The edges between the blocks are smoothed, then the planes go to the converter of the decoder.
 	kH263Filtered          // A median filter runs over the luma of the macroblocks that were predicted with a quantizer above eight, then as the one before.
 };
@@ -66,6 +67,12 @@ public:
 	 *                 picture marks as not coded stay as they are.
 	 */
 	void update(const H263Decoder &decoder, bool all);
+
+	/**
+	 * Changes the way that the pictures are converted, from the next one on.
+	 */
+	void setStyle(H263OutputStyle style) { _style = style; }
+	H263OutputStyle style() const { return _style; }
 
 	/** The pixels: 32 bits with red, green and blue in the three low bytes. */
 	const Graphics::Surface &surface() const { return _surface; }

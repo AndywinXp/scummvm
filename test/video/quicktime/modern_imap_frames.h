@@ -67,8 +67,6 @@ class QuickTimeModernImapFramesTestSuite : public CxxTest::TestSuite {
 	static const Difference *differences(uint &count) {
 		static const Difference table[] = {
 			{"imap/b2_vsource_x2_svq1.mov", 502, "Sorenson Video 1 as a sprite image of 5.02: two columns of a block are another colour in the original"},
-			{"imap/b2_small_svq1.mov", 412, "Sorenson Video 1 as a sprite image that is made smaller: the original converts and scales its planes in one step"},
-			{"imap/b2_small_svq1.mov", 502, "Sorenson Video 1 as a sprite image that is made smaller: the original converts and scales its planes in one step"},
 			{"original/qt3.0_cd_mac/Electrifier_3D_Truck_26K.mov", 0, "the 3D track is not made"}
 		};
 

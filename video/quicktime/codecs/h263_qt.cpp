@@ -40,6 +40,9 @@ namespace {
  * The decoder gives the planes of the picture and the release turns them into
  * pixels: 3.0 hands them to the converter of component video, the later ones
  * smooth the edges of the blocks first and convert with tables of their own.
+ * 3.0 converts with those tables too, and without the smoothing, when the
+ * destination is a picture of 24 or 32 bits that has the format that the codec
+ * asks for.
  * The pictures are of the smallest of the three sizes of the standard that
  * holds the video, and the picture that the codec shows is the part of it that
  * the video has, rounded up to whole blocks of eight pixels.
@@ -59,8 +62,14 @@ public:
 	const Graphics::Surface *decodeIndexed(Common::SeekableReadStream &stream, const DisplayEntries &display) override;
 	Graphics::PixelFormat getPixelFormat() const override { return H263Output::pixelFormat(); }
 
-	// A frame that no display gets, because it only builds the next one, has no bitmap type.
-	void setOutput(OutputType type, uint8 bitmapType) override { _drawn = bitmapType != 0; }
+	// A frame that no display gets, because it only builds the next one, has no bitmap type. 3.0
+	// asks for packed pictures, which component video converts, and the bitmap type tells whether the
+	// destination is one that the decoder converts to itself.
+	void setOutput(OutputType type, uint8 bitmapType) override {
+		_drawn = bitmapType != 0;
+		if (_version < kVersion4_12 && bitmapType != 0)
+			_output.setStyle(bitmapType == kBitmapRgb888 || bitmapType == kBitmapRgba32 ? kH263Direct : kH263ComponentVideo);
+	}
 
 private:
 	static H263Behaviour behaviourOf(Version version);
@@ -133,7 +142,10 @@ const Graphics::Surface *H263Qt::decodeFrame(Common::SeekableReadStream &stream)
 	if (_skipsUndrawn && !_drawn)
 		return &_output.surface();
 
-	_output.update(_decoder, !(_keepsBlocks && shownBefore));
+	// the converter of the decoder leaves the blocks that the picture did not code in the pixels of the
+	// destination
+	const bool all = _output.style() == kH263Direct ? false : !(_keepsBlocks && shownBefore);
+	_output.update(_decoder, all);
 	return &_output.surface();
 }
 
