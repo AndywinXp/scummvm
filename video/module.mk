@@ -21,6 +21,8 @@ MODULE_OBJS := \
 
 # The QuickTime runtime
 MODULE_OBJS += \
+	quicktime/common/atoms.o \
+	quicktime/common/timemap.o \
 	quicktime/component/builtin.o \
 	quicktime/component/component.o \
 	quicktime/component/legacy_manager.o \

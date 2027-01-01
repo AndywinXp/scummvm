@@ -73,6 +73,8 @@ struct Matrix {
 	Fixed m[3][3];
 };
 
+static const uint32 kMaxDescriptions = 0x8000;
+
 } // End of namespace QuickTime
 
 #endif
