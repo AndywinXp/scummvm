@@ -268,12 +268,39 @@ QuickTime::Options chosenOptions(const QuickTime::DisplayModel &model) {
 class MidiDevice {
 public:
 	MidiDevice() : _driver(nullptr) {
-		_driver = MidiDriver::createMidi(MidiDriver::detectDevice(MDT_MIDI | MDT_ADLIB | MDT_PREFER_GM));
+		const MidiDriver::DeviceHandle handle = MidiDriver::detectDevice(MDT_MIDI | MDT_ADLIB | MDT_PREFER_GM);
 
-		if (_driver && _driver->open() != 0) {
+		if (!handle) {
+			report("no MIDI device was found, the music of the older releases is silent");
+			return;
+		}
+
+		const Common::String device = MidiDriver::getDeviceString(handle, MidiDriver::kDeviceName);
+		const Common::String driver = MidiDriver::getDeviceString(handle, MidiDriver::kDriverId);
+		const MusicType type = MidiDriver::getMusicType(handle);
+		_name = Common::String::format("%s (driver %s)", device.c_str(), driver.c_str());
+		_driver = MidiDriver::createMidi(handle);
+
+		if (!_driver) {
+			report(Common::String::format("the MIDI device %s could not be created, the music of the older releases is silent", _name.c_str()));
+			return;
+		}
+
+		const int error = _driver->open();
+
+		if (error != 0) {
+			report(Common::String::format("the MIDI device %s could not be opened (error %d), the music of the older releases is silent", _name.c_str(), error));
 			delete _driver;
 			_driver = nullptr;
+			return;
 		}
+
+		if (type == MT_NULL)
+			report(Common::String::format("MIDI device %s, it plays nothing", _name.c_str()));
+		else if (type < MT_GM)
+			report(Common::String::format("MIDI device %s, it is not a General MIDI device and may play the music wrongly", _name.c_str()));
+		else
+			report(Common::String::format("MIDI device %s", _name.c_str()));
 	}
 
 	~MidiDevice() {
@@ -284,9 +311,17 @@ public:
 	}
 
 	MidiDriver_BASE *driver() const { return _driver; }
+	const Common::String &name() const { return _name; }
 
 private:
+	// The line goes to the log of the test and to the log of the program
+	static void report(const Common::String &text) {
+		Testsuite::logPrintf("Info! QuickTime music: %s\n", text.c_str());
+		warning("QuickTime music: %s", text.c_str());
+	}
+
 	MidiDriver *_driver;
+	Common::String _name;
 };
 
 class ManualClock : public QuickTime::Clock {
@@ -1032,6 +1067,7 @@ private:
 		next.resolver.reset(new QuickTimeLegacy::FileDataRefResolver(choices().movie.getParent()));
 		options.dataRefs = next.resolver.get();
 		options.midi = _midi.driver();
+		options.midiName = _midi.name();
 		next.runtime.reset(createRuntime(release().version, options));
 
 		if (!next.runtime) {
@@ -1355,13 +1391,14 @@ QuickTime::TimeValue expectedTime(const ClockCase &test, int64 low, int64 high, 
  * Runs one case on a fresh movie and counts the times that the movie does not
  * have where it should. Returns -1 when it cannot run.
  */
-int runClockCase(const ClockCase &test, const Common::FSNode &file, MidiDriver_BASE *midi, int &compared) {
+int runClockCase(const ClockCase &test, const Common::FSNode &file, const MidiDevice &midi, int &compared) {
 	ManualClock clock;
 	QuickTimeLegacy::FileDataRefResolver resolver(file.getParent());
 	QuickTime::Options options = chosenOptions(display());
 	options.timeSource = &clock;
 	options.dataRefs = &resolver;
-	options.midi = midi;
+	options.midi = midi.driver();
+	options.midiName = midi.name();
 
 	Common::ScopedPtr<QuickTime::Runtime> runtime(createRuntime(release().version, options));
 	if (!runtime)
@@ -1432,7 +1469,7 @@ TestExitStatus QuickTimetests::testPlaybackClock() {
 	MidiDevice midi;
 
 	for (uint i = 0; i < ARRAYSIZE(kClockCases); i++) {
-		int result = runClockCase(kClockCases[i], choices().movie, midi.driver(), compared);
+		int result = runClockCase(kClockCases[i], choices().movie, midi, compared);
 		if (result < 0)
 			continue;
 
