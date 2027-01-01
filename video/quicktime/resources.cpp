@@ -21,6 +21,7 @@
 
 #include "video/quicktime/resources.h"
 
+#include "common/compression/deflate.h"
 #include "common/file.h"
 #include "common/hash-str.h"
 #include "common/hashmap.h"
@@ -36,11 +37,14 @@ static const uint32 kDirectoryRecordSize = 16; // without the module name
 static const uint32 kImageHeaderSize = 12;
 static const int kMaxImageSide = 4096;
 static const uint kMaxPaletteEntries = 256;
+static const uint16 kFlagCompressed = 1;
+static const uint32 kMaxExpandedBlockSize = 1 << 24;
 
 struct ResourcePack::Index {
 	struct Entry {
 		uint32 offset;
 		uint32 size;
+		uint16 flags;
 	};
 
 	Common::Array<byte> bytes;
@@ -49,6 +53,9 @@ struct ResourcePack::Index {
 	bool parse();
 	const Entry *find(Version version, const char *module, Kind kind, uint16 id) const;
 	static Common::String key(Version version, const char *module, Kind kind, uint16 id);
+
+	// The bytes of a block. A compressed block is expanded into `storage`.
+	bool readBlock(const Entry &entry, Common::Array<byte> &storage, const byte *&data, uint32 &size) const;
 };
 
 Common::String ResourcePack::Index::key(Version version, const char *module, Kind kind, uint16 id) {
@@ -96,8 +103,8 @@ bool ResourcePack::Index::parse() {
 		byte kind = in.readByte();
 		byte nameLength = in.readByte();
 		uint16 id = in.readUint16LE();
-		in.readUint16LE();
 		Entry entry;
+		entry.flags = in.readUint16LE();
 		entry.offset = in.readUint32LE();
 		entry.size = in.readUint32LE();
 
@@ -107,6 +114,11 @@ bool ResourcePack::Index::parse() {
 			return false;
 		}
 		module[nameLength] = 0;
+
+		if (entry.flags & ~kFlagCompressed) {
+			warning("QuickTime: the resource pack uses a feature this reader does not know");
+			return false;
+		}
 
 		if ((uint64)entry.offset + entry.size > fileSize) {
 			warning("QuickTime: a block of the resource pack is outside the file");
@@ -130,6 +142,45 @@ bool ResourcePack::Index::parse() {
 			entries.setVal(keys[i], found[i]);
 	}
 
+	return true;
+}
+
+bool ResourcePack::Index::readBlock(const Entry &entry, Common::Array<byte> &storage, const byte *&data, uint32 &size) const {
+	const byte *stored = bytes.begin() + entry.offset;
+
+	if (!(entry.flags & kFlagCompressed)) {
+		data = stored;
+		size = entry.size;
+		return true;
+	}
+
+	// A compressed block holds the size of the data, then a zlib stream
+	if (entry.size < 4) {
+		warning("QuickTime: a block of the resource pack is truncated");
+		return false;
+	}
+
+	uint32 expanded = READ_LE_UINT32(stored);
+	if (expanded > kMaxExpandedBlockSize) {
+		warning("QuickTime: a block of the resource pack is too large");
+		return false;
+	}
+
+	if (expanded == 0) {
+		data = stored;
+		size = 0;
+		return true;
+	}
+
+	storage.resize(expanded);
+	unsigned long length = expanded;
+	if (!Common::inflateZlib(&storage[0], &length, stored + 4, entry.size - 4) || length != expanded) {
+		warning("QuickTime: a block of the resource pack cannot be expanded");
+		return false;
+	}
+
+	data = &storage[0];
+	size = expanded;
 	return true;
 }
 
@@ -183,7 +234,13 @@ Graphics::Surface *ResourcePack::loadSurface(Version version, const char *module
 	if (!entry)
 		return 0;
 
-	Common::MemoryReadStream in(_index->bytes.begin() + entry->offset, entry->size);
+	Common::Array<byte> storage;
+	const byte *block;
+	uint32 blockSize;
+	if (!_index->readBlock(*entry, storage, block, blockSize))
+		return 0;
+
+	Common::MemoryReadStream in(block, blockSize);
 	byte depth = in.readByte();
 	in.readByte();
 	int width = in.readUint16LE();
@@ -200,7 +257,7 @@ Graphics::Surface *ResourcePack::loadSurface(Version version, const char *module
 
 	uint rowBytes = depth == 1 ? (width + 7) / 8 : width * (depth / 8);
 	uint64 needed = (uint64)kImageHeaderSize + paletteCount * 3 + (uint64)rowBytes * height;
-	if (needed > entry->size) {
+	if (needed > blockSize) {
 		warning("QuickTime: resource %s %d is truncated", module, (int)id);
 		return 0;
 	}
@@ -244,10 +301,16 @@ Graphics::Surface *ResourcePack::loadSurface(Version version, const char *module
 
 bool ResourcePack::loadHotSpot(Version version, const char *module, uint16 id, int16 &x, int16 &y) const {
 	const Index::Entry *entry = _index->find(version, module, kCursor, id);
-	if (!entry || entry->size < kImageHeaderSize)
+	if (!entry)
 		return false;
 
-	Common::MemoryReadStream in(_index->bytes.begin() + entry->offset, entry->size);
+	Common::Array<byte> storage;
+	const byte *block;
+	uint32 blockSize;
+	if (!_index->readBlock(*entry, storage, block, blockSize) || blockSize < kImageHeaderSize)
+		return false;
+
+	Common::MemoryReadStream in(block, blockSize);
 	in.skip(6);
 	x = in.readSint16LE();
 	y = in.readSint16LE();
@@ -259,9 +322,15 @@ Common::SeekableReadStream *ResourcePack::loadData(Version version, const char *
 	if (!entry)
 		return 0;
 
-	byte *copy = (byte *)malloc(entry->size ? entry->size : 1);
-	memcpy(copy, _index->bytes.begin() + entry->offset, entry->size);
-	return new Common::MemoryReadStream(copy, entry->size, DisposeAfterUse::YES);
+	Common::Array<byte> storage;
+	const byte *block;
+	uint32 blockSize;
+	if (!_index->readBlock(*entry, storage, block, blockSize))
+		return 0;
+
+	byte *copy = (byte *)malloc(blockSize ? blockSize : 1);
+	memcpy(copy, block, blockSize);
+	return new Common::MemoryReadStream(copy, blockSize, DisposeAfterUse::YES);
 }
 
 bool ResourcePackWriter::addImage(Version version, const char *module, ResourcePack::Kind kind, uint16 id, const ResourcePackImage &image) {

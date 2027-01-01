@@ -134,6 +134,14 @@ executable. The compress_queen tool adds the information contained in queen.tbl
 to QUEEN.1; for this reason neither the freeware FOTAQ floppy version nor the
 mp3/ogg/flac encoded need the datafile.
 
+quicktime.dat:
+This file contains the bitmaps, icons and cursors of the movie controllers of
+the original QuickTime releases (the controller bar, the navigation and
+panorama cursors) and the palettes and tables that go with them. The QuickTime
+library of the video code draws the controller with them; without the file it
+draws a plain bar. Rebuild it from a folder of pictures and a manifest with
+'make quicktime.dat QUICKTIME_RESOURCES=<folder>'.
+
 sky.cpt:
 This file contains game tables required for playing Beneath a Steel Sky game.
 

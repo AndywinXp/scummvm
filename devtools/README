@@ -105,6 +105,15 @@ create_project (LordHoto, Littleboy)
     any arguments for further help.
 
 
+create_quicktime
+----------------
+    Creates quicktime.dat, the resource pack of the QuickTime movie
+    controller, from a folder of PNG pictures and a manifest that gives
+    the release, module, kind and id of each picture. The file holds the
+    bitmaps, icons and cursors of the controllers of the original
+    QuickTime releases. Run the tool without arguments for its usage.
+
+
 create_supernova (criezy)
 ----------------
     Creates supernova.dat files which contains static data contained in the

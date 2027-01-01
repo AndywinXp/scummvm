@@ -32,24 +32,30 @@
 namespace QuickTime {
 
 /**
- * The graphics and other resources of the original modules that the movie controller needs: the bitmaps, icons and
- * cursors of the controller bar of each release. They are stored in a data file generated from the original modules,
- * like the other .dat files of ScummVM, and read at run time. Without the file the runtime draws a plain bar and
- * everything else works.
+ * The graphics and other resources of the original modules that the movie controller needs: the
+ * bitmaps, icons and cursors of the controller bar of each release. They are stored in a data file
+ * generated from the original modules, like the other .dat files of ScummVM, and read at run time.
+ * Without the file the runtime draws a plain bar and everything else works.
  *
  * Layout of quicktime.dat, all numbers little endian:
  *
- *   header      char[4] "QTRP", uint16 format version (1), uint16 0, uint32 entry count, uint32 size of the file
+ *   header      char[4] "QTRP", uint16 format version (1), uint16 0, uint32 entry count,
+ *               uint32 size of the file
  *   directory   one record per entry, directly after the header:
- *               uint16 release (a Version), uint8 kind (Kind), uint8 length of the module name, uint16 id,
- *               uint16 0, uint32 offset of the block from the start of the file, uint32 size of the block,
- *               then the module name without terminator
- *   blocks      the data of the entries
+ *               uint16 release (a Version), uint8 kind (Kind), uint8 length of the module name,
+ *               uint16 id, uint16 flags, uint32 offset of the block from the start of the file,
+ *               uint32 size of the block, then the module name without terminator
+ *   blocks      the data of the entries; entries with the same data may share a block
+ *
+ * Bit 0 of the flags says that the block is compressed: it holds a uint32 with the size of the
+ * data, then the data as a zlib stream. No other flag is defined and a pack that sets one is
+ * refused. The layouts below are those of the data, after it is expanded.
  *
  * A data block is stored as it is. An image block (bitmap, icon, cursor) starts with
- *   uint8 stored depth (1, 8 or 32), uint8 0, uint16 width, uint16 height, int16 hot spot x, int16 hot spot y,
- *   uint16 number of palette entries, the palette as RGB triples, then the pixels row by row without padding
- *   except that 1-bit rows are padded to whole bytes, most significant bit first. 32-bit pixels are R, G, B, A bytes.
+ *   uint8 stored depth (1, 8 or 32), uint8 0, uint16 width, uint16 height, int16 hot spot x,
+ *   int16 hot spot y, uint16 number of palette entries, the palette as RGB triples, then the
+ *   pixels row by row without padding except that 1-bit rows are padded to whole bytes, most
+ *   significant bit first. 32-bit pixels are R, G, B, A bytes.
  */
 class ResourcePack {
 public:
@@ -80,9 +86,10 @@ public:
 	bool has(Version version, const char *module, Kind kind, uint16 id) const;
 
 	/**
-	 * A decoded copy of a bitmap, icon or cursor; the caller owns it. Images stored with 1 or 8 bits come back as
-	 * CLUT8 and `palette` receives 256 RGB entries (a pack without palette gives black and white for 1-bit images and a
-	 * grey ramp for 8-bit ones); 32-bit images come back as RGBA32 and `palette` is not touched. `palette` may be 0.
+	 * A decoded copy of a bitmap, icon or cursor; the caller owns it. Images stored with 1 or 8
+	 * bits come back as CLUT8 and `palette` receives 256 RGB entries (a pack without palette gives
+	 * black and white for 1-bit images and a grey ramp for 8-bit ones); 32-bit images come back as
+	 * RGBA32 and `palette` is not touched. `palette` may be 0.
 	 */
 	Graphics::Surface *loadSurface(Version version, const char *module, Kind kind, uint16 id, byte *palette) const;
 
