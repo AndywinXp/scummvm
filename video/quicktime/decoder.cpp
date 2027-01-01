@@ -36,10 +36,11 @@ class Decoder::VideoTrackHandler : public Video::VideoDecoder::VideoTrack {
 public:
 	VideoTrackHandler(Movie *movie, const DisplayModel &display);
 
-	/** The next frame to decode is the one on screen at the time. */
+	// The next frame to decode is the one on screen at the time.
 	void seekToTime(TimeValue time);
 
-	/** While the movie runs, the frame is the one that it shows at its own time instead of the one that is next. */
+	// While the movie runs, the frame is the one that it shows at its own time instead of the one
+	// that is next.
 	void setFollowing(bool following) { _following = following; }
 
 	uint16 getWidth() const override { return _movie->box().width(); }

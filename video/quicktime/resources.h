@@ -60,14 +60,23 @@ public:
 		kData
 	};
 
-	/** Returns 0 if the file is missing or damaged or its format is not the one supported. */
+	/**
+	 * Returns 0 if the file is missing or damaged or its format is not the one
+	 * supported.
+	 */
 	static ResourcePack *open(const Common::Path &path);
 
-	/** The same for a pack in memory; the stream is read completely and stays owned by the caller. */
+	/**
+	 * The same for a pack in memory; the stream is read completely and stays
+	 * owned by the caller.
+	 */
 	static ResourcePack *open(Common::SeekableReadStream &stream);
 	~ResourcePack();
 
-	/** A resource is addressed as the original did: release, module name, kind, id. */
+	/**
+	 * A resource is addressed as the original did: release, module name, kind,
+	 * id.
+	 */
 	bool has(Version version, const char *module, Kind kind, uint16 id) const;
 
 	/**
@@ -107,7 +116,10 @@ struct ResourcePackImage {
  */
 class ResourcePackWriter {
 public:
-	/** Returns false, and adds nothing, when the image cannot be stored in the requested depth. */
+	/**
+	 * Returns false, and adds nothing, when the image cannot be stored in the
+	 * requested depth.
+	 */
 	bool addImage(Version version, const char *module, ResourcePack::Kind kind, uint16 id, const ResourcePackImage &image);
 	void addData(Version version, const char *module, uint16 id, const byte *data, uint32 size);
 

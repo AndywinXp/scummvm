@@ -46,12 +46,17 @@ public:
 	explicit Decoder(Runtime *runtime);
 	~Decoder() override;
 
-	/** The stream is owned by the decoder, also when the movie cannot be opened. */
+	/**
+	 * The stream is owned by the decoder, also when the movie cannot be opened.
+	 */
 	bool loadStream(Common::SeekableReadStream *stream) override;
 	void close() override;
 	bool rewind() override;
 
-	/** The movie, for the controls that the video interface does not have (matrix, tracks, controller); 0 when nothing is loaded. */
+	/**
+	 * The movie, for the controls that the video interface does not have
+	 * (matrix, tracks, controller); 0 when nothing is loaded.
+	 */
 	Movie *movie() { return _movie; }
 
 protected:
@@ -62,7 +67,10 @@ private:
 	class VideoTrackHandler;
 	class AudioTrackHandler;
 
-	/** Starts, stops or changes the rate of the movie as the playback state of the decoder says; only movies with sound run. */
+	/**
+	 * Starts, stops or changes the rate of the movie as the playback state of
+	 * the decoder says; only movies with sound run.
+	 */
 	void syncMovie();
 
 	Runtime *_runtime;

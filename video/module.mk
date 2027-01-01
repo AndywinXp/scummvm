@@ -21,6 +21,14 @@ MODULE_OBJS := \
 
 # The QuickTime runtime
 MODULE_OBJS += \
+	quicktime/component/builtin.o \
+	quicktime/component/component.o \
+	quicktime/component/legacy_manager.o \
+	quicktime/component/manager.o \
+	quicktime/component/modern_manager.o \
+	quicktime/component/negotiation.o \
+	quicktime/component/registry.o \
+	quicktime/component/typed_components.o \
 	quicktime/decoder.o \
 	quicktime/display.o \
 	quicktime/resources.o \

@@ -48,7 +48,10 @@ typedef int32 TimeScale;
 typedef uint32 OSType;   // four character code, MKTAG order
 typedef int32 ComponentResult;
 
-/** Values of the original headers (Errors.h of the SDK); callers compare against them, so they are part of the contract. */
+/**
+ * Values of the original headers (Errors.h of the SDK); callers compare against
+ * them, so they are part of the contract.
+ */
 enum {
 	kNoErr = 0,
 	kBadComponentType = -2005,
@@ -62,7 +65,10 @@ enum LoopMode {
 	kLoopPalindrome
 };
 
-/** 3x3 matrix as in the original: a b u / c d v / tx ty w, 16.16 except the last column (2.30). */
+/**
+ * 3x3 matrix as in the original: a b u / c d v / tx ty w, 16.16 except the last
+ * column (2.30).
+ */
 struct Matrix {
 	Fixed m[3][3];
 };

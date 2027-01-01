@@ -62,7 +62,10 @@ public:
 	void quit() override {}
 	void logMessage(LogMessageType::Type type, const char *message) override {}
 
-	/** What the audio device does: asks the mixer for the sound of the given number of output frames. */
+	/**
+	 * What the audio device does: asks the mixer for the sound of the given
+	 * number of output frames.
+	 */
 	void playFrames(uint frames, Common::Array<int16> &output) {
 		output.resize(frames * 2);
 		static_cast<Audio::MixerImpl *>(getMixer())->mixCallback((byte *)&output[0], frames * 4);
@@ -84,7 +87,10 @@ private:
 	int *_deleted;
 };
 
-/** A constant tone that ends after a number of frames, owned by the movie like the real stream is. */
+/**
+ * A constant tone that ends after a number of frames, owned by the movie like
+ * the real stream is.
+ */
 class QuickTimeDecoderTestSound : public Audio::AudioStream {
 public:
 	QuickTimeDecoderTestSound(int *deleted, int level, uint frames) : _deleted(deleted), _level(level), _remaining(frames), framesRead(0) {}
@@ -342,7 +348,10 @@ private:
 	QuickTimeLegacy::ComponentManager _components;
 };
 
-/** Installs the system for the length of a test; objects made after it are gone before it. */
+/**
+ * Installs the system for the length of a test; objects made after it are gone
+ * before it.
+ */
 class QuickTimeDecoderTestWorld {
 public:
 	QuickTimeDecoderTestWorld() : os(new QuickTimeDecoderTestSystem()) {
@@ -357,7 +366,10 @@ public:
 	QuickTimeDecoderTestSystem *os;
 };
 
-/** A runtime with the decoder that uses it; the movie is the one described by the spec of the runtime. */
+/**
+ * A runtime with the decoder that uses it; the movie is the one described by
+ * the spec of the runtime.
+ */
 class QuickTimeDecoderTestScenario {
 public:
 	explicit QuickTimeDecoderTestScenario(const QuickTime::Options &options) : runtime(options), decoder(&runtime) {}
@@ -378,7 +390,10 @@ public:
 
 	bool load() { return decoder.loadStream(new QuickTimeDecoderTestStream(&runtime.streamsDeleted)); }
 
-	/** The index of the frame in a decoded surface: the pattern of the movie, -1 when there is no surface. */
+	/**
+	 * The index of the frame in a decoded surface: the pattern of the movie, -1
+	 * when there is no surface.
+	 */
 	static int indexOf(const Graphics::Surface *surface) { return surface ? (int)surface->getPixel(0, 0) : -1; }
 
 	int decodeIndex() { return indexOf(decoder.decodeNextFrame()); }

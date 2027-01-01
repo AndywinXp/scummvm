@@ -44,28 +44,40 @@ class Runtime;
 class Movie;
 class ResourcePack;
 
-/** Source of time. The default is the system clock; a test injects a manual one and the movie task becomes deterministic. */
+/**
+ * Source of time. The default is the system clock; a test injects a manual one
+ * and the movie task becomes deterministic.
+ */
 class Clock {
 public:
 	virtual ~Clock() {}
 	virtual uint32 millis() = 0;
 };
 
-/** A data reference of a movie that does not hold its samples (file name, alias, URL). */
+/**
+ * A data reference of a movie that does not hold its samples (file name, alias,
+ * URL).
+ */
 struct DataRef {
 	OSType type;
 	Common::String path;
 	DataRef() : type(0) {}
 };
 
-/** Lets the host map references to its own archives. Without one, only self contained movies open. */
+/**
+ * Lets the host map references to its own archives. Without one, only self
+ * contained movies open.
+ */
 class DataRefResolver {
 public:
 	virtual ~DataRefResolver() {}
 	virtual Common::SeekableReadStream *open(const DataRef &ref) = 0; // the caller takes ownership
 };
 
-/** The keys that the original configuration file carried, as typed values with the defaults of the original. */
+/**
+ * The keys that the original configuration file carried, as typed values with
+ * the defaults of the original.
+ */
 struct IniValues {
 	bool videoOptimize;
 	bool soundForceMono;
@@ -143,6 +155,13 @@ public:
 	virtual TimeValue nextInterestingTime(uint32 flags, TimeValue from, Fixed rate, TimeValue *duration) const = 0;
 	virtual void setPlayHints(uint32 flags, uint32 mask) = 0;
 
+	// activity (SetMovieActive: only an active movie is updated by task()), selection (2.x only: kBadComponentSelector elsewhere) and status
+	virtual void setActive(bool active) {}
+	virtual bool isActive() const { return false; }
+	virtual int32 getSelection(TimeValue &start, TimeValue &duration) const { return kBadComponentSelector; }
+	virtual int32 setSelection(TimeValue start, TimeValue duration) { return kBadComponentSelector; }
+	virtual int32 status() const { return kNoErr; } // GetMovieStatus: the first error of the tracks, 0 when all is well
+
 	// sound
 	virtual int16 volume() const = 0; // 8.8
 	virtual void setVolume(int16 volume) = 0;
@@ -177,15 +196,29 @@ public:
 	Version version() const { return _version; }
 	const Options &options() const { return _options; }
 
-	/** Registration of components that a game reimplemented (a codec, a data handler, a controller...). */
+	/**
+	 * Registration of components that a game reimplemented (a codec, a data
+	 * handler, a controller...).
+	 */
 	virtual ComponentManager &components() = 0;
 
 	/** The stream stays owned by the caller unless the flag says otherwise. */
 	virtual Movie *openMovie(Common::SeekableReadStream *stream, DisposeAfterUse::Flag dispose) = 0;
 	virtual void closeMovie(Movie *movie) = 0;
 
-	/** MoviesTask: advances every playing movie to the clock's time, within the task budget. */
+	/**
+	 * MoviesTask: advances every playing movie to the clock's time, within the
+	 * task budget.
+	 */
 	virtual void task() = 0;
+
+	/**
+	 * The sticky error mechanism callers poll: the last error (cleared by
+	 * reading) and the first since the last clear.
+	 */
+	virtual int32 getMoviesError() { return kNoErr; }
+	virtual int32 getMoviesStickyError() { return kNoErr; }
+	virtual void clearMoviesStickyError() {}
 
 protected:
 	Runtime(Version version, const Options &options) : _version(version), _options(options) {}

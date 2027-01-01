@@ -103,7 +103,10 @@ Choices &choices() {
 	return choice;
 }
 
-/** A list of strings with Ok and Cancel; the result is the number of the chosen entry plus one, or zero. */
+/**
+ * A list of strings with Ok and Cancel; the result is the number of the chosen
+ * entry plus one, or zero.
+ */
 class ChoiceDialog : public GUI::Dialog {
 public:
 	ChoiceDialog(const Common::U32String &title, const Common::U32StringArray &items, int selected) : GUI::Dialog(40, 30, 400, 240, true) {
@@ -136,7 +139,10 @@ int chooseFromList(const char *title, const Common::U32StringArray &items, int c
 	return result > 0 ? result - 1 : -1;
 }
 
-/** The movie of the session; asks the user when there is none or when the user wants another one. */
+/**
+ * The movie of the session; asks the user when there is none or when the user
+ * wants another one.
+ */
 bool chooseMovie(bool askAgain) {
 	Choices &choice = choices();
 
@@ -180,7 +186,10 @@ bool chooseDisplay() {
 	return true;
 }
 
-/** The movie, the release and the display of an interactive test; false when the user gives up. */
+/**
+ * The movie, the release and the display of an interactive test; false when the
+ * user gives up.
+ */
 bool askSession(const char *testName, const Common::String &info) {
 	Testsuite::clearScreen();
 	Common::Point pt(0, 100);
@@ -199,7 +208,10 @@ bool askSession(const char *testName, const Common::String &info) {
 	return true;
 }
 
-/** The movie of an automatic test: the one of the session, asked for only when somebody can answer. */
+/**
+ * The movie of an automatic test: the one of the session, asked for only when
+ * somebody can answer.
+ */
 bool automaticMovie() {
 	if (choices().movie.exists())
 		return true;
@@ -244,7 +256,10 @@ private:
 	uint32 _now;
 };
 
-/** The screen of the test: true colour, whatever the display model is; the frames of the model are converted to it. */
+/**
+ * The screen of the test: true colour, whatever the display model is; the
+ * frames of the model are converted to it.
+ */
 class Presenter {
 public:
 	Presenter() : _ready(false), _width(0), _height(0) {
@@ -388,7 +403,10 @@ PlayResult playWithDecoder(const Common::FSNode &file, QuickTime::Version versio
 	return shown == 0 && decoder.getFrameCount() != 0 ? kPlayUnavailable : kPlayFinished;
 }
 
-/** Plays with the calls that a host with its own loop makes: Runtime::task() and Movie::render(). */
+/**
+ * Plays with the calls that a host with its own loop makes: Runtime::task() and
+ * Movie::render().
+ */
 PlayResult playWithRuntime(const Common::FSNode &file, QuickTime::Version version, const QuickTime::DisplayModel &model, uint32 maxMillis, int scaleNumerator = 1, int scaleDenominator = 1) {
 	Common::ScopedPtr<QuickTime::Runtime> runtime(createRuntime(version, chosenOptions(model)));
 	if (!runtime)
@@ -458,7 +476,10 @@ PlayResult playWithRuntime(const Common::FSNode &file, QuickTime::Version versio
 	return result;
 }
 
-/** What to say about the way a playback ended; true when the test goes on to ask the user. */
+/**
+ * What to say about the way a playback ended; true when the test goes on to ask
+ * the user.
+ */
 bool reportPlayback(const char *testName, PlayResult result, TestExitStatus &status) {
 	switch (result) {
 	case kPlayUnavailable:
@@ -785,7 +806,10 @@ const ClockCase kClockCases[] = {
 const uint kClockSteps = 6;
 const uint kClockStepMillis = 100;
 
-/** Where a movie that plays as the QuickTime time base says is `elapsed` units of time after it started at `start`. */
+/**
+ * Where a movie that plays as the QuickTime time base says is `elapsed` units
+ * of time after it started at `start`.
+ */
 QuickTime::TimeValue expectedTime(const ClockCase &test, QuickTime::TimeValue low, QuickTime::TimeValue high, QuickTime::TimeValue start, int64 elapsedUnits) {
 	int64 position = start + elapsedUnits * test.rate / kRateNormal;
 	int64 length = high - low;
@@ -806,7 +830,10 @@ QuickTime::TimeValue expectedTime(const ClockCase &test, QuickTime::TimeValue lo
 	}
 }
 
-/** Runs one case on a fresh movie and counts the times that the movie does not have where it should. Returns -1 when it cannot run. */
+/**
+ * Runs one case on a fresh movie and counts the times that the movie does not
+ * have where it should. Returns -1 when it cannot run.
+ */
 int runClockCase(const ClockCase &test, const Common::FSNode &file, int &compared) {
 	ManualClock clock;
 	QuickTime::Options options = chosenOptions(display());
@@ -1012,7 +1039,10 @@ namespace {
 const int16 kTestSelector = 5;
 const QuickTime::ComponentResult kTestAnswer = 4242;
 
-/** A decompressor of the test: it answers one selector and counts what the manager asks of it. */
+/**
+ * A decompressor of the test: it answers one selector and counts what the
+ * manager asks of it.
+ */
 class TestComponent : public QuickTime::Component {
 public:
 	explicit TestComponent(QuickTime::ComponentResult registerAnswer = QuickTime::kNoErr) : opened(0), closed(0), registerMessages(0),
@@ -1040,7 +1070,10 @@ private:
 	QuickTime::ComponentResult _registerAnswer;
 };
 
-/** The results of a series of checks; what the library cannot do yet is counted apart from what it does wrong. */
+/**
+ * The results of a series of checks; what the library cannot do is counted
+ * apart from what it does wrong.
+ */
 class CheckList {
 public:
 	CheckList() : _passed(0), _failed(0), _unavailable(0) {}
@@ -1221,7 +1254,10 @@ uint countDifferingPixels(const Graphics::Surface &first, const byte *firstPalet
 	return differing;
 }
 
-/** The same movie through Video::QuickTimeDecoder and QuickTime::Decoder, frame by frame, as RGB. */
+/**
+ * The same movie through Video::QuickTimeDecoder and QuickTime::Decoder, frame
+ * by frame, as RGB.
+ */
 PlayResult compareDecoders(const Common::FSNode &file, QuickTime::Version version, uint maxFrames, Comparison &comparison) {
 	Common::ScopedPtr<QuickTime::Runtime> runtime(createRuntime(version, chosenOptions(QuickTime::DisplayModel::truecolor32())));
 	if (!runtime)
@@ -1361,7 +1397,10 @@ bool parseFrameLine(const Common::String &line, FrameRecord &record) {
 	return true;
 }
 
-/** The binary PPM of the original: P6, the size, 255 and the red, green and blue bytes of the rows. */
+/**
+ * The binary PPM of the original: P6, the size, 255 and the red, green and
+ * blue bytes of the rows.
+ */
 void makePpm(const Graphics::Surface &frame, const byte *palette, Common::Array<byte> &ppm) {
 	Common::String header = Common::String::format("P6\n%d %d\n255\n", frame.w, frame.h);
 	ppm.clear();
@@ -1393,7 +1432,9 @@ struct FrameTally {
 
 const uint kMaxReportedRecords = 10;
 
-/** The movie and the display that stay open while the records ask for the same. */
+/**
+ * The movie and the display that stay open while the records ask for the same.
+ */
 struct FrameSession {
 	QuickTime::Version version;
 	Common::Path moviesDirectory;
