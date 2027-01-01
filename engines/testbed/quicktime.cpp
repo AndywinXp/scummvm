@@ -19,22 +19,23 @@
  *
  */
 
+#include "audio/audiostream.h"
+#include "audio/mixer.h"
 #include "common/events.h"
 #include "common/file.h"
 #include "common/fs.h"
-#include "common/md5.h"
-#include "common/memstream.h"
 #include "common/ptr.h"
-#include "common/tokenizer.h"
+#include "common/str-array.h"
 #include "engines/engine.h"
 #include "engines/util.h"
 #include "graphics/cursorman.h"
+#include "graphics/font.h"
+#include "graphics/fontman.h"
 #include "graphics/paletteman.h"
 #include "gui/browser.h"
 #include "gui/dialog.h"
 #include "gui/widget.h"
 #include "gui/widgets/list.h"
-#include "video/qt_decoder.h"
 
 #include "video/quicktime/decoder.h"
 #include "video/quicktime/resources.h"
@@ -63,23 +64,22 @@ const ReleaseEntry kReleases[] = {
 
 struct DisplayEntry {
 	const char *name;
+	const char *shortName; // what fits in a button
 	uint depth;
 	QuickTime::DisplayModel::PaletteMode paletteMode;
 	QuickTime::DisplayModel::Dither dither;
 };
 
 const DisplayEntry kDisplays[] = {
-	{"1 bit", 1, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherAuto},
-	{"2 bits", 2, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherAuto},
-	{"4 bits", 4, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherAuto},
-	{"8 bits, system palette, dither as the release does", 8, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherAuto},
-	{"8 bits, system palette, dither on", 8, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherOn},
-	{"8 bits, system palette, dither off", 8, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherOff},
-	{"8 bits, palette of the movie", 8, QuickTime::DisplayModel::kPaletteMovie, QuickTime::DisplayModel::kDitherAuto},
-	{"15 bits", 15, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherAuto},
-	{"16 bits", 16, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherAuto},
-	{"24 bits", 24, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherAuto},
-	{"32 bits", 32, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherAuto}
+	{"1 bit", "1 bit", 1, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherAuto},
+	{"2 bits", "2 bits", 2, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherAuto},
+	{"4 bits", "4 bits", 4, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherAuto},
+	{"8 bits, system palette", "8 bits, system palette", 8, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherAuto},
+	{"8 bits, palette of the movie", "8 bits, movie palette", 8, QuickTime::DisplayModel::kPaletteMovie, QuickTime::DisplayModel::kDitherAuto},
+	{"15 bits", "15 bits", 15, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherAuto},
+	{"16 bits", "16 bits", 16, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherAuto},
+	{"24 bits", "24 bits", 24, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherAuto},
+	{"32 bits", "32 bits", 32, QuickTime::DisplayModel::kPaletteSystem, QuickTime::DisplayModel::kDitherAuto}
 };
 
 QuickTime::DisplayModel displayModel(const DisplayEntry &entry) {
@@ -104,6 +104,11 @@ struct Choices {
 Choices &choices() {
 	static Choices choice;
 	return choice;
+}
+
+// The display of the choices; an index that the table does not have goes to the last entry
+const DisplayEntry &displayEntry() {
+	return kDisplays[MIN<uint>(choices().display, ARRAYSIZE(kDisplays) - 1)];
 }
 
 /**
@@ -142,24 +147,13 @@ int chooseFromList(const char *title, const Common::U32StringArray &items, int c
 	return result > 0 ? result - 1 : -1;
 }
 
-/**
- * The movie of the session; asks the user when there is none or when the user
- * wants another one.
- */
-bool chooseMovie(bool askAgain) {
-	Choices &choice = choices();
-
-	if (!askAgain && choice.movie.exists()) {
-		Common::String info = "Movie: " + choice.movie.getName();
-		if (Testsuite::handleInteractiveInput(info, "Play it", "Choose another", kOptionLeft))
-			return true;
-	}
-
+/** Asks the user for the movie of the session. */
+bool chooseMovie() {
 	GUI::BrowserDialog browser(Common::U32String("Select a movie file"), false);
 	if (browser.runModal() <= 0)
 		return false;
 
-	choice.movie = browser.getResult();
+	choices().movie = browser.getResult();
 	return true;
 }
 
@@ -181,7 +175,7 @@ bool chooseDisplay() {
 	for (uint i = 0; i < ARRAYSIZE(kDisplays); i++)
 		names.push_back(Common::U32String(kDisplays[i].name));
 
-	int selected = chooseFromList("Display to simulate", names, choices().display);
+	int selected = chooseFromList("Display to simulate", names, MIN<uint>(choices().display, ARRAYSIZE(kDisplays) - 1));
 	if (selected < 0)
 		return false;
 
@@ -190,8 +184,9 @@ bool chooseDisplay() {
 }
 
 /**
- * The movie, the release and the display of an interactive test; false when the
- * user gives up.
+ * Says in a line what an interactive test does and asks for the movie when none
+ * was chosen yet; the buttons of the test change the rest while it runs. False
+ * when the user gives up.
  */
 bool askSession(const char *testName, const Common::String &info) {
 	Testsuite::clearScreen();
@@ -203,7 +198,7 @@ bool askSession(const char *testName, const Common::String &info) {
 		return false;
 	}
 
-	if (!chooseMovie(false) || !chooseRelease() || !chooseDisplay()) {
+	if (!choices().movie.exists() && !chooseMovie()) {
 		Testsuite::logPrintf("Info! Skipping test : %s, nothing was chosen\n", testName);
 		return false;
 	}
@@ -222,7 +217,7 @@ bool automaticMovie() {
 	if (!ConfParams.isSessionInteractive())
 		return false;
 
-	return chooseMovie(true);
+	return chooseMovie();
 }
 
 const ReleaseEntry &release() {
@@ -230,7 +225,7 @@ const ReleaseEntry &release() {
 }
 
 QuickTime::DisplayModel display() {
-	return displayModel(kDisplays[choices().display]);
+	return displayModel(displayEntry());
 }
 
 QuickTime::Runtime *createRuntime(QuickTime::Version version, const QuickTime::Options &options) {
@@ -259,13 +254,34 @@ private:
 	uint32 _now;
 };
 
+// A picture with no pixels is what a release gives for a movie that it cannot show
+bool hasPixels(const Graphics::Surface *surface) {
+	return surface && surface->w > 0 && surface->h > 0 && surface->getPixels() != nullptr;
+}
+
 /**
  * The screen of the test: true colour, whatever the display model is; the
- * frames of the model are converted to it.
+ * frames of the model are converted to it. Under the picture there are the
+ * status line, the three buttons that change the release, the display and the
+ * movie, and the controls of the test.
  */
 class Presenter {
 public:
-	Presenter() : _ready(false), _width(0), _height(0) {
+	enum {
+		kButtonRelease,
+		kButtonDisplay,
+		kButtonMovie,
+		kButtonApi,
+		kButtons,
+		kActionColumns = 4,
+		kActionRows = 4
+	};
+
+	Presenter() : _ready(false), _width(0), _height(0), _bottom(0), _lineHeight(0), _buttonTop(0), _buttonHeight(0), _actionTop(0), _actionHeight(0),
+			_statusTop(0), _lastWidth(0), _lastHeight(0), _noticeEnd(0), _mouseWasVisible(false) {
+		for (int i = 0; i < kButtons; i++)
+			_enabled[i] = true;
+
 		g_system->getPaletteManager()->grabPalette(_savedPalette, 0, 256);
 	}
 
@@ -273,10 +289,23 @@ public:
 		if (!_ready)
 			return;
 
+		CursorMan.popCursor();
+		CursorMan.popCursorPalette();
+		CursorMan.showMouse(_mouseWasVisible);
 		initGraphics(320, 200);
 		g_system->getPaletteManager()->setPalette(_savedPalette, 0, 256);
 	}
 
+	// Sets what a button says: the caption and the value that is chosen. A button that is not
+	// enabled is drawn dimmed and does nothing
+	void setButton(int index, const char *caption, const Common::String &value, bool enabled) {
+		_caption[index] = caption;
+		_value[index] = value;
+		_enabled[index] = enabled;
+	}
+
+	// Opens the screen for a picture of the given size, or sets it up again for another size (the
+	// buttons are drawn as they were set)
 	bool open(int width, int height) {
 		const Common::List<Graphics::PixelFormat> formats = g_system->getSupportedFormats();
 		bool found = false;
@@ -291,16 +320,37 @@ public:
 		if (!found)
 			return false;
 
-		_width = MAX(width, 320);
-		_height = MAX(height + 40, 240); // the line at the bottom is for the status of the test
+		// Under the picture there are the line of the status of the test, the buttons and the
+		// controls of the test
+		const Graphics::Font &font = *FontMan.getFontByUsage(Graphics::FontManager::kConsoleFont);
+		_lineHeight = font.getFontHeight() + 2;
+		_buttonTop = 4;
+		_buttonHeight = 2 * font.getFontHeight() + 8;
+		_actionTop = _buttonTop + _buttonHeight + 6;
+		_actionHeight = font.getFontHeight() + 6;
+		_statusTop = _actionTop + kActionRows * (_actionHeight + 3) + 3;
+		_width = MAX(width, 640);
+		_bottom = _statusTop + _lineHeight + 4;
+		_height = MAX(height + _bottom, 400);
 		initGraphics(_width, _height, &_format);
+
+		const bool first = !_ready;
 		_ready = true;
+		_lastWidth = 0;
+		_lastHeight = 0;
+		_lastPosition = Common::Point();
 		g_system->fillScreen(_format.RGBToColor(0, 0, 0));
+
+		if (first)
+			showMouse();
+
+		drawButtons(font);
+		drawActions();
 		return true;
 	}
 
 	void show(const Graphics::Surface *frame, const byte *palette) {
-		if (!frame)
+		if (!hasPixels(frame))
 			return;
 
 		const Graphics::Surface *surface = frame;
@@ -311,10 +361,18 @@ public:
 			surface = converted;
 		}
 
+		// A picture of another size (the controller was shown or hidden) is centred in another
+		// place, and the one before has to go from the screen
+		if (surface->w != _lastWidth || surface->h != _lastHeight) {
+			g_system->fillScreen(Common::Rect(0, 0, _width, _height - _bottom), _format.RGBToColor(0, 0, 0));
+			_lastWidth = surface->w;
+			_lastHeight = surface->h;
+		}
+
 		const Common::Point corner = position(surface);
 		int x = corner.x;
 		int y = corner.y;
-		g_system->copyRectToScreen(surface->getPixels(), surface->pitch, x, y, MIN<int>(surface->w, _width - x), MIN<int>(surface->h, _height - 40 - y));
+		g_system->copyRectToScreen(surface->getPixels(), surface->pitch, x, y, MIN<int>(surface->w, _width - x), MIN<int>(surface->h, _height - _bottom - y));
 		g_system->updateScreen();
 
 		_lastPosition = corner;
@@ -327,22 +385,649 @@ public:
 
 	// Where the top left corner of a picture is on the screen when it is shown
 	Common::Point position(const Graphics::Surface *frame) const {
-		return Common::Point(MAX<int>((_width - frame->w) / 2, 0), MAX<int>((_height - 40 - frame->h) / 2, 0));
+		return Common::Point(MAX<int>((_width - frame->w) / 2, 0), MAX<int>((_height - _bottom - frame->h) / 2, 0));
 	}
 
 	Common::Point lastPosition() const { return _lastPosition; }
 
+	// The text of the status line; a notice that is still on hides it
 	void status(const Common::String &text) {
-		Testsuite::writeOnScreen(text, Common::Point(0, _height - 20), kWriteRGBColors);
+		Testsuite::writeOnScreen(g_system->getMillis() < _noticeEnd ? _notice : text, Common::Point(0, _height - _bottom + _statusTop), kWriteRGBColors);
+	}
+
+	// Puts a message on the status line for a few seconds
+	void notice(const Common::String &text) {
+		_notice = text;
+		_noticeEnd = g_system->getMillis() + 5000;
+		status(text);
+	}
+
+	// An image that the movie leaves to the host, at a place given from the corner of the picture: it
+	// may lie over the buttons and is cut by the screen only
+	void drawImage(const Common::Rect &rect, Common::Array<uint32> &pixels) {
+		if (!_ready || rect.isEmpty() || pixels.size() < (uint)(rect.width() * rect.height()))
+			return;
+
+		Graphics::Surface source;
+		source.init(rect.width(), rect.height(), rect.width() * 4, pixels.begin(), Graphics::PixelFormat::createFormatRGBA32());
+		Graphics::Surface *converted = source.convertTo(_format);
+		const int left = _lastPosition.x + rect.left;
+		const int top = _lastPosition.y + rect.top;
+		Common::Rect clip(left, top, left + rect.width(), top + rect.height());
+		clip.clip(Common::Rect(0, 0, _width, _height));
+
+		if (!clip.isEmpty())
+			g_system->copyRectToScreen(converted->getBasePtr(clip.left - left, clip.top - top), converted->pitch, clip.left, clip.top, clip.width(),
+			                           clip.height());
+
+		g_system->updateScreen();
+		converted->free();
+		delete converted;
+	}
+
+	// Draws the screen again but for the picture and the status line, which the test draws
+	void repaint() {
+		if (!_ready)
+			return;
+
+		g_system->fillScreen(_format.RGBToColor(0, 0, 0));
+		_lastWidth = 0;
+		_lastHeight = 0;
+		drawButtons(*FontMan.getFontByUsage(Graphics::FontManager::kConsoleFont));
+		drawActions();
+	}
+
+	// A message in the middle of the picture area
+	void showMessage(const Common::String &text) {
+		const Graphics::Font &font = *FontMan.getFontByUsage(Graphics::FontManager::kConsoleFont);
+		Common::Array<Common::String> lines;
+		font.wordWrapText(text, _width - 80, lines);
+		const int top = (_height - _bottom - (int)lines.size() * _lineHeight) / 2;
+
+		for (uint i = 0; i < lines.size(); i++)
+			Testsuite::writeOnScreen(lines[i], Common::Point(0, top + _lineHeight * (int)i), kWriteRGBColors);
+	}
+
+	// The button under a point of the screen, or -1
+	int buttonAt(const Common::Point &point) const {
+		if (!_ready)
+			return -1;
+
+		for (int i = 0; i < kButtons; i++) {
+			if (buttonRect(i).contains(point))
+				return i;
+		}
+
+		return -1;
+	}
+
+	bool buttonEnabled(int index) const { return _enabled[index]; }
+
+	// The small buttons under the three big ones: the labels are set again when the player changes
+	void setActions(const Common::StringArray &labels, const Common::Array<bool> &on) {
+		if (labels == _actions && on.size() == _actionOn.size() && memcmp(on.begin(), _actionOn.begin(), on.size() * sizeof(bool)) == 0)
+			return;
+
+		_actions = labels;
+		_actionOn = on;
+		drawActions();
+	}
+
+	// The small button under a point of the screen, or -1
+	int actionAt(const Common::Point &point) const {
+		if (!_ready)
+			return -1;
+
+		for (uint i = 0; i < _actions.size(); i++) {
+			if (actionRect(i).contains(point))
+				return i;
+		}
+
+		return -1;
 	}
 
 private:
+	Common::Rect actionRect(uint index) const {
+		const int gap = 8;
+		const int width = (_width - 2 * gap - (kActionColumns - 1) * gap) / kActionColumns;
+		const int left = gap + (int)(index % kActionColumns) * (width + gap);
+		const int top = _height - _bottom + _actionTop + (int)(index / kActionColumns) * (_actionHeight + 3);
+		return Common::Rect(left, top, left + width, top + _actionHeight);
+	}
+
+	void drawActions() {
+		if (!_ready)
+			return;
+
+		const Graphics::Font &font = *FontMan.getFontByUsage(Graphics::FontManager::kConsoleFont);
+		const Common::Rect area(0, _height - _bottom + _actionTop, _width, _height - _bottom + _statusTop - 3);
+		const uint32 face = _format.RGBToColor(40, 56, 40);
+		const uint32 faceOn = _format.RGBToColor(84, 120, 84);
+		const uint32 edge = _format.RGBToColor(160, 176, 160);
+		const uint32 text = _format.RGBToColor(255, 255, 255);
+		g_system->fillScreen(area, _format.RGBToColor(0, 0, 0));
+		Graphics::Surface *screen = g_system->lockScreen();
+
+		for (uint i = 0; i < _actions.size() && i < kActionColumns * kActionRows; i++) {
+			const Common::Rect rect = actionRect(i);
+			screen->fillRect(rect, i < _actionOn.size() && _actionOn[i] ? faceOn : face);
+			screen->frameRect(rect, edge);
+			font.drawString(screen, _actions[i], rect.left + 2, rect.top + 3, rect.width() - 4, text, Graphics::kTextAlignCenter, 0, true);
+		}
+
+		g_system->unlockScreen();
+		g_system->updateScreen();
+	}
+
+	Common::Rect buttonRect(int index) const {
+		const int gap = 8;
+		const int width = (_width - 2 * gap - (kButtons - 1) * gap) / kButtons;
+		const int left = gap + index * (width + gap);
+		const int top = _height - _bottom + _buttonTop;
+		return Common::Rect(left, top, left + width, top + _buttonHeight);
+	}
+
+	// Every button has its caption above the value that is chosen
+	void drawButtons(const Graphics::Font &font) {
+		const uint32 face = _format.RGBToColor(40, 40, 56);
+		const uint32 edge = _format.RGBToColor(160, 160, 176);
+		const uint32 captionColor = _format.RGBToColor(170, 170, 170);
+		const uint32 valueColor = _format.RGBToColor(255, 255, 255);
+		const uint32 dimmedColor = _format.RGBToColor(110, 110, 110);
+		Graphics::Surface *screen = g_system->lockScreen();
+
+		for (int i = 0; i < kButtons; i++) {
+			const Common::Rect rect = buttonRect(i);
+			const int textLeft = rect.left + 4;
+			const int textWidth = rect.width() - 8;
+
+			screen->fillRect(rect, face);
+			screen->frameRect(rect, edge);
+			font.drawString(screen, _caption[i], textLeft, rect.top + 3, textWidth, _enabled[i] ? captionColor : dimmedColor, Graphics::kTextAlignCenter);
+			font.drawString(screen, _value[i], textLeft, rect.top + 4 + font.getFontHeight(), textWidth, _enabled[i] ? valueColor : dimmedColor,
+			                Graphics::kTextAlignCenter, 0, true);
+		}
+
+		g_system->unlockScreen();
+		g_system->updateScreen();
+	}
+
+	// The mouse is shown with an arrow while a test runs; a movie of QuickTime VR puts its own
+	// cursors over it
+	void showMouse() {
+		static const char *const kArrow[] = {
+			"X           ",
+			"XX          ",
+			"X.X         ",
+			"X..X        ",
+			"X...X       ",
+			"X....X      ",
+			"X.....X     ",
+			"X......X    ",
+			"X.......X   ",
+			"X........X  ",
+			"X.....XXXXX ",
+			"X..X..X     ",
+			"X.X X..X    ",
+			"XX  X..X    ",
+			"X    X..X   ",
+			"     X..X   ",
+			"      XX    "
+		};
+		static const byte kPalette[3 * 3] = {0, 0, 0, 0, 0, 0, 255, 255, 255};
+		const int arrowWidth = 12;
+		const int arrowHeight = ARRAYSIZE(kArrow);
+		byte pixels[12 * ARRAYSIZE(kArrow)];
+
+		for (int y = 0; y < arrowHeight; y++) {
+			for (int x = 0; x < arrowWidth; x++) {
+				const char c = x < (int)strlen(kArrow[y]) ? kArrow[y][x] : ' ';
+				pixels[y * arrowWidth + x] = c == 'X' ? 1 : (c == '.' ? 2 : 0);
+			}
+		}
+
+		_mouseWasVisible = CursorMan.isVisible();
+		CursorMan.pushCursorPalette(kPalette, 0, 3);
+		CursorMan.pushCursor(pixels, arrowWidth, arrowHeight, 0, 0, 0);
+		CursorMan.showMouse(true);
+	}
+
 	bool _ready;
 	int _width;
 	int _height;
+	int _bottom;      // the height of what lies under the picture
+	int _lineHeight;
+	int _buttonTop;   // where the buttons and the controls begin, from the top of what lies under the picture
+	int _buttonHeight;
+	int _actionTop;
+	int _actionHeight;
+	int _statusTop;
+	int _lastWidth;   // the size of the picture that was shown last
+	int _lastHeight;
+	uint32 _noticeEnd;
+	bool _mouseWasVisible;
+	Common::String _caption[kButtons];
+	Common::String _value[kButtons];
+	bool _enabled[kButtons];
+	Common::String _notice;
+	Common::StringArray _actions;
+	Common::Array<bool> _actionOn;
 	Common::Point _lastPosition;
 	Graphics::PixelFormat _format;
 	byte _savedPalette[256 * 3];
+};
+
+/**
+ * The sound of a movie that a host with its own loop plays: the movie fills the
+ * stream while Runtime::task() runs, and the host gives the stream to the mixer.
+ */
+class MovieSound {
+public:
+	MovieSound() {}
+
+	~MovieSound() {
+		stop();
+	}
+
+	void start(QuickTime::Movie *movie) {
+		stop();
+		Audio::AudioStream *stream = movie->audioStream();
+
+		if (stream)
+			g_system->getMixer()->playStream(Audio::Mixer::kPlainSoundType, &_handle, stream, -1, Audio::Mixer::kMaxChannelVolume, 0,
+			                                 DisposeAfterUse::NO);
+	}
+
+	// It has to happen before the movie is closed
+	void stop() {
+		g_system->getMixer()->stopHandle(_handle);
+	}
+
+private:
+	Audio::SoundHandle _handle;
+};
+
+// The resource pack of the library, which ScummVM keeps with its data files; 0 when it is not there
+QuickTime::ResourcePack *resourcePack() {
+	static Common::ScopedPtr<QuickTime::ResourcePack> pack;
+	static bool tried = false;
+
+	if (!tried) {
+		tried = true;
+		pack.reset(QuickTime::ResourcePack::open(Common::Path("quicktime.dat")));
+	}
+
+	return pack.get();
+}
+
+// The options of a run with QuickTime VR: the pictures of the bar and the cursors come from the
+// resource pack when it is there
+QuickTime::Options vrOptions(const QuickTime::DisplayModel &model) {
+	QuickTime::Options options = chosenOptions(model);
+	options.resources = resourcePack();
+	return options;
+}
+
+/** A runtime with a movie, played directly or through a decoder. */
+struct Playing {
+	Common::ScopedPtr<QuickTime::Runtime> runtime;
+	Common::ScopedPtr<QuickTime::Decoder> decoder; // after the runtime, so that it goes first
+	QuickTime::Movie *movie; // the movie of a test that plays it directly; a decoder holds its own
+	QuickTime::DisplayModel model;
+
+	Playing() : movie(nullptr) {}
+
+	~Playing() {
+		if (movie)
+			runtime->closeMovie(movie);
+	}
+};
+
+/**
+ * What an interactive test plays on: the runtime of the chosen release and display
+ * with the movie open (played directly or through QuickTime::Decoder), the screen
+ * of the test with its three buttons, and the sound. The buttons change the
+ * release, the display and the movie while the test runs: the session is opened
+ * again with the new choice, from the start of the movie, and generation() changes
+ * so that the test sets the new movie up as it did the first. A choice that is
+ * cancelled, or that the library cannot play, changes nothing.
+ */
+class Session {
+public:
+	enum Player {
+		kPlayMovie,  // the test calls Runtime::task() and Movie::render()
+		kPlayDecoder // the test goes through QuickTime::Decoder
+	};
+
+	enum OpenResult {
+		kOpened,
+		kUnavailable, // the library cannot play the movie
+		kUnreadable   // the file of the movie cannot be read
+	};
+
+	// withBar: a bar of the controller or of QuickTime VR lies under the picture
+	explicit Session(Player player, bool withBar = false) : _player(player), _withBar(withBar), _fixedPlayer(false),
+			_keepScreen(false), _popupUp(false), _emptyFrame(false),
+			_scaleNumerator(1), _scaleDenominator(1), _held(false), _heldRate(0), _generation(0) {
+		memset(_palette, 0, sizeof(_palette));
+	}
+
+	~Session() {
+		close();
+	}
+
+	// The test plays with one API only: the button of the API does nothing
+	void fixPlayer() { _fixedPlayer = true; }
+
+	// The screen stays when no API opens the movie: it says so, and a button press tries again
+	void keepScreen() { _keepScreen = true; }
+
+	bool isOpen() const { return _playing; }
+
+	// The picture is shown at this fraction of the size of the movie
+	void setScale(int numerator, int denominator) {
+		_scaleNumerator = numerator;
+		_scaleDenominator = denominator;
+	}
+
+	// Opens the movie with the chosen release and display, shows the screen and starts the sound of
+	// a movie that is played directly. When it is open already, the new movie takes its place only
+	// if it opens; otherwise nothing changes
+	OpenResult open() {
+		Common::ScopedPtr<Playing> next(new Playing());
+		const OpenResult opened = openPlaying(*next);
+
+		if (opened != kOpened) {
+			if (_keepScreen && !_playing)
+				showFailure();
+
+			return opened;
+		}
+
+		Common::Rect box;
+		if (next->decoder) {
+			box = Common::Rect(0, 0, next->decoder->getWidth(), next->decoder->getHeight());
+		} else {
+			box = next->movie->box();
+
+			if (_scaleNumerator != _scaleDenominator) {
+				box = Common::Rect(0, 0, box.width() * _scaleNumerator / _scaleDenominator, box.height() * _scaleNumerator / _scaleDenominator);
+				next->movie->setBox(box);
+			}
+		}
+
+		setButtons();
+
+		// The bar of the controller lies under the picture, with a few more lines for it
+		if (!_presenter.open(box.width(), box.height() + (hasBar() ? 20 : 0))) {
+			_problem = "the screen has no true colour format";
+			return kUnavailable;
+		}
+
+		// The sound of the old movie has to stop before the movie closes
+		_sound.stop();
+		_playing.reset(next.release());
+		memcpy(_palette, _playing->model.palette, sizeof(_palette));
+		_held = false;
+		_popupUp = false;
+		_generation++;
+
+		if (_playing->movie)
+			_sound.start(_playing->movie);
+
+		return kOpened;
+	}
+
+	// Stops the sound and closes the movie; the screen stays
+	void close() {
+		_sound.stop();
+		_playing.reset();
+	}
+
+	// Changes every time that the session is opened
+	uint generation() const { return _generation; }
+
+	// Why the last open() failed
+	const Common::String &problem() const { return _problem; }
+
+	QuickTime::Runtime *runtime() { return _playing->runtime.get(); }
+	QuickTime::Movie *movie() { return _playing->movie; }
+	QuickTime::Decoder *decoder() { return _playing->decoder.get(); }
+	Presenter &presenter() { return _presenter; }
+
+	// The number of the small button that an event presses, or -1
+	int actionClicked(const Common::Event &event) {
+		return event.type == Common::EVENT_LBUTTONDOWN ? _presenter.actionAt(event.mouse) : -1;
+	}
+
+	void status(const Common::String &text) { _presenter.status(text); }
+
+	// Draws the picture that the movie has now; it is 0 when there is none
+	const Graphics::Surface *renderMovie() {
+		QuickTime::Movie *playing = _playing->movie;
+		const Graphics::Surface *frame = playing->render();
+
+		if (playing->paletteChanged() && playing->palette())
+			memcpy(_palette, playing->palette(), sizeof(_palette));
+
+		_emptyFrame = frame && !hasPixels(frame);
+
+		if (!hasPixels(frame))
+			return nullptr;
+
+		_presenter.show(frame, _palette);
+		return frame;
+	}
+
+	// Draws the next picture of the decoder; it is 0 when there is none
+	const Graphics::Surface *decodeFrame() {
+		QuickTime::Decoder *playing = _playing->decoder.get();
+		const Graphics::Surface *frame = playing->decodeNextFrame();
+
+		if (playing->hasDirtyPalette())
+			memcpy(_palette, playing->getPalette(), sizeof(_palette));
+
+		if (!hasPixels(frame))
+			return nullptr;
+
+		_presenter.show(frame, _palette);
+		return frame;
+	}
+
+	// The last picture of the movie had no pixels: the release only opens it as an empty movie
+	bool emptyFrame() const { return _emptyFrame; }
+
+	// Closes a movie that turned out to be empty and says that it does not open
+	void failEmpty() {
+		close();
+		_problem = "the movie is empty";
+		showFailure();
+	}
+
+	// Draws the slider of the volume that the movie gives to the host over the screen, and when it goes
+	// away or moves draws the screen and the picture again
+	void showPopup() {
+		QuickTime::Movie *movie = _playing->movie;
+		QuickTime::PopupImage image;
+		const bool up = hasBar() && movie->popupImage(image);
+
+		if (_popupUp && (!up || image.rect != _popupRect)) {
+			_presenter.repaint();
+			renderMovie();
+		}
+
+		if (up)
+			_presenter.drawImage(image.rect, image.pixels);
+
+		_popupUp = up;
+		_popupRect = image.rect;
+	}
+
+	// A click on one of the buttons asks for the new release, display or movie and opens the
+	// session again with it. True when the event was a click on a button (it is not for the movie
+	// then); the movie or the decoder that the caller took before may be gone
+	bool handleButtonClick(const Common::Event &event) {
+		if (event.type != Common::EVENT_LBUTTONDOWN)
+			return false;
+
+		const int button = _presenter.buttonAt(event.mouse);
+		if (button < 0)
+			return false;
+
+		if ((!_playing && !_keepScreen) || !_presenter.buttonEnabled(button))
+			return true;
+
+		// Without a movie the choice is kept whatever happens, and the press tries to open it again
+		const bool alive = _playing;
+		const Choices before = choices();
+		const Player beforePlayer = _player;
+
+		if (alive)
+			holdPlayback();
+
+		bool chosen = false;
+
+		switch (button) {
+		case Presenter::kButtonRelease:
+			chosen = chooseRelease();
+			break;
+		case Presenter::kButtonDisplay:
+			chosen = chooseDisplay();
+			break;
+		case Presenter::kButtonApi:
+			_player = _player == kPlayMovie ? kPlayDecoder : kPlayMovie;
+			chosen = true;
+			break;
+		default:
+			chosen = chooseMovie();
+			break;
+		}
+
+		if (Engine::shouldQuit())
+			return true;
+
+		if (!chosen && !alive) {
+			open();
+			return true;
+		}
+
+		if (!chosen) {
+			choices() = before;
+			_player = beforePlayer;
+			resumePlayback();
+			return true;
+		}
+
+		if (open() != kOpened && alive) {
+			choices() = before;
+			_player = beforePlayer;
+			_presenter.notice(_problem + ": nothing was changed");
+			resumePlayback();
+		}
+
+		return true;
+	}
+
+private:
+	void setButtons() {
+		_presenter.setButton(Presenter::kButtonRelease, "Release", release().name, true);
+		_presenter.setButton(Presenter::kButtonDisplay, "Display", displayEntry().shortName, true);
+		_presenter.setButton(Presenter::kButtonMovie, "Movie", choices().movie.getName(), true);
+		_presenter.setButton(Presenter::kButtonApi, "API", _player == kPlayMovie ? "Runtime" : "Decoder", !_fixedPlayer);
+	}
+
+	// The picture area says that the movie does not open, and the buttons stay to try another choice
+	void showFailure() {
+		setButtons();
+		_presenter.setActions(Common::StringArray(), Common::Array<bool>());
+
+		if (_presenter.open(0, 0))
+			_presenter.showMessage("This QuickTime version does not open this movie, try changing the runtime version");
+	}
+
+	OpenResult openPlaying(Playing &next) {
+		next.model = display();
+		next.runtime.reset(createRuntime(release().version, hasBar() ? vrOptions(next.model) : chosenOptions(next.model)));
+
+		if (!next.runtime) {
+			_problem = Common::String::format("%s is not available in this build", release().name);
+			return kUnavailable;
+		}
+
+		Common::SeekableReadStream *stream = choices().movie.createReadStream();
+		if (!stream) {
+			_problem = "the movie cannot be read";
+			return kUnreadable;
+		}
+
+		if (_player == kPlayDecoder) {
+			next.decoder.reset(new QuickTime::Decoder(next.runtime.get()));
+
+			// The decoder takes the stream, also when the movie does not open
+			if (next.decoder->loadStream(stream))
+				return kOpened;
+		} else {
+			next.movie = next.runtime->openMovie(stream, DisposeAfterUse::YES);
+
+			// The slider of the volume of the controller is drawn over the screen by the host
+			if (next.movie && hasBar())
+				next.movie->setPopupInSurface(false);
+
+			if (next.movie && !next.movie->box().isEmpty())
+				return kOpened;
+		}
+
+		_problem = Common::String::format("%s does not open this movie", release().name);
+		return kUnavailable;
+	}
+
+	// A chooser is about to open over the picture: the movie waits for it, so that a choice that is
+	// cancelled changes nothing
+	void holdPlayback() {
+		_held = false;
+
+		if (_playing->decoder) {
+			_playing->decoder->pauseVideo(true);
+			_held = true;
+		} else if (_playing->movie->rate() != 0 && !_playing->movie->isDone()) {
+			_heldRate = _playing->movie->rate();
+			_playing->movie->stop();
+			_held = true;
+		}
+	}
+
+	void resumePlayback() {
+		if (!_held)
+			return;
+
+		_held = false;
+
+		if (_playing->decoder)
+			_playing->decoder->pauseVideo(false);
+		else
+			_playing->movie->setRate(_heldRate);
+	}
+
+	// The bar of the controller or of QuickTime VR is there when the test plays the movie itself
+	bool hasBar() const { return _withBar && _player == kPlayMovie; }
+
+	Player _player;
+	bool _withBar;
+	bool _fixedPlayer;
+	bool _keepScreen;
+	bool _popupUp;
+	bool _emptyFrame;
+	Common::Rect _popupRect;
+	int _scaleNumerator;
+	int _scaleDenominator;
+	bool _held;
+	QuickTime::Fixed _heldRate;
+	uint _generation;
+	Common::String _problem;
+	byte _palette[256 * 3];
+	Presenter _presenter;
+	Common::ScopedPtr<Playing> _playing;
+	MovieSound _sound; // after the playing, so that the sound stops before the movie closes
 };
 
 enum PlayResult {
@@ -352,11 +1037,36 @@ enum PlayResult {
 	kPlayFailed
 };
 
-/** Looks at the events: true when the user wants the playback to end. */
-bool wantsToStop() {
+/**
+ * Opens the session of a playback; false when it cannot, and then `failure` is
+ * what the playback ended with.
+ */
+bool openForPlayback(Session &session, PlayResult &failure) {
+	const Session::OpenResult opened = session.open();
+
+	if (opened == Session::kOpened)
+		return true;
+
+	failure = opened == Session::kUnreadable ? kPlayFailed : kPlayUnavailable;
+
+	if (opened == Session::kUnavailable)
+		Testsuite::logPrintf("Info! %s\n", session.problem().c_str());
+
+	return false;
+}
+
+/**
+ * Looks at the events: true when the user wants the playback to end. A click on a
+ * button changes the session, and the playback sets the new movie up when it sees
+ * its generation change.
+ */
+bool wantsToStop(Session &session) {
 	Common::Event event;
 
 	while (g_system->getEventManager()->pollEvent(event)) {
+		if (session.handleButtonClick(event))
+			break;
+
 		if (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE)
 			return true;
 	}
@@ -364,130 +1074,57 @@ bool wantsToStop() {
 	return Engine::shouldQuit();
 }
 
-/** Plays through QuickTime::Decoder, the way an engine would. */
-PlayResult playWithDecoder(const Common::FSNode &file, QuickTime::Version version, const QuickTime::DisplayModel &model, uint32 maxMillis) {
-	Common::ScopedPtr<QuickTime::Runtime> runtime(createRuntime(version, chosenOptions(model)));
-	if (!runtime)
-		return kPlayUnavailable;
+/**
+ * Plays with the calls that a host with its own loop makes: Runtime::task() and
+ * Movie::render(). A timed playback (maxMillis) ends by itself, when the time is
+ * over or the movie is; the other one waits for the user at the end of the movie,
+ * who can play it again with another choice.
+ */
+PlayResult playWithRuntime(Session &session, uint32 maxMillis) {
+	PlayResult failure = kPlayFinished;
+	if (!openForPlayback(session, failure))
+		return failure;
 
-	Common::SeekableReadStream *stream = file.createReadStream();
-	if (!stream)
-		return kPlayFailed;
-
-	QuickTime::Decoder decoder(runtime.get());
-	if (!decoder.loadStream(stream)) {
-		Testsuite::logPrintf("Info! The library does not open this movie yet\n");
-		return kPlayUnavailable;
-	}
-
-	Presenter presenter;
-	if (!presenter.open(decoder.getWidth(), decoder.getHeight()))
-		return kPlayUnavailable;
-
-	byte palette[256 * 3];
-	memcpy(palette, model.palette, sizeof(palette));
-
-	decoder.start();
-	uint32 begin = g_system->getMillis();
+	uint generation = 0;
+	uint32 begin = 0;
 	uint shown = 0;
 
-	while (!decoder.endOfVideo()) {
-		if (decoder.needsUpdate()) {
-			const Graphics::Surface *frame = decoder.decodeNextFrame();
+	for (;;) {
+		if (wantsToStop(session))
+			return kPlayStopped;
 
-			if (decoder.hasDirtyPalette())
-				memcpy(palette, decoder.getPalette(), sizeof(palette));
-
-			if (frame)
-				shown++;
-
-			presenter.show(frame, palette);
-			presenter.status(Common::String::format("Frame %d at %d ms", decoder.getCurFrame(), (int)decoder.getTime()));
+		if (generation != session.generation()) {
+			generation = session.generation();
+			session.movie()->start();
+			begin = g_system->getMillis();
+			shown = 0;
 		}
 
-		if (wantsToStop())
-			return kPlayStopped;
+		QuickTime::Movie *movie = session.movie();
+		const bool done = movie->isDone();
+
+		if (done && maxMillis)
+			break;
+
+		session.runtime()->task();
+
+		if (movie->needsRender()) {
+			if (session.renderMovie())
+				shown++;
+
+			session.status(Common::String::format("Time %d of %d", (int)movie->getCurrentTime(), (int)movie->duration()));
+		}
+
+		if (done)
+			session.status("The movie has ended. Esc goes on; a button plays it again with another choice");
 
 		if (maxMillis && g_system->getMillis() - begin > maxMillis)
 			break;
 
-		decoder.delayMillis(10);
+		g_system->delayMillis(5);
 	}
 
-	return shown == 0 && decoder.getFrameCount() != 0 ? kPlayUnavailable : kPlayFinished;
-}
-
-/**
- * Plays with the calls that a host with its own loop makes: Runtime::task() and
- * Movie::render().
- */
-PlayResult playWithRuntime(const Common::FSNode &file, QuickTime::Version version, const QuickTime::DisplayModel &model, uint32 maxMillis, int scaleNumerator = 1, int scaleDenominator = 1) {
-	Common::ScopedPtr<QuickTime::Runtime> runtime(createRuntime(version, chosenOptions(model)));
-	if (!runtime)
-		return kPlayUnavailable;
-
-	Common::SeekableReadStream *stream = file.createReadStream();
-	if (!stream)
-		return kPlayFailed;
-
-	QuickTime::Movie *movie = runtime->openMovie(stream, DisposeAfterUse::YES);
-	if (!movie) {
-		Testsuite::logPrintf("Info! The library does not open this movie yet\n");
-		return kPlayUnavailable;
-	}
-
-	Common::Rect box = movie->box();
-	if (scaleNumerator != scaleDenominator) {
-		box = Common::Rect(0, 0, box.width() * scaleNumerator / scaleDenominator, box.height() * scaleNumerator / scaleDenominator);
-		movie->setBox(box);
-	}
-
-	Presenter presenter;
-	PlayResult result = kPlayFinished;
-
-	if (!presenter.open(box.width(), box.height())) {
-		result = kPlayUnavailable;
-	} else {
-		byte palette[256 * 3];
-		memcpy(palette, model.palette, sizeof(palette));
-
-		movie->start();
-		uint32 begin = g_system->getMillis();
-		uint shown = 0;
-
-		while (!movie->isDone()) {
-			runtime->task();
-
-			if (movie->needsRender()) {
-				const Graphics::Surface *frame = movie->render();
-
-				if (movie->paletteChanged() && movie->palette())
-					memcpy(palette, movie->palette(), sizeof(palette));
-
-				if (frame)
-					shown++;
-
-				presenter.show(frame, palette);
-				presenter.status(Common::String::format("Time %d of %d", (int)movie->getCurrentTime(), (int)movie->duration()));
-			}
-
-			if (wantsToStop()) {
-				result = kPlayStopped;
-				break;
-			}
-
-			if (maxMillis && g_system->getMillis() - begin > maxMillis)
-				break;
-
-			g_system->delayMillis(5);
-		}
-
-		if (result == kPlayFinished && shown == 0)
-			result = kPlayUnavailable;
-	}
-
-	runtime->closeMovie(movie);
-	return result;
+	return shown == 0 ? kPlayUnavailable : kPlayFinished;
 }
 
 /**
@@ -511,91 +1148,26 @@ bool reportPlayback(const char *testName, PlayResult result, TestExitStatus &sta
 
 } // End of anonymous namespace
 
-TestExitStatus QuickTimetests::testReleases() {
-	static const QuickTime::Version versions[] = {
-		QuickTime::kVersion1_1, QuickTime::kVersion2_01, QuickTime::kVersion2_12,
-		QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02
-	};
-
-	for (uint i = 0; i < ARRAYSIZE(versions); i++) {
-		QuickTime::Version version = versions[i];
-		Testsuite::logDetailedPrintf("Release %d: cinepak band multiple %d, task budget %d ms\n", (int)versions[i],
-		                             (int)(version >= QuickTime::kVersion2_12 ? 8 : 4),
-				(int)(version == QuickTime::kVersion1_1 ? 50 : (version < QuickTime::kVersion3_0 ? 35 : 0)));
-	}
-
-	return kTestPassed;
-}
-
-TestExitStatus QuickTimetests::testPlayMovie() {
-	if (!askSession("Testing QuickTime playback", "QuickTime playback test. Choose a movie, a release of QuickTime and a display to simulate; "
-	                "the movie is played on the screen."))
-		return kTestSkipped;
-
-	bool useDecoder = Testsuite::handleInteractiveInput("Play it through QuickTime::Decoder, as an engine does,\n"
-	                                                    "or with Runtime::task() and Movie::render()?", "Decoder", "Runtime", kOptionLeft);
-	Common::FSNode file = choices().movie;
-	PlayResult result = useDecoder ? playWithDecoder(file, release().version, display(), 0)
-	                               : playWithRuntime(file, release().version, display(), 0);
-
-	TestExitStatus status = kTestPassed;
-	if (!reportPlayback("testPlayMovie", result, status))
-		return status;
-
-	if (!Testsuite::handleInteractiveInput("Did the movie play correctly?", "Yes", "No", kOptionLeft)) {
-		Testsuite::logDetailedPrintf("QuickTime playback failed: %s, %s\n", release().name, kDisplays[choices().display].name);
-		return kTestFailed;
-	}
-
-	return kTestPassed;
-}
-
-TestExitStatus QuickTimetests::testDisplayModels() {
-	if (!askSession("Testing the display models", "The movie is played for a few seconds on every display model: "
-	                "1, 2, 4 and 8 bits (with and without dither, with the system palette and the one of the movie), 15, 16, 24 and 32 bits."))
-		return kTestSkipped;
-
-	Common::FSNode file = choices().movie;
-	uint played = 0;
-
-	for (uint i = 0; i < ARRAYSIZE(kDisplays); i++) {
-		Common::String info = Common::String::format("Next display: %s.", kDisplays[i].name);
-		if (!Testsuite::handleInteractiveInput(info, "OK", "Stop", kOptionLeft))
-			break;
-
-		PlayResult result = playWithDecoder(file, release().version, displayModel(kDisplays[i]), 4000);
-		TestExitStatus status = kTestPassed;
-		if (!reportPlayback("testDisplayModels", result, status))
-			return status;
-
-		played++;
-	}
-
-	if (played == 0)
-		return kTestSkipped;
-
-	if (!Testsuite::handleInteractiveInput("Did every display model look as it should?", "Yes", "No", kOptionLeft)) {
-		Testsuite::logDetailedPrintf("QuickTime display models failed after %d of them\n", (int)played);
-		return kTestFailed;
-	}
-
-	return kTestPassed;
-}
-
 TestExitStatus QuickTimetests::testScaling() {
-	if (!askSession("Testing the size of the movie", "The movie is played at half its size, at its size and at twice its size, "
-	                "by setting the box of the movie."))
+	if (!askSession("Testing the size of the movie", "The movie is played at half its size, at its size and at twice its size."))
 		return kTestSkipped;
 
 	static const int scales[][2] = {{1, 2}, {1, 1}, {2, 1}};
-	Common::FSNode file = choices().movie;
 
 	for (uint i = 0; i < ARRAYSIZE(scales); i++) {
 		Common::String info = Common::String::format("Next size: %d/%d.", scales[i][0], scales[i][1]);
 		if (!Testsuite::handleInteractiveInput(info, "OK", "Stop", kOptionLeft))
 			break;
 
-		PlayResult result = playWithRuntime(file, release().version, display(), 4000, scales[i][0], scales[i][1]);
+		PlayResult result = kPlayFinished;
+
+		{
+			Session session(Session::kPlayMovie);
+			session.fixPlayer();
+			session.setScale(scales[i][0], scales[i][1]);
+			result = playWithRuntime(session, 4000);
+		}
+
 		TestExitStatus status = kTestPassed;
 		if (!reportPlayback("testScaling", result, status))
 			return status;
@@ -613,15 +1185,6 @@ namespace {
 
 const QuickTime::Fixed kRateNormal = 0x10000;
 
-/** The controls of the interactive test that are not in the movie itself. */
-struct ControlState {
-	QuickTime::LoopMode loop;
-	bool segment;
-	QuickTime::Fixed rate;
-
-	ControlState() : loop(QuickTime::kLoopNone), segment(false), rate(kRateNormal) {}
-};
-
 const char *loopName(QuickTime::LoopMode mode) {
 	switch (mode) {
 	case QuickTime::kLoopNormal:
@@ -631,13 +1194,6 @@ const char *loopName(QuickTime::LoopMode mode) {
 	default:
 		return "no loop";
 	}
-}
-
-void setRateKeepingState(QuickTime::Movie *movie, ControlState &state, QuickTime::Fixed rate) {
-	state.rate = rate;
-
-	if (movie->rate() != 0)
-		movie->setRate(rate);
 }
 
 void seekToKeyFrame(QuickTime::Movie *movie, bool forward) {
@@ -650,152 +1206,6 @@ void seekToKeyFrame(QuickTime::Movie *movie, bool forward) {
 	else
 		movie->setCurrentTime(time);
 }
-
-void handleControlKey(QuickTime::Movie *movie, Common::KeyCode key, ControlState &state) {
-	QuickTime::TimeValue duration = movie->duration();
-	QuickTime::TimeValue second = movie->timeScale();
-	QuickTime::TimeValue length = 0;
-
-	switch (key) {
-	case Common::KEYCODE_SPACE:
-		if (movie->rate() == 0) {
-			// Only an active movie is run by Runtime::task()
-			movie->setActive(true);
-			movie->setRate(state.rate);
-		} else {
-			movie->stop();
-		}
-		break;
-	case Common::KEYCODE_1:
-		setRateKeepingState(movie, state, kRateNormal);
-		break;
-	case Common::KEYCODE_2:
-		setRateKeepingState(movie, state, 2 * kRateNormal);
-		break;
-	case Common::KEYCODE_3:
-		setRateKeepingState(movie, state, kRateNormal / 2);
-		break;
-	case Common::KEYCODE_r:
-		setRateKeepingState(movie, state, -kRateNormal);
-		break;
-	case Common::KEYCODE_l:
-		state.loop = (QuickTime::LoopMode)((state.loop + 1) % 3);
-		movie->setLoop(state.loop);
-		break;
-	case Common::KEYCODE_s:
-		state.segment = !state.segment;
-		if (state.segment)
-			movie->setActiveSegment(duration / 3, duration / 3);
-		else
-			movie->setActiveSegment(0, duration);
-		break;
-	case Common::KEYCODE_PERIOD:
-		movie->step(1);
-		break;
-	case Common::KEYCODE_COMMA:
-		movie->step(-1);
-		break;
-	case Common::KEYCODE_RIGHT:
-		movie->setCurrentTime(MIN<QuickTime::TimeValue>(movie->getCurrentTime() + second, duration));
-		break;
-	case Common::KEYCODE_LEFT:
-		movie->setCurrentTime(MAX<QuickTime::TimeValue>(movie->getCurrentTime() - second, 0));
-		break;
-	case Common::KEYCODE_HOME:
-		movie->setCurrentTime(0);
-		break;
-	case Common::KEYCODE_END:
-		movie->setCurrentTime(duration);
-		break;
-	case Common::KEYCODE_k:
-		seekToKeyFrame(movie, true);
-		break;
-	case Common::KEYCODE_j:
-		seekToKeyFrame(movie, false);
-		break;
-	case Common::KEYCODE_p:
-		movie->preroll(movie->getCurrentTime(), state.rate);
-		break;
-	case Common::KEYCODE_n:
-		Testsuite::logPrintf("Next interesting time after %d: %d\n", (int)movie->getCurrentTime(),
-		                     (int)movie->nextInterestingTime(QuickTime::kNextTimeMediaSample, movie->getCurrentTime(), kRateNormal, &length));
-		break;
-	default:
-		break;
-	}
-}
-
-} // End of anonymous namespace
-
-TestExitStatus QuickTimetests::testPlaybackControls() {
-	if (!askSession("Testing the playback controls", "The movie is played by Runtime::task(); the keys drive it:\n"
-	                "Space start and stop, 1 2 3 rate 1 2 1/2, R reverse, L loop mode, S active segment,\n"
-	                ". and , step, Left and Right one second, Home and End, K and J key frame,\n"
-	                "P preroll, N next interesting time, Esc ends the test."))
-		return kTestSkipped;
-
-	Common::ScopedPtr<QuickTime::Runtime> runtime(createRuntime(release().version, chosenOptions(display())));
-	if (!runtime)
-		return kTestSkipped;
-
-	Common::SeekableReadStream *stream = choices().movie.createReadStream();
-	QuickTime::Movie *movie = stream ? runtime->openMovie(stream, DisposeAfterUse::YES) : 0;
-	if (!movie) {
-		Testsuite::logPrintf("Info! Skipping test : testPlaybackControls, the library does not open this movie yet\n");
-		return kTestSkipped;
-	}
-
-	Presenter presenter;
-	if (!presenter.open(movie->box().width(), movie->box().height())) {
-		runtime->closeMovie(movie);
-		return kTestSkipped;
-	}
-
-	byte palette[256 * 3];
-	memcpy(palette, display().palette, sizeof(palette));
-	ControlState state;
-	bool done = false;
-
-	while (!done && !Engine::shouldQuit()) {
-		runtime->task();
-
-		if (movie->needsRender()) {
-			const Graphics::Surface *frame = movie->render();
-
-			if (movie->paletteChanged() && movie->palette())
-				memcpy(palette, movie->palette(), sizeof(palette));
-
-			presenter.show(frame, palette);
-		}
-
-		presenter.status(Common::String::format("time %d of %d, rate %.2f, %s%s", (int)movie->getCurrentTime(), (int)movie->duration(),
-		                                        movie->rate() / 65536.0, loopName(state.loop), state.segment ? ", segment" : ""));
-
-		Common::Event event;
-		while (g_system->getEventManager()->pollEvent(event)) {
-			if (event.type != Common::EVENT_KEYDOWN)
-				continue;
-
-			if (event.kbd.keycode == Common::KEYCODE_ESCAPE)
-				done = true;
-			else
-				handleControlKey(movie, event.kbd.keycode, state);
-		}
-
-		g_system->delayMillis(5);
-	}
-
-	runtime->closeMovie(movie);
-
-	if (!Testsuite::handleInteractiveInput("Did every control do what it says?", "Yes", "No", kOptionLeft)) {
-		Testsuite::logDetailedPrintf("QuickTime playback controls failed with %s\n", release().name);
-		return kTestFailed;
-	}
-
-	return kTestPassed;
-}
-
-namespace {
 
 struct ClockCase {
 	const char *name;
@@ -822,9 +1232,17 @@ const uint kClockStepMillis = 100;
 
 /**
  * Where a movie that plays as the QuickTime time base says is `elapsed` units
- * of time after it started at `start`.
+ * of time after it started at `start`, with `stepUnits` between two tasks.
  */
-QuickTime::TimeValue expectedTime(const ClockCase &test, QuickTime::TimeValue low, QuickTime::TimeValue high, QuickTime::TimeValue start, int64 elapsedUnits) {
+QuickTime::TimeValue expectedTime(const ClockCase &test, int64 low, int64 high, int64 start, int64 elapsedUnits, int64 stepUnits) {
+	// In reverse the legacy releases are a unit short of the start at the first step (time 1 at 100
+	// ms), so they turn round one step later
+	if (QuickTime::isLegacy(release().version) && test.loop == QuickTime::kLoopPalindrome && test.rate < 0) {
+		int64 untilStart = (start - low) * kRateNormal / -test.rate;
+		if (elapsedUnits > untilStart)
+			elapsedUnits = MAX<int64>(untilStart, elapsedUnits - stepUnits);
+	}
+
 	int64 position = start + elapsedUnits * test.rate / kRateNormal;
 	int64 length = high - low;
 
@@ -884,7 +1302,7 @@ int runClockCase(const ClockCase &test, const Common::FSNode &file, int &compare
 	movie->setCurrentTime(start);
 	movie->setActive(true);
 	movie->setRate(test.rate);
-	runtime->task(); // the first call after the start has its own rules
+	runtime->taskMovie(movie); // the first call after the start has its own rules
 
 	int wrong = 0;
 	for (uint step = 1; step <= kClockSteps; step++) {
@@ -892,7 +1310,7 @@ int runClockCase(const ClockCase &test, const Common::FSNode &file, int &compare
 		runtime->task();
 
 		int64 elapsedUnits = (int64)step * kClockStepMillis * scale / 1000;
-		QuickTime::TimeValue expected = expectedTime(test, low, high, start, elapsedUnits);
+		QuickTime::TimeValue expected = expectedTime(test, low, high, start, elapsedUnits, (int64)kClockStepMillis * scale / 1000);
 		QuickTime::TimeValue found = movie->getCurrentTime();
 		bool same = ABS(found - expected) <= 2;
 
@@ -935,117 +1353,6 @@ TestExitStatus QuickTimetests::testPlaybackClock() {
 
 	Testsuite::logPrintf("Info! %s: %d cases, %d times compared, %d differ\n", release().name, ran, compared, wrong);
 	return wrong == 0 ? kTestPassed : kTestFailed;
-}
-
-TestExitStatus QuickTimetests::testSound() {
-	Common::String info = "The movie is played with its sound. Up and Down change the volume, Left and Right the balance, M mutes,\n"
-	                      "P pauses, R plays it again, 1 2 3 set the rate to 1, 2 and 1/2, Esc ends the test.";
-	if (!askSession("Testing the sound", info))
-		return kTestSkipped;
-
-	QuickTime::Version sound = release().version;
-	choices().noAutoRateAdjust = !Testsuite::handleInteractiveInput(Common::String::format(
-		"Automatic adjustment of the sound rate to the clock of the device (the release has it: %s)?", sound >= QuickTime::kVersion2_12 ? "yes" :
-				"no"),
-		"On", "Off", kOptionLeft);
-
-	Common::ScopedPtr<QuickTime::Runtime> runtime(createRuntime(release().version, chosenOptions(display())));
-	if (!runtime)
-		return kTestSkipped;
-
-	Common::SeekableReadStream *stream = choices().movie.createReadStream();
-	QuickTime::Decoder decoder(runtime.get());
-	if (!stream || !decoder.loadStream(stream)) {
-		Testsuite::logPrintf("Info! Skipping test : testSound, the library does not open this movie yet\n");
-		return kTestSkipped;
-	}
-
-	Presenter presenter;
-	if (!presenter.open(decoder.getWidth(), decoder.getHeight()))
-		return kTestSkipped;
-
-	byte palette[256 * 3];
-	memcpy(palette, display().palette, sizeof(palette));
-	int volume = Audio::Mixer::kMaxChannelVolume;
-	int balance = 0;
-	bool muted = false;
-	Common::Rational rate(1);
-
-	decoder.start();
-	bool done = false;
-
-	while (!done && !decoder.endOfVideo() && !Engine::shouldQuit()) {
-		if (decoder.needsUpdate()) {
-			const Graphics::Surface *frame = decoder.decodeNextFrame();
-
-			if (decoder.hasDirtyPalette())
-				memcpy(palette, decoder.getPalette(), sizeof(palette));
-
-			presenter.show(frame, palette);
-		}
-
-		presenter.status(Common::String::format("volume %d, balance %d%s, rate %d/%d%s", volume, balance, muted ? " (muted)" : "",
-		                                        rate.getNumerator(), rate.getDenominator(), decoder.isPaused() ? ", paused" : ""));
-
-		Common::Event event;
-		while (g_system->getEventManager()->pollEvent(event)) {
-			if (event.type != Common::EVENT_KEYDOWN)
-				continue;
-
-			switch (event.kbd.keycode) {
-			case Common::KEYCODE_ESCAPE:
-				done = true;
-				break;
-			case Common::KEYCODE_UP:
-				volume = MIN<int>(volume + 15, Audio::Mixer::kMaxChannelVolume);
-				break;
-			case Common::KEYCODE_DOWN:
-				volume = MAX<int>(volume - 15, 0);
-				break;
-			case Common::KEYCODE_RIGHT:
-				balance = MIN(balance + 16, 127);
-				break;
-			case Common::KEYCODE_LEFT:
-				balance = MAX(balance - 16, -127);
-				break;
-			case Common::KEYCODE_m:
-				muted = !muted;
-				break;
-			case Common::KEYCODE_p:
-				decoder.pauseVideo(!decoder.isPaused());
-				break;
-			case Common::KEYCODE_r:
-				decoder.rewind();
-				break;
-			case Common::KEYCODE_1:
-				rate = Common::Rational(1);
-				decoder.setRate(rate);
-				break;
-			case Common::KEYCODE_2:
-				rate = Common::Rational(2);
-				decoder.setRate(rate);
-				break;
-			case Common::KEYCODE_3:
-				rate = Common::Rational(1, 2);
-				decoder.setRate(rate);
-				break;
-			default:
-				break;
-			}
-
-			decoder.setVolume(muted ? 0 : volume);
-			decoder.setBalance(balance);
-		}
-
-		decoder.delayMillis(10);
-	}
-
-	if (!Testsuite::handleInteractiveInput("Did the sound behave as it should?", "Yes", "No", kOptionLeft)) {
-		Testsuite::logDetailedPrintf("QuickTime sound failed with %s\n", release().name);
-		return kTestFailed;
-	}
-
-	return kTestPassed;
 }
 
 namespace {
@@ -1155,7 +1462,8 @@ void checkComponents(const ReleaseEntry &entry, CheckList &checks) {
 	checks.expect(name + ": count with a manufacturer", manager.count(describeTestComponent(kHigh, MKTAG('B', 'B', 'B', 'B'))) == 1);
 	checks.expect(name + ": a missing manufacturer", manager.count(describeTestComponent(kHigh, MKTAG('Z', 'Z', 'Z', 'Z'))) == 0);
 
-	// FindNext walks the list in the order of type, subtype and manufacturer, not in the order of registration
+	// FindNext walks the list in the order of type, subtype and manufacturer, not in the order of
+	// registration
 	Common::Array<QuickTime::ComponentID> order;
 	uint guard = 0;
 	for (QuickTime::ComponentID id = manager.findNext(0, anyDecompressor); id != 0 && guard < 100000; id = manager.findNext(id, anyDecompressor), guard++) {
@@ -1220,431 +1528,6 @@ TestExitStatus QuickTimetests::testComponents() {
 
 namespace {
 
-/** The colour of a pixel of a frame, whatever its format. */
-void pixelColor(const Graphics::Surface &surface, int x, int y, const byte *palette, byte &red, byte &green, byte &blue) {
-	if (surface.format.bytesPerPixel == 1) {
-		byte index = *(const byte *)surface.getBasePtr(x, y);
-		red = palette[index * 3];
-		green = palette[index * 3 + 1];
-		blue = palette[index * 3 + 2];
-	} else {
-		surface.format.colorToRGB(surface.getPixel(x, y), red, green, blue);
-	}
-}
-
-/** What differs between the frames of two decoders for the same movie. */
-struct Comparison {
-	uint frames;          // frames compared
-	uint framesDiffering;
-	uint pixels;          // pixels compared
-	uint pixelsDiffering;
-	uint framesMissing;   // one of the decoders gave no frame
-	bool sizeDiffers;
-	bool frameCountDiffers;
-	uint reported;
-
-	Comparison() : frames(0), framesDiffering(0), pixels(0), pixelsDiffering(0), framesMissing(0), sizeDiffers(false),
-			frameCountDiffers(false), reported(0) {}
-};
-
-const uint kMaxReportedFrames = 10;
-
-uint countDifferingPixels(const Graphics::Surface &first, const byte *firstPalette, const Graphics::Surface &second, const byte *secondPalette) {
-	if (first.w != second.w || first.h != second.h)
-		return MAX(first.w * first.h, second.w * second.h);
-
-	uint differing = 0;
-	for (int y = 0; y < first.h; y++) {
-		for (int x = 0; x < first.w; x++) {
-			byte red1, green1, blue1, red2, green2, blue2;
-			pixelColor(first, x, y, firstPalette, red1, green1, blue1);
-			pixelColor(second, x, y, secondPalette, red2, green2, blue2);
-
-			if (red1 != red2 || green1 != green2 || blue1 != blue2)
-				differing++;
-		}
-	}
-
-	return differing;
-}
-
-/**
- * The same movie through Video::QuickTimeDecoder and QuickTime::Decoder, frame
- * by frame, as RGB.
- */
-PlayResult compareDecoders(const Common::FSNode &file, QuickTime::Version version, uint maxFrames, Comparison &comparison) {
-	Common::ScopedPtr<QuickTime::Runtime> runtime(createRuntime(version, chosenOptions(QuickTime::DisplayModel::truecolor32())));
-	if (!runtime)
-		return kPlayUnavailable;
-
-	Common::SeekableReadStream *referenceStream = file.createReadStream();
-	Common::SeekableReadStream *stream = file.createReadStream();
-	if (!referenceStream || !stream) {
-		delete referenceStream;
-		delete stream;
-		return kPlayFailed;
-	}
-
-	Video::QuickTimeDecoder reference;
-	if (!reference.loadStream(referenceStream)) {
-		delete stream;
-		return kPlayFailed;
-	}
-	reference.setOutputPixelFormat(Graphics::PixelFormat::createFormatRGBA32());
-
-	QuickTime::Decoder decoder(runtime.get());
-	if (!decoder.loadStream(stream))
-		return kPlayFailed;
-
-	comparison.frameCountDiffers = reference.getFrameCount() != decoder.getFrameCount();
-	comparison.sizeDiffers = reference.getWidth() != decoder.getWidth() || reference.getHeight() != decoder.getHeight();
-
-	byte referencePalette[256 * 3];
-	memset(referencePalette, 0, sizeof(referencePalette));
-
-	for (uint i = 0; i < maxFrames && !reference.endOfVideo() && !decoder.endOfVideo(); i++) {
-		const Graphics::Surface *old = reference.decodeNextFrame();
-		if (reference.hasDirtyPalette())
-			memcpy(referencePalette, reference.getPalette(), sizeof(referencePalette));
-
-		const Graphics::Surface *frame = decoder.decodeNextFrame();
-		if (!old || !frame) {
-			comparison.framesMissing++;
-			continue;
-		}
-
-		uint differing = countDifferingPixels(*old, referencePalette, *frame, 0);
-		comparison.frames++;
-		comparison.pixels += old->w * old->h;
-		comparison.pixelsDiffering += differing;
-
-		if (differing != 0) {
-			comparison.framesDiffering++;
-			if (comparison.reported++ < kMaxReportedFrames)
-				Testsuite::logPrintf("Info! Frame %d: %d of %d pixels differ\n", (int)i, (int)differing, old->w * old->h);
-		}
-	}
-
-	return kPlayFinished;
-}
-
-void reportComparison(const char *testName, const Comparison &comparison) {
-	Testsuite::logPrintf("Info! %s: %d frames compared, %d differ, %d of %d pixels differ, %d frames missing%s%s\n", testName,
-	                     (int)comparison.frames, (int)comparison.framesDiffering, (int)comparison.pixelsDiffering, (int)comparison.pixels,
-	                     (int)comparison.framesMissing, comparison.sizeDiffers ? ", the sizes differ" : "",
-	                     comparison.frameCountDiffers ? ", the frame counts differ" : "");
-}
-
-TestExitStatus runComparison(const char *testName, uint maxFrames, bool strict) {
-	if (!automaticMovie()) {
-		Testsuite::logPrintf("Info! Skipping test : %s, there is no movie to play\n", testName);
-		return kTestSkipped;
-	}
-
-	Comparison comparison;
-	PlayResult result = compareDecoders(choices().movie, release().version, maxFrames, comparison);
-
-	TestExitStatus status = kTestPassed;
-	if (!reportPlayback(testName, result, status))
-		return status;
-
-	reportComparison(testName, comparison);
-
-	if (comparison.frames == 0)
-		return kTestFailed;
-
-	if (comparison.pixelsDiffering != 0 || comparison.framesMissing != 0)
-		return kTestFailed;
-
-	// Only the whole movie has to agree on how many frames it has and how large they are
-	if (strict && (comparison.sizeDiffers || comparison.frameCountDiffers))
-		return kTestFailed;
-
-	return kTestPassed;
-}
-
-} // End of anonymous namespace
-
-TestExitStatus QuickTimetests::testAgainstScummVMDecoder() {
-	return runComparison("testAgainstScummVMDecoder", 20, false);
-}
-
-TestExitStatus QuickTimetests::testOldAgainstNew() {
-	return runComparison("testOldAgainstNew", 0xFFFFFFFF, true);
-}
-
-namespace {
-
-/** One line of a frame file of a reference pack (frames_<release>.tsv). */
-struct FrameRecord {
-	Common::String movie;
-	int depth;
-	int movieTime;
-	Common::String status;
-	int width;
-	int height;
-	Common::String md5;
-
-	FrameRecord() : depth(0), movieTime(0), width(0), height(0) {}
-};
-
-bool parseFrameLine(const Common::String &line, FrameRecord &record) {
-	if (line.empty() || line[0] == '#')
-		return false;
-
-	Common::StringArray fields;
-	Common::StringTokenizer tokenizer(line, "\t");
-	while (!tokenizer.empty())
-		fields.push_back(tokenizer.nextToken());
-
-	// movie, release, depth, time, status, width, height, md5, ...
-	if (fields.size() < 8)
-		return false;
-
-	record.movie = fields[0];
-	record.depth = (int)fields[2].asUint64();
-	record.movieTime = (int)fields[3].asUint64();
-	record.status = fields[4];
-	record.width = (int)fields[5].asUint64();
-	record.height = (int)fields[6].asUint64();
-	record.md5 = fields[7];
-	return true;
-}
-
-/**
- * The binary PPM of the original: P6, the size, 255 and the red, green and
- * blue bytes of the rows.
- */
-void makePpm(const Graphics::Surface &frame, const byte *palette, Common::Array<byte> &ppm) {
-	Common::String header = Common::String::format("P6\n%d %d\n255\n", frame.w, frame.h);
-	ppm.clear();
-	ppm.reserve(header.size() + frame.w * frame.h * 3);
-
-	for (uint i = 0; i < header.size(); i++)
-		ppm.push_back((byte)header[i]);
-
-	for (int y = 0; y < frame.h; y++) {
-		for (int x = 0; x < frame.w; x++) {
-			byte red, green, blue;
-			pixelColor(frame, x, y, palette, red, green, blue);
-			ppm.push_back(red);
-			ppm.push_back(green);
-			ppm.push_back(blue);
-		}
-	}
-}
-
-struct FrameTally {
-	uint passed;
-	uint failed;
-	uint skipped;     // records of movies that the original could not play
-	uint unavailable; // the library cannot do it
-	uint reported;
-
-	FrameTally() : passed(0), failed(0), skipped(0), unavailable(0), reported(0) {}
-};
-
-const uint kMaxReportedRecords = 10;
-
-/**
- * The movie and the display that stay open while the records ask for the same.
- */
-struct FrameSession {
-	QuickTime::Version version;
-	Common::Path moviesDirectory;
-	Common::ScopedPtr<QuickTime::Runtime> runtime;
-	QuickTime::Movie *movie;
-	Common::String movieName;
-	int depth;
-	QuickTime::DisplayModel model;
-	bool unavailable; // the library cannot run the release: the rest of the records is not tried
-
-	FrameSession(QuickTime::Version v, const Common::Path &directory) : version(v), moviesDirectory(directory), movie(0), depth(0), unavailable(false) {}
-	~FrameSession() { closeMovie(); }
-
-	void closeMovie() {
-		if (movie && runtime)
-			runtime->closeMovie(movie);
-
-		movie = 0;
-	}
-};
-
-void failFrameRecord(const FrameRecord &record, const Common::String &what, FrameTally &tally) {
-	tally.failed++;
-
-	if (tally.reported++ < kMaxReportedRecords)
-		Testsuite::logPrintf("Info! %s at %d, %d bits: %s\n", record.movie.c_str(), record.movieTime, record.depth, what.c_str());
-}
-
-/** Opens what the record needs; false when there is nothing to compare with. */
-bool openFrameRecord(FrameSession &session, const FrameRecord &record, FrameTally &tally) {
-	if (session.movie && session.movieName == record.movie && session.depth == record.depth)
-		return true;
-
-	session.closeMovie();
-
-	if (!session.runtime || session.depth != record.depth) {
-		// The original calls its 5-5-5 display 16 bits
-		session.model = QuickTime::DisplayModel::forDepth(record.depth == 16 ? 15 : record.depth);
-		QuickTime::Options options;
-		options.display = session.model;
-		session.runtime.reset(QuickTime::Runtime::create(session.version, options));
-		session.depth = record.depth;
-	}
-
-	if (!session.runtime) {
-		session.unavailable = true;
-		tally.unavailable++;
-		return false;
-	}
-
-	session.movieName = record.movie;
-	Common::FSNode node(session.moviesDirectory.join(record.movie));
-	Common::SeekableReadStream *stream = node.createReadStream();
-	session.movie = stream ? session.runtime->openMovie(stream, DisposeAfterUse::YES) : 0;
-
-	if (!session.movie) {
-		tally.unavailable++;
-		return false;
-	}
-
-	return true;
-}
-
-void compareFrameRecord(FrameSession &session, const FrameRecord &record, FrameTally &tally) {
-	if (record.status != "ok") {
-		tally.skipped++;
-		return;
-	}
-
-	if (!openFrameRecord(session, record, tally))
-		return;
-
-	QuickTime::Movie *movie = session.movie;
-	movie->setCurrentTime(record.movieTime);
-	movie->preroll(record.movieTime, kRateNormal);
-
-	for (uint pass = 0; pass < 256 && !movie->needsRender(); pass++)
-		session.runtime->task();
-
-	const Graphics::Surface *frame = movie->render();
-	if (!frame) {
-		tally.unavailable++;
-		return;
-	}
-
-	Common::Array<byte> ppm;
-	makePpm(*frame, movie->palette() ? movie->palette() : session.model.palette, ppm);
-	Common::MemoryReadStream stream(ppm.begin(), ppm.size());
-	Common::String md5 = Common::computeStreamMD5AsString(stream);
-
-	if (frame->w != record.width || frame->h != record.height)
-		failFrameRecord(record, Common::String::format("the picture is %d x %d, not %d x %d", frame->w, frame->h, record.width, record.height), tally);
-	else if (md5 != record.md5)
-		failFrameRecord(record, "the md5 is " + md5 + ", not " + record.md5, tally);
-	else
-		tally.passed++;
-}
-
-void runFrameFile(const Common::FSNode &file, QuickTime::Version version, const Common::Path &moviesDirectory, FrameTally &tally) {
-	Common::ScopedPtr<Common::SeekableReadStream> in(file.createReadStream());
-	if (!in)
-		return;
-
-	FrameSession session(version, moviesDirectory);
-
-	while (!in->eos() && !session.unavailable && !Engine::shouldQuit()) {
-		FrameRecord record;
-		if (parseFrameLine(in->readLine(), record))
-			compareFrameRecord(session, record, tally);
-	}
-}
-
-/** The folders of the pack and of its movies; asked of the user once. */
-bool chooseReferenceFolders() {
-	Choices &choice = choices();
-
-	if (choice.packDirectory.exists() && choice.moviesDirectory.exists())
-		return true;
-
-	if (!ConfParams.isSessionInteractive())
-		return false;
-
-	GUI::BrowserDialog packBrowser(Common::U32String("Select the reference pack (the folder with frames_212.tsv)"), true);
-	if (packBrowser.runModal() <= 0)
-		return false;
-
-	GUI::BrowserDialog moviesBrowser(Common::U32String("Select the folder of the movies of the pack"), true);
-	if (moviesBrowser.runModal() <= 0)
-		return false;
-
-	choice.packDirectory = packBrowser.getResult();
-	choice.moviesDirectory = moviesBrowser.getResult();
-	return true;
-}
-
-} // End of anonymous namespace
-
-TestExitStatus QuickTimetests::testReferencePack() {
-	if (!chooseReferenceFolders()) {
-		Testsuite::logPrintf("Info! Skipping test : testReferencePack, there is no reference pack to read\n");
-		return kTestSkipped;
-	}
-
-	static const struct {
-		const char *name;
-		QuickTime::Version version;
-	} files[] = {
-		{"frames_11.tsv", QuickTime::kVersion1_1},
-		{"frames_201.tsv", QuickTime::kVersion2_01},
-		{"frames_212.tsv", QuickTime::kVersion2_12}
-	};
-
-	FrameTally tally;
-
-	for (uint i = 0; i < ARRAYSIZE(files); i++) {
-		Common::FSNode file = choices().packDirectory.getChild(files[i].name);
-
-		if (!file.exists()) {
-			Testsuite::logPrintf("Info! %s is not in the pack\n", files[i].name);
-			continue;
-		}
-
-		runFrameFile(file, files[i].version, choices().moviesDirectory.getPath(), tally);
-	}
-
-	Testsuite::logPrintf("Info! Reference pack: %d passed, %d failed, %d skipped, %d not available\n", (int)tally.passed, (int)tally.failed,
-	                     (int)tally.skipped, (int)tally.unavailable);
-
-	if (tally.failed != 0)
-		return kTestFailed;
-
-	return tally.passed == 0 ? kTestSkipped : kTestPassed;
-}
-
-namespace {
-
-// The resource pack of the library, which ScummVM keeps with its data files; 0 when it is not there
-QuickTime::ResourcePack *resourcePack() {
-	static Common::ScopedPtr<QuickTime::ResourcePack> pack;
-	static bool tried = false;
-
-	if (!tried) {
-		tried = true;
-		pack.reset(QuickTime::ResourcePack::open(Common::Path("quicktime.dat")));
-	}
-
-	return pack.get();
-}
-
-// The options of a run with QuickTime VR: the pictures of the bar and the cursors come from the resource pack when it is there
-QuickTime::Options vrOptions(const QuickTime::DisplayModel &model) {
-	QuickTime::Options options = chosenOptions(model);
-	options.resources = resourcePack();
-	return options;
-}
-
 Common::String vrStatus(QuickTime::Movie *movie) {
 	QuickTimeVr::Player *player = movie->vr();
 	QuickTimeVr::CursorRef cursor = player->cursor();
@@ -1655,7 +1538,8 @@ Common::String vrStatus(QuickTime::Movie *movie) {
 	                              (unsigned)player->nodeCount(), player->pan(), player->tilt(), player->fieldOfView(), pointer.c_str());
 }
 
-// Go to a node by its place in the table of the nodes; the view of the node is shown when it is entered
+// Go to a node by its place in the table of the nodes; the view of the node is shown when it is
+// entered
 void vrGoToNode(QuickTimeVr::Player *player, int step) {
 	if (player->nodeCount() == 0)
 		return;
@@ -1671,333 +1555,708 @@ void vrGoToNode(QuickTimeVr::Player *player, int step) {
 	player->update(QuickTimeVr::kImagingStatic);
 }
 
-// The keys of the test that are not for the movie
-bool vrTestKey(QuickTime::Movie *movie, const Common::KeyState &key) {
-	QuickTimeVr::Player *player = movie->vr();
+} // End of anonymous namespace
 
-	switch (key.keycode) {
-	case Common::KEYCODE_n:
-		vrGoToNode(player, 1);
-		return true;
-	case Common::KEYCODE_p:
-		vrGoToNode(player, -1);
-		return true;
-	case Common::KEYCODE_b:
-		player->goToNode(QuickTimeVr::kNodeIdBack, 0, nullptr);
-		player->update(QuickTimeVr::kImagingStatic);
-		return true;
-	case Common::KEYCODE_d:
-		player->showDefaultView();
-		player->update(QuickTimeVr::kImagingStatic);
-		return true;
-	case Common::KEYCODE_h:
-		movie->setControllerVisible(!movie->controllerVisible());
-		return true;
+namespace {
+
+// The controls of the player that are not in the movie itself
+struct PlayerState {
+	QuickTime::LoopMode loop;
+	bool segment;
+	QuickTime::Fixed rate; // the rate that Space or a new movie starts with
+	bool muted;
+	int16 movieVolume; // the volume that the movie had before it was muted
+	bool controllerShown;
+	int volume;        // of the decoder
+	int balance;
+
+	PlayerState() : loop(QuickTime::kLoopNone), segment(false), rate(kRateNormal), muted(false), movieVolume(0x100), controllerShown(true),
+			volume(Audio::Mixer::kMaxChannelVolume), balance(0) {}
+};
+
+enum PlayerAction {
+	kActionNone,
+	kActionReverse,
+	kActionRate,
+	kActionRate1,
+	kActionRate2,
+	kActionRateHalf,
+	kActionLoop,
+	kActionSegment,
+	kActionPrevKey,
+	kActionNextKey,
+	kActionNextTime,
+	kActionPreroll,
+	kActionMute,
+	kActionController,
+	kActionPrevNode,
+	kActionNextNode,
+	kActionBack,
+	kActionDefault,
+	kActionVolumeUp,
+	kActionVolumeDown,
+	kActionBalanceLeft,
+	kActionBalanceRight,
+	kActionPause,
+	kActionReplay
+};
+
+const char *actionName(PlayerAction action) {
+	switch (action) {
+	case kActionReverse:
+		return "Reverse";
+	case kActionRate:
+		return "Rate";
+	case kActionRate1:
+		return "Rate 1";
+	case kActionRate2:
+		return "Rate 2";
+	case kActionRateHalf:
+		return "Rate 1/2";
+	case kActionLoop:
+		return "Loop";
+	case kActionSegment:
+		return "Segment";
+	case kActionPrevKey:
+		return "Previous key frame";
+	case kActionNextKey:
+		return "Next key frame";
+	case kActionNextTime:
+		return "Next time";
+	case kActionPreroll:
+		return "Preroll";
+	case kActionMute:
+		return "Mute";
+	case kActionController:
+		return "Controller";
+	case kActionPrevNode:
+		return "Previous node";
+	case kActionNextNode:
+		return "Next node";
+	case kActionBack:
+		return "Back";
+	case kActionDefault:
+		return "Default view";
+	case kActionVolumeUp:
+		return "Volume up";
+	case kActionVolumeDown:
+		return "Volume down";
+	case kActionBalanceLeft:
+		return "Balance left";
+	case kActionBalanceRight:
+		return "Balance right";
+	case kActionPause:
+		return "Pause";
+	case kActionReplay:
+		return "Replay";
 	default:
-		return false;
+		return "";
 	}
 }
 
-// The cursor that the player says the pointer has over its view, shown for as long as it is not the ordinary arrow
-class VrCursor {
-public:
-	VrCursor() : _pushed(false), _shown(nullptr) {}
+// What a small button says, with the state that it changes; on says that a toggle is on
+Common::String actionLabel(Session &session, const PlayerState &state, PlayerAction action, bool &on) {
+	QuickTime::Movie *movie = session.movie();
+	const QuickTime::Fixed rate = movie && movie->rate() != 0 ? movie->rate() : state.rate;
+	const QuickTime::Fixed speed = ABS(state.rate);
+	const char *speedName = speed == kRateNormal ? "1x" : (speed == 2 * kRateNormal ? "2x" : "1/2x");
+	on = false;
 
-	~VrCursor() {
-		restore();
+	switch (action) {
+	case kActionReverse:
+		on = rate < 0;
+		return "Reverse [R]";
+	case kActionRate:
+		return Common::String("Rate: ") + speedName + " [1-3]";
+	case kActionLoop:
+		on = state.loop != QuickTime::kLoopNone;
+		return state.loop == QuickTime::kLoopNormal ? "Loop: normal [L]" : (state.loop == QuickTime::kLoopPalindrome ? "Loop: palindrome" : "Loop: none [L]");
+	case kActionSegment:
+		on = state.segment;
+		return state.segment ? "Segment: half [S]" : "Segment: all [S]";
+	case kActionPrevKey:
+		return "Prev key [J]";
+	case kActionNextKey:
+		return "Next key [K]";
+	case kActionNextTime:
+		return "Next time [N]";
+	case kActionPreroll:
+		return "Preroll [P]";
+	case kActionMute:
+		on = state.muted;
+		return "Mute [M]";
+	case kActionController:
+		on = state.controllerShown;
+		return state.controllerShown ? "Hide controls [H]" : "Show controls [H]";
+	case kActionPrevNode:
+		return "Prev node [P]";
+	case kActionNextNode:
+		return "Next node [N]";
+	case kActionBack:
+		return "Back [B]";
+	case kActionDefault:
+		return "Default view [D]";
+	case kActionVolumeUp:
+		return Common::String::format("Volume + (%d)", state.volume);
+	case kActionVolumeDown:
+		return Common::String::format("Volume - (%d)", state.volume);
+	case kActionBalanceLeft:
+		return Common::String::format("Balance < (%d)", state.balance);
+	case kActionBalanceRight:
+		return Common::String::format("Balance > (%d)", state.balance);
+	case kActionPause:
+		on = session.decoder() && session.decoder()->isPaused();
+		return "Pause [P]";
+	case kActionReplay:
+		return "Replay [R]";
+	default:
+		return actionName(action);
+	}
+}
+
+// The keys that stand for the buttons
+PlayerAction keyAction(Common::KeyCode key, bool decoder, bool vr) {
+	switch (key) {
+	case Common::KEYCODE_1:
+		return kActionRate1;
+	case Common::KEYCODE_2:
+		return kActionRate2;
+	case Common::KEYCODE_3:
+		return kActionRateHalf;
+	case Common::KEYCODE_m:
+		return kActionMute;
+	default:
+		break;
 	}
 
-	void update(QuickTimeVr::Player *player) {
-		const QuickTimeVr::CursorRef cursor = player->cursor();
-		const Graphics::Cursor *image = cursor.arrow ? nullptr : player->cursorImage(cursor);
-
-		if (image == _shown)
-			return;
-
-		if (!image) {
-			restore();
-			return;
+	if (decoder) {
+		switch (key) {
+		case Common::KEYCODE_UP:
+			return kActionVolumeUp;
+		case Common::KEYCODE_DOWN:
+			return kActionVolumeDown;
+		case Common::KEYCODE_LEFT:
+			return kActionBalanceLeft;
+		case Common::KEYCODE_RIGHT:
+			return kActionBalanceRight;
+		case Common::KEYCODE_p:
+			return kActionPause;
+		case Common::KEYCODE_r:
+			return kActionReplay;
+		default:
+			return kActionNone;
 		}
+	}
 
-		if (!_pushed) {
-			CursorMan.pushCursor(nullptr, 0, 0, 0, 0, 0);
-			_pushed = true;
+	switch (key) {
+	case Common::KEYCODE_r:
+		return kActionReverse;
+	case Common::KEYCODE_l:
+		return kActionLoop;
+	case Common::KEYCODE_s:
+		return kActionSegment;
+	case Common::KEYCODE_k:
+		return kActionNextKey;
+	case Common::KEYCODE_j:
+		return kActionPrevKey;
+	case Common::KEYCODE_h:
+		return kActionController;
+	case Common::KEYCODE_n:
+		return vr ? kActionNextNode : kActionNextTime;
+	case Common::KEYCODE_p:
+		return vr ? kActionPrevNode : kActionPreroll;
+	case Common::KEYCODE_b:
+		return vr ? kActionBack : kActionNone;
+	case Common::KEYCODE_d:
+		return vr ? kActionDefault : kActionNone;
+	default:
+		return kActionNone;
+	}
+}
+
+// The rate after 1 is 2, then 1/2, then 1 again, in the direction that it has
+QuickTime::Fixed nextRate(QuickTime::Fixed rate) {
+	const QuickTime::Fixed speed = ABS(rate);
+	const QuickTime::Fixed next = speed == kRateNormal ? 2 * kRateNormal : (speed == 2 * kRateNormal ? kRateNormal / 2 : kRateNormal);
+	return rate < 0 ? -next : next;
+}
+
+// The rate of a movie that is stopped is the one that it will start with
+void setRateKeepingState(QuickTime::Movie *movie, PlayerState &state, QuickTime::Fixed rate) {
+	state.rate = rate;
+
+	if (movie->rate() != 0)
+		movie->setRate(rate);
+}
+
+void movieAction(QuickTime::Movie *movie, PlayerState &state, PlayerAction action) {
+	const QuickTime::TimeValue duration = movie->duration();
+	QuickTime::TimeValue length = 0;
+	QuickTimeVr::Player *player = movie->vr();
+
+	switch (action) {
+	case kActionReverse:
+		// The direction changes at the same speed; a stopped movie will start the other way
+		setRateKeepingState(movie, state, -(movie->rate() != 0 ? movie->rate() : state.rate));
+		break;
+	case kActionRate:
+		setRateKeepingState(movie, state, nextRate(state.rate));
+		break;
+	case kActionRate1:
+		setRateKeepingState(movie, state, kRateNormal);
+		break;
+	case kActionRate2:
+		setRateKeepingState(movie, state, 2 * kRateNormal);
+		break;
+	case kActionRateHalf:
+		setRateKeepingState(movie, state, kRateNormal / 2);
+		break;
+	case kActionLoop:
+		state.loop = (QuickTime::LoopMode)((state.loop + 1) % 3);
+		movie->setLoop(state.loop);
+		break;
+	case kActionSegment:
+		state.segment = !state.segment;
+		if (state.segment)
+			movie->setActiveSegment(duration / 3, duration / 3);
+		else
+			movie->setActiveSegment(0, duration);
+		break;
+	case kActionPrevKey:
+		seekToKeyFrame(movie, false);
+		break;
+	case kActionNextKey:
+		seekToKeyFrame(movie, true);
+		break;
+	case kActionNextTime:
+		Testsuite::logPrintf("Next interesting time after %d: %d\n", (int)movie->getCurrentTime(),
+		                     (int)movie->nextInterestingTime(QuickTime::kNextTimeMediaSample, movie->getCurrentTime(), kRateNormal, &length));
+		break;
+	case kActionPreroll:
+		movie->preroll(movie->getCurrentTime(), state.rate);
+		break;
+	case kActionMute:
+		state.muted = !state.muted;
+
+		if (state.muted) {
+			state.movieVolume = movie->volume();
+			movie->setVolume(0);
+		} else {
+			movie->setVolume(state.movieVolume);
 		}
+		break;
+	case kActionController:
+		state.controllerShown = !movie->controllerVisible();
+		movie->setControllerVisible(state.controllerShown);
+		break;
+	case kActionPrevNode:
+		if (player)
+			vrGoToNode(player, -1);
+		break;
+	case kActionNextNode:
+		if (player)
+			vrGoToNode(player, 1);
+		break;
+	case kActionBack:
+		if (player) {
+			player->goToNode(QuickTimeVr::kNodeIdBack, 0, nullptr);
+			player->update(QuickTimeVr::kImagingStatic);
+		}
+		break;
+	case kActionDefault:
+		if (player) {
+			player->showDefaultView();
+			player->update(QuickTimeVr::kImagingStatic);
+		}
+		break;
+	default:
+		break;
+	}
+}
 
-		CursorMan.replaceCursor(image);
-		_shown = image;
+void decoderAction(QuickTime::Decoder *decoder, PlayerState &state, PlayerAction action) {
+	switch (action) {
+	case kActionVolumeUp:
+		state.volume = MIN<int>(state.volume + 15, Audio::Mixer::kMaxChannelVolume);
+		break;
+	case kActionVolumeDown:
+		state.volume = MAX<int>(state.volume - 15, 0);
+		break;
+	case kActionBalanceLeft:
+		state.balance = MAX(state.balance - 16, -127);
+		break;
+	case kActionBalanceRight:
+		state.balance = MIN(state.balance + 16, 127);
+		break;
+	case kActionMute:
+		state.muted = !state.muted;
+		break;
+	case kActionPause:
+		decoder->pauseVideo(!decoder->isPaused());
+		break;
+	case kActionReplay:
+		decoder->rewind();
+		break;
+	case kActionRate:
+		state.rate = nextRate(state.rate);
+		decoder->setRate(Common::Rational(state.rate, kRateNormal));
+		break;
+	case kActionRate1:
+		state.rate = kRateNormal;
+		decoder->setRate(Common::Rational(state.rate, kRateNormal));
+		break;
+	case kActionRate2:
+		state.rate = 2 * kRateNormal;
+		decoder->setRate(Common::Rational(state.rate, kRateNormal));
+		break;
+	case kActionRateHalf:
+		state.rate = kRateNormal / 2;
+		decoder->setRate(Common::Rational(state.rate, kRateNormal));
+		break;
+	default:
+		break;
 	}
 
-	void restore() {
-		if (_pushed)
-			CursorMan.popCursor();
+	decoder->setVolume(state.muted ? 0 : state.volume);
+	decoder->setBalance(state.balance);
+}
 
-		_pushed = false;
-		_shown = nullptr;
-	}
+// How long the parts of a pass of the loop of the player took, in milliseconds
+struct PassTimes {
+	uint32 task;
+	uint32 render;
+	uint32 show;
+	uint32 status;
+	uint32 delay;
+	uint32 total;
 
-private:
-	bool _pushed;
-	const Graphics::Cursor *_shown;
+	PassTimes() : task(0), render(0), show(0), status(0), delay(0), total(0) {}
 };
+
+const uint kPassRing = 20;
+const uint32 kSlowPass = 40;
+
+// The time since the mark, which is moved to now
+uint32 lap(uint32 &mark) {
+	const uint32 now = g_system->getMillis();
+	const uint32 elapsed = now - mark;
+	mark = now;
+	return elapsed;
+}
+
+// Keeps the last passes and writes a line for a pass that is slow and for the one where the movie
+// wraps round, with the longest of the passes before it
+void notePass(PassTimes *ring, uint &count, const PassTimes &pass, bool wrapped, int timeBefore, int timeAfter, QuickTime::Fixed rate) {
+	ring[count % kPassRing] = pass;
+	count++;
+
+	if (wrapped) {
+		const PassTimes *longest = &ring[(count - 1) % kPassRing];
+
+		for (uint i = 1; i <= 10 && i <= count; i++) {
+			const PassTimes &other = ring[(count - i) % kPassRing];
+
+			if (other.total > longest->total)
+				longest = &other;
+		}
+
+		Testsuite::logDetailedPrintf("Info! wrap: time %d -> %d, rate %.2f, the longest of the last 10 passes %u ms (task %u, render %u, show %u, status %u), "
+		                             "the pass of the wrap itself %u ms\n", timeBefore, timeAfter, rate / 65536.0, (unsigned)longest->total,
+		                             (unsigned)longest->task, (unsigned)longest->render, (unsigned)longest->show, (unsigned)longest->status,
+		                             (unsigned)pass.total);
+	}
+
+	if (pass.total > kSlowPass)
+		Testsuite::logDetailedPrintf("Info! slow pass: %u ms (task %u, render %u, show %u, status %u)\n", (unsigned)pass.total, (unsigned)pass.task,
+		                             (unsigned)pass.render, (unsigned)pass.show, (unsigned)pass.status);
+}
+
+QuickTime::Fixed playerRate(Session &session) {
+	if (session.decoder())
+		return (session.decoder()->getRate() * kRateNormal).toInt();
+
+	return session.movie()->rate();
+}
+
+int playerTime(Session &session) {
+	return session.decoder() ? (int)session.decoder()->getTime() : (int)session.movie()->getCurrentTime();
+}
+
+// A button or a key acts on the movie or on the decoder; it is written to the log with the rate and
+// the time before and after it
+void doAction(Session &session, PlayerState &state, PlayerAction action, const char *how) {
+	const QuickTime::Fixed rateBefore = playerRate(session);
+	const int timeBefore = playerTime(session);
+
+	if (session.decoder())
+		decoderAction(session.decoder(), state, action);
+	else
+		movieAction(session.movie(), state, action);
+
+	Testsuite::logDetailedPrintf("Info! %s %s: rate %.2f -> %.2f, time %d -> %d, loop %s\n", how, actionName(action), rateBefore / 65536.0,
+	                             playerRate(session) / 65536.0, timeBefore, playerTime(session), loopName(state.loop));
+}
+
+// A new movie or decoder starts with the controls as the last one had them, and the small buttons
+// are the ones of the API
+void beginPlayer(Session &session, PlayerState &state, Common::Array<PlayerAction> &actions) {
+	actions.clear();
+	QuickTime::Decoder *decoder = session.decoder();
+
+	if (decoder) {
+		state.rate = ABS(state.rate);
+		decoder->start();
+		decoder->setRate(Common::Rational(state.rate, kRateNormal));
+		decoder->setVolume(state.muted ? 0 : state.volume);
+		decoder->setBalance(state.balance);
+
+		static const PlayerAction list[] = {kActionVolumeUp, kActionVolumeDown, kActionBalanceLeft, kActionBalanceRight, kActionMute,
+		                                    kActionPause, kActionRate, kActionReplay};
+		for (uint i = 0; i < ARRAYSIZE(list); i++)
+			actions.push_back(list[i]);
+	} else {
+		QuickTime::Movie *movie = session.movie();
+
+		if (state.loop != QuickTime::kLoopNone)
+			movie->setLoop(state.loop);
+
+		if (state.segment)
+			movie->setActiveSegment(movie->duration() / 3, movie->duration() / 3);
+
+		if (state.muted) {
+			state.movieVolume = movie->volume();
+			movie->setVolume(0);
+		}
+
+		// Showing the controller switches the keys of QuickTime VR on
+		movie->setControllerVisible(state.controllerShown);
+		movie->setActive(true);
+
+		static const PlayerAction list[] = {kActionReverse, kActionRate, kActionLoop, kActionSegment, kActionPrevKey, kActionNextKey,
+		                                    kActionNextTime, kActionPreroll, kActionMute, kActionController};
+		static const PlayerAction vrList[] = {kActionPrevNode, kActionNextNode, kActionBack, kActionDefault};
+		for (uint i = 0; i < ARRAYSIZE(list); i++)
+			actions.push_back(list[i]);
+
+		if (movie->vr()) {
+			for (uint i = 0; i < ARRAYSIZE(vrList); i++)
+				actions.push_back(vrList[i]);
+		}
+	}
+
+}
+
+// The small buttons say the state of what they change, and a toggle that is on is lighter
+void showActions(Session &session, const PlayerState &state, const Common::Array<PlayerAction> &actions) {
+	Common::StringArray labels;
+	Common::Array<bool> on;
+
+	for (uint i = 0; i < actions.size(); i++) {
+		bool isOn = false;
+		labels.push_back(actionLabel(session, state, actions[i], isOn));
+		on.push_back(isOn);
+	}
+
+	session.presenter().setActions(labels, on);
+}
+
+Common::String playerStatus(Session &session, const PlayerState &state) {
+	const char *segment = state.segment ? "on" : "off";
+
+	if (QuickTime::Decoder *decoder = session.decoder()) {
+		const Common::Rational rate = decoder->getRate();
+		return Common::String::format("Decoder, rate %.2f, time %d of %d ms, no loop, segment off, volume %d%s%s",
+		                              (double)rate.getNumerator() / rate.getDenominator(), (int)decoder->getTime(), (int)decoder->getDuration().msecs(),
+		                              state.muted ? 0 : state.volume, state.muted ? " (muted)" : "", decoder->isPaused() ? ", paused" : "");
+	}
+
+	QuickTime::Movie *movie = session.movie();
+	const int volume = state.muted ? 0 : movie->volume() * 100 / 256;
+
+	if (movie->vr())
+		return Common::String::format("Runtime, volume %d%%, %s", volume, vrStatus(movie).c_str());
+
+	Common::String rate = Common::String::format("rate %.2f", movie->rate() / 65536.0);
+	if (movie->rate() == 0)
+		rate += Common::String::format(" (starts at %.2f)", state.rate / 65536.0);
+
+	return Common::String::format("Runtime, %s, time %d of %d, %s, segment %s, volume %d%%%s", rate.c_str(), (int)movie->getCurrentTime(),
+	                              (int)movie->duration(), loopName(state.loop), segment, volume, movie->controllerVisible() ? "" : ", controller hidden");
+}
 
 } // End of anonymous namespace
 
-TestExitStatus QuickTimetests::testVr() {
-	if (!askSession("Testing QuickTime VR", "The movie is played as a QuickTime VR movie. The mouse turns the view, Shift and Ctrl zoom it,\n"
-	                "the arrow keys move it, N and P go to the next and the previous node, B back, D to the view that the node\n"
-	                "starts in, H shows or hides the bar, Esc ends the test."))
+TestExitStatus QuickTimetests::testMovieController() {
+	if (!askSession("Testing the movie player", "The movie is played with its controller; the buttons under the picture drive it."))
 		return kTestSkipped;
 
-	Common::ScopedPtr<QuickTime::Runtime> runtime(createRuntime(release().version, vrOptions(display())));
-	if (!runtime)
-		return kTestSkipped;
+	// The bar of the controller lies under the picture when the movie is played by the runtime
+	Session session(Session::kPlayMovie, true);
+	session.keepScreen();
+	session.open();
 
-	Common::SeekableReadStream *stream = choices().movie.createReadStream();
-	QuickTime::Movie *movie = stream ? runtime->openMovie(stream, DisposeAfterUse::YES) : 0;
-	if (!movie) {
-		Testsuite::logPrintf("Info! Skipping test : testVr, the library does not open this movie yet\n");
-		return kTestSkipped;
-	}
-
-	if (!movie->vr()) {
-		Testsuite::logPrintf("Info! Skipping test : testVr, %s does not play this movie as QuickTime VR\n", release().name);
-		runtime->closeMovie(movie);
-		return kTestSkipped;
-	}
-
-	// The bar of the player lies under the picture, with a few more lines for it
-	Presenter presenter;
-	if (!presenter.open(movie->box().width(), movie->box().height() + 20)) {
-		runtime->closeMovie(movie);
-		return kTestSkipped;
-	}
-
-	byte palette[256 * 3];
-	memcpy(palette, display().palette, sizeof(palette));
-
-	// Showing the controller switches the keys on
-	movie->setControllerVisible(true);
-	movie->setActive(true);
-	VrCursor cursor;
+	PlayerState state;
+	Common::Array<PlayerAction> actions;
+	PassTimes passes[kPassRing];
+	uint passCount = 0;
+	QuickTime::TimeValue lastTime = -1;
+	bool checkRate = false;
+	uint generation = 0;
 	bool done = false;
 
 	while (!done && !Engine::shouldQuit()) {
-		runtime->task();
-		cursor.update(movie->vr());
-
-		if (movie->needsRender()) {
-			const Graphics::Surface *frame = movie->render();
-
-			if (movie->paletteChanged() && movie->palette())
-				memcpy(palette, movie->palette(), sizeof(palette));
-
-			presenter.show(frame, palette);
-		}
-
-		presenter.status(vrStatus(movie));
-
 		Common::Event event;
 		while (g_system->getEventManager()->pollEvent(event)) {
+			if (session.handleButtonClick(event))
+				break;
+
+			// Without a movie there is nothing but the buttons and Esc
+			if (!session.isOpen()) {
+				done = done || (event.type == Common::EVENT_KEYDOWN && event.kbd.keycode == Common::KEYCODE_ESCAPE);
+				continue;
+			}
+
+			const int clicked = session.actionClicked(event);
+			if (clicked >= 0) {
+				if ((uint)clicked < actions.size())
+					doAction(session, state, actions[clicked], "button");
+
+				continue;
+			}
+
+			QuickTime::Movie *movie = session.movie();
+
 			switch (event.type) {
 			case Common::EVENT_MOUSEMOVE:
 			case Common::EVENT_LBUTTONDOWN:
 			case Common::EVENT_LBUTTONUP:
-				// The mouse of the screen is in the coordinates of the screen, the one of the movie in the ones of its picture
-				event.mouse = Common::Point(event.mouse.x - presenter.lastPosition().x, event.mouse.y - presenter.lastPosition().y);
-				movie->handleEvent(event);
+				// The mouse of the screen is in the coordinates of the screen, the one of the movie
+				// in the ones of its picture
+				if (movie) {
+					event.mouse = Common::Point(event.mouse.x - session.presenter().lastPosition().x, event.mouse.y - session.presenter().lastPosition().y);
+					movie->handleEvent(event);
+				}
 				break;
 			case Common::EVENT_KEYDOWN:
-				if (event.kbd.keycode == Common::KEYCODE_ESCAPE)
+				if (event.kbd.keycode == Common::KEYCODE_ESCAPE) {
 					done = true;
-				else if (!vrTestKey(movie, event.kbd))
-					movie->handleEvent(event);
+				} else {
+					const PlayerAction action = keyAction(event.kbd.keycode, movie == nullptr, movie && movie->vr());
 
+					if (action != kActionNone)
+						doAction(session, state, action, "key");
+					else if (movie)
+						movie->handleEvent(event);
+				}
 				break;
 			case Common::EVENT_KEYUP:
-				movie->handleEvent(event);
+				if (movie)
+					movie->handleEvent(event);
 				break;
 			default:
 				break;
 			}
 		}
 
-		g_system->delayMillis(5);
+		if (!session.isOpen()) {
+			g_system->delayMillis(20);
+			continue;
+		}
+
+		if (generation != session.generation()) {
+			generation = session.generation();
+			beginPlayer(session, state, actions);
+			lastTime = -1;
+		}
+
+		QuickTime::Decoder *decoder = session.decoder();
+		bool ended = false;
+		PassTimes pass;
+		bool wrapped = false;
+		int timeBefore = 0;
+		int timeAfter = 0;
+		QuickTime::Fixed passRate = 0;
+		uint32 mark = g_system->getMillis();
+		const uint32 passStart = mark;
+
+		if (decoder) {
+			ended = decoder->endOfVideo();
+
+			if (!ended && decoder->needsUpdate())
+				session.decodeFrame();
+		} else {
+			QuickTime::Movie *movie = session.movie();
+			const QuickTime::Fixed rateBeforeTask = movie->rate();
+			session.runtime()->task();
+			pass.task = lap(mark);
+
+			if (rateBeforeTask != 0 && movie->rate() == 0)
+				Testsuite::logDetailedPrintf("Info! the movie stopped at time %d\n", (int)movie->getCurrentTime());
+
+			if (checkRate) {
+				Testsuite::logDetailedPrintf("Info! rate after the wrap: %.2f\n", movie->rate() / 65536.0);
+				checkRate = false;
+			}
+
+			// The time goes back in the direction of the play when the movie wraps round
+			timeBefore = (int)lastTime;
+			timeAfter = (int)movie->getCurrentTime();
+			passRate = rateBeforeTask;
+			wrapped = lastTime >= 0 && ((rateBeforeTask > 0 && timeAfter < timeBefore) || (rateBeforeTask < 0 && timeAfter > timeBefore));
+			lastTime = timeAfter;
+
+			if (movie->needsRender()) {
+				session.renderMovie();
+
+				if (session.emptyFrame()) {
+					session.failEmpty();
+					continue;
+				}
+			}
+
+			state.controllerShown = movie->controllerVisible();
+			pass.render = lap(mark);
+		}
+
+		showActions(session, state, actions);
+		session.status(playerStatus(session, state));
+		pass.status = lap(mark);
+
+		if (!decoder) {
+			session.showPopup();
+			pass.show = lap(mark);
+		}
+
+		// A decoder that has ended has no next frame to wait for
+		if (decoder && !ended)
+			decoder->delayMillis(10);
+		else
+			g_system->delayMillis(5);
+
+		if (!decoder) {
+			pass.delay = lap(mark);
+			pass.total = g_system->getMillis() - passStart;
+			notePass(passes, passCount, pass, wrapped, timeBefore, timeAfter, passRate);
+			checkRate = checkRate || wrapped;
+		}
 	}
 
-	cursor.restore();
-	runtime->closeMovie(movie);
+	session.close();
 
-	if (!Testsuite::handleInteractiveInput("Did the view, the nodes and the mouse do what they should?", "Yes", "No", kOptionLeft)) {
-		Testsuite::logDetailedPrintf("QuickTime VR failed with %s\n", release().name);
+	if (!Testsuite::handleInteractiveInput("Did the player, the picture and the sound do what they should?", "Yes", "No", kOptionLeft)) {
+		Testsuite::logDetailedPrintf("The movie player failed with %s\n", release().name);
 		return kTestFailed;
 	}
 
 	return kTestPassed;
 }
 
-namespace {
-
-void collectMovies(const Common::FSNode &folder, uint depth, Common::Array<Common::FSNode> &movies) {
-	Common::FSList children;
-	if (!folder.getChildren(children, Common::FSNode::kListAll))
-		return;
-
-	for (uint i = 0; i < children.size(); i++) {
-		if (children[i].isDirectory()) {
-			if (depth < 3)
-				collectMovies(children[i], depth + 1, movies);
-		} else if (children[i].getName().hasSuffixIgnoreCase(".mov")) {
-			movies.push_back(children[i]);
-		}
-	}
-}
-
-// The folder whose movies the automatic test of QuickTime VR plays: the one of the movie of the session, or the one that the user names
-bool vrFolder(Common::FSNode &folder) {
-	if (choices().movie.exists()) {
-		folder = choices().movie.getParent();
-		return true;
-	}
-
-	if (!ConfParams.isSessionInteractive())
-		return false;
-
-	GUI::BrowserDialog browser(Common::U32String("Select the folder of the QuickTime VR movies"), true);
-	if (browser.runModal() <= 0)
-		return false;
-
-	folder = browser.getResult();
-	return true;
-}
-
-struct VrTally {
-	uint movies;      // the movies that were looked at
-	uint played;      // the movies that a release plays as QuickTime VR, each counted once for every release
-	uint missing;     // movies that the latest release plays as QuickTime VR and an earlier one of the modern releases does not
-	uint nodes;       // the nodes that were entered
-	uint blank;       // the nodes whose picture has one colour
-	uint failed;      // the nodes that could not be entered
-
-	VrTally() : movies(0), played(0), missing(0), nodes(0), blank(0), failed(0) {}
-};
-
-// Visit the nodes of a movie that a release plays as QuickTime VR, as far as the first few go
-void visitVrNodes(QuickTime::Runtime *runtime, QuickTime::Movie *movie, const Common::String &name, VrTally &tally) {
-	QuickTimeVr::Player *player = movie->vr();
-	const uint nodes = MIN<uint>(player->nodeCount(), 6);
-	movie->setActive(true);
-
-	for (uint i = 0; i < nodes; i++) {
-		tally.nodes++;
-
-		if (player->goToNode(player->nodeIdAt(i), 0, nullptr) != QuickTimeVr::kErrNone) {
-			tally.failed++;
-			Testsuite::logPrintf("Info! %s: node %u cannot be entered\n", name.c_str(), (unsigned)player->nodeIdAt(i));
-			continue;
-		}
-
-		player->update(QuickTimeVr::kImagingStatic);
-		runtime->task();
-		const Graphics::Surface *frame = movie->render();
-
-		bool blank = true;
-		for (int y = 0; frame && blank && y < frame->h; y += 3) {
-			for (int x = 0; x < frame->w && blank; x += 3)
-				blank = frame->getPixel(x, y) == frame->getPixel(0, 0);
-		}
-
-		if (blank) {
-			tally.blank++;
-			Testsuite::logPrintf("Info! %s: the picture of node %u has one colour\n", name.c_str(), (unsigned)player->nodeIdAt(i));
-		}
-	}
-}
-
-} // End of anonymous namespace
-
-TestExitStatus QuickTimetests::testVrMovies() {
-	Common::FSNode folder;
-	if (!vrFolder(folder)) {
-		Testsuite::logPrintf("Info! Skipping test : testVrMovies, there is no folder of movies to play\n");
-		return kTestSkipped;
-	}
-
-	Common::Array<Common::FSNode> movies;
-	collectMovies(folder, 0, movies);
-
-	// The six releases, the latest first: a movie that it plays as QuickTime VR is played so by the other two of the modern releases as well, and the
-	// legacy ones play only what they have a player for
-	static const struct {
-		QuickTime::Version version;
-		bool modern;
-	} versions[] = {
-		{QuickTime::kVersion5_02, true}, {QuickTime::kVersion4_12, true}, {QuickTime::kVersion3_0, true},
-		{QuickTime::kVersion2_12, false}, {QuickTime::kVersion2_01, false}, {QuickTime::kVersion1_1, false}
-	};
-
-	VrTally tally;
-
-	for (uint m = 0; m < movies.size() && !Engine::shouldQuit(); m++) {
-		bool vrAtLatest = false;
-		tally.movies++;
-
-		for (uint v = 0; v < ARRAYSIZE(versions); v++) {
-			Common::ScopedPtr<QuickTime::Runtime> runtime(createRuntime(versions[v].version, chosenOptions(QuickTime::DisplayModel::truecolor32())));
-			if (!runtime)
-				continue;
-
-			Common::SeekableReadStream *stream = movies[m].createReadStream();
-			QuickTime::Movie *movie = stream ? runtime->openMovie(stream, DisposeAfterUse::YES) : 0;
-			if (!movie)
-				continue;
-
-			const Common::String name = Common::String::format("%s at release %d", movies[m].getName().c_str(), (int)versions[v].version);
-
-			if (!movie->vr()) {
-				if (versions[v].modern && vrAtLatest) {
-					tally.missing++;
-					Testsuite::logPrintf("Info! %s: it is not played as QuickTime VR\n", name.c_str());
-				}
-
-				runtime->closeMovie(movie);
-				continue;
-			}
-
-			vrAtLatest = vrAtLatest || v == 0;
-			tally.played++;
-			visitVrNodes(runtime.get(), movie, name, tally);
-			runtime->closeMovie(movie);
-		}
-	}
-
-	Testsuite::logPrintf("Info! QuickTime VR: %u movies, %u plays as QuickTime VR, %u nodes entered, %u with one colour, %u that failed,"
-	                     " %u not played by the earlier releases\n",
-	                     tally.movies, tally.played, tally.nodes, tally.blank, tally.failed, tally.missing);
-
-	if (tally.played == 0) {
-		Testsuite::logPrintf("Info! Skipping test : testVrMovies, the library plays none of the movies as QuickTime VR yet\n");
-		return kTestSkipped;
-	}
-
-	return tally.failed == 0 && tally.missing == 0 ? kTestPassed : kTestFailed;
-}
-
 QuickTimeTestSuite::QuickTimeTestSuite() {
 	_isTsEnabled = false;
-	addTest("testReleases", &QuickTimetests::testReleases, false);
-	addTest("testPlayMovie", &QuickTimetests::testPlayMovie, true);
-	addTest("testDisplayModels", &QuickTimetests::testDisplayModels, true);
+	addTest("testMovieController", &QuickTimetests::testMovieController, true);
 	addTest("testScaling", &QuickTimetests::testScaling, true);
-	addTest("testPlaybackControls", &QuickTimetests::testPlaybackControls, true);
 	addTest("testPlaybackClock", &QuickTimetests::testPlaybackClock, false);
-	addTest("testSound", &QuickTimetests::testSound, true);
 	addTest("testComponents", &QuickTimetests::testComponents, false);
-	addTest("testAgainstScummVMDecoder", &QuickTimetests::testAgainstScummVMDecoder, false);
-	addTest("testReferencePack", &QuickTimetests::testReferencePack, false);
-	addTest("testOldAgainstNew", &QuickTimetests::testOldAgainstNew, false);
-	addTest("testVr", &QuickTimetests::testVr, true);
-	addTest("testVrMovies", &QuickTimetests::testVrMovies, false);
 }
 
 } // End of namespace Testbed

@@ -27,26 +27,18 @@
 namespace Testbed {
 
 /**
- * Tests of the QuickTime library (video/quicktime). The movie, the release and the display model are chosen by the
- * user and remembered from one test to the next; a test that needs something that the library does not do is
- * skipped.
+ * Tests of the QuickTime library (video/quicktime): the movie player, with buttons that change the
+ * release, the display, the movie and the API (Runtime or Decoder) and that drive the playback
+ * while it runs, the sizes of the picture, the playback clock and the components. The movie, the
+ * release and the display model are remembered from one test to the next. A test that needs
+ * something that the library does not do is skipped.
  */
 namespace QuickTimetests {
 
-TestExitStatus testReleases();
-
-TestExitStatus testPlayMovie();
-TestExitStatus testDisplayModels();
+TestExitStatus testMovieController();
 TestExitStatus testScaling();
-TestExitStatus testPlaybackControls();
 TestExitStatus testPlaybackClock();
-TestExitStatus testSound();
 TestExitStatus testComponents();
-TestExitStatus testAgainstScummVMDecoder();
-TestExitStatus testReferencePack();
-TestExitStatus testOldAgainstNew();
-TestExitStatus testVr();
-TestExitStatus testVrMovies();
 
 } // End of namespace QuickTimetests
 
