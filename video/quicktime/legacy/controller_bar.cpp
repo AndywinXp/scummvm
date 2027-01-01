@@ -72,6 +72,7 @@ enum BitmapId {
 const int kIconThumb = 500;
 const int kIconThumbHeld = 501;
 const int kIconThumbInactive = 502;
+const int kIconBadge = 506;
 
 // The module of the original that holds the pictures of a release
 const char *moduleOf(Version version) {
@@ -519,6 +520,16 @@ TimeValue ControllerBar::positionToTime(int trackWidth, int position, TimeValue 
 		return 0;
 
 	return (TimeValue)(((uint32)duration * (uint32)position) / (uint32)trackWidth);
+}
+
+void ControllerBar::drawBadge(Graphics::ManagedSurface &surface, const Common::Point &origin, const DisplayModel &display) const {
+	const Picture &icon = _icons[kIconBadge - kIconFirst];
+	if (icon.empty())
+		return;
+
+	const Common::Rect window(surface.w, surface.h);
+	ControllerCanvas canvas(surface, window, display);
+	canvas.blit(icon.pixels.data(), icon.width, icon.height, origin.x, origin.y, window, true);
 }
 
 int ControllerBar::knobPosition(int volume) const {

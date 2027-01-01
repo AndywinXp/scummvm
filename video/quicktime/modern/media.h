@@ -540,6 +540,28 @@ public:
 	virtual bool hitTestObject(int32 objectId, const Common::Point &where, uint32 flags) { return false; }
 
 	/**
+	 * Whether an object of the track can have the focus of the keyboard (5.02,
+	 * MediaRefConGetProperty with the property 1). A handler that has no such call
+	 * answers kBadComponentSelector.
+	 */
+	virtual QuickTime::ComponentResult keyFocusAccepted(int32 objectId, byte &accepted) { return QuickTime::kBadComponentSelector; }
+
+	/**
+	 * Give an object of the track the focus of the keyboard, or take it away
+	 * (MediaRefConSetProperty with the property 2).
+	 */
+	virtual QuickTime::ComponentResult setKeyFocus(int32 objectId, bool focused) { return QuickTime::kBadComponentSelector; }
+
+	/**
+	 * Step the focus of the keyboard to the next object of the track, or to the
+	 * previous one when backwards (MediaNavigateTargetRefCon).
+	 *
+	 * @param objectId  The object that has the focus, 0 when none has; receives the object that
+	 *                  comes next, 0 when the track has no more.
+	 */
+	virtual QuickTime::ComponentResult navigateKeyFocus(bool backwards, int32 &objectId) { return QuickTime::kBadComponentSelector; }
+
+	/**
 	 * Run the actions that the handler queued while it worked (MediaDoIdleActions): the movie
 	 * calls it for the tracks that said at their task that they have some.
 	 */

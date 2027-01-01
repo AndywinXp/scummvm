@@ -273,8 +273,8 @@ public:
 	/**
 	 * Show or hide the standard controller. A visible controller adds its bar
 	 * under the picture that render() hands out. The controller is made when it
-	 * is shown for the first time; the movie then becomes active, as it is for a
-	 * player, and the controller takes the keyboard and has no grow box.
+	 * is shown or hidden for the first time, and takes the keyboard and has no
+	 * grow box; a movie that shows it becomes active, as it is for a player.
 	 */
 	void setControllerVisible(bool visible) override;
 	bool controllerVisible() const override;
@@ -294,10 +294,13 @@ public:
 	bool handleEvent(const Common::Event &event) override;
 
 	/**
-	 * The standard controller of the movie, 0 until it was shown for the first
-	 * time.
+	 * The standard controller of the movie, 0 until it was shown or hidden for
+	 * the first time, or until an action was given to the movie.
 	 */
 	StandardController *controller() { return _controller.get(); }
+
+	/** MCDoAction on the standard controller of the movie; a movie without one gets a hidden one. */
+	QuickTime::ComponentResult doAction(int16 action, void *parameter) override;
 
 	// Additions of the legacy toolbox to the public Movie
 

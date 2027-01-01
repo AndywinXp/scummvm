@@ -305,6 +305,15 @@ public:
 	uint activeTrackCount() const { return _activeTracks.size(); }
 	ModernTrack *activeTrack(uint index) const { return _activeTracks[index]; }
 
+	/**
+	 * Whether a point, in the coordinates of the movie, is over a track that shows something
+	 * (PtInMovie).
+	 */
+	bool containsPoint(const Common::Point &where) const;
+
+	/** Whether an enabled track has a characteristic (GetMovieIndTrackType by characteristic). */
+	bool hasTracksWith(QuickTime::OSType characteristic) const;
+
 	// Output
 
 	bool needsRender() const override;
@@ -360,7 +369,9 @@ public:
 
 	/**
 	 * The standard controller of the movie, 0 until it was shown for the first
-	 * time; a movie of QuickTime VR has the controller of its player instead.
+	 * time; a movie of QuickTime VR has the controller of its player instead. A
+	 * movie whose bar was never shown has a hidden one that wiredController()
+	 * gives.
 	 */
 	StandardController *controller() { return _standardController; }
 
@@ -397,6 +408,12 @@ public:
 	 */
 	StandardController *wiredController();
 
+	/**
+	 * MCDoAction on the controller of the movie, which is the standard controller that the movie
+	 * shows or the one that it keeps hidden.
+	 */
+	QuickTime::ComponentResult doAction(int16 action, void *parameter) override;
+
 	// The toolbox calls beyond the Movie interface
 
 	const QuickTime::MovieInfo &info() const { return *_info; }
@@ -432,6 +449,16 @@ public:
 	 * previews.
 	 */
 	uint32 previewState() const { return _previewState; }
+
+	/** Whether the movie plays what its tracks say is for the preview (GetMoviePreviewMode). */
+	bool previewMode() const { return (_previewState & kUsageInPreview) != 0; }
+
+	/**
+	 * SetMoviePreviewMode: the tracks that are for the preview play instead of the ones for the movie, and the controller is
+	 * told that the movie changed, which makes it keep the preview interval of the header as what the slider and the play
+	 * stand for.
+	 */
+	void setPreviewMode(bool preview);
 
 	/** The language of the movie (SetMovieLanguage). */
 	int32 language() const { return _language; }
@@ -515,6 +542,12 @@ public:
 	void trackUsageChanged(ModernTrack *track);
 
 	/**
+	 * The rate, the loop or the preview of the movie changed by itself: the controller, if the movie has one, follows it
+	 * (MCMovieChanged).
+	 */
+	void controllerMovieChanged();
+
+	/**
 	 * The layer, the usage or the matrix of the tracks changed: the list of the
 	 * tracks that show media is made again.
 	 */
@@ -577,6 +610,9 @@ private:
 	void armCallBacks();
 	void taskTimeAndFlags(uint32 taskFlags, QuickTime::TimeValue &movieTime, uint32 &flagsIn);
 	void attachWiredSinks(WiredEventSink *sink);
+
+	/** A press on a link in the user data of the movie or of a track: see StandardController::linkPress(). */
+	bool linkPressed(const Common::Event &event);
 	void recomputeDuration();
 	void processDeferredEdits();
 	QuickTime::ComponentResult activate(bool active);
@@ -588,6 +624,7 @@ private:
 	void handleActivationChanges();
 	void updateCompositor(const Common::Rect &newBox);
 	void drawControllerBar();
+	StandardController *badgeController() const;
 	void settle();
 	void eraseRegion(const QuickTime::Region &area, bool quickDraw = true);
 	void setBackground();

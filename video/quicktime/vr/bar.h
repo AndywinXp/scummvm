@@ -105,6 +105,13 @@ enum BarZoom {
  */
 int volumeAfterKey(int volume, bool up, int modifiers, int step = 64);
 
+/**
+ * The messages of the bar for a movie that cannot be shown, in the order of the list of the resources:
+ * no memory, a wrong version, bad data, any other error, no controller for an object, and a host that
+ * cannot show the movie.
+ */
+void loadStatusTexts(const QuickTime::ResourcePack &resources, QuickTime::Version version, Common::Array<Common::String> &texts);
+
 /** Where the parts of the bar are, in pixels from its top left corner. */
 struct BarRects {
 	Common::Rect part[kBarPartCount];  // An empty rectangle: the part is not shown.

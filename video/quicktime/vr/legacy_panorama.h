@@ -87,6 +87,8 @@ public:
 	int32 triggerHotSpot(uint32 id) override;
 
 	int32 update(ImagingMode mode) override;
+	int32 enableTransition(bool enable) override;
+	int32 setTransitionProperty(uint32 property, int32 value) override;
 	int32 setImagingProperty(ImagingMode mode, ImagingProperty property, int32 value) override;
 	bool needsDraw() const override { return _needsDraw; }
 	bool draw(Graphics::ManagedSurface &target) override;
@@ -143,6 +145,8 @@ private:
 	void setFieldOfViewAngle(int32 fieldOfView);
 	void readViewAngles();
 	void updateRenderer();
+	void startTransition();
+	void stepTransition();
 	void nudgeView(int32 horizontalAmount, int32 verticalAmount);
 	void dragView(int32 zoomAmount);
 	void applyPanTiltView(uint32 quality, int32 horizontalAmount, int32 verticalAmount);
@@ -201,6 +205,11 @@ private:
 	HotSpotPress _press;
 	Common::Point _mouse;
 	int _currentHotSpotId;
+
+	// The transition of the view when it is redrawn: on or off, and how long it takes, in seconds as
+	// a number of 16.16.
+	bool _transitionEnabled;
+	int32 _transitionTime;
 
 	bool _needsDraw;
 };

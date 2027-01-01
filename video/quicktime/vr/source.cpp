@@ -150,6 +150,30 @@ bool sampleAtMovieTime(const QuickTime::MovieInfo &info, const QuickTime::TrackI
 	return true;
 }
 
+QuickTime::TimeValue nextSampleMovieTime(const QuickTime::MovieInfo &info, const QuickTime::TrackInfo &track, QuickTime::TimeValue from,
+		QuickTime::TimeValue &duration) {
+	duration = 0;
+
+	const QuickTime::SampleTable &samples = track.media.samples;
+	QuickTime::TimeValue found = -1;
+
+	for (uint32 sample = 0; sample < samples.sampleCount(); sample++) {
+		uint64 start = 0;
+		uint32 length = 0;
+		if (!samples.sampleTiming(sample, start, length))
+			continue;
+
+		QuickTime::TimeValue time = mediaTimeToMovieTime(info, track, (QuickTime::TimeValue)start);
+		if (time < from || (found >= 0 && time >= found))
+			continue;
+
+		found = time;
+		duration = (QuickTime::TimeValue)scaleTime((int64)length, info.timeScale, track.media.timeScale);
+	}
+
+	return found;
+}
+
 void syncSampleMovieTimes(const QuickTime::MovieInfo &info, const QuickTime::TrackInfo &track, Common::Array<QuickTime::TimeValue> &times) {
 	times.clear();
 

@@ -29,6 +29,7 @@
 #include "video/quicktime/common/matrix.h"
 #include "video/quicktime/component.h"
 #include "video/quicktime/modern/errors.h"
+#include "video/quicktime/modern/media.h"
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/runtime.h"
 #include "video/quicktime/modern/track.h"
@@ -36,6 +37,7 @@
 #include "video/quicktime/modern/wired_numbers.h"
 #include "video/quicktime/modern/wired_operands.h"
 #include "video/quicktime/modern/wired_params.h"
+#include "video/quicktime/modern/wired_system.h"
 
 namespace QuickTimeModern {
 
@@ -45,6 +47,7 @@ using QuickTime::AtomContainer;
 using QuickTime::ComponentResult;
 
 const QuickTime::OSType kTagExpression = MKTAG('e', 'x', 'p', 'r');
+const QuickTime::OSType kKeyFocusCharacteristic = MKTAG('k', 'e', 'y', 'f');
 
 // The codes of the operands that the provider below answers
 enum Operand {
@@ -210,7 +213,7 @@ public:
 			return evaluateRandom(context, actions, valueAtom, value);
 		case kOperandCanHaveFocus:
 		case kOperandHasFocus:
-			return evaluateFocus(context, actions, valueAtom, value);
+			return evaluateFocus(context, operand, actions, valueAtom, value);
 		default:
 			return QuickTime::kNoErr;
 		}
@@ -437,12 +440,26 @@ private:
 	}
 
 	// The tracks of this engine do not take the focus of the keys: a track that is not there is an error
-	ComponentResult evaluateFocus(WiredContext &context, const WiredActionList &actions, WiredAtom valueAtom, WiredValue &value) {
+	// Whether a track has the focus of the keyboard, or can have it: it takes keys and has an object that takes them
+	ComponentResult evaluateFocus(WiredContext &context, int32 operand, const WiredActionList &actions, WiredAtom valueAtom, WiredValue &value) {
 		ModernTrack *track = context.resolveTrack(actions, valueAtom);
 		if (!track)
 			return kTrackNotInMovie;
 
 		value.number = 0.0f;
+		if (operand == kOperandHasFocus) {
+			WiredSystemActions *system = wiredSystemActions(context.engine());
+			value.number = system && system->focusTrack() == track ? 1.0f : 0.0f;
+			return QuickTime::kNoErr;
+		}
+
+		MediaHandler *handler = track->handler();
+		if (handler && handler->hasCharacteristic(kKeyFocusCharacteristic)) {
+			byte accepted = 0;
+			handler->keyFocusAccepted(0, accepted);
+			value.number = (float)accepted;
+		}
+
 		return QuickTime::kNoErr;
 	}
 };

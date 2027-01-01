@@ -145,6 +145,15 @@ public:
 		return true;
 	}
 
+	void setObjectBox(NodeView &view, const Common::Rect &box) override {
+		if (view.type() == kNodeObject)
+			static_cast<ObjectView &>(view).setTrackBox(box);
+	}
+
+	ObjectView *objectView(NodeView &view) override {
+		return view.type() == kNodeObject ? static_cast<ObjectView *>(&view) : nullptr;
+	}
+
 	void objectCell(NodeView &view, float pan, float tilt, int &row, int &column) override {
 		row = column = 0;
 

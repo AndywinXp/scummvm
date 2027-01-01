@@ -284,6 +284,105 @@ public:
 		TS_ASSERT_EQUALS(rig.handler->layout().length(), 5u);
 	}
 
+	// The text that an action changed stays for as long as the sample is on show: a seek or a loop that lands in the same sample
+	// reads nothing again, and the text is read again only when another sample has been on show in between.
+	void test_the_text_that_was_changed_stays_when_the_movie_seeks_inside_the_sample() {
+		using namespace QuickTimeModern;
+		TextRig rig(QuickTime::kVersion5_02, oneLeftDescription(), oneSample("HELLO WORLD"), _fonts);
+		rig.seekTo(0);
+		rig.handler->setTextProperty(0, kTextPropertyEditState, numberData(2));
+		rig.handler->setTextProperty(0, kTextPropertySelection, selectionData(0, 5));
+		TS_ASSERT_EQUALS(rig.handler->setTextProperty(0, kTextPropertyText, textData("PASTED")), kOk);
+		TS_ASSERT_EQUALS(textOf(*rig.handler), "PASTED WORLD");
+
+		rig.seekTo(300);
+		TS_ASSERT_EQUALS(textOf(*rig.handler), "PASTED WORLD");
+
+		// the movie plays on to the end of the sample and loops to its start: still the same sample
+		rig.task(500);
+		rig.seekTo(0);
+		rig.task(100);
+		TS_ASSERT_EQUALS(textOf(*rig.handler), "PASTED WORLD");
+	}
+
+	void test_the_text_that_was_changed_is_read_again_when_another_sample_has_been_on_show() {
+		using namespace QuickTimeModern;
+		Common::Array<SampleSpec> samples;
+		samples.push_back(SampleSpec(QuickTimeModernTextTest::sampleOf("FIRST TEXT"), 600));
+		samples.push_back(SampleSpec(QuickTimeModernTextTest::sampleOf("SECOND TEXT"), 600));
+		TextRig rig(QuickTime::kVersion5_02, oneLeftDescription(), samples, _fonts);
+		rig.seekTo(0);
+		rig.handler->setTextProperty(0, kTextPropertyEditState, numberData(2));
+		rig.handler->setTextProperty(0, kTextPropertySelection, selectionData(0, 5));
+		rig.handler->setTextProperty(0, kTextPropertyText, textData("EDITED"));
+		TS_ASSERT_EQUALS(textOf(*rig.handler), "EDITED TEXT");
+
+		rig.seekTo(700);
+		TS_ASSERT_EQUALS(textOf(*rig.handler), "SECOND TEXT");
+		rig.seekTo(0);
+		TS_ASSERT_EQUALS(textOf(*rig.handler), "FIRST TEXT");
+	}
+
+	// The same through a movie: the text that an action changed is still there after the movie was moved inside the sample, after it
+	// was run to its end and after it looped to the start
+	void test_the_text_that_was_changed_stays_when_the_movie_seeks_and_loops() {
+		using namespace QuickTimeModern;
+		World world(QuickTime::kVersion5_02);
+		ModernMovie *movie = world.openFile(textMovie(oneSample("HELLO WORLD")));
+		TS_ASSERT(movie != nullptr);
+		if (!movie)
+			return;
+
+		movie->setActive(true);
+		movie->taskMovie(0);
+		TextMediaHandler &text = *textHandler(movie);
+		text.setTextProperty(0, kTextPropertyEditState, numberData(2));
+		text.setTextProperty(0, kTextPropertySelection, selectionData(0, 5));
+		TS_ASSERT_EQUALS(text.setTextProperty(0, kTextPropertyText, textData("PASTED")), kOk);
+		TS_ASSERT_EQUALS(textOf(text), "PASTED WORLD");
+
+		movie->setCurrentTime(300);
+		movie->taskMovie(0);
+		TS_ASSERT_EQUALS(textOf(text), "PASTED WORLD");
+
+		movie->setCurrentTime(0);
+		movie->taskMovie(0);
+		TS_ASSERT_EQUALS(textOf(text), "PASTED WORLD");
+
+		movie->setLoop(QuickTime::kLoopNormal);
+		movie->setCurrentTime(599);
+		movie->taskMovie(0);
+		movie->setCurrentTime(0);
+		movie->taskMovie(0);
+		TS_ASSERT_EQUALS(textOf(text), "PASTED WORLD");
+	}
+
+	// A new clip only shows the text again. A new matrix makes the text again before 5.02, and from 5.02 only puts it where the matrix says.
+	void test_a_new_clip_keeps_the_changed_text_and_a_new_matrix_keeps_it_from_5_02_on() {
+		using namespace QuickTimeModern;
+		const QuickTime::Version releases[2] = {QuickTime::kVersion4_12, QuickTime::kVersion5_02};
+		for (uint r = 0; r < 2; r++) {
+			TextRig rig(releases[r], oneLeftDescription(), oneSample("HELLO WORLD"), _fonts);
+			rig.seekTo(0);
+			if (releases[r] >= QuickTime::kVersion5_02)
+				rig.handler->setTextProperty(0, kTextPropertyEditState, numberData(2));
+
+			rig.handler->setTextProperty(0, kTextPropertyText, textData("PASTED"));
+			const Common::String edited = textOf(*rig.handler);
+			TS_ASSERT(edited != "HELLO WORLD");
+
+			rig.handler->displayStateChanged(false, true);
+			rig.task(0);
+			TS_ASSERT_EQUALS(textOf(*rig.handler), edited);
+
+			// the movie draws a track whose matrix changed again at once
+			rig.handler->displayStateChanged(true, false);
+			rig.task(0, kTaskForce);
+			const Common::String expected = releases[r] >= QuickTime::kVersion5_02 ? edited : Common::String("HELLO WORLD");
+			TS_ASSERT_EQUALS(textOf(*rig.handler), expected);
+		}
+	}
+
 	void test_the_release_4_1_2_puts_the_pasted_text_in_place_of_all_the_text() {
 		using namespace QuickTimeModern;
 		TextRig rig(QuickTime::kVersion4_12, oneLeftDescription(), oneSample("HELLO WORLD"), _fonts);

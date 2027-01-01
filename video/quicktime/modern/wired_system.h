@@ -51,6 +51,44 @@ public:
 	bool dontPassKeyEvent() const { return _dontPassKeyEvent; }
 	void setDontPassKeyEvent(bool dontPass) { _dontPassKeyEvent = dontPass; }
 
+	/**
+	 * The track that comes after a track in the order the tracks are composed in that can have the focus of
+	 * the keyboard (an enabled track whose handler has the characteristic of taking keys), or the first one
+	 * when the track is 0. 0 when there is none.
+	 */
+	ModernTrack *nextKeyFocusTrack(const ModernTrack *track) const;
+
+	/** The same, going the other way: the one before the track, the last one when the track is 0. */
+	ModernTrack *previousKeyFocusTrack(const ModernTrack *track) const;
+
+	/**
+	 * Step to the next object that can have the focus: the next one in the track, else the first of
+	 * the next track that has one. The track and the object are those that have the focus, or 0 for none;
+	 * the track ends as 0 when there is no more.
+	 */
+	void advanceKeyFocus(ModernTrack *&track, int32 &objectId, bool backwards) const;
+
+	/**
+	 * Move the focus of the keyboard to an object: the object that had it is told that it has not any more,
+	 * and the new one is asked to take it.
+	 *
+	 * @return whether the object has the focus now
+	 */
+	bool setKeyFocusTarget(ModernTrack *track, int32 objectId);
+
+	/** Whether an object of a track takes the focus of the keyboard. */
+	bool acceptsKeyFocus(ModernTrack *track, int32 objectId) const;
+
+	/**
+	 * The key that moves the focus to the next object, or to the previous one with the shift key.
+	 *
+	 * @return whether the focus moved
+	 */
+	bool moveKeyFocus(bool backwards);
+
+	/** The controller lets go of its focus (the movie is not in front any more, or the controller is taken away). */
+	void dropKeyFocus();
+
 private:
 	QuickTime::ComponentResult runTests(WiredContext &context, const WiredActionList &actions, WiredAtom action);
 	QuickTime::ComponentResult runLoop(WiredContext &context, const WiredActionList &actions, WiredAtom action);
@@ -65,7 +103,6 @@ private:
 	ModernTrack *_focusTrack;
 	int32 _focusObject;
 	bool _dontPassKeyEvent;
-	int _eventDepth;
 };
 
 /**

@@ -82,6 +82,9 @@ public:
 	// The name of a hot spot is the text of the bar, which tells the host; without a bar the host
 	// is told directly
 	void showStatus(const Common::String &text) override {
+		if (_player._statusLocked)
+			return;
+
 		if (_player._bar)
 			_player._bar->setStatusText(text, false);
 		else
@@ -128,13 +131,15 @@ Vr2Player::Vr2Player(const PlayerOptions &options, NodeSource *nodes, ViewFactor
 	  _pendingParts(0), _beforeStatus(0), _panoramaPointer(*_services, _panoramaTuning),
 	  _objectPointer(new ObjectPointer(*_services, _objectTuning)), _mouseKnown(false),
 	  _mouseWasOver(false), _overContent(false), _pressed(false), _pressInView(false), _requestedKeyFlags(0), _overlayVisible(false), _overlayAlways(true),
-	  _barPressed(false), _overBar(false), _nodeEvents(false), _idlePeriod(-1), _idleLast(0), _clickedHotSpot(0), _transitionEnabled(false), _transitionStep(0.034906585f), _transitionDirection(-1) {
+	  _barPressed(false), _overBar(false), _nodeEvents(false), _idlePeriod(-1), _idleLast(0), _clickedHotSpot(0), _movieStatus(0), _shownStatus(0), _statusLocked(false), _transitionEnabled(false), _transitionStep(0.034906585f), _transitionDirection(-1) {
 	for (int i = 0; i < 3; i++)
 		_pending[i] = 0.0f;
 
 	// The bar is made from the resource pack; without one the player has no bar and shows the
 	// ordinary arrow
 	if (options.resources) {
+		loadStatusTexts(*options.resources, _version, _statusTexts);
+
 		Common::ScopedPtr<Bar> bar(new Bar(_version, *_services, *options.resources));
 
 		if (bar->valid()) {
@@ -143,6 +148,7 @@ Vr2Player::Vr2Player(const PlayerOptions &options, NodeSource *nodes, ViewFactor
 		}
 
 		_cursorSet.reset(new CursorSet(options.resources, _version, nullptr));
+		_cursorSet->setCursorSource(_nodes.get());
 	}
 
 	// What a user starts with: a picture at rest is drawn at 768 and one that is being moved at
@@ -292,8 +298,13 @@ int32 Vr2Player::enterNode(uint32 id, uint32 validMask, const ViewState *view, b
 
 	NodeData data;
 	int32 error = _nodes->loadNode(id, data);
-	if (error != kErrNone)
+	if (error != kErrNone) {
+		// A node of a type that is neither a panorama nor an object leaves the bar saying so.
+		if (error == kErrInvalidNodeType)
+			_movieStatus = kErrInvalidNodeType;
+
 		return error;
+	}
 
 	NodeView *fresh = _views->createView(data);
 	if (!fresh)
@@ -318,6 +329,12 @@ int32 Vr2Player::enterNode(uint32 id, uint32 validMask, const ViewState *view, b
 	_node = data;
 	_nodeId = id;
 	_view->setViewSize(_viewRect.width(), _viewRect.height());
+
+	// The image track of an object lies where the movie puts it, which is not always the whole view
+	if (_view->type() == kNodeObject) {
+		_objectBox = _host->objectImageBox(_node.object.imageTrackId, _viewRect);
+		_views->setObjectBox(*_view, _objectBox);
+	}
 
 	// The first load of an object is finished once the movie is active, and the default view is applied then, so that the angles it
 	// reports are those of the frame that the movie is at. A node that is entered later is loaded at once, and only the first release
@@ -359,6 +376,7 @@ int32 Vr2Player::enterNode(uint32 id, uint32 validMask, const ViewState *view, b
 	runNodeEvent(MKTAG('f', 'r', 'a', 'm'), 0);
 	_host->enteringNode(id);
 	clearStatus();
+	_movieStatus = 0;
 	invalidate();
 	return kErrNone;
 }
@@ -697,7 +715,24 @@ bool Vr2Player::anglesToPoint(float pan, float tilt, Common::Point &point) const
 }
 
 uint32 Vr2Player::hotSpotAt(const Common::Point &point) {
-	return _view ? _view->hotSpotAt(inView(point)) : 0;
+	if (!_view)
+		return 0;
+
+	if (isObject())
+		return objectHotSpotAt(point);
+
+	return _view->hotSpotAt(inView(point));
+}
+
+// The hot spots of an object are in a track that the movie shows with the image track, and only
+// the points of the view answer
+uint32 Vr2Player::objectHotSpotAt(const Common::Point &point) {
+	const ObjectSample &object = _node.object;
+
+	if (object.hotSpotTrackId == 0 || !_viewRect.contains(point))
+		return 0;
+
+	return _host->objectHotSpotAt(object.hotSpotTrackId, object.imageTrackId, point);
 }
 
 QuickTime::OSType Vr2Player::hotSpotType(uint32 id) const {
@@ -710,16 +745,77 @@ int32 Vr2Player::visibleHotSpots(Common::Array<uint32> &ids) {
 	if (!_view)
 		return kErrParam;
 
+	if (isObject())
+		return objectVisibleHotSpots(ids);
+
 	_view->visibleHotSpots(ids);
 	return kErrNone;
+}
+
+// The ids that the hot spot picture has in the view, the smallest first; an object that has no hot spot
+// pictures has no answer
+int32 Vr2Player::objectVisibleHotSpots(Common::Array<uint32> &ids) {
+	if (_node.object.hotSpotTrackId == 0)
+		return kErrParam;
+
+	bool seen[256];
+	for (int i = 0; i < 256; i++)
+		seen[i] = false;
+
+	for (int y = _viewRect.top; y < _viewRect.bottom; y++) {
+		for (int x = _viewRect.left; x < _viewRect.right; x++)
+			seen[objectHotSpotAt(Common::Point(x, y)) & 0xFF] = true;
+	}
+
+	for (uint32 id = 1; id < 256; id++) {
+		if (seen[id])
+			ids.push_back(id);
+	}
+
+	return kErrNone;
+}
+
+// The pixels of the hot spot picture that have the id, in the coordinates of the view
+bool Vr2Player::objectHotSpotRegion(uint32 id, QuickTime::Region &region) {
+	region.clear();
+
+	if (_node.object.hotSpotTrackId == 0 || id == 0)
+		return false;
+
+	for (int y = _viewRect.top; y < _viewRect.bottom; y++) {
+		int start = -1;
+
+		for (int x = _viewRect.left; x <= _viewRect.right; x++) {
+			const bool inside = x < _viewRect.right && objectHotSpotAt(Common::Point(x, y)) == id;
+
+			if (inside && start < 0) {
+				start = x;
+			} else if (!inside && start >= 0) {
+				region.unionRect(Common::Rect(start - _viewRect.left, y - _viewRect.top, x - _viewRect.left, y - _viewRect.top + 1));
+				start = -1;
+			}
+		}
+	}
+
+	return !region.isEmpty();
 }
 
 int32 Vr2Player::hotSpotRegion(uint32 id, QuickTime::Region &region) {
 	if (!_view)
 		return kErrParam;
 
-	if (!_view->hotSpotRegion(id, region))
+	if (isObject()) {
+		// An object without hot spot pictures has no region to give and says nothing is wrong
+		if (_node.object.hotSpotTrackId == 0) {
+			region.clear();
+			return kErrNone;
+		}
+
+		if (!objectHotSpotRegion(id, region))
+			return kErrBadHotSpot;
+	} else if (!_view->hotSpotRegion(id, region)) {
 		return kErrBadHotSpot;
+	}
 
 	// The region is in the picture of the view; what the host gets is the part of it that is in the
 	// picture of the movie.
@@ -816,10 +912,64 @@ bool Vr2Player::draw(Graphics::ManagedSurface &target) {
 }
 
 void Vr2Player::clearStatus() {
+	if (!_statusLocked)
+		setStatusText(Common::String());
+}
+
+void Vr2Player::setStatusText(const Common::String &text) {
 	if (_bar)
-		_bar->setStatusText(Common::String(), false);
+		_bar->setStatusText(text, false);
 	else
-		_host->statusText(Common::String());
+		_host->statusText(text);
+}
+
+// The bar tells why a movie cannot be shown, once for every status, and the text stays until the status is gone.
+void Vr2Player::updateMovieStatus() {
+	const int32 status = _movieStatus;
+
+	if (!status) {
+		if (_shownStatus) {
+			_shownStatus = 0;
+			_statusLocked = false;
+			setStatusText(Common::String());
+		}
+
+		return;
+	}
+
+	if (_shownStatus == status)
+		return;
+
+	_shownStatus = status;
+	_statusLocked = false;
+
+	uint index;
+
+	switch (status) {
+	case -108:
+	case -149:
+		index = 0;
+		break;
+	case kErrBadVersion:
+	case kErrInvalidNodeType:
+		index = 1;
+		break;
+	case kErrBadNodeData:
+		index = 2;
+		break;
+	case kErrNoObjectPlayer:
+		index = 4;
+		break;
+	case 666:
+		index = 5;
+		break;
+	default:
+		index = 3;
+		break;
+	}
+
+	setStatusText(index < _statusTexts.size() ? _statusTexts[index] : Common::String("?"));
+	_statusLocked = true;
 }
 
 bool Vr2Player::canZoomNode() const {
@@ -921,7 +1071,7 @@ const Graphics::Cursor *Vr2Player::cursorImage(const CursorRef &cursor) {
 }
 
 bool Vr2Player::objectFrame(ObjectFrame &frame) const {
-	return _view && isObject() && _views->objectFrame(*_view, _viewRect, frame);
+	return _view && isObject() && _views->objectFrame(*_view, _objectBox, frame);
 }
 
 } // End of namespace QuickTimeVr

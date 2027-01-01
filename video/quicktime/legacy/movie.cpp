@@ -690,14 +690,18 @@ const Graphics::Surface *LegacyMovie::render() {
 	if (_controller && _controller->isVisible())
 		return _controller->compose(_output);
 
+	// A movie with a hidden bar that stands shows the badge, when the host asked for it
+	if (_controller) {
+		const Graphics::Surface *badge = _controller->composeBadge(_output);
+		if (badge)
+			return badge;
+	}
+
 	return &_output.surface().rawSurface();
 }
 
 void LegacyMovie::setControllerVisible(bool visible) {
 	if (!_controller) {
-		if (!visible)
-			return;
-
 		_controller.reset(new StandardController(*this));
 		_controller->setPopupInSurface(_popupInSurface);
 
@@ -705,7 +709,8 @@ void LegacyMovie::setControllerVisible(bool visible) {
 		Common::Rect noGrowBox;
 		_controller->doAction(kActionSetGrowBoxBounds, &noGrowBox);
 		_controller->doAction(kActionSetKeysEnabled, (intptr)1);
-		setActive(true);
+		if (visible)
+			setActive(true);
 	}
 
 	if (_controller->isVisible() == visible)
@@ -737,6 +742,14 @@ Common::Rect LegacyMovie::controllerRect() const {
 
 bool LegacyMovie::handleEvent(const Common::Event &event) {
 	return _controller && _controller->handleEvent(event);
+}
+
+ComponentResult LegacyMovie::doAction(int16 action, void *parameter) {
+	// A movie that was not given a controller gets one that is hidden
+	if (!_controller)
+		setControllerVisible(false);
+
+	return _controller->doAction(action, parameter);
 }
 
 void LegacyMovie::setActive(bool active) {

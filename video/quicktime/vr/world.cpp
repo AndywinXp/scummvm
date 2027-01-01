@@ -114,4 +114,8 @@ int32 World::loadNode(uint32 id, NodeData &data) {
 	return _loader->loadNode(*entry, data);
 }
 
+bool World::readCursor(QuickTime::OSType type, int32 id, Common::Array<byte> &data) const {
+	return _loader->readCursor(type, id, data);
+}
+
 } // End of namespace QuickTimeVr

@@ -30,6 +30,7 @@
 #include "video/quicktime/modern/runtime.h"
 #include "video/quicktime/modern/vr_controller.h"
 #include "video/quicktime/modern/vr_handler.h"
+#include "video/quicktime/modern/vr_hotspots.h"
 #include "video/quicktime/modern/vr_source.h"
 #include "video/quicktime/modern/vr_tiles.h"
 #include "video/quicktime/modern/wired.h"
@@ -53,6 +54,12 @@ public:
 	void showObjectFrame(const QuickTimeVr::ObjectFrame &frame) override {
 		if (_support._attached)
 			_support.applyObjectFrame(frame, false);
+	}
+	uint32 objectHotSpotAt(uint32 hotSpotTrackId, uint32 imageTrackId, const Common::Point &point) override {
+		return _support.objectHotSpotAt(hotSpotTrackId, imageTrackId, point);
+	}
+	Common::Rect objectImageBox(uint32 imageTrackId, const Common::Rect &viewRect) override {
+		return _support.objectImageBox(imageTrackId, viewRect);
 	}
 	bool hasSound() const override { return _support.hasSound(); }
 	int volume() const override { return _support._movie.volume(); }
@@ -210,6 +217,27 @@ Common::Point VrSupport::toView(const Common::Point &point) const {
 	return Common::Point(fix2Long(coordinates[0]), fix2Long(coordinates[1]));
 }
 
+Common::Point VrSupport::fromView(const Common::Point &point) const {
+	if (!_viewTrack)
+		return point;
+
+	if (!_viewTrack->displayMatrixValid())
+		_viewTrack->updateDisplayMatrix();
+
+	Fixed coordinates[2] = {(Fixed)((uint32)point.x << 16), (Fixed)((uint32)point.y << 16)};
+	if (transformPoints(_viewTrack->displayMatrix(), coordinates, 1) != 0)
+		return point;
+
+	return Common::Point(fix2Long(coordinates[0]), fix2Long(coordinates[1]));
+}
+
+uint32 VrSupport::objectHotSpotAt(uint32 hotSpotTrackId, uint32 imageTrackId, const Common::Point &point) {
+	if (!_objectHotSpots)
+		_objectHotSpots.reset(new VrObjectHotSpots(_movie));
+
+	return _objectHotSpots->idAt(hotSpotTrackId, imageTrackId, fromView(point));
+}
+
 void VrSupport::movieAssembled() {
 	nodeEntered();
 }
@@ -312,22 +340,69 @@ void VrSupport::nodeEvent(QuickTime::OSType type, uint32 hotSpotId) {
 		wiredRunNodeScript(*engine, worldTrack(), node->info, type, hotSpotId);
 }
 
-// What the file gave an image track is kept the first time the view touches it
-VrSupport::SavedImage &VrSupport::savedImage(const ModernTrack &track) {
-	for (uint i = 0; i < _savedImages.size(); i++) {
-		if (_savedImages[i].trackId == track.id())
-			return _savedImages[i];
+// The track of the object holds the matrix and the clip that the image tracks of its nodes take
+ModernTrack *VrSupport::objectTrack() const {
+	for (uint i = 0; i < _movie.trackCount(); i++) {
+		ModernTrack *track = _movie.trackAt(i);
+
+		if (track->mediaType() == MKTAG('o', 'b', 'j', 'e') && track->enabled())
+			return track;
 	}
 
-	SavedImage saved;
-	saved.trackId = track.id();
-	saved.matrix = track.matrix();
-	saved.hasClip = track.clip() != nullptr;
-	if (saved.hasClip)
-		saved.clip = *track.clip();
+	return nullptr;
+}
 
-	_savedImages.push_back(saved);
-	return _savedImages.back();
+Common::Rect VrSupport::objectImageBox(uint32 imageTrackId, const Common::Rect &viewRect) {
+	const ModernTrack *image = _movie.trackById(imageTrackId);
+	if (!image)
+		return viewRect;
+
+	// The image takes the matrix and the clip of the track of the object, when there is one besides it
+	const ModernTrack *object = objectTrack();
+	Matrix placed;
+	matrixIdentity(placed);
+	bool hasClip = false;
+
+	if (object && object != image) {
+		placed = object->matrix();
+		hasClip = object->clip() != nullptr;
+	}
+
+	Matrix inMovie = placed;
+	matrixConcat(_movie.matrix(), inMovie);
+
+	Common::Rect box(0, 0, fixRound(image->width()), fixRound(image->height()));
+	transformRect(inMovie, box);
+
+	const ModernTrack *nodes = worldTrack();
+	if (!nodes || matrixType(placed) != kMatrixIdentity || hasClip || image->matte())
+		return box;
+
+	// An image that is smaller than the track of the nodes is in the middle of it
+	Common::Rect around(0, 0, fixRound(nodes->width()), fixRound(nodes->height()));
+	transformRect(nodes->matrix(), around);
+
+	const int boxWidth = box.width();
+	const int boxHeight = box.height();
+	const int aroundWidth = around.width();
+	const int aroundHeight = around.height();
+
+	if (box == around || (boxWidth == aroundWidth && boxHeight == aroundHeight) || aroundWidth < boxWidth || aroundHeight < boxHeight)
+		return box;
+
+	Common::Rect centered = around;
+
+	if (aroundWidth > boxWidth) {
+		centered.left = around.left + (aroundWidth - boxWidth) / 2;
+		centered.right = centered.left + boxWidth;
+	}
+
+	if (aroundHeight > boxHeight) {
+		centered.top = around.top + (aroundHeight - boxHeight) / 2;
+		centered.bottom = centered.top + boxHeight;
+	}
+
+	return centered;
 }
 
 // The picture of an object is the frame of the image track at the time of the view. A view that is
@@ -357,24 +432,19 @@ void VrSupport::applyObjectFrame(const QuickTimeVr::ObjectFrame &frame, bool for
 	ModernTrack *image = node ? _movie.trackById(node->object.imageTrackId) : nullptr;
 
 	if (image) {
-		SavedImage &saved = savedImage(*image);
 		const Common::Rect whole(0, 0, fix2Long(image->width()), fix2Long(image->height()));
 		const bool clipped = !frame.clip.isEmpty() && frame.clip != whole;
-		const bool zoomed = clipped || matrixType(frame.matrix) != kMatrixIdentity;
-		const Matrix &wanted = zoomed ? frame.matrix : saved.matrix;
 
-		if (!matrixEqual(image->matrix(), wanted))
-			image->setMatrix(wanted);
+		if (!matrixEqual(image->matrix(), frame.matrix))
+			image->setMatrix(frame.matrix);
 
+		// The clip that the file gave the track is not kept: the track has the clip of the view
 		if (clipped) {
 			const Region region(frame.clip);
 			if (!image->clip() || *image->clip() != region)
 				image->setClip(&region);
-
-			saved.clipApplied = true;
-		} else if (saved.clipApplied) {
-			image->setClip(saved.hasClip ? &saved.clip : nullptr);
-			saved.clipApplied = false;
+		} else if (image->clip()) {
+			image->setClip(nullptr);
 		}
 	}
 

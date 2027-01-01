@@ -24,6 +24,7 @@
 #include "common/textconsole.h"
 #include "common/util.h"
 
+#include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/modern/transfer.h"
 
 namespace QuickTimeModern {
@@ -238,6 +239,92 @@ int ControllerLayout::hitTest(const Common::Point &point) const {
 	}
 
 	return kElementNone;
+}
+
+namespace {
+
+// value * multiplier / divisor with a 64 bit product, the quotient cut off toward zero
+int32 mulDivTruncated(int32 value, int32 multiplier, int32 divisor) {
+	if (divisor == 0)
+		return (value < 0) != (multiplier < 0) ? INT32_MIN : INT32_MAX;
+
+	return (int32)((int64)value * multiplier / divisor);
+}
+
+// The rates go from the limit backward to the limit forward; 5.02 reaches farther than the releases before it
+QuickTime::Fixed shuttleLimit(Version version) {
+	return version >= kVersion5_02 ? 0x30000 : 0x28000;
+}
+
+// The part of the slider at each end that the rates do not reach
+int shuttleInset(Version version) {
+	return version >= kVersion4_12 && version < kVersion5_02 ? 3 : 2;
+}
+
+// The pixels of a row of the ellipse that a rectangle holds, from left to right (right is not in it)
+void ovalRow(int width, int height, int y, int &left, int &right) {
+	const int row = 2 * y + 1 - height;
+	const uint64 chord = squareRootWide((uint64)(height * height - row * row) << 16);
+	const int wide = (int)((uint64)width * chord / height);
+	left = (width * 256 - wide + 256) / 512;
+	right = width - left;
+	if (left > right)
+		left = right = width / 2;
+}
+
+} // End of anonymous namespace
+
+Common::Rect ControllerShuttle::area(Version version, const ControllerLayout &layout) {
+	Common::Rect both = layout.element(kElementStepBack);
+	both.extend(layout.element(kElementStepForward));
+
+	// 5.02 spreads the slider over the whole of the buttons; the releases before it over what is inside their borders
+	if (version >= kVersion5_02)
+		return both;
+
+	return makeRect(both.left + 1, both.top + 1, both.right - 1, both.bottom - 1);
+}
+
+Common::Rect ControllerShuttle::span(Version version, const Common::Rect &area) {
+	if (version >= kVersion5_02)
+		return makeRect(area.left + 6, area.top + 6, area.right - 6, area.bottom - 6);
+
+	return area;
+}
+
+Fixed ControllerShuttle::rateAt(Version version, const Common::Rect &span, int x) {
+	const int center = (span.right + span.left + 1) >> 1;
+	const int negativeEdge = center - 2;
+	const int positiveEdge = center + 2;
+	const int inset = shuttleInset(version);
+	const Fixed limit = shuttleLimit(version);
+
+	if (negativeEdge <= x) {
+		if (positiveEdge >= x)
+			return 0;
+
+		const Fixed rate = mulDivTruncated(x - positiveEdge, limit, span.right - positiveEdge - inset);
+		return rate > limit ? limit : rate;
+	}
+
+	const Fixed rate = mulDivTruncated(x - negativeEdge, limit, negativeEdge - span.left - inset);
+	return rate < -limit ? -limit : rate;
+}
+
+int ControllerShuttle::positionOf(Version version, const Common::Rect &span, Fixed rate) {
+	int center = (span.right + span.left + 1) >> 1;
+	const int inset = shuttleInset(version);
+	const Fixed limit = shuttleLimit(version);
+
+	if (rate < 0) {
+		const int edge = center - 2;
+		center = edge + mulDivTruncated(rate, edge - span.left - inset, limit);
+	} else if (rate > 0) {
+		const int edge = center + 2;
+		center = edge + mulDivTruncated(rate, span.right - edge - inset, limit);
+	}
+
+	return center;
 }
 
 struct ControllerBar::Painter {
@@ -621,6 +708,104 @@ void ControllerBar::fillPattern(Painter &painter, const Common::Rect &bar, const
 	}
 }
 
+void ControllerBar::paintOval(Painter &painter, const Common::Rect &oval, uint32 fill, uint32 outline) const {
+	// The oval is the ellipse that the rectangle holds: a row is as wide as the ellipse is at its middle, rounded to the
+	// nearest pixel. The outline is what the oval has and the oval one pixel in from it does not.
+	const int height = oval.height();
+	if (oval.width() <= 0 || height <= 0)
+		return;
+
+	const Common::Rect inner = makeRect(oval.left + 1, oval.top + 1, oval.right - 1, oval.bottom - 1);
+	for (int y = 0; y < height; y++) {
+		int left, right;
+		ovalRow(oval.width(), height, y, left, right);
+		painter.paint(makeRect(oval.left + left, oval.top + y, oval.left + right, oval.top + y + 1), fill);
+
+		int innerLeft = right;
+		int innerRight = right;
+		if (y >= 1 && y - 1 < inner.height() && inner.width() > 0) {
+			ovalRow(inner.width(), inner.height(), y - 1, innerLeft, innerRight);
+			innerLeft++;
+			innerRight++;
+		}
+
+		if (innerLeft >= innerRight) {
+			painter.paint(makeRect(oval.left + left, oval.top + y, oval.left + right, oval.top + y + 1), outline);
+		} else {
+			painter.paint(makeRect(oval.left + left, oval.top + y, oval.left + innerLeft, oval.top + y + 1), outline);
+			painter.paint(makeRect(oval.left + innerRight, oval.top + y, oval.left + right, oval.top + y + 1), outline);
+		}
+	}
+}
+
+void ControllerBar::drawShuttleSheet(Painter &painter, const ControllerLayout &layout, const ControllerBarState &state) const {
+	const Common::Rect &back = layout.element(kElementStepBack);
+	const Common::Rect &forward = layout.element(kElementStepForward);
+	if (back.isEmpty() || forward.isEmpty())
+		return;
+
+	const Common::Rect area = ControllerShuttle::area(_version, layout);
+	const Common::Rect span = ControllerShuttle::span(_version, area);
+
+	if (_version >= kVersion4_12) {
+		// The two buttons are replaced by the halves of the slider, which the sheet holds under the pictures of the pressed buttons
+		drawFrame(painter, layout.bar(), 13, 1, kFrameSize, back, true);
+		drawFrame(painter, layout.bar(), 14, 1, kFrameSize, forward, true);
+
+		// The marker is four lines of the colours 12, 1, 0 and 13 of the sheet
+		static const int kMarkerColors[4] = {12, 1, 0, 13};
+		Common::Rect both = back;
+		both.extend(forward);
+		const Common::Rect inside = makeRect(both.left + 3, both.top + 7, both.right - 3, both.bottom - 7);
+		const int left = ControllerShuttle::positionOf(_version, inside, state.shuttleRate) - 3;
+		for (int line = 0; line < 4; line++) {
+			const byte *color = _sheetPalette + kMarkerColors[line] * 3;
+			painter.paint(makeRect(left + line, inside.top, left + line + 1, inside.bottom), (color[0] << 16) | (color[1] << 8) | color[2]);
+		}
+
+		return;
+	}
+
+	// The releases before it draw the slider: a frame with the pattern of the time track on both sides of the middle, and a marker in the shape of an oval
+	painter.paint(area, 0xFFFFFF);
+	const Common::Rect frame = makeRect(area.left - 1, area.top + 4, area.right + 1, area.bottom - 4);
+	painter.paint(makeRect(frame.left, frame.top, frame.right, frame.top + 1), 0x000000);
+	painter.paint(makeRect(frame.left, frame.bottom - 1, frame.right, frame.bottom), 0x000000);
+	painter.paint(makeRect(frame.left, frame.top, frame.left + 1, frame.bottom), 0x000000);
+	painter.paint(makeRect(frame.right - 1, frame.top, frame.right, frame.bottom), 0x000000);
+
+	Common::Rect leftFill = makeRect(frame.left + 1, frame.top + 1, frame.right - 1, frame.bottom - 1);
+	Common::Rect rightFill = leftFill;
+	leftFill.right = (leftFill.right + leftFill.left - 3) >> 1;
+	rightFill.left = leftFill.right + 4;
+	if (_trackPattern) {
+		fillPattern(painter, layout.bar(), leftFill, *_trackPattern);
+		fillPattern(painter, layout.bar(), rightFill, *_trackPattern);
+	}
+
+	const int markerLeft = ControllerShuttle::positionOf(_version, span, state.shuttleRate) - 2;
+	paintOval(painter, makeRect(markerLeft, area.top + 2, markerLeft + 4, area.bottom - 2), 0xFFFFFF, 0x000000);
+}
+
+void ControllerBar::drawShuttleImage(Painter &painter, const ControllerLayout &layout, const ControllerBarState &state) const {
+	const Common::Rect &back = layout.element(kElementStepBack);
+	const Common::Rect &forward = layout.element(kElementStepForward);
+	if (back.isEmpty() || forward.isEmpty())
+		return;
+
+	const Common::Rect area = ControllerShuttle::area(_version, layout);
+	drawImageStretched(painter, layout, area, 120, 200, 9, state.active);
+
+	// The marker is a light line with a dark one inside it, four pixels wide
+	const Common::Rect span = ControllerShuttle::span(_version, area);
+	const Common::Rect line = makeRect(span.left + 1, span.top, span.right, span.bottom - 1);
+	const int left = ControllerShuttle::positionOf(_version, line, state.shuttleRate) - 2;
+	Common::Rect marker = makeRect(left, line.top, left + 4, line.bottom);
+	marker.translate(-painter.origin.x, -painter.origin.y);
+	painter.paint(marker, 0xB3B3B3);
+	painter.paint(makeRect(marker.left + 1, marker.top, marker.right - 1, marker.bottom), 0x3A3A3A);
+}
+
 void ControllerBar::drawPlain(Painter &painter, const ControllerLayout &layout, const ControllerBarState &state) const {
 	const Common::Rect &bar = layout.bar();
 	painter.paint(bar, 0xC0C0C0);
@@ -653,6 +838,9 @@ void ControllerBar::drawSheet(Painter &painter, const ControllerLayout &layout, 
 	// not reach the border
 	for (uint i = 0; i < state.redrawn.count; i++)
 		drawSheetPart(painter, layout, state, state.redrawn.parts[i], state.redrawn.looks[i], true);
+
+	if (state.shuttle)
+		drawShuttleSheet(painter, layout, state);
 }
 
 void ControllerBar::drawSheetPart(Painter &painter, const ControllerLayout &layout, const ControllerBarState &state, int part, int pressed, bool again) const {
@@ -943,6 +1131,9 @@ void ControllerBar::drawImage(Painter &painter, const ControllerLayout &layout, 
 	// neighbours
 	for (uint i = 0; i < state.redrawn.count; i++)
 		drawImagePartOf(painter, layout, state, state.redrawn.parts[i], state.redrawn.looks[i]);
+
+	if (state.shuttle)
+		drawShuttleImage(painter, layout, state);
 }
 
 void ControllerBar::drawImagePartOf(Painter &painter, const ControllerLayout &layout, const ControllerBarState &state, int part, int look) const {

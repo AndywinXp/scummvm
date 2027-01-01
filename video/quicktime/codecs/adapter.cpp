@@ -385,6 +385,7 @@ ComponentResult CodecAdapter::decodeFrame(State &state, const DecompressRequest 
 		wrapped->setSegmentRows(state.rowsPerSegment);
 		wrapped->setDescriptionPalette(request.palette, request.paletteSize ? request.paletteSize : 256);
 		wrapped->setDescriptionColorTable(request.colorTable);
+		wrapped->setWantedPixelSize(request.wantedPixelSize);
 	}
 
 	if (state.half)

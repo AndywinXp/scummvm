@@ -32,6 +32,7 @@
 #include "video/quicktime/component/builtin.h"
 #include "video/quicktime/component/legacy_manager.h"
 #include "video/quicktime/legacy/avi_import.h"
+#include "video/quicktime/legacy/controller_component.h"
 #include "video/quicktime/legacy/errors.h"
 #include "video/quicktime/legacy/movie.h"
 #include "video/quicktime/legacy/movie_file.h"
@@ -96,6 +97,17 @@ QuickTime::ComponentID registerCodec(QuickTime::ComponentManager &manager, const
 	return id;
 }
 
+// The hook of the movie controller row of the built-in set: the component opens controllers for the
+// movies of the runtime.
+QuickTime::ComponentID registerController(QuickTime::ComponentManager &manager, const QuickTime::BuiltinComponent &component, void *context) {
+	ControllerProxy *proxy = new ControllerProxy(*static_cast<LegacyRuntime *>(context));
+	QuickTime::ComponentID id = QuickTime::registerBuiltinComponent(manager, component, proxy, QuickTime::kRegisterOwned);
+	if (!id)
+		delete proxy;
+
+	return id;
+}
+
 bool hasTracks(const QuickTime::TrackSelection &selection) {
 	return selection.video >= 0 || selection.text >= 0 || selection.mpeg >= 0 || selection.music >= 0 || selection.sprite >= 0 || !selection.sound.empty();
 }
@@ -131,7 +143,7 @@ void LegacyRuntime::registerBuiltIns() {
 	QuickTime::BuiltinHooks hooks;
 	hooks.context = this;
 
-	// Only the decompressors have a hook; the rows of the other kinds stay unregistered
+	// Only the decompressors and the controller have a hook; the rows of the other kinds stay unregistered
 	const QuickTime::BuiltinKind decompressors[] = {
 		QuickTime::kBuiltinRle, QuickTime::kBuiltinSmc, QuickTime::kBuiltinRaw, QuickTime::kBuiltinCinepak, QuickTime::kBuiltinRpza,
 		QuickTime::kBuiltinJpeg, QuickTime::kBuiltinIndeo3, QuickTime::kBuiltinIndeoYvu9
@@ -139,9 +151,20 @@ void LegacyRuntime::registerBuiltIns() {
 	for (uint i = 0; i < ARRAYSIZE(decompressors); i++)
 		hooks.hooks[decompressors[i]] = registerCodec;
 
+	hooks.hooks[QuickTime::kBuiltinMovieController] = registerController;
+
 	QuickTime::registerBuiltinComponents(*_components, version(), hooks);
 
 	_importers.add(createAviImporter(version()));
+}
+
+LegacyMovie *LegacyRuntime::findMovie(const QuickTime::Movie *movie) const {
+	for (uint i = 0; i < _movies.size(); i++) {
+		if (_movies[i] == movie)
+			return _movies[i];
+	}
+
+	return nullptr;
 }
 
 QuickTime::Movie *LegacyRuntime::openMovie(Common::SeekableReadStream *stream, DisposeAfterUse::Flag dispose) {

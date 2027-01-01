@@ -91,7 +91,7 @@ TextState::TextState() : sampleNumber(-1), sampleTime(-1), sampleDuration(-1), s
 
 TextMediaHandler::TextMediaHandler(const TextFontSource *fonts) : _fonts(fonts), _width(0), _height(0), _forceUpdate(true), _hasExtraSource(false),
 		_extraValue(0), _hasSample(false), _keyed(false), _hasOpaqueImage(false), _karaokeNext(-1), _defaultHighlight(0x3333, 0xFFFF, 0xFFFF), _image(nullptr),
-		_selectionStart(0), _selectionEnd(0), _editState(0), _hasActions(false), _keyEntryEnabled(false), _idleFrequency(-1), _nextIdleTime(0),
+		_selectionStart(0), _selectionEnd(0), _editState(0), _hasActions(false), _keyEntryEnabled(false), _keyFocus(false), _geometryChanged(false), _idleFrequency(-1), _nextIdleTime(0),
 		_inIdleEvent(false), _redrawRequested(false), _hasOverrides(false), _overrideFlags(0), _overrideHiliteStart(0), _overrideHiliteEnd(0),
 		_hiliteSample(-1), _hiliteStart(-1), _hiliteEnd(-1), _hasHiliteColor(false), _hiliteSeed(false), _hasLinkBehaviors(false), _linkBehaviorFlags(0),
 		_clickedLink(0), _activeLink(0), _activeBehaviorLink(0), _linkMouseInside(false), _linkMouseDown(false), _wiredSink(nullptr) {
@@ -137,6 +137,8 @@ ComponentResult TextMediaHandler::initialize(MediaHost &host, const MediaInit &i
 	_editState = 0;
 	_hasActions = false;
 	_keyEntryEnabled = false;
+	_keyFocus = false;
+	_geometryChanged = false;
 	_idleFrequency = -1;
 	_nextIdleTime = 0;
 	_inIdleEvent = false;
@@ -189,8 +191,13 @@ ComponentResult TextMediaHandler::setInputData(int32 inputIndex, const byte *dat
 
 void TextMediaHandler::displayStateChanged(bool matrix, bool clip) {
 	GenericMediaHandler::displayStateChanged(matrix, clip);
-	if (matrix || clip)
+
+	// A new matrix makes the text again, and from 5.02 only places it again; a new clip only shows it again
+	if (matrix) {
 		_forceUpdate = true;
+		if (host().version() >= kVersion5_02)
+			_geometryChanged = true;
+	}
 }
 
 void TextMediaHandler::graphicsModeChanged() {
@@ -204,10 +211,12 @@ void TextMediaHandler::trackEdited() {
 }
 
 void TextMediaHandler::setPlayHints(uint32 hints, uint32 mask) {
+	const bool highQuality = (playHints() & kHintHighQuality) != 0;
 	GenericMediaHandler::setPlayHints(hints, mask);
+
 	// The hint of high quality makes the text smooth; the fonts of the host draw the text as they
-	// do, but the picture is made again
-	if (mask & kHintHighQuality)
+	// do, but the picture is made again when the hint changes
+	if (highQuality != ((playHints() & kHintHighQuality) != 0))
 		_forceUpdate = true;
 }
 
@@ -872,20 +881,29 @@ ComponentResult TextMediaHandler::idleDraw(TimeValue mediaTime, uint32 flags, La
 		redraw = true;
 
 	bool sampleChanged = false;
-	if (_forceUpdate || _state.sampleNumber != sample) {
+	const bool newSample = _state.sampleNumber != sample;
+	if (_forceUpdate || newSample) {
 		redraw = true;
-		const ComponentResult error = prepare(mediaTime, sample);
-		if (error != kNoErr) {
-			reachedEnd = false;
-			return error;
+		if (host().version() >= kVersion5_02 && !newSample && _geometryChanged) {
+			// The text is where the matrix puts it now: the text itself, with what the actions did to it, stays
+			_state.trackBounds = trackRect();
+			relayout();
+		} else {
+			const ComponentResult error = prepare(mediaTime, sample);
+			if (error != kNoErr) {
+				reachedEnd = false;
+				return error;
+			}
+
+			// A text that has actions for the frame, or links that have behaviors, is told that a new sample is on show
+			if (host().version() >= kVersion5_02 && newSample && (!_sample.frameLoadedActions.empty() || _hasLinkBehaviors))
+				queueEvent(kWiredEventFrame);
+
+			sampleChanged = true;
 		}
-
-		// A text that has actions for the frame, or links that have behaviors, is told that a new sample is on show
-		if (host().version() >= kVersion5_02 && (!_sample.frameLoadedActions.empty() || _hasLinkBehaviors))
-			queueEvent(kWiredEventFrame);
-
-		sampleChanged = true;
 	}
+
+	_geometryChanged = false;
 
 	if (updateKaraoke(mediaTime))
 		redraw = true;

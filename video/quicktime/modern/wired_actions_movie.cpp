@@ -78,6 +78,29 @@ void subtractTime(ControllerTime &from, const ControllerTime &taken) {
 	from.value -= value;
 }
 
+/**
+ * Where the chapter with a name starts: in 3.0 the controller is asked for the chapter and its start,
+ * later for the time of the chapter by its name.
+ *
+ * @return whether the movie has the chapter
+ */
+bool chapterTime(StandardController &controller, bool fromController, const byte *name, ControllerTime &start) {
+	if (fromController) {
+		const int chapter = controller.findChapter(name);
+		if (!chapter)
+			return false;
+
+		start = controller.chapterStartTime(chapter);
+		return true;
+	}
+
+	ControllerChapterTime request;
+	request.chapterName = name;
+	controller.doAction(kActionGetChapterTime, &request);
+	start = request.start;
+	return request.start.scale != 0;
+}
+
 /** A time that is held in the 32 bits of the original, in the scale of the movie. */
 ControllerTime movieTime(const ModernMovie &movie, int32 value) {
 	return ControllerTime((int64)(uint32)value, movie.timeScale());
@@ -285,7 +308,18 @@ ComponentResult WiredMovieActions::goToTimeByName(StandardController &controller
 	if (result != kNoErr)
 		return result;
 
-	// The chapter that the name says, when the movie has it; the controller answers a time without a scale when it has not
+	// The chapter that the name says, when the movie has it. 3.0 looks in the chapters of the controller itself; from 4.1.2
+	// the controller is asked for the time, and answers a time without a scale when the movie has no such chapter
+	if (_movie.runtime().version() < kVersion4_12) {
+		const int chapter = controller.findChapter(name);
+		if (chapter) {
+			ControllerTime start = controller.chapterStartTime(chapter);
+			controller.doAction(kActionGoToTime, &start);
+		}
+
+		return kNoErr;
+	}
+
 	ControllerChapterTime chapter;
 	chapter.chapterName = name;
 	controller.doAction(kActionGetChapterTime, &chapter);
@@ -325,15 +359,16 @@ ComponentResult WiredMovieActions::setSelection(StandardController &controller, 
 }
 
 ComponentResult WiredMovieActions::setSelectionByName(StandardController &controller, WiredParameters &parameters) {
+	const bool fromController = _movie.runtime().version() < kVersion4_12;
+
 	byte startName[256];
 	ComponentResult result = parameters.readPascalString(1, startName);
 	if (result != kNoErr)
 		return result;
 
-	ControllerChapterTime start;
-	start.chapterName = startName;
-	controller.doAction(kActionGetChapterTime, &start);
-	if (!start.start.scale)
+	// The times of the two chapters: 3.0 has them from the chapters of the controller, and 4.1.2 asks the controller for them
+	ControllerTime startTime;
+	if (!chapterTime(controller, fromController, startName, startTime))
 		return kNoErr;
 
 	byte endName[256];
@@ -341,15 +376,13 @@ ComponentResult WiredMovieActions::setSelectionByName(StandardController &contro
 	if (result != kNoErr)
 		return result;
 
-	ControllerChapterTime end;
-	end.chapterName = endName;
-	controller.doAction(kActionGetChapterTime, &end);
-	if (!end.start.scale)
+	ControllerTime endTime;
+	if (!chapterTime(controller, fromController, endName, endTime))
 		return kNoErr;
 
-	subtractTime(end.start, start.start);
-	controller.doAction(kActionSetSelectionBegin, &start.start);
-	controller.doAction(kActionSetSelectionDuration, &end.start);
+	subtractTime(endTime, startTime);
+	controller.doAction(kActionSetSelectionBegin, &startTime);
+	controller.doAction(kActionSetSelectionDuration, &endTime);
 	return kNoErr;
 }
 

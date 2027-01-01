@@ -199,6 +199,11 @@ public:
 	bool hitTestTarget(const Common::Point &where, uint32 flags, int32 &objectId) override;
 	bool hitTestObject(int32 objectId, const Common::Point &where, uint32 flags) override;
 	QuickTime::ComponentResult actionsForEvent(const WiredEvent &event, int32 objectId, WiredActionList &list, bool &notHandled) override;
+
+	// The focus of the keyboard (5.02): the whole text is the one object that can have it, when it takes keys
+	QuickTime::ComponentResult keyFocusAccepted(int32 objectId, byte &accepted) override;
+	QuickTime::ComponentResult setKeyFocus(int32 objectId, bool focused) override;
+	QuickTime::ComponentResult navigateKeyFocus(bool backwards, int32 &objectId) override;
 	void setWiredSink(WiredEventSink *sink) override;
 	QuickTime::ComponentResult doIdleActions() override;
 
@@ -246,6 +251,8 @@ private:
 	uint16 _editState;                      // Bit 0: the text takes keys and clicks; bit 1: the text may be changed (5.02).
 	bool _hasActions;                       // The track property that says that the text has actions (5.02).
 	bool _keyEntryEnabled;                  // It has actions and takes keys.
+	bool _keyFocus;                         // The keyboard is on the text (5.02); the caret of the editor is not drawn.
+	bool _geometryChanged;                  // The matrix changed (5.02): the next task places the text again and does not read it again.
 	int32 _idleFrequency;                   // The ticks between two idle events, -1 for none.
 	uint32 _nextIdleTime;                   // The tick of the next idle event, 0 for none scheduled.
 	bool _inIdleEvent;

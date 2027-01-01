@@ -26,6 +26,7 @@
 #include "video/quicktime/common/matrix.h"
 #include "video/quicktime/common/pixel/converter.h"
 #include "video/quicktime/modern/codec_formats.h"
+#include "video/quicktime/modern/codec_transcode.h"
 #include "video/quicktime/modern/effects.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/icm.h"
@@ -206,7 +207,8 @@ private:
 };
 
 DecompressionSequence::DecompressionSequence(ImageCodecManager &manager, Compositor &compositor, const SampleDescription &description) :
-		_manager(manager), _compositor(compositor), _description(&description), _explicitCodec(0), _instance(nullptr), _mask(nullptr), _matte(nullptr),
+		_manager(manager), _compositor(compositor), _description(&description), _source(&description), _transcoder(nullptr), _explicitCodec(0), _instance(nullptr),
+		_mask(nullptr), _matte(nullptr),
 		_extraColumns(0), _extraRows(0),
 		_accuracy(512), _decodeFormat(0), _bufferFormat(0), _layerFormat(0), _layerColors(0), _path(kPathDirect), _sequenceId(0), _frameNumber(0),
 		_pending(kConditionAll | kConditionFirstFrame), _negotiated(false), _hasDecoded(false), _newBuffer(0), _layerValid(false), _lastDirect(false),
@@ -219,6 +221,15 @@ DecompressionSequence::DecompressionSequence(ImageCodecManager &manager, Composi
 DecompressionSequence::~DecompressionSequence() {
 	releaseLayer();
 	closeCodec();
+	endTranscode();
+}
+
+void DecompressionSequence::endTranscode() {
+	if (_transcoder) {
+		_manager.components().call(_transcoder, kImageTranscoderFlush, nullptr);
+		_manager.components().close(_transcoder);
+		_transcoder = nullptr;
+	}
 }
 
 void DecompressionSequence::closeCodec() {
@@ -252,18 +263,45 @@ ComponentResult DecompressionSequence::start(const IcmDestination &destination, 
 	_matte = setup.matte;
 	_mode = setup.mode;
 
-	if (explicitCodec) {
+	const byte *data = setup.data;
+	uint32 size = setup.dataSize;
+	ComponentResult built = findCandidates();
+	if (built != kNoErr) {
+		// the frames of a format that no codec decodes may be made into those of one that does, which
+		// the codec is asked about without the first frame
+		built = transcodeDescription(built);
+		data = nullptr;
+		size = 0;
+	}
+
+	if (built != kNoErr)
+		return built;
+
+	const ComponentResult result = negotiate(_pending, 0, data, size);
+
+	// The first frame asks the codec again, with the frame in hand
+	if (result == kNoErr)
+		_negotiated = false;
+
+	return result;
+}
+
+// The codecs that may decode the description: the one that the caller names, or else the ones of its
+// format
+ComponentResult DecompressionSequence::findCandidates() {
+	_candidates.clear();
+	if (_explicitCodec) {
 		// the caller names the codec: it is the only candidate, whatever its speed and flags
 		ComponentDescription named;
 		ComponentInfo info;
-		if (!_manager.components().describe(explicitCodec, named, info) || named.type != kImageCodecComponentType)
+		if (!_manager.components().describe(_explicitCodec, named, info) || named.type != kImageCodecComponentType)
 			return kNoCodecErr;
 
 		if (named.subType != _description->format)
 			return kNoCodecErr;
 
 		CodecCandidate candidate;
-		ComponentInstance *probe = _manager.components().open(explicitCodec);
+		ComponentInstance *probe = _manager.components().open(_explicitCodec);
 		if (!probe)
 			return kCantOpenHandler;
 
@@ -272,23 +310,36 @@ ComponentResult DecompressionSequence::start(const IcmDestination &destination, 
 		if (answer != kNoErr)
 			return answer;
 
-		candidate.component = explicitCodec;
+		candidate.component = _explicitCodec;
 		candidate.componentFlags = named.flags;
 		candidate.score = candidate.info.decompressionSpeed;
 		_candidates.push_back(candidate);
-	} else {
-		const ComponentResult built = _manager.buildCandidates(_description->format, _candidates);
-		if (built != kNoErr)
-			return built;
+		return kNoErr;
 	}
 
-	const ComponentResult result = negotiate(_pending, 0, setup.data, setup.dataSize);
+	return _manager.buildCandidates(_description->format, _candidates);
+}
 
-	// The first frame asks the codec again, with the frame in hand
-	if (result == kNoErr)
-		_negotiated = false;
+// No codec decodes the format of the description: a transcoder that makes a format that one decodes
+// gives the description that the sequence goes on with. The answer is that of the search for the codec
+// when there is no transcoder.
+ComponentResult DecompressionSequence::transcodeDescription(ComponentResult missing) {
+	ComponentInstance *transcoder = nullptr;
+	SampleDescription expanded;
+	const ComponentResult result = _manager.beginTranscode(*_source, 0, transcoder, expanded, nullptr, 0);
+	if (result != kNoErr)
+		return result == kCantFindHandler ? missing : result;
 
-	return result;
+	_expanded = expanded;
+	_description = &_expanded;
+	_transcoder = transcoder;
+	const ComponentResult found = findCandidates();
+	if (found != kNoErr) {
+		endTranscode();
+		_description = _source;
+	}
+
+	return found;
 }
 
 ComponentResult DecompressionSequence::openCandidate(const CodecCandidate &candidate) {
@@ -1256,6 +1307,25 @@ ComponentResult DecompressionSequence::decompressFrame(const byte *data, uint32 
 }
 
 ComponentResult DecompressionSequence::decompressFrame(const byte *data, uint32 size, uint32 flags, int32 frameNumber, FrameOutcome &outcome) {
+	// A frame that is only drawn again is not transcoded; any other is made into the frame of the
+	// format that the codec decodes first, and what the transcoder made is freed after it
+	if (!_transcoder || (flags & kFrameOnlyScreenUpdate))
+		return decompressSample(data, size, flags, frameNumber, outcome);
+
+	outcome = FrameOutcome();
+	ImageTranscoderFrameParams transcoded;
+	transcoded.data = data;
+	transcoded.size = size;
+	const ComponentResult made = _manager.components().call(_transcoder, kImageTranscoderTranscodeFrame, &transcoded);
+	if (made != kNoErr)
+		return made;
+
+	const ComponentResult result = decompressSample(transcoded.result, transcoded.resultSize, flags, frameNumber, outcome);
+	_manager.components().call(_transcoder, kImageTranscoderDisposeFrame, transcoded.result);
+	return result;
+}
+
+ComponentResult DecompressionSequence::decompressSample(const byte *data, uint32 size, uint32 flags, int32 frameNumber, FrameOutcome &outcome) {
 	outcome = FrameOutcome();
 
 	if (!_instance)
@@ -1334,7 +1404,8 @@ ComponentResult DecompressionSequence::decompressFrame(const byte *data, uint32 
 ComponentResult DecompressionSequence::decompressFrame(const byte *data, uint32 size, uint32 flags, const FrameTime &when, FrameOutcome &outcome) {
 	outcome = FrameOutcome();
 
-	if (!(_wants.flags & (kIcmCanAsync | kIcmCanAsyncWhen)))
+	// a frame that is transcoded cannot be scheduled
+	if (_transcoder || !(_wants.flags & (kIcmCanAsync | kIcmCanAsyncWhen)))
 		return kCodecCantWhenErr;
 
 	return decompressFrame(data, size, flags, outcome);
@@ -1374,14 +1445,14 @@ bool DecompressionSequence::isEquivalent(const SampleDescription &other) {
 		return false;
 
 	ImageCodecEquivalentParams params;
-	params.first = _description;
+	params.first = _source;
 	params.second = &other;
 	if (_manager.components().call(_instance, kImageCodecIsImageDescriptionEquivalent, &params) != kNoErr || !params.equivalent)
 		return false;
 
 	// the colours of the data are part of the image
 	DescriptionPalette first, second;
-	const bool hasFirst = descriptionPalette(*_description, first);
+	const bool hasFirst = descriptionPalette(*_source, first);
 	const bool hasSecond = descriptionPalette(other, second);
 	if (hasFirst != hasSecond)
 		return false;

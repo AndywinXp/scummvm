@@ -39,6 +39,7 @@ namespace QuickTimeModern {
 class ModernMovie;
 class ModernTrack;
 class VrMovieSource;
+class VrObjectHotSpots;
 class VrTileDecoder;
 
 /**
@@ -49,11 +50,12 @@ class VrTileDecoder;
  * tiles of its images with the codecs of the engine. The handler of the track
  * of a panorama draws the picture of the view into the picture of the movie. An
  * object has no picture of its own: its view is a frame of a video track, and
- * the support moves the movie to the time of that frame and, when the view is
- * zoomed, the track to the matrix and the clip that zoom it. A view that shows
- * the track as it is leaves the matrix and the clip that the file gave the
- * track. The movie also goes to the time of the node that the view enters, so
- * that the tracks of the node are the ones that show.
+ * the support moves the movie to the time of that frame and the track to the
+ * matrix and the clip that place and zoom it: the matrix and the clip that the
+ * file gave the image track are replaced by the ones of the view. The movie also
+ * goes to the time of the node that the view enters, so that the tracks of the
+ * node are the ones that show. The track of the hot spots of an object is drawn
+ * the same way, so that the hot spot under the pointer is found.
  *
  * An object movie that nobody has used as a QuickTime VR movie yet is a movie
  * of plain tracks, as it is when it is opened without the controller of its
@@ -133,6 +135,32 @@ public:
 	 */
 	Common::Point toView(const Common::Point &point) const;
 
+	/**
+	 * A point of the view in the coordinates of the movie: the inverse of toView() for the points that lie in the
+	 * box.
+	 */
+	Common::Point fromView(const Common::Point &point) const;
+
+	/**
+	 * The hot spot that the picture of an object shows at a point of the view.
+	 *
+	 * @param hotSpotTrackId  The track of the hot spot pictures.
+	 * @param imageTrackId    The image track that the pictures follow.
+	 * @return the id, 0 for none
+	 */
+	uint32 objectHotSpotAt(uint32 hotSpotTrackId, uint32 imageTrackId, const Common::Point &point);
+
+	/**
+	 * Where the image track of an object lies when the view takes it over.
+	 *
+	 * The track takes the matrix of the track of the object, which is the identity for the movies that the
+	 * authoring tools make, and the clip of that track. A track that has no other matrix, clip or matte of its
+	 * own and is smaller than the track of the nodes in both directions is then put in the middle of it.
+	 *
+	 * @return the bounds of the image track in the movie
+	 */
+	Common::Rect objectImageBox(uint32 imageTrackId, const Common::Rect &viewRect);
+
 	/** The modifier keys that are held, as Common::KBD_SHIFT and the others. */
 	void setModifiers(int flags) { _modifiers = flags; }
 
@@ -172,26 +200,12 @@ private:
 	void applyObjectFrame(const QuickTimeVr::ObjectFrame &frame, bool forNextTask);
 	void nodeEvent(QuickTime::OSType type, uint32 hotSpotId);
 	ModernTrack *worldTrack() const;
-
-	/**
-	 * What the file gave an image track, kept to put it back when the view
-	 * stops zooming.
-	 */
-	struct SavedImage {
-		uint32 trackId;
-		QuickTime::Matrix matrix;
-		bool hasClip;
-		QuickTime::Region clip;
-		bool clipApplied;   // The clip of the track is one that the view made.
-
-		SavedImage() : trackId(0), hasClip(false), clipApplied(false) { QuickTime::matrixIdentity(matrix); }
-	};
-
-	SavedImage &savedImage(const ModernTrack &track);
+	ModernTrack *objectTrack() const;
 
 	ModernMovie &_movie;
 	Common::ScopedPtr<VrMovieSource> _source;
 	Common::ScopedPtr<VrTileDecoder> _tiles;
+	Common::ScopedPtr<VrObjectHotSpots> _objectHotSpots;
 	Common::ScopedPtr<Host> _host;
 	QuickTimeVr::HostCursor _hostCursor;
 	QuickTime::DisplayModel _canvasDisplay;
@@ -204,7 +218,6 @@ private:
 	bool _viewChanged;
 	bool _holdFrame;
 	bool _frameHeld;
-	Common::Array<SavedImage> _savedImages;
 	Common::ScopedPtr<QuickTimeVr::Player> _player;
 };
 

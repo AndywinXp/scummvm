@@ -47,6 +47,7 @@ const QuickTime::OSType kReferenceHotSpot = MKTAG('h', 'o', 't', 't');
 const QuickTime::OSType kAtomWorldHeader = MKTAG('v', 'r', 's', 'c');
 const QuickTime::OSType kAtomImagingParent = MKTAG('i', 'm', 'g', 'p');
 const QuickTime::OSType kAtomPanoramaImaging = MKTAG('i', 'm', 'p', 'n');
+const QuickTime::OSType kAtomCursorParent = MKTAG('v', 'r', 'c', 'p');
 const QuickTime::OSType kAtomNodeParent = MKTAG('v', 'r', 'n', 'p');
 const QuickTime::OSType kAtomNodeId = MKTAG('v', 'r', 'n', 'i');
 const QuickTime::OSType kAtomNodeLocation = MKTAG('n', 'l', 'o', 'c');
@@ -100,6 +101,7 @@ public:
 
 	bool readWorld(WorldHeader &header, int32 &error) override;
 	int32 loadNode(const NodeEntry &entry, NodeData &data) override;
+	bool readCursor(QuickTime::OSType type, int32 id, Common::Array<byte> &data) const override;
 
 private:
 	bool folded() const { return _version >= QuickTime::kVersion5_02; }
@@ -120,6 +122,7 @@ private:
 	bool readTileSets(const NodeEntry &entry, uint32 imageReference, uint32 hotSpotReference, const uint32 *sizes, bool vertical, PanoramaSample &out) const;
 
 	int32 loadObject(const NodeEntry &entry, NodeData &data) const;
+	bool startsWithinObject(const QuickTime::TrackInfo &hotSpots, QuickTime::TimeValue start) const;
 	bool readTrackReference(const QuickTime::AtomContainer &sample, QuickTime::OSType atomType, QuickTime::OSType referenceType, uint32 &index) const;
 
 	MovieSource &_source;
@@ -177,6 +180,25 @@ bool Vr2Loader::readWorld(WorldHeader &header, int32 &error) {
 
 	readImaging(header);
 	error = kErrNone;
+	return true;
+}
+
+bool Vr2Loader::readCursor(QuickTime::OSType type, int32 id, Common::Array<byte> &data) const {
+	const Atom parent = _world.findChildById(0, kAtomCursorParent, 1);
+	if (!parent)
+		return false;
+
+	const Atom atom = _world.findChildById(parent, type, id);
+	if (!atom)
+		return false;
+
+	uint32 size = 0;
+	const byte *bytes = _world.dataOf(atom, size);
+	if (!bytes || size == 0)
+		return false;
+
+	data.resize(size);
+	memcpy(data.data(), bytes, size);
 	return true;
 }
 
@@ -668,16 +690,38 @@ int32 Vr2Loader::loadObject(const NodeEntry &entry, NodeData &data) const {
 
 	// The tracks that the sample names; the first reference of each kind when it names none
 	uint32 imageIndex = 1;
-	uint32 hotSpotIndex = 1;
+	uint32 hotSpotIndex = 0;
 	if (!readTrackReference(sample, kAtomObjectImageTrack, kReferenceImage, imageIndex) ||
 	    !readTrackReference(sample, kAtomObjectHotSpotTrack, kReferenceHotSpot, hotSpotIndex))
 		return kErrBadNodeData;
 
+	// The first reference of each kind when the sample names none
+	const bool hotSpotNamed = hotSpotIndex != 0;
+	if (!hotSpotNamed)
+		hotSpotIndex = 1;
+
 	const QuickTime::TrackInfo *imageTrack = _source.referencedTrack(*_objectTrack, kReferenceImage, imageIndex);
 	const QuickTime::TrackInfo *hotSpotTrack = _source.referencedTrack(*_objectTrack, kReferenceHotSpot, hotSpotIndex);
+
+	// 5.0.2 drops the hot spot track of the first reference when its first picture from the start of the node does not start
+	// within the first sample of the object
+	if (_version >= QuickTime::kVersion5_02 && hotSpotTrack && !hotSpotNamed && !startsWithinObject(*hotSpotTrack, entry.startTime))
+		hotSpotTrack = nullptr;
 	out.imageTrackId = imageTrack ? imageTrack->id : 0;
 	out.hotSpotTrackId = hotSpotTrack ? hotSpotTrack->id : 0;
 	return out.imageTrackId ? kErrNone : kErrBadNodeData;
+}
+
+// Whether the first picture of a track from a movie time on starts while the first sample of the track of the object from
+// that time shows, or at its end
+bool Vr2Loader::startsWithinObject(const QuickTime::TrackInfo &hotSpots, QuickTime::TimeValue start) const {
+	const QuickTime::MovieInfo &info = _source.info();
+	QuickTime::TimeValue objectLength = 0;
+	QuickTime::TimeValue hotSpotLength = 0;
+	const QuickTime::TimeValue objectTime = nextSampleMovieTime(info, *_objectTrack, start, objectLength);
+	const QuickTime::TimeValue hotSpotTime = nextSampleMovieTime(info, hotSpots, start, hotSpotLength);
+
+	return hotSpotTime >= objectTime && hotSpotTime <= objectTime + objectLength;
 }
 
 bool Vr2Loader::readTrackReference(const QuickTime::AtomContainer &sample, QuickTime::OSType atomType, QuickTime::OSType referenceType,

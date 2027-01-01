@@ -77,6 +77,16 @@ public:
 	virtual void setSegmentRows(uint rows) {}
 
 	/**
+	 * Tells the decoder the pixel size that the destination asks for, before every frame: 8, 16 or 32.
+	 *
+	 * A decoder that writes pixels of the size that the destination wants (an indexed one for 8 bits, red,
+	 * green and blue otherwise) takes it from here.
+	 *
+	 * @param size  The wanted pixel size, as the decompressor answered it.
+	 */
+	virtual void setWantedPixelSize(uint16 size) {}
+
+	/**
 	 * Tells the decoder the accuracy of the sequence, before every frame.
 	 *
 	 * @param accuracy  The accuracy of the sequence, 512 being the normal one.
@@ -182,6 +192,8 @@ Image::Codec *createRawCodec(const CodecProfile &profile, uint16 width, uint16 h
 Image::Codec *createJpegCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createMjpaCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createMjpbCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
+Image::Codec *createDmb1Codec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
+Image::Codec *createAvrCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createMsvcCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createFlicCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createYuv2Codec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
@@ -260,6 +272,7 @@ Image::Codec *createIndeo3Codec(const CodecProfile &profile, uint16 width, uint1
 Image::Codec *createIndeo4Codec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createH263Codec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createBmpCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
+Image::Codec *createGifCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 //@}
 
 /**

@@ -101,6 +101,21 @@ public:
 	const Graphics::Surface *compose(const MovieOutput &output);
 
 	/**
+	 * Whether the badge is up: the host asked for it (kActionSetUseBadge), the bar is hidden and the
+	 * movie stands, after the controller drew it once. The badge is the icon of the release near the
+	 * bottom left of the picture of the movie; a press on its place shows the bar.
+	 */
+	bool badgeShown() const;
+
+	/**
+	 * Make the picture of a movie whose bar is hidden: the picture of the movie with the badge over
+	 * it while the badge is up.
+	 *
+	 * @return the picture, or 0 when the badge is not up and the picture of the movie is the one to show
+	 */
+	const Graphics::Surface *composeBadge(const MovieOutput &output);
+
+	/**
 	 * Draw the bar alone into a picture that has the bar's place, without the slider
 	 * of the volume that may be over it, as the original shows the bar.
 	 */
@@ -232,6 +247,9 @@ public:
 	/** The part of the bar that holds the mouse, or kPartNone. */
 	int capturedPart() const;
 
+	/** The movie that the controller controls. */
+	QuickTime::Movie *movie() const;
+
 	/** The flags that SetFlags set. */
 	uint32 flags() const { return _controllerFlags; }
 
@@ -295,6 +313,8 @@ private:
 	void updateSliderThumb(QuickTime::TimeValue time);
 	void clearSelectionBounds();
 	void updateMovieDisplay(bool forcePlayback);
+	void drawBadge();
+	Common::Rect badgeArea() const;
 	void runMovieTask();
 	QuickTime::TimeValue nextFrameTime(QuickTime::TimeValue time, int direction) const;
 	uint32 clockMillis() const;
@@ -402,6 +422,10 @@ private:
 	uint32 _lastPressTime;
 	Common::Point _lastPress;
 	bool _taskDone;
+
+	// The badge
+	Common::Rect _badgeRegion;           // Where the badge was drawn last, in the coordinates of the movie; empty before the first time.
+	bool _badgeOnScreen;                 // The last picture had the badge.
 
 	// The mouse
 	int _captureKind;

@@ -43,6 +43,8 @@ using namespace QuickTimeCodec5MjpegVectors;
 
 const OSType kMjpa = MKTAG('m', 'j', 'p', 'a');
 const OSType kMjpb = MKTAG('m', 'j', 'p', 'b');
+const OSType kDmb1 = MKTAG('d', 'm', 'b', '1');
+const OSType kAvr = MKTAG('a', 'v', 'r', ' ');
 
 /** The bytes of a field of one of the two pictures and how it is told. */
 struct FieldParts {
@@ -209,6 +211,67 @@ const FieldParts kTop = {kFrameTop, kDataTop, sizeof(kDataTop)};
 const FieldParts kBottom = {kFrameBottom, kDataBottom, sizeof(kDataBottom)};
 
 /**
+ * A field of the Motion-JPEG of AVI files: a JPEG image whose APP0 segment starts with the tag of
+ * the format, two bytes that the decoder does not look at and the size of the field twice, which is
+ * where the next field starts. A segment shorter than 14 bytes has the tag and not the sizes.
+ */
+inline void appendFieldOpen(Common::Array<byte> &out, const FieldParts &parts, bool tables, uint32 segmentLength = 16) {
+	static const byte kStart[2] = {0xFF, 0xD8};
+	static const byte kTag[4] = {'A', 'V', 'I', '1'};
+	const uint32 base = out.size();
+	append(out, kStart, sizeof(kStart));
+	out.push_back(0xFF);
+	out.push_back(0xE0);
+	out.push_back(0);
+	out.push_back((byte)segmentLength);
+	append(out, kTag, sizeof(kTag));
+	const uint32 sizeAt = out.size() + 2;
+	for (uint32 i = 0; i < segmentLength - 6; i++)
+		out.push_back(0);
+
+	if (tables) {
+		out.push_back(0xFF);
+		out.push_back(0xDB);
+		append(out, kQuantSegment, sizeof(kQuantSegment));
+		out.push_back(0xFF);
+		out.push_back(0xC4);
+		append(out, kHuffmanSegment, sizeof(kHuffmanSegment));
+	}
+
+	out.push_back(0xFF);
+	out.push_back(0xC0);
+	append(out, parts.frame, 17);
+	out.push_back(0xFF);
+	out.push_back(0xDA);
+	append(out, kScan, sizeof(kScan));
+	append(out, parts.data, parts.dataSize);
+	out.push_back(0xFF);
+	out.push_back(0xD9);
+	if (segmentLength >= 16) {
+		setValue(out, sizeAt, out.size() - base);
+		setValue(out, sizeAt + 4, out.size() - base);
+	}
+}
+
+/**
+ * A sample of the AVR format: the entropy coded data of each field and the marker that ends it, the
+ * first one led by the block of 128 bytes that ends in a restart marker when it is asked to.
+ */
+inline void appendFieldHeaderless(Common::Array<byte> &out, const FieldParts &parts, bool leadingBlock) {
+	if (leadingBlock) {
+		for (int i = 0; i < 126; i++)
+			out.push_back(0x55);
+
+		out.push_back(0xFF);
+		out.push_back(0xD7);
+	}
+
+	append(out, parts.data, parts.dataSize);
+	out.push_back(0xFF);
+	out.push_back(0xD9);
+}
+
+/**
  * A sample of two fields, the first of them with the rows of the first, upper field of a picture of
  * 24 by 21 pixels, 11 rows, and the second with the 10 rows of the other.
  */
@@ -259,7 +322,15 @@ public:
 		if (!_profile)
 			return;
 
-		_codec.reset((format == kMjpa ? createMjpaCodec : createMjpbCodec)(*_profile, kPictureWidth, kPictureHeight, 24, _version));
+		CodecFactory factory = createMjpbCodec;
+		if (format == kMjpa)
+			factory = createMjpaCodec;
+		else if (format == kDmb1)
+			factory = createDmb1Codec;
+		else if (format == kAvr)
+			factory = createAvrCodec;
+
+		_codec.reset(factory(*_profile, kPictureWidth, kPictureHeight, 24, _version));
 		QtCodec *codec = static_cast<QtCodec *>(_codec.get());
 		if (!extensions.empty())
 			codec->setDescriptionExtensions(extensions.data(), extensions.size());
@@ -879,3 +950,269 @@ private:
 
 const QuickTime::OSType QuickTimeCodec5MjpegIcmTestSuite::kFormats[2] = {QuickTimeCodec5MjpegTest::kMjpa, QuickTimeCodec5MjpegTest::kMjpb};
 const QuickTime::Version QuickTimeCodec5MjpegIcmTestSuite::kVersions[3] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
+
+namespace QuickTimeCodec5MjpegTest {
+
+inline Common::Array<byte> makeOpenSample(const FieldParts &first, const FieldParts &second, bool tables, uint32 segmentLength = 16) {
+	Common::Array<byte> sample;
+	appendFieldOpen(sample, first, tables, segmentLength);
+	appendFieldOpen(sample, second, tables, segmentLength);
+	return sample;
+}
+
+inline Common::Array<byte> makeHeaderlessSample(const FieldParts &first, const FieldParts &second, bool leadFirst, bool leadSecond) {
+	Common::Array<byte> sample;
+	appendFieldHeaderless(sample, first, leadFirst);
+	appendFieldHeaderless(sample, second, leadSecond);
+	return sample;
+}
+
+} // End of namespace QuickTimeCodec5MjpegTest
+
+// The Motion-JPEG of AVI files ('dmb1') and the AVR format ('avr '), which the decoder of Motion-JPEG
+// serves too: a field of an AVI file gives its size in an APP0 segment and the next field starts
+// there, a field of the AVR format has the data only. The pictures are those that the fields of
+// Motion-JPEG A make, as the same data is decoded.
+class QuickTimeCodec5MjpegAviTestSuite : public CxxTest::TestSuite {
+public:
+	void setUp() { _world.reset(new QuickTimeModernIcmTest::IcmWorld()); }
+	void tearDown() { _world.reset(); }
+
+	void test_the_two_formats_are_registered_with_the_profile_of_the_other_motion_jpeg_formats() {
+		using namespace QuickTimeCodec5MjpegTest;
+		static const QuickTime::OSType kProfiled[2] = {kDmb1, kAvr};
+		for (uint i = 0; i < ARRAYSIZE(kProfiled); i++) {
+			const CodecProfile *profile = findBuiltinProfile(kProfiled[i]);
+			TS_ASSERT(profile != nullptr);
+			if (!profile)
+				return;
+
+			TS_ASSERT_EQUALS(profile->decompressionSpeed, 400);
+			TS_ASSERT_EQUALS(profile->componentFlags[0], 0x28u);
+			TS_ASSERT(profile->depthMask & (1ull << 24));
+			TS_ASSERT(!(profile->depthMask & (1ull << 16)));
+		}
+
+		for (uint v = 0; v < 3; v++) {
+			QuickTimeModernIcmTest::IcmEnv env(kVersions[v], 32, kPictureWidth, kPictureHeight);
+			QuickTimeModern::registerModernCodecs(env.components, env.version, env.capabilities);
+			for (uint i = 0; i < ARRAYSIZE(kProfiled); i++)
+				TS_ASSERT(env.components.exists(ComponentDescription(QuickTimeModern::kImageCodecComponentType, kProfiled[i], 0)));
+		}
+	}
+
+	void test_the_second_field_of_a_sample_of_an_avi_file_starts_where_the_first_says() {
+		using namespace QuickTimeCodec5MjpegTest;
+		for (uint v = 0; v < 3; v++) {
+			QuickTimeCodec5MjpegTest::Decoder decoder(kDmb1, kVersions[v], makeExtensions(true, false, false));
+			TS_ASSERT(decoder.ready());
+			if (!decoder.ready())
+				return;
+
+			const Graphics::Surface *picture = decoder.decode(makeOpenSample(kTop, kBottom, true));
+			TS_ASSERT(picture != nullptr);
+			if (picture)
+				checkPicture(*picture, kPictureTop, kPictureHeight);
+		}
+	}
+
+	void test_the_bottom_field_first_of_the_description_applies_to_the_fields_of_an_avi_file() {
+		using namespace QuickTimeCodec5MjpegTest;
+		for (uint v = 0; v < 3; v++) {
+			QuickTimeCodec5MjpegTest::Decoder decoder(kDmb1, kVersions[v], makeExtensions(true, true, false));
+			TS_ASSERT(decoder.ready());
+			if (!decoder.ready())
+				return;
+
+			const Graphics::Surface *picture = decoder.decode(makeOpenSample(kBottom, kTop, true));
+			TS_ASSERT(picture != nullptr);
+			if (picture)
+				checkPicture(*picture, kPictureTop, kPictureHeight);
+		}
+	}
+
+	void test_the_fields_of_an_avi_file_take_the_tables_of_the_description_that_they_leave_out() {
+		using namespace QuickTimeCodec5MjpegTest;
+		for (uint v = 0; v < 3; v++) {
+			QuickTimeCodec5MjpegTest::Decoder decoder(kDmb1, kVersions[v], makeExtensions(true, false, true));
+			TS_ASSERT(decoder.ready());
+			if (!decoder.ready())
+				return;
+
+			const Graphics::Surface *picture = decoder.decode(makeOpenSample(kTop, kBottom, false));
+			TS_ASSERT(picture != nullptr);
+			if (picture)
+				checkPicture(*picture, kPictureTop, kPictureHeight);
+		}
+	}
+
+	void test_a_field_that_does_not_give_its_size_is_refused() {
+		using namespace QuickTimeCodec5MjpegTest;
+
+		// a plain image has no segment of the format
+		FieldOptions plain;
+		plain.header = false;
+		QuickTimeCodec5MjpegTest::Decoder decoder(kDmb1, kVersion4_12, makeExtensions(true, false, false));
+		TS_ASSERT(decoder.ready());
+		if (decoder.ready())
+			TS_ASSERT(decoder.decode(makeSample(kMjpa, kTop, kBottom, plain, plain)) == nullptr);
+	}
+
+	void test_only_5_02_takes_a_segment_of_less_than_14_bytes_for_a_field_that_has_no_end() {
+		using namespace QuickTimeCodec5MjpegTest;
+
+		// one field with all the rows of the picture: the same whether its segment is short or long
+		Common::Array<byte> shortSample;
+		appendFieldOpen(shortSample, kTop, true, 12);
+		Common::Array<byte> longSample;
+		appendFieldOpen(longSample, kTop, true, 16);
+
+		QuickTimeCodec5MjpegTest::Decoder whole(kDmb1, kVersion5_02, Common::Array<byte>());
+		QuickTimeCodec5MjpegTest::Decoder other(kDmb1, kVersion5_02, Common::Array<byte>());
+		TS_ASSERT(whole.ready() && other.ready());
+		if (!whole.ready() || !other.ready())
+			return;
+
+		const Graphics::Surface *expected = whole.decode(longSample);
+		const Graphics::Surface *picture = other.decode(shortSample);
+		TS_ASSERT(expected != nullptr);
+		TS_ASSERT(picture != nullptr);
+		if (expected && picture) {
+			for (int y = 0; y < kPictureHeight; y++)
+				TS_ASSERT_EQUALS(memcmp(picture->getBasePtr(0, y), expected->getBasePtr(0, y), kPictureWidth * 3), 0);
+		}
+
+		// 4.1.2 has no size for it, and a sample of two fields has none in any release
+		QuickTimeCodec5MjpegTest::Decoder older(kDmb1, kVersion4_12, Common::Array<byte>());
+		TS_ASSERT(older.ready());
+		if (older.ready())
+			TS_ASSERT(older.decode(shortSample) == nullptr);
+
+		QuickTimeCodec5MjpegTest::Decoder twoFields(kDmb1, kVersion5_02, makeExtensions(true, false, false));
+		TS_ASSERT(twoFields.ready());
+		if (twoFields.ready())
+			TS_ASSERT(twoFields.decode(makeOpenSample(kTop, kBottom, true, 12)) == nullptr);
+	}
+
+	void test_the_fields_of_the_avr_format_have_the_tables_of_the_description_and_no_markers() {
+		using namespace QuickTimeCodec5MjpegTest;
+		for (uint v = 0; v < 3; v++) {
+			QuickTimeCodec5MjpegTest::Decoder decoder(kAvr, kVersions[v], makeExtensions(true, false, true));
+			TS_ASSERT(decoder.ready());
+			if (!decoder.ready())
+				return;
+
+			const Graphics::Surface *picture = decoder.decode(makeHeaderlessSample(kTop, kBottom, false, false));
+			TS_ASSERT(picture != nullptr);
+			if (picture)
+				checkPicture(*picture, kPictureTop, kPictureHeight);
+		}
+	}
+
+	void test_a_block_of_128_bytes_that_ends_in_a_restart_marker_leads_a_field_of_the_avr_format() {
+		using namespace QuickTimeCodec5MjpegTest;
+		static const bool kLeading[3][2] = {{true, false}, {false, true}, {true, true}};
+		for (uint i = 0; i < 3; i++) {
+			QuickTimeCodec5MjpegTest::Decoder decoder(kAvr, kVersion4_12, makeExtensions(true, false, true));
+			TS_ASSERT(decoder.ready());
+			if (!decoder.ready())
+				return;
+
+			const Graphics::Surface *picture = decoder.decode(makeHeaderlessSample(kTop, kBottom, kLeading[i][0], kLeading[i][1]));
+			TS_ASSERT(picture != nullptr);
+			if (picture)
+				checkPicture(*picture, kPictureTop, kPictureHeight);
+		}
+	}
+
+	void test_the_avr_format_needs_the_tables_of_the_description() {
+		using namespace QuickTimeCodec5MjpegTest;
+		QuickTimeCodec5MjpegTest::Decoder none(kAvr, kVersion5_02, makeExtensions(true, false, false));
+		TS_ASSERT(none.ready());
+		if (none.ready())
+			TS_ASSERT(none.decode(makeHeaderlessSample(kTop, kBottom, false, false)) == nullptr);
+	}
+
+	void test_the_bottom_field_first_of_the_description_applies_to_the_avr_format() {
+		using namespace QuickTimeCodec5MjpegTest;
+		QuickTimeCodec5MjpegTest::Decoder decoder(kAvr, kVersion5_02, makeExtensions(true, true, true));
+		TS_ASSERT(decoder.ready());
+		if (!decoder.ready())
+			return;
+
+		const Graphics::Surface *picture = decoder.decode(makeHeaderlessSample(kBottom, kTop, false, false));
+		TS_ASSERT(picture != nullptr);
+		if (picture)
+			checkPicture(*picture, kPictureTop, kPictureHeight);
+	}
+
+	void test_the_pictures_of_the_two_formats_are_drawn_through_a_sequence() {
+		using namespace QuickTimeCodec5MjpegTest;
+		for (uint v = 0; v < 3; v++) {
+			for (uint f = 0; f < 2; f++) {
+				const OSType format = f == 0 ? kDmb1 : kAvr;
+				Drawing drawing(kVersions[v], 32, format, 24, fiel());
+				if (f == 1) {
+					// the AVR format has its tables in the description
+					DescExtension quant;
+					quant.type = MKTAG('m', 'j', 'q', 't');
+					quant.data.resize(sizeof(kQuantSegment));
+					memcpy(quant.data.data(), kQuantSegment, sizeof(kQuantSegment));
+					drawing.description.extensions.push_back(quant);
+					DescExtension huffman;
+					huffman.type = MKTAG('m', 'j', 'h', 't');
+					huffman.data.resize(sizeof(kHuffmanSegment));
+					memcpy(huffman.data.data(), kHuffmanSegment, sizeof(kHuffmanSegment));
+					drawing.description.extensions.push_back(huffman);
+				}
+
+				TS_ASSERT(drawing.begin());
+				if (!drawing.sequence)
+					return;
+
+				TS_ASSERT_EQUALS(drawing.draw(f == 0 ? makeOpenSample(kTop, kBottom, true) : makeHeaderlessSample(kTop, kBottom, false, false)), kNoErr);
+				for (int y = 0; y < kPictureHeight; y++) {
+					for (int x = 0; x < kPictureWidth; x++) {
+						byte red, green, blue;
+						drawing.colorAt(x, y, red, green, blue);
+						const byte *want = kPictureTop + (y * kPictureWidth + x) * 3;
+						TS_ASSERT_EQUALS(red, want[0]);
+						TS_ASSERT_EQUALS(green, want[1]);
+						TS_ASSERT_EQUALS(blue, want[2]);
+					}
+				}
+			}
+		}
+	}
+
+private:
+	static const QuickTime::Version kVersions[3];
+
+	// the atom that says that a sample has two fields, and which of them comes first
+	static Common::Array<byte> fiel() {
+		Common::Array<byte> data;
+		data.push_back(2);
+		data.push_back(1);
+		return data;
+	}
+
+	static void checkPicture(const Graphics::Surface &picture, const byte *expected, int rows) {
+		using namespace QuickTimeCodec5MjpegTest;
+		TS_ASSERT_EQUALS(picture.w, kPictureWidth);
+		TS_ASSERT_EQUALS(picture.h, kPictureHeight);
+		for (int y = 0; y < rows; y++) {
+			for (int x = 0; x < kPictureWidth; x++) {
+				byte red, green, blue;
+				rgbOf(picture, x, y, red, green, blue);
+				const byte *want = expected + (y * kPictureWidth + x) * 3;
+				TS_ASSERT_EQUALS(red, want[0]);
+				TS_ASSERT_EQUALS(green, want[1]);
+				TS_ASSERT_EQUALS(blue, want[2]);
+			}
+		}
+	}
+
+	Common::ScopedPtr<QuickTimeModernIcmTest::IcmWorld> _world;
+};
+
+const QuickTime::Version QuickTimeCodec5MjpegAviTestSuite::kVersions[3] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};

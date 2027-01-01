@@ -52,6 +52,23 @@ public:
 	bool hasCharacteristic(QuickTime::OSType characteristic) const override { return characteristic == QuickTimeModern::kAudioCharacteristic; }
 };
 
+// A track with wired actions: the handler says that it has them and shows nothing
+class ActionsHandler : public QuickTimeModernMovieTest::FakeHandler {
+public:
+	explicit ActionsHandler(QuickTimeModernMovieTest::Environment &env) : FakeHandler(env) {}
+	QuickTime::OSType mediaType() const override { return MKTAG('f', 'a', 'k', 'n'); }
+	bool hasCharacteristic(QuickTime::OSType characteristic) const override { return characteristic == MKTAG('a', 'c', 't', 'n'); }
+};
+
+class ActionsComponent : public QuickTimeModern::MediaHandlerComponent {
+public:
+	explicit ActionsComponent(QuickTimeModernMovieTest::Environment &env) : _env(env) {}
+	QuickTimeModern::MediaHandler *createHandler() override { return new ActionsHandler(_env); }
+
+private:
+	QuickTimeModernMovieTest::Environment &_env;
+};
+
 class AudioComponent : public QuickTimeModern::MediaHandlerComponent {
 public:
 	explicit AudioComponent(QuickTimeModernMovieTest::Environment &env) : _env(env) {}
@@ -67,7 +84,8 @@ private:
 class ControllerWorld {
 public:
 	explicit ControllerWorld(QuickTime::Version version = QuickTime::kVersion3_0, uint32 width = 160, uint32 height = 120, uint32 duration = 1200,
-			bool sound = false, uint depth = 32, QuickTime::ResourcePack *pack = nullptr, uint32 volume = 0x100) : _runtime(nullptr), _movie(nullptr) {
+			bool sound = false, uint depth = 32, QuickTime::ResourcePack *pack = nullptr, uint32 volume = 0x100, bool actions = false)
+			: _runtime(nullptr), _movie(nullptr) {
 		_options.timeSource = &_clock;
 		_options.dropLateFrames = false;
 		_options.display = QuickTime::DisplayModel::forDepth(depth);
@@ -81,6 +99,9 @@ public:
 		_runtime->components().registerComponent(QuickTimeModern::describeMediaHandler(MKTAG('f', 'a', 'k', 'a')), info, new AudioComponent(_env),
 			QuickTime::kRegisterOwned);
 
+		_runtime->components().registerComponent(QuickTimeModern::describeMediaHandler(MKTAG('f', 'a', 'k', 'n')), info, new ActionsComponent(_env),
+			QuickTime::kRegisterOwned);
+
 		_env.knobs[1].frameStep = 40;
 
 		Tracks tracks;
@@ -89,6 +110,9 @@ public:
 
 		if (sound)
 			tracks.push_back(QuickTimeModernMovieTest::fakeTrack(2, duration, 0, 0, 0, "faka"));
+
+		if (actions)
+			tracks.push_back(QuickTimeModernMovieTest::fakeTrack(3, duration, 0, 0, 0, "fakn"));
 
 		_file = QuickTimeModernMovieTest::Rig::file(tracks, duration, 0x10000, volume);
 		Common::SeekableReadStream *stream = new Common::MemoryReadStream(_file.data(), _file.size());
@@ -100,6 +124,7 @@ public:
 	~ControllerWorld() { delete _runtime; }
 
 	bool opened() const { return _movie != nullptr; }
+	QuickTimeModern::ModernRuntime &runtime() { return *_runtime; }
 	ModernMovie &movie() { return *_movie; }
 	StandardController &controller() { return *_movie->controller(); }
 	QuickTimeModernMovieTest::ManualClock &manualClock() { return _clock; }
@@ -586,15 +611,22 @@ public:
 		TS_ASSERT_EQUALS(world.movie().rate(), 0);
 	}
 
-	void test_a_press_outside_the_bar_is_not_for_the_controller() {
+	void test_a_press_beyond_the_picture_is_not_for_the_controller() {
 		World world;
 		Common::Event event;
 		event.type = Common::EVENT_LBUTTONDOWN;
-		event.mouse = Common::Point(50, 60);
+		event.mouse = Common::Point(250, 60);
 
 		TS_ASSERT(!world.movie().handleEvent(event));
 		TS_ASSERT_EQUALS(world.movie().rate(), 0);
 		event.mouse = Common::Point(50, 128);
+		TS_ASSERT(world.movie().handleEvent(event));
+		event.type = Common::EVENT_LBUTTONUP;
+		TS_ASSERT(world.movie().handleEvent(event));
+
+		// A press on the picture is a press on the movie, which the controller takes
+		event.type = Common::EVENT_LBUTTONDOWN;
+		event.mouse = Common::Point(50, 60);
 		TS_ASSERT(world.movie().handleEvent(event));
 	}
 
@@ -906,17 +938,24 @@ public:
 		TS_ASSERT_EQUALS(world.get<uint32>(QuickTimeModern::kActionGetFlags), 1u);
 	}
 
-	void test_the_component_answers_can_do_by_the_selector_table() {
+	void test_the_controller_of_a_movie_says_it_can_do_the_selectors_that_it_answers_and_no_other() {
 		World world;
 		const StandardControllerRef &controller = world.controller();
 
-		TS_ASSERT(controller.canDo(9));
-		TS_ASSERT(controller.canDo(2));
-		TS_ASSERT(controller.canDo(49));
+		static const int16 answered[] = {4, 7, 8, 9, 14, 15, 16, 20, 22, 25, 26, 27, 28, 37, 45, 46};
+		for (uint i = 0; i < ARRAYSIZE(answered); i++)
+			TS_ASSERT(controller.canDo(answered[i]));
+
+		// What the component that opens the controller answers, the setting of the movie, is not the controller's
+		TS_ASSERT(!controller.canDo(2));
+		TS_ASSERT(!controller.canDo(3));
+		TS_ASSERT(!controller.canDo(6));
 		TS_ASSERT(!controller.canDo(0));
 		TS_ASSERT(!controller.canDo(1));
+		TS_ASSERT(!controller.canDo(5));
 		TS_ASSERT(!controller.canDo(38));
 		TS_ASSERT(!controller.canDo(39));
+		TS_ASSERT(!controller.canDo(49));
 		TS_ASSERT(!controller.canDo(50));
 		TS_ASSERT(!controller.canDo(51));
 		TS_ASSERT(controller.canDo(-1));

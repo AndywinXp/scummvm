@@ -328,6 +328,14 @@ public:
 	 */
 	int32 loadNode(uint32 id, NodeData &data);
 
+	/**
+	 * A cursor that the movie carries for its hot spots.
+	 *
+	 * @param type  'crsr' or 'CURS'.
+	 * @return false when the movie has none by that id
+	 */
+	bool readCursor(QuickTime::OSType type, int32 id, Common::Array<byte> &data) const;
+
 private:
 	World(QuickTime::Version version, MovieFormat format);
 

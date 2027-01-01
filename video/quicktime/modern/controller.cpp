@@ -23,6 +23,7 @@
 
 #include "common/textconsole.h"
 
+#include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/runtime.h"
 #include "video/quicktime/modern/wired_events.h"
@@ -93,6 +94,9 @@ bool LoopPolicy::wrap(ModernMovie &movie) {
 
 	if (_mode == kLoopPalindrome) {
 		movie.setRate(-rate);
+
+		// The controller plays the other way too
+		movie.controllerMovieChanged();
 		return true;
 	}
 
@@ -150,13 +154,15 @@ enum ControllerSelectorNumber {
 	kSelectorSetVisible = 14,
 	kSelectorGetVisible = 15,
 	kSelectorGetControllerBoundsRect = 16,
+	kSelectorMovieChanged = 20,
+	kSelectorGetCurrentTime = 22,
+	kSelectorActivate = 25,
 	kSelectorIdle = 26,
+	kSelectorKey = 27,
+	kSelectorClick = 28,
 	kSelectorGetControllerInfo = 37,
 	kSelectorSetActionFilterWithRefCon = 45,
-	kSelectorLastBase = 49,
-	kSelectorGetDoActionsProc = 50,
-	kSelectorAddMovieSegment = 51,
-	kSelectorTrimMovieSegment = 52
+	kSelectorPtInController = 46
 };
 
 // The standard selectors of every component that the controller answers a CanDo of
@@ -177,6 +183,10 @@ StandardController::StandardController(ModernMovie &movie) : ControllerComponent
 
 	ModernRuntime &runtime = movie.runtime();
 	_bar.reset(new ControllerBar(runtime.version(), runtime.options().resources));
+	_badge.reset(new ControllerBadge(runtime.version(), runtime.options().resources));
+	rebuildChapters();
+	updateNextLink();
+	updatePreview();
 }
 
 StandardController::~StandardController() {
@@ -199,7 +209,20 @@ void StandardController::init() {
 	_useBadge = false;
 	_dragEnabled = false;
 	_cursorSettingEnabled = false;
-	_volumeStep = 64;
+	_volumeStep = 0;
+	_chapterCount = 0;
+	_chapterTrack = nullptr;
+	_chapterModeSlider = false;
+	_previewStart = -1;
+	_previewEnd = -1;
+	_hasNextLink = false;
+	_nextLinkFollowed = false;
+	_endNotified = false;
+	_lastClickTime = 0;
+	_badgeWasShown = false;
+	_badgeHeld = false;
+	_badgeDrawn = false;
+	_badgeDrawnHeld = false;
 	_filter = nullptr;
 	_filterRefCon = nullptr;
 
@@ -243,6 +266,18 @@ void StandardController::init() {
 	_scrubHintPending = false;
 	_scrubRate = 0;
 	_scrubPlayEveryFrame = false;
+	_shuttleStartRate = 0;
+	_shuttleRate = 0;
+}
+
+void StandardController::updatePreview() {
+	// A movie that previews has the interval of its header as what it plays and what the slider shows
+	_previewStart = -1;
+	_previewEnd = -1;
+	if (_movie && _movie->previewMode()) {
+		_previewStart = _movie->info().previewTime;
+		_previewEnd = _previewStart + _movie->info().previewDuration;
+	}
 }
 
 uint32 StandardController::ticks() const {
@@ -308,6 +343,8 @@ void StandardController::setVisible(bool visible) {
 		_thumbTime = _movie ? _movie->getCurrentTime() : 0;
 		updatePlayState();
 	}
+
+	updateBadge();
 }
 
 Common::Rect StandardController::barRect() const {
@@ -328,10 +365,21 @@ ControllerBarState StandardController::barState() const {
 	// is the look of a button that is up
 	state.pressedElement = (_tracking == kTrackButton && _inside && _pressed != kElementSpeaker) || _tracking == kTrackVolume ? _pressed : (int)kElementNone;
 	state.thumbPressed = _thumbPressed;
-	state.movieTime = _thumbTime;
-	state.duration = _movie ? _movie->duration() : 0;
+	// The slider stands for the whole movie, or for the chapter that the movie is in
+	TimeValue rangeStart = 0;
+	TimeValue rangeDuration = 0;
+	if (_movie)
+		sliderRange(rangeStart, rangeDuration);
+
+	state.movieTime = _thumbTime - rangeStart;
+	state.duration = rangeDuration;
 	state.active = _active;
 	state.redrawn = _redrawn;
+
+	if (_tracking == kTrackShuttle && _movie) {
+		state.shuttle = true;
+		state.shuttleRate = fixDiv(_shuttleRate, _movie->preferredRate());
+	}
 
 	if (_tracking == kTrackVolume) {
 		state.popup = true;
@@ -411,7 +459,10 @@ void StandardController::drawBar(Graphics::ManagedSurface &surface) {
 }
 
 bool StandardController::needsDraw() const {
-	if (!_visible || !_bar || _layout.bar().isEmpty())
+	if (!_visible)
+		return badgeNeedsDraw();
+
+	if (!_bar || _layout.bar().isEmpty())
 		return false;
 
 	return !_drawn || !(_drawnState == barState());
@@ -422,11 +473,24 @@ void StandardController::movieChanged() {
 		return;
 
 	_nextUpdateTick = 0;
+	updateNextLink();
+	updatePreview();
 
 	// A movie that the host started or stopped is a playing or a standing movie for the play button
 	// too
 	if (!_playEveryFrame && !_inScrub)
 		_playRate = _movie->rate();
+
+	updateBadge();
+}
+
+void StandardController::loopModeChanged(LoopMode mode) {
+	// A movie that stops looping keeps the flag of the palindrome, as the action that sets the loop leaves it
+	_looping = mode != kLoopNone;
+	if (mode != kLoopNone)
+		_palindrome = mode == kLoopPalindrome;
+
+	movieChanged();
 }
 
 void StandardController::updateThumb(TimeValue movieTime) {
@@ -435,8 +499,12 @@ void StandardController::updateThumb(TimeValue movieTime) {
 
 	// The track is drawn again when the thumb moves, and the first time after the whole bar was
 	// drawn
-	const TimeValue duration = _movie ? _movie->duration() : 0;
-	const bool moved = _bar && _bar->thumbPosition(_layout, movieTime, duration) != _bar->thumbPosition(_layout, _thumbTime, duration);
+	TimeValue rangeStart = 0;
+	TimeValue duration = 0;
+	if (_movie)
+		sliderRange(rangeStart, duration);
+
+	const bool moved = _bar && _bar->thumbPosition(_layout, movieTime - rangeStart, duration) != _bar->thumbPosition(_layout, _thumbTime - rangeStart, duration);
 	if (_visible && (moved || !_thumbValid)) {
 		if (_version >= kVersion4_12)
 			_redrawn.add(kElementTrack);
@@ -480,11 +548,19 @@ void StandardController::updatePlayState() {
 	if (playing && direction == 0)
 		doAction(kActionPlay, (intptr)0);
 
+	// A movie with a badge that stopped at its end goes back to the start, where the badge shows it
+	if (direction != _playDirection && direction == 0 && _useBadge && !_visible && (_movie->timeBase().status() & kTimeBaseAfterStopTime))
+		goToTime(ControllerTime(0, _movie->timeScale()));
+
 	// The play button shows another symbol
 	if ((direction != 0) != (_playDirection != 0) && _visible)
 		_redrawn.add(kElementPlay, playLook());
 
 	_playDirection = direction;
+
+	// A movie that reached its end follows its 'next' link; from 5.02 the filter is told as well
+	if (_version >= kVersion5_02 ? playbackEnded() : (_version >= kVersion4_12 && _hasNextLink && playbackEnded()))
+		linkToNextMovieAtEnd();
 }
 
 uint8 StandardController::playLook() const {
@@ -564,9 +640,11 @@ void StandardController::idle() {
 
 	refreshDisplay();
 
-	// A button that is held repeats
+	// A button that is held repeats, and the step buttons that are a slider of rates go on with the rate of the pointer
 	if (_tracking == kTrackButton)
 		trackButton(_lastPoint, true);
+	else if (_tracking == kTrackShuttle)
+		trackShuttle(_lastPoint, true);
 
 	// A thumb that is still held after the first move of a movie that stood: the movie is scrubbed
 	// from here on
@@ -578,6 +656,7 @@ void StandardController::idle() {
 
 void StandardController::refreshDisplay() {
 	updatePlayState();
+	updateBadge();
 
 	// The thumb and the picture of the bar move twice a second, or at once when something asked for
 	// it
@@ -586,6 +665,70 @@ void StandardController::refreshDisplay() {
 		updateThumb(_movie->getCurrentTime());
 		_nextUpdateTick = now + kThumbUpdateTicks;
 	}
+}
+
+namespace {
+
+// The badge stands 6 pixels from the left and from the bottom of the picture of the movie
+const int kBadgeMargin = 6;
+
+} // End of anonymous namespace
+
+bool StandardController::badgeShown() const {
+	if (!_movie || !_useBadge || _visible || _playRate != 0 || !_badge || _badge->isEmpty())
+		return false;
+
+	return !movieRect().isEmpty();
+}
+
+Common::Rect StandardController::badgeRect() const {
+	if (!badgeShown())
+		return Common::Rect();
+
+	const int bottom = movieRect().height() - kBadgeMargin;
+	return Common::Rect(kBadgeMargin, bottom - _badge->height(), kBadgeMargin + _badge->width(), bottom);
+}
+
+bool StandardController::badgeHit(const Common::Point &where) const {
+	const Common::Rect area = badgeRect();
+	if (area.isEmpty())
+		return false;
+
+	// The press is looked for in the smallest rectangle that holds the mask
+	Common::Rect bounds = _badge->maskBounds();
+	bounds.translate(area.left, area.top);
+	return bounds.contains(where);
+}
+
+void StandardController::drawBadge(Graphics::ManagedSurface &surface) {
+	const Common::Rect area = badgeRect();
+	if (area.isEmpty())
+		return;
+
+	_badge->draw(surface, area.origin(), _badgeHeld);
+	_badgeDrawn = true;
+	_badgeDrawnHeld = _badgeHeld;
+}
+
+bool StandardController::badgeNeedsDraw() const {
+	return badgeShown() && (!_badgeDrawn || _badgeDrawnHeld != _badgeHeld);
+}
+
+void StandardController::updateBadge() {
+	if (!_movie)
+		return;
+
+	const bool shown = badgeShown();
+	if (shown == _badgeWasShown)
+		return;
+
+	// The picture under the badge comes back when it goes, and the badge is drawn when it comes
+	if (!shown)
+		redrawArea(*_movie, _badgeArea);
+
+	_badgeWasShown = shown;
+	_badgeArea = badgeRect();
+	_badgeDrawn = false;
 }
 
 uint32 StandardController::info() {
@@ -603,34 +746,99 @@ uint32 StandardController::info() {
 			info |= kInfoIsInPalindrome;
 	}
 
+	if (_movie && _movie->hasTracksWith(MKTAG('a', 'c', 't', 'n')))
+		info |= kInfoMovieIsInteractive;
+
 	return info;
 }
 
-bool StandardController::canDo(int16 selector) const {
+bool StandardController::answers(int16 selector) {
 	if (selector < 0)
 		return selector == kSelectorTarget || selector == kSelectorVersion || selector == kSelectorCanDo || selector == kSelectorClose ||
 			selector == kSelectorOpen;
 
-	if (selector >= 2 && selector <= kSelectorLastBase)
-		return selector != 38 && selector != 39;
-
-	if (selector == kSelectorGetDoActionsProc)
-		return _version >= kVersion4_12;
-
-	return (selector == kSelectorAddMovieSegment || selector == kSelectorTrimMovieSegment) && _version >= kVersion5_02;
+	// The selectors that the controller of a movie answers; the movie itself is given and taken away by the component
+	// that opens the controllers
+	switch (selector) {
+	case kSelectorGetMovie:
+	case kSelectorIsPlayerEvent:
+	case kSelectorSetActionFilter:
+	case kSelectorDoAction:
+	case kSelectorSetVisible:
+	case kSelectorGetVisible:
+	case kSelectorGetControllerBoundsRect:
+	case kSelectorMovieChanged:
+	case kSelectorGetCurrentTime:
+	case kSelectorActivate:
+	case kSelectorIdle:
+	case kSelectorKey:
+	case kSelectorClick:
+	case kSelectorGetControllerInfo:
+	case kSelectorSetActionFilterWithRefCon:
+	case kSelectorPtInController:
+		return true;
+	default:
+		return false;
+	}
 }
 
 ComponentResult StandardController::controllerCall(ComponentInstance *instance, int16 selector, void *params) {
 	switch (selector) {
+	case kSelectorGetMovie:
+		static_cast<ControllerCallMovie *>(params)->movie = _movie;
+		return kNoErr;
+	case kSelectorIsPlayerEvent:
+		// The event goes through the movie, which gives it to the objects of the tracks first
+		return _movie && _movie->handleEvent(*static_cast<const Common::Event *>(params)) ? 1 : 0;
 	case kSelectorDoAction: {
 		ControllerCallAction *call = static_cast<ControllerCallAction *>(params);
 		return doAction(call->action, call->parameter);
 	}
+	case kSelectorMovieChanged:
+		// The tracks of the movie may have changed
+		if (_movie) {
+			rebuildChapters();
+			layoutChanged();
+			movieChanged();
+		}
+
+		return kNoErr;
+	case kSelectorGetCurrentTime: {
+		ControllerCallTime *call = static_cast<ControllerCallTime *>(params);
+		if (call->scale)
+			*call->scale = _movie ? _movie->timeScale() : 0;
+
+		return _movie ? _movie->getCurrentTime() : 0;
+	}
+	case kSelectorActivate:
+		return doAction(*static_cast<const bool *>(params) ? kActionActivate : kActionDeactivate, (intptr)0);
+	case kSelectorKey: {
+		const ControllerCallKey *call = static_cast<const ControllerCallKey *>(params);
+		ControllerEvent event;
+		event.key = call->key;
+		event.modifiers = call->modifiers;
+		return doAction(kActionKey, &event);
+	}
+	case kSelectorClick: {
+		const ControllerCallClick *call = static_cast<const ControllerCallClick *>(params);
+		ControllerEvent event;
+		event.where = call->where;
+		event.modifiers = call->modifiers;
+		event.when = call->when;
+		return doAction(kActionMouseDown, &event);
+	}
+	case kSelectorPtInController:
+		return _visible && _layout.bar().contains(*static_cast<const Common::Point *>(params)) ? 1 : 0;
 	case kSelectorIdle:
 		idle();
 		return kNoErr;
 	case kSelectorSetVisible:
-		setVisible(*static_cast<const bool *>(params));
+		// The movie makes room for the bar
+		if (_movie)
+			_movie->setControllerVisible(*static_cast<const bool *>(params));
+		else
+			setVisible(*static_cast<const bool *>(params));
+
 		return kNoErr;
 	case kSelectorGetVisible:
 		return _visible ? 1 : 0;

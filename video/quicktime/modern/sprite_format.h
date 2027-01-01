@@ -69,6 +69,9 @@ const OSType kAtomHasActions = 105;
 const OSType kAtomTrackVisible = 106;
 const OSType kAtomIdleFrequency = 107;
 
+// The property atom that says the sprites take the keys (5.02)
+const OSType kAtomKeyEntry = MKTAG('k', 'e', 'd', 't');
+
 // The atoms of a sprite atom and of a key sample that the events use
 const OSType kTagEvent = MKTAG('e', 'v', 'n', 't');
 const OSType kTagFrameEvent = MKTAG('f', 'r', 'a', 'm');
@@ -80,6 +83,7 @@ const uint32 kTaskFlagNoDraw = 0x0800;
 const uint32 kTaskFlagChildMovie = 0x1000;
 
 const OSType kActionsCharacteristic = MKTAG('a', 'c', 't', 'n');
+const OSType kKeyFocusCharacteristic = MKTAG('k', 'e', 'y', 'f');
 const OSType kZlibCompressor = MKTAG('z', 'l', 'i', 'b');
 
 // A sprite that nothing says anything of is not shown, has no matrix, is in layer 0 and copies

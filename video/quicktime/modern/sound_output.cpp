@@ -86,7 +86,7 @@ const uint32 kMixBlock = 1024;
 SoundOutput::SoundOutput(SoundClockComponent *soundClock) : _clock(soundClock), _lock(g_system ? new Common::Mutex() : nullptr), _rate(22050),
 		_filtered(false), _lastBits(16), _lastChannels(1), _volume(0x100), _balance(0), _leftVolume(kUnityVolume),
 		_rightVolume(kUnityVolume), _framesOut(0), _loopMarked(false), _oldFrames(0), _origin(0), _timelineSet(false), _currentEditRate(0x10000),
-		_currentSourceRate16(0), _currentRate16(0) {
+		_currentSourceRate16(0), _currentRate16(0), _toneAvailable(false), _heldFirst(0), _heldRate16(0), _heldBits(16), _heldChannels(1) {
 	makeConverter();
 }
 
@@ -95,6 +95,9 @@ SoundOutput::~SoundOutput() {
 }
 
 void SoundOutput::makeConverter() {
+	_held.clear();
+	_heldFirst = 0;
+
 	// The filter that the original gives a processor that it does not know has 60 taps
 	if (_filtered)
 		_converter.reset(new FilteredRateConverter(60));
@@ -111,6 +114,18 @@ void SoundOutput::setFilteredConversion(bool filtered) {
 	ScopedLock lock(_lock);
 	_filtered = filtered;
 	makeConverter();
+}
+
+void SoundOutput::setToneRelease(QuickTime::Version version) {
+	ScopedLock lock(_lock);
+	_toneAvailable = version >= QuickTime::kVersion4_12;
+	_tone.setVersion(version);
+}
+
+void SoundOutput::setToneControls(int16 bass, int16 treble) {
+	ScopedLock lock(_lock);
+	if (_toneAvailable)
+		_tone.setControls(bass, treble);
 }
 
 uint64 SoundOutput::framesOut() const {
@@ -142,6 +157,8 @@ void SoundOutput::flush() {
 	ScopedLock lock(_lock);
 	_waiting.clear();
 	_converter->flush();
+	_held.clear();
+	_heldFirst = 0;
 	_framesOut = 0;
 	_origin = 0;
 	_timelineSet = false;
@@ -154,10 +171,57 @@ void SoundOutput::appendToConverter(const SoundPiece &piece) {
 	_converter->setFormat(piece.sampleBits, piece.channels);
 	_lastBits = piece.sampleBits;
 	_lastChannels = piece.channels;
-	_converter->append(piece.pcm.data(), piece.frames(), RateParameters(rate16, piece.rateMultiplier, _rate << 16));
+	const RateParameters parameters(rate16, piece.rateMultiplier, _rate << 16);
+	if (_toneAvailable) {
+		_held = piece.pcm;
+		_heldFirst = 0;
+		_heldParameters = parameters;
+		_heldRate16 = rate16;
+		_heldBits = piece.sampleBits;
+		_heldChannels = piece.channels;
+		_tone.startSound(rate16);
+		feedHeld();
+	} else {
+		_converter->append(piece.pcm.data(), piece.frames(), parameters);
+	}
+
 	_currentEditRate = piece.editRate;
 	_currentSourceRate16 = piece.sourceRate16;
 	_currentRate16 = rate16;
+}
+
+// The next block of the piece in progress goes to the rate conversion, through the tone filter when
+// it is on
+bool SoundOutput::feedHeld() {
+	const uint32 total = _heldChannels ? _held.size() / _heldChannels : 0;
+	if (_heldFirst >= total)
+		return false;
+
+	const uint32 frames = MIN<uint32>(total - _heldFirst, _tone.blockFrames(_heldRate16));
+	const int16 *first = _held.data() + _heldFirst * _heldChannels;
+	if (_tone.isOn()) {
+		_block.resize(frames * _heldChannels);
+		_tone.process(first, _block.data(), frames, _heldBits, _heldChannels);
+		_converter->append(_block.data(), frames, _heldParameters);
+	} else {
+		_converter->append(first, frames, _heldParameters);
+	}
+
+	_heldFirst += frames;
+	if (_heldFirst >= total) {
+		_held.clear();
+		_heldFirst = 0;
+	}
+
+	return true;
+}
+
+uint32 SoundOutput::heldFrames() const {
+	return _heldChannels ? _held.size() / _heldChannels - _heldFirst : 0;
+}
+
+uint32 SoundOutput::pendingTotal() const {
+	return _converter->pendingFrames() + heldFrames();
 }
 
 bool SoundOutput::appendNextContiguous() {
@@ -176,8 +240,14 @@ int64 SoundOutput::retune(QuickTime::Fixed previousRate, QuickTime::Fixed rate) 
 
 	// The sound that is being converted takes the pitch of the new rate from the next block; it
 	// keeps the rate that it was handed over with
-	if (_currentSourceRate16 != 0 && _converter->pendingFrames() > 0)
-		_converter->retune(RateParameters(_currentRate16, retunedMultiplier(_currentEditRate, rate, _currentSourceRate16, _currentRate16), _rate << 16));
+	if (_currentSourceRate16 != 0 && pendingTotal() > 0) {
+		if (_converter->pendingFrames() == 0)
+			feedHeld();
+
+		const RateParameters retuned(_currentRate16, retunedMultiplier(_currentEditRate, rate, _currentSourceRate16, _currentRate16), _rate << 16);
+		_converter->retune(retuned);
+		_heldParameters = retuned;
+	}
 
 	// What waits is worked out for the new rate, and the times that it waits for count from here
 	for (uint i = 0; i < _waiting.size(); i++) {
@@ -222,7 +292,7 @@ void SoundOutput::playedFrames(uint32 frames) {
 
 // In frames of the output, as far as the rates tell
 uint64 SoundOutput::queuedFramesLocked() const {
-	uint64 frames = _converter->pendingFrames();
+	uint64 frames = pendingTotal();
 	for (uint i = 0; i < _waiting.size(); i++) {
 		const SoundPiece &piece = _waiting[i];
 		const uint32 rate16 = piece.rate16 ? piece.rate16 : piece.rate << 16;
@@ -292,11 +362,21 @@ void SoundOutput::addFrames(int32 *accumulator, const int16 *samples, uint32 fra
 }
 
 uint32 SoundOutput::convert(int32 *accumulator, uint32 frames) {
-	_scratch.resize(frames * _lastChannels);
-	const uint32 made = _converter->generate(_scratch.data(), frames);
-	addFrames(accumulator, _scratch.data(), made);
-	playedFrames(made);
-	return made;
+	uint32 total = 0;
+
+	for (;;) {
+		_scratch.resize((frames - total) * _lastChannels);
+		const uint32 made = _converter->generate(_scratch.data(), frames - total);
+		addFrames(accumulator + 2 * total, _scratch.data(), made);
+		playedFrames(made);
+		total += made;
+
+		// The rest of the piece comes to the conversion when it has run dry
+		if (total >= frames || !feedHeld())
+			break;
+	}
+
+	return total;
 }
 
 void SoundOutput::mixLocked(int32 *accumulator, uint32 frames) {
@@ -305,7 +385,7 @@ void SoundOutput::mixLocked(int32 *accumulator, uint32 frames) {
 	while (done < frames) {
 		const uint32 wanted = frames - done;
 
-		if (_converter->pendingFrames() > 0) {
+		if (pendingTotal() > 0) {
 			const uint32 made = convert(accumulator + 2 * done, wanted);
 			if (made > 0) {
 				_framesOut += made;
@@ -346,12 +426,12 @@ void SoundOutput::mixLocked(int32 *accumulator, uint32 frames) {
 		appendToConverter(_waiting[0]);
 		_waiting.remove_at(0);
 
-		while (late > 0 && _converter->pendingFrames() > 0) {
+		while (late > 0 && pendingTotal() > 0) {
 			const uint32 chunk = (uint32)MIN<uint64>(late, kMixBlock);
 			_scratch.resize(chunk * _lastChannels);
 			const uint32 skipped = _converter->generate(_scratch.data(), chunk);
 			if (skipped == 0) {
-				if (appendNextContiguous())
+				if (feedHeld() || appendNextContiguous())
 					continue;
 
 				break;

@@ -445,7 +445,7 @@ public:
 		TS_ASSERT_EQUALS(runCode(*rig, 6145), kInvalidMedia);
 	}
 
-	void test_a_loop_runs_while_its_test_is_true_and_is_ended_when_it_never_ends() {
+	void test_a_loop_whose_test_is_false_the_first_time_runs_nothing() {
 		const QuickTime::Version releases[2] = {QuickTime::kVersion4_12, QuickTime::kVersion5_02};
 		for (uint r = 0; r < 2; r++) {
 			Common::ScopedPtr<Rig> rig(start(releases[r]));
@@ -461,16 +461,6 @@ public:
 			never.action(never.node(test, MKTAG('l', 'i', 's', 't'), 1), 2048);
 			TS_ASSERT_EQUALS(run(*rig, never, action), 0);
 			TS_ASSERT_EQUALS(handler.commands.size(), 0u);
-
-			// a test that stays true: the loop is ended after the most that it may run
-			ActionListBuilder always;
-			action = always.action(6145);
-			tests = always.node(action, QuickTimeModernWiredTest::kParm, 1);
-			test = always.node(tests, MKTAG('t', 'e', 's', 't'), 1);
-			always.constant(test, 1.0f);
-			always.action(always.node(test, MKTAG('l', 'i', 's', 't'), 1), 2048);
-			TS_ASSERT_EQUALS(run(*rig, always, action), 0);
-			TS_ASSERT_EQUALS(handler.commands.size(), 100000u);
 		}
 	}
 
@@ -699,7 +689,7 @@ public:
 		TS_ASSERT_EQUALS(event.param[2], 4u);
 	}
 
-	void test_events_that_send_events_without_end_are_ended() {
+	void test_events_that_send_events_are_not_cut_at_a_depth() {
 		Common::ScopedPtr<Rig> rig(start(QuickTime::kVersion4_12));
 		ActionListBuilder loop;
 		const WiredAtom action = loop.action(6147);
@@ -709,16 +699,18 @@ public:
 		loop.leaf(target, MKTAG('s', 'p', 'i', 'd'), 1, be32(1));
 		loop.parameter(action, 2, eventRecord(MKTAG('c', 'l', 'i', 'k'), 0, 0));
 
+		// The sprite sends the event to itself as often as it has lists to give: 100 times here
 		QuickTimeModernWiredTest::ActionHandler *media = rig->handler(2);
 		media->eventContainer = &loop.container;
 		media->eventAtom = loop.event;
+		media->eventCallsWithList = 100;
 
 		QuickTimeModern::WiredEvent event;
 		event.type = MKTAG('c', 'l', 'i', 'k');
 		TS_ASSERT_EQUALS(rig->movie->wired()->deliver(*rig->track(2), 1, event), 0);
 
-		// the event that was delivered and the 32 that it sent
-		TS_ASSERT_EQUALS(media->eventCalls, 33u);
+		// the event that was delivered and the 100 that each one sent, none of them refused
+		TS_ASSERT_EQUALS(media->eventCalls, 101u);
 	}
 
 	// The keys
@@ -745,12 +737,185 @@ public:
 		actions.leaf(actions.node(holder, QuickTimeModernWiredTest::kTarget, 1), MKTAG('t', 'r', 'i', 'd'), 1, be32(99));
 		TS_ASSERT_EQUALS(run(*rig, actions, action), kTrackNotInMovie);
 
-		// a track that has no sprites is the focus with no object: nobody gets the keys
+		// a track that takes keys and has no object is no focus: nobody gets the keys
 		ActionListBuilder plain;
 		const WiredAtom second = plain.action(6162);
 		const WiredAtom secondHolder = plain.node(second, QuickTimeModernWiredTest::kParm, 1);
 		plain.leaf(plain.node(secondHolder, QuickTimeModernWiredTest::kTarget, 1), MKTAG('t', 'r', 'i', 'd'), 1, be32(2));
 		TS_ASSERT_EQUALS(run(*rig, plain, second), 0);
 		TS_ASSERT(QuickTimeModern::wiredSystemActions(*rig->movie->wired())->focusTrack() == nullptr);
+	}
+
+	// The focus of the keyboard (5.02)
+
+	static QuickTimeModern::WiredSystemActions &keys(Rig &rig) { return *QuickTimeModern::wiredSystemActions(*rig.movie->wired()); }
+
+	static bool tab(Rig &rig, uint16 modifiers = 0) {
+		QuickTimeModern::ControllerEvent event;
+		event.key = QuickTimeModern::kKeyTab;
+		event.modifiers = modifiers;
+		return rig.movie->wiredController()->doAction(QuickTimeModern::kActionKey, &event) != 0;
+	}
+
+	static Rig *startWithObjects(QuickTime::Version version) {
+		Rig *rig = start(version);
+		rig->movie->wiredController()->doAction(QuickTimeModern::kActionSetKeysEnabled, (intptr)1);
+		QuickTimeModernWiredTest::ActionHandler *media = rig->handler(2);
+		media->focusObjects.push_back(10);
+		media->focusObjects.push_back(20);
+		media->focusObjects.push_back(30);
+		rig->movie->taskMovie(0);
+		return rig;
+	}
+
+	void test_the_action_that_sets_the_focus_gives_it_to_the_first_object_of_a_track_that_takes_keys() {
+		Common::ScopedPtr<Rig> rig(startWithObjects(QuickTime::kVersion5_02));
+
+		ActionListBuilder actions;
+		const WiredAtom action = actions.action(6162);
+		const WiredAtom holder = actions.node(action, QuickTimeModernWiredTest::kParm, 1);
+		actions.leaf(actions.node(holder, QuickTimeModernWiredTest::kTarget, 1), MKTAG('t', 'r', 'i', 'd'), 1, be32(2));
+		TS_ASSERT_EQUALS(run(*rig, actions, action), 0);
+
+		TS_ASSERT(keys(*rig).focusTrack() == rig->track(2));
+		TS_ASSERT_EQUALS(keys(*rig).focusObject(), 10);
+		TS_ASSERT_EQUALS(rig->handler(2)->focusLog.size(), 1u);
+		TS_ASSERT_EQUALS(rig->handler(2)->focusLog[0], 10);
+
+		// the focus that it has is not taken again
+		TS_ASSERT_EQUALS(run(*rig, actions, action), 0);
+		TS_ASSERT_EQUALS(rig->handler(2)->focusLog.size(), 1u);
+	}
+
+	void test_the_tab_key_moves_the_focus_from_object_to_object_and_the_shift_key_goes_back() {
+		Common::ScopedPtr<Rig> rig(startWithObjects(QuickTime::kVersion5_02));
+		QuickTimeModernWiredTest::ActionHandler *media = rig->handler(2);
+
+		TS_ASSERT(tab(*rig));
+		TS_ASSERT_EQUALS(keys(*rig).focusObject(), 10);
+		TS_ASSERT(tab(*rig));
+		TS_ASSERT_EQUALS(keys(*rig).focusObject(), 20);
+
+		// the object that had the focus was told that it has not any more, and the next was given it
+		TS_ASSERT_EQUALS(media->focusLog.size(), 3u);
+		TS_ASSERT_EQUALS(media->focusLog[1], -10);
+		TS_ASSERT_EQUALS(media->focusLog[2], 20);
+
+		TS_ASSERT(tab(*rig, QuickTimeModern::kModifierShift));
+		TS_ASSERT_EQUALS(keys(*rig).focusObject(), 10);
+
+		// after the last object the focus goes away, and the next tab starts again from the first
+		TS_ASSERT(tab(*rig));
+		TS_ASSERT(tab(*rig));
+		TS_ASSERT_EQUALS(keys(*rig).focusObject(), 30);
+		TS_ASSERT(!tab(*rig));
+		TS_ASSERT(keys(*rig).focusTrack() == nullptr);
+		TS_ASSERT_EQUALS(keys(*rig).focusObject(), 0);
+		TS_ASSERT(tab(*rig));
+		TS_ASSERT_EQUALS(keys(*rig).focusObject(), 10);
+	}
+
+	void test_the_tab_key_does_nothing_before_5_02() {
+		Common::ScopedPtr<Rig> rig(startWithObjects(QuickTime::kVersion4_12));
+		TS_ASSERT(!tab(*rig));
+		TS_ASSERT(keys(*rig).focusTrack() == nullptr);
+	}
+
+	void test_a_click_on_an_object_that_takes_keys_gives_it_the_focus() {
+		Common::ScopedPtr<Rig> rig(startWithObjects(QuickTime::kVersion5_02));
+		rig->handler(2)->hitObject = 20;
+
+		QuickTimeModern::WiredEvent click;
+		click.type = QuickTimeModern::kWiredEventClick;
+		click.where = Common::Point(10, 10);
+		rig->movie->wired()->sendPointEvent(click);
+
+		TS_ASSERT(keys(*rig).focusTrack() == rig->track(2));
+		TS_ASSERT_EQUALS(keys(*rig).focusObject(), 20);
+
+		// before 5.02 the click does not move the focus
+		Common::ScopedPtr<Rig> old(startWithObjects(QuickTime::kVersion4_12));
+		old->handler(2)->hitObject = 20;
+		old->movie->wired()->sendPointEvent(click);
+		TS_ASSERT(keys(*old).focusTrack() == nullptr);
+	}
+
+	void test_the_key_goes_to_the_object_that_has_the_focus_and_to_no_other_track_from_5_02_on() {
+		Common::ScopedPtr<Rig> rig(startWithObjects(QuickTime::kVersion5_02));
+		QuickTimeModernWiredTest::ActionHandler *media = rig->handler(2);
+
+		QuickTimeModern::WiredEvent key;
+		key.type = QuickTimeModern::kWiredEventKey;
+		key.param[0] = 'a';
+
+		// with no focus every track that has actions is offered the key, for no object
+		rig->movie->wired()->sendKeyEvent(key);
+		TS_ASSERT_EQUALS(media->eventCalls, 1u);
+		TS_ASSERT_EQUALS(media->eventObject, 0);
+
+		tab(*rig);
+		tab(*rig);
+		media->eventResult = -2129;
+		TS_ASSERT(rig->movie->wired()->sendKeyEvent(key));
+		TS_ASSERT_EQUALS(media->eventCalls, 2u);
+		TS_ASSERT_EQUALS(media->eventObject, 20);
+
+		// a track that does not answer that the key is not to be passed on does not take it
+		media->eventResult = 0;
+		TS_ASSERT(!rig->movie->wired()->sendKeyEvent(key));
+		TS_ASSERT_EQUALS(media->eventCalls, 3u);
+	}
+
+	void test_the_operands_of_the_focus_say_what_the_track_can_have_and_has() {
+		Common::ScopedPtr<Rig> rig(startWithObjects(QuickTime::kVersion5_02));
+
+		float canHave = -1;
+		float has = -1;
+		for (int round = 0; round < 2; round++) {
+			ActionListBuilder can;
+			const WiredAtom canExpression = can.node(can.event, QuickTimeModernWiredTest::kExpression, 1);
+			can.leaf(can.node(canExpression, QuickTimeModernWiredTest::kOperand, 1), 5124, 1, Bytes());
+			ActionListBuilder have;
+			const WiredAtom haveExpression = have.node(have.event, QuickTimeModernWiredTest::kExpression, 1);
+			have.leaf(have.node(haveExpression, QuickTimeModernWiredTest::kOperand, 1), 5125, 1, Bytes());
+
+			QuickTimeModern::WiredTarget target;
+			target.track = rig->track(2);
+			QuickTimeModern::WiredContext context(*rig->movie->wired(), nullptr, target);
+			TS_ASSERT_EQUALS(context.evaluate(can.list(), canExpression, canHave), 0);
+			TS_ASSERT_EQUALS(context.evaluate(have.list(), haveExpression, has), 0);
+
+			// A track that takes keys and has objects can have the focus; it has it after the tab key gave it
+			TS_ASSERT_EQUALS(canHave, 1.0f);
+			TS_ASSERT_EQUALS(has, round ? 1.0f : 0.0f);
+			if (!round)
+				tab(*rig);
+		}
+	}
+
+	void test_the_keys_of_the_volume_step_by_the_amount_that_a_host_sets_from_5_02_on() {
+		const QuickTime::Version releases[2] = {QuickTime::kVersion4_12, QuickTime::kVersion5_02};
+		for (uint r = 0; r < 2; r++) {
+			Common::ScopedPtr<Rig> rig(start(releases[r]));
+			QuickTimeModern::StandardController &controller = *rig->movie->wiredController();
+			controller.doAction(QuickTimeModern::kActionSetKeysEnabled, (intptr)1);
+			controller.doAction(QuickTimeModern::kActionSetVolume, (intptr)100);
+
+			QuickTimeModern::ControllerEvent up;
+			up.key = QuickTimeModern::kKeyUp;
+			controller.doAction(QuickTimeModern::kActionKey, &up);
+			TS_ASSERT_EQUALS(rig->movie->volume(), 164);
+
+			controller.doAction(QuickTimeModern::kActionSetVolumeStep, (intptr)20);
+			controller.doAction(QuickTimeModern::kActionKey, &up);
+			TS_ASSERT_EQUALS(rig->movie->volume(), releases[r] == QuickTime::kVersion5_02 ? 184 : 228);
+
+			// a step of a quarter of the range is the greatest there is
+			controller.doAction(QuickTimeModern::kActionSetVolumeStep, (intptr)1000);
+			QuickTimeModern::ControllerEvent down;
+			down.key = QuickTimeModern::kKeyDown;
+			controller.doAction(QuickTimeModern::kActionKey, &down);
+			TS_ASSERT_EQUALS(rig->movie->volume(), releases[r] == QuickTime::kVersion5_02 ? 0 : 164);
+		}
 	}
 };

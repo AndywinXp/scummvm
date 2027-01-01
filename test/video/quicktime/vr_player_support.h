@@ -323,6 +323,9 @@ public:
 
 		for (uint i = 0; i < _nodes.size(); i++) {
 			if (_nodes[i].entry.id == id) {
+				if (_nodes[i].entry.type != QuickTimeVr::kNodePanorama && _nodes[i].entry.type != QuickTimeVr::kNodeObject)
+					return QuickTimeVr::kErrInvalidNodeType;
+
 				data = _nodes[i];
 				return QuickTimeVr::kErrNone;
 			}
@@ -331,13 +334,42 @@ public:
 		return QuickTimeVr::kErrNodeNotFound;
 	}
 
+	// A cursor that the movie carries
+	void addCursor(QuickTime::OSType type, int32 id, const byte *data, uint size) {
+		CursorData cursor;
+
+		cursor.type = type;
+		cursor.id = id;
+		cursor.bytes.resize(size);
+		memcpy(cursor.bytes.data(), data, size);
+		_cursors.push_back(cursor);
+	}
+
+	bool readCursor(QuickTime::OSType type, int32 id, Common::Array<byte> &data) const override {
+		for (uint i = 0; i < _cursors.size(); i++) {
+			if (_cursors[i].type == type && _cursors[i].id == id) {
+				data = _cursors[i].bytes;
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	QuickTimeVr::ImagingSettings still;
 	QuickTimeVr::ImagingSettings motion;
 	int loads;
 
 private:
+	struct CursorData {
+		QuickTime::OSType type;
+		int32 id;
+		Common::Array<byte> bytes;
+	};
+
 	uint32 _default;
 	Common::Array<QuickTimeVr::NodeData> _nodes;
+	Common::Array<CursorData> _cursors;
 };
 
 // Makes the fake views. The test reads the last one that was made; it lives as long as the player

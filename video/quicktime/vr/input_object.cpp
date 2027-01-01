@@ -863,7 +863,12 @@ bool ObjectPointer::scrollViewCenter(float deltaH, float deltaV) {
 	view.setViewCenter(centerH, centerV);
 
 	const ViewState after = view.viewState();
-	return after.centerX != before.centerX || after.centerY != before.centerY;
+	const bool moved = after.centerX != before.centerX || after.centerY != before.centerY;
+
+	if (moved)
+		_host.updateView(kImagingStatic);
+
+	return moved;
 }
 
 bool ObjectPointer::stepZoom() {
@@ -919,7 +924,14 @@ bool ObjectPointer::stepZoom() {
 	if (canZoom())
 		view.setFieldOfView(fieldOfView);
 
-	return view.viewState().fieldOfView != before.fieldOfView;
+	// The original sets the zoom matrix of the image track as it sets the field of view, so the picture
+	// is drawn again at the same moment, with a key or a button of the bar as well as with the mouse.
+	const bool zoomed = view.viewState().fieldOfView != before.fieldOfView;
+
+	if (zoomed)
+		_host.updateView(kImagingStatic);
+
+	return zoomed;
 }
 
 void ObjectPointer::buttonStep(const Common::Point &point, int event) {

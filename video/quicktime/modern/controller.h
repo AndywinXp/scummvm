@@ -22,6 +22,7 @@
 #ifndef VIDEO_QUICKTIME_MODERN_CONTROLLER_H
 #define VIDEO_QUICKTIME_MODERN_CONTROLLER_H
 
+#include "common/array.h"
 #include "common/events.h"
 #include "common/ptr.h"
 #include "common/util.h"
@@ -29,6 +30,7 @@
 
 #include "video/quicktime/component/typed_components.h"
 #include "video/quicktime/modern/controller_actions.h"
+#include "video/quicktime/modern/controller_badge.h"
 #include "video/quicktime/modern/controller_bar.h"
 #include "video/quicktime/modern/movie_controller.h"
 #include "video/quicktime/modern/timebase.h"
@@ -91,7 +93,7 @@ enum ControllerAction {
 	kActionGetCursorSettingEnabled = 56,
 	kActionSetCursorSettingEnabled = 57,
 	kActionSetColorTable = 58,
-	kActionLinkToURL = 59,
+	kActionLinkToURL = 59,                // A Common::String with the text of the link; a host opens the address.
 	kActionCustomButtonClick = 60,
 	kActionForceTimeTableUpdate = 61,
 	kActionSetControllerTimeLimits = 62,  // Two time values, the first is not used.
@@ -106,9 +108,13 @@ enum ControllerAction {
 	kActionPerformActionList = 72,
 	kActionEvaluateExpression = 73,
 	kActionFetchParameterAs = 74,
+	kActionGetNextURL = 76,               // A Common::String that holds the 'next' user data and that a filter may replace; 4.1.2.
 	kActionRestartAtTime = 79,            // A ControllerRestart.
 	kActionGetIndChapter = 80,            // A ControllerChapter.
+	kActionLinkToURLExtended = 81,        // A ControllerLinkExtended; 4.1.2.
 	kActionSetVolumeStep = 82,
+	kActionEndOfMovie = 86,               // The movie reached its end, told once to the filter; 5.02, no parameter.
+	kActionEvaluateExpressionWithType = 89, // A ControllerEvaluateTyped; 5.02.
 	kActionGetMovieActive = 92
 };
 
@@ -268,6 +274,9 @@ public:
 	/** MCGetControllerInfo: the ControllerInfo bits. */
 	uint32 info();
 
+	/** Whether the host asked for the badge (kActionSetUseBadge). */
+	bool usesBadge() const { return _useBadge; }
+
 	/** The flags that were set (kActionSetFlags). */
 	uint32 flags() const { return _flags; }
 
@@ -279,7 +288,10 @@ public:
 
 	// The component protocol
 
-	bool canDo(int16 selector) const override;
+	bool canDo(int16 selector) const override { return answers(selector); }
+
+	/** Whether the controller of a movie answers a selector. */
+	static bool answers(int16 selector);
 
 	/** The part of the component a call can address: the movie it controls. */
 	ModernMovie *movie() const { return _movie; }
@@ -321,6 +333,24 @@ public:
 	/** The slider for the host: see Movie::popupImage(). */
 	bool popupImage(QuickTime::PopupImage &image) override;
 
+	// The badge
+
+	/**
+	 * Whether the badge is up: the host asked for it (kActionSetUseBadge), the bar is hidden and the
+	 * movie stands. The badge is the icon of the release at the bottom left of the picture; a press on
+	 * it, let go over it, shows the bar.
+	 */
+	bool badgeShown() const;
+
+	/** Where the icon is in the picture while the badge is up, otherwise an empty rectangle. */
+	Common::Rect badgeRect() const;
+
+	/** Draw the icon of the badge; the host draws it over the picture when the bar is hidden. */
+	void drawBadge(Graphics::ManagedSurface &surface);
+
+	/** Whether the badge would look different from the last time that it was drawn. */
+	bool badgeNeedsDraw() const;
+
 	void setPopupInSurface(bool inSurface) override { _popupInSurface = inSurface; }
 
 	/** The volume that the thumb of the slider shows. */
@@ -332,6 +362,61 @@ public:
 	/** Make the layout again: the movie box or the flags changed. */
 	void layoutChanged() override;
 
+	/**
+	 * The movie was set to loop, to turn around or to stand at its end without the controller: the mode is the one of the
+	 * controller too.
+	 */
+	void loopModeChanged(QuickTime::LoopMode mode);
+
+	// The chapters of the movie
+
+	/** The number of chapters that the movie has. */
+	int chapterCount() const { return _chapterCount; }
+
+	/**
+	 * The number of the first chapter that has a name, counted from 1; 0 when none has it. The names
+	 * are compared as the release compares them.
+	 *
+	 * @param name  A Pascal string.
+	 */
+	int findChapter(const byte *name) const;
+
+	/** Where a chapter starts, in the time scale of the movie. */
+	ControllerTime chapterStartTime(int index) const;
+
+	/**
+	 * The name of a chapter.
+	 *
+	 * @param pascal  Receives the name as a Pascal string.
+	 * @return 0, or an error when the chapter is not there or its name cannot be read
+	 */
+	int chapterName(int index, byte *pascal) const;
+
+	/** The chapter that the movie is in, counted from 1; 0 when the movie has no chapters. */
+	int currentChapter() const;
+
+	/** Where the chapters are found again: the tracks of the movie changed. */
+	void rebuildChapters();
+
+	/**
+	 * The part of the movie that the time slider stands for: the whole movie, or the chapter that the
+	 * movie is in when the movie says that the slider is for a chapter (4.1.2).
+	 */
+	void sliderRange(QuickTime::TimeValue &start, QuickTime::TimeValue &duration) const;
+
+	// The links of the movie
+
+	/**
+	 * A press on the picture of a movie that holds an 'href' in its user data, in the movie or in a track
+	 * under the pointer. The link is followed before the objects of the tracks see the press, as the original
+	 * looks at it first: the filter of the actions may take the press (kActionMovieClick), then the text
+	 * goes to kActionLinkToURLExtended with the place of the press in the coordinates of the holder.
+	 *
+	 * @param event  The press of the mouse button; its position is in the coordinates of the picture of the movie.
+	 * @return whether the press was for a link
+	 */
+	bool linkPress(const Common::Event &event);
+
 protected:
 	QuickTime::ComponentResult controllerCall(QuickTime::ComponentInstance *instance, int16 selector, void *params) override;
 
@@ -340,7 +425,9 @@ private:
 		kTrackNone,
 		kTrackButton,
 		kTrackScrub,
-		kTrackVolume
+		kTrackVolume,
+		kTrackBadge,
+		kTrackShuttle
 	};
 
 	// controller.cpp
@@ -369,11 +456,42 @@ private:
 	QuickTime::TimeValue nextStepTime(int direction) const;
 	bool keyAction(const ControllerEvent &event);
 
+	// controller_chapters.cpp
+	struct ChapterEntry {
+		QuickTime::TimeValue movieTime;    // Where the chapter starts, movie scale.
+		QuickTime::TimeValue mediaTime;    // Where it is in the media of the chapter track, -1 for a name in the user data of a track.
+		uint32 trackId;                    // That track.
+	};
+
+	void rebuildChapters30();
+	void rebuildChapters412();
+	bool readChapterSample(QuickTime::TimeValue mediaTime, byte *pascal) const;
+	QuickTime::TimeValue nextBoundary(int direction) const;
+
+	// controller_links.cpp
+	bool findPictureLink(const Common::Point &where, Common::String &text, Common::Point &click) const;
+	void followPictureLink(const Common::String &text, const Common::Point &click);
+	void linkToURL(const Common::String &text);
+	void linkToURLExtended(const ControllerLinkExtended &link);
+	void linkToChapter(const Common::String &name);
+	void linkToNextMovieAtEnd();
+	bool readNextLink(Common::String &text) const;
+	bool playbackEnded() const;
+	void updateNextLink();
+	void updatePreview();
+
 	// controller_events.cpp
-	bool mouseDown(const Common::Point &where, uint16 modifiers);
+	bool mouseDown(const Common::Point &where, uint16 modifiers, uint32 when);
+	bool moviePress(const Common::Point &where, uint16 modifiers, uint32 when);
+	bool badgePress(const Common::Point &where);
+	void trackBadge(const Common::Point &where);
+	bool badgeHit(const Common::Point &where) const;
+	void updateBadge();
 	bool mouseMove(const Common::Point &where);
 	bool mouseUp(const Common::Point &where);
 	void startButtonTracking(int element, uint16 modifiers, const Common::Point &where);
+	void startShuttle(const Common::Point &where);
+	void trackShuttle(const Common::Point &where, bool idleTick);
 	void startScrub(const Common::Point &where, uint16 modifiers);
 	void startVolume(const Common::Point &where, uint16 modifiers);
 	void trackButton(const Common::Point &where, bool idleTick);
@@ -425,6 +543,33 @@ private:
 	ControllerBarState _drawnState;
 	bool _drawn;
 
+	// The chapters
+	Common::Array<ChapterEntry> _chapters;
+	int _chapterCount;                        // 3.0 counts a sample of the chapter track that it cannot read, which has no entry.
+	ModernTrack *_chapterTrack;               // The text track that the chapters are the samples of, 0 for none.
+	bool _chapterModeSlider;                  // The movie says that the time slider stands for the chapter that the movie is in (4.1.2).
+
+	// The preview of the movie
+	QuickTime::TimeValue _previewStart;   // Where the preview of the movie starts while the movie previews, else -1.
+	QuickTime::TimeValue _previewEnd;     // Where it ends.
+
+	// The links
+	bool _hasNextLink;            // The movie has a 'next' user data.
+	bool _nextLinkFollowed;       // The link of the 'next' user data was followed once.
+	bool _endNotified;            // The filter was told that the movie reached its end (5.02).
+
+	// The press on the picture of the movie
+	uint32 _lastClickTime;        // When a press stopped a movie, in ticks; 0 when it was a press that cannot begin a double click.
+	Common::Point _lastMousePoint;
+
+	// The badge
+	Common::ScopedPtr<ControllerBadge> _badge;
+	bool _badgeWasShown;
+	bool _badgeHeld;              // The press that took the badge is still down and the pointer is over the icon.
+	bool _badgeDrawn;
+	bool _badgeDrawnHeld;
+	Common::Rect _badgeArea;      // Where the icon was when it was last up.
+
 	// The mouse
 	Tracking _tracking;
 	int _pressed;                // The part that a button press started on.
@@ -457,6 +602,8 @@ private:
 	Common::Point _scrubPoint;
 	QuickTime::Fixed _scrubRate;
 	bool _scrubPlayEveryFrame;
+	QuickTime::Fixed _shuttleStartRate;   // The rate that the movie had when the step buttons were pressed.
+	QuickTime::Fixed _shuttleRate;        // The rate that the pointer gives.
 };
 
 /** The parameters of the call by selector that sets the action filter. */

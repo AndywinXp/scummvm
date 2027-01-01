@@ -383,6 +383,7 @@ public:
 	void setDisplay(bool sixteenBits) override { _sixteenBitOutput = sixteenBits; }
 	void setSample(const byte *data, uint32 size) override;
 	Result decodeField(uint32 start, Layout layout, const Place &place, MjpegFieldHeader &header) override;
+	uint32 endOfScan() const override { return _scanEnd; }
 	const Graphics::Surface &picture() const override { return _surface; }
 
 	// The pixels that no field has written yet are white, the colour that the image buffer of
@@ -457,7 +458,10 @@ private:
 	bool parseDescriptionTables(bool quant);
 	void installStandardHuffmanTables();
 	void noteFieldHeader();
+	void noteOpenMarker(int32 &skip);
 	bool readFieldHeader(uint32 position, MjpegFieldHeader &header) const;
+	bool readOpenFieldHeader(MjpegFieldHeader &header) const;
+	bool parseHeaderlessFrame(Frame &frame);
 	int parseQuantTables();
 	int parseHuffmanTables();
 	byte headerByte();
@@ -499,6 +503,7 @@ private:
 	const bool _progressiveSupported;
 	const bool _sof1AsBaseline;
 	const bool _stuffedZeroGivenBack;
+	const bool _shortOpenMarkers;
 	bool _sixteenBitOutput;
 	const uint16 _width;
 	const uint16 _height;
@@ -523,6 +528,16 @@ private:
 	Common::Array<byte> _huffmanSegment;
 	int32 _fieldHeaderAt;
 
+	// The field of an AVI file that is being read: where the size of the field that its APP0
+	// segment gives is, or that the segment is a short one that leaves the size open, and whether
+	// the sample has two fields
+	bool _openMarkers;
+	bool _twoFields;
+	int32 _openSizeAt;
+	bool _openEnded;
+	bool _openRefused;
+	uint32 _scanEnd;
+
 	int16 _quant[4][64];
 	HuffmanTable _dcTables[4];
 	HuffmanTable _acTables[4];
@@ -537,9 +552,9 @@ private:
 
 JpegQt::JpegQt(uint16 width, uint16 height, Version version) : _rawHeaders(version >= kVersion2_12), _fineColor(version >= kVersion3_0),
 		_extraRounding420(version >= kVersion4_12), _fieldDataOffset(version >= kVersion4_12), _progressiveSupported(version >= kVersion3_0), _sof1AsBaseline(version >= kVersion4_12),
-		_stuffedZeroGivenBack(version >= kVersion4_12), _sixteenBitOutput(false), _width(width),
+		_stuffedZeroGivenBack(version >= kVersion4_12), _shortOpenMarkers(version >= kVersion5_02), _sixteenBitOutput(false), _width(width),
 		_height(height), _restartCountdown(0), _decodeWidth(width), _decodeRows(height), _firstRow(0), _rowStep(1), _stopAtBadBlock(false),
-		_fieldHeaderAt(-1), _eobRun(0) {
+		_fieldHeaderAt(-1), _openMarkers(false), _twoFields(false), _openSizeAt(-1), _openEnded(false), _openRefused(false), _scanEnd(0), _eobRun(0) {
 	_surface.create(width, height, getPixelFormat());
 	memset(_surface.getPixels(), 0, (size_t)_surface.pitch * height);
 	memset(_dcPredictor, 0, sizeof(_dcPredictor));
@@ -818,9 +833,14 @@ bool JpegQt::parseHeader(Frame &frame, bool progressiveAllowed) {
 				headerBits(16);
 				headerBits(16);
 			} else if (marker == 0xFE || (marker >= 0xE0 && marker <= 0xEF)) {
-				const int32 skip = (int16)headerBits(16) - 2;
+				int32 skip = (int16)headerBits(16) - 2;
 				if (marker == 0xE1 && skip >= 40)
 					noteFieldHeader();
+				else if (marker == 0xE0 && _openMarkers)
+					noteOpenMarker(skip);
+
+				if (_openRefused)
+					return false;
 
 				for (int32 i = 0; i < skip && _cursor.overrun() <= 8; i++)
 					headerByte();
@@ -1023,8 +1043,68 @@ void JpegQt::installStandardHuffmanTables() {
 // of the field. The cursor is at the first byte after the length of the segment.
 void JpegQt::noteFieldHeader() {
 	const uint32 at = _cursor.position();
-	if (at + 8 <= _data.size() && READ_BE_UINT32(_data.data() + at + 4) == kMjpegTag)
+	if (at + 8 <= _data.size() && READ_BE_UINT32(_data.data() + at + 4) == kMjpegTag) {
 		_fieldHeaderAt = (int32)at;
+		_openSizeAt = -1;
+		_openEnded = false;
+	}
+}
+
+// An APP0 segment of an AVI file that is at least 14 bytes long and starts with the tag of the
+// format says in its bytes 6 to 9 how large the field is. 5.02 takes a segment of 8 to 13 bytes for
+// a field that has no size, and refuses it when the sample has two fields. The header that was
+// found last is the one of the field. The tag is read from the segment, so the segment that is left
+// to skip is four bytes shorter; the cursor is at the first byte after the length of the segment.
+void JpegQt::noteOpenMarker(int32 &skip) {
+	const bool longSegment = (uint32)skip >= 14;
+	if (!longSegment && !(_shortOpenMarkers && skip >= 8))
+		return;
+
+	const uint32 at = _cursor.position();
+	const uint32 tag = headerBits(32);
+	skip -= 4;
+	const bool named = tag == MKTAG('A', 'V', 'I', '1') || tag == MKTAG('A', 'V', 'I', '2');
+	if (longSegment) {
+		if (named && at + 10 <= _data.size()) {
+			_openSizeAt = (int32)(at + 6);
+			_openEnded = false;
+			_fieldHeaderAt = -1;
+		}
+
+		return;
+	}
+
+	if (_twoFields) {
+		_openRefused = true;
+		return;
+	}
+
+	if (named) {
+		_openSizeAt = -1;
+		_openEnded = true;
+		_fieldHeaderAt = -1;
+	}
+}
+
+// The header that an AVI field gives: its size three times, which is where the next field starts,
+// or sizes that have no end. Answers false for a field that gave none.
+bool JpegQt::readOpenFieldHeader(MjpegFieldHeader &header) const {
+	if (_openSizeAt >= 0) {
+		const uint32 size = READ_BE_UINT32(_data.data() + _openSizeAt);
+		header.fieldSize = size;
+		header.paddedFieldSize = size;
+		header.nextFieldOffset = size;
+		return true;
+	}
+
+	if (_openEnded) {
+		header.fieldSize = 0x7FFFFFFF;
+		header.paddedFieldSize = 0x7FFFFFFF;
+		header.nextFieldOffset = 0;
+		return true;
+	}
+
+	return _fieldHeaderAt >= 0 && readFieldHeader((uint32)_fieldHeaderAt, header);
 }
 
 bool JpegQt::readFieldHeader(uint32 position, MjpegFieldHeader &header) const {
@@ -1910,17 +1990,23 @@ void JpegQt::setSample(const byte *data, uint32 size) {
 }
 
 // A field of Motion-JPEG A is a JPEG stream with the header in an APP1 segment, one of Motion-JPEG
-// B starts with the header. The width of the rows of the field is the one that its frame header
-// names, the number of rows is the one that the picture needs of it.
+// B starts with the header. A field of an AVI file is a JPEG stream whose APP0 segment gives its
+// size, and the data of the AVR format has no header at all. The width of the rows of the field is
+// the one that its frame header names, the number of rows is the one that the picture needs of it.
 MjpegFieldDecoder::Result JpegQt::decodeField(uint32 start, Layout layout, const Place &place, MjpegFieldHeader &header) {
 	header = MjpegFieldHeader();
 	const uint32 size = _data.size();
 	if (start >= size)
 		return kRefused;
 
-	_cursor.setStuffing(layout == kMarkers);
+	_cursor.setStuffing(layout != kOffsets);
 	_cursor.start(_data.data(), size, start);
 	_fieldHeaderAt = -1;
+	_openMarkers = layout == kOpenMarkers;
+	_twoFields = place.twoFields;
+	_openSizeAt = -1;
+	_openEnded = false;
+	_openRefused = false;
 
 	Frame frame;
 	memset(&frame, 0, sizeof(frame));
@@ -1928,6 +2014,19 @@ MjpegFieldDecoder::Result JpegQt::decodeField(uint32 start, Layout layout, const
 	if (layout == kOffsets) {
 		if (!parseOffsetHeader(frame, start, header, scanStart))
 			return kRefused;
+	} else if (layout == kHeaderless) {
+		if (!parseHeaderlessFrame(frame))
+			return kRefused;
+
+		scanStart = start;
+	} else if (layout == kOpenMarkers) {
+		// the data goes on where the scan header ends, whatever the header says
+		const bool parsed = parseHeader(frame, false);
+		_openMarkers = false;
+		if (!parsed || !readOpenFieldHeader(header))
+			return kRefused;
+
+		scanStart = _cursor.position();
 	} else {
 		// the release may go to the data that the header names, else it goes on where the scan
 		// header ends
@@ -1951,7 +2050,41 @@ MjpegFieldDecoder::Result JpegQt::decodeField(uint32 start, Layout layout, const
 	_stopAtBadBlock = true;
 	const ScanResult result = decodeScan(frame);
 	_stopAtBadBlock = false;
+	_scanEnd = _cursor.position();
 	return result == kScanRefused ? kRefused : (result == kScanBroken ? kBroken : kDecoded);
+}
+
+// The AVR format has no markers: the frame is three components, the first twice as wide as the
+// others, the tables are the ones of the description and the size of the picture is its size.
+// Answers false when the description has no Huffman or no quantisation tables, or tables that are
+// damaged.
+bool JpegQt::parseHeaderlessFrame(Frame &frame) {
+	if (_huffmanSegment.empty() || !parseDescriptionTables(false))
+		return false;
+
+	if (_quantSegment.empty() || !parseDescriptionTables(true))
+		return false;
+
+	// the codes of the tables that the three components use must exist
+	if (!_dcTables[0].defined() || !_dcTables[1].defined() || !_acTables[0].defined() || !_acTables[1].defined())
+		return false;
+
+	frame.restartInterval = 0;
+	frame.samplingValid = true;
+	frame.components = 3;
+	frame.progressive = false;
+	frame.maxSampling = 0x21;
+	frame.streamWidth = _width;
+	frame.streamHeight = _height;
+	for (int c = 0; c < 3; c++) {
+		frame.blocks[c] = c == 0 ? 2 : 1;
+		frame.sampling[c] = c == 0 ? 0x21 : 0x11;
+		frame.quantIndex[c] = c == 0 ? 0 : 1;
+		frame.dc[c] = &_dcTables[c == 0 ? 0 : 1];
+		frame.ac[c] = &_acTables[c == 0 ? 0 : 1];
+	}
+
+	return true;
 }
 
 /**

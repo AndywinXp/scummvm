@@ -167,6 +167,40 @@ private:
 	int _width;
 };
 
+// The same frame through a component of the manager, for an effect that is registered under a name of its own
+QuickTime::ComponentResult renderThrough(QuickTime::ComponentManager &manager, QuickTime::ComponentInstance *instance, QuickTime::OSType format, Context &context,
+		const Bytes &data, Common::Array<uint32> &pixels) {
+	QuickTime::SampleDescription description;
+	description.kind = QuickTime::kMediaVideo;
+	description.format = format;
+	description.video.width = kWidth;
+	description.video.height = kHeight;
+
+	Graphics::PixelFormat pixelFormat;
+	QuickTimeModern::pixelFormatOfTag(QuickTimeModern::kPixel32BGRA, pixelFormat);
+	Graphics::Surface picture;
+	picture.create(kWidth, kHeight, pixelFormat);
+
+	QuickTimeModern::IcmFrame frame;
+	frame.description = &description;
+	frame.data = data.data();
+	frame.size = data.size();
+	frame.destination = &picture;
+	frame.effect = &context;
+
+	QuickTimeModern::ImageCodecBandParams params;
+	params.frame = &frame;
+	const QuickTime::ComponentResult result = manager.call(instance, QuickTimeModern::kImageCodecBandDecompress, &params);
+	pixels.clear();
+	for (int y = 0; y < kHeight; y++) {
+		for (int x = 0; x < kWidth; x++)
+			pixels.push_back(*static_cast<const uint32 *>(picture.getBasePtr(x, y)));
+	}
+
+	picture.free();
+	return result;
+}
+
 } // End of namespace QuickTimeModernEffectsSmpteTest
 
 class QuickTimeModernEffectsSmpteTestSuite : public CxxTest::TestSuite {
@@ -469,6 +503,53 @@ public:
 		for (uint i = 0; i < ARRAYSIZE(versions); i++) {
 			QuickTimeModernMovieTest::Rig rig(versions[i]);
 			TS_ASSERT(rig.runtime().icm().isEffectFormat(MKTAG('s', 'm', 'p', 't')));
+		}
+	}
+
+	void test_the_wipe_is_registered_under_the_names_of_its_aliases_and_draws_as_it_does() {
+		using namespace QuickTimeModernEffectsSmpteTest;
+
+		static const struct {
+			QuickTime::OSType effect;
+			const char *name;
+		} aliases[] = {{MKTAG('s', 'm', 'p', '2'), "Iris"}, {MKTAG('s', 'm', 'p', '3'), "Radial"}, {MKTAG('s', 'm', 'p', '4'), "Matrix Wipe"}};
+		const QuickTime::Version versions[] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
+		for (uint v = 0; v < ARRAYSIZE(versions); v++) {
+			QuickTimeModernMovieTest::Rig rig(versions[v]);
+			QuickTime::ComponentManager &manager = rig.runtime().components();
+
+			Common::ScopedPtr<QuickTimeModern::EffectCodec> codec(QuickTimeModern::createSmpteEffect(versions[v]));
+			Context context;
+			Common::Array<Bytes> extra;
+			extra.push_back(number(MKTAG('w', 'p', 'I', 'D'), 1));
+			extra.push_back(QuickTimeModernSpriteTest::leaf(MKTAG('p', 'c', 'n', 't'), 1, QuickTimeModernSpriteTest::bytes32(0x8000)));
+			Common::Array<uint32> expected;
+			TS_ASSERT_EQUALS(render(*codec, context, sample(extra), expected), QuickTime::kNoErr);
+
+			for (uint i = 0; i < ARRAYSIZE(aliases); i++) {
+				TS_ASSERT(rig.runtime().icm().isEffectFormat(aliases[i].effect));
+
+				const QuickTime::ComponentID id = manager.findNext(0, QuickTime::ComponentDescription(QuickTimeModern::kImageCodecComponentType, aliases[i].effect, 0));
+				QuickTime::ComponentDescription description;
+				QuickTime::ComponentInfo info;
+				TS_ASSERT(id != 0);
+				if (!id || !manager.describe(id, description, info))
+					return;
+
+				TS_ASSERT(info.name == aliases[i].name);
+				TS_ASSERT_EQUALS(description.manufacturer, MKTAG('a', 'p', 'p', 'l'));
+
+				// the component draws the wipe of the standard effect
+				QuickTime::ComponentInstance *instance = manager.open(id);
+				TS_ASSERT(instance != nullptr);
+				if (!instance)
+					return;
+
+				Common::Array<uint32> pixels;
+				TS_ASSERT_EQUALS(renderThrough(manager, instance, aliases[i].effect, context, sample(extra), pixels), QuickTime::kNoErr);
+				TS_ASSERT(pixels == expected);
+				manager.close(instance);
+			}
 		}
 	}
 };

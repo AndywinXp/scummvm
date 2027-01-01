@@ -295,6 +295,31 @@ bool TextMediaHandler::hitTestTarget(const Common::Point &where, uint32 flags, i
 	return objectId != 0;
 }
 
+ComponentResult TextMediaHandler::keyFocusAccepted(int32 objectId, byte &accepted) {
+	if (host().version() < kVersion5_02)
+		return kBadComponentSelector;
+
+	accepted = _hasActions && (_editState & 1);
+	return kNoErr;
+}
+
+ComponentResult TextMediaHandler::setKeyFocus(int32 objectId, bool focused) {
+	if (host().version() < kVersion5_02)
+		return kBadComponentSelector;
+
+	_keyFocus = focused;
+	return kNoErr;
+}
+
+// The whole text is the only object: it follows nothing, and what follows it is nothing
+ComponentResult TextMediaHandler::navigateKeyFocus(bool backwards, int32 &objectId) {
+	if (host().version() < kVersion5_02)
+		return kBadComponentSelector;
+
+	objectId = objectId != kTextWholeTrackObject ? kTextWholeTrackObject : 0;
+	return kNoErr;
+}
+
 // Whether a point is on an object of the text: the whole text is its track in the movie, a link is its areas
 bool TextMediaHandler::hitTestObject(int32 objectId, const Common::Point &where, uint32 flags) {
 	const Version version = host().version();

@@ -976,7 +976,7 @@ struct PointerRig {
 	QuickTimeModernMovieTest::Rig rig;
 	ModernMovie *movie;
 
-	explicit PointerRig(QuickTime::Version version, bool twoTracks = false, bool controller = true) : rig(version), movie(nullptr) {
+	explicit PointerRig(QuickTime::Version version, bool twoTracks = false, bool controller = true, bool panorama = false) : rig(version), movie(nullptr) {
 		QuickTime::ComponentInfo info;
 		info.name = "Pointer media handler";
 		rig.runtime().components().registerComponent(QuickTimeModern::describeMediaHandler(MKTAG('w', 'p', 'n', 't')), info, new PointerComponent(rig.env),
@@ -985,7 +985,11 @@ struct PointerRig {
 		QuickTimeModernMovieTest::Tracks tracks;
 		tracks.push_back(QuickTimeModernMovieTest::fakeTrack(1, 1200, 0, 64, 48, "wpnt"));
 		if (twoTracks)
-			tracks.push_back(QuickTimeModernMovieTest::fakeTrack(2, 1200, 1, 64, 48, "wpnt"));
+			tracks.push_back(QuickTimeModernMovieTest::fakeTrack(2, 1200, panorama ? 2 : 1, 64, 48, "wpnt"));
+
+		// The picture of a panorama between the two
+		if (panorama)
+			tracks.push_back(QuickTimeModernMovieTest::fakeTrack(3, 1200, 1, 64, 48, "pano"));
 
 		PointerHandler::written().clear();
 		movie = rig.open(tracks, 1200);
@@ -998,6 +1002,10 @@ struct PointerRig {
 		movie->enableWiredActions(true);
 		for (uint id = 1; id <= tracks.size(); id++) {
 			PointerHandler *handler = this->handler(id);
+
+			if (!handler)
+				continue;
+
 			handler->area = Common::Rect(8, 8, 40, 40);
 			handler->objectId = 6 + id;
 		}
@@ -1135,8 +1143,8 @@ public:
 			r.send(Common::EVENT_LBUTTONUP, 22, 22);
 			TS_ASSERT_EQUALS(r.events(), "");
 
-			// A click off the objects is nobody's
-			TS_ASSERT(!r.send(Common::EVENT_LBUTTONDOWN, 50, 44));
+			// A click off the objects is a press on the movie, which the controller takes
+			TS_ASSERT(r.send(Common::EVENT_LBUTTONDOWN, 50, 44));
 			TS_ASSERT_EQUALS(r.events(), "");
 		}
 	}
@@ -1200,13 +1208,42 @@ public:
 		TS_ASSERT_EQUALS(r.events(), "t2:clik:8");
 	}
 
+	void test_the_picture_of_a_panorama_has_the_click_before_the_tracks_behind_it() {
+		// From 4.1.2 the track in front of the panorama takes the click when it has an object there, and a track behind it
+		// is never asked
+		Rig front(QuickTime::kVersion4_12, true, true, true);
+		WIRED_NEEDS_ENGINE(front);
+
+		front.send(Common::EVENT_LBUTTONDOWN, 22, 22);
+		TS_ASSERT_EQUALS(front.events(), "t1:clik:7");
+		front.send(Common::EVENT_LBUTTONUP, 22, 22);
+		front.events();
+
+		front.handler(1)->area = Common::Rect();
+		front.send(Common::EVENT_LBUTTONDOWN, 22, 22);
+		TS_ASSERT_EQUALS(front.events(), "");
+
+		// Without the panorama the track behind has it
+		Rig plain(QuickTime::kVersion4_12, true);
+		plain.handler(1)->area = Common::Rect();
+		plain.send(Common::EVENT_LBUTTONDOWN, 22, 22);
+		TS_ASSERT_EQUALS(plain.events(), "t2:clik:8");
+
+		// In 3.0 the panorama takes every click on its picture
+		Rig first(QuickTime::kVersion3_0, true, true, true);
+		WIRED_NEEDS_ENGINE(first);
+
+		first.send(Common::EVENT_LBUTTONDOWN, 22, 22);
+		TS_ASSERT_EQUALS(first.events(), "");
+	}
+
 	void test_a_track_that_does_not_take_the_click_leaves_it_to_the_controller() {
 		Rig r(QuickTime::kVersion4_12);
 		WIRED_NEEDS_ENGINE(r);
 
 		// The answer of 4.1.2 that the track did not take the event is an answer that is not the absence of an error
 		r.handler(1)->notHandled = true;
-		TS_ASSERT(!r.send(Common::EVENT_LBUTTONDOWN, 22, 22));
+		TS_ASSERT(r.send(Common::EVENT_LBUTTONDOWN, 22, 22));
 		TS_ASSERT_EQUALS(r.events(), "t1:clik:7");
 
 		// The click that did not begin is not ended

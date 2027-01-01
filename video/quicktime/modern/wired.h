@@ -158,6 +158,9 @@ class WiredHost {
 public:
 	virtual ~WiredHost() {}
 	virtual void openUrl(const Common::String &url) {}
+
+	/** A link whose target is the player: the address of a movie that the host opens. */
+	virtual void openMovieUrl(const Common::String &url) { openUrl(url); }
 	virtual void statusText(const Common::String &text, uint32 flags) {}
 	virtual void debugText(const Common::String &text) {}
 };

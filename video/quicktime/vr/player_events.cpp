@@ -75,7 +75,7 @@ void Vr2Player::showCursor(const CursorRef &cursor, bool requireInView) {
 	if (requireInView && !pointerInView())
 		return;
 
-	if (_cursor.arrow == cursor.arrow && _cursor.resourceId == cursor.resourceId)
+	if (_cursor.arrow == cursor.arrow && _cursor.resourceId == cursor.resourceId && _cursor.custom == cursor.custom)
 		return;
 
 	_cursor = cursor;
@@ -286,6 +286,7 @@ void Vr2Player::idle() {
 		return;
 
 	activate();
+	updateMovieStatus();
 	sendIdleEvent();
 
 	// A press on the bar is followed once at every idle, and the view goes on moving meanwhile: a
@@ -350,14 +351,15 @@ bool Vr2Player::keyDown(const Common::KeyState &key) {
 	case Common::KEYCODE_RIGHT:
 		return nudgeFromKey(0);
 	case Common::KEYCODE_UP:
-		return !volume && nudgeFromKey(90);
+		return volume ? volumeKey(key) : nudgeFromKey(90);
 	case Common::KEYCODE_DOWN:
-		return !volume && nudgeFromKey(270);
+		return volume ? volumeKey(key) : nudgeFromKey(270);
 	default:
 		break;
 	}
 
-	return false;
+	// The other keys are the object's: Space and Return start and stop its animation.
+	return isObject() && objectKey(key);
 }
 
 bool Vr2Player::barContains(const Common::Point &point) const {

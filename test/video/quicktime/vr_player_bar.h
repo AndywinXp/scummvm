@@ -257,6 +257,24 @@ Common::Point buttonCenter(QuickTime::Version version, QuickTimeVr::BarPart part
 	return Common::Point((rect.left + rect.right) / 2, 120 + QuickTimeVr::kBarHeight / 2);
 }
 
+// The player is given moments of time one after the other, and the steps that changed the field of view
+// of the view without the host being told that the picture changed are counted.
+uint zoomSteps(BarRig &rig, int moments) {
+	uint missed = 0;
+
+	for (int i = 0; i < moments; i++) {
+		const float before = rig.factory->last->state.fieldOfView;
+		const uint changes = rig.host.changes;
+
+		rig.wait(40);
+
+		if (rig.factory->last->state.fieldOfView != before && rig.host.changes == changes)
+			missed++;
+	}
+
+	return missed;
+}
+
 const QuickTime::Version kReleases[3] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
 
 } // End of namespace QuickTimeVrPlayerBarTest
@@ -459,6 +477,119 @@ public:
 			rig.wait(40);
 			TS_ASSERT(rig.factory->last->state.fieldOfView > stopped);
 			rig.up(zoomOut);
+		}
+	}
+
+	// Every step that changes the field of view of the view is told to the host, so that the picture is
+	// made again at once: an object has no other way to show that it was zoomed, and a panorama is
+	// drawn again only when it is asked to be.
+	void testZoomButtonsRedrawTheView() {
+		using namespace QuickTimeVrPlayerBarTest;
+
+		QuickTimeVrBarTest::TestPack made;
+
+		for (int i = 0; i < 3; i++) {
+			for (int kind = 0; kind < 2; kind++) {
+				BarRig rig(kReleases[i], made.pack());
+
+				if (kind == 1) {
+					rig.addObject(3);
+					rig.nodes->setDefault(3);
+				}
+
+				rig.start();
+
+				const Common::Point zoomIn = buttonCenter(kReleases[i], QuickTimeVr::kBarZoomIn);
+				const Common::Point zoomOut = buttonCenter(kReleases[i], QuickTimeVr::kBarZoomOut);
+				const float start = rig.factory->last->state.fieldOfView;
+
+				TS_ASSERT(rig.down(zoomIn));
+				TS_ASSERT_EQUALS(zoomSteps(rig, 8), 0u);
+				TS_ASSERT(rig.factory->last->state.fieldOfView < start);
+				rig.up(zoomIn);
+
+				// Out as well, and after the button is let go and the time of a double click is over
+				// nothing changes any more.
+				const float zoomedIn = rig.factory->last->state.fieldOfView;
+
+				TS_ASSERT(rig.down(zoomOut));
+				TS_ASSERT_EQUALS(zoomSteps(rig, 8), 0u);
+				TS_ASSERT(rig.factory->last->state.fieldOfView > zoomedIn);
+				rig.up(zoomOut);
+				rig.wait(1000);
+
+				const uint changes = rig.host.changes;
+				const float stopped = rig.factory->last->state.fieldOfView;
+
+				rig.wait(40);
+				rig.wait(40);
+				TS_ASSERT_EQUALS(rig.factory->last->state.fieldOfView, stopped);
+				TS_ASSERT_EQUALS(rig.host.changes, changes);
+			}
+		}
+	}
+
+	// The keys that zoom do it the same way: with the pointer over the picture of an object, a key that
+	// is held zooms it and every step is told to the host.
+	void testZoomKeysRedrawTheObject() {
+		using namespace QuickTimeVrPlayerBarTest;
+
+		QuickTimeVrBarTest::TestPack made;
+
+		for (int i = 0; i < 3; i++) {
+			BarRig rig(kReleases[i], made.pack());
+
+			rig.addObject(3);
+			rig.nodes->setDefault(3);
+			rig.start();
+			rig.player->setKeysEnabled(true);
+			rig.move(80, 60);
+			rig.wait(40);
+
+			const float start = rig.factory->last->state.fieldOfView;
+
+			rig.host.modifierFlags = Common::KBD_SHIFT;
+			TS_ASSERT_EQUALS(zoomSteps(rig, 8), 0u);
+			TS_ASSERT(rig.factory->last->state.fieldOfView < start);
+
+			const float zoomedIn = rig.factory->last->state.fieldOfView;
+
+			rig.host.modifierFlags = Common::KBD_CTRL;
+			TS_ASSERT_EQUALS(zoomSteps(rig, 8), 0u);
+			TS_ASSERT(rig.factory->last->state.fieldOfView > zoomedIn);
+			rig.host.modifierFlags = 0;
+		}
+	}
+
+	// An object that is zoomed and dragged by its picture moves inside the view, and the host is told
+	// at every step.
+	void testTranslatingTheObjectRedrawsIt() {
+		using namespace QuickTimeVrPlayerBarTest;
+
+		QuickTimeVrBarTest::TestPack made;
+
+		for (int i = 0; i < 3; i++) {
+			BarRig rig(kReleases[i], made.pack());
+
+			rig.addObject(3);
+			rig.nodes->setDefault(3);
+			rig.start();
+
+			const Common::Point translate = buttonCenter(kReleases[i], QuickTimeVr::kBarTranslate);
+
+			TS_ASSERT(rig.down(translate));
+			TS_ASSERT(rig.up(translate));
+			rig.wait(1000);
+			TS_ASSERT(rig.down(Common::Point(60, 60)));
+
+			const float centerX = rig.factory->last->state.centerX;
+			const uint changes = rig.host.changes;
+
+			rig.move(75, 60);
+			rig.wait(40);
+			TS_ASSERT(rig.factory->last->state.centerX != centerX);
+			TS_ASSERT(rig.host.changes > changes);
+			rig.up(Common::Point(75, 60));
 		}
 	}
 
@@ -709,8 +840,9 @@ public:
 
 		const int kept = rig.host.volumeValue;
 
-		TS_ASSERT(!rig.key(Common::KEYCODE_UP, Common::KBD_CTRL));
-		TS_ASSERT_EQUALS(rig.host.volumeValue, kept);
+		// The control key and the up arrow raise the volume by a step
+		TS_ASSERT(rig.key(Common::KEYCODE_UP, Common::KBD_CTRL));
+		TS_ASSERT_EQUALS(rig.host.volumeValue, MIN(kept + 64, 256));
 	}
 
 	// The button that moves an object switches what a press of the mouse does to the object, and

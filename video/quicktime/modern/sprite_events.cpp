@@ -310,6 +310,8 @@ ComponentResult SpriteMediaHandler::actionsForEvent(const WiredEvent &event, int
 				_clickedSpriteId = 0;
 			} else if (event.type == kWiredEventClick) {
 				_clickedSpriteId = record->id;
+				if (version >= kVersion5_02)
+					_mouseCaptureSpriteId = record->id;
 			}
 
 			// A sprite with a behavior has it unless the event is a key (5.02); while another

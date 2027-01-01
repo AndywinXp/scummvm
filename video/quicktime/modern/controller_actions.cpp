@@ -26,6 +26,7 @@
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/runtime.h"
 #include "video/quicktime/modern/wired.h"
+#include "video/quicktime/modern/wired_system.h"
 
 namespace QuickTimeModern {
 
@@ -94,7 +95,7 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 	}
 	case kActionMouseDown: {
 		const ControllerEvent *event = static_cast<const ControllerEvent *>(parameter);
-		handled = mouseDown(event->where, event->modifiers) ? 1 : 0;
+		handled = mouseDown(event->where, event->modifiers, event->when) ? 1 : 0;
 		break;
 	}
 	case kActionKey:
@@ -173,6 +174,7 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 		break;
 	case kActionSetUseBadge:
 		_useBadge = (intValue(parameter) & 0xFF) != 0;
+		updateBadge();
 		break;
 	case kActionGetUseBadge:
 		*static_cast<byte *>(parameter) = _useBadge;
@@ -249,6 +251,10 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 			// A movie that has no chapter by that name starts none of them
 			ControllerChapterTime *request = static_cast<ControllerChapterTime *>(parameter);
 			request->start = ControllerTime(-1, 0);
+			const int chapter = findChapter(request->chapterName);
+			if (chapter)
+				request->start = chapterStartTime(chapter);
+
 			handled = 1;
 		}
 
@@ -262,6 +268,14 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 	case kActionFetchParameterAs:
 		// A movie that has no engine of wired actions has nothing to run them with
 		if (_version >= kVersion4_12) {
+			runWiredRequest(action, parameter);
+			handled = 1;
+		}
+
+		break;
+	case kActionEvaluateExpressionWithType:
+		// From 5.02 the result of an expression may be asked for as a text
+		if (_version >= kVersion5_02) {
 			runWiredRequest(action, parameter);
 			handled = 1;
 		}
@@ -286,12 +300,32 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 			ControllerChapter *request = static_cast<ControllerChapter *>(parameter);
 			request->start = -1;
 			request->name[0] = 0;
+
+			if (_chapterCount && !chapterName(request->number, request->name))
+				request->start = (TimeValue)chapterStartTime(request->number).value;
 		}
 
 		break;
-	case kActionGetMovieActive:
+	case kActionSetVolumeStep:
+		// The step of the keys that raise and lower the volume, from 5.02 (0 is the default step)
 		if (_version >= kVersion5_02)
-			*static_cast<byte *>(parameter) = _active;
+			_volumeStep = (int16)CLIP<int32>((int32)intValue(parameter), -256, 256);
+
+		break;
+	case kActionGetMovieActive:
+		// The movie is active while the controller is in front and not suspended
+		if (_version >= kVersion5_02)
+			*static_cast<byte *>(parameter) = _active && !_suspended;
+
+		break;
+	case kActionLinkToURL:
+		if (parameter)
+			linkToURL(*static_cast<const Common::String *>(parameter));
+
+		break;
+	case kActionLinkToURLExtended:
+		if (_version >= kVersion4_12 && parameter)
+			linkToURLExtended(*static_cast<const ControllerLinkExtended *>(parameter));
 
 		break;
 	case kActionAdjustCursor:
@@ -303,6 +337,10 @@ ComponentResult StandardController::dispatchAction(int16 action, void *parameter
 	// The actions that move the movie bring the picture of the bar up to date
 	if (action == kActionStep)
 		updatePlayState();
+
+	// The badge is up while the movie stands
+	if (action == kActionPlay || action == kActionPrerollAndPlay)
+		updateBadge();
 
 	return handled;
 }
@@ -342,6 +380,18 @@ void StandardController::runWiredRequest(int16 action, void *parameter) {
 		list.container = request->container;
 		list.parent = request->actionList;
 		engine->runActions(list, WiredTarget(), nullptr);
+	} else if (action == kActionEvaluateExpressionWithType) {
+		const ControllerEvaluateTyped *request = static_cast<const ControllerEvaluateTyped *>(parameter);
+		list.container = request->container;
+		if (list.container) {
+			WiredValue value;
+			context.evaluate(list, request->expression, value);
+			if (request->outValue)
+				*request->outValue = value.number;
+
+			if (request->outText && value.isText)
+				*request->outText = value.text;
+		}
 	} else if (action == kActionEvaluateExpression) {
 		const ControllerEvaluateExpression *request = static_cast<const ControllerEvaluateExpression *>(parameter);
 		list.container = request->container;
@@ -391,6 +441,12 @@ void StandardController::getPlayableRange(TimeValue &start, TimeValue &end) cons
 		return;
 	}
 
+	if (_previewStart >= 0) {
+		start = _previewStart;
+		end = _previewEnd;
+		return;
+	}
+
 	start = 0;
 	end = _movie ? _movie->duration() : 0;
 }
@@ -400,8 +456,17 @@ void StandardController::applyActiveSegment() {
 		return;
 
 	// A selection is played when it is asked for and the movie plays; otherwise the whole movie is
-	// active
-	if (_playSelection && _playRate != 0 && _selectionStart != -1 && _selectionDuration != 0)
+	// active, or the preview of a movie that previews
+	if (!_playSelection || _playRate == 0) {
+		if (_previewStart == -1)
+			_movie->setActiveSegment(-1, -1);
+		else
+			_movie->setActiveSegment(_previewStart, _previewEnd);
+
+		return;
+	}
+
+	if (_selectionStart != -1 && _selectionDuration != 0)
 		_movie->setActiveSegment(_selectionStart, _selectionDuration);
 	else
 		_movie->setActiveSegment(-1, -1);
@@ -416,10 +481,15 @@ void StandardController::play(Fixed rate) {
 	// beginning that starts backward goes to the end
 	if (!_inScrub) {
 		const TimeValue movieTime = movie.getCurrentTime();
-		if (movieTime >= end && rate > 0)
+		if (movieTime >= end && rate > 0) {
+			// A movie that plays again from its end follows its 'next' link first
+			if (_version >= kVersion5_02 || (_version >= kVersion4_12 && _hasNextLink))
+				linkToNextMovieAtEnd();
+
 			goToTime(ControllerTime(start, movie.timeScale()));
-		else if (rate < 0 && movieTime <= start)
+		} else if (rate < 0 && movieTime <= start) {
 			goToTime(ControllerTime(end, movie.timeScale()));
+		}
 	}
 
 	_playRate = rate;
@@ -551,6 +621,15 @@ bool StandardController::keyAction(const ControllerEvent &event) {
 	const uint16 modifiers = event.modifiers;
 
 	switch (key) {
+	case kKeyTab: {
+		// From 5.02 the tab key moves the focus of the keyboard to the next object that takes keys, and to the previous one with the
+		// shift key
+		if (_version < kVersion5_02)
+			return false;
+
+		WiredSystemActions *system = movie.wired() ? wiredSystemActions(*movie.wired()) : nullptr;
+		return system && system->moveKeyFocus((modifiers & kModifierShift) != 0);
+	}
 	case kKeyReturn:
 	case kKeySpace:
 	case kKeyNumericEnter: {
@@ -565,14 +644,26 @@ bool StandardController::keyAction(const ControllerEvent &event) {
 	case kKeyRight: {
 		const int direction = key == kKeyLeft ? -1 : 1;
 		if (modifiers & kModifierCommand) {
+			// A movie that plays is stopped before it plays the other way
+			if (_version >= kVersion4_12 && _playRate)
+				movie.setRate(0);
+
 			doAction(kActionPrerollAndPlay, (intptr)(direction * movie.preferredRate()));
 			return true;
 		}
 
 		if ((modifiers & kModifierOption) && !(modifiers & kModifierShift)) {
-			const TimeValue boundary = direction > 0 ? movie.duration() : 0;
-			ControllerTime when(boundary, movie.timeScale());
-			doAction(kActionGoToTime, &when);
+			// The movie goes to the next boundary, and goes on playing from there when it played
+			ControllerTime when(nextBoundary(direction), movie.timeScale());
+			const Fixed rate = _playRate;
+			if (_version >= kVersion4_12 && rate) {
+				doAction(kActionPlay, (intptr)0);
+				doAction(kActionGoToTime, &when);
+				doAction(kActionPrerollAndPlay, (intptr)rate);
+			} else {
+				doAction(kActionGoToTime, &when);
+			}
+
 			return true;
 		}
 
@@ -582,7 +673,11 @@ bool StandardController::keyAction(const ControllerEvent &event) {
 	}
 	case kKeyUp:
 	case kKeyDown: {
-		int32 delta = key == kKeyUp ? _volumeStep : -_volumeStep;
+		// The step of the keys is fixed before 5.02, which lets a host set it
+		int32 delta = key == kKeyUp ? 64 : -64;
+		if (_version >= kVersion5_02 && _volumeStep)
+			delta = key == kKeyUp ? _volumeStep : -_volumeStep;
+
 		if (modifiers & kModifierOption)
 			delta *= 64;
 

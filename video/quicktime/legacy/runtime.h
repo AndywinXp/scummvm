@@ -97,6 +97,9 @@ public:
 	DataHandlerPool &dataHandlers() { return *_dataHandlers; }
 	uint movieCount() const { return _movies.size(); }
 
+	/** The movie of the runtime that a pointer stands for, or 0 when the runtime holds no such movie. */
+	LegacyMovie *findMovie(const QuickTime::Movie *movie) const;
+
 	/**
 	 * The importers of the files that are not QuickTime movies, which openMovie()
 	 * asks in turn when the file cannot be read as a movie. The release registers

@@ -872,6 +872,42 @@ public:
 		TS_ASSERT_EQUALS(player.nodeId(), 1u);
 	}
 
+	// A redraw with the transition on turns the view from where it was to where it is, one picture at every idle, and ends in the
+	// picture that a plain redraw gives.
+	void testTransitionTurnsTheView() {
+		if (QuickTimeAtomsFiles::environmentValue("QUICKTIME_VR_MOVIES").empty())
+			return;
+
+		QuickTimeLegacyVideoTest::World world;
+		Rig plain(moviePath("R37.MOV"), 32);
+		Rig turned(moviePath("R37.MOV"), 32);
+		TS_ASSERT(plain.ok() && turned.ok());
+		if (!plain.ok() || !turned.ok())
+			return;
+
+		plain.player->setPan(90.0f);
+		plain.player->update(QuickTimeVr::kImagingStatic);
+
+		TS_ASSERT_EQUALS(turned.player->enableTransition(true), QuickTimeVr::kErrNone);
+		TS_ASSERT_EQUALS(turned.player->setTransitionProperty(QuickTimeVr::kTransitionSpeed, 2 << 16), QuickTimeVr::kErrNone);
+		turned.player->setPan(0.0f);
+		turned.player->update(QuickTimeVr::kImagingStatic);
+		turned.player->setPan(90.0f);
+		turned.player->update(QuickTimeVr::kImagingStatic);
+
+		const float first = turned.player->pan();
+		TS_ASSERT(first > 0.0f && first < 90.0f);
+
+		turned.player->idle();
+		TS_ASSERT(turned.player->pan() > first);
+
+		for (int i = 0; i < 400; i++)
+			turned.player->idle();
+
+		const float settled = turned.player->pan() - plain.player->pan();
+		TS_ASSERT(settled > -0.5f && settled < 0.5f);
+	}
+
 	// The numbers of the settings of the first generation: a level of resolution that the movie has
 	// no track for is the next one down, a level that is too small to hold a picture gives no
 	// player, and the number of rows that are kept in memory changes nothing that is drawn while

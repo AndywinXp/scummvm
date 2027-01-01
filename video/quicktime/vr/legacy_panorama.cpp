@@ -137,7 +137,7 @@ LegacyPanoramaPlayer::LegacyPanoramaPlayer(const PlayerOptions &options) : Legac
 		_layout(kLegacyLayout24), _redFirst(false), _rowAlignment(4), _horizontalShift(0), _lastHotSpotSample(-1), _hotSpotTileWidth(0),
 		_hotSpotTileHeight(0), _initialized(false), _nodeLoaded(false), _currentNodeSample(0), _currentPan(0), _currentTilt(0),
 		_currentFieldOfView(0), _renderQuality(0), _restoreQualityPending(false), _mouseTracking(false), _mouseInsideView(false),
-		_pressState(kPressDrag), _mouseDownTime(0), _currentHotSpotId(0), _needsDraw(false) {
+		_pressState(kPressDrag), _mouseDownTime(0), _currentHotSpotId(0), _transitionEnabled(false), _transitionTime(0), _needsDraw(false) {
 }
 
 LegacyPanoramaPlayer *LegacyPanoramaPlayer::create(const PlayerOptions &options) {
@@ -854,8 +854,52 @@ int32 LegacyPanoramaPlayer::triggerHotSpot(uint32 id) {
 int32 LegacyPanoramaPlayer::update(ImagingMode mode) {
 	uint32 quality = mode == kImagingMotion ? kDragQuality : (_renderQuality ? _renderQuality : kDefaultQuality);
 	setRenderQuality(quality);
-	updateRenderer();
+
+	if (_transitionEnabled && _transitionTime > 0)
+		startTransition();
+	else
+		updateRenderer();
+
 	return kErrNone;
+}
+
+int32 LegacyPanoramaPlayer::enableTransition(bool enable) {
+	_transitionEnabled = enable;
+	return kErrNone;
+}
+
+int32 LegacyPanoramaPlayer::setTransitionProperty(uint32 property, int32 value) {
+	if (property != kTransitionSpeed)
+		return kErrUnimplemented;
+
+	_transitionTime = value;
+	return kErrNone;
+}
+
+// A redraw with a time turns the view from where it was to where it is in as many pictures as the
+// turn needs; they are drawn one at every idle, so that the host shows each of them.
+void LegacyPanoramaPlayer::startTransition() {
+	if (!_renderer || ensureNodeLoaded() != 0)
+		return;
+
+	// A time that rounds to no whole second has no step to count the pictures by: the view is drawn once.
+	const double seconds = (double)((_transitionTime + 0x8000) >> 16);
+	if (seconds < 1.0) {
+		updateRenderer();
+		return;
+	}
+
+	const int frames = _renderer->transitionFrameCount(seconds * 0.0025);
+
+	_renderer->beginTransition(frames);
+	stepTransition();
+}
+
+void LegacyPanoramaPlayer::stepTransition() {
+	_renderer->stepTransition();
+	readViewAngles();
+	_needsDraw = true;
+	_host->viewChanged();
 }
 
 int32 LegacyPanoramaPlayer::setImagingProperty(ImagingMode mode, ImagingProperty property, int32 value) {
@@ -1409,6 +1453,11 @@ bool LegacyPanoramaPlayer::handleEvent(const Common::Event &event) {
 }
 
 void LegacyPanoramaPlayer::idle() {
+	if (_renderer && _renderer->transitionRunning()) {
+		stepTransition();
+		return;
+	}
+
 	serviceIdle();
 }
 

@@ -27,6 +27,7 @@ MODULE_OBJS += \
 	quicktime/codecs/cinepak_qt.o \
 	quicktime/codecs/decompressor.o \
 	quicktime/codecs/flic_qt.o \
+	quicktime/codecs/gif_qt.o \
 	quicktime/codecs/h263_decoder.o \
 	quicktime/codecs/h263_idct.o \
 	quicktime/codecs/h263_macroblock.o \
@@ -106,6 +107,7 @@ MODULE_OBJS += \
 	quicktime/legacy/controller.o \
 	quicktime/legacy/controller_actions.o \
 	quicktime/legacy/controller_bar.o \
+	quicktime/legacy/controller_component.o \
 	quicktime/legacy/controller_events.o \
 	quicktime/legacy/data_handler.o \
 	quicktime/legacy/data_reference.o \
@@ -155,11 +157,16 @@ MODULE_OBJS += \
 	quicktime/modern/codec_select.o \
 	quicktime/modern/codec_sequence.o \
 	quicktime/modern/codec_shim.o \
+	quicktime/modern/codec_transcode.o \
 	quicktime/modern/compositor.o \
 	quicktime/modern/controller.o \
 	quicktime/modern/controller_actions.o \
+	quicktime/modern/controller_badge.o \
 	quicktime/modern/controller_bar.o \
+	quicktime/modern/controller_chapters.o \
+	quicktime/modern/controller_component.o \
 	quicktime/modern/controller_events.o \
+	quicktime/modern/controller_links.o \
 	quicktime/modern/curve_gradient.o \
 	quicktime/modern/curve_transfer.o \
 	quicktime/modern/datahandler.o \
@@ -287,6 +294,7 @@ MODULE_OBJS += \
 	quicktime/modern/sound_qdmc_synth.o \
 	quicktime/modern/sound_qdmc_tables.o \
 	quicktime/modern/sound_rate.o \
+	quicktime/modern/sound_tone.o \
 	quicktime/modern/sprite.o \
 	quicktime/modern/sprite_coverage.o \
 	quicktime/modern/sprite_events.o \
@@ -327,6 +335,7 @@ MODULE_OBJS += \
 	quicktime/modern/video_task.o \
 	quicktime/modern/vr_controller.o \
 	quicktime/modern/vr_handler.o \
+	quicktime/modern/vr_hotspots.o \
 	quicktime/modern/vr_source.o \
 	quicktime/modern/vr_support.o \
 	quicktime/modern/vr_tiles.o \
@@ -388,6 +397,7 @@ MODULE_OBJS += \
 	quicktime/vr/panorama_model.o \
 	quicktime/vr/player.o \
 	quicktime/vr/player_events.o \
+	quicktime/vr/player_object.o \
 	quicktime/vr/player_settings.o \
 	quicktime/vr/player_vr2.o \
 	quicktime/vr/source.o \

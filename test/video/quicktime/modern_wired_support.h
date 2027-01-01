@@ -214,7 +214,7 @@ public:
 class ActionHandler : public QuickTimeModernMovieTest::FakeHandler {
 public:
 	explicit ActionHandler(QuickTimeModernMovieTest::Environment &env) : FakeHandler(env), sink(nullptr), sinkChanges(0), eventContainer(nullptr), eventAtom(0),
-			eventResult(0), eventNotHandled(false), eventObject(0), eventCalls(0), pending(false), raiseWhileDrawing(false), idleRuns(0) {
+			eventResult(0), eventNotHandled(false), eventObject(0), eventCalls(0), eventCallsWithList(0xFFFFFFFFu), hitObject(0), pending(false), raiseWhileDrawing(false), idleRuns(0) {
 		all().push_back(this);
 	}
 
@@ -257,12 +257,48 @@ public:
 		eventObject = objectId;
 		eventCalls++;
 		notHandled = eventNotHandled;
-		if (eventContainer) {
+		if (eventContainer && eventCalls <= eventCallsWithList) {
 			list.container = eventContainer;
 			list.parent = eventAtom;
 		}
 
 		return eventResult;
+	}
+
+	bool hitTestTarget(const Common::Point &where, uint32 flags, int32 &objectId) override {
+		objectId = hitObject;
+		return hitObject != 0;
+	}
+
+	bool hitTestObject(int32 objectId, const Common::Point &where, uint32 flags) override { return objectId == hitObject; }
+
+	// The focus of the keyboard: the objects of the track, in order, and what the handler was told about them (the number of
+	// the object when it got the focus, its negative when it lost it)
+	QuickTime::ComponentResult keyFocusAccepted(int32 objectId, byte &accepted) override {
+		accepted = !focusObjects.empty();
+		return QuickTime::kNoErr;
+	}
+
+	QuickTime::ComponentResult setKeyFocus(int32 objectId, bool focused) override {
+		focusLog.push_back(focused ? objectId : -objectId);
+		return QuickTime::kNoErr;
+	}
+
+	QuickTime::ComponentResult navigateKeyFocus(bool backwards, int32 &objectId) override {
+		const int count = (int)focusObjects.size();
+		int index = 0;
+		for (int i = 0; i < count; i++) {
+			if (focusObjects[i] == objectId)
+				index = i + 1;
+		}
+
+		if (backwards) {
+			objectId = !objectId ? (count ? focusObjects[count - 1] : 0) : (index > 1 ? focusObjects[index - 2] : 0);
+		} else {
+			objectId = !objectId ? (count ? focusObjects[0] : 0) : (index && index != count ? focusObjects[index] : 0);
+		}
+
+		return QuickTime::kNoErr;
 	}
 
 	QuickTime::ComponentResult task(uint32 flags, QuickTime::TimeValue movieTime, uint32 &result) override {
@@ -292,6 +328,10 @@ public:
 	QuickTimeModern::WiredEvent lastEvent;
 	int32 eventObject;
 	uint eventCalls;
+	uint eventCallsWithList;     // The number of calls that answer the list: the later ones answer none.
+	int32 hitObject;             // The object that the hit test finds, 0 for none.
+	Common::Array<int32> focusObjects;
+	Common::Array<int32> focusLog;
 	bool pending;
 	bool raiseWhileDrawing;
 	uint idleRuns;

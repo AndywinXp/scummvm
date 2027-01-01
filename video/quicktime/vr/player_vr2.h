@@ -115,6 +115,22 @@ public:
 	int32 getViewParameter(uint32 parameter, uint32 flags, float &x, float &y, uint32 &flagsOut) override;
 	void setActive(bool active) override { _active = active; }
 
+	uint16 viewStateCount() const override;
+	int32 getViewState(uint32 kind, uint16 &state) const override;
+	int32 setViewState(uint32 kind, uint16 state) override;
+	int32 enableFrameAnimation(bool enable) override;
+	int32 enableViewAnimation(bool enable) override;
+	bool frameAnimation() const override;
+	int32 getAnimationSetting(int setting, bool &enabled) const override;
+	int32 setAnimationSetting(int setting, bool enabled) override;
+	float frameRate() const override;
+	float viewRate() const override;
+	int32 setFrameRate(float rate) override;
+	int32 setViewRate(float rate) override;
+	QuickTime::TimeValue viewCurrentTime() override;
+	int32 setViewCurrentTime(QuickTime::TimeValue time) override;
+	QuickTime::TimeValue currentViewDuration() const override;
+
 	Common::Rect barRect() const override;
 	bool barNeedsDraw() const override;
 	void drawBar(Graphics::ManagedSurface &surface, const Common::Rect &area) override;
@@ -187,7 +203,12 @@ private:
 	void mouseLeave();
 	void pollMouse();
 	bool keyDown(const Common::KeyState &key);
+	void updateMovieStatus();
+	void setStatusText(const Common::String &text);
 	bool nudgeFromKey(int degrees);
+	bool objectKey(const Common::KeyState &key);
+	bool volumeKey(const Common::KeyState &key);
+	ObjectView *objectViewOfNode() const;
 
 	bool barContains(const Common::Point &point) const;
 	Common::Point barPoint(const Common::Point &point) const;
@@ -200,6 +221,9 @@ private:
 	bool canZoomNode() const;
 	bool canTranslateNode() const;
 	bool hasHotSpotImage() const;
+	uint32 objectHotSpotAt(const Common::Point &point);
+	int32 objectVisibleHotSpots(Common::Array<uint32> &ids);
+	bool objectHotSpotRegion(uint32 id, QuickTime::Region &region);
 
 	void showCursor(const CursorRef &cursor, bool requireInView);
 	int32 activateHotSpot(const HotSpot &hotSpot);
@@ -222,6 +246,7 @@ private:
 	Common::ScopedPtr<ViewFactory> _views;
 	PlayerHost *_host;
 	Common::Rect _viewRect;
+	Common::Rect _objectBox; // Where the image track of an object lies, in the coordinates of the view.
 	Common::ScopedPtr<Services> _services;
 
 	uint32 _nodeId;
@@ -281,6 +306,13 @@ private:
 	int32 _idlePeriod;
 	int32 _idleLast;
 	uint32 _clickedHotSpot;
+
+	// What the bar says of a movie that cannot be shown: the status that a node left, the one that the bar
+	// shows, and whether that text keeps the hot spots from replacing it; the texts are the messages.
+	int32 _movieStatus;
+	int32 _shownStatus;
+	bool _statusLocked;
+	Common::Array<Common::String> _statusTexts;
 
 	bool _transitionEnabled;
 	float _transitionStep;

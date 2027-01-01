@@ -661,6 +661,27 @@ ComponentResult StandardController::actionMouseDown(const ControllerMouseDown &e
 	if (!_active)
 		return 0;
 
+	// The place where the badge was drawn takes the press: the host may refuse it, and the bar is shown
+	if (!_badgeRegion.isEmpty() && _badgeRegion.contains(click)) {
+		// 2.01 keeps the answer in a 16 bit word, 2.12 in a 32 bit one
+		bool accepted;
+		if (_version >= kVersion2_12) {
+			int32 flag = 1;
+			doActionNow(kActionBadgeClick, &flag, true);
+			accepted = flag != 0;
+		} else {
+			int16 flag = 1;
+			doActionNow(kActionBadgeClick, &flag, true);
+			accepted = flag != 0;
+		}
+
+		if (!accepted)
+			return 0;
+
+		_movie.setControllerVisible(true);
+		return 1;
+	}
+
 	if (!movieBox().contains(click))
 		return 0;
 

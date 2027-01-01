@@ -685,6 +685,36 @@ public:
 		}
 	}
 
+	void test_the_while_action_has_no_limit_to_the_number_of_runs() {
+		Movie m(QuickTime::kVersion4_12);
+		if (!m.resolvesMovies() || !m.runsActions()) {
+			TS_WARN("the engine does not run actions yet: the lists of tests are not tried");
+			return;
+		}
+
+		FixedOperand *variable = new FixedOperand();
+		m.engine->adoptOperandProvider(variable);
+		m.engine->registerOperands(3079, 3079, variable);
+		AddToVariable *add = new AddToVariable(variable);
+		m.engine->adoptActionHandler(add);
+		m.engine->registerActions(59992, 59992, add);
+
+		// the variable is less than 250000: the list runs that many times
+		Actions a;
+		Atom action = a.action(6145);
+		Atom test = a.add(action, "test", 0);
+		Atom expr = a.expression(test);
+		Atom less = a.operation(expr, "<   ");
+		a.operand(less, 3079);
+		a.constantOperand(less, 250000);
+		Atom list = a.add(test, "list", 0);
+		a.action(59992, list);
+		QuickTimeModern::WiredContext c = m.context();
+
+		TS_ASSERT_EQUALS(QuickTimeModern::wiredRunConditional(c, m.list(a), action), kOk);
+		TS_ASSERT_EQUALS(add->runs, 250000);
+	}
+
 	void test_the_while_action_needs_a_test_and_passes_by_one_without_expression_or_list() {
 		Movie m(QuickTime::kVersion3_0);
 		Actions a;

@@ -878,6 +878,24 @@ public:
 		TS_ASSERT_EQUALS(value, 2.5f);
 	}
 
+	void test_the_action_that_works_an_expression_out_as_a_type_answers_from_5_02_on() {
+		const QuickTime::Version releases[2] = {QuickTime::kVersion4_12, QuickTime::kVersion5_02};
+		for (uint r = 0; r < 2; r++) {
+			Rig rig(releases[r]);
+			rig.movie->enableWiredActions(true);
+
+			ActionListBuilder actions;
+			const WiredAtom expression = actions.constant(0, 2.5f);
+			float value = 0;
+			QuickTimeModern::ControllerEvaluateTyped request;
+			request.container = &actions.container;
+			request.expression = expression;
+			request.outValue = &value;
+			TS_ASSERT_EQUALS(rig.movie->wiredController()->doAction(QuickTimeModern::kActionEvaluateExpressionWithType, &request), r == 0 ? 0 : 1);
+			TS_ASSERT_EQUALS(value, r == 0 ? 0.0f : 2.5f);
+		}
+	}
+
 	void test_the_action_that_reads_a_parameter_answers_the_value_of_the_type() {
 		Rig rig(QuickTime::kVersion4_12);
 		rig.movie->enableWiredActions(true);

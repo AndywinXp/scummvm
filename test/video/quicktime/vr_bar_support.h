@@ -188,6 +188,23 @@ public:
 			helpData(true, keys);
 			writer.addData(kReleases[i], "STR#", 45537, help.data(), help.size());
 			writer.addData(kReleases[i], "STR#", 45538, keys.data(), keys.size());
+
+			// The messages for a movie that cannot be shown
+			Common::Array<byte> status;
+
+			status.push_back(0);
+			status.push_back(6);
+
+			for (int j = 1; j <= 6; j++) {
+				const Common::String text = Common::String::format("Status %d", j);
+
+				status.push_back((byte)text.size());
+
+				for (uint k = 0; k < text.size(); k++)
+					status.push_back((byte)text[k]);
+			}
+
+			writer.addData(kReleases[i], "STR#", 45539, status.data(), status.size());
 			addCursor(writer, kReleases[i]);
 		}
 

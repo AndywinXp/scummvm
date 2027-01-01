@@ -502,9 +502,9 @@ public:
 		TS_ASSERT_EQUALS(rig.handler->spriteIdAt(2), 8);
 	}
 
-	void test_a_new_sprite_that_asks_for_a_number_finds_it_taken_and_does_not_wait_for_ever() {
-		// Three sprites with the numbers 1, 2 and 4... the next number, count + 1, is the 3: free. With the sprites 2 and 3 (two
-		// sprites) the next number is 3, which is taken, and the original asks again for ever; here the answer is the error of a taken number
+	void test_a_new_sprite_that_asks_for_a_number_gets_the_one_after_the_sprites_of_the_track() {
+		// The sprites 2 and 4 are there: the number after them is 3, which is free. (With the sprites 2 and 3 the
+		// number would be 3, which is taken, and the original asks for it again without end.)
 		using namespace QuickTimeModernSpriteTest;
 		Common::Array<Bytes> root;
 		Common::Array<Bytes> images;
@@ -513,7 +513,7 @@ public:
 		shared.push_back(node(MKTAG('i', 'm', 'c', 't'), 1, images));
 		root.push_back(node(MKTAG('d', 'f', 'l', 't'), 1, shared));
 		root.push_back(spriteAtom(2, 1, 0, 0, 0, nullptr));
-		root.push_back(spriteAtom(3, 1, 0, 0, 0, nullptr));
+		root.push_back(spriteAtom(4, 1, 0, 0, 0, nullptr));
 
 		Common::Array<Bytes> samples;
 		samples.push_back(container(node(MKTAG('s', 'e', 'a', 'n'), 1, root)));
@@ -524,8 +524,9 @@ public:
 		TS_ASSERT_EQUALS(rig.handler->spriteCount(), 2u);
 
 		Handler::NewSprite sprite;
-		TS_ASSERT_EQUALS(rig.handler->newSprite(sprite), kDuplicate);
-		TS_ASSERT_EQUALS(rig.handler->spriteCount(), 2u);
+		TS_ASSERT_EQUALS(rig.handler->newSprite(sprite), kOk);
+		TS_ASSERT_EQUALS(rig.handler->spriteCount(), 3u);
+		TS_ASSERT_EQUALS(rig.handler->spriteIdAt(2), 3);
 	}
 
 	void test_a_sprite_that_is_taken_out_is_no_longer_there() {

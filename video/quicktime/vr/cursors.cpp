@@ -21,9 +21,12 @@
 
 #include "video/quicktime/vr/cursors.h"
 
+#include "common/memstream.h"
 #include "common/ptr.h"
 #include "common/system.h"
 #include "common/util.h"
+
+#include "video/quicktime/vr/nodes.h"
 
 namespace QuickTimeVr {
 
@@ -44,8 +47,11 @@ CursorRef arrowCursor() {
 }
 
 CursorRef hotSpotCursor(QuickTime::OSType type, int32 customId, int phase) {
-	if (customId != 0)
-		return resourceCursor(customId);
+	if (customId != 0) {
+		CursorRef cursor = resourceCursor(customId);
+		cursor.custom = true;
+		return cursor;
+	}
 
 	int firstOfType = 3;
 	if (type == kHotSpotLink)
@@ -258,13 +264,222 @@ CursorImage *CursorImage::create(const Graphics::Surface &surface, const byte *p
 	return cursor.release();
 }
 
+// A cursor of two colours as the movie stores it: sixteen rows of sixteen bits for the black of the picture and as many
+// for the mask, and the hot spot as a row and a column.
+static CursorImage *twoColourCursor(Common::SeekableReadStream &in) {
+	uint16 bits[16];
+	uint16 mask[16];
+
+	for (int i = 0; i < 16; i++)
+		bits[i] = in.readUint16BE();
+
+	for (int i = 0; i < 16; i++)
+		mask[i] = in.readUint16BE();
+
+	const int hotY = (int16)in.readUint16BE();
+	const int hotX = (int16)in.readUint16BE();
+
+	if (in.err() || in.eos())
+		return nullptr;
+
+	// The pixels of the pack: 0 black, 1 white, 2 transparent, 3 inverting the screen
+	Graphics::Surface surface;
+	surface.create(16, 16, Graphics::PixelFormat::createFormatCLUT8());
+
+	for (int y = 0; y < 16; y++) {
+		byte *row = (byte *)surface.getBasePtr(0, y);
+
+		for (int x = 0; x < 16; x++) {
+			const bool black = (bits[y] >> (15 - x)) & 1;
+			const bool shown = (mask[y] >> (15 - x)) & 1;
+
+			if (shown)
+				row[x] = black ? 0 : 1;
+			else
+				row[x] = black ? kPixelInverts : kPixelTransparent;
+		}
+	}
+
+	byte palette[256 * 3];
+	memset(palette, 0, sizeof(palette));
+	palette[3] = palette[4] = palette[5] = 255;
+
+	CursorImage *image = CursorImage::create(surface, palette, hotX, hotY);
+	surface.free();
+	return image;
+}
+
+// A cursor of colours as the movie stores it: the two pictures of the small form, the map of the pixels, the pixels and the
+// table of colours, each at an offset from the start. The mask says which pixels show.
+static CursorImage *colourCursor(Common::SeekableReadStream &in) {
+	in.readUint16BE();
+	const uint32 pixMapOffset = in.readUint32BE();
+	const uint32 pixelDataOffset = in.readUint32BE();
+	in.skip(4 + 2 + 4);
+
+	uint16 mask[16];
+	in.skip(32);
+
+	for (int i = 0; i < 16; i++)
+		mask[i] = in.readUint16BE();
+
+	const int hotY = (int16)in.readUint16BE();
+	const int hotX = (int16)in.readUint16BE();
+	const uint32 tableOffset = in.readUint32BE();
+
+	if (in.err() || in.eos() || pixMapOffset >= in.size() || pixelDataOffset >= in.size() || tableOffset >= in.size() || tableOffset < pixelDataOffset)
+		return nullptr;
+
+	in.seek(pixMapOffset);
+	in.skip(4);
+
+	const int rowBytes = in.readUint16BE() & 0x3FFF;
+	const int top = (int16)in.readUint16BE();
+	const int left = (int16)in.readUint16BE();
+	const int bottom = (int16)in.readUint16BE();
+	const int right = (int16)in.readUint16BE();
+	in.skip(2 + 2 + 4 + 4 + 4 + 2);
+
+	const int pixelSize = in.readUint16BE();
+
+	const int width = right - left;
+	const int height = bottom - top;
+
+	if (in.err() || in.eos() || width <= 0 || height <= 0 || width > 16 || height > 16 || rowBytes <= 0)
+		return nullptr;
+
+	if (pixelSize != 1 && pixelSize != 2 && pixelSize != 4 && pixelSize != 8 && pixelSize != 16)
+		return nullptr;
+
+	// The colours
+	struct Entry {
+		int16 value;
+		byte red, green, blue;
+	};
+
+	Common::Array<Entry> table;
+	bool positional = false;
+
+	if (pixelSize != 16) {
+		in.seek(tableOffset);
+		in.readUint32BE();
+		positional = (in.readUint16BE() & 0x8000) != 0;
+		const int count = (int16)in.readUint16BE() + 1;
+
+		if (count <= 0 || count > 256)
+			return nullptr;
+
+		for (int i = 0; i < count; i++) {
+			Entry entry;
+			entry.value = (int16)in.readUint16BE();
+			entry.red = in.readUint16BE() >> 8;
+			entry.green = in.readUint16BE() >> 8;
+			entry.blue = in.readUint16BE() >> 8;
+			table.push_back(entry);
+		}
+
+		if (in.err() || in.eos())
+			return nullptr;
+	}
+
+	Common::Array<byte> pixels;
+	pixels.resize(tableOffset - pixelDataOffset);
+	in.seek(pixelDataOffset);
+
+	if (in.read(pixels.data(), pixels.size()) != pixels.size())
+		return nullptr;
+
+	Graphics::Surface surface;
+	surface.create(width, height, Graphics::PixelFormat::createFormatRGBA32());
+
+	for (int y = 0; y < height; y++) {
+		uint32 *target = (uint32 *)surface.getBasePtr(0, y);
+
+		for (int x = 0; x < width; x++) {
+			const uint32 rowStart = (uint32)y * rowBytes;
+			byte red = 0, green = 0, blue = 0;
+			const bool shown = y < 16 && x < 16 && ((mask[y] >> (15 - x)) & 1);
+
+			if (pixelSize == 16) {
+				const uint32 at = rowStart + x * 2;
+
+				if (at + 1 < pixels.size()) {
+					const uint16 word = (uint16)((pixels[at] << 8) | pixels[at + 1]);
+					red = (byte)(((word >> 10) & 31) * 255 / 31);
+					green = (byte)(((word >> 5) & 31) * 255 / 31);
+					blue = (byte)((word & 31) * 255 / 31);
+				}
+			} else {
+				const uint32 bit = (uint32)x * pixelSize;
+				const uint32 at = rowStart + bit / 8;
+				int index = 0;
+
+				if (at < pixels.size())
+					index = (pixels[at] >> (8 - pixelSize - (bit & 7))) & ((1 << pixelSize) - 1);
+
+				const Entry *found = nullptr;
+
+				if (!positional) {
+					for (uint i = 0; i < table.size() && !found; i++) {
+						if (table[i].value == index)
+							found = &table[i];
+					}
+				}
+
+				if (!found && (uint)index < table.size())
+					found = &table[index];
+
+				if (found) {
+					red = found->red;
+					green = found->green;
+					blue = found->blue;
+				}
+			}
+
+			target[x] = surface.format.ARGBToColor(shown ? 255 : 0, red, green, blue);
+		}
+	}
+
+	CursorImage *image = CursorImage::create(surface, nullptr, hotX, hotY);
+	surface.free();
+	return image;
+}
+
+CursorImage *CursorImage::createFromResource(bool colour, const byte *data, uint32 size) {
+	Common::MemoryReadStream in(data, size);
+
+	return colour ? colourCursor(in) : twoColourCursor(in);
+}
+
 CursorSet::CursorSet(const QuickTime::ResourcePack *resources, QuickTime::Version release, const char *windowsModule)
-	: _resources(resources), _release(release), _windowsModule(windowsModule ? windowsModule : "") {
+	: _resources(resources), _release(release), _windowsModule(windowsModule ? windowsModule : ""), _nodes(nullptr) {
 }
 
 CursorSet::~CursorSet() {
 	for (Cache::iterator i = _cache.begin(); i != _cache.end(); ++i)
 		delete i->_value;
+
+	for (Cache::iterator i = _movieCache.begin(); i != _movieCache.end(); ++i)
+		delete i->_value;
+}
+
+// A cursor of the movie: the colour cursor with that id if it has one, or else the one of two colours. The
+// id is a number of 16 bits, as the original keeps it.
+CursorImage *CursorSet::loadFromMovie(int32 id) const {
+	if (!_nodes)
+		return nullptr;
+
+	Common::Array<byte> data;
+	const int32 number = (int16)id;
+	CursorImage *image = nullptr;
+
+	if (_nodes->readCursor(MKTAG('c', 'r', 's', 'r'), number, data))
+		image = CursorImage::createFromResource(true, data.data(), data.size());
+
+	if (!image && _nodes->readCursor(MKTAG('C', 'U', 'R', 'S'), number, data))
+		image = CursorImage::createFromResource(false, data.data(), data.size());
+
+	return image;
 }
 
 CursorImage *CursorSet::load(int32 resourceId) const {
@@ -305,6 +520,20 @@ CursorImage *CursorSet::load(int32 resourceId) const {
 const Graphics::Cursor *CursorSet::find(const CursorRef &cursor) {
 	if (cursor.arrow || cursor.resourceId == 0)
 		return nullptr;
+
+	// A cursor that a hot spot names is the movie's own when the movie has it; otherwise it is one of the pack
+	if (cursor.custom) {
+		Cache::iterator own = _movieCache.find(cursor.resourceId);
+
+		if (own == _movieCache.end()) {
+			CursorImage *image = loadFromMovie(cursor.resourceId);
+			_movieCache[cursor.resourceId] = image;
+			own = _movieCache.find(cursor.resourceId);
+		}
+
+		if (own->_value)
+			return own->_value;
+	}
 
 	Cache::iterator found = _cache.find(cursor.resourceId);
 

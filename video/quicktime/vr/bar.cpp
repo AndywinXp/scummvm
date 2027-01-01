@@ -36,6 +36,9 @@ namespace {
 const uint16 kHelpTexts = 45537;
 const uint16 kHelpTextsWithKeys = 45538;
 
+// The messages for a movie that cannot be shown
+const uint16 kStatusTexts = 45539;
+
 // A second click on a button within this time and a few pixels of the first one is a double click
 const uint32 kDoubleClickTicks = 32;
 const int kDoubleClickDistance = 3;
@@ -108,6 +111,12 @@ int volumeAfterKey(int volume, bool up, int modifiers, int step) {
 		return 0;
 
 	return MIN(volume, limit);
+}
+
+void loadStatusTexts(const QuickTime::ResourcePack &resources, QuickTime::Version version, Common::Array<Common::String> &texts) {
+	Common::ScopedPtr<Common::SeekableReadStream> stream(resources.loadData(version, "STR#", kStatusTexts));
+
+	readStrings(stream.get(), texts);
 }
 
 BarLook::BarLook() : width(0), volumeLevel(0), dimmed(false) {

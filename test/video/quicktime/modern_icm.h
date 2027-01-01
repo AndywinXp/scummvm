@@ -29,8 +29,8 @@ public:
 	void test_the_decoders_of_every_release_are_registered_as_image_codecs() {
 		using namespace QuickTimeModernIcmTest;
 		IcmEnv env(kVersion3_0);
-		TS_ASSERT_EQUALS(registerModernCodecs(env.components, env.version), 15u);
-		TS_ASSERT_EQUALS(env.components.count(ComponentDescription(kImageCodecComponentType, 0, 0)), 15u);
+		TS_ASSERT_EQUALS(registerModernCodecs(env.components, env.version), 18u);
+		TS_ASSERT_EQUALS(env.components.count(ComponentDescription(kImageCodecComponentType, 0, 0)), 18u);
 		TS_ASSERT_EQUALS(env.components.count(ComponentDescription(MKTAG('d', 'c', 'm', 'p'), 0, 0)), 0u);
 
 		const OSType formats[15] = {MKTAG('c', 'v', 'i', 'd'), MKTAG('r', 'p', 'z', 'a'), MKTAG('r', 'l', 'e', ' '), MKTAG('s', 'm', 'c', ' '),

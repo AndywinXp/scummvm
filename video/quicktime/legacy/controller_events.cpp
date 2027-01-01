@@ -167,6 +167,13 @@ ComponentResult StandardController::isPlayerMessage(uint32 message, uint32 wPara
 // plays, and a double click after that interval starts it
 void StandardController::movieClick(const Common::Point &where, bool doubleClick, uint32 now) {
 	if (!doubleClick) {
+		// The place where the badge was drawn takes the press, and the bar is shown
+		if (!_badgeRegion.isEmpty() && _active && _badgeRegion.contains(where)) {
+			doActionNow(kActionBadgeClick, nullptr, true);
+			_movie.setControllerVisible(true);
+			return;
+		}
+
 		if (_playing && _active && movieBox().contains(where)) {
 			doActionNow(kActionPlay, nullptr, true);
 			_lastStopClickTime = now;

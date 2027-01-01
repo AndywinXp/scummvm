@@ -70,6 +70,13 @@ enum NudgeDirection {
 	kNudgeDown = 270
 };
 
+/** The view states of an object that a host can read and set. */
+enum ViewStateKind {
+	kViewStateDefault = 0,    // The state that a view starts in.
+	kViewStateCurrent = 2,
+	kViewStateMouseDown = 3   // The state that a press shows.
+};
+
 /** The properties of the swing of a panorama. */
 enum TransitionProperty {
 	kTransitionSpeed = 1,
@@ -83,8 +90,9 @@ enum TransitionProperty {
 struct CursorRef {
 	int32 resourceId;
 	bool arrow;         // The host shows its ordinary arrow; resourceId is not used.
+	bool custom;        // A hot spot named the cursor: the movie may carry it, and it is looked for there first.
 
-	CursorRef() : resourceId(0), arrow(true) {}
+	CursorRef() : resourceId(0), arrow(true), custom(false) {}
 };
 
 /**
@@ -151,6 +159,30 @@ public:
 
 	/** The picture is out of date: draw() when convenient. */
 	virtual void viewChanged() {}
+
+	/**
+	 * The hot spot that the picture of an object shows at a point. The hot spots of an object are
+	 * the pixels of a track that the movie shows together with the image track, so the movie
+	 * knows them.
+	 *
+	 * @param hotSpotTrackId  The track of the hot spot pictures of the node.
+	 * @param imageTrackId    The image track of the node: the hot spot picture is drawn with the matrix
+	 *                        and the clip that this track has.
+	 * @param point           In the coordinates of the picture of the movie.
+	 * @return the id of the hot spot, 0 for none
+	 */
+	virtual uint32 objectHotSpotAt(uint32 hotSpotTrackId, uint32 imageTrackId, const Common::Point &point) { return 0; }
+
+	/**
+	 * Where the image track of an object lies in the picture of the movie when the view has taken it over: the box that the
+	 * view zooms and moves the track in. The track lies at the place that the movie gives it, and one that is smaller than the
+	 * track of the nodes is in the middle of it.
+	 *
+	 * @param imageTrackId  The image track of the node.
+	 * @param viewRect      The rectangle of the view.
+	 * @return the box; the rectangle of the view when the host does not say
+	 */
+	virtual Common::Rect objectImageBox(uint32 imageTrackId, const Common::Rect &viewRect) { return viewRect; }
 
 	/** An object node shows another frame: the movie has to go there. */
 	virtual void showObjectFrame(const ObjectFrame &frame) {}
@@ -506,6 +538,66 @@ public:
 	 *                   for a value that the user's choice stands for.
 	 */
 	virtual int32 getViewParameter(uint32 parameter, uint32 flags, float &x, float &y, uint32 &flagsOut) { return kErrUnimplemented; }
+	//@}
+
+	/**
+	 * @name Object movies
+	 *
+	 * The animation, the rates and the view states of the object that the view is in. A node that
+	 * is not an object answers kErrUnimplemented, and 0 where a number is the answer, as the
+	 * original does.
+	 */
+	//@{
+	/** How many view states the object has. */
+	virtual uint16 viewStateCount() const { return 0; }
+
+	/**
+	 * @param kind  A ViewStateKind.
+	 * @return kErrNone, kErrParam for a kind that does not exist, or kErrUnimplemented for a node that is
+	 *         not an object
+	 */
+	virtual int32 getViewState(uint32 kind, uint16 &state) const { return kErrUnimplemented; }
+
+	/**
+	 * @return kErrNone, kErrViewState when the state was outside the states of the object and was brought
+	 *         inside, or kErrParam for a kind that does not exist
+	 */
+	virtual int32 setViewState(uint32 kind, uint16 state) { return kErrUnimplemented; }
+
+	/** Start or stop the animation of the frames of a view, or of the views themselves. */
+	virtual int32 enableFrameAnimation(bool enable) { return kErrUnimplemented; }
+	virtual int32 enableViewAnimation(bool enable) { return kErrUnimplemented; }
+
+	/**
+	 * Whether the frames of the view animate. The original answers nothing for the views: its call
+	 * that asks whether they animate leaves the answer as it was, so viewAnimation() is always false.
+	 */
+	virtual bool frameAnimation() const { return false; }
+	virtual bool viewAnimation() const { return false; }
+
+	/**
+	 * @param setting  An ObjectAnimationSetting.
+	 * @return kErrNone, or kErrSetting for a setting that does not exist
+	 */
+	virtual int32 getAnimationSetting(int setting, bool &enabled) const { return kErrUnimplemented; }
+	virtual int32 setAnimationSetting(int setting, bool enabled) { return kErrUnimplemented; }
+
+	/** The rates of the frames and of the views, in a second. */
+	virtual float frameRate() const { return 0.0f; }
+	virtual float viewRate() const { return 0.0f; }
+
+	/** @return kErrNone, or kErrOutOfRange when the rate was beyond a hundred and was brought in */
+	virtual int32 setFrameRate(float rate) { return kErrUnimplemented; }
+	virtual int32 setViewRate(float rate) { return kErrUnimplemented; }
+
+	/** Where the movie is inside the frames of the current view, counted from the first one. */
+	virtual QuickTime::TimeValue viewCurrentTime() { return 0; }
+
+	/** @return kErrNone, or kErrOutOfRange when the time was outside the view and was brought in */
+	virtual int32 setViewCurrentTime(QuickTime::TimeValue time) { return kErrUnimplemented; }
+
+	/** The duration of the frames of one view. */
+	virtual QuickTime::TimeValue currentViewDuration() const { return 0; }
 	//@}
 };
 

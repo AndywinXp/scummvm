@@ -24,6 +24,7 @@
 #include "common/endian.h"
 #include "common/compression/deflate.h"
 
+#include "video/quicktime/modern/controller.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/media.h"
 #include "video/quicktime/modern/movie.h"
@@ -63,10 +64,6 @@ enum SystemAction {
 	kWiredSetFocus = 6162,
 	kWiredDontPassKeyEvent = 6163
 };
-
-// What the original has no limit for and a movie can ask for without end
-const int kMaxLoopRuns = 100000;
-const int kMaxEventDepth = 32;
 
 // The largest list of actions that a compressed one may say it is
 const uint32 kMaxExpandedActions = 16 * 1024 * 1024;
@@ -217,7 +214,7 @@ bool expandActions(const AtomContainer &container, WiredAtom atom, AtomContainer
 
 } // End of anonymous namespace
 
-WiredSystemActions::WiredSystemActions(ModernMovie &movie) : _movie(movie), _focusTrack(nullptr), _focusObject(0), _dontPassKeyEvent(false), _eventDepth(0) {
+WiredSystemActions::WiredSystemActions(ModernMovie &movie) : _movie(movie), _focusTrack(nullptr), _focusObject(0), _dontPassKeyEvent(false) {
 }
 
 ComponentResult WiredSystemActions::execute(WiredContext &context, int32 command, const WiredActionList &actions, WiredAtom action) {
@@ -246,6 +243,121 @@ ComponentResult WiredSystemActions::execute(WiredContext &context, int32 command
 		// Channels, handlers, scripts, messages to the application and components are not carried out
 		return kWiredUnimplemented;
 	}
+}
+
+// The tracks of the movie in the order they are composed in, the back one first
+ModernTrack *WiredSystemActions::nextKeyFocusTrack(const ModernTrack *track) const {
+	uint index = 0;
+	if (track) {
+		bool found = false;
+		for (uint i = 0; i < _movie.activeTrackCount() && !found; i++) {
+			if (_movie.activeTrack(i) == track) {
+				index = i + 1;
+				found = true;
+			}
+		}
+
+		if (!found)
+			return nullptr;
+	}
+
+	// The search stops after as many steps as the movie has tracks
+	for (uint remaining = _movie.trackCount(); remaining > 0 && index < _movie.activeTrackCount(); remaining--, index++) {
+		ModernTrack *candidate = _movie.activeTrack(index);
+		if (candidate->enabled() && candidate->handler() && candidate->handler()->hasCharacteristic(kKeyFocusCharacteristic))
+			return candidate;
+	}
+
+	return nullptr;
+}
+
+ModernTrack *WiredSystemActions::previousKeyFocusTrack(const ModernTrack *track) const {
+	int index = (int)_movie.activeTrackCount() - 1;
+	if (track) {
+		bool found = false;
+		for (uint i = 0; i < _movie.activeTrackCount() && !found; i++) {
+			if (_movie.activeTrack(i) == track) {
+				index = (int)i - 1;
+				found = true;
+			}
+		}
+
+		if (!found)
+			return nullptr;
+	}
+
+	for (uint remaining = _movie.trackCount(); remaining > 0 && index >= 0; remaining--, index--) {
+		ModernTrack *candidate = _movie.activeTrack((uint)index);
+		if (candidate->enabled() && candidate->handler() && candidate->handler()->hasCharacteristic(kKeyFocusCharacteristic))
+			return candidate;
+	}
+
+	return nullptr;
+}
+
+void WiredSystemActions::advanceKeyFocus(ModernTrack *&track, int32 &objectId, bool backwards) const {
+	// A handler that cannot say which object comes next leaves the object as it was
+	track->handler()->navigateKeyFocus(backwards, objectId);
+	while (!objectId) {
+		track = backwards ? previousKeyFocusTrack(track) : nextKeyFocusTrack(track);
+		if (!track)
+			break;
+
+		track->handler()->navigateKeyFocus(backwards, objectId);
+	}
+}
+
+bool WiredSystemActions::setKeyFocusTarget(ModernTrack *track, int32 objectId) {
+	if (_focusTrack == track && _focusObject == objectId)
+		return false;
+
+	if (_focusTrack && _focusObject) {
+		if (_focusTrack->handler())
+			_focusTrack->handler()->setKeyFocus(_focusObject, false);
+
+		_focusTrack = nullptr;
+		_focusObject = 0;
+	}
+
+	if (!objectId || !track || !track->handler())
+		return false;
+
+	if (track->handler()->setKeyFocus(objectId, true) != kNoErr)
+		return false;
+
+	_focusTrack = track;
+	_focusObject = objectId;
+	return true;
+}
+
+bool WiredSystemActions::acceptsKeyFocus(ModernTrack *track, int32 objectId) const {
+	if (!track || !objectId || !track->handler())
+		return false;
+
+	byte accepted = 0;
+	return track->handler()->keyFocusAccepted(objectId, accepted) == kNoErr && accepted;
+}
+
+bool WiredSystemActions::moveKeyFocus(bool backwards) {
+	ModernTrack *track = _focusTrack;
+	int32 objectId = _focusObject;
+
+	if (!track)
+		track = backwards ? previousKeyFocusTrack(nullptr) : nextKeyFocusTrack(nullptr);
+
+	if (!track)
+		return false;
+
+	advanceKeyFocus(track, objectId, backwards);
+	return setKeyFocusTarget(track, objectId);
+}
+
+void WiredSystemActions::dropKeyFocus() {
+	if (_focusTrack && _focusObject && _focusTrack->handler())
+		_focusTrack->handler()->setKeyFocus(_focusObject, false);
+
+	_focusTrack = nullptr;
+	_focusObject = 0;
 }
 
 ComponentResult WiredSystemActions::runTests(WiredContext &context, const WiredActionList &actions, WiredAtom action) {
@@ -299,9 +411,8 @@ ComponentResult WiredSystemActions::runLoop(WiredContext &context, const WiredAc
 	if (!expression || !list)
 		return kNoErr;
 
-	// The list is run for as long as the expression is true. A movie whose expression is never false would
-	// stop the host, so a loop that has run this many times is ended
-	for (int runs = 0; runs < kMaxLoopRuns; runs++) {
+	// The list is run for as long as the expression is true, with no limit to the number of runs
+	for (;;) {
 		float value = 0;
 		const ComponentResult result = context.evaluate(actions, expression, value);
 		if (result != kNoErr)
@@ -343,10 +454,9 @@ ComponentResult WiredSystemActions::openUrl(WiredContext &context, const WiredAc
 			return kNoErr;
 	}
 
-	WiredHost *host = context.engine().host();
-	if (host)
-		host->openUrl(url);
-
+	// The address goes to the controller of the movie as the text of a link: the controller goes to a chapter for a name
+	// after a '#' and hands the rest to the host
+	context.controller().doAction(kActionLinkToURL, &url);
 	return kNoErr;
 }
 
@@ -389,14 +499,7 @@ ComponentResult WiredSystemActions::sendEvent(WiredContext &context, int32 comma
 	if (result != kNoErr)
 		return result;
 
-	// An event that sends events with no end would run out of the stack of the host
-	if (_eventDepth >= kMaxEventDepth)
-		return kParamErr;
-
-	_eventDepth++;
-	result = context.engine().deliver(*track, objectId, event);
-	_eventDepth--;
-	return result;
+	return context.engine().deliver(*track, objectId, event);
 }
 
 ComponentResult WiredSystemActions::showDebugText(WiredContext &context, const WiredActionList &actions, WiredAtom action) {
@@ -522,8 +625,18 @@ ComponentResult WiredSystemActions::setFocusTarget(WiredContext &context, const 
 			return kParamErr;
 	}
 
-	if ((_focusTrack != track || _focusObject != objectId) && track->handler() && track->handler()->hasCharacteristic(kKeyFocusCharacteristic) && objectId)
-		setFocus(track, objectId);
+	// A track that takes keys and is not the focus yet gets it: on the object that was named, or on the first
+	// one that it has
+	if ((_focusTrack != track || _focusObject != objectId) && track->handler() && track->handler()->hasCharacteristic(kKeyFocusCharacteristic)) {
+		if (!objectId) {
+			const ComponentResult result = track->handler()->navigateKeyFocus(false, objectId);
+			if (result != kNoErr)
+				return result;
+		}
+
+		if (objectId)
+			setKeyFocusTarget(track, objectId);
+	}
 
 	return kNoErr;
 }

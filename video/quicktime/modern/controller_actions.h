@@ -24,11 +24,13 @@
 
 #include "common/rect.h"
 #include "common/scummsys.h"
+#include "common/str.h"
 
 #include "video/quicktime/types.h"
 
 namespace QuickTime {
 class AtomContainer;
+class Movie;
 }
 
 namespace QuickTimeModern {
@@ -73,6 +75,19 @@ struct ControllerChapter {
 	ControllerChapter() : number(0), start(0) { name[0] = 0; }
 };
 
+/**
+ * The parameter of the action that follows a link with the place of the press that chose it: the
+ * text that a movie or a track holds in its 'href' user data, and where the pointer was in the
+ * coordinates of the holder (the text may be a map of links that the place chooses from).
+ */
+struct ControllerLinkExtended {
+	Common::String text;
+	bool hasClick;
+	Common::Point click;
+
+	ControllerLinkExtended() : hasClick(false) {}
+};
+
 /** The parameter of the action that restarts the movie. */
 struct ControllerRestart {
 	QuickTime::TimeValue startTime;  // Where to start, in the time scale of the movie; -1 for where the movie is.
@@ -113,6 +128,20 @@ struct ControllerEvaluateExpression {
 };
 
 /**
+ * The parameter of the action that works an expression out and asks for the result as a type: a number,
+ * or a text (the types 7 and 16 of the original).
+ */
+struct ControllerEvaluateTyped {
+	const QuickTime::AtomContainer *container;
+	uint32 expression;
+	float *outValue;            // The number, when the result is one.
+	int32 resultType;
+	Common::String *outText;    // The text, when the result is one and the host wants it.
+
+	ControllerEvaluateTyped() : container(nullptr), expression(0), outValue(nullptr), resultType(8), outText(nullptr) {}
+};
+
+/**
  * The parameter of the action that reads a parameter of an action atom as a type of value: the
  * types are the numbers 1 (a byte), 2 (a 16 bit number), 3 (a 32 bit number), 7 (a Pascal string of
  * 256 bytes), 8 (a float), 12 (a 16.16 number) and 13 (an 8.8 number).
@@ -137,6 +166,37 @@ struct ControllerCallAction {
 	ControllerCallAction(int16 a, void *p) : action(a), parameter(p) {}
 };
 
+/** The parameter of the calls by selector that give a controller a movie or ask for it. */
+struct ControllerCallMovie {
+	QuickTime::Movie *movie;
+
+	ControllerCallMovie() : movie(nullptr) {}
+};
+
+/** The parameter of the call by selector that presses a key: the character code of the original and its modifiers. */
+struct ControllerCallKey {
+	int32 key;
+	uint16 modifiers;
+
+	ControllerCallKey() : key(0), modifiers(0) {}
+};
+
+/** The parameter of the call by selector that presses the mouse on the movie or on the bar; the time is in sixtieths of a second. */
+struct ControllerCallClick {
+	Common::Point where;
+	uint32 when;
+	uint16 modifiers;
+
+	ControllerCallClick() : when(0), modifiers(0) {}
+};
+
+/** The parameter of the call by selector that asks for the time of the movie; the scale is stored when it is not null. */
+struct ControllerCallTime {
+	QuickTime::TimeScale *scale;
+
+	ControllerCallTime() : scale(nullptr) {}
+};
+
 /**
  * What a key press or a mouse press looks like to the controller. The keys are
  * the character codes of the original (return 13, space 32, the arrows 28 to
@@ -146,8 +206,9 @@ struct ControllerEvent {
 	int32 key;                  // The character code, for a key.
 	uint16 modifiers;           // ControllerModifier bits.
 	Common::Point where;        // The position of the pointer, for a mouse press.
+	uint32 when;                // The time of a mouse press, in sixtieths of a second.
 
-	ControllerEvent() : key(0), modifiers(0) {}
+	ControllerEvent() : key(0), modifiers(0), when(0) {}
 };
 
 /** The modifier bits of an event (the modifiers of an EventRecord). */
@@ -161,6 +222,7 @@ enum ControllerModifier {
 /** The character codes that the keyboard handling of the controller knows. */
 enum ControllerKey {
 	kKeyEnter = 0x03,
+	kKeyTab = 0x09,
 	kKeyReturn = 0x0D,
 	kKeyEscape = 0x1B,
 	kKeyLeft = 0x1C,

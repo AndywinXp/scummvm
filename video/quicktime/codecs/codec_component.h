@@ -160,6 +160,7 @@ struct DecompressRequest {
 	const byte *palette;       // Colour table of the description as RGB triplets, 0 for none.
 	const ColorTable *colorTable; // The table that the description holds, with its 16 bit components; 0 when it holds none.
 	uint16 paletteSize;        // Entries of the colour table, 0 for every entry of the depth.
+	uint16 wantedPixelSize;    // The pixel size that the decompressor answered to PreDecompress, 0 when it was not asked.
 	bool firstBand;            // False for the later bands of a frame that is already decoded.
 	const byte *extensions;    // The atoms of the description after its fixed part, as in the file; 0 for none.
 	uint32 extensionsSize;     // Their size in bytes.
@@ -168,7 +169,7 @@ struct DecompressRequest {
 
 	DecompressRequest() : compressed(0), compressedSize(0), frameNumber(0), startRow(0), stopRow(0), matrix(0), bitmapType(0),
 		outputType(kOutputRaw), destination(0), converter(0), dither(0), sequenceId(0), width(0), height(0), depth(0), palette(0),
-		colorTable(0), paletteSize(0), firstBand(true), extensions(0), extensionsSize(0), accuracy(0x200), lowDepthDisplay(false) {}
+		colorTable(0), paletteSize(0), wantedPixelSize(0), firstBand(true), extensions(0), extensionsSize(0), accuracy(0x200), lowDepthDisplay(false) {}
 };
 
 /**

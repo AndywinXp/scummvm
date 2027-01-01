@@ -73,6 +73,16 @@ public:
 	 * @return kErrNone, kErrInvalidNodeType or kErrBadNodeData
 	 */
 	virtual int32 loadNode(const NodeEntry &entry, NodeData &data) = 0;
+
+	/**
+	 * The data of a cursor that the world of the movie carries: a child of its list of cursors.
+	 *
+	 * @param type  'crsr' for a colour cursor, 'CURS' for one of two colours.
+	 * @param id    The id that the hot spot names.
+	 * @param data  Receives the resource as it was stored, in big-endian order.
+	 * @return false when the world has no such cursor
+	 */
+	virtual bool readCursor(QuickTime::OSType type, int32 id, Common::Array<byte> &data) const { return false; }
 };
 
 /**

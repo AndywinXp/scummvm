@@ -325,6 +325,13 @@ public:
 
 	bool frameAnimationEnabled() const { return _frameAnimation; }
 	bool viewAnimationEnabled() const { return _viewAnimation; }
+
+	/**
+	 * Whether the sample of the object says that its frames, or its views, animate: the keys of
+	 * an object start and stop an animation that the movie has, and only that.
+	 */
+	bool sampleAnimatesViewFrames() const { return (_sample.animationSettings & kAnimateViewFrames) != 0; }
+	bool sampleAnimatesViews() const { return (_sample.animationSettings & kAnimateViews) != 0; }
 	void enableFrameAnimation(bool enable);
 	void enableViewAnimation(bool enable);
 

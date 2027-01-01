@@ -581,7 +581,10 @@ public:
 	 */
 	static const uint32 kFormatTemporal = 1 << 13;
 
-	/** The description the sequence was begun with. */
+	/**
+	 * The description the sequence was begun with, or the one that a transcoder made of it when no
+	 * codec decodes its format.
+	 */
 	const QuickTime::SampleDescription &description() const { return *_description; }
 
 	/** The codec that was chosen. */
@@ -761,6 +764,10 @@ private:
 	DecompressionSequence(ImageCodecManager &manager, Compositor &compositor, const QuickTime::SampleDescription &description);
 
 	QuickTime::ComponentResult start(const IcmDestination &destination, const SequenceSetup &setup, QuickTime::ComponentID explicitCodec);
+	QuickTime::ComponentResult findCandidates();
+	QuickTime::ComponentResult transcodeDescription(QuickTime::ComponentResult missing);
+	void endTranscode();
+	QuickTime::ComponentResult decompressSample(const byte *data, uint32 size, uint32 flags, int32 frameNumber, FrameOutcome &outcome);
 	QuickTime::ComponentResult openCandidate(const CodecCandidate &candidate);
 	QuickTime::ComponentResult negotiate(uint32 conditions, uint32 callerFlags, const byte *data, uint32 size);
 	QuickTime::ComponentResult negotiateWith(CodecCandidate &candidate, uint32 conditions, uint32 callerFlags, const byte *data, uint32 size);
@@ -799,6 +806,9 @@ private:
 	ImageCodecManager &_manager;
 	Compositor &_compositor;
 	const QuickTime::SampleDescription *_description;
+	const QuickTime::SampleDescription *_source;   // The description that the sequence was begun with; the same as _description unless the frames are transcoded.
+	QuickTime::SampleDescription _expanded;        // The description of the transcoded frames.
+	QuickTime::ComponentInstance *_transcoder;     // The transcoder of the frames, or 0.
 	Common::Array<CodecCandidate> _candidates;
 	CodecCandidate _codec;
 	QuickTime::ComponentID _explicitCodec;
@@ -886,6 +896,22 @@ public:
 	 * other tracks.
 	 */
 	bool isEffectFormat(QuickTime::OSType format);
+
+	/**
+	 * Open the transcoder that makes a description that no codec decodes into one that a codec
+	 * does.
+	 *
+	 * @param source       The description of the frames.
+	 * @param destination  The format of the new description; 0 for the first format that a transcoder
+	 *                     of the source makes and that a codec decodes.
+	 * @param transcoder   Receives the instance, which the caller flushes and closes.
+	 * @param expanded     Receives the new description.
+	 * @param data         The first frame, or 0.
+	 * @return kNoErr, kCantFindHandler when there is no such transcoder, kCantOpenHandler when none
+	 *         opens, or the answer of the transcoder
+	 */
+	QuickTime::ComponentResult beginTranscode(const QuickTime::SampleDescription &source, QuickTime::OSType destination, QuickTime::ComponentInstance *&transcoder,
+		QuickTime::SampleDescription &expanded, const byte *data, uint32 size);
 
 	/**
 	 * Whether a codec of a format has one of the bits of the format flags that

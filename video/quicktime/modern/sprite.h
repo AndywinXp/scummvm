@@ -80,6 +80,7 @@ struct SpriteTrackProperties {
 	int16 offscreenDepth;        // The depth of the picture of the sprites, 0 for the one of the display.
 	bool scaleSprites;           // The sprites go through the matrix of the track, instead of the whole picture.
 	bool hasActions;             // The sprites have actions: they are not carried out.
+	bool keyEntry;               // The sprites take the keys (5.02): the track can have the focus of the keyboard.
 	bool visible;
 	int32 idleFrequency;         // How often the idle event is sent, -1 for never.
 
@@ -366,6 +367,12 @@ public:
 	/** Whether a point, in the coordinates of the movie, is on a sprite. */
 	bool hitTestObject(int32 objectId, const Common::Point &where, uint32 flags) override;
 
+	// The focus of the keyboard (5.02): any of the sprites can have it as long as the track has one, and the
+	// keys step from one sprite to the next in the order that the sprites were made in.
+	QuickTime::ComponentResult keyFocusAccepted(int32 objectId, byte &accepted) override;
+	QuickTime::ComponentResult setKeyFocus(int32 objectId, bool focused) override;
+	QuickTime::ComponentResult navigateKeyFocus(bool backwards, int32 &objectId) override;
+
 	/** Send the events that the handler queued since the last time (from 4.1.2 on). */
 	QuickTime::ComponentResult doIdleActions() override;
 
@@ -473,6 +480,7 @@ private:
 	bool _deferFrameEvents;                            // The frame events wait while the movie is scrubbed.
 	int32 _pendingFrameSample;                         // The sample whose frame event waits, -1 for none.
 	int32 _clickedSpriteId;                            // The sprite that a click started on and that has not ended, 0 for none.
+	int32 _mouseCaptureSpriteId;                       // The sprite that holds the mouse (5.02), 0 for none.
 	Common::Array<Common::SharedPtr<QuickTime::AtomContainer> > _eventLists;   // The lists that actionsForEvent made, the last ones.
 
 	QuickTime::ComponentResult serviceSample(QuickTime::TimeValue mediaTime);

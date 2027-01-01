@@ -75,6 +75,7 @@ class QuickTimeVrDataObjectTestSuite : public CxxTest::TestSuite {
 		QuickTimeVrDataTest::Movie movie;
 		ObjectSpec spec;
 		Atom extra;                 // atoms after 'obji': the track references of the sample
+		Common::Array<QuickTime::EditEntry> hotSpotEdits; // the edits of the hot spot track, none for all of it
 		bool afterPanorama;
 		bool withReference;
 
@@ -133,6 +134,9 @@ class QuickTimeVrDataObjectTestSuite : public CxxTest::TestSuite {
 			uint hotSpots = movie.addTrack(4, "vide");
 			movie.addDescription(hotSpots, QuickTimeVrDataTest::tileDescription("smc ", 64, 48));
 			movie.addSample(hotSpots, Bytes(), 600);
+			if (!hotSpotEdits.empty())
+				movie.setEdits(hotSpots, hotSpotEdits);
+
 			uint others = movie.addTrack(5, "vide");
 			movie.addDescription(others, QuickTimeVrDataTest::tileDescription("raw ", 64, 48));
 			movie.addSample(others, Bytes(), 600);
@@ -263,6 +267,32 @@ public:
 
 		// a reference of 0 leaves the first one
 		TS_ASSERT_EQUALS(data.object.hotSpotTrackId, 4u);
+	}
+
+	// 5.0.2 leaves out the hot spot track whose first picture starts after the first sample of the object, unless the sample
+	// names the track
+	void testAHotSpotTrackThatStartsAfterTheObjectSample() {
+		static const QuickTime::Version releases[] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
+		for (uint i = 0; i < ARRAYSIZE(releases); i++) {
+			for (int named = 0; named < 2; named++) {
+				ObjectMovie fixture;
+				QuickTime::EditEntry gap;
+				gap.duration = 700;
+				gap.mediaTime = -1;
+				QuickTime::EditEntry shown;
+				shown.duration = 600;
+				shown.mediaTime = 0;
+				fixture.hotSpotEdits.push_back(gap);
+				fixture.hotSpotEdits.push_back(shown);
+
+				if (named)
+					fixture.extra.add(trackReference("hstr", "hott", 0, 1));
+
+				QuickTimeVr::NodeData data;
+				TS_ASSERT_EQUALS(load(fixture, releases[i], data), (int32)QuickTimeVr::kErrNone);
+				TS_ASSERT_EQUALS(data.object.hotSpotTrackId, (releases[i] >= QuickTime::kVersion5_02 && !named) ? 0u : 4u);
+			}
+		}
 	}
 
 	void testAReferenceOfTheWrongKindFailsTheNode() {

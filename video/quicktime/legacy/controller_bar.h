@@ -220,6 +220,16 @@ public:
 	/** The height of the knob above the bottom of the track, for a volume. */
 	int knobPosition(int volume) const;
 
+	/**
+	 * Draw the badge, the icon that a movie with a hidden controller shows while it stands. What the
+	 * mask of the icon leaves out is not drawn.
+	 *
+	 * @param surface  The picture of the movie.
+	 * @param origin   Where the top left corner of the icon goes.
+	 * @param display  The display that the picture is for: it chooses the colours.
+	 */
+	void drawBadge(Graphics::ManagedSurface &surface, const Common::Point &origin, const QuickTime::DisplayModel &display) const;
+
 private:
 	/** A picture of the original: one 0xAARRGGBB word for each pixel. */
 	struct Picture {

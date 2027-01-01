@@ -34,7 +34,9 @@ namespace QuickTime {
  *
  * Motion-JPEG A keeps it in an APP1 segment of the JPEG stream of the field,
  * Motion-JPEG B at the very start of the field. The offsets count from the
- * first byte of the field.
+ * first byte of the field. The fields of the Motion-JPEG of AVI files have
+ * only the sizes: an APP0 segment says how large the field is, which is where
+ * the next field starts.
  */
 struct MjpegFieldHeader {
 	uint32 fieldSize;          // The bytes of the field.
@@ -64,8 +66,10 @@ class MjpegFieldDecoder {
 public:
 	/** How a field tells where its parts are. */
 	enum Layout {
-		kMarkers, // Motion-JPEG A: a JPEG stream, the header in an APP1 segment.
-		kOffsets  // Motion-JPEG B: the header, then segments without markers.
+		kMarkers,     // Motion-JPEG A: a JPEG stream, the header in an APP1 segment.
+		kOffsets,     // Motion-JPEG B: the header, then segments without markers.
+		kOpenMarkers, // Motion-JPEG of AVI files: a JPEG stream whose APP0 segment gives the size of the field.
+		kHeaderless   // The AVR format: the entropy coded data only, the tables and the picture come from the description.
 	};
 
 	enum Result {
@@ -76,11 +80,12 @@ public:
 
 	/** Where the rows of a field go in the picture. */
 	struct Place {
-		int firstRow; // The row of the picture that the first row of the field is.
-		int rowStep;  // 1 for a picture of one field, 2 for every other line.
-		int rows;     // How many rows to decode.
+		int firstRow;    // The row of the picture that the first row of the field is.
+		int rowStep;     // 1 for a picture of one field, 2 for every other line.
+		int rows;        // How many rows to decode.
+		bool twoFields;  // The description says that a sample has two fields.
 
-		Place() : firstRow(0), rowStep(1), rows(0) {}
+		Place() : firstRow(0), rowStep(1), rows(0), twoFields(false) {}
 	};
 
 	virtual ~MjpegFieldDecoder() {}
@@ -116,6 +121,12 @@ public:
 	 * @param header  Receives the header of the field when it has one.
 	 */
 	virtual Result decodeField(uint32 start, Layout layout, const Place &place, MjpegFieldHeader &header) = 0;
+
+	/**
+	 * Where the data that the last field took in ends: the bytes that the bit
+	 * reader fetched count as taken, which is a few more than the scan used.
+	 */
+	virtual uint32 endOfScan() const = 0;
 
 	/** The picture that the fields are drawn into. */
 	virtual const Graphics::Surface &picture() const = 0;

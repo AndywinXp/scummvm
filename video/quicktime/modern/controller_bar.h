@@ -63,7 +63,8 @@ enum ControllerFlag {
 	kFlagUseWindowPalette = 8,
 	kFlagDontInvalidate = 16,
 	kFlagUseCustomButton = 32,
-	kFlagLogicalMask = 0x80 // The one that tells the movie handlers that the controller has a bar of its own.
+	kFlagLogicalMask = 0x80, // The one that tells the movie handlers that the controller has a bar of its own.
+	kFlagLeaveMovieClickAlone = 0x200 // A press on the picture of the movie does not stop or start it (4.1.2 and later).
 };
 
 /**
@@ -118,6 +119,30 @@ private:
 	Common::Rect _bar;
 	Common::Rect _elements[kElementCount];
 	bool _narrowTrack;
+};
+
+/**
+ * The step buttons as a slider of rates. A press on one of them with the control key held turns the two
+ * buttons into a slider: the pointer over the middle is a rate of 0, to the left the movie plays backward
+ * and to the right forward, at up to 2.5 times the preferred rate (3 times in 5.02), and a marker shows
+ * the rate. The pointer far from the buttons gives the rate that the movie had.
+ */
+class ControllerShuttle {
+public:
+	/** The rectangle of the slider: the two step buttons together, in the way that the release looks at it. */
+	static Common::Rect area(QuickTime::Version version, const ControllerLayout &layout);
+
+	/** The part of the area that the rates are spread over. */
+	static Common::Rect span(QuickTime::Version version, const Common::Rect &area);
+
+	/** How far from the area the pointer still works the slider. */
+	static int reach() { return 8; }
+
+	/** The rate at a horizontal position, in units of the preferred rate, 16.16. */
+	static QuickTime::Fixed rateAt(QuickTime::Version version, const Common::Rect &span, int x);
+
+	/** The horizontal position of a rate, in units of the preferred rate, 16.16. */
+	static int positionOf(QuickTime::Version version, const Common::Rect &span, QuickTime::Fixed rate);
 };
 
 /**
@@ -213,6 +238,8 @@ struct ControllerBarState {
 	Common::Rect popupClip;         // The part of the picture that it may cover.
 	int popupVolume;        // The volume that its thumb shows, from 0 to popupMaxVolume.
 	int popupMaxVolume;     // 256, or 768 when the slider was opened with the shift key.
+	bool shuttle;           // The step buttons are a slider of rates.
+	QuickTime::Fixed shuttleRate;   // The rate over the preferred rate, 16.16: where the marker is.
 
 	bool operator==(const ControllerBarState &other) const {
 		return redrawn == other.redrawn && hasSound == other.hasSound && volume == other.volume && playing == other.playing && pending == other.pending &&
@@ -220,12 +247,12 @@ struct ControllerBarState {
 			duration == other.duration && selectionStart == other.selectionStart && selectionDuration == other.selectionDuration &&
 			showSelection == other.showSelection && active == other.active && popup == other.popup &&
 			(!popup || (popupOrigin == other.popupOrigin && popupClip == other.popupClip && popupVolume == other.popupVolume &&
-				popupMaxVolume == other.popupMaxVolume));
+				popupMaxVolume == other.popupMaxVolume)) && shuttle == other.shuttle && (!shuttle || shuttleRate == other.shuttleRate);
 	}
 
 	ControllerBarState() : hasSound(false), volume(255), playing(false), pending(false), pressedElement(kElementNone), thumbPressed(false), editing(false),
 		movieTime(0), duration(0), selectionStart(0), selectionDuration(0), showSelection(false), active(true), popup(false), popupVolume(0),
-		popupMaxVolume(256) {}
+		popupMaxVolume(256), shuttle(false), shuttleRate(0) {}
 };
 
 /**
@@ -309,6 +336,9 @@ private:
 	void drawSheet(Painter &painter, const ControllerLayout &layout, const ControllerBarState &state) const;
 	void drawSheetPart(Painter &painter, const ControllerLayout &layout, const ControllerBarState &state, int part, int look, bool again) const;
 	void drawTrack(Painter &painter, const ControllerLayout &layout, const ControllerBarState &state) const;
+	void drawShuttleSheet(Painter &painter, const ControllerLayout &layout, const ControllerBarState &state) const;
+	void drawShuttleImage(Painter &painter, const ControllerLayout &layout, const ControllerBarState &state) const;
+	void paintOval(Painter &painter, const Common::Rect &oval, uint32 fill, uint32 outline) const;
 	void drawImageBar(Graphics::ManagedSurface &surface, const ControllerLayout &layout, const ControllerBarState &state) const;
 	void drawImage(Painter &painter, const ControllerLayout &layout, const ControllerBarState &state) const;
 	void drawImagePartOf(Painter &painter, const ControllerLayout &layout, const ControllerBarState &state, int part, int look) const;

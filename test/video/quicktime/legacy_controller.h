@@ -31,6 +31,7 @@
 #include "test/video/quicktime/legacy_movie_fakes.h"
 
 #include "video/quicktime/legacy/controller.h"
+#include "video/quicktime/resources.h"
 #include "video/quicktime/legacy/movie.h"
 #include "video/quicktime/legacy/runtime.h"
 
@@ -53,9 +54,10 @@ static const QuickTime::Version kReleases[] = {QuickTime::kVersion1_1, QuickTime
 // unless the host takes it away)
 class World {
 public:
-	explicit World(QuickTime::Version version, bool sound = false, bool picture = true, uint32 duration = 1200, uint depth = 32)
-			: _runtime(nullptr), _movie(nullptr) {
+	explicit World(QuickTime::Version version, bool sound = false, bool picture = true, uint32 duration = 1200, uint depth = 32,
+			QuickTime::ResourcePack *pack = nullptr, bool showController = true) : _runtime(nullptr), _movie(nullptr) {
 		_options.timeSource = &_clock;
+		_options.resources = pack;
 		_options.dropLateFrames = false;
 		_options.display = QuickTime::DisplayModel::forDepth(depth);
 		_runtime = static_cast<QuickTimeLegacy::LegacyRuntime *>(QuickTime::Runtime::create(version, _options));
@@ -84,11 +86,13 @@ public:
 			// beginning
 			_movie->setCurrentTime(0);
 			_movie->setSelection(0, 0);
-			_movie->setControllerVisible(true);
-			Common::Rect growBox(0, 0, 1024, 768);
-			controller().doAction(QuickTimeLegacy::kActionSetGrowBoxBounds, &growBox);
-			controller().doAction(QuickTimeLegacy::kActionPlay, (intptr)0);
-			controller().activate(true);
+			if (showController) {
+				_movie->setControllerVisible(true);
+				Common::Rect growBox(0, 0, 1024, 768);
+				controller().doAction(QuickTimeLegacy::kActionSetGrowBoxBounds, &growBox);
+				controller().doAction(QuickTimeLegacy::kActionPlay, (intptr)0);
+				controller().activate(true);
+			}
 		}
 	}
 
@@ -100,6 +104,7 @@ public:
 	}
 
 	bool opened() const { return _movie != nullptr; }
+	QuickTimeLegacy::LegacyRuntime &runtime() { return *_runtime; }
 	LegacyMovie &movie() { return *_movie; }
 	StandardController &controller() { return *_movie->controller(); }
 	ManualClock &manualClock() { return _clock; }

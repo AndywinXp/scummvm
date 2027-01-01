@@ -448,8 +448,11 @@ public:
 		TS_ASSERT(rig.factory->last->state.tilt > 0.0f);
 		TS_ASSERT_EQUALS(rig.player->nudge(5), (int32)QuickTimeVr::kErrNone);
 
-		// The control key leaves the up and down arrows to the volume of the movie.
-		TS_ASSERT(!rig.player->handleEvent(keyEvent(Common::KEYCODE_UP, Common::KBD_CTRL)));
+		// The control key gives the up and down arrows to the volume of the movie: they are taken and the view stays.
+		const float tilt = rig.factory->last->state.tilt;
+
+		TS_ASSERT(rig.player->handleEvent(keyEvent(Common::KEYCODE_UP, Common::KBD_CTRL)));
+		TS_ASSERT_EQUALS(rig.factory->last->state.tilt, tilt);
 	}
 
 	void testNudgeAtALimit() {

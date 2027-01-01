@@ -288,6 +288,20 @@ const EffectRegistration kEffects[] = {
 	{MKTAG('z', 'o', 'o', 'm'), "Zoom", createZoomEffect, kVersion4_12}
 };
 
+// The names under which the wipe is registered once more. They are other components of their own, with another name and
+// description, that draw with the same wipe
+struct SmpteAlias {
+	OSType effect;
+	const char *name;
+	const char *info;
+};
+
+const SmpteAlias kSmpteAliases[] = {
+	{MKTAG('s', 'm', 'p', '2'), "Iris", "Does Iris Effects"},
+	{MKTAG('s', 'm', 'p', '3'), "Radial", "Does Radial Effects"},
+	{MKTAG('s', 'm', 'p', '4'), "Matrix Wipe", "Does Matrix Effects"}
+};
+
 } // End of anonymous namespace
 
 uint registerEffectCodecs(QuickTime::ComponentManager &manager, Version version) {
@@ -300,6 +314,19 @@ uint registerEffectCodecs(QuickTime::ComponentManager &manager, Version version)
 		ComponentInfo info;
 		info.name = kEffects[i].name;
 		const ComponentID id = manager.registerComponent(ComponentDescription(kImageCodecComponentType, kEffects[i].effect, MKTAG('a', 'p', 'p', 'l')), info,
+			codec, kRegisterOwned);
+		if (id)
+			registered++;
+		else
+			delete codec;
+	}
+
+	for (uint i = 0; i < ARRAYSIZE(kSmpteAliases); i++) {
+		EffectCodec *codec = createSmpteEffect(version);
+		ComponentInfo info;
+		info.name = kSmpteAliases[i].name;
+		info.info = kSmpteAliases[i].info;
+		const ComponentID id = manager.registerComponent(ComponentDescription(kImageCodecComponentType, kSmpteAliases[i].effect, MKTAG('a', 'p', 'p', 'l')), info,
 			codec, kRegisterOwned);
 		if (id)
 			registered++;

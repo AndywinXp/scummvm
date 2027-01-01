@@ -84,6 +84,20 @@ bool isGrayTable(const byte *palette, uint colors) {
 	return true;
 }
 
+// The pixel size that the GIF decoder writes: the one of its destination when that is 8, 16 or 32 bits, 8 bits for the others
+uint16 gifWantedPixelSize(PixelFormatTag destination, OSType format32) {
+	if (destination == kPixel8Indexed)
+		return 8;
+
+	if (destination == kPixel16LE555 || destination == kPixel16LE565)
+		return 16;
+
+	if (destination == format32 || destination == kPixel32ARGB || destination == kPixel32ABGR || destination == kPixel32RGBA)
+		return 32;
+
+	return 8;
+}
+
 // The conversions that a decoder does itself when it writes a destination of another depth than the
 // one of its data. The ICM converts every other pair of formats the same way for all the codecs.
 enum OutputRule {
@@ -100,11 +114,12 @@ enum OutputRule {
 	kRuleIndeo3,       // Indeo 3 writes component video, which is converted like that of Sorenson Video 1.
 	kRuleIndeo4,       // Indeo 4 writes the pixels of the display in the formats that it knows, else 15 bit words.
 	kRuleH263,         // H.263 writes 32 bit pixels; in 3.0 component video converts them like it does for its own pictures.
-	kRuleBmp           // Windows bitmaps write indices, 15 bit words or 32 bit pixels in the pixel size that they ask for, and nothing else.
+	kRuleBmp,          // Windows bitmaps write indices, 15 bit words or 32 bit pixels in the pixel size that they ask for, and nothing else.
+	kRuleGif           // GIF writes indices, 15 bit words or 32 bit pixels in the size of its destination when that is 8, 16 or 32 bits, and indices otherwise.
 };
 
 bool isMotionJpeg(OSType fourcc) {
-	return fourcc == MKTAG('m', 'j', 'p', 'a') || fourcc == MKTAG('m', 'j', 'p', 'b');
+	return fourcc == MKTAG('m', 'j', 'p', 'a') || fourcc == MKTAG('m', 'j', 'p', 'b') || fourcc == MKTAG('d', 'm', 'b', '1') || fourcc == MKTAG('a', 'v', 'r', ' ');
 }
 
 OutputRule ruleOf(OSType fourcc) {
@@ -126,6 +141,8 @@ OutputRule ruleOf(OSType fourcc) {
 	case MKTAG('j', 'p', 'e', 'g'):
 	case MKTAG('m', 'j', 'p', 'a'):
 	case MKTAG('m', 'j', 'p', 'b'):
+	case MKTAG('d', 'm', 'b', '1'):
+	case MKTAG('a', 'v', 'r', ' '):
 		return kRuleJpeg;
 	case MKTAG('S', 'V', 'Q', '1'):
 		return kRuleSvq1;
@@ -140,6 +157,8 @@ OutputRule ruleOf(OSType fourcc) {
 		return kRuleH263;
 	case MKTAG('W', 'R', 'L', 'E'):
 		return kRuleBmp;
+	case MKTAG('g', 'i', 'f', ' '):
+		return kRuleGif;
 	default:
 		return kRuleNone;
 	}
@@ -482,6 +501,10 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	if (bmp)
 		capabilities.wantedPixelSize = bmpWantedPixelSize(request.depth, frame.description->video.clutId, _version);
 
+	// GIF writes the pixel size of its destination when that is 8, 16 or 32 bits
+	if (_profile.fourcc == MKTAG('g', 'i', 'f', ' '))
+		capabilities.wantedPixelSize = gifWantedPixelSize(frame.destinationFormat, tag32());
+
 	shim->wanted = capabilities.wantedPixelSize;
 
 	// The adapter writes the layout of the depth that it wants without scaling, masking or
@@ -529,8 +552,8 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	if (raw.bytesPerPixel == 1 && rule != kRuleJpeg) {
 		// the layout is the one of the data; grey data has the tag of its grey depth, which the run
 		// length codec of 3.0 does not ask for, nor any release when the display has 256 colours
-		const bool grey = rule == kRuleBmp ? capabilities.wantedPixelSize > 32 : descriptionIsGrey(request.depth);
-		const uint bits = rule == kRuleBmp ? capabilities.wantedPixelSize & 31 : descriptionDataDepth(request.depth);
+		const bool grey = rule == kRuleBmp ? capabilities.wantedPixelSize > 32 : (rule == kRuleGif ? false : descriptionIsGrey(request.depth));
+		const uint bits = rule == kRuleBmp || rule == kRuleGif ? capabilities.wantedPixelSize & 31 : descriptionDataDepth(request.depth);
 		const bool plain = _profile.fourcc == MKTAG('r', 'l', 'e', ' ') && bits < 8 &&
 			(_version < kVersion4_12 || frame.destinationFormat == kPixel8Indexed);
 		wants.pixelFormats.push_back(grey && !plain ? (OSType)(0x20 + bits) : (OSType)(bits ? bits : 8));
@@ -539,7 +562,7 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 
 	// a bitmap writes the pixel map of the size that it asked for: 15 bit words, or the 32 bit
 	// pixels of the display
-	if (rule == kRuleBmp) {
+	if (rule == kRuleBmp || rule == kRuleGif) {
 		wants.pixelFormats.push_back(capabilities.wantedPixelSize == 32 ? tag32() : pixelFormatTagOf(raw, 0));
 		return kNoErr;
 	}
@@ -776,6 +799,7 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 	}
 
 	fillRequest(frame, palette, shim->extensions, request);
+	request.wantedPixelSize = shim->wanted;
 	request.compressed = frame.data;
 	request.compressedSize = frame.size;
 	request.frameNumber = frame.frameNumber;
@@ -1088,6 +1112,8 @@ const BuiltinCodec kBuiltinCodecs[] = {
 	{MKTAG('j', 'p', 'e', 'g'), createJpegCodec, MKTAG('a', 'p', 'p', 'l'), 0},
 	{MKTAG('m', 'j', 'p', 'a'), createMjpaCodec, MKTAG('a', 'p', 'p', 'l'), 0},
 	{MKTAG('m', 'j', 'p', 'b'), createMjpbCodec, MKTAG('a', 'p', 'p', 'l'), 0},
+	{MKTAG('a', 'v', 'r', ' '), createAvrCodec, MKTAG('a', 'p', 'p', 'l'), 0},
+	{MKTAG('d', 'm', 'b', '1'), createDmb1Codec, MKTAG('a', 'p', 'p', 'l'), 0},
 	{MKTAG('S', 'V', 'Q', '3'), createSvq3Codec, MKTAG('S', 'M', 'I', ' '), kCapSvq3Codec},
 	{MKTAG('S', 'V', 'Q', '1'), createSvq1Codec, MKTAG('S', 'V', 'i', 's'), 0},
 	{MKTAG('I', 'V', '3', '2'), createIndeo3Codec, MKTAG('i', 'n', 't', 'l'), kCapIndeo3Codec},
@@ -1096,7 +1122,8 @@ const BuiltinCodec kBuiltinCodecs[] = {
 	{MKTAG('i', 'v', '3', '1'), createIndeo3Codec, MKTAG('i', 'n', 't', 'l'), kCapIndeo3Codec},
 	{MKTAG('I', 'V', '4', '1'), createIndeo4Codec, MKTAG('i', 'n', 't', 'l'), 0},
 	{MKTAG('h', '2', '6', '3'), createH263Codec, MKTAG('a', 'p', 'p', 'l'), 0},
-	{MKTAG('W', 'R', 'L', 'E'), createBmpCodec, MKTAG('a', 'p', 'p', 'l'), 0}
+	{MKTAG('W', 'R', 'L', 'E'), createBmpCodec, MKTAG('a', 'p', 'p', 'l'), 0},
+	{MKTAG('g', 'i', 'f', ' '), createGifCodec, MKTAG('a', 'p', 'p', 'l'), 0}
 };
 
 } // End of anonymous namespace

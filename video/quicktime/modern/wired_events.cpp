@@ -31,6 +31,7 @@
 #include "video/quicktime/modern/sprite_world.h"
 #include "video/quicktime/modern/track.h"
 #include "video/quicktime/modern/wired.h"
+#include "video/quicktime/modern/wired_system.h"
 
 namespace QuickTimeModern {
 
@@ -204,16 +205,36 @@ ComponentResult WiredPointer::deliver(ModernTrack *track, int32 objectId, const 
 	return _engine.deliver(*track, objectId, event);
 }
 
+// Whether a track is the picture of a panorama, which has the click before the tracks do
+static bool isPanoramaTrack(const ModernTrack *track) {
+	return track->mediaType() == MKTAG('p', 'a', 'n', 'o') || track->mediaType() == MKTAG('S', 'T', 'p', 'n');
+}
+
 // The track in front that has an object at the point, and the object: the tracks that show in the
-// movie are asked from the front to the back, those whose display region has the point
+// movie are asked from the front to the back, those whose display region has the point.
+//
+// The view of a panorama has the click before the tracks do: in 3.0 it takes every click on its picture, from
+// 4.1.2 on it takes the ones that no track in front of it takes, and the tracks behind it are never asked.
 ModernTrack *WiredPointer::findTopmostHit(const Common::Point &where, int32 &objectId) const {
 	ModernMovie &movie = _engine.movie();
 	objectId = 0;
+
+	if (movie.runtime().version() < kVersion4_12) {
+		for (uint i = movie.activeTrackCount(); i > 0; i--) {
+			const ModernTrack *track = movie.activeTrack(i - 1);
+
+			if (isPanoramaTrack(track) && track->displayRegion().contains(where.x, where.y))
+				return nullptr;
+		}
+	}
 
 	for (uint i = movie.activeTrackCount(); i > 0; i--) {
 		ModernTrack *track = movie.activeTrack(i - 1);
 		if (!track->displayRegion().contains(where.x, where.y))
 			continue;
+
+		if (isPanoramaTrack(track))
+			return nullptr;
 
 		MediaHandler *handler = track->handler();
 		if (!handler)
@@ -260,9 +281,20 @@ bool WiredPointer::mouseDown(const WiredEvent &event) {
 	if (!track)
 		return false;
 
+	// From 5.02 an object that takes the keys gets the focus of the keyboard when it is clicked, whether or not the
+	// click is taken
+	bool focused = false;
+	if (_engine.movie().runtime().version() >= kVersion5_02) {
+		WiredSystemActions *system = wiredSystemActions(_engine);
+		if (system && system->acceptsKeyFocus(track, objectId)) {
+			system->setKeyFocusTarget(track, objectId);
+			focused = true;
+		}
+	}
+
 	_current = event.where;
 	if (deliver(track, objectId, makeEvent(kWiredEventClick, event.where)) != kNoErr)
-		return false;
+		return focused;
 
 	_hitTrack = track;
 	_hitObject = objectId;
@@ -472,6 +504,13 @@ bool WiredPointer::keyDown(const WiredEvent &event) {
 
 	const ComponentResult taken = version >= kVersion5_02 ? kEventDontPass : kEventNotHandled;
 	const ModernMovie &movie = _engine.movie();
+
+	// From 5.02 a track that has the focus of the keyboard gets the keys, and with its object: the other tracks do not
+	if (version >= kVersion5_02) {
+		WiredSystemActions *system = wiredSystemActions(_engine);
+		if (system && system->focusTrack())
+			return deliver(system->focusTrack(), system->focusObject(), key) == taken;
+	}
 
 	for (uint i = 0; i < movie.trackCount(); i++) {
 		ModernTrack *track = movie.trackAt(i);

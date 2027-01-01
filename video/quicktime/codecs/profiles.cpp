@@ -122,6 +122,16 @@ const BuiltinEntry kBuiltinCodecs[] = {
 	  Graphics::PixelFormat::createFormatRGB24(), kProfileWrapped, 0x440, {0x28, 0x28}, 0, (1ull << 24) | (1ull << 32) | (1ull << 40), 0, 0, 0, 0, 0, 0,
 	  0, 0, false, true},
 	 createMjpbCodec},
+	// The Motion-JPEG of AVI files and the AVR format, which the same decoder serves: their
+	// description has the same depths and their pictures are made as those of Motion-JPEG A are.
+	{{MKTAG('a', 'v', 'r', ' '), "Apple AVR JPEG", 3, kRelease5_02, kRelease5_02, 1, 0, 400, 0, 0,
+	  Graphics::PixelFormat::createFormatRGB24(), kProfileWrapped, 0x440, {0x28, 0x28}, 0, (1ull << 24) | (1ull << 32) | (1ull << 40), 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createAvrCodec},
+	{{MKTAG('d', 'm', 'b', '1'), "Apple OpenDML JPEG", 3, kRelease5_02, kRelease5_02, 1, 0, 400, 0, 0,
+	  Graphics::PixelFormat::createFormatRGB24(), kProfileWrapped, 0x440, {0x28, 0x28}, 0, (1ull << 24) | (1ull << 32) | (1ull << 40), 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createDmb1Codec},
 	// Indeo 3 of the modern releases, in each of the spellings of its format: 7 bit planes that
 	// leave as red, green and blue.
 	{{MKTAG('I', 'V', '3', '2'), "Intel Indeo(TM) Video R3.2", 3, kRelease5_02, kRelease5_02, 1, 0, 0, 0, 0,
@@ -152,6 +162,12 @@ const BuiltinEntry kBuiltinCodecs[] = {
 	  Graphics::PixelFormat::createFormatARGB32(), kProfileWrapped, 0x2D, {0x2D, 0x2D}, 0, 0, 0, 0, 0, 0, 0, 0,
 	  0, 0, false, true},
 	 createBmpCodec},
+	// GIF pictures, of any depth in their description: the decoder writes the pixel size of its destination (8, 16 or 32 bits)
+	// and 8 bits for the others
+	{{MKTAG('g', 'i', 'f', ' '), "Apple GIF", 3, kRelease5_02, kRelease5_02, 1, 0, 200, 0, 0,
+	  Graphics::PixelFormat::createFormatARGB32(), kProfileWrapped, 0x8, {0x400038, 0x400038}, 0, 0, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createGifCodec},
 	// Sorenson Video 1: it decodes whatever depth the description says to 4:1:0 pictures, which
 	// leave as red, green and blue.
 	{{MKTAG('S', 'V', 'Q', '1'), "Sorenson Video", 3, kRelease5_02, kRelease5_02, 1, 0, 350, 0, 0,

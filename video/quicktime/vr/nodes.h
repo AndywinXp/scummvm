@@ -94,6 +94,9 @@ public:
 
 	/** Read a node, with the answers of World::loadNode(). */
 	virtual int32 loadNode(uint32 id, NodeData &data) = 0;
+
+	/** A cursor that the movie carries for its hot spots, as World::readCursor(). */
+	virtual bool readCursor(QuickTime::OSType type, int32 id, Common::Array<byte> &data) const { return false; }
 };
 
 /**
@@ -140,6 +143,13 @@ public:
 	 */
 	virtual bool objectFrame(NodeView &view, const Common::Rect &box, ObjectFrame &frame) { return false; }
 
+	/**
+	 * Tell the view of an object where the image track lies: the box that its zoom and its centre are worked out in.
+	 *
+	 * @param view  A view that createView() made.
+	 */
+	virtual void setObjectBox(NodeView &view, const Common::Rect &box) {}
+
 	/** The cell of the grid of an object that an angle falls in. */
 	virtual void objectCell(NodeView &view, float pan, float tilt, int &row, int &column) {
 		row = column = 0;
@@ -152,6 +162,15 @@ public:
 
 	/** Show another state of an object: 1 to the number of states. */
 	virtual void setObjectViewState(NodeView &view, uint16 state) {}
+
+	/**
+	 * The view of an object as an object view, which keeps the animation, the rates and the view
+	 * states that a host can read and set.
+	 *
+	 * @param view  A view that createView() made.
+	 * @return the object view, 0 for the view of a panorama
+	 */
+	virtual ObjectView *objectView(NodeView &view) { return nullptr; }
 };
 
 class WorldNodes : public NodeSource {
@@ -168,6 +187,7 @@ public:
 	uint32 defaultNodeId() const override { return _world->defaultNodeId(); }
 	const ImagingSettings &imaging(ImagingMode mode) const override { return _world->imaging(mode); }
 	int32 loadNode(uint32 id, NodeData &data) override { return _world->loadNode(id, data); }
+	bool readCursor(QuickTime::OSType type, int32 id, Common::Array<byte> &data) const override { return _world->readCursor(type, id, data); }
 
 private:
 	Common::ScopedPtr<World> _world;

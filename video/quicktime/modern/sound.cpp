@@ -321,6 +321,8 @@ ComponentResult SoundMediaHandler::initialize(MediaHost &host, const MediaInit &
 
 	_output->setOutputRate(host.version() >= kVersion4_12 ? 44100 : 22050);
 	_output->setFilteredConversion(host.version() >= kVersion4_12);
+	_output->setToneRelease(host.version());
+	_output->setToneControls(_bass, _treble);
 
 	_movieScale = init.movieTimeScale;
 	_mediaScale = init.mediaTimeScale;

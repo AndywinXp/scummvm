@@ -135,6 +135,34 @@ public:
 	 * frame().
 	 */
 	void renderFrame();
+
+	/**
+	 * @name The transition
+	 *
+	 * A view that moves from the angles it had before to the ones it has now, through the pictures
+	 * in between.
+	 */
+	//@{
+	/**
+	 * How many pictures the transition takes: as many as the largest of the turns in tilt, in
+	 * field of view and in pan needs at the speed that a step of the time gives, and at least one.
+	 *
+	 * @param step  What a unit of the turn is in radians of the view, from the time of the transition.
+	 */
+	int transitionFrameCount(double step) const;
+
+	/** Get ready for a transition of a number of pictures; nothing is drawn yet. */
+	void beginTransition(int frameCount);
+
+	/**
+	 * Draw the next picture of the transition.
+	 *
+	 * @return whether a picture follows
+	 */
+	bool stepTransition();
+
+	bool transitionRunning() const { return _transitionLeft > 0; }
+	//@}
 	const byte *frame() const { return _presented ? &_presented->bytes[0] : nullptr; }
 	int frameRowBytes() const { return _presented ? _presented->rowBytes : 0; }
 
@@ -214,6 +242,13 @@ private:
 	double _previousTilt;
 	double _requestedTilt;
 	double _previousCenter;
+	int _transitionLeft;
+	double _transitionFieldOfView;
+	double _transitionFieldOfViewStep;
+	double _transitionTilt;
+	double _transitionTiltStep;
+	double _transitionCenter;
+	double _transitionCenterStep;
 	double _projectedHorizontalSpan;
 	double _projectedTop;
 	double _projectedBottom;

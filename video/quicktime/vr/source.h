@@ -82,6 +82,16 @@ QuickTime::TimeValue mediaTimeToMovieTime(const QuickTime::MovieInfo &info, cons
 bool sampleAtMovieTime(const QuickTime::MovieInfo &info, const QuickTime::TrackInfo &track, QuickTime::TimeValue movieTime, uint32 &sample);
 
 /**
+ * The next time at which a sample of a track starts to show, from a movie time on: a sample that starts at the
+ * time counts.
+ *
+ * @param from      In the time scale of the movie.
+ * @param duration  Receives how long the sample shows, in the time scale of the movie.
+ * @return the time in the time scale of the movie, -1 when no sample starts from then on
+ */
+QuickTime::TimeValue nextSampleMovieTime(const QuickTime::MovieInfo &info, const QuickTime::TrackInfo &track, QuickTime::TimeValue from, QuickTime::TimeValue &duration);
+
+/**
  * The movie times at which the sync samples of a track start to show, in the
  * order of the samples. A sample that no edit shows is left out.
  *

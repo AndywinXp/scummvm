@@ -158,6 +158,35 @@ enum InterestingFlags {
 };
 
 /**
+ * The numbers of the actions that Movie::doAction() takes, the actions of MCDoAction of the original
+ * that work without a window. A parameter is said with the action: a value goes as the integer that
+ * is cast to a pointer, a flag that an action gets goes to a byte (to a 16 bit number in the releases
+ * before 2.12, to a 32 bit one in 2.12, for the legacy releases). The controller answers what the
+ * release of the movie answers for the other numbers.
+ */
+enum MovieAction {
+	kMovieActionPlay = 8,               // The rate, 16.16; 0 stops.
+	kMovieActionSetVolume = 14,         // The volume, 8.8.
+	kMovieActionGetVolume = 15,         // Receives an int16.
+	kMovieActionStep = 18,              // The number of steps, signed.
+	kMovieActionSetLooping = 21,
+	kMovieActionSetLoopIsPalindrome = 23,
+	kMovieActionSetKeysEnabled = 32,
+	kMovieActionGetKeysEnabled = 33,
+	kMovieActionSetPlaySelection = 34,
+	kMovieActionGetPlaySelection = 35,
+	kMovieActionSetUseBadge = 36,       // A stopped movie with a hidden bar shows the badge, which shows the bar when it is pressed.
+	kMovieActionGetUseBadge = 37,
+	kMovieActionSetFlags = 38,          // The flags of the controller.
+	kMovieActionGetFlags = 39,          // Receives a uint32.
+	kMovieActionSetPlayEveryFrame = 40,
+	kMovieActionGetPlayEveryFrame = 41,
+	kMovieActionGetPlayRate = 42,       // Receives a Fixed.
+	kMovieActionLinkToURL = 59,         // A Common::String with the text of a link; the host of the wired actions opens the address (the modern releases).
+	kMovieActionSetVolumeStep = 82      // The step of the keys that raise and lower the volume; 5.02 only.
+};
+
+/**
  * The playback controls that the original offered, over both macro engines. One Movie per opened
  * movie. Every time is in the time scale of the movie; rates are 16.16.
  */
@@ -224,6 +253,15 @@ public:
 	virtual bool controllerVisible() const = 0;
 	virtual Common::Rect controllerRect() const = 0;
 	virtual bool handleEvent(const Common::Event &event) = 0; // mouse and keys for the controller; true if it used the event
+
+	/**
+	 * MCDoAction: an action for the standard controller of the movie, whether or not its bar is
+	 * shown. A movie whose bar was never shown gets a hidden controller, which takes the keys and the
+	 * presses of handleEvent() once the host enables the keys (kMovieActionSetKeysEnabled).
+	 *
+	 * @return what the controller answers: true when it took the action or answered a question
+	 */
+	virtual ComponentResult doAction(int16 action, void *parameter) { return 0; }
 
 	/**
 	 * The slider of the volume while the speaker of the controller is held down: where the original

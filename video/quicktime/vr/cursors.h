@@ -39,6 +39,8 @@
 
 namespace QuickTimeVr {
 
+class NodeSource;
+
 /**
  * The first id of each family of cursors. The cursors of a family have the ids
  * that follow it.
@@ -161,6 +163,14 @@ public:
 	 */
 	static CursorImage *create(const Graphics::Surface &surface, const byte *palette, int hotX, int hotY);
 
+	/**
+	 * Make a cursor from a resource of the original as a movie stores it, in big-endian order.
+	 *
+	 * @param colour  The resource is a colour cursor, 'crsr', and not one of two colours, 'CURS'.
+	 * @return the cursor, 0 when the resource is damaged or of a kind that is not read
+	 */
+	static CursorImage *createFromResource(bool colour, const byte *data, uint32 size);
+
 	uint16 getWidth() const override { return _width; }
 	uint16 getHeight() const override { return _height; }
 	uint16 getHotspotX() const override { return _hotX; }
@@ -211,15 +221,26 @@ public:
 	 */
 	const Graphics::Cursor *find(const CursorRef &cursor);
 
+	/**
+	 * Let the cursors that a hot spot names be looked for in the movie before the pack.
+	 *
+	 * @param nodes  The movie's nodes; they must outlive the set.
+	 */
+	void setCursorSource(const NodeSource *nodes) { _nodes = nodes; }
+
 private:
 	typedef Common::HashMap<int32, CursorImage *> Cache;
+
+	CursorImage *loadFromMovie(int32 id) const;
 
 	CursorImage *load(int32 resourceId) const;
 
 	const QuickTime::ResourcePack *_resources;
 	QuickTime::Version _release;
 	Common::String _windowsModule;
+	const NodeSource *_nodes;
 	Cache _cache;
+	Cache _movieCache;
 };
 
 } // End of namespace QuickTimeVr

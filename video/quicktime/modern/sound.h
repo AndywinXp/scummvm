@@ -31,6 +31,7 @@
 #include "video/quicktime/modern/media.h"
 #include "video/quicktime/modern/sound_convert.h"
 #include "video/quicktime/modern/sound_rate.h"
+#include "video/quicktime/modern/sound_tone.h"
 
 namespace QuickTimeModern {
 
@@ -128,6 +129,19 @@ public:
 	 */
 	void setFilteredConversion(bool filtered);
 
+	/**
+	 * Give the stream the tone filter of a release: 4.1.2 and 5.02 have the filter in the sound
+	 * chain in front of the rate conversion, the earlier releases ignore the tone controls.
+	 */
+	void setToneRelease(QuickTime::Version version);
+
+	/**
+	 * The tone controls of the track, in steps of 1/32 dB between -256 and 256; both 0 is no
+	 * filter. The new gains reach the sound from the next block that the filter takes, at most
+	 * 2048 frames from the frames that the rate conversion has been given.
+	 */
+	void setToneControls(int16 bass, int16 treble);
+
 	/** The frames handed out since the last flush, silence included. */
 	uint64 framesOut() const;
 
@@ -182,8 +196,23 @@ private:
 	Common::Array<int16> _scratch;
 	Common::Array<int32> _sums;
 
+	// With the tone filter a piece reaches the rate conversion in blocks, as the filter of the
+	// chain takes the sound: what has not been given yet waits here
+	SoundToneFilter _tone;
+	bool _toneAvailable;
+	Common::Array<int16> _held;         // The frames of the piece in progress, interleaved.
+	uint32 _heldFirst;                  // The first frame of `_held` that was not given to the conversion.
+	RateParameters _heldParameters;
+	uint32 _heldRate16;
+	uint8 _heldBits;
+	uint16 _heldChannels;
+	Common::Array<int16> _block;
+
 	void makeConverter();
 	void appendToConverter(const SoundPiece &piece);
+	bool feedHeld();
+	uint32 heldFrames() const;
+	uint32 pendingTotal() const;
 	bool appendNextContiguous();
 	uint32 convert(int32 *accumulator, uint32 frames);
 	void mixLocked(int32 *accumulator, uint32 frames);
@@ -279,8 +308,8 @@ public:
 
 	/**
 	 * The tone controls of the track (the public information of the handler of QuickTime 5: bass and
-	 * treble, in steps of 1/32 dB between -256 and 256). They are only kept: the tone filter of the original
-	 * is a component that the sound chain of this library does not have.
+	 * treble, in steps of 1/32 dB between -256 and 256). They go to the tone filter of the output,
+	 * which 4.1.2 and 5.02 have in their sound chain.
 	 */
 	void bassAndTreble(int16 &bass, int16 &treble) const {
 		bass = _bass;
@@ -290,6 +319,7 @@ public:
 	QuickTime::ComponentResult setBassAndTreble(int16 bass, int16 treble) {
 		_bass = bass;
 		_treble = treble;
+		_output->setToneControls(bass, treble);
 		return QuickTime::kNoErr;
 	}
 

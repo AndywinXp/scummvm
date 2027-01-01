@@ -233,4 +233,21 @@ public:
 		TS_ASSERT_EQUALS(run.pixel(1, kHeight - 1) >> 24, 0u);
 		TS_ASSERT_DIFFERS(run.pixel(1, kHeight - 1), 0xFF336699u);
 	}
+
+	// The codec of the flames has no hit test of its own in any release: the test of a point and the click that a sprite passes to
+	// the codec come back with the answer of a selector that it does not have, and the sprite is hit by what the picture says
+	void test_a_click_on_the_flames_finds_no_hit_test_in_the_codec() {
+		using namespace QuickTimeModernEffectsFireTest;
+
+		const QuickTime::Version versions[] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
+		for (uint i = 0; i < ARRAYSIZE(versions); i++) {
+			Run run(versions[i]);
+			TS_ASSERT_EQUALS(run.draw(), QuickTime::kNoErr);
+
+			bool hit = true;
+			TS_ASSERT_EQUALS(run.codec->hitTestData(&run.instance, 20, 15, 8, hit), QuickTime::kBadComponentSelector);
+			TS_ASSERT_EQUALS(run.codec->hitTestData(&run.instance, 20, 15, 2, hit), QuickTime::kBadComponentSelector);
+			TS_ASSERT(!run.codec->canDo(QuickTimeModern::kImageCodecHitTestDataWithFlags));
+		}
+	}
 };

@@ -123,7 +123,7 @@ public:
 
 } // End of anonymous namespace
 
-SpriteTrackProperties::SpriteTrackProperties() : sampleFormat(kKeyFrameAndSingleOverride), offscreenDepth(0), scaleSprites(false), hasActions(false),
+SpriteTrackProperties::SpriteTrackProperties() : sampleFormat(kKeyFrameAndSingleOverride), offscreenDepth(0), scaleSprites(false), hasActions(false), keyEntry(false),
 		visible(true), idleFrequency(-1) {
 	backgroundColor[0] = backgroundColor[1] = backgroundColor[2] = 0;
 }
@@ -153,6 +153,10 @@ void SpriteTrackProperties::load(const QuickTime::AtomContainer &atoms) {
 	if (atom && atoms.copyData(atom, raw, 1) == 1)
 		hasActions = raw[0] != 0;
 
+	atom = atoms.findChild(0, kAtomKeyEntry, 1);
+	if (atom && atoms.copyData(atom, raw, 1) == 1)
+		keyEntry = raw[0] != 0;
+
 	atom = atoms.findChild(0, kAtomTrackVisible, 1);
 	if (atom && atoms.copyData(atom, raw, 1) == 1)
 		visible = raw[0] != 0;
@@ -163,7 +167,7 @@ void SpriteTrackProperties::load(const QuickTime::AtomContainer &atoms) {
 }
 
 SpriteMediaHandler::SpriteMediaHandler() : _nextIdleTick(0), _width(0), _height(0), _hasDelta(false), _keySample(-1), _displayedSample(-1), _lastMediaTime(-1), _hasLetGo(false),
-		_wiredSink(nullptr), _dispatchingIdle(false), _frameLoaded(false), _deferFrameEvents(false), _pendingFrameSample(-1), _clickedSpriteId(0) {
+		_wiredSink(nullptr), _dispatchingIdle(false), _frameLoaded(false), _deferFrameEvents(false), _pendingFrameSample(-1), _clickedSpriteId(0), _mouseCaptureSpriteId(0) {
 	matrixIdentity(_builtWith);
 	_images.push_back(SpriteImagePtr());
 }
@@ -275,6 +279,10 @@ void SpriteMediaHandler::getTrackOpaque(bool &opaque, bool &usesComposite) const
 
 bool SpriteMediaHandler::hasCharacteristic(OSType characteristic) const {
 	if (characteristic == kActionsCharacteristic && _properties.hasActions)
+		return true;
+
+	// From 5.02 a track with actions whose property atoms say that it takes keys can be given the focus of the keyboard
+	if (characteristic == kKeyFocusCharacteristic && host().version() >= kVersion5_02 && _properties.hasActions && _properties.keyEntry)
 		return true;
 
 	return GenericMediaHandler::hasCharacteristic(characteristic);
@@ -760,18 +768,11 @@ ComponentResult SpriteMediaHandler::newSprite(const NewSprite &sprite) {
 	int32 spriteId = sprite.spriteId;
 
 	if (spriteId == 0) {
-		// The ID is the number after the sprites that the track has. The original asks again while
-		// that one is taken, and is told the same each time: it is asked a number of times that
-		// cannot be endless.
-		const uint limit = MIN<uint>(16 * ((uint)_records.size() + 1), 65536);
-		bool taken = true;
-		for (uint attempt = 0; attempt < limit && taken; attempt++) {
+		// The ID is the number after the sprites that the track has. The original asks again while that one is
+		// taken, and is told the same each time: a track in that state does not come back from the action
+		do {
 			spriteId = (int32)_records.size() + 1;
-			taken = findRecord(spriteId) != nullptr;
-		}
-
-		if (taken)
-			return kDuplicateSpriteId;
+		} while (findRecord(spriteId));
 	} else if (findRecord(spriteId)) {
 		return kDuplicateSpriteId;
 	}
@@ -799,6 +800,68 @@ ComponentResult SpriteMediaHandler::newSprite(const NewSprite &sprite) {
 	const SpriteImagePtr image = record.shownImage ? _images[record.shownImage] : SpriteImagePtr();
 	record.sprite = _world->newSprite(image, drawMatrixOf(record, record.matrix), record.visible, record.layer, record.mode);
 	_records.push_back(record);
+	return kNoErr;
+}
+
+// The keyboard has the sprites of a track to itself when the track has any
+ComponentResult SpriteMediaHandler::keyFocusAccepted(int32 objectId, byte &accepted) {
+	if (host().version() < kVersion5_02)
+		return kBadComponentSelector;
+
+	accepted = _records.size() > 0;
+	return kNoErr;
+}
+
+// A sprite that has the focus holds the mouse; taking the focus away lets the mouse go, and a sprite that is not there leaves the
+// sprite that held it as it was
+ComponentResult SpriteMediaHandler::setKeyFocus(int32 objectId, bool focused) {
+	if (host().version() < kVersion5_02)
+		return kBadComponentSelector;
+
+	if (!focused)
+		_mouseCaptureSpriteId = 0;
+	else if (spriteIndexOf(objectId) >= 0)
+		_mouseCaptureSpriteId = objectId;
+
+	return kNoErr;
+}
+
+// The next sprite after the one that has the focus, in the order they were made in, or the first when none has it; the last
+// one is followed by none. Going back it is the previous one, and the last when none has the focus.
+ComponentResult SpriteMediaHandler::navigateKeyFocus(bool backwards, int32 &objectId) {
+	if (host().version() < kVersion5_02)
+		return kBadComponentSelector;
+
+	const int count = (int)_records.size();
+	if (backwards) {
+		if (!objectId) {
+			if (count)
+				objectId = spriteIdAt((uint)count - 1);
+
+			return kNoErr;
+		}
+
+		const int index = spriteIndexOf(objectId) + 1;
+		if (index > 1) {
+			objectId = spriteIdAt((uint)index - 2);
+			return kNoErr;
+		}
+	} else {
+		if (!objectId) {
+			if (count)
+				objectId = spriteIdAt(0);
+
+			return kNoErr;
+		}
+
+		const int index = spriteIndexOf(objectId) + 1;
+		if (index && index != count) {
+			objectId = spriteIdAt((uint)index);
+			return kNoErr;
+		}
+	}
+
+	objectId = 0;
 	return kNoErr;
 }
 

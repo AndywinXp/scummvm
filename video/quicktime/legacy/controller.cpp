@@ -115,6 +115,7 @@ void StandardController::init() {
 	_lastStopClickTime = 0;
 	_lastPressTime = 0;
 	_taskDone = false;
+	_badgeOnScreen = false;
 
 	_captureKind = kCaptureNone;
 	_capturePart = kPartNone;
@@ -259,10 +260,56 @@ void StandardController::clearSelectionBounds() {
 void StandardController::updateMovieDisplay(bool forcePlayback) {
 	_movie.invalidate();
 
-	if (forcePlayback)
+	if (forcePlayback) {
 		runMovieTask();
-	else if (!_playing && _hidden && _useBadge)
+	} else if (!_playing && _hidden && _useBadge) {
 		runMovieTask();
+		drawBadge();
+	}
+}
+
+// The badge is 13 by 15 pixels, 9 pixels from the left and 22 above the bottom of the box of the movie
+Common::Rect StandardController::badgeArea() const {
+	const Common::Rect box = movieBox();
+	return Common::Rect(box.left + 9, box.bottom - 22, box.left + 22, box.bottom - 22 + 15);
+}
+
+void StandardController::drawBadge() {
+	// A movie without a picture has no badge
+	if (isZeroSize(movieBox()))
+		return;
+
+	_badgeRegion = badgeArea();
+}
+
+bool StandardController::badgeShown() const {
+	return _hidden && _useBadge && !_playing && !_badgeRegion.isEmpty() && !isZeroSize(movieBox());
+}
+
+const Graphics::Surface *StandardController::composeBadge(const MovieOutput &output) {
+	if (!badgeShown()) {
+		_badgeOnScreen = false;
+		return nullptr;
+	}
+
+	const Graphics::ManagedSurface &movieSurface = output.surface();
+	if (!_picture || _picture->w != movieSurface.w || _picture->h != movieSurface.h || _picture->format != output.display().frameFormat()) {
+		_picture.reset(new Graphics::ManagedSurface());
+		_picture->create(movieSurface.w, movieSurface.h, output.display().frameFormat());
+	}
+
+	if (output.display().isIndexed())
+		_picture->setPalette(output.display().palette, 0, 256);
+
+	for (int y = 0; y < movieSurface.h; y++)
+		memcpy(_picture->getBasePtr(0, y), movieSurface.getBasePtr(0, y), movieSurface.w * _picture->format.bytesPerPixel);
+
+	// The icon is the size of its picture, so that it reaches past the rectangle of the badge
+	const Common::Rect area = badgeArea();
+	const Common::Point offset = pictureOffset();
+	_bar->drawBadge(*_picture, Common::Point(area.left - offset.x, area.top - offset.y), output.display());
+	_badgeOnScreen = true;
+	return &_picture->rawSurface();
 }
 
 void StandardController::runMovieTask() {
@@ -394,6 +441,10 @@ void StandardController::setActionFilter(ActionFilter filter, void *refCon) {
 	_filterRefCon = refCon;
 }
 
+QuickTime::Movie *StandardController::movie() const {
+	return &_movie;
+}
+
 int StandardController::capturedPart() const {
 	return _captureKind == kCapturePart ? _capturePart : (int)kPartNone;
 }
@@ -512,7 +563,10 @@ void StandardController::updateSliderThumb(TimeValue time) {
 }
 
 bool StandardController::needsDraw() {
-	if (_hidden || isEmptyRect(barRect()))
+	if (_hidden)
+		return badgeShown() != _badgeOnScreen;
+
+	if (isEmptyRect(barRect()))
 		return false;
 
 	const ControllerBarState now = barState();

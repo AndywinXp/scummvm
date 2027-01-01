@@ -34,7 +34,7 @@ namespace QuickTime {
 namespace {
 
 /**
- * Motion-JPEG A and B.
+ * Motion-JPEG A and B, and the Motion-JPEG of AVI files.
  *
  * A sample is a picture of two interlaced fields, each of them a JPEG image of half the rows. The
  * description of the track says in an atom whether there are two fields and which of them comes
@@ -45,6 +45,11 @@ namespace {
  * Without the atom a sample is taken for one field that has all the rows of the picture. A field
  * that cannot be read ends the picture there: a second field is not tried after it, and the rows
  * that were not written keep what they had.
+ *
+ * The fields of AVI files tell their size in a segment of their own, and that is where the second
+ * one starts. The AVR format has no segments at all: the first field starts at the start of the
+ * sample, or 128 bytes after it when the sample begins with a block that ends in a restart marker,
+ * and the second starts after the first restart or end marker that the first field has at its end.
  */
 class MjpegQt : public QtCodec {
 public:
@@ -56,6 +61,7 @@ public:
 	void setDescriptionExtensions(const byte *extensions, uint32 size) override;
 
 private:
+	const Graphics::Surface *decodeHeaderless(const byte *sample, uint32 size, const MjpegFieldDecoder::Place &first, const MjpegFieldDecoder::Place &second);
 	const MjpegFieldDecoder::Layout _layout;
 	Common::ScopedPtr<MjpegFieldDecoder> _fields;
 	bool _twoFields;
@@ -126,6 +132,7 @@ const Graphics::Surface *MjpegQt::decodeFrame(Common::SeekableReadStream &stream
 	const int lowerRows = height - upperRows;
 	MjpegFieldDecoder::Place first;
 	MjpegFieldDecoder::Place second;
+	first.twoFields = second.twoFields = _twoFields;
 	if (_twoFields && lowerRows > 0) {
 		first.rowStep = second.rowStep = 2;
 		first.firstRow = _bottomFirst ? 1 : 0;
@@ -135,6 +142,9 @@ const Graphics::Surface *MjpegQt::decodeFrame(Common::SeekableReadStream &stream
 	} else {
 		first.rows = _twoFields ? upperRows : height;
 	}
+
+	if (_layout == MjpegFieldDecoder::kHeaderless)
+		return decodeHeaderless(sample.data(), size, first, second);
 
 	MjpegFieldDecoder::Result result;
 	MjpegFieldHeader header;
@@ -152,6 +162,60 @@ const Graphics::Surface *MjpegQt::decodeFrame(Common::SeekableReadStream &stream
 	return &_fields->picture();
 }
 
+// A block of 128 bytes that ends in the marker of the last restart interval may stand in front of the
+// data of a field
+bool hasLeadingBlock(const byte *sample, uint32 size, uint32 at) {
+	return at + 128 <= size && sample[at + 126] == 0xFF && sample[at + 127] == 0xD7;
+}
+
+// The second field of the AVR format starts after the first restart or end marker that is found from
+// 16 bytes before the place where the first field stopped reading, looking at three markers at most;
+// when none of them is one, it starts at the place that the search began from. Answers false when the
+// sample ends before the search does.
+bool findSecondField(const byte *sample, uint32 size, uint32 end, uint32 &start) {
+	const uint32 from = end >= 16 ? end - 16 : 0;
+	uint32 at = from;
+	for (int markers = 1;; markers++) {
+		while (at < size && sample[at] != 0xFF)
+			at++;
+
+		do
+			at++;
+		while (at < size && sample[at] == 0xFF);
+
+		if (at >= size)
+			return false;
+
+		const byte marker = sample[at++];
+		if ((marker >= 0xD0 && marker <= 0xD7) || marker == 0xD9) {
+			start = at;
+			return true;
+		}
+
+		if (markers >= 3) {
+			start = from;
+			return true;
+		}
+	}
+}
+
+const Graphics::Surface *MjpegQt::decodeHeaderless(const byte *sample, uint32 size, const MjpegFieldDecoder::Place &first, const MjpegFieldDecoder::Place &second) {
+	MjpegFieldHeader header;
+	const MjpegFieldDecoder::Result result = _fields->decodeField(hasLeadingBlock(sample, size, 0) ? 128 : 0, _layout, first, header);
+	if (result == MjpegFieldDecoder::kRefused)
+		return nullptr;
+
+	uint32 start = 0;
+	if (result == MjpegFieldDecoder::kDecoded && second.rows > 0 && findSecondField(sample, size, _fields->endOfScan(), start)) {
+		if (hasLeadingBlock(sample, size, start))
+			start += 128;
+
+		_fields->decodeField(start, _layout, second, header);
+	}
+
+	return &_fields->picture();
+}
+
 } // End of anonymous namespace
 
 Image::Codec *createMjpaCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version) {
@@ -160,6 +224,14 @@ Image::Codec *createMjpaCodec(const CodecProfile &profile, uint16 width, uint16 
 
 Image::Codec *createMjpbCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version) {
 	return new MjpegQt(MjpegFieldDecoder::kOffsets, width, height, version);
+}
+
+Image::Codec *createDmb1Codec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version) {
+	return new MjpegQt(MjpegFieldDecoder::kOpenMarkers, width, height, version);
+}
+
+Image::Codec *createAvrCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version) {
+	return new MjpegQt(MjpegFieldDecoder::kHeaderless, width, height, version);
 }
 
 } // End of namespace QuickTime

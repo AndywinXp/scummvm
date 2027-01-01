@@ -23,6 +23,7 @@
 
 #include "common/util.h"
 
+#include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/runtime.h"
 
@@ -44,6 +45,9 @@ const int kScrubReach = 24;
 
 // How far from the slider that pops up the pointer may be before the slider lets go of the volume
 const int kVolumeReach = 15;
+
+// A press on the picture of the movie this close to the one before, in pixels, starts the movie
+const int kDoubleClickReach = 5;
 
 // The keys that Common::KeyState has, as the character codes that the controller works with
 int controllerKeyOf(const Common::KeyState &key) {
@@ -96,7 +100,7 @@ bool StandardController::handleEvent(const Common::Event &event) {
 
 	switch (event.type) {
 	case Common::EVENT_LBUTTONDOWN:
-		return mouseDown(event.mouse, modifierBits(event.kbd.flags));
+		return mouseDown(event.mouse, modifierBits(event.kbd.flags), ticks());
 	case Common::EVENT_MOUSEMOVE:
 		return mouseMove(event.mouse);
 	case Common::EVENT_LBUTTONUP:
@@ -112,9 +116,13 @@ bool StandardController::handleEvent(const Common::Event &event) {
 	}
 }
 
-bool StandardController::mouseDown(const Common::Point &where, uint16 modifiers) {
-	if (!_visible || !_movie || _tracking != kTrackNone || !_layout.bar().contains(where))
+bool StandardController::mouseDown(const Common::Point &where, uint16 modifiers, uint32 when) {
+	if (!_movie || _tracking != kTrackNone)
 		return false;
+
+	// A press that is not on the bar is a press on the movie
+	if (!_visible || !_layout.bar().contains(where))
+		return moviePress(where, modifiers, when);
 
 	_lastPoint = where;
 	_trackModifiers = modifiers;
@@ -127,9 +135,16 @@ bool StandardController::mouseDown(const Common::Point &where, uint16 modifiers)
 
 		break;
 	case kElementPlay:
+		startButtonTracking(element, modifiers, where);
+		break;
 	case kElementStepBack:
 	case kElementStepForward:
-		startButtonTracking(element, modifiers, where);
+		// With the control key the two step buttons are a slider of rates
+		if (modifiers & kModifierControl)
+			startShuttle(where);
+		else
+			startButtonTracking(element, modifiers, where);
+
 		break;
 	case kElementThumb:
 	case kElementTrack:
@@ -146,6 +161,81 @@ bool StandardController::mouseDown(const Common::Point &where, uint16 modifiers)
 	return true;
 }
 
+bool StandardController::moviePress(const Common::Point &where, uint16 modifiers, uint32 when) {
+	ModernMovie &movie = *_movie;
+
+	// The badge of a movie that stands takes the press
+	if (badgeHit(where))
+		return badgePress(where);
+
+	if (!movie.containsPoint(where + Common::Point(movie.box().left, movie.box().top)))
+		return false;
+
+	ControllerEvent event;
+	event.where = where;
+	event.modifiers = modifiers;
+	event.when = when;
+	if (doAction(kActionMovieClick, &event))
+		return true;
+
+	// From 4.1.2 the text of a link that the movie or a track under the pointer holds is followed
+	if (_version >= kVersion4_12) {
+		Common::String link;
+		Common::Point click;
+		if (findPictureLink(where, link, click)) {
+			followPictureLink(link, click);
+			return true;
+		}
+	}
+
+	// From 4.1.2 a movie that is not linear, or that the host asks to leave alone, is not stopped or started by a press
+	if (_version >= kVersion4_12 && (movie.hasTracksWith(MKTAG('n', 'o', 'n', 'l')) || (_flags & kFlagLeaveMovieClickAlone)))
+		return false;
+
+	if (!movie.hasTracksWith(MKTAG('n', 'o', 'n', 'l'))) {
+		if (event.when >= _lastClickTime + kDoubleClickTicks) {
+			// A press stops a movie that plays; one that stands may be started by another press soon after
+			_lastClickTime = _playRate ? 0 : event.when;
+			doAction(kActionPlay, (intptr)0);
+		} else {
+			const int dx = where.x - _lastMousePoint.x;
+			const int dy = where.y - _lastMousePoint.y;
+			if (dx * dx + dy * dy < kDoubleClickReach * kDoubleClickReach) {
+				// The second press near the first starts the movie, backwards with the shift key
+				Fixed rate = movie.preferredRate();
+				_lastClickTime = 0;
+				if (modifiers & kModifierShift)
+					rate = -rate;
+
+				doAction(kActionPrerollAndPlay, (intptr)rate);
+			}
+		}
+	}
+
+	_lastMousePoint = where;
+	return true;
+}
+
+bool StandardController::badgePress(const Common::Point &where) {
+	// The host may refuse the press
+	byte accept = 1;
+	doAction(kActionBadgeClick, &accept);
+	if (!accept)
+		return false;
+
+	// The icon is held until the button is let go: the bar is shown when that is over the icon
+	_tracking = kTrackBadge;
+	_lastPoint = where;
+	trackBadge(where);
+	return true;
+}
+
+void StandardController::trackBadge(const Common::Point &where) {
+	const Common::Rect area = badgeRect();
+	const bool inside = !area.isEmpty() && _badge->inMask(where.x - area.left, where.y - area.top);
+	_badgeHeld = inside;
+}
+
 bool StandardController::mouseMove(const Common::Point &where) {
 	if (_tracking == kTrackNone)
 		return false;
@@ -160,6 +250,12 @@ bool StandardController::mouseMove(const Common::Point &where) {
 		break;
 	case kTrackVolume:
 		trackVolume(where);
+		break;
+	case kTrackBadge:
+		trackBadge(where);
+		break;
+	case kTrackShuttle:
+		trackShuttle(where, false);
 		break;
 	default:
 		break;
@@ -275,6 +371,52 @@ void StandardController::trackButton(const Common::Point &where, bool idleTick) 
 		refreshDisplay();
 }
 
+void StandardController::startShuttle(const Common::Point &where) {
+	// The movie goes on with the rate that the pointer gives until the button is let go; the play button stands as it is
+	_tracking = kTrackShuttle;
+	_pressed = kElementNone;
+	_inScrub = true;
+	_shuttleStartRate = _playRate;
+	_shuttleRate = _playRate;
+	_lastPoint = where;
+	trackShuttle(where, false);
+}
+
+void StandardController::trackShuttle(const Common::Point &where, bool idleTick) {
+	ModernMovie &movie = *_movie;
+
+	// The pointer over the buttons, or near them, gives the rate; away from them it is the rate that the movie had
+	Common::Rect reach = ControllerShuttle::area(_version, _layout);
+	const Common::Rect span = ControllerShuttle::span(_version, reach);
+	reach.grow(ControllerShuttle::reach());
+
+	Fixed rate = _shuttleStartRate;
+	if (reach.contains(where))
+		rate = fixMul(ControllerShuttle::rateAt(_version, span, where.x), movie.preferredRate());
+
+	_shuttleRate = rate;
+
+	if (rate != _playRate) {
+		const Fixed current = _playRate;
+		if (current == 0) {
+			doAction(kActionPrerollAndPlay, (intptr)rate);
+		} else if ((rate > 0 && current > 0) || (rate < 0 && current < 0)) {
+			// The movie that plays the same way goes on at the new rate
+			TimeValue start, end;
+			getPlayableRange(start, end);
+			movie.setRate(!_playEveryFrame && end ? rate : 0);
+			doAction(kActionPlay, (intptr)rate);
+		} else {
+			movie.setRate(0);
+			doAction(kActionPrerollAndPlay, (intptr)rate);
+		}
+	}
+
+	_nextUpdateTick = 0;
+	if (!idleTick)
+		refreshDisplay();
+}
+
 void StandardController::startScrub(const Common::Point &where, uint16 modifiers) {
 	ModernMovie &movie = *_movie;
 	if (!_layout.hasTrack())
@@ -303,7 +445,10 @@ void StandardController::startScrub(const Common::Point &where, uint16 modifiers
 	doAction(kActionPrerollAndPlay, (intptr)0);
 	_playEveryFrame = false;
 
-	_scrubStartedOutside = !_bar->thumbRect(_layout, _thumbTime, movie.duration()).contains(where);
+	TimeValue rangeStart = 0;
+	TimeValue rangeDuration = 0;
+	sliderRange(rangeStart, rangeDuration);
+	_scrubStartedOutside = !_bar->thumbRect(_layout, _thumbTime - rangeStart, rangeDuration).contains(where);
 	_scrubFirst = true;
 	_nextUpdateTick = 0;
 	trackScrub(where);
@@ -311,7 +456,10 @@ void StandardController::startScrub(const Common::Point &where, uint16 modifiers
 
 void StandardController::trackScrub(const Common::Point &where) {
 	ModernMovie &movie = *_movie;
-	const Common::Rect thumb = _bar->thumbRect(_layout, _thumbTime, movie.duration());
+	TimeValue rangeStart = 0;
+	TimeValue rangeDuration = 0;
+	sliderRange(rangeStart, rangeDuration);
+	const Common::Rect thumb = _bar->thumbRect(_layout, _thumbTime - rangeStart, rangeDuration);
 
 	// The pointer is followed while it stays near the bar; far away the movie goes back to where it
 	// was
@@ -336,7 +484,7 @@ void StandardController::trackScrub(const Common::Point &where) {
 		else if (offset > dead)
 			offset += dead / 2;
 
-		target = _bar->positionToTime(_layout, thumb.left + offset, movie.duration());
+		target = rangeStart + _bar->positionToTime(_layout, thumb.left + offset, rangeDuration);
 	} else {
 		target = _scrubStartTime;
 	}
@@ -443,13 +591,27 @@ void StandardController::finishTracking() {
 		_redrawn.add(kElementTrack);
 	}
 
+	// The movie keeps the rate that the slider gave it
+	if (_tracking == kTrackShuttle)
+		_inScrub = false;
+
 	// A button that is let go inside is drawn as it was before
 	if ((_tracking == kTrackButton && _inside) || _tracking == kTrackVolume)
 		_redrawn.add(_pressed);
 
+	const bool showBar = _tracking == kTrackBadge && _badgeHeld;
+	_badgeHeld = false;
+
 	_tracking = kTrackNone;
 	_pressed = kElementNone;
 	_inside = false;
+
+	// The icon let go inside shows the bar
+	if (showBar) {
+		_lastClickTime = 0;
+		movie.setControllerVisible(true);
+	}
+
 	refreshDisplay();
 }
 

@@ -114,7 +114,8 @@ LegacyPanoramaRenderer::LegacyPanoramaRenderer(int width, int height, LegacyLayo
 		_aspect(1.0), _maxVerticalHalfAngle(kPi * 0.25), _verticalCenter(0.0), _sourcePanStart(0.0), _sourcePanEnd(kPi * 2.0),
 		_panoramaPixelHeight(0.0), _fieldOfView(0.0), _tilt(0.0), _center(0.0), _maxTilt(0.0), _minTilt(0.0), _minPan(0.0), _maxPan(0.0),
 		_minFieldOfView(kPi * 0.005555555555555556), _maxFieldOfView(0.0), _previousFieldOfView(0.0), _previousTilt(0.0), _requestedTilt(0.0),
-		_previousCenter(0.0), _projectedHorizontalSpan(0.0), _projectedTop(0.0), _projectedBottom(0.0), _edgeAngle(0.0), _warpScale(0.0),
+		_previousCenter(0.0), _transitionLeft(0), _transitionFieldOfView(0.0), _transitionFieldOfViewStep(0.0), _transitionTilt(0.0),
+		_transitionTiltStep(0.0), _transitionCenter(0.0), _transitionCenterStep(0.0), _projectedHorizontalSpan(0.0), _projectedTop(0.0), _projectedBottom(0.0), _edgeAngle(0.0), _warpScale(0.0),
 		_verticalStep(0), _halfWidth(0), _sourceVerticalExtent(0), _verticalCenterOffset(0), _centerOffset(0), _projectionDirty(true),
 		_warpMapDirty(true), _primaryDirty(true), _secondaryDirty(true), _presented(nullptr) {
 	setMaximumFieldOfView(kPi * 0.5);
@@ -451,6 +452,75 @@ void LegacyPanoramaRenderer::prepareForFrame() {
 
 	_warpMapDirty = true;
 	_projectionDirty = true;
+}
+
+// The way from one position round the stored image to another, the shorter way round when the
+// panorama goes all the way round.
+static double shortestWrappedDelta(double first, double second, double circumference) {
+	const double direct = second - first;
+	double wrapped;
+
+	if (second >= first)
+		wrapped = direct - circumference;
+	else
+		wrapped = circumference - first + second;
+
+	return fabs(wrapped) > fabs(direct) ? direct : wrapped;
+}
+
+int LegacyPanoramaRenderer::transitionFrameCount(double step) const {
+	const double tiltFrames = fabs((_tilt - _previousTilt) / (kPi * step));
+	double frames = fabs((_fieldOfView - _previousFieldOfView) / (kPi * step));
+	const double panFrames = fabs(shortestWrappedDelta(_previousCenter, _center, _horizontalScale)) / (_horizontalScale * step);
+
+	if (tiltFrames > frames)
+		frames = tiltFrames;
+
+	if (below(frames, panFrames))
+		frames = panFrames;
+
+	const int32 count = ftol32(frames + 0.5);
+	return count == 0 ? 1 : count;
+}
+
+void LegacyPanoramaRenderer::beginTransition(int frameCount) {
+	if (frameCount < 1)
+		return;
+
+	const double count = (double)frameCount;
+
+	_transitionFieldOfViewStep = (_fieldOfView - _previousFieldOfView) / count;
+	_transitionTiltStep = (_tilt - _previousTilt) / count;
+	_transitionCenterStep = shortestWrappedDelta(_previousCenter, _center, _horizontalScale) / count;
+	_transitionLeft = frameCount;
+	_transitionTilt = _previousTilt + _transitionTiltStep;
+	_transitionCenter = _previousCenter + _transitionCenterStep;
+	_transitionFieldOfView = (_previousFieldOfView + _transitionFieldOfViewStep) * 2.0;
+
+	prepareForFrame();
+	applyFieldOfView(_transitionFieldOfView);
+}
+
+bool LegacyPanoramaRenderer::stepTransition() {
+	if (_transitionLeft <= 0)
+		return false;
+
+	setTilt(_transitionTilt);
+	_previousCenter = _center;
+	_center = _transitionCenter;
+	normalizeCenter();
+	renderFrame();
+
+	_transitionLeft--;
+	_transitionFieldOfView = _transitionFieldOfView + _transitionFieldOfViewStep * 2.0;
+	_transitionCenter = _transitionCenter + _transitionCenterStep;
+
+	if (_transitionLeft > 0) {
+		_transitionTilt = _transitionTilt + _transitionTiltStep;
+		applyFieldOfView(_transitionFieldOfView);
+	}
+
+	return _transitionLeft > 0;
 }
 
 // The maps of the columns: for every column of the picture the position around the pan, in 1/1024

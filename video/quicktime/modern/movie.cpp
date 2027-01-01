@@ -414,6 +414,8 @@ void ModernMovie::setCurrentTime(TimeValue time) {
 
 	if (_controller)
 		_controller->movieChanged();
+	else if (_hiddenController)
+		_hiddenController->movieChanged();
 }
 
 void ModernMovie::setCurrentTimeForNextTask(TimeValue time) {
@@ -464,6 +466,8 @@ void ModernMovie::setRate(Fixed rate) {
 
 	if (_controller)
 		_controller->movieChanged();
+	else if (_hiddenController)
+		_hiddenController->movieChanged();
 }
 
 void ModernMovie::rateChanged(CallBack *callback) {
@@ -540,6 +544,17 @@ bool ModernMovie::isDone() const {
 
 void ModernMovie::setLoop(LoopMode mode) {
 	_loop.setMode(*this, mode);
+
+	// The controller has the mode too: what it answers and what it does at the end of the range follow the movie
+	StandardController *controller = _standardController ? _standardController : _hiddenController.get();
+	if (controller)
+		controller->loopModeChanged(mode);
+}
+
+void ModernMovie::controllerMovieChanged() {
+	StandardController *controller = _standardController ? _standardController : _hiddenController.get();
+	if (controller)
+		controller->movieChanged();
 }
 
 void ModernMovie::setActiveSegment(TimeValue start, TimeValue duration) {
@@ -1437,9 +1452,12 @@ uint32 ModernMovie::runTask(uint32 taskFlags) {
 
 		_loop.handleEnd(*this);
 
-		// The controller brings its bar up to date and stops a movie that played to its end
+		// The controller brings its bar up to date and stops a movie that played to its end; one that is hidden does
+		// it for the badge
 		if (_controller)
 			_controller->idle();
+		else if (_hiddenController && _hiddenController->usesBadge())
+			_hiddenController->idle();
 	}
 
 	_inTask = false;
@@ -1493,7 +1511,8 @@ void ModernMovie::invalidateRegion(const Region *region) {
 // Output
 
 bool ModernMovie::needsRender() const {
-	return _compositor->needsRender() || _stale || (_controller && _controller->needsDraw());
+	return _compositor->needsRender() || _stale || (_controller && _controller->needsDraw()) ||
+		(!_controller && _hiddenController && _hiddenController->badgeNeedsDraw());
 }
 
 const Graphics::Surface *ModernMovie::render() {
@@ -1502,8 +1521,8 @@ const Graphics::Surface *ModernMovie::render() {
 
 	_stale = false;
 
-	// The bar is drawn over the rows that the tracks never touch
-	if (_controller && _controller->isVisible())
+	// The bar is drawn over the rows that the tracks never touch, and the badge over the picture
+	if ((_controller && _controller->isVisible()) || badgeController())
 		drawControllerBar();
 
 	_paletteReported = _compositor->paletteChanged();
@@ -1511,11 +1530,24 @@ const Graphics::Surface *ModernMovie::render() {
 	return &_compositor->surface().rawSurface();
 }
 
+StandardController *ModernMovie::badgeController() const {
+	if (_controller && _controller->isVisible())
+		return nullptr;
+
+	StandardController *standard = _standardController ? _standardController : _hiddenController.get();
+	return standard && standard->badgeShown() ? standard : nullptr;
+}
+
 void ModernMovie::drawControllerBar() {
 	Graphics::ManagedSurface &surface = _compositor->surface();
 	const DisplayModel &display = _compositor->display();
+	StandardController *badge = badgeController();
 	if (!display.isIndexed()) {
-		_controller->drawBar(surface);
+		if (badge)
+			badge->drawBadge(surface);
+		else
+			_controller->drawBar(surface);
+
 		return;
 	}
 
@@ -1524,8 +1556,8 @@ void ModernMovie::drawControllerBar() {
 	Graphics::ManagedSurface work(surface.w, surface.h, Graphics::PixelFormat::createFormatRGBA32());
 	const byte *palette = _compositor->palette();
 	Common::Rect areas[2];
-	areas[0] = _controller->barRect().findIntersectingRect(Common::Rect(surface.w, surface.h));
-	if (_standardController && _popupInSurface)
+	areas[0] = (badge ? badge->badgeRect() : _controller->barRect()).findIntersectingRect(Common::Rect(surface.w, surface.h));
+	if (!badge && _standardController && _popupInSurface)
 		areas[1] = _standardController->volumePopupArea().findIntersectingRect(Common::Rect(surface.w, surface.h));
 
 	for (int i = 0; i < 2; i++) {
@@ -1537,7 +1569,10 @@ void ModernMovie::drawControllerBar() {
 		}
 	}
 
-	_controller->drawBar(work);
+	if (badge)
+		badge->drawBadge(work);
+	else
+		_controller->drawBar(work);
 
 	TransferOptions options;
 	options.path = kPathCopyBits;
@@ -1736,8 +1771,12 @@ void ModernMovie::step(int32 frames) {
 
 void ModernMovie::setControllerVisible(bool visible) {
 	if (!_controller) {
-		if (!visible)
+		if (!visible) {
+			// A controller that was never shown is a hidden one: it takes the keys and the presses that the host gives
+			// the movie, as the host has made it for that
+			wiredController()->doAction(kActionSetKeysEnabled, (intptr)1);
 			return;
+		}
 
 		// The controller that the wired actions use takes the place of a new one, so that the movie has one
 		// controller whose state they and the host share
@@ -1819,12 +1858,26 @@ void ModernMovie::setManageCursor(bool manage) {
 }
 
 bool ModernMovie::handleEvent(const Common::Event &event) {
+	// A link in the user data of the movie or of the track under the pointer is looked at before the objects: the original
+	// gives the press to the controller first
+	if (event.type == Common::EVENT_LBUTTONDOWN && linkPressed(event))
+		return true;
+
 	// The objects of the tracks that have wired actions are in front of the controller, whichever it is, or when
 	// there is none: a click on one, the pointer over it and the keys are theirs when they take them
 	if (wiredHandleHostEvent(*this, event))
 		return true;
 
-	return _controller && _controller->handleEvent(event);
+	if (_controller)
+		return _controller->handleEvent(event);
+
+	// A movie whose bar was never shown has a controller that is hidden
+	return wiredController()->handleEvent(event);
+}
+
+bool ModernMovie::linkPressed(const Common::Event &event) {
+	StandardController *controller = _standardController ? _standardController : wiredController();
+	return controller->linkPress(event);
 }
 
 void ModernMovie::holdViewFrame(bool hold) {
@@ -1871,6 +1924,40 @@ void ModernMovie::attachWiredSinks(WiredEventSink *sink) {
 		if (handler && (!sink || _tracks[i]->enabled()) && handler->hasCharacteristic(MKTAG('a', 'c', 't', 'n')))
 			handler->setWiredSink(sink);
 	}
+}
+
+void ModernMovie::setPreviewMode(bool preview) {
+	const uint32 state = preview ? kUsageInPreview : kUsageInMovie;
+	if (state == _previewState)
+		return;
+
+	_previewState = state;
+	rebuildActiveList();
+	controllerMovieChanged();
+}
+
+bool ModernMovie::containsPoint(const Common::Point &where) const {
+	for (uint i = 0; i < _activeTracks.size(); i++) {
+		const ModernTrack *track = _activeTracks[i];
+		if (track->width() && track->height() && track->displayRegion().contains(where.x, where.y))
+			return true;
+	}
+
+	return false;
+}
+
+bool ModernMovie::hasTracksWith(OSType characteristic) const {
+	for (uint i = 0; i < _tracks.size(); i++) {
+		const ModernTrack *track = _tracks[i];
+		if (track->enabled() && track->handler() && track->handler()->hasCharacteristic(characteristic))
+			return true;
+	}
+
+	return false;
+}
+
+ComponentResult ModernMovie::doAction(int16 action, void *parameter) {
+	return wiredController()->doAction(action, parameter);
 }
 
 StandardController *ModernMovie::wiredController() {
