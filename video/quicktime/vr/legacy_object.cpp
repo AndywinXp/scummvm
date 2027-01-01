@@ -434,7 +434,7 @@ void LegacyObjectView::updateRowAndColumnFromTime() {
 	currentRow = row;
 }
 
-LegacyObjectPlayer::LegacyObjectPlayer(const PlayerOptions &options) : LegacyPlayerBase(options), _duration(0), _shownTime(0), _active(true),
+LegacyObjectPlayer::LegacyObjectPlayer(const PlayerOptions &options) : LegacyPlayerBase(options, "QTVRW32.QTC"), _duration(0), _shownTime(0), _active(true),
 		_mouseCaptured(false), _phase(0), _buttonDown(false), _animationTick(0) {
 }
 

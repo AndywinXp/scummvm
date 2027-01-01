@@ -37,9 +37,10 @@ inline int roundedPixels(QuickTime::Fixed value) {
 
 } // End of anonymous namespace
 
-LegacyNavigationPlayer::LegacyNavigationPlayer(const PlayerOptions &options) : LegacyPlayerBase(options), _version(options.version), _duration(0),
-		_shownTime(0), _active(true), _tracking(false), _nextRepeat(0), _columns(0), _rowLimit(0), _serpentine(false), _frameDuration(0),
-		_currentColumn(0), _currentRow(0), _zoneWidth(0), _zoneHeight(0) {
+LegacyNavigationPlayer::LegacyNavigationPlayer(const PlayerOptions &options)
+		: LegacyPlayerBase(options, options.version == QuickTime::kVersion2_01 ? "NAVG.QTC" : "NAVG32.QTC"), _version(options.version),
+		_duration(0), _shownTime(0), _active(true), _tracking(false), _nextRepeat(0), _columns(0), _rowLimit(0), _serpentine(false),
+		_frameDuration(0), _currentColumn(0), _currentRow(0), _zoneWidth(0), _zoneHeight(0) {
 	memset(_zones, 0, sizeof(_zones));
 }
 

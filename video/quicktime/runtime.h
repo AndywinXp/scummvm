@@ -236,6 +236,15 @@ public:
 	virtual void setPopupInSurface(bool inSurface) {}
 
 	/**
+	 * Whether the movie sets the cursor of the system itself, which is the default. A movie of
+	 * QuickTime VR then puts its cursors on the cursor manager while the pointer is over its view
+	 * and takes them off when the pointer leaves, the button is released, or the movie goes. A
+	 * host that sets cursors itself switches this off and asks the player for cursor() and
+	 * cursorImage().
+	 */
+	virtual void setManageCursor(bool manage) {}
+
+	/**
 	 * The player of a QuickTime VR movie: its nodes, its view and its hot spots.
 	 * A movie that holds no QuickTime VR answers 0. The player belongs to the
 	 * movie and goes with it.

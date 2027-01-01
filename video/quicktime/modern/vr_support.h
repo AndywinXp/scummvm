@@ -28,6 +28,7 @@
 
 #include "video/quicktime/display.h"
 #include "video/quicktime/modern/movie_controller.h"
+#include "video/quicktime/vr/host_cursor.h"
 #include "video/quicktime/vr/player.h"
 
 namespace QuickTimeModern {
@@ -95,6 +96,16 @@ public:
 	/** The modifier keys that are held, as Common::KBD_SHIFT and the others. */
 	void setModifiers(int flags) { _modifiers = flags; }
 
+	/** Whether the cursors of the player are put on the cursor manager. */
+	void setManageCursor(bool manage) { _hostCursor.setManaged(manage); }
+
+	/**
+	 * Follow an event of the pointer that went to the player.
+	 *
+	 * @param handled  What the player answered: for a move, whether the pointer is over its view.
+	 */
+	void trackPointer(const Common::Event &event, bool handled);
+
 	/** The time that the host reads, in sixtieths of a second. */
 	uint32 ticks() const;
 
@@ -117,12 +128,14 @@ private:
 	void attachHandlers();
 	void nodeEntered();
 	void viewChanged();
+	void cursorChanged(const QuickTimeVr::CursorRef &cursor);
 	void applyObjectFrame(const QuickTimeVr::ObjectFrame &frame);
 
 	ModernMovie &_movie;
 	Common::ScopedPtr<VrMovieSource> _source;
 	Common::ScopedPtr<VrTileDecoder> _tiles;
 	Common::ScopedPtr<Host> _host;
+	QuickTimeVr::HostCursor _hostCursor;
 	QuickTime::DisplayModel _canvasDisplay;
 	Graphics::PixelFormat _canvasFormat;
 	Common::Rect _viewRect;

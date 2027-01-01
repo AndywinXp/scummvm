@@ -46,6 +46,7 @@ public:
 	int modifiers() const override { return _support._modifiers; }
 	void enteringNode(uint32 nodeId) override { _support.nodeEntered(); }
 	void viewChanged() override { _support.viewChanged(); }
+	void cursorChanged(const QuickTimeVr::CursorRef &cursor) override { _support.cursorChanged(cursor); }
 	void showObjectFrame(const QuickTimeVr::ObjectFrame &frame) override { _support.applyObjectFrame(frame); }
 	bool hasSound() const override { return _support.hasSound(); }
 	int volume() const override { return _support._movie.volume(); }
@@ -65,6 +66,16 @@ VrSupport::~VrSupport() {
 		if (view)
 			view->detach();
 	}
+}
+
+void VrSupport::cursorChanged(const QuickTimeVr::CursorRef &cursor) {
+	if (_player)
+		_hostCursor.show(_player->cursorImage(cursor));
+}
+
+void VrSupport::trackPointer(const Common::Event &event, bool handled) {
+	if (_player)
+		_hostCursor.trackPointer(*_player, event, handled);
 }
 
 VrSupport *VrSupport::create(ModernMovie &movie) {

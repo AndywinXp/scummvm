@@ -103,6 +103,7 @@ public:
 	void setKeysEnabled(bool enabled) override { _keysEnabled = enabled; }
 	CursorRef cursor() const override { return _cursor; }
 	const Graphics::Cursor *cursorImage(const CursorRef &cursor) override;
+	void pointerLeft() override;
 	int32 setInteractionProperty(uint32 property, double value) override;
 	int32 getInteractionProperty(uint32 property, double &value) const override;
 

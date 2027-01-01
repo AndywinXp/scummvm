@@ -82,6 +82,14 @@ void Vr2Player::showCursor(const CursorRef &cursor, bool requireInView) {
 	_host->cursorChanged(cursor);
 }
 
+void Vr2Player::pointerLeft() {
+	if (_cursor.arrow)
+		return;
+
+	_cursor = arrowCursor();
+	_host->cursorChanged(_cursor);
+}
+
 bool Vr2Player::handleEvent(const Common::Event &event) {
 	if (!_view)
 		return false;

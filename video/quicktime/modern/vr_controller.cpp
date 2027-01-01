@@ -195,6 +195,7 @@ bool VrController::handleEvent(const Common::Event &event) {
 	}
 
 	const bool handled = _support.player()->handleEvent(mapped);
+	_support.trackPointer(mapped, handled);
 	checkPopup();
 	return handled;
 }

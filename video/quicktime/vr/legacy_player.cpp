@@ -25,8 +25,12 @@
 
 namespace QuickTimeVr {
 
-LegacyPlayerBase::LegacyPlayerBase(const PlayerOptions &options) : _options(options), _host(options.host), _units(kUnitsDegrees),
-		_keysEnabled(false) {
+LegacyPlayerBase::LegacyPlayerBase(const PlayerOptions &options, const char *cursorModule) : _options(options), _host(options.host),
+		_units(kUnitsDegrees), _keysEnabled(false), _cursorSet(new CursorSet(options.resources, options.version, cursorModule)) {
+}
+
+const Graphics::Cursor *LegacyPlayerBase::cursorImage(const CursorRef &cursor) {
+	return _cursorSet->find(cursor);
 }
 
 void LegacyPlayerBase::getViewCenter(float &x, float &y) const {

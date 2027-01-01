@@ -133,7 +133,7 @@ inline void storeColor(byte *destination, int bytesPerPixel, uint32 color) {
 
 } // End of anonymous namespace
 
-LegacyPanoramaPlayer::LegacyPanoramaPlayer(const PlayerOptions &options) : LegacyPlayerBase(options), _output(kOutputBgr24),
+LegacyPanoramaPlayer::LegacyPanoramaPlayer(const PlayerOptions &options) : LegacyPlayerBase(options, "QTVRW32.QTC"), _output(kOutputBgr24),
 		_layout(kLegacyLayout24), _redFirst(false), _rowAlignment(4), _horizontalShift(0), _lastHotSpotSample(-1), _hotSpotTileWidth(0),
 		_hotSpotTileHeight(0), _initialized(false), _nodeLoaded(false), _currentNodeSample(0), _currentPan(0), _currentTilt(0),
 		_currentFieldOfView(0), _renderQuality(0), _restoreQualityPending(false), _mouseTracking(false), _mouseInsideView(false),

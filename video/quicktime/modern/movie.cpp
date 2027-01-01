@@ -60,7 +60,8 @@ SoundOutput *soundOutputOf(ModernTrack *track) {
 
 ModernMovie::ModernMovie(ModernRuntime &runtime, const Common::SharedPtr<MovieInfo> &info, const DataRef &dataRef, uint32 streamId) :
 		_runtime(runtime), _info(info), _dataRef(dataRef), _streamId(streamId), _timeBase(runtime.timeBases().create()),
-		_compositor(new Compositor(runtime.options().display, runtime.version())), _popupInSurface(true), _standardController(nullptr), _matrix(info->matrix),
+		_compositor(new Compositor(runtime.options().display, runtime.version())), _manageCursor(true), _popupInSurface(true),
+		_standardController(nullptr), _matrix(info->matrix),
 		_volume(info->preferredVolume), _soundVolume(runtime.version() >= kVersion4_12 ? info->preferredVolume : 255), _active(false),
 		_hints(0), _previewState(kUsageInMovie), _duration((TimeValue)info->duration), _activeStart(-1), _activeEnd(0), _rate(0), _effectiveRate(0),
 		_preparedRate(0), _preparedTime(0), _trackEvaluationDirty(true), _nextTrackTaskTime(-1), _deferredEditsPending(false), _taskTime(0),
@@ -192,6 +193,7 @@ ComponentResult ModernMovie::assemble() {
 	// with
 	_vr.reset(VrSupport::create(*this));
 	if (_vr) {
+		_vr->setManageCursor(_manageCursor);
 		_controller.reset(_vr->makeController());
 		_controller->setPopupInSurface(_popupInSurface);
 	}
@@ -1563,6 +1565,12 @@ void ModernMovie::setPopupInSurface(bool inSurface) {
 	_popupInSurface = inSurface;
 	if (_controller)
 		_controller->setPopupInSurface(inSurface);
+}
+
+void ModernMovie::setManageCursor(bool manage) {
+	_manageCursor = manage;
+	if (_vr)
+		_vr->setManageCursor(manage);
 }
 
 bool ModernMovie::handleEvent(const Common::Event &event) {

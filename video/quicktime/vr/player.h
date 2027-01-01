@@ -362,6 +362,12 @@ public:
 	virtual const Graphics::Cursor *cursorImage(const CursorRef &cursor) { return nullptr; }
 
 	/**
+	 * The pointer is no longer over the view, or the bar, and no button is held: the cursor
+	 * goes back to the host's, as cursorChanged() with the arrow says.
+	 */
+	virtual void pointerLeft() {}
+
+	/**
 	 * @param property  An InteractionProperty, with kInteractionRestoreDefault
 	 * added to restore it.
 	 */

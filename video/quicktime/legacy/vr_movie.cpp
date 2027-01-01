@@ -53,6 +53,7 @@ public:
 	uint64 microseconds() const override { return (uint64)_movie._runtime.timeSource().millis() * 1000; }
 	int modifiers() const override { return _movie._modifiers; }
 	void viewChanged() override { _movie.viewChanged(); }
+	void cursorChanged(const QuickTimeVr::CursorRef &cursor) override { _movie.cursorChanged(cursor); }
 	void showObjectFrame(const QuickTimeVr::ObjectFrame &frame) override { _movie.showFrame(frame); }
 
 private:
@@ -148,6 +149,11 @@ void VrLegacyMovie::viewChanged() {
 void VrLegacyMovie::showFrame(const QuickTimeVr::ObjectFrame &frame) {
 	if (_frames && _frames->getCurrentTime() != frame.movieTime)
 		_frames->setCurrentTime(frame.movieTime);
+}
+
+void VrLegacyMovie::cursorChanged(const QuickTimeVr::CursorRef &cursor) {
+	if (_player)
+		_hostCursor.show(_player->cursorImage(cursor));
 }
 
 void VrLegacyMovie::task() {
@@ -352,6 +358,8 @@ bool VrLegacyMovie::handleEvent(const Common::Event &event) {
 		_modifiers = event.kbd.flags & kModifierKeys;
 
 	bool used = _player->handleEvent(event);
+
+	_hostCursor.trackPointer(*_player, event, _view.contains(event.mouse));
 
 	// The controller of the movie of an object follows the pointer while it is held on its bar, and
 	// takes what the player did not

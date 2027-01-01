@@ -22,6 +22,9 @@
 #ifndef VIDEO_QUICKTIME_VR_LEGACY_PLAYER_H
 #define VIDEO_QUICKTIME_VR_LEGACY_PLAYER_H
 
+#include "common/ptr.h"
+
+#include "video/quicktime/vr/cursors.h"
 #include "video/quicktime/vr/numerics.h"
 #include "video/quicktime/vr/player.h"
 
@@ -54,7 +57,11 @@ inline int32 legacyRadiansToFixed(double radians) {
  */
 class LegacyPlayerBase : public Player {
 public:
-	explicit LegacyPlayerBase(const PlayerOptions &options);
+	/**
+	 * @param options       The options of the player.
+	 * @param cursorModule  The module of the original that holds the cursors of the player.
+	 */
+	LegacyPlayerBase(const PlayerOptions &options, const char *cursorModule);
 
 	void setAngularUnits(AngularUnits units) override { _units = units; }
 	AngularUnits angularUnits() const override { return _units; }
@@ -84,6 +91,8 @@ public:
 
 	void setKeysEnabled(bool enabled) override { _keysEnabled = enabled; }
 	CursorRef cursor() const override { return _cursor; }
+	const Graphics::Cursor *cursorImage(const CursorRef &cursor) override;
+	void pointerLeft() override { setArrowCursor(); }
 
 	int32 setInteractionProperty(uint32 property, double value) override { return kErrBadProperty; }
 	int32 getInteractionProperty(uint32 property, double &value) const override { return kErrBadProperty; }
@@ -120,6 +129,7 @@ protected:
 	AngularUnits _units;
 	bool _keysEnabled;
 	CursorRef _cursor;
+	Common::ScopedPtr<CursorSet> _cursorSet;
 	NodeData _nodeData;
 };
 

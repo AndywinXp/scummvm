@@ -210,6 +210,7 @@ MODULE_OBJS += \
 	quicktime/vr/cubic_scan.o \
 	quicktime/vr/cubic_span.o \
 	quicktime/vr/cursors.o \
+	quicktime/vr/host_cursor.o \
 	quicktime/vr/hotspots.o \
 	quicktime/vr/input.o \
 	quicktime/vr/input_object.o \

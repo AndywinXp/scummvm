@@ -27,6 +27,7 @@
 #include "graphics/managed_surface.h"
 
 #include "video/quicktime/runtime.h"
+#include "video/quicktime/vr/host_cursor.h"
 #include "video/quicktime/vr/player.h"
 
 namespace QuickTimeLegacy {
@@ -124,6 +125,7 @@ public:
 	bool controllerVisible() const override;
 	Common::Rect controllerRect() const override;
 	bool handleEvent(const Common::Event &event) override;
+	void setManageCursor(bool manage) override { _hostCursor.setManaged(manage); }
 	QuickTimeVr::Player *vr() override { return _player.get(); }
 
 private:
@@ -136,6 +138,7 @@ private:
 	void findView();
 	void viewChanged();
 	void showFrame(const QuickTimeVr::ObjectFrame &frame);
+	void cursorChanged(const QuickTimeVr::CursorRef &cursor);
 
 	LegacyRuntime &_runtime;
 	LegacyMovie *_frames;
@@ -144,6 +147,7 @@ private:
 	Common::ScopedPtr<QuickTimeVr::MovieSource> _source;
 	Common::ScopedPtr<VrTileDecoder> _tiles;
 	Common::ScopedPtr<Host> _host;
+	QuickTimeVr::HostCursor _hostCursor;
 	Common::Rect _view;
 	Graphics::ManagedSurface _picture;
 	QuickTime::TimeValue _time;

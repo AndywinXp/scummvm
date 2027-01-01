@@ -28,6 +28,9 @@
 
 #include "test/video/quicktime/vr_legacy_support.h"
 
+#include "common/memstream.h"
+
+#include "video/quicktime/resources.h"
 #include "video/quicktime/vr/legacy.h"
 #include "video/quicktime/vr/legacy_navigation.h"
 
@@ -99,12 +102,14 @@ class QuickTimeVrLegacyNavigationTestSuite : public CxxTest::TestSuite {
 	// A controller on a grid movie, of a release.
 	class Rig {
 	public:
-		Rig(QuickTime::Version version, int serpentine, int columns = 6, int rows = 4, int frameDuration = 40, uint32 duration = 24 * 40) :
+		Rig(QuickTime::Version version, int serpentine, int columns = 6, int rows = 4, int frameDuration = 40, uint32 duration = 24 * 40,
+				QuickTime::ResourcePack *resources = nullptr) :
 				movie(columns, rows, serpentine, frameDuration, duration), version(version) {
 			QuickTimeVr::PlayerOptions options;
 			options.version = version;
 			options.source = &movie;
 			options.host = &host;
+			options.resources = resources;
 			player.reset(QuickTimeVr::createLegacyPlayer(options, QuickTimeVr::kPlayerNavigation));
 		}
 
@@ -213,6 +218,90 @@ public:
 				for (uint k = 0; k < views.size() && k < expected; k++)
 					TSM_ASSERT_EQUALS(cases[c].ops, views[k], cases[c].views[k]);
 			}
+		}
+	}
+
+	// A pack with a cursor of the controller of each release, which differ by their hot spots: the
+	// 2.12 module has the hot spot 2 and the 2.01 module the hot spot 3.
+	class ControllerPack {
+	public:
+		ControllerPack(bool both) {
+			QuickTime::ResourcePackWriter writer;
+			Graphics::Surface surface;
+
+			surface.create(4, 3, Graphics::PixelFormat::createFormatCLUT8());
+			memset(surface.getPixels(), 0, surface.pitch * surface.h);
+
+			const byte palette[4 * 3] = {0, 0, 0, 255, 255, 255, 255, 0, 255, 128, 128, 128};
+			QuickTime::ResourcePackImage image;
+
+			image.surface = &surface;
+			image.storedDepth = 8;
+			image.palette = palette;
+			image.paletteCount = 4;
+			image.hotX = 2;
+			image.hotY = 1;
+			TS_ASSERT(writer.addImage(QuickTime::kVersion2_12, "NAVG32.QTC", QuickTime::ResourcePack::kCursor, 3, image));
+
+			if (both) {
+				image.hotX = 3;
+				TS_ASSERT(writer.addImage(QuickTime::kVersion2_01, "NAVG.QTC", QuickTime::ResourcePack::kCursor, 3, image));
+			}
+
+			surface.free();
+
+			Common::MemoryWriteStreamDynamic out(DisposeAfterUse::YES);
+
+			writer.write(out);
+			_bytes.resize(out.size());
+			memcpy(_bytes.data(), out.getData(), out.size());
+			_stream.reset(new Common::MemoryReadStream(_bytes.data(), _bytes.size()));
+			_pack.reset(QuickTime::ResourcePack::open(*_stream));
+			TS_ASSERT(_pack.get() != nullptr);
+		}
+
+		QuickTime::ResourcePack *get() const { return _pack.get(); }
+
+	private:
+		Common::Array<byte> _bytes;
+		Common::ScopedPtr<Common::MemoryReadStream> _stream;
+		Common::ScopedPtr<QuickTime::ResourcePack> _pack;
+	};
+
+	// The picture of the cursor of a zone comes from the module of the release of the player, and
+	// there is none for the arrow or for a release whose module the pack lacks.
+	void testCursorPicturesComeFromTheModuleOfTheRelease() {
+		ControllerPack both(true);
+		ControllerPack only212(false);
+		const QuickTime::Version releases[2] = {QuickTime::kVersion2_12, QuickTime::kVersion2_01};
+
+		for (int i = 0; i < 2; i++) {
+			Rig rig(releases[i], 0, 6, 4, 40, 24 * 40, both.get());
+			TS_ASSERT(rig.player.get() != nullptr);
+			if (!rig.player)
+				continue;
+
+			TS_ASSERT(rig.player->cursorImage(rig.player->cursor()) == nullptr);
+			TS_ASSERT(rig.player->handleEvent(QuickTimeVrLegacyTest::mouseEvent(Common::EVENT_LBUTTONDOWN, 140, 60)));
+
+			const Graphics::Cursor *image = rig.player->cursorImage(rig.player->cursor());
+			TS_ASSERT(image != nullptr);
+			if (image) {
+				TS_ASSERT_EQUALS(image->getWidth(), 4);
+				TS_ASSERT_EQUALS(image->getHeight(), 3);
+				TS_ASSERT_EQUALS(image->getHotspotX(), i == 0 ? 2 : 3);
+			}
+
+			TS_ASSERT(rig.player->cursorImage(rig.player->cursor()) == image);
+			rig.player->handleEvent(QuickTimeVrLegacyTest::mouseEvent(Common::EVENT_LBUTTONUP, 140, 60));
+			TS_ASSERT(rig.player->cursorImage(rig.player->cursor()) == nullptr);
+		}
+
+		Rig old(QuickTime::kVersion2_01, 0, 6, 4, 40, 24 * 40, only212.get());
+		TS_ASSERT(old.player.get() != nullptr);
+		if (old.player) {
+			old.player->handleEvent(QuickTimeVrLegacyTest::mouseEvent(Common::EVENT_LBUTTONDOWN, 140, 60));
+			TS_ASSERT(old.player->cursorImage(old.player->cursor()) == nullptr);
 		}
 	}
 
