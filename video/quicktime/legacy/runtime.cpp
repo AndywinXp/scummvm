@@ -1,0 +1,255 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#include "video/quicktime/legacy/runtime.h"
+
+#include "common/endian.h"
+#include "common/system.h"
+#include "common/textconsole.h"
+#include "common/util.h"
+
+#include "video/quicktime/codecs/codec_component.h"
+#include "video/quicktime/codecs/qt_codecs.h"
+#include "video/quicktime/common/atoms.h"
+#include "video/quicktime/component/builtin.h"
+#include "video/quicktime/component/legacy_manager.h"
+#include "video/quicktime/legacy/errors.h"
+#include "video/quicktime/legacy/movie.h"
+#include "video/quicktime/legacy/sound.h"
+#include "video/quicktime/legacy/video.h"
+
+namespace QuickTimeLegacy {
+
+namespace {
+
+class SystemClock : public QuickTime::Clock {
+public:
+	uint32 millis() override {
+		return g_system->getMillis();
+	}
+};
+
+QuickTime::CodecFactory codecFactoryOf(QuickTime::OSType format) {
+	switch (format) {
+	case MKTAG('c', 'v', 'i', 'd'):
+		return QuickTime::createCinepakCodec;
+	case MKTAG('r', 'p', 'z', 'a'):
+		return QuickTime::createRpzaCodec;
+	case MKTAG('r', 'l', 'e', ' '):
+		return QuickTime::createRleCodec;
+	case MKTAG('s', 'm', 'c', ' '):
+		return QuickTime::createSmcCodec;
+	case MKTAG('r', 'a', 'w', ' '):
+		return QuickTime::createRawCodec;
+	default:
+		return nullptr;
+	}
+}
+
+// The hook of the decompressor rows of the built-in set: the component is a codec adapter that the
+// manager owns.
+QuickTime::ComponentID registerCodec(QuickTime::ComponentManager &manager, const QuickTime::BuiltinComponent &component, void *context) {
+	const LegacyRuntime *runtime = static_cast<const LegacyRuntime *>(context);
+	const QuickTime::CodecProfile *profile = QuickTime::findBuiltinProfile(component.description.subType);
+	QuickTime::CodecFactory factory = codecFactoryOf(component.description.subType);
+	if (!profile || !factory)
+		return 0;
+
+	QuickTime::CodecAdapter *adapter = new QuickTime::CodecAdapter(*profile, factory, runtime->version());
+	QuickTime::ComponentID id = QuickTime::registerBuiltinComponent(manager, component, adapter, QuickTime::kRegisterOwned);
+	if (!id)
+		delete adapter;
+
+	return id;
+}
+
+bool hasTracks(const QuickTime::TrackSelection &selection) {
+	return selection.video >= 0 || selection.text >= 0 || selection.mpeg >= 0 || selection.music >= 0 || selection.sprite >= 0 || !selection.sound.empty();
+}
+
+// What the loader of the original does for one kind of track: the first player that the factory
+// builds.
+const QuickTime::MediaKind kBuildOrder[] = {
+	QuickTime::kMediaVideo, QuickTime::kMediaSound, QuickTime::kMediaText, QuickTime::kMediaMpeg, QuickTime::kMediaMusic, QuickTime::kMediaSprite
+};
+
+} // End of anonymous namespace
+
+LegacyRuntime::LegacyRuntime(QuickTime::Version version, const QuickTime::Options &options) : QuickTime::Runtime(version, options), _clock(options.timeSource),
+		_math(_version), _components(new ComponentManager(_version)), _scheduler(*this), _error(0), _stickyError(0) {
+	if (!_clock) {
+		_ownClock.reset(new SystemClock());
+		_clock = _ownClock.get();
+	}
+	registerBuiltIns();
+}
+
+LegacyRuntime::~LegacyRuntime() {
+	for (uint i = 0; i < _movies.size(); i++)
+		delete _movies[i];
+}
+
+void LegacyRuntime::registerBuiltIns() {
+	QuickTime::BuiltinHooks hooks;
+	hooks.context = this;
+
+	// Only the decompressors have a hook; the rows of the other kinds stay unregistered
+	const QuickTime::BuiltinKind decompressors[] = {
+		QuickTime::kBuiltinRle, QuickTime::kBuiltinSmc, QuickTime::kBuiltinRaw, QuickTime::kBuiltinCinepak, QuickTime::kBuiltinRpza
+	};
+	for (uint i = 0; i < ARRAYSIZE(decompressors); i++)
+		hooks.hooks[decompressors[i]] = registerCodec;
+
+	QuickTime::registerBuiltinComponents(*_components, version(), hooks);
+}
+
+QuickTime::Movie *LegacyRuntime::openMovie(Common::SeekableReadStream *stream, DisposeAfterUse::Flag dispose) {
+	if (!stream) {
+		setError(kInvalidMovie);
+		return nullptr;
+	}
+
+	Common::SharedPtr<QuickTime::MovieInfo> info(new QuickTime::MovieInfo());
+	if (stream->size() < 8 || !QuickTime::parse(stream, version(), *info)) {
+		setError(stream->size() < 8 ? kInvalidMovie : kNoMovieInDataFork);
+		if (dispose == DisposeAfterUse::YES)
+			delete stream;
+		return nullptr;
+	}
+
+	QuickTime::SelectionHints hints;
+	hints.displayBits = options().display.depth;
+	QuickTime::TrackSelection selection;
+	QuickTime::selectTracks(*info, version(), hints, selection);
+
+	// From here the movie owns the stream; deleting it on a failure disposes of the stream as the
+	// flag says
+	LegacyMovie *movie = new LegacyMovie(*this, stream, dispose, info);
+	uint built = 0;
+
+	for (uint k = 0; k < ARRAYSIZE(kBuildOrder); k++) {
+		Common::Array<uint> chosen;
+		switch (kBuildOrder[k]) {
+		case QuickTime::kMediaVideo:
+			if (selection.video >= 0)
+				chosen.push_back(selection.video);
+			break;
+		case QuickTime::kMediaSound:
+			chosen = selection.sound;
+			break;
+		case QuickTime::kMediaText:
+			if (selection.text >= 0)
+				chosen.push_back(selection.text);
+			break;
+		case QuickTime::kMediaMpeg:
+			if (selection.mpeg >= 0)
+				chosen.push_back(selection.mpeg);
+			break;
+		case QuickTime::kMediaMusic:
+			if (selection.music >= 0)
+				chosen.push_back(selection.music);
+			break;
+		default:
+			if (selection.sprite >= 0)
+				chosen.push_back(selection.sprite);
+			break;
+		}
+
+		for (uint c = 0; c < chosen.size(); c++) {
+			const QuickTime::TrackInfo &trackInfo = info->tracks[chosen[c]];
+			PlayerKind kind = playerKindOf(trackInfo.media.kind, version());
+			MediaPlayer *player = kind == kPlayerKindCount ? nullptr : createMediaPlayer(kind, *movie, *info, trackInfo);
+			if (!player)
+				continue;
+
+			// A sound track starts enabled whatever its header says; 1.1 knows no disabled track
+			const bool enabled = kind == kPlayerSound || version() < QuickTime::kVersion2_01 || trackInfo.enabled();
+			LegacyTrack *track = new LegacyTrack(*movie, player, trackInfo.id, enabled, trackInfo.layer, trackInfo.matrix);
+			track->setSize(trackInfo.width, trackInfo.height);
+			if (kind == kPlayerVideo)
+				track->setVideo(static_cast<VideoMedia *>(player));
+			else if (kind == kPlayerSound)
+				track->setSound(static_cast<SoundMedia *>(player));
+
+			movie->addTrack(track);
+			built++;
+		}
+	}
+
+	if (built == 0) {
+		// A movie whose tracks all keep their data in other files is told apart from one with no
+		// track that can be played
+		QuickTime::SelectionHints external = hints;
+		external.allowExternalData = true;
+		QuickTime::TrackSelection all;
+		QuickTime::selectTracks(*info, version(), external, all);
+
+		setError(hasTracks(all) && !hasTracks(selection) ? kInvalidDataRef : kInvalidMovie);
+		delete movie;
+		return nullptr;
+	}
+
+	movie->finishAssembly(info->currentTime);
+	_movies.push_back(movie);
+	return movie;
+}
+
+void LegacyRuntime::closeMovie(QuickTime::Movie *movie) {
+	for (uint i = 0; i < _movies.size(); i++) {
+		if (_movies[i] == movie) {
+			_scheduler.remove(_movies[i]);
+			delete _movies[i];
+			_movies.remove_at(i);
+			return;
+		}
+	}
+	warning("QuickTime: closeMovie of a movie this runtime does not hold");
+}
+
+void LegacyRuntime::task() {
+	_scheduler.task();
+}
+
+int32 LegacyRuntime::getMoviesError() {
+	int32 error = _error;
+	_error = 0;
+	return error;
+}
+
+int32 LegacyRuntime::getMoviesStickyError() {
+	return _stickyError;
+}
+
+void LegacyRuntime::clearMoviesStickyError() {
+	_stickyError = 0;
+}
+
+void LegacyRuntime::setError(int32 error) {
+	_error = error;
+	if (error != 0 && _stickyError == 0)
+		_stickyError = error;
+}
+
+QuickTime::Runtime *createRuntime(QuickTime::Version version, const QuickTime::Options &options) {
+	return new LegacyRuntime(version, options);
+}
+
+} // End of namespace QuickTimeLegacy

@@ -23,6 +23,8 @@
 
 #include "common/textconsole.h"
 
+#include "video/quicktime/legacy/runtime.h"
+
 namespace QuickTime {
 
 IniValues::IniValues() : videoOptimize(false), soundForceMono(false), soundDisableAutoRateAdjust(false), soundRateAlgorithm(0),
@@ -30,6 +32,9 @@ IniValues::IniValues() : videoOptimize(false), soundForceMono(false), soundDisab
 }
 
 Runtime *Runtime::create(Version version, const Options &options) {
+	if (version == kVersion1_1 || version == kVersion2_01 || version == kVersion2_12)
+		return QuickTimeLegacy::createRuntime(version, options);
+
 	warning("QuickTime: no runtime for version %d yet", (int)version);
 	return nullptr;
 }

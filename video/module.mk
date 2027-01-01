@@ -40,9 +40,14 @@ MODULE_OBJS += \
 	quicktime/display.o \
 	quicktime/legacy/fixmath.o \
 	quicktime/legacy/geometry.o \
+	quicktime/legacy/media.o \
+	quicktime/legacy/movie.o \
 	quicktime/legacy/output.o \
+	quicktime/legacy/runtime.o \
+	quicktime/legacy/scheduler.o \
 	quicktime/legacy/timebase.o \
 	quicktime/legacy/timeline.o \
+	quicktime/legacy/track.o \
 	quicktime/resources.o \
 	quicktime/runtime.o \
 
