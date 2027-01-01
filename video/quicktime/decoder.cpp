@@ -28,13 +28,14 @@ namespace QuickTime {
 
 static const Fixed kRateForward = 0x00010000;
 static const uint kMaxFrames = 1 << 22; // a movie that never stops reporting frames is damaged
+static const uint32 kTaskInterval = 20; // milliseconds between the tasks of a movie that runs
 
 /**
  * The picture of the movie as a list of frames: the times at which it changes.
  */
 class Decoder::VideoTrackHandler : public Video::VideoDecoder::VideoTrack {
 public:
-	VideoTrackHandler(Movie *movie, const DisplayModel &display);
+	VideoTrackHandler(Decoder *decoder, Movie *movie, const DisplayModel &display);
 
 	// The next frame to decode is the one on screen at the time.
 	void seekToTime(TimeValue time);
@@ -66,8 +67,11 @@ private:
 	int frameIndexAt(TimeValue time) const;
 	TimeValue frameEnd(int frame) const;
 	uint32 toMilliseconds(TimeValue time) const { return (uint32)((int64)time * 1000 / _timeScale); }
+	bool runs() const { return _following && !_reversed; }
+	const Graphics::Surface *show(int frame);
 	void updatePalette();
 
+	Decoder *_decoder;
 	Movie *_movie;
 	TimeScale _timeScale;
 	Graphics::PixelFormat _format;
@@ -82,24 +86,35 @@ private:
 	byte _palette[256 * 3];
 };
 
-Decoder::VideoTrackHandler::VideoTrackHandler(Movie *movie, const DisplayModel &display) : _movie(movie), _timeScale(movie->timeScale()),
-		_indexed(display.depth <= 8), _shownFrame(-1), _nextFrame(0), _reversed(false), _following(false), _paletteStale(true), _dirtyPalette(false) {
+Decoder::VideoTrackHandler::VideoTrackHandler(Decoder *decoder, Movie *movie, const DisplayModel &display) : _decoder(decoder), _movie(movie),
+		_timeScale(movie->timeScale()), _indexed(display.depth <= 8), _shownFrame(-1), _nextFrame(0), _reversed(false), _following(false), _paletteStale(true),
+		_dirtyPalette(false) {
 	_format = _indexed ? Graphics::PixelFormat::createFormatCLUT8() : display.format;
 	memset(_palette, 0, sizeof(_palette));
 	collectFrameTimes();
 }
 
 void Decoder::VideoTrackHandler::collectFrameTimes() {
-	// The edge flag lets the search return a frame at time 0, the rest of the frames come strictly after the last one
-	uint32 flags = kNextTimeMediaSample | kNextTimeIgnoreActiveSegment | kNextTimeEdgeOK;
+	// The edge flag lets the search return a frame at time 0, the rest of the frames come strictly after the last one. The search stays
+	// inside the active segment, which is the whole movie as it is loaded: a frame that starts after the end of a trimmed movie is
+	// never on screen
+	uint32 flags = kNextTimeMediaSample | kNextTimeEdgeOK;
 	TimeValue time = 0;
 
 	while (_frameTimes.size() < kMaxFrames) {
-		TimeValue duration = 0;
-		TimeValue next = _movie->nextInterestingTime(flags, time, kRateForward, &duration);
-
-		if (next < 0 || (!_frameTimes.empty() && next <= time))
+		TimeValue length = 0;
+		TimeValue next = _movie->nextInterestingTime(flags, time, kRateForward, &length);
+		if (next < 0)
 			break;
+
+		// The start of a sample is rounded to the time scale of the movie, so a search can answer with the time that it was given
+		// when the next sample starts between two units: it goes on from the next unit
+		if (!_frameTimes.empty() && next <= time) {
+			if (++time >= _movie->duration())
+				break;
+
+			continue;
+		}
 
 		_frameTimes.push_back(next);
 		time = next;
@@ -156,42 +171,67 @@ bool Decoder::VideoTrackHandler::setReverse(bool reverse) {
 }
 
 bool Decoder::VideoTrackHandler::endOfTrack() const {
-	return _reversed ? _nextFrame < 0 : _nextFrame >= (int)_frameTimes.size();
+	if (_reversed)
+		return _nextFrame < 0;
+
+	if (_nextFrame < (int)_frameTimes.size())
+		return false;
+
+	// A movie that runs goes on asking for tasks until it is over, for its sound
+	return !(_following && !_movie->isDone());
 }
 
 uint32 Decoder::VideoTrackHandler::getNextFrameStartTime() const {
 	if (endOfTrack())
 		return 0;
 
+	if (runs()) {
+		// The movie wants a task every so often, and its next frame is due when its own time gets there, which can be a little
+		// before or after the time of the decoder
+		uint32 due = _decoder->_taskDue;
+
+		if (_nextFrame < (int)_frameTimes.size()) {
+			const int64 ahead = (int64)_frameTimes[_nextFrame] - _movie->getCurrentTime();
+			if (ahead <= 0)
+				return 0;
+
+			const Common::Rational rate = _decoder->getRate();
+			const uint32 wait = rate == 0 ? 0 : (uint32)(Common::Rational((int)(ahead * 1000 / _timeScale)) / rate).toInt();
+			due = MIN<uint32>(due, _decoder->getTime() + wait);
+		}
+
+		return due;
+	}
+
 	// Going backwards a frame is due when the time drops below the start of the one on screen, which is its own end
 	if (_reversed)
 		return toMilliseconds(frameEnd(_nextFrame));
 
-	// The first frame after the start or a seek is due at once
-	return _shownFrame < 0 ? 0 : toMilliseconds(_frameTimes[_nextFrame]);
+	// A movie with sound starts to run with the first frame that the host asks for, whenever that frame is
+	if (_shownFrame < 0 && _decoder->_hasSound)
+		return 0;
+
+	// After a seek the frame on screen at the new time has started already, and a movie whose first picture comes later has nothing
+	// to show before it
+	return toMilliseconds(_frameTimes[_nextFrame]);
 }
 
 const Graphics::Surface *Decoder::VideoTrackHandler::decodeNextFrame() {
-	if (endOfTrack())
+	if (_nextFrame < 0 || _nextFrame >= (int)_frameTimes.size())
 		return 0;
 
-	int frame = _nextFrame;
-
-	if (_following) {
-		int onScreen = frameIndexAt(_movie->getCurrentTime());
-
-		// A movie that has not reached the frame that is due shows the previous one again, and the frame stays due
-		if (onScreen < _nextFrame) {
-			const Graphics::Surface *surface = _movie->render();
-			updatePalette();
-			return surface;
-		}
-
-		frame = onScreen;
-	} else {
-		_movie->setCurrentTime(_frameTimes[frame]);
+	if (!runs()) {
+		_movie->setCurrentTime(_frameTimes[_nextFrame]);
+		return show(_nextFrame);
 	}
 
+	// The picture is the one that the movie shows at its own time; a movie that has not reached the frame that is next has no new
+	// picture, and the last one stays
+	const TimeValue now = _movie->getCurrentTime();
+	return _frameTimes[_nextFrame] > now ? 0 : show(frameIndexAt(now));
+}
+
+const Graphics::Surface *Decoder::VideoTrackHandler::show(int frame) {
 	const Graphics::Surface *surface = _movie->render();
 	updatePalette();
 
@@ -238,6 +278,10 @@ public:
 	bool rewind() override { return true; }
 	Audio::Timestamp getDuration() const override { return Audio::Timestamp(0, _movie->duration(), _movie->timeScale()); }
 
+	// A stream that has nothing to give for a moment is not over (a movie fills it as it runs), and the stream of some movies never
+	// says that it is: the sound is over when the stream says so or the movie is
+	bool endOfTrack() const override { return !_decoder->isPlaying() || _stream->endOfStream() || _movie->isDone(); }
+
 protected:
 	Audio::AudioStream *getAudioStream() const override { return _stream; }
 
@@ -253,7 +297,8 @@ private:
 	Audio::AudioStream *_stream;
 };
 
-Decoder::Decoder(Runtime *runtime) : _runtime(runtime), _movie(0), _stream(0), _video(0), _hasSound(false), _running(false), _stopped(false), _runningRate(0) {
+Decoder::Decoder(Runtime *runtime) : _runtime(runtime), _movie(0), _stream(0), _video(0), _hasSound(false), _running(false), _stopped(false), _runningRate(0),
+		_taskDue(0) {
 }
 
 Decoder::~Decoder() {
@@ -279,7 +324,7 @@ bool Decoder::loadStream(Common::SeekableReadStream *stream) {
 	}
 
 	if (_movie->timeScale() > 0) {
-		VideoTrackHandler *video = new VideoTrackHandler(_movie, _runtime->options().display);
+		VideoTrackHandler *video = new VideoTrackHandler(this, _movie, _runtime->options().display);
 
 		if (video->getFrameCount() != 0 && !_movie->box().isEmpty()) {
 			_video = video;
@@ -311,6 +356,7 @@ void Decoder::close() {
 	_hasSound = false;
 	_running = false;
 	_stopped = false;
+	_taskDue = 0;
 
 	if (_movie) {
 		_runtime->closeMovie(_movie);
@@ -325,14 +371,17 @@ bool Decoder::rewind() {
 	if (_movie)
 		_movie->setCurrentTime(0);
 
+	_taskDue = 0;
 	return VideoDecoder::rewind();
 }
 
 void Decoder::readNextPacket() {
 	syncMovie();
 
-	if (_running)
+	if (_running) {
 		_runtime->task();
+		_taskDue = getTime() + kTaskInterval;
+	}
 }
 
 void Decoder::syncMovie() {
@@ -378,6 +427,7 @@ bool Decoder::seekIntern(const Audio::Timestamp &time) {
 	if (_video)
 		_video->seekToTime(movieTime);
 
+	_taskDue = 0;
 	return true;
 }
 
