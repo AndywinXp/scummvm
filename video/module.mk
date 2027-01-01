@@ -19,6 +19,14 @@ MODULE_OBJS := \
 	subtitles.o \
 	video_decoder.o
 
+# The QuickTime runtime
+MODULE_OBJS += \
+	quicktime/display.o \
+	quicktime/runtime.o \
+
+# The code of the QuickTime VR views and warps does arithmetic that has to give the same last bit on every compiler: no fused multiply and add
+$(MODULE)/quicktime/vr/%.o: CXXFLAGS += -ffp-contract=off
+
 ifdef USE_BINK
 MODULE_OBJS += \
 	bink_decoder.o \

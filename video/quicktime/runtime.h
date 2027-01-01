@@ -1,0 +1,199 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef VIDEO_QUICKTIME_RUNTIME_H
+#define VIDEO_QUICKTIME_RUNTIME_H
+
+#include "common/array.h"
+#include "common/events.h"
+#include "common/rational.h"
+#include "common/rect.h"
+#include "common/stream.h"
+#include "common/str.h"
+#include "graphics/surface.h"
+
+#include "video/quicktime/component.h"
+#include "video/quicktime/display.h"
+#include "video/quicktime/types.h"
+
+namespace Audio {
+class AudioStream;
+}
+
+namespace QuickTime {
+
+class Runtime;
+class Movie;
+class ResourcePack;
+
+/** Source of time. The default is the system clock; a test injects a manual one and the movie task becomes deterministic. */
+class Clock {
+public:
+	virtual ~Clock() {}
+	virtual uint32 millis() = 0;
+};
+
+/** A data reference of a movie that does not hold its samples (file name, alias, URL). */
+struct DataRef {
+	OSType type;
+	Common::String path;
+	DataRef() : type(0) {}
+};
+
+/** Lets the host map references to its own archives. Without one, only self contained movies open. */
+class DataRefResolver {
+public:
+	virtual ~DataRefResolver() {}
+	virtual Common::SeekableReadStream *open(const DataRef &ref) = 0; // the caller takes ownership
+};
+
+/** The keys that the original configuration file carried, as typed values with the defaults of the original. */
+struct IniValues {
+	bool videoOptimize;
+	bool soundForceMono;
+	bool soundDisableAutoRateAdjust;
+	uint8 soundRateAlgorithm;
+	uint8 vrResolution;
+	uint32 vrMaxCacheRows;
+	bool mpegSearchForHeaders;
+	IniValues();
+};
+
+struct Options {
+	DisplayModel display;
+	Clock *timeSource;           // 0: system clock
+	DataRefResolver *dataRefs;   // 0: none
+	bool dropLateFrames;         // false: ideal CPU, a decoded frame is never late (the default)
+	uint16 taskBudgetMs;         // 0: the release's own value
+	ResourcePack *resources;     // graphics of the controller bar; 0: a plain bar
+	IniValues ini;
+	Options() : timeSource(0), dataRefs(0), dropLateFrames(false), taskBudgetMs(0), resources(0) {}
+};
+
+/** A track of a movie, as much as a host needs. */
+class Track {
+public:
+	virtual ~Track() {}
+	virtual OSType mediaType() const = 0; // 'vide', 'soun', 'text', 'sprt', 'twen', 'tmcd', ...
+	virtual bool enabled() const = 0;
+	virtual void setEnabled(bool enabled) = 0;
+	virtual int16 layer() const = 0;
+	virtual void setLayer(int16 layer) = 0;
+	virtual const Matrix &matrix() const = 0;
+	virtual void setMatrix(const Matrix &matrix) = 0;
+	virtual int16 volume() const = 0;  // 8.8
+	virtual void setVolume(int16 volume) = 0;
+};
+
+enum InterestingFlags {
+	kNextTimeMediaSample = 1 << 0,
+	kNextTimeMediaEdit = 1 << 1,
+	kNextTimeTrackEdit = 1 << 2,
+	kNextTimeSyncSample = 1 << 3,
+	kNextTimeStep = 1 << 4,
+	kNextTimeEdgeOK = 1 << 14,
+	kNextTimeIgnoreActiveSegment = 1 << 15
+};
+
+/**
+ * The playback controls that the original offered, over both macro engines. One Movie per opened movie.
+ * Every time is in the time scale of the movie; rates are 16.16.
+ */
+class Movie {
+public:
+	virtual ~Movie() {}
+
+	// geometry and composition
+	virtual Common::Rect box() const = 0;
+	virtual void setBox(const Common::Rect &box) = 0;
+	virtual void setMatrix(const Matrix &matrix) = 0;
+
+	// time
+	virtual TimeScale timeScale() const = 0;
+	virtual TimeValue duration() const = 0;
+	virtual TimeValue getCurrentTime() const = 0;
+	virtual void setCurrentTime(TimeValue time) = 0;
+	virtual Fixed rate() const = 0;
+	virtual void setRate(Fixed rate) = 0; // negative rates play backwards
+	virtual void start() = 0;             // rate = preferred rate
+	virtual void stop() = 0;
+	virtual bool isDone() const = 0;
+	virtual void setLoop(LoopMode mode) = 0;
+	virtual void setActiveSegment(TimeValue start, TimeValue duration) = 0;
+	virtual void preroll(TimeValue time, Fixed rate) = 0;
+	virtual void step(int32 frames) = 0;
+	virtual TimeValue nextInterestingTime(uint32 flags, TimeValue from, Fixed rate, TimeValue *duration) const = 0;
+	virtual void setPlayHints(uint32 flags, uint32 mask) = 0;
+
+	// sound
+	virtual int16 volume() const = 0; // 8.8
+	virtual void setVolume(int16 volume) = 0;
+	virtual Audio::AudioStream *audioStream() = 0; // PCM at the rate of the source, pulled by the mixer; the movie owns it
+
+	// tracks
+	virtual uint trackCount() const = 0;
+	virtual Track *track(uint index) = 0;
+
+	// output
+	virtual bool needsRender() const = 0;
+	virtual const Graphics::Surface *render() = 0;   // composed frame at the current time, in the display model
+	virtual bool paletteChanged() const = 0;
+	virtual const byte *palette() const = 0;         // 8-bit models
+
+	// movie controller: the logic and the look of the original (the graphics come from the resource pack)
+	virtual void setControllerVisible(bool visible) = 0;
+	virtual bool controllerVisible() const = 0;
+	virtual Common::Rect controllerRect() const = 0;
+	virtual bool handleEvent(const Common::Event &event) = 0; // mouse and keys for the controller; true if it used the event
+};
+
+/**
+ * The single object a host creates. The version decides which macro engine runs (QuickTimeLegacy for 1.1 to 2.12,
+ * QuickTimeModern for 3.0 and later) and how the releases differ.
+ */
+class Runtime {
+public:
+	static Runtime *create(Version version, const Options &options);
+	virtual ~Runtime() {}
+
+	Version version() const { return _version; }
+	const Options &options() const { return _options; }
+
+	/** Registration of components that a game reimplemented (a codec, a data handler, a controller...). */
+	virtual ComponentManager &components() = 0;
+
+	/** The stream stays owned by the caller unless the flag says otherwise. */
+	virtual Movie *openMovie(Common::SeekableReadStream *stream, DisposeAfterUse::Flag dispose) = 0;
+	virtual void closeMovie(Movie *movie) = 0;
+
+	/** MoviesTask: advances every playing movie to the clock's time, within the task budget. */
+	virtual void task() = 0;
+
+protected:
+	Runtime(Version version, const Options &options) : _version(version), _options(options) {}
+
+	Version _version;
+	Options _options;
+};
+
+} // End of namespace QuickTime
+
+#endif

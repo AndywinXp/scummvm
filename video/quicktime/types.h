@@ -1,0 +1,72 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef VIDEO_QUICKTIME_TYPES_H
+#define VIDEO_QUICKTIME_TYPES_H
+
+#include "common/scummsys.h"
+
+namespace QuickTime {
+
+/**
+ * The release of QuickTime that the runtime reproduces.
+ * Numeric and ordered, so a check is a comparison; the macro engine is chosen from it once.
+ * The value is major * 100 + minor * 10 + patch: 2.01 is 2.0.1, 2.12 is 2.1.2, 4.12 is 4.1.2, 5.02 is 5.0.2.
+ */
+enum Version {
+	kVersion1_1 = 110,  // 16-bit
+	kVersion2_01 = 201, // 16-bit
+	kVersion2_12 = 212, // 32-bit
+	kVersion3_0 = 300,
+	kVersion4_12 = 412, // QuickTime 4.1.2
+	kVersion5_02 = 502  // QuickTime 5.0.2: QuickTime 4.1.2 plus SVQ3, MPEG and cubic VR
+};
+
+inline bool isLegacy(Version version) { return version < kVersion3_0; }
+
+typedef int32 Fixed;     // 16.16
+typedef int32 TimeValue; // in time scale units
+typedef int32 TimeScale;
+typedef uint32 OSType;   // four character code, MKTAG order
+typedef int32 ComponentResult;
+
+/** Values of the original headers (Errors.h of the SDK); callers compare against them, so they are part of the contract. */
+enum {
+	kNoErr = 0,
+	kBadComponentType = -2005,
+	kBadComponentInstance = (int32)0x80008001,
+	kBadComponentSelector = (int32)0x80008002
+};
+
+enum LoopMode {
+	kLoopNone,
+	kLoopNormal,
+	kLoopPalindrome
+};
+
+/** 3x3 matrix as in the original: a b u / c d v / tx ty w, 16.16 except the last column (2.30). */
+struct Matrix {
+	Fixed m[3][3];
+};
+
+} // End of namespace QuickTime
+
+#endif

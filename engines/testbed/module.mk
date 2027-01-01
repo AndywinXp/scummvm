@@ -12,6 +12,7 @@ MODULE_OBJS := \
 	misc.o \
 	networking.o \
 	printing.o \
+	quicktime.o \
 	savegame.o \
 	sound.o \
 	testbed.o \

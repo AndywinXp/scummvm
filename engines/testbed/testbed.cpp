@@ -44,6 +44,7 @@
 #include "testbed/savegame.h"
 #include "testbed/sound.h"
 #include "testbed/testbed.h"
+#include "testbed/quicktime.h"
 #include "testbed/video.h"
 #ifdef USE_CLOUD
 #include "testbed/cloud.h"
@@ -198,6 +199,9 @@ void TestbedEngine::pushTestsuites(Common::Array<Testsuite *> &testsuiteList) {
 #endif
 	// Video decoder
 	ts = new VideoDecoderTestSuite();
+	testsuiteList.push_back(ts);
+	// QuickTime
+	ts = new QuickTimeTestSuite();
 	testsuiteList.push_back(ts);
 #if defined USE_TINYGL && defined USE_OPENGL_GAME
 	// TinyGL
