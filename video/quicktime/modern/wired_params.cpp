@@ -454,8 +454,9 @@ ComponentResult WiredParameterReader::variableText(WiredAtom variableAtom, Commo
 	return QuickTime::kNoErr;
 }
 
-// The text of a parameter that is not given by an expression: the text of a variable, or the data
-ComponentResult WiredParameterReader::plainText(const Parameter &parameter, bool pascal, Common::String &text) {
+// The text of a parameter that is not given by an expression and is a string with its length: the
+// text of a variable, or the data
+ComponentResult WiredParameterReader::plainText(const Parameter &parameter, Common::String &text) {
 	const AtomContainer *container = _actions.container;
 	WiredAtom variable = container ? container->findChild(parameter.atom, kVariableAtom, 1) : 0;
 	if (variable)
@@ -467,24 +468,14 @@ ComponentResult WiredParameterReader::plainText(const Parameter &parameter, bool
 			return kUnimplemented;
 	}
 
-	if (pascal) {
-		byte buffer[256];
-		buffer[0] = 0;
-		uint32 held = 0;
-		ComponentResult result = copyAtomData(container, parameter.atom, true, 256, buffer, &held);
-		if (result != QuickTime::kNoErr)
-			return result;
-
-		text = Common::String((const char *)buffer + 1, MIN<uint32>(buffer[0], held ? held - 1 : 0));
-		return QuickTime::kNoErr;
-	}
-
-	Common::Array<byte> bytes;
-	ComponentResult result = copyAtomDataToArray(container, parameter.atom, bytes);
+	byte buffer[256];
+	buffer[0] = 0;
+	uint32 held = 0;
+	ComponentResult result = copyAtomData(container, parameter.atom, true, 256, buffer, &held);
 	if (result != QuickTime::kNoErr)
 		return result;
 
-	text = stringOfBytes(bytes);
+	text = Common::String((const char *)buffer + 1, MIN<uint32>(buffer[0], held ? held - 1 : 0));
 	return QuickTime::kNoErr;
 }
 
@@ -512,7 +503,7 @@ ComponentResult WiredParameterReader::readPascalString(uint index, byte *value25
 	} else {
 		// A parameter that holds a variable gives its text, any other one the string that its data is
 		value256[0] = 0;
-		result = plainText(parameter, true, text);
+		result = plainText(parameter, text);
 		if (result != QuickTime::kNoErr)
 			return result;
 	}
@@ -521,7 +512,9 @@ ComponentResult WiredParameterReader::readPascalString(uint index, byte *value25
 	return QuickTime::kNoErr;
 }
 
-ComponentResult WiredParameterReader::readCString(uint index, Common::String &value) {
+ComponentResult WiredParameterReader::readCStringBytes(uint index, Common::Array<byte> &handle) {
+	handle.clear();
+
 	Parameter parameter;
 	ComponentResult result = prepare(index, 0, kTypeCString, parameter);
 	if (result != QuickTime::kNoErr)
@@ -531,22 +524,53 @@ ComponentResult WiredParameterReader::readCString(uint index, Common::String &va
 	if (version < QuickTime::kVersion4_12)
 		return kParamErr;
 
-	if (parameter.hasNumber) {
-		value = wiredFormatFloat(parameter.number, version);
-		return QuickTime::kNoErr;
-	}
-
-	if (parameter.hasText) {
-		value = parameter.text;
-		return QuickTime::kNoErr;
-	}
-
 	Common::String text;
-	result = plainText(parameter, false, text);
+	bool isText = true;
+	if (parameter.hasNumber) {
+		text = wiredFormatFloat(parameter.number, version);
+	} else if (parameter.hasText) {
+		text = parameter.text;
+	} else {
+		const AtomContainer *container = _actions.container;
+		WiredAtom variable = container ? container->findChild(parameter.atom, kVariableAtom, 1) : 0;
+		if (variable) {
+			result = variableText(variable, text);
+			if (result != QuickTime::kNoErr)
+				return result;
+		} else {
+			// The variable of a Flash track needs the Flash handler of the original, which this engine does not have
+			if (version >= QuickTime::kVersion5_02 && container && container->findChild(parameter.atom, kFlashVariableAtom, 1))
+				return kUnimplemented;
+
+			// The data as it is; QuickTime 5 makes sure that the string ends with 0
+			result = copyAtomDataToArray(container, parameter.atom, handle);
+			if (result != QuickTime::kNoErr)
+				return result;
+
+			if (version >= QuickTime::kVersion5_02 && (handle.empty() || handle.back() != 0))
+				handle.push_back(0);
+
+			isText = false;
+		}
+	}
+
+	if (isText) {
+		for (uint i = 0; i < text.size(); i++)
+			handle.push_back((byte)text[i]);
+
+		handle.push_back(0);
+	}
+
+	return QuickTime::kNoErr;
+}
+
+ComponentResult WiredParameterReader::readCString(uint index, Common::String &value) {
+	Common::Array<byte> handle;
+	ComponentResult result = readCStringBytes(index, handle);
 	if (result != QuickTime::kNoErr)
 		return result;
 
-	value = text;
+	value = stringOfBytes(handle);
 	return QuickTime::kNoErr;
 }
 

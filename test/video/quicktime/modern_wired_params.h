@@ -830,6 +830,53 @@ public:
 		}
 	}
 
+	// The bytes of a string as the original keeps them: QuickTime 4.1.2 as they are, QuickTime 5 with a 0 at the end
+	void test_the_bytes_of_a_string_end_with_0_in_quicktime_5_only() {
+		for (uint i = 1; i < kVersions; i++) {
+			Movie m(version(i));
+			Actions a;
+			Atom action = a.action(1);
+			a.parameter(action, QuickTimeModernWiredTest::bytesOf("abcd"));
+			Bytes terminated = QuickTimeModernWiredTest::bytesOf("abcd");
+			terminated.push_back(0);
+			a.parameter(action, terminated);
+			a.parameter(action, Bytes());
+			QuickTimeModern::WiredContext c = m.context();
+			QuickTimeModern::WiredParameterReader reader(c, m.list(a), action);
+
+			Bytes bytes;
+			const bool five = version(i) >= QuickTime::kVersion5_02;
+			TS_ASSERT_EQUALS(reader.readCStringBytes(1, bytes), kOk);
+			TS_ASSERT_EQUALS(bytes.size(), five ? 5u : 4u);
+			TS_ASSERT_EQUALS(reader.readCStringBytes(2, bytes), kOk);
+			TS_ASSERT_EQUALS(bytes.size(), 5u);
+			TS_ASSERT_EQUALS(bytes[4], 0);
+			TS_ASSERT_EQUALS(reader.readCStringBytes(3, bytes), kOk);
+			TS_ASSERT_EQUALS(bytes.size(), five ? 1u : 0u);
+		}
+	}
+
+	void test_the_bytes_of_a_number_that_an_expression_gives_end_with_0() {
+		for (uint i = 1; i < kVersions; i++) {
+			Movie m(version(i));
+			if (!m.resolvesMovies()) {
+				TS_WARN("the movies are not resolved: the expressions of QuickTime 4 and 5 are not tried");
+				continue;
+			}
+
+			Actions a;
+			Atom action = a.action(1);
+			a.parameterExpression(action, 42.0f);
+			QuickTimeModern::WiredContext c = m.context();
+			QuickTimeModern::WiredParameterReader reader(c, m.list(a), action);
+
+			Bytes bytes;
+			TS_ASSERT_EQUALS(reader.readCStringBytes(1, bytes), kOk);
+			TS_ASSERT_EQUALS(bytes.size(), 3u);
+			TS_ASSERT(bytes.size() == 3 && bytes[0] == '4' && bytes[1] == '2' && bytes[2] == 0);
+		}
+	}
+
 	void test_quicktime_3_reads_no_string_that_ends_with_0() {
 		Movie m(QuickTime::kVersion3_0);
 		Actions a;

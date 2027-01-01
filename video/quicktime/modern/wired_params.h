@@ -79,6 +79,13 @@ public:
 	QuickTime::ComponentResult readRegion(uint index, QuickTime::Region &value);
 	QuickTime::ComponentResult readBytes(uint index, Common::Array<byte> &value);
 
+	/**
+	 * The bytes that the original makes of a string parameter: the data of the atom, or the text of
+	 * what the parameter holds, with 0 at its end. The data of QuickTime 4.1.2 is not given a 0 that it
+	 * lacks.
+	 */
+	QuickTime::ComponentResult readCStringBytes(uint index, Common::Array<byte> &handle);
+
 	/** A matrix (the rules may be null); an expression cannot give one. */
 	QuickTime::ComponentResult readMatrix(uint index, QuickTime::Matrix &value, const WiredMatrixRules *rules);
 
@@ -109,7 +116,7 @@ private:
 	QuickTime::ComponentResult prepare(uint index, int32 flagsMask, int valueType, Parameter &parameter);
 	QuickTime::ComponentResult readInteger32(uint index, int valueType, int32 &value, const WiredNumberRules *rules);
 	QuickTime::ComponentResult variableText(WiredAtom variableAtom, Common::String &text);
-	QuickTime::ComponentResult plainText(const Parameter &parameter, bool pascal, Common::String &text);
+	QuickTime::ComponentResult plainText(const Parameter &parameter, Common::String &text);
 };
 
 } // End of namespace QuickTimeModern

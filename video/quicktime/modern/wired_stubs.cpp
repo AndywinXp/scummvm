@@ -97,12 +97,6 @@ void createWiredSystemActions(WiredEngine &engine) {
 // Parameters, expressions and the operands of the general, date and movie groups
 // ---------------------------------------------------------------------------------------------
 
-void createWiredDateOperands(WiredEngine &engine) {
-}
-
-void createWiredMovieOperands(WiredEngine &engine) {
-}
-
 
 // ---------------------------------------------------------------------------------------------
 // Track actions and track operands

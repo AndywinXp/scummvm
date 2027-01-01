@@ -27,10 +27,14 @@
 
 #include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/common/matrix.h"
+#include "video/quicktime/component.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/movie.h"
+#include "video/quicktime/modern/runtime.h"
 #include "video/quicktime/modern/track.h"
 #include "video/quicktime/modern/wired_expression.h"
+#include "video/quicktime/modern/wired_numbers.h"
+#include "video/quicktime/modern/wired_operands.h"
 #include "video/quicktime/modern/wired_params.h"
 
 namespace QuickTimeModern {
@@ -46,11 +50,40 @@ const QuickTime::OSType kTagExpression = MKTAG('e', 'x', 'p', 'r');
 enum Operand {
 	kOperandExpression = 1,
 	kOperandConstant = 2,
+	kOperandConnectionSpeed = 6,
+	kOperandRegistered = 19,
+	kOperandPlatform = 20,
+	kOperandQuickTimeVersion = 21,
+	kOperandComponentVersion = 22,
+	kOperandHandlerRefCon = 23,
+	kOperandTicks = 24,
+	kOperandMaxLoadedTime = 25,
+	kOperandEventParameter = 26,
+	kOperandFreeMemory = 27,
+	kOperandNetworkStatus = 28,
+	kOperandVersionRegistered = 29,
+	kOperandSystemVersion = 30,
 	kOperandMouseHorizontal = 5120,
 	kOperandMouseVertical = 5121,
 	kOperandKeyIsDown = 5122,
-	kOperandRandom = 5123
+	kOperandRandom = 5123,
+	kOperandCanHaveFocus = 5124,
+	kOperandHasFocus = 5125
 };
+
+// The host cannot be asked for what the original asks the system, so the operands that depend on it answer
+// what a plain installation answers
+const float kConnectionSpeed412 = 2800.0f;     // the speed that the registry of the original holds before anyone sets it
+const float kConnectionSpeed502 = 5600.0f;
+const float kPlatformWindows = 2.0f;
+const float kNetworkStatusNoComponent = -2.0f;  // the answer of the original when it has no network component
+const float kFreeMemory = 1073741824.0f;
+const int32 kSystemVersionWindowsNT51 = 0x20000 | (5 << 8) | 1;
+
+// The ticks of the original are sixtieths of a second
+uint32 ticksOf(uint32 millis) {
+	return 3u * (millis / 5u) / 10u;
+}
 
 // The modifiers of a key and the state of the button, as the operand asks for them
 enum Modifier {
@@ -122,7 +155,7 @@ uint16 currentModifiers() {
 // constant, the pointer, the keys and a random number
 class GeneralOperands : public WiredOperandProvider {
 public:
-	GeneralOperands() : _randomSeed(1) {}
+	explicit GeneralOperands(uint32 openedAtTicks) : _randomSeed(1), _openedAtTicks(openedAtTicks) {}
 
 	ComponentResult evaluate(WiredContext &context, int32 operand, const WiredActionList &actions, WiredAtom valueAtom, WiredValue &value) override {
 		switch (operand) {
@@ -130,6 +163,44 @@ public:
 			return evaluateExpression(context, actions, valueAtom, value);
 		case kOperandConstant:
 			return evaluateConstant(actions, valueAtom, value);
+		case kOperandConnectionSpeed:
+			value.number = wiredVersion(context) >= QuickTime::kVersion5_02 ? kConnectionSpeed502 : kConnectionSpeed412;
+			return QuickTime::kNoErr;
+		case kOperandRegistered:
+			// Nobody has registered this player
+			value.number = 0.0f;
+			return QuickTime::kNoErr;
+		case kOperandPlatform:
+			value.number = kPlatformWindows;
+			return QuickTime::kNoErr;
+		case kOperandQuickTimeVersion:
+			// 4.12 for QuickTime 4.1.2, 5.02 for QuickTime 5.0.2
+			value.number = (float)((double)(int)wiredVersion(context) * 0.01);
+			return QuickTime::kNoErr;
+		case kOperandComponentVersion:
+			return evaluateComponentVersion(context, actions, valueAtom, value);
+		case kOperandHandlerRefCon:
+			// The object that the actions run for
+			value.number = (float)(int32)context.eventTarget().objectId;
+			return QuickTime::kNoErr;
+		case kOperandTicks:
+			value.number = (float)((ticksOf(clockOfMovie(context.movie())) - _openedAtTicks) & 0xFFFFFFu);
+			return QuickTime::kNoErr;
+		case kOperandMaxLoadedTime:
+			return evaluateMaxLoadedTime(context, actions, valueAtom, value);
+		case kOperandEventParameter:
+			return evaluateEventParameter(context, actions, valueAtom, value);
+		case kOperandFreeMemory:
+			value.number = kFreeMemory;
+			return QuickTime::kNoErr;
+		case kOperandNetworkStatus:
+			value.number = kNetworkStatusNoComponent;
+			return QuickTime::kNoErr;
+		case kOperandVersionRegistered:
+			return evaluateVersionRegistered(context, actions, valueAtom, value);
+		case kOperandSystemVersion:
+			value.number = (float)kSystemVersionWindowsNT51;
+			return QuickTime::kNoErr;
 		case kOperandMouseHorizontal:
 		case kOperandMouseVertical:
 			return evaluateMouse(context, operand, actions, valueAtom, value);
@@ -137,13 +208,22 @@ public:
 			return evaluateKeyIsDown(context, actions, valueAtom, value);
 		case kOperandRandom:
 			return evaluateRandom(context, actions, valueAtom, value);
+		case kOperandCanHaveFocus:
+		case kOperandHasFocus:
+			return evaluateFocus(context, actions, valueAtom, value);
 		default:
 			return QuickTime::kNoErr;
 		}
 	}
 
+	static uint32 clockOfMovie(ModernMovie &movie) {
+		return movie.runtime().timeSource().millis();
+	}
+
 private:
 	uint32 _randomSeed;
+	uint32 _openedAtTicks;
+
 
 	ComponentResult evaluateExpression(WiredContext &context, const WiredActionList &actions, WiredAtom valueAtom, WiredValue &value) {
 		// The value of the expression inside the operand
@@ -255,15 +335,127 @@ private:
 		value.number = (float)((int32)minimum + (int32)(uint16)nextRandom() % modulus);
 		return QuickTime::kNoErr;
 	}
+
+	// The version of the component that the three four character codes of the operand name, 0 for none
+	ComponentResult evaluateComponentVersion(WiredContext &context, const WiredActionList &actions, WiredAtom valueAtom, WiredValue &value) {
+		WiredParameterReader reader(context, actions, valueAtom);
+		QuickTime::OSType codes[3] = {0, 0, 0};
+
+		for (uint i = 0; i < 3; i++) {
+			Common::Array<byte> text;
+			ComponentResult result = reader.readCStringBytes(i + 1, text);
+			if (result != QuickTime::kNoErr)
+				return result;
+
+			// A code is four characters and the 0 after them; the bytes are put together as the original does, with the sign of each
+			if (text.size() == 5) {
+				uint32 code = 0;
+				for (uint j = 0, shift = 24; j < 4; j++, shift -= 8)
+					code |= (uint32)(int32)(int8)text[j] << shift;
+
+				codes[i] = code;
+			}
+		}
+
+		uint32 version = 0;
+		QuickTime::ComponentManager &components = context.movie().runtime().components();
+		QuickTime::ComponentDescription wanted(codes[0], codes[1], codes[2], 0, 0x20000000);
+		QuickTime::ComponentID found = components.findNext(0, wanted);
+		if (found) {
+			QuickTime::ComponentDescription description;
+			QuickTime::ComponentInfo info;
+			if (components.describe(found, description, info))
+				version = info.version;
+		}
+
+		value.number = (float)(int32)version;
+		return QuickTime::kNoErr;
+	}
+
+	// The part of the movie that is loaded: all of it, as the data of the movie is at hand
+	ComponentResult evaluateMaxLoadedTime(WiredContext &context, const WiredActionList &actions, WiredAtom valueAtom, WiredValue &value) {
+		ModernMovie *target = wiredTargetMovie(context, actions, valueAtom);
+		value.number = (float)(int32)((uint32)target->duration() & 0xFFFFFFu);
+		return QuickTime::kNoErr;
+	}
+
+	// A number that the event that runs the actions carries: where it happened, and by the key the modifiers, the
+	// character and the code of the key
+	ComponentResult evaluateEventParameter(WiredContext &context, const WiredActionList &actions, WiredAtom valueAtom, WiredValue &value) {
+		WiredParameters parameters(context, actions, valueAtom);
+		int16 parameter = 0;
+
+		ComponentResult result = parameters.readShort(1, parameter);
+		if (result != QuickTime::kNoErr)
+			return result;
+
+		const WiredEvent *event = context.event();
+		if (!event)
+			return QuickTime::kNoErr;
+
+		// The place is in the picture; the actions see it in the coordinates of the movie
+		QuickTime::Matrix inverse;
+		QuickTime::matrixInverse(context.movie().matrix(), inverse);
+		QuickTime::Fixed point[2] = {(QuickTime::Fixed)((uint32)(int32)event->where.x << 16), (QuickTime::Fixed)((uint32)(int32)event->where.y << 16)};
+		QuickTime::transformPoints(inverse, point, 1);
+		const int16 horizontal = QuickTime::fixRound(point[0]);
+		const int16 vertical = QuickTime::fixRound(point[1]);
+
+		if (isPointEvent(*event)) {
+			if (parameter == 1)
+				value.number = (float)horizontal;
+			else if (parameter == 2)
+				value.number = (float)vertical;
+			else if (parameter == 3)
+				value.number = (float)(int32)event->param[1];
+		} else if (event->type == kWiredEventKey) {
+			if (parameter == 1)
+				value.number = (float)horizontal;
+			else if (parameter == 2)
+				value.number = (float)vertical;
+			else if (parameter == 3)
+				value.number = (float)(int32)event->param[1];
+			else if (parameter == 4)
+				value.number = (float)(int32)event->param[0];
+			else if (parameter == 5)
+				value.number = (float)(int32)event->param[2];
+		}
+
+		return QuickTime::kNoErr;
+	}
+
+	// Whether this release is registered, which nobody is
+	ComponentResult evaluateVersionRegistered(WiredContext &context, const WiredActionList &actions, WiredAtom valueAtom, WiredValue &value) {
+		WiredParameters parameters(context, actions, valueAtom);
+		int32 version = 0;
+
+		ComponentResult result = parameters.readLong(1, version);
+		if (result == QuickTime::kNoErr)
+			value.number = 0.0f;
+
+		return result;
+	}
+
+	// The tracks of this engine do not take the focus of the keys: a track that is not there is an error
+	ComponentResult evaluateFocus(WiredContext &context, const WiredActionList &actions, WiredAtom valueAtom, WiredValue &value) {
+		ModernTrack *track = context.resolveTrack(actions, valueAtom);
+		if (!track)
+			return kTrackNotInMovie;
+
+		value.number = 0.0f;
+		return QuickTime::kNoErr;
+	}
 };
 
 } // End of anonymous namespace
 
 void createWiredGeneralOperands(WiredEngine &engine) {
-	GeneralOperands *operands = new GeneralOperands();
+	GeneralOperands *operands = new GeneralOperands(ticksOf(GeneralOperands::clockOfMovie(engine.movie())));
 	engine.adoptOperandProvider(operands);
-	engine.registerOperands(kOperandExpression, kOperandConstant, operands);
-	engine.registerOperands(kOperandMouseHorizontal, kOperandRandom, operands);
+	engine.registerOperands(kOperandExpression, kOperandConnectionSpeed, operands);
+	engine.registerOperands(kOperandRegistered, kOperandSystemVersion, operands);
+	engine.registerOperands(kOperandMouseHorizontal, kOperandHasFocus, operands);
+	registerWiredTypedOperands(engine);
 }
 
 } // End of namespace QuickTimeModern
