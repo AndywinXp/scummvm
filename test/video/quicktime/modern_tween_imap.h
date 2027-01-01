@@ -174,6 +174,18 @@ public:
 		compareFile(folder + "/tweens_imap_5.txt", QuickTime::kVersion5_02);
 	}
 
+	// The picture that makes the region is drawn by QuickTime into a world that never gets it: the
+	// region is empty, and a rectangle without a size is an error
+	void test_the_region_tween_of_a_picture_is_the_one_of_the_original() {
+		const Common::String folder = QuickTimeAtomsFiles::environmentValue("QUICKTIME_IMAP_REFS");
+		if (folder.empty())
+			return;
+
+		compareFile(folder + "/tweens_pict_3.txt", QuickTime::kVersion3_0);
+		compareFile(folder + "/tweens_pict_4.txt", QuickTime::kVersion4_12);
+		compareFile(folder + "/tweens_pict_5.txt", QuickTime::kVersion5_02);
+	}
+
 	void test_the_path_tweens_are_those_of_the_original() {
 		const Common::String folder = QuickTimeAtomsFiles::environmentValue("QUICKTIME_IMAP_REFS");
 		if (folder.empty())

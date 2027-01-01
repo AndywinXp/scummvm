@@ -829,6 +829,17 @@ bool MovieParser::readMoov(const byte *data, uint32 size, int depth) {
 		case kTagTrak:
 			readTrak(atom.data, atom.size);
 			break;
+		case kTagClip: {
+			Cursor inner(atom.data, atom.size);
+			AtomRef region;
+			while (nextAtom(inner, region)) {
+				if (region.type == kTagCrgn) {
+					Cursor content(region.data, region.size);
+					content.take(region.size, _info.clip);
+				}
+			}
+			break;
+		}
 		case kTagCtab: {
 			Cursor table(atom.data, atom.size);
 			ColorTable colors;

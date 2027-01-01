@@ -116,8 +116,11 @@ private:
 		Region mask;
 		const Matte *matte;
 		GraphicsMode mode;
+		uint16 extraColumns;     // The columns and rows that the layer holds past the picture of the track.
+		uint16 extraRows;
 
-		DrawState() : surface(nullptr), width(0), height(0), palette(nullptr), paletteSize(0), depth(0), hasMask(false), matte(nullptr) {
+		DrawState() : surface(nullptr), width(0), height(0), palette(nullptr), paletteSize(0), depth(0), hasMask(false), matte(nullptr), extraColumns(0),
+				extraRows(0) {
 			matrixIdentity(matrix);
 		}
 	};
@@ -178,6 +181,11 @@ bool VideoMediaHandler::IcmDecoder::describe(Layer *target, DrawState &state) {
 		state.palette = ownLayer ? target->palette() : compositor.palette();
 		state.paletteSize = compositor.display().paletteSize();
 		state.depth = compositor.display().depth;
+	} else if (ownLayer && surface.format.bytesPerPixel == 1) {
+		// the layer of an indexed track on a display of full colour holds the indices of the track
+		state.palette = target->palette();
+		state.paletteSize = 256;
+		state.depth = 8;
 	}
 
 	// A track of no size, or one that a rectangle cannot hold, shows nothing
@@ -188,10 +196,13 @@ bool VideoMediaHandler::IcmDecoder::describe(Layer *target, DrawState &state) {
 
 	state.matrix = _handler.drawMatrix();
 	state.track = Common::Rect(0, 0, trackWidth, trackHeight);
+	if (ownLayer)
+		_handler.feedExtension(state.extraColumns, state.extraRows);
 
-	if (!ownLayer && host.displayClip()) {
+	// The picture is drawn through the clip that the track gave the handler last, not the one the track has now
+	if (!ownLayer && _handler._hasClip) {
 		state.hasMask = true;
-		state.mask = *host.displayClip();
+		state.mask = _handler._clip;
 	}
 
 	state.mode = defaultMode(ownLayer ? GraphicsMode() : host.graphicsMode());
@@ -341,6 +352,7 @@ void VideoMediaHandler::IcmDecoder::configure(Slot &slot, const DrawState &state
 	if (slot.applied.matte != state.matte)
 		sequence.setMatte(state.matte);
 
+	sequence.setPictureExtension(state.extraColumns, state.extraRows);
 	slot.applied = state;
 	slot.appliedMatrix = matrix;
 }
@@ -378,6 +390,7 @@ ComponentResult VideoMediaHandler::IcmDecoder::decodeFrame(uint32 sample, uint32
 	FrameOutcome outcome;
 	error = slot->sequence->decompressFrame(data.data(), data.size(), flags, (int32)sample, outcome);
 	frame.usedImageBuffer = error == kNoErr && outcome.usedImageBuffer;
+	frame.completion = error == kNoErr ? outcome.completion : 0;
 	frame.sequenceSensitive = slot->sequence->isSequenceSensitive();
 	if (error == kNoErr) {
 		slot->shown = false;
@@ -445,7 +458,8 @@ void VideoMediaHandler::IcmDecoder::reset() {
 
 
 VideoMediaHandler::VideoMediaHandler(Version version) : _version(version), _target(nullptr), _drawnSample(0), _referenceSample(0), _decodeOrder(0),
-		_drawnTime(-1), _hasClip(false), _windowStart(0), _windowEnd(0), _temporalCodec(true), _queueNeedsReset(false), _requireSyncSample(false),
+		_drawnTime(-1), _hasClip(false), _windowStart(0), _windowEnd(0), _temporalCodec(true), _queueNeedsReset(false),
+		_updateOnTimeChange(false), _updateOnNextIdle(false), _requireSyncSample(false),
 		_stoppedAfterForward(false), _taskRate(0),
 		_lastTaskTime(0), _forward(true), _frameStep(0), _decodeLead(0), _serviceMode(1), _queueLead(0), _allKeyFrames(false), _codecFlags(0),
 		_prerollRate(0), _prerolling(false), _prerollTime(0), _primedTime(-1), _poolSize(30), _nextId(0), _queuedTime(-1), _queuedMediaTime(-1),
@@ -710,7 +724,8 @@ ComponentResult VideoMediaHandler::idle(TimeValue mediaTime, uint32 flags, Layer
 		// A force that the movie did not give asks, for a movie that stands, for the picture again
 		// (what UpdateMovie asks for): what the playback holds stays. A movie that plays draws its
 		// pictures anyway.
-		if (error == kNoErr && rate() == 0 && (flags & kTaskForce) && !(_taskFlags & kTaskForce) && !(flags & kTaskReportOnly) && !(result & kResultDrew))
+		if (error == kNoErr && rate() == 0 && (flags & kTaskForce) && !(_taskFlags & kTaskForce) && !(flags & kTaskReportOnly) && !(result & kResultDrew) &&
+				!(_version >= kVersion4_12 && timeOutsideTrack()))
 			error = repaint(host().movieToMediaTime(_taskTime), target, result);
 	} else
 		error = updateSample(mediaTime, target, result);

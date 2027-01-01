@@ -89,8 +89,10 @@ struct TransferOptions {
 	TransferPath path;                 // Who scales, flips and turns the picture.
 	bool smoothDouble;                 // A picture at exactly twice its size is made smooth, as the converters for raw pictures do.
 	bool raster;                       // QuickDraw writes the pixels, which it does for a picture drawn through the bits of a matte.
+	bool maskedConverter;              // The converter of a picture that is drawn through a mask or cut by the destination: its rows end one pixel short.
+	bool diffuse;                      // A copy that dithers at the size of the picture is made by the stretch of QuickDraw, which diffuses the error.
 
-	TransferOptions() : clip(nullptr), matte(nullptr), path(kPathImageCodec), smoothDouble(false), raster(false) {}
+	TransferOptions() : clip(nullptr), matte(nullptr), path(kPathImageCodec), smoothDouble(false), raster(false), maskedConverter(false), diffuse(false) {}
 };
 
 /**

@@ -371,11 +371,26 @@ public:
 		const Spec spec = standard();
 		Rig rig(QuickTime::kVersion3_0, spec);
 		rig.host._clip.reset(new QuickTime::Region(Common::Rect(0, 0, 16, 16)));
+		rig.handler->displayStateChanged(false, true);
 
 		rig.seekTo(73);
 		TS_ASSERT_EQUALS(rig.level(5, 5), (int)spec.pictureAt(7));
 		TS_ASSERT_EQUALS(rig.level(15, 15), (int)spec.pictureAt(7));
 		TS_ASSERT_EQUALS(rig.level(30, 30), 0);
+	}
+
+	void test_a_clip_that_the_track_has_now_is_not_used_before_the_handler_is_given_it() {
+		for (int release = 0; release < 3; release++) {
+			const QuickTime::Version version = release == 0 ? QuickTime::kVersion3_0 : (release == 1 ? QuickTime::kVersion4_12 : QuickTime::kVersion5_02);
+			const Spec spec = standard();
+			Rig rig(version, spec);
+			rig.host._clip.reset(new QuickTime::Region(Common::Rect(0, 0, 16, 16)));
+
+			// the track has a clip, the handler has not been given it: the picture is not limited
+			rig.seekTo(73);
+			TS_ASSERT_EQUALS(rig.level(5, 5), (int)spec.pictureAt(7));
+			TS_ASSERT_EQUALS(rig.level(30, 30), (int)spec.pictureAt(7));
+		}
 	}
 
 	void test_the_picture_goes_into_the_layer_that_the_tracks_share() {

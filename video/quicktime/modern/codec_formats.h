@@ -51,6 +51,12 @@ struct DescriptionPalette {
 uint descriptionDataDepth(uint16 depth);
 
 /**
+ * The columns and rows past the picture that a codec decodes into when a track gives its pictures to
+ * the sprites: the sprites take the whole buffer of the codec, which is made for blocks of four pixels.
+ */
+void codecFeedExtension(QuickTime::OSType format, QuickTime::Version version, uint16 width, uint16 height, uint16 &columns, uint16 &rows);
+
+/**
  * Whether a description holds a grey scale (depth above 32): its colour table
  * is the grey ramp of the depth.
  */

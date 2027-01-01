@@ -89,8 +89,8 @@ TextState::TextState() : sampleNumber(-1), sampleTime(-1), sampleDuration(-1), s
 		shadowHorizontal(1), shadowTranslucency(127), historyCount(0), linkCount(0) {
 }
 
-TextMediaHandler::TextMediaHandler(const TextFontSource *fonts) : _fonts(fonts), _width(0), _height(0), _forceUpdate(true), _hasSample(false), _keyed(false),
-		_hasOpaqueImage(false), _karaokeNext(-1), _defaultHighlight(0x3333, 0xFFFF, 0xFFFF), _image(nullptr) {
+TextMediaHandler::TextMediaHandler(const TextFontSource *fonts) : _fonts(fonts), _width(0), _height(0), _forceUpdate(true), _hasExtraSource(false),
+		_extraValue(0), _hasSample(false), _keyed(false), _hasOpaqueImage(false), _karaokeNext(-1), _defaultHighlight(0x3333, 0xFFFF, 0xFFFF), _image(nullptr) {
 }
 
 TextMediaHandler::~TextMediaHandler() {
@@ -121,12 +121,39 @@ ComponentResult TextMediaHandler::initialize(MediaHost &host, const MediaInit &i
 
 	_state = TextState();
 	_forceUpdate = true;
+	_hasExtraSource = false;
+	_extraValue = 0;
 	_hasSample = false;
 	_keyed = false;
 	_hasOpaqueImage = false;
 	_karaokeNext = -1;
 	_history.clear();
 	return kNoErr;
+}
+
+// QuickTime 5 keeps what a modifier gives a text track of two kinds of input and shows the text
+// again; nothing in the picture of the text depends on them. The other kinds, and these in the
+// older releases, go to the generic handler.
+ComponentResult TextMediaHandler::setInputData(int32 inputIndex, const byte *data, uint32 size) {
+	if (host().version() >= kVersion5_02 && inputIndex) {
+		const uint32 kind = inputKindOf(inputIndex);
+		if (kind == kTextInputSource && data && size == sizeof(_extraSource)) {
+			memcpy(_extraSource, data, sizeof(_extraSource));
+			_hasExtraSource = true;
+			_forceUpdate = true;
+			invalidate();
+			return kNoErr;
+		}
+
+		if (kind == kTextInputValue && data && size == sizeof(_extraValue)) {
+			memcpy(&_extraValue, data, sizeof(_extraValue));
+			_forceUpdate = true;
+			invalidate();
+			return kNoErr;
+		}
+	}
+
+	return GenericMediaHandler::setInputData(inputIndex, data, size);
 }
 
 void TextMediaHandler::displayStateChanged(bool matrix, bool clip) {

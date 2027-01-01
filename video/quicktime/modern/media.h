@@ -82,7 +82,8 @@ enum MediaTaskResult {
 	kResultDue = 0x0004,        // A frame is due but was not drawn: an update is needed.
 	kResultAgain = 0x0008,      // The handler changed what it needs while it drew: it is served once more.
 	kResultOwnRegion = 0x0010,  // The area drawn is the handler's own, not the region of the track.
-	kResultActions = 0x0020     // There are idle actions to run.
+	kResultActions = 0x0020,    // There are idle actions to run.
+	kResultOutside = 0x0040     // 5.0.2: the track has nothing at the time of the movie, and the queue was started again.
 };
 
 /**
@@ -116,12 +117,22 @@ enum TrackInputType {
 
 /**
  * The type of the input of a track whose pictures come from a video track: 'vide'. The value that
- * the video track gives is a header of three 32 bit numbers (the width and the height of the
- * picture and a number that changes whenever the size does) and the rows of the picture, each
- * pixel the four bytes A, R, G and B.
+ * the video track gives is a header of four 32 bit numbers (the width and the height of the
+ * picture, a number that changes whenever the size does and the depth of the pixels that the
+ * track decodes to: 8, 16, 24 or 32) and the rows of the picture. A pixel is the four bytes A, R, G
+ * and B at 32 bits, the three bytes R, G and B at 24, a big endian word of 5 bits for each
+ * colour at 16 and an index at 8, where the colour table of the track (256 entries of the three
+ * bytes R, G and B) comes between the header and the rows. The rows are as long as the ones of an
+ * image of raw pixels: padded to a multiple of four bytes, but at 24 bits.
  */
 static const uint32 kInputImage = MKTAG('v', 'i', 'd', 'e');
-static const uint32 kImageHeaderSize = 12;
+static const uint32 kImageHeaderSize = 16;
+static const uint32 kImagePaletteSize = 256 * 3;
+
+/** The bytes of a row of a picture that a video track gives to the sprites. */
+inline uint32 imageRowBytes(uint32 width, uint32 depth) {
+	return depth == 24 ? width * 3 : (width * (depth / 8) + 3) & ~3u;
+}
 
 /** What a media handler is told when it starts. */
 struct MediaInit {
@@ -414,6 +425,12 @@ public:
 		opaque = true;
 		usesComposite = false;
 	}
+
+	/**
+	 * Whether the track draws only the shapes that it shows: the movie erases what it
+	 * covers before it draws again, and it hides the tracks below it all the same.
+	 */
+	virtual bool drawsOver() const { return false; }
 
 	/**
 	 * The movie time of the next change the handler wants a task for, -1 when
@@ -759,9 +776,14 @@ protected:
 
 	/**
 	 * Whether the samples of the track are values that it gives to the inputs of other tracks.
-	 * A video track gives none: its pictures go to the images of the sprites and to nothing else.
 	 */
 	virtual bool givesSamples() const { return true; }
+
+	/**
+	 * Whether the values that the track gives are its samples as the file holds them, big endian
+	 * and not turned into numbers (a video track gives them as they are).
+	 */
+	virtual bool givesRawSamples() const { return false; }
 
 	/** The capabilities that the handler declared (SetHandlerCapabilities). */
 	uint32 capabilities() const { return _capabilities; }
@@ -800,6 +822,27 @@ protected:
 	 * otherwise (the identity when the layer has the size of the track).
 	 */
 	const QuickTime::Matrix &drawMatrix() const { return _drawMatrix; }
+
+	/**
+	 * Called when the track has taken the pictures back from the sprites that it gave them to: what
+	 * the handler knows of the picture that it drew is gone with them.
+	 */
+	virtual void imagesTakenBack() {}
+
+	/**
+	 * Whether the time of the clock is outside the track while the media time that the movie gave
+	 * is not: a track that gives pictures to sprites takes them back then.
+	 */
+	virtual bool clockOutsideTrack() { return false; }
+
+	/**
+	 * The columns and rows past the picture that the layer of a track that gives
+	 * its pictures to sprites holds.
+	 */
+	void feedExtension(uint16 &columns, uint16 &rows) const {
+		columns = _feedsImages ? _feedExtraColumns : 0;
+		rows = _feedsImages ? _feedExtraRows : 0;
+	}
 
 	/**
 	 * The surface that a target of idle() stands for: the one of the layer, or the
@@ -886,7 +929,10 @@ private:
 
 	Common::Array<Consumer> _consumers;
 	bool _feedsImages;                  // One of them takes the pictures of the track as its images.
+	uint16 _feedExtraColumns;           // The columns and rows past the picture that the sprites take with it.
+	uint16 _feedExtraRows;
 	int32 _consumerSample;              // The sample that the consumers were last given, 0 for none.
+	bool _consumersKnown;               // The tracks that this one gives values to were looked for.
 	Common::Array<byte> _consumerBytes;
 	uint32 _imageSeed;
 	int32 _imageWidth;

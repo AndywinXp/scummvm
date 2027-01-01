@@ -64,15 +64,18 @@ Common::Rect readRect(const byte *data) {
 /**
  * The region tween: a QuickDraw region that moves and is scaled from one rectangle to another. The
  * tween atom holds the region ('qdrg'); the data atom holds the rectangle that the region is in and
- * the one that it goes to. A picture ('PICT') in place of the region, which the original draws and
- * makes the region of the pixels that it hit, is not made.
+ * the one that it goes to. A picture ('PICT') in place of the region is drawn by the original into
+ * a one bit picture of the size of the rectangle, and the pixels that it hit are the region; what it
+ * draws does not reach that picture, so the region is empty (a picture with a bitmap in it stops the
+ * original). The rectangle must have a size, as a picture of that size is made.
  */
 class RegionTweener : public Tweener {
 public:
-	RegionTweener() : _hasRegion(false), _hasRects(false) {}
+	RegionTweener() : _hasRegion(false), _hasPicture(false), _hasRects(false) {}
 
 	ComponentResult initialize(const QuickTime::AtomContainer &container, Atom tweenAtom, Atom dataAtom) override {
 		_hasRegion = false;
+		_hasPicture = false;
 		_hasRects = false;
 
 		const Atom regionAtom = container.findChildById(tweenAtom, kTagRegion, 1);
@@ -80,20 +83,22 @@ public:
 		if (!regionAtom && !pictureAtom)
 			return kAtomNotFound;
 
-		// The picture is the one that counts when both are there, and it is not made
-		if (pictureAtom)
-			return kParamErr;
-
 		uint32 size = 0;
-		const byte *data = container.dataOf(regionAtom, size);
-		if (!data)
-			return kParamErr;
 
-		Common::Array<byte> bytes;
-		bytes.resize(size);
-		memcpy(bytes.data(), data, size);
-		decodeQuickDrawRegion(bytes, _region);
-		_hasRegion = true;
+		// The picture is the one that counts when both are there
+		if (pictureAtom) {
+			_hasPicture = true;
+		} else {
+			const byte *data = container.dataOf(regionAtom, size);
+			if (!data)
+				return kParamErr;
+
+			Common::Array<byte> bytes;
+			bytes.resize(size);
+			memcpy(bytes.data(), data, size);
+			decodeQuickDrawRegion(bytes, _region);
+			_hasRegion = true;
+		}
 
 		const byte *rects = dataAtom ? container.dataOf(dataAtom, size) : nullptr;
 		if (rects && size >= kRectsSize) {
@@ -106,18 +111,25 @@ public:
 	}
 
 	ComponentResult doTween(Fixed percent, TweenOutput &output) override {
-		if (!_hasRegion || !_hasRects)
+		if ((!_hasRegion && !_hasPicture) || !_hasRects)
 			return kParamErr;
 
 		const Common::Rect bounds = makeRect(_from.left + fixMul(_to.left - _from.left, percent), _from.top + fixMul(_to.top - _from.top, percent),
 			_from.right + fixMul(_to.right - _from.right, percent), _from.bottom + fixMul(_to.bottom - _from.bottom, percent));
 
-		// A region that is put into an empty rectangle is empty
 		Region region = _region;
-		if (bounds.isEmpty() && !_from.isEmpty())
+		if (_hasPicture) {
+			// The picture is made as large as the rectangle, and what it draws is the region
+			if (bounds.isEmpty())
+				return kParamErr;
+
 			region.clear();
-		else
+		} else if (bounds.isEmpty() && !_from.isEmpty()) {
+			// A region that is put into an empty rectangle is empty
+			region.clear();
+		} else {
 			region.map(_from, bounds);
+		}
 
 		// The answer is the number of rectangles and then the rectangles
 		Common::Array<Common::Rect> rects;
@@ -139,6 +151,7 @@ public:
 private:
 	Region _region;
 	bool _hasRegion;
+	bool _hasPicture;
 	Common::Rect _from;
 	Common::Rect _to;
 	bool _hasRects;

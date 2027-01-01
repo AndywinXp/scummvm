@@ -62,6 +62,29 @@ public:
 
 	// A stopped movie that is set to a time
 
+	// The time of the clock is outside the track
+
+	void test_a_task_with_the_clock_past_the_track_draws_from_4_1_2_on_nothing() {
+		const QuickTime::Version versions[] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
+		for (uint i = 0; i < ARRAYSIZE(versions); i++) {
+			// The track is 200 ticks long and the clock says 250
+			Rig rig(versions[i], standard());
+			rig.host.timeBase().setValue(250, 600);
+			TS_ASSERT_EQUALS(rig.seekTo(199), QuickTime::kNoErr);
+			TS_ASSERT_EQUALS((rig._result & QuickTimeModern::kResultDrew) != 0, versions[i] == QuickTime::kVersion3_0);
+		}
+	}
+
+	void test_a_task_with_the_clock_at_the_end_of_the_track_draws_in_every_release() {
+		const QuickTime::Version versions[] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
+		for (uint i = 0; i < ARRAYSIZE(versions); i++) {
+			Rig rig(versions[i], standard());
+			rig.host.timeBase().setValue(200, 600);
+			TS_ASSERT_EQUALS(rig.seekTo(199), QuickTime::kNoErr);
+			TS_ASSERT(rig._result & QuickTimeModern::kResultDrew);
+		}
+	}
+
 	void test_a_key_frame_is_decoded_alone() {
 		Rig rig(QuickTime::kVersion3_0, standard());
 		TS_ASSERT_EQUALS(rig.seekTo(100), QuickTime::kNoErr);

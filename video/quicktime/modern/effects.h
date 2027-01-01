@@ -333,6 +333,12 @@ void curveHitPixels(QuickTime::Version version, int width, int height, const byt
 ImageCodec *createRippleCodec(QuickTime::Version version);
 
 /**
+ * The codec of the flames. Its frames hold no picture, only the rates of the
+ * fire, and it makes its own picture.
+ */
+ImageCodec *createFireCodec(QuickTime::Version version);
+
+/**
  * Register the codecs of the effects that the release has.
  *
  * @param manager  The manager; it owns the codecs.

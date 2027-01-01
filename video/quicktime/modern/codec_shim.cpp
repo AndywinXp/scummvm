@@ -251,10 +251,12 @@ struct CodecShim::Instance {
 	byte displayPalette[256 * 3];              // The colour table of that display, when it is indexed.
 	uint displayColors;
 	bool writesEntries;                        // The codec was asked to pick the entries of the display itself.
+	bool scaledYuv;                            // Component video draws the picture scaled and cut into the destination.
+	Common::ScopedPtr<QtCodec> scaledWriter;   // The decoder that does it, with its own picture of the frames.
 	Common::ScopedPtr<QtCodec> entryWriter;    // The decoder that does it, with its own picture of the entries.
 	const Graphics::Surface *entryPicture;     // Its picture of the frame that was decoded last.
 
-	Instance() : inner(nullptr), wanted(0), deviceColors(0), extensionsOf(nullptr), display(0), displayColors(0), writesEntries(false),
+	Instance() : inner(nullptr), wanted(0), deviceColors(0), extensionsOf(nullptr), display(0), displayColors(0), writesEntries(false), scaledYuv(false),
 			entryPicture(nullptr) {
 		memset(devicePalette, 0, sizeof(devicePalette));
 		memset(displayPalette, 0, sizeof(displayPalette));
@@ -576,6 +578,19 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	// Video 1 and of H.263 to it; 4.1.2 and 5.02 make the entries of Sorenson Video 1 with a
 	// converter of their own, which does not scale.
 	const bool componentVideo = rule == kRuleYuv2 || rule == kRuleSvq1 || (rule == kRuleH263 && _version < kVersion4_12);
+	// Component video of 24 bits draws a picture that goes to a display of 32 bits scaled and cut by
+	// itself, at the normal accuracy
+	shim->scaledYuv = false;
+	if ((rule == kRuleYuv2 || (rule == kRuleSvq1 && _version < kVersion4_12)) && frame.accuracy < kAccuracyBest && frame.destinationFormat != kPixel8Indexed &&
+			matrixType(frame.matrix) <= kMatrixScaleTranslate &&
+			frame.matrix.m[0][0] > 0 && frame.matrix.m[1][1] > 0 && (frame.destinationFormat == tag32() || frame.destinationFormat == kPixel32ARGB)) {
+		shim->scaledYuv = true;
+		wants.flags &= ~(uint32)kIcmRequiresOffscreen;
+		wants.flags |= kIcmCanScale | kIcmCanSrcExtract | kIcmCanClipRectangular;
+		wants.pixelFormats.push_back(frame.destinationFormat);
+		return kNoErr;
+	}
+
 	if (componentVideo && frame.destinationFormat == kPixel8Indexed && shim->displayColors && !isGrayTable(shim->displayPalette, shim->displayColors) &&
 			frame.accuracy < kAccuracyBest && frame.mode.mode == kModeDitherCopy) {
 		// it picks the entries for the rectangle that the picture lands in, scaled and cut as the
@@ -594,8 +609,12 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	// the display among them; the others get 15 bit words, which the ICM converts
 	if (rule == kRuleYuv2 || rule == kRuleSvq1 || rule == kRuleIndeo3 || rule == kRuleH263) {
 		const OSType requested = frame.destinationFormat;
+
+		// component video and Sorenson Video 1 leave the 24 bit pictures in the order of the memory
+		// to the converters
+		const bool writesRgb24 = rule != kRuleYuv2 && rule != kRuleSvq1;
 		const bool known = requested == tag32() || requested == kPixel32ARGB || requested == kPixel32ABGR || requested == kPixel32RGBA ||
-			requested == kPixel24RGB || requested == kPixel24BGR || requested == kPixel16LE555 || requested == kPixel16LE565;
+			(writesRgb24 && requested == kPixel24RGB) || requested == kPixel24BGR || requested == kPixel16LE555 || requested == kPixel16LE565;
 		wants.pixelFormats.push_back(known ? requested : kPixel16LE555);
 		return kNoErr;
 	}
@@ -689,7 +708,7 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 	// Sorenson Video 1 adds noise to the luma of a picture that it writes to a display of 15 or 16
 	// bits, which it is told with the bitmap type it knows; the picture that a display of fewer
 	// colours is made from has none
-	if (rule == kRuleSvq1 && (shim->display == kPixel16LE555 || shim->display == kPixel16LE565))
+	if (rule == kRuleSvq1 && (shim->display == kPixel16LE555 || shim->display == kPixel16LE565 || shim->display == kPixel24RGB))
 		request.bitmapType = shim->display == kPixel16LE565 ? kBitmapRgb565 : kBitmapRgb555;
 
 	// Indeo 4 converts with the tables of the pixel size of the display, which it is told with the
@@ -761,6 +780,29 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 			memcpy(frame.destination->getBasePtr(0, y), shim->entryPicture->getBasePtr(0, y), (size_t)width);
 
 		return kNoErr;
+	}
+
+	if (shim->scaledYuv && frame.destination && !frame.toImageBuffer && (frame.conditions & kConditionFirstBand)) {
+		const SampleDescription &description = *frame.description;
+		const bool hadWriter = shim->scaledWriter.get() != nullptr;
+		if (!shim->scaledWriter)
+			shim->scaledWriter.reset(entryWriterOf(rule, _profile, request.width, request.height, request.depth, _version));
+
+		if (!shim->scaledWriter)
+			return kCodecParamErr;
+
+		if (!shim->extensions.empty() && !hadWriter)
+			shim->scaledWriter->setDescriptionExtensions(shim->extensions.data(), shim->extensions.size());
+
+		ScaledDraw draw;
+		draw.source = frame.sourceRect;
+		draw.target = frame.destinationRect;
+		draw.visible = frame.visibleRect.isEmpty() ? frame.destinationRect : frame.visibleRect;
+		draw.xScale = frame.matrix.m[0][0];
+		draw.yScale = frame.matrix.m[1][1];
+		draw.dataSize = description.video.dataSize;
+		Common::MemoryReadStream stream(frame.data, frame.size);
+		return shim->scaledWriter->drawScaled(stream, draw, *frame.destination) ? kNoErr : kCodecBadDataErr;
 	}
 
 	if (rule == kRuleRpza && (OSType)frame.destinationFormat == tag32())
@@ -936,6 +978,22 @@ uint registerModernCodecs(QuickTime::ComponentManager &manager, Version version,
 
 uint registerModernCodecs(QuickTime::ComponentManager &manager, Version version) {
 	return registerModernCodecs(manager, version, ModernCapabilities());
+}
+
+void codecFeedExtension(OSType format, Version version, uint16 width, uint16 height, uint16 &columns, uint16 &rows) {
+	columns = 0;
+	rows = 0;
+
+	const OutputRule rule = ruleOf(format);
+	if (rule != kRuleCinepak16 && rule != kRuleRpza && rule != kRuleMsvc && rule != kRuleSvq1 && rule != kRuleIndeo4)
+		return;
+
+	// Sorenson Video 1 gives its planes to the sprites exactly as big as the picture from 4.1.2 on
+	if (rule == kRuleSvq1 && version >= kVersion4_12)
+		return;
+
+	columns = (uint16)((4 - (width & 3)) & 3);
+	rows = (uint16)((4 - (height & 3)) & 3);
 }
 
 } // End of namespace QuickTimeModern

@@ -37,7 +37,14 @@
 //
 // QUICKTIME_IMAP_REFS names the folder with imap_frames_300.tsv, imap_frames_412.tsv and
 // imap_frames_502.tsv (one line for each movie and time: the movie, the release, the depth, the
-// time, the status, the size and the md5). A movie of a name that starts with "imap/" is in the
+// time, the status, the size and the md5), and with the files of the same lines that
+// imap_frames_past_<release>.tsv (times after the end of the movie), imap_frames_c_<release>.tsv
+// (movies with a video track that gives a matrix or a graphics mode, with a picture as the region
+// of a tween and with a text track that has inputs), imap_frames_d_<release>.tsv (video tracks
+// and sprite images of the codecs, scaled), imap_frames_d1_<release>.tsv (images of one bit and of fewer bits, run length
+// codes and component video), imap_frames_p_<release>.tsv (pictures of the curve codec) and imap_frames_f_<release>.tsv (video tracks that
+// give their pictures to sprites, whose size is not a multiple of four pixels or whose frames depend on the ones
+// before) hold. A movie of a name that starts with "imap/" is in the
 // folder that QUICKTIME_IMAP_MOVIES names, one that starts with "original/" is in the folder of
 // QUICKTIME_ORIGINAL_MOVIES and one that starts with "corpus/" is in the one of QUICKTIME_TEST_MOVIES.
 // Without the variables the test passes at once.
@@ -59,25 +66,9 @@ class QuickTimeModernImapFramesTestSuite : public CxxTest::TestSuite {
 
 	static const Difference *differences(uint &count) {
 		static const Difference table[] = {
-			{"imap/imap_sprite_matrix_polygon.mov", 0, "the sprites are not drawn through a matrix with a perspective part"},
-			{"imap/imap_sprite_static_perspective.mov", 0, "the sprites are not drawn through a matrix with a perspective part"},
-			{"imap/imap_matrix_polygon_1.mov", 412, "a polygon of fewer than four points gives a degenerate matrix that is drawn a row off"},
-			{"imap/imap_matrix_polygon_1.mov", 502, "a polygon of fewer than four points gives a degenerate matrix that is drawn a row off"},
-			{"imap/imap_matrix_polygon_2.mov", 412, "a polygon of fewer than four points gives a degenerate matrix that is drawn a row off"},
-			{"imap/imap_matrix_polygon_2.mov", 502, "a polygon of fewer than four points gives a degenerate matrix that is drawn a row off"},
-			{"imap/imap_matrix_polygon_3.mov", 412, "a polygon of fewer than four points gives a degenerate matrix that is drawn a row off"},
-			{"imap/imap_matrix_polygon_3.mov", 502, "a polygon of fewer than four points gives a degenerate matrix that is drawn a row off"},
-			{"imap/imap_matrix_with_track_matrix.mov", 0, "the last column of a track that is scaled to a size that is not a whole number is a shade off"},
-			{"imap/imap_samples_matrix.mov", 0, "a video track as the source of a matrix: the original draws the track as a flat colour"},
-			{"imap/imap_sprite_video_image_scaled.mov", 0, "the picture of a video track that a sprite scales is smoothed here, the original repeats pixels"},
-			{"original/qt3.0_cd_mac/Electrifier_Fire_28K.mov", 0, "the fire codec is not made"},
-			{"original/qt3.0_cd_mac/myofficefire.mov", 300, "the fire codec is not made"},
-			{"original/qt3.0_cd_mac/Electrifier_Ripples_33K.mov", 0, "the ripple codec is not made"},
-			{"original/qt3.0_cd_mac/Pool_with_video.mov", 0, "the ripple codec is not made"},
-			{"original/qt3.0_cd_mac/Electrifier_Apple_Spin_3K.mov", 0, "the curve codec draws no rotation"},
-			{"original/qt3.0_cd_mac/Electrifier_Roadster_28K.mov", 0, "the curve codec draws only the fills of one colour"},
-			{"original/qt3.0_cd_mac/Electrifier_1984_Video_211K.mov", 0,
-				"a sprite scales the picture of a video track: smoothed here, repeated in the original"},
+			{"imap/b2_vsource_x2_svq1.mov", 502, "Sorenson Video 1 as a sprite image of 5.02: two columns of a block are another colour in the original"},
+			{"imap/b2_small_svq1.mov", 412, "Sorenson Video 1 as a sprite image that is made smaller: the original converts and scales its planes in one step"},
+			{"imap/b2_small_svq1.mov", 502, "Sorenson Video 1 as a sprite image that is made smaller: the original converts and scales its planes in one step"},
 			{"original/qt3.0_cd_mac/Electrifier_3D_Truck_26K.mov", 0, "the 3D track is not made"}
 		};
 
@@ -141,12 +132,19 @@ public:
 		if (references.empty() || generated.empty())
 			return;
 
+		// For each release: the pictures at the times of the movies, at a time after their end, and of
+		// the movies with a video track that gives a matrix or a mode, a picture as the region of a
+		// tween and a text track that has the inputs of QuickTime 5
 		static const struct {
-			const char *file;
+			const char *files[7];
 			int release;
 			QuickTime::Version version;
-		} releases[] = {{"imap_frames_300.tsv", 300, QuickTime::kVersion3_0}, {"imap_frames_412.tsv", 412, QuickTime::kVersion4_12},
-			{"imap_frames_502.tsv", 502, QuickTime::kVersion5_02}};
+		} releases[] = {{{"imap_frames_300.tsv", "imap_frames_past_300.tsv", "imap_frames_c_300.tsv", "imap_frames_d_300.tsv", "imap_frames_d1_300.tsv",
+				"imap_frames_f_300.tsv", "imap_frames_p_300.tsv"}, 300, QuickTime::kVersion3_0},
+			{{"imap_frames_412.tsv", "imap_frames_past_412.tsv", "imap_frames_c_412.tsv", "imap_frames_d_412.tsv", "imap_frames_d1_412.tsv",
+				"imap_frames_f_412.tsv", "imap_frames_p_412.tsv"}, 412, QuickTime::kVersion4_12},
+			{{"imap_frames_502.tsv", "imap_frames_past_502.tsv", "imap_frames_c_502.tsv", "imap_frames_d_502.tsv", "imap_frames_d1_502.tsv",
+				"imap_frames_f_502.tsv", "imap_frames_p_502.tsv"}, 502, QuickTime::kVersion5_02}};
 
 		// What was found for each movie and release of the table: how many pictures differ
 		struct Group {
@@ -160,13 +158,13 @@ public:
 		Common::String report;
 		uint compared = 0, equal = 0, expected = 0, differ = 0;
 
-		for (int r = 0; r < 3; r++) {
+		for (int pass = 0; pass < 21; pass++) {
+			const int r = pass / 7;
 			Common::Array<byte> bytes;
-			if (!QuickTimeAtomsFiles::readWholeFile(references + "/" + releases[r].file, bytes))
+			if (!QuickTimeAtomsFiles::readWholeFile(references + "/" + releases[r].files[pass % 7], bytes))
 				continue;
 
 			Common::String text((const char *)bytes.data(), bytes.size());
-			Rig rig(releases[r].version, false, 32);
 
 			while (!text.empty()) {
 				uint end = 0;
@@ -201,6 +199,8 @@ public:
 				if (!QuickTimeAtomsFiles::readWholeFile(path, file))
 					continue;
 
+				// the display of 16 bits of the original has words of 15 bits
+				Rig rig(releases[r].version, false, depth == 16 ? 15 : (uint)depth);
 				ModernMovie *movie = rig.openFile(file);
 				rig.runtime().getMoviesError();
 				if (!movie) {

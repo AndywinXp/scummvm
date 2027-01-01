@@ -34,6 +34,7 @@
 #include "video/quicktime/common/matrix.h"
 #include "video/quicktime/component/modern_manager.h"
 #include "video/quicktime/modern/clock.h"
+#include "video/quicktime/modern/effects.h"
 #include "video/quicktime/modern/media.h"
 #include "video/quicktime/modern/sprite.h"
 #include "video/quicktime/modern/timebase.h"
@@ -435,6 +436,7 @@ public:
 		QuickTimeModern::registerDataHandlers(_manager, _streams, nullptr);
 		QuickTimeModern::registerClocks(_manager, _clock);
 		QuickTimeModern::registerModernCodecs(_manager, _version);
+		QuickTimeModern::registerEffectCodecs(_manager, _version);
 		_timeBase = _timeBases.create();
 		QuickTime::matrixIdentity(_matrix);
 		_compositor.setBox(Common::Rect(0, 0, 160, 120));

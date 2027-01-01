@@ -59,13 +59,13 @@ bool isSimpleMatrix(const Matrix &matrix) {
 	return matrixType(matrix) < kMatrixRotate && matrix.m[0][0] > 0 && matrix.m[1][1] > 0;
 }
 
-// The pairs of pixel formats that the converters of 3.0 handle when a picture is drawn through a
-// mask: an indexed picture only to an indexed device, 16 bit ones to the 16 bit and the indexed
-// formats, 24 bit ones in the order of the memory to everything but the other order of 24 bits, 32
-// bit ones that start with alpha to everything, and the other order of 24 bits to the formats of 16
-// and 32 bits and its own. The 32 bit formats that end with alpha or are in another order have
-// none.
-bool hasMaskedConverter(uint32 source, uint32 destination, bool indexedDestination) {
+// The pairs of pixel formats that the converters handle when a picture is drawn through a mask: an
+// indexed picture only to an indexed device, 16 bit ones to the 16 bit and the indexed formats, 24
+// bit ones in the order of the memory to everything but the other order of 24 bits, 32 bit ones
+// that start with alpha to everything, and the other order of 24 bits to the formats of 16 and 32
+// bits and its own. The 32 bit formats that end with alpha or are in another order have none, but
+// the one of the display, which 4.1.2 and 5.02 have converters for.
+bool hasMaskedConverter(Version version, uint32 source, uint32 destination, bool indexedDestination) {
 	switch (source) {
 	case kPixel8Indexed:
 		return indexedDestination;
@@ -77,6 +77,8 @@ bool hasMaskedConverter(uint32 source, uint32 destination, bool indexedDestinati
 		return indexedDestination || destination != kPixel24BGR;
 	case kPixel32ARGB:
 		return true;
+	case kPixel32BGRA:
+		return version >= kVersion4_12;
 	case kPixel24BGR:
 		return !indexedDestination && destination != kPixel24RGB;
 	default:
@@ -102,16 +104,54 @@ bool scalesDoubleByItself(OSType format, uint16 dataDepth) {
 }
 
 // A picture that is drawn through a mask, or that the destination cuts (what falls outside is
-// masked), goes to QuickDraw in 3.0 when there is no converter for its format: the stretch is then
-// the one of CopyBits.
-bool stretchedByQuickDraw(Version version, const GraphicsMode &mode, const Matrix &matrix, const Region *mask, uint32 sourceFormat,
-		uint32 destinationFormat, bool indexedDestination, const Common::Rect &surface, const Common::Rect &dispatch) {
-	if (version >= kVersion4_12 || (mode.mode & ~kModeDitherCopy) != kModeSrcCopy || matrixType(matrix) < kMatrixScale)
-		return false;
-
+// masked), is drawn by the converters of the masked kind.
+bool drawsThroughMask(const Region *mask, const Common::Rect &surface, const Common::Rect &dispatch) {
 	const bool cut = !surface.contains(dispatch);
 	const bool masked = mask && !(mask->isRect() && mask->bounds().contains(dispatch));
-	return (cut || masked) && !hasMaskedConverter(sourceFormat, destinationFormat, indexedDestination);
+	return cut || masked;
+}
+
+// The masked drawing goes to QuickDraw when there is no converter for the format of the picture:
+// the stretch is then the one of CopyBits.
+bool stretchedByQuickDraw(Version version, const GraphicsMode &mode, const Matrix &matrix, const Region *mask, uint32 sourceFormat,
+		uint32 destinationFormat, bool indexedDestination, const Common::Rect &surface, const Common::Rect &dispatch) {
+	if ((mode.mode & ~kModeDitherCopy) != kModeSrcCopy || matrixType(matrix) < kMatrixScale)
+		return false;
+
+	return drawsThroughMask(mask, surface, dispatch) && !hasMaskedConverter(version, sourceFormat, destinationFormat, indexedDestination);
+}
+
+// The decoder of 16 bit run length pictures that draws through a mask opens it at the first pixel of
+// the first row of the picture with the pixel still hidden when the row starts visible: the pattern
+// of that row comes out one pixel to the right, so that its first pixel is left as it was and the
+// pixel after its last visible run is drawn, which lands in the next row when the run ends at the
+// edge of the destination.
+//
+// shown: where the picture is drawn, as the mask and the edge of the destination leave it.
+// target: where the picture lands. result: shown with the first row moved. wrapped: the column of
+// the picture whose pixel is drawn at the start of the next row, -1 for none.
+bool shiftFirstRow(const Region &shown, const Common::Rect &surface, const Common::Rect &target, Region &result, int &wrapped) {
+	wrapped = -1;
+	const int row = target.top;
+	if (row < 0 || row >= surface.bottom || !shown.contains(target.left, row))
+		return false;
+
+	result = shown;
+	Region first(Common::Rect(surface.left, row, surface.right, row + 1));
+	result.subtract(first);
+
+	bool previous = false;
+	for (int x = target.left; x < target.right + 1 && x <= surface.right; x++) {
+		if (previous && x < surface.right)
+			result.unionRect(Common::Rect(x, row, x + 1, row + 1));
+
+		if (previous && x == surface.right && x - target.left < target.width() && row + 1 < surface.bottom)
+			wrapped = x - target.left;
+
+		previous = x < surface.right && shown.contains(x, row);
+	}
+
+	return true;
 }
 
 } // End of anonymous namespace
@@ -140,6 +180,7 @@ private:
 
 DecompressionSequence::DecompressionSequence(ImageCodecManager &manager, Compositor &compositor, const SampleDescription &description) :
 		_manager(manager), _compositor(compositor), _description(&description), _explicitCodec(0), _instance(nullptr), _mask(nullptr), _matte(nullptr),
+		_extraColumns(0), _extraRows(0),
 		_accuracy(512), _decodeFormat(0), _bufferFormat(0), _layerFormat(0), _layerColors(0), _path(kPathDirect), _sequenceId(0), _frameNumber(0),
 		_pending(kConditionAll | kConditionFirstFrame), _negotiated(false), _hasDecoded(false), _newBuffer(0), _layerValid(false), _lastDirect(false),
 		_layer(nullptr), _observer(nullptr), _effect(nullptr) {
@@ -253,11 +294,57 @@ Common::Rect DecompressionSequence::wantedRect() const {
 }
 
 Common::Rect DecompressionSequence::dispatchRect() const {
-	// Where the wanted part of the image lands, in the coordinates of the destination surface
+	return landingRect(wantedRect());
+}
+
+// The part of the picture that is drawn: the wanted part of the image, with the room that the codec decoded into
+// when the picture is asked for whole
+Common::Rect DecompressionSequence::pictureRect() const {
 	Common::Rect rect = wantedRect();
+	if (_sourceRect.isEmpty()) {
+		rect.right += MIN(_extraColumns, _wants.extendWidth);
+		rect.bottom += MIN(_extraRows, _wants.extendHeight);
+	}
+
+	return rect;
+}
+
+// Where a part of the image lands, in the coordinates of the destination surface
+Common::Rect DecompressionSequence::landingRect(const Common::Rect &wanted) const {
+	Common::Rect rect = wanted;
 	transformRect(_matrix, rect);
 	rect.translate(-_destination.rect.left, -_destination.rect.top);
 	return rect;
+}
+
+void DecompressionSequence::setPictureExtension(uint16 columns, uint16 rows) {
+	_extraColumns = columns;
+	_extraRows = rows;
+}
+
+void DecompressionSequence::codecExtension(uint16 &columns, uint16 &rows) const {
+	columns = _wants.extendWidth;
+	rows = _wants.extendHeight;
+}
+
+// The mask that a codec is given: the mask of the sequence, cut to the part of the picture that the destination holds when the picture lands
+// partly outside it
+const Region *DecompressionSequence::codecMask() const {
+	if (!_destination.surface)
+		return _mask;
+
+	const Common::Rect target = dispatchRect();
+	Common::Rect visible = target;
+	visible.clip(Common::Rect(_destination.surface->w, _destination.surface->h));
+	if (visible == target)
+		return _mask;
+
+	visible.translate(_destination.rect.left, _destination.rect.top);
+	_cutMask.setRect(visible);
+	if (_mask)
+		_cutMask.intersectWith(*_mask);
+
+	return &_cutMask;
 }
 
 void DecompressionSequence::fillFrame(IcmFrame &frame, uint32 conditions) const {
@@ -268,9 +355,10 @@ void DecompressionSequence::fillFrame(IcmFrame &frame, uint32 conditions) const 
 	frame.accuracy = _accuracy;
 	frame.sourceRect = wantedRect();
 	frame.destinationRect = dispatchRect();
+	frame.destinationOrigin = Common::Point(frame.destinationRect.left, frame.destinationRect.top);
 	frame.matrix = _matrix;
 	frame.mode = _mode;
-	frame.mask = _mask;
+	frame.mask = codecMask();
 	frame.destinationFormat = (PixelFormatTag)destinationTag();
 	frame.displayFormat = (PixelFormatTag)destinationTag();
 	frame.palette = _destination.palette;
@@ -393,9 +481,16 @@ bool DecompressionSequence::goesDirect(uint32 frameFlags, int &matched) const {
 			return false;
 	}
 
-	// the codec writes straight into the surface: the image must land inside it, whole
-	if (!Common::Rect(_destination.surface->w, _destination.surface->h).contains(target))
-		return false;
+	// the codec writes straight into the surface: the image must land inside it, whole, unless
+	// the codec leaves out what the surface cuts
+	// a codec that draws where the picture lands clips the shapes to the part that is inside when it takes a mask that is a rectangle
+	const Common::Rect surfaceRect(_destination.surface->w, _destination.surface->h);
+	if (!surfaceRect.contains(target)) {
+		const bool leavesOut = (wants.flags & kIcmCanClipRectangular) && surfaceRect.intersects(target);
+		const bool clipsShapes = buffersAtTarget() && !_mask && (wants.flags & (kIcmCanMask | kIcmCanClipRectangular));
+		if (!leavesOut && !clipsShapes)
+			return false;
+	}
 
 	if (wanted != imageRect() && !(wants.flags & kIcmCanSrcExtract))
 		return false;
@@ -408,6 +503,11 @@ bool DecompressionSequence::goesDirect(uint32 frameFlags, int &matched) const {
 
 	// A mask is drawn through a buffer where the codec draws the picture at its size, white at the start, even when the codec clips to a rectangle
 	if (_mask && buffersAtTarget())
+		return false;
+
+	// A turned or skewed picture is shown through the outline of its corners, which is a mask too: a buffer does that, and from 4.1.2 on a
+	// codec that took the mask when it was asked what it wants is trusted with it
+	if (turnsPicture() && (_manager.version() < kVersion4_12 || !(wants.flags & kIcmCanMask)))
 		return false;
 
 	if (_mask && !(wants.flags & kIcmCanMask) && !((wants.flags & kIcmCanClipRectangular) && _mask->isRect()))
@@ -440,6 +540,20 @@ bool DecompressionSequence::decide() {
 	return _bufferFormat != 0;
 }
 
+// The format that the converters see the picture in: the codecs that write colours of 8 to 24 bits
+// as words of the display give them to the converters as 32 bit pixels of the display
+uint32 DecompressionSequence::formatOfPicture() const {
+	switch (_description->format) {
+	case MKTAG('r', 'l', 'e', ' '):
+	case MKTAG('c', 'v', 'i', 'd'):
+	case MKTAG('r', 'p', 'z', 'a'):
+	case MKTAG('s', 'm', 'c', ' '):
+		return kPixel32BGRA;
+	default:
+		return _bufferFormat;
+	}
+}
+
 ComponentResult DecompressionSequence::ensureLayer() {
 	Graphics::PixelFormat format;
 	if (!pixelFormatOfTag((PixelFormatTag)_bufferFormat, format))
@@ -450,6 +564,15 @@ ComponentResult DecompressionSequence::ensureLayer() {
 		const Common::Rect target = dispatchRect();
 		if (target.isValidRect() && !target.isEmpty())
 			bounds = Common::Rect(target.width(), target.height());
+
+		// A picture that is only scaled and moved has a buffer of the size that the scale gives it; the blit stretches it to where it lands
+		const Common::Rect wanted = wantedRect();
+		if (isSimpleMatrix(_matrix) && !_matte && !wanted.isEmpty()) {
+			const int width = (int)(((int64)_matrix.m[0][0] * (wanted.width() + _wants.extendWidth) + 0x8000) >> 16);
+			const int height = (int)(((int64)_matrix.m[1][1] * (wanted.height() + _wants.extendHeight) + 0x8000) >> 16);
+			if (width > 0 && height > 0)
+				bounds = Common::Rect(width, height);
+		}
 	}
 
 	if (_layer && _layer->bounds() == bounds && _layer->surface().format == format && _layerFormat == _bufferFormat)
@@ -557,14 +680,47 @@ ComponentResult DecompressionSequence::callCodec(const IcmFrame &frame, uint16 &
 
 ComponentResult DecompressionSequence::decodeDirect(const byte *data, uint32 size, uint32 flags, Progress &progress, FrameOutcome &outcome) {
 	const Common::Rect target = dispatchRect();
-	Graphics::Surface view = _destination.surface->getSubArea(target);
+	const Common::Rect surfaceRect(_destination.surface->w, _destination.surface->h);
+
+	// A codec that draws where the picture lands is given the whole surface when the picture lands partly outside it, and draws from the
+	// place that it has there
+	const bool cut = buffersAtTarget() && !surfaceRect.contains(target);
+	Common::Rect visible = target;
+	visible.clip(surfaceRect);
+	if (!cut && _mask && _mask->isRect() && (_wants.flags & kIcmCanClipRectangular)) {
+		Common::Rect shown = _mask->bounds();
+		shown.translate(-_destination.rect.left, -_destination.rect.top);
+		visible.clip(shown);
+	}
+
+	if (visible.isEmpty())
+		return kNoErr;
+
+	Graphics::Surface view = _destination.surface->getSubArea(cut ? surfaceRect : visible);
 
 	IcmFrame frame;
 	fillFrame(frame, _pending | kConditionFirstBand | kConditionLastBand | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame) | catchUpCondition(flags));
+	if (!cut && visible != target)
+		frame.visibleRect = visible;
+
 	frame.data = data;
 	frame.size = size;
 	frame.callerFlags = flags;
 	frame.destination = &view;
+	if (cut)
+		frame.destinationOrigin = Common::Point(0, 0);
+
+	// The codec clips to the box of what is shown: the corners of a turned picture, as far as the destination holds them
+	Region shown;
+	if (turnsPicture()) {
+		outlineRegion(_matrix, wantedRect(), shown);
+		if (frame.mask)
+			shown.intersectWith(*frame.mask);
+
+		shown.setRect(shown.bounds());
+		frame.mask = &shown;
+	}
+
 	frame.progress = &progress;
 
 	// the band starts at a multiple of the smallest band, and the codec may write blocks beyond the
@@ -579,7 +735,7 @@ ComponentResult DecompressionSequence::decodeDirect(const byte *data, uint32 siz
 	outcome.dropped = (completion & kCompletionDropped) != 0;
 	if (result == kNoErr && !outcome.dropped) {
 		outcome.drew = true;
-		outcome.changed = target;
+		outcome.changed = visible;
 	}
 
 	return result;
@@ -592,19 +748,25 @@ ComponentResult DecompressionSequence::decodeIntermediate(const byte *data, uint
 
 	outcome.usedImageBuffer = true;
 	if (buffersAtTarget()) {
-		// The buffer of the picture that a codec draws where it lands starts white, whatever the codec asks for
+		// The buffer of the picture that a codec draws where it lands is cleared to white when it is the buffer of the sequence, to nothing
+		// when it is made for the draw, and holds the pixels of the destination where it asks for them, which are the pixels that are shown
 		Graphics::Surface &image = *_layer->surface().surfacePtr();
-		uint32 white = image.format.ARGBToColor(255, 255, 255, 255);
-		if (image.format.bytesPerPixel == 1 && _layerColors) {
-			IndexedDevice device(_manager.version());
-			device.setPalette(8, _layer->palette(), _layerColors);
-			white = device.nearest(255, 255, 255);
+		uint32 clear = 0;
+		if (flags & kFrameUseImageBuffer) {
+			clear = image.format.ARGBToColor(255, 255, 255, 255);
+			if (image.format.bytesPerPixel == 1 && _layerColors) {
+				IndexedDevice device(_manager.version());
+				device.setPalette(8, _layer->palette(), _layerColors);
+				clear = device.nearest(255, 255, 255);
+			}
 		}
 
-		image.fillRect(Common::Rect(image.w, image.h), white);
-	} else if (_wants.flags & kIcmWantsDestinationPixels) {
-		copyDestinationToLayer();
+		image.fillRect(Common::Rect(image.w, image.h), clear);
 	}
+
+	// A picture that a codec draws where it lands, into the buffer of the sequence for later, does not read the destination
+	if ((_wants.flags & kIcmWantsDestinationPixels) && !(buffersAtTarget() && (flags & kFrameUseImageBuffer)))
+		copyDestinationToLayer();
 
 	IcmFrame frame;
 	fillFrame(frame, _pending | _newBuffer | kConditionFirstBand | kConditionLastBand | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame) |
@@ -612,9 +774,20 @@ ComponentResult DecompressionSequence::decodeIntermediate(const byte *data, uint
 	frame.data = data;
 	frame.size = size;
 	frame.callerFlags = flags;
+
+	// The buffer lies inside the picture whole: the part that is shown is cut when the buffer is drawn
+	frame.mask = _mask;
+
+	// A picture that is scaled and moved lands at the corner of its buffer: the codec is given the scale only
+	if (buffersAtTarget() && isSimpleMatrix(_matrix)) {
+		frame.matrix.m[2][0] = 0;
+		frame.matrix.m[2][1] = 0;
+	}
+
 	frame.destination = _layer->surface().surfacePtr();
 	frame.destinationFormat = (PixelFormatTag)_bufferFormat;
 	frame.destinationRect = Common::Rect(_layer->surface().w, _layer->surface().h);
+	frame.destinationOrigin = Common::Point(0, 0);
 
 	// A codec that handles the matrix draws the picture where it lands, in a buffer of that size; the mask is for the blit that follows
 	if (!buffersAtTarget())
@@ -646,17 +819,82 @@ ComponentResult DecompressionSequence::decodeIntermediate(const byte *data, uint
 void DecompressionSequence::copyDestinationToLayer() {
 	Graphics::Surface &image = *_layer->surface().surfacePtr();
 	const Graphics::Surface &destination = *_destination.surface;
-	const Common::Rect target = dispatchRect();
-	if (target.width() != image.w || target.height() != image.h)
-		return;
+
+	// What is read is the place of the picture, as high as the buffer is: the rows are counted from the scale of the picture
+	Common::Rect target = dispatchRect();
+	if (buffersAtTarget() && image.h < target.height())
+		target.bottom = target.top + image.h;
 
 	Common::Rect visible = target;
 	visible.clip(Common::Rect(destination.w, destination.h));
 	if (visible.isEmpty())
 		return;
 
+	// The buffer of a picture that is scaled has the size that the scale gives, not the one of the place where it lands: what the place
+	// holds is stretched to it, the part that the destination has to the same part of the buffer
+	if (target.width() != image.w || target.height() != image.h) {
+		if (!buffersAtTarget())
+			return;
+
+		if (destination.format.bytesPerPixel == 1 && !_destination.palette)
+			return;
+
+		// The ratio of the stretch is the one of the whole place; what lies outside the destination is not read, and the pixels of the buffer
+		// that it would have made are not written
+		Graphics::Surface padded;
+		padded.create(target.width(), target.height(), destination.format);
+		memset(padded.getPixels(), 0, (size_t)padded.pitch * padded.h);
+		const int bytes = destination.format.bytesPerPixel;
+		for (int y = visible.top; y < visible.bottom; y++) {
+			memcpy(padded.getBasePtr(visible.left - target.left, y - target.top), destination.getBasePtr(visible.left, y), (size_t)visible.width() * bytes);
+		}
+
+		Common::Rect inside(visible.left - target.left, visible.top - target.top, visible.right - target.left, visible.bottom - target.top);
+		int firstColumn = 0, endColumn = image.w, firstRow = 0, endRow = image.h;
+		while (firstColumn < endColumn && (int)(((int64)(2 * firstColumn + 1) * padded.w) / (2 * image.w)) < inside.left)
+			firstColumn++;
+
+		while (endColumn > firstColumn && (int)(((int64)(2 * (endColumn - 1) + 1) * padded.w) / (2 * image.w)) >= inside.right)
+			endColumn--;
+
+		while (firstRow < endRow && (int)(((int64)(2 * firstRow + 1) * padded.h) / (2 * image.h)) < inside.top)
+			firstRow++;
+
+		while (endRow > firstRow && (int)(((int64)(2 * (endRow - 1) + 1) * padded.h) / (2 * image.h)) >= inside.bottom)
+			endRow--;
+
+		Region written(Common::Rect(firstColumn, firstRow, endColumn, endRow));
+		Matrix matrix;
+		matrixFromRects(matrix, Common::Rect(padded.w, padded.h), Common::Rect(image.w, image.h));
+		TransferOptions options;
+		options.mode.mode = kModeDitherCopy;
+		options.path = kPathCopyBits;
+		options.clip = &written;
+		const TransferSource source = bytes == 1 ?
+			TransferSource(padded, _destination.depth ? _destination.depth : 8, _destination.palette, _destination.paletteSize) :
+			TransferSource(padded);
+		transferWarp(source, Common::Rect(padded.w, padded.h), matrix, TransferTarget(image), options, _manager.version());
+		padded.free();
+		return;
+	}
+
 	if (image.format == destination.format) {
 		image.copyRectToSurface(destination, visible.left - target.left, visible.top - target.top, visible);
+		return;
+	}
+
+	// The colours of the entries of the table of an indexed destination go to a layer of direct colour, dithered as a copy does it
+	if (destination.format.bytesPerPixel == 1 && image.format.bytesPerPixel > 1) {
+		if (!_destination.palette)
+			return;
+
+		TransferOptions options;
+		options.mode.mode = kModeDitherCopy;
+		options.diffuse = true;
+		Common::Rect landing = visible;
+		landing.translate(-target.left, -target.top);
+		transferRect(TransferSource(destination, _destination.depth ? _destination.depth : 8, _destination.palette, _destination.paletteSize), visible,
+			TransferTarget(image), landing, options, _manager.version());
 		return;
 	}
 
@@ -726,12 +964,25 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 		options.clip = &clip;
 	}
 
+	// A codec that draws a turned picture itself fills the box of its corners: only what is inside the corners is shown
+	Region outline;
+	if (turnsPicture()) {
+		outlineRegion(_matrix, wantedRect(), outline);
+		outline.offset(-_destination.rect.left, -_destination.rect.top);
+		if (options.clip)
+			outline.intersectWith(*options.clip);
+
+		clip = outline;
+		options.clip = &clip;
+	}
+
 	const bool atTarget = buffersAtTarget();
-	const Common::Rect wanted = atTarget ? Common::Rect(image.w, image.h) : wantedRect();
+	const Common::Rect wanted = atTarget ? Common::Rect(image.w, image.h) : pictureRect();
+	const Common::Rect landed = atTarget ? dispatchRect() : landingRect(wanted);
 
 	// The exact doubling, as the rectangles tell it, is smoothed by the converters unless the codec
 	// makes it itself
-	const Common::Rect landing = dispatchRect();
+	const Common::Rect &landing = landed;
 	options.smoothDouble = !(landing.width() == 2 * wanted.width() && landing.height() == 2 * wanted.height() &&
 		scalesDoubleByItself(_description->format, descriptionDataDepth(_description->video.depth)));
 
@@ -746,7 +997,7 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 	if (_matte && _matte->shortRows && matrixType(_matrix) < kMatrixRotate) {
 		const int minimum = MAX<int32>(_wants.bandMin, 1);
 		const uint bits = target.isIndexed() ? target.depth : _destination.surface->format.bytesPerPixel * 8;
-		if (MatteMask::ofSequence(*_matte, wanted, dispatchRect(), wanted.top - wanted.top % minimum, options.clip, surface, MatteMask::pixelShift(bits),
+		if (MatteMask::ofSequence(*_matte, wanted, landed, wanted.top - wanted.top % minimum, options.clip, surface, MatteMask::pixelShift(bits),
 				_manager.version(), shown)) {
 			options.matte = nullptr;
 			options.clip = &shown;
@@ -758,7 +1009,7 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 		// covers
 		const int minimum = MAX<int32>(_wants.bandMin, 1);
 		const uint bits = target.isIndexed() ? target.depth : _destination.surface->format.bytesPerPixel * 8;
-		if (MatteMask::ofSequence(*_matte, wanted, dispatchRect(), wanted.top - wanted.top % minimum, options.clip, surface, MatteMask::pixelShift(bits),
+		if (MatteMask::ofSequence(*_matte, wanted, landed, wanted.top - wanted.top % minimum, options.clip, surface, MatteMask::pixelShift(bits),
 				_manager.version(), shown)) {
 			options.matte = nullptr;
 			options.clip = &shown;
@@ -767,16 +1018,44 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 		}
 	}
 
-	if (atTarget || (isSimpleMatrix(_matrix) && (matrixType(_matrix) <= kMatrixTranslate || !surface.contains(dispatchRect())))) {
-		const Common::Rect target2 = dispatchRect();
+	// the window of the original has its 24 bit pixels in the order of a Windows bitmap
+	const uint32 destinationFormat = _destination.surface->format.bytesPerPixel == 3 ? (uint32)kPixel24BGR : (uint32)destinationTag();
+	const bool simple = isSimpleMatrix(_matrix);
+	const uint32 pictureFormat = formatOfPicture();
+	const bool byQuickDraw = simple && stretchedByQuickDraw(_manager.capabilities().version(), _mode, _matrix, _mask, pictureFormat, destinationFormat,
+		target.isIndexed(), surface, landed);
 
-		// the window of the original has its 24 bit pixels in the order of a Windows bitmap
-		const uint32 destinationFormat = _destination.surface->format.bytesPerPixel == 3 ? (uint32)kPixel24BGR : (uint32)destinationTag();
-		if (stretchedByQuickDraw(_manager.capabilities().version(), _mode, _matrix, _mask, _bufferFormat, destinationFormat, target.isIndexed(), surface,
-				target2))
+	if (simple && drawsThroughMask(_mask, surface, landed) &&
+			hasMaskedConverter(_manager.version(), pictureFormat, destinationFormat, target.isIndexed()))
+		options.maskedConverter = true;
+
+	if (atTarget || (simple && (matrixType(_matrix) <= kMatrixTranslate || byQuickDraw))) {
+		const Common::Rect target2 = landed;
+
+		if (byQuickDraw)
 			options.path = kPathCopyBits;
 
+		// a run length picture of 16 bits that goes through a mask
+		Region moved;
+		int wrapped = -1;
+		if (_description->format == MKTAG('r', 'l', 'e', ' ') && descriptionDataDepth(_description->video.depth) == 16 && !atTarget &&
+				matrixType(_matrix) <= kMatrixTranslate && !options.matte && options.mode.isCopy() && drawsThroughMask(_mask, surface, target2)) {
+			Region visible(Common::Rect(surface).findIntersectingRect(target2));
+			if (options.clip)
+				visible.intersectWith(*options.clip);
+
+			if (shiftFirstRow(visible, surface, target2, moved, wrapped))
+				options.clip = &moved;
+		}
+
 		transferRect(source, wanted, target, target2, options, _manager.version());
+		if (wrapped >= 0) {
+			TransferOptions plain;
+			plain.mode = options.mode;
+			transferRect(source, Common::Rect(wanted.left + wrapped, wanted.top, wanted.left + wrapped + 1, wanted.top + 1), target,
+				Common::Rect(surface.left, target2.top + 1, surface.left + 1, target2.top + 2), plain, _manager.version());
+		}
+
 		outcome.changed = target2;
 	} else {
 		// the devices of 1, 2 and 4 bits have no converters of the image compression manager: a

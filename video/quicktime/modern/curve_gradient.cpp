@@ -79,7 +79,7 @@ uint readRampStops(Version version, const byte *data, uint32 size, Common::Array
 }
 
 CurveGradient::CurveGradient() : _version(kVersion4_12), _stops(nullptr), _stopCount(0), _first(0), _current(0), _kind(0), _row(-0x7FFFFFFF - 1), _column(0),
-		_position(0), _step(0), _ditherPhase(0), _offsetX(0), _offsetY(0), _signX(0), _signY(0), _slope(0), _bias(0), _length(0), _tangent(0),
+		_position(0), _step(0), _ditherPhase(0), _rowOrigin(0), _offsetX(0), _offsetY(0), _signX(0), _signY(0), _slope(0), _bias(0), _length(0), _tangent(0),
 		_inverseTangent(0), _intercept(0), _scale(0), _distance(0), _centerX(0), _centerY(0) {
 	for (int i = 0; i < 4; i++) {
 		_bounds[i] = 0;
@@ -328,7 +328,7 @@ void CurveGradient::beginSpan(int32 row, int32 column) {
 	if (row != _row)
 		beginRow(row);
 
-	_ditherPhase = (int32)(((uint32)row - 1u) & 1u);
+	_ditherPhase = (int32)(((uint32)(row + _rowOrigin) - 1u) & 1u);
 
 	// The pixels before the span are made and thrown away, and the position along the row moves with them
 	for (int32 before = column - _column; before > 0; before--) {

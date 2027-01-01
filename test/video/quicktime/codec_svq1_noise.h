@@ -308,18 +308,24 @@ public:
 		TS_ASSERT_EQUALS(last.draw(), kPicture16Noise);
 	}
 
-	void test_the_displays_of_24_and_32_bits_get_no_noise() {
+	void test_the_display_of_32_bits_gets_no_noise() {
 		using namespace QuickTimeCodecSvq1NoiseTest;
-		static const uint kDepths[2] = {24, 32};
-		for (uint i = 0; i < ARRAYSIZE(kDepths); i++) {
-			Drawing later(QuickTime::kVersion4_12, kDepths[i]);
-			TS_ASSERT_EQUALS(later.draw(), kPicture32);
+		Drawing later(QuickTime::kVersion4_12, 32);
+		TS_ASSERT_EQUALS(later.draw(), kPicture32);
 
-			Drawing last(QuickTime::kVersion5_02, kDepths[i]);
-			TS_ASSERT_EQUALS(last.draw(), kPicture32);
-		}
+		Drawing last(QuickTime::kVersion5_02, 32);
+		TS_ASSERT_EQUALS(last.draw(), kPicture32);
 
 		Drawing third(QuickTime::kVersion3_0, 32);
 		TS_ASSERT_EQUALS(third.draw(), kPicture32In3);
+	}
+
+	void test_a_bitmap_of_24_bits_with_red_first_gets_the_noise_of_15_bit_words_from_4_1_2_on() {
+		using namespace QuickTimeCodecSvq1NoiseTest;
+		Drawing later(QuickTime::kVersion4_12, 24);
+		TS_ASSERT_EQUALS(later.draw(), kPicture15Noise);
+
+		Drawing last(QuickTime::kVersion5_02, 24);
+		TS_ASSERT_EQUALS(last.draw(), kPicture15Noise);
 	}
 };

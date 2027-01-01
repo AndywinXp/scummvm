@@ -55,6 +55,7 @@ public:
 
 	const Graphics::Surface *decodeFrame(Common::SeekableReadStream &stream) override;
 	const Graphics::Surface *decodeIndexed(Common::SeekableReadStream &stream, const DisplayEntries &display) override;
+	bool drawScaled(Common::SeekableReadStream &stream, const ScaledDraw &draw, Graphics::Surface &destination) override;
 
 	Graphics::PixelFormat getPixelFormat() const override { return Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0); }
 
@@ -104,6 +105,14 @@ const Graphics::Surface *Yuv2Qt::decodeFrame(Common::SeekableReadStream &stream)
 	return &_surface;
 }
 
+bool Yuv2Qt::drawScaled(Common::SeekableReadStream &stream, const ScaledDraw &draw, Graphics::Surface &destination) {
+	Common::Array<byte> sample;
+	if (!readSample(stream, sample))
+		return false;
+
+	return drawYuv2Scaled(sample.data(), sample.size(), _width, _height, draw, destination);
+}
+
 const Graphics::Surface *Yuv2Qt::decodeIndexed(Common::SeekableReadStream &stream, const DisplayEntries &display) {
 	if (!display.palette || display.colors == 0)
 		return nullptr;
@@ -130,7 +139,144 @@ const Graphics::Surface *Yuv2Qt::decodeIndexed(Common::SeekableReadStream &strea
 	return &_indices;
 }
 
+// The quotient of two numbers as a 16.16 number, rounded to the nearest and then cut to the sixteenth bit
+int32 divideFixed(int32 numerator, int32 denominator) {
+	if (denominator == 0)
+		return numerator >= 0 ? INT32_MAX : INT32_MIN;
+
+	const bool negative = (((uint32)numerator ^ (uint32)denominator) & 0x80000000u) != 0;
+	int32 top = numerator == INT32_MIN ? INT32_MAX : numerator;
+	int32 bottom = denominator == INT32_MIN ? INT32_MAX : denominator;
+	if (top < 0)
+		top = -top;
+
+	if (bottom < 0)
+		bottom = -bottom;
+
+	// the sum puts the quotient in the low bits of the mantissa, whose lowest bit is a 2^-17
+	union {
+		double value;
+		uint64 bits;
+	} converted;
+	converted.value = (double)top / (double)bottom + 34359738368.0;
+	if (((uint32)(converted.bits >> 32) & 0x000FFFFFu) != 0)
+		return negative ? INT32_MIN : INT32_MAX;
+
+	const uint32 magnitude = (uint32)converted.bits >> 1;
+	return negative ? -(int32)magnitude : (int32)magnitude;
+}
+
+// The distance between two samples of the picture along an axis: the picture less its margin, over
+// the whole of it, over the scale
+int32 sampleStep(int32 scale, int32 length, int32 margin) {
+	if (scale == 0x10000)
+		return scale;
+
+	const int32 whole = (int32)((uint32)length << 16);
+	return divideFixed(divideFixed(whole - margin, whole), scale);
+}
+
 } // End of anonymous namespace
+
+bool drawYuvScaled(const YuvSamples &samples, uint16 width, uint16 height, const Common::Rect &source, const Common::Rect &target,
+		const Common::Rect &visible, Fixed xScale, Fixed yScale, Graphics::Surface &destination) {
+	if (destination.format.bytesPerPixel != 4 || xScale <= 0 || yScale <= 0 || visible.isEmpty() || height == 0)
+		return false;
+
+	static const YuvToRgb converter(1.0);
+
+	// 16.16 positions of the first sample and the steps; the margins keep the last pixel inside the picture
+	const int32 xStep = sampleStep(xScale, (int16)width, 98304);
+	const int32 yStep = sampleStep(yScale, (int16)height, 0x10000);
+	const int32 clipX = visible.left - target.left;
+	const int32 clipY = visible.top - target.top;
+	int32 startX = (int32)((uint32)source.left << 16) + clipX * xStep;
+	int32 startY = (int32)((uint32)source.top << 16) + clipY * yStep;
+	if (xScale != 0x10000)
+		startX += 28672;
+
+	if (yScale != 0x10000)
+		startY += 28672;
+
+	// the pixels are written in pairs that share a chroma sample, from the first one that lies on an
+	// address that is a multiple of eight bytes; a row of a few pixels has no pairs
+	const int32 columns = visible.width();
+	int32 head = columns;
+	int32 pairs = 0;
+	if (columns > 4) {
+		head = (int32)(((uintptr)destination.getBasePtr(0, 0) >> 2) & 1);
+		pairs = (columns - head) >> 1;
+	}
+
+	const Graphics::PixelFormat &format = destination.format;
+	int32 y = startY;
+	for (int row = 0; row < visible.height() && row < destination.h; row++, y += yStep) {
+		const int32 sourceRow = (int32)(int16)(y >> 16);
+		byte *out = (byte *)destination.getBasePtr(0, row);
+		int32 x = startX;
+
+		for (int column = 0; column < columns; column++, x += xStep) {
+			// the second pixel of a pair has the chroma of the first
+			const bool second = column >= head && column < head + 2 * pairs && ((column - head) & 1);
+			const int32 chromaAt = second ? x - xStep : x;
+
+			int luma, cb, cr;
+			if (!samples.luma(sourceRow, x >> 16, luma) || !samples.chroma(sourceRow, chromaAt >> 17, cb, cr))
+				continue;
+
+			byte red, green, blue;
+			converter.convert(luma, cb, cr, red, green, blue);
+			*(uint32 *)(out + 4 * column) = format.RGBToColor(red, green, blue);
+		}
+	}
+
+	return true;
+}
+
+namespace {
+
+// The bytes of a picture of 'yuv2': the groups of four bytes hold the luma of a pixel, the blue
+// chroma, the luma of the next pixel and the red chroma
+class Yuv2Samples : public YuvSamples {
+public:
+	Yuv2Samples(const byte *data, uint32 size, int32 rowBytes) : _data(data), _size(size), _rowBytes(rowBytes) {}
+
+	bool luma(int32 row, int32 column, int &value) const override {
+		const int32 offset = row * _rowBytes + 2 * column;
+		if (offset < 0 || (uint32)offset >= _size)
+			return false;
+
+		value = _data[offset];
+		return true;
+	}
+
+	bool chroma(int32 row, int32 pair, int &cb, int &cr) const override {
+		const int32 offset = row * _rowBytes + 4 * pair;
+		if (offset < 0 || (uint32)offset + 3 >= _size)
+			return false;
+
+		cb = (int8)_data[offset + 1];
+		cr = (int8)_data[offset + 3];
+		return true;
+	}
+
+private:
+	const byte *_data;
+	uint32 _size;
+	int32 _rowBytes;
+};
+
+} // End of anonymous namespace
+
+bool drawYuv2Scaled(const byte *data, uint32 size, uint16 width, uint16 height, const ScaledDraw &draw, Graphics::Surface &destination) {
+	if (height == 0)
+		return false;
+
+	// the rows hold the pairs of pixels in groups of four bytes
+	const int32 evenWidth = width + (width & 1);
+	const int32 rowBytes = (int16)(draw.dataSize ? draw.dataSize / (int16)height : 2 * evenWidth);
+	return drawYuvScaled(Yuv2Samples(data, size, rowBytes), width, height, draw.source, draw.target, draw.visible, draw.xScale, draw.yScale, destination);
+}
 
 Image::Codec *createYuv2Codec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version) {
 	return new Yuv2Qt(width, height, version);

@@ -81,9 +81,18 @@ bool containsPoint(const int32 clip[4], const int32 point[2]) {
 	return clip[0] <= point[0] && clip[1] <= point[1] && clip[2] >= point[0] && clip[3] >= point[1];
 }
 
+// A box that has its edges the wrong way round (a shape that lies outside the clip makes one) is not an error: a number below the first
+// edge takes the first, any other above the second takes the second
+int32 clampWithin(int32 value, int32 low, int32 high) {
+	if (value < low)
+		return low;
+
+	return value > high ? high : value;
+}
+
 void clampPoint(const int32 clip[4], const int32 point[2], int32 clamped[2]) {
-	clamped[0] = CLIP<int32>(point[0], clip[0], clip[2]);
-	clamped[1] = CLIP<int32>(point[1], clip[1], clip[3]);
+	clamped[0] = clampWithin(point[0], clip[0], clip[2]);
+	clamped[1] = clampWithin(point[1], clip[1], clip[3]);
 }
 
 int16 finishClippedLine(const int32 *output, int32 *out, int32 lastX, int32 lastY) {
@@ -670,7 +679,7 @@ int splitCurveAtEdges(const int32 curve[6], const int32 clip[4], const int32 bou
 			for (int i = 0; i < found; i++) {
 				pointCursor[1] = edgeY;
 				const int32 x = evaluateCoordinate(curve[0], curve[2], curve[4], *parameterCursor++);
-				pointCursor[0] = CLIP<int32>(x, clip[0], clip[2]);
+				pointCursor[0] = clampWithin(x, clip[0], clip[2]);
 				pointCursor += 2;
 			}
 
@@ -683,7 +692,7 @@ int splitCurveAtEdges(const int32 curve[6], const int32 clip[4], const int32 bou
 			for (int i = 0; i < found; i++) {
 				pointCursor[0] = edgeX;
 				const int32 y = evaluateCoordinate(curve[1], curve[3], curve[5], *parameterCursor++);
-				pointCursor[1] = CLIP<int32>(y, clip[1], clip[3]);
+				pointCursor[1] = clampWithin(y, clip[1], clip[3]);
 				pointCursor += 2;
 			}
 

@@ -66,6 +66,34 @@ ComponentResult VideoMediaHandler::task(uint32 flags, TimeValue movieTime, uint3
 	return error;
 }
 
+// The codec of the last frame answered that its picture changes by itself and must be decoded again at the next task. The
+// releases differ in the answers that count: 3.0 knows the change with the time of the movie, 4.1.2 asks for it while the movie
+// plays or when the codec asks for the next idle too, and 5.02 draws again for either of them.
+bool VideoMediaHandler::pictureChangesByItself() const {
+	if (_version >= kVersion5_02)
+		return _updateOnTimeChange || _updateOnNextIdle;
+
+	if (_version >= kVersion4_12)
+		return _updateOnTimeChange && (rate() || _updateOnNextIdle);
+
+	return _updateOnTimeChange;
+}
+
+// The pictures that the sprites had are gone: the next task draws the sample on show again
+void VideoMediaHandler::imagesTakenBack() {
+	_drawnSample = 0;
+	if (_version < kVersion5_02)
+		_referenceSample = 0;
+}
+
+// The time that the clock gives, before the range of the movie cuts it, against the track
+bool VideoMediaHandler::timeOutsideTrack() {
+	TimeRecord unpinned;
+	host().timeBase().status(&unpinned);
+	const int32 time = (int32)convertTimeScale(unpinned.value, unpinned.scale, host().movieTimeScale());
+	return time < 0 || time > host().edits().duration();
+}
+
 ComponentResult VideoMediaHandler::runTask(uint32 flags, TimeValue movieTime, uint32 &result) {
 	_primedTime = -1;
 
@@ -78,7 +106,12 @@ ComponentResult VideoMediaHandler::runTask(uint32 flags, TimeValue movieTime, ui
 	pass.decodedCurrentFrame = false;
 	pass.error = kNoErr;
 
-	if (activeStart() >= 0) {
+	// From 4.1.2 a task does nothing while the time of the time base is outside the track
+	if (activeStart() < 0 || (_version >= kVersion4_12 && timeOutsideTrack())) {
+		// The movie leaves the area of a track alone that says so when it draws it again from 5.0.2 on
+		if (_version >= kVersion5_02 && pass.resetQueue)
+			pass.result |= kResultOutside;
+	} else {
 		if (_isEffect)
 			effectPass(pass);
 		else
@@ -171,6 +204,11 @@ void VideoMediaHandler::taskPass(TaskPass &pass) {
 	if (mediaTime < 0) {
 		_drawnSample = 0;
 		return;
+	}
+
+	if (pictureChangesByItself()) {
+		_drawnSample = 0;
+		_referenceSample = 0;
 	}
 
 	int32 sample = sampleNumberAt(mediaTime);
@@ -741,6 +779,13 @@ ComponentResult VideoMediaHandler::decompressSample(int32 sample, uint32 flags, 
 	// frame decoded there as well
 	if (result == kNoErr)
 		_requireSyncSample = frame.sequenceSensitive && frame.usedImageBuffer;
+
+	// What the codec says of the picture that it made: drawn again by itself, at the next task
+	if (result == kNoErr && !(flags & kFrameOnlyScreenUpdate)) {
+		_updateOnTimeChange = (frame.completion & kCompletionUpdateOnTimeChange) != 0;
+		if (_version >= kVersion4_12)
+			_updateOnNextIdle = (frame.completion & kCompletionUpdateOnNextIdle) != 0;
+	}
 
 	return result;
 }

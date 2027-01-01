@@ -24,6 +24,7 @@
 #include "common/util.h"
 
 #include "video/quicktime/common/fixmath.h"
+#include "video/quicktime/modern/effects.h"
 #include "video/quicktime/modern/transfer.h"
 
 namespace QuickTimeModern {
@@ -263,8 +264,9 @@ void SpriteWorld::paintBackground(Layer *layer, const Common::Rect &area) {
 	else
 		color = format.RGBToColor((byte)(_background[0] >> 8), (byte)(_background[1] >> 8), (byte)(_background[2] >> 8));
 
-	// A solid fill of a picture of 16 bits comes out with the two bytes of the pixel swapped
-	if (format.bytesPerPixel == 2)
+	// The fill of the picture comes out with the two bytes of a pixel of 16 bits swapped; the background
+	// picture of the sprites of the background layer is painted by the handler and comes out right
+	if (format.bytesPerPixel == 2 && layer != _backgroundPicture)
 		color = (uint32)SWAP_BYTES_16((uint16)color);
 
 	fillRect(TransferTarget(*layer->surface().surfacePtr()), visible, color);
@@ -351,6 +353,13 @@ void SpriteWorld::disposeSprite(Sprite *sprite) {
 	for (uint i = 0; i < _sprites.size(); i++) {
 		if (_sprites[i] == sprite) {
 			_sprites.remove_at(i);
+			break;
+		}
+	}
+
+	for (uint i = 0; i < _updating.size(); i++) {
+		if (_updating[i] == sprite) {
+			_updating.remove_at(i);
 			break;
 		}
 	}
@@ -519,7 +528,12 @@ void SpriteWorld::drawBackgroundSprite(Sprite *sprite) {
 
 void SpriteWorld::drawSprite(Sprite *sprite) {
 	FrameOutcome outcome;
-	sprite->_sequence->decompressFrame(sprite->_image->data.data(), sprite->_image->data.size(), 0, outcome);
+	const ComponentResult result = sprite->_sequence->decompressFrame(sprite->_image->data.data(), sprite->_image->data.size(), 0, outcome);
+
+	// A picture that changes by itself is drawn again after the world was put into the movie
+	const uint16 updates = _icm.version() >= kVersion4_12 ? (kCompletionUpdateOnTimeChange | kCompletionUpdateOnNextIdle) : kCompletionUpdateOnTimeChange;
+	if (result == kNoErr && (outcome.completion & updates))
+		_updating.push_back(sprite);
 }
 
 bool SpriteWorld::render() {
@@ -573,6 +587,11 @@ void SpriteWorld::compose(const Matrix &matrix, const Region *clip, const Graphi
 
 	_map.clear();
 	_dirty = false;
+
+	for (uint i = 0; i < _updating.size(); i++)
+		markDirty(_updating[i]);
+
+	_updating.clear();
 }
 
 bool SpriteWorld::hitsSprite(const Sprite *sprite, Fixed x, Fixed y, uint32 flags) const {
@@ -591,13 +610,22 @@ bool SpriteWorld::hitsSprite(const Sprite *sprite, Fixed x, Fixed y, uint32 flag
 	Fixed point[2] = {x, y};
 	transformPoints(inverse, point, 1);
 
-	const SpriteImage &image = *sprite->_image;
+	SpriteImage &image = *sprite->_image;
 	const int px = fixRound(point[0]);
 	const int py = fixRound(point[1]);
 	if (px < 0 || px >= image.description.video.width || py < 0 || py >= image.description.video.height)
 		return false;
 
-	if (!(flags & kSpriteHitImage) || image.shape.isEmpty())
+	if (!(flags & kSpriteHitImage))
+		return true;
+
+	if (image.shapePending) {
+		curveHitPixels(image.version, image.description.video.width, image.description.video.height, image.data.data(), image.data.size(),
+			image.shape.alpha);
+		image.shapePending = false;
+	}
+
+	if (image.shape.isEmpty())
 		return true;
 
 	// the codec tells the pixels of the pictures of 8 and 16 bits, and of 24 and 32 in the later

@@ -292,6 +292,39 @@ public:
 		TS_ASSERT_EQUALS((int)red, 255);
 	}
 
+	void test_a_sprite_whose_picture_changes_by_itself_is_drawn_again_by_the_next_idle() {
+		for (int release = 0; release < 2; release++) {
+			QuickTimeModernSpriteTest::SpriteHost host(release ? QuickTime::kVersion4_12 : QuickTime::kVersion3_0);
+			const uint16 black[3] = {0, 0, 0};
+			World world(host.compositor(), host.icm(), 160, 120, black, false);
+
+			// a codec that makes a picture of its own and says that it changes at every idle
+			ImagePtr flames(new SpriteImage());
+			flames->description.kind = QuickTime::kMediaVideo;
+			flames->description.format = MKTAG('f', 'i', 'r', 'e');
+			flames->description.dataRefIndex = 1;
+			flames->description.video.width = 40;
+			flames->description.video.height = 30;
+			flames->description.video.depth = 32;
+			flames->description.video.clutId = -1;
+			flames->ready = true;
+			Sprite *fire = world.newSprite(flames, QuickTimeModernSpriteTest::translation(10, 10), true, 0, copyMode());
+			TS_ASSERT(fire->canDraw());
+
+			for (int idle = 0; idle < 3; idle++) {
+				TS_ASSERT(world.render());
+				world.compose(identity(), nullptr, copyMode(), nullptr);
+				TS_ASSERT(world.isDirty());
+			}
+
+			// without the sprite nothing changes by itself
+			world.disposeSprite(fire);
+			world.render();
+			world.compose(identity(), nullptr, copyMode(), nullptr);
+			TS_ASSERT(!world.isDirty());
+		}
+	}
+
 	void test_a_sprite_that_touches_a_changed_cell_is_drawn_whole() {
 		QuickTimeModernSpriteTest::SpriteHost host;
 		const uint16 black[3] = {0, 0, 0};

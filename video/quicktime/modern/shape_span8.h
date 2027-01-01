@@ -62,6 +62,12 @@ public:
 	void setGradient(CurveGradient *gradient) { _gradient = gradient; }
 
 	/**
+	 * The row of the display that the first row of the picture is in; the block of the lookup that
+	 * a pixel takes its entry from goes by the parity of the row of the display.
+	 */
+	void setRowOrigin(int32 row) { _rowOrigin = row; }
+
+	/**
 	 * Draw a row of a span.
 	 *
 	 * @param span       Where it is.
@@ -91,6 +97,7 @@ private:
 	CurveGradient *_gradient;
 	int32 _wordOfColors;
 	int32 _row;
+	int32 _rowOrigin;
 	bool _reversed;
 	byte _colors[4];
 	byte _inOrder[4];

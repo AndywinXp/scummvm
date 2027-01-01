@@ -70,6 +70,12 @@ public:
 	void setup(QuickTime::Version version, int32 kind, const Common::Array<RampStop> &stops, uint first, int32 value, int32 centerX, int32 centerY,
 		const int32 bounds[4]);
 
+	/**
+	 * The row of the display that the first row of the picture is in. The dither of the pixels
+	 * goes by the parity of the row of the display, not of the row of the picture.
+	 */
+	void setRowOrigin(int32 row) { _rowOrigin = row; }
+
 	/** Move to the first pixel of a span of a row. */
 	void beginSpan(int32 row, int32 column);
 
@@ -106,6 +112,7 @@ private:
 	int32 _channel[4];    // red, green, blue and alpha of the pixel, as the part of the way from the stop that it is at
 	int32 _channelStep[4];
 	int32 _ditherPhase;
+	int32 _rowOrigin;
 
 	// A linear gradient
 	int32 _offsetX, _offsetY, _signX, _signY;

@@ -380,8 +380,13 @@ ComponentResult CodecAdapter::decodeFrame(State &state, const DecompressRequest 
 
 ComponentResult CodecAdapter::writeRows(State &state, const DecompressRequest &request) {
 	const Graphics::Surface &frame = *state.frame;
-	const int width = MIN<int>(state.width ? state.width : frame.w, frame.w);
-	const int rows = MIN<int>(state.height ? state.height : frame.h, frame.h);
+	int width = MIN<int>(state.width ? state.width : frame.w, frame.w);
+	int rows = MIN<int>(state.height ? state.height : frame.h, frame.h);
+
+	// A destination that has the room that the codec asked for beyond the picture gets what the decoder wrote there
+	if (request.destination && request.destination->h > rows && request.stopRow > rows)
+		rows = MIN<int>(MIN<int>(request.stopRow, request.destination->h), frame.h);
+
 	const int top = MAX<int>(request.startRow, 0);
 	int bottom = MIN<int>(request.stopRow, rows);
 

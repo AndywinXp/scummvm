@@ -238,6 +238,8 @@ struct IcmFrame {
 	uint32 accuracy;
 	Common::Rect sourceRect;                         // The part of the image that is wanted.
 	Common::Rect destinationRect;                    // Where it goes, for the matrices that only scale and move.
+	Common::Point destinationOrigin;                 // The place in the surface of the first pixel of the destination.
+	Common::Rect visibleRect;                        // What destinationRect shows of the destination, for a codec that clips by itself; empty for all.
 	QuickTime::Matrix matrix;
 	GraphicsMode mode;
 	const QuickTime::Region *mask;                   // 0 for none.
@@ -458,6 +460,15 @@ struct SequenceSetup {
 	}
 };
 
+/**
+ * The bits that a codec adds to the completion of a frame to say that its
+ * picture changes by itself.
+ */
+enum IcmCompletion {
+	kCompletionUpdateOnNextIdle = 1 << 9,     // The picture is drawn again at the next idle.
+	kCompletionUpdateOnTimeChange = 1 << 12   // The picture is drawn again when the time of the movie changes.
+};
+
 /** What a frame did (the out flags of CDSequenceDecompressFrame). */
 struct FrameOutcome {
 	bool drew;              // Pixels of the destination changed.
@@ -626,6 +637,21 @@ public:
 	QuickTime::ComponentResult setSourceRect(const Common::Rect &rect);
 
 	/**
+	 * Draw the columns and rows that the codec decodes beyond the edges of the image as well, up to
+	 * what it asked to be given room for. The destination is as big as the whole picture then.
+	 *
+	 * @param columns  How many columns past the right edge.
+	 * @param rows     How many rows past the bottom edge.
+	 */
+	void setPictureExtension(uint16 columns, uint16 rows);
+
+	/**
+	 * The columns and rows past the edges of the image that the codec asked for
+	 * room to decode into.
+	 */
+	void codecExtension(uint16 &columns, uint16 &rows) const;
+
+	/**
 	 * Set the accuracy of the decode, from 0 to 1024; a sequence starts with 512,
 	 * which is normal. Codecs that decode in more than one way take the faster
 	 * one up to it.
@@ -705,9 +731,19 @@ private:
 	QuickTime::ComponentResult negotiateWith(CodecCandidate &candidate, uint32 conditions, uint32 callerFlags, const byte *data, uint32 size);
 	bool decide();
 	bool goesDirect(uint32 frameFlags, int &matched) const;
-	/** Whether the buffer of the codec has the size of the picture on the destination: a codec that handles any matrix draws it there. */
+	/**
+	 * Whether the buffer of the codec has the size of the picture on the
+	 * destination: a codec that handles any matrix draws it there.
+	 */
 	bool buffersAtTarget() const { return (_wants.flags & kIcmCanTransform) != 0; }
+
+	/**
+	 * Whether the codec draws a turned or skewed picture itself; what it draws is shown through the
+	 * outline of the corners of the picture.
+	 */
+	bool turnsPicture() const { return buffersAtTarget() && QuickTime::matrixType(_matrix) >= QuickTime::kMatrixRotate; }
 	QuickTime::ComponentResult ensureLayer();
+	uint32 formatOfPicture() const;
 	QuickTime::ComponentResult decodeDirect(const byte *data, uint32 size, uint32 flags, Progress &progress, FrameOutcome &outcome);
 	QuickTime::ComponentResult decodeIntermediate(const byte *data, uint32 size, uint32 flags, Progress &progress, FrameOutcome &outcome);
 	QuickTime::ComponentResult drawLayer(FrameOutcome &outcome);
@@ -717,7 +753,10 @@ private:
 	Common::Rect imageRect() const;
 	Common::Rect wantedRect() const;
 	Common::Rect dispatchRect() const;
+	Common::Rect pictureRect() const;
+	Common::Rect landingRect(const Common::Rect &wanted) const;
 	void fillFrame(IcmFrame &frame, uint32 conditions) const;
+	const QuickTime::Region *codecMask() const;
 	void releaseLayer();
 	void invalidate(uint32 conditions);
 	void closeCodec();
@@ -733,7 +772,10 @@ private:
 	IcmDestination _destination;
 	QuickTime::Matrix _matrix;
 	Common::Rect _sourceRect;
+	uint16 _extraColumns;    // The columns and rows past the image that are drawn with it.
+	uint16 _extraRows;
 	const QuickTime::Region *_mask;
+	mutable QuickTime::Region _cutMask;
 	const Matte *_matte;
 	GraphicsMode _mode;
 	uint32 _accuracy;

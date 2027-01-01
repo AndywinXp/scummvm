@@ -72,10 +72,18 @@ public:
 			ShapeFiller(version, clip), _surface(surface), _device(device), _transfer(nullptr), _stops(nullptr), _firstStop(0), _gradientKind(0),
 			_lastColor(0), _lastIndex(0), _haveIndex(false) {
 		setPastRight(true);
+
 		if (surface.format.bytesPerPixel == 2)
 			_pairs.reset(new Span16Writer(surface, is565, origin));
 		else if (surface.format.bytesPerPixel == 1 && device)
 			_bytes.reset(new Span8Writer(surface, *device, origin, version < kVersion4_12));
+	}
+
+	// The row of the display that the first row of the picture is in: the dither of the gradients goes by its parity
+	void setRowOrigin(int32 row) {
+		_gradient.setRowOrigin(row);
+		if (_bytes)
+			_bytes->setRowOrigin(row);
 	}
 
 	// The mode that the pixels are made with; none for the colour of the shape as it is
@@ -206,10 +214,18 @@ bool readNumber(const byte *body, uint32 bodySize, int32 &value) {
 	return true;
 }
 
+// What an instance keeps from one picture to the next: the edge buffer of the shapes stays allocated and is not cleared, so the first shape of a
+// picture finds in it the columns that the last shape of the picture before left
+struct CurveInstance {
+	Common::Array<int32> edgeMemory;
+};
+
 class CurveCodec : public ImageCodec {
 public:
 	explicit CurveCodec(Version version) : _version(version) {}
 
+	ComponentResult open(ComponentInstance *instance) override;
+	void close(ComponentInstance *instance) override;
 	ComponentResult getCodecInfo(ComponentInstance *instance, CodecInfo &info) override;
 	ComponentResult preDecompress(ComponentInstance *instance, const IcmFrame &frame, CodecWants &wants) override;
 	ComponentResult bandDecompress(ComponentInstance *instance, const IcmFrame &frame, uint16 &completion) override;
@@ -221,12 +237,22 @@ private:
 
 	static bool readDepthHint(const IcmFrame &frame, uint &depth, bool &offscreen);
 	void pixelFormats(const IcmFrame &frame, Common::Array<OSType> &formats) const;
-	static Matrix surfaceMatrix(const IcmFrame &frame, Common::Rect &placed);
+	static Matrix surfaceMatrix(const IcmFrame &frame, Common::Point &origin);
 	void drawPath(CurvePainter &painter, const ShapeState &state, const Matrix &matrix, const int32 *clip, const Common::Rect &picture,
 		const byte *body, uint32 bodySize) const;
 	void render(CurvePainter &painter, const byte *data, uint32 size, const Matrix &matrix, const int32 *clip, const Common::Rect &picture,
 		bool hitTest) const;
 };
+
+ComponentResult CurveCodec::open(ComponentInstance *instance) {
+	setStorage(instance, new CurveInstance());
+	return kNoErr;
+}
+
+void CurveCodec::close(ComponentInstance *instance) {
+	delete static_cast<CurveInstance *>(storage(instance));
+	setStorage(instance, nullptr);
+}
 
 ComponentResult CurveCodec::getCodecInfo(ComponentInstance *instance, CodecInfo &info) {
 	info = CodecInfo();
@@ -344,25 +370,28 @@ ComponentResult CurveCodec::preDecompress(ComponentInstance *instance, const Icm
 	return kNoErr;
 }
 
-// The matrix of the frame takes the path to the pixels of the port; the destination starts where the image lands in it. A buffer
-// of the codec holds the image as it is: the matrix is for the blit that follows.
-Matrix CurveCodec::surfaceMatrix(const IcmFrame &frame, Common::Rect &placed) {
+// The matrix of the frame takes the path to the pixels of the port; the destination starts where the image lands in it, or at the
+// corner of the surface when the image lands partly outside. A buffer of the codec holds the image as it is: the matrix is for the blit
+// that follows.
+Matrix CurveCodec::surfaceMatrix(const IcmFrame &frame, Common::Point &origin) {
 	Matrix matrix = frame.matrix;
+	origin = Common::Point();
 
 	// A frame that has no matrix draws the path as it is
 	if (frame.toImageBuffer || (!matrix.m[0][0] && !matrix.m[1][1] && !matrix.m[2][2])) {
 		matrixIdentity(matrix);
-		placed = Common::Rect();
 		return matrix;
 	}
 
-	placed = frame.sourceRect;
+	Common::Rect placed = frame.sourceRect;
 	if (placed.isEmpty())
 		placed = Common::Rect(frame.description->video.width, frame.description->video.height);
 
 	transformRect(matrix, placed);
-	matrix.m[2][0] -= (Fixed)((uint32)placed.left << 16);
-	matrix.m[2][1] -= (Fixed)((uint32)placed.top << 16);
+	origin = Common::Point(placed.left - frame.destinationRect.left + frame.destinationOrigin.x,
+		placed.top - frame.destinationRect.top + frame.destinationOrigin.y);
+	matrix.m[2][0] -= (Fixed)((uint32)origin.x << 16);
+	matrix.m[2][1] -= (Fixed)((uint32)origin.y << 16);
 	return matrix;
 }
 
@@ -401,8 +430,8 @@ ComponentResult CurveCodec::bandDecompress(ComponentInstance *instance, const Ic
 		return kParamErr;
 
 	Graphics::Surface &surface = *frame.destination;
-	Common::Rect placed;
-	const Matrix matrix = surfaceMatrix(frame, placed);
+	Common::Point pictureOrigin;
+	const Matrix matrix = surfaceMatrix(frame, pictureOrigin);
 
 	// The shapes are cut to the destination, or to the rectangle of the mask
 	Common::Rect picture(surface.w, surface.h);
@@ -410,7 +439,7 @@ ComponentResult CurveCodec::bandDecompress(ComponentInstance *instance, const Ic
 	const int32 *clip = nullptr;
 	if (frame.mask && frame.mask->isRect() && !frame.toImageBuffer) {
 		Common::Rect box = frame.mask->bounds();
-		box.translate(-placed.left, -placed.top);
+		box.translate(-pictureOrigin.x, -pictureOrigin.y);
 		const int extend = _version >= kVersion4_12 ? 0 : 1;
 		clipBox[0] = (int32)((uint32)box.left << 16);
 		clipBox[1] = (int32)((uint32)box.top << 16);
@@ -421,17 +450,20 @@ ComponentResult CurveCodec::bandDecompress(ComponentInstance *instance, const Ic
 	}
 
 	// The pairs of 16 bit pixels are counted from the left of the surface that the picture is a part of
-	const int32 origin = frame.toImageBuffer ? 0 : frame.destinationRect.left;
+	const int32 origin = frame.toImageBuffer ? 0 : frame.destinationOrigin.x;
+	const int32 rowOrigin = frame.toImageBuffer ? 0 : frame.destinationOrigin.y;
 	IndexedDevice device(_version);
 	const bool indexed = surface.format.bytesPerPixel == 1 && frame.palette && frame.paletteSize;
 	if (indexed)
 		device.setPalette(8, frame.palette, frame.paletteSize);
 
 	CurvePainter painter(_version, surface, picture, frame.destinationFormat == kPixel16LE565, origin, indexed ? &device : nullptr);
+	painter.setRowOrigin(rowOrigin);
 
 	// The edges of the shapes of a stream are kept in one buffer: each shape finds in its edges the columns that the shape before it left
+	CurveInstance *kept = static_cast<CurveInstance *>(storage(instance));
 	Common::Array<int32> edgeMemory;
-	painter.setEdgeMemory(&edgeMemory);
+	painter.setEdgeMemory(kept ? &kept->edgeMemory : &edgeMemory);
 	render(painter, frame.data, frame.size, matrix, clip, picture, false);
 	completion = 3;
 	return kNoErr;

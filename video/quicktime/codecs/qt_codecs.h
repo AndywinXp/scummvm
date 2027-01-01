@@ -57,6 +57,8 @@ struct DisplayEntries {
  * raw decoder only), so the adapter says how the frames leave before it
  * decodes them.
  */
+struct ScaledDraw;
+
 class QtCodec : public Image::Codec {
 public:
 	/**
@@ -125,6 +127,14 @@ public:
 	 *         decoder that does not write entries.
 	 */
 	virtual const Graphics::Surface *decodeIndexed(Common::SeekableReadStream &stream, const DisplayEntries &display) { return nullptr; }
+
+	/**
+	 * Decodes a frame and draws it scaled and cut into a destination, as the decompressor of component
+	 * video makes it for a scaled copy.
+	 *
+	 * @return false for a decoder that does not draw scaled, or an error
+	 */
+	virtual bool drawScaled(Common::SeekableReadStream &stream, const ScaledDraw &draw, Graphics::Surface &destination) { return false; }
 };
 
 /**
@@ -149,6 +159,71 @@ Image::Codec *createMjpbCodec(const CodecProfile &profile, uint16 width, uint16 
 Image::Codec *createMsvcCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createFlicCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createYuv2Codec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
+
+/**
+ * The samples of a picture of component video: the luma of every pixel and the chroma of every pair
+ * of pixels.
+ */
+class YuvSamples {
+public:
+	virtual ~YuvSamples() {}
+
+	/**
+	 * @param row     The row of the picture.
+	 * @param column  The column of the pixel.
+	 * @return false for a pixel that the picture does not have
+	 */
+	virtual bool luma(int32 row, int32 column, int &value) const = 0;
+
+	/**
+	 * @param pair  The number of the pair of pixels, the pixels 2 * pair and 2 * pair + 1.
+	 * @param cb    Receives the blue chroma, from -128 to 127.
+	 * @param cr    Receives the red chroma, from -128 to 127.
+	 * @return false for a pair that the picture does not have
+	 */
+	virtual bool chroma(int32 row, int32 pair, int &cb, int &cr) const = 0;
+};
+
+/**
+ * Draw a picture of component video scaled to the pixels of a destination, the way the decompressor
+ * of component video makes the picture of a scaled copy of normal accuracy.
+ *
+ * The picture is sampled at positions that start a little inside its first pixel and move by the
+ * inverse of the scale, so that the last pixel of the destination falls inside the picture. Pairs
+ * of destination pixels share the chroma of the first of them; where the pairs start depends on
+ * the address of the first pixel that is written.
+ *
+ * @param samples      The picture.
+ * @param width        The width of the picture, as the description says.
+ * @param height       The height of the picture, as the description says.
+ * @param source       The part of the picture that is drawn.
+ * @param target       Where the part lands; it holds the pixels that are drawn and the ones that the
+ *                     destination cuts.
+ * @param visible      The pixels of the target that are written, a part of it.
+ * @param xScale       The horizontal scale, 16.16, positive.
+ * @param yScale       The vertical scale, 16.16, positive.
+ * @param destination  The pixels of the visible part, its first pixel being the corner of it.
+ * @return false when the destination has no layout that the function writes
+ */
+bool drawYuvScaled(const YuvSamples &samples, uint16 width, uint16 height, const Common::Rect &source, const Common::Rect &target,
+	const Common::Rect &visible, Fixed xScale, Fixed yScale, Graphics::Surface &destination);
+
+/** Where a scaled picture goes: the geometry of drawYuvScaled. */
+struct ScaledDraw {
+	Common::Rect source;
+	Common::Rect target;
+	Common::Rect visible;
+	Fixed xScale;
+	Fixed yScale;
+	uint32 dataSize;   // The size of the data of a frame that the description says, 0 for none.
+
+	ScaledDraw() : xScale(0x10000), yScale(0x10000), dataSize(0) {}
+};
+
+/**
+ * Draw the packed 4:2:2 picture of a 'yuv2' sample scaled to a destination.
+ */
+bool drawYuv2Scaled(const byte *data, uint32 size, uint16 width, uint16 height, const ScaledDraw &draw, Graphics::Surface &destination);
 Image::Codec *createSvq1Codec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createIndeo3Codec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);
 Image::Codec *createIndeo4Codec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version);

@@ -37,8 +37,9 @@ static const QuickTime::OSType kVideoMediaType = MKTAG('v', 'i', 'd', 'e');
 struct DecodedFrame {
 	bool usedImageBuffer;    // The frame went through the picture of the codec instead of straight into the target.
 	bool sequenceSensitive;  // The codec of the sequence wants its frames in order.
+	uint16 completion;       // The IcmCompletion bits that the codec answered.
 
-	DecodedFrame() : usedImageBuffer(false), sequenceSensitive(false) {}
+	DecodedFrame() : usedImageBuffer(false), sequenceSensitive(false), completion(0) {}
 };
 
 /**
@@ -161,8 +162,9 @@ public:
 	bool hasCharacteristic(QuickTime::OSType characteristic) const override { return characteristic == kVisualCharacteristic; }
 	FrameDataSource *frameDataSource() override { return &_frames; }
 	void trackReferencesChanged() override;
-	bool givesSamples() const override { return false; }
+	bool givesRawSamples() const override { return true; }
 	void getTrackOpaque(bool &opaque, bool &usesComposite) const override;
+	bool drawsOver() const override { return _drawsOver; }
 
 	/**
 	 * Decode through another decoder than the one of the ICM (a test seam); the
@@ -252,6 +254,10 @@ private:
 
 	// The task (video_task.cpp)
 	QuickTime::ComponentResult runTask(uint32 flags, QuickTime::TimeValue movieTime, uint32 &result);
+	bool timeOutsideTrack();
+	bool clockOutsideTrack() override { return _version >= QuickTime::kVersion4_12 && timeOutsideTrack(); }
+	void imagesTakenBack() override;
+	bool pictureChangesByItself() const;
 	void taskPass(TaskPass &pass);
 	void decodeAndFlush(TaskPass &pass, int32 sample, bool flushQueueAfter);
 	void decodeQueue(TaskPass &pass, int32 entry, int32 sample, bool syncOnly, bool wantAhead, bool decodeKey);
@@ -314,6 +320,8 @@ private:
 	int32 _windowEnd;
 	bool _temporalCodec;
 	bool _queueNeedsReset;
+	bool _updateOnTimeChange;              // The codec of the last frame draws a picture that changes by itself: it is decoded again at every task.
+	bool _updateOnNextIdle;                // Likewise, from 4.1.2, when the codec asks to be drawn at the next idle.
 	bool _requireSyncSample;               // The last frame went through the picture of a codec that wants its frames in order: only a key frame goes straight.
 
 	// What the last task and the state of play left

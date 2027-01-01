@@ -23,6 +23,7 @@
 
 #include "common/endian.h"
 
+#include "video/quicktime/modern/codec_formats.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/track.h"
 
@@ -215,6 +216,7 @@ void GenericMediaHandler::setModifierGraphicsModeInput(const byte *data) {
 }
 
 void GenericMediaHandler::findConsumers() {
+	_consumersKnown = true;
 	const bool fedImages = _feedsImages;
 	const bool hadConsumers = !_consumers.empty();
 	_consumers.clear();
@@ -252,6 +254,10 @@ void GenericMediaHandler::findConsumers() {
 					consumer.type = READ_BE_UINT32(raw);
 
 				if (consumer.type != kInputImage && !givesSamples())
+					continue;
+
+				// A region is made of the numbers that the file holds, which a raw sample is not
+				if (consumer.type == kInputClip && givesRawSamples())
 					continue;
 
 				if (consumer.type == kInputImage) {
@@ -386,10 +392,13 @@ uint32 GenericMediaHandler::swapModifierSample(uint32 type, Common::Array<byte> 
 // to their own images, where it has no media.
 bool GenericMediaHandler::serveConsumers(TimeValue mediaTime) {
 	if (_feedsImages) {
-		if (mediaTime == -1) {
-			if (_consumerSample) {
+		if (mediaTime == -1 || clockOutsideTrack()) {
+			// From 5.0.2 the sprites keep the last picture while the movie plays; they go back to
+			// their own images when it stands
+			if (_consumerSample && (host().version() < kVersion5_02 || rate() == 0)) {
 				clearImage();
 				_consumerSample = 0;
+				imagesTakenBack();
 			}
 
 			return true;
@@ -408,7 +417,7 @@ bool GenericMediaHandler::serveConsumers(TimeValue mediaTime) {
 	Common::Array<byte> bytes;
 	uint32 size = 0;
 	if (sample > 0 && host().samples().read((uint32)index, bytes) == kNoErr)
-		size = swapModifierSample(_consumers[0].type, bytes);
+		size = givesRawSamples() ? bytes.size() : swapModifierSample(_consumers[0].type, bytes);
 
 	for (uint i = 0; i < _consumers.size(); i++) {
 		MediaHandler *target = host().trackHandler(_consumers[i].trackId);
@@ -430,8 +439,8 @@ void GenericMediaHandler::clearImage() {
 	}
 }
 
-// Give the sprites the picture that the layer shows, as the rows of A, R, G and B bytes, when the
-// sample is another or when it was drawn again
+// Give the sprites the picture that the layer shows, in the depth that the track decodes to, when
+// the sample is another or when it was drawn again
 void GenericMediaHandler::feedImage(int32 sample, bool redrawn) {
 	if (!_layer || (_consumerSample == sample + 1 && !redrawn))
 		return;
@@ -439,7 +448,7 @@ void GenericMediaHandler::feedImage(int32 sample, bool redrawn) {
 	_consumerSample = sample + 1;
 
 	const Graphics::ManagedSurface &surface = _layer->surface();
-	if (surface.w <= 0 || surface.h <= 0 || surface.format.bytesPerPixel < 2)
+	if (surface.w <= 0 || surface.h <= 0)
 		return;
 
 	if (surface.w != _imageWidth || surface.h != _imageHeight) {
@@ -448,22 +457,72 @@ void GenericMediaHandler::feedImage(int32 sample, bool redrawn) {
 		_imageSeed++;
 	}
 
-	_consumerBytes.resize(kImageHeaderSize + (uint)(surface.w * surface.h) * 4);
-	const uint32 header[3] = {(uint32)surface.w, (uint32)surface.h, _imageSeed};
+	// The picture is kept in the depth of the layer that the track decodes to
+	const uint32 depth = surface.format.bytesPerPixel * 8;
+	const uint paletteBytes = depth == 8 ? kImagePaletteSize : 0;
+	const uint32 rowBytes = imageRowBytes((uint32)surface.w, depth);
+	_consumerBytes.resize(kImageHeaderSize + paletteBytes + rowBytes * (uint32)surface.h);
+	const uint32 header[4] = {(uint32)surface.w, (uint32)surface.h, _imageSeed, depth};
 	memcpy(_consumerBytes.data(), header, sizeof(header));
 
 	byte *out = _consumerBytes.data() + kImageHeaderSize;
+	if (depth == 8) {
+		memcpy(out, _layer->palette(), kImagePaletteSize);
+		out += kImagePaletteSize;
+	}
+
+	// A picture of one bit is kept in a device whose two colours are white and black, whatever
+	// the table of the description says: each colour of the table goes to the nearer of the two and
+	// the sprites show the entry of the table at that index
+	DescriptionPalette oneBit;
+	const SampleDescription *described = _host->samples().description((uint32)sample);
+	const bool remapsOneBit = depth == 32 && described && described->kind == kMediaVideo && descriptionDataDepth(described->video.depth) == 1 &&
+		descriptionPalette(*described, oneBit) && oneBit.colors >= 2;
+
 	for (int y = 0; y < surface.h; y++) {
 		const byte *row = (const byte *)surface.getBasePtr(0, y);
+		byte *rowStart = out;
 		for (int x = 0; x < surface.w; x++) {
-			uint32 pixel = surface.format.bytesPerPixel == 4 ? ((const uint32 *)row)[x] : ((const uint16 *)row)[x];
+			if (depth == 8) {
+				*out++ = row[x];
+				continue;
+			}
+
+			if (depth == 24) {
+				// the layer holds its bytes in the order red, green, blue
+				*out++ = row[x * 3];
+				*out++ = row[x * 3 + 1];
+				*out++ = row[x * 3 + 2];
+				continue;
+			}
+
+			const uint32 pixel = depth == 32 ? ((const uint32 *)row)[x] : ((const uint16 *)row)[x];
 			uint8 alpha, red, green, blue;
 			surface.format.colorToARGB(pixel, alpha, red, green, blue);
-			*out++ = 0;
-			*out++ = red;
-			*out++ = green;
-			*out++ = blue;
+
+			if (remapsOneBit) {
+				const uint toWhite = (255 - red) * (255 - red) + (255 - green) * (255 - green) + (255 - blue) * (255 - blue);
+				const uint toBlack = red * red + green * green + blue * blue;
+				const byte *entry = oneBit.rgb + (toBlack < toWhite ? 3 : 0);
+				red = entry[0];
+				green = entry[1];
+				blue = entry[2];
+			}
+
+			if (depth == 32) {
+				*out++ = 0;
+				*out++ = red;
+				*out++ = green;
+				*out++ = blue;
+			} else {
+				const uint16 word = (uint16)(((red >> 3) << 10) | ((green >> 3) << 5) | (blue >> 3));
+				*out++ = (byte)(word >> 8);
+				*out++ = (byte)word;
+			}
 		}
+
+		while ((uint32)(out - rowStart) < rowBytes)
+			*out++ = 0;
 	}
 
 	for (uint i = 0; i < _consumers.size(); i++) {

@@ -190,6 +190,7 @@ MODULE_OBJS += \
 	quicktime/modern/effect_dissolve.o \
 	quicktime/modern/effect_film_noise.o \
 	quicktime/modern/effect_film_noise_marks.o \
+	quicktime/modern/effect_fire.o \
 	quicktime/modern/effect_gradient_wipe.o \
 	quicktime/modern/effect_implode.o \
 	quicktime/modern/effect_lens_flare.o \

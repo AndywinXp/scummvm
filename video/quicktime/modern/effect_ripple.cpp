@@ -104,7 +104,7 @@ float floatFromBits(uint32 bits) {
 }
 
 RippleCodec::Ripple::Ripple(int width, int height, Version version) : _width(width), _height(height), _halfWidth((width + 1) >> 1),
-		_halfHeight((height + 1) >> 1), _version(version), _frame(63) {
+		_halfHeight((height + 1) >> 1), _version(version), _frame(0) {
 	_sine.resize(256);
 	_heights.resize(_halfWidth * _halfHeight);
 	_sourceColumns.resize(_halfWidth * _halfHeight);
@@ -477,7 +477,12 @@ ComponentResult RippleCodec::bandDecompress(ComponentInstance *instance, const I
 	}
 
 	ripple->render(surface, mask, maskSize);
-	completion = 3;
+
+	// The water moves on: the picture is drawn again with the next frame of the ripple
+	completion = 3 | kCompletionUpdateOnTimeChange;
+	if (_version >= kVersion4_12)
+		completion |= kCompletionUpdateOnNextIdle;
+
 	return kNoErr;
 }
 

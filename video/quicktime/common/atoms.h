@@ -468,6 +468,7 @@ struct MovieInfo {
 	TimeValue currentTime;
 	uint32 nextTrackId;
 
+	Common::Array<byte> clip;  // The 'crgn' of the 'clip' of the movie: a QuickDraw region.
 	bool headerWasCompressed;  // The 'moov' came out of a 'cmov'.
 	bool hasColorTable;
 	ColorTable colorTable;     // The 'ctab' of the movie.

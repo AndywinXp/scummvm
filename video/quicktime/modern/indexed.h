@@ -157,6 +157,13 @@ public:
 	/** The entry that is nearest to a colour, through the inverse table. */
 	byte nearest(byte red, byte green, byte blue) const;
 
+	/**
+	 * The entry that stands for a colour as the colour tables of QuickDraw give it: the one of the
+	 * inverse table, or when several entries share its cell, the colour itself or else the
+	 * nearest of them.
+	 */
+	byte entryOf(byte red, byte green, byte blue) const;
+
 	/** The cell of a colour in the dither lookup. */
 	static uint cell(byte red, byte green, byte blue) { return ((uint)(red & 0xF8) << 6) | ((uint)(green & 0xF8) << 1) | (blue >> 4); }
 
@@ -185,6 +192,8 @@ private:
 	bool _standard;
 	bool _gray;
 	byte _grayLinks[256];
+	byte _links[256];
+	uint _collisions;
 	Common::Array<byte> _inverse;
 	Common::Array<uint32> _lookup;
 };

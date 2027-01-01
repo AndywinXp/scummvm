@@ -32,7 +32,7 @@ namespace QuickTimeModern {
 using namespace QuickTime;
 
 Span8Writer::Span8Writer(Graphics::Surface &surface, const IndexedDevice &device, int32 origin, bool allReversed) : _surface(surface), _device(device),
-		_origin(origin), _allReversed(allReversed), _gradient(nullptr), _wordOfColors(-1), _row(0), _reversed(false) {
+		_origin(origin), _allReversed(allReversed), _gradient(nullptr), _wordOfColors(-1), _row(0), _rowOrigin(0), _reversed(false) {
 	memset(_colors, 0, sizeof(_colors));
 	memset(_inOrder, 0, sizeof(_inOrder));
 }
@@ -97,7 +97,7 @@ void Span8Writer::fetchColors(byte color) {
 	for (int i = 0; i < 4; i++) {
 		const uint32 argb = _gradient->nextDithered(0);
 		const uint32 packed = _device.ditherLookup()[IndexedDevice::cell((byte)(argb >> 16), (byte)(argb >> 8), (byte)argb)];
-		const byte entry = (byte)(packed >> (8 * (2 * (i & 1) + ((_row ^ 1) & 1))));
+		const byte entry = (byte)(packed >> (8 * (2 * (i & 1) + (((_row + _rowOrigin) ^ 1) & 1))));
 		_inOrder[i] = entry;
 		_colors[_reversed ? 3 - i : i] = entry;
 	}

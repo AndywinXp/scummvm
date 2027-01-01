@@ -255,8 +255,8 @@ ComponentResult ModernMedia::openHandler(QuickTime::ComponentManager &manager, M
 ModernTrack::ModernTrack(ModernMovie &movie, const TrackInfo &info, uint index) : _movie(movie), _info(info), _index(index), _usage(info.flags & 0x0F),
 		_layer(info.layer), _volume(info.volume), _balance(info.media.balance), _matrix(info.matrix), _displayMatrix(info.matrix),
 		_compositeMatrix(info.matrix), _mediaGeneration(0), _hasModifierMode(false), _volumeScale(0x100), _media(info.media),
-		_hasVisible(false), _needsComposite(false), _unusable(false), _active(false), _opaque(true), _usesComposite(false), _matrixDirty(false),
-		_boundsDirty(false), _displayDirty(true), _displayValid(false), _inMix(false), _nextTaskTime(-1) {
+		_hasVisible(false), _needsComposite(false), _unusable(false), _active(false), _opaque(true), _usesComposite(false), _drawsOver(false),
+		_matrixDirty(false), _boundsDirty(false), _displayDirty(true), _displayValid(false), _inMix(false), _nextTaskTime(-1) {
 	_graphicsMode.mode = info.media.graphicsMode;
 	for (uint i = 0; i < 3; i++)
 		_graphicsMode.opColor[i] = info.media.opColor[i];
@@ -460,6 +460,7 @@ bool ModernTrack::modifierRegion(TimeValue movieTime, Region &region) const {
 void ModernTrack::evaluate(TrackEvaluation &evaluation) {
 	if (!enabled() || !_info.width || !_info.height || (_usage & evaluation.usageMask) != evaluation.usageMask) {
 		_opaque = true;
+		_drawsOver = false;
 		_active = false;
 		_nextTaskTime = -1;
 		return;
@@ -552,11 +553,13 @@ void ModernTrack::evaluate(TrackEvaluation &evaluation) {
 		playing->getTrackOpaque(opaque, composes);
 		_opaque = opaque;
 		_usesComposite = composes;
+		_drawsOver = playing->drawsOver();
 
 		if (!opaque)
 			evaluation.hasNonOpaqueTrack = true;
 	} else {
 		_opaque = true;
+		_drawsOver = false;
 	}
 
 	_active = nonEmpty;
@@ -608,6 +611,10 @@ Common::Rect ModernTrack::displayBounds() const {
 	Matrix matrix = _matrix;
 	matrixConcat(_movie.matrix(), matrix);
 	transformRect(matrix, bounds);
+
+	if (_movie.clip())
+		bounds.clip(_movie.clip()->bounds());
+
 	return bounds;
 }
 
@@ -616,7 +623,13 @@ Region ModernTrack::displayRegion() const {
 	const Region own = ownRegion(bounds);
 	Matrix matrix = _matrix;
 	matrixConcat(_movie.matrix(), matrix);
-	return transformRegion(own, matrix);
+	Region region = transformRegion(own, matrix);
+
+	// What the clip of the movie leaves out is not shown
+	if (_movie.clip())
+		region.intersectWith(*_movie.clip());
+
+	return region;
 }
 
 TimeValue ModernTrack::nextInterestingTime(uint32 flags, TimeValue from, Fixed rate) const {

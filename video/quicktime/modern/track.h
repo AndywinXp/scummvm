@@ -267,6 +267,7 @@ public:
 
 	/** Whether the handler draws by itself what is below its pictures. */
 	bool usesComposite() const { return _usesComposite; }
+	bool drawsOver() const { return _drawsOver; }
 
 	/**
 	 * The time at which the movie has to look at this track again; -1 for none.
@@ -536,6 +537,7 @@ private:
 	bool _active;
 	bool _opaque;
 	bool _usesComposite;
+	bool _drawsOver;
 	bool _matrixDirty;
 	bool _boundsDirty;
 	bool _displayDirty;

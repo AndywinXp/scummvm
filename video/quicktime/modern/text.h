@@ -100,6 +100,12 @@ struct TextState {
  * A sample that is not a sync sample is a highlight sample: it holds only a
  * highlight (and maybe a karaoke) for the text of the sample before it that is.
  */
+/** The kinds of input that only a text track of QuickTime 5 has. */
+enum TextInputKind {
+	kTextInputSource = 32,  // Sixteen bytes.
+	kTextInputValue = 33    // A 16 bit number.
+};
+
 class TextMediaHandler : public GenericMediaHandler {
 public:
 	/**
@@ -109,6 +115,7 @@ public:
 	~TextMediaHandler() override;
 
 	QuickTime::OSType mediaType() const override { return kTextMediaType; }
+	QuickTime::ComponentResult setInputData(int32 inputIndex, const byte *data, uint32 size) override;
 	QuickTime::ComponentResult initialize(MediaHost &host, const MediaInit &init) override;
 	void displayStateChanged(bool matrix, bool clip) override;
 	void graphicsModeChanged() override;
@@ -118,6 +125,15 @@ public:
 	bool hasCharacteristic(QuickTime::OSType characteristic) const override;
 
 	const TextState &state() const { return _state; }
+
+	/**
+	 * The sixteen bytes that a modifier gave a text track of QuickTime 5 as
+	 * its first extra kind of input; 0 until it does.
+	 */
+	const byte *extraSource() const { return _hasExtraSource ? _extraSource : nullptr; }
+
+	/** The number that a modifier gave as the second extra kind of input. */
+	int16 extraValue() const { return _extraValue; }
 
 	/**
 	 * The link at a point of the track, the number of the link counted from 1,
@@ -155,6 +171,9 @@ private:
 	int32 _width;                           // The size of the track in pixels.
 	int32 _height;
 	bool _forceUpdate;
+	bool _hasExtraSource;                   // A modifier gave the sixteen bytes of _extraSource.
+	byte _extraSource[16];
+	int16 _extraValue;
 	bool _hasSample;                        // A sample was read and laid out.
 	bool _keyed;
 	bool _hasOpaqueImage;

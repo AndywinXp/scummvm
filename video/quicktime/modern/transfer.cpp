@@ -918,6 +918,10 @@ public:
 	// The part of a row that is covered: [left, right); false for none.
 	virtual bool span(int y, int &left, int &right) const = 0;
 
+	// Whether the pixel of a covered row gets a source pixel: a map that is made for a limited part
+	// of the plane leaves the others as they are.
+	virtual bool covers(int x, int y) const { return true; }
+
 	// The column that the dither of a pixel is counted by: the pattern of the dither of a row goes
 	// by the pixels that were fetched from the source for it where the image codec scales (a pixel
 	// that is repeated is not dithered again), and by the column of the target everywhere else.
@@ -971,8 +975,8 @@ private:
 class StretchSampler : public Sampler {
 public:
 	StretchSampler(const Matrix &matrix, const Common::Rect &source, const Common::Rect &destination, const Fixed *quad, bool imageCodec = false,
-			bool repeatsLastColumn = false, bool resamples = false) : _source(source), _destination(destination), _countsFetches(imageCodec),
-			_repeatsLastColumn(repeatsLastColumn), _resamples(resamples) {
+			bool repeatsLastColumn = false, bool resamples = false, bool masked = false) : _source(source), _destination(destination),
+			_countsFetches(imageCodec), _repeatsLastColumn(repeatsLastColumn), _masked(masked), _resamples(resamples) {
 		Matrix inverse;
 		matrixInverse(matrix, inverse);
 		Fixed points[6] = {quad[0], quad[1], quad[0] + 0x10000, quad[1], quad[0], quad[1] + 0x10000};
@@ -987,14 +991,16 @@ public:
 
 		if (_startY < 0)
 			_startY = 0;
+
 	}
 
 	void sample(int x, int y, int &sourceX, int &sourceY) const override {
 		int column = x - _destination.left;
 
 		// the converter that handles two pixels at a time ends a row of an even width with the
-		// pixel before
-		if (_repeatsLastColumn && column == _destination.width() - 1 && !(_destination.width() & 1))
+		// pixel before; the one that draws through a mask moves on to the next source pixel before
+		// the pixel it draws, and does not at the last one
+		if (column == _destination.width() - 1 && column > 0 && (_masked || (_repeatsLastColumn && !(_destination.width() & 1))))
 			column--;
 
 		sourceX = _source.left + (int)(((int64)_startX + (int64)column * _stepX) >> 16);
@@ -1028,22 +1034,36 @@ private:
 	Fixed _startX, _startY, _stepX, _stepY;
 	bool _countsFetches;
 	bool _repeatsLastColumn;
+	bool _masked;
 	bool _resamples;
 };
 
 class TransformedSampler : public Sampler {
 public:
 	TransformedSampler(const Matrix &matrix, const Common::Rect &source, const Common::Rect &destination, const Fixed *quad) : _source(source),
-			_destination(destination), _outline(outlineOfQuad(quad)) {
+			_destination(destination), _outline(outlineOfQuad(quad)), _perspective(matrixType(matrix) == kMatrixPerspective),
+			_limitsExtent(matrixType(matrix) >= kMatrixRotateTranslate) {
 		Matrix inverse;
 		matrixInverse(matrix, inverse);
-		Fixed minX = quad[0], maxX = quad[0], minY = quad[1], maxY = quad[1];
+
+		// The map of the picture is made from the corners of the source rectangle, each one
+		// transformed alone: a perspective matrix that cannot place a corner leaves that corner
+		// where it is and places the others
+		Fixed corners[4][2] = {{(Fixed)((uint32)source.left << 16), (Fixed)((uint32)source.top << 16)},
+			{(Fixed)((uint32)source.right << 16), (Fixed)((uint32)source.top << 16)},
+			{(Fixed)((uint32)source.left << 16), (Fixed)((uint32)source.bottom << 16)},
+			{(Fixed)((uint32)source.right << 16), (Fixed)((uint32)source.bottom << 16)}};
+
+		for (int i = 0; i < 4; i++)
+			transformPoints(matrix, corners[i], 1);
+
+		Fixed minX = corners[0][0], maxX = corners[0][0], minY = corners[0][1], maxY = corners[0][1];
 
 		for (int i = 1; i < 4; i++) {
-			minX = MIN(minX, quad[i * 2]);
-			maxX = MAX(maxX, quad[i * 2]);
-			minY = MIN(minY, quad[i * 2 + 1]);
-			maxY = MAX(maxY, quad[i * 2 + 1]);
+			minX = MIN(minX, corners[i][0]);
+			maxX = MAX(maxX, corners[i][0]);
+			minY = MIN(minY, corners[i][1]);
+			maxY = MAX(maxY, corners[i][1]);
 		}
 
 		_columnStepX = inverse.m[0][0];
@@ -1052,6 +1072,12 @@ public:
 		_rowStepY = inverse.m[1][1];
 		_startX = inverse.m[2][0] + fixMul(_columnStepX, minX) + fixMul(_rowStepX, minY);
 		_startY = inverse.m[2][1] + fixMul(_columnStepY, minX) + fixMul(_rowStepY, minY);
+
+		// The divisor of a perspective map is a 16.16 number made from the 2.30 column of the
+		// inverse; it is 1.0 everywhere for the other matrices
+		_columnDivisorStep = (Fixed)(((int32)inverse.m[0][2] + 0x2000) >> 14);
+		_rowDivisorStep = (Fixed)(((int32)inverse.m[1][2] + 0x2000) >> 14);
+		_startDivisor = fixMul(_columnDivisorStep, minX) + fixMul(_rowDivisorStep, minY) + (Fixed)(((int32)inverse.m[2][2] + 0x2000) >> 14);
 
 		// A step of a whole pixel backwards starts one pixel earlier: the pixel that is sampled is
 		// the one before the edge.
@@ -1067,24 +1093,50 @@ public:
 				_startX += smaller;
 		}
 
+		// The map is made for the rows and columns of the box of the corners and a step beyond it:
+		// what the map does not reach is not drawn
+		_boxLeft = minX;
+		_boxTop = minY;
+		_boxRight = (int64)maxX + absolute(_columnStepY) + absolute(_columnStepX) + 0x10000;
+		_boxBottom = (int64)maxY + absolute(_rowStepY) + absolute(_rowStepX) + 0x10000;
+
 		// The first row and the first column of the bounding box that the destination holds: the
 		// samples are taken a pixel apart from the corner of the box
 		_firstColumn = MAX<int>(0, (int)(((int64)destination.left * 65536 - minX + 65535) >> 16));
 		_firstRow = MAX<int>(0, (int)(((int64)destination.top * 65536 - minY + 65535) >> 16));
-
 	}
 
 	void sample(int x, int y, int &sourceX, int &sourceY) const override {
 		int64 column = _firstColumn + (x - _destination.left);
 		int64 row = _firstRow + (y - _destination.top);
-		int64 mappedX = (int64)(uint32)_startX + row * _rowStepX + column * _columnStepX;
-		int64 mappedY = (int64)(uint32)_startY + row * _rowStepY + column * _columnStepY;
-		int32 fixedX = (int32)(uint32)mappedX - ((int32)_source.left << 16);
-		int32 fixedY = (int32)(uint32)mappedY - ((int32)_source.top << 16);
-		sourceX = _source.left + (fixedX >> 16);
-		sourceY = _source.top + (fixedY >> 16);
+		int32 mappedX = (int32)(uint32)((int64)(uint32)_startX + row * _rowStepX + column * _columnStepX);
+		int32 mappedY = (int32)(uint32)((int64)(uint32)_startY + row * _rowStepY + column * _columnStepY);
+
+		if (_perspective) {
+			const int32 divisor = (int32)(uint32)((int64)(uint32)_startDivisor + row * _rowDivisorStep + column * _columnDivisorStep);
+
+			if (divisor != 0x10000) {
+				mappedX = fixDiv(mappedX, divisor);
+				mappedY = fixDiv(mappedY, divisor);
+			}
+		}
+
+		int32 fixedX = mappedX - ((int32)_source.left << 16);
+		int32 fixedY = mappedY - ((int32)_source.top << 16);
+		sourceX = _source.left + (int16)(fixedX >> 16);
+		sourceY = _source.top + (int16)(fixedY >> 16);
+
 		sourceX = CLIP<int>(sourceX, _source.left, _source.right - 1);
 		sourceY = CLIP<int>(sourceY, _source.top, _source.bottom - 1);
+	}
+
+	bool covers(int x, int y) const override {
+		if (!_limitsExtent)
+			return true;
+
+		const int64 column = _firstColumn + (x - _destination.left);
+		const int64 row = _firstRow + (y - _destination.top);
+		return (int64)_boxLeft + column * 0x10000 <= _boxRight && (int64)_boxTop + row * 0x10000 <= _boxBottom;
 	}
 
 	bool span(int y, int &left, int &right) const override { return _outline.span(y, left, right); }
@@ -1097,13 +1149,19 @@ public:
 	}
 
 private:
+	static int64 absolute(Fixed value) { return value < 0 ? -(int64)value : value; }
+
 	Common::Rect _source;
 	Common::Rect _destination;
 	Fixed _startX, _startY;
 	Fixed _columnStepX, _columnStepY, _rowStepX, _rowStepY;
+	Fixed _columnDivisorStep, _rowDivisorStep, _startDivisor;
 	int _firstColumn, _firstRow;
+	Fixed _boxLeft, _boxTop;
+	int64 _boxRight, _boxBottom;
 	OutlineRows _outline;
-
+	bool _perspective;
+	bool _limitsExtent;
 };
 
 // The source pixels that each destination pixel of a CopyBits stretch is made of along one axis.
@@ -1368,9 +1426,9 @@ public:
 	// source has 5 bits for a colour or is made of colour table entries, and its pixels are mixed
 	// after they are cut to 5 bits; dithers: the pixels are dithered by the pattern that those
 	// converters walk.
-	DoubleSampler(const Common::Rect &source, const Common::Rect &destination, bool mixesFour, bool narrow = false, bool packed = false,
-			bool dithers = false) : _source(source), _destination(destination), _mixesFour(mixesFour), _narrow(narrow),
-			_misaligned(narrow && (destination.left & 1) != 0), _packed(packed), _dithers(dithers) {
+	DoubleSampler(const Common::Rect &source, const Common::Rect &destination, const Graphics::PixelFormat &format, bool mixesFour, bool narrow = false,
+			bool packed = false, bool dithers = false) : _source(source), _destination(destination), _format(format), _mixesFour(mixesFour),
+			_narrow(narrow), _misaligned(narrow && (destination.left & 1) != 0), _packed(packed), _dithers(dithers) {
 		if (_dithers)
 			countDither();
 	}
@@ -1442,6 +1500,7 @@ public:
 private:
 	Common::Rect _source;
 	Common::Rect _destination;
+	Graphics::PixelFormat _format;
 	bool _mixesFour;
 	bool _narrow;
 	bool _misaligned;
@@ -1485,7 +1544,27 @@ private:
 
 	// the mean of two pixels of a source that has 5 bits for a colour is made of the cut colours
 	// when the target has 16 bits
-	Color blend(const Color &first, const Color &second) const { return _narrow ? average(first, second) : averageColors(first, second); }
+	Color blend(const Color &first, const Color &second) const { return _narrow ? average(first, second) : averageWords(first, second); }
+
+	// The converters of 4.1.2 and 5.02 that make 32 bits for a pixel average two pixels as whole
+	// words: both are halved together, the bit that the halving of a channel takes from the one
+	// above is taken out again where the two differ in it, and only the lowest byte of the word
+	// rounds up. Two channels that both have a bit to pass on leave one too many in the channel
+	// above.
+	Color averageWords(const Color &first, const Color &second) const {
+		const uint32 a = _format.RGBToColor((uint8)first.red, (uint8)first.green, (uint8)first.blue);
+		const uint32 b = _format.RGBToColor((uint8)second.red, (uint8)second.green, (uint8)second.blue);
+		const uint32 mean = (a >> 1) + (b >> 1) + ((uint8)a & (uint8)b & 1u) - (((a ^ b) >> 1) & 0x808080u);
+		uint8 red, green, blue;
+		_format.colorToRGB(mean, red, green, blue);
+
+		Color c;
+		c.alpha = (first.alpha + second.alpha) >> 1;
+		c.red = red;
+		c.green = green;
+		c.blue = blue;
+		return c;
+	}
 
 	Color average(const Color &first, const Color &second) const {
 		if (!_packed)
@@ -1921,7 +2000,7 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 			int column = x - area.left;
 			int row = y - area.top;
 
-			if ((options.clip && !options.clip->contains(x, y)) || !mask.visible(x, y)) {
+			if ((options.clip && !options.clip->contains(x, y)) || !sampler.covers(x, y) || !mask.visible(x, y)) {
 				if ((lowDepth && dither) || ditherBoolean)
 					ditherer.skip(column);
 
@@ -2162,8 +2241,8 @@ void drawSampled(const TransferSource &source, const TransferTarget &target, con
 		painted.mode &= ~kModeDitherCopy;
 
 	// 4.1.2 has no converter for the pictures of 1, 2 and 4 bits
-	const bool raster = sampler.resamples() || options.raster || (version >= kVersion4_12 && source.isIndexed() && source.depth < 8);
-	DirectPainter painter(out.format, painted, plane, area.width(), version, sampler.resamples(), raster);
+	const bool raster = sampler.resamples() || options.diffuse || options.raster || (version >= kVersion4_12 && source.isIndexed() && source.depth < 8);
+	DirectPainter painter(out.format, painted, plane, area.width(), version, sampler.resamples() || options.diffuse, raster);
 	MatteMask mask(options.matte, options.matteOffset, destination, sampler);
 
 	// A stretch that QuickDraw makes to a device of 16 bits is written by words
@@ -2210,7 +2289,7 @@ void drawSampled(const TransferSource &source, const TransferTarget &target, con
 				continue;
 			}
 
-			if (!mask.visible(x, y)) {
+			if (!sampler.covers(x, y) || !mask.visible(x, y)) {
 				painter.skip(x - area.left);
 				continue;
 			}
@@ -2260,7 +2339,7 @@ bool doublesByRows(Version version, const Matrix &matrix, const TransferSource &
 // a converter for the sources of 8, 16 and 32 bits (not for the ones of 24 bits) that draw to a
 // 32 bit display with a plain copy and no mask.
 bool canDouble(const Matrix &matrix, const TransferSource &source, const TransferTarget &target, const TransferOptions &options, bool mixesFour) {
-	if (!options.smoothDouble || matrix.m[0][0] != 0x20000 || matrix.m[1][1] != 0x20000)
+	if (!options.smoothDouble || options.maskedConverter || matrix.m[0][0] != 0x20000 || matrix.m[1][1] != 0x20000)
 		return false;
 
 	if (target.isIndexed())
@@ -2307,11 +2386,6 @@ void transferWarp(const TransferSource &source, const Common::Rect &sourceRect, 
 
 	MatrixType type = matrixType(matrix);
 
-	if (type == kMatrixPerspective) {
-		warning("QuickTimeModern: the transfer kernels do not draw through a perspective matrix");
-		return;
-	}
-
 	Fixed quad[8];
 	Common::Rect destination = sourceRect;
 	transformRect(matrix, destination, quad);
@@ -2323,7 +2397,9 @@ void transferWarp(const TransferSource &source, const Common::Rect &sourceRect, 
 	bool flipped = matrix.m[0][0] < 0 || matrix.m[1][1] < 0;
 	const bool stretched = type <= kMatrixScaleTranslate && !flipped;
 
-	if (options.path == kPathImageCodec) {
+	// a picture of fewer than 8 bits has no converter of the image compression manager that scales: CopyBits stretches it
+	const bool stretchedByCopyBits = stretched && type != kMatrixIdentity && type != kMatrixTranslate && source.isIndexed() && source.depth < 8;
+	if (options.path == kPathImageCodec && !stretchedByCopyBits) {
 		// the converters of 8 bit pictures are the ones of 3.0 in every release
 		const bool mixesFour = version >= kVersion4_12 && !source.isIndexed();
 
@@ -2333,7 +2409,8 @@ void transferWarp(const TransferSource &source, const Common::Rect &sourceRect, 
 			const bool narrow = target.surface->format.bytesPerPixel == 2;
 			const bool packed = source.isIndexed() || source.surface->format.bytesPerPixel == 2;
 			const bool dithers = narrow && (options.mode.mode & kModeDitherCopy) != 0 && !packed;
-			drawSampled(source, target, destination, DoubleSampler(sourceRect, destination, mixesFour, narrow, packed, dithers), options, version);
+			drawSampled(source, target, destination, DoubleSampler(sourceRect, destination, target.surface->format, mixesFour, narrow, packed, dithers),
+				options, version);
 		} else if (stretched && noConverterForDouble(matrix, source, options)) {
 			// a picture of 24 bits at twice its size has no converter, and is copied as the copy of
 			// a picture does it
@@ -2342,7 +2419,8 @@ void transferWarp(const TransferSource &source, const Common::Rect &sourceRect, 
 			// a picture of 16 bits that is scaled to 16 bits is converted two pixels at a time
 			const bool pairs = type >= kMatrixScale && !source.isIndexed() && source.surface->format.bytesPerPixel == 2 && !target.isIndexed() &&
 				target.surface->format.bytesPerPixel == 2;
-			drawSampled(source, target, destination, StretchSampler(matrix, sourceRect, destination, quad, true, pairs), options, version);
+			drawSampled(source, target, destination, StretchSampler(matrix, sourceRect, destination, quad, true, pairs, false, options.maskedConverter),
+				options, version);
 		} else if (type <= kMatrixScaleTranslate) {
 			const bool flat = !source.isIndexed() && source.surface->format.bytesPerPixel == 3;
 			drawSampled(source, target, destination, FlipSampler(matrix, sourceRect, destination, quad, flat), options, version);
@@ -2353,13 +2431,18 @@ void transferWarp(const TransferSource &source, const Common::Rect &sourceRect, 
 		return;
 	}
 
-	if (stretched && type != kMatrixIdentity && type != kMatrixTranslate)
+	if (stretched && type != kMatrixIdentity && type != kMatrixTranslate) {
+		// The codec that hands the picture to CopyBits drops the dither of an indexed picture that goes
+		// to a device that is not shallower
+		const uint targetDepth = target.isIndexed() ? target.depth : target.surface->format.bytesPerPixel * 8;
+		const bool dithers = (options.mode.mode & kModeDitherCopy) && !(source.isIndexed() && targetDepth >= source.depth);
 		drawSampled(source, target, destination, QuickDrawStretchSampler(sourceRect, destination, drawnArea(target, destination, options),
-			source.isIndexed() && !(options.mode.mode & kModeDitherCopy)), options, version);
-	else if (stretched)
+			source.isIndexed() && !dithers), options, version);
+	} else if (stretched) {
 		drawSampled(source, target, destination, StretchSampler(matrix, sourceRect, destination, quad), options, version);
-	else
+	} else {
 		drawSampled(source, target, destination, TransformedSampler(matrix, sourceRect, destination, quad), options, version);
+	}
 }
 
 void outlineRegion(const Matrix &matrix, const Common::Rect &rect, Region &region) {

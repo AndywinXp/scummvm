@@ -66,6 +66,7 @@ public:
 
 	const Graphics::Surface *decodeFrame(Common::SeekableReadStream &stream) override;
 	const Graphics::Surface *decodeIndexed(Common::SeekableReadStream &stream, const DisplayEntries &display) override;
+	bool drawScaled(Common::SeekableReadStream &stream, const ScaledDraw &draw, Graphics::Surface &destination) override;
 	void setDescriptionExtensions(const byte *extensions, uint32 size) override;
 	Graphics::PixelFormat getPixelFormat() const override { return _surface.format; }
 	void setOutput(OutputType type, uint8 bitmapType) override;
@@ -178,6 +179,56 @@ void Svq1Qt::setDescriptionExtensions(const byte *extensions, uint32 size) {
 
 		pos += atomSize;
 	}
+}
+
+namespace {
+
+// The picture that QuickTime 3.0 writes as packed 4:2:2 component video: the chroma of a block of
+// 4x4 pixels is the chroma of every pair of pixels in it
+class Svq1Samples : public YuvSamples {
+public:
+	explicit Svq1Samples(const Svq1Picture &picture) : _picture(picture) {}
+
+	bool luma(int32 row, int32 column, int &value) const override {
+		if (row < 0 || row >= _picture.height || column < 0 || column >= _picture.width)
+			return false;
+
+		value = _picture.y[row * _picture.lumaPitch + column];
+		return true;
+	}
+
+	bool chroma(int32 row, int32 pair, int &cb, int &cr) const override {
+		const int32 column = 2 * pair;
+		if (row < 0 || row >= _picture.height || column < 0 || column >= _picture.width)
+			return false;
+
+		const int32 at = (row >> 2) * _picture.chromaPitch + (column >> 2);
+		cb = (int)_picture.u[at] - 128;
+		cr = (int)_picture.v[at] - 128;
+		return true;
+	}
+
+private:
+	const Svq1Picture &_picture;
+};
+
+} // End of anonymous namespace
+
+bool Svq1Qt::drawScaled(Common::SeekableReadStream &stream, const ScaledDraw &draw, Graphics::Surface &destination) {
+	if (_planarOutput)
+		return false;
+
+	const uint32 size = stream.size() - stream.pos();
+	_sample.resize(size);
+	if (size == 0 || stream.read(_sample.data(), size) != size)
+		return false;
+
+	if (!_decoder.decodeFrame(_sample.data(), size))
+		return false;
+
+	const Svq1Picture picture = _decoder.picture();
+	return drawYuvScaled(Svq1Samples(picture), (uint16)_imageWidth, (uint16)_imageHeight, draw.source, draw.target, draw.visible, draw.xScale, draw.yScale,
+		destination);
 }
 
 const Graphics::Surface *Svq1Qt::decodeFrame(Common::SeekableReadStream &stream) {

@@ -61,7 +61,7 @@ SoundOutput *soundOutputOf(ModernTrack *track) {
 ModernMovie::ModernMovie(ModernRuntime &runtime, const Common::SharedPtr<MovieInfo> &info, const DataRef &dataRef, uint32 streamId) :
 		_runtime(runtime), _info(info), _dataRef(dataRef), _streamId(streamId), _timeBase(runtime.timeBases().create()),
 		_compositor(new Compositor(runtime.options().display, runtime.version())), _manageCursor(true), _popupInSurface(true),
-		_standardController(nullptr), _matrix(info->matrix),
+		_standardController(nullptr), _matrix(info->matrix), _hasClip(false),
 		_volume(info->preferredVolume), _soundVolume(runtime.version() >= kVersion4_12 ? info->preferredVolume : 255), _active(false),
 		_hints(0), _previewState(kUsageInMovie), _duration((TimeValue)info->duration), _activeStart(-1), _activeEnd(0), _rate(0), _effectiveRate(0),
 		_preparedRate(0), _preparedTime(0), _trackEvaluationDirty(true), _nextTrackTaskTime(-1), _deferredEditsPending(false), _taskTime(0),
@@ -126,6 +126,8 @@ ComponentResult ModernMovie::assemble() {
 
 	setBackground();
 
+	_hasClip = !_info->clip.empty() && decodeQuickDrawRegion(_info->clip, _clip);
+
 	for (uint i = 0; i < _info->tracks.size(); i++)
 		_tracks.push_back(new ModernTrack(*this, _info->tracks[i], i));
 
@@ -184,9 +186,25 @@ ComponentResult ModernMovie::assemble() {
 		}
 	}
 
+	// A track that has an input map makes the handlers look at the references of the tracks before
+	// the first picture
+	for (uint i = 0; i < _info->tracks.size(); i++) {
+		if (!_info->tracks[i].media.inputMap.empty())
+			_deferredEditsPending = true;
+	}
+
 	armCallBacks();
 	rebuildActiveList();
 	selectAlternates();
+
+	// The hints that a track asks for in its preload settings are given to its media, as a movie
+	// that is read from its file does once the handlers are in place
+	for (uint i = 0; i < _tracks.size() && i < _info->tracks.size(); i++) {
+		const uint32 hints = _info->tracks[i].load.defaultHints;
+		if (hints && _tracks[i]->handler())
+			_tracks[i]->handler()->setPlayHints(hints, hints);
+	}
+
 	selectMasterClock();
 
 	// A QuickTime VR movie has a player, which the handlers of its tracks and its controller work
@@ -974,6 +992,9 @@ void ModernMovie::buildDisplayRegions(TimeValue movieTime) {
 	Common::Rect naturalBounds;
 
 	Region opaqueCoverage;
+
+	// What the pictures in front hide of the track: a track that draws only what it shows hides its area all the same
+	Region hidden;
 	Region result;
 	Region composite;
 	bool haveComposite = false;
@@ -1016,13 +1037,21 @@ void ModernMovie::buildDisplayRegions(TimeValue movieTime) {
 				region.clear();
 			} else {
 				region = transformRegion(region, matrix);
-				region.subtract(opaqueCoverage);
+
+				// What the clip of the movie leaves out is not shown
+				if (_hasClip)
+					region.intersectWith(_clip);
+
+				region.subtract(hidden);
 
 				if (!region.isEmpty() && !track->isOpaque())
 					haveComposite = true;
 
 				if (track->isOpaque() && !track->usesComposite())
 					opaqueCoverage.unionWith(region);
+
+				if ((track->isOpaque() || track->drawsOver()) && !track->usesComposite())
+					hidden.unionWith(region);
 
 				result.unionWith(region);
 			}
@@ -1275,7 +1304,8 @@ uint32 ModernMovie::runTask(uint32 taskFlags) {
 				drewFrame = true;
 				if (inComposite)
 					drewVisualFrame = true;
-			} else if (!track->usesComposite() && track->hasVisibleRegion() && (trackFlags & kTaskForce) && !_screenLocked) {
+			} else if (!track->usesComposite() && track->hasVisibleRegion() && (trackFlags & kTaskForce) && !_screenLocked &&
+					!(_runtime.version() >= kVersion5_02 && (handlerFlags & kResultOutside))) {
 				// The track was asked to draw and shows nothing: its area shows the background
 				eraseRegion(track->visibleRegion());
 			}
@@ -1355,7 +1385,10 @@ void ModernMovie::settle() {
 	if (!_active)
 		setActive(true);
 
-	preroll(getCurrentTime(), 0x10000);
+	// The time that was asked for is prerolled, also when the time base cut it to the end of the movie
+	TimeRecord unpinned;
+	_timeBase->status(&unpinned);
+	preroll((TimeValue)convertTimeScale(unpinned.value, unpinned.scale, timeScale()), 0x10000);
 
 	// A frame that was due and not drawn is asked for again, until nothing is due
 	_settling = true;

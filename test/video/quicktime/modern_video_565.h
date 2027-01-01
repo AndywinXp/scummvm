@@ -67,15 +67,9 @@ struct Row {
 static const char *const kUnderstood[] = {
 	"structure/ext_dataref_url.mov|3,4,5|the samples are in a file that cannot be reached: the original keeps the white box of the track, "
 		"the library gives the movie no picture",
-	"technically_interesting_movies/Movie_Clip.mov|3,4,5|the library draws another picture for the clip of this movie, on displays "
-		"of other depths too",
 	"technically_interesting_movies/Sound_Only.mov|3,4,5|a movie without a picture has no surface in the library, the original shows the white "
 		"box of its window",
 	"technically_interesting_movies/Text_Only.mov|3,4,5|the glyphs of the text are from other fonts",
-	"qt4_internetextras/bmp/wrle_raw_24bit_bottomup_2f.mov|4,5|the library draws a picture where the original shows the white window, on displays of "
-		"other depths too",
-	"qt4_internetextras/bmp/wrle_raw_rle8_8bit.mov|4,5|the library draws a picture where the original shows the white window, on displays of "
-		"other depths too",
 	"fx2_smptn_w122.mov|3|a few pixels of this wipe, along the edge of the wipe, have another green in 3.0",
 	"fx2_smptn_w204.mov|3|a few pixels of this wipe, along the edge of the wipe, have another green in 3.0",
 	"fx2_smptb_w122.mov|3|a few pixels of the border of this wipe have other colours in 3.0"

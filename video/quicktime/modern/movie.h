@@ -167,6 +167,13 @@ public:
 	const QuickTime::Matrix &matrix() const { return _matrix; }
 
 	/**
+	 * The clip region of the movie, in the coordinates of the movie; only what it holds is shown.
+	 *
+	 * @return the region, or 0 when the movie has none
+	 */
+	const QuickTime::Region *clip() const { return _hasClip ? &_clip : nullptr; }
+
+	/**
 	 * The bounds of the movie before any matrix (GetMovieNaturalBoundsRect).
 	 */
 	Common::Rect naturalBounds() const;
@@ -567,6 +574,8 @@ private:
 	MovieAudio _audio;
 	LoopPolicy _loop;
 	QuickTime::Matrix _matrix;
+	QuickTime::Region _clip;
+	bool _hasClip;
 	int16 _volume;
 	int16 _soundVolume;
 	bool _active;

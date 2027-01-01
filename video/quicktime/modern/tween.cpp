@@ -93,11 +93,10 @@ ComponentResult TweenMediaHandler::initialize(MediaHost &host, const MediaInit &
 ComponentResult TweenMediaHandler::setActive(bool active) {
 	const ComponentResult error = GenericMediaHandler::setActive(active);
 
-	// The other tracks of the movie are all there when the movie is made active, which is the time
-	// to find out which of them this one modifies
-	if (active)
+	// A movie that was not looked at yet finds the tracks that this one modifies now
+	if (active && _inputMapDirty)
 		rebuildInputMap();
-	else if (_haveSample)
+	else if (!active && _haveSample)
 		dropSample();
 
 	return error;
@@ -113,8 +112,12 @@ void TweenMediaHandler::trackEdited() {
 	GenericMediaHandler::trackEdited();
 }
 
+// The other tracks of the movie are all there when the references are looked at: the tracks that
+// this one modifies are found now
 void TweenMediaHandler::trackReferencesChanged() {
 	_inputMapDirty = true;
+	if (isInitialized())
+		rebuildInputMap();
 }
 
 bool TweenMediaHandler::hasCharacteristic(OSType characteristic) const {

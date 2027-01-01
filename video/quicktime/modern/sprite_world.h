@@ -60,8 +60,10 @@ struct SpriteImage {
 	uint32 flags;                        // The group of the image.
 	int16 defaultImage;                  // The image to show until the data of this one is there, 0 for none.
 	bool ready;                          // The description and the data are there.
+	bool shapePending;                   // The pixels that a hit test finds are not made yet: a test asks for them.
+	QuickTime::Version version;          // The release that makes them.
 
-	SpriteImage() : registrationX(0), registrationY(0), flags(0), defaultImage(0), ready(false) {}
+	SpriteImage() : registrationX(0), registrationY(0), flags(0), defaultImage(0), ready(false), shapePending(false), version(QuickTime::kVersion3_0) {}
 };
 
 typedef Common::SharedPtr<SpriteImage> SpriteImagePtr;
@@ -323,6 +325,7 @@ private:
 	SpriteDirtyMap _map;
 	Common::Array<Sprite *> _sprites;   // In the order that they were made.
 	Common::Array<Sprite *> _order;     // From the back to the front.
+	Common::Array<Sprite *> _updating;  // The sprites whose picture changes by itself, drawn again at the next idle.
 	bool _orderValid;
 	bool _dirty;
 	bool _invisible;

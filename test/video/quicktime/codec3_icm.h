@@ -273,7 +273,8 @@ public:
 	void test_component_video_converts_for_displays_of_32_24_and_15_bits_without_a_stop_at_15_bits() {
 		using namespace QuickTimeCodec3IcmTest;
 		static const uint kDepths[3] = {32, 24, 15};
-		static const OSType kWritten[3] = {kPixel32BGRA, kPixel24RGB, kPixel16LE555};
+		// a surface with 24 bit pixels, red first, is a bitmap of memory: the codec gives 15 bit words to the converters
+		static const OSType kWritten[3] = {kPixel32BGRA, kPixel16LE555, kPixel16LE555};
 		for (uint d = 0; d < ARRAYSIZE(kDepths); d++) {
 			Drawing drawing(kVersion3_0, kDepths[d], 4, 4, kYuv2, 24);
 			TS_ASSERT(drawing.begin());
@@ -287,7 +288,7 @@ public:
 					byte red, green, blue;
 					drawing.colorAt(x, y, red, green, blue);
 					const byte *expected = kYuv2Picture + (y * 4 + x) * 3;
-					if (kDepths[d] == 15) {
+					if (kWritten[d] == kPixel16LE555) {
 						TS_ASSERT_EQUALS(red, expand5(expected[0] >> 3));
 						TS_ASSERT_EQUALS(green, expand5(expected[1] >> 3));
 						TS_ASSERT_EQUALS(blue, expand5(expected[2] >> 3));

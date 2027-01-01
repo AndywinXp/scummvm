@@ -326,6 +326,15 @@ uint registerEffectCodecs(QuickTime::ComponentManager &manager, Version version)
 	else
 		delete ripple;
 
+	// The flames are made by a codec as well, from the parameters of the frame alone
+	ImageCodec *fire = createFireCodec(version);
+	info.name = "Fire";
+	if (manager.registerComponent(ComponentDescription(kImageCodecComponentType, MKTAG('f', 'i', 'r', 'e'), MKTAG('a', 'p', 'p', 'l')), info, fire,
+			kRegisterOwned))
+		registered++;
+	else
+		delete fire;
+
 	return registered;
 }
 

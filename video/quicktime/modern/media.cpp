@@ -26,6 +26,7 @@
 
 #include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/common/matrix.h"
+#include "video/quicktime/modern/codec_formats.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/mpeg_media.h"
 #include "video/quicktime/modern/music.h"
@@ -47,6 +48,61 @@ namespace {
 uint32 descriptionIdAt(const SampleSource &samples, TimeValue mediaTime) {
 	uint32 sample = 0;
 	return samples.sampleAtTime(mediaTime, sample) ? samples.descriptionId(sample) : 0;
+}
+
+// The depth that the picture of a codec has in the buffer that the codec keeps for the frames that
+// depend on the ones before: the pictures of these codecs are kept in words of 15 bits whatever the
+// depth of the description says
+bool keepsWordsOf15Bits(OSType format) {
+	switch (format) {
+	case MKTAG('c', 'v', 'i', 'd'):
+	case MKTAG('r', 'p', 'z', 'a'):
+	case MKTAG('s', 'm', 'c', ' '):
+	case MKTAG('f', 'l', 'i', 'c'):
+	case MKTAG('S', 'V', 'Q', '1'):
+	case MKTAG('m', 's', 'v', 'c'):
+	case MKTAG('C', 'R', 'A', 'M'):
+	case MKTAG('W', 'H', 'A', 'M'):
+		return true;
+	default:
+		return false;
+	}
+}
+
+// The pictures that a track gives to the sprites of another are made in a buffer of its own, in the
+// depth that its pictures have and in the pixel order that the sprites take: alpha first. A track
+// that has frames that depend on the ones before gives the picture that the codec keeps, which
+// the sprites then take as it is.
+Graphics::PixelFormat feedFormat(const Compositor &compositor, const SampleDescription *description, bool keyFramesOnly) {
+	Graphics::PixelFormat format = compositor.display().frameFormat();
+	if (compositor.display().isIndexed())
+		return format;
+
+	DescriptionPalette palette;
+	if (description && description->kind == kMediaVideo) {
+		uint16 depth = description->video.depth;
+		// Apple Graphics and the animation codec of Autodesk keep their pictures in words even when the data are
+		// indices; Microsoft Video 1 keeps indices
+		const bool indexedWords = description->format == MKTAG('s', 'm', 'c', ' ') || description->format == MKTAG('f', 'l', 'i', 'c');
+		if (!keyFramesOnly && keepsWordsOf15Bits(description->format) && (depth > 8 || indexedWords))
+			depth = 16;
+
+		if (depth == 16)
+			pixelFormatOfTag(kPixel16LE555, format);
+		else if (depth == 24)
+			pixelFormatOfTag(kPixel24RGB, format);
+		else if (depth == 8 && descriptionPalette(*description, palette) && palette.colors > 0)
+			format = Graphics::PixelFormat::createFormatCLUT8();
+
+		if (format != compositor.display().frameFormat())
+			return format;
+	}
+
+	if (format.bytesPerPixel != 4)
+		return format;
+
+	pixelFormatOfTag(kPixel32ARGB, format);
+	return format;
 }
 
 } // End of anonymous namespace
@@ -338,9 +394,10 @@ TimeValue findNextInterestingMovieTime(const EditMap &edits, const MediaHandler 
 
 GenericMediaHandler::GenericMediaHandler() : _host(nullptr), _active(false), _rate(0), _hints(0), _capabilities(0), _activeStart(-1), _activeEnd(0),
 		_taskTime(-1), _shownSample(-1), _lastTaskTime(-1), _nextInterestingTime(-1), _needsUpdate(false), _endOfMediaNotified(false), _layer(nullptr),
-		_layerSample(-1), _layerIdentity(false), _feedsImages(false), _consumerSample(0), _imageSeed(0), _imageWidth(0), _imageHeight(0),
-		_hasModifierGraphics(false), _inputMapLoaded(false), _hasModifierMatrix(false), _modifierGeneration(0), _hasModifierClip(false),
-		_hasModifierBalance(false), _modifierBalance(0) {
+		_layerSample(-1), _layerIdentity(false), _feedsImages(false), _feedExtraColumns(0), _feedExtraRows(0),
+		_consumerSample(0), _consumersKnown(false), _imageSeed(0), _imageWidth(0),
+		_imageHeight(0), _hasModifierGraphics(false), _inputMapLoaded(false), _hasModifierMatrix(false), _modifierGeneration(0),
+		_hasModifierClip(false), _hasModifierBalance(false), _modifierBalance(0) {
 	matrixIdentity(_drawMatrix);
 	matrixIdentity(_composeMatrix);
 	matrixIdentity(_modifierMatrix);
@@ -368,7 +425,11 @@ ComponentResult GenericMediaHandler::setActive(bool active) {
 
 		if (_host) {
 			refreshActiveSegment();
-			findConsumers();
+
+			// A movie that was not looked at yet finds the tracks that this one gives values to now;
+			// a track that makes values itself finds the tracks that it modifies by its own
+			if (!_consumersKnown && !(_capabilities & kHandlerCanSend))
+				findConsumers();
 		}
 	}
 
@@ -668,9 +729,12 @@ ComponentResult GenericMediaHandler::serviceMedia(TimeValue mediaTime, uint32 fl
 			error = idle(mediaTime, flags, (_capabilities & kHandlerHasSpatial) ? shared : nullptr, result);
 		} else {
 			bool redrawn = false;
+			bool prefilled = false;
 			if (_layerSample != sample || (_capabilities & kHandlerNoScheduler)) {
-				if (!(flags & kTaskReportOnly))
+				if (!(flags & kTaskReportOnly)) {
 					prefillLayer(shared);
+					prefilled = true;
+				}
 
 				error = idle(mediaTime, flags, _layer, result);
 				redrawn = (result & kResultDrew) != 0;
@@ -681,8 +745,9 @@ ComponentResult GenericMediaHandler::serviceMedia(TimeValue mediaTime, uint32 fl
 
 			if (!(result & kResultAgain)) {
 				if (error == kNoErr && _feedsImages) {
-					// The pictures go to the sprites that show them; the track is not put into the movie
-					if ((flags & kTaskForce) || (result & kResultDrew)) {
+					// The pictures go to the sprites that show them; the track is not put into the movie.
+					// A layer that was made ready and not drawn has no picture to give.
+					if ((result & kResultDrew) || ((flags & kTaskForce) && !prefilled)) {
 						feedImage(sampleAt(mediaTime), redrawn);
 						if (!(flags & kTaskReportOnly))
 							_layerSample = (_capabilities & (kHandlerNoScheduler | kHandlerWantsTime)) ? -1 : sample;
@@ -779,7 +844,21 @@ void GenericMediaHandler::updateLayer() {
 		return;
 	}
 
-	if (_layer && (_layer->bounds().width() != area.width() || _layer->bounds().height() != area.height()))
+	// The pictures that a track gives to the sprites are the whole buffer of its codec, when frames depend on the ones before
+	uint16 extraColumns = 0;
+	uint16 extraRows = 0;
+	const SampleDescription *first = _feedsImages ? _host->samples().description(0) : nullptr;
+	bool keyFramesOnly = true;
+	for (uint32 i = 0; _feedsImages && i < _host->samples().sampleCount() && keyFramesOnly; i++)
+		keyFramesOnly = _host->samples().isSync(i);
+
+	if (_feedsImages && !keyFramesOnly && first && first->kind == kMediaVideo && fixRound(_host->trackInfo().width) == first->video.width &&
+			fixRound(_host->trackInfo().height) == first->video.height)
+		codecFeedExtension(first->format, _host->version(), first->video.width, first->video.height, extraColumns, extraRows);
+
+	_feedExtraColumns = extraColumns;
+	_feedExtraRows = extraRows;
+	if (_layer && (_layer->bounds().width() != area.width() + extraColumns || _layer->bounds().height() != area.height() + extraRows))
 		dropLayer();
 
 	if (_layer && !matrixEqual(_drawMatrix, drawMatrix))
@@ -787,9 +866,16 @@ void GenericMediaHandler::updateLayer() {
 
 	if (!_layer) {
 		Compositor &compositor = _host->compositor();
-		_layer = compositor.newLayer(Common::Rect(area.width(), area.height()), compositor.display().frameFormat());
-		if (compositor.display().isIndexed())
+		_layer = compositor.newLayer(Common::Rect(area.width() + extraColumns, area.height() + extraRows),
+			_feedsImages ? feedFormat(compositor, first, keyFramesOnly) : compositor.display().frameFormat());
+		if (compositor.display().isIndexed()) {
 			_layer->setPalette(compositor.palette(), 256, 0);
+		} else if (_layer->surface().format.bytesPerPixel == 1) {
+			// the picture of an indexed track keeps its indices, and the colour table of the track
+			DescriptionPalette palette;
+			if (first && descriptionPalette(*first, palette))
+				_layer->setPalette(palette.rgb, palette.colors, first->video.colorTable.seed);
+		}
 	}
 
 	_layerArea = area;

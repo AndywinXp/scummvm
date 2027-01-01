@@ -456,7 +456,7 @@ public:
 		static const struct {
 			uint depth;
 			QuickTime::OSType written;
-		} kDisplays[5] = {{32, QuickTimeModern::kPixel32BGRA}, {24, QuickTimeModern::kPixel24RGB}, {15, QuickTimeModern::kPixel16LE555},
+		} kDisplays[5] = {{32, QuickTimeModern::kPixel32BGRA}, {24, QuickTimeModern::kPixel16LE555}, {15, QuickTimeModern::kPixel16LE555},
 			{8, QuickTimeModern::kPixel16LE555}, {4, QuickTimeModern::kPixel16LE555}};
 		for (uint i = 0; i < ARRAYSIZE(kDisplays); i++) {
 			Drawing drawing(QuickTime::kVersion4_12, kDisplays[i].depth, 16, 16, kSvq1);

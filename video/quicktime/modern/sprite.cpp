@@ -27,6 +27,7 @@
 #include "video/quicktime/common/matrix.h"
 #include "video/quicktime/modern/effects.h"
 #include "video/quicktime/modern/errors.h"
+#include "video/quicktime/modern/indexed.h"
 #include "video/quicktime/modern/sprite_coverage.h"
 #include "video/quicktime/modern/sprite_format.h"
 
@@ -88,8 +89,15 @@ bool readImageDescription(const byte *data, uint32 available, bool tableInFileOr
 		colors.seed = tableInFileOrder ? READ_BE_UINT32(table) : READ_LE_UINT32(table);
 		colors.flags = readTable16(table + 4, tableInFileOrder);
 		const uint32 count = (uint32)readTable16(table + 6, tableInFileOrder) + 1;
-		if (kDescriptionFixedSize + 8 + count * 8 > size)
-			return false;
+		if (kDescriptionFixedSize + 8 + count * 8 > size) {
+			// Microsoft Video 1 does not look at the table: the data is drawn with the table of the depth
+			if (description.format != MKTAG('m', 's', 'v', 'c'))
+				return false;
+
+			description.video.clutId = -1;
+			colors.entries.clear();
+			return true;
+		}
 
 		for (uint32 i = 0; i < count; i++) {
 			ColorTableEntry entry;
@@ -358,9 +366,10 @@ void SpriteMediaHandler::readImages() {
 				memcpy(image->data.data(), picture + descriptionSize, payload - descriptionSize);
 
 			buildImageCoverage(image->description, image->data.data(), image->data.size(), image->coverage, image->shape);
+			// The vector pictures have a test for each pixel, which takes long: it is made when a test asks for it
 			if (image->description.format == MKTAG('p', 'a', 't', 'h')) {
-				curveHitPixels(host().version(), image->description.video.width, image->description.video.height, image->data.data(), image->data.size(),
-					image->shape.alpha);
+				image->shapePending = true;
+				image->version = host().version();
 			}
 
 			image->ready = true;
@@ -826,9 +835,15 @@ ComponentResult SpriteMediaHandler::setVideoInput(uint32 input, const byte *data
 	if (size < kImageHeaderSize)
 		return kParamErr;
 
-	uint32 header[3];
+	uint32 header[4];
 	memcpy(header, data, sizeof(header));
-	if (!header[0] || !header[1] || header[0] > 0x4000 || header[1] > 0x4000 || size < kImageHeaderSize + header[0] * header[1] * 4)
+	const uint32 depth = header[3];
+	if (depth != 8 && depth != 16 && depth != 24 && depth != 32)
+		return kParamErr;
+
+	const uint32 paletteBytes = depth == 8 ? kImagePaletteSize : 0;
+	if (!header[0] || !header[1] || header[0] > 0x4000 || header[1] > 0x4000 ||
+			size < kImageHeaderSize + paletteBytes + imageRowBytes(header[0], depth) * header[1])
 		return kParamErr;
 
 	if (imageIndex < 1)
@@ -842,13 +857,44 @@ ComponentResult SpriteMediaHandler::setVideoInput(uint32 input, const byte *data
 	image->description.format = MKTAG('r', 'a', 'w', ' ');
 	image->description.video.width = (uint16)header[0];
 	image->description.video.height = (uint16)header[1];
-	image->description.video.depth = 32;
+	image->description.video.depth = (uint16)depth;
 	image->description.video.hRes = 0x480000;
 	image->description.video.vRes = 0x480000;
 	image->description.video.frameCount = 1;
-	image->data.resize(header[0] * header[1] * 4);
-	memcpy(image->data.data(), data + kImageHeaderSize, image->data.size());
+
+	// An indexed picture comes with the colour table of its track
+	if (depth == 8) {
+		const byte *colors = data + kImageHeaderSize;
+		ColorTable &table = image->description.video.colorTable;
+		table.seed = header[2];
+		for (uint i = 0; i < 256; i++) {
+			ColorTableEntry color;
+			color.value = (uint16)i;
+			color.red = (uint16)(colors[i * 3] * 0x101);
+			color.green = (uint16)(colors[i * 3 + 1] * 0x101);
+			color.blue = (uint16)(colors[i * 3 + 2] * 0x101);
+			table.entries.push_back(color);
+		}
+
+		image->description.video.clutId = 0;
+		image->description.video.hasColorTable = true;
+	}
+
+	image->data.resize(imageRowBytes(header[0], depth) * header[1]);
+	memcpy(image->data.data(), data + kImageHeaderSize + paletteBytes, image->data.size());
 	image->ready = true;
+
+	// 3.0 copies the picture into one of its own that has the same colour table, through the
+	// inverse table of that table, which gives the colours of a cell the same entry
+	if (depth == 8 && host().version() < kVersion4_12) {
+		IndexedDevice device(host().version());
+		device.setPalette(8, data + kImageHeaderSize, 256);
+
+		for (uint i = 0; i < image->data.size(); i++) {
+			const byte *rgb = data + kImageHeaderSize + image->data[i] * 3;
+			image->data[i] = device.entryOf(rgb[0], rgb[1], rgb[2]);
+		}
+	}
 
 	// What the sample says of the image stays: where its registration point is
 	if (!entry->active)
