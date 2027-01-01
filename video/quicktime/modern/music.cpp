@@ -26,6 +26,7 @@
 
 #include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/modern/edits.h"
+#include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/samples.h"
 #include "video/quicktime/modern/timebase.h"
 
@@ -495,6 +496,24 @@ ComponentResult MusicMediaHandler::preroll(TimeValue movieTime, Fixed rate) {
 	buildSegments();
 	refreshPlayers();
 	applyVolumeAndBalance();
+	return kNoErr;
+}
+
+ComponentResult MusicMediaHandler::tunePlayerFor(int32 sampleDescription, TunePlayer *&player) {
+	player = nullptr;
+
+	const ComponentResult error = preroll(0, 0x10000);
+	if (error != kNoErr)
+		return error;
+
+	if (sampleDescription < 1 || (uint)sampleDescription > host().samples().table().descriptions.size())
+		return kParamErr;
+
+	// Without a device there are no players, and the notes have nowhere to go
+	if (!_synth || (uint)sampleDescription > _descriptions.size())
+		return kNoErr;
+
+	player = _descriptions[sampleDescription - 1].player.get();
 	return kNoErr;
 }
 

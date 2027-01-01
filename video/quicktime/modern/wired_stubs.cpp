@@ -66,8 +66,6 @@ void createWiredTrackOperands(WiredEngine &engine) {
 // Music actions
 // ---------------------------------------------------------------------------------------------
 
-void createWiredMusicActions(WiredEngine &engine) {
-}
 
 
 // ---------------------------------------------------------------------------------------------

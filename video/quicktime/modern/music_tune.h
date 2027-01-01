@@ -88,7 +88,8 @@ public:
 
 enum TunePlayFlag {
 	kTuneStartNow = 1,         // Stop what plays and start the piece at once.
-	kTunePlayDifference = 32   // Look for the difference sequence of the tune before its start.
+	kTunePlayDifference = 32,  // Look for the difference sequence of the tune before its start.
+	kTunePlayConcurrent = 64   // The events of the piece do not wait for the rests that come before them.
 };
 
 /**

@@ -99,6 +99,17 @@ public:
 	 */
 	const Common::Array<Segment> &segments();
 
+	/**
+	 * The tune player of a sample description, which plays the notes of the track for it. The track
+	 * is prepared first, as a preroll at the time 0 and the rate 1.0 does, so that the players are
+	 * made.
+	 *
+	 * @param sampleDescription  The description, counted from 1.
+	 * @param player             Receives the player, which the handler owns; 0 for a handler that has no device.
+	 * @return kNoErr, or kParamErr for a description that the track does not have
+	 */
+	QuickTime::ComponentResult tunePlayerFor(int32 sampleDescription, TunePlayer *&player);
+
 protected:
 	QuickTime::ComponentResult idle(QuickTime::TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) override;
 

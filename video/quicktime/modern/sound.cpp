@@ -87,7 +87,7 @@ private:
 } // End of anonymous namespace
 
 SoundMediaHandler::SoundMediaHandler(SoundClockComponent *soundClock) : _clock(soundClock), _output(new SoundOutput(soundClock)), _movieScale(0),
-		_mediaScale(0), _volume(0x100), _balance(0), _propertyVolume(0x100), _hasLocalizationBalance(false), _localizationBalance(0), _rateAbs(0),
+		_mediaScale(0), _volume(0x100), _balance(0), _bass(0), _treble(0), _propertyVolume(0x100), _hasLocalizationBalance(false), _localizationBalance(0), _rateAbs(0),
 		_lastRate(0), _forward(true), _segmentStart(-1), _segmentEnd(0), _boundsStart(0),
 		_boundsEnd(0), _preferredQueue(0), _lookahead(0), _nextBufferStart(0), _nextBufferEnd(0), _taskTime(0), _requested(-1), _schedulingReady(false),
 		_clockTaken(false), _started(false), _anchor(0), _lastEnd(0), _haveLast(false), _allowLoop(false), _callbackState(0), _deferredStart(0),

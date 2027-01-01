@@ -277,6 +277,22 @@ public:
 	bool hasCharacteristic(QuickTime::OSType characteristic) const override { return characteristic == kAudioCharacteristic; }
 	QuickTime::ComponentID offeredClock() const override;
 
+	/**
+	 * The tone controls of the track (the public information of the handler of QuickTime 5: bass and
+	 * treble, in steps of 1/32 dB between -256 and 256). They are only kept: the tone filter of the original
+	 * is a component that the sound chain of this library does not have.
+	 */
+	void bassAndTreble(int16 &bass, int16 &treble) const {
+		bass = _bass;
+		treble = _treble;
+	}
+
+	QuickTime::ComponentResult setBassAndTreble(int16 bass, int16 treble) {
+		_bass = bass;
+		_treble = treble;
+		return QuickTime::kNoErr;
+	}
+
 	/** The stream of this track, owned by the handler. */
 	SoundOutput &output() { return *_output; }
 	SoundOutput *soundOutput() override { return _output.get(); }
@@ -352,6 +368,8 @@ private:
 	QuickTime::TimeScale _mediaScale;
 	int16 _volume;
 	int16 _balance;
+	int16 _bass;                           // The tone controls that an action set, 0 for none.
+	int16 _treble;
 	int16 _propertyVolume;                 // The scale that a modifier puts on the volume, 8.8.
 	bool _hasLocalizationBalance;          // A modifier gives the balance, which counts in place of the one of the track.
 	int16 _localizationBalance;

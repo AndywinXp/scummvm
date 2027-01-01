@@ -327,6 +327,7 @@ MODULE_OBJS += \
 	quicktime/modern/vr_support.o \
 	quicktime/modern/vr_tiles.o \
 	quicktime/modern/wired_actions_movie.o \
+	quicktime/modern/wired_actions_music.o \
 	quicktime/modern/wired_actions_sprite.o \
 	quicktime/modern/wired_actions_system.o \
 	quicktime/modern/wired_actions_vr.o \
