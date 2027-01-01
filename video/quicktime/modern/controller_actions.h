@@ -1,0 +1,138 @@
+/* ScummVM - Graphic Adventure Engine
+ *
+ * ScummVM is the legal property of its developers, whose names
+ * are too numerous to list here. Please refer to the COPYRIGHT
+ * file distributed with this source distribution.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+
+#ifndef VIDEO_QUICKTIME_MODERN_CONTROLLER_ACTIONS_H
+#define VIDEO_QUICKTIME_MODERN_CONTROLLER_ACTIONS_H
+
+#include "common/rect.h"
+#include "common/scummsys.h"
+
+#include "video/quicktime/types.h"
+
+namespace QuickTimeModern {
+
+/** A time as the actions take it: a value in a time scale. */
+struct ControllerTime {
+	int64 value;
+	QuickTime::TimeScale scale;
+
+	ControllerTime() : value(0), scale(0) {}
+	ControllerTime(int64 v, QuickTime::TimeScale s) : value(v), scale(s) {}
+};
+
+/**
+ * The parameter of the action that asks whether a track is used for the time
+ * table.
+ */
+struct ControllerTrackUse {
+	int32 trackID;
+	byte useIt;
+
+	ControllerTrackUse() : trackID(0), useIt(0) {}
+};
+
+/** The parameter of the action that looks a chapter up by its name. */
+struct ControllerChapterTime {
+	const byte *chapterName;    // A Pascal string.
+	ControllerTime start;       // Where the chapter starts; -1 when the movie has no such chapter.
+
+	ControllerChapterTime() : chapterName(nullptr) {}
+};
+
+/** The parameter of the action that asks for a chapter by its number. */
+struct ControllerChapter {
+	int32 number;               // The number of the chapter, from 1.
+	QuickTime::TimeValue start; // Where it starts, in the time scale of the movie; -1 when there is none.
+	byte name[256];             // Its name, a Pascal string.
+
+	ControllerChapter() : number(0), start(0) { name[0] = 0; }
+};
+
+/** The parameter of the action that restarts the movie. */
+struct ControllerRestart {
+	QuickTime::TimeValue startTime;  // Where to start, in the time scale of the movie; -1 for where the movie is.
+	QuickTime::Fixed rate;           // The rate to start with; 0 for the rate that the movie had.
+
+	ControllerRestart() : startTime(0), rate(0) {}
+};
+
+/** The parameters of the call by selector that does an action. */
+struct ControllerCallAction {
+	int16 action;
+	void *parameter;
+
+	ControllerCallAction() : action(0), parameter(nullptr) {}
+	ControllerCallAction(int16 a, void *p) : action(a), parameter(p) {}
+};
+
+/**
+ * What a key press or a mouse press looks like to the controller. The keys are
+ * the character codes of the original (return 13, space 32, the arrows 28 to
+ * 31), the modifiers its bits.
+ */
+struct ControllerEvent {
+	int32 key;                  // The character code, for a key.
+	uint16 modifiers;           // ControllerModifier bits.
+	Common::Point where;        // The position of the pointer, for a mouse press.
+
+	ControllerEvent() : key(0), modifiers(0) {}
+};
+
+/** The modifier bits of an event (the modifiers of an EventRecord). */
+enum ControllerModifier {
+	kModifierCommand = 0x0100,  // The control key of Windows.
+	kModifierShift = 0x0200,
+	kModifierOption = 0x0800,   // The alt key.
+	kModifierControl = 0x1000
+};
+
+/** The character codes that the keyboard handling of the controller knows. */
+enum ControllerKey {
+	kKeyEnter = 0x03,
+	kKeyReturn = 0x0D,
+	kKeyEscape = 0x1B,
+	kKeyLeft = 0x1C,
+	kKeyRight = 0x1D,
+	kKeyUp = 0x1E,
+	kKeyDown = 0x1F,
+	kKeySpace = 0x20,
+	kKeyPeriod = 0x2E,
+	kKeyNumericEnter = 0xCA
+};
+
+/** The bits that GetControllerInfo answers (the mcInfo flags). */
+enum ControllerInfo {
+	kInfoUndoAvailable = 1 << 0,
+	kInfoCutAvailable = 1 << 1,
+	kInfoCopyAvailable = 1 << 2,
+	kInfoPasteAvailable = 1 << 3,
+	kInfoClearAvailable = 1 << 4,
+	kInfoHasSound = 1 << 5,
+	kInfoIsPlaying = 1 << 6,
+	kInfoIsLooping = 1 << 7,
+	kInfoIsInPalindrome = 1 << 8,
+	kInfoEditingEnabled = 1 << 9,
+	kInfoMovieIsInteractive = 1 << 10
+};
+
+} // End of namespace QuickTimeModern
+
+#endif

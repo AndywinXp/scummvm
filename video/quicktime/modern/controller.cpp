@@ -24,6 +24,7 @@
 #include "common/textconsole.h"
 
 #include "video/quicktime/modern/movie.h"
+#include "video/quicktime/modern/runtime.h"
 
 namespace QuickTimeModern {
 
@@ -100,11 +101,425 @@ bool LoopPolicy::wrap(ModernMovie &movie) {
 	return true;
 }
 
-StandardController::StandardController() : ControllerComponent(0) {
+namespace {
+
+// The ticks of the original are sixtieths of a second; the thumb of the time slider waits this long between two moves
+const uint32 kThumbUpdateTicks = 30;
+
+const int kDefaultBarWidth = 160;
+
+enum ControllerSelectorNumber {
+	kSelectorSetMovie = 2,
+	kSelectorRemoveAMovie = 3,
+	kSelectorGetMovie = 4,
+	kSelectorGetIndMovie = 5,
+	kSelectorRemoveAllMovies = 6,
+	kSelectorIsPlayerEvent = 7,
+	kSelectorSetActionFilter = 8,
+	kSelectorDoAction = 9,
+	kSelectorSetVisible = 14,
+	kSelectorGetVisible = 15,
+	kSelectorGetControllerBoundsRect = 16,
+	kSelectorIdle = 26,
+	kSelectorGetControllerInfo = 37,
+	kSelectorSetActionFilterWithRefCon = 45,
+	kSelectorLastBase = 49,
+	kSelectorGetDoActionsProc = 50,
+	kSelectorAddMovieSegment = 51,
+	kSelectorTrimMovieSegment = 52
+};
+
+// The standard selectors of every component that the controller answers a CanDo of
+const int16 kSelectorTarget = -6;
+const int16 kSelectorVersion = -4;
+const int16 kSelectorCanDo = -3;
+const int16 kSelectorClose = -2;
+const int16 kSelectorOpen = -1;
+
+} // End of anonymous namespace
+
+StandardController::StandardController() : ControllerComponent(0), _movie(nullptr), _version(kVersion1_1) {
+	init();
+}
+
+StandardController::StandardController(ModernMovie &movie) : ControllerComponent(0), _movie(&movie), _version(movie.runtime().version()) {
+	init();
+
+	ModernRuntime &runtime = movie.runtime();
+	_bar.reset(new ControllerBar(runtime.version(), runtime.options().resources));
+}
+
+StandardController::~StandardController() {
+}
+
+void StandardController::init() {
+	// A controller starts without a frame around the movie; a host that wants the frame clears the flag
+	_flags = kFlagSuppressMovieFrame;
+	_visible = false;
+	_active = true;
+	_suspended = false;
+	_keysEnabled = false;
+	_controllerKeysEnabled = true;
+	_looping = false;
+	_palindrome = false;
+	_playSelection = false;
+	_playEveryFrame = false;
+	_playEveryFrameOnce = false;
+	_useBadge = false;
+	_dragEnabled = false;
+	_cursorSettingEnabled = false;
+	_volumeStep = 64;
+	_filter = nullptr;
+	_filterRefCon = nullptr;
+
+	_playRate = 0;
+	_selectionStart = 0;
+	_selectionDuration = 0;
+	_maxLoadedTime = 0x7FFFFFFF;
+	_playDirection = 0;
+	_inScrub = false;
+	_thumbValid = false;
+	_thumbTime = 0;
+	_nextUpdateTick = 0;
+	_palindromeDeadline = 0;
+
+	_drawn = false;
+
+	_tracking = kTrackNone;
+	_pressed = kElementNone;
+	_inside = false;
+	_thumbPressed = false;
+	_nextRepeatTick = 0;
+	_repeatDelay = 0;
+	_trackModifiers = 0;
+	_primaryAction = 0;
+	_primaryValue = 0;
+	_alternateAction = 0;
+	_alternateValue = 0;
+	_repeatAction = false;
+	_slowRepeat = false;
+	_volumeAtDown = 0;
+	_volumeMax = 256;
+	_volumePressY = 0;
+	_volumeLocalY = 0;
+	_volumeApplied = 0;
+	_volumeFirst = false;
+	_volumeSeenInside = false;
+	_scrubStartTime = 0;
+	_scrubFirst = false;
+	_scrubStartedOutside = false;
+	_scrubRate = 0;
+	_scrubPlayEveryFrame = false;
+}
+
+uint32 StandardController::ticks() const {
+	if (!_movie)
+		return 0;
+
+	// The clock of the runtime counts thousandths of a second
+	return (uint32)((uint64)_movie->runtime().timeSource().millis() * 60 / 1000);
+}
+
+bool StandardController::hasSoundTrack() const {
+	if (!_movie)
+		return false;
+
+	for (uint i = 0; i < _movie->trackCount(); i++) {
+		const ModernTrack *track = _movie->trackAt(i);
+		if (track->enabled() && track->handler() && track->handler()->hasCharacteristic(kAudioCharacteristic))
+			return true;
+	}
+
+	return false;
+}
+
+Common::Rect StandardController::movieRect() const {
+	return _movie ? _movie->box() : Common::Rect();
+}
+
+void StandardController::refreshLayout() {
+	if (!_movie || !_visible) {
+		_layout.place(Common::Rect(), _flags, false, false);
+		return;
+	}
+
+	// The bar hangs under the movie and is as wide as it is; a movie without a picture has a bar of a standard width
+	const Common::Rect box = movieRect();
+	const int width = box.isEmpty() ? kDefaultBarWidth : box.width();
+	const int top = box.isEmpty() ? 0 : box.height();
+	const bool showSound = hasSoundTrack() || _movie->duration() == 0;
+	if (_version >= kVersion5_02)
+		_layout.placeSlots(Common::Rect(0, top, width, top + kControllerBarHeight), _flags, showSound, !_growBox.isEmpty());
+	else
+		_layout.place(Common::Rect(0, top, width, top + kControllerBarHeight), _flags, showSound, !_growBox.isEmpty());
+}
+
+void StandardController::layoutChanged() {
+	refreshLayout();
+	_redrawn.clear();
+}
+
+void StandardController::setVisible(bool visible) {
+	if (_visible == visible)
+		return;
+
+	_visible = visible;
+	refreshLayout();
+
+	// A bar that appears is drawn whole and shows the state of the movie as it is now
+	_redrawn.clear();
+	if (visible) {
+		_thumbValid = false;
+		_nextUpdateTick = 0;
+		_thumbTime = _movie ? _movie->getCurrentTime() : 0;
+		updatePlayState();
+	}
+}
+
+Common::Rect StandardController::barRect() const {
+	return _visible ? _layout.bar() : Common::Rect();
+}
+
+void StandardController::setSystemColors(uint32 face, uint32 text) {
+	if (_bar)
+		_bar->setSystemColors(face, text);
+}
+
+ControllerBarState StandardController::barState() const {
+	ControllerBarState state;
+	state.hasSound = hasSoundTrack();
+	state.volume = _movie ? _movie->volume() : 0;
+	state.playing = _playDirection != 0;
+	// The speaker that mutes while it is held is drawn again by the volume that it sets, and that is the look of a button that is up
+	state.pressedElement = (_tracking == kTrackButton && _inside && _pressed != kElementSpeaker) || _tracking == kTrackVolume ? _pressed : (int)kElementNone;
+	state.thumbPressed = _thumbPressed;
+	state.movieTime = _thumbTime;
+	state.duration = _movie ? _movie->duration() : 0;
+	state.active = _active;
+	state.redrawn = _redrawn;
+	return state;
+}
+
+void StandardController::drawBar(Graphics::ManagedSurface &surface) {
+	if (!_visible || !_bar || _layout.bar().isEmpty())
+		return;
+
+	_drawnState = barState();
+	_drawn = true;
+	_bar->draw(surface, _layout, _drawnState);
+}
+
+bool StandardController::needsDraw() const {
+	if (!_visible || !_bar || _layout.bar().isEmpty())
+		return false;
+
+	return !_drawn || !(_drawnState == barState());
+}
+
+void StandardController::movieChanged() {
+	if (!_movie)
+		return;
+
+	_nextUpdateTick = 0;
+
+	// A movie that the host started or stopped is a playing or a standing movie for the play button too
+	if (!_playEveryFrame && !_inScrub)
+		_playRate = _movie->rate();
+}
+
+void StandardController::updateThumb(TimeValue movieTime) {
+	if (movieTime == _thumbTime)
+		return;
+
+	// The track is drawn again when the thumb moves, and the first time after the whole bar was drawn
+	const TimeValue duration = _movie ? _movie->duration() : 0;
+	const bool moved = _bar && _bar->thumbPosition(_layout, movieTime, duration) != _bar->thumbPosition(_layout, _thumbTime, duration);
+	if (_visible && (moved || !_thumbValid)) {
+		if (_version >= kVersion4_12)
+			_redrawn.add(kElementTrack);
+
+		_thumbValid = true;
+	}
+
+	_thumbTime = movieTime;
+}
+
+void StandardController::updatePlayState() {
+	if (!_movie || _inScrub || _pressed == kElementPlay)
+		return;
+
+	// The play button shows the pause symbol while the movie plays inside the range that it plays in
+	bool inside = false;
+	const bool playing = _playRate != 0;
+	TimeValue start, end;
+	getPlayableRange(start, end);
+	const TimeValue movieTime = _movie->getCurrentTime();
+
+	if (end == start)
+		inside = false;
+	else if (_playRate < 0)
+		inside = start < movieTime;
+	else
+		inside = end > movieTime;
+
+	if (_looping && playing && end != start)
+		inside = true;
+
+	int direction = inside && playing ? 1 : 0;
+	if (_playEveryFrame && playing)
+		direction = _looping || inside ? 1 : 0;
+
+	if (_playRate < 0)
+		direction = -direction;
+
+	// A movie that ran out of its range is stopped by the controller
+	if (playing && direction == 0)
+		doAction(kActionPlay, (intptr)0);
+
+	// The play button shows another symbol
+	if ((direction != 0) != (_playDirection != 0) && _visible)
+		_redrawn.add(kElementPlay, playLook());
+
+	_playDirection = direction;
+}
+
+uint8 StandardController::playLook() const {
+	// The play button is drawn again by the state of the movie while it is held; one release draws it over its whole rectangle
+	if (!(_tracking == kTrackButton && _inside && _pressed == kElementPlay))
+		return ControllerRedrawList::kLookNormal;
+
+	return _version == kVersion4_12 ? ControllerRedrawList::kLookHeldWhole : ControllerRedrawList::kLookHeld;
+}
+
+void StandardController::idle() {
+	if (!_movie)
+		return;
+
+	const uint32 now = ticks();
+
+	// A movie that plays every frame is moved by the controller: it goes to the next frame when the last one has been seen long enough
+	if (_playEveryFrame && _playRate != 0 && now >= _palindromeDeadline) {
+		TimeValue start, end;
+		getPlayableRange(start, end);
+		end--;
+
+		TimeValue movieTime = _movie->getCurrentTime();
+		TimeValue target = -1;
+		bool wrapped = false;
+		if ((movieTime >= end || movieTime <= start) && _looping) {
+			if (_palindrome) {
+				_playRate = -_playRate;
+			} else if (_playRate > 0 && movieTime >= end) {
+				target = start;
+				wrapped = true;
+			} else if (_playRate < 0 && movieTime <= start) {
+				target = end - 1;
+				wrapped = true;
+			}
+		}
+
+		if (wrapped)
+			movieTime = target;
+
+		_movie->setActiveSegment(start, end - start + 1);
+		TimeValue duration = 0;
+		const TimeValue next = _movie->nextInterestingTime(kNextTimeStep, movieTime, _playRate < 0 ? -0x10000 : 0x10000, &duration);
+		if (next == -1) {
+			_palindromeDeadline = now + 1;
+			target = _playRate < 0 ? start : end + 1;
+		} else {
+			const int32 absoluteRate = _playRate < 0 ? -_playRate : _playRate;
+			const int64 scaled = (int64)duration * absoluteRate >> 16;
+			TimeValue wait = (TimeValue)((scaled * 60) / _movie->timeScale());
+			if (wait < 1)
+				wait = 1;
+
+			_palindromeDeadline = now + wait;
+			target = wrapped ? target : next;
+		}
+
+		goToTime(ControllerTime(target, _movie->timeScale()));
+	}
+
+	refreshDisplay();
+
+	// A button that is held repeats
+	if (_tracking == kTrackButton)
+		trackButton(_lastPoint, true);
+}
+
+void StandardController::refreshDisplay() {
+	updatePlayState();
+
+	// The thumb and the picture of the bar move twice a second, or at once when something asked for it
+	const uint32 now = ticks();
+	if (_visible && (_nextUpdateTick == 0 || now > _nextUpdateTick)) {
+		updateThumb(_movie->getCurrentTime());
+		_nextUpdateTick = now + kThumbUpdateTicks;
+	}
+}
+
+uint32 StandardController::info() {
+	uint32 info = 0;
+	if (hasSoundTrack())
+		info |= kInfoHasSound;
+
+	updatePlayState();
+	if (_playDirection)
+		info |= kInfoIsPlaying;
+
+	if (_looping) {
+		info |= kInfoIsLooping;
+		if (_palindrome)
+			info |= kInfoIsInPalindrome;
+	}
+
+	return info;
+}
+
+bool StandardController::canDo(int16 selector) const {
+	if (selector < 0)
+		return selector == kSelectorTarget || selector == kSelectorVersion || selector == kSelectorCanDo || selector == kSelectorClose ||
+			selector == kSelectorOpen;
+
+	if (selector >= 2 && selector <= kSelectorLastBase)
+		return selector != 38 && selector != 39;
+
+	if (selector == kSelectorGetDoActionsProc)
+		return _version >= kVersion4_12;
+
+	return (selector == kSelectorAddMovieSegment || selector == kSelectorTrimMovieSegment) && _version >= kVersion5_02;
 }
 
 ComponentResult StandardController::controllerCall(ComponentInstance *instance, int16 selector, void *params) {
-	return kBadComponentSelector;
+	switch (selector) {
+	case kSelectorDoAction: {
+		ControllerCallAction *call = static_cast<ControllerCallAction *>(params);
+		return doAction(call->action, call->parameter);
+	}
+	case kSelectorIdle:
+		idle();
+		return kNoErr;
+	case kSelectorSetVisible:
+		setVisible(*static_cast<const bool *>(params));
+		return kNoErr;
+	case kSelectorGetVisible:
+		return _visible ? 1 : 0;
+	case kSelectorGetControllerInfo:
+		*static_cast<uint32 *>(params) = info();
+		return kNoErr;
+	case kSelectorGetControllerBoundsRect:
+		*static_cast<Common::Rect *>(params) = _visible ? _layout.bar() : Common::Rect();
+		return kNoErr;
+	case kSelectorSetActionFilter:
+	case kSelectorSetActionFilterWithRefCon: {
+		ControllerCallFilter *call = static_cast<ControllerCallFilter *>(params);
+		setActionFilter(call->filter, call->refCon);
+		return kNoErr;
+	}
+	default:
+		return kBadComponentSelector;
+	}
 }
 
 } // End of namespace QuickTimeModern

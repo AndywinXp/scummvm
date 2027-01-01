@@ -73,6 +73,15 @@ struct Matrix {
 	Fixed m[3][3];
 };
 
+/**
+ * How the bar of the standard movie controller looks and how it measures.
+ */
+enum ControllerChrome {
+	kChromeFlat,    // QuickTime 3.0: flat buttons, a recessed time track and a square thumb.
+	kChromeRounded, // QuickTime 4.1.2: round buttons, a grooved track and an oval thumb.
+	kChromeImage    // QuickTime 5.0.2: every part is cut from one picture.
+};
+
 static const uint32 kMaxDescriptions = 0x8000;
 
 } // End of namespace QuickTime

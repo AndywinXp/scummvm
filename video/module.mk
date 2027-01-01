@@ -88,6 +88,9 @@ MODULE_OBJS += \
 	quicktime/modern/codec_shim.o \
 	quicktime/modern/compositor.o \
 	quicktime/modern/controller.o \
+	quicktime/modern/controller_actions.o \
+	quicktime/modern/controller_bar.o \
+	quicktime/modern/controller_events.o \
 	quicktime/modern/datahandler.o \
 	quicktime/modern/edits.o \
 	quicktime/modern/icm.o \

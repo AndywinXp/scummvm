@@ -296,12 +296,33 @@ public:
 	/** The most task passes that render() makes to settle a frame. */
 	static uint settleLimit() { return 256; }
 
-	// Controller: the movie has none yet
+	// Controller
 
-	void setControllerVisible(bool visible) override {}
-	bool controllerVisible() const override { return false; }
-	Common::Rect controllerRect() const override { return Common::Rect(); }
-	bool handleEvent(const Common::Event &event) override { return false; }
+	/**
+	 * Show or hide the standard controller. A visible controller adds its bar
+	 * under the picture of the movie: the surface that render() hands out is
+	 * taller by the height of the bar, and the bar is drawn into it.
+	 */
+	void setControllerVisible(bool visible) override;
+	bool controllerVisible() const override;
+
+	/**
+	 * The rectangle of the bar in the coordinates of the picture that render()
+	 * hands out; empty while the controller is hidden.
+	 */
+	Common::Rect controllerRect() const override;
+
+	/**
+	 * Mouse and key events for the controller; positions are in the coordinates
+	 * of the picture.
+	 */
+	bool handleEvent(const Common::Event &event) override;
+
+	/**
+	 * The standard controller of the movie, 0 until it was shown for the first
+	 * time.
+	 */
+	StandardController *controller() { return _controller.get(); }
 
 	// The toolbox calls beyond the Movie interface
 
@@ -463,6 +484,7 @@ private:
 	void ensureBox() const;
 	void buildDisplayRegions(QuickTime::TimeValue movieTime);
 	void saveVisibleRegion(const QuickTime::Region &current);
+	Common::Rect pictureBox(const Common::Rect &movieBox) const;
 	void handleActivationChanges();
 	void updateCompositor(const Common::Rect &newBox);
 	void settle();
@@ -475,6 +497,7 @@ private:
 	uint32 _streamId;
 	TimeBase *_timeBase;                        // Owned by the runtime's TimeBaseSet.
 	Common::ScopedPtr<Compositor> _compositor;
+	Common::ScopedPtr<StandardController> _controller;
 	Common::Array<ModernTrack *> _tracks;      // Owned, in file order.
 	Common::Array<ModernTrack *> _activeTracks; // Not owned, back to front.
 	MovieAudio _audio;

@@ -338,6 +338,9 @@ void ModernMovie::setCurrentTime(TimeValue time) {
 
 	timeChanged(false);
 	_stale = true;
+
+	if (_controller)
+		_controller->movieChanged();
 }
 
 void ModernMovie::timeChanged(bool fromCallBack) {
@@ -377,6 +380,9 @@ void ModernMovie::setRate(Fixed rate) {
 
 	_timeBase->setRate(rate);
 	rateChanged(callback);
+
+	if (_controller)
+		_controller->movieChanged();
 }
 
 void ModernMovie::rateChanged(CallBack *callback) {
@@ -1029,7 +1035,23 @@ void ModernMovie::eraseRegion(const Region &area) {
 	_compositor->erase(area);
 }
 
-void ModernMovie::updateCompositor(const Common::Rect &newBox) {
+Common::Rect ModernMovie::pictureBox(const Common::Rect &movieBox) const {
+	if (!_controller || !_controller->isVisible())
+		return movieBox;
+
+	// The bar hangs under the movie; a movie without a picture is the bar alone
+	if (movieBox.isEmpty())
+		return Common::Rect(0, 0, StandardController::defaultBarWidth(), StandardController::barHeight());
+
+	return Common::Rect(movieBox.left, movieBox.top, movieBox.right, movieBox.bottom + StandardController::barHeight());
+}
+
+void ModernMovie::updateCompositor(const Common::Rect &movieBox) {
+	const Common::Rect newBox = pictureBox(movieBox);
+
+	if (_controller)
+		_controller->layoutChanged();
+
 	if (newBox == _compositor->box())
 		return;
 
@@ -1191,6 +1213,10 @@ uint32 ModernMovie::runTask(uint32 taskFlags) {
 		_regionInvalidated = false;
 
 		_loop.handleEnd(*this);
+
+		// The controller brings its bar up to date and stops a movie that played to its end
+		if (_controller)
+			_controller->idle();
 	}
 
 	_inTask = false;
@@ -1230,7 +1256,7 @@ void ModernMovie::invalidateRegion(const Region *region) {
 // Output
 
 bool ModernMovie::needsRender() const {
-	return _compositor->needsRender() || _stale;
+	return _compositor->needsRender() || _stale || (_controller && _controller->needsDraw());
 }
 
 const Graphics::Surface *ModernMovie::render() {
@@ -1238,6 +1264,11 @@ const Graphics::Surface *ModernMovie::render() {
 		settle();
 
 	_stale = false;
+
+	// The bar is drawn over the rows that the tracks never touch
+	if (_controller && _controller->isVisible())
+		_controller->drawBar(_compositor->surface());
+
 	_compositor->clearDamage();
 	return &_compositor->surface().rawSurface();
 }
@@ -1316,6 +1347,40 @@ void ModernMovie::step(int32 frames) {
 	}
 
 	setCurrentTime(time);
+}
+
+// The standard controller
+
+void ModernMovie::setControllerVisible(bool visible) {
+	if (!_controller) {
+		if (!visible)
+			return;
+
+		_controller.reset(new StandardController(*this));
+
+		// A host that shows the controller of its movie wants the keyboard to work, as a player does when it activates its window
+		_controller->doAction(kActionSetKeysEnabled, (intptr)1);
+	}
+
+	if (_controller->isVisible() == visible)
+		return;
+
+	_controller->setVisible(visible);
+
+	updateCompositor(box());
+	_stale = true;
+}
+
+bool ModernMovie::controllerVisible() const {
+	return _controller && _controller->isVisible();
+}
+
+Common::Rect ModernMovie::controllerRect() const {
+	return _controller ? _controller->barRect() : Common::Rect();
+}
+
+bool ModernMovie::handleEvent(const Common::Event &event) {
+	return _controller && _controller->handleEvent(event);
 }
 
 } // End of namespace QuickTimeModern
