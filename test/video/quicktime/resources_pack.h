@@ -19,10 +19,14 @@
  *
  */
 
-// Checks the generated resource pack, dists/engine-data/quicktime.dat, a handful of resources of every release:
-// size, hot spot, a hash of the pixels as the pack returns them and a hash of the palette. The expected values
-// are those of the pictures the pack was made from. The file is found through QUICKTIME_RESOURCE_PACK or, when
-// that is not set, in dists/engine-data; the tests pass at once when there is no file.
+// Checks the generated resource pack, dists/engine-data/quicktime.dat, a handful of resources of
+// every release: size, hot spot, a hash of the pixels as the pack returns them and a hash of the
+// palette. The expected values are those of the pictures the pack was made from. The file is found
+// through QUICKTIME_RESOURCE_PACK or, when that is not set, in dists/engine-data; the tests pass at
+// once when there is no file.
+//
+// A second suite checks the resources of the QuickTime VR controller as a whole: its 103 cursors in
+// each of the three releases that have it, the lists of strings and the sheets of buttons.
 
 #define FORBIDDEN_SYMBOL_EXCEPTION_getenv
 
@@ -32,7 +36,8 @@
 #include "test/system/null_osystem.h"
 #include "video/quicktime/resources.h"
 
-// forbidden.h hides getenv unless this header was the first to include it; the file comes from the environment
+// forbidden.h hides getenv unless this header was the first to include it; the file comes from the
+// environment
 #undef getenv
 
 namespace QuickTimeResourcesPackTest {
@@ -83,6 +88,30 @@ static const Expected kExpected[] = {
 	{QuickTime::kVersion4_12, "PICT", QuickTime::ResourcePack::kBitmap, (uint16)-19183, 15, 10, 1, 2, 0, 0, 0, 0xD402352Du, 0x9335261Cu},
 	{QuickTime::kVersion5_02, "PICT", QuickTime::ResourcePack::kBitmap, (uint16)-19183, 385, 96, 4, 0, 0, 0, 0, 0xCBB34CFBu, 0x811C9DC5u},
 	{QuickTime::kVersion5_02, "PICT", QuickTime::ResourcePack::kBitmap, (uint16)-19180, 64, 32, 1, 256, 0, 0, 0, 0x2949E319u, 0xC01E03C5u},
+	{QuickTime::kVersion3_0, "CURS", QuickTime::ResourcePack::kCursor, (uint16)-32000, 16, 16, 1, 4, 8, 4, 0, 0xAA32ECD9u, 0xC6F111E6u},
+	{QuickTime::kVersion3_0, "CURS", QuickTime::ResourcePack::kCursor, (uint16)-31994, 16, 16, 1, 4, 7, 0, 0, 0xECED3E59u, 0xC6F111E6u},
+	{QuickTime::kVersion3_0, "CURS", QuickTime::ResourcePack::kCursor, (uint16)-31500, 16, 16, 1, 4, 5, 5, 0, 0xBEE3E2BEu, 0xC6F111E6u},
+	{QuickTime::kVersion3_0, "CURS", QuickTime::ResourcePack::kCursor, (uint16)-31494, 16, 16, 1, 4, 7, 7, 0, 0xD45AE53Fu, 0xC6F111E6u},
+	{QuickTime::kVersion3_0, "CURS", QuickTime::ResourcePack::kCursor, (uint16)-19000, 16, 16, 1, 4, 7, 7, 0, 0xF5844DB5u, 0xC6F111E6u},
+	{QuickTime::kVersion3_0, "CURS", QuickTime::ResourcePack::kCursor, (uint16)-18999, 16, 16, 1, 4, 7, 7, 0, 0xA068D6F0u, 0xC6F111E6u},
+	{QuickTime::kVersion3_0, "CURS", QuickTime::ResourcePack::kCursor, (uint16)-18975, 16, 16, 1, 4, 4, 11, 0, 0x5D61D727u, 0xC6F111E6u},
+	{QuickTime::kVersion3_0, "CURS", QuickTime::ResourcePack::kCursor, (uint16)-18500, 16, 16, 1, 4, 8, 7, 0, 0xBB66B9A4u, 0xC6F111E6u},
+	{QuickTime::kVersion3_0, "CURS", QuickTime::ResourcePack::kCursor, (uint16)-18000, 16, 16, 1, 4, 7, 7, 0, 0x981E5B12u, 0xC6F111E6u},
+	{QuickTime::kVersion3_0, "CURS", QuickTime::ResourcePack::kCursor, (uint16)-17961, 16, 16, 1, 4, 7, 1, 0, 0xDDB4660Au, 0xC6F111E6u},
+	{QuickTime::kVersion3_0, "CURS", QuickTime::ResourcePack::kCursor, (uint16)-17500, 16, 16, 1, 4, 7, 7, 0, 0x3ED70440u, 0xC6F111E6u},
+	{QuickTime::kVersion3_0, "CURS", QuickTime::ResourcePack::kCursor, (uint16)-17483, 16, 16, 1, 4, 7, 7, 0, 0xE608BDD4u, 0xC6F111E6u},
+	{QuickTime::kVersion3_0, "CURS", QuickTime::ResourcePack::kCursor, (uint16)-17000, 16, 16, 1, 4, 7, 0, 0, 0x8E9B0D0Cu, 0xC6F111E6u},
+	{QuickTime::kVersion4_12, "CURS", QuickTime::ResourcePack::kCursor, (uint16)-18996, 16, 16, 1, 4, 5, 7, 0, 0xD7E579ECu, 0xC6F111E6u},
+	{QuickTime::kVersion5_02, "CURS", QuickTime::ResourcePack::kCursor, (uint16)-17986, 16, 16, 1, 4, 10, 4, 0, 0x6662BA0Du, 0xC6F111E6u},
+	{QuickTime::kVersion3_0, "PICT", QuickTime::ResourcePack::kBitmap, (uint16)-19996, 136, 288, 1, 16, 0, 0, 0, 0x462BF5DFu, 0x86B30125u},
+	{QuickTime::kVersion4_12, "PICT", QuickTime::ResourcePack::kBitmap, (uint16)-19996, 128, 256, 1, 16, 0, 0, 0, 0x1DDBF977u, 0x86B30125u},
+	{QuickTime::kVersion5_02, "PICT", QuickTime::ResourcePack::kBitmap, (uint16)-19996, 178, 96, 4, 0, 0, 0, 0, 0x073A4511u, 0x811C9DC5u},
+	{QuickTime::kVersion3_0, "PICT", QuickTime::ResourcePack::kBitmap, (uint16)-19980, 84, 85, 1, 256, 0, 0, 0, 0x0852D462u, 0xE0AF24B9u},
+	{QuickTime::kVersion5_02, "PICT", QuickTime::ResourcePack::kBitmap, (uint16)-19980, 84, 85, 1, 256, 0, 0, 0, 0x0852D462u, 0xE0AF24B9u},
+	{QuickTime::kVersion3_0, "STR#", QuickTime::ResourcePack::kData, (uint16)-19999, 0, 0, 0, 0, 0, 0, 106, 0xB0918114u, 0},
+	{QuickTime::kVersion4_12, "STR#", QuickTime::ResourcePack::kData, (uint16)-19998, 0, 0, 0, 0, 0, 0, 132, 0xEC1934CFu, 0},
+	{QuickTime::kVersion3_0, "STR#", QuickTime::ResourcePack::kData, (uint16)-19997, 0, 0, 0, 0, 0, 0, 164, 0xCEBA27D9u, 0},
+	{QuickTime::kVersion5_02, "STR#", QuickTime::ResourcePack::kData, (uint16)-19997, 0, 0, 0, 0, 0, 0, 165, 0x4D2BE844u, 0},
 };
 
 static uint32 hashBytes(const byte *bytes, uint size) {
@@ -131,6 +160,52 @@ static uint32 hashSurface(const Graphics::Surface *surface) {
 
 	return hashBytes(&bytes[0], bytes.size());
 }
+
+// The strings of an 'STR#' resource: a big endian count, then that many Pascal strings that end
+// with the data.
+static bool parseStringList(const Common::Array<byte> &data, Common::Array<Common::String> &strings) {
+	if (data.size() < 2)
+		return false;
+
+	uint count = (data[0] << 8) | data[1];
+	uint pos = 2;
+	for (uint i = 0; i < count; i++) {
+		if (pos >= data.size())
+			return false;
+
+		uint length = data[pos++];
+		if (pos + length > data.size())
+			return false;
+
+		strings.push_back(Common::String((const char *)data.begin() + pos, length));
+		pos += length;
+	}
+
+	return pos == data.size();
+}
+
+static bool loadStringList(const QuickTime::ResourcePack *pack, QuickTime::Version version, uint16 id, Common::Array<Common::String> &strings) {
+	Common::SeekableReadStream *data = pack->loadData(version, "STR#", id);
+	if (!data)
+		return false;
+
+	Common::Array<byte> bytes(data->size());
+	data->read(&bytes[0], bytes.size());
+	delete data;
+	return parseStringList(bytes, strings);
+}
+
+// The families of cursors of the QuickTime VR controller: the first id and how many follow it.
+struct CursorFamily {
+	int first;
+	int count;
+};
+
+static const CursorFamily kVrCursorFamilies[] = {
+	{-32000, 9}, {-31500, 7}, {-19000, 26}, {-18500, 2}, {-18000, 40}, {-17500, 18}, {-17000, 1}
+};
+
+static const QuickTime::Version kVrReleases[] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
 
 } // End of namespace QuickTimeResourcesPackTest
 
@@ -260,7 +335,221 @@ public:
 		if (!pack)
 			return;
 
-		TS_ASSERT(pack->size() >= 570u);
+		TS_ASSERT(pack->size() >= 896u);
+		delete pack;
+	}
+};
+
+class QuickTimeResourcesPackVrTestSuite : public CxxTest::TestSuite {
+public:
+	void setUp() {
+#if NULL_OSYSTEM_IS_AVAILABLE
+		Common::install_null_g_system();
+#endif
+	}
+
+	void tearDown() {
+#if NULL_OSYSTEM_IS_AVAILABLE
+		Common::uninstall_null_g_system();
+#endif
+	}
+
+	void test_every_cursor_of_the_vr_controller_is_in_the_three_releases() {
+		QuickTime::ResourcePack *pack = QuickTimeResourcesPackTest::openPack();
+		if (!pack)
+			return;
+
+		const QuickTime::ResourcePack::Kind cursor = QuickTime::ResourcePack::kCursor;
+		uint total = 0;
+
+		for (uint f = 0; f < ARRAYSIZE(QuickTimeResourcesPackTest::kVrCursorFamilies); f++) {
+			const QuickTimeResourcesPackTest::CursorFamily &family = QuickTimeResourcesPackTest::kVrCursorFamilies[f];
+
+			for (int i = 0; i < family.count; i++) {
+				uint16 id = (uint16)(family.first + i);
+				uint32 firstHash = 0;
+				total++;
+
+				for (uint r = 0; r < ARRAYSIZE(QuickTimeResourcesPackTest::kVrReleases); r++) {
+					QuickTime::Version version = QuickTimeResourcesPackTest::kVrReleases[r];
+					byte palette[256 * 3];
+					Graphics::Surface *surface = pack->loadSurface(version, "CURS", cursor, id, palette);
+					TSM_ASSERT("a cursor is missing", surface);
+					if (!surface)
+						continue;
+
+					TS_ASSERT_EQUALS(surface->w, 16);
+					TS_ASSERT_EQUALS(surface->h, 16);
+					TS_ASSERT_EQUALS((int)surface->format.bytesPerPixel, 1);
+
+					bool shows = false;
+					bool inStates = true;
+					for (int y = 0; y < surface->h; y++) {
+						for (int x = 0; x < surface->w; x++) {
+							byte state = *(const byte *)surface->getBasePtr(x, y);
+							inStates = inStates && state < 4;
+							shows = shows || state != 2;
+						}
+					}
+
+					TSM_ASSERT("a cursor has four states per pixel", inStates);
+					TSM_ASSERT("a cursor shows something", shows);
+
+					int16 x = -1, y = -1;
+					TS_ASSERT(pack->loadHotSpot(version, "CURS", id, x, y));
+					TS_ASSERT(x >= 0 && x < 16 && y >= 0 && y < 16);
+
+					// The three releases share the cursors
+					uint32 hash = QuickTimeResourcesPackTest::hashSurface(surface);
+					if (r == 0)
+						firstHash = hash;
+					else
+						TSM_ASSERT_EQUALS("the releases differ in a cursor", hash, firstHash);
+
+					surface->free();
+					delete surface;
+				}
+			}
+		}
+
+		TS_ASSERT_EQUALS(total, 103u);
+		delete pack;
+	}
+
+	void test_vr_string_lists() {
+		QuickTime::ResourcePack *pack = QuickTimeResourcesPackTest::openPack();
+		if (!pack)
+			return;
+
+		Common::Array<Common::String> keysOff, keysOn, messages30, messages412, messages502;
+		TS_ASSERT(QuickTimeResourcesPackTest::loadStringList(pack, QuickTime::kVersion3_0, (uint16)-19999, keysOff));
+		TS_ASSERT(QuickTimeResourcesPackTest::loadStringList(pack, QuickTime::kVersion4_12, (uint16)-19998, keysOn));
+		TS_ASSERT(QuickTimeResourcesPackTest::loadStringList(pack, QuickTime::kVersion3_0, (uint16)-19997, messages30));
+		TS_ASSERT(QuickTimeResourcesPackTest::loadStringList(pack, QuickTime::kVersion4_12, (uint16)-19997, messages412));
+		TS_ASSERT(QuickTimeResourcesPackTest::loadStringList(pack, QuickTime::kVersion5_02, (uint16)-19997, messages502));
+
+		TS_ASSERT_EQUALS(keysOff.size(), 11u);
+		TS_ASSERT_EQUALS(keysOn.size(), 11u);
+		TS_ASSERT_EQUALS(messages30.size(), 6u);
+		TS_ASSERT_EQUALS(messages412.size(), 6u);
+		TS_ASSERT_EQUALS(messages502.size(), 6u);
+
+		if (keysOff.size() == 11 && keysOn.size() == 11) {
+			TS_ASSERT_EQUALS(keysOff[0], "Volume");
+			TS_ASSERT_EQUALS(keysOff[2], "Zoom Out");
+			TS_ASSERT_EQUALS(keysOff[6], "");
+			TS_ASSERT_EQUALS(keysOff[10], "Badge");
+			TS_ASSERT_EQUALS(keysOn[2], "Zoom Out (Control Key)");
+			TS_ASSERT_EQUALS(keysOn[3], "Zoom In (Shift Key)");
+		}
+
+		// The last release corrects the spelling of one message and keeps the others
+		if (messages30.size() == 6 && messages412.size() == 6 && messages502.size() == 6) {
+			for (uint i = 0; i < 6; i++) {
+				TS_ASSERT_EQUALS(messages30[i], messages412[i]);
+
+				if (i != 3)
+					TS_ASSERT_EQUALS(messages30[i], messages502[i]);
+			}
+
+			TS_ASSERT_EQUALS(messages30[3], "A software error occured.");
+			TS_ASSERT_EQUALS(messages502[3], "A software error occurred.");
+		}
+
+		delete pack;
+	}
+
+	void test_sheets_of_buttons_have_the_format_of_their_release() {
+		QuickTime::ResourcePack *pack = QuickTimeResourcesPackTest::openPack();
+		if (!pack)
+			return;
+
+		const QuickTime::ResourcePack::Kind bitmap = QuickTime::ResourcePack::kBitmap;
+		const uint16 id = (uint16)-19996;
+		byte palette[256 * 3];
+
+		// 3.0: indices of the controller colour table, the artwork uses two of them on a white
+		// ground
+		Graphics::Surface *sheet = pack->loadSurface(QuickTime::kVersion3_0, "PICT", bitmap, id, palette);
+		TS_ASSERT(sheet);
+		if (sheet) {
+			TS_ASSERT_EQUALS(sheet->w, 136);
+			TS_ASSERT_EQUALS(sheet->h, 288);
+			TS_ASSERT_EQUALS((int)sheet->format.bytesPerPixel, 1);
+
+			bool onlyArtwork = true;
+			bool plainBackground = true;
+			bool plainSizeBox = true;
+			for (int y = 0; y < sheet->h; y++) {
+				for (int x = 0; x < sheet->w; x++) {
+					byte index = *(const byte *)sheet->getBasePtr(x, y);
+					onlyArtwork = onlyArtwork && (index == 0 || index == 9 || index == 15);
+					plainBackground = plainBackground && (y < 272 || index == 0);
+					plainSizeBox = plainSizeBox && (x < 119 || index == 0);
+				}
+			}
+
+			TSM_ASSERT("the sheet has other colours than white and the artwork", onlyArtwork);
+			TSM_ASSERT("the background of the bar is white", plainBackground);
+			TSM_ASSERT("the cells of the size box are white", plainSizeBox);
+
+			// Every button has its artwork in the state in which it is ready, 17 pixels to the
+			// right of the one before
+			for (int button = 1; button <= 7; button++) {
+				int artwork = 0;
+				for (int y = 32; y < 48; y++) {
+					for (int x = 17 * (button - 1); x < 17 * button; x++)
+						artwork += *(const byte *)sheet->getBasePtr(x, y) != 0 ? 1 : 0;
+				}
+
+				TSM_ASSERT("a button has no artwork", artwork > 0);
+			}
+
+			sheet->free();
+			delete sheet;
+		}
+
+		// 4.1.2: the 16 greys of the controller table
+		sheet = pack->loadSurface(QuickTime::kVersion4_12, "PICT", bitmap, id, palette);
+		TS_ASSERT(sheet);
+		if (sheet) {
+			TS_ASSERT_EQUALS(sheet->w, 128);
+			TS_ASSERT_EQUALS(sheet->h, 256);
+			TS_ASSERT_EQUALS((int)sheet->format.bytesPerPixel, 1);
+
+			bool inTable = true;
+			for (int y = 0; y < sheet->h; y++) {
+				for (int x = 0; x < sheet->w; x++)
+					inTable = inTable && *(const byte *)sheet->getBasePtr(x, y) < 16;
+			}
+
+			TSM_ASSERT("the sheet has a colour that is not one of the 16 greys", inTable);
+			sheet->free();
+			delete sheet;
+		}
+
+		// 5.0.2: colours, no transparency
+		sheet = pack->loadSurface(QuickTime::kVersion5_02, "PICT", bitmap, id, 0);
+		TS_ASSERT(sheet);
+		if (sheet) {
+			TS_ASSERT_EQUALS(sheet->w, 178);
+			TS_ASSERT_EQUALS(sheet->h, 96);
+			TS_ASSERT_EQUALS((int)sheet->format.bytesPerPixel, 4);
+
+			bool opaque = true;
+			for (int y = 0; y < sheet->h; y++) {
+				for (int x = 0; x < sheet->w; x++) {
+					byte a, r, g, b;
+					sheet->format.colorToARGB(sheet->getPixel(x, y), a, r, g, b);
+					opaque = opaque && a == 255;
+				}
+			}
+
+			TSM_ASSERT("the sheet has transparent pixels", opaque);
+			sheet->free();
+			delete sheet;
+		}
+
 		delete pack;
 	}
 };
