@@ -34,15 +34,19 @@
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/runtime.h"
 
-// The pictures that the video tracks of the movies of the corpus give, at a time and a display depth, against the output of the original
-// QuickTime engine for the same movie: the lists of MD5 of the PPM that it wrote, in the folders that QUICKTIME_REFERENCE_DIR and
-// QUICKTIME_VIDEO_REFS name (the second may hold several folders, separated by colons). Every file frames_*.tsv or hashes_*.tsv has a line
-// for each movie, depth and time: the movie, the release, the depth, the time, the status, then the width, the height and the MD5 or the
-// MD5 alone, and the time scale and the duration. Only the movies of one video track are asked for: the folders of the video codecs, of
-// the real content and of the video depths (QUICKTIME_VIDEO_SCOPE names other folders). A difference that is understood does not fail
-// the test; the table below lists them (a movie pattern, the releases, the depths and the cause, separated by |), and
-// QUICKTIME_VIDEO_KNOWN may name a file of more. QUICKTIME_VIDEO_DUMP, "movie|release|depth|time|file", writes the picture of that case
-// to the file, and QUICKTIME_VIDEO_LIST lists every picture that differs. Without the corpus and a list the test does nothing.
+// The pictures that the video tracks of the movies of the corpus give, at a time and a display
+// depth, against the output of the original QuickTime engine for the same movie: the lists of MD5
+// of the PPM that it wrote, in the folders that QUICKTIME_REFERENCE_DIR and QUICKTIME_VIDEO_REFS
+// name (the second may hold several folders, separated by colons). Every file frames_*.tsv or
+// hashes_*.tsv has a line for each movie, depth and time: the movie, the release, the depth, the
+// time, the status, then the width, the height and the MD5 or the MD5 alone, and the time scale and
+// the duration. Only the movies of one video track are asked for: the folders of the video codecs,
+// of the real content and of the video depths (QUICKTIME_VIDEO_SCOPE names other folders). A
+// difference that is understood does not fail the test; the table below lists them (a movie
+// pattern, the releases, the depths and the cause, separated by |), and QUICKTIME_VIDEO_KNOWN may
+// name a file of more. QUICKTIME_VIDEO_DUMP, "movie|release|depth|time|file", writes the picture of
+// that case to the file, and QUICKTIME_VIDEO_LIST lists every picture that differs. Without the
+// corpus and a list the test does nothing.
 
 namespace QuickTimeModernVideoFramesTest {
 
@@ -75,15 +79,14 @@ inline bool versionOfRelease(int release, QuickTime::Version &version) {
 
 /** What is known to differ from the original engine, and why. */
 static const char *const kUnderstood[] = {
-	"video_codecs/svq1.mov|4,5|16|a picture of 15 bits: the converter of the display of 4.1.2 and 5.02 adds a pattern of noise to the luma before it cuts the "
-		"colours to 5 bits, where the transfer kernels cut them as they are (one level of a component in 60 percent of the pixels)",
 	"video_codecs/rpza_odd_161x121.mov|*|24|a picture whose width is not a multiple of 4 goes through the picture of the sequence, and the transfer of "
 		"its 15 bit pixels to 24 bits makes a component of 5 bits 8 bits by repeating its top bits, where the original shifts it"
 };
 
 /**
- * The movies that these tests are about: the folders of the video codecs, of the real content and of the video depths, or the ones that
- * QUICKTIME_VIDEO_SCOPE names (prefixes of the paths in the corpus, separated by commas).
+ * The movies that these tests are about: the folders of the video codecs, of the real content and
+ * of the video depths, or the ones that QUICKTIME_VIDEO_SCOPE names (prefixes of the paths in the
+ * corpus, separated by commas).
  */
 inline bool isInScope(const Common::String &movie) {
 	const Common::String scope = QuickTimeAtomsFiles::environmentValue("QUICKTIME_VIDEO_SCOPE");
@@ -182,7 +185,8 @@ class QuickTimeModernVideoFramesTestSuite : public CxxTest::TestSuite {
 		return false;
 	}
 
-	// The line of the table of the differences that are understood which names the case, -1 for none
+	// The line of the table of the differences that are understood which names the case, -1 for
+	// none
 	static int knownLine(const Common::StringArray &known, const Row &row) {
 		for (uint i = 0; i < known.size(); i++) {
 			Common::StringTokenizer fields(known[i], "|");
@@ -214,7 +218,8 @@ class QuickTimeModernVideoFramesTestSuite : public CxxTest::TestSuite {
 			while (!fields.empty())
 				values.push_back(fields.nextToken());
 
-			// movie, release, depth, time, status, then width, height and MD5 (a list of the original engine) or the MD5 alone
+			// movie, release, depth, time, status, then width, height and MD5 (a list of the
+			// original engine) or the MD5 alone
 			if (values.size() < 6 || values[4] != "ok" || !QuickTimeModernVideoFramesTest::isInScope(values[0]))
 				continue;
 
@@ -251,7 +256,8 @@ class QuickTimeModernVideoFramesTestSuite : public CxxTest::TestSuite {
 		}
 	}
 
-	// QUICKTIME_VIDEO_DUMP = "movie|release|depth|time|file": the picture of that case goes to the file, to look at a difference
+	// QUICKTIME_VIDEO_DUMP = "movie|release|depth|time|file": the picture of that case goes to the
+	// file, to look at a difference
 	static void dumpIfAsked(const Row &row, const Common::Array<byte> &ppm) {
 		const char *request = getenv("QUICKTIME_VIDEO_DUMP");
 		if (!request)
@@ -423,8 +429,9 @@ public:
 		_world = nullptr;
 	}
 
-	// Every movie of the corpus, damaged ones included, is opened and shown at three times by each release on displays of each depth: the
-	// answer is what the engine makes of it, the test is that it does not crash or hang.
+	// Every movie of the corpus, damaged ones included, is opened and shown at three times by each
+	// release on displays of each depth: the answer is what the engine makes of it, the test is
+	// that it does not crash or hang.
 	void test_every_movie_of_the_corpus_is_shown_without_a_crash() {
 		const Common::String corpus = QuickTimeAtomsFiles::corpusFolder();
 		if (corpus.empty())
@@ -441,7 +448,8 @@ public:
 			QuickTimeModernVideoFramesTest::MovieShower shower(releases[pass / ARRAYSIZE(depths)], depths[pass % ARRAYSIZE(depths)]);
 
 			for (uint i = 0; i < paths.size(); i++) {
-				// The media that are not video, or that the engine does not play, are not what this is about
+				// The media that are not video, or that the engine does not play, are not what this
+				// is about
 				const Common::String &path = paths[i];
 				if (path.contains("/qtvr/") || path.contains("/mpeg/") || path.contains("/qt4_internetextras/") || path.contains("/audio/") ||
 						path.contains("/handlers/"))

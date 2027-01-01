@@ -75,6 +75,7 @@ MODULE_OBJS += \
 	quicktime/common/mpeg_yuv.o \
 	quicktime/common/pixel/converter.o \
 	quicktime/common/pixel/dither.o \
+	quicktime/common/pixel/dither_noise.o \
 	quicktime/common/pixel/yuv.o \
 	quicktime/common/pixel/yuv9.o \
 	quicktime/common/pixel/yuv_video_range.o \

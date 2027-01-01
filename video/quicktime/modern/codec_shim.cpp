@@ -206,8 +206,9 @@ struct CodecShim::Instance {
 	uint deviceColors;
 	Common::Array<byte> extensions;            // The atoms of the description after its fixed part, as the decoders read them.
 	const SampleDescription *extensionsOf;     // The description that they were made from.
+	OSType display;                            // The format of the display that the sequence draws to.
 
-	Instance() : inner(nullptr), wanted(0), deviceColors(0), extensionsOf(nullptr) {
+	Instance() : inner(nullptr), wanted(0), deviceColors(0), extensionsOf(nullptr), display(0) {
 		memset(devicePalette, 0, sizeof(devicePalette));
 	}
 	~Instance() { scratch.free(); }
@@ -345,6 +346,7 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	DecompressRequest request;
 	serializeExtensions(*frame.description, shim->extensions);
 	shim->extensionsOf = frame.description;
+	shim->display = frame.destinationFormat;
 	fillRequest(frame, palette, shim->extensions, request);
 
 	CodecCapabilities capabilities;
@@ -522,6 +524,11 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 	// no display gets, tells it which is which
 	if (rule == kRuleH263)
 		request.bitmapType = (frame.destination && !(frame.callerFlags & kFrameNoScreenUpdate)) ? (uint8)kBitmapArgb32 : 0;
+
+	// Sorenson Video 1 adds noise to the luma of a picture that it writes to a display of 15 or 16 bits, which it is told with the
+	// bitmap type it knows; the picture that a display of fewer colours is made from has none
+	if (rule == kRuleSvq1 && (shim->display == kPixel16LE555 || shim->display == kPixel16LE565))
+		request.bitmapType = shim->display == kPixel16LE565 ? kBitmapRgb565 : kBitmapRgb555;
 
 	// Indeo 4 converts with the tables of the pixel size of the display, which it is told with the bitmap type it knows
 	if (rule == kRuleIndeo4 && frame.destination) {

@@ -115,9 +115,6 @@ const Understood kUnderstood[] = {
 		"pixels, by up to 120 levels); the pictures of the other releases and of 15 bits are the original's, and so is the zoomed picture of the chapel"},
 	{"SkullCrusher", "3", "15", "view0,view1,view2", "picture",
 		"a zoomed object of Sorenson Video 1 frames at release 3.0: the movie scales the track with another resampling than the original's"},
-	{"SkullCrusher", "4,5", "15", "init,view0,view1,view2", "picture",
-		"frames of Sorenson Video 1 drawn to 15 bits at the later releases: the display of the original adds a pattern of noise to the luma before it cuts "
-		"the colours to 5 bits, where the transfer of the movie cuts them as they are"},
 	{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr}
 };
 
