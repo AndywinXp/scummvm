@@ -151,9 +151,9 @@ bool VrViewHandler::drawView(Layer &target) {
 	if (!_player->draw(_canvas->surface()))
 		return false;
 
-	// A layer with a palette takes the picture dithered
+	// A layer with a palette or with fewer than 8 bits for each colour takes the picture dithered
 	GraphicsMode mode;
-	mode.mode = compositor.display().isIndexed() ? (uint16)kModeDitherCopy : (uint16)kModeSrcCopy;
+	mode.mode = compositor.display().depth < 24 ? (uint16)kModeDitherCopy : (uint16)kModeSrcCopy;
 	compositor.draw(*_canvas, Common::Rect(_view.right, _view.bottom), drawMatrix(), nullptr, nullptr, mode, &target);
 	return true;
 }

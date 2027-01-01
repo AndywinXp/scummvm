@@ -310,6 +310,11 @@ public:
 	 * Draw the picture of the node. An object node draws nothing: its picture
 	 * is a frame of the movie, which objectFrame() describes.
 	 *
+	 * The picture is made in the pixel format of the target. The original made every
+	 * picture with 8 bits for each colour and let the display convert it, dithering it
+	 * when it had fewer bits: a host that shows such a display draws into a surface of
+	 * 32 bits and converts that, as the movie of the library does.
+	 *
 	 * @param target  The surface of the picture of the movie.
 	 * @return false when nothing was drawn
 	 */

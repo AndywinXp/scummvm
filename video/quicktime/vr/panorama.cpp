@@ -49,8 +49,8 @@ PanoramaTiles tilesOf(const TileSetInfo &set, QuickTime::CanvasLayout layout) {
 		tiles.tileRows = set.tilesAcross;
 		tiles.tileColumns = set.tilesDown;
 	} else if (set.verticalLayout) {
-		// A file that is stored turned: the canvas turns every tile back, so the width of a tile is the
-		// height that the file gives.
+		// A file that is stored turned: the canvas turns every tile back, so the width of a tile is
+		// the height that the file gives.
 		tiles.rotated = false;
 		tiles.tileWidth = set.tileHeight;
 		tiles.tileHeight = set.tileWidth;
@@ -139,8 +139,8 @@ bool PanoramaView::setUp() {
 	_model->setTiltRange(_sample.minTilt, _sample.maxTilt);
 	_model->setPanRange(_sample.minPan, _sample.maxPan);
 
-	// Some releases set the correction before the limits, and work the view out again for the size when the node is
-	// entered; the others set it last.
+	// Some releases set the correction before the limits, and work the view out again for the size
+	// when the node is entered; the others set it last.
 	if (_version >= QuickTime::kVersion4_12)
 		_model->setProjectionKind(_imaging[0].correction);
 
@@ -171,7 +171,8 @@ void PanoramaView::resetToDefaults() {
 		return;
 	}
 
-	// The limits are those of the node, or the ones that the node narrows them to, and the view starts inside them.
+	// The limits are those of the node, or the ones that the node narrows them to, and the view
+	// starts inside them.
 	float fieldOfView = (_pendingMask & 4) ? _pending.fieldOfView : _sample.defaultFieldOfView;
 	float tilt = (_pendingMask & 2) ? _pending.tilt : _sample.defaultTilt;
 	float pan = (_pendingMask & 1) ? _pending.pan : _sample.defaultPan;
@@ -346,7 +347,8 @@ int32 PanoramaView::setConstraints(ViewKind kind, float minimum, float maximum) 
 	if (kind != kViewPan && kind != kViewTilt && kind != kViewFieldOfView)
 		return kErrUnimplemented;
 
-	// A view that is not set up has nothing to narrow: the node sets its own limits when it is entered.
+	// A view that is not set up has nothing to narrow: the node sets its own limits when it is
+	// entered.
 	if (!_ready)
 		return kErrNone;
 
@@ -366,8 +368,9 @@ int32 PanoramaView::wrapAndConstrain(ViewKind kind, float value, float &result) 
 	if (kind != kViewPan && kind != kViewTilt && kind != kViewFieldOfView)
 		return kErrUnimplemented;
 
-	// The original sets the value, reads back what the view made of it and puts the old value back. That leaves a trace: a field of view larger
-	// than the node allows pushes the tilt to the limit that it brings, and putting the old field of view back does not undo that.
+	// The original sets the value, reads back what the view made of it and puts the old value back.
+	// That leaves a trace: a field of view larger than the node allows pushes the tilt to the limit
+	// that it brings, and putting the old field of view back does not undo that.
 	return const_cast<PanoramaView *>(this)->tryValue(kind, value, result);
 }
 
@@ -517,7 +520,58 @@ void PanoramaView::applyImaging(ImagingMode mode) {
 	touch();
 }
 
-void PanoramaView::fillPacket(const PanoramaModel &model, const TileCanvas &canvas, uint32 quality, PanoWarpPacket &packet) const {
+// An image whose row of pixels is longer than the canvas of the release can have (0x7FF3 bytes in
+// 3.0, 0x3FF3 from 4.1.2 on) is not kept whole: the original kept the tiles around the view in a
+// strip as wide as the widest picture needs, with a tile at the place of its number modulo the
+// number of tiles of the strip, and counted the pan in turns of the strip. That changes the
+// rounding of the pan that the warp works out, which is why the width of the strip is worked out
+// here and not only the pixels that it holds.
+int32 PanoramaView::stripExtentOf(const PanoramaModel &model, const TileCanvas &canvas, const TileSetInfo &set) const {
+	const PanoramaTiles &tiles = model.tiles();
+	const int32 limit = (int32)(_version >= QuickTime::kVersion4_12 ? 0x3FF3 : (_version >= QuickTime::kVersion3_0 ? 0x7FF3 : 0));
+
+	// Only the image that is stored turned and drawn upright has such a strip
+	if (limit == 0 || tiles.rotated || !set.verticalLayout || tiles.tileWidth <= 0 || tiles.tileRows <= 0 || _width <= 0 || _height <= 0)
+		return 0;
+
+	const int32 tileExtent = tiles.tileWidth;
+	const int32 tilesAround = tiles.tileRows;
+
+	if ((int64)bytesPerPixel(canvas.kind()) * tileExtent * tilesAround <= limit)
+		return 0;
+
+	// How many pixels around the pan the widest picture shows: the ratio of the sides of the
+	// picture times the largest field of view, up to half a turn
+	const double ratio = (double)_width * (double)_sample.maxFieldOfView / (double)_height;
+	float fieldOfView = (float)ratio;
+
+	if (ratio > 3.1415926535898)
+		fieldOfView = 3.1415927f;
+
+	const double span = (double)_sample.maxPan - (double)_sample.minPan;
+	float panSpan = (float)span;
+
+	if (fabs(span) < 0.0001)
+		panSpan = 6.2831855f;
+
+	const int32 pixels = ftol32(((double)set.imageHeight * (double)fieldOfView) / (double)panSpan);
+
+	// Two tiles more than those, and a number of tiles that the image is a whole number of
+	int32 strip = (pixels - 1) / tileExtent + 2;
+
+	if (strip > tilesAround)
+		strip = tilesAround;
+
+	if (strip < 1)
+		strip = 1;
+
+	while ((tilesAround / strip) * strip != tilesAround)
+		strip++;
+
+	return strip >= tilesAround ? 0 : strip * tileExtent;
+}
+
+void PanoramaView::fillPacket(const PanoramaModel &model, const TileCanvas &canvas, const TileSetInfo &set, uint32 quality, PanoWarpPacket &packet) const {
 	const PanoramaTiles &tiles = model.tiles();
 	int firstVisible;
 	int lastVisible;
@@ -531,6 +585,7 @@ void PanoramaView::fillPacket(const PanoramaModel &model, const TileCanvas &canv
 	packet.canvasKind = canvas.kind();
 	packet.canvasExtentX = tiles.tileWidth * tiles.canvasRows;
 	packet.canvasExtentY = tiles.tileHeight * tiles.canvasColumns;
+	packet.stripExtentX = stripExtentOf(model, canvas, set);
 	packet.tileOffsetX = 0;
 	packet.tileOffsetY = 0;
 
@@ -552,7 +607,8 @@ void PanoramaView::fillPacket(const PanoramaModel &model, const TileCanvas &canv
 	packet.panRangeMax = model.panRangeMax();
 	packet.tanHalfTiltRange = model.tanHalfTiltRange();
 
-	// The 4.1.2 warp does not read the angle that keeps the corners of the picture inside the image.
+	// The 4.1.2 warp does not read the angle that keeps the corners of the picture inside the
+	// image.
 	if (_version < QuickTime::kVersion4_12)
 		packet.maxTiltForFieldOfView = model.maxTiltForFieldOfView();
 
@@ -570,7 +626,8 @@ void PanoramaView::fillPacket(const PanoramaModel &model, const TileCanvas &canv
 			packet.panLimitPixels += tiles.tileHeight * tiles.tileColumns;
 	}
 
-	// The angle that the warp gets is the one that the pixel position of the view stands for, which is not always the float that was set.
+	// The angle that the warp gets is the one that the pixel position of the view stands for, which
+	// is not always the float that was set.
 	packet.pan = (float)model.pixelToPan(model.panPixel());
 	packet.tilt = model.tilt();
 	packet.halfFieldOfView = model.halfFieldOfView();
@@ -586,7 +643,7 @@ bool PanoramaView::buildPacket(PanoWarpPacket &packet) const {
 	if (_scene.isEmpty() || !_ready)
 		return false;
 
-	fillPacket(*_model, _scene, _quality, packet);
+	fillPacket(*_model, _scene, _sample.scene, _quality, packet);
 	return true;
 }
 
@@ -626,7 +683,8 @@ uint32 PanoramaView::hotSpotAt(const Common::Point &point) {
 
 	_model->projectViewPoint(point.x, point.y, panPixel, tiltPixel);
 
-	// The picture of the hot spots can have fewer pixels than the scene: the position is scaled to it.
+	// The picture of the hot spots can have fewer pixels than the scene: the position is scaled to
+	// it.
 	double panProduct = ((double)hot.imageHeight / (double)scene.imageHeight) * (double)panPixel;
 
 	panPixel = (float)panProduct;
@@ -654,8 +712,8 @@ uint32 PanoramaView::hotSpotAt(const Common::Point &point) {
 	if (panIndex < 0 || tiltIndex < 0 || panIndex >= (int32)hot.imageHeight || tiltIndex >= (int32)hot.imageWidth)
 		return 0;
 
-	// The canvas of the first generation is the image as it is stored; the later ones turn it so that the pan
-	// runs from the right edge.
+	// The canvas of the first generation is the image as it is stored; the later ones turn it so
+	// that the pan runs from the right edge.
 	int x;
 	int y;
 
@@ -680,7 +738,8 @@ bool PanoramaView::makeHotModel() {
 	if (!_ready || !hasGeometry(_sample.hotSpots))
 		return false;
 
-	// The view of the hot spots follows the one of the scene; it takes its ranges and limits when it is made.
+	// The view of the hot spots follows the one of the scene; it takes its ranges and limits when
+	// it is made.
 	_hotModel.reset(new PanoramaModel(_version));
 	_hotModel->setViewSize(_width, _height);
 	_hotModel->setTiles(tilesOf(_sample.hotSpots, _version >= QuickTime::kVersion4_12 ? QuickTime::kCanvasUpright : QuickTime::kCanvasRotated));
@@ -722,7 +781,7 @@ bool PanoramaView::renderHotPicture() {
 
 	PanoWarpPacket packet;
 
-	fillPacket(*_hotModel, _hotSpots, 768, packet);
+	fillPacket(*_hotModel, _hotSpots, _sample.hotSpots, 768, packet);
 	if (!_hotWarp->render(packet, _hotPicture, Common::Rect(0, 0, _width, _height)))
 		return false;
 

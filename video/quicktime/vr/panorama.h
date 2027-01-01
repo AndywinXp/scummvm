@@ -188,7 +188,8 @@ private:
 	void applyImaging(ImagingMode mode);
 	bool makeHotModel();
 	bool renderHotPicture();
-	void fillPacket(const PanoramaModel &model, const TileCanvas &canvas, uint32 quality, PanoWarpPacket &packet) const;
+	void fillPacket(const PanoramaModel &model, const TileCanvas &canvas, const TileSetInfo &set, uint32 quality, PanoWarpPacket &packet) const;
+	int32 stripExtentOf(const PanoramaModel &model, const TileCanvas &canvas, const TileSetInfo &set) const;
 	int32 tryValue(ViewKind kind, float value, float &result);
 	int32 statusFor(uint32 bits) const;
 };

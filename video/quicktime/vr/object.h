@@ -122,6 +122,13 @@ public:
 	bool drawsItself() const override { return false; }
 
 	/**
+	 * Tell the view how big the picture is. The image track fills it, so it is the
+	 * box that setTrackBox() takes, and the centre of the view is brought inside it
+	 * at once.
+	 */
+	void setViewSize(int width, int height) override;
+
+	/**
 	 * Put every setting of the node back as the sample has it, and show the
 	 * default view: the limits, the constraints, the zoom and the centre, the
 	 * controls, the animation and the view states.
@@ -290,7 +297,8 @@ public:
 	 * @param distance              How many cells or pixels.
 	 * @param mode                  An ObjectNudgeMode.
 	 * @param translateOnMouseDown  The interaction setting that a nudge moves the centre.
-	 * @param optionKeyDown         The key that moves the centre instead of turning the view is down.
+	 * @param optionKeyDown         The key that moves the centre instead of turning the view is
+	 *                              down.
 	 * @return kErrNone, kErrConstrained when the step would leave the limits (the view does
 	 *         not move then), or kErrParam for a mode that does not exist
 	 */
@@ -300,7 +308,8 @@ public:
 	 * One step of nudge(): the cells that the view moves by, or the pixels that
 	 * the centre moves by.
 	 *
-	 * @param deltaV  Added to the row (to the column of a swapped object), or to the vertical centre.
+	 * @param deltaV  Added to the row (to the column of a swapped object), or to the vertical
+	 *                centre.
 	 * @param deltaH  Added to the column, or to the horizontal centre.
 	 * @param mode    An ObjectNudgeMode; kNudgeByInteraction does nothing.
 	 */

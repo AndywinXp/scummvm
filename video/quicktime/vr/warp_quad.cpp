@@ -33,14 +33,16 @@ namespace QuickTimeVr {
 
 namespace {
 
-// The tangents of the angles where the pieces of the fit of the projection meet, then a last one that no view reaches.
+// The tangents of the angles where the pieces of the fit of the projection meet, then a last one
+// that no view reaches.
 const float kBreakpoints[18] = {
 	-5.0f, -3.5999999f, -2.70000005f, -2.0f, -1.39999998f, -1.0f,
 	-0.577350259f, -0.288675129f, 0.0f, 0.288675129f, 0.577350259f, 1.0f,
 	1.39999998f, 2.0f, 2.70000005f, 3.5999999f, 5.0f, 127.0f
 };
 
-// For every piece the three coefficients of the polynomial of the pan, then the three of the polynomial of the tilt.
+// For every piece the three coefficients of the polynomial of the pan, then the three of the
+// polynomial of the tilt.
 const float kPieces[108] = {
 	-1.13637412f, 0.0621433295f, 0.00290638651f, 0.421828747f, 0.0589062646f, 0.00269818865f,
 	-0.902413189f, 0.152387232f, 0.0116466349f, 0.648517072f, 0.145484105f, 0.0110086715f,
@@ -64,7 +66,8 @@ const float kPieces[108] = {
 
 const int kLastPiece = 17;
 
-// How many widths of the canvas the set up adds to bring the middle of the picture into it, at most.
+// How many widths of the canvas the set up adds to bring the middle of the picture into it, at
+// most.
 const int kMaxTurns = 4096;
 
 uint32 floatBits(float value) {
@@ -80,7 +83,8 @@ bool isFinite(float value) {
 	return value - value == 0.0f;
 }
 
-// How far into a pixel of the canvas the position of a pixel of the picture is taken: the middle for the copy, less for the means.
+// How far into a pixel of the canvas the position of a pixel of the picture is taken: the middle
+// for the copy, less for the means.
 double sampleOffsetOf(PixelKind kind, int level) {
 	if (kind == kPixelIndexed8 || level == kLevelNearest)
 		return 0.5;
@@ -110,7 +114,8 @@ int QuadWarp::levelOf(uint32 quality) const {
 
 int32 QuadWarp::roundFixed(double value) const {
 	if (_version >= QuickTime::kVersion3_0 && _version < QuickTime::kVersion5_02) {
-		// The value is rounded to a float, half a unit is added away from zero, and the sum is rounded to a float again
+		// The value is rounded to a float, half a unit is added away from zero, and the sum is
+		// rounded to a float again
 		const float argument = (float)value;
 		const double rounded = floatBits(argument) > 0x80000000u ? (double)argument - 0.5 : (double)argument + 0.5;
 		return ftol32((double)(float)rounded);
@@ -144,6 +149,17 @@ bool QuadWarp::render(const PanoWarpPacket &packet, Graphics::ManagedSurface &de
 	band.canvas = packet.canvas;
 	band.canvasRowBytes = packet.canvasRowBytes;
 	band.canvasWidth = packet.canvasExtentX;
+
+	// The pan is counted in turns of the strip that the original kept in memory when the canvas was
+	// too wide for it. The picture reads the same pixels, from the turn of the strip that the first
+	// column is in, and the numbers are the ones of the strip. A picture that is wider than the
+	// strip would need more than one turn of it, which a row does not do: it keeps the whole
+	// canvas.
+	band.stripWidth = band.canvasWidth;
+	if (packet.stripExtentX > 0 && packet.stripExtentX < packet.canvasExtentX && packet.canvasExtentX % packet.stripExtentX == 0 &&
+	    (double)packet.visibleHalfWidth * 2.0 + 8.0 <= (double)packet.stripExtentX)
+		band.stripWidth = packet.stripExtentX;
+
 	band.destination = (byte *)destination.getBasePtr(area.left, area.top);
 	band.destinationRowBytes = destination.pitch;
 	band.width = area.width();
@@ -155,7 +171,8 @@ bool QuadWarp::render(const PanoWarpPacket &packet, Graphics::ManagedSurface &de
 	band.horizontalScale = packet.horizontalScale;
 	band.verticalOffset = packet.verticalOffset;
 	band.panLimitPixels = packet.panLimitPixels;
-	band.panWrapOffset = (int32)((uint32)packet.panLimitPixels % (uint32)packet.canvasExtentX);
+	band.panWrapOffset = (int32)((uint32)packet.panLimitPixels % (uint32)band.stripWidth);
+	band.stripBase = (int32)(((uint32)packet.panLimitPixels - (uint32)band.panWrapOffset) % (uint32)band.canvasWidth);
 	band.negatedTilt = -packet.tilt;
 	band.focalLength = packet.focalLength;
 
@@ -172,6 +189,13 @@ bool QuadWarp::render(const PanoWarpPacket &packet, Graphics::ManagedSurface &de
 		return drawPerspective(band);
 
 	return drawLinear(band);
+}
+
+// The columns of the canvas that a position along the row of the strip is counted from: in the
+// first part the strip as it lies in the canvas, in the second one turn of the strip on.
+void QuadWarp::setColumnOffsets(const Band &band, int32 column, int32 *offsets) {
+	offsets[0] = (int32)((uint32)column + (uint32)band.stripBase);
+	offsets[1] = (int32)((uint32)column - (uint32)band.stripWidth + (uint32)((band.stripBase + band.stripWidth) % band.canvasWidth));
 }
 
 // The set up that rounds to 32-bit floats where the original stored them.
@@ -194,7 +218,7 @@ bool QuadWarp::setUpPerspectiveWithFloats(const Band &band, Perspective &state) 
 		double wrapped;
 		int turns = 0;
 		do {
-			wrapped = (double)panOffset + (double)(float)(double)(uint32)band.canvasWidth;
+			wrapped = (double)panOffset + (double)(float)(double)(uint32)band.stripWidth;
 			panOffset = (float)wrapped;
 		} while (!(wrapped >= 0.0) && ++turns < kMaxTurns);
 
@@ -226,9 +250,9 @@ bool QuadWarp::setUpPerspectiveWithFloats(const Band &band, Perspective &state) 
 
 	if (edgeAngle >= (double)panOffset) {
 		angleOffset = -panOffset;
-		panOffset = (float)((double)(uint32)band.canvasWidth + (double)panOffset);
+		panOffset = (float)((double)(uint32)band.stripWidth + (double)panOffset);
 	} else {
-		const double remaining = (double)(uint32)band.canvasWidth - (double)panOffset;
+		const double remaining = (double)(uint32)band.stripWidth - (double)panOffset;
 		const float remainingStored = (float)remaining;
 		if (remaining > (double)angleOffset)
 			edgeInside = true;
@@ -247,8 +271,7 @@ bool QuadWarp::setUpPerspectiveWithFloats(const Band &band, Perspective &state) 
 	}
 
 	const int32 columnA = ftol32((double)panOffset);
-	state.row.columnOffset[0] = columnA;
-	state.row.columnOffset[1] = (int32)((uint32)columnA - (uint32)band.canvasWidth);
+	setColumnOffsets(band, columnA, state.row.columnOffset);
 	fillPieces(band, state, (float)(((double)sampleOffset - (double)columnA + (double)panOffset) * 262144.0));
 	return true;
 }
@@ -271,7 +294,7 @@ bool QuadWarp::setUpPerspectiveWithDoubles(const Band &band, Perspective &state)
 	if (!(panOffsetValue >= 0.0)) {
 		int turns = 0;
 		do
-			panOffsetValue = panOffsetValue + (double)(uint32)band.canvasWidth;
+			panOffsetValue = panOffsetValue + (double)(uint32)band.stripWidth;
 		while (!(panOffsetValue >= 0.0) && ++turns < kMaxTurns);
 
 		if (!(panOffsetValue >= 0.0))
@@ -303,9 +326,9 @@ bool QuadWarp::setUpPerspectiveWithDoubles(const Band &band, Perspective &state)
 
 	if (!(panOffsetValue > (double)edgeAngle)) {
 		angleDistance = -panOffsetValue;
-		panOffset = (float)((double)(uint32)band.canvasWidth + (double)panOffset);
+		panOffset = (float)((double)(uint32)band.stripWidth + (double)panOffset);
 	} else {
-		angleDistance = (double)band.canvasWidth - panOffsetValue;
+		angleDistance = (double)band.stripWidth - panOffsetValue;
 		if (angleDistance > (double)edgeAngle)
 			edgeInside = true;
 	}
@@ -321,13 +344,13 @@ bool QuadWarp::setUpPerspectiveWithDoubles(const Band &band, Perspective &state)
 	}
 
 	const int32 columnA = ftol32((double)panOffset);
-	state.row.columnOffset[0] = columnA;
-	state.row.columnOffset[1] = (int32)((uint32)columnA - (uint32)band.canvasWidth);
+	setColumnOffsets(band, columnA, state.row.columnOffset);
 	fillPieces(band, state, (float)(((double)panOffset - (double)columnA + (double)sampleOffset) * 262144.0));
 	return true;
 }
 
-// Scale the pieces from the one that the edge of the picture is in to the ones past its middle, to the canvas in 14.18.
+// Scale the pieces from the one that the edge of the picture is in to the ones past its middle, to
+// the canvas in 14.18.
 void QuadWarp::fillPieces(const Band &band, Perspective &state, float rowFixedOffset) {
 	int pieceCount = 19 - 2 * state.firstPiece;
 	const float verticalScaleFixed = (float)((double)band.verticalScale * 262144.0);
@@ -354,7 +377,8 @@ void QuadWarp::fillPieces(const Band &band, Perspective &state, float rowFixedOf
 	}
 }
 
-// The spans of the next row, from the numbers of the set up rounded to floats where the original stored them.
+// The spans of the next row, from the numbers of the set up rounded to floats where the original
+// stored them.
 void QuadWarp::advanceRowWithFloats(const Band &band, Perspective &state) {
 	state.denominator = (float)((double)state.denominatorStep + (double)state.denominator);
 	state.edgeX = (int32)((uint32)state.edgeX + (uint32)state.edgeDX);
@@ -589,7 +613,7 @@ bool QuadWarp::drawLinear(const Band &band) {
 		return false;
 
 	if (x < 0) {
-		const int32 span = (int32)((uint32)band.canvasWidth << 16);
+		const int32 span = (int32)((uint32)band.stripWidth << 16);
 		if (span <= 0)
 			return false;
 
@@ -600,8 +624,10 @@ bool QuadWarp::drawLinear(const Band &band) {
 
 	LinearRow row;
 	row.dx = dx;
-	row.canvasWidth = band.canvasWidth;
-	row.firstLength = ((uint32)((uint32)band.canvasWidth << 16) - (uint32)x) / dx + 1;
+	row.canvasWidth = band.stripWidth;
+	row.columnOffset[0] = band.stripBase;
+	row.columnOffset[1] = (band.stripBase + band.stripWidth) % band.canvasWidth;
+	row.firstLength = ((uint32)((uint32)band.stripWidth << 16) - (uint32)x) / dx + 1;
 	if (row.firstLength > (uint32)band.width)
 		row.firstLength = (uint32)band.width;
 

@@ -77,6 +77,8 @@ private:
 		const byte *canvas;
 		int32 canvasRowBytes;
 		int32 canvasWidth;
+		int32 stripWidth;     // The width that the pan is counted in turns of: the canvas, or the strip of it that was kept.
+		int32 stripBase;      // The column of the canvas that the strip starts at when the pan is not wrapped.
 		byte *destination;
 		int32 destinationRowBytes;
 		int32 width;
@@ -115,6 +117,7 @@ private:
 	bool setUpPerspectiveWithFloats(const Band &band, Perspective &state);
 	bool setUpPerspectiveWithDoubles(const Band &band, Perspective &state);
 	void fillPieces(const Band &band, Perspective &state, float rowFixedOffset);
+	static void setColumnOffsets(const Band &band, int32 column, int32 *offsets);
 	void advanceRowWithFloats(const Band &band, Perspective &state);
 	void advanceRowWithDoubles(const Band &band, Perspective &state);
 

@@ -44,8 +44,9 @@ inline void store32(byte *p, uint32 value) {
 	WRITE_LE_UINT32(p, value);
 }
 
-// The layouts of the column warp: how many bytes a pixel has, how it is copied and how two pixels are mixed. The channels of a
-// pixel are mixed in one word, with the carry of a channel kept out of the next by a mask.
+// The layouts of the column warp: how many bytes a pixel has, how it is copied and how two pixels
+// are mixed. The channels of a pixel are mixed in one word, with the carry of a channel kept out of
+// the next by a mask.
 
 struct Column8 {
 	enum { kBytes = 1, kBlends = 0 };
@@ -63,8 +64,8 @@ struct Column8 {
 	}
 };
 
-// The 5-5-5 word stored big endian, read as a little endian one: the green is split between the two bytes, so the channels are
-// spread over 32 bits before they are added.
+// The 5-5-5 word stored big endian, read as a little endian one: the green is split between the two
+// bytes, so the channels are spread over 32 bits before they are added.
 struct ColumnRaw16 {
 	enum { kBytes = 2, kBlends = 1 };
 
@@ -153,7 +154,8 @@ struct Column24 {
 		put(destination, mix(word(a), word(b)));
 	}
 
-	// The last pixel of an averaged row takes the second byte of its first row for its third byte as well.
+	// The last pixel of an averaged row takes the second byte of its first row for its third byte
+	// as well.
 	static void averageLast(const byte *a, const byte *b, byte *destination) {
 		const uint32 pa = (uint32)a[0] | ((uint32)a[1] << 8) | ((uint32)a[1] << 16);
 		put(destination, mix(pa, word(b)));
@@ -239,7 +241,8 @@ struct ColumnLoops {
 		Pixel::averageLast(rowA + Pixel::kBytes * (count - 1), rowB + Pixel::kBytes * (count - 1), destination + Pixel::kBytes * (count - 1));
 	}
 
-	// A layout that is never blended draws its two columns with the position of the first one at every quality.
+	// A layout that is never blended draws its two columns with the position of the first one at
+	// every quality.
 	static void pairSharedAtAnyQuality(uint32 count, const byte *sourceA, uint32 positionA, int32 stepA, const byte *sourceB, uint32 positionB, int32 stepB,
 	                                   byte *destination, int32 destinationStride) {
 		pairShared(count, sourceA, sourceB, positionA, stepA, destination, destinationStride);
@@ -253,8 +256,9 @@ struct ColumnLoops {
 };
 
 
-// The layouts of the quad warp: each one copies a pixel, averages the pixels of a quadrant of the half pixel grid and blends the
-// four pixels around a position by sixteenths. The blend reads the second row only when the weight of it is not zero.
+// The layouts of the quad warp: each one copies a pixel, averages the pixels of a quadrant of the
+// half pixel grid and blends the four pixels around a position by sixteenths. The blend reads the
+// second row only when the weight of it is not zero.
 
 struct Quad8 {
 	enum { kBytes = 1 };
@@ -374,7 +378,8 @@ struct QuadLe565 {
 	}
 };
 
-// The big endian 16-bit layouts, read as little endian words: the channels are spread over 32 bits by a mask to be added.
+// The big endian 16-bit layouts, read as little endian words: the channels are spread over 32 bits
+// by a mask to be added.
 template<uint32 kMask, uint32 kResultMask>
 struct QuadSpread16 {
 	enum { kBytes = 2 };
@@ -448,7 +453,8 @@ struct QuadBe565 : QuadSpread16<0x1F07E0F8u, 0x3E0FC1F0u> {
 	}
 };
 
-// The 32-bit layouts with the alpha byte last in memory: the pixels are added whole and the carry between the channels is cut with a mask.
+// The 32-bit layouts with the alpha byte last in memory: the pixels are added whole and the carry
+// between the channels is cut with a mask.
 struct QuadBgra32 {
 	enum { kBytes = 4 };
 
@@ -496,7 +502,8 @@ struct QuadBgra32 {
 			lower1 = load32(p + rowBytes + 4);
 		}
 
-		// The channels two bytes apart are weighted together, the other two together, and then they are put side by side.
+		// The channels two bytes apart are weighted together, the other two together, and then they
+		// are put side by side.
 		const uint32 upperOuter = (16 - wx) * (upper0 & 0xFF00FFu) + wx * (upper1 & 0xFF00FFu);
 		const uint32 lowerOuter = (16 - wx) * (lower0 & 0xFF00FFu) + wx * (lower1 & 0xFF00FFu);
 		const uint32 outer = ((16 - wy) * upperOuter + wy * lowerOuter + 8388736u) & 0xFF00FFFFu;
@@ -620,7 +627,8 @@ inline void samplePixel(const byte *p, int32 rowBytes, int32 quadrant, int32 wei
 		Pixel::blend(weightX, weightY, p, rowBytes, destination);
 }
 
-// Draw the spans of a row: a pixel is at (x >> 18, y >> 18) in the canvas, and the bits below those pick the quadrant or the weights.
+// Draw the spans of a row: a pixel is at (x >> 18, y >> 18) in the canvas, and the bits below those
+// pick the quadrant or the weights.
 template<class Pixel, int Level>
 void perspectiveRow(const QuadRow &row, const byte *canvas, int32 canvasRowBytes, byte *destination) {
 	const QuadSpan *span = row.spans;
@@ -649,7 +657,8 @@ void perspectiveRow(const QuadRow &row, const byte *canvas, int32 canvasRowBytes
 	}
 }
 
-// Draw a row whose pixels are a step apart in the canvas, in 16.16: the first ones, then those after the pan wrapped.
+// Draw a row whose pixels are a step apart in the canvas, in 16.16: the first ones, then those
+// after the pan wrapped.
 template<class Pixel, int Level>
 void linearRow(const LinearRow &row, const byte *canvas, int32 canvasRowBytes, byte *destination) {
 	const byte *line = canvas + (intptr)canvasRowBytes * (row.y >> 16);
@@ -658,7 +667,7 @@ void linearRow(const LinearRow &row, const byte *canvas, int32 canvasRowBytes, b
 	uint32 x = (uint32)row.x;
 
 	for (int part = 0; part < 2; part++) {
-		const byte *source = part == 0 ? line : line - (intptr)Pixel::kBytes * row.canvasWidth;
+		const byte *source = (part == 0 ? line : line - (intptr)Pixel::kBytes * row.canvasWidth) + (intptr)Pixel::kBytes * row.columnOffset[part];
 		for (uint32 count = part == 0 ? row.firstLength : row.secondLength; count != 0; count--) {
 			const byte *pixel = source + (intptr)Pixel::kBytes * ((int32)x >> 16);
 			samplePixel<Pixel, Level>(pixel, canvasRowBytes, quadrantY | (int32)((x >> 15) & 1), (int32)((x >> 12) & 15), weightY, destination);

@@ -140,7 +140,8 @@ struct LinearRow {
 	uint32 dx;           // The step along the row.
 	uint32 firstLength;  // The pixels before the pan wraps.
 	uint32 secondLength; // The pixels after it, which read the canvas one width to the left.
-	int32 canvasWidth;   // In pixels.
+	int32 canvasWidth;   // The width that the pan wraps at, in pixels.
+	int32 columnOffset[2]; // Added to the column of the pixels of each part when the canvas is wider than that.
 };
 
 /**

@@ -105,10 +105,10 @@ bool VrSupport::makePlayer() {
 	if (!_viewTrack)
 		return false;
 
-	// A view is drawn in colours: a display with a palette has the picture converted by the
-	// compositor
-	const DisplayModel &display = _movie.runtime().options().display;
-	_canvasDisplay = display.isIndexed() ? DisplayModel::truecolor32() : display;
+	// A view is made with 8 bits for each colour and a byte for the alpha channel, as the original
+	// made it for every display: a display with another depth has the picture converted by the
+	// compositor, which dithers it when the display has fewer than 8 bits for each colour
+	_canvasDisplay = DisplayModel::truecolor32();
 	_canvasFormat = _canvasDisplay.frameFormat();
 
 	_source.reset(new VrMovieSource(_movie));

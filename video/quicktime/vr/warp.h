@@ -71,6 +71,13 @@ struct PanoWarpPacket {
 	float horizontalScale;        // Pixels of the canvas for a radian of pan.
 	float verticalOffset;
 	int32 panLimitPixels;         // The distance in pixels from the first column of the canvas to the end of the pan range.
+
+	/**
+	 * The width in pixels of the strip of tiles that the original kept in memory when its canvas
+	 * could not hold the whole image, which the pan of the quad warp is counted in turns of. It is
+	 * 0 for a canvas that holds the whole image, and for the canvas of the column warp.
+	 */
+	int32 stripExtentX;
 	//@}
 
 	/** @name The view */
@@ -89,7 +96,7 @@ struct PanoWarpPacket {
 	PanoWarpPacket() : canvas(nullptr), canvasRowBytes(0), canvasKind(kPixelNone), canvasExtentX(0), canvasExtentY(0), tileOffsetX(0), tileOffsetY(0),
 		imageWidth(0), imageHeight(0), imagingQuality(0), projectionKind(0), fullCircle(false), panPixelsPerTwoPi(0.0f), projectionHeight(0.0f),
 		zoom(1.0f), halfTiltRange(0.0f), tiltCenter(0.0f), panRangeMin(0.0f), panRangeMax(0.0f), tanHalfTiltRange(0.0f), maxTiltForFieldOfView(0.0f),
-		verticalScale(0.0f), horizontalScale(0.0f), verticalOffset(0.0f), panLimitPixels(0), pan(0.0f), tilt(0.0f), halfFieldOfView(0.0f),
+		verticalScale(0.0f), horizontalScale(0.0f), verticalOffset(0.0f), panLimitPixels(0), stripExtentX(0), pan(0.0f), tilt(0.0f), halfFieldOfView(0.0f),
 		focalLength(0.0f), halfHorizontalFieldOfView(0.0f), tanTop(0.0f), tanBottom(0.0f), visibleHalfWidth(0.0f), panPixel(0.0f) {}
 };
 

@@ -19,7 +19,8 @@
  *
  */
 
-// The angles of a cell and the zoom are worked out in doubles that are stored as floats, as the original did.
+// The angles of a cell and the zoom are worked out in doubles that are stored as floats, as the
+// original did.
 #if defined(__clang__)
 #pragma STDC FP_CONTRACT OFF
 #elif defined(_MSC_VER)
@@ -41,8 +42,9 @@ inline int32 times(int32 a, int32 b) {
 	return (int32)((uint32)a * (uint32)b);
 }
 
-// The comparisons of the original code, named for what they answer. A value that is not a number takes the same branch here as it did there,
-// so the tests are written the way the original wrote them and not as their opposites.
+// The comparisons of the original code, named for what they answer. A value that is not a number
+// takes the same branch here as it did there, so the tests are written the way the original wrote
+// them and not as their opposites.
 inline bool lessOrUnordered(double a, double b) {
 	return !(a >= b);
 }
@@ -62,18 +64,22 @@ inline uint32 bitsOf(float value) {
 	return bits;
 }
 
-// The bias that the angle of a cell is given: a hair, so that a cell is found again from its own angles.
+// The bias that the angle of a cell is given: a hair, so that a cell is found again from its own
+// angles.
 const float kCellBias = 1.7453292002755916e-06f;
 const double kCellBiasExtended = 1.745329207903608e-06;
 
-// The angle that a nudge direction is moved by, so that a direction on the border of two octants falls in the later one.
+// The angle that a nudge direction is moved by, so that a direction on the border of two octants
+// falls in the later one.
 const float kNudgeBias = 0.008726646192371845f;
 const double kNudgeBiasExtended = 0.008726646259971667;
 
-// The most times that a pan or a tilt is wrapped by a range: the original did not stop for a value that is infinite.
+// The most times that a pan or a tilt is wrapped by a range: the original did not stop for a value
+// that is infinite.
 const int kMaxWraps = 1000000;
 
-// Where the middle of a range that is the wrong way round is: a value that is nearer to the minimum than to this goes to the minimum.
+// Where the middle of a range that is the wrong way round is: a value that is nearer to the minimum
+// than to this goes to the minimum.
 double middleOf(float minimum, float maximum) {
 	return ((double)minimum - (double)maximum) * 0.5f + (double)maximum;
 }
@@ -95,7 +101,8 @@ ObjectView::ObjectView(QuickTime::Version version, const NodeData &node, QuickTi
 	  _frameRate(0), _viewRate(0), _row(0), _column(0), _time(trackStart), _viewBase(trackStart), _viewStart(trackStart), _currentViewTime(0) {
 	applyObjectInfo();
 
-	// The view starts at the defaults as the sample gives them; resetToDefaults() works them into the limits.
+	// The view starts at the defaults as the sample gives them; resetToDefaults() works them into
+	// the limits.
 	setViewAngles(_sample.defaultPan, _sample.defaultTilt);
 }
 
@@ -174,8 +181,8 @@ void ObjectView::setViewAngles(float pan, float tilt) {
 
 	_viewStart = viewStart;
 
-	// The time inside the view is kept from one cell to the next, so that the frames go on playing, unless the view starts again at its
-	// first frame.
+	// The time inside the view is kept from one cell to the next, so that the frames go on playing,
+	// unless the view starts again at its first frame.
 	QuickTime::TimeValue offset = 0;
 
 	if (!_startFirstViewFrame || sameCell)
@@ -444,7 +451,8 @@ void ObjectView::timeToAngles(QuickTime::TimeValue time, QuickTime::TimeValue of
 	if (_version >= QuickTime::kVersion5_02 && sum < 0)
 		sum = 0;
 
-	// A view that lasts no time or a grid without columns has no cells to find; the original divided by them.
+	// A view that lasts no time or a grid without columns has no cells to find; the original
+	// divided by them.
 	if (_viewDuration == 0 || _columns == 0) {
 		pan = _sample.minPan;
 		tilt = _sample.minTilt;
@@ -885,7 +893,8 @@ int32 ObjectView::setAngleConstraints(ViewKind kind, float minimum, float maximu
 		highest = _sample.maxTilt;
 	}
 
-	// The range is cut to the limits of the object; the tests are in the order that the original took them in.
+	// The range is cut to the limits of the object; the tests are in the order that the original
+	// took them in.
 	if (lessOrUnordered(minimum, maximum)) {
 		if (reordered ? lowest > minimum : lessOrUnordered(minimum, lowest))
 			minimum = lowest;
@@ -1086,6 +1095,11 @@ void ObjectView::setTrackBox(const Common::Rect &trackBox) {
 	_trackBox = trackBox;
 }
 
+void ObjectView::setViewSize(int width, int height) {
+	setTrackBox(Common::Rect(width, height));
+	applyViewMatrix();
+}
+
 void ObjectView::zoomMatrix(const Common::Rect &box, QuickTime::Matrix &matrix, Common::Rect &clip) const {
 	QuickTime::matrixIdentity(matrix);
 	clip = box;
@@ -1098,7 +1112,8 @@ void ObjectView::zoomMatrix(const Common::Rect &box, QuickTime::Matrix &matrix, 
 	const QuickTime::Fixed zoom = ftol32(zoomRatio(_state.fieldOfView, _sample.fieldOfView) * 65536.0);
 	QuickTime::Matrix source;
 
-	// An object that has no field of view shows its track as it is: the original left the matrix of such a zoom undefined.
+	// An object that has no field of view shows its track as it is: the original left the matrix of
+	// such a zoom undefined.
 	if (zoom == 0)
 		return;
 
@@ -1113,7 +1128,8 @@ void ObjectView::zoomMatrix(const Common::Rect &box, QuickTime::Matrix &matrix, 
 	QuickTime::matrixTranslate(source, translateH, translateV);
 	QuickTime::matrixScale(source, zoom, zoom, horizontalCenter, verticalCenter);
 
-	// The part of the track that fills the box, and the matrix that maps exactly that rectangle on the box.
+	// The part of the track that fills the box, and the matrix that maps exactly that rectangle on
+	// the box.
 	QuickTime::Matrix inverse;
 	Common::Rect clipRect = box;
 
