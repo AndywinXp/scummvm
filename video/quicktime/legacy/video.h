@@ -34,6 +34,8 @@
 
 namespace QuickTimeLegacy {
 
+class PictureHost;
+struct PictureNode;
 class VideoDescription;
 
 /**
@@ -119,6 +121,21 @@ public:
 	 * @return false when the sample has no description.
 	 */
 	bool imageInfo(TimeValue time, VideoImageInfo &info) const;
+
+	/**
+	 * GetMoviePict: make the node of a picture from the sample that the track shows at a time.
+	 *
+	 * The sample is decompressed, after the samples from its key frame, to the layout that its
+	 * decompressor writes, and the node holds those pixels as raw data. The place of the node in
+	 * the picture is the caller's.
+	 *
+	 * @param host  Finds the decompressor
+	 * @param time  The movie time
+	 * @param node  Receives the node
+	 * @return 0 when the node is made, 1 when the track has no sample with a description at the
+	 *         time, or the error
+	 */
+	int32 pictureNode(PictureHost &host, TimeValue time, PictureNode &node);
 
 protected:
 	enum OutputPath {

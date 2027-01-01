@@ -42,6 +42,7 @@ namespace QuickTimeLegacy {
 class DataReader;
 class LegacyMovie;
 class LegacyRuntime;
+class Picture;
 class SoundMedia;
 class VideoMedia;
 
@@ -315,6 +316,17 @@ public:
 	 * GetMovieStatus: the first answer that is not zero, in kOpStatus order.
 	 */
 	int32 status() const override;
+
+	/**
+	 * GetMoviePict: the picture of the video track at a movie time, in the box of the movie.
+	 *
+	 * @param error  Receives 0, or the error; no picture and no error for a time without a sample
+	 * @return the picture, which the caller owns, or 0
+	 */
+	Picture *moviePicture(TimeValue time, int32 &error);
+
+	/** GetMoviePosterPict: the picture at the poster time of the movie. */
+	Picture *posterPicture(int32 &error);
 
 	/**
 	 * UpdateMovie: every visual track draws again at the next update, even

@@ -110,6 +110,12 @@ MODULE_OBJS += \
 	quicktime/legacy/movie_file.o \
 	quicktime/legacy/music.o \
 	quicktime/legacy/output.o \
+	quicktime/legacy/picture.o \
+	quicktime/legacy/picture_decode.o \
+	quicktime/legacy/picture_dib.o \
+	quicktime/legacy/picture_draw.o \
+	quicktime/legacy/picture_movie.o \
+	quicktime/legacy/picture_source.o \
 	quicktime/legacy/runtime.o \
 	quicktime/legacy/scheduler.o \
 	quicktime/legacy/sound.o \
