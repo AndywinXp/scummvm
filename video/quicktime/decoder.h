@@ -31,6 +31,14 @@ namespace QuickTime {
 /**
  * The adapter that lets an engine use a movie through the ordinary ScummVM video interface.
  * Engines that need more control (several movies in one scene, their own timing) use QuickTime::Movie directly.
+ *
+ * The frames of the video track are the times at which the picture changes (Movie::nextInterestingTime with
+ * kNextTimeMediaSample, which has to report the visual tracks only). A movie without sound is never started: decoding a
+ * frame sets the time of the movie and renders it, so every frame comes out in order whatever the host does. A movie with
+ * sound has to run for the sound to be made: while the decoder plays, the movie is started at the rate of the decoder,
+ * Runtime::task() is called with every frame, and the frame is the one that the movie shows at its time. The sound is
+ * played by the mixer as a normal audio track, so volume, balance and sound type are those of VideoDecoder, and what
+ * is due when is decided by VideoDecoder from the audio clock or the system clock.
  */
 class Decoder : public Video::VideoDecoder {
 public:
@@ -38,27 +46,33 @@ public:
 	explicit Decoder(Runtime *runtime);
 	~Decoder() override;
 
+	/** The stream is owned by the decoder, also when the movie cannot be opened. */
 	bool loadStream(Common::SeekableReadStream *stream) override;
 	void close() override;
+	bool rewind() override;
 
+	/** The movie, for the controls that the video interface does not have (matrix, tracks, controller); 0 when nothing is loaded. */
 	Movie *movie() { return _movie; }
-
-	// The interface of VideoDecoder that maps one to one on the movie.
-	bool isRewindable() const override { return true; }
-	bool isSeekable() const override { return true; }
-	bool seekIntern(const Audio::Timestamp &time) override;
-	bool setReverse(bool reverse);
 
 protected:
 	void readNextPacket() override;
-	bool useAudioSync() const override { return false; } // the movie keeps picture and sound together itself
+	bool seekIntern(const Audio::Timestamp &time) override;
 
 private:
 	class VideoTrackHandler;
 	class AudioTrackHandler;
 
+	/** Starts, stops or changes the rate of the movie as the playback state of the decoder says; only movies with sound run. */
+	void syncMovie();
+
 	Runtime *_runtime;
 	Movie *_movie;
+	Common::SeekableReadStream *_stream;
+	VideoTrackHandler *_video; // owned by the base class with the other tracks
+	bool _hasSound;
+	bool _running;
+	bool _stopped; // the movie was stopped by syncMovie() and has not been started since
+	Fixed _runningRate;
 };
 
 } // End of namespace QuickTime

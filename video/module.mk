@@ -21,7 +21,9 @@ MODULE_OBJS := \
 
 # The QuickTime runtime
 MODULE_OBJS += \
+	quicktime/decoder.o \
 	quicktime/display.o \
+	quicktime/resources.o \
 	quicktime/runtime.o \
 
 # The code of the QuickTime VR views and warps does arithmetic that has to give the same last bit on every compiler: no fused multiply and add
