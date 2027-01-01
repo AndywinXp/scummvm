@@ -38,6 +38,11 @@ MODULE_OBJS += \
 	quicktime/component/typed_components.o \
 	quicktime/decoder.o \
 	quicktime/display.o \
+	quicktime/legacy/fixmath.o \
+	quicktime/legacy/geometry.o \
+	quicktime/legacy/output.o \
+	quicktime/legacy/timebase.o \
+	quicktime/legacy/timeline.o \
 	quicktime/resources.o \
 	quicktime/runtime.o \
 
