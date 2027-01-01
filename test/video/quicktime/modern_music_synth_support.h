@@ -33,8 +33,8 @@
 #include "video/quicktime/modern/soft_synth_device.h"
 
 // What the tests of the software synthesizer share: instrument bank files of the two kinds that are
-// only as long as their headers, the files that a search looks in, and the synthesizer that a device
-// is made of.
+// only as long as their headers, the files that a search looks in, and the synthesizer that a
+// device is made of.
 
 namespace QuickTimeModernMusicSynthTest {
 
@@ -242,7 +242,8 @@ inline QuickTimeModern::SynthBank *openFakeBank(Common::SeekableReadStream *stre
 	return new FakeBank(kind);
 }
 
-inline QuickTimeModern::SynthRenderer *createFakeRenderer(QuickTimeModern::SynthBank *bank, QuickTime::Version version) {
+inline QuickTimeModern::SynthRenderer *createFakeRenderer(QuickTimeModern::SynthBank *bank, QuickTime::Version version,
+		const QuickTime::ResourcePack *resources) {
 	BackendState &state = backendState();
 	if (!state.makeRenderers)
 		return nullptr;

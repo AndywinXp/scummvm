@@ -764,8 +764,9 @@ struct MediaServices {
 	MidiDriver_BASE *midi;             // The host's MIDI device for the music handler, 0 for none.
 	Audio::Mixer *mixer;               // Where the software synthesizer of the music plays, 0 for none.
 	Common::Path moviePath;            // The movie or its folder, where the instrument bank is looked for.
+	const QuickTime::ResourcePack *resources;   // The tables of the software synthesizer, 0 for none.
 
-	MediaServices() : capabilities(nullptr), soundClock(nullptr), version(QuickTime::kVersion3_0), midi(nullptr), mixer(nullptr) {}
+	MediaServices() : capabilities(nullptr), soundClock(nullptr), version(QuickTime::kVersion3_0), midi(nullptr), mixer(nullptr), resources(nullptr) {}
 };
 
 /**

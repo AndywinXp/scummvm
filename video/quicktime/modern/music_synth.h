@@ -37,6 +37,10 @@ namespace Audio {
 class Mixer;
 }
 
+namespace QuickTime {
+class ResourcePack;
+}
+
 namespace QuickTimeModern {
 
 struct MediaServices;
@@ -170,7 +174,14 @@ struct SynthBackend {
 	 */
 	SynthBank *(*openBank)(Common::SeekableReadStream *stream);
 
-	SynthRenderer *(*createRenderer)(SynthBank *bank, QuickTime::Version version);
+	/**
+	 * Make the synthesis for a bank that openBank gave.
+	 *
+	 * @param resources  The resource pack, where a synthesizer finds the tables of the original;
+	 *                   may be 0.
+	 * @return the renderer, 0 when there is none for the bank or the tables are not there
+	 */
+	SynthRenderer *(*createRenderer)(SynthBank *bank, QuickTime::Version version, const QuickTime::ResourcePack *resources);
 };
 
 struct SynthBackends {
@@ -191,10 +202,11 @@ struct MusicDeviceSetup {
 	QuickTime::Version version;
 	MidiDriver_BASE *midi;       // The General MIDI device of the host, 0 for none.
 	Audio::Mixer *mixer;         // Where the software synthesizer plays, 0 for none.
+	const QuickTime::ResourcePack *resources;   // The tables of the synthesizers, 0 for none.
 	BankSearch search;
 	const SynthBackends *backends;   // 0: the ones that this build has.
 
-	MusicDeviceSetup() : version(QuickTime::kVersion3_0), midi(nullptr), mixer(nullptr), backends(nullptr) {}
+	MusicDeviceSetup() : version(QuickTime::kVersion3_0), midi(nullptr), mixer(nullptr), resources(nullptr), backends(nullptr) {}
 };
 
 /**

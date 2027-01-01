@@ -186,6 +186,17 @@ MODULE_OBJS += \
 	quicktime/modern/sprite_coverage.o \
 	quicktime/modern/sprite_samples.o \
 	quicktime/modern/sprite_world.o \
+	quicktime/modern/synth_data.o \
+	quicktime/modern/synth_engine.o \
+	quicktime/modern/synth_instrument.o \
+	quicktime/modern/synth_math.o \
+	quicktime/modern/synth_mixer.o \
+	quicktime/modern/synth_modulation.o \
+	quicktime/modern/synth_output.o \
+	quicktime/modern/synth_parts.o \
+	quicktime/modern/synth_renderer.o \
+	quicktime/modern/synth_voices.o \
+	quicktime/modern/synth_wave.o \
 	quicktime/modern/text.o \
 	quicktime/modern/text_layout.o \
 	quicktime/modern/text_sample.o \

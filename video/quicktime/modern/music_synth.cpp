@@ -29,6 +29,7 @@
 #include "video/quicktime/modern/music_gm.h"
 #include "video/quicktime/modern/music_output.h"
 #include "video/quicktime/modern/soft_synth_device.h"
+#include "video/quicktime/modern/synth_renderer.h"
 
 namespace QuickTimeModern {
 
@@ -37,10 +38,17 @@ namespace {
 // The key of the configuration that names the instrument bank: a file or the folder that holds it
 const char *const kInstrumentsKey = "quicktime_instruments";
 
-// The synthesizers of the two kinds of bank are not in the library yet
-const SynthBackends kBuiltBackends;
+// The synthesizer of the instruments of QuickTime 3.0 and 4.1.2 is in the library; the one of the
+// DLS collection of 5.0.2 is not yet
+SynthBackends makeBuiltBackends() {
+	SynthBackends backends;
+	backends.ssai.openBank = openSsaiSynthBank;
+	backends.ssai.createRenderer = createSoftwareSynthRenderer;
+	return backends;
+}
 
-// The software synthesizer, when the bank of the release is found and the backend of its kind accepts it
+// The software synthesizer, when the bank of the release is found and the backend of its kind
+// accepts it
 MusicDevice *createSoftwareDevice(const MusicDeviceSetup &setup, const SynthBackends &backends) {
 	const BankKind kind = bankKindForRelease(setup.version);
 	const SynthBackend &backend = backends.forKind(kind);
@@ -61,7 +69,7 @@ MusicDevice *createSoftwareDevice(const MusicDeviceSetup &setup, const SynthBack
 	}
 
 	location.stream.release();
-	SynthRenderer *renderer = backend.createRenderer(bank, setup.version);
+	SynthRenderer *renderer = backend.createRenderer(bank, setup.version, setup.resources);
 	if (!renderer) {
 		delete bank;
 		warning("QuickTime music: no synthesizer for %s, using the General MIDI device", location.origin.c_str());
@@ -86,7 +94,8 @@ const SynthBackend &SynthBackends::forKind(BankKind kind) const {
 }
 
 const SynthBackends &builtSynthBackends() {
-	return kBuiltBackends;
+	static const SynthBackends built = makeBuiltBackends();
+	return built;
 }
 
 MusicDevice *createMusicDevice(const MusicDeviceSetup &setup) {
@@ -108,6 +117,7 @@ MusicDevice *createMusicDevice(const MediaServices &services, QuickTime::Version
 	setup.version = version;
 	setup.midi = services.midi;
 	setup.mixer = services.mixer;
+	setup.resources = services.resources;
 	setup.search.moviePath = services.moviePath;
 	if (ConfMan.hasKey(kInstrumentsKey))
 		setup.search.configured = ConfMan.getPath(kInstrumentsKey);
