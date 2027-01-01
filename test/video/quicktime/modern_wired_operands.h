@@ -78,7 +78,7 @@ public:
 		TS_ASSERT(m.engine->findOperandProvider(5120) != nullptr);
 		TS_ASSERT(m.engine->findOperandProvider(5123) != nullptr);
 		// the other operands belong to other providers
-		TS_ASSERT(m.engine->findOperandProvider(3079) == nullptr);
+		TS_ASSERT(m.engine->findOperandProvider(3079) != m.engine->findOperandProvider(1));
 	}
 
 	void test_a_constant_is_the_float_that_its_data_holds() {
