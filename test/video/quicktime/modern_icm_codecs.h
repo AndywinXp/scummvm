@@ -54,8 +54,9 @@ void put24(Common::Array<byte> &data, uint32 value) {
 }
 
 /**
- * A Cinepak frame of one strip over a picture of 8 by 8 pixels that holds one chunk of vectors: its kind, then the bytes after its header.
- * A sample may have a block of another kind in front of the frame.
+ * A Cinepak frame of one strip over a picture of 8 by 8 pixels that holds one chunk of vectors: its
+ * kind, then the bytes after its header. A sample may have a block of another kind in front of the
+ * frame.
  */
 Common::Array<byte> cinepakFrame(uint kind, const Common::Array<byte> &chunkData, bool leadingBlock) {
 	Common::Array<byte> sample;
@@ -204,8 +205,9 @@ struct CodecEnv {
 };
 
 /**
- * A decoder that writes one colour of 32 bit pixels, and remembers what it was told about the description. It stands in for the decoder of
- * a format whose stream needs the atoms of the description, which reach it through the adapter.
+ * A decoder that writes one colour of 32 bit pixels, and remembers what it was told about the
+ * description. It stands in for the decoder of a format whose stream needs the atoms of the
+ * description, which reach it through the adapter.
  */
 class RecordingDecoder : public QtCodec {
 public:
@@ -343,7 +345,8 @@ public:
 		TS_ASSERT_EQUALS(video->path(), DecompressionSequence::kPathDirect);
 		TS_ASSERT_EQUALS(video->decodeFormat(), (OSType)kPixel32BGRA);
 
-		// a block of one colour, then a block of four with red and green as its ends and the selectors 0 1 2 3 on every row
+		// a block of one colour, then a block of four with red and green as its ends and the
+		// selectors 0 1 2 3 on every row
 		Common::Array<byte> data = rpzaFrame();
 		data.push_back(0xA0);
 		icmPut16(data, 0x7FFF);
@@ -471,7 +474,8 @@ public:
 
 	void test_cinepak_blocks_of_the_delta_kind_with_one_vector_are_found() {
 		using namespace QuickTimeModernIcmCodecsTest;
-		// four blocks: one vector, not coded, four vectors, one vector; the flags are 10 0 11 10 and their indexes follow them
+		// four blocks: one vector, not coded, four vectors, one vector; the flags are 10 0 11 10
+		// and their indexes follow them
 		Common::Array<byte> chunk;
 		put32(chunk, 0x9C000000);
 		chunk.push_back(7);
@@ -488,7 +492,8 @@ public:
 			TS_ASSERT(blocks.swapsRounding(1, 2));
 			TS_ASSERT(blocks.swapsRounding(4, 6));
 			TS_ASSERT(blocks.swapsRounding(5, 6));
-			// the right pair, the other rows, the block that is not coded and the one of four vectors
+			// the right pair, the other rows, the block that is not coded and the one of four
+			// vectors
 			TS_ASSERT(!blocks.swapsRounding(2, 2));
 			TS_ASSERT(!blocks.swapsRounding(0, 3));
 			TS_ASSERT(!blocks.swapsRounding(0, 1));
@@ -498,7 +503,8 @@ public:
 			TS_ASSERT(!blocks.swapsRounding(100, 2));
 		}
 
-		// a chunk that every block of draws from the one vector codebook, and one that is not of the delta kind, mark nothing
+		// a chunk that every block of draws from the one vector codebook, and one that is not of
+		// the delta kind, mark nothing
 		Common::Array<byte> intra;
 		put32(intra, 0x40000000);
 		for (uint i = 0; i < 4; i++)
@@ -515,7 +521,8 @@ public:
 			}
 		}
 
-		// a sample that ends before the frame does, and one that is too short for a header, mark nothing
+		// a sample that ends before the frame does, and one that is too short for a header, mark
+		// nothing
 		Common::Array<byte> sample = cinepakFrame(0x31, chunk, false);
 		sample.resize(sample.size() - 3);
 		CinepakBlocks cut(8, 8);
@@ -536,7 +543,8 @@ public:
 			first.push_back((byte)(10 + i));
 		first.push_back(9);
 
-		// block 0 is not coded, block 1 is one vector (flags 0 10), block 2 is not coded, block 3 is four vectors (11)
+		// block 0 is not coded, block 1 is one vector (flags 0 10), block 2 is not coded, block 3
+		// is four vectors (11)
 		Common::Array<byte> second;
 		put32(second, 0x4C000000);
 		second.push_back(5);
@@ -552,7 +560,8 @@ public:
 
 		sample = cinepakFrame(0x31, second, false);
 		blocks.update(sample.data(), sample.size());
-		// the first block was left alone, the second now is one vector, the last one was drawn again with four
+		// the first block was left alone, the second now is one vector, the last one was drawn
+		// again with four
 		TS_ASSERT(blocks.swapsRounding(0, 2));
 		TS_ASSERT(blocks.swapsRounding(4, 2));
 		TS_ASSERT(!blocks.swapsRounding(4, 6));
@@ -642,13 +651,15 @@ public:
 				TS_ASSERT_EQUALS(formats[3], (OSType)kPixel8Indexed);
 			}
 
-			// the device is its own format: a frame that goes through the picture of the codec takes full colour
+			// the device is its own format: a frame that goes through the picture of the codec
+			// takes full colour
 			TS_ASSERT_EQUALS(video->path(), DecompressionSequence::kPathDirect);
 			video->decompressFrame(data, 2, kFrameNoScreenUpdate, outcome);
 			TS_ASSERT_EQUALS(video->decodeFormat(), (OSType)kPixel8Indexed);
 		}
 
-		// the blocks of four pixels stick out of a picture of 9 by 5 pixels: the codec asks for the room, and has no direct path
+		// the blocks of four pixels stick out of a picture of 9 by 5 pixels: the codec asks for the
+		// room, and has no direct path
 		CodecEnv odd(kVersion3_0, 32, 9, 5);
 		Common::ScopedPtr<DecompressionSequence> second;
 		video = odd.begin(second, kRpza, 16);
@@ -670,7 +681,8 @@ public:
 		destination.create(12, 4, Graphics::PixelFormat::createFormatCLUT8());
 		memset(destination.getPixels(), 0xEE, (size_t)destination.pitch * destination.h);
 
-		// three blocks: sixteen colours of the same colour, a block of four colours that are all that colour, and a run of two blocks of it
+		// three blocks: sixteen colours of the same colour, a block of four colours that are all
+		// that colour, and a run of two blocks of it
 		Common::Array<byte> sample = rpzaFrame();
 		for (uint row = 0; row < 4; row++) {
 			icmPut16(sample, fixture.color555);
@@ -694,7 +706,8 @@ public:
 				TS_ASSERT_EQUALS((uint)*(byte *)destination.getBasePtr(x, y), (uint)fixture.entry(3 - y));
 		}
 
-		// the four colours: a cycle of sixteen places that goes on from row to row, and starts where the block does in memory
+		// the four colours: a cycle of sixteen places that goes on from row to row, and starts
+		// where the block does in memory
 		const byte cycle[16] = {1, 0, 2, 3, 2, 3, 1, 0, 3, 0, 2, 1, 0, 1, 3, 2};
 		for (int y = 0; y < 4; y++) {
 			for (int x = 0; x < 4; x++)
@@ -734,7 +747,8 @@ public:
 		DeviceFixture fixture(kVersion3_0);
 		TS_ASSERT(fixture.color555 != 0);
 
-		// four blocks of an intra chunk: one vector, four vectors, four vectors, one vector (flags 0 1 1 0)
+		// four blocks of an intra chunk: one vector, four vectors, four vectors, one vector (flags
+		// 0 1 1 0)
 		Common::Array<byte> chunk;
 		put32(chunk, 0x60000000);
 		chunk.push_back(1);
@@ -818,19 +832,20 @@ public:
 			const ComponentResult found = env.icm.buildCandidates(svq3, list);
 
 			if (versions[i] == kVersion5_02) {
-				TS_ASSERT_EQUALS(registered, 16u);
+				TS_ASSERT_EQUALS(registered, 19u);
 				TS_ASSERT_EQUALS(found, kNoErr);
 				TS_ASSERT_EQUALS(list.size(), 1u);
 			} else {
 				// the four spellings of Indeo 3 are there from 4.1.2 on
-				TS_ASSERT_EQUALS(registered, versions[i] == kVersion4_12 ? 15u : 11u);
+				TS_ASSERT_EQUALS(registered, versions[i] == kVersion4_12 ? 18u : 14u);
 				TS_ASSERT_EQUALS(found, kNoCodecErr);
 			}
 		}
 
-		// without the capabilities of the release there are the eleven codecs that every release has
+		// without the capabilities of the release there are the fourteen codecs that every release
+		// has
 		IcmEnv env(kVersion5_02);
-		TS_ASSERT_EQUALS(registerModernCodecs(env.components, env.version), 11u);
+		TS_ASSERT_EQUALS(registerModernCodecs(env.components, env.version), 14u);
 	}
 
 	void test_sorenson_video_3_writes_32_bit_pixels_and_is_told_the_atoms_of_the_description() {
@@ -863,7 +878,8 @@ public:
 		if (!sequence)
 			return;
 
-		// the 32 bit format of the display is the only one the decoder offers, so it draws into the destination
+		// the 32 bit format of the display is the only one the decoder offers, so it draws into the
+		// destination
 		TS_ASSERT_EQUALS(sequence->wants().pixelFormats.size(), 1u);
 		TS_ASSERT_EQUALS(sequence->path(), DecompressionSequence::kPathDirect);
 
@@ -923,7 +939,8 @@ public:
 		TS_ASSERT_EQUALS((uint)table.rgb[0], 255u);
 		TS_ASSERT_EQUALS((uint)table.rgb[3], 0u);
 
-		// four greys: the second one is 172 and not 170, the way the default table of two bits has it
+		// four greys: the second one is 172 and not 170, the way the default table of two bits has
+		// it
 		TS_ASSERT(displayPalette(2, table));
 		TS_ASSERT_EQUALS(table.colors, 4u);
 		TS_ASSERT_EQUALS((uint)table.rgb[3], 172u);
@@ -980,7 +997,8 @@ public:
 		SampleDescription grey = fakeDescription(4, 4, 34, kRaw);
 		DescriptionPalette plain;
 		DescriptionPalette greyscale;
-		// the plain two bit format has the table of two bits: light grey is 172 there and 170 in the grey table
+		// the plain two bit format has the table of two bits: light grey is 172 there and 170 in
+		// the grey table
 		TS_ASSERT(layerPalette(grey, kPixel2Indexed, plain));
 		TS_ASSERT(layerPalette(grey, kPixel2Gray, greyscale));
 		TS_ASSERT_EQUALS((uint)plain.rgb[3], 172u);

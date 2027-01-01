@@ -79,34 +79,51 @@ const BuiltinEntry kBuiltinCodecs[] = {
 	  Graphics::PixelFormat::createFormatRGB24(), kProfileWrapped | kProfileRawCopyLimit, 6015, {0, 0x1C}, 0, 0, 0, 0, 0, 0, 0, 0,
 	  0, 0, false, true},
 	 createRawCodec},
-	// Sorenson Video 3 first shipped with QuickTime 5. The modern engine takes its settings from this row, and
-	// registerBuiltinCodecs, which serves the legacy releases only, never registers it.
+	// Sorenson Video 3 first shipped with QuickTime 5. The modern engine takes its settings from
+	// this row, and registerBuiltinCodecs, which serves the legacy releases only, never registers
+	// it.
 	{{MKTAG('S', 'V', 'Q', '3'), "Sorenson Video 3", 3, kRelease5_02, kRelease5_02, 1, 0, 350, 8, 2,
 	  Graphics::PixelFormat::createFormatARGB32(), kProfileWrapped, 0x2060, {0x400, 0x400}, 32, 0, 0, 0, 0, 0, 0, 0,
 	  0, 0, false, true},
 	 createSvq3Codec},
-	// The codecs that only the modern releases have, which registerBuiltinCodecs never registers either. Microsoft Video 1 writes 8 bit
-	// indices or 15 bit colours in the size of its picture rounded up to whole blocks of 4 pixels.
+	// The codecs that only the modern releases have, which registerBuiltinCodecs never registers
+	// either. Microsoft Video 1 writes 8 bit indices or 15 bit colours in the size of its picture
+	// rounded up to whole blocks of 4 pixels.
 	{{MKTAG('m', 's', 'v', 'c'), "Microsoft Video 1", 3, kRelease5_02, kRelease5_02, 1, 0, 199, 4, 4,
 	  Graphics::PixelFormat(2, 5, 5, 5, 0, 10, 5, 0, 0), kProfileWrapped, 0x18, {0x18, 0x18}, 0, (1ull << 8) | (1ull << 16), 0, 0, 0, 0, 0, 0,
 	  0, 0, false, true},
 	 createMsvcCodec},
-	// Autodesk Animator (FLI and FLC) writes the pixel format of its destination, from a picture that is 24 bits deep in its description.
+	// Autodesk Animator (FLI and FLC) writes the pixel format of its destination, from a picture
+	// that is 24 bits deep in its description.
 	{{MKTAG('f', 'l', 'i', 'c'), "Apple FLC", 3, kRelease5_02, kRelease5_02, 1, 0, 200, 0, 0,
 	  Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0), kProfileWrapped, 0x40, {0x30, 0x30}, 0, 1ull << 24, 0, 0, 0, 0, 0, 0,
 	  0, 0, false, true},
 	 createFlicCodec},
-	// Component video: packed 4:2:2 pictures of 16 or 24 bits in their description, which leave as red, green and blue.
+	// Component video: packed 4:2:2 pictures of 16 or 24 bits in their description, which leave as
+	// red, green and blue.
 	{{MKTAG('y', 'u', 'v', '2'), "Apple Component Video - YUV", 3, kRelease5_02, kRelease5_02, 1, 0, 200, 0, 0,
 	  Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0), kProfileWrapped, 0x40, {0x4379F8, 0x4379F8}, 0, (1ull << 16) | (1ull << 24), 0, 0, 0, 0, 0, 0,
 	  0, 0, false, true},
 	 createYuv2Codec},
-	// Photo-JPEG of the modern releases: pictures of 24 bits (colour), 32 bits (colour with an alpha plane) or 40 bits (grey) in their description.
+	// Photo-JPEG of the modern releases: pictures of 24 bits (colour), 32 bits (colour with an
+	// alpha plane) or 40 bits (grey) in their description.
 	{{MKTAG('j', 'p', 'e', 'g'), "Apple Photo - JPEG", 3, kRelease5_02, kRelease5_02, 1, 0, 400, 0, 0,
 	  Graphics::PixelFormat::createFormatRGB24(), kProfileWrapped, 0x440, {0x400028, 0x400028}, 0, (1ull << 24) | (1ull << 32) | (1ull << 40), 0, 0, 0, 0, 0, 0,
 	  0, 0, false, true},
 	 createJpegCodec},
-	// Indeo 3 of the modern releases, in each of the spellings of its format: 7 bit planes that leave as red, green and blue.
+	// Motion-JPEG A and B of the modern releases: pictures of two interlaced fields, 24 bits
+	// (colour), 32 bits (colour with an alpha plane) or 40 bits (grey) in their description,
+	// decoded as Photo-JPEG is.
+	{{MKTAG('m', 'j', 'p', 'a'), "Apple Motion JPEG A", 3, kRelease5_02, kRelease5_02, 1, 0, 400, 0, 0,
+	  Graphics::PixelFormat::createFormatRGB24(), kProfileWrapped, 0x440, {0x28, 0x28}, 0, (1ull << 24) | (1ull << 32) | (1ull << 40), 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createMjpaCodec},
+	{{MKTAG('m', 'j', 'p', 'b'), "Apple Motion JPEG B", 3, kRelease5_02, kRelease5_02, 1, 0, 400, 0, 0,
+	  Graphics::PixelFormat::createFormatRGB24(), kProfileWrapped, 0x440, {0x28, 0x28}, 0, (1ull << 24) | (1ull << 32) | (1ull << 40), 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createMjpbCodec},
+	// Indeo 3 of the modern releases, in each of the spellings of its format: 7 bit planes that
+	// leave as red, green and blue.
 	{{MKTAG('I', 'V', '3', '2'), "Intel Indeo(TM) Video R3.2", 3, kRelease5_02, kRelease5_02, 1, 0, 0, 0, 0,
 	  Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0), kProfileWrapped, 0x2040, {0x838, 0x838}, 32, 0, 0, 0, 0, 0, 0, 0,
 	  0, 0, false, true},
@@ -123,16 +140,24 @@ const BuiltinEntry kBuiltinCodecs[] = {
 	  Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0), kProfileWrapped, 0x2040, {0x838, 0x838}, 32, 0, 0, 0, 0, 0, 0, 0,
 	  0, 0, false, true},
 	 createIndeo3Codec},
-	// Intel Indeo Video 4: pictures of any depth in their description, written as red, green and blue in the format of the display.
+	// Intel Indeo Video 4: pictures of any depth in their description, written as red, green and
+	// blue in the format of the display.
 	{{MKTAG('I', 'V', '4', '1'), "Intel Indeo(R) Video 4.4", 3, kRelease5_02, kRelease5_02, 1, 0, 100, 0, 0,
 	  Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0), kProfileWrapped, 0x20, {0x2C78, 0x2C78}, 32, 0, 0, 0, 0, 0, 0, 0,
 	  0, 0, false, true},
 	 createIndeo4Codec},
-	// Sorenson Video 1: it decodes whatever depth the description says to 4:1:0 pictures, which leave as red, green and blue.
+	// Sorenson Video 1: it decodes whatever depth the description says to 4:1:0 pictures, which
+	// leave as red, green and blue.
 	{{MKTAG('S', 'V', 'Q', '1'), "Sorenson Video", 3, kRelease5_02, kRelease5_02, 1, 0, 350, 0, 0,
 	  Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0), kProfileWrapped, 0x2040, {0x400, 0x400}, 32, 0, 0, 0, 0, 0, 0, 0,
 	  0, 0, false, true},
-	 createSvq1Codec}
+	 createSvq1Codec},
+	// H.263: pictures of the three sizes of the standard, whatever the depth in their description.
+	// The decoder writes 32 bit pixels; 3.0 shows them the way its component video does.
+	{{MKTAG('h', '2', '6', '3'), "H.263", 3, kRelease5_02, kRelease5_02, 1, 0, 50, 0, 0,
+	  Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0), kProfileWrapped, 0x2040, {0x420, 0x420}, 32, 0, 0, 0, 0, 0, 0, 0,
+	  0, 0, false, true},
+	 createH263Codec}
 };
 
 struct ComponentEntry {
@@ -140,9 +165,10 @@ struct ComponentEntry {
 	Component *(*create)(const CodecProfile &profile, Version version);
 };
 
-// The Photo-JPEG and Indeo modules. Their negotiation is not the data driven one of the first five: Photo-JPEG answers raw
-// output with the band sizes of its module, and the Indeo modules answer for every display from their own rules, so the
-// rows keep what the descriptor and the codec info of the module say and the component does the rest.
+// The Photo-JPEG and Indeo modules. Their negotiation is not the data driven one of the first five:
+// Photo-JPEG answers raw output with the band sizes of its module, and the Indeo modules answer for
+// every display from their own rules, so the rows keep what the descriptor and the codec info of
+// the module say and the component does the rest.
 const ComponentEntry kIndeoJpegCodecs[] = {
 	{{MKTAG('j', 'p', 'e', 'g'), "Apple JPEG", 3, kRelease1_1, kRelease2_12, 1, 0, 397, 8, 4,
 	  Graphics::PixelFormat::createFormatRGB24(), kProfileWrapped, 0x2420, {0, 0x10}, 24, 0, 0, 0, 0, 0, 0, 0,
@@ -251,7 +277,8 @@ Component *createIndeoJpegComponent(OSType format, Version version) {
 
 namespace {
 
-// The hook of the built-in rows of these modules: the component is created for the format of the row
+// The hook of the built-in rows of these modules: the component is created for the format of the
+// row
 ComponentID registerIndeoJpegRow(ComponentManager &manager, const BuiltinComponent &component, void *context) {
 	const Version version = (Version)reinterpret_cast<uintptr>(context);
 	Component *implementation = createIndeoJpegComponent(component.description.subType, version);

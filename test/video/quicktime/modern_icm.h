@@ -29,15 +29,15 @@ public:
 	void test_the_decoders_of_every_release_are_registered_as_image_codecs() {
 		using namespace QuickTimeModernIcmTest;
 		IcmEnv env(kVersion3_0);
-		TS_ASSERT_EQUALS(registerModernCodecs(env.components, env.version), 11u);
-		TS_ASSERT_EQUALS(env.components.count(ComponentDescription(kImageCodecComponentType, 0, 0)), 11u);
+		TS_ASSERT_EQUALS(registerModernCodecs(env.components, env.version), 14u);
+		TS_ASSERT_EQUALS(env.components.count(ComponentDescription(kImageCodecComponentType, 0, 0)), 14u);
 		TS_ASSERT_EQUALS(env.components.count(ComponentDescription(MKTAG('d', 'c', 'm', 'p'), 0, 0)), 0u);
 
-		const OSType formats[11] = {MKTAG('c', 'v', 'i', 'd'), MKTAG('r', 'p', 'z', 'a'), MKTAG('r', 'l', 'e', ' '), MKTAG('s', 'm', 'c', ' '),
+		const OSType formats[14] = {MKTAG('c', 'v', 'i', 'd'), MKTAG('r', 'p', 'z', 'a'), MKTAG('r', 'l', 'e', ' '), MKTAG('s', 'm', 'c', ' '),
 			MKTAG('r', 'a', 'w', ' '), MKTAG('m', 's', 'v', 'c'), MKTAG('f', 'l', 'i', 'c'), MKTAG('y', 'u', 'v', '2'), MKTAG('j', 'p', 'e', 'g'),
-			MKTAG('S', 'V', 'Q', '1'), MKTAG('I', 'V', '4', '1')};
-		const uint16 speeds[11] = {186, 117, 269, 72, 392, 199, 200, 200, 400, 350, 100};
-		for (uint i = 0; i < 11; i++) {
+			MKTAG('S', 'V', 'Q', '1'), MKTAG('I', 'V', '4', '1'), MKTAG('h', '2', '6', '3'), MKTAG('m', 'j', 'p', 'a'), MKTAG('m', 'j', 'p', 'b')};
+		const uint16 speeds[14] = {186, 117, 269, 72, 392, 199, 200, 200, 400, 350, 100, 50, 400, 400};
+		for (uint i = 0; i < 14; i++) {
 			CodecCandidate candidate;
 			TS_ASSERT_EQUALS(env.icm.selectCodec(formats[i], 0, candidate), kNoErr);
 			TS_ASSERT_EQUALS(candidate.score, (uint32)speeds[i]);

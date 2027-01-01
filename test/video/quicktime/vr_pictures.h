@@ -118,9 +118,6 @@ const Understood kUnderstood[] = {
 	{"SkullCrusher", "4,5", "15", "init,view0,view1,view2", "picture",
 		"frames of Sorenson Video 1 drawn to 15 bits at the later releases: the display of the original adds a pattern of noise to the luma before it cuts "
 		"the colours to 5 bits, where the transfer of the movie cuts them as they are"},
-	// This entry goes when the engine decodes Motion-JPEG B
-	{"The_Cube", "*", "*", "*", "picture",
-		"the frames of the movie are Motion-JPEG B, which this engine cannot decode yet: the track draws nothing where the original shows the object"},
 	{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr}
 };
 

@@ -88,6 +88,9 @@ static const char *const kCauseGoesBlank =
 	"the picture goes blank where an empty edit starts and no sample starts, so the list of frames has no frame there";
 static const char *const kCauseTrackEnds =
 	"the picture goes blank where its track ends and no sample starts, so the list of frames has no frame there";
+static const char *const kCauseBlocksKept =
+	"H.263 converts only the blocks that a picture changed when the picture before was drawn, as the original does: the picture that a seek shows is "
+	"converted whole, so it is not the one of a straight run (see the test of the sequences of the H.263 codec)";
 
 static const Known kKnown[] = {
 	// The movies that one engine opens and the other refuses
@@ -122,6 +125,7 @@ static const Known kKnown[] = {
 	{"video_codecs/rpza_*", kRelease212, kCheckPlay, kCauseKeyFrameOnScreen},
 	{"real_content/real_rpza_ima4_22k.mov", kRelease212, kCheckSeek, kCauseKeyFrameOnScreen},
 	{"real_content/real_rpza_ima4_22k.mov", kRelease212, kCheckPlay, kCauseKeyFrameOnScreen},
+	{"video_codecs/h263_*", kLaterReleases, kCheckSeek, kCauseBlocksKept},
 	{"robustness/stts_duration_zero.mov", kModernReleases, kCheckPlay, kCauseNoDuration},
 
 	{"real_content/real_jpeg_320x240_twos22k.mov", 1u << 5, kCheckAudio, "the original plays no sound for this movie, this library does"}

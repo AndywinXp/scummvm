@@ -74,8 +74,13 @@ enum OutputRule {
 	kRuleJpeg,         // JPEG writes 32 bit pixels, or 15 and 16 bit words for a display of 16 bits.
 	kRuleSvq1,         // Sorenson Video 1 is converted from its planes like component video: the formats that it lists, else 15 bit words.
 	kRuleIndeo3,       // Indeo 3 writes component video, which is converted like that of Sorenson Video 1.
-	kRuleIndeo4        // Indeo 4 writes the pixels of the display in the formats that it knows, else 15 bit words.
+	kRuleIndeo4,       // Indeo 4 writes the pixels of the display in the formats that it knows, else 15 bit words.
+	kRuleH263          // H.263 writes 32 bit pixels; in 3.0 component video converts them like it does for its own pictures.
 };
+
+bool isMotionJpeg(OSType fourcc) {
+	return fourcc == MKTAG('m', 'j', 'p', 'a') || fourcc == MKTAG('m', 'j', 'p', 'b');
+}
 
 OutputRule ruleOf(OSType fourcc) {
 	switch (fourcc) {
@@ -92,6 +97,8 @@ OutputRule ruleOf(OSType fourcc) {
 	case MKTAG('y', 'u', 'v', '2'):
 		return kRuleYuv2;
 	case MKTAG('j', 'p', 'e', 'g'):
+	case MKTAG('m', 'j', 'p', 'a'):
+	case MKTAG('m', 'j', 'p', 'b'):
 		return kRuleJpeg;
 	case MKTAG('S', 'V', 'Q', '1'):
 		return kRuleSvq1;
@@ -102,6 +109,8 @@ OutputRule ruleOf(OSType fourcc) {
 		return kRuleIndeo3;
 	case MKTAG('I', 'V', '4', '1'):
 		return kRuleIndeo4;
+	case MKTAG('h', '2', '6', '3'):
+		return kRuleH263;
 	default:
 		return kRuleNone;
 	}
@@ -134,6 +143,53 @@ void followBlocks(Common::ScopedPtr<CinepakBlocks> &blocks, const IcmFrame &fram
 		blocks.reset(new CinepakBlocks(frame.description->video.width, frame.description->video.height));
 
 	blocks->update(frame.data, frame.size);
+}
+
+// Motion-JPEG: whether the sample of the description is made of two fields, and whether the bottom field comes first
+bool hasTwoFields(const SampleDescription &description, bool &bottomFirst) {
+	for (uint i = 0; i < description.extensions.size(); i++) {
+		const DescExtension &atom = description.extensions[i];
+		if (atom.type == MKTAG('f', 'i', 'e', 'l')) {
+			bottomFirst = atom.data.size() >= 2 && (atom.data[1] & 4) != 0;
+			return !atom.data.empty() && atom.data[0] == 2;
+		}
+	}
+
+	return false;
+}
+
+// A picture of two fields that is shown at half its size or less is made of the first field alone, which the original decodes into
+// a picture of half the rows. The matrix of the sequence decides it, and the releases decide differently: 3.0 asks for half the size
+// or less both ways, 4.1.2 and 5.02 for half the height or less, or for a destination that has half the height of the image.
+bool showsFirstFieldOnly(const IcmFrame &frame, uint8 rule, bool &bottomFirst) {
+	if (frame.accuracy > kAccuracyNormal || !hasTwoFields(*frame.description, bottomFirst))
+		return false;
+
+	const MatrixType type = matrixType(frame.matrix);
+	if (type != kMatrixScale && type != kMatrixScaleTranslate)
+		return false;
+
+	const Fixed horizontal = ABS(frame.matrix.m[0][0]);
+	const Fixed vertical = ABS(frame.matrix.m[1][1]);
+	if (rule == 0)
+		return horizontal <= 0x8000 && vertical <= 0x8000;
+
+	// the rectangle that the picture lands in, which the frame has only when the codec writes the destination itself
+	Common::Rect shown = frame.sourceRect;
+	transformRect(frame.matrix, shown);
+	return vertical <= 0x8000 || shown.height() == (frame.description->video.height + 1) / 2;
+}
+
+// The rows of the other field become the ones of the first, so that the transfer scales the rows of a field, each twice. The
+// original scales a picture of half the rows instead, which picks the same rows when the sizes are in an exact ratio and
+// a row off at some places when they are not.
+void repeatFieldRows(Graphics::Surface &picture, int top, int bottom, bool bottomFirst) {
+	const size_t rowBytes = (size_t)picture.w * picture.format.bytesPerPixel;
+	for (int y = MAX(top, 0) & ~1; y + 1 < MIN(bottom, (int)picture.h); y += 2) {
+		const int from = bottomFirst ? y + 1 : y;
+		const int to = bottomFirst ? y : y + 1;
+		memcpy(picture.getBasePtr(0, to), picture.getBasePtr(0, from), rowBytes);
+	}
 }
 
 } // End of anonymous namespace
@@ -314,12 +370,29 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 		wants.extendHeight = (uint16)((4 - (request.height & 3)) & 3);
 	}
 
+	// H.263 works on blocks of eight pixels and writes all of them, so its band is as high as the extended picture
+	if (rule == kRuleH263) {
+		wants.extendWidth = (uint16)((8 - (request.width & 7)) & 7);
+		wants.extendHeight = (uint16)((8 - (request.height & 7)) & 7);
+		wants.bandMin = (uint16)(request.height + wants.extendHeight);
+		wants.bandInc = wants.bandMin;
+	}
+
+	// JPEG has no pictures of indices: a grey one is made of red, green and blue like the others, for the displays
+	// that have them
 	const Graphics::PixelFormat raw = rawFormatOf(capabilities.wantedPixelSize);
-	if (raw.bytesPerPixel == 1) {
+	if (raw.bytesPerPixel == 1 && rule != kRuleJpeg) {
 		// the layout is the one of the data; grey data has the tag of its grey depth, which the run length codec of 3.0 does not ask for
 		const uint bits = descriptionDataDepth(request.depth);
 		const bool plain = _profile.fourcc == MKTAG('r', 'l', 'e', ' ') && _version < kVersion4_12 && bits < 8;
 		wants.pixelFormats.push_back(descriptionIsGrey(request.depth) && !plain ? (OSType)(0x20 + bits) : (OSType)(bits ? bits : 8));
+		return kNoErr;
+	}
+
+	// The later releases of H.263 write 32 bit pixels and nothing else, like Sorenson Video 3; 3.0 hands its pictures to the
+	// converter of component video, which is below
+	if (rule == kRuleH263 && _version >= kVersion4_12) {
+		wants.pixelFormats.push_back(tag32());
 		return kNoErr;
 	}
 
@@ -366,7 +439,7 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 
 	// Component video converts to the formats that it lists as direct ones, the 24 bit pictures of the display among them; the others get
 	// 15 bit words, which the ICM converts
-	if (rule == kRuleYuv2 || rule == kRuleSvq1 || rule == kRuleIndeo3) {
+	if (rule == kRuleYuv2 || rule == kRuleSvq1 || rule == kRuleIndeo3 || rule == kRuleH263) {
 		const OSType requested = frame.destinationFormat;
 		const bool known = requested == tag32() || requested == kPixel32ARGB || requested == kPixel32ABGR || requested == kPixel32RGBA ||
 			requested == kPixel24RGB || requested == kPixel24BGR || requested == kPixel16LE555 || requested == kPixel16LE565;
@@ -445,6 +518,11 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 	if (rule == kRuleJpeg)
 		request.bitmapType = frame.destination && frame.destination->format.bytesPerPixel == 2 ? kBitmapRgb555 : kBitmapArgb32;
 
+	// H.263 converts the frames that are drawn and only decodes the others; the bitmap type, which is none for a frame that
+	// no display gets, tells it which is which
+	if (rule == kRuleH263)
+		request.bitmapType = (frame.destination && !(frame.callerFlags & kFrameNoScreenUpdate)) ? (uint8)kBitmapArgb32 : 0;
+
 	// Indeo 4 converts with the tables of the pixel size of the display, which it is told with the bitmap type it knows
 	if (rule == kRuleIndeo4 && frame.destination) {
 		const Graphics::PixelFormat &format = frame.destination->format;
@@ -474,6 +552,11 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 		const ComponentResult plain = codecError(callDecompressBand(*_inner, shim->inner, request));
 		if (plain == kNoErr && rule == kRuleCinepak16)
 			followBlocks(shim->cinepak, frame);
+
+		bool bottomFirst = false;
+		if (plain == kNoErr && isMotionJpeg(_profile.fourcc) && frame.destination &&
+				showsFirstFieldOnly(frame, _version >= kVersion4_12 ? 1 : 0, bottomFirst))
+			repeatFieldRows(*frame.destination, frame.startLine, frame.stopLine, bottomFirst);
 
 		return plain;
 	}
@@ -581,13 +664,16 @@ const BuiltinCodec kBuiltinCodecs[] = {
 	{MKTAG('f', 'l', 'i', 'c'), createFlicCodec, MKTAG('a', 'p', 'p', 'l'), 0},
 	{MKTAG('y', 'u', 'v', '2'), createYuv2Codec, MKTAG('a', 'p', 'p', 'l'), 0},
 	{MKTAG('j', 'p', 'e', 'g'), createJpegCodec, MKTAG('a', 'p', 'p', 'l'), 0},
+	{MKTAG('m', 'j', 'p', 'a'), createMjpaCodec, MKTAG('a', 'p', 'p', 'l'), 0},
+	{MKTAG('m', 'j', 'p', 'b'), createMjpbCodec, MKTAG('a', 'p', 'p', 'l'), 0},
 	{MKTAG('S', 'V', 'Q', '3'), createSvq3Codec, MKTAG('S', 'M', 'I', ' '), kCapSvq3Codec},
 	{MKTAG('S', 'V', 'Q', '1'), createSvq1Codec, MKTAG('S', 'V', 'i', 's'), 0},
 	{MKTAG('I', 'V', '3', '2'), createIndeo3Codec, MKTAG('i', 'n', 't', 'l'), kCapIndeo3Codec},
 	{MKTAG('I', 'V', '3', '1'), createIndeo3Codec, MKTAG('i', 'n', 't', 'l'), kCapIndeo3Codec},
 	{MKTAG('i', 'v', '3', '2'), createIndeo3Codec, MKTAG('i', 'n', 't', 'l'), kCapIndeo3Codec},
 	{MKTAG('i', 'v', '3', '1'), createIndeo3Codec, MKTAG('i', 'n', 't', 'l'), kCapIndeo3Codec},
-	{MKTAG('I', 'V', '4', '1'), createIndeo4Codec, MKTAG('i', 'n', 't', 'l'), 0}
+	{MKTAG('I', 'V', '4', '1'), createIndeo4Codec, MKTAG('i', 'n', 't', 'l'), 0},
+	{MKTAG('h', '2', '6', '3'), createH263Codec, MKTAG('a', 'p', 'p', 'l'), 0}
 };
 
 } // End of anonymous namespace

@@ -26,6 +26,13 @@ MODULE_OBJS += \
 	quicktime/codecs/cinepak_qt.o \
 	quicktime/codecs/decompressor.o \
 	quicktime/codecs/flic_qt.o \
+	quicktime/codecs/h263_decoder.o \
+	quicktime/codecs/h263_idct.o \
+	quicktime/codecs/h263_macroblock.o \
+	quicktime/codecs/h263_output.o \
+	quicktime/codecs/h263_predict.o \
+	quicktime/codecs/h263_qt.o \
+	quicktime/codecs/h263_tables.o \
 	quicktime/codecs/indeo3_convert.o \
 	quicktime/codecs/indeo3_planar_qt.o \
 	quicktime/codecs/indeo3_planes.o \
@@ -33,6 +40,7 @@ MODULE_OBJS += \
 	quicktime/codecs/indeo3_tables.o \
 	quicktime/codecs/indeo4_qt.o \
 	quicktime/codecs/jpeg_qt.o \
+	quicktime/codecs/mjpeg_qt.o \
 	quicktime/codecs/msvc_qt.o \
 	quicktime/codecs/profiles.o \
 	quicktime/codecs/raw_qt.o \
