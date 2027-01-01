@@ -113,16 +113,18 @@ public:
 			if (!rig.video)
 				continue;
 
-			// sample 5 is wanted from the start: 1 to 4 are decoded on the way, the sample that is wanted is not followed by a turn
+			// sample 5 is wanted from the start: 1 to 4 are decoded on the way, the sample that is
+			// wanted is not followed by a turn; 1.1 gives none
+			const uint turns = v == 0 ? 0 : 4;
 			rig.at(160);
 			TS_ASSERT_EQUALS(QuickTimeLegacyVideoTest::describeCalls(rig.codec.calls), "1 2 3 4 5*");
-			TS_ASSERT_EQUALS(rig.host.turns.size(), 4u);
+			TS_ASSERT_EQUALS(rig.host.turns.size(), turns);
 			for (uint i = 0; i < rig.host.turns.size() && i < 4; i++)
 				TS_ASSERT_EQUALS(rig.host.turns[i], i + 1);
 
 			// the next sample is decoded alone: no turn
 			rig.at(200);
-			TS_ASSERT_EQUALS(rig.host.turns.size(), 4u);
+			TS_ASSERT_EQUALS(rig.host.turns.size(), turns);
 		}
 	}
 
@@ -137,7 +139,8 @@ public:
 		rig.at(40);
 		TS_ASSERT_EQUALS(rig.host.turns.size(), 1u);
 
-		// frame 5 is wanted while the key frame 6 is due at 333 ms: the clock is past it, so sample 3 is the last one of the call
+		// frame 5 is wanted while the key frame 6 is due at 333 ms: the clock is past it, so sample
+		// 3 is the last one of the call
 		rig.host.manualClock().set(400);
 		rig.at(160);
 		TS_ASSERT_EQUALS(QuickTimeLegacyVideoTest::describeCalls(rig.codec.calls), "1 2* 3");
@@ -181,7 +184,8 @@ public:
 			movie->setRate(0x10000);
 			runtime->task();
 
-			// no task runs while the clock moves: only the turn that the picture gives can fetch the sound for that time
+			// no task runs while the clock moves: only the turn that the picture gives can fetch
+			// the sound for that time
 			clock.advance(300);
 			const uint32 before = capture.size();
 			legacy->updateSound();

@@ -119,7 +119,8 @@ class QuickTimeLegacyRuntimeTestSuite : public CxxTest::TestSuite {
 		return Common::computeStreamMD5AsString(stream);
 	}
 
-	// Cinepak asks the system for the screen format when its decoder is made, which the AVI file of the corpus makes necessary
+	// Cinepak asks the system for the screen format when its decoder is made, which the AVI file of
+	// the corpus makes necessary
 	QuickTimeLegacyVideoTest::World *_world;
 
 public:
@@ -183,7 +184,7 @@ public:
 			Writer garbage;
 			garbage.zeros(200);
 			TS_ASSERT(runtime->openMovie(new CountedStream(garbage.data(), &deleted), DisposeAfterUse::YES) == nullptr);
-			TS_ASSERT_EQUALS(runtime->getMoviesError(), QuickTimeLegacy::kNoMovieInDataFork);
+			TS_ASSERT_EQUALS(runtime->getMoviesError(), r == 0 ? QuickTimeLegacy::kNoMovieInDataFork : QuickTimeLegacy::kInvalidMovie);
 			TS_ASSERT_EQUALS(deleted, 2);
 			TS_ASSERT_EQUALS(runtime->getMoviesStickyError(), QuickTimeLegacy::kInvalidMovie);
 
@@ -920,8 +921,8 @@ public:
 	}
 
 	// The frames that a movie shows, as the original engine lists them (the records of its video
-	// table that are not hidden), against the times that nextInterestingTime() walks through, and the
-	// frame step from each of them.
+	// table that are not hidden), against the times that nextInterestingTime() walks through, and
+	// the frame step from each of them.
 	void test_the_frames_of_the_corpus_are_the_ones_of_the_reference() {
 		const Common::String corpus = QuickTimeAtomsFiles::corpusFolder();
 		const Common::String refs = QuickTimeAtomsFiles::environmentValue("QUICKTIME_CORE_REFS");

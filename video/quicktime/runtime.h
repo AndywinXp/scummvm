@@ -97,7 +97,7 @@ struct Options {
 	DisplayModel display;
 	Clock *timeSource;           // 0: system clock
 	DataRefResolver *dataRefs;   // 0: none
-	bool dropLateFrames;         // false: ideal CPU, a decoded frame is never late (the default)
+	bool dropLateFrames;         // false: ideal CPU, the clock does not move during a task (the default); true: a task reads the live clock
 	uint16 taskBudgetMs;         // 0: the release's own value
 	ResourcePack *resources;     // graphics of the controller bar; 0: a plain bar
 	IniValues ini;

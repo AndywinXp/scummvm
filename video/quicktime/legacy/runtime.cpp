@@ -34,6 +34,7 @@
 #include "video/quicktime/legacy/avi_import.h"
 #include "video/quicktime/legacy/errors.h"
 #include "video/quicktime/legacy/movie.h"
+#include "video/quicktime/legacy/movie_file.h"
 #include "video/quicktime/legacy/sound.h"
 #include "video/quicktime/legacy/video.h"
 #include "video/quicktime/legacy/vr_movie.h"
@@ -149,20 +150,22 @@ QuickTime::Movie *LegacyRuntime::openMovie(Common::SeekableReadStream *stream, D
 	}
 
 	Common::SharedPtr<QuickTime::MovieInfo> info(new QuickTime::MovieInfo());
-	if (stream->size() < 8 || !QuickTime::parse(stream, version(), *info)) {
+	const bool structureAccepted = stream->size() >= 8 && movieFileIsAccepted(stream, version());
+	if (!structureAccepted || !QuickTime::parse(stream, version(), *info)) {
 		// not a QuickTime movie: a file of a format that the release imports is made into one
 		info.reset(new QuickTime::MovieInfo());
 		const QuickTime::ComponentResult error = importMovie(stream, *info);
 		if (error != QuickTime::kNoErr) {
-			setError(error);
+			setError(error == kNoMovieInDataFork ? movieFileError(stream, version(), structureAccepted) : error);
 			if (dispose == DisposeAfterUse::YES)
 				delete stream;
 			return nullptr;
 		}
 	}
 
-	// A movie of QuickTime VR is played by its player. The tracks of a panorama hold the tiles of its image, which the player
-	// decodes, so the panorama has no movie of its own to play; the frames of an object are played by the movie that is made below
+	// A movie of QuickTime VR is played by its player. The tracks of a panorama hold the tiles of
+	// its image, which the player decodes, so the panorama has no movie of its own to play; the
+	// frames of an object are played by the movie that is made below
 	const QuickTimeVr::PlayerKind vrKind = QuickTimeVr::choosePlayerKind(version(), *info);
 	if (vrKind == QuickTimeVr::kPlayerLegacyPanorama) {
 		VrLegacyMovie *panorama = VrLegacyMovie::openPanorama(*this, stream, dispose, info);
@@ -247,7 +250,8 @@ QuickTime::Movie *LegacyRuntime::openMovie(Common::SeekableReadStream *stream, D
 	movie->finishAssembly(info->currentTime);
 	_movies.push_back(movie);
 
-	// The player of an object, or of the navigation controller, lies over the movie that plays the frames
+	// The player of an object, or of the navigation controller, lies over the movie that plays the
+	// frames
 	if (vrKind == QuickTimeVr::kPlayerLegacyObject || vrKind == QuickTimeVr::kPlayerNavigation) {
 		VrLegacyMovie *object = VrLegacyMovie::openObject(*this, *movie, info, vrKind);
 		if (object) {

@@ -131,11 +131,17 @@ protected:
 	uint32 keyFrameOf(uint32 sampleId) const;
 	uint16 descriptionIdOf(uint32 sampleId) const;
 	bool followDescription(uint32 sampleId);
-	bool scalingChanged();
-	ComponentResult renderSample(uint32 sampleId);
+	bool scalingChanged(uint32 sampleId);
+	void updateSample1(uint32 sampleId);
+	void updateSample2(uint32 sampleId);
+	ComponentResult renderSample1(uint32 sampleId, bool &presented);
+	ComponentResult renderSample2(uint32 sampleId);
+	ComponentResult decodeFrameAt1(uint32 first, uint32 last);
+	bool sequenceSensitive() const;
 	ComponentResult setUpDecoder();
 	ComponentResult decodeSample(uint32 sampleId, bool present, bool &whole);
-	ComponentResult readSample(uint32 sampleId, Common::Array<byte> &data) const;
+	bool fillBuffer(Common::SeekableReadStream *stream, uint64 offset, uint32 size);
+	ComponentResult readSample(uint32 sampleId, uint32 &size);
 	ComponentResult decodeBands(const QuickTime::DecompressRequest &request);
 	void presentFrame(int top, int bottom);
 	void drawEmpty();
@@ -159,14 +165,16 @@ protected:
 	bool _scrub;
 	bool _scrubStarted;
 	bool _invalidated;                               // draw even if the sample did not change
+	bool _regionDirty;                               // an empty stretch was cleared and no sample has been shown since
+	int64 _dataOffset;                               // the offset in the file of the bytes in _sample, -1 for none
 	OutputPath _path;
 	uint16 _paletteSeed;                             // the seed of the palette the decoder was set up with
 	Common::Rect _box;                               // the box of the track in movie coordinates
-	Common::Rect _setUpBox;                          // the box the sample was last drawn for
+	Common::Rect _checkedBox;                        // the box at the last update that found nothing else to do
 	QuickTime::Matrix _matrix;                       // the matrix of the track header
 	QuickTime::Matrix _scale;                        // the scale the decompressor is asked for
 	Graphics::ManagedSurface _frame;                 // the decoded image, delta frames draw on it
-	Common::Array<byte> _sample;                     // the compressed sample being decoded
+	Common::Array<byte> _sample;                     // the bytes that were read last, the compressed sample being decoded
 	Common::ScopedPtr<QuickTime::FrameConverter> _converter;
 	QuickTime::DecompressRequest _request;           // what every call of the decompressor has in common
 };

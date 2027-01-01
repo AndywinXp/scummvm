@@ -212,6 +212,25 @@ public:
 		}
 	}
 
+	void test_the_alarm_reads_the_time_only_when_the_video_track_has_a_sample_in_progress() {
+		for (int r = 0; r < 3; r++) {
+			Rig rig(releases()[r]);
+			FakePlayer *video = videoAndSound(rig);
+			rig.movie().start();
+			video->atStartCalls = 0;
+
+			// no sample in progress: the time is not read, which would tell the video track that
+			// the movie is at its start
+			rig.movie().scheduleUpdate(0);
+			TS_ASSERT_EQUALS(video->atStartCalls, 0);
+
+			video->hasBoundary = true;
+			video->boundary = 20;
+			rig.movie().scheduleUpdate(0);
+			TS_ASSERT_EQUALS(video->atStartCalls, 1);
+		}
+	}
+
 	void test_the_alarm_never_asks_for_more_than_500_ms_and_an_earlier_alarm_stays() {
 		Rig rig(QuickTime::kVersion2_12);
 		videoAndSound(rig);

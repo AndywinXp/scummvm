@@ -150,14 +150,10 @@ void LegacyScheduler::setRate(LegacyMovie *movie, Fixed rate) {
 			movie->preroll(movie->getCurrentTime(), rate);
 	}
 
-	// The sound sees the old state of the movie; the video only learns that the rate was set
+	// The sound sees the old state of the movie
 	PlayerList sounds = movie->playersOfKind(kPlayerSound);
 	for (uint i = 0; i < sounds.size(); i++)
 		sounds[i]->setRate(rate);
-
-	PlayerList videos = movie->playersOfKind(kPlayerVideo);
-	for (uint i = 0; i < videos.size(); i++)
-		videos[i]->setRate(rate);
 
 	const TimeValue current = movie->getCurrentTime();
 	if (_runtime.version() < QuickTime::kVersion2_01 || rate != 0) {
@@ -182,6 +178,12 @@ void LegacyScheduler::setRate(LegacyMovie *movie, Fixed rate) {
 	PlayerList music = movie->playersOfKind(kPlayerMusic);
 	for (uint i = 0; i < music.size(); i++)
 		music[i]->setRate(rate);
+
+	// The video track learns of the rate where the original stores the tolerance of its sample
+	// search: after the rate and its factors
+	PlayerList videos = movie->playersOfKind(kPlayerVideo);
+	for (uint i = 0; i < videos.size(); i++)
+		videos[i]->setRate(rate);
 
 	movie->scheduleUpdate(0xFFFFFFFFu);
 }

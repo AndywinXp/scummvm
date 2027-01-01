@@ -107,7 +107,7 @@ public:
 		return _output.surface().rawSurface();
 	}
 
-	Version version() const override { return _runtime.version(); }
+	QuickTime::Version version() const override { return _runtime.version(); }
 	const Options &options() const override { return _options; }
 	const FixMath &math() const override { return _runtime.math(); }
 	QuickTime::ComponentManager &components() override { return _runtime.components(); }

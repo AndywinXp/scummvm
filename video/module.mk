@@ -101,6 +101,7 @@ MODULE_OBJS += \
 	quicktime/legacy/geometry.o \
 	quicktime/legacy/media.o \
 	quicktime/legacy/movie.o \
+	quicktime/legacy/movie_file.o \
 	quicktime/legacy/output.o \
 	quicktime/legacy/runtime.o \
 	quicktime/legacy/scheduler.o \

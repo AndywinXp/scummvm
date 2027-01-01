@@ -135,7 +135,8 @@ class MediaHost {
 public:
 	virtual ~MediaHost() {}
 
-	virtual Version version() const = 0;
+	/** The release that the movie plays as. */
+	virtual QuickTime::Version version() const = 0;
 	virtual const Options &options() const = 0;
 	virtual const FixMath &math() const = 0;
 

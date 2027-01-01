@@ -101,7 +101,7 @@ public:
 	Host(QuickTime::Version version, uint depth, QuickTime::DisplayModel::PaletteMode paletteMode = QuickTime::DisplayModel::kPaletteSystem) :
 			_version(version), _math(_version), _manager(_version),
 			_options(makeOptions(depth, paletteMode, &_clock)), _output(_options.display), _timeBase(_math), _stream(nullptr),
-			_follow(false) {
+			_follow(false), _hasTaskClock(false), _taskClock(0) {
 		_state.timeScale = 600;
 	}
 
@@ -114,7 +114,7 @@ public:
 	QuickTime::Clock &timeSource() override { return _clock; }
 	QuickTimeLegacy::PlayState playState() const override {
 		QuickTimeLegacy::PlayState state = _state;
-		state.now = _clock.now();
+		state.now = _hasTaskClock ? _taskClock : _clock.now();
 		if (_follow) {
 			state.movieTime = _timeBase.timeAt(state.now);
 			state.rate = _timeBase.rate();
@@ -147,6 +147,14 @@ public:
 	 */
 	void followClock(bool follow) { _follow = follow; }
 
+	/**
+	 * The clock of the task, which is not the live clock when the host is slow.
+	 */
+	void setTaskClock(uint32 now) {
+		_hasTaskClock = true;
+		_taskClock = now;
+	}
+
 	QuickTime::Options &mutableOptions() { return _options; }
 	QuickTimeLegacy::MovieTimeBase &mutableTimeBase() { return _timeBase; }
 	ManualClock &manualClock() { return _clock; }
@@ -173,6 +181,8 @@ private:
 	QuickTimeLegacy::PlayState _state;
 	Common::SeekableReadStream *_stream;
 	bool _follow;
+	bool _hasTaskClock;
+	uint32 _taskClock;
 };
 
 /**
@@ -204,7 +214,8 @@ public:
 		uint16 height;
 	};
 
-	FakeCodec() : answer(QuickTime::kOutputRaw), bandMinimum(0), bandIncrement(0), wantedPixelSize(8), opened(0), closed(0), _width(0), _height(0) {}
+	FakeCodec() : answer(QuickTime::kOutputRaw), bandMinimum(0), bandIncrement(0), wantedPixelSize(8), formatFlags(0), opened(0), closed(0),
+			_width(0), _height(0) {}
 
 	QuickTime::ComponentResult open(QuickTime::ComponentInstance *instance) override {
 		opened++;
@@ -218,6 +229,7 @@ public:
 
 	QuickTime::ComponentResult getCodecInfo(QuickTime::CodecInfo &info) override {
 		info.decompressionSpeed = 100;
+		info.formatFlags = formatFlags;
 		return QuickTime::kNoErr;
 	}
 
@@ -299,6 +311,7 @@ public:
 	uint16 bandMinimum;
 	uint16 bandIncrement;
 	uint16 wantedPixelSize;
+	uint32 formatFlags;
 	int opened;
 	int closed;
 	Common::Array<Call> calls;

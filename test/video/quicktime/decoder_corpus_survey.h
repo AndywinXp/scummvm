@@ -22,9 +22,10 @@
 #ifndef TEST_VIDEO_QUICKTIME_DECODER_CORPUS_SURVEY_H
 #define TEST_VIDEO_QUICKTIME_DECODER_CORPUS_SURVEY_H
 
-// The movies of the corpus played through the decoder of each release, and what is compared: what the decoder says about the movie, the
-// pictures it decodes, the pictures after a seek, the pictures of a movie that plays on a clock, and the sound. A difference that is
-// understood does not fail the test; the table below says what it is.
+// The movies of the corpus played through the decoder of each release, and what is compared: what
+// the decoder says about the movie, the pictures it decodes, the pictures after a seek, the
+// pictures of a movie that plays on a clock, and the sound. A difference that is understood does
+// not fail the test; the table below says what it is.
 
 #include "test/video/quicktime/decoder_corpus_support.h"
 #include "video/quicktime/decoder.h"
@@ -71,6 +72,9 @@ static const char *const kCauseKeyFrameOnScreen =
 	"the codec draws a key frame onto what is on screen, as the original does (see the test of the backward seeks)";
 static const char *const kCauseShortSample =
 	"a sample shorter than its picture leaves the rest of the picture as the frame before it left it";
+static const char *const kCauseDamagedSample =
+	"a damaged sample leaves the rows that it does not reach as the picture before left them, in the original too (its pictures of a jump and of a "
+	"straight run differ): a frame after a seek is drawn over another picture than in the first run";
 static const char *const kCauseNoDuration =
 	"the samples have no duration, so all the frames start at the same time";
 static const char *const kCause64Bit =
@@ -95,13 +99,12 @@ static const char *const kCauseBlocksKept =
 static const Known kKnown[] = {
 	// The movies that one engine opens and the other refuses
 	{"composition/matrix_*", kLegacyReleases, kCheckOpen, kCauseEmptyBox},
-	{"robustness/child_larger_than_parent.mov", kAllReleases, kCheckOpen, kCauseDamagedKept},
-	{"robustness/moov_size_overflow.mov", kAllReleases, kCheckOpen, kCauseDamagedKept},
-	{"robustness/truncated_inside_moov.mov", kAllReleases, kCheckOpen, kCauseDamagedKept},
-	{"robustness/truncated_moov_first_60pct.mov", kAllReleases, kCheckOpen, kCauseDamagedKept},
+	{"robustness/child_larger_than_parent.mov", kModernReleases, kCheckOpen, kCauseDamagedKept},
+	{"robustness/moov_size_overflow.mov", kModernReleases, kCheckOpen, kCauseDamagedKept},
+	{"robustness/truncated_inside_moov.mov", kModernReleases, kCheckOpen, kCauseDamagedKept},
 	{"robustness/stsz_count_too_large.mov", kModernReleases, kCheckOpen, kCauseDamagedKept},
 	{"structure/co64_offsets.mov", kLegacyReleases | kRelease30, kCheckOpen, kCause64Bit},
-	{"structure/layout_mdat64.mov", kLegacyReleases | kRelease30, kCheckOpen, kCause64Bit},
+	{"structure/layout_mdat64.mov", kRelease30, kCheckOpen, kCause64Bit},
 	{"structure/layout_cmov_zlib.mov", kLegacyReleases, kCheckOpen, "the original does not read a compressed movie atom, this library does"},
 	{"handlers/hint_track_rtp.mov", kModernReleases, kCheckOpen, kCauseNoHintHandler},
 	{"structure/ext_dataref_alias.mov", kLaterReleases, kCheckOpen, kCauseAliasUnresolved},
@@ -111,7 +114,8 @@ static const Known kKnown[] = {
 	{"robustness/stsz_count_mismatch.mov", kModernReleases, kCheckInfo, kCauseShortSizes},
 	{"robustness/stsz_count_mismatch.mov", kModernReleases, kCheckFrames, kCauseShortSizes},
 
-	// The pictures: where the picture changes without a sample that starts, the list of frames has no frame
+	// The pictures: where the picture changes without a sample that starts, the list of frames has
+	// no frame
 	{"structure/edit_empty_start.mov", kAllReleases, kCheckPicture, kCauseFirstPictureLate},
 	{"structure/edit_empty_middle.mov", kAllReleases, kCheckPicture, kCauseGoesBlank},
 	{"structure/alternate_group_audio_langs.mov", kLegacyReleases, kCheckPicture, kCauseTrackEnds},
@@ -121,6 +125,7 @@ static const Known kKnown[] = {
 	// Seeking and playing: what a frame shows depends on what was decoded before it
 	{"robustness/short_raw_samples.mov", kAllReleases, kCheckSeek, kCauseShortSample},
 	{"robustness/short_raw_samples.mov", kAllReleases, kCheckPlay, kCauseShortSample},
+	{"robustness/corrupt_rle_data.mov", kModernReleases, kCheckSeek, kCauseDamagedSample},
 	{"video_codecs/rpza_*", kRelease212, kCheckSeek, kCauseKeyFrameOnScreen},
 	{"video_codecs/rpza_*", kRelease212, kCheckPlay, kCauseKeyFrameOnScreen},
 	{"real_content/real_rpza_ima4_22k.mov", kRelease212, kCheckSeek, kCauseKeyFrameOnScreen},

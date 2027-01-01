@@ -92,9 +92,9 @@ public:
 
 	void test_start_sets_the_rate_and_then_the_movie_active() {
 		const PerRelease expected = {
-			"sound.setRate(65536), video.setRate(65536), video.restart(0), sound.restart(0), sound.setActive(1)",
-			"sound.setRate(65536), video.setRate(65536), video.restart(0), sound.restart(0), sound.update(), sound.setActive(1)",
-			"sound.setRate(65536), video.setRate(65536), video.restart(0), sound.restart(0), sound.update(), sound.setActive(1)"
+			"sound.setRate(65536), video.restart(0), sound.restart(0), video.setRate(65536), sound.setActive(1)",
+			"sound.setRate(65536), video.restart(0), sound.restart(0), sound.update(), video.setRate(65536), sound.setActive(1)",
+			"sound.setRate(65536), video.restart(0), sound.restart(0), sound.update(), video.setRate(65536), sound.setActive(1)"
 		};
 
 		for (int r = 0; r < 3; r++) {
@@ -124,11 +124,12 @@ public:
 			rig.movie().stop();
 
 			// 1.1 restarts the clocks for rate 0 too; the later releases only freeze the movie time
-			Common::String expected = "sound.setActive(0), sound.setRate(0), video.setRate(0)";
+			Common::String expected = "sound.setActive(0), sound.setRate(0)";
 			if (releases()[r] == QuickTime::kVersion1_1)
 				expected += Common::String::format(", video.restart(%d), sound.restart(%d)", now, now);
 			else
 				expected += ", sound.update()";
+			expected += ", video.setRate(0)";
 			TS_ASSERT_EQUALS(rig.log.text(), expected);
 			TS_ASSERT_EQUALS(rig.movie().rate(), 0);
 			TS_ASSERT(!rig.movie().isActive());
@@ -154,9 +155,9 @@ public:
 
 	void test_a_rate_change_after_a_seek_prerolls_the_sound_first_in_the_2_releases() {
 		const PerRelease expected = {
-			"sound.setRate(131072), video.setRate(131072), video.restart(100), sound.restart(100)",
-			"sound.preroll(100, 131072), sound.setRate(131072), video.setRate(131072), video.restart(100), sound.restart(100), sound.update()",
-			"sound.preroll(100, 131072), sound.setRate(131072), video.setRate(131072), video.restart(100), sound.restart(100), sound.update()"
+			"sound.setRate(131072), video.restart(100), sound.restart(100), video.setRate(131072)",
+			"sound.preroll(100, 131072), sound.setRate(131072), video.restart(100), sound.restart(100), sound.update(), video.setRate(131072)",
+			"sound.preroll(100, 131072), sound.setRate(131072), video.restart(100), sound.restart(100), sound.update(), video.setRate(131072)"
 		};
 
 		for (int r = 0; r < 3; r++) {

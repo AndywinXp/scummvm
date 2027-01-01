@@ -43,6 +43,7 @@ const Fixed kMatrixCorner = 0x40000000; // 2.30
 const uint32 kMaxFrameBytes = 128u << 20;
 const uint32 kMinBandBuffer = 0x20000;
 const uint kMaxFrameSide = 32000;
+const uint32 kFormatSequenceSensitive = 0x2000; // the frames of the codec depend on the frame before
 
 // What the display tells the decompressors it wants, as the original learned it from its driver
 uint8 bitmapTypeOf(const QuickTime::DisplayModel &display, Version version) {
@@ -94,7 +95,7 @@ bool sameBox(const Common::Rect &a, const Common::Rect &b) {
 VideoMedia::VideoMedia(MediaHost &host, const QuickTime::MovieInfo &movie, const QuickTime::TrackInfo &track) : _host(host), _movie(movie),
 		_track(track), _version(host.version()), _description(nullptr), _descriptionId(0), _scalingType(0), _current(0),
 		_lastRendered(0), _lastDecoded(0), _failedKey(0), _searchSlack(0), _valid(false), _scrub(false), _scrubStarted(false),
-		_invalidated(false), _path(kPathNone), _paletteSeed(0), _matrix(track.matrix) {
+		_invalidated(false), _regionDirty(false), _dataOffset(-1), _path(kPathNone), _paletteSeed(0), _matrix(track.matrix) {
 	memset(&_scale, 0, sizeof(_scale));
 
 	if (!_schedule.build(movie, track, host.version()))
@@ -262,8 +263,8 @@ bool VideoMedia::followDescription(uint32 sampleId) {
 	return true;
 }
 
-bool VideoMedia::scalingChanged() {
-	if (!_description)
+bool VideoMedia::scalingChanged(uint32 sampleId) {
+	if (descriptionIdOf(sampleId) == 0 || !_description)
 		return false;
 
 	const int width = _description->width();
@@ -283,6 +284,10 @@ bool VideoMedia::scalingChanged() {
 
 	_scalingType = type;
 	return true;
+}
+
+bool VideoMedia::sequenceSensitive() const {
+	return _description && (_description->choice().info.formatFlags & kFormatSequenceSensitive) != 0;
 }
 
 void VideoMedia::update() {
@@ -330,6 +335,13 @@ void VideoMedia::update() {
 	if (time >= state.activeEnd && state.duration > state.activeEnd)
 		return;
 
+	if (_host.version() == QuickTime::kVersion1_1)
+		updateSample1(sampleId);
+	else
+		updateSample2(sampleId);
+}
+
+void VideoMedia::updateSample2(uint32 sampleId) {
 	if (followDescription(sampleId))
 		_path = kPathNone;
 
@@ -337,44 +349,79 @@ void VideoMedia::update() {
 	if (_paletteSeed != seed) {
 		_converter->displayPaletteChanged();
 		_path = kPathNone;
-	} else if (scalingChanged()) {
+	} else if (scalingChanged(sampleId)) {
 		_path = kPathNone;
-	} else if (_version >= QuickTime::kVersion2_12 && !sameBox(_box, _setUpBox)) {
+	} else if (_host.version() >= QuickTime::kVersion2_12 && !sameBox(_box, _checkedBox)) {
+		// the box of the track moved: the sample is drawn again
 		_lastRendered = 0;
-		_setUpBox = _box;
+		_checkedBox = _box;
 	}
 
 	if (_invalidated)
 		_lastRendered = 0;
 
-	const ComponentResult result = renderSample(sampleId);
+	const ComponentResult result = renderSample2(sampleId);
 	if (result != QuickTime::kNoErr) {
 		_failedKey = keyFrameOf(sampleId);
 		_path = kPathNone;
-		if (_version < QuickTime::kVersion2_01) {
-			_lastRendered = 0;
-			_lastDecoded = 0;
-			_invalidated = false;
-			_paletteSeed = seed;
-		}
-
 		_host.setError(result);
 	}
 }
 
-ComponentResult VideoMedia::renderSample(uint32 sampleId) {
+void VideoMedia::updateSample1(uint32 sampleId) {
+	const bool paletteChanged = _paletteSeed != _host.output().paletteSeed();
+	if (paletteChanged)
+		_converter->displayPaletteChanged();
+
+	if (followDescription(sampleId)) {
+		_path = kPathNone;
+	} else if (paletteChanged || scalingChanged(sampleId)) {
+		_path = kPathNone;
+		_lastDecoded = 0;
+		_lastRendered = 0;
+	} else if (_invalidated) {
+		_lastRendered = 0;
+	} else if (_lastRendered == sampleId) {
+		return;
+	}
+
+	bool presented = false;
+	const ComponentResult result = renderSample1(sampleId, presented);
+	if (result != QuickTime::kNoErr) {
+		_failedKey = keyFrameOf(sampleId);
+		_lastRendered = 0;
+		_lastDecoded = 0;
+		_path = kPathNone;
+		_host.setError(result);
+	}
+
+	// a codec whose frames depend on the one before it does not go on from an image that was
+	// only drawn in bands
+	if (presented && _lastDecoded != _lastRendered)
+		_lastDecoded = 0;
+
+	_invalidated = false;
+	_paletteSeed = _host.output().paletteSeed();
+}
+
+ComponentResult VideoMedia::renderSample2(uint32 sampleId) {
 	const FrameSchedule::Record &record = _schedule.record(sampleId - 1);
 
 	if (record.flags & FrameSchedule::kLast)
 		return QuickTime::kNoErr;
 
 	if (descriptionIdOf(sampleId) == 0) {
-		const bool drawn = _lastRendered == sampleId && !_invalidated;
 		_lastDecoded = 0;
 		_lastRendered = sampleId;
-		if (!drawn)
-			drawEmpty();
 
+		// an empty stretch is cleared once, unless the movie ends in it
+		if (_regionDirty && !_invalidated)
+			return QuickTime::kNoErr;
+
+		if (!_schedule.isLast(sampleId))
+			_regionDirty = true;
+
+		drawEmpty();
 		_invalidated = false;
 		_paletteSeed = _host.output().paletteSeed();
 		return QuickTime::kNoErr;
@@ -386,13 +433,19 @@ ComponentResult VideoMedia::renderSample(uint32 sampleId) {
 	if (_path == kPathNone) {
 		_lastDecoded = 0;
 		_lastRendered = 0;
-		scalingChanged();
+		scalingChanged(sampleId);
 		const ComponentResult result = setUpDecoder();
 		if (result != QuickTime::kNoErr)
 			return result;
 
 		_paletteSeed = _host.output().paletteSeed();
-		_setUpBox = _box;
+	}
+
+	// the first sample after an empty stretch is made from its key frame
+	if (_regionDirty) {
+		_regionDirty = false;
+		_lastRendered = 0;
+		_lastDecoded = 0;
 	}
 
 	if (_lastRendered == sampleId && !_invalidated)
@@ -446,14 +499,104 @@ ComponentResult VideoMedia::renderSample(uint32 sampleId) {
 		// a long catch-up must not starve the output
 		_host.updateSound();
 
-		// a host that drops late frames gives up the catching up when the next key frame is due
-		if (_host.options().dropLateFrames && state.rate > 0) {
+		// the catching up is given up when the next key frame is due, by the clock of the task
+		// unless the host reads the live one
+		if (state.rate > 0) {
 			if (deadline == 0)
 				deadline = _host.timeBase().clockOf(_schedule.startTime(_schedule.nextKey(sampleId - 1, 0)));
 
-			if (_host.timeSource().millis() >= deadline)
+			if ((_host.options().dropLateFrames ? _host.timeSource().millis() : state.now) >= deadline)
 				break;
 		}
+	}
+
+	return QuickTime::kNoErr;
+}
+
+ComponentResult VideoMedia::renderSample1(uint32 sampleId, bool &presented) {
+	presented = false;
+	const FrameSchedule::Record &record = _schedule.record(sampleId - 1);
+
+	if (record.flags & FrameSchedule::kLast)
+		return QuickTime::kNoErr;
+
+	if (descriptionIdOf(sampleId) == 0) {
+		_lastRendered = sampleId;
+		if (_regionDirty)
+			return QuickTime::kNoErr;
+
+		// the box is cleared again and again where the empty record is hidden, once otherwise
+		if (!(record.flags & FrameSchedule::kHidden))
+			_regionDirty = true;
+
+		drawEmpty();
+		return QuickTime::kNoErr;
+	}
+
+	if (!_description)
+		return kBadSampleDescription;
+
+	if (_path == kPathNone) {
+		_lastDecoded = 0;
+		_lastRendered = 0;
+		scalingChanged(sampleId);
+		const ComponentResult result = setUpDecoder();
+		if (result != QuickTime::kNoErr)
+			return result;
+	}
+
+	if (_regionDirty) {
+		_regionDirty = false;
+		_lastRendered = 0;
+	}
+
+	if (_lastRendered == sampleId && !_invalidated) {
+		presented = sequenceSensitive();
+		return QuickTime::kNoErr;
+	}
+
+	if (_lastDecoded == sampleId) {
+		presentFrame(0, _description->height());
+		_lastRendered = sampleId;
+		presented = sequenceSensitive();
+		return QuickTime::kNoErr;
+	}
+
+	// the decoding starts at the key frame, but not before the sample that was decoded last
+	const uint32 keyFrame = _schedule.previousKey(sampleId - 1, _lastDecoded ? _lastDecoded - 1 : 0) + 1;
+	const uint32 first = _lastDecoded == keyFrame ? keyFrame + 1 : keyFrame;
+	const ComponentResult result = decodeFrameAt1(first, sampleId);
+	presented = sequenceSensitive();
+	return result;
+}
+
+ComponentResult VideoMedia::decodeFrameAt1(uint32 first, uint32 last) {
+	if (first == 0 || last > _schedule.count() || last < first)
+		return kInternalQuickTimeError;
+
+	// the samples before the last one are decoded and not shown
+	for (uint32 sample = first; sample < last; sample++) {
+		if (_schedule.record(sample - 1).sample == FrameSchedule::kNoSample)
+			continue;
+
+		bool whole = true;
+		const ComponentResult result = decodeSample(sample, false, whole);
+		if (result != QuickTime::kNoErr)
+			return result;
+
+		_lastDecoded = sample;
+	}
+
+	if (_schedule.record(last - 1).sample != FrameSchedule::kNoSample) {
+		bool whole = true;
+		const ComponentResult result = decodeSample(last, true, whole);
+		if (result != QuickTime::kNoErr)
+			return result;
+
+		if (whole)
+			_lastDecoded = last;
+
+		_lastRendered = last;
 	}
 
 	return QuickTime::kNoErr;
@@ -539,28 +682,61 @@ ComponentResult VideoMedia::setUpDecoder() {
 	return QuickTime::kNoErr;
 }
 
-ComponentResult VideoMedia::readSample(uint32 sampleId, Common::Array<byte> &data) const {
+// A read that starts inside the data is answered whole, what lies past the end reads as zeros; one
+// that starts after the end fails.
+bool VideoMedia::fillBuffer(Common::SeekableReadStream *stream, uint64 offset, uint32 size) {
+	const int64 total = stream->size();
+	uint32 available = size;
+	if (total >= 0) {
+		if (offset > (uint64)total)
+			return false;
+
+		available = (uint32)MIN<uint64>(size, (uint64)total - offset);
+	}
+
+	if (!stream->seek(offset) || stream->read(_sample.data(), available) != available)
+		return false;
+
+	memset(_sample.data() + available, 0, size - available);
+	return true;
+}
+
+ComponentResult VideoMedia::readSample(uint32 sampleId, uint32 &size) {
 	QuickTime::SampleLocation location;
 	const uint32 sample = _schedule.record(sampleId - 1).sample;
 	Common::SeekableReadStream *stream = _host.dataStream();
-	if (!_track.media.samples.sampleLocation(sample, location) || !stream)
+	if (!_track.media.samples.sampleLocation(sample, location) || !stream) {
+		_dataOffset = -1;
 		return kEndOfDataReached;
+	}
 
-	// a sample that ends past the data is not read
-	const int64 total = stream->size();
-	if (total >= 0 && location.offset + location.size > (uint64)total)
+	size = location.size;
+	if (_sample.size() < size)
+		_sample.resize(size);
+
+	// the buffer holds the bytes of this offset already, which is what a sample that follows a
+	// sample of no bytes finds
+	if (_dataOffset == (int64)location.offset)
+		return QuickTime::kNoErr;
+
+	if (size != 0 && !fillBuffer(stream, location.offset, size)) {
+		_dataOffset = -1;
+
+		// the data handler of 2.01 and 2.12 reports a read that failed as an error of its own
+		if (_host.version() >= QuickTime::kVersion2_01)
+			_host.setError(kInternalQuickTimeError);
+
 		return kEndOfDataReached;
+	}
 
-	data.resize(location.size);
-	if (!stream->seek(location.offset) || stream->read(data.data(), location.size) != location.size)
-		return kEndOfDataReached;
-
+	_dataOffset = (int64)location.offset;
 	return QuickTime::kNoErr;
 }
 
 ComponentResult VideoMedia::decodeSample(uint32 sampleId, bool present, bool &whole) {
 	whole = true;
-	const ComponentResult read = readSample(sampleId, _sample);
+	uint32 size = 0;
+	const ComponentResult read = readSample(sampleId, size);
 	if (read != QuickTime::kNoErr)
 		return read;
 
@@ -572,7 +748,7 @@ ComponentResult VideoMedia::decodeSample(uint32 sampleId, bool present, bool &wh
 	static const byte kNothing = 0;
 	DecompressRequest request = _request;
 	request.compressed = _sample.empty() ? &kNothing : _sample.data();
-	request.compressedSize = _sample.size();
+	request.compressedSize = size;
 	request.frameNumber = (int32)record.sample + 1;
 	request.startRow = 0;
 	request.stopRow = height;
@@ -623,7 +799,6 @@ ComponentResult VideoMedia::decodeBands(const DecompressRequest &request) {
 	}
 
 	DecompressRequest band = request;
-	const bool inPlace = _scalingType == 1;
 	uint32 top = 0;
 	while (top < height) {
 		const uint32 bottom = MIN<uint32>(top + bandRows, height);
@@ -634,16 +809,11 @@ ComponentResult VideoMedia::decodeBands(const DecompressRequest &request) {
 		if (result != QuickTime::kNoErr)
 			return result;
 
-		// a band that is not scaled is shown as soon as it is decoded, the others when the image is
-		// complete
-		if (inPlace)
-			presentFrame((int)top, (int)bottom);
-
+		// each band is shown as soon as it is decoded, stretched on its own when the box is not the
+		// image
+		presentFrame((int)top, (int)bottom);
 		top = bottom;
 	}
-
-	if (!inPlace)
-		presentFrame(0, (int)height);
 
 	return QuickTime::kNoErr;
 }
@@ -683,7 +853,12 @@ void VideoMedia::presentFrame(int top, int bottom) {
 			Graphics::Surface view = target->getSubArea(area);
 			_converter->convert(image, info, view, top, bottom);
 		} else {
-			_converter->convertScaled(image, Common::Rect(width, height), info, *target, area);
+			// the rows of the box that a band of the image takes are rounded on their own, so the
+			// stretch of a band differs from that of the whole image; a whole image is the one band
+			const uint32 scale = ((uint32)area.height() << 16) / height;
+			const Common::Rect part(area.left, area.top + (int)((scale * (uint32)top + 0x8000) >> 16), area.right,
+				area.top + (int)((scale * (uint32)bottom + 0x8000) >> 16));
+			_converter->convertScaled(image, Common::Rect(0, top, width, bottom), info, *target, part);
 		}
 
 		// A display whose palette follows the movie takes the colour table of the track

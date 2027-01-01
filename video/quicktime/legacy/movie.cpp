@@ -385,11 +385,13 @@ void LegacyMovie::scheduleUpdate(uint32 wantedClock) {
 	const uint32 wanted = MovieTimeBase::wantedClock(wantedClock, clockNow());
 	uint32 alarm = wanted;
 
-	if (_time.rate() != 0 && _time.hasSegmentAhead(getCurrentTime())) {
+	if (_time.rate() != 0) {
 		PlayerList videos = playersOfKind(kPlayerVideo);
 		TimeValue boundary = 0;
 
-		if (!videos.empty() && videos[0]->nextBoundary(boundary, _time.rate() > 0))
+		// The time is read only when a sample is in progress: reading it at the start of the
+		// segment makes the video track forget a key frame that failed
+		if (!videos.empty() && videos[0]->nextBoundary(boundary, _time.rate() > 0) && _time.hasSegmentAhead(getCurrentTime()))
 			alarm = _time.alarmAt(boundary, wanted);
 	}
 

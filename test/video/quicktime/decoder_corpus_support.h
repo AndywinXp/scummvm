@@ -277,14 +277,17 @@ private:
 /**
  * Where a movie of the corpus keeps data that is not in its own file: the references of the type
  * 'url ' name a file of the folder of the structure movies, as the original finds it. The aliases
- * of the corpus name a file of another disk, which the original does not find either.
+ * of the corpus name a file of another disk, which the original does not find either. QuickTime
+ * 1.1, 2.01 and 2.12 never open another file: they leave out the track whose data lies in one, so
+ * for those releases the resolver finds nothing and the movie is compared with what the original
+ * makes of it.
  */
 class FolderResolver : public QuickTime::DataRefResolver {
 public:
-	explicit FolderResolver(const Common::String &folder) : _folder(folder) {}
+	FolderResolver(const Common::String &folder, bool opensFiles) : _folder(folder), _opensFiles(opensFiles) {}
 
 	Common::SeekableReadStream *open(const QuickTime::DataRef &ref) override {
-		if (ref.type != MKTAG('u', 'r', 'l', ' '))
+		if (!_opensFiles || ref.type != MKTAG('u', 'r', 'l', ' '))
 			return nullptr;
 
 		uint start = 0;
@@ -299,6 +302,7 @@ public:
 
 private:
 	Common::String _folder;
+	bool _opensFiles;
 };
 
 /**
@@ -307,7 +311,8 @@ private:
  */
 class RuntimeOwner {
 public:
-	RuntimeOwner(System *os, uint release, uint displayDepth = 32) : _clock(os), _resolver(QuickTimeAtomsFiles::corpusFolder()), _runtime(nullptr) {
+	RuntimeOwner(System *os, uint release, uint displayDepth = 32)
+		: _clock(os), _resolver(QuickTimeAtomsFiles::corpusFolder(), !isLegacyRelease(release)), _runtime(nullptr) {
 		QuickTime::Options options;
 		options.timeSource = &_clock;
 		options.dataRefs = &_resolver;

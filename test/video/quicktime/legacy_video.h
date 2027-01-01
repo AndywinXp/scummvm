@@ -217,11 +217,37 @@ public:
 		rig.host.output().clearDamage();
 		rig.at(0);
 		TS_ASSERT(rig.host.output().needsRender());
+		// the second update of 2.12 draws the sample once more
+		rig.at(0);
 		rig.host.output().clearDamage();
 		rig.at(10);
 		TS_ASSERT(!rig.host.output().needsRender());
 		rig.at(40);
 		TS_ASSERT(rig.host.output().needsRender());
+	}
+
+	void test_the_second_update_of_2_12_draws_the_sample_again_without_decoding_it() {
+		for (uint v = 0; v < 3; v++) {
+			Rig rig(releases()[v], 32, deltaMovie());
+			rig.at(80);
+			const uint calls = rig.codec.calls.size();
+			rig.host.output().clearDamage();
+			rig.host.output().surface().fillRect(Common::Rect(16, 12), 0x00123456);
+			rig.at(90);
+			TS_ASSERT_EQUALS(rig.codec.calls.size(), calls);
+			if (releases()[v] == QuickTime::kVersion2_12) {
+				TS_ASSERT(rig.host.output().needsRender());
+				TS_ASSERT_EQUALS(rig.pixel(3, 3), colorOf(kLightMagenta));
+			} else {
+				TS_ASSERT(!rig.host.output().needsRender());
+				TS_ASSERT_EQUALS(rig.pixel(3, 3), 0x123456u);
+			}
+
+			// only the second one
+			rig.host.output().clearDamage();
+			rig.at(100);
+			TS_ASSERT(!rig.host.output().needsRender());
+		}
 	}
 
 	void test_the_decoding_starts_at_the_key_frame_after_a_seek() {
@@ -466,24 +492,83 @@ public:
 		}
 	}
 
-	void test_the_end_of_the_data_is_an_error() {
+	// the movie of one sample whose data starts at offset 8 of the file, in a stream that holds
+	// only the first bytes of it
+	void sampleInShortStream(QuickTime::Version version, uint32 streamSize, Common::Array<int32> &reported, uint32 &pixel) {
 		MovieBuilder builder;
 		builder.addDescription("tst1", 8);
 		builder.addSample('K', kBlue);
 		MovieBuilder::Bytes bytes = builder.build();
-		// the file ends inside the data of the only sample
-		LoadedMovie movie(bytes);
-		Host host(QuickTime::kVersion2_12, 32);
+		LoadedMovie movie(bytes, version);
+		Host host(version, 32);
 		FakeCodec codec;
 		host.components().registerComponent(toyCodec(), QuickTime::ComponentInfo(), &codec);
 		host.setBox(Common::Rect(16, 12));
-		Common::MemoryReadStream shortStream(bytes.data(), 9);
+		Common::MemoryReadStream shortStream(bytes.data(), streamSize);
 		host.setStream(&shortStream);
 		QuickTimeLegacy::VideoMedia video(host, movie.info(), movie.track());
 		video.setBox(Common::Rect(16, 12));
 		video.update();
-		TS_ASSERT_EQUALS(host.reported.size(), 1u);
-		TS_ASSERT_EQUALS(host.reported[0], -2046);
+		reported = host.reported;
+		pixel = colorAt(host.output().surface().rawSurface(), host.display(), 3, 3);
+	}
+
+	void test_the_end_of_the_data_is_an_error() {
+		for (uint v = 0; v < 3; v++) {
+			// the file ends before the data of the only sample
+			Common::Array<int32> reported;
+			uint32 pixel = 0;
+			sampleInShortStream(releases()[v], 7, reported, pixel);
+			if (releases()[v] == QuickTime::kVersion1_1) {
+				TS_ASSERT_EQUALS(reported.size(), 1u);
+			} else {
+				// the data handler reports its own error first
+				TS_ASSERT_EQUALS(reported.size(), 2u);
+				TS_ASSERT_EQUALS(reported[0], -2034);
+			}
+
+			TS_ASSERT_EQUALS(reported[reported.size() - 1], -2046);
+		}
+	}
+
+	void test_a_sample_that_ends_past_the_data_is_read_whole_with_zeros_after_the_end() {
+		for (uint v = 0; v < 3; v++) {
+			// the data of the sample starts at offset 8, the file ends after its first byte: the
+			// mode is there, the value is not
+			Common::Array<int32> reported;
+			uint32 pixel = 0xFFFFFFu;
+			sampleInShortStream(releases()[v], 9, reported, pixel);
+			TS_ASSERT_EQUALS(reported.size(), 0u);
+			TS_ASSERT_EQUALS(pixel, colorOf(kWhite));
+		}
+	}
+
+	void test_a_sample_after_one_of_no_bytes_is_decoded_from_the_bytes_that_were_read_before() {
+		for (uint v = 0; v < 3; v++) {
+			// the sample of no bytes ends where the next one starts, and the data of that offset is
+			// thought to be in the buffer
+			MovieBuilder builder;
+			builder.addDescription("raw ", 24);
+			builder.addSampleData(rawImage(16, 12, 0));
+			builder.addSampleData(rawImage(16, 12, 40));
+			builder.addSampleData(MovieBuilder::Bytes());
+			builder.addSampleData(rawImage(16, 12, 80));
+			Rig rig(releases()[v], 32, builder);
+			rig.useBuiltinCodecs();
+			rig.at(40);
+			const uint32 second = rig.pixel(15, 11);
+			rig.at(80);
+			TS_ASSERT_EQUALS(rig.host.reported.size(), 0u);
+			rig.at(120);
+			TS_ASSERT_EQUALS(rig.host.reported.size(), 0u);
+			TS_ASSERT_EQUALS(rig.pixel(15, 11), second);
+
+			// seen alone, the fourth sample is another picture
+			Rig alone(releases()[v], 32, builder);
+			alone.useBuiltinCodecs();
+			alone.at(120);
+			TS_ASSERT_DIFFERS(alone.pixel(15, 11), second);
+		}
 	}
 
 	// colour tables
@@ -776,6 +861,58 @@ public:
 		}
 	}
 
+	void test_an_empty_stretch_is_cleared_once_from_2_01_on_and_once_for_each_empty_record_in_1_1() {
+		for (uint v = 0; v < 3; v++) {
+			MovieBuilder builder;
+			builder.addDescription("tst1", 8);
+			for (uint i = 0; i < 5; i++)
+				builder.addSample('K', kGreen);
+
+			builder.addEdit(40, -1);
+			builder.addEdit(40, -1);
+			builder.addEdit(200, 0);
+			Rig rig(releases()[v], 32, builder);
+			rig.at(0);
+			rig.host.output().clearDamage();
+			rig.at(10);
+			TS_ASSERT(!rig.host.output().needsRender());
+			// the second empty record
+			rig.at(50);
+			if (releases()[v] == QuickTime::kVersion1_1) {
+				TS_ASSERT(rig.host.output().needsRender());
+			} else {
+				TS_ASSERT(!rig.host.output().needsRender());
+			}
+
+			// UpdateMovie draws it again
+			rig.host.output().clearDamage();
+			rig.video->invalidate();
+			rig.at(50);
+			TS_ASSERT(rig.host.output().needsRender());
+		}
+	}
+
+	void test_an_empty_stretch_at_the_end_is_cleared_at_every_update_from_2_01_on() {
+		for (uint v = 0; v < 3; v++) {
+			MovieBuilder builder;
+			builder.addDescription("tst1", 8);
+			for (uint i = 0; i < 5; i++)
+				builder.addSample('K', kGreen);
+
+			builder.addEdit(200, 0);
+			builder.addEdit(80, -1);
+			Rig rig(releases()[v], 32, builder);
+			rig.at(210);
+			rig.host.output().clearDamage();
+			rig.at(220);
+			if (releases()[v] == QuickTime::kVersion1_1) {
+				TS_ASSERT(!rig.host.output().needsRender());
+			} else {
+				TS_ASSERT(rig.host.output().needsRender());
+			}
+		}
+	}
+
 	void test_an_edit_that_starts_inside_a_run_of_delta_frames_decodes_from_its_key_frame() {
 		for (uint v = 0; v < 3; v++) {
 			// frames 1 to 12 as above; the movie plays the media from the start of frame 3 for 160
@@ -930,6 +1067,68 @@ public:
 		TS_ASSERT_EQUALS(rig.codec.calls.size(), 4u);
 	}
 
+	void test_a_scaled_image_in_bands_is_stretched_band_by_band() {
+		for (uint v = 0; v < 3; v++) {
+			MovieBuilder builder(512, 320);
+			builder.addDescription("tst1", 8);
+			builder.addSample('R', 0);
+
+			// the picture at the size of the image: row y shows the colour of the index y
+			Rig plain(releases()[v], 32, builder, Common::Rect(512, 320));
+			plain.codec.bandMinimum = 64;
+			plain.codec.bandIncrement = 8;
+			plain.at(0);
+
+			// in a box of 224 rows the player stretches the raw pixels; the buffer holds 256 rows:
+			// two bands
+			Rig scaled(releases()[v], 32, builder, Common::Rect(512, 224));
+			scaled.codec.bandMinimum = 64;
+			scaled.codec.bandIncrement = 8;
+			scaled.at(0);
+			TS_ASSERT_EQUALS(scaled.codec.calls.size(), 2u);
+
+			// the rows of the box that each band takes are rounded on their own
+			const int split = (int)(((((uint32)224 << 16) / 320) * 256 + 0x8000) >> 16);
+			uint differing = 0;
+			for (int y = 0; y < 224; y++) {
+				uint32 source;
+				if (y < split)
+					source = ((((uint32)256 << 16) / split) * (uint32)y) >> 16;
+				else
+					source = 256 + ((((uint32)64 << 16) / (224 - split)) * (uint32)(y - split) >> 16);
+
+				if (scaled.pixel(0, y) != plain.pixel(0, source))
+					differing++;
+			}
+
+			TS_ASSERT_EQUALS(differing, 0u);
+			// a stretch of the whole image would take another row at y = 100
+			TS_ASSERT_DIFFERS(plain.pixel(0, 142), plain.pixel(0, 143));
+		}
+	}
+
+	void test_after_a_frame_drawn_in_bands_1_1_goes_on_only_for_a_codec_that_does_not_depend_on_the_frame_before() {
+		for (uint depends = 0; depends < 2; depends++) {
+			for (uint v = 0; v < 3; v++) {
+				Rig rig(releases()[v], 32, deltaMovie());
+				rig.codec.bandMinimum = 4;
+				rig.codec.bandIncrement = 4;
+				rig.codec.formatFlags = depends ? 0x2000 : 0;
+				rig.at(0);
+				rig.at(40);
+				rig.at(80);
+				// a frame in bands leaves no image to go on from: the others decode from the key
+				// frame again, 1.1 does so for the codecs that say their frames depend on the one
+				// before and goes on from the sample decoded before the last one for the others
+				if (releases()[v] == QuickTime::kVersion1_1 && !depends) {
+					TS_ASSERT_EQUALS(describeCalls(rig.codec.calls), "1* 1 2* 2 3*");
+				} else {
+					TS_ASSERT_EQUALS(describeCalls(rig.codec.calls), "1* 1 2* 1 2 3*");
+				}
+			}
+		}
+	}
+
 	void test_an_image_that_fits_the_buffer_is_decoded_in_one_call_whatever_the_decompressor_says() {
 		MovieBuilder builder;
 		builder.addDescription("tst1", 8);
@@ -978,55 +1177,100 @@ public:
 
 	// late frames
 
-	void test_a_host_that_drops_late_frames_stops_the_catching_up_when_the_next_key_frame_is_due() {
-		for (uint v = 0; v < 3; v++) {
-			Rig rig(releases()[v], 32, deltaMovie());
-			rig.host.mutableOptions().dropLateFrames = true;
+	// The original gives up the catching up as soon as the clock is at the time when the next key
+	// frame is due, whatever the host: with Options::dropLateFrames the clock that it reads is the
+	// live one, otherwise the one of the task (a CPU that decodes at no cost)
+	void test_the_catching_up_stops_when_the_next_key_frame_is_due() {
+		for (uint v = 1; v < 3; v++) {
+			for (uint live = 0; live < 2; live++) {
+				Rig rig(releases()[v], 32, deltaMovie());
+				rig.host.mutableOptions().dropLateFrames = live != 0;
+				rig.host.mutableTimeBase().init(600, 480, 0x10000);
+				rig.host.mutableTimeBase().setRate(0x10000);
+				rig.host.mutableTimeBase().restart(0, 0);
+				rig.host.setRate(0x10000);
+				rig.at(40);
+				TS_ASSERT_EQUALS(describeCalls(rig.codec.calls), "1 2*");
+				// frame 5 is wanted while the key frame 6 is due at 333 ms: the clock is past it
+				rig.host.manualClock().set(400);
+				rig.at(160);
+				TS_ASSERT_EQUALS(describeCalls(rig.codec.calls), "1 2* 3");
+				// every call goes on from the sample that was decoded last
+				rig.at(160);
+				TS_ASSERT_EQUALS(describeCalls(rig.codec.calls), "1 2* 3 4");
+				rig.at(160);
+				TS_ASSERT_EQUALS(describeCalls(rig.codec.calls), "1 2* 3 4 5*");
+				TS_ASSERT_EQUALS(rig.pixel(0, 0), colorOf(kRed));
+			}
+		}
+	}
+
+	void test_1_1_catches_up_to_the_sample_whatever_the_clock_says() {
+		for (uint live = 0; live < 2; live++) {
+			Rig rig(QuickTime::kVersion1_1, 32, deltaMovie());
+			rig.host.mutableOptions().dropLateFrames = live != 0;
 			rig.host.mutableTimeBase().init(600, 480, 0x10000);
 			rig.host.mutableTimeBase().setRate(0x10000);
 			rig.host.mutableTimeBase().restart(0, 0);
 			rig.host.setRate(0x10000);
-			rig.at(40);
-			TS_ASSERT_EQUALS(describeCalls(rig.codec.calls), "1 2*");
-			// frame 5 is wanted while the key frame 6 is due at 333 ms: the clock is past it
 			rig.host.manualClock().set(400);
 			rig.at(160);
-			TS_ASSERT_EQUALS(describeCalls(rig.codec.calls), "1 2* 3");
-			// every call goes on from the sample that was decoded last
-			rig.at(160);
-			TS_ASSERT_EQUALS(describeCalls(rig.codec.calls), "1 2* 3 4");
-			rig.at(160);
-			TS_ASSERT_EQUALS(describeCalls(rig.codec.calls), "1 2* 3 4 5*");
-			TS_ASSERT_EQUALS(rig.pixel(0, 0), colorOf(kRed));
+			TS_ASSERT_EQUALS(describeCalls(rig.codec.calls), "1 2 3 4 5*");
 		}
 	}
 
 	void test_a_clock_before_the_next_key_frame_does_not_stop_the_catching_up() {
-		Rig rig(QuickTime::kVersion2_12, 32, deltaMovie());
-		rig.host.mutableOptions().dropLateFrames = true;
-		rig.host.mutableTimeBase().init(600, 480, 0x10000);
-		rig.host.mutableTimeBase().setRate(0x10000);
-		rig.host.mutableTimeBase().restart(0, 0);
-		rig.host.setRate(0x10000);
-		rig.host.manualClock().set(332);
-		rig.at(160);
-		TS_ASSERT_EQUALS(describeCalls(rig.codec.calls), "1 2 3 4 5*");
+		for (uint live = 0; live < 2; live++) {
+			Rig rig(QuickTime::kVersion2_12, 32, deltaMovie());
+			rig.host.mutableOptions().dropLateFrames = live != 0;
+			rig.host.mutableTimeBase().init(600, 480, 0x10000);
+			rig.host.mutableTimeBase().setRate(0x10000);
+			rig.host.mutableTimeBase().restart(0, 0);
+			rig.host.setRate(0x10000);
+			rig.host.manualClock().set(332);
+			rig.at(160);
+			TS_ASSERT_EQUALS(describeCalls(rig.codec.calls), "1 2 3 4 5*");
+		}
 	}
 
-	void test_frames_are_never_dropped_when_the_movie_is_stopped_or_the_host_does_not_ask() {
-		Rig stopped(QuickTime::kVersion2_12, 32, deltaMovie());
-		stopped.host.mutableOptions().dropLateFrames = true;
-		stopped.host.manualClock().set(100000);
-		stopped.at(160);
-		TS_ASSERT_EQUALS(describeCalls(stopped.codec.calls), "1 2 3 4 5*");
+	void test_the_catching_up_reads_the_live_clock_only_when_the_host_asks_for_it() {
+		// the task started at 0 and the live clock is at 400, past the key frame that is due at 333
+		for (uint live = 0; live < 2; live++) {
+			Rig rig(QuickTime::kVersion2_12, 32, deltaMovie());
+			rig.host.mutableOptions().dropLateFrames = live != 0;
+			rig.host.mutableTimeBase().init(600, 480, 0x10000);
+			rig.host.mutableTimeBase().setRate(0x10000);
+			rig.host.mutableTimeBase().restart(0, 0);
+			rig.host.setRate(0x10000);
+			rig.host.manualClock().set(400);
+			rig.host.setTaskClock(0);
+			rig.at(160);
+			TS_ASSERT_EQUALS(describeCalls(rig.codec.calls), (live ? "1" : "1 2 3 4 5*"));
+		}
 
-		Rig playing(QuickTime::kVersion2_12, 32, deltaMovie());
-		playing.host.mutableTimeBase().init(600, 480, 0x10000);
-		playing.host.mutableTimeBase().setRate(0x10000);
-		playing.host.setRate(0x10000);
-		playing.host.manualClock().set(100000);
-		playing.at(160);
-		TS_ASSERT_EQUALS(describeCalls(playing.codec.calls), "1 2 3 4 5*");
+		// the task started late and the live clock stands still
+		for (uint live = 0; live < 2; live++) {
+			Rig rig(QuickTime::kVersion2_12, 32, deltaMovie());
+			rig.host.mutableOptions().dropLateFrames = live != 0;
+			rig.host.mutableTimeBase().init(600, 480, 0x10000);
+			rig.host.mutableTimeBase().setRate(0x10000);
+			rig.host.mutableTimeBase().restart(0, 0);
+			rig.host.setRate(0x10000);
+			rig.host.manualClock().set(0);
+			rig.host.setTaskClock(400);
+			rig.at(160);
+			TS_ASSERT_EQUALS(describeCalls(rig.codec.calls), (live ? "1 2 3 4 5*" : "1"));
+		}
+	}
+
+	void test_frames_are_never_dropped_when_the_movie_is_stopped() {
+		for (uint live = 0; live < 2; live++) {
+			Rig stopped(QuickTime::kVersion2_12, 32, deltaMovie());
+			stopped.host.mutableOptions().dropLateFrames = live != 0;
+			stopped.host.manualClock().set(100000);
+			stopped.at(160);
+			TS_ASSERT_EQUALS(describeCalls(stopped.codec.calls), "1 2 3 4 5*");
+		}
 	}
 
 	// sizes that cannot be drawn
@@ -1206,8 +1450,8 @@ public:
 			TS_ASSERT_EQUALS(doubled.pixel(0, 16), 0xC8C8C8u);
 			TS_ASSERT_EQUALS(doubled.pixel(31, 23), 0xC8C8C8u);
 
-			// half the size: the decompressor of 2.12 writes it, the others leave it to the display; a display of 24 bits
-			// has a writer in 2.12, a display of 32 bits has none
+			// half the size: the decompressor of 2.12 writes it, the others leave it to the
+			// display; a display of 24 bits has a writer in 2.12, a display of 32 bits has none
 			for (uint depth = 24; depth <= 32; depth += 8) {
 				Rig halved(releases()[v], depth, cinepakMovie(), Common::Rect(8, 6));
 				halved.useBuiltinCodecs();
@@ -1245,6 +1489,8 @@ public:
 			builder.addSample('D', 179, 1, false);
 			Rig rig(cases[c].version, 32, builder);
 			rig.video->setPlayHints(cases[c].hint, cases[c].hint);
+			rig.at(40 * 6);
+			// the second update of 2.12 shows the sample again and forgets what was shown
 			rig.at(40 * 6);
 			rig.at(40 * 7);
 			TS_ASSERT_EQUALS(rig.host.reported.size(), 1u);
