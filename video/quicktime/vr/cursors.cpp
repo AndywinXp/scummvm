@@ -21,6 +21,10 @@
 
 #include "video/quicktime/vr/cursors.h"
 
+#include "common/ptr.h"
+#include "common/system.h"
+#include "common/util.h"
+
 namespace QuickTimeVr {
 
 static const int kGrabberCursorCount = 2;
@@ -156,6 +160,163 @@ bool objectCursor(int kind, int index, CursorRef &cursor) {
 	}
 
 	return false;
+}
+
+CursorImage::CursorImage() : _width(0), _height(0), _hotX(0), _hotY(0), _keyColor(0) {
+	memset(_palette, 0, sizeof(_palette));
+}
+
+static const byte kPixelTransparent = 2;
+static const byte kPixelInverts = 3;
+
+CursorImage *CursorImage::create(const Graphics::Surface &surface, const byte *palette, int hotX, int hotY) {
+	if (surface.w <= 0 || surface.h <= 0 || surface.w > 255 || surface.h > 255)
+		return nullptr;
+
+	Common::ScopedPtr<CursorImage> cursor(new CursorImage());
+
+	cursor->_width = (uint16)surface.w;
+	cursor->_height = (uint16)surface.h;
+	cursor->_hotX = (uint16)CLIP(hotX, 0, surface.w - 1);
+	cursor->_hotY = (uint16)CLIP(hotY, 0, surface.h - 1);
+	cursor->_pixels.resize(surface.w * surface.h);
+	cursor->_mask.resize(surface.w * surface.h);
+
+	if (surface.format.bytesPerPixel == 1) {
+		if (!palette)
+			return nullptr;
+
+		memcpy(cursor->_palette, palette, sizeof(cursor->_palette));
+		cursor->_keyColor = kPixelTransparent;
+
+		for (int y = 0; y < surface.h; y++) {
+			const byte *row = (const byte *)surface.getBasePtr(0, y);
+
+			for (int x = 0; x < surface.w; x++) {
+				const byte pixel = row[x];
+				byte mask = kCursorMaskOpaque;
+
+				if (pixel == kPixelTransparent)
+					mask = kCursorMaskTransparent;
+				else if (pixel == kPixelInverts)
+					mask = kCursorMaskInvert;
+
+				cursor->_pixels[y * surface.w + x] = pixel;
+				cursor->_mask[y * surface.w + x] = mask;
+			}
+		}
+
+		return cursor.release();
+	}
+
+	if (surface.format.bytesPerPixel != 4)
+		return nullptr;
+
+	// A colour cursor: its colours become the palette, with the last entry for what is transparent
+	Common::HashMap<uint32, int> indexes;
+	uint colors = 0;
+
+	cursor->_keyColor = 255;
+
+	for (int y = 0; y < surface.h; y++) {
+		const uint32 *row = (const uint32 *)surface.getBasePtr(0, y);
+
+		for (int x = 0; x < surface.w; x++) {
+			uint8 a, r, g, b;
+
+			surface.format.colorToARGB(row[x], a, r, g, b);
+
+			const int at = y * surface.w + x;
+
+			if (a < 128) {
+				cursor->_pixels[at] = cursor->_keyColor;
+				cursor->_mask[at] = kCursorMaskTransparent;
+				continue;
+			}
+
+			const uint32 key = ((uint32)r << 16) | ((uint32)g << 8) | b;
+			int index;
+
+			if (indexes.contains(key)) {
+				index = indexes[key];
+			} else {
+				if (colors == 255)
+					return nullptr;
+
+				index = (int)colors++;
+				indexes[key] = index;
+				cursor->_palette[index * 3] = r;
+				cursor->_palette[index * 3 + 1] = g;
+				cursor->_palette[index * 3 + 2] = b;
+			}
+
+			cursor->_pixels[at] = (byte)index;
+			cursor->_mask[at] = kCursorMaskOpaque;
+		}
+	}
+
+	return cursor.release();
+}
+
+CursorSet::CursorSet(const QuickTime::ResourcePack *resources, QuickTime::Version release, const char *windowsModule)
+	: _resources(resources), _release(release), _windowsModule(windowsModule ? windowsModule : "") {
+}
+
+CursorSet::~CursorSet() {
+	for (Cache::iterator i = _cache.begin(); i != _cache.end(); ++i)
+		delete i->_value;
+}
+
+CursorImage *CursorSet::load(int32 resourceId) const {
+	if (!_resources)
+		return nullptr;
+
+	const char *module = "CURS";
+	uint16 id = (uint16)resourceId;
+
+	// The cursors of the Windows releases are asked for by the id of their group, a positive number
+	if (resourceId > 0) {
+		if (_windowsModule.empty())
+			return nullptr;
+
+		module = _windowsModule.c_str();
+	}
+
+	byte palette[256 * 3];
+	int16 hotX = 0;
+	int16 hotY = 0;
+
+	memset(palette, 0, sizeof(palette));
+
+	Graphics::Surface *surface = _resources->loadSurface(_release, module, QuickTime::ResourcePack::kCursor, id, palette);
+
+	if (!surface)
+		return nullptr;
+
+	_resources->loadHotSpot(_release, module, id, hotX, hotY);
+
+	CursorImage *image = CursorImage::create(*surface, palette, hotX, hotY);
+
+	surface->free();
+	delete surface;
+	return image;
+}
+
+const Graphics::Cursor *CursorSet::find(const CursorRef &cursor) {
+	if (cursor.arrow || cursor.resourceId == 0)
+		return nullptr;
+
+	Cache::iterator found = _cache.find(cursor.resourceId);
+
+	if (found != _cache.end())
+		return found->_value;
+
+	CursorImage *image = load(cursor.resourceId);
+
+	// A cursor that the pack does not have is remembered as missing, so that it is not looked up at
+	// every move of the pointer
+	_cache[cursor.resourceId] = image;
+	return image;
 }
 
 } // End of namespace QuickTimeVr

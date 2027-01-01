@@ -27,7 +27,7 @@ namespace QuickTimeVr {
 // The default view of a node is shown with all four parts of the view of a link or of a node that is returned to.
 static const uint32 kAllViewParts = 1 | 2 | 4 | 8;
 
-class Vr2Player::Services : public ControlHost, public HotSpotHost {
+class Vr2Player::Services : public ControlHost, public HotSpotHost, public BarHost {
 public:
 	explicit Services(Vr2Player &player) : _player(player) {}
 
@@ -73,8 +73,39 @@ public:
 	}
 
 	void tellMouseOver(uint32 id, HotSpotEvent event) override { _player._host->mouseOverHotSpot(id, event); }
-	void showStatus(const Common::String &text) override { _player._host->statusText(text); }
 	int32 activate(const HotSpot &hotSpot) override { return _player.activateHotSpot(hotSpot); }
+
+	// The name of a hot spot is the text of the bar, which tells the host; without a bar the host is told directly
+	void showStatus(const Common::String &text) override {
+		if (_player._bar)
+			_player._bar->setStatusText(text, false);
+		else
+			_player._host->statusText(text);
+	}
+
+	int modifiers() const override { return _player._host->modifiers(); }
+	bool keysEnabled() const override { return _player._keysEnabled; }
+	bool hasSound() const override { return _player._host->hasSound(); }
+	int volume() const override { return _player._host->volume(); }
+	void setVolume(int volume) override { _player._host->setVolume(volume); }
+	bool canGoBack() const override { return !_player._history.empty(); }
+	void goBack() override { _player.goToNode(kNodeIdBack, 0, nullptr); }
+	bool canZoom() const override { return _player.canZoomNode(); }
+
+	void holdZoom(BarZoom zoom) override {
+		_player._requestedKeyFlags = zoom == kBarZoomingIn ? kKeyZoomIn : (zoom == kBarZoomingOut ? kKeyZoomOut : 0);
+	}
+
+	bool hotSpotsAvailable() const override { return _player.hasHotSpotImage(); }
+	bool hotSpotsShown() const override { return _player._overlayVisible; }
+	void showHotSpots(bool shown, bool always) override { _player.setOverlay(shown, always); }
+	bool canTranslate() const override { return _player.canTranslateNode(); }
+	bool translating() const override { return _player._objectTuning.translateOnMouseDown; }
+	void setTranslating(bool translating) override { _player.setInteractionProperty(kInteractionTranslateOnMouseDown, translating ? 1.0 : 0.0); }
+	void helpPressed() override { _player._host->helpPressed(); }
+	void sizeBoxDragged(const Common::Point &distance, int modifiers) override { _player._host->sizeBoxDragged(distance, modifiers); }
+	void statusChanged(const Common::String &text) override { _player._host->statusText(text); }
+	void showArrow() override { _player.showCursor(arrowCursor(), false); }
 
 private:
 	Vr2Player &_player;
@@ -91,10 +122,22 @@ Vr2Player::Vr2Player(const PlayerOptions &options, NodeSource *nodes, ViewFactor
 	  _cursorSettingEnabled(true), _mouseOverTracking(true), _drawMode(kImagingStatic), _redraw(false), _waiting(false), _beforeKnown(false),
 	  _pendingParts(0), _beforeStatus(0), _panoramaPointer(*_services, _panoramaTuning),
 	  _objectPointer(new ObjectPointer(*_services, _objectTuning)), _mouseKnown(false),
-	  _mouseWasOver(false), _overContent(false), _pressed(false), _pressInView(false), _requestedKeyFlags(0), _overlayVisible(false), _transitionEnabled(false),
-	  _transitionStep(0.034906585f), _transitionDirection(-1) {
+	  _mouseWasOver(false), _overContent(false), _pressed(false), _pressInView(false), _requestedKeyFlags(0), _overlayVisible(false), _overlayAlways(true),
+	  _barPressed(false), _overBar(false), _transitionEnabled(false), _transitionStep(0.034906585f), _transitionDirection(-1) {
 	for (int i = 0; i < 3; i++)
 		_pending[i] = 0.0f;
+
+	// The bar is made from the resource pack; without one the player has no bar and shows the ordinary arrow
+	if (options.resources) {
+		Common::ScopedPtr<Bar> bar(new Bar(_version, *_services, *options.resources));
+
+		if (bar->valid()) {
+			bar->setWidth(_viewRect.width() > 0 ? _viewRect.width() : kBarDefaultWidth);
+			_bar.reset(bar.release());
+		}
+
+		_cursorSet.reset(new CursorSet(options.resources, _version, nullptr));
+	}
 
 	// What a user starts with: a picture at rest is drawn at 768 and one that is being moved at 256.
 	_imaging[kImagingStatic].quality = 768;
@@ -240,7 +283,7 @@ int32 Vr2Player::enterNode(uint32 id, uint32 validMask, const ViewState *view, b
 	_hotSpots.enables().reset();
 	_overContent = false;
 	_host->enteringNode(id);
-	_host->statusText(Common::String());
+	clearStatus();
 	invalidate();
 	return kErrNone;
 }
@@ -673,9 +716,105 @@ bool Vr2Player::draw(Graphics::ManagedSurface &target) {
 	if (drawn) {
 		_redraw = false;
 		_drawn = _view->viewState();
+		drawOverlay(target);
 	}
 
 	return drawn;
+}
+
+void Vr2Player::clearStatus() {
+	if (_bar)
+		_bar->setStatusText(Common::String(), false);
+	else
+		_host->statusText(Common::String());
+}
+
+bool Vr2Player::canZoomNode() const {
+	if (isObject())
+		return (_node.object.controlSettings & kCanZoom) != 0;
+
+	return isPanorama();
+}
+
+bool Vr2Player::canTranslateNode() const {
+	return isObject() && (_node.object.controlSettings & kTranslation) != 0;
+}
+
+bool Vr2Player::hasHotSpotImage() const {
+	if (isObject())
+		return _node.object.hotSpotTrackId != 0;
+
+	return isPanorama() && _node.panorama.hotSpots.trackId != 0;
+}
+
+void Vr2Player::setOverlay(bool shown, bool always) {
+	_overlayAlways = shown ? always : true;
+
+	if (shown != _overlayVisible) {
+		_overlayVisible = shown;
+		invalidate();
+	}
+}
+
+// The hot spots that answer are marked on the picture of a panorama: always, or only while it is at rest when the user asked for that
+void Vr2Player::drawOverlay(Graphics::ManagedSurface &target) {
+	if (!_overlayVisible || !isPanorama())
+		return;
+
+	if (!_overlayAlways && _drawMode != kImagingStatic)
+		return;
+
+	_hotSpotPicture.create(_viewRect.width(), _viewRect.height());
+
+	Common::Array<uint32> ids;
+
+	_view->visibleHotSpots(ids);
+
+	for (uint i = 0; i < ids.size(); i++) {
+		QuickTime::Region region;
+
+		if (_view->hotSpotRegion(ids[i], region))
+			_hotSpotPicture.addRegion(ids[i], region);
+
+		_hotSpotPicture.setAnswering(ids[i], _hotSpots.enables().isEnabled(ids[i], _hotSpots.typeOf(ids[i])));
+	}
+
+	HotSpotOverlay overlay(_version);
+
+	overlay.draw(target, _viewRect, _hotSpotPicture);
+}
+
+Common::Rect Vr2Player::barRect() const {
+	if (!_bar)
+		return Common::Rect();
+
+	// The bar is under the view, as wide as the picture of the movie
+	const int width = _viewRect.width() > 0 ? _viewRect.width() : kBarDefaultWidth;
+
+	return Common::Rect(_viewRect.left, _viewRect.bottom, _viewRect.left + width, _viewRect.bottom + kBarHeight);
+}
+
+bool Vr2Player::barNeedsDraw() const {
+	return _bar && _bar->needsDraw();
+}
+
+void Vr2Player::drawBar(Graphics::ManagedSurface &surface, const Common::Rect &area) {
+	if (_bar)
+		_bar->draw(surface, area);
+}
+
+void Vr2Player::setBarFlags(uint32 flags) {
+	if (_bar)
+		_bar->setFlags(flags);
+}
+
+void Vr2Player::setSizeBox(const Common::Rect &bounds) {
+	if (_bar)
+		_bar->setSizeBox(!bounds.isEmpty());
+}
+
+const Graphics::Cursor *Vr2Player::cursorImage(const CursorRef &cursor) {
+	return _cursorSet ? _cursorSet->find(cursor) : nullptr;
 }
 
 bool Vr2Player::objectFrame(ObjectFrame &frame) const {

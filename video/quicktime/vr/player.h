@@ -45,6 +45,10 @@
  * testbed drives it through this class.
  */
 
+namespace Graphics {
+class Cursor;
+}
+
 namespace QuickTimeVr {
 
 /** What happens to a hot spot under the pointer, as the callback is told. */
@@ -138,6 +142,36 @@ public:
 
 	/** An object node shows another frame: the movie has to go there. */
 	virtual void showObjectFrame(const ObjectFrame &frame) {}
+
+	/** @name The volume button of the bar */
+	//@{
+	/** Whether the movie has sound: the bar then has a volume button. */
+	virtual bool hasSound() const { return false; }
+
+	/**
+	 * The volume of the movie: 256 is the full volume and a negative number a
+	 * silent movie that remembers its volume.
+	 */
+	virtual int volume() const { return 256; }
+
+	/** The user set the volume with the button of the bar. */
+	virtual void setVolume(int volume) {}
+	//@}
+
+	/** The user pressed the help button of the bar. */
+	virtual void helpPressed() {}
+
+	/**
+	 * The user drags the size box of the bar. The first call comes when the box is
+	 * pressed, with no distance, and one follows every change of where the pointer
+	 * is or of the keys that are held.
+	 *
+	 * @param distance   Where the pointer is, from where it was pressed, in the
+	 *                   coordinates of the picture.
+	 * @param modifiers  The modifier keys that are held, as Common::KBD_SHIFT and
+	 *                   the others.
+	 */
+	virtual void sizeBoxDragged(const Common::Point &distance, int modifiers) {}
 };
 
 /** What the host decides when it makes a player. */
@@ -312,6 +346,16 @@ public:
 	virtual CursorRef cursor() const = 0;
 
 	/**
+	 * The picture of a cursor that cursor() or the host was told about, as the
+	 * original had it, read from the resource pack.
+	 *
+	 * @return the cursor, which the player keeps; 0 when the host shows its
+	 *         ordinary arrow, or when there is no resource pack or the pack does
+	 *         not have the cursor
+	 */
+	virtual const Graphics::Cursor *cursorImage(const CursorRef &cursor) { return nullptr; }
+
+	/**
 	 * @param property  An InteractionProperty, with kInteractionRestoreDefault
 	 * added to restore it.
 	 */
@@ -324,6 +368,49 @@ public:
 	 * made.
 	 */
 	virtual void setActive(bool active) {}
+	//@}
+
+	/** @name The bar */
+	//@{
+	/**
+	 * Where the bar is: the strip under the view, in the coordinates of the
+	 * picture of the movie. It is as wide as the view, or 160 pixels for a movie
+	 * with no picture. The events in that strip never reach the view.
+	 *
+	 * @return the strip, an empty rectangle when there are no resources to draw
+	 *         the bar from
+	 */
+	virtual Common::Rect barRect() const { return Common::Rect(); }
+
+	/** Whether the bar looks different from the last time that it was drawn. */
+	virtual bool barNeedsDraw() const { return false; }
+
+	/**
+	 * Draw the bar.
+	 *
+	 * @param surface  The picture of the movie, which already holds the picture of
+	 *                 the view.
+	 * @param area     Where the bar goes in it; the width is the width of the bar.
+	 */
+	virtual void drawBar(Graphics::ManagedSurface &surface, const Common::Rect &area) {}
+
+	/**
+	 * Choose the buttons of the bar. The value is the one that the movie controller
+	 * of the original takes for its flags: with the highest bit set it gives the
+	 * extended flags. Among the flags of the controller 0x4 leaves out the volume
+	 * button, 0x20 shows the help button and the bits 0x10000, 0x20000, 0x40000
+	 * and 0x80000 leave out the buttons that go back, zoom, show the hot spots and
+	 * move an object; with 0x100000 the buttons do not name themselves.
+	 */
+	virtual void setBarFlags(uint32 flags) {}
+
+	/**
+	 * Give the bar a size box in its right corner, or take it away.
+	 *
+	 * @param bounds  The rectangle that the box may be dragged to; an empty one
+	 *                takes the box away.
+	 */
+	virtual void setSizeBox(const Common::Rect &bounds) {}
 	//@}
 
 	/** @name Transitions and the view by number */

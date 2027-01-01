@@ -46,7 +46,8 @@ static uint32 floatBits(float value) {
 uint32 Vr2Player::keyFlags() const {
 	uint32 flags = _requestedKeyFlags;
 
-	// The zoom keys count while the pointer is over the picture or a press that began in it goes on.
+	// The zoom keys count while the pointer is over the picture or a press that began in it goes
+	// on.
 	if (_keysEnabled && _active && (pointerInView() || _pressInView)) {
 		const int modifiers = _host->modifiers();
 
@@ -91,7 +92,7 @@ bool Vr2Player::handleEvent(const Common::Event &event) {
 	case Common::EVENT_MOUSEMOVE:
 		_mouse = event.mouse;
 		_mouseKnown = true;
-		return pointerInView();
+		return pointerInView() || barContains(_mouse);
 	case Common::EVENT_LBUTTONDOWN:
 		return mouseDown(event.mouse);
 	case Common::EVENT_LBUTTONUP:
@@ -110,10 +111,16 @@ bool Vr2Player::mouseDown(const Common::Point &point) {
 	_mouseKnown = true;
 
 	// A press that was never released ends before the new one begins.
-	if (_pressed)
+	if (_pressed || _barPressed)
 		mouseUp(point);
 
 	bool handled = false;
+
+	// The bar answers the mouse in its strip; what is pressed there never reaches the view
+	if (barContains(point)) {
+		_barPressed = _bar->mouseDown(barPoint(point));
+		return _barPressed;
+	}
 
 	if (_viewRect.contains(point)) {
 		if (isPanorama())
@@ -138,6 +145,12 @@ bool Vr2Player::mouseUp(const Common::Point &point) {
 	_mouse = point;
 	_mouseKnown = true;
 
+	if (_barPressed) {
+		_barPressed = false;
+		_bar->mouseUp(barPoint(point));
+		return true;
+	}
+
 	if (!_pressed)
 		return false;
 
@@ -152,7 +165,23 @@ bool Vr2Player::mouseUp(const Common::Point &point) {
 	return true;
 }
 
+void Vr2Player::enterBar() {
+	_overBar = true;
+	_hotSpots.pointerOver(0);
+	_bar->enter();
+}
+
+void Vr2Player::leaveBar() {
+	_overBar = false;
+	_bar->leave();
+}
+
 void Vr2Player::mouseEnter() {
+	if (barContains(_mouse)) {
+		enterBar();
+		return;
+	}
+
 	_overContent = true;
 
 	if (isPanorama()) {
@@ -167,6 +196,22 @@ void Vr2Player::mouseEnter() {
 }
 
 void Vr2Player::mouseWithin() {
+	// Over the bar the buttons name themselves; the view and its hot spots are left
+	if (barContains(_mouse)) {
+		if (_overContent)
+			leaveContent();
+
+		if (!_overBar)
+			enterBar();
+
+		_bar->hover(barPoint(_mouse));
+		_hotSpots.pointerOver(0);
+		return;
+	}
+
+	if (_overBar)
+		leaveBar();
+
 	if (!_overContent)
 		mouseEnter();
 
@@ -184,7 +229,7 @@ void Vr2Player::mouseWithin() {
 	}
 }
 
-void Vr2Player::mouseLeave() {
+void Vr2Player::leaveContent() {
 	if (_overContent) {
 		_overContent = false;
 
@@ -197,11 +242,18 @@ void Vr2Player::mouseLeave() {
 	_hotSpots.pointerOver(0);
 }
 
+void Vr2Player::mouseLeave() {
+	leaveContent();
+
+	if (_overBar)
+		leaveBar();
+}
+
 void Vr2Player::pollMouse() {
 	if (!_mouseOverTracking)
 		return;
 
-	const bool over = _mouseKnown && pointerInView();
+	const bool over = _mouseKnown && (pointerInView() || barContains(_mouse));
 
 	if (over) {
 		if (_mouseWasOver) {
@@ -222,12 +274,24 @@ void Vr2Player::idle() {
 
 	activate();
 
-	if (_pressed) {
+	// A press on the bar is followed once at every idle, and the view goes on moving meanwhile: a
+	// held zoom button zooms
+	if (_barPressed) {
+		_bar->stillDown(barPoint(_mouse));
+
+		if (barContains(_mouse))
+			_hotSpots.pointerOver(0);
+
+		_bar->idle();
+	} else if (_pressed) {
 		mouseStillDown();
 		return;
-	}
+	} else {
+		if (_bar)
+			_bar->idle();
 
-	pollMouse();
+		pollMouse();
+	}
 
 	if (!_swing.done)
 		stepSwing();
@@ -282,6 +346,16 @@ bool Vr2Player::keyDown(const Common::KeyState &key) {
 	return false;
 }
 
+bool Vr2Player::barContains(const Common::Point &point) const {
+	return _bar && barRect().contains(point);
+}
+
+Common::Point Vr2Player::barPoint(const Common::Point &point) const {
+	const Common::Rect strip = barRect();
+
+	return Common::Point(point.x - strip.left, point.y - strip.top);
+}
+
 void Vr2Player::startSwing() {
 	const ViewState now = _view->viewState();
 	Swing swing;
@@ -290,7 +364,8 @@ void Vr2Player::startSwing() {
 	swing.target[1] = now.tilt;
 	swing.target[2] = now.fieldOfView;
 
-	// A swing starts from the angles that the view had before they were last changed, or where it was last drawn when the view does not keep them.
+	// A swing starts from the angles that the view had before they were last changed, or where it
+	// was last drawn when the view does not keep them.
 	ViewState before = _drawn;
 	_views->previousViewState(*_view, before);
 	swing.start[0] = before.pan;

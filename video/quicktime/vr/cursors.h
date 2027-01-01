@@ -22,6 +22,11 @@
 #ifndef VIDEO_QUICKTIME_VR_CURSORS_H
 #define VIDEO_QUICKTIME_VR_CURSORS_H
 
+#include "common/array.h"
+#include "common/hashmap.h"
+#include "graphics/cursor.h"
+
+#include "video/quicktime/resources.h"
 #include "video/quicktime/vr/player.h"
 
 /**
@@ -29,7 +34,7 @@
  * Which cursor the pointer shows, as the original chose it: the families of
  * cursors by the ids of their resources, and the rules that pick one of a family
  * from what the user is doing. The player hands the choice to the host as a
- * CursorRef; the host finds the picture in the resource pack.
+ * CursorRef; CursorSet turns it into the picture of the cursor.
  */
 
 namespace QuickTimeVr {
@@ -132,6 +137,90 @@ int tiltCursorBase(float tilt);
  * @return false when the family has no cursor at that place
  */
 bool objectCursor(int kind, int index, CursorRef &cursor);
+
+/**
+ * A cursor of the original as a picture: its pixels with a palette, a mask that
+ * says which of them are opaque, transparent or invert the screen, and its hot
+ * spot.
+ */
+class CursorImage : public Graphics::Cursor {
+public:
+	/**
+	 * Make a cursor from a picture of the resource pack.
+	 *
+	 * The cursors of the original have four kinds of pixel, which the pack
+	 * stores as the colours 0 black, 1 white, 2 transparent and 3 inverting the
+	 * screen. A picture with more colours and a transparent part is converted to
+	 * a palette if it has no more than 255 colours.
+	 *
+	 * @param surface  The picture: indexed, or true colour with an alpha channel.
+	 * @param palette  The colours of an indexed picture, 256 entries of red, green and blue.
+	 * @param hotX     The hot spot.
+	 * @param hotY     The hot spot.
+	 * @return the cursor, 0 when the picture cannot be shown as one
+	 */
+	static CursorImage *create(const Graphics::Surface &surface, const byte *palette, int hotX, int hotY);
+
+	uint16 getWidth() const override { return _width; }
+	uint16 getHeight() const override { return _height; }
+	uint16 getHotspotX() const override { return _hotX; }
+	uint16 getHotspotY() const override { return _hotY; }
+	byte getKeyColor() const override { return _keyColor; }
+	const byte *getSurface() const override { return _pixels.data(); }
+	const byte *getMask() const override { return _mask.data(); }
+	const byte *getPalette() const override { return _palette; }
+	byte getPaletteStartIndex() const override { return 0; }
+	uint16 getPaletteCount() const override { return 256; }
+
+private:
+	CursorImage();
+
+	uint16 _width;
+	uint16 _height;
+	uint16 _hotX;
+	uint16 _hotY;
+	byte _keyColor;
+	Common::Array<byte> _pixels;
+	Common::Array<byte> _mask;
+	byte _palette[256 * 3];
+};
+
+/**
+ * The cursors of a player, read from the resource pack when they are first
+ * asked for and kept, as the original loaded its cursors once.
+ *
+ * A cursor with a negative id is a cursor of the Macintosh resources of the
+ * QuickTime VR controller of 3.0 and later; one with a positive id is a cursor
+ * of the module of the Windows releases that the player belongs to.
+ */
+class CursorSet {
+public:
+	/**
+	 * @param resources      The pack, or 0: there are no pictures then.
+	 * @param release        The release whose resources are used.
+	 * @param windowsModule  The module that the cursors with a positive id are in.
+	 */
+	CursorSet(const QuickTime::ResourcePack *resources, QuickTime::Version release, const char *windowsModule);
+	~CursorSet();
+
+	/**
+	 * The picture of a cursor.
+	 *
+	 * @return the cursor, which the set keeps; 0 for the ordinary arrow of the
+	 *         host, for no cursor, and for one that the pack does not have
+	 */
+	const Graphics::Cursor *find(const CursorRef &cursor);
+
+private:
+	typedef Common::HashMap<int32, CursorImage *> Cache;
+
+	CursorImage *load(int32 resourceId) const;
+
+	const QuickTime::ResourcePack *_resources;
+	QuickTime::Version _release;
+	Common::String _windowsModule;
+	Cache _cache;
+};
 
 } // End of namespace QuickTimeVr
 

@@ -24,9 +24,12 @@
 
 #include "common/ptr.h"
 
+#include "video/quicktime/vr/bar.h"
+#include "video/quicktime/vr/cursors.h"
 #include "video/quicktime/vr/hotspots.h"
 #include "video/quicktime/vr/input.h"
 #include "video/quicktime/vr/nodes.h"
+#include "video/quicktime/vr/overlay.h"
 #include "video/quicktime/vr/player.h"
 
 namespace QuickTimeVr {
@@ -99,6 +102,7 @@ public:
 	void idle() override;
 	void setKeysEnabled(bool enabled) override { _keysEnabled = enabled; }
 	CursorRef cursor() const override { return _cursor; }
+	const Graphics::Cursor *cursorImage(const CursorRef &cursor) override;
 	int32 setInteractionProperty(uint32 property, double value) override;
 	int32 getInteractionProperty(uint32 property, double &value) const override;
 
@@ -107,6 +111,12 @@ public:
 	int32 setViewParameter(uint32 parameter, float x, float y, uint32 flags) override;
 	int32 getViewParameter(uint32 parameter, uint32 flags, float &x, float &y, uint32 &flagsOut) override;
 	void setActive(bool active) override { _active = active; }
+
+	Common::Rect barRect() const override;
+	bool barNeedsDraw() const override;
+	void drawBar(Graphics::ManagedSurface &surface, const Common::Rect &area) override;
+	void setBarFlags(uint32 flags) override;
+	void setSizeBox(const Common::Rect &bounds) override;
 
 private:
 	class Services;
@@ -169,6 +179,18 @@ private:
 	void pollMouse();
 	bool keyDown(const Common::KeyState &key);
 	bool nudgeFromKey(int degrees);
+
+	bool barContains(const Common::Point &point) const;
+	Common::Point barPoint(const Common::Point &point) const;
+	void enterBar();
+	void leaveBar();
+	void leaveContent();
+	void clearStatus();
+	void setOverlay(bool shown, bool always);
+	void drawOverlay(Graphics::ManagedSurface &target);
+	bool canZoomNode() const;
+	bool canTranslateNode() const;
+	bool hasHotSpotImage() const;
 
 	void showCursor(const CursorRef &cursor, bool requireInView);
 	int32 activateHotSpot(const HotSpot &hotSpot);
@@ -236,6 +258,12 @@ private:
 	bool _pressInView;
 	uint32 _requestedKeyFlags;
 	bool _overlayVisible;
+	bool _overlayAlways;
+	bool _barPressed;
+	bool _overBar;
+	Common::ScopedPtr<Bar> _bar;
+	Common::ScopedPtr<CursorSet> _cursorSet;
+	HotSpotPicture _hotSpotPicture;
 
 	bool _transitionEnabled;
 	float _transitionStep;

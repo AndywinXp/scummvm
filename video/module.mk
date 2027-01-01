@@ -156,6 +156,8 @@ MODULE_OBJS += \
 	quicktime/modern/video.o \
 	quicktime/resources.o \
 	quicktime/runtime.o \
+	quicktime/vr/bar.o \
+	quicktime/vr/bar_art.o \
 	quicktime/vr/cubic.o \
 	quicktime/vr/cubic_camera.o \
 	quicktime/vr/cubic_clip.o \
@@ -181,6 +183,7 @@ MODULE_OBJS += \
 	quicktime/vr/nodes.o \
 	quicktime/vr/numerics.o \
 	quicktime/vr/object.o \
+	quicktime/vr/overlay.o \
 	quicktime/vr/panorama.o \
 	quicktime/vr/panorama_model.o \
 	quicktime/vr/player.o \
