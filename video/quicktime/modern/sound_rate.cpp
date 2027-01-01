@@ -37,7 +37,8 @@ uint32 mulFixedTruncated(uint32 a, uint32 b) {
 	return (uint32)(((uint64)a * b) >> 16);
 }
 
-// A number of 32 unsigned bits over a rate, as a 16.16 quotient: a number with the top bit set is divided in two parts that fit
+// A number of 32 unsigned bits over a rate, as a 16.16 quotient: a number with the top bit set is
+// divided in two parts that fit
 QuickTime::Fixed unsignedQuotient(uint32 value, uint32 divisor) {
 	if ((int32)value >= 0)
 		return QuickTime::fixDiv((int32)value, (int32)divisor);
@@ -93,8 +94,9 @@ uint32 rateStepFor(uint32 sourceRate16, QuickTime::Fixed rateMultiplier, uint32 
 	return step;
 }
 
-LinearRateConverter::LinearRateConverter(bool interpolate) : _interpolate(interpolate), _bits(16), _channels(1), _firstFrame(0), _position(0),
-		_fraction(0) {
+LinearRateConverter::LinearRateConverter(bool interpolate, uint32 blockFrames) : _interpolate(interpolate), _blockFrames(blockFrames), _bits(16),
+		_channels(1), _firstFrame(0), _position(0), _fraction(0), _havePrevious(false) {
+	_previous[0] = _previous[1] = 0;
 }
 
 void LinearRateConverter::setFormat(uint8 bits, uint16 channels) {
@@ -109,9 +111,13 @@ void LinearRateConverter::setFormat(uint8 bits, uint16 channels) {
 void LinearRateConverter::reset() {
 	_data.clear();
 	_stretches.clear();
+	_blockEnds.clear();
+	_pieceStarts.clear();
 	_firstFrame = 0;
 	_position = 0;
 	_fraction = 0;
+	_havePrevious = false;
+	_previous[0] = _previous[1] = 0;
 }
 
 void LinearRateConverter::append(const int16 *samples, uint32 frames, const RateParameters &parameters) {
@@ -123,6 +129,15 @@ void LinearRateConverter::append(const int16 *samples, uint32 frames, const Rate
 	stretch.step16 = parameters.step();
 	_stretches.push_back(stretch);
 
+	if (_blockFrames) {
+		for (uint64 end = stretch.first + _blockFrames; end < stretch.first + frames; end += _blockFrames)
+			_blockEnds.push_back(end);
+
+		_blockEnds.push_back(stretch.first + frames);
+	} else {
+		_pieceStarts.push_back(stretch.first);
+	}
+
 	const uint32 first = _data.size();
 	_data.resize(first + frames * _channels);
 	memcpy(_data.data() + first, samples, frames * _channels * sizeof(int16));
@@ -130,33 +145,43 @@ void LinearRateConverter::append(const int16 *samples, uint32 frames, const Rate
 
 uint32 LinearRateConverter::pendingFrames() const {
 	const uint64 total = totalFrames();
-	return _position < total ? (uint32)(total - _position) : 0;
+	const uint64 position = !_blockEnds.empty() && _position >= _blockEnds[0] ? _blockEnds[0] : _position;
+	return position < total ? (uint32)(total - position) : 0;
 }
 
 void LinearRateConverter::retune(const RateParameters &parameters) {
+	settlePosition();
 	stepAt(_position);
 	if (!_stretches.empty())
 		_stretches[0].step16 = parameters.step();
 }
 
+void LinearRateConverter::dropFrames() {
+	_data.clear();
+	_stretches.clear();
+	_blockEnds.clear();
+	_pieceStarts.clear();
+	_firstFrame = 0;
+	_position = 0;
+}
+
 void LinearRateConverter::takeUnused(Common::Array<int16> &frames) {
+	settlePosition();
 	const uint64 total = totalFrames();
 	frames.clear();
 	if (_position < total) {
 		const uint32 first = (uint32)(_position - _firstFrame) * _channels;
 		frames.resize(_data.size() - first);
 		memcpy(frames.data(), _data.data() + first, frames.size() * sizeof(int16));
+		_data.resize(first);
 	}
 
-	reset();
-}
+	// What it has passed and the fraction stay: a sound that is appended later goes on from there
+	while (_stretches.size() > 1 && _stretches.back().first >= totalFrames())
+		_stretches.pop_back();
 
-void LinearRateConverter::passedFrames(Common::Array<int16> &frames, uint32 count) const {
-	const uint32 held = (uint32)(_position > _firstFrame ? _position - _firstFrame : 0);
-	const uint32 taken = MIN<uint32>(count, held);
-	frames.resize(taken * _channels);
-	if (taken)
-		memcpy(frames.data(), _data.data() + (held - taken) * _channels, taken * _channels * sizeof(int16));
+	while (!_blockEnds.empty() && _blockEnds.back() > totalFrames())
+		_blockEnds.pop_back();
 }
 
 uint32 LinearRateConverter::stepAt(uint64 position) {
@@ -166,14 +191,32 @@ uint32 LinearRateConverter::stepAt(uint64 position) {
 	return _stretches.empty() ? 0x10000 : _stretches[0].step16;
 }
 
-// What the position has passed is not needed again, but the frame before it is, and the last frames that it passed are what a filter that
-// takes the sound over starts from
+// Whether the position is after the first frame of the piece that it is in
+bool LinearRateConverter::insidePiece() {
+	while (_pieceStarts.size() > 1 && _pieceStarts[1] <= _position)
+		_pieceStarts.remove_at(0);
+
+	return !_pieceStarts.empty() && _position > _pieceStarts[0];
+}
+
+// What the position went past the end of a block is lost: the next block starts at its first frame,
+// which can be before the position
+void LinearRateConverter::settlePosition() {
+	while (!_blockEnds.empty() && _position >= _blockEnds[0]) {
+		_position = _blockEnds[0];
+		_blockEnds.remove_at(0);
+	}
+}
+
+// What the position has passed is not needed again, but the frame before it is; a position past the
+// last frame keeps that one
 void LinearRateConverter::dropPlayed() {
-	const uint64 kept = 512;
-	if (_position <= _firstFrame + kept)
+	const uint64 kept = 1;
+	const uint64 position = MIN(_position, totalFrames());
+	if (position <= _firstFrame + kept)
 		return;
 
-	const uint64 keep = _position - kept;
+	const uint64 keep = position - kept;
 	const uint32 drop = (uint32)(keep - _firstFrame);
 	if (drop < 4096)
 		return;
@@ -187,10 +230,28 @@ uint32 LinearRateConverter::generate(int16 *out, uint32 frames) {
 	uint32 made = 0;
 
 	while (made < frames && _position < total) {
+		settlePosition();
+		if (_position >= total)
+			break;
+
 		const uint32 step = stepAt(_position);
 		const bool interpolate = _interpolate && (step & 0xFFFF) != 0;
 		const int16 *current = _data.data() + (uint32)(_position - _firstFrame) * _channels;
-		const int16 *previous = _data.data() + (uint32)((_position == 0 ? 0 : _position - 1) - _firstFrame) * _channels;
+
+		// The frame before the position is the one of the piece when the position is inside it,
+		// else the one that was kept; the first frame that is interpolated has itself before it
+		if (interpolate && !_blockFrames && insidePiece()) {
+			const int16 *before = current - _channels;
+			for (uint c = 0; c < _channels; c++)
+				_previous[c] = before[c];
+
+			_havePrevious = true;
+		} else if (interpolate && !_havePrevious) {
+			for (uint c = 0; c < _channels; c++)
+				_previous[c] = current[c];
+
+			_havePrevious = true;
+		}
 
 		for (uint c = 0; c < _channels; c++) {
 			if (!interpolate) {
@@ -198,10 +259,11 @@ uint32 LinearRateConverter::generate(int16 *out, uint32 frames) {
 				continue;
 			}
 
-			// The fraction of the distance from the previous frame to the current one, cut off, in 32 bit arithmetic
-			const int32 difference = (int32)current[c] - (int32)previous[c];
+			// The fraction of the distance from the previous frame to the current one, cut off, in
+			// 32 bit arithmetic
+			const int32 difference = (int32)current[c] - (int32)_previous[c];
 			const uint32 moved = (_fraction * (uint32)difference) >> 16;
-			const uint32 value = (uint32)(int32)previous[c] + moved;
+			const uint32 value = (uint32)(int32)_previous[c] + moved;
 			out[c] = _bits == 8 ? (int16)(uint8)value : (int16)(uint16)value;
 		}
 
@@ -209,10 +271,19 @@ uint32 LinearRateConverter::generate(int16 *out, uint32 frames) {
 		made++;
 
 		_fraction += step;
-		_position += _fraction >> 16;
+		const uint32 advance = _fraction >> 16;
+		_position += advance;
 		_fraction &= 0xFFFF;
+
+		if (interpolate && advance) {
+			const uint64 before = MIN<uint64>(_position - 1, total - 1);
+			const int16 *passed = _data.data() + (uint32)(before - _firstFrame) * _channels;
+			for (uint c = 0; c < _channels; c++)
+				_previous[c] = passed[c];
+		}
 	}
 
+	settlePosition();
 	dropPlayed();
 	return made;
 }

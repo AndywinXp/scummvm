@@ -20,6 +20,9 @@
  */
 
 #include "video/quicktime/modern/sound_convert.h"
+#include "video/quicktime/modern/sound_mace.h"
+#include "video/quicktime/modern/sound_purevoice.h"
+#include "video/quicktime/modern/sound_qdmc.h"
 
 #include "audio/audiostream.h"
 #include "audio/decoders/adpcm.h"
@@ -135,7 +138,8 @@ bool SoundLayout::setFromDescription(const SampleDescription &description) {
 		packetBytes = 0;
 		break;
 	case kSoundFormatQdm2:
-		// the decoder is made from the extension of the description, which has to start with the format of the sound
+		// the decoder is made from the extension of the description, which has to start with the
+		// format of the sound
 		framesPerPacket = 0;
 		packetBytes = 0;
 		extraData.clear();
@@ -149,6 +153,41 @@ bool SoundLayout::setFromDescription(const SampleDescription &description) {
 			return false;
 
 		break;
+	case kSoundFormatQdmc: {
+		// The numbers of the stream are in the extension, and they say how long a packet is
+		extraData.clear();
+		for (uint i = 0; i < description.extensions.size(); i++) {
+			if (description.extensions[i].type == MKTAG('w', 'a', 'v', 'e'))
+				extraData = description.extensions[i].data;
+		}
+
+		QdmcParameters parameters;
+		uint32 frames, bytes;
+		if (!qdmcParametersFromExtension(extraData.data(), extraData.size(), parameters) || parameters.channels != channels ||
+				!qdmcPacketSize(parameters, frames, bytes))
+			return false;
+
+		framesPerPacket = frames;
+		packetBytes = bytes;
+		return true;
+	}
+	case kSoundFormatQclp:
+		// A frame of 160 samples; the packet is 35 bytes at the full rate and less at the others,
+		// which a description of version 1 tells
+		if (channels != 1)
+			return false;
+
+		framesPerPacket = 160;
+		packetBytes = 35;
+		break;
+	case kSoundFormatMace3:
+		framesPerPacket = 6;
+		packetBytes = 2 * channels;
+		break;
+	case kSoundFormatMace6:
+		framesPerPacket = 6;
+		packetBytes = channels;
+		break;
 	default:
 		return false;
 	}
@@ -158,11 +197,17 @@ bool SoundLayout::setFromDescription(const SampleDescription &description) {
 		packetBytes = sound.bytesPerFrame;
 	}
 
+	if (format == kSoundFormatQclp && (framesPerPacket != 160 || packetBytes > 35))
+		return false;
+
+	if (isMace() && (framesPerPacket != 6 || packetBytes != (format == kSoundFormatMace3 ? 2u : 1u) * channels))
+		return false;
+
 	return packetBytes != 0 && framesPerPacket != 0;
 }
 
 uint8 SoundLayout::decodedBits() const {
-	return isPlain() && sampleBits == 8 ? 8 : 16;
+	return (isPlain() && sampleBits == 8) || isMace() ? 8 : 16;
 }
 
 uint32 SoundLayout::framesToBytes(uint32 frames) const {
@@ -171,6 +216,49 @@ uint32 SoundLayout::framesToBytes(uint32 frames) const {
 
 uint32 SoundLayout::bytesToFrames(uint32 bytes) const {
 	return (bytes / packetBytes) * framesPerPacket;
+}
+
+// The code that a byte of MACE data gets when the data is turned around: the sign of each code goes
+// to the other end of its range
+static const byte kMaceTurned[256] = {
+	0x20, 0x00, 0x60, 0x40, 0xa0, 0x80, 0xe0, 0xc0, 0x28, 0x08, 0x68, 0x48, 0xa8, 0x88, 0xe8, 0xc8,
+	0x30, 0x10, 0x70, 0x50, 0xb0, 0x90, 0xf0, 0xd0, 0x38, 0x18, 0x78, 0x58, 0xb8, 0x98, 0xf8, 0xd8,
+	0x21, 0x01, 0x61, 0x41, 0xa1, 0x81, 0xe1, 0xc1, 0x29, 0x09, 0x69, 0x49, 0xa9, 0x89, 0xe9, 0xc9,
+	0x31, 0x11, 0x71, 0x51, 0xb1, 0x91, 0xf1, 0xd1, 0x39, 0x19, 0x79, 0x59, 0xb9, 0x99, 0xf9, 0xd9,
+	0x22, 0x02, 0x62, 0x42, 0xa2, 0x82, 0xe2, 0xc2, 0x2a, 0x0a, 0x6a, 0x4a, 0xaa, 0x8a, 0xea, 0xca,
+	0x32, 0x12, 0x72, 0x52, 0xb2, 0x92, 0xf2, 0xd2, 0x3a, 0x1a, 0x7a, 0x5a, 0xba, 0x9a, 0xfa, 0xda,
+	0x23, 0x03, 0x63, 0x43, 0xa3, 0x83, 0xe3, 0xc3, 0x2b, 0x0b, 0x6b, 0x4b, 0xab, 0x8b, 0xeb, 0xcb,
+	0x33, 0x13, 0x73, 0x53, 0xb3, 0x93, 0xf3, 0xd3, 0x3b, 0x1b, 0x7b, 0x5b, 0xbb, 0x9b, 0xfb, 0xdb,
+	0x24, 0x04, 0x64, 0x44, 0xa4, 0x84, 0xe4, 0xc4, 0x2c, 0x0c, 0x6c, 0x4c, 0xac, 0x8c, 0xec, 0xcc,
+	0x34, 0x14, 0x74, 0x54, 0xb4, 0x94, 0xf4, 0xd4, 0x3c, 0x1c, 0x7c, 0x5c, 0xbc, 0x9c, 0xfc, 0xdc,
+	0x25, 0x05, 0x65, 0x45, 0xa5, 0x85, 0xe5, 0xc5, 0x2d, 0x0d, 0x6d, 0x4d, 0xad, 0x8d, 0xed, 0xcd,
+	0x35, 0x15, 0x75, 0x55, 0xb5, 0x95, 0xf5, 0xd5, 0x3d, 0x1d, 0x7d, 0x5d, 0xbd, 0x9d, 0xfd, 0xdd,
+	0x26, 0x06, 0x66, 0x46, 0xa6, 0x86, 0xe6, 0xc6, 0x2e, 0x0e, 0x6e, 0x4e, 0xae, 0x8e, 0xee, 0xce,
+	0x36, 0x16, 0x76, 0x56, 0xb6, 0x96, 0xf6, 0xd6, 0x3e, 0x1e, 0x7e, 0x5e, 0xbe, 0x9e, 0xfe, 0xde,
+	0x27, 0x07, 0x67, 0x47, 0xa7, 0x87, 0xe7, 0xc7, 0x2f, 0x0f, 0x6f, 0x4f, 0xaf, 0x8f, 0xef, 0xcf,
+	0x37, 0x17, 0x77, 0x57, 0xb7, 0x97, 0xf7, 0xd7, 0x3f, 0x1f, 0x7f, 0x5f, 0xbf, 0x9f, 0xff, 0xdf
+};
+
+void reverseChunk(Common::Array<byte> &bytes, const SoundLayout &layout) {
+	const uint32 frameBytes = layout.packetBytes;
+	if (layout.isMace()) {
+		const uint32 count = bytes.size();
+		for (uint32 i = 0; i < count / 2; i++) {
+			const byte head = bytes[i];
+			bytes[i] = kMaceTurned[bytes[count - 1 - i]];
+			bytes[count - 1 - i] = kMaceTurned[head];
+		}
+	} else if (frameBytes == 1) {
+		const uint32 count = bytes.size();
+		for (uint32 i = 0; i < count / 2; i++)
+			SWAP(bytes[i], bytes[count - 1 - i]);
+	} else if (frameBytes == 2 || frameBytes == 4) {
+		const uint32 units = bytes.size() / 2;
+		for (uint32 i = 0; i < units / 2; i++) {
+			SWAP(bytes[2 * i], bytes[2 * (units - 1 - i)]);
+			SWAP(bytes[2 * i + 1], bytes[2 * (units - 1 - i) + 1]);
+		}
+	}
 }
 
 SoundDecoder::SoundDecoder(const SoundLayout &layout, uint32 callFrames) : _layout(layout), _callFrames(callFrames) {
@@ -184,6 +272,14 @@ void SoundDecoder::restart() {
 	}
 
 	_codec.reset();
+	if (_qdmc)
+		_qdmc->restart();
+
+	if (_pureVoice)
+		_pureVoice->restart();
+
+	if (_mace)
+		_mace->restart();
 }
 
 void SoundDecoder::decode(const byte *data, uint32 frames, Common::Array<int16> &out) {
@@ -264,6 +360,19 @@ void SoundDecoder::decode(const byte *data, uint32 frames, Common::Array<int16> 
 		out.resize(first);
 		decodeCodec(data, frames / _layout.framesPerPacket, out);
 		break;
+	case kSoundFormatQdmc:
+		out.resize(first);
+		decodeQdmc(data, frames / _layout.framesPerPacket, out);
+		break;
+	case kSoundFormatQclp:
+		out.resize(first);
+		decodePureVoice(data, frames / _layout.framesPerPacket, out);
+		break;
+	case kSoundFormatMace3:
+	case kSoundFormatMace6:
+		out.resize(first);
+		decodeMace(data, frames / _layout.framesPerPacket, out);
+		break;
 	default:
 		for (uint32 i = 0; i < samples; i++)
 			destination[i] = 0;
@@ -272,7 +381,8 @@ void SoundDecoder::decode(const byte *data, uint32 frames, Common::Array<int16> 
 	}
 }
 
-// The blocks of the ADPCM of Windows: every block starts with the numbers that its decoding needs, so what comes before it does not matter
+// The blocks of the ADPCM of Windows: every block starts with the numbers that its decoding needs,
+// so what comes before it does not matter
 void SoundDecoder::decodeBlocks(const byte *data, uint32 packets, Common::Array<int16> &out) {
 	const uint32 blockBytes = _layout.packetBytes;
 	const uint32 blockFrames = _layout.framesPerPacket;
@@ -285,8 +395,9 @@ void SoundDecoder::decodeBlocks(const byte *data, uint32 packets, Common::Array<
 
 	int16 *destination = out.data() + first;
 	if (_layout.format == kSoundFormatImaWav) {
-		// The first frame of a block is the predictor of its header and the nibbles follow, the low one first. The channels take turns
-		// in groups of four bytes, and a block of a sound with two channels has the headers of both before them.
+		// The first frame of a block is the predictor of its header and the nibbles follow, the low
+		// one first. The channels take turns in groups of four bytes, and a block of a sound with
+		// two channels has the headers of both before them.
 		for (uint32 block = 0; block < packets; block++) {
 			const byte *source = data + block * blockBytes;
 			int16 *target = destination + block * blockFrames * channels;
@@ -372,9 +483,9 @@ void SoundDecoder::decodeCodec(const byte *data, uint32 packets, Common::Array<i
 		destination[got] = 0;
 }
 
-// Whole packets are decoded in calls of a few at a time. A call looks at the header of its first packet only, to
-// start again when the step index differs or the predictor is far from the one that the decoder reached; the packets
-// after it go on from the state of the one before.
+// Whole packets are decoded in calls of a few at a time. A call looks at the header of its first
+// packet only, to start again when the step index differs or the predictor is far from the one that
+// the decoder reached; the packets after it go on from the state of the one before.
 void SoundDecoder::decodeIma4(const byte *data, uint32 packets, Common::Array<int16> &out) {
 	const uint32 channels = _layout.channels;
 	const uint32 packetBytes = kImaBytesPerChannelPacket * channels;
@@ -446,6 +557,54 @@ void SoundDecoder::decodeIma4(const byte *data, uint32 packets, Common::Array<in
 			state.stepIndex = stepIndex;
 		}
 	}
+}
+
+// The packets of a QDMC stream, one after the other; the decoder carries the end of one into the
+// start of the next
+void SoundDecoder::decodeQdmc(const byte *data, uint32 packets, Common::Array<int16> &out) {
+	const uint32 samplesPerPacket = _layout.framesPerPacket * _layout.channels;
+	const uint32 first = out.size();
+	out.resize(first + packets * samplesPerPacket);
+	int16 *destination = out.data() + first;
+
+	if (!_qdmc) {
+		QdmcParameters parameters;
+		_qdmc.reset(new QdmcDecoder());
+		if (!qdmcParametersFromExtension(_layout.extraData.data(), _layout.extraData.size(), parameters) || !_qdmc->configure(parameters))
+			_qdmc.reset();
+	}
+
+	for (uint32 i = 0; i < packets; i++) {
+		if (_qdmc && _qdmc->framesPerPacket() == _layout.framesPerPacket)
+			_qdmc->decodePacket(data + i * _layout.packetBytes, _layout.packetBytes, destination + i * samplesPerPacket);
+		else
+			memset(destination + i * samplesPerPacket, 0, samplesPerPacket * sizeof(int16));
+	}
+}
+
+// The packets of a PureVoice stream, one after the other; the decoder keeps its filters and the
+// line spectrum from one frame to the next
+void SoundDecoder::decodePureVoice(const byte *data, uint32 packets, Common::Array<int16> &out) {
+	const uint32 first = out.size();
+	out.resize(first + packets * PureVoiceDecoder::kFrameSamples);
+	if (!_pureVoice)
+		_pureVoice.reset(new PureVoiceDecoder());
+
+	for (uint32 i = 0; i < packets; i++)
+		_pureVoice->decodePacket(data + i * _layout.packetBytes, _layout.packetBytes, out.data() + first + i * PureVoiceDecoder::kFrameSamples);
+}
+
+// The packets of a MACE stream, one after the other; the state of the channels goes on from one
+// call to the next
+void SoundDecoder::decodeMace(const byte *data, uint32 packets, Common::Array<int16> &out) {
+	const uint32 first = out.size();
+	out.resize(first + packets * 6 * _layout.channels);
+	if (!_mace) {
+		_mace.reset(new MaceDecoder());
+		_mace->configure(_layout.format == kSoundFormatMace6, _layout.channels);
+	}
+
+	_mace->decode(data, packets, out.data() + first);
 }
 
 } // End of namespace QuickTimeModern

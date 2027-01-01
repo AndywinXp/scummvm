@@ -44,8 +44,17 @@ namespace QuickTimeModern {
  * is appended. A stretch with the rates of the output as they are, or one whose
  * factor is above 1.0, is not filtered: it is copied or interpolated like the
  * sound of 3.0. A stretch with rates of its own waits until the one before it
- * has been converted, and then starts a filter of its own, which has the sound
- * that came before it in its history.
+ * has been converted. The history of the filter is never cleared, and the frames
+ * that the stretch before it left there stand in front of its first frames, so
+ * that a filter that starts over reads them (zeros before the first sound). The
+ * filter is designed for every change of rates, filtered or not, and the frames
+ * of lead-in that it asks for are counted from that design.
+ *
+ * The sound comes to the filter in blocks of 256 frames, the last one of a piece
+ * with what is left, as the effect stage of the original hands it over. A call of
+ * the filter ends at the end of a block, where the frame after its last one has
+ * not come yet: the last pair of phases of a filter with many phases reads that
+ * frame, and gets what the history held.
  */
 class FilteredRateConverter : public RateConverter {
 public:
@@ -56,14 +65,21 @@ public:
 
 	void setFormat(uint8 bits, uint16 channels) override;
 	void reset() override;
+
+	/**
+	 * Drop the frames that are held and the stretch in progress. The history, the phase, the design
+	 * and the interpolation state stay as they are: the sound that comes next starts from them.
+	 */
+	void flush() override;
 	void append(const int16 *samples, uint32 frames, const RateParameters &parameters) override;
 	uint32 generate(int16 *out, uint32 frames) override;
 	uint32 pendingFrames() const override;
 
 	/**
-	 * The stretch in progress goes on with other rates from the next block of the filter: the filter is made for the new ratio and starts its
-	 * phase again, the frames that it holds stay. A stretch that stops being filtered (or starts to be) hands the frames that were not used up
-	 * to the other conversion.
+	 * The stretch in progress goes on with other rates from the next block of the filter: the
+	 * filter is made for the new ratio and starts its phase again, the frames that it holds stay. A
+	 * stretch that stops being filtered (or starts to be) hands the frames that were not used up to
+	 * the other conversion.
 	 */
 	void retune(const RateParameters &parameters) override;
 
@@ -82,7 +98,7 @@ private:
 		kHistoryFrames = 10632,
 		kHistoryLead = 208,
 		kOutputBlock = 1024,
-		kTailFrames = 512
+		kSourceBlock = 256
 	};
 
 	/**
@@ -92,9 +108,11 @@ private:
 	struct LaterStretch {
 		RateParameters parameters;
 		Common::Array<int16> samples;  // The frames, interleaved.
+		Common::Array<uint32> blocks;  // The frames in each block that the samples came in.
 	};
 
 	int _filterLength;
+	bool _lengthKnown;                 // The filter was reserved once: designs before that are made with the shortest settings.
 	uint8 _bits;
 	uint16 _channels;
 	RateParameters _parameters;
@@ -102,13 +120,15 @@ private:
 	bool _retunePending;               // Other rates for the stretch in progress wait for the next block.
 	RateParameters _retuned;
 	bool _filtered;                    // The stretch in progress goes through the filter.
+	RateParameters _designFor;
+	bool _haveDesign;
+	bool _designed;                    // That design gave a filter.
 	LinearRateConverter _plain;        // For a stretch that is not filtered.
 	Common::Array<LaterStretch> _later;  // The stretches behind the one in progress, which start when it has run out.
 
-	Common::Array<int16> _tail;        // The last source frames that were given to a stretch, interleaved: what a new stretch has before it.
-	Common::Array<int16> _before;      // The last frames that the stretch in progress has before its first one.
 	Common::Array<int16> _pending;     // Source frames that were appended, interleaved; the first ones may be taken already.
 	uint32 _pendingFirst;              // The first frame of `_pending` that the filter did not take.
+	Common::Array<uint32> _blocks;     // The frames of `_pending` that wait in each block, the first block from `_pendingFirst` on.
 	Common::Array<int16> _ready;       // Frames that the filter made, interleaved; the first ones may be handed out already.
 	uint32 _readyFirst;
 
@@ -132,10 +152,11 @@ private:
 
 	void startStretch(const RateParameters &parameters);
 	void applyRetune();
-	void preloadHistory(const int16 *frames, uint32 count);
 	void feed(const int16 *samples, uint32 frames);
+	static void splitBlocks(Common::Array<uint32> &blocks, uint32 frames);
 	bool startNextStretch();
 	uint32 generateStretch(int16 *out, uint32 frames);
+	bool designFor(const RateParameters &parameters, bool startOver);
 	bool designFilter(double ratio, bool startOver);
 	void runKernel(uint32 sourceFrames);
 	bool convertMore();

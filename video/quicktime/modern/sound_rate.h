@@ -43,8 +43,9 @@ static const uint32 kLargestRateStep = 0x3FFFC0;
 uint32 rateStepFor(uint32 sourceRate16, QuickTime::Fixed rateMultiplier, uint32 outputRate16);
 
 /**
- * The rates that a stretch of sound plays at for a rate of play: the frame rate of its description times the rate of its edit and the rate of
- * play. A rate above 2.0 is halved as often as it takes, and the converter takes the pitch back up by an octave for each halving.
+ * The rates that a stretch of sound plays at for a rate of play: the frame rate of its description
+ * times the rate of its edit and the rate of play. A rate above 2.0 is halved as often as it takes,
+ * and the converter takes the pitch back up by an octave for each halving.
  */
 struct EntryRates {
 	uint32 rate16;                    // The frame rate that the sound is handed over with, 16.16.
@@ -56,22 +57,23 @@ struct EntryRates {
  *
  * @param editRate      The rate of the edit that the stretch comes from, 16.16.
  * @param rateAbs       The rate of play without its sign, 16.16.
- * @param sourceRate16  The frame rate of the description, 16.16; a number with the top bit set is halved and the rate doubled.
+ * @param sourceRate16  The frame rate of the description, 16.16; a number with the top bit set is
+ *                      halved and the rate doubled.
  * @return false when the rate that comes out is 0
  */
 bool entryRates(QuickTime::Fixed editRate, QuickTime::Fixed rateAbs, uint32 sourceRate16, EntryRates &rates);
 
 /**
- * The factor that the converter takes when the rate of play changes while a stretch is being converted: the rate that the stretch comes to
- * over the rate that it was handed over with.
+ * The factor that the converter takes when the rate of play changes while a stretch is being
+ * converted: the rate that the stretch comes to over the rate that it was handed over with.
  *
  * @param headerRate16  The rate that the stretch was handed over with, 16.16.
  */
 QuickTime::Fixed retunedMultiplier(QuickTime::Fixed editRate, QuickTime::Fixed rateAbs, uint32 sourceRate16, uint32 headerRate16);
 
 /**
- * The rates of a stretch of sound: its frame rate times a factor (an octave that the pitch of the sound channel takes back) on an output
- * of another rate.
+ * The rates of a stretch of sound: its frame rate times a factor (an octave that the pitch of the
+ * sound channel takes back) on an output of another rate.
  */
 struct RateParameters {
 	uint32 sourceRate16;              // The frame rate of the samples, 16.16.
@@ -112,6 +114,12 @@ public:
 	virtual void reset() = 0;
 
 	/**
+	 * Drop the sound that is held for a sound that starts over. A converter that keeps what it
+	 * learned from the sound before (a history, a phase) keeps it; by default it is a reset.
+	 */
+	virtual void flush() { reset(); }
+
+	/**
 	 * Add source frames at the end.
 	 *
 	 * @param samples     The frames, interleaved.
@@ -132,7 +140,8 @@ public:
 	virtual uint32 pendingFrames() const = 0;
 
 	/**
-	 * The stretch in progress goes on from where it is with other rates: the sound that plays changes its pitch, nothing is dropped.
+	 * The stretch in progress goes on from where it is with other rates: the sound that plays
+	 * changes its pitch, nothing is dropped.
 	 */
 	virtual void retune(const RateParameters &parameters) = 0;
 };
@@ -142,16 +151,23 @@ public:
  * moves by the step for every output frame, and takes the frame at the
  * position (a step that is a whole number of frames) or interpolates linearly
  * between the frame before the position and the one at it, with a fraction of
- * 16 bits. The first frames of a sound start flat: until the position moves
- * on, the frame before it is the first one itself.
+ * 16 bits. The frame before the position and the fraction are kept from one
+ * call to the next, and over a stretch that is copied; the first frames of a
+ * sound start flat: until the position moves on, the frame before it is the
+ * first one itself. Where the sound does not come in blocks (3.0), a position
+ * that is inside a piece takes the frame before it from the piece, and only one
+ * that is at the first frame of a piece goes on with the kept frame.
  */
 class LinearRateConverter : public RateConverter {
 public:
 	/**
-	 * @param interpolate  Whether a fractional step interpolates (the quality
-	 *                     that the sound channel was opened with).
+	 * @param interpolate   Whether a fractional step interpolates (the quality
+	 *                      that the sound channel was opened with).
+	 * @param blockFrames   The frames in a block that the sound comes in, 0 for no blocks: a
+	 *                      position that passes the end of a block starts the next one at its first
+	 *                      frame.
 	 */
-	explicit LinearRateConverter(bool interpolate = true);
+	explicit LinearRateConverter(bool interpolate = true, uint32 blockFrames = 0);
 
 	void setFormat(uint8 bits, uint16 channels) override;
 	void reset() override;
@@ -161,16 +177,17 @@ public:
 	void retune(const RateParameters &parameters) override;
 
 	/**
-	 * Give up the frames that were appended and not used up, from the one that the position is at: a stretch that goes on with another
-	 * conversion takes them over.
+	 * Drop the frames that were appended; the fraction and the frame before the
+	 * position stay.
 	 */
-	void takeUnused(Common::Array<int16> &frames);
+	void dropFrames();
 
 	/**
-	 * The frames that the position has passed, as many as are held up to
-	 * `count`, the last one before the position at the end.
+	 * Give up the frames that were appended and not used up, from the one that the position is at:
+	 * a stretch that goes on with another conversion takes them over. The position and its fraction
+	 * stay, for a sound that is appended later.
 	 */
-	void passedFrames(Common::Array<int16> &frames, uint32 count) const;
+	void takeUnused(Common::Array<int16> &frames);
 
 private:
 	struct Stretch {
@@ -179,16 +196,23 @@ private:
 	};
 
 	bool _interpolate;
+	uint32 _blockFrames;
 	uint8 _bits;
 	uint16 _channels;
 	Common::Array<int16> _data;     // The frames from `_firstFrame` on.
 	uint64 _firstFrame;             // The number of the first frame in `_data`.
 	Common::Array<Stretch> _stretches;
+	Common::Array<uint64> _blockEnds;  // The number of the frame after the last of each block that is not played yet.
+	Common::Array<uint64> _pieceStarts;  // The first frame of each piece that is not played yet, when the sound does not come in blocks.
 	uint64 _position;               // The frame that the position is in.
 	uint32 _fraction;               // How far the position is into it, 16 bits.
+	int16 _previous[2];             // The frame before the position as the interpolation last had it; a step of whole frames leaves it as it is.
+	bool _havePrevious;
 
 	uint64 totalFrames() const { return _firstFrame + _data.size() / _channels; }
 	uint32 stepAt(uint64 position);
+	void settlePosition();
+	bool insidePiece();
 	void dropPlayed();
 };
 

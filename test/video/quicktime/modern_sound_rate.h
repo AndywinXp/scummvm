@@ -23,15 +23,17 @@
 
 #include "video/quicktime/modern/sound_rate.h"
 
-// The rate conversion of QuickTime 3.0: a position that moves by a step for every output frame and takes the frame there, or the value
-// between the one before and that one when the step has a fraction. The vectors were made by a model of the converter of the original
-// (in 32 bit arithmetic, the fraction of 16 bits times the difference cut by 16 bits) that was checked against the sound that the
-// original gave for sounds of 5512, 16000, 32000 and 48000 Hz.
+// The rate conversion of QuickTime 3.0: a position that moves by a step for every output frame and
+// takes the frame there, or the value between the one before and that one when the step has a
+// fraction. The vectors were made by a model of the converter of the original (in 32 bit
+// arithmetic, the fraction of 16 bits times the difference cut by 16 bits) that was checked against
+// the sound that the original gave for sounds of 5512, 16000, 32000 and 48000 Hz.
 
 class QuickTimeModernSoundRateTestSuite : public CxxTest::TestSuite {
 	typedef QuickTimeModern::LinearRateConverter LinearRateConverter;
 
-	// Parameters that make a step: a sound of `step` frames per second on an output of one frame per second
+	// Parameters that make a step: a sound of `step` frames per second on an output of one frame
+	// per second
 	static QuickTimeModern::RateParameters stepOf(uint32 step16) {
 		return QuickTimeModern::RateParameters(step16, 0x10000, 0x10000);
 	}
@@ -89,7 +91,8 @@ public:
 		converter.append(input, 12, stepOf(0x18000));
 		const Common::Array<int16> out = convert(converter, 100);
 
-		// the 32767 that follows -32768 gives a value that wrapped: the difference does not fit 16 bits
+		// the 32767 that follows -32768 gives a value that wrapped: the difference does not fit 16
+		// bits
 		const int16 expected[8] = {100, -100, 5000, -14384, 32767, 6, -1, 1288};
 		TS_ASSERT_EQUALS(out.size(), 8u);
 		for (uint i = 0; i < 8; i++)
@@ -124,7 +127,8 @@ public:
 	void test_a_stretch_added_later_goes_on_from_the_position_with_its_own_step() {
 		const int16 input[12] = {100, -300, 5000, 4000, -32768, 32767, 12, 0, -1, 77, 2500, -2500};
 
-		// six frames at the step of one, then six at a half: the step is the one of the stretch that the position is in
+		// six frames at the step of one, then six at a half: the step is the one of the stretch
+		// that the position is in
 		LinearRateConverter converter;
 		converter.setFormat(16, 1);
 		converter.append(input, 6, stepOf(0x10000));
@@ -134,7 +138,7 @@ public:
 		for (uint i = 0; i < rest.size(); i++)
 			out.push_back(rest[i]);
 
-		const int16 expected[18] = {100, -300, 5000, 4000, -32768, 32767, 32767, 16389, 12, 6, 0, -1, -1, 38, 77, 1288, 2500, 0};
+		const int16 expected[18] = {100, -300, 5000, 4000, -32768, 32767, 12, 12, 12, 6, 0, -1, -1, 38, 77, 1288, 2500, 0};
 		TS_ASSERT_EQUALS(out.size(), 18u);
 		for (uint i = 0; i < 18; i++)
 			TS_ASSERT_EQUALS(out[i], expected[i]);
@@ -159,6 +163,70 @@ public:
 		TS_ASSERT_EQUALS(out[1], 1);
 		TS_ASSERT_EQUALS(out[2], 1);
 		TS_ASSERT_EQUALS(out[3], 1);
+	}
+
+	// A step of three and a half frames puts the position up to three frames past the last one
+	// (here two): the frames that were played are dropped on the way (more than 4096 of them) and
+	// the ones that are left are the last frame at most
+	void test_a_position_past_the_last_frame_leaves_the_held_frames_alone() {
+		Common::Array<int16> input;
+		for (uint i = 0; i < 39999; i++)
+			input.push_back((int16)(i & 0x3FFF));
+
+		LinearRateConverter converter;
+		converter.setFormat(16, 1);
+		converter.append(input.data(), 39999, stepOf(0x38000));
+		const Common::Array<int16> out = convert(converter, 100000);
+		TS_ASSERT_EQUALS(out.size(), 11429u);
+		TS_ASSERT_EQUALS(out[11428], 7229);
+		TS_ASSERT_EQUALS(converter.pendingFrames(), 0u);
+
+		// what comes next is played from where the position is
+		converter.append(input.data(), 20, stepOf(0x10000));
+		const Common::Array<int16> next = convert(converter, 100);
+		TS_ASSERT(next.size() > 0 && next.size() <= 20);
+	}
+
+	// The frame before the position comes from the piece when the position is inside it, which is
+	// so when the last step of the piece before went past its end (the frames that it went past
+	// count in the next one); only a position at the first frame of a piece goes on with the frame
+	// that was kept
+	void test_the_frame_before_the_position_is_the_one_of_the_piece_inside_it_and_the_kept_one_at_its_start() {
+		const int16 first[2] = {0, 1000};
+		const int16 second[4] = {5000, 6000, 7000, 8000};
+
+		// two frames at a step of one and a half: the position ends one frame into the next piece
+		LinearRateConverter inside;
+		inside.setFormat(16, 1);
+		inside.append(first, 2, stepOf(0x18000));
+		Common::Array<int16> out = convert(inside, 10);
+		inside.append(second, 4, stepOf(0x18000));
+		const Common::Array<int16> rest = convert(inside, 10);
+		for (uint i = 0; i < rest.size(); i++)
+			out.push_back(rest[i]);
+
+		const int16 expectedInside[4] = {0, 500, 5000, 6500};
+		TS_ASSERT_EQUALS(out.size(), 4u);
+		for (uint i = 0; i < out.size() && i < 4; i++)
+			TS_ASSERT_EQUALS(out[i], expectedInside[i]);
+
+		// three frames: the position ends at the first frame of the next piece, with the frame of
+		// the last advance kept
+		const int16 third[3] = {0, 1000, 2000};
+		const int16 fourth[2] = {5000, 6000};
+		LinearRateConverter start;
+		start.setFormat(16, 1);
+		start.append(third, 3, stepOf(0x18000));
+		out = convert(start, 10);
+		start.append(fourth, 2, stepOf(0x18000));
+		const Common::Array<int16> more = convert(start, 10);
+		for (uint i = 0; i < more.size(); i++)
+			out.push_back(more[i]);
+
+		const int16 expectedStart[4] = {0, 500, 2000, 5500};
+		TS_ASSERT_EQUALS(out.size(), 4u);
+		for (uint i = 0; i < out.size() && i < 4; i++)
+			TS_ASSERT_EQUALS(out[i], expectedStart[i]);
 	}
 
 	void test_a_change_of_format_drops_what_was_held() {
@@ -259,7 +327,8 @@ public:
 	}
 
 	void test_a_retuned_stretch_takes_the_rate_that_it_comes_to_over_the_rate_it_was_handed_over_with() {
-		// the rate command of the sound channel counts in 22254.54 Hz: the numbers are what its arithmetic makes of the rates
+		// the rate command of the sound channel counts in 22254.54 Hz: the numbers are what its
+		// arithmetic makes of the rates
 		TS_ASSERT_EQUALS(QuickTimeModern::retunedMultiplier(0x10000, 0x20000, 22050u << 16, 22050u << 16), 0x1FFFE);
 		TS_ASSERT_EQUALS(QuickTimeModern::retunedMultiplier(0x10000, 0x8000, 22050u << 16, 22050u << 16), 0x7FFF);
 		TS_ASSERT_EQUALS(QuickTimeModern::retunedMultiplier(0x10000, 0x20000, 44100u << 16, 44100u << 16), 0x1FFFF);

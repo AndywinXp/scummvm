@@ -30,7 +30,8 @@ namespace QuickTimeModern {
 
 namespace {
 
-// The stream has a lock where a system exists to make one. A test of the pure parts runs without one.
+// The stream has a lock where a system exists to make one. A test of the pure parts runs without
+// one.
 class ScopedLock : public Common::NonCopyable {
 public:
 	explicit ScopedLock(Common::Mutex *mutex) : _mutex(mutex) {
@@ -49,14 +50,14 @@ private:
 
 const int16 kUnityVolume = 256;
 
-// What the sound channel makes of a volume before the mixer uses it: the volume times the amplitude of the channel (255)
-// brought up to the next whole number of 255ths, kept in 16 bits
+// What the sound channel makes of a volume before the mixer uses it: the volume times the amplitude
+// of the channel (255) brought up to the next whole number of 255ths, kept in 16 bits
 int16 channelVolume(int16 volume) {
 	return (int16)((uint32)((int32)volume * 255 + 254) / 255u);
 }
 
-// The volume tables of the mixer for 8 bit samples scale a sample around the middle of the unsigned range; a volume above
-// the unity can leave the range and is held to it
+// The volume tables of the mixer for 8 bit samples scale a sample around the middle of the unsigned
+// range; a volume above the unity can leave the range and is held to it
 uint8 scaleByte(uint8 sample, int16 volume) {
 	if (volume == kUnityVolume)
 		return sample;
@@ -140,7 +141,7 @@ void SoundOutput::queue(const SoundPiece &piece) {
 void SoundOutput::flush() {
 	ScopedLock lock(_lock);
 	_waiting.clear();
-	_converter->reset();
+	_converter->flush();
 	_framesOut = 0;
 	_origin = 0;
 	_timelineSet = false;
@@ -173,7 +174,8 @@ int64 SoundOutput::retune(QuickTime::Fixed previousRate, QuickTime::Fixed rate) 
 	if (rate == 0 || previousRate == rate)
 		return 0;
 
-	// The sound that is being converted takes the pitch of the new rate from the next block; it keeps the rate that it was handed over with
+	// The sound that is being converted takes the pitch of the new rate from the next block; it
+	// keeps the rate that it was handed over with
 	if (_currentSourceRate16 != 0 && _converter->pendingFrames() > 0)
 		_converter->retune(RateParameters(_currentRate16, retunedMultiplier(_currentEditRate, rate, _currentSourceRate16, _currentRate16), _rate << 16));
 
@@ -231,8 +233,9 @@ uint64 SoundOutput::queuedFramesLocked() const {
 	return frames;
 }
 
-// The handler gives its channel the volume of the track (8.8) and the balance; the left volume of the channel is the right
-// one that the handler works out, as the command that carries them packs them
+// The handler gives its channel the volume of the track (8.8) and the balance; the left volume of
+// the channel is the right one that the handler works out, as the command that carries them packs
+// them
 void SoundOutput::setVolume(int16 volume, int16 balance) {
 	ScopedLock lock(_lock);
 	_volume = volume;
@@ -252,8 +255,8 @@ void SoundOutput::setVolume(int16 volume, int16 balance) {
 	if (handlerRight == 255)
 		handlerRight = kUnityVolume;
 
-	// The two volumes travel in one 32 bit number, the one for the right on the low half: a negative one fills the upper half
-	// with ones, which becomes the volume of the other side
+	// The two volumes travel in one 32 bit number, the one for the right on the low half: a
+	// negative one fills the upper half with ones, which becomes the volume of the other side
 	const uint32 packed = (uint32)(int32)handlerRight | ((uint32)(int32)handlerLeft << 16);
 	_leftVolume = channelVolume((int16)(packed & 0xFFFF));
 	_rightVolume = channelVolume((int16)(packed >> 16));
@@ -310,7 +313,8 @@ void SoundOutput::mixLocked(int32 *accumulator, uint32 frames) {
 				continue;
 			}
 
-			// What is left cannot make a frame yet: the piece that goes on from it gives it the rest, or the next frames are silence
+			// What is left cannot make a frame yet: the piece that goes on from it gives it the
+			// rest, or the next frames are silence
 			if (appendNextContiguous())
 				continue;
 
@@ -337,7 +341,7 @@ void SoundOutput::mixLocked(int32 *accumulator, uint32 frames) {
 		// Its time came: it plays, without the frames of the time that passed already
 		uint64 late = (uint64)((int64)_framesOut - startFrame);
 		if (!_waiting[0].contiguous)
-			_converter->reset();
+			_converter->flush();
 
 		appendToConverter(_waiting[0]);
 		_waiting.remove_at(0);
@@ -412,7 +416,8 @@ int MovieAudio::getRate() const {
 	return _sources.empty() ? 22050 : _sources[0]->getRate();
 }
 
-// The sources are summed before the sum is clamped, as the mixer of the Sound Manager did with its channels
+// The sources are summed before the sum is clamped, as the mixer of the Sound Manager did with its
+// channels
 int MovieAudio::readBuffer(int16 *buffer, const int numSamples) {
 	ScopedLock lock(_lock);
 	const uint32 frames = (uint32)numSamples / 2;

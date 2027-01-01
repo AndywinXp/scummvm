@@ -34,6 +34,10 @@ class Codec;
 
 namespace QuickTimeModern {
 
+class QdmcDecoder;
+class PureVoiceDecoder;
+class MaceDecoder;
+
 /** The sample formats of a sound description that the sound handler plays. */
 enum SoundFormat {
 	kSoundFormatRaw = MKTAG('r', 'a', 'w', ' '),   // Unsigned 8 bit.
@@ -49,6 +53,8 @@ enum SoundFormat {
 	kSoundFormatMace3 = MKTAG('M', 'A', 'C', '3'),
 	kSoundFormatMace6 = MKTAG('M', 'A', 'C', '6'),
 	kSoundFormatQdm2 = MKTAG('Q', 'D', 'M', '2'),   // QDesign Music 2.
+	kSoundFormatQdmc = MKTAG('Q', 'D', 'M', 'C'),   // QDesign Music, the first version.
+	kSoundFormatQclp = MKTAG('Q', 'c', 'l', 'p'),   // Qualcomm PureVoice.
 	kSoundFormatMsAdpcm = MKTAG('m', 's', 0, 0x02),  // Microsoft ADPCM, the blocks of a Windows sound.
 	kSoundFormatImaWav = MKTAG('m', 's', 0, 0x11)    // IMA ADPCM in the blocks of a Windows sound.
 };
@@ -90,6 +96,11 @@ struct SoundLayout {
 	bool isPlain() const { return format == kSoundFormatRaw || format == kSoundFormatTwos || format == kSoundFormatSowt; }
 
 	/**
+	 * Whether the format is MACE, 3:1 or 6:1, which expands to 8 bit samples.
+	 */
+	bool isMace() const { return format == kSoundFormatMace3 || format == kSoundFormatMace6; }
+
+	/**
 	 * The size of the samples that decoding gives: 8 for the 8 bit formats,
 	 * else 16.
 	 */
@@ -102,6 +113,14 @@ struct SoundLayout {
 
 	uint32 bytesToFrames(uint32 bytes) const;
 };
+
+/**
+ * Turn a chunk around in place for a sound that plays backward: the bytes of one packet of every
+ * channel change places, 1 swaps bytes, 2 or 4 swap 16 bit units (so a stereo 16 bit sound has its
+ * sides exchanged), other sizes (compressed packets) stay as they are. The bytes of MACE are all
+ * turned around and changed, a code at the other end of its range for each.
+ */
+void reverseChunk(Common::Array<byte> &bytes, const SoundLayout &layout);
 
 /**
  * Turns the data of a sound track into samples.
@@ -141,10 +160,16 @@ private:
 	uint32 _callFrames;
 	ChannelState _ima[2];
 	Common::SharedPtr<Audio::Codec> _codec;  // The decoder of a format that has one of its own; it keeps its state between the calls.
+	Common::SharedPtr<QdmcDecoder> _qdmc;
+	Common::SharedPtr<PureVoiceDecoder> _pureVoice;
+	Common::SharedPtr<MaceDecoder> _mace;
 
 	void decodeIma4(const byte *data, uint32 packets, Common::Array<int16> &out);
 	void decodeBlocks(const byte *data, uint32 packets, Common::Array<int16> &out);
 	void decodeCodec(const byte *data, uint32 packets, Common::Array<int16> &out);
+	void decodeQdmc(const byte *data, uint32 packets, Common::Array<int16> &out);
+	void decodePureVoice(const byte *data, uint32 packets, Common::Array<int16> &out);
+	void decodeMace(const byte *data, uint32 packets, Common::Array<int16> &out);
 };
 
 } // End of namespace QuickTimeModern

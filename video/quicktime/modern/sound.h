@@ -94,13 +94,14 @@ public:
 	void flush();
 
 	/**
-	 * The rate of play changed without a change of direction while the sound plays: the sound that is being converted changes its pitch and
-	 * the pieces that wait are worked out again for the new rate, nothing is dropped. The timeline starts again from the frame that the
-	 * output is at.
+	 * The rate of play changed without a change of direction while the sound plays: the sound that
+	 * is being converted changes its pitch and the pieces that wait are worked out again for the
+	 * new rate, nothing is dropped. The timeline starts again from the frame that the output is at.
 	 *
 	 * @param previousRate  The rate of play that the pieces were prepared for, 16.16, without sign.
 	 * @param rate          The new one.
-	 * @return the microseconds that the output went on since its timeline started, up to the frame that it starts again from
+	 * @return the microseconds that the output went on since its timeline started, up to the frame
+	 *             that it starts again from
 	 */
 	int64 retune(QuickTime::Fixed previousRate, QuickTime::Fixed rate);
 

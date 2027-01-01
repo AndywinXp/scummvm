@@ -23,11 +23,13 @@
 
 #include "test/video/quicktime/modern_sound_support.h"
 
-// The layout of the samples of a sound description and the decoders of the formats that the sound handler plays. The vectors of the
-// companded formats come from the Python audioop module (the standard tables of G.711); the ones of IMA4 from a model of the decoder
-// of the original that was written apart from this one (the packets are decoded in calls of eleven, and the header of the first packet of a
-// call is taken when it differs from what the decoder has). The blocks of the ADPCM of Windows were computed with a model of the standard
-// algorithms; the movies of the corpus that carry them give the same samples as the original.
+// The layout of the samples of a sound description and the decoders of the formats that the sound
+// handler plays. The vectors of the companded formats come from the Python audioop module (the
+// standard tables of G.711); the ones of IMA4 from a model of the decoder of the original that was
+// written apart from this one (the packets are decoded in calls of eleven, and the header of the
+// first packet of a call is taken when it differs from what the decoder has). The blocks of the
+// ADPCM of Windows were computed with a model of the standard algorithms; the movies of the corpus
+// that carry them give the same samples as the original.
 
 class QuickTimeModernSoundConvertTestSuite : public CxxTest::TestSuite {
 	typedef QuickTimeModern::SoundLayout SoundLayout;
@@ -125,8 +127,7 @@ public:
 
 	void test_a_description_that_cannot_be_played_is_refused() {
 		SoundLayout layout;
-		TS_ASSERT(!layout.setFromDescription(description("MAC6", 1, 8, 22050)));
-		TS_ASSERT(!layout.setFromDescription(description("MAC3", 1, 8, 22050)));
+		TS_ASSERT(!layout.setFromDescription(description("MPEG", 1, 8, 22050)));
 		TS_ASSERT(!layout.setFromDescription(description("xxxx", 1, 16, 22050)));
 		TS_ASSERT(!layout.setFromDescription(description("twos", 0, 16, 22050)));
 		TS_ASSERT(!layout.setFromDescription(description("twos", 3, 16, 22050)));
@@ -288,7 +289,8 @@ public:
 	}
 
 	void test_the_state_of_ima4_goes_on_in_the_next_call_and_restart_drops_it() {
-		// the second call starts with a header that is close to what the first call ended with, so it does not take it
+		// the second call starts with a header that is close to what the first call ended with, so
+		// it does not take it
 		const Bytes data = QuickTimeModernSoundTest::lcgBytes(2 * 34, 99);
 		SoundDecoder first(layoutOf("ima4", 1, 16));
 		Common::Array<int16> whole;

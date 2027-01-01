@@ -24,9 +24,11 @@
 #include "test/system/null_osystem.h"
 #include "test/video/quicktime/modern_sound_support.h"
 
-// The sound handler as a movie drives it: movies of sound that are built from samples in memory, played by a runtime on a manual clock,
-// and the frames that the mix of the movie gives, at the rate of the sound hardware of each release (22050 Hz for 3.0, 44100 Hz for 4.1.2
-// and 5.02). The counting sound of the helper has the number of the frame as its value, so that a frame of the output tells where it came from.
+// The sound handler as a movie drives it: movies of sound that are built from samples in memory,
+// played by a runtime on a manual clock, and the frames that the mix of the movie gives, at the
+// rate of the sound hardware of each release (22050 Hz for 3.0, 44100 Hz for 4.1.2 and 5.02). The
+// counting sound of the helper has the number of the frame as its value, so that a frame of the
+// output tells where it came from.
 
 class QuickTimeModernSoundHandlerTestSuite : public CxxTest::TestSuite {
 	typedef QuickTimeModernSoundTest::Player Player;
@@ -113,7 +115,8 @@ public:
 		TS_ASSERT(player.open(QuickTimeModernSoundTest::soundMovie(spec)));
 		player.start();
 
-		// 2 milliseconds are a tick of 1/600 s: the first chunk is 150 ticks and 5512 frames, so 149 ticks are 5476 frames
+		// 2 milliseconds are a tick of 1/600 s: the first chunk is 150 ticks and 5512 frames, so
+		// 149 ticks are 5476 frames
 		const Common::Array<int16> out = player.run(300, 2);
 		for (uint i = 0; i < 6000; i++) {
 			if (out[2 * i] != left(36 + i) || out[2 * i + 1] != right(36 + i)) {
@@ -130,7 +133,8 @@ public:
 		player.start();
 		const Common::Array<int16> out = player.run(300);
 
-		// the value of the source frame n is 2n: the first two frames are flat, then the line goes up by one a frame
+		// the value of the source frame n is 2n: the first two frames are flat, then the line goes
+		// up by one a frame
 		TS_ASSERT_EQUALS(out[0], 0);
 		TS_ASSERT_EQUALS(out[2], 0);
 		for (uint n = 2; n < 6000; n++) {
@@ -197,6 +201,23 @@ public:
 		const Common::Array<int16> out = player.run(100);
 		for (uint i = 1; i < 1000; i++) {
 			if (out[2 * i] != 0 || out[2 * i + 1] != (int16)((right(i) * 256) >> 8)) {
+				TS_FAIL(Common::String::format("frame %u differs", i).c_str());
+				break;
+			}
+		}
+	}
+
+	void test_a_balance_out_of_range_is_refused() {
+		SoundSpec spec = QuickTimeModernSoundTest::countingSound(44100, 2, 22050);
+		Player player(k30);
+		TS_ASSERT(player.open(QuickTimeModernSoundTest::soundMovie(spec)));
+		player.movie->trackAt(0)->setBalance(128);
+		player.movie->trackAt(0)->setBalance(129);
+		player.movie->trackAt(0)->setBalance(-129);
+		player.start();
+		const Common::Array<int16> out = player.run(100);
+		for (uint i = 1; i < 1000; i++) {
+			if (out[2 * i] != 0 || out[2 * i + 1] != right(i)) {
 				TS_FAIL(Common::String::format("frame %u differs", i).c_str());
 				break;
 			}
@@ -272,7 +293,8 @@ public:
 	}
 
 	void test_edits_of_other_rates_play_one_after_the_other_to_the_end_at_every_release() {
-		// a half second at the rate 1.0, a second of media at 2.0 (two seconds of it) and a quarter of a second at 0.5: the movie lasts 2 s
+		// a half second at the rate 1.0, a second of media at 2.0 (two seconds of it) and a quarter
+		// of a second at 0.5: the movie lasts 2 s
 		const QuickTime::Version versions[3] = {k30, k412, k502};
 		for (int v = 0; v < 3; v++) {
 			const uint32 rate = v == 0 ? 22050 : 44100;
@@ -286,8 +308,8 @@ public:
 			player.start();
 			const Common::Array<int16> out = player.run(2400, 2);
 
-			// the first half second is the media itself, and the sound goes on to the end of the last edit: no stretch of the sound is
-			// lost when the rate changes
+			// the first half second is the media itself, and the sound goes on to the end of the
+			// last edit: no stretch of the sound is lost when the rate changes
 			uint last = 0;
 			for (uint i = 0; i < out.size() / 2; i++) {
 				if (out[2 * i] != 0 || out[2 * i + 1] != 0)
@@ -297,7 +319,8 @@ public:
 			TS_ASSERT(last > rate * 2 - rate / 20);
 			TS_ASSERT(last < rate * 2 + rate / 20);
 
-			// the late first task cuts a few frames of the start: the first frame of the output is one of the media
+			// the late first task cuts a few frames of the start: the first frame of the output is
+			// one of the media
 			const uint skipped = (uint)(out[0] / 2);
 			TS_ASSERT(skipped < 100);
 			for (uint i = 0; i < rate / 2 - 100; i++) {
@@ -317,7 +340,8 @@ public:
 		player.start(-0x10000);
 		const Common::Array<int16> out = player.run(400);
 
-		// the original starts a tick before the end: 37 frames, and the first frame that is played is the one before them
+		// the original starts a tick before the end: 37 frames, and the first frame that is played
+		// is the one before them
 		for (uint i = 0; i < 6000; i++) {
 			const int16 expected = left(22050 - 1 - 37 - i);
 			if (out[2 * i] != expected || out[2 * i + 1] != expected) {
@@ -373,8 +397,9 @@ public:
 	void test_4_1_2_drops_what_the_first_preparation_made_and_prepares_again_at_the_first_task() {
 		const QuickTime::Version versions[2] = {k412, k502};
 		for (int v = 0; v < 2; v++) {
-			// a sound at the rate of the device: a tick late is 73.5 frames. The sound that was prepared before is cut at 73; the sound that
-			// is prepared again at the first task starts at the frame that the time is, 74.
+			// a sound at the rate of the device: a tick late is 73.5 frames. The sound that was
+			// prepared before is cut at 73; the sound that is prepared again at the first task
+			// starts at the frame that the time is, 74.
 			SoundSpec spec = QuickTimeModernSoundTest::countingSound(88200, 2, 44100, 11025);
 			Player once(versions[v]);
 			TS_ASSERT(once.open(QuickTimeModernSoundTest::soundMovie(spec)));
@@ -391,9 +416,10 @@ public:
 	}
 
 	void test_a_late_start_is_cut_by_what_is_left_of_the_chunk_and_not_by_the_time_that_went_by() {
-		// A chunk of 2048 frames at 22050 Hz is 55.7 ticks long, which the movie counts as 56. A sound that starts a tick late keeps the 55
-		// ticks that are left: 2021.25 frames, taken as 2022 (the new scale is the larger one), so 26 frames are cut and not the 36 of the
-		// tick itself.
+		// A chunk of 2048 frames at 22050 Hz is 55.7 ticks long, which the movie counts as 56. A
+		// sound that starts a tick late keeps the 55 ticks that are left: 2021.25 frames, taken as
+		// 2022 (the new scale is the larger one), so 26 frames are cut and not the 36 of the tick
+		// itself.
 		SoundSpec spec = QuickTimeModernSoundTest::countingSound(22050, 2, 22050, 2048);
 		Player player(k412);
 		TS_ASSERT(player.open(QuickTimeModernSoundTest::soundMovie(spec)));
@@ -461,7 +487,8 @@ public:
 		Common::Array<int16> decoded;
 		decoder.decode(spec.data.data(), 64 * 40, decoded);
 
-		// the track is as long as its media (69 ticks are 2535 frames of the 2560): the edit plays it at the rate 1.0
+		// the track is as long as its media (69 ticks are 2535 frames of the 2560): the edit plays
+		// it at the rate 1.0
 		Common::Array<EditSpec> edits;
 		edits.push_back(EditSpec(69, 0, 0x10000));
 		Player player(k30);
@@ -478,7 +505,8 @@ public:
 	}
 
 	void test_ima4_of_two_channels_played_backward_keeps_its_packets_whole_and_takes_the_chunks_from_the_last() {
-		// every packet is a level (the predictor of its header, with codes that do not move it), far from the one of its neighbours
+		// every packet is a level (the predictor of its header, with codes that do not move it),
+		// far from the one of its neighbours
 		const uint32 packets = 40;
 		int16 levels[40];
 		SoundSpec spec;
@@ -508,8 +536,9 @@ public:
 			player.start(-0x10000);
 			const Common::Array<int16> out = player.run(40);
 
-			// a level is held for most of the 64 frames of its packet (the frame after a header is in between); the levels that are heard go
-			// from a packet near the end to the first, whatever they are made of
+			// a level is held for most of the 64 frames of its packet (the frame after a header is
+			// in between); the levels that are heard go from a packet near the end to the first,
+			// whatever they are made of
 			Common::Array<int16> heard;
 			int16 level = 0;
 			uint held = 0;
@@ -541,7 +570,8 @@ public:
 	}
 
 	void test_the_adpcm_blocks_of_windows_are_played_from_4_1_2_on() {
-		// forty blocks of 1024 bytes, 2041 frames each: headers that the decoder takes, codes at random
+		// forty blocks of 1024 bytes, 2041 frames each: headers that the decoder takes, codes at
+		// random
 		const uint32 blocks = 40;
 		SoundSpec spec;
 		spec.format = "twos";
@@ -599,7 +629,8 @@ public:
 		player.start();
 		player.run(1000);
 
-		// the frames were pulled at the pace of the host clock: the sound clock says what the host says, to a few milliseconds
+		// the frames were pulled at the pace of the host clock: the sound clock says what the host
+		// says, to a few milliseconds
 		QuickTime::ClockTime time;
 		player.rig.runtime().soundClock().getTime(nullptr, time);
 		TS_ASSERT(time.value > 940000 && time.value < 1060000);

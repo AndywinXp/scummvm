@@ -149,7 +149,23 @@ MODULE_OBJS += \
 	quicktime/modern/sound.o \
 	quicktime/modern/sound_convert.o \
 	quicktime/modern/sound_filter.o \
+	quicktime/modern/sound_mace.o \
+	quicktime/modern/sound_mace_tables.o \
 	quicktime/modern/sound_output.o \
+	quicktime/modern/sound_purevoice.o \
+	quicktime/modern/sound_purevoice_erasure.o \
+	quicktime/modern/sound_purevoice_filters.o \
+	quicktime/modern/sound_purevoice_frame.o \
+	quicktime/modern/sound_purevoice_lsp.o \
+	quicktime/modern/sound_purevoice_lsptables.o \
+	quicktime/modern/sound_purevoice_synth.o \
+	quicktime/modern/sound_purevoice_tables.o \
+	quicktime/modern/sound_qdmc.o \
+	quicktime/modern/sound_qdmc_events.o \
+	quicktime/modern/sound_qdmc_fft.o \
+	quicktime/modern/sound_qdmc_huffman.o \
+	quicktime/modern/sound_qdmc_synth.o \
+	quicktime/modern/sound_qdmc_tables.o \
 	quicktime/modern/sound_rate.o \
 	quicktime/modern/sprite.o \
 	quicktime/modern/sprite_coverage.o \

@@ -37,15 +37,18 @@ namespace {
 // The least that the handler keeps queued ahead of the movie, milliseconds
 const int32 kPreferredQueueMillis = 2100;
 
-// The stretch of the sound that a start prepares at once: 2.0625 seconds of movie time at the rate of play (16.16)
+// The stretch of the sound that a start prepares at once: 2.0625 seconds of movie time at the rate
+// of play (16.16)
 const Fixed kPrimingSeconds = 0x21000;
 
-// A frame rate times a rate, both 16.16, as a 16.16 number (the product is unsigned and may use all 32 bits of the result)
+// A frame rate times a rate, both 16.16, as a 16.16 number (the product is unsigned and may use all
+// 32 bits of the result)
 uint32 fixedMulDivToInt(uint32 a, uint32 b) {
 	return (uint32)(((uint64)a * b) >> 16);
 }
 
-// A quotient rounded to the nearest, halves away from zero; what does not fit in 32 bits is held to the ends
+// A quotient rounded to the nearest, halves away from zero; what does not fit in 32 bits is held to
+// the ends
 int32 divideRounded(int64 numerator, int32 divisor) {
 	const bool negative = (numerator < 0) != (divisor < 0);
 	const uint64 magnitude = numerator < 0 ? (uint64)0 - (uint64)numerator : (uint64)numerator;
@@ -67,22 +70,6 @@ int32 multiplyDivide(int32 a, int32 b, int32 c) {
 
 	const int64 quotient = (int64)a * b / c;
 	return (int32)CLIP<int64>(quotient, INT32_MIN, INT32_MAX);
-}
-
-// A chunk played backward is turned around in place by the bytes of one packet of every channel: 1 swaps bytes, 2 or 4 swap 16 bit units
-// (so a stereo 16 bit sound has its sides exchanged), other sizes (compressed packets) stay as they are
-void reverseChunk(Common::Array<byte> &bytes, uint32 frameBytes) {
-	if (frameBytes == 1) {
-		const uint32 count = bytes.size();
-		for (uint32 i = 0; i < count / 2; i++)
-			SWAP(bytes[i], bytes[count - 1 - i]);
-	} else if (frameBytes == 2 || frameBytes == 4) {
-		const uint32 units = bytes.size() / 2;
-		for (uint32 i = 0; i < units / 2; i++) {
-			SWAP(bytes[2 * i], bytes[2 * (units - 1 - i)]);
-			SWAP(bytes[2 * i + 1], bytes[2 * (units - 1 - i) + 1]);
-		}
-	}
 }
 
 class SoundHandlerComponent : public MediaHandlerComponent {
@@ -125,7 +112,8 @@ TimeValue SoundMediaHandler::unpinnedTime() const {
 	return clampTime(convertTimeScale(record.value, record.scale, _movieScale));
 }
 
-// A time of the movie as the time of the sound: going backward it is counted back from the end of the track
+// A time of the movie as the time of the sound: going backward it is counted back from the end of
+// the track
 TimeValue SoundMediaHandler::playTime(TimeValue movieTime) const {
 	return _forward ? movieTime : _segmentEnd - movieTime;
 }
@@ -157,7 +145,8 @@ TimeValue SoundMediaHandler::ticksOf(int64 micros) const {
 
 // The part of the track that plays
 
-// The first and the last time of the movie that the track shows media at inside the active segment of the movie
+// The first and the last time of the movie that the track shows media at inside the active segment
+// of the movie
 void SoundMediaHandler::trackSegment(TimeValue &start, TimeValue &end) const {
 	start = -1;
 	end = -1;
@@ -265,7 +254,8 @@ void SoundMediaHandler::recomputeBounds() {
 	}
 }
 
-// What plays of the track changed: what was prepared goes when the part that plays starts elsewhere or got shorter
+// What plays of the track changed: what was prepared goes when the part that plays starts elsewhere
+// or got shorter
 void SoundMediaHandler::refreshSegment() {
 	TimeValue start, end;
 	trackSegment(start, end);
@@ -386,6 +376,9 @@ void SoundMediaHandler::setVolume(int16 volume) {
 }
 
 void SoundMediaHandler::setBalance(int16 balance) {
+	if (balance < -128 || balance > 128)
+		return;
+
 	_balance = balance;
 	_output->setVolume(_volume, _balance);
 }
@@ -393,8 +386,9 @@ void SoundMediaHandler::setBalance(int16 balance) {
 ComponentResult SoundMediaHandler::preroll(TimeValue movieTime, Fixed rate) {
 	const ComponentResult error = startAtMediaTime(movieTime, rate);
 
-	// From 4.1.2 the movie takes the clock of the sound after the first preparation, and a change of the time base closes the channel
-	// of a sound that is not playing: what was prepared is dropped, and the first task of the movie prepares the sound again
+	// From 4.1.2 the movie takes the clock of the sound after the first preparation, and a change
+	// of the time base closes the channel of a sound that is not playing: what was prepared is
+	// dropped, and the first task of the movie prepares the sound again
 	if (!_clockTaken && host().version() >= kVersion4_12) {
 		const bool prepared = _schedulingReady;
 		flushAll();
@@ -413,7 +407,8 @@ void SoundMediaHandler::timeJumped() {
 
 	_callbackState = 0;
 
-	// A loop that starts over goes on with the sound prepared across its end, unless the jump is a seek
+	// A loop that starts over goes on with the sound prepared across its end, unless the jump is a
+	// seek
 	if (_allowLoop && _forward && _rateAbs && _deferredEnd != 0 && _output->oldFramesLeft() <= (uint)_output->getRate() / 20) {
 		_loopShift = _started ? _loopShift + _segmentEnd - host().timeBase().getStartTime(_movieScale) : 0;
 		_nextBufferStart = _deferredStart;
@@ -452,8 +447,9 @@ ComponentResult SoundMediaHandler::setRate(Fixed rate) {
 	const Fixed rateAbs = rate < 0 ? -rate : rate;
 	const bool forward = rate >= 0;
 
-	// A turn of the direction and a stop drop what is queued. Another rate in the same direction changes the pitch of the sound that
-	// plays, and the sound that waits is made for it when it comes due.
+	// A turn of the direction and a stop drop what is queued. Another rate in the same direction
+	// changes the pitch of the sound that plays, and the sound that waits is made for it when it
+	// comes due.
 	if (!(_forward == forward && rateAbs)) {
 		flushAll();
 	} else if (_started && _rateAbs != rateAbs) {
@@ -464,8 +460,9 @@ ComponentResult SoundMediaHandler::setRate(Fixed rate) {
 	recomputeBounds();
 	_lookahead = fixMul(rateAbs ? rateAbs : 0x10000, _preferredQueue);
 
-	// 4.1.2: the sound starts only while the time of the clock is in the range of the segment. The original compares the upper
-	// half of the 64 bit time with the start of the range and the lower half with its end.
+	// 4.1.2: the sound starts only while the time of the clock is in the range of the segment. The
+	// original compares the upper half of the 64 bit time with the start of the range and the lower
+	// half with its end.
 	bool insideSegment = true;
 	if (host().capabilities().has(kCapSoundQueueV4)) {
 		TimeRecord record;
@@ -579,10 +576,16 @@ bool SoundMediaHandler::chunkLayout(uint32 index, ChunkInfo &chunk, SoundLayout 
 	if (layout.format == kSoundFormatQdm2 && host().version() < kVersion4_12)
 		return false;
 
+	// The samples of a track with variable compression are groups of packets, and the sample tables
+	// here count frames
+	if (layout.isMace() && descriptions[chunk.descriptionId - 1].sound.compressionId == -2)
+		return false;
+
 	return true;
 }
 
-// The sample that a media time is in, taken back to the start of its packet, and the chunk that holds it
+// The sample that a media time is in, taken back to the start of its packet, and the chunk that
+// holds it
 bool SoundMediaHandler::locateSample(TimeValue mediaTime, uint32 &sample, ChunkInfo &chunk) const {
 	SampleSource &samples = host().samples();
 	uint32 found = 0;
@@ -607,8 +610,8 @@ bool SoundMediaHandler::locateSample(TimeValue mediaTime, uint32 &sample, ChunkI
 	return true;
 }
 
-// The media time at which a run of frames of a chunk ends: where the frame after it starts, and where the last frame
-// of the media starts when there is none
+// The media time at which a run of frames of a chunk ends: where the frame after it starts, and
+// where the last frame of the media starts when there is none
 TimeValue SoundMediaHandler::runEndTime(const ChunkInfo &chunk, uint32 offset, uint32 count) const {
 	SampleSource &samples = host().samples();
 	const uint32 after = chunk.firstSample + offset + count;
@@ -654,7 +657,8 @@ void SoundMediaHandler::scheduleSamples(TimeValue mediaStart, TimeValue duration
 		scheduleBackward(mediaStart, duration);
 }
 
-// Walk the edits forward from a time for a stretch of time: one entry for the part of every chunk that plays
+// Walk the edits forward from a time for a stretch of time: one entry for the part of every chunk
+// that plays
 void SoundMediaHandler::scheduleForward(TimeValue mediaStart, TimeValue duration) {
 	TimeValue endTime = mediaStart + duration;
 	bool followsFirstChunk;
@@ -686,7 +690,8 @@ void SoundMediaHandler::scheduleForward(TimeValue mediaStart, TimeValue duration
 			if (!_allowLoop || _segmentEnd > mediaStart)
 				return;
 
-			// Past the end of a loop the sound of its next turn is prepared, from the start of the time base
+			// Past the end of a loop the sound of its next turn is prepared, from the start of the
+			// time base
 			deferred = true;
 			mediaStart = host().timeBase().getStartTime(_movieScale);
 			endTime = mediaStart + 1;
@@ -822,7 +827,8 @@ void SoundMediaHandler::scheduleForward(TimeValue mediaStart, TimeValue duration
 	_cursor.editIndex = 0;
 }
 
-// The same backward: the times are counted back from the end of the track and the chunks are taken from the last to the first
+// The same backward: the times are counted back from the end of the track and the chunks are taken
+// from the last to the first
 void SoundMediaHandler::scheduleBackward(TimeValue mediaStart, TimeValue duration) {
 	const TimeValue endTime = mediaStart - duration;
 	bool followsFirstChunk;
@@ -932,7 +938,8 @@ void SoundMediaHandler::scheduleBackward(TimeValue mediaStart, TimeValue duratio
 
 // The sound reaches the output
 
-// Turn a stretch of an entry into a piece of the output: decode it and give it the rate that it plays at
+// Turn a stretch of an entry into a piece of the output: decode it and give it the rate that it
+// plays at
 bool SoundMediaHandler::buildPiece(const Entry &entry, uint32 offset, uint32 count, SoundPiece &piece) {
 	ChunkInfo chunk;
 	SoundLayout layout;
@@ -957,16 +964,18 @@ bool SoundMediaHandler::buildPiece(const Entry &entry, uint32 offset, uint32 cou
 
 		decoder->decode(bytes.data(), frames, pcm);
 	} else {
-		// The chunk is turned around as a whole, and the frames of the entry are counted in the turned data
+		// The chunk is turned around as a whole, and the frames of the entry are counted in the
+		// turned data
 		const uint32 chunkBytes = layout.framesToBytes(chunk.sampleCount);
 		if (samples.readChunkBytes(chunk.index, 0, chunkBytes, bytes) != kNoErr)
 			return false;
 
-		reverseChunk(bytes, layout.packetBytes);
+		reverseChunk(bytes, layout);
 		decoder->decode(bytes.data() + layout.framesToBytes(offset), frames, pcm);
 	}
 
-	// The rate of the sound at the output: the rate of the edit times the rate of play, applied to the frame rate of the description
+	// The rate of the sound at the output: the rate of the edit times the rate of play, applied to
+	// the frame rate of the description
 	EntryRates rates;
 	if (!entryRates(entry.editRate, _rateAbs, layout.rate16, rates))
 		return false;
@@ -993,8 +1002,9 @@ void SoundMediaHandler::giveToOutput(const Entry &entry, uint32 offset, uint32 c
 	_output->queue(piece);
 }
 
-// Hand the entries that wait to the output. The first one of a sound waits for the time of the movie to reach its start;
-// when that time is past (the movie started a few ticks ago) the frames of the time that went by are cut from its start.
+// Hand the entries that wait to the output. The first one of a sound waits for the time of the
+// movie to reach its start; when that time is past (the movie started a few ticks ago) the frames
+// of the time that went by are cut from its start.
 void SoundMediaHandler::feedOutput(TimeValue now) {
 	if (!_started) {
 		// What is over is not played, and the next turn of a loop waits for the movie to start over
