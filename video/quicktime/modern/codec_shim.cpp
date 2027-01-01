@@ -158,6 +158,18 @@ bool ruleApplies(OutputRule rule, OSType tag, const Graphics::PixelFormat &desti
 	}
 }
 
+// The rows of a picture of 5-6-5 words with the five bits of each component, the green widened by repeating its lowest bit.
+void cutTo555(Graphics::Surface &picture, int top, int bottom) {
+	top = MAX<int>(top, 0);
+	bottom = MIN<int>(bottom, picture.h);
+
+	for (int y = top; y < bottom; y++) {
+		uint16 *row = (uint16 *)picture.getBasePtr(0, y);
+		for (int x = 0; x < picture.w; x++)
+			row[x] = (uint16)rgb565From555((row[x] & 0x1F) | ((row[x] >> 1) & 0x7FE0));
+	}
+}
+
 // Keep the marks of the blocks of a Cinepak picture up to date with the sample that was just
 // decoded.
 void followBlocks(Common::ScopedPtr<CinepakBlocks> &blocks, const IcmFrame &frame) {
@@ -390,6 +402,11 @@ void convertBand(OutputRule rule, const Graphics::Surface &image, Graphics::Surf
 			} else {
 				// the five bits of a component are the top ones of its eight
 				const uint32 word = rgb555Truncated(red, green, blue);
+				if (wide565) {
+					destination.setPixel(x, y, rgb565From555(word));
+					continue;
+				}
+
 				destination.setPixel(x, y, destination.format.RGBToColor((byte)(((word >> 10) & 0x1F) << 3), (byte)(((word >> 5) & 0x1F) << 3),
 					(byte)((word & 0x1F) << 3)));
 			}
@@ -498,6 +515,10 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	// Sorenson Video 3 writes 32 bit pixels, with the alpha plane of the stream when it has one,
 	// and nothing else
 	if (rule == kRuleSvq3) {
+		// a display of 5-6-5 words gets its pixels from the decoder, with the six bits of green
+		if (frame.destinationFormat == kPixel16LE565)
+			wants.pixelFormats.push_back(kPixel16LE565);
+
 		wants.pixelFormats.push_back(tag32());
 		return kNoErr;
 	}
@@ -613,6 +634,10 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 
 		return kNoErr;
 	}
+
+	// A decoder of 15 bit words writes the 5-6-5 words of the display itself, which leaves what it does not decode as it was
+	if (raw == kFormat555 && frame.destinationFormat == kPixel16LE565)
+		wants.pixelFormats.push_back(kPixel16LE565);
 
 	wants.pixelFormats.push_back(pixelFormatTagOf(raw, 0));
 	if (wants.pixelFormats[0] != tag32())
@@ -756,6 +781,10 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 		const ComponentResult plain = codecError(callDecompressBand(*_inner, shim->inner, request));
 		if (plain == kNoErr && rule == kRuleCinepak16)
 			followBlocks(shim->cinepak, frame);
+
+		// The kernels of JPEG cut the pixels of a 5-6-5 display to five bits per component and repeat the lowest bit of the green
+		if (plain == kNoErr && rule == kRuleJpeg && frame.destination && frame.destination->format == kFormat565)
+			cutTo555(*frame.destination, frame.startLine, frame.stopLine);
 
 		bool bottomFirst = false;
 		if (plain == kNoErr && isMotionJpeg(_profile.fourcc) && frame.destination &&

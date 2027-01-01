@@ -28,6 +28,7 @@
 #include "common/util.h"
 
 #include "video/quicktime/common/fixmath.h"
+#include "video/quicktime/modern/codec_formats.h"
 #include "video/quicktime/modern/double_rows.h"
 #include "video/quicktime/modern/indexed.h"
 #include "video/quicktime/modern/indexed_tables.h"
@@ -102,6 +103,8 @@ public:
 	bool hasAlphaChannel() const { return !_indexed && _bytes == 4 && _format.aBits() != 0; }
 
 	bool isDirect16() const { return !_indexed && _bytes == 2; }
+
+	bool isDirect565() const { return isDirect16() && _format.gBits() == 6; }
 
 	// Whether the source is direct with 8 bit channels: the sources that the 16 bit destinations
 	// dither.
@@ -230,13 +233,19 @@ class DirectPainter {
 public:
 	// resampled: the copy is made by the stretch of QuickDraw, which diffuses the error of the
 	// quantisation to a target of 16 bits like the transfers do
+	// raster: the pixels are written by QuickDraw and not by a converter of the image compression manager
 	DirectPainter(const Graphics::PixelFormat &format, const GraphicsMode &mode, const SourcePlane &source, int width, Version version,
-			bool resampled = false) : _format(format),
+			bool resampled = false, bool raster = false) : _format(format),
 			_bytes(format.bytesPerPixel), _family(transferFamily(mode)), _mode(mode.mode & ~kModeDitherCopy), _source(source),
-			_version(version), _reverse(true) {
+			_version(version), _reverse(true), _raster(raster) {
 		_bits[0] = 8 - format.rLoss;
 		_bits[1] = 8 - format.gLoss;
 		_bits[2] = 8 - format.bLoss;
+		_wide565 = format.bytesPerPixel == 2 && format.gBits() == 6;
+
+		// QuickDraw works on the 5-5-5 words of a 5-6-5 device and widens them when it writes
+		if (_wide565)
+			_bits[1] = 5;
 
 		for (int i = 0; i < 3; i++)
 			_op[i] = mode.opColor[i];
@@ -320,7 +329,7 @@ public:
 	bool copiesPlain() const { return _family == kFamilyCopy && !_diffuse && !_dither; }
 
 	// The pixel that a plain copy stores for a colour.
-	uint32 plainPixel(const Color &c) const { return storeColor(c.red, c.green, c.blue, 255); }
+	uint32 plainPixel(const Color &c) const { return storeRaster(c.red, c.green, c.blue); }
 
 	// A pixel the clip leaves out: the error that was to be diffused into it is forgotten.
 	void skip(int column) {
@@ -345,11 +354,13 @@ private:
 	bool _dither;
 	bool _diffuse;
 	bool _reverse;
+	bool _raster;
 	Common::Array<int> _errorRight;
 	Common::Array<int> _errorDown;
 	uint32 _weight[3];
 	uint32 _limit[3];
 	bool _halfBlend;
+	bool _wide565;
 
 	uint32 maxOf(int channel) const { return (1u << _bits[channel]) - 1; }
 
@@ -366,12 +377,31 @@ private:
 		}
 	}
 
+	// A converter of the image compression manager makes the 5-6-5 word of a 5-5-5 one by repeating the lowest bit of green
 	uint32 storeColor(int r, int g, int b, int a) const {
+		if (_wide565)
+			return _raster ? storeRaster(r, g, b) : rgb565From555(rgb555Truncated((byte)r, (byte)g, (byte)b));
+
 		return _format.ARGBToColor((byte)a, (byte)r, (byte)g, (byte)b);
+	}
+
+	// QuickDraw widens the same word with a clear low bit in 4.1.2 and by repeating it in 3.0
+	uint32 storeRaster(int r, int g, int b) const {
+		if (!_wide565)
+			return storeColor(r, g, b, 255);
+
+		const uint32 word = rgb555Truncated((byte)r, (byte)g, (byte)b);
+		return _version >= kVersion4_12 ? ((word & 0x7FE0) << 1) | (word & 0x1F) : rgb565From555(word);
 	}
 
 	void copy(byte *pixel, const Color &c, int column, int row) const {
 		int r = c.red, g = c.green, b = c.blue;
+
+		// A word of a 5-6-5 picture that goes to a 5-6-5 picture through a converter is copied as it is
+		if (_wide565 && !_raster && _source.isDirect565()) {
+			writePixel(pixel, _bytes, ((uint32)(r >> 3) << 11) | ((uint32)(g >> 2) << 5) | (uint32)(b >> 3));
+			return;
+		}
 
 		if (_dither) {
 			int d = kOrderedDither[row & 3][column & 3];
@@ -397,7 +427,7 @@ private:
 		int b = (int)(channel[2] << (8 - _bits[2]));
 		// the format cuts the low bits: give it the 8 bit value that has the channel in its high
 		// bits
-		writePixel(pixel, _bytes, storeColor(r | (r >> _bits[0]), g | (g >> _bits[1]), b | (b >> _bits[2]), 255));
+		writePixel(pixel, _bytes, storeRaster(r | (r >> _bits[0]), g | (g >> _bits[1]), b | (b >> _bits[2])));
 	}
 
 	// The channels of the colour of the source in the space of the target: cut to the bits of the
@@ -405,6 +435,10 @@ private:
 	// neighbours left.
 	void sourceChannels(const Color &c, int column, uint32 *channel) {
 		int value[3] = {c.red, c.green, c.blue};
+
+		// QuickDraw reads a source of 5-6-5 words with five bits of green
+		if (_wide565 && _source.isDirect565())
+			value[1] = (c.green & 0xF8) | (c.green >> 5);
 
 		if (!_diffuse) {
 			for (int i = 0; i < 3; i++)
@@ -433,13 +467,23 @@ private:
 			uint32 key[3] = {(uint32)(_op[0] >> 8) >> (8 - _bits[0]), (uint32)(_op[1] >> 8) >> (8 - _bits[1]), (uint32)(_op[2] >> 8) >> (8 - _bits[2])};
 			bool same = s[0] == key[0] && s[1] == key[1] && s[2] == key[2];
 
+			// 4.1.2 compares the word that QuickDraw makes of the source, with the green widened by a clear bit, with the one of the key,
+			// which has the lowest bit of its green repeated
+			if (_wide565 && _version >= kVersion4_12 && (key[1] & 1))
+				same = false;
+
 			// The key is compared with the whole word of the source, whose alpha byte is part of
 			// it: a pixel with an alpha is never the key.
 			if (_source.hasAlphaChannel() && c.alpha != 0 && _bits[0] == 8)
 				same = false;
 
-			if (same)
+			// QuickDraw writes back the pixel that it does not draw
+			if (same) {
+				if (_wide565)
+					writeChannels(pixel, d);
+
 				return;
+			}
 
 			writeChannels(pixel, s);
 			return;
@@ -532,7 +576,8 @@ private:
 			return;
 
 		if (alpha == 255) {
-			writePixel(pixel, _bytes, storeColor(c.red, c.green, c.blue, 255));
+			writePixel(pixel, _bytes, _version >= kVersion4_12 ? _format.ARGBToColor(255, (byte)c.red, (byte)c.green, (byte)c.blue) :
+				storeColor(c.red, c.green, c.blue, 255));
 			return;
 		}
 
@@ -541,7 +586,7 @@ private:
 		_format.colorToARGB(old, oa, dr, dg, db);
 		uint32 out[3];
 
-		if (_version >= kVersion4_12 && _bytes == 2 && _bits[0] == 5 && _bits[1] == 5)
+		if (_version >= kVersion4_12 && _bytes == 2 && _bits[0] == 5 && _format.gBits() == 5)
 			readSignExtended(old, dr, dg, db);
 
 		if (_version >= kVersion4_12) {
@@ -671,6 +716,10 @@ private:
 	void blendScaled(byte *pixel, const Color &c, uint32 old, int column, int row) const {
 		byte oa, dr, dg, db;
 		_format.colorToARGB(old, oa, dr, dg, db);
+
+		// QuickDraw reads the destination of 5-6-5 words with five bits of green
+		if (_wide565)
+			dg = (byte)((dg & 0xF8) | (dg >> 5));
 		uint32 out[3];
 		int dest[3] = {dr, dg, db};
 		int source[3] = {c.red, c.green, c.blue};
@@ -706,8 +755,9 @@ private:
 		writeColor(pixel, out);
 	}
 
+	// The alpha converters of 4.1.2 pack the six green bits of a 5-6-5 word themselves
 	void writeColor(byte *pixel, const uint32 *channel) const {
-		writePixel(pixel, _bytes, storeColor((int)(channel[0] & 0xFF), (int)(channel[1] & 0xFF), (int)(channel[2] & 0xFF), 255));
+		writePixel(pixel, _bytes, _format.ARGBToColor(255, (byte)(channel[0] & 0xFF), (byte)(channel[1] & 0xFF), (byte)(channel[2] & 0xFF)));
 	}
 };
 
@@ -2111,7 +2161,9 @@ void drawSampled(const TransferSource &source, const TransferTarget &target, con
 	if (sampler.dithersItself())
 		painted.mode &= ~kModeDitherCopy;
 
-	DirectPainter painter(out.format, painted, plane, area.width(), version, sampler.resamples());
+	// 4.1.2 has no converter for the pictures of 1, 2 and 4 bits
+	const bool raster = sampler.resamples() || options.raster || (version >= kVersion4_12 && source.isIndexed() && source.depth < 8);
+	DirectPainter painter(out.format, painted, plane, area.width(), version, sampler.resamples(), raster);
 	MatteMask mask(options.matte, options.matteOffset, destination, sampler);
 
 	// A stretch that QuickDraw makes to a device of 16 bits is written by words

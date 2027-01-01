@@ -798,7 +798,7 @@ public:
 
 			// Red as the 5 bits of the high bits of the component, and the top bit that the color of the original carries; the pixels of a
 			// 5-6-5 picture are written with their two bytes the other way round
-			const uint16 red = kinds[k] ? 0x00F8 : 0xFC00;
+			const uint16 red = kinds[k] ? 0xF800 : 0xFC00;
 			for (int y = 0; y < kHeight; y++) {
 				for (int x = 0; x < kWidth; x++) {
 					const bool inside = x >= 3 && x < 8 && y >= 2 && y < 5;

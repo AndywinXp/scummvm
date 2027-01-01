@@ -286,8 +286,11 @@ public:
 	/**
 	 * Fill the area with the background and damage it (the uncovering of a
 	 * track that went).
+	 *
+	 * @param quickDraw  Whether QuickDraw erases the area, which 4.1.2 does with a
+	 *                   clear low bit in the green of a 5-6-5 word.
 	 */
-	void erase(const QuickTime::Region &area);
+	void erase(const QuickTime::Region &area, bool quickDraw = true);
 
 	/**
 	 * Draw a picture into another one.
@@ -319,6 +322,14 @@ public:
 		const GraphicsMode &mode, Layer *destination = nullptr);
 
 	/**
+	 * Draw a picture that only moves as the image codec of the original does when its matrix has no
+	 * scale: the converter that copies the picture as it is counts the pixels of its rows and its
+	 * columns from the first one.
+	 */
+	void drawMoved(const Layer &source, const Common::Rect &sourceRect, const QuickTime::Matrix &matrix, const QuickTime::Region *clip, const Matte *matte,
+		const GraphicsMode &mode, Layer *destination = nullptr);
+
+	/**
 	 * Copy the composite into the movie surface through the region with
 	 * kModeDitherCopy, the way a movie shows what its tracks drew together.
 	 */
@@ -326,9 +337,10 @@ public:
 
 private:
 	void drawThrough(const Layer &source, const Common::Rect &sourceRect, const QuickTime::Matrix &matrix, const QuickTime::Region *clip, const Matte *matte,
-		const GraphicsMode &mode, Layer *destination, TransferPath path);
+		const GraphicsMode &mode, Layer *destination, TransferPath path, bool moved);
 	void fillSurface(Graphics::ManagedSurface &surface);
-	void eraseSurface(Graphics::ManagedSurface &surface, const QuickTime::Region &area, int originX, int originY);
+	uint32 eraseColor(const Graphics::PixelFormat &format) const;
+	void eraseSurface(Graphics::ManagedSurface &surface, const QuickTime::Region &area, int originX, int originY, bool quickDraw);
 
 	const QuickTime::DisplayModel &_display;
 	QuickTime::Version _version;

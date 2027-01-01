@@ -25,6 +25,9 @@
 #include "common/util.h"
 #include "graphics/fontman.h"
 
+#include "video/quicktime/modern/codec_formats.h"
+#include "video/quicktime/modern/transfer.h"
+
 namespace QuickTimeModern {
 
 namespace {
@@ -91,6 +94,12 @@ uint32 TextPixels::invert(uint32 pixel) const {
 }
 
 uint32 TextPixels::pixel(byte red, byte green, byte blue) const {
+	// QuickDraw cuts the colours to five bits and widens the green of a 5-6-5 word: with a clear low bit from 4.1.2 on, by repeating it before
+	if (_format.bytesPerPixel == 2 && _format.gBits() == 6) {
+		const uint32 word = rgb555Truncated(red, green, blue);
+		return _version >= QuickTime::kVersion4_12 ? ((word & 0x7FE0) << 1) | (word & 0x1F) : rgb565From555(word);
+	}
+
 	if (_format.bytesPerPixel != 1 || !_palette || _paletteSize == 0)
 		return _format.RGBToColor(red, green, blue);
 
@@ -404,7 +413,7 @@ void TextLayout::paintRange(const TextPaint &paint, uint32 start, uint32 end, co
 			continue;
 
 		if (!invert) {
-			paint.image->fillRect(rect, fill);
+			QuickTimeModern::fillRect(TransferTarget(*paint.image->surfacePtr()), rect, fill);
 			if (paint.mask)
 				paint.mask->fillRect(rect, 255);
 

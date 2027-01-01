@@ -73,10 +73,8 @@ uint32 Span16Writer::blendPair(uint32 destination, uint32 mask, uint32 source, i
 // The pixel at a place of the rows as the original has them: a row is a whole number of pairs, and the one after the last pixel of
 // a row is the first of the next. The places are counted from the left of the surface; the pixels of a row of it that are not
 // in the picture are reached too.
-// The 5-6-5 pairs are made from the pixels as the words of the machine have them, while the picture keeps them with the bytes of each pixel
-// the other way round
 uint32 Span16Writer::pixelValue(uint32 pixel) const {
-	return _is565 ? ((pixel & 0xFFu) << 8) | ((pixel >> 8) & 0xFFu) : pixel & 0xFFFFu;
+	return pixel & 0xFFFFu;
 }
 
 uint16 *Span16Writer::pixelAt(int32 index) const {

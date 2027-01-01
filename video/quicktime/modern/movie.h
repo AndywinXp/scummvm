@@ -545,7 +545,7 @@ private:
 	void handleActivationChanges();
 	void updateCompositor(const Common::Rect &newBox);
 	void settle();
-	void eraseRegion(const QuickTime::Region &area);
+	void eraseRegion(const QuickTime::Region &area, bool quickDraw = true);
 	void setBackground();
 	QuickTime::TimeValue nearestInterestingTime(uint32 flags, QuickTime::TimeValue searchTime, QuickTime::Fixed rate,
 		QuickTime::TimeValue comparisonTime) const;

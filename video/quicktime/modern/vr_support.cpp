@@ -133,6 +133,16 @@ bool VrSupport::makePlayer() {
 	options.tiles = _tiles.get();
 	options.host = _host.get();
 	options.display = &_canvasDisplay;
+
+	// 5.0.2 makes the faces of a cubic panorama, and so its view, in the pixel format of the
+	// display, with 16 bits at the least, unless the media asks for high quality, which gives
+	// 32 bit pixels
+	const VrViewHandler *viewHandler = VrViewHandler::from(_viewTrack->handler());
+	const uint depth = _movie.compositor().display().depth;
+	if (options.version >= kVersion5_02 && depth < 24 && !(viewHandler && viewHandler->asksHighQuality())) {
+		_cubicDisplay = DisplayModel::forDepth(depth < 15 ? 15 : depth);
+		options.cubicDisplay = &_cubicDisplay;
+	}
 	options.resources = runtimeOptions.resources;
 	options.ini = runtimeOptions.ini;
 	options.viewRect = _viewRect;

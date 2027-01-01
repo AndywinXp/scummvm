@@ -712,6 +712,10 @@ int32 Vr2Player::triggerHotSpot(uint32 id) {
 	return activateHotSpot(hotSpot);
 }
 
+const Graphics::PixelFormat *Vr2Player::viewFormat() const {
+	return _view ? _view->pictureFormat() : nullptr;
+}
+
 bool Vr2Player::needsDraw() const {
 	return _view && (_redraw || _view->needsDraw());
 }

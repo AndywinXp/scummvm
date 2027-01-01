@@ -713,6 +713,7 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 	TransferOptions options;
 	options.mode = _mode;
 	options.matte = _matte;
+	options.raster = _matte != nullptr;
 
 	// Sorenson Video 3 keeps its picture in a buffer of its own, which the original draws without
 	// the dither flag

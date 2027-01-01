@@ -23,6 +23,7 @@
 
 #include "video/quicktime/common/matrix.h"
 #include "video/quicktime/modern/compositor.h"
+#include "video/quicktime/modern/movie.h"
 
 namespace QuickTimeModern {
 
@@ -103,6 +104,10 @@ void VrViewHandler::attach(QuickTimeVr::Player *player, const Common::Rect &view
 	invalidate();
 }
 
+bool VrViewHandler::asksHighQuality() const {
+	return (playHints() & kHintHighQuality) != 0;
+}
+
 void VrViewHandler::detach() {
 	_player = nullptr;
 }
@@ -139,14 +144,21 @@ bool VrViewHandler::drawView(Layer &target) {
 	Graphics::ManagedSurface &surface = target.surface();
 	const bool plain = matrixType(drawMatrix()) == kMatrixIdentity;
 
+	// the view is made in the format that the node asks for, the one of the player otherwise
+	const Graphics::PixelFormat *nodeFormat = _player->viewFormat();
+	const Graphics::PixelFormat &format = nodeFormat ? *nodeFormat : _format;
+
 	// The view of the format of the layer, at the place where the view is, is drawn into the layer
 	// itself
-	if (plain && surface.format == _format && surface.w >= _view.right && surface.h >= _view.bottom)
+	if (plain && surface.format == format && surface.w >= _view.right && surface.h >= _view.bottom)
 		return _player->draw(surface);
 
 	Compositor &compositor = host().compositor();
+	if (_canvas && _canvas->surface().format != format)
+		releaseCanvas();
+
 	if (!_canvas)
-		_canvas = compositor.newLayer(Common::Rect(_view.right, _view.bottom), _format);
+		_canvas = compositor.newLayer(Common::Rect(_view.right, _view.bottom), format);
 
 	if (!_player->draw(_canvas->surface()))
 		return false;
@@ -154,7 +166,7 @@ bool VrViewHandler::drawView(Layer &target) {
 	// A layer with a palette or with fewer than 8 bits for each colour takes the picture dithered
 	GraphicsMode mode;
 	mode.mode = compositor.display().depth < 24 ? (uint16)kModeDitherCopy : (uint16)kModeSrcCopy;
-	compositor.draw(*_canvas, Common::Rect(_view.right, _view.bottom), drawMatrix(), nullptr, nullptr, mode, &target);
+	compositor.drawMoved(*_canvas, Common::Rect(_view.right, _view.bottom), drawMatrix(), nullptr, nullptr, mode, &target);
 	return true;
 }
 

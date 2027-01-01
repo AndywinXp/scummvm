@@ -1096,11 +1096,11 @@ void ModernMovie::handleActivationChanges() {
 		eraseRegion(uncovered);
 }
 
-void ModernMovie::eraseRegion(const Region &area) {
+void ModernMovie::eraseRegion(const Region &area, bool quickDraw) {
 	if (area.isEmpty() || _compositor->box().isEmpty())
 		return;
 
-	_compositor->erase(area);
+	_compositor->erase(area, quickDraw);
 }
 
 Common::Rect ModernMovie::pictureBox(const Common::Rect &movieBox) const {
@@ -1215,7 +1215,13 @@ uint32 ModernMovie::runTask(uint32 taskFlags) {
 			if (!direct && _hasCompositeArea) {
 				Region area = _compositeArea;
 				area.intersectRect(dirtyRect);
-				eraseRegion(area);
+
+				// A picture seen through a matte is drawn with QuickDraw, which erases what is under it as well
+				bool matted = false;
+				for (uint i = 0; i < _activeTracks.size(); i++)
+					matted = matted || (_activeTracks[i]->needsComposite() && _activeTracks[i]->matte());
+
+				eraseRegion(area, matted);
 			}
 		} else {
 			direct = false;

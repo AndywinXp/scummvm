@@ -104,6 +104,9 @@ public:
 	/** The player goes: the handler draws nothing any more. */
 	void detach();
 
+	/** Whether the play hints of the media ask for high quality. */
+	bool asksHighQuality() const;
+
 protected:
 	QuickTime::ComponentResult idle(QuickTime::TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) override;
 

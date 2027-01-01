@@ -95,6 +95,7 @@ public:
 	int32 update(ImagingMode mode) override;
 	int32 setImagingProperty(ImagingMode mode, ImagingProperty property, int32 value) override;
 	bool needsDraw() const override;
+	const Graphics::PixelFormat *viewFormat() const override;
 	bool draw(Graphics::ManagedSurface &target) override;
 	bool objectFrame(ObjectFrame &frame) const override;
 

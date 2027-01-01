@@ -27,6 +27,7 @@
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/timebase.h"
+#include "video/quicktime/modern/transfer.h"
 
 namespace QuickTimeModern {
 
@@ -514,7 +515,12 @@ void TextMediaHandler::ensureImage() {
 
 	releaseImage();
 	Compositor &compositor = host().compositor();
-	_image = compositor.newLayer(Common::Rect(_width, _height), compositor.display().frameFormat());
+	// the fonts do not draw into pixels of three bytes: the text is made in 32 bits and converted when it is drawn
+	Graphics::PixelFormat format = compositor.display().frameFormat();
+	if (format.bytesPerPixel == 3)
+		format = Graphics::PixelFormat(4, 8, 8, 8, 8, 16, 8, 0, 24);
+
+	_image = compositor.newLayer(Common::Rect(_width, _height), format);
 	if (compositor.display().isIndexed())
 		_image->setPalette(compositor.palette(), 256, 0);
 }
@@ -620,7 +626,7 @@ void TextMediaHandler::paintSample(const TextPixels &pixels, const TextLayout &l
 
 void TextMediaHandler::render(const TextPixels &pixels, int32 offsetVertical, int32 offsetHorizontal) {
 	Graphics::ManagedSurface &surface = _image->surface();
-	surface.fillRect(Common::Rect(surface.w, surface.h), pixels.pixel(_state.background));
+	QuickTimeModern::fillRect(TransferTarget(*surface.surfacePtr()), Common::Rect(surface.w, surface.h), pixels.pixel(_state.background));
 	if (_keyed) {
 		if (_mask.w != surface.w || _mask.h != surface.h)
 			_mask.create(surface.w, surface.h, Graphics::PixelFormat::createFormatCLUT8());
@@ -653,7 +659,8 @@ bool TextMediaHandler::draw(TimeValue mediaTime, Layer *target) {
 	ensureImage();
 	Compositor &compositor = host().compositor();
 	const bool indexed = compositor.display().isIndexed();
-	const TextPixels pixels(_image->surface().format, indexed ? _image->palette() : nullptr, indexed ? compositor.display().paletteSize() : 0);
+	const TextPixels pixels(_image->surface().format, indexed ? _image->palette() : nullptr, indexed ? compositor.display().paletteSize() : 0,
+		host().version());
 
 	int32 offsetVertical = 0;
 	int32 offsetHorizontal = 0;

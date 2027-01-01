@@ -85,6 +85,7 @@ bool CubicView::load(TileDecoder &decoder, const Graphics::PixelFormat &format) 
 	if (_sample.hotSpots.trackId != 0)
 		_hotSpotFaces.load(decoder, _sample.hotSpots, count, Graphics::PixelFormat::createFormatCLUT8(), _sample.faces);
 
+	_pictureFormat = format;
 	_hotSpotPictureValid = false;
 	_dirty = true;
 	return true;

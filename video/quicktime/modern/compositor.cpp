@@ -24,6 +24,7 @@
 #include "common/textconsole.h"
 #include "common/util.h"
 
+#include "video/quicktime/modern/codec_formats.h"
 #include "video/quicktime/modern/indexed_tables.h"
 #include "video/quicktime/modern/matte.h"
 #include "video/quicktime/modern/transfer.h"
@@ -128,7 +129,8 @@ void Compositor::releaseLayer(Layer *layer) {
 void Compositor::setCompositeNeeded(bool needed) {
 	if (needed && !_composite) {
 		_composite = newLayer(_box, _display.frameFormat());
-		fillSurface(_composite->surface());
+		fillRect(TransferTarget(*_composite->surface().surfacePtr()), Common::Rect(_composite->surface().w, _composite->surface().h),
+			eraseColor(_composite->surface().format));
 	} else if (!needed && _composite) {
 		releaseLayer(_composite);
 	}
@@ -141,7 +143,15 @@ void Compositor::fillSurface(Graphics::ManagedSurface &surface) {
 	fillRect(TransferTarget(*surface.surfacePtr()), Common::Rect(surface.w, surface.h), _background);
 }
 
-void Compositor::eraseSurface(Graphics::ManagedSurface &surface, const Region &area, int originX, int originY) {
+uint32 Compositor::eraseColor(const Graphics::PixelFormat &format) const {
+	// 4.1.2 erases through the raster of QuickDraw, which widens the five green bits of a 5-6-5 word with a clear low bit
+	if (_version >= kVersion4_12 && format.bytesPerPixel == 2 && format.gBits() == 6)
+		return _background & ~0x20u;
+
+	return _background;
+}
+
+void Compositor::eraseSurface(Graphics::ManagedSurface &surface, const Region &area, int originX, int originY, bool quickDraw) {
 	if (!surface.w || !surface.h)
 		return;
 
@@ -149,8 +159,10 @@ void Compositor::eraseSurface(Graphics::ManagedSurface &surface, const Region &a
 	Common::Rect bounds = area.bounds();
 	bounds.translate(-originX, -originY);
 
+	const uint32 color = quickDraw ? eraseColor(surface.format) : _background;
+
 	if (area.isRect()) {
-		fillRect(target, bounds, _background);
+		fillRect(target, bounds, color);
 		return;
 	}
 
@@ -159,35 +171,40 @@ void Compositor::eraseSurface(Graphics::ManagedSurface &surface, const Region &a
 	for (int y = bounds.top; y < bounds.bottom; y++) {
 		for (int x = bounds.left; x < bounds.right; x++) {
 			if (area.contains(x + originX, y + originY))
-				fillRect(target, Common::Rect(x, y, x + 1, y + 1), _background);
+				fillRect(target, Common::Rect(x, y, x + 1, y + 1), color);
 		}
 	}
 }
 
-void Compositor::erase(const Region &area) {
+void Compositor::erase(const Region &area, bool quickDraw) {
 	if (area.isEmpty())
 		return;
 
-	eraseSurface(_surface, area, _box.left, _box.top);
+	eraseSurface(_surface, area, _box.left, _box.top, quickDraw);
 
 	if (_composite)
-		eraseSurface(_composite->surface(), area, _composite->bounds().left, _composite->bounds().top);
+		eraseSurface(_composite->surface(), area, _composite->bounds().left, _composite->bounds().top, quickDraw);
 
 	damage(area.bounds());
 }
 
 void Compositor::draw(const Layer &source, const Common::Rect &sourceRect, const Matrix &matrix, const Region *clip, const Matte *matte,
 		const GraphicsMode &mode, Layer *destination) {
-	drawThrough(source, sourceRect, matrix, clip, matte, mode, destination, kPathCopyBits);
+	drawThrough(source, sourceRect, matrix, clip, matte, mode, destination, kPathCopyBits, false);
 }
 
 void Compositor::drawImage(const Layer &source, const Common::Rect &sourceRect, const Matrix &matrix, const Region *clip, const Matte *matte,
 		const GraphicsMode &mode, Layer *destination) {
-	drawThrough(source, sourceRect, matrix, clip, matte, mode, destination, kPathImageCodec);
+	drawThrough(source, sourceRect, matrix, clip, matte, mode, destination, kPathImageCodec, false);
+}
+
+void Compositor::drawMoved(const Layer &source, const Common::Rect &sourceRect, const Matrix &matrix, const Region *clip, const Matte *matte,
+		const GraphicsMode &mode, Layer *destination) {
+	drawThrough(source, sourceRect, matrix, clip, matte, mode, destination, kPathImageCodec, true);
 }
 
 void Compositor::drawThrough(const Layer &source, const Common::Rect &sourceRect, const Matrix &matrix, const Region *clip, const Matte *matte,
-		const GraphicsMode &mode, Layer *destination, TransferPath path) {
+		const GraphicsMode &mode, Layer *destination, TransferPath path, bool moved) {
 	Graphics::ManagedSurface &out = destination ? destination->surface() : _surface;
 
 	if (!out.w || !out.h || !source.surface().w || !source.surface().h)
@@ -207,6 +224,7 @@ void Compositor::drawThrough(const Layer &source, const Common::Rect &sourceRect
 	options.matte = matte;
 	options.path = path;
 	options.smoothDouble = path == kPathImageCodec;
+	options.raster = matte != nullptr;
 
 	if (clip) {
 		clipped = *clip;
@@ -244,7 +262,14 @@ void Compositor::drawThrough(const Layer &source, const Common::Rect &sourceRect
 		}
 	}
 
-	transferWarp(from, sourceRect, local, to, options, _version);
+	// A picture that only moves goes through the converter that copies it as it is
+	if (moved && !options.matte && matrixType(local) <= kMatrixTranslate) {
+		Common::Rect placed = sourceRect;
+		transformRect(local, placed);
+		transferRect(from, sourceRect, to, placed, options, _version);
+	} else {
+		transferWarp(from, sourceRect, local, to, options, _version);
+	}
 
 	if (!destination) {
 		Common::Rect area = sourceRect;

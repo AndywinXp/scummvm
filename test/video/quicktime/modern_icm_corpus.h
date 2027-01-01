@@ -145,10 +145,11 @@ public:
 	 * Start over with a new picture; the sequence is made by the first sample.
 	 */
 	void begin() {
-		// the sequence belongs to the environment that it was made in
+		// the sequence belongs to the environment that it was made in; a depth of 16 is the display of
+		// 5-5-5 words of the original, 565 the one of 5-6-5 words
 		_sequence.reset();
 		_sequenceDescription = 0;
-		_env.reset(new IcmEnv(_version, _depth == 16 ? 15 : _depth, _width, _height));
+		_env.reset(new IcmEnv(_version, _depth == 16 ? 15 : (_depth == 565 ? 16 : _depth), _width, _height));
 		registerModernCodecs(_env->components, _env->version, _env->capabilities);
 
 		// a movie shows white where nothing was drawn

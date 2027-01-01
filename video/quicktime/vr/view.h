@@ -160,6 +160,12 @@ public:
 	virtual bool drawsItself() const { return true; }
 
 	/**
+	 * The pixel format that the view makes its picture in when it is not the one of the
+	 * display; 0 when the picture is made in the format of the target.
+	 */
+	virtual const Graphics::PixelFormat *pictureFormat() const { return nullptr; }
+
+	/**
 	 * Whether the picture is out of date: the view or the size changed since
 	 * the last draw.
 	 */

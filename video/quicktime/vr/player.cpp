@@ -84,8 +84,8 @@ namespace {
  */
 class RealViewFactory : public ViewFactory {
 public:
-	RealViewFactory(QuickTime::Version version, TileDecoder &decoder, const Graphics::PixelFormat &format, const Common::Rect &viewRect)
-		: _version(version), _decoder(decoder), _format(format), _viewRect(viewRect), _cube(nullptr) {}
+	RealViewFactory(QuickTime::Version version, TileDecoder &decoder, const Graphics::PixelFormat &format, const Graphics::PixelFormat &cubeFormat, const Common::Rect &viewRect)
+		: _version(version), _decoder(decoder), _format(format), _cubeFormat(cubeFormat), _viewRect(viewRect), _cube(nullptr) {}
 
 	NodeView *createView(const NodeData &node) override {
 		_cube = nullptr;
@@ -96,7 +96,7 @@ public:
 		if (node.panorama.cubic) {
 			Common::ScopedPtr<CubicView> cube(new CubicView(_version, node));
 
-			if (!cube->load(_decoder, _format))
+			if (!cube->load(_decoder, _cubeFormat))
 				return nullptr;
 
 			_cube = cube.get();
@@ -163,6 +163,7 @@ private:
 	QuickTime::Version _version;
 	TileDecoder &_decoder;
 	Graphics::PixelFormat _format;
+	Graphics::PixelFormat _cubeFormat;
 	Common::Rect _viewRect;
 	const NodeView *_cube;
 };
@@ -200,7 +201,8 @@ Player *createVr2Player(const PlayerOptions &options) {
 
 	const QuickTime::DisplayModel fallback = QuickTime::DisplayModel::forDepth(32);
 	const Graphics::PixelFormat format = options.display ? options.display->frameFormat() : fallback.frameFormat();
-	ViewFactory *views = new RealViewFactory(options.version, *options.tiles, format, made.viewRect);
+	const Graphics::PixelFormat cubeFormat = options.cubicDisplay ? options.cubicDisplay->frameFormat() : format;
+	ViewFactory *views = new RealViewFactory(options.version, *options.tiles, format, cubeFormat, made.viewRect);
 	Common::ScopedPtr<Vr2Player> player(new Vr2Player(made, new WorldNodes(world), views));
 
 	if (player->start() != kErrNone)

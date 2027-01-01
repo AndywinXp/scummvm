@@ -96,6 +96,7 @@ public:
 	bool hotSpotRegion(uint32 id, QuickTime::Region &region) override;
 	void setImaging(ImagingMode mode, ImagingProperty property, uint32 value) override;
 	bool needsDraw() const override { return _dirty; }
+	const Graphics::PixelFormat *pictureFormat() const override { return &_pictureFormat; }
 	bool draw(Graphics::ManagedSurface &target, const Common::Rect &area, ImagingMode mode) override;
 
 private:
@@ -115,6 +116,7 @@ private:
 	uint32 _staticQuality;
 	uint32 _motionQuality;
 	bool _dirty;
+	Graphics::PixelFormat _pictureFormat;
 
 	void activate();
 	void ensureActive();

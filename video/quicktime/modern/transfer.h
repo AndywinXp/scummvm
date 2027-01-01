@@ -88,8 +88,9 @@ struct TransferOptions {
 	Common::Point matteOffset;         // Added to the coordinates of a pixel of the source surface to find it in the coordinates of the matte bounds.
 	TransferPath path;                 // Who scales, flips and turns the picture.
 	bool smoothDouble;                 // A picture at exactly twice its size is made smooth, as the converters for raw pictures do.
+	bool raster;                       // QuickDraw writes the pixels, which it does for a picture drawn through the bits of a matte.
 
-	TransferOptions() : clip(nullptr), matte(nullptr), path(kPathImageCodec), smoothDouble(false) {}
+	TransferOptions() : clip(nullptr), matte(nullptr), path(kPathImageCodec), smoothDouble(false), raster(false) {}
 };
 
 /**

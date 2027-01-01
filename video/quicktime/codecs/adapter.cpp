@@ -453,6 +453,13 @@ ComponentResult CodecAdapter::writeRows(State &state, const DecompressRequest &r
 				from.colorToARGB(readPixel(src + x * from.bytesPerPixel, from.bytesPerPixel), a, r, g, b);
 			}
 
+			// the words of 15 bits go to a display of 5-6-5 words with the lowest bit of green repeated
+			if (from.bytesPerPixel == 2 && from.gBits() == 5 && to.bytesPerPixel == 2 && to.gBits() == 6) {
+				const uint32 word = READ_UINT16(src + x * 2);
+				writePixel(dst + x * 2, 2, ((word & 0x7FE0) << 1) | (word & 0x3F));
+				continue;
+			}
+
 			writePixel(dst + x * to.bytesPerPixel, to.bytesPerPixel, to.ARGBToColor(a, r, g, b));
 		}
 	}

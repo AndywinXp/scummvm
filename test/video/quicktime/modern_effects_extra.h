@@ -497,10 +497,9 @@ public:
 	void test_the_border_is_drawn_in_the_pixels_of_a_display_of_16_bits() {
 		using namespace QuickTimeModernEffectsExtraTest;
 
-		// The colour is the pixel of the display: red takes the top five bits of a 5-5-5 pixel and of a 5-6-5 one; the 5-6-5 pixels of the border
-		// are written with their two bytes the other way round
+		// The colour is the pixel of the display: red takes the top five bits of a 5-5-5 pixel and of a 5-6-5 one
 		const QuickTime::OSType formats[2] = {QuickTimeModern::kPixel16LE555, QuickTimeModern::kPixel16LE565};
-		const uint32 red[2] = {0x7C00, 0x00F8};
+		const uint32 red[2] = {0x7C00, 0xF800};
 		for (int f = 0; f < 2; f++) {
 			Common::ScopedPtr<QuickTimeModern::EffectCodec> codec(QuickTimeModern::createSmpteEffect(QuickTime::kVersion4_12));
 			Pictures pictures(kWidth, kHeight, formats[f]);
@@ -555,9 +554,6 @@ public:
 					const uint32 level = wide32[y * kWidth + x] & 0xFF;
 					int red, green, blue;
 					uint32 pixel = pixels[y * kWidth + x];
-					if (f == 1)
-						pixel = ((pixel & 0xFF) << 8) | (pixel >> 8);
-
 					channels(pixel, f == 1, red, green, blue);
 					TS_ASSERT_EQUALS(red, green);
 					TS_ASSERT_EQUALS(green, blue);

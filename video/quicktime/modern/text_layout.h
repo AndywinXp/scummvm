@@ -81,8 +81,10 @@ public:
 	 * @param palette      The red, green and blue bytes of its colours, 0 for a surface that has no
 	 *                     palette.
 	 * @param paletteSize  The number of colours.
+	 * @param version      The release; it decides how the green of a 5-6-5 word is widened.
 	 */
-	TextPixels(const Graphics::PixelFormat &format, const byte *palette, uint paletteSize) : _format(format), _palette(palette), _paletteSize(paletteSize) {}
+	TextPixels(const Graphics::PixelFormat &format, const byte *palette, uint paletteSize, QuickTime::Version version = QuickTime::kVersion3_0) : _format(format), _palette(palette),
+		_paletteSize(paletteSize), _version(version) {}
 
 	uint32 pixel(const TextColor &color) const;
 	uint32 pixel(byte red, byte green, byte blue) const;
@@ -96,6 +98,7 @@ private:
 	Graphics::PixelFormat _format;
 	const byte *_palette;
 	uint _paletteSize;
+	QuickTime::Version _version;
 };
 
 struct TextLine {

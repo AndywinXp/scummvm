@@ -137,6 +137,7 @@ private:
 	Common::ScopedPtr<Host> _host;
 	QuickTimeVr::HostCursor _hostCursor;
 	QuickTime::DisplayModel _canvasDisplay;
+	QuickTime::DisplayModel _cubicDisplay;
 	Graphics::PixelFormat _canvasFormat;
 	Common::Rect _viewRect;
 	ModernTrack *_viewTrack;

@@ -121,13 +121,9 @@ ComponentResult EffectCodec::bandDecompress(ComponentInstance *instance, const I
 	const OSType format = formatOfSurface(*frame.destination);
 	OSType sourcesFormat = sourceFormat(format);
 
-	// 3.0 on a display of 16 bits has big endian words, which the pictures that it does not convert are read as
-	if (_version < kVersion4_12 && (frame.displayFormat == kPixel16LE555 || frame.displayFormat == kPixel16LE565)) {
-		if (sourcesFormat == kPixel16LE555)
-			sourcesFormat = kPixel16BE555;
-		else if (sourcesFormat == kPixel16LE565)
-			sourcesFormat = kPixel16BE565;
-	}
+	// 3.0 on a display of 15 bits has big endian words, which the pictures that it does not convert are read as
+	if (_version < kVersion4_12 && frame.displayFormat == kPixel16LE555 && sourcesFormat == kPixel16LE555)
+		sourcesFormat = kPixel16BE555;
 	Common::Array<const Graphics::Surface *> sources;
 	const uint count = parameters.countChildren(0, kTagSource);
 	for (uint id = 1; id <= count; id++) {

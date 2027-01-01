@@ -182,11 +182,12 @@ struct PlayerOptions {
 	TileDecoder *tiles;                       // Decodes the image tracks; must outlive the player.
 	PlayerHost *host;                         // Must outlive the player.
 	const QuickTime::DisplayModel *display;   // The display that the pictures are made for; must outlive the player.
+	const QuickTime::DisplayModel *cubicDisplay; // The display that the faces and the view of a cubic panorama are made for; 0: display.
 	QuickTime::ResourcePack *resources;       // Cursors and bar art; 0: the ordinary arrow and no bar.
 	QuickTime::IniValues ini;                 // The resolution and the cache size of the first generation.
 	Common::Rect viewRect;                    // Where the picture lies in the picture of the movie.
 
-	PlayerOptions() : version(QuickTime::kVersion1_1), source(nullptr), tiles(nullptr), host(nullptr), display(nullptr), resources(nullptr) {}
+	PlayerOptions() : version(QuickTime::kVersion1_1), source(nullptr), tiles(nullptr), host(nullptr), display(nullptr), cubicDisplay(nullptr), resources(nullptr) {}
 };
 
 /**
@@ -306,6 +307,12 @@ public:
 	virtual int32 setImagingProperty(ImagingMode mode, ImagingProperty property, int32 value) = 0;
 
 	virtual bool needsDraw() const = 0;
+
+	/**
+	 * The pixel format that draw() makes the picture of the node in when it is not the one of
+	 * the display (the faces of a cubic panorama); 0 when the target has the format of the display.
+	 */
+	virtual const Graphics::PixelFormat *viewFormat() const { return nullptr; }
 
 	/**
 	 * Draw the picture of the node. An object node draws nothing: its picture
