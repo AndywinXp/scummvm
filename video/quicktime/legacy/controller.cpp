@@ -35,7 +35,8 @@ using namespace QuickTime;
 
 namespace {
 
-// The rectangle of the original that stands for the whole display: the grow box is allowed as far as it
+// The rectangle of the original that stands for the whole display: the grow box is allowed as far
+// as it
 const int kDesktopSide = 32767;
 
 bool isZeroSize(const Common::Rect &rect) {
@@ -108,6 +109,8 @@ void StandardController::init() {
 	_sliderSized = false;
 	_fetchedVolume = 0;
 	_faderVolume = 0;
+	_faderPlaceLeft = 0;
+	_popupInSurface = true;
 	_lastClickTime = 0;
 	_lastStopClickTime = 0;
 	_lastPressTime = 0;
@@ -193,7 +196,8 @@ void StandardController::layoutChanged() {
 }
 
 void StandardController::setMovie() {
-	// What the controller learns about the movie when it takes it: the tracks decide what the speaker and the steps do
+	// What the controller learns about the movie when it takes it: the tracks decide what the
+	// speaker and the steps do
 	clearSelectionBounds();
 
 	// A movie without a picture gets a bar of ten buttons
@@ -321,7 +325,8 @@ ComponentResult StandardController::setControllerBounds(const Common::Rect &boun
 			area.right = area.left + 1;
 	}
 
-	// The bar goes under what is left for the movie; a movie that has a picture takes that area as its box
+	// The bar goes under what is left for the movie; a movie that has a picture takes that area as
+	// its box
 	if (!isZeroSize(area) && !isZeroSize(movieBox()))
 		_movie.setBox(area);
 
@@ -394,7 +399,59 @@ int StandardController::capturedPart() const {
 }
 
 Common::Rect StandardController::faderRect() const {
-	return _faderShown ? _faderRect : Common::Rect();
+	if (!_faderShown)
+		return Common::Rect();
+
+	Common::Rect window = _faderRect;
+	if (!_popupInSurface)
+		window.moveTo(_faderPlaceLeft, window.top);
+
+	return window;
+}
+
+bool StandardController::popupImage(QuickTime::PopupImage &image, const QuickTime::DisplayModel &display) const {
+	if (!_faderShown)
+		return false;
+
+	image.rect = faderRect();
+	const int width = image.rect.width();
+	const int height = image.rect.height();
+	Graphics::ManagedSurface slider(width, height, display.frameFormat());
+	if (display.isIndexed())
+		slider.setPalette(display.palette, 0, 256);
+
+	_bar->drawFader(slider, Common::Point(0, 0), Common::Rect(width, height), display, _faderVolume);
+
+	// The slider has the colours of the display: the entries of its table, or the colours that its format keeps
+	const Graphics::PixelFormat format = Graphics::PixelFormat::createFormatRGBA32();
+	image.pixels.resize(width * height);
+	for (int y = 0; y < height; y++) {
+		for (int x = 0; x < width; x++) {
+			byte red, green, blue;
+			const uint32 pixel = slider.getPixel(x, y);
+			if (display.isIndexed()) {
+				red = display.palette[pixel * 3];
+				green = display.palette[pixel * 3 + 1];
+				blue = display.palette[pixel * 3 + 2];
+			} else {
+				slider.format.colorToRGB(pixel, red, green, blue);
+			}
+
+			image.pixels[y * width + x] = format.ARGBToColor(255, red, green, blue);
+		}
+	}
+
+	return true;
+}
+
+Common::Rect StandardController::faderArea() const {
+	if (!_faderShown)
+		return Common::Rect();
+
+	// The window of the original, as far as the picture reaches
+	Common::Rect area = _faderRect;
+	area.clip(Common::Rect(barRect().left, 0, barRect().right, barRect().bottom));
+	return area;
 }
 
 ControllerBarState StandardController::barState() const {
@@ -405,13 +462,21 @@ ControllerBarState StandardController::barState() const {
 	state.volumePressed = (_captureKind == kCapturePart && _capturePart == kPartVolume) || _captureKind == kCaptureFader;
 	state.growBoxPressed = _growBoxHeld;
 	state.thumbPressed = _dragging;
+	state.fader = _faderShown;
+	if (_faderShown) {
+		state.faderOrigin = _faderRect.origin();
+		state.faderClip = Common::Rect(barRect().left, 0, barRect().right, barRect().bottom);
+		state.faderVolume = _faderVolume;
+	}
+
 	state.movieTime = movieTime();
 	state.duration = _lastDisplayedTime == 0 ? 1 : _lastDisplayedTime;
 	state.selectionStart = _selectionBegin;
 	state.selectionDuration = _selectionDuration;
 	state.trackWidth = _trackWidth;
 
-	// The speaker shows the volume of the movie unless there is nothing to hear or the controller plays every frame
+	// The speaker shows the volume of the movie unless there is nothing to hear or the controller
+	// plays every frame
 	if (_stickyError == kSoundSupportNotAvailable) {
 		state.speaker = kSpeakerNoSupport;
 	} else if (_stickyError == kNoSoundTrackInMovie || _playEveryFrame) {
@@ -433,7 +498,8 @@ ControllerBarState StandardController::barState() const {
 }
 
 void StandardController::updateSliderThumb(TimeValue time) {
-	// A hidden bar draws nothing, and a slider that never had a size has no track to draw the thumb on
+	// A hidden bar draws nothing, and a slider that never had a size has no track to draw the thumb
+	// on
 	if (_hidden || !_sliderSized)
 		return;
 
@@ -462,7 +528,18 @@ bool StandardController::needsDraw() {
 	return now.active != _drawnState.active || now.playing != _drawnState.playing || now.pressedPart != _drawnState.pressedPart ||
 		now.volumePressed != _drawnState.volumePressed || now.growBoxPressed != _drawnState.growBoxPressed || now.thumbPressed != _drawnState.thumbPressed ||
 		now.speaker != _drawnState.speaker || now.selectionStart != _drawnState.selectionStart || now.selectionDuration != _drawnState.selectionDuration ||
-		now.duration != _drawnState.duration || now.trackWidth != _drawnState.trackWidth;
+		now.duration != _drawnState.duration || now.trackWidth != _drawnState.trackWidth || now.fader != _drawnState.fader ||
+		(now.fader && (now.faderOrigin != _drawnState.faderOrigin || now.faderClip != _drawnState.faderClip || now.faderVolume != _drawnState.faderVolume));
+}
+
+void StandardController::drawBarOnly(Graphics::ManagedSurface &surface, const DisplayModel &display) const {
+	const Common::Rect bar = barRect();
+	if (isEmptyRect(bar))
+		return;
+
+	ControllerBarState state = barState();
+	state.monochrome = display.depth == 1;
+	_bar->draw(surface, bar, display, _layout, state);
 }
 
 const Graphics::Surface *StandardController::compose(const MovieOutput &output) {
@@ -491,15 +568,14 @@ const Graphics::Surface *StandardController::compose(const MovieOutput &output) 
 	state.monochrome = output.display().depth == 1;
 	_bar->draw(*_picture, bar, output.display(), _layout, state);
 
+	if (state.fader && _popupInSurface)
+		_bar->drawFader(*_picture, state.faderOrigin, state.faderClip, output.display(), state.faderVolume);
+
 	_drawnState = state;
 	_drawnLayout = _layout.number();
 	_drawnBar = bar;
 	_drawn = true;
 	return &_picture->rawSurface();
-}
-
-void StandardController::drawFader(Graphics::ManagedSurface &surface, const Common::Point &origin, const DisplayModel &display) const {
-	_bar->drawFader(surface, origin, display, _faderVolume);
 }
 
 ComponentResult StandardController::dispatch(ComponentInstance *instance, int16 selector, void *params) {

@@ -31,7 +31,8 @@ namespace QuickTimeVr {
 
 namespace {
 
-// The texts of the bar are two lists of strings of the resources: the names of the buttons, and the same with the keys that do the same
+// The texts of the bar are two lists of strings of the resources: the names of the buttons, and the
+// same with the keys that do the same
 const uint16 kHelpTexts = 45537;
 const uint16 kHelpTextsWithKeys = 45538;
 
@@ -39,8 +40,36 @@ const uint16 kHelpTextsWithKeys = 45538;
 const uint32 kDoubleClickTicks = 32;
 const int kDoubleClickDistance = 3;
 
-// How far from the slider of the volume the pointer may be before the volume goes back to what it was
+// How far from the slider of the volume the pointer may be before the volume goes back to what it
+// was
 const int kVolumeReach = 15;
+
+// The numbers of the slider of the volume: the size of its window, and the height of the thumb that
+// the position of the thumb is worked out from and how far it moves. The 4.1.2 slider is made of
+// the pictures of the colour display, which are narrower.
+struct SliderNumbers {
+	int width;
+	int height;
+	int thumbHeight;
+	int span;
+};
+
+SliderNumbers sliderNumbers(QuickTime::Version version) {
+	SliderNumbers numbers = {17, 73, 10, 57};
+
+	if (version >= QuickTime::kVersion5_02) {
+		numbers.width = 15;
+		numbers.height = 71;
+		numbers.thumbHeight = 14;
+		numbers.span = 47;
+	} else if (version >= QuickTime::kVersion4_12) {
+		numbers.width = 14;
+		numbers.thumbHeight = 12;
+		numbers.span = 53;
+	}
+
+	return numbers;
+}
 
 void readStrings(Common::SeekableReadStream *stream, Common::Array<Common::String> &strings) {
 	if (!stream)
@@ -154,7 +183,8 @@ BarRects Bar::layout(int width) const {
 	const uint8 buttonMinimum = _version >= QuickTime::kVersion4_12 ? 16 : 17;
 	const uint8 sideWidth = _version >= QuickTime::kVersion5_02 ? 17 : 16;
 
-	// The buttons that the width allows are chosen from the right end first, as the original does; the ones at the left are placed in order
+	// The buttons that the width allows are chosen from the right end first, as the original does;
+	// the ones at the left are placed in order
 	if (_sizeBox)
 		remaining -= sideShift;
 
@@ -247,7 +277,8 @@ bool Bar::partEnabled(int part) const {
 	return true;
 }
 
-// The row of the sheet of a button: not available, ready, or pressed; a button that is ready looks pressed while the mouse holds it
+// The row of the sheet of a button: not available, ready, or pressed; a button that is ready looks
+// pressed while the mouse holds it
 int Bar::stateOf(int part) const {
 	int state = 2;
 
@@ -272,7 +303,8 @@ int Bar::stateOf(int part) const {
 Common::String Bar::helpText(int part) const {
 	const Common::Array<Common::String> &texts = _host.keysEnabled() ? _helpWithKeys : _help;
 
-	// The text of a part is the one with its number in the list of the first release, which counts from 1
+	// The text of a part is the one with its number in the list of the first release, which counts
+	// from 1
 	return part >= 0 && (uint)part < texts.size() ? texts[part] : Common::String();
 }
 
@@ -368,7 +400,8 @@ void Bar::beginPress(int part, HeldAction action, const Common::Point &point) {
 	trackPress(point);
 }
 
-// While a button is held, the action of pressing it is done when the pointer is over it and undone when it leaves; the button looks pressed meanwhile
+// While a button is held, the action of pressing it is done when the pointer is over it and undone
+// when it leaves; the button looks pressed meanwhile
 void Bar::trackPress(const Common::Point &point) {
 	if (_held.part == kBarNone)
 		return;
@@ -439,7 +472,8 @@ void Bar::pressUp() {
 	}
 }
 
-// What a click does when its time is over: a button that goes back does it when it is let go over itself, and zooming stops
+// What a click does when its time is over: a button that goes back does it when it is let go over
+// itself, and zooming stops
 void Bar::finishLongClick() {
 	_longClickPending = false;
 
@@ -463,8 +497,9 @@ void Bar::finishLongClick() {
 	}
 }
 
-// The button that shows the hot spots shows them while it is held and a double click time longer, and a double click keeps them shown until the
-// next click. In the newest release a click just switches them.
+// The button that shows the hot spots shows them while it is held and a double click time longer,
+// and a double click keeps them shown until the next click. In the newest release a click just
+// switches them.
 void Bar::pressHotSpots(bool sameClick, const Common::Point &point) {
 	const bool always = (_pressModifiers & Common::KBD_ALT) == 0;
 
@@ -485,10 +520,12 @@ void Bar::pressHotSpots(bool sameClick, const Common::Point &point) {
 	}
 }
 
-// The volume slider is set up so that its thumb is under the pointer for the volume that the movie has, and the volume follows the pointer over it
+// The volume slider is set up so that its thumb is under the pointer for the volume that the movie
+// has, and the volume follows the pointer over it
 void Bar::startVolume(const Common::Point &point) {
 	if ((_pressModifiers & Common::KBD_ALT) != 0) {
-		// With the option key the speaker is a switch that mutes: the volume goes to its opposite while it is held
+		// With the option key the speaker is a switch that mutes: the volume goes to its opposite
+		// while it is held
 		beginPress(kBarVolume, kHeldMute, point);
 		return;
 	}
@@ -507,27 +544,51 @@ void Bar::startVolume(const Common::Point &point) {
 	_volumeSeenInside = false;
 	_volumeFirst = true;
 	_volumePressY = point.y;
-	const uint8 volumeThumbHeight = _version >= QuickTime::kVersion5_02 ? 14 : 10;
-	const uint8 volumeSliderSpan = _version >= QuickTime::kVersion5_02 ? 47 : 57;
 
-	_volumeLocalY = volumeThumbHeight + volumeSliderSpan - volumeSliderSpan * _volumeAtDown / _volumeMax;
+	const SliderNumbers slider = sliderNumbers(_version);
+	_volumeLocalY = slider.thumbHeight + slider.span - slider.span * _volumeAtDown / _volumeMax;
+
+	if (!_popupBounds.isEmpty()) {
+		const int room = _popupBounds.height();
+		const int wanted = _volumePressY - _volumeLocalY;
+		const int top = slider.height <= room ? CLIP<int>(wanted, _popupBounds.top, _popupBounds.bottom - slider.height) : _popupBounds.top;
+		_volumeLocalY = _volumePressY - top;
+	}
+
 	trackVolume(point);
 }
 
+bool Bar::popup(BarPopup &popup) const {
+	if (!_volumeTracking)
+		return false;
+
+	const SliderNumbers slider = sliderNumbers(_version);
+	const int top = _volumePressY - _volumeLocalY;
+
+	popup.window = Common::Rect(0, top, slider.width, top + slider.height);
+	popup.placeLeft = layout(_width).part[kBarVolume].left - slider.width - 1;
+	popup.thumbHeight = slider.thumbHeight;
+	popup.span = slider.span;
+	popup.volume = CLIP(_volumeApplied, 0, _volumeMax);
+	popup.maxVolume = _volumeMax;
+	return true;
+}
+
 void Bar::trackVolume(const Common::Point &point) {
-	// The slider is at the left edge, as wide as its picture, and it reaches further to the right once the pointer has been over it
+	// The slider is at the left edge, as wide as its picture, and it reaches further to the right
+	// once the pointer has been over it
+	const SliderNumbers slider = sliderNumbers(_version);
 	const int localY = _volumeLocalY + point.y - _volumePressY;
-	const int right = (_version >= QuickTime::kVersion5_02 ? 15 : 17) + (_volumeSeenInside ? kVolumeReach : 0);
+	const int right = slider.width + (_volumeSeenInside ? kVolumeReach : 0);
 	int volume = _volumeAtDown;
 
-	if (point.x >= -kVolumeReach && point.x < right && localY >= -kVolumeReach &&
-			localY < (_version >= QuickTime::kVersion5_02 ? 71 : 73) + kVolumeReach) {
+	if (point.x >= -kVolumeReach && point.x < right && localY >= -kVolumeReach && localY < slider.height + kVolumeReach) {
 		_volumeSeenInside = true;
-		volume = CLIP(_volumeMax + _volumeMax * ((_version >= QuickTime::kVersion5_02 ? 14 : 10) - localY) / (_version >= QuickTime::kVersion5_02 ?
-				47 : 57), 0, _volumeMax);
+		volume = CLIP(_volumeMax + _volumeMax * (slider.thumbHeight - localY) / slider.span, 0, _volumeMax);
 	}
 
-	// The first look at the pointer only notes where it is; the volume of the movie changes when it differs from the last one that was seen
+	// The first look at the pointer only notes where it is; the volume of the movie changes when it
+	// differs from the last one that was seen
 	if (volume != _volumeApplied || _volumeFirst) {
 		if (!_volumeFirst)
 			_host.setVolume(volume);

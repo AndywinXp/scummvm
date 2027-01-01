@@ -22,9 +22,10 @@
 #ifndef TEST_VIDEO_QUICKTIME_LEGACY_CONTROLLER_SCRIPT_H
 #define TEST_VIDEO_QUICKTIME_LEGACY_CONTROLLER_SCRIPT_H
 
-// What the tests of the standard controller of the legacy releases share: a movie of the corpus with its controller shown, and a player
-// of scripts. A script is a list of lines (draw, idle, goto, act, key, click with the path of the pointer...) that was played on the
-// original QuickTime engine and on the library; the original answered with the lines that the tests keep.
+// What the tests of the standard controller of the legacy releases share: a movie of the corpus
+// with its controller shown, and a player of scripts. A script is a list of lines (draw, idle,
+// goto, act, key, click with the path of the pointer...) that was played on the original QuickTime
+// engine and on the library; the original answered with the lines that the tests keep.
 
 #define FORBIDDEN_SYMBOL_EXCEPTION_getenv
 
@@ -48,7 +49,8 @@
 namespace QuickTimeLegacyControllerScript {
 
 /**
- * The pictures of the controller: the resource pack that the tests read, or nothing when it is not there.
+ * The pictures of the controller: the resource pack that the tests read, or nothing when it is not
+ * there.
  */
 inline QuickTime::ResourcePack *openPack() {
 	const Common::String name = QuickTimeAtomsFiles::environmentValue("QUICKTIME_RESOURCE_PACK");
@@ -63,7 +65,8 @@ inline QuickTime::ResourcePack *openPack() {
 }
 
 /**
- * A movie of the corpus in the runtime of a release, with its controller shown, the grow box, the keys off, the controller active.
+ * A movie of the corpus in the runtime of a release, with its controller shown, the grow box, the
+ * keys off, the controller active.
  */
 class World {
 public:
@@ -101,6 +104,7 @@ public:
 
 	QuickTimeLegacy::LegacyMovie &movie() { return *_movie; }
 	QuickTimeLegacy::StandardController &controller() { return *_movie->controller(); }
+	const QuickTime::DisplayModel &display() const { return _options.display; }
 	QuickTimeLegacyTest::ManualClock &manualClock() { return _clock; }
 
 private:
@@ -137,7 +141,13 @@ inline Common::String digestOf(const Graphics::Surface &surface, const Common::R
 inline Common::String frameLine(World &world, const char *tag) {
 	const Graphics::Surface *surface = world.movie().render();
 	const Common::Rect bar = world.movie().controllerRect();
-	return Common::String::format("frame %s size=%dx%d barTop=%d bar=%s\n", tag, surface->w, surface->h, bar.top, digestOf(*surface, bar).c_str());
+
+	// The slider of the volume lies over the picture here; the original shows it in a window of its
+	// own
+	Graphics::ManagedSurface shown(surface->w, surface->h, surface->format);
+	shown.blitFrom(*surface);
+	world.controller().drawBarOnly(shown, world.display());
+	return Common::String::format("frame %s size=%dx%d barTop=%d bar=%s\n", tag, surface->w, surface->h, bar.top, digestOf(shown.rawSurface(), bar).c_str());
 }
 
 inline Common::String logLine(World &world, const char *tag, bool maskTime) {
@@ -173,10 +183,12 @@ inline Common::String firstWord(const Common::String &line, Common::String &rest
 /**
  * Play the lines of a script and answer the lines that the original prints for them.
  *
- * @param maskTime  Leave the time out of the state lines: the original runs in real time, so the time of a movie
- *                  that plays is not the same twice.
+ * @param maskTime  Leave the time out of the state lines: the original runs in real time, so the
+ *                  time of a movie that plays is not the same twice.
  */
 inline Common::String play(World &world, const Common::String &script, bool maskTime) {
+	// The original's window of the slider is the one that its volumes belong to
+	world.movie().setPopupInSurface(false);
 	Common::String output;
 	QuickTimeLegacy::StandardController &controller = world.controller();
 	QuickTimeLegacy::LegacyMovie &movie = world.movie();
@@ -303,7 +315,8 @@ inline Common::String play(World &world, const Common::String &script, bool mask
 			unsigned when = 0;
 			sscanf(rest.c_str(), "%d %d %i %u", &x, &y, &flags, &when);
 			const QuickTime::ComponentResult result = controller.click(Common::Point(x, y), when, (uint16)flags);
-			// The original answers a number for a selector that the release does not have; any error is the same here
+			// The original answers a number for a selector that the release does not have; any
+			// error is the same here
 			const Common::String answer = result < 0 ? Common::String("ERR") : Common::String::format("%d", (int)result);
 			output += Common::String::format("mcclick %d,%d mods=0x%x -> %s\n", x, y, flags, answer.c_str());
 		} else if (name == "click") {
@@ -319,7 +332,8 @@ inline Common::String play(World &world, const Common::String &script, bool mask
 			press.kbd.flags = (byte)keys;
 			movie.handleEvent(press);
 
-			// The points that follow are the polls of the pointer: "@" takes a snapshot, "^n:" lets the message loop turn n times first
+			// The points that follow are the polls of the pointer: "@" takes a snapshot, "^n:" lets
+			// the message loop turn n times first
 			const char *path = rest.c_str() + length;
 			int poll = 0, lastX = x, lastY = y;
 			while (*path) {

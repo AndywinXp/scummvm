@@ -22,7 +22,11 @@
 #ifndef VIDEO_QUICKTIME_MODERN_VR_CONTROLLER_H
 #define VIDEO_QUICKTIME_MODERN_VR_CONTROLLER_H
 
+#include "common/ptr.h"
+
+#include "video/quicktime/modern/controller_bar.h"
 #include "video/quicktime/modern/movie_controller.h"
+#include "video/quicktime/vr/bar.h"
 
 namespace QuickTimeModern {
 
@@ -75,10 +79,27 @@ public:
 	void movieChanged() override {}
 	void layoutChanged() override {}
 
+	bool popupImage(QuickTime::PopupImage &image) override;
+	void setPopupInSurface(bool inSurface) override { _popupInSurface = inSurface; }
+
 private:
+	Common::Rect popupWindow(const QuickTimeVr::BarPopup &popup) const;
+	Common::Rect popupArea(const QuickTimeVr::BarPopup &popup) const;
+	ControllerPopup popupMetrics(const QuickTimeVr::BarPopup &popup) const;
+	ControllerBar &popupArt();
+
+	/** What the slider covered comes back when the volume button is let go. */
+	void checkPopup();
+
 	VrSupport &_support;
 	bool _visible;
 	bool _keysSwitchedOn;
+
+	Common::ScopedPtr<ControllerBar> _popupArt;
+	bool _popupInSurface;            // The slider of the volume is drawn into the picture.
+	bool _popupDrawn;                // The slider was up at the last picture.
+	QuickTimeVr::BarPopup _popupLook;   // What it showed.
+	Common::Rect _popupCovered;      // The part of the picture that it covered.
 };
 
 } // End of namespace QuickTimeModern

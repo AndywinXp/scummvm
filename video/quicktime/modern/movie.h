@@ -332,6 +332,8 @@ public:
 	 * hands out; empty while the controller is hidden.
 	 */
 	Common::Rect controllerRect() const override;
+	bool popupImage(QuickTime::PopupImage &image) override;
+	void setPopupInSurface(bool inSurface) override;
 
 	/**
 	 * Mouse and key events for the controller; positions are in the coordinates
@@ -543,6 +545,7 @@ private:
 	TimeBase *_timeBase;                        // Owned by the runtime's TimeBaseSet.
 	Common::ScopedPtr<Compositor> _compositor;
 	Common::ScopedPtr<MovieController> _controller;
+	bool _popupInSurface;                      // The controller draws the slider of the volume into the picture.
 	StandardController *_standardController;   // The controller when it is the standard one, otherwise 0.
 	Common::ScopedPtr<VrSupport> _vr;          // What a QuickTime VR movie adds to the movie: the player and its glue.
 	Common::Array<ModernTrack *> _tracks;      // Owned, in file order.

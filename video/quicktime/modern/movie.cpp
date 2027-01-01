@@ -59,7 +59,7 @@ SoundOutput *soundOutputOf(ModernTrack *track) {
 
 ModernMovie::ModernMovie(ModernRuntime &runtime, const Common::SharedPtr<MovieInfo> &info, const DataRef &dataRef, uint32 streamId) :
 		_runtime(runtime), _info(info), _dataRef(dataRef), _streamId(streamId), _timeBase(runtime.timeBases().create()),
-		_compositor(new Compositor(runtime.options().display, runtime.version())), _standardController(nullptr), _matrix(info->matrix),
+		_compositor(new Compositor(runtime.options().display, runtime.version())), _popupInSurface(true), _standardController(nullptr), _matrix(info->matrix),
 		_volume(info->preferredVolume), _soundVolume(runtime.version() >= kVersion4_12 ? info->preferredVolume : 255), _active(false),
 		_hints(0), _previewState(kUsageInMovie), _duration((TimeValue)info->duration), _activeStart(-1), _activeEnd(0), _rate(0), _effectiveRate(0),
 		_preparedRate(0), _preparedTime(0), _trackEvaluationDirty(true), _nextTrackTaskTime(-1), _deferredEditsPending(false), _taskTime(0),
@@ -190,8 +190,10 @@ ComponentResult ModernMovie::assemble() {
 	// A QuickTime VR movie has a player, which the handlers of its tracks and its controller work
 	// with
 	_vr.reset(VrSupport::create(*this));
-	if (_vr)
+	if (_vr) {
 		_controller.reset(_vr->makeController());
+		_controller->setPopupInSurface(_popupInSurface);
+	}
 
 	// The first evaluation makes the box and the pictures of the tracks
 	_trackEvaluationDirty = true;
@@ -1522,6 +1524,7 @@ void ModernMovie::setControllerVisible(bool visible) {
 
 		_standardController = new StandardController(*this);
 		_controller.reset(_standardController);
+		_controller->setPopupInSurface(_popupInSurface);
 
 		// A host that shows the controller of its movie wants the keyboard to work, as a player
 		// does when it activates its window
@@ -1543,6 +1546,16 @@ bool ModernMovie::controllerVisible() const {
 
 Common::Rect ModernMovie::controllerRect() const {
 	return _controller ? _controller->barRect() : Common::Rect();
+}
+
+bool ModernMovie::popupImage(QuickTime::PopupImage &image) {
+	return _controller && _controller->popupImage(image);
+}
+
+void ModernMovie::setPopupInSurface(bool inSurface) {
+	_popupInSurface = inSurface;
+	if (_controller)
+		_controller->setPopupInSurface(inSurface);
 }
 
 bool ModernMovie::handleEvent(const Common::Event &event) {

@@ -103,8 +103,37 @@ bool LoopPolicy::wrap(ModernMovie &movie) {
 
 namespace {
 
-// The ticks of the original are sixtieths of a second; the thumb of the time slider waits this long between two moves
+// The ticks of the original are sixtieths of a second; the thumb of the time slider waits this long
+// between two moves
 const uint32 kThumbUpdateTicks = 30;
+
+// The quotient of two numbers as a 16.16 number, as the original divides: the nearest one, a tie to
+// the even one, the rest cut off
+int32 mulDiv32(int32 numerator, int32 denominator) {
+	if (denominator == 0)
+		return numerator >= 0 ? INT32_MAX : INT32_MIN;
+
+	const bool negative = (((uint32)numerator ^ (uint32)denominator) & 0x80000000u) != 0;
+	int64 top = numerator == INT32_MIN ? INT32_MAX : numerator;
+	int64 bottom = denominator == INT32_MIN ? INT32_MAX : denominator;
+	if (top < 0)
+		top = -top;
+
+	if (bottom < 0)
+		bottom = -bottom;
+
+	const uint64 scaled = (uint64)top << 17;
+	uint64 quotient = scaled / (uint64)bottom;
+	const uint64 remainder = scaled % (uint64)bottom;
+	if (remainder * 2 > (uint64)bottom || (remainder * 2 == (uint64)bottom && (quotient & 1)))
+		quotient++;
+
+	if (quotient >> 32)
+		return negative ? INT32_MIN : INT32_MAX;
+
+	const uint32 magnitude = (uint32)quotient >> 1;
+	return negative ? -(int32)magnitude : (int32)magnitude;
+}
 
 const int kDefaultBarWidth = 160;
 
@@ -153,7 +182,8 @@ StandardController::~StandardController() {
 }
 
 void StandardController::init() {
-	// A controller starts without a frame around the movie; a host that wants the frame clears the flag
+	// A controller starts without a frame around the movie; a host that wants the frame clears the
+	// flag
 	_flags = kFlagSuppressMovieFrame;
 	_visible = false;
 	_active = true;
@@ -202,12 +232,14 @@ void StandardController::init() {
 	_volumeMax = 256;
 	_volumePressY = 0;
 	_volumeLocalY = 0;
+	_popupInSurface = true;
 	_volumeApplied = 0;
 	_volumeFirst = false;
 	_volumeSeenInside = false;
 	_scrubStartTime = 0;
 	_scrubFirst = false;
 	_scrubStartedOutside = false;
+	_scrubHintPending = false;
 	_scrubRate = 0;
 	_scrubPlayEveryFrame = false;
 }
@@ -243,7 +275,8 @@ void StandardController::refreshLayout() {
 		return;
 	}
 
-	// The bar hangs under the movie and is as wide as it is; a movie without a picture has a bar of a standard width
+	// The bar hangs under the movie and is as wide as it is; a movie without a picture has a bar of
+	// a standard width
 	const Common::Rect box = movieRect();
 	const int width = box.isEmpty() ? kDefaultBarWidth : box.width();
 	const int top = box.isEmpty() ? 0 : box.height();
@@ -290,14 +323,77 @@ ControllerBarState StandardController::barState() const {
 	state.hasSound = hasSoundTrack();
 	state.volume = _movie ? _movie->volume() : 0;
 	state.playing = _playDirection != 0;
-	// The speaker that mutes while it is held is drawn again by the volume that it sets, and that is the look of a button that is up
+	// The speaker that mutes while it is held is drawn again by the volume that it sets, and that
+	// is the look of a button that is up
 	state.pressedElement = (_tracking == kTrackButton && _inside && _pressed != kElementSpeaker) || _tracking == kTrackVolume ? _pressed : (int)kElementNone;
 	state.thumbPressed = _thumbPressed;
 	state.movieTime = _thumbTime;
 	state.duration = _movie ? _movie->duration() : 0;
 	state.active = _active;
 	state.redrawn = _redrawn;
+
+	if (_tracking == kTrackVolume) {
+		state.popup = true;
+		state.popupOrigin = volumePopupRect().origin();
+		state.popupClip = Common::Rect(_layout.bar().left, 0, _layout.bar().right, _layout.bar().bottom);
+		state.popupVolume = volumePopupVolume();
+		state.popupMaxVolume = _volumeMax;
+	}
+
 	return state;
+}
+
+Common::Rect StandardController::volumePopupRect() const {
+	if (_tracking != kTrackVolume)
+		return Common::Rect();
+
+	const ControllerPopup popup = ControllerPopup::forVersion(_version);
+	int top = _volumePressY - _volumeLocalY;
+	int left = _layout.element(kElementSpeaker).left - popup.width - popup.gap;
+	if (_popupInSurface) {
+		// A slider that is drawn into the picture lies wholly inside it; the pointer makes the volume that it makes in the window of
+		// the original, and the thumb shows it
+		const int room = _layout.bar().bottom;
+		top = popup.height <= room ? CLIP<int>(top, 0, room - popup.height) : 0;
+		left = CLIP<int>(left, 0, MAX<int>(_layout.bar().right - popup.width, 0));
+	}
+
+	return Common::Rect(left, top, left + popup.width, top + popup.height);
+}
+
+Common::Rect StandardController::volumePopupArea() const {
+	if (_tracking != kTrackVolume)
+		return Common::Rect();
+
+	Common::Rect area = volumePopupRect();
+	area.clip(Common::Rect(_layout.bar().left, 0, _layout.bar().right, _layout.bar().bottom));
+	return area;
+}
+
+bool StandardController::popupImage(QuickTime::PopupImage &image) {
+	if (_tracking != kTrackVolume || !_bar)
+		return false;
+
+	image.rect = volumePopupRect();
+	const int width = image.rect.width();
+	const int height = image.rect.height();
+	Graphics::ManagedSurface slider(width, height, Graphics::PixelFormat::createFormatRGBA32());
+	_bar->drawPopup(slider, Common::Point(0, 0), Common::Rect(width, height), volumePopupVolume(), _volumeMax);
+
+	image.pixels.resize(width * height);
+	for (int y = 0; y < height; y++)
+		memcpy(&image.pixels[y * width], slider.getBasePtr(0, y), width * sizeof(uint32));
+
+	return true;
+}
+
+void StandardController::drawBarOnly(Graphics::ManagedSurface &surface) const {
+	if (!_visible || !_bar || _layout.bar().isEmpty())
+		return;
+
+	ControllerBarState state = barState();
+	state.popup = false;
+	_bar->draw(surface, _layout, state);
 }
 
 void StandardController::drawBar(Graphics::ManagedSurface &surface) {
@@ -306,7 +402,11 @@ void StandardController::drawBar(Graphics::ManagedSurface &surface) {
 
 	_drawnState = barState();
 	_drawn = true;
-	_bar->draw(surface, _layout, _drawnState);
+
+	// The slider that is not in the picture is the host's to draw
+	ControllerBarState shown = _drawnState;
+	shown.popup = shown.popup && _popupInSurface;
+	_bar->draw(surface, _layout, shown);
 }
 
 bool StandardController::needsDraw() const {
@@ -322,7 +422,8 @@ void StandardController::movieChanged() {
 
 	_nextUpdateTick = 0;
 
-	// A movie that the host started or stopped is a playing or a standing movie for the play button too
+	// A movie that the host started or stopped is a playing or a standing movie for the play button
+	// too
 	if (!_playEveryFrame && !_inScrub)
 		_playRate = _movie->rate();
 }
@@ -331,7 +432,8 @@ void StandardController::updateThumb(TimeValue movieTime) {
 	if (movieTime == _thumbTime)
 		return;
 
-	// The track is drawn again when the thumb moves, and the first time after the whole bar was drawn
+	// The track is drawn again when the thumb moves, and the first time after the whole bar was
+	// drawn
 	const TimeValue duration = _movie ? _movie->duration() : 0;
 	const bool moved = _bar && _bar->thumbPosition(_layout, movieTime, duration) != _bar->thumbPosition(_layout, _thumbTime, duration);
 	if (_visible && (moved || !_thumbValid)) {
@@ -348,7 +450,8 @@ void StandardController::updatePlayState() {
 	if (!_movie || _inScrub || _pressed == kElementPlay)
 		return;
 
-	// The play button shows the pause symbol while the movie plays inside the range that it plays in
+	// The play button shows the pause symbol while the movie plays inside the range that it plays
+	// in
 	bool inside = false;
 	const bool playing = _playRate != 0;
 	TimeValue start, end;
@@ -384,7 +487,8 @@ void StandardController::updatePlayState() {
 }
 
 uint8 StandardController::playLook() const {
-	// The play button is drawn again by the state of the movie while it is held; one release draws it over its whole rectangle
+	// The play button is drawn again by the state of the movie while it is held; one release draws
+	// it over its whole rectangle
 	if (!(_tracking == kTrackButton && _inside && _pressed == kElementPlay))
 		return ControllerRedrawList::kLookNormal;
 
@@ -397,7 +501,8 @@ void StandardController::idle() {
 
 	const uint32 now = ticks();
 
-	// A movie that plays every frame is moved by the controller: it goes to the next frame when the last one has been seen long enough
+	// A movie that plays every frame is moved by the controller: it goes to the next frame when the
+	// last one has been seen long enough
 	if (_playEveryFrame && _playRate != 0 && now >= _palindromeDeadline) {
 		TimeValue start, end;
 		getPlayableRange(start, end);
@@ -428,11 +533,23 @@ void StandardController::idle() {
 			_palindromeDeadline = now + 1;
 			target = _playRate < 0 ? start : end + 1;
 		} else {
+			// The wait is the duration of the picture over the rate, in sixtieths of a second:
+			// 4.1.2 and later wait at least one
 			const int32 absoluteRate = _playRate < 0 ? -_playRate : _playRate;
-			const int64 scaled = (int64)duration * absoluteRate >> 16;
-			TimeValue wait = (TimeValue)((scaled * 60) / _movie->timeScale());
-			if (wait < 1)
-				wait = 1;
+			const int32 fixedDuration = mulDiv32(duration, absoluteRate);
+			const TimeScale scale = _movie->timeScale();
+			TimeValue wait;
+			if (_movie->runtime().version() >= kVersion4_12) {
+				const int64 product = (int64)fixedDuration * 60;
+				wait = (TimeValue)(product / scale);
+				if (scale < 60 && product % scale != 0)
+					wait++;
+
+				if (wait < 1)
+					wait = 1;
+			} else {
+				wait = (TimeValue)((int32)((uint32)fixedDuration * 60u) / scale);
+			}
 
 			_palindromeDeadline = now + wait;
 			target = wrapped ? target : next;
@@ -446,12 +563,20 @@ void StandardController::idle() {
 	// A button that is held repeats
 	if (_tracking == kTrackButton)
 		trackButton(_lastPoint, true);
+
+	// A thumb that is still held after the first move of a movie that stood: the movie is scrubbed
+	// from here on
+	if (_scrubHintPending && _tracking == kTrackScrub) {
+		_movie->setPlayHints(kHintScrubMode, kHintScrubMode);
+		_scrubHintPending = false;
+	}
 }
 
 void StandardController::refreshDisplay() {
 	updatePlayState();
 
-	// The thumb and the picture of the bar move twice a second, or at once when something asked for it
+	// The thumb and the picture of the bar move twice a second, or at once when something asked for
+	// it
 	const uint32 now = ticks();
 	if (_visible && (_nextUpdateTick == 0 || now > _nextUpdateTick)) {
 		updateThumb(_movie->getCurrentTime());

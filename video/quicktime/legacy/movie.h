@@ -270,6 +270,8 @@ public:
 	 * while the controller is hidden.
 	 */
 	Common::Rect controllerRect() const override;
+	bool popupImage(QuickTime::PopupImage &image) override;
+	void setPopupInSurface(bool inSurface) override;
 
 	/**
 	 * Mouse and key events for the controller; positions are in the coordinates
@@ -446,6 +448,7 @@ private:
 	bool _active;
 	bool _prerollDone;
 	bool _updateFlag;
+	bool _popupInSurface;                 // The controller draws the slider of the volume into the picture.
 	bool _stale;                          // State that the picture depends on has changed.
 	bool _paletteReported;                // What paletteChanged() answers.
 	bool _inTask;

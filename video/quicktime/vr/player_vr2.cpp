@@ -24,7 +24,8 @@
 
 namespace QuickTimeVr {
 
-// The default view of a node is shown with all four parts of the view of a link or of a node that is returned to.
+// The default view of a node is shown with all four parts of the view of a link or of a node that
+// is returned to.
 static const uint32 kAllViewParts = 1 | 2 | 4 | 8;
 
 class Vr2Player::Services : public ControlHost, public HotSpotHost, public BarHost {
@@ -75,7 +76,8 @@ public:
 	void tellMouseOver(uint32 id, HotSpotEvent event) override { _player._host->mouseOverHotSpot(id, event); }
 	int32 activate(const HotSpot &hotSpot) override { return _player.activateHotSpot(hotSpot); }
 
-	// The name of a hot spot is the text of the bar, which tells the host; without a bar the host is told directly
+	// The name of a hot spot is the text of the bar, which tells the host; without a bar the host
+	// is told directly
 	void showStatus(const Common::String &text) override {
 		if (_player._bar)
 			_player._bar->setStatusText(text, false);
@@ -127,7 +129,8 @@ Vr2Player::Vr2Player(const PlayerOptions &options, NodeSource *nodes, ViewFactor
 	for (int i = 0; i < 3; i++)
 		_pending[i] = 0.0f;
 
-	// The bar is made from the resource pack; without one the player has no bar and shows the ordinary arrow
+	// The bar is made from the resource pack; without one the player has no bar and shows the
+	// ordinary arrow
 	if (options.resources) {
 		Common::ScopedPtr<Bar> bar(new Bar(_version, *_services, *options.resources));
 
@@ -139,7 +142,8 @@ Vr2Player::Vr2Player(const PlayerOptions &options, NodeSource *nodes, ViewFactor
 		_cursorSet.reset(new CursorSet(options.resources, _version, nullptr));
 	}
 
-	// What a user starts with: a picture at rest is drawn at 768 and one that is being moved at 256.
+	// What a user starts with: a picture at rest is drawn at 768 and one that is being moved at
+	// 256.
 	_imaging[kImagingStatic].quality = 768;
 	_imaging[kImagingMotion].quality = 256;
 	_imagingDefaults[kImagingStatic] = _imaging[kImagingStatic];
@@ -201,7 +205,8 @@ int32 Vr2Player::enterNode(uint32 id, uint32 validMask, const ViewState *view, b
 		id = destination.nodeId;
 	}
 
-	// The first releases ask the host before they look for the node, and a refusal is -1; the later ones after, and it is a cancel.
+	// The first releases ask the host before they look for the node, and a refusal is -1; the later
+	// ones after, and it is a cancel.
 	if (announceLeaving && !askAfterLookup && !_host->leavingNode(_nodeId, id)) {
 		if (popped)
 			_history.push(destination.nodeId, destination.view);
@@ -235,8 +240,9 @@ int32 Vr2Player::enterNode(uint32 id, uint32 validMask, const ViewState *view, b
 
 	const uint32 previousNode = _nodeId;
 
-	// The angles that the host reads while a node is entered are the ones that the view shows, or the ones that it will show; what a panorama
-	// that is left shows is also what the next one continues from when it keeps a part.
+	// The angles that the host reads while a node is entered are the ones that the view shows, or
+	// the ones that it will show; what a panorama that is left shows is also what the next one
+	// continues from when it keeps a part.
 	const ViewState previousView = reportedView();
 	if (_view && isPanorama() && !_waiting) {
 		_pending[0] = previousView.pan;
@@ -264,7 +270,8 @@ int32 Vr2Player::enterNode(uint32 id, uint32 validMask, const ViewState *view, b
 	_drawMode = kImagingStatic;
 	_swing.done = true;
 	if (_view->type() == kNodeObject) {
-		// An object that is entered starts from the defaults of its settings, with the turn across the picture that its node names.
+		// An object that is entered starts from the defaults of its settings, with the turn across
+		// the picture that its node names.
 		_objectDefaults.mouseMotionScale = (float)((double)degreesToRadians(_node.object.mouseMotionScale, _version >= QuickTime::kVersion5_02));
 		_objectTuning = _objectDefaults;
 	}
@@ -288,7 +295,8 @@ int32 Vr2Player::enterNode(uint32 id, uint32 validMask, const ViewState *view, b
 	return kErrNone;
 }
 
-// A panorama that is entered starts from the values of its node for the parts that were never set while a node was waiting.
+// A panorama that is entered starts from the values of its node for the parts that were never set
+// while a node was waiting.
 void Vr2Player::setUpWaitingView() {
 	_waiting = isPanorama();
 
@@ -310,7 +318,8 @@ void Vr2Player::setUpWaitingView() {
 		_before = fresh;
 }
 
-// The first draw of a panorama gives its view the values that were kept for it, in the order field of view, tilt, pan.
+// The first draw of a panorama gives its view the values that were kept for it, in the order field
+// of view, tilt, pan.
 void Vr2Player::activate() {
 	if (!_waiting)
 		return;
@@ -569,7 +578,8 @@ uint32 Vr2Player::constraintStatus() const {
 	if (!_view)
 		return 0;
 
-	// A panorama that waits to be set up has no limits of its own to report: the node that was left answers.
+	// A panorama that waits to be set up has no limits of its own to report: the node that was left
+	// answers.
 	return _waiting && _beforeKnown ? _beforeStatus : _view->constraintStatus();
 }
 
@@ -641,7 +651,8 @@ int32 Vr2Player::hotSpotRegion(uint32 id, QuickTime::Region &region) {
 	if (!_view->hotSpotRegion(id, region))
 		return kErrBadHotSpot;
 
-	// The region is in the picture of the view; what the host gets is the part of it that is in the picture of the movie.
+	// The region is in the picture of the view; what the host gets is the part of it that is in the
+	// picture of the movie.
 	region.offset(_viewRect.left, _viewRect.top);
 	region.intersectRect(_viewRect);
 	return kErrNone;
@@ -756,7 +767,8 @@ void Vr2Player::setOverlay(bool shown, bool always) {
 	}
 }
 
-// The hot spots that answer are marked on the picture of a panorama: always, or only while it is at rest when the user asked for that
+// The hot spots that answer are marked on the picture of a panorama: always, or only while it is at
+// rest when the user asked for that
 void Vr2Player::drawOverlay(Graphics::ManagedSurface &target) {
 	if (!_overlayVisible || !isPanorama())
 		return;
@@ -801,6 +813,15 @@ bool Vr2Player::barNeedsDraw() const {
 void Vr2Player::drawBar(Graphics::ManagedSurface &surface, const Common::Rect &area) {
 	if (_bar)
 		_bar->draw(surface, area);
+}
+
+bool Vr2Player::barPopup(BarPopup &popup) const {
+	return _bar && _bar->popup(popup);
+}
+
+void Vr2Player::setBarPopupBounds(const Common::Rect &bounds) {
+	if (_bar)
+		_bar->setPopupBounds(bounds);
 }
 
 void Vr2Player::setBarFlags(uint32 flags) {

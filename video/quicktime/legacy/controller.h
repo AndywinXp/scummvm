@@ -101,6 +101,12 @@ public:
 	const Graphics::Surface *compose(const MovieOutput &output);
 
 	/**
+	 * Draw the bar alone into a picture that has the bar's place, without the slider
+	 * of the volume that may be over it, as the original shows the bar.
+	 */
+	void drawBarOnly(Graphics::ManagedSurface &surface, const QuickTime::DisplayModel &display) const;
+
+	/**
 	 * Handle a mouse or key event.
 	 *
 	 * Mouse positions are in the coordinates of the picture of the movie, with the
@@ -180,7 +186,8 @@ public:
 	 *
 	 * @param message  The number of the Windows message.
 	 * @param wParam   Its first parameter.
-	 * @param lParam   Its second parameter: the position of the pointer for a mouse message, y in the high word.
+	 * @param lParam   Its second parameter: the position of the pointer for a mouse message, y in
+	 *                 the high word.
 	 */
 	QuickTime::ComponentResult isPlayerMessage(uint32 message, uint32 wParam, uint32 lParam);
 
@@ -232,27 +239,32 @@ public:
 	const ControllerBar &bar() const { return *_bar; }
 
 	/**
-	 * The volume slider that pops up above the speaker while it is pressed. It is a
-	 * window of its own in the original, over the movie and past the edges of its
-	 * picture, so it is not part of the picture that compose() makes: a host that
-	 * wants to show it draws it with drawFader() where faderRect() says.
+	 * The volume slider that pops up beside the speaker while it is pressed. It is a
+	 * window of its own in the original, at the left of the speaker and past the edges
+	 * of the window of the movie; compose() draws it over the picture of the movie.
 	 */
 	bool faderShown() const { return _faderShown; }
 
 	/**
-	 * The rectangle that the volume slider covers while it is up, in the
-	 * coordinates of the picture; it may reach past the picture.
+	 * Where the slider is while it is up, in the coordinates of the picture, or an empty rectangle
+	 * when it is not up. The original shows it in a window of its own at the left of the speaker.
+	 * Without the slider in the picture (setPopupInSurface(false)) this is that window, which may
+	 * reach beyond the picture; with it the window is moved to lie wholly inside the picture, as
+	 * the original pins its window inside the screen, and the pointer works on it where it is.
 	 */
 	Common::Rect faderRect() const;
 
-	/**
-	 * Draw the panel of the volume slider with its knob at the volume that it shows.
-	 *
-	 * @param surface  Where to draw; what lies outside of it is left out.
-	 * @param origin   The place of the top left corner of the panel, normally faderRect().origin.
-	 * @param display  The display that the surface is for.
-	 */
-	void drawFader(Graphics::ManagedSurface &surface, const Common::Point &origin, const QuickTime::DisplayModel &display) const;
+	/** The part of the picture that the slider covers. */
+	Common::Rect faderArea() const;
+
+	/** The slider for the host: see Movie::popupImage(). */
+	bool popupImage(QuickTime::PopupImage &image, const QuickTime::DisplayModel &display) const;
+
+	/** Whether compose() draws the slider into the picture. */
+	void setPopupInSurface(bool inSurface) { _popupInSurface = inSurface; }
+
+	/** The volume that the knob of the slider shows. */
+	int faderVolume() const { return _faderVolume; }
 
 	/** Make the layout again: the box of the movie changed. */
 	void layoutChanged();
@@ -395,7 +407,9 @@ private:
 	int _captureKind;
 	int _capturePart;
 	bool _faderShown;
-	Common::Rect _faderRect;             // In the coordinates of the picture.
+	Common::Rect _faderRect;             // In the picture: the window that the pointer works on.
+	int _faderPlaceLeft;                 // The left side of the window of the original.
+	bool _popupInSurface;                // The slider is drawn into the picture.
 	uint32 _stepFirstDue;                // When the delay of the held step button is over; 0 when there is none.
 	uint32 _stepRepeatDue;               // The timer that repeats the step; 0 when there is none.
 	int _stepPart;                       // The step button that holds the timers.

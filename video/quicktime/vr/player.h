@@ -30,6 +30,7 @@
 
 #include "video/quicktime/common/region.h"
 #include "video/quicktime/runtime.h"
+#include "video/quicktime/vr/bar.h"
 #include "video/quicktime/vr/object.h"
 #include "video/quicktime/vr/source.h"
 #include "video/quicktime/vr/tiles.h"
@@ -398,6 +399,23 @@ public:
 	 * @param area     Where the bar goes in it; the width is the width of the bar.
 	 */
 	virtual void drawBar(Graphics::ManagedSurface &surface, const Common::Rect &area) {}
+
+	/**
+	 * The slider of the volume that pops up while the volume button of the bar is
+	 * held down. The original shows it in a window of its own beside the movie; the
+	 * controller of the movie draws it over the picture.
+	 *
+	 * @param popup  Receives the window of the original from the corner of the bar,
+	 *               and what the thumb shows.
+	 * @return whether the slider is up
+	 */
+	virtual bool barPopup(BarPopup &popup) const { return false; }
+
+	/**
+	 * Keep the slider of the volume inside a rectangle, from the corner of the bar; see
+	 * Bar::setPopupBounds().
+	 */
+	virtual void setBarPopupBounds(const Common::Rect &bounds) {}
 
 	/**
 	 * Choose the buttons of the bar. The value is the one that the movie controller

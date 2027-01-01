@@ -33,10 +33,11 @@
 #include "video/quicktime/modern/media.h"
 #include "video/quicktime/resources.h"
 
-// The standard movie controller of the modern engine: the answers of its actions, the keys, the mouse and the idle behaviour. The expected values
-// are the answers that the original QuickTime engine gave when the same actions and events were sent to its standard controller for a movie of
-// 160 by 120 pixels that lasts 1200 units at 600 a second and has a picture every 40 units (the numbers of the scrubbing are the ones of its
-// movie of that size).
+// The standard movie controller of the modern engine: the answers of its actions, the keys, the
+// mouse and the idle behaviour. The expected values are the answers that the original QuickTime
+// engine gave when the same actions and events were sent to its standard controller for a movie of
+// 160 by 120 pixels that lasts 1200 units at 600 a second and has a picture every 40 units (the
+// numbers of the scrubbing are the ones of its movie of that size).
 
 namespace QuickTimeModernControllerTest {
 
@@ -60,8 +61,9 @@ private:
 	QuickTimeModernMovieTest::Environment &_env;
 };
 
-// A movie of one track that shows a picture every 40 units, with a controller that is shown. The movie may have a sound track too, and the
-// runtime may have the pictures of the controller (a resource pack).
+// A movie of one track that shows a picture every 40 units, with a controller that is shown. The
+// movie may have a sound track too, and the runtime may have the pictures of the controller (a
+// resource pack).
 class ControllerWorld {
 public:
 	explicit ControllerWorld(QuickTime::Version version = QuickTime::kVersion3_0, uint32 width = 160, uint32 height = 120, uint32 duration = 1200,
@@ -102,6 +104,7 @@ public:
 	StandardController &controller() { return *_movie->controller(); }
 	QuickTimeModernMovieTest::ManualClock &manualClock() { return _clock; }
 	QuickTimeModernMovieTest::CallLog &log() { return _env.log; }
+	QuickTimeModernMovieTest::Environment &environment() { return _env; }
 
 	template<class T>
 	T get(int16 action) {
@@ -224,7 +227,8 @@ public:
 		TS_ASSERT_EQUALS(layout.hitTest(Common::Point(10, 5)), (int)QuickTimeModern::kElementNone);
 	}
 
-	// The thumb and the scrubbing: the positions are those of the original controller for the same movie
+	// The thumb and the scrubbing: the positions are those of the original controller for the same
+	// movie
 
 	void test_the_thumb_stands_where_the_original_puts_it() {
 		World world;
@@ -333,6 +337,41 @@ public:
 		TS_ASSERT_EQUALS(world.get<byte>(QuickTimeModern::kActionGetLooping), 0);
 		TS_ASSERT_EQUALS(world.get<byte>(QuickTimeModern::kActionGetLoopIsPalindrome), 1);
 		TS_ASSERT_EQUALS(world.movie().loopPolicy().mode(), QuickTime::kLoopNone);
+	}
+
+	// The milliseconds from the first step of a movie that plays every frame to the second one, at
+	// a rate (its pictures last 40 units of 600 a second)
+	static uint32 stepWait(QuickTime::Version version, int rate) {
+		World world(version);
+		world.act(QuickTimeModern::kActionSetPlayEveryFrame, 1);
+		world.act(QuickTimeModern::kActionPlay, (intptr)(rate << 16));
+		world.controller().idle();
+
+		const QuickTime::TimeValue first = world.movie().getCurrentTime();
+		uint32 waited = 0;
+		while (world.movie().getCurrentTime() == first && waited < 500) {
+			world.manualClock().advance(1);
+			waited++;
+			world.controller().idle();
+		}
+
+		return waited;
+	}
+
+	void test_a_movie_that_plays_every_frame_shows_a_picture_for_its_duration_over_the_rate() {
+		// 4 sixtieths of a second at the normal rate, 2 at twice the rate
+		const uint32 normal = stepWait(QuickTime::kVersion4_12, 1);
+		const uint32 twice = stepWait(QuickTime::kVersion4_12, 2);
+
+		TS_ASSERT(normal >= 50 && normal <= 67);
+		TS_ASSERT(twice >= 16 && twice <= 34);
+	}
+
+	void test_the_wait_of_a_very_fast_movie_is_a_sixtieth_of_a_second_from_4_1_2_and_none_at_3_0() {
+		// a picture that lasts less than a sixtieth of a second: the next one is due at the next
+		// idle at 3.0
+		TS_ASSERT_EQUALS(stepWait(QuickTime::kVersion3_0, 8), 1u);
+		TS_ASSERT(stepWait(QuickTime::kVersion4_12, 8) >= 10);
 	}
 
 	void test_the_switches_and_the_flags_are_kept() {
@@ -511,7 +550,8 @@ public:
 		TS_ASSERT_EQUALS(world.movie().getCurrentTime(), 40);
 		TS_ASSERT_EQUALS(world.controller().pressedElement(), (int)QuickTimeModern::kElementStepForward);
 
-		// Nothing happens until the wait of a double click, less one step of 7, has passed: 25 ticks
+		// Nothing happens until the wait of a double click, less one step of 7, has passed: 25
+		// ticks
 		world.ticks(10);
 		world.controller().idle();
 		TS_ASSERT_EQUALS(world.movie().getCurrentTime(), 40);
@@ -561,8 +601,9 @@ public:
 	void test_dragging_the_thumb_moves_the_movie_the_way_the_original_does() {
 		World world;
 
-		// A press on the thumb does not move it; a move of 10 pixels to the right is a move of the thumb by 6 (the part of the pointer beyond the
-		// thumb and half of the dead zone), the later moves are counted from where the thumb stands then
+		// A press on the thumb does not move it; a move of 10 pixels to the right is a move of the
+		// thumb by 6 (the part of the pointer beyond the thumb and half of the dead zone), the
+		// later moves are counted from where the thumb stands then
 		world.mouse(Common::EVENT_LBUTTONDOWN, 20, 128);
 		world.controller().idle();
 		TS_ASSERT_EQUALS(world.movie().getCurrentTime(), 0);
@@ -707,7 +748,8 @@ public:
 		TS_ASSERT_EQUALS(indexed.start, -1);
 		TS_ASSERT_EQUALS(indexed.name[0], 0);
 
-		// A restart goes to the time and plays at the rate that the movie had, which is none: it stands there
+		// A restart goes to the time and plays at the rate that the movie had, which is none: it
+		// stands there
 		w4.goTo(100);
 		QuickTimeModern::ControllerRestart restart;
 		w4.controller().doAction(QuickTimeModern::kActionRestartAtTime, &restart);
@@ -733,6 +775,7 @@ public:
 
 	void test_the_volume_slider_keeps_the_volume_until_the_pointer_moves_and_gives_it_back_outside() {
 		World world(QuickTime::kVersion3_0, 160, 120, 1800, true, 32, nullptr, 128);
+		world.movie().setPopupInSurface(false);
 
 		// A press on the speaker leaves the volume alone
 		world.mouse(Common::EVENT_LBUTTONDOWN, 8, 128);

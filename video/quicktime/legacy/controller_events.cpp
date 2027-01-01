@@ -405,11 +405,18 @@ void StandardController::showFader() {
 	if (left + m.panelWidth < 0)
 		left = -m.panelWidth;
 
-	if (left <= 0)
+	_faderPlaceLeft = left;
+	if (left < 0)
 		left = 0;
 
-	if (top <= 0)
+	// A slider that is drawn into the picture lies wholly inside it; otherwise the window is the
+	// one of the original, which stays below the top of the screen
+	if (_popupInSurface) {
+		left = CLIP<int>(left, 0, MAX<int>(bar.right - m.panelWidth, 0));
+		top = m.panelHeight <= bar.bottom ? CLIP<int>(top, 0, bar.bottom - m.panelHeight) : 0;
+	} else if (top < 0) {
 		top = 0;
+	}
 
 	_faderRect = Common::Rect(left, top, left + m.panelWidth, top + m.panelHeight);
 	_faderShown = true;

@@ -115,6 +115,8 @@ public:
 	Common::Rect barRect() const override;
 	bool barNeedsDraw() const override;
 	void drawBar(Graphics::ManagedSurface &surface, const Common::Rect &area) override;
+	bool barPopup(BarPopup &popup) const override;
+	void setBarPopupBounds(const Common::Rect &bounds) override;
 	void setBarFlags(uint32 flags) override;
 	void setSizeBox(const Common::Rect &bounds) override;
 
@@ -234,8 +236,9 @@ private:
 	bool _redraw;
 	ViewState _drawn;
 
-	// A panorama that was entered is set up when it is drawn first. Until then the angles that are set go to the values that it will start with, and
-	// a part that was set that way is never taken from a node again.
+	// A panorama that was entered is set up when it is drawn first. Until then the angles that are
+	// set go to the values that it will start with, and a part that was set that way is never taken
+	// from a node again.
 	bool _waiting;
 	bool _beforeKnown;
 	float _pending[3];

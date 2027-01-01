@@ -154,6 +154,10 @@ struct ControllerBarState {
 	QuickTime::TimeValue selectionStart;     // -1 for no selection.
 	QuickTime::TimeValue selectionDuration;
 	int trackWidth;         // The width of the track of the slider between its margins.
+	bool fader;             // The slider of the volume is up.
+	Common::Point faderOrigin;      // Where its top left corner is in the picture.
+	Common::Rect faderClip;         // The part of the picture that it may cover.
+	int faderVolume;        // The volume that its knob shows.
 
 	ControllerBarState();
 };
@@ -204,11 +208,14 @@ public:
 	 * Draw the panel of the volume slider and its knob.
 	 *
 	 * @param surface  The picture of the movie.
-	 * @param origin   Where the top left corner of the panel goes; the part that is outside the picture is left out.
+	 * @param origin   Where the top left corner of the panel goes.
+	 * @param clip     The part of the picture that the panel may cover; what is outside of it
+	 *                 is left out.
 	 * @param display  The display that the picture is for.
 	 * @param volume   The volume that the knob shows; the sign is not looked at.
 	 */
-	void drawFader(Graphics::ManagedSurface &surface, const Common::Point &origin, const QuickTime::DisplayModel &display, int volume) const;
+	void drawFader(Graphics::ManagedSurface &surface, const Common::Point &origin, const Common::Rect &clip, const QuickTime::DisplayModel &display,
+		int volume) const;
 
 	/** The height of the knob above the bottom of the track, for a volume. */
 	int knobPosition(int volume) const;

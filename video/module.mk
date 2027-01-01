@@ -139,6 +139,7 @@ MODULE_OBJS += \
 	quicktime/modern/indexed_tables.o \
 	quicktime/modern/media.o \
 	quicktime/modern/movie.o \
+	quicktime/modern/movie_controller.o \
 	quicktime/modern/mpeg_import.o \
 	quicktime/modern/mpeg_media.o \
 	quicktime/modern/music.o \

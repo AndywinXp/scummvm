@@ -38,7 +38,8 @@ const uint32 kRepeatSpeedUp = 7;
 const uint32 kRepeatFloor = 2;
 const uint32 kFastRepeatTicks = 2;
 
-// How far from the bar the pointer may go while the thumb is dragged before the movie returns to where it was
+// How far from the bar the pointer may go while the thumb is dragged before the movie returns to
+// where it was
 const int kScrubReach = 24;
 
 // How far from the slider that pops up the pointer may be before the slider lets go of the volume
@@ -194,7 +195,8 @@ void StandardController::startButtonTracking(int element, uint16 modifiers, cons
 	_alternateAction = 0;
 
 	if (element == kElementPlay) {
-		// A press starts the movie while the button is down, and a movie that plays stops; leaving the button does the other
+		// A press starts the movie while the button is down, and a movie that plays stops; leaving
+		// the button does the other
 		_primaryAction = kActionPrerollAndPlay;
 		_primaryValue = preferred;
 		_alternateAction = kActionPlay;
@@ -219,7 +221,8 @@ void StandardController::startButtonTracking(int element, uint16 modifiers, cons
 			_alternateAction = kActionPlay;
 			_alternateValue = 0;
 		} else if ((modifiers & kModifierOption) && !(modifiers & kModifierShift)) {
-			// With the option key it goes to the start or the end of the movie, and back when the pointer leaves
+			// With the option key it goes to the start or the end of the movie, and back when the
+			// pointer leaves
 			_primaryAction = kActionGoToTime;
 			_primaryTime = ControllerTime(direction > 0 ? movie.duration() : 0, movie.timeScale());
 			_alternateAction = kActionGoToTime;
@@ -277,7 +280,8 @@ void StandardController::startScrub(const Common::Point &where, uint16 modifiers
 	if (!_layout.hasTrack())
 		return;
 
-	// The movie is shown whole while the thumb is dragged, and a movie that plays stops and starts again where it ends up
+	// The movie is shown whole while the thumb is dragged, and a movie that plays stops and starts
+	// again where it ends up
 	_tracking = kTrackScrub;
 	_pressed = kElementThumb;
 	_inScrub = true;
@@ -288,6 +292,8 @@ void StandardController::startScrub(const Common::Point &where, uint16 modifiers
 	movie.setActiveSegment(-1, -1);
 	if (_playRate != 0)
 		movie.setPlayHints(kHintScrubMode, kHintScrubMode);
+
+	_scrubHintPending = _playRate == 0;
 
 	// The track is drawn with the thumb held, before anything moves
 	_redrawn.add(kElementTrack);
@@ -307,14 +313,16 @@ void StandardController::trackScrub(const Common::Point &where) {
 	ModernMovie &movie = *_movie;
 	const Common::Rect thumb = _bar->thumbRect(_layout, _thumbTime, movie.duration());
 
-	// The pointer is followed while it stays near the bar; far away the movie goes back to where it was
+	// The pointer is followed while it stays near the bar; far away the movie goes back to where it
+	// was
 	Common::Rect reach = _layout.bar();
 	reach.grow(kScrubReach);
 	const bool closeToBar = reach.contains(where);
 
 	TimeValue target;
 	if (closeToBar) {
-		// The thumb is dragged by the distance that the pointer moved beyond its inner part; a dead zone keeps small moves quiet
+		// The thumb is dragged by the distance that the pointer moved beyond its inner part; a dead
+		// zone keeps small moves quiet
 		int offset = where.x - thumb.left - 2;
 		if (offset >= 0) {
 			offset = where.x - thumb.right + 2;
@@ -350,7 +358,8 @@ void StandardController::startVolume(const Common::Point &where, uint16 modifier
 	ModernMovie &movie = *_movie;
 
 	if (modifiers & kModifierOption) {
-		// With the option key the speaker is a switch that mutes while it is held: a negative volume is a silent one
+		// With the option key the speaker is a switch that mutes while it is held: a negative
+		// volume is a silent one
 		_tracking = kTrackButton;
 		_pressed = kElementSpeaker;
 		_inside = false;
@@ -366,7 +375,8 @@ void StandardController::startVolume(const Common::Point &where, uint16 modifier
 		return;
 	}
 
-	// The slider that pops up is put where its thumb is under the pointer for the volume that the movie has now
+	// The slider that pops up is put where its thumb is under the pointer for the volume that the
+	// movie has now
 	_tracking = kTrackVolume;
 	_pressed = kElementSpeaker;
 	_inside = true;
@@ -379,27 +389,30 @@ void StandardController::startVolume(const Common::Point &where, uint16 modifier
 	_volumeFirst = true;
 	_volumeSeenInside = false;
 	_volumePressY = where.y;
-	const uint8 volumeThumbHeight = _version >= kVersion5_02 ? 14 : 10;
-	const uint8 volumeSliderSpan = _version >= kVersion5_02 ? 47 : 57;
 
-	_volumeLocalY = volumeThumbHeight + volumeSliderSpan - volumeSliderSpan * _volumeAtDown / _volumeMax;
+	const ControllerPopup popup = ControllerPopup::forVersion(_version);
+	_volumeLocalY = popup.thumbHeight + popup.span - popup.span * _volumeAtDown / _volumeMax;
+
 	_redrawn.add(kElementSpeaker, ControllerRedrawList::kLookHeld);
 	trackVolume(where);
 }
 
 void StandardController::trackVolume(const Common::Point &where) {
-	// The volume follows the pointer over the slider; away from the slider it is the volume that the movie had. The slider
-	// is at the left edge of the picture, as wide as its picture, and the reach grows to the right once the pointer was over it
+	// The volume follows the pointer over the slider; away from the slider it is the volume that
+	// the movie had. The slider is at the left edge of the picture, as wide as its picture, and the
+	// reach grows to the right once the pointer was over it
+	const ControllerPopup popup = ControllerPopup::forVersion(_version);
 	const int localY = _volumeLocalY + where.y - _volumePressY;
-	const int right = (_version >= kVersion5_02 ? 15 : 17) + (_volumeSeenInside ? kVolumeReach : 0);
+	const int right = popup.width + (_volumeSeenInside ? kVolumeReach : 0);
 	int volume = _volumeAtDown;
-	if (where.x >= -kVolumeReach && where.x < right && localY >= -kVolumeReach && localY < (_version >= kVersion5_02 ? 71 : 73) + kVolumeReach) {
+	if (where.x >= -kVolumeReach && where.x < right && localY >= -kVolumeReach && localY < popup.height + kVolumeReach) {
 		_volumeSeenInside = true;
-		volume = _volumeMax + _volumeMax * ((_version >= kVersion5_02 ? 14 : 10) - localY) / (_version >= kVersion5_02 ? 47 : 57);
+		volume = _volumeMax + _volumeMax * (popup.thumbHeight - localY) / popup.span;
 		volume = CLIP<int>(volume, 0, _volumeMax);
 	}
 
-	// The first look at the pointer only draws the slider; the volume of the movie changes when it differs from the last one that was seen
+	// The first look at the pointer only draws the slider; the volume of the movie changes when it
+	// differs from the last one that was seen
 	if (volume != _volumeApplied || _volumeFirst) {
 		if (!_volumeFirst)
 			doAction(kActionSetVolume, (intptr)volume);
@@ -412,8 +425,13 @@ void StandardController::trackVolume(const Common::Point &where) {
 void StandardController::finishTracking() {
 	ModernMovie &movie = *_movie;
 
+	// What the slider covered comes back
+	if (_tracking == kTrackVolume && _popupInSurface)
+		redrawArea(movie, volumePopupArea());
+
 	if (_tracking == kTrackScrub) {
 		// The movie plays again where the thumb was left, at the rate that it had
+		_scrubHintPending = false;
 		movie.setPlayHints(0, kHintScrubMode);
 		_playEveryFrame = _scrubPlayEveryFrame;
 		_inScrub = false;

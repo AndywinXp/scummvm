@@ -62,7 +62,8 @@ const int kFrameSize = 16;
 const uint32 kDefaultFace = 0xC0C0C0;
 const uint32 kDefaultText = 0x000000;
 
-// value * multiplier / divisor with a 64 bit product, the quotient rounded half up on the magnitudes
+// value * multiplier / divisor with a 64 bit product, the quotient rounded half up on the
+// magnitudes
 int32 mulDiv(int32 value, int32 multiplier, int32 divisor) {
 	if (divisor == 0)
 		return 0;
@@ -74,7 +75,8 @@ int32 mulDiv(int32 value, int32 multiplier, int32 divisor) {
 	return (product < 0) != (divisor < 0) ? -quotient : quotient;
 }
 
-// What is there plus the part of the way to the new value that the weight (1 to 254) gives, the step rounded down
+// What is there plus the part of the way to the new value that the weight (1 to 254) gives, the
+// step rounded down
 int blend(int old, int value, int weight) {
 	const int step = (value - old) * weight;
 	return old + (step >= 0 ? step / 256 : -((-step + 255) / 256));
@@ -105,7 +107,8 @@ void ControllerLayout::place(const Common::Rect &bar, uint32 flags, bool showSou
 	const int width = bar.width();
 	const bool speaker = !(flags & kFlagSuppressSpeakerButton) && showSound;
 
-	// A track needs room for the two caps of a button each; the size box takes one slot off the buttons
+	// A track needs room for the two caps of a button each; the size box takes one slot off the
+	// buttons
 	const bool track = (sizeBox ? 32 : 16) <= width - 32;
 	int slots = (width - (track ? 32 : 0)) / kFrameSize;
 	if (slots == 0)
@@ -248,8 +251,20 @@ struct ControllerBar::Painter {
 	void paint(const Common::Rect &area, uint32 rgb) {
 		Common::Rect clipped = area;
 		clipped.clip(Common::Rect(surface.w, surface.h));
-		if (!clipped.isEmpty())
+		if (clipped.isEmpty())
+			return;
+
+		// Surface::fillRect has no 24 bit case
+		if (surface.format.bytesPerPixel != 3) {
 			surface.fillRect(clipped, color(rgb));
+			return;
+		}
+
+		const uint32 value = color(rgb);
+		for (int y = clipped.top; y < clipped.bottom; y++) {
+			for (int x = clipped.left; x < clipped.right; x++)
+				surface.setPixel(x, y, value);
+		}
 	}
 
 	void plot(int x, int y, uint32 rgb) {
@@ -258,9 +273,33 @@ struct ControllerBar::Painter {
 	}
 };
 
+ControllerPopup ControllerPopup::forVersion(Version version) {
+	ControllerPopup popup;
+
+	if (version >= kVersion5_02) {
+		popup.width = 15;
+		popup.height = 71;
+		popup.thumbHeight = 14;
+		popup.span = 47;
+		popup.markReach = 1;
+		popup.gap = 1;
+	} else {
+		popup.width = 17;
+		popup.height = 73;
+		popup.thumbHeight = 10;
+		popup.span = 57;
+		popup.markReach = 2;
+		popup.gap = 3;
+	}
+
+	return popup;
+}
+
 ControllerBar::ControllerBar(Version version, const ResourcePack *resources) : _version(version), _resources(resources),
-		_faceColor(kDefaultFace), _textColor(kDefaultText), _sheet(nullptr), _trackPattern(nullptr), _image(nullptr) {
+		_faceColor(kDefaultFace), _textColor(kDefaultText), _sheet(nullptr), _trackPattern(nullptr), _image(nullptr), _popupBackground(nullptr),
+		_popupThumb(nullptr) {
 	memset(_sheetPalette, 0, sizeof(_sheetPalette));
+	memset(_popupPalette, 0, sizeof(_popupPalette));
 
 	if (_resources) {
 		if (_version >= kVersion5_02) {
@@ -270,6 +309,8 @@ ControllerBar::ControllerBar(Version version, const ResourcePack *resources) : _
 			loadPatterns();
 			buildPalette();
 		}
+
+		loadPopup();
 	}
 }
 
@@ -288,6 +329,16 @@ ControllerBar::~ControllerBar() {
 		_image->free();
 		delete _image;
 	}
+
+	if (_popupBackground) {
+		_popupBackground->free();
+		delete _popupBackground;
+	}
+
+	if (_popupThumb) {
+		_popupThumb->free();
+		delete _popupThumb;
+	}
 }
 
 void ControllerBar::setSystemColors(uint32 face, uint32 text) {
@@ -297,7 +348,8 @@ void ControllerBar::setSystemColors(uint32 face, uint32 text) {
 }
 
 void ControllerBar::loadSheet() {
-	// The sheet with the 4 bit pictures; its colours are made when the colours of the system are known
+	// The sheet with the 4 bit pictures; its colours are made when the colours of the system are
+	// known
 	byte palette[256 * 3];
 	_sheet = _resources->loadSurface(_version, "mcpm", ResourcePack::kBitmap, 46356, palette);
 	if (!_sheet) {
@@ -328,11 +380,43 @@ void ControllerBar::loadPatterns() {
 		warning("QuickTime: the pattern of the controller time track is not in the resource pack");
 }
 
+void ControllerBar::loadPopup() {
+	// The pictures of the slider of the volume: before 5.02 a background and a thumb with sixteen
+	// colours, then two pictures of 32 bits
+	byte palette[256 * 3];
+	if (_version >= kVersion5_02) {
+		_popupBackground = _resources->loadSurface(_version, "PICT", ResourcePack::kBitmap, 46355, nullptr);
+		_popupThumb = _resources->loadSurface(_version, "PICT", ResourcePack::kBitmap, 46354, nullptr);
+	} else {
+		_popupBackground = _resources->loadSurface(_version, "PICT", ResourcePack::kBitmap, 46356, palette);
+		_popupThumb = _resources->loadSurface(_version, "PICT", ResourcePack::kBitmap, 46355, nullptr);
+		memcpy(_popupPalette, palette, sizeof(_popupPalette));
+	}
+
+	const uint bytes = _version >= kVersion5_02 ? 4 : 1;
+	if (_popupBackground && _popupThumb && _popupBackground->format.bytesPerPixel == bytes && _popupThumb->format.bytesPerPixel == bytes)
+		return;
+
+	warning("QuickTime: the pictures of the volume slider are not in the resource pack: the slider is plain");
+	if (_popupBackground) {
+		_popupBackground->free();
+		delete _popupBackground;
+		_popupBackground = nullptr;
+	}
+
+	if (_popupThumb) {
+		_popupThumb->free();
+		delete _popupThumb;
+		_popupThumb = nullptr;
+	}
+}
+
 void ControllerBar::buildPalette() {
 	if (!_sheet || _version >= kVersion4_12)
 		return;
 
-	// The 16 entries are a white, four tints from the colour of the buttons towards white, ten shades of it towards black and the colour of the text
+	// The 16 entries are a white, four tints from the colour of the buttons towards white, ten
+	// shades of it towards black and the colour of the text
 	const uint32 face[3] = {((_faceColor >> 16) & 0xFF) * 257u, ((_faceColor >> 8) & 0xFF) * 257u, (_faceColor & 0xFF) * 257u};
 	const uint32 text[3] = {((_textColor >> 16) & 0xFF) * 257u, ((_textColor >> 8) & 0xFF) * 257u, (_textColor & 0xFF) * 257u};
 
@@ -392,21 +476,111 @@ void ControllerBar::draw(Graphics::ManagedSurface &surface, const ControllerLayo
 			drawImageBar(surface, layout, state);
 		else
 			drawPlain(painter, layout, state);
+	} else if (_sheet) {
+		drawSheet(painter, layout, state);
+	} else {
+		drawPlain(painter, layout, state);
+	}
 
+	if (state.popup)
+		drawPopup(surface, state.popupOrigin, state.popupClip, state.popupVolume, state.popupMaxVolume);
+}
+
+void ControllerBar::drawPopup(Graphics::ManagedSurface &surface, const Common::Point &origin, const Common::Rect &clip, int volume, int maxVolume) const {
+	drawPopup(surface, origin, clip, ControllerPopup::forVersion(_version), volume, maxVolume);
+}
+
+void ControllerBar::drawPopup(Graphics::ManagedSurface &surface, const Common::Point &origin, const Common::Rect &clip, const ControllerPopup &popup,
+		int volume, int maxVolume) const {
+	if (surface.format.bytesPerPixel < 2)
+		return;
+
+	if (!_popupBackground || !_popupThumb) {
+		drawPopupPlain(surface, origin, clip, popup, volume, maxVolume);
 		return;
 	}
 
-	if (_sheet)
-		drawSheet(painter, layout, state);
+	// The slider is put together in 32 bits, as the original draws it in a picture of its own, and
+	// then goes to the surface
+	const Common::Rect area(0, 0, popup.width, popup.height);
+	Graphics::ManagedSurface work(popup.width, popup.height, Graphics::PixelFormat::createFormatRGBA32());
+	Graphics::Surface *target = work.surfacePtr();
+
+	TransferOptions options;
+	options.path = kPathCopyBits;
+	const byte *colors = _version == kVersion3_0 ? _sheetPalette : _popupPalette;
+	const bool indexed = _version < kVersion5_02;
+
+	// A background of another width than the window is stretched over it
+	const Common::Rect background(0, 0, _popupBackground->w, _popupBackground->h);
+	if (indexed)
+		transferRect(TransferSource(*_popupBackground, 4, colors, 16), background, TransferTarget(*target), area, options, _version);
 	else
-		drawPlain(painter, layout, state);
+		transferRect(TransferSource(*_popupBackground), background, TransferTarget(*target), area, options, _version);
+
+	// Held with the shift key the slider reaches 768: short marks at its thirds show where the 256
+	// steps are
+	if (maxVolume > 256) {
+		const uint32 black = work.format.RGBToColor(0, 0, 0);
+
+		for (int third = 1; third <= 2; third++) {
+			const int y = third * popup.height / 3;
+
+			for (int x = 0; x <= popup.markReach; x++)
+				work.setPixel(x, y, black);
+
+			for (int x = popup.width - 2; x < popup.width; x++)
+				work.setPixel(x, y, black);
+		}
+	}
+
+	// The thumb is in the middle of the slider, higher the louder the volume
+	const int thumbLeft = (popup.width - _popupThumb->w) / 2;
+	const int thumbTop = popup.span + popup.thumbHeight / 2 - popup.span * CLIP(volume, 0, maxVolume) / maxVolume - 2;
+	const Common::Rect thumb(0, 0, _popupThumb->w, _popupThumb->h);
+	const Common::Rect thumbPlace(thumbLeft, thumbTop, thumbLeft + thumb.width(), thumbTop + thumb.height());
+	if (indexed)
+		transferRect(TransferSource(*_popupThumb, 4, colors, 16), thumb, TransferTarget(*target), thumbPlace, options, _version);
+	else
+		transferRect(TransferSource(*_popupThumb), thumb, TransferTarget(*target), thumbPlace, options, _version);
+
+	const Graphics::PixelFormat &format = surface.format;
+	for (int y = 0; y < popup.height; y++) {
+		for (int x = 0; x < popup.width; x++) {
+			if (!clip.contains(origin.x + x, origin.y + y) || origin.x + x >= surface.w || origin.y + y >= surface.h)
+				continue;
+
+			byte red, green, blue;
+			work.format.colorToRGB(*(const uint32 *)work.getBasePtr(x, y), red, green, blue);
+			surface.setPixel(origin.x + x, origin.y + y, format.RGBToColor(red, green, blue));
+		}
+	}
+}
+
+void ControllerBar::drawPopupPlain(Graphics::ManagedSurface &surface, const Common::Point &origin, const Common::Rect &clip, const ControllerPopup &popup,
+		int volume, int maxVolume) const {
+	// Without the pictures the slider is a grey panel with a dark track and a light thumb
+	Painter painter(surface);
+	const Common::Rect panel(origin.x, origin.y, origin.x + popup.width, origin.y + popup.height);
+
+	painter.paint(panel.findIntersectingRect(clip), 0x000000);
+	painter.paint(makeRect(panel.left + 1, panel.top + 1, panel.right - 1, panel.bottom - 1).findIntersectingRect(clip), 0xC0C0C0);
+
+	const int trackLeft = panel.left + popup.width / 2 - 1;
+	painter.paint(makeRect(trackLeft, panel.top + popup.thumbHeight, trackLeft + 3, panel.top + popup.thumbHeight + popup.span).findIntersectingRect(clip),
+		0x808080);
+
+	const int top = panel.top + popup.span + popup.thumbHeight - popup.span * CLIP(volume, 0, maxVolume) / maxVolume - popup.thumbHeight / 2;
+	painter.paint(makeRect(panel.left + 2, top, panel.right - 2, top + popup.thumbHeight).findIntersectingRect(clip), 0x000000);
+	painter.paint(makeRect(panel.left + 3, top + 1, panel.right - 3, top + popup.thumbHeight - 1).findIntersectingRect(clip), 0xFFFFFF);
 }
 
 void ControllerBar::drawFrame(Painter &painter, const Common::Rect &bar, int frame, int row, int sourceWidth, const Common::Rect &target, bool whole) const {
 	if (target.isEmpty())
 		return;
 
-	// The picture of a button held down replaces what is inside the border of the button: the border keeps the colours that the button had
+	// The picture of a button held down replaces what is inside the border of the button: the
+	// border keeps the colours that the button had
 	Region inside(makeRect(target.left + 1, target.top + 1, target.right - 1, target.bottom - 1));
 	TransferOptions options;
 	if (row != 0 && !whole)
@@ -474,8 +648,9 @@ void ControllerBar::drawSheet(Painter &painter, const ControllerLayout &layout, 
 	for (uint i = 0; i < ARRAYSIZE(kOrder); i++)
 		drawSheetPart(painter, layout, state, kOrder[i], lookOf(state, kOrder[i]), false);
 
-	// A part that was drawn again after the bar covers the pixels that it shares with its neighbours; a button that is held is drawn again with
-	// its pressed picture alone, which does not reach the border
+	// A part that was drawn again after the bar covers the pixels that it shares with its
+	// neighbours; a button that is held is drawn again with its pressed picture alone, which does
+	// not reach the border
 	for (uint i = 0; i < state.redrawn.count; i++)
 		drawSheetPart(painter, layout, state, state.redrawn.parts[i], state.redrawn.looks[i], true);
 }
@@ -555,7 +730,8 @@ void ControllerBar::drawTrack(Painter &painter, const ControllerLayout &layout, 
 }
 
 void ControllerBar::drawRoundThumb(Painter &painter, int frame, const Common::Rect &thumb) const {
-	// The thumb is an oval of 12 by 14 pixels in a frame of 12 by 16: the rows above and below, and the corners, show the track
+	// The thumb is an oval of 12 by 14 pixels in a frame of 12 by 16: the rows above and below, and
+	// the corners, show the track
 	static const int kRows = 14;
 	static const int kSpanLeft[kRows] = {2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2};
 	static const int kSpanRight[kRows] = {10, 11, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 11, 10};
@@ -571,8 +747,9 @@ void ControllerBar::drawRoundThumb(Painter &painter, int frame, const Common::Re
 	transferRect(TransferSource(*_sheet, 4, _sheetPalette, 16), source, TransferTarget(*painter.surface.surfacePtr()), thumb, options, _version);
 }
 
-// The newest bar is cut from one picture. Its first rows hold the images of the buttons (one row for each look, 16 pixels wide each); the last two
-// rows hold the pieces of the time track, a row for the live bar and a row for the dimmed one.
+// The newest bar is cut from one picture. Its first rows hold the images of the buttons (one row
+// for each look, 16 pixels wide each); the last two rows hold the pieces of the time track, a row
+// for the live bar and a row for the dimmed one.
 
 void ControllerBar::copyImage(Painter &painter, const Common::Rect &source, const Common::Rect &target) const {
 	if (source.isEmpty() || target.isEmpty())
@@ -598,7 +775,8 @@ void ControllerBar::copyImageMasked(Painter &painter, const Common::Rect &source
 			byte red, green, blue;
 			_image->format.colorToRGB(*(const uint32 *)_image->getBasePtr(source.left + dx, source.top + dy), red, green, blue);
 
-			// The mask is a picture of greys: black lets the picture through, white keeps what is there
+			// The mask is a picture of greys: black lets the picture through, white keeps what is
+			// there
 			byte maskRed, maskGreen, maskBlue;
 			_image->format.colorToRGB(*(const uint32 *)_image->getBasePtr(mask.left + dx, mask.top + dy), maskRed, maskGreen, maskBlue);
 			const int keep = maskRed;
@@ -623,7 +801,8 @@ void ControllerBar::drawImageElement(Painter &painter, const ControllerLayout &l
 
 void ControllerBar::drawImagePart(Painter &painter, const ControllerLayout &layout, int element, const Common::Rect &target, int column,
 		int maskColumn, int row, bool pressed, bool active) const {
-	// The columns of the picture where the images of a part start, in units of 16 pixels; the time track has none, it is cut in pieces
+	// The columns of the picture where the images of a part start, in units of 16 pixels; the time
+	// track has none, it is cut in pieces
 	static const int kImageColumn[kElementCount] = {0, 4, 19, -1, 14, 15, 17, -1, 16};
 	if (target.isEmpty() || kImageColumn[element] < 0)
 		return;
@@ -733,7 +912,8 @@ void ControllerBar::drawImageTrack(Painter &painter, const ControllerLayout &lay
 }
 
 void ControllerBar::drawImageBar(Graphics::ManagedSurface &surface, const ControllerLayout &layout, const ControllerBarState &state) const {
-	// The bar is put together with the full precision of the picture, then it goes to the display with the colours that the display has
+	// The bar is put together with the full precision of the picture, then it goes to the display
+	// with the colours that the display has
 	const Common::Rect area = layout.bar();
 	Graphics::ManagedSurface work(area.width(), area.height(), _image->format);
 	Painter painter(work);
@@ -759,7 +939,8 @@ void ControllerBar::drawImage(Painter &painter, const ControllerLayout &layout, 
 	for (uint i = 0; i < ARRAYSIZE(kOrder); i++)
 		drawImagePartOf(painter, layout, state, kOrder[i], lookOf(state, kOrder[i]));
 
-	// A part that was drawn again after the bar covers the pixels that it shares with its neighbours
+	// A part that was drawn again after the bar covers the pixels that it shares with its
+	// neighbours
 	for (uint i = 0; i < state.redrawn.count; i++)
 		drawImagePartOf(painter, layout, state, state.redrawn.parts[i], state.redrawn.looks[i]);
 }
@@ -769,7 +950,8 @@ void ControllerBar::drawImagePartOf(Painter &painter, const ControllerLayout &la
 
 	switch (part) {
 	case kElementSpeaker: {
-		// The speaker shows the volume in four steps; the row is the dimmed one for a movie without sound
+		// The speaker shows the volume in four steps; the row is the dimmed one for a movie without
+		// sound
 		const int volumeColumn = (state.volume > 0) + (state.volume > 80) + (state.volume > 200);
 		drawImageElement(painter, layout, kElementSpeaker, volumeColumn, 0, state.hasSound ? 2 : 1, pressed, state.active);
 		break;

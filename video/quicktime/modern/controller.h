@@ -24,6 +24,7 @@
 
 #include "common/events.h"
 #include "common/ptr.h"
+#include "common/util.h"
 #include "graphics/managed_surface.h"
 
 #include "video/quicktime/component/typed_components.h"
@@ -237,6 +238,12 @@ public:
 	void drawBar(Graphics::ManagedSurface &surface) override;
 
 	/**
+	 * Draw the bar alone, without the slider of the volume that may be over it, as the
+	 * original shows the bar: the slider is a window of its own there.
+	 */
+	void drawBarOnly(Graphics::ManagedSurface &surface) const;
+
+	/**
 	 * What the controller does between two events (MCIdle): it stops a movie that
 	 * played to its end, brings the play button and the thumb up to date, and
 	 * repeats a step button that is held.
@@ -294,6 +301,33 @@ public:
 	/** The layout and the look of the bar. */
 	const ControllerLayout &layout() const { return _layout; }
 	const ControllerBar &bar() const { return *_bar; }
+
+	/** Whether the slider of the volume is up: the speaker is held down. */
+	bool volumePopupShown() const { return _tracking == kTrackVolume; }
+
+	/**
+	 * Where the slider of the volume is, in the coordinates of the picture, or an empty rectangle
+	 * when it is not up. The original shows it in a window of its own at the left of the speaker
+	 * with the thumb under the pointer at the volume that the movie had. Without the slider in the
+	 * picture (setPopupInSurface(false)) this is that window, which reaches beyond the picture;
+	 * with it the window is moved to lie wholly inside the picture, as the original pins its window
+	 * inside the screen, and the pointer works on it where it is.
+	 */
+	Common::Rect volumePopupRect() const;
+
+	/** The part of the picture that the slider covers. */
+	Common::Rect volumePopupArea() const;
+
+	/** The slider for the host: see Movie::popupImage(). */
+	bool popupImage(QuickTime::PopupImage &image) override;
+
+	void setPopupInSurface(bool inSurface) override { _popupInSurface = inSurface; }
+
+	/** The volume that the thumb of the slider shows. */
+	int volumePopupVolume() const { return CLIP<int>(_volumeApplied, 0, _volumeMax); }
+
+	/** The volume at the top of the slider: 256, or 768 with the shift key. */
+	int volumePopupMaxVolume() const { return _volumeMax; }
 
 	/** Make the layout again: the movie box or the flags changed. */
 	void layoutChanged() override;
@@ -410,12 +444,14 @@ private:
 	int _volumeMax;
 	int _volumePressY;           // Where the pointer was when the speaker was pressed.
 	int _volumeLocalY;           // Where that is in the slider that pops up.
+	bool _popupInSurface;        // The slider of the volume is drawn into the picture.
 	int _volumeApplied;
 	bool _volumeFirst;           // The slider has not looked at the pointer yet.
 	bool _volumeSeenInside;      // The pointer was over the slider: the slider takes a wider part of the picture.
 	QuickTime::TimeValue _scrubStartTime;
 	bool _scrubFirst;
 	bool _scrubStartedOutside;
+	bool _scrubHintPending;      // A movie that stood when the thumb was pressed is told that it is scrubbed after its first task.
 	Common::Point _scrubPoint;
 	QuickTime::Fixed _scrubRate;
 	bool _scrubPlayEveryFrame;

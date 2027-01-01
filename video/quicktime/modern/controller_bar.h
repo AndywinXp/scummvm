@@ -175,6 +175,22 @@ struct ControllerRedrawList {
 };
 
 /**
+ * The slider that pops up over the picture while the speaker is held down.
+ * Its pictures are those of the release; the numbers say how the thumb
+ * moves in them.
+ */
+struct ControllerPopup {
+	int width;
+	int height;
+	int thumbHeight;    // The height of the thumb that the position of the thumb is worked out from.
+	int span;           // How far the thumb moves.
+	int markReach;      // The marks at the thirds cover the pixels from 0 to this at the left edge.
+	int gap;            // The pixels between the window of the original and the speaker that it opens from.
+
+	static ControllerPopup forVersion(QuickTime::Version version);
+};
+
+/**
  * What the bar shows: the state of the controller at the moment of the drawing.
  */
 struct ControllerBarState {
@@ -192,16 +208,24 @@ struct ControllerBarState {
 	bool showSelection;     // The selection is drawn in the track.
 	bool active;            // The controller is in the front: the buttons are drawn alive.
 	ControllerRedrawList redrawn;   // The parts that were drawn again after the whole bar was.
+	bool popup;             // The slider of the volume is up.
+	Common::Point popupOrigin;      // Where its top left corner is in the picture.
+	Common::Rect popupClip;         // The part of the picture that it may cover.
+	int popupVolume;        // The volume that its thumb shows, from 0 to popupMaxVolume.
+	int popupMaxVolume;     // 256, or 768 when the slider was opened with the shift key.
 
 	bool operator==(const ControllerBarState &other) const {
 		return redrawn == other.redrawn && hasSound == other.hasSound && volume == other.volume && playing == other.playing && pending == other.pending &&
 			pressedElement == other.pressedElement && thumbPressed == other.thumbPressed && editing == other.editing && movieTime == other.movieTime &&
 			duration == other.duration && selectionStart == other.selectionStart && selectionDuration == other.selectionDuration &&
-			showSelection == other.showSelection && active == other.active;
+			showSelection == other.showSelection && active == other.active && popup == other.popup &&
+			(!popup || (popupOrigin == other.popupOrigin && popupClip == other.popupClip && popupVolume == other.popupVolume &&
+				popupMaxVolume == other.popupMaxVolume));
 	}
 
 	ControllerBarState() : hasSound(false), volume(255), playing(false), pending(false), pressedElement(kElementNone), thumbPressed(false), editing(false),
-		movieTime(0), duration(0), selectionStart(0), selectionDuration(0), showSelection(false), active(true) {}
+		movieTime(0), duration(0), selectionStart(0), selectionDuration(0), showSelection(false), active(true), popup(false), popupVolume(0),
+		popupMaxVolume(256) {}
 };
 
 /**
@@ -243,7 +267,8 @@ public:
 	Common::Rect thumbRect(const ControllerLayout &layout, QuickTime::TimeValue movieTime, QuickTime::TimeValue duration) const;
 
 	/**
-	 * Draw the whole bar.
+	 * Draw the whole bar, and the slider of the volume over the picture when
+	 * the state has it up.
 	 *
 	 * @param surface  The picture of the movie; the bar is drawn at its place in it.
 	 * @param layout   Where the parts go.
@@ -251,12 +276,33 @@ public:
 	 */
 	void draw(Graphics::ManagedSurface &surface, const ControllerLayout &layout, const ControllerBarState &state) const;
 
+	/**
+	 * Draw the slider that pops up while the speaker is held down. What lies
+	 * outside the picture is left out, and so is the slider on a picture of
+	 * palette indices.
+	 *
+	 * @param surface    The picture of the movie.
+	 * @param origin     Where the top left corner of the slider goes.
+	 * @param clip       The part of the picture that the slider may cover.
+	 * @param volume     The volume of the thumb, from 0 to maxVolume.
+	 * @param maxVolume  The volume at the top of the slider: 256, or 768 with marks at the thirds.
+	 */
+	void drawPopup(Graphics::ManagedSurface &surface, const Common::Point &origin, const Common::Rect &clip, int volume, int maxVolume) const;
+
+	/**
+	 * The same for a slider of other numbers than the one of the standard controller
+	 * of the release, as the controller of QuickTime VR has.
+	 */
+	void drawPopup(Graphics::ManagedSurface &surface, const Common::Point &origin, const Common::Rect &clip, const ControllerPopup &popup, int volume,
+		int maxVolume) const;
+
 private:
 	struct Painter;
 
 	void loadSheet();
 	void loadImage();
 	void loadPatterns();
+	void loadPopup();
 	void buildPalette();
 
 	void drawPlain(Painter &painter, const ControllerLayout &layout, const ControllerBarState &state) const;
@@ -275,6 +321,8 @@ private:
 	void copyImage(Painter &painter, const Common::Rect &source, const Common::Rect &target) const;
 	void copyImageMasked(Painter &painter, const Common::Rect &source, const Common::Rect &mask, const Common::Rect &place) const;
 	void drawRoundThumb(Painter &painter, int frame, const Common::Rect &thumb) const;
+	void drawPopupPlain(Graphics::ManagedSurface &surface, const Common::Point &origin, const Common::Rect &clip, const ControllerPopup &popup, int volume,
+		int maxVolume) const;
 	void drawFrame(Painter &painter, const Common::Rect &bar, int frame, int row, int sourceWidth, const Common::Rect &target, bool whole = false) const;
 	void drawButton(Painter &painter, const Common::Rect &bar, int frame, int look, const Common::Rect &target, bool again) const;
 	void fillPattern(Painter &painter, const Common::Rect &bar, const Common::Rect &area, const Graphics::Surface &pattern) const;
@@ -288,6 +336,9 @@ private:
 	byte _sheetPalette[16 * 3];         // Their colours.
 	Graphics::Surface *_trackPattern;   // The 16 by 16 pattern that the time track is filled with.
 	Graphics::Surface *_image;          // The picture that holds every part of the newest bar.
+	Graphics::Surface *_popupBackground; // The slider of the volume and its thumb: one palette index per pixel before 5.02, 32 bits after.
+	Graphics::Surface *_popupThumb;
+	byte _popupPalette[16 * 3];         // Their colours, in the releases that draw them with the colours of their own.
 };
 
 } // End of namespace QuickTimeModern

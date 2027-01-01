@@ -35,10 +35,12 @@
 
 #undef getenv
 
-// The mouse of the standard controller against the original QuickTime engine: a script of presses, drags, steps and volume changes is played on a movie
-// of the engine and on the real controller of each release (scrub, steps and volume in QUICKTIME_CONTROLLER_REFERENCE/events, with what the original
-// answered for 3.0, 4.1.2 and 5.02 on a display of 32 and of 16 bits). What is compared is the time, the rate and the volume of the movie and the
-// pictures of the bar while the mouse button is down. The test passes at once when the folder or the resource pack is not there.
+// The mouse of the standard controller against the original QuickTime engine: a script of presses,
+// drags, steps and volume changes is played on a movie of the engine and on the real controller of
+// each release (scrub, steps and volume in QUICKTIME_CONTROLLER_REFERENCE/events, with what the
+// original answered for 3.0, 4.1.2 and 5.02 on a display of 32 and of 16 bits). What is compared is
+// the time, the rate and the volume of the movie and the pictures of the bar while the mouse button
+// is down. The test passes at once when the folder or the resource pack is not there.
 
 namespace QuickTimeModernControllerEventsTest {
 
@@ -81,8 +83,11 @@ static Common::String stateLine(World &world, const char *tag) {
 		(int)movie.rate(), (int)movie.volume(), bounds.left, bounds.top, bounds.right, bounds.bottom, world.controller().info(), world.controller().flags());
 }
 
-// Play the lines of a script: draw, idle, goto, act, log and click with the path of the pointer ("@" before a point takes a snapshot there)
+// Play the lines of a script: draw, idle, goto, act, log and click with the path of the pointer
+// ("@" before a point takes a snapshot there)
 static Common::String play(World &world, const Common::String &script) {
+	// The original's window of the slider is the one that its volumes belong to
+	world.movie().setPopupInSurface(false);
 	Common::String output;
 	Common::String text = script;
 
@@ -149,7 +154,8 @@ static Common::String play(World &world, const Common::String &script) {
 			press.modifiers = (uint16)modifiers;
 			const QuickTime::ComponentResult result = world.controller().doAction(QuickTimeModern::kActionMouseDown, &press);
 
-			// The following points are the polls of the pointer; the first one is the point of the press itself
+			// The following points are the polls of the pointer; the first one is the point of the
+			// press itself
 			const char *path = rest + length;
 			int poll = 0, lastX = x, lastY = y;
 			while (*path) {
@@ -178,8 +184,14 @@ static Common::String play(World &world, const Common::String &script) {
 					const Common::String label = Common::String::format("%s@%d", tag, poll);
 					const Graphics::Surface *surface = world.movie().render();
 					const Common::Rect bar = world.movie().controllerRect();
+
+					// The slider of the volume lies over the picture here; the original shows it in
+					// a window of its own
+					Graphics::ManagedSurface shown(surface->w, surface->h, surface->format);
+					shown.blitFrom(*surface);
+					world.controller().drawBarOnly(shown);
 					output += Common::String::format("frame %s size=%dx%d barTop=%d bar=%s\n", label.c_str(), surface->w, surface->h, bar.top,
-						barDigest(*surface, bar).c_str());
+						barDigest(shown.rawSurface(), bar).c_str());
 					output += stateLine(world, label.c_str());
 				}
 			}
@@ -195,7 +207,8 @@ static Common::String play(World &world, const Common::String &script) {
 } // End of namespace QuickTimeModernControllerEventsTest
 
 class QuickTimeModernControllerEventsTestSuite : public CxxTest::TestSuite {
-	// The movie that a script is played on: its first line says "# movie width height duration sound"
+	// The movie that a script is played on: its first line says "# movie width height duration
+	// sound"
 	struct Movie {
 		int width, height, duration, sound;
 	};
@@ -265,6 +278,41 @@ public:
 
 	void tearDown() {
 		Common::uninstall_null_g_system();
+	}
+
+	void test_a_movie_that_stands_is_scrubbed_from_the_first_task_of_a_held_thumb() {
+		QuickTimeModernControllerTest::ControllerWorld world;
+		QuickTimeModern::ModernMovie &movie = world.movie();
+		const Common::Rect thumb = world.controller().bar().thumbRect(world.controller().layout(), 0, movie.duration());
+		const Common::Point where(thumb.left + thumb.width() / 2, thumb.top + thumb.height() / 2);
+
+		QuickTimeModern::ControllerEvent press;
+		press.where = where;
+		press.modifiers = 0;
+		world.controller().doAction(QuickTimeModern::kActionMouseDown, &press);
+		TS_ASSERT(!(movie.playHints() & QuickTimeModern::kHintScrubMode));
+
+		world.controller().idle();
+		TS_ASSERT(movie.playHints() & QuickTimeModern::kHintScrubMode);
+
+		world.mouse(Common::EVENT_LBUTTONUP, where.x, where.y);
+		TS_ASSERT(!(movie.playHints() & QuickTimeModern::kHintScrubMode));
+	}
+
+	void test_a_thumb_that_is_let_go_at_once_does_not_scrub_a_movie_that_stands() {
+		QuickTimeModernControllerTest::ControllerWorld world;
+		QuickTimeModern::ModernMovie &movie = world.movie();
+		const Common::Rect thumb = world.controller().bar().thumbRect(world.controller().layout(), 0, movie.duration());
+		const Common::Point where(thumb.left + thumb.width() / 2, thumb.top + thumb.height() / 2);
+
+		QuickTimeModern::ControllerEvent press;
+		press.where = where;
+		press.modifiers = 0;
+		world.controller().doAction(QuickTimeModern::kActionMouseDown, &press);
+		world.mouse(Common::EVENT_LBUTTONUP, where.x, where.y);
+		world.controller().idle();
+
+		TS_ASSERT(!(movie.playHints() & QuickTimeModern::kHintScrubMode));
 	}
 
 	void test_the_mouse_moves_the_movie_and_draws_the_bar_as_the_original_controller_does() {

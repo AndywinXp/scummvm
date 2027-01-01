@@ -49,6 +49,26 @@ class Movie;
 class ResourcePack;
 
 /**
+ * The slider of the volume that pops up while the speaker of the controller is held down. The
+ * original shows it in a window of its own beside the movie; a host that has room for it draws this
+ * image itself, over its framebuffer.
+ */
+struct PopupImage {
+	/**
+	 * Where the original puts the window, in the coordinates of the picture that render() makes. It
+	 * lies at the left of the speaker with the thumb under the pointer, so it may reach beyond the
+	 * picture on every side.
+	 */
+	Common::Rect rect;
+
+	/**
+	 * The pixels of the window, row by row: rect.width() by rect.height() words of
+	 * Graphics::PixelFormat::createFormatRGBA32(), all of them opaque.
+	 */
+	Common::Array<uint32> pixels;
+};
+
+/**
  * Source of time. The default is the system clock; a test injects a manual one
  * and the movie task becomes deterministic.
  */
@@ -196,6 +216,24 @@ public:
 	virtual bool controllerVisible() const = 0;
 	virtual Common::Rect controllerRect() const = 0;
 	virtual bool handleEvent(const Common::Event &event) = 0; // mouse and keys for the controller; true if it used the event
+
+	/**
+	 * The slider of the volume while the speaker of the controller is held down: where the original
+	 * has its window and the pixels in it. A host that draws it itself calls this after every
+	 * render() and gets the same slider that render() would draw, at the place of the original.
+	 *
+	 * @return whether the slider is up
+	 */
+	virtual bool popupImage(PopupImage &image) { return false; }
+
+	/**
+	 * Whether render() draws the slider of the volume into its picture, as it does by default. The
+	 * slider then lies wholly inside the picture, as the original pins its window inside the
+	 * screen, and the pointer works on the window where it is drawn. Without it the picture has no
+	 * slider and popupImage() is the only way to see it; the window is then the one of the original
+	 * wherever it reaches.
+	 */
+	virtual void setPopupInSurface(bool inSurface) {}
 
 	/**
 	 * The player of a QuickTime VR movie: its nodes, its view and its hot spots.

@@ -366,7 +366,8 @@ int ControllerLayout::place(int width, int height, int button, uint32 controller
 	case 0:
 	case 1:
 	case 2: {
-		// The speaker, the play button and the slider on the left, the grow box on the right, the two step buttons before it
+		// The speaker, the play button and the slider on the left, the grow box on the right, the
+		// two step buttons before it
 		if (volume && layout < 2) {
 			show(kPartVolume, left, top, button, button);
 			left += button - 1;
@@ -445,7 +446,8 @@ int ControllerLayout::place(int width, int height, int button, uint32 controller
 }
 
 ControllerBarState::ControllerBarState() : active(true), monochrome(false), playing(false), pressedPart(kPartNone), volumePressed(false), growBoxPressed(false),
-		thumbPressed(false), speaker(kSpeakerLoud), movieTime(0), duration(0), selectionStart(-1), selectionDuration(0), trackWidth(0) {
+		thumbPressed(false), speaker(kSpeakerLoud), movieTime(0), duration(0), selectionStart(-1), selectionDuration(0), trackWidth(0), fader(false),
+		faderVolume(0) {
 }
 
 ControllerBar::ControllerBar(Version version, int button, const ResourcePack *resources)
@@ -502,7 +504,8 @@ void ControllerBar::load(Picture &picture, ResourcePack::Kind kind, int id) {
 }
 
 int ControllerBar::trackWidth(int sliderWidth) const {
-	// What is inside the frame, plus one pixel for the small bar and two for the large one, less the margins
+	// What is inside the frame, plus one pixel for the small bar and two for the large one, less
+	// the margins
 	return (sliderWidth - 2) + (_metrics.button == kControllerBarHeight ? 1 : 2) - 2 * _metrics.sliderX;
 }
 
@@ -671,10 +674,13 @@ void ControllerBar::draw(Graphics::ManagedSurface &surface, const Common::Rect &
 	}
 }
 
-void ControllerBar::drawFader(Graphics::ManagedSurface &surface, const Common::Point &origin, const DisplayModel &display, int volume) const {
+void ControllerBar::drawFader(Graphics::ManagedSurface &surface, const Common::Point &origin, const Common::Rect &clip, const DisplayModel &display,
+		int volume) const {
 	const Picture &panel = _panels[_metrics.button == kControllerLargeBarHeight ? 1 : 0];
 	const Common::Rect area(origin.x, origin.y, origin.x + _metrics.panelWidth, origin.y + _metrics.panelHeight);
-	ControllerCanvas canvas(surface, area, display);
+	Common::Rect visible = area;
+	visible.clip(clip);
+	ControllerCanvas canvas(surface, visible, display);
 
 	if (panel.empty())
 		canvas.fill(area, kFace);

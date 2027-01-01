@@ -26,7 +26,11 @@
 #include "common/rect.h"
 #include "graphics/managed_surface.h"
 
+#include "video/quicktime/runtime.h"
+
 namespace QuickTimeModern {
+
+class ModernMovie;
 
 /**
  * What a movie asks of the controller that sits in front of it: the standard
@@ -84,6 +88,22 @@ public:
 
 	/** The box of the movie changed. */
 	virtual void layoutChanged() = 0;
+
+	/** The slider of the volume, as Movie::popupImage() gives it. */
+	virtual bool popupImage(QuickTime::PopupImage &image) { return false; }
+
+	/** Whether drawBar() draws the slider of the volume. */
+	virtual void setPopupInSurface(bool inSurface) {}
+
+protected:
+	/**
+	 * Draw an area of the picture again after something that a controller put over
+	 * it went away: the tracks that show the area draw it, what none of them shows
+	 * is the background.
+	 *
+	 * @param area  In the coordinates of the picture of the movie.
+	 */
+	static void redrawArea(ModernMovie &movie, const Common::Rect &area);
 };
 
 } // End of namespace QuickTimeModern

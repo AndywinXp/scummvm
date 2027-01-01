@@ -19,8 +19,9 @@
  *
  */
 
-// The bar under the view of a QuickTime VR movie: where its buttons are in each release, which cell of the sheet each one is drawn from, how the
-// mouse presses them and what they say when the pointer is over them. The resource pack is made in the test, with cells that can be told apart.
+// The bar under the view of a QuickTime VR movie: where its buttons are in each release, which cell
+// of the sheet each one is drawn from, how the mouse presses them and what they say when the
+// pointer is over them. The resource pack is made in the test, with cells that can be told apart.
 
 #include <cxxtest/TestSuite.h>
 
@@ -30,7 +31,8 @@
 
 namespace QuickTimeVrBarTest {
 
-// A bar of a release over a host and a test pack, as wide as the picture of the movies of the samples
+// A bar of a release over a host and a test pack, as wide as the picture of the movies of the
+// samples
 struct Fixture {
 	explicit Fixture(QuickTime::Version version, int width = 500, bool sheets = true)
 		: version(version), pack(sheets), bar(version, host, *pack.pack()), surface(width, QuickTimeVr::kBarHeight, format()) {
@@ -47,7 +49,8 @@ struct Fixture {
 		return Common::Point((rect.left + rect.right) / 2, QuickTimeVr::kBarHeight / 2);
 	}
 
-	// The index of the colour of the cell that is drawn in the middle of a part of the bar after it was drawn
+	// The index of the colour of the cell that is drawn in the middle of a part of the bar after it
+	// was drawn
 	int drawnIndex(int part) {
 		bar.draw(surface, Common::Rect(0, 0, bar.width(), QuickTimeVr::kBarHeight));
 		return indexAt(center(part).x, center(part).y);
@@ -83,8 +86,9 @@ const QuickTime::Version kReleases[3] = {QuickTime::kVersion3_0, QuickTime::kVer
 
 class QuickTimeVrBarTestSuite : public CxxTest::TestSuite {
 public:
-	// A bar of the oldest release with all its parts: the volume button first, then the others in order, the help button and the size box at the
-	// right end, and what is left of the width for the text.
+	// A bar of the oldest release with all its parts: the volume button first, then the others in
+	// order, the help button and the size box at the right end, and what is left of the width for
+	// the text.
 	void testLayoutOfTheOldestRelease() {
 		using namespace QuickTimeVrBarTest;
 
@@ -142,7 +146,8 @@ public:
 		TS_ASSERT_EQUALS(rects.part[QuickTimeVr::kBarStatus], Common::Rect(90, 0, 470, 16));
 	}
 
-	// The newest release has its buttons 16 apart and 17 wide, and the help button and the size box 17 wide.
+	// The newest release has its buttons 16 apart and 17 wide, and the help button and the size box
+	// 17 wide.
 	void testLayoutOfTheNewestRelease() {
 		using namespace QuickTimeVrBarTest;
 
@@ -162,7 +167,8 @@ public:
 		TS_ASSERT_EQUALS(rects.part[QuickTimeVr::kBarStatus], Common::Rect(96, 0, 468, 16));
 	}
 
-	// A bar that is too narrow leaves buttons out in a fixed order of importance: the zoom buttons are kept over the others.
+	// A bar that is too narrow leaves buttons out in a fixed order of importance: the zoom buttons
+	// are kept over the others.
 	void testNarrowBarsKeepTheZoomButtons() {
 		using namespace QuickTimeVrBarTest;
 
@@ -225,7 +231,8 @@ public:
 		TS_ASSERT(!f.bar.contains(Common::Point(500, 15)));
 	}
 
-	// Every release draws a button from the cell of its sheet for the state that it is in: unavailable, ready or pressed.
+	// Every release draws a button from the cell of its sheet for the state that it is in:
+	// unavailable, ready or pressed.
 	void testButtonsAreDrawnFromTheirCells() {
 		using namespace QuickTimeVrBarTest;
 
@@ -257,7 +264,8 @@ public:
 		}
 	}
 
-	// A button that the mouse holds is drawn pressed while the pointer is over it, and as it was when the pointer is not.
+	// A button that the mouse holds is drawn pressed while the pointer is over it, and as it was
+	// when the pointer is not.
 	void testAHeldButtonIsDrawnPressed() {
 		using namespace QuickTimeVrBarTest;
 
@@ -278,7 +286,8 @@ public:
 		}
 	}
 
-	// The speaker has four looks that follow the volume of the movie: above 200, above 80, above 0 and silent.
+	// The speaker has four looks that follow the volume of the movie: above 200, above 80, above 0
+	// and silent.
 	void testTheSpeakerFollowsTheVolume() {
 		using namespace QuickTimeVrBarTest;
 
@@ -302,7 +311,8 @@ public:
 		}
 	}
 
-	// The text area is the strip of background: its two ends and the middle repeated. The edges of the bar are what each release makes of them.
+	// The text area is the strip of background: its two ends and the middle repeated. The edges of
+	// the bar are what each release makes of them.
 	void testBackgroundAndEdges() {
 		using namespace QuickTimeVrBarTest;
 
@@ -374,7 +384,8 @@ public:
 		TS_ASSERT(complete.bar.valid());
 	}
 
-	// A click on the button that goes back goes back when the mouse is let go over it, and not when the pointer went away.
+	// A click on the button that goes back goes back when the mouse is let go over it, and not when
+	// the pointer went away.
 	void testBackGoesBackWhenReleasedOverTheButton() {
 		using namespace QuickTimeVrBarTest;
 
@@ -399,7 +410,8 @@ public:
 		TS_ASSERT_EQUALS(f.host.log, Common::String());
 	}
 
-	// A zoom button zooms while it is held and the pointer is over it: out for the first, in for the second.
+	// A zoom button zooms while it is held and the pointer is over it: out for the first, in for
+	// the second.
 	void testZoomButtonsZoomWhileHeld() {
 		using namespace QuickTimeVrBarTest;
 
@@ -420,7 +432,8 @@ public:
 		f.bar.mouseUp(out);
 		TS_ASSERT_EQUALS(f.host.log, Common::String("zoom out;zoom none;"));
 
-		// With nothing to zoom the buttons are dead, but letting go still stops a zoom that something else started
+		// With nothing to zoom the buttons are dead, but letting go still stops a zoom that
+		// something else started
 		f.host.log.clear();
 		f.host.zoom = false;
 		TS_ASSERT(f.bar.mouseDown(in));
@@ -428,7 +441,8 @@ public:
 		TS_ASSERT_EQUALS(f.host.log, Common::String("zoom none;"));
 	}
 
-	// In the older releases the button of the hot spots shows them while it is held and for the time of a double click after, and a double click keeps them.
+	// In the older releases the button of the hot spots shows them while it is held and for the
+	// time of a double click after, and a double click keeps them.
 	void testHotSpotsButtonLatchesInTheOlderReleases() {
 		using namespace QuickTimeVrBarTest;
 
@@ -511,7 +525,8 @@ public:
 		TS_ASSERT_EQUALS(f.host.log, Common::String("hot on always;hot off;"));
 	}
 
-	// With the option key down the hot spots are shown only while the view is at rest; a button that is not there does nothing.
+	// With the option key down the hot spots are shown only while the view is at rest; a button
+	// that is not there does nothing.
 	void testOptionKeyShowsHotSpotsOnlyAtRest() {
 		using namespace QuickTimeVrBarTest;
 
@@ -531,7 +546,8 @@ public:
 		TS_ASSERT_EQUALS(none.host.log, Common::String());
 	}
 
-	// The button that moves an object switches what a press does; the help button tells the host; the size box follows the pointer.
+	// The button that moves an object switches what a press does; the help button tells the host;
+	// the size box follows the pointer.
 	void testTranslateHelpAndSizeBox() {
 		using namespace QuickTimeVrBarTest;
 
@@ -577,8 +593,8 @@ public:
 		TS_ASSERT_EQUALS(still.host.log, Common::String());
 	}
 
-	// The volume slider follows the pointer up and down, goes back to the volume that the movie had when the pointer is far from it, and does not
-	// change the volume at the first look.
+	// The volume slider follows the pointer up and down, goes back to the volume that the movie had
+	// when the pointer is far from it, and does not change the volume at the first look.
 	void testVolumeSliderFollowsThePointer() {
 		using namespace QuickTimeVrBarTest;
 
@@ -615,7 +631,53 @@ public:
 		TS_ASSERT(loud.host.volumeValue > 256);
 	}
 
-	// With the option key the speaker is a switch: the volume goes to its opposite while the pointer is over it, and what is let go over it stays.
+	// The slider that pops up while the volume button is held: its window is at the left of the bar
+	// with the thumb under the pointer, as large as the pictures of the release, and the volume
+	// that follows the pointer is worked out with the numbers of its thumb
+	void testTheSliderOfTheVolumeIsUpWhileTheButtonIsHeld() {
+		using namespace QuickTimeVrBarTest;
+
+		static const struct {
+			QuickTime::Version version;
+			int width, height, thumbHeight, span, thumbUnderPointer;
+		} releases[] = {
+			{QuickTime::kVersion3_0, 17, 73, 10, 57, 39},
+			{QuickTime::kVersion4_12, 14, 73, 12, 53, 39},
+			{QuickTime::kVersion5_02, 15, 71, 14, 47, 38}
+		};
+
+		for (uint i = 0; i < ARRAYSIZE(releases); i++) {
+			Fixture f(releases[i].version);
+
+			f.host.sound = true;
+			f.host.volumeValue = 128;
+
+			QuickTimeVr::BarPopup popup;
+			TS_ASSERT(!f.bar.popup(popup));
+
+			const Common::Point where = f.center(QuickTimeVr::kBarVolume);
+			TS_ASSERT(f.bar.mouseDown(where));
+			TS_ASSERT(f.bar.popup(popup));
+			const int top = where.y - releases[i].thumbUnderPointer;
+			TS_ASSERT_EQUALS(popup.window, Common::Rect(0, top, releases[i].width, top + releases[i].height));
+			TS_ASSERT_EQUALS(popup.thumbHeight, releases[i].thumbHeight);
+			TS_ASSERT_EQUALS(popup.span, releases[i].span);
+			TS_ASSERT_EQUALS(popup.maxVolume, 256);
+
+			// The thumb shows what the pointer says, and goes up with it
+			f.bar.stillDown(Common::Point(where.x, where.y - 10));
+			const int higher = popup.volume;
+			TS_ASSERT(f.bar.popup(popup));
+			TS_ASSERT(popup.volume > higher);
+			TS_ASSERT_EQUALS(popup.volume, f.host.volumeValue);
+
+			f.bar.mouseUp(where);
+			TS_ASSERT(!f.bar.popup(popup));
+		}
+	}
+
+	// With the option key the speaker is a switch: the volume goes to its opposite while the
+	// pointer is over it, and what is let go over it stays.
 	void testOptionKeyMakesTheSpeakerASwitch() {
 		using namespace QuickTimeVrBarTest;
 
@@ -641,7 +703,8 @@ public:
 		TS_ASSERT_EQUALS(f.host.log, Common::String("volume 256;"));
 	}
 
-	// Over a button the status text names it, a button that does not answer in a lighter colour; the text goes when the pointer does.
+	// Over a button the status text names it, a button that does not answer in a lighter colour;
+	// the text goes when the pointer does.
 	void testHoverNamesTheButtons() {
 		using namespace QuickTimeVrBarTest;
 
@@ -723,7 +786,8 @@ public:
 		TS_ASSERT(f.bar.needsDraw());
 	}
 
-	// The arrow keys that set the volume step it by 64; alt takes the volume to the end, and shift raises the limit to three times the full volume.
+	// The arrow keys that set the volume step it by 64; alt takes the volume to the end, and shift
+	// raises the limit to three times the full volume.
 	void testVolumeKeysStepTheVolume() {
 		using namespace QuickTimeVrBarTest;
 

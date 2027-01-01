@@ -127,6 +127,29 @@ struct BarLook {
 };
 
 /**
+ * The slider of the volume that pops up while the volume button is held down:
+ * where the original puts its window and what its thumb shows. The original shows
+ * it in a window of its own, at the left of the button, with the thumb under the
+ * pointer at the volume that the movie had.
+ */
+struct BarPopup {
+	Common::Rect window;    // From the top left corner of the bar: the window of the original, or where the bar was told to keep it.
+	int placeLeft;          // The left side of the window of the original, at the left of the button; the window is at 0.
+	int thumbHeight;        // The height of the thumb that the position of the thumb is worked out from.
+	int span;               // How far the thumb moves.
+	int volume;             // The volume that the thumb shows, from 0 to maxVolume.
+	int maxVolume;          // 256, or 768 when the shift key was held at the press.
+
+	BarPopup() : placeLeft(0), thumbHeight(0), span(0), volume(0), maxVolume(256) {}
+
+	bool operator==(const BarPopup &other) const {
+		return window == other.window && volume == other.volume && maxVolume == other.maxVolume;
+	}
+
+	bool operator!=(const BarPopup &other) const { return !(*this == other); }
+};
+
+/**
  * What the bar asks of the player that owns it, and what it does to it.
  */
 class BarHost {
@@ -274,6 +297,23 @@ public:
 
 	BarLook look() const { return lookFor(_width); }
 
+	/**
+	 * The slider of the volume.
+	 *
+	 * @param popup  Receives where it is and what it shows.
+	 * @return whether it is up: the volume button is held down
+	 */
+	bool popup(BarPopup &popup) const;
+
+	/**
+	 * Keep the window of the slider of the volume inside a rectangle, as the original pins its
+	 * window inside the screen; the pointer then works on the window where it is. A press that
+	 * starts the slider takes the rectangle as it is then.
+	 *
+	 * @param bounds  From the top left corner of the bar; an empty rectangle keeps nothing.
+	 */
+	void setPopupBounds(const Common::Rect &bounds) { _popupBounds = bounds; }
+
 	/** Whether it looks different from the last time it was drawn. */
 	bool needsDraw() const;
 
@@ -357,6 +397,7 @@ private:
 	int _volumePressY;
 	bool _volumeSeenInside;
 	bool _volumeFirst;
+	Common::Rect _popupBounds;
 
 	bool _sizeBoxDragging;
 	Common::Point _sizeBoxPress;

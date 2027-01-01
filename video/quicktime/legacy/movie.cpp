@@ -90,7 +90,7 @@ LegacyMovie::LegacyMovie(LegacyRuntime &runtime, Common::SeekableReadStream *str
 		const Common::SharedPtr<QuickTime::MovieInfo> &info)
 		: _runtime(runtime), _stream(stream, dispose), _info(info), _time(runtime.math()), _output(runtime.options().display),
 		_loop(QuickTime::kLoopNone), _selectionStart(0), _selectionDuration(0), _hints(0), _volume(0), _active(false), _prerollDone(false),
-		_updateFlag(false), _stale(false), _paletteReported(false), _inTask(false), _forcedTask(false), _taskClock(0), _enabledMask(0) {
+		_updateFlag(false), _popupInSurface(true), _stale(false), _paletteReported(false), _inTask(false), _forcedTask(false), _taskClock(0), _enabledMask(0) {
 	memset(&_matrix, 0, sizeof(_matrix));
 	_matrix.m[0][0] = 0x10000;
 	_matrix.m[1][1] = 0x10000;
@@ -646,6 +646,7 @@ void LegacyMovie::setControllerVisible(bool visible) {
 			return;
 
 		_controller.reset(new StandardController(*this));
+		_controller->setPopupInSurface(_popupInSurface);
 
 		// A player has no grow box in a picture it does not own, takes the keys and runs the movie
 		Common::Rect noGrowBox;
@@ -659,6 +660,18 @@ void LegacyMovie::setControllerVisible(bool visible) {
 
 	_controller->setVisible(visible);
 	_stale = true;
+}
+
+bool LegacyMovie::popupImage(QuickTime::PopupImage &image) {
+	return _controller && _controller->isVisible() && _controller->popupImage(image, _output.display());
+}
+
+void LegacyMovie::setPopupInSurface(bool inSurface) {
+	_popupInSurface = inSurface;
+	if (_controller) {
+		_controller->setPopupInSurface(inSurface);
+		_stale = true;
+	}
 }
 
 bool LegacyMovie::controllerVisible() const {
