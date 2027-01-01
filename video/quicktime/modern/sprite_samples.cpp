@@ -88,6 +88,7 @@ ComponentResult SpriteMediaHandler::loadKeySample(uint32 sample) {
 
 	_keySample = (int32)sample;
 	_hasDelta = false;
+	_clickedSpriteId = 0;
 	readImages();
 	applyVideoImages();
 
@@ -133,6 +134,7 @@ ComponentResult SpriteMediaHandler::loadDeltaSample(uint32 sample, TimeValue med
 ComponentResult SpriteMediaHandler::serviceSample(TimeValue mediaTime) {
 	ComponentResult error = kNoErr;
 
+	_frameLoaded = false;
 	if (_lastMediaTime != mediaTime) {
 		uint32 sample = 0;
 		if (!host().samples().sampleAtTime(mediaTime, sample))
@@ -175,6 +177,13 @@ ComponentResult SpriteMediaHandler::serviceSample(TimeValue mediaTime) {
 				_lastMediaTime = -1;
 				return error;
 			}
+
+			// The sample has a frame event when it has an atom for it: the sample that changes the
+			// sprites, or from 5.02 the key sample when there is none of the first
+			if (host().version() >= kVersion5_02 && !_hasDelta)
+				_frameLoaded = _key.findChild(0, kTagFrameEvent, 1) != 0;
+			else
+				_frameLoaded = _hasDelta && _delta.findChild(0, kTagFrameEvent, 1) != 0;
 		}
 	}
 
@@ -210,6 +219,8 @@ ComponentResult SpriteMediaHandler::applySampleRange(int32 first, int32 last, Ti
 				return error;
 
 			applyProperty(record, kPropMode, true, false, false);
+			if (host().version() >= kVersion4_12)
+				applyProperty(record, kPropActionHandler, true, false, false);
 		}
 	}
 
@@ -233,6 +244,8 @@ ComponentResult SpriteMediaHandler::applySampleProperties() {
 			return error;
 
 		applyProperty(record, kPropMode, false, true, false);
+		if (host().version() >= kVersion4_12)
+			applyProperty(record, kPropActionHandler, false, true, false);
 	}
 
 	return kNoErr;
@@ -359,6 +372,18 @@ ComponentResult SpriteMediaHandler::applyProperty(SpriteRecord &record, Property
 
 			record.mode = mode;
 			_world->setGraphicsMode(record.sprite, mode);
+			mask = deltaBit(property);
+		}
+		break;
+
+	case kPropActionHandler:
+		if (!(record.flags & overrideBit(property)) || overrideOnly) {
+			byte raw[4];
+			int32 value = 0;
+			if (container && container->copyData(atom, raw, sizeof(raw)) == (int)sizeof(raw))
+				value = (int32)READ_BE_UINT32(raw);
+
+			record.actionHandlerId = value;
 			mask = deltaBit(property);
 		}
 		break;

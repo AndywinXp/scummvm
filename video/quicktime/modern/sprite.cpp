@@ -162,7 +162,8 @@ void SpriteTrackProperties::load(const QuickTime::AtomContainer &atoms) {
 		idleFrequency = (int32)READ_BE_UINT32(raw);
 }
 
-SpriteMediaHandler::SpriteMediaHandler() : _nextIdleTick(0), _width(0), _height(0), _hasDelta(false), _keySample(-1), _displayedSample(-1), _lastMediaTime(-1) {
+SpriteMediaHandler::SpriteMediaHandler() : _nextIdleTick(0), _width(0), _height(0), _hasDelta(false), _keySample(-1), _displayedSample(-1), _lastMediaTime(-1), _hasLetGo(false),
+		_wiredSink(nullptr), _dispatchingIdle(false), _frameLoaded(false), _deferFrameEvents(false), _pendingFrameSample(-1), _clickedSpriteId(0) {
 	matrixIdentity(_builtWith);
 	_images.push_back(SpriteImagePtr());
 }
@@ -257,6 +258,8 @@ OSType SpriteMediaHandler::atomTypeOf(Property property) {
 		return kAtomVisible;
 	case kPropLayer:
 		return kAtomLayer;
+	case kPropActionHandler:
+		return kAtomActionHandler;
 	default:
 		return kAtomGraphicsMode;
 	}
@@ -344,6 +347,7 @@ void SpriteMediaHandler::disposeSprites() {
 	}
 
 	_records.clear();
+	_clickedSpriteId = 0;
 }
 
 void SpriteMediaHandler::disposeWorld() {
@@ -352,10 +356,39 @@ void SpriteMediaHandler::disposeWorld() {
 	_world.reset();
 }
 
+// A track was switched on or off: the handler lets the world go with its sprites and the pictures that
+// the video tracks gave. Nothing is asked of the samples until the next task, which makes them again.
+void SpriteMediaHandler::trackReferencesChanged() {
+	if (_world) {
+		_letGo = _records;
+		_hasLetGo = true;
+		for (uint i = 0; i < _letGo.size(); i++) {
+			_letGo[i].sprite = nullptr;
+			_letGo[i].mouseDown = false;
+			_letGo[i].mouseInside = false;
+		}
+
+		disposeWorld();
+		_clickedSpriteId = 0;
+	}
+
+	// The pictures of the video tracks come again with the next ones that the tracks give; the
+	// sample's own images take their places
+	for (uint i = 0; i < _videoImages.size(); i++) {
+		const VideoImage &entry = _videoImages[i];
+		if (entry.active && (uint)entry.imageIndex < _images.size())
+			_images[entry.imageIndex] = entry.own;
+	}
+
+	_videoImages.clear();
+}
+
 // The key sample is the same and the world is not: make the world and its sprites again from what
-// the sprites are now
+// the sprites were
 ComponentResult SpriteMediaHandler::rebuildWorld() {
-	Common::Array<SpriteRecord> kept = _records;
+	Common::Array<SpriteRecord> kept = _hasLetGo ? _letGo : _records;
+	_letGo.clear();
+	_hasLetGo = false;
 	if (!createWorld())
 		return kNoErr;
 
@@ -473,6 +506,14 @@ ComponentResult SpriteMediaHandler::createSprites() {
 		matrixIdentity(record.overrideMatrix);
 		record.overrideMode.mode = kDefaultMode;
 		record.sprite = nullptr;
+		record.hasBehavior = _key.findChild(owner, kTagBehavior, 1) != 0;
+		record.mouseDown = false;
+		record.mouseInside = false;
+
+		byte handlerBytes[4];
+		const QuickTime::AtomContainer::Atom handlerAtom = _key.findChild(owner, kAtomActionHandler, 1);
+		if (handlerAtom && _key.copyData(handlerAtom, handlerBytes, sizeof(handlerBytes)) == (int)sizeof(handlerBytes))
+			record.actionHandlerId = (int32)READ_BE_UINT32(handlerBytes);
 
 		// The value that a source gives counts before the one in the sample, and stays as if the
 		// host had set it
@@ -1280,6 +1321,7 @@ ComponentResult SpriteMediaHandler::idle(TimeValue mediaTime, uint32 flags, Laye
 		_lastMediaTime = -1;
 		_keySample = -1;
 		_hasDelta = false;
+		idleEvents(flags, result);
 		return kNoErr;
 	}
 
@@ -1287,33 +1329,42 @@ ComponentResult SpriteMediaHandler::idle(TimeValue mediaTime, uint32 flags, Laye
 	if (error != kNoErr)
 		return error;
 
-	if (!_world)
-		return kNoErr;
+	if (_frameLoaded)
+		frameLoaded();
 
-	if (flags & kTaskForce)
-		_world->invalidate();
-
-	if (flags & kTaskReportOnly) {
-		if (_world->isDirty())
-			result |= kResultDue;
-
+	if (!_world) {
+		idleEvents(flags, result);
 		return kNoErr;
 	}
 
-	if (_world->render()) {
-		// A track that has a layer of its own is drawn plain into it; the layer is put into the
-		// movie with the mode and the clip of the track
-		const bool ownLayer = target && target != host().compositor().composite();
-		const GraphicsMode mode = ownLayer ? GraphicsMode() : host().graphicsMode();
-		if (_world->drawsFirstPictureAgain(worldMatrix(), mode)) {
+	// From 4.1.2 the movie asks a track for its events without drawing
+	if (host().version() < kVersion4_12 || !(flags & kTaskFlagNoDraw)) {
+		if (flags & kTaskForce)
 			_world->invalidate();
-			_world->render();
+
+		if (flags & kTaskReportOnly) {
+			if (_world->isDirty())
+				result |= kResultDue;
+
+			return kNoErr;
 		}
 
-		_world->compose(worldMatrix(), ownLayer ? nullptr : host().displayClip(), mode, target);
-		result |= kResultDrew;
+		if (_world->render()) {
+			// A track that has a layer of its own is drawn plain into it; the layer is put into the
+			// movie with the mode and the clip of the track
+			const bool ownLayer = target && target != host().compositor().composite();
+			const GraphicsMode mode = ownLayer ? GraphicsMode() : host().graphicsMode();
+			if (_world->drawsFirstPictureAgain(worldMatrix(), mode)) {
+				_world->invalidate();
+				_world->render();
+			}
+
+			_world->compose(worldMatrix(), ownLayer ? nullptr : host().displayClip(), mode, target);
+			result |= kResultDrew;
+		}
 	}
 
+	idleEvents(flags, result);
 	return kNoErr;
 }
 

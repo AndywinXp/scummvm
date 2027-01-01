@@ -285,6 +285,33 @@ public:
 		TS_ASSERT_EQUALS(rig.pixel(102, 92), (uint32)kRed);
 	}
 
+	void test_a_track_that_is_switched_off_lets_the_sprites_go_until_the_next_task() {
+		for (int release = 0; release < 3; release++) {
+			const QuickTime::Version version = release == 0 ? QuickTime::kVersion3_0 : (release == 1 ? QuickTime::kVersion4_12 : QuickTime::kVersion5_02);
+			Rig rig(version, keyWithTwoSprites(), firstIsKey());
+			rig.task(0);
+			TS_ASSERT_EQUALS(rig.handler->setSpriteMatrix(1, QuickTimeModernSpriteTest::translation(30, 60)), QuickTime::kNoErr);
+			rig.task(0);
+			TS_ASSERT_EQUALS(rig.pixel(32, 62), (uint32)kRed);
+
+			// the sprites are not there when something asks for them before the handler is tasked again
+			rig.handler->trackReferencesChanged();
+			TS_ASSERT_EQUALS(rig.handler->spriteCount(), 0u);
+			int16 value = 0;
+			TS_ASSERT_EQUALS(rig.handler->spriteImageIndex(1, value), (int32)QuickTimeModern::kInvalidSpriteId);
+			TS_ASSERT_EQUALS(rig.handler->setSpriteImageIndex(1, 2), (int32)QuickTimeModern::kInvalidSpriteId);
+
+			// the next task makes them again from the key sample, with what the host set
+			rig.task(0);
+			TS_ASSERT_EQUALS(rig.handler->spriteCount(), 2u);
+			TS_ASSERT_EQUALS(rig.handler->spriteImageIndex(1, value), QuickTime::kNoErr);
+			TS_ASSERT_EQUALS(value, 1);
+			TS_ASSERT_EQUALS(rig.pixel(32, 62), (uint32)kRed);
+			TS_ASSERT_EQUALS(rig.pixel(12, 12), (uint32)kBlack);
+			TS_ASSERT_EQUALS(rig.pixel(16, 16), (uint32)kGreen);
+		}
+	}
+
 	void test_the_properties_of_a_sprite_are_read_and_a_sprite_that_is_not_there_is_an_error() {
 		Rig rig(QuickTime::kVersion3_0, keyWithTwoSprites(), firstIsKey());
 		rig.task(0);

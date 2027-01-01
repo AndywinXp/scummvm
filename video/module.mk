@@ -289,6 +289,7 @@ MODULE_OBJS += \
 	quicktime/modern/sound_rate.o \
 	quicktime/modern/sprite.o \
 	quicktime/modern/sprite_coverage.o \
+	quicktime/modern/sprite_events.o \
 	quicktime/modern/sprite_samples.o \
 	quicktime/modern/sprite_world.o \
 	quicktime/modern/synth_data.o \
@@ -333,6 +334,7 @@ MODULE_OBJS += \
 	quicktime/modern/wired_actions_track.o \
 	quicktime/modern/wired_actions_vr.o \
 	quicktime/modern/wired_engine.o \
+	quicktime/modern/wired_events.o \
 	quicktime/modern/wired_expression.o \
 	quicktime/modern/wired_numbers.o \
 	quicktime/modern/wired_operands.o \

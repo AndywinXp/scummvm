@@ -83,12 +83,4 @@ void createWiredTextOperands(WiredEngine &engine) {
 // Mouse and key events of the controller
 // ---------------------------------------------------------------------------------------------
 
-bool WiredEngine::sendPointEvent(const WiredEvent &event) {
-	return false;
-}
-
-bool WiredEngine::sendKeyEvent(const WiredEvent &event) {
-	return false;
-}
-
 } // End of namespace QuickTimeModern

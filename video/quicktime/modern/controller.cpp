@@ -25,6 +25,7 @@
 
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/runtime.h"
+#include "video/quicktime/modern/wired_events.h"
 
 namespace QuickTimeModern {
 
@@ -498,6 +499,9 @@ uint8 StandardController::playLook() const {
 void StandardController::idle() {
 	if (!_movie)
 		return;
+
+	// The objects of the tracks may have moved under the pointer
+	wiredPointerIdle(*_movie);
 
 	const uint32 now = ticks();
 

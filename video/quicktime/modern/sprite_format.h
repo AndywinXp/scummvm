@@ -58,6 +58,7 @@ const OSType kAtomVisible = 4;
 const OSType kAtomLayer = 5;
 const OSType kAtomGraphicsMode = 6;
 const OSType kAtomImageIndex = 100;
+const OSType kAtomActionHandler = 8;   // From 4.1.2: the sprite whose actions the sprite runs.
 
 // The numbers of the atoms of the properties of a track
 const OSType kAtomBackgroundColor = 101;
@@ -67,6 +68,16 @@ const OSType kAtomScaleSprites = 104;
 const OSType kAtomHasActions = 105;
 const OSType kAtomTrackVisible = 106;
 const OSType kAtomIdleFrequency = 107;
+
+// The atoms of a sprite atom and of a key sample that the events use
+const OSType kTagEvent = MKTAG('e', 'v', 'n', 't');
+const OSType kTagFrameEvent = MKTAG('f', 'r', 'a', 'm');
+const OSType kTagBehavior = MKTAG('b', 'e', 'h', 'a');
+
+// What the movie can add to the flags of a task, from 4.1.2: bring the events up to date and draw
+// nothing, and the movie is a movie of a track of another one
+const uint32 kTaskFlagNoDraw = 0x0800;
+const uint32 kTaskFlagChildMovie = 0x1000;
 
 const OSType kActionsCharacteristic = MKTAG('a', 'c', 't', 'n');
 const OSType kZlibCompressor = MKTAG('z', 'l', 'i', 'b');

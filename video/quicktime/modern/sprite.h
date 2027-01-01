@@ -346,6 +346,38 @@ public:
 	 */
 	bool takesImageInput() const override { return true; }
 
+	// The events of the sprites. A sink is where the track sends the events of its sprites (a frame
+	// that was loaded, the idle clock of the track), which the sink runs as actions. The sink is
+	// given by the movie, for the tracks of the movie, and is not owned.
+
+	void setWiredSink(WiredEventSink *sink) override;
+
+	/**
+	 * The actions that the sample on show has for an event of a sprite: a copy of the list of the
+	 * event in the sprite atom of the sample, or in the atom of its image, with the actions that
+	 * the behavior of the sprite adds. The list stays valid until the handler has answered
+	 * a number of events more.
+	 */
+	QuickTime::ComponentResult actionsForEvent(const WiredEvent &event, int32 objectId, WiredActionList &list, bool &notHandled) override;
+
+	/** The sprite that is at a point, 0 for none: the one in front, shown or not, by its picture. */
+	bool hitTestTarget(const Common::Point &where, uint32 flags, int32 &objectId) override;
+
+	/** Whether a point, in the coordinates of the movie, is on a sprite. */
+	bool hitTestObject(int32 objectId, const Common::Point &where, uint32 flags) override;
+
+	/** Send the events that the handler queued since the last time (from 4.1.2 on). */
+	QuickTime::ComponentResult doIdleActions() override;
+
+	void setPlayHints(uint32 hints, uint32 mask) override;
+
+	/**
+	 * A track of the movie was switched on or off: the world, the sprites and the pictures that video
+	 * tracks gave are let go. The sprites come back from the key sample, with what the samples and the host
+	 * set, at the next time that the handler is tasked; until then the track has no sprites.
+	 */
+	void trackReferencesChanged() override;
+
 protected:
 	QuickTime::ComponentResult idle(QuickTime::TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) override;
 
@@ -358,6 +390,7 @@ private:
 		kPropVisible,
 		kPropLayer,
 		kPropMode,
+		kPropActionHandler,   // From 4.1.2; the samples set it, a host does not.
 		kPropertyCount
 	};
 
@@ -378,6 +411,11 @@ private:
 		QuickTime::Matrix overrideMatrix;
 		GraphicsMode overrideMode;
 		Sprite *sprite;
+		bool hasBehavior;                   // The sprite atom has a behavior: a change of image, cursor or status text for the state of the mouse.
+		bool mouseDown;                     // A click has started on the sprite and has not ended.
+		bool mouseInside;                   // The pointer has entered the sprite and has not left it.
+
+		SpriteRecord() : hasBehavior(false), mouseDown(false), mouseInside(false) {}
 	};
 
 	struct InputValue {
@@ -419,6 +457,8 @@ private:
 	QuickTime::TimeValue _lastMediaTime;
 	Common::Array<SpriteImagePtr> _images;   // Counted from 1; the first place is empty.
 	Common::Array<SpriteRecord> _records;
+	Common::Array<SpriteRecord> _letGo;   // The sprites that trackReferencesChanged() let go, for the world that is made again.
+	bool _hasLetGo;
 	Common::Array<InputDefinition> _inputs;
 	Common::Array<InputValue> _inputValues;
 	Common::Array<VideoImage> _videoImages;
@@ -427,6 +467,13 @@ private:
 	QuickTime::Matrix _builtWith;     // The matrix of the track that the world was made for.
 	Common::Array<WiredQueuedEvent> _events;           // The events that wait for the idle actions of the movie, in the order they came.
 	Common::HashMap<int32, WiredValue> _variables;     // The variables of the sprites of the track, by the id of the variable.
+	WiredEventSink *_wiredSink;                        // Where the events go, 0 for nowhere; not owned.
+	bool _dispatchingIdle;                             // The idle event is being made: another task of the movie does not make one.
+	bool _frameLoaded;                                 // The last sample that was taken has a frame event.
+	bool _deferFrameEvents;                            // The frame events wait while the movie is scrubbed.
+	int32 _pendingFrameSample;                         // The sample whose frame event waits, -1 for none.
+	int32 _clickedSpriteId;                            // The sprite that a click started on and that has not ended, 0 for none.
+	Common::Array<Common::SharedPtr<QuickTime::AtomContainer> > _eventLists;   // The lists that actionsForEvent made, the last ones.
 
 	QuickTime::ComponentResult serviceSample(QuickTime::TimeValue mediaTime);
 	QuickTime::ComponentResult readSample(uint32 sample, Common::Array<byte> &bytes);
@@ -461,6 +508,18 @@ private:
 	void applyVideoImages();
 	void useVideoImage(VideoImage &entry, const SpriteImagePtr &image);
 	static QuickTime::OSType atomTypeOf(Property property);
+
+	// The events of the sprites, in sprite_events.cpp
+	uint32 eventTicks() const;
+	ModernTrack &wiredTrack() const;
+	void queueEvent(int32 objectId, QuickTime::OSType type);
+	void sendEvent(int32 objectId, QuickTime::OSType type);
+	void frameLoaded();
+	void idleEvents(uint32 flags, uint32 &result);
+	void callSink(const WiredQueuedEvent &action);
+	QuickTime::ComponentResult addBehaviorActions(QuickTime::AtomContainer &actions, QuickTime::AtomContainer::Atom parent, SpriteRecord &record,
+		const SpriteRecord &handlerRecord, const WiredEvent &event);
+	QuickTime::ComponentResult addActionAtom(QuickTime::AtomContainer &actions, QuickTime::AtomContainer::Atom parent, int32 action, uint32 value);
 };
 
 /**

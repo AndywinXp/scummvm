@@ -28,6 +28,7 @@
 #include "video/quicktime/modern/movie.h"
 #include "video/quicktime/modern/runtime.h"
 #include "video/quicktime/modern/vr_support.h"
+#include "video/quicktime/modern/wired_events.h"
 
 namespace QuickTimeModern {
 
@@ -204,6 +205,8 @@ bool VrController::handleEvent(const Common::Event &event) {
 }
 
 void VrController::idle() {
+	wiredPointerIdle(_support.movie());
+
 	if (_support.movie().settling() || !_support.attached())
 		return;
 

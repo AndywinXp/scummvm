@@ -32,6 +32,7 @@
 #include "video/quicktime/modern/transfer.h"
 #include "video/quicktime/modern/vr_support.h"
 #include "video/quicktime/modern/wired.h"
+#include "video/quicktime/modern/wired_events.h"
 
 namespace QuickTimeModern {
 
@@ -1810,6 +1811,11 @@ void ModernMovie::setManageCursor(bool manage) {
 }
 
 bool ModernMovie::handleEvent(const Common::Event &event) {
+	// The objects of the tracks that have wired actions are in front of the controller, whichever it is, or when
+	// there is none: a click on one, the pointer over it and the keys are theirs when they take them
+	if (wiredHandleHostEvent(*this, event))
+		return true;
+
 	return _controller && _controller->handleEvent(event);
 }
 
