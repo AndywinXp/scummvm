@@ -674,6 +674,28 @@ public:
 		TS_ASSERT_EQUALS(value, 12.0);
 	}
 
+	// The default view of an object is applied when the first node is entered, in every release; a node that is entered later is loaded at
+	// once, and only the first release applies the default view for it. A panorama takes its default view when its view is made.
+	void testTheDefaultViewOfAnObjectIsAppliedAtTheFirstEntryAndLaterOnlyInTheFirstRelease() {
+		const QuickTime::Version releases[3] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
+
+		for (int i = 0; i < 3; i++) {
+			Rig rig(releases[i]);
+			addObject(rig, 1, QuickTimeVr::kObjectGrabber);
+			addObject(rig, 2, QuickTimeVr::kObjectGrabber);
+			addPanorama(rig, 3);
+			rig.nodes->setDefault(1);
+			rig.start();
+			TS_ASSERT_EQUALS(rig.factory->last->resets, 1);
+
+			rig.player->goToNode(2, 0, nullptr);
+			TS_ASSERT_EQUALS(rig.factory->last->resets, releases[i] == QuickTime::kVersion3_0 ? 1 : 0);
+
+			rig.player->goToNode(3, 0, nullptr);
+			TS_ASSERT_EQUALS(rig.factory->last->resets, 0);
+		}
+	}
+
 	// A setting of a node of one kind is kept for the other: the speed that is set while an object
 	// is shown is there in the next panorama.
 	void testSettingsOfBothKindsAreKept() {

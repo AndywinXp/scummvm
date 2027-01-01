@@ -135,13 +135,17 @@ bool HotSpotTracker::pointerOver(uint32 id) {
 	if (_current != id && _current != 0) {
 		_host.tellMouseOver(_current, kHotSpotLeave);
 		_host.showStatus(Common::String());
+		_host.tellNodeEvent(MKTAG('e', 'x', 'i', 't'), _current);
 	}
+
+	bool entered = false;
 
 	if (enabled) {
 		if (_current == id) {
 			_host.tellMouseOver(id, kHotSpotWithin);
 		} else {
 			_host.tellMouseOver(id, kHotSpotEnter);
+			entered = true;
 
 			const HotSpot *hotSpot = _host.findHotSpot(id);
 			if (hotSpot && !hotSpot->name.empty())
@@ -153,6 +157,10 @@ bool HotSpotTracker::pointerOver(uint32 id) {
 
 	if (enabled)
 		_host.showCursor(hotSpotCursor(type, customCursor(id, kPhaseOver), kPhaseOver));
+
+	// The script of a hot spot that is entered runs after its cursor is shown
+	if (entered)
+		_host.tellNodeEvent(MKTAG('e', 'n', 't', 'r'), id);
 
 	return enabled;
 }

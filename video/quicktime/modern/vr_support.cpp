@@ -32,6 +32,8 @@
 #include "video/quicktime/modern/vr_handler.h"
 #include "video/quicktime/modern/vr_source.h"
 #include "video/quicktime/modern/vr_tiles.h"
+#include "video/quicktime/modern/wired.h"
+#include "video/quicktime/modern/wired_vr.h"
 
 namespace QuickTimeModern {
 
@@ -45,11 +47,12 @@ public:
 	uint64 microseconds() const override { return (uint64)_support._movie.runtime().timeSource().millis() * 1000; }
 	int modifiers() const override { return _support._modifiers; }
 	void enteringNode(uint32 nodeId) override { _support.nodeEntered(); }
+	void nodeEvent(QuickTime::OSType type, uint32 hotSpotId) override { _support.nodeEvent(type, hotSpotId); }
 	void viewChanged() override { _support.viewChanged(); }
 	void cursorChanged(const QuickTimeVr::CursorRef &cursor) override { _support.cursorChanged(cursor); }
 	void showObjectFrame(const QuickTimeVr::ObjectFrame &frame) override {
 		if (_support._attached)
-			_support.applyObjectFrame(frame);
+			_support.applyObjectFrame(frame, false);
 	}
 	bool hasSound() const override { return _support.hasSound(); }
 	int volume() const override { return _support._movie.volume(); }
@@ -59,7 +62,7 @@ private:
 	VrSupport &_support;
 };
 
-VrSupport::VrSupport(ModernMovie &movie) : _movie(movie), _viewTrack(nullptr), _modifiers(0), _attached(false) {
+VrSupport::VrSupport(ModernMovie &movie) : _movie(movie), _viewTrack(nullptr), _modifiers(0), _attached(false), _viewChanged(false), _holdFrame(false), _frameHeld(false) {
 }
 
 VrSupport::~VrSupport() {
@@ -221,7 +224,7 @@ void VrSupport::attach() {
 
 	QuickTimeVr::ObjectFrame frame;
 	if (_player->objectFrame(frame))
-		applyObjectFrame(frame);
+		applyObjectFrame(frame, false);
 }
 
 // The movie goes to the time at which the node starts, or for an object to the time of its frame,
@@ -238,7 +241,7 @@ void VrSupport::nodeEntered() {
 	QuickTimeVr::ObjectFrame frame;
 	if (_player->objectFrame(frame)) {
 		if (_attached)
-			applyObjectFrame(frame);
+			applyObjectFrame(frame, false);
 
 		return;
 	}
@@ -257,8 +260,12 @@ void VrSupport::viewChanged() {
 
 	QuickTimeVr::ObjectFrame frame;
 	if (_player->objectFrame(frame)) {
-		if (_attached)
-			applyObjectFrame(frame);
+		if (_attached) {
+			if (_holdFrame)
+				_frameHeld = true;
+			else
+				applyObjectFrame(frame, false);
+		}
 
 		return;
 	}
@@ -267,6 +274,42 @@ void VrSupport::viewChanged() {
 	// is out of date
 	if (!_movie.inTask())
 		_movie.updateMovie();
+	else if (_movie.runtime().version() < kVersion4_12)
+		_viewChanged = true;
+}
+
+void VrSupport::updateHeldView() {
+	if (!_viewChanged)
+		return;
+
+	_viewChanged = false;
+	_movie.taskMovie(0);
+}
+
+// The track that holds the nodes of the world, where the scripts of the nodes belong
+ModernTrack *VrSupport::worldTrack() const {
+	for (uint i = 0; i < _movie.trackCount(); i++) {
+		ModernTrack *track = _movie.trackAt(i);
+
+		if (track->mediaType() == MKTAG('q', 't', 'v', 'r') && track->enabled())
+			return track;
+	}
+
+	return nullptr;
+}
+
+void VrSupport::wiredActionsEnabled() {
+	if (_player)
+		_player->announceNode();
+}
+
+// The script of an event of the node or of one of its hot spots runs for the track of the nodes
+void VrSupport::nodeEvent(QuickTime::OSType type, uint32 hotSpotId) {
+	WiredEngine *engine = _movie.wired();
+	const QuickTimeVr::NodeData *node = _player ? _player->node() : nullptr;
+
+	if (engine && node)
+		wiredRunNodeScript(*engine, worldTrack(), node->info, type, hotSpotId);
 }
 
 // What the file gave an image track is kept the first time the view touches it
@@ -291,7 +334,22 @@ VrSupport::SavedImage &VrSupport::savedImage(const ModernTrack &track) {
 // zoomed gives the track the matrix and the clip that it asks for; a view that shows the track as
 // it is leaves the matrix and the clip of the file (a track that the file moved or scaled stays
 // where the file put it).
-void VrSupport::applyObjectFrame(const QuickTimeVr::ObjectFrame &frame) {
+bool VrSupport::viewLagsTask() const {
+	return _player && _movie.runtime().version() < kVersion4_12 && _player->nodeType(_player->nodeId()) == QuickTimeVr::kNodeObject;
+}
+
+void VrSupport::applyHeldFrame() {
+	if (!_frameHeld)
+		return;
+
+	_frameHeld = false;
+
+	QuickTimeVr::ObjectFrame frame;
+	if (_attached && _player && _player->objectFrame(frame))
+		applyObjectFrame(frame, true);
+}
+
+void VrSupport::applyObjectFrame(const QuickTimeVr::ObjectFrame &frame, bool forNextTask) {
 	if (!_player)
 		return;
 
@@ -320,8 +378,12 @@ void VrSupport::applyObjectFrame(const QuickTimeVr::ObjectFrame &frame) {
 		}
 	}
 
-	if (_movie.getCurrentTime() != frame.movieTime)
-		_movie.setCurrentTime(frame.movieTime);
+	if (_movie.getCurrentTime() != frame.movieTime) {
+		if (forNextTask)
+			_movie.setCurrentTimeForNextTask(frame.movieTime);
+		else
+			_movie.setCurrentTime(frame.movieTime);
+	}
 
 	if (!_movie.inTask())
 		_movie.updateMovie();

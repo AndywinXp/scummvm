@@ -414,6 +414,13 @@ void ModernMovie::setCurrentTime(TimeValue time) {
 		_controller->movieChanged();
 }
 
+void ModernMovie::setCurrentTimeForNextTask(TimeValue time) {
+	setCurrentTime(time);
+
+	// The task that is running made the picture of the time that was, and the next one makes the picture of the new time
+	_stale = false;
+}
+
 void ModernMovie::timeChanged(bool fromCallBack) {
 	if (fromCallBack)
 		_trackEvaluationDirty = true;
@@ -722,7 +729,6 @@ ModernTrack *ModernMovie::trackById(uint32 id) {
 
 void ModernMovie::trackChanged(ModernTrack *track) {
 	_trackEvaluationDirty = true;
-	_nextTrackTaskTime = -1;
 	_boxValid = false;
 }
 
@@ -1223,6 +1229,20 @@ bool ModernMovie::taskMovie(uint32 flags) {
 	return (runTask(flags) & kResultDrew) != 0;
 }
 
+// The loops of a task that come after the actions walk the chain of tracks from the head that the task read at its start: the
+// actions may have put the tracks in another order, and the tracks that are now before that head are not visited
+static uint startOfChain(const Common::Array<ModernTrack *> &chain, const ModernTrack *head) {
+	if (!head)
+		return chain.size();
+
+	for (uint i = 0; i < chain.size(); i++) {
+		if (chain[i] == head)
+			return i;
+	}
+
+	return 0;
+}
+
 uint32 ModernMovie::runTask(uint32 taskFlags) {
 	if (_inTask && _runtime.version() >= kVersion4_12)
 		return 0;
@@ -1244,6 +1264,8 @@ uint32 ModernMovie::runTask(uint32 taskFlags) {
 		TimeValue movieTime = 0;
 		uint32 flagsIn = 0;
 		taskTimeAndFlags(taskFlags, movieTime, flagsIn);
+
+		ModernTrack *chainHead = _activeTracks.empty() ? nullptr : _activeTracks[0];
 
 		// The tracks that move by themselves are first; a track that has idle actions to run says so
 		bool idleActionsPending = false;
@@ -1289,6 +1311,7 @@ uint32 ModernMovie::runTask(uint32 taskFlags) {
 				handleActivationChanges();
 			}
 
+			const uint firstTrack = startOfChain(_activeTracks, chainHead);
 			bool direct = _hasActiveVisualMedia;
 			Common::Rect dirtyRect;
 
@@ -1301,7 +1324,7 @@ uint32 ModernMovie::runTask(uint32 taskFlags) {
 				} else {
 					// A track that is drawn through the composite and has a frame due makes the whole
 					// composite area draw again
-					for (uint i = 0; i < _activeTracks.size(); i++) {
+					for (uint i = firstTrack; i < _activeTracks.size(); i++) {
 						ModernTrack *track = _activeTracks[i];
 						if (!track->needsComposite() || !track->width() || !track->height())
 							continue;
@@ -1335,7 +1358,7 @@ uint32 ModernMovie::runTask(uint32 taskFlags) {
 			}
 
 			if (displayStateChanged && !direct) {
-				for (uint i = 0; i < _activeTracks.size(); i++) {
+				for (uint i = firstTrack; i < _activeTracks.size(); i++) {
 					ModernTrack *track = _activeTracks[i];
 					if (track->width() && track->height())
 						track->applyDisplayState(track->displayStateDirty(), displayStateChanged);
@@ -1344,7 +1367,7 @@ uint32 ModernMovie::runTask(uint32 taskFlags) {
 				displayStateChanged = false;
 			}
 
-			for (uint i = 0; i < _activeTracks.size(); i++) {
+			for (uint i = firstTrack; i < _activeTracks.size(); i++) {
 				ModernTrack *track = _activeTracks[i];
 				MediaHandler *handler = track->handler();
 				bool taskTrack = true;
@@ -1401,10 +1424,14 @@ uint32 ModernMovie::runTask(uint32 taskFlags) {
 			// The idle actions that the tracks queued while they were tasked run now, for the tracks that
 			// are not driven by their own matrix
 			if (idleActionsPending && _runtime.version() >= kVersion4_12) {
-				for (uint i = selfMoving; i < _activeTracks.size(); i++)
+				for (uint i = MAX(selfMoving, firstTrack); i < _activeTracks.size(); i++)
 					_activeTracks[i]->handler()->doIdleActions();
 			}
 		}
+
+		// What the actions changed after the drawing is drawn by the next task
+		if (drewFrame && _vr && _vr->viewLagsTask())
+			_stale = false;
 
 		_loop.handleEnd(*this);
 
@@ -1786,6 +1813,11 @@ bool ModernMovie::handleEvent(const Common::Event &event) {
 	return _controller && _controller->handleEvent(event);
 }
 
+void ModernMovie::holdViewFrame(bool hold) {
+	if (_vr)
+		_vr->holdFrame(hold);
+}
+
 QuickTimeVr::Player *ModernMovie::vr() {
 	if (_vr)
 		_vr->attach();
@@ -1808,6 +1840,10 @@ void ModernMovie::enableWiredActions(bool enable) {
 
 	_wired.reset(new WiredEngine(*this, _runtime.wiredHost()));
 	attachWiredSinks(_wired.get());
+
+	// The first node of a QuickTime VR movie was entered before the engine was there
+	if (_vr)
+		_vr->wiredActionsEnabled();
 }
 
 void ModernMovie::attachWiredSinks(WiredEventSink *sink) {

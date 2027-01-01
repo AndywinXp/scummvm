@@ -100,8 +100,29 @@ public:
 	 */
 	void attach();
 
+	/**
+	 * The movie made the engine of its wired actions: the scripts of the node that the view is in since
+	 * before, which the engine could not run, run now.
+	 */
+	void wiredActionsEnabled();
+
 	/** Whether the view of an object has taken the tracks of the movie over. */
 	bool attached() const { return _attached; }
+
+	/**
+	 * While the frame is held, a view that changes gives the movie its new frame in the next idle of the controller and
+	 * the task after it draws it.
+	 */
+	void holdFrame(bool hold) { _holdFrame = hold; }
+
+	/** Move the movie to the frame of a view that changed while the frame was held. */
+	void applyHeldFrame();
+
+	/** Update the movie for a panorama whose view changed in a task: the first release does it when the controller is in its idle. */
+	void updateHeldView();
+
+	/** Whether the view of an object of the first release shows in a task what the task before changed. */
+	bool viewLagsTask() const;
 
 	/**
 	 * A point of the picture of the movie in the coordinates of the view.
@@ -148,7 +169,9 @@ private:
 	void nodeEntered();
 	void viewChanged();
 	void cursorChanged(const QuickTimeVr::CursorRef &cursor);
-	void applyObjectFrame(const QuickTimeVr::ObjectFrame &frame);
+	void applyObjectFrame(const QuickTimeVr::ObjectFrame &frame, bool forNextTask);
+	void nodeEvent(QuickTime::OSType type, uint32 hotSpotId);
+	ModernTrack *worldTrack() const;
 
 	/**
 	 * What the file gave an image track, kept to put it back when the view
@@ -178,6 +201,9 @@ private:
 	ModernTrack *_viewTrack;
 	int _modifiers;
 	bool _attached;
+	bool _viewChanged;
+	bool _holdFrame;
+	bool _frameHeld;
 	Common::Array<SavedImage> _savedImages;
 	Common::ScopedPtr<QuickTimeVr::Player> _player;
 };

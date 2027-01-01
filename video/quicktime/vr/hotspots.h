@@ -100,6 +100,12 @@ public:
 	 */
 	virtual void tellMouseOver(uint32 id, HotSpotEvent event) = 0;
 
+	/**
+	 * The movie may have a script for the pointer entering or leaving a hot spot: the host is told 'entr' or
+	 * 'exit' with the id.
+	 */
+	virtual void tellNodeEvent(QuickTime::OSType type, uint32 id) {}
+
 	/** The text that the bar shows: the name of the hot spot, or empty. */
 	virtual void showStatus(const Common::String &text) = 0;
 

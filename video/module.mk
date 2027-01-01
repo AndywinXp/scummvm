@@ -328,12 +328,14 @@ MODULE_OBJS += \
 	quicktime/modern/vr_tiles.o \
 	quicktime/modern/wired_actions_movie.o \
 	quicktime/modern/wired_actions_system.o \
+	quicktime/modern/wired_actions_vr.o \
 	quicktime/modern/wired_engine.o \
 	quicktime/modern/wired_expression.o \
 	quicktime/modern/wired_numbers.o \
 	quicktime/modern/wired_operands.o \
 	quicktime/modern/wired_operands_movie.o \
 	quicktime/modern/wired_operands_typed.o \
+	quicktime/modern/wired_operands_vr.o \
 	quicktime/modern/wired_params.o \
 	quicktime/modern/wired_register.o \
 	quicktime/modern/wired_targets.o \

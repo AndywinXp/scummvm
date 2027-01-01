@@ -94,12 +94,6 @@ void createWiredTextOperands(WiredEngine &engine) {
 // QuickTime VR actions and operands
 // ---------------------------------------------------------------------------------------------
 
-void createWiredVrActions(WiredEngine &engine) {
-}
-
-void createWiredVrOperands(WiredEngine &engine) {
-}
-
 
 // ---------------------------------------------------------------------------------------------
 // Mouse and key events of the controller

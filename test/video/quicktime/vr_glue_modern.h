@@ -162,6 +162,38 @@ public:
 		}
 	}
 
+	// The frame of a view that changed while the frame is held is the frame of the movie after the next idle of the controller,
+	// and the task after that draws it
+	void test_a_held_frame_is_given_to_the_movie_at_the_next_idle_of_the_controller() {
+		for (uint i = 0; i < 3; i++) {
+			Rig rig(QuickTimeVrGlueTest::modernReleases()[i]);
+			QuickTime::Movie *movie = rig.open(QuickTimeVrGlueTest::syntheticObject(QuickTimeVrGlueTest::kObjectNamed));
+			TS_ASSERT(movie != nullptr);
+			if (!movie)
+				return;
+
+			QuickTimeModern::ModernMovie *modern = static_cast<QuickTimeModern::ModernMovie *>(movie);
+			QuickTimeVr::Player *player = movie->vr();
+			movie->setControllerVisible(true);
+			QuickTimeVrGlueTest::show(rig, movie);
+			const QuickTime::TimeValue before = movie->getCurrentTime();
+
+			modern->holdViewFrame(true);
+			player->setPan(200.0f);
+			player->setTilt(30.0f);
+			modern->holdViewFrame(false);
+
+			QuickTimeVr::ObjectFrame frame;
+			TS_ASSERT(player->objectFrame(frame));
+			TS_ASSERT(frame.movieTime != before);
+			TS_ASSERT_EQUALS(movie->getCurrentTime(), before);
+
+			rig.clock.advance(33);
+			rig.runtime()->taskMovie(movie);
+			TS_ASSERT_EQUALS(movie->getCurrentTime(), frame.movieTime);
+		}
+	}
+
 	void testTheMouseTurnsAnObject() {
 		for (uint i = 0; i < 3; i++) {
 			Rig rig(QuickTimeVrGlueTest::modernReleases()[i]);

@@ -153,6 +153,11 @@ bool Vr2Player::mouseUp(const Common::Point &point) {
 	_mouse = point;
 	_mouseKnown = true;
 
+	if (_version >= QuickTime::kVersion4_12 && _clickedHotSpot != 0) {
+		runNodeEvent(MKTAG('c', 'e', 'n', 'd'), _clickedHotSpot);
+		_clickedHotSpot = 0;
+	}
+
 	if (_barPressed) {
 		_barPressed = false;
 		_bar->mouseUp(barPoint(point));
@@ -281,6 +286,7 @@ void Vr2Player::idle() {
 		return;
 
 	activate();
+	sendIdleEvent();
 
 	// A press on the bar is followed once at every idle, and the view goes on moving meanwhile: a
 	// held zoom button zooms

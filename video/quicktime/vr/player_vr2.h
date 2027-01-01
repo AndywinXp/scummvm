@@ -101,6 +101,7 @@ public:
 
 	bool handleEvent(const Common::Event &event) override;
 	void idle() override;
+	void announceNode() override;
 	void setKeysEnabled(bool enabled) override { _keysEnabled = enabled; }
 	CursorRef cursor() const override { return _cursor; }
 	const Graphics::Cursor *cursorImage(const CursorRef &cursor) override;
@@ -151,6 +152,10 @@ private:
 	};
 
 	int32 enterNode(uint32 id, uint32 validMask, const ViewState *view, bool announceLeaving);
+	void readEventSettings();
+	void runNodeEvent(QuickTime::OSType type, uint32 hotSpotId);
+	void sendIdleEvent();
+	bool hotSpotPressed(uint32 id);
 	int32 applyView(uint32 validMask, const ViewState &view);
 	void setPart(int part, float radians);
 	ViewState reportedView() const;
@@ -269,6 +274,13 @@ private:
 	Common::ScopedPtr<Bar> _bar;
 	Common::ScopedPtr<CursorSet> _cursorSet;
 	HotSpotPicture _hotSpotPicture;
+
+	// The scripts of the nodes (4.1.2 and later): whether the movie has them, the period of the idle event
+	// in ticks (-1 for none) and when it was sent last, and the hot spot whose click waits for its end.
+	bool _nodeEvents;
+	int32 _idlePeriod;
+	int32 _idleLast;
+	uint32 _clickedHotSpot;
 
 	bool _transitionEnabled;
 	float _transitionStep;

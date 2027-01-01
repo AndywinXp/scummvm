@@ -77,6 +77,25 @@ class QuickTimeModernMovieTestSuite : public CxxTest::TestSuite {
 		uint _calls;
 	};
 
+	// A hook that puts the tracks in another order while the first track is tasked
+	class ReorderTracks : public TaskHook {
+	public:
+		ReorderTracks(ModernMovie &movie) : _movie(movie), _done(false) {}
+
+		void onTask(uint32 trackId, uint32 flags) override {
+			if (_done)
+				return;
+
+			_done = true;
+			_movie.trackAt(2)->setMatrixDirty(false);
+			_movie.trackAt(0)->setLayer(10);
+		}
+
+	private:
+		ModernMovie &_movie;
+		bool _done;
+	};
+
 	// The names of the tasks, in the order in which the movie called them
 	static Common::String taskOrder(const CallLog &log) {
 		Common::String order;
@@ -381,6 +400,32 @@ public:
 		rig.env.log.clear();
 		movie->taskMovie(0);
 		TS_ASSERT_EQUALS(taskOrder(rig.env.log), "t1 t2 t4 t3");
+	}
+
+	void test_the_tracks_that_an_action_put_before_the_head_of_the_chain_are_not_tasked_in_the_same_pass() {
+		const QuickTime::Version releases[] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
+
+		for (int r = 0; r < 3; r++) {
+			Rig rig(releases[r]);
+			const int layerOf[] = {0, 5, 3};
+			ModernMovie *movie = rig.open(layers(layerOf, 3), 1200);
+			movie->setActive(true);
+			movie->preroll(0, 0x10000);
+			movie->trackAt(2)->setMatrixDirty(true);
+			ReorderTracks hook(*movie);
+			rig.env.hook = &hook;
+			rig.env.log.clear();
+
+			// The track of the third layer is the head of the chain and moves by itself. While it is tasked the first track goes
+			// to the front, and the pass goes on from the head that it started with: to the end of the chain
+			movie->taskMovie(0);
+			TS_ASSERT_EQUALS(taskOrder(rig.env.log), "t3 t3");
+
+			// The next pass starts from the new head
+			rig.env.log.clear();
+			movie->taskMovie(0);
+			TS_ASSERT_EQUALS(taskOrder(rig.env.log), "t1 t2 t3");
+		}
 	}
 
 	void test_a_track_that_moves_by_itself_is_tasked_before_the_others() {

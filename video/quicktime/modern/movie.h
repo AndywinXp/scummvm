@@ -371,6 +371,9 @@ public:
 	 */
 	QuickTimeVr::Player *vr() override;
 
+	/** Hold the frame that the view of a QuickTime VR movie shows for the next idle of its controller. */
+	void holdViewFrame(bool hold);
+
 	/**
 	 * The engine that runs the wired actions of the movie, 0 when the movie does not
 	 * run any.
@@ -533,6 +536,11 @@ public:
 	void selectMasterClock();
 
 	bool inTask() const { return _inTask; }
+
+	/**
+	 * Move the movie to a time that the next task draws: the picture that stands is not made again at once.
+	 */
+	void setCurrentTimeForNextTask(QuickTime::TimeValue time);
 
 	/**
 	 * Whether render() is making the picture of a movie that stands: the tasks that

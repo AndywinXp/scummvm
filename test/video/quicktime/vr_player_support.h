@@ -94,7 +94,7 @@ class FakeView : public QuickTimeVr::NodeView {
 public:
 	explicit FakeView(QuickTime::OSType nodeType)
 		: _type(nodeType), minPan(0.0f), maxPan(6.2831853f), minTilt(-1.0f), maxTilt(1.0f), minFov(0.1f), maxFov(2.0f), horizontal(1.5f),
-		  draws(0), lastMode(QuickTimeVr::kImagingStatic), width(0), height(0), resets(0) {
+		  draws(0), lastMode(QuickTimeVr::kImagingStatic), width(0), height(0), resets(0), hasDefaults(false) {
 		state.fieldOfView = 1.0f;
 		for (int i = 0; i < 3; i++)
 			constraintMin[i] = constraintMax[i] = 0.0f;
@@ -107,8 +107,14 @@ public:
 		height = h;
 	}
 
+	// The default view is the one that the factory made the view with, when it made one
 	void resetToDefaults() override {
 		resets++;
+		if (hasDefaults) {
+			state = defaults;
+			return;
+		}
+
 		state = QuickTimeVr::ViewState();
 		state.fieldOfView = 1.0f;
 	}
@@ -259,6 +265,8 @@ public:
 	int draws;
 	QuickTimeVr::ImagingMode lastMode;
 	int width, height, resets;
+	bool hasDefaults;
+	QuickTimeVr::ViewState defaults;
 
 private:
 	// The value goes in when it is inside the limits and is cut to them when it is not.
@@ -370,6 +378,8 @@ public:
 			view->state.fieldOfView = sample.defaultFieldOfView;
 		}
 
+		view->defaults = view->state;
+		view->hasDefaults = true;
 		last = view;
 		built.push_back(node.entry.id);
 		return view;

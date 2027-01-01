@@ -444,7 +444,8 @@ public:
 			Atom expr = a.expression(0);
 			a.operand(expr, 5000);
 			Atom second = a.expression(0);
-			a.operand(second, 4100);
+			// 4103 is an action of QuickTime VR and no operand
+			a.operand(second, 4103);
 			QuickTimeModern::WiredContext c = m.context();
 
 			float value = 4;

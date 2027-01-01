@@ -27,6 +27,7 @@
 #include "common/rect.h"
 #include "common/str.h"
 
+#include "video/quicktime/common/atom_container.h"
 #include "video/quicktime/vr/source.h"
 #include "video/quicktime/vr/types.h"
 
@@ -256,6 +257,7 @@ struct NodeData {
 	Common::Array<HotSpot> hotSpots;
 	PanoramaSample panorama;   // Valid for a panorama node, and for a cube.
 	ObjectSample object;       // Valid for an object node.
+	QuickTime::AtomContainer info;   // The sample of the world track of the node: its hot spots and the scripts of its events. Empty when the format has none.
 };
 
 /**

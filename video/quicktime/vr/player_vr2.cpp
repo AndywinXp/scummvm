@@ -19,6 +19,8 @@
  *
  */
 
+#include "common/endian.h"
+
 #include "video/quicktime/vr/numerics.h"
 #include "video/quicktime/vr/player_vr2.h"
 
@@ -49,7 +51,7 @@ public:
 	void setDrawMode(ImagingMode mode) override { _player._drawMode = mode; }
 	uint32 hotSpotAt(const Common::Point &point) override { return _player.hotSpotAt(point); }
 	bool hotSpotOver(uint32 id) override { return _player._hotSpots.pointerOver(id); }
-	bool hotSpotPressed(uint32 id) override { return _player._hotSpots.pointerPressed(id); }
+	bool hotSpotPressed(uint32 id) override { return _player.hotSpotPressed(id); }
 	bool hotSpotReleased(uint32 id) override { return _player._hotSpots.pointerReleased(id); }
 	void showCursor(const CursorRef &cursor) override { _player.showCursor(cursor, true); }
 
@@ -74,6 +76,7 @@ public:
 	}
 
 	void tellMouseOver(uint32 id, HotSpotEvent event) override { _player._host->mouseOverHotSpot(id, event); }
+	void tellNodeEvent(QuickTime::OSType type, uint32 id) override { _player.runNodeEvent(type, id); }
 	int32 activate(const HotSpot &hotSpot) override { return _player.activateHotSpot(hotSpot); }
 
 	// The name of a hot spot is the text of the bar, which tells the host; without a bar the host
@@ -125,7 +128,7 @@ Vr2Player::Vr2Player(const PlayerOptions &options, NodeSource *nodes, ViewFactor
 	  _pendingParts(0), _beforeStatus(0), _panoramaPointer(*_services, _panoramaTuning),
 	  _objectPointer(new ObjectPointer(*_services, _objectTuning)), _mouseKnown(false),
 	  _mouseWasOver(false), _overContent(false), _pressed(false), _pressInView(false), _requestedKeyFlags(0), _overlayVisible(false), _overlayAlways(true),
-	  _barPressed(false), _overBar(false), _transitionEnabled(false), _transitionStep(0.034906585f), _transitionDirection(-1) {
+	  _barPressed(false), _overBar(false), _nodeEvents(false), _idlePeriod(-1), _idleLast(0), _clickedHotSpot(0), _transitionEnabled(false), _transitionStep(0.034906585f), _transitionDirection(-1) {
 	for (int i = 0; i < 3; i++)
 		_pending[i] = 0.0f;
 
@@ -151,9 +154,67 @@ Vr2Player::Vr2Player(const PlayerOptions &options, NodeSource *nodes, ViewFactor
 
 	_panoramaDefaults = _panoramaTuning;
 	_objectDefaults = _objectTuning;
+
+	readEventSettings();
 }
 
 Vr2Player::~Vr2Player() {
+}
+
+// The media of the world track says whether the nodes have scripts (property 105, a byte) and how many
+// ticks lie between two idle events (property 107, a number of 32 bits; none without it).
+void Vr2Player::readEventSettings() {
+	if (_version < QuickTime::kVersion4_12 || !_options.source)
+		return;
+
+	const QuickTime::TrackInfo *track = _options.source->findTrack(MKTAG('q', 't', 'v', 'r'));
+	if (!track || track->media.propertyAtoms.empty())
+		return;
+
+	QuickTime::AtomContainer properties;
+	if (!properties.load(track->media.propertyAtoms.data(), track->media.propertyAtoms.size()))
+		return;
+
+	byte raw[4];
+	QuickTime::AtomContainer::Atom atom = properties.findChild(0, 105, 1);
+	if (atom && properties.copyData(atom, raw, 1) == 1)
+		_nodeEvents = raw[0] != 0;
+
+	atom = properties.findChild(0, 107, 1);
+	if (atom && properties.copyData(atom, raw, 4) == 4)
+		_idlePeriod = (int32)READ_BE_UINT32(raw);
+}
+
+void Vr2Player::runNodeEvent(QuickTime::OSType type, uint32 hotSpotId) {
+	if (_version >= QuickTime::kVersion4_12 && _nodeEvents)
+		_host->nodeEvent(type, hotSpotId);
+}
+
+void Vr2Player::announceNode() {
+	if (_view)
+		runNodeEvent(MKTAG('f', 'r', 'a', 'm'), 0);
+}
+
+bool Vr2Player::hotSpotPressed(uint32 id) {
+	const bool enabled = _hotSpots.pointerPressed(id);
+
+	// 4.1.2 tells the click of every hot spot that is pressed and keeps it for the end of the press; 5.02
+	// only the click of one that answers
+	if (_version >= QuickTime::kVersion4_12 && (_version < QuickTime::kVersion5_02 || enabled)) {
+		runNodeEvent(MKTAG('c', 'l', 'i', 'k'), id);
+		_clickedHotSpot = id;
+	}
+
+	return enabled;
+}
+
+void Vr2Player::sendIdleEvent() {
+	const uint32 now = _host->ticks();
+
+	if (_version >= QuickTime::kVersion4_12 && _idlePeriod != -1 && (uint32)_idlePeriod + (uint32)_idleLast < now) {
+		runNodeEvent(MKTAG('i', 'd', 'l', 'e'), 0);
+		_idleLast = (int32)now;
+	}
 }
 
 MovieFormat Vr2Player::format() const {
@@ -258,6 +319,12 @@ int32 Vr2Player::enterNode(uint32 id, uint32 validMask, const ViewState *view, b
 	_nodeId = id;
 	_view->setViewSize(_viewRect.width(), _viewRect.height());
 
+	// The first load of an object is finished once the movie is active, and the default view is applied then, so that the angles it
+	// reports are those of the frame that the movie is at. A node that is entered later is loaded at once, and only the first release
+	// applies the default view for it.
+	if (_view->type() == kNodeObject && (previousNode == 0 || _version < QuickTime::kVersion4_12))
+		_view->resetToDefaults();
+
 	setUpWaitingView();
 
 	_drawn = _view->viewState();
@@ -289,6 +356,7 @@ int32 Vr2Player::enterNode(uint32 id, uint32 validMask, const ViewState *view, b
 
 	_hotSpots.enables().reset();
 	_overContent = false;
+	runNodeEvent(MKTAG('f', 'r', 'a', 'm'), 0);
 	_host->enteringNode(id);
 	clearStatus();
 	invalidate();
@@ -305,14 +373,16 @@ void Vr2Player::setUpWaitingView() {
 
 	const ViewState fresh = _view->viewState();
 
+	// What the node starts with is what its sample gives as the default view, not what the view made of it inside its limits:
+	// the limits are those of the field of view that the node has when it is set up
 	if ((_pendingParts & 1) == 0)
-		_pending[0] = fresh.pan;
+		_pending[0] = _node.panorama.defaultPan;
 
 	if ((_pendingParts & 2) == 0)
-		_pending[1] = fresh.tilt;
+		_pending[1] = _node.panorama.defaultTilt;
 
 	if ((_pendingParts & 4) == 0)
-		_pending[2] = fresh.fieldOfView;
+		_pending[2] = _node.panorama.defaultFieldOfView;
 
 	if (!_beforeKnown)
 		_before = fresh;
@@ -672,7 +742,15 @@ int32 Vr2Player::enableHotSpot(uint32 kind, uint32 value, bool enable) {
 	return kErrNone;
 }
 
-int32 Vr2Player::activateHotSpot(const HotSpot &hotSpot) {
+int32 Vr2Player::activateHotSpot(const HotSpot &picked) {
+	// The script of the trigger may take the view to another node, which replaces the hot spots
+	const HotSpot hotSpot = picked;
+	const uint32 node = _nodeId;
+
+	runNodeEvent(MKTAG('t', 'r', 'i', 'g'), hotSpot.id);
+	if (_version >= QuickTime::kVersion4_12 && _nodeId != node)
+		return kErrNone;
+
 	const QuickTime::OSType type = hotSpot.type;
 
 	if (type == kHotSpotLink) {

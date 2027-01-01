@@ -207,7 +207,9 @@ void VrController::idle() {
 	if (_support.movie().settling() || !_support.attached())
 		return;
 
+	_support.applyHeldFrame();
 	_support.player()->idle();
+	_support.updateHeldView();
 	checkPopup();
 }
 

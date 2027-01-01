@@ -126,6 +126,17 @@ public:
 	virtual void mouseOverHotSpot(uint32 id, HotSpotEvent event) {}
 
 	/**
+	 * An event happened to the node, or to one of its hot spots, that the movie may have a script for. It is
+	 * told from QuickTime 4.1.2 on, and only when the movie says that its nodes have scripts.
+	 *
+	 * @param type       The event: 'fram' when a node has been entered, 'idle' every period that the movie
+	 *                   chose, 'clik' when a hot spot is pressed, 'cend' when the press ends, 'trig' when a
+	 *                   hot spot is triggered, 'entr' and 'exit' when the pointer enters and leaves one.
+	 * @param hotSpotId  The hot spot that the event is for, 0 for the node.
+	 */
+	virtual void nodeEvent(QuickTime::OSType type, uint32 hotSpotId) {}
+
+	/**
 	 * A hot spot of the type 'url ' was triggered: the host opens the address.
 	 */
 	virtual void openUrl(const Common::String &url) {}
@@ -351,6 +362,12 @@ public:
 	 * pointer over a hot spot.
 	 */
 	virtual void idle() = 0;
+
+	/**
+	 * Tell the host, as nodeEvent(), that the node was entered. A host that starts to run the scripts of the
+	 * nodes after the player was made, and so did not hear of the first node, asks for it once.
+	 */
+	virtual void announceNode() {}
 
 	/** Switch the keys on or off; they are off when the player is made. */
 	virtual void setKeysEnabled(bool enabled) = 0;

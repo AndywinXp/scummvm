@@ -285,6 +285,7 @@ int32 Vr2Loader::loadNode(const NodeEntry &entry, NodeData &data) {
 	if (error != kErrNone)
 		return error;
 
+	data.info = info;
 	return entry.type == kNodePanorama ? loadPanorama(entry, data) : loadObject(entry, data);
 }
 
