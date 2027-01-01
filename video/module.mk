@@ -102,11 +102,13 @@ MODULE_OBJS += \
 	quicktime/legacy/controller_bar.o \
 	quicktime/legacy/controller_events.o \
 	quicktime/legacy/data_handler.o \
+	quicktime/legacy/data_reference.o \
 	quicktime/legacy/fixmath.o \
 	quicktime/legacy/geometry.o \
 	quicktime/legacy/media.o \
 	quicktime/legacy/movie.o \
 	quicktime/legacy/movie_file.o \
+	quicktime/legacy/music.o \
 	quicktime/legacy/output.o \
 	quicktime/legacy/runtime.o \
 	quicktime/legacy/scheduler.o \

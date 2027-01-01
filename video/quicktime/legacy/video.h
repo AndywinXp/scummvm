@@ -141,6 +141,7 @@ protected:
 	ComponentResult setUpDecoder();
 	ComponentResult decodeSample(uint32 sampleId, bool present, bool &whole);
 	bool fillBuffer(Common::SeekableReadStream *stream, uint64 offset, uint32 size);
+	bool readThrough(DataReader &reader, uint64 offset, uint32 size);
 	ComponentResult readSample(uint32 sampleId, uint32 &size);
 	ComponentResult decodeBands(const QuickTime::DecompressRequest &request);
 	void presentFrame(int top, int bottom);

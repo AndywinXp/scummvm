@@ -23,6 +23,7 @@
 
 #include "common/util.h"
 
+#include "video/quicktime/legacy/music.h"
 #include "video/quicktime/legacy/sound.h"
 #include "video/quicktime/legacy/video.h"
 
@@ -104,6 +105,8 @@ MediaPlayer *createMediaPlayer(PlayerKind kind, MediaHost &host, const QuickTime
 		return createVideoMedia(host, movie, track);
 	case kPlayerSound:
 		return createSoundMedia(host, movie, track);
+	case kPlayerMusic:
+		return createMusicMedia(host, movie, track, nullptr);
 	default:
 		return nullptr;
 	}

@@ -189,6 +189,12 @@ public:
 
 	uint pieceCount() const { return _pieces.size(); }
 
+	/**
+	 * Whether the track is playing: it is active, the volume of the movie is above 0 and the
+	 * output is open. 1.1 does not let its data handler read ahead while the sound plays.
+	 */
+	bool isPlaying() const { return _active && _volume > 0 && _outputOpen; }
+
 	/** The output is open: the track holds the device. */
 	bool outputOpen() const { return _outputOpen; }
 
@@ -253,6 +259,7 @@ private:
 	uint16 _bits;
 	uint32 _sampleRate16;
 	DataKind _dataKind;
+	const QuickTime::TrackInfo &_trackInfo;
 	TimeValue _trackDuration;
 	SoundOutputFormat _format;
 	TimeValue _preload;
@@ -314,6 +321,12 @@ private:
 	Common::ScopedPtr<SoundStream> _stream;
 
 	bool validate(const QuickTime::MovieInfo &movie, const QuickTime::TrackInfo &track);
+
+	// What 1.1 tells the data handler about the reads it will make (the other releases tell it
+	// nothing)
+	void primeCache();
+	void cacheHint();
+	void cacheControl(int32 remaining);
 	TimeValue computePreload() const;
 
 	/**

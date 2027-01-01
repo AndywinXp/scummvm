@@ -114,6 +114,7 @@ LegacyRuntime::LegacyRuntime(QuickTime::Version version, const QuickTime::Option
 		_ownClock.reset(new SystemClock());
 		_clock = _ownClock.get();
 	}
+	_dataHandlers.reset(new DataHandlerPool(_version, *_clock, DataHandlerSettings()));
 	registerBuiltIns();
 }
 
@@ -180,10 +181,24 @@ QuickTime::Movie *LegacyRuntime::openMovie(Common::SeekableReadStream *stream, D
 	QuickTime::TrackSelection selection;
 	QuickTime::selectTracks(*info, version(), hints, selection);
 
+	// The original leaves out a track whose data lies in another file. When every track that is
+	// chosen with such tracks allowed can have its file opened, those tracks are played
+	QuickTime::SelectionHints withExternal = hints;
+	withExternal.allowExternalData = true;
+	QuickTime::TrackSelection extended;
+	QuickTime::selectTracks(*info, version(), withExternal, extended);
+	Common::Array<ExternalStream> files;
+	if (openExternalFiles(*info, extended, files))
+		selection = extended;
+
 	// From here the movie owns the stream; deleting it on a failure disposes of the stream as the
 	// flag says
 	LegacyMovie *movie = new LegacyMovie(*this, stream, dispose, info);
 	uint built = 0;
+	for (uint i = 0; i < files.size(); i++) {
+		if (files[i].stream)
+			movie->addExternalFile(files[i].name, files[i].stream);
+	}
 
 	for (uint k = 0; k < ARRAYSIZE(kBuildOrder); k++) {
 		Common::Array<uint> chosen;
@@ -220,8 +235,9 @@ QuickTime::Movie *LegacyRuntime::openMovie(Common::SeekableReadStream *stream, D
 			if (!player)
 				continue;
 
-			// A sound track starts enabled whatever its header says; 1.1 knows no disabled track
-			const bool enabled = kind == kPlayerSound || version() < QuickTime::kVersion2_01 || trackInfo.enabled();
+			// A sound or music track starts enabled whatever its header says; 1.1 knows no disabled
+			// track
+			const bool enabled = kind == kPlayerSound || kind == kPlayerMusic || version() < QuickTime::kVersion2_01 || trackInfo.enabled();
 			LegacyTrack *track = new LegacyTrack(*movie, player, trackInfo.id, enabled, trackInfo.layer, trackInfo.matrix);
 			track->setSize(trackInfo.width, trackInfo.height);
 			if (kind == kPlayerVideo)
@@ -261,6 +277,76 @@ QuickTime::Movie *LegacyRuntime::openMovie(Common::SeekableReadStream *stream, D
 	}
 
 	return movie;
+}
+
+Common::SeekableReadStream *LegacyRuntime::openDataReference(const QuickTime::DataRefEntry &entry) {
+	QuickTime::DataRef reference;
+	reference.type = entry.type;
+	reference.path = QuickTime::dataRefPath(entry);
+
+	Common::SeekableReadStream *stream = options().dataRefs ? options().dataRefs->open(reference) : nullptr;
+	return stream ? stream : _defaultReferences.open(reference);
+}
+
+// The files of the tracks of a selection whose data is not in the movie: one stream for each name.
+// Nothing is kept when a file cannot be opened or when no track of the selection needs one.
+bool LegacyRuntime::openExternalFiles(const QuickTime::MovieInfo &info, const QuickTime::TrackSelection &selection, Common::Array<ExternalStream> &files) {
+	Common::Array<uint> chosen;
+	if (selection.video >= 0)
+		chosen.push_back(selection.video);
+	if (selection.text >= 0)
+		chosen.push_back(selection.text);
+	if (selection.mpeg >= 0)
+		chosen.push_back(selection.mpeg);
+	if (selection.music >= 0)
+		chosen.push_back(selection.music);
+	if (selection.sprite >= 0)
+		chosen.push_back(selection.sprite);
+	for (uint i = 0; i < selection.sound.size(); i++)
+		chosen.push_back(selection.sound[i]);
+
+	bool complete = true;
+	for (uint i = 0; i < chosen.size() && complete; i++) {
+		const QuickTime::MediaInfo &media = info.tracks[chosen[i]].media;
+		if (media.dataRefs.empty())
+			continue;
+
+		uint index = 1;
+		if (!media.samples.descriptions.empty()) {
+			const uint named = media.samples.descriptions[0].dataRefIndex;
+			if (named >= 1 && named <= media.dataRefs.size())
+				index = named;
+		}
+
+		const QuickTime::DataRefEntry &entry = media.dataRefs[index - 1];
+		if (entry.selfContained())
+			continue;
+
+		ExternalStream file;
+		file.name = QuickTime::dataRefPath(entry);
+		bool known = false;
+		for (uint k = 0; k < files.size(); k++)
+			known = known || files[k].name == file.name;
+
+		if (known)
+			continue;
+
+		file.stream = openDataReference(entry);
+		if (!file.stream)
+			complete = false;
+
+		files.push_back(file);
+	}
+
+	if (!complete || files.empty()) {
+		for (uint i = 0; i < files.size(); i++)
+			delete files[i].stream;
+
+		files.clear();
+		return false;
+	}
+
+	return true;
 }
 
 QuickTime::ComponentResult LegacyRuntime::importMovie(Common::SeekableReadStream *stream, QuickTime::MovieInfo &info) {

@@ -24,6 +24,7 @@
 #include "common/endian.h"
 #include "common/util.h"
 
+#include "video/quicktime/legacy/data_handler.h"
 #include "video/quicktime/legacy/errors.h"
 #include "video/quicktime/legacy/video_description.h"
 
@@ -682,6 +683,15 @@ ComponentResult VideoMedia::setUpDecoder() {
 	return QuickTime::kNoErr;
 }
 
+// The data handler answers a read that starts inside the data whole, what lies past the end of the
+// data is what its cache held; one that starts after the end fails.
+bool VideoMedia::readThrough(DataReader &reader, uint64 offset, uint32 size) {
+	if (offset > 0x7FFFFFFF || size > 0x7FFFFFFF)
+		return false;
+
+	return reader.read(_sample.data(), (int32)offset, (int32)size) == (int32)size;
+}
+
 // A read that starts inside the data is answered whole, what lies past the end reads as zeros; one
 // that starts after the end fails.
 bool VideoMedia::fillBuffer(Common::SeekableReadStream *stream, uint64 offset, uint32 size) {
@@ -705,7 +715,8 @@ ComponentResult VideoMedia::readSample(uint32 sampleId, uint32 &size) {
 	QuickTime::SampleLocation location;
 	const uint32 sample = _schedule.record(sampleId - 1).sample;
 	Common::SeekableReadStream *stream = _host.dataStream();
-	if (!_track.media.samples.sampleLocation(sample, location) || !stream) {
+	DataReader *reader = _host.dataReader(_track);
+	if (!_track.media.samples.sampleLocation(sample, location) || (!stream && !reader)) {
 		_dataOffset = -1;
 		return kEndOfDataReached;
 	}
@@ -719,7 +730,7 @@ ComponentResult VideoMedia::readSample(uint32 sampleId, uint32 &size) {
 	if (_dataOffset == (int64)location.offset)
 		return QuickTime::kNoErr;
 
-	if (size != 0 && !fillBuffer(stream, location.offset, size)) {
+	if (size != 0 && !(reader ? readThrough(*reader, location.offset, size) : fillBuffer(stream, location.offset, size))) {
 		_dataOffset = -1;
 
 		// the data handler of 2.01 and 2.12 reports a read that failed as an error of its own

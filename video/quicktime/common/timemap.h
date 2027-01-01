@@ -374,10 +374,14 @@ int32 audioFramesInto(const AudioPiece &piece, TimeValue time, const AudioFormat
  *
  * @param pieces         The pieces of the sound track that the offsets are taken from.
  * @param soundDuration  Duration of that sound track in movie time.
+ * @param dataRate       Receives the data rate that the original gives its data handler once it has
+ *                       worked out how fast the movie reads its file (the span of the window in
+ *                       2.12, the rate of the picture or else of the sound in 2.01); -1 when it
+ *                       gives none. May be 0.
  * @return the amount in milliseconds, or -1 when the sound track keeps its own.
  */
 int32 audioPreloadAmount(const Common::Array<AudioPiece> &pieces, TimeValue soundDuration, const FrameSchedule &video, const SampleTable &videoSamples,
-		TimeValue movieDuration, TimeScale movieTimeScale, Version version);
+		TimeValue movieDuration, TimeScale movieTimeScale, Version version, int32 *dataRate = nullptr);
 
 } // End of namespace QuickTime
 

@@ -855,7 +855,10 @@ int32 pictureOffsetAt(const FrameSchedule &video, const SampleTable &samples, Ti
 } // End of anonymous namespace
 
 int32 audioPreloadAmount(const Common::Array<AudioPiece> &pieces, TimeValue soundDuration, const FrameSchedule &video, const SampleTable &videoSamples,
-		TimeValue movieDuration, TimeScale movieTimeScale, Version version) {
+		TimeValue movieDuration, TimeScale movieTimeScale, Version version, int32 *dataRate) {
+	if (dataRate)
+		*dataRate = -1;
+
 	const bool rounds = version >= kVersion2_01;
 	const int32 movieMs = legacyMulDiv((int32)movieDuration, 1000, movieTimeScale, rounds);
 	if (movieMs < 5000)
@@ -904,6 +907,9 @@ int32 audioPreloadAmount(const Common::Array<AudioPiece> &pieces, TimeValue soun
 
 	if (pictureRate == -1 && soundRate == -1)
 		return -1;
+
+	if (dataRate)
+		*dataRate = version >= kVersion2_12 ? window : (pictureRate != -1 ? pictureRate : soundRate);
 
 	// how early the sound has to be read for the picture, and how late the picture is for the
 	// sound, at both ends of the window

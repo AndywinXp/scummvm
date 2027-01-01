@@ -33,6 +33,8 @@
 
 namespace QuickTimeLegacy {
 
+class DataReader;
+
 using QuickTime::Clock;
 using QuickTime::ComponentResult;
 using QuickTime::Fixed;
@@ -151,6 +153,13 @@ public:
 	 * Only the thread that calls task() uses it.
 	 */
 	virtual Common::SeekableReadStream *dataStream() = 0;
+
+	/**
+	 * The reader of the data handler through which a track reads the data of its media: the
+	 * reader of the movie, or the one of the file that the data reference of the track points
+	 * to. A host that has no data handler answers 0 and the player reads dataStream().
+	 */
+	virtual DataReader *dataReader(const QuickTime::TrackInfo &track) { return nullptr; }
 
 	/** The picture of the movie box. */
 	virtual MovieOutput &output() = 0;

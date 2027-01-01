@@ -26,6 +26,8 @@
 #include "common/ptr.h"
 
 #include "video/quicktime/common/importer.h"
+#include "video/quicktime/legacy/data_handler.h"
+#include "video/quicktime/legacy/data_reference.h"
 #include "video/quicktime/legacy/fixmath.h"
 #include "video/quicktime/legacy/scheduler.h"
 #include "video/quicktime/runtime.h"
@@ -87,6 +89,12 @@ public:
 	QuickTime::Clock &timeSource() { return *_clock; }
 	const FixMath &math() const { return _math; }
 	LegacyScheduler &scheduler() { return _scheduler; }
+
+	/**
+	 * The data handler: the readers of the files that the movies read their
+	 * data from.
+	 */
+	DataHandlerPool &dataHandlers() { return *_dataHandlers; }
 	uint movieCount() const { return _movies.size(); }
 
 	/**
@@ -118,10 +126,28 @@ private:
 	 */
 	QuickTime::ComponentResult importMovie(Common::SeekableReadStream *stream, QuickTime::MovieInfo &info);
 
+	struct ExternalStream {
+		Common::String name;
+		Common::SeekableReadStream *stream;
+		ExternalStream() : stream(nullptr) {}
+	};
+
+	bool openExternalFiles(const QuickTime::MovieInfo &info, const QuickTime::TrackSelection &selection, Common::Array<ExternalStream> &files);
+
+	/**
+	 * Open the file that a data reference points to: the resolver of the host first, then the
+	 * default one.
+	 *
+	 * @return the stream, 0 when the file is not found
+	 */
+	Common::SeekableReadStream *openDataReference(const QuickTime::DataRefEntry &entry);
+
 	QuickTime::ImporterRegistry _importers;
 	Common::ScopedPtr<QuickTime::Clock> _ownClock; // The system clock, when the options hold none.
 	QuickTime::Clock *_clock;
 	FixMath _math;
+	Common::ScopedPtr<DataHandlerPool> _dataHandlers;
+	FileDataRefResolver _defaultReferences;
 	Common::ScopedPtr<QuickTime::ComponentManager> _components; // The legacy flavour (component/legacy_manager.h).
 	LegacyScheduler _scheduler;
 	Common::Array<LegacyMovie *> _movies;                       // Owned.

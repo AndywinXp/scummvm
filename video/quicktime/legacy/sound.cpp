@@ -25,6 +25,7 @@
 #include "common/util.h"
 
 #include "video/quicktime/common/avi.h"
+#include "video/quicktime/legacy/data_handler.h"
 #include "video/quicktime/legacy/errors.h"
 
 namespace QuickTimeLegacy {
@@ -119,7 +120,7 @@ bool SoundStream::endOfStream() const {
 	return _media.finished();
 }
 
-SoundMedia::SoundMedia(MediaHost &host, const QuickTime::MovieInfo &movie, const QuickTime::TrackInfo &track) : _usable(false), _bits(0),
+SoundMedia::SoundMedia(MediaHost &host, const QuickTime::MovieInfo &movie, const QuickTime::TrackInfo &track) : _trackInfo(track), _usable(false), _bits(0),
 		_sampleRate16(0), _dataKind(kDataRaw), _trackDuration((TimeValue)track.duration), _preload(0), _host(host), _version(host.version()),
 		_next(nullptr), _previous(nullptr), _enabled(true), _active(false), _forward(true), _closed(false), _wantsLoop(false), _paused(false), _releases(0),
 		_volume(movie.preferredVolume), _rate(0), _activeStart(0), _activeEnd((TimeValue)track.duration), _prerollDone(false), _prerolledTime(0),
@@ -132,6 +133,7 @@ SoundMedia::SoundMedia(MediaHost &host, const QuickTime::MovieInfo &movie, const
 	if (_usable) {
 		_preload = computePreload();
 		adoptMoviePreload(movie, track);
+		primeCache();
 	}
 }
 
@@ -244,14 +246,57 @@ void SoundMedia::adoptMoviePreload(const QuickTime::MovieInfo &movie, const Quic
 	if (!own && !QuickTime::buildAudioPieces(movie, head, _version, headPieces))
 		return;
 
+	int32 dataRate = -1;
 	const int32 amount = QuickTime::audioPreloadAmount(own ? _pieces : headPieces, (TimeValue)head.duration, video, picture.media.samples,
-		(TimeValue)movie.duration, movie.timeScale, _version);
+		(TimeValue)movie.duration, movie.timeScale, _version, &dataRate);
+
+	// the loader tells the data handler how fast the movie reads its file
+	DataReader *reader = dataRate != -1 ? _host.dataReader(_trackInfo) : nullptr;
+	if (reader)
+		reader->setDataRate(dataRate);
+
 	if (amount >= 0)
 		_preload = _host.math().mulDiv(amount, _audio.movieTimeScale, 1000);
 }
 
 OSType SoundMedia::mediaType() const {
 	return MKTAG('s', 'o', 'u', 'n');
+}
+
+// When the first piece of the track starts at byte 8 (the data of a 'mdat' atom that follows its
+// header) the cache is asked to read ahead the first piece and the one that follows.
+void SoundMedia::primeCache() {
+	DataReader *reader = _version == QuickTime::kVersion1_1 ? _host.dataReader(_trackInfo) : nullptr;
+	if (!reader || _pieces.empty() || _pieces[0].offset != 8)
+		return;
+
+	uint32 byteCount = (uint16)((uint16)_pieces[0].frames << (_audio.frameShift & 31));
+	if (_pieces.size() > 1)
+		byteCount += (uint16)((uint16)_pieces[1].frames << (_audio.frameShift & 31));
+
+	reader->prefetch(8, (int32)byteCount);
+}
+
+// The reads that were announced are not wanted any more.
+void SoundMedia::cacheHint() {
+	DataReader *reader = _version == QuickTime::kVersion1_1 ? _host.dataReader(_trackInfo) : nullptr;
+	if (reader)
+		reader->cacheControl(0, 0, 0);
+}
+
+// The data of the piece that is next is wanted in the time that is left before the sound needs it,
+// at least 40 milliseconds.
+void SoundMedia::cacheControl(int32 remaining) {
+	DataReader *reader = _version == QuickTime::kVersion1_1 ? _host.dataReader(_trackInfo) : nullptr;
+	if (!reader)
+		return;
+
+	const QuickTime::AudioPiece &piece = _pieces[_currentPiece];
+	const int32 leadTime = _host.math().mulDiv(remaining, 1000, _audio.movieTimeScale);
+	const uint16 leadMilliseconds = leadTime < 40 ? 40 : (uint16)leadTime;
+	const uint16 byteCount = (uint16)((uint16)piece.frames << (_audio.frameShift & 31));
+
+	reader->cacheControl((int32)piece.offset, byteCount, leadMilliseconds);
 }
 
 void SoundMedia::setNext(SoundMedia *next) {
@@ -335,6 +380,7 @@ void SoundMedia::closeOutput() {
 	flushDevice();
 	_outputOpen = false;
 	_ima4.reset();
+	cacheHint();
 }
 
 void SoundMedia::pause() {
@@ -510,6 +556,7 @@ void SoundMedia::setupForPlayback() {
 
 	pause();
 	reposition(-1);
+	cacheHint();
 	_ima4.reset();
 	Common::StackLock lock(_lock);
 	_chunks = -1;
@@ -549,13 +596,24 @@ void SoundMedia::fetchPieces() {
 			return;
 
 		for (;;) {
-			if (_currentPiece >= count || !headerFree())
+			if (_currentPiece >= count)
 				return;
+
+			// 1.1 goes on to ask the data handler for the next piece when it runs out of headers
+			if (!headerFree())
+				break;
 
 			movePiece();
 			if ((uint32)_currentPieceTime >= target)
-				return;
+				break;
 		}
+
+		if (_version == QuickTime::kVersion1_1 && _currentPiece < count && !_prerollDone) {
+			const int32 remaining = (int32)((uint32)_currentPieceTime + (uint32)_prerolledTime) - soundTime() - (int32)target;
+			cacheControl(remaining);
+		}
+
+		return;
 	}
 
 	const uint32 pieceTime = (uint32)_currentPieceTime;
@@ -616,6 +674,14 @@ bool SoundMedia::makePiece(const QuickTime::AudioPiece &piece, Prepared &out) {
 
 	if (silent) {
 		fillSilence(data.data(), sourceBytes, layout);
+	} else if (DataReader *reader = _host.dataReader(_trackInfo)) {
+		// the data handler answers a read whole when it starts inside the data
+		if (piece.offset > 0x7FFFFFFF || reader->read(data.data(), (int32)piece.offset, (int32)sourceBytes) != (int32)sourceBytes) {
+			if (_version >= QuickTime::kVersion2_01)
+				_host.setError(kEndOfDataReached);
+			_lostHeaders++;
+			return false;
+		}
 	} else {
 		Common::SeekableReadStream *stream = _host.dataStream();
 		if (!stream || piece.offset > stream->size() || !stream->seek((int64)piece.offset)) {
@@ -928,6 +994,7 @@ void SoundMedia::restart1(TimeValue time) {
 	if (_outputOpen && !_prerollDone) {
 		flushDevice();
 		dropPrepared();
+		cacheHint();
 	}
 
 	_prerolledTime = time;
@@ -1001,6 +1068,8 @@ void SoundMedia::setRate1(Fixed rate) {
 		dropPrepared();
 		if (rate == 0)
 			closeOutput();
+		else
+			cacheHint();
 	}
 
 	_forward = rate >= 0;

@@ -24,7 +24,9 @@
 #include "common/textconsole.h"
 #include "common/util.h"
 
+#include "video/quicktime/common/atoms.h"
 #include "video/quicktime/common/timemap.h"
+#include "video/quicktime/legacy/data_handler.h"
 #include "video/quicktime/legacy/errors.h"
 #include "video/quicktime/legacy/runtime.h"
 #include "video/quicktime/legacy/sound.h"
@@ -88,9 +90,13 @@ bool nextShownStart(const QuickTime::FrameSchedule &schedule, TimeValue from, bo
 
 LegacyMovie::LegacyMovie(LegacyRuntime &runtime, Common::SeekableReadStream *stream, DisposeAfterUse::Flag dispose,
 		const Common::SharedPtr<QuickTime::MovieInfo> &info)
-		: _runtime(runtime), _stream(stream, dispose), _info(info), _time(runtime.math()), _output(runtime.options().display),
+		: _runtime(runtime), _stream(stream, dispose), _reader(nullptr), _info(info), _time(runtime.math()), _output(runtime.options().display),
 		_loop(QuickTime::kLoopNone), _selectionStart(0), _selectionDuration(0), _hints(0), _volume(0), _active(false), _prerollDone(false),
 		_updateFlag(false), _popupInSurface(true), _stale(false), _paletteReported(false), _inTask(false), _forcedTask(false), _taskClock(0), _enabledMask(0) {
+	// The movie is opened as a file by its name, which is what a player does with a path
+	if (stream)
+		_reader = _runtime.dataHandlers().openFile(Common::String::format("movie %p", (const void *)this), stream, DisposeAfterUse::NO);
+
 	memset(&_matrix, 0, sizeof(_matrix));
 	_matrix.m[0][0] = 0x10000;
 	_matrix.m[1][1] = 0x10000;
@@ -111,6 +117,49 @@ LegacyMovie::~LegacyMovie() {
 		_tracks[i]->player()->flush();
 	for (uint i = 0; i < _tracks.size(); i++)
 		delete _tracks[i];
+
+	for (uint i = 0; i < _external.size(); i++)
+		_runtime.dataHandlers().close(_external[i].reader);
+
+	if (_reader)
+		_runtime.dataHandlers().close(_reader);
+}
+
+void LegacyMovie::addExternalFile(const Common::String &name, Common::SeekableReadStream *stream) {
+	ExternalFile file;
+	file.name = name;
+	file.reader = _runtime.dataHandlers().openFile(name, stream, DisposeAfterUse::YES);
+	if (!file.reader) {
+		delete stream;
+		return;
+	}
+
+	_external.push_back(file);
+}
+
+// The data reference that the first sample description of the media names tells where its data is;
+// a media without one reads the file of the movie.
+DataReader *LegacyMovie::dataReader(const QuickTime::TrackInfo &track) {
+	const QuickTime::MediaInfo &media = track.media;
+	if (!media.dataRefs.empty()) {
+		uint index = 1;
+		if (!media.samples.descriptions.empty()) {
+			const uint named = media.samples.descriptions[0].dataRefIndex;
+			if (named >= 1 && named <= media.dataRefs.size())
+				index = named;
+		}
+
+		const QuickTime::DataRefEntry &entry = media.dataRefs[index - 1];
+		if (!entry.selfContained()) {
+			const Common::String name = QuickTime::dataRefPath(entry);
+			for (uint i = 0; i < _external.size(); i++) {
+				if (_external[i].name == name)
+					return _external[i].reader;
+			}
+		}
+	}
+
+	return _reader;
 }
 
 uint32 LegacyMovie::visualBitOf(PlayerKind kind) {
@@ -490,6 +539,10 @@ void LegacyMovie::preroll(TimeValue time, Fixed rate) {
 		_prerollDone = true;
 		return;
 	}
+
+	// 2.01 and 2.12 forget what the cache of the data handler holds
+	if (version() >= QuickTime::kVersion2_01 && _reader)
+		_reader->flushCache();
 
 	PlayerList prepared = players(kOpPreroll);
 	int32 error = QuickTime::kNoErr;
@@ -903,6 +956,8 @@ void LegacyMovie::setError(int32 error) {
 void LegacyMovie::updateSound() {
 	if (_runtime.version() < QuickTime::kVersion2_01)
 		return;
+
+	_runtime.dataHandlers().task();
 
 	LegacyTrack *track = firstEnabledSoundTrack();
 	if (track)

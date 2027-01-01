@@ -21,9 +21,11 @@
 
 #include "video/quicktime/legacy/scheduler.h"
 
+#include "video/quicktime/legacy/data_handler.h"
 #include "video/quicktime/legacy/media.h"
 #include "video/quicktime/legacy/movie.h"
 #include "video/quicktime/legacy/runtime.h"
+#include "video/quicktime/legacy/sound.h"
 
 namespace QuickTimeLegacy {
 
@@ -112,6 +114,10 @@ void LegacyScheduler::task() {
 void LegacyScheduler::moviesTask(LegacyMovie *movie, uint32 now) {
 	movie->beginTask(now);
 
+	// 2.01 and 2.12 give the data handler its turn first, also for a movie that is not active
+	if (_runtime.version() >= QuickTime::kVersion2_01 && _runtime.version() < QuickTime::kVersion3_0)
+		_runtime.dataHandlers().task();
+
 	if (movie->taskRuns()) {
 		const uint32 nextUpdate = now + budgetMs();
 
@@ -121,8 +127,28 @@ void LegacyScheduler::moviesTask(LegacyMovie *movie, uint32 now) {
 		}
 
 		Common::Array<MediaPlayer *> updated = movie->players(kOpTask);
-		for (uint i = 0; i < updated.size(); i++)
-			updated[i]->update();
+		DataReader *reader = movie->reader();
+		if (_runtime.version() == QuickTime::kVersion1_1 && reader) {
+			// 1.1 gives the data handler its turn after the picture; when the turn reads a block
+			// the sound track is not updated in this task
+			bool soundPlaying = false;
+			for (uint i = 0; i < updated.size(); i++) {
+				if (updated[i]->kind() == kPlayerSound)
+					soundPlaying = soundPlaying || static_cast<SoundMedia *>(updated[i])->isPlaying();
+				else
+					updated[i]->update();
+			}
+
+			if (!reader->task(!soundPlaying)) {
+				for (uint i = 0; i < updated.size(); i++) {
+					if (updated[i]->kind() == kPlayerSound)
+						updated[i]->update();
+				}
+			}
+		} else {
+			for (uint i = 0; i < updated.size(); i++)
+				updated[i]->update();
+		}
 
 		movie->scheduleUpdate(nextUpdate);
 	}

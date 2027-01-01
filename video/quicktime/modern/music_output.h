@@ -24,40 +24,15 @@
 
 #include "common/scummsys.h"
 
+#include "video/quicktime/common/music_output.h"
+
 class MidiDriver_BASE;
 
 namespace QuickTimeModern {
 
 struct MediaServices;
 
-/**
- * Where the music of a movie goes: a General MIDI device.
- *
- * The music handler sends the messages at the time that they are due, in the
- * order of QuickTime, and never waits. The messages are those of a General
- * MIDI synthesizer: the drums on channel 10, a program change for each
- * instrument, the controllers with their value in the high byte.
- */
-class MusicOutput {
-public:
-	virtual ~MusicOutput() {}
-
-	/**
-	 * Send a message of up to three bytes.
-	 *
-	 * @param message  The status byte in the lowest byte, then the data bytes, as
-	 *                 MidiDriver_BASE::send takes them.
-	 */
-	virtual void send(uint32 message) = 0;
-
-	/**
-	 * Send a system exclusive message.
-	 *
-	 * @param data    The bytes between the start (0xF0) and the end (0xF7)
-	 *                bytes, which are not in it.
-	 */
-	virtual void sysEx(const byte *data, uint16 length) = 0;
-};
+using QuickTime::MusicOutput;
 
 class MidiDriverOutput : public MusicOutput {
 public:

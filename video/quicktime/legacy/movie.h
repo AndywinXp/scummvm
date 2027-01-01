@@ -39,6 +39,7 @@ class FrameSchedule;
 
 namespace QuickTimeLegacy {
 
+class DataReader;
 class LegacyMovie;
 class LegacyRuntime;
 class SoundMedia;
@@ -154,6 +155,18 @@ public:
 	 * initial volume.
 	 */
 	void finishAssembly(TimeValue startTime);
+
+	/**
+	 * Hand the movie a file that the data references of its tracks point to. The movie reads it
+	 * through a reader of its own and deletes the stream when it goes.
+	 *
+	 * @param name    The name of the file, as dataRefPath() gives it.
+	 * @param stream  The file.
+	 */
+	void addExternalFile(const Common::String &name, Common::SeekableReadStream *stream);
+
+	/** The reader of the movie's own file, 0 when it has none. */
+	DataReader *reader() const { return _reader; }
 
 	// Geometry and composition
 
@@ -405,6 +418,7 @@ public:
 	const FixMath &math() const override;
 	QuickTime::ComponentManager &components() override;
 	Common::SeekableReadStream *dataStream() override { return _stream.get(); }
+	DataReader *dataReader(const QuickTime::TrackInfo &track) override;
 	MovieOutput &output() override { return _output; }
 	QuickTime::Clock &timeSource() override;
 	PlayState playState() const override;
@@ -433,8 +447,15 @@ private:
 	LegacyTrack *firstEnabledSoundTrack() const;
 	static uint32 visualBitOf(PlayerKind kind);
 
+	struct ExternalFile {
+		Common::String name;
+		DataReader *reader;
+	};
+
 	LegacyRuntime &_runtime;
 	Common::DisposablePtr<Common::SeekableReadStream> _stream;
+	DataReader *_reader;                  // Of the stream of the movie.
+	Common::Array<ExternalFile> _external; // The files of the data references that point elsewhere.
 	Common::SharedPtr<QuickTime::MovieInfo> _info;
 	MovieTimeBase _time;
 	MovieOutput _output;
