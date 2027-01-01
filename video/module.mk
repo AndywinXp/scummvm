@@ -49,7 +49,9 @@ MODULE_OBJS += \
 	quicktime/codecs/yvu9_tables.o \
 	quicktime/common/atom_container.o \
 	quicktime/common/atoms.o \
+	quicktime/common/avi.o \
 	quicktime/common/fixmath.o \
+	quicktime/common/importer.o \
 	quicktime/common/matrix.o \
 	quicktime/common/pixel/converter.o \
 	quicktime/common/pixel/dither.o \
@@ -66,6 +68,7 @@ MODULE_OBJS += \
 	quicktime/component/typed_components.o \
 	quicktime/decoder.o \
 	quicktime/display.o \
+	quicktime/legacy/avi_import.o \
 	quicktime/legacy/fixmath.o \
 	quicktime/legacy/geometry.o \
 	quicktime/legacy/media.o \
@@ -82,6 +85,8 @@ MODULE_OBJS += \
 	quicktime/legacy/track.o \
 	quicktime/legacy/video.o \
 	quicktime/legacy/video_description.o \
+	quicktime/modern/avi_import.o \
+	quicktime/modern/avi_media.o \
 	quicktime/modern/capabilities.o \
 	quicktime/modern/clock.o \
 	quicktime/modern/codec_cinepak.o \

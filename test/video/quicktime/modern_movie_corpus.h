@@ -29,13 +29,14 @@
 #include "test/video/quicktime/modern_icm_support.h"
 #include "test/video/quicktime/modern_movie_fakes.h"
 
-// The movies of the corpus against the output of the original QuickTime engine for the same movie: the time scale,
-// the duration, the box and, for every track that has a media, the size of its tables. QUICKTIME_TEST_MOVIES names
-// the corpus and QUICKTIME_MMOVIE_REFS the folder with the output of the original (index_300.tsv, index_412.tsv and
-// index_502.tsv: movie, status, time scale, duration, top, left, bottom, right, the number of tracks and one
-// samples:descriptions:media scale:media duration for each track, tracks separated by a semicolon). Without both
-// variables the tests pass at once. Every media type has a fake handler here, because what is compared is the
-// structure of the movie and not its pictures.
+// The movies of the corpus against the output of the original QuickTime engine for the same movie:
+// the time scale, the duration, the box and, for every track that has a media, the size of its
+// tables. QUICKTIME_TEST_MOVIES names the corpus and QUICKTIME_MMOVIE_REFS the folder with the
+// output of the original (index_300.tsv, index_412.tsv and index_502.tsv: movie, status, time
+// scale, duration, top, left, bottom, right, the number of tracks and one
+// samples:descriptions:media scale:media duration for each track, tracks separated by a semicolon).
+// Without both variables the tests pass at once. Every media type has a fake handler here, because
+// what is compared is the structure of the movie and not its pictures.
 
 class QuickTimeModernMovieCorpusTestSuite : public CxxTest::TestSuite {
 	typedef QuickTimeModern::ModernMovie ModernMovie;
@@ -121,8 +122,9 @@ class QuickTimeModernMovieCorpusTestSuite : public CxxTest::TestSuite {
 		return true;
 	}
 
-	// The references of the type 'url ' name a file of the folder of the structure movies, as the original finds it; the aliases of
-	// the corpus name a file of another disk, which the original does not find either
+	// The references of the type 'url ' name a file of the folder of the structure movies, as the
+	// original finds it; the aliases of the corpus name a file of another disk, which the original
+	// does not find either
 	class FolderResolver : public QuickTime::DataRefResolver {
 	public:
 		explicit FolderResolver(const Common::String &folder) : _folder(folder) {}
@@ -145,7 +147,8 @@ class QuickTimeModernMovieCorpusTestSuite : public CxxTest::TestSuite {
 		Common::String _folder;
 	};
 
-	// What this library does and the original does not, or the other way round, and why: bits 0 to 2 of the releases are 3.0, 4.1.2 and 5.02
+	// What this library does and the original does not, or the other way round, and why: bits 0 to
+	// 2 of the releases are 3.0, 4.1.2 and 5.02
 	struct Known {
 		const char *name;
 		uint releases;
@@ -190,7 +193,8 @@ class QuickTimeModernMovieCorpusTestSuite : public CxxTest::TestSuite {
 		return nullptr;
 	}
 
-	// A rig whose media types are all played by the fake handler: the ones that the original has a handler for
+	// A rig whose media types are all played by the fake handler: the ones that the original has a
+	// handler for
 	static void registerFakes(Rig &rig) {
 		static const char *const types[] = {"vide", "soun", "text", "sprt", "twen", "tmcd", "musi", "MPEG", "qtvr", "pano"};
 		for (uint i = 0; i < ARRAYSIZE(types); i++) {
@@ -248,10 +252,8 @@ public:
 
 			for (uint i = 0; i < rows.size(); i++) {
 				const Row &row = rows[i];
-				if (row.name.hasSuffix(".avi")) {
+				if (row.name.hasSuffix(".avi"))
 					avi++;
-					continue;
-				}
 
 				Common::Array<byte> file;
 				if (!QuickTimeAtomsFiles::readWholeFile(corpus + "/" + row.name, file))
@@ -337,15 +339,15 @@ public:
 		}
 
 		const Common::String summary = Common::String::format("%u movies opened, %u compared with the original, %u differences, %u only the original opens, "
-			"%u only this library opens, %u avi skipped, %u differences explained\n", opened, compared, differences, onlyReference, onlyPort, avi,
+			"%u only this library opens, %u avi files among them, %u differences explained\n", opened, compared, differences, onlyReference, onlyPort, avi,
 			explainedCount);
 		TS_WARN((summary + report + known).c_str());
 		TS_ASSERT_EQUALS(differences, 0u);
 		TS_ASSERT_EQUALS(onlyReference, 0u);
 		TS_ASSERT_EQUALS(onlyPort, 0u);
 	}
-	// The movies of the corpus played a little by the handlers of the engine (the real ones, as far as they are written): nothing is compared, the
-	// run must not crash. Useful under ASan.
+	// The movies of the corpus played a little by the handlers of the engine (the real ones, as far
+	// as they are written): nothing is compared, the run must not crash. Useful under ASan.
 	void test_the_corpus_movies_play_a_little_with_the_handlers_of_the_engine_without_a_crash() {
 		const Common::String corpus = QuickTimeAtomsFiles::corpusFolder();
 		const Common::String refs = QuickTimeAtomsFiles::environmentValue("QUICKTIME_MMOVIE_REFS");
@@ -368,10 +370,8 @@ public:
 			Rig rig(releases[r].version, false, 32, 0, &resolver);
 
 			for (uint i = 0; i < rows.size(); i++) {
-				// the movies that the original refuses are played too, as far as this library opens them
-				if (rows[i].name.hasSuffix(".avi"))
-					continue;
-
+				// the movies that the original refuses are played too, as far as this library opens
+				// them
 				Common::Array<byte> file;
 				if (!QuickTimeAtomsFiles::readWholeFile(corpus + "/" + rows[i].name, file))
 					continue;

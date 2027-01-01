@@ -31,6 +31,7 @@
 #include "video/quicktime/common/atoms.h"
 #include "video/quicktime/component/builtin.h"
 #include "video/quicktime/component/legacy_manager.h"
+#include "video/quicktime/legacy/avi_import.h"
 #include "video/quicktime/legacy/errors.h"
 #include "video/quicktime/legacy/movie.h"
 #include "video/quicktime/legacy/sound.h"
@@ -131,6 +132,8 @@ void LegacyRuntime::registerBuiltIns() {
 		hooks.hooks[decompressors[i]] = registerCodec;
 
 	QuickTime::registerBuiltinComponents(*_components, version(), hooks);
+
+	_importers.add(createAviImporter(version()));
 }
 
 QuickTime::Movie *LegacyRuntime::openMovie(Common::SeekableReadStream *stream, DisposeAfterUse::Flag dispose) {
@@ -141,10 +144,15 @@ QuickTime::Movie *LegacyRuntime::openMovie(Common::SeekableReadStream *stream, D
 
 	Common::SharedPtr<QuickTime::MovieInfo> info(new QuickTime::MovieInfo());
 	if (stream->size() < 8 || !QuickTime::parse(stream, version(), *info)) {
-		setError(stream->size() < 8 ? kInvalidMovie : kNoMovieInDataFork);
-		if (dispose == DisposeAfterUse::YES)
-			delete stream;
-		return nullptr;
+		// not a QuickTime movie: a file of a format that the release imports is made into one
+		info.reset(new QuickTime::MovieInfo());
+		const QuickTime::ComponentResult error = importMovie(stream, *info);
+		if (error != QuickTime::kNoErr) {
+			setError(error);
+			if (dispose == DisposeAfterUse::YES)
+				delete stream;
+			return nullptr;
+		}
 	}
 
 	QuickTime::SelectionHints hints;
@@ -222,6 +230,14 @@ QuickTime::Movie *LegacyRuntime::openMovie(Common::SeekableReadStream *stream, D
 	movie->finishAssembly(info->currentTime);
 	_movies.push_back(movie);
 	return movie;
+}
+
+QuickTime::ComponentResult LegacyRuntime::importMovie(Common::SeekableReadStream *stream, QuickTime::MovieInfo &info) {
+	QuickTime::MovieImporter *importer = _importers.find(stream);
+	if (!importer)
+		return stream->size() < 8 ? kInvalidMovie : kNoMovieInDataFork;
+
+	return importer->import(stream, info);
 }
 
 void LegacyRuntime::closeMovie(QuickTime::Movie *movie) {

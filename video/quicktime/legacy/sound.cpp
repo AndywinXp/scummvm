@@ -24,6 +24,7 @@
 #include "common/endian.h"
 #include "common/util.h"
 
+#include "video/quicktime/common/avi.h"
 #include "video/quicktime/legacy/errors.h"
 
 namespace QuickTimeLegacy {
@@ -121,6 +122,8 @@ bool SoundMedia::validate(const QuickTime::MovieInfo &movie, const QuickTime::Tr
 	const OSType format = description.format;
 	if (format == MKTAG('t', 'w', 'o', 's')) {
 		_dataKind = kDataTwos;
+	} else if (format == QuickTime::kAviPcmFormat) {
+		_dataKind = kDataLittle;
 	} else if (format == MKTAG('i', 'm', 'a', '4') && _version >= QuickTime::kVersion2_01) {
 		// the decoders write 16 bit samples
 		if (_bits != 16)
@@ -581,6 +584,10 @@ bool SoundMedia::makePiece(const QuickTime::AudioPiece &piece, Prepared &out) {
 		flags = 1;
 	if (_dataKind == kDataTwos && !(silent && eightBit))
 		flags |= 1;
+
+	// the sound of an AVI file has the byte order of the device already
+	if (_dataKind == kDataLittle)
+		flags = 0;
 
 	if (flags != 0) {
 		ConvertFlags convert;

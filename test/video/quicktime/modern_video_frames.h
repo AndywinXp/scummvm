@@ -448,7 +448,7 @@ public:
 				// The media that are not video, or that the engine does not play, are not what this is about
 				const Common::String &path = paths[i];
 				if (path.contains("/qtvr/") || path.contains("/mpeg/") || path.contains("/qt4_internetextras/") || path.contains("/audio/") ||
-						path.contains("/avi/") || path.contains("/handlers/"))
+						path.contains("/handlers/"))
 					continue;
 
 				Common::Array<byte> file;

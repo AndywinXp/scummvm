@@ -29,14 +29,17 @@
 #include "common/str.h"
 #include "common/textconsole.h"
 
+#include "video/quicktime/legacy/avi_import.h"
+
 #include "test/system/null_osystem.h"
 #include "test/video/quicktime/legacy_sound_host.h"
 
 // getenv is poisoned by common/forbidden.h unless it was first included here
 #undef getenv
 
-// The PCM that the sound engine of the original hands to its wave device for the movies of the corpus (reference packs kept outside ScummVM): the first frames of
-// a run from a start time are compared as MD5. Passes trivially without QUICKTIME_TEST_MOVIES and QUICKTIME_REFERENCE_DIR.
+// The PCM that the sound engine of the original hands to its wave device for the movies of the
+// corpus: the first frames of a run from a start time are compared as MD5. Passes trivially without
+// QUICKTIME_TEST_MOVIES and QUICKTIME_REFERENCE_DIR.
 class QuickTimeLegacySoundReferenceTestSuite : public CxxTest::TestSuite {
 	typedef QuickTimeSoundTest::Bytes Bytes;
 
@@ -51,6 +54,35 @@ class QuickTimeLegacySoundReferenceTestSuite : public CxxTest::TestSuite {
 		Common::String md5;
 		Common::String status;
 	};
+
+	// What the player does not reproduce, and why: the sound of an AVI file is a list of pieces
+	// that the original places at the rounded time at which each piece ends, a list that the edits
+	// of a track can only approximate to a tick. A record in this list is expected to differ, and
+	// the test fails when it does not.
+	struct KnownDifference {
+		const char *movie;
+		uint32 start;
+		const char *why;
+	};
+
+	static const char *knownDifference(const char *release, const Record &record) {
+		static const KnownDifference known[] = {
+			{"avi/mjpeg.avi", 0, "the head that every run agrees on is the silence in front of the first piece of the sound, which the original puts "
+				"at the rounded time of its end (56 ticks) and the player at 55"},
+			{"avi/audio_ulaw.avi", 600, "the first piece of the sound is shorter than the others, so that the edits of the track place the pieces "
+				"two ticks from where the original has them"}
+		};
+
+		if (Common::String(release) != "212")
+			return nullptr;
+
+		for (uint i = 0; i < ARRAYSIZE(known); i++) {
+			if (record.movie == known[i].movie && record.start == known[i].start)
+				return known[i].why;
+		}
+
+		return nullptr;
+	}
 
 	static Common::String environment(const char *name) {
 		const char *value = getenv(name);
@@ -124,8 +156,15 @@ class QuickTimeLegacySoundReferenceTestSuite : public CxxTest::TestSuite {
 			QuickTimeLegacy::SoundOutputFormat &format, uint &tracks) {
 		QuickTime::MovieInfo info;
 		Common::MemoryReadStream stream(file.data(), file.size());
-		if (!QuickTime::parse(&stream, version, info))
+
+		// a file that is not a QuickTime movie is made into one by the importer of the release
+		Common::ScopedPtr<QuickTime::MovieImporter> importer(QuickTimeLegacy::createAviImporter(version));
+		if (importer && importer->recognizes(&stream)) {
+			if (importer->import(&stream, info) != QuickTime::kNoErr)
+				return false;
+		} else if (!QuickTime::parse(&stream, version, info)) {
 			return false;
+		}
 
 		tracks = info.tracks.size();
 		if (trackIndex >= info.tracks.size() || info.tracks[trackIndex].media.kind != QuickTime::kMediaSound)
@@ -228,10 +267,10 @@ class QuickTimeLegacySoundReferenceTestSuite : public CxxTest::TestSuite {
 		uint delayed = 0;
 		for (uint i = 0; i < records.size(); i++) {
 			const Record &record = records[i];
-			// the frames and the MD5 of an unstable record are the start of its runs that all of them agree on; the sound of an AVI file comes
-			// from its importer
+			// the frames and the MD5 of an unstable record are the start of its runs that all of
+			// them agree on
 			const bool reproducible = record.status == "ok" || (record.status == "unstable" && record.frames != 0 && record.md5 != "-");
-			if (!reproducible || record.rate == 0 || record.movie.hasSuffix(".avi"))
+			if (!reproducible || record.rate == 0)
 				continue;
 
 			Bytes file;
@@ -244,9 +283,14 @@ class QuickTimeLegacySoundReferenceTestSuite : public CxxTest::TestSuite {
 			checked++;
 			if (found.matched && found.delay != 0)
 				delayed++;
-			if (!found.matched) {
-				const Common::String where = Common::String::format("release %s %s @%u+%u: ", release, record.movie.c_str(), record.start, record.durationMs);
+			const char *why = knownDifference(release, record);
+			const Common::String where = Common::String::format("release %s %s @%u+%u: ", release, record.movie.c_str(), record.start, record.durationMs);
+			if (!found.matched && why) {
+				TS_WARN((where + "differs, as expected: " + why).c_str());
+			} else if (!found.matched) {
 				TS_FAIL((where + found.note).c_str());
+			} else if (why) {
+				TS_FAIL((where + "equals the original now: take it out of the list of known differences").c_str());
 			}
 		}
 		TSM_ASSERT((Common::String("release ") + release + ": no record was compared").c_str(), checked > 0);

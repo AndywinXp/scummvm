@@ -25,6 +25,7 @@
 #include "common/array.h"
 #include "common/ptr.h"
 
+#include "video/quicktime/common/importer.h"
 #include "video/quicktime/component/modern_manager.h"
 #include "video/quicktime/modern/capabilities.h"
 #include "video/quicktime/modern/clock.h"
@@ -102,6 +103,13 @@ public:
 	StreamTable &streams() { return _streams; }
 
 	/**
+	 * The importers of the files that are not QuickTime movies, which openMovie()
+	 * asks in turn when the file cannot be read as a movie. The release registers
+	 * its own when the runtime is made; a host may add more.
+	 */
+	QuickTime::ImporterRegistry &importers() { return _importers; }
+
+	/**
 	 * The longest MoviesTask spends, in ms: the option, or else the default of
 	 * the release (0, no limit, for the modern releases).
 	 */
@@ -136,9 +144,19 @@ public:
 private:
 	void registerBuiltIns();
 
+	/**
+	 * Make the movie of a file that is not a QuickTime movie with the importer
+	 * that knows its format.
+	 *
+	 * @return kNoErr, the error of the importer, or the error of a file that no
+	 *         importer knows
+	 */
+	QuickTime::ComponentResult importMovie(Common::SeekableReadStream *stream, QuickTime::MovieInfo &info);
+
 	Common::ScopedPtr<QuickTime::Clock> _ownClock;
 	QuickTime::Clock *_clock;
 	ModernCapabilities _capabilities;
+	QuickTime::ImporterRegistry _importers;
 	StreamTable _streams;
 	Common::ScopedPtr<QuickTimeModern::ComponentManager> _components;
 	SystemClockComponent *_systemClock;   // Owned by the component manager.

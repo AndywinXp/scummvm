@@ -25,6 +25,7 @@
 #include "common/array.h"
 #include "common/ptr.h"
 
+#include "video/quicktime/common/importer.h"
 #include "video/quicktime/legacy/fixmath.h"
 #include "video/quicktime/legacy/scheduler.h"
 #include "video/quicktime/runtime.h"
@@ -83,6 +84,13 @@ public:
 	uint movieCount() const { return _movies.size(); }
 
 	/**
+	 * The importers of the files that are not QuickTime movies, which openMovie()
+	 * asks in turn when the file cannot be read as a movie. The release registers
+	 * its own when the runtime is made; a host may add more.
+	 */
+	QuickTime::ImporterRegistry &importers() { return _importers; }
+
+	/**
 	 * Remember the error of a movie call; the first one since the last clear
 	 * is kept as the sticky one.
 	 */
@@ -95,6 +103,16 @@ private:
 	 */
 	void registerBuiltIns();
 
+	/**
+	 * Make the movie of a file that is not a QuickTime movie with the importer
+	 * that knows its format.
+	 *
+	 * @return kNoErr, the error of the importer, or the error of a file that no
+	 *         importer knows
+	 */
+	QuickTime::ComponentResult importMovie(Common::SeekableReadStream *stream, QuickTime::MovieInfo &info);
+
+	QuickTime::ImporterRegistry _importers;
 	Common::ScopedPtr<QuickTime::Clock> _ownClock; // The system clock, when the options hold none.
 	QuickTime::Clock *_clock;
 	FixMath _math;

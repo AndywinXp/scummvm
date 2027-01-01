@@ -30,10 +30,12 @@
 #include "test/video/quicktime/modern_icm_support.h"
 #include "test/video/quicktime/modern_movie_fakes.h"
 
-// The pictures of the movies of the corpus against the output of the original QuickTime engine for the same movie: the md5 of the PPM that is written
-// for a movie at a time on a display of 32 or 16 bits (frames_300.tsv, frames_412.tsv and frames_502.tsv in QUICKTIME_REFERENCE_DIR, one line for each
-// movie, depth and time with the status, the size and the md5). The movies are played by the handlers of the engine, so the test shows how far the
-// media handlers, the codecs and the compositor have come; it passes at once when QUICKTIME_TEST_MOVIES or the files are not there.
+// The pictures of the movies of the corpus against the output of the original QuickTime engine for
+// the same movie: the md5 of the PPM that is written for a movie at a time on a display of 32 or 16
+// bits (frames_300.tsv, frames_412.tsv and frames_502.tsv in QUICKTIME_REFERENCE_DIR, one line for
+// each movie, depth and time with the status, the size and the md5). The movies are played by the
+// handlers of the engine, so the test shows how far the media handlers, the codecs and the
+// compositor have come; it passes at once when QUICKTIME_TEST_MOVIES or the files are not there.
 
 class QuickTimeModernMovieFramesTestSuite : public CxxTest::TestSuite {
 	typedef QuickTimeModern::ModernMovie ModernMovie;
@@ -117,7 +119,7 @@ public:
 				if (sscanf(line.c_str(), "%511[^\t]\t%7s\t%d\t%d\t%31s\t%d\t%d\t%63s", name, release, &depth, &time, status, &width, &height, md5) != 8)
 					continue;
 
-				if ((depth != 32 && depth != 16) || Common::String(status) != "ok" || Common::String(name).hasSuffix(".avi"))
+				if ((depth != 32 && depth != 16) || Common::String(status) != "ok")
 					continue;
 
 				Common::Array<byte> file;
@@ -160,8 +162,9 @@ public:
 			notOpened);
 		TS_WARN((summary + report).c_str());
 
-		// The pictures of the media that no handler draws and of the formats without a decoder are different: the count is a goal that
-		// the other tests of the engine explain one by one, so it is only a limit when the variable names one
+		// The pictures of the media that no handler draws and of the formats without a decoder are
+		// different: the count is a goal that the other tests of the engine explain one by one, so
+		// it is only a limit when the variable names one
 		const Common::String limit = QuickTimeAtomsFiles::environmentValue("QUICKTIME_FRAMES_MAX_DIFFER");
 		if (!limit.empty())
 			TS_ASSERT_LESS_THAN_EQUALS(differ, (uint)limit.asUint64());

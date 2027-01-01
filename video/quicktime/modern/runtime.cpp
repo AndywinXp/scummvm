@@ -26,6 +26,7 @@
 #include "common/util.h"
 
 #include "video/quicktime/common/atoms.h"
+#include "video/quicktime/modern/avi_import.h"
 #include "video/quicktime/modern/controller.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/media.h"
@@ -80,6 +81,9 @@ void ModernRuntime::registerBuiltIns() {
 	registerMediaHandlers(*_components, services);
 
 	registerModernCodecs(*_components, _version, _capabilities);
+
+	if (_capabilities.has(kCapAviImport))
+		_importers.add(createAviImporter(_version));
 }
 
 QuickTime::Movie *ModernRuntime::openMovie(Common::SeekableReadStream *stream, DisposeAfterUse::Flag dispose) {
@@ -90,11 +94,15 @@ QuickTime::Movie *ModernRuntime::openMovie(Common::SeekableReadStream *stream, D
 
 	Common::SharedPtr<MovieInfo> info(new MovieInfo());
 	if (stream->size() < 8 || !QuickTime::parse(stream, version(), *info)) {
-		setError(stream->size() < 8 ? kInvalidMovie : kNoMovieFound);
-		if (dispose == DisposeAfterUse::YES)
-			delete stream;
+		info.reset(new MovieInfo());
+		const ComponentResult error = importMovie(stream, *info);
+		if (error != kNoErr) {
+			setError(error);
+			if (dispose == DisposeAfterUse::YES)
+				delete stream;
 
-		return nullptr;
+			return nullptr;
+		}
 	}
 
 	// From here the table owns the stream and deletes it with the movie when the flag says so
@@ -109,6 +117,14 @@ QuickTime::Movie *ModernRuntime::openMovie(Common::SeekableReadStream *stream, D
 
 	_movies.push_back(movie);
 	return movie;
+}
+
+ComponentResult ModernRuntime::importMovie(Common::SeekableReadStream *stream, MovieInfo &info) {
+	QuickTime::MovieImporter *importer = _importers.find(stream);
+	if (!importer)
+		return stream->size() < 8 ? kInvalidMovie : kNoMovieFound;
+
+	return importer->import(stream, info);
 }
 
 void ModernRuntime::closeMovie(QuickTime::Movie *movie) {

@@ -28,6 +28,7 @@
 #include "test/video/quicktime/atoms_builder.h"
 #include "test/video/quicktime/atoms_files.h"
 #include "test/video/quicktime/legacy_movie_fakes.h"
+#include "test/video/quicktime/legacy_video_support.h"
 
 #include "video/quicktime/component.h"
 #include "video/quicktime/legacy/errors.h"
@@ -118,13 +119,17 @@ class QuickTimeLegacyRuntimeTestSuite : public CxxTest::TestSuite {
 		return Common::computeStreamMD5AsString(stream);
 	}
 
+	// Cinepak asks the system for the screen format when its decoder is made, which the AVI file of the corpus makes necessary
+	QuickTimeLegacyVideoTest::World *_world;
+
 public:
 	void setUp() {
-		Common::install_null_g_system();
+		_world = new QuickTimeLegacyVideoTest::World();
 	}
 
 	void tearDown() {
-		Common::uninstall_null_g_system();
+		delete _world;
+		_world = nullptr;
 	}
 
 	void test_every_release_registers_each_built_in_decompressor_once() {
@@ -628,9 +633,6 @@ public:
 					continue;
 
 				Common::String movieName(name);
-				if (movieName.hasSuffix(".avi"))
-					continue;
-
 				Common::Array<byte> file;
 				if (!QuickTimeAtomsFiles::readWholeFile(corpus + "/" + movieName, file))
 					continue;
@@ -721,7 +723,7 @@ public:
 				int depth, time, width, height;
 				if (sscanf(line.c_str(), "%511[^\t]\t%7s\t%d\t%d\t%31s\t%d\t%d\t%63s", name, release, &depth, &time, status, &width, &height, md5) != 8)
 					continue;
-				if (depth != 32 || Common::String(status) != "ok" || Common::String(name).hasSuffix(".avi"))
+				if (depth != 32 || Common::String(status) != "ok")
 					continue;
 
 				Common::Array<byte> file;
@@ -886,7 +888,7 @@ public:
 				last = name;
 
 				Common::Array<byte> file;
-				if (Common::String(name).hasSuffix(".avi") || !QuickTimeAtomsFiles::readWholeFile(corpus + "/" + name, file))
+				if (!QuickTimeAtomsFiles::readWholeFile(corpus + "/" + name, file))
 					continue;
 
 				QuickTime::Movie *movie = runtime->openMovie(new Common::MemoryReadStream(file.data(), file.size()), DisposeAfterUse::YES);
@@ -971,7 +973,7 @@ public:
 				}
 
 				Common::Array<byte> file;
-				if (name.hasSuffix(".avi") || !QuickTimeAtomsFiles::readWholeFile(corpus + "/" + name, file))
+				if (!QuickTimeAtomsFiles::readWholeFile(corpus + "/" + name, file))
 					continue;
 
 				QuickTime::Movie *movie = runtime->openMovie(new Common::MemoryReadStream(file.data(), file.size()), DisposeAfterUse::YES);

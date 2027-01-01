@@ -202,9 +202,10 @@ public:
 
 private:
 	enum DataKind {
-		kDataRaw,   // PCM as it is, 8 bit unsigned or 16 bit
-		kDataTwos,  // signed PCM, big endian for 16 bit
-		kDataIma4   // 'ima4' packets
+		kDataRaw,    // PCM as it is, 8 bit unsigned or 16 bit
+		kDataLittle, // PCM that is little endian already, as the sound of an AVI file is
+		kDataTwos,   // signed PCM, big endian for 16 bit
+		kDataIma4    // 'ima4' packets
 	};
 
 	/** A piece that is decoded and waits for the output. */
