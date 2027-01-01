@@ -64,26 +64,17 @@ static const uint kLaterReleases = 0x30; // 4.1.2 and 5.02
 
 static const char *const kCauseDamagedKept =
 	"the atom reader keeps what it can read of a damaged movie, the original refuses it";
-static const char *const kCauseSearchRounded =
-	"a sample that starts between two units of the time scale of the movie is listed at the unit before, and the search answers with its own start";
-static const char *const kCauseSampleRounded =
-	"a sample that starts between two units of the time scale of the movie is listed at the unit before, where the movie still shows the sample before";
-static const char *const kCauseEditReplayed =
-	"the search for the next sample does not go on into the second playing of the media by a later edit";
 static const char *const kCauseShortSizes =
-	"the table of the sizes of the samples is shorter than the table of their times: fewer frames are listed than the original has";
+	"the table of the sizes of the samples is shorter than the table of their times: the original finds no next sample from the last one of the "
+	"sizes but finds one from a time inside each later sample, so the frames that follow the answers end there and a list made from every time goes on";
 static const char *const kCauseKeyFrameOnScreen =
 	"the codec draws a key frame onto what is on screen, as the original does (see the test of the backward seeks)";
 static const char *const kCauseShortSample =
 	"a sample shorter than its picture leaves the rest of the picture as the frame before it left it";
 static const char *const kCauseNoDuration =
 	"the samples have no duration, so all the frames start at the same time";
-static const char *const kCauseLateStart =
-	"the movie starts with the first frame that is asked for, a little after its sound channel, and the sound is not one of the starts of the original";
 static const char *const kCause64Bit =
 	"the original does not read 64 bit offsets, this library does";
-static const char *const kCauseCrossedWhileTasked =
-	"the time of the movie crosses the start of a frame while the movie is tasked, and the picture is still the one of the frame before";
 
 static const char *const kCauseEmptyBox =
 	"the box of the movie is empty in these releases: the original shows no picture, and there is nothing to play";
@@ -97,8 +88,6 @@ static const char *const kCauseGoesBlank =
 	"the picture goes blank where an empty edit starts and no sample starts, so the list of frames has no frame there";
 static const char *const kCauseTrackEnds =
 	"the picture goes blank where its track ends and no sample starts, so the list of frames has no frame there";
-static const char *const kCauseEditStarts =
-	"the picture changes where an edit starts and no sample starts, so the list of frames has no frame there";
 
 static const Known kKnown[] = {
 	// The movies that one engine opens and the other refuses
@@ -113,40 +102,16 @@ static const Known kKnown[] = {
 	{"structure/layout_cmov_zlib.mov", kLegacyReleases, kCheckOpen, "the original does not read a compressed movie atom, this library does"},
 	{"handlers/hint_track_rtp.mov", kModernReleases, kCheckOpen, kCauseNoHintHandler},
 	{"structure/ext_dataref_alias.mov", kLaterReleases, kCheckOpen, kCauseAliasUnresolved},
-	{"robustness/edit_media_time_beyond_end.mov", kModernReleases, kCheckOpen, "no sample of the movie is ever shown, so it has no frame and no sound to play"},
 	{"robustness/mvhd_timescale_zero.mov", kModernReleases, kCheckOpen, "the atom reader refuses a movie time scale of 0, the original keeps the movie"},
 	{"robustness/no_tracks.mov", kModernReleases, kCheckOpen, "the movie has no track, so there is nothing to play"},
 
-	{"video_codecs/cvid_*", kModernReleases, kCheckInfo, kCauseSearchRounded},
-	{"video_codecs/h263_*", kModernReleases, kCheckInfo, kCauseSearchRounded},
-	{"video_codecs/jpeg_*", kModernReleases, kCheckInfo, kCauseSearchRounded},
-	{"video_codecs/mjpa_*", kModernReleases, kCheckInfo, kCauseSearchRounded},
-	{"video_codecs/msvc_16bit_*", kModernReleases, kCheckInfo, kCauseSearchRounded},
-	{"video_codecs/rpza_ntsc_23976.mov", kModernReleases, kCheckInfo, kCauseSearchRounded},
-	{"video_codecs/svq1.mov", kModernReleases, kCheckInfo, kCauseSearchRounded},
-	{"video_codecs/yuv2.mov", kModernReleases, kCheckInfo, kCauseSearchRounded},
-	{"real_content/real_cvid_*", kModernReleases, kCheckInfo, kCauseSearchRounded},
-	{"real_content/real_jpeg_*", kModernReleases, kCheckInfo, kCauseSearchRounded},
-	{"handlers/tmcd_dropframe_2997.mov", kModernReleases, kCheckInfo, kCauseSearchRounded},
-	{"structure/edit_reorder.mov", kModernReleases, kCheckInfo, kCauseEditReplayed},
-	{"structure/edit_many_segments.mov", kModernReleases, kCheckInfo, kCauseEditReplayed},
-	{"structure/edit_reorder.mov", kModernReleases, kCheckFrames, kCauseEditReplayed},
-	{"structure/edit_many_segments.mov", kModernReleases, kCheckFrames, kCauseEditReplayed},
 	{"robustness/stsz_count_mismatch.mov", kModernReleases, kCheckInfo, kCauseShortSizes},
 	{"robustness/stsz_count_mismatch.mov", kModernReleases, kCheckFrames, kCauseShortSizes},
 
 	// The pictures: where the picture changes without a sample that starts, the list of frames has no frame
 	{"structure/edit_empty_start.mov", kAllReleases, kCheckPicture, kCauseFirstPictureLate},
 	{"structure/edit_empty_middle.mov", kAllReleases, kCheckPicture, kCauseGoesBlank},
-	{"structure/alternate_group_audio_langs.mov", kAllReleases, kCheckPicture, kCauseTrackEnds},
-	{"structure/edit_rate_zero_freeze.mov", kModernReleases, kCheckPicture, kCauseEditStarts},
-	{"structure/edit_reorder.mov", kModernReleases, kCheckPicture, kCauseEditReplayed},
-	{"structure/edit_many_segments.mov", kModernReleases, kCheckPicture, kCauseEditReplayed},
-	{"video_codecs/cvid_*", kModernReleases, kCheckPicture, kCauseSampleRounded},
-	{"video_codecs/jpeg_*", kModernReleases, kCheckPicture, kCauseSampleRounded},
-	{"video_codecs/msvc_16bit_*", kModernReleases, kCheckPicture, kCauseSampleRounded},
-	{"video_codecs/rpza_ntsc_23976.mov", kModernReleases, kCheckPicture, kCauseSampleRounded},
-	{"video_codecs/yuv2.mov", kModernReleases, kCheckPicture, kCauseSampleRounded},
+	{"structure/alternate_group_audio_langs.mov", kLegacyReleases, kCheckPicture, kCauseTrackEnds},
 	{"robustness/stsz_count_mismatch.mov", kModernReleases, kCheckPicture, kCauseShortSizes},
 	{"robustness/stts_duration_zero.mov", kModernReleases, kCheckPicture, kCauseNoDuration},
 
@@ -158,12 +123,7 @@ static const Known kKnown[] = {
 	{"real_content/real_rpza_ima4_22k.mov", kRelease212, kCheckSeek, kCauseKeyFrameOnScreen},
 	{"real_content/real_rpza_ima4_22k.mov", kRelease212, kCheckPlay, kCauseKeyFrameOnScreen},
 	{"robustness/stts_duration_zero.mov", kModernReleases, kCheckPlay, kCauseNoDuration},
-	{"real_content/real_cvid_320x240_*", kModernReleases, kCheckPlay, kCauseSampleRounded},
-	{"real_content/real_jpeg_*", kModernReleases, kCheckPlay, kCauseSampleRounded},
-	{"real_content/*", kRelease30, kCheckPlay, kCauseCrossedWhileTasked},
 
-	{"audio/*", kRelease30, kCheckAudio, kCauseLateStart},
-	{"real_content/*", kRelease30, kCheckAudio, kCauseLateStart},
 	{"real_content/real_jpeg_320x240_twos22k.mov", 1u << 5, kCheckAudio, "the original plays no sound for this movie, this library does"}
 };
 

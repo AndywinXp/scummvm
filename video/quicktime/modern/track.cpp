@@ -539,38 +539,89 @@ Region ModernTrack::displayRegion() const {
 }
 
 TimeValue ModernTrack::nextInterestingTime(uint32 flags, TimeValue from, Fixed rate) const {
-	const bool forward = rate >= 0;
-	TimeValue best = -1;
+	return nextInterestingTimeCompared(flags, from, rate, from);
+}
 
-	// An edit that starts or ends
-	if (flags & (kNextTimeMediaEdit | kNextTimeTrackEdit))
-		best = _edits.nextActivityChange(from, forward);
-
-	// What the handler finds in the media, brought back to the time of the movie
-	const uint32 mediaFlags = kNextTimeMediaSample | kNextTimeSyncSample | kNextTimeStep;
+TimeValue ModernTrack::nextInterestingTimeCompared(uint32 flags, TimeValue from, Fixed rate, TimeValue comparisonTime) const {
 	MediaHandler *playing = handler();
-	if (playing && (flags & mediaFlags)) {
-		TimeValue searchFrom = from;
-		TimeValue mediaFrom = _edits.mediaTimeAt(from);
-		uint32 searchFlags = flags & (mediaFlags | kNextTimeEdgeOK);
+	if (!playing)
+		return -1;
 
-		// From inside an empty edit the search starts where the next edit shows media, and what starts there counts
-		if (mediaFrom < 0) {
-			searchFrom = _edits.nextActivityChange(from, forward);
-			mediaFrom = searchFrom >= 0 ? _edits.mediaTimeAt(searchFrom) : -1;
-			searchFlags |= kNextTimeEdgeOK;
+	return findNextInterestingMovieTime(_edits, *playing, flags, from, rate, comparisonTime);
+}
+
+bool ModernTrack::hasPictures() const {
+	const MediaHandler *playing = handler();
+	return enabled() && playing && playing->hasCharacteristic(kVisualCharacteristic);
+}
+
+int32 ModernTrack::sampleShownAt(TimeValue movieTime) const {
+	const MediaHandler *playing = handler();
+	uint32 sample = 0;
+	return playing && playing->sampleAtMediaTime(_edits.mediaTimeAt(movieTime), sample, nullptr, nullptr) ? (int32)sample : -1;
+}
+
+int32 ModernTrack::keyFrameShownAt(TimeValue movieTime) const {
+	const MediaHandler *playing = handler();
+	uint32 sample = 0;
+	if (!playing || !playing->sampleAtMediaTime(_edits.mediaTimeAt(movieTime), sample, nullptr, nullptr))
+		return -1;
+
+	// A media that has no table of key frames is made of them
+	uint32 keyFrame = 0;
+	return _media.samples()->syncAtOrBefore(sample, keyFrame) ? (int32)keyFrame : (int32)sample;
+}
+
+bool ModernTrack::hasInterestingTimeWithin(uint32 flags, TimeValue &time, TimeValue &distance, Fixed rate) const {
+	if (time == -1)
+		return true;
+
+	const bool forward = rate >= 0;
+	TimeValue rangeStart = forward ? time : time - distance;
+	TimeValue rangeEnd = forward ? time + distance : time;
+
+	TimeValue activeStart, activeEnd;
+	_movie.activeSegment(activeStart, activeEnd);
+	if ((flags & kNextTimeIgnoreActiveSegment) || activeStart == -1)
+		return true;
+
+	const uint32 edgeSearch = kNextTimeMediaEdit | kNextTimeTrackEdit;
+	bool inSegment = false;
+	if (!forward) {
+		if (rangeEnd < activeStart) {
+			rangeStart = -1;
+			inSegment = true;
+		} else if (rangeEnd <= activeEnd) {
+			inSegment = true;
+		} else if ((flags & edgeSearch) != 0 && rangeStart <= activeEnd) {
+			inSegment = true;
 		}
-
-		if (mediaFrom >= 0) {
-			const TimeValue mediaTime = playing->nextInterestingTime(searchFlags, mediaFrom, rate, nullptr);
-			const TimeValue found = mediaTime >= 0 ? _edits.movieTimeOfMediaTime(mediaTime, searchFrom, forward) : -1;
-
-			if (found >= 0 && (best < 0 || (forward ? found < best : found > best)))
-				best = found;
-		}
+	} else if (rangeStart > activeEnd) {
+		rangeStart = -1;
+		inSegment = true;
+	} else if (rangeStart >= activeStart) {
+		inSegment = true;
+	} else if ((flags & edgeSearch) != 0) {
+		inSegment = rangeEnd >= activeStart;
+	} else if ((flags & (kNextTimeMediaSample | kNextTimeSyncSample | kNextTimeStep)) != 0 && rangeEnd >= activeStart) {
+		// A picture that starts before the segment and goes on into it is in it
+		inSegment = sampleShownAt(rangeStart) == sampleShownAt(activeStart);
 	}
 
-	return best;
+	if (rangeStart == -1) {
+		time = -1;
+		distance = 0;
+		return inSegment;
+	}
+
+	if (inSegment) {
+		rangeStart = MAX(rangeStart, activeStart);
+		rangeEnd = MIN(rangeEnd, activeEnd);
+	}
+
+	distance = rangeEnd - rangeStart;
+	time = forward ? rangeStart : rangeStart + distance;
+	return inSegment;
 }
 
 bool ModernTrack::hasPlayableEdit(uint32 usageMask, TimeValue movieTime) const {

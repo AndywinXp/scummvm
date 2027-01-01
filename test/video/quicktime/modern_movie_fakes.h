@@ -243,18 +243,36 @@ public:
 		if (!step)
 			return -1;
 
-		// The samples start at the multiples of the step; a sample that starts at the time counts when the edge is allowed
+		// The samples start at the multiples of the step; a sample that starts at the time counts when the edge is allowed. Going
+		// backward the sample that the time is in is on show: without the edge it is the start of the one before that is found
 		const bool atEdge = mediaTime % step == 0;
 		QuickTime::TimeValue next;
 		if (rate >= 0)
 			next = (mediaTime / step + 1) * step;
 		else
-			next = atEdge ? mediaTime - step : (mediaTime / step) * step;
+			next = (mediaTime / step) * step - ((flags & QuickTime::kNextTimeEdgeOK) ? 0 : step);
 
 		if ((flags & QuickTime::kNextTimeEdgeOK) && atEdge)
 			next = mediaTime;
 
 		return next >= 0 && next < (QuickTime::TimeValue)_host->trackInfo().media.duration ? next : -1;
+	}
+
+	// The samples are the stretches between the times that the handler finds interesting: all of the media is one sample when there are none
+	bool sampleAtMediaTime(QuickTime::TimeValue mediaTime, uint32 &sample, QuickTime::TimeValue *start, QuickTime::TimeValue *duration) const override {
+		const QuickTime::TimeValue length = (QuickTime::TimeValue)_host->trackInfo().media.duration;
+		if (mediaTime < 0 || mediaTime >= length)
+			return false;
+
+		const QuickTime::TimeValue step = knobsConst().frameStep ? knobsConst().frameStep : length;
+		sample = (uint32)(mediaTime / step);
+		if (start)
+			*start = (QuickTime::TimeValue)sample * step;
+
+		if (duration)
+			*duration = step;
+
+		return true;
 	}
 
 	QuickTimeModern::MediaHost &host() { return *_host; }

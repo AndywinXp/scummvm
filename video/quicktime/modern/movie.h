@@ -179,6 +179,13 @@ public:
 	 * header for a movie without tracks).
 	 */
 	QuickTime::TimeValue duration() const override { return _duration; }
+	/**
+	 * The time of the movie. After a task it is the time that the task worked at
+	 * for as long as the clock of the host does not move: the task and what the host
+	 * does with its picture right after it are at one instant, as the clock that the
+	 * tasks of a runtime hold, so that a frame that starts a moment after the task
+	 * read the time is not taken for the one that the task drew.
+	 */
 	QuickTime::TimeValue getCurrentTime() const override;
 
 	/**
@@ -226,8 +233,13 @@ public:
 
 	/**
 	 * GetMovieNextInterestingTime over the tracks that are enabled and visual
-	 * (the characteristic 'eyes'); the nearest answer in the direction of the
-	 * rate wins.
+	 * (the characteristic 'eyes'): each track looks through its edits for what
+	 * the flags ask (findNextInterestingMovieTime()) and the nearest answer in the
+	 * direction of the rate wins, if the pictures that the movie shows at it are
+	 * not the ones that it shows at the time asked from; the first time of the movie
+	 * that shows a sample is the answer for it, which is not always the time that the
+	 * start of the sample converts to. The time found is cut to the active segment
+	 * of the movie unless the flags say to ignore it.
 	 */
 	QuickTime::TimeValue nextInterestingTime(uint32 flags, QuickTime::TimeValue from, QuickTime::Fixed rate, QuickTime::TimeValue *duration) const override;
 
@@ -497,6 +509,11 @@ private:
 	void settle();
 	void eraseRegion(const QuickTime::Region &area);
 	void setBackground();
+	QuickTime::TimeValue nearestInterestingTime(uint32 flags, QuickTime::TimeValue searchTime, QuickTime::Fixed rate,
+		QuickTime::TimeValue comparisonTime) const;
+	bool picturesChange(uint32 flags, QuickTime::TimeValue startTime, QuickTime::TimeValue foundTime) const;
+	void rememberTaskTime(QuickTime::TimeValue time);
+	void forgetTaskTime() { _taskTimeKnown = false; }
 
 	ModernRuntime &_runtime;
 	Common::SharedPtr<QuickTime::MovieInfo> _info;
@@ -525,6 +542,9 @@ private:
 	bool _trackEvaluationDirty;
 	QuickTime::TimeValue _nextTrackTaskTime;
 	bool _deferredEditsPending;
+	QuickTime::TimeValue _taskTime;            // The time that the last task worked at, as the time base gave it.
+	uint32 _taskHostMillis;                    // The reading of the clock of the host at that task.
+	bool _taskTimeKnown;                       // Nothing has set the time or the rate since that task.
 	bool _inTask;
 	bool _screenLocked;
 	bool _stale;

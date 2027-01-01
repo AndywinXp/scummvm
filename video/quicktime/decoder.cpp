@@ -283,7 +283,12 @@ public:
 	bool endOfTrack() const override { return !_decoder->isPlaying() || _stream->endOfStream() || _movie->isDone(); }
 
 protected:
-	Audio::AudioStream *getAudioStream() const override { return _stream; }
+	// VideoDecoder asks for the stream when it hands it to the mixer: that is when the movie that plays is started, so that its
+	// sound is made from that moment on and not from the first update
+	Audio::AudioStream *getAudioStream() const override {
+		_decoder->syncMovie();
+		return _stream;
+	}
 
 	// VideoDecoder pauses its tracks to pause and to resume and, with the pause level reset, when it stops
 	void pauseIntern(bool shouldPause) override {

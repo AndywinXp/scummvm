@@ -1104,7 +1104,11 @@ public:
 		TS_ASSERT_EQUALS(movie->nextInterestingTime(QuickTime::kNextTimeMediaSample, 0, 0x10000, &length), 100);
 		TS_ASSERT_EQUALS(length, 100);
 		TS_ASSERT_EQUALS(movie->nextInterestingTime(QuickTime::kNextTimeMediaSample, 150, 0x10000, nullptr), 200);
-		TS_ASSERT_EQUALS(movie->nextInterestingTime(QuickTime::kNextTimeMediaSample, 150, -0x10000, nullptr), 100);
+
+		// going backward, the frame that is on show is not an answer: the one before it is
+		TS_ASSERT_EQUALS(movie->nextInterestingTime(QuickTime::kNextTimeMediaSample, 150, -0x10000, nullptr), 0);
+		TS_ASSERT_EQUALS(movie->nextInterestingTime(QuickTime::kNextTimeMediaSample, 350, -0x10000, nullptr), 200);
+		TS_ASSERT_EQUALS(movie->nextInterestingTime(QuickTime::kNextTimeMediaSample | QuickTime::kNextTimeEdgeOK, 150, -0x10000, nullptr), 100);
 
 		// a frame that starts at the time counts only when the edge is allowed
 		TS_ASSERT_EQUALS(movie->nextInterestingTime(QuickTime::kNextTimeMediaSample, 100, 0x10000, nullptr), 200);

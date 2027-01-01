@@ -38,8 +38,9 @@ namespace QuickTime {
  * A movie without sound is never started: decoding a frame sets the time of the movie and renders it, so every frame comes out in
  * order whatever the host does.
  *
- * A movie with sound has to run for the sound to be made. While the decoder plays, the movie runs at the rate of the decoder and
- * the decoder asks its host for an update at least every few milliseconds: every update calls Runtime::task(), which is what keeps
+ * A movie with sound has to run for the sound to be made. The movie starts when the decoder hands its sound to the mixer, so that its
+ * sound is made from that moment on and not from the first update. While the decoder plays, the movie runs at the rate of the decoder
+ * and the decoder asks its host for an update at least every few milliseconds: every update calls Runtime::task(), which is what keeps
  * the sound coming, and decodeNextFrame() returns 0 (the last picture stays on screen) when the movie has no new picture. A new
  * picture is due when the movie's own time reaches its frame, which is the picture that the movie shows at that time. The sound
  * is played by the mixer as a normal audio track, so volume, balance and sound type are those of VideoDecoder, and the video is

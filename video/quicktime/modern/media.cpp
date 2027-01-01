@@ -90,6 +90,249 @@ bool needsOffscreenLayer(const CompositionFacts &facts) {
 	return !(drawsMode && drawsMatte);
 }
 
+namespace {
+
+// The times of the edits are 32 bit numbers that wrap, like the ones of the toolbox
+TimeValue add32(TimeValue a, TimeValue b) {
+	return (TimeValue)((uint32)a + (uint32)b);
+}
+
+TimeValue sub32(TimeValue a, TimeValue b) {
+	return (TimeValue)((uint32)a - (uint32)b);
+}
+
+// The number of the sample that a media time is in, -1 when there is none: the times that are in
+// the same sample show the same picture
+int32 sampleNumberAt(const MediaHandler &media, TimeValue mediaTime) {
+	uint32 sample = 0;
+	return media.sampleAtMediaTime(mediaTime, sample, nullptr, nullptr) ? (int32)sample : -1;
+}
+
+// The search of the next interesting time through the edits of a track: for each edit, from the one
+// that the search starts in, the media is asked where its next sample (or key frame) starts, and
+// the answer is brought to the time of the movie through the edit
+class EditSearch {
+public:
+	EditSearch(const EditMap &edits, const MediaHandler &media, uint32 flags, Fixed rate, TimeValue startTime, TimeValue comparisonTime) :
+			_edits(edits), _media(media), _flags(flags), _rate(rate), _forward(rate >= 0), _startTime(startTime), _comparisonTime(comparisonTime),
+			_edgeOK((flags & kNextTimeEdgeOK) != 0), _lookBackAgain(false), _searchTime(startTime), _initialMediaTime(-2) {
+	}
+
+	TimeValue run();
+
+private:
+	enum Outcome {
+		kNextEdit, // nothing in this edit: go on to the next one
+		kAnswer,   // the time is found
+		kGiveUp    // the media does not know the search: there is no answer
+	};
+
+	Outcome searchSamples(const Edit &edit, TimeValue &answer);
+	TimeValue stepOffRounding(TimeValue result, TimeValue currentMediaTime, TimeValue nextMediaTime) const;
+
+	const EditMap &_edits;
+	const MediaHandler &_media;
+	const uint32 _flags;
+	const Fixed _rate;
+	const bool _forward;
+	const TimeValue _startTime;
+	const TimeValue _comparisonTime;
+	bool _edgeOK;        // a time that is the start of a sample counts too
+	bool _lookBackAgain; // a search back for a key frame is made twice
+	TimeValue _searchTime;
+	TimeValue _initialMediaTime;
+};
+
+TimeValue EditSearch::run() {
+	const TimeValue trackDuration = _edits.duration();
+
+	// Going back for a key frame without the edge is made from the edge first, and then from before
+	// what that found
+	_lookBackAgain = (_flags & kNextTimeSyncSample) != 0 && !_edgeOK && !_forward;
+	if (_lookBackAgain)
+		_edgeOK = true;
+
+	// The end of the track is where the last edit ends: only the edges of the edits are found there
+	if (_startTime == trackDuration) {
+		if (_edgeOK && (_flags & kNextTimeTrackEdit))
+			return _startTime;
+
+		if (_forward && (!_edgeOK || !(_flags & kNextTimeTrackEdit)))
+			return -1;
+
+		_searchTime = _startTime - 1;
+		if (!_forward)
+			_edgeOK = true;
+	}
+
+	int index = _edits.editIndexAt(_searchTime);
+	while (index >= 0 && (uint)index < _edits.count()) {
+		const Edit &edit = _edits.edit(index);
+
+		if (_flags & kNextTimeTrackEdit) {
+			// The edges of the edits: where this one starts, or where it ends going forward
+			if (_edgeOK && (!_forward || _searchTime == edit.movieStart))
+				return edit.movieStart;
+
+			if (_forward)
+				return add32(edit.movieStart, edit.duration);
+
+			index--;
+			_edgeOK = true;
+			_searchTime = edit.movieStart - 1;
+			continue;
+		}
+
+		// An empty edit shows no sample
+		if (!edit.isEmpty()) {
+			TimeValue answer = -1;
+			const Outcome outcome = searchSamples(edit, answer);
+			if (outcome == kAnswer)
+				return answer;
+
+			if (outcome == kGiveUp)
+				return -1;
+		}
+
+		if (_forward) {
+			index++;
+			_searchTime = add32(edit.movieStart, edit.duration);
+		} else {
+			index--;
+			_searchTime = edit.movieStart - 1;
+		}
+
+		_edgeOK = _edgeOK || !(_flags & kNextTimeMediaEdit);
+	}
+
+	return _forward ? trackDuration : -1;
+}
+
+EditSearch::Outcome EditSearch::searchSamples(const Edit &edit, TimeValue &answer) {
+	const TimeValue editStart = edit.movieStart;
+	const TimeValue editEnd = add32(editStart, edit.duration);
+	TimeValue mediaSpan = _edits.movieToMediaDuration(edit.duration, edit.rate);
+	if (mediaSpan == 0)
+		mediaSpan = 1;
+
+	// The start of an edit is an interesting time for the samples, the key frames and the steps
+	const uint32 sampleSearch = kNextTimeMediaSample | kNextTimeSyncSample | kNextTimeStep;
+
+	for (;;) {
+		while (_edgeOK && _searchTime == editStart && (_flags & sampleSearch)) {
+			if (!_lookBackAgain) {
+				answer = editStart;
+				return kAnswer;
+			}
+
+			_lookBackAgain = false;
+			_searchTime = editStart - 1;
+		}
+
+		const TimeValue currentMediaTime = _edits.mediaTimeAt(_searchTime);
+		if (_initialMediaTime == -2)
+			_initialMediaTime = currentMediaTime;
+
+		const uint32 mediaFlags = (_flags & ~(uint32)kNextTimeEdgeOK) | (_edgeOK ? (uint32)kNextTimeEdgeOK : 0);
+		const TimeValue comparisonMediaTime = _edits.mediaTimeAt(_comparisonTime);
+		bool known = true;
+		const TimeValue nextMediaTime = _media.nextInterestingTimeFrom(mediaFlags, currentMediaTime, _rate, comparisonMediaTime, known);
+		if (!known)
+			return kGiveUp;
+
+		if (nextMediaTime == -1)
+			return kNextEdit;
+
+		// Where the movie shows that sample, and whether this edit does
+		TimeValue result;
+		bool candidate;
+		if (edit.mediaTime <= nextMediaTime) {
+			result = add32(editStart, _edits.mediaToMovieDuration(sub32(nextMediaTime, edit.mediaTime), edit.rate));
+			candidate = !_forward || add32(edit.mediaTime, mediaSpan) > nextMediaTime;
+		} else {
+			// The media of the edit starts inside a sample that began before the edit
+			TimeValue firstStart = -1;
+			TimeValue firstDuration = 0;
+			uint32 first = 0;
+			if (!_media.sampleAtMediaTime(edit.mediaTime, first, &firstStart, &firstDuration)) {
+				firstStart = -1;
+				firstDuration = 0;
+			}
+
+			result = editStart;
+			candidate = (firstStart <= nextMediaTime && add32(firstStart, firstDuration) > nextMediaTime) ||
+				(_forward && add32(edit.mediaTime, mediaSpan) > nextMediaTime);
+		}
+
+		if (!candidate)
+			return kNextEdit;
+
+		if (_lookBackAgain) {
+			_lookBackAgain = false;
+			_searchTime = result - 1;
+			continue;
+		}
+
+		result = stepOffRounding(result, currentMediaTime, nextMediaTime);
+
+		if (!_forward || _searchTime <= result) {
+			if (result >= editStart && result <= editEnd) {
+				answer = result;
+				return kAnswer;
+			}
+
+			return kNextEdit;
+		}
+
+		_edgeOK = false;
+		_searchTime++;
+	}
+}
+
+// The media time of a sample start becomes a time of the movie by a conversion that rounds in one
+// direction only, so the time that it gives can still be in the sample before (the time scale of
+// the media is the finer one) or already in the one after: the time found is moved to the first
+// unit that shows the sample
+TimeValue EditSearch::stepOffRounding(TimeValue result, TimeValue currentMediaTime, TimeValue nextMediaTime) const {
+	const TimeValue earlier = _forward ? -1 : 1;
+	const TimeValue later = -earlier;
+
+	if (_edgeOK) {
+		// The start of the sample that the search is in: the time must still be in it
+		const int32 currentSample = sampleNumberAt(_media, currentMediaTime);
+		if (sampleNumberAt(_media, nextMediaTime) == currentSample && sampleNumberAt(_media, _edits.mediaTimeAt(result)) != currentSample)
+			result += earlier;
+
+		return result;
+	}
+
+	if (_startTime == result)
+		return result + later;
+
+	// The time must show another sample than the one that the search started in
+	const int32 initialSample = sampleNumberAt(_media, _initialMediaTime);
+	const int32 resultSample = sampleNumberAt(_media, _edits.mediaTimeAt(result));
+	if (resultSample == initialSample)
+		return result + later;
+
+	int32 distance = (int32)((uint32)result - (uint32)_searchTime);
+	if (distance < 0)
+		distance = (int32)((uint32)_searchTime - (uint32)result);
+
+	if (sampleNumberAt(_media, nextMediaTime) != resultSample && distance > 1)
+		result += earlier;
+
+	return result;
+}
+
+} // End of anonymous namespace
+
+TimeValue findNextInterestingMovieTime(const EditMap &edits, const MediaHandler &media, uint32 flags, TimeValue startTime, Fixed rate,
+		TimeValue comparisonTime) {
+	EditSearch search(edits, media, flags, rate, startTime, comparisonTime);
+	return search.run();
+}
+
 GenericMediaHandler::GenericMediaHandler() : _host(nullptr), _active(false), _rate(0), _hints(0), _capabilities(0), _activeStart(-1), _activeEnd(0),
 		_shownSample(-1), _lastTaskTime(-1), _nextInterestingTime(-1), _needsUpdate(false), _endOfMediaNotified(false), _layer(nullptr),
 		_layerSample(-1), _layerIdentity(false) {
@@ -607,119 +850,7 @@ TimeValue GenericMediaHandler::nextSampleChange(TimeValue startTime, Fixed rate,
 }
 
 TimeValue GenericMediaHandler::nextInEdits(TimeValue startTime, Fixed rate, TimeValue comparisonTime) const {
-	const EditMap &edits = _host->edits();
-	const TimeValue trackDuration = edits.duration();
-	TimeValue result = -1;
-	TimeValue initialMediaTime = -2;
-	TimeValue searchTime = startTime;
-	bool edgeOK = false;
-
-	if (startTime == trackDuration) {
-		if (rate >= 0)
-			return -1;
-
-		searchTime = startTime - 1;
-		edgeOK = true;
-	}
-
-	int editIndex = edits.editIndexAt(searchTime);
-	while (editIndex >= 0 && (uint)editIndex < edits.count()) {
-		const Edit &edit = edits.edit(editIndex);
-		const TimeValue editStart = edit.movieStart;
-		const TimeValue editDuration = edit.duration;
-		const TimeValue editMediaTime = edit.mediaTime;
-		TimeValue editMediaSpan = edits.movieToMediaDuration(editDuration, edit.rate);
-		if (!editMediaSpan)
-			editMediaSpan = 1;
-
-		result = editStart;
-		bool searchInEdit = editMediaTime != -1;
-		while (searchInEdit) {
-			if (edgeOK && searchTime == editStart)
-				return editStart;
-
-			const TimeValue currentMediaTime = edits.mediaTimeAt(searchTime);
-			if (initialMediaTime == -2)
-				initialMediaTime = currentMediaTime;
-
-			bool known = true;
-			const TimeValue nextMediaTime = storageNextTime(kNextTimeMediaSample | (edgeOK ? kNextTimeEdgeOK : 0), currentMediaTime, rate,
-				edits.mediaTimeAt(comparisonTime), known);
-			if (!known)
-				return -1;
-
-			if (nextMediaTime == -1)
-				break;
-
-			bool candidate;
-			if (editMediaTime <= nextMediaTime) {
-				result = editStart + edits.mediaToMovieDuration(nextMediaTime - editMediaTime, edit.rate);
-				candidate = rate < 0 || editMediaTime + editMediaSpan > nextMediaTime;
-			} else {
-				// The media of the edit starts inside a sample that began before the edit
-				TimeValue firstSampleTime = -1;
-				TimeValue firstSampleDuration = 0;
-				uint32 first = 0;
-				if (!_host->samples().sampleAtTime(editMediaTime, first, &firstSampleTime, &firstSampleDuration)) {
-					firstSampleTime = -1;
-					firstSampleDuration = 0;
-				}
-
-				result = editStart;
-				if (firstSampleTime <= nextMediaTime && firstSampleTime + firstSampleDuration > nextMediaTime)
-					candidate = true;
-				else
-					candidate = rate >= 0 && editMediaTime + editMediaSpan > nextMediaTime;
-			}
-
-			if (!candidate)
-				break;
-
-			// The time found is the first of the new sample; step off the tick that the rounding put it on
-			if (edgeOK) {
-				const int32 currentDisplay = sampleAt(currentMediaTime);
-				if (sampleAt(nextMediaTime) == currentDisplay && sampleAt(edits.mediaTimeAt(result)) != currentDisplay)
-					result += rate < 0 ? 1 : -1;
-			} else if (startTime == result) {
-				result += rate < 0 ? -1 : 1;
-			} else {
-				const int32 initialDisplay = sampleAt(initialMediaTime);
-				const int32 resultDisplay = sampleAt(edits.mediaTimeAt(result));
-				if (resultDisplay == initialDisplay) {
-					result += rate < 0 ? -1 : 1;
-				} else {
-					int32 distance = (int32)((uint32)result - (uint32)searchTime);
-					if (distance < 0)
-						distance = (int32)((uint32)searchTime - (uint32)result);
-
-					if (sampleAt(nextMediaTime) != resultDisplay && distance > 1)
-						result += rate < 0 ? 1 : -1;
-				}
-			}
-
-			if (rate < 0 || searchTime <= result) {
-				if (result >= editStart && result <= editStart + editDuration)
-					return result;
-
-				break;
-			}
-
-			edgeOK = false;
-			++searchTime;
-		}
-
-		if (rate < 0) {
-			--editIndex;
-			searchTime = editStart - 1;
-		} else {
-			++editIndex;
-			searchTime = editStart + editDuration;
-		}
-
-		edgeOK = true;
-	}
-
-	return rate < 0 ? -1 : trackDuration;
+	return findNextInterestingMovieTime(_host->edits(), *this, kNextTimeMediaSample, startTime, rate, comparisonTime);
 }
 
 TimeValue GenericMediaHandler::nextInterestingTime(uint32 flags, TimeValue mediaTime, Fixed rate, TimeValue *duration) const {
@@ -759,6 +890,22 @@ TimeValue GenericMediaHandler::nextInterestingTime(uint32 flags, TimeValue media
 	}
 
 	return result;
+}
+
+TimeValue GenericMediaHandler::nextInterestingTimeFrom(uint32 flags, TimeValue mediaTime, Fixed rate, TimeValue comparisonTime, bool &known) const {
+	known = true;
+	if (!_host)
+		return -1;
+
+	// A handler that has steps of its own answers the step search through nextInterestingTime(); the tables answer the others
+	if (flags & kNextTimeStep)
+		return nextInterestingTime(flags, mediaTime, rate, nullptr);
+
+	return storageNextTime(flags, mediaTime, rate, comparisonTime, known);
+}
+
+bool GenericMediaHandler::sampleAtMediaTime(TimeValue mediaTime, uint32 &sample, TimeValue *start, TimeValue *duration) const {
+	return _host && _host->samples().sampleAtTime(mediaTime, sample, start, duration);
 }
 
 // The next interesting time of the tables: the start of a sample, a key frame, or the sample where the description changes

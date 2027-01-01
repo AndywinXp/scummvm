@@ -64,10 +64,11 @@ ModernMovie::ModernMovie(ModernRuntime &runtime, const Common::SharedPtr<MovieIn
 		_compositor(new Compositor(runtime.options().display, runtime.version())), _matrix(info->matrix), _volume(info->preferredVolume),
 		_soundVolume(runtime.version() >= kVersion4_12 ? info->preferredVolume : 255), _active(false),
 		_hints(0), _previewState(kUsageInMovie), _duration((TimeValue)info->duration), _activeStart(-1), _activeEnd(0), _rate(0), _effectiveRate(0),
-		_preparedRate(0), _preparedTime(0), _trackEvaluationDirty(true), _nextTrackTaskTime(-1), _deferredEditsPending(false), _inTask(false),
-		_screenLocked(false), _stale(true), _language(0), _rateCallBack(nullptr), _timeCallBack(nullptr), _masterClockTrack(nullptr),
-		_drawingCompleteProc(nullptr), _drawingCompleteRefCon(nullptr), _drawingCompleteFlags(0), _boxValid(false), _hasPendingUncover(false),
-		_hasCompositeArea(false), _hasActiveVisualMedia(false), _activationChangesPending(false), _regionInvalidated(false) {
+		_preparedRate(0), _preparedTime(0), _trackEvaluationDirty(true), _nextTrackTaskTime(-1), _deferredEditsPending(false), _taskTime(0),
+		_taskHostMillis(0), _taskTimeKnown(false), _inTask(false), _screenLocked(false), _stale(true), _language(0), _rateCallBack(nullptr),
+		_timeCallBack(nullptr), _masterClockTrack(nullptr), _drawingCompleteProc(nullptr), _drawingCompleteRefCon(nullptr),
+		_drawingCompleteFlags(0), _boxValid(false), _hasPendingUncover(false), _hasCompositeArea(false), _hasActiveVisualMedia(false),
+		_activationChangesPending(false), _regionInvalidated(false) {
 	if (_duration < 0)
 		_duration = 0;
 }
@@ -215,8 +216,10 @@ void ModernMovie::recomputeDuration() {
 
 	_duration = longest;
 	const TimeValue stop = _activeStart >= 0 && longest > _activeEnd ? _activeEnd : longest;
-	if (_timeBase)
+	if (_timeBase) {
 		_timeBase->setStopTime(TimeRecord(stop, timeScale()));
+		forgetTaskTime();
+	}
 }
 
 // Geometry
@@ -315,7 +318,23 @@ void ModernMovie::invalidateDisplay() {
 // Time
 
 TimeValue ModernMovie::getCurrentTime() const {
-	return _timeBase ? _timeBase->getTime(timeScale()) : 0;
+	if (!_timeBase)
+		return 0;
+
+	// The time of the task, as long as the clock of the host stands where it was for the task
+	if (_taskTimeKnown && _runtime.timeSource().millis() == _taskHostMillis)
+		return _taskTime;
+
+	return _timeBase->getTime(timeScale());
+}
+
+// What a task read from the time base is the time of the movie to whoever asks at the same reading
+// of the host clock: the sound clock answers a little later at every reading (never the same twice),
+// and a frame that starts in that little time must not be taken for the one that the task has drawn
+void ModernMovie::rememberTaskTime(TimeValue time) {
+	_taskTime = time;
+	_taskHostMillis = _runtime.timeSource().millis();
+	_taskTimeKnown = true;
 }
 
 void ModernMovie::setCurrentTime(TimeValue time) {
@@ -330,6 +349,7 @@ void ModernMovie::setCurrentTime(TimeValue time) {
 		_preparedRate = 0;
 
 	_timeBase->setValue(time, timeScale());
+	forgetTaskTime();
 
 	// A time that moved against the direction of play puts the tracks that ended back in play
 	const TimeValue newTime = getCurrentTime();
@@ -379,6 +399,7 @@ void ModernMovie::setRate(Fixed rate) {
 		callback->cancel();
 
 	_timeBase->setRate(rate);
+	forgetTaskTime();
 	rateChanged(callback);
 
 	if (_controller)
@@ -386,6 +407,7 @@ void ModernMovie::setRate(Fixed rate) {
 }
 
 void ModernMovie::rateChanged(CallBack *callback) {
+	forgetTaskTime();
 	_rate = _timeBase->rate();
 	const Fixed effective = _timeBase->effectiveRate();
 
@@ -488,6 +510,7 @@ void ModernMovie::setActiveSegment(TimeValue start, TimeValue duration) {
 
 	_timeBase->setStartTime(TimeRecord(segmentStart, timeScale()));
 	_timeBase->setStopTime(TimeRecord(segmentEnd, timeScale()));
+	forgetTaskTime();
 
 	for (uint i = 0; i < _tracks.size(); i++) {
 		if (_tracks[i]->handler())
@@ -801,6 +824,7 @@ void ModernMovie::selectMasterClock() {
 		if (instance) {
 			_masterClockTrack = offering;
 			_timeBase->setMasterClock(new ClockSource(manager, instance), nullptr);
+			forgetTaskTime();
 			return;
 		}
 	}
@@ -809,6 +833,7 @@ void ModernMovie::selectMasterClock() {
 	if (_masterClockTrack && _timeBase) {
 		_timeBase->setMasterClock(ClockSource::openDefault(manager), nullptr);
 		_masterClockTrack = nullptr;
+		forgetTaskTime();
 	}
 }
 
@@ -1089,6 +1114,7 @@ uint32 ModernMovie::runTask(uint32 taskFlags) {
 		processDeferredEdits();
 
 		TimeValue movieTime = getCurrentTime();
+		rememberTaskTime(movieTime);
 		if (movieTime > _duration)
 			movieTime = _duration;
 
@@ -1300,36 +1326,139 @@ const byte *ModernMovie::palette() const {
 
 // Interesting times
 
+// The nearest time of the movie that any of its tracks with pictures has, in the direction of the
+// rate. A track that ends before the search starts has its end as the time going backward, and the
+// end of the movie going forward.
+TimeValue ModernMovie::nearestInterestingTime(uint32 flags, TimeValue searchTime, Fixed rate, TimeValue comparisonTime) const {
+	const bool forward = rate >= 0;
+	TimeValue nearest = -1;
+
+	for (uint i = 0; i < _tracks.size(); i++) {
+		const ModernTrack *track = _tracks[i];
+		if (!track->hasPictures())
+			continue;
+
+		TimeValue candidate = track->duration();
+		if (searchTime <= candidate)
+			candidate = track->nextInterestingTimeCompared(flags, searchTime, rate, comparisonTime);
+		else if (forward)
+			candidate = _duration;
+
+		if (candidate != -1 && (nearest == -1 || (forward ? candidate < nearest : candidate > nearest)))
+			nearest = candidate;
+	}
+
+	return nearest;
+}
+
+// Whether a time that the search found is one at which the movie shows other pictures than at the
+// time that the search started from: a track that shows the same sample at both has not changed.
+// A search for key frames asks for the same key frame too, and one for edges of tracks only wants
+// a time that is not the one it started from.
+bool ModernMovie::picturesChange(uint32 flags, TimeValue startTime, TimeValue foundTime) const {
+	const uint32 sampleSearch = kNextTimeMediaSample | kNextTimeMediaEdit | kNextTimeSyncSample | kNextTimeStep;
+
+	for (uint i = 0; i < _tracks.size(); i++) {
+		const ModernTrack *track = _tracks[i];
+		if (!track->hasPictures())
+			continue;
+
+		if (flags & sampleSearch) {
+			if (track->sampleShownAt(foundTime) == track->sampleShownAt(startTime))
+				continue;
+
+			if ((flags & kNextTimeSyncSample) && track->keyFrameShownAt(foundTime) == track->keyFrameShownAt(startTime))
+				continue;
+		} else if ((flags & kNextTimeTrackEdit) && foundTime == startTime) {
+			continue;
+		}
+
+		return true;
+	}
+
+	return false;
+}
+
 TimeValue ModernMovie::nextInterestingTime(uint32 flags, TimeValue from, Fixed rate, TimeValue *duration) const {
 	if (duration)
 		*duration = 0;
 
+	if (from < 0 || from > _duration)
+		return -1;
+
 	const bool forward = rate >= 0;
-	TimeValue best = -1;
+	const TimeValue beyond = forward ? 1 : -1;
+	const bool ignoreSegment = (flags & kNextTimeIgnoreActiveSegment) != 0;
+	uint32 searchFlags = flags;
+	TimeValue searchTime = from;
+	TimeValue found = -1;
+	TimeValue length = 0;
 
-	for (uint i = 0; i < _tracks.size(); i++) {
-		const ModernTrack *track = _tracks[i];
-		if (!track->enabled() || !track->handler() || !track->handler()->hasCharacteristic(kVisualCharacteristic))
-			continue;
+	// Each round finds a time at which a picture starts and cuts it to the active segment. A time
+	// outside the segment sends the search on from there, with the edge allowed because the picture
+	// that starts there may be the answer
+	for (;;) {
+		if (!(searchFlags & kNextTimeEdgeOK) && searchTime == (forward ? _duration : 0)) {
+			found = -1;
+			break;
+		}
 
-		const TimeValue candidate = track->nextInterestingTime(flags, from, rate);
-		if (candidate >= 0 && (best < 0 || (forward ? candidate < best : candidate > best)))
-			best = candidate;
+		const uint32 edgeFlags = searchFlags | kNextTimeEdgeOK;
+		found = nearestInterestingTime(edgeFlags, searchTime, rate, from);
+		if (found == -1)
+			break;
+
+		// Without the edge, the time that the search started from is not an answer, and neither is
+		// one where nothing changes
+		if (!(searchFlags & kNextTimeEdgeOK) && !picturesChange(searchFlags, from, found)) {
+			found = nearestInterestingTime(searchFlags, searchTime, rate, from);
+			if (found == -1)
+				break;
+		}
+
+		if (!duration && ignoreSegment)
+			break;
+
+		// How long it lasts: until the next one in the same direction, or until the end of the movie
+		// or of the active segment
+		TimeValue adjacent = nearestInterestingTime(edgeFlags, found + beyond, rate, found);
+		if (adjacent == -1) {
+			TimeValue lowest = 0;
+			adjacent = _duration;
+			if (!ignoreSegment && _activeStart != -1) {
+				lowest = _activeStart;
+				adjacent = _activeEnd;
+			}
+
+			if (!forward)
+				adjacent = lowest;
+		}
+
+		length = found > adjacent ? found - adjacent : adjacent - found;
+		if (ignoreSegment)
+			break;
+
+		bool inSegment = false;
+		for (uint i = 0; i < _tracks.size() && !inSegment; i++) {
+			if (_tracks[i]->hasPictures())
+				inSegment = _tracks[i]->hasInterestingTimeWithin(searchFlags, found, length, rate);
+		}
+
+		if (inSegment)
+			break;
+
+		searchFlags = edgeFlags;
+		searchTime = found + beyond;
 	}
 
-	if (best < 0)
-		return -1;
+	// The end of the movie is a time only for a search of the edges of the tracks
+	if (found == _duration && !(searchFlags & kNextTimeTrackEdit))
+		found = -1;
 
-	if (!(flags & kNextTimeIgnoreActiveSegment) && _activeStart >= 0 && (best < _activeStart || best >= _activeEnd))
-		return -1;
+	if (duration)
+		*duration = found == -1 ? 0 : length;
 
-	if (duration) {
-		// How long it lasts: until the next one in the same direction, or until the end
-		const TimeValue after = nextInterestingTime(flags & ~kNextTimeEdgeOK, best, rate, nullptr);
-		*duration = after >= 0 ? ABS(after - best) : (forward ? _duration - best : best);
-	}
-
-	return best;
+	return found;
 }
 
 void ModernMovie::step(int32 frames) {

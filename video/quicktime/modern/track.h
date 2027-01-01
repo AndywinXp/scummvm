@@ -291,15 +291,81 @@ public:
 	QuickTime::Region ownRegion(Common::Rect &bounds) const;
 
 	/**
-	 * The next movie time, in the direction of the rate, at which the track has
-	 * something interesting (GetTrackNextInterestingTime): an edit that starts
-	 * or ends, or what its handler finds in its media (a sample, a key frame,
-	 * a step).
+	 * Find the next movie time, in the direction of the rate, at which the track
+	 * has something interesting.
+	 *
+	 * That is where an edit starts or ends, or what the handler finds in the media
+	 * (a sample, a key frame, a step), looked up through the edits: see
+	 * findNextInterestingMovieTime().
 	 *
 	 * @param flags  InterestingFlags.
+	 * @param from   Where to start.
+	 * @param rate   The direction of the search.
 	 * @return the time, -1 for none
 	 */
 	QuickTime::TimeValue nextInterestingTime(uint32 flags, QuickTime::TimeValue from, QuickTime::Fixed rate) const;
+
+	/**
+	 * Find the next interesting time like nextInterestingTime(), comparing the sample
+	 * descriptions with the one at another time.
+	 *
+	 * A movie that looks again from a time that it found compares with the time that
+	 * it started from.
+	 *
+	 * @param flags           InterestingFlags.
+	 * @param from            Where to start.
+	 * @param rate            The direction of the search.
+	 * @param comparisonTime  The movie time whose sample description a search for a
+	 *                        change of the description leaves.
+	 * @return the time, -1 for none
+	 */
+	QuickTime::TimeValue nextInterestingTimeCompared(uint32 flags, QuickTime::TimeValue from, QuickTime::Fixed rate,
+		QuickTime::TimeValue comparisonTime) const;
+
+	/**
+	 * Whether the movie asks this track for its interesting times.
+	 *
+	 * The track has to be enabled, to have a handler and to show pictures.
+	 */
+	bool hasPictures() const;
+
+	/**
+	 * The number of the sample that the track shows at a movie time, counted from 0.
+	 *
+	 * The active segment of the movie does not matter.
+	 *
+	 * @return the number, -1 where the track shows no sample
+	 */
+	int32 sampleShownAt(QuickTime::TimeValue movieTime) const;
+
+	/**
+	 * The key frame that the picture shown at a movie time is decoded from.
+	 *
+	 * Two times that have the same key frame are in the same run of pictures. A
+	 * media that has no table of key frames is made of them.
+	 *
+	 * @return the number of the sample of the key frame, -1 where the track shows no
+	 *         sample
+	 */
+	int32 keyFrameShownAt(QuickTime::TimeValue movieTime) const;
+
+	/**
+	 * Cut a time that was found to the active segment of the movie.
+	 *
+	 * The time starts a picture that lasts for a distance. A picture that starts
+	 * before the segment and goes on into it is shown from the start of the segment,
+	 * one that is wholly outside it gives no time. Nothing is cut when the movie has
+	 * no active segment or the flags say that it does not matter.
+	 *
+	 * @param flags     InterestingFlags.
+	 * @param time      The time found; receives where the part inside the segment
+	 *                  starts, or -1 when none is.
+	 * @param distance  How long the picture lasts (before the time when the search goes
+	 *                  backward); receives how long the part inside lasts.
+	 * @param rate      The direction of the search.
+	 * @return whether any part of the picture is inside the segment
+	 */
+	bool hasInterestingTimeWithin(uint32 flags, QuickTime::TimeValue &time, QuickTime::TimeValue &distance, QuickTime::Fixed rate) const;
 
 	/**
 	 * Whether an edit of the track that is not empty is at a time

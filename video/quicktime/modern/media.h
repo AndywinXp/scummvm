@@ -322,6 +322,43 @@ public:
 	}
 
 	/**
+	 * Find the next interesting time of the media for a search through the edits of
+	 * a track.
+	 *
+	 * It is nextInterestingTime() without the checks of the range of the media, and
+	 * with the media time that a search for a change of the sample description
+	 * compares the descriptions with.
+	 *
+	 * @param flags           The nextTime... flags of the call.
+	 * @param mediaTime       Where to start, in the media time scale.
+	 * @param rate            The direction of the search.
+	 * @param comparisonTime  The media time whose description is the one to leave.
+	 * @param known           Receives false when the flags name a search that the
+	 *                        media does not know.
+	 * @return the media time, or -1 for none
+	 */
+	virtual QuickTime::TimeValue nextInterestingTimeFrom(uint32 flags, QuickTime::TimeValue mediaTime, QuickTime::Fixed rate,
+		QuickTime::TimeValue comparisonTime, bool &known) const {
+		known = true;
+		return nextInterestingTime(flags, mediaTime, rate, nullptr);
+	}
+
+	/**
+	 * The sample that a media time is in (MediaTimeToSampleNum).
+	 *
+	 * Two times that are in the same sample show the same picture.
+	 *
+	 * @param sample     Receives the number of the sample, counted from 0.
+	 * @param start      Receives the media time at which the sample starts, when
+	 *                   not 0.
+	 * @param duration   Receives how long the sample lasts, when not 0.
+	 * @return false when no sample is at the time
+	 */
+	virtual bool sampleAtMediaTime(QuickTime::TimeValue mediaTime, uint32 &sample, QuickTime::TimeValue *start, QuickTime::TimeValue *duration) const {
+		return false;
+	}
+
+	/**
 	 * Whether the media has a characteristic such as kVisualCharacteristic
 	 * (HasCharacteristic).
 	 */
@@ -394,6 +431,32 @@ bool isTrackOpaque(const GraphicsMode &mode, bool hasMatte);
 bool needsOffscreenLayer(const CompositionFacts &facts);
 
 /**
+ * Find the next time of the movie at which a track has something interesting.
+ *
+ * The search looks through the edits of the track, in the direction of the rate,
+ * for the start of a sample, of a key frame or of an edit, as the flags ask. The
+ * handler says where the next sample of the media starts, in media time, and the
+ * answer is the first time of the movie at which the track shows that sample.
+ * That is not always the time that the media time converts to: the conversion
+ * rounds in one direction only, so that time can still show the sample before or
+ * already the one after. Each edit is searched in turn, so a media that an edit
+ * plays again, or in another order, is found in each of its playings. Unless the
+ * flags allow the edge, a time that starts the sample that the search started in
+ * is not an answer.
+ *
+ * @param flags           The nextTime... flags: samples, edits, key frames, steps
+ *                        and the edge.
+ * @param startTime       Where to start, in the time of the movie.
+ * @param rate            The direction of the search.
+ * @param comparisonTime  The time of the movie whose sample description a search
+ *                        for a change of the description leaves.
+ * @return the time; the duration of the track when nothing is left going forward;
+ *         -1 for none
+ */
+QuickTime::TimeValue findNextInterestingMovieTime(const EditMap &edits, const MediaHandler &media, uint32 flags,
+	QuickTime::TimeValue startTime, QuickTime::Fixed rate, QuickTime::TimeValue comparisonTime);
+
+/**
  * The generic behaviour of the media handlers: what the generic handler
  * ('mhlr'/'gnrc') does for the specialised ones, which derive from it and
  * implement idle().
@@ -455,6 +518,19 @@ public:
 	 */
 	QuickTime::TimeValue nextInterestingTime(uint32 flags, QuickTime::TimeValue mediaTime, QuickTime::Fixed rate,
 		QuickTime::TimeValue *duration) const override;
+
+	/**
+	 * Find the next interesting time in the tables of the media for a search
+	 * through the edits.
+	 *
+	 * The step search is the one of nextInterestingTime(), which a handler that has
+	 * steps of its own overrides; the other searches are looked up in the tables.
+	 */
+	QuickTime::TimeValue nextInterestingTimeFrom(uint32 flags, QuickTime::TimeValue mediaTime, QuickTime::Fixed rate,
+		QuickTime::TimeValue comparisonTime, bool &known) const override;
+
+	/** The sample of the tables that a media time is in. */
+	bool sampleAtMediaTime(QuickTime::TimeValue mediaTime, uint32 &sample, QuickTime::TimeValue *start, QuickTime::TimeValue *duration) const override;
 
 protected:
 	/**

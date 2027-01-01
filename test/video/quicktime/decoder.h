@@ -30,8 +30,8 @@
 #include "video/quicktime/component/legacy_manager.h"
 #include "video/quicktime/decoder.h"
 
-// The decoder is tested against a movie and a runtime made here: the frames carry their index as a pattern, the
-// system has a manual clock and a mixer that is only played when the test says so.
+// The decoder is tested against a movie and a runtime made here: the frames carry their index as a
+// pattern, the system has a manual clock and a mixer that is only played when the test says so.
 
 class QuickTimeDecoderTestMixerManager : public MixerManager {
 public:
@@ -46,7 +46,8 @@ public:
 
 class QuickTimeDecoderTestSystem : public ModularMixerBackend, public ModularGraphicsBackend {
 public:
-	// The mixer takes a clock that reads zero for a channel that has not played yet, so the clock starts later
+	// The mixer takes a clock that reads zero for a channel that has not played yet, so the clock
+	// starts later
 	QuickTimeDecoderTestSystem() : _millis(1000) {}
 
 	// To be called once g_system is this object: the mixer takes its mutex from there
@@ -127,9 +128,10 @@ struct QuickTimeDecoderTestSpec {
 	uint paletteEvery; // the palette changes every this many frames
 	bool runaway;      // the movie never stops reporting frames
 	bool refuseOpen;
+	bool followsSound; // the movie that runs takes its time from the sound that was read, as a movie with sound does
 
 	QuickTimeDecoderTestSpec() : scale(600), duration(400), width(32), height(16), sound(false), soundFrames(22050), paletteEvery(3),
-			runaway(false), refuseOpen(false) {
+			runaway(false), refuseOpen(false), followsSound(false) {
 		// Frames of different length: the times come from the movie, not from a frame rate
 		const QuickTime::TimeValue times[] = {0, 25, 50, 125, 150, 175, 300, 325, 350, 375};
 		for (uint i = 0; i < ARRAYSIZE(times); i++)
@@ -143,7 +145,8 @@ struct QuickTimeDecoderTestSpec {
 class QuickTimeDecoderTestMovie : public QuickTime::Movie {
 public:
 	QuickTimeDecoderTestMovie(const QuickTimeDecoderTestSpec &spec, const QuickTime::DisplayModel &display, int *soundsDeleted) :
-			_spec(spec), _indexed(display.depth <= 8), _time(0), _rate(0), _clock(g_system->getMillis()), _active(false), _paletteChanged(false), _controller(false),
+			_spec(spec), _indexed(display.depth <= 8), _time(0), _rate(0), _clock(g_system->getMillis()), _active(false), _paletteChanged(false),
+			_controller(false),
 			rateCalls(0), renderCalls(0), sound(0) {
 		_format = _indexed ? Graphics::PixelFormat::createFormatCLUT8() : display.format;
 		memset(_palette, 0, sizeof(_palette));
@@ -194,7 +197,8 @@ public:
 	void setActiveSegment(QuickTime::TimeValue start, QuickTime::TimeValue length) override {}
 	void preroll(QuickTime::TimeValue time, QuickTime::Fixed newRate) override {}
 	void step(int32 frames) override {}
-	QuickTime::TimeValue nextInterestingTime(uint32 flags, QuickTime::TimeValue from, QuickTime::Fixed searchRate, QuickTime::TimeValue *length) const override {
+	QuickTime::TimeValue nextInterestingTime(uint32 flags, QuickTime::TimeValue from, QuickTime::Fixed searchRate,
+			QuickTime::TimeValue *length) const override {
 		searches.push_back(Search(flags, from));
 		*length = 0;
 
@@ -280,7 +284,9 @@ private:
 	// The time of a movie that runs is the time at the reading of the clock of the call
 	void moveClock() const {
 		uint32 now = g_system->getMillis();
-		if (_rate != 0)
+		if (_rate != 0 && _spec.followsSound && sound)
+			_time = CLIP<QuickTime::TimeValue>((int64)sound->framesRead * _spec.scale / sound->getRate(), 0, _spec.duration);
+		else if (_rate != 0)
 			_time = CLIP<QuickTime::TimeValue>(_time + (int64)(now - _clock) * _rate / 0x10000 * _spec.scale / 1000, 0, _spec.duration);
 		_clock = now;
 	}
@@ -299,8 +305,8 @@ private:
 
 class QuickTimeDecoderTestRuntime : public QuickTime::Runtime {
 public:
-	QuickTimeDecoderTestRuntime(const QuickTime::Options &options) : Runtime(QuickTime::kVersion2_12, options), _components(_version), lastMovie(0),
-			opened(0),
+	QuickTimeDecoderTestRuntime(const QuickTime::Options &options) : Runtime(QuickTime::kVersion2_12, options), _components(_version),
+			lastMovie(0), opened(0),
 			closed(0), moviesDeleted(0), soundsDeleted(0), streamsDeletedAtClose(-1), soundsDeletedAtClose(-1), lastStream(0),
 			lastDispose(DisposeAfterUse::YES), streamsDeleted(0), tasks(0) {}
 	~QuickTimeDecoderTestRuntime() override { delete lastMovie; }
@@ -479,7 +485,8 @@ public:
 		TS_ASSERT(scenario.load());
 		const QuickTimeDecoderTestSpec &spec = scenario.runtime.spec;
 
-		// The first frame is due at once; the clock of a decoder that does not play stays where it is
+		// The first frame is due at once; the clock of a decoder that does not play stays where it
+		// is
 		TS_ASSERT(scenario.decoder.needsUpdate());
 		TS_ASSERT_EQUALS(scenario.decoder.getTimeToNextFrame(), 0u);
 
@@ -834,7 +841,10 @@ public:
 
 		// The video is still the movie's: the picture never needed the sound
 		TS_ASSERT_EQUALS(scenario.decodeIndex(), 0);
-		TS_ASSERT_EQUALS(scenario.runtime.lastMovie->rateCalls, 0);
+
+		// The movie ran from the moment that the sound was handed to the mixer to the moment that
+		// it was taken away
+		TS_ASSERT_EQUALS(scenario.runtime.lastMovie->rateCalls, 2);
 	}
 
 	void test_volume_and_balance_reach_the_channel() {
@@ -909,7 +919,8 @@ public:
 		TS_ASSERT(scenario.load());
 		scenario.decoder.start();
 
-		// The mixer plays the stream without deleting it, and the decoder closes the movie that owns it
+		// The mixer plays the stream without deleting it, and the decoder closes the movie that
+		// owns it
 		Common::Array<int16> output;
 		world.os->playFrames(100, output);
 		scenario.decoder.close();
@@ -927,10 +938,12 @@ public:
 		QuickTimeDecoderTestScenario scenario(QuickTimeDecoderTestScenario::truecolor());
 		scenario.runtime.spec.sound = true;
 		scenario.runtime.spec.soundFrames = 100000;
+		scenario.runtime.spec.followsSound = true;
 		TS_ASSERT(scenario.load());
 		const QuickTimeDecoderTestSpec &spec = scenario.runtime.spec;
 
-		// The system clock stands still: only what the mixer has played moves the video on
+		// The system clock stands still: only what the mixer has played moves the video on, the
+		// movie that started with the sound as well as the decoder
 		scenario.decoder.start();
 		Common::Array<int16> output;
 		world.os->playFrames(11025, output);
@@ -980,8 +993,11 @@ public:
 		QuickTimeDecoderTestMovie *movie = scenario.runtime.lastMovie;
 		scenario.decoder.start();
 
-		TS_ASSERT(scenario.decoder.seek(Audio::Timestamp(300, 1000)));
+		// The movie was set to the start with the sound, and now to the place of the seek
 		TS_ASSERT_EQUALS(movie->timesSet.size(), 1u);
+		TS_ASSERT(scenario.decoder.seek(Audio::Timestamp(300, 1000)));
+		TS_ASSERT_EQUALS(movie->timesSet.size(), 2u);
+		TS_ASSERT_EQUALS(movie->timesSet[1], 180);
 		TS_ASSERT_EQUALS(movie->getCurrentTime(), 180);
 		TS_ASSERT(g_system->getMixer()->hasActiveChannelOfType(Audio::Mixer::kPlainSoundType));
 		TS_ASSERT_EQUALS(scenario.decodeIndex(), 5);
@@ -1022,9 +1038,13 @@ public:
 		TS_ASSERT(scenario.load());
 		QuickTimeDecoderTestMovie *movie = scenario.runtime.lastMovie;
 
-		// Nothing runs until the decoder plays and the host asks for a frame
+		// Nothing runs until the decoder plays; the movie starts when the sound is handed to the
+		// mixer, not when the host asks for a frame
 		TS_ASSERT_EQUALS(movie->rateCalls, 0);
 		scenario.decoder.start();
+		TS_ASSERT_EQUALS(movie->rateCalls, 1);
+		TS_ASSERT_EQUALS(movie->timesSet.size(), 1u);
+		TS_ASSERT(movie->isActive());
 		TS_ASSERT_EQUALS(scenario.decodeIndex(), 0);
 		TS_ASSERT_EQUALS(movie->rateCalls, 1);
 		TS_ASSERT_EQUALS(movie->rate(), 0x10000);
@@ -1033,7 +1053,8 @@ public:
 		TS_ASSERT_EQUALS(movie->timesSet.size(), 1u);
 		TS_ASSERT_EQUALS(movie->timesSet[0], 0);
 
-		// The frame is the one that the movie shows at its time: 100 ms are 60 units, the frame at 25 was missed
+		// The frame is the one that the movie shows at its time: 100 ms are 60 units, the frame at
+		// 25 was missed
 		world.os->delayMillis(100);
 		TS_ASSERT(scenario.decoder.needsUpdate());
 		TS_ASSERT_EQUALS(scenario.decodeIndex(), 2);
@@ -1146,10 +1167,12 @@ public:
 		scenario.runtime.spec.sound = true;
 		TS_ASSERT(scenario.load());
 
-		// VideoDecoder answers that a video with sound plays forward only, and the movie is not asked to
+		// VideoDecoder answers that a video with sound plays forward only, and the movie is not
+		// asked to play backward: it plays
 		scenario.decoder.setRate(Common::Rational(-1));
 		TS_ASSERT_EQUALS(scenario.decoder.getRate(), Common::Rational(1));
-		TS_ASSERT_EQUALS(scenario.runtime.lastMovie->rateCalls, 0);
+		TS_ASSERT_EQUALS(scenario.runtime.lastMovie->rateCalls, 1);
+		TS_ASSERT_EQUALS(scenario.runtime.lastMovie->rate(), 0x10000);
 	}
 };
 
