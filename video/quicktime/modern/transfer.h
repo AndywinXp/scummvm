@@ -89,13 +89,17 @@ struct TransferOptions {
 	TransferPath path;                 // Who scales, flips and turns the picture.
 	bool smoothDouble;                 // A picture at exactly twice its size is made smooth, as the converters for raw pictures do.
 	bool raster;                       // QuickDraw writes the pixels, which it does for a picture drawn through the bits of a matte.
+	bool mirrorsByWalking;             // A raw picture that is mirrored is converted by walking its source, with no map of pixels.
 	bool maskedConverter;              // The converter of a picture that is drawn through a mask or cut by the destination: its rows end one pixel short.
 	bool diffuse;                      // A copy that dithers at the size of the picture is made by the stretch of QuickDraw, which diffuses the error.
 	bool plain32Target;                // The 32 bit target is a picture of the plain 32 bit format: its converters work on a word with alpha in the low byte.
+	bool sameFormat32;                 // The picture and the 32 bit target are of the same pixel format: the converter of the transparent transfer for that pair leaves the alpha out of the comparison.
 	bool maskedDither;                 // The converter that dithers for a device of 256 colours draws through a mask: it counts the columns down from the width.
 	bool displayOrder;                 // The 32 bit source is a picture in the order of the display (blue, green, red, alpha): 4.1.2 has converters for that order.
+	bool diffuseIndexed;               // CopyBits dithers a copy to a device of 256 colours: the error goes on to the next pixel and to the one below it.
+	bool averagesIndexed;              // A stretch that CopyBits makes with the dither flag in the mode averages the colours of an indexed picture, whatever the target is.
 
-	TransferOptions() : clip(nullptr), matte(nullptr), path(kPathImageCodec), smoothDouble(false), raster(false), maskedConverter(false), diffuse(false), plain32Target(false), displayOrder(false), maskedDither(false) {}
+	TransferOptions() : clip(nullptr), matte(nullptr), path(kPathImageCodec), smoothDouble(false), raster(false), mirrorsByWalking(false), maskedConverter(false), diffuse(false), plain32Target(false), sameFormat32(false), displayOrder(false), maskedDither(false), diffuseIndexed(false), averagesIndexed(false) {}
 };
 
 /**

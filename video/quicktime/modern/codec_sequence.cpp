@@ -65,8 +65,15 @@ bool isSimpleMatrix(const Matrix &matrix) {
 // bit ones in the order of the memory to everything but the other order of 24 bits, 32 bit ones
 // that start with alpha to everything, and the other order of 24 bits to the formats of 16 and 32
 // bits and its own. The 32 bit formats that end with alpha or are in another order have none, but
-// the one of the display, which 4.1.2 and 5.02 have converters for.
-bool hasMaskedConverter(Version version, uint32 source, uint32 destination, bool indexedDestination) {
+// the one of the display, which 4.1.2 and 5.02 have converters for. None of them draws to a device
+// of 1, 2 or 4 bits.
+// indexedDepth: the depth of the device when it is indexed, 0 for the others.
+bool hasMaskedConverter(Version version, uint32 source, uint32 destination, uint indexedDepth) {
+	const bool indexedDestination = indexedDepth != 0;
+
+	if (indexedDepth != 0 && indexedDepth < 8)
+		return false;
+
 	switch (source) {
 	case kPixel8Indexed:
 		return indexedDestination;
@@ -115,11 +122,11 @@ bool drawsThroughMask(const Region *mask, const Common::Rect &surface, const Com
 // The masked drawing goes to QuickDraw when there is no converter for the format of the picture:
 // the stretch is then the one of CopyBits.
 bool stretchedByQuickDraw(Version version, const GraphicsMode &mode, const Matrix &matrix, const Region *mask, uint32 sourceFormat,
-		uint32 destinationFormat, bool indexedDestination, const Common::Rect &surface, const Common::Rect &dispatch) {
+		uint32 destinationFormat, uint indexedDepth, const Common::Rect &surface, const Common::Rect &dispatch) {
 	if ((mode.mode & ~kModeDitherCopy) != kModeSrcCopy || matrixType(matrix) < kMatrixScale)
 		return false;
 
-	return drawsThroughMask(mask, surface, dispatch) && !hasMaskedConverter(version, sourceFormat, destinationFormat, indexedDestination);
+	return drawsThroughMask(mask, surface, dispatch) && !hasMaskedConverter(version, sourceFormat, destinationFormat, indexedDepth);
 }
 
 // The converters that draw a picture of a sequence of high accuracy leave a reduction to CopyBits,
@@ -127,7 +134,7 @@ bool stretchedByQuickDraw(Version version, const GraphicsMode &mode, const Matri
 // modes and the matrices that turn or flip a picture keep the converters.
 bool leftToQuickDraw(uint32 accuracy, const GraphicsMode &mode, const Matrix &matrix, const Common::Rect &source, const Common::Rect &destination,
 		bool targetIsIndexed, uint targetDepth) {
-	if (accuracy <= 0x200 || matrixType(matrix) < kMatrixScale || matrixType(matrix) > kMatrixScaleTranslate || matrix.m[0][0] < 0 || matrix.m[1][1] < 0)
+	if (accuracy <= 0x200 || matrixType(matrix) > kMatrixScaleTranslate || matrix.m[0][0] < 0 || matrix.m[1][1] < 0)
 		return false;
 
 	const uint16 number = mode.mode & ~kModeDitherCopy;
@@ -135,7 +142,10 @@ bool leftToQuickDraw(uint32 accuracy, const GraphicsMode &mode, const Matrix &ma
 		return false;
 
 	const bool dithers = (mode.mode & ~kModeDitherCopy) == kModeSrcCopy && (mode.mode & kModeDitherCopy) != 0;
-	return (dithers && targetIsIndexed && targetDepth <= 8) || destination.width() < source.width() || destination.height() < source.height();
+	if (dithers && targetIsIndexed && targetDepth <= 8)
+		return true;
+
+	return matrixType(matrix) >= kMatrixScale && (destination.width() < source.width() || destination.height() < source.height());
 }
 
 // The decoder of 16 bit run length pictures that draws through a mask opens it at the first pixel of
@@ -932,6 +942,7 @@ void DecompressionSequence::copyDestinationToLayer() {
 		TransferOptions options;
 		options.mode.mode = kModeDitherCopy;
 		options.path = kPathCopyBits;
+		options.averagesIndexed = true;
 		options.clip = &written;
 		const TransferSource source = bytes == 1 ?
 			TransferSource(padded, _destination.depth ? _destination.depth : 8, _destination.palette, _destination.paletteSize) :
@@ -987,21 +998,23 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 	if (image.format.bytesPerPixel == 1) {
 		const byte *colors = _layer->palette();
 
-		// 3.0: the 8 bit run length and Apple Graphics codecs map their colour table to a device of
-		// four greys through the inverse table of the device, not by the luminance of its colours;
-		// the entries of the table are replaced by the colours that the inverse table gives them
+		// 3.0: the 8 bit run length and Apple Graphics codecs draw into a picture of 8 bits that has
+		// the colour table of the description, for a display of 1, 2 or 4 bits. The codec gives every
+		// entry of its table the entry that the inverse table of that table finds for it, so the
+		// entries that the inverse table leaves out are drawn with the colour of a neighbour
 		const OSType format = _description->format;
 		const bool rle8 = format == MKTAG('r', 'l', 'e', ' ') && descriptionDataDepth(_description->video.depth) == 8;
 		const bool codecOfTable = format == MKTAG('s', 'm', 'c', ' ') || rle8;
 		const bool tableByInverse = _manager.version() < kVersion4_12 && _destination.surface->format.bytesPerPixel == 1 &&
-			_destination.depth == 2 && _layerColors && codecOfTable;
+			_destination.depth != 0 && _destination.depth < 8 && _layerColors && codecOfTable;
 		if (tableByInverse) {
 			IndexedDevice device(_manager.version());
-			device.setPalette(2, _destination.palette, 4);
+			device.setPalette(8, colors, _layerColors);
 
 			for (uint i = 0; i < _layerColors && i < 256; i++) {
-				const byte entry = device.nearest(colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2]);
-				memcpy(remapped + i * 3, device.palette() + entry * 3, 3);
+				const byte *rgb = colors + i * 3;
+				const byte entry = device.isGray() ? device.quantizeEntry(rgb[0], rgb[1], rgb[2]) : device.entryOf(rgb[0], rgb[1], rgb[2]);
+				memcpy(remapped + i * 3, colors + entry * 3, 3);
 			}
 
 			colors = remapped;
@@ -1056,7 +1069,16 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 
 	const bool atTarget = buffersAtTarget();
 	const Common::Rect wanted = atTarget ? Common::Rect(image.w, image.h) : pictureRect();
-	const Common::Rect landed = atTarget ? dispatchRect() : landingRect(wanted);
+	Common::Rect landed = atTarget ? dispatchRect() : landingRect(wanted);
+
+	// A picture that is only scaled and moved lands from the row that its top rounds to, as high as the scale makes it: the bottom is the
+	// rounded sum of that row and the scaled height, not the rounded bottom of the picture, and it is not below the place of the picture
+	const Common::Rect scaledPart = wantedRect();
+	if (atTarget && isSimpleMatrix(_matrix) && !_matte && !scaledPart.isEmpty() && _matrix.m[1][1] != 0) {
+		const Fixed scale = _matrix.m[1][1] < 0 ? (Fixed)(0u - (uint32)_matrix.m[1][1]) : _matrix.m[1][1];
+		const Fixed height = fixMul((Fixed)((uint32)(scaledPart.height() + _wants.extendHeight) << 16), scale);
+		landed.bottom = MIN<int16>(landed.bottom, fixRound((Fixed)(((uint32)landed.top << 16) + (uint32)height)));
+	}
 
 	// The exact doubling, as the rectangles tell it, is smoothed by the converters unless the codec
 	// makes it itself
@@ -1100,20 +1122,36 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 	const uint32 destinationFormat = _destination.surface->format.bytesPerPixel == 3 ? (uint32)kPixel24BGR : (uint32)destinationTag();
 	const bool simple = isSimpleMatrix(_matrix);
 	const uint32 pictureFormat = formatOfPicture();
+	options.sameFormat32 = _destination.surface->format.bytesPerPixel == 4 && pictureFormat == destinationFormat;
+	const uint indexedDepth = target.isIndexed() ? target.depth : 0;
 	const bool byQuickDraw = simple && stretchedByQuickDraw(_manager.capabilities().version(), _mode, _matrix, _mask, pictureFormat, destinationFormat,
-		target.isIndexed(), surface, landed);
+		indexedDepth, surface, landed);
 
 	if (simple && drawsThroughMask(_mask, surface, landed) &&
-			hasMaskedConverter(_manager.version(), pictureFormat, destinationFormat, target.isIndexed()))
+			hasMaskedConverter(_manager.version(), pictureFormat, destinationFormat, indexedDepth)) {
 		options.maskedConverter = true;
 
-	const bool byAccuracy = !atTarget && simple && leftToQuickDraw(_accuracy, _mode, _matrix, wanted, landed, target.isIndexed(), target.depth);
+		// the converter that dithers for a device of 256 colours is the one that draws through a mask when there is one
+		if (target.isIndexed() && (options.mode.mode & ~kModeDitherCopy) == kModeSrcCopy)
+			options.maskedDither = true;
+	}
+
+	options.mirrorsByWalking = _description->format == MKTAG('r', 'a', 'w', ' ');
+
+	// 3.0 copies what a codec decoded to the port through a mask with the bit that asks for a normal accuracy added to the transfer mode, which
+	// no converter takes, so the copy is made by CopyBits
+	const bool byModeBit = !atTarget && simple && _manager.version() < kVersion4_12 && _accuracy <= 0x200 && !_matte && target.isIndexed() && target.depth == 8 &&
+		drawsThroughMask(_mask, surface, landed);
+	const bool byAccuracy = byModeBit || (!atTarget && simple && leftToQuickDraw(_accuracy, _mode, _matrix, wanted, landed, target.isIndexed(), target.depth));
 
 	if (atTarget || (simple && (matrixType(_matrix) <= kMatrixTranslate || byQuickDraw || (_mask && !surface.contains(dispatchRect()))))) {
 		const Common::Rect target2 = landed;
 
 		if (byQuickDraw || byAccuracy)
 			options.path = kPathCopyBits;
+
+		options.diffuseIndexed = options.path == kPathCopyBits && target.isIndexed() && target.depth == 8 && (options.mode.mode & kModeDitherCopy) != 0 &&
+			(options.mode.mode & ~kModeDitherCopy) == kModeSrcCopy;
 
 		// a run length picture of 16 bits that goes through a mask
 		Region moved;
@@ -1128,7 +1166,37 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 				options.clip = &moved;
 		}
 
-		transferRect(source, wanted, target, target2, options, _manager.version());
+		// A raw picture of 32 bits that is made larger or smaller on a device of 256 colours is converted at its
+		// own size, whole, with the converter that dithers (the dither counts from the first row and column of the
+		// picture, and a picture that a matte cuts goes through the converter of a mask), and the indexes that it
+		// makes are stretched, through the matte again
+		if (!atTarget && matrixType(_matrix) >= kMatrixScale && !byQuickDraw && !byAccuracy && !source.isIndexed() && target.isIndexed() &&
+				target.depth == 8 && _description->format == MKTAG('r', 'a', 'w', ' ') && descriptionDataDepth(_description->video.depth) == 32 &&
+				options.mode.isCopy()) {
+			Graphics::Surface indexes;
+			indexes.create(wanted.width(), wanted.height(), Graphics::PixelFormat::createFormatCLUT8());
+			memset(indexes.getPixels(), 0, (size_t)indexes.pitch * indexes.h);
+
+			TransferTarget middle(indexes, 8, target.palette, target.paletteSize);
+			TransferOptions first;
+			first.mode = options.mode;
+			first.matte = options.matte;
+			first.matteOffset = options.matteOffset;
+			first.raster = options.raster;
+			first.maskedDither = options.maskedDither;
+			transferRect(source, wanted, middle, Common::Rect(wanted.width(), wanted.height()), first, _manager.version());
+
+			TransferOptions second = options;
+			second.mode.mode &= ~kModeDitherCopy;
+			second.maskedDither = false;
+			second.matteOffset = Common::Point(options.matteOffset.x + wanted.left, options.matteOffset.y + wanted.top);
+			transferRect(TransferSource(indexes, 8, target.palette, target.paletteSize), Common::Rect(wanted.width(), wanted.height()), target, target2,
+				second, _manager.version());
+			indexes.free();
+		} else {
+			transferRect(source, wanted, target, target2, options, _manager.version());
+		}
+
 		if (wrapped >= 0) {
 			TransferOptions plain;
 			plain.mode = options.mode;
@@ -1144,13 +1212,25 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 			(_mode.mode & ~kModeDitherCopy) == kModeSrcCopy) || byAccuracy)
 			options.path = kPathCopyBits;
 
-		// every pixel of the destination takes the pixel that the inverse of the matrix names
+		options.diffuseIndexed = options.path == kPathCopyBits && target.isIndexed() && target.depth == 8 && (options.mode.mode & kModeDitherCopy) != 0 &&
+			(options.mode.mode & ~kModeDitherCopy) == kModeSrcCopy;
+
 		Matrix moved = _matrix;
 		matrixTranslate(moved, (Fixed)(-_destination.rect.left * 0x10000), (Fixed)(-_destination.rect.top * 0x10000));
-		transferWarp(source, wanted, moved, target, options, _manager.version());
-		Common::Rect bounds = wanted;
-		transformRect(moved, bounds);
-		outcome.changed = bounds;
+
+		if (simple && matrixType(_matrix) >= kMatrixScale && _description->format == MKTAG('r', 'l', 'e', ' ') && options.smoothDouble &&
+				!landed.isEmpty()) {
+			// the codec of run length pictures scales by itself only when it doubles the picture: any other scale is made from the
+			// picture that it decodes at its size, by a copy between the two rectangles, whose sizes are whole numbers of pixels
+			transferRect(source, wanted, target, landed, options, _manager.version());
+			outcome.changed = landed;
+		} else {
+			// every pixel of the destination takes the pixel that the inverse of the matrix names
+			transferWarp(source, wanted, moved, target, options, _manager.version());
+			Common::Rect bounds = wanted;
+			transformRect(moved, bounds);
+			outcome.changed = bounds;
+		}
 	}
 
 	outcome.drew = true;

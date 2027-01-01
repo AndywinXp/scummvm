@@ -357,6 +357,57 @@ public:
 		TS_ASSERT_EQUALS(pixelAt(codecs.env, 3, 1), 0xFF323C46u);
 	}
 
+	void test_a_run_of_the_animation_codec_is_scaled_from_the_whole_pixel_sizes_of_the_rectangles() {
+		using namespace QuickTimeModernIcmCodecsTest;
+		static const Version versions[] = {kVersion3_0, kVersion4_12, kVersion5_02};
+		for (uint v = 0; v < 3; v++) {
+			IcmEnv env(versions[v], 32, 64, 64);
+			registerModernCodecs(env.components, env.version, env.capabilities);
+
+			// a picture of 24 by 24 pixels of 24 bits, the red of a row is the number of the row
+			Common::Array<byte> sample;
+			sample.push_back(0);
+			sample.push_back(0);
+			sample.push_back(0);
+			sample.push_back(150);
+			sample.push_back(0);
+			sample.push_back(0);
+			for (int row = 0; row < 24; row++) {
+				sample.push_back(1);
+				sample.push_back(0xE8);
+				sample.push_back((byte)(row + 1));
+				sample.push_back(10);
+				sample.push_back(20);
+				sample.push_back(0xFF);
+			}
+
+			SampleDescription description = fakeDescription(24, 24, 24, kRle);
+			ComponentResult error = kNoErr;
+			Common::ScopedPtr<DecompressionSequence> sequence(env.icm.beginSequence(description, env.destination(), env.compositor, error));
+			TS_ASSERT(sequence.get() != nullptr);
+			if (!sequence)
+				continue;
+
+			// the picture is made 1.6105 times as large (the scale of five steps of 1.1) and lands in 39 by 39 pixels: the copy
+			// from the picture to the destination goes by the two sizes, 39 over 24 rows of the picture for a step of
+			// 40330 of 65536, and not by the scale, which steps by 40691
+			QuickTime::Matrix matrix;
+			QuickTime::matrixIdentity(matrix);
+			matrix.m[0][0] = 105548;
+			matrix.m[1][1] = 105548;
+			matrix.m[2][0] = 4 << 16;
+			matrix.m[2][1] = 4 << 16;
+			sequence->setMatrix(matrix);
+
+			FrameOutcome outcome;
+			TS_ASSERT_EQUALS(sequence->decompressFrame(sample.data(), sample.size(), 0, outcome), kNoErr);
+
+			static const int expected[39] = {0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 6, 6, 7, 8, 8, 9, 9, 10, 11, 11, 12, 12, 13, 14, 14, 15, 16, 16, 17, 17, 18, 19, 19, 20, 20, 21, 22, 22, 23};
+			for (int row = 0; row < 39; row++)
+				TS_ASSERT_EQUALS((pixelAt(env, 10, 4 + row) >> 16) & 0xFF, (uint32)(expected[row] + 1));
+		}
+	}
+
 	void test_a_raw_picture_reaches_a_destination_of_16_bits_through_the_picture_of_the_codec() {
 		using namespace QuickTimeModernIcmCodecsTest;
 		CodecEnv codecs(kVersion4_12, 15, 4, 2);

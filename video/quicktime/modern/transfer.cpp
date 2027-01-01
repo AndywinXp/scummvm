@@ -255,7 +255,7 @@ public:
 	DirectPainter(const Graphics::PixelFormat &format, const GraphicsMode &mode, const SourcePlane &source, int width, Version version,
 			bool resampled = false, bool raster = false) : _format(format),
 			_bytes(format.bytesPerPixel), _family(transferFamily(mode)), _mode(mode.mode & ~kModeDitherCopy), _source(source),
-			_version(version), _reverse(true), _raster(raster), _displayOrder(false), _plain32(false), _tabled(false), _constantAlpha(0) {
+			_version(version), _reverse(true), _raster(raster), _displayOrder(false), _plain32(false), _sameFormat32(false), _tabled(false), _constantAlpha(0) {
 		_bits[0] = 8 - format.rLoss;
 		_bits[1] = 8 - format.gLoss;
 		_bits[2] = 8 - format.bLoss;
@@ -351,6 +351,10 @@ public:
 	// pixel as a word with alpha in the low byte and leave that byte zero.
 	void setPlain32(bool plain32) { _plain32 = plain32; }
 
+	// The picture and the 32 bit target are of the same pixel format: the converter of the transparent transfer for that pair compares the colour
+	// alone, as it does for two pictures of the plain 32 bit format.
+	void setSameFormat32(bool sameFormat32) { _sameFormat32 = sameFormat32; }
+
 	// Whether the error of the quantisation goes on from a pixel to the next ones.
 	bool diffuses() const { return _diffuse; }
 
@@ -431,6 +435,7 @@ private:
 	bool _raster;
 	bool _displayOrder;
 	bool _plain32;
+	bool _sameFormat32;
 	Common::Array<int> _errorRight;
 	Common::Array<int> _errorDown;
 	uint32 _weight[3];
@@ -570,8 +575,8 @@ private:
 
 			// The key is compared with the whole word of the source, whose alpha byte is part of
 			// it: a pixel with an alpha is never the key. The converter of two pictures of the plain
-			// 32 bit format compares the colour alone.
-			if (_source.hasAlphaChannel() && c.alpha != 0 && _bits[0] == 8 && !_plain32)
+			// 32 bit format, or of any other pair of the same 32 bit format, compares the colour alone.
+			if (_source.hasAlphaChannel() && c.alpha != 0 && _bits[0] == 8 && !_plain32 && !_sameFormat32)
 				same = false;
 
 			// QuickDraw writes back the pixel that it does not draw
@@ -1136,7 +1141,7 @@ class StretchSampler : public Sampler {
 public:
 	StretchSampler(const Matrix &matrix, const Common::Rect &source, const Common::Rect &destination, const Fixed *quad, bool imageCodec = false,
 			bool repeatsLastColumn = false, bool resamples = false, bool masked = false) : _source(source), _destination(destination),
-			_countsFetches(imageCodec), _repeatsLastColumn(repeatsLastColumn), _masked(masked), _resamples(resamples) {
+			_countsFetches(imageCodec), _repeatsLastColumn(repeatsLastColumn), _masked(masked), _resamples(resamples), _rowsDown(true) {
 		Matrix inverse;
 		matrixInverse(matrix, inverse);
 		Fixed points[6] = {quad[0], quad[1], quad[0] + 0x10000, quad[1], quad[0], quad[1] + 0x10000};
@@ -1186,7 +1191,11 @@ public:
 
 	bool resamples() const override { return _resamples; }
 
-	bool countsRowsDown() const override { return true; }
+	bool countsRowsDown() const override { return _rowsDown; }
+
+	// The picture was made larger by the codec that decoded it and is then converted at its new size
+	// by the converter that does not scale, which counts the rows and the columns from the first one
+	void convertsWhole() { _rowsDown = false; }
 
 	bool separable() const override { return true; }
 
@@ -1198,6 +1207,7 @@ private:
 	bool _repeatsLastColumn;
 	bool _masked;
 	bool _resamples;
+	bool _rowsDown;
 };
 
 class TransformedSampler : public Sampler {
@@ -1495,8 +1505,8 @@ class FlipSampler : public Sampler {
 public:
 	// flat: the converter of the pictures of 24 bits walks the pattern of the dither pixel by
 	// pixel, whatever the row, once it is past the first pixel
-	FlipSampler(const Matrix &matrix, const Common::Rect &source, const Common::Rect &destination, const Fixed *quad, bool flat = false) : _source(source),
-			_destination(destination), _flat(flat) {
+	FlipSampler(const Matrix &matrix, const Common::Rect &source, const Common::Rect &destination, const Fixed *quad, bool flat = false,
+			bool walksMirror = false) : _source(source), _destination(destination), _flat(flat), _walksMirror(walksMirror) {
 		Matrix inverse;
 		matrixInverse(matrix, inverse);
 		Fixed minX = quad[0], minY = quad[1];
@@ -1546,8 +1556,8 @@ public:
 
 	bool dithersDown() const override { return true; }
 
-	// only a picture that is mirrored from left to right goes through a map
-	bool mapsPixels() const override { return _columnBack; }
+	// only a picture that is mirrored from left to right goes through a map, unless it is a raw one
+	bool mapsPixels() const override { return _columnBack && !_walksMirror; }
 
 	// the pattern of the dither is walked by the pixels that are fetched from the source: every
 	// pixel when the steps are a pixel or more
@@ -1567,6 +1577,7 @@ private:
 	Common::Rect _source;
 	Common::Rect _destination;
 	bool _flat;
+	bool _walksMirror;
 	bool _columnBack, _rowBack;
 	Fixed _stepX, _stepY;
 	int _fractionX, _fractionY;
@@ -2062,11 +2073,12 @@ private:
 // entries of a cell of 2 by 2 pixels (or four samples for the pictures that have 8 bits per
 // channel), and the position of the pixel in its row and column says which of them.
 byte ditheredEntry(const IndexedDevice &device, const SourcePlane &plane, bool countsRowsDown, bool dithersDown, bool mapsPixels, const Color &c, int column, int row, int width, int height,
-		int wholeGroups, bool alphaMixed, bool maskedConverter) {
+		int wholeGroups, bool alphaMixed, bool maskedConverter, bool throughBuffer) {
 	const byte r = (byte)c.red, g = (byte)c.green, b = (byte)c.blue;
 
-	// a picture whose alpha channel was mixed with the colours of the device is dithered as one that has none
-	if ((plane.hasAlphaChannel() && !alphaMixed) || plane.isDirect16()) {
+	// a picture whose alpha channel was mixed with the colours of the device is dithered as one that has none; the blend that goes through a buffer of
+	// 32 bits comes back to the device by the converter of the colours of 32 bits
+	if ((plane.hasAlphaChannel() && !alphaMixed) || plane.isDirect16() || throughBuffer) {
 		// a 32 bit source and a 16 bit one take two of the four entries of a cell: the row says
 		// which pair, the column which of the two
 		uint32 entry = device.ditherLookup()[IndexedDevice::cell(r, g, b)];
@@ -2185,12 +2197,19 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 	// a Boolean transfer with the dither flag takes the entries of the dither lookup of the device,
 	// whatever its depth, and combines them with what is there
 	const bool ditherBoolean = family == kFamilyBoolean && (mode.mode & kModeDitherCopy) != 0 && !plane.isIndexed();
+	// QuickDraw blends a picture of indexed colours with the straight alpha blend in a buffer of 32 bits, and the 3.0 and 4.1.2 release send what it
+	// makes to a device of 256 colours through the converter that dithers a copy
+	const bool blendedThroughBuffer = number == kModeStraightAlphaBlend && plane.isIndexed() && !plane.hasAlphaChannel() && !lowDepth && version < kVersion5_02;
+	// CopyBits takes the entry of a colour of a copy without the dither flag from the inverse table of the device, the converters from the first entry of its cell
+	const bool byQuickDraw = options.path == kPathCopyBits && copy;
 	bool dither = ditherTransparent || (copy && (mode.mode & kModeDitherCopy) != 0 && (lowDepth || plane.isWideDirect() || plane.isDirect16())) ||
-		(family == kFamilyAlpha && plane.hasAlphaChannel());
+		(family == kFamilyAlpha && plane.hasAlphaChannel()) || blendedThroughBuffer;
 	uint pixelMask = (1u << target.depth) - 1;
 	int width = area.width();
 	int wholeGroups = width & ~3;
-	LowDepthDitherer ditherer(device, width, ditherBoolean);
+	// A copy that CopyBits dithers into a device of 256 colours diffuses the error as it does for the devices of fewer colours
+	const bool diffused8 = options.diffuseIndexed && !lowDepth && copy && dither;
+	LowDepthDitherer ditherer(device, width, ditherBoolean || diffused8);
 	const IndexedDevice &device8 = cachedDevice(version, 8, defaultIndexedPalette(8), 256);
 	IndexedArithmetic arithmetic(device, options, plane, width, version);
 
@@ -2243,7 +2262,7 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 
 	// A copy to a device of 8 bits takes the entry of a colour, dithered or not, with nothing that
 	// depends on the pixels before it
-	if (separable && family == kFamilyCopy && !lowDepth) {
+	if (separable && family == kFamilyCopy && !lowDepth && !diffused8) {
 		for (int y = area.top; y < area.bottom; y++) {
 			int left, right;
 
@@ -2286,9 +2305,9 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 
 					if (dither)
 						index = ditheredEntry(device, plane, countsRows, dithersDown, mapsPixels, c, x - converterArea.left, y - converterArea.top, converterArea.width(), converterArea.height(), wholeGroups, false,
-							options.maskedDither);
+							options.maskedDither, false);
 					else
-						index = paletteSource ? device.quantizeEntry(r, g, b) : device.plain(r, g, b);
+						index = paletteSource ? device.quantizeEntry(r, g, b) : (byQuickDraw ? device.quantize(r, g, b) : device.plain(r, g, b));
 
 					*(byte *)out.getBasePtr(x, y) = index;
 				}
@@ -2299,7 +2318,7 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 	}
 
 	for (int y = area.top; y < area.bottom; y++) {
-		bool reverse = (lowDepth && dither) || ditherBoolean ? ditherer.beginRow() : false;
+		bool reverse = (lowDepth && dither) || ditherBoolean || diffused8 ? ditherer.beginRow() : false;
 		int left, right;
 
 		if (!sampler.span(y, left, right))
@@ -2334,7 +2353,7 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 			int row = y - area.top;
 
 			if (separable ? !allowed[(uint)column] : ((options.clip && !options.clip->contains(x, y)) || !sampler.covers(x, y) || !mask.visible(x, y))) {
-				if ((lowDepth && dither) || ditherBoolean)
+				if ((lowDepth && dither) || ditherBoolean || diffused8)
 					ditherer.skip(column);
 
 				continue;
@@ -2440,6 +2459,8 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 				} else if (index == key) {
 					index = *pixel;
 				}
+			} else if (diffused8) {
+				index = ditherer.pixel(column, c);
 			} else if (lowDepth) {
 				if (dither)
 					index = ditherer.pixel(column, c);
@@ -2452,11 +2473,11 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 				else
 					index = device.quantize(r, g, b);
 			} else if (!dither) {
-				index = paletteSource ? device.quantizeEntry(r, g, b) : device.plain(r, g, b);
+				index = paletteSource ? device.quantizeEntry(r, g, b) : (byQuickDraw ? device.quantize(r, g, b) : device.plain(r, g, b));
 			} else {
 				index = ditheredEntry(device, plane, countsRows, dithersDown, mapsPixels, c, x - converterArea.left, y - converterArea.top, converterArea.width(),
 					converterArea.height(), wholeGroups,
-					family == kFamilyAlpha && number != kModeStraightAlphaBlend, options.maskedDither);
+					family == kFamilyAlpha && number != kModeStraightAlphaBlend, options.maskedDither, blendedThroughBuffer);
 			}
 
 			*pixel = index;
@@ -2675,6 +2696,11 @@ void drawSampled(const TransferSource &source, const TransferTarget &target, con
 			converterArea.clip(Common::Rect(out.w, out.h));
 		}
 
+		// The converter that draws through a mask is given the whole rectangle of the picture, and the dither counts from its first row and column
+		// whatever the destination or the clip leave out
+		if (options.maskedConverter && options.maskedDither)
+			converterArea = destination;
+
 		drawIndexed(plane, target, area, converterArea, sampler, options, version, indexedMask);
 		return;
 	}
@@ -2688,6 +2714,7 @@ void drawSampled(const TransferSource &source, const TransferTarget &target, con
 	DirectPainter painter(out.format, painted, plane, area.width(), version, sampler.resamples() || options.diffuse, raster);
 	painter.setDisplayOrder(options.displayOrder);
 	painter.setPlain32(options.plain32Target);
+	painter.setSameFormat32(options.sameFormat32);
 	MatteMask mask(options.matte, options.matteOffset, destination, sampler);
 
 	// A stretch that QuickDraw makes to a device of 16 bits is written by words
@@ -2800,9 +2827,11 @@ bool canDouble(const Matrix &matrix, const TransferSource &source, const Transfe
 
 	// a target of 16 bits is smoothed as 3.0 does it; the later releases mix four pixels only of a
 	// source that has 16 bits, whose converters are the simple ones
+	// a picture of 32 bits that goes to a display of 24 bits is made smooth by the converter to 32 bits, which the conversion to the 24 bits follows
 	const uint targetBytes = target.surface->format.bytesPerPixel;
 	const bool sixteenBitSource = !source.isIndexed() && source.surface->format.bytesPerPixel == 2;
-	if (targetBytes != 4 && (targetBytes != 2 || (mixesFour && !sixteenBitSource)))
+	const bool wordSource = !source.isIndexed() && source.surface->format.bytesPerPixel == 4;
+	if (targetBytes != 4 && !(targetBytes == 3 && wordSource) && (targetBytes != 2 || (mixesFour && !sixteenBitSource)))
 		return false;
 
 	if (options.matte || (options.clip && !options.clip->isRect()) || !options.mode.isCopy())
@@ -3004,15 +3033,26 @@ void transferWarp(const TransferSource &source, const Common::Rect &sourceRect, 
 			// a picture of 24 bits at twice its size has no converter, and is copied as the copy of
 			// a picture does it
 			drawSampled(source, target, destination, StretchSampler(matrix, sourceRect, destination, quad, false, false, true), options, version);
+		} else if (stretched && !options.smoothDouble && matrix.m[0][0] == 0x20000 && matrix.m[1][1] == 0x20000 && target.isIndexed() && !source.isIndexed() &&
+				source.surface->format.bytesPerPixel == 4) {
+			// a codec that makes a picture twice as large by repeating its pixels hands the converter the picture of the new size
+			StretchSampler sampler(matrix, sourceRect, destination, quad, false, false, false, options.maskedConverter);
+			sampler.convertsWhole();
+			drawSampled(source, target, destination, sampler, options, version);
 		} else if (stretched) {
 			// a picture of 16 bits that is scaled to 16 bits is converted two pixels at a time
 			const bool pairs = type >= kMatrixScale && !source.isIndexed() && source.surface->format.bytesPerPixel == 2 && !target.isIndexed() &&
 				target.surface->format.bytesPerPixel == 2;
-			drawSampled(source, target, destination, StretchSampler(matrix, sourceRect, destination, quad, true, pairs, false, options.maskedConverter),
-				options, version);
+			StretchSampler sampler(matrix, sourceRect, destination, quad, true, pairs, false, options.maskedConverter);
+
+			// a picture that only moves has the converter that copies it, which counts the rows and the columns from the first one
+			if (type <= kMatrixTranslate)
+				sampler.convertsWhole();
+
+			drawSampled(source, target, destination, sampler, options, version);
 		} else if (type <= kMatrixScaleTranslate) {
 			const bool flat = !source.isIndexed() && source.surface->format.bytesPerPixel == 3;
-			drawSampled(source, target, destination, FlipSampler(matrix, sourceRect, destination, quad, flat), options, version);
+			drawSampled(source, target, destination, FlipSampler(matrix, sourceRect, destination, quad, flat, options.mirrorsByWalking), options, version);
 		} else {
 			drawSampled(source, target, destination, TransformedSampler(matrix, sourceRect, destination, quad), options, version);
 		}
@@ -3022,9 +3062,10 @@ void transferWarp(const TransferSource &source, const Common::Rect &sourceRect, 
 
 	if (stretched && type != kMatrixIdentity && type != kMatrixTranslate) {
 		// The codec that hands the picture to CopyBits drops the dither of an indexed picture that goes
-		// to a device that is not shallower
+		// to a device that is not shallower; a stretch that CopyBits is asked for keeps it
 		const uint targetDepth = target.isIndexed() ? target.depth : target.surface->format.bytesPerPixel * 8;
-		const bool dithers = (options.mode.mode & kModeDitherCopy) && !(source.isIndexed() && targetDepth >= source.depth);
+		const bool dithers = (options.mode.mode & kModeDitherCopy) &&
+			(options.averagesIndexed || !(source.isIndexed() && targetDepth >= source.depth));
 		drawSampled(source, target, destination, QuickDrawStretchSampler(sourceRect, destination, drawnArea(target, destination, options),
 			source.isIndexed() && !dithers), options, version);
 	} else if (stretched) {

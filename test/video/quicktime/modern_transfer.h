@@ -200,6 +200,35 @@ public:
 		to.free();
 	}
 
+	// A picture with an alpha byte drawn with the transparent mode into a target of the same 32 bit format:
+	// the converter of that pair looks at the colour alone, so an opaque pixel of the key colour is not
+	// drawn; with a target of another format the alpha byte is part of the compared word and the pixel
+	// is drawn
+	static uint32 drawKeyedOpaque(bool sameFormat) {
+		Graphics::Surface from, to;
+		from.create(1, 1, format32());
+		to.create(1, 1, format32());
+		*(uint32 *)from.getBasePtr(0, 0) = 0xFFFFFFFFu;
+		*(uint32 *)to.getBasePtr(0, 0) = 0xFF102030u;
+
+		QuickTimeModern::TransferOptions options;
+		options.mode.mode = QuickTimeModern::kModeTransparent;
+		options.mode.opColor[0] = options.mode.opColor[1] = options.mode.opColor[2] = 0xFFFF;
+		options.sameFormat32 = sameFormat;
+		QuickTimeModern::transferRect(QuickTimeModern::TransferSource(from), Common::Rect(1, 1), QuickTimeModern::TransferTarget(to), Common::Rect(1, 1),
+			options, QuickTime::kVersion4_12);
+
+		const uint32 result = *(uint32 *)to.getBasePtr(0, 0) & 0xFFFFFF;
+		from.free();
+		to.free();
+		return result;
+	}
+
+	void test_a_transparent_copy_between_pictures_of_one_32_bit_format_ignores_the_alpha() {
+		TS_ASSERT_EQUALS(drawKeyedOpaque(true), 0x102030u);
+		TS_ASSERT_EQUALS(drawKeyedOpaque(false), 0xFFFFFFu);
+	}
+
 	// The red channel of a picture of 32 bit pixels drawn by CopyBits into a picture of the same
 	// format, the pixels of the target as 0xAARRGGBB words
 	static void stretch(const uint32 *source, int width, int height, uint32 *target, int targetWidth, int targetHeight, const Common::Rect &targetRect) {
