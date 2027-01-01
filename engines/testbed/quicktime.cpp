@@ -39,6 +39,7 @@
 #include "gui/widget.h"
 #include "gui/widgets/list.h"
 
+#include "video/quicktime/api.h"
 #include "video/quicktime/common/pixel/converter.h"
 #include "video/quicktime/decoder.h"
 #include "video/quicktime/legacy/data_reference.h"
@@ -341,10 +342,28 @@ bool hasPixels(const Graphics::Surface *surface) {
 	return surface && surface->w > 0 && surface->h > 0 && surface->getPixels() != nullptr;
 }
 
+// The box of a movie
+Common::Rect movieBox(QuickTime::Runtime &runtime, QuickTime::Movie *movie) {
+	Common::Rect box;
+	runtime.api().getMovieBox(movie, &box);
+	return box;
+}
+
 // A movie without a picture plays when it has a track that makes sound or music
-bool playsSound(QuickTime::Movie *movie) {
-	for (uint i = 0; i < movie->trackCount(); i++) {
-		const QuickTime::OSType type = movie->track(i)->mediaType();
+bool playsSound(QuickTime::Runtime &runtime, QuickTime::Movie *movie) {
+	QuickTime::Api &api = runtime.api();
+
+	// QuickTime 1.1 has no track calls: its movie gives its own tracks
+	const bool byApi = runtime.version() >= QuickTime::kVersion2_01;
+	const uint count = byApi ? api.getMovieTrackCount(movie) : movie->trackCount();
+
+	for (uint i = 0; i < count; i++) {
+		const QuickTime::Media *media = byApi ? api.getTrackMedia(api.getMovieIndTrack(movie, i + 1)) : movie->track(i);
+
+		if (!media)
+			continue;
+
+		const QuickTime::OSType type = media->mediaType();
 
 		if (type == MKTAG('s', 'o', 'u', 'n') || type == MKTAG('m', 'u', 's', 'i'))
 			return true;
@@ -835,13 +854,21 @@ struct Playing {
 	Common::ScopedPtr<QuickTime::Runtime> runtime;
 	Common::ScopedPtr<QuickTime::Decoder> decoder; // after the runtime, so that it goes first
 	QuickTime::Movie *movie; // the movie of a test that plays it directly; a decoder holds its own
+	QuickTime::ComponentInstance *controller; // made by the SDK call for a movie that is not QuickTime VR
+	QuickTimeVr::Player *vr; // the player of a movie of QuickTime VR, once it was asked for
+	bool vrKnown;
+	bool controllerTried;
 	QuickTime::DisplayModel model;
 
-	Playing() : movie(nullptr) {}
+	Playing() : movie(nullptr), controller(nullptr), vr(nullptr), vrKnown(false), controllerTried(false) {}
 
 	~Playing() {
-		if (movie)
+		if (movie) {
+			if (controller)
+				runtime->api().disposeMovieController(controller);
+
 			runtime->closeMovie(movie);
+		}
 	}
 };
 
@@ -917,11 +944,11 @@ public:
 		if (next->decoder) {
 			box = Common::Rect(0, 0, next->decoder->getWidth(), next->decoder->getHeight());
 		} else {
-			box = next->movie->box();
+			box = movieBox(*next->runtime, next->movie);
 
 			if (_scaleNumerator != _scaleDenominator && !box.isEmpty()) {
 				box = Common::Rect(0, 0, box.width() * _scaleNumerator / _scaleDenominator, box.height() * _scaleNumerator / _scaleDenominator);
-				next->movie->setBox(box);
+				next->runtime->api().setMovieBox(next->movie, &box);
 			}
 		}
 
@@ -966,9 +993,87 @@ public:
 	const Common::String &problem() const { return _problem; }
 
 	QuickTime::Runtime *runtime() { return _playing->runtime.get(); }
+	QuickTime::Api &api() { return _playing->runtime->api(); }
 	QuickTime::Movie *movie() { return _playing->movie; }
 	QuickTime::Decoder *decoder() { return _playing->decoder.get(); }
 	Presenter &presenter() { return _presenter; }
+
+	// The player of QuickTime VR of the movie, or 0. It is asked for through the SDK calls; a movie
+	// that they find no track for (the releases before 3.0, the first panorama format) gives it itself
+	QuickTimeVr::Player *vr() {
+		if (!_playing || !_playing->movie)
+			return nullptr;
+
+		if (!_playing->vrKnown) {
+			QuickTime::Movie *playing = _playing->movie;
+			QuickTimeVr::Player *player = nullptr;
+			_playing->vrKnown = true;
+
+			if (api().qtvrGetQTVRInstance(&player, api().qtvrGetQTVRTrack(playing, 1), playing) != QuickTime::kNoErr)
+				player = playing->vr();
+
+			_playing->vr = player;
+		}
+
+		return _playing->vr;
+	}
+
+	// The movie shows or hides the bar of its controller. The controller of the SDK is the one of the
+	// movie, except for a movie of QuickTime VR, whose controller is its own: that one is reached
+	// through the movie
+	void setControllerShown(bool shown) {
+		Playing &playing = *_playing;
+
+		if (!playing.controller && !playing.controllerTried && !vr()) {
+			playing.controllerTried = true;
+			playing.controller = api().newMovieController(playing.movie, movieBox(*playing.runtime, playing.movie),
+			                                              shown ? 0 : QuickTime::Api::kMcNotVisible);
+
+			if (playing.controller)
+				return;
+		}
+
+		if (playing.controller)
+			api().mcSetVisible(playing.controller, shown);
+		else
+			playing.movie->setControllerVisible(shown);
+	}
+
+	bool controllerShown() {
+		if (_playing->controller)
+			return api().mcGetVisible(_playing->controller) == 1;
+
+		return _playing->movie->controllerVisible();
+	}
+
+	// The controller of the SDK of a movie that has one, for the releases from 3.0: they hand the
+	// events of the host to the movie as the calls of the controller do. The earlier releases have a
+	// message of the window system in place of the event, and the movie gets the event itself
+	bool handleEvent(const Common::Event &event) {
+		if (_playing->controller && !QuickTime::isLegacy(_playing->runtime->version()))
+			return api().mcIsPlayerEvent(_playing->controller, event) == 1;
+
+		return _playing->movie->handleEvent(event);
+	}
+
+	// The loop of the movie is a logic of its controller, which the actions of the controller set in
+	// the releases from 3.0 (the flags of the time base are not used for it)
+	void setLoop(QuickTime::LoopMode mode) {
+		if (_playing->controller && !QuickTime::isLegacy(_playing->runtime->version())) {
+			api().mcDoAction(_playing->controller, QuickTime::Api::kMcActionSetLoopIsPalindrome, (void *)(intptr)(mode == QuickTime::kLoopPalindrome));
+			api().mcDoAction(_playing->controller, QuickTime::Api::kMcActionSetLooping, (void *)(intptr)(mode != QuickTime::kLoopNone));
+		} else {
+			_playing->movie->setLoop(mode);
+		}
+	}
+
+	// The settings that a movie carries for its controller, in the releases from 3.0 (see applyMovieSettings)
+	void setPlaySettings(bool selectionOnly, bool everyFrame) {
+		if (_playing->controller && !QuickTime::isLegacy(_playing->runtime->version())) {
+			api().mcDoAction(_playing->controller, QuickTime::Api::kMcActionSetPlaySelection, (void *)(intptr)selectionOnly);
+			api().mcDoAction(_playing->controller, QuickTime::Api::kMcActionSetPlayEveryFrame, (void *)(intptr)everyFrame);
+		}
+	}
 
 	// The number of the small button that an event presses, or -1
 	int actionClicked(const Common::Event &event) {
@@ -1169,7 +1274,7 @@ private:
 			if (next.movie && hasBar())
 				next.movie->setPopupInSurface(false);
 
-			if (next.movie && (!next.movie->box().isEmpty() || playsSound(next.movie)))
+			if (next.movie && (!movieBox(*next.runtime, next.movie).isEmpty() || playsSound(*next.runtime, next.movie)))
 				return kOpened;
 		}
 
@@ -1185,9 +1290,9 @@ private:
 		if (_playing->decoder) {
 			_playing->decoder->pauseVideo(true);
 			_held = true;
-		} else if (_playing->movie->rate() != 0 && !_playing->movie->isDone()) {
-			_heldRate = _playing->movie->rate();
-			_playing->movie->stop();
+		} else if (api().getMovieRate(_playing->movie) != 0 && !api().isMovieDone(_playing->movie)) {
+			_heldRate = api().getMovieRate(_playing->movie);
+			api().stopMovie(_playing->movie);
 			_held = true;
 		}
 	}
@@ -1201,7 +1306,7 @@ private:
 		if (_playing->decoder)
 			_playing->decoder->pauseVideo(false);
 		else
-			_playing->movie->setRate(_heldRate);
+			api().setMovieRate(_playing->movie, _heldRate);
 	}
 
 	// The bar of the controller or of QuickTime VR is there when the test plays the movie itself
@@ -1293,25 +1398,25 @@ PlayResult playWithRuntime(Session &session, uint32 maxMillis) {
 
 		if (generation != session.generation()) {
 			generation = session.generation();
-			session.movie()->start();
+			session.api().startMovie(session.movie());
 			begin = g_system->getMillis();
 			shown = 0;
 		}
 
 		QuickTime::Movie *movie = session.movie();
-		const bool done = movie->isDone();
+		const bool done = session.api().isMovieDone(movie);
 
 		if (done && maxMillis)
 			break;
 
-		session.runtime()->task();
+		session.api().moviesTask(nullptr, 0);
 
 		if (movie->needsRender() || session.audioOnly()) {
 			if (session.renderMovie())
 				shown++;
 
-			session.status(Common::String::format("%sTime %d of %d", session.audioOnly() ? "Audio only movie, " : "", (int)movie->getCurrentTime(),
-			                                      (int)movie->duration()));
+			session.status(Common::String::format("%sTime %d of %d", session.audioOnly() ? "Audio only movie, " : "", (int)session.api().getMovieTime(movie, nullptr),
+			                                      (int)session.api().getMovieDuration(movie)));
 		}
 
 		if (done)
@@ -1398,15 +1503,31 @@ const char *loopName(QuickTime::LoopMode mode) {
 	}
 }
 
-void seekToKeyFrame(QuickTime::Movie *movie, bool forward) {
+// The next time that the movie has a picture to show: from QuickTime 3 the SDK call looks for the
+// tracks with pictures; the earlier releases have no such call, and their movie does the search
+QuickTime::TimeValue nextPictureTime(Session &session, uint32 flags, QuickTime::TimeValue from, QuickTime::Fixed rate, QuickTime::TimeValue *length) {
+	QuickTime::Movie *movie = session.movie();
+
+	if (QuickTime::isLegacy(session.runtime()->version()))
+		return movie->nextInterestingTime(flags, from, rate, length);
+
+	const QuickTime::OSType pictures = MKTAG('e', 'y', 'e', 's');
+	QuickTime::TimeValue time = -1;
+	session.api().getMovieNextInterestingTime(movie, (int16)flags, 1, &pictures, from, rate, &time, length);
+	return time;
+}
+
+void seekToKeyFrame(Session &session, bool forward) {
+	QuickTime::Movie *movie = session.movie();
+	QuickTime::Api &api = session.api();
 	QuickTime::TimeValue length = 0;
 	QuickTime::Fixed rate = forward ? kRateNormal : -kRateNormal;
-	QuickTime::TimeValue time = movie->nextInterestingTime(QuickTime::kNextTimeSyncSample, movie->getCurrentTime(), rate, &length);
+	QuickTime::TimeValue time = nextPictureTime(session, QuickTime::kNextTimeSyncSample, api.getMovieTime(movie, nullptr), rate, &length);
 
 	if (time < 0)
-		Testsuite::logDetailedPrintf("No key frame %s the time %d\n", forward ? "after" : "before", (int)movie->getCurrentTime());
+		Testsuite::logDetailedPrintf("No key frame %s the time %d\n", forward ? "after" : "before", (int)api.getMovieTime(movie, nullptr));
 	else
-		movie->setCurrentTime(time);
+		api.setMovieTimeValue(movie, time);
 }
 
 struct ClockCase {
@@ -1486,8 +1607,9 @@ int runClockCase(const ClockCase &test, const Common::FSNode &file, const MidiDe
 	if (!movie)
 		return -1;
 
-	QuickTime::TimeScale scale = movie->timeScale();
-	QuickTime::TimeValue duration = movie->duration();
+	QuickTime::Api &api = runtime->api();
+	QuickTime::TimeScale scale = api.getMovieTimeScale(movie);
+	QuickTime::TimeValue duration = api.getMovieDuration(movie);
 	QuickTime::TimeValue tenth = scale / 10;
 
 	if (duration < 20 * tenth) {
@@ -1502,22 +1624,23 @@ int runClockCase(const ClockCase &test, const Common::FSNode &file, const MidiDe
 	if (!test.nearEnd)
 		start = test.rate > 0 ? low : high;
 
+	// The movie has no controller here and the loop is the movie's own, not the flags of its time base
 	movie->setLoop(test.loop);
 	if (test.segment)
-		movie->setActiveSegment(low, high - low);
-	movie->setCurrentTime(start);
-	movie->setActive(true);
-	movie->setRate(test.rate);
-	runtime->taskMovie(movie); // the first call after the start has its own rules
+		api.setMovieActiveSegment(movie, low, high - low);
+	api.setMovieTimeValue(movie, start);
+	api.setMovieActive(movie, true);
+	api.setMovieRate(movie, test.rate);
+	api.moviesTask(movie, 0); // the first call after the start has its own rules
 
 	int wrong = 0;
 	for (uint step = 1; step <= kClockSteps; step++) {
 		clock.advance(kClockStepMillis);
-		runtime->task();
+		api.moviesTask(nullptr, 0);
 
 		int64 elapsedUnits = (int64)step * kClockStepMillis * scale / 1000;
 		QuickTime::TimeValue expected = expectedTime(test, low, high, start, elapsedUnits, (int64)kClockStepMillis * scale / 1000);
-		QuickTime::TimeValue found = movie->getCurrentTime();
+		QuickTime::TimeValue found = api.getMovieTime(movie, nullptr);
 		bool same = ABS(found - expected) <= 2;
 
 		Testsuite::logDetailedPrintf("%s, %d ms: time %d, expected %d%s\n", test.name, (int)(step * kClockStepMillis), (int)found, (int)expected,
@@ -1635,6 +1758,22 @@ QuickTime::ComponentDescription describeTestComponent(QuickTime::OSType subType,
 	return QuickTime::ComponentDescription(MKTAG('d', 'c', 'm', 'p'), subType, manufacturer, flags);
 }
 
+// Registers a component of the test under a description
+QuickTime::ComponentID registerTestComponent(QuickTime::Api &api, const QuickTime::ComponentDescription &description, const QuickTime::ComponentInfo &info,
+                                             TestComponent *component) {
+	return api.registerComponent(&description, component, 0, info);
+}
+
+// A call of the component that the instance answers. From QuickTime 3 it is the call that hands a
+// call to an instance; the Component Manager of the earlier releases answers nothing to that one
+// and the call goes to the manager directly
+QuickTime::ComponentResult callTestComponent(QuickTime::Runtime &runtime, QuickTime::ComponentInstance *instance, int16 selector) {
+	if (QuickTime::isLegacy(runtime.version()))
+		return runtime.components().call(instance, selector, nullptr);
+
+	return runtime.api().delegateComponentCall(selector, nullptr, instance);
+}
+
 void checkComponents(const ReleaseEntry &entry, CheckList &checks) {
 	QuickTime::Options options;
 	options.display = QuickTime::DisplayModel::truecolor32();
@@ -1646,7 +1785,7 @@ void checkComponents(const ReleaseEntry &entry, CheckList &checks) {
 	}
 
 	Common::String name = entry.name;
-	QuickTime::ComponentManager &manager = runtime->components();
+	QuickTime::Api &api = runtime->api();
 	const QuickTime::OSType kLow = MKTAG('t', 's', 't', '0');
 	const QuickTime::OSType kHigh = MKTAG('t', 's', 't', '1');
 	const QuickTime::ComponentDescription anyDecompressor = describeTestComponent(0, 0);
@@ -1654,68 +1793,78 @@ void checkComponents(const ReleaseEntry &entry, CheckList &checks) {
 	info.name = "Test decompressor";
 
 	TestComponent a, b, c;
-	uint32 before = manager.count(anyDecompressor);
-	QuickTime::ComponentID idA = manager.registerComponent(describeTestComponent(kHigh, MKTAG('A', 'A', 'A', 'A')), info, &a);
-	QuickTime::ComponentID idB = manager.registerComponent(describeTestComponent(kHigh, MKTAG('B', 'B', 'B', 'B')), info, &b);
-	QuickTime::ComponentID idC = manager.registerComponent(describeTestComponent(kLow, MKTAG('C', 'C', 'C', 'C')), info, &c);
+	const QuickTime::ComponentDescription descriptionA = describeTestComponent(kHigh, MKTAG('A', 'A', 'A', 'A'));
+	const QuickTime::ComponentDescription descriptionB = describeTestComponent(kHigh, MKTAG('B', 'B', 'B', 'B'));
+	const QuickTime::ComponentDescription descriptionC = describeTestComponent(kLow, MKTAG('C', 'C', 'C', 'C'));
+	int32 before = api.countComponents(&anyDecompressor);
+	QuickTime::ComponentID idA = registerTestComponent(api, descriptionA, info, &a);
+	QuickTime::ComponentID idB = registerTestComponent(api, descriptionB, info, &b);
+	QuickTime::ComponentID idC = registerTestComponent(api, descriptionC, info, &c);
 
 	if (!idA || !idB || !idC) {
 		checks.unavailable(name + ": registration of components");
 		return;
 	}
 
+	const QuickTime::ComponentDescription highSubtype = describeTestComponent(kHigh, 0);
+	const QuickTime::ComponentDescription manufacturerB = describeTestComponent(kHigh, MKTAG('B', 'B', 'B', 'B'));
+	const QuickTime::ComponentDescription manufacturerZ = describeTestComponent(kHigh, MKTAG('Z', 'Z', 'Z', 'Z'));
 	checks.expect(name + ": the ids of three registrations differ", idA != idB && idA != idC && idB != idC);
-	checks.expect(name + ": count of the type", manager.count(anyDecompressor) == before + 3);
-	checks.expect(name + ": count of a subtype", manager.count(describeTestComponent(kHigh, 0)) == 2);
-	checks.expect(name + ": count with a manufacturer", manager.count(describeTestComponent(kHigh, MKTAG('B', 'B', 'B', 'B'))) == 1);
-	checks.expect(name + ": a missing manufacturer", manager.count(describeTestComponent(kHigh, MKTAG('Z', 'Z', 'Z', 'Z'))) == 0);
+	checks.expect(name + ": count of the type", api.countComponents(&anyDecompressor) == before + 3);
+	checks.expect(name + ": count of a subtype", api.countComponents(&highSubtype) == 2);
+	checks.expect(name + ": count with a manufacturer", api.countComponents(&manufacturerB) == 1);
+	checks.expect(name + ": a missing manufacturer", api.countComponents(&manufacturerZ) == 0);
 
 	// FindNext walks the list in the order of type, subtype and manufacturer, not in the order of
 	// registration
 	Common::Array<QuickTime::ComponentID> order;
 	uint guard = 0;
-	for (QuickTime::ComponentID id = manager.findNext(0, anyDecompressor); id != 0 && guard < 100000; id = manager.findNext(id, anyDecompressor), guard++) {
+	for (QuickTime::ComponentID id = api.findNextComponent(0, &anyDecompressor); id != 0 && guard < 100000;
+	     id = api.findNextComponent(id, &anyDecompressor), guard++) {
 		if (id == idA || id == idB || id == idC)
 			order.push_back(id);
 	}
 	checks.expect(name + ": order of the enumeration", order.size() == 3 && order[0] == idC && order[1] == idA && order[2] == idB);
 
 	QuickTime::ComponentDescription found;
-	QuickTime::ComponentInfo foundInfo;
-	checks.expect(name + ": description of a component", manager.describe(idA, found, foundInfo) && found.type == MKTAG('d', 'c', 'm', 'p') &&
-	              found.subType == kHigh && found.manufacturer == MKTAG('A', 'A', 'A', 'A') && foundInfo.name == info.name);
+	Common::String foundName;
+	checks.expect(name + ": description of a component", api.getComponentInfo(idA, &found, &foundName) == QuickTime::kNoErr && found.type == MKTAG('d', 'c', 'm', 'p') &&
+	              found.subType == kHigh && found.manufacturer == MKTAG('A', 'A', 'A', 'A') && foundName == info.name);
 
-	QuickTime::ComponentInstance *instance = manager.open(idA);
+	QuickTime::ComponentInstance *instance = api.openComponent(idA);
 	if (!instance) {
 		checks.unavailable(name + ": opening a component");
 	} else {
-		checks.expect(name + ": the open message", a.opened == 1 && manager.countInstances(idA) == 1);
-		checks.expect(name + ": CanDo of a selector of the component", manager.canDo(instance, kTestSelector) != 0);
-		checks.expect(name + ": CanDo of another selector", manager.canDo(instance, 77) == 0);
-		checks.expect(name + ": a call reaches the component", manager.call(instance, kTestSelector, 0) == kTestAnswer);
-		checks.expect(name + ": a selector the component does not have", manager.call(instance, 77, 0) == QuickTime::kBadComponentSelector);
-		checks.expect(name + ": unregistering a component that is open", manager.unregisterComponent(idA) == QuickTime::kValidInstancesExist);
-		checks.expect(name + ": closing the instance", manager.close(instance) == QuickTime::kNoErr && a.closed == 1);
+		checks.expect(name + ": the open message", a.opened == 1 && api.countComponentInstances(idA) == 1);
+		checks.expect(name + ": CanDo of a selector of the component", api.componentFunctionImplemented(instance, kTestSelector) != 0);
+		checks.expect(name + ": CanDo of another selector", api.componentFunctionImplemented(instance, 77) == 0);
+		checks.expect(name + ": a call reaches the component", callTestComponent(*runtime, instance, kTestSelector) == kTestAnswer);
+		checks.expect(name + ": a selector the component does not have", callTestComponent(*runtime, instance, 77) == QuickTime::kBadComponentSelector);
+		checks.expect(name + ": unregistering a component that is open", api.unregisterComponent(idA) == QuickTime::kValidInstancesExist);
+		checks.expect(name + ": closing the instance", api.closeComponent(instance) == QuickTime::kNoErr && a.closed == 1);
 	}
 
-	checks.expect(name + ": a call on no instance", manager.call(0, kTestSelector, 0) == QuickTime::kBadComponentInstance);
-	checks.expect(name + ": unregistering", manager.unregisterComponent(idA) == QuickTime::kNoErr && manager.count(anyDecompressor) == before + 2);
-	checks.expect(name + ": unregistering twice", manager.unregisterComponent(idA) == QuickTime::kInvalidComponentID);
-	checks.expect(name + ": description of a component that is gone", !manager.describe(idA, found, foundInfo));
+	checks.expect(name + ": a call on no instance", callTestComponent(*runtime, nullptr, kTestSelector) == QuickTime::kBadComponentInstance);
+	checks.expect(name + ": unregistering", api.unregisterComponent(idA) == QuickTime::kNoErr && api.countComponents(&anyDecompressor) == before + 2);
+	checks.expect(name + ": unregistering twice", api.unregisterComponent(idA) == QuickTime::kInvalidComponentID);
+	checks.expect(name + ": description of a component that is gone", api.getComponentInfo(idA, &found, &foundName) != QuickTime::kNoErr);
 
 	// The Register message: a component that asks for it can refuse to stay
 	TestComponent watcher, refuser(QuickTime::kComponentDontRegister);
-	QuickTime::ComponentID idWatcher = manager.registerComponent(describeTestComponent(MKTAG('t', 's', 't', '2'), MKTAG('W', 'W', 'W', 'W'),
-	                                                                QuickTime::kComponentWantsRegisterMessage), info, &watcher);
+	const QuickTime::ComponentDescription descriptionWatcher = describeTestComponent(MKTAG('t', 's', 't', '2'), MKTAG('W', 'W', 'W', 'W'),
+	                                                                                 QuickTime::kComponentWantsRegisterMessage);
+	const QuickTime::ComponentDescription descriptionRefuser = describeTestComponent(MKTAG('t', 's', 't', '3'), MKTAG('R', 'R', 'R', 'R'),
+	                                                                                 QuickTime::kComponentWantsRegisterMessage);
+	QuickTime::ComponentID idWatcher = registerTestComponent(api, descriptionWatcher, info, &watcher);
 	checks.expect(name + ": the register message", idWatcher != 0 && watcher.registerMessages == 1);
-	checks.expect(name + ": a component that refuses to register", manager.registerComponent(describeTestComponent(MKTAG('t', 's', 't', '3'),
-	              MKTAG('R', 'R', 'R', 'R'), QuickTime::kComponentWantsRegisterMessage), info, &refuser) == 0 && refuser.registerMessages == 1);
+	checks.expect(name + ": a component that refuses to register", registerTestComponent(api, descriptionRefuser, info, &refuser) == 0 && refuser.registerMessages == 1);
 
-	manager.closeAndUnregister(idB);
-	manager.closeAndUnregister(idC);
+	// None of them is open: unregistering is all that closing and unregistering would do
+	api.unregisterComponent(idB);
+	api.unregisterComponent(idC);
 	if (idWatcher)
-		manager.closeAndUnregister(idWatcher);
-	checks.expect(name + ": the list is as it was", manager.count(anyDecompressor) == before);
+		api.unregisterComponent(idWatcher);
+	checks.expect(name + ": the list is as it was", api.countComponents(&anyDecompressor) == before);
 }
 
 } // End of anonymous namespace
@@ -1736,31 +1885,36 @@ TestExitStatus QuickTimetests::testComponents() {
 
 namespace {
 
-Common::String vrStatus(QuickTime::Movie *movie) {
-	QuickTimeVr::Player *player = movie->vr();
+Common::String vrStatus(Session &session) {
+	QuickTime::Api &api = session.api();
+	QuickTimeVr::Player *player = session.vr();
 	QuickTimeVr::CursorRef cursor = player->cursor();
-	const char *kind = player->nodeType(QuickTimeVr::kNodeIdCurrent) == QuickTimeVr::kNodeObject ? "object" : "panorama";
+	const char *kind = api.qtvrGetNodeType(player, QuickTimeVr::kNodeIdCurrent) == QuickTimeVr::kNodeObject ? "object" : "panorama";
 	const Common::String pointer = cursor.arrow ? Common::String("the arrow") : Common::String::format("cursor %d", (int)cursor.resourceId);
 
-	return Common::String::format("node %u (%s of %u), pan %.1f, tilt %.1f, field of view %.1f, %s", (unsigned)player->nodeId(), kind,
-	                              (unsigned)player->nodeCount(), player->pan(), player->tilt(), player->fieldOfView(), pointer.c_str());
+	return Common::String::format("node %u (%s of %u), pan %.1f, tilt %.1f, field of view %.1f, %s", (unsigned)api.qtvrGetCurrentNodeID(player), kind,
+	                              (unsigned)player->nodeCount(), api.qtvrGetPanAngle(player), api.qtvrGetTiltAngle(player),
+	                              api.qtvrGetFieldOfView(player), pointer.c_str());
 }
 
 // Go to a node by its place in the table of the nodes; the view of the node is shown when it is
 // entered
-void vrGoToNode(QuickTimeVr::Player *player, int step) {
+void vrGoToNode(Session &session, int step) {
+	QuickTime::Api &api = session.api();
+	QuickTimeVr::Player *player = session.vr();
+
 	if (player->nodeCount() == 0)
 		return;
 
 	uint current = 0;
 	for (uint i = 0; i < player->nodeCount(); i++) {
-		if (player->nodeIdAt(i) == player->nodeId())
+		if (player->nodeIdAt(i) == api.qtvrGetCurrentNodeID(player))
 			current = i;
 	}
 
 	const uint next = (current + player->nodeCount() + step) % player->nodeCount();
-	player->goToNode(player->nodeIdAt(next), 0, nullptr);
-	player->update(QuickTimeVr::kImagingStatic);
+	api.qtvrGoToNodeID(player, player->nodeIdAt(next));
+	api.qtvrUpdate(player, QuickTimeVr::kImagingStatic);
 }
 
 } // End of anonymous namespace
@@ -1865,7 +2019,8 @@ const char *actionName(PlayerAction action) {
 // What a small button says, with the state that it changes; on says that a toggle is on
 Common::String actionLabel(Session &session, const PlayerState &state, PlayerAction action, bool &on) {
 	QuickTime::Movie *movie = session.movie();
-	const QuickTime::Fixed rate = movie && movie->rate() != 0 ? movie->rate() : state.rate;
+	const QuickTime::Fixed movieRate = movie ? session.api().getMovieRate(movie) : 0;
+	const QuickTime::Fixed rate = movieRate != 0 ? movieRate : state.rate;
 	const QuickTime::Fixed speed = ABS(state.rate);
 	const char *speedName = speed == kRateNormal ? "1x" : (speed == 2 * kRateNormal ? "2x" : "1/2x");
 	on = false;
@@ -1990,91 +2145,95 @@ QuickTime::Fixed nextRate(QuickTime::Fixed rate) {
 }
 
 // The rate of a movie that is stopped is the one that it will start with
-void setRateKeepingState(QuickTime::Movie *movie, PlayerState &state, QuickTime::Fixed rate) {
+void setRateKeepingState(Session &session, PlayerState &state, QuickTime::Fixed rate) {
 	state.rate = rate;
 
-	if (movie->rate() != 0)
-		movie->setRate(rate);
+	if (session.api().getMovieRate(session.movie()) != 0)
+		session.api().setMovieRate(session.movie(), rate);
 }
 
-void movieAction(QuickTime::Movie *movie, PlayerState &state, PlayerAction action) {
-	const QuickTime::TimeValue duration = movie->duration();
+void movieAction(Session &session, PlayerState &state, PlayerAction action) {
+	QuickTime::Movie *movie = session.movie();
+	QuickTime::Api &api = session.api();
+	const QuickTime::TimeValue duration = api.getMovieDuration(movie);
 	QuickTime::TimeValue length = 0;
-	QuickTimeVr::Player *player = movie->vr();
+	QuickTimeVr::Player *player = session.vr();
 
 	switch (action) {
-	case kActionReverse:
+	case kActionReverse: {
 		// The direction changes at the same speed; a stopped movie will start the other way
-		setRateKeepingState(movie, state, -(movie->rate() != 0 ? movie->rate() : state.rate));
+		const QuickTime::Fixed movieRate = api.getMovieRate(movie);
+		setRateKeepingState(session, state, -(movieRate != 0 ? movieRate : state.rate));
 		break;
+	}
 	case kActionRate:
-		setRateKeepingState(movie, state, nextRate(state.rate));
+		setRateKeepingState(session, state, nextRate(state.rate));
 		break;
 	case kActionRate1:
-		setRateKeepingState(movie, state, kRateNormal);
+		setRateKeepingState(session, state, kRateNormal);
 		break;
 	case kActionRate2:
-		setRateKeepingState(movie, state, 2 * kRateNormal);
+		setRateKeepingState(session, state, 2 * kRateNormal);
 		break;
 	case kActionRateHalf:
-		setRateKeepingState(movie, state, kRateNormal / 2);
+		setRateKeepingState(session, state, kRateNormal / 2);
 		break;
 	case kActionLoop:
 		state.loop = (QuickTime::LoopMode)((state.loop + 1) % 3);
-		movie->setLoop(state.loop);
+		session.setLoop(state.loop);
 		break;
 	case kActionSegment:
 		state.segment = !state.segment;
 		if (state.segment)
-			movie->setActiveSegment(duration / 3, duration / 3);
+			api.setMovieActiveSegment(movie, duration / 3, duration / 3);
 		else
-			movie->setActiveSegment(0, duration);
+			api.setMovieActiveSegment(movie, 0, duration);
 		break;
 	case kActionPrevKey:
-		seekToKeyFrame(movie, false);
+		seekToKeyFrame(session, false);
 		break;
 	case kActionNextKey:
-		seekToKeyFrame(movie, true);
+		seekToKeyFrame(session, true);
 		break;
 	case kActionNextTime:
-		Testsuite::logPrintf("Next interesting time after %d: %d\n", (int)movie->getCurrentTime(),
-		                     (int)movie->nextInterestingTime(QuickTime::kNextTimeMediaSample, movie->getCurrentTime(), kRateNormal, &length));
+		Testsuite::logPrintf("Next interesting time after %d: %d\n", (int)api.getMovieTime(movie, nullptr),
+		                     (int)nextPictureTime(session, QuickTime::kNextTimeMediaSample, api.getMovieTime(movie, nullptr), kRateNormal, &length));
 		break;
 	case kActionPreroll:
-		movie->preroll(movie->getCurrentTime(), state.rate);
+		api.prerollMovie(movie, api.getMovieTime(movie, nullptr), state.rate);
 		break;
 	case kActionMute:
 		state.muted = !state.muted;
 
 		if (state.muted) {
-			state.movieVolume = movie->volume();
-			movie->setVolume(0);
+			state.movieVolume = api.getMovieVolume(movie);
+			api.setMovieVolume(movie, 0);
 		} else {
-			movie->setVolume(state.movieVolume);
+			api.setMovieVolume(movie, state.movieVolume);
 		}
 		break;
 	case kActionController:
-		state.controllerShown = !movie->controllerVisible();
-		movie->setControllerVisible(state.controllerShown);
+		state.controllerShown = !session.controllerShown();
+		session.setControllerShown(state.controllerShown);
 		break;
 	case kActionPrevNode:
 		if (player)
-			vrGoToNode(player, -1);
+			vrGoToNode(session, -1);
 		break;
 	case kActionNextNode:
 		if (player)
-			vrGoToNode(player, 1);
+			vrGoToNode(session, 1);
 		break;
 	case kActionBack:
 		if (player) {
-			player->goToNode(QuickTimeVr::kNodeIdBack, 0, nullptr);
-			player->update(QuickTimeVr::kImagingStatic);
+			api.qtvrGoToNodeID(player, QuickTimeVr::kNodeIdBack);
+			api.qtvrUpdate(player, QuickTimeVr::kImagingStatic);
 		}
 		break;
 	case kActionDefault:
 		if (player) {
-			player->showDefaultView();
-			player->update(QuickTimeVr::kImagingStatic);
+			api.qtvrShowDefaultView(player);
+			api.qtvrUpdate(player, QuickTimeVr::kImagingStatic);
 		}
 		break;
 	default:
@@ -2183,11 +2342,11 @@ QuickTime::Fixed playerRate(Session &session) {
 	if (session.decoder())
 		return (session.decoder()->getRate() * kRateNormal).toInt();
 
-	return session.movie()->rate();
+	return session.api().getMovieRate(session.movie());
 }
 
 int playerTime(Session &session) {
-	return session.decoder() ? (int)session.decoder()->getTime() : (int)session.movie()->getCurrentTime();
+	return session.decoder() ? (int)session.decoder()->getTime() : (int)session.api().getMovieTime(session.movie(), nullptr);
 }
 
 // A button or a key acts on the movie or on the decoder; it is written to the log with the rate and
@@ -2199,10 +2358,68 @@ void doAction(Session &session, PlayerState &state, PlayerAction action, const c
 	if (session.decoder())
 		decoderAction(session.decoder(), state, action);
 	else
-		movieAction(session.movie(), state, action);
+		movieAction(session, state, action);
 
 	Testsuite::logDetailedPrintf("Info! %s %s: rate %.2f -> %.2f, time %d -> %d, loop %s\n", how, actionName(action), rateBefore / 65536.0,
 	                             playerRate(session) / 65536.0, timeBefore, playerTime(session), loopName(state.loop));
+}
+
+// A movie carries settings in its user data that the player of the original applies when it opens
+// the movie: 'LOOP' turns the loop on (a byte that is not zero makes it a palindrome loop; from 3.0 the
+// item is read as a long, and a movie without it does not loop), and from 3.0 'SelO' plays the
+// selection only and 'AllF' plays every frame. A movie of 2.12 keeps only its first sound track on
+QuickTime::LoopMode movieSettingsLoop(Session &session, QuickTime::LoopMode current, bool &selectionOnly, bool &everyFrame) {
+	QuickTime::Api &api = session.api();
+	const QuickTime::UserDataView userData = api.getMovieUserData(session.movie());
+	const QuickTime::Version version = session.runtime()->version();
+	Common::Array<byte> item;
+	QuickTime::LoopMode mode = current;
+
+	if (QuickTime::isLegacy(version)) {
+		if (api.countUserDataType(userData, MKTAG('L', 'O', 'O', 'P')) > 0) {
+			mode = QuickTime::kLoopNormal;
+
+			if (api.getUserData(userData, &item, MKTAG('L', 'O', 'O', 'P'), 1) == QuickTime::kNoErr) {
+				for (uint i = 0; i < item.size(); i++) {
+					if (item[i] != 0)
+						mode = QuickTime::kLoopPalindrome;
+				}
+			}
+		}
+
+		return mode;
+	}
+
+	mode = QuickTime::kLoopNone;
+
+	if (api.getUserData(userData, &item, MKTAG('L', 'O', 'O', 'P'), 1) == QuickTime::kNoErr)
+		mode = item.size() >= 4 && READ_UINT32(item.data()) != 0 ? QuickTime::kLoopPalindrome : QuickTime::kLoopNormal;
+
+	item.clear();
+	selectionOnly = api.getUserData(userData, &item, MKTAG('S', 'e', 'l', 'O'), 1) == QuickTime::kNoErr && !item.empty() && item[0] != 0;
+	item.clear();
+	everyFrame = api.getUserData(userData, &item, MKTAG('A', 'l', 'l', 'F'), 1) == QuickTime::kNoErr && !item.empty() && item[0] != 0;
+	return mode;
+}
+
+void enableFirstSoundTrackOnly(Session &session) {
+	QuickTime::Api &api = session.api();
+	QuickTime::Movie *movie = session.movie();
+	const QuickTime::OSType sound = MKTAG('s', 'o', 'u', 'n');
+
+	for (int32 index = 1; index <= api.getMovieTrackCount(movie); index++) {
+		QuickTime::Track *track = api.getMovieIndTrackType(movie, index, sound, 1);
+
+		if (!track)
+			break;
+
+		api.setTrackEnabled(track, false);
+	}
+
+	QuickTime::Track *first = api.getMovieIndTrackType(movie, 1, sound, 1);
+
+	if (first)
+		api.setTrackEnabled(first, true);
 }
 
 // A new movie or decoder starts with the controls as the last one had them, and the small buttons
@@ -2224,21 +2441,35 @@ void beginPlayer(Session &session, PlayerState &state, Common::Array<PlayerActio
 			actions.push_back(list[i]);
 	} else {
 		QuickTime::Movie *movie = session.movie();
+		QuickTime::Api &api = session.api();
+		bool selectionOnly = false;
+		bool everyFrame = false;
 
+		state.loop = movieSettingsLoop(session, state.loop, selectionOnly, everyFrame);
+
+		if (session.runtime()->version() == QuickTime::kVersion2_12)
+			enableFirstSoundTrackOnly(session);
+
+		// The movie has no controller yet: its loop is set on it
 		if (state.loop != QuickTime::kLoopNone)
 			movie->setLoop(state.loop);
 
 		if (state.segment)
-			movie->setActiveSegment(movie->duration() / 3, movie->duration() / 3);
+			api.setMovieActiveSegment(movie, api.getMovieDuration(movie) / 3, api.getMovieDuration(movie) / 3);
 
 		if (state.muted) {
-			state.movieVolume = movie->volume();
-			movie->setVolume(0);
+			state.movieVolume = api.getMovieVolume(movie);
+			api.setMovieVolume(movie, 0);
 		}
 
 		// Showing the controller switches the keys of QuickTime VR on
-		movie->setControllerVisible(state.controllerShown);
-		movie->setActive(true);
+		session.setControllerShown(state.controllerShown);
+		session.setPlaySettings(selectionOnly, everyFrame);
+
+		if (state.loop != QuickTime::kLoopNone)
+			session.setLoop(state.loop);
+
+		api.setMovieActive(movie, true);
 
 		static const PlayerAction list[] = {kActionReverse, kActionRate, kActionLoop, kActionSegment, kActionPrevKey, kActionNextKey,
 		                                    kActionNextTime, kActionPreroll, kActionMute, kActionController};
@@ -2246,7 +2477,7 @@ void beginPlayer(Session &session, PlayerState &state, Common::Array<PlayerActio
 		for (uint i = 0; i < ARRAYSIZE(list); i++)
 			actions.push_back(list[i]);
 
-		if (movie->vr()) {
+		if (session.vr()) {
 			for (uint i = 0; i < ARRAYSIZE(vrList); i++)
 				actions.push_back(vrList[i]);
 		}
@@ -2279,17 +2510,19 @@ Common::String playerStatusText(Session &session, const PlayerState &state) {
 	}
 
 	QuickTime::Movie *movie = session.movie();
-	const int volume = state.muted ? 0 : movie->volume() * 100 / 256;
+	QuickTime::Api &api = session.api();
+	const int volume = state.muted ? 0 : api.getMovieVolume(movie) * 100 / 256;
 
-	if (movie->vr())
-		return Common::String::format("Runtime, volume %d%%, %s", volume, vrStatus(movie).c_str());
+	if (session.vr())
+		return Common::String::format("Runtime, volume %d%%, %s", volume, vrStatus(session).c_str());
 
-	Common::String rate = Common::String::format("rate %.2f", movie->rate() / 65536.0);
-	if (movie->rate() == 0)
+	const QuickTime::Fixed movieRate = api.getMovieRate(movie);
+	Common::String rate = Common::String::format("rate %.2f", movieRate / 65536.0);
+	if (movieRate == 0)
 		rate += Common::String::format(" (starts at %.2f)", state.rate / 65536.0);
 
-	return Common::String::format("Runtime, %s, time %d of %d, %s, segment %s, volume %d%%%s", rate.c_str(), (int)movie->getCurrentTime(),
-	                              (int)movie->duration(), loopName(state.loop), segment, volume, movie->controllerVisible() ? "" : ", controller hidden");
+	return Common::String::format("Runtime, %s, time %d of %d, %s, segment %s, volume %d%%%s", rate.c_str(), (int)api.getMovieTime(movie, nullptr),
+	                              (int)api.getMovieDuration(movie), loopName(state.loop), segment, volume, session.controllerShown() ? "" : ", controller hidden");
 }
 
 Common::String playerStatus(Session &session, const PlayerState &state) {
@@ -2346,24 +2579,24 @@ TestExitStatus QuickTimetests::testMovieController() {
 				// in the ones of its picture
 				if (movie) {
 					event.mouse = Common::Point(event.mouse.x - session.presenter().lastPosition().x, event.mouse.y - session.presenter().lastPosition().y);
-					movie->handleEvent(event);
+					session.handleEvent(event);
 				}
 				break;
 			case Common::EVENT_KEYDOWN:
 				if (event.kbd.keycode == Common::KEYCODE_ESCAPE) {
 					done = true;
 				} else {
-					const PlayerAction action = keyAction(event.kbd.keycode, movie == nullptr, movie && movie->vr());
+					const PlayerAction action = keyAction(event.kbd.keycode, movie == nullptr, movie && session.vr());
 
 					if (action != kActionNone)
 						doAction(session, state, action, "key");
 					else if (movie)
-						movie->handleEvent(event);
+						session.handleEvent(event);
 				}
 				break;
 			case Common::EVENT_KEYUP:
 				if (movie)
-					movie->handleEvent(event);
+					session.handleEvent(event);
 				break;
 			default:
 				break;
@@ -2399,21 +2632,22 @@ TestExitStatus QuickTimetests::testMovieController() {
 				session.decodeFrame();
 		} else {
 			QuickTime::Movie *movie = session.movie();
-			const QuickTime::Fixed rateBeforeTask = movie->rate();
-			session.runtime()->task();
+			QuickTime::Api &api = session.api();
+			const QuickTime::Fixed rateBeforeTask = api.getMovieRate(movie);
+			api.moviesTask(nullptr, 0);
 			pass.task = lap(mark);
 
-			if (rateBeforeTask != 0 && movie->rate() == 0)
-				Testsuite::logDetailedPrintf("Info! the movie stopped at time %d\n", (int)movie->getCurrentTime());
+			if (rateBeforeTask != 0 && api.getMovieRate(movie) == 0)
+				Testsuite::logDetailedPrintf("Info! the movie stopped at time %d\n", (int)api.getMovieTime(movie, nullptr));
 
 			if (checkRate) {
-				Testsuite::logDetailedPrintf("Info! rate after the wrap: %.2f\n", movie->rate() / 65536.0);
+				Testsuite::logDetailedPrintf("Info! rate after the wrap: %.2f\n", api.getMovieRate(movie) / 65536.0);
 				checkRate = false;
 			}
 
 			// The time goes back in the direction of the play when the movie wraps round
 			timeBefore = (int)lastTime;
-			timeAfter = (int)movie->getCurrentTime();
+			timeAfter = (int)api.getMovieTime(movie, nullptr);
 			passRate = rateBeforeTask;
 			wrapped = lastTime >= 0 && ((rateBeforeTask > 0 && timeAfter < timeBefore) || (rateBeforeTask < 0 && timeAfter > timeBefore));
 			lastTime = timeAfter;
@@ -2427,7 +2661,7 @@ TestExitStatus QuickTimetests::testMovieController() {
 				}
 			}
 
-			state.controllerShown = movie->controllerVisible();
+			state.controllerShown = session.controllerShown();
 			pass.render = lap(mark);
 		}
 
