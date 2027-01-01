@@ -252,13 +252,18 @@ void RippleCodec::Ripple::buildDisplacement() {
 	}
 }
 
-// A pixel of the picture: 16 or 32 bits
+// A pixel of the picture: 8, 16 or 32 bits
 uint32 readPixel(const byte *pixel, int pixelBytes) {
+	if (pixelBytes == 1)
+		return *pixel;
+
 	return pixelBytes == 2 ? READ_UINT16(pixel) : READ_UINT32(pixel);
 }
 
 void writePixel(byte *pixel, int pixelBytes, uint32 value) {
-	if (pixelBytes == 2)
+	if (pixelBytes == 1)
+		*pixel = (byte)value;
+	else if (pixelBytes == 2)
 		WRITE_UINT16(pixel, (uint16)value);
 	else
 		WRITE_UINT32(pixel, value);
@@ -437,9 +442,10 @@ ComponentResult RippleCodec::preDecompress(ComponentInstance *instance, const Ic
 	wants.bandInc = wants.bandMin;
 	wants.flags = kIcmWantsDestinationPixels | kIcmCanRemapColor;
 
-	// The ripple works on the pixels of the destination in their own format when they have 16 or 32 bits, and on 32 bit ones for the others
+	// The ripple works on the pixels of the destination in their own format when they have 8, 16
+	// or 32 bits, and on 32 bit ones for the others
 	const OSType destination = frame.destinationFormat;
-	const bool direct = destination == kPixel16LE555 || destination == kPixel16LE565 || destination == kPixel32BGRA || destination == kPixel32ARGB ||
+	const bool direct = destination == kPixel8Indexed || destination == kPixel16LE555 || destination == kPixel16LE565 || destination == kPixel32BGRA || destination == kPixel32ARGB ||
 		destination == kPixel32ABGR || destination == kPixel32RGBA;
 	wants.pixelFormats.push_back(direct ? destination : (OSType)kPixel32BGRA);
 	return kNoErr;

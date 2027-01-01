@@ -75,8 +75,15 @@ bool keepsWordsOf15Bits(OSType format) {
 // the sprites then take as it is.
 Graphics::PixelFormat feedFormat(const Compositor &compositor, const SampleDescription *description, bool keyFramesOnly) {
 	Graphics::PixelFormat format = compositor.display().frameFormat();
-	if (compositor.display().isIndexed())
+
+	// A display of 256 colours gets the words of the pictures of 16 bits as they are, and the
+	// indices of the others
+	if (compositor.display().isIndexed()) {
+		if (description && description->kind == kMediaVideo && description->video.depth == 16)
+			pixelFormatOfTag(kPixel16LE555, format);
+
 		return format;
+	}
 
 	DescriptionPalette palette;
 	if (description && description->kind == kMediaVideo) {
@@ -868,7 +875,7 @@ void GenericMediaHandler::updateLayer() {
 		Compositor &compositor = _host->compositor();
 		_layer = compositor.newLayer(Common::Rect(area.width() + extraColumns, area.height() + extraRows),
 			_feedsImages ? feedFormat(compositor, first, keyFramesOnly) : compositor.display().frameFormat());
-		if (compositor.display().isIndexed()) {
+		if (compositor.display().isIndexed() && _layer->surface().format.bytesPerPixel == 1) {
 			_layer->setPalette(compositor.palette(), 256, 0);
 		} else if (_layer->surface().format.bytesPerPixel == 1) {
 			// the picture of an indexed track keeps its indices, and the colour table of the track

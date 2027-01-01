@@ -27,6 +27,7 @@
 #include "video/quicktime/common/pixel/converter.h"
 #include "video/quicktime/modern/codec_cinepak.h"
 #include "video/quicktime/modern/codec_formats.h"
+#include "video/quicktime/modern/codec_rle.h"
 #include "video/quicktime/modern/codec_rpza.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/icm.h"
@@ -88,6 +89,7 @@ bool isGrayTable(const byte *palette, uint colors) {
 enum OutputRule {
 	kRuleNone,
 	kRuleCinepak16,    // Cinepak writes 16 bit words with a checkerboard of rounding and truncating, unless the mode is plain srcCopy.
+	kRuleRle,          // Animation writes the entries of a display of 256 colours from data of 16 or 24 bits, dithering them itself.
 	kRuleRpza,         // RPZA writes 32 bits with a decoder of its own and 24 bits by shifting its 5 bit colours: 31 becomes 248.
 	kRuleSvq3,         // Sorenson Video 3 writes 32 bit pixels only; every other destination is made from them by the ICM.
 	kRuleMsvc,         // Microsoft Video 1 writes 8 bit indices or 15 bit colours in whole blocks of 4 pixels and nothing else.
@@ -109,6 +111,8 @@ OutputRule ruleOf(OSType fourcc) {
 	switch (fourcc) {
 	case MKTAG('c', 'v', 'i', 'd'):
 		return kRuleCinepak16;
+	case MKTAG('r', 'l', 'e', ' '):
+		return kRuleRle;
 	case MKTAG('r', 'p', 'z', 'a'):
 		return kRuleRpza;
 	case MKTAG('S', 'V', 'Q', '3'):
@@ -253,12 +257,13 @@ struct CodecShim::Instance {
 	byte displayPalette[256 * 3];              // The colour table of that display, when it is indexed.
 	uint displayColors;
 	bool writesEntries;                        // The codec was asked to pick the entries of the display itself.
+	bool writesRleEntries;                     // Animation writes the entries of the display from its 16 or 24 bit colours.
 	bool scaledYuv;                            // Component video draws the picture scaled and cut into the destination.
 	Common::ScopedPtr<QtCodec> scaledWriter;   // The decoder that does it, with its own picture of the frames.
 	Common::ScopedPtr<QtCodec> entryWriter;    // The decoder that does it, with its own picture of the entries.
 	const Graphics::Surface *entryPicture;     // Its picture of the frame that was decoded last.
 
-	Instance() : inner(nullptr), wanted(0), deviceColors(0), extensionsOf(nullptr), display(0), displayColors(0), writesEntries(false), scaledYuv(false),
+	Instance() : inner(nullptr), wanted(0), deviceColors(0), extensionsOf(nullptr), display(0), displayColors(0), writesEntries(false), writesRleEntries(false), scaledYuv(false),
 			entryPicture(nullptr) {
 		memset(devicePalette, 0, sizeof(devicePalette));
 		memset(displayPalette, 0, sizeof(displayPalette));
@@ -329,6 +334,19 @@ QtCodec *entryWriterOf(OutputRule rule, const CodecProfile &profile, uint16 widt
 	default:
 		return nullptr;
 	}
+}
+
+// Whether Animation writes the entries of the display itself: data of 16 or 24 bits that is copied
+// at its own size to a display of 256 colours. A dithering copy of a higher accuracy than the
+// normal one goes through a picture of the size of the data instead.
+bool rleWritesEntries(const IcmFrame &frame, uint16 depth, uint displayColors) {
+	if (frame.destinationFormat != kPixel8Indexed || !displayColors || (depth != 16 && depth != 24))
+		return false;
+
+	if (frame.mask || matrixType(frame.matrix) > kMatrixTranslate || !frame.mode.isCopy())
+		return false;
+
+	return !((frame.mode.mode & kModeDitherCopy) && frame.accuracy > kAccuracyNormal);
 }
 
 void appendUint32(Common::Array<byte> &bytes, uint32 value) {
@@ -440,6 +458,7 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	shim->display = frame.destinationFormat;
 	shim->offscreen = frame.offscreen;
 	shim->writesEntries = false;
+	shim->writesRleEntries = false;
 	shim->displayColors = frame.palette ? MIN<uint>(frame.paletteSize, 256) : 0;
 	if (shim->displayColors)
 		memcpy(shim->displayPalette, frame.palette, shim->displayColors * 3);
@@ -518,6 +537,14 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	// pixels of the display
 	if (rule == kRuleBmp) {
 		wants.pixelFormats.push_back(capabilities.wantedPixelSize == 32 ? tag32() : pixelFormatTagOf(raw, 0));
+		return kNoErr;
+	}
+
+	// Animation of 16 or 24 bits writes the entries of a display of 256 colours itself
+	if (rule == kRuleRle && rleWritesEntries(frame, request.depth, shim->displayColors)) {
+		shim->writesRleEntries = true;
+		wants.flags |= kIcmCanRemapColor;
+		wants.pixelFormats.push_back(kPixel8Indexed);
 		return kNoErr;
 	}
 
@@ -852,6 +879,14 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 		draw.dataSize = description.video.dataSize;
 		Common::MemoryReadStream stream(frame.data, frame.size);
 		return shim->scaledWriter->drawScaled(stream, draw, *frame.destination) ? kNoErr : kCodecBadDataErr;
+	}
+
+	if (shim->writesRleEntries && frame.destination && frame.destination->format.bytesPerPixel == 1 && frame.palette) {
+		if (!(frame.conditions & kConditionFirstBand))
+			return kNoErr;
+
+		const bool dither = (frame.mode.mode & kModeDitherCopy) != 0;
+		return decodeRleIndexed(frame.data, frame.size, request.depth, dither, *frame.destination, deviceOf(shim, frame)) ? kNoErr : kCodecBadDataErr;
 	}
 
 	if (rule == kRuleRpza && (OSType)frame.destinationFormat == tag32())

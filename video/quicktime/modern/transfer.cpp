@@ -1095,6 +1095,11 @@ public:
 	// target: a transfer then looks the columns up once.
 	virtual bool separable() const { return false; }
 
+	// Whether that converter goes through a map of pixels: its columns are then counted down from
+	// the width, while the one that walks the source by steps leaves the last pixel of a row for
+	// after the loop, as the stretch does.
+	virtual bool mapsPixels() const { return true; }
+
 	// The colour of a pixel of the target: the one of its source pixel, or a mean of several for
 	// the samplers that smooth.
 	virtual Color mix(const SourcePlane &plane, int x, int y) const {
@@ -1540,6 +1545,9 @@ public:
 	}
 
 	bool dithersDown() const override { return true; }
+
+	// only a picture that is mirrored from left to right goes through a map
+	bool mapsPixels() const override { return _columnBack; }
 
 	// the pattern of the dither is walked by the pixels that are fetched from the source: every
 	// pixel when the steps are a pixel or more
@@ -2053,7 +2061,7 @@ private:
 // The entry that the dither of a device writes for a pixel: the lookup of the colour holds the
 // entries of a cell of 2 by 2 pixels (or four samples for the pictures that have 8 bits per
 // channel), and the position of the pixel in its row and column says which of them.
-byte ditheredEntry(const IndexedDevice &device, const SourcePlane &plane, bool countsRowsDown, bool dithersDown, const Color &c, int column, int row, int width, int height,
+byte ditheredEntry(const IndexedDevice &device, const SourcePlane &plane, bool countsRowsDown, bool dithersDown, bool mapsPixels, const Color &c, int column, int row, int width, int height,
 		int wholeGroups, bool alphaMixed, bool maskedConverter) {
 	const byte r = (byte)c.red, g = (byte)c.green, b = (byte)c.blue;
 
@@ -2065,7 +2073,7 @@ byte ditheredEntry(const IndexedDevice &device, const SourcePlane &plane, bool c
 
 		// the converters of a flip and of a turn count the rows and the columns down
 		if (dithersDown && plane.hasAlphaChannel())
-			return (byte)(entry >> (((height - row) & 1 ? 0 : 16) + ((width - column) & 1 ? 8 : 0)));
+			return (byte)(entry >> (((height - row) & 1 ? 0 : 16) + ((width - (mapsPixels ? 0 : 1) - column) & 1 ? 8 : 0)));
 
 		// the converter that draws through a mask counts the columns down from the width, and the rows up from the first one
 		if (maskedConverter)
@@ -2148,8 +2156,8 @@ const IndexedDevice &cachedDevice(Version version, uint depth, const byte *rgb, 
 }
 
 // Draw into a device of 1, 2, 4 or 8 bits.
-void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const Common::Rect &area, const Sampler &sampler, const TransferOptions &options,
-		Version version, const MatteMask &mask) {
+void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const Common::Rect &area, const Common::Rect &converterArea, const Sampler &sampler,
+		const TransferOptions &options, Version version, const MatteMask &mask) {
 	Graphics::Surface &out = *target.surface;
 	const IndexedDevice &device = cachedDevice(version, target.depth, target.palette, target.paletteSize);
 
@@ -2231,6 +2239,7 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 
 	const bool countsRows = sampler.countsRowsDown();
 	const bool dithersDown = sampler.dithersDown() && plane.hasAlphaChannel();
+	const bool mapsPixels = sampler.mapsPixels();
 
 	// A copy to a device of 8 bits takes the entry of a colour, dithered or not, with nothing that
 	// depends on the pixels before it
@@ -2276,7 +2285,8 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 					byte index;
 
 					if (dither)
-						index = ditheredEntry(device, plane, countsRows, dithersDown, c, column, y - area.top, width, area.height(), wholeGroups, false, options.maskedDither);
+						index = ditheredEntry(device, plane, countsRows, dithersDown, mapsPixels, c, x - converterArea.left, y - converterArea.top, converterArea.width(), converterArea.height(), wholeGroups, false,
+							options.maskedDither);
 					else
 						index = paletteSource ? device.quantizeEntry(r, g, b) : device.plain(r, g, b);
 
@@ -2444,7 +2454,8 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 			} else if (!dither) {
 				index = paletteSource ? device.quantizeEntry(r, g, b) : device.plain(r, g, b);
 			} else {
-				index = ditheredEntry(device, plane, countsRows, dithersDown, c, column, row, width, area.height(), wholeGroups,
+				index = ditheredEntry(device, plane, countsRows, dithersDown, mapsPixels, c, x - converterArea.left, y - converterArea.top, converterArea.width(),
+					converterArea.height(), wholeGroups,
 					family == kFamilyAlpha && number != kModeStraightAlphaBlend, options.maskedDither);
 			}
 
@@ -2655,7 +2666,16 @@ void drawSampled(const TransferSource &source, const TransferTarget &target, con
 
 	if (target.isIndexed()) {
 		MatteMask indexedMask(options.matte, options.matteOffset, destination, sampler);
-		drawIndexed(plane, target, area, sampler, options, version, indexedMask);
+
+		// The converter of a flip or a turn is given the whole rectangle of the picture, and what a
+		// region leaves out is skipped by its map of pixels: its dither counts from that rectangle
+		Common::Rect converterArea = area;
+		if (sampler.dithersDown() && options.clip && !options.clip->isRect()) {
+			converterArea = destination;
+			converterArea.clip(Common::Rect(out.w, out.h));
+		}
+
+		drawIndexed(plane, target, area, converterArea, sampler, options, version, indexedMask);
 		return;
 	}
 

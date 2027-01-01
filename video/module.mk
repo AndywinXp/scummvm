@@ -150,6 +150,7 @@ MODULE_OBJS += \
 	quicktime/modern/codec_cinepak.o \
 	quicktime/modern/codec_formats.o \
 	quicktime/modern/codec_matte.o \
+	quicktime/modern/codec_rle.o \
 	quicktime/modern/codec_rpza.o \
 	quicktime/modern/codec_select.o \
 	quicktime/modern/codec_sequence.o \

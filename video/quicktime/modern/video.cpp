@@ -180,7 +180,7 @@ bool VideoMediaHandler::IcmDecoder::describe(Layer *target, DrawState &state) {
 	state.format = surface.format;
 	state.rect = _handler.boundsOf(target);
 
-	if (compositor.display().isIndexed()) {
+	if (compositor.display().isIndexed() && !(ownLayer && surface.format.bytesPerPixel != 1)) {
 		state.palette = ownLayer ? target->palette() : compositor.palette();
 		state.paletteSize = compositor.display().paletteSize();
 		state.depth = compositor.display().depth;
