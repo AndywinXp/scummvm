@@ -101,6 +101,7 @@ MODULE_OBJS += \
 	quicktime/legacy/controller_actions.o \
 	quicktime/legacy/controller_bar.o \
 	quicktime/legacy/controller_events.o \
+	quicktime/legacy/data_handler.o \
 	quicktime/legacy/fixmath.o \
 	quicktime/legacy/geometry.o \
 	quicktime/legacy/media.o \
