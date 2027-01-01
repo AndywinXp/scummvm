@@ -36,6 +36,7 @@ using namespace QuickTimeModernIcmTest;
 const OSType kRpza = MKTAG('r', 'p', 'z', 'a');
 const OSType kCinepak = MKTAG('c', 'v', 'i', 'd');
 const OSType kRaw = MKTAG('r', 'a', 'w', ' ');
+const OSType kRle = MKTAG('r', 'l', 'e', ' ');
 
 void icmPut16(Common::Array<byte> &data, uint value) {
 	data.push_back((byte)(value >> 8));
@@ -308,6 +309,52 @@ public:
 				TS_ASSERT_EQUALS(pixelAt(codecs.env, x, y), 0xFF000000u | ((uint32)pixel[0] << 16) | ((uint32)pixel[1] << 8) | pixel[2]);
 			}
 		}
+	}
+
+	void test_a_raw_sample_that_is_shorter_than_its_picture_leaves_the_rows_below_as_they_were() {
+		using namespace QuickTimeModernIcmCodecsTest;
+		CodecEnv codecs(kVersion3_0, 32, 4, 2);
+		Common::ScopedPtr<DecompressionSequence> sequence;
+		DecompressionSequence *raw = codecs.begin(sequence, kRaw, 24);
+		TS_ASSERT(raw);
+		if (!raw)
+			return;
+
+		byte whole[4 * 2 * 3];
+		for (uint i = 0; i < sizeof(whole); i++)
+			whole[i] = (byte)(i + 1);
+
+		FrameOutcome outcome;
+		TS_ASSERT_EQUALS(raw->decompressFrame(whole, sizeof(whole), 0, outcome), kNoErr);
+
+		// one row of grey: the second row keeps the pixels of the first sample
+		byte oneRow[4 * 3];
+		memset(oneRow, 0x80, sizeof(oneRow));
+		TS_ASSERT_EQUALS(raw->decompressFrame(oneRow, sizeof(oneRow), 0, outcome), kNoErr);
+		TS_ASSERT_EQUALS(pixelAt(codecs.env, 0, 0), 0xFF808080u);
+		TS_ASSERT_EQUALS(pixelAt(codecs.env, 0, 1), 0xFF000000u | ((uint32)whole[12] << 16) | ((uint32)whole[13] << 8) | whole[14]);
+	}
+
+	void test_a_run_of_the_animation_codec_that_passes_the_end_of_its_row_goes_on_in_the_next_row() {
+		using namespace QuickTimeModernIcmCodecsTest;
+		CodecEnv codecs(kVersion3_0, 32, 4, 2);
+		Common::ScopedPtr<DecompressionSequence> sequence;
+		DecompressionSequence *rle = codecs.begin(sequence, kRle, 24);
+		TS_ASSERT(rle);
+		if (!rle)
+			return;
+
+		// row 0: leave nothing, repeat one pixel six times (four of the row and two of the next),
+		// end of row; row 1: leave two pixels behind (the run of the first row took them), repeat
+		// another pixel twice, end of row
+		static const byte sample[] = {0x00, 0x00, 0x00, 0x12, 0x00, 0x00, 0x01, 0xFA, 0x0A, 0x14, 0x1E, 0xFF, 0x03, 0xFE, 0x32, 0x3C, 0x46, 0xFF};
+		FrameOutcome outcome;
+		TS_ASSERT_EQUALS(rle->decompressFrame(sample, sizeof(sample), 0, outcome), kNoErr);
+		TS_ASSERT_EQUALS(pixelAt(codecs.env, 3, 0), 0xFF0A141Eu);
+		TS_ASSERT_EQUALS(pixelAt(codecs.env, 0, 1), 0xFF0A141Eu);
+		TS_ASSERT_EQUALS(pixelAt(codecs.env, 1, 1), 0xFF0A141Eu);
+		TS_ASSERT_EQUALS(pixelAt(codecs.env, 2, 1), 0xFF323C46u);
+		TS_ASSERT_EQUALS(pixelAt(codecs.env, 3, 1), 0xFF323C46u);
 	}
 
 	void test_a_raw_picture_reaches_a_destination_of_16_bits_through_the_picture_of_the_codec() {

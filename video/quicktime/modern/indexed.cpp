@@ -29,7 +29,8 @@ namespace QuickTimeModern {
 
 namespace {
 
-// The patterns of black and white pixels that stand for the 17 levels of grey on a device of two colours.
+// The patterns of black and white pixels that stand for the 17 levels of grey on a device of two
+// colours.
 const uint32 kGrayPatterns[17] = {
 	0xFFFFFFFFu, 0x77FFFFFFu, 0x77FFDDFFu, 0x55FFDDFFu, 0x55FF55FFu, 0x55BB55FFu, 0x55BB55EEu, 0x55AA55EEu, 0x55AA55AAu,
 	0x11AA11AAu, 0x11AA44AAu, 0x00AA44AAu, 0x00AA00AAu, 0x004400AAu, 0x00440088u, 0x00000088u, 0x00000000u
@@ -39,7 +40,8 @@ inline int clampChannel(int value) {
 	return value < 0 ? 0 : (value > 255 ? 255 : value);
 }
 
-// The entries of four samples of a colour, each with the error of the earlier ones added, as the four bytes of one number.
+// The entries of four samples of a colour, each with the error of the earlier ones added, as the
+// four bytes of one number.
 uint32 diffusedEntries(const byte *rgb, const byte *inverse, int red, int green, int blue) {
 	int redError = 0, greenError = 0, blueError = 0;
 	uint32 packed = 0;
@@ -132,7 +134,8 @@ void buildGrayLinks(const byte *rgb, uint colors, byte *links) {
 	do {
 		changed = false;
 
-		// upwards: a level that has no entry takes the one of the level below it, and the next level is left for the next round
+		// upwards: a level that has no entry takes the one of the level below it, and the next
+		// level is left for the next round
 		int position = 1;
 		do {
 			int level = position++;
@@ -161,14 +164,21 @@ void buildGrayLinks(const byte *rgb, uint colors, byte *links) {
 		links[i] = (byte)levels[i];
 }
 
-IndexedDevice::IndexedDevice(QuickTime::Version version) : _version(version), _depth(8), _colors(0), _standard(false), _gray(false) {
+IndexedDevice::IndexedDevice(QuickTime::Version version) : _version(version), _depth(8), _colors(0), _ready(false), _standard(false), _gray(false) {
 	memset(_palette, 0, sizeof(_palette));
 	memset(_grayLinks, 0, sizeof(_grayLinks));
 }
 
 void IndexedDevice::setPalette(uint depth, const byte *rgb, uint colors) {
+	colors = MIN<uint>(colors, 256);
+
+	// A picture is drawn many times with the same table, and the tables take long to build
+	if (_ready && depth == _depth && colors == _colors && memcmp(_palette, rgb, colors * 3) == 0)
+		return;
+
+	_ready = true;
 	_depth = depth;
-	_colors = MIN<uint>(colors, 256);
+	_colors = colors;
 	memcpy(_palette, rgb, _colors * 3);
 	_inverse.resize(4096);
 
@@ -222,6 +232,15 @@ byte IndexedDevice::quantize(byte red, byte green, byte blue) const {
 	return nearest(red, green, blue);
 }
 
+byte IndexedDevice::quantizeDirect16(byte red, byte green, byte blue) const {
+	if (!_gray)
+		return nearest(red, green, blue);
+
+	const uint r5 = red >> 3, g5 = green >> 3, b5 = blue >> 3;
+	const uint r8 = (r5 << 3) | (g5 >> 2), g8 = (g5 << 3) | (b5 >> 2), b8 = b5 << 3;
+	return _grayLinks[(9 * g8 + 5 * r8 + 2 * b8) >> 4];
+}
+
 byte IndexedDevice::quantizeEntry(byte red, byte green, byte blue) const {
 	if (!_gray)
 		return nearest(red, green, blue);
@@ -239,6 +258,13 @@ byte IndexedDevice::quantizeEntry(byte red, byte green, byte blue) const {
 byte IndexedDevice::mapped(byte red, byte green, byte blue) const {
 	if (_depth == 1 && _standard)
 		return _grayLinks[(9 * green + 5 * red + 2 * blue) >> 4];
+
+	return nearest(red, green, blue);
+}
+
+byte IndexedDevice::mappedFiveBits(byte red, byte green, byte blue) const {
+	if (_depth == 1 && _standard)
+		return 5 * (red >> 3) + 9 * (green >> 3) + 2 * (blue >> 3) < 256 ? 1 : 0;
 
 	return nearest(red, green, blue);
 }

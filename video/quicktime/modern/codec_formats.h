@@ -68,6 +68,14 @@ inline bool descriptionIsGrey(uint16 depth) {
 bool descriptionPalette(const QuickTime::SampleDescription &description, DescriptionPalette &palette);
 
 /**
+ * The colour table that a display which follows the movie shows: the table of
+ * the movie, else the one of the first video description with indexed data.
+ *
+ * @return false when the movie has no table
+ */
+bool moviePalette(const QuickTime::MovieInfo &movie, DescriptionPalette &palette);
+
+/**
  * The colour table of a display of 1, 2, 4 or 8 bits in the modern releases:
  * the default table of the depth, with white first and black last, which is
  * also what the codecs assume for data that names no table.

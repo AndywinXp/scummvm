@@ -311,6 +311,12 @@ public:
 	 * stands would do.
 	 */
 	const Graphics::Surface *render() override;
+
+	/**
+	 * Whether the palette changed in the picture that the last render() gave,
+	 * against the picture before it. The first picture of a movie reports its
+	 * palette. Each change is reported once, after the render() that shows it.
+	 */
 	bool paletteChanged() const override;
 	const byte *palette() const override;
 
@@ -574,6 +580,7 @@ private:
 	bool _settling;
 	bool _screenLocked;
 	bool _stale;
+	bool _paletteReported; // what paletteChanged() answers: the palette changed in the picture that render() handed out
 	int32 _language;
 	CallBack *_rateCallBack;
 	CallBack *_timeCallBack;

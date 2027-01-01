@@ -25,6 +25,7 @@
 #include "common/util.h"
 
 #include "video/quicktime/modern/indexed_tables.h"
+#include "video/quicktime/modern/matte.h"
 #include "video/quicktime/modern/transfer.h"
 
 namespace QuickTimeModern {
@@ -50,8 +51,12 @@ Compositor::Compositor(const DisplayModel &display, Version version) : _display(
 	if (!display.isIndexed())
 		return;
 
-	// the modern releases show the default colour table of the depth, with white first, where the display model of a depth has the one of the drivers of
-	// the older engines; a palette that the host has set is the display's own
+	// the first picture brings the palette to the host
+	_paletteChanged = true;
+
+	// the modern releases show the default colour table of the depth, with white first, where the
+	// display model of a depth has the one of the drivers of the older engines; a palette that the
+	// host has set is the display's own
 	if (display.paletteMode == DisplayModel::kPaletteCustom)
 		memcpy(_palette, display.palette, sizeof(_palette));
 	else
@@ -188,7 +193,8 @@ void Compositor::drawThrough(const Layer &source, const Common::Rect &sourceRect
 	if (!out.w || !out.h || !source.surface().w || !source.surface().h)
 		return;
 
-	// The surfaces start at the top left corner of their area; the matrix and the clip are in movie coordinates
+	// The surfaces start at the top left corner of their area; the matrix and the clip are in movie
+	// coordinates
 	int originX = destination ? destination->bounds().left : _box.left;
 	int originY = destination ? destination->bounds().top : _box.top;
 	Matrix local = matrix;
@@ -215,6 +221,28 @@ void Compositor::drawThrough(const Layer &source, const Common::Rect &sourceRect
 	if (out.format.bytesPerPixel == 1)
 		to = TransferTarget(*out.surfacePtr(), destination ? 8 : _display.depth, destination ? destination->palette() : _palette,
 			destination ? 256 : _display.paletteSize());
+
+	// The matte of a track is dithered where the clip lets the picture through and the picture is
+	// copied through the bits of it
+	Region shown;
+	if (matte && matte->shortRows && path == kPathCopyBits && matrixType(local) < kMatrixRotate && local.m[0][0] > 0 && local.m[1][1] > 0) {
+		Common::Rect placed = sourceRect;
+		transformRect(local, placed);
+		MatteMask::ofImage(*matte, sourceRect, placed, options.clip, _version, shown);
+		options.matte = nullptr;
+		options.clip = &shown;
+	} else if (matte && matte->shortRows && path == kPathImageCodec && matrixType(local) <= kMatrixTranslate) {
+		Common::Rect placed = sourceRect;
+		transformRect(local, placed);
+
+		const uint bits = to.isIndexed() ? to.depth : out.format.bytesPerPixel * 8;
+		if (MatteMask::ofSequence(*matte, sourceRect, placed, sourceRect.top, options.clip, Common::Rect(out.w, out.h), MatteMask::pixelShift(bits), _version,
+				shown)) {
+			options.matte = nullptr;
+			options.clip = &shown;
+			options.mode = GraphicsMode();
+		}
+	}
 
 	transferWarp(from, sourceRect, local, to, options, _version);
 

@@ -98,8 +98,11 @@ RleUnits unitsOf(uint depth, uint width) {
  */
 class RleQt : public QtCodec {
 public:
-	RleQt(uint16 width, uint16 height, uint16 depth, bool rawRunDefect);
-	~RleQt() override { _indexes.free(); }
+	RleQt(uint16 width, uint16 height, uint16 depth, bool rawRunDefect, bool uncheckedRuns);
+	~RleQt() override {
+		_indexes.free();
+		_picture.free();
+	}
 
 	const Graphics::Surface *decodeFrame(Common::SeekableReadStream &stream) override;
 	Graphics::PixelFormat getPixelFormat() const override;
@@ -112,6 +115,8 @@ private:
 	bool parseHeader(const byte *data, uint32 size, RleHeader &header) const;
 	bool buildRows(const byte *data, uint32 size, const RleHeader &header, Common::Array<byte> &out, uint &rows, Common::Array<byte> &repeated) const;
 	const Graphics::Surface *decodeOneBit(const byte *data, uint32 size, const RleHeader &header);
+	const Graphics::Surface *decodeUnchecked(const byte *data, uint32 size, const RleHeader &header);
+	void storePixel(int64 position, uint32 value);
 	const Graphics::Surface *expandBits();
 
 	uint16 _width;
@@ -119,17 +124,19 @@ private:
 	uint16 _depth;
 	bool _oneBit;
 	bool _rawRunDefect;
+	bool _unchecked;       // the decoder of QuickTime 3 and later: the codes are followed wherever they lead
 	uint8 _bitmapOutput; // the bitmap type that the frames are written for, 0 for raw output
 	RleUnits _units;
 	Common::Array<byte> _repeated; // 8 bit data: the units that a run repeated, per row, until they are drawn again
 	Common::ScopedPtr<Image::QTRLEDecoder> _decoder;
 	Common::Array<byte> _bits;  // one bit depth: the packed image
 	Graphics::Surface _indexes; // one bit depth: the image as palette indexes
+	Graphics::Surface _picture; // the image of the decoder that follows the codes unchecked
 	const Graphics::Surface *_last;
 };
 
-RleQt::RleQt(uint16 width, uint16 height, uint16 depth, bool rawRunDefect) : _width(width), _height(height), _depth(depth),
-		_oneBit(depth == 1 || depth == 33), _rawRunDefect(rawRunDefect), _bitmapOutput(0), _last(nullptr) {
+RleQt::RleQt(uint16 width, uint16 height, uint16 depth, bool rawRunDefect, bool uncheckedRuns) : _width(width), _height(height), _depth(depth),
+		_oneBit(depth == 1 || depth == 33), _rawRunDefect(rawRunDefect), _unchecked(false), _bitmapOutput(0), _last(nullptr) {
 	_units.unitBytes = 0;
 	_units.unitsPerRow = 0;
 	_units.pixelsPerUnit = 1;
@@ -152,6 +159,12 @@ RleQt::RleQt(uint16 width, uint16 height, uint16 depth, bool rawRunDefect) : _wi
 	// the decoder lays its rows out with whole units
 	const uint codedWidth = _units.pixelsPerUnit > 1 ? _units.unitsPerRow * _units.pixelsPerUnit : width;
 	_decoder.reset(new Image::QTRLEDecoder(codedWidth, height, pixelDepth));
+
+	if (uncheckedRuns && (pixelDepth == 8 || pixelDepth == 16 || pixelDepth == 24 || pixelDepth == 32)) {
+		_unchecked = true;
+		_picture.create(width, height, _decoder->getPixelFormat());
+		memset(_picture.getPixels(), 0, (size_t)_picture.pitch * height);
+	}
 }
 
 Graphics::PixelFormat RleQt::getPixelFormat() const {
@@ -425,6 +438,130 @@ const Graphics::Surface *RleQt::expandBits() {
 	return &_indexes;
 }
 
+// The bytes that a sample does not have read as zeros.
+static inline byte sampleByte(const byte *data, uint32 size, uint32 at) {
+	return at < size ? data[at] : 0;
+}
+
+// A pixel of the image counted from its first one: what falls outside the image is not kept.
+void RleQt::storePixel(int64 position, uint32 value) {
+	if (position < 0 || position >= (int64)_width * _height)
+		return;
+
+	byte *pixel = (byte *)_picture.getBasePtr((int)(position % _width), (int)(position / _width));
+	switch (_picture.format.bytesPerPixel) {
+	case 1:
+		*pixel = (byte)value;
+		break;
+	case 2:
+		*(uint16 *)(void *)pixel = (uint16)value;
+		break;
+	case 3:
+		pixel[0] = (byte)value;
+		pixel[1] = (byte)(value >> 8);
+		pixel[2] = (byte)(value >> 16);
+		break;
+	default:
+		*(uint32 *)(void *)pixel = value;
+		break;
+	}
+}
+
+// QuickTime 3 and later follow the codes of a row wherever they lead: a run that goes past the end
+// of its row goes on into the next one (the image is one run of memory) and the data that the
+// sample does not have reads as zeros. The first byte of a row is the number of units to leave
+// behind; then come runs, a count above 0 of units to copy, a count below -1 of one unit to
+// repeat, 0 followed by more units to leave behind (0 ends the row), and -1 to end the row. A row
+// that starts with 0 ends the sample.
+const Graphics::Surface *RleQt::decodeUnchecked(const byte *data, uint32 size, const RleHeader &header) {
+	const uint depth = _depth;
+	const uint unitBytes = _units.unitBytes;
+	const uint pixelsPerUnit = _units.pixelsPerUnit;
+	const int64 width = _width;
+	const int64 tailPixels = width & 3;
+	const Graphics::PixelFormat &format = _picture.format;
+	uint32 pos = header.dataOffset;
+
+	int64 rowStart = (int64)header.startLine * width;
+	for (uint row = 0; row < header.lines; row++) {
+		if (sampleByte(data, size, pos) == 0)
+			break;
+
+		int64 destination = rowStart;
+		const int64 tailStart = rowStart + (width & ~(int64)3);
+		uint skip = sampleByte(data, size, pos);
+		pos++;
+
+		for (;;) {
+			destination += (int64)pixelsPerUnit * ((int64)skip - 1);
+			int code = (int8)sampleByte(data, size, pos);
+			pos++;
+
+			while (code != 0 && code != -1) {
+				const uint units = code > 0 ? (uint)code : (uint)-code;
+				uint32 repeated[4] = {0, 0, 0, 0};
+				uint repeatedPixels = 0;
+
+				for (uint unit = 0; unit < units; unit++) {
+					uint32 pixels[4];
+					uint count = 1;
+
+					if (code < 0 && unit > 0) {
+						memcpy(pixels, repeated, sizeof(pixels));
+						count = repeatedPixels;
+					} else {
+						if (depth == 8) {
+							for (uint i = 0; i < 4; i++)
+								pixels[i] = sampleByte(data, size, pos + i);
+
+							count = 4;
+						} else if (depth == 16) {
+							pixels[0] = ((uint32)sampleByte(data, size, pos) << 8) | sampleByte(data, size, pos + 1);
+						} else if (depth == 24) {
+							pixels[0] = format.RGBToColor(sampleByte(data, size, pos), sampleByte(data, size, pos + 1),
+								sampleByte(data, size, pos + 2));
+						} else {
+							pixels[0] = format.ARGBToColor(sampleByte(data, size, pos), sampleByte(data, size, pos + 1),
+								sampleByte(data, size, pos + 2), sampleByte(data, size, pos + 3));
+						}
+
+						pos += unitBytes;
+						if (code < 0) {
+							memcpy(repeated, pixels, sizeof(pixels));
+							repeatedPixels = count;
+						}
+					}
+
+					// the last unit of a run is cut at the end of a row that ends inside a unit
+					// of 4 pixels
+					if (unit + 1 == units && depth == 8 && destination == tailStart && tailPixels != 0)
+						count = (uint)tailPixels;
+
+					for (uint i = 0; i < count; i++)
+						storePixel(destination + i, pixels[i]);
+
+					destination += count;
+				}
+
+				code = (int8)sampleByte(data, size, pos);
+				pos++;
+			}
+
+			if (code == -1)
+				break;
+
+			skip = sampleByte(data, size, pos);
+			pos++;
+			if (skip == 0)
+				break;
+		}
+
+		rowStart += width;
+	}
+
+	return &_picture;
+}
+
 const Graphics::Surface *RleQt::decodeFrame(Common::SeekableReadStream &stream) {
 	const uint32 size = stream.size() - stream.pos();
 	Common::Array<byte> sample;
@@ -441,6 +578,11 @@ const Graphics::Surface *RleQt::decodeFrame(Common::SeekableReadStream &stream) 
 			return expandBits();
 
 		_last = decodeOneBit(sample.data(), size, header);
+		return _last;
+	}
+
+	if (_unchecked) {
+		_last = header.empty ? &_picture : decodeUnchecked(sample.data(), size, header);
 		return _last;
 	}
 
@@ -479,7 +621,7 @@ const Graphics::Surface *RleQt::decodeFrame(Common::SeekableReadStream &stream) 
 } // End of anonymous namespace
 
 Image::Codec *createRleCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version) {
-	return new RleQt(width, height, depth, (profile.releaseMask & kProfileRle32RawRuns) != 0 && version >= kVersion2_12);
+	return new RleQt(width, height, depth, (profile.releaseMask & kProfileRle32RawRuns) != 0 && version >= kVersion2_12, version >= kVersion3_0);
 }
 
 } // End of namespace QuickTime

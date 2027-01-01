@@ -54,7 +54,8 @@ static const uint kDitherLookupCells = 0x4000;
  * @param rgb          Red, green and blue bytes of the entries of the palette.
  * @param inverse      The inverse table of the palette: 4096 entries, 16 steps for each channel.
  * @param skipsValues  Whether the cube is walked as 3.0 does.
- * @param entries      Receives kDitherLookupCells numbers; the cells that the walk does not reach are 0.
+ * @param entries      Receives kDitherLookupCells numbers; the cells that the walk does not reach
+ *                     are 0.
  */
 void buildDitherLookup(const byte *rgb, uint colors, const byte *inverse, bool skipsValues, uint32 *entries);
 
@@ -121,6 +122,16 @@ public:
 	byte quantize(byte red, byte green, byte blue) const;
 
 	/**
+	 * The entry that stands for a pixel of 15 bits when it is copied without
+	 * dithering to a grey device: the luminance is taken from three bytes that
+	 * run on from the red field of the pixel (the red with the first three bits
+	 * of the green after it, the green with the first three of the blue, and
+	 * the blue alone), the arguments being the colour with its channels
+	 * extended to 8 bits.
+	 */
+	byte quantizeDirect16(byte red, byte green, byte blue) const;
+
+	/**
 	 * The entry that stands for a colour of a colour table (the colour that an
 	 * indexed picture says its data means): the same as quantize() except that
 	 * the grey devices work out the luminance from the 16 bit components of the
@@ -135,6 +146,14 @@ public:
 	 */
 	byte mapped(byte red, byte green, byte blue) const;
 
+	/**
+	 * The entry that stands for a colour when its channels count with 5 bits, as
+	 * those of a pixel of 15 bits do: the black and white device is black below
+	 * 16 levels of the weighted sum of the channels, the others take the
+	 * nearest entry.
+	 */
+	byte mappedFiveBits(byte red, byte green, byte blue) const;
+
 	/** The entry that is nearest to a colour, through the inverse table. */
 	byte nearest(byte red, byte green, byte blue) const;
 
@@ -148,7 +167,8 @@ public:
 	 * The index that a copy with the dither flag writes for a colour of 8 bits
 	 * per channel.
 	 *
-	 * @param columnsLeft  The number of columns that follow the pixel in its row of the rectangle that is drawn.
+	 * @param columnsLeft  The number of columns that follow the pixel in its row of the rectangle
+	 *                     that is drawn.
 	 * @param rowNumber    The row of the pixel in that rectangle, counted from 1.
 	 */
 	byte dithered(byte red, byte green, byte blue, int columnsLeft, int rowNumber) const;
@@ -161,6 +181,7 @@ private:
 	uint _depth;
 	uint _colors;
 	byte _palette[256 * 3];
+	bool _ready; // the tables below were built for the colour table that the device holds
 	bool _standard;
 	bool _gray;
 	byte _grayLinks[256];

@@ -22,10 +22,13 @@
 #include "video/quicktime/codecs/qt_codecs.h"
 
 #include "common/array.h"
+#include "common/ptr.h"
 #include "common/stream.h"
 #include "common/util.h"
 
 #include "video/quicktime/codecs/svq1_decoder.h"
+#include "video/quicktime/codecs/yuv9_entries.h"
+#include "video/quicktime/codecs/yuv_entries.h"
 #include "video/quicktime/common/pixel/yuv.h"
 #include "video/quicktime/common/pixel/yuv9.h"
 
@@ -36,22 +39,29 @@ namespace {
 /**
  * Sorenson Video 1 as a codec of the built-in set.
  *
- * The decoder gives planes with one chroma sample for each 4x4 luma samples, which leave as 32 bit pixels the way the
- * release converts them. QuickTime 3.0 writes the picture as packed 4:2:2 component video, with the chroma of every 4x4
- * block repeated, which the converter of component video makes red, green and blue. The later releases hand the planes to
- * the converter of the display as they are, which interpolates the chroma and stretches the video range of the luma. For a
- * display of 15 or 16 bits it also adds noise to the luma, and the codec writes the words of the display itself.
+ * The decoder gives planes with one chroma sample for each 4x4 luma samples, which leave as 32 bit
+ * pixels the way the release converts them. QuickTime 3.0 writes the picture as packed 4:2:2
+ * component video, with the chroma of every 4x4 block repeated, which the converter of component
+ * video makes red, green and blue. The later releases hand the planes to the converter of the
+ * display as they are, which interpolates the chroma and stretches the video range of the luma. For
+ * a display of 15 or 16 bits it also adds noise to the luma, and the codec writes the words of the
+ * display itself.
  */
 class Svq1Qt : public QtCodec {
 public:
-	Svq1Qt(uint16 width, uint16 height, bool planarOutput, bool lumaNoise) : _decoder(width, height), _imageWidth(width),
-			_imageHeight(height), _planarOutput(planarOutput), _lumaNoise(lumaNoise), _output(kOutput32), _component(1.0) {
+	Svq1Qt(uint16 width, uint16 height, Version version) : _decoder(width, height), _version(version), _imageWidth(width),
+			_imageHeight(height), _planarOutput(version >= kVersion4_12), _lumaNoise(version >= kVersion4_12), _output(kOutput32),
+			_component(1.0) {
 		makeSurface();
 	}
 
-	~Svq1Qt() override { _surface.free(); }
+	~Svq1Qt() override {
+		_surface.free();
+		_indices.free();
+	}
 
 	const Graphics::Surface *decodeFrame(Common::SeekableReadStream &stream) override;
+	const Graphics::Surface *decodeIndexed(Common::SeekableReadStream &stream, const DisplayEntries &display) override;
 	Graphics::PixelFormat getPixelFormat() const override { return _surface.format; }
 	void setOutput(OutputType type, uint8 bitmapType) override;
 
@@ -67,6 +77,7 @@ private:
 	void convertPacked(const Svq1Picture &picture);
 
 	Svq1Decoder _decoder;
+	Version _version;
 	int _imageWidth;
 	int _imageHeight;
 	bool _planarOutput;
@@ -75,7 +86,11 @@ private:
 	YuvToRgb _component;
 	Yuv9ToRgb _planar;
 	Graphics::Surface _surface;
+	Graphics::Surface _indices;
+	Common::ScopedPtr<YuvEntries> _entries;
+	Common::ScopedPtr<Yuv9Entries> _planarEntries;
 	Common::Array<byte> _sample;
+	Common::Array<byte> _rows;
 };
 
 Graphics::PixelFormat Svq1Qt::formatOf(Output output) {
@@ -90,7 +105,8 @@ Graphics::PixelFormat Svq1Qt::formatOf(Output output) {
 }
 
 void Svq1Qt::makeSurface() {
-	// The rows of a display of words are a multiple of 4 bytes apart, which decides how the converter cuts them into pieces
+	// The rows of a display of words are a multiple of 4 bytes apart, which decides how the
+	// converter cuts them into pieces
 	const int width = _output == kOutput32 ? (_imageWidth + 3) & ~3 : (_imageWidth + 1) & ~1;
 	_surface.free();
 	_surface.create(width, (_imageHeight + 3) & ~3, formatOf(_output));
@@ -116,7 +132,8 @@ void Svq1Qt::setOutput(OutputType type, uint8 bitmapType) {
 }
 
 void Svq1Qt::convertPacked(const Svq1Picture &picture) {
-	// The chroma samples of the picture are the numbers 0 to 255 with 128 for no colour; the converter takes them signed.
+	// The chroma samples of the picture are the numbers 0 to 255 with 128 for no colour; the
+	// converter takes them signed.
 	for (int y = 0; y < picture.height; y++) {
 		const byte *luma = picture.y + y * picture.lumaPitch;
 		const byte *blue = picture.u + (y >> 2) * picture.chromaPitch;
@@ -150,10 +167,77 @@ const Graphics::Surface *Svq1Qt::decodeFrame(Common::SeekableReadStream &stream)
 	return &_surface;
 }
 
+// 3.0 writes the picture as component video, with the chroma sample of every 4x4 block repeated and
+// its sign bit inverted, and the converter of component video makes the entries of a display of 256
+// colours from it. The later releases hand over the planes, and a converter of their own makes
+// them.
+const Graphics::Surface *Svq1Qt::decodeIndexed(Common::SeekableReadStream &stream, const DisplayEntries &display) {
+	if (!display.palette || display.colors == 0)
+		return nullptr;
+
+	const uint32 size = stream.size() - stream.pos();
+	_sample.resize(size);
+	if (size == 0 || stream.read(_sample.data(), size) != size)
+		return nullptr;
+
+	if (!_decoder.decodeFrame(_sample.data(), size))
+		return nullptr;
+
+	const Svq1Picture picture = _decoder.picture();
+	if (_planarOutput) {
+		if (!_planarEntries || !_planarEntries->isFor(display.palette, display.colors))
+			_planarEntries.reset(new Yuv9Entries(_version, display.palette, display.colors));
+
+		if (!_indices.getPixels() || _indices.w != _imageWidth || _indices.h != _imageHeight) {
+			_indices.free();
+			_indices.create(_imageWidth, _imageHeight, Graphics::PixelFormat::createFormatCLUT8());
+			memset(_indices.getPixels(), 0, (size_t)_indices.pitch * _indices.h);
+		}
+
+		_planarEntries->convert(picture.y, picture.lumaPitch, picture.u, picture.v, picture.chromaPitch, _imageWidth, _imageHeight,
+			(byte *)_indices.getPixels(), _indices.pitch, display.misalignment);
+		return &_indices;
+	}
+
+	const int rowBytes = 2 * picture.width;
+	_rows.resize((size_t)rowBytes * picture.height);
+	for (int y = 0; y < picture.height; y++) {
+		const byte *luma = picture.y + y * picture.lumaPitch;
+		const byte *blue = picture.u + (y >> 2) * picture.chromaPitch;
+		const byte *red = picture.v + (y >> 2) * picture.chromaPitch;
+		byte *row = _rows.data() + (size_t)y * rowBytes;
+		for (int x = 0; x < picture.width; x += 2) {
+			row[2 * x] = luma[x];
+			row[2 * x + 1] = blue[x >> 2] ^ 0x80;
+			row[2 * x + 2] = luma[x + 1];
+			row[2 * x + 3] = red[x >> 2] ^ 0x80;
+		}
+	}
+
+	if (!_entries || !_entries->isFor(display.palette, display.colors))
+		_entries.reset(new YuvEntries(_version, display.palette, display.colors));
+
+	// the converter sees the picture that was written for it, which is a multiple of 4 pixels wide
+	YuvEntries::Sampling sampling = YuvEntries::of(display, picture.width, picture.height);
+	if (display.columns <= 0 || display.rows <= 0) {
+		sampling.columns = MIN<int>(_imageWidth, picture.width);
+		sampling.rows = MIN<int>(_imageHeight, picture.height);
+	}
+
+	if (!_indices.getPixels() || _indices.w != sampling.columns || _indices.h != sampling.rows) {
+		_indices.free();
+		_indices.create(sampling.columns, sampling.rows, Graphics::PixelFormat::createFormatCLUT8());
+		memset(_indices.getPixels(), 0, (size_t)_indices.pitch * _indices.h);
+	}
+
+	_entries->convert(_rows.data(), rowBytes, picture.height, sampling, (byte *)_indices.getPixels(), _indices.pitch, display.misalignment);
+	return &_indices;
+}
+
 } // End of anonymous namespace
 
 Image::Codec *createSvq1Codec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version) {
-	return new Svq1Qt(width, height, version >= kVersion4_12, version >= kVersion4_12);
+	return new Svq1Qt(width, height, version);
 }
 
 } // End of namespace QuickTime

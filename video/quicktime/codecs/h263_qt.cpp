@@ -22,11 +22,13 @@
 #include "video/quicktime/codecs/qt_codecs.h"
 
 #include "common/array.h"
+#include "common/ptr.h"
 #include "common/stream.h"
 #include "common/util.h"
 
 #include "video/quicktime/codecs/h263_decoder.h"
 #include "video/quicktime/codecs/h263_output.h"
+#include "video/quicktime/codecs/yuv_entries.h"
 
 namespace QuickTime {
 
@@ -45,12 +47,16 @@ namespace {
 class H263Qt : public QtCodec {
 public:
 	H263Qt(uint16 width, uint16 height, Version version) :
-			_decoder(width, height, behaviourOf(version)),
-			_output(styleOf(version), MIN<int>((width + 7) & ~7, _decoder.pictureWidth()), MIN<int>((height + 7) & ~7, _decoder.pictureHeight())),
+			_decoder(width, height, behaviourOf(version)), _version(version), _imageWidth(width), _imageHeight(height),
+			_shownWidth(MIN<int>((width + 7) & ~7, _decoder.pictureWidth())), _shownHeight(MIN<int>((height + 7) & ~7, _decoder.pictureHeight())),
+			_output(styleOf(version), _shownWidth, _shownHeight),
 			_drawn(true), _drawnBefore(true), _skipsUndrawn(version >= kVersion4_12),
 			_keepsBlocks(version >= kVersion4_12) {}
 
+	~H263Qt() override { _indices.free(); }
+
 	const Graphics::Surface *decodeFrame(Common::SeekableReadStream &stream) override;
+	const Graphics::Surface *decodeIndexed(Common::SeekableReadStream &stream, const DisplayEntries &display) override;
 	Graphics::PixelFormat getPixelFormat() const override { return H263Output::pixelFormat(); }
 
 	// A frame that no display gets, because it only builds the next one, has no bitmap type.
@@ -61,7 +67,15 @@ private:
 	static H263OutputStyle styleOf(Version version);
 
 	H263Decoder _decoder;
+	Version _version;
+	int _imageWidth;
+	int _imageHeight;
+	int _shownWidth;
+	int _shownHeight;
 	H263Output _output;
+	Graphics::Surface _indices;
+	Common::ScopedPtr<YuvEntries> _entries;
+	Common::Array<byte> _rows;
 	bool _drawn;         // Whether the frame that is decoded is shown.
 	bool _drawnBefore;   // Whether the frame before it was.
 	bool _skipsUndrawn;  // Whether a frame that is only decoded is not converted at all.
@@ -112,14 +126,67 @@ const Graphics::Surface *H263Qt::decodeFrame(Common::SeekableReadStream &stream)
 	if (!_decoder.decodeFrame(_sample.data(), size))
 		return nullptr;
 
-	// The later releases convert a picture only when the frame is drawn. When the frame before was drawn too, they leave the blocks that
-	// the picture did not code as they were, which is why a picture can differ from the one that a seek to the same frame shows. 3.0
-	// converts every picture, whole.
+	// The later releases convert a picture only when the frame is drawn. When the frame before was
+	// drawn too, they leave the blocks that the picture did not code as they were, which is why a
+	// picture can differ from the one that a seek to the same frame shows. 3.0 converts every
+	// picture, whole.
 	if (_skipsUndrawn && !_drawn)
 		return &_output.surface();
 
 	_output.update(_decoder, !(_keepsBlocks && shownBefore));
 	return &_output.surface();
+}
+
+// 3.0 hands the planes to component video as rows of groups of four bytes, the chroma samples
+// repeated for two rows and their sign bit inverted, and the converter of component video makes the
+// entries of a display of 256 colours from them. The later releases convert the planes themselves.
+const Graphics::Surface *H263Qt::decodeIndexed(Common::SeekableReadStream &stream, const DisplayEntries &display) {
+	if (_version >= kVersion4_12 || !display.palette || display.colors == 0)
+		return nullptr;
+
+	const uint32 size = stream.size() - stream.pos();
+	_sample.resize(size);
+	if (size == 0 || stream.read(_sample.data(), size) != size)
+		return nullptr;
+
+	// a frame that gives no picture leaves the picture as it was
+	if (!_decoder.decodeFrame(_sample.data(), size))
+		return nullptr;
+
+	const H263Frame &picture = _decoder.picture();
+	const int rowBytes = 2 * _shownWidth;
+	_rows.resize((size_t)rowBytes * _shownHeight);
+	for (int y = 0; y < _shownHeight; y++) {
+		const byte *luma = picture.plane[0].at(0, y);
+		const byte *blue = picture.plane[1].at(0, y >> 1);
+		const byte *red = picture.plane[2].at(0, y >> 1);
+		byte *row = _rows.data() + (size_t)y * rowBytes;
+		for (int x = 0; x < _shownWidth; x += 2) {
+			row[2 * x] = luma[x];
+			row[2 * x + 1] = blue[x >> 1] ^ 0x80;
+			row[2 * x + 2] = luma[x + 1];
+			row[2 * x + 3] = red[x >> 1] ^ 0x80;
+		}
+	}
+
+	if (!_entries || !_entries->isFor(display.palette, display.colors))
+		_entries.reset(new YuvEntries(_version, display.palette, display.colors));
+
+	// the converter sees the picture that was written for it, which is a multiple of 8 pixels wide
+	YuvEntries::Sampling sampling = YuvEntries::of(display, _shownWidth, _shownHeight);
+	if (display.columns <= 0 || display.rows <= 0) {
+		sampling.columns = MIN<int>(_imageWidth, _shownWidth);
+		sampling.rows = MIN<int>(_imageHeight, _shownHeight);
+	}
+
+	if (!_indices.getPixels() || _indices.w != sampling.columns || _indices.h != sampling.rows) {
+		_indices.free();
+		_indices.create(sampling.columns, sampling.rows, Graphics::PixelFormat::createFormatCLUT8());
+		memset(_indices.getPixels(), 0, (size_t)_indices.pitch * _indices.h);
+	}
+
+	_entries->convert(_rows.data(), rowBytes, _shownHeight, sampling, (byte *)_indices.getPixels(), _indices.pitch, display.misalignment);
+	return &_indices;
 }
 
 } // End of anonymous namespace

@@ -29,6 +29,26 @@
 namespace QuickTime {
 
 /**
+ * What a decoder that picks the entries of a display of 256 colours needs to know of the display.
+ *
+ * The dither lookup has a number for each colour cell, made of 5 bits of red, 5 of green and the 4
+ * high bits of blue; the number holds the four entries that dither that colour, one in each byte.
+ */
+struct DisplayEntries {
+	const byte *palette;  // Red, green and blue bytes of the entries.
+	uint colors;          // The number of entries.
+	const uint32 *dither; // The dither lookup of the display.
+	uint misalignment;    // The address of the first pixel in the memory of the display, modulo 8.
+	int columns;          // The size of the rectangle that the picture is drawn in; 0 for the picture as it is.
+	int rows;
+	int32 xScale;         // The factors that stretch the part of the picture that is drawn to that rectangle, 16.16 numbers.
+	int32 yScale;
+	Common::Rect source;  // The part of the picture that is drawn.
+
+	DisplayEntries() : palette(nullptr), colors(0), dither(nullptr), misalignment(0), columns(0), rows(0), xScale(0x10000), yScale(0x10000) {}
+};
+
+/**
  * Base of the decoders of the built-in set.
  *
  * The module of a release does not decode the same way for raw output and for
@@ -64,6 +84,29 @@ public:
 	 * @param extensions  The atoms that follow the fixed part of the description.
 	 */
 	virtual void setDescriptionExtensions(const byte *extensions, uint32 size) {}
+
+	/**
+	 * The number of rows of the last frame that its sample reached.
+	 *
+	 * A sample that is shorter than its picture converts only the rows that it covers, and the
+	 * rows below are left to the destination as they are. A decoder that always makes the whole
+	 * picture answers a negative number.
+	 */
+	virtual int rowsDecoded() const { return -1; }
+
+	/**
+	 * Decodes a frame into the entries of a display of 256 colours.
+	 *
+	 * Some decoders do not hand out colours for the engine to dither: they pick
+	 * the entry of every pixel themselves. A frame that changes only part of the
+	 * picture leaves the entries of the rest as they were.
+	 *
+	 * @param stream   The compressed frame.
+	 * @param display  The display that the entries are for.
+	 * @return The picture, one entry to a byte, or null for a damaged frame and for a
+	 *         decoder that does not write entries.
+	 */
+	virtual const Graphics::Surface *decodeIndexed(Common::SeekableReadStream &stream, const DisplayEntries &display) { return nullptr; }
 };
 
 /**
@@ -97,9 +140,9 @@ Image::Codec *createH263Codec(const CodecProfile &profile, uint16 width, uint16 
 /**
  * @name Components of the Photo-JPEG and Indeo modules
  *
- * The Photo-JPEG module is a codec adapter over a decoder of its own, with the band sizes of the module. The Indeo
- * modules have a component of their own: for some displays they write the pixels of the display with tables of
- * their own, which the protocol of the adapter has no room for.
+ * The Photo-JPEG module is a codec adapter over a decoder of its own, with the band sizes of the
+ * module. The Indeo modules have a component of their own: for some displays they write the pixels
+ * of the display with tables of their own, which the protocol of the adapter has no room for.
  */
 //@{
 Component *createJpegComponent(const CodecProfile &profile, Version version);

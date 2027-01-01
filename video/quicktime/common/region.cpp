@@ -79,6 +79,99 @@ void Region::offset(int dx, int dy) {
 	}
 }
 
+void Region::setBitmap(const byte *bits, int rowBytes, const Common::Rect &bounds) {
+	_bands.clear();
+	if (!bits || bounds.isEmpty())
+		return;
+
+	Common::Array<int> spans;
+	for (int y = 0; y < bounds.height(); y++) {
+		const byte *row = bits + y * rowBytes;
+		int start = -1;
+
+		spans.clear();
+		for (int x = 0; x < bounds.width(); x++) {
+			const bool set = (row[x >> 3] & (0x80 >> (x & 7))) != 0;
+			if (set && start < 0) {
+				start = x;
+			} else if (!set && start >= 0) {
+				spans.push_back(bounds.left + start);
+				spans.push_back(bounds.left + x);
+				start = -1;
+			}
+		}
+
+		if (start >= 0) {
+			spans.push_back(bounds.left + start);
+			spans.push_back(bounds.right);
+		}
+
+		append(bounds.top + y, bounds.top + y + 1, spans);
+	}
+}
+
+namespace {
+
+// Where a coordinate goes when the range that starts at fromLow and is fromSize long is stretched
+// to the one at toLow: the distance from the start is scaled and rounded, a distance before the
+// start the same way as one after it.
+int mapCoordinate(int value, int fromLow, int fromSize, int toLow, int toSize) {
+	const int distance = value - fromLow;
+	if (fromSize == toSize)
+		return toLow + distance;
+
+	const uint32 magnitude = (uint32)(distance < 0 ? -distance : distance);
+	const int mapped = (int)((magnitude * (uint32)toSize + (uint32)(fromSize >> 1)) / (uint32)fromSize);
+	return toLow + (distance < 0 ? -mapped : mapped);
+}
+
+} // End of anonymous namespace
+
+void Region::map(const Common::Rect &from, const Common::Rect &to) {
+	if (_bands.empty() || from == to || from.isEmpty() || to.isEmpty())
+		return;
+
+	if (from.width() == to.width() && from.height() == to.height()) {
+		offset(to.left - from.left, to.top - from.top);
+		return;
+	}
+
+	if (isRect()) {
+		const Common::Rect rect = bounds();
+		setRect(Common::Rect(mapCoordinate(rect.left, from.left, from.width(), to.left, to.width()),
+			mapCoordinate(rect.top, from.top, from.height(), to.top, to.height()),
+			mapCoordinate(rect.right, from.left, from.width(), to.left, to.width()),
+			mapCoordinate(rect.bottom, from.top, from.height(), to.top, to.height())));
+		return;
+	}
+
+	Common::Array<Event> list;
+	events(list);
+	for (uint i = 0; i < list.size(); i++) {
+		list[i].y = mapCoordinate(list[i].y, from.top, from.height(), to.top, to.height());
+		list[i].x = mapCoordinate(list[i].x, from.left, from.width(), to.left, to.width());
+	}
+
+	Common::sort(list.begin(), list.end(), eventLess);
+
+	// Two points that fall together cancel, as the changes of two rows that come together do
+	Common::Array<Event> kept;
+	uint read = 0;
+	while (read + 1 < list.size()) {
+		if (list[read].y == list[read + 1].y && list[read].x == list[read + 1].x) {
+			read += 2;
+		} else {
+			kept.push_back(list[read]);
+			read++;
+		}
+	}
+
+	if (read + 1 == list.size())
+		kept.push_back(list[read]);
+
+	setEvents(kept);
+}
+
 const Region::Band *Region::bandAt(int y) const {
 	// The bands are sorted: the first one that ends below y is the only one that can hold it
 	uint low = 0, high = _bands.size();
@@ -261,6 +354,87 @@ void Region::combine(const Region &other, Operation operation) {
 	}
 
 	_bands = result._bands;
+}
+
+bool Region::eventLess(const Event &first, const Event &second) {
+	return first.y < second.y || (first.y == second.y && first.x < second.x);
+}
+
+namespace {
+
+// The places where one list of the edges of a row has an edge and the other has not, in order.
+void rowChanges(Common::Array<Region::Event> &list, int y, const Common::Array<int> &above, const Common::Array<int> &row) {
+	uint a = 0, b = 0;
+
+	while (a < above.size() || b < row.size()) {
+		Region::Event event;
+		event.y = y;
+
+		if (b >= row.size() || (a < above.size() && above[a] < row[b])) {
+			event.x = above[a++];
+		} else if (a >= above.size() || row[b] < above[a]) {
+			event.x = row[b++];
+		} else {
+			a++;
+			b++;
+			continue;
+		}
+
+		list.push_back(event);
+	}
+}
+
+} // End of anonymous namespace
+
+void Region::events(Common::Array<Event> &list) const {
+	const Common::Array<int> nothing;
+	list.clear();
+
+	for (uint i = 0; i < _bands.size(); i++) {
+		const Band &band = _bands[i];
+		const bool touches = i > 0 && _bands[i - 1].bottom == band.top;
+
+		// What the rows above leave at their end, and what this band starts with
+		if (i > 0 && !touches)
+			rowChanges(list, _bands[i - 1].bottom, _bands[i - 1].spans, nothing);
+
+		rowChanges(list, band.top, touches ? _bands[i - 1].spans : nothing, band.spans);
+	}
+
+	if (!_bands.empty())
+		rowChanges(list, _bands[_bands.size() - 1].bottom, _bands[_bands.size() - 1].spans, nothing);
+}
+
+void Region::setEvents(const Common::Array<Event> &list) {
+	Common::Array<int> edges;
+	uint i = 0;
+
+	_bands.clear();
+	while (i < list.size()) {
+		const int y = list[i].y;
+
+		// Every point of a row turns an edge on or off
+		for (; i < list.size() && list[i].y == y; i++) {
+			uint at = 0;
+			while (at < edges.size() && edges[at] < list[i].x)
+				at++;
+
+			if (at < edges.size() && edges[at] == list[i].x)
+				edges.remove_at(at);
+			else
+				edges.insert_at(at, list[i].x);
+		}
+
+		if (i < list.size()) {
+			Common::Array<int> spans;
+			for (uint k = 0; k + 1 < edges.size(); k += 2) {
+				spans.push_back(edges[k]);
+				spans.push_back(edges[k + 1]);
+			}
+
+			append(y, list[i].y, spans);
+		}
+	}
 }
 
 } // End of namespace QuickTime

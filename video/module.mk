@@ -59,6 +59,10 @@ MODULE_OBJS += \
 	quicktime/codecs/svq3_residual.o \
 	quicktime/codecs/svq3_tables.o \
 	quicktime/codecs/yuv2_qt.o \
+	quicktime/codecs/yuv9_entries.o \
+	quicktime/codecs/yuv_entries.o \
+	quicktime/codecs/yuv_inverse.o \
+	quicktime/codecs/yuv_noise.o \
 	quicktime/codecs/yvu9.o \
 	quicktime/codecs/yvu9_tables.o \
 	quicktime/common/atom_container.o \
@@ -133,10 +137,12 @@ MODULE_OBJS += \
 	quicktime/modern/controller_bar.o \
 	quicktime/modern/controller_events.o \
 	quicktime/modern/datahandler.o \
+	quicktime/modern/double_rows.o \
 	quicktime/modern/edits.o \
 	quicktime/modern/icm.o \
 	quicktime/modern/indexed.o \
 	quicktime/modern/indexed_tables.o \
+	quicktime/modern/matte.o \
 	quicktime/modern/media.o \
 	quicktime/modern/movie.o \
 	quicktime/modern/movie_controller.o \

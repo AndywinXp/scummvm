@@ -26,6 +26,7 @@
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/icm.h"
 #include "video/quicktime/modern/indexed.h"
+#include "video/quicktime/modern/matte.h"
 #include "video/quicktime/modern/transfer.h"
 
 namespace QuickTimeModern {
@@ -34,11 +35,13 @@ using namespace QuickTime;
 
 namespace {
 
-// The bits that a codec answers when a frame is finished: it is done with the source data and with the destination.
+// The bits that a codec answers when a frame is finished: it is done with the source data and with
+// the destination.
 const uint16 kCompletionDone = 3;
 const uint16 kCompletionDropped = 1 << 6;
 
-// A matrix that scales to nothing leaves nothing to draw (the scale of a rotation is not in the diagonal).
+// A matrix that scales to nothing leaves nothing to draw (the scale of a rotation is not in the
+// diagonal).
 bool hasNothingToDraw(const Matrix &matrix) {
 	return matrixType(matrix) < kMatrixRotate && (matrix.m[0][0] == 0 || matrix.m[1][1] == 0);
 }
@@ -47,15 +50,18 @@ uint32 catchUpCondition(uint32 flags) {
 	return (flags & kFrameCatchUp) ? (uint32)kConditionCatchUp : 0;
 }
 
-// A matrix that scales and moves by positive factors: what a rectangle copy does and a codec that scales may be given.
+// A matrix that scales and moves by positive factors: what a rectangle copy does and a codec that
+// scales may be given.
 bool isSimpleMatrix(const Matrix &matrix) {
 	return matrixType(matrix) < kMatrixRotate && matrix.m[0][0] > 0 && matrix.m[1][1] > 0;
 }
 
-// The pairs of pixel formats that the converters of 3.0 handle when a picture is drawn through a mask: an indexed picture only to an indexed
-// device, 16 bit ones to the 16 bit and the indexed formats, 24 bit ones in the order of the memory to everything but the other order of 24
-// bits, 32 bit ones that start with alpha to everything, and the other order of 24 bits to the formats of 16 and 32 bits and its own. The 32
-// bit formats that end with alpha or are in another order have none.
+// The pairs of pixel formats that the converters of 3.0 handle when a picture is drawn through a
+// mask: an indexed picture only to an indexed device, 16 bit ones to the 16 bit and the indexed
+// formats, 24 bit ones in the order of the memory to everything but the other order of 24 bits, 32
+// bit ones that start with alpha to everything, and the other order of 24 bits to the formats of 16
+// and 32 bits and its own. The 32 bit formats that end with alpha or are in another order have
+// none.
 bool hasMaskedConverter(uint32 source, uint32 destination, bool indexedDestination) {
 	switch (source) {
 	case kPixel8Indexed:
@@ -75,8 +81,9 @@ bool hasMaskedConverter(uint32 source, uint32 destination, bool indexedDestinati
 	}
 }
 
-// The codecs that draw a picture at exactly twice its size by themselves (Indeo 4 with a filter of its own, the others by repeating the pixels): the
-// converters have nothing to smooth. The other ones leave the doubling to the converters of the image compression manager, which make it smooth.
+// The codecs that draw a picture at exactly twice its size by themselves (Indeo 4 with a filter of
+// its own, the others by repeating the pixels): the converters have nothing to smooth. The other
+// ones leave the doubling to the converters of the image compression manager, which make it smooth.
 bool scalesDoubleByItself(OSType format, uint16 dataDepth) {
 	switch (format) {
 	case MKTAG('r', 'p', 'z', 'a'):
@@ -91,8 +98,9 @@ bool scalesDoubleByItself(OSType format, uint16 dataDepth) {
 	}
 }
 
-// A picture that is drawn through a mask, or that the destination cuts (what falls outside is masked), goes to QuickDraw in 3.0 when there is no
-// converter for its format: the stretch is then the one of CopyBits.
+// A picture that is drawn through a mask, or that the destination cuts (what falls outside is
+// masked), goes to QuickDraw in 3.0 when there is no converter for its format: the stretch is then
+// the one of CopyBits.
 bool stretchedByQuickDraw(Version version, const GraphicsMode &mode, const Matrix &matrix, const Region *mask, uint32 sourceFormat,
 		uint32 destinationFormat, bool indexedDestination, const Common::Rect &surface, const Common::Rect &dispatch) {
 	if (version >= kVersion4_12 || (mode.mode & ~kModeDitherCopy) != kModeSrcCopy || matrixType(matrix) < kMatrixScale)
@@ -292,7 +300,8 @@ ComponentResult DecompressionSequence::negotiate(uint32 conditions, uint32 calle
 		if (last == kNoErr)
 			return kNoErr;
 
-		// the only candidate has nothing to give way to; the others are passed over until the list is made again
+		// the only candidate has nothing to give way to; the others are passed over until the list
+		// is made again
 		if (_candidates.size() == 1)
 			return last;
 
@@ -322,8 +331,9 @@ ComponentResult DecompressionSequence::negotiateWith(CodecCandidate &candidate, 
 	_wants = wants;
 	collectFormats(_wants, _formats);
 	sortFormatsBySpeed(_formats, _manager.version());
-	// the picture of the codec is in the first format of its list that the ICM can convert; a format of indexes is the one of the destination
-	// itself, so a codec that offers full colour as well is decoded to that
+	// the picture of the codec is in the first format of its list that the ICM can convert; a
+	// format of indexes is the one of the destination itself, so a codec that offers full colour as
+	// well is decoded to that
 	_bufferFormat = 0;
 	for (uint pass = 0; pass < 2 && !_bufferFormat; pass++) {
 		for (uint i = 0; i < _formats.size() && !_bufferFormat; i++) {
@@ -391,7 +401,8 @@ bool DecompressionSequence::goesDirect(uint32 frameFlags, int &matched) const {
 	if (_mask && !(wants.flags & kIcmCanMask))
 		return false;
 
-	// an indexed destination has its own colour table: data that holds indexes must be written in terms of it
+	// an indexed destination has its own colour table: data that holds indexes must be written in
+	// terms of it
 	if (_destination.surface->format.bytesPerPixel == 1 && descriptionDataDepth(_description->video.depth) <= 8 && !(wants.flags & kIcmCanRemapColor)) {
 		DescriptionPalette palette;
 		if (!descriptionPalette(*_description, palette) || palette.colors != _destination.paletteSize || !_destination.palette ||
@@ -410,7 +421,8 @@ bool DecompressionSequence::decide() {
 		return true;
 	}
 
-	// the codec decodes into a picture of its own: the first format of its list that the ICM can convert
+	// the codec decodes into a picture of its own: the first format of its list that the ICM can
+	// convert
 	_path = kPathIntermediate;
 	_decodeFormat = _bufferFormat;
 	return _bufferFormat != 0;
@@ -533,7 +545,8 @@ ComponentResult DecompressionSequence::decodeDirect(const byte *data, uint32 siz
 	frame.destination = &view;
 	frame.progress = &progress;
 
-	// the band starts at a multiple of the smallest band, and the codec may write blocks beyond the image
+	// the band starts at a multiple of the smallest band, and the codec may write blocks beyond the
+	// image
 	const int32 minimum = MAX<int32>(_wants.bandMin, 1);
 	frame.startLine = frame.sourceRect.top - frame.sourceRect.top % minimum;
 	frame.stopLine = frame.sourceRect.bottom + _wants.extendHeight;
@@ -599,8 +612,9 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 	if (image.format.bytesPerPixel == 1) {
 		const byte *colors = _layer->palette();
 
-		// 3.0: the 8 bit run length and Apple Graphics codecs map their colour table to a device of four greys through the inverse table of the
-		// device, not by the luminance of its colours; the entries of the table are replaced by the colours that the inverse table gives them
+		// 3.0: the 8 bit run length and Apple Graphics codecs map their colour table to a device of
+		// four greys through the inverse table of the device, not by the luminance of its colours;
+		// the entries of the table are replaced by the colours that the inverse table gives them
 		const OSType format = _description->format;
 		const bool rle8 = format == MKTAG('r', 'l', 'e', ' ') && descriptionDataDepth(_description->video.depth) == 8;
 		const bool codecOfTable = format == MKTAG('s', 'm', 'c', ' ') || rle8;
@@ -631,7 +645,8 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 	options.mode = _mode;
 	options.matte = _matte;
 
-	// Sorenson Video 3 keeps its picture in a buffer of its own, which the original draws without the dither flag
+	// Sorenson Video 3 keeps its picture in a buffer of its own, which the original draws without
+	// the dither flag
 	if (_description->format == MKTAG('S', 'V', 'Q', '3'))
 		options.mode.mode &= ~kModeDitherCopy;
 
@@ -643,16 +658,47 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 
 	const Common::Rect wanted = wantedRect();
 
-	// The exact doubling, as the rectangles tell it, is smoothed by the converters unless the codec makes it itself
+	// The exact doubling, as the rectangles tell it, is smoothed by the converters unless the codec
+	// makes it itself
 	const Common::Rect landing = dispatchRect();
 	options.smoothDouble = !(landing.width() == 2 * wanted.width() && landing.height() == 2 * wanted.height() &&
 		scalesDoubleByItself(_description->format, descriptionDataDepth(_description->video.depth)));
 
-	// A scale that lands whole in the destination goes through the warp with the matrix as it is, where a matrix made again from the two
-	// rectangles is a step off at some sizes; a picture that the destination cuts is drawn through the rectangles
+	// A scale that lands whole in the destination goes through the warp with the matrix as it is,
+	// where a matrix made again from the two rectangles is a step off at some sizes; a picture that
+	// the destination cuts is drawn through the rectangles
 	const Common::Rect surface(_destination.surface->w, _destination.surface->h);
+
+	// The matte of a track is dithered where the clip lets the picture through and the picture is
+	// copied through the bits of it
+	Region shown;
+	if (_matte && _matte->shortRows && matrixType(_matrix) < kMatrixRotate) {
+		const int minimum = MAX<int32>(_wants.bandMin, 1);
+		const uint bits = target.isIndexed() ? target.depth : _destination.surface->format.bytesPerPixel * 8;
+		if (MatteMask::ofSequence(*_matte, wanted, dispatchRect(), wanted.top - wanted.top % minimum, options.clip, surface, MatteMask::pixelShift(bits),
+				_manager.version(), shown)) {
+			options.matte = nullptr;
+			options.clip = &shown;
+			options.mode = GraphicsMode();
+		}
+	} else if (_matte && _matte->shortRows) {
+		// The first release cannot draw a turned or skewed picture through a matte and draws
+		// nothing; the later ones stretch the bits of the matte over the area that the picture
+		// covers
+		const int minimum = MAX<int32>(_wants.bandMin, 1);
+		const uint bits = target.isIndexed() ? target.depth : _destination.surface->format.bytesPerPixel * 8;
+		if (MatteMask::ofSequence(*_matte, wanted, dispatchRect(), wanted.top - wanted.top % minimum, options.clip, surface, MatteMask::pixelShift(bits),
+				_manager.version(), shown)) {
+			options.matte = nullptr;
+			options.clip = &shown;
+			options.mode = GraphicsMode();
+			MatteMask::paintBlack(target, shown);
+		}
+	}
+
 	if (isSimpleMatrix(_matrix) && (matrixType(_matrix) <= kMatrixTranslate || !surface.contains(dispatchRect()))) {
 		const Common::Rect target2 = dispatchRect();
+
 		// the window of the original has its 24 bit pixels in the order of a Windows bitmap
 		const uint32 destinationFormat = _destination.surface->format.bytesPerPixel == 3 ? (uint32)kPixel24BGR : (uint32)destinationTag();
 		if (stretchedByQuickDraw(_manager.capabilities().version(), _mode, _matrix, _mask, _bufferFormat, destinationFormat, target.isIndexed(), surface,
@@ -662,6 +708,12 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 		transferRect(source, wanted, target, target2, options, _manager.version());
 		outcome.changed = target2;
 	} else {
+		// the devices of 1, 2 and 4 bits have no converters of the image compression manager: a
+		// scale is drawn by CopyBits
+		if (target.isIndexed() && target.depth < 8 && isSimpleMatrix(_matrix) && matrixType(_matrix) >= kMatrixScale &&
+			(_mode.mode & ~kModeDitherCopy) == kModeSrcCopy)
+			options.path = kPathCopyBits;
+
 		// every pixel of the destination takes the pixel that the inverse of the matrix names
 		Matrix moved = _matrix;
 		matrixTranslate(moved, (Fixed)(-_destination.rect.left * 0x10000), (Fixed)(-_destination.rect.top * 0x10000));
@@ -701,8 +753,9 @@ ComponentResult DecompressionSequence::decompressFrame(const byte *data, uint32 
 		// the picture is decoded already: draw it again
 		result = drawLayer(outcome);
 	} else {
-		// a frame that must not be drawn or that goes to the image buffer decodes through the buffer, whatever the path of the sequence
-		// The picture of the codec is made for the first frame that goes through it: the codec is told that all that it draws with is new
+		// a frame that must not be drawn or that goes to the image buffer decodes through the
+		// buffer, whatever the path of the sequence The picture of the codec is made for the first
+		// frame that goes through it: the codec is told that all that it draws with is new
 		int matched = -1;
 		bool wentDirect = false;
 		_newBuffer = 0;
@@ -716,7 +769,8 @@ ComponentResult DecompressionSequence::decompressFrame(const byte *data, uint32 
 			const bool direct = _path == kPathDirect && goesDirect(flags, matched);
 			wentDirect = direct;
 			if (direct) {
-				// the codec is told that all that it draws with is new when the frames that went through the picture of the sequence go straight now
+				// the codec is told that all that it draws with is new when the frames that went
+				// through the picture of the sequence go straight now
 				if (_hasDecoded && !_lastDirect)
 					_pending |= kConditionAll & ~(uint32)kConditionFirstFrame;
 

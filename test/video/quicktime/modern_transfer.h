@@ -21,13 +21,15 @@
 
 #include <cxxtest/TestSuite.h>
 
+#include "video/quicktime/modern/indexed_tables.h"
 #include "video/quicktime/modern/transfer.h"
 
 class QuickTimeModernTransferTestSuite : public CxxTest::TestSuite {
 	static Graphics::PixelFormat format32() { return Graphics::PixelFormat(4, 8, 8, 8, 8, 16, 8, 0, 24); }
 	static Graphics::PixelFormat format15() { return Graphics::PixelFormat(2, 5, 5, 5, 0, 10, 5, 0, 0); }
 
-	// One pixel drawn over one pixel in the 32 bit format, as 0xAARRGGBB words; answers the colour that is left.
+	// One pixel drawn over one pixel in the 32 bit format, as 0xAARRGGBB words; answers the colour
+	// that is left.
 	static uint32 draw32(QuickTime::Version version, uint32 source, uint32 destination, uint16 mode, uint16 op0, uint16 op1, uint16 op2) {
 		Graphics::Surface from, to;
 		from.create(1, 1, format32());
@@ -95,7 +97,8 @@ public:
 		QuickTime::Version old = QuickTime::kVersion3_0;
 		QuickTime::Version newer = QuickTime::kVersion4_12;
 
-		// the dither flag and the pattern bit never reach the table; 3.0 keeps the blend bit, 4.1.2 drops it too
+		// the dither flag and the pattern bit never reach the table; 3.0 keeps the blend bit, 4.1.2
+		// drops it too
 		TS_ASSERT_EQUALS(QuickTimeModern::indexedTransferMode(0x45, old), 5u);
 		TS_ASSERT_EQUALS(QuickTimeModern::indexedTransferMode(0x45, newer), 5u);
 		TS_ASSERT_EQUALS(QuickTimeModern::indexedTransferMode(0x20, old), 0x20u);
@@ -103,7 +106,8 @@ public:
 	}
 
 	void test_a_weighted_blend_truncates_in_3_0_and_rounds_in_4_12() {
-		// a quarter of 0x40 over three quarters of 0x11 is 16 + 12.75: 3.0 cuts it to 28, 4.1.2 rounds it to 29
+		// a quarter of 0x40 over three quarters of 0x11 is 16 + 12.75: 3.0 cuts it to 28, 4.1.2
+		// rounds it to 29
 		uint32 old = draw32(QuickTime::kVersion3_0, 0xFF404040u, 0xFF111111u, QuickTimeModern::kModeBlend, 0x4000, 0x4000, 0x4000);
 		uint32 newer = draw32(QuickTime::kVersion4_12, 0xFF404040u, 0xFF111111u, QuickTimeModern::kModeBlend, 0x4000, 0x4000, 0x4000);
 		TS_ASSERT_EQUALS(old, 0x1C1C1Cu);
@@ -117,7 +121,8 @@ public:
 	}
 
 	void test_a_straight_alpha_blends_by_the_alpha_of_the_source() {
-		// alpha 0x80 of (0x40, 0x80, 0xC0) over (0x10, 0x90, 0x70); 3.0 divides by 255 and cuts the result
+		// alpha 0x80 of (0x40, 0x80, 0xC0) over (0x10, 0x90, 0x70); 3.0 divides by 255 and cuts the
+		// result
 		uint32 source = 0x80000000u | 0x400000u | 0x008000u | 0x0000C0u;
 		uint32 result = draw32(QuickTime::kVersion3_0, source, 0xFF109070u, QuickTimeModern::kModeStraightAlpha, 0, 0, 0);
 		TS_ASSERT_EQUALS(result, 0x288798u);
@@ -192,6 +197,220 @@ public:
 		TS_ASSERT_EQUALS(*(uint32 *)to.getBasePtr(1, 0) & 0xFFFFFF, 0x4180C0u);
 		from.free();
 		to.free();
+	}
+
+	// The red channel of a picture of 32 bit pixels drawn by CopyBits into a picture of the same
+	// format, the pixels of the target as 0xAARRGGBB words
+	static void stretch(const uint32 *source, int width, int height, uint32 *target, int targetWidth, int targetHeight, const Common::Rect &targetRect) {
+		Graphics::Surface from, to;
+		from.create(width, height, format32());
+		to.create(targetWidth, targetHeight, format32());
+
+		for (int i = 0; i < width * height; i++)
+			*(uint32 *)from.getBasePtr(i % width, i / width) = source[i];
+
+		QuickTimeModern::TransferOptions options;
+		options.path = QuickTimeModern::kPathCopyBits;
+		QuickTimeModern::transferRect(QuickTimeModern::TransferSource(from), Common::Rect(width, height), QuickTimeModern::TransferTarget(to), targetRect,
+			options, QuickTime::kVersion3_0);
+
+		for (int i = 0; i < targetWidth * targetHeight; i++)
+			target[i] = *(uint32 *)to.getBasePtr(i % targetWidth, i / targetWidth);
+
+		from.free();
+		to.free();
+	}
+
+	void test_a_reduction_by_copybits_averages_each_run_of_pixels() {
+		// three pixels into two: the first two make the first pixel, rounded up from 1.5 to 2, the
+		// third stands alone
+		const uint32 source[3] = {0xFF010000u, 0xFF020000u, 0xFF040000u};
+		uint32 target[2];
+		stretch(source, 3, 1, target, 2, 1, Common::Rect(2, 1));
+		TS_ASSERT_EQUALS(target[0] & 0xFFFFFF, 0x020000u);
+		TS_ASSERT_EQUALS(target[1] & 0xFFFFFF, 0x040000u);
+	}
+
+	void test_a_reduction_averages_the_rows_of_a_run_before_its_columns() {
+		// each mean is rounded to a whole level: a single 1 among zeros is 1 for the column (1 and
+		// 0 make a half, rounded up) and then 1 for the row of columns, where a mean of the four
+		// pixels at once is 0
+		const uint32 source[4] = {0xFF010000u, 0xFF000000u, 0xFF000000u, 0xFF000000u};
+		uint32 target[1];
+		stretch(source, 2, 2, target, 1, 1, Common::Rect(1, 1));
+		TS_ASSERT_EQUALS(target[0] & 0xFFFFFF, 0x010000u);
+	}
+
+	void test_a_stretch_whose_start_is_cut_by_the_picture_starts_where_the_cut_leaves_it() {
+		// two pixels into three, starting a pixel to the left of the picture: the two that are left
+		// are the second source pixel, as if the walk had gone on from the pixel that is cut
+		const uint32 source[2] = {0xFF0A0000u, 0xFF140000u};
+		uint32 target[2];
+		stretch(source, 2, 1, target, 2, 1, Common::Rect(-1, 0, 2, 1));
+		TS_ASSERT_EQUALS(target[0] & 0xFFFFFF, 0x140000u);
+		TS_ASSERT_EQUALS(target[1] & 0xFFFFFF, 0x140000u);
+	}
+
+	// A row of gray pixels of 32 bits (alpha, red, green and blue in memory order) drawn at twice
+	// its size into a picture of 15 bits with the converters of 4.1.2: the doubled picture is two
+	// rows high for each row, the first pixel of the target at the column given
+	static void doubleGray(const byte *levels, int width, int height, int column, Graphics::Surface &target, int targetWidth) {
+		Graphics::Surface source;
+		source.create(width, height, Graphics::PixelFormat(4, 8, 8, 8, 8, 8, 16, 24, 0));
+
+		for (int i = 0; i < width * height; i++)
+			*(uint32 *)source.getBasePtr(i % width, i / width) = 0xFFu | ((uint32)levels[i] << 8) | ((uint32)levels[i] << 16) | ((uint32)levels[i] << 24);
+
+		target.create(targetWidth, 2 * height, format15());
+		QuickTime::Matrix matrix;
+		QuickTime::matrixIdentity(matrix);
+		matrix.m[0][0] = 0x20000;
+		matrix.m[1][1] = 0x20000;
+		matrix.m[2][0] = column << 16;
+
+		QuickTimeModern::TransferOptions options;
+		options.smoothDouble = true;
+		QuickTimeModern::transferWarp(QuickTimeModern::TransferSource(source), Common::Rect(width, height), matrix, QuickTimeModern::TransferTarget(target),
+			options, QuickTime::kVersion4_12);
+		source.free();
+	}
+
+	static uint16 pixel15(const Graphics::Surface &target, int x, int y) { return *(const uint16 *)target.getBasePtr(x, y); }
+
+	void test_a_stretch_into_16_bits_that_starts_at_an_odd_column_lands_two_pixels_to_the_left() {
+		// two pixels into four, the rectangle starting at the odd column 1: the pixels are put
+		// together in pairs and the pair that follows the first pixel is written over it, so the
+		// row shows the second pixel to the right of the first one's place and the last two columns
+		// keep what they had
+		Graphics::Surface from, to;
+		from.create(2, 1, format32());
+		to.create(8, 1, format15());
+		*(uint32 *)from.getBasePtr(0, 0) = 0xFF101010u;
+		*(uint32 *)from.getBasePtr(1, 0) = 0xFF202020u;
+
+		for (int x = 0; x < 8; x++)
+			*(uint16 *)to.getBasePtr(x, 0) = 0x7FFF;
+
+		QuickTimeModern::TransferOptions options;
+		options.path = QuickTimeModern::kPathCopyBits;
+		QuickTimeModern::transferRect(QuickTimeModern::TransferSource(from), Common::Rect(2, 1), QuickTimeModern::TransferTarget(to), Common::Rect(1, 0, 5, 1),
+			options, QuickTime::kVersion3_0);
+
+		const uint16 first = (2 << 10) | (2 << 5) | 2, second = (4 << 10) | (4 << 5) | 4;
+		TS_ASSERT_EQUALS(pixel15(to, 0, 0), first);
+		TS_ASSERT_EQUALS(pixel15(to, 1, 0), second);
+		TS_ASSERT_EQUALS(pixel15(to, 2, 0), second);
+		TS_ASSERT_EQUALS(pixel15(to, 3, 0), (uint16)0x7FFF);
+		TS_ASSERT_EQUALS(pixel15(to, 4, 0), (uint16)0x7FFF);
+		from.free();
+		to.free();
+	}
+
+	void test_a_doubled_picture_of_32_bits_has_the_mean_of_each_pair_and_carries_two_bits_of_green() {
+		// the mean of 0xC0 and 0x00 is 0x60, five bits 12; the two high bits of the green of the
+		// first pixel (0xC0: five bits 24, bits 11) are carried into the green of the mean, which
+		// becomes 12 | 24 & 0x18 = 28
+		const byte levels[2] = {0xC0, 0x00};
+		Graphics::Surface target;
+		doubleGray(levels, 2, 1, 0, target, 4);
+		TS_ASSERT_EQUALS(pixel15(target, 0, 0), (uint16)((24 << 10) | (24 << 5) | 24));
+		TS_ASSERT_EQUALS(pixel15(target, 1, 0), (uint16)((12 << 10) | (28 << 5) | 12));
+		TS_ASSERT_EQUALS(pixel15(target, 2, 0), (uint16)0);
+		target.free();
+	}
+
+	void test_a_doubled_picture_that_starts_at_an_odd_column_puts_the_first_pixel_alone_and_writes_past_its_end() {
+		// the first pixel alone, the mean (0x40, five bits 8) and the last pixel with the green bit
+		// of the mean carried into it (bit 8); the row is the last one, so it ends with the mean,
+		// the last pixel with the carry again and the last pixel, the last two beyond the four
+		// columns of the rectangle
+		const byte levels[2] = {0x80, 0x00};
+		Graphics::Surface target;
+		doubleGray(levels, 2, 1, 1, target, 8);
+		TS_ASSERT_EQUALS(pixel15(target, 1, 0), (uint16)((16 << 10) | (16 << 5) | 16));
+		TS_ASSERT_EQUALS(pixel15(target, 2, 0), (uint16)((8 << 10) | (8 << 5) | 8));
+		TS_ASSERT_EQUALS(pixel15(target, 3, 0), (uint16)(1 << 8));
+		TS_ASSERT_EQUALS(pixel15(target, 4, 0), (uint16)((8 << 10) | (8 << 5) | 8));
+		TS_ASSERT_EQUALS(pixel15(target, 5, 0), (uint16)(1 << 8));
+		TS_ASSERT_EQUALS(pixel15(target, 6, 0), (uint16)0);
+		target.free();
+	}
+
+	// One pixel drawn into a device of one bit that holds white (0); answers the index that is
+	// left, 1 being black
+	static int drawOneBit(const Graphics::Surface &source, uint16 mode) {
+		Graphics::Surface world;
+		world.create(1, 1, Graphics::PixelFormat::createFormatCLUT8());
+		*(byte *)world.getBasePtr(0, 0) = 0;
+
+		QuickTimeModern::TransferOptions options;
+		options.mode.mode = mode;
+		QuickTimeModern::transferRect(QuickTimeModern::TransferSource(source), Common::Rect(1, 1),
+			QuickTimeModern::TransferTarget(world, 1, QuickTimeModern::defaultIndexedPalette(1), 2), Common::Rect(1, 1), options, QuickTime::kVersion3_0);
+		const int index = *(const byte *)world.getBasePtr(0, 0);
+		world.free();
+		return index;
+	}
+
+	void test_a_picture_of_16_bits_is_black_at_one_bit_below_16_levels_of_the_five_bit_sum() {
+		// (15, 16, 16) weighs 5 * 15 + 9 * 16 + 2 * 16 = 251, below 256, though the same
+		// colour at eight bits is a light grey of 129
+		Graphics::Surface source;
+		source.create(1, 1, format15());
+		*(uint16 *)source.getBasePtr(0, 0) = (15 << 10) | (16 << 5) | 16;
+		TS_ASSERT_EQUALS(drawOneBit(source, QuickTimeModern::kModeSrcCopy), 1);
+		*(uint16 *)source.getBasePtr(0, 0) = (16 << 10) | (16 << 5) | 16;
+		TS_ASSERT_EQUALS(drawOneBit(source, QuickTimeModern::kModeSrcCopy), 0);
+		source.free();
+	}
+
+	void test_not_source_copy_at_one_bit_inverts_the_bit_that_the_colour_gives() {
+		// (127, 127, 128) has a weighted sum of 127 levels, black as it is, so its
+		// complement is white; the sum of the complemented colour is 127 as well
+		Graphics::Surface source;
+		source.create(1, 1, format32());
+		*(uint32 *)source.getBasePtr(0, 0) = 0xFF7F7F80u;
+		TS_ASSERT_EQUALS(drawOneBit(source, QuickTimeModern::kModeSrcCopy), 1);
+		TS_ASSERT_EQUALS(drawOneBit(source, QuickTimeModern::kModeNotSrcCopy), 0);
+		source.free();
+	}
+
+	// One pixel drawn into a device of the depth given that holds the entry `before`; answers the
+	// entry that is left
+	static int drawIndexedPixel(const Graphics::Surface &source, int depth, uint16 mode, int before) {
+		Graphics::Surface world;
+		world.create(1, 1, Graphics::PixelFormat::createFormatCLUT8());
+		*(byte *)world.getBasePtr(0, 0) = (byte)before;
+
+		QuickTimeModern::TransferOptions options;
+		options.mode.mode = mode;
+		QuickTimeModern::transferRect(QuickTimeModern::TransferSource(source), Common::Rect(1, 1),
+			QuickTimeModern::TransferTarget(world, depth, QuickTimeModern::defaultIndexedPalette(depth), 1u << depth), Common::Rect(1, 1), options,
+			QuickTime::kVersion3_0);
+		const int index = *(const byte *)world.getBasePtr(0, 0);
+		world.free();
+		return index;
+	}
+
+	void test_source_xor_combines_the_entries_of_the_picture_and_of_the_pixel_at_every_depth() {
+		// the colour (70, 0, 165) is the entry 5 of the sixteen colours, whose bits are combined
+		// with those of the entry that is there
+		Graphics::Surface source;
+		source.create(1, 1, format32());
+		*(uint32 *)source.getBasePtr(0, 0) = 0xFF4600A5u;
+		TS_ASSERT_EQUALS(drawIndexedPixel(source, 4, QuickTimeModern::kModeSrcXor, 3), 6);
+		TS_ASSERT_EQUALS(drawIndexedPixel(source, 4, QuickTimeModern::kModeSrcXor, 0), 5);
+		source.free();
+	}
+
+	void test_a_pixel_of_15_bits_on_a_device_of_four_greys_takes_the_luminance_of_bytes_that_run_on_from_the_red() {
+		// (0, 2, 31): the bytes are 0, 0x17 and 0xF8, a luminance of 41 that is the second
+		// dark grey, where the channels taken whole would say the black
+		Graphics::Surface source;
+		source.create(1, 1, format15());
+		*(uint16 *)source.getBasePtr(0, 0) = (0 << 10) | (2 << 5) | 31;
+		TS_ASSERT_EQUALS(drawIndexedPixel(source, 2, QuickTimeModern::kModeSrcCopy, 0), 2);
+		source.free();
 	}
 
 	void test_a_gray_palette_goes_from_white_to_black() {

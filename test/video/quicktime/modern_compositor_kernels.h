@@ -122,7 +122,8 @@ static int sourceBytesPerPixel(int kind) {
 	return bpp[kind];
 }
 
-// The rows of the 8 and 16 bit data of a 'raw ' image are padded to 4 bytes; the 24 and 32 bit rows are not padded.
+// The rows of the 8 and 16 bit data of a 'raw ' image are padded to 4 bytes; the 24 and 32 bit rows
+// are not padded.
 static int sourceRowBytes(int kind, int w) {
 	int rb = w * sourceBytesPerPixel(kind);
 	return kind <= kSrc16 ? (rb + 3) & ~3 : rb;
@@ -205,7 +206,8 @@ static Graphics::PixelFormat format32() {
 	return Graphics::PixelFormat(4, 8, 8, 8, 8, 16, 8, 0, 24);
 }
 
-// The cases that draw a 24 or 32 bit image into a world of 1, 2, 4 or 8 bits with the colour table that such a world has by default.
+// The cases that draw a 24 or 32 bit image into a world of 1, 2, 4 or 8 bits with the colour table
+// that such a world has by default.
 struct IndexedCase {
 	int index;
 	int source;
@@ -272,7 +274,8 @@ static DirectCase directOfIndexed(const IndexedCase &c) {
 	return d;
 }
 
-// The surface of the source image of a case, with the bytes that the generator made; the palette is that of an 8 bit source.
+// The surface of the source image of a case, with the bytes that the generator made; the palette is
+// that of an 8 bit source.
 static void buildSource(const DirectCase &c, Graphics::Surface &source, byte *palette) {
 	int rb = sourceRowBytes(c.source, c.w);
 	Common::Array<byte> data(rb * c.h + 8);
@@ -290,7 +293,9 @@ static void buildSource(const DirectCase &c, Graphics::Surface &source, byte *pa
 		source.create(c.w, c.h, Graphics::PixelFormat::createFormatRGB24());
 		break;
 	default:
-		source.create(c.w, c.h, format32());
+		// the bytes of a pixel in memory are alpha, red, green and blue, as the source of the
+		// reference engine has them
+		source.create(c.w, c.h, Graphics::PixelFormat(4, 8, 8, 8, 8, 8, 16, 24, 0));
 		break;
 	}
 
@@ -311,7 +316,7 @@ static void buildSource(const DirectCase &c, Graphics::Surface &source, byte *pa
 				q[2] = p[2];
 				break;
 			default:
-				*(uint32 *)q = ((uint32)p[0] << 24) | ((uint32)p[1] << 16) | ((uint32)p[2] << 8) | p[3];
+				*(uint32 *)q = (uint32)p[0] | ((uint32)p[1] << 8) | ((uint32)p[2] << 16) | ((uint32)p[3] << 24);
 				break;
 			}
 		}
@@ -361,7 +366,8 @@ static uint64 runIndexedCase(const IndexedCase &c, QuickTime::Version version, b
 	return h;
 }
 
-// Run a case with the kernels and return the hash of the world, made of the same bytes as the hash of the output of the original.
+// Run a case with the kernels and return the hash of the world, made of the same bytes as the hash
+// of the output of the original.
 static uint64 runCase(const DirectCase &c, QuickTime::Version version, bool dump = false) {
 	Graphics::Surface source;
 	byte palette[256 * 3];
@@ -426,8 +432,9 @@ static uint64 runCase(const DirectCase &c, QuickTime::Version version, bool dump
 	return h;
 }
 
-// The cases of the scaled and transformed draws: an image of 'raw ' pixels drawn through a matrix that scales, flips, turns or skews it into a world of 32 or
-// 16 bits. A case is a pure function of its index, as the ones above.
+// The cases of the scaled and transformed draws: an image of 'raw ' pixels drawn through a matrix
+// that scales, flips, turns or skews it into a world of 32 or 16 bits. A case is a pure function of
+// its index, as the ones above.
 struct ScaledCase {
 	int index;
 	int source;
@@ -559,7 +566,8 @@ static DirectCase directOfScaled(const ScaledCase &c) {
 	return d;
 }
 
-// Run a scaled case with the kernels and return the hash of the world, made of the same bytes as the hash of the output of the original.
+// Run a scaled case with the kernels and return the hash of the world, made of the same bytes as
+// the hash of the output of the original.
 static uint64 runScaledCase(const ScaledCase &c, QuickTime::Version version, bool dump = false) {
 	DirectCase d = directOfScaled(c);
 	Graphics::Surface source;
@@ -630,7 +638,8 @@ static uint64 runScaledCase(const ScaledCase &c, QuickTime::Version version, boo
 	return h;
 }
 
-// Reads the "index error hash" lines of a reference file of the folder that QUICKTIME_MCOMP_REFERENCE names.
+// Reads the "index error hash" lines of a reference file of the folder that
+// QUICKTIME_MCOMP_REFERENCE names.
 static bool readExpectedHashes(const char *name, Common::Array<uint64> &hashes) {
 	const char *folder = getenv("QUICKTIME_MCOMP_REFERENCE");
 	if (!folder || !*folder)
@@ -843,10 +852,10 @@ class QuickTimeModernCompositorKernelsTestSuite : public CxxTest::TestSuite {
 
 				perCombo[depthIndex][c.source == kSrc32 ? 1 : (c.source == kSrc8 ? 2 : 0)][modeIndex]++;
 
-				// the arithmetic and transparent modes of the black and white device, the transparent mode of the four grey device and the arithmetic modes
-				// of a colour table on that device are not reproduced yet
-				bool known = (c.depth == 1 && c.mode >= 0x20 && c.mode != 39) || (c.depth == 2 && c.mode == 0x24) ||
-					(c.depth == 2 && c.source == kSrc8 && c.mode >= 0x20);
+				// the arithmetic modes of a colour table on the four grey device are not
+				// reproduced: the blend, the add with a pin and the subtract with a pin look the
+				// result up with other limits between the greys
+				bool known = c.depth == 2 && c.source == kSrc8 && c.mode >= 0x20;
 				if (known) {
 					notYet++;
 				} else {
@@ -894,7 +903,8 @@ class QuickTimeModernCompositorKernelsTestSuite : public CxxTest::TestSuite {
 			if (runCase(c, version) == expected[i].hash)
 				continue;
 
-			// the 8 bit picture of the first case, drawn with srcXor, takes colours that the kernels do not reproduce
+			// the 8 bit picture of the first case, drawn with srcXor, takes colours that the
+			// kernels do not reproduce
 			if (c.index == 0 && c.mode == 2)
 				continue;
 
@@ -907,11 +917,9 @@ class QuickTimeModernCompositorKernelsTestSuite : public CxxTest::TestSuite {
 		TS_ASSERT_EQUALS(failures, 0);
 	}
 
-	// What the kernels do not reproduce: the pictures drawn to 16 bits at twice their size. The enlargement of a picture of 24 bits with a start between
-	// two pixels is drawn by QuickDraw, which writes the row a pixel to the left and leaves two pixels of other colours after it; for the later releases
-	// the one of a picture of 32 bits is made by converters that write the pixel after the end of a row, a bit that spills into the next pixel and a pair
-	// that moves when the row starts in the middle of one. The numbers are the cases of each release that differ; a case that becomes equal makes the
-	// number wrong.
+	// The numbers are the cases of each release that differ from the reference and are known to:
+	// the turned ones and the ones drawn to 16 bits. There are none now; a case that differs makes
+	// the number wrong.
 	static bool isTurned(const QuickTimeModernCompositorKernelsTest::ScaledCase &c) { return c.kind == 16 || c.kind == 17 || c.kind == 18; }
 
 	static void runScaled(QuickTime::Version version, const char *release, const char *file, uint knownTurned, uint knownSixteen) {
@@ -985,7 +993,7 @@ public:
 	void test_other_modes_of_3_0() { runModes(QuickTime::kVersion3_0, "3.0", "modes_300.txt"); }
 	void test_other_modes_of_4_12() { runModes(QuickTime::kVersion4_12, "4.1.2", "modes_412.txt"); }
 	void test_other_modes_of_5_02() { runModes(QuickTime::kVersion5_02, "5.02", "modes_502.txt"); }
-	void test_scaled_kernels_of_3_0() { runScaled(QuickTime::kVersion3_0, "3.0", "scaled_300.txt", 0, 3); }
-	void test_scaled_kernels_of_4_12() { runScaled(QuickTime::kVersion4_12, "4.1.2", "scaled_412.txt", 0, 21); }
-	void test_scaled_kernels_of_5_02() { runScaled(QuickTime::kVersion5_02, "5.02", "scaled_502.txt", 0, 21); }
+	void test_scaled_kernels_of_3_0() { runScaled(QuickTime::kVersion3_0, "3.0", "scaled_300.txt", 0, 0); }
+	void test_scaled_kernels_of_4_12() { runScaled(QuickTime::kVersion4_12, "4.1.2", "scaled_412.txt", 0, 0); }
+	void test_scaled_kernels_of_5_02() { runScaled(QuickTime::kVersion5_02, "5.02", "scaled_502.txt", 0, 0); }
 };

@@ -28,8 +28,9 @@
 #include "video/quicktime/codecs/qt_codecs.h"
 #include "video/quicktime/common/pixel/yuv.h"
 
-// The decoders of the modern releases that read the pictures of a track, one at a time: what each of them makes of a sample whose picture is known
-// (the samples and their pictures are in codec3_vectors.h).
+// The decoders of the modern releases that read the pictures of a track, one at a time: what each
+// of them makes of a sample whose picture is known (the samples and their pictures are in
+// codec3_vectors.h).
 
 namespace QuickTimeCodec3DecodersTest {
 
@@ -54,6 +55,14 @@ public:
 	const Graphics::Surface *decode(const byte *data, uint32 size) {
 		Common::MemoryReadStream stream(data, size);
 		return _codec->decodeFrame(stream);
+	}
+
+	/**
+	 * The entries of a display of 256 colours, for a decoder that writes them.
+	 */
+	const Graphics::Surface *decodeIndexed(const byte *data, uint32 size, const DisplayEntries &display) {
+		Common::MemoryReadStream stream(data, size);
+		return static_cast<QtCodec *>(_codec.get())->decodeIndexed(stream, display);
 	}
 
 private:
@@ -150,7 +159,8 @@ public:
 		TS_ASSERT_EQUALS(picture->w, 8);
 		TS_ASSERT_EQUALS(picture->h, 6);
 
-		// the blocks are bottom aligned: the lowest row of the picture has the colours of the first row of blocks
+		// the blocks are bottom aligned: the lowest row of the picture has the colours of the first
+		// row of blocks
 		TS_ASSERT_EQUALS(picture->getPixel(0, 5), 1u);
 		TS_ASSERT_EQUALS(picture->getPixel(7, 5), 2u);
 		TS_ASSERT_EQUALS(picture->getPixel(0, 2), 1u);
@@ -180,7 +190,8 @@ public:
 			}
 		}
 
-		// the second frame names a colour after its pixels, the colour is in force for them, and the pixels of the first frame keep theirs
+		// the second frame names a colour after its pixels, the colour is in force for them, and
+		// the pixels of the first frame keep theirs
 		const Graphics::Surface *second = decoder.decode(kFlicFrame2, sizeof(kFlicFrame2));
 		TS_ASSERT(second != nullptr);
 		if (!second)
@@ -197,6 +208,51 @@ public:
 		}
 	}
 
+	void test_autodesk_animator_makes_entries_from_damaged_frames_without_leaving_the_picture() {
+		using namespace QuickTimeCodec3DecodersTest;
+		static const Version kVersions[3] = {kVersion3_0, kVersion4_12, kVersion5_02};
+		static const byte *const kFrames[2] = {kFlicFrame1, kFlicFrame2};
+		static const uint32 kSizes[2] = {sizeof(kFlicFrame1), sizeof(kFlicFrame2)};
+
+		// a lookup that has another number in every cell
+		Common::Array<uint32> lookup;
+		lookup.resize(16384);
+		for (uint i = 0; i < lookup.size(); i++)
+			lookup[i] = i * 2654435761u;
+
+		DisplayEntries display;
+		display.dither = lookup.data();
+
+		uint32 seed = 12345;
+		for (uint v = 0; v < ARRAYSIZE(kVersions); v++) {
+			for (uint f = 0; f < 2; f++) {
+				Decoder decoder(MKTAG('f', 'l', 'i', 'c'), createFlicCodec, 8, 4, 24, kVersions[v]);
+				TS_ASSERT(decoder.ready());
+				if (!decoder.ready())
+					return;
+
+				// the frame cut at every length, then with a few bytes changed
+				for (uint32 length = 0; length <= kSizes[f]; length++)
+					decoder.decodeIndexed(kFrames[f], length, display);
+
+				for (uint round = 0; round < 300; round++) {
+					Common::Array<byte> damaged(kFrames[f], kSizes[f]);
+					for (uint change = 0; change < 4; change++) {
+						seed = seed * 1664525u + 1013904223u;
+						damaged[(seed >> 8) % damaged.size()] = (byte)(seed >> 24);
+					}
+
+					const Graphics::Surface *picture = decoder.decodeIndexed(damaged.data(), damaged.size(), display);
+					if (picture) {
+						TS_ASSERT_EQUALS(picture->w, 8);
+						TS_ASSERT_EQUALS(picture->h, 4);
+						TS_ASSERT_EQUALS(picture->format.bytesPerPixel, 1u);
+					}
+				}
+			}
+		}
+	}
+
 	void test_autodesk_animator_stops_at_a_frame_that_ends_too_soon_and_keeps_what_it_has() {
 		using namespace QuickTimeCodec3DecodersTest;
 		Decoder decoder(MKTAG('f', 'l', 'i', 'c'), createFlicCodec, 8, 4, 24);
@@ -204,7 +260,8 @@ public:
 		if (!decoder.ready())
 			return;
 
-		// a frame cut inside its first line of runs: the colours are known and the first line is not drawn
+		// a frame cut inside its first line of runs: the colours are known and the first line is
+		// not drawn
 		const Graphics::Surface *picture = decoder.decode(kFlicFrame1, 50);
 		TS_ASSERT(picture != nullptr);
 		if (!picture)
@@ -246,7 +303,8 @@ public:
 	void test_the_levels_of_a_picture_without_colour_go_through_the_table_of_the_display() {
 		QuickTime::YuvToRgb converter(1.0);
 
-		// 24 levels of the 255 come out one lower, because the table is made with floating point numbers and cut
+		// 24 levels of the 255 come out one lower, because the table is made with floating point
+		// numbers and cut
 		static const byte kLowered[24] = {33, 37, 41, 45, 49, 53, 57, 61, 66, 74, 82, 90, 98, 106, 114, 122, 132, 148, 164, 180, 196, 212, 228, 244};
 		uint lowered = 0;
 		for (int level = 0; level < 256; level++) {
@@ -273,13 +331,15 @@ public:
 		QuickTime::YuvToRgb converter(1.0);
 		byte red, green, blue;
 
-		// 1.402 * 5 = 7.01, 1.772 * 5 = 8.86, and the two contributions to green are -1.72 and -3.57: each of them is cut by itself
+		// 1.402 * 5 = 7.01, 1.772 * 5 = 8.86, and the two contributions to green are -1.72 and
+		// -3.57: each of them is cut by itself
 		converter.convert(100, 5, 5, red, green, blue);
 		TS_ASSERT_EQUALS((uint)blue, 108u);
 		TS_ASSERT_EQUALS((uint)red, 107u);
 		TS_ASSERT_EQUALS((uint)green, 96u);
 
-		// and the same for the negative ones: -7.01 becomes -7, -8.86 becomes -8, 1.72 becomes 1 and 3.57 becomes 3
+		// and the same for the negative ones: -7.01 becomes -7, -8.86 becomes -8, 1.72 becomes 1
+		// and 3.57 becomes 3
 		converter.convert(100, -5, -5, red, green, blue);
 		TS_ASSERT_EQUALS((uint)blue, 92u);
 		TS_ASSERT_EQUALS((uint)red, 93u);
@@ -399,7 +459,8 @@ public:
 	void test_damaged_and_cut_samples_make_no_trouble() {
 		using namespace QuickTimeCodec3DecodersTest;
 
-		// the samples of every codec with bytes changed and cut short, by a generator of numbers of the test itself
+		// the samples of every codec with bytes changed and cut short, by a generator of numbers of
+		// the test itself
 		static const struct {
 			OSType format;
 			CodecFactory factory;

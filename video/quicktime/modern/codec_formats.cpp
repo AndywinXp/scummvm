@@ -402,6 +402,23 @@ bool descriptionPalette(const SampleDescription &description, DescriptionPalette
 	return false;
 }
 
+bool moviePalette(const MovieInfo &movie, DescriptionPalette &palette) {
+	if (movie.hasColorTable && !movie.colorTable.entries.empty()) {
+		tableOfDescription(movie.colorTable, palette);
+		return true;
+	}
+
+	for (uint i = 0; i < movie.tracks.size(); i++) {
+		const Common::Array<SampleDescription> &descriptions = movie.tracks[i].media.samples.descriptions;
+		for (uint j = 0; j < descriptions.size(); j++) {
+			if (descriptions[j].kind == kMediaVideo && descriptionPalette(descriptions[j], palette))
+				return true;
+		}
+	}
+
+	return false;
+}
+
 bool displayPalette(uint depth, DescriptionPalette &palette) {
 	return (depth == 1 || depth == 2 || depth == 4 || depth == 8) && defaultTable((int)depth, palette);
 }

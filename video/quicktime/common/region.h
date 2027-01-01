@@ -50,6 +50,30 @@ public:
 	void setRect(const Common::Rect &rect);
 	void offset(int dx, int dy);
 
+	/**
+	 * Make the region of the pixels that are set in a bitmap.
+	 *
+	 * @param bits      The rows of the bitmap, the leftmost pixel of a row in the top bit
+	 *                  of its first byte.
+	 * @param rowBytes  The distance in bytes between two rows.
+	 * @param bounds    The area that the bitmap covers, in the coordinates of the region.
+	 */
+	void setBitmap(const byte *bits, int rowBytes, const Common::Rect &bounds);
+
+	/**
+	 * Move and scale the region from one rectangle to the other, as QuickDraw maps a
+	 * region.
+	 *
+	 * A rectangle has its two corners mapped. Another region has the points where its
+	 * rows change mapped one by one and is made again from them, so that the mapped
+	 * rows are the rows that the mapped points say. Every point goes to the rounded
+	 * value of its distance from the corner times the ratio of the sizes.
+	 *
+	 * @param from  The rectangle that the region is in; it must not be empty.
+	 * @param to    The rectangle that it goes to; it must not be empty.
+	 */
+	void map(const Common::Rect &from, const Common::Rect &to);
+
 	void unionWith(const Region &other);
 	void intersectWith(const Region &other);
 	void subtract(const Region &other);
@@ -64,6 +88,12 @@ public:
 
 	bool operator==(const Region &other) const;
 	bool operator!=(const Region &other) const { return !(*this == other); }
+
+	// A point where the rows of a region change: the edge at x starts or ends in the row at y.
+	struct Event {
+		int y;
+		int x;
+	};
 
 private:
 	struct Band {
@@ -84,6 +114,9 @@ private:
 
 	void combine(const Region &other, Operation operation);
 	void append(int top, int bottom, const Common::Array<int> &spans);
+	void events(Common::Array<Event> &list) const;
+	void setEvents(const Common::Array<Event> &list);
+	static bool eventLess(const Event &first, const Event &second);
 	const Band *bandAt(int y) const;
 	static void combineSpans(const Common::Array<int> *first, const Common::Array<int> *second, Operation operation, Common::Array<int> &result);
 };

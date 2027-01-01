@@ -21,13 +21,17 @@
 
 #include <cxxtest/TestSuite.h>
 
+#include "common/array.h"
+#include "common/md5.h"
+#include "common/memstream.h"
 #include "common/ptr.h"
 
 #include "test/video/quicktime/codec3_vectors.h"
 #include "test/video/quicktime/modern_icm_support.h"
 
-// The codecs that the modern releases added to the five of the first ones, as the image compression manager uses them: what they ask for, which
-// pictures they write into which displays, and what a release changes.
+// The codecs that the modern releases added to the five of the first ones, as the image compression
+// manager uses them: what they ask for, which pictures they write into which displays, and what a
+// release changes.
 
 namespace QuickTimeCodec3IcmTest {
 
@@ -40,6 +44,8 @@ const OSType kMsvc = MKTAG('m', 's', 'v', 'c');
 const OSType kFlic = MKTAG('f', 'l', 'i', 'c');
 const OSType kYuv2 = MKTAG('y', 'u', 'v', '2');
 const OSType kJpeg = MKTAG('j', 'p', 'e', 'g');
+const OSType kSorenson = MKTAG('S', 'V', 'Q', '1');
+const OSType kH263 = MKTAG('h', '2', '6', '3');
 
 /**
  * A display with the codecs of a release, a description and the sequence that
@@ -75,6 +81,18 @@ struct Drawing {
 /** The colour that a display of 15 bits shows for a component of 5 bits. */
 inline byte expand5(uint value) {
 	return (byte)((value << 3) | (value >> 2));
+}
+
+/** The md5 of the entries that the display has now, as a string. */
+inline Common::String entriesDigest(IcmEnv &env, int width, int height) {
+	Common::Array<byte> entries;
+	for (int y = 0; y < height; y++) {
+		for (int x = 0; x < width; x++)
+			entries.push_back((byte)pixelAt(env, x, y));
+	}
+
+	Common::MemoryReadStream stream(entries.data(), entries.size());
+	return Common::computeStreamMD5AsString(stream);
 }
 
 } // End of namespace QuickTimeCodec3IcmTest
@@ -147,7 +165,8 @@ public:
 		using namespace QuickTimeCodec3IcmTest;
 		Drawing drawing(kVersion5_02, 32, 8, 8, kMsvc, 8);
 
-		// a table of its own in the description: entry i is the colour (8 i, 4 i, 2 i) mod 256, with 16 bit components
+		// a table of its own in the description: entry i is the colour (8 i, 4 i, 2 i) mod 256,
+		// with 16 bit components
 		drawing.description.video.clutId = 0;
 		drawing.description.video.hasColorTable = true;
 		for (uint i = 0; i < 256; i++) {
@@ -181,7 +200,7 @@ public:
 		static const struct {
 			uint depth;
 			OSType written;
-		} kDisplays[5] = {{32, kPixel32BGRA}, {24, kPixel24RGB}, {15, kPixel16LE555}, {8, kPixel32BGRA}, {4, kPixel32BGRA}};
+		} kDisplays[5] = {{32, kPixel32BGRA}, {24, kPixel24RGB}, {15, kPixel16LE555}, {8, kPixel8Indexed}, {4, kPixel32BGRA}};
 
 		for (uint i = 0; i < ARRAYSIZE(kDisplays); i++) {
 			Drawing drawing(kVersion3_0, kDisplays[i].depth, 8, 4, kFlic, 24);
@@ -191,6 +210,33 @@ public:
 
 			TS_ASSERT_EQUALS(drawing.sequence->wants().pixelFormats.size(), 1u);
 			TS_ASSERT_EQUALS(drawing.sequence->wants().pixelFormats[0], kDisplays[i].written);
+		}
+	}
+
+	void test_autodesk_animator_writes_the_entries_that_the_lookup_of_a_display_of_256_colours_gives() {
+		using namespace QuickTimeCodec3IcmTest;
+		static const Version kVersions[3] = {kVersion3_0, kVersion4_12, kVersion5_02};
+
+		// the frames go straight into the display, or through the picture of the sequence
+		for (uint buffer = 0; buffer < 2; buffer++) {
+			for (uint v = 0; v < ARRAYSIZE(kVersions); v++) {
+				Drawing drawing(kVersions[v], 8, 8, 4, kFlic, 24);
+				TS_ASSERT(drawing.begin());
+				if (!drawing.sequence)
+					return;
+
+				TS_ASSERT((drawing.sequence->wants().flags & kIcmCanRemapColor) != 0);
+				TS_ASSERT_EQUALS(drawing.sequence->path(), DecompressionSequence::kPathDirect);
+				for (uint frame = 0; frame < 2; frame++) {
+					const bool first = frame == 0;
+					const uint32 flags = buffer ? (uint32)kFrameUseImageBuffer : 0;
+					TS_ASSERT_EQUALS(drawing.draw(first ? kFlicFrame1 : kFlicFrame2, first ? sizeof(kFlicFrame1) : sizeof(kFlicFrame2), flags), kNoErr);
+					for (int y = 0; y < 4; y++) {
+						for (int x = 0; x < 8; x++)
+							TS_ASSERT_EQUALS(pixelAt(drawing.env, x, y), (uint32)kFlicEntries[v][frame][y * 8 + x]);
+					}
+				}
+			}
 		}
 	}
 
@@ -255,7 +301,7 @@ public:
 		}
 	}
 
-	void test_component_video_of_an_indexed_display_goes_through_15_bit_words() {
+	void test_component_video_of_an_indexed_display_goes_through_15_bit_words_for_a_plain_copy() {
 		using namespace QuickTimeCodec3IcmTest;
 		Drawing drawing(kVersion3_0, 8, 4, 4, kYuv2, 24);
 		TS_ASSERT(drawing.begin());
@@ -264,6 +310,77 @@ public:
 
 		TS_ASSERT_EQUALS(drawing.sequence->wants().pixelFormats[0], (OSType)kPixel16LE555);
 		TS_ASSERT_EQUALS(drawing.draw(kYuv2Sample, sizeof(kYuv2Sample)), kNoErr);
+	}
+
+	void test_component_video_makes_the_entries_of_a_display_of_256_colours_for_a_dithering_copy() {
+		using namespace QuickTimeCodec3IcmTest;
+		static const Version kVersions[3] = {kVersion3_0, kVersion4_12, kVersion5_02};
+		for (uint v = 0; v < ARRAYSIZE(kVersions); v++) {
+			Drawing drawing(kVersions[v], 8, 4, 4, kYuv2, 24);
+			TS_ASSERT(drawing.begin());
+			if (!drawing.sequence)
+				return;
+
+			GraphicsMode mode;
+			mode.mode = kModeDitherCopy;
+			drawing.sequence->setTransferMode(mode);
+			TS_ASSERT_EQUALS(drawing.draw(kYuv2Sample, sizeof(kYuv2Sample)), kNoErr);
+			TS_ASSERT_EQUALS(drawing.sequence->wants().pixelFormats[0], (OSType)kPixel8Indexed);
+			TS_ASSERT((drawing.sequence->wants().flags & kIcmCanScale) != 0);
+
+			// the noise of 3.0 is a constant, the later releases have a table of it
+			for (int y = 0; y < 4; y++) {
+				for (int x = 0; x < 4; x++)
+					TS_ASSERT_EQUALS(pixelAt(drawing.env, x, y), (uint32)kYuv2Entries[v][y * 4 + x]);
+			}
+		}
+	}
+
+	void test_sorenson_video_1_of_4_1_2_and_5_02_makes_the_entries_of_a_display_of_256_colours_for_a_dithering_copy() {
+		using namespace QuickTimeCodec3IcmTest;
+		static const Version kVersions[2] = {kVersion4_12, kVersion5_02};
+		const struct {
+			const byte *data;
+			uint32 size;
+		} kFrames[4] = {{kSorensonFrame0, sizeof(kSorensonFrame0)}, {kSorensonFrame1, sizeof(kSorensonFrame1)},
+			{kSorensonFrame2, sizeof(kSorensonFrame2)}, {kSorensonFrame3, sizeof(kSorensonFrame3)}};
+		for (uint v = 0; v < ARRAYSIZE(kVersions); v++) {
+			Drawing drawing(kVersions[v], 8, 16, 16, kSorenson, 24);
+			TS_ASSERT(drawing.begin());
+			if (!drawing.sequence)
+				return;
+
+			GraphicsMode mode;
+			mode.mode = kModeDitherCopy;
+			drawing.sequence->setTransferMode(mode);
+			for (uint f = 0; f < ARRAYSIZE(kFrames); f++) {
+				TS_ASSERT_EQUALS(drawing.draw(kFrames[f].data, kFrames[f].size), kNoErr);
+				TS_ASSERT_EQUALS(drawing.sequence->wants().pixelFormats[0], (OSType)kPixel8Indexed);
+				TS_ASSERT_EQUALS(entriesDigest(drawing.env, 16, 16), Common::String(kSorensonEntries[f]));
+			}
+		}
+	}
+
+	void test_h263_of_3_0_makes_the_entries_of_a_display_of_256_colours_for_a_dithering_copy() {
+		using namespace QuickTimeCodec3IcmTest;
+		const struct {
+			const byte *data;
+			uint32 size;
+		} kPictures[5] = {{kH263PictureA, sizeof(kH263PictureA)}, {kH263PictureB, sizeof(kH263PictureB)},
+			{kH263PictureG, sizeof(kH263PictureG)}, {kH263PictureC, sizeof(kH263PictureC)}, {kH263PictureF, sizeof(kH263PictureF)}};
+		Drawing drawing(kVersion3_0, 8, 128, 96, kH263, 24);
+		TS_ASSERT(drawing.begin());
+		if (!drawing.sequence)
+			return;
+
+		GraphicsMode mode;
+		mode.mode = kModeDitherCopy;
+		drawing.sequence->setTransferMode(mode);
+		for (uint i = 0; i < ARRAYSIZE(kPictures); i++) {
+			TS_ASSERT_EQUALS(drawing.draw(kPictures[i].data, kPictures[i].size), kNoErr);
+			TS_ASSERT_EQUALS(drawing.sequence->wants().pixelFormats[0], (OSType)kPixel8Indexed);
+			TS_ASSERT_EQUALS(entriesDigest(drawing.env, 128, 96), Common::String(kH263Entries[i]));
+		}
 	}
 
 	void test_photo_jpeg_of_each_release_makes_its_pictures_for_a_display_of_32_bits() {

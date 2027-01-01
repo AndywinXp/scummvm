@@ -26,6 +26,7 @@
 
 #include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/common/matrix.h"
+#include "video/quicktime/modern/codec_formats.h"
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/runtime.h"
 #include "video/quicktime/modern/vr_support.h"
@@ -63,8 +64,8 @@ ModernMovie::ModernMovie(ModernRuntime &runtime, const Common::SharedPtr<MovieIn
 		_volume(info->preferredVolume), _soundVolume(runtime.version() >= kVersion4_12 ? info->preferredVolume : 255), _active(false),
 		_hints(0), _previewState(kUsageInMovie), _duration((TimeValue)info->duration), _activeStart(-1), _activeEnd(0), _rate(0), _effectiveRate(0),
 		_preparedRate(0), _preparedTime(0), _trackEvaluationDirty(true), _nextTrackTaskTime(-1), _deferredEditsPending(false), _taskTime(0),
-		_taskTimeKnown(false), _inTask(false), _settling(false), _screenLocked(false), _stale(true), _language(0), _rateCallBack(nullptr),
-		_timeCallBack(nullptr), _masterClockTrack(nullptr), _drawingCompleteProc(nullptr), _drawingCompleteRefCon(nullptr),
+		_taskTimeKnown(false), _inTask(false), _settling(false), _screenLocked(false), _stale(true), _paletteReported(false), _language(0),
+		_rateCallBack(nullptr), _timeCallBack(nullptr), _masterClockTrack(nullptr), _drawingCompleteProc(nullptr), _drawingCompleteRefCon(nullptr),
 		_drawingCompleteFlags(0), _boxValid(false), _hasPendingUncover(false), _hasCompositeArea(false), _hasActiveVisualMedia(false),
 		_activationChangesPending(false), _regionInvalidated(false) {
 	if (_duration < 0)
@@ -214,6 +215,11 @@ void ModernMovie::setBackground() {
 		_compositor->setBackground(display.frameFormat().RGBToColor(255, 255, 255));
 		return;
 	}
+
+	// A display that follows the movie shows its colour table
+	DescriptionPalette moviePicture;
+	if (display.depth == 8 && display.paletteMode == DisplayModel::kPaletteMovie && moviePalette(*_info, moviePicture))
+		_compositor->setPalette(moviePicture.rgb, moviePicture.colors, 0);
 
 	const byte *palette = _compositor->palette();
 	uint lightest = 0;
@@ -1330,6 +1336,7 @@ const Graphics::Surface *ModernMovie::render() {
 	if (_controller && _controller->isVisible())
 		_controller->drawBar(_compositor->surface());
 
+	_paletteReported = _compositor->paletteChanged();
 	_compositor->clearDamage();
 	return &_compositor->surface().rawSurface();
 }
@@ -1353,7 +1360,7 @@ void ModernMovie::settle() {
 }
 
 bool ModernMovie::paletteChanged() const {
-	return _compositor->paletteChanged();
+	return _paletteReported;
 }
 
 const byte *ModernMovie::palette() const {

@@ -19,6 +19,7 @@
  *
  */
 
+#include "common/memstream.h"
 #include "common/textconsole.h"
 #include "common/util.h"
 
@@ -36,7 +37,8 @@ using namespace QuickTime;
 
 namespace {
 
-// The layout that the adapter writes for a depth that the codec wants: indices, X1R5G5B5 words, red, green, blue or alpha, red, green, blue.
+// The layout that the adapter writes for a depth that the codec wants: indices, X1R5G5B5 words,
+// red, green, blue or alpha, red, green, blue.
 Graphics::PixelFormat rawFormatOf(uint16 wantedPixelSize) {
 	switch (wantedPixelSize) {
 	case 16:
@@ -50,19 +52,38 @@ Graphics::PixelFormat rawFormatOf(uint16 wantedPixelSize) {
 	}
 }
 
-// The adapters answer with the codes of the legacy protocol; the ICM knows the ones of the codec interface.
+// The adapters answer with the codes of the legacy protocol; the ICM knows the ones of the codec
+// interface.
 ComponentResult codecError(ComponentResult result) {
 	return result == kCodecInvalidMedia ? (ComponentResult)kCodecBadDataErr : result;
 }
 
-// The accuracy that the codecs take for a normal request: they write pixels of a device of 256 colours themselves up to it.
+// The accuracy that the codecs take for a normal request: they write pixels of a device of 256
+// colours themselves up to it.
 const uint32 kAccuracyNormal = 0x200;
+
+// Above this accuracy the codecs leave the dither to the ICM.
+const uint32 kAccuracyBest = 0x300;
+
+// The capability of a codec that dithers for a display of 256 colours by itself.
+const uint32 kIcmCanFastDither = 1 << 10;
 
 const Graphics::PixelFormat kFormat555(2, 5, 5, 5, 0, 10, 5, 0, 0);
 const Graphics::PixelFormat kFormat565(2, 5, 6, 5, 0, 11, 5, 0, 0);
 
-// The conversions that a decoder does itself when it writes a destination of another depth than the one of its data. The ICM converts
-// every other pair of formats the same way for all the codecs.
+// A table of colours that has nothing but greys, which the original treats as another kind of
+// display.
+bool isGrayTable(const byte *palette, uint colors) {
+	for (uint i = 0; i < colors; i++) {
+		if (palette[i * 3] != palette[i * 3 + 1] || palette[i * 3] != palette[i * 3 + 2])
+			return false;
+	}
+
+	return true;
+}
+
+// The conversions that a decoder does itself when it writes a destination of another depth than the
+// one of its data. The ICM converts every other pair of formats the same way for all the codecs.
 enum OutputRule {
 	kRuleNone,
 	kRuleCinepak16,    // Cinepak writes 16 bit words with a checkerboard of rounding and truncating, unless the mode is plain srcCopy.
@@ -116,8 +137,8 @@ OutputRule ruleOf(OSType fourcc) {
 	}
 }
 
-// The tag of the 32 bit format of the display (blue first in memory, then green, red and alpha): the pixels of the decoders that write 32 bits
-// themselves.
+// The tag of the 32 bit format of the display (blue first in memory, then green, red and alpha):
+// the pixels of the decoders that write 32 bits themselves.
 OSType tag32() {
 	return pixelFormatTagOf(Graphics::PixelFormat::createFormatBGRA32(), 0);
 }
@@ -134,7 +155,8 @@ bool ruleApplies(OutputRule rule, OSType tag, const Graphics::PixelFormat &desti
 	}
 }
 
-// Keep the marks of the blocks of a Cinepak picture up to date with the sample that was just decoded.
+// Keep the marks of the blocks of a Cinepak picture up to date with the sample that was just
+// decoded.
 void followBlocks(Common::ScopedPtr<CinepakBlocks> &blocks, const IcmFrame &frame) {
 	if (!frame.data || !frame.description || !(frame.conditions & kConditionFirstBand))
 		return;
@@ -145,7 +167,8 @@ void followBlocks(Common::ScopedPtr<CinepakBlocks> &blocks, const IcmFrame &fram
 	blocks->update(frame.data, frame.size);
 }
 
-// Motion-JPEG: whether the sample of the description is made of two fields, and whether the bottom field comes first
+// Motion-JPEG: whether the sample of the description is made of two fields, and whether the bottom
+// field comes first
 bool hasTwoFields(const SampleDescription &description, bool &bottomFirst) {
 	for (uint i = 0; i < description.extensions.size(); i++) {
 		const DescExtension &atom = description.extensions[i];
@@ -158,9 +181,10 @@ bool hasTwoFields(const SampleDescription &description, bool &bottomFirst) {
 	return false;
 }
 
-// A picture of two fields that is shown at half its size or less is made of the first field alone, which the original decodes into
-// a picture of half the rows. The matrix of the sequence decides it, and the releases decide differently: 3.0 asks for half the size
-// or less both ways, 4.1.2 and 5.02 for half the height or less, or for a destination that has half the height of the image.
+// A picture of two fields that is shown at half its size or less is made of the first field alone,
+// which the original decodes into a picture of half the rows. The matrix of the sequence decides
+// it, and the releases decide differently: 3.0 asks for half the size or less both ways, 4.1.2 and
+// 5.02 for half the height or less, or for a destination that has half the height of the image.
 bool showsFirstFieldOnly(const IcmFrame &frame, uint8 rule, bool &bottomFirst) {
 	if (frame.accuracy > kAccuracyNormal || !hasTwoFields(*frame.description, bottomFirst))
 		return false;
@@ -174,15 +198,16 @@ bool showsFirstFieldOnly(const IcmFrame &frame, uint8 rule, bool &bottomFirst) {
 	if (rule == 0)
 		return horizontal <= 0x8000 && vertical <= 0x8000;
 
-	// the rectangle that the picture lands in, which the frame has only when the codec writes the destination itself
+	// the rectangle that the picture lands in, which the frame has only when the codec writes the
+	// destination itself
 	Common::Rect shown = frame.sourceRect;
 	transformRect(frame.matrix, shown);
 	return vertical <= 0x8000 || shown.height() == (frame.description->video.height + 1) / 2;
 }
 
-// The rows of the other field become the ones of the first, so that the transfer scales the rows of a field, each twice. The
-// original scales a picture of half the rows instead, which picks the same rows when the sizes are in an exact ratio and
-// a row off at some places when they are not.
+// The rows of the other field become the ones of the first, so that the transfer scales the rows of
+// a field, each twice. The original scales a picture of half the rows instead, which picks the same
+// rows when the sizes are in an exact ratio and a row off at some places when they are not.
 void repeatFieldRows(Graphics::Surface &picture, int top, int bottom, bool bottomFirst) {
 	const size_t rowBytes = (size_t)picture.w * picture.format.bytesPerPixel;
 	for (int y = MAX(top, 0) & ~1; y + 1 < MIN(bottom, (int)picture.h); y += 2) {
@@ -194,7 +219,8 @@ void repeatFieldRows(Graphics::Surface &picture, int top, int bottom, bool botto
 
 } // End of anonymous namespace
 
-// What an instance of the shim has besides the adapter's: the picture of the frame in the layout of the decoder, for the codecs that convert.
+// What an instance of the shim has besides the adapter's: the picture of the frame in the layout of
+// the decoder, for the codecs that convert.
 struct CodecShim::Instance {
 	ComponentInstance *inner;
 	Graphics::Surface scratch;
@@ -207,16 +233,24 @@ struct CodecShim::Instance {
 	Common::Array<byte> extensions;            // The atoms of the description after its fixed part, as the decoders read them.
 	const SampleDescription *extensionsOf;     // The description that they were made from.
 	OSType display;                            // The format of the display that the sequence draws to.
+	byte displayPalette[256 * 3];              // The colour table of that display, when it is indexed.
+	uint displayColors;
+	bool writesEntries;                        // The codec was asked to pick the entries of the display itself.
+	Common::ScopedPtr<QtCodec> entryWriter;    // The decoder that does it, with its own picture of the entries.
+	const Graphics::Surface *entryPicture;     // Its picture of the frame that was decoded last.
 
-	Instance() : inner(nullptr), wanted(0), deviceColors(0), extensionsOf(nullptr), display(0) {
+	Instance() : inner(nullptr), wanted(0), deviceColors(0), extensionsOf(nullptr), display(0), displayColors(0), writesEntries(false),
+			entryPicture(nullptr) {
 		memset(devicePalette, 0, sizeof(devicePalette));
+		memset(displayPalette, 0, sizeof(displayPalette));
 	}
 	~Instance() { scratch.free(); }
 };
 
 CodecShim::CodecShim(const CodecProfile &profile, CodecFactory factory, Version version) : _profile(profile), _version(version),
 		_inner(new QuickTimeModern::ComponentManager(version)), _adapter(0) {
-	// The defects of the raw output belong to the module of 2.12; the decoders of the modern releases are others
+	// The defects of the raw output belong to the module of 2.12; the decoders of the modern
+	// releases are others
 	_profile.releaseMask &= ~(kProfileRle32RawRuns | kProfileRpzaRawRuns | kProfileSmcSizeFactor);
 
 	CodecAdapter *adapter = new CodecAdapter(_profile, factory, _version);
@@ -262,6 +296,22 @@ ComponentResult CodecShim::getCodecInfo(ComponentInstance *instance, CodecInfo &
 
 namespace {
 
+// The decoder of a codec that picks the entries of a display of 256 colours itself.
+QtCodec *entryWriterOf(OutputRule rule, const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version) {
+	switch (rule) {
+	case kRuleFlic:
+		return static_cast<QtCodec *>(createFlicCodec(profile, width, height, depth, version));
+	case kRuleYuv2:
+		return static_cast<QtCodec *>(createYuv2Codec(profile, width, height, depth, version));
+	case kRuleSvq1:
+		return static_cast<QtCodec *>(createSvq1Codec(profile, width, height, depth, version));
+	case kRuleH263:
+		return static_cast<QtCodec *>(createH263Codec(profile, width, height, depth, version));
+	default:
+		return nullptr;
+	}
+}
+
 void appendUint32(Common::Array<byte> &bytes, uint32 value) {
 	bytes.push_back((byte)(value >> 24));
 	bytes.push_back((byte)(value >> 16));
@@ -269,7 +319,8 @@ void appendUint32(Common::Array<byte> &bytes, uint32 value) {
 	bytes.push_back((byte)value);
 }
 
-// The atoms that follow the fixed part of a description, as the file has them: the size, which counts its own eight bytes, the type and the data.
+// The atoms that follow the fixed part of a description, as the file has them: the size, which
+// counts its own eight bytes, the type and the data.
 void serializeExtensions(const SampleDescription &description, Common::Array<byte> &bytes) {
 	bytes.clear();
 	for (uint i = 0; i < description.extensions.size(); i++) {
@@ -302,7 +353,8 @@ void fillRequest(const IcmFrame &frame, DescriptionPalette &palette, const Commo
 	}
 }
 
-// Convert the rows of a band from the picture of the decoder to the destination the way the decoder does it.
+// Convert the rows of a band from the picture of the decoder to the destination the way the decoder
+// does it.
 void convertBand(OutputRule rule, const Graphics::Surface &image, Graphics::Surface &destination, const IcmFrame &frame, const CinepakBlocks *blocks) {
 	const int top = MAX<int>(frame.startLine, 0);
 	const int bottom = MIN<int>(MIN<int>(frame.stopLine, image.h), destination.h);
@@ -317,8 +369,9 @@ void convertBand(OutputRule rule, const Graphics::Surface &image, Graphics::Surf
 			image.format.colorToRGB(image.getPixel(x, y), red, green, blue);
 
 			if (rule == kRuleCinepak16) {
-				// a pixel is truncated when its column and row have the same parity and rounded when they differ, but for the pixels
-				// of the blocks that the walk of the frame found
+				// a pixel is truncated when its column and row have the same parity and rounded
+				// when they differ, but for the pixels of the blocks that the walk of the frame
+				// found
 				bool rounded = ((x + y) & 1) != 0;
 				if (blocks && blocks->swapsRounding(x, y))
 					rounded = !rounded;
@@ -347,6 +400,11 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	serializeExtensions(*frame.description, shim->extensions);
 	shim->extensionsOf = frame.description;
 	shim->display = frame.destinationFormat;
+	shim->writesEntries = false;
+	shim->displayColors = frame.palette ? MIN<uint>(frame.paletteSize, 256) : 0;
+	if (shim->displayColors)
+		memcpy(shim->displayPalette, frame.palette, shim->displayColors * 3);
+
 	fillRequest(frame, palette, shim->extensions, request);
 
 	CodecCapabilities capabilities;
@@ -356,30 +414,34 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 
 	shim->wanted = capabilities.wantedPixelSize;
 
-	// The adapter writes the layout of the depth that it wants without scaling, masking or blending: the ICM has to do all of that. It also
-	// writes to any direct destination, which is how the codec shows up with the 32 bit format of the display.
+	// The adapter writes the layout of the depth that it wants without scaling, masking or
+	// blending: the ICM has to do all of that. It also writes to any direct destination, which is
+	// how the codec shows up with the 32 bit format of the display.
 	wants = CodecWants();
 	wants.extendWidth = 0;
 	wants.extendHeight = 0;
 	wants.bandMin = (uint16)request.height;
 	wants.bandInc = (uint16)request.height;
 
-	// Cinepak wants its frames in order: after a frame that went into the picture of the codec the next one goes there as well
+	// Cinepak wants its frames in order: after a frame that went into the picture of the codec the
+	// next one goes there as well
 	if (_profile.fourcc == MKTAG('c', 'v', 'i', 'd'))
 		wants.flags |= kIcmSequenceSensitive;
 
-	// These two take the frame that makes their picture again for a key frame only (the later releases run them in the base decompressor)
+	// These two take the frame that makes their picture again for a key frame only (the later
+	// releases run them in the base decompressor)
 	wants.keyFrameToRebuild = _profile.fourcc == MKTAG('c', 'v', 'i', 'd') || _profile.fourcc == MKTAG('h', '2', '6', '3');
 
-	// these decoders work on blocks of four pixels and ask for the room to write the ones that stick out of the picture, which keeps them from
-	// drawing straight into a destination
+	// these decoders work on blocks of four pixels and ask for the room to write the ones that
+	// stick out of the picture, which keeps them from drawing straight into a destination
 	const OutputRule rule = ruleOf(_profile.fourcc);
 	if (rule == kRuleCinepak16 || rule == kRuleRpza || rule == kRuleMsvc || rule == kRuleSvq1 || rule == kRuleIndeo4) {
 		wants.extendWidth = (uint16)((4 - (request.width & 3)) & 3);
 		wants.extendHeight = (uint16)((4 - (request.height & 3)) & 3);
 	}
 
-	// H.263 works on blocks of eight pixels and writes all of them, so its band is as high as the extended picture
+	// H.263 works on blocks of eight pixels and writes all of them, so its band is as high as the
+	// extended picture
 	if (rule == kRuleSvq1)
 		wants.flags |= kIcmRequiresOffscreen;
 
@@ -391,40 +453,53 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 		wants.bandInc = wants.bandMin;
 	}
 
-	// JPEG has no pictures of indices: a grey one is made of red, green and blue like the others, for the displays
-	// that have them
+	// JPEG has no pictures of indices: a grey one is made of red, green and blue like the others,
+	// for the displays that have them
 	const Graphics::PixelFormat raw = rawFormatOf(capabilities.wantedPixelSize);
 	if (raw.bytesPerPixel == 1 && rule != kRuleJpeg) {
-		// the layout is the one of the data; grey data has the tag of its grey depth, which the run length codec of 3.0 does not ask for
+		// the layout is the one of the data; grey data has the tag of its grey depth, which the run
+		// length codec of 3.0 does not ask for
 		const uint bits = descriptionDataDepth(request.depth);
 		const bool plain = _profile.fourcc == MKTAG('r', 'l', 'e', ' ') && _version < kVersion4_12 && bits < 8;
 		wants.pixelFormats.push_back(descriptionIsGrey(request.depth) && !plain ? (OSType)(0x20 + bits) : (OSType)(bits ? bits : 8));
 		return kNoErr;
 	}
 
-	// The later releases of H.263 write 32 bit pixels and nothing else, like Sorenson Video 3; 3.0 hands its pictures to the
-	// converter of component video, which is below
+	// The later releases of H.263 write 32 bit pixels and nothing else, like Sorenson Video 3; 3.0
+	// hands its pictures to the converter of component video, which is below
 	if (rule == kRuleH263 && _version >= kVersion4_12) {
 		wants.pixelFormats.push_back(tag32());
 		return kNoErr;
 	}
 
-	// Sorenson Video 3 writes 32 bit pixels, with the alpha plane of the stream when it has one, and nothing else
+	// Sorenson Video 3 writes 32 bit pixels, with the alpha plane of the stream when it has one,
+	// and nothing else
 	if (rule == kRuleSvq3) {
 		wants.pixelFormats.push_back(tag32());
 		return kNoErr;
 	}
 
-	// Microsoft Video 1 has no writer of 32 bit pixels either: it names the 15 bit words that it decodes and the ICM converts them
+	// Microsoft Video 1 has no writer of 32 bit pixels either: it names the 15 bit words that it
+	// decodes and the ICM converts them
 	if (rule == kRuleMsvc) {
 		wants.pixelFormats.push_back(pixelFormatTagOf(raw, 0));
 		return kNoErr;
 	}
 
-	// Autodesk Animator writes the destination itself when it is of a format that it knows: it keeps the pixels of the picture in the destination,
-	// whose colours it has taken from its table when it drew them. Any other destination gets 32 bit pixels, which the ICM converts.
+	// Autodesk Animator writes the destination itself when it is of a format that it knows: it
+	// keeps the pixels of the picture in the destination, whose colours it has taken from its table
+	// when it drew them. Any other destination gets 32 bit pixels, which the ICM converts.
 	if (rule == kRuleFlic) {
 		const OSType requested = frame.destinationFormat;
+		if (requested == kPixel8Indexed && shim->displayColors) {
+			// a display of 256 colours: the decoder dithers with the lookup of the display and
+			// writes entries
+			shim->writesEntries = true;
+			wants.flags |= kIcmCanRemapColor | kIcmCanFastDither;
+			wants.pixelFormats.push_back(requested);
+			return kNoErr;
+		}
+
 		const bool known = requested == tag32() || requested == kPixel32ARGB || requested == kPixel24RGB || requested == kPixel24BGR ||
 			requested == kPixel16LE555 || requested == kPixel16LE565;
 		wants.pixelFormats.push_back(known ? requested : tag32());
@@ -440,8 +515,9 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 		return kNoErr;
 	}
 
-	// Indeo 4 writes the 32 bit formats, 24 bit pixels with blue first and the two 16 bit formats of the display; a 24 bit display with red first
-	// is given blue first and the others 15 bit words, which the ICM converts
+	// Indeo 4 writes the 32 bit formats, 24 bit pixels with blue first and the two 16 bit formats
+	// of the display; a 24 bit display with red first is given blue first and the others 15 bit
+	// words, which the ICM converts
 	if (rule == kRuleIndeo4) {
 		const OSType requested = frame.destinationFormat;
 		const bool known = requested == tag32() || requested == kPixel32ARGB || requested == kPixel32ABGR || requested == kPixel32RGBA ||
@@ -450,8 +526,28 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 		return kNoErr;
 	}
 
-	// Component video converts to the formats that it lists as direct ones, the 24 bit pictures of the display among them; the others get
-	// 15 bit words, which the ICM converts
+	// Component video makes the entries of a display of 256 colours itself when the picture is a
+	// dithering copy of the normal accuracy; with the other transfer modes it makes 15 bit words,
+	// as it does for the displays that have no colour table. 3.0 hands the pictures of Sorenson
+	// Video 1 and of H.263 to it; 4.1.2 and 5.02 make the entries of Sorenson Video 1 with a
+	// converter of their own, which does not scale.
+	const bool componentVideo = rule == kRuleYuv2 || rule == kRuleSvq1 || (rule == kRuleH263 && _version < kVersion4_12);
+	if (componentVideo && frame.destinationFormat == kPixel8Indexed && shim->displayColors && !isGrayTable(shim->displayPalette, shim->displayColors) &&
+			frame.accuracy < kAccuracyBest && frame.mode.mode == kModeDitherCopy) {
+		// it picks the entries for the rectangle that the picture lands in, scaled and cut as the
+		// matrix and the source say
+		const bool scales = rule != kRuleSvq1 || _version < kVersion4_12;
+		shim->writesEntries = true;
+		wants.flags |= kIcmCanRemapColor | kIcmCanFastDither;
+		if (scales)
+			wants.flags |= kIcmCanScale | kIcmCanSrcExtract;
+
+		wants.pixelFormats.push_back(kPixel8Indexed);
+		return kNoErr;
+	}
+
+	// Component video converts to the formats that it lists as direct ones, the 24 bit pictures of
+	// the display among them; the others get 15 bit words, which the ICM converts
 	if (rule == kRuleYuv2 || rule == kRuleSvq1 || rule == kRuleIndeo3 || rule == kRuleH263) {
 		const OSType requested = frame.destinationFormat;
 		const bool known = requested == tag32() || requested == kPixel32ARGB || requested == kPixel32ABGR || requested == kPixel32RGBA ||
@@ -460,27 +556,32 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 		return kNoErr;
 	}
 
-	// the decoder of 32 bits writes every picture of the sequence, so that it keeps the state of the frames; a device of 24 bits has no converter
-	// from 15 bit words, so the codec offers 32 bit pixels first for it, as the original does, and the picture has the shifted colours of the decoder
+	// the decoder of 32 bits writes every picture of the sequence, so that it keeps the state of
+	// the frames; a device of 24 bits has no converter from 15 bit words, so the codec offers 32
+	// bit pixels first for it, as the original does, and the picture has the shifted colours of the
+	// decoder
 	const bool decodesIn32 = (OSType)frame.destinationFormat == tag32() || frame.destinationFormat == kPixel24RGB || frame.destinationFormat == kPixel24BGR;
 	if (rule == kRuleRpza && decodesIn32) {
 		wants.pixelFormats.push_back(tag32());
 		return kNoErr;
 	}
 
-	// a device of 256 colours, at the size of the picture, is also written by the decoder itself, which dithers for it; the formats of full colour
-	// come first, for the frames that go through a picture of the codec
+	// a device of 256 colours, at the size of the picture, is also written by the decoder itself,
+	// which dithers for it; the formats of full colour come first, for the frames that go through a
+	// picture of the codec
 	const bool dithersItself = rule == kRuleRpza && frame.destinationFormat == kPixel8Indexed && matrixType(frame.matrix) <= kMatrixTranslate;
 
-	// Cinepak writes the format of the destination when it is one that it knows, and otherwise 15 bit words, which the ICM converts: the
-	// picture of a device of 1, 2 or 4 bits carries the rounding of the 15 bit words
+	// Cinepak writes the format of the destination when it is one that it knows, and otherwise 15
+	// bit words, which the ICM converts: the picture of a device of 1, 2 or 4 bits carries the
+	// rounding of the 15 bit words
 	if (rule == kRuleCinepak16) {
 		const OSType requested = frame.destinationFormat;
 		if (requested == tag32() || requested == kPixel24RGB || requested == kPixel16LE555 || requested == kPixel16LE565) {
 			wants.pixelFormats.push_back(requested);
 		} else if (requested == kPixel8Indexed && frame.mode.mode == kModeDitherCopy && frame.accuracy <= kAccuracyNormal &&
 				matrixType(frame.matrix) <= kMatrixTranslate) {
-			// a device of 256 colours that the picture is dithered for, at its own size: the decoder dithers the pixels itself
+			// a device of 256 colours that the picture is dithered for, at its own size: the
+			// decoder dithers the pixels itself
 			wants.pixelFormats.push_back(requested);
 		} else {
 			wants.pixelFormats.push_back(kPixel16LE555);
@@ -527,21 +628,24 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 
 	const OutputRule rule = ruleOf(_profile.fourcc);
 
-	// a JPEG picture is converted differently for a display of 16 bits, which the decoder is told with the bitmap type it knows
+	// a JPEG picture is converted differently for a display of 16 bits, which the decoder is told
+	// with the bitmap type it knows
 	if (rule == kRuleJpeg)
 		request.bitmapType = frame.destination && frame.destination->format.bytesPerPixel == 2 ? kBitmapRgb555 : kBitmapArgb32;
 
-	// H.263 converts the frames that are drawn and only decodes the ones that catch up; the bitmap type, which is none for a frame
-	// that no display gets, tells it which is which
+	// H.263 converts the frames that are drawn and only decodes the ones that catch up; the bitmap
+	// type, which is none for a frame that no display gets, tells it which is which
 	if (rule == kRuleH263)
 		request.bitmapType = (frame.destination && !(frame.callerFlags & kFrameCatchUp)) ? (uint8)kBitmapArgb32 : 0;
 
-	// Sorenson Video 1 adds noise to the luma of a picture that it writes to a display of 15 or 16 bits, which it is told with the
-	// bitmap type it knows; the picture that a display of fewer colours is made from has none
+	// Sorenson Video 1 adds noise to the luma of a picture that it writes to a display of 15 or 16
+	// bits, which it is told with the bitmap type it knows; the picture that a display of fewer
+	// colours is made from has none
 	if (rule == kRuleSvq1 && (shim->display == kPixel16LE555 || shim->display == kPixel16LE565))
 		request.bitmapType = shim->display == kPixel16LE565 ? kBitmapRgb565 : kBitmapRgb555;
 
-	// Indeo 4 converts with the tables of the pixel size of the display, which it is told with the bitmap type it knows
+	// Indeo 4 converts with the tables of the pixel size of the display, which it is told with the
+	// bitmap type it knows
 	if (rule == kRuleIndeo4 && frame.destination) {
 		const Graphics::PixelFormat &format = frame.destination->format;
 		if (format.bytesPerPixel == 2)
@@ -550,6 +654,61 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 			request.bitmapType = kBitmapBgr888;
 		else
 			request.bitmapType = kBitmapArgb32;
+	}
+
+	// the decoder that writes the entries of a display of 256 colours keeps their picture
+	if (shim->writesEntries && frame.destinationFormat == kPixel8Indexed && shim->displayColors) {
+		if (!shim->entryWriter)
+			shim->entryWriter.reset(entryWriterOf(rule, _profile, request.width, request.height, request.depth, _version));
+
+		if (!shim->entryWriter)
+			return kCodecParamErr;
+
+		// the lookup is the one of the colour table of the display, whatever picture the band goes
+		// to
+		DisplayEntries display;
+		display.palette = shim->displayPalette;
+		display.colors = shim->displayColors;
+		display.misalignment = (uint)frame.destinationRect.left & 7;
+
+		// a picture that is written into a place of another size than its own is stretched and cut
+		// by the decoder
+		const bool inPlace = frame.destination && frame.destination->w == request.width && frame.destination->h == request.height;
+		if (rule != kRuleFlic && frame.destination && !inPlace) {
+			display.columns = frame.destination->w;
+			display.rows = frame.destination->h;
+			display.xScale = frame.matrix.m[0][0];
+			display.yScale = frame.matrix.m[1][1];
+			display.source = frame.sourceRect;
+		}
+
+		if (rule == kRuleFlic) {
+			IcmFrame lookupFrame = frame;
+			lookupFrame.destinationFormat = kPixel8Indexed;
+			lookupFrame.palette = shim->displayPalette;
+			lookupFrame.paletteSize = shim->displayColors;
+			display.dither = deviceOf(shim, lookupFrame).ditherLookup();
+		}
+
+		if ((frame.conditions & kConditionFirstBand) || !shim->entryPicture) {
+			Common::MemoryReadStream stream(frame.data, frame.size);
+			shim->entryPicture = shim->entryWriter->decodeIndexed(stream, display);
+			if (!shim->entryPicture)
+				return kCodecBadDataErr;
+		}
+
+		if (!frame.destination || frame.destination->format.bytesPerPixel != 1)
+			return kNoErr;
+
+		// the rows of the band, which are the rows of the picture unless it was stretched
+		const bool stretched = display.columns > 0;
+		const int top = stretched ? 0 : MAX<int>(frame.startLine, 0);
+		const int bottom = MIN<int>(stretched ? shim->entryPicture->h : MIN<int>(frame.stopLine, shim->entryPicture->h), frame.destination->h);
+		const int width = MIN<int>(shim->entryPicture->w, frame.destination->w);
+		for (int y = top; y < bottom; y++)
+			memcpy(frame.destination->getBasePtr(0, y), shim->entryPicture->getBasePtr(0, y), (size_t)width);
+
+		return kNoErr;
 	}
 
 	if (rule == kRuleRpza && (OSType)frame.destinationFormat == tag32())

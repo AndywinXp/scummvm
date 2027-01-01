@@ -28,6 +28,7 @@
 #include "common/util.h"
 
 #include "video/quicktime/common/fixmath.h"
+#include "video/quicktime/modern/double_rows.h"
 #include "video/quicktime/modern/indexed.h"
 
 namespace QuickTimeModern {
@@ -66,8 +67,9 @@ inline void writePixel(byte *p, uint bytesPerPixel, uint32 value) {
 	}
 }
 
-// The ordered dither that a copy to 16 bits adds to the three channels of a 24 or 32 bit source before it cuts them to five bits; the row of the
-// pattern is the row of the destination rectangle modulo 4, and so is the column.
+// The ordered dither that a copy to 16 bits adds to the three channels of a 24 or 32 bit source
+// before it cuts them to five bits; the row of the pattern is the row of the destination rectangle
+// modulo 4, and so is the column.
 const byte kOrderedDither[4][4] = {
 	{ 5, 1, 4, 0 },
 	{ 3, 7, 2, 6 },
@@ -83,7 +85,8 @@ struct Color {
 	int blue;
 };
 
-// What a transfer reads: the pixels of the source in a form that the loops can index without asking the format at every pixel.
+// What a transfer reads: the pixels of the source in a form that the loops can index without asking
+// the format at every pixel.
 class SourcePlane {
 public:
 	explicit SourcePlane(const TransferSource &source) : _surface(*source.surface), _format(source.surface->format), _indexed(source.isIndexed()),
@@ -103,22 +106,27 @@ public:
 	// dither.
 	bool isWideDirect() const { return !_indexed && _bytes >= 3; }
 
+	// The entry of the colour table that an indexed pixel holds.
+	uint index(int x, int y) const {
+		const uint entry = *(const byte *)_surface.getBasePtr(x, y);
+		return entry >= _paletteSize ? 0 : entry;
+	}
+
+	Color colorOf(uint index) const {
+		Color c;
+		c.alpha = 255;
+		c.red = _palette[index * 3];
+		c.green = _palette[index * 3 + 1];
+		c.blue = _palette[index * 3 + 2];
+		return c;
+	}
+
 	Color color(int x, int y) const {
 		const byte *p = (const byte *)_surface.getBasePtr(x, y);
 		Color c;
 
-		if (_indexed) {
-			uint index = *p;
-
-			if (index >= _paletteSize)
-				index = 0;
-
-			c.alpha = 255;
-			c.red = _palette[index * 3];
-			c.green = _palette[index * 3 + 1];
-			c.blue = _palette[index * 3 + 2];
-			return c;
-		}
+		if (_indexed)
+			return colorOf(index(x, y));
 
 		byte a, r, g, b;
 		_format.colorToARGB(readPixel(p, _bytes), a, r, g, b);
@@ -142,7 +150,8 @@ inline int clampByte(int value) {
 	return value > 255 ? 255 : value;
 }
 
-// The rounded 8 bit multiply of 4.1.2: destination + alpha * (source - destination) / 255, with the sum of the product and its high byte.
+// The rounded 8 bit multiply of 4.1.2: destination + alpha * (source - destination) / 255, with the
+// sum of the product and its high byte.
 inline int roundedBlend(int alpha, int source, int destination) {
 	int product = alpha * (source - destination);
 	return destination + ((product + (product >> 8) + 128) >> 8);
@@ -154,11 +163,12 @@ inline uint32 roundedScale(uint32 inverseAlpha, uint32 channel) {
 	return ((product >> 8) + product + 128) >> 8;
 }
 
-// The paint of one pixel of a direct destination: the conversion of the colour of the source to the format of the target, the dither of a copy to 16
-// bits and the transfer mode.
+// The paint of one pixel of a direct destination: the conversion of the colour of the source to the
+// format of the target, the dither of a copy to 16 bits and the transfer mode.
 class DirectPainter {
 public:
-	// resampled: the copy is made by the stretch of QuickDraw, which diffuses the error of the quantisation to a target of 16 bits like the transfers do
+	// resampled: the copy is made by the stretch of QuickDraw, which diffuses the error of the
+	// quantisation to a target of 16 bits like the transfers do
 	DirectPainter(const Graphics::PixelFormat &format, const GraphicsMode &mode, const SourcePlane &source, int width, Version version,
 			bool resampled = false) : _format(format),
 			_bytes(format.bytesPerPixel), _family(transferFamily(mode)), _mode(mode.mode & ~kModeDitherCopy), _source(source),
@@ -173,7 +183,8 @@ public:
 		bool flag = (mode.mode & kModeDitherCopy) != 0;
 		bool alphaMode = _family == kFamilyAlpha;
 
-		// The composition mode is a copy; an alpha mode of a source without alpha is a copy that dithers (the sources of 8 bits or less never do)
+		// The composition mode is a copy; an alpha mode of a source without alpha is a copy that
+		// dithers (the sources of 8 bits or less never do)
 		if (_mode == kModeComposition) {
 			alphaMode = false;
 			_family = kFamilyCopy;
@@ -182,14 +193,17 @@ public:
 		_alpha = alphaMode && source.hasAlphaChannel();
 		_dither = flag || (alphaMode && !source.hasAlphaChannel());
 
-		// The copy goes through the converters, any other mode through the transfer of the raster, which diffuses the error of the 16 bit quantisation
+		// The copy goes through the converters, any other mode through the transfer of the raster,
+		// which diffuses the error of the 16 bit quantisation
 		_diffuse = flag && _bits[0] < 8 && (resampled || (_family != kFamilyCopy && _family != kFamilyAlpha));
 
-		// A 16 bit source is requantised only by 3.0, and not when the mode is the transparent one
-		if (_diffuse && source.isDirect16() && (_version >= kVersion4_12 || _family == kFamilyTransparent))
+		// A 16 bit source is requantised only by 3.0 (by every release when CopyBits stretches it),
+		// and not when the mode is the transparent one
+		if (_diffuse && source.isDirect16() && ((_version >= kVersion4_12 && !resampled) || _family == kFamilyTransparent))
 			_diffuse = false;
 
-		// The straight alpha blend is made in a 32 bit picture whatever the source is: the sources without alpha are expanded to it first, and so are dithered
+		// The straight alpha blend is made in a 32 bit picture whatever the source is: the sources
+		// without alpha are expanded to it first, and so are dithered
 		bool wide = source.isWideDirect() || _mode == kModeStraightAlphaBlend;
 		_dither = _dither && wide && _bits[0] < 8;
 
@@ -215,13 +229,15 @@ public:
 		return _reverse;
 	}
 
-	void paint(byte *pixel, const Color &c, int column, int row) {
+	// column and row are the position in the pattern of the dither; slot is the column of the pixel
+	// in the part of the target that is drawn, where the error that is diffused downwards is kept.
+	void paint(byte *pixel, const Color &c, int column, int row, int slot) {
 		uint32 old = readPixel(pixel, _bytes);
 
 		switch (_family) {
 		case kFamilyCopy:
 			if (_diffuse)
-				combine(pixel, c, old, column);
+				combine(pixel, c, old, slot);
 			else
 				copy(pixel, c, column, row);
 
@@ -229,7 +245,7 @@ public:
 		case kFamilyBoolean:
 		case kFamilyArithmetic:
 		case kFamilyTransparent:
-			combine(pixel, c, old, column);
+			combine(pixel, c, old, slot);
 			break;
 		case kFamilyAlpha:
 			blendAlpha(pixel, c, old, column, row);
@@ -238,6 +254,12 @@ public:
 			break;
 		}
 	}
+
+	// Whether the painter copies a colour as it is: no mode, no dither, no diffused error.
+	bool copiesPlain() const { return _family == kFamilyCopy && !_diffuse && !_dither; }
+
+	// The pixel that a plain copy stores for a colour.
+	uint32 plainPixel(const Color &c) const { return storeColor(c.red, c.green, c.blue, 255); }
 
 	// A pixel the clip leaves out: the error that was to be diffused into it is forgotten.
 	void skip(int column) {
@@ -312,12 +334,14 @@ private:
 		int r = (int)(channel[0] << (8 - _bits[0]));
 		int g = (int)(channel[1] << (8 - _bits[1]));
 		int b = (int)(channel[2] << (8 - _bits[2]));
-		// the format cuts the low bits: give it the 8 bit value that has the channel in its high bits
+		// the format cuts the low bits: give it the 8 bit value that has the channel in its high
+		// bits
 		writePixel(pixel, _bytes, storeColor(r | (r >> _bits[0]), g | (g >> _bits[1]), b | (b >> _bits[2]), 255));
 	}
 
-	// The channels of the colour of the source in the space of the target: cut to the bits of the format, or, for the transfers that diffuse their error,
-	// quantised with the error that the neighbours left.
+	// The channels of the colour of the source in the space of the target: cut to the bits of the
+	// format, or, for the transfers that diffuse their error, quantised with the error that the
+	// neighbours left.
 	void sourceChannels(const Color &c, int column, uint32 *channel) {
 		int value[3] = {c.red, c.green, c.blue};
 
@@ -348,7 +372,8 @@ private:
 			uint32 key[3] = {(uint32)(_op[0] >> 8) >> (8 - _bits[0]), (uint32)(_op[1] >> 8) >> (8 - _bits[1]), (uint32)(_op[2] >> 8) >> (8 - _bits[2])};
 			bool same = s[0] == key[0] && s[1] == key[1] && s[2] == key[2];
 
-			// The key is compared with the whole word of the source, whose alpha byte is part of it: a pixel with an alpha is never the key.
+			// The key is compared with the whole word of the source, whose alpha byte is part of
+			// it: a pixel with an alpha is never the key.
 			if (_source.hasAlphaChannel() && c.alpha != 0 && _bits[0] == 8)
 				same = false;
 
@@ -430,9 +455,10 @@ private:
 		return sum >> 16;
 	}
 
-	// The alpha modes of a source with an alpha channel. 3.0 divides by 255 (by 2047 in the five bit channels of a 16 bit target, whose result is five bits);
-	// 4.1.2 works with the rounded multiply in 8 bit channels, and its premultiplied modes add and subtract on whole words, so a carry or a borrow of a
-	// channel reaches the next one.
+	// The alpha modes of a source with an alpha channel. 3.0 divides by 255 (by 2047 in the five
+	// bit channels of a 16 bit target, whose result is five bits); 4.1.2 works with the rounded
+	// multiply in 8 bit channels, and its premultiplied modes add and subtract on whole words, so a
+	// carry or a borrow of a channel reaches the next one.
 	void blendAlpha(byte *pixel, const Color &c, uint32 old, int column, int row) const {
 		if (_mode == kModeStraightAlphaBlend) {
 			blendScaled(pixel, c, old, column, row);
@@ -465,7 +491,8 @@ private:
 		} else if (_bits[0] == 8) {
 			truncated(c, inverse, dr, dg, db, 255, 255, out);
 		} else {
-			// five bit channels: the destination is the channel shifted up three bits and the divisor is 2047
+			// five bit channels: the destination is the channel shifted up three bits and the
+			// divisor is 2047
 			truncated(c, inverse, dr & 0xF8, dg & 0xF8, db & 0xF8, 2047, 2047, out);
 			uint32 word = out[2] | (out[1] << 5) | (out[0] << 10);
 			out[0] = (word >> 10) & 0x1F;
@@ -478,8 +505,9 @@ private:
 		writeColor(pixel, out);
 	}
 
-	// 4.1.2 reads the green of a 16 bit destination through a sign extended load of the word that the big endian pixel makes in a little endian register, so a
-	// pixel whose green has the bit 2 set reads its two high green bits as set.
+	// 4.1.2 reads the green of a 16 bit destination through a sign extended load of the word that
+	// the big endian pixel makes in a little endian register, so a pixel whose green has the bit 2
+	// set reads its two high green bits as set.
 	static void readSignExtended(uint32 pixel, byte &red, byte &green, byte &blue) {
 		uint32 word = (uint32)(((pixel & 0xFF) << 8) | ((pixel >> 8) & 0xFF));
 		uint32 duplicated = (uint32)(int32)(int16)word | (word << 16);
@@ -511,7 +539,8 @@ private:
 			}
 		}
 
-		// the three channels are put together with an or: a channel that overflowed its byte spills into the next
+		// the three channels are put together with an or: a channel that overflowed its byte spills
+		// into the next
 		if (divisor == 255) {
 			uint32 word = (out[0] << 16) | (out[1] << 8) | out[2];
 			out[0] = (word >> 16) & 0xFF;
@@ -520,7 +549,8 @@ private:
 		}
 	}
 
-	// 4.1.2 in 8 bit channels of a 16 bit target; the premultiplied modes borrow and carry between the channels of the source word
+	// 4.1.2 in 8 bit channels of a 16 bit target; the premultiplied modes borrow and carry between
+	// the channels of the source word
 	void roundedChannels(const Color &c, int inverse, int dr, int dg, int db, uint32 *out) const {
 		int dest[3] = {dr, dg, db};
 		int source[3] = {c.red, c.green, c.blue};
@@ -620,9 +650,11 @@ private:
 	}
 };
 
-// The rows that the outline of a polygon covers, as QuickDraw makes a region of it: every side is drawn from one corner to the next, and in each row the
-// side leaves the place where it crosses the middle of the row, rounded to a whole pixel. What the row covers lies between the first and the last of those
-// places that are left standing: two places on the same pixel are a side that ends and the next one that starts, and take each other away.
+// The rows that the outline of a polygon covers, as QuickDraw makes a region of it: every side is
+// drawn from one corner to the next, and in each row the side leaves the place where it crosses the
+// middle of the row, rounded to a whole pixel. What the row covers lies between the first and the
+// last of those places that are left standing: two places on the same pixel are a side that ends
+// and the next one that starts, and take each other away.
 class OutlineRows {
 public:
 	OutlineRows(const int *x, const int *y, int count) : _top(0) {
@@ -760,9 +792,11 @@ inline OutlineRows outlineOfQuad(const Fixed *quad) {
 	return OutlineRows(cornerX, cornerY, 4);
 }
 
-// Where a pixel of the target takes its colour from. The stretch of QuickDraw steps through the source in 16.16 numbers from the place that the inverse
-// matrix gives for the first pixel; a matrix that is not a plain scale (a flip, a rotation, a skew) maps each pixel of the bounding box back with the inverse
-// matrix, and the area that the transformed rectangle covers is the outline of its corners.
+// Where a pixel of the target takes its colour from. The stretch of QuickDraw steps through the
+// source in 16.16 numbers from the place that the inverse matrix gives for the first pixel; a
+// matrix that is not a plain scale (a flip, a rotation, a skew) maps each pixel of the bounding box
+// back with the inverse matrix, and the area that the transformed rectangle covers is the outline
+// of its corners.
 class Sampler {
 public:
 	virtual ~Sampler() {}
@@ -773,20 +807,28 @@ public:
 	// The part of a row that is covered: [left, right); false for none.
 	virtual bool span(int y, int &left, int &right) const = 0;
 
-	// The column that the dither of a pixel is counted by: the pattern of the dither of a row goes by the pixels that were fetched from the source for it where
-	// the image codec scales (a pixel that is repeated is not dithered again), and by the column of the target everywhere else.
+	// The column that the dither of a pixel is counted by: the pattern of the dither of a row goes
+	// by the pixels that were fetched from the source for it where the image codec scales (a pixel
+	// that is repeated is not dithered again), and by the column of the target everywhere else.
 	virtual int phase(int x, int y, int column) const { return column; }
 
-	// The row of the pattern of the dither for a pixel of a row of the target: the row itself, unless the converter walks the pattern another way.
+	// The row of the pattern of the dither for a pixel of a row of the target: the row itself,
+	// unless the converter walks the pattern another way.
 	virtual int phaseRow(int x, int y, int column, int row) const { return row; }
 
-	// Whether the colours that mix() returns have the dither in them already: the painter then leaves them as they are.
+	// Whether the converter that does the copy counts the rows of its band down, so that the
+	// pattern of the dither of a row goes by the number of rows that are left after it.
+	virtual bool countsRowsDown() const { return false; }
+
+	// Whether the colours that mix() returns have the dither in them already: the painter then
+	// leaves them as they are.
 	virtual bool dithersItself() const { return false; }
 
 	// Whether the picture is copied by the stretch of QuickDraw and not by a converter.
 	virtual bool resamples() const { return false; }
 
-	// The colour of a pixel of the target: the one of its source pixel, or a mean of several for the samplers that smooth.
+	// The colour of a pixel of the target: the one of its source pixel, or a mean of several for
+	// the samplers that smooth.
 	virtual Color mix(const SourcePlane &plane, int x, int y) const {
 		int sourceX, sourceY;
 		sample(x, y, sourceX, sourceY);
@@ -839,7 +881,8 @@ public:
 	void sample(int x, int y, int &sourceX, int &sourceY) const override {
 		int column = x - _destination.left;
 
-		// the converter that handles two pixels at a time ends a row of an even width with the pixel before
+		// the converter that handles two pixels at a time ends a row of an even width with the
+		// pixel before
 		if (_repeatsLastColumn && column == _destination.width() - 1 && !(_destination.width() & 1))
 			column--;
 
@@ -856,7 +899,8 @@ public:
 	}
 
 	int phase(int x, int y, int column) const override {
-		// every pixel is a fetch when the steps are a pixel or more; below that a fetch is made each time the position moves on
+		// every pixel is a fetch when the steps are a pixel or more; below that a fetch is made
+		// each time the position moves on
 		if (!_countsFetches || _stepX >= 0x10000)
 			return column;
 
@@ -864,6 +908,8 @@ public:
 	}
 
 	bool resamples() const override { return _resamples; }
+
+	bool countsRowsDown() const override { return true; }
 
 private:
 	Common::Rect _source;
@@ -896,7 +942,8 @@ public:
 		_startX = inverse.m[2][0] + fixMul(_columnStepX, minX) + fixMul(_rowStepX, minY);
 		_startY = inverse.m[2][1] + fixMul(_columnStepY, minX) + fixMul(_rowStepY, minY);
 
-		// A step of a whole pixel backwards starts one pixel earlier: the pixel that is sampled is the one before the edge.
+		// A step of a whole pixel backwards starts one pixel earlier: the pixel that is sampled is
+		// the one before the edge.
 		if (_rowStepY < 0 || _columnStepY < 0) {
 			Fixed smaller = MIN(_rowStepY, _columnStepY);
 			if (smaller <= -0x10000)
@@ -909,7 +956,8 @@ public:
 				_startX += smaller;
 		}
 
-		// The first row and the first column of the bounding box that the destination holds: the samples are taken a pixel apart from the corner of the box
+		// The first row and the first column of the bounding box that the destination holds: the
+		// samples are taken a pixel apart from the corner of the box
 		_firstColumn = MAX<int>(0, (int)(((int64)destination.left * 65536 - minX + 65535) >> 16));
 		_firstRow = MAX<int>(0, (int)(((int64)destination.top * 65536 - minY + 65535) >> 16));
 
@@ -930,7 +978,8 @@ public:
 
 	bool span(int y, int &left, int &right) const override { return _outline.span(y, left, right); }
 
-	// the pattern of the dither goes by the pixels that the row has converted so far, which are the ones of its span
+	// the pattern of the dither goes by the pixels that the row has converted so far, which are the
+	// ones of its span
 	int phase(int x, int y, int column) const override {
 		int left, right;
 		return _outline.span(y, left, right) ? x - left : column;
@@ -946,16 +995,96 @@ private:
 
 };
 
-// The stretch of CopyBits. QuickDraw walks each axis with a phase that starts half a source pixel in, so a destination pixel takes the source pixel that its
-// centre falls in (a centre on the edge of two goes to the first), the rectangles of the source and of the destination being the integer ones that the
-// caller gave.
+// The source pixels that each destination pixel of a CopyBits stretch is made of along one axis.
+// QuickDraw walks the axis with a phase that starts half a source pixel in: an enlarged picture
+// repeats the source pixel that the centre of a destination pixel falls in (a centre on the edge of
+// two goes to the first), a reduced one gives each destination pixel a run of source pixels that is
+// averaged. A clip that cuts the start of the destination starts the walk where the cut leaves it.
+class StretchAxis {
+public:
+	// skipped: the destination pixels that the clip cuts at the start; drawn: the destination
+	// pixels that are drawn.
+	StretchAxis(int sourceSpan, int destinationSpan, int skipped, int drawn) : _first(drawn), _count(drawn) {
+		const int sourceStep = 2 * sourceSpan;
+		const int destinationStep = 2 * destinationSpan;
+		int phase = destinationSpan >= sourceSpan ? -sourceSpan : destinationSpan - sourceStep;
+		int position = 0;
+
+		if (skipped) {
+			const int initial = sourceStep * (1 - skipped) + phase;
+			position = (destinationStep - initial - 1) / destinationStep;
+			phase = destinationStep * position + initial - sourceStep;
+
+			if (phase > 0) {
+				position--;
+				phase -= destinationStep;
+			}
+		}
+
+		if (destinationSpan >= sourceSpan) {
+			int pixel = 0;
+
+			while (pixel < drawn) {
+				phase += destinationStep;
+
+				do {
+					_first[pixel] = position;
+					_count[pixel++] = 1;
+					phase -= sourceStep;
+				} while (pixel < drawn && phase >= 0);
+
+				position++;
+			}
+
+			return;
+		}
+
+		for (int pixel = 0; pixel < drawn; pixel++) {
+			int run = 0;
+
+			do {
+				phase += destinationStep;
+				run++;
+			} while (phase <= 0);
+
+			_first[pixel] = position;
+			_count[pixel] = run;
+			position += run;
+			phase -= sourceStep;
+		}
+	}
+
+	// The first source pixel of the destination pixel that is the pixel-th of the drawn ones, from
+	// the start of the source, and the number of source pixels.
+	int first(int pixel) const { return _first.empty() ? 0 : _first[CLIP<int>(pixel, 0, (int)_first.size() - 1)]; }
+	int count(int pixel) const { return _count.empty() ? 1 : _count[CLIP<int>(pixel, 0, (int)_count.size() - 1)]; }
+
+private:
+	Common::Array<int> _first;
+	Common::Array<int> _count;
+};
+
+// The mean of a sum of pixels as QuickDraw rounds it: half the number is added before the division.
+inline int meanOf(int sum, int count) {
+	return (sum + (count >> 1)) / count;
+}
+
+// The stretch of CopyBits. A destination pixel takes the source pixels that StretchAxis names for
+// its column and its row: the rows are averaged first, each column of the run on its own, and then
+// the columns, each mean rounded to a whole level.
 class QuickDrawStretchSampler : public Sampler {
 public:
-	QuickDrawStretchSampler(const Common::Rect &source, const Common::Rect &destination) : _source(source), _destination(destination) {}
+	// drawing: the part of the destination that is drawn, which the clip may have cut;
+	// largestIndex: the pixels of a colour table are not averaged, the largest index of a run
+	// stands for it.
+	QuickDrawStretchSampler(const Common::Rect &source, const Common::Rect &destination, const Common::Rect &drawing, bool largestIndex) : _source(source),
+			_destination(destination), _drawing(drawing), _largestIndex(largestIndex),
+			_columns(source.width(), destination.width(), drawing.left - destination.left, MAX<int>(drawing.width(), 0)),
+			_rows(source.height(), destination.height(), drawing.top - destination.top, MAX<int>(drawing.height(), 0)) {}
 
 	void sample(int x, int y, int &sourceX, int &sourceY) const override {
-		sourceX = _source.left + indexOf(x - _destination.left, _source.width(), _destination.width());
-		sourceY = _source.top + indexOf(y - _destination.top, _source.height(), _destination.height());
+		sourceX = _source.left + CLIP<int>(firstColumn(x), 0, _source.width() - 1);
+		sourceY = _source.top + CLIP<int>(firstRow(y), 0, _source.height() - 1);
 	}
 
 	bool span(int y, int &left, int &right) const override {
@@ -966,21 +1095,73 @@ public:
 
 	bool resamples() const override { return true; }
 
-private:
-	static int indexOf(int destinationIndex, int sourceSpan, int destinationSpan) {
-		const int64 centre = (int64)(2 * destinationIndex + 1) * sourceSpan;
-		return CLIP<int>((int)((centre - 1) / (2 * (int64)destinationSpan)), 0, sourceSpan - 1);
+	Color mix(const SourcePlane &plane, int x, int y) const override {
+		const int columns = columnCount(x);
+		const int rows = rowCount(y);
+		int sourceX, sourceY;
+		sample(x, y, sourceX, sourceY);
+
+		if (columns == 1 && rows == 1)
+			return plane.color(sourceX, sourceY);
+
+		const int lastX = _source.right - 1, lastY = _source.bottom - 1;
+
+		if (_largestIndex && plane.isIndexed()) {
+			uint largest = 0;
+
+			for (int column = 0; column < columns; column++) {
+				for (int row = 0; row < rows; row++)
+					largest = MAX(largest, plane.index(MIN(sourceX + column, lastX), MIN(sourceY + row, lastY)));
+			}
+
+			return plane.colorOf(largest);
+		}
+
+		int red = 0, green = 0, blue = 0;
+
+		for (int column = 0; column < columns; column++) {
+			int verticalRed = 0, verticalGreen = 0, verticalBlue = 0;
+
+			for (int row = 0; row < rows; row++) {
+				const Color c = plane.color(MIN(sourceX + column, lastX), MIN(sourceY + row, lastY));
+				verticalRed += c.red;
+				verticalGreen += c.green;
+				verticalBlue += c.blue;
+			}
+
+			red += meanOf(verticalRed, rows);
+			green += meanOf(verticalGreen, rows);
+			blue += meanOf(verticalBlue, rows);
+		}
+
+		Color mixed = plane.color(sourceX, sourceY);
+		mixed.red = meanOf(red, columns);
+		mixed.green = meanOf(green, columns);
+		mixed.blue = meanOf(blue, columns);
+		return mixed;
 	}
+
+private:
+	int firstColumn(int x) const { return _columns.first(x - _drawing.left); }
+	int firstRow(int y) const { return _rows.first(y - _drawing.top); }
+	int columnCount(int x) const { return _columns.count(x - _drawing.left); }
+	int rowCount(int y) const { return _rows.count(y - _drawing.top); }
 
 	Common::Rect _source;
 	Common::Rect _destination;
+	Common::Rect _drawing;
+	bool _largestIndex;
+	StretchAxis _columns;
+	StretchAxis _rows;
 };
 
-// A picture that is flipped, and not turned, as the image codec draws it: the source is walked row by row and pixel by pixel as a stretch does, from the
-// top left corner of the transformed rectangle, a negative step going backwards from the pixel before the start.
+// A picture that is flipped, and not turned, as the image codec draws it: the source is walked row
+// by row and pixel by pixel as a stretch does, from the top left corner of the transformed
+// rectangle, a negative step going backwards from the pixel before the start.
 class FlipSampler : public Sampler {
 public:
-	// flat: the converter of the pictures of 24 bits walks the pattern of the dither pixel by pixel, whatever the row, once it is past the first pixel
+	// flat: the converter of the pictures of 24 bits walks the pattern of the dither pixel by
+	// pixel, whatever the row, once it is past the first pixel
 	FlipSampler(const Matrix &matrix, const Common::Rect &source, const Common::Rect &destination, const Fixed *quad, bool flat = false) : _source(source),
 			_destination(destination), _flat(flat) {
 		Matrix inverse;
@@ -1030,7 +1211,8 @@ public:
 		return y >= _destination.top && y < _destination.bottom;
 	}
 
-	// the pattern of the dither is walked by the pixels that are fetched from the source: every pixel when the steps are a pixel or more
+	// the pattern of the dither is walked by the pixels that are fetched from the source: every
+	// pixel when the steps are a pixel or more
 	int phase(int x, int y, int column) const override {
 		if (_stepX >= 0x10000)
 			return column;
@@ -1062,15 +1244,19 @@ inline Color averageColors(const Color &first, const Color &second) {
 	return c;
 }
 
-// A picture drawn at exactly twice its size, as the image codec makes it smooth: each pixel of the source gives four of the target, the one at its
-// place and the three that the means of the neighbours fill in. 3.0 mixes the pixel with the one on its right, the one below and the one on the
-// diagonal, and repeats the last row and the last column; 4.1.2 mixes the four pixels around a new pixel, the missing ones of the border being the
-// pixel itself. The converters of 8 bit pictures are the ones of 3.0 in every release.
+// A picture drawn at exactly twice its size, as the image codec makes it smooth: each pixel of the
+// source gives four of the target, the one at its place and the three that the means of the
+// neighbours fill in. 3.0 mixes the pixel with the one on its right, the one below and the one on
+// the diagonal, and repeats the last row and the last column; 4.1.2 mixes the four pixels around a
+// new pixel, the missing ones of the border being the pixel itself. The converters of 8 bit
+// pictures are the ones of 3.0 in every release.
 class DoubleSampler : public Sampler {
 public:
-	// narrow: the target has 16 bits for a pixel, which the converters of 3.0 write two at a time, a row that does not start at a whole pair of pixels
-	// with one of them alone; packed: the source has 5 bits for a colour or is made of colour table entries, and its pixels are mixed after they are cut to
-	// 5 bits; dithers: the pixels are dithered by the pattern that those converters walk.
+	// narrow: the target has 16 bits for a pixel, which the converters of 3.0 write two at a time,
+	// a row that does not start at a whole pair of pixels with one of them alone; packed: the
+	// source has 5 bits for a colour or is made of colour table entries, and its pixels are mixed
+	// after they are cut to 5 bits; dithers: the pixels are dithered by the pattern that those
+	// converters walk.
 	DoubleSampler(const Common::Rect &source, const Common::Rect &destination, bool mixesFour, bool narrow = false, bool packed = false,
 			bool dithers = false) : _source(source), _destination(destination), _mixesFour(mixesFour), _narrow(narrow),
 			_misaligned(narrow && (destination.left & 1) != 0), _packed(packed), _dithers(dithers) {
@@ -1089,7 +1275,8 @@ public:
 		left = _destination.left;
 		right = _destination.right;
 
-		// the last row of a picture that starts in the middle of a pair writes one pixel less than its width
+		// the last row of a picture that starts in the middle of a pair writes one pixel less than
+		// its width
 		if (_narrow && !_mixesFour && _misaligned && ((y - _destination.top) >> 1) >= _source.height() - 1)
 			right--;
 
@@ -1151,8 +1338,9 @@ private:
 	bool _dithers;
 	Common::Array<uint16> _rowCounter;
 
-	// The converters of 3.0 for a target of 16 bits: the last row and the last pixel of a row are copied, and the first pixel of a row that starts in the
-	// middle of a pair of pixels is written alone, which moves the pairs that follow by one pixel
+	// The converters of 3.0 for a target of 16 bits: the last row and the last pixel of a row are
+	// copied, and the first pixel of a row that starts in the middle of a pair of pixels is written
+	// alone, which moves the pairs that follow by one pixel
 	Color mixPairs(const SourcePlane &plane, int offsetX, int offsetY) const {
 		const int width = _source.width();
 		const int height = _source.height();
@@ -1184,7 +1372,8 @@ private:
 		return average(current, second ? plane.color(sourceX + 1, sourceY + 1) : plane.color(sourceX, sourceY + 1));
 	}
 
-	// the mean of two pixels of a source that has 5 bits for a colour is made of the cut colours when the target has 16 bits
+	// the mean of two pixels of a source that has 5 bits for a colour is made of the cut colours
+	// when the target has 16 bits
 	Color blend(const Color &first, const Color &second) const { return _narrow ? average(first, second) : averageColors(first, second); }
 
 	Color average(const Color &first, const Color &second) const {
@@ -1199,8 +1388,8 @@ private:
 		return c;
 	}
 
-	// The pattern of the dither is walked by a counter that goes up by one for each pixel that is smoothed and, at the end of a row, by the value of the
-	// pattern that it points to
+	// The pattern of the dither is walked by a counter that goes up by one for each pixel that is
+	// smoothed and, at the end of a row, by the value of the pattern that it points to
 	void countDither() {
 		const int rows = _source.height();
 		const int smoothed = MAX<int>(_source.width() - (_misaligned ? 2 : 1), 0);
@@ -1265,12 +1454,18 @@ int matteAlpha(const Matte *matte, int x, int y) {
 	return matte->alpha[(uint)(row * matte->bounds.width() + (x - left))];
 }
 
-// Error diffusion into a device of 1, 2 or 4 bits, as the system draws a picture with the dither flag into such a device. The rows go to and fro, the first
-// from left to right; half of the error of a pixel goes on to the next pixel of the row and the other half to the pixel below it.
+// Error diffusion into a device of 1, 2 or 4 bits, as the system draws a picture with the dither
+// flag into such a device. The rows go to and fro, the first from left to right; half of the error
+// of a pixel goes on to the next pixel of the row and the other half to the pixel below it.
 class LowDepthDitherer {
 public:
-	LowDepthDitherer(const IndexedDevice &device, int width) : _device(device), _reverse(true), _errors(width * 3, 0) {
-		if (device.depth() == 1 && device.isStandard())
+	// colorDiffusion: the error of every channel goes on to the next pixels whatever the device is,
+	// and the entry of a colour is the one that its channels have with 5 bits
+	LowDepthDitherer(const IndexedDevice &device, int width, bool colorDiffusion)
+			: _device(device), _reverse(true), _errors(width * 3, 0), _mapped(colorDiffusion) {
+		if (colorDiffusion)
+			_kind = kColor;
+		else if (device.depth() == 1 && device.isStandard())
 			_kind = kBlackAndWhite;
 		else if (device.isGray())
 			_kind = kGray;
@@ -1340,7 +1535,8 @@ private:
 		for (int i = 0; i < 3; i++)
 			level[i] = clampLevel(_carry[i] + error[i] + wanted[i]);
 
-		byte index = _device.nearest((byte)level[0], (byte)level[1], (byte)level[2]);
+		byte index = _mapped ? _device.mappedFiveBits((byte)level[0], (byte)level[1], (byte)level[2])
+					: _device.nearest((byte)level[0], (byte)level[1], (byte)level[2]);
 		const byte *entry = _device.palette() + index * 3;
 
 		for (int i = 0; i < 3; i++) {
@@ -1358,11 +1554,14 @@ private:
 	bool _reverse;
 	int _carry[3];
 	Common::Array<int> _errors;
+	bool _mapped;
 };
 
-// The mask that a matte makes of a picture: the alpha of the matte is turned into black and white pixels by error diffusion over the rectangle that the
-// picture is drawn into, the rows to and fro, the first from left to right, and the picture is drawn where the result is black, so that the density of the
-// drawn pixels follows the alpha. A pixel that the sampler does not cover has no alpha.
+// The mask that a matte makes of a picture: the alpha of the matte is turned into black and white
+// pixels by error diffusion over the rectangle that the picture is drawn into, the rows to and fro,
+// the first from left to right, and the picture is drawn where the result is black, so that the
+// density of the drawn pixels follows the alpha. A pixel that the sampler does not cover has no
+// alpha.
 class MatteMask {
 public:
 	MatteMask(const Matte *matte, const Common::Point &offset, const Common::Rect &destination, const Sampler &sampler) : _area(destination) {
@@ -1420,7 +1619,8 @@ private:
 	Common::Array<byte> _bits;
 };
 
-// The index that a Boolean transfer leaves in a device: the operation works on the bits of the indices of the source and of the pixel that is there.
+// The index that a Boolean transfer leaves in a device: the operation works on the bits of the
+// indices of the source and of the pixel that is there.
 byte booleanIndex(uint16 number, byte source, byte old, uint mask) {
 	switch (number) {
 	case kModeSrcOr:
@@ -1433,24 +1633,33 @@ byte booleanIndex(uint16 number, byte source, byte old, uint mask) {
 		return (byte)(~(source ^ old) & mask);
 	case kModeNotSrcBic:
 		return (byte)(source & ~old & mask);
+	case kModeSrcXor:
+		return (byte)((source ^ old) & mask);
 	default:
-		// srcXor inverts what is there, but the state that tells how is not kept between calls
 		return old;
 	}
 }
 
-// The entry that stands for a colour of a picture when a transfer mode combines it with what is there. A colour table is looked up the way a grey device
-// looks colours up, everything else through the inverse table.
-byte lookUp(const IndexedDevice &device, bool paletteSource, int red, int green, int blue) {
-	if (paletteSource)
+// The entry that stands for a colour of a picture when a transfer mode combines it with what is
+// there. A colour table is looked up the way a grey device looks colours up, everything else
+// through the inverse table.
+byte lookUp(const IndexedDevice &device, const SourcePlane &plane, int red, int green, int blue) {
+	if (plane.isIndexed())
 		return device.quantizeEntry((byte)red, (byte)green, (byte)blue);
+
+	// the black and white device takes a picture of 16 bits by the weighted sum of its five bit
+	// channels
+	if (plane.isDirect16())
+		return device.mappedFiveBits((byte)red, (byte)green, (byte)blue);
 
 	return device.mapped((byte)red, (byte)green, (byte)blue);
 }
 
-// The index that an arithmetic transfer leaves in a device: the colour of the source and the colour of the entry that is there are combined as in a direct
-// colour device, and the result is looked up again. The colours of a colour table have been looked up in the device before: the arithmetic is done on the
-// colour of the entry that stands for them, and the result is looked up the way they were.
+// The index that an arithmetic transfer leaves in a device: the colour of the source and the colour
+// of the entry that is there are combined as in a direct colour device, and the result is looked up
+// again. The colours of a colour table have been looked up in the device before: the arithmetic is
+// done on the colour of the entry that stands for them, and the result is looked up the way they
+// were.
 class IndexedArithmetic {
 public:
 	IndexedArithmetic(const IndexedDevice &device, const TransferOptions &options, const SourcePlane &plane, int width, Version version) :
@@ -1471,7 +1680,7 @@ public:
 			source.blue = stands[2];
 		}
 
-		_painter.paint(word, source, column, row);
+		_painter.paint(word, source, column, row, column);
 		uint32 result = READ_UINT32(word);
 		byte red = (byte)(result >> 16), green = (byte)(result >> 8), blue = (byte)result;
 		return _paletteSource ? _device.quantize(red, green, blue) : _device.mapped(red, green, blue);
@@ -1487,29 +1696,76 @@ private:
 	DirectPainter _painter;
 };
 
+// The entry that the dither of a device writes for a pixel: the lookup of the colour holds the
+// entries of a cell of 2 by 2 pixels (or four samples for the pictures that have 8 bits per
+// channel), and the position of the pixel in its row and column says which of them.
+byte ditheredEntry(const IndexedDevice &device, const SourcePlane &plane, const Sampler &sampler, const Color &c, int column, int row, int width, int height,
+		int wholeGroups) {
+	const byte r = (byte)c.red, g = (byte)c.green, b = (byte)c.blue;
+
+	if (plane.hasAlphaChannel() || plane.isDirect16()) {
+		// a 32 bit source and a 16 bit one take two of the four entries of a cell: the row says
+		// which pair, the column which of the two
+		uint32 entry = device.ditherLookup()[IndexedDevice::cell(r, g, b)];
+
+		if (sampler.countsRowsDown()) {
+			// the converters that stretch: the pixels of 32 bits go by the number of pixels that
+			// follow in the row and by the parity of the rows that follow, those of 16 bits by the
+			// column (the last one always has the first) and the row
+			if (plane.isDirect16())
+				return (byte)(entry >> (((row & 1) ? 16 : 0) + (column < width - 1 && (column & 1) ? 8 : 0)));
+
+			return (byte)(entry >> (((height - row) & 1 ? 0 : 16) + ((width - 1 - column) & 1 ? 8 : 0)));
+		}
+
+		int parity = column < wholeGroups ? column & 1 : (width - 1 - column) & 1;
+		return (byte)(entry >> (((row & 1) ? 16 : 0) + (parity ? 0 : 8)));
+	}
+
+	return device.dithered(r, g, b, width - 1 - column, sampler.countsRowsDown() ? height - 1 - row : row + 1);
+}
+
 // Draw into a device of 1, 2, 4 or 8 bits.
 void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const Common::Rect &area, const Sampler &sampler, const TransferOptions &options,
 		Version version, const MatteMask &mask) {
 	Graphics::Surface &out = *target.surface;
 	IndexedDevice device(version);
 	device.setPalette(target.depth, target.palette, target.paletteSize);
-	TransferFamily family = transferFamily(options.mode);
-	uint16 number = options.mode.mode & ~kModeDitherCopy;
+
+	// A device of one bit has no arithmetic transfers: the blend copies and the adds and subtracts
+	// combine the bits as the Boolean transfers do. The transparent transfer of the devices of one
+	// and two bits dithers what it draws, and a pixel of the colour that it does not draw takes
+	// part in the dither with the colour of the pixel that is there
+	GraphicsMode mode = options.mode;
+	const uint16 requested = mode.mode & ~kModeDitherCopy;
+	const bool ditherTransparent = target.depth <= 2 && requested == kModeTransparent;
+	if (target.depth == 1 && requested >= kModeBlend && requested <= kModeAdMin) {
+		static const uint16 kOneBitModes[8] = {kModeSrcCopy, kModeSrcBic, kModeSrcXor, kModeSrcOr, kModeTransparent, kModeSrcBic, kModeSrcXor, kModeSrcOr};
+		mode.mode = (mode.mode & kModeDitherCopy) | kOneBitModes[requested - kModeBlend];
+	}
+
+	TransferFamily family = transferFamily(mode);
+	uint16 number = mode.mode & ~kModeDitherCopy;
 	bool lowDepth = target.depth < 8;
+	const bool blackAndWhite = target.depth == 1 && device.isStandard();
 	bool copy = family == kFamilyCopy;
-	bool dither = copy && (options.mode.mode & kModeDitherCopy) != 0 && (lowDepth || plane.isWideDirect());
+	// a Boolean transfer with the dither flag takes the entries of the dither lookup of the device,
+	// whatever its depth, and combines them with what is there
+	const bool ditherBoolean = family == kFamilyBoolean && (mode.mode & kModeDitherCopy) != 0 && !plane.isIndexed();
+	bool dither = ditherTransparent || (copy && (mode.mode & kModeDitherCopy) != 0 && (lowDepth || plane.isWideDirect() || plane.isDirect16()));
 	uint pixelMask = (1u << target.depth) - 1;
 	int width = area.width();
 	int wholeGroups = width & ~3;
-	LowDepthDitherer ditherer(device, width);
+	LowDepthDitherer ditherer(device, width, ditherBoolean);
 	IndexedArithmetic arithmetic(device, options, plane, width, version);
 
-	// the pixel that a transparent transfer leaves alone is the one of the colour that the opcolor stands for
+	// the pixel that a transparent transfer leaves alone is the one of the colour that the opcolor
+	// stands for
 	const bool paletteSource = plane.isIndexed();
-	byte key = lookUp(device, paletteSource, (byte)(options.mode.opColor[0] >> 8), (byte)(options.mode.opColor[1] >> 8), (byte)(options.mode.opColor[2] >> 8));
+	byte key = lookUp(device, plane, (byte)(options.mode.opColor[0] >> 8), (byte)(options.mode.opColor[1] >> 8), (byte)(options.mode.opColor[2] >> 8));
 
 	for (int y = area.top; y < area.bottom; y++) {
-		bool reverse = lowDepth && dither ? ditherer.beginRow() : false;
+		bool reverse = (lowDepth && dither) || ditherBoolean ? ditherer.beginRow() : false;
 		int left, right;
 
 		if (!sampler.span(y, left, right))
@@ -1524,7 +1780,7 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 			int row = y - area.top;
 
 			if ((options.clip && !options.clip->contains(x, y)) || !mask.visible(x, y)) {
-				if (lowDepth && dither)
+				if ((lowDepth && dither) || ditherBoolean)
 					ditherer.skip(column);
 
 				continue;
@@ -1536,28 +1792,65 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 			byte index;
 
 			if (family == kFamilyBoolean) {
-				if (number == kModeNotSrcCopy)
-					index = lookUp(device, paletteSource, 255 - r, 255 - g, 255 - b);
+				if (ditherBoolean) {
+					Color shown = c;
+
+					if (number == kModeNotSrcCopy) {
+						shown.red = 255 - shown.red;
+						shown.green = 255 - shown.green;
+						shown.blue = 255 - shown.blue;
+					}
+
+					const byte dithered = ditherer.pixel(column, shown);
+					index = number == kModeNotSrcCopy ? dithered : booleanIndex(number, dithered, *pixel, pixelMask);
+				} else if (number == kModeNotSrcCopy && blackAndWhite && !paletteSource)
+					// the black and white device inverts the bit that the colour gives
+					index = lookUp(device, plane, r, g, b) ^ 1;
+				else if (number == kModeNotSrcCopy)
+					index = lookUp(device, plane, 255 - r, 255 - g, 255 - b);
 				else
-					index = booleanIndex(number, lookUp(device, paletteSource, r, g, b), *pixel, pixelMask);
+					index = booleanIndex(number, lookUp(device, plane, r, g, b), *pixel, pixelMask);
 			} else if (family == kFamilyArithmetic) {
 				index = arithmetic.pixel(c, *pixel, column, row);
 			} else if (family == kFamilyTransparent) {
-				index = lookUp(device, paletteSource, r, g, b);
+				index = lookUp(device, plane, r, g, b);
 
-				if (index == key)
+				if (ditherTransparent) {
+					// a pixel of 32 bits is the colour when all of it is, so that the alpha has to
+					// be nothing
+					if (r == (byte)(options.mode.opColor[0] >> 8) && g == (byte)(options.mode.opColor[1] >> 8) && b == (byte)(options.mode.opColor[2] >> 8) &&
+						(!plane.hasAlphaChannel() || c.alpha == 0)) {
+						// the pixel that is there goes through the dither in the place of the one
+						// of the picture, which is not drawn
+						const byte *there = device.palette() + *pixel * 3;
+						Color kept;
+						kept.alpha = 255;
+						kept.red = there[0];
+						kept.green = there[1];
+						kept.blue = there[2];
+						ditherer.pixel(column, kept);
+						index = *pixel;
+					} else {
+						index = ditherer.pixel(column, c);
+					}
+				} else if (index == key) {
 					index = *pixel;
+				}
 			} else if (lowDepth) {
-				index = dither ? ditherer.pixel(column, c) : (paletteSource ? device.quantizeEntry(r, g, b) : device.quantize(r, g, b));
+				if (dither)
+					index = ditherer.pixel(column, c);
+				else if (paletteSource)
+					index = device.quantizeEntry(r, g, b);
+				else if (blackAndWhite && plane.isDirect16())
+					index = lookUp(device, plane, r, g, b);
+				else if (plane.isDirect16())
+					index = device.quantizeDirect16(r, g, b);
+				else
+					index = device.quantize(r, g, b);
 			} else if (!dither) {
 				index = paletteSource ? device.quantizeEntry(r, g, b) : device.plain(r, g, b);
-			} else if (plane.hasAlphaChannel()) {
-				// a 32 bit source takes two of the four entries of a cell: the row says which pair, the column which of the two
-				int parity = column < wholeGroups ? column & 1 : (width - 1 - column) & 1;
-				uint32 entry = device.ditherLookup()[IndexedDevice::cell(r, g, b)];
-				index = (byte)(entry >> (((row & 1) ? 16 : 0) + (parity ? 0 : 8)));
 			} else {
-				index = device.dithered(r, g, b, width - 1 - column, row + 1);
+				index = ditheredEntry(device, plane, sampler, c, column, row, width, area.height(), wholeGroups);
 			}
 
 			*pixel = index;
@@ -1565,17 +1858,101 @@ void drawIndexed(const SourcePlane &plane, const TransferTarget &target, const C
 	}
 }
 
+// The row writer that QuickDraw uses for a picture that it stretches into a device of 16 bits
+// without the dither flag. It puts the row together two pixels to a word, the even pixel in the
+// high half, and writes a word that holds only the first or the last pixel of the row through a
+// mask. After such a first word it does not move on to the next one, so a row that starts at an odd
+// pixel lands two pixels to the left: the first pixel is overwritten by the third, and the last two
+// pixels of the row are not written.
+class WordRowWriter {
+public:
+	WordRowWriter(Graphics::Surface &surface, int y) : _surface(surface), _y(y) {}
+
+	// The pixels [left, right) of the row, one value for each.
+	void write(int left, int right, const uint32 *pixels) {
+		const bool leading = (left & 1) != 0;
+		const bool trailing = (right & 1) != 0;
+		int word = left >> 1;
+		int remaining = (right >> 1) - word;
+		uint32 firstMask = leading ? 0x0000FFFFu : 0xFFFFFFFFu;
+		uint32 lastMask = trailing ? 0xFFFF0000u : 0xFFFFFFFFu;
+		const int trailingPixels = trailing ? 1 : 0;
+		int slots = leading ? 1 : 2;
+		int shift = leading ? 0 : 16;
+		uint32 assembled = 0;
+
+		if (!trailing)
+			remaining--;
+
+		if (remaining == 0) {
+			slots -= trailingPixels;
+			firstMask &= lastMask;
+			lastMask = 0;
+		}
+
+		while (remaining >= 0) {
+			assembled = (*pixels++ | assembled) << shift;
+			shift -= 16;
+
+			if (--slots > 0)
+				continue;
+
+			remaining--;
+
+			if (firstMask == 0xFFFFFFFFu) {
+				put(word++, assembled);
+			} else if (firstMask) {
+				put(word, (~firstMask & get(word)) | (firstMask & assembled));
+			}
+
+			slots = 2;
+			assembled = 0;
+			shift = 16;
+			firstMask = 0xFFFFFFFFu;
+
+			if (remaining == 0) {
+				slots -= trailingPixels;
+				firstMask = lastMask;
+			}
+		}
+	}
+
+private:
+	uint32 get(int word) const { return ((uint32)pixel(2 * word) << 16) | pixel(2 * word + 1); }
+
+	void put(int word, uint32 value) {
+		set(2 * word, value >> 16);
+		set(2 * word + 1, value & 0xFFFF);
+	}
+
+	uint32 pixel(int x) const { return x >= 0 && x < _surface.w ? READ_UINT16(_surface.getBasePtr(x, _y)) : 0; }
+
+	void set(int x, uint32 value) {
+		if (x >= 0 && x < _surface.w)
+			WRITE_UINT16(_surface.getBasePtr(x, _y), value);
+	}
+
+	Graphics::Surface &_surface;
+	int _y;
+};
+
+// The part of a destination rectangle that a transfer draws: what the picture and the clip leave of
+// it.
+Common::Rect drawnArea(const TransferTarget &target, const Common::Rect &destination, const TransferOptions &options) {
+	Common::Rect area = destination;
+	area.clip(Common::Rect(target.surface->w, target.surface->h));
+
+	if (options.clip)
+		area.clip(options.clip->bounds());
+
+	return area;
+}
+
 // Draw the part of a destination rectangle that the sampler covers.
 void drawSampled(const TransferSource &source, const TransferTarget &target, const Common::Rect &destination, const Sampler &sampler,
 		const TransferOptions &options, Version version) {
 	Graphics::Surface &out = *target.surface;
-	Common::Rect area = destination;
-	area.clip(Common::Rect(out.w, out.h));
-
-	if (options.clip) {
-		Common::Rect bounds = options.clip->bounds();
-		area.clip(bounds);
-	}
+	const Common::Rect area = drawnArea(target, destination, options);
 
 	if (area.isEmpty())
 		return;
@@ -1594,6 +1971,32 @@ void drawSampled(const TransferSource &source, const TransferTarget &target, con
 
 	DirectPainter painter(out.format, painted, plane, area.width(), version, sampler.resamples());
 	MatteMask mask(options.matte, options.matteOffset, destination, sampler);
+
+	// A stretch that QuickDraw makes to a device of 16 bits is written by words
+	if (sampler.resamples() && out.format.bytesPerPixel == 2 && !plane.isIndexed() && painter.copiesPlain() && options.matte == nullptr &&
+		(!options.clip || options.clip->isRect())) {
+		Common::Array<uint32> row((uint)area.width());
+
+		for (int y = area.top; y < area.bottom; y++) {
+			int left, right;
+
+			if (!sampler.span(y, left, right))
+				continue;
+
+			left = MAX<int>(left, area.left);
+			right = MIN<int>(right, area.right);
+
+			if (right <= left)
+				continue;
+
+			for (int x = left; x < right; x++)
+				row[(uint)(x - left)] = painter.plainPixel(sampler.mix(plane, x, y));
+
+			WordRowWriter(out, y).write(left, right, row.data());
+		}
+
+		return;
+	}
 
 	for (int y = area.top; y < area.bottom; y++) {
 		bool reverse = painter.beginRow();
@@ -1620,7 +2023,7 @@ void drawSampled(const TransferSource &source, const TransferTarget &target, con
 
 			const int column = x - destination.left;
 			const int row = sampler.phaseRow(x, y, column, y - destination.top);
-			painter.paint((byte *)out.getBasePtr(x, y), sampler.mix(plane, x, y), sampler.phase(x, y, column), row);
+			painter.paint((byte *)out.getBasePtr(x, y), sampler.mix(plane, x, y), sampler.phase(x, y, column), row, x - area.left);
 		}
 	}
 }
@@ -1629,9 +2032,34 @@ void drawSampled(const TransferSource &source, const TransferTarget &target, con
 
 namespace {
 
-// The converters have a procedure for a picture at twice its size for every source but the ones of 24 bits, which are copied
+// The converters have a procedure for a picture at twice its size for every source but the ones of
+// 24 bits, which are copied
 bool noConverterForDouble(const Matrix &matrix, const TransferSource &source, const TransferOptions &options) {
 	return options.smoothDouble && matrix.m[0][0] == 0x20000 && matrix.m[1][1] == 0x20000 && !source.isIndexed() && source.surface->format.bytesPerPixel == 3;
+}
+
+// A picture of 32 bits at exactly twice its size and a device of 16 bits: 4.1.2 and 5.02 have
+// converters that write the rows themselves, when the whole of the rectangle is inside the picture
+// and the clip does not cut it.
+bool doublesByRows(Version version, const Matrix &matrix, const TransferSource &source, const TransferTarget &target, const Common::Rect &sourceRect,
+		const Common::Rect &destination, const TransferOptions &options) {
+	if (version < kVersion4_12 || !options.smoothDouble || matrix.m[0][0] != 0x20000 || matrix.m[1][1] != 0x20000)
+		return false;
+
+	if (source.isIndexed() || source.surface->format.bytesPerPixel != 4 || target.isIndexed() || target.surface->format.bytesPerPixel != 2)
+		return false;
+
+	const Graphics::PixelFormat &format = target.surface->format;
+	if (format.rBits() != 5 || format.bBits() != 5 || (format.gBits() != 5 && format.gBits() != 6))
+		return false;
+
+	if (options.matte || !options.mode.isCopy() || !Common::Rect(target.surface->w, target.surface->h).contains(destination))
+		return false;
+
+	if (options.clip && !(options.clip->isRect() && options.clip->bounds().contains(destination)))
+		return false;
+
+	return destination.width() == 2 * sourceRect.width() && destination.height() == 2 * sourceRect.height();
 }
 
 // Whether the image codec makes the picture smooth that is drawn at exactly twice its size: it has
@@ -1644,8 +2072,8 @@ bool canDouble(const Matrix &matrix, const TransferSource &source, const Transfe
 	if (target.isIndexed())
 		return false;
 
-	// a target of 16 bits is smoothed as 3.0 does it; the later releases mix four pixels only of a source that has 16 bits, whose converters are the
-	// simple ones
+	// a target of 16 bits is smoothed as 3.0 does it; the later releases mix four pixels only of a
+	// source that has 16 bits, whose converters are the simple ones
 	const uint targetBytes = target.surface->format.bytesPerPixel;
 	const bool sixteenBitSource = !source.isIndexed() && source.surface->format.bytesPerPixel == 2;
 	if (targetBytes != 4 && (targetBytes != 2 || (mixesFour && !sixteenBitSource)))
@@ -1705,13 +2133,16 @@ void transferWarp(const TransferSource &source, const Common::Rect &sourceRect, 
 		// the converters of 8 bit pictures are the ones of 3.0 in every release
 		const bool mixesFour = version >= kVersion4_12 && !source.isIndexed();
 
-		if (stretched && canDouble(matrix, source, target, options, mixesFour)) {
+		if (stretched && doublesByRows(version, matrix, source, target, sourceRect, destination, options)) {
+			drawDoubledTo16(*source.surface, sourceRect, *target.surface, destination, (options.mode.mode & kModeDitherCopy) != 0);
+		} else if (stretched && canDouble(matrix, source, target, options, mixesFour)) {
 			const bool narrow = target.surface->format.bytesPerPixel == 2;
 			const bool packed = source.isIndexed() || source.surface->format.bytesPerPixel == 2;
 			const bool dithers = narrow && (options.mode.mode & kModeDitherCopy) != 0 && !packed;
 			drawSampled(source, target, destination, DoubleSampler(sourceRect, destination, mixesFour, narrow, packed, dithers), options, version);
 		} else if (stretched && noConverterForDouble(matrix, source, options)) {
-			// a picture of 24 bits at twice its size has no converter, and is copied as the copy of a picture does it
+			// a picture of 24 bits at twice its size has no converter, and is copied as the copy of
+			// a picture does it
 			drawSampled(source, target, destination, StretchSampler(matrix, sourceRect, destination, quad, false, false, true), options, version);
 		} else if (stretched) {
 			// a picture of 16 bits that is scaled to 16 bits is converted two pixels at a time
@@ -1729,7 +2160,8 @@ void transferWarp(const TransferSource &source, const Common::Rect &sourceRect, 
 	}
 
 	if (stretched && type != kMatrixIdentity && type != kMatrixTranslate)
-		drawSampled(source, target, destination, QuickDrawStretchSampler(sourceRect, destination), options, version);
+		drawSampled(source, target, destination, QuickDrawStretchSampler(sourceRect, destination, drawnArea(target, destination, options),
+			source.isIndexed() && !(options.mode.mode & kModeDitherCopy)), options, version);
 	else if (stretched)
 		drawSampled(source, target, destination, StretchSampler(matrix, sourceRect, destination, quad), options, version);
 	else

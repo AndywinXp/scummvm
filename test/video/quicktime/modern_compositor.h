@@ -43,7 +43,8 @@ class QuickTimeModernCompositorTestSuite : public CxxTest::TestSuite {
 		}
 	};
 
-	// A layer of 32 bit pixels with a different colour in every pixel: 0xFF000000 plus the column in blue, the row in green
+	// A layer of 32 bit pixels with a different colour in every pixel: 0xFF000000 plus the column
+	// in blue, the row in green
 	static QuickTimeModern::Layer *makeLayer(QuickTimeModern::Compositor &compositor, int w, int h) {
 		QuickTimeModern::Layer *layer = compositor.newLayer(Common::Rect(w, h), compositor.display().frameFormat());
 		for (int y = 0; y < h; y++) {
@@ -140,7 +141,7 @@ public:
 		}
 	}
 
-	void test_a_half_scale_takes_every_other_pixel() {
+	void test_a_half_scale_averages_every_two_by_two_pixels() {
 		Fixture f;
 		f.compositor.setBox(Common::Rect(0, 0, 2, 2));
 		QuickTimeModern::Layer *layer = makeLayer(f.compositor, 4, 4);
@@ -150,9 +151,11 @@ public:
 		matrix.m[1][1] = 0x8000;
 		f.compositor.draw(*layer, Common::Rect(4, 4), matrix, nullptr, nullptr, QuickTimeModern::GraphicsMode());
 
+		// the green of the pair of rows 2y and 2y + 1 is 32y + 8, the blue of the pair of columns
+		// 2x and 2x + 1 is 32x + 8
 		for (int y = 0; y < 2; y++) {
 			for (int x = 0; x < 2; x++)
-				TS_ASSERT_EQUALS(pixel(f.compositor.surface(), x, y), pixel(layer->surface(), x * 2, y * 2));
+				TS_ASSERT_EQUALS(pixel(f.compositor.surface(), x, y), kBlack | ((uint32)(y * 32 + 8) << 8) | (uint32)(x * 32 + 8));
 		}
 	}
 
@@ -264,28 +267,29 @@ public:
 
 		f.compositor.draw(*layer, Common::Rect(4, 2), translation(0, 0), nullptr, &matte, QuickTimeModern::GraphicsMode());
 
-		// first row, left to right: 255 is drawn and 0 is not; the 129 is drawn and passes half of what it left out of its pixel on, which is enough to keep
-		// the 128 after it clear
+		// first row, left to right: 255 is drawn and 0 is not; the 129 is drawn and passes half of
+		// what it left out of its pixel on, which is enough to keep the 128 after it clear
 		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 0), kBlack);
 		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 1, 0), kWhite);
 		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 2, 0), kBlack);
 		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 3, 0), kWhite);
 
-		// second row, right to left: the two clear pixels on the right stay clear, the opaque ones on the left are drawn
+		// second row, right to left: the two clear pixels on the right stay clear, the opaque ones
+		// on the left are drawn
 		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 1), kBlack);
 		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 1, 1), kBlack);
 		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 2, 1), kWhite);
 		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 3, 1), kWhite);
 	}
 
-	void test_the_matte_of_a_track_is_read_as_if_its_picture_was_one_row_shorter() {
+	void test_a_layer_is_drawn_through_the_matte_row_by_row() {
 		Fixture f;
 		f.compositor.setBox(Common::Rect(0, 0, 1, 4));
 		QuickTimeModern::Layer *layer = f.compositor.newLayer(Common::Rect(1, 4), f.compositor.display().frameFormat());
 		for (int y = 0; y < 4; y++)
 			*(uint32 *)layer->surface().getBasePtr(0, y) = kBlack;
 
-		// the rows of the picture 0, 1, 2 and 3 take the rows 0, 1, 1 and 2 of a matte of four rows
+		// a layer that a handler drew takes the rows of the matte one for one
 		QuickTimeModern::Matte matte;
 		matte.bounds = Common::Rect(1, 4);
 		matte.shortRows = true;
@@ -296,8 +300,8 @@ public:
 		f.compositor.draw(*layer, Common::Rect(1, 4), translation(0, 0), nullptr, &matte, QuickTimeModern::GraphicsMode());
 		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 0), kBlack);
 		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 1), kWhite);
-		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 2), kWhite);
-		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 3), kBlack);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 2), kBlack);
+		TS_ASSERT_EQUALS(pixel(f.compositor.surface(), 0, 3), kWhite);
 	}
 
 	// A layer of 3 by 2 grays, 0, 100 and 200 over 40, 140 and 240
@@ -327,7 +331,8 @@ public:
 		f.compositor.drawImage(*layer, Common::Rect(3, 2), doubleScale(), nullptr, nullptr, QuickTimeModern::GraphicsMode());
 		const Graphics::ManagedSurface &out = f.compositor.surface();
 
-		// the pixel at its place, the mean of it and the next one, the one below and the one on the diagonal
+		// the pixel at its place, the mean of it and the next one, the one below and the one on the
+		// diagonal
 		TS_ASSERT_EQUALS(gray(out, 0, 0), 0u);
 		TS_ASSERT_EQUALS(gray(out, 1, 0), 50u);
 		TS_ASSERT_EQUALS(gray(out, 0, 1), 20u);
@@ -387,7 +392,8 @@ public:
 		TS_ASSERT_EQUALS(gray(out, 0, 1), 240u);
 	}
 
-	// The rows that the original covers when it draws a rectangle through a matrix that turns or skews it: the row, the first pixel and the end of its pixels
+	// The rows that the original covers when it draws a rectangle through a matrix that turns or
+	// skews it: the row, the first pixel and the end of its pixels
 	struct CoveredRow {
 		int row;
 		int left;
@@ -422,7 +428,8 @@ public:
 		static const CoveredRow centred[] = {{4, 7, 8}, {5, 6, 9}, {6, 5, 10}, {7, 4, 11}, {8, 4, 11}, {9, 5, 10}, {10, 6, 9}, {11, 7, 8}};
 		checkOutline(turnedMatrix(0.70710678, 0.70710678, -0.70710678, 0.70710678, 6.5355, 4.0), 6, 5, centred, ARRAYSIZE(centred));
 
-		// a corner of the outline that is on the half of a pixel is rounded up, a side that is steeper than a pixel for a row starts a pixel on
+		// a corner of the outline that is on the half of a pixel is rounded up, a side that is
+		// steeper than a pixel for a row starts a pixel on
 		static const CoveredRow steep[] = {{2, 8, 9}, {3, 7, 10}, {4, 6, 11}, {5, 5, 12}, {6, 4, 13}, {7, 5, 13}, {8, 6, 13}, {9, 7, 12}, {10, 8, 11},
 			{11, 9, 10}};
 		checkOutline(turnedMatrix(0.70710678, 0.70710678, -0.70710678, 0.70710678, 7.5, 2.0), 8, 6, steep, ARRAYSIZE(steep));
@@ -448,7 +455,8 @@ public:
 			const byte *table = QuickTimeModern::defaultIndexedPalette(depths[i]);
 			TS_ASSERT_EQUALS(memcmp(compositor.palette(), table, (1u << depths[i]) * 3), 0);
 
-			// white first and black last, where the display model of the older engines has black first at 2 bits
+			// white first and black last, where the display model of the older engines has black
+			// first at 2 bits
 			TS_ASSERT_EQUALS(compositor.palette()[0], 255);
 			TS_ASSERT_EQUALS(compositor.palette()[((1u << depths[i]) - 1) * 3], 0);
 		}

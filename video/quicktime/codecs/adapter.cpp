@@ -379,7 +379,16 @@ ComponentResult CodecAdapter::writeRows(State &state, const DecompressRequest &r
 	const int width = MIN<int>(state.width ? state.width : frame.w, frame.w);
 	const int rows = MIN<int>(state.height ? state.height : frame.h, frame.h);
 	const int top = MAX<int>(request.startRow, 0);
-	const int bottom = MIN<int>(request.stopRow, rows);
+	int bottom = MIN<int>(request.stopRow, rows);
+
+	// from QuickTime 3 on a sample that is shorter than its picture leaves the destination as it is
+	// below the rows that it reaches
+	if (_version >= kVersion3_0 && !state.half && (_profile.releaseMask & kProfileWrapped)) {
+		const int decoded = static_cast<QtCodec *>(state.codec)->rowsDecoded();
+		if (decoded >= 0)
+			bottom = MIN(bottom, decoded);
+	}
+
 	if (top >= bottom)
 		return kNoErr;
 

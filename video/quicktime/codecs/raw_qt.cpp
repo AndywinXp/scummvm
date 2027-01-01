@@ -48,6 +48,7 @@ public:
 		else
 			_rowBytes = ((((uint32)_depth * width + 7) >> 3) + 3) & ~3u;
 
+		_rows = height;
 		_data.resize(_rowBytes * height);
 		memset(_data.data(), 0, _data.size());
 		_surface.create(width, height, getPixelFormat());
@@ -57,6 +58,7 @@ public:
 
 	const Graphics::Surface *decodeFrame(Common::SeekableReadStream &stream) override;
 	Graphics::PixelFormat getPixelFormat() const override;
+	int rowsDecoded() const override { return _rows; }
 
 private:
 	void convert();
@@ -65,6 +67,7 @@ private:
 	uint16 _height;
 	uint16 _depth;
 	uint32 _rowBytes;
+	int _rows;
 	Common::Array<byte> _data;
 	Graphics::Surface _surface;
 };
@@ -86,6 +89,8 @@ const Graphics::Surface *RawQt::decodeFrame(Common::SeekableReadStream &stream) 
 	uint32 count = stream.size() - stream.pos();
 	if (count > _data.size())
 		count = _data.size();
+
+	_rows = _rowBytes ? MIN<uint32>(count / _rowBytes, _height) : _height;
 
 	if (_depth == 16) {
 		// the module swaps the bytes of every word; an odd last byte is not copied
@@ -118,7 +123,8 @@ void RawQt::convert() {
 			break;
 		}
 		case 16: {
-			// the swapped words are in the memory order of the host: the bytes were stored low first
+			// the swapped words are in the memory order of the host: the bytes were stored low
+			// first
 			uint16 *words = (uint16 *)dst;
 			for (uint x = 0; x < _width; x++)
 				words[x] = (uint16)(src[2 * x] | (src[2 * x + 1] << 8));
@@ -140,7 +146,23 @@ void RawQt::convert() {
 } // End of anonymous namespace
 
 Image::Codec *createRawCodec(const CodecProfile &profile, uint16 width, uint16 height, uint16 depth, Version version) {
-	return new RawQt(width, height, depth);
+	// a depth that is not one of the depths of QuickTime has no layout of rows: nothing is drawn
+	switch (depth) {
+	case 1:
+	case 2:
+	case 4:
+	case 8:
+	case 16:
+	case 24:
+	case 32:
+	case 33:
+	case 34:
+	case 36:
+	case 40:
+		return new RawQt(width, height, depth);
+	default:
+		return nullptr;
+	}
 }
 
 } // End of namespace QuickTime

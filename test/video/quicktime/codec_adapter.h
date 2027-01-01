@@ -184,7 +184,8 @@ void codecCinepakStrip(Common::Array<byte> &frame, byte id, uint rows, uint widt
 	codecPut16(frame, rows);
 	codecPut16(frame, width);
 	if (luma >= 0) {
-		// the codebook of the blocks that are drawn with one entry (V1), 0x22 replaces entries, one entry of Y, Y, Y, Y, U, V
+		// the codebook of the blocks that are drawn with one entry (V1), 0x22 replaces entries, one
+		// entry of Y, Y, Y, Y, U, V
 		frame.push_back(0x22);
 		codecPut24(frame, 10);
 		for (int i = 0; i < 4; i++)
@@ -377,7 +378,25 @@ public:
 		rgb555.free();
 	}
 
-	// the raw codec takes the words of 16 bit video big endian, copies what fits in the image and keeps the rest of the picture
+	// a depth that QuickTime has no layout of rows for draws nothing
+	void test_raw_video_of_a_depth_that_does_not_exist_draws_nothing() {
+		using namespace QuickTimeCodecAdapterTest;
+		CodecRelease release(QuickTime::kVersion2_12);
+		CodecSequence sequence(release, kCodecTagRaw, 4, 2, 13, QuickTime::kOutputRaw);
+
+		Graphics::Surface image;
+		image.create(4, 2, Graphics::PixelFormat::createFormatCLUT8());
+		Common::Array<byte> sample;
+		for (int i = 0; i < 16; i++)
+			sample.push_back((byte)(i + 1));
+
+		TS_ASSERT_DIFFERS(sequence.decode(sample, &image), QuickTime::kNoErr);
+		TS_ASSERT_EQUALS(*(const byte *)image.getBasePtr(0, 0), 0);
+		image.free();
+	}
+
+	// the raw codec takes the words of 16 bit video big endian, copies what fits in the image and
+	// keeps the rest of the picture
 	void test_raw_sample_that_is_too_long_or_too_short() {
 		using namespace QuickTimeCodecAdapterTest;
 		static const QuickTime::Version versions[] = {QuickTime::kVersion1_1, QuickTime::kVersion2_12};
@@ -388,7 +407,8 @@ public:
 			Graphics::Surface image;
 			image.create(4, 2, Graphics::PixelFormat::createFormatCLUT8());
 
-			// rows of 8 bit data are four bytes (four byte aligned); the bytes past the image are not kept
+			// rows of 8 bit data are four bytes (four byte aligned); the bytes past the image are
+			// not kept
 			Common::Array<byte> sample;
 			for (int i = 0; i < 8 + 10; i++)
 				sample.push_back((byte)(i + 1));
@@ -444,7 +464,8 @@ public:
 			TS_ASSERT_EQUALS(sequence.decode(key, &image), QuickTime::kNoErr);
 			TS_ASSERT_EQUALS(((const byte *)image.getBasePtr(3, 7))[0], 100);
 
-			// the frame after it has two strips: the first keeps its codebook, the second brings its own
+			// the frame after it has two strips: the first keeps its codebook, the second brings
+			// its own
 			Common::Array<byte> delta;
 			delta.push_back(1);
 			codecPut24(delta, 0);
@@ -480,10 +501,12 @@ public:
 		}
 	}
 
-	// Apple Video: the four colour blocks are blended the way the module does it, and the raw decoder of 2.12 runs on
+	// Apple Video: the four colour blocks are blended the way the module does it, and the raw
+	// decoder of 2.12 runs on
 	void test_rpza_four_colour_run_defect_of_2_12() {
 		using namespace QuickTimeCodecAdapterTest;
-		// 8x4: two blocks of a four colour run, white and black only. The last index of the first row of the second block is not 0.
+		// 8x4: two blocks of a four colour run, white and black only. The last index of the first
+		// row of the second block is not 0.
 		Common::Array<byte> sample;
 		sample.push_back(0xE1);
 		codecPut24(sample, 0);
@@ -514,7 +537,8 @@ public:
 			TS_ASSERT_EQUALS(image.getPixel(7, 0), white);
 			TS_ASSERT_EQUALS(image.getPixel(7, 3), white);
 
-			// the module of 2.12 goes on with a third block after the run, which lands on the left of the rows below
+			// the module of 2.12 goes on with a third block after the run, which lands on the left
+			// of the rows below
 			for (int y = 1; y < 4; y++)
 				TS_ASSERT_EQUALS(image.getPixel(0, y), release == 2 ? black : white);
 
@@ -535,7 +559,8 @@ public:
 		shown.free();
 	}
 
-	// Animation of one bit: a repeated word is written through 32 bit stores in 2.12, so every second word of a run is 0
+	// Animation of one bit: a repeated word is written through 32 bit stores in 2.12, so every
+	// second word of a run is 0
 	void test_rle_one_bit_repeated_words() {
 		using namespace QuickTimeCodecAdapterTest;
 		// 64x2: the row starts, a run of four words of 0xAA55, the end of the data
@@ -572,7 +597,8 @@ public:
 		}
 	}
 
-	// Animation of two bits: the units are four bytes of sixteen pixels, a repeated unit is written out
+	// Animation of two bits: the units are four bytes of sixteen pixels, a repeated unit is written
+	// out
 	void test_rle_two_bit_runs() {
 		using namespace QuickTimeCodecAdapterTest;
 		CodecRelease release(QuickTime::kVersion2_12);
@@ -604,7 +630,8 @@ public:
 		image.free();
 	}
 
-	// Graphics: the blocks of an image that is not a multiple of four wide do not wrap into the rows below
+	// Graphics: the blocks of an image that is not a multiple of four wide do not wrap into the
+	// rows below
 	void test_smc_blocks_at_the_edge() {
 		using namespace QuickTimeCodecAdapterTest;
 		CodecRelease release(QuickTime::kVersion2_12);
@@ -690,7 +717,8 @@ public:
 		shown.free();
 	}
 
-	// the codec of a game registered with one call takes part in the negotiation like a built-in one
+	// the codec of a game registered with one call takes part in the negotiation like a built-in
+	// one
 	void test_registered_codec_of_a_game() {
 		using namespace QuickTimeCodecAdapterTest;
 		const QuickTime::Version version = QuickTime::kVersion2_12;
@@ -736,7 +764,8 @@ public:
 		image.free();
 	}
 
-	// Animation of 8 bit data on a 24 bit display: 2.12 keeps the first pixel's third byte in the third pixel of a repeated unit
+	// Animation of 8 bit data on a 24 bit display: 2.12 keeps the first pixel's third byte in the
+	// third pixel of a repeated unit
 	void test_rle_repeated_unit_on_a_24_bit_display() {
 		using namespace QuickTimeCodecAdapterTest;
 		byte palette[256 * 3];
@@ -777,7 +806,8 @@ public:
 					for (int c = 0; c < 3; c++)
 						expected[c] = palette[(index + 1) * 3 + c];
 
-					// the third pixel of every repeated unit: the byte of pixel 0 in place of its own
+					// the third pixel of every repeated unit: the byte of pixel 0 in place of its
+					// own
 					if (release == 2 && row == 0 && x % 4 == 2)
 						expected[2] = palette[1 * 3 + 2];
 
@@ -794,10 +824,12 @@ public:
 		}
 	}
 
-	// Apple Video: the blended colours of a four colour block are computed in the pixel format of the display
+	// Apple Video: the blended colours of a four colour block are computed in the pixel format of
+	// the display
 	void test_rpza_blend_in_the_format_of_the_display() {
 		using namespace QuickTimeCodecAdapterTest;
-		// one block, white and black: the colours of the block are B, a quarter of the way to A, three quarters, A
+		// one block, white and black: the colours of the block are B, a quarter of the way to A,
+		// three quarters, A
 		Common::Array<byte> sample;
 		static const byte data[] = {0xE1, 0, 0, 12, 0x7F, 0xFF, 0x80, 0x00, 0x1B, 0x1B, 0x1B, 0x1B};
 		codecPutBytes(sample, data, sizeof(data));
@@ -833,7 +865,8 @@ public:
 		}
 	}
 
-	// Apple Video: a colour word of a block or a fill loses its top bit for a display of 256 colours, the raw output keeps it
+	// Apple Video: a colour word of a block or a fill loses its top bit for a display of 256
+	// colours, the raw output keeps it
 	void test_rpza_top_bit_of_a_colour_word() {
 		using namespace QuickTimeCodecAdapterTest;
 		CodecRelease engine(QuickTime::kVersion2_12);
@@ -884,12 +917,14 @@ public:
 		shown.free();
 	}
 
-	// Cinepak of 2.12 writes the picture at half size itself, from the entries of the codebooks: a vector of the smaller codebook
-	// is one pixel of the average of the four luminance values of its entry, a vector of the larger codebook one pixel for each
+	// Cinepak of 2.12 writes the picture at half size itself, from the entries of the codebooks: a
+	// vector of the smaller codebook is one pixel of the average of the four luminance values of
+	// its entry, a vector of the larger codebook one pixel for each
 	void test_cinepak_half_size_pictures_come_from_the_codebooks() {
 		using namespace QuickTimeCodecAdapterTest;
-		// an image of 8 by 8 pixels of four blocks: the first and the last are of the smaller codebook, which has an entry of the
-		// luminance 0, 40, 80, 120 (average 60) and one of 200, the others of the larger codebook, which has an entry of 10, 20, 30, 40
+		// an image of 8 by 8 pixels of four blocks: the first and the last are of the smaller
+		// codebook, which has an entry of the luminance 0, 40, 80, 120 (average 60) and one of 200,
+		// the others of the larger codebook, which has an entry of 10, 20, 30, 40
 		static const byte small[] = {0, 40, 80, 120, 0, 0, 200, 200, 200, 200, 0, 0};
 		static const byte large[] = {10, 20, 30, 40, 0, 0};
 		static const byte vectors[] = {0x90, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1};
@@ -899,7 +934,8 @@ public:
 		codecCinepakChunk(chunks, 0x30, vectors, sizeof(vectors));
 		const Common::Array<byte> key = codecCinepakSmallFrame(true, chunks);
 
-		// the second frame skips all the blocks but the second, which takes four vectors of the smaller codebook
+		// the second frame skips all the blocks but the second, which takes four vectors of the
+		// smaller codebook
 		static const byte update[] = {0x60, 0, 0, 0, 1, 0, 1, 0};
 		Common::Array<byte> changes;
 		codecCinepakChunk(changes, 0x31, update, sizeof(update));
@@ -926,8 +962,8 @@ public:
 					if (display == 0) {
 						expected = (uint32)(level >> 3) * 0x421;
 					} else if (display == 1) {
-						// the writer of red, green and blue makes the blue of the first pixel of a block of the larger codebook
-						// from its second luminance value
+						// the writer of red, green and blue makes the blue of the first pixel of a
+						// block of the larger codebook from its second luminance value
 						const bool first = (x == 2 && y == 0) || (x == 0 && y == 2);
 						expected = model.format.RGBToColor(level, level, first ? 20 : level);
 					} else {
@@ -963,7 +999,8 @@ public:
 		}
 	}
 
-	// The pictures of half size, which have a decoder of their own, are made from damaged samples or refused as well
+	// The pictures of half size, which have a decoder of their own, are made from damaged samples
+	// or refused as well
 	void test_damaged_cinepak_samples_at_half_size() {
 		using namespace QuickTimeCodecAdapterTest;
 		static const byte small[] = {0, 40, 80, 120, 0, 0, 200, 200, 200, 200, 0, 0};
@@ -981,7 +1018,8 @@ public:
 		Common::RandomSource source("halfdamage");
 		CodecRelease engine(QuickTime::kVersion2_12);
 		for (int variant = 0; variant < 2; variant++) {
-			// an image of a width that is not a multiple of four has blocks that cross the end of a row
+			// an image of a width that is not a multiple of four has blocks that cross the end of a
+			// row
 			const uint16 width = variant == 0 ? 8 : 5;
 			const uint16 height = variant == 0 ? 8 : 7;
 			for (int mode = 0; mode < 3; mode++) {
@@ -1006,7 +1044,8 @@ public:
 		}
 	}
 
-	// Samples that are damaged in every way the source source finds are decoded or refused, and never take the program down
+	// Samples that are damaged in every way the source source finds are decoded or refused, and
+	// never take the program down
 	void test_damaged_samples() {
 		using namespace QuickTimeCodecAdapterTest;
 		static const struct {
@@ -1021,7 +1060,8 @@ public:
 			damagedSeed(kCodecs[c].tag, kCodecs[c].depth, seed);
 
 			for (int variant = 0; variant < 4; variant++) {
-				// the images of a width that is not a multiple of four have blocks that cross the end of a row
+				// the images of a width that is not a multiple of four have blocks that cross the
+				// end of a row
 				const int release = variant & 1;
 				const uint16 width = variant < 2 ? 16 : 13;
 				const uint16 height = variant < 2 ? 8 : 7;

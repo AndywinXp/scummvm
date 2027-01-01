@@ -44,8 +44,9 @@
 
 namespace QuickTimeModernCompositorFramesTest {
 
-// The movies of the composition corpus, drawn with the compositor alone: the 'raw ' samples of the tracks are put into layers by hand, the way the video
-// handler will, and the picture is compared with the output of the original QuickTime engine for the same movie (the hash of its RGB bytes).
+// The movies of the composition corpus, drawn with the compositor alone: the 'raw ' samples of the
+// tracks are put into layers by hand, the way the video handler will, and the picture is compared
+// with the output of the original QuickTime engine for the same movie (the hash of its RGB bytes).
 
 static const Graphics::PixelFormat kFormat32(4, 8, 8, 8, 8, 16, 8, 0, 24);
 
@@ -104,8 +105,10 @@ static bool rectRegion(const Common::Array<byte> &bytes, Common::Rect &rect) {
 	return true;
 }
 
-// The matte of a track of the corpus: a 'kmat' atom that holds the description of an 8 bit gray image and its run length encoded data (four pixels in a unit).
-// The data of such an image are indices into the gray table, which has white first: the track shows where the matte is dark, so the index is the alpha.
+// The matte of a track of the corpus: a 'kmat' atom that holds the description of an 8 bit gray
+// image and its run length encoded data (four pixels in a unit). The data of such an image are
+// indices into the gray table, which has white first: the track shows where the matte is dark, so
+// the index is the alpha.
 static bool decodeMatte(const Common::Array<byte> &atom, QuickTimeModern::Matte &matte) {
 	if (atom.size() < 8 + 4 + 86 || READ_BE_UINT32(atom.data() + 4) != MKTAG('k', 'm', 'a', 't'))
 		return false;
@@ -200,7 +203,8 @@ static bool compose(const Common::String &path, int depth, QuickTime::TimeValue 
 		Common::Rect bounds(0, 0, (int)((track.width + 0x8000) >> 16), (int)((track.height + 0x8000) >> 16));
 		QuickTime::transformRect(display, bounds);
 
-		// the area of a track that has a clip is the clip's: the box of the movie is the union of the areas of its tracks
+		// the area of a track that has a clip is the clip's: the box of the movie is the union of
+		// the areas of its tracks
 		Common::Rect clipBounds;
 		if (rectRegion(track.clip, clipBounds)) {
 			QuickTime::transformRect(display, clipBounds);
@@ -216,9 +220,8 @@ static bool compose(const Common::String &path, int depth, QuickTime::TimeValue 
 		tracks.push_back(&track);
 		matrices.push_back(display);
 
-		// a track that has both a clip and a matte is not compared: the output of the original dithers the mask of such a track in a way that is not reproduced
 		QuickTimeModern::Matte matte;
-		if (!track.matte.empty() && (!track.clip.empty() || !decodeMatte(track.matte, matte))) {
+		if (!track.matte.empty() && !decodeMatte(track.matte, matte)) {
 			delete stream;
 			return false;
 		}
@@ -296,7 +299,8 @@ static bool compose(const Common::String &path, int depth, QuickTime::TimeValue 
 	Common::MemoryReadStream bytes(rgb.data(), rgb.size());
 	md5 = Common::computeStreamMD5AsString(bytes);
 
-	// QUICKTIME_MCOMP_DUMP names the one file that the picture of a movie is written to, for the movie that QUICKTIME_MCOMP_ONLY names
+	// QUICKTIME_MCOMP_DUMP names the one file that the picture of a movie is written to, for the
+	// movie that QUICKTIME_MCOMP_ONLY names
 	const char *only = getenv("QUICKTIME_MCOMP_ONLY");
 	const char *dump = getenv("QUICKTIME_MCOMP_DUMP");
 	if (only && dump && path.contains(only) && !rgb.empty()) {

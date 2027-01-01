@@ -124,6 +124,12 @@ public:
 	 */
 	bool shortRows;
 
+	/**
+	 * Red, green and blue of every pixel of the bounds when the picture of the matte has
+	 * colours; empty for a picture of grays, which the values of alpha stand for.
+	 */
+	Common::Array<byte> colors;
+
 	bool isEmpty() const { return alpha.empty(); }
 };
 
@@ -230,8 +236,8 @@ public:
 	const byte *palette() const { return _palette; }
 
 	/**
-	 * Whether the palette changed since the host last asked (cleared by
-	 * clearDamage).
+	 * Whether the palette changed since the last clearDamage(). A new
+	 * compositor of an indexed display counts its first palette as a change.
 	 */
 	bool paletteChanged() const { return _paletteChanged; }
 

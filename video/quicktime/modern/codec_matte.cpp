@@ -139,11 +139,26 @@ ComponentResult ImageCodecManager::decodeMatte(const Common::Array<byte> &atom, 
 	matte.bounds = Common::Rect(width, height);
 	matte.alpha.resize(width * height);
 	const Graphics::Surface &image = *scratch.surface().surfacePtr();
+	bool colored = false;
 	for (uint y = 0; y < height; y++) {
 		for (uint x = 0; x < width; x++) {
 			byte red, green, blue;
 			image.format.colorToRGB(image.getPixel(x, y), red, green, blue);
 			matte.alpha[y * width + x] = (byte)((red * 77 + green * 150 + blue * 29) >> 8);
+			if (red != green || green != blue)
+				colored = true;
+		}
+	}
+
+	// A picture with colours is dithered from its colours, not from the light of them
+	if (colored) {
+		matte.colors.resize(width * height * 3);
+		for (uint y = 0; y < height; y++) {
+			for (uint x = 0; x < width; x++) {
+				const uint at = (y * width + x) * 3;
+
+				image.format.colorToRGB(image.getPixel(x, y), matte.colors[at], matte.colors[at + 1], matte.colors[at + 2]);
+			}
 		}
 	}
 
