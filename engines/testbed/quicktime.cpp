@@ -20,6 +20,7 @@
  */
 
 #include "audio/audiostream.h"
+#include "audio/mididrv.h"
 #include "audio/mixer.h"
 #include "common/events.h"
 #include "common/file.h"
@@ -38,6 +39,7 @@
 #include "gui/widgets/list.h"
 
 #include "video/quicktime/decoder.h"
+#include "video/quicktime/legacy/data_reference.h"
 #include "video/quicktime/resources.h"
 #include "video/quicktime/runtime.h"
 #include "video/quicktime/vr/player.h"
@@ -241,8 +243,36 @@ QuickTime::Options chosenOptions(const QuickTime::DisplayModel &model) {
 	QuickTime::Options options;
 	options.display = model;
 	options.ini.soundDisableAutoRateAdjust = choices().noAutoRateAdjust;
+	options.mixer = g_system->getMixer();
+	options.moviePath = choices().movie.getPath();
 	return options;
 }
+
+// The General MIDI device for the music of the releases that have no instrument bank to play it
+// with; it is closed after the runtimes that use it
+class MidiDevice {
+public:
+	MidiDevice() : _driver(nullptr) {
+		_driver = MidiDriver::createMidi(MidiDriver::detectDevice(MDT_MIDI | MDT_ADLIB | MDT_PREFER_GM));
+
+		if (_driver && _driver->open() != 0) {
+			delete _driver;
+			_driver = nullptr;
+		}
+	}
+
+	~MidiDevice() {
+		if (_driver) {
+			_driver->close();
+			delete _driver;
+		}
+	}
+
+	MidiDriver_BASE *driver() const { return _driver; }
+
+private:
+	MidiDriver *_driver;
+};
 
 class ManualClock : public QuickTime::Clock {
 public:
@@ -402,8 +432,8 @@ public:
 		status(text);
 	}
 
-	// An image that the movie leaves to the host, at a place given from the corner of the picture: it
-	// may lie over the buttons and is cut by the screen only
+	// An image that the movie leaves to the host, at a place given from the corner of the picture:
+	// it may lie over the buttons and is cut by the screen only
 	void drawImage(const Common::Rect &rect, Common::Array<uint32> &pixels) {
 		if (!_ready || rect.isEmpty() || pixels.size() < (uint)(rect.width() * rect.height()))
 			return;
@@ -670,6 +700,7 @@ QuickTime::Options vrOptions(const QuickTime::DisplayModel &model) {
 
 /** A runtime with a movie, played directly or through a decoder. */
 struct Playing {
+	Common::ScopedPtr<QuickTimeLegacy::FileDataRefResolver> resolver; // the runtime reads through it
 	Common::ScopedPtr<QuickTime::Runtime> runtime;
 	Common::ScopedPtr<QuickTime::Decoder> decoder; // after the runtime, so that it goes first
 	QuickTime::Movie *movie; // the movie of a test that plays it directly; a decoder holds its own
@@ -844,8 +875,8 @@ public:
 		showFailure();
 	}
 
-	// Draws the slider of the volume that the movie gives to the host over the screen, and when it goes
-	// away or moves draws the screen and the picture again
+	// Draws the slider of the volume that the movie gives to the host over the screen, and when it
+	// goes away or moves draws the screen and the picture again
 	void showPopup() {
 		QuickTime::Movie *movie = _playing->movie;
 		QuickTime::PopupImage image;
@@ -936,7 +967,8 @@ private:
 		_presenter.setButton(Presenter::kButtonApi, "API", _player == kPlayMovie ? "Runtime" : "Decoder", !_fixedPlayer);
 	}
 
-	// The picture area says that the movie does not open, and the buttons stay to try another choice
+	// The picture area says that the movie does not open, and the buttons stay to try another
+	// choice
 	void showFailure() {
 		setButtons();
 		_presenter.setActions(Common::StringArray(), Common::Array<bool>());
@@ -947,7 +979,11 @@ private:
 
 	OpenResult openPlaying(Playing &next) {
 		next.model = display();
-		next.runtime.reset(createRuntime(release().version, hasBar() ? vrOptions(next.model) : chosenOptions(next.model)));
+		QuickTime::Options options = hasBar() ? vrOptions(next.model) : chosenOptions(next.model);
+		next.resolver.reset(new QuickTimeLegacy::FileDataRefResolver(choices().movie.getParent()));
+		options.dataRefs = next.resolver.get();
+		options.midi = _midi.driver();
+		next.runtime.reset(createRuntime(release().version, options));
 
 		if (!next.runtime) {
 			_problem = Common::String::format("%s is not available in this build", release().name);
@@ -1026,6 +1062,7 @@ private:
 	Common::String _problem;
 	byte _palette[256 * 3];
 	Presenter _presenter;
+	MidiDevice _midi; // before the playing, so that it is closed after the runtime
 	Common::ScopedPtr<Playing> _playing;
 	MovieSound _sound; // after the playing, so that the sound stops before the movie closes
 };
@@ -1266,10 +1303,13 @@ QuickTime::TimeValue expectedTime(const ClockCase &test, int64 low, int64 high, 
  * Runs one case on a fresh movie and counts the times that the movie does not
  * have where it should. Returns -1 when it cannot run.
  */
-int runClockCase(const ClockCase &test, const Common::FSNode &file, int &compared) {
+int runClockCase(const ClockCase &test, const Common::FSNode &file, MidiDriver_BASE *midi, int &compared) {
 	ManualClock clock;
+	QuickTimeLegacy::FileDataRefResolver resolver(file.getParent());
 	QuickTime::Options options = chosenOptions(display());
 	options.timeSource = &clock;
+	options.dataRefs = &resolver;
+	options.midi = midi;
 
 	Common::ScopedPtr<QuickTime::Runtime> runtime(createRuntime(release().version, options));
 	if (!runtime)
@@ -1337,8 +1377,10 @@ TestExitStatus QuickTimetests::testPlaybackClock() {
 	int wrong = 0;
 	int ran = 0;
 
+	MidiDevice midi;
+
 	for (uint i = 0; i < ARRAYSIZE(kClockCases); i++) {
-		int result = runClockCase(kClockCases[i], choices().movie, compared);
+		int result = runClockCase(kClockCases[i], choices().movie, midi.driver(), compared);
 		if (result < 0)
 			continue;
 
