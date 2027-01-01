@@ -43,6 +43,10 @@ bool hasNothingToDraw(const Matrix &matrix) {
 	return matrixType(matrix) < kMatrixRotate && (matrix.m[0][0] == 0 || matrix.m[1][1] == 0);
 }
 
+uint32 catchUpCondition(uint32 flags) {
+	return (flags & kFrameCatchUp) ? (uint32)kConditionCatchUp : 0;
+}
+
 // A matrix that scales and moves by positive factors: what a rectangle copy does and a codec that scales may be given.
 bool isSimpleMatrix(const Matrix &matrix) {
 	return matrixType(matrix) < kMatrixRotate && matrix.m[0][0] > 0 && matrix.m[1][1] > 0;
@@ -102,7 +106,7 @@ void DecompressionSequence::releaseLayer() {
 	}
 }
 
-ComponentResult DecompressionSequence::start(const IcmDestination &destination, ComponentID explicitCodec) {
+ComponentResult DecompressionSequence::start(const IcmDestination &destination, const SequenceSetup &setup, ComponentID explicitCodec) {
 	if (!destination.surface)
 		return kParamErr;
 
@@ -112,6 +116,10 @@ ComponentResult DecompressionSequence::start(const IcmDestination &destination, 
 	_destination = destination;
 	_sourceRect = Common::Rect();
 	_explicitCodec = explicitCodec;
+	_matrix = setup.matrix;
+	_mask = setup.mask;
+	_matte = setup.matte;
+	_mode = setup.mode;
 
 	if (explicitCodec) {
 		// the caller names the codec: it is the only candidate, whatever its speed and flags
@@ -143,7 +151,13 @@ ComponentResult DecompressionSequence::start(const IcmDestination &destination, 
 			return built;
 	}
 
-	return negotiate(_pending);
+	const ComponentResult result = negotiate(_pending, 0, nullptr, 0);
+
+	// The first frame asks the codec again, with the frame in hand
+	if (result == kNoErr)
+		_negotiated = false;
+
+	return result;
 }
 
 ComponentResult DecompressionSequence::openCandidate(const CodecCandidate &candidate) {
@@ -199,7 +213,7 @@ void DecompressionSequence::fillFrame(IcmFrame &frame, uint32 conditions) const 
 	frame.paletteSize = _destination.paletteSize;
 }
 
-ComponentResult DecompressionSequence::negotiate(uint32 conditions) {
+ComponentResult DecompressionSequence::negotiate(uint32 conditions, uint32 callerFlags, const byte *data, uint32 size) {
 	ComponentResult last = kNoCodecErr;
 	Common::Array<ComponentID> noPreference;
 
@@ -222,7 +236,7 @@ ComponentResult DecompressionSequence::negotiate(uint32 conditions) {
 			}
 		}
 
-		last = negotiateWith(candidate, conditions);
+		last = negotiateWith(candidate, conditions, callerFlags, data, size);
 		if (last == kNoErr)
 			return kNoErr;
 
@@ -235,9 +249,15 @@ ComponentResult DecompressionSequence::negotiate(uint32 conditions) {
 	}
 }
 
-ComponentResult DecompressionSequence::negotiateWith(CodecCandidate &candidate, uint32 conditions) {
+ComponentResult DecompressionSequence::negotiateWith(CodecCandidate &candidate, uint32 conditions, uint32 callerFlags, const byte *data, uint32 size) {
+	// The codec is asked about the whole picture, before its last band
 	IcmFrame frame;
-	fillFrame(frame, conditions);
+	fillFrame(frame, (conditions & ~(uint32)kConditionLastBand) | kConditionFirstBand);
+	frame.callerFlags = callerFlags;
+	frame.data = data;
+	frame.size = size;
+	frame.startLine = 0;
+	frame.stopLine = _description->video.height;
 
 	CodecWants wants;
 	ImageCodecPreDecompressParams params;
@@ -454,7 +474,7 @@ ComponentResult DecompressionSequence::decodeDirect(const byte *data, uint32 siz
 	Graphics::Surface view = _destination.surface->getSubArea(target);
 
 	IcmFrame frame;
-	fillFrame(frame, _pending | kConditionFirstBand | kConditionLastBand | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame));
+	fillFrame(frame, _pending | kConditionFirstBand | kConditionLastBand | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame) | catchUpCondition(flags));
 	frame.data = data;
 	frame.size = size;
 	frame.callerFlags = flags;
@@ -486,7 +506,7 @@ ComponentResult DecompressionSequence::decodeIntermediate(const byte *data, uint
 	outcome.usedImageBuffer = true;
 
 	IcmFrame frame;
-	fillFrame(frame, _pending | kConditionFirstBand | kConditionLastBand | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame));
+	fillFrame(frame, _pending | kConditionFirstBand | kConditionLastBand | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame) | catchUpCondition(flags));
 	frame.data = data;
 	frame.size = size;
 	frame.callerFlags = flags;
@@ -592,10 +612,20 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 }
 
 ComponentResult DecompressionSequence::decompressFrame(const byte *data, uint32 size, uint32 flags, FrameOutcome &outcome) {
+	return decompressFrame(data, size, flags, 0, outcome);
+}
+
+ComponentResult DecompressionSequence::decompressFrame(const byte *data, uint32 size, uint32 flags, int32 frameNumber, FrameOutcome &outcome) {
 	outcome = FrameOutcome();
 
 	if (!_instance)
 		return kBadComponentInstance;
+
+	if (flags & kFrameUseScreenBuffer)
+		flags |= kFrameUseImageBuffer;
+
+	if (frameNumber)
+		_frameNumber = frameNumber;
 
 	if (hasNothingToDraw(_matrix))
 		return kCodecNothingToBlitErr;
@@ -609,7 +639,7 @@ ComponentResult DecompressionSequence::decompressFrame(const byte *data, uint32 
 	} else {
 		// a frame that must not be drawn or that goes to the image buffer decodes through the buffer, whatever the path of the sequence
 		if (!_negotiated)
-			result = negotiate(_pending | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame));
+			result = negotiate(_pending | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame) | catchUpCondition(flags), flags, data, size);
 
 		if (result == kNoErr) {
 			int matched = -1;

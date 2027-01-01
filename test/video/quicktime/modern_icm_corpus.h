@@ -185,7 +185,8 @@ public:
 			if (!_sequence)
 				return error;
 
-			// a video track draws with the graphics mode of its media header; an empty header makes it a dithering copy
+			// a video track draws with the graphics mode of its media header; an empty header makes
+			// it a dithering copy
 			GraphicsMode mode;
 			mode.mode = _track->media.graphicsMode;
 			for (uint i = 0; i < 3; i++)
@@ -198,7 +199,8 @@ public:
 
 			_sequence->setTransferMode(mode);
 
-			// the picture of a description is scaled to the size of the track, as the video media of a movie does
+			// the picture of a description is scaled to the size of the track, as the video media
+			// of a movie does
 			Matrix matrix;
 			matrixFromRects(matrix, Common::Rect(description->video.width, description->video.height), Common::Rect(_width, _height));
 			_sequence->setMatrix(matrix);
@@ -359,7 +361,8 @@ public:
 		if (!track)
 			return;
 
-		// a gray picture of 160 by 120 pixels, light in the middle and fading out to the corners: 255 at the centre, 159 halfway to the edge, 0 in the corners
+		// a gray picture of 160 by 120 pixels, light in the middle and fading out to the corners:
+		// 255 at the centre, 159 halfway to the edge, 0 in the corners
 		IcmEnv env(kVersion3_0);
 		registerModernCodecs(env.components, env.version, env.capabilities);
 		Matte matte;
@@ -377,7 +380,8 @@ public:
 	}
 
 private:
-	// QUICKTIME_MICM_DUMP = "movie|release|depth|time|file": write the picture of that case to the file, to look at a difference
+	// QUICKTIME_MICM_DUMP = "movie|release|depth|time|file": write the picture of that case to the
+	// file, to look at a difference
 	static void dumpIfAsked(QuickTimeModernIcmCorpusTest::MoviePictures &movie, const QuickTimeModernIcmCorpusTest::ReferenceRow &row) {
 		const char *request = getenv("QUICKTIME_MICM_DUMP");
 		if (!request)
@@ -516,15 +520,19 @@ private:
 			bool failed = false;
 			Common::String reason;
 			for (uint g = 0; g < group.size() && !failed; g++) {
-				// a picture is shown as the movie shows it after a jump: a sample that stands alone is drawn by itself, any other from the sample
-				// that stands alone before it, the ones in between only decoded and the last one decoded into the buffer of the picture
+				// a picture is shown as the movie shows it after a jump: a sample that stands alone
+				// is drawn by itself, any other from the sample that stands alone before it, the
+				// ones in between only decoded and the last one decoded into the buffer of the
+				// picture
 				const uint32 target = movie.sampleAt(rows[group[g]].time);
 				const uint32 start = movie.startFor(target);
 
 				movie.begin();
 				for (uint32 sample = start; sample <= target; sample++) {
-					const uint32 flags = start == target ? 0 : (sample < target ? (uint32)kFrameNoScreenUpdate : (uint32)kFrameUseImageBuffer);
-					// a sample that the codec refuses leaves the picture as it was, as it does when the movie plays
+					const uint32 catchUp = kFrameNoScreenUpdate | kFrameCatchUp;
+					const uint32 flags = start == target ? 0 : (sample < target ? catchUp : (uint32)kFrameUseImageBuffer);
+					// a sample that the codec refuses leaves the picture as it was, as it does when
+					// the movie plays
 					const ComponentResult result = movie.decode(sample, flags);
 					if (result != kNoErr && result != kCodecNothingToBlitErr && result != kCodecBadDataErr) {
 						failed = true;

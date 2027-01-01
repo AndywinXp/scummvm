@@ -85,7 +85,8 @@ ComponentResult ImageCodecManager::selectFromList(Common::Array<CodecCandidate> 
 			best = (int)i;
 	}
 
-	// the codecs that the user prefers, in their order, beat the fastest one: the first of them that is a candidate is taken
+	// the codecs that the user prefers, in their order, beat the fastest one: the first of them
+	// that is a candidate is taken
 	if (eligible > 1 && _capabilities.has(kCapUserPreferredCodecs)) {
 		const ComponentID fastest = list[best].component;
 		for (uint p = 0; p < preferred.size(); p++) {
@@ -134,9 +135,19 @@ DecompressionSequence *ImageCodecManager::beginSequence(const SampleDescription 
 }
 
 DecompressionSequence *ImageCodecManager::beginSequence(const SampleDescription &description, const IcmDestination &destination, Compositor &compositor,
+		const SequenceSetup &setup, ComponentResult &error) {
+	Common::ScopedPtr<DecompressionSequence> sequence(new DecompressionSequence(*this, compositor, description));
+	error = sequence->start(destination, setup, 0);
+	if (error != kNoErr)
+		return nullptr;
+
+	return sequence.release();
+}
+
+DecompressionSequence *ImageCodecManager::beginSequence(const SampleDescription &description, const IcmDestination &destination, Compositor &compositor,
 		ComponentID codec, ComponentResult &error) {
 	Common::ScopedPtr<DecompressionSequence> sequence(new DecompressionSequence(*this, compositor, description));
-	error = sequence->start(destination, codec);
+	error = sequence->start(destination, SequenceSetup(), codec);
 	if (error != kNoErr)
 		return nullptr;
 

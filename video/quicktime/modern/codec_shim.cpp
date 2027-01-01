@@ -520,10 +520,10 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 	if (rule == kRuleJpeg)
 		request.bitmapType = frame.destination && frame.destination->format.bytesPerPixel == 2 ? kBitmapRgb555 : kBitmapArgb32;
 
-	// H.263 converts the frames that are drawn and only decodes the others; the bitmap type, which is none for a frame that
-	// no display gets, tells it which is which
+	// H.263 converts the frames that are drawn and only decodes the ones that catch up; the bitmap type, which is none for a frame
+	// that no display gets, tells it which is which
 	if (rule == kRuleH263)
-		request.bitmapType = (frame.destination && !(frame.callerFlags & kFrameNoScreenUpdate)) ? (uint8)kBitmapArgb32 : 0;
+		request.bitmapType = (frame.destination && !(frame.callerFlags & kFrameCatchUp)) ? (uint8)kBitmapArgb32 : 0;
 
 	// Sorenson Video 1 adds noise to the luma of a picture that it writes to a display of 15 or 16 bits, which it is told with the
 	// bitmap type it knows; the picture that a display of fewer colours is made from has none

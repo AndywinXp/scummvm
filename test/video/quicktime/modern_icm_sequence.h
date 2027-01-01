@@ -124,7 +124,9 @@ public:
 		const byte data[1] = {0};
 		TS_ASSERT_EQUALS(sequence->decompressFrame(data, 1, 0, outcome), kNoErr);
 		TS_ASSERT_EQUALS(sequence->decompressFrame(data, 1, 0, outcome), kNoErr);
-		TS_ASSERT_EQUALS(fixture.codec->preCalls().size(), 1u);
+
+		// the codec is asked when the sequence is begun and again before its first frame
+		TS_ASSERT_EQUALS(fixture.codec->preCalls().size(), 2u);
 		const Common::Array<IcmCall> &bands = fixture.codec->bandCalls();
 		TS_ASSERT_EQUALS(bands.size(), 2u);
 		// the first frame is new in every way, the second one new in none
@@ -138,8 +140,8 @@ public:
 		// a new matrix is told to the codec, which is asked again what it wants
 		TS_ASSERT_EQUALS(sequence->setMatrix(translation(1, 1)), kNoErr);
 		TS_ASSERT_EQUALS(sequence->decompressFrame(data, 1, 0, outcome), kNoErr);
-		TS_ASSERT_EQUALS(fixture.codec->preCalls().size(), 2u);
-		TS_ASSERT((fixture.codec->preCalls()[1].conditions & kConditionNewTransform) != 0);
+		TS_ASSERT_EQUALS(fixture.codec->preCalls().size(), 3u);
+		TS_ASSERT((fixture.codec->preCalls()[2].conditions & kConditionNewTransform) != 0);
 		TS_ASSERT((fixture.codec->bandCalls()[2].conditions & kConditionNewTransform) != 0);
 		TS_ASSERT_EQUALS(sequence->decompressFrame(data, 1, 0, outcome), kNoErr);
 		TS_ASSERT_EQUALS(fixture.codec->bandCalls()[3].conditions, (uint32)(kConditionFirstBand | kConditionLastBand));
@@ -176,7 +178,8 @@ public:
 		TS_ASSERT(outcome.usedImageBuffer);
 		TS_ASSERT(outcome.drew);
 
-		// the codec wrote red, green and blue bytes into a picture of the size of the image; the ICM turned them to the destination
+		// the codec wrote red, green and blue bytes into a picture of the size of the image; the
+		// ICM turned them to the destination
 		TS_ASSERT_EQUALS(fixture.codec->bandCalls().size(), 1u);
 		TS_ASSERT_EQUALS(fixture.codec->bandCalls()[0].destinationFormat, (uint32)kPixel24RGB);
 		TS_ASSERT(fixture.codec->bandCalls()[0].destination == Common::Rect(8, 4));
@@ -214,7 +217,8 @@ public:
 			if (!sequence)
 				continue;
 
-			// the three reasons that the codec names decide when the sequence begins, the others when the state changes
+			// the three reasons that the codec names decide when the sequence begins, the others
+			// when the state changes
 			const bool answered = reason == kExtend || reason == kOffscreen || reason == kSpecial;
 			TS_ASSERT_EQUALS(sequence->path(), answered ? DecompressionSequence::kPathIntermediate : DecompressionSequence::kPathDirect);
 
@@ -433,7 +437,8 @@ public:
 		TS_ASSERT_EQUALS(sequence->decompressFrame(data, 1, 0, outcome), kNoErr);
 		TS_ASSERT_EQUALS(recorder.completions, 1);
 		TS_ASSERT_EQUALS(recorder.lastResult, kNoErr);
-		// a codec that is not asynchronous is done with the source and the destination when the call returns
+		// a codec that is not asynchronous is done with the source and the destination when the
+		// call returns
 		TS_ASSERT_EQUALS(recorder.lastBits, (uint16)3);
 		TS_ASSERT_EQUALS(recorder.progress, 2);
 
@@ -545,7 +550,8 @@ public:
 		if (!sequence)
 			return;
 
-		// the destination is the port of a movie whose box starts at 10, 20: the image and the mask are in those coordinates
+		// the destination is the port of a movie whose box starts at 10, 20: the image and the mask
+		// are in those coordinates
 		IcmDestination destination = fixture.env.destination();
 		destination.rect = Common::Rect(10, 20, 26, 28);
 		sequence->setDestination(destination);
@@ -559,7 +565,8 @@ public:
 		TS_ASSERT_EQUALS(sequence->path(), DecompressionSequence::kPathIntermediate);
 		for (int y = 0; y < 8; y++) {
 			for (int x = 0; x < 16; x++) {
-				// the image starts at x 2, y 1 of the surface; the mask is x 4 to 6 and y 2 to 3 there
+				// the image starts at x 2, y 1 of the surface; the mask is x 4 to 6 and y 2 to 3
+				// there
 				const bool inside = x >= 4 && x < 7 && y >= 2 && y < 4;
 				const uint32 expected = inside ? 0xFF000000u | ((uint32)(x - 2) << 16) | ((uint32)(y - 1) << 8) | 9u : 0u;
 				TS_ASSERT_EQUALS(pixelAt(fixture.env, x, y), expected);
@@ -577,7 +584,8 @@ public:
 		if (!sequence)
 			return;
 
-		// the picture is 8 by 4: the matte hides the left half of it, in the coordinates of the picture
+		// the picture is 8 by 4: the matte hides the left half of it, in the coordinates of the
+		// picture
 		Matte matte;
 		matte.bounds = Common::Rect(8, 4);
 		matte.alpha.resize(8 * 4);
@@ -614,7 +622,8 @@ public:
 		if (!sequence)
 			return;
 
-		// a quarter turn: the picture of 8 by 4 becomes 4 by 8, moved to the right so that it starts at x 2
+		// a quarter turn: the picture of 8 by 4 becomes 4 by 8, moved to the right so that it
+		// starts at x 2
 		Matrix matrix;
 		matrixIdentity(matrix);
 		matrix.m[0][0] = 0;
@@ -649,7 +658,8 @@ public:
 		if (!sequence)
 			return;
 
-		// the destination is none of them; the first that can be converted is what the codec writes, the rest keep their order behind it
+		// the destination is none of them; the first that can be converted is what the codec
+		// writes, the rest keep their order behind it
 		const Common::Array<OSType> &formats = sequence->wants().pixelFormats;
 		TS_ASSERT_EQUALS(formats.size(), 3u);
 		TS_ASSERT_EQUALS(sequence->path(), DecompressionSequence::kPathIntermediate);

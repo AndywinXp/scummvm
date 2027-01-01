@@ -317,17 +317,28 @@ VideoMediaHandler::IcmDecoder::Slot *VideoMediaHandler::IcmDecoder::slotFor(uint
 		}
 	}
 
+	// The sequence is begun with all that it draws with, so that the codec is asked what it wants once
 	MediaHost &host = _handler.host();
-	DecompressionSequence *sequence = host.icm().beginSequence(*description, destinationOf(state), host.compositor(), error);
+	Common::SharedPtr<Slot> slot(new Slot());
+	const Matrix matrix = matrixOf(state, *description);
+	SequenceSetup setup;
+	setup.matrix = matrix;
+	setup.mode = state.mode;
+	setup.matte = state.matte;
+	if (clipLimits(state, matrix, *description)) {
+		// The sequence keeps the pointer, so the region that it points at is the slot's own
+		slot->mask = state.mask;
+		slot->hasMask = true;
+		setup.mask = &slot->mask;
+	}
+
+	DecompressionSequence *sequence = host.icm().beginSequence(*description, destinationOf(state), host.compositor(), setup, error);
 	if (!sequence)
 		return nullptr;
 
-	// A new sequence has the destination, no mask, no matte and the plain copy
-	Common::SharedPtr<Slot> slot(new Slot());
 	slot->sequence.reset(sequence);
 	slot->applied = state;
-	slot->applied.matte = nullptr;
-	slot->applied.mode = GraphicsMode();
+	slot->appliedMatrix = matrix;
 	_slots.push_back(slot);
 
 	Entry entry;
@@ -378,9 +389,10 @@ ComponentResult VideoMediaHandler::IcmDecoder::decodeFrame(uint32 sample, uint32
 
 	configure(*slot, state);
 
-	// A frame that is not drawn builds the picture that the next one is a delta of
+	// A frame that is not drawn builds the picture that the next one is a delta of; the codec counts the samples from 1
 	FrameOutcome outcome;
-	error = slot->sequence->decompressFrame(data.data(), data.size(), draw ? 0 : (uint32)kFrameNoScreenUpdate, outcome);
+	const uint32 flags = draw ? 0 : (uint32)(kFrameNoScreenUpdate | kFrameCatchUp);
+	error = slot->sequence->decompressFrame(data.data(), data.size(), flags, (int32)sample + 1, outcome);
 	_last = error == kNoErr && outcome.usedImageBuffer ? slot : nullptr;
 
 	// A picture drawn straight into the movie tells it what changed; the movie puts the picture of a layer in itself

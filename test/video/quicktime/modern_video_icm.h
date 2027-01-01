@@ -631,19 +631,20 @@ public:
 		if (!rig.movie())
 			return;
 
-		rig.movie()->setCurrentTime(0);
-		rig.movie()->start();
-		rig.runtime().task();
+		QuickTimeModern::ModernMovie *movie = static_cast<QuickTimeModern::ModernMovie *>(rig.movie());
+		movie->setCurrentTime(0);
+		movie->start();
+		rig.runtime().taskMovie(movie);
 		TS_ASSERT_EQUALS(rig.codec().takeLog(), "0");
 
 		// One frame at a time while the tasks follow the clock
 		rig.clock._now += 20;
-		rig.runtime().task();
+		rig.runtime().taskMovie(movie);
 		TS_ASSERT_EQUALS(rig.codec().takeLog(), "1");
 
 		// A task that comes late finds the key frame that its time is after
 		rig.clock._now += 120;
-		rig.runtime().task();
+		rig.runtime().taskMovie(movie);
 		TS_ASSERT_EQUALS(rig.codec().takeLog(), "5 6 7 8");
 	}
 };

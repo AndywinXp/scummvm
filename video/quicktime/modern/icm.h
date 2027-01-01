@@ -164,18 +164,25 @@ enum IcmCondition {
 	kConditionNewClut = 1 << 9,
 	kConditionNewAccuracy = 1 << 10,
 	kConditionNewDestination = 1 << 11,
-	kConditionAll = 0xFFF
+	kConditionAll = 0xFFF,
+	kConditionCatchUp = 1 << 14   // The frame only brings the codec up to date for a later one.
 };
 
 /**
- * The flags of the call that decompresses a frame that change what the ICM does.
+ * The flags of the call that decompresses a frame. The ICM acts on the first
+ * five of them; the codec is given all of them.
  */
 enum IcmFrameFlag {
-	kFrameUseImageBuffer = 1 << 0,
-	kFrameUseScreenBuffer = 1 << 1,
+	kFrameUseImageBuffer = 1 << 0,      // Decode into the picture of the codec and draw that.
+	kFrameUseScreenBuffer = 1 << 1,     // As above: the picture of the codec is the one that is drawn from.
 	kFrameNoScreenUpdate = 1 << 3,      // Decode without drawing: the frame only builds the state of the next one.
 	kFrameDontOffscreen = 1 << 5,       // The codec must draw into the destination itself.
-	kFrameOnlyScreenUpdate = 1 << 8     // The pixels are decoded already: draw them again.
+	kFrameOnlyScreenUpdate = 1 << 8,    // The pixels are decoded already: draw them again.
+	kFrameNotKey = 1 << 9,              // The frame is not a key frame.
+	kFrameKeepImageBuffer = 1 << 10,    // The codec keeps the picture that it has instead of taking a new one.
+	kFrameCatchUp = 1 << 12,            // The frame is decoded only to bring the codec up to date for a later one.
+	kFrameSupportDisable = 1 << 13,
+	kFrameReenable = 1 << 14
 };
 
 /**
@@ -424,6 +431,21 @@ struct IcmDestination {
 	IcmDestination() : surface(nullptr), palette(nullptr), paletteSize(0), depth(0) {}
 };
 
+/**
+ * What a sequence draws with from its first frame: the codec is asked what it
+ * wants once, with all of it.
+ */
+struct SequenceSetup {
+	QuickTime::Matrix matrix;       // From the image to the destination.
+	const QuickTime::Region *mask;  // The region that may change; 0 for all. The sequence keeps the pointer.
+	const Matte *matte;             // 0 for none.
+	GraphicsMode mode;
+
+	SequenceSetup() : mask(nullptr), matte(nullptr) {
+		matrixIdentity(matrix);
+	}
+};
+
 /** What a frame did (the out flags of CDSequenceDecompressFrame). */
 struct FrameOutcome {
 	bool drew;              // Pixels of the destination changed.
@@ -588,6 +610,16 @@ public:
 	QuickTime::ComponentResult decompressFrame(const byte *data, uint32 size, uint32 flags, FrameOutcome &outcome);
 
 	/**
+	 * Decompress a frame of a numbered sequence of frames, as the video handler
+	 * does: the number is the one that the codec is given, and the sequence goes
+	 * on counting from it.
+	 *
+	 * @param frameNumber  The number of the frame; 0 leaves the count of the
+	 *                     sequence as it is.
+	 */
+	QuickTime::ComponentResult decompressFrame(const byte *data, uint32 size, uint32 flags, int32 frameNumber, FrameOutcome &outcome);
+
+	/**
 	 * Decompress a frame that is to appear at a given time.
 	 *
 	 * @param when  The time. Only a codec that shows frames at a time takes
@@ -611,10 +643,10 @@ private:
 
 	DecompressionSequence(ImageCodecManager &manager, Compositor &compositor, const QuickTime::SampleDescription &description);
 
-	QuickTime::ComponentResult start(const IcmDestination &destination, QuickTime::ComponentID explicitCodec);
+	QuickTime::ComponentResult start(const IcmDestination &destination, const SequenceSetup &setup, QuickTime::ComponentID explicitCodec);
 	QuickTime::ComponentResult openCandidate(const CodecCandidate &candidate);
-	QuickTime::ComponentResult negotiate(uint32 conditions);
-	QuickTime::ComponentResult negotiateWith(CodecCandidate &candidate, uint32 conditions);
+	QuickTime::ComponentResult negotiate(uint32 conditions, uint32 callerFlags, const byte *data, uint32 size);
+	QuickTime::ComponentResult negotiateWith(CodecCandidate &candidate, uint32 conditions, uint32 callerFlags, const byte *data, uint32 size);
 	bool decide();
 	bool goesDirect(uint32 frameFlags, int &matched) const;
 	QuickTime::ComponentResult ensureLayer();
@@ -742,6 +774,14 @@ public:
 	 */
 	DecompressionSequence *beginSequence(const QuickTime::SampleDescription &description, const IcmDestination &destination, Compositor &compositor,
 		QuickTime::ComponentResult &error);
+
+	/**
+	 * Begin a sequence that draws with a matrix, a mask, a matte and a graphics
+	 * mode from its first frame: the codec is asked what it wants once, with
+	 * all of them.
+	 */
+	DecompressionSequence *beginSequence(const QuickTime::SampleDescription &description, const IcmDestination &destination, Compositor &compositor,
+		const SequenceSetup &setup, QuickTime::ComponentResult &error);
 
 	/**
 	 * Begin a sequence with the codec that the caller names, whatever the
