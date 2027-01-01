@@ -29,19 +29,56 @@
 namespace QuickTime {
 
 /**
- * The four-phase RGB554 table of the original: 0x4000 entries per phase, one palette index each.
- * Same construction as Image::DitherCodec::createQuickTimeDitherTable for the releases where the two agree;
- * the differences (the black and white seeds, the queue size) depend on the release.
+ * The four-phase RGB554 table of the original.
+ *
+ * It has 0x4000 entries per phase, one palette index each. Phase 0 is the
+ * nearest palette entry of every colour cell, found with a breadth first fill
+ * from the palette colours. Phases 1 to 3 are the entries chosen after the
+ * quantisation error of the previous phase was added to the cell.
+ *
+ * The construction is the one of Image::DitherCodec::createQuickTimeDitherTable
+ * for the releases where the two agree. The differences, the seeds of black
+ * and white and the size of the queue, depend on the release.
  */
 class DitherTable {
 public:
+	static const uint kCells = 0x4000;
+	static const uint kPhases = 4;
+
 	DitherTable();
+
+	/**
+	 * Build the table for a palette.
+	 *
+	 * @param palette     Red, green and blue bytes of every entry.
+	 * @param colorCount  The number of entries, 1 to 256.
+	 */
 	void build(const byte *palette, uint colorCount, Version version);
-	byte lookup(uint phase, uint16 rgb554) const { return _data[phase * 0x4000 + rgb554]; }
+
+	byte lookup(uint phase, uint16 rgb554) const { return _data[phase * kCells + rgb554]; }
 	const byte *data() const { return _data; }
 
+	/**
+	 * The colour cell of an 8 bit colour: 5 bits of red, 5 of green and the 4
+	 * high bits of blue.
+	 */
+	static uint16 cell(byte red, byte green, byte blue) {
+		return (uint16)(((red & 0xF8) << 6) | ((green & 0xF8) << 1) | (blue >> 4));
+	}
+
+	/**
+	 * The phase of the pixel in a row and a column.
+	 *
+	 * The rows take the phases 0, 3, 1 and 2 in turn, and the phase advances by
+	 * one per column.
+	 */
+	static uint plane(int row, int column) {
+		static const byte kRowPhase[4] = { 0, 3, 1, 2 };
+		return (kRowPhase[row & 3] + column) & 3;
+	}
+
 private:
-	byte _data[0x10000];
+	byte _data[kPhases * kCells];
 };
 
 } // End of namespace QuickTime

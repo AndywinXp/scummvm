@@ -22,6 +22,11 @@ MODULE_OBJS := \
 # The QuickTime runtime
 MODULE_OBJS += \
 	quicktime/common/atoms.o \
+	quicktime/common/fixmath.o \
+	quicktime/common/matrix.o \
+	quicktime/common/pixel/converter.o \
+	quicktime/common/pixel/dither.o \
+	quicktime/common/region.o \
 	quicktime/common/timemap.o \
 	quicktime/component/builtin.o \
 	quicktime/component/component.o \
