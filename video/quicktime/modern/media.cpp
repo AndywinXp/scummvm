@@ -27,6 +27,7 @@
 #include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/common/matrix.h"
 #include "video/quicktime/modern/errors.h"
+#include "video/quicktime/modern/mpeg_media.h"
 #include "video/quicktime/modern/music.h"
 #include "video/quicktime/modern/sound.h"
 #include "video/quicktime/modern/sprite.h"
@@ -1207,7 +1208,9 @@ const MediaHandlerRegistration kBuiltinHandlers[] = {
 	{MKTAG('t', 'w', 'e', 'n'), "QT3 Tween Media", createTweenHandlerComponent, 0},
 	{MKTAG('t', 'm', 'c', 'd'), "QT3 Timecode Media", createTimecodeHandlerComponent, 0},
 	{MKTAG('m', 'u', 's', 'i'), "QT3 Music Media", createMusicHandlerComponent, 0},
-	{MKTAG('M', 'P', 'E', 'G'), "QT5 MPEG Media", nullptr, kCapMpegMedia}
+	{MKTAG('M', 'P', 'E', 'G'), "QT5 MPEG Media", createMpegSystemHandlerComponent, kCapMpegMedia},
+	{MKTAG('m', '1', 'v', ' '), "QT5 MPEG Video Media", createMpegVideoHandlerComponent, kCapMpegMedia},
+	{MKTAG('m', '1', 'a', ' '), "QT5 MPEG Audio Media", createMpegAudioHandlerComponent, kCapMpegMedia}
 };
 
 } // End of anonymous namespace

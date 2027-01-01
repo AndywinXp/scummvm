@@ -241,6 +241,7 @@ public:
 
 	/** The stream of this track, owned by the handler. */
 	SoundOutput &output() { return *_output; }
+	SoundOutput *soundOutput() override { return _output.get(); }
 
 	SoundClockComponent *soundClock() const { return _clock; }
 

@@ -38,6 +38,7 @@
 namespace QuickTimeModern {
 
 class MediaHandler;
+class SoundOutput;
 
 /**
  * The type of the media handler components ('mhlr'); the subtype is the media
@@ -391,6 +392,14 @@ public:
 	 * @return the id of the clock component, 0 for none
 	 */
 	virtual QuickTime::ComponentID offeredClock() const { return 0; }
+
+	/**
+	 * The stream of sound that the handler makes, which joins the mix of the
+	 * sound of the movie.
+	 *
+	 * @return the stream, 0 for a handler that makes none
+	 */
+	virtual SoundOutput *soundOutput() { return nullptr; }
 };
 
 /**

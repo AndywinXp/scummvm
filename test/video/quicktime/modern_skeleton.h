@@ -162,8 +162,8 @@ public:
 			TS_ASSERT_EQUALS(count(runtime, MKTAG('d', 'h', 'l', 'r'), 0), 4u);
 			TS_ASSERT_EQUALS(count(runtime, MKTAG('m', 'h', 'l', 'r'), MKTAG('v', 'i', 'd', 'e')), 1u);
 			TS_ASSERT_EQUALS(count(runtime, MKTAG('m', 'h', 'l', 'r'), MKTAG('s', 'o', 'u', 'n')), 1u);
-			// the MPEG handler is not built yet
-			TS_ASSERT_EQUALS(count(runtime, MKTAG('m', 'h', 'l', 'r'), MKTAG('M', 'P', 'E', 'G')), 0u);
+			// only QuickTime 5 has the MPEG handler
+			TS_ASSERT_EQUALS(count(runtime, MKTAG('m', 'h', 'l', 'r'), MKTAG('M', 'P', 'E', 'G')), kModernVersions[i] >= QuickTime::kVersion5_02 ? 1u : 0u);
 			// Sorenson Video 3 is a codec of QuickTime 5 only
 			const uint svq3 = kModernVersions[i] >= QuickTime::kVersion5_02 ? 1u : 0u;
 			TS_ASSERT(count(runtime, MKTAG('i', 'm', 'd', 'c'), 0) >= 5u + svq3);

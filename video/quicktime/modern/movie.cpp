@@ -47,14 +47,10 @@ int displayDepthOf(const DisplayModel &display) {
 	}
 }
 
-// The stream of the sound of a track, 0 when the track has none. A handler of the type 'soun' is a SoundMediaHandler: its
-// output is what joins the mix of the movie.
+// The stream of the sound of a track, 0 when the track has none: what joins the mix of the movie
 SoundOutput *soundOutputOf(ModernTrack *track) {
 	MediaHandler *handler = track->handler();
-	if (!handler || handler->mediaType() != kSoundMediaType)
-		return nullptr;
-
-	return &static_cast<SoundMediaHandler *>(handler)->output();
+	return handler ? handler->soundOutput() : nullptr;
 }
 
 } // End of anonymous namespace

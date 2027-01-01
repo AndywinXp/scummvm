@@ -58,6 +58,12 @@ MODULE_OBJS += \
 	quicktime/common/fixmath.o \
 	quicktime/common/importer.o \
 	quicktime/common/matrix.o \
+	quicktime/common/mpeg.o \
+	quicktime/common/mpeg_audio.o \
+	quicktime/common/mpeg_detect.o \
+	quicktime/common/mpeg_scan.o \
+	quicktime/common/mpeg_video.o \
+	quicktime/common/mpeg_yuv.o \
 	quicktime/common/pixel/converter.o \
 	quicktime/common/pixel/dither.o \
 	quicktime/common/pixel/yuv.o \
@@ -120,6 +126,8 @@ MODULE_OBJS += \
 	quicktime/modern/indexed_tables.o \
 	quicktime/modern/media.o \
 	quicktime/modern/movie.o \
+	quicktime/modern/mpeg_import.o \
+	quicktime/modern/mpeg_media.o \
 	quicktime/modern/music.o \
 	quicktime/modern/music_gm.o \
 	quicktime/modern/music_tune.o \

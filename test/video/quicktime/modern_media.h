@@ -1027,15 +1027,15 @@ public:
 	void test_the_table_of_the_built_in_handlers_and_the_ones_that_a_release_registers() {
 		uint count = 0;
 		const QuickTimeModern::MediaHandlerRegistration *rows = QuickTimeModern::builtinMediaHandlers(count);
-		TS_ASSERT_EQUALS(count, 8u);
-		const QuickTime::OSType order[8] = {MKTAG('v', 'i', 'd', 'e'), MKTAG('s', 'o', 'u', 'n'), MKTAG('t', 'e', 'x', 't'), MKTAG('s', 'p', 'r', 't'),
-			MKTAG('t', 'w', 'e', 'n'), MKTAG('t', 'm', 'c', 'd'), MKTAG('m', 'u', 's', 'i'), MKTAG('M', 'P', 'E', 'G')};
-		for (uint i = 0; i < count && i < 8; i++)
+		TS_ASSERT_EQUALS(count, 10u);
+		const QuickTime::OSType order[10] = {MKTAG('v', 'i', 'd', 'e'), MKTAG('s', 'o', 'u', 'n'), MKTAG('t', 'e', 'x', 't'), MKTAG('s', 'p', 'r', 't'),
+			MKTAG('t', 'w', 'e', 'n'), MKTAG('t', 'm', 'c', 'd'), MKTAG('m', 'u', 's', 'i'), MKTAG('M', 'P', 'E', 'G'), MKTAG('m', '1', 'v', ' '), MKTAG('m', '1', 'a', ' ')};
+		for (uint i = 0; i < count && i < 10; i++)
 			TS_ASSERT_EQUALS(rows[i].mediaType, order[i]);
 
-		// only the MPEG row is gated by a capability
+		// only the MPEG rows are gated by a capability
 		for (uint i = 0; i < count; i++)
-			TS_ASSERT_EQUALS(rows[i].capability != 0, rows[i].mediaType == MKTAG('M', 'P', 'E', 'G'));
+			TS_ASSERT_EQUALS(rows[i].capability != 0, i >= 7);
 
 		const QuickTime::Version versions[3] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
 		for (uint v = 0; v < 3; v++) {
@@ -1043,16 +1043,17 @@ public:
 			QuickTimeModern::MediaServices services;
 			services.version = host._version;
 			services.capabilities = &host._capabilities;
-			// the rows that have a factory are registered, the others are slots
+			// the rows that have a factory are registered when the release has the capability that the row asks for, the others are slots
 			uint built = 0;
 			for (uint i = 0; i < count; i++) {
-				if (rows[i].create)
+				if (rows[i].create && (!rows[i].capability || host._capabilities.has((QuickTimeModern::Capability)rows[i].capability)))
 					built++;
 			}
 			TS_ASSERT_EQUALS(QuickTimeModern::registerMediaHandlers(host._manager, services), built);
 			TS_ASSERT_EQUALS(host._manager.count(QuickTimeModern::describeMediaHandler(MKTAG('v', 'i', 'd', 'e'))), 1u);
 			TS_ASSERT_EQUALS(host._manager.count(QuickTimeModern::describeMediaHandler(MKTAG('s', 'o', 'u', 'n'))), 1u);
-			TS_ASSERT_EQUALS(host._manager.count(QuickTimeModern::describeMediaHandler(MKTAG('M', 'P', 'E', 'G'))), 0u);
+			const uint mpeg = versions[v] == QuickTime::kVersion5_02 ? 1u : 0u;
+			TS_ASSERT_EQUALS(host._manager.count(QuickTimeModern::describeMediaHandler(MKTAG('M', 'P', 'E', 'G'))), mpeg);
 		}
 	}
 };

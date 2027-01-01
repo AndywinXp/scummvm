@@ -31,6 +31,7 @@
 #include "video/quicktime/modern/errors.h"
 #include "video/quicktime/modern/media.h"
 #include "video/quicktime/modern/movie.h"
+#include "video/quicktime/modern/mpeg_import.h"
 #include "video/quicktime/modern/sound.h"
 
 namespace QuickTimeModern {
@@ -84,6 +85,9 @@ void ModernRuntime::registerBuiltIns() {
 
 	if (_capabilities.has(kCapAviImport))
 		_importers.add(createAviImporter(_version));
+
+	if (_capabilities.has(kCapMpegMedia))
+		_importers.add(createMpegImporter(_version));
 }
 
 QuickTime::Movie *ModernRuntime::openMovie(Common::SeekableReadStream *stream, DisposeAfterUse::Flag dispose) {
