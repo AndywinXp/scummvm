@@ -160,6 +160,9 @@ MODULE_OBJS += \
 	quicktime/vr/source.o \
 	quicktime/vr/tiles.o \
 	quicktime/vr/warp.o \
+	quicktime/vr/warp_column.o \
+	quicktime/vr/warp_kernels.o \
+	quicktime/vr/warp_quad.o \
 	quicktime/vr/world.o \
 	quicktime/vr/world_shared.o \
 	quicktime/vr/world_vr1.o \

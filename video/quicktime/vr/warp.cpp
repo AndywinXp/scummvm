@@ -20,36 +20,20 @@
  */
 
 #include "video/quicktime/vr/warp.h"
+#include "video/quicktime/vr/warp_column.h"
+#include "video/quicktime/vr/warp_quad.h"
 
 namespace QuickTimeVr {
 
-namespace {
-
-/** The place of an engine until its package writes it: it draws nothing. */
-class UnwrittenWarp : public WarpEngine {
-public:
-	UnwrittenWarp(QuickTime::PanoramaWarp kind, QuickTime::Version version) : _kind(kind), _version(version) {}
-
-	QuickTime::PanoramaWarp kind() const override { return _kind; }
-
-	bool render(const PanoWarpPacket &packet, Graphics::ManagedSurface &destination, const Common::Rect &area) override {
-		return false;
-	}
-
-	QuickTime::Version version() const { return _version; }
-
-private:
-	QuickTime::PanoramaWarp _kind;
-	QuickTime::Version _version;
-};
-
-} // End of anonymous namespace
-
 WarpEngine *createWarpEngine(QuickTime::PanoramaWarp kind, QuickTime::Version version) {
-	if (kind != QuickTime::kWarpColumn && kind != QuickTime::kWarpQuad)
+	switch (kind) {
+	case QuickTime::kWarpColumn:
+		return new ColumnWarp(version);
+	case QuickTime::kWarpQuad:
+		return new QuadWarp(version);
+	default:
 		return nullptr;
-
-	return new UnwrittenWarp(kind, version);
+	}
 }
 
 } // End of namespace QuickTimeVr
