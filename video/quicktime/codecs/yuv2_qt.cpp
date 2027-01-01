@@ -43,7 +43,7 @@ namespace {
  */
 class Yuv2Qt : public QtCodec {
 public:
-	Yuv2Qt(uint16 width, uint16 height, Version version) : _width(width), _height(height), _version(version), _converter(1.0) {
+	Yuv2Qt(uint16 width, uint16 height, Version version) : _width(width), _height(height), _version(version), _grey(false), _converter(1.0) {
 		_surface.create(width, height, getPixelFormat());
 		memset(_surface.getPixels(), 0, (size_t)_surface.pitch * _surface.h);
 	}
@@ -59,12 +59,16 @@ public:
 
 	Graphics::PixelFormat getPixelFormat() const override { return Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0); }
 
+	// the display of one bit shows the levels of grey that the luma makes
+	void setOutput(OutputType type, uint8 bitmapType) override { _grey = bitmapType == kBitmapMono; }
+
 private:
 	bool readSample(Common::SeekableReadStream &stream, Common::Array<byte> &sample) const;
 
 	uint16 _width;
 	uint16 _height;
 	Version _version;
+	bool _grey;
 	YuvToRgb _converter;
 	Graphics::Surface _surface;
 	Graphics::Surface _indices;
@@ -97,7 +101,11 @@ const Graphics::Surface *Yuv2Qt::decodeFrame(Common::SeekableReadStream &stream)
 		for (uint x = 0; x < _width; x++) {
 			const byte *group = row + 4 * (x >> 1);
 			byte red, green, blue;
-			_converter.convert(row[2 * x], (int8)group[1], (int8)group[3], red, green, blue);
+			if (_grey)
+				red = green = blue = row[2 * x];
+			else
+				_converter.convert(row[2 * x], (int8)group[1], (int8)group[3], red, green, blue);
+
 			*(uint32 *)(out + 4 * x) = _surface.format.RGBToColor(red, green, blue);
 		}
 	}
@@ -184,7 +192,7 @@ int32 fixedPointQuotient(int32 numerator, int32 denominator) {
 
 bool drawYuvScaled(const YuvSamples &samples, uint16 width, uint16 height, const Common::Rect &source, const Common::Rect &target,
 		const Common::Rect &visible, Fixed xScale, Fixed yScale, Graphics::Surface &destination) {
-	if (destination.format.bytesPerPixel != 4 || xScale <= 0 || yScale <= 0 || visible.isEmpty() || height == 0)
+	if ((destination.format.bytesPerPixel < 2 || destination.format.bytesPerPixel > 4) || xScale <= 0 || yScale <= 0 || visible.isEmpty() || height == 0)
 		return false;
 
 	static const YuvToRgb converter(1.0);
@@ -203,13 +211,20 @@ bool drawYuvScaled(const YuvSamples &samples, uint16 width, uint16 height, const
 		startY += 28672;
 
 	// the pixels are written in pairs that share a chroma sample, from the first one that lies on an
-	// address that is a multiple of eight bytes; a row of a few pixels has no pairs
+	// address that is a multiple of eight bytes (of four for the pixels of three bytes); a row of a few
+	// pixels has no pairs. The pixels of 16 bits go in blocks of four, and the ones of 24 bits too, with
+	// the ones that do not fill a block alone
+	const int bytes = destination.format.bytesPerPixel;
 	const int32 columns = visible.width();
 	int32 head = columns;
 	int32 pairs = 0;
-	if (columns > 4) {
+	if (bytes == 4 && columns > 4) {
 		head = (int32)(((uintptr)destination.getBasePtr(0, 0) >> 2) & 1);
 		pairs = (columns - head) >> 1;
+	} else if (bytes == 2 && columns > 10) {
+		const int32 misalignment = (int32)(((uintptr)destination.getBasePtr(0, 0) >> 1) & 3);
+		head = misalignment != 0 ? 4 - misalignment : 0;
+		pairs = 2 * ((columns - head) >> 2);
 	}
 
 	const Graphics::PixelFormat &format = destination.format;
@@ -218,6 +233,18 @@ bool drawYuvScaled(const YuvSamples &samples, uint16 width, uint16 height, const
 		const int32 sourceRow = (int32)(int16)(y >> 16);
 		byte *out = (byte *)destination.getBasePtr(0, row);
 		int32 x = startX;
+
+		// a row of 24 bits finds its own head: the pixels up to the first address of a multiple of four
+		if (bytes == 3) {
+			uintptr address = (uintptr)out;
+			head = 0;
+			while ((address & 3) != 0 && head != columns) {
+				head++;
+				address += 3;
+			}
+
+			pairs = 2 * ((columns - head) >> 2);
+		}
 
 		for (int column = 0; column < columns; column++, x += xStep) {
 			// the second pixel of a pair has the chroma of the first
@@ -230,7 +257,15 @@ bool drawYuvScaled(const YuvSamples &samples, uint16 width, uint16 height, const
 
 			byte red, green, blue;
 			converter.convert(luma, cb, cr, red, green, blue);
-			*(uint32 *)(out + 4 * column) = format.RGBToColor(red, green, blue);
+			if (bytes == 4) {
+				*(uint32 *)(out + 4 * column) = format.RGBToColor(red, green, blue);
+			} else if (bytes == 2) {
+				*(uint16 *)(out + 2 * column) = (uint16)format.RGBToColor(red, green, blue);
+			} else {
+				out[3 * column] = blue;
+				out[3 * column + 1] = green;
+				out[3 * column + 2] = red;
+			}
 		}
 	}
 

@@ -107,13 +107,17 @@ public:
 	const Graphics::Surface *decodeFrame(Common::SeekableReadStream &stream) override;
 	Graphics::PixelFormat getPixelFormat() const override;
 
-	void setOutput(OutputType type, uint8 bitmapType) override { _bitmapOutput = type == kOutputBitmap ? bitmapType : 0; }
-	void adjustDisplay(Graphics::Surface &display, int top, int bottom) override;
+	void setOutput(OutputType type, uint8 bitmapType) override;
+	void setSegmentRows(uint rows) override { _segmentRows = rows; }
+	void adjustDisplay(Graphics::Surface &display, const Graphics::Surface &frame, const SourceInfo &info, FrameConverter &converter, int top, int bottom) override;
 
 private:
 	void markUnits(Common::Array<byte> &repeated, uint row, uint column, uint count, bool value) const;
+	void markDither(Common::Array<byte> &offsets, uint row, uint column, uint count, uint startLine) const;
+	void ditherFromOffsets(Graphics::Surface &display, const Graphics::Surface &frame, const SourceInfo &info, FrameConverter &converter, int top, int bottom) const;
 	bool parseHeader(const byte *data, uint32 size, RleHeader &header) const;
-	bool buildRows(const byte *data, uint32 size, const RleHeader &header, Common::Array<byte> &out, uint &rows, Common::Array<byte> &repeated) const;
+	bool buildRows(const byte *data, uint32 size, const RleHeader &header, Common::Array<byte> &out, uint &rows, Common::Array<byte> &repeated,
+			Common::Array<byte> &offsets) const;
 	const Graphics::Surface *decodeOneBit(const byte *data, uint32 size, const RleHeader &header);
 	const Graphics::Surface *decodeUnchecked(const byte *data, uint32 size, const RleHeader &header);
 	void storePixel(int64 position, uint32 value);
@@ -128,6 +132,9 @@ private:
 	uint8 _bitmapOutput; // the bitmap type that the frames are written for, 0 for raw output
 	RleUnits _units;
 	Common::Array<byte> _repeated; // 8 bit data: the units that a run repeated, per row, until they are drawn again
+	Common::Array<byte> _ditherOffsets; // 256 colour display: per pixel, the row of the sample that began the pattern of its dither, modulo 4
+	bool _ditherOffsetsUsed;
+	uint _segmentRows;   // the rows of a segment of 64 KiB of the bitmap, 0 for none
 	Common::ScopedPtr<Image::QTRLEDecoder> _decoder;
 	Common::Array<byte> _bits;  // one bit depth: the packed image
 	Graphics::Surface _indexes; // one bit depth: the image as palette indexes
@@ -136,7 +143,7 @@ private:
 };
 
 RleQt::RleQt(uint16 width, uint16 height, uint16 depth, bool rawRunDefect, bool uncheckedRuns) : _width(width), _height(height), _depth(depth),
-		_oneBit(depth == 1 || depth == 33), _rawRunDefect(rawRunDefect), _unchecked(false), _bitmapOutput(0), _last(nullptr) {
+		_oneBit(depth == 1 || depth == 33), _rawRunDefect(rawRunDefect), _unchecked(false), _bitmapOutput(0), _ditherOffsetsUsed(false), _segmentRows(0), _last(nullptr) {
 	_units.unitBytes = 0;
 	_units.unitsPerRow = 0;
 	_units.pixelsPerUnit = 1;
@@ -235,7 +242,8 @@ bool RleQt::parseHeader(const byte *data, uint32 size, RleHeader &header) const 
 
 // Copies the rows of the sample in the canonical form after checking that they stay inside the rows
 // of the image.
-bool RleQt::buildRows(const byte *data, uint32 size, const RleHeader &header, Common::Array<byte> &out, uint &rows, Common::Array<byte> &repeated) const {
+bool RleQt::buildRows(const byte *data, uint32 size, const RleHeader &header, Common::Array<byte> &out, uint &rows, Common::Array<byte> &repeated,
+		Common::Array<byte> &offsets) const {
 	const uint unitBytes = _units.unitBytes;
 	uint32 pos = header.dataOffset;
 	rows = 0;
@@ -264,6 +272,7 @@ bool RleQt::buildRows(const byte *data, uint32 size, const RleHeader &header, Co
 					out.push_back(data[pos + i]);
 
 				markUnits(repeated, header.startLine + rows, column, code, false);
+				markDither(offsets, header.startLine + rows, column, code, header.startLine);
 				pos += code * unitBytes;
 				column += code;
 			} else if (code == 0) {
@@ -307,6 +316,7 @@ bool RleQt::buildRows(const byte *data, uint32 size, const RleHeader &header, Co
 				}
 
 				markUnits(repeated, header.startLine + rows, column, count, true);
+				markDither(offsets, header.startLine + rows, column, count, header.startLine);
 				pos += unitBytes;
 				column += count;
 			}
@@ -326,10 +336,69 @@ void RleQt::markUnits(Common::Array<byte> &repeated, uint row, uint column, uint
 		repeated[row * _units.unitsPerRow + unit] = value;
 }
 
+void RleQt::setOutput(OutputType type, uint8 bitmapType) {
+	_bitmapOutput = type == kOutputBitmap ? bitmapType : 0;
+	if (_bitmapOutput == kBitmapIndex8 && !_oneBit && !_unchecked && _depth >= 8 && _ditherOffsets.empty()) {
+		_ditherOffsets.resize((uint)_width * _height);
+		memset(_ditherOffsets.data(), 0, _ditherOffsets.size());
+	}
+}
+
+// A module that writes the bitmap of a display of 256 colours counts the four rows of the pattern of the dither from the first
+// row of the sample, so the pixels that a sample draws take the pattern of the row where the sample starts. It decodes one
+// segment of the bitmap per call, so the count starts again at the first row of every segment.
+void RleQt::markDither(Common::Array<byte> &offsets, uint row, uint column, uint count, uint startLine) const {
+	if (offsets.empty() || row >= _height)
+		return;
+
+	const uint offset = (_segmentRows ? MAX<uint>(startLine, row - row % _segmentRows) : startLine) & 3;
+
+	const uint first = column * _units.pixelsPerUnit;
+	const uint end = MIN<uint>((column + count) * _units.pixelsPerUnit, _width);
+	for (uint x = first; x < end; x++)
+		offsets[row * _width + x] = (byte)offset;
+}
+
+// The pixels that a sample drew are dithered again with the pattern that starts at the row of the sample: the display that the converter made
+// took the pattern from the top of the picture.
+void RleQt::ditherFromOffsets(Graphics::Surface &display, const Graphics::Surface &frame, const SourceInfo &info, FrameConverter &converter, int top, int bottom) const {
+	for (uint offset = 1; offset < 4; offset++) {
+		const int first = MAX<int>(top, offset);
+		bool used = false;
+		for (int y = first; y < bottom && y < (int)_height && !used; y++) {
+			for (int x = 0; x < (int)_width && x < display.w && !used; x++)
+				used = _ditherOffsets[(uint)y * _width + (uint)x] == offset;
+		}
+
+		if (!used)
+			continue;
+
+		// the rows from the offset on, converted as if they began the picture
+		const Graphics::Surface lowered = frame.getSubArea(Common::Rect(0, offset, MIN<int>(frame.w, display.w), MIN<int>(frame.h, _height)));
+		Graphics::Surface made;
+		made.create(lowered.w, lowered.h, display.format);
+		converter.convert(lowered, info, made, 0, made.h);
+
+		for (int y = first; y < bottom && y < (int)_height && y - (int)offset < made.h; y++) {
+			for (int x = 0; x < made.w && x < (int)_width; x++) {
+				if (_ditherOffsets[(uint)y * _width + (uint)x] == offset)
+					*(byte *)display.getBasePtr(x, y) = *(const byte *)made.getBasePtr(x, y - offset);
+			}
+		}
+
+		made.free();
+	}
+}
+
 // The module of 2.12 writes the bitmap of a display of red, green, blue bytes from 8 bit data with
 // a repeated run of units through a register that only holds the low word of the third colour: the
 // third pixel of every repeated unit keeps the blue byte of the first one.
-void RleQt::adjustDisplay(Graphics::Surface &display, int top, int bottom) {
+void RleQt::adjustDisplay(Graphics::Surface &display, const Graphics::Surface &frame, const SourceInfo &info, FrameConverter &converter, int top, int bottom) {
+	if (_ditherOffsetsUsed && display.format.bytesPerPixel == 1) {
+		ditherFromOffsets(display, frame, info, converter, top, bottom);
+		return;
+	}
+
 	const bool direct24 = _bitmapOutput == kBitmapRgb888 || _bitmapOutput == kBitmapBgr888;
 	if (!_rawRunDefect || _repeated.empty() || !direct24 || display.format.bytesPerPixel != 3)
 		return;
@@ -601,10 +670,15 @@ const Graphics::Surface *RleQt::decodeFrame(Common::SeekableReadStream &stream) 
 	frame.resize(14);
 	uint rows = 0;
 	Common::Array<byte> repeated = _repeated;
-	if (!buildRows(sample.data(), size, header, frame, rows, repeated))
+	Common::Array<byte> offsets = _ditherOffsets;
+	if (!buildRows(sample.data(), size, header, frame, rows, repeated, offsets))
 		return nullptr;
 
 	_repeated = repeated;
+	_ditherOffsets = offsets;
+	_ditherOffsetsUsed = false;
+	for (uint i = 0; i < _ditherOffsets.size() && !_ditherOffsetsUsed; i++)
+		_ditherOffsetsUsed = _ditherOffsets[i] != 0;
 
 	WRITE_BE_UINT32(frame.data(), frame.size());
 	WRITE_BE_UINT16(frame.data() + 4, 8);

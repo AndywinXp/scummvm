@@ -328,7 +328,7 @@ public:
 			TS_ASSERT_EQUALS(drawing.sequence->wants().pixelFormats[0], (OSType)kPixel8Indexed);
 			TS_ASSERT((drawing.sequence->wants().flags & kIcmCanScale) != 0);
 
-			// the noise of 3.0 is a constant, the later releases have a table of it
+			// the three releases take the noise from the same table
 			for (int y = 0; y < 4; y++) {
 				for (int x = 0; x < 4; x++)
 					TS_ASSERT_EQUALS(pixelAt(drawing.env, x, y), (uint32)kYuv2Entries[v][y * 4 + x]);

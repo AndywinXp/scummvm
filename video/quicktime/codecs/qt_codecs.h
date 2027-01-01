@@ -70,13 +70,39 @@ public:
 	virtual void setOutput(OutputType type, uint8 bitmapType) {}
 
 	/**
+	 * Tells the decoder how many rows the segments of 64 KiB of the bitmap of the display hold, before every frame.
+	 *
+	 * @param rows  The rows of a segment, 0 when the bitmap is not written in segments.
+	 */
+	virtual void setSegmentRows(uint rows) {}
+
+	/**
+	 * Tells the decoder the accuracy of the sequence, before every frame.
+	 *
+	 * @param accuracy  The accuracy of the sequence, 512 being the normal one.
+	 */
+	virtual void setAccuracy(uint32 accuracy) {}
+
+	/**
+	 * Tells the decoder that the picture is drawn to a display of 1, 2 or 4 bits, before every frame.
+	 *
+	 * @param lowDepth  True when the words of the picture are converted to the colours of such a display.
+	 */
+	virtual void setLowDepthDisplay(bool lowDepth) {}
+
+	/**
 	 * Puts back the display pixels that the converter cannot make.
 	 *
 	 * The adapter calls it after it converted the rows [top, bottom) of a frame
 	 * to the display at full size. Some modules write a few of those pixels
 	 * differently from the shared kernels.
+	 *
+	 * @param display    The display that was written.
+	 * @param frame      The picture of the decoder that was converted.
+	 * @param info       What the converter knew about the pixels of the frame.
+	 * @param converter  The converter that made the display, to make pixels of the frame again.
 	 */
-	virtual void adjustDisplay(Graphics::Surface &display, int top, int bottom) {}
+	virtual void adjustDisplay(Graphics::Surface &display, const Graphics::Surface &frame, const SourceInfo &info, FrameConverter &converter, int top, int bottom) {}
 
 	/**
 	 * Gives the decoder the extension atoms of the sample description, before the first frame.

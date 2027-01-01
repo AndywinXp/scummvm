@@ -86,7 +86,7 @@ struct Sample {
 class Yuv9Scaler::Row {
 public:
 	Row(const Tables &tables, const Graphics::PixelFormat &format, bool quietsNumbers) :
-			_tables(tables), _format(format), _sixteen(format.bytesPerPixel == 2), _pairLayout(0), _rows(nullptr) {
+			_tables(tables), _format(format), _sixteen(format.bytesPerPixel == 2), _triples(format.bytesPerPixel == 3), _quiet(quietsNumbers), _pairLayout(0), _rows(nullptr) {
 		if (quietsNumbers && format.bytesPerPixel == 4 && format.rShift == 8 && format.gShift == 16 && format.bShift == 24)
 			_pairLayout = 1;
 		else if (quietsNumbers && format.bytesPerPixel == 4 && format.bShift == 8 && format.gShift == 16 && format.rShift == 24)
@@ -97,6 +97,8 @@ public:
 		_rows = &rows;
 		if (_sixteen)
 			convertWords(out, count, columns, noise);
+		else if (_triples)
+			convertTriples(out, count, columns);
 		else
 			convertPixels(out, count, columns);
 	}
@@ -181,6 +183,65 @@ private:
 			words[x] = (uint16)pixelOf(sampleAt(columns[x]), noise->next(), red, green, blue);
 	}
 
+	// The pixels of 24 bits, blue first: a row of at most 14 pixels is all head, otherwise the head takes
+	// the pixels that bring the row to an address of a multiple of eight bytes and the blocks of eight
+	// pixels, four pairs that share their chroma, are stored as three numbers of 64 bits
+	void convertTriples(byte *out, int count, const Position *columns) {
+		static const int kHeadPixels[8] = {0, 5, 2, 7, 4, 1, 6, 3};
+		int head = count;
+		int blocks = 0;
+		if (count > 14) {
+			head = kHeadPixels[(uintptr)out & 7];
+			blocks = (count - head) >> 3;
+		}
+
+		const int tail = count - head - 8 * blocks;
+		int red, green, blue;
+		int x = 0;
+
+		for (int i = 0; i < head; i++, x++) {
+			pixelOf(sampleAt(columns[x]), 0, red, green, blue);
+			storeTriple(out + 3 * x, red, green, blue);
+		}
+
+		for (int i = 0; i < blocks; i++, x += 8) {
+			byte block[24];
+
+			for (int pair = 0; pair < 4; pair++) {
+				Sample first = sampleAt(columns[x + 2 * pair]);
+				Sample second = first;
+				second.luma = lumaAt(columns[x + 2 * pair + 1]);
+
+				pixelOf(first, 0, red, green, blue);
+				storeTriple(block + 6 * pair, red, green, blue);
+				pixelOf(second, 0, red, green, blue);
+				storeTriple(block + 6 * pair + 3, red, green, blue);
+			}
+
+			// moved through the floating point unit, which turns a signalling not-a-number into a quiet one
+			for (int quad = 0; quad < 3; quad++) {
+				byte *bytes = block + 8 * quad;
+				const uint32 low = (uint32)bytes[0] | ((uint32)bytes[1] << 8) | ((uint32)bytes[2] << 16) | ((uint32)bytes[3] << 24);
+				uint32 high = (uint32)bytes[4] | ((uint32)bytes[5] << 8) | ((uint32)bytes[6] << 16) | ((uint32)bytes[7] << 24);
+				if (_quiet && (high & 0x7FF80000u) == 0x7FF00000u && ((high & 0x000FFFFFu) | low) != 0)
+					bytes[6] |= 0x08;
+			}
+
+			memcpy(out + 3 * x, block, sizeof(block));
+		}
+
+		for (int i = 0; i < tail; i++, x++) {
+			pixelOf(sampleAt(columns[x]), 0, red, green, blue);
+			storeTriple(out + 3 * x, red, green, blue);
+		}
+	}
+
+	static void storeTriple(byte *pixel, int red, int green, int blue) {
+		pixel[0] = (byte)blue;
+		pixel[1] = (byte)green;
+		pixel[2] = (byte)red;
+	}
+
 	void convertPixels(byte *out, int count, const Position *columns) {
 		int head = count;
 		int blocks = 0;
@@ -228,6 +289,8 @@ private:
 	const Tables &_tables;
 	const Graphics::PixelFormat &_format;
 	const bool _sixteen;
+	const bool _triples;
+	const bool _quiet;
 	int _pairLayout;
 	const Rows *_rows;
 };
@@ -491,7 +554,7 @@ bool Yuv9Scaler::convert(const byte *luma, int lumaPitch, const byte *u, const b
 		const Common::Rect &source, const Common::Rect &target, const Common::Rect &visible, int32 xScale, int32 yScale,
 		bool quietsNumbers, Graphics::Surface &destination) {
 	const int bytes = destination.format.bytesPerPixel;
-	if ((bytes != 2 && bytes != 4) || xScale <= 0 || yScale <= 0 || visible.isEmpty() || target.isEmpty() || width <= 0 || height <= 0)
+	if ((bytes < 2 || bytes > 4) || xScale <= 0 || yScale <= 0 || visible.isEmpty() || target.isEmpty() || width <= 0 || height <= 0)
 		return false;
 
 	Common::Rect bounds = source;

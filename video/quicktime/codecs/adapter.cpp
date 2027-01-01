@@ -111,6 +111,21 @@ void greyPalette(uint depth, byte *palette) {
 	}
 }
 
+// The rows that a segment of 64 KiB of the bitmap of the display holds: whole bands of extendHeight rows
+// of an even number of bytes that fit after the slack of extendWidth bytes. The releases of 16 bits
+// divide by the low word of the size of a band.
+uint segmentRows(uint width, uint pixelBytes, uint extendWidth, uint extendHeight, bool lowWordDivisor) {
+	const uint32 rowBytes = (uint32)((pixelBytes * width + 1) & 0xFFFE);
+	uint32 divisor = rowBytes * extendHeight;
+	if (lowWordDivisor)
+		divisor = (uint16)divisor;
+
+	if (divisor == 0)
+		return 0;
+
+	return (uint16)(extendHeight * ((0x10000u - extendWidth) / divisor));
+}
+
 } // End of anonymous namespace
 
 struct CodecAdapter::State {
@@ -125,9 +140,10 @@ struct CodecAdapter::State {
 	Size size;
 	bool half;                      // the codec writes the picture at half size itself
 	const Graphics::Surface *frame; // the last decoded frame, owned by the codec
+	uint rowsPerSegment;            // the rows of the segments of 64 KiB that the bitmap of the display is written in
 
 	State(ComponentInstance *i) : instance(i), codec(0), ownsCodec(false), width(0), height(0), depth(0), outputType(kOutputRaw),
-		bitmapType(0), size(kSizeFull), half(false), frame(0) {}
+		bitmapType(0), size(kSizeFull), half(false), frame(0), rowsPerSegment(0) {}
 	~State() {
 		if (ownsCodec)
 			delete codec;
@@ -280,6 +296,7 @@ ComponentResult CodecAdapter::negotiate(State &state, const DecompressRequest &r
 			caps.extendWidth = (uint16)((3 * (pixelBytes + 1)) & 0xFFFC);
 			state.outputType = kOutputBitmap;
 			state.bitmapType = type;
+			state.rowsPerSegment = segmentRows(state.width, pixelBytes, caps.extendWidth, caps.extendHeight, _version < kVersion2_12);
 			return requested == kOutputBitmap ? kNoErr : kCodecConditionErr;
 		}
 	}
@@ -362,7 +379,10 @@ ComponentResult CodecAdapter::decodeFrame(State &state, const DecompressRequest 
 
 	if (_profile.releaseMask & kProfileWrapped) {
 		QtCodec *wrapped = static_cast<QtCodec *>(state.codec);
+		wrapped->setAccuracy(request.accuracy);
+		wrapped->setLowDepthDisplay(request.lowDepthDisplay);
 		wrapped->setOutput(request.outputType, request.bitmapType);
+		wrapped->setSegmentRows(state.rowsPerSegment);
 		wrapped->setDescriptionPalette(request.palette, request.paletteSize ? request.paletteSize : 256);
 		wrapped->setDescriptionColorTable(request.colorTable);
 	}
@@ -423,7 +443,7 @@ ComponentResult CodecAdapter::writeRows(State &state, const DecompressRequest &r
 		if (state.size == kSizeFull || state.size == kSizeNone) {
 			request.converter->convert(image, info, destination, top, bottom);
 			if (_profile.releaseMask & kProfileWrapped)
-				static_cast<QtCodec *>(state.codec)->adjustDisplay(destination, top, bottom);
+				static_cast<QtCodec *>(state.codec)->adjustDisplay(destination, frame, info, *request.converter, top, bottom);
 
 			return kNoErr;
 		}

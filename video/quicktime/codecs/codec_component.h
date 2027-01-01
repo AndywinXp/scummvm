@@ -163,10 +163,12 @@ struct DecompressRequest {
 	bool firstBand;            // False for the later bands of a frame that is already decoded.
 	const byte *extensions;    // The atoms of the description after its fixed part, as in the file; 0 for none.
 	uint32 extensionsSize;     // Their size in bytes.
+	uint32 accuracy;           // The accuracy of the sequence, 512 being the normal one.
+	bool lowDepthDisplay;      // The display has 1, 2 or 4 bits: its pixels are made from 15 bit words.
 
 	DecompressRequest() : compressed(0), compressedSize(0), frameNumber(0), startRow(0), stopRow(0), matrix(0), bitmapType(0),
 		outputType(kOutputRaw), destination(0), converter(0), dither(0), sequenceId(0), width(0), height(0), depth(0), palette(0),
-		colorTable(0), paletteSize(0), firstBand(true), extensions(0), extensionsSize(0) {}
+		colorTable(0), paletteSize(0), firstBand(true), extensions(0), extensionsSize(0), accuracy(0x200), lowDepthDisplay(false) {}
 };
 
 /**

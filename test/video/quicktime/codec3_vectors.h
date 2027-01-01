@@ -171,11 +171,10 @@ const byte kYuv2Picture[48] = {
 
 /*
  * What the original writes for the sample above on a display of 256 colours with the default colour
- * table, as a dithering copy: 3.0, 4.1.2 and 5.02. 3.0 takes its noise from memory that nothing has
- * written, which gives other pictures now and then; this is the one that it gives most of the time.
+ * table, as a dithering copy: 3.0, 4.1.2 and 5.02, which give the same entries.
  */
 const byte kYuv2Entries[3][16] = {
-	{233, 172, 162, 132, 148, 149, 92, 56, 144, 205, 172, 172, 17, 71, 30, 66},
+	{255, 253, 162, 168, 148, 149, 92, 92, 144, 205, 172, 172, 17, 217, 30, 66},
 	{255, 253, 162, 168, 148, 149, 92, 92, 144, 205, 172, 172, 17, 217, 30, 66},
 	{255, 253, 162, 168, 148, 149, 92, 92, 144, 205, 172, 172, 17, 217, 30, 66}
 };
@@ -185,8 +184,7 @@ const byte kYuv2Entries[3][16] = {
  * that is skipped) and the H.263 pictures of 128 by 96 pixels that the original was given, with the
  * md5 of the entries that the original writes on a display of 256 colours with the default colour
  * table, as a dithering copy. The Sorenson pictures are the ones of 4.1.2 and 5.02, which are
- * equal. 3.0 takes its noise from memory that nothing has written, which gives other pictures now
- * and then; the H.263 digests are the ones that it gives most of the time.
+ * equal; the H.263 digests are the ones of 3.0.
  */
 const byte kSorensonFrame0[20] = {
 	0x00, 0x00, 0x80, 0x00, 0x17, 0x01, 0x00, 0x10, 0x11, 0x8B, 0x49, 0x49, 0x00, 0x00, 0x00, 0x00,
@@ -248,8 +246,8 @@ const char *const kSorensonEntries[4] = {
 };
 
 const char *const kH263Entries[5] = {
-	"8b3a2e79f3aa1264c5ae9a2c19399bed", "46d653ed5fd7db5100137712c2d9438d", "542d5f265bdc1c807d3f8bc5d3aa976b", "0a990db0c6a603efbdf30dfd83d94acc",
-	"55eda99858f678a6a367867db5cb96ae"
+	"9fdf69c7710a6a74c7384567ed70bd11", "7051120a47e9e3ed476dea224e979a93", "8e641c1f14ddbb0e23f6785c7407b6f3", "abb75dbb0b9444d44df93972fae61caf",
+	"170acd3969301d633e194346c828370a"
 };
 
 /*

@@ -75,8 +75,8 @@ private:
 
 class RowWriter {
 public:
-	RowWriter(Graphics::Surface &destination, const uint32 *lookup, uint depth, bool dither) : _lookup(lookup), _depth(depth), _dither(dither),
-		_start((byte *)destination.getPixels()), _end(_start + (size_t)destination.pitch * destination.h) {}
+	RowWriter(Graphics::Surface &destination, const uint32 *lookup, uint depth, bool dither, int column) : _lookup(lookup), _depth(depth), _dither(dither),
+		_column((uintptr)column), _start((byte *)destination.getPixels()), _end(_start + (size_t)destination.pitch * destination.h) {}
 
 	// Draw one row, the rows that come before it counted from the first one of the sample.
 	void drawRow(Source &source, byte *row, int rowNumber) const {
@@ -94,10 +94,10 @@ public:
 				if (code < 0) {
 					const uint cell = source.nextCell(_depth);
 					for (int copy = 0; copy < -code; copy++)
-						put(pixel++, cell, rowNumber);
+						put(pixel++, row, cell, rowNumber);
 				} else {
 					for (int unit = 0; unit < code; unit++)
-						put(pixel++, source.nextCell(_depth), rowNumber);
+						put(pixel++, row, source.nextCell(_depth), rowNumber);
 				}
 
 				code = (int8)source.next();
@@ -110,12 +110,13 @@ public:
 	}
 
 private:
-	void put(byte *pixel, uint cell, int rowNumber) const {
+	void put(byte *pixel, const byte *row, uint cell, int rowNumber) const {
 		// a run that leaves the surface draws nothing there
 		if (pixel < _start || pixel >= _end)
 			return;
 
-		const uintptr place = (uintptr)pixel;
+		// the rows of the buffer of the original are a multiple of four bytes long: the column of the pattern goes by the place in the row
+		const uintptr place = ((uintptr)_start & 3) + _column + (uintptr)(pixel - row);
 		uint variant = 0;
 		if (_dither && _depth == 16)
 			variant = kPattern4x4[rowNumber & 3][place & 3];
@@ -128,13 +129,14 @@ private:
 	const uint32 *_lookup;
 	uint _depth;
 	bool _dither;
+	uintptr _column;
 	byte *_start;
 	byte *_end;
 };
 
 } // End of anonymous namespace
 
-bool decodeRleIndexed(const byte *data, uint32 size, uint depth, bool dither, Graphics::Surface &destination, const IndexedDevice &device) {
+bool decodeRleIndexed(const byte *data, uint32 size, uint depth, bool dither, Graphics::Surface &destination, const IndexedDevice &device, int column) {
 	// the chunks with the top bit of their size set are not images: they are skipped
 	uint32 offset = 0;
 	for (;;) {
@@ -169,7 +171,7 @@ bool decodeRleIndexed(const byte *data, uint32 size, uint depth, bool dither, Gr
 		return false;
 
 	Source source(data, size, offset + 6 + headerLength);
-	const RowWriter writer(destination, device.ditherLookup(), depth, dither);
+	const RowWriter writer(destination, device.ditherLookup(), depth, dither, column);
 	byte *row = (byte *)destination.getPixels() + (size_t)startRow * destination.pitch;
 	for (int number = 0; number < rowCount; number++) {
 		if (source.peek() == 0)

@@ -694,7 +694,8 @@ public:
 			const Common::Array<OSType> &formats = video->wants().pixelFormats;
 			TS_ASSERT_EQUALS(formats.size(), 4u);
 			if (formats.size() == 4) {
-				TS_ASSERT_EQUALS(formats[0], (OSType)kPixel16LE555);
+				TS_ASSERT_EQUALS(formats[0], (OSType)kPixel32BGRA);
+				TS_ASSERT_EQUALS(formats[1], (OSType)kPixel16LE555);
 				TS_ASSERT_EQUALS(formats[3], (OSType)kPixel8Indexed);
 			}
 

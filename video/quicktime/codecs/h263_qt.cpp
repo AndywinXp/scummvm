@@ -69,6 +69,9 @@ public:
 		_drawn = bitmapType != 0;
 		if (_version < kVersion4_12 && bitmapType != 0)
 			_output.setStyle(bitmapType == kBitmapRgb888 || bitmapType == kBitmapRgba32 ? kH263Direct : kH263ComponentVideo);
+
+		// a display of one bit shows the levels of grey that the luma makes
+		_output.setGrey(bitmapType == kBitmapMono);
 	}
 
 private:

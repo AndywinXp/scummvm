@@ -239,6 +239,7 @@ struct IcmFrame {
 	Common::Rect sourceRect;                         // The part of the image that is wanted.
 	Common::Rect destinationRect;                    // Where it goes, for the matrices that only scale and move.
 	Common::Point destinationOrigin;                 // The place in the surface of the first pixel of the destination.
+	int32 destinationColumn;                         // The column of the surface that the first pixel of a buffer takes when it is drawn, for the codecs whose pattern follows the memory.
 	Common::Rect visibleRect;                        // What destinationRect shows of the destination, for a codec that clips by itself; empty for all.
 	QuickTime::Matrix matrix;
 	GraphicsMode mode;
@@ -255,7 +256,7 @@ struct IcmFrame {
 	bool toImageBuffer;                              // The destination is the codec's buffer at the scale of the image; the matrix is for the blit after it.
 	bool offscreen;                                  // The destination is the picture of a track that gives it to others, not a window.
 
-	IcmFrame() : description(nullptr), data(nullptr), size(0), frameNumber(0), sequenceId(0), conditions(0), callerFlags(0), accuracy(0), mask(nullptr),
+	IcmFrame() : description(nullptr), data(nullptr), size(0), frameNumber(0), sequenceId(0), conditions(0), callerFlags(0), accuracy(0), destinationColumn(0), mask(nullptr),
 		destination(nullptr), destinationFormat(kPixel32ARGB), displayFormat(kPixel32ARGB), palette(nullptr), paletteSize(0), startLine(0), stopLine(0), progress(nullptr),
 		effect(nullptr), toImageBuffer(false), offscreen(false) {
 		memset(&matrix, 0, sizeof(matrix));

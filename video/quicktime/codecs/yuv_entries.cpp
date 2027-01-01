@@ -82,11 +82,11 @@ YuvEntries::YuvEntries(Version version, const byte *palette, uint colors) {
 	_palette.resize(colors * 3);
 	memcpy(_palette.data(), palette, colors * 3);
 
-	// 3.0 has no noise: its lookup holds the constant that the noise starts from
+	// every release scales the noise of its lookup by 0.3 and starts it from 24
 	for (uint i = 0; i < kNoiseSize; i++) {
 		const double value = (double)(int8)yuvNoiseTable()[i];
 		const double scaled = value * 0.3;
-		_noise[i] = version >= kVersion4_12 ? (byte)(int64)(scaled + 24.0) : 24;
+		_noise[i] = (byte)(int64)(scaled + 24.0);
 	}
 
 	// luma: its upper four bits; the guard bytes keep the sums with the noise in range

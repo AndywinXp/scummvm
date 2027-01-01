@@ -71,7 +71,7 @@ public:
 		}
 	}
 
-	void adjustDisplay(Graphics::Surface &display, int top, int bottom) override;
+	void adjustDisplay(Graphics::Surface &display, const Graphics::Surface &frame, const SourceInfo &info, FrameConverter &converter, int top, int bottom) override;
 
 private:
 	struct Sample {
@@ -204,7 +204,7 @@ void RpzaQt::fill(int64 out, uint16 colour, uint32 run) {
 	}
 }
 
-void RpzaQt::adjustDisplay(Graphics::Surface &display, int top, int bottom) {
+void RpzaQt::adjustDisplay(Graphics::Surface &display, const Graphics::Surface &frame, const SourceInfo &info, FrameConverter &converter, int top, int bottom) {
 	if (_blended.empty())
 		return;
 

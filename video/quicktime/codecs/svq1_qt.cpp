@@ -41,6 +41,14 @@ namespace {
 // The largest watermark that is taken: a picture of 4096 by 4096 pixels and its header.
 const unsigned long kMaxWatermarkPayload = 4096 * 4096 + 24;
 
+// From this accuracy on 3.0 makes the words of 15 or 16 bits from the picture with the offsets of its
+// high quality converter.
+const uint32 kBestAccuracy = 0x300;
+
+// The offsets that the high quality converter adds to the sum of two samples of luma, for the four
+// pixels of a block, on the even rows and on the odd ones.
+const int kBlockOffsets[2][4] = {{-1, 3, -2, 5}, {2, -5, 1, -3}};
+
 /**
  * Sorenson Video 1 as a codec of the built-in set.
  *
@@ -56,7 +64,7 @@ class Svq1Qt : public QtCodec {
 public:
 	Svq1Qt(uint16 width, uint16 height, Version version) : _decoder(width, height), _version(version), _imageWidth(width),
 			_imageHeight(height), _planarOutput(version >= kVersion4_12), _lumaNoise(version >= kVersion4_12),
-			_quietsDoubles(version >= kVersion5_02), _wordLayout(0), _output(kOutput32),
+			_quietsDoubles(version >= kVersion5_02), _lowDepthDisplay(false), _grey(false), _wordLayout(0), _accuracy(0x200), _output(kOutput32),
 			_component(1.0) {
 		makeSurface();
 	}
@@ -72,6 +80,8 @@ public:
 	void setDescriptionExtensions(const byte *extensions, uint32 size) override;
 	Graphics::PixelFormat getPixelFormat() const override { return _surface.format; }
 	void setOutput(OutputType type, uint8 bitmapType) override;
+	void setAccuracy(uint32 accuracy) override { _accuracy = accuracy; }
+	void setLowDepthDisplay(bool lowDepth) override { _lowDepthDisplay = lowDepth; }
 
 private:
 	enum Output {
@@ -83,7 +93,11 @@ private:
 	static Graphics::PixelFormat formatOf(Output output);
 	void makeSurface();
 	void convertPacked(const Svq1Picture &picture);
+	void convertHighQualityWords(const Svq1Picture &picture);
+	uint16 wordOf(int luma, int blue, int red) const;
 	void quietWordPairs();
+	void quietWordBlocks();
+	void quietGreyBlocks();
 
 	Svq1Decoder _decoder;
 	Version _version;
@@ -92,7 +106,10 @@ private:
 	bool _planarOutput;
 	bool _lumaNoise;
 	bool _quietsDoubles;
+	bool _lowDepthDisplay;
+	bool _grey;
 	uint8 _wordLayout;
+	uint32 _accuracy;
 	Output _output;
 	YuvToRgb _component;
 	Yuv9ToRgb _planar;
@@ -103,6 +120,7 @@ private:
 	Common::ScopedPtr<Yuv9Entries> _planarEntries;
 	Common::Array<byte> _sample;
 	Common::Array<byte> _rows;
+	Common::Array<byte> _noChroma;
 };
 
 Graphics::PixelFormat Svq1Qt::formatOf(Output output) {
@@ -128,9 +146,12 @@ void Svq1Qt::makeSurface() {
 void Svq1Qt::setOutput(OutputType type, uint8 bitmapType) {
 	_wordLayout = bitmapType;
 
+	// the display of one bit shows the levels of grey that the luma makes
+	_grey = bitmapType == kBitmapMono;
+
 	// only the display of 15 and 16 bits takes words from the planes
 	Output output = kOutput32;
-	if (_planarOutput && _lumaNoise) {
+	if ((_planarOutput && _lumaNoise) || (!_planarOutput && _accuracy >= kBestAccuracy)) {
 		if (bitmapType == kBitmapRgb555)
 			output = kOutput555;
 		else if (bitmapType == kBitmapRgb565)
@@ -178,6 +199,66 @@ void Svq1Qt::quietWordPairs() {
 	}
 }
 
+// The converter of the displays of 1, 2 and 4 bits writes the 15 bit words four at a time as two floating
+// point numbers, which 5.0.2 moves through the same registers as the pairs of 32 bit pixels. The second
+// number of a block holds the third and the fourth word, and when its exponent bits are all ones, which
+// the fourth word with the red and green at their highest and 1 in the top bit of the blue makes, and its
+// fraction is not empty, the move sets the first bit of the fraction, the fourth bit of the blue of the
+// fourth word. The rows lie one after the other, as many words wide as the picture, in the memory of the
+// converter; a row is cut into the words up to a multiple of 8 bytes, the blocks, and the rest, which is
+// written one by one; a row of 6 words or less is all head.
+void Svq1Qt::quietWordBlocks() {
+	const int width = MIN<int>(_imageWidth, _surface.w);
+	if (!_quietsDoubles || !_lowDepthDisplay || width <= 6)
+		return;
+
+	for (int y = 0; y < MIN<int>(_imageHeight, _surface.h); y++) {
+		uint16 *row = (uint16 *)_surface.getBasePtr(0, y);
+		const int head = (int)((0u - (uint32)(y * _imageWidth)) & 3);
+		const int blocks = (width - head) / 4;
+		for (int i = 0; i < blocks; i++) {
+			uint16 *word = row + head + 4 * i;
+			const uint32 low = (uint32)word[0] | ((uint32)word[1] << 16);
+			const uint32 high = (uint32)word[2] | ((uint32)word[3] << 16);
+			if ((high & 0x7FF80000u) == 0x7FF00000u && ((high & 0x000FFFFFu) | low) != 0)
+				word[3] |= 0x08;
+		}
+	}
+}
+
+// The display of one bit gets the levels of grey of the luma as the indices of a table of greys that
+// starts with white, which the converter writes eight at a time as one floating point number. The move of
+// 5.0.2 sets the first bit of the fraction of a number that is not a number: the seventh index of a block,
+// when it is from 0xF0 to 0xF7 and the eighth is 0x7F or 0xFF, gets 8 added, which makes the grey 8
+// darker. The rows lie one after the other in the memory of the converter, and a row of 14 bytes or less
+// is all head.
+void Svq1Qt::quietGreyBlocks() {
+	const int width = MIN<int>(_imageWidth, _surface.w);
+	if (!_quietsDoubles || width <= 14)
+		return;
+
+	for (int y = 0; y < MIN<int>(_imageHeight, _surface.h); y++) {
+		const int head = (int)((0u - (uint32)(y * _imageWidth)) & 7);
+		const int blocks = (width - head) / 8;
+		for (int i = 0; i < blocks; i++) {
+			const int x = head + 8 * i;
+			uint8 grey[8];
+			for (int k = 0; k < 8; k++) {
+				uint8 red, green, blue;
+				_surface.format.colorToRGB(_surface.getPixel(x + k, y), red, green, blue);
+				grey[k] = 255 - green;
+			}
+
+			const uint32 low = (uint32)grey[0] | ((uint32)grey[1] << 8) | ((uint32)grey[2] << 16) | ((uint32)grey[3] << 24);
+			const uint32 high = (uint32)grey[4] | ((uint32)grey[5] << 8) | ((uint32)grey[6] << 16) | ((uint32)grey[7] << 24);
+			if ((high & 0x7FF80000u) == 0x7FF00000u && ((high & 0x000FFFFFu) | low) != 0) {
+				const uint8 quiet = 255 - (grey[6] | 0x08);
+				_surface.setPixel(x + 6, y, _surface.format.RGBToColor(quiet, quiet, quiet));
+			}
+		}
+	}
+}
+
 void Svq1Qt::convertPacked(const Svq1Picture &picture) {
 	// The chroma samples of the picture are the numbers 0 to 255 with 128 for no colour; the
 	// converter takes them signed.
@@ -191,6 +272,55 @@ void Svq1Qt::convertPacked(const Svq1Picture &picture) {
 			_component.convert(luma[x], (int)blue[x >> 2] - 128, (int)red[x >> 2] - 128, r, g, b);
 			out[x] = _surface.format.RGBToColor(r, g, b);
 		}
+	}
+}
+
+uint16 Svq1Qt::wordOf(int luma, int blue, int red) const {
+	byte r, g, b;
+	_component.convert(luma, blue, red, r, g, b);
+	return (uint16)_surface.format.RGBToColor(r, g, b);
+}
+
+// 3.0 converts a picture of high accuracy to words with the converter that adds offsets to the luma:
+// the pixels of a block of four take the sum of their two samples of luma, which are the same sample
+// when the picture is not scaled, and an offset that depends on the place in the block and on the
+// row; the second pixel of a pair has the chroma of the first. The row is cut into pieces by the
+// address of its first pixel: the pixels up to a multiple of 8 bytes, blocks of four pixels, and the
+// rest; a row of 10 pixels or less is all head, and the head and the rest have no offsets.
+void Svq1Qt::convertHighQualityWords(const Svq1Picture &picture) {
+	const int width = MIN<int>(_imageWidth, picture.width);
+	const int height = MIN<int>(_imageHeight, picture.height);
+	int head = width;
+	int blocks = 0;
+	int tail = 0;
+	if (width > 10) {
+		head = (int)((0u - (uint32)((uintptr)_surface.getBasePtr(0, 0) / 2)) & 3);
+		blocks = (width - head) >> 2;
+		tail = (width - head) & 3;
+	}
+
+	for (int y = 0; y < height; y++) {
+		const byte *luma = picture.y + y * picture.lumaPitch;
+		const byte *blue = picture.u + (y >> 2) * picture.chromaPitch;
+		const byte *red = picture.v + (y >> 2) * picture.chromaPitch;
+		const int *offsets = kBlockOffsets[y & 1];
+		uint16 *out = (uint16 *)_surface.getBasePtr(0, y);
+		int x = 0;
+
+		for (int i = 0; i < head; i++, x++)
+			out[x] = wordOf(luma[x], (int)blue[x >> 2] - 128, (int)red[x >> 2] - 128);
+
+		for (int i = 0; i < blocks; i++) {
+			for (int pair = 0; pair < 2; pair++, x += 2) {
+				const int cb = (int)blue[x >> 2] - 128;
+				const int cr = (int)red[x >> 2] - 128;
+				out[x] = wordOf((2 * luma[x] + offsets[2 * pair]) >> 1, cb, cr);
+				out[x + 1] = wordOf((2 * luma[x + 1] + offsets[2 * pair + 1]) >> 1, cb, cr);
+			}
+		}
+
+		for (int i = 0; i < tail; i++, x++)
+			out[x] = wordOf(luma[x], (int)blue[x >> 2] - 128, (int)red[x >> 2] - 128);
 	}
 }
 
@@ -286,8 +416,30 @@ const Graphics::Surface *Svq1Qt::decodeFrame(Common::SeekableReadStream &stream)
 		return nullptr;
 
 	const Svq1Picture picture = _decoder.picture();
-	if (_output != kOutput32)
+	if (_grey && !_planarOutput) {
+		// the luma is the level of grey
+		for (int y = 0; y < picture.height; y++) {
+			const byte *luma = picture.y + y * picture.lumaPitch;
+			uint32 *out = (uint32 *)_surface.getBasePtr(0, y);
+			for (int x = 0; x < picture.width; x++)
+				out[x] = _surface.format.RGBToColor(luma[x], luma[x], luma[x]);
+		}
+	} else if (_grey) {
+		// the planes of chroma that stand for no colour make the red, green and blue of a grey
+		const int chromaSize = picture.chromaPitch * ((picture.height + 3) / 4);
+		if ((int)_noChroma.size() < chromaSize) {
+			_noChroma.resize((uint)chromaSize);
+			memset(_noChroma.data(), 128, _noChroma.size());
+		}
+
+		_planar.convert(picture.y, picture.lumaPitch, _noChroma.data(), _noChroma.data(), picture.chromaPitch, picture.width, picture.height, _surface);
+		quietGreyBlocks();
+	} else if (_output != kOutput32 && _planarOutput) {
 		_planar.convertDithered(picture.y, picture.lumaPitch, picture.u, picture.v, picture.chromaPitch, _imageWidth, _imageHeight, _surface);
+		if (_output == kOutput555)
+			quietWordBlocks();
+	} else if (_output != kOutput32)
+		convertHighQualityWords(picture);
 	else if (_planarOutput) {
 		_planar.convert(picture.y, picture.lumaPitch, picture.u, picture.v, picture.chromaPitch, picture.width, picture.height, _surface);
 		quietWordPairs();

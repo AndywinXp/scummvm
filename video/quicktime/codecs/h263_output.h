@@ -74,6 +74,11 @@ public:
 	void setStyle(H263OutputStyle style) { _style = style; }
 	H263OutputStyle style() const { return _style; }
 
+	/**
+	 * Makes the pictures of component video the levels of grey of the luma, for a display of one bit.
+	 */
+	void setGrey(bool grey) { _grey = grey; }
+
 	/** The pixels: 32 bits with red, green and blue in the three low bytes. */
 	const Graphics::Surface &surface() const { return _surface; }
 
@@ -84,6 +89,7 @@ private:
 	void convertBlocks(const H263Decoder &decoder, bool all);
 
 	H263OutputStyle _style;
+	bool _grey;
 	int _width;
 	int _height;
 	YuvToRgb _componentVideo;

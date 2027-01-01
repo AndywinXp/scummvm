@@ -139,7 +139,7 @@ Graphics::PixelFormat H263Output::pixelFormat() {
 	return Graphics::PixelFormat(4, 8, 8, 8, 0, 16, 8, 0, 0);
 }
 
-H263Output::H263Output(H263OutputStyle style, int width, int height) : _style(style), _width(width), _height(height), _componentVideo(1.0) {
+H263Output::H263Output(H263OutputStyle style, int width, int height) : _style(style), _grey(false), _width(width), _height(height), _componentVideo(1.0) {
 	// the contributions of a chroma sample to the components of a pixel, rounded away from zero
 	for (int i = 0; i < 256; i++) {
 		const double chroma = (double)i - 128.0;
@@ -169,6 +169,11 @@ void H263Output::convertComponentVideo(const H263Decoder &decoder) {
 		const byte *red = picture.plane[2].at(0, y >> 1);
 		uint32 *out = (uint32 *)_surface.getBasePtr(0, y);
 		for (int x = 0; x < _width; x++) {
+			if (_grey) {
+				out[x] = (uint32)luma[x] * 0x010101u;
+				continue;
+			}
+
 			byte r, g, b;
 			_componentVideo.convert(luma[x], (int)blue[x >> 1] - 128, (int)red[x >> 1] - 128, r, g, b);
 			out[x] = ((uint32)r << 16) | ((uint32)g << 8) | b;

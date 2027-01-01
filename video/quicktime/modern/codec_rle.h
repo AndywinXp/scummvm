@@ -47,10 +47,13 @@ class IndexedDevice;
  * @param destination  The surface of the device, one index to a byte; the
  *                     first pixel is the corner of the image.
  * @param device       The colour table of the device and its lookup.
+ * @param column       The column of the picture where the first pixel of the
+ *                     destination lies, for a destination that is a buffer
+ *                     drawn there later.
  * @return false for a sample that is not a frame of the format; the
  *         destination is left as it was
  */
-bool decodeRleIndexed(const byte *data, uint32 size, uint depth, bool dither, Graphics::Surface &destination, const IndexedDevice &device);
+bool decodeRleIndexed(const byte *data, uint32 size, uint depth, bool dither, Graphics::Surface &destination, const IndexedDevice &device, int column);
 
 } // End of namespace QuickTimeModern
 

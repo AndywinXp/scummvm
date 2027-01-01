@@ -52,7 +52,7 @@ const byte *yuvNoiseTable();
 class YuvEntries {
 public:
 	/**
-	 * @param version  The release; the noise of 3.0 is a constant.
+	 * @param version  The release.
 	 * @param palette  Red, green and blue bytes of the entries of the display.
 	 * @param colors   The number of entries.
 	 */

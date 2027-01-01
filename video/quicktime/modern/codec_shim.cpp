@@ -343,7 +343,9 @@ bool rleWritesEntries(const IcmFrame &frame, uint16 depth, uint displayColors) {
 	if (frame.destinationFormat != kPixel8Indexed || !displayColors || (depth != 16 && depth != 24))
 		return false;
 
-	if (frame.mask || matrixType(frame.matrix) > kMatrixTranslate || !frame.mode.isCopy())
+	// a turned or skewed picture is decoded to a buffer of the display that the ICM turns; a scaled one is left to the converters
+	const MatrixType type = matrixType(frame.matrix);
+	if (frame.mask || type == kMatrixScale || type == kMatrixScaleTranslate || type == kMatrixPerspective || !frame.mode.isCopy())
 		return false;
 
 	return !((frame.mode.mode & kModeDitherCopy) && frame.accuracy > kAccuracyNormal);
@@ -379,6 +381,7 @@ void fillRequest(const IcmFrame &frame, DescriptionPalette &palette, const Commo
 	request.destRect = request.sourceRect;
 	request.outputType = kOutputRaw;
 	request.sequenceId = (int32)frame.sequenceId;
+	request.accuracy = frame.accuracy;
 	if (descriptionPalette(description, palette)) {
 		request.palette = palette.rgb;
 		request.paletteSize = (uint16)palette.colors;
@@ -525,10 +528,11 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	const Graphics::PixelFormat raw = rawFormatOf(capabilities.wantedPixelSize);
 	if (raw.bytesPerPixel == 1 && rule != kRuleJpeg) {
 		// the layout is the one of the data; grey data has the tag of its grey depth, which the run
-		// length codec of 3.0 does not ask for
+		// length codec of 3.0 does not ask for, nor any release when the display has 256 colours
 		const bool grey = rule == kRuleBmp ? capabilities.wantedPixelSize > 32 : descriptionIsGrey(request.depth);
 		const uint bits = rule == kRuleBmp ? capabilities.wantedPixelSize & 31 : descriptionDataDepth(request.depth);
-		const bool plain = _profile.fourcc == MKTAG('r', 'l', 'e', ' ') && _version < kVersion4_12 && bits < 8;
+		const bool plain = _profile.fourcc == MKTAG('r', 'l', 'e', ' ') && bits < 8 &&
+			(_version < kVersion4_12 || frame.destinationFormat == kPixel8Indexed);
 		wants.pixelFormats.push_back(grey && !plain ? (OSType)(0x20 + bits) : (OSType)(bits ? bits : 8));
 		return kNoErr;
 	}
@@ -537,6 +541,12 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	// pixels of the display
 	if (rule == kRuleBmp) {
 		wants.pixelFormats.push_back(capabilities.wantedPixelSize == 32 ? tag32() : pixelFormatTagOf(raw, 0));
+		return kNoErr;
+	}
+
+	// Animation of 24 bits writes the 15 bit words of a display of 16 bits itself, cutting the colours, which the ICM leaves as they are
+	if (rule == kRuleRle && descriptionDataDepth(request.depth) == 24 && frame.destinationFormat == kPixel16LE555 && frame.mode.isCopy()) {
+		wants.pixelFormats.push_back(pixelFormatTagOf(rawFormatOf(16), 0));
 		return kNoErr;
 	}
 
@@ -633,7 +643,8 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	const bool scalesPlanes = rule == kRuleSvq1 && _version >= kVersion4_12 && reduced && !cutByRegion &&
 		matrixType(frame.matrix) <= kMatrixScaleTranslate && frame.matrix.m[0][0] > 0 && frame.matrix.m[1][1] > 0 &&
 		(frame.destinationFormat == tag32() || frame.destinationFormat == kPixel32ARGB || frame.destinationFormat == kPixel32ABGR ||
-			frame.destinationFormat == kPixel32RGBA || frame.destinationFormat == kPixel16LE555 || frame.destinationFormat == kPixel16LE565);
+			frame.destinationFormat == kPixel32RGBA || frame.destinationFormat == kPixel24BGR || frame.destinationFormat == kPixel16LE555 ||
+			frame.destinationFormat == kPixel16LE565);
 	if (scalesPlanes) {
 		shim->scaledYuv = true;
 		wants.flags &= ~(uint32)kIcmRequiresOffscreen;
@@ -644,11 +655,20 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 
 	if ((rule == kRuleYuv2 || (rule == kRuleSvq1 && _version < kVersion4_12)) && frame.accuracy < kAccuracyBest && frame.destinationFormat != kPixel8Indexed &&
 			matrixType(frame.matrix) <= kMatrixScaleTranslate &&
-			frame.matrix.m[0][0] > 0 && frame.matrix.m[1][1] > 0 && (frame.destinationFormat == tag32() || frame.destinationFormat == kPixel32ARGB)) {
+			frame.matrix.m[0][0] > 0 && frame.matrix.m[1][1] > 0 &&
+			(frame.destinationFormat == tag32() || frame.destinationFormat == kPixel32ARGB ||
+				(rule == kRuleYuv2 && (frame.destinationFormat == kPixel24BGR || frame.destinationFormat == kPixel16LE555 || frame.destinationFormat == kPixel16LE565)))) {
 		shim->scaledYuv = true;
 		wants.flags &= ~(uint32)kIcmRequiresOffscreen;
 		wants.flags |= kIcmCanScale | kIcmCanSrcExtract | kIcmCanClipRectangular;
 		wants.pixelFormats.push_back(frame.destinationFormat);
+		return kNoErr;
+	}
+
+	// A display of one bit gets the levels of grey of the luma alone, which the dither of the display turns to black and white
+	if ((rule == kRuleSvq1 || rule == kRuleYuv2 || (rule == kRuleH263 && _version < kVersion4_12)) && frame.destinationFormat == 1 &&
+			matrixType(frame.matrix) <= kMatrixTranslate) {
+		wants.pixelFormats.push_back(tag32());
 		return kNoErr;
 	}
 
@@ -690,6 +710,14 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 		return kNoErr;
 	}
 
+	// a display of 1, 2 or 4 bits is none of the formats that the decoder writes for itself: it offers the 32 bit pixels first, then the
+	// 15 bit words, and the picture is made in the first
+	if (rule == kRuleRpza && frame.destinationFormat <= 4) {
+		wants.pixelFormats.push_back(tag32());
+		wants.pixelFormats.push_back(pixelFormatTagOf(raw, 0));
+		return kNoErr;
+	}
+
 	// a device of 256 colours, at the size of the picture, is also written by the decoder itself,
 	// which dithers for it; the formats of full colour come first, for the frames that go through a
 	// picture of the codec
@@ -718,6 +746,10 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	// A decoder of 15 bit words writes the 5-6-5 words of the display itself, which leaves what it does not decode as it was
 	if (raw == kFormat555 && frame.destinationFormat == kPixel16LE565)
 		wants.pixelFormats.push_back(kPixel16LE565);
+
+	// The list of the decoder starts with the 32 bit pixels for a display of 256 colours, as it does for one of 4 bits or less, and goes on with the 15 bit words
+	if (rule == kRuleRpza && frame.destinationFormat == kPixel8Indexed)
+		wants.pixelFormats.push_back(tag32());
 
 	wants.pixelFormats.push_back(pixelFormatTagOf(raw, 0));
 	if (wants.pixelFormats[0] != tag32())
@@ -776,11 +808,31 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 		request.bitmapType = !drawn ? 0 : (decoderConverts ? converted : (uint8)kBitmapArgb32);
 	}
 
+	request.lowDepthDisplay = shim->display == 1 || shim->display == 2 || shim->display == 4;
+
 	// Sorenson Video 1 adds noise to the luma of a picture that it writes to a display of 15 or 16
-	// bits, which it is told with the bitmap type it knows; the picture that a display of fewer
-	// colours is made from has none
-	if (rule == kRuleSvq1 && (shim->display == kPixel16LE555 || shim->display == kPixel16LE565 || (shim->offscreen && shim->display == kPixel24RGB)))
+	// bits, which it is told with the bitmap type it knows; so is the picture that a display of 1, 2
+	// or 4 bits is made from, which the converter writes as 15 bit words
+	if (rule == kRuleSvq1 && (shim->display == kPixel16LE555 || shim->display == kPixel16LE565 || (shim->offscreen && shim->display == kPixel24RGB) ||
+			shim->display == 1 || shim->display == 2 || shim->display == 4))
 		request.bitmapType = shim->display == kPixel16LE565 ? kBitmapRgb565 : kBitmapRgb555;
+	else if (rule == kRuleSvq1 && _version >= kVersion4_12 && frame.destination && frame.destination->format.bytesPerPixel == 2)
+		request.bitmapType = frame.destination->format == kFormat565 ? kBitmapRgb565 : kBitmapRgb555;
+
+	// 3.0 converts a picture of high accuracy to the words of a destination of 15 or 16 bits itself,
+	// which a display of 256 colours has as its middle step, and leaves the other destinations to
+	// the converters of 32 bits
+	if (rule == kRuleSvq1 && _version < kVersion4_12 && frame.accuracy >= kAccuracyBest) {
+		if (frame.destination && frame.destination->format.bytesPerPixel == 2)
+			request.bitmapType = frame.destination->format == kFormat565 ? kBitmapRgb565 : kBitmapRgb555;
+		else
+			request.bitmapType = 0;
+	}
+
+	// the picture of a display of one bit is the levels of grey of the luma, which the decoder is told with the bitmap type of black and white
+	if ((rule == kRuleSvq1 || rule == kRuleYuv2 || (rule == kRuleH263 && _version < kVersion4_12)) && shim->display == 1 &&
+			matrixType(frame.matrix) <= kMatrixTranslate)
+		request.bitmapType = kBitmapMono;
 
 	// 5.0.2 moves the pixels of the 32 bit formats that have the alpha in front of the others as
 	// floating point numbers, which changes some of them: the decoder is told the format
@@ -890,7 +942,7 @@ ComponentResult CodecShim::bandDecompress(ComponentInstance *instance, const Icm
 			return kNoErr;
 
 		const bool dither = (frame.mode.mode & kModeDitherCopy) != 0;
-		return decodeRleIndexed(frame.data, frame.size, request.depth, dither, *frame.destination, deviceOf(shim, frame)) ? kNoErr : kCodecBadDataErr;
+		return decodeRleIndexed(frame.data, frame.size, request.depth, dither, *frame.destination, deviceOf(shim, frame), frame.destinationColumn) ? kNoErr : kCodecBadDataErr;
 	}
 
 	if (rule == kRuleRpza && (OSType)frame.destinationFormat == tag32())

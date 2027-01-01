@@ -831,6 +831,10 @@ ComponentResult DecompressionSequence::decodeIntermediate(const byte *data, uint
 	frame.destinationRect = Common::Rect(_layer->surface().w, _layer->surface().h);
 	frame.destinationOrigin = Common::Point(0, 0);
 
+	// The codec of the original writes where the picture lands, and what it patterns by the address of the pixel goes by the column there
+	if (!buffersAtTarget() && matrixType(_matrix) <= kMatrixTranslate)
+		frame.destinationColumn = dispatchRect().left;
+
 	// A codec that handles the matrix draws the picture where it lands, in a buffer of that size; the mask is for the blit that follows
 	if (!buffersAtTarget())
 		frame.toImageBuffer = true;
