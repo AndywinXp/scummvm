@@ -40,58 +40,6 @@ const QuickTime::ComponentResult kNotImplemented = -4;
 // Engine, targets, movie actions and system actions
 // ---------------------------------------------------------------------------------------------
 
-WiredEngine::WiredEngine(ModernMovie &movie, WiredHost *host) : _movie(movie), _host(host) {
-	registerWiredPackages(*this);
-}
-
-WiredEngine::~WiredEngine() {
-}
-
-QuickTime::ComponentResult WiredEngine::runActions(const WiredActionList &actions, const WiredTarget &target, const WiredEvent *event) {
-	return kNotImplemented;
-}
-
-QuickTime::ComponentResult WiredEngine::runAction(WiredContext &context, const WiredActionList &actions, WiredAtom action) {
-	return kNotImplemented;
-}
-
-QuickTime::ComponentResult WiredEngine::deliver(ModernTrack &track, int32 objectId, const WiredEvent &event) {
-	return kNotImplemented;
-}
-
-WiredContext::WiredContext(WiredEngine &engine, const WiredEvent *event, const WiredTarget &target) : _engine(engine), _event(event), _target(target) {
-}
-
-QuickTime::ComponentResult WiredContext::resolveMovie(const WiredActionList &actions, WiredAtom atom, ModernMovie *&movie) {
-	movie = nullptr;
-	return kNotImplemented;
-}
-
-ModernTrack *WiredContext::resolveTrack(const WiredActionList &actions, WiredAtom atom, WiredAtom *targetAtom) {
-	if (targetAtom)
-		*targetAtom = 0;
-
-	return nullptr;
-}
-
-int32 WiredContext::resolveObjectId(const WiredActionList &actions, WiredAtom atom, ModernTrack *track) {
-	return 0;
-}
-
-StandardController &WiredContext::controller() {
-	// Only the actions that need a controller get here, and the engine is not attached to a movie yet
-	return *_engine.movie().controller();
-}
-
-void WiredContext::boxMayHaveChanged(const Common::Rect &before) {
-}
-
-void createWiredMovieActions(WiredEngine &engine) {
-}
-
-void createWiredSystemActions(WiredEngine &engine) {
-}
-
 
 // ---------------------------------------------------------------------------------------------
 // Parameters, expressions and the operands of the general, date and movie groups
