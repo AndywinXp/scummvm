@@ -30,6 +30,8 @@
 #include "video/quicktime/modern/indexed.h"
 #include "video/quicktime/modern/sprite_coverage.h"
 #include "video/quicktime/modern/sprite_format.h"
+#include "video/quicktime/modern/wired_numbers.h"
+#include "video/quicktime/modern/wired_operands.h"
 
 namespace QuickTimeModern {
 
@@ -444,6 +446,8 @@ ComponentResult SpriteMediaHandler::createSprites() {
 		record.shownImage = 0;
 		record.flags = 0;
 		record.visible = false;
+		record.visibleByte = 0;
+		record.actionHandlerId = 0;
 		record.layer = 0;
 		record.mode.mode = kDefaultMode;
 		record.overrideImage = 0;
@@ -460,12 +464,15 @@ ComponentResult SpriteMediaHandler::createSprites() {
 		QuickTime::AtomContainer::Atom atom = _key.findChild(owner, kAtomVisible, 1);
 		if (input) {
 			record.visible = (input->value & 0xFF) != 0;
+			record.visibleByte = (byte)input->value;
 			record.overrideVisible = input->value;
 			record.flags |= overrideBit(kPropVisible);
 		} else if (atom) {
 			int16 value = 0;
-			if (readInt16(_key, atom, value))
+			if (readInt16(_key, atom, value)) {
 				record.visible = (value & 0xFF) != 0;
+				record.visibleByte = (byte)value;
+			}
 		}
 
 		input = inputValueFor(kSpriteInputLayer, id);
@@ -612,6 +619,38 @@ ComponentResult SpriteMediaHandler::spriteGraphicsMode(int32 spriteId, GraphicsM
 	return kNoErr;
 }
 
+ComponentResult SpriteMediaHandler::spriteVisibleByte(int32 spriteId, byte &visible) const {
+	const SpriteRecord *record = findRecord(spriteId);
+	if (!record)
+		return kInvalidSpriteId;
+
+	visible = record->visibleByte;
+	return kNoErr;
+}
+
+ComponentResult SpriteMediaHandler::spriteImageSize(int32 spriteId, int16 &width, int16 &height) const {
+	const SpriteRecord *record = findRecord(spriteId);
+	if (!record)
+		return kInvalidSpriteId;
+
+	if (!record->shownImage || !_images[record->shownImage])
+		return kParamErr;
+
+	const SampleDescription &description = _images[record->shownImage]->description;
+	width = (int16)description.video.width;
+	height = (int16)description.video.height;
+	return kNoErr;
+}
+
+ComponentResult SpriteMediaHandler::spriteActionHandler(int32 spriteId, int32 &handlerId) const {
+	const SpriteRecord *record = findRecord(spriteId);
+	if (!record)
+		return kInvalidSpriteId;
+
+	handlerId = record->actionHandlerId;
+	return kNoErr;
+}
+
 ComponentResult SpriteMediaHandler::setSpriteMatrix(int32 spriteId, const Matrix &matrix) {
 	SpriteRecord *record = findRecord(spriteId);
 	if (!record || !_world)
@@ -650,6 +689,132 @@ ComponentResult SpriteMediaHandler::setSpriteGraphicsMode(int32 spriteId, const 
 		return kInvalidSpriteId;
 
 	return setProperty(*record, kPropMode, true, nullptr, 0, &mode);
+}
+
+ComponentResult SpriteMediaHandler::setSpriteVisibleValue(int32 spriteId, int16 value) {
+	SpriteRecord *record = findRecord(spriteId);
+	if (!record || !_world)
+		return kInvalidSpriteId;
+
+	return setProperty(*record, kPropVisible, true, nullptr, value, nullptr);
+}
+
+ComponentResult SpriteMediaHandler::newSprite(const NewSprite &sprite) {
+	int32 spriteId = sprite.spriteId;
+
+	if (spriteId == 0) {
+		// The ID is the number after the sprites that the track has. The original asks again while
+		// that one is taken, and is told the same each time: it is asked a number of times that
+		// cannot be endless.
+		const uint limit = MIN<uint>(16 * ((uint)_records.size() + 1), 65536);
+		bool taken = true;
+		for (uint attempt = 0; attempt < limit && taken; attempt++) {
+			spriteId = (int32)_records.size() + 1;
+			taken = findRecord(spriteId) != nullptr;
+		}
+
+		if (taken)
+			return kDuplicateSpriteId;
+	} else if (findRecord(spriteId)) {
+		return kDuplicateSpriteId;
+	}
+
+	if (!_world)
+		return kParamErr;
+
+	SpriteRecord record;
+	record.id = spriteId;
+	record.imageIndex = sprite.imageIndex;
+	record.shownImage = isReady(sprite.imageIndex) ? sprite.imageIndex : 0;
+	record.flags = 0;
+	record.visible = (byte)sprite.visible != 0;
+	record.visibleByte = (byte)sprite.visible;
+	record.actionHandlerId = sprite.actionHandlerId;
+	record.layer = sprite.layer;
+	record.mode = sprite.mode;
+	record.matrix = sprite.matrix;
+	record.overrideImage = 0;
+	record.overrideVisible = 0;
+	record.overrideLayer = 0;
+	matrixIdentity(record.overrideMatrix);
+	record.overrideMode.mode = kDefaultMode;
+
+	const SpriteImagePtr image = record.shownImage ? _images[record.shownImage] : SpriteImagePtr();
+	record.sprite = _world->newSprite(image, drawMatrixOf(record, record.matrix), record.visible, record.layer, record.mode);
+	_records.push_back(record);
+	return kNoErr;
+}
+
+ComponentResult SpriteMediaHandler::disposeSprite(int32 spriteId) {
+	const int index = spriteIndexOf(spriteId);
+	if (index < 0)
+		return kInvalidSpriteIndex;
+
+	if (_records[index].sprite && _world)
+		_world->disposeSprite(_records[index].sprite);
+
+	_records.remove_at((uint)index);
+	return kNoErr;
+}
+
+ComponentResult SpriteMediaHandler::actionVariable(int32 variableId, float &value) const {
+	if (!variableId)
+		return kParamErr;
+
+	value = 0.0f;
+
+	// The store is made by the first variable that is set
+	if (_variables.empty())
+		return kNoErr;
+
+	const WiredValue *variable = lookupVariable(variableId);
+	if (!variable)
+		return kAtomErrCannotFind;
+
+	value = variable->isText ? wiredTextToNumber(variable->text) : variable->number;
+	return kNoErr;
+}
+
+ComponentResult SpriteMediaHandler::actionVariableText(int32 variableId, bool &isText, Common::String &text) const {
+	if (!variableId)
+		return kParamErr;
+
+	isText = false;
+	text.clear();
+
+	const WiredValue *variable = lookupVariable(variableId);
+	if (!variable)
+		return kAtomErrCannotFind;
+
+	isText = variable->isText;
+	text = isText ? variable->text : wiredFormatFloat(variable->number, host().version());
+	return kNoErr;
+}
+
+ComponentResult SpriteMediaHandler::setActionVariable(int32 variableId, float value) {
+	if (!variableId)
+		return kParamErr;
+
+	WiredValue variable;
+	variable.number = value;
+	_variables.setVal(variableId, variable);
+	return kNoErr;
+}
+
+ComponentResult SpriteMediaHandler::setActionVariableToText(int32 variableId, const Common::String &text) {
+	if (!variableId)
+		return kParamErr;
+
+	WiredValue variable;
+	variable.isText = true;
+	variable.text = text;
+	_variables.setVal(variableId, variable);
+	return kNoErr;
+}
+
+const WiredValue *SpriteMediaHandler::lookupVariable(int32 variableId) const {
+	Common::HashMap<int32, WiredValue>::const_iterator found = _variables.find(variableId);
+	return found == _variables.end() ? nullptr : &found->_value;
 }
 
 ComponentResult SpriteMediaHandler::imageRegistrationPoint(int16 imageIndex, Fixed &x, Fixed &y) const {
@@ -1000,6 +1165,29 @@ ComponentResult SpriteMediaHandler::hitTestSprites(int x, int y, uint32 flags, i
 	transformPoints(inverse, point, 1);
 
 	Sprite *hit = _world->hitTest(point[0], point[1], flags);
+	if (!hit)
+		return kNoErr;
+
+	for (uint i = 0; i < _records.size(); i++) {
+		if (_records[i].sprite == hit)
+			spriteId = _records[i].id;
+	}
+
+	return kNoErr;
+}
+
+ComponentResult SpriteMediaHandler::hitTestSpritesInTrack(int x, int y, uint32 flags, int32 &spriteId) {
+	spriteId = 0;
+	if (!_world)
+		return kNoErr;
+
+	// The picture of a track whose sprites follow its matrix starts at the top left of the area that the track covers
+	if (_properties.scaleSprites) {
+		x -= _origin.x;
+		y -= _origin.y;
+	}
+
+	Sprite *hit = _world->hitTest((Fixed)((uint32)x << 16), (Fixed)((uint32)y << 16), flags);
 	if (!hit)
 		return kNoErr;
 

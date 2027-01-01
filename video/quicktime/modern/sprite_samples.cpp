@@ -328,6 +328,7 @@ ComponentResult SpriteMediaHandler::applyProperty(SpriteRecord &record, Property
 				readInt16(*container, atom, value);
 
 			record.visible = (value & 0xFF) != 0;
+			record.visibleByte = (byte)value;
 			_world->setVisible(record.sprite, record.visible);
 			mask = deltaBit(property);
 		}
@@ -446,6 +447,7 @@ ComponentResult SpriteMediaHandler::setProperty(SpriteRecord &record, Property p
 
 	case kPropVisible:
 		record.visible = (value & 0xFF) != 0;
+		record.visibleByte = (byte)value;
 		_world->setVisible(record.sprite, record.visible);
 		if (keepOverride)
 			record.overrideVisible = value;

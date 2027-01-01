@@ -171,6 +171,19 @@ public:
 	QuickTime::ComponentResult spriteGraphicsMode(int32 spriteId, GraphicsMode &mode) const;
 
 	/**
+	 * The visibility as the byte that the sprite keeps: the low byte of what was set, which a
+	 * number other than 0 and 1 makes different from spriteVisible().
+	 */
+	QuickTime::ComponentResult spriteVisibleByte(int32 spriteId, byte &visible) const;
+
+	/**
+	 * The size of the image that a sprite shows.
+	 *
+	 * @return kNoErr, kInvalidSpriteId, or kParamErr for a sprite that shows no image
+	 */
+	QuickTime::ComponentResult spriteImageSize(int32 spriteId, int16 &width, int16 &height) const;
+
+	/**
 	 * Change a property of a sprite and keep it so until the next key sample, whatever
 	 * the samples in between say.
 	 *
@@ -182,6 +195,9 @@ public:
 	QuickTime::ComponentResult setSpriteLayer(int32 spriteId, int16 layer);
 	QuickTime::ComponentResult setSpriteGraphicsMode(int32 spriteId, const GraphicsMode &mode);
 
+	/** The same as setSpriteVisible() for a number: a sprite is shown when its low byte is not 0, and keeps that byte. */
+	QuickTime::ComponentResult setSpriteVisibleValue(int32 spriteId, int16 value);
+
 	/**
 	 * The registration point of an image.
 	 *
@@ -189,6 +205,61 @@ public:
 	 * @return kNoErr, or kParamErr for an image that the track does not have
 	 */
 	QuickTime::ComponentResult imageRegistrationPoint(int16 imageIndex, QuickTime::Fixed &x, QuickTime::Fixed &y) const;
+
+	/**
+	 * The ID of the sprite that a sprite hands its actions to (0 for itself).
+	 *
+	 * @return kNoErr or kInvalidSpriteId
+	 */
+	QuickTime::ComponentResult spriteActionHandler(int32 spriteId, int32 &handlerId) const;
+
+	/** What a sprite is made from by newSprite(). */
+	struct NewSprite {
+		int32 spriteId;                 // 0: the handler picks an ID
+		int16 imageIndex;
+		QuickTime::Matrix matrix;
+		int16 visible;
+		int16 layer;
+		GraphicsMode mode;
+		int32 actionHandlerId;          // the sprite that handles its actions, 0 for itself
+
+		NewSprite() : spriteId(0), imageIndex(0), visible(0), layer(0), actionHandlerId(0) {
+			QuickTime::matrixIdentity(matrix);
+		}
+	};
+
+	/**
+	 * Add a sprite to the track. It lasts until the next key sample, which makes the sprites of
+	 * its sample again. Since QuickTime 4.1.2.
+	 *
+	 * @return kNoErr, kDuplicateSpriteId for an ID that a sprite has or that the handler does not find
+	 *         free, or kParamErr before the first key sample
+	 */
+	QuickTime::ComponentResult newSprite(const NewSprite &sprite);
+
+	/**
+	 * Take a sprite out of the track.
+	 *
+	 * @return kNoErr or kInvalidSpriteIndex for an ID that no sprite has
+	 */
+	QuickTime::ComponentResult disposeSprite(int32 spriteId);
+
+	// The variables of the sprite track: a number or a text for each number of a variable, which the
+	// actions set and the operands read.
+
+	/**
+	 * The number of a variable, 0 when it is a text that is not a number. A variable that was never set
+	 * is an error once any was set, and not before.
+	 *
+	 * @return kNoErr, kParamErr for the variable 0, or kAtomErrCannotFind
+	 */
+	QuickTime::ComponentResult actionVariable(int32 variableId, float &value) const;
+
+	/** Whether a variable holds a text, and the text; a number is written as the actions write one. Errors as actionVariable(). */
+	QuickTime::ComponentResult actionVariableText(int32 variableId, bool &isText, Common::String &text) const;
+
+	QuickTime::ComponentResult setActionVariable(int32 variableId, float value);
+	QuickTime::ComponentResult setActionVariableToText(int32 variableId, const Common::String &text);
 
 	/**
 	 * The sprite at a point, the one in front when there are several.
@@ -200,6 +271,15 @@ public:
 	 * @return kNoErr, or kParamErr when no flag says what to test
 	 */
 	QuickTime::ComponentResult hitTestSprites(int x, int y, uint32 flags, int32 &spriteId);
+
+	/**
+	 * The sprite at a point that is in the coordinates of the track and not those of the movie: the
+	 * display matrix is not undone.
+	 *
+	 * @param flags     SpriteHitFlag bits
+	 * @param spriteId  Receives the id of the sprite, 0 for none.
+	 */
+	QuickTime::ComponentResult hitTestSpritesInTrack(int x, int y, uint32 flags, int32 &spriteId);
 
 	/**
 	 * Whether a point is on a sprite.
@@ -271,6 +351,8 @@ private:
 		int16 imageIndex;                   // The image that the sprite was given.
 		int16 shownImage;                   // The image that it shows: the same, or its default image when the data of it is not there; 0 for none.
 		bool visible;
+		byte visibleByte;                   // What was set, cut to its low byte.
+		int32 actionHandlerId;              // The sprite that handles the actions of this one, 0 for itself.
 		int16 layer;
 		GraphicsMode mode;
 		QuickTime::Matrix matrix;           // The matrix of the sprite as it was given, before the registration point and the scale of the track.
@@ -352,6 +434,7 @@ private:
 		const GraphicsMode *mode);
 	QuickTime::ComponentResult setInput(uint32 input, bool present, const QuickTime::Matrix *matrix, const GraphicsMode *mode, int16 value);
 	QuickTime::ComponentResult removeOverride(SpriteRecord &record, Property property);
+	const WiredValue *lookupVariable(int32 variableId) const;
 	SpriteRecord *findRecord(int32 spriteId);
 	const SpriteRecord *findRecord(int32 spriteId) const;
 	const InputValue *inputValueFor(SpriteInputKind kind, int32 spriteId) const;

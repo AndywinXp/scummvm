@@ -61,15 +61,6 @@ void createWiredTrackOperands(WiredEngine &engine) {
 // Sprite actions, sprite track actions and sprite operands
 // ---------------------------------------------------------------------------------------------
 
-void createWiredSpriteActions(WiredEngine &engine) {
-}
-
-void createWiredSpriteTrackActions(WiredEngine &engine) {
-}
-
-void createWiredSpriteOperands(WiredEngine &engine) {
-}
-
 
 // ---------------------------------------------------------------------------------------------
 // Music actions
