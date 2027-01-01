@@ -180,14 +180,15 @@ public:
 	 * header for a movie without tracks).
 	 */
 	QuickTime::TimeValue duration() const override { return _duration; }
-	/**
-	 * The time of the movie. After a task it is the time that the task worked at
-	 * for as long as the clock of the host does not move: the task and what the host
-	 * does with its picture right after it are at one instant, as the clock that the
-	 * tasks of a runtime hold, so that a frame that starts a moment after the task
-	 * read the time is not taken for the one that the task drew.
-	 */
+	/** The time of the movie: the time base is read every time. */
 	QuickTime::TimeValue getCurrentTime() const override;
+
+	/**
+	 * The time that the last task read: what the picture of the movie is for, until something moves
+	 * the movie (a new time, a rate, a segment, a clock); before and after that it is the time of
+	 * the time base.
+	 */
+	QuickTime::TimeValue pictureTime() const override;
 
 	/**
 	 * SetMovieTime: the time base is set and the handlers are told that the
@@ -424,10 +425,10 @@ public:
 	QuickTime::ComponentResult updateTrackMediaTimes(QuickTime::TimeValue movieTime, QuickTime::Fixed rate);
 
 	/**
-	 * Work out which tracks show media at a time and when to look again. Only a
-	 * movie that is marked dirty, or whose time passed the next time that a track asked to be looked
-	 * at, evaluates its tracks; the regions that the tracks cover and the box of
-	 * the movie are made again after an evaluation.
+	 * Work out which tracks show media at a time and when to look again. Only a movie that is
+	 * marked dirty, or whose time passed the next time that a track asked to be looked at,
+	 * evaluates its tracks; the regions that the tracks cover and the box of the movie are made
+	 * again after an evaluation.
 	 *
 	 * @param requestedTime  The movie time, -1 for the time of the time base.
 	 */
@@ -511,6 +512,11 @@ private:
 	static void timeCallBack(CallBack *callback, void *refCon);
 
 	void rateChanged(CallBack *callback);
+	void rememberTaskTime(QuickTime::TimeValue time) {
+		_taskTime = time;
+		_taskTimeKnown = true;
+	}
+	void forgetTaskTime() { _taskTimeKnown = false; }
 	void timeChanged(bool fromCallBack);
 	void armCallBacks();
 	void recomputeDuration();
@@ -529,8 +535,6 @@ private:
 	QuickTime::TimeValue nearestInterestingTime(uint32 flags, QuickTime::TimeValue searchTime, QuickTime::Fixed rate,
 		QuickTime::TimeValue comparisonTime) const;
 	bool picturesChange(uint32 flags, QuickTime::TimeValue startTime, QuickTime::TimeValue foundTime) const;
-	void rememberTaskTime(QuickTime::TimeValue time);
-	void forgetTaskTime() { _taskTimeKnown = false; }
 
 	ModernRuntime &_runtime;
 	Common::SharedPtr<QuickTime::MovieInfo> _info;
@@ -561,9 +565,8 @@ private:
 	bool _trackEvaluationDirty;
 	QuickTime::TimeValue _nextTrackTaskTime;
 	bool _deferredEditsPending;
-	QuickTime::TimeValue _taskTime;            // The time that the last task worked at, as the time base gave it.
-	uint32 _taskHostMillis;                    // The reading of the clock of the host at that task.
-	bool _taskTimeKnown;                       // Nothing has set the time or the rate since that task.
+	QuickTime::TimeValue _taskTime;
+	bool _taskTimeKnown;
 	bool _inTask;
 	bool _settling;
 	bool _screenLocked;

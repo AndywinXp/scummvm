@@ -57,8 +57,9 @@ void toggleBoundary(Common::Array<int16> &row, int16 value) {
 	row.push_back(value);
 }
 
-// The QuickDraw region of a 'crgn' atom: its size, its bounds and then the rows of the scan line form,
-// each a vertical position and the horizontal positions where the pixels of the row differ from the row above
+// The QuickDraw region of a 'crgn' atom: its size, its bounds and then the rows of the scan line
+// form, each a vertical position and the horizontal positions where the pixels of the row differ
+// from the row above
 bool decodeQuickDrawRegion(const Common::Array<byte> &bytes, Region &region) {
 	region.clear();
 	if (bytes.size() < 10)
@@ -114,8 +115,8 @@ bool isRotating(const Matrix &matrix) {
 	return matrixType(matrix) >= kMatrixRotate || matrix.m[0][0] < 0 || matrix.m[1][1] < 0;
 }
 
-// The region of the pixels of the target that the matrix takes from the source: every target pixel is
-// mapped back and kept when it lands in the source
+// The region of the pixels of the target that the matrix takes from the source: every target pixel
+// is mapped back and kept when it lands in the source
 Region mapBack(const Region &source, const Common::Rect &target, const Matrix &matrix) {
 	Region result;
 	Matrix inverse;
@@ -165,7 +166,8 @@ Region transformRegion(const Region &source, const Matrix &matrix) {
 	if (target.isEmpty() || !target.isValidRect())
 		return Region();
 
-	// The original makes the region of a turned rectangle from the lines between its four rounded corners
+	// The original makes the region of a turned rectangle from the lines between its four rounded
+	// corners
 	if (source.isRect() && isRotating(matrix)) {
 		Region outline;
 		outlineRegion(matrix, source.bounds(), outline);
@@ -418,7 +420,8 @@ void ModernTrack::evaluate(TrackEvaluation &evaluation) {
 		edgeStart = duration();
 	}
 
-	// The next time at which an edit of the other kind (empty or not) starts, in the direction of play
+	// The next time at which an edit of the other kind (empty or not) starts, in the direction of
+	// play
 	if (search) {
 		bool haveBoundary = false;
 
@@ -495,7 +498,8 @@ void ModernTrack::evaluate(TrackEvaluation &evaluation) {
 
 	_active = nonEmpty;
 
-	// A track that shows media with nothing to change before the end looks again at the end of its direction
+	// A track that shows media with nothing to change before the end looks again at the end of its
+	// direction
 	if (edgeStart == -1 && nonEmpty)
 		_nextTaskTime = evaluation.rate < 0 ? 0 : evaluation.activeEnd;
 	else
@@ -670,9 +674,10 @@ bool ModernTrack::hasPlayableEdit(uint32 usageMask, TimeValue movieTime) const {
 	const int first = _edits.editIndexAt(time) + 1;
 	const int last = _edits.editIndexAt(endTime) + 1;
 
-	// An index of 0 stands for a slot that is not an edit; the original counts it as one that shows media
+	// An index of 0 stands for a slot that is not an edit; the original counts it as one that shows
+	// media
 	for (int index = first; index <= last; index++) {
-		if (index == 0 || !_edits.edit(index - 1).isEmpty())
+		if (index == 0 || !_edits.edit(index - 1).isGap())
 			return true;
 	}
 

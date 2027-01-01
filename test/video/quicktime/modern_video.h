@@ -19,11 +19,14 @@
  *
  */
 
-// The order in which the video handler decodes: which frames it asks of its decoder for a time, which of them are drawn, what a seek
-// continues and what it starts again, and what the queue of each release decodes before its time. A decoder that writes down its calls
-// stands for the ICM, so the samples are what counts here; the pictures are in modern_video_icm.h.
+// The order in which the video handler decodes and the flags that it decodes with: which frames it
+// asks of its decoder for a time, what a seek continues and what it starts again, how a preroll
+// prepares a play, and what each release adds. A decoder that writes down its calls stands for the
+// ICM, so the samples and the flags are what counts here; the pictures are in modern_video_icm.h.
 
 #include <cxxtest/TestSuite.h>
+
+#include "video/quicktime/modern/movie.h"
 
 #include "test/video/quicktime/modern_video_support.h"
 
@@ -57,12 +60,12 @@ public:
 		_world = nullptr;
 	}
 
-	// The frames of an interval of key frames
+	// A stopped movie that is set to a time
 
 	void test_a_key_frame_is_decoded_alone() {
 		Rig rig(QuickTime::kVersion3_0, standard());
 		TS_ASSERT_EQUALS(rig.seekTo(100), QuickTime::kNoErr);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "10*");
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "10:2420");
 		TS_ASSERT(rig._result & QuickTimeModern::kResultDrew);
 		TS_ASSERT_EQUALS(rig.handler->shownSample(), 10);
 		TS_ASSERT_EQUALS(rig.handler->decodedSample(), 10);
@@ -71,32 +74,32 @@ public:
 	void test_a_delta_frame_is_decoded_after_the_frames_since_its_key_frame() {
 		Rig rig(QuickTime::kVersion3_0, standard());
 		rig.seekTo(73);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "5 6 7*");
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "5:3020 6:3020 7:2020");
 		TS_ASSERT_EQUALS(rig.handler->shownSample(), 7);
 	}
 
-	void test_only_the_last_frame_is_drawn() {
+	void test_every_frame_of_the_chain_is_drawn_into_the_movie_and_only_the_last_is_the_target() {
 		Rig rig(QuickTime::kVersion3_0, standard());
 		rig.seekTo(99);
 
 		TS_ASSERT_EQUALS(rig.decoder->_calls.size(), 5u);
 		for (uint i = 0; i < rig.decoder->_calls.size(); i++) {
 			TS_ASSERT_EQUALS(rig.decoder->_calls[i].sample, 5 + i);
-			TS_ASSERT_EQUALS(rig.decoder->_calls[i].draw, i == 4);
+			TS_ASSERT(rig.decoder->_calls[i].flags & QuickTimeModern::kFrameDontOffscreen);
+			TS_ASSERT(!(rig.decoder->_calls[i].flags & QuickTimeModern::kFrameNoScreenUpdate));
+			TS_ASSERT_EQUALS((rig.decoder->_calls[i].flags & QuickTimeModern::kFrameCatchUp) != 0, i != 4);
 			TS_ASSERT_EQUALS(rig.decoder->_calls[i].size, 4u);
 		}
 	}
 
-	void test_the_next_frame_of_a_play_is_decoded_alone() {
-		Rig rig(QuickTime::kVersion3_0, standard());
-		rig.seekTo(70);
-		rig.decoder->take();
+	void test_4_1_2_tells_the_codec_which_frames_are_not_key_frames() {
+		Rig rig(QuickTime::kVersion4_12, standard());
+		rig.seekTo(73);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "5:3020 6:3220 7:2220");
 
-		rig.task(80);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "8*");
-		rig.task(90);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "9*");
-		TS_ASSERT_EQUALS(rig.handler->decodedSample(), 9);
+		Rig later(QuickTime::kVersion5_02, standard());
+		later.seekTo(73);
+		TS_ASSERT_EQUALS(later.decoder->takeFlags(), "5:3020 6:3220 7:2220");
 	}
 
 	void test_a_time_inside_the_sample_on_show_decodes_nothing() {
@@ -112,10 +115,10 @@ public:
 	void test_a_forward_seek_inside_the_key_interval_continues() {
 		Rig rig(QuickTime::kVersion3_0, standard());
 		rig.seekTo(60);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "5 6*");
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "5:3020 6:2020");
 
 		rig.seekTo(90);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "7 8 9*");
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "7:3020 8:3020 9:2020");
 	}
 
 	void test_a_backward_seek_starts_again_at_the_key_frame() {
@@ -142,10 +145,19 @@ public:
 		rig.decoder->take();
 
 		rig.seekTo(150);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "15*");
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "15:2420");
 	}
 
-	void test_the_frame_on_show_drawn_again_is_decoded_from_its_key_frame() {
+	void test_a_seek_back_to_the_key_frame_of_the_interval_on_show_draws_it_as_the_queue_does() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.seekTo(90);
+		rig.decoder->take();
+
+		rig.seekTo(50);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "5:2020");
+	}
+
+	void test_the_frame_on_show_asked_for_again_is_decoded_from_its_key_frame() {
 		Rig rig(QuickTime::kVersion3_0, standard());
 		rig.seekTo(170);
 		TS_ASSERT_EQUALS(rig.decoder->take(), "15 16 17*");
@@ -154,37 +166,6 @@ public:
 		rig.task(170, QuickTimeModern::kTaskForce);
 		TS_ASSERT_EQUALS(rig.decoder->take(), "15 16 17*");
 		TS_ASSERT(rig._result & QuickTimeModern::kResultDrew);
-	}
-
-	void test_a_decoder_that_can_draw_its_frame_again_is_not_asked_to_decode_it_again() {
-		Rig rig(QuickTime::kVersion3_0, standard());
-		rig.decoder->_redraws = true;
-		rig.seekTo(170);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "15 16 17*");
-
-		rig.task(170, QuickTimeModern::kTaskForce);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "");
-		TS_ASSERT_EQUALS(rig.decoder->takeRedrawn(), "17");
-		TS_ASSERT(rig._result & QuickTimeModern::kResultDrew);
-
-		// The next frame goes on from the one that was drawn again
-		rig.task(180);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "18*");
-		TS_ASSERT_EQUALS(rig.decoder->takeRedrawn(), "");
-	}
-
-	void test_a_frame_is_drawn_again_only_while_it_is_the_last_one_decoded() {
-		Rig rig(QuickTime::kVersion3_0, standard());
-		rig.decoder->_redraws = true;
-		rig.seekTo(170);
-		rig.seekTo(120);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "15 16 17* 10 11 12*");
-		TS_ASSERT_EQUALS(rig.decoder->takeRedrawn(), "");
-
-		// A seek back to the sample that was left decodes it: the decoder holds the other one
-		rig.seekTo(170);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "15 16 17*");
-		TS_ASSERT_EQUALS(rig.decoder->takeRedrawn(), "");
 	}
 
 	void test_a_media_of_key_frames_only_decodes_one_frame_for_a_time() {
@@ -198,7 +179,7 @@ public:
 		rig.seekTo(30);
 		TS_ASSERT_EQUALS(rig.decoder->take(), "3*");
 
-		rig.task(40);
+		rig.seekTo(40);
 		TS_ASSERT_EQUALS(rig.decoder->take(), "4*");
 	}
 
@@ -216,6 +197,225 @@ public:
 
 		rig.seekTo(50);
 		TS_ASSERT_EQUALS(rig.decoder->take(), "3 4 5*");
+	}
+
+	// The preroll that prepares a play
+
+	void test_a_preroll_decodes_the_chain_without_drawing_it() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.handler->timeJumped();
+		rig.handler->preroll(73, kOne);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "");
+
+		rig.handler->prerollDone();
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "5:3009 6:3009 7:2409");
+	}
+
+	void test_the_preroll_of_4_1_2_tells_the_codec_which_frames_are_not_key_frames() {
+		Rig rig(QuickTime::kVersion4_12, standard());
+		rig.handler->timeJumped();
+		rig.handler->preroll(93, kOne);
+		rig.handler->prerollDone();
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "5:3009 6:3209 7:3609 8:3609 9:2609");
+	}
+
+	void test_a_time_jump_told_after_the_preroll_for_the_same_time_keeps_the_queue_of_the_preroll() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.decoder->_redraws = true;
+		rig.host._timeBase->setValue(73, rig.host.movieTimeScale());
+		rig.handler->preroll(73, kOne);
+		rig.handler->prerollDone();
+		rig.setRate(kOne);
+		rig.decoder->takeFlags();
+
+		// The jump that moved the time to the one of the preroll comes late, and the first task
+		// draws the picture of the preroll
+		rig.handler->timeJumped();
+		rig.task(73);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "");
+		TS_ASSERT_EQUALS(rig.decoder->takeRedrawn(), "2501");
+	}
+
+	void test_a_time_jump_that_the_queue_covers_keeps_it_from_the_key_frame_of_the_sample() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.decoder->_redraws = true;
+		rig.host._timeBase->setValue(73, rig.host.movieTimeScale());
+		rig.handler->preroll(73, kOne);
+		rig.handler->prerollDone();
+		rig.setRate(kOne);
+		rig.decoder->takeFlags();
+
+		rig.host._timeBase->setValue(93, rig.host.movieTimeScale());
+		rig.handler->timeJumped();
+		rig.task(93);
+
+		// The picture of the preroll is the one that the frames go on from
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "8:3409 9:2401");
+	}
+
+	void test_a_time_jump_that_the_queue_does_not_cover_drops_it() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.decoder->_redraws = true;
+		rig.host._timeBase->setValue(73, rig.host.movieTimeScale());
+		rig.handler->preroll(73, kOne);
+		rig.handler->prerollDone();
+		rig.setRate(kOne);
+		rig.decoder->takeFlags();
+
+		rig.host._timeBase->setValue(23, rig.host.movieTimeScale());
+		rig.handler->timeJumped();
+		rig.task(23);
+
+		// The queue starts later than the sample: it is made again from the key frame
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "0:3009 1:3009 2:2401");
+	}
+
+	void test_a_jump_while_playing_with_the_scrub_hint_draws_the_key_frame_first() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.decoder->_sensitive = false;
+		rig.handler->setPlayHints(QuickTimeModern::kHintScrubMode, QuickTimeModern::kHintScrubMode);
+		rig.host._timeBase->setValue(73, rig.host.movieTimeScale());
+		rig.handler->preroll(73, kOne);
+		rig.handler->prerollDone();
+		rig.setRate(kOne);
+		rig.decoder->takeFlags();
+
+		rig.host._timeBase->setValue(123, rig.host.movieTimeScale());
+		rig.handler->timeJumped();
+		rig.task(123);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "10:2020");
+
+		rig.task(123);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "11:3020 12:2020");
+	}
+
+	void test_a_preroll_to_a_key_frame_decodes_nothing_and_the_task_decodes_the_key_frame() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.handler->timeJumped();
+		rig.handler->preroll(100, kOne);
+		rig.handler->prerollDone();
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "");
+
+		rig.task(100);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "10:2020");
+	}
+
+	void test_the_picture_of_the_image_buffer_is_drawn_again_by_the_first_task_after_a_preroll() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.decoder->_redraws = true;
+		rig.seekPrepared(73);
+		rig.decoder->takeFlags();
+		TS_ASSERT_EQUALS(rig.decoder->takeRedrawn(), "2501");
+		TS_ASSERT(rig._result & QuickTimeModern::kResultDrew);
+		TS_ASSERT_EQUALS(rig.handler->shownSample(), 7);
+		TS_ASSERT_EQUALS(rig.handler->referenceSample(), 7);
+	}
+
+	void test_a_play_that_follows_a_preroll_goes_on_in_the_image_buffer_until_a_key_frame() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.decoder->_redraws = true;
+		rig.seekPrepared(73);
+		rig.decoder->takeFlags();
+		rig.setRate(kOne);
+
+		// The codec wants its frames in order and has gone into its image buffer: the frames that
+		// are not key frames follow there
+		rig.task(80);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "8:2401");
+		rig.task(90);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "9:2401");
+
+		// A key frame is drawn straight into the movie, and so are the frames after it
+		rig.task(100);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "10:2020");
+		rig.task(110);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "11:2020");
+	}
+
+	void test_a_codec_that_does_not_mind_the_order_goes_straight_into_the_movie_after_a_preroll() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.decoder->_redraws = true;
+		rig.decoder->_sensitive = false;
+		rig.seekPrepared(73);
+		rig.decoder->takeFlags();
+		rig.setRate(kOne);
+
+		rig.task(80);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "8:2020");
+	}
+
+	void test_a_frame_that_cannot_go_straight_into_the_movie_is_decoded_again_through_the_image_buffer() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.decoder->_refuseDirect = true;
+		rig.seekTo(73);
+		TS_ASSERT_EQUALS(rig.decoder->takeRefused(), "5");
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "5:3009 6:3409 7:2401");
+		TS_ASSERT_EQUALS(rig.handler->shownSample(), 7);
+		TS_ASSERT_EQUALS(rig.handler->referenceSample(), 7);
+	}
+
+	// A play
+
+	void test_the_next_frame_of_a_play_is_decoded_alone() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.seekTo(70);
+		rig.decoder->take();
+		rig.setRate(kOne);
+
+		rig.task(80);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "8:2020");
+		rig.task(90);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "9:2020");
+		TS_ASSERT_EQUALS(rig.handler->decodedSample(), 9);
+	}
+
+	void test_the_frames_of_a_play_are_decoded_in_order_whatever_the_gaps_of_the_tasks() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.seekTo(70);
+		rig.decoder->take();
+		rig.setRate(kOne);
+
+		// The movie task came late: the frames in between are decoded, in order
+		rig.task(90);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "8:2020 9:2020");
+	}
+
+	void test_a_late_task_skips_the_frames_before_the_key_frame_that_it_reaches() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.seekTo(70);
+		rig.decoder->take();
+		rig.setRate(kOne);
+
+		TS_ASSERT_EQUALS(rig.task(120), QuickTime::kNoErr);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "10:2020 11:2020 12:2020");
+	}
+
+	void test_a_play_decodes_a_key_frame_when_the_time_reaches_it() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.seekTo(40);
+		rig.decoder->take();
+		rig.setRate(kOne);
+
+		rig.task(50);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "5:2020");
+		rig.task(60);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "6:2020");
+	}
+
+	// A play backward
+
+	void test_a_backward_play_decodes_the_chain_again_from_the_key_frame_for_every_sample() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.seekTo(150);
+		rig.decoder->take();
+		rig.setRate(-(int32)kOne);
+
+		rig.task(140);
+		TS_ASSERT_EQUALS(rig.decoder->take(), "10 11 12 13 14*");
+		TS_ASSERT_EQUALS(rig.handler->shownSample(), 14);
+
+		rig.task(130);
+		TS_ASSERT_EQUALS(rig.decoder->take(), "10 11 12 13*");
 	}
 
 	// The sample descriptions
@@ -236,7 +436,8 @@ public:
 	}
 
 	void test_a_description_change_in_the_middle_of_an_interval_goes_on() {
-		// The key frame is in the first description and the delta frames after it are in the second: the decoder is told, and the frames follow
+		// The key frame is in the first description and the delta frames after it are in the
+		// second: the decoder is told, and the frames follow
 		Spec spec = standard();
 		spec.descriptionAt.push_back(7);
 
@@ -247,7 +448,7 @@ public:
 
 	// The ends of the track
 
-	void test_a_time_outside_the_track_decodes_nothing_and_the_decoder_keeps_its_place() {
+	void test_a_time_outside_the_track_decodes_nothing() {
 		Rig rig(QuickTime::kVersion3_0, standard());
 		rig.seekTo(70);
 		rig.decoder->take();
@@ -255,11 +456,6 @@ public:
 		TS_ASSERT_EQUALS(rig.task(400), QuickTime::kNoErr);
 		TS_ASSERT_EQUALS(rig.decoder->take(), "");
 		TS_ASSERT_EQUALS(rig.handler->shownSample(), -1);
-		TS_ASSERT_EQUALS(rig.handler->decodedSample(), 7);
-
-		// Back in the track, the next frame goes on from the place of the decoder
-		rig.seekTo(80);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "8*");
 	}
 
 	// Errors
@@ -268,11 +464,11 @@ public:
 		Rig rig(QuickTime::kVersion3_0, standard());
 		rig.decoder->failAt(6, QuickTimeModern::kCodecBadDataErr);
 
+		// The key frame was drawn before the frame that fails
 		TS_ASSERT_EQUALS(rig.seekTo(73), QuickTimeModern::kCodecBadDataErr);
 		TS_ASSERT_EQUALS(rig.decoder->take(), "5 6");
-		TS_ASSERT(!(rig._result & QuickTimeModern::kResultDrew));
-		TS_ASSERT_EQUALS(rig.handler->decodedSample(), 5);
-		TS_ASSERT_EQUALS(rig.handler->shownSample(), -1);
+		TS_ASSERT(rig._result & QuickTimeModern::kResultDrew);
+		TS_ASSERT_EQUALS(rig.handler->shownSample(), 5);
 
 		rig.decoder->healAll();
 		TS_ASSERT_EQUALS(rig.task(73), QuickTime::kNoErr);
@@ -286,9 +482,7 @@ public:
 
 		TS_ASSERT_EQUALS(rig.seekTo(73), QuickTime::kNoErr);
 		TS_ASSERT_EQUALS(rig.decoder->take(), "5 6 7*");
-		TS_ASSERT(!(rig._result & QuickTimeModern::kResultDrew));
-		TS_ASSERT_EQUALS(rig.handler->shownSample(), -1);
-		TS_ASSERT_EQUALS(rig.handler->decodedSample(), 6);
+		TS_ASSERT_EQUALS(rig.handler->shownSample(), 6);
 	}
 
 	// The life of the handler
@@ -300,7 +494,6 @@ public:
 
 		rig.handler->setActive(false);
 		TS_ASSERT_EQUALS(rig.decoder->_resets, 1);
-		TS_ASSERT_EQUALS(rig.handler->decodedSample(), -1);
 		TS_ASSERT_EQUALS(rig.handler->shownSample(), -1);
 
 		rig.handler->setActive(true);
@@ -318,147 +511,28 @@ public:
 		TS_ASSERT_EQUALS(rig.decoder->take(), "");
 	}
 
-	// The queue of each release
-
-	void test_the_queue_of_3_0_decodes_nothing_ahead() {
-		Rig rig(QuickTime::kVersion3_0, standard(), true);
-		rig.seekTo(30);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "0 1 2 3*");
-
-		rig.handler->setRate(kOne);
-		rig.task(40);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "4*");
-		TS_ASSERT_EQUALS(rig.handler->queue().pending(), 0u);
-
-		rig.task(50);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "5*");
-		TS_ASSERT_EQUALS(rig.decoder->takeShown(), "");
-	}
-
-	void test_the_queue_of_4_1_2_decodes_ahead_in_order() {
-		Rig rig(QuickTime::kVersion4_12, standard(), true);
-
-		// A movie that stands looks at one picture only
-		rig.seekTo(30);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "0 1 2 3*");
-		TS_ASSERT_EQUALS(rig.handler->queue().pending(), 0u);
-
-		// An eighth of a second of the media that follows the frame is decoded without drawing, from the frame after it
-		rig.handler->setRate(kOne);
-		rig.task(40);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "4* 5 6 7 8 9 10 11");
-		TS_ASSERT_EQUALS(rig.handler->queue().pending(), 7u);
-	}
-
-	void test_a_frame_decoded_ahead_is_shown_when_its_time_comes_and_the_queue_goes_on() {
-		Rig rig(QuickTime::kVersion4_12, standard(), true);
-		rig.seekTo(30);
-		rig.handler->setRate(kOne);
-		rig.task(40);
+	void test_a_new_matrix_makes_the_next_task_draw_the_sample_again() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.seekTo(70);
 		rig.decoder->take();
+		TS_ASSERT_EQUALS(rig.handler->shownSample(), 7);
 
-		rig.task(50);
-		TS_ASSERT(rig._result & QuickTimeModern::kResultDrew);
-		TS_ASSERT_EQUALS(rig.decoder->takeShown(), "5");
-		TS_ASSERT_EQUALS(rig.decoder->take(), "12");
-		TS_ASSERT_EQUALS(rig.handler->queue().pending(), 7u);
-		TS_ASSERT_EQUALS(rig.handler->shownSample(), 5);
-
-		// A time that skips frames shows the one that is asked for and drops the ones before it
-		rig.task(80);
-		TS_ASSERT_EQUALS(rig.decoder->takeShown(), "8");
-		TS_ASSERT_EQUALS(rig.decoder->take(), "13 14 15");
-		TS_ASSERT_EQUALS(rig.handler->queue().pending(), 7u);
+		QuickTime::Matrix moved;
+		QuickTime::matrixIdentity(moved);
+		QuickTime::matrixTranslate(moved, 5 << 16, 0);
+		rig.host.setMatrix(moved);
+		rig.handler->displayStateChanged(true, false);
+		TS_ASSERT_EQUALS(rig.handler->shownSample(), -1);
 	}
 
-	void test_the_queue_stops_at_the_last_sample() {
-		Rig rig(QuickTime::kVersion4_12, standard(), true);
-		rig.seekTo(150);
-		rig.handler->setRate(kOne);
-		rig.task(160);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "15* 16* 17 18 19");
-		TS_ASSERT_EQUALS(rig.handler->queue().pending(), 3u);
+	void test_a_scrub_draws_the_key_frame_of_the_interval_first() {
+		Rig rig(QuickTime::kVersion3_0, standard());
+		rig.handler->setPlayHints(QuickTimeModern::kHintScrubMode, QuickTimeModern::kHintScrubMode);
+		rig.seekTo(73);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "5:2020");
 
-		rig.task(170);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "");
-		TS_ASSERT_EQUALS(rig.handler->queue().pending(), 2u);
-	}
-
-	void test_a_seek_drops_the_frames_decoded_ahead() {
-		Rig rig(QuickTime::kVersion4_12, standard(), true);
-		rig.seekTo(30);
-		rig.handler->setRate(kOne);
-		rig.task(40);
-		rig.decoder->take();
-		TS_ASSERT_EQUALS(rig.handler->queue().pending(), 7u);
-
-		rig.handler->timeJumped();
-		TS_ASSERT_EQUALS(rig.handler->queue().pending(), 0u);
-
-		// The frame that the decoder is at is not the one asked for: the decoding goes on from the key frame
-		rig.seekTo(60);
-		TS_ASSERT_EQUALS(rig.decoder->takeShown(), "");
-		TS_ASSERT_EQUALS(rig.decoder->take(), "5 6* 7 8 9 10 11 12 13");
-	}
-
-	void test_a_stop_keeps_the_frames_decoded_ahead_and_a_turn_of_the_direction_drops_them() {
-		Rig rig(QuickTime::kVersion4_12, standard(), true);
-		rig.seekTo(30);
-		rig.handler->setRate(kOne);
-		rig.task(40);
-		rig.decoder->take();
-
-		rig.handler->setRate(0);
-		TS_ASSERT_EQUALS(rig.handler->queue().pending(), 7u);
-
-		rig.handler->setRate(kOne);
-		TS_ASSERT_EQUALS(rig.handler->queue().pending(), 7u);
-
-		rig.handler->setRate(-kOne);
-		TS_ASSERT_EQUALS(rig.handler->queue().pending(), 0u);
-	}
-
-	void test_a_decoder_that_cannot_hold_a_frame_leaves_the_queue_of_4_1_2_empty() {
-		Rig rig(QuickTime::kVersion4_12, standard(), false);
-		rig.seekTo(30);
-		rig.handler->setRate(kOne);
-		rig.task(40);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "0 1 2 3* 4*");
-		TS_ASSERT_EQUALS(rig.handler->queue().pending(), 0u);
-	}
-
-	void test_the_queue_of_5_02_is_the_one_of_4_1_2() {
-		Rig rig(QuickTime::kVersion5_02, standard(), true);
-		rig.seekTo(30);
-		rig.handler->setRate(kOne);
-		rig.task(40);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "0 1 2 3* 4* 5 6 7 8 9 10 11");
-		TS_ASSERT_EQUALS(rig.handler->queue().pending(), 7u);
-	}
-
-	void test_nothing_is_decoded_ahead_of_a_backward_play() {
-		Rig rig(QuickTime::kVersion4_12, standard(), true);
-		rig.seekTo(90);
-		rig.decoder->take();
-
-		rig.handler->setRate(-kOne);
-		rig.seekTo(80);
-		TS_ASSERT_EQUALS(rig.decoder->take(), "5 6 7 8*");
-		TS_ASSERT_EQUALS(rig.handler->queue().pending(), 0u);
-	}
-
-	void test_the_component_makes_the_queue_of_the_release() {
-		static const struct {
-			QuickTime::Version version;
-			bool ahead;
-		} releases[] = {{QuickTime::kVersion3_0, false}, {QuickTime::kVersion4_12, true}, {QuickTime::kVersion5_02, true}};
-
-		for (uint i = 0; i < ARRAYSIZE(releases); i++) {
-			Rig rig(releases[i].version, standard(), true);
-			rig.seekTo(30);
-			rig.handler->setRate(kOne);
-			rig.task(40);
-			TS_ASSERT_EQUALS(rig.handler->queue().pending() != 0, releases[i].ahead);
-		}
+		// The next jump goes on from the key frame
+		rig.seekTo(93);
+		TS_ASSERT_EQUALS(rig.decoder->takeFlags(), "6:3020 7:3020 8:3020 9:2020");
 	}
 };

@@ -364,6 +364,13 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	wants.bandMin = (uint16)request.height;
 	wants.bandInc = (uint16)request.height;
 
+	// Cinepak wants its frames in order: after a frame that went into the picture of the codec the next one goes there as well
+	if (_profile.fourcc == MKTAG('c', 'v', 'i', 'd'))
+		wants.flags |= kIcmSequenceSensitive;
+
+	// These two take the frame that makes their picture again for a key frame only (the later releases run them in the base decompressor)
+	wants.keyFrameToRebuild = _profile.fourcc == MKTAG('c', 'v', 'i', 'd') || _profile.fourcc == MKTAG('h', '2', '6', '3');
+
 	// these decoders work on blocks of four pixels and ask for the room to write the ones that stick out of the picture, which keeps them from
 	// drawing straight into a destination
 	const OutputRule rule = ruleOf(_profile.fourcc);
@@ -373,7 +380,11 @@ ComponentResult CodecShim::preDecompress(ComponentInstance *instance, const IcmF
 	}
 
 	// H.263 works on blocks of eight pixels and writes all of them, so its band is as high as the extended picture
+	if (rule == kRuleSvq1)
+		wants.flags |= kIcmRequiresOffscreen;
+
 	if (rule == kRuleH263) {
+		wants.flags |= kIcmRequiresOffscreen;
 		wants.extendWidth = (uint16)((8 - (request.width & 7)) & 7);
 		wants.extendHeight = (uint16)((8 - (request.height & 7)) & 7);
 		wants.bandMin = (uint16)(request.height + wants.extendHeight);

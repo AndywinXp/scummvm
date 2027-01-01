@@ -77,11 +77,12 @@ public:
 	 * One reading of the clock is taken and the system clock is held at it
 	 * unless the options say that frames may be late. The pending callbacks of
 	 * the time bases run first, then the movies in the order that they were
-	 * opened, starting after the one where the last call stopped at its
-	 * deadline (the cursor of the original, kept in the runtime). A budget of 0,
-	 * which is the default of the modern releases, never stops early; the
-	 * deadline is read on the clock of the options. The original's cursor also
-	 * skips the first movie on the very first call; that is not reproduced.
+	 * opened. A call starts one past the place where the last one ended, which
+	 * is past the last movie after a full pass (the cursor of the original, kept
+	 * in the runtime): the first call of the runtime starts at the second movie,
+	 * and a call that stopped at its deadline leaves out the next movie. A budget
+	 * of 0, which is the default of the modern releases, never stops early; the
+	 * deadline is read on the clock of the options.
 	 */
 	void task() override;
 
@@ -120,9 +121,9 @@ public:
 	/**
 	 * MoviesTask with one movie: the pending callbacks of the time bases run,
 	 * then the movie is tasked if it is active. A host that drives its movies
-	 * one by one calls this instead of task().
+	 * one by one calls this instead of task(); no movie at all is task().
 	 */
-	void taskMovie(ModernMovie *movie);
+	void taskMovie(QuickTime::Movie *movie) override;
 
 	/**
 	 * Record the error of a toolbox call (SetMoviesError): the first error since
@@ -130,6 +131,12 @@ public:
 	 * error procedure is called for every error, not only for the first.
 	 */
 	void setError(int32 error);
+
+	/**
+	 * The error that nobody has read yet, 0 for none: the toolbox looks at it
+	 * without taking it.
+	 */
+	int32 pendingError() const { return _error; }
 
 	typedef void (*ErrorProc)(int32 error, void *refCon);
 

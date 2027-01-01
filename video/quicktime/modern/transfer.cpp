@@ -930,6 +930,12 @@ public:
 
 	bool span(int y, int &left, int &right) const override { return _outline.span(y, left, right); }
 
+	// the pattern of the dither goes by the pixels that the row has converted so far, which are the ones of its span
+	int phase(int x, int y, int column) const override {
+		int left, right;
+		return _outline.span(y, left, right) ? x - left : column;
+	}
+
 private:
 	Common::Rect _source;
 	Common::Rect _destination;
@@ -938,6 +944,36 @@ private:
 	int _firstColumn, _firstRow;
 	OutlineRows _outline;
 
+};
+
+// The stretch of CopyBits. QuickDraw walks each axis with a phase that starts half a source pixel in, so a destination pixel takes the source pixel that its
+// centre falls in (a centre on the edge of two goes to the first), the rectangles of the source and of the destination being the integer ones that the
+// caller gave.
+class QuickDrawStretchSampler : public Sampler {
+public:
+	QuickDrawStretchSampler(const Common::Rect &source, const Common::Rect &destination) : _source(source), _destination(destination) {}
+
+	void sample(int x, int y, int &sourceX, int &sourceY) const override {
+		sourceX = _source.left + indexOf(x - _destination.left, _source.width(), _destination.width());
+		sourceY = _source.top + indexOf(y - _destination.top, _source.height(), _destination.height());
+	}
+
+	bool span(int y, int &left, int &right) const override {
+		left = _destination.left;
+		right = _destination.right;
+		return y >= _destination.top && y < _destination.bottom;
+	}
+
+	bool resamples() const override { return true; }
+
+private:
+	static int indexOf(int destinationIndex, int sourceSpan, int destinationSpan) {
+		const int64 centre = (int64)(2 * destinationIndex + 1) * sourceSpan;
+		return CLIP<int>((int)((centre - 1) / (2 * (int64)destinationSpan)), 0, sourceSpan - 1);
+	}
+
+	Common::Rect _source;
+	Common::Rect _destination;
 };
 
 // A picture that is flipped, and not turned, as the image codec draws it: the source is walked row by row and pixel by pixel as a stretch does, from the
@@ -1692,7 +1728,9 @@ void transferWarp(const TransferSource &source, const Common::Rect &sourceRect, 
 		return;
 	}
 
-	if (stretched)
+	if (stretched && type != kMatrixIdentity && type != kMatrixTranslate)
+		drawSampled(source, target, destination, QuickDrawStretchSampler(sourceRect, destination), options, version);
+	else if (stretched)
 		drawSampled(source, target, destination, StretchSampler(matrix, sourceRect, destination, quad), options, version);
 	else
 		drawSampled(source, target, destination, TransformedSampler(matrix, sourceRect, destination, quad), options, version);

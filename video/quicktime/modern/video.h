@@ -33,13 +33,21 @@ namespace QuickTimeModern {
 
 static const QuickTime::OSType kVideoMediaType = MKTAG('v', 'i', 'd', 'e');
 
+struct DecodedFrame {
+	bool usedImageBuffer;    // The frame went through the picture of the codec instead of straight into the target.
+	bool sequenceSensitive;  // The codec of the sequence wants its frames in order.
+
+	DecodedFrame() : usedImageBuffer(false), sequenceSensitive(false) {}
+};
+
 /**
  * What the video handler decodes through: one sample into a layer.
  *
  * The implementation of the handler is built on a DecompressionSequence of the
  * ICM, one per sample description. The interface exists so that the order in
- * which samples are decoded (the part of the handler that does not depend on
- * pixels) is tested with a decoder that logs the sample numbers.
+ * which samples are decoded and the flags that they are decoded with (the part
+ * of the handler that does not depend on pixels) are tested with a decoder that
+ * logs them.
  */
 class FrameDecoder {
 public:
@@ -48,216 +56,88 @@ public:
 	/**
 	 * Decode one sample.
 	 *
-	 * @param sample         The sample counted from 0, for logs.
-	 * @param descriptionId  The sample description of the sample.
-	 * @param data           The compressed data of the sample.
-	 * @param draw           Whether the pixels are wanted: false for the frames
-	 *                       that only build the reference of the next one.
-	 * @param target         Where the picture goes, 0 being the surface of the
-	 *                       movie; not looked at when nothing is drawn.
+	 * @param sample            The sample counted from 1, which is the number that
+	 *                          the codec is given.
+	 * @param flags             IcmFrameFlag bits.
+	 * @param target            Where the picture goes, 0 being the surface of the
+	 *                          movie; not looked at when nothing is drawn.
+	 * @return kNoErr, kCodecWouldOffscreenErr for a frame that had to go through
+	 *         the picture of the codec although the flags forbade it,
+	 *         kCodecNothingToBlitErr for a frame with nothing to draw, or the error
+	 *         of the codec
 	 */
-	virtual QuickTime::ComponentResult decodeFrame(uint32 sample, uint32 descriptionId, const Common::Array<byte> &data, bool draw, Layer *target) = 0;
+	virtual QuickTime::ComponentResult decodeFrame(uint32 sample, uint32 descriptionId, const Common::Array<byte> &data, uint32 flags, Layer *target,
+		DecodedFrame &frame) = 0;
+
+	/**
+	 * Get ready to decode the samples of a description: make the sequence, so
+	 * that the codec is asked what it wants before the first frame.
+	 *
+	 * @param data           The data of a sample of it, which the codec is shown.
+	 * @param target         Where the pictures will go.
+	 */
+	virtual QuickTime::ComponentResult prepare(uint32 descriptionId, const Common::Array<byte> &data, Layer *target) { return QuickTime::kNoErr; }
+
+	/**
+	 * Draw the picture that the decoder holds in its image buffer once more,
+	 * without decoding anything: the sample that was decoded into it last.
+	 *
+	 * @param flags   IcmFrameFlag bits.
+	 * @param target  Where the picture goes, 0 being the surface of the movie.
+	 * @return kNoErr when the picture was drawn
+	 */
+	virtual QuickTime::ComponentResult redrawFrame(uint32 flags, Layer *target) { return kCodecUnimpErr; }
+
+	/**
+	 * Whether the codec that decoded last has frames that depend on the ones
+	 * before it.
+	 */
+	virtual bool temporalCodec() const { return true; }
 
 	/**
 	 * Forget what was decoded: the next frame is decoded as the first of a
 	 * sequence.
 	 */
 	virtual void reset() = 0;
-
-	/**
-	 * Whether the decoder keeps the picture of a frame that it decoded without
-	 * drawing until showFrame() asks for it, so that the frames after the one on
-	 * show can be decoded before their time.
-	 */
-	virtual bool canDecodeAhead() const { return false; }
-
-	/**
-	 * Draw a frame that was decoded ahead of its time.
-	 *
-	 * @param sample  The sample counted from 0.
-	 * @param target  Where the picture goes, 0 being the surface of the movie.
-	 */
-	virtual QuickTime::ComponentResult showFrame(uint32 sample, Layer *target) { return kCodecUnimpErr; }
-
-	/**
-	 * Draw the frame that was decoded last once more, without decoding it again.
-	 * The handler asks for it when the sample on show is asked for again, as after
-	 * a change of the matrix, the clip or the graphics mode; a decoder that cannot
-	 * draw it again says so and the handler decodes the sample from its key frame.
-	 *
-	 * @param sample  The sample that was decoded last, counted from 0.
-	 * @param target  Where the picture goes, 0 being the surface of the movie.
-	 * @return kNoErr when the frame was drawn
-	 */
-	virtual QuickTime::ComponentResult redrawFrame(uint32 sample, Layer *target) { return kCodecUnimpErr; }
-};
-
-/**
- * What a video queue asks of the handler that owns it.
- */
-class VideoQueueClient {
-public:
-	virtual ~VideoQueueClient() {}
-
-	/**
-	 * Whether the decoder of the handler keeps frames that are decoded ahead.
-	 */
-	virtual bool canDecodeAhead() const = 0;
-
-	/** The sample that the decoder decoded last, -1 for none. */
-	virtual int32 decodedSample() const = 0;
-
-	/**
-	 * The sample that follows another one.
-	 *
-	 * @param sample   A sample counted from 0.
-	 * @param start    Receives the media time at which the next sample starts.
-	 * @return the sample, -1 after the last one
-	 */
-	virtual int32 sampleAfter(int32 sample, QuickTime::TimeValue &start) const = 0;
-
-	/**
-	 * Decode the sample that follows the one decoded last, without drawing it.
-	 */
-	virtual QuickTime::ComponentResult decodeAhead(int32 sample) = 0;
-};
-
-/**
- * The look-ahead of the video handler: what is decoded before the display
- * time asks for it, which is what differs between the releases.
- *
- * With an ideal CPU (the default of the options) the picture shown for a
- * movie time does not depend on the queue, only on the frames decoded in
- * order from the key frame; the queue decides when the decoding happens and
- * what a seek or a change of rate leaves ready. 3.0 decodes the sample
- * of the time when the task asks for it and keeps nothing ahead; 4.1.2
- * and 5.02 decode the frames after the one on show before their time when the
- * decoder can hold them, complete them in order and drop the ones that a seek
- * made stale. The handler is given the class that its release uses when it is
- * made.
- */
-class VideoQueue {
-public:
-	virtual ~VideoQueue() {}
-
-	/**
-	 * Start again at a time and a rate: a seek, a preroll. What was decoded ahead
-	 * is dropped.
-	 *
-	 * @param mediaTime  The media time, -1 when it is not known.
-	 * @param rate       The rate that play is prepared for.
-	 */
-	virtual void prime(QuickTime::TimeValue mediaTime, QuickTime::Fixed rate) = 0;
-
-	/**
-	 * Decode what is due ahead of a media time in the direction of play.
-	 *
-	 * @return the number of frames that were decoded
-	 */
-	virtual uint service(QuickTime::TimeValue mediaTime) = 0;
-
-	/** Drop every frame that is waiting. */
-	virtual void flush() = 0;
-
-	/** The number of frames that are decoded and not yet shown. */
-	virtual uint pending() const = 0;
-
-	/**
-	 * The rate of the movie changed. A turn of the direction drops what was
-	 * decoded ahead; a stop or a start keeps it.
-	 */
-	virtual void setRate(QuickTime::Fixed rate) {}
-
-	/**
-	 * Tell the queue which handler it works for.
-	 *
-	 * @param client           The handler.
-	 * @param mediaTimeScale   The time scale of its media.
-	 */
-	virtual void attach(VideoQueueClient *client, QuickTime::TimeScale mediaTimeScale) {}
-
-	/**
-	 * Claim a sample that was decoded ahead: the frames up to it leave the queue.
-	 *
-	 * @return whether the sample was waiting
-	 */
-	virtual bool take(int32 sample) { return false; }
-};
-
-/**
- * The queue of 3.0: nothing is decoded ahead of the task that asks.
- */
-class SyncVideoQueue : public VideoQueue {
-public:
-	void prime(QuickTime::TimeValue mediaTime, QuickTime::Fixed rate) override {}
-	uint service(QuickTime::TimeValue mediaTime) override { return 0; }
-	void flush() override {}
-	uint pending() const override { return 0; }
-};
-
-/**
- * The queue of 4.1.2 and 5.02: while the movie plays forward, the frames after
- * the one on show are decoded ahead, a fraction of a second of media at a time
- * and in order, and each one is completed (shown) when its sample is asked for.
- *
- * Only a decoder that keeps the pictures of the frames that it decoded without
- * drawing them can serve it; for any other the queue stays empty and the
- * frames are decoded when the task asks for them.
- */
-class AsyncVideoQueue : public VideoQueue {
-public:
-	AsyncVideoQueue() : _client(nullptr), _rate(0), _timeScale(0) {}
-
-	void prime(QuickTime::TimeValue mediaTime, QuickTime::Fixed rate) override;
-	uint service(QuickTime::TimeValue mediaTime) override;
-	void flush() override { _ahead.clear(); }
-	uint pending() const override { return _ahead.size(); }
-	void setRate(QuickTime::Fixed rate) override;
-	void attach(VideoQueueClient *client, QuickTime::TimeScale mediaTimeScale) override {
-		_client = client;
-		_timeScale = mediaTimeScale;
-	}
-	bool take(int32 sample) override;
-
-private:
-	VideoQueueClient *_client;
-	QuickTime::Fixed _rate;
-	QuickTime::TimeScale _timeScale;
-	Common::Array<int32> _ahead;   // The samples decoded ahead, in the order of decoding.
 };
 
 /**
  * The video media handler, {'mhlr', 'vide', 'appl'}: shows the sample of a
  * video track that the movie time asks for.
  *
- * For a time the handler maps the movie time to the media time, finds the
- * sample, and decodes from the key frame at or before it up to the sample,
- * in order, through a DecompressionSequence of the ICM (a frame already
- * decoded in the same sequence continues from the one after it: the delta
- * frames of a forward play, and a seek forward within a key frame interval).
- * Only the last frame is drawn into the movie; a frame that fails to decode
- * leaves the previous image. A sample whose description is not the one of
- * the open sequence is decoded in the sequence of its own description, which
- * is begun when the description is first used and ended when the handler
- * goes. A time in an empty edit shows nothing: the area of the track is
- * erased by the movie.
+ * The handler serves the tasks of the movie itself: it does not look at
+ * the sample on show as the generic handler does, it works on a queue of the
+ * samples that follow the movie time, a second of the movie at the speed of
+ * play. A task decodes what the time asks for from that queue, in order: a sample after
+ * the one that was drawn or the one that the codec decoded last continues from
+ * it, any other starts at the key frame that it depends on. A chain that is
+ * drawn at once (a stopped seek, a scrub, the frames of a play) is decoded
+ * straight into the movie, frame by frame; the chains that are walked to bring the
+ * codec up to date (a preroll, a reverse play, a chain that cannot be drawn
+ * directly) are decoded into the picture of the codec without drawing, and the
+ * target is drawn from that picture. The handler knows two positions of the
+ * decoder: the sample that was drawn last, and the sample whose picture is in
+ * the image buffer, which a redisplay can draw without decoding.
  *
  * The matrix of the track, its clip, its matte and its graphics mode reach the
  * sequence as they change, so the handler draws into the movie with all of
  * them; only a handler that asks for a picture of its own (kHandlerNeedsBuffer)
  * is drawn into a layer, which the movie puts in place. The picture of a
- * sample is scaled to the size of the track. The sample on show that is asked
- * for again, as after a change of the matrix, is drawn from the picture that
- * the sequence holds when it has one, and decoded again from its key frame
- * when it has not. The key frames come from the sync sample table; a track
- * without one has only key frames.
+ * sample is scaled to the size of the track. A time in an empty edit shows
+ * nothing: the area of the track is erased by the movie.
+ *
+ * The movie is always drawn into a picture of its own, never the screen, so the
+ * handler decodes every sample of its queue and never schedules a frame to a
+ * later time. A decoder that is ideal never takes the time of the movie to decode
+ * (the default of the options), so a frame is never skipped for being late
+ * unless the options ask for it.
  */
 class VideoMediaHandler : public GenericMediaHandler {
 public:
 	/**
-	 * @param queue  The look-ahead of the release; the handler owns it.
+	 * @param version  The release; the task of the handler differs between them.
 	 */
-	explicit VideoMediaHandler(VideoQueue *queue);
+	explicit VideoMediaHandler(QuickTime::Version version);
 	~VideoMediaHandler() override;
 
 	QuickTime::OSType mediaType() const override { return kVideoMediaType; }
@@ -265,7 +145,13 @@ public:
 	QuickTime::ComponentResult setActive(bool active) override;
 	QuickTime::ComponentResult setRate(QuickTime::Fixed rate) override;
 	QuickTime::ComponentResult preroll(QuickTime::TimeValue movieTime, QuickTime::Fixed rate) override;
+	void prerollDone() override;
 	void timeJumped() override;
+	void setPlayHints(uint32 hints, uint32 mask) override;
+	void displayStateChanged(bool matrix, bool clip) override;
+	void graphicsModeChanged() override;
+	void trackEdited() override;
+	QuickTime::ComponentResult task(uint32 flags, QuickTime::TimeValue movieTime, uint32 &result) override;
 	bool hasCharacteristic(QuickTime::OSType characteristic) const override { return characteristic == kVisualCharacteristic; }
 
 	/**
@@ -276,36 +162,155 @@ public:
 	void setFrameDecoder(FrameDecoder *decoder) { _decoder.reset(decoder); }
 
 	/**
-	 * The sample on show, counted from 0; -1 when there is none: nothing was drawn
-	 * since the handler was activated, or the time left the media.
+	 * The sample that was drawn last, counted from 0; -1 when there is none.
 	 */
-	int32 shownSample() const { return _shownSample; }
+	int32 shownSample() const { return _drawnSample - 1; }
 
 	/**
 	 * The sample that the decoder decoded last, counted from 0: the one that the
 	 * next delta frame continues from; -1 when it starts again at a key frame.
 	 */
-	int32 decodedSample() const { return _decodedSample; }
+	int32 decodedSample() const { return _decodeOrder - 1; }
 
-	/** The queue that the release chose. */
-	VideoQueue &queue() { return *_queue; }
+	/**
+	 * The sample whose picture is in the image buffer of the codec, counted
+	 * from 0; -1 for none.
+	 */
+	int32 referenceSample() const { return _referenceSample - 1; }
 
 protected:
 	QuickTime::ComponentResult idle(QuickTime::TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) override;
-	void endOfMedia() override;
 
 private:
 	class IcmDecoder;
-	class QueueBridge;
 
-	Common::ScopedPtr<VideoQueue> _queue;
+	/**
+	 * A sample of the queue: when it is shown and what the decoder has done
+	 * with it.
+	 */
+	struct QueueEntry {
+		int32 id;                          // Counts the entries in the order of the queue, for ever.
+		int32 sample;                      // Counted from 1.
+		QuickTime::TimeValue displayTime;  // Movie time: where the sample starts.
+		QuickTime::TimeValue duration;     // Movie time.
+		bool sync;                         // A key frame.
+		bool endOfSegment;                 // The samples before it, in the order of play, are of another piece of the movie.
+		bool beforeEdit;                   // 4.1.2 and later: it starts before the media time of its edit.
+		bool completed;
+		bool submitted;
+		bool reference;                    // It was decoded to build the picture of the codec, not to be drawn.
+
+		QueueEntry() : id(0), sample(0), displayTime(0), duration(0), sync(false), endOfSegment(false), beforeEdit(false), completed(false),
+			submitted(false), reference(false) {}
+	};
+
+	/** The edit that the queue works in. */
+	struct EditSpan {
+		int32 index;                       // Counted from 1, 0 for none.
+		QuickTime::TimeValue start;        // Movie time.
+		QuickTime::TimeValue end;
+		QuickTime::TimeValue mediaTime;
+		QuickTime::Fixed rate;
+
+		EditSpan() : index(0), start(-1), end(0), mediaTime(0), rate(0) {}
+	};
+
+	struct TaskPass {
+		uint32 flags;
+		uint32 result;
+		QuickTime::TimeValue movieTime;
+		int32 timeOffset;
+		bool resetQueue;
+		bool decodedCurrentFrame;
+		QuickTime::ComponentResult error;
+	};
+
+	// The task (video_task.cpp)
+	QuickTime::ComponentResult runTask(uint32 flags, QuickTime::TimeValue movieTime, uint32 &result);
+	void taskPass(TaskPass &pass);
+	void decodeAndFlush(TaskPass &pass, int32 sample, bool flushQueueAfter);
+	void decodeQueue(TaskPass &pass, int32 entry, int32 sample, bool syncOnly, bool wantAhead, bool decodeKey);
+	bool decodeIfSampleDue(QuickTime::TimeValue movieTime);
+	QuickTime::ComponentResult decodeCurrentFrame(int32 sample, QuickTime::TimeValue movieTime, bool forceDraw, bool allowAsync, uint32 *drawn);
+	QuickTime::ComponentResult decompressSample(int32 sample, uint32 flags, DecodedFrame &frame);
+	QuickTime::ComponentResult redisplay();
+	void primeDecoder(int32 sample);
+	QuickTime::ComponentResult updateSample(QuickTime::TimeValue mediaTime, Layer *target, uint32 &result);
+	QuickTime::ComponentResult repaint(QuickTime::TimeValue mediaTime, Layer *target, uint32 &result);
+
+	// The queue (video_queue.cpp)
+	void fetchAndQueue(QuickTime::TimeValue fetchTime, int32 lookahead, bool force);
+	void flushQueue();
+	void flushQueueUntil(int32 id);
+	QueueEntry *entryOf(int32 id);
+	int32 nextOf(int32 id) const;
+	int32 previousOf(int32 id) const;
+	int32 firstEntry() const;
+	int32 lastEntry() const;
+	void markQueueDirty();
+	void forgetEdit();
+	void rebaseQueue();
+	bool makeRoomForEntry();
+	void sizeQueue();
+	bool editInfo(int32 index, EditSpan &span) const;
+	int32 editIndexAt(QuickTime::TimeValue movieTime) const;
+	void cacheEdit(const EditSpan &span);
+	static QuickTime::Fixed invertRate(QuickTime::Fixed rate);
+
+	// What the media says; the samples are counted from 1 here
+	int32 sampleNumberAt(QuickTime::TimeValue mediaTime) const;
+	bool sampleTime(int32 sample, QuickTime::TimeValue &start, QuickTime::TimeValue &duration) const;
+	bool resolveSampleWindow(int32 sample, int32 &rangeStart, int32 &rangeEnd, bool &exact);
+	QuickTime::TimeValue sampleStartInMovie(int32 sample, QuickTime::TimeValue baseTime, QuickTime::TimeValue offset, QuickTime::Fixed rate) const;
+	int32 rewoundStart(bool force, QuickTime::TimeValue fetchTime, QuickTime::TimeValue editBaseMediaTime, QuickTime::TimeValue mediaStart, int32 tail,
+		int32 requested);
+
+	const QuickTime::Version _version;
 	Common::ScopedPtr<FrameDecoder> _decoder;
-	Common::ScopedPtr<QueueBridge> _bridge;
-	int32 _shownSample;
-	int32 _decodedSample;
+	Layer *_target;                         // Where the task draws.
 
-	QuickTime::ComponentResult decodeThrough(uint32 sample, Layer *target);
-	QuickTime::ComponentResult decodeOne(uint32 sample, bool draw, Layer *target);
+	// Where the decoder is; the samples are counted from 1 and 0 stands for none
+	int32 _drawnSample;
+	int32 _referenceSample;
+	int32 _decodeOrder;
+	QuickTime::TimeValue _drawnTime;       // The movie time at which the sample drawn last starts.
+	QuickTime::Matrix _trackMatrix;        // The matrix and the clip that the pictures were drawn with.
+	QuickTime::Region _clip;
+	bool _hasClip;
+	int32 _windowStart;
+	int32 _windowEnd;
+	bool _temporalCodec;
+	bool _queueNeedsReset;
+	bool _requireSyncSample;               // The last frame went through the picture of a codec that wants its frames in order: only a key frame goes straight.
+
+	// What the last task and the state of play left
+	bool _stoppedAfterForward;
+	QuickTime::Fixed _taskRate;
+	QuickTime::TimeValue _lastTaskTime;
+	bool _forward;
+	QuickTime::Fixed _frameStep;
+	int32 _decodeLead;
+	int32 _serviceMode;
+	QuickTime::TimeValue _queueLead;
+	bool _allKeyFrames;
+	uint32 _codecFlags;
+	QuickTime::Fixed _prerollRate;
+	bool _prerolling;
+	QuickTime::TimeValue _prerollTime;
+	QuickTime::TimeValue _primedTime;      // The movie time that a preroll prepared the queue for, until a task or a flush; -1 for none.
+
+	Common::Array<QueueEntry> _queue;
+	int32 _poolSize;                        // The number of entries that the queue holds at most.
+	int32 _nextId;
+	QuickTime::TimeValue _queuedTime;       // The movie time that the queue reaches, -1 for none.
+	QuickTime::TimeValue _queuedMediaTime;  // The media time where it goes on, -1 for none.
+	EditSpan _edit;                         // The edit of the last fetch.
+
+	// The task that is running (the movie asks the handler for one at a time)
+	bool _inTask;
+	uint32 _taskFlags;
+	QuickTime::TimeValue _taskTime;
+	uint32 _serviceSerial;
 };
 
 /**

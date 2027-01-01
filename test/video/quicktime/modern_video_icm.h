@@ -19,9 +19,11 @@
  *
  */
 
-// The video handler over the ICM: the sequences that it begins for the sample descriptions, what they are told of the destination, the
-// matrix, the clip and the mode, and the pictures that come out, with a codec whose picture is the sum of the frames decoded in order, so
-// that a frame in the wrong place changes the level of every pixel. Then a whole movie of the same samples through the runtime.
+// The video handler over the ICM: the sequences that it begins for the sample descriptions, what
+// they are told of the destination, the matrix, the clip and the mode, and the pictures that come
+// out, with a codec whose picture is the sum of the frames decoded in order, so that a frame in the
+// wrong place changes the level of every pixel. Then a whole movie of the same samples through the
+// runtime.
 
 #include <cxxtest/TestSuite.h>
 
@@ -42,7 +44,7 @@ inline int levelOf(const Graphics::Surface &surface, int x, int y) {
 
 class BufferedVideoHandler : public QuickTimeModern::VideoMediaHandler {
 public:
-	BufferedVideoHandler() : QuickTimeModern::VideoMediaHandler(new QuickTimeModern::SyncVideoQueue()) {}
+	BufferedVideoHandler() : QuickTimeModern::VideoMediaHandler(QuickTime::kVersion3_0) {}
 
 	QuickTime::ComponentResult initialize(QuickTimeModern::MediaHost &host, const QuickTimeModern::MediaInit &init) override {
 		const QuickTime::ComponentResult result = QuickTimeModern::VideoMediaHandler::initialize(host, init);
@@ -77,6 +79,7 @@ struct IcmRig {
 			QuickTimeModern::MediaServices services;
 			services.version = host._version;
 			services.capabilities = &host._capabilities;
+			services.version = version;
 			Common::ScopedPtr<QuickTimeModern::MediaHandlerComponent> component(QuickTimeModern::createVideoHandlerComponent(services));
 			handler = static_cast<QuickTimeModern::VideoMediaHandler *>(component->createHandler());
 		}
@@ -293,7 +296,8 @@ public:
 		TS_ASSERT_EQUALS(rig.codec->takeLog(), "10 11 12");
 		TS_ASSERT_EQUALS(rig.codec->openInstances(), 1);
 
-		// The first description is the same picture of the same size: its samples go through the open sequence
+		// The first description is the same picture of the same size: its samples go through the
+		// open sequence
 		rig.seekTo(30);
 		TS_ASSERT_EQUALS(rig.codec->takeLog(), "0 1 2 3");
 		TS_ASSERT_EQUALS(rig.codec->openInstances(), 1);
@@ -338,11 +342,12 @@ public:
 		TS_ASSERT_EQUALS(rig.level(20 + 63, 10 + 47), (int)spec.pictureAt(7));
 		TS_ASSERT_EQUALS(rig.level(20 + 64, 10 + 47), 0);
 
-		// The track moves: the next frame is drawn where it is now, and the frames that it continues from are not decoded again
+		// The track moves: what was drawn is not valid any more and the next frame is drawn where
+		// the track is now, from its key frame
 		rig.host.setMatrix(translation(40, 30));
 		rig.handler->displayStateChanged(true, false);
 		rig.task(80);
-		TS_ASSERT_EQUALS(rig.codec->takeLog(), "8");
+		TS_ASSERT_EQUALS(rig.codec->takeLog(), "5 6 7 8");
 		TS_ASSERT_EQUALS(rig.level(45, 35), (int)spec.pictureAt(8));
 	}
 
@@ -417,7 +422,7 @@ public:
 		TS_ASSERT_EQUALS(rig.level(25, 15), (int)spec.pictureAt(8));
 	}
 
-	void test_a_layer_that_shows_the_sample_is_put_into_the_movie_again_without_decoding() {
+	void test_a_layer_is_drawn_again_by_a_task_that_forces_it() {
 		const Spec spec = standard();
 		Rig rig(QuickTime::kVersion3_0, spec, 32, 0, true);
 
@@ -425,7 +430,7 @@ public:
 		TS_ASSERT_EQUALS(rig.codec->takeLog(), "5 6 7");
 
 		rig.task(73, QuickTimeModern::kTaskForce);
-		TS_ASSERT_EQUALS(rig.codec->takeLog(), "");
+		TS_ASSERT_EQUALS(rig.codec->takeLog(), "5 6 7");
 		TS_ASSERT(rig._result & QuickTimeModern::kResultDrew);
 		TS_ASSERT_EQUALS(rig.level(5, 5), (int)spec.pictureAt(7));
 	}
@@ -450,6 +455,98 @@ public:
 		rig.task(80);
 		TS_ASSERT_EQUALS(rig.codec->takeLog(), "8");
 		TS_ASSERT_EQUALS(rig.level(25, 15), (int)spec.pictureAt(8));
+	}
+
+	void test_a_frame_that_is_not_a_key_frame_cannot_make_the_picture_of_a_sequence_again_in_4_1_2() {
+		const Spec spec = standard();
+		Rig rig(QuickTime::kVersion4_12, spec);
+		rig.codec->_intermediateOnly = true;
+		rig.codec->_keyFrameToRebuild = true;
+
+		// A preroll makes the picture without drawing it, and the first task draws it
+		rig.handler->timeJumped();
+		rig.handler->preroll(73, 0x10000);
+		rig.handler->prerollDone();
+		TS_ASSERT_EQUALS(rig.codec->takeLog(), "5 6 7");
+		rig.handler->setRate(0x10000);
+		rig.task(73);
+		TS_ASSERT_EQUALS(rig.codec->takeLog(), "");
+		TS_ASSERT_EQUALS(rig.level(5, 5), (int)spec.pictureAt(7));
+
+		// The next frame depends on a picture that the sequence does not have any more: the chain
+		// is decoded again from its key frame
+		rig.task(80);
+		TS_ASSERT_EQUALS(rig.codec->takeLog(), "5 6 7 8");
+		TS_ASSERT_EQUALS(rig.level(5, 5), (int)spec.pictureAt(8));
+
+		// And the ones after it go on
+		rig.task(90);
+		TS_ASSERT_EQUALS(rig.codec->takeLog(), "9");
+	}
+
+	void test_the_frame_that_makes_the_picture_again_goes_on_in_3_0_and_for_a_codec_that_takes_it() {
+		const Spec spec = standard();
+
+		Rig old(QuickTime::kVersion3_0, spec);
+		old.codec->_intermediateOnly = true;
+		old.codec->_keyFrameToRebuild = true;
+		old.handler->timeJumped();
+		old.handler->preroll(73, 0x10000);
+		old.handler->prerollDone();
+		old.handler->setRate(0x10000);
+		old.codec->takeLog();
+		old.task(73);
+		old.task(80);
+		TS_ASSERT_EQUALS(old.codec->takeLog(), "8");
+
+		Rig other(QuickTime::kVersion4_12, spec);
+		other.codec->_intermediateOnly = true;
+		other.handler->timeJumped();
+		other.handler->preroll(73, 0x10000);
+		other.handler->prerollDone();
+		other.handler->setRate(0x10000);
+		other.codec->takeLog();
+		other.task(73);
+		other.task(80);
+		TS_ASSERT_EQUALS(other.codec->takeLog(), "8");
+		TS_ASSERT_EQUALS(other.level(5, 5), (int)spec.pictureAt(8));
+	}
+
+	void test_a_movie_that_stands_draws_its_picture_again_when_the_movie_asks_for_it() {
+		const Spec spec = standard();
+
+		// The picture is in the image buffer of the sequence: it is drawn from there
+		Rig buffered(QuickTime::kVersion3_0, spec);
+		buffered.codec->_intermediateOnly = true;
+		buffered.seekTo(73);
+		buffered.codec->takeLog();
+		buffered.handler->displayStateChanged(false, true);
+		buffered.task(73);
+		TS_ASSERT(buffered._result & QuickTimeModern::kResultDrew);
+		TS_ASSERT_EQUALS(buffered.codec->takeLog(), "");
+
+		// A picture that was decoded into the movie is made again from its key frame
+		Rig direct(QuickTime::kVersion3_0, spec);
+		direct.seekTo(73);
+		direct.codec->takeLog();
+		direct.handler->displayStateChanged(false, true);
+		direct.task(73);
+		TS_ASSERT(direct._result & QuickTimeModern::kResultDrew);
+		TS_ASSERT_EQUALS(direct.codec->takeLog(), "5 6 7");
+		TS_ASSERT_EQUALS(direct.level(5, 5), (int)spec.pictureAt(7));
+	}
+
+	void test_a_movie_that_plays_does_not_draw_its_picture_again_for_the_movie() {
+		const Spec spec = standard();
+		Rig rig(QuickTime::kVersion3_0, spec);
+		rig.seekTo(73);
+		rig.handler->setRate(0x10000);
+		rig.task(73);
+		rig.codec->takeLog();
+
+		rig.handler->displayStateChanged(false, true);
+		rig.task(73);
+		TS_ASSERT_EQUALS(rig.codec->takeLog(), "");
 	}
 
 	void test_a_frame_that_the_sequence_drew_directly_is_decoded_again_to_draw_it_again() {
@@ -601,7 +698,8 @@ public:
 			if (!rig.movie())
 				continue;
 
-			// The frames are decoded from the key frame, a seek forward in the interval goes on, the others start again
+			// The frames are decoded from the key frame, a seek forward in the interval goes on,
+			// the others start again
 			const Graphics::Surface *surface = rig.show(60);
 			TS_ASSERT_EQUALS(rig.codec().takeLog(), "5 6");
 			TS_ASSERT_EQUALS(QuickTimeModernVideoIcmTest::levelOf(*surface, 5, 5), (int)spec.pictureAt(6));

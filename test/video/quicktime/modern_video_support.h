@@ -22,9 +22,10 @@
 #ifndef TEST_VIDEO_QUICKTIME_MODERN_VIDEO_SUPPORT_H
 #define TEST_VIDEO_QUICKTIME_MODERN_VIDEO_SUPPORT_H
 
-// What the tests of the video handler share: a host with one video track of samples that a test describes (key frames, sample descriptions,
-// the bytes of every sample), a decoder that writes down what the handler asks of it, and a codec that makes a picture of the sum of the
-// frames that it was given, so that a wrong order of decoding shows in the pixels.
+// What the tests of the video handler share: a host with one video track of samples that a test
+// describes (key frames, sample descriptions, the bytes of every sample), a decoder that writes
+// down what the handler asks of it, and a codec that makes a picture of the sum of the frames that
+// it was given, so that a wrong order of decoding shows in the pixels.
 
 #include "backends/fs/posix/posix-fs-factory.h"
 #include "backends/graphics/null/null-graphics.h"
@@ -156,8 +157,8 @@ struct MediaSpec {
 };
 
 /**
- * What the track of a movie shows a media handler: a release, the compositor, the edits, the tables over a file of known bytes
- * and the settings that the movie keeps.
+ * What the track of a movie shows a media handler: a release, the compositor, the edits, the tables
+ * over a file of known bytes and the settings that the movie keeps.
  */
 class VideoHost : public QuickTimeModern::MediaHost {
 public:
@@ -207,7 +208,8 @@ public:
 		media.samples.declaredSamples = spec.count;
 		media.samples.hasStsz = true;
 
-		// A chunk for each sample; the description of a chunk is the one that its first sample starts
+		// A chunk for each sample; the description of a chunk is the one that its first sample
+		// starts
 		for (uint i = 0; i <= spec.descriptionAt.size(); i++) {
 			QuickTime::SampleToChunkEntry chunks;
 			chunks.firstChunk = i == 0 ? 0 : spec.descriptionAt[i - 1];
@@ -344,58 +346,64 @@ public:
  * A decoder that writes down what it is asked and answers what the test says.
  *
  * Its log is the samples that were decoded, in order, each followed by "*" when
- * it was drawn, and by ":" and the number of its description when the test asks
- * for that.
+ * it was not only catching up, and by ":" and the number of its description when
+ * the test asks for that; or the flags that each was decoded with.
  */
 class RecordingDecoder : public QuickTimeModern::FrameDecoder {
 public:
 	struct Call {
-		uint32 sample;
+		uint32 sample;       // Counted from 0, as the tests count them.
 		uint32 description;
-		bool draw;
+		uint32 flags;
 		QuickTimeModern::Layer *target;
 		uint32 size;
 	};
 
-	RecordingDecoder() : _ahead(false), _redraws(false), _resets(0) {}
+	RecordingDecoder() : _redraws(false), _sensitive(true), _refuseDirect(false), _temporal(true), _resets(0) {}
 
-	QuickTime::ComponentResult decodeFrame(uint32 sample, uint32 descriptionId, const Common::Array<byte> &data, bool draw,
-			QuickTimeModern::Layer *target) override {
+	QuickTime::ComponentResult decodeFrame(uint32 sample, uint32 descriptionId, const Common::Array<byte> &data, uint32 flags, QuickTimeModern::Layer *target,
+			QuickTimeModern::DecodedFrame &frame) override {
+		frame = QuickTimeModern::DecodedFrame();
+
+		// A frame that must be drawn straight into the movie goes offscreen when the codec cannot
+		if ((flags & QuickTimeModern::kFrameDontOffscreen) && (_refuseDirect || (flags & QuickTimeModern::kFrameUseImageBuffer))) {
+			_refused.push_back(sample - 1);
+			return QuickTimeModern::kCodecWouldOffscreenErr;
+		}
+
 		Call call;
-		call.sample = sample;
+		call.sample = sample - 1;
 		call.description = descriptionId;
-		call.draw = draw;
+		call.flags = flags;
 		call.target = target;
 		call.size = data.size();
 		_calls.push_back(call);
 
 		for (uint i = 0; i < _failures.size(); i++) {
-			if (_failures[i].first == sample)
+			if (_failures[i].first == sample - 1)
 				return _failures[i].second;
 		}
 
+		frame.usedImageBuffer = (flags & (QuickTimeModern::kFrameUseImageBuffer | QuickTimeModern::kFrameNoScreenUpdate)) != 0;
+		frame.sequenceSensitive = _sensitive;
 		return QuickTime::kNoErr;
 	}
 
 	void reset() override { _resets++; }
-	bool canDecodeAhead() const override { return _ahead; }
 
-	QuickTime::ComponentResult showFrame(uint32 sample, QuickTimeModern::Layer *target) override {
-		_shown.push_back(sample);
-		return QuickTime::kNoErr;
-	}
+	bool temporalCodec() const override { return _temporal; }
 
-	QuickTime::ComponentResult redrawFrame(uint32 sample, QuickTimeModern::Layer *target) override {
+	QuickTime::ComponentResult redrawFrame(uint32 flags, QuickTimeModern::Layer *target) override {
 		if (!_redraws)
 			return QuickTimeModern::kCodecUnimpErr;
 
-		_redrawn.push_back(sample);
+		_redrawn.push_back(flags);
 		return QuickTime::kNoErr;
 	}
 
 	/**
 	 * The samples decoded since the last call, as "5 6 7*", and the log is
-	 * cleared.
+	 * cleared: the star is on the frames that are not catching up.
 	 */
 	Common::String take(bool withDescription = false) {
 		Common::String text;
@@ -407,7 +415,7 @@ public:
 			if (withDescription)
 				text += Common::String::format(":%u", _calls[i].description);
 
-			if (_calls[i].draw)
+			if (!(_calls[i].flags & QuickTimeModern::kFrameCatchUp))
 				text += "*";
 		}
 
@@ -416,26 +424,39 @@ public:
 	}
 
 	/**
-	 * The samples shown after they were decoded ahead, as "4 5", and the list
-	 * is cleared.
+	 * The samples decoded since the last call with the flags that the codec was
+	 * given, as "5:3020 6:2020", and the log is cleared.
 	 */
-	Common::String takeShown() {
+	Common::String takeFlags() {
 		Common::String text;
-		for (uint i = 0; i < _shown.size(); i++)
-			text += Common::String::format(i ? " %u" : "%u", _shown[i]);
+		for (uint i = 0; i < _calls.size(); i++)
+			text += Common::String::format(i ? " %u:%04x" : "%u:%04x", _calls[i].sample, _calls[i].flags);
 
-		_shown.clear();
+		_calls.clear();
 		return text;
 	}
 
 	/**
-	 * The samples drawn again without being decoded, as "7 7", and the list is
-	 * cleared.
+	 * The frames that were refused for having to go offscreen, as "5 6", and
+	 * the list is cleared.
+	 */
+	Common::String takeRefused() {
+		Common::String text;
+		for (uint i = 0; i < _refused.size(); i++)
+			text += Common::String::format(i ? " %u" : "%u", _refused[i]);
+
+		_refused.clear();
+		return text;
+	}
+
+	/**
+	 * The flags of the pictures drawn again without being decoded, as "2501
+	 * 2501", and the list is cleared.
 	 */
 	Common::String takeRedrawn() {
 		Common::String text;
 		for (uint i = 0; i < _redrawn.size(); i++)
-			text += Common::String::format(i ? " %u" : "%u", _redrawn[i]);
+			text += Common::String::format(i ? " %04x" : "%04x", _redrawn[i]);
 
 		_redrawn.clear();
 		return text;
@@ -448,11 +469,13 @@ public:
 	void healAll() { _failures.clear(); }
 
 	Common::Array<Call> _calls;
-	Common::Array<uint32> _shown;
+	Common::Array<uint32> _refused;
 	Common::Array<uint32> _redrawn;
 	Common::Array<Common::Pair<uint32, QuickTime::ComponentResult> > _failures;
-	bool _ahead;
-	bool _redraws;   // Whether the decoder can draw the frame that it decoded last again.
+	bool _redraws;       // Whether the decoder can draw the picture of its image buffer again.
+	bool _sensitive;     // Whether the codec wants its frames in order.
+	bool _refuseDirect;  // Whether a frame that must be drawn straight into the movie is refused.
+	bool _temporal;
 	int _resets;
 };
 
@@ -461,15 +484,15 @@ struct HandlerRig {
 	RecordingDecoder *decoder;
 	QuickTimeModern::VideoMediaHandler *handler;
 
-	HandlerRig(QuickTime::Version version, const MediaSpec &spec, bool decoderRunsAhead = false)
-		: host(version), decoder(new RecordingDecoder()), handler(nullptr) {
+	HandlerRig(QuickTime::Version version, const MediaSpec &spec)
+		: host(version), decoder(new RecordingDecoder()), handler(nullptr), _result(0) {
 		host.build(spec);
-		decoder->_ahead = decoderRunsAhead;
 
 		// The release makes its handler as the registry does
 		QuickTimeModern::MediaServices services;
 		services.version = host._version;
 		services.capabilities = &host._capabilities;
+		services.version = version;
 		Common::ScopedPtr<QuickTimeModern::MediaHandlerComponent> component(QuickTimeModern::createVideoHandlerComponent(services));
 		handler = static_cast<QuickTimeModern::VideoMediaHandler *>(component->createHandler());
 		handler->setFrameDecoder(decoder);
@@ -486,22 +509,34 @@ struct HandlerRig {
 	}
 
 	/**
-	 * Seek: the movie tells the handler that its time jumped, and prepares it,
+	 * Seek while stopped: the movie tells the handler that its time jumped,
 	 * then one task.
 	 */
 	QuickTime::ComponentResult seekTo(QuickTime::TimeValue movieTime) {
 		handler->timeJumped();
-		handler->preroll(movieTime, 0x10000);
 		return task(movieTime);
 	}
+
+	/** Seek and prepare the play at a rate (PrerollMovie), then one task. */
+	QuickTime::ComponentResult seekPrepared(QuickTime::TimeValue movieTime, QuickTime::Fixed rate = 0x10000) {
+		handler->timeJumped();
+		handler->preroll(movieTime, rate);
+		handler->prerollDone();
+		return task(movieTime);
+	}
+
+	/** The rate of the movie changes: the movie tells the handler. */
+	void setRate(QuickTime::Fixed rate) { handler->setRate(rate); }
 
 	uint32 _result;
 };
 
 /**
- * A codec that makes a picture of one grey level: a key frame sets it to its value and a delta frame adds its value to it, so that the level
- * at a sample is the sum of the frames that were decoded in order since the last key frame, and a frame decoded out of order shows. It
- * writes the level into every pixel of the picture that it is asked for and keeps a log of the samples that it decoded.
+ * A codec that makes a picture of one grey level: a key frame sets it to its value and a delta
+ * frame adds its value to it, so that the level at a sample is the sum of the frames that were
+ * decoded in order since the last key frame, and a frame decoded out of order shows. It writes the
+ * level into every pixel of the picture that it is asked for and keeps a log of the samples that it
+ * decoded.
  */
 class SumCodec : public QuickTimeModern::ImageCodec {
 public:
@@ -534,13 +569,16 @@ public:
 		wants.extendWidth = 0;
 		wants.extendHeight = 0;
 
-		// The destination as it is, when the codec can write it, and the 32 bit format of the display otherwise
+		// The destination as it is, when the codec can write it, and the 32 bit format of the
+		// display otherwise
 		wants.pixelFormats.push_back(frame.destinationFormat);
 		wants.pixelFormats.push_back(QuickTimeModern::pixelFormatTagOf(Graphics::PixelFormat::createFormatBGRA32(), 0));
 		if (_intermediateOnly) {
 			wants.pixelFormats.remove_at(0);
 			wants.flags |= QuickTimeModern::kIcmRequiresOffscreen;
 		}
+
+		wants.keyFrameToRebuild = _keyFrameToRebuild;
 
 		return QuickTime::kNoErr;
 	}
@@ -593,13 +631,14 @@ public:
 		return text;
 	}
 
-	SumCodec() : _intermediateOnly(false), _failAt(-1), _opened(0), _closed(0) {}
+	SumCodec() : _intermediateOnly(false), _keyFrameToRebuild(false), _failAt(-1), _opened(0), _closed(0) {}
 
 	/** The instances of the codec that are open: a sequence holds one. */
 	int openInstances() const { return _opened - _closed; }
 
 	Common::Array<uint32> _log;
 	bool _intermediateOnly;
+	bool _keyFrameToRebuild;  // A frame that is not a key frame cannot make the picture of the sequence again (4.1.2 and 5.02).
 	int32 _failAt;       // A sample that the codec refuses as damaged; -1 for none.
 	int _opened;
 	int _closed;

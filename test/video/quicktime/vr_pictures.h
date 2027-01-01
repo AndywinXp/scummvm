@@ -34,17 +34,23 @@
 #include "video/quicktime/modern/runtime.h"
 #include "video/quicktime/vr/bar.h"
 
-// The pictures that the movies of QuickTime VR show through the movie at the three releases of the modern engine, at 32, 24 and 15 bits, against the pictures
-// that the original engine drew for the same movie, the same views and the same display (the display of 16 bits of the original has five bits for each colour,
-// which is 15 here): the first picture, three views set with the player and, for a panorama, the picture with the hot spots shown by a press on the bar and a
-// picture in motion. The rows of the picture and the rows of the bar under it are each compared by the MD5 of their red, green and blue bytes. The movies are
-// the ones of the corpus that QUICKTIME_VR_MOVIES names, and the bar needs the resource pack that QUICKTIME_RESOURCE_PACK names; without either the test passes
-// at once.
+// The pictures that the movies of QuickTime VR show through the movie at the three releases of the
+// modern engine, at 32, 24 and 15 bits, against the pictures that the original engine drew for the
+// same movie, the same views and the same display (the display of 16 bits of the original has five
+// bits for each colour, which is 15 here): the first picture, three views set with the player and,
+// for a panorama, the picture with the hot spots shown by a press on the bar and a picture in
+// motion. The rows of the picture and the rows of the bar under it are each compared by the MD5 of
+// their red, green and blue bytes. The movies are the ones of the corpus that QUICKTIME_VR_MOVIES
+// names, and the bar needs the resource pack that QUICKTIME_RESOURCE_PACK names; without either the
+// test passes at once.
 //
-// A difference that is understood does not fail the test: kUnderstood lists the cases and why they differ, and a case of it that becomes equal fails the test,
-// so that the list is shortened when a cause is gone. For the look of a case: QUICKTIME_VR_PICTURES_LIST names a file that gets one line for each picture, in
-// the layout of the data, QUICKTIME_VR_PICTURES_DUMP a folder that gets the picture of each case that differs (of every case when
-// QUICKTIME_VR_PICTURES_DUMPALL is set), and QUICKTIME_VR_PICTURES_ONLY, _RELEASES and _DEPTHS (lists separated by commas) choose the cases that are run.
+// A difference that is understood does not fail the test: kUnderstood lists the cases and why they
+// differ, and a case of it that becomes equal fails the test, so that the list is shortened when a
+// cause is gone. For the look of a case: QUICKTIME_VR_PICTURES_LIST names a file that gets one line
+// for each picture, in the layout of the data, QUICKTIME_VR_PICTURES_DUMP a folder that gets the
+// picture of each case that differs (of every case when QUICKTIME_VR_PICTURES_DUMPALL is set), and
+// QUICKTIME_VR_PICTURES_ONLY, _RELEASES and _DEPTHS (lists separated by commas) choose the cases
+// that are run.
 
 namespace QuickTimeVrPicturesTest {
 
@@ -66,7 +72,8 @@ const MovieFile kMovies[] = {
 	{"chapel", "qt2.12_qtvr32/chapel.mov", false},
 	{"The_Cube", "qt2.12_qtvr32/The_Cube.mov", false},
 
-	// The other movies of the corpus that the engine plays as QuickTime VR: panoramas of both file formats, and objects
+	// The other movies of the corpus that the engine plays as QuickTime VR: panoramas of both file
+	// formats, and objects
 	{"QTVR2", "qt3.0_cd_mac/QTVR2.mov", true},
 	{"Sample.Pano", "qt3.0_cd_mac/Sample.Pano.mov", true},
 	{"Mars_Now", "qt3.0_cd_mac/Mars_Now.mov", true},
@@ -110,10 +117,7 @@ struct Understood {
 };
 
 const Understood kUnderstood[] = {
-	{"skull,Sample.Object_flattened,Leveled_Head,face,KEYW_ITA,SkullCrusher,The_Cube", "3", "32,24", "view0,view1,view2", "picture",
-		"a zoomed object drawn to 24 or 32 bits at release 3.0: the movie scales the track with another resampling than the original's (a fifth of the "
-		"pixels, by up to 120 levels); the pictures of the other releases and of 15 bits are the original's, and so is the zoomed picture of the chapel"},
-	{"SkullCrusher", "3", "15", "view0,view1,view2", "picture",
+	{"SkullCrusher", "3", "32,24,15", "view0,view1,view2", "picture",
 		"a zoomed object of Sorenson Video 1 frames at release 3.0: the movie scales the track with another resampling than the original's"},
 	{nullptr, nullptr, nullptr, nullptr, nullptr, nullptr}
 };
@@ -306,8 +310,8 @@ class QuickTimeVrPicturesTestSuite : public CxxTest::TestSuite {
 		}
 	}
 
-	// The picture of a panorama with its hot spots shown: the middle of the button of the bar that shows them is pressed, and the earlier releases show them
-	// while it is held
+	// The picture of a panorama with its hot spots shown: the middle of the button of the bar that
+	// shows them is pressed, and the earlier releases show them while it is held
 	void checkHotSpots(Common::DumpFile *list, const QuickTimeVrPicturesTest::MovieFile &file, int release, int depth) {
 		Rig rig(versionOf(release), depth, QuickTimeVrGlueTest::resourcePack());
 		QuickTime::Movie *movie = rig.openFile("QUICKTIME_VR_MOVIES", file.path);
@@ -332,8 +336,8 @@ class QuickTimeVrPicturesTestSuite : public CxxTest::TestSuite {
 		movie->handleEvent(QuickTimeVrGlueTest::mouseEvent(Common::EVENT_MOUSEMOVE, button.x, button.y));
 		movie->handleEvent(QuickTimeVrGlueTest::mouseEvent(Common::EVENT_LBUTTONDOWN, button.x, button.y));
 
-		// The original was told of the mouse by calls and its pointer was somewhere else, so that no button named itself after the release: here the pointer
-		// leaves too
+		// The original was told of the mouse by calls and its pointer was somewhere else, so that
+		// no button named itself after the release: here the pointer leaves too
 		if (release == 5) {
 			movie->handleEvent(QuickTimeVrGlueTest::mouseEvent(Common::EVENT_LBUTTONUP, button.x, button.y));
 			movie->handleEvent(QuickTimeVrGlueTest::mouseEvent(Common::EVENT_MOUSEMOVE, -1000, -1000));
@@ -345,8 +349,8 @@ class QuickTimeVrPicturesTestSuite : public CxxTest::TestSuite {
 			check(list, file.name, release, depth, "hot", *picture, movie->palette(), barHeight);
 	}
 
-	// The picture of a panorama that is made while its view moves, with the quality of a view in motion: the first view of the list, asked for as a picture in
-	// motion and drawn once
+	// The picture of a panorama that is made while its view moves, with the quality of a view in
+	// motion: the first view of the list, asked for as a picture in motion and drawn once
 	void checkMotion(Common::DumpFile *list, const QuickTimeVrPicturesTest::MovieFile &file, int release, int depth) {
 		Rig rig(versionOf(release), depth, QuickTimeVrGlueTest::resourcePack());
 		QuickTime::Movie *movie = rig.openFile("QUICKTIME_VR_MOVIES", file.path);

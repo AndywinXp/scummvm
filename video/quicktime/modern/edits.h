@@ -38,8 +38,19 @@ struct Edit {
 	QuickTime::TimeValue mediaTime;  // Media time scale, -1 for an empty edit.
 	QuickTime::Fixed rate;           // 16.16: media time per movie time; the mapping takes 0 as 1.0.
 
-	/** An empty edit shows nothing for its duration. */
+	/**
+	 * An empty edit shows nothing for its duration: nothing in it maps to a
+	 * media time.
+	 */
 	bool isEmpty() const { return mediaTime < 0; }
+
+	/**
+	 * An edit that the list marks as empty, with a media time of -1. The search
+	 * for an interesting time, the segment of a track and the question whether a
+	 * track has an edit to play take only this one for empty: an edit with a media
+	 * time below -1 is empty for the mapping (isEmpty()) but is no gap there.
+	 */
+	bool isGap() const { return mediaTime == -1; }
 };
 
 /**

@@ -232,14 +232,22 @@ public:
 	virtual QuickTime::ComponentResult preroll(QuickTime::TimeValue movieTime, QuickTime::Fixed rate) { return QuickTime::kNoErr; }
 
 	/**
+	 * The preroll went through every handler of the movie, and this is the second
+	 * pass over them: queue what the time that was prepared needs.
+	 */
+	virtual void prerollDone() {}
+
+	/**
 	 * The time of the movie was set: what was prepared for the old time is
 	 * stale.
 	 */
 	virtual void timeJumped() {}
 
 	/**
-	 * The active segment changed (SetActiveSegment); a start below 0 is the
-	 * whole movie.
+	 * The active segment of the track changed (SetActiveSegment): the part of
+	 * the segment of the movie that the track shows media in, or -1 and -1 when it
+	 * shows none. The movie tells it when the segment of the movie is set, the
+	 * generic handler when it refreshes the segment of an active track.
 	 */
 	virtual void setActiveSegment(QuickTime::TimeValue start, QuickTime::TimeValue end) {}
 
@@ -266,9 +274,16 @@ public:
 
 	/**
 	 * The edit list of the track changed (TrackEdited): the caches of times are
-	 * stale.
+	 * stale. A track that is switched on or off is not an edit of any track.
 	 */
 	virtual void trackEdited() {}
+
+	/**
+	 * A track of the movie was switched on or off (MediaTrackReferencesChanged): a
+	 * handler that follows other tracks through the references between them looks
+	 * at them again. The movie tells every handler at its next task.
+	 */
+	virtual void trackReferencesChanged() {}
 
 	/**
 	 * The task of the handler: make the media show what the movie time asks
@@ -543,6 +558,21 @@ public:
 
 protected:
 	/**
+	 * The key frames around a sample (GetSyncSampleRange), the samples counted
+	 * from 1 and 0 standing for none.
+	 *
+	 * @param sampleNumber  The sample, counted from 1.
+	 * @param next          Whether the range is the one that ends at the key frame
+	 *                      at or after the sample (going forward) or the one that
+	 *                      starts at the key frame at or before it.
+	 * @param rangeStart    Receives the first key frame of the range.
+	 * @param rangeEnd      Receives the last.
+	 * @param exact         Receives whether the sample is a key frame.
+	 * @return false for a sample that the media does not have
+	 */
+	bool syncRange(uint32 sampleNumber, bool next, int32 &rangeStart, int32 &rangeEnd, bool &exact) const;
+
+	/**
 	 * Serve a media time: the MediaIdle of the specialised handler.
 	 *
 	 * @param flags      The flags of the task.
@@ -594,6 +624,13 @@ protected:
 	QuickTime::Fixed rate() const { return _rate; }
 	uint32 playHints() const { return _hints; }
 
+	/**
+	 * The movie time of the task that the handler is serving, as the movie gave it
+	 * to task(); -1 before the first task. A handler that finds the sample of its
+	 * own for the end of the segment (the sprite handler) looks one tick back from it.
+	 */
+	QuickTime::TimeValue taskTime() const { return _taskTime; }
+
 	/** The start of the active segment of the track, -1 for none. */
 	QuickTime::TimeValue activeStart() const { return _activeStart; }
 
@@ -623,6 +660,27 @@ protected:
 	void invalidate();
 
 	/**
+	 * Serve a media time: make the layer of the track when the handler needs one,
+	 * call idle() with the layer or the surface that the tracks share, and put the
+	 * layer into the movie after a picture was drawn. task() does it for the
+	 * sample that differs from the one on show; a handler that has tasks of its
+	 * own does it for every task.
+	 *
+	 * @param mediaTime  The media time, given to idle().
+	 * @param flags      The flags of the task, given to idle().
+	 * @param sample     The sample or the number that names this service: the layer
+	 *                   is not drawn again for a number that it shows already.
+	 * @param result     Receives the MediaTaskResult bits that idle() answered.
+	 */
+	QuickTime::ComponentResult serviceMedia(QuickTime::TimeValue mediaTime, uint32 flags, int32 sample, uint32 &result);
+
+	/**
+	 * Where the handler draws now: the layer of the track when it has one, the
+	 * layer that the tracks share otherwise, 0 for a handler with no picture.
+	 */
+	Layer *drawTarget();
+
+	/**
 	 * The next movie time at which the track shows another sample, in the
 	 * direction of the rate, through the edits of the track.
 	 *
@@ -643,6 +701,7 @@ private:
 	uint32 _capabilities;
 	QuickTime::TimeValue _activeStart;
 	QuickTime::TimeValue _activeEnd;
+	QuickTime::TimeValue _taskTime;
 	int32 _shownSample;
 	QuickTime::TimeValue _lastTaskTime;
 	QuickTime::TimeValue _nextInterestingTime;
@@ -660,10 +719,8 @@ private:
 	void updateLayer();
 	void dropLayer();
 	void prefillLayer(Layer *destination);
-	QuickTime::ComponentResult serviceMedia(QuickTime::TimeValue mediaTime, uint32 flags, int32 sample, uint32 &result);
 	QuickTime::TimeValue storageNextTime(uint32 flags, QuickTime::TimeValue startTime, QuickTime::Fixed rate, QuickTime::TimeValue endTime, bool &known) const;
 	QuickTime::TimeValue nextInEdits(QuickTime::TimeValue startTime, QuickTime::Fixed rate, QuickTime::TimeValue comparisonTime) const;
-	bool syncRange(uint32 sampleNumber, bool next, int32 &rangeStart, int32 &rangeEnd, bool &exact) const;
 	int32 descriptionBoundary(uint32 sample, uint32 descriptionId, bool forward) const;
 };
 
@@ -701,11 +758,11 @@ QuickTime::ComponentDescription describeMediaHandler(QuickTime::OSType mediaType
  * registers them.
  */
 struct MediaServices {
-	QuickTime::Version version;
 	const ModernCapabilities *capabilities;
 	SoundClockComponent *soundClock;   // The clock that the sound handler offers to its movie.
+	QuickTime::Version version;        // The release, for a handler whose work differs between them.
 
-	MediaServices() : version(QuickTime::kVersion1_1), capabilities(nullptr), soundClock(nullptr) {}
+	MediaServices() : capabilities(nullptr), soundClock(nullptr), version(QuickTime::kVersion3_0) {}
 };
 
 /**

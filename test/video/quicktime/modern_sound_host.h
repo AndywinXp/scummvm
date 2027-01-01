@@ -93,7 +93,7 @@ class QuickTimeModernSoundHostTestSuite : public CxxTest::TestSuite {
 
 		void run(uint ms) {
 			for (uint done = 0; done < ms; done += 5) {
-				rig.runtime().task();
+				rig.runtime().taskMovie(movie);
 
 				_carry += _rate * 5.0 / 1000.0;
 				const uint frames = (uint)_carry;

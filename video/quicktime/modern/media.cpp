@@ -86,7 +86,8 @@ bool needsOffscreenLayer(const CompositionFacts &facts) {
 	if (isTrackOpaque(mode, facts.hasMatte))
 		return false;
 
-	// Modes whose low six bits are 0 are the plain copies; the alpha modes are not told apart from them
+	// Modes whose low six bits are 0 are the plain copies; the alpha modes are not told apart from
+	// them
 	const bool drawsMode = (caps & kHandlerCanTransferMode) != 0 || (facts.graphicsMode & 0x3F) == 0;
 	const bool drawsMatte = !facts.hasMatte || (caps & kHandlerCanMatte) != 0;
 	return !(drawsMode && drawsMatte);
@@ -185,8 +186,8 @@ TimeValue EditSearch::run() {
 			continue;
 		}
 
-		// An empty edit shows no sample
-		if (!edit.isEmpty()) {
+		// A gap shows no sample
+		if (!edit.isGap()) {
 			TimeValue answer = -1;
 			const Outcome outcome = searchSamples(edit, answer);
 			if (outcome == kAnswer)
@@ -336,7 +337,7 @@ TimeValue findNextInterestingMovieTime(const EditMap &edits, const MediaHandler 
 }
 
 GenericMediaHandler::GenericMediaHandler() : _host(nullptr), _active(false), _rate(0), _hints(0), _capabilities(0), _activeStart(-1), _activeEnd(0),
-		_shownSample(-1), _lastTaskTime(-1), _nextInterestingTime(-1), _needsUpdate(false), _endOfMediaNotified(false), _layer(nullptr),
+		_taskTime(-1), _shownSample(-1), _lastTaskTime(-1), _nextInterestingTime(-1), _needsUpdate(false), _endOfMediaNotified(false), _layer(nullptr),
 		_layerSample(-1), _layerIdentity(false) {
 	matrixIdentity(_drawMatrix);
 	matrixIdentity(_composeMatrix);
@@ -384,14 +385,8 @@ void GenericMediaHandler::timeJumped() {
 }
 
 void GenericMediaHandler::setActiveSegment(TimeValue start, TimeValue end) {
-	// A start below 0 is the whole movie, which for a track is all of its edits
-	if (start < 0) {
-		_activeStart = 0;
-		_activeEnd = _host ? _host->edits().duration() : end;
-	} else {
-		_activeStart = start;
-		_activeEnd = end;
-	}
+	_activeStart = start;
+	_activeEnd = end;
 }
 
 void GenericMediaHandler::setPlayHints(uint32 hints, uint32 mask) {
@@ -474,7 +469,7 @@ void GenericMediaHandler::refreshActiveSegment() {
 			if (editStart >= activeEnd)
 				break;
 
-			if (!edit.isEmpty() && !(first < 0 && editStart + editDuration <= activeStart)) {
+			if (!edit.isGap() && !(first < 0 && editStart + editDuration <= activeStart)) {
 				if (first < 0) {
 					if (editStart < activeStart) {
 						editDuration = editStart + editDuration - activeStart;
@@ -495,8 +490,8 @@ void GenericMediaHandler::refreshActiveSegment() {
 		}
 	}
 
-	_activeStart = first;
-	_activeEnd = last;
+	if (first != _activeStart || last != _activeEnd)
+		setActiveSegment(first, last);
 }
 
 void GenericMediaHandler::calculateNextInterestingTime(TimeValue trackTime) {
@@ -518,6 +513,8 @@ ComponentResult GenericMediaHandler::task(uint32 flags, TimeValue movieTime, uin
 	if (!_host)
 		return kNoErr;
 
+	_taskTime = movieTime;
+
 	enum Step {
 		kCompare,     // compare the sample of the media time with the one on show
 		kServe,       // serve the media whatever the sample
@@ -530,7 +527,8 @@ ComponentResult GenericMediaHandler::task(uint32 flags, TimeValue movieTime, uin
 	int32 sample = -1;
 	Step step;
 
-	// The track time is mapped again one tick earlier when it is the end of the active segment and has no media
+	// The track time is mapped again one tick earlier when it is the end of the active segment and
+	// has no media
 	for (;;) {
 		mediaTime = _host->movieToMediaTime(trackTime);
 
@@ -694,6 +692,14 @@ ComponentResult GenericMediaHandler::serviceMedia(TimeValue mediaTime, uint32 fl
 	return error;
 }
 
+Layer *GenericMediaHandler::drawTarget() {
+	updateLayer();
+	if (_layer)
+		return _layer;
+
+	return (_capabilities & kHandlerHasSpatial) ? _host->compositor().composite() : nullptr;
+}
+
 void GenericMediaHandler::composeLayer(const Layer &layer, const Matrix &matrix, const GraphicsMode &mode, Layer *destination) {
 	const Common::Rect source(layer.bounds().width(), layer.bounds().height());
 	const Matte *matte = _host->matte();
@@ -724,8 +730,9 @@ void GenericMediaHandler::updateLayer() {
 		return;
 	}
 
-	// A layer of the size of the track is put into the movie through the whole matrix when the handler cannot draw it or
-	// a matte is applied; otherwise the layer is the area of the movie that the track covers, at its place
+	// A layer of the size of the track is put into the movie through the whole matrix when the
+	// handler cannot draw it or a matte is applied; otherwise the layer is the area of the movie
+	// that the track covers, at its place
 	const Common::Rect original(0, 0, fixRound(_host->trackInfo().width), fixRound(_host->trackInfo().height));
 	Common::Rect natural = original;
 	transformRect(display, natural);
@@ -899,7 +906,8 @@ TimeValue GenericMediaHandler::nextInterestingTimeFrom(uint32 flags, TimeValue m
 	if (!_host)
 		return -1;
 
-	// A handler that has steps of its own answers the step search through nextInterestingTime(); the tables answer the others
+	// A handler that has steps of its own answers the step search through nextInterestingTime();
+	// the tables answer the others
 	if (flags & kNextTimeStep)
 		return nextInterestingTime(flags, mediaTime, rate, nullptr);
 
@@ -910,14 +918,16 @@ bool GenericMediaHandler::sampleAtMediaTime(TimeValue mediaTime, uint32 &sample,
 	return _host && _host->samples().sampleAtTime(mediaTime, sample, start, duration);
 }
 
-// The next interesting time of the tables: the start of a sample, a key frame, or the sample where the description changes
+// The next interesting time of the tables: the start of a sample, a key frame, or the sample where
+// the description changes
 TimeValue GenericMediaHandler::storageNextTime(uint32 flags, TimeValue startTime, Fixed rate, TimeValue endTime, bool &known) const {
 	known = true;
 	const SampleSource &samples = _host->samples();
 	const bool forward = rate >= 0;
 	bool includeEdge = (flags & kNextTimeEdgeOK) != 0;
 
-	// Only the low byte of the flags names the kind of search, and a step is a search for the next sample
+	// Only the low byte of the flags names the kind of search, and a step is a search for the next
+	// sample
 	uint32 search = flags & 0xFF;
 	if (flags & kNextTimeStep)
 		search |= kNextTimeMediaSample;
@@ -1010,7 +1020,8 @@ TimeValue GenericMediaHandler::storageNextTime(uint32 flags, TimeValue startTime
 		return -1;
 	}
 
-	// The change of the sample description: the time of the sample where the tables switch to another description
+	// The change of the sample description: the time of the sample where the tables switch to
+	// another description
 	if (!samples.sampleAtTime(startTime, sample, &start, &length))
 		return -1;
 
@@ -1187,7 +1198,8 @@ bool MediaHandlerComponent::canDo(int16 selector) const {
 }
 
 ComponentResult MediaHandlerComponent::dispatch(ComponentInstance *instance, int16 selector, void *params) {
-	// The raw selectors of the component interface are not decoded: the typed protocol is the way in
+	// The raw selectors of the component interface are not decoded: the typed protocol is the way
+	// in
 	return kBadComponentSelector;
 }
 

@@ -22,8 +22,8 @@
 #ifndef TEST_VIDEO_QUICKTIME_MODERN_MEDIA_SUPPORT_H
 #define TEST_VIDEO_QUICKTIME_MODERN_MEDIA_SUPPORT_H
 
-// A host for a media handler: one track of a movie with its tables, its data, its edits and what the movie hands to a handler, and a
-// handler that records what the generic handler asks of it.
+// A host for a media handler: one track of a movie with its tables, its data, its edits and what
+// the movie hands to a handler, and a handler that records what the generic handler asks of it.
 
 #include "common/memstream.h"
 #include "common/ptr.h"
@@ -45,8 +45,9 @@ public:
 };
 
 /**
- * What the track of a movie shows a media handler: a release, the compositor, the edits, the tables over a file of
- * known bytes, and the settings that the movie keeps (matrix, clip, mode, matte, active segment).
+ * What the track of a movie shows a media handler: a release, the compositor, the edits, the tables
+ * over a file of known bytes, and the settings that the movie keeps (matrix, clip, mode, matte,
+ * active segment).
  */
 class FakeHost : public QuickTimeModern::MediaHost {
 public:
@@ -63,8 +64,9 @@ public:
 	}
 
 	/**
-	 * Make the media: `count` samples of `duration` ticks of a media scale of 600, `perChunk` to a chunk, in a file of 4096 bytes,
-	 * every sample `size` bytes, one description. The track is `width` x `height` pixels.
+	 * Make the media: `count` samples of `duration` ticks of a media scale of 600, `perChunk` to a
+	 * chunk, in a file of 4096 bytes, every sample `size` bytes, one description. The track is
+	 * `width` x `height` pixels.
 	 */
 	void makeMedia(uint32 count, uint32 duration, uint32 perChunk = 1, uint32 size = 16, int width = 64, int height = 48) {
 		QuickTime::MediaInfo &media = _track.media;
@@ -242,6 +244,23 @@ public:
 	using QuickTimeModern::GenericMediaHandler::playHints;
 	using QuickTimeModern::GenericMediaHandler::sampleAt;
 	using QuickTimeModern::GenericMediaHandler::surfaceOf;
+	using QuickTimeModern::GenericMediaHandler::taskTime;
+
+	struct Segment {
+		QuickTime::TimeValue start;
+		QuickTime::TimeValue end;
+	};
+
+	// The segments that the handler was told, in order
+	Common::Array<Segment> _segments;
+
+	void setActiveSegment(QuickTime::TimeValue start, QuickTime::TimeValue end) override {
+		Segment segment;
+		segment.start = start;
+		segment.end = end;
+		_segments.push_back(segment);
+		GenericMediaHandler::setActiveSegment(start, end);
+	}
 
 	Common::Array<Idle> _idle;
 	Common::Array<Compose> _compose;

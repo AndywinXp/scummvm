@@ -907,11 +907,11 @@ class QuickTimeModernCompositorKernelsTestSuite : public CxxTest::TestSuite {
 		TS_ASSERT_EQUALS(failures, 0);
 	}
 
-	// What the kernels do not reproduce yet, by cause: the pictures that are turned or skewed and drawn to 16 bits with the dither (the rows that they
-	// cover are the original's, the dither pattern of a picture that goes through a matrix is not), and the pictures drawn to 16 bits at twice their size:
-	// the enlargement of a picture of 24 bits with a start between two pixels, and for the later releases the one of a picture of 32 bits, which the
-	// converters write with the pixel after the end of a row, a bit that spills into the next pixel and a pair that moves when the row starts in the middle
-	// of one. The numbers are the cases of each release that differ; a case that becomes equal makes the number wrong.
+	// What the kernels do not reproduce: the pictures drawn to 16 bits at twice their size. The enlargement of a picture of 24 bits with a start between
+	// two pixels is drawn by QuickDraw, which writes the row a pixel to the left and leaves two pixels of other colours after it; for the later releases
+	// the one of a picture of 32 bits is made by converters that write the pixel after the end of a row, a bit that spills into the next pixel and a pair
+	// that moves when the row starts in the middle of one. The numbers are the cases of each release that differ; a case that becomes equal makes the
+	// number wrong.
 	static bool isTurned(const QuickTimeModernCompositorKernelsTest::ScaledCase &c) { return c.kind == 16 || c.kind == 17 || c.kind == 18; }
 
 	static void runScaled(QuickTime::Version version, const char *release, const char *file, uint knownTurned, uint knownSixteen) {
@@ -985,7 +985,7 @@ public:
 	void test_other_modes_of_3_0() { runModes(QuickTime::kVersion3_0, "3.0", "modes_300.txt"); }
 	void test_other_modes_of_4_12() { runModes(QuickTime::kVersion4_12, "4.1.2", "modes_412.txt"); }
 	void test_other_modes_of_5_02() { runModes(QuickTime::kVersion5_02, "5.02", "modes_502.txt"); }
-	void test_scaled_kernels_of_3_0() { runScaled(QuickTime::kVersion3_0, "3.0", "scaled_300.txt", 17, 3); }
-	void test_scaled_kernels_of_4_12() { runScaled(QuickTime::kVersion4_12, "4.1.2", "scaled_412.txt", 17, 21); }
-	void test_scaled_kernels_of_5_02() { runScaled(QuickTime::kVersion5_02, "5.02", "scaled_502.txt", 17, 21); }
+	void test_scaled_kernels_of_3_0() { runScaled(QuickTime::kVersion3_0, "3.0", "scaled_300.txt", 0, 3); }
+	void test_scaled_kernels_of_4_12() { runScaled(QuickTime::kVersion4_12, "4.1.2", "scaled_412.txt", 0, 21); }
+	void test_scaled_kernels_of_5_02() { runScaled(QuickTime::kVersion5_02, "5.02", "scaled_502.txt", 0, 21); }
 };

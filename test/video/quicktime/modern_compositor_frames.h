@@ -272,7 +272,7 @@ static bool compose(const Common::String &path, int depth, QuickTime::TimeValue 
 		}
 
 		const QuickTimeModern::Matte *matte = mattes[order[k]].isEmpty() ? nullptr : &mattes[order[k]];
-		compositor.draw(*layer, Common::Rect(layer->surface().w, layer->surface().h), matrices[order[k]], clip, matte, mode);
+		compositor.drawImage(*layer, Common::Rect(layer->surface().w, layer->surface().h), matrices[order[k]], clip, matte, mode);
 		compositor.releaseLayer(layer);
 	}
 

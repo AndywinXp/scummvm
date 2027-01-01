@@ -24,7 +24,8 @@
 #include "test/system/null_osystem.h"
 #include "test/video/quicktime/modern_movie_fakes.h"
 
-// The runtime of the modern engine: the movies that it opens, closes and tasks, and the errors that it keeps.
+// The runtime of the modern engine: the movies that it opens, closes and tasks, and the errors that
+// it keeps.
 
 class QuickTimeModernRuntimeTestSuite : public CxxTest::TestSuite {
 	typedef QuickTimeModern::ModernMovie ModernMovie;
@@ -111,7 +112,8 @@ public:
 			TS_ASSERT(runtime != nullptr);
 			TS_ASSERT_EQUALS(runtime->version(), releases[r]);
 
-			// the media handlers of the modern engine are in its manager, and the manager is the modern one
+			// the media handlers of the modern engine are in its manager, and the manager is the
+			// modern one
 			TS_ASSERT(runtime->components().count(QuickTime::ComponentDescription(QuickTimeModern::kMediaHandlerComponentType, 0, 0)) > 0);
 			delete runtime;
 		}
@@ -282,6 +284,12 @@ public:
 		ClockHook hook(rig, 0);
 		rig.env.hook = &hook;
 
+		// the first call starts at the second movie, which is not active
+		rig.runtime().task();
+		TS_ASSERT_EQUALS(hook.order().size(), 1u);
+		TS_ASSERT_EQUALS(hook.order()[0], 3u);
+
+		hook.clear();
 		rig.runtime().task();
 
 		TS_ASSERT_EQUALS(hook.order().size(), 2u);
@@ -296,7 +304,13 @@ public:
 		ClockHook hook(rig, 10);
 		rig.env.hook = &hook;
 
-		// the clock of the host moves by 10 ms in every task: the system clock of the movies does not
+		// the first call starts at the second movie
+		rig.runtime().task();
+		TS_ASSERT_EQUALS(hook.order().size(), 2u);
+		hook.clear();
+
+		// the clock of the host moves by 10 ms in every task: the system clock of the movies does
+		// not
 		rig.runtime().task();
 		TS_ASSERT_EQUALS(hook.readings().size(), 3u);
 		TS_ASSERT_EQUALS(hook.readings()[0], hook.readings()[1]);
@@ -316,6 +330,8 @@ public:
 		rig.env.hook = &hook;
 
 		rig.runtime().task();
+		hook.clear();
+		rig.runtime().task();
 
 		TS_ASSERT_EQUALS(hook.readings().size(), 3u);
 		TS_ASSERT_EQUALS(hook.readings()[1] - hook.readings()[0], 10000);
@@ -329,13 +345,16 @@ public:
 		ClockHook hook(rig, 20);
 		rig.env.hook = &hook;
 
-		// each movie takes 20 ms and the budget is 15: one movie for each call, then the pass starts again
-		const uint32 expected[] = {1, 2, 3, 1, 2};
+		// each movie takes 20 ms and the budget is 15: a call stops after one movie, and the next
+		// one starts one past it, so that the movie that follows the one that passed the deadline
+		// is left out; the first call starts at the second movie
+		const uint32 expected[] = {2, 0, 1, 3, 1};
 		for (int pass = 0; pass < 5; pass++) {
 			hook.clear();
 			rig.runtime().task();
-			TS_ASSERT_EQUALS(hook.order().size(), 1u);
-			TS_ASSERT_EQUALS(hook.order()[0], expected[pass]);
+			TS_ASSERT_EQUALS(hook.order().size(), expected[pass] ? 1u : 0u);
+			if (expected[pass] && !hook.order().empty())
+				TS_ASSERT_EQUALS(hook.order()[0], expected[pass]);
 		}
 	}
 
@@ -346,6 +365,8 @@ public:
 		ClockHook hook(rig, 1);
 		rig.env.hook = &hook;
 
+		rig.runtime().task();
+		hook.clear();
 		rig.runtime().task();
 		rig.runtime().task();
 		TS_ASSERT_EQUALS(hook.order().size(), 6u);
@@ -358,7 +379,7 @@ public:
 		ClockHook hook(rig, 20);
 		rig.env.hook = &hook;
 
-		rig.runtime().task();   // movie 1; the cursor waits at movie 2
+		rig.runtime().task();   // movie 2: the first call starts there
 		rig.runtime().closeMovie(movies[0]);
 		hook.clear();
 		rig.runtime().task();

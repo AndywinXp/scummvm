@@ -19,10 +19,11 @@
  *
  */
 
-// The generic media handler: its task (the mapping of the movie time, when the media is served, the end of media, the next interesting
-// time), the decision about composition, and the components that carry the handlers. The expectations are worked out by hand from the
-// way QuickTime serves a media; the tests that read the output of the original engine are in modern_samples_reference.h and
-// modern_media_reference.h.
+// The generic media handler: its task (the mapping of the movie time, when the media is served, the
+// end of media, the next interesting time), the decision about composition, and the components that
+// carry the handlers. The expectations are worked out by hand from the way QuickTime serves a
+// media; the tests that read the output of the original engine are in modern_samples_reference.h
+// and modern_media_reference.h.
 
 #include <cxxtest/TestSuite.h>
 
@@ -144,7 +145,8 @@ public:
 			{S, true, false, kModeSrcCopy, true},
 			{S | CX, true, false, kModeSrcCopy, false},
 			{S | NB | CX | CT | CM, true, true, kModeSrcCopy, true},
-			// what is not opaque needs a layer unless the handler draws the mode (or the mode is a copy) and honours the matte
+			// what is not opaque needs a layer unless the handler draws the mode (or the mode is a
+			// copy) and honours the matte
 			{S, false, false, kModeSrcOr, true},
 			{S | CT, false, false, kModeSrcOr, false},
 			{S, false, false, kModeBlend, true},
@@ -238,7 +240,8 @@ public:
 		task(handler, 150);
 		TS_ASSERT_EQUALS(handler._idle.size(), 4u);
 		TS_ASSERT_EQUALS(handler._idle[3].mediaTime, 150);
-		// back to a sample that was on show earlier: a movie that jumps back tells its handlers first
+		// back to a sample that was on show earlier: a movie that jumps back tells its handlers
+		// first
 		handler.timeJumped();
 		task(handler, 5);
 		TS_ASSERT_EQUALS(handler._idle.size(), 5u);
@@ -311,6 +314,20 @@ public:
 		task(other, 200);
 		TS_ASSERT_EQUALS(other._idle.size(), 0u);
 		TS_ASSERT_EQUALS(other._endOfMedia, 1);
+	}
+
+	void test_the_handler_knows_the_movie_time_of_the_task_that_it_serves() {
+		FakeHost host;
+		host.makeMedia(10, 20);
+		Handler handler;
+		start(handler, host, QuickTimeModernMediaTest::kDirect);
+		TS_ASSERT_EQUALS(handler.taskTime(), -1);
+
+		task(handler, 50);
+		TS_ASSERT_EQUALS(handler.taskTime(), 50);
+
+		task(handler, 200, QuickTimeModern::kTaskAtEnd);
+		TS_ASSERT_EQUALS(handler.taskTime(), 200);
 	}
 
 	void test_a_handler_with_no_scheduler_looks_for_the_end_where_the_release_does() {
@@ -589,7 +606,8 @@ public:
 		TS_ASSERT_EQUALS(handler.nextInterestingTime(sample | edge, 41, -0x10000, nullptr), 40);
 		TS_ASSERT_EQUALS(handler.nextInterestingTime(sample | edge, 200, 0x10000, nullptr), -1);
 
-		// a step is a search for the next sample, and the flags that the media does not know find nothing
+		// a step is a search for the next sample, and the flags that the media does not know find
+		// nothing
 		TS_ASSERT_EQUALS(handler.nextInterestingTime(QuickTime::kNextTimeStep, 0, 0x10000, nullptr), 40);
 		TS_ASSERT_EQUALS(handler.nextInterestingTime(QuickTime::kNextTimeTrackEdit, 0, 0x10000, nullptr), -1);
 		TS_ASSERT_EQUALS(handler.nextInterestingTime(0, 0, 0x10000, nullptr), -1);
@@ -617,7 +635,8 @@ public:
 		// there is none after the last key frame
 		TS_ASSERT_EQUALS(handler.nextInterestingTime(sync, 80, 0x10000, nullptr), -1);
 		TS_ASSERT_EQUALS(handler.nextInterestingTime(sync, 150, 0x10000, nullptr), -1);
-		// backwards from a frame after a key frame the search starts at that key frame and finds the one before it
+		// backwards from a frame after a key frame the search starts at that key frame and finds
+		// the one before it
 		TS_ASSERT_EQUALS(handler.nextInterestingTime(sync, 150, -0x10000, nullptr), 0);
 		TS_ASSERT_EQUALS(handler.nextInterestingTime(sync, 90, -0x10000, nullptr), 0);
 		TS_ASSERT_EQUALS(handler.nextInterestingTime(sync, 30, -0x10000, nullptr), -1);
@@ -627,7 +646,8 @@ public:
 	void test_the_next_interesting_time_of_the_media_for_a_change_of_description() {
 		FakeHost host;
 		host.makeMedia(5, 40, 3);
-		// the first chunk of three samples has the description 1, the second of two the description 2
+		// the first chunk of three samples has the description 1, the second of two the description
+		// 2
 		QuickTime::MediaInfo &media = host._track.media;
 		media.samples.descriptions.push_back(media.samples.descriptions[0]);
 		media.samples.sampleToChunk.clear();
@@ -683,7 +703,8 @@ public:
 		TS_ASSERT(handler.surfaceOf(layer).getPixels() == layer->surface().getPixels());
 		TS_ASSERT_EQUALS(handler.boundsOf(layer).width(), 64);
 
-		// the layer is put into the movie where the track is, with the clip, the matte and the mode of the track
+		// the layer is put into the movie where the track is, with the clip, the matte and the mode
+		// of the track
 		TS_ASSERT_EQUALS(handler._compose.size(), 1u);
 		TS_ASSERT(handler._compose[0].layer == layer);
 		TS_ASSERT(handler._compose[0].destination == nullptr);
@@ -704,7 +725,8 @@ public:
 
 		task(handler, 5);
 		TS_ASSERT_EQUALS(handler._compose.size(), 1u);
-		// the movie asks for the picture again: the layer still shows the sample, so only the composition runs
+		// the movie asks for the picture again: the layer still shows the sample, so only the
+		// composition runs
 		task(handler, 5, QuickTimeModern::kTaskForce);
 		TS_ASSERT_EQUALS(handler._idle.size(), 1u);
 		TS_ASSERT_EQUALS(handler._compose.size(), 2u);
@@ -741,7 +763,8 @@ public:
 		FakeHost host;
 		host.makeMedia(10, 20, 1, 16, 64, 48);
 		Handler handler;
-		// the layer is the area of the movie that the track covers, at its own origin, put in place by a translation
+		// the layer is the area of the movie that the track covers, at its own origin, put in place
+		// by a translation
 		host._matrix = translation(10, 20);
 		start(handler, host, QuickTimeModernMediaTest::kBuffered);
 		task(handler, 0);
@@ -750,7 +773,8 @@ public:
 		TS_ASSERT_EQUALS(handler._compose.size(), 1u);
 		TS_ASSERT_EQUALS(handler._compose[0].matrix.m[2][0], 10 << 16);
 		TS_ASSERT_EQUALS(handler._compose[0].matrix.m[2][1], 20 << 16);
-		// the handler draws the track with the matrix that takes the origin of the layer to the track
+		// the handler draws the track with the matrix that takes the origin of the layer to the
+		// track
 		TS_ASSERT(QuickTime::matrixEqual(handler.drawMatrix(), translation(0, 0)));
 
 		// scaled by two: the layer is as large as the picture on the screen
@@ -784,7 +808,8 @@ public:
 		TS_ASSERT_EQUALS(handler._compose.size(), 1u);
 		TS_ASSERT(QuickTime::matrixEqual(handler._compose[0].matrix, host._matrix));
 
-		// a handler that draws any matrix keeps the flip and draws directly when the track is opaque
+		// a handler that draws any matrix keeps the flip and draws directly when the track is
+		// opaque
 		Handler capable;
 		start(capable, host, QuickTimeModernMediaTest::kDirect);
 		task(capable, 0);
@@ -873,7 +898,8 @@ public:
 		if (handler._seen.size() != 32)
 			return;
 
-		// the track covers (4,2) to (12,6) of the movie: the block at (5,3)-(9,6) is its pixels from (1,1) to (5,4)
+		// the track covers (4,2) to (12,6) of the movie: the block at (5,3)-(9,6) is its pixels
+		// from (1,1) to (5,4)
 		for (int y = 0; y < 4; y++) {
 			for (int x = 0; x < 8; x++) {
 				const bool inBlock = x >= 1 && x < 5 && y >= 1 && y < 4;
@@ -948,9 +974,53 @@ public:
 		handler.setActiveSegment(10, 70);
 		TS_ASSERT_EQUALS(handler.activeStart(), 10);
 		TS_ASSERT_EQUALS(handler.activeEnd(), 70);
-		handler.setActiveSegment(-1, 0);
+		handler.setActiveSegment(-1, -1);
+		TS_ASSERT_EQUALS(handler.activeStart(), -1);
+		TS_ASSERT_EQUALS(handler.activeEnd(), -1);
+	}
+
+	void test_a_refreshed_segment_is_told_to_the_handler_unless_it_is_the_one_that_it_has() {
+		FakeHost host;
+		host.makeMedia(10, 20);
+		host.addEdit(30, -1);
+		host.addEdit(100, 0);
+		host.addEdit(20, -1);
+		host.buildEdits(true);
+		host.setMovieDuration(150);
+		Handler handler;
+		start(handler, host, QuickTimeModernMediaTest::kDirect);
+
+		// the track shows media from 30 to 130: the handler was told when it was made active
+		TS_ASSERT_EQUALS(handler._segments.size(), 1u);
+		TS_ASSERT_EQUALS(handler._segments[0].start, 30);
+		TS_ASSERT_EQUALS(handler._segments[0].end, 130);
+
+		// the same segment again is not told again
+		handler.trackEdited();
+		TS_ASSERT_EQUALS(handler._segments.size(), 1u);
+
+		host._segmentStart = 50;
+		host._segmentEnd = 100;
+		handler.trackEdited();
+		TS_ASSERT_EQUALS(handler._segments.size(), 2u);
+		TS_ASSERT_EQUALS(handler._segments[1].start, 50);
+		TS_ASSERT_EQUALS(handler._segments[1].end, 100);
+	}
+
+	void test_an_edit_with_a_media_time_below_minus_one_is_no_gap_for_the_active_segment() {
+		FakeHost host;
+		host.makeMedia(10, 20);
+		host.addEdit(30, -2);
+		host.addEdit(100, 0);
+		host.buildEdits(true);
+		host.setMovieDuration(130);
+		Handler handler;
+		start(handler, host, QuickTimeModernMediaTest::kDirect);
+
+		// the first edit maps no media, but only a media time of -1 is a gap: the segment starts
+		// with it
 		TS_ASSERT_EQUALS(handler.activeStart(), 0);
-		TS_ASSERT_EQUALS(handler.activeEnd(), 150);
+		TS_ASSERT_EQUALS(handler.activeEnd(), 130);
 	}
 
 	void test_a_handler_that_was_never_started_answers_and_does_nothing() {
@@ -1004,7 +1074,8 @@ public:
 
 		TS_ASSERT_EQUALS(host._manager.close(first), QuickTime::kNoErr);
 		TS_ASSERT_EQUALS(deleted, 1);
-		// the raw selectors of the SDK are not decoded: the component answers that it does not know them
+		// the raw selectors of the SDK are not decoded: the component answers that it does not know
+		// them
 		TS_ASSERT_EQUALS(host._manager.call(second, 0x0506, nullptr), QuickTime::kBadComponentSelector);
 		TS_ASSERT(!component->canDo(0x0506));
 		TS_ASSERT_EQUALS(host._manager.close(second), QuickTime::kNoErr);
@@ -1044,7 +1115,8 @@ public:
 			QuickTimeModern::MediaServices services;
 			services.version = host._version;
 			services.capabilities = &host._capabilities;
-			// the rows that have a factory are registered when the release has the capability that the row asks for, the others are slots
+			// the rows that have a factory are registered when the release has the capability that
+			// the row asks for, the others are slots
 			uint built = 0;
 			for (uint i = 0; i < count; i++) {
 				if (rows[i].create && (!rows[i].capability || host._capabilities.has((QuickTimeModern::Capability)rows[i].capability)))

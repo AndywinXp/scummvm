@@ -165,7 +165,8 @@ enum IcmCondition {
 	kConditionNewAccuracy = 1 << 10,
 	kConditionNewDestination = 1 << 11,
 	kConditionAll = 0xFFF,
-	kConditionCatchUp = 1 << 14   // The frame only brings the codec up to date for a later one.
+	kConditionCatchUp = 1 << 14,  // The frame only brings the codec up to date for a later one.
+	kConditionNewImageBuffer = 1 << 16  // The picture of the codec is made for this frame: everything that it draws with is new.
 };
 
 /**
@@ -197,8 +198,9 @@ struct CodecWants {
 	uint16 bandMin;                                // The fewest rows of a band.
 	uint16 bandInc;                                // Bands grow in steps of this many rows.
 	Common::Array<QuickTime::OSType> pixelFormats; // The PixelFormatTag values it can write, best first; empty: wantedPixelSize.
+	bool keyFrameToRebuild;                        // 4.1.2 and 5.02: a frame that is not a key frame is refused when it would make the picture again.
 
-	CodecWants() : flags(0), wantedPixelSize(0), extendWidth(1), extendHeight(1), bandMin(0), bandInc(0) {}
+	CodecWants() : flags(0), wantedPixelSize(0), extendWidth(1), extendHeight(1), bandMin(0), bandInc(0), keyFrameToRebuild(false) {}
 };
 
 /**
@@ -440,8 +442,10 @@ struct SequenceSetup {
 	const QuickTime::Region *mask;  // The region that may change; 0 for all. The sequence keeps the pointer.
 	const Matte *matte;             // 0 for none.
 	GraphicsMode mode;
+	const byte *data;               // The data of the first frame, which the codec is shown when it is asked; 0 for none.
+	uint32 dataSize;
 
-	SequenceSetup() : mask(nullptr), matte(nullptr) {
+	SequenceSetup() : mask(nullptr), matte(nullptr), data(nullptr), dataSize(0) {
 		matrixIdentity(matrix);
 	}
 };
@@ -529,6 +533,12 @@ public:
 
 	~DecompressionSequence();
 
+	/**
+	 * The bit of the format flags of a codec that says that its frames depend
+	 * on the ones before.
+	 */
+	static const uint32 kFormatTemporal = 1 << 13;
+
 	/** The description the sequence was begun with. */
 	const QuickTime::SampleDescription &description() const { return *_description; }
 
@@ -545,6 +555,32 @@ public:
 
 	/** The number of the next frame of the sequence, counted from 0. */
 	int32 frameNumber() const { return _frameNumber; }
+
+	/** Whether the frames of the codec depend on the ones before them. */
+	bool isTemporal() const { return (_codec.info.formatFlags & kFormatTemporal) != 0; }
+
+	/** Whether the codec wants its frames in order (kIcmSequenceSensitive). */
+	bool isSequenceSensitive() const { return (_wants.flags & kIcmSequenceSensitive) != 0; }
+
+	/**
+	 * Whether a frame that is not a key frame cannot make the picture of the
+	 * sequence again (CodecWants::keyFrameToRebuild).
+	 */
+	bool needsKeyFrameToRebuild() const { return _wants.keyFrameToRebuild; }
+
+	/**
+	 * Whether a frame with these flags is decoded straight into the
+	 * destination.
+	 */
+	bool decodesDirect(uint32 frameFlags) const;
+
+
+	/**
+	 * The picture of the sequence is made again by the next frame: the image
+	 * buffer is new and the codec is told that all that it draws with is new
+	 * (the intermediate sequence of the original is taken down).
+	 */
+	void rebuild();
 
 	Path path() const { return _path; }
 
@@ -690,7 +726,9 @@ private:
 	uint32 _pending;                   // The IcmCondition bits that the next call of the codec reports.
 	bool _negotiated;
 	bool _hasDecoded;
+	uint32 _newBuffer;                 // The conditions that the frame in hand adds because it makes the picture of the codec.
 	bool _layerValid;                  // The layer holds a decoded picture.
+	bool _lastDirect;                  // The last frame was decoded straight into the destination.
 	Layer *_layer;                     // The picture of the intermediate path, owned by the compositor.
 	FrameObserver *_observer;
 };

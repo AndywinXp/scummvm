@@ -52,6 +52,57 @@ bool isSimpleMatrix(const Matrix &matrix) {
 	return matrixType(matrix) < kMatrixRotate && matrix.m[0][0] > 0 && matrix.m[1][1] > 0;
 }
 
+// The pairs of pixel formats that the converters of 3.0 handle when a picture is drawn through a mask: an indexed picture only to an indexed
+// device, 16 bit ones to the 16 bit and the indexed formats, 24 bit ones in the order of the memory to everything but the other order of 24
+// bits, 32 bit ones that start with alpha to everything, and the other order of 24 bits to the formats of 16 and 32 bits and its own. The 32
+// bit formats that end with alpha or are in another order have none.
+bool hasMaskedConverter(uint32 source, uint32 destination, bool indexedDestination) {
+	switch (source) {
+	case kPixel8Indexed:
+		return indexedDestination;
+	case kPixel16BE555:
+	case kPixel16LE555:
+	case kPixel16LE565:
+		return indexedDestination || destination == kPixel16BE555 || destination == kPixel16LE555 || destination == kPixel16LE565;
+	case kPixel24RGB:
+		return indexedDestination || destination != kPixel24BGR;
+	case kPixel32ARGB:
+		return true;
+	case kPixel24BGR:
+		return !indexedDestination && destination != kPixel24RGB;
+	default:
+		return false;
+	}
+}
+
+// The codecs that draw a picture at exactly twice its size by themselves (Indeo 4 with a filter of its own, the others by repeating the pixels): the
+// converters have nothing to smooth. The other ones leave the doubling to the converters of the image compression manager, which make it smooth.
+bool scalesDoubleByItself(OSType format, uint16 dataDepth) {
+	switch (format) {
+	case MKTAG('r', 'p', 'z', 'a'):
+	case MKTAG('c', 'v', 'i', 'd'):
+	case MKTAG('s', 'm', 'c', ' '):
+	case MKTAG('I', 'V', '4', '1'):
+		return true;
+	case MKTAG('r', 'l', 'e', ' '):
+		return dataDepth == 16 || dataDepth == 24 || dataDepth == 32;
+	default:
+		return false;
+	}
+}
+
+// A picture that is drawn through a mask, or that the destination cuts (what falls outside is masked), goes to QuickDraw in 3.0 when there is no
+// converter for its format: the stretch is then the one of CopyBits.
+bool stretchedByQuickDraw(Version version, const GraphicsMode &mode, const Matrix &matrix, const Region *mask, uint32 sourceFormat,
+		uint32 destinationFormat, bool indexedDestination, const Common::Rect &surface, const Common::Rect &dispatch) {
+	if (version >= kVersion4_12 || (mode.mode & ~kModeDitherCopy) != kModeSrcCopy || matrixType(matrix) < kMatrixScale)
+		return false;
+
+	const bool cut = !surface.contains(dispatch);
+	const bool masked = mask && !(mask->isRect() && mask->bounds().contains(dispatch));
+	return (cut || masked) && !hasMaskedConverter(sourceFormat, destinationFormat, indexedDestination);
+}
+
 } // End of anonymous namespace
 
 /**
@@ -79,7 +130,8 @@ private:
 DecompressionSequence::DecompressionSequence(ImageCodecManager &manager, Compositor &compositor, const SampleDescription &description) :
 		_manager(manager), _compositor(compositor), _description(&description), _explicitCodec(0), _instance(nullptr), _mask(nullptr), _matte(nullptr),
 		_accuracy(512), _decodeFormat(0), _bufferFormat(0), _layerFormat(0), _layerColors(0), _path(kPathDirect), _sequenceId(0), _frameNumber(0),
-		_pending(kConditionAll | kConditionFirstFrame), _negotiated(false), _hasDecoded(false), _layerValid(false), _layer(nullptr), _observer(nullptr) {
+		_pending(kConditionAll | kConditionFirstFrame), _negotiated(false), _hasDecoded(false), _newBuffer(0), _layerValid(false), _lastDirect(false),
+		_layer(nullptr), _observer(nullptr) {
 	static uint32 sequenceCounter = 0;
 	_sequenceId = ++sequenceCounter;
 	matrixIdentity(_matrix);
@@ -151,7 +203,7 @@ ComponentResult DecompressionSequence::start(const IcmDestination &destination, 
 			return built;
 	}
 
-	const ComponentResult result = negotiate(_pending, 0, nullptr, 0);
+	const ComponentResult result = negotiate(_pending, 0, setup.data, setup.dataSize);
 
 	// The first frame asks the codec again, with the frame in hand
 	if (result == kNoErr)
@@ -506,7 +558,8 @@ ComponentResult DecompressionSequence::decodeIntermediate(const byte *data, uint
 	outcome.usedImageBuffer = true;
 
 	IcmFrame frame;
-	fillFrame(frame, _pending | kConditionFirstBand | kConditionLastBand | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame) | catchUpCondition(flags));
+	fillFrame(frame, _pending | _newBuffer | kConditionFirstBand | kConditionLastBand | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame) |
+		catchUpCondition(flags));
 	frame.data = data;
 	frame.size = size;
 	frame.callerFlags = flags;
@@ -590,11 +643,22 @@ ComponentResult DecompressionSequence::drawLayer(FrameOutcome &outcome) {
 
 	const Common::Rect wanted = wantedRect();
 
+	// The exact doubling, as the rectangles tell it, is smoothed by the converters unless the codec makes it itself
+	const Common::Rect landing = dispatchRect();
+	options.smoothDouble = !(landing.width() == 2 * wanted.width() && landing.height() == 2 * wanted.height() &&
+		scalesDoubleByItself(_description->format, descriptionDataDepth(_description->video.depth)));
+
 	// A scale that lands whole in the destination goes through the warp with the matrix as it is, where a matrix made again from the two
 	// rectangles is a step off at some sizes; a picture that the destination cuts is drawn through the rectangles
 	const Common::Rect surface(_destination.surface->w, _destination.surface->h);
 	if (isSimpleMatrix(_matrix) && (matrixType(_matrix) <= kMatrixTranslate || !surface.contains(dispatchRect()))) {
 		const Common::Rect target2 = dispatchRect();
+		// the window of the original has its 24 bit pixels in the order of a Windows bitmap
+		const uint32 destinationFormat = _destination.surface->format.bytesPerPixel == 3 ? (uint32)kPixel24BGR : (uint32)destinationTag();
+		if (stretchedByQuickDraw(_manager.capabilities().version(), _mode, _matrix, _mask, _bufferFormat, destinationFormat, target.isIndexed(), surface,
+				target2))
+			options.path = kPathCopyBits;
+
 		transferRect(source, wanted, target, target2, options, _manager.version());
 		outcome.changed = target2;
 	} else {
@@ -638,13 +702,24 @@ ComponentResult DecompressionSequence::decompressFrame(const byte *data, uint32 
 		result = drawLayer(outcome);
 	} else {
 		// a frame that must not be drawn or that goes to the image buffer decodes through the buffer, whatever the path of the sequence
+		// The picture of the codec is made for the first frame that goes through it: the codec is told that all that it draws with is new
+		int matched = -1;
+		bool wentDirect = false;
+		_newBuffer = 0;
+		if (!_layerValid && !(flags & kFrameDontOffscreen) && !(_path == kPathDirect && goesDirect(flags, matched)))
+			_newBuffer = kConditionNewImageBuffer | (kConditionAll & ~7u);
+
 		if (!_negotiated)
-			result = negotiate(_pending | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame) | catchUpCondition(flags), flags, data, size);
+			result = negotiate(_pending | _newBuffer | (_hasDecoded ? 0 : (uint32)kConditionFirstFrame) | catchUpCondition(flags), flags, data, size);
 
 		if (result == kNoErr) {
-			int matched = -1;
 			const bool direct = _path == kPathDirect && goesDirect(flags, matched);
+			wentDirect = direct;
 			if (direct) {
+				// the codec is told that all that it draws with is new when the frames that went through the picture of the sequence go straight now
+				if (_hasDecoded && !_lastDirect)
+					_pending |= kConditionAll & ~(uint32)kConditionFirstFrame;
+
 				result = decodeDirect(data, size, flags, progress, outcome);
 			} else if (!_bufferFormat) {
 				result = (flags & kFrameDontOffscreen) ? (ComponentResult)kCodecWouldOffscreenErr : (ComponentResult)kMemFullErr;
@@ -657,11 +732,16 @@ ComponentResult DecompressionSequence::decompressFrame(const byte *data, uint32 
 			// what changed has been told to the codec
 			if (result == kNoErr)
 				_pending = 0;
+
 		}
 
+		_newBuffer = 0;
+
 		_frameNumber++;
-		if (result == kNoErr)
+		if (result == kNoErr) {
 			_hasDecoded = true;
+			_lastDirect = wentDirect;
+		}
 	}
 
 	if (progress.aborted() && result == kNoErr)
@@ -680,6 +760,16 @@ ComponentResult DecompressionSequence::decompressFrame(const byte *data, uint32 
 		return kCodecCantWhenErr;
 
 	return decompressFrame(data, size, flags, outcome);
+}
+
+bool DecompressionSequence::decodesDirect(uint32 frameFlags) const {
+	int matched = -1;
+	return _negotiated && _path == kPathDirect && goesDirect(frameFlags, matched);
+}
+
+void DecompressionSequence::rebuild() {
+	_pending |= kConditionAll & ~(uint32)kConditionFirstFrame;
+	_layerValid = false;
 }
 
 ComponentResult DecompressionSequence::flush() {

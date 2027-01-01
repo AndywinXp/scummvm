@@ -22,8 +22,8 @@
 #ifndef TEST_VIDEO_QUICKTIME_MODERN_SOUND_SUPPORT_H
 #define TEST_VIDEO_QUICKTIME_MODERN_SOUND_SUPPORT_H
 
-// What the tests of the sound handler share: movies of sound that are built from samples in memory, a runtime that a manual clock
-// drives, and the reading of what a movie plays.
+// What the tests of the sound handler share: movies of sound that are built from samples in memory,
+// a runtime that a manual clock drives, and the reading of what a movie plays.
 
 #include "common/array.h"
 #include "common/md5.h"
@@ -132,8 +132,9 @@ inline void describeTrack(SoundSpec &spec, const Common::Array<QuickTimeTestAtom
 }
 
 /**
- * The sample description of a format with packets of its own: version 1 with the numbers of the packets. The format is a number so that the
- * Windows formats, whose second and third characters are not text, can be given.
+ * The sample description of a format with packets of its own: version 1 with the numbers of the
+ * packets. The format is a number so that the Windows formats, whose second and third characters
+ * are not text, can be given.
  */
 inline Bytes packetDescription(uint32 format, uint32 channels, uint32 rate, uint32 samplesPerPacket, uint32 bytesPerFrame) {
 	using namespace QuickTimeTestAtoms;
@@ -147,8 +148,8 @@ inline Bytes packetDescription(uint32 format, uint32 channels, uint32 rate, uint
 }
 
 /**
- * The 'trak' atom of a track of sound: the builder of the atoms writes no sample count for a track whose samples all have one size, and the
- * sound tracks of the files have it.
+ * The 'trak' atom of a track of sound: the builder of the atoms writes no sample count for a track
+ * whose samples all have one size, and the sound tracks of the files have it.
  */
 inline Bytes soundTrak(const SoundSpec &spec) {
 	using namespace QuickTimeTestAtoms;
@@ -185,7 +186,8 @@ inline Bytes soundTrak(const SoundSpec &spec) {
 		body = join(body, atom("edts", elst(t.edits)));
 
 	Bytes dref = atom("dref", Writer().u32(0).u32(1).u32(12).tag("alis").u32(1).data());
-	// the sound media header comes first, as in the files of the original: a movie without it does not open there
+	// the sound media header comes first, as in the files of the original: a movie without it does
+	// not open there
 	Bytes smhd = atom("smhd", Writer().u32(0).u16(0).u16(0).data());
 	Bytes minf = join(smhd, hdlr("dhlr", "alis", "Handler"), atom("dinf", dref), atom("stbl", table));
 	Bytes mdia = atom("mdia", join(mdhd(t), hdlr("mhlr", t.mediaType, "Media"), atom("minf", minf)));
@@ -272,7 +274,7 @@ public:
 
 	void tick(uint32 ms) {
 		rig.clock.advance(ms);
-		rig.runtime().task();
+		rig.runtime().taskMovie(movie);
 	}
 
 	Common::Array<int16> run(uint ms, uint32 firstDelayMs = 0) {
@@ -282,7 +284,7 @@ public:
 		if (firstDelayMs)
 			tick(firstDelayMs);
 		else
-			rig.runtime().task();
+			rig.runtime().taskMovie(movie);
 
 		for (uint done = 0; done < ms; done += 20) {
 			const Common::Array<int16> step = pull(framesPerStep);

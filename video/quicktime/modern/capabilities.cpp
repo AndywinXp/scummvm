@@ -25,6 +25,7 @@ namespace QuickTimeModern {
 
 ModernCapabilities ModernCapabilities::forVersion(QuickTime::Version version) {
 	ModernCapabilities capabilities;
+	capabilities._version = version;
 
 	if (version >= QuickTime::kVersion4_12)
 		capabilities._bits |= kCapAsyncVideoQueue | kCapSoundQueueV4 | kCapWiredActions | kCapAviImport | kCapIndeo3Codec;

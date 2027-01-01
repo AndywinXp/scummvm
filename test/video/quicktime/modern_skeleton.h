@@ -50,9 +50,10 @@ class QuickTimeModernSkeletonTestSuite : public CxxTest::TestSuite {
 	class RecordingDecoder : public QuickTimeModern::FrameDecoder {
 	public:
 		RecordingDecoder() : _frames(0), _resets(0) {}
-		QuickTime::ComponentResult decodeFrame(uint32 sample, uint32 descriptionId, const Common::Array<byte> &data, bool draw,
-				QuickTimeModern::Layer *target) override {
+		QuickTime::ComponentResult decodeFrame(uint32 sample, uint32 descriptionId, const Common::Array<byte> &data, uint32 flags,
+				QuickTimeModern::Layer *target, QuickTimeModern::DecodedFrame &frame) override {
 			_frames++;
+			frame = QuickTimeModern::DecodedFrame();
 			return QuickTime::kNoErr;
 		}
 		void reset() override { _resets++; }
@@ -221,7 +222,8 @@ public:
 	void test_the_time_scale_conversion_rounds_like_the_original() {
 		using namespace QuickTimeModern;
 		TS_ASSERT_EQUALS(convertTimeScale(100, 30, 600), 2000);
-		// the product is cut and then raised by one when the scale grows and the division was not exact
+		// the product is cut and then raised by one when the scale grows and the division was not
+		// exact
 		TS_ASSERT_EQUALS(convertTimeScale(1, 3, 10), 4);
 		TS_ASSERT_EQUALS(convertTimeScale(7, 10, 3), 2);
 		TS_ASSERT_EQUALS(convertTimeScale(-1, 3, 10), -2);
@@ -246,8 +248,9 @@ public:
 	void test_the_edit_map_of_a_track_without_an_edit_list() {
 		QuickTimeModern::EditMap edits;
 		Common::Array<QuickTime::EditEntry> none;
-		// a media of 3000 ticks at 1000 a second (1800 in a movie of 600 a second) and a header that says 1500: the one edit plays all the
-		// media in the time of the track, so a bit faster than normal (3000 ticks in the 2500 that the track covers is 1.2, 78643 in 16.16)
+		// a media of 3000 ticks at 1000 a second (1800 in a movie of 600 a second) and a header
+		// that says 1500: the one edit plays all the media in the time of the track, so a bit
+		// faster than normal (3000 ticks in the 2500 that the track covers is 1.2, 78643 in 16.16)
 		edits.build(none, false, 1500, 600, 1000, 3000);
 		TS_ASSERT_EQUALS(edits.count(), 1u);
 		TS_ASSERT_EQUALS(edits.duration(), 1500);
@@ -256,7 +259,8 @@ public:
 		TS_ASSERT_EQUALS(edits.mediaTimeAt(600), 1199);
 		TS_ASSERT_EQUALS(edits.mediaTimeAt(1500), -1);
 
-		// a media that is shorter than the header plays at the normal rate and the track ends with it
+		// a media that is shorter than the header plays at the normal rate and the track ends with
+		// it
 		QuickTimeModern::EditMap shorter;
 		shorter.build(none, false, 1500, 600, 1000, 1000);
 		TS_ASSERT_EQUALS(shorter.count(), 1u);
@@ -317,12 +321,11 @@ public:
 		delete runtime;
 	}
 
-	void test_a_video_handler_takes_a_test_decoder_and_the_queue_of_its_release() {
-		QuickTimeModern::VideoMediaHandler handler(new QuickTimeModern::AsyncVideoQueue());
+	void test_a_video_handler_takes_a_test_decoder_and_knows_its_release() {
+		QuickTimeModern::VideoMediaHandler handler(QuickTime::kVersion4_12);
 		handler.setFrameDecoder(new RecordingDecoder());
 		TS_ASSERT_EQUALS(handler.mediaType(), MKTAG('v', 'i', 'd', 'e'));
 		TS_ASSERT_EQUALS(handler.shownSample(), -1);
-		TS_ASSERT_EQUALS(handler.queue().pending(), 0u);
 		handler.timeJumped();
 		TS_ASSERT_EQUALS(handler.shownSample(), -1);
 	}

@@ -44,7 +44,8 @@ const int64 kLookahead = 90000;
 
 const int64 kClockRate = 90000;
 
-// A track whose header names no graphics mode and no opcolor copies with dithering and the opcolor at half
+// A track whose header names no graphics mode and no opcolor copies with dithering and the opcolor
+// at half
 GraphicsMode defaultMode(const GraphicsMode &track) {
 	GraphicsMode mode = track;
 	if (mode.mode == kModeSrcCopy && !mode.opColor[0] && !mode.opColor[1] && !mode.opColor[2]) {
@@ -71,8 +72,8 @@ private:
 } // End of anonymous namespace
 
 /**
- * The bytes of the one sample of the track, read through the sample source as the stream of the file that they were
- * made from.
+ * The bytes of the one sample of the track, read through the sample source as the stream of the
+ * file that they were made from.
  */
 class MpegSampleStream : public Common::SeekableReadStream {
 public:
@@ -208,8 +209,8 @@ ComponentID MpegMediaHandler::offeredClock() const {
 
 // The pictures
 
-// The place in the order of showing of the picture that a media time falls in: the latest picture whose time has come, the first
-// one before that
+// The place in the order of showing of the picture that a media time falls in: the latest picture
+// whose time has come, the first one before that
 int32 MpegMediaHandler::pictureAt(TimeValue mediaTime) const {
 	const uint count = _info.displayOrder.size();
 	if (!_video || count == 0)
@@ -266,7 +267,8 @@ bool MpegMediaHandler::sampleAtMediaTime(TimeValue mediaTime, uint32 &sample, Ti
 	return true;
 }
 
-// The steps of the track are the pictures; the search of the other kinds of times is the one of the tables of the media
+// The steps of the track are the pictures; the search of the other kinds of times is the one of the
+// tables of the media
 TimeValue MpegMediaHandler::nextInterestingTimeFrom(uint32 flags, TimeValue mediaTime, Fixed rate, TimeValue comparisonTime, bool &known) const {
 	uint32 search = flags & 0xFF;
 	if (flags & kNextTimeStep)
@@ -365,7 +367,8 @@ void MpegMediaHandler::releaseImage() {
 	_image = nullptr;
 }
 
-// Convert a picture and put it into the movie through the matrix, the clip and the graphics mode of the track, or into its layer
+// Convert a picture and put it into the movie through the matrix, the clip and the graphics mode of
+// the track, or into its layer
 bool MpegMediaHandler::drawPicture(uint index, Layer *target) {
 	MpegPlanes planes;
 	if (!_video->picture(index, planes) || planes.width == 0 || planes.height == 0)
@@ -377,7 +380,8 @@ bool MpegMediaHandler::drawPicture(uint index, Layer *target) {
 
 	_converter.convert(planes, *_image->surface().surfacePtr());
 
-	// A picture is shown in the rectangle of the track, which has the shape that the pixels of the stream ask for
+	// A picture is shown in the rectangle of the track, which has the shape that the pixels of the
+	// stream ask for
 	const int trackWidth = fixRound(host().trackInfo().width);
 	const int trackHeight = fixRound(host().trackInfo().height);
 	if (trackWidth <= 0 || trackHeight <= 0)
@@ -391,7 +395,7 @@ bool MpegMediaHandler::drawPicture(uint index, Layer *target) {
 	const bool ownLayer = target && target != compositor.composite();
 	const GraphicsMode mode = defaultMode(ownLayer ? GraphicsMode() : host().graphicsMode());
 	const Matte *matte = !ownLayer && host().matte() && !host().matte()->isEmpty() ? host().matte() : nullptr;
-	compositor.draw(*_image, Common::Rect(planes.width, planes.height), matrix, ownLayer ? nullptr : host().displayClip(), matte, mode, target);
+	compositor.drawImage(*_image, Common::Rect(planes.width, planes.height), matrix, ownLayer ? nullptr : host().displayClip(), matte, mode, target);
 	return true;
 }
 
@@ -419,7 +423,8 @@ ComponentResult MpegMediaHandler::idle(TimeValue mediaTime, uint32 flags, Layer 
 
 // The sound
 
-// The frame of sound that holds a time on the clock of the stream: the last one that starts at or before it, the first one before that
+// The frame of sound that holds a time on the clock of the stream: the last one that starts at or
+// before it, the first one before that
 uint MpegMediaHandler::frameAt(int64 streamTime) const {
 	const uint count = _info.frames.size();
 	uint low = 0;
@@ -464,7 +469,8 @@ void MpegMediaHandler::feedSound() {
 
 		const int64 frameTime = _info.frames[_nextFrame].time;
 		if (streamNow >= frameTime) {
-			// The time is inside a frame: the frame is decoded and the samples before the time are dropped
+			// The time is inside a frame: the frame is decoded and the samples before the time are
+			// dropped
 			_skipSamples = (uint)MIN<int64>((streamNow - frameTime) * _frameRate / kClockRate, _info.audio.samplesPerFrame);
 		} else {
 			// The sound starts after the time
@@ -518,7 +524,8 @@ ComponentResult MpegMediaHandler::setActive(bool active) {
 ComponentResult MpegMediaHandler::setRate(Fixed rate) {
 	const ComponentResult error = GenericMediaHandler::setRate(rate);
 
-	// A new rate is a new pitch: what was queued goes, and the sound starts again at the time of the movie
+	// A new rate is a new pitch: what was queued goes, and the sound starts again at the time of
+	// the movie
 	flushSound();
 	return error;
 }

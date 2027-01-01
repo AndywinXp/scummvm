@@ -25,8 +25,9 @@
 #include "test/video/quicktime/modern_sprite_support.h"
 #include "video/quicktime/modern/errors.h"
 
-// The sprite handler over a track whose samples a test builds: the key sample, the samples that change it, what the properties of a sprite do and
-// what a host or a source track can change. The picture is looked at in the movie, through the codec of raw pictures.
+// The sprite handler over a track whose samples a test builds: the key sample, the samples that
+// change it, what the properties of a sprite do and what a host or a source track can change. The
+// picture is looked at in the movie, through the codec of raw pictures.
 
 class QuickTimeModernSpriteHandlerTestSuite : public CxxTest::TestSuite {
 	typedef QuickTimeModernSpriteTest::Bytes Bytes;
@@ -59,7 +60,8 @@ class QuickTimeModernSpriteHandlerTestSuite : public CxxTest::TestSuite {
 		return sprites;
 	}
 
-	// The key sample of the tests: a red sprite of 20 by 20 at 10, 10 in layer 1 and a green one of 10 by 10 at 15, 15 in front of it
+	// The key sample of the tests: a red sprite of 20 by 20 at 10, 10 in layer 1 and a green one of
+	// 10 by 10 at 15, 15 in front of it
 	static Samples keyWithTwoSprites() {
 		Sprites sprites;
 		sprites.push_back(Sprite(1).showing(1).at(10, 10).inLayer(1).show(true));
@@ -152,7 +154,8 @@ public:
 		TS_ASSERT_EQUALS(rig.pixel(62, 12), (uint32)kRed);
 		TS_ASSERT_EQUALS(rig.pixel(16, 16), (uint32)kGreen);
 
-		// the sample after it changes the key sample again: the first sprite is back and the second one is hidden
+		// the sample after it changes the key sample again: the first sprite is back and the second
+		// one is hidden
 		rig.task(20);
 		TS_ASSERT_EQUALS(rig.pixel(12, 12), (uint32)kRed);
 		TS_ASSERT_EQUALS(rig.pixel(62, 12), (uint32)kBlack);
@@ -187,7 +190,8 @@ public:
 	}
 
 	void test_a_jump_across_a_key_sample_in_a_track_whose_samples_add_up_depends_on_the_release() {
-		// two key samples: the first moves the sprite in the sample after it, the second one puts it elsewhere
+		// two key samples: the first moves the sprite in the sample after it, the second one puts
+		// it elsewhere
 		Samples samples;
 		samples.push_back(QuickTimeModernSpriteTest::keySample(twoImages(), oneSprite(Sprite(1).showing(1).at(10, 10).inLayer(1).show(true))));
 		samples.push_back(QuickTimeModernSpriteTest::changeSample(oneSprite(Sprite(1).at(60, 10))));
@@ -203,14 +207,16 @@ public:
 
 		static const QuickTime::Version versions[] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
 		for (uint i = 0; i < 3; i++) {
-			// the first time is the last sample: the samples from the start are applied to the sprites of its key sample
+			// the first time is the last sample: the samples from the start are applied to the
+			// sprites of its key sample
 			Rig rig(versions[i], samples, keys, &track);
 			rig.task(30);
 
 			QuickTime::Matrix matrix;
 			TS_ASSERT_EQUALS(rig.handler->spriteMatrix(1, matrix), QuickTime::kNoErr);
 
-			// the key sample is among them: it puts the sprite where it says, except in 5.02, which leaves it where the sample before it moved it
+			// the key sample is among them: it puts the sprite where it says, except in 5.02, which
+			// leaves it where the sample before it moved it
 			TS_ASSERT_EQUALS(matrix.m[2][0] >> 16, versions[i] == QuickTime::kVersion5_02 ? 60 : 100);
 		}
 	}
@@ -236,7 +242,8 @@ public:
 			TS_ASSERT_EQUALS(rig.handler->spriteLayer(2, layer), QuickTime::kNoErr);
 			TS_ASSERT_EQUALS(layer, 7);
 
-			// back to the second sample: what the third one set is gone, the layer that the key sample does not name being the default
+			// back to the second sample: what the third one set is gone, the layer that the key
+			// sample does not name being the default
 			rig.task(10);
 			TS_ASSERT_EQUALS(rig.handler->spriteLayer(2, layer), QuickTime::kNoErr);
 			TS_ASSERT_EQUALS(layer, 0);
@@ -342,7 +349,8 @@ public:
 		Samples samples;
 		samples.push_back(QuickTimeModernSpriteTest::keySample(images, oneSprite(Sprite(1).showing(1).at(10, 10).inLayer(0).show(true))));
 
-		// the table is read as the file has it from 4.1.2 on; before, the numbers of it come out wrong and no picture is made of the image
+		// the table is read as the file has it from 4.1.2 on; before, the numbers of it come out
+		// wrong and no picture is made of the image
 		Rig later(QuickTime::kVersion4_12, samples, firstIsKey());
 		later.task(0);
 		TS_ASSERT_EQUALS(later.pixel(12, 12), (uint32)0xC86432);
@@ -374,7 +382,8 @@ public:
 		TS_ASSERT_EQUALS(rig.pixel(16, 16), (uint32)kRed);
 	}
 
-	// The id of the sprite that is at a point of the movie, 0 for none, and -1 when the test cannot be made
+	// The id of the sprite that is at a point of the movie, 0 for none, and -1 when the test cannot
+	// be made
 	static int32 spriteAt(Rig &rig, int x, int y, uint32 flags) {
 		int32 id = -1;
 		if (rig.handler->hitTestSprites(x, y, flags, id) != QuickTime::kNoErr)
@@ -503,6 +512,33 @@ public:
 		TS_ASSERT_EQUALS(rig.pixel(130, 20), (uint32)kBlack);
 	}
 
+	void test_a_task_at_the_end_of_the_segment_shows_the_sample_of_the_tick_before_in_every_release() {
+		const QuickTime::Version versions[] = {QuickTime::kVersion3_0, QuickTime::kVersion4_12, QuickTime::kVersion5_02};
+		for (uint i = 0; i < sizeof(versions) / sizeof(versions[0]); i++) {
+			Samples samples = keyWithTwoSprites();
+			samples.push_back(QuickTimeModernSpriteTest::keySample(twoImages(), oneSprite(Sprite(1).showing(3).at(10, 10).inLayer(0).show(true))));
+			samples.push_back(QuickTimeModernSpriteTest::keySample(twoImages(), oneSprite(Sprite(1).showing(1).at(60, 60).inLayer(0).show(true))));
+			Common::Array<uint32> keys;
+			keys.push_back(0);
+			keys.push_back(1);
+			keys.push_back(2);
+
+			Rig rig(versions[i], samples, keys);
+			rig.task(0);
+			TS_ASSERT_EQUALS(rig.handler->displayedSample(), 0);
+
+			// The segment ends with the second sample. The task of its end serves the tick before
+			// the end, which is that sample, and not what the end of the movie names (nothing, for
+			// 4.1.2 and 5.02, because the end of the movie is outside the segment)
+			rig.host._segmentStart = 0;
+			rig.host._segmentEnd = 20;
+			rig.handler->setActiveSegment(0, 20);
+			rig.task(20, QuickTimeModern::kTaskAtEnd);
+			TSM_ASSERT_EQUALS(Common::String::format("release %d", (int)versions[i]).c_str(), rig.handler->displayedSample(), 1);
+			TS_ASSERT_EQUALS(rig.pixel(12, 12), (uint32)kBlue);
+		}
+	}
+
 	void test_a_time_outside_the_track_takes_the_sprites_away() {
 		Rig rig(QuickTime::kVersion3_0, keyWithTwoSprites(), firstIsKey());
 		rig.host._segmentStart = 0;
@@ -566,8 +602,9 @@ public:
 		rig.host.setMatrix(QuickTimeModernSpriteTest::scaling(2, 1));
 		rig.task(0);
 
-		// the red sprite at 10, 10 of 20 by 20 is at 20, 20 and 40 by 40 in the movie; the enlargement to twice the size is smooth at 3.0, so that the
-		// pixel before the corner of the red and the last pixel of the red are halfway between black and red
+		// the red sprite at 10, 10 of 20 by 20 is at 20, 20 and 40 by 40 in the movie; the
+		// enlargement to twice the size is smooth at 3.0, so that the pixel before the corner of
+		// the red and the last pixel of the red are halfway between black and red
 		TS_ASSERT_EQUALS(rig.pixel(18, 18), (uint32)kBlack);
 		TS_ASSERT_EQUALS(rig.pixel(19, 19), (uint32)0x7F0000);
 		TS_ASSERT_EQUALS(rig.pixel(20, 20), (uint32)kRed);

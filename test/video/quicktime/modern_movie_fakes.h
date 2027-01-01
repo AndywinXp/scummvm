@@ -22,9 +22,10 @@
 #ifndef TEST_VIDEO_QUICKTIME_MODERN_MOVIE_FAKES_H
 #define TEST_VIDEO_QUICKTIME_MODERN_MOVIE_FAKES_H
 
-// What the tests of the modern movie and runtime share: a clock that the test turns, media handlers that write
-// down the calls a movie makes of them and answer what the test says, and a runtime with movies that are built
-// from bytes. A movie whose tracks are of the media type 'fake' is played by these handlers only.
+// What the tests of the modern movie and runtime share: a clock that the test turns, media handlers
+// that write down the calls a movie makes of them and answer what the test says, and a runtime with
+// movies that are built from bytes. A movie whose tracks are of the media type 'fake' is played by
+// these handlers only.
 
 #include "common/array.h"
 #include "common/endian.h"
@@ -201,6 +202,7 @@ public:
 	void displayStateChanged(bool matrix, bool clip) override { record("display(%d, %d)", matrix ? 1 : 0, clip ? 1 : 0); }
 	void graphicsModeChanged() override { record("graphicsMode()"); }
 	void trackEdited() override { record("edited()"); }
+	void trackReferencesChanged() override { record("references()"); }
 
 	QuickTime::ComponentResult task(uint32 flags, QuickTime::TimeValue movieTime, uint32 &result) override {
 		record("task(%u, %d)", flags, movieTime);
@@ -243,8 +245,9 @@ public:
 		if (!step)
 			return -1;
 
-		// The samples start at the multiples of the step; a sample that starts at the time counts when the edge is allowed. Going
-		// backward the sample that the time is in is on show: without the edge it is the start of the one before that is found
+		// The samples start at the multiples of the step; a sample that starts at the time counts
+		// when the edge is allowed. Going backward the sample that the time is in is on show:
+		// without the edge it is the start of the one before that is found
 		const bool atEdge = mediaTime % step == 0;
 		QuickTime::TimeValue next;
 		if (rate >= 0)
@@ -258,7 +261,8 @@ public:
 		return next >= 0 && next < (QuickTime::TimeValue)_host->trackInfo().media.duration ? next : -1;
 	}
 
-	// The samples are the stretches between the times that the handler finds interesting: all of the media is one sample when there are none
+	// The samples are the stretches between the times that the handler finds interesting: all of
+	// the media is one sample when there are none
 	bool sampleAtMediaTime(QuickTime::TimeValue mediaTime, uint32 &sample, QuickTime::TimeValue *start, QuickTime::TimeValue *duration) const override {
 		const QuickTime::TimeValue length = (QuickTime::TimeValue)_host->trackInfo().media.duration;
 		if (mediaTime < 0 || mediaTime >= length)
@@ -322,8 +326,8 @@ inline TrackSpec fakeTrack(uint32 id, uint32 duration, int layer = 0, uint32 wid
 typedef Common::Array<TrackSpec> Tracks;
 
 /**
- * A runtime of one release with a manual clock, the fake handlers registered, and the movies that it opened. The
- * movies are built from track specifications at 600 units a second.
+ * A runtime of one release with a manual clock, the fake handlers registered, and the movies that
+ * it opened. The movies are built from track specifications at 600 units a second.
  */
 class Rig {
 public:

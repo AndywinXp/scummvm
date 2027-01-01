@@ -52,7 +52,8 @@ uint32 cellBits(int first, int last) {
 	return bitRun(last - first + 1) << (31 - last);
 }
 
-// The colour of a picture of indexes that is the nearest to a colour of 16 bits for each of the three primaries
+// The colour of a picture of indexes that is the nearest to a colour of 16 bits for each of the
+// three primaries
 uint32 nearestIndex(const byte *palette, uint colors, const uint16 *color) {
 	uint32 best = 0;
 	uint32 bestDistance = 0xFFFFFFFFu;
@@ -122,8 +123,9 @@ SpriteDirtyMap::Mask SpriteDirtyMap::maskForImage(int width, int height, const M
 		right = (rect.right - 1) >> _shift;
 		bottom = (rect.bottom - 1) >> _shift;
 	} else {
-		// A sprite that is moved only: the cell of its corner, and the cell that its far edges reach, the edge that goes
-		// off the picture counting as the edge of the picture. The far edge is taken a sixteenth of a pixel on.
+		// A sprite that is moved only: the cell of its corner, and the cell that its far edges
+		// reach, the edge that goes off the picture counting as the edge of the picture. The far
+		// edge is taken a sixteenth of a pixel on.
 		const int x = matrix.m[2][0];
 		const int y = matrix.m[2][1];
 		left = (x >> 16) >> _shift;
@@ -260,6 +262,10 @@ void SpriteWorld::paintBackground(Layer *layer, const Common::Rect &area) {
 		color = nearestIndex(layer->palette(), _compositor.display().paletteSize(), _background);
 	else
 		color = format.RGBToColor((byte)(_background[0] >> 8), (byte)(_background[1] >> 8), (byte)(_background[2] >> 8));
+
+	// A solid fill of a picture of 16 bits comes out with the two bytes of the pixel swapped
+	if (format.bytesPerPixel == 2)
+		color = (uint32)SWAP_BYTES_16((uint16)color);
 
 	fillRect(TransferTarget(*layer->surface().surfacePtr()), visible, color);
 }
@@ -478,7 +484,8 @@ void SpriteWorld::setInvisible(bool invisible) {
 	invalidate();
 }
 
-// The sprites from the back to the front: the highest layer number first, and the sprites of a layer in the order that they were made
+// The sprites from the back to the front: the highest layer number first, and the sprites of a
+// layer in the order that they were made
 void SpriteWorld::rebuildOrder() {
 	_order.clear();
 
@@ -493,8 +500,8 @@ void SpriteWorld::rebuildOrder() {
 	_orderValid = true;
 }
 
-// A sprite of the background layer is drawn once into the picture behind the others. What it covered is painted over with the background
-// colour when it is hidden.
+// A sprite of the background layer is drawn once into the picture behind the others. What it
+// covered is painted over with the background colour when it is hidden.
 void SpriteWorld::drawBackgroundSprite(Sprite *sprite) {
 	if (!_backgroundPicture || !sprite->_image)
 		return;
@@ -593,7 +600,8 @@ bool SpriteWorld::hitsSprite(const Sprite *sprite, Fixed x, Fixed y, uint32 flag
 	if (!(flags & kSpriteHitImage) || image.shape.isEmpty())
 		return true;
 
-	// the codec tells the pixels of the pictures of 8 and 16 bits, and of 24 and 32 in the later releases
+	// the codec tells the pixels of the pictures of 8 and 16 bits, and of 24 and 32 in the later
+	// releases
 	const uint depth = image.description.video.depth;
 	if ((depth == 24 || depth == 32) && !_hitTrueColor)
 		return true;

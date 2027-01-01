@@ -47,8 +47,9 @@ uint16 readTable16(const byte *at, bool fileOrder) {
 	return fileOrder ? READ_BE_UINT16(at) : READ_LE_UINT16(at);
 }
 
-// Read the image description that an image atom holds, at the start of the data, and say where the picture starts. The numbers of the colour
-// table are read the way the file has them, or the way that a machine of the time held them when the release does not turn them round.
+// Read the image description that an image atom holds, at the start of the data, and say where the
+// picture starts. The numbers of the colour table are read the way the file has them, or the way
+// that a machine of the time held them when the release does not turn them round.
 bool readImageDescription(const byte *data, uint32 available, bool tableInFileOrder, SampleDescription &description, uint32 &size) {
 	if (available < kDescriptionFixedSize)
 		return false;
@@ -77,7 +78,8 @@ bool readImageDescription(const byte *data, uint32 available, bool tableInFileOr
 	description.data.resize(size - 16);
 	memcpy(description.data.data(), data + 16, size - 16);
 
-	// a table of its own follows the fixed part: the seed, the flags, the number of entries less one and the entries
+	// a table of its own follows the fixed part: the seed, the flags, the number of entries less
+	// one and the entries
 	if (description.video.clutId == 0 && size >= kDescriptionFixedSize + 8) {
 		const byte *table = data + kDescriptionFixedSize;
 		ColorTable &colors = description.video.colorTable;
@@ -185,7 +187,8 @@ void SpriteMediaHandler::setTrackProperties(const SpriteTrackProperties &propert
 	disposeWorld();
 }
 
-// The input map of the media says what each input of the track drives: the kind of the input and the sprite
+// The input map of the media says what each input of the track drives: the kind of the input and
+// the sprite
 void SpriteMediaHandler::readInputMap() {
 	_inputs.clear();
 
@@ -264,7 +267,8 @@ bool SpriteMediaHandler::hasBackgroundSprites() const {
 bool SpriteMediaHandler::createWorld() {
 	disposeWorld();
 
-	// The picture is the size of the track, or the area that the track covers when its sprites follow the matrix
+	// The picture is the size of the track, or the area that the track covers when its sprites
+	// follow the matrix
 	Common::Rect bounds(0, 0, fixRound(_width), fixRound(_height));
 	_origin = Common::Point();
 	if (_properties.scaleSprites) {
@@ -277,7 +281,8 @@ bool SpriteMediaHandler::createWorld() {
 		return false;
 
 	_builtWith = host().displayMatrix();
-	// the picture is in 32 bits with alpha when the track asks for 32 bits, or does not say and draws with a mode that has alpha
+	// the picture is in 32 bits with alpha when the track asks for 32 bits, or does not say and
+	// draws with a mode that has alpha
 	bool wide = false;
 	if (host().version() >= kVersion5_02) {
 		const uint16 mode = host().graphicsMode().mode;
@@ -308,7 +313,8 @@ void SpriteMediaHandler::disposeWorld() {
 	_world.reset();
 }
 
-// The key sample is the same and the world is not: make the world and its sprites again from what the sprites are now
+// The key sample is the same and the world is not: make the world and its sprites again from what
+// the sprites are now
 ComponentResult SpriteMediaHandler::rebuildWorld() {
 	Common::Array<SpriteRecord> kept = _records;
 	if (!createWorld())
@@ -373,8 +379,9 @@ void SpriteMediaHandler::readImages() {
 	}
 }
 
-// The matrix that draws a sprite: the matrix that it was given, moved so that the registration point of its image is the one that it places, and
-// through the matrix of the track when the sprites follow it
+// The matrix that draws a sprite: the matrix that it was given, moved so that the registration
+// point of its image is the one that it places, and through the matrix of the track when the
+// sprites follow it
 Matrix SpriteMediaHandler::drawMatrixOf(const SpriteRecord &record, const Matrix &given) const {
 	Matrix matrix;
 	matrixIdentity(matrix);
@@ -420,7 +427,8 @@ ComponentResult SpriteMediaHandler::createSprites() {
 		record.overrideMode.mode = kDefaultMode;
 		record.sprite = nullptr;
 
-		// The value that a source gives counts before the one in the sample, and stays as if the host had set it
+		// The value that a source gives counts before the one in the sample, and stays as if the
+		// host had set it
 		const InputValue *input = inputValueFor(kSpriteInputVisible, id);
 		QuickTime::AtomContainer::Atom atom = _key.findChild(owner, kAtomVisible, 1);
 		if (input) {
@@ -853,6 +861,11 @@ void SpriteMediaHandler::displayStateChanged(bool matrix, bool clip) {
 ComponentResult SpriteMediaHandler::idle(TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) {
 	result = 0;
 
+	// At the end of the segment the handler finds the sample of the tick before by itself, whatever
+	// the task found
+	if (flags & kTaskAtEnd)
+		mediaTime = host().movieToMediaTime(taskTime() - 1);
+
 	if (mediaTime == -1) {
 		// There is no sample at this time: the sprites go until there is one
 		if (_world && !_records.empty())
@@ -883,7 +896,8 @@ ComponentResult SpriteMediaHandler::idle(TimeValue mediaTime, uint32 flags, Laye
 	}
 
 	if (_world->render()) {
-		// A track that has a layer of its own is drawn plain into it; the layer is put into the movie with the mode and the clip of the track
+		// A track that has a layer of its own is drawn plain into it; the layer is put into the
+		// movie with the mode and the clip of the track
 		const bool ownLayer = target && target != host().compositor().composite();
 		_world->compose(worldMatrix(), ownLayer ? nullptr : host().displayClip(), ownLayer ? GraphicsMode() : host().graphicsMode(), target);
 		result |= kResultDrew;

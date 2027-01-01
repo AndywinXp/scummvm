@@ -25,10 +25,10 @@
 
 #include "video/quicktime/modern/edits.h"
 
-// The edit lists of the modern engine, worked out by hand for the edit test movies of the corpus: every one has a video
-// track whose media runs at 600 ticks a second, like the movie, and a sound track at 22050 a second, and 600 ticks of
-// movie time are one second. The answers of the original QuickTime engine to many more edit lists are checked in
-// modern_edits_reference.h.
+// The edit lists of the modern engine, worked out by hand for the edit test movies of the corpus:
+// every one has a video track whose media runs at 600 ticks a second, like the movie, and a sound
+// track at 22050 a second, and 600 ticks of movie time are one second. The answers of the original
+// QuickTime engine to many more edit lists are checked in modern_edits_reference.h.
 class QuickTimeModernEditsTestSuite : public CxxTest::TestSuite {
 public:
 	void test_a_movie_that_starts_with_an_empty_edit_shows_nothing_for_the_first_second() {
@@ -57,8 +57,9 @@ public:
 		TS_ASSERT_EQUALS(video.rateAt(0), 0x10000);
 		TS_ASSERT_EQUALS(video.rateAt(2400), 0);
 
-		// The sound track has the same edits in a media of 22050 a second: 600 ticks are 22050 samples, and a tick in between is
-		// a sample and three quarters, rounded up because the scale grows
+		// The sound track has the same edits in a media of 22050 a second: 600 ticks are 22050
+		// samples, and a tick in between is a sample and three quarters, rounded up because the
+		// scale grows
 		QuickTimeModern::EditMap sound;
 		sound.build(list, true, 2400, 600, 22050, 88200);
 		TS_ASSERT_EQUALS(sound.mediaTimeAt(599), -1);
@@ -165,7 +166,8 @@ public:
 	}
 
 	void test_sixteen_short_edits_jump_round_the_media() {
-		// Sixteen times a quarter of a second, each from a whole second of the media in turn from 0 to 3
+		// Sixteen times a quarter of a second, each from a whole second of the media in turn from 0
+		// to 3
 		QuickTimeModern::EditMap video;
 		Common::Array<QuickTime::EditEntry> list;
 		for (int i = 0; i < 16; i++)
@@ -254,8 +256,9 @@ public:
 	}
 
 	void test_a_media_longer_than_its_header_is_played_a_little_faster() {
-		// 3000 ticks at 1000 a second are 1800 in a movie of 600 a second, and the header says 1500: the edit covers 2500 ticks of
-		// the media, so the rate is 3000 / 2500 = 1.2, which is 78643 in 16.16
+		// 3000 ticks at 1000 a second are 1800 in a movie of 600 a second, and the header says
+		// 1500: the edit covers 2500 ticks of the media, so the rate is 3000 / 2500 = 1.2, which is
+		// 78643 in 16.16
 		QuickTimeModern::EditMap edits;
 		Common::Array<QuickTime::EditEntry> none;
 		edits.build(none, false, 1500, 600, 1000, 3000);
@@ -350,14 +353,16 @@ public:
 		TS_ASSERT_EQUALS(edits.nextActivityChange(1000, false), 900);
 		TS_ASSERT_EQUALS(edits.nextActivityChange(300, false), -1);
 
-		// from past the end of the track, going back, the track ended at its duration after its last edit that shows media
+		// from past the end of the track, going back, the track ended at its duration after its
+		// last edit that shows media
 		TS_ASSERT_EQUALS(edits.nextActivityChange(2400, false), 2400);
 	}
 
 	// Where a media time is shown
 
 	void test_a_media_time_is_shown_where_an_edit_that_has_it_plays_it() {
-		// The second half first: movie [0, 1200) shows the media from 1200, [1200, 2400) shows it from 0
+		// The second half first: movie [0, 1200) shows the media from 1200, [1200, 2400) shows it
+		// from 0
 		QuickTimeModern::EditMap edits;
 		Common::Array<QuickTime::EditEntry> list;
 		list.push_back(entry(1200, 1200, 0x10000));
@@ -371,9 +376,28 @@ public:
 		TS_ASSERT_EQUALS(edits.movieTimeOfMediaTime(1500, 2000, false), 300);
 		TS_ASSERT_EQUALS(edits.movieTimeOfMediaTime(100, 2000, false), 1300);
 
-		// an edit that is past the time is not looked at, and a media time that nothing shows has no movie time
+		// an edit that is past the time is not looked at, and a media time that nothing shows has
+		// no movie time
 		TS_ASSERT_EQUALS(edits.movieTimeOfMediaTime(1500, 1000, true), -1);
 		TS_ASSERT_EQUALS(edits.movieTimeOfMediaTime(5000, 0, true), -1);
+	}
+
+	void test_an_edit_with_a_media_time_below_minus_one_maps_no_time_and_is_no_gap() {
+		QuickTimeModern::EditMap edits;
+		Common::Array<QuickTime::EditEntry> list;
+		list.push_back(entry(600, -2, 0x10000));
+		list.push_back(entry(600, -1, 0x10000));
+		list.push_back(entry(600, 0, 0x10000));
+		edits.build(list, true, 1800, 600, 600, 1800);
+		TS_ASSERT(edits.edit(0).isEmpty());
+		TS_ASSERT(!edits.edit(0).isGap());
+		TS_ASSERT(edits.edit(1).isEmpty());
+		TS_ASSERT(edits.edit(1).isGap());
+		TS_ASSERT(!edits.edit(2).isEmpty());
+		TS_ASSERT(!edits.edit(2).isGap());
+		TS_ASSERT_EQUALS(edits.mediaTimeAt(300), -1);
+		TS_ASSERT_EQUALS(edits.mediaTimeAt(900), -1);
+		TS_ASSERT_EQUALS(edits.mediaTimeAt(1200), 0);
 	}
 
 	void test_the_movie_time_of_a_media_time_follows_the_rate_of_the_edit_and_skips_the_empty_ones() {

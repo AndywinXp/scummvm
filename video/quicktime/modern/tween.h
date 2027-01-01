@@ -89,6 +89,7 @@ public:
 	QuickTime::ComponentResult setActive(bool active) override;
 	void setActiveSegment(QuickTime::TimeValue start, QuickTime::TimeValue end) override;
 	void trackEdited() override;
+	void trackReferencesChanged() override;
 
 	/**
 	 * The media has the characteristic that the generic handler says, and a tween

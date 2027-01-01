@@ -26,6 +26,8 @@
 #include "video/quicktime/common/fixmath.h"
 #include "video/quicktime/common/matrix.h"
 #include "video/quicktime/modern/errors.h"
+#include "video/quicktime/modern/movie.h"
+#include "video/quicktime/modern/timebase.h"
 
 namespace QuickTimeModern {
 
@@ -33,17 +35,16 @@ using namespace QuickTime;
 
 namespace {
 
-// The frames that the queue of 4.1.2 and 5.02 decodes ahead of the one on show at most: its pool of frames holds at least 30
-const uint kMaxFramesAhead = 30;
-
-// The look-ahead is an eighth of a second of media at the speed of play
-const int kLookAheadShift = 3;
-
-// The biggest picture that a sample description is trusted with: a side that a 16 bit rectangle holds and 64 million pixels
+// The biggest picture that a sample description is trusted with: a side that a 16 bit rectangle
+// holds and 64 million pixels
 const uint kMaxPictureSide = 32767;
 const uint32 kMaxPicturePixels = 64 * 1024 * 1024;
 
-// A video track whose header names no graphics mode and no opcolor copies with dithering and the opcolor at half
+// The frames of a sequence that keep their interlaced fields apart
+const uint32 kFrameInterlaceUpdate = 1 << 11;
+
+// A video track whose header names no graphics mode and no opcolor copies with dithering and the
+// opcolor at half
 GraphicsMode defaultMode(const GraphicsMode &track) {
 	GraphicsMode mode = track;
 	if (mode.mode == kModeSrcCopy && !mode.opColor[0] && !mode.opColor[1] && !mode.opColor[2]) {
@@ -61,76 +62,15 @@ bool sameMode(const GraphicsMode &first, const GraphicsMode &second) {
 
 class VideoHandlerComponent : public MediaHandlerComponent {
 public:
-	explicit VideoHandlerComponent(bool asyncQueue) : _asyncQueue(asyncQueue) {}
+	explicit VideoHandlerComponent(Version version) : _version(version) {}
 
-	MediaHandler *createHandler() override {
-		VideoQueue *queue = _asyncQueue ? static_cast<VideoQueue *>(new AsyncVideoQueue()) : static_cast<VideoQueue *>(new SyncVideoQueue());
-		return new VideoMediaHandler(queue);
-	}
+	MediaHandler *createHandler() override { return new VideoMediaHandler(_version); }
 
 private:
-	bool _asyncQueue;
+	Version _version;
 };
 
 } // End of anonymous namespace
-
-// The queue of 4.1.2 and 5.02
-
-void AsyncVideoQueue::prime(TimeValue mediaTime, Fixed rate) {
-	// Play starts from the time that it is prepared at: what was decoded for another one is dropped
-	_ahead.clear();
-}
-
-void AsyncVideoQueue::setRate(Fixed rate) {
-	// What was decoded ahead for one direction is of no use to the other
-	if ((rate < 0) != (_rate < 0))
-		_ahead.clear();
-
-	_rate = rate;
-}
-
-uint AsyncVideoQueue::service(TimeValue mediaTime) {
-	// A delta frame cannot be decoded before the one that it follows, so only a forward play looks ahead
-	if (!_client || _rate <= 0 || _timeScale <= 0 || !_client->canDecodeAhead())
-		return 0;
-
-	int32 last = _ahead.empty() ? _client->decodedSample() : _ahead.back();
-	if (last < 0)
-		return 0;
-
-	const TimeValue reach = mediaTime + (TimeValue)(((int64)_timeScale * _rate) >> (16 + kLookAheadShift));
-	uint decoded = 0;
-
-	while (decoded < kMaxFramesAhead) {
-		TimeValue start = 0;
-		const int32 next = _client->sampleAfter(last, start);
-		if (next < 0 || start > reach)
-			break;
-
-		if (_client->decodeAhead(next) != kNoErr)
-			break;
-
-		_ahead.push_back(next);
-		last = next;
-		decoded++;
-	}
-
-	return decoded;
-}
-
-bool AsyncVideoQueue::take(int32 sample) {
-	for (uint i = 0; i < _ahead.size(); i++) {
-		if (_ahead[i] == sample) {
-			// The frames before it were left behind
-			for (uint j = 0; j <= i; j++)
-				_ahead.remove_at(0);
-
-			return true;
-		}
-	}
-
-	return false;
-}
 
 /**
  * The decoder of the handler: a decompression sequence of the ICM for each
@@ -145,10 +85,13 @@ bool AsyncVideoQueue::take(int32 sample) {
  */
 class VideoMediaHandler::IcmDecoder : public FrameDecoder {
 public:
-	explicit IcmDecoder(VideoMediaHandler &handler) : _handler(handler), _last(nullptr) {}
+	explicit IcmDecoder(VideoMediaHandler &handler) : _handler(handler), _last(nullptr), _temporal(true) {}
 
-	ComponentResult decodeFrame(uint32 sample, uint32 descriptionId, const Common::Array<byte> &data, bool draw, Layer *target) override;
-	ComponentResult redrawFrame(uint32 sample, Layer *target) override;
+	ComponentResult decodeFrame(uint32 sample, uint32 descriptionId, const Common::Array<byte> &data, uint32 flags, Layer *target,
+		DecodedFrame &frame) override;
+	ComponentResult prepare(uint32 descriptionId, const Common::Array<byte> &data, Layer *target) override;
+	ComponentResult redrawFrame(uint32 flags, Layer *target) override;
+	bool temporalCodec() const override { return _temporal; }
 	void reset() override;
 
 private:
@@ -179,8 +122,10 @@ private:
 		Matrix appliedMatrix;
 		bool hasMask;        // Whether the sequence has a mask.
 		Region mask;         // The region that the sequence points at as its mask.
+		bool shown;          // Its picture was drawn again after the last frame that it decoded.
+		bool drawn;          // A frame that it decoded was drawn.
 
-		Slot() : hasMask(false) {
+		Slot() : hasMask(false), shown(false), drawn(false) {
 			matrixIdentity(appliedMatrix);
 		}
 	};
@@ -194,9 +139,10 @@ private:
 	Common::Array<Entry> _entries;
 	Common::Array<Common::SharedPtr<Slot> > _slots;
 	Slot *_last;   // The slot whose sequence holds the picture of the frame decoded last; null when the frame went straight to the destination.
+	bool _temporal; // Whether the codec of the sequence used last has frames that depend on the ones before.
 
 	bool describe(Layer *target, DrawState &state);
-	Slot *slotFor(uint32 descriptionId, const DrawState &state, ComponentResult &error);
+	Slot *slotFor(uint32 descriptionId, const DrawState &state, const Common::Array<byte> &data, ComponentResult &error);
 	void configure(Slot &slot, const DrawState &state);
 	static IcmDestination destinationOf(const DrawState &state);
 	static bool sameDestination(const DrawState &first, const DrawState &second);
@@ -211,8 +157,9 @@ bool VideoMediaHandler::IcmDecoder::describe(Layer *target, DrawState &state) {
 	if (surface.w <= 0 || surface.h <= 0)
 		return false;
 
-	// The layer of a track is in the coordinates of the track and shows through the clip, the matte and the mode of the track when it is put into the
-	// movie; the movie and the layer that the tracks share are drawn into at once
+	// The layer of a track is in the coordinates of the track and shows through the clip, the matte
+	// and the mode of the track when it is put into the movie; the movie and the layer that the
+	// tracks share are drawn into at once
 	const bool ownLayer = target && target != compositor.composite();
 
 	state.surface = surface.surfacePtr();
@@ -263,7 +210,8 @@ bool VideoMediaHandler::IcmDecoder::sameDestination(const DrawState &first, cons
 		first.rect == second.rect && first.palette == second.palette && first.paletteSize == second.paletteSize && first.depth == second.depth;
 }
 
-// The picture of a sample goes to the rectangle of the track, and the track goes where its matrix puts it
+// The picture of a sample goes to the rectangle of the track, and the track goes where its matrix
+// puts it
 Matrix VideoMediaHandler::IcmDecoder::matrixOf(const DrawState &state, const SampleDescription &description) {
 	Matrix matrix;
 	matrixFromRects(matrix, Common::Rect(0, 0, description.video.width, description.video.height), state.track);
@@ -271,8 +219,9 @@ Matrix VideoMediaHandler::IcmDecoder::matrixOf(const DrawState &state, const Sam
 	return matrix;
 }
 
-// Whether the clip of the track takes away anything of the picture: a clip that covers all of it limits nothing, and a sequence that has a
-// mask draws through a layer, which a codec that writes the destination itself is spared
+// Whether the clip of the track takes away anything of the picture: a clip that covers all of it
+// limits nothing, and a sequence that has a mask draws through a layer, which a codec that writes
+// the destination itself is spared
 bool VideoMediaHandler::IcmDecoder::clipLimits(const DrawState &state, const Matrix &matrix, const SampleDescription &description) {
 	if (!state.hasMask)
 		return false;
@@ -287,7 +236,8 @@ bool VideoMediaHandler::IcmDecoder::clipLimits(const DrawState &state, const Mat
 	return !uncovered.isEmpty();
 }
 
-VideoMediaHandler::IcmDecoder::Slot *VideoMediaHandler::IcmDecoder::slotFor(uint32 descriptionId, const DrawState &state, ComponentResult &error) {
+VideoMediaHandler::IcmDecoder::Slot *VideoMediaHandler::IcmDecoder::slotFor(uint32 descriptionId, const DrawState &state, const Common::Array<byte> &data,
+		ComponentResult &error) {
 	for (uint i = 0; i < _entries.size(); i++) {
 		if (_entries[i].descriptionId == descriptionId)
 			return _entries[i].slot.get();
@@ -306,7 +256,8 @@ VideoMediaHandler::IcmDecoder::Slot *VideoMediaHandler::IcmDecoder::slotFor(uint
 		return nullptr;
 	}
 
-	// An open sequence that decodes this description as well serves it, as the pictures of the samples of both go through one codec
+	// An open sequence that decodes this description as well serves it, as the pictures of the
+	// samples of both go through one codec
 	for (uint i = 0; i < _slots.size(); i++) {
 		if (_slots[i]->sequence->isEquivalent(*description)) {
 			Entry entry;
@@ -317,7 +268,8 @@ VideoMediaHandler::IcmDecoder::Slot *VideoMediaHandler::IcmDecoder::slotFor(uint
 		}
 	}
 
-	// The sequence is begun with all that it draws with, so that the codec is asked what it wants once
+	// The sequence is begun with all that it draws with, so that the codec is asked what it wants
+	// once
 	MediaHost &host = _handler.host();
 	Common::SharedPtr<Slot> slot(new Slot());
 	const Matrix matrix = matrixOf(state, *description);
@@ -325,6 +277,8 @@ VideoMediaHandler::IcmDecoder::Slot *VideoMediaHandler::IcmDecoder::slotFor(uint
 	setup.matrix = matrix;
 	setup.mode = state.mode;
 	setup.matte = state.matte;
+	setup.data = data.data();
+	setup.dataSize = data.size();
 	if (clipLimits(state, matrix, *description)) {
 		// The sequence keeps the pointer, so the region that it points at is the slot's own
 		slot->mask = state.mask;
@@ -377,26 +331,49 @@ void VideoMediaHandler::IcmDecoder::configure(Slot &slot, const DrawState &state
 	slot.appliedMatrix = matrix;
 }
 
-ComponentResult VideoMediaHandler::IcmDecoder::decodeFrame(uint32 sample, uint32 descriptionId, const Common::Array<byte> &data, bool draw, Layer *target) {
+ComponentResult VideoMediaHandler::IcmDecoder::decodeFrame(uint32 sample, uint32 descriptionId, const Common::Array<byte> &data, uint32 flags, Layer *target,
+		DecodedFrame &frame) {
+	frame = DecodedFrame();
+
 	DrawState state;
 	if (!describe(target, state))
 		return kCodecNothingToBlitErr;
 
 	ComponentResult error = kNoErr;
-	Slot *slot = slotFor(descriptionId, state, error);
+	Slot *slot = slotFor(descriptionId, state, data, error);
 	if (!slot)
 		return error;
 
 	configure(*slot, state);
+	_temporal = slot->sequence->isTemporal();
 
-	// A frame that is not drawn builds the picture that the next one is a delta of; the codec counts the samples from 1
+	// The first frame that goes through the picture of a sequence that drew nothing yet, after its
+	// picture was drawn again, makes the picture again: it is not the one that the sequence drew
+	// the last frame into. 4.1.2 and 5.02 do not do that for a frame that is not a key frame, which
+	// depends on the picture that is gone: the frame is refused, and the next key frame makes it.
+	if (slot->shown && !slot->drawn && !slot->sequence->decodesDirect(flags) && !(flags & kFrameDontOffscreen)) {
+		slot->shown = false;
+		slot->sequence->rebuild();
+		if (_handler._version >= kVersion4_12 && (flags & kFrameNotKey) && slot->sequence->needsKeyFrameToRebuild())
+			return kCodecWouldOffscreenErr;
+	}
+
+	// The codec is given the number of the sample counted from 1
 	FrameOutcome outcome;
-	const uint32 flags = draw ? 0 : (uint32)(kFrameNoScreenUpdate | kFrameCatchUp);
-	error = slot->sequence->decompressFrame(data.data(), data.size(), flags, (int32)sample + 1, outcome);
-	_last = error == kNoErr && outcome.usedImageBuffer ? slot : nullptr;
+	error = slot->sequence->decompressFrame(data.data(), data.size(), flags, (int32)sample, outcome);
+	frame.usedImageBuffer = error == kNoErr && outcome.usedImageBuffer;
+	frame.sequenceSensitive = slot->sequence->isSequenceSensitive();
+	if (error == kNoErr) {
+		slot->shown = false;
+		if (!(flags & (kFrameNoScreenUpdate | kFrameOnlyScreenUpdate)))
+			slot->drawn = true;
+	}
 
-	// A picture drawn straight into the movie tells it what changed; the movie puts the picture of a layer in itself
-	if (error == kNoErr && draw && outcome.drew && !target) {
+	_last = frame.usedImageBuffer ? slot : nullptr;
+
+	// A picture drawn straight into the movie tells it what changed; the movie puts the picture of
+	// a layer in itself
+	if (error == kNoErr && outcome.drew && !(flags & kFrameNoScreenUpdate) && !target) {
 		Common::Rect changed = outcome.changed;
 		changed.translate(state.rect.left, state.rect.top);
 		_handler.host().compositor().damage(changed);
@@ -405,7 +382,22 @@ ComponentResult VideoMediaHandler::IcmDecoder::decodeFrame(uint32 sample, uint32
 	return error;
 }
 
-ComponentResult VideoMediaHandler::IcmDecoder::redrawFrame(uint32 sample, Layer *target) {
+ComponentResult VideoMediaHandler::IcmDecoder::prepare(uint32 descriptionId, const Common::Array<byte> &data, Layer *target) {
+	DrawState state;
+	if (!describe(target, state))
+		return kCodecNothingToBlitErr;
+
+	ComponentResult error = kNoErr;
+	Slot *slot = slotFor(descriptionId, state, data, error);
+	if (!slot)
+		return error;
+
+	configure(*slot, state);
+	_temporal = slot->sequence->isTemporal();
+	return kNoErr;
+}
+
+ComponentResult VideoMediaHandler::IcmDecoder::redrawFrame(uint32 flags, Layer *target) {
 	if (!_last)
 		return kCodecUnimpErr;
 
@@ -417,6 +409,9 @@ ComponentResult VideoMediaHandler::IcmDecoder::redrawFrame(uint32 sample, Layer 
 
 	FrameOutcome outcome;
 	const ComponentResult error = _last->sequence->decompressFrame(nullptr, 0, kFrameOnlyScreenUpdate, outcome);
+	if (error == kNoErr)
+		_last->shown = true;
+
 	if (error == kNoErr && outcome.drew && !target) {
 		Common::Rect changed = outcome.changed;
 		changed.translate(state.rect.left, state.rect.top);
@@ -432,34 +427,16 @@ void VideoMediaHandler::IcmDecoder::reset() {
 	_slots.clear();
 }
 
-/**
- * What the queue asks of the handler.
- */
-class VideoMediaHandler::QueueBridge : public VideoQueueClient {
-public:
-	explicit QueueBridge(VideoMediaHandler &handler) : _handler(handler) {}
 
-	bool canDecodeAhead() const override { return _handler._decoder && _handler._decoder->canDecodeAhead(); }
-
-	int32 decodedSample() const override { return _handler._decodedSample; }
-
-	int32 sampleAfter(int32 sample, TimeValue &start) const override {
-		SampleSource &samples = _handler.host().samples();
-		const int32 next = sample + 1;
-		TimeValue duration = 0;
-		if (next < 0 || (uint32)next >= samples.sampleCount() || !samples.sampleTiming((uint32)next, start, duration))
-			return -1;
-
-		return next;
-	}
-
-	ComponentResult decodeAhead(int32 sample) override { return _handler.decodeOne((uint32)sample, false, nullptr); }
-
-private:
-	VideoMediaHandler &_handler;
-};
-
-VideoMediaHandler::VideoMediaHandler(VideoQueue *queue) : _queue(queue), _shownSample(-1), _decodedSample(-1) {
+VideoMediaHandler::VideoMediaHandler(Version version) : _version(version), _target(nullptr), _drawnSample(0), _referenceSample(0), _decodeOrder(0),
+		_drawnTime(-1), _hasClip(false), _windowStart(0), _windowEnd(0), _temporalCodec(true), _queueNeedsReset(false), _requireSyncSample(false),
+		_stoppedAfterForward(false), _taskRate(0),
+		_lastTaskTime(0), _forward(true), _frameStep(0), _decodeLead(0), _serviceMode(1), _queueLead(0), _allKeyFrames(false), _codecFlags(0),
+		_prerollRate(0), _prerolling(false), _prerollTime(0), _primedTime(-1), _poolSize(30), _nextId(0), _queuedTime(-1), _queuedMediaTime(-1),
+		_inTask(false), _taskFlags(0), _taskTime(0), _serviceSerial(0) {
+	_edit.index = -1;
+	_edit.start = -1;
+	_edit.end = -1;
 }
 
 VideoMediaHandler::~VideoMediaHandler() {
@@ -476,81 +453,268 @@ ComponentResult VideoMediaHandler::initialize(MediaHost &host, const MediaInit &
 	if (!_decoder)
 		_decoder.reset(new IcmDecoder(*this));
 
-	_bridge.reset(new QueueBridge(*this));
-	_queue->attach(_bridge.get(), init.mediaTimeScale);
+	// The queue looks a second of the movie ahead, at the speed of play
+	_forward = init.effectiveRate >= 0;
+	_trackMatrix = init.displayMatrix;
+	_queueLead = (TimeValue)convertTimeScale(1000, 1000, init.movieTimeScale);
+	_serviceMode = 1;
+
+	const SampleTable &table = host.samples().table();
+	_allKeyFrames = table.syncSamples.empty() || table.syncSamples.size() == host.samples().sampleCount();
+	sizeQueue();
 	return kNoErr;
 }
 
 ComponentResult VideoMediaHandler::setActive(bool active) {
 	if (!active) {
 		// A movie that is not active lets go of its decoders: the next time starts at a key frame
-		_queue->flush();
+		flushQueue();
 		if (_decoder)
 			_decoder->reset();
 
-		_decodedSample = -1;
-		_shownSample = -1;
+		markQueueDirty();
 	}
 
 	return GenericMediaHandler::setActive(active);
 }
 
-ComponentResult VideoMediaHandler::setRate(Fixed rate) {
-	_queue->setRate(rate);
-	return GenericMediaHandler::setRate(rate);
-}
+ComponentResult VideoMediaHandler::setRate(Fixed newRate) {
+	const Fixed previous = rate();
+	if (_version >= kVersion5_02 && previous == newRate)
+		return kNoErr;
 
-ComponentResult VideoMediaHandler::preroll(TimeValue movieTime, Fixed rate) {
-	_queue->prime(isInitialized() ? host().movieToMediaTime(movieTime) : -1, rate);
-	return kNoErr;
-}
+	const ComponentResult error = GenericMediaHandler::setRate(newRate);
 
-void VideoMediaHandler::timeJumped() {
-	// What was decoded ahead is of no use at another time; what the decoder holds stays, and a forward seek inside a key interval goes on from it
-	_queue->flush();
-	GenericMediaHandler::timeJumped();
-}
+	// A turn of the direction drops what was queued for the other one; so does a stop from a
+	// reverse play. 5.02 drops it at every change of a rate that is not zero and keeps it at a stop
+	if (_version >= kVersion5_02) {
+		if (newRate && previous)
+			flushQueue();
+	} else if (!(newRate && !previous) && (previous < 0) != (newRate < 0)) {
+		flushQueue();
+	}
 
-void VideoMediaHandler::endOfMedia() {
-	_queue->flush();
-	_shownSample = -1;
-}
+	_stoppedAfterForward = !newRate && _taskRate > 0;
+	_forward = newRate >= 0;
 
-// One sample: its bytes through the decoder
-ComponentResult VideoMediaHandler::decodeOne(uint32 sample, bool draw, Layer *target) {
-	SampleSource &samples = host().samples();
-	Common::Array<byte> data;
-	ComponentResult error = samples.read(sample, data);
-	if (error != kNoErr)
-		return error;
+	const Fixed speed = newRate < 0 ? -newRate : newRate;
+	_frameStep = fixMul(host().movieTimeScale(), speed);
 
-	error = _decoder->decodeFrame(sample, samples.descriptionId(sample), data, draw, target);
-	if (error == kNoErr)
-		_decodedSample = (int32)sample;
+	// The header of a video media has the flag that says that it is not led; the library does not
+	// keep the header
+	_decodeLead = 0;
+
+	_serviceMode = fixMul(_queueLead, speed);
+	if (!_serviceMode)
+		_serviceMode = 1;
 
 	return error;
 }
 
-// The samples from the key frame, or from the one after the sample that the decoder is at, to the sample, in order: only the last one is drawn
-ComponentResult VideoMediaHandler::decodeThrough(uint32 sample, Layer *target) {
-	uint32 key = 0;
-	if (!host().samples().syncAtOrBefore(sample, key))
+// A seek is being prepared: the queue is made for the time and the rate that play will start at
+ComponentResult VideoMediaHandler::preroll(TimeValue movieTime, Fixed prerollRate) {
+	if (!isInitialized())
 		return kNoErr;
 
-	// The frame that the decoder holds is shown again, as after a change of the matrix or the clip: it is drawn, not decoded again
-	if ((int32)sample == _decodedSample && _decoder->redrawFrame(sample, target) == kNoErr)
+	if (activeStart() < 0 || (activeStart() > movieTime && prerollRate < 0) || (activeEnd() < movieTime && prerollRate >= 0)) {
+		flushQueue();
 		return kNoErr;
-
-	// A sample after the one decoded last, in the same interval of key frames, is a delta of it; any other time starts at the key frame
-	uint32 first = key;
-	if (_decodedSample >= (int32)key && _decodedSample < (int32)sample) {
-		first = (uint32)_decodedSample + 1;
-	} else {
-		_queue->flush();
 	}
 
-	for (uint32 current = first; current <= sample; current++) {
-		const ComponentResult error = decodeOne(current, current == sample, target);
+	const Fixed step = fixMul(host().movieTimeScale(), prerollRate);
+	_prerollTime = movieTime;
+	_prerollRate = prerollRate;
+	_prerolling = true;
+	flushQueue();
+
+	_forward = prerollRate >= 0;
+	fetchAndQueue(movieTime, step < 0 ? -step : step, true);
+	_forward = rate() >= 0;
+	_primedTime = movieTime;
+	return kNoErr;
+}
+
+// The second pass of the preroll: the decoder is brought up to the sample that the time asks for
+void VideoMediaHandler::prerollDone() {
+	if (isInitialized() && _decoder && activeStart() >= 0) {
+		// 5.02 prepares a reverse play at the sample before the time
+		TimeValue seekTime = _prerollTime;
+		if (_version >= kVersion5_02 && _prerollRate < 0 && seekTime > 0)
+			seekTime--;
+
+		const TimeValue mediaTime = host().movieToMediaTime(seekTime);
+		const int32 sample = mediaTime < 0 ? 0 : sampleNumberAt(mediaTime);
+		if (sample) {
+			_target = drawTarget();
+			primeDecoder(sample);
+			_target = nullptr;
+		}
+	}
+
+	_prerollTime = 0;
+	_prerolling = false;
+}
+
+void VideoMediaHandler::primeDecoder(int32 sample) {
+	SampleSource &samples = host().samples();
+	Common::Array<byte> data;
+	if (samples.read((uint32)sample - 1, data) != kNoErr || _decoder->prepare(samples.descriptionId((uint32)sample - 1), data, _target) != kNoErr)
+		return;
+
+	_temporalCodec = _decoder->temporalCodec();
+
+	// A sample that is not a key frame is reached by decoding the ones before it, as references:
+	// nothing is drawn
+	bool exact = false;
+	if (resolveSampleWindow(sample, _windowStart, _windowEnd, exact) && !exact) {
+		if (_drawnSample != sample && _drawnSample - sample != 1 && _referenceSample != sample &&
+				decodeCurrentFrame(sample, _prerollTime, false, false, nullptr) != kNoErr)
+			return;
+	}
+
+	int32 id = firstEntry();
+	while (id >= 0 && entryOf(id)->displayTime < _prerollTime)
+		id = nextOf(id);
+
+	for (; id >= 0; id = previousOf(id)) {
+		QueueEntry *queued = entryOf(id);
+		if (queued->displayTime <= _prerollTime) {
+			queued->completed = true;
+			queued->submitted = true;
+		}
+	}
+
+	_queueNeedsReset = false;
+}
+
+// The time of the movie was set: what was queued for the time before is of no use, the decoder
+// keeps what it holds, and a forward seek inside a key interval goes on from it
+void VideoMediaHandler::timeJumped() {
+	// A jump that is told after the preroll for the same time has nothing to drop: the queue is the
+	// one that the preroll made for it
+	if (_primedTime >= 0 && !_queue.empty() && host().timeBase().getTime(host().movieTimeScale()) == _primedTime)
+		return;
+
+	GenericMediaHandler::timeJumped();
+	if (isInitialized())
+		rebaseQueue();
+}
+
+void VideoMediaHandler::setPlayHints(uint32 hints, uint32 mask) {
+	GenericMediaHandler::setPlayHints(hints, mask);
+
+	const uint32 merged = playHints();
+	if (mask & kHintUseScreenBuffer) {
+		if (merged & kHintUseScreenBuffer)
+			_codecFlags |= kFrameUseImageBuffer;
+		else
+			_codecFlags &= ~(uint32)kFrameUseImageBuffer;
+	}
+
+	if (mask & kHintAllowInterlace) {
+		if (merged & kHintAllowInterlace)
+			_codecFlags |= kFrameInterlaceUpdate;
+		else
+			_codecFlags &= ~kFrameInterlaceUpdate;
+	}
+
+	// Another quality is another picture
+	if (mask & kHintHighQuality) {
+		_drawnSample = 0;
+		_referenceSample = 0;
+	}
+}
+
+// What was drawn is drawn again when the matrix or the clip of the track is another one than the
+// last; the movie says that they may have changed
+void VideoMediaHandler::displayStateChanged(bool matrix, bool clip) {
+	GenericMediaHandler::displayStateChanged(matrix, clip);
+
+	bool changed = false;
+	if (matrix && !matrixEqual(_trackMatrix, host().displayMatrix())) {
+		_trackMatrix = host().displayMatrix();
+		changed = true;
+	}
+
+	if (clip) {
+		const Region *now = host().displayClip();
+		if (now ? (!_hasClip || _clip != *now) : _hasClip) {
+			_hasClip = now != nullptr;
+			if (now)
+				_clip = *now;
+
+			changed = true;
+		}
+	}
+
+	if (changed)
+		markQueueDirty();
+}
+
+void VideoMediaHandler::graphicsModeChanged() {
+	GenericMediaHandler::graphicsModeChanged();
+	markQueueDirty();
+}
+
+void VideoMediaHandler::trackEdited() {
+	GenericMediaHandler::trackEdited();
+	forgetEdit();
+}
+
+void VideoMediaHandler::forgetEdit() {
+	_edit = EditSpan();
+	_edit.index = -1;
+	_edit.start = -1;
+	_edit.end = -1;
+	_drawnTime = -1;
+	flushQueue();
+}
+
+ComponentResult VideoMediaHandler::idle(TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) {
+	result = 0;
+	if (!_decoder)
+		return kNoErr;
+
+	_target = target;
+	ComponentResult error;
+	if (_inTask) {
+		error = runTask(_taskFlags, _taskTime, result);
+
+		// A force that the movie did not give asks, for a movie that stands, for the picture again
+		// (what UpdateMovie asks for): what the playback holds stays. A movie that plays draws its
+		// pictures anyway.
+		if (error == kNoErr && rate() == 0 && (flags & kTaskForce) && !(_taskFlags & kTaskForce) && !(flags & kTaskReportOnly) && !(result & kResultDrew))
+			error = repaint(host().movieToMediaTime(_taskTime), target, result);
+	} else
+		error = updateSample(mediaTime, target, result);
+
+	_target = nullptr;
+	return error;
+}
+
+// The sample that the movie asks to see again is made with a decoder of its own, from its key
+// frame, so that the decoder of the task goes on from where it was
+ComponentResult VideoMediaHandler::updateSample(TimeValue mediaTime, Layer *target, uint32 &result) {
+	const int32 sample = sampleNumberAt(mediaTime);
+	if (!sample)
+		return kNoErr;
+
+	SampleSource &samples = host().samples();
+	uint32 key = 0;
+	if (!samples.syncAtOrBefore((uint32)sample - 1, key))
+		return kNoErr;
+
+	IcmDecoder decoder(*this);
+	for (uint32 current = key; current + 1 <= (uint32)sample; current++) {
+		Common::Array<byte> data;
+		ComponentResult error = samples.read(current, data);
+		if (error != kNoErr)
+			return error;
+
+		const bool last = current + 1 == (uint32)sample;
+		DecodedFrame frame;
+		const uint32 flags = last ? 0 : (uint32)(kFrameNoScreenUpdate | kFrameCatchUp);
+		error = decoder.decodeFrame(current + 1, samples.descriptionId(current), data, flags, target, frame);
 		if (error == kCodecNothingToBlitErr)
 			return kNoErr;
 
@@ -558,54 +722,12 @@ ComponentResult VideoMediaHandler::decodeThrough(uint32 sample, Layer *target) {
 			return error;
 	}
 
-	return kNoErr;
-}
-
-ComponentResult VideoMediaHandler::idle(TimeValue mediaTime, uint32 flags, Layer *target, uint32 &result) {
-	result = 0;
-
-	const int32 sample = sampleAt(mediaTime);
-	if (sample < 0 || !_decoder)
-		return kNoErr;
-
-	if (flags & kTaskReportOnly) {
-		if (sample != _shownSample)
-			result |= kResultDue;
-
-		return kNoErr;
-	}
-
-	bool shown = false;
-	if (_queue->take(sample)) {
-		// Decoded before its time: it is shown now
-		if (_decoder->showFrame((uint32)sample, target) == kNoErr) {
-			shown = true;
-		} else {
-			// The decoder cannot show it: the sample is decoded again from its key frame
-			_queue->flush();
-			_decoder->reset();
-			_decodedSample = -1;
-		}
-	}
-
-	if (!shown) {
-		const ComponentResult error = decodeThrough((uint32)sample, target);
-		if (error != kNoErr)
-			return error;
-
-		// A frame that had nothing visible to draw leaves the picture as it was
-		if (_decodedSample != sample)
-			return kNoErr;
-	}
-
-	_shownSample = sample;
 	result |= kResultDrew;
-	_queue->service(mediaTime);
 	return kNoErr;
 }
 
 MediaHandlerComponent *createVideoHandlerComponent(const MediaServices &services) {
-	return new VideoHandlerComponent(services.capabilities->has(kCapAsyncVideoQueue));
+	return new VideoHandlerComponent(services.version);
 }
 
 } // End of namespace QuickTimeModern

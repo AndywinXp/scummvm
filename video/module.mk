@@ -167,6 +167,8 @@ MODULE_OBJS += \
 	quicktime/modern/tween_core.o \
 	quicktime/modern/tween_types.o \
 	quicktime/modern/video.o \
+	quicktime/modern/video_queue.o \
+	quicktime/modern/video_task.o \
 	quicktime/modern/vr_controller.o \
 	quicktime/modern/vr_handler.o \
 	quicktime/modern/vr_source.o \

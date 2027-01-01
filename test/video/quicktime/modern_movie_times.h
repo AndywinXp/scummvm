@@ -47,8 +47,8 @@ class QuickTimeModernMovieTimesTestSuite : public CxxTest::TestSuite {
 	static const int32 kBackward = -0x10000;
 
 	/**
-	 * A track of samples that last as long as each other, in a media time scale of its own; the handler finds a frame at the start of
-	 * every sample.
+	 * A track of samples that last as long as each other, in a media time scale of its own; the
+	 * handler finds a frame at the start of every sample.
 	 */
 	static TrackSpec samplesOf(uint32 count, uint32 sampleDuration, uint32 mediaScale, uint32 movieDuration) {
 		TrackSpec track = QuickTimeTestAtoms::videoTrack(count, sampleDuration, mediaScale);
@@ -66,8 +66,8 @@ class QuickTimeModernMovieTimesTestSuite : public CxxTest::TestSuite {
 	}
 
 	/**
-	 * The times that a host lists: from the start with the edge allowed, then from every answer; the end of the list is the first
-	 * answer that is not.
+	 * The times that a host lists: from the start with the edge allowed, then from every answer;
+	 * the end of the list is the first answer that is not.
 	 */
 	static Common::Array<TimeValue> walk(const ModernMovie *movie) {
 		Common::Array<TimeValue> times;
@@ -281,10 +281,10 @@ public:
 
 	static QuickTime::Fixed rateOne() { return 0x10000; }
 
-	void test_the_time_of_the_movie_after_a_task_is_the_time_of_the_task_until_the_clock_moves() {
+	void test_the_time_of_the_movie_is_read_from_the_time_base_every_time() {
 		// a movie with sound takes its time from the sound clock, which answers a microsecond later
 		// every time that it is asked: in a time scale of microseconds that is another time for
-		// each reading
+		// each reading, also right after a task and while the clock of the host stands
 		Rig rig;
 		const QuickTime::OSType clockType = MKTAG('c', 'l', 'o', 'k');
 		rig.env.clockOffer = rig.runtime().components().findNext(0, QuickTime::ComponentDescription(clockType, MKTAG('s', 'o', 'u', 'n'), 0));
@@ -300,23 +300,57 @@ public:
 		TS_ASSERT(movie->getCurrentTime() > first);
 
 		rig.runtime().task();
-		const TimeValue task = movie->getCurrentTime();
-		TS_ASSERT_EQUALS(movie->getCurrentTime(), task);
-		TS_ASSERT_EQUALS(movie->getCurrentTime(), task);
-		TS_ASSERT_EQUALS(taskTime(rig, 1), task);
+		const TimeValue task = taskTime(rig, 1);
+		TS_ASSERT(movie->getCurrentTime() > task);
+		const TimeValue after = movie->getCurrentTime();
+		TS_ASSERT(movie->getCurrentTime() > after);
 
 		// time passes: the clock of the host moves, and so does the movie
 		rig.clock.advance(1);
-		TS_ASSERT(movie->getCurrentTime() > task);
+		TS_ASSERT(movie->getCurrentTime() > after + 900);
 
 		// a time that is set, or a rate, is a new time
-		rig.runtime().task();
 		movie->setCurrentTime(500000);
 		const TimeValue set = movie->getCurrentTime();
 		TS_ASSERT(set >= 500000 && set < 500010);
-		rig.runtime().task();
 		movie->setRate(0);
 		TS_ASSERT(movie->getCurrentTime() > set);
+	}
+
+	void test_the_picture_time_is_the_time_of_the_last_task_until_the_movie_moves() {
+		Rig rig;
+		const QuickTime::OSType clockType = MKTAG('c', 'l', 'o', 'k');
+		rig.env.clockOffer = rig.runtime().components().findNext(0, QuickTime::ComponentDescription(clockType, MKTAG('s', 'o', 'u', 'n'), 0));
+		TS_ASSERT(rig.env.clockOffer != 0);
+
+		ModernMovie *movie = rig.openFile(microsecondFile());
+		TS_ASSERT(movie != nullptr);
+		movie->setActive(true);
+		movie->setRate(rateOne());
+		rig.clock.advance(100);
+
+		// before a task there is no picture of a task: the time is the one of the time base
+		const TimeValue first = movie->pictureTime();
+		TS_ASSERT(movie->pictureTime() > first);
+
+		// after it the picture stays at the time of the task, while the time of the movie goes on
+		rig.runtime().taskMovie(movie);
+		const TimeValue task = taskTime(rig, 1);
+		TS_ASSERT(movie->getCurrentTime() > task);
+		TS_ASSERT_EQUALS(movie->pictureTime(), task);
+		rig.clock.advance(5);
+		TS_ASSERT_EQUALS(movie->pictureTime(), task);
+		TS_ASSERT(movie->getCurrentTime() > task + 4000);
+
+		// a time that is set takes the picture time back to the time base
+		movie->setCurrentTime(500000);
+		const TimeValue set = movie->pictureTime();
+		TS_ASSERT(set >= 500000 && set < 500010);
+		TS_ASSERT(movie->pictureTime() > set);
+
+		// a movie that stands has one time
+		movie->setRate(0);
+		TS_ASSERT_EQUALS(movie->pictureTime(), movie->getCurrentTime());
 	}
 
 private:

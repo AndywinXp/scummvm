@@ -79,6 +79,7 @@ void ModernRuntime::registerBuiltIns() {
 	services.version = _version;
 	services.capabilities = &_capabilities;
 	services.soundClock = _soundClock;
+	services.version = version();
 	registerMediaHandlers(*_components, services);
 
 	registerModernCodecs(*_components, _version, _capabilities);
@@ -137,11 +138,6 @@ void ModernRuntime::closeMovie(QuickTime::Movie *movie) {
 			continue;
 
 		_movies.remove_at(i);
-
-		// A task that stopped at its deadline resumes at the movie after the one it stopped at
-		if (i < _taskCursor)
-			_taskCursor--;
-
 		delete static_cast<ModernMovie *>(movie);
 		return;
 	}
@@ -150,7 +146,8 @@ void ModernRuntime::closeMovie(QuickTime::Movie *movie) {
 }
 
 void ModernRuntime::task() {
-	// Every reader of the call sees the same instant, unless the host wants the frames that are late
+	// Every reader of the call sees the same instant, unless the host wants the frames that are
+	// late
 	const bool held = !_options.dropLateFrames;
 	if (held)
 		_systemClock->hold(_clock->millis());
@@ -159,8 +156,15 @@ void ModernRuntime::task() {
 
 	const uint32 budget = budgetMs();
 	const uint32 start = _clock->millis();
-	uint index = _taskCursor < _movies.size() ? _taskCursor : 0;
-	bool finished = true;
+
+	// A pass starts one past where the one before stopped, which is past the last movie after a
+	// full pass: the first call of the runtime starts at the second movie, and one that stopped at
+	// its deadline skips a movie
+	uint index = _taskCursor + 1;
+	if (_movies.size() < index) {
+		_taskCursor = 0;
+		index = 0;
+	}
 
 	while (index < _movies.size()) {
 		ModernMovie *movie = _movies[index++];
@@ -169,28 +173,31 @@ void ModernRuntime::task() {
 
 		movie->taskMovie(0);
 
-		if (budget && (uint32)(_clock->millis() - start) >= budget) {
-			finished = index >= _movies.size();
+		if (budget && (uint32)(_clock->millis() - start) >= budget)
 			break;
-		}
 	}
 
-	// A pass that ran to its end starts again at the first movie
-	_taskCursor = finished ? 0 : index;
+	_taskCursor = index;
 
 	if (held)
 		_systemClock->release();
 }
 
-void ModernRuntime::taskMovie(ModernMovie *movie) {
+void ModernRuntime::taskMovie(QuickTime::Movie *movie) {
+	if (!movie) {
+		task();
+		return;
+	}
+
 	const bool held = !_options.dropLateFrames;
 	if (held)
 		_systemClock->hold(_clock->millis());
 
 	_timeBases->poll();
 
-	if (movie->isActive())
-		movie->taskMovie(0);
+	ModernMovie *modernMovie = static_cast<ModernMovie *>(movie);
+	if (modernMovie->isActive())
+		modernMovie->taskMovie(0);
 
 	if (held)
 		_systemClock->release();

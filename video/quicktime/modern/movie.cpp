@@ -36,7 +36,8 @@ using namespace QuickTime;
 
 namespace {
 
-// The depth that the quality bits of a media are compared with: a 24 bit display is a 32 bit one for the toolbox
+// The depth that the quality bits of a media are compared with: a 24 bit display is a 32 bit one
+// for the toolbox
 int displayDepthOf(const DisplayModel &display) {
 	switch (display.depth) {
 	case 15:
@@ -62,7 +63,7 @@ ModernMovie::ModernMovie(ModernRuntime &runtime, const Common::SharedPtr<MovieIn
 		_volume(info->preferredVolume), _soundVolume(runtime.version() >= kVersion4_12 ? info->preferredVolume : 255), _active(false),
 		_hints(0), _previewState(kUsageInMovie), _duration((TimeValue)info->duration), _activeStart(-1), _activeEnd(0), _rate(0), _effectiveRate(0),
 		_preparedRate(0), _preparedTime(0), _trackEvaluationDirty(true), _nextTrackTaskTime(-1), _deferredEditsPending(false), _taskTime(0),
-		_taskHostMillis(0), _taskTimeKnown(false), _inTask(false), _settling(false), _screenLocked(false), _stale(true), _language(0), _rateCallBack(nullptr),
+		_taskTimeKnown(false), _inTask(false), _settling(false), _screenLocked(false), _stale(true), _language(0), _rateCallBack(nullptr),
 		_timeCallBack(nullptr), _masterClockTrack(nullptr), _drawingCompleteProc(nullptr), _drawingCompleteRefCon(nullptr),
 		_drawingCompleteFlags(0), _boxValid(false), _hasPendingUncover(false), _hasCompositeArea(false), _hasActiveVisualMedia(false),
 		_activationChangesPending(false), _regionInvalidated(false) {
@@ -95,7 +96,8 @@ ModernMovie::~ModernMovie() {
 		delete _tracks[i];
 
 	if (_timeBase) {
-		// The callbacks belong to the time base; the movie gives them back before it gives the time base back
+		// The callbacks belong to the time base; the movie gives them back before it gives the time
+		// base back
 		if (_rateCallBack)
 			_timeBase->disposeCallBack(_rateCallBack);
 
@@ -185,7 +187,8 @@ ComponentResult ModernMovie::assemble() {
 	selectAlternates();
 	selectMasterClock();
 
-	// A QuickTime VR movie has a player, which the handlers of its tracks and its controller work with
+	// A QuickTime VR movie has a player, which the handlers of its tracks and its controller work
+	// with
 	_vr.reset(VrSupport::create(*this));
 	if (_vr)
 		_controller.reset(_vr->makeController());
@@ -279,6 +282,13 @@ void ModernMovie::setBox(const Common::Rect &box) {
 	}
 
 	const Common::Rect oldBox = this->box();
+
+	// The box is not scaled while an error that nobody has read is waiting
+	if (_runtime.pendingError() != 0) {
+		_stale = true;
+		return;
+	}
+
 	const bool noPicture = _naturalBox.isEmpty();
 	Fixed horizontalScale = 0x10000;
 	Fixed verticalScale = 0x10000;
@@ -337,23 +347,11 @@ void ModernMovie::invalidateDisplay() {
 // Time
 
 TimeValue ModernMovie::getCurrentTime() const {
-	if (!_timeBase)
-		return 0;
-
-	// The time of the task, as long as the clock of the host stands where it was for the task
-	if (_taskTimeKnown && _runtime.timeSource().millis() == _taskHostMillis)
-		return _taskTime;
-
-	return _timeBase->getTime(timeScale());
+	return _timeBase ? _timeBase->getTime(timeScale()) : 0;
 }
 
-// What a task read from the time base is the time of the movie to whoever asks at the same reading
-// of the host clock: the sound clock answers a little later at every reading (never the same twice),
-// and a frame that starts in that little time must not be taken for the one that the task has drawn
-void ModernMovie::rememberTaskTime(TimeValue time) {
-	_taskTime = time;
-	_taskHostMillis = _runtime.timeSource().millis();
-	_taskTimeKnown = true;
+TimeValue ModernMovie::pictureTime() const {
+	return _taskTimeKnown ? _taskTime : getCurrentTime();
 }
 
 void ModernMovie::setCurrentTime(TimeValue time) {
@@ -475,6 +473,10 @@ void ModernMovie::start() {
 			_runtime.setError(error);
 			return;
 		}
+
+		// An error that nobody has read yet stops the start after the activation
+		if (_runtime.pendingError() != 0)
+			return;
 	}
 
 	updateTrackMediaTimes(getCurrentTime(), 0);
@@ -564,6 +566,12 @@ ComponentResult ModernMovie::updateTrackMediaTimes(TimeValue movieTime, Fixed ra
 			first = error;
 	}
 
+	for (uint i = 0; i < _tracks.size(); i++) {
+		ModernTrack *track = _tracks[i];
+		if (track->enabled() && track->handler())
+			track->handler()->prerollDone();
+	}
+
 	_trackEvaluationDirty = false;
 	_preparedRate = effective;
 	_preparedTime = movieTime;
@@ -624,7 +632,7 @@ void ModernMovie::setActive(bool active) {
 
 int32 ModernMovie::status() const {
 	for (uint i = 0; i < _tracks.size(); i++) {
-		if (!_tracks[i]->handler())
+		if (!_tracks[i]->enabled() || !_tracks[i]->handler())
 			continue;
 
 		const int32 answer = _tracks[i]->handler()->status();
@@ -696,7 +704,7 @@ void ModernMovie::processDeferredEdits() {
 	_deferredEditsPending = false;
 	for (uint i = 0; i < _tracks.size(); i++) {
 		if (_tracks[i]->handler())
-			_tracks[i]->handler()->trackEdited();
+			_tracks[i]->handler()->trackReferencesChanged();
 	}
 }
 
@@ -704,8 +712,8 @@ void ModernMovie::rebuildActiveList() {
 	_trackEvaluationDirty = true;
 	_boxValid = false;
 
-	// Highest layer first (it is drawn first, at the back), tracks of a layer in file order; the tracks that
-	// change their own matrix come before the others
+	// Highest layer first (it is drawn first, at the back), tracks of a layer in file order; the
+	// tracks that change their own matrix come before the others
 	Common::Array<ModernTrack *> moving;
 	Common::Array<ModernTrack *> still;
 
@@ -891,7 +899,8 @@ void ModernMovie::evaluateTracks(TimeValue requestedTime) {
 
 		_nextTrackTaskTime = evaluation.nextTaskTime;
 	} else if (_nextTrackTaskTime >= 0) {
-		// Only the tracks that asked to be looked at again, when the time has come, are evaluated again
+		// Only the tracks that asked to be looked at again, when the time has come, are evaluated
+		// again
 		const bool backwards = _rate < 0;
 		bool due;
 		if (backwards) {
@@ -962,7 +971,8 @@ void ModernMovie::buildDisplayRegions(TimeValue movieTime) {
 	const uint32 usage = _previewState | kUsageEnabled;
 	const int count = (int)_activeTracks.size();
 
-	// From the front to the back: what an opaque track covers is not visible in the tracks behind it
+	// From the front to the back: what an opaque track covers is not visible in the tracks behind
+	// it
 	for (int i = count - 1; i >= 0; i--) {
 		ModernTrack *track = _activeTracks[i];
 		if (!track->displayMatrixValid())
@@ -1008,7 +1018,8 @@ void ModernMovie::buildDisplayRegions(TimeValue movieTime) {
 			region.clear();
 		}
 
-		// A track is drawn through the composite when a track in front of it, or itself, hides nothing over its picture
+		// A track is drawn through the composite when a track in front of it, or itself, hides
+		// nothing over its picture
 		bool needsComposite = false;
 		if (haveComposite) {
 			for (int j = i; j < count && !needsComposite; j++) {
@@ -1137,7 +1148,8 @@ uint32 ModernMovie::runTask(uint32 taskFlags) {
 		if (movieTime > _duration)
 			movieTime = _duration;
 
-		// The task of the tracks knows that the movie is at the end of its segment and that somebody waits for the drawing
+		// The task of the tracks knows that the movie is at the end of its segment and that
+		// somebody waits for the drawing
 		const TimeValue segmentEnd = _activeStart < 0 ? _duration : _activeEnd;
 		uint32 flagsIn = taskFlags | (movieTime < segmentEnd ? 0 : kTaskAtEnd);
 		if (_drawingCompleteProc)
@@ -1168,7 +1180,8 @@ uint32 ModernMovie::runTask(uint32 taskFlags) {
 				dirtyRect = movieBounds;
 				direct = false;
 			} else {
-				// A track that is drawn through the composite and has a frame due makes the whole composite area draw again
+				// A track that is drawn through the composite and has a frame due makes the whole
+				// composite area draw again
 				for (uint i = 0; i < _activeTracks.size(); i++) {
 					ModernTrack *track = _activeTracks[i];
 					if (!track->needsComposite() || !track->width() || !track->height())
@@ -1440,8 +1453,8 @@ TimeValue ModernMovie::nextInterestingTime(uint32 flags, TimeValue from, Fixed r
 		if (!duration && ignoreSegment)
 			break;
 
-		// How long it lasts: until the next one in the same direction, or until the end of the movie
-		// or of the active segment
+		// How long it lasts: until the next one in the same direction, or until the end of the
+		// movie or of the active segment
 		TimeValue adjacent = nearestInterestingTime(edgeFlags, found + beyond, rate, found);
 		if (adjacent == -1) {
 			TimeValue lowest = 0;
@@ -1510,7 +1523,8 @@ void ModernMovie::setControllerVisible(bool visible) {
 		_standardController = new StandardController(*this);
 		_controller.reset(_standardController);
 
-		// A host that shows the controller of its movie wants the keyboard to work, as a player does when it activates its window
+		// A host that shows the controller of its movie wants the keyboard to work, as a player
+		// does when it activates its window
 		_standardController->doAction(kActionSetKeysEnabled, (intptr)1);
 	}
 

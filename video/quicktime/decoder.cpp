@@ -95,9 +95,9 @@ Decoder::VideoTrackHandler::VideoTrackHandler(Decoder *decoder, Movie *movie, co
 }
 
 void Decoder::VideoTrackHandler::collectFrameTimes() {
-	// The edge flag lets the search return a frame at time 0, the rest of the frames come strictly after the last one. The search stays
-	// inside the active segment, which is the whole movie as it is loaded: a frame that starts after the end of a trimmed movie is
-	// never on screen
+	// The edge flag lets the search return a frame at time 0, the rest of the frames come strictly
+	// after the last one. The search stays inside the active segment, which is the whole movie as
+	// it is loaded: a frame that starts after the end of a trimmed movie is never on screen
 	uint32 flags = kNextTimeMediaSample | kNextTimeEdgeOK;
 	TimeValue time = 0;
 
@@ -107,8 +107,9 @@ void Decoder::VideoTrackHandler::collectFrameTimes() {
 		if (next < 0)
 			break;
 
-		// The start of a sample is rounded to the time scale of the movie, so a search can answer with the time that it was given
-		// when the next sample starts between two units: it goes on from the next unit
+		// The start of a sample is rounded to the time scale of the movie, so a search can answer
+		// with the time that it was given when the next sample starts between two units: it goes on
+		// from the next unit
 		if (!_frameTimes.empty() && next <= time) {
 			if (++time >= _movie->duration())
 				break;
@@ -186,8 +187,8 @@ uint32 Decoder::VideoTrackHandler::getNextFrameStartTime() const {
 		return 0;
 
 	if (runs()) {
-		// The movie wants a task every so often, and its next frame is due when its own time gets there, which can be a little
-		// before or after the time of the decoder
+		// The movie wants a task every so often, and its next frame is due when its own time gets
+		// there, which can be a little before or after the time of the decoder
 		uint32 due = _decoder->_taskDue;
 
 		if (_nextFrame < (int)_frameTimes.size()) {
@@ -203,16 +204,18 @@ uint32 Decoder::VideoTrackHandler::getNextFrameStartTime() const {
 		return due;
 	}
 
-	// Going backwards a frame is due when the time drops below the start of the one on screen, which is its own end
+	// Going backwards a frame is due when the time drops below the start of the one on screen,
+	// which is its own end
 	if (_reversed)
 		return toMilliseconds(frameEnd(_nextFrame));
 
-	// A movie with sound starts to run with the first frame that the host asks for, whenever that frame is
+	// A movie with sound starts to run with the first frame that the host asks for, whenever that
+	// frame is
 	if (_shownFrame < 0 && _decoder->_hasSound)
 		return 0;
 
-	// After a seek the frame on screen at the new time has started already, and a movie whose first picture comes later has nothing
-	// to show before it
+	// After a seek the frame on screen at the new time has started already, and a movie whose first
+	// picture comes later has nothing to show before it
 	return toMilliseconds(_frameTimes[_nextFrame]);
 }
 
@@ -225,9 +228,9 @@ const Graphics::Surface *Decoder::VideoTrackHandler::decodeNextFrame() {
 		return show(_nextFrame);
 	}
 
-	// The picture is the one that the movie shows at its own time; a movie that has not reached the frame that is next has no new
-	// picture, and the last one stays
-	const TimeValue now = _movie->getCurrentTime();
+	// The picture is the one that the movie shows at its own time; a movie that has not reached the
+	// frame that is next has no new picture, and the last one stays
+	const TimeValue now = _movie->pictureTime();
 	return _frameTimes[_nextFrame] > now ? 0 : show(frameIndexAt(now));
 }
 
@@ -278,19 +281,21 @@ public:
 	bool rewind() override { return true; }
 	Audio::Timestamp getDuration() const override { return Audio::Timestamp(0, _movie->duration(), _movie->timeScale()); }
 
-	// A stream that has nothing to give for a moment is not over (a movie fills it as it runs), and the stream of some movies never
-	// says that it is: the sound is over when the stream says so or the movie is
+	// A stream that has nothing to give for a moment is not over (a movie fills it as it runs), and
+	// the stream of some movies never says that it is: the sound is over when the stream says so or
+	// the movie is
 	bool endOfTrack() const override { return !_decoder->isPlaying() || _stream->endOfStream() || _movie->isDone(); }
 
 protected:
-	// VideoDecoder asks for the stream when it hands it to the mixer: that is when the movie that plays is started, so that its
-	// sound is made from that moment on and not from the first update
+	// VideoDecoder asks for the stream when it hands it to the mixer: that is when the movie that
+	// plays is started, so that its sound is made from that moment on and not from the first update
 	Audio::AudioStream *getAudioStream() const override {
 		_decoder->syncMovie();
 		return _stream;
 	}
 
-	// VideoDecoder pauses its tracks to pause and to resume and, with the pause level reset, when it stops
+	// VideoDecoder pauses its tracks to pause and to resume and, with the pause level reset, when
+	// it stops
 	void pauseIntern(bool shouldPause) override {
 		AudioTrack::pauseIntern(shouldPause);
 		_decoder->syncMovie();
@@ -320,7 +325,8 @@ bool Decoder::loadStream(Common::SeekableReadStream *stream) {
 		return false;
 	}
 
-	// The decoder keeps the stream so that it is released after the movie, whatever the runtime does with a refusal
+	// The decoder keeps the stream so that it is released after the movie, whatever the runtime
+	// does with a refusal
 	_movie = _runtime->openMovie(stream, DisposeAfterUse::NO);
 	if (!_movie) {
 		warning("QuickTime: the movie could not be opened");
@@ -384,7 +390,7 @@ void Decoder::readNextPacket() {
 	syncMovie();
 
 	if (_running) {
-		_runtime->task();
+		_runtime->taskMovie(_movie);
 		_taskDue = getTime() + kTaskInterval;
 	}
 }
@@ -397,13 +403,15 @@ void Decoder::syncMovie() {
 	Fixed rate = (getRate() * kRateForward).toInt();
 
 	if (run && (!_running || rate != _runningRate)) {
-		// A movie that was stopped goes on from where it is, which is where the decoder was left; one that never ran starts where the decoder is
+		// A movie that was stopped goes on from where it is, which is where the decoder was left;
+		// one that never ran starts where the decoder is
 		if (!_running && !_stopped) {
 			TimeValue time = (TimeValue)((int64)getTime() * _movie->timeScale() / 1000);
 			_movie->setCurrentTime(CLIP<TimeValue>(time, 0, _movie->duration()));
 		}
 
-		// Only an active movie is updated by Runtime::task(); Movie::start() would take the preferred rate of the movie
+		// Only an active movie is updated by Runtime::task(); Movie::start() would take the
+		// preferred rate of the movie
 		if (!_running)
 			_movie->setActive(true);
 

@@ -49,8 +49,8 @@ const unsigned long kMaxExpandedSize = 16 * 1024 * 1024;
 // The error of an atom that has children when its data is asked for
 const ComponentResult kAtomHasChildren = -2102;
 
-// A steps of a tween track is a thirtieth of a second; the times are rounded down to a multiple of 30 of the units of the media, which is
-// what the track does whatever its time scale is
+// A steps of a tween track is a thirtieth of a second; the times are rounded down to a multiple of
+// 30 of the units of the media, which is what the track does whatever its time scale is
 const int kStepsPerSecond = 30;
 
 class TweenHandlerComponent : public MediaHandlerComponent {
@@ -93,7 +93,8 @@ ComponentResult TweenMediaHandler::initialize(MediaHost &host, const MediaInit &
 ComponentResult TweenMediaHandler::setActive(bool active) {
 	const ComponentResult error = GenericMediaHandler::setActive(active);
 
-	// The other tracks of the movie are all there when the movie is made active, which is the time to find out which of them this one modifies
+	// The other tracks of the movie are all there when the movie is made active, which is the time
+	// to find out which of them this one modifies
 	if (active)
 		rebuildInputMap();
 	else if (_haveSample)
@@ -112,6 +113,10 @@ void TweenMediaHandler::trackEdited() {
 	GenericMediaHandler::trackEdited();
 }
 
+void TweenMediaHandler::trackReferencesChanged() {
+	_inputMapDirty = true;
+}
+
 bool TweenMediaHandler::hasCharacteristic(OSType characteristic) const {
 	if (GenericMediaHandler::hasCharacteristic(characteristic))
 		return true;
@@ -119,8 +124,8 @@ bool TweenMediaHandler::hasCharacteristic(OSType characteristic) const {
 	return characteristic == kTagStep && isInitialized() && host().version() >= kVersion4_12;
 }
 
-// A step is a thirtieth of the media's second; the time is first brought to a multiple of 30 (and not to a multiple of the step, which is what
-// the name suggests)
+// A step is a thirtieth of the media's second; the time is first brought to a multiple of 30 (and
+// not to a multiple of the step, which is what the name suggests)
 TimeValue TweenMediaHandler::nextInterestingTime(uint32 flags, TimeValue mediaTime, Fixed rate, TimeValue *duration) const {
 	if (!(flags & kNextTimeStep) || !isInitialized() || host().version() < kVersion4_12)
 		return GenericMediaHandler::nextInterestingTime(flags, mediaTime, rate, duration);
@@ -179,7 +184,8 @@ void TweenMediaHandler::rebuildInputMap() {
 				if (references->trackIds[r] != mine.id)
 					continue;
 
-				// The inputs are those of the track that refers to this one, in the container that its media keeps
+				// The inputs are those of the track that refers to this one, in the container that
+				// its media keeps
 				QuickTime::AtomContainer inputs;
 				if (!inputs.load(other.media.inputMap.data(), other.media.inputMap.size()))
 					continue;
@@ -187,7 +193,8 @@ void TweenMediaHandler::rebuildInputMap() {
 				const int32 referenceIndex = (int32)r + 1;
 				const Atom input = inputs.findChildById(0, kTagInput, referenceIndex);
 				if (input) {
-					// The input that has the number of the reference: its sub input names the tween, and the first tween is the default
+					// The input that has the number of the reference: its sub input names the
+					// tween, and the first tween is the default
 					Source source;
 					source.trackId = other.id;
 					source.inputIndex = referenceIndex;
@@ -197,7 +204,8 @@ void TweenMediaHandler::rebuildInputMap() {
 					continue;
 				}
 
-				// There is none: every input with a negative id and a sub input is a modifier of the track
+				// There is none: every input with a negative id and a sub input is a modifier of
+				// the track
 				for (uint index = 1;; index++) {
 					int32 inputId = 0;
 					const Atom indexed = inputs.findChild(0, kTagInput, index, &inputId);
@@ -217,7 +225,8 @@ void TweenMediaHandler::rebuildInputMap() {
 		}
 	}
 
-	// A track that modifies others is tasked before them, so that what it makes is seen in the same task
+	// A track that modifies others is tasked before them, so that what it makes is seen in the same
+	// task
 	if (isInitialized())
 		host().setMatrixDirty(!_sources.empty());
 
@@ -263,7 +272,8 @@ ComponentResult TweenMediaHandler::rebuildTweens() {
 	return kNoErr;
 }
 
-// The sample that holds a time: its atoms, expanded when the description of the media names a compressor
+// The sample that holds a time: its atoms, expanded when the description of the media names a
+// compressor
 ComponentResult TweenMediaHandler::loadSample(TimeValue mediaTime) {
 	SampleSource &samples = host().samples();
 	uint32 sample = 0;
@@ -277,7 +287,8 @@ ComponentResult TweenMediaHandler::loadSample(TimeValue mediaTime) {
 	if (error != kNoErr)
 		return error;
 
-	// The description is a version and the compressor of the samples, which is none for a description that is not long enough to name one
+	// The description is a version and the compressor of the samples, which is none for a
+	// description that is not long enough to name one
 	const SampleDescription *description = samples.description(sample);
 	const OSType compressor = description && description->data.size() >= 8 ? READ_BE_UINT32(&description->data[4]) : 0;
 	if (compressor) {
@@ -287,7 +298,8 @@ ComponentResult TweenMediaHandler::loadSample(TimeValue mediaTime) {
 		if (bytes.size() < 4)
 			return kBadPublicMovieAtom;
 
-		// The size that the sample has expanded is as much as the sample says, which a damaged one makes too large
+		// The size that the sample has expanded is as much as the sample says, which a damaged one
+		// makes too large
 		unsigned long expandedSize = READ_BE_UINT32(bytes.data());
 		if (expandedSize > kMaxExpandedSize)
 			return kBadPublicMovieAtom;

@@ -25,10 +25,11 @@
 #include "test/video/quicktime/modern_movie_fakes.h"
 #include "video/quicktime/common/matrix.h"
 
-// The movie of the modern engine against handlers that write down the calls they get. The expected sequences are the
-// ones in which the original QuickTime engine calls the handlers when a movie is loaded, started, stopped, prepared,
-// set to a new time or rate, tasked, or has its alternates chosen. They were worked out by hand from what the original
-// does, not read off the code under test.
+// The movie of the modern engine against handlers that write down the calls they get. The expected
+// sequences are the ones in which the original QuickTime engine calls the handlers when a movie is
+// loaded, started, stopped, prepared, set to a new time or rate, tasked, or has its alternates
+// chosen. They were worked out by hand from what the original does, not read off the code under
+// test.
 
 class QuickTimeModernMovieTestSuite : public CxxTest::TestSuite {
 	typedef QuickTime::Fixed Fixed;
@@ -49,8 +50,8 @@ class QuickTimeModernMovieTestSuite : public CxxTest::TestSuite {
 	}
 
 
-	// What a handler of the track says when its movie starts: the scales, the durations, the effective rate, the
-	// volume, the size and where the display matrix puts the origin
+	// What a handler of the track says when its movie starts: the scales, the durations, the
+	// effective rate, the volume, the size and where the display matrix puts the origin
 	static Common::String initLine(uint32 id, const char *rest) {
 		return Common::String::format("t%u.init(%s)", id, rest);
 	}
@@ -121,8 +122,8 @@ public:
 		TS_ASSERT_EQUALS(movie->getCurrentTime(), 0);
 		TS_ASSERT_EQUALS(movie->box(), Common::Rect(0, 0, 64, 48));
 
-		// the sound volume of the movie (full in QuickTime 3.0, whatever the header says) times the one of the track over 255, the size as a
-		// fixed number, the segment of the whole movie
+		// the sound volume of the movie (full in QuickTime 3.0, whatever the header says) times the
+		// one of the track over 255, the size as a fixed number, the segment of the whole movie
 		TS_ASSERT_EQUALS(rig.env.log.text(), initLine(1, "600/600 1200/1200/1200 rate=0 volume=256 64x48 at 0,0") + ", t1.setActiveSegment(0, 1200)");
 	}
 
@@ -190,6 +191,26 @@ public:
 		// the preroll is the one of StartMovie: the rate is not prepared a second time
 		TS_ASSERT_EQUALS(rig.env.log.text(), "t1.setActive(1), t1.display(1, 0), t1.preroll(0, 65536), t1.setRate(65536)");
 		TS_ASSERT(movie->isActive());
+		TS_ASSERT_EQUALS(movie->rate(), 0x10000);
+	}
+
+	void test_start_of_an_inactive_movie_stops_after_the_activation_at_an_error_that_nobody_read() {
+		Rig rig;
+		ModernMovie *movie = rig.openOne();
+		rig.runtime().setError(QuickTimeModern::kCantEnableTrack);
+		rig.env.log.clear();
+
+		movie->start();
+
+		// the movie is active, but it was not prepared and the rate was not set
+		TS_ASSERT(movie->isActive());
+		TS_ASSERT_EQUALS(movie->rate(), 0);
+		TS_ASSERT_EQUALS(rig.env.log.text().find("preroll"), Common::String::npos);
+		TS_ASSERT_EQUALS(rig.runtime().getMoviesError(), QuickTimeModern::kCantEnableTrack);
+
+		// an active movie starts whatever was left unread
+		rig.runtime().setError(QuickTimeModern::kCantEnableTrack);
+		movie->start();
 		TS_ASSERT_EQUALS(movie->rate(), 0x10000);
 	}
 
@@ -287,8 +308,8 @@ public:
 		TS_ASSERT_EQUALS(rig.env.log.text(), "t1.timeJumped()");
 		TS_ASSERT_EQUALS(movie->getCurrentTime(), 300);
 
-		// SetMovieTime compares the time before the call with the prepared one: the first move keeps the preparation,
-		// the second one finds the movie away from where it was prepared
+		// SetMovieTime compares the time before the call with the prepared one: the first move
+		// keeps the preparation, the second one finds the movie away from where it was prepared
 		rig.env.log.clear();
 		movie->setRate(0x10000);
 		TS_ASSERT_EQUALS(rig.env.log.text(), "t1.setRate(65536)");
@@ -318,6 +339,28 @@ public:
 		TS_ASSERT_EQUALS(rig.env.log.countPrefix("t2.timeJumped"), 0u);
 		TS_ASSERT_EQUALS(rig.env.log.countPrefix("t1.setRate"), 1u);
 		TS_ASSERT_EQUALS(rig.env.log.countPrefix("t1.timeJumped"), 1u);
+	}
+
+	void test_switching_a_track_off_tells_every_handler_that_the_references_changed_at_the_next_task() {
+		Rig rig;
+		const int layerOf[] = {0, 0};
+		ModernMovie *movie = rig.open(layers(layerOf, 2), 1200);
+		movie->setActive(true);
+		movie->taskMovie(0);
+		rig.env.log.clear();
+
+		movie->trackAt(1)->setEnabled(false);
+		TS_ASSERT_EQUALS(rig.env.log.countPrefix("t1.references"), 0u);
+
+		movie->taskMovie(0);
+		TS_ASSERT_EQUALS(rig.env.log.countPrefix("t1.references"), 1u);
+		TS_ASSERT_EQUALS(rig.env.log.countPrefix("t2.references"), 1u);
+
+		// no edit list changed, and the handlers are told once
+		TS_ASSERT_EQUALS(rig.env.log.countPrefix("t1.edited"), 0u);
+		TS_ASSERT_EQUALS(rig.env.log.countPrefix("t2.edited"), 0u);
+		movie->taskMovie(0);
+		TS_ASSERT_EQUALS(rig.env.log.countPrefix("t1.references"), 1u);
 	}
 
 	// The tasks
@@ -351,7 +394,8 @@ public:
 
 		movie->taskMovie(0);
 
-		// it is first in the list, so the task of the early pass and the one of the pass of the list are its
+		// it is first in the list, so the task of the early pass and the one of the pass of the
+		// list are its
 		const Common::String order = taskOrder(rig.env.log);
 		TS_ASSERT(order.hasPrefix("t3 "));
 		TS_ASSERT_EQUALS(rig.env.log.countPrefix("t3.task("), 2u);
@@ -478,7 +522,8 @@ public:
 		movie->render();
 		TS_ASSERT_EQUALS(rig.env.log.size(), 0u);
 
-		// a new time is settled again; the update that ended the last settling asks the tracks to draw once more
+		// a new time is settled again; the update that ended the last settling asks the tracks to
+		// draw once more
 		movie->setCurrentTime(100);
 		rig.env.log.clear();
 		movie->render();
@@ -534,6 +579,21 @@ public:
 		TS_ASSERT_EQUALS(movie->box(), Common::Rect(0, 0, 32, 24));
 		TS_ASSERT_EQUALS(movie->matrix().m[0][0], 0x8000);
 		TS_ASSERT_EQUALS(movie->matrix().m[2][0], 0);
+	}
+
+	void test_the_box_is_not_scaled_while_an_error_that_nobody_read_is_waiting() {
+		Rig rig;
+		Tracks tracks;
+		tracks.push_back(fakeTrack(1, 1200, 0, 64, 48));
+		ModernMovie *movie = rig.open(tracks, 1200);
+
+		rig.runtime().setError(QuickTimeModern::kCantEnableTrack);
+		movie->setBox(Common::Rect(10, 20, 138, 116));
+		TS_ASSERT_EQUALS(movie->box(), Common::Rect(0, 0, 64, 48));
+		TS_ASSERT_EQUALS(rig.runtime().getMoviesError(), QuickTimeModern::kCantEnableTrack);
+
+		movie->setBox(Common::Rect(10, 20, 138, 116));
+		TS_ASSERT_EQUALS(movie->box(), Common::Rect(10, 20, 138, 116));
 	}
 
 	void test_the_handler_is_told_when_the_matrix_of_its_track_changed() {
@@ -643,9 +703,9 @@ public:
 		TS_ASSERT_EQUALS(rig.env.log.text(), "t1.setPlayHints(2, 514), t1.setPlayHints(514, 514), t1.setPlayHints(0, 514)");
 		TS_ASSERT_EQUALS(movie->playHints(), 0u);
 	}
-	// The evaluation of a track against its edits: the first track has an empty edit of 100, media for 200, an empty
-	// edit of 50 and media for 100 more (the movie lasts 450). The expected boundaries were walked by hand through the
-	// edits in the direction of play.
+	// The evaluation of a track against its edits: the first track has an empty edit of 100, media
+	// for 200, an empty edit of 50 and media for 100 more (the movie lasts 450). The expected
+	// boundaries were walked by hand through the edits in the direction of play.
 
 	static Tracks editedTrack() {
 		TrackSpec t = fakeTrack(1, 450);
@@ -708,7 +768,8 @@ public:
 		TS_ASSERT_EQUALS(p.next, 350);
 		TS_ASSERT(!p.active);
 
-		// in the last edit nothing changes before the end of the movie: the track looks again at the end
+		// in the last edit nothing changes before the end of the movie: the track looks again at
+		// the end
 		p = probe(track, 400, 0x10000);
 		TS_ASSERT_EQUALS(p.next, -1);
 		TS_ASSERT_EQUALS(p.ownNext, 450);
@@ -782,7 +843,8 @@ public:
 		TS_ASSERT(!track->isActive());
 	}
 
-	// The picture: what each track shows, the area that hide-nothing tracks make and what is uncovered
+	// The picture: what each track shows, the area that hide-nothing tracks make and what is
+	// uncovered
 
 	void test_a_track_in_front_hides_what_is_behind_it_and_the_box_is_the_union_of_the_tracks() {
 		Rig rig;
@@ -815,7 +877,8 @@ public:
 		movie->setActive(true);
 		TS_ASSERT_EQUALS(movie->trackById(2)->visibleRegion().bounds(), Common::Rect(0, 0, 128, 96));
 
-		// its time to be looked at again is its end, and the evaluation at that time shows nothing of it
+		// its time to be looked at again is its end, and the evaluation at that time shows nothing
+		// of it
 		movie->preroll(0, 0x10000);
 		movie->setCurrentTime(700);
 		movie->taskMovie(0);
@@ -863,7 +926,8 @@ public:
 		TS_ASSERT(movie->trackById(1)->needsComposite());
 		TS_ASSERT(movie->trackById(2)->needsComposite());
 
-		// all of them are drawn again when the area is: the flags are the one of the composite and the one that forces
+		// all of them are drawn again when the area is: the flags are the one of the composite and
+		// the one that forces
 		movie->setActive(true);
 		movie->preroll(0, 0x10000);
 		rig.env.log.clear();
@@ -941,7 +1005,8 @@ public:
 			TS_ASSERT(movie->trackById(2)->enabled());
 		}
 		{
-			// no depths named: the original selects nothing and the group stays as the headers made it
+			// no depths named: the original selects nothing and the group stays as the headers made
+			// it
 			Rig rig;
 			ModernMovie *movie = rig.open(alternates(0, 0, 0, 0), 1200);
 			TS_ASSERT(movie->trackById(1)->enabled());
@@ -968,7 +1033,8 @@ public:
 		TS_ASSERT_EQUALS(QuickTime::Component::componentOf(withSound->timeBase().clockSource()->instance()), sound);
 	}
 
-	// The end of the movie: the time base is past its stop time, and the loop of the controller acts when it is
+	// The end of the movie: the time base is past its stop time, and the loop of the controller
+	// acts when it is
 
 	void test_a_movie_is_done_when_the_time_base_is_past_its_end_in_the_direction_of_play() {
 		Rig rig;
@@ -1124,7 +1190,8 @@ public:
 		rig.env.knobs[1].frameStep = 100;
 		ModernMovie *movie = rig.open(editedTrack(), 450);
 
-		// the media is shown from 100 to 300 (frames at 100 and 200) and again from 350 (the frame at media 200)
+		// the media is shown from 100 to 300 (frames at 100 and 200) and again from 350 (the frame
+		// at media 200)
 		TS_ASSERT_EQUALS(movie->nextInterestingTime(QuickTime::kNextTimeMediaSample, 0, 0x10000, nullptr), 100);
 		TS_ASSERT_EQUALS(movie->nextInterestingTime(QuickTime::kNextTimeMediaSample, 100, 0x10000, nullptr), 200);
 		TS_ASSERT_EQUALS(movie->nextInterestingTime(QuickTime::kNextTimeMediaSample, 200, 0x10000, nullptr), 350);
@@ -1224,7 +1291,8 @@ public:
 		QuickTimeModern::ModernMedia fifth(outside);
 		TS_ASSERT_EQUALS(fifth.openData(manager, movieRef, nullptr), QuickTimeModern::kCouldNotResolveDataRef);
 
-		// the entry of the first sample description is the one that counts: an index that the table does not have is the first entry
+		// the entry of the first sample description is the one that counts: an index that the table
+		// does not have is the first entry
 		QuickTime::MediaInfo indexed;
 		indexed.dataRefs.push_back(urlEntry("zero.bin", 1));
 		indexed.dataRefs.push_back(urlEntry("one.bin"));
@@ -1299,6 +1367,24 @@ public:
 		TS_ASSERT_EQUALS(movie->status(), -2036);
 	}
 
+	void test_the_status_of_a_movie_does_not_ask_the_tracks_that_are_turned_off() {
+		Rig rig;
+		Tracks tracks;
+		tracks.push_back(fakeTrack(1, 1200));
+		tracks.push_back(fakeTrack(2, 1200));
+		ModernMovie *movie = rig.open(tracks, 1200);
+
+		rig.env.knobs[1].statusResult = -2033;
+		rig.env.knobs[2].statusResult = -2036;
+		TS_ASSERT_EQUALS(movie->status(), -2033);
+
+		movie->trackAt(0)->setEnabled(false);
+		TS_ASSERT_EQUALS(movie->status(), -2036);
+
+		movie->trackAt(1)->setEnabled(false);
+		TS_ASSERT_EQUALS(movie->status(), 0);
+	}
+
 	void test_the_tracks_of_a_movie_are_reached_by_position_and_by_id() {
 		Rig rig;
 		Tracks tracks;
@@ -1356,8 +1442,9 @@ public:
 		TS_ASSERT(movie->trackById(1)->clip() != nullptr);
 		TS_ASSERT_EQUALS(rig.env.log.size(), 0u);
 
-		// the handler is told that the state of the display changed (the matrix because the track marks it dirty, the clip because the movie
-		// evaluated its tracks again), and the track that stands draws again
+		// the handler is told that the state of the display changed (the matrix because the track
+		// marks it dirty, the clip because the movie evaluated its tracks again), and the track
+		// that stands draws again
 		movie->taskMovie(0);
 		TS_ASSERT_EQUALS(rig.env.log.text(), "t1.display(1, 1), t1.task(8, 0)");
 
@@ -1388,7 +1475,8 @@ public:
 		TS_ASSERT(track->enabled());
 		TS_ASSERT_EQUALS(rig.env.log.size(), 0u);
 
-		// the enabled bit off, and on again: the handler is told it is not active, and then its rate and that it is
+		// the enabled bit off, and on again: the handler is told it is not active, and then its
+		// rate and that it is
 		track->setUsage(0, QuickTimeModern::kUsageEnabled);
 		TS_ASSERT(!track->enabled());
 		TS_ASSERT_EQUALS(rig.env.log.text(), "t1.setActive(0)");

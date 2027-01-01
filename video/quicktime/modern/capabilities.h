@@ -61,7 +61,7 @@ enum Capability {
  */
 class ModernCapabilities {
 public:
-	ModernCapabilities() : _bits(0) {}
+	ModernCapabilities() : _bits(0), _version(QuickTime::kVersion3_0) {}
 
 	static ModernCapabilities forVersion(QuickTime::Version version);
 
@@ -70,8 +70,15 @@ public:
 	/** All the bits, for logging and for tests. */
 	uint32 bits() const { return _bits; }
 
+	/**
+	 * The release that the set was built for, for the code that differs
+	 * between 3.0 and 4.1.2 in a detail.
+	 */
+	QuickTime::Version version() const { return _version; }
+
 private:
 	uint32 _bits;
+	QuickTime::Version _version;
 };
 
 } // End of namespace QuickTimeModern

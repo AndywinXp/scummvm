@@ -130,8 +130,8 @@ enum InterestingFlags {
 };
 
 /**
- * The playback controls that the original offered, over both macro engines. One Movie per opened movie.
- * Every time is in the time scale of the movie; rates are 16.16.
+ * The playback controls that the original offered, over both macro engines. One Movie per opened
+ * movie. Every time is in the time scale of the movie; rates are 16.16.
  */
 class Movie {
 public:
@@ -146,6 +146,14 @@ public:
 	virtual TimeScale timeScale() const = 0;
 	virtual TimeValue duration() const = 0;
 	virtual TimeValue getCurrentTime() const = 0;
+
+	/**
+	 * The time of the picture that render() gives: the movie time that the last task drew it for. A
+	 * host that shows the pictures takes the frame that this time is in, not the one that the time
+	 * of the clock is in by the time that the host asks. A movie that does not draw at its tasks
+	 * answers getCurrentTime().
+	 */
+	virtual TimeValue pictureTime() const { return getCurrentTime(); }
 	virtual void setCurrentTime(TimeValue time) = 0;
 	virtual Fixed rate() const = 0;
 	virtual void setRate(Fixed rate) = 0; // negative rates play backwards
@@ -159,7 +167,8 @@ public:
 	virtual TimeValue nextInterestingTime(uint32 flags, TimeValue from, Fixed rate, TimeValue *duration) const = 0;
 	virtual void setPlayHints(uint32 flags, uint32 mask) = 0;
 
-	// activity (SetMovieActive: only an active movie is updated by task()), selection (2.x only: kBadComponentSelector elsewhere) and status
+	// activity (SetMovieActive: only an active movie is updated by task()), selection (2.x only:
+	// kBadComponentSelector elsewhere) and status
 	virtual void setActive(bool active) {}
 	virtual bool isActive() const { return false; }
 	virtual int32 getSelection(TimeValue &start, TimeValue &duration) const { return kBadComponentSelector; }
@@ -181,7 +190,8 @@ public:
 	virtual bool paletteChanged() const = 0;
 	virtual const byte *palette() const = 0;         // 8-bit models
 
-	// movie controller: the logic and the look of the original (the graphics come from the resource pack)
+	// movie controller: the logic and the look of the original (the graphics come from the resource
+	// pack)
 	virtual void setControllerVisible(bool visible) = 0;
 	virtual bool controllerVisible() const = 0;
 	virtual Common::Rect controllerRect() const = 0;
@@ -203,8 +213,8 @@ public:
 };
 
 /**
- * The single object a host creates. The version decides which macro engine runs (QuickTimeLegacy for 1.1 to 2.12,
- * QuickTimeModern for 3.0 and later) and how the releases differ.
+ * The single object a host creates. The version decides which macro engine runs (QuickTimeLegacy
+ * for 1.1 to 2.12, QuickTimeModern for 3.0 and later) and how the releases differ.
  */
 class Runtime {
 public:
@@ -229,6 +239,13 @@ public:
 	 * task budget.
 	 */
 	virtual void task() = 0;
+
+	/**
+	 * MoviesTask of one movie: a host that plays a single movie names it at every
+	 * step, so that the order in which task() visits the movies does not matter to
+	 * it. A runtime that has no such call updates what task() updates.
+	 */
+	virtual void taskMovie(Movie *) { task(); }
 
 	/**
 	 * The sticky error mechanism callers poll: the last error (cleared by

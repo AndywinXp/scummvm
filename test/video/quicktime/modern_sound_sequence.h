@@ -31,18 +31,24 @@
 #include "test/video/quicktime/atoms_files.h"
 #include "test/video/quicktime/modern_sound_support.h"
 
-// What a host hears of a movie when it makes a sequence of calls on it, against what the original played for the same calls.
+// What a host hears of a movie when it makes a sequence of calls on it, against what the original
+// played for the same calls.
 //
-// The movies are a ramp (the sample of frame n is 1000 + n / 16), so the media position that is heard says where the sound comes from. A script
-// is a list of calls separated by ';': a:<0|1> active, r:<hex> rate, t:<ticks> time, P:<hex> prepare at the time of the movie, h:<flags>:<mask>
-// play hints, f:<hex> loop flags, v:<hex> volume, w:<ms> tasks every 5 ms for that long. The runs of a script are the stretches that are heard
-// going forward (F), going backward (R) or holding one place (H), with the media position where each starts and ends; a row of the references
-// has the runs that the original played, and the library has to play the same ones: the same directions in the same order, every run starting
-// where the original's does within 90 ms. The original's sound hardware holds about 300 ms of sound that it has rendered, which the library
-// does not have, so a run of the original goes on that much after the call that ends it: the starts are compared, not the ends.
+// The movies are a ramp (the sample of frame n is 1000 + n / 16), so the media position that is
+// heard says where the sound comes from. A script is a list of calls separated by ';': a:<0|1>
+// active, r:<hex> rate, t:<ticks> time, P:<hex> prepare at the time of the movie, h:<flags>:<mask>
+// play hints, f:<hex> loop flags, v:<hex> volume, w:<ms> tasks every 5 ms for that long. The runs
+// of a script are the stretches that are heard going forward (F), going backward (R) or holding one
+// place (H), with the media position where each starts and ends; a row of the references has the
+// runs that the original played, and the library has to play the same ones: the same directions in
+// the same order, every run starting where the original's does within 90 ms. The original's sound
+// hardware holds about 300 ms of sound that it has rendered, which the library does not have, so a
+// run of the original goes on that much after the call that ends it: the starts are compared, not
+// the ends.
 //
-// QUICKTIME_SOUND_SEQUENCE names the folder with seq_300.tsv, seq_412.tsv and seq_502.tsv (movie, label, script, runs) and seq_known.tsv (release,
-// movie, label, reason: the scripts that the library plays another way, each with its reason; the test fails when one of them comes to match).
+// QUICKTIME_SOUND_SEQUENCE names the folder with seq_300.tsv, seq_412.tsv and seq_502.tsv (movie,
+// label, script, runs) and seq_known.tsv (release, movie, label, reason: the scripts that the
+// library plays another way, each with its reason; the test fails when one of them comes to match).
 // Without the folder the tests pass at once.
 
 namespace QuickTimeModernSoundSequenceTest {
@@ -144,8 +150,9 @@ inline bool readRows(const Common::String &path, Common::Array<Row> &rows) {
 	return true;
 }
 
-// The movie of a row: a ramp of twelve seconds at the rate of the sound hardware of the release, with or without the edits that show the
-// first three seconds from the second one of the media, nothing for half a second, then three seconds from the seventh and two from the start
+// The movie of a row: a ramp of twelve seconds at the rate of the sound hardware of the release,
+// with or without the edits that show the first three seconds from the second one of the media,
+// nothing for half a second, then three seconds from the seventh and two from the start
 inline QuickTimeModernSoundTest::Bytes movieOf(const Common::String &name, uint32 rate) {
 	QuickTimeModernSoundTest::SoundSpec spec;
 	spec.format = "twos";
@@ -249,7 +256,7 @@ private:
 
 	void run(uint ms) {
 		for (uint done = 0; done < ms; done += 5) {
-			rig.runtime().task();
+			rig.runtime().taskMovie(movie);
 
 			_carry += _rate * 5.0 / 1000.0;
 			const uint frames = (uint)_carry;
@@ -278,8 +285,9 @@ private:
 	double _carry;
 };
 
-// The runs that a movie played: the media position of every 20 ms of sound (the median of the ramp values that the stretch holds) tells whether
-// it goes forward, backward or stays, and the stretches that go the same way are one run; the ones that are shorter than 80 ms do not count and
+// The runs that a movie played: the media position of every 20 ms of sound (the median of the ramp
+// values that the stretch holds) tells whether it goes forward, backward or stays, and the
+// stretches that go the same way are one run; the ones that are shorter than 80 ms do not count and
 // the ones that follow each other from the same place are joined
 inline Common::Array<Run> runsOf(const Common::Array<int16> &heard, uint32 rate) {
 	const uint bucket = rate * 20 / 1000;
